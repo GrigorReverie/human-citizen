@@ -1,0 +1,31 @@
+; Human Citizen - Godot 4 starter. Open this folder in Godot 4.7 (Import > project.godot).
+
+config_version=5
+
+[application]
+
+config/name="Human Citizen - Godot starter"
+config/description="The Brask on the Halden Flats pad, ink look, fixed 3/4 corner camera."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+textures/vram_compression/import_etc2_astc=true
