@@ -87,7 +87,10 @@ def paint(d, outdir=None):
     col = col * (1 - line[..., None]) + ink * line[..., None]
     alpha = np.clip(np.maximum(mask, outer * .9), 0, 1)
     # contact shadow (from the catcher), violet, softened
-    sh = np.clip(B[..., 3] - mask, 0, 1); sh = nd.gaussian_filter(sh, res / 600) * .55
+    sh = np.clip(B[..., 3] - mask, 0, 1)
+    sh = nd.median_filter(sh, 5)  # kill isolated catcher speckles (GPU noise)
+    sh = np.where(sh < .06, 0, sh)
+    sh = nd.gaussian_filter(sh, res / 600) * .55
     if bloom is not None:
         col = 1 - (1 - col) * (1 - np.clip(lin2srgb(bloom) * .55, 0, 1))
     shc = hexc('#3a3352')
