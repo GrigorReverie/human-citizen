@@ -86,11 +86,17 @@ if MODE in ("test", "stills"):
         shoot(f"{OUT}/P_stern_shut.png", (-0.35, -0.94, 0.12), (-24, 0, 5.5), 30, 1400, 900)
         clear(); a2.build(0.0, 4.5, ramp_pose=1.0, tilt=1.0); people(); look(1600)
         shoot(f"{OUT}/P_hover_q34.png", GC, (-1.5, 0, 8.5), 78, 1600, 1130)
-        shoot(f"{OUT}/P_hover_front.png", (1, -0.02, 0.08), (0, 0, 9.0), 40, 1400, 800)
+        shoot(f"{OUT}/P_hover_front.png", (1, -0.02, 0.16), (0, 0, 11.5), 50, 1400, 900)
         clear(); a2.build(1.0, 4.5, ramp_pose=1.0, tilt=0.0); people(); look(1600)
         shoot(f"{OUT}/P_fly_q34.png", GC, (-1.5, 0, 9.0), 78, 1600, 1130)
-        shoot(f"{OUT}/P_fly_front.png", (1, -0.02, 0.08), (0, 0, 9.0), 40, 1400, 800)
+        shoot(f"{OUT}/P_fly_front.png", (1, -0.02, 0.16), (0, 0, 9.5), 46, 1400, 800)
         shoot(f"{OUT}/P_fly_side.png", (0, -1, 0.05), (0, 0, 9.5), 66, 1600, 640)
+
+if MODE == "fronts":
+    clear(); a2.build(0.0, 4.5, ramp_pose=1.0, tilt=1.0); people(); look(1400)
+    shoot(f"{OUT}/P_hover_front.png", (1, -0.02, 0.16), (0, 0, 11.5), 50, 1400, 900)
+    clear(); a2.build(1.0, 4.5, ramp_pose=1.0, tilt=0.0); people(); look(1400)
+    shoot(f"{OUT}/P_fly_front.png", (1, -0.02, 0.16), (0, 0, 9.5), 46, 1400, 800)
 
 if MODE == "anim":
     FPS = 12
