@@ -190,6 +190,10 @@ def main():
     for z, p in plan.items():
         for n in p["whole"]: seen.setdefault(n, []).append(z)
     clash = {n: zs for n, zs in seen.items() if len(zs) > 1}
+    for n, zs in clash.items():   # shared runs (frames, clamps) touched by two zones: keep them cut per zone box instead
+        if not n.startswith(SKINS + PIECE): continue
+        for z in zs: plan[z]["whole"].discard(n); plan[z]["cut"].add(n)
+    clash = {n: zs for n, zs in clash.items() if not n.startswith(SKINS + PIECE)}
     if clash: print("WARNING parts swapped whole by more than one zone:", clash, flush=True)
     report["_clashes"] = clash
     # ---------------------------------------------------------------- assemble the export scene
@@ -274,9 +278,18 @@ def main():
                 for c in f:
                     if c not in vmap: vmap[c] = bm.verts.new(Pi @ Vector(c))
                     vs.append(vmap[c])
-                if len(set(vs)) >= 3:
-                    try: bm.faces.new(vs)
-                    except ValueError: pass
+                v2 = []   # rounding can merge neighbouring corners: drop repeats instead of losing the face
+                for v in vs:
+                    if not v2 or v2[-1] is not v: v2.append(v)
+                while len(v2) > 1 and v2[0] is v2[-1]: v2.pop()
+                if len(v2) < 3: continue
+                try: bm.faces.new(v2)
+                except ValueError:   # a corner still repeats (pinched face) or the face exists: fan it into triangles
+                    for i in range(1, len(v2) - 1):
+                        t = (v2[0], v2[i], v2[i + 1])
+                        if len(set(t)) == 3:
+                            try: bm.faces.new(t)
+                            except ValueError: pass
             me = bpy.data.meshes.new(f"{ge.name}_{src}"); bm.to_mesh(me); bm.free(); me.materials.append(emat(src))
             for poly in me.polygons: poly.use_smooth = False
             o = bpy.data.objects.new(f"{ge.name}|{MAT_NAME.get(src, src)}", me); bpy.context.scene.collection.objects.link(o)
