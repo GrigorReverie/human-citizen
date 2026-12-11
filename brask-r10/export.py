@@ -31,6 +31,7 @@ MAT_NAME = {"paint": "zone_main", "olive": "zone_second", "gun": "zone_under", "
 PIECE = ("ART_svc_", "ART_nsvc_", "ART_o2")        # runs that split into pieces at a hole: cut them to the zone box like skins
 SKINS = ("A_hull", "A_nose", "A_tier", "A_bay", "A_fpod", "A_rpod", "A_fstrut", "A_rstrut", "A_win", "A_spine", "A_sidepl",
          "ART_frames", "ART_stringers", "ART_deck", "ART_nose_", "ART_nlow_")
+BIG = ("A_hull", "A_nose", "A_tier", "A_bay", "A_fpod", "A_rpod", "A_fstrut", "A_rstrut", "A_win", "A_spine")
 PANEL_ZONE = {"bay_L": "side_bay_L", "bay_R": "side_bay_R", "wing_FL": "wing_FL", "wing_FR": "wing_FR", "wing_RL": "wing_RL",
               "wing_RR": "wing_RR", "cowl_1": "pod_1", "cowl_2": "pod_2", "cowl_3": "pod_3", "cowl_4": "pod_4"}
 
@@ -177,9 +178,20 @@ def main():
                     bad += len(a ^ b); who[f"{n}@{v}"] = len(a ^ b)
                     xs = [c for f in (a ^ b) for c in f[0]]
                     who[f"{n}@{v}"] = (len(a ^ b), [round(min(c[i] for c in xs), 2) for i in range(3)], [round(max(c[i] for c in xs), 2) for i in range(3)])
-        if who: print("  outside-box changes:", who, flush=True)
+        # small parts that moved or lost pieces outside the box (hanging plates, torn service runs): swap them whole instead;
+        # big skins keep the cut (their few outside changes are only the exact boolean re-splitting faces, same surface)
+        for k in list(who):
+            n = k.split("@")[0]
+            if not n.startswith(BIG): cutp.discard(n); whole.add(n); bad -= who.pop(k)[0]
+        if who: print("  outside-box changes (big skins, re-split only):", who, flush=True)
         plan[z] = dict(whole=whole, cut=cutp, new=new); report[z] = dict(whole=len(whole), cut=len(cutp), outside_changes=bad)
         print(f"plan {z}: whole {len(whole)} cut {len(cutp)} new {sum(len(x) for x in new.values())} outside-box changes {bad}", flush=True)
+    seen = {}
+    for z, p in plan.items():
+        for n in p["whole"]: seen.setdefault(n, []).append(z)
+    clash = {n: zs for n, zs in seen.items() if len(zs) > 1}
+    if clash: print("WARNING parts swapped whole by more than one zone:", clash, flush=True)
+    report["_clashes"] = clash
     # ---------------------------------------------------------------- assemble the export scene
     fresh()
     groups = {}   # (pivot, group) -> {material: [faces]}
@@ -308,4 +320,4 @@ def main():
     json.dump(info, open(os.path.join(OUT, "brask_export.json"), "w"), indent=1)
     print(f"wrote {glb} ({os.path.getsize(glb) / 1e6:.1f} MB, {tris} faces) in {time.time() - t0:.0f} s", flush=True)
 
-main()
+if __name__ == "__main__" or "--" in sys.argv: main()

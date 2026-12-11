@@ -57,7 +57,7 @@ def _mir(b, s):
     return (x0, x1, y0, y1, z0, z1) if s < 0 else (x0, x1, -y1, -y0, z0, z1)
 ZONES = {}
 for n, (front, s) in {"1": (True, 1), "2": (True, -1), "3": (False, 1), "4": (False, -1)}.items():
-    b = (2.8, 16.0, -18.6, -12.0, 3.8, 9.2) if front else (-28.4, -14.8, -18.6, -12.2, 5.4, 13.4)
+    b = (2.8, 16.0, -18.6, -12.0, 3.8, 10.6) if front else (-28.4, -14.8, -18.6, -12.2, 5.4, 13.4)
     ZONES[f"pod_{n}"] = dict(label=f"Engine {n}", kind="pod", side="L" if s > 0 else "R", front=front, pod=n, box=[_mir(b, s)])
 for w, (front, s, pod) in {"FL": (True, 1, "1"), "FR": (True, -1, "2"), "RL": (False, 1, "3"), "RR": (False, -1, "4")}.items():
     b = [(2.4, 15.6, -12.0, -5.8, 5.2, 9.4), (5.6, 14.2, -10.4, -5.8, 0.2, 5.2)] if front else \
