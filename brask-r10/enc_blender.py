@@ -6,7 +6,7 @@ if _o.path.isdir(_p): _s.path.append(_p)
 import bpy, sys, os, glob
 a = sys.argv[sys.argv.index("--") + 1:]
 src, out = os.path.abspath(a[0]), os.path.abspath(a[1]);   # relative paths do not resolve in background mode
- fps = int(a[2]) if len(a) > 2 else 12
+fps = int(a[2]) if len(a) > 2 else 12
 fs = sorted(glob.glob(os.path.join(src, "*.png")))
 seq = fs + [fs[-1]] * (2 * fps) + fs[::-1] + [fs[0]] * fps
 bpy.ops.wm.read_homefile(use_empty=True)
