@@ -49,13 +49,26 @@ def clear():
 def people():
     kit.captain(-31.8, 1.6); kit.captain(-30.8, -2.9); kit.captain(-8.0, -15.6)
 
-def ship(livery, stage, state="land", xray=False):
-    clear()
-    if state == "land": a2.build(0.0, 0.0, ramp_pose=0.0, kneel=1.0); glow = 0.0
+SPACE = [False]
+def space(on):
+    """space backdrop: no ground, near-black sky with a faint blue rim, hard sun."""
+    SPACE[0] = on; bg = sc.world.node_tree.nodes["Background"]
+    for o in GROUND: o.hide_render = on
+    if on:
+        bg.inputs[0].default_value = (0.012, 0.016, 0.03, 1); bg.inputs[1].default_value = 1.0; sun.data.energy = 4.0
+    else: paint_look.lights(sc, sun)
+
+def ship(livery, stage, state="land", xray=False, maint=False, glows=None):
+    clear(); space(state == "space"); blue = None; vent = ()
+    if state == "space":
+        a2.build(1.0, 4.5, ramp_pose=1.0, tilt=0.0); glow = 0.0; blue = 9.0
+        import damage_model as dm; vent = tuple(dm.state(stage)["breach"])
+    elif state == "land": a2.build(0.0, 0.0, ramp_pose=0.0, kneel=1.0); glow = 0.0
     elif state == "fly": a2.build(1.0, 4.5, ramp_pose=1.0, tilt=0.0); glow = 3.0
     else: a2.build(0.0, 4.5, ramp_pose=1.0, tilt=1.0); glow = 7.0
-    people()
-    art.apply(livery, stage, landed=(state == "land"), glow=glow, xray=xray)
+    if glows: glow, blue = glows
+    if state != "space": people()
+    art.apply(livery, stage, landed=(state == "land"), glow=glow, xray=xray, maint=maint, blue=blue, venting=vent)
     for m in list(bpy.data.materials): paint_look.rebuild(m)
     lines(1600)
 
@@ -84,9 +97,11 @@ def shoot(name, d, tgt, osz, rx, ry):
     vl = sc.view_layers[0]; keep = (sc.cycles.samples, sc.cycles.use_denoising, sc.render.film_transparent)
     sc.cycles.samples, sc.cycles.use_denoising, sc.render.film_transparent = 1, False, True
     vl.material_override = HOLD; sc.render.use_freestyle = True; sc.render.filepath = lexr
-    for o in GROUND: o.hide_render = True
+    vents = [o for o in bpy.data.objects if o.name.startswith("VENT_")]
+    for o in GROUND + vents: o.hide_render = True
     bpy.ops.render.render(write_still=True)
-    for o in GROUND: o.hide_render = False
+    for o in vents: o.hide_render = False
+    for o in GROUND: o.hide_render = SPACE[0]
     vl.material_override = None; sc.cycles.samples, sc.cycles.use_denoising, sc.render.film_transparent = keep
     paint_look.post(exr, path, max(1, round(rx / 600)), lines_exr=lexr)
     os.remove(exr); os.remove(lexr); print("wrote", path, flush=True)
@@ -121,6 +136,55 @@ def closeups(tag, stage):
     shoot(f"{tag}_cockpit", (0.55, -0.8, 0.22), W((24.6, -1.8, 6.6)), 8.5, 1400, 1000)
     shoot(f"{tag}_gear", (0.25, -0.96, 0.14), W((10.5, -10.5, 3.2)), 15, 1400, 1000)
 
+def maint_shots(tag):
+    shoot(f"{tag}_whole", *LAND)
+    shoot(f"{tag}_bay", (-0.25, -1, 0.12), W((-5.5, -9.4, 6.8)), 8, 1400, 1000)
+    shoot(f"{tag}_wing", (-0.35, -0.55, 0.76), W((9.0, -8.7, 7.6)), 9, 1400, 1000)
+    shoot(f"{tag}_engine", (-0.2, -1, 0.3), W((9.4, -15.0, 5.6)), 11, 1400, 1000)
+
+def eng_shots(tag):
+    fx = FCEN()
+    shoot(f"{tag}_intake", (0.8, -0.55, 0.2), W((a2.FPOD[1] - 0.5, -a2.FPOD[2], a2.FPOD[3] + 0.3)), 8, 1400, 1000)
+    shoot(f"{tag}_nozzles", (-0.82, -0.5, 0.25), W((a2.FPOD[0] - 0.4, -a2.FPOD[2], a2.FPOD[3])), 8, 1400, 1000)
+
+def space_shots(tag):
+    tg = Vector((-1.5, 0, 0)) + Vector((0, 0, a2.LIFT + 4.5 + 5.0))
+    shoot(f"{tag}", (-0.55, -0.72, 0.42), tg, 70, 1600, 1130)
+    shoot(f"{tag}_close", (-0.3, -0.9, 0.35), W((-0.5, -7.0, 8.0)) + Vector((0, 0, 4.5)), 24, 1400, 1000)
+
+if MODE == "space":
+    st = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 3
+    ship("trader", st, "space"); space_shots(f"S{st}")
+
+def noz_shot(name):
+    pod = bpy.data.objects["A_fpod-1"]
+    shoot(name, (-0.85, -0.45, 0.28), pod.matrix_world @ Vector((a2.FPOD[0] - 0.4, -a2.FPOD[2], a2.FPOD[3])), 8, 1400, 1000)
+
+if MODE == "r13":
+    # new engines, clean factory ship landed + nozzles burning in air / in space
+    ship("factory", 0); whole("F13_land"); eng_shots("E13")
+    ship("factory", 0, "fly", glows=(7.0, 0.4)); noz_shot("E13_noz_air")
+    ship("factory", 0, "space", glows=(0.0, 9.0)); noz_shot("E13_noz_space")
+    ship("trader", 0); whole("T13_land")
+    # maintenance, panels open
+    ship("factory", 0, maint=True); maint_shots("M13")
+    ship("trader", 0, maint=True); shoot("M13_T_whole", *LAND)
+    # damage with the new inside detail
+    ship("factory", 2); whole("D13_2_F"); closeups("D13_2_F", 2)
+    ship("trader", 3); whole("D13_3_T"); closeups("D13_3_T", 3)
+    # x-ray: structure + services
+    ship("factory", 0, xray=True); whole("X13_struct")
+    shoot("X13_mid", (-0.3, -0.9, 0.45), W((-4.0, -2.0, 6.5)), 22, 1400, 1000)
+    shoot("X13_wing", (-0.35, -0.5, 0.79), W((8.6, -9.4, 7.4)), 13, 1400, 1000)
+    # venting in space: heavy (engineering only; the side bay is unpressurised) and wrecked
+    ship("trader", 2, "space"); space_shots("S13_2")
+    ship("trader", 3, "space"); space_shots("S13_3")
+
+if MODE == "maint":
+    ship("factory", 0, maint=True); maint_shots("M")
+if MODE == "eng":
+    ship("factory", 0); eng_shots("E")
+
 if MODE == "test":
     liv = sys.argv[2] if len(sys.argv) > 2 else "factory"; st = int(sys.argv[3]) if len(sys.argv) > 3 else 2
     which = sys.argv[4] if len(sys.argv) > 4 else "whole"
@@ -151,3 +215,18 @@ if MODE in ("xray", "all"):
     shoot("X_wing", (-0.35, -0.5, 0.79), W((8.6, -9.4, 7.4)), 16, 1400, 1000)
     shoot("X_engine", (-0.12, -1, 0.32), W((FCEN()[0] - 0.6, -16.4, 7.6)), 13, 1400, 1000)
 print("DONE", MODE, flush=True)
+if MODE == "dbg":
+    ship("factory", 0)
+    for n in [o.name for o in bpy.data.objects if o.name.startswith("A_fstrut-1")]:
+        o = bpy.data.objects.get(n)
+        if o: print("DBG", n, round(o.matrix_world.determinant(), 3), [round(v, 2) for v in o.matrix_world.translation], flush=True)
+    print("DBG st", a2.MOUNTS["A"]["f"][0], a2.MOUNTS["A"]["f"][-1], a2.FPOD, flush=True)
+if MODE == "dbg2":
+    ship("factory", 0, maint=True)
+    from mathutils import Vector as V
+    c = W((9.0, -10.5, 7.6))
+    for o in bpy.data.objects:
+        if o.type != 'MESH': continue
+        bb = [o.matrix_world @ V(b) for b in o.bound_box]; mn = V([min(b[i] for b in bb) for i in range(3)]); mx = V([max(b[i] for b in bb) for i in range(3)])
+        if all(mn[i] - 0.5 < c[i] < mx[i] + 0.5 for i in range(3)) and (mx - mn).length < 12:
+            print("DBG2", o.name, [round(v, 1) for v in mn], [round(v, 1) for v in mx], o.data.materials[0].name if o.data.materials else "", flush=True)

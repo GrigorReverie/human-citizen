@@ -17,6 +17,9 @@ def mats():
         heat=M("heatmetal", (0.36, 0.31, 0.30), 0.35, 0.85), shield=M("heatshield", (0.20, 0.18, 0.17), 0.55, 0.6),
         bare=M("baremetal", art_look.BARE, 0.35, 0.8), fan=M("fanmetal", (0.30, 0.31, 0.33), 0.3, 0.9),
         glow=M("nozglow", (0.2, 0.1, 0.05), 0.5, 0.0, (1.0, 0.55, 0.22), 0.0),
+        blue=M("nozblue", (0.05, 0.08, 0.14), 0.5, 0.0, (0.35, 0.62, 1.0), 0.0), cool=M("pipe_cool", (0.25, 0.45, 0.40), 0.4, 0.6),
+        tray=M("tray", (0.38, 0.39, 0.40), 0.5, 0.7), wire_r=M("wire_red", (0.45, 0.07, 0.05), 0.7), wire_y=M("wire_yel", (0.6, 0.48, 0.1), 0.7),
+        o2=M("o2bottle", (0.22, 0.36, 0.22), 0.5, 0.3), valve=M("valve", (0.75, 0.30, 0.06), 0.5, 0.2),
         fuel=M("pipe_fuel", (0.55, 0.42, 0.16), 0.35, 0.8), hyd=M("pipe_hyd", (0.20, 0.28, 0.45), 0.4, 0.6),
         cable=M("cable", (0.05, 0.05, 0.05), 0.8), screen=M("screen", (0.02, 0.05, 0.05), 0.3, 0.0, (0.25, 0.85, 0.75), 2.5),
         screen2=M("screen2", (0.05, 0.03, 0.01), 0.3, 0.0, (1.0, 0.6, 0.2), 2.0), seat=M("seatpad", (0.12, 0.11, 0.10), 0.85),
@@ -131,6 +134,114 @@ def skeleton(P, skip=(), x0=-24.4, x1=13.4, step=1.6, decks=True, cargo=False):
                                                    (-19.6, -4.4, 2.4, 2.4, 1.6, 1.6, 'crate'), (-17.0, -4.6, 2.4, 2.0, 1.4, 1.4, 'crate2'))):
             out.append(box(f"ART_crate{i}", (x, y, z + sz / 2), (sx, sy, sz), P[m], 0.05))
     for o in out: attach(o, "A_hull")
+    out += services(P, skip)
+    return out
+
+# ---------------------------------------------------------------- services: what runs along the frames (round 13)
+def ring_pt(x, ang, d):
+    """point on the hull section at x, inset by d, along direction ang (deg, in the y-z plane, from the section centre)."""
+    poly = inset(hull_sec(x), d); n = len(poly)
+    cy = sum(p[0] for p in poly) / n; cz = sum(p[1] for p in poly) / n
+    dy, dz = math.cos(math.radians(ang)), math.sin(math.radians(ang)); best = None
+    for i in range(n):
+        (y0, z0), (y1, z1) = poly[i], poly[(i + 1) % n]
+        ey, ez = y1 - y0, z1 - z0; den = dy * ez - dz * ey
+        if abs(den) < 1e-9: continue
+        t = ((y0 - cy) * ez - (z0 - cz) * ey) / den; u = ((y0 - cy) * dz - (z0 - cz) * dy) / den
+        if t > 0 and -1e-6 <= u <= 1 + 1e-6 and (best is None or t < best): best = t
+    best = best or 1.0
+    return (x, cy + dy * best, cz + dz * best)
+
+# runs: (name, angle on the +y side, inset, kind). The -y side mirrors the angle.
+RUNS = [("tray", 62, 0.42, 'tray'), ("cool", 30, 0.40, 'cool'), ("water", 22, 0.40, 'hyd'), ("fuel", -38, 0.40, 'fuel'),
+        ("power", 8, 0.38, 'cable'), ("data", 75, 0.36, 'wire')]
+
+def services(P, skip=(), x0=-22.0, x1=13.0, step=0.8, wings=True):
+    """cable trays with wire bundles, coolant / water / fuel pipes, power conduit and data looms along the frames
+    on both sides, clamped at every frame. Where a hit took the frames away (skip) the runs end in torn, drooping
+    stubs and loose wires."""
+    def gone(p): return any((Vector(p) - Vector(c)).length < r for c, r in skip)
+    out = []; clamps = bmesh.new(); rr = random.Random(23)
+    xs = []; x = x0
+    while x <= x1 + 1e-6: xs.append(round(x, 3)); x += step
+    for s in (-1, 1):
+        for name, ang, d, kind in RUNS:
+            a = ang if s > 0 else 180 - ang
+            pts = [ring_pt(x, a, d) for x in xs]
+            # split into pieces at the gaps
+            pieces = [[]]
+            for p in pts:
+                if gone(p):
+                    if pieces[-1]: pieces.append([])
+                else: pieces[-1].append(p)
+            pieces = [pc for pc in pieces if len(pc) >= 2]
+            for j, pc in enumerate(pieces):
+                tag = f"ART_svc_{name}{s}_{j}"
+                if kind == 'tray':
+                    # open tray: floor + two lips along the run, three cable bundles inside
+                    bm = bmesh.new()
+                    for p, q in zip(pc, pc[1:]):
+                        for off, w_, h_ in ((0.0, 0.34, 0.02), (0.17, 0.02, 0.1), (-0.17, 0.02, 0.1)):
+                            P0 = Vector(p) + Vector((0, 0, 0.0)); Q0 = Vector(q)
+                            # tray lies against the wall: offset along the inward normal of the section is small; use z up for lips
+                            dv = (Q0 - P0); L = dv.length
+                            r_ = bmesh.ops.create_cube(bm, size=1.0); bmesh.ops.scale(bm, vec=(L, w_, h_), verts=r_['verts'])
+                            qn = dv.to_track_quat('X', 'Z')
+                            bmesh.ops.transform(bm, matrix=qn.to_matrix().to_4x4(), verts=r_['verts'])
+                            bmesh.ops.translate(bm, vec=(P0 + Q0) / 2 + Vector((0, off, h_ / 2 if w_ < 0.1 else 0)), verts=r_['verts'])
+                    out.append(_obj(tag, bm, P['tray'], 0.0))
+                    for k, (dy, m) in enumerate(((-0.09, 'cable'), (0.0, 'wire_r'), (0.09, 'cable'))):
+                        out.append(pipe(f"{tag}_w{k}", [(p[0], p[1] + dy, p[2] + 0.07) for p in pc], 0.045, P[m]))
+                elif kind == 'wire':
+                    for k, (dy, dz, m) in enumerate(((0, 0, 'cable'), (0.05, 0.04, 'wire_y'), (-0.05, 0.04, 'wire_r'), (0.0, 0.08, 'cable'))):
+                        out.append(pipe(f"{tag}_l{k}", [(p[0], p[1] + dy, p[2] + dz) for p in pc], 0.025, P[m]))
+                else:
+                    r = {'cool': 0.075, 'hyd': 0.05, 'fuel': 0.08, 'cable': 0.065}[kind]
+                    out.append(pipe(tag, pc, r, P[kind]))
+                # clamps at every second point (on the frames)
+                for p in pc[::2]:
+                    r_ = bmesh.ops.create_cube(clamps, size=1.0); bmesh.ops.scale(clamps, vec=(0.06, 0.22, 0.22), verts=r_['verts'])
+                    bmesh.ops.translate(clamps, vec=p, verts=r_['verts'])
+            # torn ends at each gap: the run droops into the hole, wires fan out
+            for j in range(len(pieces) - 1):
+                for end, sgn in ((pieces[j][-1], 1), (pieces[j + 1][0], -1)):
+                    e = Vector(end); tip = e + Vector((sgn * rr.uniform(0.35, 0.7), s * rr.uniform(-0.25, 0.05), -rr.uniform(0.4, 0.9)))
+                    mid = e + Vector((sgn * 0.25, 0, -0.05))
+                    if kind in ('tray', 'wire'):
+                        for k in range(4):
+                            t2 = tip + Vector((rr.uniform(-0.2, 0.2), rr.uniform(-0.15, 0.15), rr.uniform(-0.25, 0.2)))
+                            out.append(pipe(f"ART_svc_loose{name}{s}{j}{sgn}{k}", [tuple(e), tuple(mid), tuple(t2)], 0.022,
+                                            P[('cable', 'wire_r', 'wire_y', 'cable')[k]]))
+                    else:
+                        r = {'cool': 0.075, 'hyd': 0.05, 'fuel': 0.08, 'cable': 0.065}[kind]
+                        out.append(pipe(f"ART_svc_stub{name}{s}{j}{sgn}", [tuple(e), tuple(mid), tuple(e + (tip - e) * 0.5)], r, P[kind]))
+    out.append(_obj("ART_svc_clamps", clamps, P['frame'], 0.0))
+    # junction boxes + valve wheels on a few frames
+    for i, x in enumerate((-17.6, -9.6, -1.6, 6.4)):
+        for s in (-1, 1):
+            p = Vector(ring_pt(x, 45 if s > 0 else 135, 0.5))
+            if gone(p): continue
+            out.append(box(f"ART_svc_jbox{i}{s}", tuple(p), (0.3, 0.25, 0.4), P['dark'], 0.02))
+            q = Vector(ring_pt(x + 0.4, 26 if s > 0 else 154, 0.52))
+            out.append(_cyl(f"ART_svc_valve{i}{s}", tuple(q), (0, 1, 0), 0.14, 0.04, P['valve'], 12))
+    for o in out: attach(o, "A_hull")
+    return out
+
+def bay_stores(P, skip=(), s=-1):
+    """the side bay (armoured blister) holds O2 bottles, scrubber canisters and a manifold: it is unpressurised
+    stores, so a hit there costs oxygen reserve but does not vent the cabin."""
+    def gone(p): return any((Vector(p) - Vector(c)).length < r for c, r in skip)
+    out = []; yb = s * 7.55; x = -12.6; k = 0
+    while x <= 0.6:
+        if not gone((x, yb, 6.6)):
+            out.append(_cyl(f"ART_o2_{k}", (x, yb, 6.35), (0, 0, 1), 0.26, 2.1, P['o2'], 14))
+            out.append(_cyl(f"ART_o2v_{k}", (x, yb, 7.55), (0, 0, 1), 0.08, 0.3, P['valve'], 8))
+        x += 0.62; k += 1
+    xs = [-12.8 + i * 0.62 for i in range(23)]
+    pc = [(x, yb + s * 0.05, 7.85) for x in xs if not gone((x, yb, 7.85))]
+    if len(pc) > 1: out.append(pipe("ART_o2_manifold", pc, 0.06, P['cool']))
+    out.append(box("ART_bay_floor", (-6.0, s * 7.5, 5.22), (14.2, 2.0, 0.08), P['deck'], 0.0))
+    for o in out: attach(o, "A_hull")
     return out
 
 # ---------------------------------------------------------------- wing structure
@@ -171,67 +282,135 @@ def wing_inner(P, st, s, y0, y1, name, host, ribs=True, lines=True):
             out.append(loft3(f"{name}_rib{y:.1f}", rs, P['frame'], 0.0))
             y += 0.85
     if lines:
-        for f, g, r, m in ((0.27, -0.1, 0.07, 'fuel'), (0.31, 0.12, 0.04, 'hyd'), (0.34, 0.12, 0.04, 'hyd'), (0.58, 0.0, 0.08, 'cable')):
-            pts = [wpt(st, s, y, f, g) for y in ys]
+        yy = [y0 + (y1 - y0) * i / 8 for i in range(9)]
+        for f, g, r, m in ((0.27, -0.1, 0.07, 'fuel'), (0.31, 0.12, 0.04, 'hyd'), (0.34, 0.12, 0.04, 'hyd'), (0.58, 0.0, 0.08, 'cable'),
+                           (0.52, 0.18, 0.03, 'wire_r'), (0.54, 0.22, 0.03, 'wire_y'), (0.56, 0.16, 0.028, 'cable'), (0.46, -0.12, 0.06, 'cool')):
+            pts = [wpt(st, s, y, f, g) for y in yy]
             out.append(pipe(f"{name}_line{f}", pts, r, P[m]))
+        # clamps where the lines cross the ribs, aileron actuators at the rear spar
+        bm = bmesh.new(); y = y0 + 0.35
+        while y < y1 - 0.2:
+            for f, g in ((0.3, 0.0), (0.55, 0.12)):
+                q = wpt(st, s, y, f, g); r_ = bmesh.ops.create_cube(bm, size=1.0)
+                bmesh.ops.scale(bm, vec=(0.12, 0.08, 0.36), verts=r_['verts']); bmesh.ops.translate(bm, vec=q, verts=r_['verts'])
+            y += 0.85
+        out.append(_obj(f"{name}_clamps", bm, P['frame'], 0.0))
+        for k, y in enumerate([y0 + (y1 - y0) * t for t in (0.3, 0.7)]):
+            a = wpt(st, s, y, 0.68, -0.05); b = wpt(st, s, y, 0.86, 0.0)
+            out.append(beam(f"{name}_act{k}", a, b, 0.12, 0.12, P['steel'], 0.02))
+            out.append(beam(f"{name}_actr{k}", b, wpt(st, s, y, 0.92, 0.0), 0.05, 0.05, P['bare'], 0.0))
     for o in out: attach(o, host)
     return out
 
-# ---------------------------------------------------------------- engines
+# ---------------------------------------------------------------- engines (round 13: pod-shaped intake, rectangular nozzles)
+def noz_layout(pod):
+    """the two rectangular nozzles: (centre z, half width, half height, kind). upper = blue space drive, lower = fiery burner."""
+    xb_, xf_, yc, zc, w, h = pod
+    return [(zc + 1.05, 1.38, 0.66, 'blue'), (zc - 0.98, 1.42, 0.72, 'fire')]
+
+def rrect(Y, z, hw, hh, c=0.22):
+    """chamfered rectangle (8 points, same order as pod_ring) in the y-z plane."""
+    return [(Y + hw - c, z + hh), (Y + hw, z + hh - c), (Y + hw, z - hh + c), (Y + hw - c, z - hh),
+            (Y - hw + c, z - hh), (Y - hw, z - hh + c), (Y - hw, z + hh - c), (Y - hw + c, z + hh)]
+
+def tube(name, rings, m, th=0.0, caps=False):
+    """open tube through rings [(x, [(y,z)..])]; optional solidify thickness."""
+    bm = bmesh.new(); vr = [[bm.verts.new((x, y, z)) for y, z in r] for x, r in rings]; n = len(vr[0])
+    for a, b in zip(vr, vr[1:]):
+        for i in range(n):
+            j = (i + 1) % n; bm.faces.new((a[i], a[j], b[j], b[i]))
+    if caps: bm.faces.new(list(reversed(vr[0]))); bm.faces.new(vr[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _obj(name, bm, m, 0.0)
+    if th: s_ = o.modifiers.new("t", 'SOLIDIFY'); s_.thickness = th
+    return o
+
+def ring_frame(name, ro, ri, x0, x1, m):
+    """flat frame (outer ring ro, inner ring ri, same point count) from x0 to x1: an intake lip or a nozzle collar."""
+    bm = bmesh.new(); rs = [[bm.verts.new((x, y, z)) for y, z in r] for x in (x0, x1) for r in (ro, ri)]
+    o0, i0, o1, i1 = rs; n = len(ro)
+    for i in range(n):
+        j = (i + 1) % n
+        for a, b in ((o0, i0), (i0, i1), (i1, o1), (o1, o0)): bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj(name, bm, m, 0.0)
+
+def scale_ring(r, k, cy, cz):
+    return [(cy + (y - cy) * k, cz + (z - cz) * k) for y, z in r]
+
 def engine_art(P, pre, s, pod, core=True):
-    """replace the box intake + plain nozzles: round inlet with a fan, petal nozzles with heat tint + glow,
-    heat-shield band, vent slots on the armour cheek; optional engine core inside (seen when damaged)."""
+    """the pod front becomes an intake shaped like the pod (chamfered rectangle, splitter, vanes, ramp, fan behind);
+    the back carries two rectangular nozzles: the upper one a blue space drive, the lower one a fiery atmosphere burner."""
     xb_, xf_, yc, zc, w, h = pod; Y = s * yc; host = f"{pre}{s}"
     for o in list(bpy.data.objects):
         if o.name.startswith(host + "_intake") or o.name.startswith(host + "_noz"): bpy.data.objects.remove(o, do_unlink=True)
-    body = bpy.data.objects[host]
-    # inlet recess (kept faces, dark duct)
-    zi = zc + 0.3; ri = 1.08
-    bm = bmesh.new(); r_ = bmesh.ops.create_cone(bm, cap_ends=True, segments=24, radius1=ri, radius2=ri, depth=1.6)
-    bmesh.ops.rotate(bm, verts=r_['verts'], cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Y'))
-    bmesh.ops.translate(bm, vec=(xf_ - 0.2, Y, zi), verts=r_['verts'])
+    body = bpy.data.objects[host]; out = []
+    # ---- intake: recess cut in the pod nose, walls dark
+    zi = zc + 0.3; KI = 0.57
+    ri = a2.pod_ring(Y, zc, w, h, KI, 0.3)
+    bm = bmesh.new(); vr = [[bm.verts.new((x, y, z)) for y, z in ri] for x in (xf_ + 0.6, xf_ - 1.3)]
+    for i in range(8):
+        j = (i + 1) % 8; bm.faces.new((vr[0][i], vr[0][j], vr[1][j], vr[1][i]))
+    bm.faces.new(list(reversed(vr[0]))); bm.faces.new(vr[1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     cut(body, bm, keep=P['dark'])
-    out = []
-    lip = annulus(f"{host}_lip", xf_ + 0.02, Y, zi, ri + 0.12, ri - 0.02, 0.18, P['steel'], 28); out.append(lip)
-    fan = _cyl(f"{host}_fan", Vector((xf_ - 0.95, Y, zi)), (1, 0, 0), ri - 0.05, 0.1, P['fan'], 28); out.append(fan)
-    bm = bmesh.new(); r_ = bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.36, radius2=0.02, depth=0.7)
+    lip_o = a2.pod_ring(Y, zc, w, h, KI + 0.075, 0.3)
+    out.append(ring_frame(f"{host}_lip", lip_o, ri, xf_ + 0.07, xf_ - 0.12, P['steel']))
+    # orange danger corners on the lip
+    for sy in (-1, 1):
+        out.append(box(f"{host}_lipmark{sy}", (xf_ + 0.08, Y + sy * w * KI * 0.86, zi + h * KI * 0.9), (0.02, 0.26, 0.1), P['orange'], 0.0))
+    # splitter + two horizontal vanes (a 2 x 3 grid you read at a glance), compression ramp under the top lip
+    hh = h * KI; hw = w * KI
+    out.append(box(f"{host}_split", (xf_ - 0.55, Y, zi), (1.25, 0.06, hh * 1.96), P['steel'], 0.01))
+    for dz in (-0.48, 0.48):
+        out.append(beam(f"{host}_ivane{dz}", (xf_ - 0.02, Y - hw, zi + dz), (xf_ - 0.02, Y + hw, zi + dz), 0.22, 0.04, P['steel'], 0.0))
+        out.append(beam(f"{host}_ivane2{dz}", (xf_ - 0.02, Y - hw, zi + dz), (xf_ - 0.02, Y + hw, zi + dz), 0.04, 0.04, P['dark'], 0.0))
+    out.append(beam(f"{host}_ramp", (xf_ - 0.05, Y, zi + hh * 0.97), (xf_ - 1.0, Y, zi + hh * 0.55), 0.05, hw * 1.9, P['fan'], 0.0, ))
+    rf = min(hw, hh) * 0.95
+    out.append(_cyl(f"{host}_fan", Vector((xf_ - 1.2, Y, zi)), (1, 0, 0), rf, 0.08, P['fan'], 28))
+    bm = bmesh.new(); r_ = bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=0.3, radius2=0.02, depth=0.5)
     bmesh.ops.rotate(bm, verts=r_['verts'], cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Y'))
-    bmesh.ops.translate(bm, vec=(xf_ - 0.55, Y, zi), verts=r_['verts']); out.append(_obj(f"{host}_spinner", bm, P['steel']))
+    bmesh.ops.translate(bm, vec=(xf_ - 0.95, Y, zi), verts=r_['verts']); out.append(_obj(f"{host}_spinner", bm, P['steel']))
     FB = a2._Frames()
-    for k in range(16):
-        a = 2 * math.pi * k / 16; d = Vector((0, math.cos(a), math.sin(a)))
-        c = Vector((xf_ - 0.86, Y, zi))
-        FB.bar(c + d * 0.34 + Vector((0.05, 0, 0)), c + d * (ri - 0.1) + Vector((-0.05, 0, 0)), 0.07)
+    for k in range(18):
+        a = 2 * math.pi * k / 18; d = Vector((0, math.cos(a), math.sin(a))); c = Vector((xf_ - 1.12, Y, zi))
+        FB.bar(c + d * 0.3 + Vector((0.04, 0, 0)), c + d * (rf - 0.06) + Vector((-0.04, 0, 0)), 0.06)
     out.append(FB.done(f"{host}_blades", P['fan']))
-    # twin petal nozzles (open, so the hot inside shows)
-    R0 = h * 0.44
-    for zz in (zc + h * 0.42, zc - h * 0.42):
-        st = [(xb_ + 0.2, 0.95, 0), (xb_ - 0.08, 1.03, 0), (xb_ - 0.3, 1.0, 0), (xb_ - 0.78, 0.86, 0), (xb_ - 1.15, 0.93, 1)]
-        bm = bmesh.new(); rings = []
-        for x, k, petal in st:
-            ring_ = []
-            for i in range(32):
-                a = 2 * math.pi * i / 32; rr = R0 * k * ((0.97 if i % 2 == 0 else 0.9) if petal else 1.0)
-                ring_.append(bm.verts.new((x, Y + rr * math.cos(a), zz + rr * math.sin(a))))
-            rings.append(ring_)
-        for a_, b_ in zip(rings, rings[1:]):
-            for i in range(32):
-                j = (i + 1) % 32; bm.faces.new((a_[i], a_[j], b_[j], b_[i]))
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        o = _obj(f"{host}_nozzle{zz:.1f}", bm, P['heat'], 0.0); sol = o.modifiers.new("t", 'SOLIDIFY'); sol.thickness = 0.06
-        out.append(o)
-        out.append(_cyl(f"{host}_turb{zz:.1f}", Vector((xb_ + 0.05, Y, zz)), (1, 0, 0), R0 * 0.82, 0.12, P['fan'], 24))
-        g = _cyl(f"{host}_noglow{zz:.1f}", Vector((xb_ - 0.05, Y, zz)), (1, 0, 0), R0 * 0.62, 0.04, P['glow'], 24); out.append(g)
+    # bleed louvres on the pod top just behind the lip
+    for k in range(4):
+        out.append(box(f"{host}_bleed{k}", (xf_ - 0.75 - k * 0.22, Y, zc + 0.3 + h * (0.68 + (k + 1) * 0.08)), (0.08, w * 0.7, 0.05), P['dark'], 0.0))
+    # ---- nozzles: two rectangular, convergent-divergent, flap seams + actuators
+    for zz, nw, nh, kind in noz_layout(pod):
+        st = [(xb_ + 0.25, 0.97), (xb_ - 0.05, 1.04), (xb_ - 0.35, 1.0), (xb_ - 0.8, 0.88), (xb_ - 1.15, 0.95)]
+        rings = [(x, rrect(Y, zz, nw * k, nh * k)) for x, k in st]
+        out.append(tube(f"{host}_nozzle{kind}", rings, P['heat'], 0.07))
+        # collar where the nozzle leaves the pod
+        out.append(ring_frame(f"{host}_ncollar{kind}", rrect(Y, zz, nw * 1.1, nh * 1.14), rrect(Y, zz, nw * 1.02, nh * 1.05), xb_ + 0.05, xb_ - 0.14, P['shield']))
+        # divergent flap seams on top + bottom, and side actuators
+        for k in range(1, 5):
+            yy = Y - nw + 2 * nw * k / 5
+            for sz in (-1, 1):
+                out.append(beam(f"{host}_nflap{kind}{k}{sz}", (xb_ - 0.82, yy, zz + sz * nh * 0.92), (xb_ - 1.15, yy, zz + sz * nh * 0.99), 0.035, 0.05, P['dark'], 0.0))
+        for sy in (-1, 1):
+            out.append(beam(f"{host}_nact{kind}{sy}", (xb_ + 0.15, Y + sy * nw * 1.06, zz), (xb_ - 0.85, Y + sy * nw * 0.95, zz + 0.12), 0.09, 0.09, P['steel'], 0.01))
+        # inside: blue = ion grid in front of a glowing plate; fire = turbine face + burner vanes, glow plate behind
+        g = P['blue'] if kind == 'blue' else P['glow']
+        out.append(box(f"{host}_noglow{kind}", (xb_ - 0.1, Y, zz), (0.04, nw * 1.9, nh * 1.9), g, 0.0))
         FB = a2._Frames()
-        for k in range(10):
-            a = 2 * math.pi * k / 10 + 0.3; d = Vector((0, math.cos(a), math.sin(a)))
-            FB.bar(Vector((xb_ - 0.12, Y, zz)) + d * 0.2, Vector((xb_ - 0.12, Y, zz)) + d * R0 * 0.8, 0.06)
-        out.append(FB.done(f"{host}_vanes{zz:.1f}", P['fan']))
+        if kind == 'blue':
+            for k in range(1, 8):
+                yy = Y - nw + 2 * nw * k / 8; FB.bar((xb_ - 0.2, yy, zz - nh * 0.96), (xb_ - 0.2, yy, zz + nh * 0.96), 0.045)
+            for k in range(1, 4):
+                z_ = zz - nh + 2 * nh * k / 4; FB.bar((xb_ - 0.2, Y - nw * 0.98, z_), (xb_ - 0.2, Y + nw * 0.98, z_), 0.045)
+        else:
+            for k in range(1, 6):
+                yy = Y - nw + 2 * nw * k / 6; FB.bar((xb_ - 0.25, yy - 0.1, zz - nh * 0.96), (xb_ - 0.25, yy + 0.1, zz + nh * 0.96), 0.07)
+            FB.bar((xb_ - 0.25, Y - nw * 0.98, zz), (xb_ - 0.25, Y + nw * 0.98, zz), 0.06)
+        out.append(FB.done(f"{host}_nvanes{kind}", P['fan']))
     # heat-shield band round the aft end
-    band = []
-    for x, k in ((xb_ + 0.02, 0.905 * 1.012), (xb_ + 0.95, 0.995 * 1.012)):
-        band.append((x, a2.pod_ring(Y, zc, w, h, k)))
+    band = [(x, a2.pod_ring(Y, zc, w, h, k)) for x, k in ((xb_ + 0.02, 0.905 * 1.012), (xb_ + 0.95, 0.995 * 1.012))]
     out.append(loft(f"{host}_shield", band, P['shield'], 0.03))
+    # keel strake under the pod (fuel + power run along it)
+    out.append(box(f"{host}_keel", ((xb_ + xf_) / 2 - 0.2, Y, zc - h - 0.07), (xf_ - xb_ - 3.6, 0.55, 0.16), P['dark'], 0.03))
     # cheek vent slots + access panel lines
     ch = bpy.data.objects.get(host.replace("pod", "cheek"))
     if ch is not None:
@@ -262,7 +441,7 @@ def annulus(name, x, y, z, ro, ri, L, m, n=24):
 def engine_core(P, host, pod, s):
     xb_, xf_, yc, zc, w, h = pod; Y = s * yc; c = lambda x, z=zc: Vector((x, Y, z)); out = []
     X = lambda d: xf_ - d
-    out.append(_cyl(f"{host}_core_comp", c((X(1.1) + X(4.4)) / 2, zc + 0.2), (1, 0, 0), 0.82, 3.3, P['steel'], 20))
+    out.append(_cyl(f"{host}_core_comp", c((X(1.35) + X(4.4)) / 2, zc + 0.2), (1, 0, 0), 0.82, 3.05, P['steel'], 20))
     for i in range(7):
         out.append(_cyl(f"{host}_core_rib{i}", c(X(1.3 + i * 0.5), zc + 0.2), (1, 0, 0), 0.92, 0.08, P['dark'], 20))
     out.append(_cyl(f"{host}_core_comb", c((X(4.4) + X(5.9)) / 2, zc + 0.1), (1, 0, 0), 1.08, 1.5, P['heat'], 20))
@@ -270,8 +449,8 @@ def engine_core(P, host, pod, s):
         a = 2 * math.pi * i / 8
         out.append(_cyl(f"{host}_core_can{i}", c(X(5.15), zc + 0.1 + 1.12 * math.sin(a)) + Vector((0, 1.12 * math.cos(a), 0)), (1, 0, 0), 0.13, 0.9, P['heat'], 8))
     out.append(_cyl(f"{host}_core_turb", c((X(5.9) + X(7.1)) / 2, zc), (1, 0, 0), 0.92, 1.2, P['heat'], 20))
-    for zz in (zc + h * 0.42, zc - h * 0.42):
-        out.append(beam(f"{host}_core_duct{zz:.1f}", c(X(7.0), zc + (zz - zc) * 0.3), c(xb_ + 0.35, zz), 1.0, 1.0, P['heat'], 0.25))
+    for zz, nw, nh, kind in noz_layout(pod):
+        out.append(beam(f"{host}_core_duct{kind}", c(X(7.0), zc + (zz - zc) * 0.3), c(xb_ + 0.35, zz), 1.0, nh * 1.6, P['heat'], 0.25))
     out.append(box(f"{host}_core_gbox", c(X(2.6), zc - 1.25), (1.4, 0.9, 0.6), P['dark'], 0.06))
     out.append(_cyl(f"{host}_core_pump", c(X(3.6), zc - 1.3) + Vector((0, 0.45, 0)), (1, 0, 0), 0.22, 0.8, P['fuel'], 10))
     out.append(pipe(f"{host}_core_fuel", [tuple(c(X(3.6), zc - 1.3) + Vector((0, 0.45, 0))), tuple(c(X(4.6), zc - 1.25) + Vector((0, 0.6, 0))),
@@ -467,7 +646,7 @@ def livery_parts(P, livery):
             attach(o, f"{pre}{s}"); out.append(o)
         for nm, st in (("A_fstrut", a2.MOUNTS["A"]["f"]), ("A_rstrut", a2.MOUNTS["A"]["r"])):
             p = wpt(st, s, 9.2, 0.45, 0.52)
-            o = stencil("NO STEP", (p[0], p[1], p[2] + 0.01), s, 0.26, d1, top=True, rot=90 if s < 0 else -90, name=f"ST_ns{nm}{s}")
+            o = stencil("NO STEP", (p[0], p[1], p[2] + 0.01), s, 0.26, d1, top=True, rot=-90, name=f"ST_ns{nm}{s}")
             attach(o, f"{nm}{s}"); out.append(o)
     if livery == "trader":   # riveted repair patches from old damage + mismatched replacement plates
         pa, pb = mat("patch_a", (0.4, 0.4, 0.4)), mat("patch_b", (0.4, 0.45, 0.33))
@@ -638,6 +817,7 @@ def hull_holes(P, holes, stage):
     big = [(c, r) for c, n, r, t, d in holes if r > 1.0 and n[2] < 0.5]
     skip = [(Vector((c[0], -7.0, c[2])), r * 0.8) for c, r in big]
     skeleton(P, skip=skip, cargo=bool(big))
+    bay_stores(P, skip=[(Vector(c), max(0.5, r * 1.1)) for c, n, r, t, d in holes if "A_bay-1" in t])
 
 def break_wing(P, stage, landed):
     s = -1; yb = 9.05
@@ -697,8 +877,135 @@ def debris_place(o, xy0, yaw=0.0, roll=0.0):
     zmin = min(v.co.z for v in me.vertices)
     o.matrix_world = Matrix.Translation((xy0[0], xy0[1], -zmin + 0.02)) @ Matrix.Rotation(math.radians(yaw), 4, 'Z') @ Matrix.Rotation(math.radians(4), 4, 'Y')
 
+# ---------------------------------------------------------------- maintenance: panels that open without damage (round 13)
+def hinge_local(o, p, axis, deg):
+    """turn a freshly built part (model coords, not yet placed) about a hinge line."""
+    Rm = Matrix.Translation(p) @ Matrix.Rotation(math.radians(deg), 4, Vector(axis)) @ Matrix.Translation(-Vector(p))
+    o.matrix_world = Rm @ o.matrix_world; return o
+
+def maintenance(P):
+    """service state on the landed ship, right (-y) side so the game camera sees it:
+    1) side-bay door swung up on its top hinge, O2 bottles + manifold inside, hold-open strut;
+    2) wing access panel open on its front hinge (spars, ribs, lines, actuators inside);
+    3) engine 2: armour cheek folded down into a work step, cowl door up, the core behind it."""
+    s = -1; out = []
+    # 1) side bay
+    bay = bpy.data.objects["A_bay-1"]
+    bm = bmesh.new(); r_ = bmesh.ops.create_cube(bm, size=1.0); bmesh.ops.scale(bm, vec=(2.7, 0.8, 2.1), verts=r_['verts'])
+    bmesh.ops.translate(bm, vec=(-5.5, -8.6, 6.6), verts=r_['verts'])
+    cut(bay, bm, rim=0.05, holes=[((-5.5, -8.6, 6.6), (0, -1, 0))])
+    door = bpy.data.objects.get("A_baydoor-1")
+    if door: rot_about(door, Vector((-5.5, -8.66, 7.8)), (1, 0, 0), -100, door.matrix_world.copy())
+    out.append(attach(beam("ART_baystrut", (-4.3, -8.62, 5.7), (-4.3, -10.6, 7.95), 0.05, 0.05, P['steel'], 0.0), "A_hull"))
+    out.append(attach(box("ART_baylamp", (-5.5, -8.0, 7.62), (1.2, 0.12, 0.05), M("lampstrip", (0.9, 0.85, 0.7), 0.5, 0.0, (1.0, 0.85, 0.6), 6.0), 0.0), "A_hull"))
+    # 2) wing panel (front right wing, between the hub and the root)
+    st = a2.MOUNTS["A"]["f"]; wing = bpy.data.objects["A_fstrut-1"]
+    y0, y1 = 7.9, 9.5; f0, f1 = 0.24, 0.6
+    pa_, pb_ = wpt(st, s, (y0 + y1) / 2, f0, 0), wpt(st, s, (y0 + y1) / 2, f1, 0)
+    zm = wpt(st, s, (y0 + y1) / 2, 0.4, 0.0)[2]
+    bm = bmesh.new(); r_ = bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(pa_[0] - pb_[0], y1 - y0, 1.2), verts=r_['verts'])
+    bmesh.ops.translate(bm, vec=((pa_[0] + pb_[0]) / 2, s * (y0 + y1) / 2, zm + 0.62), verts=r_['verts'])
+    cut(wing, bm, rim=0.03, holes=[((pa_[0], s * y0, zm + 0.5), (0, 0, 1))])
+    zt = wpt(st, s, (y0 + y1) / 2, 0.4, 0.5)[2]
+    pnl = box("ART_wingpanel", ((pa_[0] + pb_[0]) / 2, s * (y0 + y1) / 2, zt), (pa_[0] - pb_[0], y1 - y0, 0.04), P['paint'], 0.0)
+    hinge_local(pnl, Vector((pa_[0], 0, zt)), (0, 1, 0), 105)
+    out.append(attach(pnl, "A_fstrut-1"))
+    out.append(attach(beam("ART_wingprop", (pa_[0] - 0.9, s * (y0 + 0.15), zt), (pa_[0] - 0.25, s * (y0 + 0.15), zt + 0.95), 0.03, 0.03, P['steel'], 0.0), "A_fstrut-1"))
+    # 3) engine 2 (front right): cheek folds down into a step, cowl door up
+    FP = a2.FPOD; xb_, xf_, yc, zc, w, h = FP
+    ch = bpy.data.objects.get("A_fcheek-1")
+    if ch:
+        z0 = zc - h + 0.3; yo = yc + w + 0.05 + 0.17
+        rot_about(ch, Vector((0, s * yo, z0)), (1, 0, 0), 92, ch.matrix_world.copy())
+        for o in list(bpy.data.objects):
+            if o.name.startswith(("A_fpod-1_vent", "A_fpod-1_seamv", "A_fpod-1_latch", "A_fcheek-1_tab", "ST_engA_fpod-1")):
+                rot_about(o, Vector((0, s * yo, z0)), (1, 0, 0), 92, o.matrix_world.copy())
+    pod = bpy.data.objects["A_fpod-1"]
+    cx0, cx1, cz0, cz1 = 7.3, 11.5, zc - 1.1, zc + 1.25
+    bm = bmesh.new(); r_ = bmesh.ops.create_cube(bm, size=1.0); bmesh.ops.scale(bm, vec=(cx1 - cx0, 1.0, cz1 - cz0), verts=r_['verts'])
+    bmesh.ops.translate(bm, vec=((cx0 + cx1) / 2, s * (yc + w), (cz0 + cz1) / 2), verts=r_['verts'])
+    cut(pod, bm, rim=0.04, holes=[(((cx0 + cx1) / 2, s * (yc + w), zc), (0, s, 0))])
+    for o in list(bpy.data.objects):
+        if o.name.startswith(("A_fpod-1_seam", "A_fpod-1_tab")) and not o.name.startswith("A_fpod-1_seamv"):
+            bpy.data.objects.remove(o, do_unlink=True)
+    cd_ = box("ART_cowldoor", ((cx0 + cx1) / 2, s * (yc + w + 0.03), (cz0 + cz1) / 2), (cx1 - cx0, 0.05, cz1 - cz0), pod.data.materials[0], 0.0)
+    hinge_local(cd_, Vector((0, s * (yc + w + 0.03), cz1)), (1, 0, 0), -100)
+    out.append(attach(cd_, "A_fpod-1"))
+    out.append(attach(box("ART_cowlbar", ((cx0 + cx1) / 2, s * (yc + w - 0.9), cz1 - 0.1), (cx1 - cx0 - 0.4, 0.06, 0.06), P['steel'], 0.0), "A_fpod-1"))
+    # work lamp inside the cowl so the core reads
+    ld = bpy.data.lights.new("ART_cowllamp", 'POINT'); ld.energy = 60; ld.color = (1.0, 0.85, 0.65); ld.shadow_soft_size = 0.4
+    lo = bpy.data.objects.new("ART_cowllamp", ld); bpy.context.scene.collection.objects.link(lo); lo.location = (9.4, s * (yc + 1.2), zc + 1.0)
+    attach(lo, "A_fpod-1")
+    return out
+
+# ---------------------------------------------------------------- venting + emergency light (round 13)
+VENTS = {   # damage_model breach -> where the art opened it (model coords, outward normal, hole radius per stage)
+    "engineering": dict(c=(3.6, -1.4, 10.93), n=(0, 0, 1), r={2: 0.6, 3: 1.1}),
+    "crew_deck":   dict(c=(-1.8, -8.6, 6.6), n=(0, -1, 0), r={3: 1.5}),
+    "cockpit":     dict(c=None, n=(0.2, -1, 0.35), r={3: 0.45}),
+}
+
+def plume_mat():
+    m = bpy.data.materials.get("VENT_air")
+    if m: return m
+    m = bpy.data.materials.new("VENT_air"); m.use_nodes = True; m["painted"] = 1
+    nt = m.node_tree; L = nt.links
+    for n in list(nt.nodes):
+        if n.type != 'OUTPUT_MATERIAL': nt.nodes.remove(n)
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sx = nt.nodes.new("ShaderNodeSeparateXYZ"); L.new(tc.outputs["Generated"], sx.inputs[0])
+    inv = nt.nodes.new("ShaderNodeMath"); inv.operation = 'SUBTRACT'; inv.inputs[0].default_value = 1.0; L.new(sx.outputs[2], inv.inputs[1])
+    pw = nt.nodes.new("ShaderNodeMath"); pw.operation = 'POWER'; pw.inputs[1].default_value = 2.4; L.new(inv.outputs[0], pw.inputs[0])
+    lw = nt.nodes.new("ShaderNodeLayerWeight"); lw.inputs[0].default_value = 0.6
+    fac = nt.nodes.new("ShaderNodeMath"); fac.operation = 'SUBTRACT'; fac.inputs[0].default_value = 1.0; L.new(lw.outputs["Facing"], fac.inputs[1])
+    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 0.7; nz.inputs["Detail"].default_value = 3
+    L.new(tc.outputs["Object"], nz.inputs["Vector"])
+    a1 = nt.nodes.new("ShaderNodeMath"); a1.operation = 'MULTIPLY'; L.new(pw.outputs[0], a1.inputs[0]); L.new(fac.outputs[0], a1.inputs[1])
+    a2_ = nt.nodes.new("ShaderNodeMath"); a2_.operation = 'MULTIPLY'; L.new(a1.outputs[0], a2_.inputs[0]); L.new(nz.outputs["Fac"], a2_.inputs[1])
+    a3 = nt.nodes.new("ShaderNodeMath"); a3.operation = 'MULTIPLY'; a3.inputs[1].default_value = 0.9; L.new(a2_.outputs[0], a3.inputs[0]); a3.use_clamp = True
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent"); em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs[0].default_value = (0.86, 0.92, 1.0, 1); em.inputs[1].default_value = 0.8
+    mx = nt.nodes.new("ShaderNodeMixShader"); L.new(a3.outputs[0], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(em.outputs[0], mx.inputs[2])
+    L.new(mx.outputs[0], nt.nodes["Material Output"].inputs[0])
+    return m
+
+def vent_plumes(stage, breaches):
+    """frosty air jets out of every breached pressurised room (what damage_model says is venting)."""
+    out = []; m = plume_mat(); coll = bpy.data.collections.get("noink"); rr = random.Random(5)
+    for room in breaches:
+        v = VENTS.get(room)
+        if not v or stage not in v["r"]: continue
+        c = Vector(pane_centre(-1)) if v["c"] is None else Vector(v["c"]); n = Vector(v["n"]).normalized(); r = v["r"][stage]
+        for k, (L_, spread, rot) in enumerate(((7 + 8 * r, 0.42, 0), (4 + 5 * r, 0.6, 0.3), (10 + 10 * r, 0.3, -0.2))):
+            bm = bmesh.new(); res = bmesh.ops.create_cone(bm, cap_ends=False, segments=24, radius1=r * 0.8, radius2=r + L_ * spread, depth=L_)
+            bmesh.ops.translate(bm, vec=(0, 0, L_ / 2), verts=res['verts'])
+            q = Vector((0, 0, 1)).rotation_difference((n + Vector((rr.uniform(-.1, .1), rr.uniform(-.1, .1), rr.uniform(-.1, .1)))).normalized())
+            o = _obj(f"VENT_{room}{k}", bm, m, 0.0, smooth=True)
+            o.matrix_world = Matrix.Translation(c) @ q.to_matrix().to_4x4(); out.append(o)   # local z = jet axis (Generated z runs hole -> end)
+        # ice crystals and small debris carried out
+        bm = bmesh.new()
+        for i in range(60):
+            t = rr.uniform(0.5, 9 + 6 * r); off = Vector((rr.gauss(0, 1), rr.gauss(0, 1), rr.gauss(0, 1))) * (0.25 * t + r * 0.4)
+            p = c + n * t + off - n * off.dot(n)
+            res = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=rr.uniform(0.03, 0.09)); bmesh.ops.translate(bm, vec=p, verts=res['verts'])
+        o = _obj(f"VENT_{room}_ice", bm, M("VENT_ice", (0.9, 0.95, 1.0), 0.3, 0.0, (0.85, 0.92, 1.0), 2.0), 0.0); out.append(o)
+    for o in out:
+        if coll:
+            for cc in list(o.users_collection): cc.objects.unlink(o)
+            coll.objects.link(o)
+        attach(o, "A_hull")
+    return out
+
+def emergency_lights(stage):
+    """red emergency lighting inside damaged rooms, so holes read as rooms, not black paint."""
+    spots = [((3.6, -2.4, 8.7), 45)] if stage >= 2 else []
+    if stage >= 3: spots.append(((-1.8, -5.2, 7.2), 70))
+    for i, (p, e) in enumerate(spots):
+        ld = bpy.data.lights.new(f"ART_emerg{i}", 'POINT'); ld.energy = e; ld.color = (1.0, 0.22, 0.1); ld.shadow_soft_size = 0.5
+        lo = bpy.data.objects.new(f"ART_emerg{i}", ld); bpy.context.scene.collection.objects.link(lo); lo.location = p; attach(lo, "A_hull")
+
 # ---------------------------------------------------------------- whole pass
-def apply(livery="factory", stage=0, landed=True, glow=0.0, xray=False):
+def apply(livery="factory", stage=0, landed=True, glow=0.0, xray=False, blue=None, maint=False, venting=()):
     """call after a2.build(...). Adds structure, engine + cockpit art, stencils, damage, then the livery materials."""
     P = kit.palette(); P.update(mats()); P['paint'] = bpy.data.materials["paint"]; P['olive'] = bpy.data.materials["olive"]
     P['gun'] = bpy.data.materials["gun"]; P['fan'] = bpy.data.materials["fanmetal"]
@@ -708,7 +1015,7 @@ def apply(livery="factory", stage=0, landed=True, glow=0.0, xray=False):
     cockpit(P)
     livery_parts(P, livery)
     if xray or stage < 2:
-        skeleton(P, cargo=xray)
+        skeleton(P, cargo=xray); bay_stores(P)
     for s in (-1, 1):
         for nm, st in (("A_fstrut", a2.MOUNTS["A"]["f"]), ("A_rstrut", a2.MOUNTS["A"]["r"])):
             if stage >= 3 and nm == "A_fstrut" and s == -1: continue
@@ -716,13 +1023,19 @@ def apply(livery="factory", stage=0, landed=True, glow=0.0, xray=False):
     place_all()
     out = damage(P, stage, landed)
     place_all()
+    if maint and stage == 0:
+        maintenance(P); place_all()
+    emergency_lights(stage)
+    if venting: vent_plumes(stage, venting)
+    place_all()
     if stage == 0: art_look.glass_mat()
     art_look.apply_livery(livery)
     g = bpy.data.materials["nozglow"].node_tree.nodes["Principled BSDF"]; g.inputs["Emission Strength"].default_value = glow
+    b_ = bpy.data.materials["nozblue"].node_tree.nodes["Principled BSDF"]; b_.inputs["Emission Strength"].default_value = glow * 0.7 if blue is None else blue
     if xray:
         skins = ("A_hull", "A_nose", "A_tier", "A_spine", "A_chpanel", "A_sidepl", "A_seam", "A_bay", "A_fuelbay", "A_fspon", "A_rspon",
                  "A_fstrut", "A_rstrut", "A_fpod", "A_rpod", "A_fcheek", "A_rcheek", "A_win", "A_lockhump", "A_noseplate", "ST_", "ART_patch")
-        keep = ("_core", "_fan", "_spinner", "_blades", "_nozzle", "_turb", "_noglow", "_vanes", "_lip")
+        keep = ("_core", "_fan", "_spinner", "_blades", "_nozzle", "_turb", "_noglow", "_vanes", "_lip", "_ncollar", "_fod", "_split", "_ivane", "_ramp", "_nact", "_nflap")
         for o in bpy.data.objects:
             if o.name.startswith(skins) and not any(k in o.name for k in keep) and not o.name.startswith("ART_w"):
                 o.hide_render = True
