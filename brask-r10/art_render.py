@@ -56,6 +56,7 @@ def space(on):
     for o in GROUND: o.hide_render = on
     if on:
         bg.inputs[0].default_value = (0.012, 0.016, 0.03, 1); bg.inputs[1].default_value = 1.0; sun.data.energy = 4.0
+        sun.rotation_euler = (-Vector((-0.35, -0.75, 0.55)).normalized()).to_track_quat('-Z', 'Y').to_euler()   # light the camera side
     else: paint_look.lights(sc, sun)
 
 def ship(livery, stage, state="land", xray=False, maint=False, glows=None):
