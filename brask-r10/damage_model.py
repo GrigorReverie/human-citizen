@@ -1,4 +1,4 @@
-"""Brask damage model (round 13, 2026-12-11).
+"""Brask damage model (round 14, 2026-12-11): damage per ZONE (13 zones x levels 0-3), presets 0-3 = the round 13 story.
 
 What the art shows is what the ship suffers. Every damage mark in art.py (holes, missing parts, hanging doors)
 belongs to a ZONE; each zone feeds SYSTEMS (thrust, lift, power, life support, fuel, flight control, comms) and,
@@ -18,7 +18,7 @@ SHIP = dict(mass_t=260.0,            # loaded (empty ~210 t + 50 t cargo)
                   "3": dict(x=-21.1, y=15.0, side="left"), "4": dict(x=-21.1, y=-15.0, side="right")},
             cg_x=-5.6,               # midway between front and rear pods, so equal thrust balances
             wing_area_m2=220.0, cl_max=0.62, cd0=0.032,
-            reactor_MW=24.0, o2_bottles=22, o2_hours_per_bottle=0.9,   # 4 crew + team of 4
+            reactor_MW=24.0, o2_bottles=44, o2_hours_per_bottle=0.45,  # 22 per side bay; 4 crew + team of 4
             fuel_t=38.0)
 
 # pressurised compartments (volume m3) and the hatches between them (auto-seal when one side drops fast)
@@ -34,7 +34,8 @@ FAST_DROP_KPA_S = 0.5
 
 # unpressurised spaces: damage there costs stores or systems, never cabin air
 OPEN_SPACES = {"side_bay_R": "O2 bottles, scrubber canisters, manifold (armoured blister, right)",
-               "side_bay_L": "same, left", "fuel_bay": "fuel + quantum drive blisters", "wing_R_front": "spars, fuel, hydraulic, power lines"}
+               "side_bay_L": "same, left", "fuel_bay": "fuel + quantum drive blisters", "wings": "spars, fuel, hydraulic, power lines",
+               "avionics_bay": "under the cockpit floor: scanner, radar, flight computers (nose)"}
 
 ENVIRONMENTS = {   # outside pressure kPa, breathable?, gravity m/s2, air density kg/m3
     "ground":   dict(p=101.3, breathable=True,  g=9.81, rho=1.20, label="Landed, breathable air"),
@@ -45,65 +46,138 @@ ENVIRONMENTS = {   # outside pressure kPa, breathable?, gravity m/s2, air densit
 # thresholds (cabin pressure kPa) the crew feel
 P_ALARM, P_SUITS, P_ARMSTRONG = 75.0, 50.0, 6.3
 
-# ------------------------------------------------------------------ damage events, one per thing the art shows
+# ------------------------------------------------------------------ damage zones (round 14: every zone has its own level)
+# level 0 clean, 1 light, 2 heavy, 3 wrecked. Sides: L = +y (left/port), R = -y (right/starboard).
+# Pods: 1 front-left, 2 front-right, 3 rear-left, 4 rear-right (stencilled ENG 1-4 on the cheeks).
+# box = hit boxes in model coordinates (metres, before the 2.4 m gear lift): (x0, x1, y0, y1, z0, z1). The game maps a hit
+# to a zone with these; the export uses the same boxes to cut the switchable damage panels.
+LEVELS = ["clean", "light", "heavy", "wrecked"]
+def _mir(b, s):
+    x0, x1, y0, y1, z0, z1 = b
+    return (x0, x1, y0, y1, z0, z1) if s < 0 else (x0, x1, -y1, -y0, z0, z1)
+ZONES = {}
+for n, (front, s) in {"1": (True, 1), "2": (True, -1), "3": (False, 1), "4": (False, -1)}.items():
+    b = (2.8, 16.0, -18.6, -12.0, 3.8, 9.2) if front else (-28.4, -14.8, -18.6, -12.2, 5.4, 13.4)
+    ZONES[f"pod_{n}"] = dict(label=f"Engine {n}", kind="pod", side="L" if s > 0 else "R", front=front, pod=n, box=[_mir(b, s)])
+for w, (front, s, pod) in {"FL": (True, 1, "1"), "FR": (True, -1, "2"), "RL": (False, 1, "3"), "RR": (False, -1, "4")}.items():
+    b = [(2.4, 15.6, -12.0, -5.8, 5.2, 9.4), (5.6, 14.2, -10.4, -5.8, 0.2, 5.2)] if front else \
+        [(-26.8, -13.0, -12.2, -6.2, 6.6, 10.8), (-24.6, -17.8, -10.6, -6.2, 0.2, 6.6)]   # wing, gear sponson under it
+    ZONES[f"wing_{w}"] = dict(label=f"{'Front' if front else 'Rear'} {'left' if s > 0 else 'right'} wing + gear", kind="wing",
+                              side="L" if s > 0 else "R", front=front, pod=pod, box=[_mir(x, s) for x in b])
+for sd, s in (("L", 1), ("R", -1)):
+    ZONES[f"side_bay_{sd}"] = dict(label=f"Side bay {'left' if s > 0 else 'right'} (O2 stores) + flank", kind="side_bay", side=sd,
+                                   box=[_mir((-13.4, 5.2, -9.6, -6.2, 3.8, 9.4), s)])
+ZONES["roof"] = dict(label="Roof spine + engineering", kind="roof", side=None, box=[(-1.0, 8.4, -4.4, 4.4, 9.4, 12.6)])
+ZONES["cockpit"] = dict(label="Cockpit + nose (avionics bay)", kind="cockpit", side=None, box=[(14.2, 29.5, -6.0, 6.0, 1.6, 9.4)])
+ZONES["hold"] = dict(label="Cargo hold + belly", kind="hold", side=None, box=[(-24.4, -13.6, -8.2, 8.2, 1.2, 9.6), (-13.6, 15.0, -6.6, 6.6, 0.6, 2.4)])
+ZONE_IDS = list(ZONES)
+
 # effects: thrust{pod: factor}, lift{wing: factor}, breach{compartment: area m2}, o2_lost bottles, power factor,
-# fuel_leak kg/s (until isolated), drag + yaw stability factors, flags
-EVENTS = [
-    # --- stage 1, light
-    dict(id="graze_armour", stage=1, zone="armour_R", art="glancing hits on the blister + rear cheek (grazes)",
-         effects=dict(armour_R=0.85), says="Armour scored, still whole."),
-    dict(id="belly_scrape", stage=1, zone="belly", art="long belly scrape (hard set-down)",
-         effects=dict(), says="Cosmetic. Paint and primer gone."),
-    dict(id="pane_crack", stage=1, zone="cockpit", art="one cracked side pane",
-         effects=dict(pane_risk=0.15), says="Pane holds; 15% chance per hard manoeuvre in vacuum that it lets go."),
-    dict(id="pod2_rich", stage=1, zone="pod_2", art="soot streaks at engine 2's nozzles",
-         effects=dict(thrust={"2": 0.92}, fuel_use=1.15), says="Engine 2 running rich: 92% thrust, +15% fuel."),
-    # --- stage 2, heavy
-    dict(id="baydoor_hang", stage=2, zone="side_bay_R", art="side-bay armour door hanging by one hinge",
-         effects=dict(drag=1.06), says="Bay open to the air. Drag +6%, rattles at speed."),
-    dict(id="bay_rounds", stage=2, zone="side_bay_R", art="two rounds through the blister (O2 bottles behind)",
-         effects=dict(o2_lost=3), says="3 O2 bottles holed. Bay is unpressurised: no cabin venting."),
-    dict(id="roof_fire", stage=2, zone="engineering", art="fire vented through the roof between the spine plates",
-         effects=dict(breach={"engineering": 1.1}, power=0.6, fire_out_by_vent=True),
-         says="Engineering open to the outside (1.1 m2). Power 60%. In vacuum the fire dies with the air."),
-    dict(id="pod2_burst", stage=2, zone="pod_2", art="engine 2 burst outward, core visible; cheek gone",
-         effects=dict(thrust={"2": 0.0}, fuel_leak=1.8, fire_risk=0.3), says="Engine 2 dead. Fuel feed leaking until the wing valve shuts."),
-    dict(id="pod4_cheek", stage=2, zone="pod_4", art="rear-right armour cheek blown off",
-         effects=dict(armour_pod4=0.0), says="Engine 4 runs, but bare: the next hit there goes into the core."),
-    dict(id="wing_peel", stage=2, zone="wing_R_front", art="wing top panel peeled; spars, ribs, lines exposed",
-         effects=dict(lift={"R_front": 0.8}, drag=1.05, hyd_exposed=True), says="Right front wing 80% lift; hydraulic lines exposed."),
-    dict(id="gear_door", stage=2, zone="gear_R_front", art="outer gear door torn off on touchdown (on the ground)",
-         effects=dict(drag=1.03), says="Leg works; the bay stays open in flight (+3% drag)."),
-    dict(id="fin_bent", stage=2, zone="pod_4", art="rear-right fin bent 24 deg",
-         effects=dict(yaw_stab=0.8), says="Yaw wanders; the autopilot holds it at a cost."),
-    dict(id="pane_crack2", stage=2, zone="cockpit", art="second side pane cracked",
-         effects=dict(pane_risk=0.3), says="Two cracked panes: 30% chance of losing one under load in vacuum."),
-    # --- stage 3, wrecked
-    dict(id="hull_breach", stage=3, zone="crew_deck", art="blister + hull breach: frames, deck, stores visible",
-         effects=dict(breach={"crew_deck": 6.5}, o2_lost=8), says="Crew deck open (6.5 m2). 8 more O2 bottles gone."),
-    dict(id="wing_break", stage=3, zone="wing_R_front", art="right front wing broken at the peeled bay; pod droops",
-         effects=dict(lift={"R_front": 0.0}, thrust={"2": 0.0}, fuel_leak=3.5, flightworthy=False),
-         says="Wing carries nothing. Fuel line torn: leaks until isolated."),
-    dict(id="pane_gone", stage=3, zone="cockpit", art="cracked side pane shattered",
-         effects=dict(breach={"cockpit": 0.55}), says="Cockpit open (0.55 m2): fly suited or from the backup seat."),
-    dict(id="fin_antenna", stage=3, zone="spine", art="fin and antenna gone",
-         effects=dict(yaw_stab=0.6, comms="short range only"), says="Long-range comms lost; yaw stability 60%."),
-    dict(id="flank_plate", stage=3, zone="armour_R", art="flank plate hanging by its last bolt",
-         effects=dict(armour_R=0.4, drag=1.04), says="Right side armour 40%."),
-    dict(id="roof_fire_big", stage=3, zone="engineering", art="roof burn-through grows",
-         effects=dict(breach={"engineering": 3.8}, power=0.35), says="Engineering open 3.8 m2. Power 35%: shields off."),
-]
+# fuel_leak kg/s (until isolated), drag + yaw stability factors, sensors factor, cargo_lost fraction, flags.
+# Events are cumulative inside a zone: level 3 also has the level 1 and 2 events.
+WING_KEY = {"FL": "L_front", "FR": "R_front", "RL": "L_rear", "RR": "R_rear"}
+def _events():
+    ev = []
+    for z, d in ZONES.items():
+        k = d["kind"]; side = "left" if d.get("side") == "L" else "right"
+        if k == "pod":
+            n = d["pod"]; rear = not d["front"]
+            ev += [dict(id=f"pod{n}_rich", zone=z, level=1, art=f"soot streaks at engine {n}'s nozzles, grazed cheek",
+                        effects=dict(thrust={n: 0.92}, fuel_use=1.15), says=f"Engine {n} running rich: 92% thrust, +15% fuel."),
+                   dict(id=f"pod{n}_cheek", zone=z, level=2, art=f"engine {n} armour cheek blown off" + (", fin bent 24 deg" if rear else ""),
+                        effects=dict(thrust={n: 0.85}, **({"yaw_stab": 0.85} if rear else {})),
+                        says=f"Engine {n} bare and derated to 85%; the next hit there goes into the core." + (" Yaw wanders." if rear else "")),
+                   dict(id=f"pod{n}_burst", zone=z, level=3, art=f"engine {n} burst outward, core visible" + (", fin gone" if rear else ""),
+                        effects=dict(thrust={n: 0.0}, fuel_leak=1.8, fire_risk=0.3, **({"yaw_stab": 0.7} if rear else {})),
+                        says=f"Engine {n} dead. Fuel feed leaking until the wing valve shuts.")]
+        elif k == "wing":
+            w = z[5:]; key = WING_KEY[w]; n = d["pod"]
+            ev += [dict(id=f"wing{w}_graze", zone=z, level=1, art="scorched, grazed top skin", effects=dict(drag=1.01), says="Cosmetic."),
+                   dict(id=f"wing{w}_peel", zone=z, level=2, art="top panel peeled: spars, ribs, lines exposed",
+                        effects=dict(lift={key: 0.8}, drag=1.05, hyd_exposed=True), says=f"{d['label'].split(' +')[0]} 80% lift; hydraulic lines exposed."),
+                   dict(id=f"gear{w}_door", zone=z, level=2, art="outer gear door torn off (lies on the ground when landed)",
+                        effects=dict(drag=1.03), says="Leg works; the bay stays open in flight (+3% drag)."),
+                   dict(id=f"wing{w}_break", zone=z, level=3, art=f"wing broken at the peeled bay; engine {n} droops 16 deg",
+                        effects=dict(lift={key: 0.0}, thrust={n: 0.0}, fuel_leak=3.5, flightworthy=False),
+                        says="Wing carries nothing. Fuel line torn: leaks until isolated.")]
+        elif k == "side_bay":
+            ev += [dict(id=f"bay{d['side']}_graze", zone=z, level=1, art="glancing hits on the blister", effects=dict(armour=0.85),
+                        says="Armour scored, still whole."),
+                   dict(id=f"bay{d['side']}_door", zone=z, level=2, art="side-bay armour door hanging by one hinge", effects=dict(drag=1.06),
+                        says="Bay open to the air. Drag +6%, rattles at speed."),
+                   dict(id=f"bay{d['side']}_rounds", zone=z, level=2, art="two rounds through the blister (O2 bottles behind)",
+                        effects=dict(o2_lost=3), says="3 O2 bottles holed. The bay is unpressurised: no cabin venting."),
+                   dict(id=f"bay{d['side']}_breach", zone=z, level=3, art="door gone, blister + hull breach (frames, deck, stores visible)",
+                        effects=dict(breach={"crew_deck": 6.5}, o2_lost=8), says="Crew deck open (6.5 m2). 8 more O2 bottles gone."),
+                   dict(id=f"bay{d['side']}_plate", zone=z, level=3, art="flank plate hanging by its last bolt", effects=dict(armour=0.4, drag=1.04),
+                        says=f"The {side} side armour is down to 40%.")]
+        elif k == "roof":
+            ev += [dict(id="roof_scorch", zone=z, level=1, art="scorched spine plates", effects=dict(power=0.95), says="Radiator spine scorched: power 95%."),
+                   dict(id="roof_fire", zone=z, level=2, art="fire vented through the roof between the spine plates",
+                        effects=dict(breach={"engineering": 1.1}, power=0.6, fire_out_by_vent=True),
+                        says="Engineering open to the outside (1.1 m2). Power 60%. In vacuum the fire dies with the air."),
+                   dict(id="roof_burn", zone=z, level=3, art="roof burn-through grows, antenna mast gone",
+                        effects=dict(breach={"engineering": 3.8}, power=0.35, comms="short range only"),
+                        says="Engineering open 3.8 m2. Power 35%: shields off. Long-range comms lost.")]
+        elif k == "cockpit":
+            ev += [dict(id="pane_crack", zone=z, level=1, art="one cracked side pane", effects=dict(pane_risk=0.15),
+                        says="Pane holds; 15% chance per hard manoeuvre in vacuum that it lets go."),
+                   dict(id="pane_crack2", zone=z, level=2, art="second side pane cracked", effects=dict(pane_risk=0.3),
+                        says="Two cracked panes: 30% chance of losing one under load in vacuum."),
+                   dict(id="nose_rounds", zone=z, level=2, art="two rounds through the nose skin into the avionics bay",
+                        effects=dict(sensors=0.5), says="Avionics hit: scanner and radar range halved."),
+                   dict(id="pane_gone", zone=z, level=3, art="cracked side pane shattered", effects=dict(breach={"cockpit": 0.55}),
+                        says="Cockpit open (0.55 m2): fly suited or from the backup seat."),
+                   dict(id="nose_breach", zone=z, level=3, art="nose skin torn open: frames, avionics racks, lift shaft visible",
+                        effects=dict(sensors=0.0), says="Avionics bay wrecked: scanner and radar dead.")]
+        elif k == "hold":
+            ev += [dict(id="belly_scrape", zone=z, level=1, art="long belly scrape + grazes on the hold flank", effects=dict(),
+                        says="Cosmetic. Paint and primer gone."),
+                   dict(id="hold_rounds", zone=z, level=2, art="two rounds through the hold flank", effects=dict(breach={"hold": 0.25}, cargo_lost=0.1),
+                        says="Hold leaking slowly (0.25 m2); some cargo hit."),
+                   dict(id="hold_breach", zone=z, level=3, art="hold flank torn open: frames and cargo visible",
+                        effects=dict(breach={"hold": 4.5}, cargo_lost=0.35), says="Hold open (4.5 m2). A third of the cargo is lost or ruined.")]
+    return ev
+EVENTS = _events()
+
+# the round 12/13 story as presets: raiders caught the ship on its right side in flight, engine 2 burst,
+# a fire in engineering vented through the roof, then a hard landing.
+PRESETS = {
+    0: {},
+    1: {"pod_2": 1, "side_bay_R": 1, "cockpit": 1, "hold": 1},
+    2: {"pod_2": 3, "pod_4": 2, "wing_FR": 2, "side_bay_R": 2, "roof": 2, "cockpit": 2, "hold": 1},
+    3: {"pod_2": 3, "pod_4": 3, "wing_FR": 3, "side_bay_R": 3, "roof": 3, "cockpit": 3, "hold": 2},
+}
+# a few other mixes the game can produce (used for the tests + the table)
+MIXES = {
+    "left engines shot out": {"pod_1": 3, "pod_3": 2, "wing_FL": 1, "side_bay_L": 1},
+    "nose-first crash": {"cockpit": 3, "wing_FL": 2, "wing_FR": 2, "hold": 1},
+    "hold raid": {"hold": 3, "side_bay_L": 2, "side_bay_R": 2},
+    "rear wing lost": {"wing_RL": 3, "pod_3": 2, "roof": 1},
+}
 
 # parts the fixes take (the ship carries a small stock; the rest is bought at a port)
-REPAIRS = {
-    "graze_armour": ["armour filler x1"], "belly_scrape": [], "pane_crack": ["side pane x1"],
-    "pod2_rich": ["injector set x1"], "baydoor_hang": ["hinge kit x1"], "bay_rounds": ["O2 bottle x3", "patch plate x2"],
-    "roof_fire": ["patch plate x3", "wiring loom x2", "power coupling x1"], "pod2_burst": ["engine core (shop)", "cowl panel x2"],
-    "pod4_cheek": ["armour cheek (shop)"], "wing_peel": ["skin panel x1", "hydraulic line x1"], "gear_door": ["gear door x1"],
-    "fin_bent": ["fin (shop) or straighten"], "pane_crack2": ["side pane x1"], "hull_breach": ["frame section (shop)", "patch plate x6", "O2 bottle x8"],
-    "wing_break": ["outer wing (shop)", "fuel line x1", "hydraulic line x1"], "pane_gone": ["side pane x1"],
-    "fin_antenna": ["antenna mast x1"], "flank_plate": ["bolts + bracket x1"], "roof_fire_big": ["patch plate x6", "wiring loom x4"],
-}
+def _repairs():
+    r = {}
+    for e in EVENTS:
+        i = e["id"]
+        r[i] = ({"rich": ["injector set x1"], "cheek": ["armour cheek (shop)"], "burst": ["engine core (shop)", "cowl panel x2"],
+                 "graze": ["armour filler x1"], "peel": ["skin panel x1", "hydraulic line x1"], "door": ["hinge kit x1"],
+                 "rounds": ["O2 bottle x3", "patch plate x2"], "breach": ["frame section (shop)", "patch plate x6", "O2 bottle x8"],
+                 "plate": ["bolts + bracket x1"], "break": ["outer wing (shop)", "fuel line x1", "hydraulic line x1"]}
+                .get(i.split("_")[-1], []))
+        if i.startswith("gear"): r[i] = ["gear door x1"]
+        if i.startswith("pod") and i.endswith("cheek") and e["zone"] in ("pod_3", "pod_4"): r[i] = r[i] + ["fin (shop) or straighten"]
+    r.update({"roof_scorch": [], "roof_fire": ["patch plate x3", "wiring loom x2", "power coupling x1"],
+              "roof_burn": ["patch plate x6", "wiring loom x4", "antenna mast x1"], "pane_crack": ["side pane x1"], "pane_crack2": ["side pane x1"],
+              "nose_rounds": ["avionics card x2", "patch plate x2"], "pane_gone": ["side pane x1"],
+              "nose_breach": ["avionics rack (shop)", "patch plate x4"], "belly_scrape": [], "hold_rounds": ["patch plate x2"],
+              "hold_breach": ["frame section (shop)", "patch plate x6"]})
+    for e in EVENTS:
+        if e["id"].startswith("wing") and e["id"].endswith("graze"): r[e["id"]] = []
+        if e["id"].startswith("bay") and e["id"].endswith("graze"): r[e["id"]] = ["armour filler x1"]
+    return r
+REPAIRS = _repairs()
 
 # ------------------------------------------------------------------ physics
 GAMMA, R_AIR, T_CABIN, CD = 1.4, 287.0, 293.0, 0.62
@@ -199,28 +273,46 @@ def landing_speed(tw, lift_factor, env):
     L1 = 0.5 * env["rho"] * SHIP["wing_area_m2"] * SHIP["cl_max"] * lift_factor
     return round(math.sqrt(need / L1), 0) if L1 > 0 else None
 
-# ------------------------------------------------------------------ state per stage
-def state(stage):
-    ev = [e for e in EVENTS if e["stage"] <= stage]
+# ------------------------------------------------------------------ state of a damage mix
+def norm(zones):
+    """zones = {zone: level} or a preset number (0-3). Unknown zones raise; levels clamp to 0..3."""
+    if isinstance(zones, int): zones = PRESETS[zones]
+    out = {}
+    for z, l in (zones or {}).items():
+        if z not in ZONES: raise KeyError(f"unknown damage zone {z!r}; zones: {', '.join(ZONE_IDS)}")
+        l = max(0, min(3, int(l)))
+        if l: out[z] = l
+    return out
+
+def events_for(zones):
+    zones = norm(zones)
+    return [e for e in EVENTS if e["level"] <= zones.get(e["zone"], 0)]
+
+def state(zones):
+    zones = norm(zones); ev = events_for(zones)
     s = dict(thrust={k: 1.0 for k in SHIP["pods"]}, lift={"L_front": 1.0, "R_front": 1.0, "L_rear": 1.0, "R_rear": 1.0},
              breach={}, o2=SHIP["o2_bottles"], power=1.0, drag=1.0, yaw=1.0, fuel_leak=0.0, pane_risk=0.0,
-             flightworthy=True, comms="full", fuel_use=1.0)
+             flightworthy=True, comms="full", fuel_use=1.0, sensors=1.0, cargo_lost=0.0, armour={"L": 1.0, "R": 1.0})
     for e in ev:
         fx = e["effects"]
         for k, v in fx.get("thrust", {}).items(): s["thrust"][k] = min(s["thrust"][k], v)
         for k, v in fx.get("lift", {}).items(): s["lift"][k] = min(s["lift"][k], v)
-        for k, v in fx.get("breach", {}).items(): s["breach"][k] = max(s["breach"].get(k, 0), v)
+        for k, v in fx.get("breach", {}).items(): s["breach"][k] = s["breach"].get(k, 0) + v if e["id"].endswith("breach") and e["id"].startswith("bay") else max(s["breach"].get(k, 0), v)
         s["o2"] -= fx.get("o2_lost", 0); s["power"] = min(s["power"], fx.get("power", 1.0))
         s["drag"] *= fx.get("drag", 1.0); s["yaw"] = min(s["yaw"], fx.get("yaw_stab", 1.0))
-        s["fuel_leak"] = max(s["fuel_leak"], fx.get("fuel_leak", 0.0)); s["pane_risk"] = max(s["pane_risk"], fx.get("pane_risk", 0.0))
-        s["fuel_use"] *= fx.get("fuel_use", 1.0)
+        s["fuel_leak"] += fx.get("fuel_leak", 0.0); s["pane_risk"] = max(s["pane_risk"], fx.get("pane_risk", 0.0))
+        s["fuel_use"] *= fx.get("fuel_use", 1.0); s["sensors"] = min(s["sensors"], fx.get("sensors", 1.0))
+        s["cargo_lost"] = max(s["cargo_lost"], fx.get("cargo_lost", 0.0))
+        if "armour" in fx:
+            sd = ZONES[e["zone"]]["side"]; s["armour"][sd] = min(s["armour"][sd], fx["armour"])
         if fx.get("flightworthy") is False: s["flightworthy"] = False
         if "comms" in fx: s["comms"] = fx["comms"]
-    s["events"] = [e["id"] for e in ev]
+    s["o2"] = max(0, s["o2"]); s["drag"] = round(s["drag"], 3); s["fuel_use"] = round(s["fuel_use"], 3)
+    s["events"] = [e["id"] for e in ev]; s["zones"] = zones
     return s
 
-def report(stage):
-    s = state(stage); out = dict(stage=stage, state=s, env={})
+def report(zones, name=""):
+    s = state(zones); out = dict(name=name, zones=s["zones"], state=s, env={})
     for ek, env in ENVIRONMENTS.items():
         r = dict(label=env["label"], compartments=vent_network(s["breach"], env["p"]) if s["breach"] else {})
         tw = hover(s["thrust"], SHIP["mass_t"], env["g"])
@@ -230,7 +322,6 @@ def report(stage):
         r["landing_speed_ms"] = landing_speed(tw, lift_f, env) if s["flightworthy"] else None
         r["can_fly"] = s["flightworthy"] and (env["g"] == 0 or r["can_hover"] or (r["landing_speed_ms"] or 999) < 140)
         r["o2_hours"] = round(s["o2"] * SHIP["o2_hours_per_bottle"], 1)
-        # crew: who needs a suit, and how soon
         suits = []
         for c, v in r["compartments"].items():
             if "suits" in v: suits.append(f"{c}: helmets on within {v['suits']:.0f} s")
@@ -244,9 +335,9 @@ def report(stage):
     cnt = {}
     for e in s["events"]:
         for p in REPAIRS.get(e, []):
-            name, _, n = p.rpartition(" x")
-            if not name or not n.isdigit(): name, n = p, "1"
-            cnt[name] = cnt.get(name, 0) + int(n)
+            name_, _, n = p.rpartition(" x")
+            if not name_ or not n.isdigit(): name_, n = p, "1"
+            cnt[name_] = cnt.get(name_, 0) + int(n)
     out["repairs"] = [k if (k.endswith(")") or " or " in k) else f"{k} x{v}" for k, v in cnt.items()]
     return out
 
@@ -259,35 +350,69 @@ def verdict(r, ek):
     if e["landing_speed_ms"] and e["landing_speed_ms"] < 140: return f"Can't hover (T/W {e['hover_tw']}): running landing at {e['landing_speed_ms']:.0f} m/s."
     return f"Can't hover (T/W {e['hover_tw']}) and air too thin for a running landing."
 
+def _vtxt(d):
+    parts = []
+    for c, v in d.items():
+        nm = c.replace('_', ' ')
+        if v["breached"]: parts.append(f"{nm}: open, helmets in {v['suits']:.0f} s" if "suits" in v else f"{nm}: open, down to {v['final_kPa']:.0f} kPa")
+        else: parts.append(f"{nm}: hatch shut at {v['after_seal_kPa']:.0f} kPa")
+    return "; ".join(parts) or "no venting"
+
+def zone_txt(z):
+    return ", ".join(f"{ZONES[k]['label'].split(' (')[0].split(' +')[0]} {LEVELS[v]}" for k, v in z.items()) or "no damage"
+
 def html_table(reps):
-    names = ["clean", "light", "heavy", "wrecked"]
     rows = []
     for r in reps:
         s = r["state"]; sp = r["env"]["space"]["compartments"]; th = r["env"]["thin_air"]["compartments"]
-        def vtxt(d):
-            parts = []
-            for c, v in d.items():
-                nm = c.replace('_', ' ')
-                if v["breached"]: parts.append(f"{nm}: open, helmets in {v['suits']:.0f} s" if "suits" in v else f"{nm}: open, down to {v['final_kPa']:.0f} kPa")
-                else: parts.append(f"{nm}: hatch shut at {v['after_seal_kPa']:.0f} kPa")
-            return "; ".join(parts) or "no venting"
-        vent_sp, vent_th = vtxt(sp), vtxt(th)
         thr = " / ".join(f"{int(s['thrust'][k] * 100)}" for k in "1234")
-        rows.append(f"<tr><td><b>{names[r['stage']]}</b></td><td>{thr}</td><td>{int(s['power'] * 100)}%</td>"
-                    f"<td>{r['env']['ground']['o2_hours']} h</td><td>{vent_sp}</td><td>{vent_th}</td>"
+        rows.append(f"<tr><td><b>{r['name']}</b><br><small>{zone_txt(r['zones'])}</small></td><td>{thr}</td><td>{int(s['power'] * 100)}%</td>"
+                    f"<td>{r['env']['ground']['o2_hours']} h</td><td>{_vtxt(sp)}</td><td>{_vtxt(th)}</td>"
                     f"<td>{verdict(r, 'ground')}</td><td>{verdict(r, 'space')}</td></tr>")
-    return ("<table class='dm'><tr><th>State</th><th>Thrust % (engines 1/2/3/4)</th><th>Power</th><th>O2 reserve</th>"
+    return ("<table class='dm'><tr><th>Damage</th><th>Thrust % (engines 1/2/3/4)</th><th>Power</th><th>O2 reserve</th>"
             "<th>In space: venting</th><th>In thin air: venting</th><th>On a 1 g planet</th><th>In space</th></tr>" + "".join(rows) + "</table>")
+
+def html_zones():
+    """one row per zone: what light / heavy / wrecked look like and do."""
+    rows = []
+    for z, d in ZONES.items():
+        cells = []
+        for l in (1, 2, 3):
+            ev = [e for e in EVENTS if e["zone"] == z and e["level"] == l]
+            cells.append("<br>".join(f"<b>{e['art']}</b>: {e['says']}" for e in ev))
+        rows.append(f"<tr><td><b>{d['label']}</b><br><small>{z}</small></td>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
+    return ("<table class='dm'><tr><th>Zone</th><th>Light</th><th>Heavy</th><th>Wrecked</th></tr>" + "".join(rows) + "</table>")
+
+def check():
+    """self-test: every zone has all 3 levels, presets + mixes run, physics sane."""
+    for z in ZONES:
+        for l in (1, 2, 3): assert any(e["zone"] == z and e["level"] == l for e in EVENTS), (z, l)
+    assert len({e["id"] for e in EVENTS}) == len(EVENTS), "duplicate event ids"
+    for e in EVENTS: assert e["id"] in REPAIRS, e["id"]
+    r0 = report(0); assert r0["env"]["ground"]["can_hover"] and not r0["env"]["ground"]["compartments"]
+    r3 = report(3); assert not r3["state"]["flightworthy"]
+    one = report({"pod_2": 3}); assert one["state"]["thrust"]["2"] == 0 and one["env"]["ground"]["hover_tw"] < 1.05
+    mir = report({"pod_1": 3}); assert mir["env"]["ground"]["hover_tw"] == one["env"]["ground"]["hover_tw"], "left/right not symmetric"
+    both = state({"side_bay_L": 3, "side_bay_R": 3}); assert both["breach"]["crew_deck"] == 13.0 and both["o2"] == SHIP["o2_bottles"] - 22
+    try: norm({"engine9": 1}); raise AssertionError("bad zone accepted")
+    except KeyError: pass
+    return True
 
 if __name__ == "__main__":
     out_dir = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
-    reps = [report(st) for st in range(4)]
+    check()
+    reps = [report(PRESETS[st], f"Story stage {st}: {LEVELS[st]}") for st in range(4)] + [report(z, n) for n, z in MIXES.items()]
+    zone_table = {z: {str(l): report({z: l}) for l in (1, 2, 3)} for z in ZONES}
     data = dict(ship=SHIP, compartments=COMPARTMENTS, hatches=HATCHES, open_spaces=OPEN_SPACES, environments=ENVIRONMENTS,
-                thresholds=dict(alarm=P_ALARM, suits=P_SUITS, armstrong=P_ARMSTRONG), events=EVENTS, repairs=REPAIRS, stages=reps)
+                thresholds=dict(alarm=P_ALARM, suits=P_SUITS, armstrong=P_ARMSTRONG), levels=LEVELS, zones=ZONES, events=EVENTS,
+                repairs=REPAIRS, presets={str(k): v for k, v in PRESETS.items()}, mixes=MIXES, reports=reps,
+                single_zone={z: {l: dict(thrust=r["state"]["thrust"], breach=r["state"]["breach"], power=r["state"]["power"],
+                                         hover_tw_1g=r["env"]["ground"]["hover_tw"], flightworthy=r["state"]["flightworthy"])
+                                 for l, r in v.items()} for z, v in zone_table.items()})
     json.dump(data, open(os.path.join(out_dir, "damage_model.json"), "w"), indent=1)
-    open(os.path.join(out_dir, "damage_table.html"), "w").write(html_table(reps))
+    open(os.path.join(out_dir, "damage_table.html"), "w").write(html_table(reps) + "\n" + html_zones())
     for r in reps:
-        print(f"--- stage {r['stage']}: thrust {r['state']['thrust']} power {r['state']['power']} O2 {r['state']['o2']} breach {r['state']['breach']}")
+        print(f"--- {r['name']}: {zone_txt(r['zones'])}\n   thrust {r['state']['thrust']} power {r['state']['power']} O2 {r['state']['o2']} breach {r['state']['breach']}")
         for ek in ENVIRONMENTS:
             e = r["env"][ek]; print(f"   {ek:8s} {verdict(r, ek)} | vent {e['compartments']} | fire {e['fire']}")
         print("   repairs:", ", ".join(r["repairs"]))

@@ -3,6 +3,7 @@
 # Camera = game corner view, 35 deg down, from the stern-starboard... (-x,-y) corner: ramp lower-left, nose upper-right.
 import sys, os, json, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pylib")): sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pylib"))
 if "--" in sys.argv: sys.argv = [sys.argv[0]] + sys.argv[sys.argv.index("--") + 1:]
 import bpy, bmesh
 from mathutils import Vector, Matrix
@@ -11,8 +12,9 @@ import kit, a2
 from kit import loft, prof, box, beam, slab, _obj, mat
 
 FAST = "fast" in sys.argv
+ART = "art" in sys.argv          # round 14: round 13 engines on the pods, factory livery, painted + thin lines (two passes)
 ONLY = next((a[5:].split(",") for a in sys.argv if a.startswith("only=")), ["out", "low", "up", "sec"])
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out3"); os.makedirs(OUT, exist_ok=True)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out14_cut" if "art" in sys.argv else "out3"); os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_homefile(use_empty=True)
 sc = bpy.context.scene
 bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, 0))
@@ -361,10 +363,24 @@ def box_cut(name, x0, x1, y0, y1, z0, z1, m=None):
 def cy_of(o):
     return sum((o.matrix_world @ v.co).y for v in o.data.vertices) / max(1, len(o.data.vertices))
 
+def art_parts(objs):
+    """round 13 art on what the cutaway keeps whole: pod intakes + rectangular nozzles + cores (art.engine_art)."""
+    import art, art_look
+    art.CUTMAT = None; art.ATTACH.clear(); art.HOST.clear()
+    PA = dict(P); PA.update(art.mats()); PA['paint'] = bpy.data.materials["paint"]; PA['olive'] = bpy.data.materials["olive"]
+    PA['gun'] = bpy.data.materials["gun"]; PA['fan'] = bpy.data.materials["fanmetal"]
+    names = [o.name for o in objs]; before = {o.name for o in bpy.data.objects}
+    for s in (-1, 1):
+        art.engine_art(PA, "A_fpod", s, a2.FPOD); art.engine_art(PA, "A_rpod", s, a2.RPOD)
+    art.place_all()
+    objs[:] = [bpy.data.objects[n] for n in names if n in bpy.data.objects] + \
+              [o for o in bpy.data.objects if o.name not in before and o.type in ('MESH', 'LIGHT')]
+
 def build(level):
     clear(); LABELS.clear()
     objs = a2.body(P)
     bake(objs)
+    if ART: art_parts(objs)
     for o in list(objs):
         if o.name.endswith("_cut") or o.name in ("A_hull", "A_nose") or (level != "out" and o.name == "A_sterndoor"):
             objs.remove(o); bpy.data.objects.remove(o, do_unlink=True)
@@ -488,6 +504,29 @@ def build(level):
 def person(x, y, zf, rot=0.0):
     for o in kit.captain(x, y, rot): o.location.z += zf
 
+HOLD = bpy.data.materials.new("holdout_all"); HOLD.use_nodes = True
+_hn = HOLD.node_tree; [_hn.nodes.remove(n) for n in list(_hn.nodes) if n.type == 'BSDF_PRINCIPLED']
+_hn.links.new(_hn.nodes.new("ShaderNodeHoldout").outputs[0], _hn.nodes["Material Output"].inputs[0])
+def paint_pass(path, rx):
+    """round 14: the locked look. Pass 1 shaded (no lines), pass 2 thin warm lines only, then the numpy paint filter."""
+    import art_look, paint_look
+    art_look.apply_livery("factory")
+    for m in list(bpy.data.materials): paint_look.rebuild(m)
+    ls.linestyle.color = paint_look.WARM_INK; ls.linestyle.thickness = 1.0
+    sc.render.line_thickness = 0.6 + 0.6 * rx / 1000
+    st = sc.render.image_settings; st.media_type = 'MULTI_LAYER_IMAGE'; st.file_format = 'OPEN_EXR_MULTILAYER'; st.color_depth = '16'
+    exr, lexr = path[:-4] + ".exr", path[:-4] + "_ln.exr"
+    sc.render.use_freestyle = False; sc.render.filepath = exr; bpy.ops.render.render(write_still=True)
+    vl = sc.view_layers[0]; keep = (sc.cycles.samples, sc.cycles.use_denoising)
+    sc.cycles.samples, sc.cycles.use_denoising = 1, False
+    vl.material_override = HOLD; sc.render.use_freestyle = True; sc.render.filepath = lexr
+    g = bpy.data.objects.get("ground"); g.hide_render = True
+    bpy.ops.render.render(write_still=True)
+    g.hide_render = False; vl.material_override = None; sc.cycles.samples, sc.cycles.use_denoising = keep
+    paint_look.post(exr, path, max(1, round(rx / 600)), keep_alpha=True, lines_exr=lexr)
+    os.remove(exr); os.remove(lexr)
+    st.media_type = 'IMAGE'; st.file_format = 'PNG'; st.color_depth = '8'
+
 def shoot(path, d, tgt, osz, rx, ry, labels=(), up_top=False):
     d = Vector(d).normalized(); tgt = Vector(tgt)
     cam.location = tgt + d * 150; cd.ortho_scale = osz
@@ -495,7 +534,8 @@ def shoot(path, d, tgt, osz, rx, ry, labels=(), up_top=False):
     sc.render.resolution_x, sc.render.resolution_y = rx, ry
     sc.render.line_thickness = 1.5 * rx / 1600 + 0.4
     bpy.context.view_layer.update(); sc.render.filepath = path
-    bpy.ops.render.render(write_still=True)
+    if ART: paint_pass(path, rx)
+    else: bpy.ops.render.render(write_still=True)
     px = lambda p: (lambda v: [round(v.x * rx, 1), round((1 - v.y) * ry, 1)])(world_to_camera_view(sc, cam, Vector(p)))
     return {"w": rx, "h": ry, "labels": [[k, t, px(p)] for _, k, t, p in labels]}
 
