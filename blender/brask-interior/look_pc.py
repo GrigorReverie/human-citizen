@@ -12,7 +12,8 @@ from kit import box, beam, mat, _obj
 ROOM = ARGS[0] if ARGS else "hold"
 LIGHT = ARGS[1] if len(ARGS) > 1 else "day"
 FAST = "fast" in ARGS
-OUT = next((a for a in ARGS[2:] if a != "fast"), os.path.join(RUG, "out")); os.makedirs(OUT, exist_ok=True)
+STATE = next((a for a in ARGS[2:] if a in ("away", "win")), "away")
+OUT = next((a for a in ARGS[2:] if a not in ("fast", "away", "win")), os.path.join(RUG, "out")); os.makedirs(OUT, exist_ok=True)
 random.seed(7)
 
 bpy.ops.wm.read_homefile(use_empty=True)
@@ -68,6 +69,7 @@ M['scrA'] = emit("screen_a", (1.0, 0.55, 0.15), 2.5)
 M['led'] = emit("led_g", (0.3, 1.0, 0.4), 4.0)
 M['ledR'] = emit("led_r", (1.0, 0.15, 0.1), 4.0); M['ledW'] = emit("led_w", (1.0, 0.95, 0.85), 3.0)
 M['scrB'] = emit("screen_b", (0.35, 0.6, 1.0), 2.2)
+_sp = M['sect'].node_tree.nodes.get("Principled BSDF"); _sp.inputs["Emission Color"].default_value = (0.13, 0.115, 0.105, 1); _sp.inputs["Emission Strength"].default_value = 1.0
 paint_look.SKIP.update({"lampglow", "screen_t", "screen_a", "led_g", "led_r", "led_w", "screen_b", "glass", "sect", "cable", "strap", "hazard"})
 
 def ring_at(x):
@@ -288,6 +290,28 @@ def person(x, y, z, rot=0.0, suit='white'):
         keep(o)
     return objs
 
+
+WIN_C = [None]
+WINS = []   # (centre, axis) of each viewport, for the "outside opens up" reveal
+def porthole(name, x, z, side, r=0.28, x_axis=False):
+    """round viewport through the hull wall: hole in skin + hidden wall, gunmetal ring, thin glass."""
+    y = side * 6.2
+    bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=4.0, vertices=24, location=(x, y, z), rotation=(math.pi / 2, 0, 0))
+    c = bpy.context.object; c.hide_render = True
+    for o in (bpy.data.objects.get("skin"), GHOSTS.get("skin")):
+        if o: boolean(o, c); apply_mods(o)
+    bpy.data.objects.remove(c, do_unlink=True)
+    yi = inner_y(x, z, 0.32) * side
+    if side > 0:   # only the far ones are seen; near ones exist in the hidden wall (light only)
+        bpy.ops.mesh.primitive_torus_add(major_radius=r + 0.05, minor_radius=0.06, location=(x, yi - side * 0.02, z), rotation=(math.pi / 2, 0, 0))
+        t = bpy.context.object; t.data.materials.append(M['rib']); keep(t)
+        for f in t.data.polygons: f.use_smooth = True
+        bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=0.02, vertices=24, location=(x, yi + side * 0.15, z), rotation=(math.pi / 2, 0, 0))
+        g = bpy.context.object; g.data.materials.append(M['glass']); keep(g)
+        for k in range(4):   # bolt heads round the ring
+            a = k * math.pi / 2 + math.pi / 4
+            keep(box(f"{name}_bolt{k}", (x + math.cos(a) * (r + 0.05), yi - side * 0.06, z + math.sin(a) * (r + 0.05)), (0.05, 0.03, 0.05), M['yellow'], 0.0))
+    WINS.append(Vector((x, yi, z)))
 # ================================================================== HOLD
 def build_hold():
     x0, x1, lin = -23.4, -4.5, 0.32
@@ -371,7 +395,13 @@ def build_hold():
             pipe(f"sling{sx}{sy}", [(-16.0, 0, zc + 1.35), (-16.0 + sx * 1.0, sy * 0.5, zc + 1.2)], 0.015, M['dark'], 6)
     crate("hoisted", "L", (-16.0, 0, zc))
     # captain + loadmaster for scale (loadmaster steering the load)
-    person(-17.8, 1.6, F1, rot=math.radians(-20))
+    for side in (1, -1):
+        for x in (-19.65, -16.65, -13.65): porthole(f"ph{side}{x}", x, F2 + 1.3, side)
+        for x in (-9.75, -6.75): porthole(f"phl{side}{x}", x, 3.95, side)
+    if STATE == "win":
+        person(-16.65, 4.75, F2, rot=math.radians(90)); WIN_C[0] = Vector((-16.65, 6.0, F2 + 1.3))
+    else:
+        person(-17.8, 1.6, F1, rot=math.radians(-20))
     person(-14.6, -1.8, F1, rot=math.radians(150), suit='olive')
     # half load: strapped stacks on the far side and forward, centre lane free for the hoist
     stacks = [((-21.8, 2.3), ["L", "M"]), ((-19.0, 2.3), ["M", "M", "S"]), ((-21.8, -2.4), ["M", "S"]),
@@ -490,7 +520,10 @@ def build_fd():
         for i, (xa, xb) in enumerate(((23.6, 24.9), (24.9, 26.2), (26.2, 27.3))):
             ra, rb_ = offset_ring(ring_at(xa), lin - 0.25), offset_ring(ring_at(xb), lin - 0.25)
             ya, yb = (max(p[0] for p in ra) - 0.02) * s, (max(p[0] for p in rb_) - 0.02) * s
-            if s < 0: continue
+            if s < 0:
+                wc = cutter(f"wcn{i}", xa + 0.05, xb - 0.05, -8.0, -1.0, 6.2, 6.9)
+                for o_ in (sk, GHOSTS['skin']): boolean(o_, wc); apply_mods(o_)
+                bpy.data.objects.remove(wc, do_unlink=True); continue
             g = box(f"win{s}{i}", ((xa + xb) / 2, (ya + yb) / 2, 6.55), (xb - xa - 0.12, 0.05, 0.7), M['glass'], 0.0); keep(g)
             rot(g, 'z', math.atan2(yb - ya, xb - xa))
             keep(box(f"winmul{s}{i}", (xa, ya, 6.55), (0.1, 0.14, 0.85), M['dark'], 0.0))
@@ -546,7 +579,10 @@ def build_fd():
     for i in range(3):
         keep(box(f"rack{i}", (21.0 + i * 1.1, -1.6, AVF + 0.95), (0.8, 0.7, 1.9), M['dark'], 0.03))
     # pilot + captain for scale (pilot seated is implied by the seat; captain standing at the chair)
-    person(21.6, -0.8, F2, rot=math.radians(10))
+    if STATE == "win":
+        person(25.55, 1.9, F2, rot=math.radians(80)); WIN_C[0] = Vector((25.55, 3.0, 6.55))
+    else:
+        person(21.6, -0.8, F2, rot=math.radians(10))
     cap = bulkhead("nosecap", x1 - 0.1, F2, 7.75, lin, (-1.2, 1.2, 6.2, 6.9)); g_ = GHOSTS['nosecap']
     bpy.data.objects.remove(cap, do_unlink=True)
     busy_fd()
@@ -617,6 +653,10 @@ def post_bpy(exr, png, r, lexr):
     rgb = np.clip(lum + (rgb - lum) * 1.12, 0, 1); rgb = np.clip(0.5 + (rgb - 0.5) * 1.08, 0, 1)
     l = _load(lexr); fa = np.clip(l[..., 3:4], 0, 1); frgb = paint_look._srgb(l[..., :3] / np.maximum(fa, 1e-4))
     rgb = rgb * (1 - fa) + frgb * fa
+    return rgb
+
+def save_png(rgb, png):
+    import numpy as np
     h, w, _ = rgb.shape; out = np.concatenate([rgb, np.ones((h, w, 1))], -1)[::-1].astype(np.float32).ravel()
     im = bpy.data.images.new("out", w, h, alpha=False); im.pixels.foreach_set(out)
     im.filepath_raw = png; im.file_format = 'PNG'; im.save()
@@ -634,12 +674,34 @@ st = sc.render.image_settings
 try: st.media_type = 'IMAGE'
 except Exception: pass
 st.file_format = 'OPEN_EXR'; st.color_mode = 'RGBA'; st.color_depth = '16'
-path = f"{OUT}/interior_{ROOM}_{LIGHT}.png"; exr = path[:-4] + ".exr"; lexr = path[:-4] + "_ln.exr"
-sc.render.use_freestyle = False; sc.render.filepath = exr; bpy.ops.render.render(write_still=True)
+path = f"{OUT}/interior_{ROOM}_{LIGHT}_{STATE}.png"; exr = path[:-4] + ".exr"; lexr = path[:-4] + "_ln.exr"; oexr = path[:-4] + "_out.exr"
+# camera sees a calm dark backdrop instead of the world (lighting still uses the real sky)
+wn = world.node_tree; bgn = wn.nodes["Background"]; outn = wn.nodes["World Output"]
+lp = wn.nodes.new("ShaderNodeLightPath"); dk = wn.nodes.new("ShaderNodeBackground"); dk.inputs[0].default_value = (0.045, 0.045, 0.05, 1); dk.inputs[1].default_value = 1.0
+mx = wn.nodes.new("ShaderNodeMixShader"); wn.links.new(lp.outputs["Is Camera Ray"], mx.inputs[0])
+wn.links.new(bgn.outputs[0], mx.inputs[1]); wn.links.new(dk.outputs[0], mx.inputs[2])
+def inside(on):
+    wn.links.new((mx if on else bgn).outputs[0], outn.inputs["Surface"])
+    for o in GROUND: o.visible_camera = not on
+sc.render.use_freestyle = False
+inside(True); sc.render.filepath = exr; bpy.ops.render.render(write_still=True)
+if STATE == "win":
+    inside(False); sc.render.filepath = oexr; bpy.ops.render.render(write_still=True)
 vl = sc.view_layers[0]; sc.cycles.samples, sc.cycles.use_denoising, sc.render.film_transparent = 1, False, True
 vl.material_override = HOLD; sc.render.use_freestyle = True; sc.render.filepath = lexr
 for o in GROUND + list(GHOSTS.values()): o.hide_render = True
 bpy.ops.render.render(write_still=True)
-post_bpy(exr, path, max(1, round(rx / 700)), lexr)
+import numpy as np
+rgb = post_bpy(exr, None, max(1, round(rx / 700)), lexr)
+if STATE == "win":
+    from bpy_extras.object_utils import world_to_camera_view
+    o_rgb = post_bpy(oexr, None, max(1, round(rx / 700)), lexr)
+    c = WIN_C[0].copy(); c.z += DZ; p = world_to_camera_view(sc, cam, c)
+    H, W = rgb.shape[:2]; yy, xx = np.mgrid[0:H, 0:W]
+    d_ = np.hypot(xx - p.x * W, yy - (1 - p.y) * H) / W
+    m = np.clip((0.2 - d_) / 0.09, 0, 1)[..., None]; m = m * m * (3 - 2 * m)
+    rgb = rgb * (1 - m) + o_rgb * m
+    os.remove(oexr)
+save_png(rgb, path)
 os.remove(exr); os.remove(lexr)
 print("wrote", path)
