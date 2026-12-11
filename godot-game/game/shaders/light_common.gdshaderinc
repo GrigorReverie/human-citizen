@@ -1,0 +1,121 @@
+// Shared lighting for every lit surface in the game (ship, props, ground, people).
+// Painted look: soft two-band sun light, cool shadow side, warm sun.
+// Live shadows come from the GLOBAL HEIGHT BUFFER (project rule, heightmap-shadows):
+//   hf_top = highest surface per ground cell, hf_bot = lowest surface (the back-face layer),
+//   both 16-bit packed in R (high byte) + G (low byte), z = HF_Z0 + v * (HF_Z1 - HF_Z0), 0 = empty.
+// Each pixel ray-marches towards the sun through that buffer. Small moving things (people) are not
+// in the buffer: they are shadowed analytically as capsules (cap0..cap3).
+
+global uniform sampler2D hf_top;
+global uniform sampler2D hf_bot;
+global uniform vec4 hf_rect;          // x0, z0 (world), size (m), steps
+global uniform float hf_mode;         // 0 off, 1 height buffer
+global uniform vec3 sun_dir;          // unit vector TOWARDS the sun
+global uniform vec4 sun_color;
+global uniform vec4 sky_color;     // fill from above (cool)
+global uniform vec4 shade_color;   // shadow side tint (cool violet)
+global uniform vec4 bounce_color;  // warm bounce from the ground
+global uniform vec4 cap0;             // captain capsule: foot x, y, z, radius (1.75 m tall)
+global uniform vec4 cap1;
+global uniform vec4 cap2;
+global uniform vec4 cap3;
+
+const float HF_Z0 = -1.0;
+const float HF_Z1 = 39.0;
+
+float hf_dec(vec2 rg) {
+	return HF_Z0 + (rg.r * 255.0 * 256.0 + rg.g * 255.0) / 65535.0 * (HF_Z1 - HF_Z0);
+}
+
+float hash12(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+// distance between the ray o + d t (t >= 0) and the segment a..b
+float ray_seg(vec3 o, vec3 d, vec3 a, vec3 b) {
+	vec3 ba = b - a;
+	vec3 oa = a - o;
+	float dd = dot(d, ba);
+	float bb = dot(ba, ba);
+	float den = bb - dd * dd;
+	float s = den > 1e-5 ? clamp((dot(d, ba) * dot(d, oa) - dot(oa, ba)) / den, 0.0, 1.0) : 0.0;
+	vec3 q = a + ba * s;
+	float t = max(dot(q - o, d), 0.0);
+	return length(o + d * t - q);
+}
+
+float cap_shadow(vec3 p, vec4 c) {
+	if (c.w <= 0.0) {
+		return 0.0;
+	}
+	vec3 a = c.xyz + vec3(0.0, c.w, 0.0);
+	vec3 b = c.xyz + vec3(0.0, 1.75 - c.w, 0.0);
+	if (distance(p.xz, c.xz) < c.w * 0.9 && p.y > c.y + 0.05) {
+		return 0.0;     // on the person themselves
+	}
+	float dist = ray_seg(p, sun_dir, a, b);
+	return 1.0 - smoothstep(c.w * 0.75, c.w * 1.25, dist);
+}
+
+// 1 = in sun, 0 = in shadow
+float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
+	float occ = 0.0;
+	if (hf_mode > 0.5) {
+		vec3 L = sun_dir;
+		float steps = hf_rect.w;
+		// start just off the surface (roof fix: ignore blockers within 0.4 m)
+		vec3 p = wp + n * 0.12 + L * 0.4;
+		float t_end = max((HF_Z1 - 4.0 - p.y) / max(L.y, 0.26), 1.0);
+		t_end = min(t_end, 80.0);
+		// steps bunch up near the surface (contact shadows stay crisp), small jitter hides banding
+		float jit = 0.35 * hash12(frag);
+		for (int i = 0; i < 64; i++) {
+			if (float(i) >= steps) {
+				break;
+			}
+			float k = (float(i) + jit) / steps;
+			float t = t_end * k * k;
+			vec3 q = p + L * t;
+			vec2 uv = (q.xz - hf_rect.xy) / hf_rect.z;
+			if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
+				break;
+			}
+			ivec2 ts = textureSize(hf_top, 0);
+			ivec2 ti = clamp(ivec2(uv * vec2(ts)), ivec2(0), ts - 1);
+			vec2 tr = texelFetch(hf_top, ti, 0).rg;
+			if (tr.r + tr.g > 0.0) {
+				float top = hf_dec(tr);
+				ivec2 bs = textureSize(hf_bot, 0);
+				// the bottom pass looks up, so its image is upside down in z
+				vec2 bt = texelFetch(hf_bot, clamp(ivec2(vec2(uv.x, 1.0 - uv.y) * vec2(bs)), ivec2(0), bs - 1), 0).rg;
+				float bot = (bt.r + bt.g > 0.0) ? hf_dec(bt) : -1.0;
+				float bias = 0.12 + 0.02 * t;
+				float inside = smoothstep(0.0, 0.25, top - q.y - bias) * smoothstep(-0.25, 0.0, q.y - bot + 0.05);
+				occ = max(occ, inside);
+				if (occ > 0.99) {
+					break;
+				}
+			}
+		}
+	}
+	occ = max(occ, cap_shadow(wp, cap0));
+	occ = max(occ, cap_shadow(wp, cap1));
+	occ = max(occ, cap_shadow(wp, cap2));
+	occ = max(occ, cap_shadow(wp, cap3));
+	return 1.0 - occ;
+}
+
+// painted light: soft two-band sun, cool sky fill, warm bounce from below
+vec3 paint_light(vec3 albedo, vec3 n, float vis) {
+	float ndl = dot(n, sun_dir);
+	float lit = smoothstep(-0.02, 0.22, ndl);
+	float band = mix(0.78, 1.0, smoothstep(0.30, 0.62, ndl));
+	vec3 direct = sun_color.rgb * lit * band * vis;
+	float up = n.y * 0.5 + 0.5;
+	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, up) * 0.62;
+	// shadow side leans violet (painted shadow colour)
+	amb = mix(amb, shade_color.rgb, (1.0 - lit * vis) * 0.35);
+	return albedo * (direct + amb);
+}

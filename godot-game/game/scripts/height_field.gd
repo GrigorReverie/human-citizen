@@ -1,0 +1,114 @@
+extends Node3D
+class_name HeightField
+## The global height buffer (project rule: live shadows from height maps).
+## Two orthographic passes over the pad see only render layer 2, where every shadow caster keeps a
+## copy of its mesh with the height shader: TOP looks down (highest surface per cell), BOTTOM looks
+## up (lowest surface = the back-face layer, so light passes under wings and the belly).
+## Same 16-bit encoding as the Blender bakes. Redrawn only when something moved.
+## Mode "baked" swaps in the Blender walk-top height map (P14_walk_top_h) for comparison.
+
+const HEIGHT_PASS := preload("res://shaders/height_pass.gdshader")
+const BAKED := preload("res://ships/brask/P14_walk_top_h_rg.png")
+
+var origin := Vector2(-56, -56)     # world x, z of the buffer's top-left corner
+var extent := 112.0                 # metres
+var px := 1024
+var steps := 40
+var mode := "live"                  # live | baked | off
+var material: ShaderMaterial
+var top_vp: SubViewport
+var bot_vp: SubViewport
+var _empty: ImageTexture
+var _dirty := 2
+
+
+func _init() -> void:
+	material = ShaderMaterial.new()
+	material.shader = HEIGHT_PASS
+	material.set_shader_parameter("out_srgb", 0.0)
+
+
+func _ready() -> void:
+	top_vp = _pass(true)
+	bot_vp = _pass(false)
+	var img := Image.create(1, 1, false, Image.FORMAT_RGB8)
+	img.fill(Color(0, 0, 0))
+	_empty = ImageTexture.create_from_image(img)
+	set_mode(mode)
+
+
+func _pass(top: bool) -> SubViewport:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(px, px)
+	vp.transparent_bg = false
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	vp.positional_shadow_atlas_size = 0
+	add_child(vp)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = extent
+	cam.cull_mask = 2
+	cam.near = 0.5
+	cam.far = 80.0
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0, 0, 0)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_exposure = 1.0
+	cam.environment = env
+	vp.add_child(cam)
+	var c := Vector3(origin.x + extent * 0.5, 0, origin.y + extent * 0.5)
+	if top:
+		cam.position = c + Vector3(0, 60, 0)
+		cam.look_at_from_position(cam.position, c, Vector3(0, 0, -1))
+	else:
+		cam.position = c + Vector3(0, -4, 0)
+		cam.look_at_from_position(cam.position, c + Vector3(0, 10, 0), Vector3(0, 0, 1))
+	cam.current = true
+	return vp
+
+
+func set_mode(m: String) -> void:
+	mode = m
+	if m == "off":
+		RenderingServer.global_shader_parameter_set("hf_mode", 0.0)
+		return
+	RenderingServer.global_shader_parameter_set("hf_mode", 1.0)
+	if m == "baked":
+		# P14_walk_top_h: ortho 72 m centred on Blender (-1.5, 0), 0.1 m per pixel, no back-face layer
+		RenderingServer.global_shader_parameter_set("hf_top", BAKED)
+		RenderingServer.global_shader_parameter_set("hf_bot", _empty)
+		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(-37.5, -36.0, 72.0, steps))
+	else:
+		RenderingServer.global_shader_parameter_set("hf_top", top_vp.get_texture())
+		RenderingServer.global_shader_parameter_set("hf_bot", bot_vp.get_texture())
+		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
+		mark_dirty()
+
+
+func set_steps(n: int) -> void:
+	steps = n
+	set_mode(mode)
+
+
+func mark_dirty() -> void:
+	_dirty = 2
+
+
+func _process(_delta: float) -> void:
+	if _dirty > 0 and mode == "live":
+		top_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		bot_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_dirty -= 1
+
+
+## Adds a height copy of a mesh instance (props, people) to the buffer.
+func add_caster(mi: MeshInstance3D) -> void:
+	var h := MeshInstance3D.new()
+	h.mesh = mi.mesh
+	h.layers = 2
+	h.material_override = material
+	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_child(h)

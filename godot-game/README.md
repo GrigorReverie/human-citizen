@@ -1,0 +1,67 @@
+# Human Citizen: the Godot game
+
+The future game, in Godot 4.7 (Compatibility renderer, so it runs in a phone browser).
+First slice: the round 14 Brask (from `brask-r10/export.py`) parked on the Halden Flats pad.
+The live HTML game is untouched; the older `godot-starter/` (placeholder Brask you can walk into) stays as it was.
+
+**Play:** open `web/index.html` from a web server, or the GitHub Pages link once merged:
+https://grigorreverie.github.io/human-citizen/godot-game/web/
+
+Walk: drag on the left of the screen (WASD on a computer). Zoom: pinch or the mouse wheel.
+Everything else is behind the **TEST** button (top right). A tap outside the panel closes it.
+
+| tab | what it does |
+|---|---|
+| DAMAGE | each of the 13 zones at clean / light / heavy / wrecked, the round 13 story stages, the 4 named mixes, and **HIT THE SHIP**: tap a part and that zone goes up one level |
+| EFFECTS | what the damage does, from `damage_model.json`: thrust per engine, wing lift, hover thrust/weight, landing run-in speed, power, sensors, O2, fuel leak, breaches, what the ship says, parts to fix it |
+| PANELS | the 10 maintenance panels (side bays, wing panels, engine cowls); a damaged zone can't open its panel |
+| PAINT | factory or used trader (Halden Haulage) |
+| ENGINES | pods to flight or hover pose, and the **hover test**: pods swing down, burners light per engine, the ship lifts only if hover thrust/weight is at least 1.05; otherwise it strains and sits back down |
+| AIR | outside = landed / thin air / space; cabin pressure per room vents live through the breaches (same formulas as `damage_model.vent_network`), hatches shut 4 s after a fast drop, plumes at the holes |
+| LIGHT | shadows from the live height buffer, the Blender bake, or off; sun presets and a sun sweep; thin lines on/off; phone quality; a view of the height buffer |
+
+Link options (for tests and quick looks): `?dmg=story2`, `?dmg=hold raid`, `?dmg=pod_2:3,roof:2`, `&livery=factory`,
+`&panels=all`, `&tilt=1&now=1`, `&env=space`, `&sun=0..3`, `&zoom=40`, `&at=x,z` (captain position), `&shadows=baked`,
+`&hover=1`, `&tab=EFFECTS`.
+
+## How it works
+
+```
+game/
+  ships/brask/   brask.glb + brask_export.json + damage_model.json (copied from the round 14 export),
+                 P14_walk_top_h_rg.png (the Blender walk-top height map, re-packed to the game's encoding)
+  scripts/brask.gd          loads the glb, switches the groups, liveries, pivots, decals, collision, hit boxes
+  scripts/damage_model.gd   state(), hover(), landing_speed() and the live venting, ported from damage_model.py
+  scripts/height_field.gd   the global height buffer: two orthographic passes (top and underside) over 112 m
+  scripts/main.gd           scene, sun, hover test, effects (vents, fire, smoke, fuel leaks), link options
+  scripts/ui.gd             the TEST panel (design system: dark glass, cream hairline, caps, amber main action)
+  shaders/light_common.gdshaderinc   painted light + the ray-march through the height buffer + capsule shadows
+  shaders/paint.gdshader    ship and props: real material colours, livery wear, zone decals
+  shaders/outline.gdshader  the thin lines (depth based, orthographic)
+  tests/pip_test.gd         headless playtest (run: godot --headless -s res://tests/pip_test.gd)
+  tests/shots.gd            stills (xvfb-run godot --rendering-driver opengl3 -s res://tests/shots.gd -- out=a.png dmg=story3)
+web/             the browser build
+```
+
+- **Groups.** One of `dmg_<zone>_L0..L3` per zone. `open_<panel>` replaces `dmg_<zone>_L0` while that zone is clean.
+  `livery_<name>` stencils; an engine's stencil goes at pod level 2+. Collision is built for the parts that reach
+  captain height and is switched with them.
+- **Pivots.** `pivot_tilt_pod_N`: Blender -90° about Y = Godot +90° about Z (3.5 s, eased). `pivot_break_<wing>` turns
+  `wrecked_deg` about X when the wing is wrecked (1.2 s). Paint noise and decals sit in ship rest space, so they ride
+  with the pods and wings.
+- **Decals.** `brask_export.json` decals per zone and level (scorch, soot, scrape, bare, graze, primer) are drawn by the
+  paint shader on that zone's own meshes. Level 1 is decals only.
+- **Shadows (project rule: live shadows from height maps).** Every caster keeps a copy of its mesh on render layer 2.
+  Two orthographic cameras draw world height into 1024² buffers, 16-bit in red + green, the same encoding as the
+  Blender bakes: the top layer and the underside (back-face) layer. They redraw only when something moved. Each pixel
+  ray-marches towards the sun through both layers (40 steps, 24 on phones), so light passes under the wings and the belly.
+  People are not in the buffer: they are shadowed as capsules. Sun floor 15°.
+  The Blender bake mode uses `P14_walk_top_h` (top layer only). It was rendered in the parked pose (kneeling, ramp
+  down), 2.6 m lower than the glb, so it is lifted 2.6 m; the live buffer follows the real pose.
+- **Camera.** Orthographic, 45° to the corner, 35° down: the same view the Blender art is rendered with.
+
+## Rebuild the web version
+
+```
+godot --headless --path godot-game/game --export-release "Web" ../web/index.html
+```

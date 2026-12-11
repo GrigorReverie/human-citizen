@@ -1,0 +1,448 @@
+extends Node3D
+class_name Brask
+## The Brask (round 14 export) in the game: loads brask.glb + brask_export.json and drives
+##  - damage per zone: exactly one of dmg_<zone>_L0..L3 shown per zone (+ decals per level)
+##  - maintenance panels: open_<panel> shown instead of dmg_<zone>_L0 while that zone is clean
+##  - liveries: paint-zone colours + livery_<name> stencils (engine stencils hide at pod level 2+)
+##  - pivots: pivot_tilt_pod_N (flight 0 .. hover -90 deg) and pivot_break_<wing> (droop when wrecked)
+##  - collision for the parts at captain height, switched with the groups
+##  - effects from damage_model.json (thrust, lift, air venting) via DamageModel
+## Blender coords (x fwd, y left, z up) -> Godot (x, z, -y). Nose is +X.
+
+signal changed
+
+const PAINT := preload("res://shaders/paint.gdshader")
+const GLASS := preload("res://shaders/glass.gdshader")
+const GLB := preload("res://ships/brask/brask.glb")
+const ZONE_ORDER := ["pod_1", "pod_2", "pod_3", "pod_4", "wing_FL", "wing_FR", "wing_RL", "wing_RR",
+	"side_bay_L", "side_bay_R", "roof", "cockpit", "hold"]
+const TILT_TIME := 3.5          # s, flight <-> hover (round 10 mechanic)
+const BREAK_TIME := 1.2
+const KIND := {"scorch": 1, "soot": 2, "scrape": 3, "bare": 4, "graze": 5, "primer": 6}
+## material look table: name -> [metal, emission, paint_zone]
+const MAT := {
+	"baremetal": [1.0, 0.0, 0.0], "steel": [0.6, 0.0, 0.0], "frame_al": [0.5, 0.0, 0.0], "fanmetal": [0.8, 0.0, 0.0],
+	"heatmetal": [0.7, 0.0, 0.0], "valve": [0.3, 0.0, 0.0], "screen": [0.0, 0.7, 0.0], "screen2": [0.0, 0.7, 0.0],
+	"lampstrip": [0.0, 1.4, 0.0], "zone_main": [0.0, 0.0, 1.0], "zone_second": [0.0, 0.0, 1.0],
+	"zone_under": [0.0, 0.0, 1.0], "zone_accent": [0.0, 0.0, 1.0], "zone_patch_a": [0.0, 0.0, 1.0],
+	"zone_patch_b": [0.0, 0.0, 1.0], "hull": [0.0, 0.0, 1.0], "plate": [0.2, 0.0, 0.0],
+}
+
+var info: Dictionary            # brask_export.json
+var model: DamageModel
+var glb: Node3D
+var lift := 2.4
+var groups := {}                # group name -> Node3D
+var group_shapes := {}          # group name -> [CollisionShape3D]
+var pivots := {}                # "tilt_pod_1" -> Node3D
+var pivot_rest := {}            # pivot -> Transform3D relative to the ship at rest
+var frame_of := {}              # MeshInstance3D -> frame id ("ship", "tilt_pod_1", ...)
+var mats := {}                  # key -> ShaderMaterial
+var mats_by_frame := {}         # frame -> [ShaderMaterial]
+var mats_by_name := {}          # material name -> [ShaderMaterial]
+var glow_mats := {}             # "fire1".."fire4", "blue1".. -> [ShaderMaterial]
+var mesh_instances: Array[MeshInstance3D] = []
+var height_material: Material   # set by the height field before build()
+
+var levels := {}                # zone -> 0..3
+var open_panels := {}           # panel -> true
+var livery := "trader"
+var tilt := 0.0                 # 0 flight .. 1 hover (current)
+var tilt_goal := 0.0
+var breaks := {}                # wing -> current droop 0..1
+var glow_fire := 0.0            # burner glow level (0 parked, ~3 flight, ~7 hover)
+var moving := false             # a pivot moved this frame (height buffer must redraw)
+var _dirty_vis := true
+
+
+func _ready() -> void:
+	info = JSON.parse_string(FileAccess.get_file_as_string("res://ships/brask/brask_export.json"))
+	lift = float(info.get("lift", 2.4))
+	model = DamageModel.new()
+	for z in ZONE_ORDER:
+		levels[z] = 0
+	for w in ["FL", "FR", "RL", "RR"]:
+		breaks[w] = 0.0
+	glb = GLB.instantiate()
+	add_child(glb)
+	var root: Node3D = glb.get_node("Brask")
+	for n in root.find_children("*", "Node3D", true, false):
+		var nm := String(n.name)
+		if n is MeshInstance3D:
+			continue
+		if nm.begins_with("pivot_"):
+			pivots[nm.substr(6)] = n
+		else:
+			groups[nm] = n
+	for p in pivots:
+		pivot_rest[p] = _rel(pivots[p])
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		_dress(mi)
+	apply_all()
+
+
+func _rel(n: Node3D) -> Transform3D:
+	return global_transform.affine_inverse() * n.global_transform
+
+
+# ------------------------------------------------------------------ materials
+func _frame_for(n: Node) -> String:
+	var p := n.get_parent()
+	while p and p != glb:
+		var nm := String(p.name)
+		if nm.begins_with("pivot_"):
+			return nm.substr(6)
+		p = p.get_parent()
+	return "ship"
+
+
+func _decal_zone(group: String) -> String:
+	if group.begins_with("dmg_"):
+		var core := group.substr(4).get_slice("__", 0)       # e.g. pod_1_L2 / side_bay_R_L3
+		return core.substr(0, core.length() - 3)
+	if group.begins_with("base__tilt_pod_"):
+		return "pod_" + group.substr(15)
+	return ""
+
+
+func _dress(mi: MeshInstance3D) -> void:
+	mesh_instances.append(mi)
+	var group := String(mi.get_parent().name)
+	var frame := _frame_for(mi)
+	frame_of[mi] = frame
+	var dz := _decal_zone(group)
+	mi.layers = 1
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var is_glass := false
+	for s in mi.mesh.get_surface_count():
+		var src := mi.mesh.surface_get_material(s)
+		var mname := String(src.resource_name) if src else "steel"
+		if mname == "glass":
+			is_glass = true
+		mi.set_surface_override_material(s, _material(mname, frame, dz, src))
+	# height buffer copy (top + bottom passes see layer 2 only); glass casts no shadow
+	if height_material and not is_glass:
+		var h := MeshInstance3D.new()
+		h.mesh = mi.mesh
+		h.layers = 2
+		h.material_override = height_material
+		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_child(h)
+	# collision for whatever reaches down to captain height (gear, legs, belly, ramp)
+	var aabb := mi.global_transform * mi.get_aabb()
+	if aabb.position.y < 2.3 and not is_glass:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		cs.shape = mi.mesh.create_trimesh_shape()
+		body.add_child(cs)
+		mi.add_child(body)
+		if not group_shapes.has(group):
+			group_shapes[group] = []
+		group_shapes[group].append(cs)
+
+
+func _material(mname: String, frame: String, dz: String, src: Material) -> ShaderMaterial:
+	var key := "%s|%s|%s" % [mname, frame, dz]
+	if mats.has(key):
+		return mats[key]
+	var m := ShaderMaterial.new()
+	var col := Color(0.5, 0.5, 0.5)
+	if src is BaseMaterial3D:
+		col = src.albedo_color
+	if mname == "glass":
+		m.shader = GLASS
+	else:
+		m.shader = PAINT
+		m.set_shader_parameter("albedo", col)
+		var t: Array = MAT.get(mname, [0.0, 0.0, 0.0])
+		m.set_shader_parameter("metal", t[0])
+		m.set_shader_parameter("emission", t[1])
+		m.set_shader_parameter("emission_color", col.lightened(0.3))
+		m.set_shader_parameter("paint_zone", t[2])
+		m.set_shader_parameter("grain", 0.035 if t[2] > 0.5 else 0.02)
+		if mname.begins_with("glow_"):
+			var blue := mname == "glow_blue"
+			m.set_shader_parameter("albedo", Color(0.2, 0.2, 0.22))
+			m.set_shader_parameter("emission_color", Color(0.45, 0.7, 1.0) if blue else Color(1.0, 0.55, 0.2))
+			var pod := frame.substr(9) if frame.begins_with("tilt_pod_") else "0"
+			var gk := ("blue" if blue else "fire") + pod
+			if not glow_mats.has(gk):
+				glow_mats[gk] = []
+			glow_mats[gk].append(m)
+	if not mats_by_frame.has(frame):
+		mats_by_frame[frame] = []
+	mats_by_frame[frame].append(m)
+	if not mats_by_name.has(mname):
+		mats_by_name[mname] = []
+	mats_by_name[mname].append(m)
+	m.set_meta("decal_zone", dz)
+	mats[key] = m
+	return m
+
+
+# ------------------------------------------------------------------ state
+func set_level(zone: String, lvl: int) -> void:
+	levels[zone] = clampi(lvl, 0, 3)
+	_dirty_vis = true
+	changed.emit()
+
+
+func set_levels(d: Dictionary) -> void:
+	for z in ZONE_ORDER:
+		levels[z] = clampi(int(d.get(z, 0)), 0, 3)
+	_dirty_vis = true
+	changed.emit()
+
+
+func set_panel(panel: String, open: bool) -> void:
+	if open:
+		open_panels[panel] = true
+	else:
+		open_panels.erase(panel)
+	_dirty_vis = true
+	changed.emit()
+
+
+func panel_allowed(panel: String) -> bool:
+	return levels[info["panels"][panel]["zone"]] == 0
+
+
+func set_livery(name: String) -> void:
+	livery = name
+	_dirty_vis = true
+	changed.emit()
+
+
+func set_tilt_goal(v: float) -> void:
+	tilt_goal = clampf(v, 0.0, 1.0)
+
+
+func state() -> Dictionary:
+	return model.state(levels)
+
+
+func apply_all() -> void:
+	# hide every switchable group, then show what the state asks for
+	for g in groups:
+		if g == "base" or g.begins_with("base__"):
+			_show(g, true)
+		elif g.begins_with("dmg_") or g.begins_with("open_") or g.begins_with("livery_"):
+			_show(g, false)
+	var zones: Dictionary = info["zones"]
+	for z in zones:
+		var lvl := int(levels[z])
+		var shown: Array = zones[z]["groups"][str(lvl)]
+		var panel_open := false
+		if lvl == 0:
+			for p in info["panels"]:
+				if info["panels"][p]["zone"] == z and open_panels.has(p):
+					panel_open = true
+					for g in info["panels"][p]["groups"]:
+						_show(g, true)
+		if not panel_open:
+			for g in shown:
+				_show(g, true)
+	var lv: Dictionary = info["liveries"][livery]
+	for g in lv["groups"]:
+		_show(g, true)
+	for pod in lv["engine_stencils"]:
+		var hide := int(levels["pod_" + pod]) >= 2
+		for g in lv["engine_stencils"][pod]:
+			_show(g, not hide)
+	_apply_livery_colours()
+	_apply_decals()
+	_dirty_vis = false
+	moving = true
+
+
+func _show(g: String, v: bool) -> void:
+	if not groups.has(g):
+		return
+	groups[g].visible = v
+	for cs in group_shapes.get(g, []):
+		cs.disabled = not v
+
+
+func _apply_livery_colours() -> void:
+	var lv: Dictionary = info["liveries"][livery]
+	var c: Dictionary = lv["colours"]
+	var zone_mats: Dictionary = info["paint_zone_materials"]
+	for mname in zone_mats:
+		var key: String = zone_mats[mname]
+		if not c.has(key):
+			continue
+		var a: Array = c[key]
+		var col := Color(a[0], a[1], a[2]).linear_to_srgb()
+		for m in mats_by_name.get(mname, []):
+			m.set_shader_parameter("albedo", col)
+	for list in mats_by_name.values():
+		for m in list:
+			m.set_shader_parameter("wear", c.get("wear", 0.0))
+			m.set_shader_parameter("grime", c.get("grime", 0.0))
+			m.set_shader_parameter("rust", c.get("rust", 0.0))
+			m.set_shader_parameter("fade", c.get("fade", 0.0))
+			m.set_shader_parameter("swap", c.get("swap", 0.0))
+
+
+## Blender model coords (+lift) -> Godot ship space
+func b2g(v: Array, add_lift := true) -> Vector3:
+	return Vector3(v[0], v[2] + (lift if add_lift else 0.0), -v[1])
+
+
+func _apply_decals() -> void:
+	var by_zone := {}
+	for z in ZONE_ORDER:
+		var lvl := int(levels[z])
+		var a := []
+		var b := []
+		var c := []
+		if lvl > 0 and info["decals"].has(z):
+			for d in info["decals"][z].get(str(lvl), []):
+				if a.size() >= 8:
+					break
+				var kind: int = KIND.get(d["kind"], 0)
+				var p := b2g(d["c"])
+				a.append(Vector4(p.x, p.y, p.z, kind))
+				var dir := b2g(d.get("dir", [0, 0, 0]), false)
+				b.append(Vector4(dir.x, dir.y, dir.z, float(d.get("L", 0.0))))
+				if d["kind"] == "primer":
+					var h: Array = d["half"]
+					c.append(Vector4(h[0], 1.0, h[2], h[1]))      # half x, alpha, half y(up), half z
+				else:
+					c.append(Vector4(float(d.get("r", d.get("w", 1.0))), float(d.get("a", 0.85)), 0.0, 0.0))
+		while a.size() < 8:
+			a.append(Vector4.ZERO)
+			b.append(Vector4.ZERO)
+			c.append(Vector4.ZERO)
+		by_zone[z] = [a, b, c, mini(8, info["decals"].get(z, {}).get(str(lvl), []).size()) if lvl > 0 else 0]
+	for m in mats.values():
+		var dz: String = m.get_meta("decal_zone")
+		if dz == "" or not by_zone.has(dz):
+			continue
+		var d: Array = by_zone[dz]
+		m.set_shader_parameter("dec_a", d[0])
+		m.set_shader_parameter("dec_b", d[1])
+		m.set_shader_parameter("dec_c", d[2])
+		m.set_shader_parameter("dec_n", d[3])
+
+
+# ------------------------------------------------------------------ pivots + glow
+func _process(delta: float) -> void:
+	if _dirty_vis:
+		apply_all()
+	moving = false
+	if not is_equal_approx(tilt, tilt_goal):
+		tilt = move_toward(tilt, tilt_goal, delta / TILT_TIME)
+		moving = true
+	for w in breaks:
+		var goal := 1.0 if int(levels["wing_" + w]) >= 3 else 0.0
+		if not is_equal_approx(breaks[w], goal):
+			breaks[w] = move_toward(breaks[w], goal, delta / BREAK_TIME)
+			moving = true
+	_pose()
+	_update_frames()
+
+
+func _pose() -> void:
+	var pv: Dictionary = info["pivots"]
+	for w in ["FL", "FR", "RL", "RR"]:
+		var k: String = "break_wing_" + w
+		if pivots.has(k):
+			var ang: float = deg_to_rad(float(pv[k]["wrecked_deg"])) * _ease(breaks[w])
+			pivots[k].basis = Basis(Vector3.RIGHT, ang)
+	for i in range(1, 5):
+		var k := "tilt_pod_%d" % i
+		if pivots.has(k):
+			var ang := deg_to_rad(float(pv[k]["hover_deg"])) * _ease(tilt)
+			# Blender axis +Y = Godot -Z
+			pivots[k].basis = Basis(Vector3(0, 0, -1), ang)
+
+
+func _ease(t: float) -> float:
+	return t * t * (3.0 - 2.0 * t)
+
+
+## rest_from_world for every frame, so paint noise and decals ride on tilting pods and drooping wings
+func _update_frames() -> void:
+	var ship_inv := global_transform.affine_inverse()
+	for f in mats_by_frame:
+		var x: Transform3D
+		if f == "ship":
+			x = ship_inv
+		else:
+			x = pivot_rest[f] * pivots[f].global_transform.affine_inverse()
+		var m4 := Projection(x)
+		for m in mats_by_frame[f]:
+			m.set_shader_parameter("rest_from_world", m4)
+
+
+func set_glow(fire: Dictionary, blue := 0.0) -> void:
+	## fire = {"1": level, ...}: burner glow per pod (a dead pod stays dark)
+	for i in range(1, 5):
+		for m in glow_mats.get("fire%d" % i, []):
+			m.set_shader_parameter("emission", float(fire.get(str(i), 0.0)))
+		for m in glow_mats.get("blue%d" % i, []):
+			m.set_shader_parameter("emission", blue)
+
+
+# ------------------------------------------------------------------ hits
+## Ray (world) against the zone hit boxes; pods and wings follow their pivots. Returns "" if none.
+func hit_zone(from: Vector3, dir: Vector3) -> String:
+	var best := ""
+	var best_t := INF
+	for z in info["zones"]:
+		var frame := "ship"
+		if z.begins_with("pod_"):
+			frame = "tilt_pod_" + z.substr(4)
+		elif z.begins_with("wing_"):
+			frame = "break_wing_" + z.substr(5)
+		var x: Transform3D = global_transform.affine_inverse() if frame == "ship" else pivot_rest[frame] * pivots[frame].global_transform.affine_inverse()
+		var o := x * from
+		var d := (x.basis * dir).normalized()
+		for hb in info["zones"][z]["hit_boxes"]:
+			var lo := Vector3(hb[0], hb[4], -hb[3])
+			var hi := Vector3(hb[1], hb[5], -hb[2])
+			var t := _ray_box(o, d, lo, hi)
+			if t >= 0.0 and t < best_t:
+				best_t = t
+				best = z
+	return best
+
+
+static func _ray_box(o: Vector3, d: Vector3, lo: Vector3, hi: Vector3) -> float:
+	var t0 := -INF
+	var t1 := INF
+	for i in 3:
+		if absf(d[i]) < 1e-8:
+			if o[i] < lo[i] or o[i] > hi[i]:
+				return -1.0
+		else:
+			var a := (lo[i] - o[i]) / d[i]
+			var b := (hi[i] - o[i]) / d[i]
+			t0 = maxf(t0, minf(a, b))
+			t1 = minf(t1, maxf(a, b))
+	if t1 < maxf(t0, 0.0):
+		return -1.0
+	return maxf(t0, 0.0)
+
+
+# ------------------------------------------------------------------ where things vent, burn and leak (ship space)
+const VENT_AT := {
+	"engineering": [Vector3(3.6, 13.33, 1.4), Vector3(0, 1, 0)],          # roof hole
+	"hold": [Vector3(-17.2, 13.6, 4.4), Vector3(0, 1, 0)],                # hold roof hole
+	"cockpit": [Vector3(24.0, 9.6, 2.6), Vector3(0.2, 0.35, 1.0)],        # shattered right side pane
+}
+
+
+func vent_points(breach: Dictionary) -> Array:
+	## [room, position, direction] for each breached room (crew deck vents through the side bay holes)
+	var out := []
+	for room in breach:
+		if room == "crew_deck":
+			if int(levels["side_bay_L"]) >= 3:
+				out.append([room, Vector3(-1.8, 9.0, -8.7), Vector3(0, 0.15, -1)])
+			if int(levels["side_bay_R"]) >= 3:
+				out.append([room, Vector3(-1.8, 9.0, 8.7), Vector3(0, 0.15, 1)])
+		elif VENT_AT.has(room):
+			out.append([room, VENT_AT[room][0], VENT_AT[room][1].normalized()])
+	return out
