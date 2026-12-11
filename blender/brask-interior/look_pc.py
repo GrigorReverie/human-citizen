@@ -299,6 +299,7 @@ def person(x, y, z, rot=0.0, suit='white'):
 
 
 WIN_C = [None]
+WIN_N = [Vector((0, 1, 0))]   # outward normal of the window the captain looks out of
 WINS = []   # (centre, axis) of each viewport, for the "outside opens up" reveal
 CARD_RECTS = []   # (rect, floor_z) collected while building
 def porthole(name, x, z, side, r=0.36, x_axis=False):
@@ -593,7 +594,7 @@ def build_fd():
         keep(box(f"rack{i}", (21.0 + i * 1.1, -1.6, AVF + 0.95), (0.8, 0.7, 1.9), M['dark'], 0.03))
     # pilot + captain for scale (pilot seated is implied by the seat; captain standing at the chair)
     if STATE == "win":
-        person(26.35, 2.25, F2, rot=math.radians(80)); WIN_C[0] = Vector((26.4, 3.3, 6.28))
+        person(26.35, 2.25, F2, rot=math.radians(80)); WIN_C[0] = Vector((26.4, 3.3, 6.28)); WIN_N[0] = Vector((0.3, 1.0, 0.1)).normalized()
     else:
         person(21.6, -0.8, F2, rot=math.radians(10))
     cap = bulkhead("nosecap", x1 - 0.1, F2, 7.75, lin, (-3.0, 3.0, 6.0, 9.0)); g_ = GHOSTS['nosecap']
@@ -719,6 +720,20 @@ def save_png(rgb, png):
     im = bpy.data.images.new("out", w, h, alpha=False); im.pixels.foreach_set(out)
     im.filepath_raw = png; im.file_format = 'PNG'; im.save()
 
+def reveal(rgb, o_rgb, wc, wn, half=42.0, soft=12.0, length=0.8):
+    """captain at a window: the outside opens up as a cone from the window, looking out along its normal."""
+    import numpy as np
+    from bpy_extras.object_utils import world_to_camera_view
+    c = wc.copy(); c.z += DZ; p = world_to_camera_view(sc, cam, c); q = world_to_camera_view(sc, cam, c + wn * 3.0)
+    H, W = rgb.shape[:2]; yy, xx = np.mgrid[0:H, 0:W]
+    ax, ay = p.x * W, (1 - p.y) * H; dx, dy = (q.x - p.x) * W, -(q.y - p.y) * H; dl = max(1e-6, math.hypot(dx, dy)); dx, dy = dx / dl, dy / dl
+    vx, vy = xx - ax, yy - ay; r = np.hypot(vx, vy) / W
+    along = (vx * dx + vy * dy) / W; ang = np.degrees(np.arccos(np.clip(along / np.maximum(r, 1e-6), -1, 1)))
+    cone = np.clip((half - ang) / soft, 0, 1) * np.clip((length - along) / 0.14, 0, 1) * (along > 0)
+    disc = np.clip((0.07 - r) / 0.04, 0, 1)
+    m = np.maximum(cone, disc)[..., None]; m = m * m * (3 - 2 * m)
+    return rgb * (1 - m) + o_rgb * m
+
 # ---- shoot (paint pass + thin lines on top, the same as the hull renders)
 HOLD = bpy.data.materials.new("holdout_all"); HOLD.use_nodes = True
 _hn = HOLD.node_tree; [_hn.nodes.remove(n) for n in list(_hn.nodes) if n.type == 'BSDF_PRINCIPLED']
@@ -754,11 +769,8 @@ rgb = post_bpy(exr, None, max(1, round(rx / 700)), lexr)
 if STATE == "win":
     from bpy_extras.object_utils import world_to_camera_view
     o_rgb = post_bpy(oexr, None, max(1, round(rx / 700)), lexr)
-    c = WIN_C[0].copy(); c.z += DZ; p = world_to_camera_view(sc, cam, c)
-    H, W = rgb.shape[:2]; yy, xx = np.mgrid[0:H, 0:W]
-    d_ = np.hypot(xx - p.x * W, yy - (1 - p.y) * H) / W
-    m = np.clip((0.2 - d_) / 0.09, 0, 1)[..., None]; m = m * m * (3 - 2 * m)
-    rgb = rgb * (1 - m) + o_rgb * m
+    save_png(rgb, path[:-4] + "_in.png"); save_png(o_rgb, path[:-4] + "_out.png")   # kept so the reveal can be re-shaped without a render
+    rgb = reveal(rgb, o_rgb, WIN_C[0], WIN_N[0])
     os.remove(oexr)
 save_png(rgb, path)
 os.remove(exr); os.remove(lexr)
