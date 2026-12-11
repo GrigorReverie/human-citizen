@@ -293,6 +293,7 @@ def person(x, y, z, rot=0.0, suit='white'):
 
 WIN_C = [None]
 WINS = []   # (centre, axis) of each viewport, for the "outside opens up" reveal
+CARD_RECTS = []   # (rect, floor_z) collected while building
 def porthole(name, x, z, side, r=0.36, x_axis=False):
     """round viewport through the hull wall: hole in skin + hidden wall, gunmetal ring, thin glass."""
     y = side * 6.2
@@ -398,6 +399,10 @@ def build_hold():
     for side in (1, -1):
         for x in (-19.65, -16.65, -13.65): porthole(f"ph{side}{x}", x, F2 + 1.3, side)
         for x in (-9.75, -6.75): porthole(f"phl{side}{x}", x, 3.95, side)
+        for x in (-19.65, -16.65, -13.65): porthole(f"pha{side}{x}", x, 3.75, side)
+    for x, z in ((-9.75, 3.95), (-6.75, 3.95), (-19.65, 3.75), (-16.65, 3.75), (-13.65, 3.75)):
+        r_ = 0.3; yw = 6.0
+        CARD_RECTS.append(([(x - r_, yw, z - r_), (x + r_, yw, z - r_), (x + r_, yw, z + r_), (x - r_, yw, z + r_)], F1))
     if STATE == "win":
         person(-16.65, 4.75, F2, rot=math.radians(90)); WIN_C[0] = Vector((-16.65, 6.0, F2 + 1.3))
     else:
@@ -526,6 +531,7 @@ def build_fd():
                 bpy.data.objects.remove(wc, do_unlink=True); continue
             g = box(f"win{s}{i}", ((xa + xb) / 2, (ya + yb) / 2, 6.52), (xb - xa - 0.12, 0.05, 1.0), M['glass'], 0.0); keep(g)
             rot(g, 'z', math.atan2(yb - ya, xb - xa))
+            CARD_RECTS.append(([(xa + 0.06, ya, 6.02), (xb - 0.06, yb, 6.02), (xb - 0.06, yb, 7.03), (xa + 0.06, ya, 7.03)], F2))
             keep(box(f"winmul{s}{i}", (xa, ya, 6.55), (0.1, 0.14, 1.15), M['dark'], 0.0))
             keep(box(f"wintop{i}", ((xa + xb) / 2, (ya + yb) / 2, 7.08), (xb - xa, 0.16, 0.08), M['dark'], 0.0))
             wc = cutter(f"wc{i}", xa + 0.05, xb - 0.05, 1.0, 8.0, 6.0, 7.05); boolean(sk, wc); apply_mods(sk); g_ = GHOSTS['skin']; boolean(g_, wc); apply_mods(g_); bpy.data.objects.remove(wc, do_unlink=True)
@@ -599,6 +605,31 @@ for o in bpy.data.objects:
 paint_look.apply(sc, sun, coll, 1600)
 bg = world.node_tree.nodes["Background"]
 VOLS = []
+
+SUNV = Vector((0.15, 0.9, 0.38)).normalized()
+def beam_card(rect, floor_z, col, k):
+    """rect = 4 world corners of a window opening; sweep them along the light to the floor; additive glow, camera only."""
+    D = -SUNV
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new()
+    a = [bm.verts.new(p) for p in rect]
+    b = [bm.verts.new(Vector(p) + D * max(0.2, (p[2] - floor_z) / -D.z)) for p in rect]
+    for i in range(4):
+        j = (i + 1) % 4; f = bm.faces.new((a[i], a[j], b[j], b[i]))
+        for l, u in zip(f.loops, (0, 0, 1, 1)): l[uv].uv = (u, 0)
+    me = bpy.data.meshes.new("beam"); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new("beam", me); coll.objects.link(o)
+    m = bpy.data.materials.new("beam"); m.use_nodes = True; nt = m.node_tree
+    for n in list(nt.nodes):
+        if n.type != 'OUTPUT_MATERIAL': nt.nodes.remove(n)
+    tc = nt.nodes.new("ShaderNodeUVMap"); sp = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(tc.outputs[0], sp.inputs[0])
+    inv = nt.nodes.new("ShaderNodeMath"); inv.operation = 'SUBTRACT'; inv.inputs[0].default_value = 1.0; nt.links.new(sp.outputs[0], inv.inputs[1])
+    pw = nt.nodes.new("ShaderNodeMath"); pw.operation = 'POWER'; pw.inputs[1].default_value = 1.4; nt.links.new(inv.outputs[0], pw.inputs[0])
+    mu = nt.nodes.new("ShaderNodeMath"); mu.operation = 'MULTIPLY'; mu.inputs[1].default_value = k; nt.links.new(pw.outputs[0], mu.inputs[0])
+    em = nt.nodes.new("ShaderNodeEmission"); em.inputs[0].default_value = (*col, 1); nt.links.new(mu.outputs[0], em.inputs[1])
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent"); ad = nt.nodes.new("ShaderNodeAddShader")
+    nt.links.new(em.outputs[0], ad.inputs[0]); nt.links.new(tr.outputs[0], ad.inputs[1]); nt.links.new(ad.outputs[0], nt.nodes["Material Output"].inputs[0])
+    me.materials.append(m)
+    o.visible_shadow = o.visible_diffuse = o.visible_glossy = o.visible_transmission = o.visible_volume_scatter = False
+    VOLS.append(o); return o
 def haze(x0, x1, y0, y1, z0, z1, dens):
     v = box("haze", ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2 + DZ), (x1 - x0, y1 - y0, z1 - z0), None, 0.0)
     m = bpy.data.materials.new("haze"); m.use_nodes = True; nt = m.node_tree
@@ -608,9 +639,11 @@ def haze(x0, x1, y0, y1, z0, z1, dens):
     pv.inputs["Color"].default_value = (1.0, 0.97, 0.92, 1)
     nt.links.new(pv.outputs[0], nt.nodes["Material Output"].inputs["Volume"]); v.data.materials.append(m)
     coll.objects.link(v); sc.collection.objects.unlink(v); VOLS.append(v)
-if ROOM == "hold": haze(-23.2, -4.7, -6.0, 6.0, F1, C2 + 0.4, 0.018)
-else: haze(19.3, 27.2, -4.2, 4.2, F2, 7.7, 0.03)
 sc.cycles.volume_bounces = 0
+for rect, fz in CARD_RECTS:
+    rr = [(p[0], p[1], p[2] + DZ) for p in rect]
+    if NIGHT: beam_card(rr, fz + DZ, (0.55, 0.7, 1.0), 0.35)
+    else: beam_card(rr, fz + DZ, (1.0, 0.9, 0.72), 0.9)
 # interior light is the same day and night: the room is closed (ghost shell), only the ramp/windows let daylight in
 ld = bpy.data.lights.new("fill", 'AREA'); ld.shape = 'RECTANGLE'
 if ROOM == "hold":
@@ -637,7 +670,7 @@ ld.color = (1.0, 0.82, 0.62); fo = bpy.data.objects.new("fill", ld); sc.collecti
 if NIGHT:
     bg.inputs[0].default_value = (0.05, 0.07, 0.14, 1); bg.inputs[1].default_value = 0.5
     sun.data.color = (0.55, 0.68, 1.0); sun.data.energy = 1.1; sun.data.angle = math.radians(1.5)
-    sun.rotation_euler = (-Vector((0.15, 0.85, 0.55)).normalized()).to_track_quat('-Z', 'Y').to_euler()
+    sun.rotation_euler = (-Vector((0.15, 0.9, 0.38)).normalized()).to_track_quat('-Z', 'Y').to_euler()
     # ramp floodlights pooling on the sand
     if ROOM == "hold":
         for s in (-1, 1):
@@ -645,11 +678,11 @@ if NIGHT:
             lo = bpy.data.objects.new(f"flood{s}", ld); sc.collection.objects.link(lo)
             lo.location = (-23.8, s * 3.6, 7.0 + DZ); lo.rotation_euler = (Vector((-6, 0, -6.5))).to_track_quat('-Z', 'Y').to_euler()
 else:
-    sun.rotation_euler = (-Vector((0.15, 0.85, 0.55)).normalized()).to_track_quat('-Z', 'Y').to_euler()
+    sun.rotation_euler = (-Vector((0.15, 0.9, 0.38)).normalized()).to_track_quat('-Z', 'Y').to_euler()
     sun.data.energy = 6.0; sun.data.angle = math.radians(1.5)
     bg.inputs[1].default_value = 1.0
     for o in bpy.data.objects:   # by day the lamps step back: the windows lead the mood
-        if o.type == 'LIGHT' and o.name != "sun": o.data.energy *= 0.45
+        if o.type == 'LIGHT' and o.name != "sun": o.data.energy *= 0.7
 for m in bpy.data.materials:
     if m.name in ("lampglow", "screen_t", "screen_a", "led_g"):
         continue
