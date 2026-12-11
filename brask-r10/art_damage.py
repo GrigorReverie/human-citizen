@@ -37,6 +37,12 @@ def surf(objname, x, z, s, ang=0.0):
     if not ok: return Vector((x, s * 7.0, z)), Vector((0, s, 0))
     return loc, nrm.normalized()
 
+def surf_top(objname, x, y, z0=11.9):
+    """point + normal on a skin seen from straight above (model coords)."""
+    o = bpy.data.objects[objname]; bpy.context.view_layer.update()
+    ok, loc, nrm, idx = o.ray_cast(Vector((x, y, 40.0)), Vector((0, 0, -1)), depsgraph=bpy.context.evaluated_depsgraph_get())
+    return (loc, nrm.normalized()) if ok else (Vector((x, y, z0)), Vector((0, 0, 1)))
+
 def hole(zone, c, n, r, targets, dep=(0.7, 0.4), comp=None, inward=True):
     HOLES.append(dict(zone=zone, c=tuple(c), n=tuple(n), r=r, targets=tuple(targets), dep=dep, comp=comp, inward=inward))
 
@@ -232,16 +238,20 @@ def shatter(P, s):
 
 # ---------------------------------------------------------------- hold + belly
 def hold_zone(P, z, lvl, landed):
-    s = -1
+    # art to camera: the hold flank hides behind the rear wing and engine 4 from the game camera, so hits land on the hold ROOF
+    # (a strafing pass from above), which the camera sees; the belly scrape stays underneath for the landed view's edge.
     fld(kind="scrape", c=(14.5, 0, 1.4), dir=(-1, 0, 0), L=26, w=3.0)    # belly_scrape
-    fld(kind="graze", c=(-18.9, s * 7.35, 6.6), r=0.91, dir=(-1, 0, 0))
-    fld(kind="graze", c=(-17.3, s * 7.35, 5.3), r=0.715, dir=(-1, 0, 0))
+    fld(kind="graze", c=(-19.6, -4.6, 11.2), r=0.9, dir=(-1, 0, 0))
+    fld(kind="graze", c=(-15.2, -2.2, 11.2), r=0.7, dir=(-1, 0, 0))
     if lvl < 2: return
     if lvl == 2:   # hold_rounds
-        for x, zz, r in ((-16.6, 5.8, 0.34), (-15.1, 4.6, 0.28)):
-            p, n = surf("A_hull", x, zz, s); hole(z, p, n, r, ("A_hull",), (0.7, 0.4), comp="hold")
+        for x, y, r in ((-16.0, -4.6, 0.34), (-18.6, -4.2, 0.28)):
+            p, n = surf_top("A_tier", x, y); hole(z, p, n, r, ("A_hull", "A_tier"), (1.4, 0.4), comp="hold")
     else:          # hold_breach
-        p, n = surf("A_hull", -16.4, 5.3, s); hole(z, p, n, 1.4, ("A_hull",), (2.0, 0.4), comp="hold")
+        p, n = surf_top("A_tier", -17.2, -4.4); hole(z, p, n, 1.4, ("A_hull", "A_tier", "A_spine0"), (2.0, 0.6), comp="hold")
+        fld(kind="soot", c=(-17.2, -4.4, HOLD_TOP), dir=(-1, 0, 0), L=6.0, w=2.0, a=0.5)
+
+HOLD_TOP = 11.2   # hull top over the hold (model coords, flat from x -22 to -14.5)
 
 ZONE_FN = dict(pod=pod_zone, wing=wing_zone, side_bay=bay_zone, roof=roof_zone, cockpit=cockpit_zone, hold=hold_zone)
 

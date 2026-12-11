@@ -297,7 +297,7 @@ ZSHOT = {   # zone -> close-up (direction, model-coord target, ortho size); righ
     "side_bay_R": ((-0.3, -1, 0.2), lambda: (-3.6, -8.6, 6.6), 12),
     "roof": ((-0.45, -0.5, 0.75), lambda: (2.6, -1.6, 10.9), 11),
     "cockpit": ((0.25, -1, 0.25), lambda: (23.0, -3.6, 5.6), 9),
-    "hold": ((-0.25, -1, 0.18), lambda: (-16.2, -7.2, 5.0), 10),
+    "hold": ((-0.35, -0.5, 0.79), lambda: (-17.2, -4.4, 11.2), 11),
 }
 LEFT = (-GC[0], -GC[1] * -1, GC[2]) if False else (-math.cos(math.radians(35)) * math.cos(math.radians(45)), math.cos(math.radians(35)) * math.sin(math.radians(45)), math.sin(math.radians(35)))
 

@@ -69,7 +69,7 @@ for sd, s in (("L", 1), ("R", -1)):
                                    box=[_mir((-13.4, 5.2, -9.6, -6.2, 3.8, 9.4), s)])
 ZONES["roof"] = dict(label="Roof spine + engineering", kind="roof", side=None, box=[(-1.0, 8.4, -4.4, 4.4, 9.4, 12.6)])
 ZONES["cockpit"] = dict(label="Cockpit + nose (avionics bay)", kind="cockpit", side=None, box=[(14.2, 29.5, -6.0, 6.0, 1.6, 9.4)])
-ZONES["hold"] = dict(label="Cargo hold + belly", kind="hold", side=None, box=[(-24.4, -13.6, -8.2, 8.2, 1.2, 9.6), (-13.6, 15.0, -6.6, 6.6, 0.6, 2.4)])
+ZONES["hold"] = dict(label="Cargo hold + belly", kind="hold", side=None, box=[(-24.4, -13.6, -8.2, 8.2, 1.2, 9.6), (-13.6, 15.0, -6.6, 6.6, 0.6, 2.4), (-24.4, -13.6, -6.2, 6.2, 9.6, 12.4)])
 ZONE_IDS = list(ZONES)
 
 # effects: thrust{pod: factor}, lift{wing: factor}, breach{compartment: area m2}, o2_lost bottles, power factor,
@@ -131,11 +131,11 @@ def _events():
                    dict(id="nose_breach", zone=z, level=3, art="nose skin torn open: frames, avionics racks, lift shaft visible",
                         effects=dict(sensors=0.0), says="Avionics bay wrecked: scanner and radar dead.")]
         elif k == "hold":
-            ev += [dict(id="belly_scrape", zone=z, level=1, art="long belly scrape + grazes on the hold flank", effects=dict(),
+            ev += [dict(id="belly_scrape", zone=z, level=1, art="long belly scrape + grazes on the hold roof", effects=dict(),
                         says="Cosmetic. Paint and primer gone."),
-                   dict(id="hold_rounds", zone=z, level=2, art="two rounds through the hold flank", effects=dict(breach={"hold": 0.25}, cargo_lost=0.1),
+                   dict(id="hold_rounds", zone=z, level=2, art="two rounds through the hold roof (strafed from above)", effects=dict(breach={"hold": 0.25}, cargo_lost=0.1),
                         says="Hold leaking slowly (0.25 m2); some cargo hit."),
-                   dict(id="hold_breach", zone=z, level=3, art="hold flank torn open: frames and cargo visible",
+                   dict(id="hold_breach", zone=z, level=3, art="hold roof torn open: frames and cargo visible",
                         effects=dict(breach={"hold": 4.5}, cargo_lost=0.35), says="Hold open (4.5 m2). A third of the cargo is lost or ruined.")]
     return ev
 EVENTS = _events()
