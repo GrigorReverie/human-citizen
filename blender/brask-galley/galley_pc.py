@@ -338,8 +338,7 @@ def low_wall(name, x0, x1, y0, y1, h=1.2, gaps=()):
         segs = nxt
     for i, (a, b, c, d) in enumerate(segs):
         cx, cy = (a + b) / 2, (c + d) / 2; sx, sy = b - a, d - c
-        keep(box(f"{name}{i}", (cx, cy, F2 + h / 2), (sx, sy, h), M['wall'], 0.01))
-        keep(box(f"{name}{i}_k", (cx, cy, F2 + 0.15), (sx + 0.02, sy + 0.02, 0.3), M['olive'], 0.01))
+        keep(box(f"{name}{i}", (cx, cy, F2 + h / 2), (sx, sy, h), KM['panel'], 0.01))
         keep(box(f"{name}{i}_cap", (cx, cy, F2 + h - 0.01), (sx + 0.01, sy + 0.01, 0.03), M['sect'], 0.0))
     ghost_box(name + "_ghost", ((x0 + x1) / 2, (y0 + y1) / 2, F2 + (h + CEIL) / 2 + 0.01), (x1 - x0, y1 - y0, CEIL - h))
 
@@ -382,6 +381,9 @@ def corner_chamfer(name, x_face, dirx, w=0.32):
     pts_a = [(x_face + 0.01 * dirx, YF - d - 0.02 - w, F2 + z) for d, z in P3.PROF[:-1]]
     pts_b = [(x_face + dirx * (w + 0.01), YF - d - 0.02, F2 + z) for d, z in P3.PROF[:-1]]
     P3.tube(pts_a, .025, KM['frame_dk'], 0); P3.tube(pts_b, .025, KM['frame_dk'], 0)
+    # section cap on top of the corner, closing it up to the cut ceiling (no light slit at the crown)
+    d, z = P3.PROF[-2]; y0 = YF - d - 0.02 - w - 0.03
+    keep(box(name + "_cap", (x_face + dirx * (w + 0.06) / 2, (y0 + YF) / 2, F2 + z + 0.02), (w + 0.06, YF - y0, 0.05), M['sect'], 0.0))
 
 def corner_post(name, x, y, h, s=0.3):
     """square corner post where two walls meet (section cap on top when it is cut)."""
@@ -434,11 +436,92 @@ def fwd_bulkhead(x, hatch_y, opening_w=1.9):
     for i in range(n):
         j = (i + 1) % n; bm.faces.new((a[i], a[j], b[j], b[i]))
     bm.faces.new(list(reversed(a))); bm.faces.new(b); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    o = _obj("fwdbh", bm, M['wall']); keep(o)
+    o = _obj("fwdbh", bm, KM['panel']); keep(o)
     c = cutter("fwdbh_op", x - 1, x + 1, hatch_y - opening_w / 2, hatch_y + opening_w / 2, F2 - 0.1, F2 + 2.7)
     boolean(o, c); apply_mods(o); bpy.data.objects.remove(c, do_unlink=True)
-    keep(box("fwdbh_kick", (x - 0.16, (YN + YF) / 2 - 0.2, F2 + 0.15), (0.04, YF - YN - 0.4, 0.3), M['olive'], 0.0))
     keep(box("fwdbh_cap", (x, (YN + YF - 1.0) / 2, F2 + CEIL + 0.015), (0.32, YF - YN - 1.0, 0.03), M['sect'], 0.0))
+
+
+# ---------------- round 3: one ship wall everywhere, a spaceship pressure hatch, nothing on the floor to trip over
+P3.foot_loops = lambda *a, **k: None      # 0 g = EVA pack (Grigor 2026-12-11): no foot loops or grab bars on the floor
+
+def lining(name, axis, face, sgn, a0, a1, zt, frames=(), gaps=(), trims=((0.9, None), (2.02, None))):
+    """the far wall's lining applied to a flat wall face: olive lower band, panel seams, dark trims at the far wall's band
+    heights, gunmetal I-beam frames. axis 'x' = face normal along x at x=face (span along y), 'y' = normal along y.
+    sgn = which way the face looks (-1 = toward -axis)."""
+    def B(nm, u, z, du, dz, dn, off, mat):
+        n = face + sgn * off
+        c = (n, u, F2 + z) if axis == 'x' else (u, n, F2 + z)
+        s = (dn, du, dz) if axis == 'x' else (du, dn, dz)
+        keep(box(nm, c, s, mat, 0.004))
+    segs = [(a0, a1)]
+    for g0, g1 in gaps:
+        segs = [p for a, b in segs for p in (((a, b),) if g1 <= a or g0 >= b else ((a, g0), (g1, b))) if p[1] - p[0] > 0.02]
+    for i, (a, b) in enumerate(segs):
+        B(f"{name}_ol{i}", (a + b) / 2, min(0.9, zt) / 2, b - a, min(0.9, zt), 0.02, 0.01, KM['olive'])
+        for k, (z, lim) in enumerate(trims):
+            bb = min(b, lim) if lim is not None else b
+            if z < zt - 0.02 and bb - a > 0.05: B(f"{name}_tr{i}{k}", (a + bb) / 2, z, bb - a, 0.035, 0.035, 0.018, KM['frame_dk'])
+        # vertical panel seams every ~0.75 m between the trims (thin dark grooves)
+        n = int((b - a) / 0.75)
+        for k in range(1, n + 1):
+            u = a + k * (b - a) / (n + 1)
+            if all(abs(u - f) > 0.2 for f in frames):
+                B(f"{name}_sm{i}{k}", u, (0.9 + min(2.02, zt)) / 2, 0.012, min(2.02, zt) - 0.9, 0.006, 0.004, KM['frame_dk'])
+    for j, u in enumerate(frames):
+        B(f"{name}_fw{j}", u, zt / 2, 0.03, zt, 0.12, 0.06, KM['frame'])        # web
+        B(f"{name}_ff{j}", u, zt / 2, 0.13, zt, 0.025, 0.125, KM['frame'])      # flange toward the room
+        for z in (0.25, 0.6, 1.05, 1.5, 1.95):
+            if z < zt - 0.1:
+                for s in (-1, 1): B(f"{name}_fr{j}{z}{s}", u + s * 0.045, z, 0.018, 0.018, 0.012, 0.14, KM['steel'])
+
+def ship_hatch(m):
+    """section pressure hatch (spaceship, not a ground door): thick gunmetal pressure collar with a bolt ring set into the
+    bulkhead, recessed rounded leaf with a handwheel, six dogs, viewport, heavy hinges, status lamp, conduit around it.
+    The collar's base is the raised sill; nothing stands on the floor in front of it."""
+    BW, BH, OW, OH, SILL = 1.9, 2.45, .9, 2.0, .2
+    zc = SILL + OH / 2
+    bulk = P3.box(BW, .3, BH, (0, 0, BH / 2), m['panel'], bevel=.004)
+    band = P3.box(BW, .32, .9, (0, 0, .45), m['olive'], bevel=.004)
+    for o in (bulk, band): P3.cut(o, P3.poly_prism(P3.rr(OW + .02, OH + .02, .32), .8, None, (0, 0, zc), bevel=0))
+    col = P3.poly_prism(P3.rr(1.44, 2.36, .55), .16, m['frame'], (0, -.23, 1.18), bevel=.014)
+    P3.cut(col, P3.poly_prism(P3.rr(OW + .06, OH + .06, .34), .5, None, (0, -.23, zc), bevel=0))
+    stp = P3.poly_prism(P3.rr(1.16, 2.2, .44), .05, m['frame_dk'], (0, -.33, 1.18), bevel=.008)
+    P3.cut(stp, P3.poly_prism(P3.rr(OW + .06, OH + .06, .34), .5, None, (0, -.33, zc), bevel=0))
+    # bolt ring on the collar face
+    for x in (-.64, .64):
+        for k in range(8): P3.cyl(.022, .02, (x, -.315, .3 + k * .26), m['steel'], (90, 0, 0), 8, 0)
+    for k in range(5): P3.cyl(.022, .02, (-.36 + k * .18, -.315, 2.26), m['steel'], (90, 0, 0), 8, 0)
+    # leaf, recessed in the collar
+    leaf = P3.poly_prism(P3.rr(OW + .04, OH + .04, .33), .1, m['bluegrey'], (0, -.12, zc), bevel=.012)
+    P3.poly_prism(P3.rr(OW - .16, OH - .2, .26), .03, m['frame_dk'], (0, -.18, zc), bevel=.008)       # stiffener plate
+    for z in (zc - .55, zc + .25): P3.box(OW - .2, .035, .05, (0, -.2, z), m['frame'], bevel=.006)
+    P3.torus(.12, .025, (0, -.2, zc + .62), m['frame'], (90, 0, 0)); P3.cyl(.11, .02, (0, -.19, zc + .62), m['glass'], (90, 0, 0), 24, 0)
+    P3.torus(.2, .022, (0, -.27, zc - .12), m['steel'], (90, 0, 0))                                    # handwheel
+    for a in (0, 45, 90, 135): P3.box(.4, .016, .022, (0, -.265, zc - .12), m['steel'], (0, a, 0), bevel=.003)
+    P3.cyl(.05, .1, (0, -.23, zc - .12), m['frame_dk'], (90, 0, 0), 12)
+    for s in (-1, 1):                                                                                  # dogs on both edges
+        for z in (zc - .7, zc - .05, zc + .6):
+            P3.cyl(.03, .05, (s * .4, -.2, z), m['frame_dk'], (90, 0, 0), 10)
+            P3.box(.16, .03, .035, (s * .35, -.23, z + .02), m['steel'], (0, s * 15, 0), bevel=.005)
+    for z in (zc - .62, zc + .62): P3.box(.14, .2, .26, (.56, -.34, z), m['frame_dk'], bevel=.012)    # hinges
+    # status lamp on the collar head + door control beside it
+    P3.box(.3, .05, .07, (0, -.33, 2.3), m['frame_dk'], bevel=.008); P3.box(.22, .01, .035, (0, -.36, 2.3), m['scr_g'], bevel=0)
+    P3.box(.18, .06, .28, (.86, -.18, 1.35), m['frame_dk'], bevel=.01); P3.box(.13, .01, .12, (.86, -.215, 1.4), m['scr_g'], bevel=0)
+    P3.cyl(.03, .02, (.86, -.22, 1.27), m['scr_a'], (90, 0, 0), 10, 0)
+    # conduit round the collar (power + data to the door motor)
+    P3.tube([(-.82, -.19, .9), (-.82, -.19, 2.3), (.82, -.19, 2.3), (.82, -.19, 1.6)], .028, m['c2'], 6)
+    P3.tube([(-.76, -.25, 1.1), (-.76, -.25, 2.36), (.76, -.25, 2.36), (.76, -.25, 1.95)], .018, m['copper'], 6)
+    P3.box(.14, .08, .16, (-.82, -.2, .84), m['frame_dk'], bevel=.01)
+    return dict(desc='Section pressure hatch (ship)')
+
+def end_section(name, x, z0):
+    """dark section face where the hull is cut beyond a waist-cut end wall: fills from the far-wall lining back to the hull,
+    so nothing beyond the room shows through at the top corner."""
+    pts = [(YF - P3.wd(z) - 0.02 - 0.33, z) for z in [z0] + [zz for d, zz in P3.PROF if zz > z0]]
+    pts = pts + [(7.2, CEIL + 0.12), (7.2, z0)]
+    bm = bmesh.new(); vs = [bm.verts.new((x, y, F2 + z)) for y, z in pts]; bm.faces.new(vs)
+    o = _obj(name, bm, M['sect']); sd = o.modifiers.new("s", 'SOLIDIFY'); sd.thickness = 0.03; keep(o)
 
 def mess_table(m):
     """crew table for 8: rounded top on two pedestals in floor tracks, swivel seats with lap straps (0 g)."""
@@ -453,8 +536,8 @@ def mess_table(m):
     for x in (-.8, .8):
         P3.cyl(.07, Z - .04, (x, 0, (Z - .04) / 2), m['frame'], None, 16)
         P3.cyl(.2, .03, (x, 0, .015), m['frame_dk'], None, 20)
-    for s in (-1, 1): P3.box(3.6, .09, .02, (0, s * .85, .01), m['steel'], bevel=.003)                 # seat tracks
-    P3.box(.09, 1.6, .02, (-1.6, 0, .01), m['steel'], bevel=.003); P3.box(.09, 1.6, .02, (1.6, 0, .01), m['steel'], bevel=.003)
+    for s in (-1, 1): P3.box(3.6, .09, .006, (0, s * .85, .003), m['frame_dk'], bevel=.001)             # seat tracks, flush
+    P3.box(.09, 1.6, .006, (-1.6, 0, .003), m['frame_dk'], bevel=.001); P3.box(.09, 1.6, .006, (1.6, 0, .003), m['frame_dk'], bevel=.001)
     seats = [(x, s * .85, 0 if s > 0 else 180) for x in (-.85, 0, .85) for s in (-1, 1)] + [(-1.62, 0, 90), (1.62, 0, -90)]
     for i, (x, y, rz) in enumerate(seats):
         r = math.radians(rz); dx, dy = -math.sin(r), math.cos(r)       # (dx, dy) points away from the table
@@ -593,13 +676,24 @@ def build_galley():
     # far wall bays: two galley modules aft, access panel, the fold-down mess pair, crew board; light bars on ribs
     far(P3.p_b_galley)(BAYS[0]); far(P3.p_b_galley)(BAYS[1])
     far(access_panel)(BAYS[2])
-    far(P3.p_b_messtable)(RIBS[3] + 0.75)        # 3 m wide, centred on the mid rib between bays -6.0 / -4.5
+    for o in far(P3.p_b_messtable)(RIBS[3] + 0.75):   # 3 m wide, centred on the mid rib; drop its floor foot bar
+        if o.type in ('MESH', 'CURVE') and max((o.matrix_world @ Vector(c)).z for c in o.bound_box) < F2 + 0.2:
+            PROPS.remove(o) if o in PROPS else None; bpy.data.objects.remove(o, do_unlink=True)
     far(crew_board)(BAYS[5])
     far(P3.p_b_walllamp)(RIBS[5] + 0.75)
     # forward bulkhead: pressure hatch to the med bay, the standard room panel by the corridor door, fire station
-    kit_place(P1m.p_hatch, RX1, 0.95, -90)
-    kit_place(P1m.p_roompanel, RX1 - 0.38, -1.45, -90)
-    kit_place(P1m.p_fire, RX1 - 0.38, 2.75, -90)
+    kit_place(ship_hatch, RX1, 0.95, -90)
+    for fn, yy in ((P1m.p_roompanel, -1.45), (P1m.p_fire, 2.75)):   # just the panel / cabinet, set into the ship wall
+        new = kit_place(fn, RX1 - 0.38, yy, -90)
+        for o in [o for o in new if o.type == 'MESH' and o.active_material in (KM['panel'], KM['olive'])]:
+            PROPS.remove(o) if o in PROPS else None; bpy.data.objects.remove(o, do_unlink=True)
+    # the far wall's lining on every wall: forward bulkhead (seen face on), aft wall + corridor walls (cut at the waist)
+    lining("fwdL", 'x', RX1 - 0.15, -1, YN + 0.15, YF - 0.05, CEIL, frames=(-0.62, 2.2, 3.37, 4.55),
+           gaps=((-0.05, 1.95),), trims=((0.9, None), (2.02, YF - 0.25)))
+    lining("aftL", 'x', RX0 - 0.15, -1, YN, YF - 0.05, 1.2, frames=(-0.75, 0.75, 2.25, 3.75, 5.25))
+    lining("corrL", 'y', YN - 0.15, -1, RX0, RX1, 1.2, frames=RIBS[:-1], gaps=((-3.8, -2.8),))
+    lining("corr2L", 'y', -3.55, -1, RX0 - 0.3, RX1 + 0.3, 1.2, frames=RIBS[:-1])
+    end_section("aftEnd", RX0 + 0.13, 1.2)
     kit_place(fwd_screen, RX1 - 0.38, 3.95, -90)
     kit_place(P1m.p_locker, RX1 - 0.47, 5.25, -90)                 # galley stores locker in the far corner
     # corners: chamfered corner panels where the far wall meets each bulkhead, posts where the walls meet the corridor wall
@@ -642,7 +736,7 @@ if NIGHT:
     bg.inputs[0].default_value = (0.05, 0.07, 0.14, 1); bg.inputs[1].default_value = 0.35
     sun.data.color = (0.62, 0.72, 1.0); sun.data.energy = 0.6
 else:
-    col, e_ceil = (1.0, 0.90, 0.78), 110                       # ship day: warm white
+    col, e_ceil = (1.0, 0.90, 0.78), 95                       # ship day: warm white
     sun.data.energy = 4.0
 for i, (p, sz, side) in enumerate(hid + nb):
     hl = bpy.data.lights.new(f"hid{i}", 'AREA'); hl.shape = 'RECTANGLE'; hl.size, hl.size_y = sz; hl.color = col
@@ -651,10 +745,15 @@ for i, (p, sz, side) in enumerate(hid + nb):
 # daylight / moonlight through the portholes: a tight spot in each light well, cool against the warm lamps
 for i, pc in enumerate(PORTS):
     dsun = Vector((-0.53, 0.6, 0.6)).normalized()
-    l = bpy.data.lights.new(f"port{i}", 'SPOT'); l.spot_size = math.radians(24); l.spot_blend = 0.25; l.shadow_soft_size = 0.02
-    l.energy = 650 if not NIGHT else 110; l.color = (0.82, 0.9, 1.0) if not NIGHT else (0.55, 0.68, 1.0)
+    l = bpy.data.lights.new(f"port{i}", 'SPOT'); l.spot_size = math.radians(30); l.spot_blend = 0.2; l.shadow_soft_size = 0.02
+    l.energy = 3500 if not NIGHT else 140; l.color = (1.0, 0.96, 0.88) if not NIGHT else (0.55, 0.68, 1.0)
     o = bpy.data.objects.new(f"port{i}", l); sc.collection.objects.link(o)
     o.location = pc + dsun * 1.4 + Vector((0, 0, DZ)); o.rotation_euler = (-dsun).to_track_quat('-Z', 'Y').to_euler()
+    # sky glow round the window: soft fill just inside the glass, so the wall around a porthole brightens too
+    f = bpy.data.lights.new(f"portfill{i}", 'AREA'); f.shape = 'DISK'; f.size = 0.5
+    f.energy = 60 if not NIGHT else 8; f.color = (0.8, 0.88, 1.0) if not NIGHT else (0.5, 0.62, 1.0)
+    fo = bpy.data.objects.new(f"portfill{i}", f); sc.collection.objects.link(fo)
+    fo.location = pc + Vector((0, -0.12, DZ)); fo.rotation_euler = (math.radians(-90), 0, 0)
 # key light: one cut-away ceiling spot over the near-aft corner, small, so people, chairs and props throw readable
 # shadows across the floor toward the far walls (the same side the camera sees)
 for nm, p, aim, e in (("key", (-11.2, -1.6, F2 + CEIL - 0.05), (-6.5, 2.6, F2), 900), ("key2", (-4.8, -1.8, F2 + CEIL - 0.05), (-3.0, 3.5, F2), 450)):
