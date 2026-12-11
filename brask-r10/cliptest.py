@@ -5,6 +5,9 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 bpy.ops.wm.read_homefile(use_empty=True)
 import kit, a2
+VAR = [a for a in sys.argv[1:] if a in ("A", "B", "C", "D", "r10")]
+if VAR: a2.set_mount(VAR[0])
+FAST = "fast" in sys.argv
 INSIDE_OK = ("_hipj",)   # pivots live inside the bay
 
 def world_bm(o, dg):
@@ -28,7 +31,15 @@ def edges_hits(bm, tree):
 states = [(g, 3.0, 0.0, 1.0) for g in [1.0, 0.97, 0.93, 0.9, 0.86, 0.82, 0.75, 0.68, 0.6, 0.52, 0.45, 0.38, 0.3, 0.22, 0.15, 0.08, 0.0]] + \
          [(0.0, z, 0.0, 1.0) for z in (1.5, 0.0, -0.2)] + [(0.0, 0.0, 0.0, t) for t in (0.75, 0.5, 0.25, 0.0)] + \
          [(1.0, 3.0, 0.0, t) for t in (0.75, 0.5, 0.25, 0.0)] + [(0.0, 0.0, k, 0.0) for k in (0.25, 0.5, 0.75, 1.0)]
-MOVERS = ("LEG_", "A_fpod", "A_rpod", "A_fcheek", "A_rcheek")
+if FAST:
+    states = [(g, 3.0, 0.0, 1.0) for g in (1.0, 0.6, 0.3, 0.0)] + [(0.0, z, 0.0, 1.0) for z in (0.0, -0.2)] + \
+             [(0.0, 0.0, 0.0, t) for t in (0.75, 0.5, 0.25)] + [(1.0, 3.0, 0.0, t) for t in (0.75, 0.5, 0.25, 0.0)] + [(0.0, 0.0, k, 0.0) for k in (0.5, 1.0)]
+MOVERS = ("LEG_", "A_fpod", "A_rpod", "A_fcheek", "A_rcheek", "A_fstrut", "A_rstrut")
+def grp(n):
+    for pre, g in (("A_fpod", "f"), ("A_fcheek", "f"), ("A_fstrut", "f"), ("A_fmount", "f"), ("A_rpod", "r"), ("A_rcheek", "r"), ("A_rstrut", "r"), ("A_rmount", "r")):
+        if n.startswith(pre): return g + ("-" if n[len(pre):].startswith("-1") else "+")
+    return None
+LOWZ = []
 total = 0
 REPORT = {}
 for g, z, k, tl in states:
@@ -44,11 +55,16 @@ for g, z, k, tl in states:
     rep = {}
     for L in legs:
         if any(t in L.name for t in INSIDE_OK): continue
+        if L.name.startswith(("A_fstrut", "A_rstrut")) and a2.pod_matrix(L.name, 1.0) is None: continue   # fixed wing parts
         pod = L.name.startswith(MOVERS[1:])
+        if pod and z >= 0 and k == 0:
+            LOWZ.append((round(min(v.co.z for v in L.data.vertices) if False else 0, 2)))
         lb = world_bm(L, dg); ltree = BVHTree.FromBMesh(lb)
         lmin = min(v.co.z for v in lb.verts); lmax = max(v.co.z for v in lb.verts)
+        if pod and lmin < 0.3: rep[(L.name.split("_", 1)[1], "GROUND")] = round(lmin, 2)
         for n, t in otree.items():
-            if pod and (n.startswith(MOVERS[1:]) or "_hub" in n or "_axle" in n): continue   # same pod / its own axle
+            if pod and grp(n) is not None and grp(n) == grp(L.name): continue   # same mount assembly (pod, wing, hub, axle)
+            if pod and n.startswith(("A_fpod", "A_rpod", "A_fcheek", "A_rcheek")) and grp(n) != grp(L.name) and False: pass
             hs = edges_hits(lb, t) + edges_hits(obm[n], ltree)
             REPORT.setdefault((L.name, n), []).extend(hs)
             # crossings through an open bay mouth are allowed

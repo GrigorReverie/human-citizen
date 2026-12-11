@@ -365,6 +365,186 @@ def stern_cutter(P):
     CUTS.append(c)
     return c
 
+
+# ---------------------------------------------------------------- round 11 studies (2026-12-11): nose endings + engine mounts
+NOSE = "chisel"   # PICKED 2026-12-11 by Grigor. r10 | chisel | visor | prow
+MOUNT = "A"       # PICKED 2026-12-11 by Grigor (set_mount("A") below). r10 | A (wing, engine turns) | B (outer wing folds down) | C (gull wing) | D (tilt-wing)
+FOLD_MAX = 35.0   # B: outer panel fold in hover (deg)
+
+def _p3(x, pr, xs=None):
+    """3D ring from a prof() section; xs = optional per-point x (raked front faces)."""
+    return [((xs[i] if xs else x), y, z) for i, (y, z) in enumerate(pr)]
+
+def _rake(top, sh, mid, lo, kb):
+    """per-point x for a prof ring: top, shoulder, mid, lower, keel (mirrored)."""
+    side = [top, sh, mid, lo, kb]; return side + list(reversed(side))
+
+NOSE_BASE = [_p3(x, pr) for x, pr in NOSE_SECS[:3]]          # x 14, 18, 21.5 unchanged (hump, plates, deck)
+NOSE_VARIANTS = {
+    "chisel": NOSE_BASE + [
+        _p3(22.6, prof(2.8, 8.3, 4.3, 7.0, 4.3, 3.75, 2.7, 2.6, 0.05)),
+        _p3(24.6, prof(2.55, 7.95, 4.0, 6.75, 4.0, 3.85, 2.5, 2.8)),
+        _p3(25.6, prof(2.45, 7.75, 3.85, 6.6, 3.85, 3.95, 2.4, 2.95)),
+        _p3(0, prof(1.9, 6.05, 3.0, 5.75, 3.05, 4.3, 1.9, 3.5), _rake(28.9, 28.95, 28.85, 28.45, 27.9))],
+    "visor": NOSE_BASE + [
+        _p3(22.6, prof(2.8, 8.3, 4.3, 7.0, 4.3, 3.75, 2.7, 2.6, 0.05)),
+        _p3(24.6, prof(2.6, 8.05, 4.05, 6.85, 4.0, 3.85, 2.5, 2.8)),
+        _p3(26.2, prof(2.5, 7.95, 3.9, 6.95, 3.85, 3.95, 2.35, 3.0)),
+        _p3(26.65, prof(2.42, 7.85, 3.82, 6.85, 3.85, 3.97, 2.33, 3.02)),
+        _p3(0, prof(2.38, 7.55, 3.75, 6.65, 3.84, 4.0, 2.3, 3.05), _rake(26.45, 26.5, 26.75, 26.75, 26.75)),
+        _p3(0, prof(2.25, 6.0, 3.65, 5.75, 3.8, 4.1, 2.25, 3.15), _rake(27.0, 27.1, 27.2, 27.2, 27.2)),
+        _p3(0, prof(1.6, 5.6, 2.7, 5.35, 2.9, 4.4, 1.6, 3.6), _rake(28.5, 28.8, 28.9, 28.7, 28.2))],
+    "prow": NOSE_BASE + [
+        _p3(22.6, prof(2.8, 8.3, 4.3, 7.0, 4.3, 3.75, 2.7, 2.6, 0.05)),
+        _p3(24.6, prof(2.45, 7.95, 3.9, 6.75, 3.95, 3.85, 2.45, 2.8)),
+        _p3(26.4, prof(1.55, 7.45, 2.85, 6.55, 3.0, 4.2, 1.7, 3.2)),
+        _p3(0, prof(0.12, 6.35, 0.18, 6.05, 0.22, 4.9, 0.15, 3.9), _rake(28.2, 28.75, 28.9, 28.6, 28.0))],
+}
+# window panes: (segment i, strip k on the +y side or 9 = roof, u0, u1, t0, t1); mirrored to -y
+NOSE_PANES = {
+    "chisel": [(5, 9, 0.12, 0.9, 0.05, 0.48), (5, 9, 0.12, 0.9, 0.52, 0.95), (5, 0, 0.12, 0.9, 0.08, 0.92),
+               (4, 1, 0.1, 0.92, 0.06, 0.55), (5, 1, 0.06, 0.5, 0.06, 0.55)],
+    "visor": [(7, 9, 0.1, 0.9, 0.05, 0.48), (7, 9, 0.1, 0.9, 0.52, 0.95), (7, 0, 0.1, 0.9, 0.08, 0.92),
+              (4, 1, 0.12, 0.92, 0.06, 0.5), (5, 1, 0.1, 0.9, 0.06, 0.5)],
+    "prow": [(5, 0, 0.06, 0.62, 0.06, 0.94), (4, 0, 0.3, 0.94, 0.06, 0.94),
+             (4, 1, 0.2, 0.94, 0.06, 0.45), (5, 1, 0.06, 0.5, 0.06, 0.45)],
+}
+
+def _ruled(R, i, k, u, t):
+    """point + outward normal on the loft patch between rings i, i+1 and ring points k, k+1."""
+    n = len(R[0]); a, b = Vector(R[i][k]), Vector(R[i][(k + 1) % n]); c, d = Vector(R[i + 1][k]), Vector(R[i + 1][(k + 1) % n])
+    p = (a * (1 - t) + b * t) * (1 - u) + (c * (1 - t) + d * t) * u
+    du = (c * (1 - t) + d * t) - (a * (1 - t) + b * t); dt = (b - a) * (1 - u) + (d - c) * u
+    nn = du.cross(dt).normalized()
+    if nn.dot(Vector((0, p.y, p.z - 5.6))) < 0: nn = -nn
+    return p, nn
+
+def nose_panes(R, panes, P, off=0.035, fw=0.07):
+    win = mat("window", (0.10, 0.14, 0.17), 0.12)
+    bm = bmesh.new(); FR = _Frames()
+    for (i, k, u0, u1, t0, t1) in panes:
+        sides = [(k, t0, t1, 1)] if k == 9 else [(k, t0, t1, 1), (8 - k, 1 - t1, 1 - t0, -1)]
+        for kk, ta, tb, sg in sides:
+            q = [_ruled(R, i, kk, u, t) for u, t in ((u0, ta), (u1, ta), (u1, tb), (u0, tb))]
+            vs = [bm.verts.new(p + nn * off) for p, nn in q]
+            f = bm.faces.new(vs); f.normal_update()
+            if f.normal.dot(q[0][1]) < 0: f.normal_flip()
+            e = [p + nn * (off + 0.04) for p, nn in q]
+            for j in range(4): FR.bar(e[j], e[(j + 1) % 4], fw)
+    _obj("A_win", bm, win, 0.0)
+    FR.done("A_winframes", P['dark'])
+
+def build_nose(P):
+    R = NOSE_VARIANTS[NOSE]
+    nose = loft3("A_nose", R, P['paint'], 0.12); underpaint(nose, P)
+    nose_panes(R, NOSE_PANES[NOSE], P)
+    # overhead hatch window on the roof over the seats (roof strip of segment 3: x 22.6 -> 24.6)
+    hx0, hx1, hw = 23.9, 25.1, 0.55
+    def topz(x):
+        for a, b in zip(R, R[1:]):
+            if a[0][0] <= x <= b[0][0]: return a[0][2] + (b[0][2] - a[0][2]) * (x - a[0][0]) / (b[0][0] - a[0][0])
+        return R[-2][0][2]
+    win = mat("window", (0.10, 0.14, 0.17), 0.12); bm = bmesh.new()
+    vs = [bm.verts.new((x, y, topz(x) + 0.03)) for x, y in ((hx0, -hw), (hx1, -hw), (hx1, hw), (hx0, hw))]
+    bm.faces.new(vs); _obj("A_hatchwin", bm, win, 0.0)
+    FR = _Frames(); cs = [Vector((x, y, topz(x) + 0.07)) for x, y in ((hx0, -hw), (hx1, -hw), (hx1, hw), (hx0, hw))]
+    for k in range(4): FR.bar(cs[k], cs[(k + 1) % 4], 0.09)
+    FR.done("A_hatchframes", P['dark'])
+    # landing lamps on the lower chamfer just behind the tip
+    for s in (-1, 1):
+        k = 3 if s > 0 else 5
+        p, nn = _ruled(R, len(R) - 2, k, 0.55, 0.5)
+        o = box(f"A_lamp{s}", p + nn * 0.12, (0.5, 0.4, 0.25), P['frame'], 0.03)
+
+# ---- engine mounts. stations (y, x_le, x_te, z, t) root -> tip; pods (x_back, x_front, |y|, zc, w, h)
+MOUNTS = {
+    "A": dict(fpod=(4.6, 15.2, 14.0, 7.7, 2.0, 2.7), rpod=(-26.6, -15.6, 14.4, 9.2, 2.1, 2.6),
+              f=[(6.0, 13.6, 3.6, 7.0, 1.22), (8.8, 12.9, 5.2, 7.35, 0.97), (11.45, 12.3, 7.5, 7.7, 0.72)],
+              r=[(6.5, -14.4, -25.8, 8.4, 1.22), (9.2, -15.6, -24.8, 8.8, 0.97), (11.75, -18.6, -23.6, 9.2, 0.72)]),
+    "C": dict(fpod=(4.6, 15.2, 14.0, 9.2, 2.0, 2.7), rpod=(-26.6, -15.6, 14.4, 10.6, 2.1, 2.6),
+              f=[(6.0, 13.4, 4.2, 7.3, 1.15), (8.9, 12.8, 5.8, 9.05, 0.86), (11.45, 12.3, 7.5, 9.2, 0.72)],
+              r=[(6.5, -14.6, -25.6, 8.8, 1.15), (9.4, -16.0, -24.4, 10.45, 0.86), (11.75, -18.6, -23.6, 10.6, 0.72)]),
+    "D": dict(fpod=(4.6, 15.2, 14.0, 7.8, 2.0, 2.7), rpod=(-26.6, -15.6, 14.4, 9.2, 2.1, 2.6),
+              f=[(6.9, 12.9, 6.9, 7.6, 1.08), (9.2, 12.75, 7.05, 7.7, 0.9), (11.45, 12.6, 7.2, 7.8, 0.72)],
+              r=[(7.6, -17.8, -23.8, 9.0, 1.01), (9.7, -17.95, -23.65, 9.1, 0.86), (11.75, -18.1, -23.5, 9.2, 0.72)],
+              fpiv=(7.2, 7.75), rpiv=(-23.6, 9.15)),
+}
+MOUNTS["B"] = dict(MOUNTS["A"], fhinge=(9.9, 7.4), rhinge=(10.5, 8.95))
+
+def set_mount(v):
+    global FPOD, RPOD, MOUNT
+    MOUNT = v
+    if v == "r10": FPOD, RPOD = (4.6, 15.2, 11.9, 6.0, 2.0, 2.7), (-26.6, -15.6, 12.8, 7.8, 2.1, 2.6)
+    else: FPOD, RPOD = MOUNTS[v]["fpod"], MOUNTS[v]["rpod"]
+
+set_mount("A")   # picked baseline: pods at 14.0 / 14.4 on real wings
+
+def airfoil_wing(name, s, stations, P, bevel=0.1):
+    """real wing: rounded leading edge, sharp trailing edge, a little camber. stations (y, le, te, z, t)."""
+    prof_ = [(0.0, 0.0), (0.05, 0.3), (0.2, 0.5), (0.45, 0.46), (0.75, 0.26), (1.0, 0.04),
+             (1.0, -0.03), (0.75, -0.15), (0.45, -0.3), (0.2, -0.38), (0.05, -0.27)]
+    rings = []
+    for y, le, te, z, t in stations:
+        c = le - te
+        rings.append([(le - f * c, s * y, z + g * t) for f, g in prof_])
+    if s < 0: rings = [list(reversed(r)) for r in rings]
+    o = loft3(name, rings, P['paint'], bevel); underpaint(o, P, -0.5)
+    return o
+
+def _interp_st(st, y):
+    for a, b in zip(st, st[1:]):
+        if a[0] <= y <= b[0]:
+            t = (y - a[0]) / (b[0] - a[0]); return tuple(a[j] + (b[j] - a[j]) * t for j in range(5))
+    return st[-1]
+
+def mounts(P, s):
+    V = MOUNTS[MOUNT]
+    for front in (1, 0):
+        nm = "A_fstrut" if front else "A_rstrut"; st = V["f" if front else "r"]; pod = FPOD if front else RPOD
+        piv = pod_pivot(pod, s); ty = st[-1][0]
+        if MOUNT == "B":
+            hy, hz = V["fhinge" if front else "rhinge"]
+            hs = _interp_st(st, hy)
+            inner = [p for p in st if p[0] < hy] + [hs]; outer = [hs] + [p for p in st if p[0] > hy]
+            airfoil_wing(f"{nm}{s}_in", s, inner, P)
+            airfoil_wing(f"{nm}{s}_out", s, outer, P)
+            _cyl(f"{nm}{s}_knuckle", Vector(((hs[1] + hs[2]) / 2, s * hy, hz)), (1, 0, 0), hs[4] * 0.42, (hs[1] - hs[2]) * 0.92, P['steel'], 16)
+            hub = f"{nm}{s}_out_hub"
+        else:
+            airfoil_wing(f"{nm}{s}", s, st, P)
+            hub = f"{nm}{s}_hub"
+        _cyl(hub, Vector((piv.x, s * (ty + 0.1), piv.z)), (0, 1, 0), 1.2, 0.9, P['steel'], 20)
+        _cyl(hub.replace("_hub", "_axle"), Vector((piv.x, s * (ty + pod[2] - pod[4]) / 2 + s * 0.2, piv.z)), (0, 1, 0), 0.55,
+             max(0.3, pod[2] - pod[4] - ty + 0.2), P['dark'], 16)
+        if MOUNT == "D":   # root trunnion on the hull side: the whole wing turns about it
+            px, pz = V["fpiv" if front else "rpiv"]
+            _cyl(f"{'A_fmount' if front else 'A_rmount'}{s}", Vector((px, s * (st[0][0] - 0.45), pz)), (0, 1, 0), 1.15, 1.3, P['steel'], 20)
+
+def _rot_y(cx, cz, ang):
+    pv = Vector((cx, 0, cz))
+    return Matrix.Translation(pv) @ Matrix.Rotation(-math.radians(ang), 4, 'Y') @ Matrix.Translation(-pv)
+
+def pod_matrix(name, tilt):
+    """moving parts in hover: pods tilt (nozzles down); B also folds the outer wing down; D turns the whole wing."""
+    if tilt <= 0: return None
+    for pre, front in (("A_fpod", 1), ("A_fcheek", 1), ("A_rpod", 0), ("A_rcheek", 0), ("A_fstrut", 1), ("A_rstrut", 0)):
+        if not name.startswith(pre): continue
+        rest = name[len(pre):]; s = -1 if rest.startswith("-1") else 1
+        pod = FPOD if front else RPOD; strut = pre.endswith("strut")
+        if MOUNT == "D":
+            px, pz = MOUNTS["D"]["fpiv" if front else "rpiv"]
+            return _rot_y(px, pz, TILT_MAX * tilt)
+        F = None
+        if MOUNT == "B":
+            hy, hz = MOUNTS["B"]["fhinge" if front else "rhinge"]; hv = Vector((0, s * hy, hz))
+            F = Matrix.Translation(hv) @ Matrix.Rotation(-s * math.radians(FOLD_MAX * tilt), 4, 'X') @ Matrix.Translation(-hv)
+        if strut:
+            return F if (F is not None and "_out" in rest) else None
+        pv = pod_pivot(pod, s)
+        T = Matrix.Translation(pv) @ Matrix.Rotation(-math.radians(TILT_MAX * tilt), 4, 'Y') @ Matrix.Translation(-pv)
+        return F @ T if F is not None else T
+    return None
+
 def body(P):
     """everything except the legs, built at the old height; caller lifts it by LIFT."""
     BAYS.clear(); CUTS.clear()
@@ -372,8 +552,11 @@ def body(P):
     P.setdefault('gun', mat("gun", (0.30, 0.31, 0.33)))
     before = set(bpy.data.objects)
     hull = loft("A_hull", HULL_SECS, P['paint'], 0.15); underpaint(hull, P)
-    nose = loft("A_nose", NOSE_SECS, P['paint'], 0.12); underpaint(nose, P)
-    window_band(NOSE_SECS, P)
+    if NOSE == "r10":
+        nose = loft("A_nose", NOSE_SECS, P['paint'], 0.12); underpaint(nose, P)
+        window_band(NOSE_SECS, P)
+    else:
+        build_nose(P)
     for s in (-1, 1):
         box(f"A_seat{s}", (24.3, s * 0.85, 5.8), (0.8, 0.7, 1.0), P['dark'], 0.05)
         box(f"A_pilot{s}", (24.6, s * 0.85, 6.3), (0.4, 0.5, 0.7), P['cowl'], 0.05)
@@ -419,15 +602,18 @@ def body(P):
         gear_bay("A_rbay", -24.0, -15.45, s * RLY, 4.25, 1.55, 7.5, s, P)
         # wing-like struts carrying the tilting pods: front ones sweep back + droop to the pods,
         # rear ones rise gently (dihedral) to the high rear pods
-        strut_set(f"A_fstrut{s}", s, (5.6, 13.0, 4.0, 7.3, 1.9), (FPOD[2] - FPOD[4] - 0.55, 11.3, 8.5, FPOD[3], 1.15), FPOD, P)
-        strut_set(f"A_rstrut{s}", s, (5.8, -15.4, -25.2, 7.0, 1.8), (RPOD[2] - RPOD[4] - 0.55, -19.6, -22.6, RPOD[3], 1.1), RPOD, P)
+        if MOUNT == "r10":
+            strut_set(f"A_fstrut{s}", s, (5.6, 13.0, 4.0, 7.3, 1.9), (FPOD[2] - FPOD[4] - 0.55, 11.3, 8.5, FPOD[3], 1.15), FPOD, P)
+            strut_set(f"A_rstrut{s}", s, (5.8, -15.4, -25.2, 7.0, 1.8), (RPOD[2] - RPOD[4] - 0.55, -19.6, -22.6, RPOD[3], 1.1), RPOD, P)
+        else:
+            mounts(P, s)
         # pods (tilt about their pivots)
         engine_pod(f"A_fpod{s}", s, FPOD, P)
         cheek(f"A_fcheek{s}", s, FPOD[0] + 1.2, FPOD[1] - 1.6, FPOD[2] + FPOD[4] + 0.05, FPOD[3] - FPOD[5] + 0.3, FPOD[3] + FPOD[5] - 0.3, P)
         engine_pod(f"A_rpod{s}", s, RPOD, P, fin=True)
         cheek(f"A_rcheek{s}", s, RPOD[0] + 1.0, RPOD[1] - 1.0, RPOD[2] + RPOD[4] + 0.05, RPOD[3] - RPOD[5] + 0.3, RPOD[3] + RPOD[5] - 0.3, P)
         box(f"A_rcs_t{s}", (-26.0, s * 4.0, sec_at(-26.0)[1] + 0.2), (0.9, 0.6, 0.5), P['dark'], 0.05)
-        box(f"A_lamp{s}", (27.2, s * 1.85, 4.25), (0.4, 0.5, 0.25), P['frame'], 0.03)
+        if NOSE == "r10": box(f"A_lamp{s}", (27.2, s * 1.85, 4.25), (0.4, 0.5, 0.25), P['frame'], 0.03)
         box(f"A_noseplate{s}", (20.5, s * 4.5, 6.0), (4.0, 0.1, 1.4), P['olive'], 0.02)
         # stern side frames around the ramp opening (olive)
         box(f"A_sternframe{s}", (-25.5, s * 4.55, _zb(-25.5) + 0.05), (0.3, 0.35, 0.3), P['orange'], 0.01)
@@ -448,17 +634,6 @@ def body(P):
     cut_bays(objs)
     return objs
 
-def pod_matrix(name, tilt):
-    """rotation of a pod part about its pivot (nozzles swing down as tilt goes 0 -> 1)."""
-    if tilt <= 0: return None
-    for pre, pod in (("A_fpod", FPOD), ("A_fcheek", FPOD), ("A_rpod", RPOD), ("A_rcheek", RPOD)):
-        if name.startswith(pre):
-            s = -1 if name[len(pre):].startswith("-1") else 1
-            pv = pod_pivot(pod, s)
-            return Matrix.Translation(pv) @ Matrix.Rotation(-math.radians(TILT_MAX * tilt), 4, 'Y') @ Matrix.Translation(-pv)
-    return None
-
-# ------------------------------------------------------------------ legs
 def _cyl(name, c, axis, r, L, m, n=12):
     bpy.ops.mesh.primitive_cylinder_add(vertices=n, radius=r, depth=L, location=c)
     o = bpy.context.object; o.name = name; o.data.materials.append(m)

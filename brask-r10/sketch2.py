@@ -1,6 +1,7 @@
 # A round 2 renders. python sketch2.py stills|anim [fast]
 import sys, os, json, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if "--" in sys.argv: sys.argv = [sys.argv[0]] + sys.argv[sys.argv.index("--") + 1:]
 import bpy
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
@@ -15,6 +16,12 @@ bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, 0))
 g = bpy.context.object; g.is_shadow_catcher = True; g.name = "ground"; g.data.materials.append(kit.mat("gnd", (1, 1, 1)))
 coll = bpy.data.collections.new("noink"); sc.collection.children.link(coll); sc.collection.objects.unlink(g); coll.objects.link(g)
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 6 if FAST else (8 if MODE == "anim" else 20); sc.cycles.use_denoising = not FAST
+if "gpu" in sys.argv:   # PC: RTX via OptiX
+    try:
+        pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = 'OPTIX'; pr.get_devices()
+        for d in pr.devices: d.use = (d.type == 'OPTIX')
+        sc.cycles.device = 'GPU'
+    except Exception as e: print("GPU setup failed", e, flush=True)
 sc.cycles.max_bounces = 2; sc.render.film_transparent = True; sc.view_settings.view_transform = 'Standard'
 sc.render.use_freestyle = True; sc.render.line_thickness_mode = 'ABSOLUTE'
 fs = sc.view_layers[0].freestyle_settings; fs.crease_angle = math.radians(150)

@@ -158,3 +158,37 @@ if MODE == "heads":
         sun.rotation_euler = s0; sun.rotation_euler.z = s0.z - a
         shoot(f"{OUT}/heads/h{h:02d}.png", GC, (-1.0, 0, 6.5), 74, 900, 900, spin=-a)
         print("heading", h, flush=True)
+
+# ---- round 11 studies: nose endings + engine mounts
+FQ = (0.579, -0.579, 0.574)          # front-left corner, 35 deg down (the game's view from the nose corner)
+NOSES = ["r10", "chisel", "visor", "prow"]
+MNTS = ["A", "B", "C", "D"]
+LOW = "low" in sys.argv
+def _res(w, h): return (w // 2, h // 2) if LOW else (w, h)
+if MODE == "nose":
+    vs = [a for a in sys.argv[2:] if a in NOSES] or NOSES
+    for v in vs:
+        a2.NOSE = v; a2.set_mount("r10")
+        clear(); a2.build(0.0, 0.0, ramp_pose=1.0); people(); look(1400)
+        shoot(f"{OUT}/N_{v}_q34.png", FQ, (23.0, 0, 7.6), 17, *_res(1400, 1000))
+        shoot(f"{OUT}/N_{v}_side.png", (0.03, -1, 0.08), (22.5, 0, 7.6), 15, *_res(1400, 800))
+        shoot(f"{OUT}/N_{v}_front.png", (1, -0.35, 0.22), (24.0, 0, 7.8), 13, *_res(1400, 1000))
+MC = (-0.35, -0.5, 0.79)                # close on the front-left mount, from behind the wing (shows its planform)
+if MODE == "mount":
+    vs = [a for a in sys.argv[2:] if a in MNTS] or MNTS
+    for v in vs:
+        a2.NOSE = "r10"; a2.set_mount(v)
+        for tag, pose, tl in (("fly", 1.0, 0.0), ("hover", 0.0, 1.0)):
+            clear(); a2.build(pose, 4.5, ramp_pose=1.0, tilt=tl); people(); look(1400)
+            shoot(f"{OUT}/M_{v}_{tag}_front.png", (1, -0.02, 0.16), (0, 0, 11.0), 48, *_res(1400, 900))
+            shoot(f"{OUT}/M_{v}_{tag}_q34.png", GC, (-1.5, 0, 9.5), 84, *_res(1400, 1000))
+            shoot(f"{OUT}/M_{v}_{tag}_close.png", MC, (8.5, -10.5, 10.0), 22, *_res(1400, 1000))
+    a2.set_mount("r10")
+if MODE == "mloop":
+    v = sys.argv[2]; a2.NOSE = "r10"; a2.set_mount(v)
+    os.makedirs(f"{OUT}/ml_{v}", exist_ok=True); N = 19
+    for i in range(N):
+        t = a2._ease(i / (N - 1))
+        clear(); a2.build(1.0, 4.5, ramp_pose=1.0, tilt=t); look(800)
+        shoot(f"{OUT}/ml_{v}/{i:04d}.png", MC, (7.5, -10.5, 10.5), 26, 800, 600)
+    a2.set_mount("r10")

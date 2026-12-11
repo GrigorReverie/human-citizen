@@ -3,6 +3,7 @@
 # Camera = game corner view, 35 deg down, from the stern-starboard... (-x,-y) corner: ramp lower-left, nose upper-right.
 import sys, os, json, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if "--" in sys.argv: sys.argv = [sys.argv[0]] + sys.argv[sys.argv.index("--") + 1:]
 import bpy, bmesh
 from mathutils import Vector, Matrix
 from bpy_extras.object_utils import world_to_camera_view
@@ -18,6 +19,12 @@ bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, 0))
 g = bpy.context.object; g.is_shadow_catcher = True; g.name = "ground"; g.data.materials.append(kit.mat("gnd", (1, 1, 1)))
 coll = bpy.data.collections.new("noink"); sc.collection.children.link(coll); sc.collection.objects.unlink(g); coll.objects.link(g)
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 6 if FAST else 24; sc.cycles.use_denoising = True
+if "gpu" in sys.argv:   # PC: RTX via OptiX
+    try:
+        pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = 'OPTIX'; pr.get_devices()
+        for d in pr.devices: d.use = (d.type == 'OPTIX')
+        sc.cycles.device = 'GPU'
+    except Exception as e: print("GPU setup failed", e, flush=True)
 sc.cycles.max_bounces = 3; sc.render.film_transparent = True; sc.view_settings.view_transform = 'Standard'
 sc.render.use_freestyle = True; sc.render.line_thickness_mode = 'ABSOLUTE'
 fs = sc.view_layers[0].freestyle_settings; fs.crease_angle = math.radians(150)
@@ -48,6 +55,29 @@ WAIST = 1.2                # cut-wall height above the floor on the near side
 YCUT = 2.0                 # walls with y < YCUT are cut to waist height; far walls (y > YCUT) stay full height
 
 HULL = a2.ALL_SECS
+
+def rings3():
+    """3D hull + nose rings for the picked nose (front ring is raked), with a planar slice at x 27.6 for the inner shell."""
+    R = [[(x, y, z) for y, z in r] for x, r in a2.HULL_SECS[:-1]] + [list(r) for r in a2.NOSE_VARIANTS[a2.NOSE]]
+    a, b = R[-2], R[-1]; xs = 27.6
+    sl = []
+    for pa, pb in zip(a, b):
+        t = (xs - pa[0]) / (pb[0] - pa[0]); sl.append((xs, pa[1] + (pb[1] - pa[1]) * t, pa[2] + (pb[2] - pa[2]) * t))
+    return R[:-1] + [sl, b]
+
+def hull_loft(name, m, bevel):
+    if a2.NOSE == "r10": return loft(name, HULL, m, bevel)
+    return a2.loft3(name, rings3(), m, bevel)
+
+def inner_loft(name, m):
+    if a2.NOSE == "r10":
+        return loft(name, [(max(x, a2.TAIL_X + 0.25), offset_ring(r, 0.25)) for x, r in HULL if x < 28.0], m, 0.0)
+    out = []
+    for r in rings3():
+        x = r[0][0]
+        if any(abs(p[0] - x) > 1e-6 for p in r) or x >= 28.0: continue
+        out.append([(max(x, a2.TAIL_X + 0.25), y, z) for y, z in offset_ring([(p[1], p[2]) for p in r], 0.25)])
+    return a2.loft3(name, out, m, 0.0)
 
 def offset_ring(pts, t):
     """move a closed convex (y, z) ring inward by t (mitred)."""
@@ -338,12 +368,12 @@ def build(level):
     for o in list(objs):
         if o.name.endswith("_cut") or o.name in ("A_hull", "A_nose") or (level != "out" and o.name == "A_sterndoor"):
             objs.remove(o); bpy.data.objects.remove(o, do_unlink=True)
-    hull = loft("C_hull", HULL, P['paint'], 0.15); a2.underpaint(hull, P)
+    hull = hull_loft("C_hull", P['paint'], 0.15); a2.underpaint(hull, P)
     objs.append(hull)
     extra = []
     if level != "out":
-        sol = loft("C_solid", HULL, None, 0.0); sol.hide_render = True; sol.display_type = 'WIRE'
-        inner = loft("C_inner", [(max(x, a2.TAIL_X + 0.25), offset_ring(r, 0.25)) for x, r in HULL if x < 28.0], P['wall'], 0.0)
+        sol = hull_loft("C_solid", None, 0.0); sol.hide_render = True; sol.display_type = 'WIRE'
+        inner = inner_loft("C_inner", P['wall'])
         inner.hide_render = True; inner.display_type = 'WIRE'
         boolean(hull, inner)
         cut = {}   # object-name prefix -> list of room cutters
@@ -361,7 +391,7 @@ def build(level):
             add(["C_hull", f"A_fspon{s}"], box_cut(f"cut_shieldtube{s}", 7.0, 8.0, *ys(5.6, 7.4), 5.45, 6.45))
             add(["C_hull", f"A_fuelbay{s}"], box_cut(f"cut_fuelbay{s}", -14.0, -8.0, *ys(6.6, 8.45), 2.55, 4.45))
             add(["C_hull", f"A_fuelbay{s}"], box_cut(f"cut_fueltube{s}", -10.9, -10.0, *ys(5.6, 7.4), 2.6, 3.6))
-            add(["C_hull", f"A_rstrut{s}"], box_cut(f"cut_pycrawl{s}", -21.6, -20.4, *ys(5.6, 10.9), 6.95, 7.85))
+            add(["C_hull", f"A_rstrut{s}"], box_cut(f"cut_pycrawl{s}", -21.6, -20.4, *ys(5.6, 11.2), 8.25, 8.95))
         shaft = box_cut("cut_shaft", LIFT_X - LIFT_W / 2, LIFT_X + LIFT_W / 2, -LIFT_W / 2, LIFT_W / 2, -1.0, CH_TOP)
         chamber = box_cut("cut_chamber", LIFT_X - 1.3, LIFT_X + 1.3, -1.45, 1.45, 8.45, CH_TOP)
         add(["C_hull", "I_floor1", "I_floor2", "A_deck", "A_lockhump"], shaft)
@@ -427,7 +457,7 @@ def build(level):
             else: boolean(o, dh)
         bake(objs + extra)
         if level != "sec":   # far-side bays + crawlways open on top (plane cut; these meshes don't take a clean boolean)
-            for nm, z in (("A_fspon1", 6.5), ("A_fuelbay1", 4.4), ("A_rstrut1", 7.6)):
+            for nm, z in (("A_fspon1", 6.5), ("A_fuelbay1", 4.4), ("A_rstrut1", 8.6)):
                 o = bpy.data.objects.get(nm)
                 if o is None: continue
                 bm = bmesh.new(); bm.from_mesh(o.data)
