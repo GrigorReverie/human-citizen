@@ -71,7 +71,7 @@ def bay_doors(P, open_, dz, M):
     t = open_ * open_ * (3 - 2 * open_)
     out = []
     for name, xa, xb, yc, zb, wb, s in BAYS:
-        for kind, hinge_y, side, amax in (("in", yc - s * wb, s, 95), ("out", yc + s * wb, -s, 155)):
+        for kind, hinge_y, side, amax in (("in", yc - s * wb, s, 95), ("out", yc + s * wb, -s, 90)):
             ang = math.radians(amax) * t
             xc, L = (xa + xb) / 2, xb - xa
             parts = [box(f"{name}_door{kind}", (xc, side * wb / 2, -0.06), (L, wb - 0.02, 0.12), P['plate'], 0.03),
@@ -185,15 +185,27 @@ def window_band(secs, P, x0=23.5, x1=28.45, zl=(6.3, 5.45), zu=(7.2, 6.62), off=
     FR.done("A_winframes", P['dark'])
     box("A_hatchhinge", (hx0 - 0.08, 0, topz(hx0) + 0.08), (0.14, 0.7, 0.1), P['steel'], 0.01)
 
-# ---------------------------------------------------------------- round 9 hull ("Match this ship", 2026-12-11)
-# stockier faceted body, flat roof with an olive spine, four armoured engine pods (front pods on shoulder arms
-# over the front legs, rear pods high on short pylons over the rear legs), side blisters, gunmetal underside.
-HULL_SECS = [
-    (-23.6, prof(4.0, 9.6, 6.2, 8.4, 6.2, 3.6, 4.0, 2.2)),
-    (-20.0, prof(4.4, 9.9, 6.6, 8.6, 6.6, 3.4, 4.3, 1.8, 0.1)),
-    (4.0, prof(4.4, 9.9, 6.6, 8.6, 6.6, 3.4, 4.3, 1.8, 0.1)),
-    (10.0, prof(4.2, 9.8, 6.4, 8.4, 6.4, 3.4, 4.1, 1.9, 0.1)),
-    (14.0, prof(3.8, 9.5, 5.9, 8.1, 5.9, 3.5, 3.6, 2.0, 0.1))]
+# ---------------------------------------------------------------- round 10 hull (2026-12-11)
+# shape variety: the hold section is the widest + tallest, the belly stays wide, the hull narrows to the cockpit.
+# C-130 style upswept stern: the underside rises at 43 deg behind the hold floor; lower part = ramp, upper part =
+# a door that swings up into the tail. Engine pods are pure engines now and TILT on wing-like struts
+# (0 = flight, nozzles aft; 1 = hover, nozzles down). Legs fold into gear sponsons on the lower hull sides.
+SLOPE_X0, SLOPE_Z0, SLOPE_K = -22.0, 1.9, 0.972      # stern underside: z = Z0 + (X0 - x) * K behind X0
+TAIL_X = -29.2
+def _zb(x): return SLOPE_Z0 + max(0.0, SLOPE_X0 - x) * SLOPE_K
+# station params: x, wt, zt, ws, zs, wl, zl, wb, zb, bulge
+STATIONS = [
+    (TAIL_X, 4.3, 10.9, 6.5, 10.45, 6.5, 9.75, 4.9, _zb(TAIL_X), 0.0),
+    (-27.8, 4.5, 11.05, 6.9, 10.1, 6.9, _zb(-27.8) + 1.35, 4.8, _zb(-27.8), 0.0),
+    (-26.0, 4.7, 11.15, 7.1, 9.7, 7.1, _zb(-26.0) + 1.5, 4.8, _zb(-26.0), 0.0),
+    (-24.0, 4.8, 11.2, 7.2, 9.5, 7.2, _zb(-24.0) + 1.55, 4.8, _zb(-24.0), 0.0),
+    (SLOPE_X0, 4.8, 11.2, 7.2, 9.45, 7.2, 3.5, 4.8, 1.9, 0.0),
+    (-8.0, 4.8, 11.2, 7.2, 9.45, 7.2, 3.5, 4.8, 1.9, 0.0),
+    (-6.0, 4.6, 10.3, 7.0, 8.95, 7.0, 3.4, 4.6, 1.8, 0.1),
+    (3.0, 4.6, 10.3, 7.0, 8.95, 7.0, 3.4, 4.6, 1.8, 0.1),
+    (9.0, 4.2, 9.85, 6.4, 8.55, 6.4, 3.45, 4.1, 1.9, 0.1),
+    (14.0, 3.8, 9.5, 5.9, 8.1, 5.9, 3.5, 3.6, 2.0, 0.1)]
+HULL_SECS = [(st[0], prof(*st[1:])) for st in STATIONS]
 NOSE_SECS = [
     (14.0, prof(3.8, 9.5, 5.9, 8.1, 5.9, 3.5, 3.6, 2.0, 0.1)),
     (18.0, prof(3.4, 9.1, 5.2, 7.7, 5.2, 3.6, 3.2, 2.2, 0.1)),
@@ -204,6 +216,24 @@ NOSE_SECS = [
     (27.6, prof(1.6, 6.9, 2.6, 5.95, 2.6, 4.2, 1.5, 3.4)),
     (28.9, prof(1.0, 6.3, 1.7, 5.6, 1.7, 4.4, 1.0, 3.7))]
 ALL_SECS = HULL_SECS[:-1] + NOSE_SECS
+
+def sec_at(x):
+    """interpolated station params (wt, zt, ws, zs, wl, zl, wb, zb) of the main hull at x."""
+    S = STATIONS
+    if x <= S[0][0]: return S[0][1:9]
+    for a, b in zip(S, S[1:]):
+        if a[0] <= x <= b[0]:
+            t = (x - a[0]) / (b[0] - a[0]); return tuple(a[i] + (b[i] - a[i]) * t for i in range(1, 9))
+    return S[-1][1:9]
+
+def tier_top(x): return sec_at(x)[1] + 0.7
+
+# pods: (x_back, x_front, |y|, zc, w, h) and their tilt pivots (centre of the pod)
+FPOD = (4.6, 15.2, 11.9, 6.0, 2.0, 2.7)
+RPOD = (-26.6, -15.6, 12.8, 7.8, 2.1, 2.6)
+FLY, RLY = 8.0, 8.6          # leg lines (|y|): in the gear sponsons under the strut roots
+def pod_pivot(pod, s): return Vector(((pod[0] + pod[1]) / 2, s * pod[2], pod[3]))
+TILT_MAX = 90.0
 
 def underpaint(o, P, k=-0.25):
     """two-tone: faces facing down (lower chamfers, belly) get the gunmetal underside."""
@@ -219,23 +249,63 @@ def pod_ring(yc, zc, w, h, k=1.0, zs=0.0):
     return [(yc + W * 0.62, z + H), (yc + W, z + H * 0.55), (yc + W, z - H * 0.5), (yc + W * 0.7, z - H),
             (yc - W * 0.7, z - H), (yc - W, z - H * 0.5), (yc - W, z + H * 0.55), (yc - W * 0.62, z + H)]
 
-def engine_pod(name, s, xs, yc, zc, w, h, P, fin=False):
-    """armoured engine pod: off-white faceted housing (olive top panel), dark intake, twin round nozzles aft."""
+def engine_pod(name, s, pod, P, fin=False):
+    """armoured engine pod (tilts as one piece): faceted housing tapering at both ends, olive top, intake, twin nozzles."""
+    xb_, xf_, yc, zc, w, h = pod
+    xs = [(xb_, 0.9, 0.0), (xb_ + 1.0, 1.0, 0.0), (xf_ - 1.4, 1.0, 0.0), (xf_, 0.68, 0.3)]
     secs = [(x, pod_ring(s * yc, zc, w, h, k, zs)) for x, k, zs in xs]
     o = loft(name, secs, P['paint'], 0.14); underpaint(o, P)
-    x_back, x_front = xs[0][0], xs[-1][0]
     xa, xb = xs[1][0] + 0.6, xs[-2][0] - 0.6
     loft(name + "_top", [(xa, pod_ring(s * yc, zc + h + 0.05, w * 0.55, 0.14)), (xb, pod_ring(s * yc, zc + h + 0.05, w * 0.55, 0.14))], P['olive'], 0.04)
-    box(name + "_intake", (x_front + 0.05, s * yc, zc + h * 0.15), (0.2, w * 1.0, h * 0.8), P['dark'], 0.05)
+    box(name + "_intake", (xf_ + 0.05, s * yc, zc + h * 0.15), (0.2, w * 1.0, h * 0.8), P['dark'], 0.05)
     for zz in (zc + h * 0.42, zc - h * 0.42):
-        _cyl(name + f"_noz{zz:.1f}", Vector((x_back - 0.55, s * yc, zz)), (1, 0, 0), h * 0.44, 1.2, P['steel'], 16)
-        _cyl(name + f"_nozin{zz:.1f}", Vector((x_back - 1.0, s * yc, zz)), (1, 0, 0), h * 0.32, 0.4, P['dark'], 16)
-    # panel seams + orange latch tabs
+        _cyl(name + f"_noz{zz:.1f}", Vector((xb_ - 0.55, s * yc, zz)), (1, 0, 0), h * 0.44, 1.2, P['steel'], 16)
+        _cyl(name + f"_nozin{zz:.1f}", Vector((xb_ - 1.0, s * yc, zz)), (1, 0, 0), h * 0.32, 0.4, P['dark'], 16)
     for x in (xa + (xb - xa) * 0.33, xa + (xb - xa) * 0.66):
         box(name + f"_seam{x:.1f}", (x, s * (yc + w + 0.02), zc), (0.08, 0.06, h * 1.6), P['dark'], 0.0)
     box(name + "_tab", (xa + 0.8, s * (yc + w + 0.04), zc + h * 0.5), (0.5, 0.08, 0.22), P['orange'], 0.01)
+    # trunnion ring on the inner face, where the strut's axle enters
+    _cyl(name + "_trun", Vector(((xb_ + xf_) / 2, s * (yc - w - 0.05), zc)), (0, 1, 0), 1.15, 0.3, P['steel'], 20)
     if fin:
-        fin_(name + "_fin", s, x_back + 0.4, x_back + 5.2, yc + w * 0.55, zc + h, P)
+        fin_(name + "_fin", s, xb_ + 0.4, xb_ + 5.2, yc + w * 0.55, zc + h, P)
+    return o
+
+def loft3(name, rings, m, bevel=0.08):
+    """closed loft through 3D rings (same point count), capped, normals fixed."""
+    bm = bmesh.new(); vr = [[bm.verts.new(p) for p in r] for r in rings]; n = len(vr[0])
+    for a, b in zip(vr, vr[1:]):
+        for i in range(n):
+            j = (i + 1) % n; bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(list(reversed(vr[0]))); bm.faces.new(vr[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj(name, bm, m, bevel)
+
+def wing_strut(name, s, stations, P):
+    """wing-like engine strut: lozenge airfoil sections along y. stations = [(y, x_le, x_te, z, t)] root -> tip."""
+    rings = []
+    for y, le, te, z, t in stations:
+        c = le - te
+        sec = [(le, z), (le - 0.28 * c, z + t / 2), (te + 0.18 * c, z + t / 2), (te, z + 0.12 * t),
+               (te, z - 0.12 * t), (te + 0.18 * c, z - t / 2), (le - 0.28 * c, z - t / 2)]
+        rings.append([(x, s * y, zz) for x, zz in sec])
+    o = loft3(name, rings, P['paint'], 0.08); underpaint(o, P, -0.5)
+    # olive top panel on the strut's upper face (thin plate following the top line)
+    tops = []
+    for y, le, te, z, t in stations[1:-1] if len(stations) > 2 else stations:
+        pass
+    return o
+
+def strut_set(nm, s, root, tip, pod, P):
+    """strut from the hull side to the pod's pivot, with an axle hub at the tip and a root fairing."""
+    ry, rle, rte, rz, rt = root; ty, tle, tte, tz, tt = tip
+    mid = ((ry + ty) / 2, (rle + tle) / 2 + 0.2, (rte + tte) / 2, (rz + tz) / 2, (rt + tt) / 2)
+    o = wing_strut(nm, s, [root, mid, tip], P)
+    piv = pod_pivot(pod, s)
+    yin = pod[2] - pod[4]   # pod inner face (|y|)
+    _cyl(nm + "_hub", Vector((piv.x, s * (ty + 0.1), piv.z)), (0, 1, 0), 1.25, 0.9, P['steel'], 20)
+    _cyl(nm + "_axle", Vector((piv.x, s * (ty + yin) / 2 + s * 0.2, piv.z)), (0, 1, 0), 0.55, max(0.3, yin - ty + 0.2), P['dark'], 16)
+    # leading-edge strip (olive) for a bit of read on the wing shape
+    beam(nm + "_le", (rle - 0.35, s * (ry + 0.6), rz + rt * 0.05), (tle - 0.35, s * (ty - 0.2), tz + tt * 0.05), 0.5, 0.35, P['olive'], 0.04)
     return o
 
 def fin_(name, s, x0, x1, y, z, P):
@@ -270,6 +340,211 @@ def chamfer_box(name, x0, x1, y0, y1, z0, z1, m, c=0.45, bevel=0.08):
     if sgn < 0: sec = list(reversed(sec))
     return loft(name, [(x0, sec), (x1, sec)], m, bevel)
 
+def sponson(name, s, x0, x1, y1, z0, z1, P, taper=0.9):
+    """gear sponson on the lower hull side: chamfered, the ends taper back into the hull (holds a leg well)."""
+    sgn = s
+    def sec(k, dz=0.0):
+        y0 = 5.4; yo = y0 + (y1 - y0) * k; c = 0.55 * k + 0.1
+        pts = [(y0, z0 + dz), (yo - c, z0 + dz), (yo, z0 + c + dz), (yo, z1 - c), (yo - c, z1), (y0, z1)]
+        return [(sgn * y, z) for y, z in (pts if s > 0 else reversed(pts))]
+    o = loft(name, [(x0, sec(0.55, 0.6)), (x0 + 1.4, sec(1.0)), (x1 - 1.4, sec(1.0)), (x1, sec(0.55, 0.6))], P['paint'], 0.1)
+    underpaint(o, P)
+    return o
+
+def stern_cutter(P):
+    """the hold opening behind the ramp: cuts the hull pocket the ramp + upper door close."""
+    poly = [(-13.0, 2.4), (SLOPE_X0, 2.4), (SLOPE_X0 - 0.3, 1.4), (-31.0, 1.4), (-31.0, 9.3), (-13.0, 9.3)]
+    bm = bmesh.new(); W = 4.3
+    a = [bm.verts.new((x, -W, z)) for x, z in poly]; b = [bm.verts.new((x, W, z)) for x, z in poly]
+    n = len(poly)
+    for i in range(n):
+        j = (i + 1) % n; bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(list(reversed(a))); bm.faces.new(b)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    c = _obj("A_stern_cut", bm, P['dark'], 0.0); c.hide_render = True; c.display_type = 'WIRE'
+    CUTS.append(c)
+    return c
+
+
+# ---------------------------------------------------------------- round 11 studies (2026-12-11): nose endings + engine mounts
+NOSE = "chisel"   # PICKED 2026-12-11 by Grigor. r10 | chisel | visor | prow
+MOUNT = "A"       # PICKED 2026-12-11 by Grigor (set_mount("A") below). r10 | A (wing, engine turns) | B (outer wing folds down) | C (gull wing) | D (tilt-wing)
+FOLD_MAX = 35.0   # B: outer panel fold in hover (deg)
+
+def _p3(x, pr, xs=None):
+    """3D ring from a prof() section; xs = optional per-point x (raked front faces)."""
+    return [((xs[i] if xs else x), y, z) for i, (y, z) in enumerate(pr)]
+
+def _rake(top, sh, mid, lo, kb):
+    """per-point x for a prof ring: top, shoulder, mid, lower, keel (mirrored)."""
+    side = [top, sh, mid, lo, kb]; return side + list(reversed(side))
+
+NOSE_BASE = [_p3(x, pr) for x, pr in NOSE_SECS[:3]]          # x 14, 18, 21.5 unchanged (hump, plates, deck)
+NOSE_VARIANTS = {
+    "chisel": NOSE_BASE + [
+        _p3(22.6, prof(2.8, 8.3, 4.3, 7.0, 4.3, 3.75, 2.7, 2.6, 0.05)),
+        _p3(24.6, prof(2.55, 7.95, 4.0, 6.75, 4.0, 3.85, 2.5, 2.8)),
+        _p3(25.6, prof(2.45, 7.75, 3.85, 6.6, 3.85, 3.95, 2.4, 2.95)),
+        _p3(0, prof(1.9, 6.05, 3.0, 5.75, 3.05, 4.3, 1.9, 3.5), _rake(28.9, 28.95, 28.85, 28.45, 27.9))],
+    "visor": NOSE_BASE + [
+        _p3(22.6, prof(2.8, 8.3, 4.3, 7.0, 4.3, 3.75, 2.7, 2.6, 0.05)),
+        _p3(24.6, prof(2.6, 8.05, 4.05, 6.85, 4.0, 3.85, 2.5, 2.8)),
+        _p3(26.2, prof(2.5, 7.95, 3.9, 6.95, 3.85, 3.95, 2.35, 3.0)),
+        _p3(26.65, prof(2.42, 7.85, 3.82, 6.85, 3.85, 3.97, 2.33, 3.02)),
+        _p3(0, prof(2.38, 7.55, 3.75, 6.65, 3.84, 4.0, 2.3, 3.05), _rake(26.45, 26.5, 26.75, 26.75, 26.75)),
+        _p3(0, prof(2.25, 6.0, 3.65, 5.75, 3.8, 4.1, 2.25, 3.15), _rake(27.0, 27.1, 27.2, 27.2, 27.2)),
+        _p3(0, prof(1.6, 5.6, 2.7, 5.35, 2.9, 4.4, 1.6, 3.6), _rake(28.5, 28.8, 28.9, 28.7, 28.2))],
+    "prow": NOSE_BASE + [
+        _p3(22.6, prof(2.8, 8.3, 4.3, 7.0, 4.3, 3.75, 2.7, 2.6, 0.05)),
+        _p3(24.6, prof(2.45, 7.95, 3.9, 6.75, 3.95, 3.85, 2.45, 2.8)),
+        _p3(26.4, prof(1.55, 7.45, 2.85, 6.55, 3.0, 4.2, 1.7, 3.2)),
+        _p3(0, prof(0.12, 6.35, 0.18, 6.05, 0.22, 4.9, 0.15, 3.9), _rake(28.2, 28.75, 28.9, 28.6, 28.0))],
+}
+# window panes: (segment i, strip k on the +y side or 9 = roof, u0, u1, t0, t1); mirrored to -y
+NOSE_PANES = {
+    "chisel": [(5, 9, 0.12, 0.9, 0.05, 0.48), (5, 9, 0.12, 0.9, 0.52, 0.95), (5, 0, 0.12, 0.9, 0.08, 0.92),
+               (4, 1, 0.1, 0.92, 0.06, 0.55), (5, 1, 0.06, 0.5, 0.06, 0.55)],
+    "visor": [(7, 9, 0.1, 0.9, 0.05, 0.48), (7, 9, 0.1, 0.9, 0.52, 0.95), (7, 0, 0.1, 0.9, 0.08, 0.92),
+              (4, 1, 0.12, 0.92, 0.06, 0.5), (5, 1, 0.1, 0.9, 0.06, 0.5)],
+    "prow": [(5, 0, 0.06, 0.62, 0.06, 0.94), (4, 0, 0.3, 0.94, 0.06, 0.94),
+             (4, 1, 0.2, 0.94, 0.06, 0.45), (5, 1, 0.06, 0.5, 0.06, 0.45)],
+}
+
+def _ruled(R, i, k, u, t):
+    """point + outward normal on the loft patch between rings i, i+1 and ring points k, k+1."""
+    n = len(R[0]); a, b = Vector(R[i][k]), Vector(R[i][(k + 1) % n]); c, d = Vector(R[i + 1][k]), Vector(R[i + 1][(k + 1) % n])
+    p = (a * (1 - t) + b * t) * (1 - u) + (c * (1 - t) + d * t) * u
+    du = (c * (1 - t) + d * t) - (a * (1 - t) + b * t); dt = (b - a) * (1 - u) + (d - c) * u
+    nn = du.cross(dt).normalized()
+    if nn.dot(Vector((0, p.y, p.z - 5.6))) < 0: nn = -nn
+    return p, nn
+
+def nose_panes(R, panes, P, off=0.035, fw=0.07):
+    win = mat("window", (0.10, 0.14, 0.17), 0.12)
+    bm = bmesh.new(); FR = _Frames()
+    for (i, k, u0, u1, t0, t1) in panes:
+        sides = [(k, t0, t1, 1)] if k == 9 else [(k, t0, t1, 1), (8 - k, 1 - t1, 1 - t0, -1)]
+        for kk, ta, tb, sg in sides:
+            q = [_ruled(R, i, kk, u, t) for u, t in ((u0, ta), (u1, ta), (u1, tb), (u0, tb))]
+            vs = [bm.verts.new(p + nn * off) for p, nn in q]
+            f = bm.faces.new(vs); f.normal_update()
+            if f.normal.dot(q[0][1]) < 0: f.normal_flip()
+            e = [p + nn * (off + 0.04) for p, nn in q]
+            for j in range(4): FR.bar(e[j], e[(j + 1) % 4], fw)
+    _obj("A_win", bm, win, 0.0)
+    FR.done("A_winframes", P['dark'])
+
+def build_nose(P):
+    R = NOSE_VARIANTS[NOSE]
+    nose = loft3("A_nose", R, P['paint'], 0.12); underpaint(nose, P)
+    nose_panes(R, NOSE_PANES[NOSE], P)
+    # overhead hatch window on the roof over the seats (roof strip of segment 3: x 22.6 -> 24.6)
+    hx0, hx1, hw = 23.9, 25.1, 0.55
+    def topz(x):
+        for a, b in zip(R, R[1:]):
+            if a[0][0] <= x <= b[0][0]: return a[0][2] + (b[0][2] - a[0][2]) * (x - a[0][0]) / (b[0][0] - a[0][0])
+        return R[-2][0][2]
+    win = mat("window", (0.10, 0.14, 0.17), 0.12); bm = bmesh.new()
+    vs = [bm.verts.new((x, y, topz(x) + 0.03)) for x, y in ((hx0, -hw), (hx1, -hw), (hx1, hw), (hx0, hw))]
+    bm.faces.new(vs); _obj("A_hatchwin", bm, win, 0.0)
+    FR = _Frames(); cs = [Vector((x, y, topz(x) + 0.07)) for x, y in ((hx0, -hw), (hx1, -hw), (hx1, hw), (hx0, hw))]
+    for k in range(4): FR.bar(cs[k], cs[(k + 1) % 4], 0.09)
+    FR.done("A_hatchframes", P['dark'])
+    # landing lamps on the lower chamfer just behind the tip
+    for s in (-1, 1):
+        k = 3 if s > 0 else 5
+        p, nn = _ruled(R, len(R) - 2, k, 0.55, 0.5)
+        o = box(f"A_lamp{s}", p + nn * 0.12, (0.5, 0.4, 0.25), P['frame'], 0.03)
+
+# ---- engine mounts. stations (y, x_le, x_te, z, t) root -> tip; pods (x_back, x_front, |y|, zc, w, h)
+MOUNTS = {
+    "A": dict(fpod=(4.6, 15.2, 14.0, 7.7, 2.0, 2.7), rpod=(-26.6, -15.6, 14.4, 9.2, 2.1, 2.6),
+              f=[(6.0, 13.6, 3.6, 7.0, 1.22), (8.8, 12.9, 5.2, 7.35, 0.97), (11.45, 12.3, 7.5, 7.7, 0.72)],
+              r=[(6.5, -14.4, -25.8, 8.4, 1.22), (9.2, -15.6, -24.8, 8.8, 0.97), (11.75, -18.6, -23.6, 9.2, 0.72)]),
+    "C": dict(fpod=(4.6, 15.2, 14.0, 9.2, 2.0, 2.7), rpod=(-26.6, -15.6, 14.4, 10.6, 2.1, 2.6),
+              f=[(6.0, 13.4, 4.2, 7.3, 1.15), (8.9, 12.8, 5.8, 9.05, 0.86), (11.45, 12.3, 7.5, 9.2, 0.72)],
+              r=[(6.5, -14.6, -25.6, 8.8, 1.15), (9.4, -16.0, -24.4, 10.45, 0.86), (11.75, -18.6, -23.6, 10.6, 0.72)]),
+    "D": dict(fpod=(4.6, 15.2, 14.0, 7.8, 2.0, 2.7), rpod=(-26.6, -15.6, 14.4, 9.2, 2.1, 2.6),
+              f=[(6.9, 12.9, 6.9, 7.6, 1.08), (9.2, 12.75, 7.05, 7.7, 0.9), (11.45, 12.6, 7.2, 7.8, 0.72)],
+              r=[(7.6, -17.8, -23.8, 9.0, 1.01), (9.7, -17.95, -23.65, 9.1, 0.86), (11.75, -18.1, -23.5, 9.2, 0.72)],
+              fpiv=(7.2, 7.75), rpiv=(-23.6, 9.15)),
+}
+MOUNTS["B"] = dict(MOUNTS["A"], fhinge=(9.9, 7.4), rhinge=(10.5, 8.95))
+
+def set_mount(v):
+    global FPOD, RPOD, MOUNT
+    MOUNT = v
+    if v == "r10": FPOD, RPOD = (4.6, 15.2, 11.9, 6.0, 2.0, 2.7), (-26.6, -15.6, 12.8, 7.8, 2.1, 2.6)
+    else: FPOD, RPOD = MOUNTS[v]["fpod"], MOUNTS[v]["rpod"]
+
+set_mount("A")   # picked baseline: pods at 14.0 / 14.4 on real wings
+
+def airfoil_wing(name, s, stations, P, bevel=0.1):
+    """real wing: rounded leading edge, sharp trailing edge, a little camber. stations (y, le, te, z, t)."""
+    prof_ = [(0.0, 0.0), (0.05, 0.3), (0.2, 0.5), (0.45, 0.46), (0.75, 0.26), (1.0, 0.04),
+             (1.0, -0.03), (0.75, -0.15), (0.45, -0.3), (0.2, -0.38), (0.05, -0.27)]
+    rings = []
+    for y, le, te, z, t in stations:
+        c = le - te
+        rings.append([(le - f * c, s * y, z + g * t) for f, g in prof_])
+    if s < 0: rings = [list(reversed(r)) for r in rings]
+    o = loft3(name, rings, P['paint'], bevel); underpaint(o, P, -0.5)
+    return o
+
+def _interp_st(st, y):
+    for a, b in zip(st, st[1:]):
+        if a[0] <= y <= b[0]:
+            t = (y - a[0]) / (b[0] - a[0]); return tuple(a[j] + (b[j] - a[j]) * t for j in range(5))
+    return st[-1]
+
+def mounts(P, s):
+    V = MOUNTS[MOUNT]
+    for front in (1, 0):
+        nm = "A_fstrut" if front else "A_rstrut"; st = V["f" if front else "r"]; pod = FPOD if front else RPOD
+        piv = pod_pivot(pod, s); ty = st[-1][0]
+        if MOUNT == "B":
+            hy, hz = V["fhinge" if front else "rhinge"]
+            hs = _interp_st(st, hy)
+            inner = [p for p in st if p[0] < hy] + [hs]; outer = [hs] + [p for p in st if p[0] > hy]
+            airfoil_wing(f"{nm}{s}_in", s, inner, P)
+            airfoil_wing(f"{nm}{s}_out", s, outer, P)
+            _cyl(f"{nm}{s}_knuckle", Vector(((hs[1] + hs[2]) / 2, s * hy, hz)), (1, 0, 0), hs[4] * 0.42, (hs[1] - hs[2]) * 0.92, P['steel'], 16)
+            hub = f"{nm}{s}_out_hub"
+        else:
+            airfoil_wing(f"{nm}{s}", s, st, P)
+            hub = f"{nm}{s}_hub"
+        _cyl(hub, Vector((piv.x, s * (ty + 0.1), piv.z)), (0, 1, 0), 1.2, 0.9, P['steel'], 20)
+        _cyl(hub.replace("_hub", "_axle"), Vector((piv.x, s * (ty + pod[2] - pod[4]) / 2 + s * 0.2, piv.z)), (0, 1, 0), 0.55,
+             max(0.3, pod[2] - pod[4] - ty + 0.2), P['dark'], 16)
+        if MOUNT == "D":   # root trunnion on the hull side: the whole wing turns about it
+            px, pz = V["fpiv" if front else "rpiv"]
+            _cyl(f"{'A_fmount' if front else 'A_rmount'}{s}", Vector((px, s * (st[0][0] - 0.45), pz)), (0, 1, 0), 1.15, 1.3, P['steel'], 20)
+
+def _rot_y(cx, cz, ang):
+    pv = Vector((cx, 0, cz))
+    return Matrix.Translation(pv) @ Matrix.Rotation(-math.radians(ang), 4, 'Y') @ Matrix.Translation(-pv)
+
+def pod_matrix(name, tilt):
+    """moving parts in hover: pods tilt (nozzles down); B also folds the outer wing down; D turns the whole wing."""
+    if tilt <= 0: return None
+    for pre, front in (("A_fpod", 1), ("A_fcheek", 1), ("A_rpod", 0), ("A_rcheek", 0), ("A_fstrut", 1), ("A_rstrut", 0)):
+        if not name.startswith(pre): continue
+        rest = name[len(pre):]; s = -1 if rest.startswith("-1") else 1
+        pod = FPOD if front else RPOD; strut = pre.endswith("strut")
+        if MOUNT == "D":
+            px, pz = MOUNTS["D"]["fpiv" if front else "rpiv"]
+            return _rot_y(px, pz, TILT_MAX * tilt)
+        F = None
+        if MOUNT == "B":
+            hy, hz = MOUNTS["B"]["fhinge" if front else "rhinge"]; hv = Vector((0, s * hy, hz))
+            F = Matrix.Translation(hv) @ Matrix.Rotation(-s * math.radians(FOLD_MAX * tilt), 4, 'X') @ Matrix.Translation(-hv)
+        if strut:
+            return F if (F is not None and "_out" in rest) else None
+        pv = pod_pivot(pod, s)
+        T = Matrix.Translation(pv) @ Matrix.Rotation(-math.radians(TILT_MAX * tilt), 4, 'Y') @ Matrix.Translation(-pv)
+        return F @ T if F is not None else T
+    return None
+
 def body(P):
     """everything except the legs, built at the old height; caller lifts it by LIFT."""
     BAYS.clear(); CUTS.clear()
@@ -277,62 +552,75 @@ def body(P):
     P.setdefault('gun', mat("gun", (0.30, 0.31, 0.33)))
     before = set(bpy.data.objects)
     hull = loft("A_hull", HULL_SECS, P['paint'], 0.15); underpaint(hull, P)
-    nose = loft("A_nose", NOSE_SECS, P['paint'], 0.12); underpaint(nose, P)
-    window_band(NOSE_SECS, P)
-    # pilots for scale (seated, eye ~1.2 m over the floor)
+    if NOSE == "r10":
+        nose = loft("A_nose", NOSE_SECS, P['paint'], 0.12); underpaint(nose, P)
+        window_band(NOSE_SECS, P)
+    else:
+        build_nose(P)
     for s in (-1, 1):
         box(f"A_seat{s}", (24.3, s * 0.85, 5.8), (0.8, 0.7, 1.0), P['dark'], 0.05)
         box(f"A_pilot{s}", (24.6, s * 0.85, 6.3), (0.4, 0.5, 0.7), P['cowl'], 0.05)
         bpy.ops.mesh.primitive_uv_sphere_add(radius=0.15, location=(24.7, s * 0.85, 6.8), segments=10, ring_count=6)
         bpy.context.object.data.materials.append(P['cowl'])
     box("A_console", (26.2, 0, 6.0), (0.7, 2.4, 0.5), P['dark'], 0.05)
-    # olive armour spine on the flat roof, in three staggered plates, plus olive panels on the upper chamfers
-    for i, (xa, xb, w) in enumerate(((-20.6, -9.0, 3.2), (-8.6, 4.6, 3.4), (5.0, 12.2, 3.1))):
-        z = 10.5
-        sec = [(w, z), (w - 0.45, z + 0.4), (-(w - 0.45), z + 0.4), (-w, z)]
-        loft(f"A_spine{i}", [(xa, [(y * 0.8, zz) for y, zz in sec]), (xa + 1.0, sec), (xb - 1.0, sec), (xb, [(y * 0.8, zz) for y, zz in sec])], P['olive'], 0.06)
+    # roof: a stepped armour tier that follows the roof line (taller over the hold), olive spine plates on it
+    tx = [-25.2, -23.8, -8.0, -6.0, 3.0, 9.0, 12.4, 14.2]
+    def tier_sec(x, k=1.0):
+        wt, zt = sec_at(x)[0], sec_at(x)[1]
+        return [((wt - 0.1) * k, zt - 0.2), ((wt - 0.7) * k, zt + 0.7), (-(wt - 0.7) * k, zt + 0.7), (-(wt - 0.1) * k, zt - 0.2)]
+    loft("A_tier", [(x, tier_sec(x, 0.8 if x in (tx[0], tx[-1]) else 1.0)) for x in tx], P['paint'], 0.1)
+    for i, (xa, xb, w) in enumerate(((-22.4, -9.0, 3.3), (-4.8, 2.6, 3.2), (4.6, 12.0, 2.8))):
+        def ssec(x, k=1.0):
+            z = tier_top(x) - 0.1; ww = w * k
+            return [(ww, z), (ww - 0.45, z + 0.4), (-(ww - 0.45), z + 0.4), (-ww, z)]
+        loft(f"A_spine{i}", [(xa, ssec(xa, 0.8)), (xa + 1.0, ssec(xa + 1.0)), (xb - 1.0, ssec(xb - 1.0)), (xb, ssec(xb, 0.8))], P['olive'], 0.06)
     for s in (-1, 1):
-        for j, (xa, xb) in enumerate(((-19.5, -12.0), (-2.0, 3.0), (8.0, 12.5))):
-            # thin plate laid on the upper chamfer (4.4, 9.9) -> (6.6, 8.6), offset out a little
-            def ch(f, o=0.07): return (s * (4.4 + 2.2 * f + o * 0.5), 9.9 - 1.3 * f + o * 0.85)
-            sec = [ch(0.12), ch(0.88), ch(0.88, 0.2), ch(0.12, 0.2)]
-            if s < 0: sec = list(reversed(sec))
-            loft(f"A_chpanel{s}{j}", [(xa, sec), (xb, sec)], P['olive'], 0.02)
-        # side armour: big panels on the vertical side with seams, orange tabs
-        for j, (xa, xb) in enumerate(((-21.5, -16.5), (1.6, 4.8), (13.6, 16.4))):
-            box(f"A_sidepl{s}{j}", ((xa + xb) / 2, s * 6.68, 6.0), (xb - xa, 0.12, 2.6), P['paint'], 0.04)
-            box(f"A_sidetab{s}{j}", (xa + 0.6, s * 6.76, 7.0), (0.45, 0.06, 0.2), P['orange'], 0.01)
-        for x in (-12.5, -7.0, 2.8, 8.6, 17.0):
-            box(f"A_seam{s}{x}", (x, s * 6.63, 6.0), (0.07, 0.06, 4.8), P['dark'], 0.0)
-        # side bays (off the galley, lockable doors) as armoured blisters on the upper sides
-        chamfer_box(f"A_bay{s}", -13.2, 1.2, s * 6.0, s * 8.6, 5.0, 8.7, P['paint'], 0.5)
+        for j, (xa, xb) in enumerate(((-19.5, -12.0), (-2.0, 2.6), (8.0, 12.5))):
+            def ch(x, f, o=0.07):
+                wt, zt, ws, zs = sec_at(x)[:4]
+                return (s * (wt + (ws - wt) * f + o * 0.5), zt + (zs - zt) * f + o * 0.85)
+            def csec(x):
+                sc_ = [ch(x, 0.12), ch(x, 0.88), ch(x, 0.88, 0.2), ch(x, 0.12, 0.2)]
+                return list(reversed(sc_)) if s < 0 else sc_
+            loft(f"A_chpanel{s}{j}", [(xa, csec(xa)), (xb, csec(xb))], P['olive'], 0.02)
+        # side armour panels + seams on the flank
+        for j, (xa, xb) in enumerate(((-20.4, -16.5), (1.6, 4.8), (13.6, 16.4))):
+            yw = sec_at((xa + xb) / 2)[4] if (xa + xb) / 2 < 14 else 5.6
+            box(f"A_sidepl{s}{j}", ((xa + xb) / 2, s * (yw + 0.08), 6.0), (xb - xa, 0.12, 2.6), P['paint'], 0.04)
+            box(f"A_sidetab{s}{j}", (xa + 0.6, s * (yw + 0.16), 7.0), (0.45, 0.06, 0.2), P['orange'], 0.01)
+        for x in (-12.5, -7.0, 2.8, 8.6):
+            box(f"A_seam{s}{x}", (x, s * (sec_at(x)[4] + 0.03), 6.0), (0.07, 0.06, 4.8), P['dark'], 0.0)
+        # side bays (off the galley) as armoured blisters on the upper sides; fuel + QD blisters lower aft
+        chamfer_box(f"A_bay{s}", -13.2, 1.2, s * 6.4, s * 8.6, 5.0, 8.7, P['paint'], 0.5)
         box(f"A_baydoor{s}", (-5.5, s * 8.62, 6.6), (3.0, 0.08, 2.4), P['olive'], 0.02)
         box(f"A_baylatch{s}", (-3.8, s * 8.68, 6.9), (0.5, 0.06, 0.2), P['orange'], 0.01)
-        # fuel + quantum drive bays: low rear blisters under the side bays (gunmetal)
-        chamfer_box(f"A_fuelbay{s}", -15.8, -7.4, s * 5.8, s * 8.8, 2.3, 5.0, P['gun'], 0.5)
-        # front shoulder arm carrying the front pod (shield generators inside)
-        chamfer_box(f"A_arm{s}", 5.6, 13.0, s * 5.8, s * 8.8, 4.2, 7.6, P['paint'], 0.5)
-        box(f"A_armtop{s}", (9.3, s * 7.3, 7.65), (6.6, 2.0, 0.12), P['olive'], 0.02)
-        # front pod: engine + front leg well in its belly
-        engine_pod(f"A_fpod{s}", s, [(4.6, 0.9, 0.0), (5.5, 1.0, 0.0), (13.8, 1.0, 0.0), (15.2, 0.66, 0.4)], FY, 5.2, 2.0, 3.45, P)
-        cheek(f"A_fcheek{s}", s, 6.0, 13.6, FY + 2.05, 2.0, 7.9, P)
-        gear_bay("A_fbay", 6.4, 12.9, s * FY, 1.75, 1.55, 4.75, s, P)
-        # rear pylon + rear pod (high on the stern quarters), rear leg well in its belly, canted fin on top
-        chamfer_box(f"A_pylon{s}", -24.2, -16.2, s * 5.8, s * 9.6, 6.0, 8.6, P['paint'], 0.5)
-        engine_pod(f"A_rpod{s}", s, [(-27.4, 0.9, 0.0), (-26.4, 1.0, 0.0), (-15.4, 1.0, 0.0), (-14.0, 0.66, 0.35)], RY, 7.0, 2.25, 2.75, P, fin=True)
-        cheek(f"A_rcheek{s}", s, -25.6, -15.6, RY + 2.3, 4.4, 9.2, P)
-        gear_bay("A_rbay", -24.0, -15.45, s * RY, 4.25, 1.95, 7.5, s, P)
-        box(f"A_rcs_t{s}", (-23.3, s * 5.0, 9.2), (0.9, 0.6, 0.5), P['dark'], 0.05)
-        box(f"A_lamp{s}", (27.2, s * 1.85, 4.25), (0.4, 0.5, 0.25), P['frame'], 0.03)
+        chamfer_box(f"A_fuelbay{s}", -14.6, -7.4, s * 6.4, s * 8.6, 2.3, 4.7, P['gun'], 0.5)
+        # gear sponsons (legs fold into wells cut in them)
+        sponson(f"A_fspon{s}", s, 5.6, 13.8, FLY + 1.75, 1.6, 6.8, P)
+        gear_bay("A_fbay", 6.4, 12.9, s * FLY, 1.75, 1.55, 4.75, s, P)
+        sponson(f"A_rspon{s}", s, -24.8, -14.7, RLY + 1.75, 4.1, 8.0, P)
+        gear_bay("A_rbay", -24.0, -15.45, s * RLY, 4.25, 1.55, 7.5, s, P)
+        # wing-like struts carrying the tilting pods: front ones sweep back + droop to the pods,
+        # rear ones rise gently (dihedral) to the high rear pods
+        if MOUNT == "r10":
+            strut_set(f"A_fstrut{s}", s, (5.6, 13.0, 4.0, 7.3, 1.9), (FPOD[2] - FPOD[4] - 0.55, 11.3, 8.5, FPOD[3], 1.15), FPOD, P)
+            strut_set(f"A_rstrut{s}", s, (5.8, -15.4, -25.2, 7.0, 1.8), (RPOD[2] - RPOD[4] - 0.55, -19.6, -22.6, RPOD[3], 1.1), RPOD, P)
+        else:
+            mounts(P, s)
+        # pods (tilt about their pivots)
+        engine_pod(f"A_fpod{s}", s, FPOD, P)
+        cheek(f"A_fcheek{s}", s, FPOD[0] + 1.2, FPOD[1] - 1.6, FPOD[2] + FPOD[4] + 0.05, FPOD[3] - FPOD[5] + 0.3, FPOD[3] + FPOD[5] - 0.3, P)
+        engine_pod(f"A_rpod{s}", s, RPOD, P, fin=True)
+        cheek(f"A_rcheek{s}", s, RPOD[0] + 1.0, RPOD[1] - 1.0, RPOD[2] + RPOD[4] + 0.05, RPOD[3] - RPOD[5] + 0.3, RPOD[3] + RPOD[5] - 0.3, P)
+        box(f"A_rcs_t{s}", (-26.0, s * 4.0, sec_at(-26.0)[1] + 0.2), (0.9, 0.6, 0.5), P['dark'], 0.05)
+        if NOSE == "r10": box(f"A_lamp{s}", (27.2, s * 1.85, 4.25), (0.4, 0.5, 0.25), P['frame'], 0.03)
         box(f"A_noseplate{s}", (20.5, s * 4.5, 6.0), (4.0, 0.1, 1.4), P['olive'], 0.02)
-    # second armour tier on the roof (stepped, like layered plating), the spine plates sit on it
-    tier = [(4.7, 9.7), (4.1, 10.6), (-4.1, 10.6), (-4.7, 9.7)]
-    loft("A_tier", [(-21.6, [(y * 0.85, z) for y, z in tier]), (-20.4, tier), (12.4, tier), (14.2, [(y * 0.7, z - 0.2 * (z > 10)) for y, z in tier])], P['paint'], 0.1)
-    box("A_mast", (2.0, 2.2, 11.2), (1.8, 1.4, 0.9), P['dark'], 0.15)
-    beam("A_antenna", (1.4, 2.4, 11.6), (-0.6, 2.4, 13.0), 0.12, 0.12, P['frame'])
+        # stern side frames around the ramp opening (olive)
+        box(f"A_sternframe{s}", (-25.5, s * 4.55, _zb(-25.5) + 0.05), (0.3, 0.35, 0.3), P['orange'], 0.01)
+    box("A_mast", (2.0, 2.2, tier_top(2.0) + 0.45), (1.8, 1.4, 0.9), P['dark'], 0.15)
+    beam("A_antenna", (1.4, 2.4, tier_top(2.0) + 0.85), (-0.6, 2.4, tier_top(2.0) + 2.25), 0.12, 0.12, P['frame'])
     for s in (-1, 1):
-        box(f"A_vent{s}", (-14, s * 3.3, 10.65), (3.0, 0.9, 0.25), P['dark'], 0.05)
-    # armoured airlock housing on the roof: the lift shaft ends in an airlock chamber under the docking collar
+        box(f"A_vent{s}", (-14, s * 3.3, tier_top(-14) + 0.1), (3.0, 0.9, 0.25), P['dark'], 0.05)
     loft("A_lockhump", [
         (14.3, [(1.1, 9.0), (1.0, 10.1), (-1.0, 10.1), (-1.1, 9.0)]),
         (15.0, [(2.1, 9.0), (1.85, 11.0), (-1.85, 11.0), (-2.1, 9.0)]),
@@ -340,13 +628,12 @@ def body(P):
         (18.9, [(1.2, 9.0), (1.0, 10.3), (-1.0, 10.3), (-1.2, 9.0)])], P['paint'], 0.1)
     from concepts import collar
     collar(P, 16.5, 11.0)
-    box("A_sterndoor", (-23.62, 0, 4.6), (0.2, 6.6, 4.6), P['gun'], 0.05)
+    stern_cutter(P)
     objs = [o for o in bpy.data.objects if o not in before]
     bpy.context.view_layer.update()
     cut_bays(objs)
     return objs
 
-# ------------------------------------------------------------------ legs
 def _cyl(name, c, axis, r, L, m, n=12):
     bpy.ops.mesh.primitive_cylinder_add(vertices=n, radius=r, depth=L, location=c)
     o = bpy.context.object; o.name = name; o.data.materials.append(m)
@@ -428,7 +715,7 @@ def heavy_leg(name, hip, f, out, L1, L2, pad, pose, P, ground=0.0, w=1.0, comp=0
     box(name + "_chev", pc + Vector((pad[0] * 0.2, 0, ph * 0.52)), (0.35, pad[1] * 0.4, 0.05), P['orange'], 0.01)
     return ankle
 
-FY, RY = 10.5, 11.5   # leg hip lines (|y|): under the front and rear pods
+FY, RY = FLY, RLY   # leg hip lines (|y|): in the gear sponsons
 KNEEL_F, KNEEL_R = 2.6, 2.6   # level kneel   # how far the front / rear hips drop when kneeling (m)
 HIP_F, HIP_R = 10.8, -21.4
 
@@ -444,31 +731,54 @@ def legs(P, pose, z0, comp=0.0, M=None):
     L = LIFT + z0
     M = M or Matrix.Identity(4)
     for s in (-1, 1):
-        heavy_leg(f"LEG_f{s}", M @ Vector((10.8, s * FY, 3.35 + L)), (-1, 0, 0), s * 0.6, 3.0, 2.9, (3.4, 2.6, 0.7), pose, P, w=1.3, comp=comp, reach=1.3)
-        heavy_leg(f"LEG_r{s}", M @ Vector((-21.4, s * RY, 6.0 + L)), (1, 0, 0), s * 0.9, 4.6, 4.4, (4.6, 3.4, 0.85), pose, P, w=1.65, comp=comp, reach=1.6)
+        heavy_leg(f"LEG_f{s}", M @ Vector((10.8, s * FLY, 3.35 + L)), (-1, 0, 0), s * 0.25, 3.0, 2.9, (3.4, 2.3, 0.7), pose, P, w=1.3, comp=comp, reach=1.3)
+        heavy_leg(f"LEG_r{s}", M @ Vector((-21.4, s * RLY, 6.0 + L)), (1, 0, 0), s * 0.3, 4.6, 4.4, (4.4, 2.4, 0.85), pose, P, w=1.45, comp=comp, reach=1.6)
 
-def ramp(P, pose, z0, M=None):
-    """two-part ramp: main leaf + toe; closed it stands up and seals the stern.
-    Open angle: 30 deg + toe when standing; when the ship kneels the leaf alone reaches the ground (gentler slope)."""
+RAMP_W = 8.4
+RAMP_L, TOE_L = 5.4, 1.5          # leaf + toe (closed they lie in the 43 deg stern underside)
+DOOR_TOP = Vector((TAIL_X + 0.15, 0, 8.85))
+def ramp(P, pose, z0, M=None, door=None):
+    """C-130 style stern: the lower part (leaf + toe) lowers to the ground; the upper door swings up into the tail.
+    pose 1 = closed, 0 = open. The door opens first (pose 1 -> 0.6), then the ramp lowers (0.75 -> 0).
+    Closed, leaf + toe + door form the 43 deg underside from the hold floor's edge to the tail."""
     L = LIFT + z0
     M = M or Matrix.Identity(4)
-    top = M @ Vector((-23.6, 0, 2.4 + L))
-    open_ = max(0.0, 1 - pose * 1.5)
-    if open_ < 0.02:
-        beam("RAMP_a", top, top + M.to_3x3() @ Vector((0, 0, 4.4)), 6.4, 0.4, P['plate'], 0.06); return
-    tgt = 30.0 if z0 > 0.05 else min(30.0, math.degrees(math.asin(min(1.0, max(0.0, top.z - 0.32) / 7.0))))
-    a = math.radians(90 - (90 - tgt) * open_)
-    end1 = top + Vector((-math.cos(a), 0, -math.sin(a))) * 7.0
-    beam("RAMP_a", top, end1, 6.4, 0.4, P['plate'], 0.06)
-    if end1.z < 0.6:   # leaf on the ground: toe lies flat as a lip
-        toe_end = end1 + Vector((-1.6, 0, -max(0.0, end1.z - 0.15)))
-    elif end1.z < 2.2:
-        toe_end = end1 + Vector((-3.2, 0, -max(0.05, end1.z - 0.1)))
+    R3 = M.to_3x3()
+    hinge = Vector((SLOPE_X0, 0, SLOPE_Z0 + 0.15))
+    ang_c = math.degrees(math.atan(SLOPE_K))                 # 43.4 deg, pointing aft-up
+    # world hinge height decides the open angle (kneeling: leaf alone reaches the ground)
+    hw = M @ (hinge + Vector((0, 0, L)))
+    if z0 > 0.05: tgt = 30.0
+    else: tgt = min(30.0, math.degrees(math.asin(min(1.0, max(0.0, hw.z - 0.3) / (RAMP_L + TOE_L * 0.6)))))
+    op_r = _ease(min(1.0, max(0.0, (0.75 - pose) / 0.75)))       # ramp lowering
+    op_d = _ease(min(1.0, max(0.0, (1.0 - pose) / 0.4)))         # door lifting (first)
+    if door is not None: op_d = door
+    a = math.radians(ang_c - (ang_c + tgt) * op_r)
+    dvec = Vector((-math.cos(a), 0, math.sin(a)))
+    p0 = hinge + Vector((0, 0, L)); p1 = p0 + dvec * RAMP_L
+    W = lambda v: M @ v
+    beam("RAMP_a", W(p0), W(p1), RAMP_W, 0.35, P['plate'], 0.06)
+    # toe: in line when closed, then bends to lie flat on the ground as the leaf comes down
+    if op_r < 0.02:
+        p2 = p1 + dvec * TOE_L
     else:
-        toe_end = end1 + Vector((-2.2, 0, -2.2))
-    beam("RAMP_b", end1, toe_end, 6.4, 0.3, P['plate'], 0.05)
+        flat = Vector((-1, 0, 0)); gz = W(p1).z
+        bend = Vector((-0.9, 0, -min(0.9, max(0.0, gz - 0.12) / TOE_L))).normalized()
+        t = op_r
+        d2 = (dvec * (1 - t) + bend * t).normalized()
+        p2 = p1 + d2 * TOE_L
+    beam("RAMP_b", W(p1), W(p2), RAMP_W, 0.28, P['plate'], 0.05)
     for s in (-1, 1):
-        beam(f"RAMP_rail{s}", top + Vector((0, s * 3.1, 0.3)), end1 + Vector((0, s * 3.1, 0.3)), 0.12, 0.25, P['orange'], 0.02)
+        beam(f"RAMP_rail{s}", W(p0 + Vector((0, s * 4.05, 0.25))), W(p1 + Vector((0, s * 4.05, 0.25))), 0.12, 0.22, P['orange'], 0.02)
+    # upper door: hinged at the tail top, swings up/forward into the tail (inside, under the roof)
+    dt = DOOR_TOP + Vector((0, 0, L))
+    lo_closed = hinge + Vector((0, 0, L)) + Vector((-math.cos(math.radians(ang_c)), 0, math.sin(math.radians(ang_c)))) * (RAMP_L + TOE_L + 0.05)
+    v = lo_closed - dt; Ld = v.length; a0 = math.atan2(v.z, v.x)         # closed: points forward-down
+    a1 = math.radians(2.0)                                                # open: forward, nearly level
+    ad = a0 + (a1 - a0) * op_d
+    pe = dt + Vector((math.cos(ad), 0, math.sin(ad))) * Ld
+    beam("RAMP_door", W(dt), W(pe), RAMP_W + 0.2, 0.3, P['plate'], 0.05)
+    beam("RAMP_doorpn", W(dt + (pe - dt) * 0.2 + Vector((0, 0, 0))), W(dt + (pe - dt) * 0.8), RAMP_W - 1.4, 0.36, P['olive'], 0.02)
 
 def body_static(P):
     """build the body once (for animation); returns (objs, base matrices at landed height without kneel)."""
@@ -486,21 +796,26 @@ def body_static(P):
     bpy.context.view_layer.update()
     return keep, [o.matrix_world.copy() for o in keep]
 
-def pose_dynamic(P, objs, base, pose=0.0, z0=0.0, comp=0.0, ramp_pose=None, kneel=0.0):
-    """re-place a static body and rebuild only the moving parts (doors, legs, ramp)."""
+def pose_dynamic(P, objs, base, pose=0.0, z0=0.0, comp=0.0, ramp_pose=None, kneel=0.0, tilt=0.0, door=None):
+    """re-place a static body and rebuild only the moving parts (doors, legs, ramp); pods tilt about their pivots."""
     M = kneel_matrix(kneel) if kneel > 0 else Matrix.Identity(4)
     T = Matrix.Translation((0, 0, LIFT + z0))
     for o, b in zip(objs, base):
-        if o.parent is None: o.matrix_world = M @ T @ b
+        R = pod_matrix(o.name, tilt)
+        if o.parent is None: o.matrix_world = M @ T @ (R @ b if R is not None else b)
     Mk = M if kneel > 0 else None
     door_open = min(1.0, max(0.0, (1 - pose) / 0.18))
     bay_doors(P, door_open, LIFT + z0, Mk)
     legs(P, min(1.0, pose / 0.82), z0, comp, Mk)
-    ramp(P, pose if ramp_pose is None else ramp_pose, z0, Mk)
+    ramp(P, pose if ramp_pose is None else ramp_pose, z0, Mk, door)
 
-def build(pose=0.0, z0=0.0, comp=0.0, ramp_pose=None, kneel=0.0):
+def build(pose=0.0, z0=0.0, comp=0.0, ramp_pose=None, kneel=0.0, tilt=0.0, door=None):
     P = palette()
     objs = body(P)
+    bpy.context.view_layer.update()
+    for o in objs:
+        R = pod_matrix(o.name, tilt)
+        if R is not None: o.matrix_world = R @ o.matrix_world
     lift_all(objs, LIFT + z0)
     M = kneel_matrix(kneel) if kneel > 0 else None
     if M is not None:
@@ -511,17 +826,18 @@ def build(pose=0.0, z0=0.0, comp=0.0, ramp_pose=None, kneel=0.0):
     door_open = min(1.0, max(0.0, (1 - pose) / 0.18))
     bay_doors(P, door_open, LIFT + z0, M)
     legs(P, min(1.0, pose / 0.82), z0, comp, M)
-    ramp(P, pose if ramp_pose is None else ramp_pose, z0, M)
+    ramp(P, pose if ramp_pose is None else ramp_pose, z0, M, door)
     labels = [
         ("cockpit", "Flight deck: flush window band at eye height + overhead hatch window", (26.0, 0, 7.0 + LIFT)),
         ("airlock", "Lift from the ground to the roof airlock", (16.5, 0, 8.0 + LIFT)),
         ("collar", "Docking collar on the airlock housing", (16.5, 0, 11.6 + LIFT)),
-        ("fpod", "Front engine pods on shoulder arms; front legs fold into their bellies", (9.0, -10.5, 7.8 + LIFT)),
-        ("rpod", "Rear engine pods on short pylons, canted fins; rear legs fold into their bellies", (-21.0, -11.5, 9.6 + LIFT)),
+        ("fpod", "Front tilting engine pods on swept struts", (9.9, -11.9, 8.8 + LIFT)),
+        ("rpod", "Rear tilting engine pods on rising struts, canted fins", (-21.1, -12.5, 10.5 + LIFT)),
+        ("gear", "Gear sponsons: the legs fold into wells under the struts", (9.6, -9.5, 3.0 + LIFT)),
         ("bays", "Side bays off the galley (lockable doors)", (-6, -8.6, 7.6 + LIFT)),
         ("fuel", "Fuel + quantum drive blisters", (-11.6, -8.8, 3.6 + LIFT)),
         ("spine", "Olive armour spine on the flat roof", (-2, 0, 10.3 + LIFT)),
-        ("ramp", "Two-part rear ramp 6.4 m wide", (-28.5, 0, 2.2)),
+        ("ramp", "Upswept stern: ramp lowers, upper door lifts into the tail", (-26.8, 0, 6.0 + LIFT)),
     ]
-    decks = [("main deck", 2.4 + LIFT, -23.4, 20.4), ("upper deck", 5.4 + LIFT, -12.0, 27.5)]
+    decks = [("main deck", 2.4 + LIFT, -22.0, 20.4), ("upper deck", 5.4 + LIFT, -12.0, 27.5)]
     return labels, decks
