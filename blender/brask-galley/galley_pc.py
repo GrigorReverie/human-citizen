@@ -372,7 +372,7 @@ def corner_chamfer(name, x_face, dirx, w=0.32):
     # lamp strip up the straight part + seam trims
     for i in range(3):
         (d0, z0), (d1, z1) = P3.PROF[i], P3.PROF[i + 1]
-        for t0, t1, m_, off in ((0.0, 1.0, M['lamp'], 0.5),):
+        for t0, t1, m_, off in ((0.0, 1.0, KM['frame_dk'], 0.5),):   # plain seam strip (no glowing lamp in the corner)
             pa = Vector((x_face + dirx * w * off, YF - d0 - 0.02 - w * (1 - off), F2 + z0 + 0.05))
             pb = Vector((x_face + dirx * w * off, YF - d1 - 0.02 - w * (1 - off), F2 + z1))
             c = (pa + pb) / 2; v = pb - pa
@@ -398,12 +398,18 @@ def porthole(name, x, z, r=0.28):
         bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=3.0, vertices=28, location=(x, yw + 0.8, z), rotation=(math.pi / 2, 0, 0))
         c = bpy.context.object; c.hide_render = True; boolean(o, c); apply_mods(o); bpy.data.objects.remove(c, do_unlink=True)
     # light well through the hull, angled up toward the sky so daylight reaches the room (hidden behind the lining)
-    hs = bpy.data.objects.get("skin")
-    if hs:
+    for hn, y0 in (("skin", 6.6), ("ribs", 6.5)):          # the well goes through the hull skin and the hull frame behind the lining
+        hs = bpy.data.objects.get(hn)
+        if not hs: continue
         dsun = Vector((-0.53, 0.6, 0.6)).normalized()
-        bpy.ops.mesh.primitive_cylinder_add(radius=r + 0.08, depth=4.0, vertices=28, location=Vector((x, yw, z)) + dsun * ((6.7 - yw) / dsun.y + 2.0))
+        bpy.ops.mesh.primitive_cylinder_add(radius=r + 0.08, depth=4.0, vertices=28, location=Vector((x, yw, z)) + dsun * ((y0 - yw) / dsun.y + 2.0))
         c = bpy.context.object; c.rotation_euler = dsun.to_track_quat('Z', 'Y').to_euler(); c.hide_render = True
         boolean(hs, c); apply_mods(hs); bpy.data.objects.remove(c, do_unlink=True)
+        # the cut on the open (non-manifold) hull leaves a cap disk where the cutter starts: remove it
+        bm = bmesh.new(); bm.from_mesh(hs.data); mw = hs.matrix_world
+        c0 = Vector((x, yw, z)) + dsun * ((y0 - yw) / dsun.y)
+        cap = [f for f in bm.faces if len(f.verts) >= 20 and ((mw @ f.calc_center_median()) - c0).length < 0.5]
+        bmesh.ops.delete(bm, geom=cap, context='FACES'); bm.to_mesh(hs.data); bm.free()
     bpy.ops.mesh.primitive_torus_add(major_radius=r + 0.05, minor_radius=0.06, location=(x, yw - 0.02, z), rotation=(math.pi / 2, 0, 0))
     t = bpy.context.object; t.data.materials.append(M['rib']); keep(t)
     for f in t.data.polygons: f.use_smooth = True
@@ -477,7 +483,7 @@ def lining(name, axis, face, sgn, a0, a1, zt, frames=(), gaps=(), trims=((0.9, N
 
 def ship_hatch(m):
     """section pressure hatch (spaceship, not a ground door): thick gunmetal pressure collar with a bolt ring set into the
-    bulkhead, recessed rounded leaf with a handwheel, six dogs, viewport, heavy hinges, status lamp, conduit around it.
+    bulkhead, recessed rounded leaf with a handwheel, six dogs, viewport, heavy hinges, status lamp.
     The collar's base is the raised sill; nothing stands on the floor in front of it."""
     BW, BH, OW, OH, SILL = 1.9, 2.45, .9, 2.0, .2
     zc = SILL + OH / 2
@@ -510,9 +516,6 @@ def ship_hatch(m):
     P3.box(.18, .06, .28, (.86, -.18, 1.35), m['frame_dk'], bevel=.01); P3.box(.13, .01, .12, (.86, -.215, 1.4), m['scr_g'], bevel=0)
     P3.cyl(.03, .02, (.86, -.22, 1.27), m['scr_a'], (90, 0, 0), 10, 0)
     # conduit round the collar (power + data to the door motor)
-    P3.tube([(-.82, -.19, .9), (-.82, -.19, 2.3), (.82, -.19, 2.3), (.82, -.19, 1.6)], .028, m['c2'], 6)
-    P3.tube([(-.76, -.25, 1.1), (-.76, -.25, 2.36), (.76, -.25, 2.36), (.76, -.25, 1.95)], .018, m['copper'], 6)
-    P3.box(.14, .08, .16, (-.82, -.2, .84), m['frame_dk'], bevel=.01)
     return dict(desc='Section pressure hatch (ship)')
 
 def end_section(name, x, z0):
@@ -700,7 +703,7 @@ def build_galley():
     corner_chamfer("cornerF", RX1 - 0.15, -1); corner_chamfer("cornerA", RX0 + 0.15, 1)
     corner_post("postFN", RX1 - 0.3, YN - 0.0, CEIL); corner_post("postAN", RX0, YN - 0.07, 1.2, 0.4)
     # two portholes over the fold-down mess: daylight by day, moonlight at night
-    porthole("phA", -7.58, F2 + 1.3); porthole("phB", -6.0, F2 + 1.3)
+    porthole("phA", -7.66, F2 + 1.3); porthole("phB", -4.34, F2 + 1.3)   # either side of the mess, clear of its arm
     # cut ceiling: section slab from the crown back to the hull, so the space above the leaning wall isn't an open void
     keep(box("crowncut", ((RX0 + RX1) / 2, (YF - 1.0 + 6.95) / 2, F2 + CEIL - 0.05), (RX1 - RX0 + 0.3, 6.95 - YF + 1.0, 0.1), M['sect'], 0.0))
     # low stores rack along the aft wall (stays under the waist cut)
