@@ -293,7 +293,7 @@ def person(x, y, z, rot=0.0, suit='white'):
 
 WIN_C = [None]
 WINS = []   # (centre, axis) of each viewport, for the "outside opens up" reveal
-def porthole(name, x, z, side, r=0.28, x_axis=False):
+def porthole(name, x, z, side, r=0.36, x_axis=False):
     """round viewport through the hull wall: hole in skin + hidden wall, gunmetal ring, thin glass."""
     y = side * 6.2
     bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=4.0, vertices=24, location=(x, y, z), rotation=(math.pi / 2, 0, 0))
@@ -521,14 +521,14 @@ def build_fd():
             ra, rb_ = offset_ring(ring_at(xa), lin - 0.25), offset_ring(ring_at(xb), lin - 0.25)
             ya, yb = (max(p[0] for p in ra) - 0.02) * s, (max(p[0] for p in rb_) - 0.02) * s
             if s < 0:
-                wc = cutter(f"wcn{i}", xa + 0.05, xb - 0.05, -8.0, -1.0, 6.2, 6.9)
+                wc = cutter(f"wcn{i}", xa + 0.05, xb - 0.05, -8.0, -1.0, 6.0, 7.05)
                 for o_ in (sk, GHOSTS['skin']): boolean(o_, wc); apply_mods(o_)
                 bpy.data.objects.remove(wc, do_unlink=True); continue
-            g = box(f"win{s}{i}", ((xa + xb) / 2, (ya + yb) / 2, 6.55), (xb - xa - 0.12, 0.05, 0.7), M['glass'], 0.0); keep(g)
+            g = box(f"win{s}{i}", ((xa + xb) / 2, (ya + yb) / 2, 6.52), (xb - xa - 0.12, 0.05, 1.0), M['glass'], 0.0); keep(g)
             rot(g, 'z', math.atan2(yb - ya, xb - xa))
-            keep(box(f"winmul{s}{i}", (xa, ya, 6.55), (0.1, 0.14, 0.85), M['dark'], 0.0))
-            keep(box(f"wintop{i}", ((xa + xb) / 2, (ya + yb) / 2, 6.93), (xb - xa, 0.16, 0.08), M['dark'], 0.0))
-            wc = cutter(f"wc{i}", xa + 0.05, xb - 0.05, 1.0, 8.0, 6.2, 6.9); boolean(sk, wc); apply_mods(sk); g_ = GHOSTS['skin']; boolean(g_, wc); apply_mods(g_); bpy.data.objects.remove(wc, do_unlink=True)
+            keep(box(f"winmul{s}{i}", (xa, ya, 6.55), (0.1, 0.14, 1.15), M['dark'], 0.0))
+            keep(box(f"wintop{i}", ((xa + xb) / 2, (ya + yb) / 2, 7.08), (xb - xa, 0.16, 0.08), M['dark'], 0.0))
+            wc = cutter(f"wc{i}", xa + 0.05, xb - 0.05, 1.0, 8.0, 6.0, 7.05); boolean(sk, wc); apply_mods(sk); g_ = GHOSTS['skin']; boolean(g_, wc); apply_mods(g_); bpy.data.objects.remove(wc, do_unlink=True)
     # front console under the windscreen
     keep(box("dash", (26.5, 0, F2 + 0.55), (1.2, 3.6, 1.1), M['dark'], 0.06))
     rot(keep(box("dashtop", (26.1, 0, F2 + 1.15), (1.0, 3.4, 0.12), M['rib'], 0.03)), 'y', math.radians(-14))
@@ -583,7 +583,7 @@ def build_fd():
         person(25.55, 1.9, F2, rot=math.radians(80)); WIN_C[0] = Vector((25.55, 3.0, 6.55))
     else:
         person(21.6, -0.8, F2, rot=math.radians(10))
-    cap = bulkhead("nosecap", x1 - 0.1, F2, 7.75, lin, (-1.2, 1.2, 6.2, 6.9)); g_ = GHOSTS['nosecap']
+    cap = bulkhead("nosecap", x1 - 0.1, F2, 7.75, lin, (-1.4, 1.4, 6.0, 7.05)); g_ = GHOSTS['nosecap']
     bpy.data.objects.remove(cap, do_unlink=True)
     busy_fd()
     return (23.2, 0.0, 6.2), 14.0
@@ -598,6 +598,19 @@ for o in bpy.data.objects:
 # ---- light
 paint_look.apply(sc, sun, coll, 1600)
 bg = world.node_tree.nodes["Background"]
+VOLS = []
+def haze(x0, x1, y0, y1, z0, z1, dens):
+    v = box("haze", ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2 + DZ), (x1 - x0, y1 - y0, z1 - z0), None, 0.0)
+    m = bpy.data.materials.new("haze"); m.use_nodes = True; nt = m.node_tree
+    for n in list(nt.nodes):
+        if n.type != 'OUTPUT_MATERIAL': nt.nodes.remove(n)
+    pv = nt.nodes.new("ShaderNodeVolumePrincipled"); pv.inputs["Density"].default_value = dens; pv.inputs["Anisotropy"].default_value = 0.45
+    pv.inputs["Color"].default_value = (1.0, 0.97, 0.92, 1)
+    nt.links.new(pv.outputs[0], nt.nodes["Material Output"].inputs["Volume"]); v.data.materials.append(m)
+    coll.objects.link(v); sc.collection.objects.unlink(v); VOLS.append(v)
+if ROOM == "hold": haze(-23.2, -4.7, -6.0, 6.0, F1, C2 + 0.4, 0.018)
+else: haze(19.3, 27.2, -4.2, 4.2, F2, 7.7, 0.03)
+sc.cycles.volume_bounces = 0
 # interior light is the same day and night: the room is closed (ghost shell), only the ramp/windows let daylight in
 ld = bpy.data.lights.new("fill", 'AREA'); ld.shape = 'RECTANGLE'
 if ROOM == "hold":
@@ -623,7 +636,8 @@ else:
 ld.color = (1.0, 0.82, 0.62); fo = bpy.data.objects.new("fill", ld); sc.collection.objects.link(fo); fo.location = fl
 if NIGHT:
     bg.inputs[0].default_value = (0.05, 0.07, 0.14, 1); bg.inputs[1].default_value = 0.5
-    sun.data.color = (0.62, 0.72, 1.0); sun.data.energy = 0.3
+    sun.data.color = (0.55, 0.68, 1.0); sun.data.energy = 1.1; sun.data.angle = math.radians(1.5)
+    sun.rotation_euler = (-Vector((0.15, 0.85, 0.55)).normalized()).to_track_quat('-Z', 'Y').to_euler()
     # ramp floodlights pooling on the sand
     if ROOM == "hold":
         for s in (-1, 1):
@@ -631,8 +645,11 @@ if NIGHT:
             lo = bpy.data.objects.new(f"flood{s}", ld); sc.collection.objects.link(lo)
             lo.location = (-23.8, s * 3.6, 7.0 + DZ); lo.rotation_euler = (Vector((-6, 0, -6.5))).to_track_quat('-Z', 'Y').to_euler()
 else:
-    sun.rotation_euler = (-Vector((-0.35, 0.55, 0.78)).normalized()).to_track_quat('-Z', 'Y').to_euler()
-    sun.data.energy = 3.2
+    sun.rotation_euler = (-Vector((0.15, 0.85, 0.55)).normalized()).to_track_quat('-Z', 'Y').to_euler()
+    sun.data.energy = 6.0; sun.data.angle = math.radians(1.5)
+    bg.inputs[1].default_value = 1.0
+    for o in bpy.data.objects:   # by day the lamps step back: the windows lead the mood
+        if o.type == 'LIGHT' and o.name != "sun": o.data.energy *= 0.45
 for m in bpy.data.materials:
     if m.name in ("lampglow", "screen_t", "screen_a", "led_g"):
         continue
@@ -689,7 +706,7 @@ if STATE == "win":
     inside(False); sc.render.filepath = oexr; bpy.ops.render.render(write_still=True)
 vl = sc.view_layers[0]; sc.cycles.samples, sc.cycles.use_denoising, sc.render.film_transparent = 1, False, True
 vl.material_override = HOLD; sc.render.use_freestyle = True; sc.render.filepath = lexr
-for o in GROUND + list(GHOSTS.values()): o.hide_render = True
+for o in GROUND + list(GHOSTS.values()) + VOLS: o.hide_render = True
 bpy.ops.render.render(write_still=True)
 import numpy as np
 rgb = post_bpy(exr, None, max(1, round(rx / 700)), lexr)
