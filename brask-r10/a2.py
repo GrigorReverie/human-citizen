@@ -231,7 +231,8 @@ def tier_top(x): return sec_at(x)[1] + 0.7
 # pods: (x_back, x_front, |y|, zc, w, h) and their tilt pivots (centre of the pod)
 FPOD = (4.6, 15.2, 11.9, 6.0, 2.0, 2.7)
 RPOD = (-26.6, -15.6, 12.8, 7.8, 2.1, 2.6)
-FLY, RLY = 8.0, 8.6          # leg lines (|y|): in the gear sponsons under the strut roots
+FLY, RLY = 8.0, 8.6
+FWB = 1.55          # leg lines (|y|): in the gear sponsons under the strut roots
 def pod_pivot(pod, s): return Vector(((pod[0] + pod[1]) / 2, s * pod[2], pod[3]))
 TILT_MAX = 90.0
 
@@ -351,6 +352,18 @@ def sponson(name, s, x0, x1, y1, z0, z1, P, taper=0.9):
     underpaint(o, P)
     return o
 
+def fair_sponson(name, s, x0, x1, y1, z0, z1, P, nose=2.6, tail=3.0, y0=5.4):
+    """streamlined gear housing: rounded outer face, long tapered ends that blend into the hull."""
+    zm = (z0 + z1) / 2
+    def sec(k, kz):
+        yo = y0 + (y1 - y0) * k; a, b = zm + (z1 - zm) * kz, zm - (zm - z0) * kz; c = min(0.9, (a - b) * 0.3)
+        pts = [(y0, a), (yo - c, a), (yo - c * 0.3, a - c * 0.45), (yo, a - c), (yo, b + c), (yo - c * 0.3, b + c * 0.45), (yo - c, b), (y0, b)]
+        return [(s * y, z) for y, z in (pts if s > 0 else reversed(pts))]
+    secs = [(x0 - tail, sec(0.12, 0.45)), (x0 - tail * 0.45, sec(0.6, 0.8)), (x0 + 0.6, sec(1.0, 1.0)),
+            (x1 - 0.6, sec(1.0, 1.0)), (x1 + nose * 0.45, sec(0.65, 0.82)), (x1 + nose, sec(0.12, 0.5))]
+    o = loft(name, secs, P['paint'], 0.12); underpaint(o, P)
+    return o
+
 def stern_cutter(P):
     """the hold opening behind the ramp: cuts the hull pocket the ramp + upper door close."""
     poly = [(-13.0, 2.4), (SLOPE_X0, 2.4), (SLOPE_X0 - 0.3, 1.4), (-31.0, 1.4), (-31.0, 9.3), (-13.0, 9.3)]
@@ -367,7 +380,7 @@ def stern_cutter(P):
 
 
 # ---------------------------------------------------------------- round 11 studies (2026-12-11): nose endings + engine mounts
-NOSE = "chisel"   # PICKED 2026-12-11 by Grigor. r10 | chisel | visor | prow
+NOSE = "point"    # 2026-12-11 15:51Z Grigor: round 10 wraparound windows + pointier tip. r10 | chisel | visor | prow | point
 MOUNT = "A"       # PICKED 2026-12-11 by Grigor (set_mount("A") below). r10 | A (wing, engine turns) | B (outer wing folds down) | C (gull wing) | D (tilt-wing)
 FOLD_MAX = 35.0   # B: outer panel fold in hover (deg)
 
@@ -394,6 +407,11 @@ NOSE_VARIANTS = {
         _p3(0, prof(2.38, 7.55, 3.75, 6.65, 3.84, 4.0, 2.3, 3.05), _rake(26.45, 26.5, 26.75, 26.75, 26.75)),
         _p3(0, prof(2.25, 6.0, 3.65, 5.75, 3.8, 4.1, 2.25, 3.15), _rake(27.0, 27.1, 27.2, 27.2, 27.2)),
         _p3(0, prof(1.6, 5.6, 2.7, 5.35, 2.9, 4.4, 1.6, 3.6), _rake(28.5, 28.8, 28.9, 28.7, 28.2))],
+    "point": NOSE_BASE + [
+        _p3(22.6, prof(2.8, 8.3, 4.3, 7.0, 4.3, 3.75, 2.7, 2.6, 0.05)),
+        _p3(24.6, prof(2.5, 7.95, 3.95, 6.75, 4.0, 3.85, 2.45, 2.8)),
+        _p3(26.6, prof(1.75, 7.35, 2.95, 6.4, 3.1, 4.15, 1.8, 3.25)),
+        _p3(0, prof(0.3, 6.35, 0.45, 5.95, 0.5, 4.85, 0.3, 3.95), _rake(28.35, 28.8, 28.95, 28.7, 28.15))],
     "prow": NOSE_BASE + [
         _p3(22.6, prof(2.8, 8.3, 4.3, 7.0, 4.3, 3.75, 2.7, 2.6, 0.05)),
         _p3(24.6, prof(2.45, 7.95, 3.9, 6.75, 3.95, 3.85, 2.45, 2.8)),
@@ -406,6 +424,9 @@ NOSE_PANES = {
                (4, 1, 0.1, 0.92, 0.06, 0.55), (5, 1, 0.06, 0.5, 0.06, 0.55)],
     "visor": [(7, 9, 0.1, 0.9, 0.05, 0.48), (7, 9, 0.1, 0.9, 0.52, 0.95), (7, 0, 0.1, 0.9, 0.08, 0.92),
               (4, 1, 0.12, 0.92, 0.06, 0.5), (5, 1, 0.1, 0.9, 0.06, 0.5)],
+    "point": [(4, 9, 0.06, 0.94, 0.06, 0.48), (4, 9, 0.06, 0.94, 0.52, 0.94), (3, 9, 0.55, 0.94, 0.06, 0.48), (3, 9, 0.55, 0.94, 0.52, 0.94),
+              (5, 9, 0.05, 0.72, 0.06, 0.94), (5, 0, 0.05, 0.78, 0.06, 0.94), (4, 0, 0.08, 0.95, 0.06, 0.94),
+              (4, 1, 0.08, 0.95, 0.05, 0.62), (5, 1, 0.05, 0.72, 0.05, 0.62)],
     "prow": [(5, 0, 0.06, 0.62, 0.06, 0.94), (4, 0, 0.3, 0.94, 0.06, 0.94),
              (4, 1, 0.2, 0.94, 0.06, 0.45), (5, 1, 0.06, 0.5, 0.06, 0.45)],
 }
@@ -421,6 +442,7 @@ def _ruled(R, i, k, u, t):
 
 def nose_panes(R, panes, P, off=0.035, fw=0.07):
     win = mat("window", (0.10, 0.14, 0.17), 0.12)
+    win.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.38   # no blown-out sun glints in the paint look
     bm = bmesh.new(); FR = _Frames()
     for (i, k, u0, u1, t0, t1) in panes:
         sides = [(k, t0, t1, 1)] if k == 9 else [(k, t0, t1, 1), (8 - k, 1 - t1, 1 - t0, -1)]
@@ -438,6 +460,7 @@ def build_nose(P):
     R = NOSE_VARIANTS[NOSE]
     nose = loft3("A_nose", R, P['paint'], 0.12); underpaint(nose, P)
     nose_panes(R, NOSE_PANES[NOSE], P)
+    if NOSE == "point": nose_lamps(R, P); return
     # overhead hatch window on the roof over the seats (roof strip of segment 3: x 22.6 -> 24.6)
     hx0, hx1, hw = 23.9, 25.1, 0.55
     def topz(x):
@@ -450,7 +473,10 @@ def build_nose(P):
     FR = _Frames(); cs = [Vector((x, y, topz(x) + 0.07)) for x, y in ((hx0, -hw), (hx1, -hw), (hx1, hw), (hx0, hw))]
     for k in range(4): FR.bar(cs[k], cs[(k + 1) % 4], 0.09)
     FR.done("A_hatchframes", P['dark'])
-    # landing lamps on the lower chamfer just behind the tip
+    nose_lamps(R, P)
+
+def nose_lamps(R, P):
+    """landing lamps on the lower chamfer just behind the tip"""
     for s in (-1, 1):
         k = 3 if s > 0 else 5
         p, nn = _ruled(R, len(R) - 2, k, 0.55, 0.5)
@@ -458,9 +484,9 @@ def build_nose(P):
 
 # ---- engine mounts. stations (y, x_le, x_te, z, t) root -> tip; pods (x_back, x_front, |y|, zc, w, h)
 MOUNTS = {
-    "A": dict(fpod=(4.6, 15.2, 14.0, 7.7, 2.0, 2.7), rpod=(-26.6, -15.6, 14.4, 9.2, 2.1, 2.6),
-              f=[(6.0, 13.6, 3.6, 7.0, 1.22), (8.8, 12.9, 5.2, 7.35, 0.97), (11.45, 12.3, 7.5, 7.7, 0.72)],
-              r=[(6.5, -14.4, -25.8, 8.4, 1.22), (9.2, -15.6, -24.8, 8.8, 0.97), (11.75, -18.6, -23.6, 9.2, 0.72)]),
+    "A": dict(fpod=(4.6, 15.2, 14.6, 7.7, 2.0, 2.7), rpod=(-26.6, -15.6, 15.0, 9.2, 2.1, 2.6),
+              f=[(6.0, 14.2, 2.8, 6.95, 1.75), (8.8, 13.6, 4.8, 7.3, 1.45), (11.4, 13.0, 6.6, 7.7, 1.15)],
+              r=[(6.5, -13.6, -26.2, 8.35, 1.75), (9.3, -14.8, -25.2, 8.8, 1.45), (11.7, -17.6, -24.4, 9.2, 1.15)]),
     "C": dict(fpod=(4.6, 15.2, 14.0, 9.2, 2.0, 2.7), rpod=(-26.6, -15.6, 14.4, 10.6, 2.1, 2.6),
               f=[(6.0, 13.4, 4.2, 7.3, 1.15), (8.9, 12.8, 5.8, 9.05, 0.86), (11.45, 12.3, 7.5, 9.2, 0.72)],
               r=[(6.5, -14.6, -25.6, 8.8, 1.15), (9.4, -16.0, -24.4, 10.45, 0.86), (11.75, -18.6, -23.6, 10.6, 0.72)]),
@@ -474,6 +500,8 @@ MOUNTS["B"] = dict(MOUNTS["A"], fhinge=(9.9, 7.4), rhinge=(10.5, 8.95))
 def set_mount(v):
     global FPOD, RPOD, MOUNT
     MOUNT = v
+    global FLY, FWB
+    FLY, FWB = (7.6, 1.2) if v == "A" else (8.0, 1.55)
     if v == "r10": FPOD, RPOD = (4.6, 15.2, 11.9, 6.0, 2.0, 2.7), (-26.6, -15.6, 12.8, 7.8, 2.1, 2.6)
     else: FPOD, RPOD = MOUNTS[v]["fpod"], MOUNTS[v]["rpod"]
 
@@ -513,9 +541,18 @@ def mounts(P, s):
         else:
             airfoil_wing(f"{nm}{s}", s, st, P)
             hub = f"{nm}{s}_hub"
-        _cyl(hub, Vector((piv.x, s * (ty + 0.1), piv.z)), (0, 1, 0), 1.2, 0.9, P['steel'], 20)
-        _cyl(hub.replace("_hub", "_axle"), Vector((piv.x, s * (ty + pod[2] - pod[4]) / 2 + s * 0.2, piv.z)), (0, 1, 0), 0.55,
-             max(0.3, pod[2] - pod[4] - ty + 0.2), P['dark'], 16)
+        if MOUNT == "A":   # faired pivot housing at the wingtip: streamlined, the pod's axle comes out of its outer face
+            tle, tte = st[-1][1], st[-1][2]; L = tle - tte + 1.6; yc = s * (ty + 0.1)
+            xs = [(tte - 0.9, 0.3), (tte, 0.85), (piv.x - 0.6, 1.2), (piv.x + 0.6, 1.2), (tle, 0.85), (tle + 0.7, 0.3)]
+            rs = [(x, ring(r, piv.z, 10, 0.55, 1.0, yc)) for x, r in xs]
+            o = loft(hub, rs, P['paint'], 0.08); underpaint(o, P, -0.5)
+            box(hub + "_band", (piv.x, yc, piv.z + 1.12), (1.4, 0.9, 0.14), P['olive'], 0.02)
+            yin = pod[2] - pod[4]; y0 = ty + 0.1 + 0.55 * 1.2 - 0.1
+            _cyl(hub.replace("_hub", "_collar"), Vector((piv.x, s * (y0 + yin) / 2, piv.z)), (0, 1, 0), 0.85, max(0.2, yin - y0), P['steel'], 20)
+        else:
+            _cyl(hub, Vector((piv.x, s * (ty + 0.1), piv.z)), (0, 1, 0), 1.2, 0.9, P['steel'], 20)
+            _cyl(hub.replace("_hub", "_axle"), Vector((piv.x, s * (ty + pod[2] - pod[4]) / 2 + s * 0.2, piv.z)), (0, 1, 0), 0.55,
+                 max(0.3, pod[2] - pod[4] - ty + 0.2), P['dark'], 16)
         if MOUNT == "D":   # root trunnion on the hull side: the whole wing turns about it
             px, pz = V["fpiv" if front else "rpiv"]
             _cyl(f"{'A_fmount' if front else 'A_rmount'}{s}", Vector((px, s * (st[0][0] - 0.45), pz)), (0, 1, 0), 1.15, 1.3, P['steel'], 20)
@@ -596,10 +633,16 @@ def body(P):
         box(f"A_baylatch{s}", (-3.8, s * 8.68, 6.9), (0.5, 0.06, 0.2), P['orange'], 0.01)
         chamfer_box(f"A_fuelbay{s}", -14.6, -7.4, s * 6.4, s * 8.6, 2.3, 4.7, P['gun'], 0.5)
         # gear sponsons (legs fold into wells cut in them)
-        sponson(f"A_fspon{s}", s, 5.6, 13.8, FLY + 1.75, 1.6, 6.8, P)
-        gear_bay("A_fbay", 6.4, 12.9, s * FLY, 1.75, 1.55, 4.75, s, P)
-        sponson(f"A_rspon{s}", s, -24.8, -14.7, RLY + 1.75, 4.1, 8.0, P)
-        gear_bay("A_rbay", -24.0, -15.45, s * RLY, 4.25, 1.55, 7.5, s, P)
+        if MOUNT == "A":   # slim front housings tucked in, heavier rear ones, both streamlined
+            fair_sponson(f"A_fspon{s}", s, 6.2, 13.1, FLY + FWB + 0.3, 1.6, 5.3, P, nose=3.0, tail=2.6)
+            gear_bay("A_fbay", 6.4, 12.9, s * FLY, 1.75, FWB, 4.75, s, P)
+            fair_sponson(f"A_rspon{s}", s, -24.2, -15.3, RLY + 1.75, 4.1, 8.0, P, nose=3.2, tail=2.2)
+            gear_bay("A_rbay", -24.0, -15.45, s * RLY, 4.25, 1.55, 7.5, s, P)
+        else:
+            sponson(f"A_fspon{s}", s, 5.6, 13.8, FLY + 1.75, 1.6, 6.8, P)
+            gear_bay("A_fbay", 6.4, 12.9, s * FLY, 1.75, 1.55, 4.75, s, P)
+            sponson(f"A_rspon{s}", s, -24.8, -14.7, RLY + 1.75, 4.1, 8.0, P)
+            gear_bay("A_rbay", -24.0, -15.45, s * RLY, 4.25, 1.55, 7.5, s, P)
         # wing-like struts carrying the tilting pods: front ones sweep back + droop to the pods,
         # rear ones rise gently (dihedral) to the high rear pods
         if MOUNT == "r10":
@@ -731,7 +774,8 @@ def legs(P, pose, z0, comp=0.0, M=None):
     L = LIFT + z0
     M = M or Matrix.Identity(4)
     for s in (-1, 1):
-        heavy_leg(f"LEG_f{s}", M @ Vector((10.8, s * FLY, 3.35 + L)), (-1, 0, 0), s * 0.25, 3.0, 2.9, (3.4, 2.3, 0.7), pose, P, w=1.3, comp=comp, reach=1.3)
+        fpad, fw, fo = ((3.0, 1.8, 0.65), 1.1, 0.05) if MOUNT == "A" else ((3.4, 2.3, 0.7), 1.3, 0.25)
+        heavy_leg(f"LEG_f{s}", M @ Vector((10.8, s * FLY, 3.35 + L)), (-1, 0, 0), s * fo, 3.0, 2.9, fpad, pose, P, w=fw, comp=comp, reach=1.3)
         heavy_leg(f"LEG_r{s}", M @ Vector((-21.4, s * RLY, 6.0 + L)), (1, 0, 0), s * 0.3, 4.6, 4.4, (4.4, 2.4, 0.85), pose, P, w=1.45, comp=comp, reach=1.6)
 
 RAMP_W = 8.4
