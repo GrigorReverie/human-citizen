@@ -39,7 +39,7 @@ def hull_rib(m, x):
         for k in range(5): t = k / 5; path.append(Vector((a[0] + (b[0] - a[0]) * t, 0, a[1] + (b[1] - a[1]) * t)))
     path.append(Vector((PROF[-1][0], 0, PROF[-1][1])))
     prof = [(0, -F/2), (tf, -F/2), (tf, -tw/2), (D - tf, -tw/2), (D - tf, -F/2), (D, -F/2), (D, F/2), (D - tf, F/2), (D - tf, tw/2), (tf, tw/2), (tf, F/2), (0, F/2)]
-    o = sweep(path, prof, m['frame'])  # normal points into the room
+    o = sweep(path, [(-a, b) for a, b in prof], m['frame'])  # flange points into the room
     o.rotation_euler = (0, 0, math.radians(-90)); o.location = (x, BACK - .02, 0)
     return o
 
@@ -217,9 +217,9 @@ def p_b_walllamp(m):
     rr_panel(m, .42, .2, .2, z, m['frame_dk'], .04, .08)
     rr_panel(m, .34, .12, .2, z, m['lamp'], .01, .05, y=y - .04)
     for zz in (1.73, 1.87): box(.36, .01, .01, (.2, y - .05, zz), m['frame_dk'], bevel=0)
-    l = bpy.data.lights.new('fl', 'AREA'); l.size = .3; l.energy = 40; l.color = hx('#ffc27a')[:3]
+    l = bpy.data.lights.new('fl', 'AREA'); l.size = .3; l.energy = 8; l.color = hx('#ffc27a')[:3]
     lo = bpy.data.objects.new('fl', l); lo.location = (.2, y - .12, z); lo.rotation_euler = (math.radians(70), 0, 0); link(lo)
-    l2 = bpy.data.lights.new('rl', 'POINT'); l2.energy = 30; l2.color = hx('#ffc27a')[:3]
+    l2 = bpy.data.lights.new('rl', 'POINT'); l2.energy = 12; l2.color = hx('#ffc27a')[:3]
     lo2 = bpy.data.objects.new('rl', l2); lo2.location = (x + .1, BACK - wd(1.9) - .35, 1.9); link(lo2)
     return dict(fig=(1.25, -.7), desc='Brask lights: rib light bar + flush lamp', size='bar along the rib, lamp 0.42 x 0.2 m')
 
