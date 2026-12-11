@@ -112,8 +112,15 @@ def apply_mods(o):
     me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); o.modifiers.clear(); o.data = me
 
 SLOPE = [None]   # (xa, za, xb, zb): extra sloped roof cut for the nose
+GHOSTS = {}
+def ghost_of(o):
+    """uncut copy, invisible to the camera but still blocking light: the room is lit as if the cut parts were there."""
+    g = o.copy(); g.data = o.data.copy(); g.name = o.name + "_ghost"; coll.objects.link(g)
+    g.visible_camera = False; GHOSTS[o.name] = g; return g
+
 def dollhouse(o, x0, x1, floor, top, below=None):
     """roof off above `top`; near side (y < 0.3) cut to waist height above `floor`."""
+    ghost_of(o)
     cs = [cutter("cutTop", x0 - 5, x1 + 5, -20, 20, top, 30), cutter("cutNear", x0 - 5, x1 + 5, -20, 0.3, floor + 1.2, 30)]
     if below is not None: cs.append(cutter("cutBelow", x0 - 5, x1 + 5, -20, 20, -5, below))
     if SLOPE[0]:
@@ -218,9 +225,9 @@ def lamp(name, c, L, along='X', w=0.18):
     s = (L, w, 0.06) if along == 'X' else (w, L, 0.06)
     keep(box(name + "_h", (c[0], c[1], c[2] + 0.05), (s[0] + 0.1, s[1] + 0.1, 0.08), M['dark'], 0.01))
     keep(box(name, c, s, M['lamp'], 0.0))
-    if NIGHT or ROOM == "fd":
+    if True:
         ld = bpy.data.lights.new(name + "_L", 'AREA'); ld.shape = 'RECTANGLE'; ld.size, ld.size_y = s[0], s[1]
-        ld.color = (1.0, 0.78, 0.52); ld.energy = ((55 if ROOM == "hold" else 90) if NIGHT else 40) * max(s[0], s[1])
+        ld.color = (1.0, 0.78, 0.52); ld.energy = (55 if ROOM == "hold" else 90) * max(s[0], s[1])
         lo = bpy.data.objects.new(name + "_L", ld); sc.collection.objects.link(lo); lo.location = (c[0], c[1], c[2] - 0.08)
 
 def room_panel(name, c, facing):
@@ -461,7 +468,7 @@ def busy_fd():
     lamp("fdl3", (20.2, inner_y(20.2, 7.2) - 0.1, 7.2), 0.9, 'X'); lamp("fdl4", (24.4, inner_y(24.4, 6.15) - 0.1, 6.12), 0.9, 'X')
     for nm, p, col, e in (("spillD", (25.6, 0, F2 + 1.6), (0.5, 0.85, 0.9), 25), ("spillW", (24.6, 2.2, F2 + 1.4), (0.45, 0.6, 1.0), 15),
                           ("spillC", (21.6, 2.6, F2 + 1.7), (0.45, 0.6, 1.0), 15)):
-        ld = bpy.data.lights.new(nm, 'POINT'); ld.color = col; ld.energy = e * (1 if NIGHT else 0.3); ld.shadow_soft_size = 0.4
+        ld = bpy.data.lights.new(nm, 'POINT'); ld.color = col; ld.energy = e; ld.shadow_soft_size = 0.4
         lo = bpy.data.objects.new(nm, ld); sc.collection.objects.link(lo); lo.location = p
 
 # ================================================================== FLIGHT DECK
@@ -488,7 +495,7 @@ def build_fd():
             rot(g, 'z', math.atan2(yb - ya, xb - xa))
             keep(box(f"winmul{s}{i}", (xa, ya, 6.55), (0.1, 0.14, 0.85), M['dark'], 0.0))
             keep(box(f"wintop{i}", ((xa + xb) / 2, (ya + yb) / 2, 6.93), (xb - xa, 0.16, 0.08), M['dark'], 0.0))
-            wc = cutter(f"wc{i}", xa + 0.05, xb - 0.05, 1.0, 8.0, 6.2, 6.9); boolean(sk, wc); apply_mods(sk); bpy.data.objects.remove(wc, do_unlink=True)
+            wc = cutter(f"wc{i}", xa + 0.05, xb - 0.05, 1.0, 8.0, 6.2, 6.9); boolean(sk, wc); apply_mods(sk); g_ = GHOSTS['skin']; boolean(g_, wc); apply_mods(g_); bpy.data.objects.remove(wc, do_unlink=True)
     # front console under the windscreen
     keep(box("dash", (26.5, 0, F2 + 0.55), (1.2, 3.6, 1.1), M['dark'], 0.06))
     rot(keep(box("dashtop", (26.1, 0, F2 + 1.15), (1.0, 3.4, 0.12), M['rib'], 0.03)), 'y', math.radians(-14))
@@ -540,6 +547,8 @@ def build_fd():
         keep(box(f"rack{i}", (21.0 + i * 1.1, -1.6, AVF + 0.95), (0.8, 0.7, 1.9), M['dark'], 0.03))
     # pilot + captain for scale (pilot seated is implied by the seat; captain standing at the chair)
     person(21.6, -0.8, F2, rot=math.radians(10))
+    cap = bulkhead("nosecap", x1 - 0.1, F2, 7.75, lin, (-1.2, 1.2, 6.2, 6.9)); g_ = GHOSTS['nosecap']
+    bpy.data.objects.remove(cap, do_unlink=True)
     busy_fd()
     return (23.2, 0.0, 6.2), 14.0
 
@@ -553,33 +562,32 @@ for o in bpy.data.objects:
 # ---- light
 paint_look.apply(sc, sun, coll, 1600)
 bg = world.node_tree.nodes["Background"]
+# interior light is the same day and night: the room is closed (ghost shell), only the ramp/windows let daylight in
+ld = bpy.data.lights.new("fill", 'AREA'); ld.shape = 'RECTANGLE'
+if ROOM == "hold":
+    ld.size, ld.size_y, ld.energy, fl = 14, 8, 220, (-14, 1.0, C2 - 0.3 + DZ)
+    # lamps in the cut-away ceiling and near wall: they light the room, the fixtures just aren't drawn
+    for i, x in enumerate((-21.0, -17.5, -14.0, -10.5, -7.0)):
+        for j, (y, z, e) in enumerate(((0.0, (C2 if x < -12 else C1) - 0.15, 170), (-5.2, F1 + 2.6, 90))):
+            hl = bpy.data.lights.new(f"hid{i}{j}", 'AREA'); hl.shape = 'RECTANGLE'; hl.size, hl.size_y = 1.4, 0.3
+            hl.color = (1.0, 0.8, 0.56); hl.energy = e; ho = bpy.data.objects.new(f"hid{i}{j}", hl); sc.collection.objects.link(ho)
+            ho.location = (x, y, z + DZ)
+            if j: ho.rotation_euler = (math.radians(55), 0, 0)
+else:
+    ld.size, ld.size_y, ld.energy, fl = 5, 4, 70, (22.5, 0.3, 7.5 + DZ)
+    # cut-away ceiling light panels + cut-away near-wall control stations: unseen, but they light the deck
+    hid = [((20.4, 0.0, 7.6), (1.2, 0.3), (1.0, 0.8, 0.56), 60, 0), ((22.3, 0.0, 7.55), (1.2, 0.3), (1.0, 0.8, 0.56), 60, 0),
+           ((24.4, 0.3, 7.2), (1.0, 0.3), (1.0, 0.8, 0.56), 45, 0),
+           ((21.0, -3.3, F2 + 1.7), (1.0, 0.4), (0.45, 0.8, 0.85), 50, 1), ((23.2, -3.0, F2 + 1.6), (1.0, 0.4), (1.0, 0.6, 0.25), 40, 1),
+           ((25.3, -2.4, F2 + 1.5), (0.8, 0.4), (0.45, 0.65, 1.0), 40, 1)]
+    for i, (p, sz, col, e, side) in enumerate(hid):
+        hl = bpy.data.lights.new(f"hidfd{i}", 'AREA'); hl.shape = 'RECTANGLE'; hl.size, hl.size_y = sz; hl.color = col; hl.energy = e
+        ho = bpy.data.objects.new(f"hidfd{i}", hl); sc.collection.objects.link(ho); ho.location = (p[0], p[1], p[2] + DZ)
+        if side: ho.rotation_euler = (math.radians(70), 0, 0)
+ld.color = (1.0, 0.82, 0.62); fo = bpy.data.objects.new("fill", ld); sc.collection.objects.link(fo); fo.location = fl
 if NIGHT:
     bg.inputs[0].default_value = (0.05, 0.07, 0.14, 1); bg.inputs[1].default_value = 0.5
     sun.data.color = (0.62, 0.72, 1.0); sun.data.energy = 0.3
-    ld = bpy.data.lights.new("fill", 'AREA'); ld.shape = 'RECTANGLE'
-    if ROOM == "hold":
-        ld.size, ld.size_y, ld.energy, fl = 18, 10, 250, (-14, 1.0, 11.5 + DZ)
-        # lamps in the cut-away ceiling and near wall: they light the room, the fixtures just aren't drawn
-        for i, x in enumerate((-21.0, -17.5, -14.0, -10.5, -7.0)):
-            for j, (y, z, e) in enumerate(((0.0, (C2 if x < -12 else C1) - 0.15, 170), (-5.2, F1 + 2.6, 90))):
-                hl = bpy.data.lights.new(f"hid{i}{j}", 'AREA'); hl.shape = 'RECTANGLE'; hl.size, hl.size_y = 1.4, 0.3
-                hl.color = (1.0, 0.8, 0.56); hl.energy = e; ho = bpy.data.objects.new(f"hid{i}{j}", hl); sc.collection.objects.link(ho)
-                ho.location = (x, y, z + DZ)
-                if j: ho.rotation_euler = (math.radians(55), 0, 0)
-    else:
-        ld.size, ld.size_y, ld.energy, fl = 7, 6, 90, (23.0, 0.5, 10.0 + DZ)
-        # cut-away ceiling light panels + cut-away near-wall control stations: unseen, but they light the deck
-        hid = [((20.4, 0.0, 7.75), (1.2, 0.3), (1.0, 0.8, 0.56), 60, 0), ((22.3, 0.0, 7.7), (1.2, 0.3), (1.0, 0.8, 0.56), 60, 0),
-               ((24.4, 0.3, 7.45), (1.0, 0.3), (1.0, 0.8, 0.56), 45, 0),
-               ((21.0, -3.3, F2 + 1.7), (1.0, 0.4), (0.45, 0.8, 0.85), 50, 1), ((23.2, -3.0, F2 + 1.6), (1.0, 0.4), (1.0, 0.6, 0.25), 40, 1),
-               ((25.3, -2.4, F2 + 1.5), (0.8, 0.4), (0.45, 0.65, 1.0), 40, 1)]
-        for i, (p, sz, col, e, side) in enumerate(hid):
-            hl = bpy.data.lights.new(f"hidfd{i}", 'AREA'); hl.shape = 'RECTANGLE'; hl.size, hl.size_y = sz; hl.color = col; hl.energy = e
-            ho = bpy.data.objects.new(f"hidfd{i}", hl); sc.collection.objects.link(ho); ho.location = (p[0], p[1], p[2] + DZ)
-            if side: ho.rotation_euler = (math.radians(70), 0, 0)
-    ld.color = (1.0, 0.82, 0.62); fo = bpy.data.objects.new("fill", ld); sc.collection.objects.link(fo); fo.location = fl
-    for o in GROUND:
-        o.hide_render = False
     # ramp floodlights pooling on the sand
     if ROOM == "hold":
         for s in (-1, 1):
@@ -587,7 +595,6 @@ if NIGHT:
             lo = bpy.data.objects.new(f"flood{s}", ld); sc.collection.objects.link(lo)
             lo.location = (-23.8, s * 3.6, 7.0 + DZ); lo.rotation_euler = (Vector((-6, 0, -6.5))).to_track_quat('-Z', 'Y').to_euler()
 else:
-    # sun from the stern-far side, high: the open rooms are lit, the far wall frames throw shadows across the floor
     sun.rotation_euler = (-Vector((-0.35, 0.55, 0.78)).normalized()).to_track_quat('-Z', 'Y').to_euler()
     sun.data.energy = 3.2
 for m in bpy.data.materials:
@@ -631,7 +638,7 @@ path = f"{OUT}/interior_{ROOM}_{LIGHT}.png"; exr = path[:-4] + ".exr"; lexr = pa
 sc.render.use_freestyle = False; sc.render.filepath = exr; bpy.ops.render.render(write_still=True)
 vl = sc.view_layers[0]; sc.cycles.samples, sc.cycles.use_denoising, sc.render.film_transparent = 1, False, True
 vl.material_override = HOLD; sc.render.use_freestyle = True; sc.render.filepath = lexr
-for o in GROUND: o.hide_render = True
+for o in GROUND + list(GHOSTS.values()): o.hide_render = True
 bpy.ops.render.render(write_still=True)
 post_bpy(exr, path, max(1, round(rx / 700)), lexr)
 os.remove(exr); os.remove(lexr)
