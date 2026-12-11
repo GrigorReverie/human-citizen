@@ -1,0 +1,636 @@
+# Brask galley + mess deck (upper deck x -12..-2, round 10 hull) built from the interior kit, "Painted + thin lines".
+# blender -b --factory-startup -P galley_pc.py -- galley <day|night> <outdir> [fast] [blend] [checkonly]
+import sys, os, math, random
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+RUG = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, RUG)
+import bpy, bmesh
+from mathutils import Vector
+import kit, a2, paint_look
+from kit import box, beam, mat, _obj
+
+ROOM = ARGS[0] if ARGS else "galley"
+LIGHT = ARGS[1] if len(ARGS) > 1 else "day"
+FAST = "fast" in ARGS
+OUT = next((a for a in ARGS[2:] if a not in ("fast", "blend", "checkonly")), os.path.join(RUG, "out")); os.makedirs(OUT, exist_ok=True)
+random.seed(7)
+
+bpy.ops.wm.read_homefile(use_empty=True)
+sc = bpy.context.scene
+coll = bpy.data.collections.new("noink"); sc.collection.children.link(coll)
+sc.render.engine = 'CYCLES'
+try:
+    cp = bpy.context.preferences.addons['cycles'].preferences; cp.compute_device_type = 'OPTIX'; cp.get_devices()
+    for dv in cp.devices: dv.use = dv.type == 'OPTIX'
+    used = [dv.name for dv in cp.devices if dv.use]; sc.cycles.device = 'GPU' if used else 'CPU'; print("GPU:", used)
+except Exception as e:
+    print("GPU setup failed, CPU:", e); sc.cycles.device = 'CPU'
+sc.cycles.samples = 8 if FAST else 64
+sc.cycles.use_denoising = True; sc.cycles.max_bounces = 4
+world = bpy.data.worlds.new("w"); sc.world = world; world.use_nodes = True
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", 'SUN')); sc.collection.objects.link(sun)
+cd = bpy.data.cameras.new("cam"); cd.type = 'ORTHO'; cd.clip_end = 600
+cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam
+GROUND = paint_look.ground(coll)
+kit.MATS.clear(); P = kit.palette()
+DZ = a2.LIFT - a2.KNEEL_F            # pre-lift z -> world z (landed, kneeling)
+F1, F2, C1, C2 = 2.4, 5.4, 5.1, 8.4
+GC = Vector((-math.cos(math.radians(35)) * math.cos(math.radians(45)), -math.cos(math.radians(35)) * math.sin(math.radians(45)), math.sin(math.radians(35))))
+
+# ---- materials (real material colours, see the locked look)
+M = dict(
+    skin=mat("paint", (0.66, 0.64, 0.59)),          # outer hull off-white
+    olive=mat("olive", (0.33, 0.35, 0.25)),
+    sect=mat("sect", (0.13, 0.115, 0.105), 0.9),     # cut faces (poche)
+    wall=mat("wallpanel", (0.60, 0.61, 0.60)),       # inner lining panels, light grey
+    rib=mat("gun", (0.27, 0.28, 0.30), 0.5),         # gunmetal frames
+    deck=mat("deckplate", (0.42, 0.42, 0.41), 0.6),
+    grate=mat("grate", (0.20, 0.205, 0.21), 0.5),
+    crate=mat("orange", (0.86, 0.36, 0.06), 0.65),   # hi-vis orange, matches the hull tabs
+    cframe=mat("cframe", (0.18, 0.18, 0.19), 0.5),
+    strap=mat("strap", (0.10, 0.10, 0.11), 0.8),
+    yellow=mat("hazard", (0.85, 0.66, 0.10), 0.6),
+    pipeR=mat("piper", (0.55, 0.17, 0.12), 0.5), pipeB=mat("pipeb", (0.20, 0.32, 0.45), 0.5),
+    pipeS=mat("steel", (0.55, 0.56, 0.58), 0.4), cable=mat("cable", (0.08, 0.08, 0.085), 0.8),
+    rubber=mat("rubber", (0.07, 0.07, 0.075), 0.9), seat=mat("seat", (0.30, 0.25, 0.20), 0.8),
+    red=mat("firered", (0.75, 0.08, 0.06), 0.4), white=mat("cowl", (0.86, 0.86, 0.84)),
+    dark=mat("dark", (0.16, 0.165, 0.17)), glass=mat("glass", (0.35, 0.47, 0.52), 0.05, 0.25))
+
+def emit(name, col, strength):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name); m.use_nodes = True
+    p = m.node_tree.nodes.get("Principled BSDF"); p.inputs["Base Color"].default_value = (*col, 1)
+    p.inputs["Emission Color"].default_value = (*col, 1); p.inputs["Emission Strength"].default_value = strength
+    return m
+NIGHT = LIGHT == "night"
+M['lamp'] = emit("lampglow", (1.0, 0.80, 0.55), 9.0 if NIGHT else 3.0)
+M['scrT'] = emit("screen_t", (0.25, 0.75, 0.70), 2.5)
+M['scrA'] = emit("screen_a", (1.0, 0.55, 0.15), 2.5)
+M['led'] = emit("led_g", (0.3, 1.0, 0.4), 4.0)
+M['ledR'] = emit("led_r", (1.0, 0.15, 0.1), 4.0); M['ledW'] = emit("led_w", (1.0, 0.95, 0.85), 3.0)
+M['scrB'] = emit("screen_b", (0.35, 0.6, 1.0), 2.2)
+paint_look.SKIP.update({"lampglow", "screen_t", "screen_a", "led_g", "led_r", "led_w", "screen_b", "glass", "sect", "cable", "strap", "hazard"})
+
+def ring_at(x):
+    S = a2.ALL_SECS
+    for (x0, r0), (x1, r1) in zip(S, S[1:]):
+        if x0 <= x <= x1:
+            t = (x - x0) / (x1 - x0); return [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(r0, r1)]
+    return S[0][1] if x < S[0][0] else S[-1][1]
+
+def offset_ring(pts, t):
+    n = len(pts); Pv = [Vector(p) for p in pts]
+    area = sum(Pv[i].x * Pv[(i + 1) % n].y - Pv[(i + 1) % n].x * Pv[i].y for i in range(n)); sgn = 1 if area > 0 else -1
+    nrm = lambda a, b: (lambda d: Vector((-d.y, d.x)) * sgn)((b - a).normalized())
+    out = []
+    for i in range(n):
+        a, b, c = Pv[i - 1], Pv[i], Pv[(i + 1) % n]; n1, n2 = nrm(a, b), nrm(b, c); m = (n1 + n2).normalized()
+        out.append(tuple(b + m * (t / max(0.35, m.dot(n1)))))
+    return out
+
+def annulus(bm, xs, rin, rout):
+    """closed tube between two rings (callables x -> ring) over stations xs."""
+    rings = [([bm.verts.new((x, y, z)) for y, z in rout(x)], [bm.verts.new((x, y, z)) for y, z in rin(x)]) for x in xs]
+    n = len(rings[0][0])
+    for (oa, ia), (ob, ib) in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((oa[i], oa[j], ob[j], ob[i])); bm.faces.new((ia[j], ia[i], ib[i], ib[j]))
+    for (o_, i_), flip in ((rings[0], True), (rings[-1], False)):
+        for i in range(n):
+            j = (i + 1) % n; q = (o_[i], o_[j], i_[j], i_[i]); bm.faces.new(tuple(reversed(q)) if flip else q)
+
+def boolean(o, cutter, op='DIFFERENCE'):
+    md = o.modifiers.new(cutter.name, 'BOOLEAN'); md.operation = op; md.solver = 'EXACT'; md.object = cutter
+    md.material_mode = 'TRANSFER'
+
+def cutter(name, x0, x1, y0, y1, z0, z1):
+    o = box(name, ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), M['sect'], 0.0)
+    o.hide_render = True; o.display_type = 'WIRE'; return o
+
+def apply_mods(o):
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); o.modifiers.clear(); o.data = me
+
+SLOPE = [None]   # (xa, za, xb, zb): extra sloped roof cut for the nose
+GHOSTS = {}
+def ghost_of(o):
+    """uncut copy, invisible to the camera but still blocking light: the room is lit as if the cut parts were there."""
+    g = o.copy(); g.data = o.data.copy(); g.name = o.name + "_ghost"; coll.objects.link(g)
+    g.visible_camera = False; GHOSTS[o.name] = g; return g
+
+def dollhouse(o, x0, x1, floor, top, below=None):
+    """roof off above `top`; near side (y < 0.3) cut to waist height above `floor`."""
+    ghost_of(o)
+    cs = [cutter("cutTop", x0 - 5, x1 + 5, -20, 20, top, 30), cutter("cutNear", x0 - 5, x1 + 5, -20, 0.3, floor + 1.2, 30)]
+    if below is not None: cs.append(cutter("cutBelow", x0 - 5, x1 + 5, -20, 20, -5, below))
+    if SLOPE[0]:
+        xa, za, xb, zb = SLOPE[0]; a_ = math.atan2(za - zb, xb - xa); n = Vector((math.sin(a_), 0, math.cos(a_)))
+        p = Vector(((xa + xb) / 2, 0, (za + zb) / 2)) + n * 5
+        c = box("cutSlope", (0, 0, 0), (14, 40, 10), M['sect'], 0.0); c.location = p; c.rotation_euler.y = a_
+        c.hide_render = True; cs.append(c)
+    for c in cs: boolean(o, c)
+    apply_mods(o)
+    for c in cs: bpy.data.objects.remove(c, do_unlink=True)
+
+def near_ok(z, y, floor):
+    return y > 0.3 or z < floor + 1.2
+
+def rot(o, axis, ang):
+    """rotate a world-built box about its own centre."""
+    me = o.data; c = sum((v.co for v in me.vertices), Vector()) / len(me.vertices)
+    for v in me.vertices: v.co -= c
+    o.location = c; setattr(o.rotation_euler, axis.lower(), ang); return o
+
+PROPS = []
+def keep(o):
+    PROPS.append(o); return o
+
+# ---- shell with ribs: hull skin (outer paint, sect cut, inner lining) + gunmetal ring frames
+def shell(x0, x1, floor, top, rib_xs, lining=0.32, portal=None, stern_open=None, fwd_hatch=None, aft_hatch=None):
+    xs = sorted(set([x0, x1] + [x for x, _ in a2.ALL_SECS if x0 < x < x1]))
+    bm = bmesh.new(); annulus(bm, xs, lambda x: offset_ring(ring_at(x), lining), ring_at)
+    sk = _obj("skin", bm, M['skin']); skin_mats(sk, lining)
+    dollhouse(sk, x0, x1, floor, top)
+    bm = bmesh.new()
+    for x in rib_xs:
+        r0 = offset_ring(ring_at(x), lining - 0.02); r1 = offset_ring(ring_at(x), lining + 0.28)
+        annulus(bm, [x - 0.16, x + 0.16], lambda _x, r=r1: r, lambda _x, r=r0: r)
+    rb = _obj("ribs", bm, M['rib']); dollhouse(rb, x0, x1, floor, top, below=floor + 0.01)
+    return sk, rb
+
+def skin_mats(o, lining):
+    """outer faces paint, inner lining faces light panel grey (cut faces get 'sect' from the cutters)."""
+    me = o.data; me.materials.append(M['wall']); c = Vector((0, 0, 5.8))
+    for f in me.polygons:
+        ctr = f.center; d = Vector((0, ctr.y, ctr.z)) - Vector((0, 0, 5.8))
+        if f.normal.dot(Vector((0, d.y, d.z)).normalized()) < -0.3: f.material_index = 1
+
+def bulkhead(name, x, floor, top, lining, opening=None, t=0.3):
+    """flat bulkhead filling the inner ring at x, with an optional (y0, y1, z0, z1) opening."""
+    r = offset_ring(ring_at(x), lining)
+    bm = bmesh.new(); a = [bm.verts.new((x - t / 2, y, z)) for y, z in r]; b = [bm.verts.new((x + t / 2, y, z)) for y, z in r]
+    n = len(a)
+    for i in range(n):
+        j = (i + 1) % n; bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(list(reversed(a))); bm.faces.new(b); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _obj(name, bm, M['wall'])
+    if opening:
+        y0, y1, z0, z1 = opening; c = cutter(name + "_op", x - 1, x + 1, y0, y1, z0, z1); boolean(o, c); apply_mods(o)
+        bpy.data.objects.remove(c, do_unlink=True)
+    dollhouse(o, x - 2, x + 2, floor, top); return o
+
+def deck(name, x0, x1, z, lining, grate_y=None, hole=None):
+    """deck plate at z filling the inner ring width; grating strips along both sides."""
+    def wid(x):
+        r = offset_ring(ring_at(x), lining); best = 0
+        for (y0, z0), (y1, z1) in zip(r, r[1:] + r[:1]):
+            if (z0 - z) * (z1 - z) <= 0 and z0 != z1: best = max(best, abs(y0 + (y1 - y0) * (z - z0) / (z1 - z0)))
+        return best
+    w0, w1 = wid(x0 + 0.01), wid(x1 - 0.01)
+    bm = bmesh.new()
+    vs = [bm.verts.new(v) for v in ((x0, -w0, z - 0.25), (x1, -w1, z - 0.25), (x1, w1, z - 0.25), (x0, w0, z - 0.25))]
+    f = bm.faces.new(vs); r = bmesh.ops.extrude_face_region(bm, geom=[f])
+    for v in [e for e in r['geom'] if isinstance(e, bmesh.types.BMVert)]: v.co.z += 0.25
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _obj(name, bm, M['deck'])
+    if hole:
+        c = cutter(name + "_hole", *hole, z - 1, z + 1); boolean(o, c); apply_mods(o); bpy.data.objects.remove(c, do_unlink=True)
+    return o, min(w0, w1)
+
+def grate_strip(name, x0, x1, y0, y1, z, step=0.5):
+    """grating: dark recessed tray + thin bars."""
+    keep(box(name + "_tray", ((x0 + x1) / 2, (y0 + y1) / 2, z - 0.06), (x1 - x0, y1 - y0, 0.1), M['grate'], 0.0))
+    n = int((x1 - x0) / step)
+    for i in range(n + 1):
+        x = x0 + i * (x1 - x0) / n; keep(box(f"{name}_b{i}", (x, (y0 + y1) / 2, z - 0.01), (0.05, y1 - y0, 0.03), M['rib'], 0.0))
+    for k in range(4):
+        y = y0 + (k + 0.5) * (y1 - y0) / 4; keep(box(f"{name}_l{k}", ((x0 + x1) / 2, y, z - 0.02), (x1 - x0, 0.03, 0.02), M['rib'], 0.0))
+
+def pipe(name, pts, r, m, n=10):
+    for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        a, b = Vector(a), Vector(b); d = b - a
+        bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=d.length, vertices=n, location=(a + b) / 2)
+        o = bpy.context.object; o.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); o.data.materials.append(m); keep(o)
+        for f in o.data.polygons: f.use_smooth = True
+
+def cyl(name, c, r, h, m, axis='Z', n=16):
+    bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=h, vertices=n, location=c)
+    o = bpy.context.object; o.name = name; o.data.materials.append(m)
+    if axis == 'X': o.rotation_euler = (0, math.pi / 2, 0)
+    if axis == 'Y': o.rotation_euler = (math.pi / 2, 0, 0)
+    for f in o.data.polygons: f.use_smooth = True
+    return keep(o)
+
+def lamp(name, c, L, along='X', w=0.18):
+    s = (L, w, 0.06) if along == 'X' else (w, L, 0.06)
+    keep(box(name + "_h", (c[0], c[1], c[2] + 0.05), (s[0] + 0.1, s[1] + 0.1, 0.08), M['dark'], 0.01))
+    keep(box(name, c, s, M['lamp'], 0.0))
+    if True:
+        ld = bpy.data.lights.new(name + "_L", 'AREA'); ld.shape = 'RECTANGLE'; ld.size, ld.size_y = s[0], s[1]
+        ld.color = (1.0, 0.78, 0.52); ld.energy = (55 if ROOM == "hold" else 90) * max(s[0], s[1])
+        lo = bpy.data.objects.new(name + "_L", ld); sc.collection.objects.link(lo); lo.location = (c[0], c[1], c[2] - 0.08)
+
+def room_panel(name, c, facing):
+    """standard room panel (same design in every room): dark housing, amber screen, 3 buttons."""
+    fx, fy = facing
+    keep(box(name, c, (0.06 if fx else 0.42, 0.42 if fx else 0.06, 0.55), M['dark'], 0.02))
+    sc_ = (c[0] + fx * 0.04, c[1] + fy * 0.04, c[2] + 0.08)
+    keep(box(name + "_s", sc_, (0.02 if fx else 0.3, 0.3 if fx else 0.02, 0.22), M['scrA'], 0.0))
+    for k in (-1, 0, 1):
+        o = (k * 0.1 if not fx else 0, k * 0.1 if fx else 0)
+        keep(box(f"{name}_b{k}", (sc_[0] + o[0], sc_[1] + o[1], c[2] - 0.15), (0.05 if fx else 0.06, 0.06 if fx else 0.05, 0.05), M['led'] if k == 0 else M['yellow'], 0.0))
+
+def fire_station(name, c, fy=1):
+    keep(box(name + "_bd", c, (0.5, 0.05, 0.8), M['red'], 0.02))
+    cyl(name + "_ext", (c[0], c[1] - fy * 0.12, c[2] - 0.05), 0.09, 0.55, M['red'])
+    keep(box(name + "_sign", (c[0], c[1] - fy * 0.03, c[2] + 0.55), (0.3, 0.02, 0.2), M['white'], 0.0))
+
+def grab_rail(name, a, b, standoff_axis='z', h=0.08):
+    a, b = Vector(a), Vector(b); pipe(name, [a, b], 0.025, M['yellow'], 8)
+    n = max(2, int((b - a).length / 0.9) + 1)
+    for i in range(n):
+        p = a + (b - a) * (i / (n - 1))
+        off = Vector((0, 0, h)) if standoff_axis == 'z' else Vector((0, h if standoff_axis == 'y' else -h, 0))
+        pipe(f"{name}_s{i}", [p, p + off], 0.02, M['rib'], 6)
+
+def crate(name, size, c, rot=0.0):
+    """standard crate S/M/L: orange shell, gunmetal corner frame, recessed side panel, handle slots."""
+    L, W, H = {"S": (0.6, 0.6, 0.6), "M": (1.2, 0.8, 0.8), "L": (2.4, 1.2, 1.2)}[size]
+    x, y, z = c
+    keep(box(name, (x, y, z + H / 2), (L - 0.06, W - 0.06, H - 0.06), M['crate'], 0.03))
+    e = 0.07
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            keep(box(f"{name}_v{sx}{sy}", (x + sx * (L / 2 - e / 2), y + sy * (W / 2 - e / 2), z + H / 2), (e, e, H), M['cframe'], 0.01))
+        keep(box(f"{name}_ex{sx}", (x, y + sx * (W / 2 - e / 2), z + e / 2), (L, e, e), M['cframe'], 0.01))
+        keep(box(f"{name}_et{sx}", (x, y + sx * (W / 2 - e / 2), z + H - e / 2), (L, e, e), M['cframe'], 0.01))
+        keep(box(f"{name}_ey{sx}", (x + sx * (L / 2 - e / 2), y, z + H - e / 2), (e, W, e), M['cframe'], 0.01))
+        keep(box(f"{name}_eyb{sx}", (x + sx * (L / 2 - e / 2), y, z + e / 2), (e, W, e), M['cframe'], 0.01))
+    # stencil band + size code block on the long side
+    keep(box(f"{name}_band", (x, y - W / 2 + 0.01, z + H * 0.62), (L * 0.5, 0.02, H * 0.12), M['white'], 0.0))
+    keep(box(f"{name}_band2", (x, y + W / 2 - 0.01, z + H * 0.62), (L * 0.5, 0.02, H * 0.12), M['white'], 0.0))
+    return H
+
+def strap_over(name, x0, x1, y, zt, z0, w=0.06):
+    """ratchet strap across a stack (along x), down to floor rings."""
+    keep(box(name + "_t", ((x0 + x1) / 2, y, zt + 0.015), (x1 - x0, w, 0.03), M['strap'], 0.0))
+    for x in (x0, x1):
+        keep(box(f"{name}_{x}", (x, y, (zt + z0) / 2), (0.03, w, zt - z0), M['strap'], 0.0))
+    keep(box(name + "_rat", ((x0 + x1) / 2, y, zt + 0.05), (0.18, 0.09, 0.06), M['yellow'], 0.01))
+
+def person(x, y, z, rot=0.0, suit='white'):
+    objs = kit.captain(0, 0)
+    for o in objs:
+        o.location.z += z
+        if suit == 'olive' and o.data.materials and o.data.materials[0].name == "cowl": o.data.materials[0] = M['olive']
+        o.rotation_euler.z = rot
+        v = Vector(o.location); v.rotate(o.rotation_euler); o.location = (x + v.x, y + v.y, v.z)
+        keep(o)
+    return objs
+
+
+# ================================================================== GALLEY + MESS DECK (upper deck, x -12 .. -2)
+# Built from the Brask interior kit (parts.py / parts2.py / parts3.py, klib) placed into the round 10 hull.
+import parts3 as P3, parts as P1m, parts2 as P2m
+from mathutils import Matrix
+KM = P3.mats()                      # kit materials (klib)
+P3.hull_bay = lambda m, W=1.5, deck=1.3, mid_rib=False: W   # parts sit on our own far wall, not their display bay
+
+RX0, RX1 = -12.0, -2.0              # room ends (bulkhead centres)
+YN, YF = -2.3, 4.8                  # near wall (corridor side) / far wall back (side bay module behind it)
+KOFF = YF - P3.BACK                 # kit y -> ship y on the far wall
+CEIL = 2.45                         # clear height at the crown (kit PROF top)
+RIBS = [-11.25, -9.75, -8.25, -6.75, -5.25, -3.75, -2.6]
+BAYS = [-10.5, -9.0, -7.5, -6.0, -4.5, -3.15]
+
+def kit_place(fn, x, y, rotz=0.0, z=None, *a):
+    """run a kit builder (local: wall face at -y, floor z 0) and move what it made into the ship."""
+    before = set(bpy.data.objects)
+    out = fn(*a) if a else fn(KM)
+    new = [o for o in bpy.data.objects if o not in before]
+    bpy.context.view_layer.update()
+    T = Matrix.Translation((x, y, F2 if z is None else z)) @ Matrix.Rotation(math.radians(rotz), 4, 'Z')
+    for o in new:
+        if o.parent is None: o.matrix_world = T @ o.matrix_world
+        if o.type in ('MESH', 'CURVE'): PROPS.append(o)
+    return new
+
+def far(fn):
+    """kit part on the far wall, centred at ship x."""
+    return lambda x: kit_place(fn, x, KOFF)
+
+def ghost_box(name, c, s):
+    g = box(name, c, s, M['wall'], 0.0); coll.objects.link(g) if g.name not in coll.objects else None
+    g.visible_camera = False; GHOSTS[name] = g; return g
+
+def low_wall(name, x0, x1, y0, y1, h=1.2, gaps=()):
+    """near-side wall cut at waist height: lining + olive kick band + dark section cap; full-height ghost blocks light."""
+    segs = [(x0, x1, y0, y1)]
+    for gx, gw in gaps:
+        nxt = []
+        for a, b, c, d in segs:
+            if x1 - x0 >= y1 - y0:   # wall along x
+                if a < gx - gw / 2 < b: nxt += [(a, gx - gw / 2, c, d), (gx + gw / 2, b, c, d)]
+                else: nxt.append((a, b, c, d))
+            else:
+                if c < gx - gw / 2 < d: nxt += [(a, b, c, gx - gw / 2), (a, b, gx + gw / 2, d)]
+                else: nxt.append((a, b, c, d))
+        segs = nxt
+    for i, (a, b, c, d) in enumerate(segs):
+        cx, cy = (a + b) / 2, (c + d) / 2; sx, sy = b - a, d - c
+        keep(box(f"{name}{i}", (cx, cy, F2 + h / 2), (sx, sy, h), M['wall'], 0.01))
+        keep(box(f"{name}{i}_k", (cx, cy, F2 + 0.15), (sx + 0.02, sy + 0.02, 0.3), M['olive'], 0.01))
+        keep(box(f"{name}{i}_cap", (cx, cy, F2 + h - 0.01), (sx + 0.01, sy + 0.01, 0.03), M['sect'], 0.0))
+    ghost_box(name + "_ghost", ((x0 + x1) / 2, (y0 + y1) / 2, F2 + (h + CEIL) / 2 + 0.01), (x1 - x0, y1 - y0, CEIL - h))
+
+def far_wall():
+    """the curved hull-side lining of the kit (PROF): stands 0.9 m, then leans in 1.0 m over the room to the crown."""
+    W = RX1 - RX0 - 0.3; xc = (RX0 + RX1) / 2
+    def mk(m):
+        P3.skin_band(m, W, 0, 1, m['olive']); P3.skin_band(m, W, 1, 4, m['panel']); P3.skin_band(m, W, 4, 7, m['panel'])
+        for (d, z) in (P3.PROF[1], P3.PROF[4]):
+            P3.box(W, .03, .03, (0, P3.BACK - d - .045, z), m['frame_dk'], bevel=.004)
+        for x in RIBS: P3.hull_rib(m, x - xc)
+        z = 2.15; d = P3.wd(z) + .12      # crown runs clipped to the ribs
+        P3.tube([(-W / 2, P3.BACK - d, z), (W / 2, P3.BACK - d, z)], .035, m['c2'], 0)
+        P3.tube([(-W / 2, P3.BACK - d + .06, z + .08), (W / 2, P3.BACK - d + .06, z + .08)], .025, m['copper'], 0)
+        P3.tube([(-W / 2, P3.BACK - d - .07, z - .07), (W / 2, P3.BACK - d - .07, z - .07)], .03, m['bluegrey'], 0)
+    kit_place(mk, xc, KOFF)
+
+def fwd_bulkhead(x, hatch_y, opening_w=1.9):
+    """forward bulkhead (seen face on): profile follows the far-wall lean and the mirrored near lean; flat crown."""
+    far_pts = [(YF - 0.35 - d, z) for d, z in P3.PROF]
+    pts = [(YN, 0.0)] + [(y, z) for y, z in far_pts] + [(YN, CEIL)]
+    bm = bmesh.new(); t = 0.3
+    a = [bm.verts.new((x - t / 2, y, F2 + z)) for y, z in pts]; b = [bm.verts.new((x + t / 2, y, F2 + z)) for y, z in pts]
+    n = len(pts)
+    for i in range(n):
+        j = (i + 1) % n; bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(list(reversed(a))); bm.faces.new(b); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _obj("fwdbh", bm, M['wall']); keep(o)
+    c = cutter("fwdbh_op", x - 1, x + 1, hatch_y - opening_w / 2, hatch_y + opening_w / 2, F2 - 0.1, F2 + 2.7)
+    boolean(o, c); apply_mods(o); bpy.data.objects.remove(c, do_unlink=True)
+    keep(box("fwdbh_kick", (x - 0.16, (YN + YF) / 2 - 0.2, F2 + 0.15), (0.04, YF - YN - 0.4, 0.3), M['olive'], 0.0))
+    keep(box("fwdbh_cap", (x, (YN + YF - 0.35) / 2, F2 + CEIL + 0.015), (0.32, YF - YN - 0.35, 0.03), M['sect'], 0.0))
+
+def mess_table(m):
+    """crew table for 8: rounded top on two pedestals in floor tracks, swivel seats with lap straps (0 g)."""
+    Z = .76
+    top = P3.poly_prism(P3.rr(2.6, 1.0, .32), .045, m['steel'], (0, 0, 0), bevel=.01)
+    top.rotation_euler = (math.radians(90), 0, 0); top.location = (0, 0, Z)
+    ed = P3.poly_prism(P3.rr(2.66, 1.06, .34), .03, m['frame_dk'], (0, 0, 0), bevel=.004)
+    ed.rotation_euler = (math.radians(90), 0, 0); ed.location = (0, 0, Z - .035)
+    for s in (-1, 1): P3.box(2.0, .03, .03, (0, s * .44, Z + .035), m['frame_dk'], bevel=.004)       # clamp rails
+    for x in (-.85, 0, .85):
+        for s in (-1, 1): P3.torus(.045, .008, (x + .25, s * .3, Z + .024), m['frame_dk'], None, 20, 6)  # mag cup wells
+    for x in (-.8, .8):
+        P3.cyl(.07, Z - .04, (x, 0, (Z - .04) / 2), m['frame'], None, 16)
+        P3.cyl(.2, .03, (x, 0, .015), m['frame_dk'], None, 20)
+    for s in (-1, 1): P3.box(3.6, .09, .02, (0, s * .85, .01), m['steel'], bevel=.003)                 # seat tracks
+    P3.box(.09, 1.6, .02, (-1.6, 0, .01), m['steel'], bevel=.003); P3.box(.09, 1.6, .02, (1.6, 0, .01), m['steel'], bevel=.003)
+    seats = [(x, s * .85, 0 if s > 0 else 180) for x in (-.85, 0, .85) for s in (-1, 1)] + [(-1.62, 0, 90), (1.62, 0, -90)]
+    for i, (x, y, rz) in enumerate(seats):
+        r = math.radians(rz); dx, dy = -math.sin(r), math.cos(r)       # (dx, dy) points away from the table
+        P3.cyl(.045, .42, (x, y, .21), m['frame'], None, 12)
+        P3.box(.2, .2, .03, (x, y, .015), m['frame_dk'], bevel=.004)
+        P3.box(.44, .42, .07, (x, y, .46), m['leather'], (0, 0, rz), bevel=.025, seg=3)
+        P3.box(.42, .06, .44, (x + dx * .22, y + dy * .22, .76), m['leather'], (0, 0, rz), bevel=.025, seg=3)
+        P3.box(.06, .3, .012, (x, y, .5), m['canvas'], (0, 0, rz), bevel=.002)                         # lap strap
+    # what's on the table: mugs in their wells, ration packs, a flask, a tablet in a clip
+    P2m.mug(m, -.6, .3, Z + .02, m['c2']); P2m.mug(m, .25, -.3, Z + .02); P2m.mug(m, 1.1, .3, Z + .02, m['c1'])
+    P2m.ration(m, -.2, .25, Z + .02, 12); P2m.ration(m, .55, -.2, Z + .02, -18); P2m.ration(m, -.95, -.25, Z + .02, 5)
+    P3.box(.16, .1, .2, (.1, .15, Z + .12), m['steel'], bevel=.02); P3.cyl(.02, .04, (.1, .15, Z + .24), m['dark'], None, 10)
+    P3.box(.26, .18, .015, (-.3, -.15, Z + .03), m['dark'], (0, 0, 8), bevel=.004)
+    P3.box(.22, .14, .004, (-.3, -.15, Z + .04), m['scr_g'], (0, 0, 8), bevel=0)
+
+def access_panel(m):
+    """removable maintenance panel in the lower band (quarter-turn latches)."""
+    y = P3.wy(.55)
+    P3.rr_panel(m, .62, .5, 0, .55, m['olive'], .025, .05, y=y)
+    P3.rr_panel(m, .54, .42, 0, .55, m['bluegrey'], .01, .04, y=y - .02)
+    for dx in (-.24, .24):
+        for dz in (-.18, .18): P3.cyl(.018, .012, (dx, y - .03, .55 + dz), m['steel'], (90, 0, 0), 10, .002)
+    P3.box(.12, .012, .03, (0, y - .035, .73), m['dark'], bevel=.003)
+    P3.box(.06, .02, .04, (.25, y - .03, .87), m['scr_a'], bevel=.004)
+
+def crew_board(m):
+    """lived-in bay: crew patch, pinned photos + notes under clips, sealed herb box on latches."""
+    z = 1.35; y = P3.wy(z)
+    P3.rr_panel(m, .9, .55, 0, z, m['frame_dk'], .02, .04, y=y)
+    P3.rr_panel(m, .84, .49, 0, z, m['cork'] if 'cork' in m else m['ochre'], .01, .03, y=y - .015)
+    for i, (dx, dz, c, rz) in enumerate(((-.28, .1, m['cream'], 4), (-.12, -.08, m['white'], -6), (.05, .12, m['cream'], 2),
+                                          (.2, -.05, m['white'], 8), (.31, .13, m['cream'], -3))):
+        P3.box(.14, .005, .1, (dx, y - .027, z + dz), c, (0, rz, 0), bevel=0)
+        P3.box(.03, .006, .02, (dx, y - .03, z + dz + .05), m['steel'], bevel=0)
+    P3.cyl(.07, .015, (-.36, y - .03, z - .17), m['c3'], (90, 0, 0), 24, .003)                   # crew patch roundel
+    P3.cyl(.05, .017, (-.36, y - .031, z - .17), m['olive'], (90, 0, 0), 24, 0)
+    # herb box: sealed tray with a clear lid, latched to the wall
+    yb = P3.wy(.95)
+    P3.box(.6, .22, .16, (0, yb - .12, .95), m['bluegrey'], bevel=.02)
+    for k in range(5): P3.sph(.07, (-.22 + k * .11, yb - .12, 1.06), m['c4'], 1, 1, .6, 10)
+    P3.box(.6, .22, .02, (0, yb - .12, 1.13), m['glass'], bevel=.01)
+    for x in (-.31, .31): P3.box(.04, .06, .12, (x, yb - .03, .95), m['frame_dk'], bevel=.005)
+
+def stores_rack(m):
+    """low galley stores along the aft wall (kept under the waist cut): latched bins, a water tank with a tap, strapped packs."""
+    L, D, H = 3.0, .6, .9
+    P3.box(L, D, .06, (0, 0, .03), m['frame_dk'], bevel=.006)
+    P3.box(L, D, .04, (0, 0, H), m['steel'], bevel=.008)
+    for x in (-L / 2 + .03, -.5, .5, L / 2 - .03): P3.box(.05, D, H, (x, 0, H / 2), m['frame'], bevel=.004)
+    for i, x in enumerate((-1.0, 0.0)):
+        for j, z in enumerate((.27, .63)):
+            P3.rr_panel(m, .9, .3, x, z, m['bluegrey'] if (i + j) % 2 else m['olive'], .02, .04, y=-D / 2 + .01)
+            P3.box(.16, .012, .03, (x, -D / 2 - .012, z + .08), m['dark'], bevel=.003)
+            P3.cyl(.016, .012, (x + .36, -D / 2 - .012, z), m['steel'], (90, 0, 0), 10, .002)
+    # water tank + tap in the last bay
+    P3.cyl(.24, .7, (1.0, .02, .45), m['white'], None, 24, .01)
+    for z in (.15, .75): P3.torus(.245, .012, (1.0, .02, z), m['frame_dk'], None, 24, 6)
+    P3.box(.06, .1, .05, (1.0, -.26, .62), m['steel'], bevel=.006); P3.box(.08, .03, .14, (1.0, -.3, .55), m['c2'], bevel=.004)
+    P3.box(.16, .005, .08, (1.0, -.255, .4), m['scr_g'], bevel=0)
+    # ration packs strapped on top, ready for the galley magazine
+    for k, x in enumerate((-1.2, -1.0, -.8, -.55)): P2m.ration(m, x, -.05 + (k % 2) * .12, H + .02, 6 * k)
+    P3.box(1.0, .05, .015, (-.9, .0, H + .07), m['canvas'], bevel=.002)
+    P3.grab_rail((-1.4, -D / 2 - .01, .8), (.6, -D / 2 - .01, .8), m['steel'], .04)
+    # a helmet clipped on top + a duffel strapped down: someone came off watch and dropped their kit here
+    P3.sph(.17, (.35, 0, H + .17), m['white'], 1, 1, .95, 20); P3.box(.22, .02, .1, (.35, -.16, H + .17), m['glass'], bevel=.02)
+    P3.cyl(.17, .55, (-.05, .05, H + .17), m['olive'], (0, 90, 0), 16, .02)
+    for x in (-.2, .1): P3.box(.04, .38, .36, (x, .05, H + .17), m['canvas'], bevel=.004)
+    foot = P3.tube; foot([(-.4, -D / 2 - .25, 0), (-.4, -D / 2 - .25, .06), (.0, -D / 2 - .25, .06), (.0, -D / 2 - .25, 0)], .012, m['steel'], 0)
+
+def load_person(which, x, y, rotz, kit_layers=False):
+    """append the real captain body (captain-bodies man.blend / woman.blend: rigged, layered, 'easy strength' pose).
+    Indoors: coverall + jacket, no harness kit. The body faces -y in its file."""
+    path = os.path.join(RUG, which + ".blend")
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        dst.objects = [n for n in src.objects if n.startswith(which)]
+    T = Matrix.Translation((x, y, F2)) @ Matrix.Rotation(math.radians(rotz), 4, 'Z')
+    harness = ('_belt', '_buckle', '_pouch', '_flap', '_strap', '_legloop', '_drop', '_chest', '_armtab')
+    for o in dst.objects:
+        sc.collection.objects.link(o)
+        if o.name.endswith(('_briefs', '_tank', '_undersuit')) or (not kit_layers and any(h in o.name for h in harness)): o.hide_render = True
+        for md in o.modifiers:
+            if md.name == 'DressMask': md.show_render = True
+        for ms in o.material_slots:
+            if ms.material: paint_look.SKIP.add(ms.material.name)
+    for o in dst.objects:
+        if o.parent is None: o.matrix_world = T @ o.matrix_world
+    return dst.objects
+
+def wall_screen(m):
+    """ship status screen on the far wall (watch rota, meals, ship state)."""
+    z = 1.33; y = P3.wy(z)
+    P3.rr_panel(m, .7, .42, 0, z, m['frame_dk'], .04, .04, y=y)
+    P3.box(.6, .01, .32, (0, y - .045, z), m['scr_g'], bevel=0)
+    for i, w in enumerate((.42, .3, .5, .22)): P3.box(w, .004, .025, (-.28 + w / 2, y - .052, z + .1 - i * .06), m['scr_a'] if i == 0 else m['lamp'], bevel=0)
+
+def loose_life(m):
+    """lived-in bits, all strapped or clipped for 0 g: jacket over a seat back, a duffel clipped by the stores, a helmet on a hook."""
+    pass
+
+def build_galley():
+
+    x0, x1, lin = RX0 - 0.3, RX1 + 0.3, 0.32
+    # real hull around the room: skin + hull ribs, roof off above the crown, near side cut at the waist,
+    # sliced 0.6 m under the deck (the hold below is not part of this picture)
+    xs = sorted(set([x0, x1] + [x for x, _ in a2.ALL_SECS if x0 < x < x1]))
+    bm = bmesh.new(); annulus(bm, xs, lambda x: offset_ring(ring_at(x), lin), ring_at)
+    sk = _obj("skin", bm, M['skin']); skin_mats(sk, lin); dollhouse(sk, x0, x1, F2, F2 + 1.2, below=F2 - 0.6)
+    bm = bmesh.new()
+    for x in [x0 + 0.15] + RIBS + [x1 - 0.15]:
+        r0 = offset_ring(ring_at(x), lin - 0.02); r1 = offset_ring(ring_at(x), lin + 0.24)
+        annulus(bm, [x - 0.12, x + 0.12], lambda _x, r=r1: r, lambda _x, r=r0: r)
+    rb = _obj("ribs", bm, M['rib']); dollhouse(rb, x0, x1, F2, F2 + 1.2, below=F2 + 0.01)
+    # neighbours (corridor, side bays) are cut at the waist like any near wall, so the room reads on its own.
+    # Light blockers stand only where things were cut away, never on top of what is drawn.
+    for nm in ("skin", "ribs"):
+        g = GHOSTS.pop(nm); bpy.data.objects.remove(g, do_unlink=True)
+    hw = w_hull = max(abs(p[0]) for p in ring_at(-7.0)) + 0.2
+    ghost_box("top_ghost", ((x0 + x1) / 2, 0, F2 + CEIL + 0.05), (x1 - x0 + 0.4, 2 * hw, 0.1))
+    for s_ in (-1, 1): ghost_box(f"side_ghost{s_}", ((x0 + x1) / 2, s_ * hw, F2 + (1.2 + CEIL) / 2 + 0.01), (x1 - x0 + 0.4, 0.1, CEIL - 1.2))
+    for xx in (x0 - 0.1, x1 + 0.1): ghost_box(f"end_ghost{xx}", (xx, 0, F2 + (1.2 + CEIL) / 2 + 0.01), (0.1, 2 * hw, CEIL - 1.2))
+    # deck across the whole hull width; the room's near lane is open grating over the runs
+    dk, w = deck("deck", x0, x1, F2, lin, hole=(RX0, RX1, YN, -0.8)); keep(dk)
+    keep(box("deck_under", ((x0 + x1) / 2, 0, F2 - 0.45), (x1 - x0, 2 * w, 0.3), M['sect'], 0.0))
+    keep(box("void", ((RX0 + RX1) / 2, (YN - 0.8) / 2, F2 - 0.34), (RX1 - RX0, -0.8 - YN, 0.04), M['dark'], 0.0))
+    for x in (-11.25, -9.75, -8.25, -6.75, -5.25, -3.75, -2.75):
+        kit_place(P1m.p_grating, x, -1.55, 0, F2 - 0.32)
+    # walls: far = kit curved lining (with ribs); fwd bulkhead seen face on; aft + corridor walls cut at the waist
+    far_wall()
+    fwd_bulkhead(RX1, 0.95)
+    low_wall("aftw", RX0 - 0.15, RX0 + 0.15, YN, YF - 0.35)
+    low_wall("corrw", RX0, RX1, YN - 0.15, YN, gaps=((-3.3, 1.0),))
+    keep(box("corr_sill", (-3.3, YN - 0.07, F2 + 0.1), (1.0, 0.3, 0.2), M['rib'], 0.01))
+    low_wall("corrw2", RX0 - 0.3, RX1 + 0.3, -3.55, -3.4, h=1.2)          # corridor outer wall (side bay behind)
+    for x in (-11.4, -8.4, -5.4):
+        grab_rail(f"corrgrab{x}", (x, -3.38, F2 + 1.0), (x + 2.2, -3.38, F2 + 1.0), 'y', -0.07)
+    # far wall bays: two galley modules aft, access panel, the fold-down mess pair, crew board; light bars on ribs
+    far(P3.p_b_galley)(BAYS[0]); far(P3.p_b_galley)(BAYS[1])
+    far(access_panel)(BAYS[2]); far(wall_screen)(BAYS[2])
+    far(P3.p_b_messtable)(RIBS[3] + 0.75)        # 3 m wide, centred on the mid rib between bays -6.0 / -4.5
+    far(crew_board)(BAYS[5])
+    for rx in (RIBS[2], RIBS[5]): far(P3.p_b_walllamp)(rx + 0.75)
+    # forward bulkhead: pressure hatch to the med bay, the standard room panel by the corridor door, fire station
+    kit_place(P1m.p_hatch, RX1, 0.95, -90)
+    kit_place(P1m.p_roompanel, RX1 - 0.38, -1.45, -90)
+    kit_place(P1m.p_fire, RX1 - 0.38, 2.75, -90)
+    # low stores rack along the aft wall (stays under the waist cut)
+    kit_place(stores_rack, RX0 + 0.5, 0.9, 90)
+    # crew table in the middle of the room, on the solid deck
+    kit_place(mess_table, -7.0, 1.25)
+    return ((RX0 + RX1) / 2 + 0.3, 1.0, F2 + 0.6), 13.0
+
+# ================================================================== build, light, shoot
+tgt, osz = build_galley()
+if ROOM == "galley":
+    # people for scale: day = captain at the galley + crew at the table; night = one crew on night watch with a mug
+    if not NIGHT:
+        load_person("man", -9.0, 3.2, 180)           # captain at the galley
+        load_person("woman", -4.75, 0.45, -90)       # crew at the table end
+    else:
+        load_person("woman", -9.0, 3.2, 180)         # night watch, making a drink at the galley
+
+for o in bpy.data.objects:
+    if o.type in ('MESH', 'LIGHT', 'CURVE') and o not in GROUND and o.name != "sun" and o.parent is None: o.location.z += DZ
+for g in GROUND: g.hide_render = True; g.hide_viewport = True
+
+paint_look.apply(sc, sun, coll, 1600)
+bg = world.node_tree.nodes["Background"]
+# closed room: the uncut ghosts (hull, ceiling, near walls) keep the sun out. Only the ship's own lamps light it:
+# panels in the cut-away ceiling + near wall (not drawn, still lighting), the far-wall light bars and the galley strips.
+hid = []
+for i, x in enumerate((-10.6, -8.2, -5.8, -3.4)):
+    hid.append(((x, 0.2, F2 + CEIL - 0.05), (1.4, 0.35), 0))
+    hid.append(((x, 2.6, F2 + CEIL - 0.05), (1.4, 0.35), 0))
+for i, x in enumerate((-10.0, -6.0, -3.0)):
+    hid.append(((x, YN + 0.15, F2 + 1.9), (1.2, 0.3), 1))
+nb = [((x, y, F2 + CEIL - 0.1), (1.2, 0.3), 2) for x in (-10.5, -7.0, -3.5) for y in (-2.9, -5.3, 5.9)]   # corridor + side bays
+if NIGHT:
+    col, e_ceil, e_side = (1.0, 0.66, 0.38), 16, 10            # ship night: dim amber
+    bg.inputs[0].default_value = (0.05, 0.07, 0.14, 1); bg.inputs[1].default_value = 0.35
+    sun.data.color = (0.62, 0.72, 1.0); sun.data.energy = 0.25
+else:
+    col, e_ceil, e_side = (1.0, 0.90, 0.78), 55, 26            # ship day: warm white
+for i, (p, sz, side) in enumerate(hid + nb):
+    if NIGHT and side == 0 and i % 4 not in (0, 1): continue
+    hl = bpy.data.lights.new(f"hid{i}", 'AREA'); hl.shape = 'RECTANGLE'; hl.size, hl.size_y = sz; hl.color = col
+    hl.energy = (e_side if side == 1 else e_ceil) * (0.35 if side == 2 else 1.0)
+    ho = bpy.data.objects.new(f"hid{i}", hl); sc.collection.objects.link(ho); ho.location = (p[0], p[1], p[2] + DZ)
+    if side == 1: ho.rotation_euler = (math.radians(65), 0, 0)
+if NIGHT:
+    # warm pool over the table (cut-away pendant) + the galley under-glow
+    for nm, p, e, c in (("tablepool", (-7.0, 1.25, F2 + CEIL - 0.1), 60, (1.0, 0.72, 0.45)),
+                        ("galleyglow", (-9.75, 3.7, F2 + 1.0), 25, (1.0, 0.75, 0.5))):
+        l = bpy.data.lights.new(nm, 'AREA'); l.shape = 'DISK'; l.size = 1.2 if nm == "tablepool" else 0.8; l.energy = e; l.color = c
+        o = bpy.data.objects.new(nm, l); sc.collection.objects.link(o); o.location = (p[0], p[1], p[2] + DZ)
+        if nm == "galleyglow": o.rotation_euler = (math.radians(-80), 0, 0)
+for m in bpy.data.materials:            # kit lamp lenses: a touch dimmer by day, brighter by night
+    if m.name.startswith("lamp") and m.node_tree and "BSDF" in m.node_tree.nodes:
+        m.node_tree.nodes["BSDF"].inputs["Emission Strength"].default_value = 14 if NIGHT else 6
+
+BGC = (0.115, 0.105, 0.10) if not NIGHT else (0.07, 0.075, 0.09)
+
+def _load(p):
+    import numpy as np
+    im = bpy.data.images.load(p); w, h = im.size
+    a = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(a); bpy.data.images.remove(im)
+    return a.reshape(h, w, 4)[::-1]
+
+def post_bpy(exr, png, r, lexr):
+    """same paint pass as paint_look.post (Blender's own image IO), composited on a plain backdrop."""
+    import numpy as np
+    c = _load(exr); a = np.clip(c[..., 3:4], 0, 1)
+    rgb = paint_look._srgb(c[..., :3] / np.maximum(a, 1e-4)) * a + np.array(BGC) * (1 - a)
+    if r > 0: rgb = paint_look.kuwahara(rgb, r)
+    lum = (rgb @ np.array([0.299, 0.587, 0.114]))[..., None]
+    rgb = np.clip(lum + (rgb - lum) * 1.12, 0, 1); rgb = np.clip(0.5 + (rgb - 0.5) * 1.08, 0, 1)
+    l = _load(lexr); fa = np.clip(l[..., 3:4], 0, 1); frgb = paint_look._srgb(l[..., :3] / np.maximum(fa, 1e-4))
+    rgb = rgb * (1 - fa) + frgb * fa
+    h, w, _ = rgb.shape; out = np.concatenate([rgb, np.ones((h, w, 1))], -1)[::-1].astype(np.float32).ravel()
+    im = bpy.data.images.new("out", w, h, alpha=False); im.pixels.foreach_set(out)
+    im.filepath_raw = png; im.file_format = 'PNG'; im.save()
+
+HOLD = bpy.data.materials.new("holdout_all"); HOLD.use_nodes = True
+_hn = HOLD.node_tree; [_hn.nodes.remove(n) for n in list(_hn.nodes) if n.type == 'BSDF_PRINCIPLED']
+_hn.links.new(_hn.nodes.new("ShaderNodeHoldout").outputs[0], _hn.nodes["Material Output"].inputs[0])
+rx, ry = (1000, 700) if FAST else (2400, 1680)
+d = GC; t = Vector(tgt); t.z += DZ
+cam.location = t + d * 200; cd.ortho_scale = osz; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
+sc.render.resolution_x, sc.render.resolution_y = rx, ry
+sc.render.line_thickness = 0.5 + 0.45 * rx / 1000
+sc.render.film_transparent = True
+st = sc.render.image_settings
+try: st.media_type = 'IMAGE'
+except Exception: pass
+st.file_format = 'OPEN_EXR'; st.color_mode = 'RGBA'; st.color_depth = '16'
+if "blend" in ARGS:
+    bpy.ops.wm.save_as_mainfile(filepath=f"{OUT}/galley_{LIGHT}.blend"); print("saved blend")
+    if "checkonly" in ARGS: sys.exit(0)
+path = f"{OUT}/interior_{ROOM}_{LIGHT}.png"; exr = path[:-4] + ".exr"; lexr = path[:-4] + "_ln.exr"
+sc.render.use_freestyle = False; sc.render.filepath = exr; bpy.ops.render.render(write_still=True)
+vl = sc.view_layers[0]; sc.cycles.samples, sc.cycles.use_denoising = 1, False
+vl.material_override = HOLD; sc.render.use_freestyle = True; sc.render.filepath = lexr
+for o in list(GHOSTS.values()): o.hide_render = True
+bpy.ops.render.render(write_still=True)
+post_bpy(exr, path, max(1, round(rx / 700)), lexr)
+os.remove(exr); os.remove(lexr)
+print("wrote", path)
