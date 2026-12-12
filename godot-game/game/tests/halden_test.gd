@@ -147,5 +147,25 @@ func run() -> void:
 	check("the captain stands on the terrain", absf(cap.global_position.y - place.height_at(cap.global_position.x, cap.global_position.z)) < 0.25,
 		"captain %.2f ground %.2f" % [cap.global_position.y, place.height_at(cap.global_position.x, cap.global_position.z)])
 	check("stance slows walking", cap.STANCE_SPEED[1] < 1.0 and cap.STANCE_SPEED[2] < cap.STANCE_SPEED[1])
+	# --- footprints and dust (Fx) on Halden ground
+	var fx: Fx = main.fx
+	check("fx knows Halden ground types", fx.surface_at(Vector3(0, 0, 20)) == &"hard" and fx.surface_at(Vector3(-70, 0, 70)) != &"hard"
+		and fx.surface_at(Vector3(0, 0, place.wash_z(0.0))) == &"sand", "plain %s wash %s" % [fx.surface_at(Vector3(-70, 0, 70)), fx.surface_at(Vector3(0, 0, place.wash_z(0.0)))])
+	var up_p := Vector3(-90, 0, 40)
+	var feet: FxFeet = fx.walkers[0]
+	var made: int = fx.marks.made
+	fx.footfall(feet, up_p, 0.0, 1.4)
+	var last: int = (fx.marks._head - 1 + fx.marks.count) % fx.marks.count
+	check("a print on raised ground sits on the ground", fx.marks.made > made and absf(fx.marks.pos[last].y - place.height_at(up_p.x, up_p.z)) < 0.01,
+		"print y %.2f ground %.2f" % [fx.marks.pos[last].y, place.height_at(up_p.x, up_p.z)])
+	var wp := Vector3(30, 0, place.wash_z(30.0))
+	made = fx.marks.made
+	fx.footfall(feet, wp, 0.0, 1.4)
+	last = (fx.marks._head - 1 + fx.marks.count) % fx.marks.count
+	check("a print in the sunken wash sits on the ground", fx.marks.made > made and absf(fx.marks.pos[last].y - place.height_at(wp.x, wp.z)) < 0.01)
+	wx.snap("gale")
+	await frames(3)
+	check("dust drifts with the weather's wind", fx.wind.length() > 5.0 and fx.wind.normalized().dot(wx.wind_dir) > 0.99, "fx wind %s weather %.1f %s" % [fx.wind, wx.wind_now, wx.kind])
+	wx.snap("clear")
 	print("RESULT %d passed, %d failed" % [ok, bad])
 	quit(1 if bad > 0 else 0)

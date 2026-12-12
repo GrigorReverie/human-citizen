@@ -81,6 +81,26 @@ func _road(x: float, z: float) -> float:
 	return maxf(r, 0.45 * (1.0 - smoothstep(0.0, 6.0, _yard_dist(x, z))))
 
 
+## ground type for footprints and dust (FxSurfaces keys), matching the terrain paint masks
+func surface_at(p: Vector3) -> StringName:
+	var x := p.x
+	var z := p.z
+	if maxf(absf(x), absf(z)) < 52.5:
+		return &"hard"                       # paved pad and apron
+	if wash_dist(x, z) < 6.5:
+		return &"sand"                       # dry wash bed
+	var s := x * UP.x + z * UP.y
+	if s > CLIFF_S + 2.0:
+		return &"hard"                       # cliff rock
+	if smoothstep(0.2, 0.45, _n3.get_noise_2d(x - 900.0, z + 120.0)) > 0.5:
+		return &"salt"                       # pale crust patches
+	return &"dust"                           # open plain, gravel, road and yard dirt
+
+
+func ground_y(p: Vector3) -> float:
+	return height_at(p.x, p.z)
+
+
 ## true where nature may be placed: off the apron, the yard, the road, below the cliffs
 func free_spot(x: float, z: float, margin := 0.0) -> bool:
 	if maxf(absf(x), absf(z)) < 55.5 + margin:

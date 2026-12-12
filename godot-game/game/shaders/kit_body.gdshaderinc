@@ -47,11 +47,18 @@ void vertex() {
 		w += fl * flutter * leaf * (0.004 + 0.035 * amt);
 		if (part > 0.0) {
 			// (Grigor 2026-12-12: no parting around the walker, the bush only shakes)
-			// rustle left behind: x, z = push direction, b = shake 0..1, a = phase
+			// rustle left behind: x, z = where you pushed through (relative to the plant's base), b = shake 0..1,
+			// a = radius (m) of leaves that move: small when slow, kneeling or crawling (Grigor 2026-12-12)
 			vec4 c = INSTANCE_CUSTOM;
 			float sh = c.b;
-			w.xz += c.xy * sh * 0.10 * min(h, 1.2) * part;
-			w.xz += vec2(sin(TIME * 13.0 + c.a * 6.28 + w.y * 4.0), cos(TIME * 15.0 + c.a * 6.28 + w.x * 3.0)) * sh * 0.05 * min(h, 1.2) * part;
+			if (sh > 0.0) {
+				vec2 rel = w.xz - (base.xz + c.xy);
+				float fall = 1.0 - smoothstep(c.a * 0.35, c.a, length(rel));
+				float ph = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.28;
+				float amp = sh * fall * min(h, 1.2) * part;
+				w.xz += normalize(rel + vec2(1e-4)) * amp * 0.08;
+				w.xz += vec2(sin(TIME * 13.0 + ph + w.y * 4.0), cos(TIME * 15.0 + ph + w.x * 3.0)) * amp * 0.05;
+			}
 		}
 	}
 	VERTEX = w;

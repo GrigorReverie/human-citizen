@@ -73,6 +73,10 @@ func _ready() -> void:
 	weather.base_sky = b[1]
 	weather.base_shade = b[2]
 	weather.base_bounce = b[3]
+	# footprints and dust: Halden's own ground types and heights, and the live wind
+	if fx:
+		fx.surface_fn = place.surface_at
+		fx.ground_fn = place.ground_y
 	cover = Cover.new()
 	cover.foliage = foliage
 	cover.weather = weather
@@ -196,6 +200,8 @@ func nearest_watcher() -> Watcher:
 func _process(delta: float) -> void:
 	super._process(delta)
 	_hf_follow()
+	if fx and weather:
+		fx.set_weather({"rain": weather.cur["rain"], "snow": 0.0, "wind": weather.wind_dir * weather.wind_now, "temp": 24.0})
 	var w := nearest_watcher()
 	var spd := Vector2(captain.velocity.x, captain.velocity.z).length()
 	cover_now = cover.evaluate(captain.global_position, captain.stance, spd, w.global_position if w else null)
