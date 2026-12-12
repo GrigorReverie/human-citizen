@@ -7,12 +7,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path: sys.path.insert(0, HERE)
 import bpy, bmesh
 from mathutils import Vector, Matrix
-from klib import sc, setup, proj, render_all, reset, MATS, hx, link, box
+from klib import sc, setup, proj, render_all, reset, MATS, hx, link, box, M
 import parts7 as P
+import parts8 as P8
 
 TARGET = (0, 0, 1.15); ORTHO = 4.0; ASPECT = (1000, 1280)
 
-def bake(turn, cutz=None, cutmat=None):
+def bake(turn, cutz=None, cutmat=None, above=None, abovemat=None):
     """Turn every visible mesh/curve about z by `turn` deg, apply modifiers, optionally cut away everything above cutz
     (capped with the cut-face material). Originals are deleted; new world-space meshes replace them."""
     bpy.context.view_layer.update()
@@ -26,6 +27,22 @@ def bake(turn, cutz=None, cutmat=None):
         me = bpy.data.meshes.new_from_object(eo, preserve_all_data_layers=True, depsgraph=dg)
         if not me.polygons: continue
         me.transform(R @ o.matrix_world)
+        if above is not None:
+            bm = bmesh.new(); bm.from_mesh(me)
+            zmax = max(v.co.z for v in bm.verts); zmin = min(v.co.z for v in bm.verts)
+            if zmax <= above + 1e-4: bm.free(); continue
+            if zmin < above:
+                geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+                r = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, above), plane_no=(0, 0, 1), clear_inner=True)
+                ce = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+                if ce:
+                    fr = bmesh.ops.holes_fill(bm, edges=ce, sides=0)
+                    if abovemat is not None:
+                        if abovemat.name not in [mm.name for mm in me.materials if mm]: me.materials.append(abovemat)
+                        mi = [mm.name if mm else '' for mm in me.materials].index(abovemat.name)
+                        for f in fr['faces']: f.material_index = mi; f.smooth = False
+            bm.to_mesh(me); bm.free()
+            if not me.polygons: continue
         if cutz is not None:
             bm = bmesh.new(); bm.from_mesh(me)
             zmax = max(v.co.z for v in bm.verts); zmin = min(v.co.z for v in bm.verts)
@@ -62,6 +79,37 @@ def lights():
     fo.rotation_euler = (Vector((0, 0, 1.0)) - fo.location).to_track_quat('-Z', 'Y').to_euler()
     sc().world.node_tree.nodes['Background'].inputs[1].default_value = .45
 
+def catcher_quads(turn, quads):
+    """Rebuild GROUND as the given quads (floor: x0,x1,y0,y1 at z 0; wall: x0,x1,z0,z1 at y 0), turned with the module."""
+    g = bpy.data.objects['GROUND']; me = g.data
+    bm = bmesh.new()
+    for q in quads:
+        k, a0, a1, b0, b1 = q
+        if k == 'floor': vs = [(a0, b0, 0), (a1, b0, 0), (a1, b1, 0), (a0, b1, 0)]
+        else: vs = [(a0, .004, b0), (a1, .004, b0), (a1, .004, b1), (a0, .004, b1)]
+        bm.faces.new([bm.verts.new(v) for v in vs])
+    bm.to_mesh(me); bm.free()
+    g.matrix_world = Matrix.Rotation(math.radians(turn), 4, 'Z') @ Matrix.Translation((0, 0, -.001))
+    if not quads: g.is_shadow_catcher = False; g.hide_render = True
+
+def autoframe(ppm, margin=.06):
+    """Tight frame at a FIXED pixels-per-metre: every sprite keeps the same scale as kit 1."""
+    bpy.context.view_layer.update()
+    s = sc(); cam = s.camera; R = cam.matrix_world.to_3x3(); rt, up, bk = R.col[0], R.col[1], R.col[2]
+    us, vs = [], []
+    for o in s.objects:
+        if o.type != 'MESH' or (o.hide_render and o.name != 'GROUND'): continue
+        if o.name == 'GROUND' and not o.is_shadow_catcher: continue
+        for v in o.data.vertices:
+            p = o.matrix_world @ v.co; us.append(p.dot(rt)); vs.append(p.dot(up))
+    u0, u1, v0, v1 = min(us) - margin, max(us) + margin, min(vs) - margin, max(vs) + margin
+    rx, ry = int(math.ceil((u1 - u0) * ppm)), int(math.ceil((v1 - v0) * ppm))
+    cam.data.sensor_fit = 'VERTICAL'; cam.data.ortho_scale = ry / ppm
+    uc, vc = (u0 + u1) / 2, (v0 + v1) / 2
+    cam.location = rt * uc + up * vc + bk * 60
+    s.render.resolution_x, s.render.resolution_y = rx, ry
+    bpy.context.view_layer.update()
+
 def shadow_strip(turn, fam, view):
     """Shrink the shadow catcher to the floor strip on the room side of this module (none for floors / backs)."""
     g = bpy.data.objects['GROUND']
@@ -80,15 +128,22 @@ def run1(module, view, out, res, samples, flags):
     reset(); MATS.clear(); m = P.mats()
     meta = P.MODULES[module](m) or {}
     turn, cutq = P.VIEWS[view]
-    bake(turn, P.CUTZ if cutq else None, m['cutface'])
+    if cutq == 'up': bake(turn, None, None, above=.003)
+    elif view.startswith('TOP') and meta.get('up'): bake(turn, .0005, m['cutface'], above=-.3, abovemat=M('wellvoid', '#0b0c0e', .95, 0, 0))
+    else: bake(turn, P.CUTZ if cutq else None, m['cutface'])
     setup(TARGET, ORTHO, res, samples)
     s = sc(); s.render.resolution_x = int(ASPECT[0] * res / ASPECT[1]); s.render.resolution_y = res
     s.camera.data.ortho_scale = ORTHO; s.camera.data.sensor_fit = 'VERTICAL'
-    lights(); shadow_strip(turn, module[0], view)
+    lights()
+    if 'catch' in meta: catcher_quads(turn, meta['catch'] if not view.startswith('N') else [])
+    else: shadow_strip(turn, module[0], view)
+    if meta.get('auto'): autoframe(res / ORTHO)
     bpy.context.view_layer.update()
     name = module + '__' + view
-    info = dict(meta); info.update(name=name, module=module, view=view, turn=turn, cut=P.CUTZ if cutq else None,
-                                   ortho=ORTHO, res=res, w=s.render.resolution_x, h=s.render.resolution_y, ppm=res / ORTHO)
+    info = dict(meta); info.update(name=name, module=module, view=view, turn=turn, cut=(P.CUTZ if cutq is True else None),
+                                   ortho=s.camera.data.ortho_scale, res=s.render.resolution_y, w=s.render.resolution_x, h=s.render.resolution_y,
+                                   ppm=s.render.resolution_y / s.camera.data.ortho_scale, paint_res=res)
+    info.pop('catch', None)
     info['origin_px'] = proj((0, 0, 0))
     R = s.camera.matrix_world.to_3x3(); info['R'] = [list(R.col[0]), list(R.col[1]), list(R.col[2])]
     d = os.path.join(out, name); os.makedirs(d, exist_ok=True)
@@ -119,13 +174,19 @@ def manifest(path):
     mods = {}
     for n in P.MODULES:
         vs, al = P.views_for(n)
-        fam = {'H': 'hull', 'F': 'flat', 'O': 'opening', 'C': 'corner', 'G': 'floor'}[n[0]]
+        fam = {'H': 'hull', 'F': 'flat', 'O': 'opening', 'C': 'corner', 'G': 'floor', 'B': 'builtin', 'M': 'machine', 'D': 'deck'}[n[0]]
         e = dict(id=n, family=fam, frames=1, size=[1.5, 1.5 if fam == 'floor' else (P.SKIN + .03 if fam == 'hull' else P.FT), 2.4],
                  views=vs, alias=al)
         if fam in ('hull', 'flat', 'opening'):
             e['sockets'] = dict(left=[-.75, 0, 0], right=[.75, 0, 0]); e['rib'] = 'left'
         if fam == 'floor': e['cell'] = [-.75, -.75, .75, .75]
         if fam == 'corner': e['sockets'] = dict(right_wall=[0, 0, 0], left_wall=[0, 0, 0])
+        if fam == 'builtin':
+            e['frames'] = 2 if n.startswith('B_bunk') else 1; e['mount'] = 'far wall overlay on a plain module'
+        if fam in ('machine', 'deck'):
+            e['cells'] = {'M_powerplant': [2, 2], 'D_liftdeck': [2, 2], 'D_stairs': [2, 1]}.get(n, [1, 1])
+            e['origin'] = 'footprint centre'
+        if n in ('D_ladder', 'D_stairs', 'D_rail', 'D_liftdeck') or fam in ('machine', 'builtin'): e['layer'] = 'items'
         k = n.split('_')
         if 'svc' in k: e['sys'] = k[-1]; e['insert'] = 'service'
         mods[n] = e
