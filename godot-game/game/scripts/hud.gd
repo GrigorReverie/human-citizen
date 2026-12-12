@@ -103,10 +103,6 @@ func _ready() -> void:
 	add_child(_veil)
 	_card = PanelContainer.new()
 	_card.add_theme_stylebox_override("panel", ui._box(GLASS, CREAM, 1, 10))
-	_card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_card.offset_left = 12
-	_card.offset_bottom = -14
 	_card.custom_minimum_size = Vector2(340, 0)
 	_card.visible = false
 	_card_body = VBoxContainer.new()
@@ -217,6 +213,11 @@ func _process(delta: float) -> void:
 	var fl: Flight = main.flight
 	# the chair flies the ship
 	fl.seated = cap.mode == "seat"
+	if card_open:
+		# the card sits bottom left and grows upwards with what it holds
+		_card.size = Vector2(340, 0)
+		_card.position = Vector2(12, get_viewport().get_visible_rect().size.y - 14 - _card.size.y)
+	_squad.visible = not card_open
 	var st := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if main.touch.stick.length() > 0.05:
 		st = main.touch.stick

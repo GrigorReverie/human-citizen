@@ -10,6 +10,9 @@ class_name Flight
 ##    heading, THEN the cutaway shows; sitting down reverses. The real heading is kept (dial).
 ##  - on the ground it kneels 2.6 m and lowers the stern ramp; take-off raises both first.
 
+## tests of the bare ship (tests/pip_test.gd) park her standing on her gear with the ramp shut
+static var kneel_enabled := true
+
 signal took_off
 signal touched_down
 signal low_pass          # came down through 30 m
@@ -36,8 +39,8 @@ var alt := 0.0                  # metres above the ground under the gear
 var h := 0.0                    # real heading (radians, 0 = +X, counter-clockwise from above)
 var vel := Vector2.ZERO
 var phase := "parked"           # parked | prep | air
-var kneel := 1.0
-var ramp := 1.0
+var kneel := 1.0 if kneel_enabled else 0.0
+var ramp := 1.0 if kneel_enabled else 0.0
 var auto_land := false
 var seated := false             # the captain is in the chair (stick + buttons fly the ship)
 var stick := Vector2.ZERO       # screen stick (x right, y down)
@@ -127,9 +130,11 @@ func _process(delta: float) -> void:
 	match phase:
 		"parked":
 			# settle: kneel first, then the ramp comes down
-			kneel = move_toward(kneel, 1.0, dt / 3.0)
+			kneel = move_toward(kneel, 1.0 if kneel_enabled else 0.0, dt / 3.0)
 			if kneel >= 0.999:
 				ramp = move_toward(ramp, 1.0, dt / 3.5)
+			elif not kneel_enabled:
+				ramp = move_toward(ramp, 0.0, dt / 3.0)
 		"prep":
 			# ramp up first, then rise off the knees while the pods swing down and the burners light
 			ramp = move_toward(ramp, 0.0, dt / 3.0)
@@ -256,7 +261,7 @@ func _apply(dt: float, power: float, thrust: Dictionary) -> void:
 		glow[k] = 7.0 * power * float(thrust[k]) * (1.0 if ship.tilt > 0.5 else 0.45)
 	ship.set_glow(glow, 0.0)
 	if "settled" in ship:
-		ship.set("settled", phase == "parked" and kneel >= 0.999 and ship.tilt <= 0.001)
+		ship.set("settled", phase == "parked" and (kneel >= 0.999 or (not kneel_enabled and kneel <= 0.001)) and ship.tilt <= 0.001)
 	interior.update(ramp, kneel, inside, dark, g)
 	# the height buffer follows the ship; in the air it grows to hold the ship and its shadow
 	var hf: HeightField = main.hf

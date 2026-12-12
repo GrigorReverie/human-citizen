@@ -59,7 +59,7 @@ func _ready() -> void:
 	ship = Brask.new()
 	ship.name = "Brask"
 	ship.height_material = hf.material
-	ship.solid_below = 2.3 + Flight.KNEEL     # the parked ship kneels: everything down to captain height is solid
+	ship.solid_below = 2.3 + (Flight.KNEEL if Flight.kneel_enabled else 0.0)     # the parked ship kneels: everything down to captain height is solid
 	add_child(ship)
 	interior = Interior.new()
 	interior.name = "Interior"
@@ -191,10 +191,12 @@ func _apply_options() -> void:
 	if _opts.has("card") and people.by_id.has(_opts["card"]):
 		hud.open_card(people.by_id[_opts["card"]])
 		hud.card_action("talk")
-	if st != "" and not _opts.has("stand"):
-		flight.want_inside = captain.deep_inside()
-		if flight.want_inside:
-			flight.inside = 1.0
+	if not _opts.has("stand"):
+		if st != "":
+			flight.want_inside = captain.deep_inside()
+			if flight.want_inside:
+				flight.inside = 1.0
+		rig._goal = _zoom_for[view_mode]
 		_update_view(true)
 	if _opts.has("zoom"):
 		rig._goal = float(_opts["zoom"])

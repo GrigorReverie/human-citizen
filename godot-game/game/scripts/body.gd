@@ -18,9 +18,9 @@ static func make(main: Node, suit: Color, accent := Color(0, 0, 0, 0), skin := C
 	torso.position.y = 0.92
 	root.add_child(torso)
 	_part(torso, _capsule(0.2, 0.62), m_suit, Vector3(0, 0.3, 0), Vector3(1.0, 1.0, 0.72))
-	_part(torso, _capsule(0.215, 0.3), m_acc, Vector3(0, 0.47, 0), Vector3(1.04, 1.0, 0.76))      # shoulder yoke
+	_part(torso, _capsule(0.21, 0.44), m_acc, Vector3(0, 0.45, 0), Vector3(1.07, 1.0, 0.8))        # shoulder yoke
 	_part(torso, _sphere(0.115), m_skin, Vector3(0, 0.75, 0))                                      # head
-	_part(torso, _sphere(0.12), m_hair, Vector3(0, 0.78, 0.025), Vector3(1.0, 0.85, 1.0))          # hair
+	_part(torso, _sphere(0.112), m_hair, Vector3(0, 0.80, 0.045), Vector3(1.0, 0.7, 0.95))         # hair: a cap on the crown and the back
 	var legs := []
 	for sd in [-1, 1]:
 		var hip := Node3D.new()
@@ -36,6 +36,7 @@ static func make(main: Node, suit: Color, accent := Color(0, 0, 0, 0), skin := C
 		sh.position = Vector3(0.25 * sd, 0.52, 0)
 		torso.add_child(sh)
 		_part(sh, _capsule(0.065, 0.62), m_suit, Vector3(0.02 * sd, -0.28, 0), Vector3.ONE, Vector3(0, 0, 0.12 * sd))
+		_part(sh, _sphere(0.085), m_acc, Vector3(0.0, 0.0, 0))                                         # shoulder cap
 		_part(sh, _capsule(0.07, 0.16), m_acc, Vector3(0.045 * sd, -0.5, 0), Vector3.ONE, Vector3(0, 0, 0.12 * sd))   # cuff
 		_part(sh, _sphere(0.05), m_skin, Vector3(0.06 * sd, -0.6, 0))
 		arms.append(sh)
