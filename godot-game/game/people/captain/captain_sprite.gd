@@ -20,6 +20,7 @@ var move := "idle"
 var torch := false
 var indoor := false
 var sink := 0.0                 # metres of leg hidden in deep snow / mud / water
+var push := 0.7                 # metres drawn towards the camera so the ground plane never cuts him; more when he stands down in a cleared path
 var shown := true
 var ghost_on := true
 var foot_side := 0              # +1 left foot just landed, -1 right, 0 none this frame (for footprints)
@@ -174,5 +175,6 @@ func show_frame() -> void:
 	_mat.set_shader_parameter("foot", foot)
 	_mat.set_shader_parameter("indoor", 1.0 if indoor else 0.0)
 	_mat.set_shader_parameter("sink", sink)
+	_mat.set_shader_parameter("push", push)
 	_gmat.set_shader_parameter("col", tex[0])
 	_gmat.set_shader_parameter("frame", fr)

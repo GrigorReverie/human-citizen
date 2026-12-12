@@ -130,9 +130,9 @@ static func edge_off(x: float, z: float) -> float:
 	return 0.35 * sin(z * 1.7 + x * 0.3) + 0.2 * sin(z * 4.3 + 1.1) + 0.12 * sin(x * 5.1 + z * 3.7)
 
 
-## Snow depth on the snow plot: five bands front to back, ankle deep to a little above the waist,
+## Snow depth on the snow plot: five bands front to back, ankle deep to the waist (never deeper),
 ## easing into each other, and thinning out over the last 1.6 m toward the plot's edges.
-const SNOW_BANDS := [[12.0, 0.06], [6.0, 0.25], [0.0, 0.5], [-6.0, 0.8], [-12.0, 1.15]]
+const SNOW_BANDS := [[12.0, 0.06], [6.0, 0.25], [0.0, 0.5], [-6.0, 0.75], [-12.0, 1.0]]   # 1.0 m: his waist, the most
 
 
 func snow_depth(p: Vector3) -> float:

@@ -58,7 +58,7 @@ func _physics_process(delta: float) -> void:
 	if deep_snow:
 		if _plough == Vector3.INF:
 			_plough = p
-		if (p - _plough).length() >= 0.05:
+		if (p - _plough).length() >= (0.1 if sdep > 0.45 else 0.05):
 			fx.plough(_plough, p, sdep, stance)
 			_plough = p
 	else:

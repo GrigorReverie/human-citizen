@@ -355,7 +355,10 @@ func footfall(feet: FxFeet, p: Vector3, yaw: float, speed: float) -> void:
 			var sd := snow_depth(p)
 			snow_hole(p, dir, sd)
 			if sd > 0.12:
-				clods(p, dir, speed, key, clampf(0.4 + sd, 0.4, 1.5))
+				# deep: the snow heaves up off his thighs and waist, at the body, not out at the boot
+				var deep := smoothstep(0.3, 0.7, sd)
+				var at := p.lerp(Vector3(centre.x, p.y, centre.z) + dir * 0.14, deep)
+				clods(at, dir, speed, key, clampf(0.4 + sd, 0.4, 1.5), deep)
 		elif feel.x > 0.1:
 			marks.add(sim, FxMarks.DEEP, p, yaw, Vector2(0.4, 0.62), s["col"].darkened(0.38), 1.0, feel.x * 0.75,
 				FxSurfaces.index(key), 1.0 + 2.0 * damp, indoor, 0.0)
@@ -432,6 +435,8 @@ func snow_hole(p: Vector3, dir: Vector3, d: float) -> void:
 
 ## The legs (deeper: the whole body) plough a path through snow between a and b, and push a bow of
 ## snow ahead that is left beside the path as a berm.
+var _plough_end := Vector2.INF
+
 func plough(a: Vector3, b: Vector3, d: float, stance: int) -> void:
 	var k := snow_clear(d)
 	if k < 0.02:
@@ -440,14 +445,20 @@ func plough(a: Vector3, b: Vector3, d: float, stance: int) -> void:
 	var depth: float = d * k * [1.0, 1.0, 0.8][stance]
 	var a2 := Vector2(a.x, a.z)
 	var b2 := Vector2(b.x, b.z)
-	deform.carve(a2, b2, r, r, depth, depth, r, is_snow)
+	# deep: the walls lean back (the body shoves the snow aside and it slumps), so the path reads as a
+	# path and his legs show in it; the front stays right at his body
+	var slope := lerpf(2.4, 1.3, smoothstep(0.2, 0.7, d))
+	var cont := a2.distance_to(_plough_end) < 0.001
+	_plough_end = b2
+	deform.carve(a2, b2, r, r, depth, depth, r, is_snow, 0.16, slope, not cont)
 	if d > 0.2:
-		deform.berm(a2, b2, r * 1.45, r * 2.9, clampf(0.09 * d, 0.0, 0.14), is_snow)
+		var r_in := r + maxf(r * 0.6, depth / slope) * 0.9
+		deform.berm(a2, b2, r_in, r_in + r * 1.6 + 0.2, clampf(0.09 * d, 0.0, 0.14), is_snow)
 
 
 ## Lumps thrown out of deep ground: snow kicked forward and to the sides as the leg ploughs through,
 ## mud flung off the back of the boot as it pulls free. They land and lie a moment.
-func clods(p: Vector3, dir: Vector3, speed: float, key: StringName, scale := 1.0) -> void:
+func clods(p: Vector3, dir: Vector3, speed: float, key: StringName, scale := 1.0, deep := 0.0) -> void:
 	var s := FxSurfaces.get_s(key)
 	var c: Color = s["col"]
 	var snowy := key == &"snow"
@@ -457,7 +468,8 @@ func clods(p: Vector3, dir: Vector3, speed: float, key: StringName, scale := 1.0
 		var right := Vector3(-dir.z, 0, dir.x)
 		var v: Vector3
 		if snowy:
-			v = dir * _rng.randf_range(0.4, 1.3) + right * side * 0.9 + Vector3(0, _rng.randf_range(0.9, 2.0), 0)
+			v = dir * _rng.randf_range(0.4, 1.3) * (1.0 - 0.7 * deep) + right * side * (0.9 + 0.5 * deep) \
+				+ Vector3(0, _rng.randf_range(0.9, 2.0) * (1.0 - 0.35 * deep), 0)
 		else:
 			v = -dir * _rng.randf_range(0.5, 1.6) + right * side * 0.5 + Vector3(0, _rng.randf_range(1.2, 2.4), 0)
 		var cc := c.lightened(_rng.randf_range(0.0, 0.12)) if snowy else c.darkened(_rng.randf_range(0.2, 0.45))
