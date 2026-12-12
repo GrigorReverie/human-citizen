@@ -129,6 +129,8 @@ func _physics_process(delta: float) -> void:
 	var move := Vector3(dir2.x, 0, dir2.y).rotated(Vector3.UP, yaw)
 	if move.length() > 1.0:
 		move = move.normalized()
+	if stance != 0:
+		running = false
 	var target: float = (RUN if running else WALK) * amount * STANCE_SPEED[stance]
 	_speed = move_toward(_speed, target, 12.0 * delta)
 	var flat := move.normalized() * _speed if amount > 0.01 else Vector3.ZERO
