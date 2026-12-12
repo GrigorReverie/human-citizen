@@ -90,6 +90,7 @@ func _ready() -> void:
 		captain.global_position.y = place.height_at(captain.global_position.x, captain.global_position.z) + 0.05
 	if _opts.has("wx"):
 		weather.snap(_opts["wx"])
+	set_grade(int(_opts.get("grade", "2")))
 	if _opts.has("wxfront"):
 		weather.front = Vector2(rig._focus.x, rig._focus.z).dot(weather.wind_dir) + float(_opts["wxfront"])
 	if _opts.has("devil"):          # stills: put a dust devil at x,z
@@ -109,6 +110,23 @@ func _ready() -> void:
 		ui.show_panel(true)
 	rig.snap()
 	_hf_follow()
+
+
+## colour grade (look test): 0 = as before (distance fog from the 400 m camera greys everything ~30%),
+## 1 = no camera fog, 2 = no camera fog + more vibrance and contrast
+var grade := 2
+func set_grade(g: int) -> void:
+	grade = g
+	var env: Environment = get_node("WorldEnvironment").environment if has_node("WorldEnvironment") else null
+	if env == null:
+		for c in get_children():
+			if c is WorldEnvironment:
+				env = c.environment
+	env.fog_enabled = g == 0
+	env.adjustment_enabled = g >= 2
+	env.adjustment_saturation = 1.28
+	env.adjustment_contrast = 1.08
+	env.adjustment_brightness = 1.02
 
 
 func _add_watcher(title: String, beat: Array) -> void:

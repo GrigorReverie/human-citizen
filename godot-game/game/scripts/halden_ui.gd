@@ -70,6 +70,15 @@ func _tab_weather() -> void:
 		wx.set_live(not wx.live)
 		_rebuild())
 	_row([lv])
+	_head("Colour")
+	var rc := []
+	for g in 3:
+		var b := _button(["BEFORE (GREY)", "NO HAZE", "NO HAZE + VIVID"][g], false, main.grade == g)
+		b.pressed.connect(func():
+			main.set_grade(g)
+			_rebuild())
+		rc.append(b)
+	_row(rc)
 	_head("Wind comes from")
 	var r2 := []
 	# screen directions: the camera looks towards (+x, -z)
