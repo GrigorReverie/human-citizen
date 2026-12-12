@@ -7,6 +7,7 @@ config_version=5
 config/name="Human Citizen"
 config/description="The round 14 Brask on the Halden Flats pad: zone damage, panels, liveries, tilting engines, height-map shadows."
 run/main_scene="res://main.tscn"
+run/main_scene.halden="res://halden.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -84,6 +85,70 @@ cap2={
 "value": Vector4(0, 0, 0, 0)
 }
 cap3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cap4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cap5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cap6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cap7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+hf_z={
+"type": "vec4",
+"value": Vector4(-1, 39, 80, 0)
+}
+indoor_min={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+indoor_max={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wind_vec={
+"type": "vec4",
+"value": Vector4(0.9, 0.44, 0.1, 0)
+}
+wx_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wx_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wx_front={
+"type": "vec4",
+"value": Vector4(0.9, 0.44, 0, 0)
+}
+wx_focus={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+mov0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+mov1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+mov2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+mov3={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
