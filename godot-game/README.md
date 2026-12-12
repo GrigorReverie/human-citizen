@@ -65,3 +65,17 @@ web/             the browser build
 ```
 godot --headless --path godot-game/game --export-release "Web" ../web/index.html
 ```
+
+## Round 15 (Grigor's look, 2026-12-11)
+
+- **Removed armour lies on the pad.** Service panels no longer hang open on hinges: the wing access panel, the engine
+  armour cheek and the cowl door are unbolted and laid flat on the pad, outer face up (`brask-r10/art.py`
+  `MAINT_GROUND`, `ground_lay()`). The side-bay door stays a hinged door. Panels open only when landed; lift-off bolts
+  them back on.
+- **Ground groups.** `export.py` puts loose parts on the pad (debris, removed plates) in `<group>_ground` groups in the
+  ship frame; the JSON lists them in `zones[z].ground[level]` and `panels[p].ground`. The game keeps them in the world
+  (they stay on the pad when the ship lifts off) and shows damage debris only once the ship has landed, falling off it.
+- **Broken wings sag only when landed with the engines off** (`Brask.settled`): in the air the pod's own thrust holds
+  the broken wing level.
+- **Sparks** burst now and then from torn wiring at heavy and wrecked zones (two spots per zone at most, eight in all).
+
