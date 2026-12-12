@@ -29,6 +29,13 @@ One loop on the Halden Flats pad, greybox where the art is missing:
    "With me" puts a face in the squad bar: they follow in single file on the captain's own path, down the ramp too.
    Tap a face, then a spot, to send them there. Take-off is refused while crew are still on the pad; they are called aboard.
 
+Phone layout (tests/ui_test.gd checks 8 states at 4 phone sizes for overlaps: run tests/ui_test_all.sh):
+top left = one read-out line while flying, then one hint or message line, then what people say; top right = TEST and
+the FLYING dial; left thumb = the stick wherever the thumb lands; right thumb = one round context button (amber) with
+up to two small round buttons beside it and the UP / DOWN rocker above it while flying; squad faces in a column on
+the left edge (upright) or a row bottom centre (sideways); the talk card is a bottom sheet and the thumb buttons step
+aside while it is up. On a phone one interface unit is one screen point.
+
 Keys on a computer: E sit / stand, T talk, F take off, L land, Space / C up / down, Esc closes a card.
 
 Slice link options: `?start=hold|deck|seat|air` (`&alt=60&hdg=200&x=-120&z=90`), `&stand=1`, `&squad=rook,kaia`,

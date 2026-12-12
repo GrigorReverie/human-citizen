@@ -45,6 +45,7 @@ var hud: CanvasLayer
 var nav: PadNav
 var phone := false
 var view_mode := "foot"         # foot | inside | fly
+var ui_dpr := 0.0          # tests set it; 0 = ask the browser
 var _zoom_for := {"foot": 26.0, "inside": 24.0, "fly": 120.0}
 var _sun_dir := Vector3(-0.4, 0.75, 0.5)
 
@@ -496,25 +497,26 @@ func _build_camera() -> void:
 
 func _fit_resolution() -> void:
 	# phones: draw the 3D at about 1.3 million pixels, the UI stays sharp
-	var px := Vector2(DisplayServer.window_get_size())
+	var px := Vector2(get_window().size)
 	var scale := clampf(sqrt(1.3e6 / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
 	get_viewport().scaling_3d_scale = scale
 	var w: float = maxf(1.0, roundf(px.y * scale / 720.0))
 	outline.material_override.set_shader_parameter("width", w)
-	# interface size: on a phone (upright or sideways) one unit is about 1.15 screen points, so buttons are thumb sized.
-	# The plain stretch alone made an upright phone show everything at half size.
-	var dpr := 1.0
-	if OS.has_feature("web"):
-		dpr = maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
-	if _opts.has("dpr"):
-		dpr = float(_opts["dpr"])
+	# interface units: on a phone (short side under 600 points, upright or sideways) one UI unit = one screen point,
+	# so the HUD is laid out in real thumb sizes (hud.gd); on bigger screens the 800 x 450 design stretches as before
+	var dpr := ui_dpr
+	if dpr <= 0.0:
+		dpr = 1.0
+		if OS.has_feature("web"):
+			dpr = maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
+		if _opts.has("dpr"):
+			dpr = float(_opts["dpr"])
 	var s0 := minf(px.x / 800.0, px.y / 450.0)
-	var short := minf(px.x, px.y) / dpr
 	var want := s0
-	if short < 600.0:
-		want = maxf(s0, dpr * clampf(short / 340.0, 1.0, 1.15))
+	if minf(px.x, px.y) / dpr < 600.0:
+		want = dpr
 	var k := want / maxf(s0, 0.001)
-	if absf(get_window().content_scale_factor - k) > 0.01:
+	if absf(get_window().content_scale_factor - k) > 0.001:
 		get_window().content_scale_factor = k
 
 
