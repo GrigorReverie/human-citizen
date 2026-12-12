@@ -36,6 +36,16 @@ var _vents := []                # [room, CPUParticles3D]
 var _opts := {}
 var _breach_key := ""
 var _time := 0.0
+# --- the playable slice: flight, interior, people, play HUD
+var flight: Flight
+var interior: Interior
+var people: People
+var hud: CanvasLayer
+var nav: PadNav
+var phone := false
+var view_mode := "foot"         # foot | inside | fly
+var _zoom_for := {"foot": 26.0, "inside": 24.0, "fly": 120.0}
+var _sun_dir := Vector3(-0.4, 0.75, 0.5)
 
 
 func _ready() -> void:
@@ -48,12 +58,36 @@ func _ready() -> void:
 	ship = Brask.new()
 	ship.name = "Brask"
 	ship.height_material = hf.material
+	ship.solid_below = 2.3 + Flight.KNEEL     # the parked ship kneels: everything down to captain height is solid
 	add_child(ship)
+	interior = Interior.new()
+	interior.name = "Interior"
+	interior.main = self
+	interior.ship = ship
+	ship.add_child(interior)
 	ship.changed.connect(_on_ship_changed)
 	_build_ground()
 	_build_props()
 	_build_captain()
 	_build_camera()
+	nav = PadNav.new()
+	nav.main = self
+	# solid props on the apron (people walk round them): office, crate stack, lamp posts
+	nav.block_rect(Rect2(39.5, -43.0, 9.0, 6.0))
+	nav.block_rect(Rect2(-41.0, -19.0, 5.0, 3.6))
+	for i in 8:
+		var a := TAU * (i + 0.5) / 8.0
+		nav.block_rect(Rect2(cos(a) * 37.5 - 0.4, sin(a) * 37.5 - 0.4, 0.8, 0.8))
+	flight = Flight.new()
+	flight.name = "Flight"
+	flight.main = self
+	flight.ship = ship
+	flight.interior = interior
+	add_child(flight)
+	people = People.new()
+	people.name = "People"
+	people.main = self
+	add_child(people)
 	_fx_root = Node3D.new()
 	add_child(_fx_root)
 	vent = DamageModel.Vent.new(ship.model)
@@ -64,6 +98,10 @@ func _ready() -> void:
 	ui = UI.new()
 	ui.main = self
 	add_child(ui)
+	hud = HUD.new()
+	hud.main = self
+	add_child(hud)
+	phone = OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
 	set_sun_preset(sun_preset)
 	if OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile"):
 		hf.set_steps(24)
@@ -118,11 +156,47 @@ func _apply_options() -> void:
 		set_sun_preset(int(_opts["sun"]))
 	if _opts.has("shadows"):
 		hf.set_mode(_opts["shadows"])
-	if _opts.has("zoom"):
-		rig._goal = float(_opts["zoom"])
 	if _opts.has("at"):
 		var xz: PackedStringArray = _opts["at"].split(",")
 		captain.global_position = Vector3(float(xz[0]), 0.05, float(xz[1]))
+	if _opts.has("dbg") and _opts["dbg"] == "walk":
+		interior.show_debug()
+	# slice starts: start=hold | deck | seat | air (alt=NN hdg=NN in degrees, x=, z=)
+	var st: String = _opts.get("start", "")
+	if st == "hold":
+		captain.place_ship(Interior.spot("hold_mid"))
+	elif st == "deck":
+		captain.place_ship(Interior.spot("chair_side"))
+	elif st == "seat" or st == "air":
+		captain.sit()
+		if st == "air":
+			flight.phase = "air"
+			flight.kneel = 0.0
+			flight.ramp = 0.0
+			flight.alt = float(_opts.get("alt", "80"))
+			flight.h = deg_to_rad(float(_opts.get("hdg", "140")))
+			flight.pos = Vector2(float(_opts.get("x", "-120")), float(_opts.get("z", "90")))
+			flight._was_low = flight.alt < Flight.ALIGN_ALT
+			ship.tilt_goal = 1.0 if flight._was_low else 0.0
+			ship.tilt = ship.tilt_goal
+			flight.frame = flight.step_of(flight.h)
+			people.all_aboard()
+	if _opts.has("stand"):
+		captain.stand()
+	if _opts.has("squad"):
+		for id in _opts["squad"].split(","):
+			if people.by_id.has(id):
+				people.join_squad(people.by_id[id])
+	if _opts.has("card") and people.by_id.has(_opts["card"]):
+		hud.open_card(people.by_id[_opts["card"]])
+		hud.card_action("talk")
+	if st != "" and not _opts.has("stand"):
+		flight.want_inside = captain.deep_inside()
+		if flight.want_inside:
+			flight.inside = 1.0
+		_update_view(true)
+	if _opts.has("zoom"):
+		rig._goal = float(_opts["zoom"])
 	if _opts.has("hover"):
 		hover_button()
 	if _opts.has("tab"):
@@ -260,6 +334,7 @@ func _set_sun(el: float, theta: float) -> void:
 	var h := (-right * cos(th) + back * sin(th)).normalized()
 	var e := deg_to_rad(_sun_el)
 	var d := (h * cos(e) + Vector3.UP * sin(e)).normalized()
+	_sun_dir = d
 	RenderingServer.global_shader_parameter_set("sun_dir", d)
 	# lower sun: warmer and a little dimmer, cooler fill
 	var low := 1.0 - smoothstep(15.0, 55.0, _sun_el)
@@ -320,9 +395,7 @@ func _build_props() -> void:
 	for i in spots.size():
 		_box(spots[i], Vector3(1.25, 1.25, 1.25), crate if i % 2 == 0 else crate2, true)
 	_box(Vector3(-40, 1.25, -18), Vector3(1.25, 1.25, 1.25), crate2, true)
-	# two dock hands (1.8 m) for scale
-	_person(Vector3(-33, 0, 4.0), Color("3d4146"), 0.6)
-	_person(Vector3(-6, 0, 16.5), Color("5b5a4a"), -2.2)
+	# the dock hands are real people now (people.gd)
 	# scattered rocks on the plain
 	var rock := toon(Color("8a7660"))
 	var rng := RandomNumberGenerator.new()
@@ -381,7 +454,7 @@ func _cyl(base: Vector3, radius: float, height: float, mat: Material) -> void:
 
 
 func _person(pos: Vector3, col: Color, yaw: float) -> void:
-	var p := Captain.make_body(self, col)
+	var p := Body.make(self, col)
 	p.position = pos
 	p.rotation.y = yaw
 	add_child(p)
@@ -394,8 +467,7 @@ func _build_captain() -> void:
 	captain.name = "Captain"
 	captain.main = self
 	add_child(captain)
-	captain.global_position = Vector3(-20.0, 0.05, 16.0)
-	captain.rotation.y = -PI * 0.25
+	captain.global_position = Vector3(-37.0, 0.05, 6.0)
 
 
 func _build_camera() -> void:
@@ -433,19 +505,74 @@ func _process(delta: float) -> void:
 	_time += delta
 	if sun_sweep:
 		_set_sun(34.0, _sun_theta + delta * 9.0)
-	# people are capsules in the shadow light, not part of the height buffer
-	RenderingServer.global_shader_parameter_set("cap0", Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, 0.22))
-	for i in mini(hands.size(), 2):
-		var p := hands[i].global_position
-		RenderingServer.global_shader_parameter_set("cap%d" % (i + 1), Vector4(p.x, p.y, p.z, 0.22))
-	_hover_step(delta)
+	flight.want_inside = captain.deep_inside()
+	_update_view(false)
+	# people are capsules in the shadow light, not part of the height buffer: the captain + the 7 nearest
+	var caps: Array = people.shadow_capsules(rig._focus)
+	var c0 := Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, 0.22)
+	if captain.aboard() and (captain.lp.x > -22.0 or flight.inside > 0.0):
+		c0.w = 0.0
+	RenderingServer.global_shader_parameter_set("cap0", c0)
+	for i in 7:
+		RenderingServer.global_shader_parameter_set("cap%d" % (i + 1), caps[i] if i < caps.size() else Vector4.ZERO)
 	if ship.moving or hover_state != "parked":
 		hf.mark_dirty()
 	_fx_step(delta)
 
 
+# ------------------------------------------------------------------ the slice: helpers
+func ground_height(_x: float, _z: float) -> float:
+	return 0.0
+
+
+func sun_vector() -> Vector3:
+	return _sun_dir
+
+
+func blocks_walk() -> bool:
+	return ui.blocks_walk() or (hud != null and hud.blocks_walk())
+
+
+func close_panels() -> void:
+	for p in ship.open_panels.keys():
+		ship.set_panel(p, false)
+
+
+## which thing the camera follows and how far out: on foot, inside the ship, flying from the chair
+func _update_view(now: bool) -> void:
+	var m := "foot"
+	if captain.mode == "seat":
+		m = "fly"
+	elif captain.aboard() and (captain.lp.x > -22.0):
+		m = "inside"
+	if m == view_mode and not now:
+		return
+	_zoom_for[view_mode] = rig._goal
+	view_mode = m
+	rig._goal = _zoom_for[m]
+	if m == "fly":
+		rig.target = ship
+		rig.focus_offset = Vector3(0, 7.0, 0)
+	else:
+		rig.target = captain
+		rig.focus_offset = Vector3(0, 1.0, 0)
+	if now:
+		rig.snap()
+
+
+## a tap in the world (not on a button): a person, or a spot for the selected crew
+func world_tap(screen: Vector2) -> void:
+	if ui.hit_mode or ui.open:
+		return
+	hud.world_tap(screen)
+
+
 # ------------------------------------------------------------------ hover test
 func hover_button() -> void:
+	if flight:
+		# the slice flies from the captain's chair; the old hover test would fight the flight model
+		ui.toast("Fly her from the captain's chair: board by the stern ramp, sit, TAKE OFF.")
+		return
 	if hover_state == "parked":
 		var f := ship.model.flight(ship.state(), env_key)
 		if f["tw"] < 0.0:

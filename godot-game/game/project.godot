@@ -87,3 +87,31 @@ cap3={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+cap4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cap5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cap6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cap7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+hf_z={
+"type": "vec4",
+"value": Vector4(-1, 39, 80, 0)
+}
+indoor_min={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+indoor_max={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

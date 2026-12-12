@@ -5,7 +5,7 @@ extends Node3D
 
 const PITCH_DEG := 35.0
 const YAW_DEG := -45.0          # corner view: from behind the stern, right side of the ship
-const ZOOM_MIN := 14.0          # metres of screen height
+const ZOOM_MIN := 9.0          # metres of screen height
 const ZOOM_MAX := 170.0
 
 var target: Node3D

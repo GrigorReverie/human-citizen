@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 
 uniform float out_srgb = 0.0;
+global uniform vec4 hf_z;
 varying float h;
 
 void vertex() {
@@ -16,7 +17,7 @@ vec3 to_lin(vec3 c) {
 }
 
 void fragment() {
-	float v = clamp((h - (-1.0)) / 40.0, 0.0, 1.0) * 65535.0;
+	float v = clamp((h - hf_z.x) / (hf_z.y - hf_z.x), 0.0, 1.0) * 65535.0;
 	v = max(v, 1.0);
 	float hi = floor(v / 256.0);
 	float lo = v - hi * 256.0;
