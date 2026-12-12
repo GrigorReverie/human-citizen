@@ -310,7 +310,7 @@ func _build_environment() -> void:
 	env.background_color = Color("d2c2a8")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.fog_enabled = true
+	env.fog_enabled = false       # distance fog greyed everything about 30% (orthographic camera sits 400 m out)
 	env.fog_light_color = Color("d8c6a8")
 	env.fog_density = 0.0009
 	env.fog_sky_affect = 0.0
