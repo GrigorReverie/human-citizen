@@ -501,6 +501,21 @@ func _fit_resolution() -> void:
 	get_viewport().scaling_3d_scale = scale
 	var w: float = maxf(1.0, roundf(px.y * scale / 720.0))
 	outline.material_override.set_shader_parameter("width", w)
+	# interface size: on a phone (upright or sideways) one unit is about 1.15 screen points, so buttons are thumb sized.
+	# The plain stretch alone made an upright phone show everything at half size.
+	var dpr := 1.0
+	if OS.has_feature("web"):
+		dpr = maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
+	if _opts.has("dpr"):
+		dpr = float(_opts["dpr"])
+	var s0 := minf(px.x / 800.0, px.y / 450.0)
+	var short := minf(px.x, px.y) / dpr
+	var want := s0
+	if short < 600.0:
+		want = maxf(s0, dpr * clampf(short / 340.0, 1.0, 1.15))
+	var k := want / maxf(s0, 0.001)
+	if absf(get_window().content_scale_factor - k) > 0.01:
+		get_window().content_scale_factor = k
 
 
 # ------------------------------------------------------------------ per frame

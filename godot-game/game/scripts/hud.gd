@@ -17,7 +17,7 @@ var main: Node3D
 var ui: CanvasLayer
 var _actions: VBoxContainer
 var _act_key := ""
-var _chips: HBoxContainer
+var _chips: HFlowContainer
 var _chip_lbl := {}
 var _msg: Label
 var _dial: Control
@@ -37,9 +37,10 @@ var card_open := false
 func _ready() -> void:
 	layer = 2
 	ui = main.ui
-	_chips = HBoxContainer.new()
+	_chips = HFlowContainer.new()
 	_chips.position = Vector2(10, 10)
-	_chips.add_theme_constant_override("separation", 6)
+	_chips.add_theme_constant_override("h_separation", 6)
+	_chips.add_theme_constant_override("v_separation", 5)
 	_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_chips)
 	for k in ["HEIGHT", "HEADING", "SPEED", "LAND HDG"]:
@@ -119,6 +120,11 @@ func blocks_walk() -> bool:
 
 func _layout() -> void:
 	var vs := get_viewport().get_visible_rect().size
+	# narrow (upright phone): chips wrap beside the TEST button, the status line sits under them, captions and card fit the width
+	_chips.size = Vector2(vs.x - 124, 0)
+	_msg.size = Vector2(minf(470, vs.x - 24), 40)
+	_cap_lbl.custom_minimum_size = Vector2(minf(420, vs.x - 44), 0)
+	_card.custom_minimum_size = Vector2(minf(340, vs.x - 24), 0)
 	_cap_panel.reset_size()
 	_cap_panel.position = Vector2((vs.x - _cap_panel.size.x) * 0.5, vs.y - 118 - _cap_panel.size.y * 0.5)
 	_squad.reset_size()
@@ -215,7 +221,7 @@ func _process(delta: float) -> void:
 	fl.seated = cap.mode == "seat"
 	if card_open:
 		# the card sits bottom left and grows upwards with what it holds
-		_card.size = Vector2(340, 0)
+		_card.size = Vector2(_card.custom_minimum_size.x, 0)
 		_card.position = Vector2(12, get_viewport().get_visible_rect().size.y - 14 - _card.size.y)
 	_squad.visible = not card_open
 	var st := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -234,6 +240,7 @@ func _process(delta: float) -> void:
 	# flight read-outs
 	var flying := fl.seated or fl.phase != "parked"
 	_chips.visible = flying
+	_msg.position = Vector2(12, (_chips.position.y + _chips.size.y + 6.0) if flying else 12.0)
 	_msg.visible = flying
 	if flying:
 		_chip_lbl["HEIGHT"].text = "HEIGHT  %d m" % roundi(fl.alt)
