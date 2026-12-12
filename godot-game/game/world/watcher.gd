@@ -23,7 +23,7 @@ var _last := Vector3.ZERO
 
 
 func _ready() -> void:
-	_body = Captain.make_body(main, Color("5b5a4a"))
+	_body = Body.make(main, Color("5b5a4a"))
 	add_child(_body)
 	if beat.size() > 0:
 		global_position = beat[0]

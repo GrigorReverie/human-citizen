@@ -59,6 +59,8 @@ func _ready() -> void:
 	ui = HaldenUI.new()
 	ui.main = self
 	add_child(ui)
+	if hud:
+		hud.ui = ui          # the slice's HUD lays the TEST button out: point it at the Halden panel
 	weather = Weather.new()
 	weather.name = "Weather"
 	weather.main = self

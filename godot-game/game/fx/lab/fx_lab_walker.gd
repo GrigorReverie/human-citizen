@@ -27,6 +27,7 @@ var spine: Node3D
 var legs: Array[Node3D] = []
 var knees: Array[Node3D] = []
 var arms: Array[Node3D] = []
+var sprite: CaptainSprite        # the remodelled captain (8-direction sprites); the greybox figure only shows for the crawl
 
 
 func _ready() -> void:
@@ -211,6 +212,17 @@ func _animate(delta: float, spd: float) -> void:
 		# mud: the trailing boot stays stuck a moment longer, the body tugs forward against it
 		if suck > 0.01:
 			lean -= 0.08 * suck * _mv * maxf(0.0, sin(2.0 * _phase - 0.9))
+	# the captain's sprites: stand, walk, run, kneel, crouch-walk; legs hidden as deep as he has sunk
+	if sprite == null:
+		sprite = CaptainSprite.new()
+		sprite.ghost_on = false
+		add_child(sprite)
+	sprite.camera = rig.camera if rig else null
+	sprite.facing = Vector2(-sin(rotation.y), -cos(rotation.y))
+	sprite.shown = _k2 < 0.5
+	sprite.sink = _sink + (minf(fx.depth_at(global_position), 0.9) if fx else 0.0)
+	sprite.drive(delta, spd * (1.0 + 0.5 * deep), mini(stance, 1))
+	hips.visible = not sprite.shown
 	hips.position.y = hip_y + heave
 	hips.rotation.z = sway
 	spine.rotation.x = lean
