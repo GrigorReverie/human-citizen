@@ -1,0 +1,1035 @@
+{
+ "maker": "Brask Heavy Works",
+ "grid": {
+  "frame": 1.5,
+  "deck": 3.0,
+  "clear": 2.4,
+  "cut": 0.95
+ },
+ "camera": {
+  "el": 35,
+  "az": -45,
+  "ortho": 4.0,
+  "target": [
+   0,
+   0,
+   1.15
+  ],
+  "aspect": [
+   1000,
+   1280
+  ]
+ },
+ "views": {
+  "FR": "far-right wall, room face toward camera, runs along +x",
+  "FL": "far-left wall, runs along -y (module +x -> world +y)",
+  "FRc": "FR cut at knee height",
+  "FLc": "FL cut",
+  "NRc": "near wall seen from behind (room face away), cut",
+  "NLc": "near-left, cut",
+  "TOP": "floor cell"
+ },
+ "turns": {
+  "FR": 0,
+  "FL": 90,
+  "FRc": 0,
+  "FLc": 90,
+  "NRc": 180,
+  "NLc": -90,
+  "TOP": 0
+ },
+ "modules": {
+  "H_plain": {
+   "id": "H_plain",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL",
+    "NRc",
+    "NLc"
+   ],
+   "alias": {},
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "H_porthole": {
+   "id": "H_porthole",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "NRc": "H_plain__NRc",
+    "NLc": "H_plain__NLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "H_vent": {
+   "id": "H_vent",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "NRc": "H_plain__NRc",
+    "NLc": "H_plain__NLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "H_locker": {
+   "id": "H_locker",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "NRc": "H_plain__NRc",
+    "NLc": "H_plain__NLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "H_screen": {
+   "id": "H_screen",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "NRc": "H_plain__NRc",
+    "NLc": "H_plain__NLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "H_svc_PWR": {
+   "id": "H_svc_PWR",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "NRc": "H_plain__NRc",
+    "NLc": "H_plain__NLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "PWR",
+   "insert": "service"
+  },
+  "H_svc_CLN": {
+   "id": "H_svc_CLN",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "NRc": "H_plain__NRc",
+    "NLc": "H_plain__NLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "CLN",
+   "insert": "service"
+  },
+  "H_svc_FUE": {
+   "id": "H_svc_FUE",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "NRc": "H_plain__NRc",
+    "NLc": "H_plain__NLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "FUE",
+   "insert": "service"
+  },
+  "H_svc_HYD": {
+   "id": "H_svc_HYD",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "NRc": "H_plain__NRc",
+    "NLc": "H_plain__NLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "HYD",
+   "insert": "service"
+  },
+  "H_svc_AIR": {
+   "id": "H_svc_AIR",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "NRc": "H_plain__NRc",
+    "NLc": "H_plain__NLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "AIR",
+   "insert": "service"
+  },
+  "H_svc_DAT": {
+   "id": "H_svc_DAT",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "NRc": "H_plain__NRc",
+    "NLc": "H_plain__NLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "DAT",
+   "insert": "service"
+  },
+  "H_svc_WTR": {
+   "id": "H_svc_WTR",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "NRc": "H_plain__NRc",
+    "NLc": "H_plain__NLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "WTR",
+   "insert": "service"
+  },
+  "F_plain": {
+   "id": "F_plain",
+   "family": "flat",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL",
+    "FRc",
+    "FLc"
+   ],
+   "alias": {},
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "F_vent": {
+   "id": "F_vent",
+   "family": "flat",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL",
+    "FRc",
+    "FLc"
+   ],
+   "alias": {},
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "F_screen": {
+   "id": "F_screen",
+   "family": "flat",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "FRc": "F_plain__FRc",
+    "FLc": "F_plain__FLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "F_svc_PWR": {
+   "id": "F_svc_PWR",
+   "family": "flat",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "FRc": "F_plain__FRc",
+    "FLc": "F_plain__FLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "PWR",
+   "insert": "service"
+  },
+  "F_svc_CLN": {
+   "id": "F_svc_CLN",
+   "family": "flat",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "FRc": "F_plain__FRc",
+    "FLc": "F_plain__FLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "CLN",
+   "insert": "service"
+  },
+  "F_svc_FUE": {
+   "id": "F_svc_FUE",
+   "family": "flat",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "FRc": "F_plain__FRc",
+    "FLc": "F_plain__FLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "FUE",
+   "insert": "service"
+  },
+  "F_svc_HYD": {
+   "id": "F_svc_HYD",
+   "family": "flat",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "FRc": "F_plain__FRc",
+    "FLc": "F_plain__FLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "HYD",
+   "insert": "service"
+  },
+  "F_svc_AIR": {
+   "id": "F_svc_AIR",
+   "family": "flat",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "FRc": "F_plain__FRc",
+    "FLc": "F_plain__FLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "AIR",
+   "insert": "service"
+  },
+  "F_svc_DAT": {
+   "id": "F_svc_DAT",
+   "family": "flat",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "FRc": "F_plain__FRc",
+    "FLc": "F_plain__FLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "DAT",
+   "insert": "service"
+  },
+  "F_svc_WTR": {
+   "id": "F_svc_WTR",
+   "family": "flat",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {
+    "FRc": "F_plain__FRc",
+    "FLc": "F_plain__FLc"
+   },
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left",
+   "sys": "WTR",
+   "insert": "service"
+  },
+  "H_rib": {
+   "id": "H_rib",
+   "family": "hull",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.37,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL"
+   ],
+   "alias": {},
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "F_post": {
+   "id": "F_post",
+   "family": "flat",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL",
+    "FRc",
+    "FLc"
+   ],
+   "alias": {},
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "O_cabin": {
+   "id": "O_cabin",
+   "family": "opening",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL",
+    "FRc",
+    "FLc"
+   ],
+   "alias": {},
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "O_pdoor": {
+   "id": "O_pdoor",
+   "family": "opening",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL",
+    "FRc",
+    "FLc"
+   ],
+   "alias": {},
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "O_pdoor_open": {
+   "id": "O_pdoor_open",
+   "family": "opening",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL",
+    "FRc",
+    "FLc"
+   ],
+   "alias": {},
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "O_hatch": {
+   "id": "O_hatch",
+   "family": "opening",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FL",
+    "FRc",
+    "FLc"
+   ],
+   "alias": {},
+   "sockets": {
+    "left": [
+     -0.75,
+     0,
+     0
+    ],
+    "right": [
+     0.75,
+     0,
+     0
+    ]
+   },
+   "rib": "left"
+  },
+  "C_corner": {
+   "id": "C_corner",
+   "family": "corner",
+   "frames": 1,
+   "size": [
+    1.5,
+    0.1,
+    2.4
+   ],
+   "views": [
+    "FR",
+    "FRc"
+   ],
+   "alias": {},
+   "sockets": {
+    "right_wall": [
+     0,
+     0,
+     0
+    ],
+    "left_wall": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "G_plate": {
+   "id": "G_plate",
+   "family": "floor",
+   "frames": 1,
+   "size": [
+    1.5,
+    1.5,
+    2.4
+   ],
+   "views": [
+    "TOP"
+   ],
+   "alias": {},
+   "cell": [
+    -0.75,
+    -0.75,
+    0.75,
+    0.75
+   ]
+  },
+  "G_grate": {
+   "id": "G_grate",
+   "family": "floor",
+   "frames": 1,
+   "size": [
+    1.5,
+    1.5,
+    2.4
+   ],
+   "views": [
+    "TOP"
+   ],
+   "alias": {},
+   "cell": [
+    -0.75,
+    -0.75,
+    0.75,
+    0.75
+   ]
+  },
+  "G_liftout": {
+   "id": "G_liftout",
+   "family": "floor",
+   "frames": 1,
+   "size": [
+    1.5,
+    1.5,
+    2.4
+   ],
+   "views": [
+    "TOP"
+   ],
+   "alias": {},
+   "cell": [
+    -0.75,
+    -0.75,
+    0.75,
+    0.75
+   ]
+  },
+  "G_hatch": {
+   "id": "G_hatch",
+   "family": "floor",
+   "frames": 1,
+   "size": [
+    1.5,
+    1.5,
+    2.4
+   ],
+   "views": [
+    "TOP"
+   ],
+   "alias": {},
+   "cell": [
+    -0.75,
+    -0.75,
+    0.75,
+    0.75
+   ]
+  }
+ }
+}
