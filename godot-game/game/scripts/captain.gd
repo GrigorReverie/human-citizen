@@ -102,6 +102,8 @@ func _physics_process(delta: float) -> void:
 	if stance != 0:
 		running = false
 	var target: float = (RUN if running else WALK) * amount * STANCE_SPEED[stance]
+	if sprite:
+		target = minf(target, sprite.top_speed(RUN if running else WALK, stance) * amount)   # deep ground, limp, fainted ...
 	_speed = move_toward(_speed, target, 12.0 * delta)
 	var flat := move.normalized() * _speed if amount > 0.01 else Vector3.ZERO
 	var interior: Interior = main.interior
@@ -157,7 +159,29 @@ func _animate(delta: float) -> void:
 	var hidden_aboard: bool = main != null and main.get("flight") != null and mode != "world" and lp.x > -22.0 and main.flight.inside < 0.999
 	sprite.shown = not (hidden_aboard and (main.flight.airborne() or main.flight.phase == "prep" or main.flight.inside > 0.0))
 	sprite.indoor = mode != "world" and lp.x > -22.0
+	_wear(delta)
 	sprite.drive(delta, moving_speed if mode != "seat" else 0.0, stance)
+
+
+## the ground under him picks his walk (wade, snow, mud, sand), and his clothes take on what he is in
+func _wear(delta: float) -> void:
+	var fxn: Fx = main.get("fx") if main else null
+	if fxn == null or mode != "world":
+		sprite.ground = &""
+		sprite.wear(delta, {"indoor": true, "temp": 20.0, "stance": stance, "speed": moving_speed})
+		return
+	var p := global_position
+	var key: StringName = fxn.surface_at(p)
+	var depth: float = fxn.depth_at(p)
+	var g: StringName = &""
+	if depth > 0.3:
+		g = &"wade"
+	elif key in [&"snow", &"mud", &"sand"]:
+		g = key
+	sprite.ground = g
+	sprite.wear(delta, {"water": depth, "ground": &"paving" if key == &"hard" else key, "speed": moving_speed,
+			"stance": stance, "rain": fxn.rain, "snow": fxn.snow, "wind": fxn.wind.length(), "temp": fxn.temp,
+			"indoor": fxn.is_indoor(p), "age": fxn.age_speed, "ground_wet": fxn.wet})
 
 
 func _show_frame() -> void:

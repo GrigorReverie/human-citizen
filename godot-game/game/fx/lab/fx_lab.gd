@@ -3,7 +3,7 @@ extends Node3D
 ## five strips of ground (snow, salt crust, sand, dust, mud), a paved strip, an indoor floor, a
 ## shallow pool and a landing field for the Brask. The FX button (top right) switches world,
 ## weather, time speed, lands the ship and jumps between spots.
-## Link / command-line options: world=pell  weather=rain|storm|wind|sandstorm|snow|frost|heat
+## Link / command-line options: world=pell  weather=rain|storm|wind|sandstorm|snow|frost|heat|blizzard|hail
 ##   at=x,z  zoom=NN  stance=0..2  ff=8  wet=0..1  puddles=0..1  path=x,z;x,z  run=1  ship=land|cycle  wetboots=1  panel=1  sun=0..3
 
 const PAINT := preload("res://shaders/paint.gdshader")
@@ -42,6 +42,8 @@ const WEATHER := {
 	"SNOW": {"rain": 0.0, "snow": 0.7, "wind": 3.0, "temp": -4.0},
 	"FROST": {"rain": 0.0, "snow": 0.0, "wind": 1.0, "temp": -8.0},
 	"HEAT": {"rain": 0.0, "snow": 0.0, "wind": 2.0, "temp": 41.0},
+	"BLIZZARD": {"rain": 0.0, "snow": 1.0, "wind": 17.0, "temp": -14.0},
+	"HAIL": {"rain": 0.35, "snow": 0.0, "wind": 9.0, "temp": 5.0, "hail": 1.0},
 }
 const WIND_DIR := Vector2(0.94, 0.34)
 
@@ -65,6 +67,8 @@ var ship_state := "away"        # away, descend, landed, ascend
 var ship_alt := 80.0
 var _rain: CPUParticles3D
 var _snow: CPUParticles3D
+var _hail: CPUParticles3D
+var hail := 0.0
 var _labels: Array[Label3D] = []
 var _sun_preset := 2
 
@@ -226,6 +230,29 @@ func _apply_options() -> void:
 		ship_button()
 	if _opts.has("panel"):
 		ui.show_panel(true)
+	# captain states (round 8): health=leg|arm|bleed|dizzy|headache|tired|sick, coat=dirty|soak, care=bandage|splint,
+	# slippery, faint, face=<deg> (which way he looks when standing still)
+	if _opts.has("health"):
+		captain.set_health(StringName(_opts["health"]))
+	if _opts.has("slippery"):
+		captain.slippery = true
+	if captain.sprite:
+		var cs: CaptainSprite = captain.sprite
+		match String(_opts.get("coat", "")):
+			"dirty":
+				cs.coat.dirty()
+			"soak":
+				cs.coat.soak()
+		if _opts.get("care", "") == "bandage" or _opts.get("care", "") == "splint":
+			for i in range(1, CaptainCoat.PARTS.size()):
+				var v: Vector4 = cs.coat.inj[i]
+				if v.z > 0.0 or v.w > 0.0:
+					cs.coat.bandage(i, _opts["care"] == "splint" and i > 3)
+		if _opts.has("faint"):
+			cs.faint()
+		if _opts.has("face"):
+			var a := deg_to_rad(float(_opts["face"]))
+			captain.rotation.y = a
 	rig.snap()
 
 
@@ -284,6 +311,7 @@ func set_weather(name: String) -> void:
 	weather = name
 	var w: Dictionary = WEATHER[name]
 	fx.set_weather({"rain": w["rain"], "snow": w["snow"], "wind": WIND_DIR * float(w["wind"]), "temp": w["temp"]})
+	hail = float(w.get("hail", 0.0))
 	set_sun_preset(_sun_preset)
 
 
@@ -584,6 +612,7 @@ func _fit_resolution() -> void:
 func _build_precip() -> void:
 	_rain = _fall(Color(0.82, 0.87, 0.95, 0.4), 420, 0.8, 19.0, Vector2(0.012, 0.55), 16.0)
 	_snow = _fall(Color(1, 1, 1, 0.85), 320, 6.0, 1.6, Vector2(0.05, 0.05), 9.0)
+	_hail = _fall(Color(0.95, 0.97, 1.0, 0.95), 260, 1.1, 14.0, Vector2(0.035, 0.035), 15.0)
 
 
 func _fall(col: Color, amount: int, life: float, speed: float, size: Vector2, height: float) -> CPUParticles3D:
@@ -623,12 +652,12 @@ func _process(delta: float) -> void:
 	for gm in [ground_mat, ground_far]:
 		gm.set_shader_parameter("wet", fx.wet)
 		gm.set_shader_parameter("puddles", fx.puddles)
-	for pair in [[_rain, fx.rain], [_snow, fx.snow]]:
+	for pair in [[_rain, fx.rain], [_snow, fx.snow], [_hail, hail]]:
 		var p: CPUParticles3D = pair[0]
 		var amt: float = pair[1]
 		p.emitting = amt > 0.03
 		p.mesh.material.albedo_color.a = p.get_meta("alpha") * clampf(0.35 + amt * 0.75, 0.0, 1.0)
-		var slant := Vector3(fx.wind.x, 0, fx.wind.y) * (0.05 if p == _rain else 0.5)
+		var slant := Vector3(fx.wind.x, 0, fx.wind.y) * (0.5 if p == _snow else 0.05)
 		p.direction = (Vector3.DOWN + slant / maxf(p.initial_velocity_max, 0.1)).normalized()
 		p.global_position = rig._focus + Vector3(0, p.get_meta("height"), 0) - slant * 0.5
 	_ship_step(delta)

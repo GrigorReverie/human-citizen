@@ -202,6 +202,7 @@ func _process(delta: float) -> void:
 	_hf_follow()
 	if fx and weather:
 		fx.set_weather({"rain": weather.cur["rain"], "snow": 0.0, "wind": weather.wind_dir * weather.wind_now, "temp": 24.0})
+		_captain_weather()
 	var w := nearest_watcher()
 	var spd := Vector2(captain.velocity.x, captain.velocity.z).length()
 	cover_now = cover.evaluate(captain.global_position, captain.stance, spd, w.global_position if w else null)
@@ -209,6 +210,29 @@ func _process(delta: float) -> void:
 	_cover_bar.size.x = lerpf(_cover_bar.size.x, 104.0 * (1.0 - cover_now["seen"]), minf(1.0, delta * 6.0))
 	_stance_btn.visible = not ui.open and not ui.hit_mode
 	_cover_bar.visible = _stance_btn.visible
+
+
+## the weather on the captain picks his walk and idle (dust storm: forearm over the face, rain: hunched,
+## gale into his face: leaning in), and a lightning flash makes him duck
+var _flash_was := 0.0
+func _captain_weather() -> void:
+	var cs: CaptainSprite = captain.sprite
+	if cs == null:
+		return
+	var spd := Vector2(captain.velocity.x, captain.velocity.z).length()
+	var into := cs.facing.normalized().dot(-weather.wind_dir)
+	var wx: StringName = &""
+	if captain.mode == "world":
+		if weather.cur["dust"] > 0.4:
+			wx = &"dust"
+		elif weather.cur["rain"] > 0.35:
+			wx = &"rain"
+		elif weather.wind_now > 10.0 and (into > 0.2 or spd < 0.15):
+			wx = &"wind"
+		if weather.flash > 0.6 and _flash_was <= 0.6:
+			cs.flinch()
+	_flash_was = weather.flash
+	cs.weather = wx
 
 
 ## the global height buffer follows the camera focus in 8 m steps, so plants and rocks out in the scrub

@@ -8,7 +8,7 @@ const RUN := 4.2
 const CROUCH := 0.9
 const CRAWL := 0.55
 const STEP_LAG := 0.12   # share of a stride between heel strike and the print showing
-const FOOT_AT := {"walk": Vector2(0.42, 0.085), "run": Vector2(0.27, 0.06), "crouch": Vector2(0.26, 0.1)}   # print centre ahead, to the side
+const FOOT_AT := CaptainSprite.FOOT_AT   # print centre ahead, to the side, per move (walk 0.42 / 0.085 ...)
 
 var lab: Node3D
 var rig: Node3D
@@ -31,7 +31,10 @@ var spine: Node3D
 var legs: Array[Node3D] = []
 var knees: Array[Node3D] = []
 var arms: Array[Node3D] = []
-var sprite: CaptainSprite        # the remodelled captain (8-direction sprites); the greybox figure only shows for the crawl
+var sprite: CaptainSprite        # the remodelled captain (8-direction sprites, all stances since round 8)
+var health: StringName = &""    # set from the panel: &"leg", &"arm", &"bleed", &"dizzy", &"headache", &"tired", &"sick"
+var slippery := false           # panel: treat firm ground as ice
+var _thunder := 9.0
 
 
 func _ready() -> void:
@@ -44,6 +47,9 @@ func _ready() -> void:
 	cs.position.y = 0.9
 	add_child(cs)
 	_build()
+	sprite = CaptainSprite.new()
+	sprite.ghost_on = false
+	add_child(sprite)
 
 
 func _build() -> void:
@@ -119,6 +125,8 @@ func _physics_process(delta: float) -> void:
 	top *= lerpf(1.0, 0.32, clampf(depth / 0.9, 0.0, 1.0))      # wading is slow work
 	var feel: Vector3 = feet.feel if feet else Vector3(0, 1, 0)
 	top *= feel.y                                               # ploughing through snow, dragging through mud
+	if sprite:
+		top = minf(top, sprite.top_speed(top, stance))          # each move's own pace (snow 0.72, limp 0.95, crawl 0.42 ...)
 	_speed = move_toward(_speed, top * amount, (12.0 if feel.y > 0.9 else 5.0) * delta)
 	var flat := move.normalized() * _speed if amount > 0.01 else Vector3.ZERO
 	velocity = Vector3(flat.x, 0.0, flat.z)
@@ -223,13 +231,16 @@ func _animate(delta: float, spd: float) -> void:
 		add_child(sprite)
 	sprite.camera = rig.camera if rig else null
 	sprite.facing = Vector2(-sin(rotation.y), -cos(rotation.y))
-	sprite.shown = _k2 < 0.5
+	sprite.shown = true
 	sprite.sink = _sink + (minf(fx.depth_at(global_position), 0.9) if fx else 0.0)
-	sprite.drive(delta, spd, mini(stance, 1))
+	_conditions(delta, spd)
+	sprite.drive(delta, spd, stance)
 	# each print goes exactly where the sprite's heel comes down: the strike frame's ankle sits this far
 	# ahead of the hips and this far to the side (from the captain's gait: walk reach 0.40 m, run 0.24 m)
-	if sprite.shown and sprite.foot_side != 0 and feet:
+	if sprite.shown and sprite.foot_side != 0 and feet and stance < 2:
 		var at: Vector2 = FOOT_AT.get(sprite.move, FOOT_AT["walk"])
+		if sprite.move == "crawl":
+			at = Vector2.ZERO
 		var fwd := Vector3(sprite.facing.x, 0.0, sprite.facing.y).normalized()
 		var right := Vector3(-fwd.z, 0.0, fwd.x)
 		var left := sprite.foot_side == 1
@@ -259,6 +270,74 @@ func _animate(delta: float, spd: float) -> void:
 		knees[i].rotation.x = knee_r[i]
 		arms[i].rotation.x = arm_r[i]
 		arms[i].rotation.z = arm_out * (1.0 if i == 1 else -1.0)
+
+
+## what he is walking in, the weather on him and how he is, for the sprite's move and his clothes
+func _conditions(delta: float, spd: float) -> void:
+	if fx == null:
+		return
+	var p := global_position
+	var key: StringName = fx.surface_at(p)
+	var depth: float = fx.depth_at(p)
+	var feel: Vector3 = feet.feel if feet else Vector3(0, 1, 0)
+	var indoor: bool = fx.is_indoor(p)
+	var frozen: bool = fx.ice > 0.5 and (fx.wet > 0.2 or fx.puddles > 0.05)
+	var g: StringName = &""
+	if depth > 0.3:
+		g = &"wade"
+	elif key == &"snow" and feel.x > 0.12:
+		g = &"snow"
+	elif key == &"mud" and feel.x > 0.08 and not frozen:
+		g = &"mud"
+	elif (slippery or frozen) and key in [&"hard", &"salt", &"dust", &"mud"]:
+		g = &"ice"
+	elif key == &"sand":
+		g = &"sand"
+	sprite.ground = g
+	var wv: Vector2 = fx.wind
+	var wl := wv.length()
+	var into := sprite.facing.normalized().dot(-wv / maxf(wl, 0.01))
+	var wx: StringName = &""
+	if not indoor:
+		if lab.weather == "HAIL":
+			wx = &"hail"
+		elif lab.weather == "SANDSTORM":
+			wx = &"dust"
+		elif fx.rain > 0.35 and fx.temp > 1.0:
+			wx = &"rain"
+		elif fx.temp < 3.0:
+			wx = &"cold"
+		elif wl > 10.0 and (into > 0.2 or spd < 0.15):
+			wx = &"wind"
+		elif fx.temp > 32.0:
+			wx = &"heat"
+		# thunder in a storm, stones in hail: a duck now and then
+		if lab.weather in ["STORM", "HAIL"]:
+			_thunder -= delta
+			if _thunder <= 0.0:
+				_thunder = randf_range(6.0, 16.0) if lab.weather == "STORM" else randf_range(3.0, 8.0)
+				sprite.flinch()
+	sprite.weather = wx
+	sprite.health = health
+	sprite.wear(delta, {"water": depth, "ground": &"paving" if key == &"hard" else key, "sink": _sink, "speed": spd,
+			"stance": stance, "rain": fx.rain, "snow": fx.snow, "wind": wl, "temp": fx.temp, "indoor": indoor,
+			"age": fx.age_speed, "ground_wet": fx.wet})
+
+
+## the panel's health buttons: the move changes, and the clothes show the hurt
+func set_health(h: StringName) -> void:
+	health = h
+	if sprite == null:
+		return
+	var c := sprite.coat
+	match h:
+		&"leg":
+			c.injure(11, 0.8, 0.35)          # right thigh: torn trousers, some blood (he limps on the right)
+		&"arm":
+			c.injure(7, 0.6, 0.3)            # right forearm (held across the belly)
+		&"bleed":
+			c.centre[2] = Vector3(0.80, 1.06, 0.10)   # left flank, under the hand that holds it
+			c.injure(2, 0.7, 0.45)
 
 
 func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scl := Vector3.ONE, rot := Vector3.ZERO) -> void:

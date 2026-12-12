@@ -129,6 +129,7 @@ func _rebuild() -> void:
 			items.append(_pick(n, lab.weather == n, func(): lab.set_weather(n)))
 		_row(items)
 	_row([_pick("COLDER", false, func(): lab.set_temp(lab.fx.temp - 6.0)), _pick("WARMER", false, func(): lab.set_temp(lab.fx.temp + 6.0))])
+	_captain_rows()
 	_head("Time (how fast prints wear and puddles dry)")
 	_row([_pick("X1", lab.fx.age_speed == 1.0, func(): lab.set_speed(1.0)), _pick("X8", lab.fx.age_speed == 8.0, func(): lab.set_speed(8.0)),
 		_pick("X60", lab.fx.age_speed == 60.0, func(): lab.set_speed(60.0))])
@@ -152,6 +153,59 @@ func _rebuild() -> void:
 				show_panel(false)))
 		_row(items)
 	_body.add_child(_label("Walk: drag on the left (push far to run). Pinch to zoom. The button bottom right switches stand, kneel and crawl.", 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.65)))
+
+
+## the captain's health and clothes: each health state changes how he moves; the care buttons change his clothes
+func _captain_rows() -> void:
+	var w = lab.captain
+	var sp: CaptainSprite = w.sprite
+	_head("Captain: how he is")
+	var hs := [["FINE", &""], ["HURT LEG", &"leg"], ["HURT ARM", &"arm"], ["BLEEDING", &"bleed"], ["DIZZY", &"dizzy"],
+		["HEADACHE", &"headache"], ["TIRED", &"tired"], ["SICK", &"sick"]]
+	for i in range(0, hs.size(), 4):
+		var items := []
+		for h in hs.slice(i, i + 4):
+			var key: StringName = h[1]
+			items.append(_pick(h[0], w.health == key, func(): w.set_health(key)))
+		_row(items)
+	var down: bool = sp != null and sp.is_down()
+	_row([_pick("GET UP" if down else "FAINT", down, func():
+			if sp:
+				if sp.is_down():
+					sp.get_up()
+				else:
+					sp.faint()
+				show_panel(false)),
+		_pick("FLINCH", false, func():
+			if sp:
+				sp.flinch()
+			show_panel(false)),
+		_pick("SLIPPERY", w.slippery, func(): w.slippery = not w.slippery)])
+	_head("Captain: clothes")
+	_row([_pick("BANDAGE", false, func(): _care(sp, false)), _pick("SPLINT", false, func(): _care(sp, true)),
+		_pick("HEAL", false, func():
+			if sp:
+				sp.coat.heal_all()
+			w.health = &"")])
+	_row([_pick("CLEAN", false, func():
+			if sp:
+				sp.coat.clean()),
+		_pick("DIRTY", false, func():
+			if sp:
+				sp.coat.dirty()),
+		_pick("SOAK", false, func():
+			if sp:
+				sp.coat.soak())])
+
+
+## bandage every hurt part (and splint the limbs)
+func _care(sp: CaptainSprite, splint: bool) -> void:
+	if sp == null:
+		return
+	for i in range(1, CaptainCoat.PARTS.size()):
+		var v: Vector4 = sp.coat.inj[i]
+		if v.z > 0.0 or v.w > 0.0:
+			sp.coat.bandage(i, splint and i > 3)
 
 
 func _pick(text: String, on: bool, fn: Callable) -> Button:

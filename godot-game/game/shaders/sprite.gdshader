@@ -1,21 +1,63 @@
 // A person drawn from pre-rendered sprites (8 directions, colour + normal/height atlases), shown on a
 // quad that faces the fixed camera, exactly as it was rendered (35 degrees down). Lit live with the same
 // painted light and height-buffer shadows as the world.
+// Clothing states (round 8): a third atlas (prt, half size) gives each pixel a spot on his body: R = angle round the
+// trunk or limb (stored + 0.5, so 0.5 = front, 0.75 = his right; seam at his back), G = height on him standing (0..1.95 m), B = part * 16 + class.
+// The coat map (CaptainCoat) holds wet / mud / dust / snow per body spot in five lanes (trunk, left leg,
+// right leg, left arm, right arm), so a wet line or a muddy knee stays put on the clothes as he moves.
+// Injuries are per part: bandage, splint, torn cloth, blood, round the wound centre ctr[part].
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;   // fog off: distance fog washed him out far more than the ground under him
 #include "res://shaders/light_common.gdshaderinc"
 
 uniform sampler2D col : source_color, filter_linear, repeat_disable;
 uniform sampler2D nrm : filter_linear, repeat_disable;
+uniform sampler2D prt : filter_nearest, repeat_disable;
+uniform sampler2D prt_lin : filter_linear, repeat_disable;   // the same picture, smooth body coordinates (half size)
+uniform sampler2D coat : filter_linear, repeat_enable;
+uniform float has_prt = 0.0;
 uniform vec4 frame = vec4(0.0, 0.0, 1.0, 1.0);   // uv rectangle of the current frame
 uniform vec3 foot = vec3(0.0);                   // world position of the feet
 uniform float indoor = 0.0;                      // 1 inside the ship (the picture's own baked light)
 uniform float sink = 0.0;                        // metres of leg hidden (deep snow, mud, water)
 uniform float push = 0.7;                        // metres towards the camera, so the ground never cuts the feet
+uniform vec4 inj[16];                            // per part: bandage, splint, torn, blood (0..1)
+uniform vec4 ctr[16];                            // per part: wound angle (0..1), height (m), size (m), 0
+uniform float snow_top = 0.0;                    // fresh snow settled on top of him
+uniform float grime = 0.0;                       // all-over dirt
+uniform vec3 mud_col = vec3(0.073, 0.033, 0.016);   // linear colours from here on
+uniform vec3 dust_col = vec3(0.39, 0.23, 0.13);
+
+const int LANE[16] = int[](0, 0, 0, 0, 3, 4, 3, 4, 3, 4, 1, 2, 1, 2, 1, 2);
+// how bright each kind of surface is in the painting, so a tint keeps the painted shading and lines
+const float REF[10] = float[](0.02, 0.07, 0.03, 0.02, 0.09, 0.07, 0.04, 0.04, 0.026, 0.09);   // linear
+// how much water darkens it (skin and leather the least)
+const float SOAK[10] = float[](0.0, 0.12, 0.45, 0.42, 0.30, 0.40, 0.22, 0.25, 0.10, 0.30);
 
 void vertex() {
 	vec3 to_cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
 	VERTEX += (vec4(to_cam * push, 0.0) * MODEL_MATRIX).xyz;
+}
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
+}
+
+float lum(vec3 c) {
+	return dot(c, vec3(0.3, 0.59, 0.11));
+}
+
+// lay a colour over the painting but keep its light and dark (folds, lines)
+vec3 tint(vec3 base, vec3 over, float k, float ref) {
+	float sh = clamp(lum(base) / ref, 0.18, 1.45);
+	return mix(base, over * sh, clamp(k, 0.0, 1.0));
 }
 
 void fragment() {
@@ -32,13 +74,104 @@ void fragment() {
 	if (sink > 0.001 && -0.5 + t.b * 3.0 < sink) {
 		discard;
 	}
+	vec3 base = c.rgb;
+	float wet = 0.0;
+	if (has_prt > 0.5) {
+		vec3 p = texture(prt, uv).rgb;
+		vec2 pl = texture(prt_lin, uv).rg;
+		int b = int(round(p.b * 255.0));
+		int pid = b / 16;
+		int cls = b - pid * 16;
+		if (pid > 0 && pid < 16 && cls > 0 && cls < 10) {
+			// angle is stored with its seam at his back; smooth between pixels except across that seam
+			float un = p.r * 255.0 / 256.0;
+			float ul = pl.r * 255.0 / 256.0;
+			float u = fract((abs(ul - un) < 0.25 ? ul : un) + 0.5);
+			float z = (abs(pl.g - p.g) < 0.08 ? pl.g : p.g) * 1.95;
+			int lane = LANE[pid];
+			vec4 m = texture(coat, vec2(u, (float(lane) * 96.0 + clamp(z / 1.95 * 96.0, 0.5, 95.5)) / 480.0));
+			vec2 bc = vec2(u * 64.0, z * 40.0);               // body coordinates for patterns: they stick to the clothes
+			float n1 = vnoise(bc * 0.5);
+			float n2 = vnoise(bc * 1.7 + 7.0);
+			float ref = REF[cls];
+			bool cloth = cls >= 3 && cls != 6 && cls != 9;
+			wet = m.r;
+			// grime: an all-over film of dust, worst low down
+			base = tint(base, dust_col, grime * (0.12 + 0.2 * (1.0 - smoothstep(0.2, 1.2, z))) * (0.7 + 0.6 * n1), ref);
+			// dust: dry, pale, patchy
+			float dk = smoothstep(0.08, 0.7, m.b + (n2 - 0.5) * 0.35) * 0.6;
+			base = tint(base, dust_col * 1.08, dk, ref);
+			// water: darker, deeper colour, a tide line on cloth where it stops
+			float wk = smoothstep(0.15, 0.55, wet + (n1 - 0.5) * 0.18);
+			base = mix(base, base * (1.0 - SOAK[cls]) * vec3(0.96, 0.98, 1.04), wk);
+			// mud: blotchy, wet mud dark and glossy, dry mud pale and cracked
+			float mk = smoothstep(0.22, 0.62, m.g + (n1 - 0.5) * 0.45 + (n2 - 0.5) * 0.2);
+			vec3 mc = mud_col * mix(2.2, 1.15, wet) * (0.8 + 0.4 * n2);
+			base = tint(base, mc, mk * 0.92, ref);
+			// snow caked on: clumps, white-blue
+			float sk = smoothstep(0.25, 0.6, m.a + (n2 - 0.5) * 0.5);
+			base = mix(base, vec3(0.79, 0.87, 1.0) * (0.85 + 0.15 * n1), sk * 0.9);
+			// fresh snow settled on top (shoulders, head, arms): where the surface faces up
+			float up = smoothstep(0.35, 0.8, n.y) * smoothstep(0.35, 0.6, snow_top + (n2 - 0.5) * 0.4);
+			base = mix(base, vec3(0.85, 0.91, 1.0), up * 0.95);
+			// injuries on this part
+			vec4 v = inj[pid];
+			vec4 w = ctr[pid];
+			if (dot(v, vec4(1.0)) > 0.001) {
+				float circ = pid <= 3 ? 0.95 : (pid <= 9 ? 0.30 : 0.42);
+				float du = (fract(u - w.x + 0.5) - 0.5) * circ;       // metres round the body from the wound
+				float dz = z - w.y;                                  // metres up from the wound
+				float sz = w.z;
+				// torn cloth: a ragged hole showing skin, dark frayed edge
+				if (v.z > 0.01 && cloth) {
+					float r = length(vec2(du * 1.4, dz)) / (sz * (0.55 + 0.35 * v.z));
+					float rag = r + (vnoise(bc * 2.6) - 0.5) * 0.55;
+					base = mix(base, base * 0.35, smoothstep(1.15, 0.95, rag) * v.z);
+					base = mix(base, vec3(0.34, 0.155, 0.089), smoothstep(0.88, 0.7, rag) * v.z);
+				}
+				// blood: soaks out from the wound and runs down
+				if (v.w > 0.01) {
+					float down = dz < 0.0 ? dz * (0.35 + 0.25 * vnoise(vec2(u * 90.0, 0.0))) : dz;
+					float r = length(vec2(du, down)) / (sz * (0.6 + 1.0 * v.w));
+					float bk = smoothstep(1.05, 0.65, r + (n2 - 0.5) * 0.45) * smoothstep(0.0, 0.25, v.w);
+					base = tint(base, vec3(0.26, 0.006, 0.004) * mix(1.0, 0.65, v.w), bk * 0.95, ref);
+					wet = max(wet, bk * 0.8);
+				}
+				// bandage: a wrap round the limb (or torso) over the wound
+				if (v.x > 0.5) {
+					float half_h = sz * 0.75;
+					if (abs(dz) < half_h) {
+						float wrap = fract((dz + u * 0.05) * 22.0);
+						vec3 bandc = vec3(0.79, 0.73, 0.59) * (0.86 + 0.14 * smoothstep(0.0, 0.2, wrap) * smoothstep(1.0, 0.8, wrap));
+						bandc = mix(bandc, vec3(0.45, 0.033, 0.024), v.w * 0.55 * smoothstep(0.7, 0.2, length(vec2(du, dz)) / sz));
+						float sh = clamp(lum(c.rgb) / ref, 0.6, 1.2);
+						base = bandc * sh;
+						wet = wet * 0.5;
+					}
+				}
+				// splint: two stiff boards along the sides of the limb, strapped
+				if (v.y > 0.5 && pid > 3) {
+					float side = min(abs(fract(u - 0.25 + 0.5) - 0.5), abs(fract(u - 0.75 + 0.5) - 0.5));
+					if (side < 0.055 && abs(dz) < sz * 2.4) {
+						base = vec3(0.147, 0.107, 0.064) * clamp(lum(c.rgb) / ref, 0.5, 1.2);
+					}
+					if (abs(abs(dz) - sz * 1.6) < 0.018 || abs(dz) < 0.015) {
+						base = vec3(0.073, 0.06, 0.047) * clamp(lum(c.rgb) / ref, 0.5, 1.2);
+					}
+				}
+			}
+		}
+	}
 	vec3 wp = foot + vec3(0.0, h, 0.0);
-	vec3 lit = c.rgb;
+	vec3 lit = base;
 	if (indoor < 0.5) {
 		float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
-		lit = paint_light(c.rgb, n, vis) * 1.12;
+		lit = paint_light(base, n, vis) * 1.12;
+		// wet cloth and skin catch a little sheen from the sun
+		float ndl = max(0.0, dot(n, sun_dir));
+		lit += vec3(0.06) * wet * pow(ndl, 6.0) * vis;
 	} else {
-		lit = c.rgb * vec3(1.0, 0.96, 0.9) * (0.98 + 0.2 * n.y + 0.1 * nz);
+		lit = base * vec3(1.0, 0.96, 0.9) * (0.98 + 0.2 * n.y + 0.1 * nz);
 	}
 	ALBEDO = lit;
 }
