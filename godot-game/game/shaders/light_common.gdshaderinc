@@ -19,12 +19,15 @@ global uniform vec4 cap0;             // captain capsule: foot x, y, z, radius (
 global uniform vec4 cap1;
 global uniform vec4 cap2;
 global uniform vec4 cap3;
+global uniform vec4 cap4;
+global uniform vec4 cap5;
+global uniform vec4 cap6;
+global uniform vec4 cap7;
+global uniform vec4 hf_z;             // z0, z1 of the height buffer (metres), march cap (m), unused
 
-const float HF_Z0 = -1.0;
-const float HF_Z1 = 39.0;
 
 float hf_dec(vec2 rg) {
-	return HF_Z0 + (rg.r * 255.0 * 256.0 + rg.g * 255.0) / 65535.0 * (HF_Z1 - HF_Z0);
+	return hf_z.x + (rg.r * 255.0 * 256.0 + rg.g * 255.0) / 65535.0 * (hf_z.y - hf_z.x);
 }
 
 float hash12(vec2 p) {
@@ -67,8 +70,8 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 		float steps = hf_rect.w;
 		// start just off the surface (roof fix: ignore blockers within 0.4 m)
 		vec3 p = wp + n * 0.12 + L * 0.4;
-		float t_end = max((HF_Z1 - 4.0 - p.y) / max(L.y, 0.26), 1.0);
-		t_end = min(t_end, 80.0);
+		float t_end = max((hf_z.y - 4.0 - p.y) / max(L.y, 0.26), 1.0);
+		t_end = min(t_end, hf_z.z);
 		// steps bunch up near the surface (contact shadows stay crisp), small jitter hides banding
 		float jit = 0.35 * hash12(frag);
 		for (int i = 0; i < 64; i++) {
@@ -104,6 +107,10 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 	occ = max(occ, cap_shadow(wp, cap1));
 	occ = max(occ, cap_shadow(wp, cap2));
 	occ = max(occ, cap_shadow(wp, cap3));
+	occ = max(occ, cap_shadow(wp, cap4));
+	occ = max(occ, cap_shadow(wp, cap5));
+	occ = max(occ, cap_shadow(wp, cap6));
+	occ = max(occ, cap_shadow(wp, cap7));
 	return 1.0 - occ;
 }
 

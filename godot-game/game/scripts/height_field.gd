@@ -20,6 +20,9 @@ var top_vp: SubViewport
 var bot_vp: SubViewport
 var _empty: ImageTexture
 var _dirty := 2
+var z1 := 39.0                     # top of the height range (grows when the ship flies high)
+var march := 80.0                 # longest shadow ray (m)
+var _cams: Array[Camera3D] = []
 
 
 func _init() -> void:
@@ -67,7 +70,34 @@ func _pass(top: bool) -> SubViewport:
 		cam.position = c + Vector3(0, -4, 0)
 		cam.look_at_from_position(cam.position, c + Vector3(0, 10, 0), Vector3(0, 0, 1))
 	cam.current = true
+	_cams.append(cam)
 	return vp
+
+
+## Moves the buffer: centre (world x, z), size in metres, and the highest thing it must hold (m).
+## On the pad with the ship parked this is the fixed 112 m square at the origin, as before.
+func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
+	var texel := ext / float(px)
+	var o := Vector2(snappedf(center.x - ext * 0.5, texel), snappedf(center.y - ext * 0.5, texel))
+	var nz := maxf(39.0, ceilf(top / 8.0) * 8.0)
+	if o.is_equal_approx(origin) and is_equal_approx(ext, extent) and is_equal_approx(nz, z1) and is_equal_approx(reach, march):
+		return
+	origin = o
+	extent = ext
+	z1 = nz
+	march = reach
+	var c := Vector3(origin.x + extent * 0.5, 0, origin.y + extent * 0.5)
+	if _cams.size() == 2:
+		_cams[0].size = extent
+		_cams[0].far = z1 + 41.0
+		_cams[0].position = c + Vector3(0, z1 + 21.0, 0)
+		_cams[1].size = extent
+		_cams[1].far = z1 + 41.0
+		_cams[1].position = c + Vector3(0, -4, 0)
+	if mode == "live":
+		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
+		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, z1, march, 0.0))
+	mark_dirty()
 
 
 func set_mode(m: String) -> void:
@@ -81,10 +111,12 @@ func set_mode(m: String) -> void:
 		RenderingServer.global_shader_parameter_set("hf_top", BAKED)
 		RenderingServer.global_shader_parameter_set("hf_bot", _empty)
 		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(-37.5, -36.0, 72.0, steps))
+		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, 39.0, 80.0, 0.0))
 	else:
 		RenderingServer.global_shader_parameter_set("hf_top", top_vp.get_texture())
 		RenderingServer.global_shader_parameter_set("hf_bot", bot_vp.get_texture())
 		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
+		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, z1, march, 0.0))
 		mark_dirty()
 
 

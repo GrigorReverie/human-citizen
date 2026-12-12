@@ -1,0 +1,124 @@
+{
+ "w": 4000,
+ "h": 2825,
+ "ortho": 78.0,
+ "target": [
+  -1.5,
+  0,
+  5.0
+ ],
+ "cam_dir": [
+  -0.5792,
+  -0.5792,
+  0.5736
+ ],
+ "m_per_px": 0.0195,
+ "rooms": [
+  {
+   "key": "galley",
+   "name": "Galley + mess",
+   "status": "done",
+   "px": [
+    1641.0,
+    1330.4
+   ]
+  },
+  {
+   "key": "med",
+   "name": "Med bay",
+   "status": "done",
+   "px": [
+    2123.1,
+    1320.2
+   ]
+  },
+  {
+   "key": "corr",
+   "name": "Upper corridor",
+   "status": "todo",
+   "px": [
+    2461.5,
+    1558.7
+   ]
+  },
+  {
+   "key": "cabin",
+   "name": "Captain's cabin",
+   "status": "todo",
+   "px": [
+    1969.2,
+    1289.4
+   ]
+  },
+  {
+   "key": "crew",
+   "name": "Crew quarters",
+   "status": "todo",
+   "px": [
+    2420.5,
+    1340.7
+   ]
+  },
+  {
+   "key": "lift",
+   "name": "Lift + suit room",
+   "status": "todo",
+   "px": [
+    2846.2,
+    1299.7
+   ]
+  },
+  {
+   "key": "bay",
+   "name": "Side bay (port)",
+   "status": "todo",
+   "px": [
+    1692.3,
+    1699.7
+   ]
+  },
+  {
+   "key": "hold",
+   "name": "Cargo hold",
+   "status": "done",
+   "px": [
+    1102.6,
+    1412.5
+   ]
+  },
+  {
+   "key": "catwalk",
+   "name": "Catwalk",
+   "status": "done",
+   "px": [
+    1128.2,
+    1111.0
+   ]
+  },
+  {
+   "key": "fd",
+   "name": "Flight deck",
+   "status": "done",
+   "px": [
+    3241.0,
+    1412.5
+   ]
+  },
+  {
+   "key": "ramp",
+   "name": "Ramp",
+   "status": "done",
+   "px": [
+    666.7,
+    1412.5
+   ]
+  }
+ ],
+ "crop": [
+  446,
+  535,
+  3144,
+  2283
+ ],
+ "source": "interior thread ship_cut_up (PC render), cropped + scaled 0.75"
+}

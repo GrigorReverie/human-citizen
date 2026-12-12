@@ -115,7 +115,7 @@ func blocks_walk() -> bool:
 
 func _layout() -> void:
 	var vs := get_viewport().get_visible_rect().size
-	var w := clampf(vs.x * 0.46, 300.0, 440.0)
+	var w := minf(clampf(vs.x * 0.46, 300.0, 440.0), vs.x - 16)
 	_panel.offset_left = -w - 8
 	_panel.offset_right = -8
 	_panel.offset_top = 52

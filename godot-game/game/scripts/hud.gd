@@ -1,0 +1,770 @@
+extends CanvasLayer
+class_name HUD
+## The play HUD of the slice, laid out for phone play (upright or sideways). Minimal on screen (project rule).
+## Every piece has its own place, worked out each frame from the screen size, so nothing can overlap:
+##
+##   top band, left column   1 read-out line (flying only)   2 hint or toast line   3 what people say
+##   top band, right column  TEST, and under it the small FLYING dial (standing inside a flying ship)
+##   left thumb              the walk / fly stick appears where the thumb lands (no button there)
+##   right thumb             one round context button (amber: SIT, TALK, TAKE OFF, LAND); up to two small round
+##                           buttons beside it (STAND UP, TALK); while flying the UP / DOWN rocker above it
+##   squad faces             upright: a column on the left edge, mid height; sideways: a row bottom centre
+##   talk card               a sheet from the bottom (full width upright, bottom left sideways); while it is up
+##                           the thumb buttons and faces step aside
+## Units: on a phone one UI unit is one screen point (main._fit_resolution), so sizes below are real thumb sizes.
+## Keys on a computer: E first action, T talk, F sit / stand, Space up, C down, L land, Esc close.
+
+const CREAM := Color("efe6d4")
+const AMBER := Color("e0a43a")
+const GLASS := Color(0.07, 0.07, 0.08, 0.78)
+const M := 12.0            # screen edge margin
+const GAP := 10.0          # between pieces
+const CTX := 72.0          # context button
+const SEC := 54.0          # small round buttons
+const ROCK := Vector2(58, 124)
+const FACE := 44.0
+const RIGHT_COL := 64.0    # TEST button and dial column
+
+var main: Node3D
+var ui: CanvasLayer
+var _act_key := "-"
+var _ctx: Round
+var _sec: Array[Round] = []
+var _rock: Rocker
+var _read: Label
+var _msg: Label
+var _msg_text := ""
+var _msg_t := 0.0
+var _dial: Control
+var _cap_panel: PanelContainer
+var _cap_lbl: RichTextLabel
+var _cap_t := 0.0
+var _squad: Container
+var _squad_col := false
+var _card: PanelContainer
+var _card_body: VBoxContainer
+var _veil: Control
+var _btn_up := false
+var _btn_down := false
+var _press := {}                # pointer id -> [pos, time]
+var card_open := false
+var cluster := Rect2()          # the right-thumb area in use this frame (tests read it)
+
+
+# ------------------------------------------------------------------ round thumb buttons (drawn, design system colours)
+class Round extends Control:
+	signal down
+	signal up
+	signal tapped
+	var text := ""
+	var sub := ""
+	var main_action := false
+	var held := false
+	var _ids := {}
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _has_point(p: Vector2) -> bool:
+		return p.distance_to(size * 0.5) <= size.x * 0.5 + 6.0
+
+	func _gui_input(ev: InputEvent) -> void:
+		var id := -99
+		var pressed := false
+		if ev is InputEventScreenTouch:
+			id = ev.index
+			pressed = ev.pressed
+		elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+			id = -1
+			pressed = ev.pressed
+		if id == -99:
+			return
+		accept_event()
+		if pressed and not _ids.has(id):
+			_ids[id] = true
+			if not held:
+				held = true
+				down.emit()
+				queue_redraw()
+		elif not pressed and _ids.has(id):
+			_ids.erase(id)
+			if _ids.is_empty() and held:
+				held = false
+				up.emit()
+				tapped.emit()
+				queue_redraw()
+
+	func release() -> void:
+		if held:
+			held = false
+			_ids.clear()
+			up.emit()
+			queue_redraw()
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := size.x * 0.5
+		var fg := AMBER if main_action else CREAM
+		draw_circle(c, r, Color(0.08, 0.08, 0.09, 0.82 if held else 0.62))
+		draw_arc(c, r - 0.75, 0, TAU, 56, Color(fg.r, fg.g, fg.b, 0.95 if main_action else 0.6), 1.5, true)
+		if held:
+			draw_circle(c, r - 3.0, Color(fg.r, fg.g, fg.b, 0.18))
+		var f := ThemeDB.fallback_font
+		var fs := 15 if size.x >= 64.0 else 12
+		var lines := text.split("\n")
+		var lh := fs * 1.15
+		var total := lh * lines.size() + (fs * 0.95 if sub != "" else 0.0)
+		var y := c.y - total * 0.5 + fs * 0.85
+		for l in lines:
+			draw_string(f, Vector2(0, y), l, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, fg)
+			y += lh
+		if sub != "":
+			draw_string(f, Vector2(0, y - lh * 0.15), sub, HORIZONTAL_ALIGNMENT_CENTER, size.x, int(fs * 0.72), Color(CREAM.r, CREAM.g, CREAM.b, 0.8))
+
+
+## UP / DOWN in one pill: hold the top half to climb, the bottom half to sink (two fingers: stick + rocker)
+class Rocker extends Control:
+	var up_on := false
+	var down_on := false
+	var _ids := {}
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _gui_input(ev: InputEvent) -> void:
+		var id := -99
+		var pressed := false
+		var pos := Vector2.ZERO
+		if ev is InputEventScreenTouch:
+			id = ev.index
+			pressed = ev.pressed
+			pos = ev.position
+		elif ev is InputEventScreenDrag:
+			if _ids.has(ev.index):
+				_ids[ev.index] = ev.position.y < size.y * 0.5
+				_sync()
+			accept_event()
+			return
+		elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+			id = -1
+			pressed = ev.pressed
+			pos = ev.position
+		if id == -99:
+			return
+		accept_event()
+		if pressed:
+			_ids[id] = pos.y < size.y * 0.5
+		else:
+			_ids.erase(id)
+		_sync()
+
+	func _sync() -> void:
+		up_on = _ids.values().has(true)
+		down_on = _ids.values().has(false)
+		queue_redraw()
+
+	func release() -> void:
+		_ids.clear()
+		_sync()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.08, 0.08, 0.09, 0.62)
+		sb.border_color = Color(CREAM.r, CREAM.g, CREAM.b, 0.6)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(int(w * 0.5))
+		sb.anti_aliasing = true
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		if up_on:
+			draw_rect(Rect2(4, 4, w - 8, h * 0.5 - 6), Color(CREAM.r, CREAM.g, CREAM.b, 0.16))
+		if down_on:
+			draw_rect(Rect2(4, h * 0.5 + 2, w - 8, h * 0.5 - 6), Color(CREAM.r, CREAM.g, CREAM.b, 0.16))
+		draw_line(Vector2(w * 0.25, h * 0.5), Vector2(w * 0.75, h * 0.5), Color(CREAM.r, CREAM.g, CREAM.b, 0.35), 1.0)
+		var t := 9.0
+		var cu := Vector2(w * 0.5, h * 0.25)
+		draw_colored_polygon(PackedVector2Array([cu + Vector2(0, -t), cu + Vector2(t, t * 0.6), cu + Vector2(-t, t * 0.6)]), CREAM if up_on else Color(CREAM.r, CREAM.g, CREAM.b, 0.8))
+		var cd := Vector2(w * 0.5, h * 0.75)
+		draw_colored_polygon(PackedVector2Array([cd + Vector2(0, t), cd + Vector2(t, -t * 0.6), cd + Vector2(-t, -t * 0.6)]), CREAM if down_on else Color(CREAM.r, CREAM.g, CREAM.b, 0.8))
+		var f := ThemeDB.fallback_font
+		draw_string(f, Vector2(0, h * 0.25 + 26), "UP", HORIZONTAL_ALIGNMENT_CENTER, w, 10, Color(CREAM.r, CREAM.g, CREAM.b, 0.7))
+		draw_string(f, Vector2(0, h * 0.75 - 16), "DOWN", HORIZONTAL_ALIGNMENT_CENTER, w, 10, Color(CREAM.r, CREAM.g, CREAM.b, 0.7))
+
+
+func _shadowed(l: Label) -> Label:
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("shadow_offset_x", 1)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	l.add_theme_constant_override("shadow_outline_size", 3)
+	return l
+
+
+func _ready() -> void:
+	layer = 2
+	ui = main.ui
+	_read = _shadowed(ui._label("", 14))
+	_read.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_read.clip_text = true
+	add_child(_read)
+	_msg = _shadowed(ui._label("", 13))
+	_msg.max_lines_visible = 2
+	add_child(_msg)
+	_dial = Control.new()
+	_dial.size = Vector2(RIGHT_COL, 74)
+	_dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dial.draw.connect(_draw_dial)
+	add_child(_dial)
+	_cap_panel = PanelContainer.new()
+	_cap_panel.add_theme_stylebox_override("panel", ui._box(Color(0.07, 0.07, 0.08, 0.7), Color(CREAM.r, CREAM.g, CREAM.b, 0.25), 1, 6))
+	_cap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cap_panel.visible = false
+	_cap_lbl = RichTextLabel.new()
+	_cap_lbl.bbcode_enabled = true
+	_cap_lbl.fit_content = true
+	_cap_lbl.scroll_active = false
+	_cap_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cap_lbl.add_theme_font_size_override("normal_font_size", 14)
+	_cap_lbl.add_theme_font_size_override("bold_font_size", 14)
+	_cap_lbl.add_theme_color_override("default_color", CREAM)
+	_cap_panel.add_child(_cap_lbl)
+	add_child(_cap_panel)
+	_squad = HBoxContainer.new()
+	add_child(_squad)
+	_ctx = Round.new()
+	_ctx.main_action = true
+	_ctx.size = Vector2(CTX, CTX)
+	_ctx.tapped.connect(func(): _tap_slot(0))
+	add_child(_ctx)
+	for i in 2:
+		var r := Round.new()
+		r.size = Vector2(SEC, SEC)
+		var k := i + 1
+		r.tapped.connect(func(): _tap_slot(k))
+		add_child(r)
+		_sec.append(r)
+	_rock = Rocker.new()
+	_rock.size = ROCK
+	add_child(_rock)
+	_veil = Control.new()
+	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	_veil.visible = false
+	_veil.gui_input.connect(func(ev):
+		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
+			close_card())
+	add_child(_veil)
+	_card = PanelContainer.new()
+	_card.add_theme_stylebox_override("panel", ui._box(GLASS, CREAM, 1, 10))
+	_card.visible = false
+	_card_body = VBoxContainer.new()
+	_card_body.add_theme_constant_override("separation", 6)
+	_card.add_child(_card_body)
+	add_child(_card)
+	# the TEST button is a tool, not play: small, quiet, top right
+	var tb: Button = ui._test_btn
+	tb.icon = null
+	tb.custom_minimum_size = Vector2(RIGHT_COL, 32)
+	tb.size = tb.custom_minimum_size
+	tb.add_theme_font_size_override("font_size", 12)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		tb.add_theme_color_override(c, Color(CREAM.r, CREAM.g, CREAM.b, 0.8))
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		tb.add_theme_stylebox_override(st, ui._box(Color(0.08, 0.08, 0.09, 0.5), Color(CREAM.r, CREAM.g, CREAM.b, 0.4), 1, 6))
+	tb.set_anchors_preset(Control.PRESET_TOP_LEFT)
+
+
+func blocks_walk() -> bool:
+	return card_open
+
+
+func portrait() -> bool:
+	var vs := get_viewport().get_visible_rect().size
+	return vs.y > vs.x
+
+
+## every piece in its own place; runs each frame (cheap), so rotation and text changes never make two meet
+func _layout() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var tall := vs.y > vs.x
+	# right column: TEST, then the dial
+	var tb: Button = ui._test_btn
+	tb.position = Vector2(vs.x - M - RIGHT_COL, M)
+	_dial.position = Vector2(vs.x - M - RIGHT_COL, M + 32.0 + GAP)
+	# left column of the top band: read-out, hint / toast, caption; each row starts under the one before
+	var colw := vs.x - 2.0 * M - RIGHT_COL - GAP
+	var y := M
+	_read.position = Vector2(M, y + 6.0)
+	_read.size = Vector2(colw, 0)
+	if _read.visible:
+		y = _read.position.y + _read.get_combined_minimum_size().y + 4.0
+	var tst: Label = ui._toast
+	tst.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	tst.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tst.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tst.max_lines_visible = 2
+	tst.position = Vector2(M, y)
+	tst.size = Vector2(colw, 0)
+	_msg.position = Vector2(M, y)
+	_msg.size = Vector2(colw, 0)
+	var row := 0.0
+	if tst.modulate.a > 0.02 and tst.text != "":
+		row = tst.get_combined_minimum_size().y
+	elif _msg.visible and _msg.text != "":
+		row = _msg.get_combined_minimum_size().y
+	if row > 0.0:
+		y += row + GAP
+	_cap_lbl.custom_minimum_size = Vector2(minf(colw - 16.0, 460.0), 0)
+	_cap_panel.size = Vector2.ZERO
+	_cap_panel.position = Vector2(M, y)
+	var top_band := y + (_cap_panel.get_combined_minimum_size().y + GAP if _cap_panel.visible else 0.0)
+	if _dial.visible:
+		top_band = maxf(top_band, _dial.position.y + _dial.size.y + GAP)
+	# right thumb: context button in the corner, small ones to its left, rocker above it
+	var cx := vs.x - M - CTX
+	var cy := vs.y - M - CTX
+	_ctx.position = Vector2(cx, cy)
+	cluster = Rect2(_ctx.position, _ctx.size) if _ctx.visible else Rect2(vs.x - M, vs.y - M, 0, 0)
+	var sx := cx - GAP
+	for r in _sec:
+		if not r.visible:
+			continue
+		sx -= SEC
+		r.position = Vector2(sx, vs.y - M - SEC)
+		sx -= GAP
+		cluster = cluster.merge(Rect2(r.position, r.size))
+	_rock.position = Vector2(cx + (CTX - ROCK.x) * 0.5, cy - GAP - ROCK.y)
+	if _rock.visible:
+		cluster = cluster.merge(Rect2(_rock.position, _rock.size))
+	# squad faces
+	var n := _squad.get_child_count()
+	var want_col := tall
+	var row_w := n * FACE + maxf(0.0, n - 1.0) * 8.0
+	if not tall and (vs.x - row_w) * 0.5 + row_w > cluster.position.x - GAP:
+		want_col = true
+	if want_col != _squad_col or not is_instance_valid(_squad):
+		_squad_col = want_col
+		refresh_squad()
+		return
+	_squad.reset_size()
+	var ss := _squad.get_combined_minimum_size()
+	if _squad_col:
+		var top := maxf(top_band, vs.y * 0.38)
+		_squad.position = Vector2(M, minf(top, vs.y - M - ss.y))
+	else:
+		_squad.position = Vector2((vs.x - ss.x) * 0.5, vs.y - M - ss.y)
+	# talk card: a sheet from the bottom
+	if card_open:
+		var w := vs.x - 2.0 * M if tall else minf(380.0, vs.x * 0.5)
+		_card.custom_minimum_size = Vector2(w, 0)
+		_card.size = Vector2(w, 0)
+		_card.position = Vector2(M, vs.y - M - _card.size.y)
+
+
+# ------------------------------------------------------------------ captions
+func caption(who: String, line: String, col: Color) -> void:
+	_cap_lbl.text = "[b][color=#%s]%s[/color][/b]  %s" % [col.lightened(0.35).to_html(false), who.to_upper(), line]
+	_cap_panel.visible = not card_open
+	_cap_panel.modulate.a = 1.0
+	_cap_t = 3.0 + line.length() * 0.045
+	if card_open:
+		_build_card()
+
+
+# ------------------------------------------------------------------ actions
+## [label, id, main]: the first main one is the round context button, "up" / "down" the rocker, the rest small
+func _actions_now() -> Array:
+	var cap = main.captain
+	var fl: Flight = main.flight
+	var out := []
+	if card_open or ui.open or ui.hit_mode:
+		return out
+	if cap.mode == "seat":
+		if fl.phase == "parked":
+			out.append(["TAKE OFF", "takeoff", true])
+		elif fl.phase == "air":
+			out.append(["LANDING" if fl.auto_land else "LAND", "land", true])
+			out.append(["UP", "up", false])
+			out.append(["DOWN", "down", false])
+		out.append(["STAND UP", "stand", false])
+		return out
+	if cap.mode == "ship" and fl.inside >= 0.999 and cap.lp.distance_to(Interior.spot("chair")) < 2.0:
+		out.append(["SIT", "sit", true])
+	var p: Person = main.people.nearest_talkable()
+	if p:
+		out.append(["TALK · " + p.first.to_upper(), "talk", out.is_empty()])
+	return out
+
+
+var _slots := ["", "", ""]
+
+
+func _rebuild_actions(list: Array) -> void:
+	_ctx.release()
+	for r in _sec:
+		r.release()
+	_rock.release()
+	_slots = ["", "", ""]
+	var rest := []
+	var rocker := false
+	for a in list:
+		var id: String = a[1]
+		if id == "up" or id == "down":
+			rocker = true
+		elif a[2] and _slots[0] == "":
+			_slots[0] = id
+			_dress(_ctx, a[0])
+		else:
+			rest.append(a)
+	# no main action: the first small one moves into the corner, so the thumb always finds it there
+	if _slots[0] == "" and not rest.is_empty():
+		var a: Array = rest.pop_front()
+		_slots[0] = a[1]
+		_dress(_ctx, a[0])
+		_ctx.main_action = false
+	else:
+		_ctx.main_action = true
+	for i in 2:
+		if i < rest.size():
+			_slots[i + 1] = rest[i][1]
+			_dress(_sec[i], rest[i][0])
+	_ctx.visible = _slots[0] != ""
+	for i in 2:
+		_sec[i].visible = _slots[i + 1] != ""
+	_rock.visible = rocker
+	for r in [_ctx] + _sec:
+		r.queue_redraw()
+
+
+func _dress(r: Round, label: String) -> void:
+	r.sub = ""
+	if label.begins_with("TALK · "):
+		r.text = "TALK"
+		r.sub = label.substr(7)
+	else:
+		r.text = label.replace(" ", "\n")
+
+
+func _tap_slot(i: int) -> void:
+	if _slots[i] != "":
+		press(_slots[i])
+
+
+func press(id: String) -> void:
+	var cap = main.captain
+	var fl: Flight = main.flight
+	match id:
+		"sit":
+			cap.sit()
+			main.people.on_captain_sat()
+		"stand":
+			cap.stand()
+			main.people.on_captain_stood()
+		"takeoff":
+			var why := fl.take_off()
+			if why != "":
+				ui.toast(why)
+		"land":
+			fl.land()
+		"talk":
+			var p: Person = main.people.nearest_talkable()
+			if p:
+				open_card(p)
+	_act_key = ""
+
+
+func _process(delta: float) -> void:
+	var cap = main.captain
+	var fl: Flight = main.flight
+	# the chair flies the ship
+	fl.seated = cap.mode == "seat"
+	var st := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if main.touch.stick.length() > 0.05:
+		st = main.touch.stick
+	fl.stick = st if fl.seated and not card_open and not ui.open else Vector2.ZERO
+	fl.up = _btn_up or _rock.up_on or Input.is_key_pressed(KEY_SPACE)
+	fl.down = _btn_down or _rock.down_on or Input.is_key_pressed(KEY_C)
+	var list := _actions_now()
+	var key := ""
+	for a in list:
+		key += a[0] + "|"
+	if key != _act_key:
+		_act_key = key
+		_rebuild_actions(list)
+	_squad.visible = not card_open and _squad.get_child_count() > 0
+	# flight read-out: one quiet line, only while flying or in the chair
+	var flying := fl.seated or fl.phase != "parked"
+	_read.visible = flying and not card_open
+	if _read.visible:
+		var low := fl.airborne() and fl.alt < Flight.ALIGN_ALT
+		_read.text = "%d m   %03d°   %d m/s   LANDS 090" % [roundi(fl.alt), fl.heading_deg(), roundi(fl.speed())]
+		_read.add_theme_color_override("font_color", AMBER if low else CREAM)
+	# hint: shows when it changes, fades after a few seconds (the read-out stays)
+	var s := _status() if flying else ""
+	if s != _msg_text:
+		_msg_text = s
+		_msg.text = s
+		_msg_t = 6.0 if s != "" else 0.0
+	_msg_t = maxf(0.0, _msg_t - delta)
+	_msg.visible = _msg_t > 0.0 and not card_open and not (ui._toast.modulate.a > 0.02)
+	_msg.modulate.a = clampf(_msg_t / 0.8, 0.0, 1.0)
+	_dial.visible = fl.airborne() and not fl.seated and not card_open
+	if _dial.visible:
+		_dial.queue_redraw()
+	if _cap_t > 0.0:
+		_cap_t -= delta
+		_cap_panel.modulate.a = clampf(_cap_t / 0.6, 0.0, 1.0)
+		if _cap_t <= 0.0:
+			_cap_panel.visible = false
+	if card_open:
+		_cap_panel.visible = false
+	_layout()
+
+
+func _status() -> String:
+	var fl: Flight = main.flight
+	if fl.want_inside or fl.dark > 0.0 or fl.inside > 0.0:
+		if fl.want_inside:
+			if fl.inside >= 1.0:
+				return "Standing. Ines holds the course; the dial shows where she flies." if fl.airborne() else ""
+			if fl.airborne() and fl.dark < 1.0:
+				return "1 · Outside goes dark"
+			if fl.frame != 0:
+				return "2 · The ship steps round to the interior view"
+			return "3 · Interior"
+		return "Sitting down…"
+	match fl.phase:
+		"parked":
+			if fl.kneel < 0.999:
+				return "Down. Kneeling…"
+			if fl.ramp < 0.999:
+				return "Kneeling. Ramp coming down…"
+			return "Parked. Ramp down."
+		"prep":
+			if fl.ramp > 0.001:
+				return "Ramp coming up…"
+			return "Rising off the knees, pods swinging to hover…"
+	var err := absf(rad_to_deg(angle_difference(fl.h, Flight.LAND_H)))
+	if fl.alt >= Flight.ALIGN_ALT:
+		if fl.auto_land:
+			return "Descending. Any heading above 30 m."
+		return "Push the stick where you want to go: she turns, then moves. Below 30 m she lines up to land."
+	if err > 1.0:
+		return "Lining up: %d° to go%s" % [roundi(err), " · over the pad, drifting to its centre" if fl.on_pad() else ""]
+	return "Lined up%s. Hold DOWN or tap LAND." % (" over the pad" if fl.on_pad() else "")
+
+
+func _draw_dial() -> void:
+	var fl: Flight = main.flight
+	var cam: Camera3D = main.rig.camera
+	var c := Vector2(RIGHT_COL * 0.5, 28)
+	_dial.draw_circle(c, 24, Color(0, 0, 0, 0.55))
+	_dial.draw_arc(c, 24, 0, TAU, 40, Color(CREAM.r, CREAM.g, CREAM.b, 0.45), 1.0, true)
+	var o: Vector3 = main.ship.global_position
+	var n := Vector3(cos(fl.h), 0, -sin(fl.h))
+	var d := (cam.unproject_position(o + n * 10.0) - cam.unproject_position(o)).normalized()
+	_dial.draw_line(c - d * 8.0, c + d * 18.0, AMBER, 3.0, true)
+	_dial.draw_circle(c + d * 18.0, 3.5, AMBER)
+	var f := ThemeDB.fallback_font
+	_dial.draw_string(f, Vector2(0, 70), "FLYING", HORIZONTAL_ALIGNMENT_CENTER, RIGHT_COL, 10, CREAM)
+
+
+# ------------------------------------------------------------------ taps in the world
+func _unhandled_input(event: InputEvent) -> void:
+	var id := -99
+	var pressed := false
+	var pos := Vector2.ZERO
+	if event is InputEventScreenTouch:
+		id = event.index
+		pressed = event.pressed
+		pos = event.position
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+		id = -1
+		pressed = event.pressed
+		pos = event.position
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_E:
+				var l := _actions_now()
+				if not l.is_empty() and l[0][1] not in ["up", "down"]:
+					press(l[0][1])
+			KEY_T:
+				press("talk")
+			KEY_F:
+				if main.captain.mode == "seat":
+					press("stand")
+				elif not _actions_now().is_empty() and _actions_now()[0][1] == "sit":
+					press("sit")
+			KEY_L:
+				press("land")
+			KEY_ESCAPE:
+				close_card()
+		return
+	if id == -99:
+		return
+	if pressed:
+		_press[id] = [pos, Time.get_ticks_msec()]
+	elif _press.has(id):
+		var p: Array = _press[id]
+		_press.erase(id)
+		if pos.distance_to(p[0]) < 12.0 and Time.get_ticks_msec() - int(p[1]) < 450:
+			main.world_tap(pos)
+
+
+## canvas position -> 3D viewport position
+func _to_view(p: Vector2) -> Vector2:
+	return get_viewport().get_screen_transform() * p if false else p
+
+
+func screen_of(w: Vector3) -> Vector2:
+	return main.rig.camera.unproject_position(w)
+
+
+func world_tap(pos: Vector2) -> void:
+	var cam: Camera3D = main.rig.camera
+	var vp := _to_view(pos)
+	var people: People = main.people
+	var best: Person = null
+	var bd := INF
+	var px_per_m: float = get_viewport().get_visible_rect().size.y / main.rig.size
+	for p in people.everyone:
+		if not p.visible:
+			continue
+		var sp := cam.unproject_position(p.world_pos() + Vector3(0, 0.9, 0))
+		var d := sp.distance_to(vp)
+		if d < maxf(24.0, px_per_m * 1.1) and d < bd:
+			bd = d
+			best = p
+	if best:
+		tap_person(best)
+		return
+	if people.selected().is_empty():
+		return
+	var o := cam.project_ray_origin(vp)
+	var dir := cam.project_ray_normal(vp)
+	var inter: Interior = main.interior
+	if main.flight.inside >= 0.999:
+		for f in [Interior.F2, Interior.F1]:
+			var y: float = main.ship.global_position.y + f
+			var hit: Vector3 = o + dir * ((y - o.y) / dir.y)
+			var l := inter.ship_local(hit)
+			if inter.walkable(l) and absf(inter.height_at(l) - f) < 0.3:
+				people.send("ship", l)
+				return
+	var g: float = main.ground_height(o.x, o.z)
+	var hit2: Vector3 = o + dir * ((g - o.y) / dir.y)
+	if not people.send("world", Vector2(hit2.x, hit2.z)):
+		ui.toast("They can't get there.")
+
+
+func tap_person(p: Person) -> void:
+	var people: People = main.people
+	if not people.selected().is_empty() and not people.squad.has(p):
+		pass
+	if people._can_talk(p):
+		open_card(p)
+	else:
+		ui.toast("%s is too far to talk to. Walk closer." % p.first)
+
+
+# ------------------------------------------------------------------ talk card
+func open_card(p: Person) -> void:
+	main.people.card_person = p
+	card_open = true
+	_cap_panel.visible = false
+	_veil.visible = true
+	_card.visible = true
+	p.face(main.captain.global_position)
+	_build_card()
+
+
+func close_card() -> void:
+	if not card_open:
+		return
+	card_open = false
+	main.people.card_person = null
+	_veil.visible = false
+	_card.visible = false
+
+
+func _build_card() -> void:
+	var p: Person = main.people.card_person
+	if p == null:
+		return
+	for c in _card_body.get_children():
+		c.queue_free()
+	var d: Dictionary = main.people.card(p)
+	var t: Label = ui._label(d["title"], 15, AMBER)
+	_card_body.add_child(t)
+	_card_body.add_child(ui._label(d["sub"], 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.65)))
+	_card_body.add_child(ui._label(d["status"], 13))
+	if d["said"] != "":
+		_card_body.add_child(ui._label("“%s”" % d["said"], 14, Color("fff6e2")))
+	for l in d["lines"]:
+		_card_body.add_child(ui._label(l, 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.7)))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 8)
+	for ch in d["chips"]:
+		var b: Button = ui._button(ch[0], ch[2])
+		b.custom_minimum_size = Vector2(0, 44)
+		b.add_theme_font_size_override("font_size", 14)
+		var id: String = ch[1]
+		b.pressed.connect(func(): card_action(id))
+		flow.add_child(b)
+	_card_body.add_child(flow)
+	_card.reset_size()
+
+
+func card_action(id: String) -> void:
+	var p: Person = main.people.card_person
+	if p == null:
+		return
+	main.people.do(p, id)
+	if id in ["follow", "hold", "post"]:
+		close_card()
+	else:
+		_build_card()
+
+
+# ------------------------------------------------------------------ squad bar
+func refresh_squad() -> void:
+	var col := _squad_col
+	if (col and not (_squad is VBoxContainer)) or (not col and not (_squad is HBoxContainer)):
+		var nb: Container = VBoxContainer.new() if col else HBoxContainer.new()
+		_squad.replace_by(nb)
+		_squad.queue_free()
+		_squad = nb
+	_squad.add_theme_constant_override("separation", 8)
+	for c in _squad.get_children():
+		_squad.remove_child(c)
+		c.queue_free()
+	for p in main.people.squad:
+		var b := Button.new()
+		b.text = p.first.substr(0, 1)
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(FACE, FACE)
+		b.add_theme_font_size_override("font_size", 17)
+		var sel: bool = p.get_meta("sel", false)
+		var sb: StyleBoxFlat = ui._box(Color(p.color.r, p.color.g, p.color.b, 0.9), AMBER if sel else Color(CREAM.r, CREAM.g, CREAM.b, 0.6), 3 if sel else 1, int(FACE * 0.5))
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+			b.add_theme_stylebox_override(st, sb)
+		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(c, Color("fff6e2"))
+		b.pressed.connect(func(): _face(p))
+		_squad.add_child(b)
+
+
+## tap a face = select; tap a selected face again = their card (orders), by radio
+func _face(p: Person) -> void:
+	if p.get_meta("sel", false):
+		p.set_meta("sel", false)
+		refresh_squad()
+		open_card(p)
+	else:
+		p.set_meta("sel", true)
+		refresh_squad()
+		ui.toast("%s selected. Tap a spot to send them, or the face again for orders." % p.first)
