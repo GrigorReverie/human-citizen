@@ -14,6 +14,7 @@ var body_wet := 0.0             # 0..1, drips after wading
 var carry := 0                  # steps of dirt left on the soles
 var carry_max := 1
 var carry_col := Color.BLACK
+var carry_key := &""             # which ground the boots carry
 var in_water := false
 var depth := 0.0
 var speed := 0.0
@@ -52,12 +53,13 @@ func _physics_process(delta: float) -> void:
 	depth = fx.depth_at(p)
 	feel = feel.lerp(fx.ground_feel(p), minf(1.0, delta * 5.0))
 	# deep snow: the legs plough a path right where the body goes, from the moment it is in the snow
-	var deep_snow := fx.is_snow(p) and fx.ground_feel(p).x > 0.15
+	var sdep := fx.snow_depth(p)
+	var deep_snow := sdep > 0.08
 	if deep_snow:
 		if _plough == Vector3.INF:
 			_plough = p
 		if (p - _plough).length() >= 0.05:
-			fx.plough(_plough, p, fx.ground_feel(p).x, stance)
+			fx.plough(_plough, p, sdep, stance)
 			_plough = p
 	else:
 		_plough = Vector3.INF

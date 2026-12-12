@@ -112,7 +112,24 @@ vec4 swept(vec2 p, vec2 hs, float wear, vec3 base) {
 	return vec4(col, al * (1.0 - smoothstep(0.4, 1.0, wear)));
 }
 
+// dry sand: the walls ran in as the boot came out, so only a soft, slightly wider dish is left,
+// its outline uneven, no sole shape at all
+float slump_sd(vec2 p) {
+	float a = atan(p.y, p.x);
+	float seed = fract(sin(dot(floor(wp.xz * 2.0), vec2(12.9898, 78.233))) * 43758.5453);
+	float wob = 0.012 * sin(a * 3.0 + seed * 19.0) + 0.008 * sin(a * 7.0 + seed * 41.0) + 0.004 * sin(a * 13.0 + seed * 7.0);
+	vec2 q = p * vec2(0.92, 1.0);
+	float heel = ellipse(q - vec2(0.0, -0.085), vec2(0.07, 0.075));
+	float sole = ellipse(q - vec2(0.0, 0.06), vec2(0.078, 0.12));
+	float k = 0.05;
+	float h = clamp(0.5 + 0.5 * (sole - heel) / k, 0.0, 1.0);
+	return mix(sole, heel, h) - k * h * (1.0 - h) + wob;
+}
+
 float shape(vec2 p, float kind, vec2 hs) {
+	if (kind > 8.5) {
+		return slump_sd(p);
+	}
 	if (kind < 1.5) {
 		// boot sole 0.11 x 0.29 m: heel block + forefoot, small gap at the arch
 		float heel = sd_box(p - vec2(0.0, -0.105), vec2(0.043, 0.04), 0.03);
@@ -144,7 +161,7 @@ void fragment() {
 	float wear = cust.y;
 	float frozen = step(1.5, cust.z);
 	float water = cust.z - frozen * 2.0;
-	if (kind > 5.5) {
+	if (kind > 5.5 && kind < 8.5) {
 		float vis0 = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
 		if (kind > 7.5) {
 			vec4 sw = swept(lp, half_size, wear, tint.rgb);
@@ -215,15 +232,19 @@ void fragment() {
 		}
 	} else {
 	float relief = cust.w * (1.0 - wear * 0.8);
+	bool slump = kind > 8.5;
 	float d = shape(lp, kind, half_size);
 	float px = max(fwidth(d), 0.0008);
-	float soft = px + 0.004 + 0.03 * wear;
+	float soft = px + (slump ? 0.03 : 0.004) + 0.03 * wear;
 	float inside = 1.0 - smoothstep(-soft, soft, d);
 	// rim: the wall on the sun side lies in shadow, the far wall catches the light
 	vec2 gr = vec2(shape(lp + vec2(0.004, 0.0), kind, half_size) - d, shape(lp + vec2(0.0, 0.004), kind, half_size) - d);
 	vec2 n = normalize(gr + vec2(1e-5));
+	if (slump) {
+		n = normalize(lp / vec2(0.085, 0.19) + vec2(1e-5));     // a smooth dish: no creases from the outline
+	}
 	float side = dot(n, normalize(sun_l + vec2(1e-5)));
-	float rim_w = 0.018 + 0.03 * relief + px;
+	float rim_w = (slump ? 0.045 : 0.018) + 0.03 * relief + px;
 	float band_in = inside * smoothstep(-rim_w, 0.0, d);
 	float band_out = (1.0 - inside) * (1.0 - smoothstep(0.0, rim_w * 0.8, d));
 	float fade = 1.0 - smoothstep(0.55, 1.0, wear);
@@ -236,6 +257,22 @@ void fragment() {
 	// lit far rim (pushed-up edge)
 	float hi = (band_out * 0.8 + band_in * 0.5) * max(-side, 0.0) * relief * fade * (0.25 + 0.75 * vis);
 	col += sun_color.rgb * hi * 0.16;
+	if (slump) {
+		// grains spilled over the rim and run down inside: fine speckle, no line anywhere
+		vec2 gq = lp / 0.014;
+		vec2 gc = floor(gq);
+		float gh = fract(sin(dot(gc + floor(wp.xz * 7.0), vec2(41.3, 289.1))) * 15731.743);
+		float zone = (1.0 - smoothstep(-0.01, 0.08, d)) * smoothstep(-0.05, 0.0, d) * fade;
+		zone *= 0.5 + 0.5 * sin(gc.x * 1.7 + gc.y * 2.3 + gh * 6.0);
+		if (gh < 0.22 * zone) {
+			float gd = length(gq - gc - 0.5);
+			float g = 1.0 - smoothstep(0.25, 0.42, gd);
+			bool lite = fract(gh * 7.31) > 0.3;
+			vec3 gcol = lite ? sun_color.rgb * 0.22 : lit_tint * 0.6;
+			col = mix(col, gcol * (lite ? 1.0 : 0.6), g * 0.7);
+			a = max(a, g * 0.55 * fade);
+		}
+	}
 	// rain water or ice standing in the print
 	if (water > 0.01) {
 		float fill = (1.0 - smoothstep(-soft, soft, d + 0.03 * (1.0 - water))) * fade;

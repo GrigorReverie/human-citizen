@@ -157,8 +157,9 @@ func _run() -> void:
 	await walk([Vector3(-35, 0, -4)])
 	var v_snow: float = 10.0 / (fx.now - t_snow)
 	var sink_snow: float = -cap.global_position.y
-	ok(sink_snow > 0.3 and sink_snow < 0.45, "deep snow: the walker sinks in to the shin (%.2f m)" % sink_snow)
-	ok(v_snow < 0.85, "deep snow is slow going (%.2f m/s)" % v_snow)
+	var sd_here: float = fx.snow_depth(cap.global_position)
+	ok(absf(sink_snow - 0.92 * sd_here) < 0.08, "the walker sinks as deep as the snow lies (%.2f m in %.2f m)" % [sink_snow, sd_here])
+	ok(v_snow < 1.25, "knee-deep snow is slow going (%.2f m/s)" % v_snow)
 	# along a metre of the walk: the path never stops, and somewhere in it a boot went in deep
 	var path_d := 1.0
 	var hole_d := 0.0
@@ -170,14 +171,43 @@ func _run() -> void:
 		"deep snow: a ploughed path (%.2f m) with long boot holes (%.2f m deep, %d), no flat prints" % [path_d, hole_d, fx.snow_holes])
 	ok(fx.deform.depth_at(Vector3(-35, 0, -5.2)) == 0.0, "no track ahead of where the walker has been")
 	ok(fx.parts.born_by.get(FxParticles.CLOD, 0) - clod0 >= 30, "each step kicks out lumps of snow (%d)" % (fx.parts.born_by.get(FxParticles.CLOD, 0) - clod0))
+	# ankle-deep snow: short prints, no ploughed path
+	await fresh()
+	lab.go_to(Vector3(-35, 0, 14))
+	await wait(0.5)
+	await walk([Vector3(-35, 0, 10.5)])
+	var sh_hole := 0.0
+	for k in 41:
+		for j in 13:
+			sh_hole = maxf(sh_hole, fx.deform.depth_at(Vector3(-35.18 + 0.03 * j, 0, 13.0 - 0.05 * k)))
+	ok(-cap.global_position.y < 0.08 and sh_hole > 0.03 and sh_hole < 0.08 and fx.snow_holes >= 3,
+		"ankle-deep snow: shallow prints (%.2f m), the walker hardly sinks (%.2f m)" % [sh_hole, -cap.global_position.y])
+	ok(fx.deform.depth_at(Vector3(-35, 0, 12.0)) < 0.03 or fx.deform.depth_at(Vector3(-35, 0, 11.5)) < 0.03, "ankle-deep snow: no ploughed path between the prints")
+	# waist-deep snow: a cleared channel nearly to the bottom, snow heaped beside it, a crawl of a walk
+	await fresh()
+	lab.go_to(Vector3(-37, 0, -10.5))
+	await wait(1.5)
+	var t_deep: float = fx.now
+	await walk([Vector3(-37, 0, -14.0)])
+	var v_deep: float = 3.5 / (fx.now - t_deep)
+	ok(-cap.global_position.y > 1.0, "the deepest snow comes a little above the waist (%.2f m)" % -cap.global_position.y)
+	ok(v_deep < 0.6, "waist-deep snow is a crawl of a walk (%.2f m/s)" % v_deep)
+	var ch: float = fx.deform.depth_at(Vector3(-37, 0, -12.5))
+	var bm := 0.0
+	for j in 20:
+		bm = maxf(bm, fx.deform.pile_at(Vector3(-37.3 - 0.03 * j, 0, -12.5)))
+	ok(ch > 0.8 and bm > 0.03, "waist deep: a cleared channel (%.2f m) with a berm pushed up beside it (%.2f m)" % [ch, bm])
 	# walking in from the salt: the track starts where the snow starts, and crossing paths merge
 	await fresh()
 	lab.go_to(Vector3(-25, 0, 3))
 	await wait(0.5)
 	await walk([Vector3(-33, 0, 3), Vector3(-33, 0, 6), Vector3(-31, 0, 6), Vector3(-31, 0, 0)])
-	ok(fx.deform.depth_at(Vector3(-27.0, 0, 3)) == 0.0 and fx.deform.depth_at(Vector3(-29.0, 0, 3)) > 0.05,
-		"coming in from the salt, the track starts at the edge of the snow (%.3f, %.3f)" % [fx.deform.depth_at(Vector3(-27.0, 0, 3)), fx.deform.depth_at(Vector3(-29.0, 0, 3))])
-	ok(fx.deform.depth_at(Vector3(-31, 0, 3)) > 0.1 and fx.deform.depth_at(Vector3(-31, 0, 3)) <= 0.5,
+	var in_d := 0.0
+	for j in 13:
+		in_d = maxf(in_d, fx.deform.depth_at(Vector3(-30.5 + 0.05 * j, 0, 2.82 + 0.03 * j)))
+	ok(fx.deform.depth_at(Vector3(-27.0, 0, 3)) == 0.0 and in_d > 0.03,
+		"coming in from the salt, the track starts at the edge of the snow (%.3f, %.3f)" % [fx.deform.depth_at(Vector3(-27.0, 0, 3)), in_d])
+	ok(fx.deform.depth_at(Vector3(-31, 0, 3)) > 0.1 and fx.deform.depth_at(Vector3(-31, 0, 3)) <= 0.45,
 		"where the path crosses itself the two tracks merge into one")
 	await fresh()
 	lab.go_to(Vector3(21, 0, 8))
@@ -196,14 +226,14 @@ func _run() -> void:
 	await fresh()
 	lab.go_to(Vector3(-12, 0, -4))
 	await walk([Vector3(-4, 0, -4)])
-	var sand0 := count(FxMarks.BOOT, &"sand")
+	var sand0 := count(FxMarks.SLUMP, &"sand")
 	fx.age_speed = 8.0
 	await wait(5.0)
-	ok(count(FxMarks.BOOT, &"sand") == sand0, "calm air: sand prints are still there after 40 s (%d)" % sand0)
+	ok(count(FxMarks.SLUMP, &"sand") == sand0, "calm air: sand prints are still there after 40 s (%d)" % sand0)
 	lab.set_weather("SANDSTORM")
 	born0 = fx.parts.born
 	await wait(5.0)
-	ok(count(FxMarks.BOOT, &"sand") == 0, "a sandstorm wipes sand prints within 40 s")
+	ok(count(FxMarks.SLUMP, &"sand") == 0, "a sandstorm wipes sand prints within 40 s")
 	ok(fx.parts.born > born0, "strong wind lifts gust dust off loose ground")
 
 	await fresh(&"pell")
@@ -215,6 +245,16 @@ func _run() -> void:
 	ok(moon0 >= 5 and count(FxMarks.BOOT, &"regolith") == moon0, "Pell: prints never fade (%d after 10 game minutes)" % moon0)
 	ok(fx.rain == 0.0 and fx.wet == 0.0 and fx.depth_at(Vector3(21, 0, 30)) == 0.0, "Pell: no weather, no water")
 	ok(absf(fx.g - 1.6) < 0.01, "Pell gravity 1.6, Tessaly 7.4")
+
+	# from one ground to the next: the boots bring the last one along for a few steps; puffs are painted wisps
+	await fresh()
+	lab.go_to(Vector3(20, 0, 4))
+	await wait(0.5)
+	var car0: int = fx.carried_steps
+	var wisp0: int = fx.parts.born_by.get(FxParticles.WISP, 0)
+	await walk([Vector3(6, 0, 4)])
+	ok(fx.carried_steps - car0 >= 2, "off the mud onto dust, the boots leave mud for a few steps (%d)" % (fx.carried_steps - car0))
+	ok(fx.parts.born_by.get(FxParticles.WISP, 0) - wisp0 >= 6, "dust steps throw flat painted wisps (%d)" % (fx.parts.born_by.get(FxParticles.WISP, 0) - wisp0))
 
 	# water
 	await fresh()

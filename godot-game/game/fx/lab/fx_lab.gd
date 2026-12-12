@@ -85,6 +85,7 @@ func _ready() -> void:
 	add_child(fx)
 	fx.surface_fn = surface_at
 	fx.ground_fn = ground_y
+	fx.snow_depth_fn = snow_depth
 	fx.water_fn = water_y
 	fx.indoor_fn = indoor_at
 	fx.register_water(ground_mat)
@@ -124,12 +125,37 @@ func _ready() -> void:
 
 
 # ------------------------------------------------------------------ the place (what Fx asks)
+## The plots don't meet in straight lines: their borders wander (same wobble as the ground shader).
+static func edge_off(x: float, z: float) -> float:
+	return 0.35 * sin(z * 1.7 + x * 0.3) + 0.2 * sin(z * 4.3 + 1.1) + 0.12 * sin(x * 5.1 + z * 3.7)
+
+
+## Snow depth on the snow plot: five bands front to back, ankle deep to a little above the waist,
+## easing into each other, and thinning out over the last 1.6 m toward the plot's edges.
+const SNOW_BANDS := [[12.0, 0.06], [6.0, 0.25], [0.0, 0.5], [-6.0, 0.8], [-12.0, 1.15]]
+
+
+func snow_depth(p: Vector3) -> float:
+	if surface_at(p) != &"snow":
+		return 0.0
+	var d: float = SNOW_BANDS[0][1]
+	for i in range(1, SNOW_BANDS.size()):
+		var mid: float = (SNOW_BANDS[i - 1][0] + SNOW_BANDS[i][0]) * 0.5
+		d = lerpf(d, SNOW_BANDS[i][1], smoothstep(mid + 0.8, mid - 0.8, p.z))
+	var xo := p.x + edge_off(p.x, p.z)
+	var zo := absf(p.z) + 0.6 * edge_off(p.z * 1.3, p.x)
+	var inside := minf(minf(xo - X0, X0 + W - xo), ZH - zo)
+	return d * smoothstep(0.0, 1.6, inside)
+
+
 func surface_at(p: Vector3) -> StringName:
 	if INDOOR.has_point(Vector2(p.x, p.z)):
 		return &"hard"
 	var moon := world == &"pell"
-	if absf(p.z) < ZH and p.x >= X0 and p.x < PAVE_X1:
-		var i := int((p.x - X0) / W)
+	var xo := p.x + edge_off(p.x, p.z)
+	var zo := absf(p.z) + 0.6 * edge_off(p.z * 1.3, p.x)
+	if zo < ZH and xo >= X0 and xo < PAVE_X1:
+		var i := int((xo - X0) / W)
 		if i >= 5:
 			return &"hard"
 		return &"regolith" if moon else STRIPS[i]
@@ -467,18 +493,23 @@ func _build_props() -> void:
 		mi.add_child(body)
 	# names painted flat on the ground at the back of each plot (nothing stands in the view)
 	for i in STRIPS.size():
-		_ground_label(String(FxSurfaces.TABLE[STRIPS[i]]["label"]).to_upper(), Vector3(X0 + W * (i + 0.5), 0, -ZH + 1.6))
+		# just past the back of each plot, so no track runs under the letters
+		_ground_label(String(FxSurfaces.TABLE[STRIPS[i]]["label"]).to_upper(), Vector3(X0 + W * (i + 0.5), 0, -ZH - 1.4))
 	_ground_label("PAVING", Vector3(36, 0, -ZH + 1.6), true)
+	for b in SNOW_BANDS:
+		var depth: float = b[1]
+		var txt := ("%d CM" % roundi(depth * 100.0)) if depth < 1.0 else ("%.2f M" % depth)
+		_ground_label(txt, Vector3(X0 - 1.6, 0, b[0]), false, 0.006)
 	_ground_label("INDOORS", Vector3(INDOOR.get_center().x, 0, INDOOR.position.y + 1.0), true)
 	_ground_label("POOL", Vector3(POOL_C.x, 0, POOL_C.y - POOL_R.y - 2.6))
 	_ground_label("LANDING FIELD", Vector3(FIELD_C.x, 0, FIELD_C.y + FIELD_R + 2.0), true)
 
 
-func _ground_label(text: String, p: Vector3, always := false) -> void:
+func _ground_label(text: String, p: Vector3, always := false, px := 0.012) -> void:
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = 96
-	l.pixel_size = 0.012
+	l.pixel_size = px
 	l.outline_size = 0
 	l.modulate = Color(0.13, 0.12, 0.11, 0.6)
 	l.shaded = false

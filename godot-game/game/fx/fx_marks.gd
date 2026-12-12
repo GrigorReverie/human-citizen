@@ -14,6 +14,7 @@ const BLOT := 5
 const DEEP := 6                 # deep boot hole (mud); relief = depth in metres
 const TRENCH := 7               # (unused: deep snow is carved into FxDeform now) ploughed trench + boot hole
 const SWEEP := 8                # ground swept by an engine blast
+const SLUMP := 9                # boot in dry sand: the walls run in, a soft dish with a crumbly rim
 
 var count := 1024
 var made := 0                               # total made (tests)

@@ -10,6 +10,7 @@ const DROP := 2.0
 const JET := 3.0                # blast dash, stretched along its flight
 const CLOD := 4.0               # lump of snow or mud
 const BILLOW := 5.0             # blast cloud
+const WISP := 6.0               # step puff: a flat painted shape (curl, smear, cluster or swirl), dissolves as it fades
 
 var count := 768
 var born := 0                 # total spawned (tests)

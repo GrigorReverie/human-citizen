@@ -22,6 +22,7 @@ varying float v_kind;
 varying float v_seed;
 varying float v_aspect;         // stretched length / width
 varying vec2 v_sun;             // sun direction on screen (for the lit half of a billow)
+varying float v_u;              // age 0..1
 
 void vertex() {
 	vec3 p0 = MODEL_MATRIX[3].xyz;
@@ -37,6 +38,7 @@ void vertex() {
 	float gy = INSTANCE_CUSTOM.y;
 	float seed = INSTANCE_CUSTOM.w;
 	float size = mix(a.z, b.x, kind > 4.5 ? pow(u, 0.35) : sqrt(u));
+	v_u = u;
 	float alpha = COLOR.a;
 	vec3 pos;
 	vec3 vel;
@@ -48,7 +50,9 @@ void vertex() {
 		pos = p0 + term * t + (v0 - term) * e;
 		vel = term + (v0 - term) * ek;
 		if (kind < 0.5 || kind > 4.5) {
-			if (kind > 4.5) {
+			if (kind > 5.5) {
+				alpha *= smoothstep(0.0, 0.03, u);          // a wisp dissolves (fragment), no flat fade
+			} else if (kind > 4.5) {
 				alpha *= smoothstep(0.0, 0.04, u) * (1.0 - u * u);
 			} else {
 				alpha *= smoothstep(0.0, 0.1, u) * (1.0 - u);
@@ -75,6 +79,9 @@ void vertex() {
 		}
 	}
 	float min_px = (kind < 0.5 || kind > 4.5) ? 3.0 : 1.6;
+	if (kind > 5.5 && k > 0.001) {
+		pos.y = max(pos.y, gy + size * 0.25);
+	}
 	size = max(size, mpp * min_px);
 	if (t < 0.0 || t > life) {
 		size = 0.0;
@@ -88,7 +95,13 @@ void vertex() {
 		// motion streak: a droplet 0.035 s of flight long, a blast dash 0.05 s
 		len = size + spd * (kind < 2.5 ? 0.035 : 0.075);
 	}
-	if (kind > 3.5) {
+	if (kind > 5.5) {
+		// wisps lie along the ground on screen, a little tilted; smears are long, curls round
+		float r = (seed - 0.5) * 0.7 + t * 0.25 * (seed - 0.5);
+		ax = vec2(cos(r), sin(r));
+		float v4 = fract(seed * 7.13);
+		len = size * (v4 < 0.35 ? 1.0 : (v4 < 0.65 ? 2.2 + seed : 1.25));
+	} else if (kind > 3.5) {
 		// clods and billows turn a little as they fly; every one sits at its own angle
 		float r = seed * 6.2832 + (kind < 4.5 ? t * 6.0 * (seed - 0.5) : t * 0.4 * (seed - 0.5));
 		ax = vec2(cos(r), sin(r));
@@ -131,6 +144,48 @@ void fragment() {
 		} else {
 			col = mix(col, vec3(1.0), smoothstep(0.1, 0.3, p.y - head + 0.3) * 0.35);   // a glint at the head
 		}
+	} else if (v_kind > 5.5) {
+		// step puff, painted flat: four looks picked by the seed, a lit and a shaded side, crisp edge,
+		// and it breaks up from the edge inward as it dies instead of going see-through
+		float s = v_seed * 6.2832;
+		float v4 = fract(v_seed * 7.13);
+		vec2 p = vec2(q.x, q.y * v_aspect) * 2.6;           // width units, with room so no shape touches the quad edge
+		float L = v_aspect * 1.3;
+		float d;
+		if (v4 < 0.35) {
+			// curl: a lumpy round puff
+			float ang = atan(p.y, p.x);
+			float lump = 1.0 + 0.16 * sin(3.0 * ang + s) + 0.1 * sin(5.0 * ang + s * 2.7) + 0.06 * sin(9.0 * ang + s * 4.3);
+			d = length(p) / lump - 0.8;
+		} else if (v4 < 0.65) {
+			// smear: a low drift along the ground, thick at one end, thinning to a tail
+			float y = clamp(p.y, -L + 0.9, L - 0.9);
+			float r = mix(0.25, 0.75, smoothstep(-L, L, y)) * (1.0 + 0.12 * sin(y * 3.0 + s));
+			d = length(vec2(p.x, p.y - y)) - r;
+		} else if (v4 < 0.85) {
+			// cluster: three or four small blobs kicked together
+			d = 1e3;
+			for (int i = 0; i < 4; i++) {
+				float fi = float(i);
+				vec2 c = vec2(sin(s + fi * 2.1), cos(s * 1.3 + fi * 2.7)) * 0.45;
+				float r = 0.28 + 0.14 * fract(v_seed * (3.7 + fi));
+				d = min(d, length(p - c) - r);
+			}
+		} else {
+			// swirl: a crescent thrown off the heel
+			float r0 = length(p);
+			float ang = atan(p.y, p.x) - s;
+			float arc = abs(fract(ang / 6.2832 + 0.5) - 0.5) * 6.2832;   // 0 at the arc's middle
+			d = max(abs(r0 - 0.6) - 0.22 * (1.0 - arc / 2.4), arc - 2.2);
+		}
+		// dissolve: the edge eats in and breaks up as the puff ages
+		float br = (sin(p.x * 7.0 + s * 3.0) * sin(p.y * 6.0 - s) * 0.5 + 0.5);
+		float eat = smoothstep(0.35, 1.0, v_u) * (0.75 + 0.6 * br);
+		float aa = fwidth(d) * 1.2 + 0.02;
+		m = 1.0 - smoothstep(-eat - aa, -eat + aa, d);
+		// painted two-tone: sun side warm and light, the other side cool
+		float lit = dot(normalize(p + vec2(1e-4)), v_sun) + 0.35 * (sin(p.x * 3.0 + s) * 0.5);
+		col = lit > -0.1 ? col * 1.07 : mix(col, shade_color.rgb, 0.3) * 0.86;
 	} else {
 		// lumpy outline: three lobes and a few bumps, different for every particle
 		float ang = atan(q.y, q.x);
