@@ -5,8 +5,6 @@ extends CharacterBody3D
 ## and in the command chair he is "seat". He boards and leaves by the stern ramp.
 ## Where the hull hides him a soft cream ghost shows through (project rule).
 
-const SPRITE := preload("res://shaders/sprite.gdshader")
-const GHOST := preload("res://shaders/sprite_ghost.gdshader")
 const WALK := 1.6
 const RUN := 3.6
 const GRAVITY := 9.8
@@ -24,16 +22,8 @@ var stance := 0                 # 0 stand, 1 kneel, 2 crawl
 var crumbs := []                # trail for followers: {m: mode, p: Vector2}
 var moving_speed := 0.0
 var _speed := 0.0
-var _anim_t := 0.0
-var _move := "idle"
-var _sheet := {}
-var _tex := {}
-var _quads := {}
-var _sprite: MeshInstance3D
-var _ghost: MeshInstance3D
-var _mat: ShaderMaterial
-var _gmat: ShaderMaterial
 var _shape: CollisionShape3D
+var sprite: CaptainSprite
 
 
 func _ready() -> void:
@@ -47,28 +37,8 @@ func _ready() -> void:
 	_shape.shape = cap
 	_shape.position.y = 0.9
 	add_child(_shape)
-	_sheet = JSON.parse_string(FileAccess.get_file_as_string("res://people/captain/sprites.json"))
-	for mv in ["idle", "walk", "run"]:
-		_tex[mv] = [load("res://people/captain/%s_8_c.png" % mv), load("res://people/captain/%s_8_n.png" % mv)]
-		var q := QuadMesh.new()
-		q.size = Vector2(float(_sheet[mv]["cw"]), float(_sheet[mv]["ch"])) / PXM
-		_quads[mv] = q
-	_mat = ShaderMaterial.new()
-	_mat.shader = SPRITE
-	_gmat = ShaderMaterial.new()
-	_gmat.shader = GHOST
-	_gmat.render_priority = 50
-	_sprite = MeshInstance3D.new()
-	_sprite.material_override = _mat
-	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_sprite.top_level = true
-	add_child(_sprite)
-	_ghost = MeshInstance3D.new()
-	_ghost.material_override = _gmat
-	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ghost.top_level = true
-	add_child(_ghost)
-	_show_frame()
+	sprite = CaptainSprite.new()
+	add_child(sprite)
 
 
 func feet() -> Vector3:
@@ -129,6 +99,8 @@ func _physics_process(delta: float) -> void:
 	var move := Vector3(dir2.x, 0, dir2.y).rotated(Vector3.UP, yaw)
 	if move.length() > 1.0:
 		move = move.normalized()
+	if stance != 0:
+		running = false
 	var target: float = (RUN if running else WALK) * amount * STANCE_SPEED[stance]
 	_speed = move_toward(_speed, target, 12.0 * delta)
 	var flat := move.normalized() * _speed if amount > 0.01 else Vector3.ZERO
@@ -180,57 +152,15 @@ func _crumb() -> void:
 
 
 func _animate(delta: float) -> void:
-	var mv := "idle"
-	if moving_speed > 2.4:
-		mv = "run"
-	elif moving_speed > 0.15:
-		mv = "walk"
-	if mv != _move:
-		_move = mv
-		_anim_t = 0.0
-	var fps := float(_sheet[mv]["fps"])
-	if mv == "walk":
-		fps *= clampf(moving_speed / 1.57, 0.5, 1.5)
-	elif mv == "run":
-		fps *= clampf(moving_speed / 3.58, 0.7, 1.3)
-	_anim_t += delta * fps
-	_show_frame()
+	sprite.facing = facing
+	sprite.camera = camera_rig.camera if camera_rig else null
+	var hidden_aboard: bool = main != null and main.get("flight") != null and mode != "world" and lp.x > -22.0 and main.flight.inside < 0.999
+	sprite.shown = not (hidden_aboard and (main.flight.airborne() or main.flight.phase == "prep" or main.flight.inside > 0.0))
+	sprite.indoor = mode != "world" and lp.x > -22.0
+	sprite.drive(delta, moving_speed if mode != "seat" else 0.0, stance)
 
 
 func _show_frame() -> void:
-	var sh: Dictionary = _sheet[_move]
-	var n := int(sh["n"])
-	var f := int(_anim_t)
-	if _move == "idle":
-		var k := f % (2 * n - 2)             # ping-pong 0..6..1
-		f = k if k < n else 2 * n - 2 - k
-	else:
-		f = f % n
-	var yaw: float = camera_rig.yaw if camera_rig else deg_to_rad(-45.0)
-	var right := Vector3(1, 0, 0).rotated(Vector3.UP, yaw)
-	var fwd := Vector3(0, 0, -1).rotated(Vector3.UP, yaw)
-	var d3 := Vector3(facing.x, 0, facing.y)
-	var row := posmod(roundi(atan2(-d3.dot(right), -d3.dot(fwd)) / (PI / 4.0)), 8)
-	var tex: Array = _tex[_move]
-	var tw := float(tex[0].get_width())
-	var thh := float(tex[0].get_height())
-	var cw := float(sh["cw"])
-	var ch := float(sh["ch"])
-	var fr := Vector4(f * cw / tw, row * ch / thh, cw / tw, ch / thh)
-	var cam_basis := Basis.IDENTITY
-	if camera_rig and camera_rig.camera:
-		cam_basis = camera_rig.camera.global_basis
-	var off := cam_basis.x * ((cw * 0.5 - float(sh["ax"])) / PXM) + cam_basis.y * ((float(sh["ay"]) - ch * 0.5) / PXM)
-	var aboard_hidden: bool = main != null and main.flight != null and mode != "world" and lp.x > -22.0 and main.flight.inside < 0.999
-	var show: bool = not (aboard_hidden and (main.flight.airborne() or main.flight.phase == "prep" or main.flight.inside > 0.0))
-	for mi in [_sprite, _ghost]:
-		mi.mesh = _quads[_move]
-		mi.global_transform = Transform3D(cam_basis, global_position + off)
-		mi.visible = show
-	_mat.set_shader_parameter("col", tex[0])
-	_mat.set_shader_parameter("nrm", tex[1])
-	_mat.set_shader_parameter("frame", fr)
-	_mat.set_shader_parameter("foot", global_position)
-	_mat.set_shader_parameter("indoor", 1.0 if (mode != "world" and lp.x > -22.0) else 0.0)
-	_gmat.set_shader_parameter("col", tex[0])
-	_gmat.set_shader_parameter("frame", fr)
+	sprite.show_frame()
+
+

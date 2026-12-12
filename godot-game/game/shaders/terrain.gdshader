@@ -1,0 +1,136 @@
+// Halden Flats ground: the paved apron with the 66 m landing ring (as before), and around it the desert
+// from the biome kit palette: sand, salt crust, gravel, red soil, pale bleach, dry wash bed.
+// Vertex colour = masks painted by halden.gd (r wash bed, g gravel, b crust, a road).
+// Weather on top of the clean base: wet darkening, puddles in low spots, rain rings, sand blowing over the ground.
+shader_type spatial;
+render_mode unshaded, world_vertex_coords;
+
+#include "res://shaders/light_common.gdshaderinc"
+#include "res://shaders/wx_common.gdshaderinc"
+
+uniform vec4 paving : source_color = vec4(0.62, 0.6, 0.56, 1.0);
+uniform vec4 pad : source_color = vec4(0.55, 0.54, 0.52, 1.0);
+uniform vec4 ring_dark : source_color = vec4(0.3, 0.3, 0.3, 1.0);
+uniform vec4 hazard : source_color = vec4(0.84, 0.66, 0.2, 1.0);
+uniform vec4 c_sand : source_color = vec4(0.827, 0.647, 0.42, 1.0);
+uniform vec4 c_crust : source_color = vec4(0.788, 0.604, 0.4, 1.0);
+uniform vec4 c_gravel : source_color = vec4(0.647, 0.518, 0.4, 1.0);
+uniform vec4 c_soil : source_color = vec4(0.604, 0.373, 0.243, 1.0);
+uniform vec4 c_bleach : source_color = vec4(0.878, 0.788, 0.635, 1.0);
+uniform vec4 c_bed : source_color = vec4(0.718, 0.463, 0.314, 1.0);
+uniform float ring_radius = 33.0;
+uniform float apron_half = 52.5;
+
+varying vec3 wp;
+varying vec3 wn;
+varying vec4 mk;
+
+void vertex() {
+	wp = VERTEX;
+	wn = NORMAL;
+	mk = COLOR;
+}
+
+float line(float v, float w) {
+	float fw = fwidth(v);
+	return 1.0 - smoothstep(w - fw, w + fw, abs(v));
+}
+
+void fragment() {
+	vec2 p = wp.xz;
+	float r = length(p);
+	float n1 = wx_noise(p * 0.035);
+	float n2 = wx_noise(p * 0.13 + 11.0);
+	float n3 = wx_noise(p * 0.9 + 5.0);
+	float n4 = wx_noise(p * 3.7);
+	float big = n1 * 0.6 + n2 * 0.3 + n3 * 0.1;
+	float bed = mk.r;
+	float grav = mk.g;
+	float crust = mk.b;
+	float road = mk.a;
+	vec3 nrm = normalize(wn);
+	// ---- desert
+	vec3 col = mix(c_sand.rgb, c_bleach.rgb, smoothstep(0.5, 0.8, n1) * 0.55);
+	col = mix(col, c_soil.rgb, smoothstep(0.45, 0.9, n2 * 0.5 + n1 * 0.5) * 0.3);
+	col = mix(col, c_crust.rgb * 1.04, crust * smoothstep(0.25, 0.6, n2 + 0.15));
+	col = mix(col, c_gravel.rgb, clamp(grav * (0.5 + 0.9 * n3), 0.0, 1.0));
+	col = mix(col, c_bed.rgb, clamp(bed * 1.25 - 0.1 + (n3 - 0.5) * 0.4, 0.0, 1.0));
+	col = mix(col, c_gravel.rgb * 0.92, road * 0.75);
+	vec2 wd = normalize(vec2(0.9, 0.44));
+	float open_sand = (1.0 - grav) * (1.0 - bed) * (1.0 - road);
+	float along = dot(p, wd) + 1.6 * wx_noise(p * 0.22);
+	float rip = sin(along * 8.0) * 0.5 + 0.5;
+	col *= 1.0 - 0.075 * rip * open_sand * smoothstep(0.3, 0.6, n2);
+	float cr = abs(wx_noise(p * 1.6 + 3.0) - 0.5);
+	float crack = (1.0 - smoothstep(0.0, 0.03, cr)) * max(crust * 0.65, bed * 0.55);
+	col = mix(col, col * 0.6, crack);
+	vec2 pc = floor(p * 6.0);
+	float pk = wx_hash(pc);
+	float peb = step(0.95 - 0.14 * grav - 0.08 * bed, pk) * (1.0 - smoothstep(0.2, 0.42, length(fract(p * 6.0) - 0.5)));
+	col = mix(col, col * mix(0.62, 1.22, wx_hash(pc + 3.0)), peb * (0.35 + 0.6 * grav));
+	col *= 0.94 + 0.12 * n4;
+	// tyre ruts on the road
+	float rut = road * (line(fract(mk.a * 3.0) - 0.5, 0.02));
+	col *= 1.0 - 0.0 * rut;
+	// ---- paved apron + landing ring (flat)
+	float edge = apron_half - max(abs(p.x), abs(p.y));
+	if (edge > 0.0) {
+		vec2 cell = floor(p / 3.0);
+		vec2 f = fract(p / 3.0);
+		vec3 slab = paving.rgb * (0.975 + 0.035 * wx_hash(cell)) * (0.95 + 0.08 * big);
+		float joint = max(line(f.x, 0.012), line(f.y, 0.012));
+		slab = mix(slab, slab * 0.8, joint);
+		slab *= 1.0 - 0.10 * smoothstep(0.55, 0.8, wx_noise(p * 0.08 + 7.0));
+		slab = mix(slab, ring_dark.rgb * 1.4, step(edge, 0.5));
+		if (r < ring_radius + 2.5) {
+			vec3 inner = pad.rgb * (0.95 + 0.06 * big);
+			inner = mix(inner, inner * 0.84, line(r - (ring_radius - 6.0), 0.12));
+			inner = mix(inner, inner * 0.84, line(r - 6.0, 0.12));
+			slab = r < ring_radius ? inner : slab;
+			float band = step(ring_radius, r) * step(r, ring_radius + 2.5);
+			float ang = atan(p.y, p.x) * ring_radius;
+			float stripe = step(0.5, fract(ang / 2.4));
+			float hz = step(ring_radius + 0.7, r) * step(r, ring_radius + 1.6);
+			vec3 bandc = mix(ring_dark.rgb, mix(ring_dark.rgb * 0.6, hazard.rgb, stripe), hz);
+			slab = mix(slab, bandc, band);
+		}
+		// sand drifts onto the paving from the windward edges
+		float drift = smoothstep(0.78, 1.05, wx_noise(p * 0.16 + 23.0) * 0.55 + (1.0 - smoothstep(0.0, 11.0, edge)) * 0.8);
+		col = mix(slab, col, drift * 0.8);
+		crust = 0.0;
+		open_sand = drift;
+	}
+	// ---- weather layers (additive on the clean base)
+	float wet = wx_b.x;
+	float flat_k = smoothstep(0.985, 0.999, nrm.y);
+	float low = smoothstep(0.66, 0.76, wx_noise(p * 0.06 + 31.0) * 0.7 + wx_noise(p * 0.21 + 9.0) * 0.3 + bed * 0.12);
+	float puddle = low * flat_k * smoothstep(0.45, 0.9, wet);
+	col *= 1.0 - (0.26 + 0.08 * n3) * wet;
+	vec3 water = mix(col * 0.6, sky_color.rgb * 0.8, 0.5);
+	// rain rings
+	float rain = wx_a.x;
+	float rings = 0.0;
+	if (rain > 0.02) {
+		for (int i = 0; i < 2; i++) {
+			vec2 q = p * (1.7 + float(i) * 0.9) + float(i) * 13.7;
+			vec2 c = floor(q);
+			float h1 = wx_hash(c + 0.5);
+			float t = fract(TIME * (1.1 + h1 * 0.6) + h1 * 9.0);
+			vec2 o = vec2(wx_hash(c + 1.7), wx_hash(c + 4.1)) * 0.6 + 0.2;
+			float d = length(fract(q) - o);
+			float ring = (1.0 - smoothstep(0.0, 0.035, abs(d - t * 0.38))) * (1.0 - t) * step(h1, rain * 1.2);
+			rings = max(rings, ring);
+		}
+	}
+	col = mix(col, water, puddle * 0.85);
+	col += vec3(0.5, 0.55, 0.62) * rings * (0.10 + 0.35 * puddle) * smoothstep(0.1, 0.5, wet + rain);
+	// sand blowing over the ground in strong wind (dry ground only)
+	float s = wind_vec.z;
+	vec2 d2 = wind_vec.xy;
+	vec2 q2 = vec2(dot(p, d2), dot(p, vec2(-d2.y, d2.x)));
+	float streak = wx_noise(vec2(q2.x * 0.05 - wind_vec.w * 2.2, q2.y * 0.8)) * 0.65 + wx_noise(vec2(q2.x * 0.13 - wind_vec.w * 3.6, q2.y * 2.1)) * 0.35;
+	float st = smoothstep(0.56, 0.85, streak) * smoothstep(0.38, 0.85, s) * (1.0 - wet);
+	col = mix(col, c_bleach.rgb * 1.03, st * 0.55);
+	float vis = sun_visibility(wp, nrm, FRAGCOORD.xy);
+	ALBEDO = paint_light(col, nrm, vis);
+}
