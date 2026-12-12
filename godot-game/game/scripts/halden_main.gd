@@ -53,7 +53,8 @@ func _set_sun(el: float, theta: float) -> void:
 
 
 func _ready() -> void:
-	# main.gd's _ready has run: swap the test panel for the Halden one, then add the new systems
+	super._ready()
+	# swap the test panel for the Halden one, then add the new systems
 	ui.queue_free()
 	ui = HaldenUI.new()
 	ui.main = self
@@ -89,6 +90,13 @@ func _ready() -> void:
 		captain.global_position.y = place.height_at(captain.global_position.x, captain.global_position.z) + 0.05
 	if _opts.has("wx"):
 		weather.snap(_opts["wx"])
+	if _opts.has("wxfront"):
+		weather.front = Vector2(rig._focus.x, rig._focus.z).dot(weather.wind_dir) + float(_opts["wxfront"])
+	if _opts.has("devil"):          # stills: put a dust devil at x,z
+		var dz: PackedStringArray = _opts["devil"].split(",")
+		weather._devils[0]["pos"] = Vector3(float(dz[0]), 0, float(dz[1]))
+		weather._devils[0]["born"] = true
+		weather._devils[0]["node"].material_override.set_shader_parameter("strength", 1.0)
 	if _opts.has("wxlive"):
 		weather.set_live(true)
 	if _opts.has("windfrom"):
@@ -166,6 +174,7 @@ func nearest_watcher() -> Watcher:
 
 
 func _process(delta: float) -> void:
+	super._process(delta)
 	_hf_follow()
 	var w := nearest_watcher()
 	var spd := Vector2(captain.velocity.x, captain.velocity.z).length()

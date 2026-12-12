@@ -6,13 +6,14 @@ class_name Foliage
 ## Also the record the cover rules read: where every bush is, how tall and how dense.
 
 const KIT := preload("res://shaders/kit.gdshader")
+const KIT_PLANT := preload("res://shaders/kit_plant.gdshader")
 const CHUNK := 64.0
 const CELL := 4.0
-## kind -> [sway, flutter, part, casts a shadow]
+## kind -> [sway, flutter, part, casts a shadow, lift]
 const KINDS := {
-	"rock": [0.0, 0.0, 0.0, true], "clutter": [0.0, 0.0, 0.0, false],
-	"bush": [0.16, 1.0, 1.0, true], "grass": [0.30, 0.6, 1.0, false], "stiff": [0.05, 0.3, 0.4, true],
-	"cactus": [0.006, 0.0, 0.0, true], "tree": [0.03, 1.3, 0.0, true], "deadtree": [0.012, 0.0, 0.0, true],
+	"rock": [0.0, 0.0, 0.0, true, 0.0], "clutter": [0.0, 0.0, 0.0, false, 0.0],
+	"bush": [0.16, 1.0, 1.0, true, 2.6], "grass": [0.30, 0.6, 1.0, false, 1.6], "stiff": [0.05, 0.3, 0.4, true, 3.2],
+	"cactus": [0.006, 0.0, 0.0, true, 1.8], "tree": [0.03, 1.3, 0.0, true, 8.5], "deadtree": [0.012, 0.0, 0.0, true, 8.5],
 }
 
 var lib: MeshLibrary
@@ -39,10 +40,13 @@ func _init() -> void:
 			info[m["name"]] = {"mesh": by_name[m["name"]], "rad": float(m["rad"]), "h": float(m["ext"][1])}
 	for k in KINDS:
 		var sm := ShaderMaterial.new()
-		sm.shader = KIT
+		sm.shader = KIT_PLANT if KINDS[k][0] > 0.0 and not OS.get_cmdline_user_args().has("opaque=1") else KIT
+		if KINDS[k][0] > 0.0:
+			sm.render_priority = 104
 		sm.set_shader_parameter("sway", KINDS[k][0])
 		sm.set_shader_parameter("flutter", KINDS[k][1])
 		sm.set_shader_parameter("part", KINDS[k][2])
+		sm.set_shader_parameter("lift", KINDS[k][4])
 		mats[k] = sm
 
 
@@ -85,12 +89,14 @@ func commit(hf: HeightField) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = KINDS[kind][2] > 0.0
+		mm.use_colors = mm.use_custom_data      # the Compatibility renderer loses vertex colours with custom data alone
 		mm.mesh = info[p["mesh"]]["mesh"]
 		mm.instance_count = p["xf"].size()
 		for i in p["xf"].size():
 			mm.set_instance_transform(i, p["xf"][i])
 			if mm.use_custom_data:
 				mm.set_instance_custom_data(i, Color(0, 0, 0, randf()))
+				mm.set_instance_color(i, Color.WHITE)
 			var bi: int = p["bush"][i]
 			if bi >= 0:
 				bushes[bi]["mm"] = mm
@@ -100,7 +106,7 @@ func commit(hf: HeightField) -> void:
 		mi.material_override = mats[kind]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
-		if KINDS[kind][3] and hf:
+		if KINDS[kind][3] and hf and not OS.get_cmdline_user_args().has("notwin=1"):
 			var tw := MultiMeshInstance3D.new()
 			tw.multimesh = mm
 			tw.layers = 2

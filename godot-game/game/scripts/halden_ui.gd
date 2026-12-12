@@ -7,6 +7,7 @@ var _cv_label: Label
 
 
 func _ready() -> void:
+	super._ready()
 	if tab == "DAMAGE":
 		tab = "WEATHER"
 		_build_tabs()
@@ -39,6 +40,7 @@ func _rebuild() -> void:
 
 
 func _process(_delta: float) -> void:
+	super._process(_delta)
 	if open and tab == "WEATHER" and is_instance_valid(_wx_label):
 		_wx_label.text = main.weather.readout()
 	if open and tab == "COVER" and is_instance_valid(_cv_label):

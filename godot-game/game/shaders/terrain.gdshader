@@ -51,7 +51,7 @@ void fragment() {
 	vec3 nrm = normalize(wn);
 	// ---- desert
 	vec3 col = mix(c_sand.rgb, c_bleach.rgb, smoothstep(0.5, 0.8, n1) * 0.55);
-	col = mix(col, c_soil.rgb, smoothstep(0.52, 0.8, n2) * 0.4);
+	col = mix(col, c_soil.rgb, smoothstep(0.45, 0.9, n2 * 0.5 + n1 * 0.5) * 0.3);
 	col = mix(col, c_crust.rgb * 1.04, crust * smoothstep(0.25, 0.6, n2 + 0.15));
 	col = mix(col, c_gravel.rgb, clamp(grav * (0.5 + 0.9 * n3), 0.0, 1.0));
 	col = mix(col, c_bed.rgb, clamp(bed * 1.25 - 0.1 + (n3 - 0.5) * 0.4, 0.0, 1.0));
@@ -95,7 +95,7 @@ void fragment() {
 			slab = mix(slab, bandc, band);
 		}
 		// sand drifts onto the paving from the windward edges
-		float drift = smoothstep(0.62, 0.95, wx_noise(p * 0.16 + 23.0) + (1.0 - smoothstep(0.0, 9.0, edge)) * 0.45);
+		float drift = smoothstep(0.78, 1.05, wx_noise(p * 0.16 + 23.0) * 0.55 + (1.0 - smoothstep(0.0, 11.0, edge)) * 0.8);
 		col = mix(slab, col, drift * 0.8);
 		crust = 0.0;
 		open_sand = drift;
@@ -103,9 +103,9 @@ void fragment() {
 	// ---- weather layers (additive on the clean base)
 	float wet = wx_b.x;
 	float flat_k = smoothstep(0.985, 0.999, nrm.y);
-	float low = smoothstep(0.60, 0.72, wx_noise(p * 0.06 + 31.0) * 0.7 + wx_noise(p * 0.21 + 9.0) * 0.3 + bed * 0.12);
+	float low = smoothstep(0.66, 0.76, wx_noise(p * 0.06 + 31.0) * 0.7 + wx_noise(p * 0.21 + 9.0) * 0.3 + bed * 0.12);
 	float puddle = low * flat_k * smoothstep(0.45, 0.9, wet);
-	col *= 1.0 - (0.34 + 0.1 * n3) * wet;
+	col *= 1.0 - (0.26 + 0.08 * n3) * wet;
 	vec3 water = mix(col * 0.6, sky_color.rgb * 0.8, 0.5);
 	// rain rings
 	float rain = wx_a.x;

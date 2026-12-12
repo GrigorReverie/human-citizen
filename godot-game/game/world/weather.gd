@@ -190,9 +190,9 @@ func _process(delta: float) -> void:
 	# the ground gets wet in rain and dries in sun and wind
 	var wet_goal: float = clampf(cur["rain"] * 1.6, 0.0, 1.0)
 	if wet_goal > wetness:
-		wetness = move_toward(wetness, wet_goal, delta * (0.03 + 0.09 * cur["rain"]) * (rate / 0.05 if rate > 0.05 else 1.0))
+		wetness = move_toward(wetness, wet_goal, delta * (0.03 + 0.09 * cur["rain"]) * minf(rate / 0.05, 4.0))
 	else:
-		wetness = move_toward(wetness, wet_goal, delta * 0.012 * (1.0 + 2.0 * s) * (rate / 0.05 if rate > 0.05 else 1.0))
+		wetness = move_toward(wetness, wet_goal, delta * 0.012 * (1.0 + 2.0 * s) * minf(rate / 0.05, 4.0))
 	# sandstorm wall: rolls in along the wind, passes over, and thins out when the weather changes
 	var f2 := _focus2()
 	if front_on:
@@ -219,11 +219,11 @@ func _process(delta: float) -> void:
 
 func _apply_light() -> void:
 	var over: float = smoothstep(0.55, 1.0, cur["cloud"])
-	var dim: float = (1.0 - 0.6 * over) * (1.0 - 0.25 * cur["storm"]) * (1.0 - 0.5 * dust_here) * (1.0 - 0.3 * cur["fog"])
+	var dim: float = (1.0 - 0.42 * over) * (1.0 - 0.2 * cur["storm"]) * (1.0 - 0.45 * dust_here) * (1.0 - 0.25 * cur["fog"])
 	var sun := base_sun.lerp(Color(0.78, 0.82, 0.92), 0.6 * over).lerp(Color(1.0, 0.72, 0.46), 0.7 * dust_here) * dim
 	sun += Color(1.0, 1.0, 1.0) * flash * 1.2
 	var sky := base_sky.lerp(Color(0.52, 0.55, 0.62), 0.6 * over).lerp(Color(0.34, 0.38, 0.5), 0.5 * cur["storm"]).lerp(Color(0.78, 0.62, 0.46), 0.65 * dust_here)
-	sky = sky * (1.0 + 0.25 * over) + Color(0.5, 0.5, 0.55) * flash
+	sky = sky * (1.0 + 0.35 * over) + Color(0.5, 0.5, 0.55) * flash
 	var shade := base_shade.lerp(Color(0.4, 0.42, 0.52), 0.5 * over).lerp(Color(0.6, 0.46, 0.36), 0.6 * dust_here)
 	RenderingServer.global_shader_parameter_set("sun_color", sun)
 	RenderingServer.global_shader_parameter_set("sky_color", sky)

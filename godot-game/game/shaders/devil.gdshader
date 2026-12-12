@@ -26,5 +26,5 @@ void fragment() {
 	// soft edges: fade where the surface turns away from the camera
 	float rimk = abs(dot(normalize(NORMAL), vec3(0.0, 0.0, 1.0)));
 	ALBEDO = mix(vec3(0.60, 0.43, 0.28), vec3(0.86, 0.70, 0.50), sp);
-	ALPHA = body * fade * smoothstep(0.05, 0.6, rimk) * 0.5 * strength;
+	ALPHA = body * fade * smoothstep(0.05, 0.6, rimk) * 0.72 * strength;
 }

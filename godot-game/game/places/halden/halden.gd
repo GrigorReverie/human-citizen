@@ -173,11 +173,11 @@ func _put(key: String, x: float, z: float, scl: float, kind: String, dens := 0.0
 	foliage.add(name, Vector3(x, height_at(x, z) - sink, z), _rng.randf() * TAU, scl, kind, dens, block)
 
 
-func _bush(x: float, z: float, m: float) -> void:
+func _bush(x: float, z: float, m: float, big := 1.0) -> void:
 	# plant community by moisture: creosote and green sage near the wash, dry sage and brush on the flats,
 	# yucca and cactus on the dry gravel
 	var r := _rng.randf()
-	var s := _rng.randf_range(0.75, 1.3)
+	var s := _rng.randf_range(0.8, 1.35) * big
 	if m > 0.6:
 		if r < 0.5:
 			_put("plant:creosote:live", x, z, s, "bush", 0.72)
@@ -212,15 +212,15 @@ func _grass(x: float, z: float, m: float) -> void:
 	_put("plant:grass:" + st, x, z, _rng.randf_range(0.6, 1.15), "grass", 0.4)
 
 
-func _clump(cx: float, cz: float, count: int, spread: float) -> void:
-	var m := moisture(cx, cz)
+func _clump(cx: float, cz: float, count: int, spread: float, m_set := -1.0) -> void:
+	var m := moisture(cx, cz) if m_set < 0.0 else m_set
 	for i in count:
 		var a := _rng.randf() * TAU
 		var r := sqrt(_rng.randf()) * spread
 		var x := cx + cos(a) * r
 		var z := cz + sin(a) * r
 		if free_spot(x, z) and wash_dist(x, z) > 3.5:
-			_bush(x, z, m)
+			_bush(x, z, m, 1.25 if m_set >= 0.0 else 1.0)
 	for i in count + 2:
 		var a := _rng.randf() * TAU
 		var r := sqrt(_rng.randf()) * (spread + 2.5)
@@ -230,10 +230,32 @@ func _clump(cx: float, cz: float, count: int, spread: float) -> void:
 			_grass(x, z, m)
 
 
+## a thicket you can hide in: head-high creosote in the middle, big sage around it, brush and grass at the edge
+func _thicket(cx: float, cz: float) -> void:
+	for i in 10:
+		var a := _rng.randf() * TAU
+		var r := sqrt(_rng.randf()) * (1.6 if i < 4 else 3.2)
+		var x := cx + cos(a) * r
+		var z := cz + sin(a) * r
+		if not free_spot(x, z):
+			continue
+		if i < 4:
+			_put("plant:creosote:live", x, z, _rng.randf_range(1.15, 1.45), "bush", 0.72)
+		elif i < 8:
+			_put("plant:sage:live", x, z, _rng.randf_range(1.3, 1.7), "bush", 0.85)
+		else:
+			_put("plant:brush:live", x, z, _rng.randf_range(1.0, 1.3), "bush", 0.55)
+	for i in 9:
+		var a := _rng.randf() * TAU
+		var r := 2.0 + _rng.randf() * 3.5
+		if free_spot(cx + cos(a) * r, cz + sin(a) * r):
+			_grass(cx + cos(a) * r, cz + sin(a) * r, 0.7)
+
+
 ## hand-placed: the thickets by the south edge of the apron (first cover you meet), the cave rock, the lone tree
 func _landmarks() -> void:
 	for c in [Vector2(-30, 63), Vector2(-15, 68), Vector2(-45, 70), Vector2(4, 64), Vector2(-28, 80), Vector2(-60, 62)]:
-		_clump(c.x, c.y, 7, 3.2)
+		_thicket(c.x, c.y)
 	var o := RIGHT * -120.0 + UP * 62.0
 	foliage.add(foliage.variants("rock:outcrop")[0], Vector3(o.x, height_at(o.x, o.y) - 0.6, o.y), deg_to_rad(-45.0), 1.0, "rock", 0.0, true)
 	_solid_cyl(Vector3(o.x, 0, o.y), 9.5, 12.0)
@@ -355,7 +377,7 @@ func _cliffs() -> void:
 		if _rng.randf() < 0.5:
 			var c := RIGHT * (t + _rng.randf_range(-3.0, 3.0)) + UP * (CLIFF_S + 7.0)
 			foliage.add(caps[_rng.randi() % caps.size()], Vector3(c.x, height_at(c.x, c.y) - 0.1, c.y), _rng.randf() * TAU, 1.6, "rock")
-		t += 9.4
+		t += 8.7
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()

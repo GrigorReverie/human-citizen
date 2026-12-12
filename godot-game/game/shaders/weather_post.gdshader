@@ -46,7 +46,7 @@ void fragment() {
 		over(c, a, vec3(0.16, 0.15, 0.26), sh * 0.42);
 	}
 	if (storm > 0.01) {
-		over(c, a, vec3(0.07, 0.09, 0.17), storm * 0.24);
+		over(c, a, vec3(0.07, 0.09, 0.17), storm * 0.10);
 	}
 	if (fog > 0.01) {
 		float bank = 0.65 + 0.35 * wx_fbm((p.xz - d * drift * 0.5) * 0.03);
@@ -82,10 +82,10 @@ void fragment() {
 			float h = wx_hash(vec2(colx, float(i) * 7.0));
 			float t = fract(g.y / 7.0 - TIME * (2.6 + h * 1.4) * (1.5 - float(i) * 0.25) + h * 11.0);
 			float ln = 1.0 - smoothstep(0.04, 0.16, abs(fract(g.x) - 0.5));
-			ra = max(ra, ln * smoothstep(0.7, 1.0, t) * step(1.0 - rain * 0.85, wx_hash(vec2(colx, 3.0 + float(i)))) * (1.0 - float(i) * 0.22));
+			ra = max(ra, ln * smoothstep(0.7, 1.0, t) * step(1.0 - rain * 0.6, wx_hash(vec2(colx, 3.0 + float(i)))) * (1.0 - float(i) * 0.22));
 		}
-		over(c, a, vec3(0.80, 0.85, 0.94), ra * 0.42);
-		over(c, a, vec3(0.55, 0.60, 0.70), rain * 0.10);
+		over(c, a, vec3(0.80, 0.85, 0.94), ra * 0.36);
+		over(c, a, vec3(0.55, 0.60, 0.70), rain * 0.04 * (0.4 + 0.6 * smoothstep(8.0, 70.0, dist)));
 	}
 	over(c, a, vec3(1.0, 0.98, 0.94), wx_b.y * 0.34);
 	ALBEDO = c / max(a, 1e-4);

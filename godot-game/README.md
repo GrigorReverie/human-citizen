@@ -65,3 +65,39 @@ web/             the browser build
 ```
 godot --headless --path godot-game/game --export-release "Web" ../web/index.html
 ```
+
+
+## Halden Flats: the place, weather and cover (`game/halden.tscn`)
+
+**Play:** `web/halden.html` (same engine files as `web/index.html`, its own `halden.pck`).
+Walk as before. **Stance** button bottom right (or C): stand, kneel, crawl. The bar under it fills as the captain gets
+harder to see. **TEST** has two new tabs: WEATHER (clear, breeze, gale, rain, thunderstorm, sandstorm, dust devils,
+ground fog, live weather, wind direction) and COVER (stance, how seen you are and why, what the two watchers think).
+
+Link options (desktop and tests): `wx=storm`, `wxlive=1`, `windfrom=deg`, `stance=0..2`, `at=x,z`, `zoom=`.
+
+```
+game/
+  places/halden/halden.gd     HaldenFlats: terrain (height_at), dry wash, cliff band, thickets, plant communities,
+                              rock family, pad furniture, greybox outpost. Seeded; pad centre at the origin, flat at 0.
+  places/halden/kit/          halden_kit.res (84 kit meshes) + halden_kit.json, built from the Blender biome kit:
+                              blender/export_halden_kit.py -> tools/import_kit.gd
+  world/foliage.gd            kit instances per 64 m chunk (MultiMesh), bush records, movers, rustle
+  world/weather.gd            one weather state -> shader globals, light colours, lightning, dust devils, sandstorm wall
+  world/cover.gd              how seen someone is: stance, bush height and density, in or behind, weather, rustle
+  world/watcher.gd            a person who can notice the captain (cone sight + hearing), no markers
+  scripts/halden_main.gd      the demo scene: main.gd with the ground and props swapped for the place
+  shaders/terrain.gdshader    desert ground + the pad, wet look, puddles, rain rings, blowing sand
+  shaders/kit_plant.gdshader  plants: wind sway, leaf flutter, parting around movers, see-through window on the captain
+  shaders/kit.gdshader        rocks, cliffs, clutter
+  shaders/weather_post.gdshader  cloud shadows, fog, dust, sandstorm wall, rain streaks, flash (one pass after the lines)
+  tests/halden_test.gd        headless playtest, 26 checks (godot --headless --fixed-fps 60 -s res://tests/halden_test.gd)
+  tests/halden_shots.gd       stills
+```
+
+To plug the place into another scene: add `HaldenFlats` (set `main`), call `build_ground()` and `build_props()`,
+add `Weather` (set `main`, `foliage`, `height_at`, then `attach(camera)`), call `foliage.add_mover(node)` for anyone
+who should part the bushes, and read `Cover.evaluate(pos, stance, speed, observer_pos)`.
+
+Known limits: plant shadows do not sway (the height buffer is redrawn only when the view moves 8 m); buildings are
+greybox; the captain's kneel and crawl are placeholder poses; no sound for wind, rain or thunder yet.
