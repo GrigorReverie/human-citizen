@@ -1,0 +1,65 @@
+extends Node3D
+## Fixed 3/4 camera, turned 45 degrees to a corner, looking down 35 degrees: the same orthographic
+## view the Blender art is rendered with (P14 / heads14 sprites: cam_dir 0.579, 0.579, -0.574), so
+## painted places and the live ship line up later. No camera rotation, only zoom (wheel, +/-, pinch).
+
+const PITCH_DEG := 35.0
+const YAW_DEG := -45.0          # corner view: from behind the stern, right side of the ship
+const ZOOM_MIN := 14.0          # metres of screen height
+const ZOOM_MAX := 170.0
+
+var target: Node3D
+var camera: Camera3D
+var yaw := deg_to_rad(YAW_DEG)
+var size := 72.0
+var _goal := 72.0
+var _focus := Vector3.ZERO
+var focus_offset := Vector3(0, 1.0, 0)
+
+
+func _ready() -> void:
+	camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = size
+	camera.near = 1.0
+	camera.far = 900.0
+	camera.cull_mask = 1
+	add_child(camera)
+	camera.current = true
+	if target:
+		_focus = target.global_position + focus_offset
+
+
+func zoom_by(factor: float) -> void:
+	_goal = clampf(_goal * factor, ZOOM_MIN, ZOOM_MAX)
+
+
+func snap() -> void:
+	size = _goal
+	if target:
+		_focus = target.global_position + focus_offset
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom_by(0.88)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom_by(1.0 / 0.88)
+	elif event is InputEventMagnifyGesture:
+		zoom_by(1.0 / event.factor)
+
+
+func _process(delta: float) -> void:
+	if Input.is_action_pressed("zoom_in"):
+		zoom_by(1.0 - delta * 1.2)
+	if Input.is_action_pressed("zoom_out"):
+		zoom_by(1.0 + delta * 1.2)
+	size = lerpf(size, _goal, minf(1.0, delta * 6.0))
+	camera.size = size
+	if target:
+		_focus = _focus.lerp(target.global_position + focus_offset, minf(1.0, delta * 5.0))
+	var pitch := deg_to_rad(PITCH_DEG)
+	var back := Vector3(0, sin(pitch), cos(pitch)).rotated(Vector3.UP, yaw)
+	camera.global_position = _focus + back * 400.0
+	camera.look_at(_focus, Vector3.UP)

@@ -28,6 +28,9 @@ def mats():
 CUTMAT = None
 ATTACH = []          # (obj, host name)
 HOST = {}            # obj name -> host name (kept: the animation + export move parts with their host)
+GROUND = set()       # names of parts lying loose on the ground (debris, removed service panels): the game shows them only once landed
+GROUND_LAY = []      # (objects, outward normal (model), ground xy, yaw): service panels taken off and laid flat on the pad
+MAINT_GROUND = [True]   # round 15: removed armour lies flat on the ground instead of hanging open on its hinge
 def attach(o, host):
     ATTACH.append((o, host)); HOST[o.name] = host; return o
 def place_all():
@@ -767,7 +770,26 @@ def debris_door(parts, xy, yaw):
     main = next(o for o in parts if o.name.endswith("doorout"))
     vs = [v.co for v in main.data.vertices]; c = sum(vs, Vector()) / len(vs)
     T = Matrix.Translation((xy[0], xy[1], 0.08)) @ Matrix.Rotation(math.radians(yaw), 4, 'Z') @ Matrix.Rotation(math.pi, 4, 'X') @ Matrix.Translation(-c)
-    for o in parts: o.matrix_world = T
+    for o in parts: o.matrix_world = T; GROUND.add(o.name)
+
+def ground_lay():
+    """lay each removed service plate (with its small parts) flat on the pad, outer face up (round 15)."""
+    bpy.context.view_layer.update()
+    for objs, nrm, xy, yaw in GROUND_LAY:
+        objs = [o for o in objs if o.name in bpy.data.objects]
+        if not objs: continue
+        for o in objs:
+            if o.data.users > 1: o.data = o.data.copy()
+            o.data.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4)
+        vs = [v.co for v in objs[0].data.vertices]; c = sum(vs, Vector()) / len(vs)
+        R = Vector(nrm).normalized().rotation_difference(Vector((0, 0, 1))).to_matrix().to_4x4()
+        T = Matrix.Rotation(math.radians(yaw), 4, 'Z') @ R @ Matrix.Translation(-c)
+        for o in objs: o.data.transform(T)
+        zmin = min(v.co.z for o in objs for v in o.data.vertices)
+        for o in objs:
+            o.data.transform(Matrix.Translation((xy[0], xy[1], 0.02 - zmin)))
+            GROUND.add(o.name); HOST[o.name] = "A_hull"
+    GROUND_LAY.clear(); bpy.context.view_layer.update()
 
 def debris_place(o, xy0, yaw=0.0, roll=0.0):
     """a part that came off on touchdown, lying flat on the ground (world coords)."""
@@ -830,6 +852,10 @@ def maintenance(P, panels=MAINT_DEFAULT):
                 cut(o, bm, rim=0.03, holes=[((pa_[0], s * y0, zm + 0.5), (0, 0, 1))])
             zt = wpt(st, s, (y0 + y1) / 2, 0.4, 0.5)[2]
             pnl = box(f"ART_wingpanel{nm}{s}", ((pa_[0] + pb_[0]) / 2, s * (y0 + y1) / 2, zt), (pa_[0] - pb_[0], y1 - y0, 0.04), P['paint'], 0.0)
+            if MAINT_GROUND[0]:   # panel unbolted and laid on the pad under its bay
+                out.append(attach(pnl, f"{nm}{s}"))
+                GROUND_LAY.append(([pnl], (0, 0, 1), (12.0, s * 12.6) if front else (-16.6, s * 13.2), -s * (14 if front else 8)))
+                continue
             hinge_local(pnl, Vector((pa_[0], 0, zt)), (0, 1, 0), 105)
             out.append(attach(pnl, f"{nm}{s}"))
             out.append(attach(beam(f"ART_wingprop{nm}{s}", (pa_[0] - 0.9, s * (y0 + 0.15), zt), (pa_[0] - 0.25, s * (y0 + 0.15), zt + 0.95), 0.03, 0.03, P['steel'], 0.0), f"{nm}{s}"))
@@ -839,7 +865,10 @@ def maintenance(P, panels=MAINT_DEFAULT):
             POD = a2.FPOD if front else a2.RPOD; xb_, xf_, yc, zc, w, h = POD
             ch = bpy.data.objects.get(f"{cpre}{s}")
             z0 = zc - h + 0.3; yo = yc + w + 0.05 + 0.17
-            if ch:
+            if ch and MAINT_GROUND[0]:   # armour cheek unbolted and laid flat on the pad beside the engine, outer face up
+                grp = [ch] + [o for o in bpy.data.objects if o.name.startswith((f"{host}_vent", f"{host}_seamv", f"{host}_latch", f"{cpre}{s}_tab"))]
+                GROUND_LAY.append((grp, (0, s, 0), ((xb_ + xf_) / 2, s * (yc + w + 4.2)), 0.0))
+            elif ch:
                 _mrot(ch, (0, s * yo, z0), (1, 0, 0), 92, s)
                 for o in list(bpy.data.objects):
                     if o.name.startswith((f"{host}_vent", f"{host}_seamv", f"{host}_latch", f"{cpre}{s}_tab", f"ST_eng{host}")):
@@ -853,8 +882,12 @@ def maintenance(P, panels=MAINT_DEFAULT):
                 if o.name.startswith((f"{host}_seam", f"{host}_tab")) and not o.name.startswith(f"{host}_seamv"):
                     bpy.data.objects.remove(o, do_unlink=True)
             cd_ = box(f"ART_cowldoor{host}", ((cx0 + cx1) / 2, s * (yc + w + 0.03), (cz0 + cz1) / 2), (cx1 - cx0, 0.05, cz1 - cz0), pod.data.materials[0], 0.0)
-            _mhinge(cd_, (0, s * (yc + w + 0.03), cz1), (1, 0, 0), -100, s)
-            out.append(attach(cd_, host))
+            if MAINT_GROUND[0]:
+                out.append(attach(cd_, host))
+                GROUND_LAY.append(([cd_], (0, s, 0), ((xb_ + xf_) / 2 + 1.0, s * (yc + w + 8.4)), 0.0))
+            else:
+                _mhinge(cd_, (0, s * (yc + w + 0.03), cz1), (1, 0, 0), -100, s)
+                out.append(attach(cd_, host))
             out.append(attach(box(f"ART_cowlbar{host}", ((cx0 + cx1) / 2, s * (yc + w - 0.9), cz1 - 0.1), (cx1 - cx0 - 0.4, 0.06, 0.06), P['steel'], 0.0), host))
             ld = bpy.data.lights.new(f"ART_cowllamp{host}", 'POINT'); ld.energy = 60; ld.color = (1.0, 0.85, 0.65); ld.shadow_soft_size = 0.4
             lo = bpy.data.objects.new(f"ART_cowllamp{host}", ld); bpy.context.scene.collection.objects.link(lo)
@@ -938,7 +971,7 @@ def apply(livery="factory", stage=0, landed=True, glow=0.0, xray=False, blue=Non
     skeleton(P, skip=sk, cargo=True); bay_stores(P, skip=AD.stores_skip()); nose_inner(P, skip=sk)
     place_all()
     if maint and not Z:
-        maintenance(P, MAINT_DEFAULT if maint is True else maint); place_all()
+        maintenance(P, MAINT_DEFAULT if maint is True else maint); place_all(); ground_lay()
     AD.emergency_lights(Z)
     if venting: vent_plumes(AD.vent_sources([r for r in venting if r in dm.state(Z)["breach"]]))
     place_all()

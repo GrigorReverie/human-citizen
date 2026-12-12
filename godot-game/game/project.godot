@@ -1,0 +1,89 @@
+; Human Citizen - the Godot game. Open this folder in Godot 4.7 (Import > project.godot).
+
+config_version=5
+
+[application]
+
+config/name="Human Citizen"
+config/description="The round 14 Brask on the Halden Flats pad: zone damage, panels, liveries, tilting engines, height-map shadows."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=800
+window/size/viewport_height=450
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+textures/vram_compression/import_etc2_astc=true
+
+[shader_globals]
+
+hf_top={
+"type": "sampler2D",
+"value": ""
+}
+hf_bot={
+"type": "sampler2D",
+"value": ""
+}
+hf_rect={
+"type": "vec4",
+"value": Vector4(-56, -56, 112, 32)
+}
+hf_mode={
+"type": "float",
+"value": 1.0
+}
+sun_dir={
+"type": "vec3",
+"value": Vector3(-0.4, 0.75, 0.5)
+}
+sun_color={
+"type": "color",
+"value": Color(1.0, 0.93, 0.8, 1)
+}
+sky_color={
+"type": "color",
+"value": Color(0.6, 0.66, 0.78, 1)
+}
+shade_color={
+"type": "color",
+"value": Color(0.45, 0.42, 0.6, 1)
+}
+bounce_color={
+"type": "color",
+"value": Color(0.55, 0.45, 0.36, 1)
+}
+cap0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cap1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cap2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+cap3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
