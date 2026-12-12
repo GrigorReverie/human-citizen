@@ -20,7 +20,8 @@ var speed := 0.0
 var yaw := 0.0
 var head_height := 1.62
 var feel := Vector3(0, 1, 0)    # how the ground takes the feet here (Fx.ground_feel), eased: x sink m, y speed kept, z suck
-var last_centre := Vector3.INF  # body position at the last step (snow trenches join up from it)
+var last_centre := Vector3.INF  # body position at the last step
+var _plough := Vector3.INF      # where the path through deep snow was last carved to
 var _last := Vector3.INF
 var _dist := 0.0
 var _left := false
@@ -50,6 +51,16 @@ func _physics_process(delta: float) -> void:
 		yaw = atan2(-move.x, -move.z)
 	depth = fx.depth_at(p)
 	feel = feel.lerp(fx.ground_feel(p), minf(1.0, delta * 5.0))
+	# deep snow: the legs plough a path right where the body goes, from the moment it is in the snow
+	var deep_snow := fx.is_snow(p) and fx.ground_feel(p).x > 0.15
+	if deep_snow:
+		if _plough == Vector3.INF:
+			_plough = p
+		if (p - _plough).length() >= 0.05:
+			fx.plough(_plough, p, fx.ground_feel(p).x, stance)
+			_plough = p
+	else:
+		_plough = Vector3.INF
 	var was := in_water
 	in_water = depth > 0.04
 	var surf := Vector3(p.x, fx.ground_y(p) + depth, p.z)
