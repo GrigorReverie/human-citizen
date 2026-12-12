@@ -7,9 +7,13 @@ const SHADER := preload("res://fx/shaders/fx_particle.gdshader")
 const PUFF := 0.0
 const GRAIN := 1.0
 const DROP := 2.0
+const JET := 3.0                # blast dash, stretched along its flight
+const CLOD := 4.0               # lump of snow or mud
+const BILLOW := 5.0             # blast cloud
 
 var count := 768
 var born := 0                 # total spawned (tests)
+var born_by := {}             # spawned per kind (tests)
 var _head := 0
 var _mat: ShaderMaterial
 
@@ -56,6 +60,7 @@ func emit(now: float, pos: Vector3, vel: Vector3, col: Color, life: float, size0
 	var i := _head
 	_head = (_head + 1) % count
 	born += 1
+	born_by[kind] = born_by.get(kind, 0) + 1
 	mm.set_instance_transform(i, Transform3D(Basis(vel, Vector3(now, life, size0), Vector3(size1, drag, kind)), pos))
 	mm.set_instance_color(i, col)
 	mm.set_instance_custom_data(i, Color(g, ground, wind_share, randf()))

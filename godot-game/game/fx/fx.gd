@@ -16,6 +16,7 @@ extends Node3D
 ##   fx.register_water(pond_material)            # a shader that includes fx_water.gdshaderinc
 ##   fx.wash(ground_point, radius, power, delta) # thruster blast (dust ring, wipes prints)
 ##   fx.stamp_gear(point, yaw, Vector2(1.2, 2.0))
+##   fx.ground_feel(p) -> Vector3(sink m, speed kept, suck)  # deep snow / mud: walkers sink and slow
 ##
 ## Weather drives the rest: `wet` (how wet the ground is), `puddles`, `ice`, how fast marks wear.
 
@@ -51,6 +52,7 @@ var _rip_i := 0
 var _water_mats: Array[ShaderMaterial] = []
 var _gust_acc := 0.0
 var _wash_acc := 0.0
+var _sweeps: Array[Vector3] = []          # x, z, time of recent blast-swept marks
 var _rng := RandomNumberGenerator.new()
 
 
@@ -64,7 +66,7 @@ func _ready() -> void:
 	marks = FxMarks.new(640 if phone else 1024)
 	marks.name = "Marks"
 	add_child(marks)
-	parts = FxParticles.new(512 if phone else 900)
+	parts = FxParticles.new(1024 if phone else 2200)
 	parts.name = "Particles"
 	add_child(parts)
 	_rng.seed = 58
@@ -140,6 +142,18 @@ func depth_at(p: Vector3) -> float:
 
 func is_indoor(p: Vector3) -> bool:
 	return indoor_fn.is_valid() and indoor_fn.call(p)
+
+
+## How the ground takes a foot at p: x = how far a standing walker sinks in (m), y = share of walking
+## speed kept, z = how hard it holds the foot as it lifts (mud suction). Frozen mud is firm.
+func ground_feel(p: Vector3) -> Vector3:
+	if depth_at(p) > 0.04 or is_indoor(p):
+		return Vector3(0.0, 1.0, 0.0)
+	var key := surface_at(p)
+	var s := FxSurfaces.get_s(key)
+	if key == &"mud" and temp < -2.0 and air > 0.0:
+		return Vector3(0.03, 0.95, 0.0)
+	return Vector3(s["sink"], s["slow"], s["suck"])
 
 
 ## Is there a rain puddle on the ground here? Same low spots as fx_puddle_mask in the shader.
@@ -275,8 +289,19 @@ func footfall(feet: FxFeet, p: Vector3, yaw: float, speed: float) -> void:
 		if key == &"snow":
 			tint = Color(0.5, 0.57, 0.72)
 		var long := 1.0 + clampf((speed - 2.0) * 0.06, 0.0, 0.15)      # running prints smear a little longer
-		marks.add(sim, FxMarks.BOOT, p, yaw, Vector2(0.17, 0.36 * long), tint, strength, s["relief"],
-			FxSurfaces.index(key), 1.0 + 2.0 * damp, indoor, 0.0)
+		var feel := ground_feel(p)
+		var centre := feet.body.global_position if feet.body else p
+		centre.y = gy
+		if key == &"snow" and feel.x > 0.15:
+			_trench(feet, p, centre, feel.x, s, indoor)
+		elif feel.x > 0.1:
+			marks.add(sim, FxMarks.DEEP, p, yaw, Vector2(0.4, 0.62), s["col"].darkened(0.38), 1.0, feel.x * 0.75,
+				FxSurfaces.index(key), 1.0 + 2.0 * damp, indoor, 0.0)
+			clods(p, dir, speed, key, 1.0)
+		else:
+			marks.add(sim, FxMarks.BOOT, p, yaw, Vector2(0.17, 0.36 * long), tint, strength, s["relief"],
+				FxSurfaces.index(key), 1.0 + 2.0 * damp, indoor, 0.0)
+		feet.last_centre = centre
 		puff(p, dir, speed, key, indoor)
 		feet.carry = s["carry"]
 		feet.carry_max = maxi(s["carry"], 1)
@@ -301,6 +326,55 @@ func footfall(feet: FxFeet, p: Vector3, yaw: float, speed: float) -> void:
 		marks.add(sim, FxMarks.TRACE, p, yaw, Vector2(0.17, 0.36), feet.carry_col, 0.34 * k, 0.0,
 			FxSurfaces.index(&"trace_dirt"), 1.0, indoor)
 		feet.carry -= 1
+
+
+## Deep snow: the shins plough a trench from the last step to this one, the boot sinks deeper at its
+## front end, and lumps of snow are kicked out.
+func _trench(feet: FxFeet, p: Vector3, centre: Vector3, sink: float, s: Dictionary, indoor: bool) -> void:
+	var start := feet.last_centre
+	var seg := centre - start
+	seg.y = 0.0
+	var dist := seg.length()
+	if start == Vector3.INF or dist > 1.4 or dist < 0.06:
+		seg = Vector3(-sin(feet.yaw), 0, -cos(feet.yaw)) * 0.3
+		start = centre - seg
+		dist = 0.3
+	var fwd := seg / dist
+	var yaw := atan2(-fwd.x, -fwd.z)
+	var length := dist                               # segments meet end to end; the hole sits at the front
+	var mid := start + fwd * (length * 0.5)
+	var right := Vector3(-fwd.z, 0, fwd.x)
+	var across := clampf((p - centre).dot(right), -0.14, 0.14)
+	var tint := Color(0.62, 0.69, 0.84)
+	marks.add(sim, FxMarks.TRENCH, mid, yaw, Vector2(0.75, length), tint, 1.0, sink,
+		FxSurfaces.index(&"snow"), 1.0, indoor, 0.0, across)
+	clods(p, fwd, feet.speed, &"snow", 1.0)
+
+
+## Lumps thrown out of deep ground: snow kicked forward and to the sides as the leg ploughs through,
+## mud flung off the back of the boot as it pulls free. They land and lie a moment.
+func clods(p: Vector3, dir: Vector3, speed: float, key: StringName, scale := 1.0) -> void:
+	var s := FxSurfaces.get_s(key)
+	var c: Color = s["col"]
+	var snowy := key == &"snow"
+	var n := int((3 + int(speed * 1.2)) * scale * (0.6 if phone else 1.0))
+	for i in n:
+		var side := _rng.randf_range(-1.0, 1.0)
+		var right := Vector3(-dir.z, 0, dir.x)
+		var v: Vector3
+		if snowy:
+			v = dir * _rng.randf_range(0.4, 1.3) + right * side * 0.9 + Vector3(0, _rng.randf_range(0.9, 2.0), 0)
+		else:
+			v = -dir * _rng.randf_range(0.5, 1.6) + right * side * 0.5 + Vector3(0, _rng.randf_range(1.2, 2.4), 0)
+		var cc := c.lightened(_rng.randf_range(0.0, 0.12)) if snowy else c.darkened(_rng.randf_range(0.2, 0.45))
+		var sz := _rng.randf_range(0.035, 0.08) if snowy else _rng.randf_range(0.025, 0.055)
+		parts.emit(now, p + Vector3(0, 0.08, 0), v, Color(cc.r, cc.g, cc.b, 1.0), 2.0 * v.y / g + (1.4 if snowy else 2.2),
+			sz, sz * 0.9, FxParticles.CLOD, 0.3 if air > 0.0 else 0.0, g, p.y, 0.0)
+	if snowy and air > 0.0:
+		for i in 2:
+			var v := dir * 0.3 + Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0.3, 0.6), _rng.randf_range(-0.3, 0.3))
+			parts.emit(now, p + Vector3(0, 0.15, 0), v, Color(0.97, 0.98, 1.0, 0.55), _rng.randf_range(0.6, 1.0), 0.08, 0.26,
+				FxParticles.PUFF, 2.5, 0.4, p.y, 1.0)
 
 
 ## Crawling: a body smear with two knee furrows, no boot prints, no puffs (HTML game rule).
@@ -449,39 +523,106 @@ func breath(p: Vector3, yaw: float) -> void:
 			Color(0.96, 0.97, 1.0, 0.42), _rng.randf_range(1.0, 1.5), 0.05, _rng.randf_range(0.18, 0.26), FxParticles.PUFF, 2.5, -0.05, -1000.0, 1.0)
 
 
-## Thruster blast on the ground around c: a ring of dust racing outward (spray on water, grains
-## that fly far on Pell), and it wipes footprints inside the radius. Call every frame while it blows.
+## Thruster blast on the ground around c: the engines hammer the ground. Sharp dashes of dust shoot
+## out low and fast and stop short, ragged clouds of every size roll out after them, grit flies in
+## flat arcs, and the ground under the pod is swept clean in streaks. On water: spray and rings; on
+## Pell no clouds at all, only grains flying far. Wipes footprints inside the radius.
+## Call every frame while it blows; power 0..1.
 func wash(c: Vector3, radius: float, power: float, delta: float) -> void:
 	if power <= 0.01:
 		return
 	marks.wear_radius(c, radius * 0.8, power * delta * 0.9)
-	_wash_acc += power * delta * (45.0 if phone else 90.0)
+	_sweep(c, radius, power)
+	# the engines throb: the push comes in surges, not a steady hiss
+	var throb := 0.7 + 0.3 * sin(now * 21.0 + c.x * 0.7) + 0.2 * sin(now * 57.0 + c.z)
+	_wash_acc += power * delta * (180.0 if phone else 420.0) * throb
+	var push := 0.55 + power
 	while _wash_acc >= 1.0:
 		_wash_acc -= 1.0
 		var a := _rng.randf() * TAU
-		var r := radius * _rng.randf_range(0.25, 0.9)
 		var d := Vector3(cos(a), 0, sin(a))
-		var p := c + d * r
+		var p := c + d * radius * 0.5 * pow(_rng.randf(), 0.8)
 		var gy := ground_y(p)
 		p.y = gy
 		if depth_at(p) > 0.0:
-			p.y = water_fn.call(p)
-			splash(p, 0.5 * power)
-			ripple(p, 0.8 * power)
+			if _rng.randf() < 0.3:
+				p.y = water_fn.call(p)
+				_spray(p, d, power)
+				ripple(p, 0.8 * power)
 			continue
 		var s := FxSurfaces.get_s(surface_at(p))
-		if s["puff"] == &"none" or s["puff"] == &"splat" or wet > 0.6:
-			continue
 		var col: Color = s["dust"]
-		if air > 0.0:
-			var v := d * _rng.randf_range(6.0, 14.0) * (0.4 + 0.6 * power) + Vector3(0, _rng.randf_range(0.6, 2.2), 0)
-			var lc := col.lerp(Color.WHITE, 0.3)
-			parts.emit(now, p + Vector3(0, 0.3, 0), v, Color(lc.r, lc.g, lc.b, 0.5), _rng.randf_range(1.8, 3.0),
-				1.6, _rng.randf_range(3.5, 5.5), FxParticles.PUFF, 1.2, -0.25, gy, 0.6)
+		var wet_ground: bool = s["puff"] == &"splat" or wet > 0.6
+		if s["puff"] == &"none":
+			# bare paving: only a little grit skitters out
+			if _rng.randf() < 0.15:
+				_grit(p, d, col.darkened(0.3), push, gy)
+			continue
+		if wet_ground:
+			if _rng.randf() < 0.35:
+				_spray(p, d, power)
+			continue
+		if air <= 0.0:
+			# vacuum: no clouds, grains fly far in clean arcs and lie where they land
+			var v := d * _rng.randf_range(10.0, 26.0) * push + Vector3(0, _rng.randf_range(0.5, 3.0), 0)
+			var kind := FxParticles.JET if _rng.randf() < 0.5 else FxParticles.GRAIN
+			parts.emit(now, p + Vector3(0, 0.05, 0), v, Color(col.r, col.g, col.b, 0.85), 2.0 * v.y / g + 1.2,
+				_rng.randf_range(0.02, 0.05), 0.03, kind, 0.0, g, gy, 0.0)
+			continue
+		var roll := _rng.randf()
+		var tone := col.lerp(Color.WHITE, _rng.randf_range(0.0, 0.35)).darkened(_rng.randf_range(0.0, 0.18))
+		var swirl := Vector3(-d.z, 0, d.x) * _rng.randf_range(-2.0, 2.0)
+		if roll < 0.55:
+			# dashes: fast, low, sharp, gone in a blink
+			var v := d * _rng.randf_range(24.0, 46.0) * push + swirl + Vector3(0, _rng.randf_range(0.1, 1.6), 0)
+			var lt := tone.lerp(Color.WHITE, 0.25)
+			parts.emit(now, p + Vector3(0, _rng.randf_range(0.05, 0.5), 0), v, Color(lt.r, lt.g, lt.b, _rng.randf_range(0.6, 0.9)),
+				_rng.randf_range(0.35, 0.75), _rng.randf_range(0.1, 0.3), _rng.randf_range(0.25, 0.6), FxParticles.JET,
+				_rng.randf_range(2.4, 3.2), 0.6, gy, 0.2)
+		elif roll < 0.87:
+			# clouds: every size, rolling out hard along the ground, then hanging
+			var big := pow(_rng.randf(), 1.6)
+			var s0 := lerpf(0.3, 1.6, big)
+			var v := d * _rng.randf_range(12.0, 26.0) * push * lerpf(1.0, 0.65, big) + swirl + Vector3(0, _rng.randf_range(0.2, 2.0), 0)
+			parts.emit(now, p + Vector3(0, s0 * 0.4, 0), v, Color(tone.r, tone.g, tone.b, _rng.randf_range(0.5, 0.8)),
+				_rng.randf_range(0.8, 1.8) * lerpf(1.0, 1.5, big), s0, s0 * _rng.randf_range(2.4, 4.0), FxParticles.BILLOW,
+				_rng.randf_range(1.6, 2.2), -0.15, gy, 0.6)
 		else:
-			var v := d * _rng.randf_range(8.0, 20.0) * (0.4 + 0.6 * power) + Vector3(0, _rng.randf_range(0.6, 2.4), 0)
-			parts.emit(now, p + Vector3(0, 0.05, 0), v, Color(col.r, col.g, col.b, 0.8), 2.0 * v.y / g + 1.0,
-				0.03, 0.03, FxParticles.GRAIN, 0.0, g, gy, 0.0)
+			_grit(p, d, col.darkened(0.35), push, gy)
+
+
+func _grit(p: Vector3, d: Vector3, col: Color, push: float, gy: float) -> void:
+	var v := d * _rng.randf_range(9.0, 22.0) * push + Vector3(0, _rng.randf_range(1.0, 4.0), 0)
+	parts.emit(now, p + Vector3(0, 0.05, 0), v, Color(col.r, col.g, col.b, 0.95), 2.0 * v.y / g + 0.5,
+		_rng.randf_range(0.02, 0.045), 0.03, FxParticles.JET, 0.5, g, gy, 0.0)
+
+
+## Water torn off the surface by the blast: flat fast spray streaks.
+func _spray(p: Vector3, d: Vector3, power: float) -> void:
+	for i in 3:
+		var v := d * _rng.randf_range(8.0, 20.0) * (0.5 + power) + Vector3(0, _rng.randf_range(0.8, 3.0), 0)
+		parts.emit(now, p + Vector3(0, 0.05, 0), v, Color(0.86, 0.92, 0.97, 0.8), _rng.randf_range(0.4, 0.8),
+			_rng.randf_range(0.02, 0.05), 0.03, FxParticles.DROP, 1.5 if air > 0.0 else 0.0, g, p.y, 0.3)
+
+
+## The ground under a pod, swept by the blast: one mark per pod, once it has blown hard for a moment.
+func _sweep(c: Vector3, radius: float, power: float) -> void:
+	if power < 0.25 or depth_at(c) > 0.0:
+		return
+	var key := surface_at(c)
+	var s := FxSurfaces.get_s(key)
+	if s["print"] <= 0.0 or key == &"mud":
+		return
+	for i in range(_sweeps.size() - 1, -1, -1):
+		var w := _sweeps[i]
+		if sim - w.z > 40.0:
+			_sweeps.remove_at(i)
+		elif Vector2(w.x - c.x, w.y - c.z).length() < 3.0:
+			return
+	_sweeps.append(Vector3(c.x, c.z, sim))
+	var r := clampf(radius * 0.6, 3.0, 6.5)
+	marks.add(sim, FxMarks.SWEEP, Vector3(c.x, ground_y(c), c.z), _rng.randf() * TAU, Vector2(r, r) * 2.0, s["col"], 1.0, 0.0,
+		FxSurfaces.index(key), 4.0, false)
 
 
 ## Wears away every mark within radius of c (blast, flood, a dragged crate...). amount 1 = gone.

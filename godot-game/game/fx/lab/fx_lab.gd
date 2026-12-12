@@ -410,6 +410,9 @@ func _build_ground() -> void:
 	water.mesh = wm
 	var m := ShaderMaterial.new()
 	m.shader = WATER
+	m.set_shader_parameter("shore", Vector4(POOL_C.x, POOL_C.y, POOL_R.x, POOL_R.y))
+	m.set_shader_parameter("shore_depth", POOL_DEPTH)
+	m.set_shader_parameter("surface_y", WATER_Y)
 	water.material_override = m
 	water.position = Vector3(POOL_C.x, WATER_Y, POOL_C.y)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

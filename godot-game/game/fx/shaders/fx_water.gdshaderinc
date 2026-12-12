@@ -1,8 +1,11 @@
-// Water that reacts: include this in any water or wet-ground shader, then register the material
-// with Fx.register_water(material). Fx keeps the uniforms below up to date.
-//   fx_water_waves(world xz) -> xy = surface slope, z = bright ring lines (rain drops)
+// Water that reacts, drawn flat like an illustration: include this in any water or wet-ground
+// shader, then register the material with Fx.register_water(material). Fx keeps the uniforms below
+// up to date. No 3D shading: the surface is one flat painted colour with drawn lines on it.
+//   fx_water_lines(world xz) -> x = light lines (ring crests, wind glints, rain rings)
+//                               y = dark lines (the trough drawn just outside each crest)
+//   fx_water_paint(world xz, base colour, sun visibility) -> finished flat water colour
 // Rings spread from wherever Fx.ripple() was called (steps, wading, splashes, thruster wash);
-// rain adds small rings everywhere; wind adds travelling ripples.
+// rain adds small rings everywhere; wind adds short dashes across the wind that drift downwind.
 
 uniform vec4 fx_ripples[16];        // x, z, birth time, strength
 uniform float fx_now = 0.0;
@@ -15,49 +18,98 @@ float fx_hash(vec2 p) {
 	return fract((p3.x + p3.y) * p3.z);
 }
 
-vec3 fx_water_waves(vec2 p) {
-	vec2 slope = vec2(0.0);
+// a crisp line of half-width w (metres) where v crosses 0, one pixel of anti-aliasing
+float fx_line(float v, float w) {
+	float aa = fwidth(v);
+	return 1.0 - smoothstep(w - aa, w + aa, abs(v));
+}
+
+vec2 fx_water_lines(vec2 p) {
+	float light = 0.0;
+	float dark = 0.0;
 	float live = 1.0 - fx_ice;
+	float t = fx_now;
+	// rings from steps, wading, splashes: a bright crest with a dark trough line behind it,
+	// and a fainter second ring trailing inside
 	for (int i = 0; i < 16; i++) {
 		vec4 r = fx_ripples[i];
-		float age = fx_now - r.z;
-		if (r.w <= 0.0 || age < 0.0 || age > 5.0) {
+		float age = t - r.z;
+		if (r.w <= 0.0 || age < 0.0 || age > 4.0) {
 			continue;
 		}
-		vec2 dv = p - r.xy;
-		float d = length(dv);
-		float x = d - 0.75 * age;
-		float env = exp(-x * x / (0.05 + 0.22 * age));
-		float amp = r.w * exp(-age * 0.6) / (1.0 + 0.8 * d);
-		slope += dv / max(d, 0.01) * amp * env * cos(x * 14.0);
+		float d = length(p - r.xy);
+		float R = 0.2 + 0.85 * age;
+		float fade = clamp(r.w, 0.0, 1.5) * (1.0 - smoothstep(1.5, 4.0, age)) * (1.0 - smoothstep(0.0, 6.0, d));
+		float w = 0.018 + 0.006 * age;
+		light = max(light, fx_line(d - R, w) * fade);
+		dark = max(dark, fx_line(d - R - 0.07, w * 0.8) * fade * 0.7);
+		if (R > 0.4) {
+			light = max(light, fx_line(d - R + 0.3, w * 0.8) * fade * 0.55);
+		}
 	}
-	// wind ripples travel downwind; stronger wind, shorter and busier
+	// wind: short dashes lying across the wind, drifting downwind, coming and going
 	vec2 wd = fx_wx.xy;
 	vec2 wc = vec2(-wd.y, wd.x);
-	float ws = clamp(fx_wx.z / 16.0, 0.0, 1.0);
-	float t = fx_now;
-	float w1 = sin(dot(p, wd) * 5.0 - t * (2.0 + 4.0 * ws) + sin(dot(p, wc) * 1.7 + t * 0.3) * 1.5);
-	float w2 = sin(dot(p, wd * 0.8 + wc * 0.6) * 8.0 - t * (3.0 + 5.0 * ws) + 1.7);
-	float patch = 0.55 + 0.45 * sin(dot(p, wc) * 0.37 + t * 0.21) * sin(dot(p, wd) * 0.23 - t * 0.33);
-	slope += wd * (w1 * 0.6 + w2 * 0.4) * (0.012 + 0.14 * ws) * patch;
-	// rain rings
-	float rings = 0.0;
+	float ws = clamp(fx_wx.z / 14.0, 0.0, 1.0);
+	vec2 q = vec2(dot(p, wc), dot(p, wd) - t * (0.35 + 1.4 * ws));
+	vec2 cs = vec2(1.6, 0.55);
+	vec2 cell = floor(q / cs);
+	vec2 f = q / cs - cell;
+	float h = fx_hash(cell);
+	float dens = 0.05 + 0.6 * ws;
+	if (h < dens) {
+		vec2 c = vec2(0.2 + 0.6 * fx_hash(cell + 3.1), 0.3 + 0.4 * fx_hash(cell + 7.7));
+		vec2 dv = (f - c) * cs;
+		float len = mix(0.25, 0.55, fx_hash(cell + 1.9)) * (0.6 + 0.6 * ws);
+		float pulse = 0.5 + 0.5 * sin(t * (1.2 + h * 2.0) + h * 40.0);
+		float dash = fx_line(dv.y, 0.016 + 0.01 * ws) * (1.0 - smoothstep(len * 0.5, len * 0.5 + 0.05, abs(dv.x)));
+		light = max(light, dash * smoothstep(0.25, 0.8, pulse) * 0.8);
+	}
+	// rain: little crisp rings popping everywhere
 	float rain = fx_wx.w;
 	if (rain > 0.01) {
 		for (int l = 0; l < 2; l++) {
 			float s = l == 0 ? 0.55 : 0.83;
-			vec2 q = p / s + float(l) * 17.3;
-			vec2 cell = floor(q);
-			float h = fx_hash(cell);
-			if (fx_hash(cell + 5.1) < rain * 0.75) {
-				float ph = fract(t * (1.1 + 0.5 * h) + h * 7.0);
-				vec2 c = cell + 0.25 + 0.5 * vec2(fx_hash(cell + 1.3), fx_hash(cell + 2.9));
-				float dd = length(q - c) * s;
-				rings += (1.0 - smoothstep(0.0, 0.03, abs(dd - ph * 0.26))) * (1.0 - ph);
+			vec2 rq = p / s + float(l) * 17.3;
+			vec2 rc = floor(rq);
+			float rh = fx_hash(rc);
+			if (fx_hash(rc + 5.1) < rain * 0.75) {
+				float ph = fract(t * (1.1 + 0.5 * rh) + rh * 7.0);
+				vec2 c = rc + 0.25 + 0.5 * vec2(fx_hash(rc + 1.3), fx_hash(rc + 2.9));
+				float dd = length(rq - c) * s;
+				light = max(light, fx_line(dd - ph * 0.24, 0.012) * (1.0 - ph));
 			}
 		}
 	}
-	return vec3(slope * live, rings * live);
+	return vec2(light, dark) * live;
+}
+
+// Older name kept for shaders that used it: z = the light lines, no slope (the water is flat now).
+vec3 fx_water_waves(vec2 p) {
+	return vec3(0.0, 0.0, fx_water_lines(p).x);
+}
+
+// Flat painted water: base colour lit flat (shadows still fall on it), the lines drawn on top,
+// ice as a pale sheet with a few crack lines.
+vec3 fx_water_paint(vec2 p, vec3 base, vec3 lit_base) {
+	vec2 ln = fx_water_lines(p);
+	vec3 crest = mix(lit_base, vec3(0.93, 0.96, 0.98), 0.62);
+	vec3 trough = lit_base * 0.72;
+	vec3 col = mix(lit_base, trough, ln.y);
+	col = mix(col, crest, ln.x);
+	if (fx_ice > 0.01) {
+		vec3 ice = mix(lit_base, vec3(0.84, 0.89, 0.93), 0.8);
+		vec2 c = floor(p * 0.6);
+		float crack = 0.0;
+		for (int k = 0; k < 2; k++) {
+			vec2 o = c + vec2(float(k), 0.0);
+			vec2 n = normalize(vec2(fx_hash(o) - 0.5, fx_hash(o + 4.2) - 0.5) + 1e-3);
+			crack = max(crack, fx_line(dot(p - (o + 0.5) / 0.6, n), 0.008) * step(fx_hash(o + 9.1), 0.6));
+		}
+		ice = mix(ice, ice * 0.78, crack);
+		col = mix(col, ice, fx_ice);
+	}
+	return col;
 }
 
 // standing puddles on wet ground: the same low spots every time. level 0..1 (Fx.puddles)

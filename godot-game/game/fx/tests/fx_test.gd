@@ -144,7 +144,35 @@ func _run() -> void:
 			fz += 1
 	ok(fz > 0 and fx.ice > 0.9, "frost freezes the water in the prints (%d frozen)" % fz)
 	await wait(8.0)
-	ok(count(FxMarks.BOOT, &"mud") >= 6, "frost holds the mud prints (still %d after 11 game minutes)" % count(FxMarks.BOOT, &"mud"))
+	ok(count(FxMarks.DEEP, &"mud") >= 6, "frost holds the mud prints (still %d after 11 game minutes)" % count(FxMarks.DEEP, &"mud"))
+	ok(fx.ground_feel(Vector3(21, 0, 4)).x < 0.05, "frozen mud is firm: no sinking in")
+
+	# deep ground: snow to the shin, mud over the ankle
+	await fresh()
+	lab.go_to(Vector3(-35, 0, 6))
+	await wait(1.0)
+	var clod0: int = fx.parts.born_by.get(FxParticles.CLOD, 0)
+	var t_snow: float = fx.now
+	await walk([Vector3(-35, 0, -4)])
+	var v_snow: float = 10.0 / (fx.now - t_snow)
+	var sink_snow: float = -cap.global_position.y
+	ok(sink_snow > 0.3 and sink_snow < 0.45, "deep snow: the walker sinks in to the shin (%.2f m)" % sink_snow)
+	ok(v_snow < 0.85, "deep snow is slow going (%.2f m/s)" % v_snow)
+	ok(count(FxMarks.TRENCH) >= 9 and count(FxMarks.BOOT, &"snow") == 0, "deep snow: a ploughed trench with boot holes, not prints (%d)" % count(FxMarks.TRENCH))
+	ok(fx.parts.born_by.get(FxParticles.CLOD, 0) - clod0 >= 30, "each step kicks out lumps of snow (%d)" % (fx.parts.born_by.get(FxParticles.CLOD, 0) - clod0))
+	await fresh()
+	lab.go_to(Vector3(21, 0, 8))
+	await wait(1.0)
+	var t_mud: float = fx.now
+	await walk([Vector3(21, 0, 0)])
+	var v_mud: float = 8.0 / (fx.now - t_mud)
+	var sink_mud: float = -cap.global_position.y
+	ok(sink_mud > 0.14 and sink_mud < 0.25, "mud: boots sink in over the ankle (%.2f m)" % sink_mud)
+	ok(v_mud < 0.95, "mud drags at every step (%.2f m/s)" % v_mud)
+	ok(count(FxMarks.DEEP, &"mud") >= 7, "mud: deep boot holes (%d)" % count(FxMarks.DEEP, &"mud"))
+	lab.go_to(Vector3(36, 0, 4))
+	await wait(1.0)
+	ok(absf(cap.global_position.y) < 0.01, "back on paving the walker stands on top again")
 
 	await fresh()
 	lab.go_to(Vector3(-12, 0, -4))
@@ -234,6 +262,10 @@ func _run() -> void:
 	ok(lab.ship_state == "landed", "the Brask lands on the field")
 	ok(field0 >= 8 and count(FxMarks.BOOT) == 0, "the landing blast wipes the footprints under the ship (%d before)" % field0)
 	ok(fx.parts.born - born0 > 150, "the blast throws a ring of dust (%d)" % (fx.parts.born - born0))
+	var jets: int = fx.parts.born_by.get(FxParticles.JET, 0)
+	var billows: int = fx.parts.born_by.get(FxParticles.BILLOW, 0)
+	ok(jets > 2 * billows / 3 and billows > 100, "the blast is mostly fast sharp dashes, with clouds behind (%d dashes, %d clouds)" % [jets, billows])
+	ok(count(FxMarks.SWEEP) >= 2, "the ground under the pods is swept in streaks (%d)" % count(FxMarks.SWEEP))
 	var gear := count(FxMarks.GEAR)
 	ok(gear >= 3 and gear <= 20, "the landing gear presses dents into the ground (%d)" % gear)
 	var fits := true

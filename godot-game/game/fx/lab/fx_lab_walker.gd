@@ -21,6 +21,7 @@ var _speed := 0.0
 var _k1 := 0.0                  # how far into the kneel / crouch pose
 var _k2 := 0.0                  # how far into the crawl pose
 var _mv := 0.0                  # 0 still .. 1 moving (kneel -> crouch walk)
+var _sink := 0.0                # how far the body is down in snow / mud now (m)
 var hips: Node3D
 var spine: Node3D
 var legs: Array[Node3D] = []
@@ -111,11 +112,16 @@ func _physics_process(delta: float) -> void:
 		top = CRAWL
 	var depth: float = fx.depth_at(global_position) if fx else 0.0
 	top *= lerpf(1.0, 0.32, clampf(depth / 0.9, 0.0, 1.0))      # wading is slow work
-	_speed = move_toward(_speed, top * amount, 12.0 * delta)
+	var feel: Vector3 = feet.feel if feet else Vector3(0, 1, 0)
+	top *= feel.y                                               # ploughing through snow, dragging through mud
+	_speed = move_toward(_speed, top * amount, (12.0 if feel.y > 0.9 else 5.0) * delta)
 	var flat := move.normalized() * _speed if amount > 0.01 else Vector3.ZERO
 	velocity = Vector3(flat.x, 0.0, flat.z)
 	move_and_slide()
-	global_position.y = lab.ground_y(global_position)
+	# deep ground swallows the boots: standing to the shin in snow, kneeling and crawling ride higher
+	var sink_k: float = [1.0, 0.55, 0.3][stance]
+	_sink = move_toward(_sink, feel.x * sink_k, delta * 0.8)
+	global_position.y = lab.ground_y(global_position) - _sink
 	if amount > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(-move.x, -move.z), minf(1.0, 10.0 * delta))
 	_animate(delta, Vector2(velocity.x, velocity.z).length())
@@ -126,14 +132,19 @@ func _animate(delta: float, spd: float) -> void:
 	_k2 = move_toward(_k2, 1.0 if stance == 2 else 0.0, delta * 3.0)
 	_mv = move_toward(_mv, 1.0 if spd > 0.1 else 0.0, delta * 4.0)
 	var low: float = clampf((5.0 - fx.g) / 3.4, 0.0, 1.0) if fx else 0.0
+	var feel: Vector3 = feet.feel if feet else Vector3(0, 1, 0)
+	var deep := clampf(maxf(feel.x / 0.4, feel.z * 0.8), 0.0, 1.0) * (1.0 if stance == 0 else 0.4)   # 1 = to the shin in snow
+	var suck := feel.z * (1.0 if stance == 0 else 0.3)
 	var before := _phase
 	if spd > 0.05:
-		var step_len := (0.45 + 0.16 * spd) * (1.0 + 0.8 * low)
+		var step_len := (0.45 + 0.16 * spd) * (1.0 + 0.8 * low) * lerpf(1.0, 0.8, deep)
 		if stance == 1:
 			step_len = 0.4
 		elif stance == 2:
 			step_len = 0.3
-		_phase += delta * PI * spd / step_len
+		# mud holds the boot: the lift-off drags, then the foot comes free and swings through quickly
+		var tug := 1.0 + 0.6 * suck * sin(2.0 * _phase - 0.9)
+		_phase += delta * PI * spd / step_len * tug
 	else:
 		_phase = lerpf(_phase, roundf(_phase / PI) * PI, minf(1.0, delta * 8.0))
 	var runf := clampf(spd / RUN, 0.0, 1.0)
@@ -179,12 +190,36 @@ func _animate(delta: float, spd: float) -> void:
 			arm_r[i] = lerpf(arm_r[i], 1.4 - c * sg, _k2)
 		hip_y = lerpf(hip_y, 0.47, _k2)
 		lean = lerpf(lean, -1.4, _k2)
-	hips.position.y = hip_y
+	# deep snow / mud: high knees to pull each leg up and out, chest forward, arms out for balance,
+	# the body heaving side to side with every step
+	var heave := 0.0
+	var sway := 0.0
+	var arm_out := 0.0
+	if deep > 0.01 and _k2 < 0.5:
+		var w := deep * _mv * (1.0 - _k1)
+		for i in 2:
+			var ph := _phase + PI * float(i)
+			var lift := pow(maxf(0.0, cos(ph)), 0.7)              # this leg is swinging forward
+			hip_r[i] += lift * 1.0 * w - maxf(0.0, -cos(ph)) * 0.12 * w
+			knee_r[i] -= lift * 1.55 * w
+			arm_r[i] *= 1.0 + 0.9 * w
+			arm_r[i] -= 0.25 * w
+		lean -= (0.26 + 0.1 * absf(s)) * w
+		heave = absf(cos(_phase)) * 0.05 * w
+		sway = sin(_phase) * 0.09 * w
+		arm_out = 0.32 * w * (0.8 + 0.2 * absf(s))
+		# mud: the trailing boot stays stuck a moment longer, the body tugs forward against it
+		if suck > 0.01:
+			lean -= 0.08 * suck * _mv * maxf(0.0, sin(2.0 * _phase - 0.9))
+	hips.position.y = hip_y + heave
+	hips.rotation.z = sway
 	spine.rotation.x = lean
+	spine.rotation.z = -sway * 0.6
 	for i in 2:
 		legs[i].rotation.x = hip_r[i]
 		knees[i].rotation.x = knee_r[i]
 		arms[i].rotation.x = arm_r[i]
+		arms[i].rotation.z = arm_out * (1.0 if i == 1 else -1.0)
 
 
 func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scl := Vector3.ONE, rot := Vector3.ZERO) -> void:

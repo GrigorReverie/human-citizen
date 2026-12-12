@@ -103,13 +103,12 @@ void fragment() {
 	if (!indoor && moon < 0.5 && (id == 5 || id == 4 || id == 1 || id == 3)) {
 		float m = fx_puddle_mask(p, puddles);
 		if (m > 0.001) {
-			vec3 w = fx_water_waves(p);
-			vec3 wn = normalize(vec3(-w.x, 1.0, -w.y));
+			// flat puddle: sky colour on the wet ground, drawn rings on top, a dark wet edge around it
 			vec3 base = mix(col * 0.45, sky_color.rgb, 0.62);
-			base = mix(base, vec3(0.82, 0.87, 0.92), fx_ice * 0.7);
-			vec3 wcol = paint_light(base, wn, vis) + sky_color.rgb * (w.z * 0.4 + clamp(dot(w.xy, normalize(sun_dir.xz)) * 1.4, -0.15, 0.35));
-			lit = mix(lit, wcol, m * 0.9);
-			lit *= 1.0 - 0.25 * m * (1.0 - m) * 4.0;      // thin dark wet edge
+			vec3 wl = paint_light(base, vec3(0.0, 1.0, 0.0), vis);
+			vec3 wcol = fx_water_paint(p, base, wl);
+			lit = mix(lit, wcol, m * 0.92);
+			lit *= 1.0 - 0.25 * m * (1.0 - m) * 4.0;
 		}
 	}
 	ALBEDO = lit;

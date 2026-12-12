@@ -11,6 +11,9 @@ const DRAG := 2
 const KNEE := 3
 const GEAR := 4
 const BLOT := 5
+const DEEP := 6                 # deep boot hole (mud); relief = depth in metres
+const TRENCH := 7               # ploughed snow trench + boot hole; relief = depth, hole offset rides on the kind
+const SWEEP := 8                # ground swept by an engine blast
 
 var count := 1024
 var made := 0                               # total made (tests)
@@ -25,6 +28,7 @@ var indoor := PackedByteArray()
 var relief := PackedFloat32Array()
 var last_t := PackedFloat32Array()
 var alive := PackedByteArray()
+var sub := PackedFloat32Array()             # extra shape number (trench: hole offset across, m)
 var _head := 0
 var _cursor := 0
 var _mat: ShaderMaterial
@@ -37,7 +41,7 @@ func _init(n := 1024) -> void:
 func _ready() -> void:
 	for a in [kind, surf, frozen, indoor, alive]:
 		a.resize(count)
-	for a in [wear, water, firm, relief, last_t]:
+	for a in [wear, water, firm, relief, last_t, sub]:
 		a.resize(count)
 	pos.resize(count)
 	var pm := PlaneMesh.new()
@@ -64,7 +68,7 @@ func _ready() -> void:
 
 ## size = (across, along) in metres. Returns the slot.
 func add(t: float, k: int, p: Vector3, yaw: float, size: Vector2, tint: Color, strength: float, rel: float,
-		surf_i: int, firm_k := 1.0, is_indoor := false, water0 := 0.0) -> int:
+		surf_i: int, firm_k := 1.0, is_indoor := false, water0 := 0.0, sub_v := 0.0) -> int:
 	var i := _head
 	_head = (_head + 1) % count
 	made += 1
@@ -79,6 +83,7 @@ func add(t: float, k: int, p: Vector3, yaw: float, size: Vector2, tint: Color, s
 	relief[i] = rel
 	last_t[i] = t
 	alive[i] = 1
+	sub[i] = sub_v
 	var b := Basis(Vector3.UP, yaw).scaled_local(Vector3(size.x, 1.0, size.y))
 	multimesh.set_instance_transform(i, Transform3D(b, p + Vector3(0, 0.012, 0)))
 	multimesh.set_instance_color(i, Color(tint.r, tint.g, tint.b, strength))
@@ -87,7 +92,7 @@ func add(t: float, k: int, p: Vector3, yaw: float, size: Vector2, tint: Color, s
 
 
 func _push(i: int) -> void:
-	multimesh.set_instance_custom_data(i, Color(float(kind[i]), wear[i], water[i] + (2.0 if frozen[i] else 0.0), relief[i]))
+	multimesh.set_instance_custom_data(i, Color(float(kind[i]) + (0.25 + sub[i] if kind[i] == TRENCH else 0.0), wear[i], water[i] + (2.0 if frozen[i] else 0.0), relief[i]))
 
 
 func _kill(i: int) -> void:
@@ -126,6 +131,8 @@ func wear_radius(c: Vector3, r: float, amt: float) -> void:
 			continue
 		var d := pos[i] - c
 		if d.x * d.x + d.z * d.z < r2:
+			if kind[i] == SWEEP:
+				continue
 			wear[i] += amt * (0.15 if kind[i] == GEAR else 1.0)
 			if wear[i] >= 1.0:
 				_kill(i)
