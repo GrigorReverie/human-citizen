@@ -52,6 +52,10 @@ var walkers: Array[FxFeet] = []
 var ripples_made := 0
 var _rip: Array[Vector4] = []
 var _rip_i := 0
+var _trail: Array[Vector4] = []           # wake: where the wader has been in water (x, z, time, speed), newest first
+var _head := Vector4.ZERO                 # wake: the wader now (x, z, velocity x, z)
+var _head_depth := 0.0                    # water depth at the wader now (0 = out of the water)
+var wake_points := 0
 var _water_mats: Array[ShaderMaterial] = []
 var _gust_acc := 0.0
 var _wash_acc := 0.0
@@ -62,6 +66,8 @@ var _rng := RandomNumberGenerator.new()
 func _init() -> void:
 	for i in 16:
 		_rip.append(Vector4(0, 0, -100, 0))
+	for i in 24:
+		_trail.append(Vector4(0, 0, -100, 0))
 
 
 func _ready() -> void:
@@ -230,6 +236,9 @@ func _process(delta: float) -> void:
 		m.set_shader_parameter("fx_now", now)
 		m.set_shader_parameter("fx_wx", Vector4(wd.x, wd.y, wl, rain))
 		m.set_shader_parameter("fx_ice", ice)
+		m.set_shader_parameter("fx_trail", _trail)
+		m.set_shader_parameter("fx_head", _head)
+		m.set_shader_parameter("fx_head_depth", _head_depth)
 	_gusts(delta, wl)
 
 
@@ -525,6 +534,22 @@ func splash(p: Vector3, power: float) -> void:
 			_rng.randf_range(0.02, 0.04), 0.02, FxParticles.DROP, 0.3 if air > 0.0 else 0.0, g, p.y, 0.1)
 
 
+## The wader moving through water (called every frame by FxFeet while in water, depth 0 once out):
+## its path is kept so the water draws a wake behind it, a bow wave ahead and churned water close behind.
+func wade(p: Vector3, vel: Vector2, d: float) -> void:
+	_head = Vector4(p.x, p.z, vel.x, vel.y)
+	_head_depth = d
+	if d <= 0.04:
+		return
+	var sp := vel.length()
+	var last := Vector2(_trail[0].x, _trail[0].y)
+	var gap := maxf(0.1, sp * 0.14)
+	if _trail[0].z < 0.0 or Vector2(p.x, p.z).distance_to(last) >= gap:
+		_trail.pop_back()
+		_trail.push_front(Vector4(p.x, p.z, now, sp * clampf(d / 0.45, 0.45, 1.25)))
+		wake_points += 1
+
+
 ## A ring spreading on water (and on puddles) from p.
 func ripple(p: Vector3, strength: float) -> void:
 	_rip[_rip_i] = Vector4(p.x, p.z, now, strength)
@@ -661,6 +686,8 @@ func scour(c: Vector3, radius: float, amount: float) -> void:
 
 
 func clear() -> void:
+	for i in _trail.size():
+		_trail[i] = Vector4(0, 0, -100, 0)
 	marks.clear()
 	deform.clear()
 	parts.clear(now)

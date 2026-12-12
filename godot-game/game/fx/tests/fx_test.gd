@@ -40,6 +40,7 @@ func walk(points: Array, run := false) -> void:
 	while not cap.auto_path.is_empty() and guard < 6000:
 		guard += 1
 		await process_frame
+	await wait(0.4)          # the last print shows a moment after the last heel strike
 
 
 func fresh(world := &"tessaly", weather := "CLEAR") -> void:
@@ -219,14 +220,20 @@ func _run() -> void:
 	await fresh()
 	lab.go_to(Vector3(21, 0, 20))
 	var rip0: int = fx.ripples_made
+	var wk0: int = fx.wake_points
 	born0 = fx.parts.born
 	await walk([Vector3(21, 0, 30)])
-	ok(fx.ripples_made - rip0 >= 8, "wading sends out ripples (%d)" % (fx.ripples_made - rip0))
+	ok(fx.wake_points - wk0 >= 15 and fx.ripples_made - rip0 <= 6,
+		"wading draws a wake along the path (%d points), not a string of rings (%d)" % [fx.wake_points - wk0, fx.ripples_made - rip0])
 	ok(fx.parts.born > born0, "walking into the water splashes")
 	ok(cap.feet.in_water and fx.depth_at(cap.global_position) > 0.8, "the pool is waist deep in the middle (%.2f m)" % fx.depth_at(cap.global_position))
 	cap.auto_path.append(Vector3(21, 0, 33))
 	await wait(1.0)
 	ok(Vector2(cap.velocity.x, cap.velocity.z).length() < 0.7, "waist-deep wading is slow (%.2f m/s)" % Vector2(cap.velocity.x, cap.velocity.z).length())
+	await wait(3.0)
+	var rip1: int = fx.ripples_made
+	await wait(9.0)
+	ok(fx.ripples_made - rip1 >= 1 and fx.ripples_made - rip1 <= 5, "standing in water: now and then a small ring (%d in 9 s)" % (fx.ripples_made - rip1))
 	await walk([Vector3(27, 0, 21), Vector3(34, 0, 12), Vector3(40, 0, 6)])
 	ok(count(FxMarks.TRACE, &"trace_wet") >= 4, "wet boots leave dark prints on the paving (%d)" % count(FxMarks.TRACE, &"trace_wet"))
 	ok(count(FxMarks.BLOT) >= 3, "a soaked captain drips for a while (%d drips)" % count(FxMarks.BLOT))

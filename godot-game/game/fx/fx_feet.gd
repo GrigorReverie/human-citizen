@@ -26,7 +26,7 @@ var _last := Vector3.INF
 var _dist := 0.0
 var _left := false
 var _drag_d := 0.0
-var _wake_d := 0.0
+var _vel := Vector2.ZERO
 var _idle_t := 0.0
 var _drip_t := 0.0
 var _breath_t := 1.0
@@ -72,15 +72,18 @@ func _physics_process(delta: float) -> void:
 		carry = 0
 		if depth > 0.3:
 			body_wet = maxf(body_wet, clampf(depth / 0.9, 0.0, 1.0))
-		_wake_d += d
-		if _wake_d > 0.28 and depth > 0.1:
-			_wake_d = 0.0
-			fx.ripple(p, clampf(0.3 + speed * 0.45, 0.0, 1.4) * (0.5 + depth))
+		# moving: the wake is drawn from the path (Fx.wade); standing: now and then a small broken ring
+		_vel = _vel.lerp(Vector2(move.x, move.z) / maxf(delta, 0.001), minf(1.0, delta * 6.0))
+		fx.wade(p, _vel, depth)
 		_idle_t += delta
-		if speed < 0.2 and _idle_t > 2.2:
+		if speed < 0.12 and _idle_t > randf_range(2.4, 4.0):
 			_idle_t = 0.0
-			fx.ripple(p, 0.22)
-	elif body_wet > 0.02:
+			fx.ripple(p + Vector3(randf_range(-0.15, 0.15), 0, randf_range(-0.15, 0.15)), 0.18)
+		elif speed >= 0.12:
+			_idle_t = 0.0
+	elif was:
+		fx.wade(p, Vector2.ZERO, 0.0)        # out: the wake left behind fades on its own
+	if not in_water and body_wet > 0.02:
 		body_wet -= delta / 10.0
 		_drip_t -= delta
 		if _drip_t <= 0.0:
@@ -125,8 +128,11 @@ func step(p: Vector3, step_yaw: float, _is_left: bool, spd: float) -> void:
 	var dp := fx.depth_at(p)
 	if dp > 0.04:
 		var s := Vector3(p.x, fx.ground_y(p) + dp, p.z)
-		if dp < 0.45:
-			fx.splash(s, 0.2 + spd * 0.12)
-		fx.ripple(p, 0.3 + spd * 0.15)
+		# slow steps lift a little ring off the leg; a striding or running leg throws water instead
+		# (the wake itself is drawn from the path, see Fx.wade)
+		if spd < 0.5:
+			fx.ripple(p, 0.22)
+		elif dp < 0.6:
+			fx.splash(s, clampf((spd - 0.4) * 0.4, 0.1, 1.0))
 		return
 	fx.footfall(self, p, step_yaw, spd)

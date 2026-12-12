@@ -271,6 +271,7 @@ func set_speed(k: float) -> void:
 
 func go_to(p: Vector3) -> void:
 	captain.auto_path.clear()
+	captain._pending.clear()          # prints still waiting to show belong to the old spot
 	captain.global_position = Vector3(p.x, ground_y(p), p.z)
 	rig.snap()
 
@@ -586,7 +587,8 @@ func _fall(col: Color, amount: int, life: float, speed: float, size: Vector2, he
 # ------------------------------------------------------------------ per frame
 func _process(delta: float) -> void:
 	var cp := captain.global_position
-	RenderingServer.global_shader_parameter_set("cap0", Vector4(cp.x, cp.y, cp.z, 0.22))
+	# the shadow capsule stands on the ground surface, not on his sunk boots (else a lit ring shows round him in snow / mud)
+	RenderingServer.global_shader_parameter_set("cap0", Vector4(cp.x, ground_y(cp), cp.z, 0.22))
 	for gm in [ground_mat, ground_far]:
 		gm.set_shader_parameter("wet", fx.wet)
 		gm.set_shader_parameter("puddles", fx.puddles)
