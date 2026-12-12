@@ -27,7 +27,11 @@ const HOVER_SPEED := 6.0
 const TURN := deg_to_rad(35.0)
 const ALIGN_TURN := deg_to_rad(10.0)
 const NOSE_GATE := deg_to_rad(12.0)
-const STEP_TIME := 0.055        # seconds per picture step during the stand-up turn
+const STEP_TIME := 0.055        # seconds per picture step during the stand-up turn (stepped mode)
+const SWING := deg_to_rad(180.0)  # smooth mode: how fast the ship swings round to the interior view and back
+## 0 = the ship turns smoothly (live 3D, default since Grigor's 2026-12-12 question); 32 / 64 = picture steps.
+## Link option turn=steps (32) or turn=64 to compare.
+static var steps := 0
 const CLIMB_TO := 12.0
 
 var main: Node3D
@@ -54,6 +58,7 @@ var thrust_factor := 1.0
 var want_inside := false
 var dark := 0.0
 var frame := 0
+var shown_h := 0.0                 # the heading the ship is drawn at
 var inside := 0.0
 var _seq_t := 0.0
 var _climb := 0.0
@@ -183,7 +188,7 @@ func _fly(dt: float) -> void:
 		if on_pad():
 			pos += (pad - pos) * minf(1.0, dt * 0.8)
 	else:
-		var shown := step_of(h) * STEP
+		var shown := _drawn(h)
 		var n := nose(shown)
 		var side := Vector2(-n.y, n.x)
 		var fwd := vel.dot(n)
@@ -218,36 +223,72 @@ func _fly(dt: float) -> void:
 		touched_down.emit()
 
 
-## stand-up sequence, strictly in order: 1 outside goes dark, 2 the ship steps round, 3 the interior shows
+func _drawn(a: float) -> float:
+	if steps <= 0:
+		return a
+	var st := TAU / steps
+	return roundf(a / st) * st
+
+
+## turn the drawn heading toward a goal: smooth swing, or one picture step every STEP_TIME
+func _swing_to(goal: float, dt: float) -> bool:
+	if steps <= 0:
+		var d := angle_difference(shown_h, goal)
+		if absf(d) < 0.002:
+			shown_h = goal
+			return true
+		shown_h += clampf(d, -SWING * dt, SWING * dt) * clampf(absf(d) / 0.35 + 0.25, 0.25, 1.0)
+		return false
+	var st := TAU / steps
+	var cur := roundi(shown_h / st)
+	var want := roundi(goal / st)
+	if posmod(cur - want, steps) == 0:
+		shown_h = want * st
+		return true
+	if _seq_t > STEP_TIME * 32.0 / steps:
+		_seq_t = 0.0
+		cur += 1 if posmod(want - cur, steps) <= steps / 2 else -1
+		shown_h = cur * st
+	return false
+
+
+## stand-up sequence, strictly in order: 1 outside goes dark, 2 the ship swings round, 3 the interior shows
 func _sequence(dt: float) -> void:
-	var real := step_of(h)
 	var need := 1.0 if phase == "air" else 0.0
 	_seq_t += dt
 	if want_inside:
 		if dark < need - 0.001:
 			dark = minf(need, dark + dt / 0.6)
+			_sync_frame()
 			return
 		if dark > need:
 			dark = maxf(need, dark - dt / 0.6)
-		if frame != 0:
-			if _seq_t > STEP_TIME:
-				_seq_t = 0.0
-				frame = posmod(frame + (1 if posmod(0 - frame, STEPS) <= STEPS / 2 else -1), STEPS)
+		if not _swing_to(0.0, dt):
+			_sync_frame()
 			return
+		_sync_frame()
 		inside = minf(1.0, inside + dt / 0.5)
 	else:
 		if inside > 0.0:
 			inside = maxf(0.0, inside - dt / 0.4)
+			_sync_frame()
 			return
 		if dark <= 0.0:
-			frame = real
+			shown_h = _drawn(h)
+			_sync_frame()
 			return
-		if frame != real:
-			if _seq_t > STEP_TIME:
-				_seq_t = 0.0
-				frame = posmod(frame + (1 if posmod(real - frame, STEPS) <= STEPS / 2 else -1), STEPS)
+		if not _swing_to(_drawn(h), dt):
+			_sync_frame()
 			return
 		dark = maxf(0.0, dark - dt / 0.6)
+		_sync_frame()
+
+
+## frame = the nearest of 32 headings to what is drawn (the HUD and tests read it)
+func _sync_frame() -> void:
+	frame = step_of(shown_h)
+	if steps <= 0 and absf(angle_difference(shown_h, 0.0)) > 0.002 and frame == 0:
+		frame = 1 if angle_difference(0.0, shown_h) > 0.0 else STEPS - 1
 
 
 func _apply(dt: float, power: float, thrust: Dictionary) -> void:
@@ -255,7 +296,7 @@ func _apply(dt: float, power: float, thrust: Dictionary) -> void:
 	var ke := kneel * kneel * (3.0 - 2.0 * kneel)
 	var bob := sin(main._time * 1.3) * 0.05 if phase == "air" else 0.0
 	ship.position = Vector3(pos.x, g + alt - KNEEL * ke + bob, pos.y)
-	ship.rotation = Vector3(0.0, frame * STEP, 0.0)
+	ship.rotation = Vector3(0.0, shown_h, 0.0)
 	var glow := {}
 	for k in thrust:
 		glow[k] = 7.0 * power * float(thrust[k]) * (1.0 if ship.tilt > 0.5 else 0.45)

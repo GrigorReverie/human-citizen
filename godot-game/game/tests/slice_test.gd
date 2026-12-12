@@ -148,7 +148,10 @@ func _initialize() -> void:
 		ok(fl.speed() > 20.0, "flying at %.0f m/s" % fl.speed())
 		var moved: Vector2 = fl.pos - mem["f0"]
 		ok(moved.normalized().dot(want_dir) > 0.9, "moved the way the nose points")
-		ok(posmod(roundi(main.ship.rotation.y / Flight.STEP), 32) == fl.step_of(fl.h), "ship is drawn at one of 32 heading steps")
+		if Flight.steps <= 0:
+			ok(absf(angle_difference(main.ship.rotation.y, fl.h)) < 0.001, "ship turns smoothly: drawn at its exact heading")
+		else:
+			ok(absf(angle_difference(main.ship.rotation.y, fl._drawn(fl.h))) < 0.001, "ship is drawn at one of %d heading steps" % Flight.steps)
 		ok(not fl.on_pad(), "left the pad (%.0f m away)" % fl.pos.distance_to(fl.pad))
 		return true)
 	step("stand up mid-flight: dark, then turn, then interior", 20.0, func(_d):

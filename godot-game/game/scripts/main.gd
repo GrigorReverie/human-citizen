@@ -52,6 +52,8 @@ var _sun_dir := Vector3(-0.4, 0.75, 0.5)
 
 func _ready() -> void:
 	_read_options()
+	if _opts.has("turn"):
+		Flight.steps = 32 if _opts["turn"] == "steps" else int(_opts["turn"])
 	_setup_input()
 	_build_environment()
 	hf = HeightField.new()
@@ -181,6 +183,7 @@ func _apply_options() -> void:
 			flight._was_low = flight.alt < Flight.ALIGN_ALT
 			ship.tilt_goal = 1.0 if flight._was_low else 0.0
 			ship.tilt = ship.tilt_goal
+			flight.shown_h = flight.h
 			flight.frame = flight.step_of(flight.h)
 			people.all_aboard()
 	if _opts.has("stand"):
