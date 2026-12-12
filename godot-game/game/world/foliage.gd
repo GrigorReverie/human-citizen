@@ -174,10 +174,10 @@ func _process(delta: float) -> void:
 		# kneeling much less, crawling least
 		var st: int = m.get("stance") if "stance" in m else 0
 		var k := clampf(spd / 4.2, 0.0, 1.0)
-		var level: float = (0.2 + 0.8 * k) * [1.0, 0.6, 0.35][st]
+		var level: float = (0.4 + 0.6 * k) * [1.0, 0.8, 0.6][st]
 		# and how much of the bush moves: only the leaves within this radius of where you push through
 		# (running ~1.6 m, walking ~0.8 m, kneeling ~0.45 m, crawling ~0.25 m)
-		var rad: float = maxf(0.25, (0.35 + 1.25 * k) * [1.0, 0.6, 0.4][st])
+		var rad: float = maxf(0.45, (0.6 + 1.0 * k) * [1.0, 0.8, 0.6][st])
 		for bi in bushes_near(p, 0.25):
 			var b: Dictionary = bushes[bi]
 			if b["shake"] < level:
