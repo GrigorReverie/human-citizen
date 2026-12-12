@@ -33,7 +33,7 @@ var _hover_t := 0.0
 var _hover_h := 0.0
 var _fx_root: Node3D
 var _vents := []                # [room, CPUParticles3D]
-var _sparks := []               # [CPUParticles3D, seconds to next burst]
+var _sparks := []               # spark spots: [MeshInstance3D, local point, seconds to next burst]
 var _opts := {}
 var _breach_key := ""
 var _time := 0.0
@@ -779,94 +779,89 @@ func _rebuild_fx() -> void:
 	hf.mark_dirty()
 
 
-## Sparks: short bursts from torn wiring at the heavy and wrecked zones (two spots per zone at most, eight in all),
-## at the burned or bare-metal marks of that zone's damage. Pods and outer wings carry theirs on their pivots.
+## Sparks (round 15b, Grigor: "very minimal, tiny lines that spark out a little once in a while", from exactly where
+## the damage is). Spots sit on the torn cables (or the bare-metal rims of the holes) inside each heavy or wrecked
+## zone and ride on that part, so they follow drooping wings and tilting pods. A burst is 2-5 hair-thin streaks
+## (1 px lines) that fly a few tens of centimetres and fade in under half a second; most of the time nothing.
+const SPARK_SPOTS_PER_ZONE := 2
+const SPARK_SPOTS_MAX := 6
+var _spark_mesh: MeshInstance3D
+var _spark_im: ImmediateMesh
+var _spark_live := []           # [pos, vel, age, life]
+
+
 func _add_sparks() -> void:
-	var n := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
 	for z in ship.ZONE_ORDER:
 		var lvl := int(ship.levels[z])
-		if lvl < 2 or n >= 8:
+		if lvl < 2 or _sparks.size() >= SPARK_SPOTS_MAX:
 			continue
-		var marks: Array = ship.info["decals"].get(z, {}).get(str(lvl), [])
-		var k := 0
-		for f in marks:
-			if k >= 2 or n >= 8:
+		var pts := []           # [MeshInstance3D, local vertex]
+		for want in ["cable", "baremetal"]:
+			for g in ship.info["zones"][z]["groups"][str(lvl)]:
+				if not ship.groups.has(g):
+					continue
+				for mi in ship.groups[g].get_children():
+					if mi is MeshInstance3D and String(mi.name).ends_with("|" + want):
+						var f: PackedVector3Array = mi.mesh.get_faces()
+						for k in range(0, f.size(), 7):
+							pts.append([mi, f[k]])
+			if pts.size() > 0:
 				break
-			if not ["scorch", "bare", "graze"].has(String(f["kind"])):
-				continue
-			var c: Array = f["c"]
-			var pos: Vector3 = ship.b2g(c)
-			var parent: Node3D = ship
-			if z.begins_with("pod_"):
-				parent = ship.pivots["tilt_pod_" + z.substr(4)]
-			elif z.begins_with("wing_") and absf(float(c[1])) > 9.1:
-				parent = ship.pivots["break_wing_" + z.substr(5)]
-			if parent != ship:
-				pos = ship.pivot_rest[_pivot_key(parent)].affine_inverse() * pos
-			var out := Vector3(0, 0.6, -signf(float(c[1])) * 0.8).normalized()
-			var p := _particles(parent, pos, out, Color(1.0, 0.78, 0.4, 1.0), 18, 0.6, 3.0, 8.0, 60.0, Vector3(0, -9.8, 0), 0.07, 0.13, 0.0)
-			var sm: StandardMaterial3D = (p.mesh as QuadMesh).material.duplicate()
-			sm.albedo_texture = _spark_tex()
-			sm.albedo_color = Color(1.5, 1.25, 0.9)     # hot, but keeps its colour (no white blob)
-			sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			var qm := QuadMesh.new()
-			qm.size = Vector2(1, 1)
-			qm.material = sm
-			p.mesh = qm
-			p.one_shot = true
-			p.explosiveness = 0.85
-			p.emitting = false
-			p.damping_min = 0.2
-			p.damping_max = 0.6
-			var sc := Curve.new()
-			sc.add_point(Vector2(0, 1.0))
-			sc.add_point(Vector2(1, 0.2))
-			p.scale_amount_curve = sc
-			var gr := Gradient.new()
-			gr.set_color(0, Color(1.0, 0.95, 0.75, 1.0))
-			gr.set_color(1, Color(1.0, 0.45, 0.1, 0.0))
-			p.color_ramp = gr
-			p.set_meta("fx", true)
-			_sparks.append([p, randf_range(0.3, 2.5)])
-			k += 1
-			n += 1
-
-
-var _stex: Texture2D
-
-
-func _spark_tex() -> Texture2D:
-	if _stex == null:
-		var g := Gradient.new()
-		g.offsets = PackedFloat32Array([0.0, 0.3, 0.6, 1.0])
-		g.colors = PackedColorArray([Color(1, 1, 0.9, 1), Color(1, 0.8, 0.45, 0.95), Color(1, 0.5, 0.15, 0.35), Color(1, 0.4, 0.1, 0)])
-		var t := GradientTexture2D.new()
-		t.gradient = g
-		t.fill = GradientTexture2D.FILL_RADIAL
-		t.fill_from = Vector2(0.5, 0.5)
-		t.fill_to = Vector2(1.0, 0.5)
-		t.width = 32
-		t.height = 32
-		_stex = t
-	return _stex
-
-
-func _pivot_key(node: Node3D) -> String:
-	for key in ship.pivots:
-		if ship.pivots[key] == node:
-			return key
-	return ""
+		for k in SPARK_SPOTS_PER_ZONE:
+			if pts.is_empty() or _sparks.size() >= SPARK_SPOTS_MAX:
+				break
+			var pick: Array = pts[rng.randi() % pts.size()]
+			_sparks.append([pick[0], pick[1], rng.randf_range(0.5, 3.0)])
+	if _spark_mesh == null:
+		_spark_im = ImmediateMesh.new()
+		_spark_mesh = MeshInstance3D.new()
+		_spark_mesh.mesh = _spark_im
+		_spark_mesh.top_level = true
+		_spark_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_spark_mesh.material_override = m
+		add_child(_spark_mesh)
 
 
 func _spark_step(delta: float) -> void:
 	for sp in _sparks:
-		sp[1] -= delta
-		if sp[1] <= 0.0:
-			var p: CPUParticles3D = sp[0]
-			p.restart()
-			p.emitting = true
-			# irregular: sometimes a quick double crackle, sometimes a long quiet
-			sp[1] = randf_range(0.12, 0.3) if randf() < 0.3 else randf_range(1.2, 4.5)
+		sp[2] -= delta
+		if sp[2] <= 0.0:
+			var mi: MeshInstance3D = sp[0]
+			if mi.is_visible_in_tree():
+				var at: Vector3 = mi.global_transform * sp[1]
+				for i in randi_range(2, 5):
+					var v := Vector3(randf_range(-1, 1), randf_range(-0.2, 1.0), randf_range(-1, 1)).normalized() * randf_range(1.5, 4.5)
+					_spark_live.append([at, v, 0.0, randf_range(0.18, 0.45)])
+			# now and then: a quick double crackle, else a long quiet
+			sp[2] = randf_range(0.08, 0.25) if randf() < 0.25 else randf_range(2.0, 7.0)
+	if _spark_im == null:
+		return
+	_spark_im.clear_surfaces()
+	var alive := []
+	for s in _spark_live:
+		s[2] += delta
+		if s[2] < s[3]:
+			s[1] += Vector3(0, -9.8, 0) * delta
+			s[0] += s[1] * delta
+			alive.append(s)
+	_spark_live = alive
+	if alive.is_empty():
+		return
+	_spark_im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for s in alive:
+		var k: float = s[2] / s[3]
+		var tail: Vector3 = s[0] - s[1] * 0.055           # hair-thin streak, about 8-25 cm long
+		_spark_im.surface_set_color(Color(1.0, 0.92, 0.7, 1.0 - k * 0.5))
+		_spark_im.surface_add_vertex(s[0])
+		_spark_im.surface_set_color(Color(1.0, 0.55, 0.15, 0.0))
+		_spark_im.surface_add_vertex(tail)
+	_spark_im.surface_end()
 
 
 func _fx_step(delta: float) -> void:
