@@ -21,6 +21,7 @@ var hands: Array[Node3D] = []
 var rig: Node3D
 var outline: MeshInstance3D
 var ui: CanvasLayer
+var fx: Fx                      # special effects (footprints, dust, puddles...): see fx/fx.gd
 var touch: CanvasLayer
 var vent: DamageModel.Vent
 var env_key := "ground"
@@ -418,6 +419,13 @@ func _build_camera() -> void:
 	outline.layers = 1
 	rig.camera.add_child(outline)
 	outline.position = Vector3(0, 0, -2)
+	# special effects: prints and dust follow the captain (paved apron = hard, dusty plain beyond)
+	fx = Fx.new()
+	fx.name = "Fx"
+	add_child(fx)
+	fx.camera = rig.camera
+	fx.surface_fn = Fx.halden_pad_surface
+	fx.follow(captain)
 
 
 func _fit_resolution() -> void:
