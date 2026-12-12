@@ -46,13 +46,12 @@ void vertex() {
 		vec3 fl = vec3(sin(wind_vec.w * 9.0 + w.x * 5.0 + w.y * 3.0), sin(wind_vec.w * 11.0 + w.z * 6.0), sin(wind_vec.w * 10.0 + w.x * 4.0 - w.z * 5.0));
 		w += fl * flutter * leaf * (0.004 + 0.035 * amt);
 		if (part > 0.0) {
-			vec2 p = push_from(mov0, w, h) + push_from(mov1, w, h) + push_from(mov2, w, h) + push_from(mov3, w, h);
-			w.xz += p * part;
+			// (Grigor 2026-12-12: no parting around the walker, the bush only shakes)
 			// rustle left behind: x, z = push direction, b = shake 0..1, a = phase
 			vec4 c = INSTANCE_CUSTOM;
 			float sh = c.b;
 			w.xz += c.xy * sh * 0.10 * min(h, 1.2) * part;
-			w.xz += vec2(sin(TIME * 13.0 + c.a * 6.28 + w.y * 4.0), cos(TIME * 15.0 + c.a * 6.28 + w.x * 3.0)) * sh * 0.035 * min(h, 1.2) * part;
+			w.xz += vec2(sin(TIME * 13.0 + c.a * 6.28 + w.y * 4.0), cos(TIME * 15.0 + c.a * 6.28 + w.x * 3.0)) * sh * 0.05 * min(h, 1.2) * part;
 		}
 	}
 	VERTEX = w;
@@ -91,15 +90,8 @@ void fragment() {
 	// sun coming through the leaves on the shadow side
 	lit += a * sun_color.rgb * vis * 0.3 * leafy * (1.0 - smoothstep(-0.1, 0.4, dot(n, sun_dir)));
 	// never lose the captain: leaves between the camera and the captain thin out to a see-through window
-	float al = 1.0;
-	if (mov0.w > 0.0) {
-		vec3 rel = wp - (mov0.xyz + vec3(0.0, 0.8, 0.0));
-		float front = dot(rel, vdir);
-		vec3 side = rel - vdir * front;
-		side.y *= 0.6;
-		al = mix(0.3, 1.0, clamp(smoothstep(0.45, 1.15, length(side)) + (1.0 - smoothstep(-0.3, 0.1, front)), 0.0, 1.0));
-	}
-	ALPHA = al;
+	// Grigor 2026-12-12: no see-through window, bushes simply hide the captain
+	ALPHA = 1.0;
 #endif
 	ALBEDO = lit;
 }

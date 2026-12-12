@@ -73,7 +73,7 @@ func _tab_weather() -> void:
 	_head("Colour")
 	var rc := []
 	for g in 3:
-		var b := _button(["BEFORE (GREY)", "NO HAZE", "NO HAZE + VIVID"][g], false, main.grade == g)
+		var b := _button(["BEFORE (GREY)", "NO HAZE", "NO HAZE + A LITTLE COLOUR"][g], false, main.grade == g)
 		b.pressed.connect(func():
 			main.set_grade(g)
 			_rebuild())

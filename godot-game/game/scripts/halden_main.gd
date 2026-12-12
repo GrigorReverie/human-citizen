@@ -124,9 +124,9 @@ func set_grade(g: int) -> void:
 				env = c.environment
 	env.fog_enabled = g == 0
 	env.adjustment_enabled = g >= 2
-	env.adjustment_saturation = 1.28
-	env.adjustment_contrast = 1.08
-	env.adjustment_brightness = 1.02
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.04
+	env.adjustment_brightness = 1.0
 
 
 func _add_watcher(title: String, beat: Array) -> void:
