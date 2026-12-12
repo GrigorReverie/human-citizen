@@ -168,9 +168,14 @@ func _process(delta: float) -> void:
 		var spd := vel.length()
 		if spd < 0.25 or spd > 30.0:
 			continue
+		# how hard the bush shakes (Grigor 2026-12-12): running full, walking about half, slower = less,
+		# kneeling much less, crawling least
+		var st: int = m.get("stance") if "stance" in m else 0
+		var level: float = (0.2 + 0.8 * clampf(spd / 4.2, 0.0, 1.0)) * [1.0, 0.6, 0.35][st]
 		for bi in bushes_near(p, 0.25):
 			var b: Dictionary = bushes[bi]
-			b["shake"] = minf(1.0, b["shake"] + delta * (2.0 + spd * 2.2))
+			if b["shake"] < level:
+				b["shake"] = minf(level, b["shake"] + delta * 6.0)
 			b["push"] = vel / spd
 			_active[bi] = true
 	for bi in _active.keys():
