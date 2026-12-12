@@ -1,0 +1,287 @@
+extends SceneTree
+## Pip's headless playtest of the special effects (no window needed):
+##   godot --headless --fixed-fps 60 --path . -s res://fx/tests/fx_test.gd
+## Walks the greybox walker over the range and checks the rules, not the looks.
+
+var lab
+var fx: Fx
+var cap
+var passed := 0
+var failed := 0
+
+
+func _initialize() -> void:
+	lab = load("res://fx/lab/fx_lab.tscn").instantiate()
+	root.add_child(lab)
+	_run()
+
+
+func ok(cond: bool, what: String) -> void:
+	if cond:
+		passed += 1
+		print("  pass  ", what)
+	else:
+		failed += 1
+		print("  FAIL  ", what)
+
+
+func wait(sec: float) -> void:
+	var t0: float = fx.now
+	while fx.now - t0 < sec:
+		await process_frame
+
+
+func walk(points: Array, run := false) -> void:
+	cap.auto_path.clear()
+	for p in points:
+		cap.auto_path.append(p)
+	cap.auto_run = run
+	var guard := 0
+	while not cap.auto_path.is_empty() and guard < 6000:
+		guard += 1
+		await process_frame
+
+
+func fresh(world := &"tessaly", weather := "CLEAR") -> void:
+	lab.set_world(world)
+	lab.set_weather(weather)
+	fx.clear()
+	fx.wet = 0.0
+	fx.puddles = 0.0
+	fx.ice = 0.0
+	fx.age_speed = 1.0
+	cap.set_stance(0)
+	cap.feet.boots_wet = 0.0
+	cap.feet.body_wet = 0.0
+	cap.feet.carry = 0
+	await process_frame
+
+
+func count(kind: int, surf := &"") -> int:
+	var n := 0
+	var m: FxMarks = fx.marks
+	for i in m.count:
+		if m.alive[i] == 1 and m.kind[i] == kind and (surf == &"" or FxSurfaces.ORDER[m.surf[i]] == surf):
+			n += 1
+	return n
+
+
+func _run() -> void:
+	await process_frame
+	fx = lab.fx
+	cap = lab.captain
+	print("Special effects playtest")
+
+	await fresh()
+	lab.go_to(Vector3(3, 0, 4))
+	var born0: int = fx.parts.born
+	await walk([Vector3(11, 0, 4)])
+	ok(count(FxMarks.BOOT, &"dust") >= 8, "walking 8 m on dust leaves boot prints (%d)" % count(FxMarks.BOOT, &"dust"))
+	ok(fx.parts.born > born0, "each step on dust kicks up dust (%d)" % (fx.parts.born - born0))
+	var m: FxMarks = fx.marks
+	var spacing := 0.0
+	var last := Vector3.INF
+	var n := 0
+	for i in m.count:
+		if m.alive[i] == 1:
+			if last != Vector3.INF:
+				spacing += m.pos[i].distance_to(last)
+				n += 1
+			last = m.pos[i]
+	ok(n > 0 and absf(spacing / n - 0.73) < 0.2, "walking step length is about 0.7 m (%.2f)" % (spacing / maxf(n, 1)))
+
+	await fresh()
+	lab.go_to(Vector3(31, 0, 4))
+	await walk([Vector3(40, 0, 4)])
+	ok(fx.marks.alive_count() == 0, "clean boots leave nothing on dry paving")
+
+	await fresh()
+	lab.go_to(Vector3(22, 0, 4))
+	await walk([Vector3(40, 0, 4)])
+	var tr := count(FxMarks.TRACE, &"trace_dirt")
+	ok(tr >= 4 and tr <= 8, "mud is carried onto paving for a few steps, then stops (%d)" % tr)
+
+	await fresh()
+	lab.go_to(Vector3(-10, 0, 4))
+	cap.set_stance(2)
+	born0 = fx.parts.born
+	await walk([Vector3(-7, 0, 4)])
+	ok(count(FxMarks.DRAG) >= 8 and count(FxMarks.BOOT) == 0, "crawling leaves a drag mark, no boot prints (%d drags)" % count(FxMarks.DRAG))
+	ok(fx.parts.born == born0, "crawling raises no puffs")
+
+	await fresh()
+	lab.go_to(Vector3(5, 0, -4))
+	cap.set_stance(1)
+	await wait(1.2)
+	ok(count(FxMarks.KNEE) == 1, "taking a knee leaves one knee mark")
+	cap.set_stance(0)
+
+	# weather and time
+	await fresh()
+	lab.go_to(Vector3(16, 0, 4))
+	await walk([Vector3(24, 0, 4)])
+	lab.set_weather("RAIN")
+	fx.age_speed = 8.0
+	await wait(6.0)
+	var w := 0.0
+	for i in m.count:
+		if m.alive[i] == 1 and FxSurfaces.ORDER[m.surf[i]] == &"mud":
+			w = maxf(w, m.water[i])
+	ok(w > 0.5, "rain fills the prints in mud with water (%.2f)" % w)
+	ok(fx.wet > 0.9 and fx.puddles > 0.2, "rain wets the ground and puddles grow (wet %.2f, puddles %.2f)" % [fx.wet, fx.puddles])
+	fx.age_speed = 1.0
+	lab.go_to(Vector3(3, 0, -6))
+	born0 = fx.parts.born
+	cap.feet.boots_wet = 0.0
+	await walk([Vector3(6, 0, -6)])
+	ok(fx.parts.born - born0 <= 14, "wet dust does not puff (%d grains only)" % (fx.parts.born - born0))
+	lab.set_weather("FROST")
+	fx.age_speed = 60.0
+	await wait(3.0)
+	var fz := 0
+	for i in m.count:
+		if m.alive[i] == 1 and m.frozen[i] == 1:
+			fz += 1
+	ok(fz > 0 and fx.ice > 0.9, "frost freezes the water in the prints (%d frozen)" % fz)
+	await wait(8.0)
+	ok(count(FxMarks.DEEP, &"mud") >= 6, "frost holds the mud prints (still %d after 11 game minutes)" % count(FxMarks.DEEP, &"mud"))
+	ok(fx.ground_feel(Vector3(21, 0, 4)).x < 0.05, "frozen mud is firm: no sinking in")
+
+	# deep ground: snow to the shin, mud over the ankle
+	await fresh()
+	lab.go_to(Vector3(-35, 0, 6))
+	await wait(1.0)
+	var clod0: int = fx.parts.born_by.get(FxParticles.CLOD, 0)
+	var t_snow: float = fx.now
+	await walk([Vector3(-35, 0, -4)])
+	var v_snow: float = 10.0 / (fx.now - t_snow)
+	var sink_snow: float = -cap.global_position.y
+	ok(sink_snow > 0.3 and sink_snow < 0.45, "deep snow: the walker sinks in to the shin (%.2f m)" % sink_snow)
+	ok(v_snow < 0.85, "deep snow is slow going (%.2f m/s)" % v_snow)
+	ok(count(FxMarks.TRENCH) >= 9 and count(FxMarks.BOOT, &"snow") == 0, "deep snow: a ploughed trench with boot holes, not prints (%d)" % count(FxMarks.TRENCH))
+	ok(fx.parts.born_by.get(FxParticles.CLOD, 0) - clod0 >= 30, "each step kicks out lumps of snow (%d)" % (fx.parts.born_by.get(FxParticles.CLOD, 0) - clod0))
+	await fresh()
+	lab.go_to(Vector3(21, 0, 8))
+	await wait(1.0)
+	var t_mud: float = fx.now
+	await walk([Vector3(21, 0, 0)])
+	var v_mud: float = 8.0 / (fx.now - t_mud)
+	var sink_mud: float = -cap.global_position.y
+	ok(sink_mud > 0.14 and sink_mud < 0.25, "mud: boots sink in over the ankle (%.2f m)" % sink_mud)
+	ok(v_mud < 0.95, "mud drags at every step (%.2f m/s)" % v_mud)
+	ok(count(FxMarks.DEEP, &"mud") >= 7, "mud: deep boot holes (%d)" % count(FxMarks.DEEP, &"mud"))
+	lab.go_to(Vector3(36, 0, 4))
+	await wait(1.0)
+	ok(absf(cap.global_position.y) < 0.01, "back on paving the walker stands on top again")
+
+	await fresh()
+	lab.go_to(Vector3(-12, 0, -4))
+	await walk([Vector3(-4, 0, -4)])
+	var sand0 := count(FxMarks.BOOT, &"sand")
+	fx.age_speed = 8.0
+	await wait(5.0)
+	ok(count(FxMarks.BOOT, &"sand") == sand0, "calm air: sand prints are still there after 40 s (%d)" % sand0)
+	lab.set_weather("SANDSTORM")
+	born0 = fx.parts.born
+	await wait(5.0)
+	ok(count(FxMarks.BOOT, &"sand") == 0, "a sandstorm wipes sand prints within 40 s")
+	ok(fx.parts.born > born0, "strong wind lifts gust dust off loose ground")
+
+	await fresh(&"pell")
+	lab.go_to(Vector3(3, 0, 4))
+	await walk([Vector3(11, 0, 4)])
+	var moon0 := count(FxMarks.BOOT, &"regolith")
+	fx.age_speed = 60.0
+	await wait(10.0)
+	ok(moon0 >= 5 and count(FxMarks.BOOT, &"regolith") == moon0, "Pell: prints never fade (%d after 10 game minutes)" % moon0)
+	ok(fx.rain == 0.0 and fx.wet == 0.0 and fx.depth_at(Vector3(21, 0, 30)) == 0.0, "Pell: no weather, no water")
+	ok(absf(fx.g - 1.6) < 0.01, "Pell gravity 1.6, Tessaly 7.4")
+
+	# water
+	await fresh()
+	lab.go_to(Vector3(21, 0, 20))
+	var rip0: int = fx.ripples_made
+	born0 = fx.parts.born
+	await walk([Vector3(21, 0, 30)])
+	ok(fx.ripples_made - rip0 >= 8, "wading sends out ripples (%d)" % (fx.ripples_made - rip0))
+	ok(fx.parts.born > born0, "walking into the water splashes")
+	ok(cap.feet.in_water and fx.depth_at(cap.global_position) > 0.8, "the pool is waist deep in the middle (%.2f m)" % fx.depth_at(cap.global_position))
+	cap.auto_path.append(Vector3(21, 0, 33))
+	await wait(1.0)
+	ok(Vector2(cap.velocity.x, cap.velocity.z).length() < 0.7, "waist-deep wading is slow (%.2f m/s)" % Vector2(cap.velocity.x, cap.velocity.z).length())
+	await walk([Vector3(27, 0, 21), Vector3(34, 0, 12), Vector3(40, 0, 6)])
+	ok(count(FxMarks.TRACE, &"trace_wet") >= 4, "wet boots leave dark prints on the paving (%d)" % count(FxMarks.TRACE, &"trace_wet"))
+	ok(count(FxMarks.BLOT) >= 3, "a soaked captain drips for a while (%d drips)" % count(FxMarks.BLOT))
+
+	# indoors
+	await fresh()
+	cap.feet.boots_wet = 1.0
+	lab.go_to(Vector3(40, 0, 0))
+	await walk([Vector3(50, 0, 0)])
+	var inside := 0
+	for i in m.count:
+		if m.alive[i] == 1 and m.indoor[i] == 1:
+			inside += 1
+	ok(inside >= 4, "wet boots carry prints indoors (%d inside)" % inside)
+	lab.set_weather("RAIN")
+	fx.age_speed = 8.0
+	await wait(3.0)
+	var in_left := 0
+	var out_left := 0
+	for i in m.count:
+		if m.alive[i] == 1 and m.kind[i] == FxMarks.TRACE:
+			if m.indoor[i] == 1:
+				in_left += 1
+			else:
+				out_left += 1
+	ok(in_left >= 4 and out_left == 0, "rain washes the prints outside, the ones indoors stay (%d in, %d out)" % [in_left, out_left])
+	lab.set_weather("FROST")
+	fx.age_speed = 1.0
+	lab.go_to(Vector3(7, 0, 8))
+	born0 = fx.parts.born
+	await wait(7.0)
+	ok(fx.parts.born - born0 >= 6, "breath fogs in the cold outdoors")
+	lab.go_to(Vector3(50, 0, 0))
+	await wait(0.5)
+	born0 = fx.parts.born
+	await wait(7.0)
+	ok(fx.parts.born == born0, "no breath fog indoors")
+
+	# ship
+	await fresh()
+	lab.go_to(Vector3(-6, 0, -60))
+	await walk([Vector3(6, 0, -60)])
+	var field0 := count(FxMarks.BOOT)
+	lab.go_to(Vector3(-30, 0, -36))
+	born0 = fx.parts.born
+	lab.ship_button()
+	var guard := 0
+	while lab.ship_state != "landed" and guard < 4000:
+		guard += 1
+		await process_frame
+	ok(lab.ship_state == "landed", "the Brask lands on the field")
+	ok(field0 >= 8 and count(FxMarks.BOOT) == 0, "the landing blast wipes the footprints under the ship (%d before)" % field0)
+	ok(fx.parts.born - born0 > 150, "the blast throws a ring of dust (%d)" % (fx.parts.born - born0))
+	var jets: int = fx.parts.born_by.get(FxParticles.JET, 0)
+	var billows: int = fx.parts.born_by.get(FxParticles.BILLOW, 0)
+	ok(jets > 2 * billows / 3 and billows > 100, "the blast is mostly fast sharp dashes, with clouds behind (%d dashes, %d clouds)" % [jets, billows])
+	ok(count(FxMarks.SWEEP) >= 2, "the ground under the pods is swept in streaks (%d)" % count(FxMarks.SWEEP))
+	var gear := count(FxMarks.GEAR)
+	ok(gear >= 3 and gear <= 20, "the landing gear presses dents into the ground (%d)" % gear)
+	var fits := true
+	for mi in lab.ship.mesh_instances:
+		if mi.is_visible_in_tree():
+			var a: AABB = mi.global_transform * mi.get_aabb()
+			for c in [a.position, a.end]:
+				if Vector2(c.x - lab.FIELD_C.x, c.z - lab.FIELD_C.y).length() > lab.FIELD_R + 0.5:
+					fits = false
+	ok(fits, "the 58 m Brask fits inside the 66 m landing ring")
+	lab.ship_button()
+	guard = 0
+	while lab.ship_state != "away" and guard < 6000:
+		guard += 1
+		await process_frame
+	ok(lab.ship_state == "away" and count(FxMarks.GEAR) == gear, "after take-off the gear dents stay")
+
+	print("%d passed, %d failed" % [passed, failed])
+	quit(1 if failed > 0 else 0)

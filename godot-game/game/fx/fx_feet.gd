@@ -1,0 +1,121 @@
+class_name FxFeet
+extends Node
+## Watches one walker and makes its effects: footprints, crawl drags, knee marks, wading ripples,
+## splashes, drips after leaving water, breath fog. Made by Fx.follow(body).
+## A walker with its own step timing calls step() at each heel strike and sets auto = false;
+## otherwise steps are placed by distance walked.
+
+var fx: Fx
+var body: Node3D
+var auto := true
+var stance := 0                 # 0 standing, 1 kneeling / crouched, 2 crawling
+var boots_wet := 0.0            # 0..1, wet soles leave dark prints on hard ground until they dry off
+var body_wet := 0.0             # 0..1, drips after wading
+var carry := 0                  # steps of dirt left on the soles
+var carry_max := 1
+var carry_col := Color.BLACK
+var in_water := false
+var depth := 0.0
+var speed := 0.0
+var yaw := 0.0
+var head_height := 1.62
+var feel := Vector3(0, 1, 0)    # how the ground takes the feet here (Fx.ground_feel), eased: x sink m, y speed kept, z suck
+var last_centre := Vector3.INF  # body position at the last step (snow trenches join up from it)
+var _last := Vector3.INF
+var _dist := 0.0
+var _left := false
+var _drag_d := 0.0
+var _wake_d := 0.0
+var _idle_t := 0.0
+var _drip_t := 0.0
+var _breath_t := 1.0
+var _knelt := false
+var _still_t := 0.0
+
+
+func _physics_process(delta: float) -> void:
+	if body == null or not is_instance_valid(body):
+		return
+	var p := body.global_position
+	if _last == Vector3.INF:
+		_last = p
+	var move := p - _last
+	move.y = 0.0
+	_last = p
+	var d := move.length()
+	if d > 2.0:
+		d = 0.0                 # teleported
+	speed = lerpf(speed, d / maxf(delta, 0.001), 0.25)
+	if d > 0.0005:
+		yaw = atan2(-move.x, -move.z)
+	depth = fx.depth_at(p)
+	feel = feel.lerp(fx.ground_feel(p), minf(1.0, delta * 5.0))
+	var was := in_water
+	in_water = depth > 0.04
+	var surf := Vector3(p.x, fx.ground_y(p) + depth, p.z)
+	if in_water:
+		if not was and speed > 0.5:
+			fx.splash(surf, clampf(speed / 3.0, 0.35, 1.2))
+			fx.ripple(p, 1.3)
+		boots_wet = 1.0
+		carry = 0
+		if depth > 0.3:
+			body_wet = maxf(body_wet, clampf(depth / 0.9, 0.0, 1.0))
+		_wake_d += d
+		if _wake_d > 0.28 and depth > 0.1:
+			_wake_d = 0.0
+			fx.ripple(p, clampf(0.3 + speed * 0.45, 0.0, 1.4) * (0.5 + depth))
+		_idle_t += delta
+		if speed < 0.2 and _idle_t > 2.2:
+			_idle_t = 0.0
+			fx.ripple(p, 0.22)
+	elif body_wet > 0.02:
+		body_wet -= delta / 10.0
+		_drip_t -= delta
+		if _drip_t <= 0.0:
+			_drip_t = lerpf(0.5, 0.1, body_wet)
+			fx.drip(p + Vector3(randf_range(-0.18, 0.18), 0, randf_range(-0.18, 0.18)), 0.9 if stance == 0 else 0.4)
+	# marks by stance
+	if stance == 2:
+		_drag_d += d
+		if _drag_d >= 0.22:
+			_drag_d = 0.0
+			fx.drag(p, yaw)
+	elif auto:
+		_dist += d
+		var low := clampf((5.0 - fx.g) / 3.4, 0.0, 1.0)
+		if _dist >= (0.45 + 0.16 * speed) * (1.0 + 0.5 * low):
+			_dist = 0.0
+			var right := Vector3(cos(yaw), 0, -sin(yaw))
+			step(p + right * (-0.1 if _left else 0.1), yaw, _left, speed)
+			_left = not _left
+	# taking a knee: stamp once when the walker settles into the kneel
+	if stance == 1 and speed < 0.15:
+		_still_t += delta
+		if _still_t > 0.35 and not _knelt:
+			_knelt = true
+			if not in_water:
+				fx.knee(p, body.rotation.y)
+	else:
+		_still_t = 0.0
+		if stance != 1 or speed > 0.5:
+			_knelt = false
+	# breath fog
+	if fx.air > 0.0 and fx.temp < 6.0 and not fx.sealed_helmet and not fx.is_indoor(p):
+		_breath_t -= delta
+		if _breath_t <= 0.0:
+			_breath_t = 3.2 - minf(speed, 4.0) * 0.45
+			var h := head_height if stance == 0 else (1.05 if stance == 1 else 0.5)
+			fx.breath(p + Vector3(0, h, 0), body.rotation.y)
+
+
+## One foot comes down at p (world), heading yaw.
+func step(p: Vector3, step_yaw: float, _is_left: bool, spd: float) -> void:
+	var dp := fx.depth_at(p)
+	if dp > 0.04:
+		var s := Vector3(p.x, fx.ground_y(p) + dp, p.z)
+		if dp < 0.45:
+			fx.splash(s, 0.2 + spd * 0.12)
+		fx.ripple(p, 0.3 + spd * 0.15)
+		return
+	fx.footfall(self, p, step_yaw, spd)

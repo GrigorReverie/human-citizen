@@ -125,3 +125,53 @@ godot --headless --path godot-game/game --export-release "Web" ../web/index.html
   bare-metal hole rims) of heavy and wrecked zones, riding on their part; a burst is 2-5 hair-thin streaks (1 px lines,
   ImmediateMesh) that fade within half a second, every few seconds. Six spots at most.
 
+
+
+## Special effects (`game/fx/`)
+
+Footprints, dust, puddles, water reactions, breath and thruster blast, driven by ground type, weather,
+temperature and gravity. Greybox: plain shapes and colours, no art pass yet.
+
+**Try it:** `web/fx.html` (the effects range; after merge https://grigorreverie.github.io/human-citizen/godot-game/web/fx.html).
+The **FX** button (top right) switches world (Tessaly / Pell), weather, time speed, lands the Brask and jumps between
+spots. The button bottom right switches stand, kneel and crawl.
+
+| what | how it behaves |
+|---|---|
+| footprints | pressed into dust, sand, salt crust, mud, snow and moon dust; a lit and a shadowed rim that follow the sun; nothing on hard ground |
+| crawl and kneel | crawling leaves a body smear with two knee furrows and no boot prints; taking a knee leaves a knee, toe and boot mark |
+| how long they last | each ground has a calm-air life; wind wears dust, sand and snow; rain washes; snowfall fills; frost holds; baked mud lasts; Pell keeps them for ever |
+| dust | Tessaly: small low puffs that drift with the wind (bigger when running, none on wet ground). Pell: a bright fan of grains on a clean arc that lies where it lands |
+| water in prints | rain fills prints in mud, salt crust and damp dust; it dries by warmth and wind, freezes below 0 C |
+| puddles | the ground gets wet in rain, puddles grow in the low spots, rain rings on them, a step in one splashes |
+| water reactions | wading sends rings and a wake, entering splashes, rain and wind ripple the surface (`fx_water.gdshaderinc` for any water shader) |
+| wet trail | wet boots leave dark prints on hard ground until they dry off, a soaked walker drips, prints carry indoors and stay out of the rain |
+| carried dirt | mud and dust come along onto paving for a few steps |
+| breath | fog under 6 C outdoors, with air and an open visor |
+| gusts | strong wind lifts dust off loose dry ground |
+| thruster blast | `fx.wash()`: a dust ring races outward (spray on water, far-flying grains on Pell) and wipes the prints; gear presses dents that stay |
+
+**Plug it into a scene** (the pad scene `main.gd` already does, with the paved apron hard and the plain dust):
+
+```gdscript
+var fx := Fx.new()
+add_child(fx)
+fx.camera = rig.camera
+fx.surface_fn = func(p): return &"sand"     # ground type at a world position: hard, dust, sand, salt, mud, snow, regolith
+fx.ground_fn = func(p): return 0.0          # ground height
+fx.water_fn = func(p): return -INF          # water surface height, -INF where there is none
+fx.indoor_fn = func(p): return false        # under a roof
+var feet := fx.follow(captain)              # prints, wading, drips, breath; set feet.stance = 0 stand, 1 kneel, 2 crawl
+fx.set_world(&"tessaly")                    # or &"pell": gravity and air
+fx.set_weather({"rain": 0.7, "snow": 0.0, "wind": Vector2(4, 1), "temp": 14.0})
+fx.register_water(pond_material)            # a shader that includes res://fx/shaders/fx_water.gdshaderinc
+```
+
+`fx.wet`, `fx.puddles` and `fx.ice` (0..1) are there for ground shaders (see `fx_lab_ground.gdshader`).
+Ground types and their numbers live in one table, `fx_surfaces.gd`; a new biome adds rows there.
+
+- `fx.gd` the node and its rules, `fx_feet.gd` one walker, `fx_marks.gd` + `fx_particles.gd` the two pools (one draw call each,
+  nothing simulated per frame: the shaders fly the particles and draw the marks), `shaders/`.
+- `lab/` the effects range scene (`fx_lab.tscn`), self-contained walker and panel.
+- `tests/fx_test.gd` headless playtest, 35 checks: `godot --headless --fixed-fps 60 --path game -s res://fx/tests/fx_test.gd`
+- `tests/fx_shots.gd` stills; `tools/export_range.sh` rebuilds `web/fx.pck` without touching `web/index.pck`.
