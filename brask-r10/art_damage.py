@@ -155,11 +155,12 @@ def break_wing(P, z, st, s, front, landed):
         mid = (a + b) / 2 + Vector((0, 0, -0.35))
         attach(pipe(f"ART_bridge{host}{f}", [tuple(a), tuple(mid), tuple(b)], r, P[m]), "A_hull")
     fld(kind="scorch", c=(wpt(st, s, YB, 0.4, 0.0)), r=2.0)
-    if landed and not EXPORT[0]:
+    if landed:   # the export keeps them too (round 15): the game drops them once the ship has landed
         pod = a2.FPOD if front else a2.RPOD; cx = (pod[0] + pod[1]) / 2
         for i, (dx, y, sx, sy, yaw) in enumerate(((-0.4, 16.8, 1.4, 0.9, 30), (-2.3, 18.2, 0.8, 0.6, -20), (1.1, 19.0, 1.0, 0.5, 70))):
             o = box(f"ART_debris{host}{i}", (0, 0, 0), (sx, sy, 0.05), bpy.data.materials["paint"], 0.01)
-            o.matrix_world = Matrix.Translation((cx + dx, s * y, 0.06)) @ Matrix.Rotation(math.radians(-s * yaw), 4, 'Z') @ Matrix.Rotation(math.radians(8), 4, 'X')
+            o.matrix_world = Matrix.Translation((cx + dx, s * y, 0.03 + 0.5 * sy * math.sin(math.radians(8)))) @ Matrix.Rotation(math.radians(-s * yaw), 4, 'Z') @ Matrix.Rotation(math.radians(8), 4, 'X')   # resting on its low edge, not in the pad
+            art.GROUND.add(o.name)
 
 # ---------------------------------------------------------------- side bays (side_bay_L, side_bay_R)
 def bay_zone(P, z, lvl, landed):

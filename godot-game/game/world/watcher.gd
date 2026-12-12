@@ -44,7 +44,10 @@ func _process(delta: float) -> void:
 	var in_cone := Vector2(fwd.x, fwd.z).normalized().dot(Vector2(to.x, to.z).normalized()) > 0.5
 	var rate := 0.0
 	if in_cone and dist < range_now:
-		rate += c["seen"] * (1.0 - dist / range_now) * 1.8
+		# a faint shape far off is not noticed at all; only a clear enough sight builds notice
+		var sig: float = c["seen"] * (1.0 - dist / range_now)
+		if sig > 0.06:
+			rate += sig * 1.8
 	if dist < c["noise"] * 16.0:
 		rate += 0.6
 	seen_now = rate

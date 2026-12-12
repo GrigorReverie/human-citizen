@@ -33,6 +33,7 @@ var _hover_t := 0.0
 var _hover_h := 0.0
 var _fx_root: Node3D
 var _vents := []                # [room, CPUParticles3D]
+var _sparks := []               # spark spots: [MeshInstance3D, local point, seconds to next burst]
 var _opts := {}
 var _breach_key := ""
 var _time := 0.0
@@ -441,6 +442,7 @@ func _process(delta: float) -> void:
 	_hover_step(delta)
 	if ship.moving or hover_state != "parked":
 		hf.mark_dirty()
+	_spark_step(delta)
 	_fx_step(delta)
 
 
@@ -451,6 +453,11 @@ func hover_button() -> void:
 		if f["tw"] < 0.0:
 			ui.toast("No gravity out here: the Brask floats, no hover needed.")
 			return
+		if not ship.open_panels.is_empty():
+			# the crew bolts the armour back on before lift-off
+			for p in ship.open_panels.keys():
+				ship.set_panel(p, false)
+			ui.toast("Service panels bolted back on for lift-off.")
 		hover_state = "spool"
 		_hover_t = 0.0
 		set_tilt(1.0)
@@ -526,6 +533,7 @@ func _hover_step(delta: float) -> void:
 				set_tilt(0.0)
 				hover_state = "parked"
 	ship.position.y = _hover_h
+	ship.settled = hover_state == "parked" and _hover_h < 0.01 and ship.tilt < 0.001
 	ship.rotation = ship.rotation.lerp(Vector3(roll, yaw, pitch), minf(1.0, delta * 2.0))
 	var glow := {}
 	for k in thrust:
@@ -605,6 +613,7 @@ func _rebuild_fx() -> void:
 			if c.has_meta("fx"):
 				c.queue_free()
 	_vents.clear()
+	_sparks.clear()
 	var s := ship.state()
 	var env: Dictionary = ship.model.envs[env_key]
 	var air: bool = env["p"] >= 10.0
@@ -637,7 +646,93 @@ func _rebuild_fx() -> void:
 			var x := 9.0 if w.begins_with("F") else -20.0
 			var leak := _particles(piv, Vector3(x, -0.6, 0), Vector3.DOWN, Color(0.42, 0.32, 0.18, 0.85), 40, 1.3, 0.3, 1.0, 8.0, Vector3(0, -g, 0), 0.14, 0.24)
 			leak.set_meta("fx", true)
+	_add_sparks()
 	hf.mark_dirty()
+
+
+## Sparks (round 15b, Grigor: "very minimal, tiny lines that spark out a little once in a while", from exactly where
+## the damage is). Spots sit on the torn cables (or the bare-metal rims of the holes) inside each heavy or wrecked
+## zone and ride on that part, so they follow drooping wings and tilting pods. A burst is 2-5 hair-thin streaks
+## (1 px lines) that fly a few tens of centimetres and fade in under half a second; most of the time nothing.
+const SPARK_SPOTS_PER_ZONE := 2
+const SPARK_SPOTS_MAX := 6
+var _spark_mesh: MeshInstance3D
+var _spark_im: ImmediateMesh
+var _spark_live := []           # [pos, vel, age, life]
+
+
+func _add_sparks() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for z in ship.ZONE_ORDER:
+		var lvl := int(ship.levels[z])
+		if lvl < 2 or _sparks.size() >= SPARK_SPOTS_MAX:
+			continue
+		var pts := []           # [MeshInstance3D, local vertex]
+		for want in ["cable", "baremetal"]:
+			for g in ship.info["zones"][z]["groups"][str(lvl)]:
+				if not ship.groups.has(g):
+					continue
+				for mi in ship.groups[g].get_children():
+					if mi is MeshInstance3D and String(mi.name).ends_with("|" + want):
+						var f: PackedVector3Array = mi.mesh.get_faces()
+						for k in range(0, f.size(), 7):
+							pts.append([mi, f[k]])
+			if pts.size() > 0:
+				break
+		for k in SPARK_SPOTS_PER_ZONE:
+			if pts.is_empty() or _sparks.size() >= SPARK_SPOTS_MAX:
+				break
+			var pick: Array = pts[rng.randi() % pts.size()]
+			_sparks.append([pick[0], pick[1], rng.randf_range(0.5, 3.0)])
+	if _spark_mesh == null:
+		_spark_im = ImmediateMesh.new()
+		_spark_mesh = MeshInstance3D.new()
+		_spark_mesh.mesh = _spark_im
+		_spark_mesh.top_level = true
+		_spark_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_spark_mesh.material_override = m
+		add_child(_spark_mesh)
+
+
+func _spark_step(delta: float) -> void:
+	for sp in _sparks:
+		sp[2] -= delta
+		if sp[2] <= 0.0:
+			var mi: MeshInstance3D = sp[0]
+			if mi.is_visible_in_tree():
+				var at: Vector3 = mi.global_transform * sp[1]
+				for i in randi_range(2, 5):
+					var v := Vector3(randf_range(-1, 1), randf_range(-0.2, 1.0), randf_range(-1, 1)).normalized() * randf_range(1.5, 4.5)
+					_spark_live.append([at, v, 0.0, randf_range(0.18, 0.45)])
+			# now and then: a quick double crackle, else a long quiet
+			sp[2] = randf_range(0.08, 0.25) if randf() < 0.25 else randf_range(2.0, 7.0)
+	if _spark_im == null:
+		return
+	_spark_im.clear_surfaces()
+	var alive := []
+	for s in _spark_live:
+		s[2] += delta
+		if s[2] < s[3]:
+			s[1] += Vector3(0, -9.8, 0) * delta
+			s[0] += s[1] * delta
+			alive.append(s)
+	_spark_live = alive
+	if alive.is_empty():
+		return
+	_spark_im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for s in alive:
+		var k: float = s[2] / s[3]
+		var tail: Vector3 = s[0] - s[1] * 0.055           # hair-thin streak, about 8-25 cm long
+		_spark_im.surface_set_color(Color(1.0, 0.92, 0.7, 1.0 - k * 0.5))
+		_spark_im.surface_add_vertex(s[0])
+		_spark_im.surface_set_color(Color(1.0, 0.55, 0.15, 0.0))
+		_spark_im.surface_add_vertex(tail)
+	_spark_im.surface_end()
 
 
 func _fx_step(delta: float) -> void:
