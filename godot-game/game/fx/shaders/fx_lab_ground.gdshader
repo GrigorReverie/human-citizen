@@ -6,6 +6,7 @@ render_mode unshaded;
 
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://fx/shaders/fx_water.gdshaderinc"
+#include "res://fx/shaders/fx_deform.gdshaderinc"
 
 uniform vec4 cols[8] : source_color;    // snow, salt, sand, dust, mud, paving, moon dust, indoor floor
 uniform float strip_x0 = -42.0;
@@ -100,6 +101,13 @@ void fragment() {
 	}
 	float vis = sun_visibility(wp, n, FRAGCOORD.xy);
 	vec3 lit = paint_light(col, n, vis);
+	if (id == 0 && moon < 0.5) {
+		// deep snow: tracks carved into the depth map
+		vec3 dcol;
+		if (fx_deform_paint(wp, lit, min(paint_light(col, n, 0.0), lit * vec3(0.66, 0.73, 0.9)), vec3(0.78, 0.85, 1.0), INV_VIEW_MATRIX, dcol)) {
+			lit = dcol;
+		}
+	}
 	if (!indoor && moon < 0.5 && (id == 5 || id == 4 || id == 1 || id == 3)) {
 		float m = fx_puddle_mask(p, puddles);
 		if (m > 0.001) {

@@ -89,6 +89,8 @@ func _ready() -> void:
 	fx.indoor_fn = indoor_at
 	fx.register_water(ground_mat)
 	fx.register_water(ground_far)
+	fx.register_ground(ground_mat)
+	fx.register_ground(ground_far)
 	fx.register_water(water.material_override)
 	_build_ship()
 	captain = Walker.new()

@@ -158,8 +158,19 @@ func _run() -> void:
 	var sink_snow: float = -cap.global_position.y
 	ok(sink_snow > 0.3 and sink_snow < 0.45, "deep snow: the walker sinks in to the shin (%.2f m)" % sink_snow)
 	ok(v_snow < 0.85, "deep snow is slow going (%.2f m/s)" % v_snow)
-	ok(count(FxMarks.TRENCH) >= 9 and count(FxMarks.BOOT, &"snow") == 0, "deep snow: a ploughed trench with boot holes, not prints (%d)" % count(FxMarks.TRENCH))
+	var path_d: float = fx.deform.depth_at(Vector3(-35, 0, 1))
+	ok(path_d > 0.15 and fx.snow_holes >= 9 and count(FxMarks.BOOT, &"snow") == 0, "deep snow: a ploughed path (%.2f m deep) with %d long boot holes, no flat prints" % [path_d, fx.snow_holes])
+	ok(fx.deform.depth_at(Vector3(-35, 0, -5.2)) == 0.0, "no track ahead of where the walker has been")
 	ok(fx.parts.born_by.get(FxParticles.CLOD, 0) - clod0 >= 30, "each step kicks out lumps of snow (%d)" % (fx.parts.born_by.get(FxParticles.CLOD, 0) - clod0))
+	# walking in from the salt: the track starts where the snow starts, and crossing paths merge
+	await fresh()
+	lab.go_to(Vector3(-25, 0, 3))
+	await wait(0.5)
+	await walk([Vector3(-33, 0, 3), Vector3(-33, 0, 6), Vector3(-31, 0, 6), Vector3(-31, 0, 0)])
+	ok(fx.deform.depth_at(Vector3(-27.0, 0, 3)) == 0.0 and fx.deform.depth_at(Vector3(-29.0, 0, 3)) > 0.1,
+		"coming in from the salt, the track starts at the edge of the snow")
+	ok(fx.deform.depth_at(Vector3(-31, 0, 3)) > 0.1 and fx.deform.depth_at(Vector3(-31, 0, 3)) <= 0.5,
+		"where the path crosses itself the two tracks merge into one")
 	await fresh()
 	lab.go_to(Vector3(21, 0, 8))
 	await wait(1.0)

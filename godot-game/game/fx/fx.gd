@@ -17,6 +17,7 @@ extends Node3D
 ##   fx.wash(ground_point, radius, power, delta) # thruster blast (dust ring, wipes prints)
 ##   fx.stamp_gear(point, yaw, Vector2(1.2, 2.0))
 ##   fx.ground_feel(p) -> Vector3(sink m, speed kept, suck)  # deep snow / mud: walkers sink and slow
+##   fx.register_ground(snow_material)          # a ground shader that includes fx_deform.gdshaderinc (deep snow tracks)
 ##
 ## Weather drives the rest: `wet` (how wet the ground is), `puddles`, `ice`, how fast marks wear.
 
@@ -44,6 +45,8 @@ var camera: Camera3D
 var focus: Node3D               # where gusts appear (usually the captain)
 
 var marks: FxMarks
+var deform := FxDeform.new()   # deep snow: one carved depth map, tracks merge where they cross
+var snow_holes := 0            # boot holes carved (tests)
 var parts: FxParticles
 var walkers: Array[FxFeet] = []
 var ripples_made := 0
@@ -110,6 +113,16 @@ func follow(body: Node3D) -> FxFeet:
 	return f
 
 
+## A ground material whose shader includes fx_deform.gdshaderinc: deep snow tracks show in it.
+func register_ground(mat: ShaderMaterial) -> void:
+	deform.register(mat)
+
+
+## Carving only happens in deep snow, outdoors or in, never under water.
+func is_snow(p: Vector3) -> bool:
+	return surface_at(p) == &"snow" and depth_at(p) <= 0.0
+
+
 func register_water(mat: ShaderMaterial) -> void:
 	if not _water_mats.has(mat):
 		_water_mats.append(mat)
@@ -168,6 +181,17 @@ func puddle_at(p: Vector3) -> bool:
 	return f > lerpf(1.5, 0.75, puddles) + 0.03
 
 
+## Share of a snow track's depth filled in per second: time, falling snow, wind; frost holds it.
+func _snow_fill_rate() -> float:
+	var s: Dictionary = FxSurfaces.TABLE[&"snow"]
+	var r := 3.0 / float(s["life"]) + 0.02 * snow + 2.0 * float(s["wind"]) * maxf(0.0, wind.length() - 4.0)
+	if temp < 0.0:
+		r *= float(s["frost"])
+	elif temp > 2.0:
+		r += 0.0005 * (temp - 2.0)          # thaw softens the edges and slumps them in
+	return r
+
+
 func _dry_rate() -> float:
 	if temp < 0.0:
 		return 0.08
@@ -190,6 +214,11 @@ func _process(delta: float) -> void:
 			puddles = maxf(0.0, puddles - sdt * 0.004 * _dry_rate())
 		ice = move_toward(ice, 1.0 if temp < -1.0 else 0.0, sdt / 20.0)
 	marks.step(sim, 48 if phone else 110, _mark_rates)
+	if focus:
+		deform.follow(focus.global_position)
+	if air > 0.0:
+		deform.fill(_snow_fill_rate() * sdt)
+	deform.flush()
 	var mpp := 0.02
 	if camera:
 		var vp := get_viewport()
@@ -293,7 +322,8 @@ func footfall(feet: FxFeet, p: Vector3, yaw: float, speed: float) -> void:
 		var centre := feet.body.global_position if feet.body else p
 		centre.y = gy
 		if key == &"snow" and feel.x > 0.15:
-			_trench(feet, p, centre, feel.x, s, indoor)
+			snow_hole(p, dir, feel.x)
+			clods(p, dir, speed, key, 1.0)
 		elif feel.x > 0.1:
 			marks.add(sim, FxMarks.DEEP, p, yaw, Vector2(0.4, 0.62), s["col"].darkened(0.38), 1.0, feel.x * 0.75,
 				FxSurfaces.index(key), 1.0 + 2.0 * damp, indoor, 0.0)
@@ -328,27 +358,20 @@ func footfall(feet: FxFeet, p: Vector3, yaw: float, speed: float) -> void:
 		feet.carry -= 1
 
 
-## Deep snow: the shins plough a trench from the last step to this one, the boot sinks deeper at its
-## front end, and lumps of snow are kicked out.
-func _trench(feet: FxFeet, p: Vector3, centre: Vector3, sink: float, s: Dictionary, indoor: bool) -> void:
-	var start := feet.last_centre
-	var seg := centre - start
-	seg.y = 0.0
-	var dist := seg.length()
-	if start == Vector3.INF or dist > 1.4 or dist < 0.06:
-		seg = Vector3(-sin(feet.yaw), 0, -cos(feet.yaw)) * 0.3
-		start = centre - seg
-		dist = 0.3
-	var fwd := seg / dist
-	var yaw := atan2(-fwd.x, -fwd.z)
-	var length := dist                               # segments meet end to end; the hole sits at the front
-	var mid := start + fwd * (length * 0.5)
-	var right := Vector3(-fwd.z, 0, fwd.x)
-	var across := clampf((p - centre).dot(right), -0.14, 0.14)
-	var tint := Color(0.62, 0.69, 0.84)
-	marks.add(sim, FxMarks.TRENCH, mid, yaw, Vector2(0.75, length), tint, 1.0, sink,
-		FxSurfaces.index(&"snow"), 1.0, indoor, 0.0, across)
-	clods(p, fwd, feet.speed, &"snow", 1.0)
+## Deep snow: the boot goes in at a slant and drags forward, so each hole is long, shallow at the
+## heel and deepest at the toe. Carved into the depth map (so holes and paths merge cleanly).
+func snow_hole(p: Vector3, dir: Vector3, sink: float) -> void:
+	var a := Vector2(p.x, p.z) - Vector2(dir.x, dir.z) * 0.26
+	var b := Vector2(p.x, p.z) + Vector2(dir.x, dir.z) * 0.16
+	deform.carve(a, b, 0.09, 0.12, sink * 0.95, minf(sink * 1.2, 0.5), 0.06, is_snow)
+	snow_holes += 1
+
+
+## The shins (or the body, crawling) plough a path through deep snow between a and b.
+func plough(a: Vector3, b: Vector3, sink: float, stance: int) -> void:
+	var r := 0.19 if stance == 0 else (0.24 if stance == 1 else 0.32)
+	var d := sink * (0.3 if stance == 0 else (0.3 if stance == 1 else 0.25))
+	deform.carve(Vector2(a.x, a.z), Vector2(b.x, b.z), r, r, d, d, r * 0.7, is_snow)
 
 
 ## Lumps thrown out of deep ground: snow kicked forward and to the sides as the leg ploughs through,
@@ -382,7 +405,7 @@ func drag(p: Vector3, yaw: float) -> void:
 	p.y = ground_y(p)
 	var key := surface_at(p)
 	var s := FxSurfaces.get_s(key)
-	if s["print"] <= 0.0 or depth_at(p) > 0.0:
+	if s["print"] <= 0.0 or depth_at(p) > 0.0 or (key == &"snow" and ground_feel(p).x > 0.15):
 		return
 	var indoor := is_indoor(p)
 	var tint: Color = Color(0.5, 0.57, 0.72) if key == &"snow" else s["col"].darkened(0.7)
@@ -396,6 +419,12 @@ func knee(p: Vector3, yaw: float) -> void:
 	var key := surface_at(p)
 	var s := FxSurfaces.get_s(key)
 	if s["print"] <= 0.0 or depth_at(p) > 0.0:
+		return
+	if key == &"snow" and ground_feel(p).x > 0.15:
+		var fw := Vector2(-sin(yaw), -cos(yaw))
+		var rt := Vector2(-fw.y, fw.x)
+		var k := Vector2(p.x, p.z) + rt * -0.1 + fw * 0.12
+		deform.carve(k, k - fw * 0.3, 0.1, 0.07, 0.3, 0.18, 0.04, is_snow)
 		return
 	var indoor := is_indoor(p)
 	var tint: Color = Color(0.5, 0.57, 0.72) if key == &"snow" else s["col"].darkened(0.72)
@@ -632,4 +661,5 @@ func scour(c: Vector3, radius: float, amount: float) -> void:
 
 func clear() -> void:
 	marks.clear()
+	deform.clear()
 	parts.clear(now)
