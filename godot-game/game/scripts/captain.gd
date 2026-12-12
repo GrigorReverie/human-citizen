@@ -15,6 +15,10 @@ var touch: Node
 var body: Node3D
 var _phase := 0.0
 var _speed := 0.0
+# --- stance (Halden thread): 0 stand, 1 kneel, 2 crawl. Cover, bush rustle and noise read it (world/cover.gd).
+var stance := 0
+const STANCE_SPEED := [1.0, 0.45, 0.25]
+var _stance_k := 0.0            # eased pose blend, 0 stand .. 1 kneel .. 2 crawl
 
 
 func _ready() -> void:
@@ -45,7 +49,9 @@ func _physics_process(delta: float) -> void:
 	var move := Vector3(dir2.x, 0, dir2.y).rotated(Vector3.UP, yaw)
 	if move.length() > 1.0:
 		move = move.normalized()
-	var target := (RUN if running else WALK) * amount
+	if stance != 0:
+		running = false
+	var target: float = (RUN if running else WALK) * amount * STANCE_SPEED[stance]
 	_speed = move_toward(_speed, target, 12.0 * delta)
 	var flat := move.normalized() * _speed if amount > 0.01 else Vector3.ZERO
 	velocity.x = flat.x
@@ -77,6 +83,17 @@ func _animate(delta: float, spd: float) -> void:
 	arms[1].rotation.x = s * swing * 0.8
 	# slight forward lean when running; feet stay planted on the ground
 	torso.rotation.x = -0.12 * clampf(spd / RUN, 0.0, 1.0)
+	# --- stance (Halden thread): placeholder poses until the sprite captain has kneel and crawl frames
+	_stance_k = move_toward(_stance_k, float(stance), delta * 5.0)
+	var kn := clampf(_stance_k, 0.0, 1.0)
+	var cr := clampf(_stance_k - 1.0, 0.0, 1.0)
+	torso.position.y = lerpf(lerpf(0.92, 0.56, kn), 0.24, cr)
+	torso.rotation.x += lerpf(lerpf(0.0, -0.3, kn), -1.42, cr)
+	var sw := s * swing * lerpf(1.0, 0.45, kn)
+	legs[0].rotation.x = lerpf(lerpf(sw, 1.35 + sw * 0.3, kn), 1.3 + sw * 0.5, cr)
+	legs[1].rotation.x = lerpf(lerpf(-sw, -0.25 - sw * 0.3, kn), 1.5 - sw * 0.5, cr)
+	arms[0].rotation.x = lerpf(-sw * 0.8, -1.5 - sw, cr)
+	arms[1].rotation.x = lerpf(sw * 0.8, -1.5 + sw, cr)
 
 
 ## Builds a simple 1.8 m person from primitives. Used for the captain and the dock hands.

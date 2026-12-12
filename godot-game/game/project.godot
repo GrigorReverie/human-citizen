@@ -87,3 +87,39 @@ cap3={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+wind_vec={
+"type": "vec4",
+"value": Vector4(0.9, 0.44, 0.1, 0)
+}
+wx_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wx_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wx_front={
+"type": "vec4",
+"value": Vector4(0.9, 0.44, 0, 0)
+}
+wx_focus={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+mov0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+mov1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+mov2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+mov3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

@@ -1,0 +1,196 @@
+extends "res://scripts/main.gd"
+## Halden Flats demo: the same game scene as main.gd (Brask on its pad, captain, camera, test panel), with the
+## ground and props replaced by the Halden place, plus weather, swaying plants, bush cover and two watchers.
+## The playable slice plugs the same parts in: HaldenFlats (build_ground / build_props / height_at), Weather,
+## Foliage.add_mover(captain), Cover.evaluate().
+## Link options on top of main.gd's: wx=storm (clear, breeze, gale, rain, storm, sandstorm, devils, fog),
+## wxlive=1, windfrom=deg, stance=0..2, at=x,z
+
+const HaldenUI := preload("res://scripts/halden_ui.gd")
+const HF_EXTENT := 144.0
+
+var place: HaldenFlats
+var weather: Weather
+var foliage: Foliage
+var cover: Cover
+var watchers: Array = []
+var cover_now := {}
+var _hf_c := Vector2(1e9, 0)
+var _stance_btn: Button
+var _cover_bar: ColorRect
+var _hud: CanvasLayer
+
+
+func _build_ground() -> void:
+	place = HaldenFlats.new()
+	place.name = "HaldenFlats"
+	place.main = self
+	add_child(place)
+	place.build_ground()
+
+
+func _build_props() -> void:
+	place.build_props()
+	foliage = place.foliage
+
+
+func ground_height(x: float, z: float) -> float:
+	return place.height_at(x, z)
+
+
+func _set_sun(el: float, theta: float) -> void:
+	super._set_sun(el, theta)
+	# the weather owns the final light colours: hand it the clear-day values (same numbers as main.gd)
+	var low := 1.0 - smoothstep(15.0, 55.0, _sun_el)
+	var b := [Color(1.0, 0.93, 0.8).lerp(Color(1.0, 0.72, 0.5), low * 0.8) * (0.8 - low * 0.1),
+		Color(0.56, 0.6, 0.72).lerp(Color(0.48, 0.5, 0.68), low), Color(0.42, 0.38, 0.56), Color(0.5, 0.41, 0.33)]
+	set_meta("base_light", b)
+	if weather:
+		weather.base_sun = b[0]
+		weather.base_sky = b[1]
+		weather.base_shade = b[2]
+		weather.base_bounce = b[3]
+
+
+func _ready() -> void:
+	# main.gd's _ready has run: swap the test panel for the Halden one, then add the new systems
+	ui.queue_free()
+	ui = HaldenUI.new()
+	ui.main = self
+	add_child(ui)
+	weather = Weather.new()
+	weather.name = "Weather"
+	weather.main = self
+	weather.foliage = foliage
+	weather.height_at = place.height_at
+	add_child(weather)
+	weather.attach(rig.camera)
+	var b: Array = get_meta("base_light")
+	weather.base_sun = b[0]
+	weather.base_sky = b[1]
+	weather.base_shade = b[2]
+	weather.base_bounce = b[3]
+	cover = Cover.new()
+	cover.foliage = foliage
+	cover.weather = weather
+	foliage.add_mover(captain)
+	_add_watcher("Surveyor", [Vector3(-74, 0, 86), Vector3(-44, 0, 78)])
+	_add_watcher("Pad hand", [Vector3(57, 0, -12), Vector3(57, 0, 22)])
+	if not InputMap.has_action("stance"):
+		InputMap.add_action("stance")
+		var ev := InputEventKey.new()
+		ev.physical_keycode = KEY_C
+		InputMap.action_add_event("stance", ev)
+	_build_hud()
+	if not _opts.has("at"):
+		captain.global_position = Vector3(-24.0, 0.05, 50.0)
+		captain.rotation.y = PI
+	else:
+		captain.global_position.y = place.height_at(captain.global_position.x, captain.global_position.z) + 0.05
+	if _opts.has("wx"):
+		weather.snap(_opts["wx"])
+	if _opts.has("wxlive"):
+		weather.set_live(true)
+	if _opts.has("windfrom"):
+		weather.set_wind_from(float(_opts["windfrom"]))
+	if _opts.has("stance"):
+		captain.stance = clampi(int(_opts["stance"]), 0, 2)
+	if _opts.has("tab"):
+		ui.tab = _opts["tab"]
+		ui._build_tabs()
+		ui.show_panel(true)
+	rig.snap()
+	_hf_follow()
+
+
+func _add_watcher(title: String, beat: Array) -> void:
+	var w := Watcher.new()
+	w.main = self
+	w.cover = cover
+	w.title = title
+	for i in beat.size():
+		beat[i].y = place.height_at(beat[i].x, beat[i].z)
+	w.beat = beat
+	add_child(w)
+	foliage.add_mover(w)
+	watchers.append(w)
+	hands.append(w)
+
+
+## one small stance button, bottom right; the bar under it fills as the captain gets harder to see
+func _build_hud() -> void:
+	_hud = CanvasLayer.new()
+	add_child(_hud)
+	_stance_btn = ui._button("STAND", false)
+	_stance_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_stance_btn.custom_minimum_size = Vector2(104, 40)
+	_stance_btn.position = Vector2(-120, -64)
+	_stance_btn.pressed.connect(cycle_stance)
+	_hud.add_child(_stance_btn)
+	var back := ColorRect.new()
+	back.color = Color(0.07, 0.07, 0.08, 0.7)
+	back.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	back.position = Vector2(-120, -20)
+	back.size = Vector2(104, 4)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(back)
+	_cover_bar = ColorRect.new()
+	_cover_bar.color = Color("e0a43a")
+	_cover_bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_cover_bar.position = Vector2(-120, -20)
+	_cover_bar.size = Vector2(0, 4)
+	_cover_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(_cover_bar)
+
+
+func cycle_stance() -> void:
+	captain.stance = (captain.stance + 1) % 3
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("stance"):
+		cycle_stance()
+	super._unhandled_input(event)
+
+
+## the nearest watcher who could see the captain; cover is judged against them
+func nearest_watcher() -> Watcher:
+	var best: Watcher = null
+	var bd := 1e9
+	for w in watchers:
+		var d: float = w.global_position.distance_to(captain.global_position)
+		if d < bd:
+			bd = d
+			best = w
+	return best
+
+
+func _process(delta: float) -> void:
+	_hf_follow()
+	var w := nearest_watcher()
+	var spd := Vector2(captain.velocity.x, captain.velocity.z).length()
+	cover_now = cover.evaluate(captain.global_position, captain.stance, spd, w.global_position if w else null)
+	_stance_btn.text = Cover.STANCE_NAME[captain.stance]
+	_cover_bar.size.x = lerpf(_cover_bar.size.x, 104.0 * (1.0 - cover_now["seen"]), minf(1.0, delta * 6.0))
+	_stance_btn.visible = not ui.open and not ui.hit_mode
+	_cover_bar.visible = _stance_btn.visible
+
+
+## the global height buffer follows the camera focus in 8 m steps, so plants and rocks out in the scrub
+## cast shadows too (144 m square; the ship is inside it whenever the captain is near the pad)
+func _hf_follow() -> void:
+	var f: Vector3 = rig._focus
+	var c := Vector2(snappedf(f.x, 8.0), snappedf(f.z, 8.0))
+	if c == _hf_c:
+		return
+	_hf_c = c
+	hf.extent = HF_EXTENT
+	hf.origin = c - Vector2(HF_EXTENT, HF_EXTENT) * 0.5
+	var c3 := Vector3(c.x, 0, c.y)
+	var top: Camera3D = hf.top_vp.get_child(0)
+	var bot: Camera3D = hf.bot_vp.get_child(0)
+	top.size = HF_EXTENT
+	bot.size = HF_EXTENT
+	top.look_at_from_position(c3 + Vector3(0, 60, 0), c3, Vector3(0, 0, -1))
+	bot.look_at_from_position(c3 + Vector3(0, -4, 0), c3 + Vector3(0, 10, 0), Vector3(0, 0, 1))
+	hf.set_mode(hf.mode)
