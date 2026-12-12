@@ -49,6 +49,10 @@ var _btn_down := false
 var _press := {}                # pointer id -> [pos, time]
 var card_open := false
 var cluster := Rect2()          # the right-thumb area in use this frame (tests read it)
+var ship_open := false          # the ship-controls panel (GEAR, ENGINES, AUTO) from the SHIP button in the chair
+var _ship_panel: Control
+var _pills: Array[Pill] = []
+const PILL := Vector2(184, 46)
 
 
 # ------------------------------------------------------------------ round thumb buttons (drawn, design system colours)
@@ -194,6 +198,63 @@ class Rocker extends Control:
 		draw_string(f, Vector2(0, h * 0.75 - 16), "DOWN", HORIZONTAL_ALIGNMENT_CENTER, w, 10, Color(CREAM.r, CREAM.g, CREAM.b, 0.7))
 
 
+## one row of the ship-controls panel: NAME on the left, the state on the right (amber = the order), tap to switch
+class Pill extends Control:
+	signal tapped
+	var text := ""
+	var value := ""
+	var lit := false
+	var busy := false
+	var _down := {}
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _gui_input(ev: InputEvent) -> void:
+		var id := -99
+		var pressed := false
+		var pos := Vector2.ZERO
+		if ev is InputEventScreenTouch:
+			id = ev.index
+			pressed = ev.pressed
+			pos = ev.position
+		elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+			id = -1
+			pressed = ev.pressed
+			pos = ev.position
+		if id == -99:
+			return
+		accept_event()
+		if pressed:
+			_down[id] = true
+		elif _down.has(id):
+			_down.erase(id)
+			if Rect2(Vector2.ZERO, size).grow(8.0).has_point(pos):
+				tapped.emit()
+		queue_redraw()
+
+	func _draw() -> void:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.08, 0.08, 0.09, 0.82 if not _down.is_empty() else 0.66)
+		sb.border_color = Color(CREAM.r, CREAM.g, CREAM.b, 0.55)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(int(size.y * 0.5))
+		sb.anti_aliasing = true
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		var f := ThemeDB.fallback_font
+		var y := size.y * 0.5 + 5.0
+		# diamond marker, then the name
+		var d := Vector2(18, size.y * 0.5)
+		var col := AMBER if lit else CREAM
+		draw_colored_polygon(PackedVector2Array([d + Vector2(0, -4.5), d + Vector2(4.5, 0), d + Vector2(0, 4.5), d + Vector2(-4.5, 0)]), Color(col.r, col.g, col.b, 0.9))
+		draw_string(f, Vector2(30, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, CREAM)
+		var vc := AMBER if lit else Color(CREAM.r, CREAM.g, CREAM.b, 0.85)
+		if busy:
+			vc.a = 0.55 + 0.45 * absf(sin(Time.get_ticks_msec() * 0.006))
+		draw_string(f, Vector2(0, y), value, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 18.0, 13, vc)
+
+
 func _shadowed(l: Label) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
@@ -255,8 +316,25 @@ func _ready() -> void:
 	_veil.visible = false
 	_veil.gui_input.connect(func(ev):
 		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
-			close_card())
+			close_card()
+			close_ship_panel())
 	add_child(_veil)
+	_ship_panel = Control.new()
+	_ship_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ship_panel.visible = false
+	_ship_panel.size = Vector2(PILL.x, PILL.y * 3.0 + 8.0 * 2.0)
+	for i in 3:
+		var pl := Pill.new()
+		pl.size = PILL
+		pl.position = Vector2(0, i * (PILL.y + 8.0))
+		var k := i
+		pl.tapped.connect(func(): _ship_tap(k))
+		_ship_panel.add_child(pl)
+		_pills.append(pl)
+	add_child(_ship_panel)
+	main.flight.warn.connect(func(t): ui.toast(t))
+	# the veil (tap outside closes) lies under the thumb buttons, so the rocker still works with the panel open
+	move_child(_veil, _ctx.get_index())
 	_card = PanelContainer.new()
 	_card.add_theme_stylebox_override("panel", ui._box(GLASS, CREAM, 1, 10))
 	_card.visible = false
@@ -279,6 +357,58 @@ func _ready() -> void:
 
 func blocks_walk() -> bool:
 	return card_open
+
+
+# ------------------------------------------------------------------ ship controls (SHIP button in the chair)
+func open_ship_panel() -> void:
+	if card_open:
+		return
+	ship_open = true
+	_veil.visible = true
+	_ship_panel.visible = true
+	_ship_sync()
+	_act_key = ""
+
+
+func close_ship_panel() -> void:
+	if not ship_open:
+		return
+	ship_open = false
+	_ship_panel.visible = false
+	_veil.visible = card_open
+	_act_key = ""
+
+
+func _ship_tap(i: int) -> void:
+	var fl: Flight = main.flight
+	match i:
+		0:
+			fl.set_gear(not fl.gear_up)
+		1:
+			fl.set_pods(not fl.pods_hover)
+		2:
+			fl.set_auto(not fl.auto)
+	_ship_sync()
+
+
+func _ship_sync() -> void:
+	var fl: Flight = main.flight
+	var gw := fl.gear_word()
+	var pw := fl.pods_word()
+	_pills[0].text = "GEAR"
+	_pills[0].value = gw
+	_pills[0].busy = gw == "RAISING" or gw == "LOWERING"
+	_pills[0].lit = fl.gear_up
+	_pills[1].text = "ENGINES"
+	_pills[1].value = pw
+	_pills[1].busy = pw == "SWINGING"
+	_pills[1].lit = not fl.pods_hover
+	_pills[2].text = "AUTO"
+	_pills[2].value = "ON" if fl.auto else "OFF"
+	_pills[2].busy = false
+	_pills[2].lit = fl.auto
+	for pl in _pills:
+		pl.queue_redraw()
 
 
 func portrait() -> bool:
@@ -339,6 +469,11 @@ func _layout() -> void:
 	_rock.position = Vector2(cx + (CTX - ROCK.x) * 0.5, cy - GAP - ROCK.y)
 	if _rock.visible:
 		cluster = cluster.merge(Rect2(_rock.position, _rock.size))
+	# ship-controls panel: its bottom row sits where the small buttons were, right edge by the rocker / context button
+	if ship_open:
+		var right := (_rock.position.x if _rock.visible else cx) - GAP
+		_ship_panel.position = Vector2(maxf(M, right - _ship_panel.size.x), vs.y - M - _ship_panel.size.y)
+		cluster = cluster.merge(Rect2(_ship_panel.position, _ship_panel.size))
 	# squad faces
 	var n := _squad.get_child_count()
 	var want_col := tall
@@ -382,6 +517,12 @@ func _actions_now() -> Array:
 	var out := []
 	if card_open or ui.open or ui.hit_mode:
 		return out
+	if ship_open:
+		# the panel sits over the small buttons: only the rocker stays (thumb can still climb / sink)
+		if cap.mode == "seat" and fl.phase == "air":
+			out.append(["UP", "up", false])
+			out.append(["DOWN", "down", false])
+		return out
 	if cap.mode == "seat":
 		if fl.phase == "parked":
 			out.append(["TAKE OFF", "takeoff", true])
@@ -390,6 +531,8 @@ func _actions_now() -> Array:
 			out.append(["UP", "up", false])
 			out.append(["DOWN", "down", false])
 		out.append(["STAND UP", "stand", false])
+		if not ship_open:
+			out.append(["SHIP", "ship", false])
 		return out
 	if cap.mode == "ship" and fl.inside >= 0.999 and cap.lp.distance_to(Interior.spot("chair")) < 2.0:
 		out.append(["SIT", "sit", true])
@@ -444,6 +587,9 @@ func _dress(r: Round, label: String) -> void:
 	if label.begins_with("TALK · "):
 		r.text = "TALK"
 		r.sub = label.substr(7)
+	elif label == "SHIP":
+		r.text = "SHIP"
+		r.sub = "AUTO" if main.flight.auto else "SET"
 	else:
 		r.text = label.replace(" ", "\n")
 
@@ -469,6 +615,8 @@ func press(id: String) -> void:
 				ui.toast(why)
 		"land":
 			fl.land()
+		"ship":
+			open_ship_panel()
 		"talk":
 			var p: Person = main.people.nearest_talkable()
 			if p:
@@ -487,8 +635,13 @@ func _process(delta: float) -> void:
 	fl.stick = st if fl.seated and not card_open and not ui.open else Vector2.ZERO
 	fl.up = _btn_up or _rock.up_on or Input.is_key_pressed(KEY_SPACE)
 	fl.down = _btn_down or _rock.down_on or Input.is_key_pressed(KEY_C)
+	if ship_open:
+		if cap.mode != "seat" or card_open:
+			close_ship_panel()
+		else:
+			_ship_sync()
 	var list := _actions_now()
-	var key := ""
+	var key := "A" if fl.auto else "M"
 	for a in list:
 		key += a[0] + "|"
 	if key != _act_key:
@@ -600,6 +753,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					press("sit")
 			KEY_L:
 				press("land")
+			KEY_G:
+				if main.captain.mode == "seat":
+					main.flight.set_gear(not main.flight.gear_up)
+			KEY_V:
+				if main.captain.mode == "seat":
+					main.flight.set_pods(not main.flight.pods_hover)
 			KEY_ESCAPE:
 				close_card()
 		return

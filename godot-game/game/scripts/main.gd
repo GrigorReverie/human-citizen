@@ -49,6 +49,9 @@ var view_mode := "foot"         # foot | inside | fly
 var ui_dpr := 0.0          # tests set it; 0 = ask the browser
 var _zoom_for := {"foot": 26.0, "inside": 24.0, "fly": 120.0}
 var _sun_dir := Vector3(-0.4, 0.75, 0.5)
+var _env: Environment
+var night := 0.0                 # 1 = the NIGHT light preset (moonlight; engine glow and lamps read it)
+var engines: EngineFx            # engine plumes, glow on the ground, heat shimmer, blast dust
 
 
 func _ready() -> void:
@@ -106,6 +109,10 @@ func _ready() -> void:
 	hud = HUD.new()
 	hud.main = self
 	add_child(hud)
+	engines = EngineFx.new()
+	engines.name = "Engines"
+	engines.main = self
+	add_child(engines)
 	phone = OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
 	set_sun_preset(sun_preset)
 	if OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile"):
@@ -184,6 +191,22 @@ func _apply_options() -> void:
 			flight._was_low = flight.alt < Flight.ALIGN_ALT
 			ship.tilt_goal = 1.0 if flight._was_low else 0.0
 			ship.tilt = ship.tilt_goal
+			flight.pods_hover = flight._was_low
+			flight.gear_up = not flight._was_low
+			ship.gear = 1.0 if flight.gear_up else 0.0
+			# link options for the ship controls: gear=up|down pods=hover|flight auto=0
+			if _opts.has("gear") or _opts.has("pods") or _opts.has("auto"):
+				flight.auto = _opts.get("auto", "0") == "1"
+				if _opts.has("gear"):
+					flight.gear_up = _opts["gear"] == "up"
+					ship.gear = 1.0 if flight.gear_up else 0.0
+				if _opts.has("pods"):
+					flight.pods_hover = _opts["pods"] == "hover"
+					ship.tilt_goal = 1.0 if flight.pods_hover else 0.0
+					ship.tilt = ship.tilt_goal
+			flight.engine_power = 0.7
+			if _opts.has("gearpos"):      # stills: gear part-way (it keeps moving toward the gear= order)
+				ship.gear = float(_opts["gearpos"])
 			flight.shown_h = flight.h
 			flight.frame = flight.step_of(flight.h)
 			people.all_aboard()
@@ -193,6 +216,8 @@ func _apply_options() -> void:
 		for id in _opts["squad"].split(","):
 			if people.by_id.has(id):
 				people.join_squad(people.by_id[id])
+	if _opts.has("panel"):
+		hud.open_ship_panel()
 	if _opts.has("card") and people.by_id.has(_opts["card"]):
 		hud.open_card(people.by_id[_opts["card"]])
 		hud.card_action("talk")
@@ -311,6 +336,7 @@ func toon(col: Color, emission := 0.0, grain := 0.03) -> ShaderMaterial:
 # ------------------------------------------------------------------ world
 func _build_environment() -> void:
 	var env := Environment.new()
+	_env = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("d2c2a8")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
@@ -327,8 +353,18 @@ func _build_environment() -> void:
 func set_sun_preset(i: int) -> void:
 	sun_preset = i
 	sun_sweep = false
-	var p: Array = [[26.0, -40.0], [72.0, 30.0], [46.0, 35.0], [15.0, 10.0]][clampi(i, 0, 3)]
+	var p: Array = [[26.0, -40.0], [72.0, 30.0], [46.0, 35.0], [15.0, 10.0], [38.0, -20.0]][clampi(i, 0, 4)]
+	night = 0.0
 	_set_sun(p[0], p[1])
+	if i == 4:
+		# greybox night: cold moonlight from up left, dark sky fill (engine glow, lamps and burners read main.night)
+		night = 1.0
+		RenderingServer.global_shader_parameter_set("sun_color", Color(0.2, 0.25, 0.4))
+		RenderingServer.global_shader_parameter_set("sky_color", Color(0.1, 0.12, 0.22))
+		RenderingServer.global_shader_parameter_set("shade_color", Color(0.06, 0.07, 0.14))
+		RenderingServer.global_shader_parameter_set("bounce_color", Color(0.07, 0.06, 0.08))
+	if _env:
+		_env.background_color = Color("d2c2a8").lerp(Color(0.05, 0.06, 0.1), night)
 
 
 ## el = degrees above the horizon (floor 15), theta = 0 sun at screen left, +90 behind the camera
@@ -535,6 +571,9 @@ func _fit_resolution() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	if sun_sweep:
+		if night > 0.0:
+			night = 0.0
+			_env.background_color = Color("d2c2a8")
 		_set_sun(34.0, _sun_theta + delta * 9.0)
 	flight.want_inside = captain.deep_inside()
 	_update_view(false)

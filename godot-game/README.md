@@ -68,6 +68,30 @@ Link options (for tests and quick looks): `?dmg=story2`, `?dmg=hold raid`, `?dmg
 `&panels=all`, `&tilt=1&now=1`, `&env=space`, `&sun=0..3`, `&zoom=40`, `&at=x,z` (captain position), `&shadows=baked`,
 `&hover=1`, `&tab=EFFECTS`.
 
+## Gear, engine swing and engine blast (round 16, 2026-12-12)
+
+Grigor: "see a little bit more of the animation of the gear... set when to deploy the gear and put them up...
+rotate the engines when I want... see the effects of how the engines blow and glow."
+
+- **Moving parts from Blender.** `brask-r10/moving.py` rebuilds the ship at a run of poses and fits, for each of the
+  98 leg / bay-door / ramp pieces, the affine transform that carries its rest shape onto the posed one (worst error
+  7.6 mm). Four channels that meet end to end: `hang` (0..3 m above landed: legs stretch until they hang free),
+  `fold` (bay doors open, legs fold in, doors close), `kneel` (hips drop 2.6 m), `ramp` (upper door lifts, leaf and
+  toe come down). `export.py` puts them in `brask_export.json` (`moving`) and each piece under a `pivot_move_<piece>`.
+  `brask.gd` sets `gear`, `hang`, `kneel`, `ramp_shut`; exactly one channel drives the pivots each frame.
+- **Ship controls in the chair.** A small SHIP button (next to STAND UP) opens three rows: GEAR down/up,
+  ENGINES hover/flight, AUTO on/off. AUTO (default) = today's behaviour: gear down and pods down below 30 m, gear up
+  and pods back above. A manual order switches AUTO off; LAND puts gear down and pods to hover. Rules (team): the gear
+  only moves above 4 m; with the gear not down she holds at 4 m and says why; with the engines swung back she can't
+  hover lower than 8 m; pods down above 30 m halve her top speed. Keys: G gear, V engines.
+- **Engine blast** (`scripts/engines.gd`, `shaders/plume|ground_glow|heat`): a plume out of each nozzle that follows
+  the pod (longer and hotter with power, throbbing), a warm pool of light where the jet meets the ground (much
+  stronger at night: TEST > Sun > NIGHT, or `&sun=4`), heat shimmer, and below 28 m the fx thread's ground wash
+  (dashes, rolling clouds, grit, swept rings). `fx.blast_film = &"dust"`: the desert pad's drifted dust lifts off
+  the paving. At touchdown the pads press prints into soft ground. Power = `flight.engine_power` (climb > hover >
+  sink) x each pod's thrust, so a dead pod stays dark.
+- Link options: `&gear=up|down&pods=hover|flight&auto=1` (with `start=air`), `&gearpos=0.4`, `&panel=1`.
+
 ## How it works
 
 ```

@@ -477,8 +477,8 @@ func _tab_light() -> void:
 	_row(r)
 	_head("Sun")
 	var r2 := []
-	for i in 4:
-		var b := _button(["MORNING", "NOON", "AFTERNOON", "LOW 15°"][i], false, main.sun_preset == i and not main.sun_sweep)
+	for i in 5:
+		var b := _button(["MORNING", "NOON", "AFTERNOON", "LOW 15°", "NIGHT"][i], false, main.sun_preset == i and not main.sun_sweep)
 		b.pressed.connect(func():
 			main.set_sun_preset(i)
 			_rebuild())

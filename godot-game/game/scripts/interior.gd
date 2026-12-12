@@ -356,7 +356,7 @@ func update(ramp: float, kneel: float, inside: float, darkness: float, ground_y:
 	toe_pivot.rotation.z = lerpf(0.0, a - a2, e)
 	var outside := inside < 0.999
 	ship.set_ramp_clip(ramp > 0.02)
-	ramp_pivot.visible = ramp > 0.02 and outside
+	ramp_pivot.visible = ramp > 0.02 and outside and not ship.has_moving()     # greybox plate until the glb had a real ramp
 	hold_box.visible = ramp > 0.02 and outside
 	# cutaway
 	cut.visible = inside > 0.0

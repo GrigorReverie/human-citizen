@@ -16,6 +16,7 @@ static var kneel_enabled := true
 signal took_off
 signal touched_down
 signal low_pass          # came down through 30 m
+signal warn(text: String)  # a ship-control order that can't be done yet (the HUD shows it)
 
 const STEPS := 32
 const STEP := TAU / STEPS
@@ -33,6 +34,11 @@ const SWING := deg_to_rad(180.0)  # smooth mode: how fast the ship swings round 
 ## Link option turn=steps (32) or turn=64 to compare.
 static var steps := 0
 const CLIMB_TO := 12.0
+## ship controls (round 16, Grigor: set when the gear goes up and down, swing the engines when I want)
+const GEAR_TIME := 7.0          # s, end to end: bay doors open, legs fold in, doors close (and back)
+const GEAR_MIN := 4.0           # m, the gear only moves above this; with the gear not down she holds here
+const PODS_MIN := 8.0           # m, with the engines swung back (flight) she can't hold a hover lower than this
+const HANG := 3.0               # m above the landed height where the legs hang fully stretched
 
 var main: Node3D
 var ship: Brask
@@ -53,6 +59,13 @@ var down := false
 var pad := Vector2.ZERO
 var pad_radius := 30.0
 var thrust_factor := 1.0
+var gear_up := false            # the order; ship.gear follows it
+var pods_hover := true          # the order for the engine pods: hover (pointing down) or flight (pointing aft)
+var auto := true                # AUTO: gear + pods down below 30 m, up and back above it; a manual order switches it off
+var engine_power := 0.0         # 0..1, smoothed: what the burners give (glow, plumes, ground blast read it)
+var vz_now := 0.0               # m/s, climb rate this frame
+var squash_t := 9.0             # s since touchdown (the legs give a little)
+var _floor_warned := ""
 
 # view sequence
 var want_inside := false
@@ -113,6 +126,8 @@ func take_off() -> String:
 		return why
 	phase = "prep"
 	auto_land = false
+	gear_up = false
+	pods_hover = true
 	ship.set_tilt_goal(1.0)
 	main.close_panels()
 	return ""
@@ -121,6 +136,69 @@ func take_off() -> String:
 func land() -> void:
 	if phase == "air":
 		auto_land = true
+		gear_up = false
+		pods_hover = true
+
+
+# ------------------------------------------------------------------ ship controls (the panel in the chair)
+func set_gear(up_order: bool) -> void:
+	auto = false
+	if up_order and (phase != "air" or alt < GEAR_MIN - 0.01):
+		warn.emit("Too low to raise the gear: climb above %d m." % int(GEAR_MIN))
+		return
+	gear_up = up_order
+	if up_order:
+		auto_land = false
+
+
+func set_pods(hover: bool) -> void:
+	auto = false
+	if phase != "air":
+		warn.emit("The engines swing once she is off the ground.")
+		return
+	if not hover and alt < PODS_MIN - 0.01:
+		warn.emit("Too low to swing the engines back: climb above %d m." % int(PODS_MIN))
+		return
+	pods_hover = hover
+	if not hover:
+		auto_land = false
+
+
+func set_auto(v: bool) -> void:
+	auto = v
+
+
+## 0 down .. 1 up, as shown
+func gear_shown() -> float:
+	return ship.gear if "gear" in ship else 0.0
+
+
+func gear_word() -> String:
+	var g := gear_shown()
+	if g <= 0.001:
+		return "DOWN"
+	if g >= 0.999:
+		return "UP"
+	return "RAISING" if gear_up else "LOWERING"
+
+
+func pods_word() -> String:
+	var t: float = ship.tilt
+	if t >= 0.999:
+		return "HOVER"
+	if t <= 0.001:
+		return "FLIGHT"
+	return "SWINGING"
+
+
+## lowest height she can come down to right now (gear not down, or engines swung back)
+func floor_alt() -> float:
+	var f := 0.0
+	if gear_up or gear_shown() > 0.001:
+		f = GEAR_MIN
+	if not pods_hover or ship.tilt < 0.98:
+		f = maxf(f, PODS_MIN)
+	return f
 
 
 func _process(delta: float) -> void:
@@ -145,7 +223,7 @@ func _process(delta: float) -> void:
 			ramp = move_toward(ramp, 0.0, dt / 3.0)
 			if ramp <= 0.001:
 				kneel = move_toward(kneel, 0.0, dt / 3.0)
-			power = 0.3 * ship.tilt
+			power = 0.25 + 0.2 * ship.tilt if ramp <= 0.001 else 0.0
 			if ramp <= 0.001 and kneel <= 0.001 and ship.tilt >= 0.999:
 				phase = "air"
 				alt = 0.0
@@ -154,9 +232,31 @@ func _process(delta: float) -> void:
 				took_off.emit()
 		"air":
 			_fly(dt)
-			power = 1.0 if alt < ALIGN_ALT else 0.55 + 0.45 * clampf(speed() / TOP_SPEED, 0.0, 1.0)
+			if phase == "air":
+				_controls(dt)
+			if ship.tilt > 0.5:
+				power = 0.62 + 0.3 * clampf(vz_now / 8.0, -0.6, 1.0) + 0.1 * clampf(speed() / HOVER_SPEED, 0.0, 1.0)
+			else:
+				power = 0.45 + 0.5 * clampf(speed() / TOP_SPEED, 0.0, 1.0) + 0.1 * clampf(vz_now / 8.0, 0.0, 1.0)
+	if phase != "air":
+		ship.gear = move_toward(ship.gear, 0.0, dt / GEAR_TIME)
+	engine_power = move_toward(engine_power, clampf(power, 0.0, 1.0), dt * (1.6 if power > engine_power else 0.9))
+	squash_t += dt
 	_sequence(dt)
-	_apply(dt, power, th)
+	_apply(dt, engine_power, th)
+
+
+## gear and pods follow the orders (AUTO gives the orders itself: down and hover below 30 m)
+func _controls(dt: float) -> void:
+	if auto and not auto_land:
+		var low := alt < ALIGN_ALT
+		gear_up = not low and alt >= GEAR_MIN
+		pods_hover = low
+	var goal := 1.0 if gear_up else 0.0
+	if goal > ship.gear and alt < GEAR_MIN - 0.01:
+		goal = ship.gear
+	ship.gear = move_toward(ship.gear, goal, dt / GEAR_TIME)
+	ship.set_tilt_goal(1.0 if pods_hover else 0.0)
 
 
 func _fly(dt: float) -> void:
@@ -206,11 +306,25 @@ func _fly(dt: float) -> void:
 		vel = n * fwd + side * lat
 	h = wrapf(h, -PI, PI)
 	pos += vel * dt
+	if not pods_hover and alt < ALIGN_ALT:
+		vel = vel.limit_length(HOVER_SPEED * 0.5)       # pods aft and slow: she can't slide about much
+	elif pods_hover and alt >= ALIGN_ALT:
+		vel = vel.limit_length(TOP_SPEED * 0.5)         # pods pointing down push her up, not forward
 	var aligned := absf(angle_difference(h, LAND_H)) < deg_to_rad(1.0)
-	alt = clampf(alt + vz * dt, 0.0 if aligned else 2.0, 400.0)
+	var fl := floor_alt()
+	var lo := maxf(0.0 if aligned else 2.0, fl)
+	var before := alt
+	alt = clampf(alt + vz * dt, minf(lo, maxf(alt, 0.0)), 400.0)
+	vz_now = (alt - before) / maxf(dt, 1e-4)
+	if vz < 0.0 and fl > 0.0 and alt <= fl + 0.01 and not auto_land:
+		var why := "Gear is up: put it DOWN to land." if (gear_up or gear_shown() > 0.001) else "Engines are swung back: set them to HOVER to come lower."
+		if why != _floor_warned:
+			_floor_warned = why
+			warn.emit(why)
+	elif alt > fl + 1.0:
+		_floor_warned = ""
 	if low != _was_low:
 		_was_low = low
-		ship.set_tilt_goal(1.0 if low else 0.0)
 		if low:
 			low_pass.emit()
 	if alt <= 0.0 and aligned and vz < 0.0:
@@ -220,6 +334,7 @@ func _fly(dt: float) -> void:
 		auto_land = false
 		phase = "parked"
 		ship.set_tilt_goal(0.0)
+		squash_t = 0.0
 		touched_down.emit()
 
 
@@ -294,8 +409,15 @@ func _sync_frame() -> void:
 func _apply(dt: float, power: float, thrust: Dictionary) -> void:
 	var g: float = main.ground_height(pos.x, pos.y)
 	var ke := kneel * kneel * (3.0 - 2.0 * kneel)
-	var bob := sin(main._time * 1.3) * 0.05 if phase == "air" else 0.0
-	ship.position = Vector3(pos.x, g + alt - KNEEL * ke + bob, pos.y)
+	# touchdown: the legs give a little and spring back (the kneel bend, 0.07 = 18 cm)
+	var sq := 0.07 * sin(PI * clampf(squash_t / 0.55, 0.0, 1.0)) * exp(-squash_t * 2.0) if squash_t < 0.55 else 0.0
+	var kk := ke + sq * (1.0 - ke)
+	var bob := sin(main._time * 1.3) * 0.05 * clampf(alt / HANG, 0.0, 1.0) if phase == "air" else 0.0
+	if "kneel" in ship:
+		ship.kneel = kk
+		ship.hang = alt + bob
+		ship.ramp_shut = 1.0 - ramp
+	ship.position = Vector3(pos.x, g + alt - KNEEL * kk + bob, pos.y)
 	ship.rotation = Vector3(0.0, shown_h, 0.0)
 	var glow := {}
 	for k in thrust:

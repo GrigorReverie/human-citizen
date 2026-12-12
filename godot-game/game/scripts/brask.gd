@@ -66,6 +66,14 @@ var _frames := 0
 var _dirty_vis := true
 var solid_below := 2.3           # parts reaching below this height get collision (the slice kneels 2.6 m: 4.9)
 var exterior := true            # false while the cutaway interior is shown (the hull keeps casting its shadow)
+# moving parts (round 16): legs, gear-bay doors, stern ramp, keyed in brask_export.json "moving" (see brask-r10/moving.py)
+var gear := 0.0                 # 0 down .. 1 up and stowed (bay doors open, legs fold in, doors close)
+var hang := 0.0                 # height above the landed height, 0 .. 3 m: the legs stretch out as she lifts
+var kneel := 0.0                # 0 standing .. 1 kneeling (the game lowers the ship 2.6 m itself)
+var ramp_shut := 1.0            # stern ramp, 1 shut .. 0 down on the pad (only while kneeling)
+var mv_chan := {}               # channel -> Array of values
+var mv_keys := {}               # pivot name -> {channel: Array[Transform3D]} (already in the pivot's parent frame)
+var _mv_state := ""
 
 
 func _ready() -> void:
@@ -89,6 +97,7 @@ func _ready() -> void:
 			groups[nm] = n
 	for p in pivots:
 		pivot_rest[p] = _rel(pivots[p])
+	_read_moving()
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		_dress(mi)
 	for g in groups:
@@ -116,6 +125,89 @@ func _ready() -> void:
 
 func _rel(n: Node3D) -> Transform3D:
 	return global_transform.affine_inverse() * n.global_transform
+
+
+## keys carry a piece's rest shape (ship frame) to its posed shape; turned here into the pivot's own transform:
+## T = P^-1 * A * P * T0, P = the pivot's parent in the ship frame, T0 the pivot's rest transform
+func _read_moving() -> void:
+	var mv: Dictionary = info.get("moving", {})
+	if mv.is_empty():
+		return
+	for c in mv["channels"]:
+		mv_chan[c] = mv["channels"][c]
+	for n in mv["parts"]:
+		var pn := "move_" + String(n)
+		if not pivots.has(pn):
+			continue
+		var node: Node3D = pivots[pn]
+		var par := _rel(node.get_parent())
+		var par_inv := par.affine_inverse()
+		var t0 := node.transform
+		var d := {}
+		for c in mv_chan:
+			var arr: Array = []
+			for k in mv["parts"][n][c]:
+				var a := Transform3D(Basis(Vector3(k[0], k[1], k[2]), Vector3(k[3], k[4], k[5]), Vector3(k[6], k[7], k[8])), Vector3(k[9], k[10], k[11]))
+				arr.append(par_inv * a * par * t0)
+			d[c] = arr
+		mv_keys[pn] = d
+
+
+func has_moving() -> bool:
+	return not mv_keys.is_empty()
+
+
+## exactly one channel at a time; they meet end to end (see moving.py)
+func _moving_channel() -> Array:
+	if kneel > 0.0005:
+		if kneel >= 0.9995:
+			return ["ramp", clampf(ramp_shut, 0.0, 1.0)]
+		return ["kneel", kneel]
+	if gear > 0.0005:
+		return ["fold", gear]
+	return ["hang", clampf(hang, 0.0, 3.0)]
+
+
+func _pose_moving() -> void:
+	if mv_keys.is_empty():
+		return
+	var ch := _moving_channel()
+	var c: String = ch[0]
+	var v: float = ch[1]
+	var st := "%s%.4f" % [c, v]
+	if st == _mv_state:
+		return
+	_mv_state = st
+	moving = true
+	var vals: Array = mv_chan[c]
+	var i := 0
+	while i < vals.size() - 2 and v > float(vals[i + 1]):
+		i += 1
+	var a := float(vals[i])
+	var b := float(vals[i + 1])
+	var t := clampf((v - a) / maxf(b - a, 1e-6), 0.0, 1.0)
+	for pn in mv_keys:
+		var arr: Array = mv_keys[pn][c]
+		var x: Transform3D = arr[i]
+		var y: Transform3D = arr[i + 1]
+		pivots[pn].transform = Transform3D(Basis(x.basis.x.lerp(y.basis.x, t), x.basis.y.lerp(y.basis.y, t), x.basis.z.lerp(y.basis.z, t)), x.origin.lerp(y.origin, t))
+
+
+## world positions of the four landing pads' soles (for gear prints and dust); empty without moving parts
+func gear_pads() -> Array:
+	var out := []
+	for pn in ["move_LEG_f-1_pad", "move_LEG_f1_pad", "move_LEG_r-1_pad", "move_LEG_r1_pad"]:
+		if not pivots.has(pn):
+			continue
+		var box := AABB()
+		var first := true
+		for mi in pivots[pn].find_children("*", "MeshInstance3D", true, false):
+			var a: AABB = mi.global_transform * mi.get_aabb()
+			box = a if first else box.merge(a)
+			first = false
+		if not first:
+			out.append(box)
+	return out
 
 
 # ------------------------------------------------------------------ materials
@@ -394,6 +486,7 @@ func _process(delta: float) -> void:
 			breaks[w] = move_toward(breaks[w], goal, delta / BREAK_TIME)
 			moving = true
 	_pose()
+	_pose_moving()
 	_update_frames()
 
 
@@ -487,6 +580,8 @@ func set_exterior(v: bool) -> void:
 
 ## Greybox until the glb has a real ramp: cut the closed stern ramp out of the hull paint.
 func set_ramp_clip(open: bool) -> void:
+	if has_moving():
+		open = false             # the real ramp opens itself
 	for m in mats_by_frame.get("ship", []):
 		if m.shader == PAINT:
 			m.set_shader_parameter("ramp_open", 1.0 if open else 0.0)
