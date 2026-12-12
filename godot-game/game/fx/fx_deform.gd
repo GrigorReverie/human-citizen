@@ -6,12 +6,14 @@ extends RefCounted
 ## it from the camera (see Fx.register_ground). Snowfall and time slowly fill the tracks back in.
 ##
 ## Map: 1024 x 1024 px at 2.5 cm (25.6 m square), depth in two bytes per pixel (R high, G low; 0..MAX_DEPTH m),
-## so steep hole walls shade smoothly.
+## so steep hole walls shade smoothly, and B = snow pushed up above the surface (0..PILE_MAX m): the berms
+## beside a deep path and the bow pushed ahead of a body wading through it.
 ## It slides with the captain in whole pixels; what slides out is forgotten.
 
 const RES := 1024
 const PX := 0.025                      # metres per pixel
-const MAX_DEPTH := 0.5
+const MAX_DEPTH := 1.3                 # a little above the waist
+const PILE_MAX := 0.3
 const SHIFT_AT := 5.0                  # re-centre once the focus is this far from the centre (m)
 
 var image: Image
@@ -24,7 +26,7 @@ var _mats: Array[ShaderMaterial] = []
 
 
 func _init() -> void:
-	image = Image.create_empty(RES, RES, false, Image.FORMAT_RG8)
+	image = Image.create_empty(RES, RES, false, Image.FORMAT_RGB8)
 	texture = ImageTexture.create_from_image(image)
 
 
@@ -51,7 +53,7 @@ func follow(p: Vector3) -> void:
 		return
 	var want := Vector2(p.x, p.z) - Vector2.ONE * size() * 0.5
 	var shift := Vector2i(roundi((want.x - origin.x) / PX), roundi((want.y - origin.y) / PX))
-	var moved := Image.create_empty(RES, RES, false, Image.FORMAT_RG8)
+	var moved := Image.create_empty(RES, RES, false, Image.FORMAT_RGB8)
 	moved.blit_rect(image, Rect2i(shift, Vector2i(RES, RES)), Vector2i.ZERO)
 	image = moved
 	origin += Vector2(shift) * PX
@@ -74,16 +76,64 @@ func _px_get(x: int, y: int) -> float:
 	return (roundf(c.r * 255.0) * 256.0 + roundf(c.g * 255.0)) / 65535.0
 
 
-func _px_set(x: int, y: int, v: float) -> void:
+func _px_set(x: int, y: int, v: float, pile := -1.0) -> void:
 	var q := int(roundf(clampf(v, 0.0, 1.0) * 65535.0))
-	image.set_pixel(x, y, Color(float(q >> 8) / 255.0, float(q & 255) / 255.0, 0.0))
+	var b := image.get_pixel(x, y).b if pile < 0.0 else clampf(pile, 0.0, 1.0)
+	image.set_pixel(x, y, Color(float(q >> 8) / 255.0, float(q & 255) / 255.0, b))
+
+
+## Snow pushed up at world point p (m).
+func pile_at(p: Vector3) -> float:
+	var q := (Vector2(p.x, p.z) - origin) / PX
+	var x := int(q.x)
+	var y := int(q.y)
+	if x < 0 or y < 0 or x >= RES or y >= RES:
+		return 0.0
+	return image.get_pixel(x, y).b * PILE_MAX
+
+
+## Push snow up in a berm along a..b: a smooth ridge from r_in out to r_out (peak height h), the snow a
+## wading body shoves aside. The rounded end ahead is the bow, flattened again as the path moves on.
+## Never inside a carved track; the highest ridge wins where they overlap.
+func berm(a: Vector2, b: Vector2, r_in: float, r_out: float, h: float, allow := Callable()) -> void:
+	var lo := (Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * r_out - origin) / PX
+	var hi := (Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * r_out - origin) / PX
+	var x0 := maxi(int(lo.x), 0)
+	var y0 := maxi(int(lo.y), 0)
+	var x1 := mini(int(hi.x) + 1, RES - 1)
+	var y1 := mini(int(hi.y) + 1, RES - 1)
+	var ab := b - a
+	var l2 := maxf(ab.length_squared(), 1e-8)
+	var changed := false
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var w := origin + Vector2(x + 0.5, y + 0.5) * PX
+			var t := clampf((w - a).dot(ab) / l2, 0.0, 1.0)
+			var d := (w - (a + ab * t)).length()
+			if d <= r_in or d >= r_out:
+				continue
+			var u := (d - r_in) / (r_out - r_in)
+			var bump := sin(PI * pow(u, 0.7))
+			var v := clampf(h * bump * bump / PILE_MAX, 0.0, 1.0)
+			var col := image.get_pixel(x, y)
+			var carved := (roundf(col.r * 255.0) * 256.0 + roundf(col.g * 255.0)) / 65535.0 * MAX_DEPTH
+			if v <= col.b + 0.004 or carved > 0.03:
+				continue
+			if allow.is_valid() and not allow.call(Vector3(w.x, 0, w.y)):
+				continue
+			col.b = v
+			image.set_pixel(x, y, col)
+			changed = true
+	if changed:
+		dirty = true
 
 
 ## Carve a tapered capsule from a (radius ra) to b (radius rb), depth da at a and db at b,
 ## with soft shoulders `soft` metres wide. `allow` (optional): Callable(world Vector3) -> bool,
 ## only pixels it allows are carved (so tracks stop at the edge of the snow).
 func carve(a: Vector2, b: Vector2, ra: float, rb: float, da: float, db: float, soft: float, allow := Callable()) -> void:
-	var rmax := maxf(ra, rb)
+	var apron := soft * 0.6                 # the slope runs out past the radius: no hard rim
+	var rmax := maxf(ra, rb) + apron
 	var lo := (Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * rmax - origin) / PX
 	var hi := (Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * rmax - origin) / PX
 	var x0 := maxi(int(lo.x), 0)
@@ -117,16 +167,18 @@ func carve(a: Vector2, b: Vector2, ra: float, rb: float, da: float, db: float, s
 			var t := clampf((w - a).dot(ab) / l2, 0.0, 1.0)
 			var r := lerpf(ra, rb, t)
 			var d := (w - (a + ab * t)).length()
-			if d >= r:
+			if d >= r + apron:
 				continue
-			var depth := lerpf(da, db, t) * (1.0 - smoothstep(r - soft, r, d))
+			var e := 1.0 - smoothstep(r - soft, r + apron, d)
+			var depth := lerpf(da, db, t) * e * e * (3.0 - 2.0 * e)
 			var v := clampf(depth / MAX_DEPTH, 0.0, 1.0)
 			var old := _px_get(x, y)
 			if v <= old + 0.002:
 				continue
 			if check and not allow.call(Vector3(w.x, 0, w.y)):
 				continue
-			_px_set(x, y, v)
+			# carving through a mound flattens it
+			_px_set(x, y, v, image.get_pixel(x, y).b * (1.0 - e))
 			changed = true
 	if changed:
 		dirty = true

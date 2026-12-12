@@ -11,11 +11,21 @@ uniform vec4 fx_ripples[16];        // x, z, birth time, strength
 uniform float fx_now = 0.0;
 uniform vec4 fx_wx = vec4(1.0, 0.0, 0.0, 0.0);   // wind dir x, wind dir z, wind speed m/s, rain 0..1
 uniform float fx_ice = 0.0;
+uniform vec4 fx_trail[24];          // the wader's path in water: x, z, time, speed (newest first)
+uniform vec4 fx_head = vec4(0.0);   // the wader now: x, z, velocity x, z
+uniform float fx_head_depth = 0.0;  // water depth at the wader (0 = out)
 
 float fx_hash(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
 	return fract((p3.x + p3.y) * p3.z);
+}
+
+float fx_vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(fx_hash(i), fx_hash(i + vec2(1.0, 0.0)), f.x), mix(fx_hash(i + vec2(0.0, 1.0)), fx_hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
 // a crisp line of half-width w (metres) where v crosses 0, one pixel of anti-aliasing
@@ -37,14 +47,111 @@ vec2 fx_water_lines(vec2 p) {
 		if (r.w <= 0.0 || age < 0.0 || age > 4.0) {
 			continue;
 		}
-		float d = length(p - r.xy);
-		float R = 0.2 + 0.85 * age;
-		float fade = clamp(r.w, 0.0, 1.5) * (1.0 - smoothstep(1.5, 4.0, age)) * (1.0 - smoothstep(0.0, 6.0, d));
-		float w = 0.018 + 0.006 * age;
+		vec2 rv = p - r.xy;
+		float d = length(rv);
+		float ang = atan(rv.y, rv.x);
+		float seed = fx_hash(r.xy * 13.1 + r.z);
+		// never a perfect circle: the ring wobbles, and it breaks into a few arcs that come and go
+		vec2 ac = vec2(cos(ang), sin(ang)) * 1.6 + seed * 31.0;
+		float R = 0.2 + 0.85 * age + (fx_vnoise(ac + age * 0.4) - 0.5) * (0.05 + 0.05 * age);
+		float arcs = smoothstep(0.3, 0.55, fx_vnoise(ac * 1.3 + 7.0));
+		float fade = clamp(r.w, 0.0, 1.5) * (1.0 - smoothstep(1.2, 3.2, age)) * (1.0 - smoothstep(0.0, 6.0, d)) * arcs;
+		float w = 0.016 + 0.005 * age;
 		light = max(light, fx_line(d - R, w) * fade);
-		dark = max(dark, fx_line(d - R - 0.07, w * 0.8) * fade * 0.7);
-		if (R > 0.4) {
-			light = max(light, fx_line(d - R + 0.3, w * 0.8) * fade * 0.55);
+		dark = max(dark, fx_line(d - R - 0.06, w * 0.8) * fade * 0.6);
+		if (R > 0.45) {
+			light = max(light, fx_line(d - R + 0.26, w * 0.7) * fade * 0.4 * smoothstep(0.4, 0.6, fx_vnoise(ac * 2.1 + 3.0)));
+		}
+	}
+	// the wader's wake: two arms spreading out behind (wider when slow, longer and sharper when fast),
+	// cross-ripples between them that travel with the body, churned water close behind, a bow wave ahead
+	if (fx_trail[0].z > t - 6.0) {
+		vec2 hd = fx_head.xy;
+		float h_on = step(0.04, fx_head_depth);
+		vec2 prev = fx_trail[0].xy;
+		float prev_t = fx_trail[0].z;
+		float prev_v = fx_trail[0].w;
+		// the newest stretch runs from the wader himself, while he is in the water
+		if (h_on > 0.5) {
+			prev = hd;
+			prev_t = t;
+			prev_v = fx_trail[0].w;
+		}
+		float best = 1e6;
+		float s_at = 0.0;
+		float age_at = 0.0;
+		float v_at = 0.0;
+		float side = 1.0;
+		float acc = 0.0;
+		int best_i = 0;
+		float best_u = 0.5;
+		int last_i = -1;
+		for (int i = 0; i < 24; i++) {
+			vec4 tp = fx_trail[i];
+			if (tp.z < 0.0 || t - tp.z > 6.0) {
+				break;
+			}
+			vec2 ab = tp.xy - prev;
+			float l2 = dot(ab, ab);
+			if (l2 > 1e-6) {
+				float u = clamp(dot(p - prev, ab) / l2, 0.0, 1.0);
+				vec2 q = prev + ab * u;
+				float dd = length(p - q);
+				if (dd < best) {
+					best = dd;
+					s_at = acc + sqrt(l2) * u;
+					age_at = t - mix(prev_t, tp.z, u);
+					v_at = mix(prev_v, tp.w, u);
+					side = sign(ab.x * (p - prev).y - ab.y * (p - prev).x);
+					best_i = i;
+					best_u = u;
+				}
+				acc += sqrt(l2);
+				last_i = i;
+			}
+			prev = tp.xy;
+			prev_t = tp.z;
+			prev_v = tp.w;
+		}
+		// beyond either end of the path (ahead of him, behind where the wake began) there is no arm
+		bool past_end = (best_i == 0 && best_u <= 0.0) || (best_i == last_i && best_u >= 1.0);
+		if (best < 4.0 && last_i >= 0 && !past_end) {
+			float c = 0.28 + 0.22 * v_at;                         // how fast the wake spreads sideways
+			float L = 0.22 + c * age_at;
+			float strong = smoothstep(0.08, 0.5, v_at) * (1.0 - smoothstep(2.2, 5.5, age_at));
+			float wob = (fx_vnoise(vec2(s_at * 2.7, side * 9.0 + 3.0)) - 0.5) * (0.04 + 0.03 * age_at);
+			float x = best - L - wob;
+			float brk = smoothstep(0.22, 0.5, fx_vnoise(vec2(s_at * 1.9 - t * 0.2, side * 5.0)));
+			float w = 0.017 + 0.012 * smoothstep(0.5, 2.5, v_at);
+			// main arm: a bright crest, its dark trough just outside, a fainter echo just inside
+			light = max(light, fx_line(x, w) * strong * mix(0.55, 1.0, brk));
+			dark = max(dark, fx_line(x - 0.065, w * 0.8) * strong * 0.6 * brk);
+			light = max(light, fx_line(x + 0.17 + 0.05 * v_at, w * 0.7) * strong * 0.45 * smoothstep(0.35, 0.6, fx_vnoise(vec2(s_at * 3.3, side * 2.0 + 8.0))));
+			// cross-ripples between the arms, curving back toward them; only when he really moves
+			float lam = 0.32 + 0.22 * v_at;
+			float cr = fract((s_at + best * best * 0.6 / max(L, 0.2)) / lam);
+			float inside = 1.0 - smoothstep(0.55, 0.9, best / max(L, 0.01));
+			float cross = fx_line((cr - 0.5) * lam, 0.012) * inside * smoothstep(0.6, 1.4, v_at) * (1.0 - smoothstep(0.6, 2.6, age_at));
+			light = max(light, cross * 0.5 * smoothstep(0.3, 0.6, fx_vnoise(p * 2.3)));
+			// churned water right behind the legs: broken pale patches, more and longer the faster he goes
+			float churn_len = 0.25 + 0.9 * v_at;
+			float churn_w = 0.1 + 0.07 * v_at + 0.12 * s_at;
+			float churn = (1.0 - smoothstep(churn_len * 0.6, churn_len, s_at)) * (1.0 - smoothstep(churn_w * 0.6, churn_w, best)) * smoothstep(0.2, 0.7, v_at);
+			float foam = smoothstep(0.55, 0.7, fx_vnoise(p * 8.0 + vec2(t * 0.7, -t * 0.4)) + 0.25 * fx_vnoise(p * 19.0 - t));
+			light = max(light, foam * churn * (1.0 - smoothstep(0.4, 1.6, age_at)) * 0.85);
+		}
+		// bow wave: a crescent pushed ahead of the legs while moving
+		float hs = length(fx_head.zw);
+		if (h_on > 0.5 && hs > 0.12) {
+			vec2 rel = p - hd;
+			float r = length(rel);
+			vec2 fd = fx_head.zw / hs;
+			float front = smoothstep(-0.2, 0.55, dot(rel, fd) / max(r, 1e-3));
+			float R = 0.24 + 0.08 * hs + 0.012 * sin(t * 9.0 + r * 20.0);
+			float k = smoothstep(0.12, 0.7, hs) * front;
+			light = max(light, fx_line(r - R, 0.02 + 0.01 * hs) * k);
+			dark = max(dark, fx_line(r - R - 0.06, 0.014) * k * 0.6);
+			light = max(light, fx_line(r - R - 0.16, 0.012) * k * 0.4 * smoothstep(0.6, 1.4, hs));
 		}
 	}
 	// wind: short dashes lying across the wind, drifting downwind, coming and going

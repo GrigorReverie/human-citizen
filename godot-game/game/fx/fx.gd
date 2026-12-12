@@ -40,6 +40,7 @@ var sim := 0.0                  # weathering clock (s, runs at age_speed)
 var surface_fn := Callable()
 var water_fn := Callable()
 var ground_fn := Callable()
+var snow_depth_fn := Callable()   # (p) -> metres of snow lying there (optional; default the table depth)
 var indoor_fn := Callable()
 var camera: Camera3D
 var focus: Node3D               # where gusts appear (usually the captain)
@@ -52,6 +53,11 @@ var walkers: Array[FxFeet] = []
 var ripples_made := 0
 var _rip: Array[Vector4] = []
 var _rip_i := 0
+var _trail: Array[Vector4] = []           # wake: where the wader has been in water (x, z, time, speed), newest first
+var _head := Vector4.ZERO                 # wake: the wader now (x, z, velocity x, z)
+var _head_depth := 0.0                    # water depth at the wader now (0 = out of the water)
+var wake_points := 0
+var carried_steps := 0                    # prints made with what the boots brought from another ground (tests)
 var _water_mats: Array[ShaderMaterial] = []
 var _gust_acc := 0.0
 var _wash_acc := 0.0
@@ -62,6 +68,8 @@ var _rng := RandomNumberGenerator.new()
 func _init() -> void:
 	for i in 16:
 		_rip.append(Vector4(0, 0, -100, 0))
+	for i in 24:
+		_trail.append(Vector4(0, 0, -100, 0))
 
 
 func _ready() -> void:
@@ -119,6 +127,21 @@ func register_ground(mat: ShaderMaterial) -> void:
 
 
 ## Carving only happens in deep snow, outdoors or in, never under water.
+## How deep the snow lies at p (m). The place sets snow_depth_fn; without it snow is the table's depth.
+func snow_depth(p: Vector3) -> float:
+	if surface_at(p) != &"snow" or depth_at(p) > 0.0:
+		return 0.0
+	if snow_depth_fn.is_valid():
+		return snow_depth_fn.call(p)
+	return FxSurfaces.get_s(&"snow")["sink"]
+
+
+## Share of snow depth a body clears as it wades: none at ankle depth (only prints), most of it
+## from the knee up (a cleared path, the boots going only a little deeper than its floor).
+static func snow_clear(d: float) -> float:
+	return 0.85 * pow(smoothstep(0.05, 0.8, d), 0.7)
+
+
 func is_snow(p: Vector3) -> bool:
 	return surface_at(p) == &"snow" and depth_at(p) <= 0.0
 
@@ -166,6 +189,10 @@ func ground_feel(p: Vector3) -> Vector3:
 	var s := FxSurfaces.get_s(key)
 	if key == &"mud" and temp < -2.0 and air > 0.0:
 		return Vector3(0.03, 0.95, 0.0)
+	if key == &"snow":
+		# the legs go nearly to the bottom; going gets slow from the knee up, a crawl at the waist
+		var d := snow_depth(p)
+		return Vector3(d * 0.92, lerpf(1.0, 0.25, smoothstep(0.05, 1.15, d)), 0.15 * smoothstep(0.1, 0.4, d))
 	return Vector3(s["sink"], s["slow"], s["suck"])
 
 
@@ -230,6 +257,9 @@ func _process(delta: float) -> void:
 		m.set_shader_parameter("fx_now", now)
 		m.set_shader_parameter("fx_wx", Vector4(wd.x, wd.y, wl, rain))
 		m.set_shader_parameter("fx_ice", ice)
+		m.set_shader_parameter("fx_trail", _trail)
+		m.set_shader_parameter("fx_head", _head)
+		m.set_shader_parameter("fx_head_depth", _head_depth)
 	_gusts(delta, wl)
 
 
@@ -321,23 +351,44 @@ func footfall(feet: FxFeet, p: Vector3, yaw: float, speed: float) -> void:
 		var feel := ground_feel(p)
 		var centre := feet.body.global_position if feet.body else p
 		centre.y = gy
-		if key == &"snow" and feel.x > 0.15:
-			snow_hole(p, dir, feel.x)
-			clods(p, dir, speed, key, 1.0)
+		if key == &"snow" and snow_depth(p) > 0.015:
+			var sd := snow_depth(p)
+			snow_hole(p, dir, sd)
+			if sd > 0.12:
+				clods(p, dir, speed, key, clampf(0.4 + sd, 0.4, 1.5))
 		elif feel.x > 0.1:
 			marks.add(sim, FxMarks.DEEP, p, yaw, Vector2(0.4, 0.62), s["col"].darkened(0.38), 1.0, feel.x * 0.75,
 				FxSurfaces.index(key), 1.0 + 2.0 * damp, indoor, 0.0)
 			clods(p, dir, speed, key, 1.0)
+		elif key == &"sand" and damp < 0.35:
+			# dry sand will not hold a shape: a soft dish, a bit bigger than the boot, rim spilling in
+			marks.add(sim, FxMarks.SLUMP, p, yaw, Vector2(0.24, 0.42 * long), tint, strength * 0.8, s["relief"] * 0.7,
+				FxSurfaces.index(key), 1.0, indoor, 0.0)
 		else:
 			marks.add(sim, FxMarks.BOOT, p, yaw, Vector2(0.17, 0.36 * long), tint, strength, s["relief"],
 				FxSurfaces.index(key), 1.0 + 2.0 * damp, indoor, 0.0)
 		feet.last_centre = centre
 		puff(p, dir, speed, key, indoor)
-		feet.carry = s["carry"]
-		feet.carry_max = maxi(s["carry"], 1)
-		feet.carry_col = s["col"].darkened(0.45)
-		if key == &"mud" or (damp > 0.5 and key == &"dust"):
-			feet.carry_col = FxSurfaces.TABLE[&"mud"]["col"].darkened(0.3)
+		if feet.carry > 0 and feet.carry_key != key and feet.carry_key != &"":
+			# coming off another ground: the boots still shed what they picked up there, a little less
+			# each step (mud smears, sand and dust dust the print, snow drops off in crumbs)
+			var kc := float(feet.carry) / float(feet.carry_max)
+			marks.add(sim, FxMarks.TRACE, p + dir * 0.02, yaw, Vector2(0.17, 0.36), feet.carry_col, 0.4 * kc, 0.0,
+				FxSurfaces.index(&"trace_dirt"), 1.0, indoor)
+			if feet.carry_key == &"snow":
+				clods(p, dir, 0.6, &"snow", 0.35 * kc)
+			feet.carry -= 1
+			carried_steps += 1
+		else:
+			feet.carry = s["carry"]
+			feet.carry_max = maxi(s["carry"], 1)
+			feet.carry_key = key
+			feet.carry_col = s["col"].darkened(0.45) if key != &"snow" else Color(0.93, 0.95, 0.98)
+			if key == &"sand" or key == &"salt":
+				feet.carry_col = s["col"].lightened(0.15)
+			if key == &"mud" or (damp > 0.5 and key == &"dust"):
+				feet.carry_col = FxSurfaces.TABLE[&"mud"]["col"].darkened(0.3)
+				feet.carry_key = &"mud"
 		if feet.boots_wet > 0.0:
 			feet.boots_wet = maxf(0.0, feet.boots_wet - 1.0 / 40.0)
 		return
@@ -355,23 +406,43 @@ func footfall(feet: FxFeet, p: Vector3, yaw: float, speed: float) -> void:
 		var k := float(feet.carry) / float(feet.carry_max)
 		marks.add(sim, FxMarks.TRACE, p, yaw, Vector2(0.17, 0.36), feet.carry_col, 0.34 * k, 0.0,
 			FxSurfaces.index(&"trace_dirt"), 1.0, indoor)
+		if feet.carry_key == &"snow":
+			clods(p, Vector3(-sin(yaw), 0, -cos(yaw)), 0.6, &"snow", 0.35 * k)
 		feet.carry -= 1
+		carried_steps += 1
+	if feet.carry <= 0:
+		feet.carry_key = &""
 
 
 ## Deep snow: the boot goes in at a slant and drags forward, so each hole is long, shallow at the
 ## heel and deepest at the toe. Carved into the depth map (so holes and paths merge cleanly).
-func snow_hole(p: Vector3, dir: Vector3, sink: float) -> void:
-	var a := Vector2(p.x, p.z) - Vector2(dir.x, dir.z) * 0.26
-	var b := Vector2(p.x, p.z) + Vector2(dir.x, dir.z) * 0.16
-	deform.carve(a, b, 0.09, 0.12, sink * 0.95, minf(sink * 1.2, 0.5), 0.06, is_snow)
+func snow_hole(p: Vector3, dir: Vector3, d: float) -> void:
+	# shallow: a short, clean boot print. Deeper: the boot slants in and drags (longer, wider), but the
+	# body has already cleared most of the depth, so the print is only a little dip in the path floor.
+	var s := smoothstep(0.1, 0.6, d)
+	var back := lerpf(0.12, 0.24, s)
+	var fwd := lerpf(0.13, 0.15, s)
+	var a := Vector2(p.x, p.z) - Vector2(dir.x, dir.z) * back
+	var b := Vector2(p.x, p.z) + Vector2(dir.x, dir.z) * fwd
+	var k := snow_clear(d)
+	var hole := minf(d * maxf(0.85, k + (1.0 - k) * 0.6), FxDeform.MAX_DEPTH)
+	deform.carve(a, b, lerpf(0.065, 0.09, s), lerpf(0.075, 0.12, s), hole * 0.85, hole, lerpf(0.035, 0.08, s), is_snow)
 	snow_holes += 1
 
 
-## The shins (or the body, crawling) plough a path through deep snow between a and b.
-func plough(a: Vector3, b: Vector3, sink: float, stance: int) -> void:
-	var r := 0.19 if stance == 0 else (0.24 if stance == 1 else 0.32)
-	var d := sink * (0.3 if stance == 0 else (0.3 if stance == 1 else 0.25))
-	deform.carve(Vector2(a.x, a.z), Vector2(b.x, b.z), r, r, d, d, r * 0.7, is_snow)
+## The legs (deeper: the whole body) plough a path through snow between a and b, and push a bow of
+## snow ahead that is left beside the path as a berm.
+func plough(a: Vector3, b: Vector3, d: float, stance: int) -> void:
+	var k := snow_clear(d)
+	if k < 0.02:
+		return
+	var r: float = lerpf(0.12, 0.3, smoothstep(0.1, 1.0, d)) * [1.0, 1.25, 1.6][stance]
+	var depth: float = d * k * [1.0, 1.0, 0.8][stance]
+	var a2 := Vector2(a.x, a.z)
+	var b2 := Vector2(b.x, b.z)
+	deform.carve(a2, b2, r, r, depth, depth, r, is_snow)
+	if d > 0.2:
+		deform.berm(a2, b2, r * 1.45, r * 2.9, clampf(0.09 * d, 0.0, 0.14), is_snow)
 
 
 ## Lumps thrown out of deep ground: snow kicked forward and to the sides as the leg ploughs through,
@@ -405,7 +476,7 @@ func drag(p: Vector3, yaw: float) -> void:
 	p.y = ground_y(p)
 	var key := surface_at(p)
 	var s := FxSurfaces.get_s(key)
-	if s["print"] <= 0.0 or depth_at(p) > 0.0 or (key == &"snow" and ground_feel(p).x > 0.15):
+	if s["print"] <= 0.0 or depth_at(p) > 0.0 or (key == &"snow" and snow_depth(p) > 0.15):
 		return
 	var indoor := is_indoor(p)
 	var tint: Color = Color(0.5, 0.57, 0.72) if key == &"snow" else s["col"].darkened(0.7)
@@ -420,11 +491,12 @@ func knee(p: Vector3, yaw: float) -> void:
 	var s := FxSurfaces.get_s(key)
 	if s["print"] <= 0.0 or depth_at(p) > 0.0:
 		return
-	if key == &"snow" and ground_feel(p).x > 0.15:
+	if key == &"snow" and snow_depth(p) > 0.015:
 		var fw := Vector2(-sin(yaw), -cos(yaw))
 		var rt := Vector2(-fw.y, fw.x)
 		var k := Vector2(p.x, p.z) + rt * -0.1 + fw * 0.12
-		deform.carve(k, k - fw * 0.3, 0.1, 0.07, 0.3, 0.18, 0.04, is_snow)
+		var sd := snow_depth(p)
+		deform.carve(k, k - fw * 0.3, 0.1, 0.07, minf(sd, 0.3), minf(sd, 0.3) * 0.6, 0.04, is_snow)
 		return
 	var indoor := is_indoor(p)
 	var tint: Color = Color(0.5, 0.57, 0.72) if key == &"snow" else s["col"].darkened(0.72)
@@ -477,31 +549,36 @@ func puff(p: Vector3, dir: Vector3, speed: float, key: StringName, indoor := fal
 		&"dust":
 			if damp < 0.05:
 				return
-			for i in int((2.0 + 4.0 * sp) * amt):
-				var v := back * _rng.randf_range(0.05, 0.14) + Vector3(_rng.randf_range(-0.2, 0.2), _rng.randf_range(0.05, 0.15) * (1.0 + 1.5 * sp), _rng.randf_range(-0.2, 0.2))
-				var s0 := _rng.randf_range(0.03, 0.06) * (1.0 + 1.2 * sp)
-				parts.emit(now, p + Vector3(_rng.randf_range(-0.05, 0.05), 0.02, _rng.randf_range(-0.05, 0.05)), v,
-					Color(c.r, c.g, c.b, 0.6 * damp), _rng.randf_range(0.6, 1.05) * (1.0 + 0.6 * sp), s0, s0 * 3.2,
-					FxParticles.PUFF, 3.0, 0.25, gy, 1.0)
+			# a few flat painted puffs, mostly small, now and then one big kick; running throws more and bigger
+			_wisps(p, back, c, int((2.0 + 4.0 * sp) * amt), 0.025, 0.11 * (1.0 + 0.8 * sp), 0.62 * damp, 0.14 * (1.0 + 1.5 * sp), 0.9 * (1.0 + 0.6 * sp))
 			_grains(p, back, c, 2 + int(sp * 2.0), 0.5, 0.9, 0.6)
 		&"sand":
 			_grains(p, -back * 0.6, c, int((4.0 + 4.0 * sp) * amt), 0.4, 1.0 * (0.6 + sp), 0.7 * damp + 0.3)
 			if damp > 0.3:
-				parts.emit(now, p + Vector3(0, 0.02, 0), back * 0.08 + Vector3(0, 0.1, 0), Color(c.r, c.g, c.b, 0.18 * damp), 0.8,
-					0.05, 0.16, FxParticles.PUFF, 3.0, 0.3, gy, 1.0)
+				_wisps(p, back, c, 1 + int(2.0 * sp), 0.03, 0.09 * (1.0 + sp), 0.32 * damp, 0.1, 0.8)
 		&"flake":
 			_grains(p, back * 0.4, c, 2 + int(sp * 2.0), 0.3, 0.7, 0.8)
-			parts.emit(now, p + Vector3(0, 0.02, 0), back * 0.06 + Vector3(0, 0.08, 0), Color(c.r, c.g, c.b, 0.14 * damp), 0.7,
-				0.04, 0.13, FxParticles.PUFF, 3.0, 0.3, gy, 1.0)
+			_wisps(p, back, c, 1 + int(sp * 1.5), 0.02, 0.07, 0.28 * damp, 0.08, 0.7)
 		&"splat":
 			if speed > 2.4 or wet > 0.5:
 				_grains(p, -back * 0.3, c, 3 + int(sp * 3.0), 0.7, 1.5, 1.0)
 		&"powder":
-			for i in int((2.0 + 3.0 * sp) * amt):
-				var v := back * _rng.randf_range(0.04, 0.12) + Vector3(_rng.randf_range(-0.25, 0.25), _rng.randf_range(0.1, 0.3) * (1.0 + sp), _rng.randf_range(-0.25, 0.25))
-				var s0 := _rng.randf_range(0.04, 0.08) * (1.0 + sp)
-				parts.emit(now, p + Vector3(0, 0.03, 0), v, Color(c.r, c.g, c.b, 0.5), _rng.randf_range(0.7, 1.1), s0, s0 * 2.6,
-					FxParticles.PUFF, 2.5, 0.5, gy, 1.0)
+			_wisps(p, back, c, int((2.0 + 3.0 * sp) * amt), 0.035, 0.13 * (1.0 + sp), 0.6, 0.25 * (1.0 + sp), 0.9)
+
+
+## Step puffs as flat painted shapes (FxParticles.WISP: curls, smears, clusters, swirls, picked by seed).
+## Sizes lean small with the odd big one, each a little lighter or darker, each living its own time.
+func _wisps(p: Vector3, back: Vector3, c: Color, n: int, size_lo: float, size_hi: float, alpha: float, rise: float, life: float) -> void:
+	n = maxi(n + _rng.randi_range(-1, 1), 1)
+	for i in n:
+		var k := pow(_rng.randf(), 2.2)
+		var s0 := lerpf(size_lo, size_hi, k)
+		var v := back * _rng.randf_range(0.04, 0.16) + Vector3(_rng.randf_range(-0.25, 0.25), _rng.randf_range(0.03, rise) * (1.0 - 0.5 * k), _rng.randf_range(-0.25, 0.25))
+		var shade := _rng.randf_range(-0.08, 0.08)
+		var cc := c.lightened(shade) if shade > 0.0 else c.darkened(-shade)
+		parts.emit(now, p + Vector3(_rng.randf_range(-0.07, 0.07), 0.02, _rng.randf_range(-0.07, 0.07)), v,
+			Color(cc.r, cc.g, cc.b, alpha * lerpf(1.0, 0.8, k)), life * _rng.randf_range(0.7, 1.3) * (1.0 + 0.6 * k),
+			s0, s0 * _rng.randf_range(1.7, 3.2), FxParticles.WISP, 3.0, 0.25, p.y, 1.0)
 
 
 func _grains(p: Vector3, bias: Vector3, c: Color, n: int, up0: float, up1: float, alpha: float) -> void:
@@ -522,6 +599,22 @@ func splash(p: Vector3, power: float) -> void:
 		var v := Vector3(cos(a) * out, _rng.randf_range(1.0, 2.6) * sqrt(power), sin(a) * out)
 		parts.emit(now, p + Vector3(0, 0.03, 0), v, Color(0.86, 0.91, 0.96, 0.85), minf(2.0 * v.y / g + 0.15, 1.6),
 			_rng.randf_range(0.02, 0.04), 0.02, FxParticles.DROP, 0.3 if air > 0.0 else 0.0, g, p.y, 0.1)
+
+
+## The wader moving through water (called every frame by FxFeet while in water, depth 0 once out):
+## its path is kept so the water draws a wake behind it, a bow wave ahead and churned water close behind.
+func wade(p: Vector3, vel: Vector2, d: float) -> void:
+	_head = Vector4(p.x, p.z, vel.x, vel.y)
+	_head_depth = d
+	if d <= 0.04:
+		return
+	var sp := vel.length()
+	var last := Vector2(_trail[0].x, _trail[0].y)
+	var gap := maxf(0.1, sp * 0.14)
+	if _trail[0].z < 0.0 or Vector2(p.x, p.z).distance_to(last) >= gap:
+		_trail.pop_back()
+		_trail.push_front(Vector4(p.x, p.z, now, sp * clampf(d / 0.45, 0.45, 1.25)))
+		wake_points += 1
 
 
 ## A ring spreading on water (and on puddles) from p.
@@ -660,6 +753,8 @@ func scour(c: Vector3, radius: float, amount: float) -> void:
 
 
 func clear() -> void:
+	for i in _trail.size():
+		_trail[i] = Vector4(0, 0, -100, 0)
 	marks.clear()
 	deform.clear()
 	parts.clear(now)

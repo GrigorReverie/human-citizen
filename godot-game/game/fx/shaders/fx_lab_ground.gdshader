@@ -49,12 +49,19 @@ float line(float v, float w) {
 	return 1.0 - smoothstep(w - fw, w + fw, abs(v));
 }
 
+// the plots' borders wander (same as FxLab.edge_off)
+float edge_off(float x, float z) {
+	return 0.35 * sin(z * 1.7 + x * 0.3) + 0.2 * sin(z * 4.3 + 1.1) + 0.12 * sin(x * 5.1 + z * 3.7);
+}
+
 int sid(vec2 p) {
 	if (p.x > indoor_rect.x && p.x < indoor_rect.z && p.y > indoor_rect.y && p.y < indoor_rect.w) {
 		return 7;
 	}
-	if (abs(p.y) < strip_zh && p.x >= strip_x0 && p.x < pave_x1) {
-		int i = int(floor((p.x - strip_x0) / strip_w));
+	float xo = p.x + edge_off(p.x, p.y);
+	float zo = abs(p.y) + 0.6 * edge_off(p.y * 1.3, p.x);
+	if (zo < strip_zh && xo >= strip_x0 && xo < pave_x1) {
+		int i = int(floor((xo - strip_x0) / strip_w));
 		if (i >= 5) {
 			return 5;
 		}
@@ -82,11 +89,38 @@ void fragment() {
 		vec2 f = fract(p / 3.0);
 		col = mix(col, col * 0.82, max(line(f.x, 0.012), line(f.y, 0.012)));
 	}
-	// strip edges and the landing ring: thin painted lines
-	if (abs(p.y) < strip_zh + 0.2 && p.x > strip_x0 - 0.2 && p.x < pave_x1 + 0.2) {
-		float fx = fract((p.x - strip_x0) / strip_w) * strip_w;
-		float e = max(line(min(fx, strip_w - fx), 0.05) * step(p.x, strip_x0 + strip_w * 5.0 + 0.1), line(abs(p.y) - strip_zh, 0.05));
-		col = mix(col, col * 0.7, e);
+	// where two grounds meet they mix: patches and specks of the neighbour, thinning out over ~0.6 m
+	if (id < 6 && moon < 0.5) {
+		float near_d = 1e3;
+		int other = id;
+		for (int k = 0; k < 4; k++) {
+			vec2 o = vec2(k == 0 ? 0.6 : (k == 1 ? -0.6 : 0.0), k == 2 ? 0.6 : (k == 3 ? -0.6 : 0.0));
+			int j = sid(p + o);
+			if (j != id && j < 6) {
+				// how far is the border that way (two steps of bisection is plenty)
+				float a = 0.0;
+				float b = 0.6;
+				for (int m = 0; m < 7; m++) {
+					float c = 0.5 * (a + b);
+					if (sid(p + o * (c / 0.6)) == id) {
+						a = c;
+					} else {
+						b = c;
+					}
+				}
+				if (b < near_d) {
+					near_d = b;
+					other = j;
+				}
+			}
+		}
+		if (other != id) {
+			float w = 1.0 - smoothstep(0.0, 0.6, near_d);
+			float patch = smoothstep(0.5, 0.62, noise(p * 2.2 + float(other) * 3.1) * 0.7 + noise(p * 9.0) * 0.45 + w * 0.35 - 0.2);
+			vec3 oc = cols[other].rgb * (0.93 + 0.12 * big);
+			col = mix(col, oc, patch * w);
+			col = mix(col, mix(col, oc, 0.5), w * 0.5);
+		}
 	}
 	float fr = length(p - field_c);
 	col = mix(col, col * 0.72, max(line(fr - field_r, 0.12), line(fr - 6.0, 0.08)));
@@ -104,7 +138,7 @@ void fragment() {
 	if (id == 0 && moon < 0.5) {
 		// deep snow: tracks carved into the depth map
 		vec3 dcol;
-		if (fx_deform_paint(wp, lit, min(paint_light(col, n, 0.0), lit * vec3(0.66, 0.73, 0.9)), vec3(0.78, 0.85, 1.0), INV_VIEW_MATRIX, dcol)) {
+		if (fx_deform_paint(wp, lit, min(paint_light(col, n, 0.0), lit * vec3(0.76, 0.81, 0.93)), vec3(0.78, 0.85, 1.0), INV_VIEW_MATRIX, dcol)) {
 			lit = dcol;
 		}
 	}
