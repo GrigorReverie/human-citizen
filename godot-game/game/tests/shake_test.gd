@@ -24,5 +24,5 @@ func run():
 			cap.global_position.x += t[2] / 60.0
 			await process_frame
 			peak = maxf(peak, fol.bushes[best]["shake"])
-		print("%-10s %.1f m/s  shake %.2f" % [t[0], t[2], peak])
+		print("%-10s %.1f m/s  shake %.2f  radius %.2f m  seen rustle %.2f" % [t[0], t[2], peak, fol.bushes[best].get("rad", 0.0), fol.rustle_level(c)])
 	quit()

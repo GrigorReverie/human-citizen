@@ -95,7 +95,7 @@ func commit(hf: HeightField) -> void:
 		for i in p["xf"].size():
 			mm.set_instance_transform(i, p["xf"][i])
 			if mm.use_custom_data:
-				mm.set_instance_custom_data(i, Color(0, 0, 0, randf()))
+				mm.set_instance_custom_data(i, Color(0, 0, 0, 1.0))
 				mm.set_instance_color(i, Color.WHITE)
 			var bi: int = p["bush"][i]
 			if bi >= 0:
@@ -145,9 +145,11 @@ func shake_at(pos: Vector3, radius: float, amount: float, dir := Vector2.ZERO) -
 
 ## how much the plants around a point are still rustling from being walked through (0..1)
 func rustle_level(pos: Vector3) -> float:
+	# what a watcher can see: how hard the bush shakes and how much of it moves
 	var r := 0.0
 	for bi in bushes_near(pos, 0.6):
-		r = maxf(r, bushes[bi]["shake"])
+		var b: Dictionary = bushes[bi]
+		r = maxf(r, b["shake"] * (0.4 + 0.6 * clampf(b.get("rad", 1.0) / 1.6, 0.0, 1.0)))
 	return r
 
 
@@ -171,17 +173,23 @@ func _process(delta: float) -> void:
 		# how hard the bush shakes (Grigor 2026-12-12): running full, walking about half, slower = less,
 		# kneeling much less, crawling least
 		var st: int = m.get("stance") if "stance" in m else 0
-		var level: float = (0.2 + 0.8 * clampf(spd / 4.2, 0.0, 1.0)) * [1.0, 0.6, 0.35][st]
+		var k := clampf(spd / 4.2, 0.0, 1.0)
+		var level: float = (0.2 + 0.8 * k) * [1.0, 0.6, 0.35][st]
+		# and how much of the bush moves: only the leaves within this radius of where you push through
+		# (running ~1.6 m, walking ~0.8 m, kneeling ~0.45 m, crawling ~0.25 m)
+		var rad: float = maxf(0.25, (0.35 + 1.25 * k) * [1.0, 0.6, 0.4][st])
 		for bi in bushes_near(p, 0.25):
 			var b: Dictionary = bushes[bi]
 			if b["shake"] < level:
 				b["shake"] = minf(level, b["shake"] + delta * 6.0)
-			b["push"] = vel / spd
+			b["contact"] = Vector2(p.x - b["pos"].x, p.z - b["pos"].z)
+			b["rad"] = maxf(rad, b.get("rad", 0.0) * 0.98) if b["shake"] > 0.05 else rad
 			_active[bi] = true
 	for bi in _active.keys():
 		var b: Dictionary = bushes[bi]
 		b["shake"] = maxf(0.0, b["shake"] - delta * 0.75)
 		if b["mm"]:
-			b["mm"].set_instance_custom_data(b["idx"], Color(b["push"].x, b["push"].y, b["shake"], b["phase"]))
+			var c: Vector2 = b.get("contact", Vector2.ZERO)
+			b["mm"].set_instance_custom_data(b["idx"], Color(c.x, c.y, b["shake"], b.get("rad", 1.0)))
 		if b["shake"] <= 0.0:
 			_active.erase(bi)
