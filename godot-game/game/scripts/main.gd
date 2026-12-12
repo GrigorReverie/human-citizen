@@ -33,6 +33,7 @@ var _hover_t := 0.0
 var _hover_h := 0.0
 var _fx_root: Node3D
 var _vents := []                # [room, CPUParticles3D]
+var _sparks := []               # [CPUParticles3D, seconds to next burst]
 var _opts := {}
 var _breach_key := ""
 var _time := 0.0
@@ -441,6 +442,7 @@ func _process(delta: float) -> void:
 	_hover_step(delta)
 	if ship.moving or hover_state != "parked":
 		hf.mark_dirty()
+	_spark_step(delta)
 	_fx_step(delta)
 
 
@@ -451,6 +453,11 @@ func hover_button() -> void:
 		if f["tw"] < 0.0:
 			ui.toast("No gravity out here: the Brask floats, no hover needed.")
 			return
+		if not ship.open_panels.is_empty():
+			# the crew bolts the armour back on before lift-off
+			for p in ship.open_panels.keys():
+				ship.set_panel(p, false)
+			ui.toast("Service panels bolted back on for lift-off.")
 		hover_state = "spool"
 		_hover_t = 0.0
 		set_tilt(1.0)
@@ -526,6 +533,7 @@ func _hover_step(delta: float) -> void:
 				set_tilt(0.0)
 				hover_state = "parked"
 	ship.position.y = _hover_h
+	ship.settled = hover_state == "parked" and _hover_h < 0.01 and ship.tilt < 0.001
 	ship.rotation = ship.rotation.lerp(Vector3(roll, yaw, pitch), minf(1.0, delta * 2.0))
 	var glow := {}
 	for k in thrust:
@@ -605,6 +613,7 @@ func _rebuild_fx() -> void:
 			if c.has_meta("fx"):
 				c.queue_free()
 	_vents.clear()
+	_sparks.clear()
 	var s := ship.state()
 	var env: Dictionary = ship.model.envs[env_key]
 	var air: bool = env["p"] >= 10.0
@@ -637,7 +646,98 @@ func _rebuild_fx() -> void:
 			var x := 9.0 if w.begins_with("F") else -20.0
 			var leak := _particles(piv, Vector3(x, -0.6, 0), Vector3.DOWN, Color(0.42, 0.32, 0.18, 0.85), 40, 1.3, 0.3, 1.0, 8.0, Vector3(0, -g, 0), 0.14, 0.24)
 			leak.set_meta("fx", true)
+	_add_sparks()
 	hf.mark_dirty()
+
+
+## Sparks: short bursts from torn wiring at the heavy and wrecked zones (two spots per zone at most, eight in all),
+## at the burned or bare-metal marks of that zone's damage. Pods and outer wings carry theirs on their pivots.
+func _add_sparks() -> void:
+	var n := 0
+	for z in ship.ZONE_ORDER:
+		var lvl := int(ship.levels[z])
+		if lvl < 2 or n >= 8:
+			continue
+		var marks: Array = ship.info["decals"].get(z, {}).get(str(lvl), [])
+		var k := 0
+		for f in marks:
+			if k >= 2 or n >= 8:
+				break
+			if not ["scorch", "bare", "graze"].has(String(f["kind"])):
+				continue
+			var c: Array = f["c"]
+			var pos: Vector3 = ship.b2g(c)
+			var parent: Node3D = ship
+			if z.begins_with("pod_"):
+				parent = ship.pivots["tilt_pod_" + z.substr(4)]
+			elif z.begins_with("wing_") and absf(float(c[1])) > 9.1:
+				parent = ship.pivots["break_wing_" + z.substr(5)]
+			if parent != ship:
+				pos = ship.pivot_rest[_pivot_key(parent)].affine_inverse() * pos
+			var out := Vector3(0, 0.6, -signf(float(c[1])) * 0.8).normalized()
+			var p := _particles(parent, pos, out, Color(1.0, 0.78, 0.4, 1.0), 18, 0.6, 3.0, 8.0, 60.0, Vector3(0, -9.8, 0), 0.07, 0.13, 0.0)
+			var sm: StandardMaterial3D = (p.mesh as QuadMesh).material.duplicate()
+			sm.albedo_texture = _spark_tex()
+			sm.albedo_color = Color(1.5, 1.25, 0.9)     # hot, but keeps its colour (no white blob)
+			sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			var qm := QuadMesh.new()
+			qm.size = Vector2(1, 1)
+			qm.material = sm
+			p.mesh = qm
+			p.one_shot = true
+			p.explosiveness = 0.85
+			p.emitting = false
+			p.damping_min = 0.2
+			p.damping_max = 0.6
+			var sc := Curve.new()
+			sc.add_point(Vector2(0, 1.0))
+			sc.add_point(Vector2(1, 0.2))
+			p.scale_amount_curve = sc
+			var gr := Gradient.new()
+			gr.set_color(0, Color(1.0, 0.95, 0.75, 1.0))
+			gr.set_color(1, Color(1.0, 0.45, 0.1, 0.0))
+			p.color_ramp = gr
+			p.set_meta("fx", true)
+			_sparks.append([p, randf_range(0.3, 2.5)])
+			k += 1
+			n += 1
+
+
+var _stex: Texture2D
+
+
+func _spark_tex() -> Texture2D:
+	if _stex == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.3, 0.6, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 0.9, 1), Color(1, 0.8, 0.45, 0.95), Color(1, 0.5, 0.15, 0.35), Color(1, 0.4, 0.1, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 32
+		t.height = 32
+		_stex = t
+	return _stex
+
+
+func _pivot_key(node: Node3D) -> String:
+	for key in ship.pivots:
+		if ship.pivots[key] == node:
+			return key
+	return ""
+
+
+func _spark_step(delta: float) -> void:
+	for sp in _sparks:
+		sp[1] -= delta
+		if sp[1] <= 0.0:
+			var p: CPUParticles3D = sp[0]
+			p.restart()
+			p.emitting = true
+			# irregular: sometimes a quick double crackle, sometimes a long quiet
+			sp[1] = randf_range(0.12, 0.3) if randf() < 0.3 else randf_range(1.2, 4.5)
 
 
 func _fx_step(delta: float) -> void:
