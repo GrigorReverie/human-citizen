@@ -104,7 +104,7 @@ void fragment() {
 	if (id == 0 && moon < 0.5) {
 		// deep snow: tracks carved into the depth map
 		vec3 dcol;
-		if (fx_deform_paint(wp, lit, min(paint_light(col, n, 0.0), lit * vec3(0.66, 0.73, 0.9)), vec3(0.78, 0.85, 1.0), INV_VIEW_MATRIX, dcol)) {
+		if (fx_deform_paint(wp, lit, min(paint_light(col, n, 0.0), lit * vec3(0.76, 0.81, 0.93)), vec3(0.78, 0.85, 1.0), INV_VIEW_MATRIX, dcol)) {
 			lit = dcol;
 		}
 	}

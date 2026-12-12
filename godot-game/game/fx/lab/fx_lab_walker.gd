@@ -7,6 +7,7 @@ const WALK := 1.6
 const RUN := 4.2
 const CROUCH := 0.9
 const CRAWL := 0.55
+const FOOT_AT := {"walk": Vector2(0.42, 0.085), "run": Vector2(0.27, 0.06), "crouch": Vector2(0.26, 0.1)}   # print centre ahead, to the side
 
 var lab: Node3D
 var rig: Node3D
@@ -21,6 +22,7 @@ var _speed := 0.0
 var _k1 := 0.0                  # how far into the kneel / crouch pose
 var _k2 := 0.0                  # how far into the crawl pose
 var _mv := 0.0                  # 0 still .. 1 moving (kneel -> crouch walk)
+var recent_steps: Array[Vector3] = []   # last few print centres (for the stills check)
 var _sink := 0.0                # how far the body is down in snow / mud now (m)
 var hips: Node3D
 var spine: Node3D
@@ -151,8 +153,8 @@ func _animate(delta: float, spd: float) -> void:
 	var runf := clampf(spd / RUN, 0.0, 1.0)
 	var swing := runf * 0.75 + (0.25 if spd > 0.05 else 0.0)
 	var s := sin(_phase)
-	# heel strikes at the top of each forward swing
-	if spd > 0.05 and stance < 2 and feet:
+	# heel strikes at the top of each forward swing (the greybox body only: the sprite places its own, below)
+	if spd > 0.05 and stance < 2 and feet and not (sprite and sprite.shown):
 		var n0 := floori((before - PI * 0.5) / PI)
 		var n1 := floori((_phase - PI * 0.5) / PI)
 		if n1 > n0:
@@ -221,7 +223,18 @@ func _animate(delta: float, spd: float) -> void:
 	sprite.facing = Vector2(-sin(rotation.y), -cos(rotation.y))
 	sprite.shown = _k2 < 0.5
 	sprite.sink = _sink + (minf(fx.depth_at(global_position), 0.9) if fx else 0.0)
-	sprite.drive(delta, spd * (1.0 + 0.5 * deep), mini(stance, 1))
+	sprite.drive(delta, spd, mini(stance, 1))
+	# each print goes exactly where the sprite's heel comes down: the strike frame's ankle sits this far
+	# ahead of the hips and this far to the side (from the captain's gait: walk reach 0.40 m, run 0.24 m)
+	if sprite.shown and sprite.foot_side != 0 and feet:
+		var at: Vector2 = FOOT_AT.get(sprite.move, FOOT_AT["walk"])
+		var fwd := Vector3(sprite.facing.x, 0.0, sprite.facing.y).normalized()
+		var right := Vector3(-fwd.z, 0.0, fwd.x)
+		var left := sprite.foot_side == 1
+		var foot := global_position + fwd * at.x + right * (at.y if not left else -at.y)
+		feet.step(foot, rotation.y, left, spd)
+		recent_steps.push_front(foot)
+		recent_steps.resize(mini(recent_steps.size(), 4))
 	hips.visible = not sprite.shown
 	hips.position.y = hip_y + heave
 	hips.rotation.z = sway

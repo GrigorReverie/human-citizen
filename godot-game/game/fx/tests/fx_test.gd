@@ -174,8 +174,8 @@ func _run() -> void:
 	lab.go_to(Vector3(-25, 0, 3))
 	await wait(0.5)
 	await walk([Vector3(-33, 0, 3), Vector3(-33, 0, 6), Vector3(-31, 0, 6), Vector3(-31, 0, 0)])
-	ok(fx.deform.depth_at(Vector3(-27.0, 0, 3)) == 0.0 and fx.deform.depth_at(Vector3(-29.0, 0, 3)) > 0.1,
-		"coming in from the salt, the track starts at the edge of the snow")
+	ok(fx.deform.depth_at(Vector3(-27.0, 0, 3)) == 0.0 and fx.deform.depth_at(Vector3(-29.0, 0, 3)) > 0.05,
+		"coming in from the salt, the track starts at the edge of the snow (%.3f, %.3f)" % [fx.deform.depth_at(Vector3(-27.0, 0, 3)), fx.deform.depth_at(Vector3(-29.0, 0, 3))])
 	ok(fx.deform.depth_at(Vector3(-31, 0, 3)) > 0.1 and fx.deform.depth_at(Vector3(-31, 0, 3)) <= 0.5,
 		"where the path crosses itself the two tracks merge into one")
 	await fresh()

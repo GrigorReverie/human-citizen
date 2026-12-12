@@ -83,7 +83,8 @@ func _px_set(x: int, y: int, v: float) -> void:
 ## with soft shoulders `soft` metres wide. `allow` (optional): Callable(world Vector3) -> bool,
 ## only pixels it allows are carved (so tracks stop at the edge of the snow).
 func carve(a: Vector2, b: Vector2, ra: float, rb: float, da: float, db: float, soft: float, allow := Callable()) -> void:
-	var rmax := maxf(ra, rb)
+	var apron := soft * 0.6                 # the slope runs out past the radius: no hard rim
+	var rmax := maxf(ra, rb) + apron
 	var lo := (Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * rmax - origin) / PX
 	var hi := (Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * rmax - origin) / PX
 	var x0 := maxi(int(lo.x), 0)
@@ -117,9 +118,10 @@ func carve(a: Vector2, b: Vector2, ra: float, rb: float, da: float, db: float, s
 			var t := clampf((w - a).dot(ab) / l2, 0.0, 1.0)
 			var r := lerpf(ra, rb, t)
 			var d := (w - (a + ab * t)).length()
-			if d >= r:
+			if d >= r + apron:
 				continue
-			var depth := lerpf(da, db, t) * (1.0 - smoothstep(r - soft, r, d))
+			var e := 1.0 - smoothstep(r - soft, r + apron, d)
+			var depth := lerpf(da, db, t) * e * e * (3.0 - 2.0 * e)
 			var v := clampf(depth / MAX_DEPTH, 0.0, 1.0)
 			var old := _px_get(x, y)
 			if v <= old + 0.002:

@@ -239,7 +239,7 @@ func set_world(k: StringName) -> void:
 		gm.set_shader_parameter("moon", 1.0 if moon else 0.0)
 	water.visible = not moon
 	env.background_color = Color("0c0c0f") if moon else Color("d2c2a8")
-	env.fog_enabled = not moon
+	env.fog_enabled = false          # distance fog with the camera far out = a grey veil over everything
 	for l in _labels:
 		l.visible = not moon or l.has_meta("always")
 	if moon:
@@ -330,7 +330,7 @@ func _build_environment() -> void:
 	env.background_color = Color("d2c2a8")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.fog_enabled = true
+	env.fog_enabled = false
 	env.fog_light_color = Color("d8c6a8")
 	env.fog_density = 0.0009
 	env.fog_sky_affect = 0.0
@@ -369,7 +369,8 @@ func set_sun_preset(i: int) -> void:
 		if env:
 			env.background_color = Color("d2c2a8").lerp(Color("8f949c"), cloud)
 			env.fog_light_color = Color("d8c6a8").lerp(Color("9aa0a8"), cloud)
-			env.fog_density = 0.0009 + (0.0022 if weather == "SANDSTORM" else 0.0004 * cloud)
+			env.fog_enabled = weather == "SANDSTORM"      # only a sandstorm hazes the whole view
+			env.fog_density = 0.0031
 	RenderingServer.global_shader_parameter_set("sun_color", sun)
 	RenderingServer.global_shader_parameter_set("sky_color", sky)
 

@@ -18,22 +18,55 @@ float fx_carve(vec2 p) {
 	return (hl.r * 65280.0 + hl.g * 255.0) / 65535.0 * FX_DEF_MAX;
 }
 
+float fx_def_hash(vec2 c) {
+	return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float fx_def_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(fx_def_hash(i), fx_def_hash(i + vec2(1.0, 0.0)), f.x),
+		mix(fx_def_hash(i + vec2(0.0, 1.0)), fx_def_hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// the snow around a track: pushed up a little, broken into crumbs, no clean rim
+vec3 fx_def_lip(vec2 p, float ring, vec3 lit, vec3 shade) {
+	float e = 0.11;
+	vec2 g = vec2(fx_carve(p + vec2(e, 0.0)) - fx_carve(p - vec2(e, 0.0)), fx_carve(p + vec2(0.0, e)) - fx_carve(p - vec2(0.0, e)));
+	vec2 out_dir = -normalize(g + vec2(1e-5));          // away from the track
+	vec2 sun2 = normalize(sun_dir.xz + vec2(1e-5));
+	float face = dot(out_dir, sun2);
+	float k = smoothstep(0.004, 0.07, ring) * (0.55 + 0.45 * fx_def_noise(p * 9.0));
+	vec3 col = mix(lit, face < 0.0 ? mix(lit, vec3(1.0), 0.35) : mix(lit, shade, 0.3), k * abs(face));
+	// kicked-out crumbs of snow lying beside the track, each lit on top with a small shadow
+	vec2 cp = p / 0.07;
+	vec2 cell = floor(cp);
+	float h = fx_def_hash(cell);
+	float near = smoothstep(0.003, 0.05, ring);
+	if (h < 0.3 * near) {
+		vec2 ctr = cell + 0.5 + (vec2(fx_def_hash(cell + 7.1), fx_def_hash(cell + 3.3)) - 0.5) * 0.5;
+		float rad = 0.16 + 0.16 * fx_def_hash(cell + 1.9);
+		float d = length(cp - ctr);
+		float ds = length(cp - ctr + sun2 * 0.22);
+		col = mix(col, mix(col, shade, 0.45), (1.0 - smoothstep(rad * 0.6, rad, ds)) * 0.6);
+		col = mix(col, mix(col, vec3(1.0), 0.5), 1.0 - smoothstep(rad * 0.55, rad, d));
+	}
+	return col;
+}
+
 // shade = colour of the same ground in shadow (painted shadow colour), cold = tint deep inside
 bool fx_deform_paint(vec3 wp, vec3 lit, vec3 shade, vec3 cold, mat4 inv_view, out vec3 col) {
-	vec2 p = wp.xz;
+	// a little wobble so the track edge is never a clean drawn line
+	vec2 p = wp.xz + (vec2(fx_def_noise(wp.xz * 6.0), fx_def_noise(wp.zx * 6.0 + 17.0)) - 0.5) * 0.05;
 	float c0 = fx_carve(p);
-	// the lip: snow pushed up around a track (a few samples around the point)
-	float e = 0.07;
-	float ring = (fx_carve(p + vec2(e, 0.0)) + fx_carve(p - vec2(e, 0.0)) + fx_carve(p + vec2(0.0, e)) + fx_carve(p - vec2(0.0, e))) * 0.25;
+	float ring = (fx_carve(p + vec2(0.1, 0.0)) + fx_carve(p - vec2(0.1, 0.0)) + fx_carve(p + vec2(0.0, 0.1)) + fx_carve(p - vec2(0.0, 0.1))) * 0.25;
+	if (c0 < 0.004 && ring < 0.003) {
+		return false;
+	}
+	vec3 rim = fx_def_lip(p, ring, lit, shade);
 	if (c0 < 0.004) {
-		if (ring < 0.006) {
-			return false;
-		}
-		vec2 g = vec2(fx_carve(p + vec2(e, 0.0)) - fx_carve(p - vec2(e, 0.0)), fx_carve(p + vec2(0.0, e)) - fx_carve(p - vec2(0.0, e)));
-		vec2 out_dir = -normalize(g + vec2(1e-5));          // away from the track
-		float face = dot(out_dir, normalize(sun_dir.xz + vec2(1e-5)));
-		float k = smoothstep(0.006, 0.04, ring);
-		col = mix(lit, face < 0.0 ? mix(lit, vec3(1.0), 0.7) : mix(lit, shade, 0.55), k);
+		col = rim;
 		return true;
 	}
 	// march down the view ray until it meets the carved surface
@@ -89,12 +122,11 @@ bool fx_deform_paint(vec3 wp, vec3 lit, vec3 shade, vec3 cold, mat4 inv_view, ou
 	}
 	float lam = dot(n, sun_dir) * lit_k;
 	// painted two-tone: lit faces, shaded faces, colder and darker with depth
-	col = mix(shade, lit, smoothstep(0.25, 0.85, lam));
+	col = mix(shade, lit, smoothstep(0.1, 0.95, lam));
 	// deeper = colder and darker (snow holes go blue inside, like mud holes go dark)
 	float deep = clamp((t - 0.06) / 0.26, 0.0, 1.0);
-	col = mix(col, col * cold * 0.6, deep);
-	// a fine drawn line where the track breaks the surface
-	float edge = 1.0 - smoothstep(0.0, 0.01, abs(c0 - 0.012));
-	col = mix(col, shade * 0.8, edge * 0.6);
+	col = mix(col, col * cold * 0.72, deep);
+	// the slope eases in from the untouched snow: shading grows with depth, no line where it starts
+	col = mix(rim, col, smoothstep(0.004, 0.07, c0));
 	return true;
 }

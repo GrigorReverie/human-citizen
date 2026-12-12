@@ -361,17 +361,18 @@ func footfall(feet: FxFeet, p: Vector3, yaw: float, speed: float) -> void:
 ## Deep snow: the boot goes in at a slant and drags forward, so each hole is long, shallow at the
 ## heel and deepest at the toe. Carved into the depth map (so holes and paths merge cleanly).
 func snow_hole(p: Vector3, dir: Vector3, sink: float) -> void:
-	var a := Vector2(p.x, p.z) - Vector2(dir.x, dir.z) * 0.26
-	var b := Vector2(p.x, p.z) + Vector2(dir.x, dir.z) * 0.16
-	deform.carve(a, b, 0.09, 0.12, sink * 0.95, minf(sink * 1.2, 0.5), 0.06, is_snow)
+	# centred on the boot: the heel goes in a little behind the print centre, the toe a little ahead
+	var a := Vector2(p.x, p.z) - Vector2(dir.x, dir.z) * 0.2
+	var b := Vector2(p.x, p.z) + Vector2(dir.x, dir.z) * 0.14
+	deform.carve(a, b, 0.09, 0.12, sink * 0.95, minf(sink * 1.2, 0.5), 0.08, is_snow)
 	snow_holes += 1
 
 
 ## The shins (or the body, crawling) plough a path through deep snow between a and b.
 func plough(a: Vector3, b: Vector3, sink: float, stance: int) -> void:
-	var r := 0.19 if stance == 0 else (0.24 if stance == 1 else 0.32)
+	var r := 0.16 if stance == 0 else (0.21 if stance == 1 else 0.28)
 	var d := sink * (0.3 if stance == 0 else (0.3 if stance == 1 else 0.25))
-	deform.carve(Vector2(a.x, a.z), Vector2(b.x, b.z), r, r, d, d, r * 0.7, is_snow)
+	deform.carve(Vector2(a.x, a.z), Vector2(b.x, b.z), r, r, d, d, r, is_snow)
 
 
 ## Lumps thrown out of deep ground: snow kicked forward and to the sides as the leg ploughs through,
