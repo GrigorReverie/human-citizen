@@ -176,7 +176,7 @@ func _process(d):
 			var g := "dmg_wing_FR_L3_ground"
 			ok(ship.breaks["FR"] > 0.99, "landed, engines off: the broken wing sags (droop %.2f)" % ship.breaks["FR"])
 			ok(ship.groups[g].visible and ship.groups[g].global_transform.is_equal_approx(ship.ground_rest[g]), "its debris lies on the pad")
-			ok(main._sparks.size() > 0, "sparks from the torn wing: %d spots" % main._sparks.size())
+			ok(main._sparks.size() > 0, "sparks from the torn wiring of the wing: %d spots" % main._sparks.size())
 			main.ship.set_panel("cowl_1", true)
 			main.hover_button()
 			ok(main.ship.open_panels.is_empty(), "lift-off bolts the service panels back on")

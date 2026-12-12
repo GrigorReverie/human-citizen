@@ -77,5 +77,7 @@ godot --headless --path godot-game/game --export-release "Web" ../web/index.html
   (they stay on the pad when the ship lifts off) and shows damage debris only once the ship has landed, falling off it.
 - **Broken wings sag only when landed with the engines off** (`Brask.settled`): in the air the pod's own thrust holds
   the broken wing level.
-- **Sparks** burst now and then from torn wiring at heavy and wrecked zones (two spots per zone at most, eight in all).
+- **Sparks** (15b, Grigor: very minimal, tiny lines, from exactly where the damage is): spots on the torn cables (or the
+  bare-metal hole rims) of heavy and wrecked zones, riding on their part; a burst is 2-5 hair-thin streaks (1 px lines,
+  ImmediateMesh) that fade within half a second, every few seconds. Six spots at most.
 
