@@ -209,3 +209,22 @@ who should part the bushes, and read `Cover.evaluate(pos, stance, speed, observe
 
 Known limits: plant shadows do not sway (the height buffer is redrawn only when the view moves 8 m); buildings are
 greybox; the captain's kneel and crawl are placeholder poses; no sound for wind, rain or thunder yet.
+
+## The captain (remodel, round 7)
+
+`game/people/captain/captain_sprite.gd` (`CaptainSprite`) is the one node every scene uses to show the captain:
+
+```gdscript
+var cs := CaptainSprite.new()
+body.add_child(cs)                 # it follows the body's position (feet)
+cs.camera = rig.camera
+# each frame
+cs.facing = Vector2(dir.x, dir.z)  # ground direction he looks
+cs.sink = 0.3                      # metres of leg hidden (deep snow, mud, water)
+cs.drive(delta, speed, stance)     # stance 0 stand, 1 kneel / crouch-walk
+# cs.play_once("jump") / "press"; cs.foot_side is +1 / -1 on the frame a heel lands
+```
+
+Moves: idle, walk, run, jump, press, kneelin, kneel, crouch (8 directions, colour + normal/height atlases, 80 px per metre). Walk and run loops advance by distance (1.552 m and 2.364 m per loop), so the feet never slide. No crawl or deep-snow sprites yet: the effects range keeps its greybox figure for the crawl and hides the legs by `sink`. Torch-in-hand atlases exist (Captain playground) but are not in the Godot project yet.
+
+Source: `/mnt/project-files/human-citizen/captain-bodies/r7/` (Blender scripts, `man_r7.blend`, `spr.py`, `sprpack.py`).
