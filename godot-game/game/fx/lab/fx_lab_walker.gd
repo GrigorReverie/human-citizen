@@ -1,0 +1,268 @@
+extends CharacterBody3D
+## Greybox walker for the effects range: a 1.8 m figure with knees that can stand, kneel / crouch
+## and crawl, wades slowly through water and lopes in low gravity. Self-contained on purpose (the
+## game's captain is being rebuilt in other threads); effects only need Fx.follow(body) + stance.
+
+const WALK := 1.6
+const RUN := 4.2
+const CROUCH := 0.9
+const CRAWL := 0.55
+
+var lab: Node3D
+var rig: Node3D
+var touch: Node
+var fx: Fx
+var feet: FxFeet
+var stance := 0                 # 0 stand, 1 kneel / crouch, 2 crawl
+var auto_path: Array[Vector3] = []
+var auto_run := false
+var _phase := 0.0
+var _speed := 0.0
+var _k1 := 0.0                  # how far into the kneel / crouch pose
+var _k2 := 0.0                  # how far into the crawl pose
+var _mv := 0.0                  # 0 still .. 1 moving (kneel -> crouch walk)
+var _sink := 0.0                # how far the body is down in snow / mud now (m)
+var hips: Node3D
+var spine: Node3D
+var legs: Array[Node3D] = []
+var knees: Array[Node3D] = []
+var arms: Array[Node3D] = []
+var sprite: CaptainSprite        # the remodelled captain (8-direction sprites); the greybox figure only shows for the crawl
+
+
+func _ready() -> void:
+	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.3
+	cap.height = 1.8
+	cs.shape = cap
+	cs.position.y = 0.9
+	add_child(cs)
+	_build()
+
+
+func _build() -> void:
+	var suit: Material = lab.toon(Color("e8e4dc"), 0.0, 0.0)
+	var dark: Material = lab.toon(Color("2b2d31"), 0.0, 0.0)
+	var visor: Material = lab.toon(Color("3c4a55"), 0.0, 0.0)
+	var accent: Material = lab.toon(Color("d9642c"), 0.0, 0.0)
+	hips = Node3D.new()
+	hips.position.y = 0.92
+	add_child(hips)
+	spine = Node3D.new()
+	hips.add_child(spine)
+	_part(spine, _capsule(0.2, 0.62), suit, Vector3(0, 0.3, 0), Vector3(1.0, 1.0, 0.72))
+	_part(spine, _box(Vector3(0.36, 0.38, 0.2)), dark, Vector3(0, 0.36, 0.17))
+	_part(spine, _box(Vector3(0.3, 0.05, 0.02)), accent, Vector3(0, 0.46, -0.15))
+	_part(spine, _sphere(0.13), suit, Vector3(0, 0.74, 0))
+	_part(spine, _box(Vector3(0.2, 0.09, 0.04)), visor, Vector3(0, 0.75, -0.115))
+	for sd in [-1, 1]:
+		var hip := Node3D.new()
+		hip.position = Vector3(0.1 * sd, 0, 0)
+		hips.add_child(hip)
+		_part(hip, _capsule(0.085, 0.5), suit, Vector3(0, -0.23, 0))
+		var knee := Node3D.new()
+		knee.position = Vector3(0, -0.46, 0)
+		hip.add_child(knee)
+		_part(knee, _capsule(0.075, 0.44), suit, Vector3(0, -0.2, 0))
+		_part(knee, _box(Vector3(0.13, 0.1, 0.27)), dark, Vector3(0, -0.41, -0.04))
+		legs.append(hip)
+		knees.append(knee)
+		var sh := Node3D.new()
+		sh.position = Vector3(0.25 * sd, 0.52, 0)
+		spine.add_child(sh)
+		_part(sh, _capsule(0.065, 0.62), suit, Vector3(0.02 * sd, -0.28, 0), Vector3.ONE, Vector3(0, 0, 0.12 * sd))
+		_part(sh, _sphere(0.055), dark, Vector3(0.06 * sd, -0.6, 0))
+		arms.append(sh)
+
+
+func set_stance(s: int) -> void:
+	stance = clampi(s, 0, 2)
+	if feet:
+		feet.stance = stance
+
+
+func _physics_process(delta: float) -> void:
+	var dir2 := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var running := Input.is_action_pressed("run")
+	if lab.ui and lab.ui.blocks_walk():
+		dir2 = Vector2.ZERO
+	if touch and touch.stick.length() > 0.05:
+		dir2 = touch.stick
+		running = touch.stick.length() > 0.85
+	var move := Vector3.ZERO
+	if not auto_path.is_empty():
+		var to: Vector3 = auto_path[0] - global_position
+		to.y = 0.0
+		if to.length() < 0.25:
+			auto_path.pop_front()
+		else:
+			move = to.normalized()
+			running = auto_run
+	else:
+		var yaw: float = rig.yaw if rig else 0.0
+		move = Vector3(dir2.x, 0, dir2.y).rotated(Vector3.UP, yaw)
+		if move.length() > 1.0:
+			move = move.normalized()
+	var amount := minf(move.length(), 1.0)
+	var top := RUN if running else WALK
+	if stance == 1:
+		top = CROUCH
+	elif stance == 2:
+		top = CRAWL
+	var depth: float = fx.depth_at(global_position) if fx else 0.0
+	top *= lerpf(1.0, 0.32, clampf(depth / 0.9, 0.0, 1.0))      # wading is slow work
+	var feel: Vector3 = feet.feel if feet else Vector3(0, 1, 0)
+	top *= feel.y                                               # ploughing through snow, dragging through mud
+	_speed = move_toward(_speed, top * amount, (12.0 if feel.y > 0.9 else 5.0) * delta)
+	var flat := move.normalized() * _speed if amount > 0.01 else Vector3.ZERO
+	velocity = Vector3(flat.x, 0.0, flat.z)
+	move_and_slide()
+	# deep ground swallows the boots: standing to the shin in snow, kneeling and crawling ride higher
+	var sink_k: float = [1.0, 0.55, 0.3][stance]
+	_sink = move_toward(_sink, feel.x * sink_k, delta * 0.8)
+	global_position.y = lab.ground_y(global_position) - _sink
+	if amount > 0.01:
+		rotation.y = lerp_angle(rotation.y, atan2(-move.x, -move.z), minf(1.0, 10.0 * delta))
+	_animate(delta, Vector2(velocity.x, velocity.z).length())
+
+
+func _animate(delta: float, spd: float) -> void:
+	_k1 = move_toward(_k1, 1.0 if stance == 1 else 0.0, delta * 4.0)
+	_k2 = move_toward(_k2, 1.0 if stance == 2 else 0.0, delta * 3.0)
+	_mv = move_toward(_mv, 1.0 if spd > 0.1 else 0.0, delta * 4.0)
+	var low: float = clampf((5.0 - fx.g) / 3.4, 0.0, 1.0) if fx else 0.0
+	var feel: Vector3 = feet.feel if feet else Vector3(0, 1, 0)
+	var deep := clampf(maxf(feel.x / 0.4, feel.z * 0.8), 0.0, 1.0) * (1.0 if stance == 0 else 0.4)   # 1 = to the shin in snow
+	var suck := feel.z * (1.0 if stance == 0 else 0.3)
+	var before := _phase
+	if spd > 0.05:
+		var step_len := (0.45 + 0.16 * spd) * (1.0 + 0.8 * low) * lerpf(1.0, 0.8, deep)
+		if stance == 1:
+			step_len = 0.4
+		elif stance == 2:
+			step_len = 0.3
+		# mud holds the boot: the lift-off drags, then the foot comes free and swings through quickly
+		var tug := 1.0 + 0.6 * suck * sin(2.0 * _phase - 0.9)
+		_phase += delta * PI * spd / step_len * tug
+	else:
+		_phase = lerpf(_phase, roundf(_phase / PI) * PI, minf(1.0, delta * 8.0))
+	var runf := clampf(spd / RUN, 0.0, 1.0)
+	var swing := runf * 0.75 + (0.25 if spd > 0.05 else 0.0)
+	var s := sin(_phase)
+	# heel strikes at the top of each forward swing
+	if spd > 0.05 and stance < 2 and feet:
+		var n0 := floori((before - PI * 0.5) / PI)
+		var n1 := floori((_phase - PI * 0.5) / PI)
+		if n1 > n0:
+			var left := posmod(n1, 2) == 0
+			var reach := sin(swing) * 0.5
+			var foot := global_transform * Vector3(-0.1 if left else 0.1, 0.0, -reach)
+			feet.step(foot, rotation.y, left, spd)
+	# standing pose
+	var hip_y := 0.92 + absf(s) * 0.14 * low * _mv * (1.0 - _k1) * (1.0 - _k2)
+	var lean := -0.12 * runf
+	var hip_r := [s * swing, -s * swing]
+	var knee_r := [-maxf(0.0, -cos(_phase)) * swing * 0.9, -maxf(0.0, cos(_phase)) * swing * 0.9]
+	var arm_r := [-s * swing * 0.8, s * swing * 0.8]
+	# kneel (still) / crouch walk (moving)
+	if _k1 > 0.0:
+		var kneel_hip := [1.45, -0.15]
+		var kneel_knee := [-1.45, -1.5]
+		var cw := s * 0.35
+		var crouch_hip := [0.9 + cw, 0.9 - cw]
+		var crouch_knee := [-1.5, -1.5]
+		for i in 2:
+			var h := lerpf(kneel_hip[i], crouch_hip[i], _mv)
+			var k := lerpf(kneel_knee[i], crouch_knee[i], _mv)
+			hip_r[i] = lerpf(hip_r[i], h, _k1)
+			knee_r[i] = lerpf(knee_r[i], k, _k1)
+			arm_r[i] = lerpf(arm_r[i], 0.2, _k1)
+		hip_y = lerpf(hip_y, lerpf(0.5, 0.62, _mv), _k1)
+		lean = lerpf(lean, lerpf(-0.1, -0.5, _mv), _k1)
+	# crawl: hands and knees
+	if _k2 > 0.0:
+		var c := s * 0.25 * _mv
+		for i in 2:
+			var sg := 1.0 if i == 0 else -1.0
+			hip_r[i] = lerpf(hip_r[i], 0.1 + c * sg, _k2)
+			knee_r[i] = lerpf(knee_r[i], -1.5, _k2)
+			arm_r[i] = lerpf(arm_r[i], 1.4 - c * sg, _k2)
+		hip_y = lerpf(hip_y, 0.47, _k2)
+		lean = lerpf(lean, -1.4, _k2)
+	# deep snow / mud: high knees to pull each leg up and out, chest forward, arms out for balance,
+	# the body heaving side to side with every step
+	var heave := 0.0
+	var sway := 0.0
+	var arm_out := 0.0
+	if deep > 0.01 and _k2 < 0.5:
+		var w := deep * _mv * (1.0 - _k1)
+		for i in 2:
+			var ph := _phase + PI * float(i)
+			var lift := pow(maxf(0.0, cos(ph)), 0.7)              # this leg is swinging forward
+			hip_r[i] += lift * 1.0 * w - maxf(0.0, -cos(ph)) * 0.12 * w
+			knee_r[i] -= lift * 1.55 * w
+			arm_r[i] *= 1.0 + 0.9 * w
+			arm_r[i] -= 0.25 * w
+		lean -= (0.26 + 0.1 * absf(s)) * w
+		heave = absf(cos(_phase)) * 0.05 * w
+		sway = sin(_phase) * 0.09 * w
+		arm_out = 0.32 * w * (0.8 + 0.2 * absf(s))
+		# mud: the trailing boot stays stuck a moment longer, the body tugs forward against it
+		if suck > 0.01:
+			lean -= 0.08 * suck * _mv * maxf(0.0, sin(2.0 * _phase - 0.9))
+	# the captain's sprites: stand, walk, run, kneel, crouch-walk; legs hidden as deep as he has sunk
+	if sprite == null:
+		sprite = CaptainSprite.new()
+		sprite.ghost_on = false
+		add_child(sprite)
+	sprite.camera = rig.camera if rig else null
+	sprite.facing = Vector2(-sin(rotation.y), -cos(rotation.y))
+	sprite.shown = _k2 < 0.5
+	sprite.sink = _sink + (minf(fx.depth_at(global_position), 0.9) if fx else 0.0)
+	sprite.drive(delta, spd * (1.0 + 0.5 * deep), mini(stance, 1))
+	hips.visible = not sprite.shown
+	hips.position.y = hip_y + heave
+	hips.rotation.z = sway
+	spine.rotation.x = lean
+	spine.rotation.z = -sway * 0.6
+	for i in 2:
+		legs[i].rotation.x = hip_r[i]
+		knees[i].rotation.x = knee_r[i]
+		arms[i].rotation.x = arm_r[i]
+		arms[i].rotation.z = arm_out * (1.0 if i == 1 else -1.0)
+
+
+func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scl := Vector3.ONE, rot := Vector3.ZERO) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.scale = scl
+	mi.rotation = rot
+	parent.add_child(mi)
+
+
+func _capsule(r: float, h: float) -> Mesh:
+	var c := CapsuleMesh.new()
+	c.radius = r
+	c.height = h
+	c.radial_segments = 10
+	c.rings = 3
+	return c
+
+
+func _box(s: Vector3) -> Mesh:
+	var b := BoxMesh.new()
+	b.size = s
+	return b
+
+
+func _sphere(r: float) -> Mesh:
+	var sp := SphereMesh.new()
+	sp.radius = r
+	sp.height = r * 2.0
+	sp.radial_segments = 10
+	sp.rings = 6
+	return sp
