@@ -4,7 +4,10 @@ class_name Brask
 ##  - damage per zone: exactly one of dmg_<zone>_L0..L3 shown per zone (+ decals per level)
 ##  - maintenance panels: open_<panel> shown instead of dmg_<zone>_L0 while that zone is clean
 ##  - liveries: paint-zone colours + livery_<name> stencils (engine stencils hide at pod level 2+)
-##  - pivots: pivot_tilt_pod_N (flight 0 .. hover -90 deg) and pivot_break_<wing> (droop when wrecked)
+##  - pivots: pivot_tilt_pod_N (flight 0 .. hover -90 deg) and pivot_break_<wing> (droop when wrecked, only once
+##    landed with the engines off: in the air the pod's own thrust holds the broken wing up)
+##  - ground groups (<group>_ground, round 15): debris and removed service plates lying on the pad. They stay in the
+##    world (not on the ship), and damage debris only falls off once the ship has landed
 ##  - collision for the parts at captain height, switched with the groups
 ##  - effects from damage_model.json (thrust, lift, air venting) via DamageModel
 ## Blender coords (x fwd, y left, z up) -> Godot (x, z, -y). Nose is +X.
@@ -18,6 +21,8 @@ const ZONE_ORDER := ["pod_1", "pod_2", "pod_3", "pod_4", "wing_FL", "wing_FR", "
 	"side_bay_L", "side_bay_R", "roof", "cockpit", "hold"]
 const TILT_TIME := 3.5          # s, flight <-> hover (round 10 mechanic)
 const BREAK_TIME := 1.2
+const DROP_H := 3.2             # m, debris falls from about the gear doors / wing underside
+const WING_OF_POD := {"1": "wing_FL", "2": "wing_FR", "3": "wing_RL", "4": "wing_RR"}
 const KIND := {"scorch": 1, "soot": 2, "scrape": 3, "bare": 4, "graze": 5, "primer": 6}
 ## material look table: name -> [metal, emission, paint_zone]
 const MAT := {
@@ -52,6 +57,12 @@ var tilt_goal := 0.0
 var breaks := {}                # wing -> current droop 0..1
 var glow_fire := 0.0            # burner glow level (0 parked, ~3 flight, ~7 hover)
 var moving := false             # a pivot moved this frame (height buffer must redraw)
+var settled := true             # landed, pods level, engines off (set by the game); broken wings sag, debris falls
+var ground_rest := {}           # ground group -> Transform3D (world, ship parked at its spot)
+var ground_centre := {}         # ground group -> Vector3 (world centre, for the tumble)
+var ground_drop := {}           # ground group -> -1 not on the ground yet, else seconds since it started to fall
+var _ground_want := {}          # ground groups the current state shows
+var _frames := 0
 var _dirty_vis := true
 
 
@@ -78,6 +89,26 @@ func _ready() -> void:
 		pivot_rest[p] = _rel(pivots[p])
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		_dress(mi)
+	for g in groups:
+		if String(g).ends_with("_ground"):
+			var n: Node3D = groups[g]
+			ground_rest[g] = n.global_transform
+			var box := AABB()
+			var first := true
+			for mi in n.find_children("*", "MeshInstance3D", true, false):
+				if mi.get_parent() != n:
+					continue
+				var a: AABB = mi.global_transform * mi.get_aabb()
+				box = a if first else box.merge(a)
+				first = false
+			if box.position.y < 0.0:       # safety: a plate that dips into the pad sits on it instead
+				n.global_position.y -= box.position.y
+				box.position.y = 0.0
+			ground_rest[g] = n.global_transform
+			ground_centre[g] = box.get_center()
+			ground_drop[g] = -100.0
+			n.top_level = true
+			n.global_transform = ground_rest[g]
 	apply_all()
 
 
@@ -90,6 +121,8 @@ func _frame_for(n: Node) -> String:
 	var p := n.get_parent()
 	while p and p != glb:
 		var nm := String(p.name)
+		if nm.ends_with("_ground"):
+			return "g:" + nm
 		if nm.begins_with("pivot_"):
 			return nm.substr(6)
 		p = p.get_parent()
@@ -98,7 +131,7 @@ func _frame_for(n: Node) -> String:
 
 func _decal_zone(group: String) -> String:
 	if group.begins_with("dmg_"):
-		var core := group.substr(4).get_slice("__", 0)       # e.g. pod_1_L2 / side_bay_R_L3
+		var core := group.substr(4).get_slice("__", 0).trim_suffix("_ground")       # e.g. pod_1_L2 / side_bay_R_L3
 		return core.substr(0, core.length() - 3)
 	if group.begins_with("base__tilt_pod_"):
 		return "pod_" + group.substr(15)
@@ -204,7 +237,19 @@ func set_panel(panel: String, open: bool) -> void:
 
 
 func panel_allowed(panel: String) -> bool:
-	return levels[info["panels"][panel]["zone"]] == 0
+	return panel_block(panel) == ""
+
+
+## why a service panel can't be opened now ("" = it can): only on the ground, only on a clean zone, and a cowl's
+## armour goes on the pad beside its engine, so not under a broken wing (that wing's debris lies there)
+func panel_block(panel: String) -> String:
+	if not settled:
+		return "landed only"
+	if levels[info["panels"][panel]["zone"]] != 0:
+		return "damaged"
+	if panel.begins_with("cowl_") and int(levels[WING_OF_POD[panel.substr(5)]]) >= 3:
+		return "wing broken"
+	return ""
 
 
 func set_livery(name: String) -> void:
@@ -229,6 +274,7 @@ func apply_all() -> void:
 		elif g.begins_with("dmg_") or g.begins_with("open_") or g.begins_with("livery_"):
 			_show(g, false)
 	var zones: Dictionary = info["zones"]
+	_ground_want.clear()
 	for z in zones:
 		var lvl := int(levels[z])
 		var shown: Array = zones[z]["groups"][str(lvl)]
@@ -239,14 +285,18 @@ func apply_all() -> void:
 					panel_open = true
 					for g in info["panels"][p]["groups"]:
 						_show(g, true)
+					for g in info["panels"][p].get("ground", []):
+						_ground_want[g] = "panel"
 		if not panel_open:
 			for g in shown:
 				_show(g, true)
+			for g in zones[z].get("ground", {}).get(str(lvl), []):
+				_ground_want[g] = "debris"
 	var lv: Dictionary = info["liveries"][livery]
 	for g in lv["groups"]:
 		_show(g, true)
 	for pod in lv["engine_stencils"]:
-		var hide := int(levels["pod_" + pod]) >= 2
+		var hide: bool = int(levels["pod_" + pod]) >= 2 or open_panels.has("cowl_" + pod)
 		for g in lv["engine_stencils"][pod]:
 			_show(g, not hide)
 	_apply_livery_colours()
@@ -331,11 +381,13 @@ func _process(delta: float) -> void:
 	if _dirty_vis:
 		apply_all()
 	moving = false
+	_frames += 1
+	_ground_step(delta)
 	if not is_equal_approx(tilt, tilt_goal):
 		tilt = move_toward(tilt, tilt_goal, delta / TILT_TIME)
 		moving = true
 	for w in breaks:
-		var goal := 1.0 if int(levels["wing_" + w]) >= 3 else 0.0
+		var goal := 1.0 if int(levels["wing_" + w]) >= 3 and settled else 0.0
 		if not is_equal_approx(breaks[w], goal):
 			breaks[w] = move_toward(breaks[w], goal, delta / BREAK_TIME)
 			moving = true
@@ -358,6 +410,49 @@ func _pose() -> void:
 			pivots[k].basis = Basis(Vector3(0, 0, -1), ang)
 
 
+## Ground groups: removed panels are simply there (the crew laid them down); damage debris falls off the ship
+## once it has landed (at the start of the game it is already lying there). Nothing appears on the pad in flight.
+func _ground_step(delta: float) -> void:
+	const OFF := -100.0
+	var fall := sqrt(2.0 * DROP_H / 9.8)
+	var i := 0
+	for g in ground_drop:
+		i += 1
+		var n: Node3D = groups[g]
+		var want: String = _ground_want.get(g, "")
+		var t: float = ground_drop[g]
+		if want == "":
+			t = OFF
+		elif t <= OFF + 1.0:
+			if want == "panel" or _frames < 4:
+				t = 99.0                         # already lying there
+			elif settled:
+				t = -0.18 * float(i % 5)         # starts to fall after a small stagger
+		elif t < 50.0:
+			t += delta
+		ground_drop[g] = t
+		var on := t >= 0.0
+		if n.visible != on:
+			_show(g, on)
+		if not on:
+			continue
+		var x: Transform3D = ground_rest[g]
+		if t < fall + 0.35:
+			var dy := 0.0
+			var ang := 0.0
+			if t < fall:
+				var k := t / fall
+				dy = DROP_H * (1.0 - k * k)
+				ang = 0.5 * (1.0 - k)
+			else:
+				dy = 0.14 * sin((t - fall) / 0.35 * PI)
+			var c: Vector3 = ground_centre[g]
+			var axis := Vector3(1, 0, 0.6 * (1.0 if i % 2 == 0 else -1.0)).normalized()
+			x = Transform3D(Basis(axis, ang), c + Vector3(0, dy, 0)) * Transform3D(Basis(), -c) * x
+			moving = true
+		n.global_transform = x
+
+
 func _ease(t: float) -> float:
 	return t * t * (3.0 - 2.0 * t)
 
@@ -369,6 +464,9 @@ func _update_frames() -> void:
 		var x: Transform3D
 		if f == "ship":
 			x = ship_inv
+		elif f.begins_with("g:"):
+			var g: String = f.substr(2)
+			x = ground_rest[g] * groups[g].global_transform.affine_inverse()
 		else:
 			x = pivot_rest[f] * pivots[f].global_transform.affine_inverse()
 		var m4 := Projection(x)

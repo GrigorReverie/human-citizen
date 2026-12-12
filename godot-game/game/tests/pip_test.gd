@@ -37,7 +37,7 @@ func min_y() -> float:
 func pivot_min_y() -> float:
 	var m := INF
 	for mi in main.ship.mesh_instances:
-		if mi.is_visible_in_tree() and main.ship.frame_of[mi] != "ship":
+		if mi.is_visible_in_tree() and main.ship.frame_of[mi] != "ship" and not String(main.ship.frame_of[mi]).begins_with("g:"):
 			var a: AABB = mi.global_transform * mi.get_aabb()
 			m = minf(m, a.position.y)
 	return m
@@ -74,6 +74,7 @@ func _process(d):
 		ship.apply_all()
 		var v1 := visible_groups()
 		ok("open_cowl_2__tilt_pod_2" in v1 and not ("dmg_pod_2_L0__tilt_pod_2" in v1), "engine 2 cowl opens instead of the L0 skin")
+		ok(not ("livery_trader_pod2__tilt_pod_2" in v1), "engine 2 stencil goes with its armour cheek when the cowl is open")
 		ship.set_level("pod_2", 2)
 		ship.apply_all()
 		var v2 := visible_groups()
@@ -107,6 +108,15 @@ func _process(d):
 		ship.apply_all()
 	if f == 3 + 100:
 		ok(min_y() > -0.08, "all panels open + pods down: lowest point %.3f m" % min_y())
+		var top := 0.0
+		var n_ground := 0
+		for p in ship.info["panels"]:
+			for g in ship.info["panels"][p].get("ground", []):
+				n_ground += 1
+				for mi in ship.groups[g].find_children("*", "MeshInstance3D", true, false):
+					if mi.is_visible_in_tree():
+						top = maxf(top, (mi.global_transform * mi.get_aabb()).end.y)
+		ok(n_ground >= 8 and top < 0.7, "removed armour lies flat on the pad: %d plates, highest point %.2f m" % [n_ground, top])
 		for p in ship.info["panels"]:
 			ship.set_panel(p, false)
 		ship.tilt = 0.0
@@ -157,6 +167,52 @@ func _process(d):
 		t += d
 		if main.hover_state == "parked" and main.ship.tilt < 0.01:
 			ok(main.ship.position.y < 0.01 and absf(main.ship.rotation.x) < 0.02, "strained ship sits back down level")
+			main.set_preset({"wing_FR": 3})
+			step = 30
+			t = 0.0
+	elif step == 30:
+		t += d
+		if t > 2.0:
+			var g := "dmg_wing_FR_L3_ground"
+			ok(ship.breaks["FR"] > 0.99, "landed, engines off: the broken wing sags (droop %.2f)" % ship.breaks["FR"])
+			ok(ship.groups[g].visible and ship.groups[g].global_transform.is_equal_approx(ship.ground_rest[g]), "its debris lies on the pad")
+			ok(main._sparks.size() > 0, "sparks from the torn wiring of the wing: %d spots" % main._sparks.size())
+			main.ship.set_panel("cowl_1", true)
+			main.hover_button()
+			ok(main.ship.open_panels.is_empty(), "lift-off bolts the service panels back on")
+			step = 31
+			t = 0.0
+	elif step == 31:
+		t += d
+		if ["strain", "lift", "hover"].has(main.hover_state) and t > 4.2:
+			ok(ship.breaks["FR"] < 0.05, "engines on (%s): the pod's thrust holds the broken wing level (droop %.2f)" % [main.hover_state, ship.breaks["FR"]])
+			main.set_zone("wing_RR", 2)
+			if main.hover_state != "strain":
+				main.hover_button()
+			step = 32
+		elif t > 40.0:
+			ok(false, "wrecked-wing lift-off never got going (%s)" % main.hover_state)
+			step = 33
+	elif step == 32:
+		t += d
+		var g2 := "dmg_wing_RR_L2_ground"
+		if main.hover_state != "parked":
+			if ship.groups[g2].visible:
+				ok(false, "debris appeared while the ship was off the ground")
+				step = 33
+			var g := "dmg_wing_FR_L3_ground"
+			if not ship.groups[g].global_transform.is_equal_approx(ship.ground_rest[g]):
+				ok(false, "debris already on the pad moved with the ship")
+				step = 33
+		elif ship.settled and t > 0.0:
+			step = 33
+			t = 0.0
+	elif step == 33:
+		t += d
+		if t > 2.5:
+			var g2 := "dmg_wing_RR_L2_ground"
+			ok(ship.groups[g2].visible and ship.groups[g2].global_transform.is_equal_approx(ship.ground_rest[g2]), "hit in the air: the torn gear door only drops once landed, then lies on the pad")
+			ok(ship.breaks["FR"] > 0.99, "after landing the broken wing sags again")
 			main.set_preset({})
 			# 5. walk round the ship: past the gear legs, under the belly, round the nose
 			route = [Vector3(-31, 0, 8), Vector3(-29, 0, 14), Vector3(-10, 0, 14), Vector3(12, 0, 13), Vector3(32, 0, 6), Vector3(33, 0, -6),

@@ -41,6 +41,12 @@
      "dmg_pod_1_L3__tilt_pod_1"
     ]
    },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [],
+    "3": []
+   },
    "events": {
     "1": [
      "pod1_rich"
@@ -80,6 +86,12 @@
     "3": [
      "dmg_pod_2_L3__tilt_pod_2"
     ]
+   },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [],
+    "3": []
    },
    "events": {
     "1": [
@@ -121,6 +133,12 @@
      "dmg_pod_3_L3__tilt_pod_3"
     ]
    },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [],
+    "3": []
+   },
    "events": {
     "1": [
      "pod3_rich"
@@ -160,6 +178,12 @@
     "3": [
      "dmg_pod_4_L3__tilt_pod_4"
     ]
+   },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [],
+    "3": []
    },
    "events": {
     "1": [
@@ -211,6 +235,16 @@
     "3": [
      "dmg_wing_FL_L3__break_wing_FL",
      "dmg_wing_FL_L3"
+    ]
+   },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [
+     "dmg_wing_FL_L2_ground"
+    ],
+    "3": [
+     "dmg_wing_FL_L3_ground"
     ]
    },
    "events": {
@@ -266,6 +300,16 @@
      "dmg_wing_FR_L3"
     ]
    },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [
+     "dmg_wing_FR_L2_ground"
+    ],
+    "3": [
+     "dmg_wing_FR_L3_ground"
+    ]
+   },
    "events": {
     "1": [
      "wingFR_graze"
@@ -317,6 +361,16 @@
     "3": [
      "dmg_wing_RL_L3__break_wing_RL",
      "dmg_wing_RL_L3"
+    ]
+   },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [
+     "dmg_wing_RL_L2_ground"
+    ],
+    "3": [
+     "dmg_wing_RL_L3_ground"
     ]
    },
    "events": {
@@ -372,6 +426,16 @@
      "dmg_wing_RR_L3"
     ]
    },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [
+     "dmg_wing_RR_L2_ground"
+    ],
+    "3": [
+     "dmg_wing_RR_L3_ground"
+    ]
+   },
    "events": {
     "1": [
      "wingRR_graze"
@@ -412,6 +476,12 @@
     "3": [
      "dmg_side_bay_L_L3"
     ]
+   },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [],
+    "3": []
    },
    "events": {
     "1": [
@@ -455,6 +525,12 @@
      "dmg_side_bay_R_L3"
     ]
    },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [],
+    "3": []
+   },
    "events": {
     "1": [
      "bayR_graze"
@@ -497,6 +573,12 @@
      "dmg_roof_L3"
     ]
    },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [],
+    "3": []
+   },
    "events": {
     "1": [
      "roof_scorch"
@@ -536,6 +618,12 @@
     "3": [
      "dmg_cockpit_L3"
     ]
+   },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [],
+    "3": []
    },
    "events": {
     "1": [
@@ -595,6 +683,12 @@
      "dmg_hold_L3"
     ]
    },
+   "ground": {
+    "0": [],
+    "1": [],
+    "2": [],
+    "3": []
+   },
    "events": {
     "1": [
      "belly_scrape"
@@ -614,14 +708,16 @@
    "groups": [
     "open_bay_L"
    ],
-   "rule": "show instead of dmg_side_bay_L_L0; only while side_bay_L is at level 0"
+   "ground": [],
+   "rule": "show instead of dmg_side_bay_L_L0; only while side_bay_L is at level 0; ground = removed plates on the pad (landed only)"
   },
   "bay_R": {
    "zone": "side_bay_R",
    "groups": [
     "open_bay_R"
    ],
-   "rule": "show instead of dmg_side_bay_R_L0; only while side_bay_R is at level 0"
+   "ground": [],
+   "rule": "show instead of dmg_side_bay_R_L0; only while side_bay_R is at level 0; ground = removed plates on the pad (landed only)"
   },
   "wing_FL": {
    "zone": "wing_FL",
@@ -629,7 +725,10 @@
     "open_wing_FL__break_wing_FL",
     "open_wing_FL"
    ],
-   "rule": "show instead of dmg_wing_FL_L0; only while wing_FL is at level 0"
+   "ground": [
+    "open_wing_FL_ground"
+   ],
+   "rule": "show instead of dmg_wing_FL_L0; only while wing_FL is at level 0; ground = removed plates on the pad (landed only)"
   },
   "wing_FR": {
    "zone": "wing_FR",
@@ -637,7 +736,10 @@
     "open_wing_FR__break_wing_FR",
     "open_wing_FR"
    ],
-   "rule": "show instead of dmg_wing_FR_L0; only while wing_FR is at level 0"
+   "ground": [
+    "open_wing_FR_ground"
+   ],
+   "rule": "show instead of dmg_wing_FR_L0; only while wing_FR is at level 0; ground = removed plates on the pad (landed only)"
   },
   "wing_RL": {
    "zone": "wing_RL",
@@ -645,7 +747,10 @@
     "open_wing_RL__break_wing_RL",
     "open_wing_RL"
    ],
-   "rule": "show instead of dmg_wing_RL_L0; only while wing_RL is at level 0"
+   "ground": [
+    "open_wing_RL_ground"
+   ],
+   "rule": "show instead of dmg_wing_RL_L0; only while wing_RL is at level 0; ground = removed plates on the pad (landed only)"
   },
   "wing_RR": {
    "zone": "wing_RR",
@@ -653,35 +758,50 @@
     "open_wing_RR__break_wing_RR",
     "open_wing_RR"
    ],
-   "rule": "show instead of dmg_wing_RR_L0; only while wing_RR is at level 0"
+   "ground": [
+    "open_wing_RR_ground"
+   ],
+   "rule": "show instead of dmg_wing_RR_L0; only while wing_RR is at level 0; ground = removed plates on the pad (landed only)"
   },
   "cowl_1": {
    "zone": "pod_1",
    "groups": [
     "open_cowl_1__tilt_pod_1"
    ],
-   "rule": "show instead of dmg_pod_1_L0; only while pod_1 is at level 0"
+   "ground": [
+    "open_cowl_1_ground"
+   ],
+   "rule": "show instead of dmg_pod_1_L0; only while pod_1 is at level 0; ground = removed plates on the pad (landed only)"
   },
   "cowl_2": {
    "zone": "pod_2",
    "groups": [
     "open_cowl_2__tilt_pod_2"
    ],
-   "rule": "show instead of dmg_pod_2_L0; only while pod_2 is at level 0"
+   "ground": [
+    "open_cowl_2_ground"
+   ],
+   "rule": "show instead of dmg_pod_2_L0; only while pod_2 is at level 0; ground = removed plates on the pad (landed only)"
   },
   "cowl_3": {
    "zone": "pod_3",
    "groups": [
     "open_cowl_3__tilt_pod_3"
    ],
-   "rule": "show instead of dmg_pod_3_L0; only while pod_3 is at level 0"
+   "ground": [
+    "open_cowl_3_ground"
+   ],
+   "rule": "show instead of dmg_pod_3_L0; only while pod_3 is at level 0; ground = removed plates on the pad (landed only)"
   },
   "cowl_4": {
    "zone": "pod_4",
    "groups": [
     "open_cowl_4__tilt_pod_4"
    ],
-   "rule": "show instead of dmg_pod_4_L0; only while pod_4 is at level 0"
+   "ground": [
+    "open_cowl_4_ground"
+   ],
+   "rule": "show instead of dmg_pod_4_L0; only while pod_4 is at level 0; ground = removed plates on the pad (landed only)"
   }
  },
  "pivots": {
@@ -2961,5 +3081,5 @@
   },
   "_clashes": {}
  },
- "triangles": 115168
+ "triangles": 115792
 }

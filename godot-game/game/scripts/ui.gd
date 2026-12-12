@@ -353,14 +353,14 @@ func _tab_effects() -> void:
 
 
 func _tab_panels() -> void:
-	_head("Maintenance panels (only on a clean zone)")
+	_head("Service panels (landed, clean zone): armour comes off and lies on the pad")
 	for p in PANEL_NAMES:
 		var allowed := ship.panel_allowed(p)
 		var is_open := ship.open_panels.has(p)
 		var b := _button("%s: %s" % [PANEL_NAMES[p].to_upper(), "OPEN" if is_open else "SHUT"], false, is_open)
 		b.disabled = not allowed
 		if not allowed:
-			b.text = PANEL_NAMES[p].to_upper() + ": DAMAGED"
+			b.text = PANEL_NAMES[p].to_upper() + ": " + ship.panel_block(p).to_upper()
 		b.pressed.connect(func(): ship.set_panel(p, not is_open))
 		_row([b])
 	var all := _button("OPEN ALL")
