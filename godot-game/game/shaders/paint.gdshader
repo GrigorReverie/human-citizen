@@ -19,6 +19,9 @@ uniform float fade = 0.0;
 uniform float swap = 0.0;
 uniform float grain = 0.035;
 uniform mat4 rest_from_world = mat4(1.0);
+global uniform vec4 indoor_min;     // xyz world box of the shown ship interior, w = 1 while the cutaway is up
+global uniform vec4 indoor_max;
+uniform float ramp_open = 0.0;     // 1 = the stern ramp is down: cut the closed ramp out of the hull (greybox, until the glb has a real ramp)
 // zone decals: a = centre.xyz + kind, b = dir.xyz + length, c = radius/width, alpha, half.y, half.z
 uniform vec4 dec_a[8];
 uniform vec4 dec_b[8];
@@ -104,6 +107,13 @@ vec3 apply_decals(vec3 col, vec3 p, inout float met) {
 }
 
 void fragment() {
+	if (ramp_open > 0.5) {
+		// the closed leaf + toe lie in the 43 degree stern underside behind x = -22 (a2.py SLOPE_*), 8.4 m wide
+		float slope_y = 4.3 + (-22.0 - rp.x) * 0.972;
+		if (rp.x < -21.95 && rp.x > -27.3 && abs(rp.z) < 4.3 && rp.y > slope_y - 0.7 && rp.y < slope_y + 1.0) {
+			discard;
+		}
+	}
 	vec3 n = normalize(wn);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
 	if (dot(n, v) < 0.0) {
@@ -146,6 +156,11 @@ void fragment() {
 	col = mix(col, col * vec3(0.96, 0.98, 1.03), met);
 	float vis = sun_visibility(wp, n, FRAGCOORD.xy);
 	vec3 lit = paint_light(col, n, vis);
+	if (indoor_min.w > 0.5 && all(greaterThan(wp, indoor_min.xyz)) && all(lessThan(wp, indoor_max.xyz))) {
+		// inside the cutaway: the picture's own lamp light, not the sun
+		float k = 0.66 + 0.26 * (n.y * 0.5 + 0.5) + 0.16 * max(dot(n, normalize(vec3(-0.5, 0.3, 0.8))), 0.0);
+		lit = col * vec3(1.0, 0.96, 0.9) * k;
+	}
 	float sheen = met * pow(clamp(dot(reflect(-v, n), sun_dir), 0.0, 1.0), 12.0) * vis;
 	lit += sun_color.rgb * sheen * 0.35;
 	lit += emission_color.rgb * emission;

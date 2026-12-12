@@ -7,6 +7,50 @@ The live HTML game is untouched; the older `godot-starter/` (placeholder Brask y
 **Play:** open `web/index.html` from a web server, or the GitHub Pages link once merged:
 https://grigorreverie.github.io/human-citizen/godot-game/web/
 
+## The playable slice (walk, board, fly, stand up, land, crew)
+
+One loop on the Halden Flats pad, greybox where the art is missing:
+
+1. **Walk** the captain (drag on the left of the screen, WASD on a computer; pinch or wheel to zoom). He is the
+   8-direction painted sprite set (idle, walk, run), lit by the game's sun and shadowed like everything else.
+2. **Board** up the stern ramp. Past the sill the hull gives way to the cutaway interior (the interior thread's
+   whole-ship picture, laid on the decks so people stand on it). Stairs lead from the hold to the upper corridor.
+3. **SIT** in the captain's chair on the flight deck. **TAKE OFF**: ramp up, off her knees, pods down, lift.
+4. **Fly** with the stick: push toward a spot on the screen and the nose turns there (35 deg/s, 32 picture steps);
+   she only gains speed once the nose points that way, and sideways drift bleeds off. UP / DOWN hold buttons.
+   The camera never turns.
+5. **STAND UP** in flight: the outside goes dark first, then the ship steps round to the interior heading, then the
+   interior shows. Ines holds the course; the small FLYING dial shows the real heading. **SIT** reverses it.
+6. **LAND**: below 30 m she lines up on the one landing heading (090) at 10 deg/s, the stick only slides her,
+   she holds at 2 m until lined up, then sets down, kneels and drops the ramp.
+7. **People.** Seven crew work their stations aboard, eight pad people work and take breaks round the ship.
+   Tap one (or the TALK button when close): a card with Talk, Report, With me, Hold here, Back to post for crew;
+   Greet, Small talk, Ask around, Lend a hand, Brush off for pad people, who remember what you did and tell each other.
+   "With me" puts a face in the squad bar: they follow in single file on the captain's own path, down the ramp too.
+   Tap a face, then a spot, to send them there. Take-off is refused while crew are still on the pad; they are called aboard.
+
+Phone layout (tests/ui_test.gd checks 8 states at 4 phone sizes for overlaps: run tests/ui_test_all.sh):
+top left = one read-out line while flying, then one hint or message line, then what people say; top right = TEST and
+the FLYING dial; left thumb = the stick wherever the thumb lands; right thumb = one round context button (amber) with
+up to two small round buttons beside it and the UP / DOWN rocker above it while flying; squad faces in a column on
+the left edge (upright) or a row bottom centre (sideways); the talk card is a bottom sheet and the thumb buttons step
+aside while it is up. On a phone one interface unit is one screen point.
+
+Keys on a computer: E sit / stand, T talk, F take off, L land, Space / C up / down, Esc closes a card.
+
+Slice link options: `?start=hold|deck|seat|air` (`&alt=60&hdg=200&x=-120&z=90`), `&stand=1`, `&squad=rook,kaia`,
+`&card=odile`, `&dbg=walk` (walk areas on the decks).
+
+Slice files: `scripts/flight.gd` (flight, landing heading, stand-up sequence), `scripts/interior.gd` (decks, walk
+areas, cutaway, ramp), `scripts/captain.gd` (sprite captain: pad, ship, seat), `scripts/people.gd` + `person.gd` +
+`body.gd` + `nav.gd` (crew, pad people, paths), `scripts/hud.gd` (action buttons, flight chips, talk card, squad bar),
+`tests/slice_test.gd` (headless playthrough of the whole loop).
+
+Greybox gaps, on purpose: crew and pad people are placeholder bodies (8-direction painted sprites come later);
+the glb has no separate ramp or gear, so the ramp is a plain plate, the shut ramp is cut out by the paint shader and
+the gear stays down in flight; the interior picture still has painted people baked in; the lower deck is not walkable;
+the old hover test in TEST > ENGINES now points to the chair.
+
 Walk: drag on the left of the screen (WASD on a computer). Zoom: pinch or the mouse wheel.
 Everything else is behind the **TEST** button (top right). A tap outside the panel closes it.
 
@@ -38,7 +82,7 @@ game/
   shaders/light_common.gdshaderinc   painted light + the ray-march through the height buffer + capsule shadows
   shaders/paint.gdshader    ship and props: real material colours, livery wear, zone decals
   shaders/outline.gdshader  the thin lines (depth based, orthographic)
-  tests/pip_test.gd         headless playtest (run: godot --headless -s res://tests/pip_test.gd)
+  tests/pip_test.gd         headless playtest (run: godot --headless -s res://tests/pip_test.gd; it parks the ship standing, ramp shut)
   tests/shots.gd            stills (xvfb-run godot --rendering-driver opengl3 -s res://tests/shots.gd -- out=a.png dmg=story3)
 web/             the browser build
 ```
@@ -131,3 +175,56 @@ Ground types and their numbers live in one table, `fx_surfaces.gd`; a new biome 
 - `lab/` the effects range scene (`fx_lab.tscn`), self-contained walker and panel.
 - `tests/fx_test.gd` headless playtest, 35 checks: `godot --headless --fixed-fps 60 --path game -s res://fx/tests/fx_test.gd`
 - `tests/fx_shots.gd` stills; `tools/export_range.sh` rebuilds `web/fx.pck` without touching `web/index.pck`.
+## Halden Flats: the place, weather and cover (`game/halden.tscn`)
+
+**Play:** `web/halden.html` (same engine files as `web/index.html`, its own `halden.pck`).
+Walk as before. **Stance** button bottom right (or C): stand, kneel, crawl. The bar under it fills as the captain gets
+harder to see. **TEST** has two new tabs: WEATHER (clear, breeze, gale, rain, thunderstorm, sandstorm, dust devils,
+ground fog, live weather, wind direction) and COVER (stance, how seen you are and why, what the two watchers think).
+
+Link options (desktop and tests): `wx=storm`, `wxlive=1`, `windfrom=deg`, `stance=0..2`, `at=x,z`, `zoom=`.
+
+```
+game/
+  places/halden/halden.gd     HaldenFlats: terrain (height_at), dry wash, cliff band, thickets, plant communities,
+                              rock family, pad furniture, greybox outpost. Seeded; pad centre at the origin, flat at 0.
+  places/halden/kit/          halden_kit.res (84 kit meshes) + halden_kit.json, built from the Blender biome kit:
+                              blender/export_halden_kit.py -> tools/import_kit.gd
+  world/foliage.gd            kit instances per 64 m chunk (MultiMesh), bush records, movers, rustle
+  world/weather.gd            one weather state -> shader globals, light colours, lightning, dust devils, sandstorm wall
+  world/cover.gd              how seen someone is: stance, bush height and density, in or behind, weather, rustle
+  world/watcher.gd            a person who can notice the captain (cone sight + hearing), no markers
+  scripts/halden_main.gd      the demo scene: main.gd with the ground and props swapped for the place
+  shaders/terrain.gdshader    desert ground + the pad, wet look, puddles, rain rings, blowing sand
+  shaders/kit_plant.gdshader  plants: wind sway, leaf flutter, parting around movers, see-through window on the captain
+  shaders/kit.gdshader        rocks, cliffs, clutter
+  shaders/weather_post.gdshader  cloud shadows, fog, dust, sandstorm wall, rain streaks, flash (one pass after the lines)
+  tests/halden_test.gd        headless playtest, 26 checks (godot --headless --fixed-fps 60 -s res://tests/halden_test.gd)
+  tests/halden_shots.gd       stills
+```
+
+To plug the place into another scene: add `HaldenFlats` (set `main`), call `build_ground()` and `build_props()`,
+add `Weather` (set `main`, `foliage`, `height_at`, then `attach(camera)`), call `foliage.add_mover(node)` for anyone
+who should part the bushes, and read `Cover.evaluate(pos, stance, speed, observer_pos)`.
+
+Known limits: plant shadows do not sway (the height buffer is redrawn only when the view moves 8 m); buildings are
+greybox; the captain's kneel and crawl are placeholder poses; no sound for wind, rain or thunder yet.
+
+## The captain (remodel, round 7)
+
+`game/people/captain/captain_sprite.gd` (`CaptainSprite`) is the one node every scene uses to show the captain:
+
+```gdscript
+var cs := CaptainSprite.new()
+body.add_child(cs)                 # it follows the body's position (feet)
+cs.camera = rig.camera
+# each frame
+cs.facing = Vector2(dir.x, dir.z)  # ground direction he looks
+cs.sink = 0.3                      # metres of leg hidden (deep snow, mud, water)
+cs.drive(delta, speed, stance)     # stance 0 stand, 1 kneel / crouch-walk
+# cs.play_once("jump") / "press"; cs.foot_side is +1 / -1 on the frame a heel lands
+```
+
+Moves: idle, walk, run, jump, press, kneelin, kneel, crouch (8 directions, colour + normal/height atlases, 80 px per metre). Walk and run loops advance by distance (1.552 m and 2.364 m per loop), so the feet never slide. No crawl or deep-snow sprites yet: the effects range keeps its greybox figure for the crawl and hides the legs by `sink`. Torch-in-hand atlases exist (Captain playground) but are not in the Godot project yet.
+
+Source: `/mnt/project-files/human-citizen/captain-bodies/r7/` (Blender scripts, `man_r7.blend`, `spr.py`, `sprpack.py`).

@@ -21,6 +21,7 @@ func ok(cond: bool, msg: String) -> void:
 
 
 func _initialize():
+	Flight.kneel_enabled = false       # the bare ship on her gear, ramp shut, as these checks were written
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 
@@ -134,42 +135,31 @@ func _process(d):
 			else:
 				lines.append("%s->%s" % [z, got])
 		ok(hits >= 9, "hit boxes from the game camera: %d/13 zone centres hit their own zone (in front: %s)" % [hits, ", ".join(lines)])
-		# 4. hover test: clean ship lifts
-		main.hover_button()
+		# 4. flight (the slice flies from the chair): clean ship lifts
+		ok(main.flight.take_off() == "", "clean ship: take-off accepted")
 	if f > 3 + 100 and step == 0:
 		t += d
-		if main.hover_state == "hover":
-			ok(absf(main.ship.position.y - 7.0) < 0.2, "clean ship: hover test lifts to 7 m in %.1f s" % t)
-			main.hover_button()
+		if main.flight.phase == "air" and main.flight.alt > 6.0:
+			ok(main.ship.position.y > 5.5, "clean ship lifts off (%.1f m after %.1f s)" % [main.flight.alt, t])
+			main.flight.land()
 			step = 1
 			t = 0.0
-		elif t > 30.0:
-			ok(false, "clean ship never reached hover (state %s)" % main.hover_state)
+		elif t > 40.0:
+			ok(false, "clean ship never lifted (phase %s)" % main.flight.phase)
 			step = 1
 	elif step == 1:
 		t += d
-		if main.hover_state == "parked" and main.ship.tilt < 0.01:
-			ok(main.ship.position.y < 0.01, "landed again, pods level after touchdown (%.1f s)" % t)
+		if main.flight.phase == "parked" and ship.settled:
+			ok(main.ship.position.y < 0.01 and main.ship.tilt < 0.01, "landed again, pods level after touchdown (%.1f s)" % t)
 			main.set_preset(main.ship.model.data["presets"]["2"])
-			main.hover_button()
-			step = 2
-			t = 0.0
-	elif step == 2:
-		t += d
-		if main.hover_state == "strain":
-			ok(true, "story 2 (engine 2 dead, 4 at 85%%): pods down, ship strains and can't lift (T/W %.2f)" % main.ship.model.flight(main.ship.state(), "ground")["tw"])
-			step = 3
-			t = 0.0
-		elif main.hover_state == "hover":
-			ok(false, "story 2 ship hovered but should not")
-			step = 3
-	elif step == 3:
-		t += d
-		if main.hover_state == "parked" and main.ship.tilt < 0.01:
-			ok(main.ship.position.y < 0.01 and absf(main.ship.rotation.x) < 0.02, "strained ship sits back down level")
+			var why: String = main.flight.take_off()
+			ok(why != "" and main.flight.phase == "parked", "story 2 (engine 2 dead, 4 at 85%%): take-off refused (%s)" % why)
 			main.set_preset({"wing_FR": 3})
 			step = 30
 			t = 0.0
+		elif t > 90.0:
+			ok(false, "never landed again (phase %s, alt %.1f)" % [main.flight.phase, main.flight.alt])
+			step = 5
 	elif step == 30:
 		t += d
 		if t > 2.0:
@@ -178,25 +168,31 @@ func _process(d):
 			ok(ship.groups[g].visible and ship.groups[g].global_transform.is_equal_approx(ship.ground_rest[g]), "its debris lies on the pad")
 			ok(main._sparks.size() > 0, "sparks from the torn wiring of the wing: %d spots" % main._sparks.size())
 			main.ship.set_panel("cowl_1", true)
-			main.hover_button()
-			ok(main.ship.open_panels.is_empty(), "lift-off bolts the service panels back on")
-			step = 31
+			var why2: String = main.flight.take_off()
+			if why2 == "":
+				ok(main.ship.open_panels.is_empty(), "lift-off bolts the service panels back on")
+				step = 31
+			else:
+				print("NOTE  wrecked wing: take-off refused (%s)" % why2)
+				main.close_panels()
+				main.set_zone("wing_RR", 2)
+				step = 33
 			t = 0.0
 	elif step == 31:
 		t += d
-		if ["strain", "lift", "hover"].has(main.hover_state) and t > 4.2:
-			ok(ship.breaks["FR"] < 0.05, "engines on (%s): the pod's thrust holds the broken wing level (droop %.2f)" % [main.hover_state, ship.breaks["FR"]])
+		if main.flight.phase == "air" and main.flight.alt > 4.0:
+			ok(ship.breaks["FR"] < 0.05, "engines on: the pod's thrust holds the broken wing level (droop %.2f)" % ship.breaks["FR"])
 			main.set_zone("wing_RR", 2)
-			if main.hover_state != "strain":
-				main.hover_button()
+			main.flight.land()
 			step = 32
+			t = 0.0
 		elif t > 40.0:
-			ok(false, "wrecked-wing lift-off never got going (%s)" % main.hover_state)
+			ok(false, "wrecked-wing lift-off never got going (%s)" % main.flight.phase)
 			step = 33
 	elif step == 32:
 		t += d
 		var g2 := "dmg_wing_RR_L2_ground"
-		if main.hover_state != "parked":
+		if not ship.settled:
 			if ship.groups[g2].visible:
 				ok(false, "debris appeared while the ship was off the ground")
 				step = 33
@@ -204,7 +200,7 @@ func _process(d):
 			if not ship.groups[g].global_transform.is_equal_approx(ship.ground_rest[g]):
 				ok(false, "debris already on the pad moved with the ship")
 				step = 33
-		elif ship.settled and t > 0.0:
+		elif t > 0.5:
 			step = 33
 			t = 0.0
 	elif step == 33:

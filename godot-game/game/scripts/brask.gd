@@ -64,6 +64,8 @@ var ground_drop := {}           # ground group -> -1 not on the ground yet, else
 var _ground_want := {}          # ground groups the current state shows
 var _frames := 0
 var _dirty_vis := true
+var solid_below := 2.3           # parts reaching below this height get collision (the slice kneels 2.6 m: 4.9)
+var exterior := true            # false while the cutaway interior is shown (the hull keeps casting its shadow)
 
 
 func _ready() -> void:
@@ -163,7 +165,7 @@ func _dress(mi: MeshInstance3D) -> void:
 		mi.add_child(h)
 	# collision for whatever reaches down to captain height (gear, legs, belly, ramp)
 	var aabb := mi.global_transform * mi.get_aabb()
-	if aabb.position.y < 2.3 and not is_glass:
+	if aabb.position.y < solid_below and not is_glass:
 		var body := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		cs.shape = mi.mesh.create_trimesh_shape()
@@ -472,6 +474,22 @@ func _update_frames() -> void:
 		var m4 := Projection(x)
 		for m in mats_by_frame[f]:
 			m.set_shader_parameter("rest_from_world", m4)
+
+
+## The cutaway interior hides the hull: the meshes leave the camera's layer, their height-buffer copies stay.
+func set_exterior(v: bool) -> void:
+	if v == exterior:
+		return
+	exterior = v
+	for mi in mesh_instances:
+		mi.layers = 1 if v else 0
+
+
+## Greybox until the glb has a real ramp: cut the closed stern ramp out of the hull paint.
+func set_ramp_clip(open: bool) -> void:
+	for m in mats_by_frame.get("ship", []):
+		if m.shader == PAINT:
+			m.set_shader_parameter("ramp_open", 1.0 if open else 0.0)
 
 
 func set_glow(fire: Dictionary, blue := 0.0) -> void:
