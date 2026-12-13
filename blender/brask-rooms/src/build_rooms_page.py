@@ -4,8 +4,11 @@ import sys, os, json, math
 from PIL import Image
 src, dst = sys.argv[1], sys.argv[2]
 os.makedirs(dst + '/img', exist_ok=True)
-ORDER = ['corrU', 'galley', 'med', 'crew', 'cap', 'lobby', 'survey', 'wash', 'trunkU', 'arms', 'alcove', 'fd']
-TYPE = dict(p='Pressure door', d='Cabin door', h='Escape hatch', c='Crawl hatch', b='Outer bay door')
+ORDER = ['corrU', 'galley', 'med', 'crew', 'cap', 'lobby', 'survey', 'wash', 'trunkU', 'arms', 'alcove', 'fd', 'gal',
+         'hold', 'corrM', 'power', 'shop', 'grow', 'life', 'store', 'trunkM', 'prep', 'av', 'fuelP', 'fuelS', 'nose',
+         'dflat', 'dcrawl', 'lock', 'holdU']
+DECKS = [('up', 'deckU', 'Upper deck'), ('main', 'deckM', 'Main deck'), ('roof', 'deckR', 'Roof level')]
+TYPE = dict(p='Pressure door', d='Cabin door', h='Escape hatch', c='Crawl hatch', b='Outer bay door', w='Wide hoist hatch', r='Cargo ramp')
 NOTE = dict(galley='Muster point. Galley units and fold-down mess on the hull, two tables for eight, stores and the crew board on the aft wall.',
             med='Treatment bed under the porthole, med stores, first aid and sink on the aft wall. Escape hatches fore and aft.',
             crew='Three two-bunk cabins with portholes and sliding doors, each with its own lockers, around a commons table.',
@@ -16,9 +19,28 @@ NOTE = dict(galley='Muster point. Galley units and fold-down mess on the hull, t
             arms='Weapon rack, suit rack, gear lockers and the charging bench.',
             alcove='Open to the corridor: personal lockers, emergency locker, fire point.',
             trunkU='Mid-ship ladder through every level.',
+            fd='Rebuilt from the kit: wraparound glass on the hull, dash, two pilot seats, the captain\'s chair behind them, systems desk, lockers, the floor hatch down to avionics.',
+            gal='Inside the starboard blister: cooler 1, water tanks, fire bottles. The outer bay door drops out so a cooler can be swapped from outside.',
+            hold='Double height: catwalks on both sides at upper-deck level, ship stairs to the forward gallery, gantry hoist, tie-down rails, crates and a cargo net. The stern ramp drops to the ground; the wide hatch forward lets the power plant out on the hoist.',
+            corrM='Same line as the upper corridor. Doors into power, workshop, grow room and life support; pressure doors split it; service panels along the wall.',
+            power='Power plant on its skid, batteries, switchboard and the engineer console. The wide hatch aft is the plant\'s way out to the hold.',
+            shop='Fabricator in the middle, material hoppers and the recycler on the hull, console, workbench and tool wall, the hover sled parked by the door.',
+            grow='Grow racks on the hull, island bed under its lamp, seedling shelf, nutrient tanks and the potting bench.',
+            life='Three CO2 scrubbers, the water recycler, oxygen tanks, air handler and the scrubber cartridge wall.',
+            store='General stores along the corridor: material bins, parts racks, a shelf, crates, ore totes, scrap, bars and fuel cells.',
+            trunkM='Main deck stop of the mid-ship ladder.',
+            prep='Bottom stop of the lift. Six suit bays, bench, gear rack, helmet hooks, boot wash, rescue suit. Dust stops here.',
+            av='Computer racks, flight computer, emergency batteries and the sensor desk, under the flight deck.',
+            fuelP='Crawl-height blister: two fuel tanks, reached by the crawl hatch from the hold.',
+            fuelS='Crawl-height blister: fuel tank and the quantum drive in its swap frame.',
+            nose='Crawl only: nose sensors and their pumps, swapped through the chin panels.',
+            dflat='Over the hold: shield generators A and B, cooler 2, coolant header and pump. Ladder down to the stern bridge, crawl hatch forward.',
+            dcrawl='1.5 m crawlway along the spine with pipe runs and antenna gear, from the machinery flat to the roof airlock.',
+            lock='Top stop of the lift under the docking collar: suit bay, emergency locker, fire point.',
+            holdU='The hold\'s upper level: catwalks down both sides, the stern bridge and the forward gallery, all grating with railings. The ship stairs come up through the gap by the gallery.',
             corrU='1.2 m wide on the near side so the captain is never hidden. Pressure doors split it into sections. Service panels all along.')
 rooms = []
-for rid in ORDER + sorted(set(os.listdir(src)) - set(ORDER) - {'deckU'}):
+for rid in ORDER + sorted(set(os.listdir(src)) - set(ORDER) - {'deckU', 'deckM', 'deckR', '_r2', '_r3', '_q'}):
     d = os.path.join(src, rid)
     if not os.path.isfile(d + '/info.json'): continue
     info = json.load(open(d + '/info.json'))
@@ -35,16 +57,21 @@ for rid in ORDER + sorted(set(os.listdir(src)) - set(ORDER) - {'deckU'}):
             else: fr.append(0)
         doors.append(dict(id=di['id'], type=di['type'], name=TYPE.get(di['type'], 'Door'), crop=di['crop'], fr=fr, cut=di['cut']))
     x0, x1, y0, y1 = info['box']
-    rooms.append(dict(id=rid, title=info.get('title', rid), w=info['w'], h=info['h'], o=info['origin_px'], doors=doors,
-                      box=info['box'], note=NOTE.get(rid, ''), depth=-.579 * (x0 + x1) / 2 + .579 * (y0 + y1) / 2))
+    rooms.append(dict(id=rid, title=info.get('title', rid), w=info['w'], h=info['h'], o=info['origin_px'], ppm=info['ppm'], doors=doors,
+                      box=info['box'], note=NOTE.get(rid, ''), deck=info.get('deck', 'up'), depth=-.579 * (x0 + x1) / 2 + .579 * (y0 + y1) / 2))
     print('room', rid, info['w'], info['h'], len(doors))
-deck = None
-dd = os.path.join(src, 'deckU')
-if os.path.isfile(dd + '/deckU_painted.png'):
-    di = json.load(open(dd + '/info.json'))
-    Image.open(dd + '/deckU_painted.png').convert('RGBA').save(dst + '/img/deckU.webp', quality=84, method=5)
-    deck = dict(w=di['w'], h=di['h'], rooms=di['rooms'])
-data = json.dumps(dict(rooms=rooms, deck=deck))
+decks = []
+for (dk, name, label) in DECKS:
+    dd = os.path.join(src, name)
+    if os.path.isfile(dd + '/%s_painted.png' % name):
+        di = json.load(open(dd + '/info.json'))
+        Image.open(dd + '/%s_painted.png' % name).convert('RGBA').save(dst + '/img/%s.webp' % name, quality=84, method=5)
+        decks.append(dict(id=dk, name=name, label=label, w=di['w'], h=di['h'], o=di['origin_px'], ppm=di['ppm'], R=di['R'], rooms=di['rooms']))
+    else:
+        decks.append(dict(id=dk, name=name, label=label, w=0, h=0, rooms=[]))
+data = json.dumps(dict(rooms=rooms, decks=decks))
 html = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rooms_page.html')).read().replace('__DATA__', data)
+dec = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'decisions.html')
+html = html.replace('__DEC__', open(dec).read() if os.path.exists(dec) else '')
 open(dst + '/index.html', 'w').write(html)
 print('page', len(rooms), 'rooms')

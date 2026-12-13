@@ -143,9 +143,107 @@ def leaf_bay(m, t, ang=92.):
     objs = _new(before)
     bpy.context.view_layer.update()
     piv = Vector((0, .14, 0))
-    R = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(ang * t), 4, 'X') @ Matrix.Translation(-piv)
+    R = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(-ang * t), 4, 'X') @ Matrix.Translation(-piv)   # outward (+y)
     for o in objs: o.matrix_world = R @ o.matrix_world
     return objs
 
 LEAF['b'] = leaf_bay; FRAME['b'] = O_bay_frame; SLIDE['b'] = False
 WIDTH = dict(p=1.5, d=1.5, h=1.5, c=1.5, b=3.0)
+
+# ------------------------------------------------------------ wide pressure hatch (2 frames, 2.6 m clear): two leaves part
+# to each side. Used where a component has to come out on the hoist (power room <-> hold).
+WIDE = dict(OW=2.6, OH=2.15)
+def O_wide_frame(m):
+    OW, OH = WIDE['OW'], WIDE['OH']
+    for s in (-1, 1):
+        x = s * (OW / 2 + .1)
+        box(.2, .34, 2.4, (x, .1, 1.2), m['frame'], bevel=.01)
+        for k in range(5):
+            o = box(.2, .006, .08, (x, -.071, .35 + k * .36), m['orange'] if k % 2 == 0 else m['frame_dk'], bevel=0)
+            o.rotation_euler = (0, math.radians(35 * s), 0)
+    box(OW + .4, .34, 2.4 - OH, (0, .1, OH + (2.4 - OH) / 2), m['frame_dk'], bevel=.01)
+    box(OW, .4, .03, (0, .1, .015), m['steel'], bevel=.003)
+    box(.3, .006, .1, (OW / 2 - .3, -.073, 2.28), m['cream'], bevel=0)
+    return dict(family='opening', insert='wide_hatch', clear=[OW, OH], state='frame', frames=2)
+
+def leaf_wide(m, t, dirn=1):
+    OW, OH = WIDE['OW'], WIDE['OH']; hw = OW / 2
+    before = set(bpy.data.objects.keys())
+    for s in (-1, 1):
+        cx = s * hw / 2
+        box(hw + .01, .07, OH, (cx, .1, OH / 2), m['bluegrey'], bevel=.008)
+        for k in range(4): box(hw - .16, .012, .04, (cx, .062, .35 + k * .5), m['frame_dk'], bevel=.003)
+        box(.05, .035, .5, (s * .1, .05, 1.1), m['orange'], bevel=.006)                       # pull at the meeting edge
+    box(.4, .006, .12, (-hw / 2, .062, 1.6), m['cream'], bevel=0)
+    objs = _new(before)
+    for o in objs:
+        s = 1 if o.location.x > 0 or (o.location.x == 0 and False) else -1
+        o.location.x += s * t * (hw + .05)
+    return objs
+
+# ------------------------------------------------------------ cargo ramp (stern): 6.4 m wide, 2.6 m tall frame; the ramp
+# plate is hinged at the sill and drops outward to the ground
+RAMP = dict(OW=6.4, OH=2.6)
+def O_ramp_frame(m):
+    OW, OH = RAMP['OW'], RAMP['OH']
+    for s in (-1, 1):
+        x = s * (OW / 2 + .125)
+        box(.25, .4, 3.0, (x, .12, 1.5), m['frame'], bevel=.012)
+        for k in range(7):
+            o = box(.25, .006, .09, (x, -.081, .3 + k * .36), m['orange'] if k % 2 == 0 else m['frame_dk'], bevel=0)
+            o.rotation_euler = (0, math.radians(35 * s), 0)
+        cyl(.07, .5, (s * (OW / 2 - .3), .2, .12), m['steel'], (0, 90, 0), 16, .004)           # hinge barrels
+    box(OW + .5, .4, 3.0 - OH, (0, .12, OH + (3.0 - OH) / 2), m['frame_dk'], bevel=.012)
+    box(OW, .45, .04, (0, .12, .02), m['steel'], bevel=.003)
+    for s in (-1, 1): box(.5, .006, .14, (s * 2.2, -.081, 2.8), m['cream'], bevel=0)
+    return dict(family='opening', insert='ramp', clear=[OW, OH], state='frame', frames=4)
+
+def leaf_ramp(m, t, ang=104.):
+    OW, OH = RAMP['OW'], RAMP['OH']
+    before = set(bpy.data.objects.keys())
+    box(OW - .04, .12, OH - .02, (0, .16, OH / 2), m['bluegrey'], bevel=.01)
+    for k in range(7): box(OW - .3, .02, .05, (0, .09, .25 + k * .34), m['frame_dk'], bevel=.003)   # traction ribs
+    for s in (-1, 1): box(.12, .03, OH - .3, (s * (OW / 2 - .2), .09, OH / 2), m['orange'], bevel=.006)
+    box(.8, .006, .18, (0, .088, OH - .35), m['cream'], bevel=0)
+    objs = _new(before)
+    bpy.context.view_layer.update()
+    piv = Vector((0, .2, .12))
+    R = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(-ang * t), 4, 'X') @ Matrix.Translation(-piv)   # outward (+y)
+    for o in objs: o.matrix_world = R @ o.matrix_world
+    return objs
+
+LEAF['w'] = leaf_wide; FRAME['w'] = O_wide_frame; SLIDE['w'] = False; WIDTH['w'] = 3.0
+LEAF['r'] = leaf_ramp; FRAME['r'] = O_ramp_frame; SLIDE['r'] = False; WIDTH['r'] = 6.9
+
+# ------------------------------------------------------------ flight deck glazing: hull lining module whose work band is
+# glass (wraparound windows), deep sill, centre mullion. Same frame/lean as H_plain.
+from parts7 import hull_shell, hull_rib, hull_head, hull_bolts, yl, ylean_deg, strip_yz, zs, SKIN
+def H_window(m):
+    z0, z1 = .95, 2.12
+    c = box(W - .22, 2.0, z1 - z0, (0, .3, (z0 + z1) / 2), None, bevel=0)
+    hull_shell(m, [c]); hull_rib(m); hull_head(m, lamp=True)
+    Z = zs(z0, z1, 10)
+    strip_yz([(yl(z) + .16, z) for z in Z], [(yl(z) + .175, z) for z in Z], m['glass'], -HW + .11, HW - .11, 0)
+    for x in (-HW + .1, 0., HW - .1):
+        strip_yz([(yl(z) - .02, z) for z in Z], [(yl(z) + .2, z) for z in Z], m['frame'], x - .035, x + .035, .003)
+    box(W - .2, .26, .05, (0, .07, z0 - .02), m['frame_dk'], bevel=.006)                 # deep sill
+    t = box(W - .2, .2, .04, (0, yl(z1) + .08, z1 + .01), m['frame_dk'], bevel=.004); t.rotation_euler = (math.radians(-ylean_deg(z1)), 0, 0)
+    box(.2, .006, .05, (-.45, -.06, z0 - .1), m['cream'], bevel=0)
+    return dict(family='hull', insert='window')
+P.MODULES['H_window'] = H_window
+
+# ------------------------------------------------------------ flight deck dash: chamfered console, 4 screens, throttle
+# quadrants, glare shield. Free item, front faces -x (the pilots sit at lower x).
+def dash(m, L=4.2):
+    box(.55, L, .72, (.275, 0, .36), m['frame'], bevel=.01)
+    top = box(.62, L, .08, (.27, 0, .86), m['frame_dk'], bevel=.008); top.rotation_euler = (0, math.radians(-28), 0)
+    box(.25, L, .2, (.45, 0, .98), m['frame'], bevel=.008)
+    for k, yy in enumerate((-1.45, -.5, .5, 1.45)):
+        s = box(.36, .7, .012, (.25, yy, .915), m['scr_g'] if k % 3 == 0 else m['glass'], bevel=0); s.rotation_euler = (0, math.radians(-28), 0)
+    box(.3, L - .2, .04, (.5, 0, 1.1), m['frame_dk'], bevel=.008)                         # glare shield
+    for yy in (-.85, .85):
+        box(.3, .18, .08, (-.1, yy, .72), m['frame_dk'], bevel=.008)
+        box(.04, .04, .14, (-.12, yy, .82), m['orange'], bevel=.006)                       # throttle levers
+    box(.006, .5, .06, (-.03, 0, .6), m['cream'], bevel=0)
+    return dict(desc='Flight deck dash')
+P.MODULES['K_dash'] = dash

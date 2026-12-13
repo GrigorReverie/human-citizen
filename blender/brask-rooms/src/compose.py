@@ -41,6 +41,7 @@ def wall_face(name):
     return None
 
 CUTZ = P.CUTZ
+TOPZ = None
 TS = (0., .25, .5, .75, 1.)
 
 def objs_new(before): return [o for o in bpy.data.objects if o.name not in before]
@@ -54,8 +55,8 @@ def place(fn, m, T, tag, extra=None):
         o['tag'] = tag
     return new, r
 
-def TT(x, y, rot, sx=1., z=0.):
-    return Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(rot), 4, 'Z') @ Matrix.Diagonal((sx, 1, 1, 1))
+def TT(x, y, rot, sx=1., z=0., sz=1.):
+    return Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(rot), 4, 'Z') @ Matrix.Diagonal((sx, 1, sz, 1))
 
 ROT = dict(S=0, A=90, P=180, F=-90)
 def side_pos(R, side, along, inset=0.):
@@ -98,7 +99,8 @@ def build_room(R, quick=False):
     mk = P.mats(); mp = mk
     rng = random.Random(R['id'])
     doors = []
-    near = set(R.get('near', 'PF'))
+    near = set(R.get('near', 'PF')); WZ = R.get('wall_sz', 1.)
+    global TOPZ; TOPZ = 2.4 * WZ + .05 if WZ < 1 else None
     for side in 'SAPF':
         kind = R['sides'].get(side)
         if not kind: continue
@@ -133,16 +135,25 @@ def build_room(R, quick=False):
                 doors.append(dict(dd, T=T, cut=(tag == 'cut'), side=side))
             else:
                 mod = ins.get(i) or (kind + '_plain')
-                place(P.MODULES[mod], mk, T, tag)
+                place(P.MODULES[mod], mk, TT(x, y, ROT[side], s, 0., WZ), tag)
         if side not in near:
             # close the run at its far end (pilaster / rib on the seam)
             xe, ye = side_pos(R, side, a1)
-            place(P.MODULES['H_rib' if kind == 'H' else 'F_post'], mk, TT(xe, ye, ROT[side]), tag)
+            place(P.MODULES['H_rib' if kind == 'H' else 'F_post'], mk, TT(xe, ye, ROT[side], 1., 0., WZ), tag)
+    for (side, u, v, kind, uz) in R.get('upper', []):
+        n = max(1, int(round((v - u) / 1.5))); sc_ = (v - u) / (1.5 * n)
+        for i in range(n):
+            c = u + (i + .5) * (v - u) / n; x, y = side_pos(R, side, c)
+            place(P.MODULES[kind + '_plain'], mk, TT(x, y, ROT[side], sc_, uz), 'far')
+        xe, ye = side_pos(R, side, v)
+        place(P.MODULES['H_rib' if kind == 'H' else 'F_post'], mk, TT(xe, ye, ROT[side], 1., uz), 'far')
+    for (cx, cy, cz) in R.get('upper_corners', []):
+        place(P.MODULES['C_corner'], mk, TT(cx, cy, 0, 1., cz), 'far')
     if R['sides'].get('S') and R['sides'].get('A') and 'S' not in near and 'A' not in near:
-        place(P.MODULES['C_corner'], mk, TT(R['x0'], R['y1'], 0), 'far')
+        place(P.MODULES['C_corner'], mk, TT(R['x0'], R['y1'], 0, 1., 0., WZ), 'far')
     # partitions inside the room (always knee-cut): (x0,y0,x1,y1) segments, doors given separately
     for seg in R.get('parts', []):
-        (xa, ya, xb, yb) = seg[:4]; face = seg[4] if len(seg) > 4 else None
+        (xa, ya, xb, yb) = seg[:4]; face = seg[4] if len(seg) > 4 else None; pz = seg[5] if len(seg) > 5 else 0.
         L = math.hypot(xb - xa, yb - ya)
         if L < .05: continue
         rot = 0 if abs(yb - ya) < 1e-6 else 90
@@ -150,20 +161,21 @@ def build_room(R, quick=False):
         n = max(1, int(round(L / 1.5))); s = L / (1.5 * n)
         for i in range(n):
             t = (i + .5) / n
-            place(P.MODULES['F_plain'], mk, TT(xa + (xb - xa) * t, ya + (yb - ya) * t, rot, s), 'cut')
+            place(P.MODULES[seg[6] if len(seg) > 6 else 'F_plain'], mk, TT(xa + (xb - xa) * t, ya + (yb - ya) * t, rot, s, pz), 'cut' if pz < .5 else 'far')
     for dd in R.get('pdoors', []):
         rot = dd['rot']
         T = TT(dd['x'], dd['y'], rot); place(lambda m: K3.FRAME[dd['type']](m), mk, T, 'cut')
         doors.append(dict(dd, T=T, cut=True, side='part'))
     # floor tiles
     fl = R.get('floor', 'G_plate')
-    for (fx0, fy0, fx1, fy1) in R.get('floors', [(R['x0'], R['y0'], R['x1'], R['y1'])]):
+    for fspec in R.get('floors', [(R['x0'], R['y0'], R['x1'], R['y1'])]):
+        (fx0, fy0, fx1, fy1) = fspec[:4]; fz = fspec[4] if len(fspec) > 4 else 0.; fm = fspec[5] if len(fspec) > 5 else fl
         nx = max(1, int(round((fx1 - fx0) / 1.5))); ny = max(1, int(round((fy1 - fy0) / 1.5)))
         sx, sy = (fx1 - fx0) / (1.5 * nx), (fy1 - fy0) / (1.5 * ny)
         for i in range(nx):
             for j in range(ny):
-                T = Matrix.Translation((fx0 + (i + .5) * 1.5 * sx, fy0 + (j + .5) * 1.5 * sy, 0)) @ Matrix.Diagonal((sx, sy, 1, 1))
-                place(P.MODULES[fl], mk, T, 'floor')
+                T = Matrix.Translation((fx0 + (i + .5) * 1.5 * sx, fy0 + (j + .5) * 1.5 * sy, fz)) @ Matrix.Diagonal((sx, sy, 1, 1))
+                place(P.MODULES[fm], mk, T, 'floor' if fz < .5 else 'item')
     # items
     for it in R.get('items', []):
         name = it['n']; fn = P.MODULES.get(name) or PROPS[name]
@@ -178,6 +190,7 @@ def build_room(R, quick=False):
             T = Matrix.Translation((0, 0, it.get('z', 0.))) @ T
         else:
             T = TT(it['x'], it['y'], it.get('rot', 0), 1., it.get('z', 0.))
+        if it.get('sx'): T = T @ Matrix.Diagonal((it['sx'], 1, 1, 1))     # stretch/shrink along the wall to fit
         if it.get('mirror'): T = T @ Matrix.Diagonal((-1, 1, 1, 1))
         place(fn, mk if name in P.MODULES else mp, T, it.get('tag', 'item'))
     # dark space beyond far-wall doorways (the next room in shadow)
@@ -211,6 +224,21 @@ def bake_objs(objs, cutmat):
             if zmax > CUTZ:
                 geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
                 r = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, CUTZ), plane_no=(0, 0, 1), clear_outer=True)
+                ce = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+                if ce:
+                    fr = bmesh.ops.holes_fill(bm, edges=ce, sides=0)
+                    if cutmat.name not in [mm.name for mm in me.materials if mm]: me.materials.append(cutmat)
+                    mi = [mm.name if mm else '' for mm in me.materials].index(cutmat.name)
+                    for f in fr['faces']: f.material_index = mi; f.smooth = False
+            bm.to_mesh(me); bm.free()
+            if not me.polygons: continue
+        if TOPZ and tag == 'far' and o.name.find('xx')<0:   # crawl-height rooms: nothing on the far walls rises above the scaled wall top
+            bm = bmesh.new(); bm.from_mesh(me)
+            zmax = max(v.co.z for v in bm.verts)
+            if os.environ.get('DBGTOP'): print('TOP', o.name, round(zmax, 2), TOPZ)
+            if zmax > TOPZ:
+                geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+                r = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, TOPZ), plane_no=(0, 0, 1), clear_outer=True)
                 ce = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
                 if ce:
                     fr = bmesh.ops.holes_fill(bm, edges=ce, sides=0)
@@ -253,9 +281,10 @@ def room_lights(R):
         for i in range(nx):
             for j in range(ny):
                 lamps.append((R['x0'] + (i + .5) * (R['x1'] - R['x0']) / nx, R['y0'] + (j + .5) * (R['y1'] - R['y0']) / ny))
-    for k, (x, y) in enumerate(lamps):
-        lp = bpy.data.lights.new('lamp%d' % k, 'AREA'); lp.energy = R.get('lampW', 75); lp.size = 1.2; lp.color = hx('#ffc98a')[:3]
-        lo = bpy.data.objects.new('lamp%d' % k, lp); lo.location = (x, y, 2.75); link(lo)
+    for k, lpos in enumerate(lamps):
+        x, y = lpos[:2]; lz = lpos[2] if len(lpos) > 2 else 2.75
+        lp = bpy.data.lights.new('lamp%d' % k, 'AREA'); lp.energy = R.get('lampW', 75) * (1.6 if lz > 3.5 else 1.); lp.size = 1.2; lp.color = hx('#ffc98a')[:3]
+        lo = bpy.data.objects.new('lamp%d' % k, lp); lo.location = (x, y, lz); link(lo)
     fl = bpy.data.lights.new('fill', 'AREA'); fl.energy = 60; fl.size = 6; fl.color = hx('#b9c8de')[:3]
     fo = bpy.data.objects.new('fill', fl); link(fo)
     cx, cy = (R['x0'] + R['x1']) / 2, (R['y0'] + R['y1']) / 2
@@ -307,8 +336,8 @@ def run_room(R, out, ppm, samples, flags):
                 box=[R['x0'], R['x1'], R['y0'], R['y1']], doors=[])
     # door frame crops (same camera)
     for dd in B['doors']:
-        hw = K3.WIDTH[dd['type']] / 2 + .25; bo = 2.5 if dd['type'] == 'b' else .3
-        corners = [dd['T'] @ Vector((a, b, c)) for a in (-hw, hw) for b in (-1.25, bo) for c in (-.05, 2.6)]
+        hw = K3.WIDTH[dd['type']] / 2 + .25; bo = dict(b=2.5, r=2.9).get(dd['type'], .45); zl = -.9 if dd['type'] == 'r' else -.05
+        corners = [dd['T'] @ Vector((a, b, c)) for a in (-hw, hw) for b in (-1.25, bo) for c in (zl, 3.0)]
         ps = [proj(c) for c in corners]
         x0 = max(0, int(min(p[0] for p in ps)) - 6); x1 = min(s.render.resolution_x, int(max(p[0] for p in ps)) + 6)
         y0 = max(0, int(min(p[1] for p in ps)) - 6); y1 = min(s.render.resolution_y, int(max(p[1] for p in ps)) + 6)

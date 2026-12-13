@@ -46,5 +46,6 @@ def run(name, ids, out, ppm, samples, flags):
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     pos = [a for a in argv if not a.startswith('--')]
-    ids = list(rooms.ROOMS) if pos[1] == 'all' else pos[1].split(',')
+    dk = {'deckU': 'up', 'deckM': 'main', 'deckR': 'roof'}.get(pos[0], 'up')
+    ids = [r for r in rooms.ROOMS if rooms.ROOMS[r].get('deck', 'up') == dk] if pos[1] == 'all' else pos[1].split(',')
     run(pos[0], ids, pos[2], float(pos[3]) if len(pos) > 3 else 100, int(pos[4]) if len(pos) > 4 else 48, argv)
