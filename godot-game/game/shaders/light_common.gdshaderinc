@@ -24,6 +24,14 @@ global uniform vec4 cap5;
 global uniform vec4 cap6;
 global uniform vec4 cap7;
 global uniform vec4 hf_z;             // z0, z1 of the height buffer (metres), march cap (m), unused
+// Still shadows (performance round 1, 2026-12-13): when nothing big has moved, height_field.gd bakes the march once
+// per ground cell into hf_mask (sun visibility of the highest surface in each cell). Any point that IS that surface
+// (open ground, roofs, crowns) reads it with one lookup; anything under or beside something (walls, the ground under
+// the hull) still marches live. Movers (people) stay analytic capsules on top.
+global uniform sampler2D hf_mask;
+global uniform vec4 hf_mask_on;       // x 1 = mask valid, y receiver tolerance (m)
+global uniform sampler2D hf_ground;   // the place's ground height (m), raw float
+global uniform vec4 hf_ground_rect;   // x0, z0, size (m), 1 = present (else ground is y 0)
 
 
 float hf_dec(vec2 rg) {
@@ -69,10 +77,25 @@ float cap_shadow(vec3 p, vec4 c) {
 	return 1.0 - smoothstep(r * 0.75, r * 1.25, dist);
 }
 
-// 1 = in sun, 0 = in shadow
-float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
+float hf_ground_y(vec2 xz) {
+	if (hf_ground_rect.w < 0.5) {
+		return 0.0;
+	}
+	return texture(hf_ground, (xz - hf_ground_rect.xy) / hf_ground_rect.z).r;
+}
+
+// the highest surface in this point's ground cell (or the ground, where the buffer is empty)
+float hf_receiver(vec2 uv, vec2 xz) {
+	ivec2 ts = textureSize(hf_top, 0);
+	vec2 tr = texelFetch(hf_top, clamp(ivec2(uv * vec2(ts)), ivec2(0), ts - 1), 0).rg;
+	float g = hf_ground_y(xz);
+	return (tr.r + tr.g > 0.0) ? max(hf_dec(tr), g) : g;
+}
+
+// the live march through the height buffer: 0 = open sky towards the sun, 1 = blocked
+float hf_march(vec3 wp, vec3 n, vec2 frag) {
 	float occ = 0.0;
-	if (hf_mode > 0.5) {
+	{
 		vec3 L = sun_dir;
 		float steps = hf_rect.w;
 		// start just off the surface (roof fix: ignore blockers within 0.4 m)
@@ -108,6 +131,25 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 					break;
 				}
 			}
+		}
+	}
+	return occ;
+}
+
+// 1 = in sun, 0 = in shadow
+float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
+	float occ = 0.0;
+	if (hf_mode > 0.5) {
+		bool done = false;
+		if (hf_mask_on.x > 0.5) {
+			vec2 uv = (wp.xz - hf_rect.xy) / hf_rect.z;
+			if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 && wp.y > hf_receiver(uv, wp.xz) - hf_mask_on.y) {
+				occ = 1.0 - texture(hf_mask, uv).r;
+				done = true;
+			}
+		}
+		if (!done) {
+			occ = hf_march(wp, n, frag);
 		}
 	}
 	occ = max(occ, cap_shadow(wp, cap0));

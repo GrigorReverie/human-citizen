@@ -10,12 +10,15 @@ var t0 := 0
 var acc := {}
 var warm := 20
 var extra := []
+var budget := {}
+var fails := 0
 func _initialize():
 	for a in OS.get_cmdline_user_args():
 		var kv = a.split("=", true, 1)
 		if kv.size() != 2: continue
 		if kv[0] == "zooms": zooms = Array(kv[1].split(",")).map(func(s): return float(s))
 		if kv[0] == "frames": frames = int(kv[1])
+	budget = JSON.parse_string(FileAccess.get_file_as_string("res://places/halden/budget.json")) if FileAccess.file_exists("res://places/halden/budget.json") else {}
 	main = load("res://halden.tscn").instantiate()
 	root.add_child(main)
 	if main.has_method("_kinds_report"):
@@ -41,9 +44,15 @@ func _process(_d):
 		acc["ob"] += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 	if k == warm + frames:
 		var ms := (Time.get_ticks_usec() - t0) / 1000.0 / frames
-		print("PERF zoom %5.0f  %6.1f ms  draws %6.0f  tris %9.0f  objects %6.0f" % [zooms[zi], ms, acc["dc"] / frames, acc["pr"] / frames, acc["ob"] / frames])
+		var dc: float = acc["dc"] / frames
+		var pr: float = acc["pr"] / frames
+		var ok: bool = budget.is_empty() or (dc <= budget["draws"] and pr <= budget["tris"])
+		if not ok:
+			fails += 1
+		print("PERF zoom %5.0f  %6.1f ms  draws %6.0f  tris %9.0f  objects %6.0f  %s" % [zooms[zi], ms, dc, pr, acc["ob"] / frames, "ok" if ok else "OVER BUDGET"])
 		zi += 1
 		if zi >= zooms.size():
+			print("PERF RESULT ", "PASS" if fails == 0 else "FAIL (%d zooms over budget)" % fails)
 			return true
 		_set_zoom(zooms[zi])
 		f = 5 + 0

@@ -25,6 +25,6 @@ func _process(d):
 	if f == frames:
 		var img = root.get_viewport().get_texture().get_image()
 		img.save_png(out)
-		print("saved ", out, " ", img.get_size(), " captain ", main.captain.global_position, " cover ", main.cover_now, " wx ", main.weather.readout())
+		print("saved ", out, " hf ", main.hf.origin, " ", main.hf.extent, " mask ", main.hf._mask_wait, " ", img.get_size(), " captain ", main.captain.global_position, " cover ", main.cover_now, " wx ", main.weather.readout())
 		return true
 	return false

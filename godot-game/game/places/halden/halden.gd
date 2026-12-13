@@ -175,6 +175,8 @@ func build_ground() -> void:
 func build_props() -> void:
 	foliage = Foliage.new()
 	foliage.name = "Foliage"
+	foliage.cover_rect = Rect2(-SIZE * 0.5, -SIZE * 0.5, SIZE, SIZE)
+	foliage.cover_material = get_node("Terrain").material_override
 	add_child(foliage)
 	_pad_furniture()
 	_outpost()

@@ -32,6 +32,14 @@ func _build_ground() -> void:
 func _build_props() -> void:
 	place.build_props()
 	foliage = place.foliage
+	# the ground height for the still shadows (open ground is the surface that reads them)
+	var img := Image.create(HaldenFlats.N, HaldenFlats.N, false, Image.FORMAT_RF)
+	var step := HaldenFlats.SIZE / float(HaldenFlats.N - 1)
+	for j in HaldenFlats.N:
+		for i in HaldenFlats.N:
+			img.set_pixel(i, j, Color(place.height_at(-HaldenFlats.SIZE * 0.5 + i * step, -HaldenFlats.SIZE * 0.5 + j * step), 0, 0))
+	RenderingServer.global_shader_parameter_set("hf_ground", ImageTexture.create_from_image(img))
+	RenderingServer.global_shader_parameter_set("hf_ground_rect", Vector4(-HaldenFlats.SIZE * 0.5 - step * 0.5, -HaldenFlats.SIZE * 0.5 - step * 0.5, HaldenFlats.SIZE + step, 1.0))
 
 
 func ground_height(x: float, z: float) -> float:
@@ -259,21 +267,19 @@ func _captain_weather() -> void:
 	cs.weather = wx
 
 
-## the global height buffer follows the camera focus in 8 m steps, so plants and rocks out in the scrub
-## cast shadows too (144 m square; the ship is inside it whenever the captain is near the pad)
+## the global height buffer follows the camera focus, and (performance round 1) grows with the zoom so the
+## shadows cover everything on screen: 144 m on foot up to 512 m at the widest zoom, centre in steps of 1/16
 func _hf_follow() -> void:
 	var f: Vector3 = rig._focus
-	var c := Vector2(snappedf(f.x, 8.0), snappedf(f.z, 8.0))
-	if c == _hf_c:
+	var h: float = rig.camera.size
+	var vp := get_viewport().get_visible_rect().size
+	var w := h * vp.x / maxf(vp.y, 1.0)
+	var ext := clampf(ceilf(((w + h / sin(deg_to_rad(35.0))) * 0.71 + 40.0) / 64.0) * 64.0, HF_EXTENT, 512.0)
+	var snap := ext / 16.0
+	var c := Vector2(snappedf(f.x, snap), snappedf(f.z, snap))
+	hf.view_center = c
+	hf.view_ext = ext
+	if c == _hf_c and is_equal_approx(ext, hf.extent):
 		return
 	_hf_c = c
-	hf.extent = HF_EXTENT
-	hf.origin = c - Vector2(HF_EXTENT, HF_EXTENT) * 0.5
-	var c3 := Vector3(c.x, 0, c.y)
-	var top: Camera3D = hf.top_vp.get_child(0)
-	var bot: Camera3D = hf.bot_vp.get_child(0)
-	top.size = HF_EXTENT
-	bot.size = HF_EXTENT
-	top.look_at_from_position(c3 + Vector3(0, 60, 0), c3, Vector3(0, 0, -1))
-	bot.look_at_from_position(c3 + Vector3(0, -4, 0), c3 + Vector3(0, 10, 0), Vector3(0, 0, 1))
-	hf.set_mode(hf.mode)
+	hf.frame(c, ext, hf.z1, hf.march)

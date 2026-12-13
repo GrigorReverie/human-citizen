@@ -21,6 +21,13 @@ uniform vec4 c_bed : source_color = vec4(0.718, 0.463, 0.314, 1.0);
 uniform float ring_radius = 33.0;
 uniform float apron_half = 52.5;
 
+// plants melted into the ground (performance round 1): below ~3 render px a plant group stops drawing and its
+// painted mean colour is laid into the ground here instead (foliage.gd bakes the cover map from the scatter)
+uniform sampler2D cover_map : filter_linear, repeat_disable;    // rgb = mean plant paint (linear), a = cover
+uniform sampler2D cover_size : filter_linear, repeat_disable;   // r = typical plant size / 4 m
+uniform vec4 cover_rect = vec4(-320.0, -320.0, 640.0, 0.0);     // x0, z0, size, on
+global uniform vec4 lod_px;
+
 varying vec3 wp;
 varying vec3 wn;
 varying vec4 mk;
@@ -140,6 +147,13 @@ void fragment() {
 		st = (wx_step(0.64, sv) * 0.6 + wx_step(0.74, sv) * 0.4) * smoothstep(0.38, 0.85, s) * (1.0 - wet);
 	}
 	col = mix(col, c_bleach.rgb * 1.03, st * 0.55);
+	if (cover_rect.w > 0.5 && lod_px.w > 0.5) {
+		vec2 cuv = (p - cover_rect.xy) / cover_rect.z;
+		vec4 cv = texture(cover_map, cuv);
+		float px = texture(cover_size, cuv).r * 4.0 * lod_px.x;
+		float melt = 1.0 - smoothstep(lod_px.z * 0.7, lod_px.z * 1.15, px);
+		col = mix(col, cv.rgb, cv.a * melt);
+	}
 	float vis = sun_visibility(wp, nrm, FRAGCOORD.xy);
 	ALBEDO = paint_light(col, nrm, vis);
 }
