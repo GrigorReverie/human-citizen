@@ -140,24 +140,21 @@ vec4 paint_cloud(vec2 q, vec3 col, bool billow) {
 		e += (wx_noise(vec2(dot(c, sd) * 2.5 + v_seed * 13.0, dot(c, vec2(-sd.y, sd.x)) * 11.0)) - 0.5) * 0.3;
 	}
 	float d = length(c) - e;
-	float inside = 1.0 - pc_step(0.0, d);
+	float inside = 1.0 - smoothstep(-0.07, 0.03, d);     // a soft painted edge, no rim
 	// tearing: holes that grow with age
 	float hn = wx_noise(c * 2.6 + v_seed * 31.0) * 0.65 + wx_noise(c * 5.2 + v_seed * 17.0) * 0.35;
 	float tear = smoothstep(0.35, 1.0, v_u);
-	float keep = pc_step(tear * 0.95, hn + 0.05);
+	float keep = smoothstep(tear * 0.95 - 0.04, tear * 0.95 + 0.04, hn + 0.05);
 	// sun side light and warm, the far side violet-shifted
-	float lit = 1.0 - pc_step(e * 0.92, length(c - v_sun * 0.3));
+	float lit = 1.0 - smoothstep(e * 0.55, e * 1.05, length(c - v_sun * 0.35));
 	vec3 lc = mix(col, vec3(1.0, 0.97, 0.9), 0.18);
 	vec3 sc = mix(col, shade_color.rgb, 0.22) * 0.93;
 	vec3 cc = mix(sc, lc, lit);
 	if (brush) {
 		vec2 sd = normalize(vec2(0.85, 0.5 + v_seed * 0.4));
 		cc *= 0.9 + 0.2 * wx_noise(vec2(dot(c, sd) * 3.0 + v_seed * 7.0, dot(c, vec2(-sd.y, sd.x)) * 15.0));
-	} else {
-		float line = inside * (1.0 - pc_step(-0.07, d));
-		float hl = (1.0 - pc_step(tear * 0.95 + 0.06, hn + 0.05)) * keep * step(0.02, tear);
-		cc = mix(cc, col * vec3(0.45, 0.4, 0.4), max(line, hl) * 0.6);
 	}
+	// (Grigor 2026-12-13: the thin outline read as a pale rim on dark clouds: no outline, edges stay soft)
 	return vec4(cc, inside * keep);
 }
 
@@ -169,7 +166,7 @@ void fragment() {
 	if (fx_style > 0.5 && (v_kind < 0.5 || (v_kind > 4.5 && v_kind < 5.5))) {
 		vec4 pcol = paint_cloud(q, col, v_kind > 4.5);
 		col = pcol.rgb;
-		m = pcol.a * min(1.0, 1.35 / max(v_col.a, 0.05));   // painted shapes are solid, not see-through
+		m = pcol.a * min(0.92, v_col.a * 1.35) / max(v_col.a, 0.01);   // painted shapes are solid, not see-through
 	} else if (v_kind < 0.5) {
 		float d = length(q) * 2.0;
 		m = smoothstep(1.0, 0.15, d);
