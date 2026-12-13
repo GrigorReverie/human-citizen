@@ -926,6 +926,7 @@ func _add_sparks() -> void:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.render_priority = 106
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD     # light and heat glow (Grigor's look rule 2026-12-13)
 		_spark_mesh.material_override = m
 		add_child(_spark_mesh)
 
