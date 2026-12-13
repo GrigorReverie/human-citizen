@@ -9,6 +9,14 @@ const CROUCH := 0.9
 const CRAWL := 0.55
 const STEP_LAG := 0.12   # share of a stride between heel strike and the print showing
 const FOOT_AT := CaptainSprite.FOOT_AT   # print centre ahead, to the side, per move (walk 0.42 / 0.085 ...)
+# water (the same rules as the game's captain, scripts/captain.gd, pond round 1): he swims where the bed is deeper
+# than his chest and stands again a little shallower; floating, his foot origin hangs FLOAT under the surface
+const SWIM_IN := 1.3
+const SWIM_OUT := 1.15
+const FLOAT := 1.33
+const FLOAT_TREAD := 1.5
+const SWIM_TOP := 0.6
+const STROKE := 0.9
 
 var lab: Node3D
 var rig: Node3D
@@ -36,6 +44,11 @@ var sprite: CaptainSprite        # the remodelled captain (8-direction sprites, 
 var health: StringName = &""    # set from the panel: &"leg", &"arm", &"bleed", &"dizzy", &"headache", &"tired", &"sick"
 var slippery := false           # panel: treat firm ground as ice
 var _thunder := 9.0
+var swimming := false
+var water_depth := 0.0
+var water_sink := 0.0           # metres of him under the surface
+var _stroke := 0.0
+var _tread := 0.0
 
 
 func _ready() -> void:
@@ -122,8 +135,11 @@ func _physics_process(delta: float) -> void:
 		top = CROUCH
 	elif stance == 2:
 		top = CRAWL
-	var depth: float = fx.depth_at(global_position) if fx else 0.0
+	_water_state()
+	var depth := water_depth
 	top *= lerpf(1.0, 0.32, clampf(depth / 0.9, 0.0, 1.0))      # wading is slow work
+	if swimming:
+		top = SWIM_TOP
 	var feel: Vector3 = feet.feel if feet else Vector3(0, 1, 0)
 	top *= feel.y                                               # ploughing through snow, dragging through mud
 	if sprite:
@@ -135,7 +151,20 @@ func _physics_process(delta: float) -> void:
 	# deep ground swallows the boots: standing to the shin in snow, kneeling and crawling ride higher
 	var sink_k: float = [1.0, 0.55, 0.3][stance]
 	_sink = move_toward(_sink, feel.x * sink_k, delta * 0.8)
-	global_position.y = lab.ground_y(global_position) - _sink
+	if swimming:
+		# afloat; where the bed comes up (here or just ahead) his feet ride up over it, so he swims into the
+		# shallows and stands up there instead of sticking on the slope
+		var p := global_position
+		var wy: float = lab.ground_y(p) + water_depth
+		var ahead := p + (flat.normalized() * 0.45 if flat.length() > 0.01 else Vector3.ZERO)
+		var fl := FLOAT if _speed > 0.15 else FLOAT_TREAD
+		var fy := maxf(maxf(lab.ground_y(p), lab.ground_y(ahead) + 0.03), wy - fl)
+		global_position.y = move_toward(p.y, fy, clampf(absf(fy - p.y) * 5.0, 0.05, 1.5) * delta)
+		_swim(delta)
+	else:
+		var gy: float = lab.ground_y(global_position) - _sink
+		global_position.y = gy if global_position.y <= gy + 0.02 else move_toward(global_position.y, gy, 2.0 * delta)
+	water_sink = maxf(lab.ground_y(global_position) + water_depth - global_position.y, 0.0) if water_depth > 0.0 else 0.0
 	if amount > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(-move.x, -move.z), minf(1.0, 10.0 * delta))
 	_animate(delta, Vector2(velocity.x, velocity.z).length())
@@ -233,7 +262,7 @@ func _animate(delta: float, spd: float) -> void:
 	sprite.camera = rig.camera if rig else null
 	sprite.facing = Vector2(-sin(rotation.y), -cos(rotation.y))
 	sprite.shown = true
-	sprite.sink = _sink + (minf(fx.depth_at(global_position), 0.9) if fx else 0.0)
+	sprite.sink = water_sink if water_depth > 0.0 else _sink   # the water hides what is under the surface
 	sprite.push = 0.7
 	if fx and fx.snow_depth(global_position) > 0.02:
 		sprite.sink = _snow_hide()
@@ -244,7 +273,7 @@ func _animate(delta: float, spd: float) -> void:
 	sprite.drive(delta, spd, stance)
 	# each print goes exactly where the sprite's heel comes down: the strike frame's ankle sits this far
 	# ahead of the hips and this far to the side (from the captain's gait: walk reach 0.40 m, run 0.24 m)
-	if sprite.shown and sprite.foot_side != 0 and feet and stance < 2:
+	if sprite.shown and sprite.foot_side != 0 and feet and stance < 2 and not swimming:
 		var at: Vector2 = FOOT_AT.get(sprite.move, FOOT_AT["walk"])
 		if sprite.move == "crawl":
 			at = Vector2.ZERO
@@ -290,7 +319,9 @@ func _conditions(delta: float, spd: float) -> void:
 	var indoor: bool = fx.is_indoor(p)
 	var frozen: bool = fx.ice > 0.5 and (fx.wet > 0.2 or fx.puddles > 0.05)
 	var g: StringName = &""
-	if depth > 0.3:
+	if swimming:
+		g = &"swim"
+	elif depth > 0.3:
 		g = &"wade"
 	elif key == &"snow" and feel.x > 0.12:
 		g = &"snow"
@@ -349,9 +380,38 @@ func _conditions(delta: float, spd: float) -> void:
 					side = 1.0 if pn.ends_with(".R") else (-1.0 if pn.ends_with(".L") or pn == "torso" else 0.0)
 		feet.bleed = clampf(b * 1.4, 0.0, 1.0)
 		feet.bleed_side = side
-	sprite.wear(delta, {"water": depth, "ground": &"paving" if key == &"hard" else key, "sink": _sink, "speed": spd,
+	sprite.wear(delta, {"water": water_sink + (0.35 if swimming else 0.0), "ground": &"paving" if key == &"hard" else key, "sink": _sink, "speed": spd,
 			"stance": stance, "rain": fx.rain, "snow": fx.snow, "wind": wl, "temp": fx.temp, "indoor": indoor,
 			"age": fx.age_speed, "ground_wet": fx.wet})
+
+
+## the water where he is: how deep, whether he swims; no kneeling or crawling in more than shin-deep water
+func _water_state() -> void:
+	water_depth = fx.depth_at(global_position) if fx else 0.0
+	if swimming and water_depth < SWIM_OUT:
+		swimming = false
+	elif not swimming and water_depth > SWIM_IN:
+		swimming = true
+	if water_depth > 0.35 and stance != 0:
+		set_stance(0)
+
+
+## a ring off each stroke, a small ring now and then while he treads water
+func _swim(delta: float) -> void:
+	var p := global_position
+	var wy: float = lab.ground_y(p) + water_depth
+	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
+	if _speed > 0.1:
+		_stroke += _speed * delta
+		if _stroke >= STROKE:
+			_stroke = 0.0
+			fx.ripple(Vector3(p.x, wy, p.z) + fwd * 0.55, 0.9)
+			fx.splash(Vector3(p.x, wy, p.z) + fwd * 0.45, 0.18)
+	else:
+		_tread -= delta
+		if _tread <= 0.0:
+			_tread = randf_range(1.3, 2.2)
+			fx.ripple(Vector3(p.x, wy, p.z) + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)), 0.35)
 
 
 ## the panel's health buttons: the move changes, and the clothes show the hurt

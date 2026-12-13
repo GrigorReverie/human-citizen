@@ -258,25 +258,41 @@ func _run() -> void:
 	ok(fx.carried_steps - car0 >= 2, "off the mud onto dust, the boots leave mud for a few steps (%d)" % (fx.carried_steps - car0))
 	ok(fx.parts.born_by.get(FxParticles.WISP, 0) - wisp0 >= 6, "dust steps throw flat painted wisps (%d)" % (fx.parts.born_by.get(FxParticles.WISP, 0) - wisp0))
 
-	# water
+	# water: the seep pond (the same one as Halden): wade the shelf, swim the deep middle, walk out
 	await fresh()
 	lab.go_to(Vector3(21, 0, 20))
 	var rip0: int = fx.ripples_made
 	var wk0: int = fx.wake_points
 	born0 = fx.parts.born
-	await walk([Vector3(21, 0, 30)])
+	await walk([Vector3(21, 0, 27.4)])
 	ok(fx.wake_points - wk0 >= 15 and fx.ripples_made - rip0 <= 6,
 		"wading draws a wake along the path (%d points), not a string of rings (%d)" % [fx.wake_points - wk0, fx.ripples_made - rip0])
 	ok(fx.parts.born > born0, "walking into the water splashes")
-	ok(cap.feet.in_water and fx.depth_at(cap.global_position) > 0.8, "the pool is waist deep in the middle (%.2f m)" % fx.depth_at(cap.global_position))
-	cap.auto_path.append(Vector3(21, 0, 33))
+	ok(cap.feet.in_water and fx.depth_at(cap.global_position) > 0.8 and not cap.swimming,
+		"the pond's shelf is waist deep and he wades it (%.2f m)" % fx.depth_at(cap.global_position))
+	cap.auto_path.append(Vector3(23.5, 0, 27.4))
 	await wait(1.0)
 	ok(Vector2(cap.velocity.x, cap.velocity.z).length() < 0.7, "waist-deep wading is slow (%.2f m/s)" % Vector2(cap.velocity.x, cap.velocity.z).length())
 	await wait(3.0)
 	var rip1: int = fx.ripples_made
 	await wait(9.0)
 	ok(fx.ripples_made - rip1 >= 1 and fx.ripples_made - rip1 <= 5, "standing in water: now and then a small ring (%d in 9 s)" % (fx.ripples_made - rip1))
-	await walk([Vector3(27, 0, 21), Vector3(34, 0, 12), Vector3(40, 0, 6)])
+	await walk([Vector3(21, 0, 30)])
+	cap.auto_path.append(Vector3(17, 0, 30))
+	var rip2: int = fx.ripples_made
+	await wait(3.5)
+	var swim_v := Vector2(cap.velocity.x, cap.velocity.z).length()
+	ok(cap.swimming and cap.sprite.move == "swim", "in the deep middle he swims (%.2f m deep, move %s)" % [fx.depth_at(cap.global_position), cap.sprite.move])
+	ok(swim_v > 0.3 and swim_v <= 0.65 and cap.sprite.sink > 1.1, "a slow swim (%.2f m/s), only head and shoulders above the water (%.2f m under)" % [swim_v, cap.sprite.sink])
+	ok(fx.ripples_made - rip2 >= 1, "each stroke leaves a ring (%d)" % (fx.ripples_made - rip2))
+	cap.auto_path.clear()
+	await wait(3.0)
+	ok(cap.swimming and cap.sprite.move == "tread", "stopped in deep water he treads water (%s)" % cap.sprite.move)
+	await walk([Vector3(27, 0, 21)])
+	ok(not cap.swimming and fx.depth_at(cap.global_position) == 0.0 and absf(cap.global_position.y - lab.ground_y(cap.global_position)) < 0.05,
+		"he swims to the bank and walks out onto it (y off %.2f)" % (cap.global_position.y - lab.ground_y(cap.global_position)))
+	ok(lab.pond.plants_placed >= 40, "reeds, rushes, weed and the rock sill grow round the pond (%d)" % lab.pond.plants_placed)
+	await walk([Vector3(34, 0, 12), Vector3(40, 0, 6)])
 	ok(count(FxMarks.TRACE, &"trace_wet") >= 4, "wet boots leave dark prints on the paving (%d)" % count(FxMarks.TRACE, &"trace_wet"))
 	ok(count(FxMarks.BLOT) >= 3, "a soaked captain drips for a while (%d drips)" % count(FxMarks.BLOT))
 
