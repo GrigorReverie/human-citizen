@@ -1,0 +1,2818 @@
+{
+ "ship": {
+  "mass_t": 260.0,
+  "pod_thrust_MN": 1.05,
+  "pods": {
+   "1": {
+    "x": 9.9,
+    "y": 14.6,
+    "side": "left"
+   },
+   "2": {
+    "x": 9.9,
+    "y": -14.6,
+    "side": "right"
+   },
+   "3": {
+    "x": -21.1,
+    "y": 15.0,
+    "side": "left"
+   },
+   "4": {
+    "x": -21.1,
+    "y": -15.0,
+    "side": "right"
+   }
+  },
+  "cg_x": -5.6,
+  "wing_area_m2": 220.0,
+  "cl_max": 0.62,
+  "cd0": 0.032,
+  "reactor_MW": 24.0,
+  "o2_bottles": 44,
+  "o2_hours_per_bottle": 0.45,
+  "fuel_t": 38.0
+ },
+ "compartments": {
+  "cockpit": {
+   "V": 42.0,
+   "note": "flight deck, glazed"
+  },
+  "crew_deck": {
+   "V": 880.0,
+   "note": "upper deck: galley, mess, med bay, cabins (x -12..13, z 5.4+)"
+  },
+  "engineering": {
+   "V": 260.0,
+   "note": "reactor, power, shield room (x 0..8, under the roof spine)"
+  },
+  "hold": {
+   "V": 1320.0,
+   "note": "lower deck cargo hold + ramp (x -22..-8)"
+  }
+ },
+ "hatches": [
+  [
+   "cockpit",
+   "crew_deck"
+  ],
+  [
+   "crew_deck",
+   "engineering"
+  ],
+  [
+   "crew_deck",
+   "hold"
+  ],
+  [
+   "engineering",
+   "hold"
+  ]
+ ],
+ "open_spaces": {
+  "side_bay_R": "O2 bottles, scrubber canisters, manifold (armoured blister, right)",
+  "side_bay_L": "same, left",
+  "fuel_bay": "fuel + quantum drive blisters",
+  "wings": "spars, fuel, hydraulic, power lines",
+  "avionics_bay": "under the cockpit floor: scanner, radar, flight computers (nose)"
+ },
+ "environments": {
+  "ground": {
+   "p": 101.3,
+   "breathable": true,
+   "g": 9.81,
+   "rho": 1.2,
+   "label": "Landed, breathable air"
+  },
+  "thin_air": {
+   "p": 22.0,
+   "breathable": false,
+   "g": 9.81,
+   "rho": 0.3,
+   "label": "High altitude / thin, toxic air"
+  },
+  "space": {
+   "p": 0.0,
+   "breathable": false,
+   "g": 0.0,
+   "rho": 0.0,
+   "label": "Space"
+  }
+ },
+ "thresholds": {
+  "alarm": 75.0,
+  "suits": 50.0,
+  "armstrong": 6.3
+ },
+ "levels": [
+  "clean",
+  "light",
+  "heavy",
+  "wrecked"
+ ],
+ "zones": {
+  "pod_1": {
+   "label": "Engine 1",
+   "kind": "pod",
+   "side": "L",
+   "front": true,
+   "pod": "1",
+   "box": [
+    [
+     2.8,
+     16.0,
+     12.0,
+     18.6,
+     3.8,
+     10.6
+    ]
+   ]
+  },
+  "pod_2": {
+   "label": "Engine 2",
+   "kind": "pod",
+   "side": "R",
+   "front": true,
+   "pod": "2",
+   "box": [
+    [
+     2.8,
+     16.0,
+     -18.6,
+     -12.0,
+     3.8,
+     10.6
+    ]
+   ]
+  },
+  "pod_3": {
+   "label": "Engine 3",
+   "kind": "pod",
+   "side": "L",
+   "front": false,
+   "pod": "3",
+   "box": [
+    [
+     -28.4,
+     -14.8,
+     12.2,
+     18.6,
+     5.4,
+     13.4
+    ]
+   ]
+  },
+  "pod_4": {
+   "label": "Engine 4",
+   "kind": "pod",
+   "side": "R",
+   "front": false,
+   "pod": "4",
+   "box": [
+    [
+     -28.4,
+     -14.8,
+     -18.6,
+     -12.2,
+     5.4,
+     13.4
+    ]
+   ]
+  },
+  "wing_FL": {
+   "label": "Front left wing + gear",
+   "kind": "wing",
+   "side": "L",
+   "front": true,
+   "pod": "1",
+   "box": [
+    [
+     2.4,
+     15.6,
+     5.8,
+     12.0,
+     5.2,
+     9.4
+    ],
+    [
+     5.6,
+     14.2,
+     5.8,
+     10.4,
+     0.2,
+     5.2
+    ]
+   ]
+  },
+  "wing_FR": {
+   "label": "Front right wing + gear",
+   "kind": "wing",
+   "side": "R",
+   "front": true,
+   "pod": "2",
+   "box": [
+    [
+     2.4,
+     15.6,
+     -12.0,
+     -5.8,
+     5.2,
+     9.4
+    ],
+    [
+     5.6,
+     14.2,
+     -10.4,
+     -5.8,
+     0.2,
+     5.2
+    ]
+   ]
+  },
+  "wing_RL": {
+   "label": "Rear left wing + gear",
+   "kind": "wing",
+   "side": "L",
+   "front": false,
+   "pod": "3",
+   "box": [
+    [
+     -26.8,
+     -13.0,
+     6.2,
+     12.2,
+     6.6,
+     10.8
+    ],
+    [
+     -24.6,
+     -17.8,
+     6.2,
+     10.6,
+     0.2,
+     6.6
+    ]
+   ]
+  },
+  "wing_RR": {
+   "label": "Rear right wing + gear",
+   "kind": "wing",
+   "side": "R",
+   "front": false,
+   "pod": "4",
+   "box": [
+    [
+     -26.8,
+     -13.0,
+     -12.2,
+     -6.2,
+     6.6,
+     10.8
+    ],
+    [
+     -24.6,
+     -17.8,
+     -10.6,
+     -6.2,
+     0.2,
+     6.6
+    ]
+   ]
+  },
+  "side_bay_L": {
+   "label": "Side bay left (O2 stores) + flank",
+   "kind": "side_bay",
+   "side": "L",
+   "box": [
+    [
+     -13.4,
+     5.2,
+     6.2,
+     9.6,
+     3.8,
+     9.4
+    ]
+   ]
+  },
+  "side_bay_R": {
+   "label": "Side bay right (O2 stores) + flank",
+   "kind": "side_bay",
+   "side": "R",
+   "box": [
+    [
+     -13.4,
+     5.2,
+     -9.6,
+     -6.2,
+     3.8,
+     9.4
+    ]
+   ]
+  },
+  "roof": {
+   "label": "Roof spine + engineering",
+   "kind": "roof",
+   "side": null,
+   "box": [
+    [
+     -1.0,
+     8.4,
+     -4.4,
+     4.4,
+     9.4,
+     12.6
+    ]
+   ]
+  },
+  "cockpit": {
+   "label": "Cockpit + nose (avionics bay)",
+   "kind": "cockpit",
+   "side": null,
+   "box": [
+    [
+     14.2,
+     29.5,
+     -6.0,
+     6.0,
+     1.6,
+     9.4
+    ]
+   ]
+  },
+  "hold": {
+   "label": "Cargo hold + belly",
+   "kind": "hold",
+   "side": null,
+   "box": [
+    [
+     -24.4,
+     -13.6,
+     -8.2,
+     8.2,
+     1.2,
+     9.6
+    ],
+    [
+     -13.6,
+     15.0,
+     -6.6,
+     6.6,
+     0.6,
+     2.4
+    ],
+    [
+     -24.4,
+     -13.6,
+     -6.2,
+     6.2,
+     9.6,
+     12.4
+    ]
+   ]
+  }
+ },
+ "events": [
+  {
+   "id": "pod1_rich",
+   "zone": "pod_1",
+   "level": 1,
+   "art": "soot streaks at engine 1's nozzles, grazed cheek",
+   "effects": {
+    "thrust": {
+     "1": 0.92
+    },
+    "fuel_use": 1.15
+   },
+   "says": "Engine 1 running rich: 92% thrust, +15% fuel."
+  },
+  {
+   "id": "pod1_cheek",
+   "zone": "pod_1",
+   "level": 2,
+   "art": "engine 1 armour cheek blown off",
+   "effects": {
+    "thrust": {
+     "1": 0.85
+    }
+   },
+   "says": "Engine 1 bare and derated to 85%; the next hit there goes into the core."
+  },
+  {
+   "id": "pod1_burst",
+   "zone": "pod_1",
+   "level": 3,
+   "art": "engine 1 burst outward, core visible",
+   "effects": {
+    "thrust": {
+     "1": 0.0
+    },
+    "fuel_leak": 1.8,
+    "fire_risk": 0.3
+   },
+   "says": "Engine 1 dead. Fuel feed leaking until the wing valve shuts."
+  },
+  {
+   "id": "pod2_rich",
+   "zone": "pod_2",
+   "level": 1,
+   "art": "soot streaks at engine 2's nozzles, grazed cheek",
+   "effects": {
+    "thrust": {
+     "2": 0.92
+    },
+    "fuel_use": 1.15
+   },
+   "says": "Engine 2 running rich: 92% thrust, +15% fuel."
+  },
+  {
+   "id": "pod2_cheek",
+   "zone": "pod_2",
+   "level": 2,
+   "art": "engine 2 armour cheek blown off",
+   "effects": {
+    "thrust": {
+     "2": 0.85
+    }
+   },
+   "says": "Engine 2 bare and derated to 85%; the next hit there goes into the core."
+  },
+  {
+   "id": "pod2_burst",
+   "zone": "pod_2",
+   "level": 3,
+   "art": "engine 2 burst outward, core visible",
+   "effects": {
+    "thrust": {
+     "2": 0.0
+    },
+    "fuel_leak": 1.8,
+    "fire_risk": 0.3
+   },
+   "says": "Engine 2 dead. Fuel feed leaking until the wing valve shuts."
+  },
+  {
+   "id": "pod3_rich",
+   "zone": "pod_3",
+   "level": 1,
+   "art": "soot streaks at engine 3's nozzles, grazed cheek",
+   "effects": {
+    "thrust": {
+     "3": 0.92
+    },
+    "fuel_use": 1.15
+   },
+   "says": "Engine 3 running rich: 92% thrust, +15% fuel."
+  },
+  {
+   "id": "pod3_cheek",
+   "zone": "pod_3",
+   "level": 2,
+   "art": "engine 3 armour cheek blown off, fin bent 24 deg",
+   "effects": {
+    "thrust": {
+     "3": 0.85
+    },
+    "yaw_stab": 0.85
+   },
+   "says": "Engine 3 bare and derated to 85%; the next hit there goes into the core. Yaw wanders."
+  },
+  {
+   "id": "pod3_burst",
+   "zone": "pod_3",
+   "level": 3,
+   "art": "engine 3 burst outward, core visible, fin gone",
+   "effects": {
+    "thrust": {
+     "3": 0.0
+    },
+    "fuel_leak": 1.8,
+    "fire_risk": 0.3,
+    "yaw_stab": 0.7
+   },
+   "says": "Engine 3 dead. Fuel feed leaking until the wing valve shuts."
+  },
+  {
+   "id": "pod4_rich",
+   "zone": "pod_4",
+   "level": 1,
+   "art": "soot streaks at engine 4's nozzles, grazed cheek",
+   "effects": {
+    "thrust": {
+     "4": 0.92
+    },
+    "fuel_use": 1.15
+   },
+   "says": "Engine 4 running rich: 92% thrust, +15% fuel."
+  },
+  {
+   "id": "pod4_cheek",
+   "zone": "pod_4",
+   "level": 2,
+   "art": "engine 4 armour cheek blown off, fin bent 24 deg",
+   "effects": {
+    "thrust": {
+     "4": 0.85
+    },
+    "yaw_stab": 0.85
+   },
+   "says": "Engine 4 bare and derated to 85%; the next hit there goes into the core. Yaw wanders."
+  },
+  {
+   "id": "pod4_burst",
+   "zone": "pod_4",
+   "level": 3,
+   "art": "engine 4 burst outward, core visible, fin gone",
+   "effects": {
+    "thrust": {
+     "4": 0.0
+    },
+    "fuel_leak": 1.8,
+    "fire_risk": 0.3,
+    "yaw_stab": 0.7
+   },
+   "says": "Engine 4 dead. Fuel feed leaking until the wing valve shuts."
+  },
+  {
+   "id": "wingFL_graze",
+   "zone": "wing_FL",
+   "level": 1,
+   "art": "scorched, grazed top skin",
+   "effects": {
+    "drag": 1.01
+   },
+   "says": "Cosmetic."
+  },
+  {
+   "id": "wingFL_peel",
+   "zone": "wing_FL",
+   "level": 2,
+   "art": "top panel peeled: spars, ribs, lines exposed",
+   "effects": {
+    "lift": {
+     "L_front": 0.8
+    },
+    "drag": 1.05,
+    "hyd_exposed": true
+   },
+   "says": "Front left wing 80% lift; hydraulic lines exposed."
+  },
+  {
+   "id": "gearFL_door",
+   "zone": "wing_FL",
+   "level": 2,
+   "art": "outer gear door torn off (lies on the ground when landed)",
+   "effects": {
+    "drag": 1.03
+   },
+   "says": "Leg works; the bay stays open in flight (+3% drag)."
+  },
+  {
+   "id": "wingFL_break",
+   "zone": "wing_FL",
+   "level": 3,
+   "art": "wing broken at the peeled bay; engine 1 droops 16 deg",
+   "effects": {
+    "lift": {
+     "L_front": 0.0
+    },
+    "thrust": {
+     "1": 0.0
+    },
+    "fuel_leak": 3.5,
+    "flightworthy": false
+   },
+   "says": "Wing carries nothing. Fuel line torn: leaks until isolated."
+  },
+  {
+   "id": "wingFR_graze",
+   "zone": "wing_FR",
+   "level": 1,
+   "art": "scorched, grazed top skin",
+   "effects": {
+    "drag": 1.01
+   },
+   "says": "Cosmetic."
+  },
+  {
+   "id": "wingFR_peel",
+   "zone": "wing_FR",
+   "level": 2,
+   "art": "top panel peeled: spars, ribs, lines exposed",
+   "effects": {
+    "lift": {
+     "R_front": 0.8
+    },
+    "drag": 1.05,
+    "hyd_exposed": true
+   },
+   "says": "Front right wing 80% lift; hydraulic lines exposed."
+  },
+  {
+   "id": "gearFR_door",
+   "zone": "wing_FR",
+   "level": 2,
+   "art": "outer gear door torn off (lies on the ground when landed)",
+   "effects": {
+    "drag": 1.03
+   },
+   "says": "Leg works; the bay stays open in flight (+3% drag)."
+  },
+  {
+   "id": "wingFR_break",
+   "zone": "wing_FR",
+   "level": 3,
+   "art": "wing broken at the peeled bay; engine 2 droops 16 deg",
+   "effects": {
+    "lift": {
+     "R_front": 0.0
+    },
+    "thrust": {
+     "2": 0.0
+    },
+    "fuel_leak": 3.5,
+    "flightworthy": false
+   },
+   "says": "Wing carries nothing. Fuel line torn: leaks until isolated."
+  },
+  {
+   "id": "wingRL_graze",
+   "zone": "wing_RL",
+   "level": 1,
+   "art": "scorched, grazed top skin",
+   "effects": {
+    "drag": 1.01
+   },
+   "says": "Cosmetic."
+  },
+  {
+   "id": "wingRL_peel",
+   "zone": "wing_RL",
+   "level": 2,
+   "art": "top panel peeled: spars, ribs, lines exposed",
+   "effects": {
+    "lift": {
+     "L_rear": 0.8
+    },
+    "drag": 1.05,
+    "hyd_exposed": true
+   },
+   "says": "Rear left wing 80% lift; hydraulic lines exposed."
+  },
+  {
+   "id": "gearRL_door",
+   "zone": "wing_RL",
+   "level": 2,
+   "art": "outer gear door torn off (lies on the ground when landed)",
+   "effects": {
+    "drag": 1.03
+   },
+   "says": "Leg works; the bay stays open in flight (+3% drag)."
+  },
+  {
+   "id": "wingRL_break",
+   "zone": "wing_RL",
+   "level": 3,
+   "art": "wing broken at the peeled bay; engine 3 droops 16 deg",
+   "effects": {
+    "lift": {
+     "L_rear": 0.0
+    },
+    "thrust": {
+     "3": 0.0
+    },
+    "fuel_leak": 3.5,
+    "flightworthy": false
+   },
+   "says": "Wing carries nothing. Fuel line torn: leaks until isolated."
+  },
+  {
+   "id": "wingRR_graze",
+   "zone": "wing_RR",
+   "level": 1,
+   "art": "scorched, grazed top skin",
+   "effects": {
+    "drag": 1.01
+   },
+   "says": "Cosmetic."
+  },
+  {
+   "id": "wingRR_peel",
+   "zone": "wing_RR",
+   "level": 2,
+   "art": "top panel peeled: spars, ribs, lines exposed",
+   "effects": {
+    "lift": {
+     "R_rear": 0.8
+    },
+    "drag": 1.05,
+    "hyd_exposed": true
+   },
+   "says": "Rear right wing 80% lift; hydraulic lines exposed."
+  },
+  {
+   "id": "gearRR_door",
+   "zone": "wing_RR",
+   "level": 2,
+   "art": "outer gear door torn off (lies on the ground when landed)",
+   "effects": {
+    "drag": 1.03
+   },
+   "says": "Leg works; the bay stays open in flight (+3% drag)."
+  },
+  {
+   "id": "wingRR_break",
+   "zone": "wing_RR",
+   "level": 3,
+   "art": "wing broken at the peeled bay; engine 4 droops 16 deg",
+   "effects": {
+    "lift": {
+     "R_rear": 0.0
+    },
+    "thrust": {
+     "4": 0.0
+    },
+    "fuel_leak": 3.5,
+    "flightworthy": false
+   },
+   "says": "Wing carries nothing. Fuel line torn: leaks until isolated."
+  },
+  {
+   "id": "bayL_graze",
+   "zone": "side_bay_L",
+   "level": 1,
+   "art": "glancing hits on the blister",
+   "effects": {
+    "armour": 0.85
+   },
+   "says": "Armour scored, still whole."
+  },
+  {
+   "id": "bayL_door",
+   "zone": "side_bay_L",
+   "level": 2,
+   "art": "side-bay armour door hanging by one hinge",
+   "effects": {
+    "drag": 1.06
+   },
+   "says": "Bay open to the air. Drag +6%, rattles at speed."
+  },
+  {
+   "id": "bayL_rounds",
+   "zone": "side_bay_L",
+   "level": 2,
+   "art": "two rounds through the blister (O2 bottles behind)",
+   "effects": {
+    "o2_lost": 3
+   },
+   "says": "3 O2 bottles holed. The bay is unpressurised: no cabin venting."
+  },
+  {
+   "id": "bayL_breach",
+   "zone": "side_bay_L",
+   "level": 3,
+   "art": "door gone, blister + hull breach (frames, deck, stores visible)",
+   "effects": {
+    "breach": {
+     "crew_deck": 6.5
+    },
+    "o2_lost": 8
+   },
+   "says": "Crew deck open (6.5 m2). 8 more O2 bottles gone."
+  },
+  {
+   "id": "bayL_plate",
+   "zone": "side_bay_L",
+   "level": 3,
+   "art": "flank plate hanging by its last bolt",
+   "effects": {
+    "armour": 0.4,
+    "drag": 1.04
+   },
+   "says": "The left side armour is down to 40%."
+  },
+  {
+   "id": "bayR_graze",
+   "zone": "side_bay_R",
+   "level": 1,
+   "art": "glancing hits on the blister",
+   "effects": {
+    "armour": 0.85
+   },
+   "says": "Armour scored, still whole."
+  },
+  {
+   "id": "bayR_door",
+   "zone": "side_bay_R",
+   "level": 2,
+   "art": "side-bay armour door hanging by one hinge",
+   "effects": {
+    "drag": 1.06
+   },
+   "says": "Bay open to the air. Drag +6%, rattles at speed."
+  },
+  {
+   "id": "bayR_rounds",
+   "zone": "side_bay_R",
+   "level": 2,
+   "art": "two rounds through the blister (O2 bottles behind)",
+   "effects": {
+    "o2_lost": 3
+   },
+   "says": "3 O2 bottles holed. The bay is unpressurised: no cabin venting."
+  },
+  {
+   "id": "bayR_breach",
+   "zone": "side_bay_R",
+   "level": 3,
+   "art": "door gone, blister + hull breach (frames, deck, stores visible)",
+   "effects": {
+    "breach": {
+     "crew_deck": 6.5
+    },
+    "o2_lost": 8
+   },
+   "says": "Crew deck open (6.5 m2). 8 more O2 bottles gone."
+  },
+  {
+   "id": "bayR_plate",
+   "zone": "side_bay_R",
+   "level": 3,
+   "art": "flank plate hanging by its last bolt",
+   "effects": {
+    "armour": 0.4,
+    "drag": 1.04
+   },
+   "says": "The right side armour is down to 40%."
+  },
+  {
+   "id": "roof_scorch",
+   "zone": "roof",
+   "level": 1,
+   "art": "scorched spine plates",
+   "effects": {
+    "power": 0.95
+   },
+   "says": "Radiator spine scorched: power 95%."
+  },
+  {
+   "id": "roof_fire",
+   "zone": "roof",
+   "level": 2,
+   "art": "fire vented through the roof between the spine plates",
+   "effects": {
+    "breach": {
+     "engineering": 1.1
+    },
+    "power": 0.6,
+    "fire_out_by_vent": true
+   },
+   "says": "Engineering open to the outside (1.1 m2). Power 60%. In vacuum the fire dies with the air."
+  },
+  {
+   "id": "roof_burn",
+   "zone": "roof",
+   "level": 3,
+   "art": "roof burn-through grows, antenna mast gone",
+   "effects": {
+    "breach": {
+     "engineering": 3.8
+    },
+    "power": 0.35,
+    "comms": "short range only"
+   },
+   "says": "Engineering open 3.8 m2. Power 35%: shields off. Long-range comms lost."
+  },
+  {
+   "id": "pane_crack",
+   "zone": "cockpit",
+   "level": 1,
+   "art": "one cracked side pane",
+   "effects": {
+    "pane_risk": 0.15
+   },
+   "says": "Pane holds; 15% chance per hard manoeuvre in vacuum that it lets go."
+  },
+  {
+   "id": "pane_crack2",
+   "zone": "cockpit",
+   "level": 2,
+   "art": "second side pane cracked",
+   "effects": {
+    "pane_risk": 0.3
+   },
+   "says": "Two cracked panes: 30% chance of losing one under load in vacuum."
+  },
+  {
+   "id": "nose_rounds",
+   "zone": "cockpit",
+   "level": 2,
+   "art": "two rounds through the nose skin into the avionics bay",
+   "effects": {
+    "sensors": 0.5
+   },
+   "says": "Avionics hit: scanner and radar range halved."
+  },
+  {
+   "id": "pane_gone",
+   "zone": "cockpit",
+   "level": 3,
+   "art": "cracked side pane shattered",
+   "effects": {
+    "breach": {
+     "cockpit": 0.55
+    }
+   },
+   "says": "Cockpit open (0.55 m2): fly suited or from the backup seat."
+  },
+  {
+   "id": "nose_breach",
+   "zone": "cockpit",
+   "level": 3,
+   "art": "nose skin torn open: frames, avionics racks, lift shaft visible",
+   "effects": {
+    "sensors": 0.0
+   },
+   "says": "Avionics bay wrecked: scanner and radar dead."
+  },
+  {
+   "id": "belly_scrape",
+   "zone": "hold",
+   "level": 1,
+   "art": "long belly scrape + grazes on the hold roof",
+   "effects": {},
+   "says": "Cosmetic. Paint and primer gone."
+  },
+  {
+   "id": "hold_rounds",
+   "zone": "hold",
+   "level": 2,
+   "art": "two rounds through the hold roof (strafed from above)",
+   "effects": {
+    "breach": {
+     "hold": 0.25
+    },
+    "cargo_lost": 0.1
+   },
+   "says": "Hold leaking slowly (0.25 m2); some cargo hit."
+  },
+  {
+   "id": "hold_breach",
+   "zone": "hold",
+   "level": 3,
+   "art": "hold roof torn open: frames and cargo visible",
+   "effects": {
+    "breach": {
+     "hold": 4.5
+    },
+    "cargo_lost": 0.35
+   },
+   "says": "Hold open (4.5 m2). A third of the cargo is lost or ruined."
+  }
+ ],
+ "repairs": {
+  "pod1_rich": [
+   "injector set x1"
+  ],
+  "pod1_cheek": [
+   "armour cheek (shop)"
+  ],
+  "pod1_burst": [
+   "engine core (shop)",
+   "cowl panel x2"
+  ],
+  "pod2_rich": [
+   "injector set x1"
+  ],
+  "pod2_cheek": [
+   "armour cheek (shop)"
+  ],
+  "pod2_burst": [
+   "engine core (shop)",
+   "cowl panel x2"
+  ],
+  "pod3_rich": [
+   "injector set x1"
+  ],
+  "pod3_cheek": [
+   "armour cheek (shop)",
+   "fin (shop) or straighten"
+  ],
+  "pod3_burst": [
+   "engine core (shop)",
+   "cowl panel x2"
+  ],
+  "pod4_rich": [
+   "injector set x1"
+  ],
+  "pod4_cheek": [
+   "armour cheek (shop)",
+   "fin (shop) or straighten"
+  ],
+  "pod4_burst": [
+   "engine core (shop)",
+   "cowl panel x2"
+  ],
+  "wingFL_graze": [],
+  "wingFL_peel": [
+   "skin panel x1",
+   "hydraulic line x1"
+  ],
+  "gearFL_door": [
+   "gear door x1"
+  ],
+  "wingFL_break": [
+   "outer wing (shop)",
+   "fuel line x1",
+   "hydraulic line x1"
+  ],
+  "wingFR_graze": [],
+  "wingFR_peel": [
+   "skin panel x1",
+   "hydraulic line x1"
+  ],
+  "gearFR_door": [
+   "gear door x1"
+  ],
+  "wingFR_break": [
+   "outer wing (shop)",
+   "fuel line x1",
+   "hydraulic line x1"
+  ],
+  "wingRL_graze": [],
+  "wingRL_peel": [
+   "skin panel x1",
+   "hydraulic line x1"
+  ],
+  "gearRL_door": [
+   "gear door x1"
+  ],
+  "wingRL_break": [
+   "outer wing (shop)",
+   "fuel line x1",
+   "hydraulic line x1"
+  ],
+  "wingRR_graze": [],
+  "wingRR_peel": [
+   "skin panel x1",
+   "hydraulic line x1"
+  ],
+  "gearRR_door": [
+   "gear door x1"
+  ],
+  "wingRR_break": [
+   "outer wing (shop)",
+   "fuel line x1",
+   "hydraulic line x1"
+  ],
+  "bayL_graze": [
+   "armour filler x1"
+  ],
+  "bayL_door": [
+   "hinge kit x1"
+  ],
+  "bayL_rounds": [
+   "O2 bottle x3",
+   "patch plate x2"
+  ],
+  "bayL_breach": [
+   "frame section (shop)",
+   "patch plate x6",
+   "O2 bottle x8"
+  ],
+  "bayL_plate": [
+   "bolts + bracket x1"
+  ],
+  "bayR_graze": [
+   "armour filler x1"
+  ],
+  "bayR_door": [
+   "hinge kit x1"
+  ],
+  "bayR_rounds": [
+   "O2 bottle x3",
+   "patch plate x2"
+  ],
+  "bayR_breach": [
+   "frame section (shop)",
+   "patch plate x6",
+   "O2 bottle x8"
+  ],
+  "bayR_plate": [
+   "bolts + bracket x1"
+  ],
+  "roof_scorch": [],
+  "roof_fire": [
+   "patch plate x3",
+   "wiring loom x2",
+   "power coupling x1"
+  ],
+  "roof_burn": [
+   "patch plate x6",
+   "wiring loom x4",
+   "antenna mast x1"
+  ],
+  "pane_crack": [
+   "side pane x1"
+  ],
+  "pane_crack2": [
+   "side pane x1"
+  ],
+  "nose_rounds": [
+   "avionics card x2",
+   "patch plate x2"
+  ],
+  "pane_gone": [
+   "side pane x1"
+  ],
+  "nose_breach": [
+   "avionics rack (shop)",
+   "patch plate x4"
+  ],
+  "belly_scrape": [],
+  "hold_rounds": [
+   "patch plate x2"
+  ],
+  "hold_breach": [
+   "frame section (shop)",
+   "patch plate x6"
+  ]
+ },
+ "presets": {
+  "0": {},
+  "1": {
+   "pod_2": 1,
+   "side_bay_R": 1,
+   "cockpit": 1,
+   "hold": 1
+  },
+  "2": {
+   "pod_2": 3,
+   "pod_4": 2,
+   "wing_FR": 2,
+   "side_bay_R": 2,
+   "roof": 2,
+   "cockpit": 2,
+   "hold": 1
+  },
+  "3": {
+   "pod_2": 3,
+   "pod_4": 3,
+   "wing_FR": 3,
+   "side_bay_R": 3,
+   "roof": 3,
+   "cockpit": 3,
+   "hold": 2
+  }
+ },
+ "mixes": {
+  "left engines shot out": {
+   "pod_1": 3,
+   "pod_3": 2,
+   "wing_FL": 1,
+   "side_bay_L": 1
+  },
+  "nose-first crash": {
+   "cockpit": 3,
+   "wing_FL": 2,
+   "wing_FR": 2,
+   "hold": 1
+  },
+  "hold raid": {
+   "hold": 3,
+   "side_bay_L": 2,
+   "side_bay_R": 2
+  },
+  "rear wing lost": {
+   "wing_RL": 3,
+   "pod_3": 2,
+   "roof": 1
+  }
+ },
+ "reports": [
+  {
+   "name": "Story stage 0: clean",
+   "zones": {},
+   "state": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "lift": {
+     "L_front": 1.0,
+     "R_front": 1.0,
+     "L_rear": 1.0,
+     "R_rear": 1.0
+    },
+    "breach": {},
+    "o2": 44,
+    "power": 1.0,
+    "drag": 1.0,
+    "yaw": 1.0,
+    "fuel_leak": 0.0,
+    "pane_risk": 0.0,
+    "flightworthy": true,
+    "comms": "full",
+    "fuel_use": 1.0,
+    "sensors": 1.0,
+    "cargo_lost": 0.0,
+    "armour": {
+     "L": 1.0,
+     "R": 1.0
+    },
+    "events": [],
+    "zones": {}
+   },
+   "env": {
+    "ground": {
+     "label": "Landed, breathable air",
+     "compartments": {},
+     "hover_tw": 1.65,
+     "can_hover": true,
+     "landing_speed_ms": 0.0,
+     "can_fly": true,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    },
+    "thin_air": {
+     "label": "High altitude / thin, toxic air",
+     "compartments": {},
+     "hover_tw": 1.65,
+     "can_hover": true,
+     "landing_speed_ms": 0.0,
+     "can_fly": true,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    },
+    "space": {
+     "label": "Space",
+     "compartments": {},
+     "hover_tw": null,
+     "can_hover": true,
+     "landing_speed_ms": null,
+     "can_fly": true,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    }
+   },
+   "repairs": []
+  },
+  {
+   "name": "Story stage 1: light",
+   "zones": {
+    "pod_2": 1,
+    "side_bay_R": 1,
+    "cockpit": 1,
+    "hold": 1
+   },
+   "state": {
+    "thrust": {
+     "1": 1.0,
+     "2": 0.92,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "lift": {
+     "L_front": 1.0,
+     "R_front": 1.0,
+     "L_rear": 1.0,
+     "R_rear": 1.0
+    },
+    "breach": {},
+    "o2": 44,
+    "power": 1.0,
+    "drag": 1.0,
+    "yaw": 1.0,
+    "fuel_leak": 0.0,
+    "pane_risk": 0.15,
+    "flightworthy": true,
+    "comms": "full",
+    "fuel_use": 1.15,
+    "sensors": 1.0,
+    "cargo_lost": 0.0,
+    "armour": {
+     "L": 1.0,
+     "R": 0.85
+    },
+    "events": [
+     "pod2_rich",
+     "bayR_graze",
+     "pane_crack",
+     "belly_scrape"
+    ],
+    "zones": {
+     "pod_2": 1,
+     "side_bay_R": 1,
+     "cockpit": 1,
+     "hold": 1
+    }
+   },
+   "env": {
+    "ground": {
+     "label": "Landed, breathable air",
+     "compartments": {},
+     "hover_tw": 1.58,
+     "can_hover": true,
+     "landing_speed_ms": 0.0,
+     "can_fly": true,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    },
+    "thin_air": {
+     "label": "High altitude / thin, toxic air",
+     "compartments": {},
+     "hover_tw": 1.58,
+     "can_hover": true,
+     "landing_speed_ms": 0.0,
+     "can_fly": true,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    },
+    "space": {
+     "label": "Space",
+     "compartments": {},
+     "hover_tw": null,
+     "can_hover": true,
+     "landing_speed_ms": null,
+     "can_fly": true,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    }
+   },
+   "repairs": [
+    "injector set x1",
+    "armour filler x1",
+    "side pane x1"
+   ]
+  },
+  {
+   "name": "Story stage 2: heavy",
+   "zones": {
+    "pod_2": 3,
+    "pod_4": 2,
+    "wing_FR": 2,
+    "side_bay_R": 2,
+    "roof": 2,
+    "cockpit": 2,
+    "hold": 1
+   },
+   "state": {
+    "thrust": {
+     "1": 1.0,
+     "2": 0.0,
+     "3": 1.0,
+     "4": 0.85
+    },
+    "lift": {
+     "L_front": 1.0,
+     "R_front": 0.8,
+     "L_rear": 1.0,
+     "R_rear": 1.0
+    },
+    "breach": {
+     "engineering": 1.1
+    },
+    "o2": 41,
+    "power": 0.6,
+    "drag": 1.158,
+    "yaw": 0.85,
+    "fuel_leak": 1.8,
+    "pane_risk": 0.3,
+    "flightworthy": true,
+    "comms": "full",
+    "fuel_use": 1.322,
+    "sensors": 0.5,
+    "cargo_lost": 0.0,
+    "armour": {
+     "L": 1.0,
+     "R": 0.85
+    },
+    "events": [
+     "pod2_rich",
+     "pod2_cheek",
+     "pod2_burst",
+     "pod4_rich",
+     "pod4_cheek",
+     "wingFR_graze",
+     "wingFR_peel",
+     "gearFR_door",
+     "bayR_graze",
+     "bayR_door",
+     "bayR_rounds",
+     "roof_scorch",
+     "roof_fire",
+     "pane_crack",
+     "pane_crack2",
+     "nose_rounds",
+     "belly_scrape"
+    ],
+    "zones": {
+     "pod_2": 3,
+     "pod_4": 2,
+     "wing_FR": 2,
+     "side_bay_R": 2,
+     "roof": 2,
+     "cockpit": 2,
+     "hold": 1
+    }
+   },
+   "env": {
+    "ground": {
+     "label": "Landed, breathable air",
+     "compartments": {
+      "engineering": {
+       "after_seal_kPa": 101.3,
+       "final_kPa": 101.3,
+       "breached": true
+      }
+     },
+     "hover_tw": 0.7,
+     "can_hover": false,
+     "landing_speed_ms": 110.0,
+     "can_fly": true,
+     "o2_hours": 18.4,
+     "suits": [
+      "safe rooms: cockpit, crew_deck, hold"
+     ],
+     "fire": "burning: crew fights it"
+    },
+    "thin_air": {
+     "label": "High altitude / thin, toxic air",
+     "compartments": {
+      "cockpit": {
+       "after_seal_kPa": 81.8,
+       "final_kPa": 81.8,
+       "breached": false
+      },
+      "crew_deck": {
+       "after_seal_kPa": 82.0,
+       "final_kPa": 82.0,
+       "breached": false
+      },
+      "engineering": {
+       "alarm": 4.1,
+       "suits": 4.9,
+       "after_seal_kPa": 61.5,
+       "final_kPa": 22.0,
+       "breached": true
+      },
+      "hold": {
+       "after_seal_kPa": 82.0,
+       "final_kPa": 82.0,
+       "breached": false
+      }
+     },
+     "hover_tw": 0.7,
+     "can_hover": false,
+     "landing_speed_ms": 220.0,
+     "can_fly": false,
+     "o2_hours": 18.4,
+     "suits": [
+      "engineering: helmets on within 5 s"
+     ],
+     "fire": "burning: crew fights it"
+    },
+    "space": {
+     "label": "Space",
+     "compartments": {
+      "cockpit": {
+       "after_seal_kPa": 81.8,
+       "final_kPa": 81.8,
+       "breached": false
+      },
+      "crew_deck": {
+       "after_seal_kPa": 82.0,
+       "final_kPa": 82.0,
+       "breached": false
+      },
+      "engineering": {
+       "alarm": 4.1,
+       "suits": 4.9,
+       "armstrong": 8.9,
+       "after_seal_kPa": 61.5,
+       "final_kPa": 0.0,
+       "breached": true
+      },
+      "hold": {
+       "after_seal_kPa": 82.0,
+       "final_kPa": 82.0,
+       "breached": false
+      }
+     },
+     "hover_tw": null,
+     "can_hover": true,
+     "landing_speed_ms": null,
+     "can_fly": true,
+     "o2_hours": 18.4,
+     "suits": [
+      "engineering: helmets on within 5 s"
+     ],
+     "fire": "out (no air)"
+    }
+   },
+   "repairs": [
+    "injector set x2",
+    "armour cheek (shop)",
+    "engine core (shop)",
+    "cowl panel x2",
+    "fin (shop) or straighten",
+    "skin panel x1",
+    "hydraulic line x1",
+    "gear door x1",
+    "armour filler x1",
+    "hinge kit x1",
+    "O2 bottle x3",
+    "patch plate x7",
+    "wiring loom x2",
+    "power coupling x1",
+    "side pane x2",
+    "avionics card x2"
+   ]
+  },
+  {
+   "name": "Story stage 3: wrecked",
+   "zones": {
+    "pod_2": 3,
+    "pod_4": 3,
+    "wing_FR": 3,
+    "side_bay_R": 3,
+    "roof": 3,
+    "cockpit": 3,
+    "hold": 2
+   },
+   "state": {
+    "thrust": {
+     "1": 1.0,
+     "2": 0.0,
+     "3": 1.0,
+     "4": 0.0
+    },
+    "lift": {
+     "L_front": 1.0,
+     "R_front": 0.0,
+     "L_rear": 1.0,
+     "R_rear": 1.0
+    },
+    "breach": {
+     "crew_deck": 6.5,
+     "engineering": 3.8,
+     "cockpit": 0.55,
+     "hold": 0.25
+    },
+    "o2": 33,
+    "power": 0.35,
+    "drag": 1.204,
+    "yaw": 0.7,
+    "fuel_leak": 7.1,
+    "pane_risk": 0.3,
+    "flightworthy": false,
+    "comms": "short range only",
+    "fuel_use": 1.322,
+    "sensors": 0.0,
+    "cargo_lost": 0.1,
+    "armour": {
+     "L": 1.0,
+     "R": 0.4
+    },
+    "events": [
+     "pod2_rich",
+     "pod2_cheek",
+     "pod2_burst",
+     "pod4_rich",
+     "pod4_cheek",
+     "pod4_burst",
+     "wingFR_graze",
+     "wingFR_peel",
+     "gearFR_door",
+     "wingFR_break",
+     "bayR_graze",
+     "bayR_door",
+     "bayR_rounds",
+     "bayR_breach",
+     "bayR_plate",
+     "roof_scorch",
+     "roof_fire",
+     "roof_burn",
+     "pane_crack",
+     "pane_crack2",
+     "nose_rounds",
+     "pane_gone",
+     "nose_breach",
+     "belly_scrape",
+     "hold_rounds"
+    ],
+    "zones": {
+     "pod_2": 3,
+     "pod_4": 3,
+     "wing_FR": 3,
+     "side_bay_R": 3,
+     "roof": 3,
+     "cockpit": 3,
+     "hold": 2
+    }
+   },
+   "env": {
+    "ground": {
+     "label": "Landed, breathable air",
+     "compartments": {
+      "cockpit": {
+       "after_seal_kPa": 101.3,
+       "final_kPa": 101.3,
+       "breached": true
+      },
+      "crew_deck": {
+       "after_seal_kPa": 101.0,
+       "final_kPa": 101.3,
+       "breached": true
+      },
+      "engineering": {
+       "after_seal_kPa": 101.1,
+       "final_kPa": 101.3,
+       "breached": true
+      },
+      "hold": {
+       "after_seal_kPa": 101.0,
+       "final_kPa": 101.3,
+       "breached": true
+      }
+     },
+     "hover_tw": 0.0,
+     "can_hover": false,
+     "landing_speed_ms": null,
+     "can_fly": false,
+     "o2_hours": 14.8,
+     "suits": [],
+     "fire": "burning: crew fights it"
+    },
+    "thin_air": {
+     "label": "High altitude / thin, toxic air",
+     "compartments": {
+      "cockpit": {
+       "alarm": 0.3,
+       "suits": 0.9,
+       "after_seal_kPa": 22.0,
+       "final_kPa": 22.0,
+       "breached": true
+      },
+      "crew_deck": {
+       "alarm": 0.4,
+       "suits": 0.9,
+       "after_seal_kPa": 22.0,
+       "final_kPa": 22.0,
+       "breached": true
+      },
+      "engineering": {
+       "alarm": 0.3,
+       "suits": 0.9,
+       "after_seal_kPa": 22.0,
+       "final_kPa": 22.0,
+       "breached": true
+      },
+      "hold": {
+       "alarm": 1.1,
+       "suits": 2.4,
+       "after_seal_kPa": 29.5,
+       "final_kPa": 22.0,
+       "breached": true
+      }
+     },
+     "hover_tw": 0.0,
+     "can_hover": false,
+     "landing_speed_ms": null,
+     "can_fly": false,
+     "o2_hours": 14.8,
+     "suits": [
+      "cockpit: helmets on within 1 s",
+      "crew_deck: helmets on within 1 s",
+      "engineering: helmets on within 1 s",
+      "hold: helmets on within 2 s"
+     ],
+     "fire": "burning: crew fights it"
+    },
+    "space": {
+     "label": "Space",
+     "compartments": {
+      "cockpit": {
+       "alarm": 0.3,
+       "suits": 0.9,
+       "armstrong": 4.4,
+       "after_seal_kPa": 5.4,
+       "final_kPa": 0.0,
+       "breached": true
+      },
+      "crew_deck": {
+       "alarm": 0.4,
+       "suits": 0.9,
+       "armstrong": 4.8,
+       "after_seal_kPa": 7.9,
+       "final_kPa": 0.0,
+       "breached": true
+      },
+      "engineering": {
+       "alarm": 0.3,
+       "suits": 0.9,
+       "armstrong": 4.4,
+       "after_seal_kPa": 5.2,
+       "final_kPa": 0.0,
+       "breached": true
+      },
+      "hold": {
+       "alarm": 1.1,
+       "suits": 2.4,
+       "armstrong": 69.8,
+       "after_seal_kPa": 28.9,
+       "final_kPa": 2.0,
+       "breached": true
+      }
+     },
+     "hover_tw": null,
+     "can_hover": true,
+     "landing_speed_ms": null,
+     "can_fly": false,
+     "o2_hours": 14.8,
+     "suits": [
+      "cockpit: helmets on within 1 s",
+      "crew_deck: helmets on within 1 s",
+      "engineering: helmets on within 1 s",
+      "hold: helmets on within 2 s"
+     ],
+     "fire": "out (no air)"
+    }
+   },
+   "repairs": [
+    "injector set x2",
+    "armour cheek (shop)",
+    "engine core (shop)",
+    "cowl panel x4",
+    "fin (shop) or straighten",
+    "skin panel x1",
+    "hydraulic line x2",
+    "gear door x1",
+    "outer wing (shop)",
+    "fuel line x1",
+    "armour filler x1",
+    "hinge kit x1",
+    "O2 bottle x11",
+    "patch plate x25",
+    "frame section (shop)",
+    "bolts + bracket x1",
+    "wiring loom x6",
+    "power coupling x1",
+    "antenna mast x1",
+    "side pane x3",
+    "avionics card x2",
+    "avionics rack (shop)"
+   ]
+  },
+  {
+   "name": "left engines shot out",
+   "zones": {
+    "pod_1": 3,
+    "pod_3": 2,
+    "wing_FL": 1,
+    "side_bay_L": 1
+   },
+   "state": {
+    "thrust": {
+     "1": 0.0,
+     "2": 1.0,
+     "3": 0.85,
+     "4": 1.0
+    },
+    "lift": {
+     "L_front": 1.0,
+     "R_front": 1.0,
+     "L_rear": 1.0,
+     "R_rear": 1.0
+    },
+    "breach": {},
+    "o2": 44,
+    "power": 1.0,
+    "drag": 1.01,
+    "yaw": 0.85,
+    "fuel_leak": 1.8,
+    "pane_risk": 0.0,
+    "flightworthy": true,
+    "comms": "full",
+    "fuel_use": 1.322,
+    "sensors": 1.0,
+    "cargo_lost": 0.0,
+    "armour": {
+     "L": 0.85,
+     "R": 1.0
+    },
+    "events": [
+     "pod1_rich",
+     "pod1_cheek",
+     "pod1_burst",
+     "pod3_rich",
+     "pod3_cheek",
+     "wingFL_graze",
+     "bayL_graze"
+    ],
+    "zones": {
+     "pod_1": 3,
+     "pod_3": 2,
+     "wing_FL": 1,
+     "side_bay_L": 1
+    }
+   },
+   "env": {
+    "ground": {
+     "label": "Landed, breathable air",
+     "compartments": {},
+     "hover_tw": 0.7,
+     "can_hover": false,
+     "landing_speed_ms": 107.0,
+     "can_fly": true,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    },
+    "thin_air": {
+     "label": "High altitude / thin, toxic air",
+     "compartments": {},
+     "hover_tw": 0.7,
+     "can_hover": false,
+     "landing_speed_ms": 215.0,
+     "can_fly": false,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    },
+    "space": {
+     "label": "Space",
+     "compartments": {},
+     "hover_tw": null,
+     "can_hover": true,
+     "landing_speed_ms": null,
+     "can_fly": true,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    }
+   },
+   "repairs": [
+    "injector set x2",
+    "armour cheek (shop)",
+    "engine core (shop)",
+    "cowl panel x2",
+    "fin (shop) or straighten",
+    "armour filler x1"
+   ]
+  },
+  {
+   "name": "nose-first crash",
+   "zones": {
+    "cockpit": 3,
+    "wing_FL": 2,
+    "wing_FR": 2,
+    "hold": 1
+   },
+   "state": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "lift": {
+     "L_front": 0.8,
+     "R_front": 0.8,
+     "L_rear": 1.0,
+     "R_rear": 1.0
+    },
+    "breach": {
+     "cockpit": 0.55
+    },
+    "o2": 44,
+    "power": 1.0,
+    "drag": 1.193,
+    "yaw": 1.0,
+    "fuel_leak": 0.0,
+    "pane_risk": 0.3,
+    "flightworthy": true,
+    "comms": "full",
+    "fuel_use": 1.0,
+    "sensors": 0.0,
+    "cargo_lost": 0.0,
+    "armour": {
+     "L": 1.0,
+     "R": 1.0
+    },
+    "events": [
+     "wingFL_graze",
+     "wingFL_peel",
+     "gearFL_door",
+     "wingFR_graze",
+     "wingFR_peel",
+     "gearFR_door",
+     "pane_crack",
+     "pane_crack2",
+     "nose_rounds",
+     "pane_gone",
+     "nose_breach",
+     "belly_scrape"
+    ],
+    "zones": {
+     "cockpit": 3,
+     "wing_FL": 2,
+     "wing_FR": 2,
+     "hold": 1
+    }
+   },
+   "env": {
+    "ground": {
+     "label": "Landed, breathable air",
+     "compartments": {
+      "cockpit": {
+       "after_seal_kPa": 101.3,
+       "final_kPa": 101.3,
+       "breached": true
+      }
+     },
+     "hover_tw": 1.65,
+     "can_hover": true,
+     "landing_speed_ms": 0.0,
+     "can_fly": true,
+     "o2_hours": 19.8,
+     "suits": [
+      "safe rooms: crew_deck, engineering, hold"
+     ],
+     "fire": "none"
+    },
+    "thin_air": {
+     "label": "High altitude / thin, toxic air",
+     "compartments": {
+      "cockpit": {
+       "alarm": 4.1,
+       "suits": 4.4,
+       "after_seal_kPa": 38.1,
+       "final_kPa": 22.0,
+       "breached": true
+      },
+      "crew_deck": {
+       "after_seal_kPa": 91.0,
+       "final_kPa": 91.0,
+       "breached": false
+      },
+      "engineering": {
+       "after_seal_kPa": 91.2,
+       "final_kPa": 91.2,
+       "breached": false
+      },
+      "hold": {
+       "after_seal_kPa": 91.2,
+       "final_kPa": 91.2,
+       "breached": false
+      }
+     },
+     "hover_tw": 1.65,
+     "can_hover": true,
+     "landing_speed_ms": 0.0,
+     "can_fly": true,
+     "o2_hours": 19.8,
+     "suits": [
+      "cockpit: helmets on within 4 s"
+     ],
+     "fire": "none"
+    },
+    "space": {
+     "label": "Space",
+     "compartments": {
+      "cockpit": {
+       "alarm": 4.1,
+       "suits": 4.4,
+       "armstrong": 5.6,
+       "after_seal_kPa": 38.1,
+       "final_kPa": 0.0,
+       "breached": true
+      },
+      "crew_deck": {
+       "after_seal_kPa": 91.0,
+       "final_kPa": 91.0,
+       "breached": false
+      },
+      "engineering": {
+       "after_seal_kPa": 91.2,
+       "final_kPa": 91.2,
+       "breached": false
+      },
+      "hold": {
+       "after_seal_kPa": 91.2,
+       "final_kPa": 91.2,
+       "breached": false
+      }
+     },
+     "hover_tw": null,
+     "can_hover": true,
+     "landing_speed_ms": null,
+     "can_fly": true,
+     "o2_hours": 19.8,
+     "suits": [
+      "cockpit: helmets on within 4 s"
+     ],
+     "fire": "none"
+    }
+   },
+   "repairs": [
+    "skin panel x2",
+    "hydraulic line x2",
+    "gear door x2",
+    "side pane x3",
+    "avionics card x2",
+    "patch plate x6",
+    "avionics rack (shop)"
+   ]
+  },
+  {
+   "name": "hold raid",
+   "zones": {
+    "hold": 3,
+    "side_bay_L": 2,
+    "side_bay_R": 2
+   },
+   "state": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "lift": {
+     "L_front": 1.0,
+     "R_front": 1.0,
+     "L_rear": 1.0,
+     "R_rear": 1.0
+    },
+    "breach": {
+     "hold": 4.5
+    },
+    "o2": 38,
+    "power": 1.0,
+    "drag": 1.124,
+    "yaw": 1.0,
+    "fuel_leak": 0.0,
+    "pane_risk": 0.0,
+    "flightworthy": true,
+    "comms": "full",
+    "fuel_use": 1.0,
+    "sensors": 1.0,
+    "cargo_lost": 0.35,
+    "armour": {
+     "L": 0.85,
+     "R": 0.85
+    },
+    "events": [
+     "bayL_graze",
+     "bayL_door",
+     "bayL_rounds",
+     "bayR_graze",
+     "bayR_door",
+     "bayR_rounds",
+     "belly_scrape",
+     "hold_rounds",
+     "hold_breach"
+    ],
+    "zones": {
+     "hold": 3,
+     "side_bay_L": 2,
+     "side_bay_R": 2
+    }
+   },
+   "env": {
+    "ground": {
+     "label": "Landed, breathable air",
+     "compartments": {
+      "hold": {
+       "after_seal_kPa": 101.3,
+       "final_kPa": 101.3,
+       "breached": true
+      }
+     },
+     "hover_tw": 1.65,
+     "can_hover": true,
+     "landing_speed_ms": 0.0,
+     "can_fly": true,
+     "o2_hours": 17.1,
+     "suits": [
+      "safe rooms: cockpit, crew_deck, engineering"
+     ],
+     "fire": "none"
+    },
+    "thin_air": {
+     "label": "High altitude / thin, toxic air",
+     "compartments": {
+      "cockpit": {
+       "alarm": 1.7,
+       "suits": 3.7,
+       "after_seal_kPa": 46.3,
+       "final_kPa": 46.3,
+       "breached": false
+      },
+      "crew_deck": {
+       "alarm": 1.7,
+       "suits": 3.7,
+       "after_seal_kPa": 46.4,
+       "final_kPa": 46.4,
+       "breached": false
+      },
+      "engineering": {
+       "alarm": 1.6,
+       "suits": 3.5,
+       "after_seal_kPa": 45.4,
+       "final_kPa": 45.4,
+       "breached": false
+      },
+      "hold": {
+       "alarm": 1.2,
+       "suits": 3.1,
+       "after_seal_kPa": 33.2,
+       "final_kPa": 22.0,
+       "breached": true
+      }
+     },
+     "hover_tw": 1.65,
+     "can_hover": true,
+     "landing_speed_ms": 0.0,
+     "can_fly": true,
+     "o2_hours": 17.1,
+     "suits": [
+      "cockpit: helmets on within 4 s",
+      "crew_deck: helmets on within 4 s",
+      "engineering: helmets on within 4 s",
+      "hold: helmets on within 3 s"
+     ],
+     "fire": "none"
+    },
+    "space": {
+     "label": "Space",
+     "compartments": {
+      "cockpit": {
+       "alarm": 1.7,
+       "suits": 3.7,
+       "after_seal_kPa": 46.3,
+       "final_kPa": 46.3,
+       "breached": false
+      },
+      "crew_deck": {
+       "alarm": 1.7,
+       "suits": 3.7,
+       "after_seal_kPa": 46.4,
+       "final_kPa": 46.4,
+       "breached": false
+      },
+      "engineering": {
+       "alarm": 1.6,
+       "suits": 3.5,
+       "after_seal_kPa": 45.4,
+       "final_kPa": 45.4,
+       "breached": false
+      },
+      "hold": {
+       "alarm": 1.2,
+       "suits": 3.1,
+       "armstrong": 8.5,
+       "after_seal_kPa": 33.1,
+       "final_kPa": 0.0,
+       "breached": true
+      }
+     },
+     "hover_tw": null,
+     "can_hover": true,
+     "landing_speed_ms": null,
+     "can_fly": true,
+     "o2_hours": 17.1,
+     "suits": [
+      "cockpit: helmets on within 4 s",
+      "crew_deck: helmets on within 4 s",
+      "engineering: helmets on within 4 s",
+      "hold: helmets on within 3 s"
+     ],
+     "fire": "none"
+    }
+   },
+   "repairs": [
+    "armour filler x2",
+    "hinge kit x2",
+    "O2 bottle x6",
+    "patch plate x12",
+    "frame section (shop)"
+   ]
+  },
+  {
+   "name": "rear wing lost",
+   "zones": {
+    "wing_RL": 3,
+    "pod_3": 2,
+    "roof": 1
+   },
+   "state": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 0.0,
+     "4": 1.0
+    },
+    "lift": {
+     "L_front": 1.0,
+     "R_front": 1.0,
+     "L_rear": 0.0,
+     "R_rear": 1.0
+    },
+    "breach": {},
+    "o2": 44,
+    "power": 0.95,
+    "drag": 1.092,
+    "yaw": 0.85,
+    "fuel_leak": 3.5,
+    "pane_risk": 0.0,
+    "flightworthy": false,
+    "comms": "full",
+    "fuel_use": 1.15,
+    "sensors": 1.0,
+    "cargo_lost": 0.0,
+    "armour": {
+     "L": 1.0,
+     "R": 1.0
+    },
+    "events": [
+     "pod3_rich",
+     "pod3_cheek",
+     "wingRL_graze",
+     "wingRL_peel",
+     "gearRL_door",
+     "wingRL_break",
+     "roof_scorch"
+    ],
+    "zones": {
+     "wing_RL": 3,
+     "pod_3": 2,
+     "roof": 1
+    }
+   },
+   "env": {
+    "ground": {
+     "label": "Landed, breathable air",
+     "compartments": {},
+     "hover_tw": 0.82,
+     "can_hover": false,
+     "landing_speed_ms": null,
+     "can_fly": false,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    },
+    "thin_air": {
+     "label": "High altitude / thin, toxic air",
+     "compartments": {},
+     "hover_tw": 0.82,
+     "can_hover": false,
+     "landing_speed_ms": null,
+     "can_fly": false,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    },
+    "space": {
+     "label": "Space",
+     "compartments": {},
+     "hover_tw": null,
+     "can_hover": true,
+     "landing_speed_ms": null,
+     "can_fly": false,
+     "o2_hours": 19.8,
+     "suits": [],
+     "fire": "none"
+    }
+   },
+   "repairs": [
+    "injector set x1",
+    "armour cheek (shop)",
+    "fin (shop) or straighten",
+    "skin panel x1",
+    "hydraulic line x2",
+    "gear door x1",
+    "outer wing (shop)",
+    "fuel line x1"
+   ]
+  }
+ ],
+ "single_zone": {
+  "pod_1": {
+   "1": {
+    "thrust": {
+     "1": 0.92,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.58,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 0.85,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.52,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 0.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 0.82,
+    "flightworthy": true
+   }
+  },
+  "pod_2": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 0.92,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.58,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 0.85,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.52,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 1.0,
+     "2": 0.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 0.82,
+    "flightworthy": true
+   }
+  },
+  "pod_3": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 0.92,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.58,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 0.85,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.52,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 0.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 0.82,
+    "flightworthy": true
+   }
+  },
+  "pod_4": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 0.92
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.58,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 0.85
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.52,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 0.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 0.82,
+    "flightworthy": true
+   }
+  },
+  "wing_FL": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 0.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 0.82,
+    "flightworthy": false
+   }
+  },
+  "wing_FR": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 1.0,
+     "2": 0.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 0.82,
+    "flightworthy": false
+   }
+  },
+  "wing_RL": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 0.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 0.82,
+    "flightworthy": false
+   }
+  },
+  "wing_RR": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 0.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 0.82,
+    "flightworthy": false
+   }
+  },
+  "side_bay_L": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {
+     "crew_deck": 6.5
+    },
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   }
+  },
+  "side_bay_R": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {
+     "crew_deck": 6.5
+    },
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   }
+  },
+  "roof": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 0.95,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {
+     "engineering": 1.1
+    },
+    "power": 0.6,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {
+     "engineering": 3.8
+    },
+    "power": 0.35,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   }
+  },
+  "cockpit": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {
+     "cockpit": 0.55
+    },
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   }
+  },
+  "hold": {
+   "1": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {},
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "2": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {
+     "hold": 0.25
+    },
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   },
+   "3": {
+    "thrust": {
+     "1": 1.0,
+     "2": 1.0,
+     "3": 1.0,
+     "4": 1.0
+    },
+    "breach": {
+     "hold": 4.5
+    },
+    "power": 1.0,
+    "hover_tw_1g": 1.65,
+    "flightworthy": true
+   }
+  }
+ }
+}

@@ -20,6 +20,7 @@ QUICK = "quick" in argv
 import bpy, bmesh
 from mathutils import Vector, Matrix
 import kit, a2, art, art_look, art_damage as AD, damage_model as dm
+import moving
 
 AD.EXPORT[0] = True
 _noop = lambda *a, **k: None
@@ -41,7 +42,7 @@ def inside(p, bx): return any(b[0] <= p[0] <= b[1] and b[2] <= p[1] <= b[3] and 
 
 def fresh():
     bpy.ops.wm.read_homefile(use_empty=True)
-    kit.MATS.clear(); art.CUTMAT = None; art.ATTACH.clear(); art.HOST.clear()
+    kit.MATS.clear(); art.CUTMAT = None; art.ATTACH.clear(); art.HOST.clear(); art.GROUND.clear(); art.GROUND_LAY.clear()
 
 def presplit():
     """bisect every skin on all zone-box planes, so no face straddles a box edge (identical in every build)."""
@@ -77,6 +78,7 @@ def snapshot():
         oe.to_mesh_clear()
         out[o.name] = dict(faces=faces, host=art.HOST.get(o.name, o.name))
     out["__fields__"] = [dict(f) for f in art_look.FIELDS]
+    out["__ground__"] = sorted(art.GROUND)
     out["__mats__"] = {m.name: mat_info(m) for m in bpy.data.materials}
     return out
 
@@ -111,7 +113,10 @@ def split(n, faces, bx):
 
 # ---------------------------------------------------------------- pivots: which part hangs on what
 def pivot_of(name, host):
-    """root | tilt_pod_N | break_wing_X (outer wing) ; pods on a wing tip are inside that wing's break pivot."""
+    """root | tilt_pod_N | break_wing_X (outer wing) | move_<piece> (legs, bay doors, ramp: keyed, see moving.py);
+    pods on a wing tip are inside that wing's break pivot."""
+    for nm in (name, host):
+        if moving.is_mover(nm): return "move_" + moving.base_name(nm)
     for z, d in dm.ZONES.items():
         if d["kind"] != "wing": continue
         s = 1 if d["side"] == "L" else -1
@@ -139,6 +144,8 @@ def pivots():
 # ---------------------------------------------------------------- the variants
 def main():
     t0 = time.time()
+    MOVING = moving.keys()
+    print(f"moving pieces keyed: {len(MOVING['parts'])}, worst fit {MOVING['worst']}, {time.time() - t0:.0f} s", flush=True)
     clean = build()
     print(f"clean: {len(clean) - 2} parts, {time.time() - t0:.0f} s", flush=True)
     variants = {}   # zone -> {level or 'open:<panel>': snapshot}
@@ -199,8 +206,10 @@ def main():
     # ---------------------------------------------------------------- assemble the export scene
     fresh()
     groups = {}   # (pivot, group) -> {material: [faces]}
-    def add(group, n, faces, host):
+    def add(group, n, faces, host, ground=False):
         pv = pivot_of(n, host)
+        if ground:   # loose on the pad (debris, removed service plates): ship frame, own group, the game shows it once landed
+            pv = "root"; group = group + "_ground"
         for f, m in faces: groups.setdefault((pv, group), {}).setdefault(m, []).append(f)
     lv_names = {"livery": ("ST_", "ART_patch")}
     cut_zones = {}
@@ -221,14 +230,15 @@ def main():
         for n in p["cut"]: add(f"dmg_{z}_L0", n, split(n, clean[n]["faces"], bx)[0], clean[n]["host"])
         for v, snap in variants[z].items():
             g = f"dmg_{z}_L{v}" if isinstance(v, int) else v
+            gset = set(snap.get("__ground__", []))
             for n in p["whole"]:
-                if n in snap and not n.startswith(lv_names["livery"]): add(g, n, snap[n]["faces"], snap[n]["host"])
+                if n in snap and not n.startswith(lv_names["livery"]): add(g, n, snap[n]["faces"], snap[n]["host"], n in gset)
             for n in p["cut"]:
                 if n in snap: add(g, n, split(n, snap[n]["faces"], bx)[0], snap[n]["host"])
             for n in p["new"].get(v, []):
                 fs = snap[n]["faces"]
                 if n.startswith(PIECE + PARTS): fs = split(n, fs, bx)[0]
-                add(g, n, fs, snap[n]["host"])
+                add(g, n, fs, snap[n]["host"], n in gset)
     ENGN = {"A_fpod1": "1", "A_fpod-1": "2", "A_rpod1": "3", "A_rpod-1": "4"}
     for liv, snap in (("factory", clean), ("trader", trader)):
         for n, d in snap.items():
@@ -262,6 +272,8 @@ def main():
     pv_obj = {"root": root}; PV = pivots()
     def pivot(pn):
         if pn in pv_obj: return pv_obj[pn]
+        if pn.startswith("move_") and pn not in PV:   # keyed pieces: pivot at the ship origin, the keys are whole ship-frame transforms
+            PV[pn] = dict(origin=[0.0, 0.0, 0.0], keyed=pn[5:]); PIVOT_PARENT[pn] = "root"
         par = pivot(PIVOT_PARENT[pn]); e = bpy.data.objects.new(f"pivot_{pn}", None); bpy.context.scene.collection.objects.link(e)
         e.matrix_world = Matrix.Translation(Vector(PV[pn]["origin"])); e.parent = par; e.matrix_parent_inverse = par.matrix_world.inverted()
         e["pivot"] = json.dumps(PV[pn]); pv_obj[pn] = e; return e
@@ -300,6 +312,8 @@ def main():
             g = o.name.split("__")[0]
             o["default_visible"] = g.endswith("_L0") or g.startswith("livery_factory")
     bpy.context.view_layer.update()
+    # the assembled scene, for bake.py (round 16: UV atlas + baked crease shadows; it writes the final brask.glb)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "brask_export_scene.blend"), check_existing=False)
     glb = os.path.join(OUT, "brask.glb")
     bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', export_yup=True, export_apply=True, export_extras=True,
                               export_materials='EXPORT', use_visible=False)
@@ -316,9 +330,11 @@ def main():
         lift=LIFT, levels=dm.LEVELS,
         zones={z: dict(label=d["label"], kind=d["kind"], side=d.get("side"), hit_boxes=boxes(z),
                        groups={str(l): gnodes.get(f"dmg_{z}_L{l}", []) for l in range(4)},
+                       ground={str(l): gnodes.get(f"dmg_{z}_L{l}_ground", []) for l in range(4)},
                        events={str(l): [e["id"] for e in dm.EVENTS if e["zone"] == z and e["level"] == l] for l in (1, 2, 3)})
                for z, d in dm.ZONES.items()},
-        panels={pn: dict(zone=z, groups=gnodes.get(f"open_{pn}", []), rule=f"show instead of dmg_{z}_L0; only while {z} is at level 0")
+        panels={pn: dict(zone=z, groups=gnodes.get(f"open_{pn}", []), ground=gnodes.get(f"open_{pn}_ground", []),
+                         rule=f"show instead of dmg_{z}_L0; only while {z} is at level 0; ground = removed plates on the pad (landed only)")
                 for pn, z in PANEL_ZONE.items()},
         pivots=PV, pivot_parents=PIVOT_PARENT,
         base=gnodes.get("base", []),
@@ -328,6 +344,7 @@ def main():
         paint_zone_materials={MAT_NAME[k]: z for k, z in art_look.ZONES.items()} | {"zone_decal1": "decal", "zone_decal2": "decal2"},
         glow=dict(glow_fire="atmosphere burner (lower nozzles): emission 0 parked, ~3 flight, ~7 hover",
                   glow_blue="space drive (upper nozzles): emission 0 in air, ~9 in space"),
+        moving=MOVING, moving_note="pivots move_<piece>: set the pivot's transform to the key (12 floats: basis x, y, z columns, origin; ship frame, glTF axes) lerped between neighbouring values of ONE channel; see moving.py",
         decals=decals, decal_kinds="scorch (c, r) | soot, scrape (c, dir, L, w) | bare, graze (c, r) | primer (c, half box): model coords, add lift for world",
         damage_model="damage_model.json (same zone ids; effects per event)", report=report, triangles=tris)
     json.dump(info, open(os.path.join(OUT, "brask_export.json"), "w"), indent=1)
