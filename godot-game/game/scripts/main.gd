@@ -119,6 +119,10 @@ func _apply_options() -> void:
 		set_env(_opts["env"])
 	if _opts.has("sun"):
 		set_sun_preset(int(_opts["sun"]))
+	if _opts.has("sunat"):         # elevation,theta in degrees (38,-4 = the sun of the Blender stills)
+		var st: PackedStringArray = _opts["sunat"].split(",")
+		sun_sweep = false
+		_set_sun(float(st[0]), float(st[1]))
 	if _opts.has("shadows"):
 		hf.set_mode(_opts["shadows"])
 	if _opts.has("zoom"):
@@ -236,7 +240,7 @@ func _build_environment() -> void:
 	env.background_color = Color("d2c2a8")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.fog_enabled = true
+	env.fog_enabled = false       # distance fog greyed everything about 30% (orthographic camera sits 400 m out)
 	env.fog_light_color = Color("d8c6a8")
 	env.fog_density = 0.0009
 	env.fog_sky_affect = 0.0

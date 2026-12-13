@@ -121,18 +121,22 @@ vec3 ship_light(vec3 alb, vec3 n, float vis, vec4 a, float gs, float h) {
 	if (art < 0.5) {
 		return paint_light(alb, n, vis);
 	}
+	// Light is added up in linear, like the Blender stills (the round 15 path multiplies display values, which is why
+	// it looked washed out), then turned into display values. Sun: Lambert in soft painted steps.
 	float ndl = dot(n, sun_dir);
 	float lit = smoothstep(-0.02, 0.22, ndl);
-	float band = mix(0.74, 1.0, smoothstep(0.30, 0.62, ndl));
+	float lam = clamp(ndl, 0.0, 1.0);
+	float sunf = 1.22 * lit * mix(lam, steps_soft(lam, 5.0), 0.6);
 	float form = steps_soft(a.x, 5.0);
-	vec3 direct = sun_color.rgb * lit * band * vis * mix(0.5, 1.0, smoothstep(0.2, 0.75, a.y));
+	vec3 direct = sun_color.rgb * sunf * vis * mix(0.45, 1.0, smoothstep(0.2, 0.75, a.y));
 	float up = n.y * 0.5 + 0.5;
-	// ground light: sunlit pad bounces warm, the pad in the ship's shadow only passes on a little sky
+	// fill: sky from above; from below the pad, warm where it lies in the sun, nearly dark in the ship's own shadow
 	float near = 1.0 / (1.0 + (h * h) / 140.0);
-	vec3 gnd = bounce_color.rgb * mix(0.22, 1.0, gs) * near + sky_color.rgb * 0.10;
-	vec3 amb = mix(gnd, sky_color.rgb, smoothstep(0.08, 0.92, up)) * 0.56 * mix(0.15, 1.0, form);
-	amb = mix(amb, shade_color.rgb * mix(0.2, 1.0, form), (1.0 - lit * vis) * 0.38);
-	return alb * (direct * 0.92 + amb);
+	vec3 sky = sky_color.rgb * 0.64;
+	vec3 gnd = bounce_color.rgb * 0.9 * mix(0.25, 1.0, gs) * near + sky * 0.12;
+	vec3 amb = mix(gnd, sky, smoothstep(0.08, 0.92, up)) * mix(0.12, 1.0, form);
+	amb = mix(amb, shade_color.rgb * 0.5 * mix(0.2, 1.0, form), (1.0 - lit * vis) * 0.2);
+	return pow(alb * (direct + amb), vec3(1.0 / 2.2));
 }
 
 
@@ -204,6 +208,7 @@ void fragment() {
 	float a_h = max(wp.y - ground_h, 0.0);
 	if (art > 0.5) {
 		// ---------------------------------------------------------------- art pass: the Blender paint recipe (art_look.py)
+		col = pow(col, vec3(2.2));      // the recipe and the ship's light work in linear, like Blender
 		vec3 bk = vec3(1.0);
 		if (bake_src == 1) {
 			bk = texture(bake_map, UV).rgb;
@@ -260,13 +265,13 @@ void fragment() {
 			float bare = smoothstep(0.16 - 0.07 * wear, 0.3 - 0.07 * wear, a_bake.z * (0.4 + chipn)) * (0.3 + 0.7 * wear);
 			// rust runs
 			if (rust > 0.0) {
-				col = mix(col, vec3(0.50, 0.28, 0.14), smoothstep(0.64, 0.8, fbm2(q * vec3(7.0, 7.0, 0.35) + vec3(3.1, 7.7, 1.3))) * 0.55 * rust);
+				col = mix(col, vec3(0.50, 0.28, 0.14), smoothstep(0.7, 0.84, fbm2(q * vec3(7.0, 7.0, 0.35) + vec3(3.1, 7.7, 1.3))) * 0.55 * rust * (1.0 - 0.85 * smoothstep(0.3, 0.8, abs(qn.z))));
 			}
 			col = mix(col, vec3(0.52, 0.52, 0.54), bare);
 			met = max(met, bare * 0.7);
 			a_bake.w = bare;
-			if (dec_n > 0) {
-				col = apply_decals(col, rp, met);
+			if (dec_n > 0) {       // decal colours are display values
+				col = pow(apply_decals(pow(col, vec3(1.0 / 2.2)), rp, met), vec3(2.2));
 			}
 			// dirt in the creases, primer on the inside of torn skin
 			col = mix(col, vec3(0.16, 0.12, 0.09), crease * (0.45 + 0.1 * grime));
@@ -278,7 +283,7 @@ void fragment() {
 			col *= mix(0.9, 1.06, smoothstep(0.3, 0.7, fbm2(q * 0.9)));
 			col = mix(col, col * vec3(0.55, 0.47, 0.38), smoothstep(0.62, 0.85, chipn) * (0.08 + 0.14 * grime));
 			if (dec_n > 0) {
-				col = apply_decals(col, rp, met);
+				col = pow(apply_decals(pow(col, vec3(1.0 / 2.2)), rp, met), vec3(2.2));
 			}
 			col = mix(col, vec3(0.16, 0.12, 0.09), crease * (0.3 + 0.1 * grime) * (1.0 - emission));
 			a_bake.w = a_bake.z * met * 0.6;
