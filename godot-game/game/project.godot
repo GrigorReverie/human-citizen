@@ -36,6 +36,11 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+fx_style={
+"type": "float",
+"value": 2.0
+}
+
 hf_top={
 "type": "sampler2D",
 "value": ""
