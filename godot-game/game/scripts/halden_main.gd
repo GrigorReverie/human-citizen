@@ -81,6 +81,8 @@ func _ready() -> void:
 	cover.foliage = foliage
 	cover.weather = weather
 	foliage.add_mover(captain)
+	foliage.camera = rig.camera
+	foliage.focus = captain
 	_add_watcher("Surveyor", [Vector3(-74, 0, 86), Vector3(-44, 0, 78)])
 	_add_watcher("Pad hand", [Vector3(57, 0, -12), Vector3(57, 0, 22)])
 	if not InputMap.has_action("stance"):

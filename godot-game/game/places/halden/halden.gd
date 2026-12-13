@@ -277,10 +277,10 @@ func _landmarks() -> void:
 	for c in [Vector2(-30, 63), Vector2(-15, 68), Vector2(-45, 70), Vector2(4, 64), Vector2(-28, 80), Vector2(-60, 62)]:
 		_thicket(c.x, c.y)
 	var o := RIGHT * -120.0 + UP * 62.0
-	foliage.add(foliage.variants("rock:outcrop")[0], Vector3(o.x, height_at(o.x, o.y) - 0.6, o.y), deg_to_rad(-45.0), 1.0, "rock", 0.0, true)
+	foliage.add(foliage.variants("rock:outcrop")[0], Vector3(o.x, height_at(o.x, o.y) - 0.6, o.y), deg_to_rad(-45.0), 1.0, "rock", 0.0, true, true)
 	_solid_cyl(Vector3(o.x, 0, o.y), 9.5, 12.0)
 	var t := Vector2(-52.0, wash_z(-52.0) - 9.0)
-	foliage.add(foliage.variants("plant:tree:live")[0], Vector3(t.x, height_at(t.x, t.y) - 0.1, t.y), 0.6, 1.15, "tree")
+	foliage.add(foliage.variants("plant:tree:live")[0], Vector3(t.x, height_at(t.x, t.y) - 0.1, t.y), 0.6, 1.15, "tree", 0.0, false, true)
 	_solid_cyl(Vector3(t.x, 0, t.y), 0.35, 3.0)
 
 
