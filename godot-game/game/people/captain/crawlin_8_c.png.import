@@ -3,15 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cdlgooudyt7h"
-path="res://.godot/imported/crawlin_8_c.png-adeb59c9484401818fa10895119ac56f.ctex"
-metadata={
-"vram_texture": false
-}
 
 [deps]
 
 source_file="res://people/captain/crawlin_8_c.png"
-dest_files=["res://.godot/imported/crawlin_8_c.png-adeb59c9484401818fa10895119ac56f.ctex"]
 
 [params]
 

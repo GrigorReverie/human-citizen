@@ -3,15 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ch6oanw1iv4vj"
-path="res://.godot/imported/prone_8_n.png-9b8bdf845a71e304c7b8f4166ca6b6ae.ctex"
-metadata={
-"vram_texture": false
-}
 
 [deps]
 
 source_file="res://people/captain/prone_8_n.png"
-dest_files=["res://.godot/imported/prone_8_n.png-9b8bdf845a71e304c7b8f4166ca6b6ae.ctex"]
 
 [params]
 

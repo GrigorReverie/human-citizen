@@ -3,15 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqih3b1pptsxn"
-path="res://.godot/imported/crawl_8_n.png-35725fadd92374ef98a899ac7c4e7e58.ctex"
-metadata={
-"vram_texture": false
-}
 
 [deps]
 
 source_file="res://people/captain/crawl_8_n.png"
-dest_files=["res://.godot/imported/crawl_8_n.png-35725fadd92374ef98a899ac7c4e7e58.ctex"]
 
 [params]
 
