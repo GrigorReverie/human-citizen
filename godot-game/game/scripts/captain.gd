@@ -10,6 +10,12 @@ const RUN := 3.6
 const GRAVITY := 9.8
 const PXM := 80.0
 const STANCE_SPEED := [1.0, 0.45, 0.25]
+## water (pond round 1): he swims where the bed is deeper than his chest, stands again a little shallower
+const SWIM_IN := 1.3
+const SWIM_OUT := 1.15
+const FLOAT := 1.3              # swimming: feet hang this far under the surface
+const SWIM_TOP := 0.6
+const STROKE := 0.9             # metres per stroke (a ring on the water each stroke)
 
 var main: Node3D
 var camera_rig: Node3D
@@ -21,6 +27,11 @@ var stance := 0                 # 0 stand, 1 kneel, 2 crawl
 # --- stance (Halden thread): sprite + cover logic for kneel and crawl go here
 var crumbs := []                # trail for followers: {m: mode, p: Vector2}
 var moving_speed := 0.0
+var swimming := false
+var water_depth := 0.0          # metres of water over the bed where he is (0 = dry)
+var water_sink := 0.0           # metres of him under the surface (wading: the depth; swimming: about 1.3)
+var _stroke := 0.0
+var _tread := 0.0
 var _speed := 0.0
 var _shape: CollisionShape3D
 var sprite: CaptainSprite
@@ -99,11 +110,13 @@ func _physics_process(delta: float) -> void:
 	var move := Vector3(dir2.x, 0, dir2.y).rotated(Vector3.UP, yaw)
 	if move.length() > 1.0:
 		move = move.normalized()
+	_water_state()
 	if stance != 0:
 		running = false
 	var target: float = (RUN if running else WALK) * amount * STANCE_SPEED[stance]
 	if sprite:
 		target = minf(target, sprite.top_speed(RUN if running else WALK, stance) * amount)   # deep ground, limp, fainted ...
+	target = minf(target, _water_top() * amount)
 	_speed = move_toward(_speed, target, 12.0 * delta)
 	var flat := move.normalized() * _speed if amount > 0.01 else Vector3.ZERO
 	var interior: Interior = main.interior
@@ -112,12 +125,16 @@ func _physics_process(delta: float) -> void:
 	if mode == "world":
 		velocity.x = flat.x
 		velocity.z = flat.z
-		if not is_on_floor():
+		if swimming:
+			velocity.y = _float_vy(flat)
+		elif not is_on_floor():
 			velocity.y -= GRAVITY * delta
 		else:
 			velocity.y = minf(velocity.y, 0.0)
 		move_and_slide()
 		moving_speed = Vector2(velocity.x, velocity.z).length()
+		if swimming:
+			_swim(delta)
 		# step onto the ramp foot
 		if flight.parked_ready() and amount > 0.01:
 			var l := interior.ship_local(global_position)
@@ -163,23 +180,89 @@ func _animate(delta: float) -> void:
 	sprite.drive(delta, moving_speed if mode != "seat" else 0.0, stance)
 
 
+## the water where he is: how deep, whether he swims; no kneeling or crawling in more than shin-deep water
+func _water_state() -> void:
+	var fxn: Fx = main.get("fx") if main else null
+	if fxn == null or mode != "world":
+		water_depth = 0.0
+		water_sink = 0.0
+		swimming = false
+		return
+	var p := global_position
+	water_depth = fxn.depth_at(p)
+	if swimming and water_depth < SWIM_OUT:
+		swimming = false
+	elif not swimming and water_depth > SWIM_IN:
+		swimming = true
+	var wy: float = fxn.ground_y(p) + water_depth
+	water_sink = maxf(wy - p.y, 0.0) if water_depth > 0.0 else 0.0
+	if water_depth > 0.35 and stance != 0:
+		stance = 0
+
+
+## top speed the water allows: a splashing run in the shallows, slower and slower wading to the waist, a slow swim
+func _water_top() -> float:
+	if swimming:
+		return SWIM_TOP
+	var d := water_depth
+	if d < 0.08:
+		return 99.0
+	if d < 0.3:
+		return lerpf(3.0, 1.6, d / 0.3)
+	return lerpf(0.85, 0.4, smoothstep(0.3, 1.05, d))
+
+
+## swimming: he floats with his feet FLOAT under the surface; where the bed comes up (here or just ahead) his
+## feet ride up over it, so he swims into the shallows and stands up there instead of sticking on the slope
+func _float_vy(flat: Vector3) -> float:
+	var fxn: Fx = main.get("fx")
+	var p := global_position
+	var wy: float = fxn.ground_y(p) + fxn.depth_at(p)
+	var ahead := p + (flat.normalized() * 0.45 if flat.length() > 0.01 else Vector3.ZERO)
+	var fy := maxf(maxf(fxn.ground_y(p), fxn.ground_y(ahead) + 0.03), wy - FLOAT)
+	return clampf((fy - p.y) * 5.0, -1.2, 1.5)
+
+
+## a ring off each stroke, a small ring now and then while he treads water
+func _swim(delta: float) -> void:
+	var fxn: Fx = main.get("fx")
+	var p := global_position
+	var wy: float = fxn.ground_y(p) + fxn.depth_at(p)
+	var fwd := Vector3(facing.x, 0, facing.y)
+	if moving_speed > 0.1:
+		_stroke += moving_speed * delta
+		if _stroke >= STROKE:
+			_stroke = 0.0
+			fxn.ripple(Vector3(p.x, wy, p.z) + fwd * 0.55, 0.9)
+			fxn.splash(Vector3(p.x, wy, p.z) + fwd * 0.45, 0.18)
+	else:
+		_tread -= delta
+		if _tread <= 0.0:
+			_tread = randf_range(1.3, 2.2)
+			fxn.ripple(Vector3(p.x, wy, p.z) + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)), 0.35)
+
+
 ## the ground under him picks his walk (wade, snow, mud, sand), and his clothes take on what he is in
 func _wear(delta: float) -> void:
 	var fxn: Fx = main.get("fx") if main else null
 	if fxn == null or mode != "world":
 		sprite.ground = &""
+		sprite.sink = 0.0
 		sprite.wear(delta, {"indoor": true, "temp": 20.0, "stance": stance, "speed": moving_speed})
 		return
 	var p := global_position
 	var key: StringName = fxn.surface_at(p)
 	var depth: float = fxn.depth_at(p)
 	var g: StringName = &""
-	if depth > 0.3:
+	if swimming:
+		g = &"swim"
+	elif depth > 0.3:
 		g = &"wade"
 	elif key in [&"snow", &"mud", &"sand"]:
 		g = key
 	sprite.ground = g
-	sprite.wear(delta, {"water": depth, "ground": &"paving" if key == &"hard" else key, "speed": moving_speed,
+	sprite.sink = water_sink                 # the water hides what is under the surface (sprite + ghost)
+	sprite.wear(delta, {"water": water_sink + (0.35 if swimming else 0.0), "ground": &"paving" if key == &"hard" else key, "speed": moving_speed,
 			"stance": stance, "rain": fxn.rain, "snow": fxn.snow, "wind": fxn.wind.length(), "temp": fxn.temp,
 			"indoor": fxn.is_indoor(p), "age": fxn.age_speed, "ground_wet": fxn.wet})
 

@@ -22,9 +22,9 @@ const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint",
 ## metres covered by one loop of each moving move
 const STRIDE := {"walk": 1.552, "run": 2.364, "crouch": 0.90, "snow": 1.10, "mud": 1.00, "ice": 0.80, "sand": 1.28,
 		"wade": 1.02, "crawl": 0.30, "cold_walk": 1.25, "wind_walk": 1.28, "rain_walk": 1.55, "dust_walk": 1.30,
-		"hail_walk": 1.45, "tired_walk": 1.12, "limp": 1.00, "arm_walk": 1.35, "dizzy_walk": 2.10, "bleed_walk": 1.12}
+		"hail_walk": 1.45, "tired_walk": 1.12, "limp": 1.00, "arm_walk": 1.35, "dizzy_walk": 2.10, "bleed_walk": 1.12, "swim": 0.9}
 ## heel strikes in each loop: [phase, foot] (+1 left, -1 right); crawl drags, no prints
-const STRIKES := {"limp": [[0.0, 1], [0.60, -1]], "dizzy_walk": [[0.0, 1], [0.25, -1], [0.5, 1], [0.75, -1]], "crawl": []}
+const STRIKES := {"limp": [[0.0, 1], [0.60, -1]], "dizzy_walk": [[0.0, 1], [0.25, -1], [0.5, 1], [0.75, -1]], "crawl": [], "swim": []}
 ## where the ankle lands at a heel strike: metres ahead of the body, metres to the side (for footprints)
 const FOOT_AT := {"walk": Vector2(0.42, 0.085), "run": Vector2(0.27, 0.06), "crouch": Vector2(0.26, 0.10),
 		"snow": Vector2(0.32, 0.105), "mud": Vector2(0.32, 0.10), "ice": Vector2(0.24, 0.12), "sand": Vector2(0.38, 0.09),
@@ -33,7 +33,7 @@ const FOOT_AT := {"walk": Vector2(0.42, 0.085), "run": Vector2(0.27, 0.06), "cro
 		"tired_walk": Vector2(0.35, 0.085), "limp": Vector2(0.32, 0.09), "arm_walk": Vector2(0.38, 0.085),
 		"dizzy_walk": Vector2(0.34, 0.11), "bleed_walk": Vector2(0.34, 0.085)}
 ## top walking speed (m/s) each move is made for; the game slows him to this
-const TOP := {"snow": 0.72, "mud": 0.80, "ice": 1.05, "sand": 1.25, "wade": 0.85, "crawl": 0.32, "crouch": 1.3,
+const TOP := {"snow": 0.72, "mud": 0.80, "ice": 1.05, "sand": 1.25, "wade": 0.85, "swim": 0.6, "crawl": 0.32, "crouch": 1.3,
 		"limp": 0.95, "bleed_walk": 1.05, "dizzy_walk": 0.85, "tired_walk": 1.0, "arm_walk": 1.45, "cold_walk": 1.3,
 		"wind_walk": 1.15, "hail_walk": 1.5, "dust_walk": 1.2}
 ## health states that stop him running
@@ -55,7 +55,7 @@ var push := 0.7                 # metres drawn towards the camera so the ground 
 var shown := true
 var ghost_on := true
 var foot_side := 0              # +1 left foot just landed, -1 right, 0 none this frame (for footprints)
-var ground: StringName = &""    # &"snow", &"mud", &"ice", &"sand", &"wade" or &"" (firm ground)
+var ground: StringName = &""    # &"snow", &"mud", &"ice", &"sand", &"wade", &"swim" or &"" (firm ground)
 var weather: StringName = &""   # &"cold", &"wind", &"rain", &"dust", &"hail", &"heat" or &""
 var health: StringName = &""    # &"leg", &"arm", &"bleed", &"dizzy", &"headache", &"tired", &"sick" or &""
 var coat := CaptainCoat.new()   # what his clothes have been through (see captain_coat.gd)
@@ -214,6 +214,8 @@ func _walk_move(stance: int, speed: float) -> String:
 		return "crawl"
 	if stance == 1:
 		return "crouch"
+	if ground == &"swim":
+		return "swim" if _sheet.has("swim") else "wade"     # (the swim atlases come from the captain renders)
 	if ground in [&"snow", &"mud", &"wade"]:
 		return String(ground)
 	if ground == &"ice":
@@ -234,6 +236,8 @@ func _idle_move(stance: int) -> String:
 		return "prone"
 	if stance == 1:
 		return "kneel"
+	if ground == &"swim":
+		return "tread" if _sheet.has("tread") else "idle"
 	if IDLE_OF.has(health):
 		return IDLE_OF[health]
 	if WX_IDLE.has(weather):
@@ -402,4 +406,6 @@ func show_frame() -> void:
 	_mat.set_shader_parameter("dust_col", Vector3(dc.r, dc.g, dc.b))
 	_mat.set_shader_parameter("push", push)
 	_gmat.set_shader_parameter("col", tex[0])
+	_gmat.set_shader_parameter("nrm", tex[1])
+	_gmat.set_shader_parameter("sink", sink)
 	_gmat.set_shader_parameter("frame", fr)

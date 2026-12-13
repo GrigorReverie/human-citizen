@@ -88,6 +88,20 @@ func _tab_weather() -> void:
 			_rebuild())
 		rs.append(b)
 	_row(rs)
+	_head("The pond (in the wash, down-left of the pad)")
+	var gp := _button("TAKE ME TO THE POND", true)
+	gp.pressed.connect(func():
+		main.go_to_pond()
+		show_panel(false))
+	_row([gp])
+	var rw := []
+	for k in 3:
+		var b := _button(["SEEP GREEN", "CLEAR TEAL", "SILTY"][k], false, main.water_look == k)
+		b.pressed.connect(func():
+			main.set_water_look(k)
+			_rebuild())
+		rw.append(b)
+	_row(rw)
 	_head("Wind comes from")
 	var r2 := []
 	# screen directions: the camera looks towards (+x, -z)

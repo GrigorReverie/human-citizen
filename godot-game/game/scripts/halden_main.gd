@@ -77,9 +77,13 @@ func _ready() -> void:
 	if fx:
 		fx.surface_fn = place.surface_at
 		fx.ground_fn = place.ground_y
+		place.pond.hook_fx(fx)
 	cover = Cover.new()
 	cover.foliage = foliage
 	cover.weather = weather
+	cover.water_fn = func(p: Vector3) -> float:
+		var wy: float = place.pond.water_y(p)
+		return maxf(wy - p.y, 0.0) if wy > -1e8 else 0.0
 	foliage.add_mover(captain)
 	_add_watcher("Surveyor", [Vector3(-74, 0, 86), Vector3(-44, 0, 78)])
 	_add_watcher("Pad hand", [Vector3(57, 0, -12), Vector3(57, 0, 22)])
@@ -98,6 +102,9 @@ func _ready() -> void:
 		weather.snap(_opts["wx"])
 	set_grade(int(_opts.get("grade", "2")))
 	set_fx_style(int(_opts.get("paint", "2")))
+	set_water_look(int(_opts.get("water", "0")))
+	if _opts.has("pond"):
+		go_to_pond()
 	if _opts.has("wxfront"):
 		weather.front = Vector2(rig._focus.x, rig._focus.z).dot(weather.wind_dir) + float(_opts["wxfront"])
 	if _opts.has("devil"):          # stills: put a dust devil at x,z
@@ -124,6 +131,24 @@ func _ready() -> void:
 var grade := 2
 ## effects look for the whole game (shader global fx_style): 0 old soft blobs, 1 brush strokes, 2 flat + thin line
 var fx_style := 2
+
+
+## pond water look (his call; team pick 0): 0 seep green, 1 clear teal, 2 silty brown-green
+var water_look := 0
+
+
+func set_water_look(k: int) -> void:
+	water_look = k
+	place.pond.water_mat.set_shader_parameter("palette", k)
+
+
+## TEST button: the captain to the beach on the far bank of the pond, facing the water
+func go_to_pond() -> void:
+	var pd: HaldenPond = place.pond
+	var b := pd.c + pd.u * 1.2 + pd.v * (-pd.B - 2.4)
+	captain.place_world(Vector3(b.x, place.height_at(b.x, b.y) + 0.05, b.y))
+	captain.facing = pd.v
+	rig.snap()
 
 
 func set_fx_style(k: int) -> void:

@@ -17,6 +17,7 @@ const SEED := 2026
 
 var main: Node3D
 var foliage: Foliage
+var pond: HaldenPond             # the seep pond in the wash (pond round 1)
 var _n1 := FastNoiseLite.new()
 var _n2 := FastNoiseLite.new()
 var _n3 := FastNoiseLite.new()
@@ -35,6 +36,12 @@ func _init() -> void:
 	_n3.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_n3.frequency = 0.012
 	_rng.seed = SEED
+	# the seep pond: in the wash bed below the south thickets, by the lone tree, long side along the wash
+	pond = HaldenPond.new()
+	pond.name = "Pond"
+	var px := -42.0
+	var slope := (wash_z(px + 0.5) - wash_z(px - 0.5))
+	pond.setup(Vector2(px, wash_z(px)), atan2(slope, 1.0), _base_height)
 
 
 # ------------------------------------------------------------------ land shape
@@ -52,8 +59,13 @@ func _yard_dist(x: float, z: float) -> float:
 	return sqrt(ox * ox + oz * oz)
 
 
-## walking height of the ground (metres). 0 on the pad, the apron and the outpost yard.
+## walking height of the ground (metres). 0 on the pad, the apron and the outpost yard. The pond basin is cut in.
 func height_at(x: float, z: float) -> float:
+	var h := _base_height(x, z)
+	return pond.carve(x, z, h) if pond else h
+
+
+func _base_height(x: float, z: float) -> float:
 	var da := maxf(absf(x), absf(z))
 	var k := smoothstep(56.0, 105.0, da) * smoothstep(2.0, 30.0, _yard_dist(x, z))
 	var s := x * UP.x + z * UP.y
@@ -87,6 +99,10 @@ func surface_at(p: Vector3) -> StringName:
 	var z := p.z
 	if maxf(absf(x), absf(z)) < 52.5:
 		return &"hard"                       # paved pad and apron
+	if pond:
+		var ps := pond.surface(x, z, height_at(x, z))
+		if ps != &"":
+			return ps                        # silt at the waterline, wet sand round the pond
 	if wash_dist(x, z) < 6.5:
 		return &"sand"                       # dry wash bed
 	var s := x * UP.x + z * UP.y
@@ -128,16 +144,19 @@ func build_ground() -> void:
 			var k := j * N + i
 			pv[k] = Vector3(x, height_at(x, z), z)
 			nv[k] = normal_at(x, z)
-			var s := x * UP.x + z * UP.y
-			var bed := 1.0 - smoothstep(4.0, 9.5, wash_dist(x, z))
-			var grav := clampf(smoothstep(120.0, 168.0, s) + smoothstep(0.25, 0.6, _n3.get_noise_2d(x * 2.0, z * 2.0 + 300.0)) * 0.7, 0.0, 1.0)
-			var crust := smoothstep(0.2, 0.45, _n3.get_noise_2d(x - 900.0, z + 120.0)) * (1.0 - bed)
-			cv[k] = Color(bed, grav, crust, _road(x, z))
+			cv[k] = _paint(x, z)
+	# the pond's fine patch replaces the coarse cells under it (2.5 m cells are too coarse for a shore)
+	var pr := pond.patch_rect()
+	var pi0 := roundi((pr.position.x + SIZE * 0.5) / step)
+	var pj0 := roundi((pr.position.y + SIZE * 0.5) / step)
+	var pn := roundi(pr.size.x / step)
 	var idx := PackedInt32Array()
 	idx.resize((N - 1) * (N - 1) * 6)
 	var q := 0
 	for j in N - 1:
 		for i in N - 1:
+			if i >= pi0 and i < pi0 + pn and j >= pj0 and j < pj0 + pn:
+				continue
 			var a := j * N + i
 			idx[q] = a
 			idx[q + 1] = a + 1
@@ -146,6 +165,7 @@ func build_ground() -> void:
 			idx[q + 4] = a + N + 1
 			idx[q + 5] = a + N
 			q += 6
+	idx.resize(q)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = pv
@@ -154,11 +174,18 @@ func build_ground() -> void:
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var mi := MeshInstance3D.new()
-	mi.name = "Terrain"
-	mi.mesh = mesh
 	var m := ShaderMaterial.new()
 	m.shader = TERRAIN
+	_ground_mesh("Terrain", mesh, m)
+	add_child(pond)
+	pond._bake(self)
+	_pond_patch(pv, pi0, pj0, pn, m)
+
+
+func _ground_mesh(nm: String, mesh: ArrayMesh, m: Material) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = nm
+	mi.mesh = mesh
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -169,6 +196,102 @@ func build_ground() -> void:
 	cs.shape = shape
 	body.add_child(cs)
 	add_child(body)
+
+
+## ground paint masks (vertex colour): r wash bed, g gravel, b crust, a road
+func _paint(x: float, z: float) -> Color:
+	var s := x * UP.x + z * UP.y
+	var bed := 1.0 - smoothstep(4.0, 9.5, wash_dist(x, z))
+	var grav := clampf(smoothstep(120.0, 168.0, s) + smoothstep(0.25, 0.6, _n3.get_noise_2d(x * 2.0, z * 2.0 + 300.0)) * 0.7, 0.0, 1.0)
+	var crust := smoothstep(0.2, 0.45, _n3.get_noise_2d(x - 900.0, z + 120.0)) * (1.0 - bed)
+	return Color(bed, grav, crust, _road(x, z))
+
+
+## the pond's ground: 25 cm cells over the coarse cells it replaces. Away from the pond it follows the coarse
+## triangles exactly (no crack at the edge, and no new crease lines from the sharper wash bank), and eases into the
+## true height (the basin and its lip) from 8 m out from the shore.
+func _pond_patch(cpv: PackedVector3Array, pi0: int, pj0: int, pn: int, coarse_mat: ShaderMaterial) -> void:
+	var cell := 0.25
+	var step := SIZE / float(N - 1)
+	var x0 := -SIZE * 0.5 + pi0 * step
+	var z0 := -SIZE * 0.5 + pj0 * step
+	var span := pn * step
+	var M := roundi(span / cell) + 1
+	var pv := PackedVector3Array()
+	var nv := PackedVector3Array()
+	var cv := PackedColorArray()
+	pv.resize(M * M)
+	nv.resize(M * M)
+	cv.resize(M * M)
+	var hh := PackedFloat32Array()
+	hh.resize(M * M)
+	for j in M:
+		for i in M:
+			var x := x0 + i * cell
+			var z := z0 + j * cell
+			var w := _pond_w(x, z)
+			var hc := _coarse_h(cpv, x, z)
+			hh[j * M + i] = lerpf(hc, height_at(x, z), w)
+	for j in M:
+		for i in M:
+			var k := j * M + i
+			var x := x0 + i * cell
+			var z := z0 + j * cell
+			pv[k] = Vector3(x, hh[k], z)
+			var hl := hh[j * M + maxi(i - 1, 0)]
+			var hr := hh[j * M + mini(i + 1, M - 1)]
+			var hu := hh[maxi(j - 1, 0) * M + i]
+			var hd := hh[mini(j + 1, M - 1) * M + i]
+			var n := Vector3(hl - hr, 2.0 * cell, hu - hd).normalized()
+			nv[k] = normal_at(x, z).lerp(n, _pond_w(x, z)).normalized()
+			cv[k] = _paint(x, z)
+	var idx := PackedInt32Array()
+	idx.resize((M - 1) * (M - 1) * 6)
+	var q := 0
+	for j in M - 1:
+		for i in M - 1:
+			var a := j * M + i
+			idx[q] = a
+			idx[q + 1] = a + 1
+			idx[q + 2] = a + M
+			idx[q + 3] = a + 1
+			idx[q + 4] = a + M + 1
+			idx[q + 5] = a + M
+			q += 6
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pv
+	arr[Mesh.ARRAY_NORMAL] = nv
+	arr[Mesh.ARRAY_COLOR] = cv
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var m: ShaderMaterial = coarse_mat.duplicate()
+	m.set_shader_parameter("pond_map", pond.map_tex)
+	m.set_shader_parameter("pond_rect", pond.map_rect())
+	_ground_mesh("PondGround", mesh, m)
+
+
+func _pond_w(x: float, z: float) -> float:
+	return 1.0 - smoothstep(5.5, 8.0, -pond.inward(x, z))
+
+
+## the height the coarse terrain triangles give at x, z (same split as build_ground)
+func _coarse_h(cpv: PackedVector3Array, x: float, z: float) -> float:
+	var step := SIZE / float(N - 1)
+	var fi := (x + SIZE * 0.5) / step
+	var fj := (z + SIZE * 0.5) / step
+	var i := clampi(int(floor(fi)), 0, N - 2)
+	var j := clampi(int(floor(fj)), 0, N - 2)
+	var fx := fi - i
+	var fz := fj - j
+	var h00 := cpv[j * N + i].y
+	var h10 := cpv[j * N + i + 1].y
+	var h01 := cpv[(j + 1) * N + i].y
+	var h11 := cpv[(j + 1) * N + i + 1].y
+	if fx + fz <= 1.0:
+		return h00 + fx * (h10 - h00) + fz * (h01 - h00)
+	return h11 + (1.0 - fx) * (h01 - h11) + (1.0 - fz) * (h10 - h11)
 
 
 # ------------------------------------------------------------------ everything standing on it
@@ -182,6 +305,7 @@ func build_props() -> void:
 	_landmarks()
 	_plants()
 	_rocks()
+	pond.build(main, self, foliage)
 	foliage.commit(main.hf)
 
 
@@ -190,7 +314,10 @@ func _put(key: String, x: float, z: float, scl: float, kind: String, dens := 0.0
 	if v.is_empty():
 		return
 	var name: String = v[_rng.randi() % v.size()]
-	foliage.add(name, Vector3(x, height_at(x, z) - sink, z), _rng.randf() * TAU, scl, kind, dens, block)
+	var yaw := _rng.randf() * TAU
+	if pond.keep_out(x, z, 3.0 if kind == "rock" or kind == "tree" else 1.2):
+		return                               # (the draws above still happen, so the rest of the scatter is unchanged)
+	foliage.add(name, Vector3(x, height_at(x, z) - sink, z), yaw, scl, kind, dens, block)
 
 
 func _bush(x: float, z: float, m: float, big := 1.0) -> void:
@@ -325,8 +452,11 @@ func _plants() -> void:
 			var key := "plant:tree:live" if live else "plant:tree:dry"
 			var scl := _rng.randf_range(0.85, 1.25)
 			var v: Array = foliage.variants(key)
-			foliage.add(v[_rng.randi() % v.size()], Vector3(x, height_at(x, z) - 0.1, z), _rng.randf() * TAU, scl, "tree")
-			_solid_cyl(Vector3(x, 0, z), 0.3 * scl, 3.0)
+			var tn: String = v[_rng.randi() % v.size()]
+			var ty := _rng.randf() * TAU
+			if not pond.keep_out(x, z, 3.0):
+				foliage.add(tn, Vector3(x, height_at(x, z) - 0.1, z), ty, scl, "tree")
+				_solid_cyl(Vector3(x, 0, z), 0.3 * scl, 3.0)
 	for i in 5:
 		var px := _rng.randf_range(-240.0, 240.0)
 		var pz := _rng.randf_range(-240.0, 240.0)
@@ -410,7 +540,9 @@ func _cliffs() -> void:
 	add_child(body)
 
 
-func _solid_cyl(base: Vector3, radius: float, height: float) -> void:
+func _solid_cyl(base: Vector3, radius: float, height: float, force := false) -> void:
+	if pond and not force and pond.keep_out(base.x, base.z, 3.0):
+		return                               # its rock or tree was left out of the pond
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var sh := CylinderShape3D.new()

@@ -15,6 +15,7 @@ const STANCE_NAME := ["STAND", "KNEEL", "CRAWL"]
 
 var foliage: Foliage
 var weather: Weather
+var water_fn := Callable()      # (feet position) -> metres of him under water (pond round 1); empty = no water
 
 
 func evaluate(pos: Vector3, stance: int, speed: float, observer = null) -> Dictionary:
@@ -61,9 +62,14 @@ func evaluate(pos: Vector3, stance: int, speed: float, observer = null) -> Dicti
 	var wind := weather.wind01() if weather else 0.0
 	var rustle := foliage.rustle_level(pos) * (1.0 - clampf(wind * 1.3, 0.0, 0.9))
 	var seen: float = STANCE_SEEN[stance] * (1.0 - hide) * sight
+	# in water only what is above the surface shows (a swimmer is a head and shoulders), but wading splashes
+	var sub: float = water_fn.call(pos) if water_fn.is_valid() else 0.0
+	seen *= clampf((sh - sub) / sh, 0.25, 1.0)
 	seen = clampf(seen + 0.35 * rustle * hide, 0.03, 1.0)
 	var mask := weather.sound_mask() if weather else 1.0
 	var noise: float = clampf(speed / 4.2, 0.0, 1.0) * STANCE_NOISE[stance] * (1.5 if c_in > 0.0 and speed > 0.2 else 1.0) * mask
+	if sub > 0.05 and sub < 1.2:
+		noise = maxf(noise, clampf(speed / 1.2, 0.0, 1.0) * 0.6 * mask)      # wading is loud even when slow
 	return {"seen": seen, "hide": hide, "in": c_in, "behind": c_behind, "in_name": in_name, "behind_name": behind_name,
 		"rustle": rustle, "noise": clampf(noise, 0.0, 1.0), "sight": sight}
 
