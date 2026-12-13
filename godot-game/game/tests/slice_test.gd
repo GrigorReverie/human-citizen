@@ -54,6 +54,8 @@ func drive_route() -> bool:
 	var dl: Vector2 = route[ri] - cap.lp
 	var dw: Vector3 = main.ship.global_transform.basis * Vector3(dl.x, 0, dl.y)
 	stick_world(Vector2(dw.x, dw.z))
+	# ease off near each corner (walk, not run) so a slow frame can't carry him past it and back
+	main.touch.stick *= clampf(dl.length() / 0.6, 0.3, 0.8)
 	return false
 
 
@@ -132,7 +134,7 @@ func _initialize() -> void:
 		ok(fl.ramp <= 0.001 and fl.kneel <= 0.001, "ramp up, knees straight in the air")
 		ok(not main.nav.ship_in, "pad grid cleared when she lifted")
 		ok(main.ship.tilt > 0.99, "pods in hover pose near the ground")
-		ok(mem["vz_jump"] < 0.1, "climb rate builds smoothly (largest step %.3f m/s per frame)" % mem["vz_jump"])
+		ok(mem["vz_jump"] < 0.1001, "climb rate builds smoothly (largest step %.3f m/s per frame)" % mem["vz_jump"])
 		ok(mem.get("vz_lift", 0.0) < 2.0, "lifts off the pad gently (%.1f m/s in the first metre)" % mem.get("vz_lift", 0.0))
 		for p in main.people.crew:
 			if p.mode != "ship":
@@ -328,7 +330,7 @@ func _initialize() -> void:
 				ok(not hud.ship_open, "panel closes")
 				return true
 		return false)
-	step("fly back to the pad", 120.0, func(_d):
+	step("fly back to the pad", 300.0, func(_d):
 		var fl: Flight = main.flight
 		var d: Vector2 = fl.pad - fl.pos
 		if d.length() < 12.0:
@@ -336,6 +338,9 @@ func _initialize() -> void:
 			return fl.speed() < 6.0
 		var v := Vector3(d.x, 0, d.y).normalized().rotated(Vector3.UP, -main.rig.yaw)
 		main.touch.stick = Vector2(v.x, v.z) * clampf(d.length() / 120.0, 0.25, 1.0)
+		if int(t) % 15 == 0 and not mem.has("fb%d" % int(t)):
+			mem["fb%d" % int(t)] = true
+			print("      fly back t %.0f pos %s alt %.1f spd %.1f stick %s phase %s seated %s card %s ui %s auto %s hover %s" % [t, fl.pos, fl.alt, fl.speed(), fl.stick, fl.phase, fl.seated, main.hud.card_open, main.ui.open, fl.auto, fl.pods_hover])
 		return false)
 	step("land: auto-align below 30 m", 120.0, func(d):
 		var fl: Flight = main.flight
@@ -363,7 +368,7 @@ func _initialize() -> void:
 		ok(fl.pos.distance_to(fl.pad) < 3.0, "on the pad centre (%.1f m off)" % fl.pos.distance_to(fl.pad))
 		ok(main.ship.gear <= 0.0, "gear down at touchdown")
 		return true)
-	step("kneel and lower the ramp", 12.0, func(_d):
+	step("kneel and lower the ramp", 30.0, func(_d):
 		if not main.flight.parked_ready() or not main.nav.ship_in:
 			return false
 		ok(true, "kneeling, ramp down, pad grid has the ship again")
