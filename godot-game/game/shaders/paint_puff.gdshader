@@ -33,7 +33,9 @@ void fragment() {
 	c.y = -c.y;                                  // y up on screen
 	float st = fx_style;
 	vec3 col = base_col.rgb;
-	if (st < 0.5) {                              // the old soft blob
+	// Grigor 2026-12-13 07:52Z (card): fire, smoke and vented steam keep the old soft glowing look in every style;
+	// only matter (drips here; dust, sand, snow, water elsewhere) is painted 2D.
+	if (st < 0.5 || kind != 3) {                 // the old soft blob
 		float r = length(c);
 		ALBEDO = col * (kind == 1 ? 1.6 : 1.0);
 		ALPHA = (1.0 - smoothstep(0.0, 1.0, r)) * (1.0 - age) * base_a;
