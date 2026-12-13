@@ -95,7 +95,12 @@ void fragment() {
 			slab = mix(slab, bandc, band);
 		}
 		// sand drifts onto the paving from the windward edges
-		float drift = smoothstep(0.78, 1.05, wx_noise(p * 0.16 + 23.0) * 0.55 + (1.0 - smoothstep(0.0, 11.0, edge)) * 0.8);
+		float dv = wx_noise(p * 0.16 + 23.0) * 0.55 + (1.0 - smoothstep(0.0, 11.0, edge)) * 0.8;
+		float drift = smoothstep(0.78, 1.05, dv);
+		if (fx_style > 0.5) {       // painted: flat drift shapes with a crisp wandering edge, a thinner skin in front
+			dv += (wx_noise(p * 0.9 + 5.0) - 0.5) * 0.06;
+			drift = wx_step(0.86, dv) * 0.55 + wx_step(0.97, dv) * 0.45;
+		}
 		col = mix(slab, col, drift * 0.8);
 		crust = 0.0;
 		open_sand = drift;
@@ -130,6 +135,10 @@ void fragment() {
 	vec2 q2 = vec2(dot(p, d2), dot(p, vec2(-d2.y, d2.x)));
 	float streak = wx_noise(vec2(q2.x * 0.05 - wind_vec.w * 2.2, q2.y * 0.8)) * 0.65 + wx_noise(vec2(q2.x * 0.13 - wind_vec.w * 3.6, q2.y * 2.1)) * 0.35;
 	float st = smoothstep(0.56, 0.85, streak) * smoothstep(0.38, 0.85, s) * (1.0 - wet);
+	if (fx_style > 0.5) {       // painted: crisp ribbons of moving sand, a lighter core, not soft smears
+		float sv = streak + (fx_style < 1.5 ? (wx_noise(vec2(q2.x * 0.6, q2.y * 6.0)) - 0.5) * 0.1 : 0.0);
+		st = (wx_step(0.64, sv) * 0.6 + wx_step(0.74, sv) * 0.4) * smoothstep(0.38, 0.85, s) * (1.0 - wet);
+	}
 	col = mix(col, c_bleach.rgb * 1.03, st * 0.55);
 	float vis = sun_visibility(wp, nrm, FRAGCOORD.xy);
 	ALBEDO = paint_light(col, nrm, vis);

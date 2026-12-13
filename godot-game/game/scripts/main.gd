@@ -588,6 +588,9 @@ func _process(delta: float) -> void:
 	if ship.moving or hover_state != "parked":
 		hf.mark_dirty()
 	_spark_step(delta)
+	for sm in _smokes:
+		if is_instance_valid(sm):
+			sm.gravity = sm.get_meta("rise") + Vector3(air_wind.x, 0.0, air_wind.z) * 0.35
 	_fx_step(delta)
 
 
@@ -753,23 +756,35 @@ func _soft_tex() -> Texture2D:
 
 
 var _tex: Texture2D
+const PAINT_PUFF := preload("res://shaders/paint_puff.gdshader")
+var _smokes := []               # smoke emitters: they lean with air_wind
+var air_wind := Vector3.ZERO    # m/s, set by a place with weather (Halden); smoke drifts with it
 
 
 func _particles(parent: Node3D, pos: Vector3, dir: Vector3, col: Color, amount: int, life: float,
 		vmin: float, vmax: float, spread: float, grav: Vector3, smin: float, smax: float, glow := 0.0) -> CPUParticles3D:
-	if _tex == null:
-		_tex = _soft_tex()
 	var p := CPUParticles3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(1, 1)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = _tex
-	m.albedo_color = Color(1 + glow, 1 + glow, 1 + glow)
-	m.no_depth_test = false
+	# painted puffs, flame tongues and drips (shaders/paint_puff.gdshader), never soft blobs (Grigor 2026-12-13)
+	var m := ShaderMaterial.new()
+	m.shader = PAINT_PUFF
+	var kind := 0
+	if glow > 0.0:
+		kind = 1
+	elif dir.y < -0.5:
+		kind = 3
+	elif col.r > 0.8 and col.b > 0.8:
+		kind = 2
+	m.set_shader_parameter("kind", kind)
+	m.set_shader_parameter("base_col", Color(col.r, col.g, col.b, 1.0))
+	m.set_shader_parameter("base_a", col.a)
+	m.render_priority = 105         # after the thin lines (100) and plants (104), before the weather air (110)
+	if kind == 0 or kind == 2:
+		q.size = Vector2(1.7, 1.7)
+	if kind == 0:
+		_smokes.append(p)
+		p.set_meta("rise", grav)
 	q.material = m
 	p.mesh = q
 	p.amount = amount
@@ -810,6 +825,7 @@ func _rebuild_fx() -> void:
 				c.queue_free()
 	_vents.clear()
 	_sparks.clear()
+	_smokes.clear()
 	var s := ship.state()
 	var env: Dictionary = ship.model.envs[env_key]
 	var air: bool = env["p"] >= 10.0
@@ -825,13 +841,15 @@ func _rebuild_fx() -> void:
 		var big := int(ship.levels["roof"]) >= 3
 		var fire := _particles(ship, Vector3(3.6, 13.4, 1.4), Vector3.UP, Color(1.0, 0.55, 0.18, 0.9), 50, 0.7, 1.5, 3.0, 20.0, Vector3(0, 1.5, 0), 0.5, 1.1 if big else 0.7, 0.6)
 		fire.set_meta("fx", true)
-		var smoke := _particles(ship, Vector3(3.6, 14.0, 1.4), Vector3.UP, Color(0.16, 0.15, 0.14, 0.55), 60, 4.5, 1.5, 3.0, 12.0, Vector3(0.6, 0.8, 0), 1.0, 2.6 if big else 1.8)
+		var smoke := _particles(ship, Vector3(3.6, 14.0, 1.4), Vector3.UP, Color(0.16, 0.15, 0.14, 0.55), 42, 6.0, 1.5, 3.0, 12.0, Vector3(0.6, 0.8, 0), 1.4, 3.4 if big else 2.4)
 		smoke.set_meta("fx", true)
 	for i in range(1, 5):
 		var pl := int(ship.levels["pod_%d" % i])
 		var piv: Node3D = ship.pivots["tilt_pod_%d" % i]
-		if pl >= 3 and air:
-			var sm := _particles(piv, Vector3(1.5, 0.3, 0), Vector3.UP, Color(0.2, 0.19, 0.18, 0.5), 40, 4.0, 1.0, 2.2, 15.0, Vector3(0.4, 0.6, 0), 0.8, 2.0)
+		if pl >= 2 and air:
+			var big3 := pl >= 3
+			var sm := _particles(piv, Vector3(1.5, 0.3, 0), Vector3.UP, Color(0.2, 0.19, 0.18, 0.5), 40 if big3 else 18, 5.0 if big3 else 3.5, 1.0, 2.2, 15.0,
+				Vector3(0.4, 0.6, 0), 1.0 if big3 else 0.6, 2.6 if big3 else 1.4)
 			sm.set_meta("fx", true)
 		if pl >= 3 and g > 0.0:
 			var leak := _particles(piv, Vector3(0, -1.6, 0), Vector3.DOWN, Color(0.42, 0.32, 0.18, 0.8), 24, 1.2, 0.2, 0.6, 6.0, Vector3(0, -g, 0), 0.12, 0.2)
@@ -891,6 +909,8 @@ func _add_sparks() -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.vertex_color_use_as_albedo = true
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.render_priority = 106
 		_spark_mesh.material_override = m
 		add_child(_spark_mesh)
 
@@ -902,11 +922,16 @@ func _spark_step(delta: float) -> void:
 			var mi: MeshInstance3D = sp[0]
 			if mi.is_visible_in_tree():
 				var at: Vector3 = mi.global_transform * sp[1]
-				for i in randi_range(2, 5):
-					var v := Vector3(randf_range(-1, 1), randf_range(-0.2, 1.0), randf_range(-1, 1)).normalized() * randf_range(1.5, 4.5)
-					_spark_live.append([at, v, 0.0, randf_range(0.18, 0.45)])
-			# now and then: a quick double crackle, else a long quiet
-			sp[2] = randf_range(0.08, 0.25) if randf() < 0.25 else randf_range(2.0, 7.0)
+				# 2026-12-13 Grigor could not see them: start a little toward the camera (out of the hole), more
+				# streaks, faster and longer, bursts more often. Still thin lines, never puffs.
+				var cam := get_viewport().get_camera_3d()
+				if cam:
+					at += cam.global_transform.basis.z * 0.4
+				for i in randi_range(4, 8):
+					var v := Vector3(randf_range(-1, 1), randf_range(-0.1, 1.0), randf_range(-1, 1)).normalized() * randf_range(2.5, 6.5)
+					_spark_live.append([at, v, 0.0, randf_range(0.25, 0.6)])
+			# now and then: a quick double crackle, else a short quiet
+			sp[2] = randf_range(0.08, 0.25) if randf() < 0.35 else randf_range(0.7, 2.6)
 	if _spark_im == null:
 		return
 	_spark_im.clear_surfaces()
@@ -920,14 +945,20 @@ func _spark_step(delta: float) -> void:
 	_spark_live = alive
 	if alive.is_empty():
 		return
-	_spark_im.surface_begin(Mesh.PRIMITIVE_LINES)
+	# thin camera-facing ribbons (about 2 px at walking zoom) so they read on a phone
+	var cam2 := get_viewport().get_camera_3d()
+	var fwd := cam2.global_transform.basis.z if cam2 else Vector3.BACK
+	_spark_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for s in alive:
 		var k: float = s[2] / s[3]
-		var tail: Vector3 = s[0] - s[1] * 0.055           # hair-thin streak, about 8-25 cm long
-		_spark_im.surface_set_color(Color(1.0, 0.92, 0.7, 1.0 - k * 0.5))
-		_spark_im.surface_add_vertex(s[0])
-		_spark_im.surface_set_color(Color(1.0, 0.55, 0.15, 0.0))
-		_spark_im.surface_add_vertex(tail)
+		var head: Vector3 = s[0]
+		var tail: Vector3 = s[0] - s[1] * 0.07           # streak about 20-45 cm long
+		var side: Vector3 = (head - tail).cross(fwd).normalized() * 0.03
+		var ch := Color(1.0, 0.95, 0.75, 1.0 - k * 0.4)
+		var ct := Color(1.0, 0.5, 0.12, 0.0)
+		for v in [[head + side, ch], [head - side, ch], [tail, ct]]:
+			_spark_im.surface_set_color(v[1])
+			_spark_im.surface_add_vertex(v[0])
 	_spark_im.surface_end()
 
 

@@ -79,6 +79,15 @@ func _tab_weather() -> void:
 			_rebuild())
 		rc.append(b)
 	_row(rc)
+	_head("Effects look (air, smoke, fire)")
+	var rs := []
+	for k in 3:
+		var b := _button(["SOFT (OLD)", "BRUSH STROKES", "FLAT + THIN LINE"][k], false, main.fx_style == k)
+		b.pressed.connect(func():
+			main.set_fx_style(k)
+			_rebuild())
+		rs.append(b)
+	_row(rs)
 	_head("Wind comes from")
 	var r2 := []
 	# screen directions: the camera looks towards (+x, -z)
