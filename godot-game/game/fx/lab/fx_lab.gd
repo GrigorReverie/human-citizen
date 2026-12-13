@@ -680,6 +680,8 @@ func _ship_step(delta: float) -> void:
 	match ship_state:
 		"descend":
 			ship_alt -= lerpf(1.1, 7.0, clampf(ship_alt / 30.0, 0.0, 1.0)) * delta
+			# she comes in with the pods still angled aft and swings them straight down as she slows
+			ship.set_tilt_goal(lerpf(1.0, 0.6, clampf((ship_alt - 10.0) / 22.0, 0.0, 1.0)))
 			power = clampf(1.0 - ship_alt / 26.0, 0.0, 1.0)
 			if ship_alt <= 0.0:
 				ship_alt = 0.0
@@ -690,7 +692,9 @@ func _ship_step(delta: float) -> void:
 				if _opts.get("ship", "") == "cycle":
 					get_tree().create_timer(2.0).timeout.connect(ship_button)
 		"ascend":
-			if ship.tilt > 0.98:
+			if ship_alt > 10.0:
+				ship.set_tilt_goal(lerpf(1.0, 0.45, clampf((ship_alt - 10.0) / 25.0, 0.0, 1.0)))
+			if ship.tilt > 0.98 or ship_alt > 1.0:
 				ship_alt += lerpf(0.8, 8.0, clampf(ship_alt / 25.0, 0.0, 1.0)) * delta
 			power = clampf(1.0 - ship_alt / 26.0, 0.0, 1.0) * ship.tilt
 			if ship_alt > 75.0:
@@ -702,8 +706,15 @@ func _ship_step(delta: float) -> void:
 	for i in range(1, 5):
 		glow[str(i)] = 7.0 * (0.35 + 0.65 * power) if ship_state != "landed" else 0.0
 		if power > 0.0:
-			var pod: Vector3 = ship.pivots["tilt_pod_%d" % i].global_position
-			fx.wash(Vector3(pod.x, 0, pod.z), 7.0 + ship_alt * 0.4, power * 0.5, delta)
+			# the jet leaves along the pod's exhaust axis (pivot -X): it only blows where it points at the ground
+			var pv: Node3D = ship.pivots["tilt_pod_%d" % i]
+			var pod: Vector3 = pv.global_position
+			var jd: Vector3 = (pv.global_basis * Vector3(-1, 0, 0)).normalized()
+			if jd.y < -0.2:
+				var gy := ground_y(pod)
+				var dist := (pod.y - gy) / -jd.y
+				var hit := pod + jd * dist
+				fx.wash(Vector3(hit.x, gy, hit.z), 7.0 + dist * 0.4, power * 0.5, delta, jd)
 	if power > 0.0:
 		fx.scour(c, 30.0, power * delta * 0.5)       # the whole belly blast sweeps the ground clean
 	ship.set_glow(glow, 0.0)

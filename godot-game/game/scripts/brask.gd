@@ -353,7 +353,7 @@ func set_livery(name: String) -> void:
 
 
 func set_tilt_goal(v: float) -> void:
-	tilt_goal = clampf(v, 0.0, 1.0)
+	tilt_goal = clampf(v, 0.0, 1.15)        # a little past straight down when backing up
 
 
 func state() -> Dictionary:
@@ -500,7 +500,7 @@ func _pose() -> void:
 	for i in range(1, 5):
 		var k := "tilt_pod_%d" % i
 		if pivots.has(k):
-			var ang := deg_to_rad(float(pv[k]["hover_deg"])) * _ease(tilt)
+			var ang := deg_to_rad(float(pv[k]["hover_deg"])) * (_ease(tilt) if tilt <= 1.0 else tilt)
 			# Blender axis +Y = Godot -Z
 			pivots[k].basis = Basis(Vector3(0, 0, -1), ang)
 

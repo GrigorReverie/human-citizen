@@ -36,6 +36,11 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+fx_style={
+"type": "float",
+"value": 2.0
+}
+
 hf_top={
 "type": "sampler2D",
 "value": ""
@@ -149,6 +154,22 @@ fx_wash2={
 "value": Vector4(0, 0, 0, 0)
 }
 fx_wash3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fx_washd0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fx_washd1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fx_washd2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+fx_washd3={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }

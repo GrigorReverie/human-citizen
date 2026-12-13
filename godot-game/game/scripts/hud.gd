@@ -701,12 +701,14 @@ func _status() -> String:
 				return "Ramp coming up…"
 			return "Rising off the knees, pods swinging to hover…"
 	var err := absf(rad_to_deg(angle_difference(fl.h, Flight.LAND_H)))
-	if fl.alt >= Flight.ALIGN_ALT:
-		if fl.auto_land:
-			return "Descending. Any heading above 30 m."
-		return "Push the stick where you want to go: she turns, then moves. Below 30 m she lines up to land."
+	if fl.alt >= Flight.ALIGN_ALT and fl.auto_land:
+		return "Descending. Any heading above 30 m."
+	if not fl.hovering:
+		return "Flying: the nose turns to the stick. Ease off to slow; under 14 m/s she hovers again."
+	if fl.alt >= Flight.ALIGN_ALT or (not fl.auto_land and not fl.down):
+		return "Hovering: the stick slides her. Push ahead to speed up; the engines tip forward."
 	if err > 1.0:
-		return "Lining up: %d° to go%s" % [roundi(err), " · over the pad, drifting to its centre" if fl.on_pad() else ""]
+		return "Lining up: %d° to go%s" % [roundi(err), ", holding at 10 m" if fl.alt <= Flight.LINE_UP_HOLD + 0.2 else ""]
 	return "Lined up%s. Hold DOWN or tap LAND." % (" over the pad" if fl.on_pad() else "")
 
 
