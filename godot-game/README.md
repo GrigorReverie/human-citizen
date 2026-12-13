@@ -157,6 +157,13 @@ rough stand-in. Round 16 brings the Blender look into the game without painting 
   shadow (in soft steps, so it reads as painted shadow shapes) on the fill light, crease shadow under the sun, warm
   bounce from the sunlit pad onto down faces and only a little fill where the pad below lies in the ship's own shadow
   (a few height-buffer taps per vertex), and a small sun glint on worn edges.
+- **16b, deeper and richer (Grigor: push it toward the Blender still).** Two causes of the washed-out look: the
+  distance fog (the orthographic camera sits 400 m out, so it laid about 30% beige over everything; now off, as on the
+  slice branch), and the paint shader multiplying display values. The art pass now turns the paint colour into linear,
+  runs the recipe and adds up the light there (sun as Lambert in soft steps x 1.22, sky x 0.64, pad bounce x 0.9), and
+  only then goes back to display values. With the sun of the Blender stills (`?sunat=38,-4`) the sunlit ochre, the
+  grey roof plates and the shadow side measure within a few percent of `A14_P_trader`. Decal colours stay display
+  values. Rust no longer tints the tops (it runs down the sides).
 - **Before / after:** TEST > Paint > ART PASS / BEFORE, or `?art=0`.
 - No ground in the bake (the ship flies), and no baked sun: everything stays right at any sun angle and in the air.
 
