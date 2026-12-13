@@ -85,6 +85,7 @@ vec2 fx_water_lines(vec2 p) {
 		float acc = 0.0;
 		int best_i = 0;
 		float best_u = 0.5;
+		float best_out = 0.0;
 		int last_i = -1;
 		for (int i = 0; i < 24; i++) {
 			vec4 tp = fx_trail[i];
@@ -94,7 +95,8 @@ vec2 fx_water_lines(vec2 p) {
 			vec2 ab = tp.xy - prev;
 			float l2 = dot(ab, ab);
 			if (l2 > 1e-6) {
-				float u = clamp(dot(p - prev, ab) / l2, 0.0, 1.0);
+				float u_raw = dot(p - prev, ab) / l2;
+				float u = clamp(u_raw, 0.0, 1.0);
 				vec2 q = prev + ab * u;
 				float dd = length(p - q);
 				if (dd < best) {
@@ -105,6 +107,7 @@ vec2 fx_water_lines(vec2 p) {
 					side = sign(ab.x * (p - prev).y - ab.y * (p - prev).x);
 					best_i = i;
 					best_u = u;
+					best_out = max(-u_raw, u_raw - 1.0) * sqrt(l2);
 				}
 				acc += sqrt(l2);
 				last_i = i;
@@ -113,12 +116,16 @@ vec2 fx_water_lines(vec2 p) {
 			prev_t = tp.z;
 			prev_v = tp.w;
 		}
-		// beyond either end of the path (ahead of him, behind where the wake began) there is no arm
+		// beyond either end of the path (ahead of him, behind where the wake began) the arm curls round the
+		// end and fades out (Grigor 2026-12-13: a hard cut there left a straight line where the wake stopped)
 		bool past_end = (best_i == 0 && best_u <= 0.0) || (best_i == last_i && best_u >= 1.0);
-		if (best < 4.0 && last_i >= 0 && !past_end) {
+		if (best < 4.0 && last_i >= 0) {
 			float c = 0.28 + 0.22 * v_at;                         // how fast the wake spreads sideways
 			float L = 0.22 + c * age_at;
 			float strong = smoothstep(0.08, 0.5, v_at) * (1.0 - smoothstep(2.2, 5.5, age_at));
+			if (past_end) {
+				strong *= 1.0 - smoothstep(0.0, 0.55 * L + 0.05, max(best_out, 0.0));
+			}
 			float wob = (fx_vnoise(vec2(s_at * 2.7, side * 9.0 + 3.0)) - 0.5) * (0.04 + 0.03 * age_at);
 			float x = best - L - wob;
 			float brk = smoothstep(0.22, 0.5, fx_vnoise(vec2(s_at * 1.9 - t * 0.2, side * 5.0)));

@@ -157,6 +157,42 @@ void fragment() {
 	float wear = cust.y;
 	float frozen = step(1.5, cust.z);
 	float water = cust.z - frozen * 2.0;
+	if (kind > 9.5) {
+		// a drop of blood: a round splat with a few flecks thrown off it, a short tail along the way he walked
+		// (the quad is stretched along it). Fresh = deep red with a wet glint, drying = darker and browner, then gone.
+		float sd0 = cust.w * 97.0;
+		vec2 q = lp / max(half_size.x, 1e-4);
+		q.y *= half_size.y / max(half_size.x, 1e-4);
+		float ang = atan(q.y, q.x);
+		float d = length(q) - 0.42 * (1.0 + 0.12 * sin(ang * 5.0 + sd0) + 0.06 * sin(ang * 9.0 + sd0 * 2.0));
+		float stretch = half_size.y / max(half_size.x, 1e-4);
+		if (stretch > 1.15) {
+			// tail: a tapering smear behind the drop
+			vec2 t = q - vec2(0.0, -0.1);
+			float u = clamp(-t.y / (stretch * 0.85), 0.0, 1.0);
+			d = min(d, length(vec2(t.x, t.y + u * stretch * 0.85)) - 0.3 * (1.0 - u) - 0.04);
+		}
+		for (int i = 0; i < 4; i++) {
+			float h1 = fract(sin(sd0 + float(i) * 12.7) * 4375.85);
+			float h2 = fract(sin(sd0 * 1.3 + float(i) * 7.1) * 2531.13);
+			if (h2 < 0.25) continue;
+			float a2 = h1 * 6.2832;
+			vec2 c = vec2(cos(a2), sin(a2)) * (0.62 + 0.3 * h2);
+			d = min(d, length(q - c) - (0.05 + 0.09 * h2));
+		}
+		float px = fwidth(d) * 1.2 + 1e-4;
+		float ins = 1.0 - smoothstep(-px, px, d);
+		float dry = smoothstep(0.0, 0.45, wear);
+		vec3 bc = mix(tint.rgb, tint.rgb * vec3(0.55, 0.7, 0.6) + vec3(0.06, 0.03, 0.01), dry);
+		float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+		vec3 col = paint_light(bc, vec3(0.0, 1.0, 0.0), vis);
+		// wet glint on a fresh drop: a small bright crescent off-centre
+		float glint = (1.0 - dry) * (1.0 - smoothstep(0.0, 0.08, abs(length(q - vec2(-0.1, 0.12)) - 0.16))) * step(length(q), 0.4);
+		col += sun_color.rgb * glint * 0.25 * vis;
+		float a = ins * 0.92 * (1.0 - smoothstep(0.55, 1.0, wear));
+		ALBEDO = col * a;
+		ALPHA = a;
+	} else
 	if (kind > 5.5 && kind < 8.5) {
 		float vis0 = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
 		if (kind > 7.5) {

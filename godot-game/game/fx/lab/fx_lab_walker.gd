@@ -325,6 +325,21 @@ func _conditions(delta: float, spd: float) -> void:
 				sprite.flinch()
 	sprite.weather = wx
 	sprite.health = health
+	fx.headache = 1.0 if health == &"headache" else 0.0
+	# an open wound drips: a small trail of drops that fade (none once it is bandaged)
+	if feet and sprite.coat:
+		var b := 0.0
+		var side := -1.0
+		var c = sprite.coat
+		for pi in c.bleeding.size():
+			if c.bleeding[pi] > 0.0:
+				var k: float = c.inj[pi].w
+				if k > b:
+					b = k
+					var pn: String = c.PARTS[pi]
+					side = 1.0 if pn.ends_with(".R") else (-1.0 if pn.ends_with(".L") or pn == "torso" else 0.0)
+		feet.bleed = clampf(b * 1.4, 0.0, 1.0)
+		feet.bleed_side = side
 	sprite.wear(delta, {"water": depth, "ground": &"paving" if key == &"hard" else key, "sink": _sink, "speed": spd,
 			"stance": stance, "rain": fx.rain, "snow": fx.snow, "wind": wl, "temp": fx.temp, "indoor": indoor,
 			"age": fx.age_speed, "ground_wet": fx.wet})

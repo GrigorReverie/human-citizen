@@ -38,6 +38,18 @@ var now := 0.0                  # effect clock (s)
 var sim := 0.0                  # weathering clock (s, runs at age_speed)
 
 var surface_fn := Callable()
+## small plants (grass, tufts) 0..1 at a point: the blast tears bits off them. Optional.
+var veg_fn := Callable()
+var blood_drops := 0
+## 0..1: how bad a headache is (the colour drains, a soft vignette throbs in at random). Set from health.
+var headache := 0.0
+var ache_k := 0.0
+var ache_pulse := 0.0
+var _ache_t := 1.0
+var _ache_beats := 0
+var _view: ColorRect
+var wash_slots: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]   # x, z, power, reach: what the plant shader sees
+var _wash_hits: Array[Vector4] = []
 var water_fn := Callable()
 var ground_fn := Callable()
 var snow_depth_fn := Callable()   # (p) -> metres of snow lying there (optional; default the table depth)
@@ -231,6 +243,8 @@ func _dry_rate() -> float:
 # ------------------------------------------------------------------ per frame
 func _process(delta: float) -> void:
 	now += delta
+	_wash_globals(delta)
+	_view_step(delta)
 	var sdt := delta * age_speed
 	sim += sdt
 	if air > 0.0:
@@ -296,9 +310,11 @@ func _mark_rates(i: int, dt: float) -> void:
 		r = r * 0.4 + (0.03 * rain if out else 0.0)
 	elif k == FxMarks.BLOT:
 		r *= 3.0
+	elif k == FxMarks.BLOOD:
+		r = 1.0 / 150.0 + (0.02 * rain if out else 0.0)     # dries and fades in about two and a half minutes, faster in rain
 	marks.wear[i] += r * dt
 	var hold: float = s["hold"]
-	if out and hold > 0.0 and k != FxMarks.BLOT:
+	if out and hold > 0.0 and k != FxMarks.BLOT and k != FxMarks.BLOOD:
 		if temp < -1.0:
 			if marks.water[i] > 0.02:
 				marks.frozen[i] = 1
@@ -484,6 +500,23 @@ func clods(p: Vector3, dir: Vector3, speed: float, key: StringName, scale := 1.0
 				FxParticles.PUFF, 2.5, 0.4, p.y, 1.0)
 
 
+## A drop of blood from a wound (Grigor 2026-12-13: bleeding leaves a small trace that fades over time).
+## Walking smears it into a short tail along the way he goes; it darkens as it dries and is gone in a few minutes.
+func blood(p: Vector3, yaw: float, speed: float, stance := 0) -> void:
+	if depth_at(p) > 0.02:
+		return
+	p.y = ground_y(p)
+	if surface_at(p) == &"snow":
+		p.y -= deform.depth_at(p) if deform else 0.0
+	var key := surface_at(p)
+	var sz := randf_range(0.1, 0.16) * (1.0 + 0.5 * clampf(speed - 0.4, 0.0, 1.5))
+	var col := Color(0.42, 0.03, 0.04).darkened(randf_range(0.0, 0.2))
+	# relief carries the drop's own seed (satellites, tail), the shader dries it by wear
+	marks.add(sim, FxMarks.BLOOD, p, yaw + randf_range(-0.3, 0.3), Vector2(sz, sz * (1.0 + 0.9 * clampf(speed, 0.0, 1.5))),
+		col, 1.0, randf(), FxSurfaces.index(key), 1.0, is_indoor(p), 0.0)
+	blood_drops += 1
+
+
 ## Crawling: a body smear with two knee furrows, no boot prints, no puffs (HTML game rule).
 func drag(p: Vector3, yaw: float) -> void:
 	p.y = ground_y(p)
@@ -663,9 +696,72 @@ func breath(p: Vector3, yaw: float) -> void:
 ## flat arcs, and the ground under the pod is swept clean in streaks. On water: spray and rings; on
 ## Pell no clouds at all, only grains flying far. Wipes footprints inside the radius.
 ## Call every frame while it blows; power 0..1.
+func _view_step(delta: float) -> void:
+	ache_k = move_toward(ache_k, headache, delta * 0.5)
+	if ache_k <= 0.001 and _view == null:
+		return
+	if _view == null:
+		var layer := CanvasLayer.new()
+		layer.layer = -1                     # over the world, under the HUD
+		add_child(layer)
+		_view = ColorRect.new()
+		_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://fx/shaders/fx_view.gdshader")
+		_view.material = m
+		layer.add_child(_view)
+	# the throb: a beat (sometimes two close together) at uneven gaps, quick to come, slow to go
+	_ache_t -= delta
+	if _ache_t <= 0.0:
+		ache_pulse = 1.0
+		if _ache_beats == 0 and _rng.randf() < 0.35:
+			_ache_beats = 1
+			_ache_t = _rng.randf_range(0.28, 0.4)
+		else:
+			_ache_beats = 0
+			_ache_t = _rng.randf_range(1.1, 3.6)
+	ache_pulse = maxf(ache_pulse - delta / 0.75, 0.0)
+	var pl := ache_pulse * ache_pulse * (3.0 - 2.0 * ache_pulse)
+	_view.visible = ache_k > 0.001
+	_view.material.set_shader_parameter("ache", ache_k)
+	_view.material.set_shader_parameter("pulse", pl)
+
+
+## The plant shaders read one blast per pod (fx_wash0..3): each hit this frame feeds the nearest slot, the
+## power eases up fast and dies away a little slower, so plants settle once the engines lift.
+func _wash_globals(delta: float) -> void:
+	var used := [false, false, false, false]
+	for hit in _wash_hits:
+		var bi := -1
+		var bd := 1e9
+		for i in 4:
+			if used[i]:
+				continue
+			var w := wash_slots[i]
+			var d := Vector2(w.x - hit.x, w.y - hit.y).length() if w.z > 0.001 else 500.0 + float(i)
+			if d < bd:
+				bd = d
+				bi = i
+		if bi < 0:
+			continue
+		used[bi] = true
+		var w := wash_slots[bi]
+		var pw := move_toward(w.z if bd < 20.0 else 0.0, hit.z, delta * 3.0)
+		wash_slots[bi] = Vector4(hit.x, hit.y, pw, hit.w)
+	for i in 4:
+		if not used[i]:
+			var w := wash_slots[i]
+			wash_slots[i] = Vector4(w.x, w.y, move_toward(w.z, 0.0, delta * 1.2), w.w)
+		RenderingServer.global_shader_parameter_set("fx_wash%d" % i, Vector4(wash_slots[i].x, wash_slots[i].z, wash_slots[i].y, wash_slots[i].w))
+	_wash_hits.clear()
+
+
 func wash(c: Vector3, radius: float, power: float, delta: float) -> void:
 	if power <= 0.01:
 		return
+	if air > 0.0:
+		_wash_hits.append(Vector4(c.x, c.z, clampf(power * 1.6, 0.0, 1.0), radius * 1.9))
 	marks.wear_radius(c, radius * 0.8, power * delta * 0.9)
 	_sweep(c, radius, power, delta)
 	# the engines throb: the push comes in surges, not a steady hiss
@@ -706,6 +802,15 @@ func wash(c: Vector3, radius: float, power: float, delta: float) -> void:
 			parts.emit(now, p + Vector3(0, 0.05, 0), v, Color(col.r, col.g, col.b, 0.85), 2.0 * v.y / g + 1.2,
 				_rng.randf_range(0.02, 0.05), 0.03, kind, 0.0, g, gy, 0.0)
 			continue
+		if veg_fn.is_valid():
+			var veg: float = veg_fn.call(p)
+			if veg > 0.0 and _rng.randf() < veg * 0.35:
+				# bits torn off the grass, tumbling away from the pod and dropping a little way off
+				var leaf := Color(0.55, 0.52, 0.3).lerp(Color(0.42, 0.5, 0.26), _rng.randf()).darkened(_rng.randf_range(0.0, 0.25))
+				var lv := d * _rng.randf_range(5.0, 13.0) * push + swirl_of(d) + Vector3(0, _rng.randf_range(1.0, 3.5), 0)
+				var ls := _rng.randf_range(0.03, 0.07)
+				parts.emit(now, p + Vector3(0, 0.15, 0), lv, Color(leaf.r, leaf.g, leaf.b, 1.0), 2.0 * lv.y / g + 3.0,
+					ls, ls * 0.6, FxParticles.CLOD, 0.9, g, gy, 0.5)
 		var roll := _rng.randf()
 		var tone := col.lerp(Color.WHITE, _rng.randf_range(0.0, 0.35)).darkened(_rng.randf_range(0.0, 0.18))
 		var swirl := Vector3(-d.z, 0, d.x) * _rng.randf_range(-2.0, 2.0)
@@ -726,6 +831,10 @@ func wash(c: Vector3, radius: float, power: float, delta: float) -> void:
 				_rng.randf_range(1.6, 2.2), -0.15, gy, 0.6)
 		else:
 			_grit(p, d, col.darkened(0.35), push, gy)
+
+
+func swirl_of(d: Vector3) -> Vector3:
+	return Vector3(-d.z, 0, d.x) * _rng.randf_range(-2.0, 2.0)
 
 
 func _grit(p: Vector3, d: Vector3, col: Color, push: float, gy: float) -> void:
