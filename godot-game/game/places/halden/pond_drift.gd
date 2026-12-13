@@ -5,6 +5,7 @@ class_name PondDrift
 ## Made by HaldenPond._water(); the pond's movers (captain, people) push them; pond.fx gives the wind.
 
 const SHADER := preload("res://places/halden/pond_drift.gdshader")
+const LILY := preload("res://places/halden/pond_lily.gdshader")
 const KINDS := [   # count, length range (m), colours (sRGB)
 	[60, Vector2(0.20, 0.34), [Color("7c8a3e"), Color("8f9a4a"), Color("6a7a34")]],      # green leaves
 	[36, Vector2(0.18, 0.30), [Color("b08a3c"), Color("9c6f32"), Color("c4a052")]],       # dry leaves
@@ -67,12 +68,37 @@ func setup(p: HaldenPond) -> void:
 	_write(0.0)
 
 
-func add_floater(mesh: Mesh, mat: Material, at: Vector3, yaw0: float, scl: float, rad: float) -> void:
+var _lily_mesh: QuadMesh
+var _lily_mat: ShaderMaterial
+
+
+## a water-lily clump (painted pads + flowers), diameter about 2 x rad
+func add_lily(at: Vector3, yaw0: float, rad: float, seed: float) -> void:
+	if _lily_mesh == null:
+		_lily_mesh = QuadMesh.new()
+		_lily_mesh.size = Vector2(1, 1)
+		_lily_mesh.orientation = PlaneMesh.FACE_Y
+		_lily_mat = ShaderMaterial.new()
+		_lily_mat.shader = LILY
+		_lily_mat.render_priority = 103
+	add_floater(_lily_mesh, _lily_mat, at, yaw0, rad * 2.2, rad, Color(seed, 0, 0, 1))
+
+
+## a duckweed raft lying along the waterline (yaw along the shore), about 2 x rad long
+func add_duckweed(at: Vector3, yaw0: float, rad: float, seed: float) -> void:
+	add_lily(at, yaw0, rad, seed)
+	floaters[-1]["col"] = Color(seed, 1.0, 0.0, 1.0)
+	var mi: MultiMeshInstance3D = floaters[-1]["mi"]
+	mi.multimesh.set_instance_color(floaters[-1]["idx"], floaters[-1]["col"])
+
+
+func add_floater(mesh: Mesh, mat: Material, at: Vector3, yaw0: float, scl: float, rad: float, col := Color(-1, 0, 0)) -> void:
 	var mi: MultiMeshInstance3D = _float_mm.get(mesh)
 	if mi == null:
 		mi = MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = col.r >= 0.0
 		mm.mesh = mesh
 		mi.multimesh = mm
 		mi.material_override = mat
@@ -85,10 +111,13 @@ func add_floater(mesh: Mesh, mat: Material, at: Vector3, yaw0: float, scl: float
 			n += 1
 	floaters.append({"mi": mi, "idx": n, "home": Vector2(at.x, at.z), "off": Vector2.ZERO, "vel": Vector2.ZERO, "yaw": yaw0,
 			"spin": 0.0, "scl": scl, "rad": rad, "y": at.y, "squish": 0.0, "sq_dir": 0.0})
+	floaters[-1]["col"] = col
 	mi.multimesh.instance_count = n + 1
 	for f in floaters:
 		if f["mi"] == mi:
 			_place_floater(f)
+			if mi.multimesh.use_colors:
+				mi.multimesh.set_instance_color(f["idx"], f["col"])
 
 
 func _place_floater(f: Dictionary) -> void:

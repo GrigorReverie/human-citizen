@@ -276,9 +276,9 @@ func _apply_options() -> void:
 		var cs: CaptainSprite = captain.sprite
 		match String(_opts.get("coat", "")):
 			"dirty":
-				cs.coat.dirty()
+				cs.coat.dirty(true)
 			"soak":
-				cs.coat.soak()
+				cs.coat.soak(true)
 		if _opts.get("care", "") == "bandage" or _opts.get("care", "") == "splint":
 			for i in range(1, CaptainCoat.PARTS.size()):
 				var v: Vector4 = cs.coat.inj[i]
