@@ -17,6 +17,9 @@ signal changed
 const PAINT := preload("res://shaders/paint.gdshader")
 const GLASS := preload("res://shaders/glass.gdshader")
 const GLB := preload("res://ships/brask/brask.glb")
+## art pass (round 16): crease shadows baked in Blender by brask-r10/bake.py. R form shadow, G crease dirt, B flatness
+## (worn edges). Big skins read it through their UVs, small parts carry R and G in their vertex colours.
+const BAKE := preload("res://ships/brask/brask_bake.png")
 const ZONE_ORDER := ["pod_1", "pod_2", "pod_3", "pod_4", "wing_FL", "wing_FR", "wing_RL", "wing_RR",
 	"side_bay_L", "side_bay_R", "roof", "cockpit", "hold"]
 const TILT_TIME := 3.5          # s, flight <-> hover (round 10 mechanic)
@@ -48,6 +51,7 @@ var mats_by_name := {}          # material name -> [ShaderMaterial]
 var glow_mats := {}             # "fire1".."fire4", "blue1".. -> [ShaderMaterial]
 var mesh_instances: Array[MeshInstance3D] = []
 var height_material: Material   # set by the height field before build()
+var art := true                 # art pass on (set_art): baked shadows + the Blender paint recipe in the paint shader
 
 var levels := {}                # zone -> 0..3
 var open_panels := {}           # panel -> true
@@ -152,7 +156,9 @@ func _dress(mi: MeshInstance3D) -> void:
 		var mname := String(src.resource_name) if src else "steel"
 		if mname == "glass":
 			is_glass = true
-		mi.set_surface_override_material(s, _material(mname, frame, dz, src))
+		var fmt: int = mi.mesh.surface_get_format(s)
+		var bake: int = 1 if fmt & Mesh.ARRAY_FORMAT_TEX_UV else (2 if fmt & Mesh.ARRAY_FORMAT_COLOR else 0)
+		mi.set_surface_override_material(s, _material(mname, frame, dz, src, bake))
 	# height buffer copy (top + bottom passes see layer 2 only); glass casts no shadow
 	if height_material and not is_glass:
 		var h := MeshInstance3D.new()
@@ -174,8 +180,8 @@ func _dress(mi: MeshInstance3D) -> void:
 		group_shapes[group].append(cs)
 
 
-func _material(mname: String, frame: String, dz: String, src: Material) -> ShaderMaterial:
-	var key := "%s|%s|%s" % [mname, frame, dz]
+func _material(mname: String, frame: String, dz: String, src: Material, bake := 0) -> ShaderMaterial:
+	var key := "%s|%s|%s" % [mname, frame, dz] if bake == 0 else "%s|%s|%s|%d" % [mname, frame, dz, bake]
 	if mats.has(key):
 		return mats[key]
 	var m := ShaderMaterial.new()
@@ -193,6 +199,10 @@ func _material(mname: String, frame: String, dz: String, src: Material) -> Shade
 		m.set_shader_parameter("emission_color", col.lightened(0.3))
 		m.set_shader_parameter("paint_zone", t[2])
 		m.set_shader_parameter("grain", 0.035 if t[2] > 0.5 else 0.02)
+		m.set_shader_parameter("art", 1.0 if art else 0.0)
+		m.set_shader_parameter("bake_src", bake)
+		m.set_shader_parameter("bake_map", BAKE)
+		m.set_shader_parameter("ship_lift", lift)
 		if mname.begins_with("glow_"):
 			var blue := mname == "glow_blue"
 			m.set_shader_parameter("albedo", Color(0.2, 0.2, 0.22))
@@ -255,6 +265,15 @@ func panel_block(panel: String) -> String:
 func set_livery(name: String) -> void:
 	livery = name
 	_dirty_vis = true
+	changed.emit()
+
+
+## Art pass on / off (the TEST panel's before / after switch).
+func set_art(on: bool) -> void:
+	art = on
+	for m in mats.values():
+		if m.shader == PAINT:
+			m.set_shader_parameter("art", 1.0 if on else 0.0)
 	changed.emit()
 
 
