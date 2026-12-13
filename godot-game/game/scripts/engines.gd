@@ -53,7 +53,7 @@ func _build() -> void:
 		d["w"] = box.size.z
 		# plume
 		var cyl := CylinderMesh.new()
-		cyl.top_radius = 1.35         # the painted flame flares out, then the shader tapers it to tips
+		cyl.top_radius = 0.42
 		cyl.bottom_radius = 0.5
 		cyl.height = 1.0
 		cyl.radial_segments = 20
@@ -135,7 +135,7 @@ func _process(delta: float) -> void:
 		var hgt: float = d["h"]
 		var wid: float = d["w"]
 		var n: Vector3 = d["nozzle"]
-		plume.transform = Transform3D(Basis(Vector3(0, hgt * 1.25, 0), Vector3(-L, 0, 0), Vector3(0, 0, wid * 1.25)), n + Vector3(-L * 0.5, 0, 0))
+		plume.transform = Transform3D(Basis(Vector3(0, hgt * 0.95, 0), Vector3(-L, 0, 0), Vector3(0, 0, wid * 0.95)), n + Vector3(-L * 0.5, 0, 0))
 		d["pm"].set_shader_parameter("power", minf(1.0, 0.35 + 0.75 * p) * (1.0 + 0.35 * night))
 		# where the jet meets the ground
 		var gx := pv.global_transform
