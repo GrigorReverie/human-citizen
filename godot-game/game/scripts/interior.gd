@@ -1,17 +1,18 @@
 extends Node3D
 class_name Interior
-## The Brask's inside, greybox: the interior thread's whole-ship cutaway picture (ships/brask/interior/
-## ship_cut_up.png, PC render from the parked camera) projected onto the decks, plus the walkable deck
-## areas, the seats, a greybox stern ramp and greybox stairs from the hold to the upper deck.
+## The Brask's inside: the finished layout v3 decks (interior thread, rounds A-C, 2026-12-13): two painted deck
+## pictures (main deck + upper deck, PC renders from the room camera at the interior heading) projected onto the
+## deck floors, the captain's-path doors animating on top, plus the walkable rooms, walls with real doorways,
+## the hold stairs up to the port catwalk, and the stern ramp.
 ## Everything here is in SHIP-LOCAL glb coordinates (x = nose, y = up from the gear-down ground,
 ## z = -Blender y, so +z is the near side). People aboard keep ship-local positions (Vector2 x, z).
-## When the interior thread delivers a new render from the same camera, swap the png + json and adjust
-## the AREAS table; nothing else changes.
+## Rooms, furniture and doors come from blender/brask-rooms/v3 data.py (Blender x, y): see AREAS, BLOCKS, DOORS.
+## Deck peel: on the main deck only the main deck picture shows; on the upper deck the upper picture lies over it.
 
 const CUT := preload("res://shaders/cutaway.gdshader")
 const CUT_FADE := preload("res://shaders/cutaway_fade.gdshader")
 const FLAT := preload("res://shaders/flat.gdshader")
-const PICTURE := preload("res://ships/brask/interior/ship_cut_up.png")
+const DIR := "res://ships/brask/interior_v3/"
 
 const LIFT := 2.4               # glb y of Blender z = 0
 const F1 := 4.8                 # main deck (hold floor) in glb y
@@ -22,82 +23,105 @@ const TOE_L := 1.5
 const RAMP_W := 8.4
 const FOOT_X := -28.7           # where the ramp meets the ground (kneeling)
 const CELL := 0.35
+const STEP_H := 0.45            # the most a step may climb (stairs and ramp are made of small steps)
 
-## walkable areas: name, x0, x1, Blender y0, y1, height at x0, height at x1
+## walkable areas: name, x0, x1, Blender y0, y1, height at x0, height at x1, kind (r room / c corridor: corridors
+## join each other anywhere; everything else only through a doorway in DOORS)
 const AREAS := [
-	["ramp", -28.8, -27.23, -3.9, 3.9, 2.75, 3.30],
-	["ramp", -27.23, -22.0, -3.9, 3.9, 3.30, 4.80],
-	["hold", -22.0, -12.75, -2.3, 5.1, F1, F1],
-	["hold", -22.0, -15.9, -5.1, -2.3, F1, F1],
-	["stairs", -15.9, -12.3, -3.4, -2.45, F1, F2],
-	["corridor", -12.3, 18.9, -3.35, -2.5, F2, F2],
-	["galley", -3.8, -2.8, -2.5, -2.0, F2, F2],
-	["galley", -11.6, -2.4, -2.0, 6.0, F2, F2],
-	["cabin", -0.5, 0.4, -2.5, -2.0, F2, F2],
-	["cabin", -1.5, 0.35, -2.0, 4.5, F2, F2],
-	["med", 1.15, 2.1, -2.5, -2.0, F2, F2],
-	["med", 1.15, 3.7, -2.0, 6.0, F2, F2],
-	["crew", 6.0, 7.0, -2.5, -2.0, F2, F2],
-	["crew", 4.5, 11.9, -2.0, 3.6, F2, F2],
-	["lift", 13.4, 14.6, -2.5, -2.0, F2, F2],
-	["lift", 12.55, 18.6, -2.0, 2.4, F2, F2],
-	["deck", 18.6, 19.4, -0.6, 0.6, F2, F2],
-	["deck", 19.4, 25.9, -2.3, 2.3, F2, F2],
+	["ramp", -28.8, -27.23, -3.9, 3.9, 2.75, 3.30, "c"],
+	["ramp", -27.23, -22.0, -3.9, 3.9, 3.30, 4.80, "c"],
+	["stairs", -16.8, -16.1, -4.4, -3.4, F2, F2, "c"],      # the landing at the top (level with the catwalk)
+	["stairs", -16.1, -13.2, -4.4, -3.4, F2, F1, "c"],
+	["hold", -22.0, -13.2, -4.4, 6.4, F1, F1, "c"],
+	["catwalk", -23.0, -13.2, -6.6, -4.4, F2, F2, "c"],
+	["gallery", -13.2, -12.0, -6.6, 6.6, F2, F2, "c"],
+	["corridor", -12.0, 14.0, -3.5, -2.3, F2, F2, "c"],
+	["trunk", 5.0, 6.4, -6.4, -3.5, F2, F2, "c"],
+	["alcove", 10.4, 14.0, -5.9, -3.5, F2, F2, "c"],
+	["galley", -12.0, -2.0, -2.3, 6.4, F2, F2, "r"],
+	["med", -2.0, 1.2, -2.3, 6.4, F2, F2, "r"],
+	["crew", 1.2, 9.0, -2.3, 6.3, F2, F2, "r"],
+	["cap", 9.0, 14.0, -2.3, 5.9, F2, F2, "r"],
+	["survey", -12.0, 1.2, -8.1, -3.5, F2, F2, "r"],
+	["wash", 1.2, 5.0, -6.6, -3.5, F2, F2, "r"],
+	["arms", 6.4, 10.4, -6.3, -3.5, F2, F2, "r"],
+	["lobby", 14.0, 19.0, -5.6, 5.6, F2, F2, "r"],
+	["deck", 19.0, 26.0, -3.8, 3.8, F2, F2, "r"],
 ]
-## furniture people may not walk through: Blender x0, x1, y0, y1
+## doorways people walk through (Blender x, y): axis "x" = in a wall across the ship at x, "y" = in a wall along
+## the ship at y; width. The crawl and escape hatches of v3 stay shut (not walkable).
+const DOORS := [
+	[-12.0, -2.9, "x", 1.1], [-3.3, -2.3, "y", 1.1], [-0.4, -2.3, "y", 1.1], [1.2, -2.9, "x", 1.1], [2.4, -2.3, "y", 1.1],
+	[7.6, -2.3, "y", 1.1], [9.0, -2.9, "x", 1.1], [10.2, -2.3, "y", 1.1], [14.0, 0.95, "x", 1.0], [14.0, -2.9, "x", 1.1],
+	[19.0, 0.0, "x", 1.1], [-9.0, -3.5, "y", 1.4], [-1.5, -3.5, "y", 1.4], [3.2, -3.5, "y", 0.9], [8.4, -3.5, "y", 0.9],
+]
+## furniture people may not walk through: Blender x0, x1, y0, y1 (v3 data.py FURN)
 const BLOCKS := [
-	[-8.6, -5.6, 0.7, 2.6],        # mess table
-	[-11.6, -9.9, 4.9, 6.0],       # galley counter
-	[21.9, 22.9, -0.45, 0.45],     # command chair
-	[24.6, 25.9, -1.5, -0.5],      # pilot seats
-	[24.6, 25.9, 0.5, 1.5],
-	[20.6, 22.2, 1.5, 2.3],        # systems desk
-	[15.2, 17.8, -1.3, 1.3],       # lift shaft
+	[-16.8, -13.2, -4.4, -3.4],    # under the stairs (the stairs area wins where they overlap)
+	[-16.8, -13.7, -3.4, -3.1],    # the stair rail on the hold side (you step on at the foot, not over the side)
+	[-16.1, -13.2, -4.6, -4.4],    # the catwalk rail beside the stairs (on and off at the top landing only)
+	[-11.6, -8.4, 5.5, 6.4], [-7.3, -4.7, 5.4, 6.4], [-8.3, -5.7, 1.4, 2.4], [-12.0, -11.4, 0.2, 3.2],
+	[-1.5, 0.7, 5.3, 6.3], [0.7, 1.15, 1.6, 3.2], [-1.95, -1.55, 1.7, 3.9],
+	[25.0, 25.8, 0.4, 1.3], [25.0, 25.8, -1.3, -0.4], [21.9, 22.9, -0.55, 0.55], [20.0, 21.6, 2.2, 3.3], [19.2, 19.7, -3.7, -1.6],
+	[1.5, 3.5, 5.3, 6.2], [4.1, 6.1, 5.3, 6.2], [6.7, 8.7, 5.3, 6.1], [4.0, 6.2, -0.7, 0.3], [8.4, 8.9, -2.1, 0.2],
+	[9.6, 11.4, -1.7, -0.8], [11.4, 13.2, -0.1, 1.2], [9.3, 11.4, 4.3, 5.8], [12.5, 13.9, 3.8, 5.8],
+	[15.4, 17.6, -1.1, 1.1], [14.2, 14.7, 2.2, 5.0], [15.6, 17.6, 3.8, 4.4],
+	[-11.6, -9.6, -8.0, -7.0], [-8.6, -4.6, -8.1, -7.3], [-4.0, -1.4, -8.0, -7.1], [-7.2, -5.6, -5.6, -4.4],
+	[1.5, 3.1, -6.4, -5.4], [3.3, 4.9, -6.4, -5.4], [6.7, 9.1, -6.0, -5.3], [9.5, 10.2, -6.0, -4.3], [10.7, 13.8, -5.6, -5.0],
+	[5.3, 6.1, -4.7, -3.9],
 ]
 const ROOM_NAMES := {"ramp": "on the ramp", "hold": "in the cargo hold", "stairs": "on the hold stairs",
-	"corridor": "in the upper corridor", "galley": "in the galley", "cabin": "in the captain's cabin",
-	"med": "in the med bay", "crew": "in the crew quarters", "lift": "in the lift and suit room",
-	"deck": "on the flight deck"}
+	"catwalk": "on the hold catwalk", "gallery": "in the forward gallery", "corridor": "in the upper corridor",
+	"trunk": "at the ladder trunk", "alcove": "at the lockers", "galley": "in the galley", "med": "in the med bay",
+	"crew": "in the crew quarters", "cap": "in the captain's quarters", "survey": "in the survey bay",
+	"wash": "in the washroom", "arms": "in the armoury", "lobby": "in the lift lobby", "deck": "on the flight deck"}
 ## named spots: Blender x, y
 const SPOTS := {
-	"chair": Vector2(22.4, 0.0), "chair_side": Vector2(21.4, -0.9),
-	"pilot": Vector2(24.3, 1.0), "copilot": Vector2(24.3, -1.0), "systems": Vector2(21.4, 1.2),
-	"deck_aft": Vector2(20.2, -1.4), "deck_aft2": Vector2(20.2, 0.9),
-	"hold_ramp": Vector2(-19.5, -1.6), "hold_fwd": Vector2(-14.2, 2.6), "hold_far": Vector2(-17.5, 4.2),
-	"hold_mid": Vector2(-17.0, 0.6), "hold_line": Vector2(-13.6, 0.0),
-	"galley_a": Vector2(-9.2, 4.2), "galley_b": Vector2(-4.9, 1.0), "galley_c": Vector2(-7.0, 3.6),
-	"galley_d": Vector2(-9.4, 0.0), "med": Vector2(2.6, 3.0), "med_door": Vector2(1.6, -1.2),
-	"suit": Vector2(13.6, 1.2), "crew": Vector2(8.0, 0.6), "corr_mid": Vector2(4.0, -2.9),
+	"chair": Vector2(22.4, 0.0), "chair_side": Vector2(21.3, -1.0),
+	"pilot": Vector2(24.6, 0.85), "copilot": Vector2(24.6, -0.85), "systems": Vector2(20.8, 1.7),
+	"deck_aft": Vector2(20.0, -1.2), "deck_aft2": Vector2(20.0, 0.9),
+	"hold_ramp": Vector2(-19.5, -1.6), "hold_fwd": Vector2(-14.6, 2.6), "hold_far": Vector2(-17.5, 4.2),
+	"hold_mid": Vector2(-17.0, 0.6), "hold_line": Vector2(-14.6, 0.0),
+	"galley_a": Vector2(-9.2, 4.2), "galley_b": Vector2(-4.9, 0.5), "galley_c": Vector2(-7.0, 3.6),
+	"galley_d": Vector2(-9.4, 0.0), "med": Vector2(-0.4, 2.6), "med_door": Vector2(-0.4, -1.6),
+	"suit": Vector2(16.5, 3.0), "crew": Vector2(5.0, 1.5), "corr_mid": Vector2(4.0, -2.9),
 }
 
 var main: Node3D
 var ship: Brask
-var areas := []                  # {name, rect: Rect2 (x, z), h0, h1}
+var areas := []                  # {name, rect: Rect2 (x, z), h0, h1, kind}
 var blocks: Array[Rect2] = []
+var doors := []                  # {axis, at (x or z), lo, hi} in ship-local x, z
 var astar: AStar2D
 var gw := 0
 var gh := 0
 var grid_origin := Vector2(-29.4, -7.0)
-var cut: MeshInstance3D
-var _mat_cut: ShaderMaterial
-var _mat_fade: ShaderMaterial
-var stairs: Node3D
+var deck_meshes := {}            # "main" / "up" -> MeshInstance3D
+var _mats := {}                  # deck -> [settled, fading]
+var door_fx := []                # {mesh, mat, centre (x, z), deck, n, open}
+var deck_shown := "main"         # which deck is peeled to (the captain's)
 var ramp_pivot: Node3D
 var toe_pivot: Node3D
 var hold_box: Node3D
 var dark: MeshInstance3D
 var _dark_mat: ShaderMaterial
 var _dbg: Node3D
+var _info := {}
 
 
 func _ready() -> void:
 	for a in AREAS:
-		areas.append({"name": a[0], "rect": Rect2(a[1], -a[4], a[2] - a[1], a[4] - a[3]), "h0": a[5], "h1": a[6]})
+		areas.append({"name": a[0], "rect": Rect2(a[1], -a[4], a[2] - a[1], a[4] - a[3]), "h0": a[5], "h1": a[6], "kind": a[7]})
 	for b in BLOCKS:
 		blocks.append(Rect2(b[0], -b[3], b[1] - b[0], b[3] - b[2]))
+	for d in DOORS:
+		var half: float = d[3] * 0.5 - 0.12
+		if d[2] == "x":
+			doors.append({"axis": "x", "at": d[0], "lo": -d[1] - half, "hi": -d[1] + half})
+		else:
+			doors.append({"axis": "z", "at": -d[1], "lo": d[0] - half, "hi": d[0] + half})
 	_build_grid()
 	_build_cut()
-	_build_stairs()
 	_build_ramp()
 	_build_dark()
 
@@ -116,8 +140,11 @@ func area_at(p: Vector2) -> Dictionary:
 
 
 func walkable(p: Vector2) -> bool:
-	if area_at(p).is_empty():
+	var a := area_at(p)
+	if a.is_empty():
 		return false
+	if a["name"] == "stairs":
+		return true
 	for b in blocks:
 		if b.has_point(p):
 			return false
@@ -137,6 +164,39 @@ func room_at(p: Vector2) -> String:
 	return a.get("name", "")
 
 
+## main or up: which deck a point aboard is on (half way up the stairs counts as up)
+func deck_of(p: Vector2) -> String:
+	return "up" if height_at(p) > (F1 + F2) * 0.5 else "main"
+
+
+## can someone step from a to b (short step)? same area, two corridors, or through a doorway; never up a wall
+func can_step(a: Vector2, b: Vector2) -> bool:
+	if not walkable(b):
+		return false
+	if absf(height_at(a) - height_at(b)) > STEP_H:
+		return false
+	var ra := area_at(a)
+	var rb := area_at(b)
+	if ra.is_empty() or ra == rb:
+		return true
+	if ra["kind"] == "c" and rb["kind"] == "c":
+		return true
+	for d in doors:
+		if d["axis"] == "x":
+			if (a.x - d["at"]) * (b.x - d["at"]) <= 0.0:
+				var t: float = 0.5 if is_equal_approx(a.x, b.x) else (float(d["at"]) - a.x) / (b.x - a.x)
+				var z := lerpf(a.y, b.y, t)
+				if z >= d["lo"] and z <= d["hi"]:
+					return true
+		else:
+			if (a.y - d["at"]) * (b.y - d["at"]) <= 0.0:
+				var t2: float = 0.5 if is_equal_approx(a.y, b.y) else (float(d["at"]) - a.y) / (b.y - a.y)
+				var x := lerpf(a.x, b.x, t2)
+				if x >= d["lo"] and x <= d["hi"]:
+					return true
+	return false
+
+
 func to_world(p: Vector2) -> Vector3:
 	return ship.global_transform * Vector3(p.x, height_at(p), p.y)
 
@@ -148,11 +208,11 @@ func ship_local(w: Vector3) -> Vector2:
 
 ## one step of walking with sliding along walls; returns the new position
 func slide(p: Vector2, d: Vector2) -> Vector2:
-	if walkable(p + d):
+	if can_step(p, p + d):
 		return p + d
-	if walkable(p + Vector2(d.x, 0)):
+	if can_step(p, p + Vector2(d.x, 0)):
 		return p + Vector2(d.x, 0)
-	if walkable(p + Vector2(0, d.y)):
+	if can_step(p, p + Vector2(0, d.y)):
 		return p + Vector2(0, d.y)
 	return p
 
@@ -184,15 +244,17 @@ func _build_grid() -> void:
 
 
 func _step_ok(a: Vector2, b: Vector2) -> bool:
-	for i in range(1, 6):
+	var prev := a
+	for i in range(1, 7):
 		var q := a.lerp(b, i / 6.0)
-		if not walkable(q):
+		if not can_step(prev, q):
 			return false
-	if absf(height_at(a) - height_at(b)) > 0.45:
-		return false
+		prev = q
 	# a diagonal may not cut a corner
 	if a.x != b.x and a.y != b.y:
-		return walkable(Vector2(a.x, b.y)) and walkable(Vector2(b.x, a.y))
+		var c1 := Vector2(a.x, b.y)
+		var c2 := Vector2(b.x, a.y)
+		return can_step(a, c1) and can_step(c1, b) and can_step(a, c2) and can_step(c2, b)
 	return true
 
 
@@ -219,42 +281,101 @@ func path(a: Vector2, b: Vector2) -> PackedVector2Array:
 	return out
 
 
-# ------------------------------------------------------------------ the picture on the decks
+# ------------------------------------------------------------------ the deck pictures and the doors
+## ship-local glb point -> pixel of a deck picture: o + ppm * (right . p, -up . p), p from the deck's origin
+func _deck_mat(sh: Shader, tex: Texture2D, dk: Dictionary, floor_y: float, crop: Vector4) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tex", tex)
+	var R: Array = dk["R"]
+	# Blender (x, y, z) -> glb (x, z, -y)
+	var right := Vector3(R[0][0], R[0][2], -R[0][1])
+	var up := Vector3(R[1][0], R[1][2], -R[1][1])
+	var w := float(dk["w"])
+	var h := float(dk["h"])
+	var ppm := float(dk["ppm"])
+	var o: Array = dk["o"]
+	# the picture's centre, as a ship-local point on this deck's floor plane
+	var cu := (w * 0.5 - float(o[0])) / ppm
+	var cv := (float(o[1]) - h * 0.5) / ppm
+	var n := right.cross(up)
+	var target := Vector3(0, floor_y, 0) + right * cu + up * cv
+	# slide the centre along the view line back onto the floor (the projection does not care, depth does)
+	if absf(n.y) > 1e-4:
+		target -= n * ((target.y - floor_y) / n.y)
+	m.set_shader_parameter("target", target)
+	m.set_shader_parameter("cam_right", right)
+	m.set_shader_parameter("cam_up", up)
+	m.set_shader_parameter("size_m", Vector2(w / ppm, h / ppm))
+	m.set_shader_parameter("crop", crop)
+	return m
+
+
 func _build_cut() -> void:
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://ships/brask/interior/ship_cut_up.json"))
-	var w := float(info["w"])
-	var h := float(info["h"])
-	var crop: Array = info.get("crop", [0, 0, w, h])
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var y_aft := 2.64
-	var y_deck := F1 - 0.02
-	var z0 := -70.0
-	var z1 := 50.0
-	_quad(st, Vector3(-95, y_aft, z0), Vector3(FOOT_X, y_aft, z0), Vector3(FOOT_X, y_aft, z1), Vector3(-95, y_aft, z1))
-	_quad(st, Vector3(FOOT_X, y_aft, z0), Vector3(-22, y_deck, z0), Vector3(-22, y_deck, z1), Vector3(FOOT_X, y_aft, z1))
-	_quad(st, Vector3(-22, y_deck, z0), Vector3(75, y_deck, z0), Vector3(75, y_deck, z1), Vector3(-22, y_deck, z1))
-	cut = MeshInstance3D.new()
-	cut.mesh = st.commit()
-	cut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cut.extra_cull_margin = 200.0
-	for sh in [CUT, CUT_FADE]:
-		var m := ShaderMaterial.new()
-		m.shader = sh
-		m.set_shader_parameter("tex", PICTURE)
-		var t: Array = info["target"]
-		# Blender (x, y, z) in the kneeling pose -> glb coords: y up, +2.6 because the glb stands on its full gear
-		m.set_shader_parameter("target", Vector3(t[0], t[2] + 2.6, -t[1]))
-		m.set_shader_parameter("size_m", Vector2(float(info["ortho"]), float(info["ortho"]) * h / w))
-		m.set_shader_parameter("crop", Vector4(crop[0] / w, crop[1] / h, (crop[2] - crop[0]) / w, (crop[3] - crop[1]) / h))
-		if sh == CUT:
-			_mat_cut = m
+	_info = JSON.parse_string(FileAccess.get_file_as_string(DIR + "cut.json"))
+	var decks := {}
+	for dk in _info["decks"]:
+		decks[dk["id"]] = dk
+	for id in ["main", "up"]:
+		var dk: Dictionary = decks[id]
+		var tex: Texture2D = load(DIR + dk["file"])
+		var fy: float = (F1 if id == "main" else F2) - 0.02
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var z0 := -40.0
+		var z1 := 40.0
+		if id == "main":
+			# aft of the hinge the main deck picture lies on the slope down to the ramp foot
+			var y_aft := 2.64
+			_quad(st, Vector3(-95, y_aft, z0), Vector3(FOOT_X, y_aft, z0), Vector3(FOOT_X, y_aft, z1), Vector3(-95, y_aft, z1))
+			_quad(st, Vector3(FOOT_X, y_aft, z0), Vector3(-22, fy, z0), Vector3(-22, fy, z1), Vector3(FOOT_X, y_aft, z1))
+			_quad(st, Vector3(-22, fy, z0), Vector3(75, fy, z0), Vector3(75, fy, z1), Vector3(-22, fy, z1))
 		else:
-			m.render_priority = 60
-			_mat_fade = m
-	cut.material_override = _mat_cut
-	cut.visible = false
-	add_child(cut)
+			_quad(st, Vector3(-60, fy, z0), Vector3(75, fy, z0), Vector3(75, fy, z1), Vector3(-60, fy, z1))
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 200.0
+		var settled := _deck_mat(CUT, tex, dk, fy, Vector4(0, 0, 1, 1))
+		var fading := _deck_mat(CUT_FADE, tex, dk, fy, Vector4(0, 0, 1, 1))
+		settled.render_priority = 0 if id == "main" else 1
+		fading.render_priority = 60 if id == "main" else 61
+		_mats[id] = [settled, fading]
+		mi.material_override = settled
+		mi.visible = false
+		add_child(mi)
+		deck_meshes[id] = mi
+	# doors on the captain's path: 5 painted frames each (0 shut .. 4 open), drawn over their deck picture
+	var centres := {"corrU_A0": Vector2(-12.0, 2.9), "corrU_pd1": Vector2(1.2, 2.9), "corrU_pd2": Vector2(9.0, 2.9),
+		"corrU_F6": Vector2(14.0, 2.9), "lobby_F2": Vector2(19.0, 0.0)}
+	for d in _info["doors"]:
+		var dk: Dictionary = decks[d["deck"]]
+		var o: Array = dk["o"]
+		var at: Array = d["at"]
+		var wh: Array = d["wh"]
+		var w := float(dk["w"])
+		var h := float(dk["h"])
+		var crop := Vector4((float(o[0]) + float(at[0])) / w, (float(o[1]) + float(at[1])) / h, float(wh[0]) / w, float(wh[1]) / h)
+		var fy: float = (F1 if d["deck"] == "main" else F2) - 0.01
+		var m := _deck_mat(CUT, load(DIR + d["file"]), dk, fy, crop)
+		m.shader = DOOR_SHADER
+		m.set_shader_parameter("frames", float(d["n"]))
+		m.render_priority = 2
+		var c: Vector2 = centres.get(d["id"], Vector2.ZERO)
+		var st2 := SurfaceTool.new()
+		st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_quad(st2, Vector3(c.x - 6, fy, c.y - 6), Vector3(c.x + 6, fy, c.y - 6), Vector3(c.x + 6, fy, c.y + 6), Vector3(c.x - 6, fy, c.y + 6))
+		var mi2 := MeshInstance3D.new()
+		mi2.mesh = st2.commit()
+		mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi2.extra_cull_margin = 50.0
+		mi2.material_override = m
+		mi2.visible = false
+		add_child(mi2)
+		door_fx.append({"mesh": mi2, "mat": m, "centre": c, "deck": d["deck"], "n": int(d["n"]), "open": 0.0})
+
+
+const DOOR_SHADER := preload("res://shaders/cutaway_door.gdshader")
 
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
@@ -262,25 +383,25 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> v
 		st.add_vertex(v)
 
 
-func _build_stairs() -> void:
-	stairs = Node3D.new()
-	add_child(stairs)
-	var mat: Material = main.toon(Color("9a9c98"), 0.0, 0.0)
-	var edge: Material = main.toon(Color("d6b24a"), 0.0, 0.0)
-	var n := 14
-	var x0 := -15.9
-	var x1 := -12.4
-	for i in n:
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		var top := F1 + (F2 - F1) * float(i + 1) / n
-		bm.size = Vector3((x1 - x0) / n, 0.06, 0.95)
-		mi.mesh = bm
-		mi.material_override = mat if i % 2 == 0 else edge
-		mi.position = Vector3(x0 + (x1 - x0) * (i + 0.5) / n, top - 0.06, 2.925)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		stairs.add_child(mi)
-	stairs.visible = false
+## doors open when someone aboard comes within 1.8 m, and close behind them (about 0.45 s each way)
+func _doors_step(delta: float, show: bool) -> void:
+	var near: Array[Vector2] = []
+	if main and main.captain and main.captain.mode == "ship":
+		near.append(main.captain.lp)
+	if main and main.people:
+		for p in main.people.crew:
+			if p.mode == "ship":
+				near.append(p.lp)
+	for d in door_fx:
+		var want := 0.0
+		for q in near:
+			if q.distance_to(d["centre"]) < 1.8:
+				want = 1.0
+				break
+		d["open"] = move_toward(d["open"], want, delta / 0.45)
+		var k := clampi(roundi(d["open"] * (d["n"] - 1)), 0, d["n"] - 1)
+		d["mat"].set_shader_parameter("frame", float(k))
+		d["mesh"].visible = show and (d["deck"] == "main" or deck_shown == "up")
 
 
 func _build_ramp() -> void:
@@ -301,11 +422,11 @@ func _build_ramp() -> void:
 	add_child(hold_box)
 	var wall: Material = _flat(Color(0.12, 0.105, 0.09))
 	var floor_m: Material = _flat(Color(0.33, 0.31, 0.28))
-	_slab(hold_box, Vector3(-17.4, F1 - 0.03, 0), Vector3(9.0, 0.04, 8.6), floor_m)
-	_slab(hold_box, Vector3(-17.4, 9.6, 0), Vector3(9.0, 0.04, 8.6), wall)
-	_slab(hold_box, Vector3(-12.9, 7.2, 0), Vector3(0.04, 4.9, 8.6), wall)
+	_slab(hold_box, Vector3(-17.6, F1 - 0.03, 0), Vector3(8.8, 0.04, 12.8), floor_m)
+	_slab(hold_box, Vector3(-17.6, 10.8, 0), Vector3(8.8, 0.04, 12.8), wall)
+	_slab(hold_box, Vector3(-13.2, 7.8, 0), Vector3(0.04, 6.0, 12.8), wall)
 	for s in [-1, 1]:
-		_slab(hold_box, Vector3(-17.4, 7.2, s * 4.28), Vector3(9.0, 4.9, 0.04), wall)
+		_slab(hold_box, Vector3(-17.6, 7.8, s * 6.4), Vector3(8.8, 6.0, 0.04), wall)
 	hold_box.visible = false
 	ramp_pivot.visible = false
 
@@ -358,14 +479,18 @@ func update(ramp: float, kneel: float, inside: float, darkness: float, ground_y:
 	ship.set_ramp_clip(ramp > 0.02)
 	ramp_pivot.visible = ramp > 0.02 and outside and not ship.has_moving()     # greybox plate until the glb had a real ramp
 	hold_box.visible = ramp > 0.02 and outside
-	# cutaway
-	cut.visible = inside > 0.0
-	if inside >= 0.999:
-		cut.material_override = _mat_cut
-	else:
-		cut.material_override = _mat_fade
-		_mat_fade.set_shader_parameter("fade", inside)
-	stairs.visible = inside >= 0.999
+	# cutaway: the main deck always, the upper deck over it when the captain is up there (deck peel)
+	if main and main.captain and main.captain.mode in ["ship", "seat"]:
+		deck_shown = deck_of(main.captain.lp) if main.captain.mode == "ship" else "up"
+	for id in deck_meshes:
+		var mi: MeshInstance3D = deck_meshes[id]
+		mi.visible = inside > 0.0 and (id == "main" or deck_shown == "up")
+		if inside >= 0.999:
+			mi.material_override = _mats[id][0]
+		else:
+			mi.material_override = _mats[id][1]
+			_mats[id][1].set_shader_parameter("fade", inside)
+	_doors_step(get_process_delta_time(), inside >= 0.999)
 	var o := ship.global_position
 	RenderingServer.global_shader_parameter_set("indoor_min", Vector4(o.x - 22.3, o.y + F1 - 0.2, o.z - 7.5, 1.0 if inside >= 0.999 else 0.0))
 	RenderingServer.global_shader_parameter_set("indoor_max", Vector4(o.x + 28.0, o.y + 12.0, o.z + 7.5, 0.0))
@@ -389,4 +514,4 @@ func show_debug() -> void:
 		var mi := _slab(_dbg, Vector3(r.get_center().x, (a["h0"] + a["h1"]) * 0.5 + 0.02, r.get_center().y), Vector3(r.size.x - 0.06, 0.02, r.size.y - 0.06), _flat(Color(0.2, 0.8, 0.5)))
 		mi.rotation.z = atan2(a["h1"] - a["h0"], r.size.x)
 	for b in blocks:
-		_slab(_dbg, Vector3(b.get_center().x, F2 + 0.05, b.get_center().y), Vector3(b.size.x, 0.03, b.size.y), _flat(Color(0.9, 0.25, 0.2)))
+		_slab(_dbg, Vector3(b.get_center().x, height_at(b.get_center()) + 0.05, b.get_center().y), Vector3(b.size.x, 0.03, b.size.y), _flat(Color(0.9, 0.25, 0.2)))

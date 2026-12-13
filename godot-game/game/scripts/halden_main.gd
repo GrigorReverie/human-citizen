@@ -19,6 +19,8 @@ var _hf_c := Vector2(1e9, 0)
 var _stance_btn: Button
 var _cover_bar: ColorRect
 var _hud: CanvasLayer
+var t20: T20Ship
+const T20_SPOT := Vector2(30.0, 22.0)
 
 
 func _build_ground() -> void:
@@ -68,7 +70,8 @@ func _ready() -> void:
 	ui.main = self
 	add_child(ui)
 	if hud:
-		hud.ui = ui          # the slice's HUD lays the TEST button out: point it at the Halden panel
+		hud.ui = ui          # the slice's HUD lays the MENU button out: point it at the Halden panel
+		hud.style_menu_button.call_deferred()
 	weather = Weather.new()
 	weather.name = "Weather"
 	weather.main = self
@@ -103,6 +106,7 @@ func _ready() -> void:
 		ev.physical_keycode = KEY_C
 		InputMap.action_add_event("stance", ev)
 	_build_hud()
+	_add_t20()
 	if not _opts.has("at"):
 		captain.global_position = Vector3(-24.0, 0.05, 50.0)
 		captain.rotation.y = PI
@@ -115,6 +119,8 @@ func _ready() -> void:
 	set_water_look(int(_opts.get("water", "0")))
 	if _opts.has("pond"):
 		go_to_pond()
+	if _opts.get("ship", "") == "t20":       # link option: start at the T-20's crew door
+		go_to_t20()
 	if _opts.has("wxfront"):
 		weather.front = Vector2(rig._focus.x, rig._focus.z).dot(weather.wind_dir) + float(_opts["wxfront"])
 	if _opts.has("devil"):          # stills: put a dust devil at x,z
@@ -205,6 +211,7 @@ func _build_hud() -> void:
 	_stance_btn.pressed.connect(cycle_stance)
 	_hud.add_child(_stance_btn)
 	var back := ColorRect.new()
+	back.visible = false
 	back.color = Color(0.07, 0.07, 0.08, 0.7)
 	back.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	back.position = Vector2(-120, -20)
@@ -218,6 +225,36 @@ func _build_hud() -> void:
 	_cover_bar.size = Vector2(0, 4)
 	_cover_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(_cover_bar)
+
+
+## the T-20 parked at the pad edge, clear of the Brask (5 m off her engine pod) and in front of her from the camera, door and window to the camera
+func _add_t20() -> void:
+	t20 = T20Ship.new()
+	t20.name = "T20"
+	t20.main = self
+	add_child(t20)
+	t20.park_at(T20_SPOT, 0.0)
+	nav.block_rect(Rect2(T20_SPOT.x - T20Ship.HALF.x - 0.6, T20_SPOT.y - T20Ship.HALF.z - 0.6, T20Ship.HALF.x * 2.0 + 1.2, T20Ship.HALF.z * 2.0 + 1.2))
+
+
+## MENU > PLAY: the captain to the T-20's crew door
+func go_to_t20() -> void:
+	if t20.flying:
+		return
+	if captain.mode != "world":
+		captain.place_world(Vector3.ZERO)
+	captain.place_world(t20.door_world() + Vector3(0, 0, 0.6))
+	captain.facing = Vector2(0, -1)
+	rig.snap()
+
+
+## MENU > PLAY: back to the Brask's ramp foot
+func go_to_brask() -> void:
+	if t20.flying:
+		return
+	var w: Vector3 = ship.global_transform * Vector3(Interior.FOOT_X - 3.0, 0, 0)
+	captain.place_world(Vector3(w.x, place.height_at(w.x, w.z) + 0.05, w.z))
+	rig.snap()
 
 
 func cycle_stance() -> void:
@@ -256,8 +293,9 @@ func _process(delta: float) -> void:
 	cover_now = cover.evaluate(captain.global_position, captain.stance, spd, w.global_position if w else null)
 	_stance_btn.text = Cover.STANCE_NAME[captain.stance]
 	_cover_bar.size.x = lerpf(_cover_bar.size.x, 104.0 * (1.0 - cover_now["seen"]), minf(1.0, delta * 6.0))
-	_stance_btn.visible = not ui.open and not ui.hit_mode
-	_cover_bar.visible = _stance_btn.visible
+	# the HUD's round STANCE button (thumb slots, ring = how hidden) replaces the old bottom-right button + bar
+	_stance_btn.visible = false
+	_cover_bar.visible = false
 
 
 ## the weather on the captain picks his walk and idle (dust storm: forearm over the face, rain: hunched,

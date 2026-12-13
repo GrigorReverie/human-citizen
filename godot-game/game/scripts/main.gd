@@ -47,7 +47,10 @@ var nav: PadNav
 var phone := false
 var view_mode := "foot"         # foot | inside | fly
 var ui_dpr := 0.0          # tests set it; 0 = ask the browser
-var _zoom_for := {"foot": 26.0, "inside": 24.0, "fly": 120.0}
+## screen edges the phone keeps for itself (notch / Dynamic Island, home bar), in UI units: top, right, bottom, left.
+## Read from the browser's CSS safe-area insets; link option safe=59,0,34,0 fakes them (iPhone 14 Pro upright).
+var safe := Vector4.ZERO
+var _zoom_for := {"foot": 26.0, "inside": 24.0, "fly": 120.0, "t20": 60.0}
 var _sun_dir := Vector3(-0.4, 0.75, 0.5)
 var _env: Environment
 var night := 0.0                 # 1 = the NIGHT light preset (moonlight; engine glow and lamps read it)
@@ -580,6 +583,27 @@ func _fit_resolution() -> void:
 	var k := want / maxf(s0, 0.001)
 	if absf(get_window().content_scale_factor - k) > 0.001:
 		get_window().content_scale_factor = k
+	_read_safe_area(want)
+
+
+func _read_safe_area(units_per_css: float) -> void:
+	var v := Vector4.ZERO
+	if _opts.has("safe"):
+		var a: PackedStringArray = String(_opts["safe"]).split(",")
+		for i in mini(a.size(), 4):
+			v[i] = float(a[i])
+	elif OS.has_feature("web"):
+		var js := "(function(){var d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;visibility:hidden;" + \
+			"padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';" + \
+			"document.body.appendChild(d);var c=getComputedStyle(d);var r=[c.paddingTop,c.paddingRight,c.paddingBottom,c.paddingLeft]" + \
+			".map(function(x){return parseFloat(x)||0}).join(',');d.remove();return r})()"
+		var r: Variant = JavaScriptBridge.eval(js)
+		if r is String:
+			var a2: PackedStringArray = String(r).split(",")
+			var dpr := maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
+			for i in mini(a2.size(), 4):
+				v[i] = float(a2[i]) * dpr / maxf(units_per_css, 0.001)
+	safe = v
 
 
 # ------------------------------------------------------------------ per frame
@@ -630,7 +654,10 @@ func close_panels() -> void:
 ## which thing the camera follows and how far out: on foot, inside the ship, flying from the chair
 func _update_view(now: bool) -> void:
 	var m := "foot"
-	if captain.mode == "seat":
+	var t2: Variant = get("t20")
+	if t2 != null and t2.flying:
+		m = "t20"
+	elif captain.mode == "seat":
 		m = "fly"
 	elif captain.aboard() and (captain.lp.x > -22.0):
 		m = "inside"
@@ -642,6 +669,9 @@ func _update_view(now: bool) -> void:
 	if m == "fly":
 		rig.target = ship
 		rig.focus_offset = Vector3(0, 7.0, 0)
+	elif m == "t20":
+		rig.target = t2
+		rig.focus_offset = Vector3(0, 3.0, 0)
 	else:
 		rig.target = captain
 		rig.focus_offset = Vector3(0, 1.0, 0)

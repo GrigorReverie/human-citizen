@@ -21,7 +21,7 @@ signal warn(text: String)  # a ship-control order that can't be done yet (the HU
 const STEPS := 32
 const STEP := TAU / STEPS
 const ALIGN_ALT := 30.0
-const LAND_H := 0.0             # the interior picture's heading: nose along +X (up-right on screen)
+const LAND_H := -PI * 0.5       # the interior pictures' heading (layout v3 decks, room camera h12): nose along +Z (down-right on screen)
 const KNEEL := 2.6
 const TOP_SPEED := 40.0
 const HOVER_SPEED := 6.0
@@ -56,7 +56,7 @@ var interior: Interior
 
 var pos := Vector2.ZERO         # world x, z
 var alt := 0.0                  # metres above the ground under the gear
-var h := 0.0                    # real heading (radians, 0 = +X, counter-clockwise from above)
+var h := LAND_H                 # real heading (radians, 0 = +X, counter-clockwise from above)
 var vel := Vector2.ZERO
 var phase := "parked"           # parked | prep | air
 var kneel := 1.0 if kneel_enabled else 0.0
@@ -85,7 +85,7 @@ var fwd_speed := 0.0            # m/s along the nose (tests, HUD)
 var want_inside := false
 var dark := 0.0
 var frame := 0
-var shown_h := 0.0                 # the heading the ship is drawn at
+var shown_h := LAND_H              # the heading the ship is drawn at
 var inside := 0.0
 var _seq_t := 0.0
 var _climb := 0.0
@@ -112,6 +112,11 @@ func step_of(a: float) -> int:
 func heading_deg() -> int:
 	# compass: -Z is north, +X east
 	return posmod(roundi(90.0 - rad_to_deg(h)), 360)
+
+
+## the landing heading on the compass (the read-out shows it)
+func land_deg() -> int:
+	return posmod(roundi(90.0 - rad_to_deg(LAND_H)), 360)
 
 
 func speed() -> float:

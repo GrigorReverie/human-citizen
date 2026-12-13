@@ -23,7 +23,8 @@ const CTX := 72.0          # context button
 const SEC := 54.0          # small round buttons
 const ROCK := Vector2(58, 124)
 const FACE := 44.0
-const RIGHT_COL := 64.0    # TEST button and dial column
+const RIGHT_COL := 64.0    # MENU button and dial column
+const MENU_H := 44.0       # Apple's smallest comfortable tap height
 
 var main: Node3D
 var ui: CanvasLayer
@@ -49,6 +50,7 @@ var _btn_down := false
 var _press := {}                # pointer id -> [pos, time]
 var card_open := false
 var cluster := Rect2()          # the right-thumb area in use this frame (tests read it)
+var safe_rect := Rect2()        # the screen minus the phone's own edges (tests read it)
 var ship_open := false          # the ship-controls panel (GEAR, ENGINES, AUTO) from the SHIP button in the chair
 var _ship_panel: Control
 var _pills: Array[Pill] = []
@@ -64,6 +66,7 @@ class Round extends Control:
 	var sub := ""
 	var main_action := false
 	var held := false
+	var meter := -1.0          # 0..1: an amber arc round the ring (stance button: how hidden the captain is)
 	var _ids := {}
 
 	func _init() -> void:
@@ -114,6 +117,8 @@ class Round extends Control:
 		draw_arc(c, r - 0.75, 0, TAU, 56, Color(fg.r, fg.g, fg.b, 0.95 if main_action else 0.6), 1.5, true)
 		if held:
 			draw_circle(c, r - 3.0, Color(fg.r, fg.g, fg.b, 0.18))
+		if meter >= 0.0:
+			draw_arc(c, r + 3.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(meter, 0.0, 1.0), 48, AMBER, 2.5, true)
 		var f := ThemeDB.fallback_font
 		var fs := 15 if size.x >= 64.0 else 12
 		var lines := text.split("\n")
@@ -342,12 +347,17 @@ func _ready() -> void:
 	_card_body.add_theme_constant_override("separation", 6)
 	_card.add_child(_card_body)
 	add_child(_card)
-	# the TEST button is a tool, not play: small, quiet, top right
+	style_menu_button()
+
+
+## the MENU button (top right, quiet): restyled again whenever a place swaps in its own panel
+func style_menu_button() -> void:
 	var tb: Button = ui._test_btn
 	tb.icon = null
-	tb.custom_minimum_size = Vector2(RIGHT_COL, 32)
+	tb.text = "MENU"
+	tb.custom_minimum_size = Vector2(RIGHT_COL, MENU_H)
 	tb.size = tb.custom_minimum_size
-	tb.add_theme_font_size_override("font_size", 12)
+	tb.add_theme_font_size_override("font_size", 13)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		tb.add_theme_color_override(c, Color(CREAM.r, CREAM.g, CREAM.b, 0.8))
 	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
@@ -420,14 +430,21 @@ func portrait() -> bool:
 func _layout() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var tall := vs.y > vs.x
-	# right column: TEST, then the dial
+	# the phone's own edges (Dynamic Island / notch, home bar) stay clear: margins grow by the safe-area insets
+	var sa: Vector4 = main.safe
+	var mt := M + sa.x
+	var mr := M + sa.y
+	var mb := maxf(M, sa.z)
+	var ml := M + sa.w
+	safe_rect = Rect2(ml, mt, vs.x - ml - mr, vs.y - mt - mb)
+	# right column: MENU, then the dial
 	var tb: Button = ui._test_btn
-	tb.position = Vector2(vs.x - M - RIGHT_COL, M)
-	_dial.position = Vector2(vs.x - M - RIGHT_COL, M + 32.0 + GAP)
+	tb.position = Vector2(vs.x - mr - RIGHT_COL, mt)
+	_dial.position = Vector2(vs.x - mr - RIGHT_COL, mt + MENU_H + GAP)
 	# left column of the top band: read-out, hint / toast, caption; each row starts under the one before
-	var colw := vs.x - 2.0 * M - RIGHT_COL - GAP
-	var y := M
-	_read.position = Vector2(M, y + 6.0)
+	var colw := vs.x - ml - mr - RIGHT_COL - GAP
+	var y := mt
+	_read.position = Vector2(ml, y + 6.0)
 	_read.size = Vector2(colw, 0)
 	if _read.visible:
 		y = _read.position.y + _read.get_combined_minimum_size().y + 4.0
@@ -436,9 +453,9 @@ func _layout() -> void:
 	tst.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tst.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tst.max_lines_visible = 2
-	tst.position = Vector2(M, y)
+	tst.position = Vector2(ml, y)
 	tst.size = Vector2(colw, 0)
-	_msg.position = Vector2(M, y)
+	_msg.position = Vector2(ml, y)
 	_msg.size = Vector2(colw, 0)
 	var row := 0.0
 	if tst.modulate.a > 0.02 and tst.text != "":
@@ -449,21 +466,21 @@ func _layout() -> void:
 		y += row + GAP
 	_cap_lbl.custom_minimum_size = Vector2(minf(colw - 16.0, 460.0), 0)
 	_cap_panel.size = Vector2.ZERO
-	_cap_panel.position = Vector2(M, y)
+	_cap_panel.position = Vector2(ml, y)
 	var top_band := y + (_cap_panel.get_combined_minimum_size().y + GAP if _cap_panel.visible else 0.0)
 	if _dial.visible:
 		top_band = maxf(top_band, _dial.position.y + _dial.size.y + GAP)
 	# right thumb: context button in the corner, small ones to its left, rocker above it
-	var cx := vs.x - M - CTX
-	var cy := vs.y - M - CTX
+	var cx := vs.x - mr - CTX
+	var cy := vs.y - mb - CTX
 	_ctx.position = Vector2(cx, cy)
-	cluster = Rect2(_ctx.position, _ctx.size) if _ctx.visible else Rect2(vs.x - M, vs.y - M, 0, 0)
+	cluster = Rect2(_ctx.position, _ctx.size) if _ctx.visible else Rect2(vs.x - mr, vs.y - mb, 0, 0)
 	var sx := cx - GAP
 	for r in _sec:
 		if not r.visible:
 			continue
 		sx -= SEC
-		r.position = Vector2(sx, vs.y - M - SEC)
+		r.position = Vector2(sx, vs.y - mb - SEC)
 		sx -= GAP
 		cluster = cluster.merge(Rect2(r.position, r.size))
 	_rock.position = Vector2(cx + (CTX - ROCK.x) * 0.5, cy - GAP - ROCK.y)
@@ -472,7 +489,7 @@ func _layout() -> void:
 	# ship-controls panel: its bottom row sits where the small buttons were, right edge by the rocker / context button
 	if ship_open:
 		var right := (_rock.position.x if _rock.visible else cx) - GAP
-		_ship_panel.position = Vector2(maxf(M, right - _ship_panel.size.x), vs.y - M - _ship_panel.size.y)
+		_ship_panel.position = Vector2(maxf(ml, right - _ship_panel.size.x), vs.y - mb - _ship_panel.size.y)
 		cluster = cluster.merge(Rect2(_ship_panel.position, _ship_panel.size))
 	# squad faces
 	var n := _squad.get_child_count()
@@ -488,15 +505,15 @@ func _layout() -> void:
 	var ss := _squad.get_combined_minimum_size()
 	if _squad_col:
 		var top := maxf(top_band, vs.y * 0.38)
-		_squad.position = Vector2(M, minf(top, vs.y - M - ss.y))
+		_squad.position = Vector2(ml, minf(top, vs.y - mb - ss.y))
 	else:
-		_squad.position = Vector2((vs.x - ss.x) * 0.5, vs.y - M - ss.y)
+		_squad.position = Vector2((vs.x - ss.x) * 0.5, vs.y - mb - ss.y)
 	# talk card: a sheet from the bottom
 	if card_open:
-		var w := vs.x - 2.0 * M if tall else minf(380.0, vs.x * 0.5)
+		var w := vs.x - ml - mr if tall else minf(380.0, vs.x * 0.5)
 		_card.custom_minimum_size = Vector2(w, 0)
 		_card.size = Vector2(w, 0)
-		_card.position = Vector2(M, vs.y - M - _card.size.y)
+		_card.position = Vector2(ml, vs.y - mb - _card.size.y)
 
 
 # ------------------------------------------------------------------ captions
@@ -517,6 +534,19 @@ func _actions_now() -> Array:
 	var out := []
 	if card_open or ui.open or ui.hit_mode:
 		return out
+	# the T-20 (MENU > PLAY > T-20, or walk to her crew door)
+	var t2: T20Ship = main.get("t20")
+	if t2 and t2.flying:
+		if t2.phase == "parked":
+			out.append(["TAKE OFF", "t20_up", true])
+			out.append(["EXIT", "t20_exit", false])
+		else:
+			out.append(["LANDING" if t2.phase == "landing" else "LAND", "t20_land", true])
+			out.append(["UP", "up", false])
+			out.append(["DOWN", "down", false])
+		return out
+	if t2 and cap.mode == "world" and t2.can_board(cap.global_position):
+		out.append(["FLY T-20", "t20_board", true])
 	if ship_open:
 		# the panel sits over the small buttons: only the rocker stays (thumb can still climb / sink)
 		if cap.mode == "seat" and fl.phase == "air":
@@ -539,6 +569,15 @@ func _actions_now() -> Array:
 	var p: Person = main.people.nearest_talkable()
 	if p:
 		out.append(["TALK · " + p.first.to_upper(), "talk", out.is_empty()])
+	# aboard: walk me to the chair / walk me out (the thumb doesn't have to find the way through the decks)
+	if cap.mode == "ship" and out.size() < 3:
+		if cap.lp.distance_to(Interior.spot("chair")) >= 2.0 and cap.lp.x > -22.0:
+			out.append(["TO CHAIR", "to_chair", false])
+		if fl.parked_ready() and out.size() < 3:
+			out.append(["LEAVE", "leave", false])
+	# on foot: the stance button (stand / crouch / crawl), its ring shows how hidden he is
+	if cap.mode == "world" and main.has_method("cycle_stance") and not cap.swimming and out.size() < 3:
+		out.append(["STANCE", "stance", false])
 	return out
 
 
@@ -590,6 +629,9 @@ func _dress(r: Round, label: String) -> void:
 	elif label == "SHIP":
 		r.text = "SHIP"
 		r.sub = "AUTO" if main.flight.auto else "SET"
+	elif label == "STANCE":
+		r.text = ["STAND", "CROUCH", "CRAWL"][main.captain.stance]
+		r.sub = "TAP"
 	else:
 		r.text = label.replace(" ", "\n")
 
@@ -621,6 +663,27 @@ func press(id: String) -> void:
 			var p: Person = main.people.nearest_talkable()
 			if p:
 				open_card(p)
+		"stance":
+			main.cycle_stance()
+		"to_chair":
+			cap.walk_to(Interior.spot("chair_side"))
+		"leave":
+			cap.walk_to(Vector2(Interior.FOOT_X + 0.3, 0.0), true)
+		"t20_board":
+			var t2: T20Ship = main.t20
+			t2.board()
+			cap.visible = false
+			cap.set_physics_process(false)
+			ui.toast("T-20: in the seat. TAKE OFF, then steer with the stick.")
+		"t20_up":
+			main.t20.take_off()
+		"t20_land":
+			main.t20.land()
+		"t20_exit":
+			var w: Vector3 = main.t20.exit()
+			cap.place_world(w)
+			cap.visible = true
+			cap.set_physics_process(true)
 	_act_key = ""
 
 
@@ -635,25 +698,43 @@ func _process(delta: float) -> void:
 	fl.stick = st if fl.seated and not card_open and not ui.open else Vector2.ZERO
 	fl.up = _btn_up or _rock.up_on or Input.is_key_pressed(KEY_SPACE)
 	fl.down = _btn_down or _rock.down_on or Input.is_key_pressed(KEY_C)
+	var t2: T20Ship = main.get("t20")
+	if t2:
+		t2.stick = st if t2.flying and not card_open and not ui.open else Vector2.ZERO
+		t2.up = t2.flying and fl.up
+		t2.down = t2.flying and fl.down
 	if ship_open:
 		if cap.mode != "seat" or card_open:
 			close_ship_panel()
 		else:
 			_ship_sync()
 	var list := _actions_now()
-	var key := "A" if fl.auto else "M"
+	var key := ("A" if fl.auto else "M") + str(cap.stance)
 	for a in list:
 		key += a[0] + "|"
 	if key != _act_key:
 		_act_key = key
 		_rebuild_actions(list)
 	_squad.visible = not card_open and _squad.get_child_count() > 0
+	# stance ring: how hidden the captain is from the nearest watcher (Halden cover)
+	for i in 3:
+		var r: Round = _ctx if i == 0 else _sec[i - 1]
+		var m := -1.0
+		if _slots[i] == "stance" and main.get("cover_now") is Dictionary and main.cover_now.has("seen"):
+			m = 1.0 - float(main.cover_now["seen"])
+		if absf(r.meter - m) > 0.01:
+			r.meter = m
+			r.queue_redraw()
 	# flight read-out: one quiet line, only while flying or in the chair
 	var flying := fl.seated or fl.phase != "parked"
 	_read.visible = flying and not card_open
-	if _read.visible:
+	if t2 and t2.flying and not card_open:
+		_read.visible = true
+		_read.text = "T-20   %d m   %d m/s" % [roundi(t2.alt), roundi(t2.speed())]
+		_read.add_theme_color_override("font_color", CREAM)
+	elif _read.visible:
 		var low := fl.airborne() and fl.alt < Flight.ALIGN_ALT
-		_read.text = "%d m   %03d°   %d m/s   LANDS 090" % [roundi(fl.alt), fl.heading_deg(), roundi(fl.speed())]
+		_read.text = "%d m   %03d°   %d m/s   LANDS %03d" % [roundi(fl.alt), fl.heading_deg(), roundi(fl.speed()), fl.land_deg()]
 		_read.add_theme_color_override("font_color", AMBER if low else CREAM)
 	# hint: shows when it changes, fades after a few seconds (the read-out stays)
 	var s := _status() if flying else ""

@@ -1,7 +1,7 @@
 extends "res://scripts/ui.gd"
 ## The test panel for the Halden demo: main.gd's tabs plus WEATHER and COVER.
 
-const H_TABS := ["WEATHER", "COVER", "SPEED", "LIGHT", "DAMAGE", "EFFECTS", "PANELS", "PAINT", "ENGINES", "AIR"]
+const H_TABS := ["PLAY", "WEATHER", "COVER", "SPEED", "LIGHT", "DAMAGE", "EFFECTS", "PANELS", "PAINT", "ENGINES", "AIR"]
 var _wx_label: Label
 var _cv_label: Label
 var _sp_label: Label
@@ -13,7 +13,7 @@ var _fps_t := 0.0
 func _ready() -> void:
 	super._ready()
 	if tab == "DAMAGE":
-		tab = "WEATHER"
+		tab = "PLAY"
 		_build_tabs()
 
 
@@ -34,7 +34,10 @@ func _rebuild() -> void:
 	_wx_label = null
 	_cv_label = null
 	_sp_label = null
-	if tab == "SPEED":
+	if tab == "PLAY":
+		_clear()
+		_tab_play()
+	elif tab == "SPEED":
 		_clear()
 		_tab_speed()
 	elif tab == "WEATHER":
@@ -64,6 +67,54 @@ func _process(_delta: float) -> void:
 		for w in main.watchers:
 			lines.append(w.status())
 		_cv_label.text = "\n".join(lines)
+
+
+## PLAY: the things a player wants (ships, places, quick settings); every other tab is a test tool
+func _tab_play() -> void:
+	_body.add_child(_label("SHIPS", 12, AMBER))
+	var t2 = main.get("t20")
+	var busy: bool = t2 != null and t2.flying
+	var fly := _button("TRY THE T-20 BUNKHOUSE", true)
+	fly.custom_minimum_size = Vector2(0, 44)
+	fly.disabled = busy
+	fly.pressed.connect(func():
+		main.go_to_t20()
+		show_panel(false)
+		toast("At the T-20's crew door: tap FLY T-20."))
+	_body.add_child(fly)
+	var br := _button("BACK TO THE BRASK", false)
+	br.custom_minimum_size = Vector2(0, 44)
+	br.disabled = busy
+	br.pressed.connect(func():
+		main.go_to_brask()
+		show_panel(false)
+		toast("At the Brask's ramp: walk up it to board."))
+	_body.add_child(br)
+	var seat := _button("SIT IN THE BRASK'S CHAIR", false)
+	seat.custom_minimum_size = Vector2(0, 44)
+	seat.disabled = busy or main.flight.phase != "parked"
+	seat.pressed.connect(func():
+		main.captain.sit()
+		main.people.on_captain_sat()
+		show_panel(false))
+	_body.add_child(seat)
+	_body.add_child(_label("PLACES", 12, AMBER))
+	var pond := _button("GO TO THE POND", false)
+	pond.custom_minimum_size = Vector2(0, 44)
+	pond.disabled = busy
+	pond.pressed.connect(func():
+		main.go_to_pond()
+		show_panel(false))
+	_body.add_child(pond)
+	_body.add_child(_label("SETTINGS", 12, AMBER))
+	var sp := _button("GAME SPEED AND DETAIL", false)
+	sp.custom_minimum_size = Vector2(0, 44)
+	sp.pressed.connect(func():
+		tab = "SPEED"
+		_build_tabs()
+		_rebuild())
+	_body.add_child(sp)
+	_body.add_child(_label("Weather, light, damage and the rest are test tools: the tabs above.", 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.7)))
 
 
 func _tab_weather() -> void:

@@ -37,6 +37,8 @@ var _tread := 0.0
 var _speed := 0.0
 var _shape: CollisionShape3D
 var sprite: CaptainSprite
+var auto_path := PackedVector2Array()   # TO CHAIR / LEAVE: deck points he walks by himself (any stick cancels)
+var _auto_leave := false
 
 
 func _ready() -> void:
@@ -95,6 +97,14 @@ func place_ship(p: Vector2) -> void:
 	lp = p
 
 
+## walk by himself along the deck to a spot (aboard only); leave = step off the ramp foot at the end
+func walk_to(p: Vector2, leave := false) -> void:
+	if mode != "ship":
+		return
+	auto_path = main.interior.path(lp, p)
+	_auto_leave = leave
+
+
 func _input_dir() -> Vector2:
 	var d := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if main and main.blocks_walk():
@@ -147,8 +157,22 @@ func _physics_process(delta: float) -> void:
 	elif mode == "ship":
 		var before := lp
 		if amount > 0.01:
+			auto_path = PackedVector2Array()
 			var lv := interior.ship.global_transform.basis.inverse() * flat
 			lp = interior.slide(lp, Vector2(lv.x, lv.z) * delta)
+		elif not auto_path.is_empty():
+			var to := auto_path[0] - lp
+			if to.length() < 0.12:
+				auto_path.remove_at(0)
+				if auto_path.is_empty() and _auto_leave and flight.parked_ready():
+					var w0 := interior.to_world(lp)
+					place_world(Vector3(w0.x, main.ground_height(w0.x, w0.z) + 0.05, w0.z) + interior.ship.global_transform.basis * Vector3(-1.2, 0, 0))
+					return
+			else:
+				var stepv := to.normalized() * minf(WALK * delta, to.length())
+				lp = interior.slide(lp, stepv)
+				var wd := interior.ship.global_transform.basis * Vector3(stepv.x, 0, stepv.y)
+				facing = Vector2(wd.x, wd.z).normalized()
 		moving_speed = lp.distance_to(before) / maxf(delta, 0.001)
 		global_position = interior.to_world(lp)
 		velocity = Vector3.ZERO

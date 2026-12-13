@@ -46,12 +46,14 @@ func drive_world(target: Vector2, near := 0.4) -> bool:
 
 func drive_route() -> bool:
 	var cap = main.captain
-	while ri < route.size() and cap.lp.distance_to(route[ri]) < 0.3:
+	while ri < route.size() and cap.lp.distance_to(route[ri]) < 0.12:
 		ri += 1
 	if ri >= route.size():
 		stick_world(Vector2.ZERO)
 		return true
-	stick_world(route[ri] - cap.lp)
+	var dl: Vector2 = route[ri] - cap.lp
+	var dw: Vector3 = main.ship.global_transform.basis * Vector3(dl.x, 0, dl.y)
+	stick_world(Vector2(dw.x, dw.z))
 	return false
 
 
@@ -73,9 +75,13 @@ func _initialize() -> void:
 				inside += 1
 		ok(inside <= 2, "pad people keep to the apron (%d inside the ring, by the ship)" % inside)
 		return true)
-	step("walk to the ramp foot", 25.0, func(_d): return drive_world(Vector2(-33.5, 0.4)))
+	# the ramp foot and the way up it follow the parked heading (Flight.LAND_H)
+	step("walk to the ramp foot", 25.0, func(_d):
+		var foot3: Vector3 = main.ship.global_transform * Vector3(I.FOOT_X - 4.8, 0, 0.4)
+		return drive_world(Vector2(foot3.x, foot3.z)))
 	step("walk up onto the ramp", 8.0, func(_d):
-		stick_world(Vector2(1, 0))
+		var nose3: Vector3 = main.ship.global_transform.basis * Vector3(1, 0, 0)
+		stick_world(Vector2(nose3.x, nose3.z).normalized())
 		return main.captain.mode == "ship")
 	step("climb the ramp, cross the hold, stairs, corridor, to the flight deck", 120.0, func(_d):
 		if route.is_empty():
@@ -353,7 +359,7 @@ func _initialize() -> void:
 		ok(mem.has("low_seen"), "came down through 30 m")
 		ok(mem.get("unaligned_min", 99.0) >= 9.9, "held at 10 m until lined up (lowest while turning %.1f m, still %.0f deg to go at 10 m)" % [mem.get("unaligned_min", 99.0), mem.get("turn_err_10", 0.0)])
 		ok(rad_to_deg(mem["max_rate"]) < 10.5, "lined up at no more than 10 deg/s (%.1f)" % rad_to_deg(mem["max_rate"]))
-		ok(absf(fl.h) < 0.001, "touched down on the landing heading")
+		ok(absf(angle_difference(fl.h, Flight.LAND_H)) < 0.001, "touched down on the landing heading")
 		ok(fl.pos.distance_to(fl.pad) < 3.0, "on the pad centre (%.1f m off)" % fl.pos.distance_to(fl.pad))
 		ok(main.ship.gear <= 0.0, "gear down at touchdown")
 		return true)
@@ -378,9 +384,11 @@ func _initialize() -> void:
 			ri = 0
 		if main.captain.mode == "ship":
 			if drive_route():
-				stick_world(Vector2(-1, 0))
+				var aft: Vector3 = main.ship.global_transform.basis * Vector3(-1, 0, 0)
+				stick_world(Vector2(aft.x, aft.z).normalized())
 			return false
-		return drive_world(Vector2(-41.0, 7.0)))
+		var out3: Vector3 = main.ship.global_transform * Vector3(I.FOOT_X - 12.3, 0, 7.0)
+		return drive_world(Vector2(out3.x, out3.z)))
 	step("Rook follows out to the pad", 60.0, func(_d):
 		var rook: Person = main.people.by_id["rook"]
 		if rook.mode != "world" or rook.world_pos().distance_to(main.captain.global_position) > 4.5 or not rook.arrived():
@@ -388,7 +396,7 @@ func _initialize() -> void:
 		ok(true, "Rook followed the captain's path out and stopped %.1f m behind" % rook.world_pos().distance_to(main.captain.global_position))
 		ok(main.captain.global_position.y < 0.2, "captain back on the ground")
 		return true)
-	step("send Rook to a spot", 40.0, func(_d):
+	step("send Rook to a spot", 90.0, func(_d):
 		var rook: Person = main.people.by_id["rook"]
 		if not mem.has("sent"):
 			mem["sent"] = true
