@@ -540,7 +540,7 @@ func _process(delta: float) -> void:
 	_update_view(false)
 	# people are capsules in the shadow light, not part of the height buffer: the captain + the 7 nearest
 	var caps: Array = people.shadow_capsules(rig._focus)
-	var c0 := Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, 0.22)
+	var c0 := Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, (6.30 if captain.sprite and captain.sprite.is_down() else [0.22, 11.24, 6.30][captain.stance]))   # lower when kneeling / crawling
 	if captain.aboard() and (captain.lp.x > -22.0 or flight.inside > 0.0):
 		c0.w = 0.0
 	RenderingServer.global_shader_parameter_set("cap0", c0)

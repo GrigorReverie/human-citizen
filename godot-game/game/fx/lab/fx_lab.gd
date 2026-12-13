@@ -648,7 +648,7 @@ func _fall(col: Color, amount: int, life: float, speed: float, size: Vector2, he
 func _process(delta: float) -> void:
 	var cp := captain.global_position
 	# the shadow capsule stands on the ground surface, not on his sunk boots (else a lit ring shows round him in snow / mud)
-	RenderingServer.global_shader_parameter_set("cap0", Vector4(cp.x, ground_y(cp), cp.z, 0.22))
+	RenderingServer.global_shader_parameter_set("cap0", Vector4(cp.x, ground_y(cp), cp.z, (6.30 if captain.sprite and captain.sprite.is_down() else [0.22, 11.24, 6.30][captain.stance])))
 	for gm in [ground_mat, ground_far]:
 		gm.set_shader_parameter("wet", fx.wet)
 		gm.set_shader_parameter("puddles", fx.puddles)

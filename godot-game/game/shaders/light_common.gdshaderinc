@@ -15,7 +15,7 @@ global uniform vec4 sun_color;
 global uniform vec4 sky_color;     // fill from above (cool)
 global uniform vec4 shade_color;   // shadow side tint (cool violet)
 global uniform vec4 bounce_color;  // warm bounce from the ground
-global uniform vec4 cap0;             // captain capsule: foot x, y, z, radius (1.75 m tall)
+global uniform vec4 cap0;             // captain capsule: foot x, y, z, radius (1.75 m tall; see cap_shadow for kneel / crawl)
 global uniform vec4 cap1;
 global uniform vec4 cap2;
 global uniform vec4 cap3;
@@ -53,13 +53,20 @@ float cap_shadow(vec3 p, vec4 c) {
 	if (c.w <= 0.0) {
 		return 0.0;
 	}
-	vec3 a = c.xyz + vec3(0.0, c.w, 0.0);
-	vec3 b = c.xyz + vec3(0.0, 1.75 - c.w, 0.0);
-	if (distance(p.xz, c.xz) < c.w * 0.9 && p.y > c.y + 0.05) {
+	// w < 1: radius of a 1.75 m standing person; w >= 1: height in decimetres + radius (kneel 11.24, crawl 6.30)
+	float r = c.w;
+	float h = 1.75;
+	if (c.w >= 1.0) {
+		r = fract(c.w);
+		h = max(floor(c.w) / 10.0, 2.0 * r + 0.02);
+	}
+	vec3 a = c.xyz + vec3(0.0, r, 0.0);
+	vec3 b = c.xyz + vec3(0.0, h - r, 0.0);
+	if (distance(p.xz, c.xz) < r * 0.9 && p.y > c.y + 0.05) {
 		return 0.0;     // on the person themselves
 	}
 	float dist = ray_seg(p, sun_dir, a, b);
-	return 1.0 - smoothstep(c.w * 0.75, c.w * 1.25, dist);
+	return 1.0 - smoothstep(r * 0.75, r * 1.25, dist);
 }
 
 // 1 = in sun, 0 = in shadow

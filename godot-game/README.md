@@ -228,3 +228,23 @@ cs.drive(delta, speed, stance)     # stance 0 stand, 1 kneel / crouch-walk
 Moves: idle, walk, run, jump, press, kneelin, kneel, crouch (8 directions, colour + normal/height atlases, 80 px per metre). Walk and run loops advance by distance (1.552 m and 2.364 m per loop), so the feet never slide. No crawl or deep-snow sprites yet: the effects range keeps its greybox figure for the crawl and hides the legs by `sink`. Torch-in-hand atlases exist (Captain playground) but are not in the Godot project yet.
 
 Source: `/mnt/project-files/human-citizen/captain-bodies/r7/` (Blender scripts, `man_r7.blend`, `spr.py`, `sprpack.py`).
+
+## The captain: ground, weather, health and clothes (round 8)
+
+`CaptainSprite` now picks the move itself from what he is in:
+
+```gdscript
+cs.ground = &"snow"     # &"snow", &"mud", &"ice", &"sand", &"wade" or &""
+cs.weather = &"rain"    # &"cold", &"wind", &"rain", &"dust", &"hail", &"heat" or &""
+cs.health = &"leg"      # &"leg", &"arm", &"bleed", &"dizzy", &"headache", &"tired", &"sick" or &""
+top = cs.top_speed(top, stance)          # each move's own pace (snow 0.72 m/s, crawl 0.42, limp 0.95 ...)
+cs.drive(delta, speed, stance)           # stance 2 = crawl: gets down (crawlin), crawls, lies still, gets up again
+cs.flinch(); cs.slip(); cs.faint(); cs.get_up()
+cs.wear(delta, {water, ground, sink, speed, stance, rain, snow, wind, temp, indoor, age, ground_wet})
+```
+
+Order: down > crawl > snow / mud / wade > ice > hurt walk > run > weather walk > sand > walk. Footprints: `CaptainSprite.FOOT_AT[move]` (ankle ahead, to the side) and `STRIKES` (heel strikes per loop; the limp's right foot lands late, the crawl leaves none).
+
+Clothes: `CaptainCoat` (`people/captain/captain_coat.gd`) keeps wet, mud, dust and snow per spot on his body (five lanes: trunk, each leg, each arm; 64 angles x 96 heights), plus per-part wounds (bandage, splint, torn, blood). Every atlas has a third picture `<move>_8_p.png` (half size): angle round the body (stored +0.5, seam at his back), height on him standing, part and cloth kind. `sprite.gdshader` lays the states on the painting (linear colours). Water soaks to the waterline and washes mud off; kneeling marks the right knee, crawling the whole front and the forearms; rain soaks from the top down; clothes dry by heat and wind; caked snow melts to wet.
+
+Tests: `tests/captain_test.gd`. Source: `/mnt/project-files/human-citizen/captain-bodies/r8/` (`moves4.py` makes the moves, `partpass.py` the body-part pass, `shrink.py` + `install.py` bring the atlases in).
