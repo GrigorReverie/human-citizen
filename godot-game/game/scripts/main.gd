@@ -391,6 +391,8 @@ func _set_sun(el: float, theta: float) -> void:
 	var h := (-right * cos(th) + back * sin(th)).normalized()
 	var e := deg_to_rad(_sun_el)
 	var d := (h * cos(e) + Vector3.UP * sin(e)).normalized()
+	if hf and not d.is_equal_approx(_sun_dir):
+		hf.sun_changed()
 	_sun_dir = d
 	RenderingServer.global_shader_parameter_set("sun_dir", d)
 	# lower sun: warmer and a little dimmer, cooler fill

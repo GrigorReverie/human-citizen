@@ -41,6 +41,8 @@ func run() -> void:
 	var hi := -99.0
 	for x in range(-300, 301, 10):
 		for z in range(-300, 301, 10):
+			if place.pond.depth_at(x, z) > 0.0:
+				continue            # the pond bed lies under opaque water: it never shows a shadow
 			var h := place.height_at(x, z)
 			lo = minf(lo, h)
 			hi = maxf(hi, h)

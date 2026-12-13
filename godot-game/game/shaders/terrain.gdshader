@@ -20,6 +20,17 @@ uniform vec4 c_bleach : source_color = vec4(0.878, 0.788, 0.635, 1.0);
 uniform vec4 c_bed : source_color = vec4(0.718, 0.463, 0.314, 1.0);
 uniform float ring_radius = 33.0;
 uniform float apron_half = 52.5;
+// the seep pond's bank (only on the pond's ground patch): baked map (r water depth, g metres out from the shore)
+// over the rectangle x0, z0, size; w = water level
+uniform sampler2D pond_map : filter_linear, repeat_disable;
+uniform vec4 pond_rect = vec4(0.0);
+
+// plants melted into the ground (performance round 1): below ~3 render px a plant group stops drawing and its
+// painted mean colour is laid into the ground here instead (foliage.gd bakes the cover map from the scatter)
+uniform sampler2D cover_map : filter_linear, repeat_disable;    // rgb = mean plant paint (linear), a = cover
+uniform sampler2D cover_size : filter_linear, repeat_disable;   // r = typical plant size / 4 m
+uniform vec4 cover_rect = vec4(-320.0, -320.0, 640.0, 0.0);     // x0, z0, size, on
+global uniform vec4 lod_px;
 
 varying vec3 wp;
 varying vec3 wn;
@@ -140,6 +151,27 @@ void fragment() {
 		st = (wx_step(0.64, sv) * 0.6 + wx_step(0.74, sv) * 0.4) * smoothstep(0.38, 0.85, s) * (1.0 - wet);
 	}
 	col = mix(col, c_bleach.rgb * 1.03, st * 0.55);
+	// ---- pond bank: damp sand darkening down to the water in flat painted bands, a pale mineral line where the
+	// water stood higher, glossy dark silt right at the waterline (the water itself cuts the shore)
+	if (pond_rect.z > 0.0) {
+		vec2 puv = (p - pond_rect.xy) / pond_rect.z;
+		if (puv.x > 0.0 && puv.y > 0.0 && puv.x < 1.0 && puv.y < 1.0) {
+			float out_m = texture(pond_map, puv).g + (wx_noise(p * 0.9) - 0.5) * 0.5 + (wx_noise(p * 3.3 + 2.0) - 0.5) * 0.15;
+			float damp = 1.0 - wx_step(1.5, out_m);
+			float silt = 1.0 - wx_step(0.4, out_m);
+			float salt = (wx_step(0.85, out_m) - wx_step(1.0, out_m)) * smoothstep(0.35, 0.6, wx_noise(p * 0.8 + 3.0));
+			col = mix(col, col * vec3(0.8, 0.77, 0.74), damp * 0.8);
+			col = mix(col, vec3(0.38, 0.31, 0.23) * (0.92 + 0.12 * n3), silt * 0.88);
+			col = mix(col, c_bleach.rgb * 1.06, salt * 0.55);
+		}
+	}
+	if (cover_rect.w > 0.5 && lod_px.w > 0.5) {
+		vec2 cuv = (p - cover_rect.xy) / cover_rect.z;
+		vec4 cv = texture(cover_map, cuv);
+		float px = texture(cover_size, cuv).r * 4.0 * lod_px.x;
+		float melt = 1.0 - smoothstep(lod_px.z * 0.7, lod_px.z * 1.15, px);
+		col = mix(col, cv.rgb, cv.a * melt);
+	}
 	float vis = sun_visibility(wp, nrm, FRAGCOORD.xy);
 	ALBEDO = paint_light(col, nrm, vis);
 }

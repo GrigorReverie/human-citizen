@@ -1,11 +1,9 @@
-#include "res://shaders/light_common.gdshaderinc"
-#include "res://shaders/wx_common.gdshaderinc"
+#include "res://shaders/kit_shade.gdshaderinc"
 #include "res://fx/shaders/fx_wash.gdshaderinc"
 
 uniform float sway = 0.0;        // metres of lean per metre of height^1.5 at full wind (0 = rigid: rocks)
 uniform float flutter = 0.0;     // leaf flutter amount
 uniform float part = 0.0;        // how far it parts around a mover (bushes 1, trees 0)
-uniform float wet_dark = 0.3;
 uniform float lift = 0.0;
 uniform float give = 0.3;       // engine blast: how far it bends flat (grass 1, bush 0.3, tree 0)        // plants: sun shadows are tested from above the plant's own crown (m)
 
@@ -72,36 +70,10 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 a = pow(vc, vec3(2.2));
+	ALBEDO = kit_light(vc, normalize(wn), wp, leafy, lift, sway <= 0.0, FRONT_FACING, FRAGCOORD.xy, INV_VIEW_MATRIX);
 #ifdef KIT_PLANT
-	// paint, not photo: a little more colour than the raw palette
-	a = clamp(mix(vec3(dot(a, vec3(0.3, 0.55, 0.15))), a, 1.3) * 1.2, 0.0, 1.0);
-#endif
-	// painted grain: broad soft blotches, no fine speckle
-	float g = wx_noise(wp.xz * 2.1 + wp.y * 1.3) * 0.6 + wx_noise(wp.xz * 6.5 + wp.y * 3.7) * 0.4;
-	a *= 0.93 + 0.14 * g;
-	vec3 n = normalize(wn);
-	if (sway <= 0.0 && !FRONT_FACING) {
-		n = -n;
-	}
-	// rain: stone and wood darken, tops first
-	float wet = wx_b.x * (0.55 + 0.45 * clamp(n.y, 0.0, 1.0));
-	a *= 1.0 - wet_dark * wet;
-	// a plant is a loose volume in the height buffer: testing from inside it would shade every leaf, so the test
-	// starts above its own crown (other things still shade it) and the form comes from the foliage normals
-	float vis = sun_visibility(wp + vec3(0.0, lift, 0.0), lift > 0.0 ? vec3(0.0, 1.0, 0.0) : n, FRAGCOORD.xy);
-	vec3 lit = paint_light(a, n, vis);
-#ifdef KIT_PLANT
-	// plants are drawn after the thin-line pass (leaf cards would turn into a scribble of lines), so they get
-	// a painted edge instead: the clump darkens and warms where it turns away from the camera
-	vec3 vdir = normalize((INV_VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
-	float rim = 1.0 - smoothstep(-0.2, 0.35, dot(n, vdir));
-	lit = mix(lit, lit * vec3(0.55, 0.45, 0.45), rim * 0.45);
-	// sun coming through the leaves on the shadow side
-	lit += a * sun_color.rgb * vis * 0.3 * leafy * (1.0 - smoothstep(-0.1, 0.4, dot(n, sun_dir)));
 	// never lose the captain: leaves between the camera and the captain thin out to a see-through window
 	// Grigor 2026-12-12: no see-through window, bushes simply hide the captain
 	ALPHA = 1.0;
 #endif
-	ALBEDO = lit;
 }

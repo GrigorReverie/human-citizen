@@ -8,6 +8,7 @@ class_name HeightField
 ## Mode "baked" swaps in the Blender walk-top height map (P14_walk_top_h) for comparison.
 
 const HEIGHT_PASS := preload("res://shaders/height_pass.gdshader")
+const SHADOW_MASK := preload("res://shaders/shadow_mask.gdshader")
 const BAKED := preload("res://ships/brask/P14_walk_top_h_rg.png")
 
 var origin := Vector2(-56, -56)     # world x, z of the buffer's top-left corner
@@ -23,6 +24,11 @@ var _dirty := 2
 var z1 := 39.0                     # top of the height range (grows when the ship flies high)
 var march := 80.0                 # longest shadow ray (m)
 var _cams: Array[Camera3D] = []
+## still shadows (performance round 1): baked once the buffer and the sun hold still, live march while they move
+var still_shadows := true
+var mask_vp: SubViewport
+var _mask_wait := 2                 # 2 = needs a bake, 1 = bake drawn this frame, 0 = valid
+var mask_bakes := 0
 
 
 func _init() -> void:
@@ -37,7 +43,40 @@ func _ready() -> void:
 	var img := Image.create(1, 1, false, Image.FORMAT_RGB8)
 	img.fill(Color(0, 0, 0))
 	_empty = ImageTexture.create_from_image(img)
+	_build_mask()
+	if OS.get_cmdline_user_args().has("still=0"):
+		still_shadows = false
 	set_mode(mode)
+
+
+func _build_mask() -> void:
+	mask_vp = SubViewport.new()
+	mask_vp.size = Vector2i(px, px)
+	mask_vp.transparent_bg = false
+	mask_vp.msaa_3d = Viewport.MSAA_DISABLED
+	mask_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	mask_vp.positional_shadow_atlas_size = 0
+	mask_vp.own_world_3d = true
+	add_child(mask_vp)
+	var cam := Camera3D.new()
+	cam.cull_mask = 4
+	cam.current = true
+	mask_vp.add_child(cam)
+	var q := MeshInstance3D.new()
+	q.mesh = QuadMesh.new()
+	q.layers = 4
+	q.extra_cull_margin = 16384.0
+	var m := ShaderMaterial.new()
+	m.shader = SHADOW_MASK
+	q.material_override = m
+	q.position = Vector3(0, 0, -2)
+	cam.add_child(q)
+	RenderingServer.global_shader_parameter_set("hf_mask", mask_vp.get_texture())
+
+
+## the sun moved: the still shadows must be baked again (live march until then)
+func sun_changed() -> void:
+	_mask_wait = 2
 
 
 func _pass(top: bool) -> SubViewport:
@@ -76,7 +115,16 @@ func _pass(top: bool) -> SubViewport:
 
 ## Moves the buffer: centre (world x, z), size in metres, and the highest thing it must hold (m).
 ## On the pad with the ship parked this is the fixed 112 m square at the origin, as before.
+## shadows follow the zoom (performance round 1): the place can ask for a square that covers the whole view
+## (view_ext > 0); on the ground it wins over the ship's own 112 m square, in the air the bigger one wins
+var view_center := Vector2.ZERO
+var view_ext := 0.0
+
+
 func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
+	if view_ext > 0.0 and view_ext >= ext:
+		center = view_center
+		ext = view_ext
 	var texel := ext / float(px)
 	var o := Vector2(snappedf(center.x - ext * 0.5, texel), snappedf(center.y - ext * 0.5, texel))
 	var nz := maxf(39.0, ceilf(top / 8.0) * 8.0)
@@ -127,6 +175,7 @@ func set_steps(n: int) -> void:
 
 func mark_dirty() -> void:
 	_dirty = 2
+	_mask_wait = 2
 
 
 func _process(_delta: float) -> void:
@@ -134,6 +183,17 @@ func _process(_delta: float) -> void:
 		top_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		bot_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_dirty -= 1
+	# still shadows: bake one frame after the buffer settles, use it the frame after that
+	var valid := false
+	if mode == "live" and still_shadows and _dirty == 0:
+		if _mask_wait == 2:
+			mask_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_mask_wait = 1
+			mask_bakes += 1
+		elif _mask_wait == 1:
+			_mask_wait = 0
+		valid = _mask_wait == 0
+	RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if valid else 0.0, 0.3, 0.0, 0.0))
 
 
 ## Adds a height copy of a mesh instance (props, people) to the buffer.
