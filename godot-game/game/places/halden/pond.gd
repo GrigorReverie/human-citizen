@@ -212,20 +212,6 @@ func hook_fx(fx: Fx) -> void:
 	self.fx = fx
 
 
-## a floating mat or algae slick: drawn and moved by the drift, so it gets pushed aside, turns and squashes as
-## someone wades or swims through it, then eases back to where it is rooted (Grigor 2026-12-13: more interaction)
-func _float(foliage: Foliage, rng: RandomNumberGenerator, key: String, l: Vector2, scl: float, lift: float, yaw: float) -> void:
-	var vs: Array = foliage.variants(key)
-	if vs.is_empty():
-		return
-	var name: String = vs[rng.randi() % vs.size()]
-	var q := _world(l)
-	if yaw == 0.0:
-		yaw = rng.randf() * TAU
-	drift.add_floater(foliage.info[name]["mesh"], foliage.mats["clutter"], Vector3(q.x, level + lift, q.y), yaw, scl,
-			float(foliage.info[name]["rad"]) * scl)
-
-
 ## Plants by where they grow (team picks, see the README pond section):
 ## cattail beds on the far bank and in the shallow west end (0-0.45 m of water), with a gap in the far bank where
 ## the path from the pad comes down; soft rush on the banks and in the shallows; pondweed mats on calm water
@@ -295,7 +281,8 @@ func _plants(place: Node3D, foliage: Foliage) -> void:
 		var d := depth_at(q.x, q.y)
 		if d < 0.3 or d > 1.0:
 			continue
-		_float(foliage, rng, "float:mat", l, rng.randf_range(0.8, 1.4), 0.012, 0.0)
+		var lq := _world(l)
+		drift.add_lily(Vector3(lq.x, level + 0.012, lq.y), rng.randf() * TAU, 0.8 * rng.randf_range(0.8, 1.4), rng.randf())
 		plants_placed += 1
 		mats += 1
 	# algae slicks lying along the waterline, half on the wet edge
@@ -311,7 +298,8 @@ func _plants(place: Node3D, foliage: Foliage) -> void:
 		if depth_at(q.x, q.y) <= 0.01:
 			continue
 		var tang := atan2((u * -st * A + v * ct * B).y, (u * -st * A + v * ct * B).x)
-		_float(foliage, rng, "float:algae", l, rng.randf_range(0.8, 1.5), 0.006, -tang)
+		var aq := _world(l)
+		drift.add_duckweed(Vector3(aq.x, level + 0.006, aq.y), -tang, 0.9 * rng.randf_range(0.8, 1.5), rng.randf())
 		plants_placed += 1
 	# the rock sill: boulders and slabs across the east end, half in the water
 	var sill := [["rock:boulderL", 1.04, 0.05, 0.62, 0.45], ["rock:boulderM", 1.08, -0.4, 0.85, 0.3], ["rock:boulderM", 0.99, 0.5, 0.8, 0.3],
