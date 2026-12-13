@@ -37,6 +37,8 @@ var wind_now := 2.0              # m/s with gusts
 var phase := 0.0
 var wetness := 0.0
 var flash := 0.0
+var bolt_at := Vector3.ZERO           # where the last lightning struck
+var bolt_seq := 0                      # +1 per strike (a strike flashes 2-4 times)
 var front := 0.0
 var front_on := false
 var dust_here := 0.0
@@ -255,6 +257,8 @@ func _lightning(delta: float, f2: Vector2) -> void:
 	var hit := Vector3(f2.x, 0, f2.y) + up * _rng.randf_range(25.0, 110.0) + right * _rng.randf_range(-70.0, 70.0)
 	if height_at.is_valid():
 		hit.y = height_at.call(hit.x, hit.z)
+	bolt_at = hit
+	bolt_seq += 1
 	var im: ImmediateMesh = _bolt.mesh
 	im.clear_surfaces()
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)

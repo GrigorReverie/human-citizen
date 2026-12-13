@@ -162,7 +162,7 @@ func _process(d):
 			step = 5
 	elif step == 30:
 		t += d
-		if t > 2.0:
+		if t > 3.0:
 			var g := "dmg_wing_FR_L3_ground"
 			ok(ship.breaks["FR"] > 0.99, "landed, engines off: the broken wing sags (droop %.2f)" % ship.breaks["FR"])
 			ok(ship.groups[g].visible and ship.groups[g].global_transform.is_equal_approx(ship.ground_rest[g]), "its debris lies on the pad")

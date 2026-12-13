@@ -33,7 +33,9 @@ void fragment() {
 	c.y = -c.y;                                  // y up on screen
 	float st = fx_style;
 	vec3 col = base_col.rgb;
-	if (st < 0.5) {                              // the old soft blob
+	// Grigor 2026-12-13 07:52Z (card): fire, smoke and vented steam keep the old soft glowing look in every style;
+	// only matter (drips here; dust, sand, snow, water elsewhere) is painted 2D.
+	if (st < 0.5 || kind != 3) {                 // the old soft blob
 		float r = length(c);
 		ALBEDO = col * (kind == 1 ? 1.6 : 1.0);
 		ALPHA = (1.0 - smoothstep(0.0, 1.0, r)) * (1.0 - age) * base_a;
@@ -97,11 +99,9 @@ void fragment() {
 			vec2 sd = normalize(vec2(0.85, 0.5 + seed * 0.4));
 			float bands = wx_noise(vec2(dot(c, sd) * 3.0 + seed * 7.0, dot(c, vec2(-sd.y, sd.x)) * 15.0));
 			cc *= 0.9 + 0.2 * bands;
-		} else {                                 // flat: thin outline round the shape and round the tears
-			float line = inside * (1.0 - aa_step(-0.08, d));
-			float hl = (1.0 - aa_step(tear * 0.95 + 0.06, hn + 0.05)) * keep;
-			line = max(line, hl * step(0.02, tear));
-			cc = mix(cc, kind == 2 ? vec3(0.48, 0.52, 0.66) : vec3(0.09, 0.07, 0.08), line * 0.9);
+		} else {                                 // flat: no outline (Grigor 2026-12-13), soft edges and soft tears
+			inside = 1.0 - smoothstep(-0.14, 0.02, d);
+			keep = smoothstep(tear * 0.95 - 0.06, tear * 0.95 + 0.08, hn + 0.05);
 		}
 		ALBEDO = cc;
 		ALPHA = inside * keep * (kind == 2 ? 0.9 : 0.95);
