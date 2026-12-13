@@ -41,7 +41,12 @@ void fragment() {
 	float storm = wx_a.w;
 	float cloud = wx_b.z;
 	float st = fx_style;
-	vec2 qw = vec2(dot(p.xz, d), dot(p.xz, vec2(-d.y, d.x)));     // along / across the wind (m)
+	// Air patterns (wind lines, sand ribbons, the sandstorm's bands) live on a flat sheet of air just above the
+	// ground, found along the view ray, so they never wrap round the ship's shape (Grigor 2026-12-13).
+	vec3 vdir = -normalize(INV_VIEW_MATRIX[2].xyz);
+	float h0 = wx_focus.y + 0.6;
+	vec3 pa = p + vdir * ((h0 - p.y) / min(vdir.y, -0.05));
+	vec2 qw = vec2(dot(pa.xz, d), dot(pa.xz, vec2(-d.y, d.x)));   // along / across the wind (m)
 	// brush strokes run along the wind: long in x, thin in y
 	float brush = wx_noise(vec2(qw.x * 0.06 - drift * 0.6, qw.y * 0.9)) * 0.6 + wx_noise(vec2(qw.x * 0.15 - drift, qw.y * 2.4)) * 0.4;
 	// cloud shadows sliding over the land (broken cloud only; full overcast is in the sun colour)
@@ -72,11 +77,10 @@ void fragment() {
 			if (st < 1.5) fn += (brush - 0.5) * 0.14;
 			float clear = smoothstep(6.0, 40.0, dist);
 			float v1 = fn + clear * 0.35 - 0.45 + fog * 0.25;
-			float l1 = wx_step(0.25, v1);
-			float l2 = wx_step(0.5, v1);
+			float l1 = smoothstep(0.1, 0.4, v1);              // ground fog keeps soft edges (Grigor 2026-12-13)
+			float l2 = smoothstep(0.38, 0.7, v1);
 			float fa = fog * hk * (l1 * 0.3 + l2 * 0.26);
 			over(c, a, mix(vec3(0.74, 0.77, 0.84), vec3(0.88, 0.90, 0.93), l2), fa);
-			if (st > 1.5) over(c, a, vec3(0.97, 0.98, 1.0), fog * hk * (wx_line(0.25, v1, 1.6) * 0.5 + wx_line(0.5, v1, 1.6) * 0.4));
 		}
 	}
 	if (dust > 0.01) {
@@ -121,8 +125,8 @@ void fragment() {
 	}
 	if (wx_front.w > 0.01) {
 		vec2 fd = wx_front.xy;
-		float sd = wx_front.z - dot(p.xz, fd);          // > 0: the wall has passed this spot
-		vec2 q = vec2(dot(p.xz, fd), dot(p.xz, vec2(-fd.y, fd.x)));
+		float sd = wx_front.z - dot(pa.xz, fd);          // > 0: the wall has passed this spot
+		vec2 q = vec2(dot(pa.xz, fd), dot(pa.xz, vec2(-fd.y, fd.x)));
 		float billow = (wx_noise(q * 0.035 + vec2(-drift * 0.08, 0.0)) - 0.5) * 34.0 + (wx_noise(q * 0.13 + vec2(-drift * 0.3, 7.0)) - 0.5) * 10.0;
 		float near = 0.42 + 0.58 * smoothstep(4.0, 50.0, dist);
 		if (st < 0.5) {
