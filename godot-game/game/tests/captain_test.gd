@@ -64,6 +64,29 @@ func _initialize() -> void:
 	for i in 400:
 		cs.drive(1.0 / 60.0, 0.0, 0)
 	ok(not cs.is_down() and cs.move == "idle", "gets back up")
+	# dizzy (round 8b): the hand-to-head and the stumble come now and then, not every loop; the view sways a little
+	cs.health = &"dizzy"
+	var touches := 0
+	var stumbles := 0
+	var sway_max := 0.0
+	for i in 60 * 60:                                   # one minute standing
+		cs.drive(1.0 / 60.0, 0.0, 0)
+		if cs._once == "dizzy_touch" and cs._t < 0.2:
+			touches += 1
+		sway_max = maxf(sway_max, Vector2(cs.cam_sway(1.0 / 60.0).x, 0).length())
+	ok(touches >= 1 and touches <= 8, "dizzy standing: %d hand-to-head checks in a minute (1 to 8)" % touches)
+	ok(sway_max > 0.03 and sway_max < 0.3, "dizzy: the view sways a little (%.2f m)" % sway_max)
+	for i in 60 * 60:                                   # one minute walking
+		cs.drive(1.0 / 60.0, 0.8, 0)
+		if cs._once == "dizzy_stumble" and cs._t < 0.25:
+			stumbles += 1
+	ok(stumbles >= 2 and stumbles <= 12, "dizzy walking: %d stumbles in a minute (2 to 12)" % stumbles)
+	cs.health = &""
+	cs._once = ""
+	for i in 60 * 5:
+		cs.drive(1.0 / 60.0, 0.0, 0)
+		cs.cam_sway(1.0 / 60.0)
+	ok(cs.cam_sway(1.0 / 60.0) == Vector4.ZERO, "no sway once he is well again")
 	# ------------------------------------------------ clothes
 	var c := CaptainCoat.new()
 	var at := func(arr: PackedFloat32Array, lane: int, u: float, z: float) -> float:

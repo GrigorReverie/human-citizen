@@ -323,10 +323,16 @@ func _run() -> void:
 	born0 = fx.parts.born
 	lab.ship_button()
 	var guard := 0
+	var wash_max := 0.0
+	var leaf0: int = fx.parts.born_by.get(FxParticles.CLOD, 0)
 	while lab.ship_state != "landed" and guard < 4000:
 		guard += 1
+		for ws in fx.wash_slots:
+			wash_max = maxf(wash_max, ws.z)
 		await process_frame
 	ok(lab.ship_state == "landed", "the Brask lands on the field")
+	ok(wash_max > 0.5, "the plants feel the blast from the pods (power %.2f)" % wash_max)
+	ok(fx.parts.born_by.get(FxParticles.CLOD, 0) - leaf0 > 20, "the blast tears bits off the grass (%d)" % (fx.parts.born_by.get(FxParticles.CLOD, 0) - leaf0))
 	ok(field0 >= 8 and count(FxMarks.BOOT) == 0, "the landing blast wipes the footprints under the ship (%d before)" % field0)
 	ok(fx.parts.born - born0 > 150, "the blast throws a ring of dust (%d)" % (fx.parts.born - born0))
 	var jets: int = fx.parts.born_by.get(FxParticles.JET, 0)
@@ -349,6 +355,37 @@ func _run() -> void:
 		guard += 1
 		await process_frame
 	ok(lab.ship_state == "away" and count(FxMarks.GEAR) == gear, "after take-off the gear dents stay")
+	await wait(2.0)
+	ok(fx.wash_slots.all(func(w): return w.z < 0.05), "once the ship is gone the plants settle")
+
+	# bleeding: a trail of small drops that fade; a headache drains the colour
+	await fresh()
+	lab.go_to(Vector3(-10, 0, 4))
+	cap.set_health(&"bleed")
+	var drops0: int = fx.blood_drops
+	await walk([Vector3(-2, 0, 4)])
+	var drops: int = fx.blood_drops - drops0
+	ok(drops >= 4 and drops <= 14, "bleeding leaves a small trail of drops (%d over 8 m)" % drops)
+	cap.sprite.coat.bandage(2)
+	drops0 = fx.blood_drops
+	await walk([Vector3(-8, 0, 4)])
+	ok(fx.blood_drops == drops0, "bandaged, he stops dripping")
+	var bl := 0
+	for i in fx.marks.count:
+		if fx.marks.alive[i] == 1 and fx.marks.kind[i] == FxMarks.BLOOD:
+			bl += 1
+	fx.age_speed = 100.0
+	await wait(2.5)
+	fx.age_speed = 1.0
+	var bl2 := 0
+	for i in fx.marks.count:
+		if fx.marks.alive[i] == 1 and fx.marks.kind[i] == FxMarks.BLOOD:
+			bl2 += 1
+	ok(bl >= 4 and bl2 == 0, "the drops fade away in a few minutes (%d, then %d)" % [bl, bl2])
+	cap.set_health(&"headache")
+	await wait(3.0)
+	ok(fx.ache_k > 0.9, "a headache drains the colour and throbs at the edges (%.2f)" % fx.ache_k)
+	cap.set_health(&"")
 
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)

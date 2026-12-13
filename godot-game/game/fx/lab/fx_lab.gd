@@ -57,6 +57,7 @@ var outline: MeshInstance3D
 var ui: CanvasLayer
 var touch: CanvasLayer
 var ship: Brask
+var plants: FxLabPlants
 var ground_mat: ShaderMaterial
 var ground_far: ShaderMaterial     # the wide sheet: same shader, cut out over the pool basin
 var water: MeshInstance3D
@@ -98,6 +99,14 @@ func _ready() -> void:
 	fx.register_ground(ground_far)
 	fx.register_water(water.material_override)
 	_build_ship()
+	plants = FxLabPlants.new()
+	plants.name = "Plants"
+	plants.centre = FIELD_C
+	plants.reach = FIELD_R
+	plants.ground_fn = ground_y
+	add_child(plants)
+	plants.build()
+	fx.veg_fn = plants.grass_at
 	captain = Walker.new()
 	captain.name = "Captain"
 	captain.lab = self
