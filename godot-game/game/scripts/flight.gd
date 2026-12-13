@@ -528,17 +528,13 @@ func _apply(dt: float, power: float, thrust: Dictionary) -> void:
 	if "settled" in ship:
 		ship.set("settled", phase == "parked" and (kneel >= 0.999 or (not kneel_enabled and kneel <= 0.001)) and ship.tilt <= 0.001)
 	interior.update(ramp, kneel, inside, dark, g)
-	# the height buffer follows the ship; in the air it grows to hold the ship and its shadow
+	# the height buffer stays a fixed square round the ship (the place widens it to the view). Round 17: it no
+	# longer grows with altitude (small shadows slipped between its stretched steps and popped back on landing);
+	# once the ship is 3 m up it leaves the buffer and casts from its own map (ship_shadow.gd)
 	var hf: HeightField = main.hf
-	if phase == "air" and alt > 1.0:
-		var sun: Vector3 = main.sun_vector()
-		var reach := (alt + 8.0) / maxf(sun.y, 0.26)
-		var off := Vector2(sun.x, sun.z).normalized() * reach * sqrt(maxf(0.0, 1.0 - sun.y * sun.y))
-		var ext := maxf(112.0, ceilf((off.length() + 96.0) / 16.0) * 16.0)
-		hf.frame(pos - off * 0.5, minf(ext, 720.0), alt + 22.0, maxf(80.0, reach + 30.0))
-	else:
-		hf.frame(pos, 112.0, 39.0, 80.0)
+	hf.frame(pos, 112.0, 39.0, 80.0)
 	_hf_tick += 1
-	if phase != "parked" or kneel < 0.999 or ramp < 0.999 or ship.moving:
+	var in_buf: bool = main.ship_shadow == null or main.ship_shadow.in_buffer(ship)
+	if in_buf and (phase != "parked" or kneel < 0.999 or ramp < 0.999 or ship.moving):
 		if not main.phone or _hf_tick % 2 == 0:
 			hf.mark_dirty()

@@ -9,6 +9,7 @@ class_name HeightField
 
 const HEIGHT_PASS := preload("res://shaders/height_pass.gdshader")
 const SHADOW_MASK := preload("res://shaders/shadow_mask.gdshader")
+const MASK_SOFT := preload("res://shaders/shadow_mask_soft.gdshader")
 const BAKED := preload("res://ships/brask/P14_walk_top_h_rg.png")
 
 var origin := Vector2(-56, -56)     # world x, z of the buffer's top-left corner
@@ -27,8 +28,13 @@ var _cams: Array[Camera3D] = []
 ## still shadows (performance round 1): baked once the buffer and the sun hold still, live march while they move
 var still_shadows := true
 var mask_vp: SubViewport
+var soft_vp: SubViewport           # the mask softened once per bake (round 17); the mask viewport sits inside it
 var _mask_wait := 2                 # 2 = needs a bake, 1 = bake drawn this frame, 0 = valid
 var mask_bakes := 0
+## round 17: a mask stays usable while the square only MOVES (it keeps its own rect, hf_mask_rect), so following
+## the camera never flips the ground between baked and live shadows; it is dropped only when something in it moved
+## or the sun turned
+var _mask_ok := false
 
 
 func _init() -> void:
@@ -50,6 +56,11 @@ func _ready() -> void:
 
 
 func _build_mask() -> void:
+	soft_vp = SubViewport.new()
+	soft_vp.size = Vector2i(px, px)
+	soft_vp.transparent_bg = false
+	soft_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(soft_vp)
 	mask_vp = SubViewport.new()
 	mask_vp.size = Vector2i(px, px)
 	mask_vp.transparent_bg = false
@@ -57,7 +68,7 @@ func _build_mask() -> void:
 	mask_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	mask_vp.positional_shadow_atlas_size = 0
 	mask_vp.own_world_3d = true
-	add_child(mask_vp)
+	soft_vp.add_child(mask_vp)     # drawn before soft_vp each bake
 	var cam := Camera3D.new()
 	cam.cull_mask = 4
 	cam.current = true
@@ -71,12 +82,20 @@ func _build_mask() -> void:
 	q.material_override = m
 	q.position = Vector3(0, 0, -2)
 	cam.add_child(q)
-	RenderingServer.global_shader_parameter_set("hf_mask", mask_vp.get_texture())
+	var r := ColorRect.new()
+	r.size = Vector2(px, px)
+	var sm := ShaderMaterial.new()
+	sm.shader = MASK_SOFT
+	sm.set_shader_parameter("src", mask_vp.get_texture())
+	r.material = sm
+	soft_vp.add_child(r)
+	RenderingServer.global_shader_parameter_set("hf_mask", soft_vp.get_texture())
 
 
 ## the sun moved: the still shadows must be baked again (live march until then)
 func sun_changed() -> void:
 	_mask_wait = 2
+	_mask_ok = false
 
 
 func _pass(top: bool) -> SubViewport:
@@ -145,7 +164,8 @@ func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
 	if mode == "live":
 		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
 		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, z1, march, 0.0))
-	mark_dirty()
+	_dirty = 2
+	_mask_wait = 2
 
 
 func set_mode(m: String) -> void:
@@ -176,6 +196,7 @@ func set_steps(n: int) -> void:
 func mark_dirty() -> void:
 	_dirty = 2
 	_mask_wait = 2
+	_mask_ok = false
 
 
 func _process(_delta: float) -> void:
@@ -188,11 +209,17 @@ func _process(_delta: float) -> void:
 	if mode == "live" and still_shadows and _dirty == 0:
 		if _mask_wait == 2:
 			mask_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			soft_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 			_mask_wait = 1
 			mask_bakes += 1
+			# the bake draws this frame, before the main view: its rect goes with it
+			RenderingServer.global_shader_parameter_set("hf_mask_rect", Vector4(origin.x, origin.y, extent, 0.0))
 		elif _mask_wait == 1:
 			_mask_wait = 0
+			_mask_ok = true
 		valid = _mask_wait == 0
+	if mode == "live" and still_shadows and _mask_ok:
+		valid = true
 	RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if valid else 0.0, 0.3, 0.0, 0.0))
 
 

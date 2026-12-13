@@ -238,6 +238,8 @@ func _add_t20() -> void:
 	t20.main = self
 	add_child(t20)
 	t20.park_at(T20_SPOT, 0.0)
+	if ship_shadow:
+		ship_shadow.watch(t20)
 	nav.block_rect(Rect2(T20_SPOT.x - T20Ship.HALF.x - 0.6, T20_SPOT.y - T20Ship.HALF.z - 0.6, T20Ship.HALF.x * 2.0 + 1.2, T20Ship.HALF.z * 2.0 + 1.2))
 
 
