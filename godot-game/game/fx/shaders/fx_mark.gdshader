@@ -104,7 +104,7 @@ vec4 swept(vec2 p, vec2 hs, float wear, vec3 base, float seed) {
 	float ends = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.5, 1.0, t));
 	float lines = 0.7 + 0.3 * sin(p.x / max(w, 1e-3) * 8.0 + seed * 3.0);
 	vec3 col = base * 0.6;
-	float al = body * ends * lines * 0.46;
+	float al = body * ends * lines * 0.55;
 	return vec4(col, al * (1.0 - smoothstep(0.35, 1.0, wear)));
 }
 

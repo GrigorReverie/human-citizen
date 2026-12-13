@@ -886,7 +886,7 @@ func _sweep(c: Vector3, radius: float, power: float, delta: float) -> void:
 		var dir := Vector3(cos(a), 0, sin(a))
 		var L := R * lerpf(0.18, 1.15, pow(_rng.randf(), 1.4))
 		var r0 := R * _rng.randf_range(0.1, 0.5)
-		var w := lerpf(0.12, 0.5, _rng.randf()) * (0.6 + 0.5 * L / R)
+		var w := lerpf(0.2, 0.75, pow(_rng.randf(), 1.5)) * (0.6 + 0.5 * L / R)
 		var p := c + dir * (r0 + L * 0.5)
 		p.y = gy
 		var col: Color = s["col"]
