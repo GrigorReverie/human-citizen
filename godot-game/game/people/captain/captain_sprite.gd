@@ -18,10 +18,10 @@ const SPRITE := preload("res://shaders/sprite.gdshader")
 const GHOST := preload("res://shaders/sprite_ghost.gdshader")
 const DIR := "res://people/captain/"
 const PXM := 80.0
-const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint", "getup"]
+const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint", "getup", "dizzy_touch", "dizzy_stumble"]
 ## metres covered by one loop of each moving move
 const STRIDE := {"walk": 1.552, "run": 2.364, "crouch": 0.90, "snow": 1.10, "mud": 1.00, "ice": 0.80, "sand": 1.28,
-		"wade": 1.02, "crawl": 0.55, "cold_walk": 1.25, "wind_walk": 1.28, "rain_walk": 1.55, "dust_walk": 1.30,
+		"wade": 1.02, "crawl": 0.30, "cold_walk": 1.25, "wind_walk": 1.28, "rain_walk": 1.55, "dust_walk": 1.30,
 		"hail_walk": 1.45, "tired_walk": 1.12, "limp": 1.00, "arm_walk": 1.35, "dizzy_walk": 2.10, "bleed_walk": 1.12}
 ## heel strikes in each loop: [phase, foot] (+1 left, -1 right); crawl drags, no prints
 const STRIKES := {"limp": [[0.0, 1], [0.60, -1]], "dizzy_walk": [[0.0, 1], [0.25, -1], [0.5, 1], [0.75, -1]], "crawl": []}
@@ -33,7 +33,7 @@ const FOOT_AT := {"walk": Vector2(0.42, 0.085), "run": Vector2(0.27, 0.06), "cro
 		"tired_walk": Vector2(0.35, 0.085), "limp": Vector2(0.32, 0.09), "arm_walk": Vector2(0.38, 0.085),
 		"dizzy_walk": Vector2(0.34, 0.11), "bleed_walk": Vector2(0.34, 0.085)}
 ## top walking speed (m/s) each move is made for; the game slows him to this
-const TOP := {"snow": 0.72, "mud": 0.80, "ice": 1.05, "sand": 1.25, "wade": 0.85, "crawl": 0.42, "crouch": 1.3,
+const TOP := {"snow": 0.72, "mud": 0.80, "ice": 1.05, "sand": 1.25, "wade": 0.85, "crawl": 0.32, "crouch": 1.3,
 		"limp": 0.95, "bleed_walk": 1.05, "dizzy_walk": 0.85, "tired_walk": 1.0, "arm_walk": 1.45, "cold_walk": 1.3,
 		"wind_walk": 1.15, "hail_walk": 1.5, "dust_walk": 1.2}
 ## health states that stop him running
@@ -74,6 +74,10 @@ var _gmat: ShaderMaterial
 var _was_low := false
 var _learned := false
 var _slip_cool := 3.0
+var _dizzy_cool := 4.0
+var _dizzy_amt := 0.0           # 0..1, eases in and out with the dizzy state (camera sway)
+var _sway_t := 0.0
+var _kick := 0.0                # extra camera lurch while a dizzy stumble plays
 
 
 func _ready() -> void:
@@ -201,7 +205,8 @@ func top_speed(normal: float, stance := 0) -> float:
 	if is_down():
 		return 0.0
 	var mv := _walk_move(stance, normal)
-	return minf(normal, float(TOP.get(mv, normal)))
+	var top := minf(normal, float(TOP.get(mv, normal)))
+	return minf(top, 0.4) if _once == "dizzy_stumble" else top
 
 
 func _walk_move(stance: int, speed: float) -> String:
@@ -264,7 +269,46 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 		if randf() < 0.06 * speed:
 			slip()
 			_slip_cool = 6.0
+	_dizzy(delta, speed, stance)
 	advance(delta, speed)
+
+
+## dizzy: now and then a lurch and catch step while walking, or a hand to the forehead while standing (not every loop)
+func _dizzy(delta: float, speed: float, stance: int) -> void:
+	if _once == "dizzy_touch" and speed > 0.3:
+		_once = ""                                      # walking off cancels the hand to the head
+	if health != &"dizzy" or stance != 0 or _down:
+		_dizzy_cool = maxf(_dizzy_cool, 3.0)
+		return
+	_dizzy_cool -= delta
+	if _dizzy_cool > 0.0 or _once != "":
+		return
+	if speed > 0.4:
+		play_once("dizzy_stumble")
+		_dizzy_cool = randf_range(5.0, 11.0)
+	else:
+		if randf() < 0.45:
+			play_once("dizzy_touch")
+		_dizzy_cool = randf_range(7.0, 14.0)
+
+
+## a small camera sway while he is dizzy (the camera rig adds it): offset in metres on the ground plane + roll (rad)
+func cam_sway(delta: float) -> Vector4:
+	_dizzy_amt = move_toward(_dizzy_amt, 1.0 if health == &"dizzy" and not _down else 0.0, delta * 0.5)
+	_kick = move_toward(_kick, 1.0 if _once == "dizzy_stumble" else 0.0, delta * (3.0 if _once == "dizzy_stumble" else 1.2))
+	if _dizzy_amt <= 0.0 and _kick <= 0.0:
+		return Vector4.ZERO
+	_sway_t += delta
+	var t := _sway_t
+	var a := _dizzy_amt
+	var x := (0.10 * sin(t * 0.71) + 0.035 * sin(t * 1.93 + 1.0)) * a
+	var z := (0.08 * cos(t * 0.53) + 0.03 * sin(t * 1.37)) * a
+	# the stumble lurches to his right: push the view the same way for a moment
+	var right := Vector2(-facing.y, facing.x).normalized()
+	x += right.x * 0.18 * _kick
+	z += right.y * 0.18 * _kick
+	var roll := deg_to_rad(0.6 * sin(t * 0.61) * a + 0.8 * _kick)
+	return Vector4(x, 0.0, z, roll)
 
 
 func advance(delta: float, speed := 0.0) -> void:
