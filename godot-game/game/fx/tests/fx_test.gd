@@ -283,7 +283,7 @@ func _run() -> void:
 	await wait(3.5)
 	var swim_v := Vector2(cap.velocity.x, cap.velocity.z).length()
 	ok(cap.swimming and cap.sprite.move == "swim", "in the deep middle he swims (%.2f m deep, move %s)" % [fx.depth_at(cap.global_position), cap.sprite.move])
-	ok(swim_v > 0.3 and swim_v <= 0.65 and cap.sprite.sink > 1.0 and cap.sprite.sink < 1.2, "a slow swim (%.2f m/s), only head and shoulders above the water (%.2f m under)" % [swim_v, cap.sprite.sink])
+	ok(swim_v > 0.3 and swim_v <= 0.65 and cap.sprite.sink > 1.15 and cap.sprite.sink < 1.3, "a slow swim (%.2f m/s), only head and shoulders above the water (%.2f m under)" % [swim_v, cap.sprite.sink])
 	ok(fx.ripples_made - rip2 >= 1, "each stroke leaves a ring (%d)" % (fx.ripples_made - rip2))
 	cap.auto_path.clear()
 	await wait(3.0)
@@ -295,7 +295,23 @@ func _run() -> void:
 		if b.distance_to(cp) < 0.4:
 			near_bits += 1
 	ok(dr.pushed > 0.3 and near_bits == 0, "floating leaves part round him as he swims (push %.2f, %d still on him)" % [dr.pushed, near_bits])
-	ok(cap.sprite.water_sink > 1.0 and cap.sprite.sink < 1.35, "treading: shoulders and head above the water, the rest shows faintly through (%.2f m under)" % cap.sprite.sink)
+	ok(cap.sprite.water_sink > 1.0 and cap.sprite.sink < 1.42, "treading: shoulders and head above the water, the rest shows faintly through (%.2f m under)" % cap.sprite.sink)
+	# the floating weed mats: pushed aside, turned and squashed as he wades through, then they ease back home
+	var best: Dictionary = {}
+	var bd := 0.0
+	for fl in dr.floaters:
+		var hd: float = lab.pond.depth_at(fl["home"].x, fl["home"].y)
+		if hd > bd and hd < 1.1:
+			bd = hd
+			best = fl
+	var hm: Vector2 = best["home"]
+	lab.go_to(Vector3(hm.x - 1.8, 0, hm.y))
+	await wait(0.5)
+	await walk([Vector3(hm.x + 1.8, 0, hm.y)])
+	var moved: float = best["off"].length()
+	ok(moved > 0.15 and absf(best["spin"]) + best["squish"] >= 0.0, "a weed mat he wades through is pushed aside (%.2f m, water %.2f m)" % [moved, bd])
+	await wait(15.0)
+	ok(best["off"].length() < moved * 0.8, "and drifts back toward where it is rooted (%.2f m -> %.2f m)" % [moved, best["off"].length()])
 	await walk([Vector3(27, 0, 21)])
 	ok(not cap.swimming and fx.depth_at(cap.global_position) == 0.0 and absf(cap.global_position.y - lab.ground_y(cap.global_position)) < 0.05,
 		"he swims to the bank and walks out onto it (y off %.2f)" % (cap.global_position.y - lab.ground_y(cap.global_position)))

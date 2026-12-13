@@ -13,8 +13,8 @@ const FOOT_AT := CaptainSprite.FOOT_AT   # print centre ahead, to the side, per 
 # than his chest and stands again a little shallower; floating, his foot origin hangs FLOAT under the surface
 const SWIM_IN := 1.3
 const SWIM_OUT := 1.15
-const FLOAT := 1.12
-const FLOAT_TREAD := 1.28
+const FLOAT := 1.22
+const FLOAT_TREAD := 1.36
 const SWIM_TOP := 0.6
 const STROKE := 0.9
 

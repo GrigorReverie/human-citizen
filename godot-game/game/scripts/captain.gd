@@ -13,8 +13,8 @@ const STANCE_SPEED := [1.0, 0.45, 0.25]
 ## water (pond round 1): he swims where the bed is deeper than his chest, stands again a little shallower
 const SWIM_IN := 1.3
 const SWIM_OUT := 1.15
-const FLOAT := 1.12             # swimming: the sprite's foot origin hangs this far under the surface: water just under his shoulders (1.26-1.34), the whole head above (Grigor 2026-12-13: his head went under too often)
-const FLOAT_TREAD := 1.28       # treading water: shoulders (1.45) and head above the surface
+const FLOAT := 1.22             # swimming: the sprite's foot origin hangs this far under the surface: water at his shoulders (1.26-1.34), the whole head above (Grigor 2026-12-13: head not under, body a bit low in the water)
+const FLOAT_TREAD := 1.36       # treading water: the tops of his shoulders (1.45) and head above the surface
 const SWIM_TOP := 0.6
 const STROKE := 0.9             # metres per stroke (a ring on the water each stroke)
 
