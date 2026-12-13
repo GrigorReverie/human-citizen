@@ -17,6 +17,7 @@ func ok(c: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	seed(20261213)          # the dizzy timers use randf_range: a fixed seed keeps the per-minute counts steady
 	var cs := CaptainSprite.new()
 	root.add_child(cs)
 	await process_frame
