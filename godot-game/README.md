@@ -272,3 +272,11 @@ Order: down > crawl > snow / mud / wade > ice > hurt walk > run > weather walk >
 Clothes: `CaptainCoat` (`people/captain/captain_coat.gd`) keeps wet, mud, dust and snow per spot on his body (five lanes: trunk, each leg, each arm; 64 angles x 96 heights), plus per-part wounds (bandage, splint, torn, blood). Every atlas has a third picture `<move>_8_p.png` (half size): angle round the body (stored +0.5, seam at his back), height on him standing, part and cloth kind. `sprite.gdshader` lays the states on the painting (linear colours). Water soaks to the waterline and washes mud off; kneeling marks the right knee, crawling the whole front and the forearms; rain soaks from the top down; clothes dry by heat and wind; caked snow melts to wet.
 
 Tests: `tests/captain_test.gd`. Source: `/mnt/project-files/human-citizen/captain-bodies/r8/` (`moves4.py` makes the moves, `partpass.py` the body-part pass, `shrink.py` + `install.py` bring the atlases in).
+
+### Slice round 17 (2026-12-13): smoother flight, engine tilt by speed, painted plumes, blast streaks
+- Take-off and landing ease: climb rate is smoothed (`ACC_UP`/`ACC_DOWN`), the first metres climb slowly, touchdown eases below 3 m.
+- Hover to flight by speed: pushing ahead tips the pods with the speed (flat at 26 m/s, `V_FLAT`); easing off below 14 m/s (`V_HOVER`) brings hover back and the pods tip up again. Speed changes are acceleration-limited (`_ease_to`).
+- Line-up on landing: if she is still turning when she gets low, she holds at 10 m (`LINE_UP_HOLD`) until lined up, then descends.
+- Blast marks (`fx._sweep`): streaks of random length laid out from each jet's ground spot, quick at first then slower, capped per 3 m cell so it never becomes one patch; a tipped jet lays them downstream. They weather (rain faster). Snow melts into a bowl (`fx._melt`).
+- Plumes and ground glow follow `fx_style` (0 old soft, 1 brush, 2 flat tones + thin warm line, default): flame tongues that boil on twos; ground pool is a lumpy three-tone patch with a broken rim (no bright ring).
+- Link option `speed=` for stills (moving along the nose with the matching pod tilt).
