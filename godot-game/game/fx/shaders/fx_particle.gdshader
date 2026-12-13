@@ -12,6 +12,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform;
 
 #include "res://shaders/light_common.gdshaderinc"
+#include "res://shaders/wx_common.gdshaderinc"   // fx_style: 0 soft, 1 brush, 2 flat + thin line
 
 uniform float now = 0.0;
 uniform vec3 wind = vec3(0.0);
@@ -50,8 +51,8 @@ void vertex() {
 		pos = p0 + term * t + (v0 - term) * e;
 		vel = term + (v0 - term) * ek;
 		if (kind < 0.5 || kind > 4.5) {
-			if (kind > 5.5) {
-				alpha *= smoothstep(0.0, 0.03, u);          // a wisp dissolves (fragment), no flat fade
+			if (kind > 5.5 || fx_style > 0.5) {
+				alpha *= smoothstep(0.0, 0.03, u);          // painted: it tears apart (fragment), no flat fade
 			} else if (kind > 4.5) {
 				alpha *= smoothstep(0.0, 0.04, u) * (1.0 - u * u);
 			} else {
@@ -119,12 +120,57 @@ void vertex() {
 	v_sun = normalize(vec2(dot(sun_s, side), dot(sun_s, ax)) + vec2(1e-4));
 }
 
+float pc_step(float e, float v) {
+	float w = max(fwidth(v), 1e-4);
+	return smoothstep(e - w, e + w, v);
+}
+
+// Grigor 2026-12-13: no soft blobs anywhere. A puff or blast cloud is a flat painted shape: lumpy outline,
+// a lit side and a violet-shifted shade side, and it never fades: holes open in it and it tears apart.
+// fx_style 1 = loose brush strokes, 2 = flat with a thin dark line (same look as shaders/paint_puff).
+vec4 paint_cloud(vec2 q, vec3 col, bool billow) {
+	vec2 c = q * 2.0;
+	float s6 = v_seed * 6.2832;
+	float ang = atan(c.y, c.x);
+	float e = 0.7 + 0.12 * sin(3.0 * ang + s6) + 0.07 * sin(5.0 * ang + s6 * 2.3) + (billow ? 0.03 : 0.02) * sin(7.0 * ang + s6 * 3.1);
+	e *= 1.0 - 0.12 * v_u;
+	bool brush = fx_style < 1.5;
+	if (brush) {
+		vec2 sd = normalize(vec2(0.85, 0.5 + v_seed * 0.4));
+		e += (wx_noise(vec2(dot(c, sd) * 2.5 + v_seed * 13.0, dot(c, vec2(-sd.y, sd.x)) * 11.0)) - 0.5) * 0.3;
+	}
+	float d = length(c) - e;
+	float inside = 1.0 - pc_step(0.0, d);
+	// tearing: holes that grow with age
+	float hn = wx_noise(c * 2.6 + v_seed * 31.0) * 0.65 + wx_noise(c * 5.2 + v_seed * 17.0) * 0.35;
+	float tear = smoothstep(0.35, 1.0, v_u);
+	float keep = pc_step(tear * 0.95, hn + 0.05);
+	// sun side light and warm, the far side violet-shifted
+	float lit = 1.0 - pc_step(e * 0.92, length(c - v_sun * 0.3));
+	vec3 lc = mix(col, vec3(1.0, 0.97, 0.9), 0.18);
+	vec3 sc = mix(col, shade_color.rgb, 0.22) * 0.93;
+	vec3 cc = mix(sc, lc, lit);
+	if (brush) {
+		vec2 sd = normalize(vec2(0.85, 0.5 + v_seed * 0.4));
+		cc *= 0.9 + 0.2 * wx_noise(vec2(dot(c, sd) * 3.0 + v_seed * 7.0, dot(c, vec2(-sd.y, sd.x)) * 15.0));
+	} else {
+		float line = inside * (1.0 - pc_step(-0.07, d));
+		float hl = (1.0 - pc_step(tear * 0.95 + 0.06, hn + 0.05)) * keep * step(0.02, tear);
+		cc = mix(cc, col * vec3(0.45, 0.4, 0.4), max(line, hl) * 0.6);
+	}
+	return vec4(cc, inside * keep);
+}
+
 void fragment() {
 	vec2 q = UV - 0.5;                       // x across, y along the streak (-0.5 tail .. 0.5 head)
 	q.y = -q.y;
 	float m;
 	vec3 col = v_col.rgb;
-	if (v_kind < 0.5) {
+	if (fx_style > 0.5 && (v_kind < 0.5 || (v_kind > 4.5 && v_kind < 5.5))) {
+		vec4 pcol = paint_cloud(q, col, v_kind > 4.5);
+		col = pcol.rgb;
+		m = pcol.a * min(1.0, 1.35 / max(v_col.a, 0.05));   // painted shapes are solid, not see-through
+	} else if (v_kind < 0.5) {
 		float d = length(q) * 2.0;
 		m = smoothstep(1.0, 0.15, d);
 	} else if (v_kind < 1.5) {
