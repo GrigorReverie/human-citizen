@@ -283,11 +283,19 @@ func _run() -> void:
 	await wait(3.5)
 	var swim_v := Vector2(cap.velocity.x, cap.velocity.z).length()
 	ok(cap.swimming and cap.sprite.move == "swim", "in the deep middle he swims (%.2f m deep, move %s)" % [fx.depth_at(cap.global_position), cap.sprite.move])
-	ok(swim_v > 0.3 and swim_v <= 0.65 and cap.sprite.sink > 1.1, "a slow swim (%.2f m/s), only head and shoulders above the water (%.2f m under)" % [swim_v, cap.sprite.sink])
+	ok(swim_v > 0.3 and swim_v <= 0.65 and cap.sprite.sink > 1.0 and cap.sprite.sink < 1.2, "a slow swim (%.2f m/s), only head and shoulders above the water (%.2f m under)" % [swim_v, cap.sprite.sink])
 	ok(fx.ripples_made - rip2 >= 1, "each stroke leaves a ring (%d)" % (fx.ripples_made - rip2))
 	cap.auto_path.clear()
 	await wait(3.0)
 	ok(cap.swimming and cap.sprite.move == "tread", "stopped in deep water he treads water (%s)" % cap.sprite.move)
+	var dr: PondDrift = lab.pond.drift
+	var near_bits := 0
+	var cp := Vector2(cap.global_position.x, cap.global_position.z)
+	for b in dr.pos:
+		if b.distance_to(cp) < 0.4:
+			near_bits += 1
+	ok(dr.pushed > 0.3 and near_bits == 0, "floating leaves part round him as he swims (push %.2f, %d still on him)" % [dr.pushed, near_bits])
+	ok(cap.sprite.water_sink > 1.0 and cap.sprite.sink < 1.35, "treading: shoulders and head above the water, the rest shows faintly through (%.2f m under)" % cap.sprite.sink)
 	await walk([Vector3(27, 0, 21)])
 	ok(not cap.swimming and fx.depth_at(cap.global_position) == 0.0 and absf(cap.global_position.y - lab.ground_y(cap.global_position)) < 0.05,
 		"he swims to the bank and walks out onto it (y off %.2f)" % (cap.global_position.y - lab.ground_y(cap.global_position)))

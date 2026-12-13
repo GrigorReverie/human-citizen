@@ -13,8 +13,8 @@ const FOOT_AT := CaptainSprite.FOOT_AT   # print centre ahead, to the side, per 
 # than his chest and stands again a little shallower; floating, his foot origin hangs FLOAT under the surface
 const SWIM_IN := 1.3
 const SWIM_OUT := 1.15
-const FLOAT := 1.33
-const FLOAT_TREAD := 1.5
+const FLOAT := 1.12
+const FLOAT_TREAD := 1.28
 const SWIM_TOP := 0.6
 const STROKE := 0.9
 
@@ -263,6 +263,7 @@ func _animate(delta: float, spd: float) -> void:
 	sprite.facing = Vector2(-sin(rotation.y), -cos(rotation.y))
 	sprite.shown = true
 	sprite.sink = water_sink if water_depth > 0.0 else _sink   # the water hides what is under the surface
+	sprite.water_sink = water_sink
 	sprite.push = 0.7
 	if fx and fx.snow_depth(global_position) > 0.02:
 		sprite.sink = _snow_hide()

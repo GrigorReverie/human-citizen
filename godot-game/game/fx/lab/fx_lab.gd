@@ -122,6 +122,8 @@ func _ready() -> void:
 	captain.feet = fx.follow(captain)
 	captain.feet.auto = false
 	foliage.add_mover(captain)
+	pond.add_mover(captain)
+	pond.fx = fx
 	foliage.focus = captain
 	_build_camera()
 	fx.camera = rig.camera
@@ -326,6 +328,7 @@ func set_world(k: StringName) -> void:
 		gm.set_shader_parameter("moon", 1.0 if moon else 0.0)
 	water.visible = not moon
 	foliage.visible = not moon
+	pond.drift.visible = not moon
 	env.background_color = Color("0c0c0f") if moon else Color("d2c2a8")
 	env.fog_enabled = false          # distance fog with the camera far out = a grey veil over everything
 	for l in _labels:
