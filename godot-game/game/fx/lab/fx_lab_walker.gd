@@ -25,6 +25,7 @@ var _k2 := 0.0                  # how far into the crawl pose
 var _mv := 0.0                  # 0 still .. 1 moving (kneel -> crouch walk)
 var _pending: Array = []   # prints waiting for the boot to settle: [seconds left, pos, yaw, left, speed]
 var recent_steps: Array[Vector3] = []   # last few print centres (for the stills check)
+var _blast_was := 0.0
 var _sink := 0.0                # how far the body is down in snow / mud now (m)
 var hips: Node3D
 var spine: Node3D
@@ -300,12 +301,20 @@ func _conditions(delta: float, spd: float) -> void:
 	elif key == &"sand":
 		g = &"sand"
 	sprite.ground = g
-	var wv: Vector2 = fx.wind
+	# the engine blast is wind too (Grigor 2026-12-13: people react to it with their body)
+	var bw: Vector2 = fx.blast_wind(global_position)
+	var bl := bw.length()
+	if bl > 14.0 and _blast_was < 7.0:
+		sprite.flinch()                      # the blast hits: a flinch, then he braces into it
+	_blast_was = bl
+	var wv: Vector2 = fx.wind + bw
 	var wl := wv.length()
 	var into := sprite.facing.normalized().dot(-wv / maxf(wl, 0.01))
 	var wx: StringName = &""
 	if not indoor:
-		if lab.weather == "HAIL":
+		if bl > 10.0:
+			wx = &"wind"
+		elif lab.weather == "HAIL":
 			wx = &"hail"
 		elif lab.weather == "SANDSTORM":
 			wx = &"dust"
