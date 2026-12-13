@@ -20,6 +20,10 @@ var yaw: PackedFloat32Array = []
 var spin: PackedFloat32Array = []
 var size: PackedFloat32Array = []
 var _prev := {}
+# floating weed mats and algae slicks (kit meshes): rooted, pushed aside, turned and squashed, then ease back
+var floaters: Array = []    # {mi, idx, home: Vector2, off, vel, yaw, spin, scl, rad, y, squish, sq_dir}
+var _float_mm := {}         # mesh -> MultiMeshInstance3D
+var floater_moved := 0.0    # for tests: largest push-off so far (m)
 var pushed := 0.0           # for tests: total push given out
 
 
@@ -63,6 +67,76 @@ func setup(p: HaldenPond) -> void:
 	_write(0.0)
 
 
+func add_floater(mesh: Mesh, mat: Material, at: Vector3, yaw0: float, scl: float, rad: float) -> void:
+	var mi: MultiMeshInstance3D = _float_mm.get(mesh)
+	if mi == null:
+		mi = MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mi.multimesh = mm
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_float_mm[mesh] = mi
+	var n := 0
+	for f in floaters:
+		if f["mi"] == mi:
+			n += 1
+	floaters.append({"mi": mi, "idx": n, "home": Vector2(at.x, at.z), "off": Vector2.ZERO, "vel": Vector2.ZERO, "yaw": yaw0,
+			"spin": 0.0, "scl": scl, "rad": rad, "y": at.y, "squish": 0.0, "sq_dir": 0.0})
+	mi.multimesh.instance_count = n + 1
+	for f in floaters:
+		if f["mi"] == mi:
+			_place_floater(f)
+
+
+func _place_floater(f: Dictionary) -> void:
+	var p: Vector2 = f["home"] + f["off"]
+	var s: float = f["scl"]
+	var q: float = f["squish"]
+	var d := Basis(Vector3.UP, f["sq_dir"])
+	var squash := d * Basis.from_scale(Vector3(1.0 + 0.35 * q, 1.0, 1.0 - 0.45 * q)) * d.inverse()
+	var b := squash * Basis(Vector3.UP, f["yaw"]).scaled(Vector3(s, s, s))
+	f["mi"].multimesh.set_instance_transform(f["idx"], Transform3D(b, Vector3(p.x, f["y"] - 0.035 * q, p.y)))
+
+
+func _floaters_step(delta: float, push: Array, wind: Vector2) -> void:
+	for f in floaters:
+		var p: Vector2 = f["home"] + f["off"]
+		var v: Vector2 = f["vel"]
+		var r: float = f["rad"] * 0.8
+		for pv in push:
+			var mp: Vector2 = pv[0]
+			var mv: Vector2 = pv[1]
+			var off := p - mp
+			var dist := off.length()
+			var reach := r + 0.5
+			if dist < reach:
+				var away := off / maxf(dist, 0.01)
+				var k := 1.0 - dist / reach
+				v += (away * (0.3 + 1.3 * mv.length()) * k + mv * 0.45 * k) * delta * 1.4
+				f["spin"] += away.cross(mv) * k * delta * 1.6
+				var sq := minf(1.0, k * (0.6 + 0.8 * mv.length()))
+				if sq > f["squish"]:
+					f["squish"] = move_toward(f["squish"], sq, delta * 4.0)
+					f["sq_dir"] = atan2(-away.y, away.x)
+		v += -f["off"] * 0.25 * delta            # rooted: eases back home
+		v += wind * 0.002 * delta
+		v *= exp(-1.1 * delta)
+		var o: Vector2 = f["off"] + v * delta
+		if o.length() > 1.2:
+			o = o.normalized() * 1.2
+			v *= 0.3
+		f["off"] = o
+		f["vel"] = v
+		f["spin"] *= exp(-1.5 * delta)
+		f["yaw"] += f["spin"] * delta
+		f["squish"] = move_toward(f["squish"], 0.0, delta * 0.9)
+		floater_moved = maxf(floater_moved, o.length())
+		_place_floater(f)
+
+
 ## where a bit starts: anywhere on the water, more of them under the reeds (far bank, west end) and in calm water
 func _spot(rng: RandomNumberGenerator, kind: int) -> Vector2:
 	for t in 200:
@@ -104,6 +178,7 @@ func _physics_process(delta: float) -> void:
 		if v.length() > 20.0:
 			v = Vector2.ZERO                    # a jump (go_to), not a swim
 		push.append([p, v])
+	_floaters_step(delta, push, wind)
 	var drag := exp(-1.4 * delta)
 	for i in pos.size():
 		var b := pos[i]

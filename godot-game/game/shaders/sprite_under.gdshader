@@ -30,8 +30,8 @@ void fragment() {
 	}
 	float d = sink - h;                                   // metres under the surface
 	vec3 tint = mix(shallow, deep, smoothstep(0.25, 1.1, d));
-	vec3 base = mix(c.rgb, tint, 0.3 + 0.25 * smoothstep(0.0, 1.2, d));
-	float a = mix(0.72, 0.38, smoothstep(0.0, 1.2, d));
+	vec3 base = mix(c.rgb, tint, 0.3 + 0.5 * smoothstep(0.0, 0.9, d));
+	float a = 0.7 * (1.0 - smoothstep(0.05, 0.95, d));   // the deeper under the surface, the less of him shows (gone by ~1 m)
 	// the waterline across him: a thin pale line just under the surface
 	float wl = 1.0 - smoothstep(0.012, 0.03, d);
 	base = mix(base, vec3(0.86, 0.9, 0.84), wl * 0.75);
