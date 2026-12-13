@@ -1,0 +1,100 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brask upper deck: rooms and doors</title><style>
+:root{--paper:#efe8da;--ink:#2b2520;--deep:#474c50;--frame:#6c7375;--cream:#c6c0ae;--olive:#727253;--orange:#b8582a;--muted:#6d655b}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.st{font-family:'DIN Condensed','Arial Narrow','Roboto Condensed',Impact,sans-serif;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+header{background:var(--deep);color:var(--paper);padding:16px 16px 12px}
+header h1{margin:0;font-size:21px;line-height:1.1}header p{margin:3px 0 0;color:#cfc8b8;font-size:13px}
+main{max-width:1200px;margin:0 auto;padding:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+button{font:inherit;border:0;border-radius:6px;padding:8px 12px;background:#ddd5c4;color:var(--ink);cursor:pointer}
+.tabs button.on{background:var(--deep);color:var(--paper)}
+.view{background:#c9c7cc;border-radius:10px;overflow:auto;position:relative;max-height:78vh;-webkit-overflow-scrolling:touch}
+.stage{position:relative;transform-origin:0 0}
+.stage img{position:absolute;display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.hot{position:absolute;border:0;background:transparent;padding:0;cursor:pointer}
+.hot i{position:absolute;left:50%;top:50%;width:calc(22px / var(--z,1));height:calc(22px / var(--z,1));margin:calc(-11px / var(--z,1));transform:rotate(45deg);border:calc(2px / var(--z,1)) solid #fff3df;background:rgba(184,88,42,.85);border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.hot.open i{background:rgba(93,154,100,.9)}
+.nomark .hot i{display:none}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.bar button.main{background:var(--orange);color:#fff}.bar .sp{flex:1}
+.note{font-size:14px;color:var(--muted);margin:4px 2px 10px;max-width:780px}
+.dec{background:#e4dccb;border-radius:8px;padding:10px 14px;font-size:14px;margin:14px 0}
+.dec b{color:var(--deep)}.dec li{margin:3px 0}
+.rp{fill:rgba(184,88,42,0);stroke:rgba(255,243,223,0);stroke-width:4;cursor:pointer}.rp:hover,.rp:active{fill:rgba(184,88,42,.18);stroke:rgba(255,243,223,.9)}
+.rl{font:700 26px 'Arial Narrow',sans-serif;letter-spacing:.12em;text-transform:uppercase;fill:#fff3df;paint-order:stroke;stroke:#2b2520;stroke-width:5px;text-anchor:middle;pointer-events:none}
+.nomark .rl{display:none}
+.legend{font-size:12px;color:var(--muted)}
+</style></head><body>
+<header><div class="st" style="font-size:12px;color:#cfc8b8">Brask Heavy Works · M-58</div><h1 class="st">Upper deck, room by room</h1>
+<p>Every room built from the maker kit and the props library. Tap a diamond to open or close that door.</p></header>
+<main>
+<div class="tabs" id="tabs"></div>
+<div class="bar"><button class="main" id="all">Open all doors</button><button id="marks">Hide markers</button><span class="sp"></span>
+<button id="zo">−</button><button id="zi">+</button></div>
+<div class="view" id="view"><div class="stage" id="stage"></div></div>
+<p class="note" id="note"></p>
+<p class="legend">Doors: cabin and pressure doors slide into the wall, escape hatches swing into the room, the survey bay outer door drops out to make a platform. Near walls are cut at knee height so the captain is never hidden.</p>
+<div class="dec" id="dec"></div>
+</main>
+<script>
+const D=__DATA__;
+const tabs=document.getElementById('tabs'),stage=document.getElementById('stage'),view=document.getElementById('view');
+let cur='deck',zoom=1,state={},anim={};
+function key(r,d){return r+':'+d}
+function tab(id,label){const b=document.createElement('button');b.textContent=label;b.onclick=()=>show(id);b.dataset.id=id;tabs.appendChild(b)}
+tab('deck','Whole deck');D.rooms.forEach(r=>tab(r.id,r.title));
+function frameSrc(r,d,k){return 'img/'+r.id+'_'+d.id+'_'+k+'.webp'}
+function setFrame(el,r,d,k){if(d.fr[k]){el.style.display='block';el.src=frameSrc(r,d,k)}else el.style.display='none'}
+function build(list,offs,W,H){
+  stage.innerHTML='';stage.style.width=W+'px';stage.style.height=H+'px';
+  list.forEach((r,i)=>{const [ox,oy]=offs[i];
+    const im=new Image();im.src='img/'+r.id+'.webp';im.style.left=ox+'px';im.style.top=oy+'px';im.width=r.w;im.height=r.h;stage.appendChild(im);
+    r.doors.forEach(d=>{const [x0,y0,x1,y1]=d.crop;const k=key(r.id,d.id);
+      const f=new Image();f.style.left=(ox+x0)+'px';f.style.top=(oy+y0)+'px';f.id='f_'+k;stage.appendChild(f);
+      setFrame(f,r,d,state[k]?4:0)})});
+  // hot spots last (on top)
+  list.forEach((r,i)=>{const [ox,oy]=offs[i];r.doors.forEach(d=>{const [x0,y0,x1,y1]=d.crop;const k=key(r.id,d.id);
+    const b=document.createElement('button');b.className='hot'+(state[k]?' open':'');b.title=d.name;b.id='h_'+k;
+    const cx=(x0+x1)/2,cy=(y0+y1)/2;const s=Math.min(x1-x0,y1-y0)*.55;
+    b.style.left=(ox+cx-s/2)+'px';b.style.top=(oy+cy-s/2)+'px';b.style.width=s+'px';b.style.height=s+'px';
+    b.innerHTML='<i></i>';b.onclick=e=>{e.stopPropagation();toggle(r,d)};stage.appendChild(b)})});
+}
+function toggle(r,d,to){const k=key(r.id,d.id);const target=to===undefined?!state[k]:to;if(!!state[k]===target)return;state[k]=target;
+  const f=document.getElementById('f_'+k),h=document.getElementById('h_'+k);if(h)h.classList.toggle('open',target);
+  const seq=target?[1,2,3,4]:[3,2,1,0];clearInterval(anim[k]);let i=0;
+  anim[k]=setInterval(()=>{if(i>=seq.length){clearInterval(anim[k]);return}if(f)setFrame(f,r,d,seq[i]);i++},110)}
+function fit(W){zoom=Math.min(1,(view.clientWidth-4)/W);apply()}
+function apply(){stage.style.transform='scale('+zoom+')';stage.style.setProperty('--z',zoom);
+  stage.style.marginRight=(-(1-zoom)*parseFloat(stage.style.width))+'px';stage.style.marginBottom=(-(1-zoom)*parseFloat(stage.style.height))+'px'}
+function show(id){cur=id;[...tabs.children].forEach(b=>b.classList.toggle('on',b.dataset.id===id));
+  const note=document.getElementById('note');
+  if(id==='deck'&&D.deck){const dk=D.deck;stage.innerHTML='';stage.style.width=dk.w+'px';stage.style.height=dk.h+'px';
+    const im=new Image();im.src='img/deckU.webp';im.width=dk.w;im.height=dk.h;im.style.left='0';im.style.top='0';stage.appendChild(im);
+    const ns='http://www.w3.org/2000/svg';const sv=document.createElementNS(ns,'svg');sv.setAttribute('width',dk.w);sv.setAttribute('height',dk.h);
+    sv.style.position='absolute';sv.style.left=0;sv.style.top=0;
+    dk.rooms.forEach(r=>{const pg=document.createElementNS(ns,'polygon');pg.setAttribute('points',r.poly.map(p=>p.join(',')).join(' '));
+      pg.setAttribute('class','rp');pg.onclick=()=>show(r.id);sv.appendChild(pg);
+      const t=document.createElementNS(ns,'text');t.setAttribute('x',r.label[0]);t.setAttribute('y',r.label[1]);t.textContent=r.title;t.setAttribute('class','rl');sv.appendChild(t)});
+    stage.appendChild(sv);fit(dk.w);note.textContent='The whole upper deck in one cutaway, all walls at knee height. Tap a room to walk into it and work its doors.';return}
+  if(id==='deck'){const list=[...D.rooms].sort((a,b)=>b.depth-a.depth);
+    let mx=1e9,my=1e9,Mx=-1e9,My=-1e9;list.forEach(r=>{const ox=-r.o[0],oy=-r.o[1];mx=Math.min(mx,ox);my=Math.min(my,oy);Mx=Math.max(Mx,ox+r.w);My=Math.max(My,oy+r.h)});
+    build(list,list.map(r=>[-r.o[0]-mx,-r.o[1]-my]),Mx-mx,My-my);fit(Mx-mx);
+    note.textContent='The whole upper deck from the rooms below, at one scale and one camera. Tap a room name above to walk into it.'}
+  else{const r=D.rooms.find(q=>q.id===id);build([r],[[0,0]],r.w,r.h);fit(r.w);note.textContent=r.note}}
+document.getElementById('zi').onclick=()=>{zoom=Math.min(2,zoom*1.35);apply()};
+document.getElementById('zo').onclick=()=>{zoom=Math.max(.1,zoom/1.35);apply()};
+document.getElementById('all').onclick=function(){const open=this.textContent.startsWith('Open');
+  const list=cur==='deck'?D.rooms:D.rooms.filter(r=>r.id===cur);list.forEach(r=>r.doors.forEach(d=>toggle(r,d,open)));
+  this.textContent=open?'Close all doors':'Open all doors'};
+document.getElementById('marks').onclick=function(){view.classList.toggle('nomark');this.textContent=view.classList.contains('nomark')?'Show markers':'Hide markers'};
+document.getElementById('dec').innerHTML=`<b class="st">What the team decided</b><ul>
+<li><b>Gale:</b> every room is built in 3D from kit 1 + 2 wall modules and the props library, stretched to the approved v3 room sizes (frames within a few cm), then rendered with the one fixed camera, so rooms line up into the whole deck.</li>
+<li><b>Tim:</b> anything wall-hung moved to the far walls you can see (crew board, med stores, captain's desk and chart screen, survey station). Near walls stay knee-high.</li>
+<li><b>Lili:</b> doors sit exactly where the layout puts them; every room keeps two ways out (escape hatches between galley, med, crew and captain).</li>
+<li><b>Sam:</b> doors are real moving parts in the kit (kit 3): cabin and pressure doors slide into a wall pocket, hatches swing, the survey bay door drops out as a platform. Each door is five frames, so the game can play them too.</li>
+<li><b>Wren:</b> panels from the maintenance list are on the walls at their places, emergency lockers and fire points at every muster spot.</li>
+<li><b>Pip:</b> checked scale (2.2 m doors, 2.4 m clear), nothing floating or clipping in the composed rooms, draw order of the deck.</li>
+<li><b>Sid:</b> the flight deck stays as you approved it this round; it gets rebuilt with the hull's nose glass in round C. The big side window is in the kit but not on the Brask, because its hull shape is locked.</li></ul>`;
+show('deck');addEventListener('resize',()=>show(cur));
+</script></body></html>
