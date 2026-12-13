@@ -1,13 +1,13 @@
 extends Node3D
 class_name Foliage
 ## The biome kit in the world: every plant, rock and cliff piece is an instance of a kit mesh (MultiMesh per
-## 64 m chunk, so only what is on screen is drawn). Plants move in the kit shader: wind sway comes from the
+## 32 m chunk, so only what is on screen is drawn). Plants move in the kit shader: wind sway comes from the
 ## weather globals, a bush parts around anyone inside it (movers), and keeps rustling for a moment after.
 ## Also the record the cover rules read: where every bush is, how tall and how dense.
 
 const KIT := preload("res://shaders/kit.gdshader")
 const KIT_PLANT := preload("res://shaders/kit_plant.gdshader")
-const CHUNK := 64.0
+const CHUNK := 32.0            # was 64 m: smaller chunks = far fewer off-screen leaves drawn (2026-12-13 lag check)
 const CELL := 4.0
 ## kind -> [sway, flutter, part, casts a shadow, lift]
 const KINDS := {
@@ -30,7 +30,9 @@ var _prev := {}
 
 
 func _init() -> void:
-	lib = load("res://places/halden/kit/halden_kit.res")
+	# lighter plant meshes (tools/lighten_kit.gd, about a third of the triangles); kit=full on the link = originals
+	var lite := "res://places/halden/kit/halden_kit_lite.res"
+	lib = load(lite if ResourceLoader.exists(lite) and not OS.get_cmdline_user_args().has("kit=full") else "res://places/halden/kit/halden_kit.res")
 	meta = JSON.parse_string(FileAccess.get_file_as_string("res://places/halden/kit/halden_kit.json"))
 	var by_name := {}
 	for id in lib.get_item_list():
