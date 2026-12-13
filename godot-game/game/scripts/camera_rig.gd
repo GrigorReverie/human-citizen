@@ -63,3 +63,10 @@ func _process(delta: float) -> void:
 	var back := Vector3(0, sin(pitch), cos(pitch)).rotated(Vector3.UP, yaw)
 	camera.global_position = _focus + back * 400.0
 	camera.look_at(_focus, Vector3.UP)
+	# a dizzy captain makes the view drift a little (CaptainSprite.cam_sway); nothing otherwise
+	var sp: Variant = target.get("sprite") if target else null
+	if sp is Object and sp.has_method("cam_sway"):
+		var sw: Vector4 = sp.cam_sway(delta)
+		if sw != Vector4.ZERO:
+			camera.global_position += Vector3(sw.x, 0.0, sw.z)
+			camera.rotate_object_local(Vector3.FORWARD, sw.w)
