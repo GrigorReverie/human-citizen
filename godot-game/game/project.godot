@@ -36,6 +36,30 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+hf_mask={
+"type": "sampler2D",
+"value": ""
+}
+hf_mask_on={
+"type": "vec4",
+"value": Vector4(0, 0.3, 0, 0)
+}
+hf_ground={
+"type": "sampler2D",
+"value": ""
+}
+hf_ground_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
+lod_px={
+"type": "vec4",
+"value": Vector4(20, 40, 3, 0)
+}
+lod_near={
+"type": "vec4",
+"value": Vector4(0, 0, -1, -1)
+}
 fx_style={
 "type": "float",
 "value": 2.0

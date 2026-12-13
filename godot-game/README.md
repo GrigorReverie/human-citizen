@@ -313,3 +313,34 @@ Tests: `tests/captain_test.gd`. Source: `/mnt/project-files/human-citizen/captai
 - Blast marks (`fx._sweep`): streaks of random length laid out from each jet's ground spot, quick at first then slower, capped per 3 m cell so it never becomes one patch; a tipped jet lays them downstream. They weather (rain faster). Snow melts into a bowl (`fx._melt`).
 - Plumes and ground glow follow `fx_style` (0 old soft, 1 brush, 2 flat tones + thin warm line, default): flame tongues that boil on twos; ground pool is a lumpy three-tone patch with a broken rim (no bright ring).
 - Link option `speed=` for stills (moving along the nose with the matching pod tilt).
+
+## Smart performance, round 1 (2026-12-13)
+
+Grigor: zooming should change the detail without the scenery losing its impact. The Game team proposed 16 mechanics
+(https://claude.ai/artifact/3Psj9hXbbw94XKq6x6gp5z); round 1 builds the first four in Halden.
+
+- **Pixel rule** (`world/foliage.gd`): every plant group checks how many render pixels tall it is
+  (`pixels_per_metre()` = 3D render height / camera size). At 40 px or more it draws as its full mesh; below that it
+  draws as a painted card; below 1.5 px it melts into the ground colour. Ground clutter melts when its patch is under
+  3 px. Bushes, grass and yucca within 10 m of the captain always stay full (hiding and shaking unchanged), and
+  landmarks (`full = true` on `Foliage.add`) never swap. Plant turns snap to 8 baked turns so mesh and card match.
+- **Painted plant cards**: `tools/bake_cards.gd` (needs a GPU: `xvfb-run -a godot --rendering-driver opengl3 --path . -s res://tools/bake_cards.gd`)
+  renders the 41 lite kit plants at the game camera (35 deg down, 45 deg corner) at 8 turns into
+  `places/halden/kit/cards/` (paint.png: paint + coverage, form.png: normal + leafiness + height, cards.json).
+  `shaders/kit_card.gdshader` draws them, one MultiMesh per 96 m block, and lights each texel with the same
+  `kit_light()` as the meshes (`shaders/kit_shade.gdshaderinc`), so sun, shadows and rain still work.
+  Ground melt: `foliage._build_cover()` bakes a 1.25 m colour map from the scatter into the terrain shader.
+- **Still shadows** (`scripts/height_field.gd`, `shaders/shadow_mask.gdshader`, `light_common`): once the height buffer
+  and the sun hold still, one pass marches every ground cell once; any surface that is the top of its cell reads that
+  instead of marching per pixel. While the ship or sun moves it stays live. Movers stay analytic capsules.
+- **Shadows follow the zoom** (`halden_main._hf_follow`): the height buffer grows from 144 m to 512 m with the zoom, so
+  shadows cover the whole view (before, they stopped 56 m from the pad).
+- **Speed tab** in TEST: fps, draw calls, triangles against the budget, what the pixel rule did, shadow state, and
+  before/after switches; optional corner readout. Link options `lod=0`, `lodpx=NN`, `still=0`.
+- **Budget + speed test**: `places/halden/budget.json`; `tests/perf_probe.gd`
+  (`xvfb-run -a godot --rendering-driver opengl3 --resolution 1170x540 --path . -s res://tests/perf_probe.gd -- zooms=9,26,72,120,170`)
+  prints ms / draws / triangles per zoom and PASS or FAIL.
+
+Cloud software renderer, 1170x540, frame ms before -> after: 9 m 138 -> 77, 26 m 153 -> 100, 72 m 309 -> 205,
+120 m 425 -> 191, 170 m 537 -> 204. Triangles at 170 m 1.73 M -> 0.42 M. The remaining draw calls at wide zoom are
+mostly the Brask's ~400 separate parts: merging its still parts is the next draw-call win.

@@ -266,10 +266,11 @@ func _pond_patch(cpv: PackedVector3Array, pi0: int, pj0: int, pn: int, coarse_ma
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var m: ShaderMaterial = coarse_mat.duplicate()
-	m.set_shader_parameter("pond_map", pond.map_tex)
-	m.set_shader_parameter("pond_rect", pond.map_rect())
-	_ground_mesh("PondGround", mesh, m)
+	# one terrain material for both meshes (the foliage sets its cover map on it); the bank code only runs in the pond
+	# rectangle, where the coarse cells are gone
+	coarse_mat.set_shader_parameter("pond_map", pond.map_tex)
+	coarse_mat.set_shader_parameter("pond_rect", pond.map_rect())
+	_ground_mesh("PondGround", mesh, coarse_mat)
 
 
 func _pond_w(x: float, z: float) -> float:
@@ -298,6 +299,8 @@ func _coarse_h(cpv: PackedVector3Array, x: float, z: float) -> float:
 func build_props() -> void:
 	foliage = Foliage.new()
 	foliage.name = "Foliage"
+	foliage.cover_rect = Rect2(-SIZE * 0.5, -SIZE * 0.5, SIZE, SIZE)
+	foliage.cover_material = get_node("Terrain").material_override
 	add_child(foliage)
 	_pad_furniture()
 	_outpost()
@@ -404,10 +407,10 @@ func _landmarks() -> void:
 	for c in [Vector2(-30, 63), Vector2(-15, 68), Vector2(-45, 70), Vector2(4, 64), Vector2(-28, 80), Vector2(-60, 62)]:
 		_thicket(c.x, c.y)
 	var o := RIGHT * -120.0 + UP * 62.0
-	foliage.add(foliage.variants("rock:outcrop")[0], Vector3(o.x, height_at(o.x, o.y) - 0.6, o.y), deg_to_rad(-45.0), 1.0, "rock", 0.0, true)
+	foliage.add(foliage.variants("rock:outcrop")[0], Vector3(o.x, height_at(o.x, o.y) - 0.6, o.y), deg_to_rad(-45.0), 1.0, "rock", 0.0, true, true)
 	_solid_cyl(Vector3(o.x, 0, o.y), 9.5, 12.0)
 	var t := Vector2(-52.0, wash_z(-52.0) - 9.0)
-	foliage.add(foliage.variants("plant:tree:live")[0], Vector3(t.x, height_at(t.x, t.y) - 0.1, t.y), 0.6, 1.15, "tree")
+	foliage.add(foliage.variants("plant:tree:live")[0], Vector3(t.x, height_at(t.x, t.y) - 0.1, t.y), 0.6, 1.15, "tree", 0.0, false, true)
 	_solid_cyl(Vector3(t.x, 0, t.y), 0.35, 3.0)
 
 

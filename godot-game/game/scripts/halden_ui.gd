@@ -1,9 +1,13 @@
 extends "res://scripts/ui.gd"
 ## The test panel for the Halden demo: main.gd's tabs plus WEATHER and COVER.
 
-const H_TABS := ["WEATHER", "COVER", "LIGHT", "DAMAGE", "EFFECTS", "PANELS", "PAINT", "ENGINES", "AIR"]
+const H_TABS := ["WEATHER", "COVER", "SPEED", "LIGHT", "DAMAGE", "EFFECTS", "PANELS", "PAINT", "ENGINES", "AIR"]
 var _wx_label: Label
 var _cv_label: Label
+var _sp_label: Label
+var _fps_layer: CanvasLayer
+var _fps_label: Label
+var _fps_t := 0.0
 
 
 func _ready() -> void:
@@ -29,7 +33,11 @@ func _build_tabs() -> void:
 func _rebuild() -> void:
 	_wx_label = null
 	_cv_label = null
-	if tab == "WEATHER":
+	_sp_label = null
+	if tab == "SPEED":
+		_clear()
+		_tab_speed()
+	elif tab == "WEATHER":
 		_clear()
 		_tab_weather()
 	elif tab == "COVER":
@@ -41,6 +49,13 @@ func _rebuild() -> void:
 
 func _process(_delta: float) -> void:
 	super._process(_delta)
+	_fps_t -= _delta
+	if _fps_t <= 0.0:
+		_fps_t = 0.5
+		if open and tab == "SPEED" and is_instance_valid(_sp_label):
+			_sp_label.text = speed_text()
+		if _fps_label:
+			_fps_label.text = "%d fps · %d draws · %dk tris" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0]
 	if open and tab == "WEATHER" and is_instance_valid(_wx_label):
 		_wx_label.text = main.weather.readout()
 	if open and tab == "COVER" and is_instance_valid(_cv_label):
@@ -129,3 +144,67 @@ func _tab_cover() -> void:
 	_cv_label = _label("", 13)
 	_body.add_child(_cv_label)
 	_body.add_child(_label("A bush hides the part of you it is tall enough to cover, so kneel or crawl. Being inside it or keeping it between you and a watcher both count. Moving makes the bush rustle and gives you away, unless the wind is already shaking everything. Two people can notice you here: the surveyor out by the wash and the pad hand by the road gate. They stop, turn and walk over; nothing is drawn over the world.", 12))
+
+
+## SPEED (performance round 1): what the frame costs right now, the place's budget, and the switches to compare
+func speed_text() -> String:
+	var f: Foliage = main.foliage
+	var lc: Dictionary = f.lod_counts()
+	var dc := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	var tr := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+	var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://places/halden/budget.json"))
+	var hf: HeightField = main.hf
+	var sh := "baked (still)" if hf._mask_wait == 0 and hf.still_shadows else "live (something moving)"
+	return "\n".join([
+		"%d fps  ·  %.1f ms a frame" % [Engine.get_frames_per_second(), 1000.0 / maxf(Engine.get_frames_per_second(), 1.0)],
+		"Draw calls %d  (budget %d)  ·  triangles %dk  (budget %dk)" % [dc, b["draws"], tr / 1000.0, b["tris"] / 1000.0],
+		"Zoom %.0f m  ·  %.1f px per metre  ·  plant groups as full meshes: %d plants, swapped: %d" % [main.rig.camera.size, lc["ppm"], lc["full"], lc["swapped"]],
+		"Shadows: %s  ·  area %.0f m  ·  baked %d times" % [sh, hf.extent, hf.mask_bakes],
+	])
+
+
+func _tab_speed() -> void:
+	var f: Foliage = main.foliage
+	var hf: HeightField = main.hf
+	_head("Right now")
+	_sp_label = _label(speed_text(), 12)
+	_body.add_child(_sp_label)
+	_head("Plants far away")
+	_row([_toggle("ALL FULL (BEFORE)", not f.lod_on, func(): f.lod_on = false),
+		_toggle("SMART: CARDS WHEN SMALL", f.lod_on, func(): f.lod_on = true)])
+	_head("Swap to a card below")
+	var r := []
+	for px in [24.0, 40.0, 64.0]:
+		r.append(_toggle("%d PX" % px, is_equal_approx(f.lod_card_px, px), func(): f.lod_card_px = px))
+	_row(r)
+	_head("Shadows when nothing moves")
+	_row([_toggle("LIVE EVERY FRAME (BEFORE)", not hf.still_shadows, func(): hf.still_shadows = false),
+		_toggle("BAKED ONCE (SMART)", hf.still_shadows, func():
+			hf.still_shadows = true
+			hf.sun_changed())])
+	_head("Readout in the corner")
+	_row([_toggle("OFF", _fps_layer == null, func(): show_fps(false)), _toggle("FPS · DRAWS · TRIANGLES", _fps_layer != null, func(): show_fps(true))])
+	_body.add_child(_label("Plants smaller than the card size on screen are drawn as one painted card each (painted from the same plant at this exact camera angle, lit by the same sun), and below 1.5 px they melt into the ground colour. Bushes within 10 m of the captain and the landmarks always stay full. When nothing big moves, shadows are worked out once and reused; while the ship or the sun moves they are live.", 12))
+
+
+func _toggle(text: String, on: bool, fn: Callable) -> Button:
+	var b := _button(text, false, on)
+	b.pressed.connect(func():
+		fn.call()
+		_rebuild())
+	return b
+
+
+func show_fps(on: bool) -> void:
+	if on and _fps_layer == null:
+		_fps_layer = CanvasLayer.new()
+		_fps_layer.layer = 50
+		_fps_label = _label("", 12)
+		_fps_label.position = Vector2(8, 4)
+		_fps_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_fps_layer.add_child(_fps_label)
+		main.add_child(_fps_layer)
+	elif not on and _fps_layer:
+		_fps_layer.queue_free()
+		_fps_layer = null
+		_fps_label = null

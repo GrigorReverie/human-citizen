@@ -1,0 +1,7 @@
+{
+	"_about": "Speed budget for Halden Flats (performance round 1, 2026-12-13). tests/perf_probe.gd fails a zoom that goes over. Triangles and draw calls are the same on every machine; ms is the cloud software renderer at 1170x540 and only a guide.",
+	"tris": 450000,
+	"draws": 800,
+	"ms_cloud": 260,
+	"_note": "Draw calls at wide zoom are now mostly the Brask (about 400 separate parts) and pad furniture (about 140); plants are under 100. Merging the ship parts that are not moving is the next draw-call win."
+}

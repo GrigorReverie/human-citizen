@@ -79,6 +79,7 @@ func _process(_d: float) -> bool:
 		var start := world_of(Vector2(1.2, -pond.B - 2.6))         # the beach on the far bank
 		cap.place_world(Vector3(start.x, main.place.height_at(start.x, start.y) + 0.1, start.y))
 		if zoom > 0.0:
+			main._zoom_for["foot"] = zoom
 			main.rig._goal = zoom
 		main.rig.snap()
 		_static_checks()
