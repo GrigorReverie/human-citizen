@@ -167,6 +167,20 @@ func run() -> void:
 	await frames(3)
 	check("dust drifts with the weather's wind", fx.wind.length() > 5.0 and fx.wind.normalized().dot(wx.wind_dir) > 0.99, "fx wind %s weather %.1f %s" % [fx.wind, wx.wind_now, wx.kind])
 	wx.snap("clear")
+	# --- flinching (Grigor 2026-12-13: too much): a minute of thunderstorm standing still
+	wx.snap("storm")
+	var cs: CaptainSprite = cap.sprite
+	var flinches := 0
+	var was_f := false
+	var strikes0: int = wx.bolt_seq
+	for i in 3600:
+		await process_frame
+		var now_f := cs._once == "flinch"
+		if now_f and not was_f:
+			flinches += 1
+		was_f = now_f
+	check("a minute of thunder: few flinches", flinches <= 2 and wx.bolt_seq - strikes0 >= 5, "%d flinches for %d strikes" % [flinches, wx.bolt_seq - strikes0])
+	wx.snap("clear")
 	# --- painted effects (Grigor 2026-12-13: no soft blobs)
 	main.set_preset({"roof": 3, "pod_1": 3})
 	await frames(5)

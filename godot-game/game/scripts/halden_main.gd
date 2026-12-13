@@ -214,6 +214,7 @@ func _process(delta: float) -> void:
 		fx.set_weather({"rain": weather.cur["rain"], "snow": 0.0, "wind": weather.wind_dir * weather.wind_now, "temp": 24.0})
 	if weather:
 		air_wind = Vector3(weather.wind_dir.x, 0.0, weather.wind_dir.y) * weather.wind_now
+		_flinch_cool -= delta
 		_captain_weather()
 	var w := nearest_watcher()
 	var spd := Vector2(captain.velocity.x, captain.velocity.z).length()
@@ -227,6 +228,8 @@ func _process(delta: float) -> void:
 ## the weather on the captain picks his walk and idle (dust storm: forearm over the face, rain: hunched,
 ## gale into his face: leaning in), and a lightning flash makes him duck
 var _flash_was := 0.0
+var _bolt_seen := 0
+var _flinch_cool := 0.0
 func _captain_weather() -> void:
 	var cs: CaptainSprite = captain.sprite
 	if cs == null:
@@ -241,8 +244,15 @@ func _captain_weather() -> void:
 			wx = &"rain"
 		elif weather.wind_now > 10.0 and (into > 0.2 or spd < 0.15):
 			wx = &"wind"
-		if weather.flash > 0.6 and _flash_was <= 0.6:
-			cs.flinch()
+		# (Grigor 2026-12-13: flinching was too much) once per strike at most, only for close strikes, not every
+		# time, never more than once in 30 s, and only when he is standing or strolling (a walk cancels it anyway)
+		if weather.bolt_seq != _bolt_seen:
+			_bolt_seen = weather.bolt_seq
+			var d := Vector2(weather.bolt_at.x - captain.global_position.x, weather.bolt_at.z - captain.global_position.z).length()
+			var chance := clampf(1.0 - (d - 30.0) / 50.0, 0.0, 1.0) * 0.45
+			if _flinch_cool <= 0.0 and spd < 0.6 and randf() < chance:
+				cs.flinch()
+				_flinch_cool = 30.0
 	_flash_was = weather.flash
 	cs.weather = wx
 

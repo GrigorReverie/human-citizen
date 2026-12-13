@@ -275,6 +275,8 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 
 ## dizzy: now and then a lurch and catch step while walking, or a hand to the forehead while standing (not every loop)
 func _dizzy(delta: float, speed: float, stance: int) -> void:
+	if _once == "flinch" and speed > 0.6:
+		_once = ""                                      # (Grigor 2026-12-13) moving on cancels a flinch: it never fights a walk
 	if _once == "dizzy_touch" and speed > 0.3:
 		_once = ""                                      # walking off cancels the hand to the head
 	if health != &"dizzy" or stance != 0 or _down:
@@ -320,7 +322,7 @@ func advance(delta: float, speed := 0.0) -> void:
 	if STRIDE.has(mv) and speed > 0.0 and _once == "":
 		_t += delta * speed / float(STRIDE[mv]) * n          # feet match the ground: one loop per stride
 	else:
-		_t += delta * float(sh["fps"])
+		_t += delta * float(sh["fps"]) * (1.5 if _once == "flinch" else 1.0)    # a quick duck, less intrusive
 	if _once != "" and _t >= n:
 		var was := _once
 		_once = ""
