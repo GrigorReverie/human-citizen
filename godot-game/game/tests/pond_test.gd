@@ -35,6 +35,7 @@ var prints_before := 0
 var wade_moves := {}
 var shot_i := 0
 var zoom := 0.0
+var tread_moves := {}
 
 
 func _initialize() -> void:
@@ -95,12 +96,20 @@ func _process(_d: float) -> bool:
 	if phase == 1 or phase == 2:
 		var dist := steer(target)
 		if phase == 1 and dist < 0.6:
-			phase = 2
-			target = world_of(Vector2(0.0, pond.B + 2.5))           # ... and out over the near bank
+			phase = 4                                               # tread water in the middle for a moment
+			touch.stick = Vector2.ZERO
+			t_phase = f
 		elif phase == 2 and dist < 0.6:
 			phase = 3
 			touch.stick = Vector2.ZERO
 			t_phase = f
+	if phase == 4:
+		touch.stick = Vector2.ZERO
+		if cap.swimming and cap.moving_speed < 0.1:
+			tread_moves[cap.sprite.move] = true
+		if f > t_phase + 150:
+			phase = 2
+			target = world_of(Vector2(0.0, pond.B + 2.5))           # ... and out over the near bank
 	# measurements
 	if depth > 0.85 and depth < 1.1 and not cap.swimming and spd > 0.05:
 		max_wade_speed_deep = maxf(max_wade_speed_deep, spd)
@@ -119,7 +128,7 @@ func _process(_d: float) -> bool:
 			sink_ok = false
 	if not cap.swimming and p.y < bed - 0.15:
 		bed_ok = false
-	if shots != "" and f % 60 == 0 and shot_i < 12 and phase < 3:
+	if shots != "" and f % 45 == 0 and shot_i < 30 and phase != 3:
 		var img = root.get_viewport().get_texture().get_image()
 		img.save_png("%s_%02d.png" % [shots, shot_i])
 		shot_i += 1
@@ -225,7 +234,8 @@ func _end_checks() -> void:
 	ok(swam_frames > 60, "swam across the deep middle (%d frames)" % swam_frames)
 	ok(max_wade_speed_deep > 0.0 and max_wade_speed_deep < 0.6, "waist-deep wading is slow (%.2f m/s)" % max_wade_speed_deep)
 	ok(wade_moves.has("wade"), "wade move plays in water over the knee (%s)" % str(wade_moves.keys()))
-	ok(swim_moves.has("swim") or swim_moves.has("wade") or swim_moves.has("tread") or swim_moves.has("idle"), "swim move (or its stand-in) plays (%s)" % str(swim_moves.keys()))
+	ok(swim_moves.has("swim"), "swim move plays (%s)" % str(swim_moves.keys()))
+	ok(tread_moves.has("tread"), "treads water when still (%s)" % str(tread_moves.keys()))
 	ok(bed_ok, "never through the bed")
 	ok(float_ok, "swimming floats low (head and shoulders out)")
 	ok(sink_ok, "the water hides what is under it (sprite sink = water over his feet)")

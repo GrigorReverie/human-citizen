@@ -13,7 +13,9 @@ const STANCE_SPEED := [1.0, 0.45, 0.25]
 ## water (pond round 1): he swims where the bed is deeper than his chest, stands again a little shallower
 const SWIM_IN := 1.3
 const SWIM_OUT := 1.15
-const FLOAT := 1.3              # swimming: feet hang this far under the surface
+const FLOAT := 1.33             # swimming: the sprite's foot origin hangs this far under the surface (swim waterline 1.25 + a
+                                # little, so the flat of his back and shirt stay under)
+const FLOAT_TREAD := 1.5        # treading water: he floats more upright (tread waterline 1.45, measured on the renders)
 const SWIM_TOP := 0.6
 const STROKE := 0.9             # metres per stroke (a ring on the water each stroke)
 
@@ -219,7 +221,8 @@ func _float_vy(flat: Vector3) -> float:
 	var p := global_position
 	var wy: float = fxn.ground_y(p) + fxn.depth_at(p)
 	var ahead := p + (flat.normalized() * 0.45 if flat.length() > 0.01 else Vector3.ZERO)
-	var fy := maxf(maxf(fxn.ground_y(p), fxn.ground_y(ahead) + 0.03), wy - FLOAT)
+	var fl := FLOAT if moving_speed > 0.15 else FLOAT_TREAD
+	var fy := maxf(maxf(fxn.ground_y(p), fxn.ground_y(ahead) + 0.03), wy - fl)
 	return clampf((fy - p.y) * 5.0, -1.2, 1.5)
 
 

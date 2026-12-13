@@ -15,7 +15,6 @@ const A := 9.0                     # half length (m) along the wash
 const B := 6.0                     # half width (m) across it
 const SWIM_IN := 1.3               # start swimming where the bed is this deep (his chest)
 const SWIM_OUT := 1.15             # stand again where it is this shallow
-const FLOAT := 1.3                 # swimming: feet hang this far under the surface
 const MAP_SIZE := 30.0             # depth map: square around the centre (m)
 const MAP_N := 240                 # 12.5 cm texels
 const PATCH := 17.5                # fine ground patch half size (m), a whole number of 2.5 m terrain cells

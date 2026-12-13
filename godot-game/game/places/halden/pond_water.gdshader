@@ -53,16 +53,24 @@ void fragment() {
 	base = mix(base, mix(pal(palette, 0), pal(palette, 1), 0.5), wx_step(0.16, dd));
 	base = mix(base, pal(palette, 1), wx_step(0.38, dd));
 	base = mix(base, pal(palette, 2), wx_step(1.0, dd));
-	// sky sheen: long light strokes lying across the screen, broken, drifting slowly; strongest over deep water
+	// sky sheen: a few short light strokes lying across the screen, tapered at both ends, drifting slowly, only
+	// over deeper water (a painter's touch, not stripes)
 	vec2 sc = vec2(0.7071, 0.7071);                   // screen-right on the ground
 	vec2 sn = vec2(0.7071, -0.7071);                  // screen-up
-	float a1 = dot(p, sc);
+	float a1 = dot(p, sc) + t * 0.06;
 	float b1 = dot(p, sn);
-	float row = floor(b1 / 0.9);
-	float rh = wx_hash(vec2(row, 3.0));
-	float along = a1 * 0.22 + rh * 20.0 + t * (0.05 + 0.04 * rh);
-	float stroke = wx_step(0.62, wx_noise(vec2(along, row * 1.7))) * (1.0 - smoothstep(0.08, 0.2, abs(fract(b1 / 0.9) - 0.5 + (rh - 0.5) * 0.4) * 0.9));
-	base = mix(base, pal(palette, 3), stroke * 0.18 * smoothstep(0.3, 0.9, d) * (1.0 - wx_b.z * 0.6));
+	vec2 sk = vec2(floor(a1 / 3.2), floor(b1 / 0.75));
+	float sh_ = wx_hash(sk + 5.0);
+	float stroke = 0.0;
+	if (sh_ < 0.35) {
+		float len = mix(0.5, 1.5, wx_hash(sk + 1.3));
+		float ca = (sk.x + 0.25 + 0.5 * wx_hash(sk + 2.7)) * 3.2;
+		float cb = (sk.y + 0.3 + 0.4 * wx_hash(sk + 4.4)) * 0.75;
+		float u_ = (a1 - ca) / len;
+		float wdt = 0.035 * (1.0 - u_ * u_);
+		stroke = step(abs(u_), 1.0) * (1.0 - smoothstep(wdt * 0.6, wdt, abs(b1 - cb)));
+	}
+	base = mix(base, pal(palette, 3), stroke * 0.32 * smoothstep(0.5, 1.0, d) * (1.0 - wx_b.z * 0.6));
 	// cat's paws: gusts darken and roughen patches of the surface that run downwind
 	vec2 wd = fx_wx.xy;
 	float ws = clamp((fx_wx.z - 3.0) / 10.0, 0.0, 1.0);
