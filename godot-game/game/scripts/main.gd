@@ -218,7 +218,7 @@ func _apply_options() -> void:
 				var sp := float(_opts["speed"])
 				flight.vel = flight.nose(flight.h) * sp
 				flight.fwd_speed = sp
-				flight.hovering = sp < Flight.V_FLAT
+				flight.hovering = sp < Flight.V_FLAT if not _opts.has("mode") else _opts["mode"] != "flight"
 				ship.tilt_goal = (1.0 - smoothstep(2.0, Flight.V_FLAT, sp)) if flight.hovering else 0.0
 				ship.tilt = ship.tilt_goal
 			if _opts.has("gearpos"):      # stills: gear part-way (it keeps moving toward the gear= order)
@@ -616,6 +616,18 @@ func _process(delta: float) -> void:
 		_set_sun(34.0, _sun_theta + delta * 9.0)
 	flight.want_inside = captain.deep_inside()
 	_update_view(false)
+	# flying from a seat: the view eases out with speed and height (round 18), so there is room to see ahead
+	var fc: FlightCore = null
+	var t2v: Variant = get("t20")
+	if t2v != null and t2v.flying and t2v.phase != "parked":
+		fc = t2v.core
+	elif captain.mode == "seat" and flight.phase == "air" and flight._core_on:
+		fc = flight.core
+	if fc:
+		var fa: float = fc.y - ground_height(fc.pos.x, fc.pos.y)
+		rig.boost = 1.0 + 0.3 * clampf(fc.speed() / 140.0, 0.0, 1.0) + 0.2 * clampf(fa / 300.0, 0.0, 1.0)
+	else:
+		rig.boost = 1.0
 	# people are capsules in the shadow light, not part of the height buffer: the captain + the 7 nearest
 	var caps: Array = people.shadow_capsules(rig._focus)
 	var c0 := Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, (6.30 if captain.sprite and captain.sprite.is_down() else [0.22, 11.24, 6.30][captain.stance]))   # lower when kneeling / crawling
