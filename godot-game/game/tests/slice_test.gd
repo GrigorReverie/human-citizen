@@ -129,6 +129,15 @@ func _initialize() -> void:
 			main.hud._btn_up = false
 			return true
 		return false)
+	step("AUTO above 30 m: gear folds away, pods swing back", 15.0, func(_d):
+		var ship: Brask = main.ship
+		if ship.gear < 0.999 or ship.tilt > 0.001:
+			return false
+		ok(main.flight.auto, "AUTO is on by default")
+		if ship.has_moving():
+			var pv: Node3D = ship.pivots["move_LEG_f1_thigh"]
+			ok(pv.transform.origin.distance_to(Vector3.ZERO) > 0.5 or not pv.transform.basis.is_equal_approx(Basis()), "front leg folded into its bay")
+		return true)
 	step("stick to screen-left: turns first, then moves along the nose", 16.0, func(_d):
 		var fl: Flight = main.flight
 		if not mem.has("f0"):
@@ -197,6 +206,79 @@ func _initialize() -> void:
 		ok(fl.frame == fl.step_of(fl.h), "ship drawn at its real heading again")
 		ok(main.ship.exterior, "hull is back")
 		return true)
+	step("ship controls: gear and engines by hand, held at 4 m with the gear up", 120.0, func(_d):
+		var fl: Flight = main.flight
+		var hud = main.hud
+		var ship: Brask = main.ship
+		if not mem.has("sc"):
+			mem["sc"] = 0
+			mem["warns"] = []
+			fl.warn.connect(func(w): mem["warns"].append(w))
+			var acts: Array = hud._actions_now()
+			var ids := []
+			for x in acts:
+				ids.append(x[1])
+			ok(ids.has("ship"), "SHIP button in the chair (%s)" % ", ".join(ids))
+			hud.press("ship")
+			ok(hud.ship_open and hud._ship_panel.visible, "ship-controls panel opens")
+		match mem["sc"]:
+			0:
+				hud._ship_tap(0)                       # gear: down
+				ok(not fl.auto and not fl.gear_up, "manual GEAR DOWN switches AUTO off")
+				mem["sc"] = 1
+			1:
+				if ship.gear > 0.0:
+					return false
+				hud._ship_tap(1)                       # engines: hover
+				mem["sc"] = 2
+			2:
+				if ship.tilt < 0.999:
+					return false
+				ok(fl.pods_hover, "engines swung to HOVER by hand")
+				hud._ship_tap(0)                       # gear: up again
+				mem["sc"] = 3
+			3:
+				if ship.gear < 0.999:
+					return false
+				hud._btn_down = true
+				mem["sc"] = 4
+			4:
+				if fl.alt > Flight.GEAR_MIN + 0.05:
+					return false
+				mem["hold_t"] = t
+				mem["sc"] = 5
+			5:
+				if t - mem["hold_t"] < 1.5:
+					return false
+				ok(fl.alt >= Flight.GEAR_MIN - 0.01, "gear up: she holds at %.1f m instead of landing" % fl.alt)
+				ok(mem["warns"].size() > 0 and String(mem["warns"][-1]).contains("Gear"), "warning: %s" % (mem["warns"][-1] if mem["warns"].size() > 0 else "none"))
+				ok(main.engines.blast_power > 0.1, "the blast reaches the ground from 4 m (%.2f)" % main.engines.blast_power)
+				var plumes := 0
+				for d in main.engines.pods:
+					if d["plume"].visible:
+						plumes += 1
+				ok(plumes == 4, "four plumes burning (%d)" % plumes)
+				hud._ship_tap(0)                       # gear down: she can come lower
+				mem["sc"] = 6
+			6:
+				if ship.gear > 0.0 or fl.alt > 2.05:
+					return false
+				hud._btn_down = false
+				mem["warns"].clear()
+				hud._ship_tap(0)                       # gear up at 2 m: refused
+				ok(not fl.gear_up and mem["warns"].size() == 1, "too low to raise the gear: %s" % (mem["warns"][0] if mem["warns"].size() > 0 else "no warning"))
+				hud._ship_tap(2)
+				ok(fl.auto, "AUTO back on")
+				hud._btn_up = true
+				mem["sc"] = 7
+			7:
+				if fl.alt < 34.0:
+					return false
+				hud._btn_up = false
+				hud.close_ship_panel()
+				ok(not hud.ship_open, "panel closes")
+				return true
+		return false)
 	step("fly back to the pad", 120.0, func(_d):
 		var fl: Flight = main.flight
 		var d: Vector2 = fl.pad - fl.pos
@@ -226,6 +308,7 @@ func _initialize() -> void:
 		ok(rad_to_deg(mem["max_rate"]) < 10.5, "lined up at no more than 10 deg/s (%.1f)" % rad_to_deg(mem["max_rate"]))
 		ok(absf(fl.h) < 0.001, "touched down on the landing heading")
 		ok(fl.pos.distance_to(fl.pad) < 3.0, "on the pad centre (%.1f m off)" % fl.pos.distance_to(fl.pad))
+		ok(main.ship.gear <= 0.0, "gear down at touchdown")
 		return true)
 	step("kneel and lower the ramp", 12.0, func(_d):
 		if not main.flight.parked_ready() or not main.nav.ship_in:
@@ -233,7 +316,7 @@ func _initialize() -> void:
 		ok(true, "kneeling, ramp down, pad grid has the ship again")
 		var pod_min := INF
 		for mi in main.ship.mesh_instances:
-			if mi.is_visible_in_tree() and main.ship.frame_of[mi] != "ship":
+			if mi.is_visible_in_tree() and main.ship.frame_of[mi] != "ship" and not String(main.ship.frame_of[mi]).begins_with("move_"):
 				pod_min = minf(pod_min, (mi.global_transform * mi.get_aabb()).position.y)
 		ok(pod_min > 0.0, "pods clear the ground when kneeling (lowest %.2f m)" % pod_min)
 		return true)

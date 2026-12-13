@@ -42,6 +42,9 @@ var water_fn := Callable()
 var ground_fn := Callable()
 var snow_depth_fn := Callable()   # (p) -> metres of snow lying there (optional; default the table depth)
 var indoor_fn := Callable()
+## a film of loose ground on paving (a desert pad collects drifted dust): what an engine blast lifts off
+## bare "hard" ground instead of a little grit. &"" = none (clean paving).
+var blast_film := &""
 var camera: Camera3D
 var focus: Node3D               # where gusts appear (usually the captain)
 
@@ -673,6 +676,8 @@ func wash(c: Vector3, radius: float, power: float, delta: float) -> void:
 				ripple(p, 0.8 * power)
 			continue
 		var s := FxSurfaces.get_s(surface_at(p))
+		if s["puff"] == &"none" and blast_film != &"":
+			s = FxSurfaces.get_s(blast_film)
 		var col: Color = s["dust"]
 		var wet_ground: bool = s["puff"] == &"splat" or wet > 0.6
 		if s["puff"] == &"none":
@@ -733,6 +738,9 @@ func _sweep(c: Vector3, radius: float, power: float) -> void:
 		return
 	var key := surface_at(c)
 	var s := FxSurfaces.get_s(key)
+	if s["print"] <= 0.0 and blast_film != &"":
+		key = blast_film
+		s = FxSurfaces.get_s(key)
 	if s["print"] <= 0.0 or key == &"mud":
 		return
 	for i in range(_sweeps.size() - 1, -1, -1):

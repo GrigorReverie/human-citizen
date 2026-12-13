@@ -20,6 +20,7 @@ QUICK = "quick" in argv
 import bpy, bmesh
 from mathutils import Vector, Matrix
 import kit, a2, art, art_look, art_damage as AD, damage_model as dm
+import moving
 
 AD.EXPORT[0] = True
 _noop = lambda *a, **k: None
@@ -112,7 +113,10 @@ def split(n, faces, bx):
 
 # ---------------------------------------------------------------- pivots: which part hangs on what
 def pivot_of(name, host):
-    """root | tilt_pod_N | break_wing_X (outer wing) ; pods on a wing tip are inside that wing's break pivot."""
+    """root | tilt_pod_N | break_wing_X (outer wing) | move_<piece> (legs, bay doors, ramp: keyed, see moving.py);
+    pods on a wing tip are inside that wing's break pivot."""
+    for nm in (name, host):
+        if moving.is_mover(nm): return "move_" + moving.base_name(nm)
     for z, d in dm.ZONES.items():
         if d["kind"] != "wing": continue
         s = 1 if d["side"] == "L" else -1
@@ -140,6 +144,8 @@ def pivots():
 # ---------------------------------------------------------------- the variants
 def main():
     t0 = time.time()
+    MOVING = moving.keys()
+    print(f"moving pieces keyed: {len(MOVING['parts'])}, worst fit {MOVING['worst']}, {time.time() - t0:.0f} s", flush=True)
     clean = build()
     print(f"clean: {len(clean) - 2} parts, {time.time() - t0:.0f} s", flush=True)
     variants = {}   # zone -> {level or 'open:<panel>': snapshot}
@@ -266,6 +272,8 @@ def main():
     pv_obj = {"root": root}; PV = pivots()
     def pivot(pn):
         if pn in pv_obj: return pv_obj[pn]
+        if pn.startswith("move_") and pn not in PV:   # keyed pieces: pivot at the ship origin, the keys are whole ship-frame transforms
+            PV[pn] = dict(origin=[0.0, 0.0, 0.0], keyed=pn[5:]); PIVOT_PARENT[pn] = "root"
         par = pivot(PIVOT_PARENT[pn]); e = bpy.data.objects.new(f"pivot_{pn}", None); bpy.context.scene.collection.objects.link(e)
         e.matrix_world = Matrix.Translation(Vector(PV[pn]["origin"])); e.parent = par; e.matrix_parent_inverse = par.matrix_world.inverted()
         e["pivot"] = json.dumps(PV[pn]); pv_obj[pn] = e; return e
@@ -334,6 +342,7 @@ def main():
         paint_zone_materials={MAT_NAME[k]: z for k, z in art_look.ZONES.items()} | {"zone_decal1": "decal", "zone_decal2": "decal2"},
         glow=dict(glow_fire="atmosphere burner (lower nozzles): emission 0 parked, ~3 flight, ~7 hover",
                   glow_blue="space drive (upper nozzles): emission 0 in air, ~9 in space"),
+        moving=MOVING, moving_note="pivots move_<piece>: set the pivot's transform to the key (12 floats: basis x, y, z columns, origin; ship frame, glTF axes) lerped between neighbouring values of ONE channel; see moving.py",
         decals=decals, decal_kinds="scorch (c, r) | soot, scrape (c, dir, L, w) | bare, graze (c, r) | primer (c, half box): model coords, add lift for world",
         damage_model="damage_model.json (same zone ids; effects per event)", report=report, triangles=tris)
     json.dump(info, open(os.path.join(OUT, "brask_export.json"), "w"), indent=1)

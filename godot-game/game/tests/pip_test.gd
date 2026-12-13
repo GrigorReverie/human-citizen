@@ -38,7 +38,7 @@ func min_y() -> float:
 func pivot_min_y() -> float:
 	var m := INF
 	for mi in main.ship.mesh_instances:
-		if mi.is_visible_in_tree() and main.ship.frame_of[mi] != "ship" and not String(main.ship.frame_of[mi]).begins_with("g:"):
+		if mi.is_visible_in_tree() and main.ship.frame_of[mi] != "ship" and not String(main.ship.frame_of[mi]).begins_with("g:") and not String(main.ship.frame_of[mi]).begins_with("move_"):
 			var a: AABB = mi.global_transform * mi.get_aabb()
 			m = minf(m, a.position.y)
 	return m
@@ -158,7 +158,7 @@ func _process(d):
 			step = 30
 			t = 0.0
 		elif t > 90.0:
-			ok(false, "never landed again (phase %s, alt %.1f)" % [main.flight.phase, main.flight.alt])
+			ok(false, "never landed again (phase %s, alt %.1f, tilt %.2f goal %.2f kneel %.2f)" % [main.flight.phase, main.flight.alt, ship.tilt, ship.tilt_goal, main.flight.kneel])
 			step = 5
 	elif step == 30:
 		t += d

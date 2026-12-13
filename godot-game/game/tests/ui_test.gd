@@ -61,6 +61,7 @@ func _check() -> void:
 	parts["small2"] = hud._sec[1]
 	parts["rocker"] = hud._rock
 	parts["card"] = hud._card
+	parts["shippanel"] = hud._ship_panel
 	var shown := {}
 	for k in parts:
 		var c: Control = parts[k]
