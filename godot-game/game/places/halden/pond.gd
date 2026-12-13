@@ -29,6 +29,9 @@ var map_tex: ImageTexture
 var water: MeshInstance3D
 var water_mat: ShaderMaterial
 var plants_placed := 0
+var drift: PondDrift               # leaves, duckweed, reed bits floating on the water; they part round movers
+var movers: Array = []             # who pushes the floating bits (captain, people): add with add_mover()
+var fx: Fx                         # wind for the floating bits (set by hook_fx)
 var _base: Callable
 
 
@@ -191,12 +194,22 @@ func _water(main: Node3D) -> void:
 	water.position = Vector3(c.x, level, c.y)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
+	drift = PondDrift.new()
+	drift.name = "Drift"
+	add_child(drift)
+	drift.setup(self)
+
+
+func add_mover(n: Node3D) -> void:
+	if not movers.has(n):
+		movers.append(n)
 
 
 ## effects hooks (call once the Fx node exists): depth for wading and prints, the water gets rings, wake, rain, wind
 func hook_fx(fx: Fx) -> void:
 	fx.water_fn = water_y
 	fx.register_water(water_mat)
+	self.fx = fx
 
 
 ## Plants by where they grow (team picks, see the README pond section):

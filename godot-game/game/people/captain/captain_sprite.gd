@@ -16,6 +16,7 @@ extends Node3D
 
 const SPRITE := preload("res://shaders/sprite.gdshader")
 const GHOST := preload("res://shaders/sprite_ghost.gdshader")
+const UNDER := preload("res://shaders/sprite_under.gdshader")
 const DIR := "res://people/captain/"
 const PXM := 80.0
 const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint", "getup", "dizzy_touch", "dizzy_stumble"]
@@ -51,6 +52,7 @@ var move := "idle"
 var torch := false
 var indoor := false
 var sink := 0.0                 # metres of leg hidden in deep snow / mud / water
+var water_sink := 0.0           # how much of sink is water: that part shows faintly through it (see-through water)
 var push := 0.7                 # metres drawn towards the camera so the ground plane never cuts him; more when he stands down in a cleared path
 var shown := true
 var ghost_on := true
@@ -77,6 +79,7 @@ var _slip_cool := 3.0
 var _dizzy_cool := 4.0
 var _dizzy_amt := 0.0           # 0..1, eases in and out with the dizzy state (camera sway)
 var _sway_t := 0.0
+var _umat: ShaderMaterial        # the under-water pass (next_pass of _mat)
 var _kick := 0.0                # extra camera lurch while a dizzy stumble plays
 
 
@@ -85,6 +88,9 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = SPRITE
 	_mat.set_shader_parameter("coat", coat.tex)
+	_umat = ShaderMaterial.new()
+	_umat.shader = UNDER
+	_mat.next_pass = _umat
 	_gmat = ShaderMaterial.new()
 	_gmat.shader = GHOST
 	_gmat.render_priority = 50
@@ -405,6 +411,13 @@ func show_frame() -> void:
 	_mat.set_shader_parameter("mud_col", Vector3(mc.r, mc.g, mc.b))
 	_mat.set_shader_parameter("dust_col", Vector3(dc.r, dc.g, dc.b))
 	_mat.set_shader_parameter("push", push)
+	_umat.set_shader_parameter("col", tex[0])
+	_umat.set_shader_parameter("nrm", tex[1])
+	_umat.set_shader_parameter("frame", fr)
+	_umat.set_shader_parameter("foot", foot)
+	_umat.set_shader_parameter("sink", sink)
+	_umat.set_shader_parameter("under", minf(water_sink, sink) if not indoor else 0.0)
+	_umat.set_shader_parameter("push", push)
 	_gmat.set_shader_parameter("col", tex[0])
 	_gmat.set_shader_parameter("nrm", tex[1])
 	_gmat.set_shader_parameter("sink", sink)
