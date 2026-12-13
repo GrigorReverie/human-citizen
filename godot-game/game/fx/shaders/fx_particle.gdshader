@@ -51,7 +51,7 @@ void vertex() {
 		pos = p0 + term * t + (v0 - term) * e;
 		vel = term + (v0 - term) * ek;
 		if (kind < 0.5 || kind > 4.5) {
-			if (kind > 5.5 || fx_style > 0.5) {
+			if (kind > 5.5 || (fx_style > 0.5 && !(kind > 0.2 && kind < 0.5))) {
 				alpha *= smoothstep(0.0, 0.03, u);          // painted: it tears apart (fragment), no flat fade
 			} else if (kind > 4.5) {
 				alpha *= smoothstep(0.0, 0.04, u) * (1.0 - u * u);
@@ -163,7 +163,7 @@ void fragment() {
 	q.y = -q.y;
 	float m;
 	vec3 col = v_col.rgb;
-	if (fx_style > 0.5 && (v_kind < 0.5 || (v_kind > 4.5 && v_kind < 5.5))) {
+	if (fx_style > 0.5 && (v_kind < 0.2 || (v_kind > 4.5 && v_kind < 5.5))) {   // matter is painted; steam (0.25) stays soft
 		vec4 pcol = paint_cloud(q, col, v_kind > 4.5);
 		col = pcol.rgb;
 		m = pcol.a * min(0.92, v_col.a * 1.35) / max(v_col.a, 0.01);   // painted shapes are solid, not see-through

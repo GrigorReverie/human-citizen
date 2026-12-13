@@ -692,7 +692,7 @@ func breath(p: Vector3, yaw: float) -> void:
 	var dir := Vector3(-sin(yaw), 0, -cos(yaw))
 	for i in 3:
 		parts.emit(now, p + dir * 0.14, dir * _rng.randf_range(0.25, 0.45) + Vector3(_rng.randf_range(-0.05, 0.05), 0.06, _rng.randf_range(-0.05, 0.05)),
-			Color(0.96, 0.97, 1.0, 0.42), _rng.randf_range(1.0, 1.5), 0.05, _rng.randf_range(0.18, 0.26), FxParticles.PUFF, 2.5, -0.05, -1000.0, 1.0)
+			Color(0.96, 0.97, 1.0, 0.42), _rng.randf_range(1.0, 1.5), 0.05, _rng.randf_range(0.18, 0.26), FxParticles.STEAM, 2.5, -0.05, -1000.0, 1.0)
 
 
 ## Thruster blast on the ground around c: the engines hammer the ground. Sharp dashes of dust shoot
