@@ -1,11 +1,13 @@
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://shaders/wx_common.gdshaderinc"
+#include "res://fx/shaders/fx_wash.gdshaderinc"
 
 uniform float sway = 0.0;        // metres of lean per metre of height^1.5 at full wind (0 = rigid: rocks)
 uniform float flutter = 0.0;     // leaf flutter amount
 uniform float part = 0.0;        // how far it parts around a mover (bushes 1, trees 0)
 uniform float wet_dark = 0.3;
-uniform float lift = 0.0;        // plants: sun shadows are tested from above the plant's own crown (m)
+uniform float lift = 0.0;
+uniform float give = 0.3;       // engine blast: how far it bends flat (grass 1, bush 0.3, tree 0)        // plants: sun shadows are tested from above the plant's own crown (m)
 
 varying vec3 wp;
 varying vec3 wn;
@@ -60,6 +62,7 @@ void vertex() {
 				w.xz += vec2(sin(TIME * 13.0 + ph + w.y * 4.0), cos(TIME * 15.0 + ph + w.x * 3.0)) * amp * 0.05;
 			}
 		}
+		w = fx_wash_move(w, base, h, give);
 	}
 	VERTEX = w;
 	wp = w;

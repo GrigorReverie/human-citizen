@@ -91,24 +91,67 @@ vec3 look_in(vec2 p, float kind, vec2 hs, float depth, float hx) {
 }
 
 // engine blast: swept-clean centre, radial streaks, the dust piled up in a ring at the edge
+float sw_h(float n) { return fract(sin(n * 91.7 + 3.1) * 43758.5453); }
+float sw_n(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = sw_h(dot(i, vec2(1.0, 57.0)));
+	float b = sw_h(dot(i + vec2(1.0, 0.0), vec2(1.0, 57.0)));
+	float c = sw_h(dot(i + vec2(0.0, 1.0), vec2(1.0, 57.0)));
+	float d = sw_h(dot(i + vec2(1.0, 1.0), vec2(1.0, 57.0)));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// ground an engine blast has swept (Grigor 2026-12-13: the pale ring looked too basic, make it more art):
+// painted brush strokes flung out from the pod, curling a little, of every length and two tones; the middle
+// scoured to the firmer ground under the dust, mottled; the dust that was blown out dropped in broken
+// clumps and fans along an uneven edge, darker than the ground, never a clean ring
 vec4 swept(vec2 p, vec2 hs, float wear, vec3 base) {
 	float r = length(p) / hs.x;
 	if (r > 1.0) return vec4(0.0);
 	float a = atan(p.y, p.x);
-	float n = fract(sin(floor(a * 36.0 / 6.2832 * 2.0) * 91.7) * 4375.85);
-	float n2 = fract(sin(floor(a * 36.0 / 6.2832 * 5.0) * 37.3) * 2531.1);
-	float streak = smoothstep(0.55, 0.95, n) * smoothstep(0.15, 0.5, r) * (1.0 - smoothstep(0.8, 0.95, r));
-	float fine = smoothstep(0.7, 1.0, n2) * smoothstep(0.3, 0.6, r) * (1.0 - smoothstep(0.85, 0.97, r));
-	float ring = smoothstep(0.78, 0.9, r) * (1.0 - smoothstep(0.93, 1.0, r));
-	float clean = 1.0 - smoothstep(0.1, 0.75, r);
-	vec3 light = mix(base, vec3(1.0), 0.28);
-	vec3 dark = base * 0.62;
-	vec3 col = light;
-	float al = clean * 0.32;
-	col = mix(col, dark, streak * 0.9);
-	al = max(al, streak * 0.42 + fine * 0.22);
-	col = mix(col, light * 1.05, ring);
-	al = max(al, ring * 0.5);
+	float seed = sw_h(floor(base.r * 97.0) + floor(wp.x * 0.25) * 7.0 + floor(wp.z * 0.25) * 13.0);
+	// uneven outline: lobes and fans
+	float edge = 0.66 + 0.1 * sin(a * 3.0 + seed * 6.3) + 0.07 * sin(a * 5.0 + seed * 17.0) + 0.05 * sin(a * 9.0 + seed * 29.0);
+	edge += 0.14 * pow(sw_n(vec2(a * 2.6 + seed * 9.0, seed * 5.0)), 3.0);
+	vec3 light = mix(base, vec3(1.0, 0.97, 0.9), 0.16);
+	vec3 dark = base * vec3(0.66, 0.6, 0.56);
+	vec3 deep = base * vec3(0.8, 0.72, 0.64);
+	vec3 col = base;
+	float al = 0.0;
+	// the scoured middle: firmer, darker ground in soft blotches
+	float mid = (1.0 - smoothstep(0.08, 0.42 * edge / 0.66, r)) * (0.55 + 0.45 * sw_n(p / hs.x * 6.0 + seed * 11.0));
+	col = mix(col, deep, smoothstep(0.0, 0.6, mid));
+	al = max(al, mid * 0.42);
+	// brush strokes, two layers, curling with distance
+	for (int L = 0; L < 2; L++) {
+		float N = L == 0 ? 26.0 : 43.0;
+		float a2 = a + (0.28 + 0.12 * float(L)) * r + seed * 3.0 + float(L) * 0.37;
+		float cell = a2 * N / 6.2832;
+		float id = floor(cell) + float(L) * 100.0;
+		float u = fract(cell) - 0.5;
+		float h1 = sw_h(id + seed * 13.0);
+		float h2 = sw_h(id * 1.7 + 5.0 + seed * 7.0);
+		float h3 = sw_h(id * 2.3 + 9.0);
+		if (h1 < 0.32) continue;                          // gaps between strokes
+		float r0 = 0.12 + 0.2 * h2;
+		float r1 = min(edge * (0.75 + 0.45 * h3), 0.98);
+		float t = clamp((r - r0) / max(r1 - r0, 0.05), 0.0, 1.0);
+		float w = (0.36 - 0.12 * float(L)) * mix(1.0, 0.25, t) * (0.6 + 0.6 * h1);
+		float m = smoothstep(w, w * 0.45, abs(u)) * smoothstep(r0, r0 + 0.06, r) * (1.0 - smoothstep(r1 - 0.12, r1, r));
+		m *= 0.7 + 0.3 * sw_n(vec2(r * 14.0, id));
+		vec3 sc = h2 > 0.55 ? light : dark;
+		col = mix(col, sc, m * 0.85);
+		al = max(al, m * (h2 > 0.55 ? 0.38 : 0.5));
+	}
+	// blown dust dropped along the edge: broken clumps, soft, darker
+	float band = 1.0 - smoothstep(0.0, 0.09, abs(r - edge));
+	float clump = smoothstep(0.42, 0.75, sw_n(vec2(a * 7.0 + seed * 21.0, r * 9.0)));
+	float dep = band * clump * (1.0 - smoothstep(edge, edge + 0.08, r));
+	col = mix(col, mix(dark, deep, 0.5), dep);
+	al = max(al, dep * 0.45);
+	al *= 1.0 - smoothstep(0.88, 1.0, r);
 	return vec4(col, al * (1.0 - smoothstep(0.4, 1.0, wear)));
 }
 
@@ -161,6 +204,42 @@ void fragment() {
 	float wear = cust.y;
 	float frozen = step(1.5, cust.z);
 	float water = cust.z - frozen * 2.0;
+	if (kind > 9.5) {
+		// a drop of blood: a round splat with a few flecks thrown off it, a short tail along the way he walked
+		// (the quad is stretched along it). Fresh = deep red with a wet glint, drying = darker and browner, then gone.
+		float sd0 = cust.w * 97.0;
+		vec2 q = lp / max(half_size.x, 1e-4);
+		q.y *= half_size.y / max(half_size.x, 1e-4);
+		float ang = atan(q.y, q.x);
+		float d = length(q) - 0.42 * (1.0 + 0.12 * sin(ang * 5.0 + sd0) + 0.06 * sin(ang * 9.0 + sd0 * 2.0));
+		float stretch = half_size.y / max(half_size.x, 1e-4);
+		if (stretch > 1.15) {
+			// tail: a tapering smear behind the drop
+			vec2 t = q - vec2(0.0, -0.1);
+			float u = clamp(-t.y / (stretch * 0.85), 0.0, 1.0);
+			d = min(d, length(vec2(t.x, t.y + u * stretch * 0.85)) - 0.3 * (1.0 - u) - 0.04);
+		}
+		for (int i = 0; i < 4; i++) {
+			float h1 = fract(sin(sd0 + float(i) * 12.7) * 4375.85);
+			float h2 = fract(sin(sd0 * 1.3 + float(i) * 7.1) * 2531.13);
+			if (h2 < 0.25) continue;
+			float a2 = h1 * 6.2832;
+			vec2 c = vec2(cos(a2), sin(a2)) * (0.62 + 0.3 * h2);
+			d = min(d, length(q - c) - (0.05 + 0.09 * h2));
+		}
+		float px = fwidth(d) * 1.2 + 1e-4;
+		float ins = 1.0 - smoothstep(-px, px, d);
+		float dry = smoothstep(0.0, 0.45, wear);
+		vec3 bc = mix(tint.rgb, tint.rgb * vec3(0.55, 0.7, 0.6) + vec3(0.06, 0.03, 0.01), dry);
+		float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+		vec3 col = paint_light(bc, vec3(0.0, 1.0, 0.0), vis);
+		// wet glint on a fresh drop: a small bright crescent off-centre
+		float glint = (1.0 - dry) * (1.0 - smoothstep(0.0, 0.08, abs(length(q - vec2(-0.1, 0.12)) - 0.16))) * step(length(q), 0.4);
+		col += sun_color.rgb * glint * 0.25 * vis;
+		float a = ins * 0.92 * (1.0 - smoothstep(0.55, 1.0, wear));
+		ALBEDO = col * a;
+		ALPHA = a;
+	} else
 	if (kind > 5.5 && kind < 8.5) {
 		float vis0 = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
 		if (kind > 7.5) {

@@ -30,6 +30,10 @@ var _drag_d := 0.0
 var _vel := Vector2.ZERO
 var _idle_t := 0.0
 var _drip_t := 0.0
+var bleed := 0.0                # 0..1: a bleeding wound (left flank) drips blood behind him; 0 = none
+var bleed_side := -1.0          # which side of the body the wound is on (-1 left, +1 right)
+var _blood_d := 0.0
+var _blood_t := 0.0
 var _breath_t := 1.0
 var _knelt := false
 var _still_t := 0.0
@@ -91,6 +95,17 @@ func _physics_process(delta: float) -> void:
 		if _drip_t <= 0.0:
 			_drip_t = lerpf(0.5, 0.1, body_wet)
 			fx.drip(p + Vector3(randf_range(-0.18, 0.18), 0, randf_range(-0.18, 0.18)), 0.9 if stance == 0 else 0.4)
+	# bleeding: a drop now and then, more often walking, a few landing in the same spot when he stands
+	if bleed > 0.01 and not in_water:
+		_blood_d += d
+		_blood_t -= delta
+		var due := _blood_d >= lerpf(1.6, 0.55, bleed) * randf_range(0.6, 1.4) if speed > 0.3 else _blood_t <= 0.0
+		if due:
+			_blood_d = 0.0
+			_blood_t = lerpf(4.0, 1.2, bleed) * randf_range(0.6, 1.5)
+			var right := Vector3(cos(yaw), 0, -sin(yaw))
+			var at := p + right * bleed_side * (0.16 if stance == 0 else 0.1) + Vector3(randf_range(-0.05, 0.05), 0, randf_range(-0.05, 0.05))
+			fx.blood(at, yaw, speed, stance)
 	# marks by stance
 	if stance == 2:
 		_drag_d += d
