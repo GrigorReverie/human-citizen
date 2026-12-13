@@ -69,7 +69,60 @@ float cap_shadow(vec3 p, vec4 c) {
 	return 1.0 - smoothstep(r * 0.75, r * 1.25, dist);
 }
 
-// 1 = in sun, 0 = in shadow
+// One step of the march: is the column at q blocked anywhere between heights y0 and y1?
+// The ray is treated as a thick segment (y0..y1 = the heights it passes through over this step), so thin slabs
+// such as a wing can never slip between two samples.
+float hf_block(vec3 q, float y0, float y1, float bias) {
+	vec2 uv = (q.xz - hf_rect.xy) / hf_rect.z;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
+		return -1.0;
+	}
+	ivec2 ts = textureSize(hf_top, 0);
+	vec2 tr = texelFetch(hf_top, clamp(ivec2(uv * vec2(ts)), ivec2(0), ts - 1), 0).rg;
+	if (tr.r + tr.g <= 0.0) {
+		return 0.0;
+	}
+	float top = hf_dec(tr) - bias;
+	if (y0 > top) {
+		return 0.5;              // passed over something: a side ray may still clip it
+	}
+	ivec2 bs = textureSize(hf_bot, 0);
+	// the bottom pass looks up, so its image is upside down in z
+	vec2 bt = texelFetch(hf_bot, clamp(ivec2(vec2(uv.x, 1.0 - uv.y) * vec2(bs)), ivec2(0), bs - 1), 0).rg;
+	float bot = (bt.r + bt.g > 0.0) ? hf_dec(bt) : -1.0;
+	return y1 > bot - 0.05 ? 1.0 : 0.5;
+}
+
+// 1 = in sun, 0 = in shadow. Solid shadows: a clean yes / no per ray (no per-pixel noise), and the edge is
+// softened by two more rays a little to each side of the sun, so the shadow has one even darkness and a soft rim
+// that is sharp where the shadow touches its caster and softer further away (like a real sun).
+float hf_ray(vec3 p, vec3 L, float steps, out vec2 span) {
+	span = vec2(1e9, -1e9);       // t range where this ray met columns with something in them
+	float t_end = max((hf_z.y - 4.0 - p.y) / max(L.y, 0.26), 1.0);
+	t_end = min(t_end, hf_z.z);
+	float e0 = 0.0;
+	for (int i = 0; i < 64; i++) {
+		if (float(i) >= steps) {
+			break;
+		}
+		// steps bunch up near the surface (contact shadows stay crisp)
+		float e1 = t_end * pow((float(i) + 1.0) / steps, 1.6);
+		vec3 q = p + L * (0.5 * (e0 + e1));
+		float r = hf_block(q, p.y + L.y * e0, p.y + L.y * e1, 0.12 + 0.02 * e0);
+		if (r < -0.5) {
+			return 0.0;
+		}
+		if (r > 0.25) {
+			span = vec2(min(span.x, e0), max(span.y, e1));
+		}
+		if (r > 0.5) {
+			return 1.0;
+		}
+		e0 = e1;
+	}
+	return 0.0;
+}
+
 float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 	float occ = 0.0;
 	if (hf_mode > 0.5) {
@@ -77,37 +130,17 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 		float steps = hf_rect.w;
 		// start just off the surface (roof fix: ignore blockers within 0.4 m)
 		vec3 p = wp + n * 0.12 + L * 0.4;
-		float t_end = max((hf_z.y - 4.0 - p.y) / max(L.y, 0.26), 1.0);
-		t_end = min(t_end, hf_z.z);
-		// steps bunch up near the surface (contact shadows stay crisp), small jitter hides banding
-		float jit = 0.35 * hash12(frag);
-		for (int i = 0; i < 64; i++) {
-			if (float(i) >= steps) {
-				break;
-			}
-			float k = (float(i) + jit) / steps;
-			float t = t_end * k * k;
-			vec3 q = p + L * t;
-			vec2 uv = (q.xz - hf_rect.xy) / hf_rect.z;
-			if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
-				break;
-			}
-			ivec2 ts = textureSize(hf_top, 0);
-			ivec2 ti = clamp(ivec2(uv * vec2(ts)), ivec2(0), ts - 1);
-			vec2 tr = texelFetch(hf_top, ti, 0).rg;
-			if (tr.r + tr.g > 0.0) {
-				float top = hf_dec(tr);
-				ivec2 bs = textureSize(hf_bot, 0);
-				// the bottom pass looks up, so its image is upside down in z
-				vec2 bt = texelFetch(hf_bot, clamp(ivec2(vec2(uv.x, 1.0 - uv.y) * vec2(bs)), ivec2(0), bs - 1), 0).rg;
-				float bot = (bt.r + bt.g > 0.0) ? hf_dec(bt) : -1.0;
-				float bias = 0.12 + 0.02 * t;
-				float inside = smoothstep(0.0, 0.25, top - q.y - bias) * smoothstep(-0.25, 0.0, q.y - bot + 0.05);
-				occ = max(occ, inside);
-				if (occ > 0.99) {
-					break;
-				}
-			}
+		vec3 side = normalize(cross(L, vec3(0.0, 1.0, 0.0)));
+		vec3 up = cross(side, L);
+		vec2 span;
+		vec2 sp2;
+		occ = hf_ray(p, L, steps, span);
+		if (span.y > 0.0) {
+			// soft rim: two side rays (the sun as a disc about 0.5 degrees across), only where the main ray met
+			// something; open ground away from the ship costs one ray as before
+			float s1 = hf_ray(p, normalize(L + (side + up) * 0.0045), steps, sp2);
+			float s2 = hf_ray(p, normalize(L - (side + up) * 0.0045), steps, sp2);
+			occ = smoothstep(0.0, 1.0, occ * 0.5 + (s1 + s2) * 0.25);
 		}
 	}
 	occ = max(occ, cap_shadow(wp, cap0));
@@ -121,15 +154,18 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 	return 1.0 - occ;
 }
 
+const vec3 CAST_SHADOW = vec3(0.56, 0.57, 0.68);   // sunlit colour x this inside a cast shadow (about 40% opacity, cool)
+
 // painted light: soft two-band sun, cool sky fill, warm bounce from below
 vec3 paint_light(vec3 albedo, vec3 n, float vis) {
 	float ndl = dot(n, sun_dir);
 	float lit = smoothstep(-0.02, 0.22, ndl);
 	float band = mix(0.78, 1.0, smoothstep(0.30, 0.62, ndl));
-	vec3 direct = sun_color.rgb * lit * band * vis;
+	vec3 direct = sun_color.rgb * lit * band;
 	float up = n.y * 0.5 + 0.5;
 	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, up) * 0.62;
-	// shadow side leans violet (painted shadow colour)
-	amb = mix(amb, shade_color.rgb, (1.0 - lit * vis) * 0.35);
-	return albedo * (direct + amb);
+	// the side turned away from the sun leans violet (painted shadow colour)
+	amb = mix(amb, shade_color.rgb, (1.0 - lit) * 0.35);
+	// a cast shadow is one even, see-through cool layer over the sunlit colour (no extra shading inside it)
+	return albedo * (direct + amb) * mix(vec3(1.0), CAST_SHADOW, (1.0 - vis) * lit);
 }
