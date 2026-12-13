@@ -445,15 +445,11 @@ func plough(a: Vector3, b: Vector3, d: float, stance: int) -> void:
 	var depth: float = d * k * [1.0, 1.0, 0.8][stance]
 	var a2 := Vector2(a.x, a.z)
 	var b2 := Vector2(b.x, b.z)
-	# deep: the walls lean back (the body shoves the snow aside and it slumps), so the path reads as a
-	# path and his legs show in it; the front stays right at his body
-	var slope := lerpf(2.4, 1.3, smoothstep(0.2, 0.7, d))
 	var cont := a2.distance_to(_plough_end) < 0.001
 	_plough_end = b2
-	deform.carve(a2, b2, r, r, depth, depth, r, is_snow, 0.16, slope, not cont)
+	deform.carve(a2, b2, r, r, depth, depth, r, is_snow, INF, 0.0, not cont)
 	if d > 0.2:
-		var r_in := r + maxf(r * 0.6, depth / slope) * 0.9
-		deform.berm(a2, b2, r_in, r_in + r * 1.6 + 0.2, clampf(0.09 * d, 0.0, 0.14), is_snow)
+		deform.berm(a2, b2, r * 1.45, r * 2.9, clampf(0.09 * d, 0.0, 0.14), is_snow)
 
 
 ## Lumps thrown out of deep ground: snow kicked forward and to the sides as the leg ploughs through,
