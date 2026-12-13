@@ -47,6 +47,7 @@ func _init() -> void:
 		sm.set_shader_parameter("flutter", KINDS[k][1])
 		sm.set_shader_parameter("part", KINDS[k][2])
 		sm.set_shader_parameter("lift", KINDS[k][4])
+		sm.set_shader_parameter("give", {"grass": 1.0, "bush": 0.32, "stiff": 0.15, "cactus": 0.02, "tree": 0.0, "deadtree": 0.0}.get(k, 0.0))
 		mats[k] = sm
 
 
