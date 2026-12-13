@@ -5,6 +5,7 @@ extends MultiMeshInstance3D
 
 const SHADER := preload("res://fx/shaders/fx_particle.gdshader")
 const PUFF := 0.0
+const STEAM := 0.25             # breath, steam: stays the soft glowing puff (Grigor 2026-12-13: light, heat, smoke and steam soft; matter painted)
 const GRAIN := 1.0
 const DROP := 2.0
 const JET := 3.0                # blast dash, stretched along its flight
