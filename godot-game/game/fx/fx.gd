@@ -49,7 +49,11 @@ var _ache_t := 1.0
 var _ache_beats := 0
 var _view: ColorRect
 var wash_slots: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]   # x, z, power, reach: what the plant shader sees
+var wash_dirs: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]    # downstream x, z, slant
 var _wash_hits: Array[Vector4] = []
+var _wash_hit_dirs: Array[Vector4] = []
+var _wash_dn := Vector3.ZERO
+var _wash_slant := 0.0
 var water_fn := Callable()
 var ground_fn := Callable()
 var snow_depth_fn := Callable()   # (p) -> metres of snow lying there (optional; default the table depth)
@@ -732,7 +736,8 @@ func _view_step(delta: float) -> void:
 ## power eases up fast and dies away a little slower, so plants settle once the engines lift.
 func _wash_globals(delta: float) -> void:
 	var used := [false, false, false, false]
-	for hit in _wash_hits:
+	for hj in _wash_hits.size():
+		var hit := _wash_hits[hj]
 		var bi := -1
 		var bd := 1e9
 		for i in 4:
@@ -749,19 +754,59 @@ func _wash_globals(delta: float) -> void:
 		var w := wash_slots[bi]
 		var pw := move_toward(w.z if bd < 20.0 else 0.0, hit.z, delta * 3.0)
 		wash_slots[bi] = Vector4(hit.x, hit.y, pw, hit.w)
+		wash_dirs[bi] = _wash_hit_dirs[hj]
 	for i in 4:
 		if not used[i]:
 			var w := wash_slots[i]
 			wash_slots[i] = Vector4(w.x, w.y, move_toward(w.z, 0.0, delta * 1.2), w.w)
 		RenderingServer.global_shader_parameter_set("fx_wash%d" % i, Vector4(wash_slots[i].x, wash_slots[i].z, wash_slots[i].y, wash_slots[i].w))
+		RenderingServer.global_shader_parameter_set("fx_washd%d" % i, wash_dirs[i])
 	_wash_hits.clear()
+	_wash_hit_dirs.clear()
 
 
-func wash(c: Vector3, radius: float, power: float, delta: float) -> void:
+## The wind the engine blast makes at p (m/s along the ground), for people: they brace, turn away, shield
+## their face. Strong close to where a jet hits, nothing upstream of a slanted jet, nothing once it lifts.
+func blast_wind(p: Vector3) -> Vector2:
+	var out := Vector2.ZERO
+	for i in 4:
+		var w := wash_slots[i]
+		if w.z <= 0.01:
+			continue
+		var d := Vector2(p.x - w.x, p.z - w.y)
+		var dist := d.length() + 0.001
+		var R := maxf(w.w, 1.0)
+		var near := 1.0 - smoothstep(0.05 * R, R, dist)
+		if near <= 0.0:
+			continue
+		var dir := d / dist
+		var wd := wash_dirs[i]
+		var down := Vector2(wd.x, wd.y)
+		near *= lerpf(1.0, smoothstep(-0.35, 0.6, dir.dot(down)), wd.z)
+		dir = dir.lerp(down, wd.z * 0.6).normalized()
+		out += dir * w.z * near * 30.0
+	return out
+
+
+## c = where the jet meets the ground, dir = the way the jet runs (default straight down). A jet that does not
+## point at the ground blows nothing; a slanted one blows downstream (Grigor 2026-12-13: the engine only acts
+## where it faces).
+func wash(c: Vector3, radius: float, power: float, delta: float, dir := Vector3.DOWN) -> void:
+	dir = dir.normalized()
+	if dir.y > -0.2:
+		return
+	var dh := Vector2(dir.x, dir.z)
+	var slant := clampf(dh.length() / (dh.length() - dir.y), 0.0, 1.0) * 1.6
+	slant = clampf(slant, 0.0, 1.0)
+	var dn := dh.normalized() if dh.length() > 0.01 else Vector2.ZERO
+	power *= lerpf(1.0, 0.55, slant)
 	if power <= 0.01:
 		return
 	if air > 0.0:
 		_wash_hits.append(Vector4(c.x, c.z, clampf(power * 1.6, 0.0, 1.0), radius * 1.9))
+		_wash_hit_dirs.append(Vector4(dn.x, dn.y, slant, 0.0))
+	_wash_dn = Vector3(dn.x, 0.0, dn.y)
+	_wash_slant = slant
 	marks.wear_radius(c, radius * 0.8, power * delta * 0.9)
 	_sweep(c, radius, power, delta)
 	# the engines throb: the push comes in surges, not a steady hiss
@@ -772,6 +817,13 @@ func wash(c: Vector3, radius: float, power: float, delta: float) -> void:
 		_wash_acc -= 1.0
 		var a := _rng.randf() * TAU
 		var d := Vector3(cos(a), 0, sin(a))
+		if _wash_slant > 0.02:
+			# a slanted jet: most of the ground blast runs downstream, and what goes upstream is weak
+			if _rng.randf() < _wash_slant * 0.85:
+				var a0 := atan2(_wash_dn.z, _wash_dn.x) + _rng.randf_range(-0.9, 0.9)
+				d = Vector3(cos(a0), 0, sin(a0))
+			elif d.dot(_wash_dn) < -0.2 and _rng.randf() < _wash_slant:
+				continue
 		var p := c + d * radius * 0.5 * pow(_rng.randf(), 0.8)
 		var gy := ground_y(p)
 		p.y = gy
@@ -883,11 +935,14 @@ func _sweep(c: Vector3, radius: float, power: float, delta: float) -> void:
 		b[1] = float(b[1]) - 1.0
 		made += 1
 		var a := _rng.randf() * TAU
+		if _wash_slant > 0.1:
+			# a slanted jet lays its streaks downstream, where it faces (a fan that narrows as it tips)
+			a = atan2(_wash_dn.z, _wash_dn.x) + _rng.randf_range(-1.0, 1.0) * lerpf(PI, 0.6, minf(1.0, _wash_slant * 1.4))
 		var dir := Vector3(cos(a), 0, sin(a))
 		var L := R * lerpf(0.18, 1.15, pow(_rng.randf(), 1.4))
 		var r0 := R * _rng.randf_range(0.1, 0.5)
 		var w := lerpf(0.2, 0.75, pow(_rng.randf(), 1.5)) * (0.6 + 0.5 * L / R)
-		var p := c + dir * (r0 + L * 0.5)
+		var p := c + _wash_dn * (R * _wash_slant * 0.6) + dir * (r0 + L * 0.5)
 		p.y = gy
 		var col: Color = s["col"]
 		if key == &"snow":

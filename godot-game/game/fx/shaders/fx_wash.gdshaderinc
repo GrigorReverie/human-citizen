@@ -5,10 +5,15 @@ global uniform vec4 fx_wash0;
 global uniform vec4 fx_wash1;
 global uniform vec4 fx_wash2;
 global uniform vec4 fx_wash3;
+// per pod: x, y = which way the jet runs along the ground (unit), z = how slanted it is (0 straight down .. 1 grazing)
+global uniform vec4 fx_washd0;
+global uniform vec4 fx_washd1;
+global uniform vec4 fx_washd2;
+global uniform vec4 fx_washd3;
 
 // w = world vertex, base = plant base, h = height of this vertex above the base,
 // give = how much the plant bends flat (grass 1, bush ~0.3, tree 0)
-vec3 fx_wash_one(vec4 b, vec3 w, vec3 base, float h, float give) {
+vec3 fx_wash_one(vec4 b, vec4 bd, vec3 w, vec3 base, float h, float give) {
 	if (b.y <= 0.001) {
 		return vec3(0.0);
 	}
@@ -20,6 +25,10 @@ vec3 fx_wash_one(vec4 b, vec3 w, vec3 base, float h, float give) {
 		return vec3(0.0);
 	}
 	vec2 dir = d / dist;
+	// a slanted jet blows downstream: plants behind it (upstream) hardly feel it, and they all bend along it
+	float sl = clamp(bd.z, 0.0, 1.0);
+	near *= mix(1.0, smoothstep(-0.35, 0.6, dot(dir, bd.xy)), sl);
+	dir = normalize(mix(dir, bd.xy, sl * 0.6) + vec2(1e-4));
 	float ph = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.28;
 	// the blast comes in surges that run outward across the ground
 	float surge = 0.62 + 0.38 * sin(TIME * 17.0 - dist * 1.9 + ph * 0.3) * sin(TIME * 5.3 - dist * 0.7);
@@ -38,6 +47,6 @@ vec3 fx_wash_one(vec4 b, vec3 w, vec3 base, float h, float give) {
 }
 
 vec3 fx_wash_move(vec3 w, vec3 base, float h, float give) {
-	return w + fx_wash_one(fx_wash0, w, base, h, give) + fx_wash_one(fx_wash1, w, base, h, give)
-		+ fx_wash_one(fx_wash2, w, base, h, give) + fx_wash_one(fx_wash3, w, base, h, give);
+	return w + fx_wash_one(fx_wash0, fx_washd0, w, base, h, give) + fx_wash_one(fx_wash1, fx_washd1, w, base, h, give)
+		+ fx_wash_one(fx_wash2, fx_washd2, w, base, h, give) + fx_wash_one(fx_wash3, fx_washd3, w, base, h, give);
 }

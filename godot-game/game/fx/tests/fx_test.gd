@@ -358,6 +358,26 @@ func _run() -> void:
 	await wait(2.0)
 	ok(fx.wash_slots.all(func(w): return w.z < 0.05), "once the ship is gone the plants settle")
 
+	# the blast acts only where a jet points: level = nothing; slanted = downstream only; people feel it as wind
+	await fresh()
+	var b0: int = fx.parts.born
+	for i in 30:
+		fx.wash(Vector3(0, 0, 20), 8.0, 0.5, 1.0 / 30.0, Vector3(1, 0.05, 0))
+		await process_frame
+	ok(fx.parts.born == b0, "a jet pointing level blows nothing on the ground")
+	for i in 30:
+		fx.wash(Vector3(0, 0, 20), 8.0, 0.5, 1.0 / 30.0, Vector3(1, -1, 0))
+		await process_frame
+	var down_w: float = fx.blast_wind(Vector3(5, 0, 20)).length()
+	var up_w: float = fx.blast_wind(Vector3(-5, 0, 20)).length()
+	ok(fx.parts.born > b0 + 50 and down_w > 3.0 * up_w and down_w > 5.0, "a slanted jet blows downstream (%.1f m/s), hardly upstream (%.1f)" % [down_w, up_w])
+	lab.go_to(Vector3(2, 0, 20))
+	for i in 45:
+		fx.wash(Vector3(0, 0, 20), 8.0, 0.5, 1.0 / 30.0)
+		await process_frame
+	ok(cap.sprite.weather == &"wind", "standing in the blast, the captain braces as in a gale (%s)" % cap.sprite.weather)
+	await wait(2.0)
+
 	# bleeding: a trail of small drops that fade; a headache drains the colour
 	await fresh()
 	lab.go_to(Vector3(-10, 0, 4))

@@ -162,7 +162,7 @@ func _process(delta: float) -> void:
 			d["hm"].set_shader_parameter("strength", p)
 		# the blast on the ground
 		if gp > 0.02 and main.fx and not inside:
-			main.fx.wash(hit, 7.0 + dist * 0.4, gp * 0.6, delta)
+			main.fx.wash(hit, 7.0 + dist * 0.4, gp * 0.6, delta, dir)
 			blast_power = maxf(blast_power, gp)
 			belly += gp * 0.25
 	if belly > 0.0 and main.fx:
