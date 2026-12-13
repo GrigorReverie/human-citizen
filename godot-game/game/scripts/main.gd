@@ -153,6 +153,8 @@ func _apply_options() -> void:
 			set_preset(lv)
 	if _opts.has("livery"):
 		ship.set_livery(_opts["livery"])
+	if _opts.has("art"):
+		ship.set_art(_opts["art"] != "0")
 	if _opts.has("panels"):
 		for p in ship.info["panels"]:
 			if _opts["panels"] == "all" or _opts["panels"].split(",").has(p):

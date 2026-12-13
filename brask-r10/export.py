@@ -312,6 +312,8 @@ def main():
             g = o.name.split("__")[0]
             o["default_visible"] = g.endswith("_L0") or g.startswith("livery_factory")
     bpy.context.view_layer.update()
+    # the assembled scene, for bake.py (round 16: UV atlas + baked crease shadows; it writes the final brask.glb)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "brask_export_scene.blend"), check_existing=False)
     glb = os.path.join(OUT, "brask.glb")
     bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', export_yup=True, export_apply=True, export_extras=True,
                               export_materials='EXPORT', use_visible=False)

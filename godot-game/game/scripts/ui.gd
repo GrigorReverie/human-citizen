@@ -383,6 +383,12 @@ func _tab_paint() -> void:
 	b.pressed.connect(func(): ship.set_livery("trader"))
 	_row([a, b])
 	_body.add_child(_label("Factory: clean grey-green Brask Heavy paint. Used trader: Halden Haulage ochre, faded, grimy, rust and swapped panels. Engine stencils go when an engine's cheek is shot off.", 12))
+	_head("Art pass (baked crease shadows, panel seams, wear, bounce light)")
+	var on := _button("ART PASS", false, ship.art)
+	on.pressed.connect(func(): ship.set_art(true))
+	var off := _button("BEFORE", false, not ship.art)
+	off.pressed.connect(func(): ship.set_art(false))
+	_row([on, off])
 
 
 func _tab_engines() -> void:

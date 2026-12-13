@@ -134,6 +134,32 @@ web/             the browser build
 godot --headless --path godot-game/game --export-release "Web" ../web/index.html
 ```
 
+## Round 16: art pass (textures + shading, 2026-12-13)
+
+Why the game looked flat next to the Blender stills: no crease shadows, no panel seams, and a paint recipe that was a
+rough stand-in. Round 16 brings the Blender look into the game without painting a single texture by hand.
+
+- **One baked map** (`ships/brask/brask_bake.png`, 2048 px, about 7 cm per texel): R = form shadow (how much open sky a
+  point sees within 3.5 m: wing roots, pod gaps, recesses), G = crease dirt (the same within 45 cm), B = flatness (drops
+  near a convex edge: that is where paint wears to bare metal). Baked in Blender by `brask-r10/bake.py` from the scene
+  `export.py` saves (`brask_export_scene.blend`); it also writes the final `brask.glb`.
+  `python export.py -- <dir>` then `python bake.py -- <dir> size=2048 samples=4 ao=16` (bpy module or `blender -b -P`).
+- **UVs made for the job.** Flat projections in 18 directions, true scale, cut into 6 m tiles and shelf-packed. A face
+  that also exists in the clean mesh (most of every damage level) shares its texels; faces that look into closed spaces
+  get a third of the texels. Small parts (frames, pipes, cables: 40k faces) carry R and G in their vertex colours
+  instead. Glass, glows and livery stencils are left alone.
+- **Paint stays live.** The colours, both liveries, wear, grime, rust, swapped panels and the damage decals are still
+  computed in `shaders/paint.gdshader`, now with the same recipe as `brask-r10/art_look.py`: brick-laid panels (2.9 x
+  1.45 m on the sides, 2.9 x 1.9 m on top) with a dark seam and a batch tint per plate, swapped primer / white / grey
+  panels, sun fade on top, soft mottling, grime runs down the sides, road dust under the belly, chips, rust runs, bare
+  metal on the worn edges (B), dirt in the creases (G), primer on the inside of torn skin.
+- **Light.** The ship's own light (`ship_light`): the same painted sun and live height-buffer shadows, plus the form
+  shadow (in soft steps, so it reads as painted shadow shapes) on the fill light, crease shadow under the sun, warm
+  bounce from the sunlit pad onto down faces and only a little fill where the pad below lies in the ship's own shadow
+  (a few height-buffer taps per vertex), and a small sun glint on worn edges.
+- **Before / after:** TEST > Paint > ART PASS / BEFORE, or `?art=0`.
+- No ground in the bake (the ship flies), and no baked sun: everything stays right at any sun angle and in the air.
+
 ## Round 15 (Grigor's look, 2026-12-11)
 
 - **Removed armour lies on the pad.** Service panels no longer hang open on hinges: the wing access panel, the engine

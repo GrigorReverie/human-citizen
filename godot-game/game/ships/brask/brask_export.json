@@ -93448,5 +93448,27 @@
   },
   "_clashes": {}
  },
- "triangles": 115792
+ "triangles": 115792,
+ "bake": {
+  "file": "brask_bake.png",
+  "size": 2048,
+  "texels_per_m": 14.6,
+  "samples": 64,
+  "channels": {
+   "R": "form shadow: ambient occlusion, rays up to 3.5 m",
+   "G": "crease dirt: ambient occlusion, rays up to 0.45 m",
+   "B": "flatness: 1 on flat skin, lower within about 7 cm of a convex edge"
+  },
+  "skins": {
+   "meshes": 373,
+   "islands": 16060,
+   "source": "TEXCOORD_0 into the atlas; faces that also exist in the L0 mesh share its texels"
+  },
+  "small_parts": {
+   "meshes": 240,
+   "source": "COLOR_0 (linear): R form shadow, G crease dirt"
+  },
+  "unbaked": "glass, glow_fire, glow_blue, livery_* groups: no UVs and no colours (treat as 1, 1, 1)",
+  "states": "L0 clean; L1 = L0 mesh; L2 / L3 with every zone at that level; OPEN with every service panel open; no ground in the bake"
+ }
 }
