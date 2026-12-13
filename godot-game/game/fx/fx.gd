@@ -292,6 +292,8 @@ func _mark_rates(i: int, dt: float) -> void:
 	var k := marks.kind[i]
 	if k == FxMarks.GEAR:
 		r *= 0.15
+	elif k == FxMarks.SWEEP:
+		r = r * 0.4 + (0.03 * rain if out else 0.0)
 	elif k == FxMarks.BLOT:
 		r *= 3.0
 	marks.wear[i] += r * dt
@@ -665,7 +667,7 @@ func wash(c: Vector3, radius: float, power: float, delta: float) -> void:
 	if power <= 0.01:
 		return
 	marks.wear_radius(c, radius * 0.8, power * delta * 0.9)
-	_sweep(c, radius, power)
+	_sweep(c, radius, power, delta)
 	# the engines throb: the push comes in surges, not a steady hiss
 	var throb := 0.7 + 0.3 * sin(now * 21.0 + c.x * 0.7) + 0.2 * sin(now * 57.0 + c.z)
 	_wash_acc += power * delta * (180.0 if phone else 420.0) * throb
@@ -740,27 +742,75 @@ func _spray(p: Vector3, d: Vector3, power: float) -> void:
 			_rng.randf_range(0.02, 0.05), 0.03, FxParticles.DROP, 1.5 if air > 0.0 else 0.0, g, p.y, 0.3)
 
 
-## The ground under a pod, swept by the blast: one mark per pod, once it has blown hard for a moment.
-func _sweep(c: Vector3, radius: float, power: float) -> void:
-	if power < 0.25 or depth_at(c) > 0.0:
+## The ground under a jet, swept by the blast: streaks of random length laid radially around the jet's ground spot.
+## They come quickly at first and slower the longer she hovers, up to a cap, so the ground gets more and more streaked
+## but never becomes one clean patch. They weather like the ground they are on (long; rain takes them faster).
+## On snow the blast melts a bowl instead (deep snow map) and leaves wet slush streaks.
+var _blast := {}          # Vector2i cell (3 m) -> [streaks made, spawn accumulator, last sim time]
+const SWEEP_CAP := 30
+
+
+func _sweep(c: Vector3, radius: float, power: float, delta: float) -> void:
+	if power < 0.12 or depth_at(c) > 0.0:
 		return
 	var key := surface_at(c)
 	var s := FxSurfaces.get_s(key)
 	if s["print"] <= 0.0 and blast_film != &"":
 		key = blast_film
 		s = FxSurfaces.get_s(key)
+	if key == &"snow":
+		_melt(c, radius, power, delta)
 	if s["print"] <= 0.0 or key == &"mud":
 		return
-	for i in range(_sweeps.size() - 1, -1, -1):
-		var w := _sweeps[i]
-		if sim - w.z > 40.0:
-			_sweeps.remove_at(i)
-		elif Vector2(w.x - c.x, w.y - c.z).length() < 3.0:
-			return
-	_sweeps.append(Vector3(c.x, c.z, sim))
-	var r := clampf(radius * 0.6, 3.0, 6.5)
-	marks.add(sim, FxMarks.SWEEP, Vector3(c.x, ground_y(c), c.z), _rng.randf() * TAU, Vector2(r, r) * 2.0, s["col"], 1.0, 0.0,
-		FxSurfaces.index(key), 4.0, false)
+	var cell := Vector2i(roundi(c.x / 3.0), roundi(c.z / 3.0))
+	var b: Array = _blast.get(cell, [0, 0.0, sim])
+	if sim - float(b[2]) > 90.0:
+		b = [0, 0.0, sim]                 # the old streaks have weathered: room for new ones
+	var made: int = b[0]
+	b[1] = float(b[1]) + 7.0 * exp(-float(made) / 12.0) * power * delta
+	var R := clampf(radius * 0.75, 3.0, 8.0)
+	var gy := ground_y(c)
+	while float(b[1]) >= 1.0 and made < SWEEP_CAP:
+		b[1] = float(b[1]) - 1.0
+		made += 1
+		var a := _rng.randf() * TAU
+		var dir := Vector3(cos(a), 0, sin(a))
+		var L := R * lerpf(0.18, 1.15, pow(_rng.randf(), 1.4))
+		var r0 := R * _rng.randf_range(0.1, 0.5)
+		var w := lerpf(0.12, 0.5, _rng.randf()) * (0.6 + 0.5 * L / R)
+		var p := c + dir * (r0 + L * 0.5)
+		p.y = gy
+		var col: Color = s["col"]
+		if key == &"snow":
+			col = Color(0.42, 0.47, 0.55)
+		marks.add(sim, FxMarks.SWEEP, p, atan2(-dir.x, -dir.z), Vector2(w * 2.0, L), col, 1.0, _rng.randf(),
+			FxSurfaces.index(key), 4.0, false)
+	b[0] = made
+	b[2] = sim
+	_blast[cell] = b
+	if _blast.size() > 64:
+		for k in _blast.keys():
+			if sim - float(_blast[k][2]) > 90.0:
+				_blast.erase(k)
+
+
+## Snow under a hovering jet melts: a bowl that widens and deepens while she hovers (on the deep-snow map).
+var melted := 0.0          # metres of snow melted at the deepest spot so far (tests)
+var _melt_d := {}          # cell -> Vector2(depth melted, depth at the last carve)
+
+
+func _melt(c: Vector3, radius: float, power: float, delta: float) -> void:
+	var cell := Vector2i(roundi(c.x / 2.0), roundi(c.z / 2.0))
+	var m: Vector2 = _melt_d.get(cell, Vector2.ZERO)        # x = melted depth, y = depth at the last carve
+	m.x = minf(1.3, m.x + power * delta * 0.05)
+	melted = maxf(melted, m.x)
+	if m.x - m.y >= 0.04 or (m.y == 0.0 and m.x > 0.01):
+		# carving is costly (2.5 cm pixels): only when another 4 cm has gone
+		m.y = m.x
+		var r := clampf(radius * 0.3, 1.2, 2.5) * (0.6 + 0.4 * minf(1.0, m.x / 0.3))
+		var p := Vector2(c.x, c.z)
+		deform.carve(p, p + Vector2(0.01, 0), r, r, m.x, m.x, r * 0.6)
+	_melt_d[cell] = m
 
 
 ## Wears away every mark within radius of c (blast, flood, a dragged crate...). amount 1 = gone.
@@ -772,5 +822,8 @@ func clear() -> void:
 	for i in _trail.size():
 		_trail[i] = Vector4(0, 0, -100, 0)
 	marks.clear()
+	_blast.clear()
+	_melt_d.clear()
+	melted = 0.0
 	deform.clear()
 	parts.clear(now)

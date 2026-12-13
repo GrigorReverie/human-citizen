@@ -90,26 +90,22 @@ vec3 look_in(vec2 p, float kind, vec2 hs, float depth, float hx) {
 	return vec3(4.0, depth, step(0.0, ellipse(f2 + sun_off * depth - hc, hr)));
 }
 
-// engine blast: swept-clean centre, radial streaks, the dust piled up in a ring at the edge
-vec4 swept(vec2 p, vec2 hs, float wear, vec3 base) {
-	float r = length(p) / hs.x;
-	if (r > 1.0) return vec4(0.0);
-	float a = atan(p.y, p.x);
-	float n = fract(sin(floor(a * 36.0 / 6.2832 * 2.0) * 91.7) * 4375.85);
-	float n2 = fract(sin(floor(a * 36.0 / 6.2832 * 5.0) * 37.3) * 2531.1);
-	float streak = smoothstep(0.55, 0.95, n) * smoothstep(0.15, 0.5, r) * (1.0 - smoothstep(0.8, 0.95, r));
-	float fine = smoothstep(0.7, 1.0, n2) * smoothstep(0.3, 0.6, r) * (1.0 - smoothstep(0.85, 0.97, r));
-	float ring = smoothstep(0.78, 0.9, r) * (1.0 - smoothstep(0.93, 1.0, r));
-	float clean = 1.0 - smoothstep(0.1, 0.75, r);
-	vec3 light = mix(base, vec3(1.0), 0.28);
-	vec3 dark = base * 0.62;
-	vec3 col = light;
-	float al = clean * 0.32;
-	col = mix(col, dark, streak * 0.9);
-	al = max(al, streak * 0.42 + fine * 0.22);
-	col = mix(col, light * 1.05, ring);
-	al = max(al, ring * 0.5);
-	return vec4(col, al * (1.0 - smoothstep(0.4, 1.0, wear)));
+// engine blast: ONE streak of ground blown clean (Grigor 2026-12-13: no bright rim, random lengths, more of them
+// the longer she hovers, never a clean patch). Thin at the inner end (toward the jet), wider and fading outward,
+// ragged edges, a few grain lines. Fx lays many of them radially around each jet's ground spot.
+vec4 swept(vec2 p, vec2 hs, float wear, vec3 base, float seed) {
+	float v = p.y / hs.y;
+	if (abs(v) > 1.0) return vec4(0.0);
+	float t = v * 0.5 + 0.5;
+	float w = hs.x * mix(0.3, 1.0, sqrt(t));
+	float rag = 0.2 * sin(p.y * 6.0 + seed * 13.0) + 0.13 * sin(p.y * 15.0 + seed * 5.0);
+	float u = abs(p.x - 0.12 * hs.x * sin(p.y * 1.7 + seed * 9.0)) / max(w * (1.0 + rag), 1e-3);
+	float body = 1.0 - smoothstep(0.45, 1.0, u);
+	float ends = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.5, 1.0, t));
+	float lines = 0.7 + 0.3 * sin(p.x / max(w, 1e-3) * 8.0 + seed * 3.0);
+	vec3 col = base * 0.6;
+	float al = body * ends * lines * 0.46;
+	return vec4(col, al * (1.0 - smoothstep(0.35, 1.0, wear)));
 }
 
 // dry sand: the walls ran in as the boot came out, so only a soft, slightly wider dish is left,
@@ -164,7 +160,7 @@ void fragment() {
 	if (kind > 5.5 && kind < 8.5) {
 		float vis0 = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
 		if (kind > 7.5) {
-			vec4 sw = swept(lp, half_size, wear, tint.rgb);
+			vec4 sw = swept(lp, half_size, wear, tint.rgb, cust.w * 7.0);
 			vec3 sc = paint_light(sw.rgb, vec3(0.0, 1.0, 0.0), vis0);
 			ALBEDO = sc * sw.a;
 			ALPHA = sw.a;

@@ -39,6 +39,16 @@ const GEAR_TIME := 7.0          # s, end to end: bay doors open, legs fold in, d
 const GEAR_MIN := 4.0           # m, the gear only moves above this; with the gear not down she holds here
 const PODS_MIN := 8.0           # m, with the engines swung back (flight) she can't hold a hover lower than this
 const HANG := 3.0               # m above the landed height where the legs hang fully stretched
+## round 17 (Grigor 2026-12-13): smooth lift-off and climb, pods tilt with speed (hover -> flight -> hover),
+## line-up hold at 10 m
+const V_FLAT := 26.0            # m/s ahead: the pods have tipped all the way to flight
+const V_HOVER := 14.0           # m/s: slowing below this, hover takes over again and the pods swing back down
+const HOVER_CAP := 9.0          # m/s, top speed with the pods straight down
+const REVERSE_TILT := 0.12      # backing up: the pods tip a little past straight down
+const ACC_UP := 2.0             # m/s2, how quickly the climb rate builds
+const ACC_DOWN := 2.4
+const TURN_ACC := deg_to_rad(45.0)   # rad/s2: turns start and stop softly
+const LINE_UP_HOLD := 10.0      # m: coming down not yet lined up, she holds here (or where she is, if lower)
 
 var main: Node3D
 var ship: Brask
@@ -66,6 +76,10 @@ var engine_power := 0.0         # 0..1, smoothed: what the burners give (glow, p
 var vz_now := 0.0               # m/s, climb rate this frame
 var squash_t := 9.0             # s since touchdown (the legs give a little)
 var _floor_warned := ""
+var vz_v := 0.0                 # m/s, smoothed climb rate
+var yaw_rate := 0.0             # rad/s, smoothed turn
+var hovering := true            # hover (pods follow speed) or flight (pods flat); AUTO switches by speed
+var fwd_speed := 0.0            # m/s along the nose (tests, HUD)
 
 # view sequence
 var want_inside := false
@@ -128,6 +142,9 @@ func take_off() -> String:
 	auto_land = false
 	gear_up = false
 	pods_hover = true
+	hovering = true
+	vz_v = 0.0
+	yaw_rate = 0.0
 	ship.set_tilt_goal(1.0)
 	main.close_panels()
 	return ""
@@ -138,6 +155,7 @@ func land() -> void:
 		auto_land = true
 		gear_up = false
 		pods_hover = true
+		hovering = true
 
 
 # ------------------------------------------------------------------ ship controls (the panel in the chair)
@@ -160,6 +178,7 @@ func set_pods(hover: bool) -> void:
 		warn.emit("Too low to swing the engines back: climb above %d m." % int(PODS_MIN))
 		return
 	pods_hover = hover
+	hovering = hover
 	if not hover:
 		auto_land = false
 
@@ -196,8 +215,8 @@ func floor_alt() -> float:
 	var f := 0.0
 	if gear_up or gear_shown() > 0.001:
 		f = GEAR_MIN
-	if not pods_hover or ship.tilt < 0.98:
-		f = maxf(f, PODS_MIN)
+	if not auto and not pods_hover and absf(fwd_speed) < V_HOVER:
+		f = maxf(f, PODS_MIN)          # pods swung back by hand and slow: no hover lift
 	return f
 
 
@@ -246,77 +265,152 @@ func _process(delta: float) -> void:
 	_apply(dt, engine_power, th)
 
 
-## gear and pods follow the orders (AUTO gives the orders itself: down and hover below 30 m)
+## gear and pods follow the orders. AUTO: gear down below 30 m, up above; the pods follow the speed: they tip
+## forward as she speeds up out of a hover until they lie flat (flight), and swing back down once she slows below
+## V_HOVER. Backing up tips them a little past straight down. A manual ENGINES order fixes them.
 func _controls(dt: float) -> void:
 	if auto and not auto_land:
 		var low := alt < ALIGN_ALT
 		gear_up = not low and alt >= GEAR_MIN
-		pods_hover = low
+	var tilt_goal := 1.0
+	if auto or auto_land:
+		if hovering:
+			if fwd_speed >= 0.0:
+				tilt_goal = 1.0 - smoothstep(2.0, V_FLAT, fwd_speed)
+			else:
+				tilt_goal = 1.0 + REVERSE_TILT * clampf(-fwd_speed / HOVER_SPEED, 0.0, 1.0)
+			if fwd_speed >= V_FLAT - 1.0 and ship.tilt <= 0.03 and not auto_land:
+				hovering = false
+		else:
+			tilt_goal = 0.0
+			if speed() < V_HOVER or auto_land:
+				hovering = true
+		pods_hover = hovering
+	else:
+		tilt_goal = 1.0 if pods_hover else 0.0
 	var goal := 1.0 if gear_up else 0.0
 	if goal > ship.gear and alt < GEAR_MIN - 0.01:
 		goal = ship.gear
 	ship.gear = move_toward(ship.gear, goal, dt / GEAR_TIME)
-	ship.set_tilt_goal(1.0 if pods_hover else 0.0)
+	ship.set_tilt_goal(tilt_goal)
+
+
+## move a speed toward a target at up to `acc` m/s2, slowing the change in the last couple of m/s (no jolt)
+func _ease_to(v: float, target: float, acc: float, dt: float) -> float:
+	var d := target - v
+	var step := minf(acc * dt, absf(d) * minf(1.0, dt * 1.5) + 0.02 * dt)
+	return v + signf(d) * minf(step, absf(d))
+
+
+## turn toward a heading with a soft start and stop (rate builds at TURN_ACC, eases off near the goal)
+func _turn_to(want: float, max_rate: float, dt: float) -> void:
+	var err := angle_difference(h, want)
+	var goal := clampf(err * 1.6, -max_rate, max_rate)
+	yaw_rate = move_toward(yaw_rate, goal, TURN_ACC * dt)
+	h += yaw_rate * dt
+
+
+func _hold_turn(dt: float) -> void:
+	yaw_rate = move_toward(yaw_rate, 0.0, TURN_ACC * dt)
+	h += yaw_rate * dt
 
 
 func _fly(dt: float) -> void:
 	var low := alt < ALIGN_ALT
-	var vz := 0.0
+	# vertical: a target climb rate, reached smoothly (no jumps off the pad)
+	var vz_t := 0.0
+	var descending := false
 	if _climb > 0.0 and not down and not auto_land:
-		vz = 6.0
+		vz_t = lerpf(1.2, 5.0, clampf(alt / 6.0, 0.0, 1.0))      # lifts gently, climbs once clear
 		if alt >= _climb:
 			_climb = 0.0
 	if up and seated:
-		vz = 8.0
+		vz_t = 8.0
 		auto_land = false
 		_climb = 0.0
 	elif (down and seated) or auto_land:
-		vz = -9.0 if alt > ALIGN_ALT else -3.5
+		vz_t = -9.0 if alt > ALIGN_ALT else -3.5
+		if alt < 3.0:
+			vz_t = maxf(vz_t, -lerpf(0.7, 3.5, alt / 3.0))      # eases onto the pad
 		_climb = 0.0
+		descending = true
+	vz_v = move_toward(vz_v, vz_t, (ACC_UP if vz_t > vz_v else ACC_DOWN) * dt)
+	# stick
 	var mag := minf(1.0, stick.length()) if seated else 0.0
 	var dir := Vector2.ZERO
 	if mag > 0.08:
 		dir = screen_to_ground(stick).normalized()
-	var err := angle_difference(h, LAND_H)
-	if low:
-		# hover: the stick slides the ship, the heading belongs to the line-up
-		var k := minf(1.0, dt * 1.2)
-		vel += (dir * mag * HOVER_SPEED - vel) * k
+	var shown := _drawn(h)
+	var n := nose(shown)
+	var side := Vector2(-n.y, n.x)
+	var fwd := vel.dot(n)
+	var lat := vel.dot(side)
+	var tl := clampf(ship.tilt, 0.0, 1.0)
+	var cap := lerpf(HOVER_CAP, TOP_SPEED * thrust_factor, 1.0 - tl)
+	var lining_up := low and descending
+	var want := atan2(-dir.y, dir.x)
+	if tl >= 0.5:
+		# hover: the stick slides her; ahead she speeds up (and the pods tip with the speed), back she backs off
+		var ahead := dir.dot(n) * mag
+		var fwd_t := cap * ahead if ahead >= 0.0 else HOVER_SPEED * ahead
+		var lat_t := HOVER_SPEED * dir.dot(side) * mag
 		if auto_land:
-			vel *= 1.0 - minf(1.0, dt * 2.0)
-		h += clampf(err, -ALIGN_TURN * dt, ALIGN_TURN * dt)
-		if on_pad():
+			fwd_t = 0.0
+			lat_t = 0.0
+		# a big ship: speed builds and bleeds at a steady rate, softened near the target
+		fwd = _ease_to(fwd, fwd_t, 1.6 if absf(fwd_t) > absf(fwd) else 1.9, dt)
+		lat = _ease_to(lat, lat_t, 1.4, dt)
+		if lining_up:
+			_turn_to(LAND_H, ALIGN_TURN, dt)
+		elif mag > 0.08 and dir.dot(n) > 0.3:
+			_turn_to(want, TURN * mag, dt)          # pushing ahead-ish: the nose comes round to the stick
+		else:
+			_hold_turn(dt)
+		if on_pad() and low and mag <= 0.08:
 			pos += (pad - pos) * minf(1.0, dt * 0.8)
 	else:
-		var shown := _drawn(h)
-		var n := nose(shown)
-		var side := Vector2(-n.y, n.x)
-		var fwd := vel.dot(n)
-		var lat := vel.dot(side)
+		# flight: the nose turns to the stick, thrust once it points within NOSE_GATE; the wings carry her
+		# round, so her path swings after the nose (speed kept) with a little sideways drift
+		var sp := vel.length()
+		if sp > 0.5:
+			var va := atan2(vel.y, vel.x)
+			var na := atan2(n.y, n.x)
+			va += clampf(angle_difference(va, na), -TURN * 0.9 * dt, TURN * 0.9 * dt)
+			var nv := Vector2(cos(va), sin(va)) * sp
+			fwd = nv.dot(n)
+			lat = nv.dot(side)
 		var target := fwd if not seated else 0.0      # nobody at the stick: the pilot holds course and speed
+		if auto_land:
+			target = 0.0
 		if mag > 0.08:
-			var want := atan2(-dir.y, dir.x)
-			h += clampf(angle_difference(h, want), -TURN * dt, TURN * dt)
+			_turn_to(want, TURN, dt)
 			if absf(angle_difference(shown, want)) < NOSE_GATE:
-				target = TOP_SPEED * thrust_factor * mag
+				target = cap * mag
 			else:
-				target = fwd * 0.6
-		fwd += (target - fwd) * minf(1.0, dt * 0.7)
-		lat *= maxf(0.0, 1.0 - 0.7 * dt)
-		vel = n * fwd + side * lat
+				target = fwd * 0.97              # no thrust off the nose: she carries her speed round the turn
+		elif lining_up:
+			_turn_to(LAND_H, ALIGN_TURN, dt)
+		else:
+			_hold_turn(dt)
+		fwd = _ease_to(fwd, target, 3.0 if target > fwd else 2.2, dt)
+		lat = _ease_to(lat, 0.0, 1.5, dt)
+	fwd = minf(fwd, cap + 0.5)
+	vel = n * fwd + side * lat
+	fwd_speed = fwd
 	h = wrapf(h, -PI, PI)
 	pos += vel * dt
-	if not pods_hover and alt < ALIGN_ALT:
-		vel = vel.limit_length(HOVER_SPEED * 0.5)       # pods aft and slow: she can't slide about much
-	elif pods_hover and alt >= ALIGN_ALT:
-		vel = vel.limit_length(TOP_SPEED * 0.5)         # pods pointing down push her up, not forward
+	# floors: lined up to land, gear down, engines able to hold her
 	var aligned := absf(angle_difference(h, LAND_H)) < deg_to_rad(1.0)
 	var fl := floor_alt()
-	var lo := maxf(0.0 if aligned else 2.0, fl)
+	var lo := fl
+	if not aligned:
+		lo = maxf(lo, minf(LINE_UP_HOLD, maxf(alt, 0.0)) if low else 0.0)     # finish the turn before coming lower
+	if vz_v < 0.0:
+		vz_v = maxf(vz_v, -sqrt(2.0 * ACC_DOWN * maxf(alt - lo, 0.0)))        # brakes softly onto the floor
 	var before := alt
-	alt = clampf(alt + vz * dt, minf(lo, maxf(alt, 0.0)), 400.0)
+	alt = clampf(alt + vz_v * dt, minf(lo, maxf(alt, 0.0)), 400.0)
 	vz_now = (alt - before) / maxf(dt, 1e-4)
-	if vz < 0.0 and fl > 0.0 and alt <= fl + 0.01 and not auto_land:
+	if vz_t < 0.0 and fl > 0.0 and alt <= fl + 0.05 and not auto_land:
 		var why := "Gear is up: put it DOWN to land." if (gear_up or gear_shown() > 0.001) else "Engines are swung back: set them to HOVER to come lower."
 		if why != _floor_warned:
 			_floor_warned = why
@@ -327,12 +421,15 @@ func _fly(dt: float) -> void:
 		_was_low = low
 		if low:
 			low_pass.emit()
-	if alt <= 0.0 and aligned and vz < 0.0:
+	if alt <= 0.001 and aligned and vz_t < 0.0:
 		alt = 0.0
 		h = LAND_H
 		vel = Vector2.ZERO
+		vz_v = 0.0
+		yaw_rate = 0.0
 		auto_land = false
 		phase = "parked"
+		hovering = true
 		ship.set_tilt_goal(0.0)
 		squash_t = 0.0
 		touched_down.emit()

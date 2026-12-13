@@ -145,8 +145,8 @@ func _process(delta: float) -> void:
 		var gp := 0.0
 		var hit := pn
 		var dist := 99.0
-		if dir.y < -0.25:
-			dist = (pn.y - gy) / -dir.y
+		if dir.y < -0.08:
+			dist = (pn.y - gy) / -dir.y          # tipped jets reach the ground further back, weaker
 			hit = pn + dir * dist
 			hit.y = gy
 			gp = p * clampf(1.0 - dist / REACH, 0.0, 1.0)
