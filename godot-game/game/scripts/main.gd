@@ -205,6 +205,13 @@ func _apply_options() -> void:
 					ship.tilt_goal = 1.0 if flight.pods_hover else 0.0
 					ship.tilt = ship.tilt_goal
 			flight.engine_power = 0.7
+			if _opts.has("speed"):        # stills: moving along the nose; the pods take the matching tilt
+				var sp := float(_opts["speed"])
+				flight.vel = flight.nose(flight.h) * sp
+				flight.fwd_speed = sp
+				flight.hovering = sp < Flight.V_FLAT
+				ship.tilt_goal = (1.0 - smoothstep(2.0, Flight.V_FLAT, sp)) if flight.hovering else 0.0
+				ship.tilt = ship.tilt_goal
 			if _opts.has("gearpos"):      # stills: gear part-way (it keeps moving toward the gear= order)
 				ship.gear = float(_opts["gearpos"])
 			flight.shown_h = flight.h

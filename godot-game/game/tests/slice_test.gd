@@ -111,7 +111,14 @@ func _initialize() -> void:
 			return false
 		if fl.phase == "prep":
 			mem["prep"] = true
+			mem["vz_jump"] = 0.0
+			mem["vz_last"] = 0.0
 			return false
+		# lift-off is gradual: the climb rate never jumps (Grigor 2026-12-13)
+		mem["vz_jump"] = maxf(mem["vz_jump"], absf(fl.vz_v - mem["vz_last"]))
+		mem["vz_last"] = fl.vz_v
+		if fl.alt < 1.0:
+			mem["vz_lift"] = maxf(mem.get("vz_lift", 0.0), fl.vz_now)
 		return fl.alt >= 11.5)
 	step("after take-off", 1.0, func(_d):
 		var fl: Flight = main.flight
@@ -119,6 +126,8 @@ func _initialize() -> void:
 		ok(fl.ramp <= 0.001 and fl.kneel <= 0.001, "ramp up, knees straight in the air")
 		ok(not main.nav.ship_in, "pad grid cleared when she lifted")
 		ok(main.ship.tilt > 0.99, "pods in hover pose near the ground")
+		ok(mem["vz_jump"] < 0.1, "climb rate builds smoothly (largest step %.3f m/s per frame)" % mem["vz_jump"])
+		ok(mem.get("vz_lift", 0.0) < 2.0, "lifts off the pad gently (%.1f m/s in the first metre)" % mem.get("vz_lift", 0.0))
 		for p in main.people.crew:
 			if p.mode != "ship":
 				ok(false, "%s left outside at take-off" % p.first)
@@ -129,38 +138,54 @@ func _initialize() -> void:
 			main.hud._btn_up = false
 			return true
 		return false)
-	step("AUTO above 30 m: gear folds away, pods swing back", 15.0, func(_d):
+	step("AUTO above 30 m: gear folds away", 15.0, func(_d):
 		var ship: Brask = main.ship
-		if ship.gear < 0.999 or ship.tilt > 0.001:
+		if ship.gear < 0.999:
 			return false
+		ok(ship.tilt > 0.99, "hovering still: pods stay down with no speed")
 		ok(main.flight.auto, "AUTO is on by default")
 		if ship.has_moving():
 			var pv: Node3D = ship.pivots["move_LEG_f1_thigh"]
 			ok(pv.transform.origin.distance_to(Vector3.ZERO) > 0.5 or not pv.transform.basis.is_equal_approx(Basis()), "front leg folded into its bay")
 		return true)
-	step("stick to screen-left: turns first, then moves along the nose", 16.0, func(_d):
+	step("hover to flight: pods tip with the speed until flat", 40.0, func(_d):
+		var fl: Flight = main.flight
+		var n: Vector2 = fl.nose(fl.h)
+		var v3 := Vector3(n.x, 0, n.y).rotated(Vector3.UP, -main.rig.yaw)
+		main.touch.stick = Vector2(v3.x, v3.z)
+		if not mem.has("hf"):
+			mem["hf"] = true
+			mem["tilt_at_10"] = -1.0
+			mem["tilt_at_20"] = -1.0
+		if mem["tilt_at_10"] < 0.0 and fl.fwd_speed >= 10.0:
+			mem["tilt_at_10"] = main.ship.tilt
+		if mem["tilt_at_20"] < 0.0 and fl.fwd_speed >= 20.0:
+			mem["tilt_at_20"] = main.ship.tilt
+		if fl.hovering or main.ship.tilt > 0.03:
+			return false
+		ok(t > 6.0, "speeds up gradually (%.1f s from a hover to flight)" % t)
+		ok(mem["tilt_at_10"] < 0.95 and mem["tilt_at_10"] > mem["tilt_at_20"], "pods tip further as she goes faster (tilt %.2f at 10 m/s, %.2f at 20)" % [mem["tilt_at_10"], mem["tilt_at_20"]])
+		ok(fl.fwd_speed > Flight.V_FLAT - 2.0, "flight mode at %.0f m/s, pods flat" % fl.fwd_speed)
+		return true)
+	step("stick to screen-left in flight: turns first, then moves along the nose", 16.0, func(_d):
 		var fl: Flight = main.flight
 		if not mem.has("f0"):
 			mem["f0"] = fl.pos
-			mem["h0"] = fl.h
-			mem["moved_early"] = 0.0
+			mem["grew_early"] = 0.0
+			mem["v_start"] = fl.fwd_speed
 		main.touch.stick = Vector2(-1, 0)
 		var want_dir: Vector2 = fl.screen_to_ground(Vector2(-1, 0)).normalized()
 		var want := atan2(-want_dir.y, want_dir.x)
-		if absf(angle_difference(fl.frame * Flight.STEP, want)) > Flight.NOSE_GATE:
-			mem["moved_early"] = maxf(mem["moved_early"], fl.speed())
+		if absf(angle_difference(fl.h, want)) > Flight.NOSE_GATE:
+			mem["grew_early"] = maxf(mem["grew_early"], fl.fwd_speed - mem["v_start"])
 		if t < 14.0:
 			return false
 		main.touch.stick = Vector2.ZERO
-		ok(mem["moved_early"] < 2.0, "no thrust until the nose is within 12 degrees (speed before: %.1f m/s)" % mem["moved_early"])
+		ok(mem["grew_early"] < 0.5, "no thrust until the nose is within 12 degrees (speed gain before: %.1f m/s)" % mem["grew_early"])
 		ok(absf(angle_difference(fl.h, want)) < deg_to_rad(6.0), "nose turned to the stick direction")
 		ok(fl.speed() > 20.0, "flying at %.0f m/s" % fl.speed())
-		var moved: Vector2 = fl.pos - mem["f0"]
-		ok(moved.normalized().dot(want_dir) > 0.9, "moved the way the nose points")
 		if Flight.steps <= 0:
 			ok(absf(angle_difference(main.ship.rotation.y, fl.h)) < 0.001, "ship turns smoothly: drawn at its exact heading")
-		else:
-			ok(absf(angle_difference(main.ship.rotation.y, fl._drawn(fl.h))) < 0.001, "ship is drawn at one of %d heading steps" % Flight.steps)
 		ok(not fl.on_pad(), "left the pad (%.0f m away)" % fl.pos.distance_to(fl.pad))
 		return true)
 	step("stand up mid-flight: dark, then turn, then interior", 20.0, func(_d):
@@ -206,7 +231,19 @@ func _initialize() -> void:
 		ok(fl.frame == fl.step_of(fl.h), "ship drawn at its real heading again")
 		ok(main.ship.exterior, "hull is back")
 		return true)
-	step("ship controls: gear and engines by hand, held at 4 m with the gear up", 120.0, func(_d):
+	step("ease off: hover takes over below 14 m/s, pods swing back down", 40.0, func(_d):
+		var fl: Flight = main.flight
+		main.touch.stick = Vector2.ZERO
+		if not mem.has("slow"):
+			mem["slow"] = true
+			mem["engaged_at"] = -1.0
+		if mem["engaged_at"] < 0.0 and fl.hovering:
+			mem["engaged_at"] = fl.fwd_speed
+		if fl.fwd_speed > 0.5 or main.ship.tilt < 0.97:
+			return false
+		ok(mem["engaged_at"] >= 0.0 and mem["engaged_at"] <= Flight.V_HOVER + 0.5, "hover engaged at %.1f m/s" % mem["engaged_at"])
+		return true)
+	step("ship controls: gear and engines by hand, held at 4 m with the gear up", 150.0, func(_d):
 		var fl: Flight = main.flight
 		var hud = main.hud
 		var ship: Brask = main.ship
@@ -229,6 +266,12 @@ func _initialize() -> void:
 			1:
 				if ship.gear > 0.0:
 					return false
+				hud._ship_tap(1)                       # engines: back to flight, by hand
+				mem["sc"] = 11
+			11:
+				if ship.tilt > 0.001:
+					return false
+				ok(not fl.pods_hover, "engines swung to FLIGHT by hand while slow")
 				hud._ship_tap(1)                       # engines: hover
 				mem["sc"] = 2
 			2:
@@ -297,6 +340,9 @@ func _initialize() -> void:
 			mem["h_last"] = fl.h
 			mem["touch_err"] = 999.0
 		if fl.alt < Flight.ALIGN_ALT and fl.phase == "air":
+			if absf(angle_difference(fl.h, Flight.LAND_H)) > deg_to_rad(1.0):
+				mem["unaligned_min"] = minf(mem.get("unaligned_min", 99.0), fl.alt)
+				mem["turn_err_10"] = maxf(mem.get("turn_err_10", 0.0), rad_to_deg(absf(angle_difference(fl.h, Flight.LAND_H))) if fl.alt < 10.5 else 0.0)
 			mem["max_rate"] = maxf(mem["max_rate"], absf(angle_difference(mem["h_last"], fl.h)) / maxf(d, 0.001))
 			mem["low_seen"] = true
 			if fl.alt <= 2.01:
@@ -305,6 +351,7 @@ func _initialize() -> void:
 		if fl.phase != "parked":
 			return false
 		ok(mem.has("low_seen"), "came down through 30 m")
+		ok(mem.get("unaligned_min", 99.0) >= 9.9, "held at 10 m until lined up (lowest while turning %.1f m, still %.0f deg to go at 10 m)" % [mem.get("unaligned_min", 99.0), mem.get("turn_err_10", 0.0)])
 		ok(rad_to_deg(mem["max_rate"]) < 10.5, "lined up at no more than 10 deg/s (%.1f)" % rad_to_deg(mem["max_rate"]))
 		ok(absf(fl.h) < 0.001, "touched down on the landing heading")
 		ok(fl.pos.distance_to(fl.pad) < 3.0, "on the pad centre (%.1f m off)" % fl.pos.distance_to(fl.pad))

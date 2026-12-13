@@ -23,7 +23,7 @@ void fragment() {
 	float sp2 = wx_noise(vec2(ang * 5.0 - TIME * 8.0, h * 16.0 - TIME * 2.5 + seed));
 	float fade = (1.0 - smoothstep(0.55, 1.0, h)) * smoothstep(0.0, 0.04, h);
 	float rimk = abs(dot(normalize(NORMAL), vec3(0.0, 0.0, 1.0)));
-	if (fx_style < 0.5) {
+	if (true) {                // Grigor 2026-12-13: the soft devils looked better; painted ribbons kept below, unused
 		float body = 0.3 + 0.7 * smoothstep(0.25, 0.8, sp * 0.65 + sp2 * 0.35);
 		ALBEDO = mix(vec3(0.60, 0.43, 0.28), vec3(0.86, 0.70, 0.50), sp);
 		ALPHA = body * fade * smoothstep(0.05, 0.6, rimk) * 0.72 * strength;
