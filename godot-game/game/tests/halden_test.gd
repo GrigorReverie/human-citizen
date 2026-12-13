@@ -167,5 +167,17 @@ func run() -> void:
 	await frames(3)
 	check("dust drifts with the weather's wind", fx.wind.length() > 5.0 and fx.wind.normalized().dot(wx.wind_dir) > 0.99, "fx wind %s weather %.1f %s" % [fx.wind, wx.wind_now, wx.kind])
 	wx.snap("clear")
+	# --- painted effects (Grigor 2026-12-13: no soft blobs)
+	main.set_preset({"roof": 3, "pod_1": 3})
+	await frames(5)
+	var painted: bool = main._smokes.size() > 0
+	for sm in main._smokes:
+		painted = painted and sm.mesh.material is ShaderMaterial and sm.mesh.material.shader == main.PAINT_PUFF
+	check("ship smoke uses painted puffs", painted, "%d smoke emitters" % main._smokes.size())
+	check("damaged ship has spark spots", main._sparks.size() > 0)
+	main.set_fx_style(1)
+	check("effects look switch", main.fx_style == 1)
+	main.set_fx_style(2)
+	main.set_preset({})
 	print("RESULT %d passed, %d failed" % [ok, bad])
 	quit(1 if bad > 0 else 0)

@@ -97,6 +97,7 @@ func _ready() -> void:
 	if _opts.has("wx"):
 		weather.snap(_opts["wx"])
 	set_grade(int(_opts.get("grade", "2")))
+	set_fx_style(int(_opts.get("paint", "2")))
 	if _opts.has("wxfront"):
 		weather.front = Vector2(rig._focus.x, rig._focus.z).dot(weather.wind_dir) + float(_opts["wxfront"])
 	if _opts.has("devil"):          # stills: put a dust devil at x,z
@@ -121,6 +122,15 @@ func _ready() -> void:
 ## colour grade (look test): 0 = as before (distance fog from the 400 m camera greys everything ~30%),
 ## 1 = no camera fog, 2 = no camera fog + more vibrance and contrast
 var grade := 2
+## effects look for the whole game (shader global fx_style): 0 old soft blobs, 1 brush strokes, 2 flat + thin line
+var fx_style := 2
+
+
+func set_fx_style(k: int) -> void:
+	fx_style = k
+	RenderingServer.global_shader_parameter_set("fx_style", float(k))
+
+
 func set_grade(g: int) -> void:
 	grade = g
 	var env: Environment = get_node("WorldEnvironment").environment if has_node("WorldEnvironment") else null
@@ -202,6 +212,8 @@ func _process(delta: float) -> void:
 	_hf_follow()
 	if fx and weather:
 		fx.set_weather({"rain": weather.cur["rain"], "snow": 0.0, "wind": weather.wind_dir * weather.wind_now, "temp": 24.0})
+	if weather:
+		air_wind = Vector3(weather.wind_dir.x, 0.0, weather.wind_dir.y) * weather.wind_now
 		_captain_weather()
 	var w := nearest_watcher()
 	var spd := Vector2(captain.velocity.x, captain.velocity.z).length()
