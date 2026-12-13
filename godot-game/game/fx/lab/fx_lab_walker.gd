@@ -233,6 +233,12 @@ func _animate(delta: float, spd: float) -> void:
 	sprite.facing = Vector2(-sin(rotation.y), -cos(rotation.y))
 	sprite.shown = true
 	sprite.sink = _sink + (minf(fx.depth_at(global_position), 0.9) if fx else 0.0)
+	sprite.push = 0.7
+	if fx and fx.snow_depth(global_position) > 0.02:
+		sprite.sink = _snow_hide()
+		# he stands below the snow's flat surface: draw him far enough forward that it doesn't cut him off
+		# like a waterline; the snow that really is in front of him hides him through sink instead
+		sprite.push = 0.7 + maxf(lab.ground_y(global_position) - global_position.y, 0.0) * 1.8
 	_conditions(delta, spd)
 	sprite.drive(delta, spd, stance)
 	# each print goes exactly where the sprite's heel comes down: the strike frame's ankle sits this far
@@ -338,6 +344,28 @@ func set_health(h: StringName) -> void:
 		&"bleed":
 			c.centre[2] = Vector3(0.80, 1.06, 0.10)   # left flank, under the hand that holds it
 			c.injure(2, 0.7, 0.45)
+
+
+## In snow he stands on the floor of the path he has cleared, so only what the snow between him and the
+## camera covers is hidden: look from his feet toward the camera and find the highest snow top above
+## the line of sight (the near wall of the path, or untouched snow when he faces the camera).
+func _snow_hide() -> float:
+	var cam_back := Vector3(0, 0.57, 0.82)
+	if rig and rig.camera:
+		cam_back = rig.camera.global_basis.z
+	var flat := Vector3(cam_back.x, 0.0, cam_back.z)
+	var slope := cam_back.y / maxf(flat.length(), 0.05)
+	flat = flat.normalized()
+	var floor_y := global_position.y
+	var hide := 0.0
+	for i in 33:
+		var x := 0.05 * float(i)
+		var q := global_position + flat * x
+		var top: float = lab.ground_y(q)
+		if fx.surface_at(q) == &"snow":
+			top += -fx.deform.depth_at(q) + fx.deform.pile_at(q)
+		hide = maxf(hide, top - floor_y - slope * x)
+	return hide
 
 
 func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scl := Vector3.ONE, rot := Vector3.ZERO) -> void:

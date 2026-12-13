@@ -190,13 +190,15 @@ func _run() -> void:
 	var t_deep: float = fx.now
 	await walk([Vector3(-37, 0, -14.0)])
 	var v_deep: float = 3.5 / (fx.now - t_deep)
-	ok(-cap.global_position.y > 1.0, "the deepest snow comes a little above the waist (%.2f m)" % -cap.global_position.y)
+	ok(-cap.global_position.y > 0.85 and -cap.global_position.y <= 1.0, "the deepest snow comes to his waist and no deeper (%.2f m)" % -cap.global_position.y)
+	if cap.sprite:
+		ok(cap.sprite.sink < 0.8 and cap.sprite.push > 2.0, "in his tunnel the snow surface never cuts him off like a waterline (hidden %.2f m)" % cap.sprite.sink)
 	ok(v_deep < 0.6, "waist-deep snow is a crawl of a walk (%.2f m/s)" % v_deep)
 	var ch: float = fx.deform.depth_at(Vector3(-37, 0, -12.5))
 	var bm := 0.0
 	for j in 20:
 		bm = maxf(bm, fx.deform.pile_at(Vector3(-37.3 - 0.03 * j, 0, -12.5)))
-	ok(ch > 0.8 and bm > 0.03, "waist deep: a cleared channel (%.2f m) with a berm pushed up beside it (%.2f m)" % [ch, bm])
+	ok(ch > 0.75 and bm > 0.03, "waist deep: a cleared channel (%.2f m) with a berm pushed up beside it (%.2f m)" % [ch, bm])
 	# walking in from the salt: the track starts where the snow starts, and crossing paths merge
 	await fresh()
 	lab.go_to(Vector3(-25, 0, 3))

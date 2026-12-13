@@ -51,6 +51,7 @@ var move := "idle"
 var torch := false
 var indoor := false
 var sink := 0.0                 # metres of leg hidden in deep snow / mud / water
+var push := 0.7                 # metres drawn towards the camera so the ground plane never cuts him; more when he stands down in a cleared path
 var shown := true
 var ghost_on := true
 var foot_side := 0              # +1 left foot just landed, -1 right, 0 none this frame (for footprints)
@@ -353,5 +354,6 @@ func show_frame() -> void:
 	var dc := coat.dust_col.srgb_to_linear()
 	_mat.set_shader_parameter("mud_col", Vector3(mc.r, mc.g, mc.b))
 	_mat.set_shader_parameter("dust_col", Vector3(dc.r, dc.g, dc.b))
+	_mat.set_shader_parameter("push", push)
 	_gmat.set_shader_parameter("col", tex[0])
 	_gmat.set_shader_parameter("frame", fr)

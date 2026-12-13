@@ -93,7 +93,7 @@ func pile_at(p: Vector3) -> float:
 
 
 ## Push snow up in a berm along a..b: a smooth ridge from r_in out to r_out (peak height h), the snow a
-## wading body shoves aside. The rounded end ahead is the bow, flattened again as the path moves on.
+## wading body shoves aside, level with the body (nothing heaps up ahead of it).
 ## Never inside a carved track; the highest ridge wins where they overlap.
 func berm(a: Vector2, b: Vector2, r_in: float, r_out: float, h: float, allow := Callable()) -> void:
 	var lo := (Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * r_out - origin) / PX
@@ -108,13 +108,17 @@ func berm(a: Vector2, b: Vector2, r_in: float, r_out: float, h: float, allow := 
 	for y in range(y0, y1 + 1):
 		for x in range(x0, x1 + 1):
 			var w := origin + Vector2(x + 0.5, y + 0.5) * PX
-			var t := clampf((w - a).dot(ab) / l2, 0.0, 1.0)
-			var d := (w - (a + ab * t)).length()
+			var t_raw := (w - a).dot(ab) / l2
+			var d := (w - (a + ab * clampf(t_raw, 0.0, 1.0))).length()
 			if d <= r_in or d >= r_out:
 				continue
 			var u := (d - r_in) / (r_out - r_in)
 			var bump := sin(PI * pow(u, 0.7))
-			var v := clampf(h * bump * bump / PILE_MAX, 0.0, 1.0)
+			var hh := h
+			if t_raw > 1.0:
+				# sides only: the bank tapers off at the body instead of a bow running out ahead of it
+				hh *= 1.0 - smoothstep(0.0, 0.2, (w - b).dot(ab) / sqrt(l2))
+			var v := clampf(hh * bump * bump / PILE_MAX, 0.0, 1.0)
 			var col := image.get_pixel(x, y)
 			var carved := (roundf(col.r * 255.0) * 256.0 + roundf(col.g * 255.0)) / 65535.0 * MAX_DEPTH
 			if v <= col.b + 0.004 or carved > 0.03:
@@ -131,8 +135,12 @@ func berm(a: Vector2, b: Vector2, r_in: float, r_out: float, h: float, allow := 
 ## Carve a tapered capsule from a (radius ra) to b (radius rb), depth da at a and db at b,
 ## with soft shoulders `soft` metres wide. `allow` (optional): Callable(world Vector3) -> bool,
 ## only pixels it allows are carved (so tracks stop at the edge of the snow).
-func carve(a: Vector2, b: Vector2, ra: float, rb: float, da: float, db: float, soft: float, allow := Callable()) -> void:
+func carve(a: Vector2, b: Vector2, ra: float, rb: float, da: float, db: float, soft: float, allow := Callable(), front := INF, slope := 0.0, back := true) -> void:
 	var apron := soft * 0.6                 # the slope runs out past the radius: no hard rim
+	if slope > 0.0:
+		# a body-wide path: flat floor out to r, then walls that lean back at `slope` (rise per metre),
+		# so the camera sees down into it (his legs show) instead of a shaft
+		apron = maxf(apron, maxf(da, db) / slope)
 	var rmax := maxf(ra, rb) + apron
 	var lo := (Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * rmax - origin) / PX
 	var hi := (Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * rmax - origin) / PX
@@ -164,13 +172,29 @@ func carve(a: Vector2, b: Vector2, ra: float, rb: float, da: float, db: float, s
 	for y in range(y0, y1 + 1):
 		for x in range(x0, x1 + 1):
 			var w := origin + Vector2(x + 0.5, y + 0.5) * PX
-			var t := clampf((w - a).dot(ab) / l2, 0.0, 1.0)
+			var t_raw := (w - a).dot(ab) / l2
+			if t_raw < 0.0 and not back:
+				continue                    # the last segment already cut behind this one
+			if t_raw > 1.0 and (t_raw - 1.0) * sqrt(l2) >= front:
+				continue
+			var t := clampf(t_raw, 0.0, 1.0)
 			var r := lerpf(ra, rb, t)
 			var d := (w - (a + ab * t)).length()
 			if d >= r + apron:
 				continue
-			var e := 1.0 - smoothstep(r - soft, r + apron, d)
-			var depth := lerpf(da, db, t) * e * e * (3.0 - 2.0 * e)
+			var e: float
+			if slope > 0.0:
+				var lin := clampf(1.0 - (d - r) / apron, 0.0, 1.0)
+				e = lerpf(lin, lin * lin * (3.0 - 2.0 * lin), 0.5)
+			else:
+				e = 1.0 - smoothstep(r - soft, r + apron, d)
+			if t_raw > 1.0 and front < INF:
+				# a wading body: the cut stops at its front instead of running a round end ahead of it
+				var along := (w - b).dot(ab) / sqrt(l2)
+				if along >= front:
+					continue
+				e *= 1.0 - smoothstep(front * 0.4, front, along)
+			var depth := lerpf(da, db, t) * (e if slope > 0.0 else e * e * (3.0 - 2.0 * e))
 			var v := clampf(depth / MAX_DEPTH, 0.0, 1.0)
 			var old := _px_get(x, y)
 			if v <= old + 0.002:
