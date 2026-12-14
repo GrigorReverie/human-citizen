@@ -85,6 +85,12 @@ func _setup():
 		main.ship_shadow.process_mode = Node.PROCESS_MODE_DISABLED
 	if "ship" in off:
 		main.ship.visible = false
+	if "shipshade" in off:          # same draws, trivial shading: tells draw cost from pixel cost
+		var sm := StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		for mi in main.ship.mesh_instances:
+			for i in mi.mesh.get_surface_count():
+				mi.set_surface_override_material(i, sm)
 	if "ui" in off:
 		main.hud.visible = false
 		if main.has_node("TouchControls"):

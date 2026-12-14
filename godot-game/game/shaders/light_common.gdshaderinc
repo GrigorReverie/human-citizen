@@ -88,6 +88,12 @@ float cap_shadow(vec3 p, vec4 c) {
 	if (c.w <= 0.0) {
 		return 0.0;
 	}
+	// quick reject: a person's shadow reaches at most ~2 m / tan(sun height) from their feet (and only away from the sun)
+	vec2 dxz = p.xz - c.xz;
+	float reach = 2.2 / max(sun_dir.y, 0.2) + 0.8;
+	if (dot(dxz, dxz) > reach * reach || dot(dxz, sun_dir.xz) > 0.8) {
+		return 0.0;
+	}
 	// w < 1: radius of a 1.75 m standing person; w >= 1: height in decimetres + radius (kneel 11.24, crawl 6.30)
 	float r = c.w;
 	float h = 1.75;

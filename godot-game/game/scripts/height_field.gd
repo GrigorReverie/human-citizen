@@ -21,7 +21,11 @@ var material: ShaderMaterial
 var top_vp: SubViewport
 var bot_vp: SubViewport
 var _empty: ImageTexture
-var _dirty := 2
+var _dirty := 2                    # > 0 while a pass still has to catch up with the newest change
+var _seq := 1                      # changes so far (mark_dirty / frame bump it)
+var _top_seq := 0                  # the change each pass last drew
+var _bot_seq := 0
+var _last_top := false
 var z1 := 39.0                     # top of the height range (grows when the ship flies high)
 var march := 80.0                 # longest shadow ray (m)
 var _cams: Array[Camera3D] = []
@@ -168,6 +172,7 @@ func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
 		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
 		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, z1, march, 0.0))
 	_dirty = 2
+	_seq += 1
 	_mask_wait = 2
 
 
@@ -198,15 +203,27 @@ func set_steps(n: int) -> void:
 
 func mark_dirty() -> void:
 	_dirty = 2
+	_seq += 1
 	_mask_wait = 2
 	_mask_ok = false
 
 
 func _process(_delta: float) -> void:
-	if _dirty > 0 and mode == "live":
-		top_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		bot_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		_dirty -= 1
+	# 2026-12-14 (speed round 2): a re-bake draws ONE pass per frame, top and bottom in turn, instead of both passes
+	# twice in a row (a hitch of four full caster passes every time the square moved). If something keeps changing
+	# the passes simply take turns. The still mask keeps its own rect meanwhile, so the ground does not jump.
+	if mode == "live" and (_top_seq < _seq or _bot_seq < _seq):
+		var do_top := _top_seq < _seq and (_bot_seq >= _seq or not _last_top)
+		if do_top:
+			top_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_top_seq = _seq
+		else:
+			bot_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_bot_seq = _seq
+		_last_top = do_top
+		_dirty = 1
+	else:
+		_dirty = 0
 	# still shadows: bake one frame after the buffer settles, use it the frame after that
 	var valid := false
 	if mode == "live" and still_shadows and _dirty == 0:
