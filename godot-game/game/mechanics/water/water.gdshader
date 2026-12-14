@@ -47,18 +47,26 @@ vec3 pal(int i, int k) {
 	return c[k];
 }
 
-// one layer of sky-sheen strokes: short tapered light strokes in cells along a1 (stroke length) and b1 (across)
-float sheen_stroke(float a1, float b1) {
+// one layer of sky-sheen strokes: short tapered light strokes in cells along a1 (stroke length) and b1 (across).
+// Each stroke lives on its own clock (Grigor 2026-12-14: the water should feel alive): it grows in, holds,
+// shrinks away and rests a while, every stroke with its own period and phase, so the glints come and go.
+float sheen_stroke(float a1, float b1, float t) {
 	vec2 sk = vec2(floor(a1 / 3.2), floor(b1 / 0.75));
-	if (wx_hash(sk + 5.0) >= 0.35) {
+	if (wx_hash(sk + 5.0) >= 0.45) {
 		return 0.0;
 	}
-	float len = mix(0.5, 1.5, wx_hash(sk + 1.3));
+	float per = mix(3.0, 7.5, wx_hash(sk + 9.1));
+	float ph = fract(t / per + wx_hash(sk + 6.3));
+	float life = smoothstep(0.0, 0.22, ph) * (1.0 - smoothstep(0.5, 0.75, ph));   // in, hold, out, then a rest
+	if (life <= 0.001) {
+		return 0.0;
+	}
+	float len = mix(0.5, 1.5, wx_hash(sk + 1.3)) * mix(0.45, 1.0, life);
 	float ca = (sk.x + 0.25 + 0.5 * wx_hash(sk + 2.7)) * 3.2;
 	float cb = (sk.y + 0.3 + 0.4 * wx_hash(sk + 4.4)) * 0.75;
 	float u_ = (a1 - ca) / len;
 	float wdt = 0.035 * (1.0 - u_ * u_);
-	return step(abs(u_), 1.0) * (1.0 - smoothstep(wdt * 0.6, wdt, abs(b1 - cb)));
+	return life * step(abs(u_), 1.0) * (1.0 - smoothstep(wdt * 0.6, wdt, abs(b1 - cb)));
 }
 
 // Engine downwash on the water (2026-12-14 sketch): every pod's jet (fx_wash0..3: x, power, z, reach) works the
@@ -159,11 +167,11 @@ void fragment() {
 		float ph0 = fract(t / T);
 		float ph1 = fract(t / T + 0.5);
 		float k0 = 1.0 - abs(2.0 * ph0 - 1.0);
-		float s0 = sheen_stroke(vuv.x - fspd * 0.8 * T * ph0, vuv.y);
-		float s1 = sheen_stroke(vuv.x - fspd * 0.8 * T * ph1 + 1.6, vuv.y + 0.37);
+		float s0 = sheen_stroke(vuv.x - fspd * 0.8 * T * ph0, vuv.y, t);
+		float s1 = sheen_stroke(vuv.x - fspd * 0.8 * T * ph1 + 1.6, vuv.y + 0.37, t + 2.3);
 		stroke = s0 * k0 + s1 * (1.0 - k0);
 	} else {
-		stroke = sheen_stroke(dot(p, sc) + t * 0.06, dot(p, sn));
+		stroke = sheen_stroke(dot(p, sc) + t * 0.06, dot(p, sn), t);
 	}
 	base = mix(base, pal(palette, 3), stroke * 0.32 * max(smoothstep(0.5, 1.0, d), 0.8 * step(0.02, fspd)) * (1.0 - wx_b.z * 0.6));
 	// cat's paws: gusts darken and roughen patches of the surface that run downwind
