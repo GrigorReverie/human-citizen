@@ -23,16 +23,17 @@ const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint",
 ## metres covered by one loop of each moving move
 const STRIDE := {"walk": 1.552, "run": 2.364, "crouch": 0.90, "snow": 1.10, "mud": 1.00, "ice": 0.80, "sand": 1.28,
 		"wade": 1.02, "crawl": 0.30, "cold_walk": 1.25, "wind_walk": 1.28, "rain_walk": 1.55, "dust_walk": 1.30,
-		"hail_walk": 1.45, "tired_walk": 1.12, "limp": 1.00, "arm_walk": 1.35, "dizzy_walk": 2.10, "bleed_walk": 1.12, "swim": 0.9}
+		"hail_walk": 1.45, "tired_walk": 1.12, "limp": 1.00, "arm_walk": 1.35, "dizzy_walk": 2.10, "bleed_walk": 1.12, "swim": 0.9, "squeeze": 0.5}
 ## heel strikes in each loop: [phase, foot] (+1 left, -1 right); crawl drags, no prints
-const STRIKES := {"limp": [[0.0, 1], [0.60, -1]], "dizzy_walk": [[0.0, 1], [0.25, -1], [0.5, 1], [0.75, -1]], "crawl": [], "swim": []}
+const STRIKES := {"limp": [[0.0, 1], [0.60, -1]], "dizzy_walk": [[0.0, 1], [0.25, -1], [0.5, 1], [0.75, -1]], "crawl": [], "swim": [], "squeeze": [[0.42, 1], [0.92, -1]]}
 ## where the ankle lands at a heel strike: metres ahead of the body, metres to the side (for footprints)
 const FOOT_AT := {"walk": Vector2(0.42, 0.085), "run": Vector2(0.27, 0.06), "crouch": Vector2(0.26, 0.10),
 		"snow": Vector2(0.32, 0.105), "mud": Vector2(0.32, 0.10), "ice": Vector2(0.24, 0.12), "sand": Vector2(0.38, 0.09),
 		"wade": Vector2(0.32, 0.10), "cold_walk": Vector2(0.36, 0.075), "wind_walk": Vector2(0.38, 0.085),
 		"rain_walk": Vector2(0.42, 0.085), "dust_walk": Vector2(0.37, 0.085), "hail_walk": Vector2(0.38, 0.085),
 		"tired_walk": Vector2(0.35, 0.085), "limp": Vector2(0.32, 0.09), "arm_walk": Vector2(0.38, 0.085),
-		"dizzy_walk": Vector2(0.34, 0.11), "bleed_walk": Vector2(0.34, 0.085)}
+		"dizzy_walk": Vector2(0.34, 0.11), "bleed_walk": Vector2(0.34, 0.085),
+		"squeeze": Vector2(0.14, 0.02)}
 ## top walking speed (m/s) each move is made for; the game slows him to this
 const TOP := {"snow": 0.72, "mud": 0.80, "ice": 1.05, "sand": 1.25, "wade": 0.85, "swim": 0.6, "crawl": 0.32, "crouch": 1.3,
 		"limp": 0.95, "bleed_walk": 1.05, "dizzy_walk": 0.85, "tired_walk": 1.0, "arm_walk": 1.45, "cold_walk": 1.3,
@@ -315,12 +316,11 @@ func _drive_cave(delta: float, speed: float, stance: int) -> bool:
 	elif kind == "squeeze" and _sheet.has("squeeze"):
 		_once = ""
 		_stance = 1
-		if speed > 0.1:
-			play("squeeze")
+		play("squeeze")
+		if speed > 0.05:
+			advance(delta, speed)                      # one shuffle per 0.5 m (STRIDE), prints at each foot set down
 		else:
-			play("squeeze")
-			_t = 0.0
-		advance(delta, speed)
+			show_frame()
 		return true
 	else:
 		return false

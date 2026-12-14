@@ -9,14 +9,14 @@ uniform float wet_dark = 0.3;
 // lift = plants test sun shadows from this far above their own crown, rigid = rocks (back faces flip the normal)
 // Rock and cliff paint (2026-12-14, Grigor liked the softer cliffs of the cave test): the vertex colour reaches the
 // shader already linear, so rocks skip the second pow (that made them dark brick red). Then the cave-test sandstone:
-// a little less colour with a pink lean, fine pale strata lines that follow world height, pale bleached tops.
+// warm salmon sandstone, cream strata lines that follow world height, pale bleached tops.
 vec3 rock_paint(vec3 vc, vec3 n, vec3 wp) {
-	vec3 a = mix(vec3(dot(vc, vec3(0.3, 0.55, 0.15))), vc, 0.62) * vec3(1.06, 1.04, 1.16);
-	vec3 pale = vec3(0.74, 0.56, 0.4);
+	vec3 a = mix(vec3(dot(vc, vec3(0.3, 0.55, 0.15))), vc, 0.7) * vec3(1.04, 1.0, 0.98);
+	vec3 pale = vec3(0.8, 0.6, 0.42);
 	float s = wp.y / 0.34 + (wx_noise(wp.xz * 0.11) - 0.5) * 3.2 + (wx_noise(wp.xz * 0.8 + wp.y * 0.7) - 0.5) * 0.7;
 	float stripe = smoothstep(0.42, 0.78, abs(fract(s) - 0.5) * 2.0);
 	float thick = smoothstep(0.35, 0.7, wx_noise(vec2(floor(s) * 0.37, 1.7)));
-	a = mix(a, pale, stripe * mix(0.22, 0.5, thick));
+	a = mix(a, pale, stripe * mix(0.34, 0.66, thick));
 	a = mix(a, pale * 1.04, smoothstep(0.55, 0.9, n.y) * 0.55);
 	return a;
 }
