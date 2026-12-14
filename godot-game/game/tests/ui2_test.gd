@@ -244,8 +244,12 @@ func _initialize() -> void:
 		var u = main.ui
 		if not mem.has("j"):
 			mem["j"] = true
-			if FileAccess.file_exists("user://test_checks_halden-ui2.json"):
-				DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_checks_halden-ui2.json"))
+			# start from no saved answers, whatever round key the checklist has now
+			var key: String = str(main.test_checks().get("key", "")) if main.has_method("test_checks") else ""
+			for k in [key, "halden-ui2"]:
+				var fp := TestChecks.SAVE % k
+				if k != "" and FileAccess.file_exists(fp):
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(fp))
 			u.tests = null
 			u.tab = "TESTS"
 			u.show_panel(true)

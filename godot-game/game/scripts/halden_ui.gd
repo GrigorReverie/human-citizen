@@ -55,12 +55,19 @@ func _rebuild() -> void:
 	elif tab == "COVER":
 		_clear()
 		_tab_cover()
+	elif tab == "TESTS":
+		_clear()
+		if tests == null:
+			tests = TestChecks.new(main, self)
+		tests.build(_body)
 	else:
 		super._rebuild()
 
 
 func _process(_delta: float) -> void:
 	super._process(_delta)
+	if tests:
+		tests.sync(_scroll.get_global_rect(), open and tab == "TESTS")
 	_fps_t -= _delta
 	if _fps_t <= 0.0:
 		_fps_t = 0.5
@@ -117,6 +124,36 @@ func _tab_play() -> void:
 		main.go_to_pond()
 		show_panel(false))
 	_body.add_child(pond)
+	var cv = main.get("cave")
+	if cv:
+		var gc := _button("GO TO THE CAVE", false)
+		gc.custom_minimum_size = Vector2(0, 44)
+		gc.disabled = busy
+		gc.pressed.connect(func():
+			main.go_to_cave()
+			show_panel(false)
+			toast("The cave rock: walk into the mouth."))
+		_body.add_child(gc)
+		# which generated cave lies behind the mouth (six baked seeds)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var row2 := HBoxContainer.new()
+		row2.add_theme_constant_override("separation", 6)
+		var k := 0
+		for sd in cv.seeds:
+			var b := _button(String(sd["name"]).to_upper(), sd["id"] == cv.seed_id)
+			b.custom_minimum_size = Vector2(0, 40)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.tooltip_text = "%s cave, %d rooms, %.1f m down" % [sd["size"], sd["rooms"], sd["depth"]]
+			var sid: String = sd["id"]
+			b.pressed.connect(func():
+				main.set_cave_seed(sid)
+				_rebuild()
+				toast("%s: %s cave, %d rooms, %.1f m down." % [sd["name"], sd["size"], sd["rooms"], sd["depth"]]))
+			(row if k < 3 else row2).add_child(b)
+			k += 1
+		_body.add_child(row)
+		_body.add_child(row2)
 	_body.add_child(_label("SETTINGS", 12, AMBER))
 	var tap_on: bool = main.touch.scheme == "tap"
 	var mv := _button("ON FOOT: TAP TO MOVE" if tap_on else "ON FOOT: OLD STICK", false, tap_on)

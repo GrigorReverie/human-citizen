@@ -15,6 +15,7 @@ var notice := 0.0
 var state := "calm"
 var seen_now := 0.0
 var _body: Node3D
+var drv := BodyDriver.new()     # water, ground, weather, blast and body language: the shared mechanics library
 var _i := 0
 var _wait := 2.0
 var _look := 0.0
@@ -25,6 +26,7 @@ var _last := Vector3.ZERO
 func _ready() -> void:
 	_body = Body.make(main, Color("5b5a4a"))
 	add_child(_body)
+	drv.body = _body
 	if beat.size() > 0:
 		global_position = beat[0]
 
@@ -57,6 +59,7 @@ func _process(delta: float) -> void:
 	else:
 		notice = maxf(0.0, notice - delta * 0.1)
 	var moving := false
+	var wish := Vector3.ZERO                 # where they want to go (m/s); the shared rules decide how it goes
 	var arms: Array = _body.get_meta("arms")
 	if notice >= 1.0:
 		state = "alert"
@@ -67,15 +70,12 @@ func _process(delta: float) -> void:
 	match state:
 		"alert":
 			_face(_last - global_position, delta, 6.0)
-			arms[1].rotation.x = lerpf(arms[1].rotation.x, -1.9, minf(1.0, delta * 8.0))       # points at the spot
 			if Vector2(_last.x - global_position.x, _last.z - global_position.z).length() > 7.0:
-				global_position += (_last - global_position).normalized() * Vector3(1, 0, 1) * 1.5 * delta
+				wish = ((_last - global_position) * Vector3(1, 0, 1)).normalized() * 1.5
 				moving = true
 		"suspicious":
 			_face(_last - global_position, delta, 2.5)
-			arms[1].rotation.x = lerpf(arms[1].rotation.x, 0.0, minf(1.0, delta * 4.0))
 		_:
-			arms[1].rotation.x = lerpf(arms[1].rotation.x, 0.0, minf(1.0, delta * 4.0))
 			if _wait > 0.0:
 				_wait -= delta
 				_look += delta
@@ -88,18 +88,34 @@ func _process(delta: float) -> void:
 					_i = (_i + 1) % beat.size()
 					_wait = randf_range(4.0, 8.0)
 				else:
-					global_position += d.normalized() * 1.1 * delta
+					wish = d.normalized() * 1.1
 					_face(d, delta)
 					moving = true
-	if main.has_method("ground_height"):
+	_body_step(delta, wish, moving)
+	if state == "alert":
+		arms[1].rotation.x = lerpf(arms[1].rotation.x, -1.9, minf(1.0, delta * 8.0))       # points at the spot
+
+
+## the shared rules move and pose them: wading slows them, deep water floats them, a current carries them, the
+## engine blast makes them duck and then stand braced with their back to it
+func _body_step(delta: float, wish: Vector3, moving: bool) -> void:
+	var fx: Fx = main.get("fx")
+	var sky := {}
+	var wx = main.get("weather")
+	if wx and wx.get("cur") is Dictionary:
+		sky = {"dust": wx.cur.get("dust", 0.0)}
+	var facing := Vector2(-sin(rotation.y), -cos(rotation.y))
+	drv.sense(delta, fx, global_position, facing, wish.length(), sky)
+	var spd := drv.cap(wish.length()) if moving else 0.0
+	var v := (wish.normalized() * spd if moving else Vector3.ZERO) + drv.drift()
+	global_position += Vector3(v.x, 0.0, v.z) * delta
+	if fx:
+		var y := drv.feet_y(fx, global_position, wish, moving)
+		global_position.y = move_toward(global_position.y, y, 1.5 * delta) if drv.state.water.swimming else y
+	elif main.has_method("ground_height"):
 		global_position.y = main.ground_height(global_position.x, global_position.z)
-	var legs: Array = _body.get_meta("legs")
-	if moving:
-		_phase += delta * 4.2
-	var s := sin(_phase) * (0.45 if moving else 0.0)
-	legs[0].rotation.x = lerpf(legs[0].rotation.x, s, 0.3)
-	legs[1].rotation.x = lerpf(legs[1].rotation.x, -s, 0.3)
-	arms[0].rotation.x = lerpf(arms[0].rotation.x, -s * 0.7, 0.3)
+	rotation.y = drv.brace_yaw(rotation.y, delta, moving)
+	drv.animate(delta, spd)
 
 
 func status() -> String:

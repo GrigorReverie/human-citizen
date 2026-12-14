@@ -9,7 +9,7 @@ extends "res://scripts/main.gd"
 const HaldenUI := preload("res://scripts/halden_ui.gd")
 const HF_EXTENT := 144.0
 
-var place: HaldenFlats
+var place                     # the place: HaldenFlats here, ForestValley in forest_main (same shape)
 var weather: Weather
 var foliage: Foliage
 var cover: Cover
@@ -21,6 +21,7 @@ var _cover_bar: ColorRect
 var _hud: CanvasLayer
 var t20: T20Ship
 const T20_SPOT := Vector2(30.0, 22.0)
+var cave: CavePlace              # the generated cave behind the cave rock (places/cave); link cave=<seed>, start=cave
 
 
 func _build_ground() -> void:
@@ -88,16 +89,13 @@ func _ready() -> void:
 	if fx:
 		fx.surface_fn = place.surface_at
 		fx.ground_fn = place.ground_y
-		place.pond.hook_fx(fx)
+		place.waters.hook_fx(fx)
 	cover = Cover.new()
 	cover.foliage = foliage
 	cover.weather = weather
-	cover.water_fn = func(p: Vector3) -> float:
-		var wy: float = place.pond.water_y(p)
-		return maxf(wy - p.y, 0.0) if wy > -1e8 else 0.0
+	cover.water_fn = place.waters.depth_over
 	foliage.add_mover(captain)
-	if place.pond:
-		place.pond.add_mover(captain)
+	place.waters.add_mover(captain)
 	foliage.camera = rig.camera
 	foliage.focus = captain
 	_add_watcher("Surveyor", [Vector3(-74, 0, 86), Vector3(-44, 0, 78)])
@@ -109,6 +107,8 @@ func _ready() -> void:
 		InputMap.action_add_event("stance", ev)
 	_build_hud()
 	_add_t20()
+	if place.get("cave_lip") != null:
+		_add_cave()
 	if not _opts.has("at"):
 		captain.global_position = Vector3(-24.0, 0.05, 50.0)
 		captain.rotation.y = PI
@@ -130,6 +130,8 @@ func _ready() -> void:
 		weather._devils[0]["pos"] = Vector3(float(dz[0]), 0, float(dz[1]))
 		weather._devils[0]["born"] = true
 		weather._devils[0]["node"].material_override.set_shader_parameter("strength", 1.0)
+	if _opts.get("start", "") == "cave" or _opts.has("incave"):
+		go_to_cave(true)
 	if _opts.has("wxlive"):
 		weather.set_live(true)
 	if _opts.has("windfrom"):
@@ -157,7 +159,7 @@ var water_look := 0
 
 func set_water_look(k: int) -> void:
 	water_look = k
-	place.pond.water_mat.set_shader_parameter("palette", k)
+	place.pond.set_palette(k)
 
 
 ## TEST button: the captain to the beach on the far bank of the pond, facing the water
@@ -198,8 +200,7 @@ func _add_watcher(title: String, beat: Array) -> void:
 	w.beat = beat
 	add_child(w)
 	foliage.add_mover(w)
-	if place.pond:
-		place.pond.add_mover(w)
+	place.waters.add_mover(w)
 	watchers.append(w)
 	hands.append(w)
 
@@ -238,7 +239,65 @@ func _add_t20() -> void:
 	t20.main = self
 	add_child(t20)
 	t20.park_at(T20_SPOT, 0.0)
+	if ship_shadow:
+		ship_shadow.watch(t20)
 	nav.block_rect(Rect2(T20_SPOT.x - T20Ship.HALF.x - 0.6, T20_SPOT.y - T20Ship.HALF.z - 0.6, T20Ship.HALF.x * 2.0 + 1.2, T20Ship.HALF.z * 2.0 + 1.2))
+
+
+## the generated cave: a baked seed laid behind the cave rock's mouth (default Emberseam: every kind of move)
+func _add_cave() -> void:
+	if not ("cave_lip" in place):          # places without a cave rock (Tarrow Vale) skip it
+		return
+	cave = CavePlace.new()
+	cave.name = "Cave"
+	cave.main = self
+	add_child(cave)
+	cave.load_seed(_opts.get("cave", "deep_3"), _cave_lip())
+	if fx:
+		cave.hook_fx(fx)
+
+
+## MENU > PLAY: another baked cave behind the same mouth (he is put back outside it if he was in)
+func set_cave_seed(id: String) -> void:
+	if captain.mode == "cave":
+		captain.leave_cave()
+	cave.forget()
+	cave.load_seed(id, _cave_lip())
+
+
+## MENU > PLAY: the captain in front of the cave rock's mouth, facing in (inside = just past the rock face)
+func go_to_cave(inside := false) -> void:
+	if captain.mode == "cave":
+		captain.leave_cave()
+	if captain.mode != "world":
+		captain.place_world(Vector3.ZERO)
+	if inside:
+		cave.start_inside(captain)
+	else:
+		var p: Vector3 = _cave_lip() - Vector3(HaldenFlats.UP.x, 0, HaldenFlats.UP.y) * 6.0
+		captain.place_world(Vector3(p.x, place.height_at(p.x, p.z) + 0.05, p.z))
+		captain.facing = HaldenFlats.UP
+	rig.snap()
+
+
+
+
+## test checklist "Go there" spots for the cave (all in Deepvault, the seed with every move):
+## cave_mouth, cave_inside, cave_climb, cave_haul, cave_gap, cave_ladder, cave_pitch (rope), cave_squeeze, cave_crawl, cave_knee
+func go_to_cave_spot(spot: String) -> bool:
+	if spot == "cave_mouth":
+		go_to_cave(false)
+		return true
+	if cave.seed_id != "deep_6":
+		set_cave_seed("deep_6")
+	if spot == "cave_inside":
+		go_to_cave(true)
+		return true
+	if captain.mode == "cave":
+		captain.leave_cave()
+	if captain.mode != "world":
+		captain.place_world(Vector3.ZERO)
+	return cave.start_at(captain, spot.trim_prefix("cave_"))
 
 
 ## MENU > PLAY: the captain to the T-20's crew door
@@ -261,9 +320,10 @@ func go_to_brask() -> void:
 	rig.snap()
 
 
-## MENU > TESTS: what to try on this test link (UI round 2: you, people, the mobiGlas), with Go there spots
+## MENU > TESTS (shared panel, ui/test_checks.gd): what to try on this test link, with Go there spots
 func test_checks() -> Dictionary:
-	return {"key": "halden-ui2", "title": "Halden Flats · UI round 2", "items": [
+	# all updates together (merge thread 2026-12-14): UI round 2 checks, then the cave round 2 checks
+	return {"key": "all-updates-1", "title": "All updates together", "items": [
 		["Tap the captain: a thought shows over him, quieter than speech", "pad"],
 		["Tap him again: a different thought (try thirsty, in rain, by the pond)", "pond"],
 		["Hold on the captain: his own ring (Status, Bag, Map, Journal, Stance, Drink, Rest)", "pad"],
@@ -280,11 +340,30 @@ func test_checks() -> Dictionary:
 		["Tap to walk, double tap to run, hold the ground for its ring", "pad"],
 		["Everything reads well and nothing covers the captain", ""],
 		["Frame rate feels OK on the phone", ""],
+
+		["Edges have thin ink lines: ledge lips, drops, wall tops, boulders", "cave_climb"],
+		["Explored walls read as walls (pale top edge), never like the unexplored black", "cave_inside"],
+		["Up and down read: higher ground looks nearer, lower ground sinks into shadow", "cave_climb"],
+		["Dark contact shadows under ledges, at wall feet and round boulders", "cave_haul"],
+		["Low roof reads: hatching on the floor where you must stoop or crawl", "cave_crawl"],
+		["Stoop passage (sparser hatching) reads as a low roof", "cave_knee"],
+		["Squeeze: the narrow walls are easy to see", "cave_squeeze"],
+		["Gap: both edges and the drop between read; JUMP works", "cave_gap"],
+		["Ladder: the step it climbs reads as a ledge", "cave_ladder"],
+		["RIG ROPE: he kneels at the bolt, ties off, throws the coil; the rope uncoils down", "cave_pitch"],
+		["The rope and its bolt stay clearly visible; go down and back up", "cave_pitch"],
+		["TAKE ROPE: the move plays back and the rope comes up", "cave_pitch"],
+		["Lamp pool vs the dim explored cave: still moody, not too dark", "cave_inside"],
+		["The captain never shows as a white ghost by mistake", "cave_inside"],
+		["Overall: the cave is readable on the phone", "cave_mouth"],
 	]}
 
 
 ## MENU > TESTS > GO THERE
 func test_go(name: String) -> void:
+	if name.begins_with("cave_"):
+		go_to_cave_spot(name)
+		return
 	match name:
 		"pond":
 			go_to_pond()
@@ -402,8 +481,12 @@ func _hf_follow() -> void:
 	var h: float = rig.camera.size
 	var vp := get_viewport().get_visible_rect().size
 	var w := h * vp.x / maxf(vp.y, 1.0)
-	var ext := clampf(ceilf(((w + h / sin(deg_to_rad(35.0))) * 0.71 + 40.0) / 64.0) * 64.0, HF_EXTENT, 512.0)
-	var snap := ext / 16.0
+	var need := clampf(ceilf(((w + h / sin(deg_to_rad(35.0))) * 0.71 + 40.0) / 64.0) * 64.0, HF_EXTENT, 512.0)
+	# shadow tier 2 (2026-12-14): the square carries a margin of one step each side and moves in steps of a sixth,
+	# so flying across the map redraws it about a third as often as with 1/16 steps (each redraw = every still
+	# caster twice + the mask bake)
+	var snap := need / 6.0
+	var ext := minf(need + snap * 2.0, 640.0)
 	var c := Vector2(snappedf(f.x, snap), snappedf(f.z, snap))
 	hf.view_center = c
 	hf.view_ext = ext
@@ -411,3 +494,9 @@ func _hf_follow() -> void:
 		return
 	_hf_c = c
 	hf.frame(c, ext, hf.z1, hf.march)
+
+
+## where the cave rock's mouth is (Halden has one; other places built on this scene may not)
+func _cave_lip() -> Vector3:
+	var v = place.get("cave_lip")
+	return v if v is Vector3 else Vector3.ZERO

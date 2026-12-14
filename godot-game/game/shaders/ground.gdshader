@@ -62,5 +62,5 @@ void fragment() {
 		col = mix(col, bandc, band);
 	}
 	float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
-	ALBEDO = paint_light(col, vec3(0.0, 1.0, 0.0), vis);
+	ALBEDO = paint_light(col, vec3(0.0, 1.0, 0.0), vis) + col * lamp_light(wp, vec3(0.0, 1.0, 0.0));
 }

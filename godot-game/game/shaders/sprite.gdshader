@@ -166,7 +166,7 @@ void fragment() {
 	vec3 lit = base;
 	if (indoor < 0.5) {
 		float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
-		lit = paint_light(base, n, vis) * 1.12;
+		lit = paint_light(base, n, vis) * 1.12 + base * lamp_light(wp, n);
 		// wet cloth and skin catch a little sheen from the sun
 		float ndl = max(0.0, dot(n, sun_dir));
 		lit += vec3(0.06) * wet * pow(ndl, 6.0) * vis;

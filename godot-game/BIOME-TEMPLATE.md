@@ -14,7 +14,8 @@ it different. Halden is the reference (spacing, landing-area size, look). Writte
 | Weather | `world/weather.gd` | clear, breeze, gale, rain, storm, sandstorm, devils, fog; wind, sight and sound numbers; light colours. |
 | Cover and watchers | `world/cover.gd`, `world/watcher.gd` | Hiding by stance, bushes, rocks, weather and water depth. |
 | Effects | `fx/fx.gd` | Prints, dust, puddles, wet clothes, splashes, wake, rings. Hook it with `fx.surface_fn`, `fx.ground_fn`, `fx.water_fn` and `fx.register_water(material)`. |
-| Water body | `places/halden/pond.gd` + `pond_water.gdshader` | An oval basin cut into the ground, with a fine ground patch, a baked depth map, painted water, a damp bank, a silt strip, wading and swimming. To add a pond, call `setup(centre, angle, base_height_fn)`, put `carve()` inside `height_at`, then call `build()` and `hook_fx()`. |
+| Water bodies | `game/mechanics/` (see its README) | Ponds, lakes and flooded caves (`WaterPool`), rivers with current (`WaterRiver`), all in one `Waters` registry hooked to Fx. Wading, swimming, treading, currents and floating bits work in every body. The Halden pond is a `WaterPool`. |
+| World rules + body mechanics | `game/mechanics/` | `WorldRules` (gravity, air, temperature, liquids) per world or region, `BodyState` (water, snow, mud, ice, weather, blast, clothes) for the captain and NPCs, and `MoveBook`, the shared captain + NPC moves. |
 | Terrain shader | `shaders/terrain.gdshader` | Four paint masks in the vertex colour (wash bed, gravel, crust, road), weather layers, and the pond bank. |
 | Captain in the world | `scripts/captain.gd`, `people/captain/` | Walk, run, kneel, crawl, the ground moves (sand, mud, snow, ice, wade, swim), the weather moves and the clothes state. |
 
@@ -45,7 +46,26 @@ The quality bar applies to every biome: real scale, nothing floats or clips, not
 
 - [ ] palette region + kit export (and `add_kit.gd` for extra pieces)
 - [ ] place script: land shape, surface types, free spots, scatter, landmarks
-- [ ] water bodies through `HaldenPond` (or a shared water module once there are two)
+- [ ] water bodies through the mechanics library (`WaterPool`, `WaterRiver`, `Waters`), world rules via `fx.set_world(key, region)`
 - [ ] weather weights + light colours
 - [ ] hooks: Fx (surface, ground, water), Cover (water), Foliage movers
 - [ ] playtest + stills, Pip pass against the quality bar
+
+## Second biome built from this template: Tarrow Vale (cold mountain forest, greybox, 2026-12-14)
+
+`places/forest/forest.gd` (ForestValley), `scripts/forest_main.gd` + `forest_ui.gd` (extend the Halden ones),
+`forest.tscn`, export preset "Web Forest" (feature tag `forest`), tests `tests/forest_test.gd` + `forest_shots.gd`.
+What it showed about the template:
+
+- **Height bands**: treeline ~90 m and snow line ~120 m are noisy height lines (`treeline_at`, `snowline_at`);
+  the terrain shader, tree table, snow depth and air temperature (`forest_main.temp_at`, 7 C on the floor,
+  -0.075 C/m) all read the same lines. Snow depth: ankle at the patchy edge, waist 32 m above it.
+- **Water through the shared library** (`mechanics/water`): one `WaterPool` lake + two `WaterRiver` bodies in a
+  `Waters` registry. Carve the basins as a union (`minf(lake.carve, river.carve)`), bake the lake only over its
+  own basin, start each river ribbon at the lake's tip and keep it at lake level for the first metres: no seam.
+- **Big terrain**: 640 m in 64 m collision tiles; `HeightField.min_top` lifts the shadow buffer's top for tall
+  land. Stand-in meshes register at run time with `Foliage.register_mesh` (no kit export needed for greybox),
+  `Foliage.mesh_mats` gives them their own shader.
+- **Weather**: `Weather.live_weight` per place (no sandstorms here), `dust_k`, `rain_draw` (0 where rain falls as
+  snow; the screen pass then paints falling snow from `wx_b.w`).
+- **Camera side of water**: tall trees step down to young firs where their crowns would cover the water.

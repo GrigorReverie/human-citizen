@@ -48,6 +48,9 @@ const CHUNK := 48
 var _snowy := false              # any snow caked on (skips the melt pass when none)
 var _rows_dirty := Vector2i(H, -1)
 var _rng := RandomNumberGenerator.new()
+var _goal: Array = []             # [array, goal copy] pairs the panel's CLEAN / DIRTY / SOAK ease towards
+var _goal_t := 0.0                # seconds left of that easing
+var _goal_top := Vector2.ZERO     # goal snow_top, grime
 
 
 func _init() -> void:
@@ -85,26 +88,51 @@ func learn_parts(prt: Image, cell: Rect2i) -> void:
 		centre[pid] = Vector3(ang, s.z / s.w, 0.07 if pid in [8, 9, 14, 15] else 0.11)
 
 
-func clean() -> void:
-	for a in [wet, mud, dust, snow]:
-		a.fill(0.0)
-	snow_top = 0.0
-	grime = 0.0
-	_rows_dirty = Vector2i(0, H - 1)
-	_flush()
+## The panel's CLEAN / DIRTY / SOAK: they change the clothes over a few seconds, not at once (Grigor 2026-12-13:
+## getting dirty and clean, wet and dry is always progressive). now = true jumps straight there (tests, link options).
+func clean(now := false) -> void:
+	_goal_to([wet, mud, dust, snow], func(a: PackedFloat32Array, _i: int) -> void: a.fill(0.0), 0.0, 0.0, 5.0, now)
 
 
-func dirty() -> void:
-	grime = 1.0
-	_add_band(0.0, 0.45, dust, 0.6, LEGS)
-	_add_band(0.0, 1.95, dust, 0.25, ALL)
-	_add_band(0.0, 0.22, mud, 0.5, LEGS)
-	_add_box(-0.2, 0.2, 0.25, 0.56, mud, 0.35, [2])
-	_flush()
+func dirty(now := false) -> void:
+	_goal_to([dust, mud], func(a: PackedFloat32Array, i: int) -> void:
+		if i == 0:
+			_add_band(0.0, 0.45, a, 0.6, LEGS)
+			_add_band(0.0, 1.95, a, 0.25, ALL)
+		else:
+			_add_band(0.0, 0.22, a, 0.5, LEGS)
+			_add_box(-0.2, 0.2, 0.25, 0.56, a, 0.35, [2]), snow_top, 1.0, 4.0, now)
 
 
-func soak() -> void:
-	wet.fill(1.0)
+func soak(now := false) -> void:
+	_goal_to([wet], func(a: PackedFloat32Array, _i: int) -> void: a.fill(1.0), snow_top, grime, 3.0, now)
+
+
+## build the goal for each array (shape(goal) works on a copy), then ease towards it over secs
+func _goal_to(arrs: Array, shape: Callable, top: float, grm: float, secs: float, now: bool) -> void:
+	_goal.clear()
+	for i in arrs.size():
+		var g: PackedFloat32Array = arrs[i].duplicate()
+		shape.call(g, i)
+		_goal.append([arrs[i], g])
+	_goal_top = Vector2(top, grm)
+	_goal_t = 0.0001 if now else secs
+	if now:
+		_ease_goal(1.0)
+
+
+func _ease_goal(dt: float) -> void:
+	var f := clampf(dt / _goal_t, 0.0, 1.0)
+	for pair in _goal:
+		var a: PackedFloat32Array = pair[0]
+		var g: PackedFloat32Array = pair[1]
+		for i in a.size():
+			a[i] += (g[i] - a[i]) * f
+	snow_top = lerpf(snow_top, _goal_top.x, f)
+	grime = lerpf(grime, _goal_top.y, f)
+	_goal_t -= dt
+	if _goal_t <= 0.0:
+		_goal.clear()
 	_rows_dirty = Vector2i(0, H - 1)
 	_flush()
 
@@ -139,6 +167,8 @@ func update(delta: float, ctx: Dictionary) -> void:
 		return
 	var dt: float = _acc * float(ctx.get("age", 1.0))
 	_acc = 0.0
+	if _goal_t > 0.0:
+		_ease_goal(dt)
 	var water: float = ctx.get("water", 0.0)
 	var ground: StringName = ctx.get("ground", &"")
 	var sink: float = ctx.get("sink", 0.0)
@@ -163,40 +193,43 @@ func update(delta: float, ctx: Dictionary) -> void:
 	# standing in water: soaked to the waterline (and a splash above it when wading), the water washes the dirt off
 	if water > 0.02:
 		var top := water + (0.05 + 0.06 * minf(speed, 2.0) if moving else 0.02)
-		_set_band(0.0, top, wet, 1.0, ALL)
-		_add_band(0.0, water, mud, -0.35 * dt * (1.0 + speed), ALL)
-		_add_band(0.0, water, dust, -1.5 * dt, ALL)
-		_add_band(0.0, water, snow, -1.0 * dt, ALL)
+		# soaks in over a second or two, the water washes the dirt off over a few seconds (never at once)
+		_add_band(0.0, top, wet, 0.9 * dt, ALL)
+		_add_band(0.0, water, mud, -0.15 * dt * (1.0 + speed), ALL)
+		_add_band(0.0, water, dust, -0.35 * dt, ALL)
+		_add_band(0.0, water, snow, -0.3 * dt, ALL)
 		if stance == 2:
-			_front(wet, 1.0, true)
-			_front(mud, -0.35 * dt, false)
-			_front(dust, -1.5 * dt, false)
+			_front(wet, 0.9 * dt, false)
+			_front(mud, -0.15 * dt, false)
+			_front(dust, -0.35 * dt, false)
 		elif stance == 1 and not moving:
-			_add_box(-0.18, 0.18, 0.0, maxf(top, lie), wet, 1.0, [2])
+			_add_box(-0.18, 0.18, 0.0, maxf(top, lie), wet, 0.9 * dt, [2])
 	# what the ground puts on the boots and trousers, as deep as he sinks (+ spatter when he walks)
 	elif ground == &"mud" or (ground != &"snow" and sink > 0.05):
 		mud_col = mud_col.lerp(soil, 0.05)
-		_add_band(0.0, sink + 0.06, mud, (1.4 if moving else 0.35) * dt, LEGS)
-		_set_band(0.0, sink + 0.04, wet, 0.8, LEGS)
+		_add_band(0.0, sink + 0.06, mud, (0.4 if moving else 0.1) * dt, LEGS)
+		_add_band(0.0, sink + 0.04, wet, (0.5 if moving else 0.2) * dt, LEGS)
 		if moving:
-			_spatter(mud, sink + 0.05, sink + 0.32 + 0.05 * speed, 3, 0.6)
+			_spatter(mud, sink + 0.05, sink + 0.32 + 0.05 * speed, 2, 0.35)
 	elif ground == &"snow":
 		_snowy = true
-		_add_band(0.0, sink + 0.07 + 0.25 * minf(sink / 0.4, 1.0), snow, (1.2 if moving else 0.4) * dt, LEGS)   # ploughing packs it up the shins
-		_set_band(0.0, sink + 0.1, wet, 0.5, LEGS)
-		if moving:
-			_spatter(snow, sink + 0.05, sink + 0.45, 3, 0.5)
+		# snow packs on only as high as he is in it, a hand's width at most above the snow line (Grigor 2026-12-13)
+		_add_band(0.0, sink + 0.03, snow, (0.35 if moving else 0.1) * dt, LEGS)
+		_add_band(0.0, sink + 0.02, wet, (0.25 if moving else 0.08) * dt, LEGS)
+		if moving and _rng.randf() < 0.5:
+			_spatter(snow, sink, sink + 0.1, 1, 0.3)
 	elif ground in [&"sand", &"dust", &"salt"] and moving:
 		dust_col = dust_col.lerp(soil, 0.05)
 		var hi := 0.16 if ground == &"sand" else 0.10
-		_add_band(0.0, hi + sink, dust, 0.5 * dt, LEGS)
-		_spatter(dust, 0.05, hi + 0.18, 1, 0.3)
+		_add_band(0.0, hi + sink, dust, 0.15 * dt, LEGS)
+		if _rng.randf() < 0.4:
+			_spatter(dust, 0.05, hi + 0.18, 1, 0.2)
 	# kneeling (right knee down) or crawling (the whole front) takes on the ground
 	if water < 0.02 and stance > 0:
 		var tgt: PackedFloat32Array = mud if ground == &"mud" else (snow if ground == &"snow" else dust)
 		_snowy = _snowy or ground == &"snow"
 		var hard := ground in [&"paving", &"indoor", &"hard", &""]
-		var rate := (1.0 if ground in [&"mud", &"snow"] else (0.12 if hard else 0.5)) * dt
+		var rate := (0.3 if ground in [&"mud", &"snow"] else (0.04 if hard else 0.15)) * dt
 		if stance == 1 and not moving:
 			_add_box(-0.17, 0.17, 0.25, 0.56, tgt, rate, [2])         # right shin and knee on the ground
 			_add_box(0.36, 0.64, 0.0, 0.10, tgt, rate * 0.4, [1])     # left boot heel

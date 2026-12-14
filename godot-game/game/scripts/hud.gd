@@ -930,6 +930,8 @@ func _actions_now() -> Array:
 		out.append(["FLY T-20", "t20_board", true])
 	if ship_open:
 		return out
+	if cap.mode == "cave" and cap.cave:
+		return cap.cave.actions()
 	if cap.mode == "seat":
 		if fl.phase == "parked":
 			out.append(["TAKE OFF", "takeoff", true])
@@ -1019,6 +1021,10 @@ func _tap_slot(i: int) -> void:
 func press(id: String) -> void:
 	var cap = main.captain
 	var fl: Flight = main.flight
+	if id.begins_with("cave_") and cap.cave:
+		cap.cave.press(id)
+		_act_key = ""
+		return
 	match id:
 		"sit":
 			cap.sit()
@@ -1366,13 +1372,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			open_ring(event.position)      # a computer: right click = the action menu
 		return
+	# a finger that lands while a menu, card or the device is up (or on the tap that just closed one) is not a walk
 	if pressed:
-		if main.blocks_walk() or main.just_closed():
+		var cf = main.ui.get("closed_frame")
+		if main.blocks_walk() or main.just_closed() or int(cf if cf != null else -9) >= Engine.get_process_frames() - 1:
+			_press.erase(id)
 			return                      # this finger closed a menu: it is spent (no walk on its release)
 		_press[id] = [pos, Time.get_ticks_msec()]
 	elif _press.has(id):
 		var p: Array = _press[id]
 		_press.erase(id)
+		if main.blocks_walk():
+			return
 		if pos.distance_to(p[0]) < 12.0 and Time.get_ticks_msec() - int(p[1]) < 450:
 			main.world_tap(pos)
 

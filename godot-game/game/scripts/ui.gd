@@ -19,6 +19,7 @@ var ship: Brask
 var tab := "DAMAGE"
 var hit_mode := false
 var open := false
+var closed_frame := -9          # the frame the menu card last closed (the closing tap must not also walk)
 var _test_btn: Button
 var _veil: Control
 var _panel: PanelContainer
@@ -133,6 +134,8 @@ func _layout() -> void:
 
 
 func show_panel(on: bool) -> void:
+	if open and not on:
+		closed_frame = Engine.get_process_frames()
 	open = on
 	_panel.visible = on
 	_veil.visible = on
