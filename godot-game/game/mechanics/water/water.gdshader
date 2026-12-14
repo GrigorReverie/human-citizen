@@ -12,6 +12,7 @@ render_mode unshaded, cull_disabled;
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://shaders/wx_common.gdshaderinc"
 #include "res://fx/shaders/fx_water.gdshaderinc"
+#include "res://fx/shaders/fx_wash.gdshaderinc"
 
 uniform sampler2D depth_map : filter_linear, repeat_disable;
 uniform vec4 map_rect = vec4(0.0, 0.0, 30.0, 0.0);   // x0, z0, size (m), surface y
@@ -42,6 +43,59 @@ vec3 pal(int i, int k) {
 	}
 	vec3 c[4] = vec3[](vec3(0.60, 0.58, 0.40), vec3(0.36, 0.47, 0.36), vec3(0.20, 0.32, 0.30), vec3(0.70, 0.79, 0.76));
 	return c[k];
+}
+
+// Engine downwash on the water (2026-12-14 sketch): every pod's jet (fx_wash0..3: x, power, z, reach) works the
+// surface under it. Soft (a ship high up): a dark ruffled patch whose roughness streams outward, and rings running
+// out past it. Strong (hovering low): a pressed-flat dark dimple right under the jet, a ring of white churn round it,
+// short pale dashes torn outward, rings racing away. Painted 2D marks only; the spray and mist are Fx particles.
+// out: x = ruffle, y = dash, z = ring, w = churn; dim = the pressed dimple
+vec4 wash_water(vec4 b, vec2 p, float t, inout float dim) {
+	if (b.y <= 0.002) {
+		return vec4(0.0);
+	}
+	vec2 q = p - b.xz;
+	float dist = length(q) + 1e-3;
+	float R = max(b.w, 1.0) * 1.5;                          // water carries the push further than dust
+	float r = dist / R;
+	if (r > 2.4) {
+		return vec4(0.0);
+	}
+	float P = clamp(b.y, 0.0, 1.0);
+	float a = atan(q.y, q.x);
+	float arc = a * dist;                                   // metres along the circle
+	// the gusts run outward in surges
+	float surge = 0.75 + 0.25 * sin(t * 6.0 - dist * 0.9);
+	float k = clamp(P * 2.6, 0.0, 1.0) * (1.0 - smoothstep(0.45, 1.25, r)) * surge;
+	float g = wx_noise(vec2(a * 5.0, (dist - t * (3.0 + 6.0 * P)) * 0.35)) * 0.7 + wx_noise(vec2(a * 13.0, dist * 0.9 - t * 5.0)) * 0.3;
+	float ruff = k * wx_step(0.62 - 0.35 * k, g);
+	// short pale dashes in the rough water, pointing away from the jet and sliding out with it
+	vec2 dir = q / dist;
+	float spd = 3.0 + 8.0 * P;
+	vec2 cs = vec2(1.1);
+	vec2 pc = p - dir * fract(t * spd / 1.1) * 1.1;       // the dash field streams outward
+	vec2 cell = floor(pc / cs);
+	vec2 cc = (cell + 0.5 + 0.3 * (vec2(wx_hash(cell + 3.0), wx_hash(cell + 8.0)) - 0.5)) * cs;
+	vec2 lo = pc - cc;
+	float h = wx_hash(cell + 7.0);
+	float along = dot(lo, dir);
+	float across = dot(lo, vec2(-dir.y, dir.x));
+	float len = mix(0.22, 0.45, wx_hash(cell + 1.7));
+	float dash = (1.0 - smoothstep(0.02, 0.035, abs(across))) * (1.0 - smoothstep(len - 0.05, len, abs(along)));
+	dash *= step(0.45 - 0.25 * P, h) * ruff;
+	// one or two broken rings running out past the patch, like the rings off a stone
+	float per = mix(5.5, 3.5, P);
+	float ph = (dist - t * (2.0 + 3.0 * P)) / per;
+	float rr = abs(fract(ph) - 0.5) * per;
+	float ring = 1.0 - smoothstep(0.04, 0.09 + 0.04 * P, rr);
+	ring *= smoothstep(0.5, 0.85, r) * (1.0 - smoothstep(1.1, 1.7, r)) * clamp(P * 3.0, 0.0, 1.0);
+	ring *= wx_step(0.5, wx_noise(vec2(a * 3.0 + floor(ph) * 1.7, floor(ph) * 3.1)));
+	// strong: white churn round the jet, and the surface under it pressed flat and dark
+	float strong = smoothstep(0.3, 0.75, P);
+	float band = smoothstep(0.08, 0.16, r) * (1.0 - smoothstep(0.3, 0.55, r));
+	float churn = strong * band * wx_step(0.48, wx_noise(vec2(a * 7.0, dist * 1.3 - t * 9.0)) * 0.7 + wx_noise(vec2(a * 17.0, dist * 3.0 - t * 14.0)) * 0.3);
+	dim = max(dim, strong * (1.0 - smoothstep(0.07, 0.16, r)));
+	return vec4(ruff, dash, ring, churn);
 }
 
 void fragment() {
@@ -102,6 +156,12 @@ void fragment() {
 	float gust = wx_noise(q * vec2(0.22, 0.13)) * 0.7 + wx_noise(q * vec2(0.6, 0.4) + 9.0) * 0.3;
 	float paw = wx_step(0.72 - 0.16 * ws, gust) * ws;
 	base = mix(base, base * 0.82, paw * 0.8);
+	// engine downwash (see wash_water)
+	float dim = 0.0;
+	vec4 ww = wash_water(fx_wash0, p, t, dim) + wash_water(fx_wash1, p, t, dim) + wash_water(fx_wash2, p, t, dim) + wash_water(fx_wash3, p, t, dim);
+	ww = clamp(ww, 0.0, 1.0);
+	base = mix(base, base * 0.8 + vec3(0.07, 0.09, 0.1), ww.x * 0.85);   // roughened water scatters the sky: a paler, greyer patch
+	base = mix(base, pal(palette, 2) * 0.8, dim * 0.85);
 	// rain dulls the water towards the grey sky
 	base = mix(base, base * 0.88 + vec3(0.04, 0.05, 0.06), wx_a.x * 0.6);
 	float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
@@ -116,6 +176,9 @@ void fragment() {
 		float dash = fx_line((f.y - 0.5) * cs.y, 0.012) * (1.0 - smoothstep(0.25, 0.32, abs(f.x - 0.3 - 0.4 * h))) * step(0.45, h);
 		col = mix(col, mix(lit, vec3(0.92, 0.95, 0.96), 0.5), dash * paw);
 	}
+	col = mix(col, mix(lit, vec3(0.93, 0.96, 0.97), 0.6), ww.y);
+	col = mix(col, mix(lit, vec3(0.93, 0.96, 0.97), 0.65), ww.z * 0.85);
+	col = mix(col, vec3(0.9, 0.94, 0.95), ww.w * 0.92);
 	// waterline: a pale lapping line where the water meets the bank, breathing in and out, and a faint
 	// second line a hand's width out
 	vec2 rel = p - pond_c;

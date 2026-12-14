@@ -135,7 +135,7 @@ func _place_floater(f: Dictionary) -> void:
 	f["mi"].multimesh.set_instance_transform(f["idx"], Transform3D(b, Vector3(p.x, f["y"] - 0.035 * q, p.y)))
 
 
-func _floaters_step(delta: float, push: Array, wind: Vector2) -> void:
+func _floaters_step(delta: float, push: Array, wind: Vector2, blowing := false) -> void:
 	for f in floaters:
 		var p: Vector2 = f["home"] + f["off"]
 		var v: Vector2 = f["vel"]
@@ -157,6 +157,10 @@ func _floaters_step(delta: float, push: Array, wind: Vector2) -> void:
 					f["sq_dir"] = atan2(-away.y, away.x)
 		v += -f["off"] * 0.25 * delta            # rooted: eases back home
 		v += wind * 0.002 * delta
+		if blowing:
+			var bw: Vector2 = body.fx.blast_wind(Vector3(p.x, 0.0, p.y))
+			v += bw * 0.03 * delta                # rooted pads strain out from under the jet
+			f["squish"] = maxf(f["squish"], minf(bw.length() / 40.0, 0.6))
 		v *= exp(-1.1 * delta)
 		var o: Vector2 = f["off"] + v * delta
 		if o.length() > 1.2:
@@ -175,8 +179,11 @@ func _physics_process(delta: float) -> void:
 	if body == null or not visible:
 		return
 	var wind := Vector2.ZERO
+	var blowing := false                       # an engine's downwash on the water: bits are blown out from under it
 	if body.fx and is_instance_valid(body.fx):
 		wind = body.fx.wind
+		for w: Vector4 in body.fx.wash_slots:
+			blowing = blowing or w.z > 0.01
 	# who is in the water, where, how fast
 	var push: Array = []
 	for m in body.movers:
@@ -192,7 +199,7 @@ func _physics_process(delta: float) -> void:
 		if v.length() > 20.0:
 			v = Vector2.ZERO                    # a jump (go_to), not a swim
 		push.append([p, v])
-	_floaters_step(delta, push, wind)
+	_floaters_step(delta, push, wind, blowing)
 	var drag := exp(-1.4 * delta)
 	for i in pos.size():
 		var b := pos[i]
@@ -212,6 +219,8 @@ func _physics_process(delta: float) -> void:
 				spin[i] += (away.cross(mv)) * k * delta * 4.0
 				pushed += s * delta
 		v += wind * 0.004 * delta                # a breeze moves them a few cm a second
+		if blowing:
+			v += body.fx.blast_wind(Vector3(b.x, 0.0, b.y)) * 0.09 * delta
 		var fl := body.flow_at(b.x, b.y)
 		v += (fl - v) * (1.0 - drag) * 1.5 if fl.length_squared() > 1e-4 else Vector2.ZERO   # the current carries them
 		v *= drag
