@@ -417,8 +417,20 @@ func _make_captain_shader() -> Shader:
 	if code.find(a) < 0 or code.rfind(b) < 0:
 		push_warning("CavePlace: captain shader changed; cave light off")
 		return null
-	code = code.replace(a, "render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_always;\n"
-		+ "uniform float cave_k = 0.0;\nuniform vec3 cave_fwd = vec3(0.0, 0.0, 1.0);\nuniform float cave_lamp = 0.0;")
+	# OpenGL writes no depth while the depth test is off, so the plate cannot hand its baked depth to the depth
+	# buffer: the captain sorts against the plate himself (same frame maths as cave_plate.gdshader). Where rock the
+	# plate shows stands in front of his feet he turns into the faint ghost; the outside rock never hides him.
+	code = code.replace(a, "render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_test_disabled;\n"
+		+ "uniform float cave_k = 0.0;\nuniform vec3 cave_fwd = vec3(0.0, 0.0, 1.0);\nuniform float cave_lamp = 0.0;\n"
+		+ "uniform sampler2D cave_dep : filter_nearest, repeat_disable;\nuniform sampler2D cave_mask : filter_linear, repeat_disable;\n"
+		+ "uniform sampler2D cave_rev : filter_linear, repeat_disable;\nuniform vec4 cave_rev_rect;\n"
+		+ "uniform vec4 cave_win;\nuniform vec3 cave_o;\nuniform vec3 cave_cam;\nuniform vec3 cave_R;\nuniform vec3 cave_U;\nuniform vec3 cave_D;\n"
+		+ "uniform float cave_dep0 = 150.0;\nuniform float cave_depr = 300.0;\nuniform float cave_gate = 0.0;\nvarying vec3 cave_wq;")
+	var vv := "void vertex() {\n"
+	if code.find(vv) < 0:
+		push_warning("CavePlace: captain vertex() changed; cave light off")
+		return null
+	code = code.replace(vv, vv + "\tcave_wq = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n")
 	var i := code.rfind(b)
 	code = code.substr(0, i) + """	// in a cave: a faint cave ambient, and the lamp's light thrown back off the rock in front of him
 	if (cave_k > 0.0) {
@@ -428,6 +440,25 @@ func _make_captain_shader() -> Shader:
 	}
 	ALBEDO = lit;
 	ALPHA = 1.0;
+	if (cave_gate > 0.01) {
+		vec3 d = cave_wq - cave_o;
+		vec3 c = vec3(dot(d, vec3(0.70710678, 0.0, 0.70710678)), dot(d, vec3(0.70710678, 0.0, -0.70710678)), d.y);
+		vec2 vp = vec2(dot(c - cave_cam, cave_R), dot(c - cave_cam, cave_U));
+		vec2 puv = vec2((vp.x - cave_win.x) / cave_win.z, (cave_win.y - vp.y) / cave_win.w);
+		if (puv.x > 0.0 && puv.x < 1.0 && puv.y > 0.0 && puv.y < 1.0) {
+			vec4 mk = texture(cave_mask, puv);
+			vec3 e = texture(cave_dep, puv).rgb;
+			float dp = cave_dep0 + (e.r * 255.0 * 256.0 + e.g * 255.0) / 65535.0 * cave_depr;
+			vec3 fd = foot - cave_o;
+			vec3 fc = vec3(dot(fd, vec3(0.70710678, 0.0, 0.70710678)), dot(fd, vec3(0.70710678, 0.0, -0.70710678)), fd.y);
+			float dc = dot(cave_cam - fc, cave_D);
+			vec3 cq = cave_cam + cave_R * vp.x + cave_U * vp.y - cave_D * dp;
+			float rv = texture(cave_rev, (cq.xy - cave_rev_rect.xy) / cave_rev_rect.zw).r;
+			float hid = step(0.5, mk.r) * step(0.45, mk.g) * step(dp, dc - 0.45) * step(0.3, rv * cave_gate);
+			ALBEDO = mix(lit, vec3(0.32, 0.30, 0.28) * (0.35 + 0.65 * cave_lamp), hid);
+			ALPHA = mix(1.0, 0.42, hid);
+		}
+	}
 }""" + code.substr(i + b.length())
 	var sh := Shader.new()
 	sh.code = code
@@ -444,6 +475,10 @@ func _captain_light() -> void:
 		_cap_shader_was = m.shader
 		m.shader = _cap_shader
 		m.render_priority = 30
+		for k in [["cave_dep", "t_dep"], ["cave_mask", "t_mask"], ["cave_rev", "t_rev"], ["cave_rev_rect", "rev_rect"], ["cave_win", "win"],
+				["cave_cam", "cam_c"], ["cave_R", "R_c"], ["cave_U", "U_c"], ["cave_D", "D_c"], ["cave_dep0", "dep0"], ["cave_depr", "depr"]]:
+			m.set_shader_parameter(k[0], plate_mat.get_shader_parameter(k[1]))
+		m.set_shader_parameter("cave_o", origin)
 	elif not want and m.shader == _cap_shader:
 		m.shader = _cap_shader_was if _cap_shader_was else CaptainSprite.SPRITE
 		m.render_priority = 0
@@ -452,6 +487,8 @@ func _captain_light() -> void:
 		m.set_shader_parameter("cave_k", fade)
 		m.set_shader_parameter("cave_fwd", Vector3(fw.x, 0.25, fw.y))
 		m.set_shader_parameter("cave_lamp", lamp_k)
+		m.set_shader_parameter("cave_gate", gate)
+	cs.ghost_on = not want                       # in the cave the sprite does its own hide-behind look
 
 
 # ------------------------------------------------------------------ effects: prints and dust on the cave floor

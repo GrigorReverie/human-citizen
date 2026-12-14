@@ -101,7 +101,7 @@ void fragment() {
 	vec3 day = fl * 0.92;
 	vec3 lit = fl * vec3(1.0, 0.9, 0.74) * lamp * 1.75;
 	lit = lit / (1.0 + max(max(lit.r, lit.g), lit.b) * 0.35);        // soft roll-off: no burnt orange
-	vec3 c = mix(day, dark + fl * vec3(0.2, 0.205, 0.235) * bright, fade * 0.92 + 0.08) + lit;
+	vec3 c = mix(day, dark + fl * vec3(0.3, 0.3, 0.34) * bright, fade * 0.92 + 0.08) + lit;
 	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2));
 	ALPHA = k;
 	// floors and walls behind the walk line keep their depth; rock above the walk line is always cut in depth
