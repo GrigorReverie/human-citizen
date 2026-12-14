@@ -5,7 +5,6 @@ extends "res://scripts/halden_ui.gd"
 const F_TABS := ["VALLEY", "TESTS", "WEATHER", "COVER", "SPEED", "LIGHT", "EFFECTS", "DAMAGE", "PANELS", "PAINT", "ENGINES", "AIR"]
 const FOREST_WX := ["clear", "breeze", "gale", "rain", "storm", "fog"]
 var _va_label: Label
-var tests: TestChecks          # the shared TESTS panel (owned by the interface thread; do not restyle here)
 
 
 func _ready() -> void:

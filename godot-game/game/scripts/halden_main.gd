@@ -245,6 +245,8 @@ func _add_t20() -> void:
 
 ## the generated cave: a baked seed laid behind the cave rock's mouth (default Emberseam: every kind of move)
 func _add_cave() -> void:
+	if not ("cave_lip" in place):          # places without a cave rock (Tarrow Vale) skip it
+		return
 	cave = CavePlace.new()
 	cave.name = "Cave"
 	cave.main = self
