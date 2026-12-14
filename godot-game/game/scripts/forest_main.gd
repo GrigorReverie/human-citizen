@@ -126,6 +126,8 @@ func test_checks() -> Dictionary:
 		["Walking among firs: the ghost shows only when a tree hides you, and it is faint enough", "forest"],
 		["Steep ground and granite ledges; the treeline thins out", "treeline"],
 		["Deep snow: sinking, tracks, no ghost on open snow", "snow"],
+		["Steep slopes: climb, slip, fall and slide (set Rain for wet)", "steep"],
+		["Very steep rock: you lose your grip and slide", "cliff"],
 		["Snow falls up high when it rains (set weather to Rain), rain below", "snow"],
 		["Hiding: kneel or crawl in young firs and ferns; bushes shake", "forest"],
 		["Ranger and Trapper notice you in the open, not in cover", "start"],

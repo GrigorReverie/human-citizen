@@ -184,7 +184,7 @@ func run() -> void:
 	main.ui._build_tabs()
 	main.ui._rebuild()
 	await frames(3)
-	check("the TESTS tab lists the valley checks", main.ui.tests != null and tc["key"] == "forest-r1" and tc["items"].size() == 15, "%d checks" % tc["items"].size())
+	check("the TESTS tab lists the valley checks", main.ui.tests != null and tc["key"] == "forest-r1" and tc["items"].size() == 17, "%d checks" % tc["items"].size())
 	main.test_go("lake")
 	await frames(5)
 	check("a check's GO THERE moves the captain", cap.global_position.distance_to(Vector3(place.spot("lake")["p"].x, cap.global_position.y, place.spot("lake")["p"].y)) < 3.0)

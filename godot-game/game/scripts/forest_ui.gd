@@ -74,7 +74,7 @@ func valley_text() -> String:
 
 func _tab_valley() -> void:
 	_head("Go to")
-	var spots := [["THE PAD", "start"], ["THE FORD", "ford"], ["THE POOL", "pool"], ["GREYMERE (LAKE)", "lake"], ["IN THE FOREST", "forest"], ["THE TREELINE", "treeline"], ["THE SNOW", "snow"]]
+	var spots := [["THE PAD", "start"], ["THE FORD", "ford"], ["THE POOL", "pool"], ["GREYMERE (LAKE)", "lake"], ["IN THE FOREST", "forest"], ["THE TREELINE", "treeline"], ["THE SNOW", "snow"], ["STEEP SLOPE", "steep"], ["STEEP ROCK", "cliff"]]
 	var row := []
 	for sp in spots:
 		var b := _button(sp[0], false)

@@ -428,6 +428,14 @@ func build_ground() -> void:
 			mk[k] = _paint(x, z, hm[k], nv[k].y)
 	terrain_mat = ShaderMaterial.new()
 	terrain_mat.shader = TERRAIN
+	# the masks also go up as a texture: read bilinear per pixel, so painted edges curve instead of following the
+	# 2 m triangles (Grigor 2026-12-14: the forest/meadow edge looked sawtoothed)
+	var mimg := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for j in N:
+		for i in N:
+			mimg.set_pixel(i, j, mk[j * N + i])
+	terrain_mat.set_shader_parameter("mask_tex", ImageTexture.create_from_image(mimg))
+	terrain_mat.set_shader_parameter("mask_rect", Vector4(X0, Z0, STEP, float(N)))
 	terrain_mat.set_shader_parameter("treeline", TREELINE)
 	terrain_mat.set_shader_parameter("snowline", SNOWLINE)
 	var tiles := (N - 1) / TILE
