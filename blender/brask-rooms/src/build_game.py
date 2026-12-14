@@ -11,9 +11,10 @@ import rooms
 src, dst = sys.argv[1], sys.argv[2]
 SCALE = 0.6
 os.makedirs(dst, exist_ok=True)
-# the doorways people walk through in the game (interior.gd DOORS, Blender x, y)
-GDOORS = [(-12.0, -2.9), (-3.3, -2.3), (-0.4, -2.3), (1.2, -2.9), (2.4, -2.3), (7.6, -2.3), (9.0, -2.9), (10.2, -2.3),
-          (14.0, 0.95), (14.0, -2.9), (19.0, 0.0), (-9.0, -3.5), (-1.5, -3.5), (3.2, -3.5), (8.4, -3.5)]
+# every doorway of the main and upper deck gets a strip: d / p / w / h open for people (walk), c (crawl hatch) and b
+# (survey bay door) stay shut and read as shut (lock), r (stern ramp) is the game's own 3D ramp
+WALK, LOCK = 'dpwh', 'cb'
+OPEN_W = dict(d=0.9, p=0.9, h=0.9, w=1.8, c=0.7, b=2.6)   # clear opening (m) for the doorway sill
 out = dict(scale=SCALE, decks=[], doors=[])
 ppm_of = {}
 for dk, name in (('main', 'deckM'), ('up', 'deckU')):
@@ -51,25 +52,43 @@ for rid, R in rooms.ROOMS.items():
     byid = {q['id']: q for q in info.get('doors', [])}
     for q in R.get('doors', []) + R.get('pdoors', []):
         if q['id'] in byid: cands.append((rid, info, byid[q['id']], centre(R, q)))
-for gx, gy in GDOORS:
-    near = [c for c in cands if abs(c[3][0] - gx) < .45 and abs(c[3][1] - gy) < .45 and c[1].get('deck') in ppm_of]
-    if not near: print('NO DOOR for', gx, gy); continue
-    near.sort(key=lambda c: (not c[2].get('cut'), abs(c[3][0] - gx) + abs(c[3][1] - gy)))
-    rid, info, door, (cx, cy) = near[0]
+groups = []
+for c in cands:
+    rid, info, door, (cx, cy) = c
+    if info.get('deck') not in ppm_of or door['type'] not in WALK + LOCK: continue
+    g = [g for g in groups if g[0][1].get('deck') == info.get('deck') and abs(g[0][3][0] - cx) < .3 and abs(g[0][3][1] - cy) < .3]
+    if g: g[0].append(c)
+    else: groups.append([c])
+for g in groups:
+    g.sort(key=lambda c: not c[2].get('cut'))
+    rid, info, door, (cx, cy) = g[0]
+    # the deck pictures are knee-cut everywhere: a full-height (far wall) door strip would stand up out of the cut
+    # wall, so those doorways show as the open gaps they are (and are walkable); the hold's own crawl hatch is kept
+    if not door.get('cut') and not (door['type'] in LOCK and rid == 'hold'): continue
     s = ppm_of[info['deck']] / info['ppm']
     x0, y0, x1, y1 = door['crop']
     W, H = max(1, round((x1 - x0) * s)), max(1, round((y1 - y0) * s))
-    n = len(door['frames'])
+    frames = door['frames'] if door['type'] in WALK else door['frames'][:1]
+    n = len(frames)
     strip = Image.new('RGBA', (W * n, H))
-    for k, fn in enumerate(door['frames']):
+    for k, fn in enumerate(frames):
         fp = os.path.join(src, rid, 'doors', fn, '%s_%s_painted.png' % (rid, fn))
         if os.path.exists(fp): strip.paste(Image.open(fp).convert('RGBA').resize((W, H), Image.LANCZOS), (k * W, 0))
         else: print('missing frame', fp)
     did = '%s_%s' % (rid, door['id'])
     strip.save(dst + '/door_%s.webp' % did, quality=86, method=5)
-    out['doors'].append(dict(id=did, deck=info['deck'], file='door_%s.webp' % did, n=n,
-                             at=[round((x0 - info['origin_px'][0]) * s, 2), round((y0 - info['origin_px'][1]) * s, 2)], wh=[W, H],
-                             c=[round(cx, 3), round(cy, 3)], so=door['seq_open'], sc=door['seq_close'], cut=bool(door.get('cut'))))
+    R = rooms.ROOMS[rid]
+    q = [q for q in R.get('doors', []) + R.get('pdoors', []) if q['id'] == door['id']][0]
+    axis = 'x' if q.get('side') in ('F', 'A') or (q.get('side') is None and q.get('rot', 0) % 180 == 90) else 'y'
+    out['doors'].append(dict(id=did, deck=info['deck'], file='door_%s.webp' % did, n=n, type=door['type'], lock=door['type'] in LOCK, ow=OPEN_W[door['type']],
+                             axis=axis, at=[round((x0 - info['origin_px'][0]) * s, 2), round((y0 - info['origin_px'][1]) * s, 2)], wh=[W, H],
+                             c=[round(cx, 3), round(cy, 3)], so=door['seq_open'] if n > 1 else [0], sc=door['seq_close'] if n > 1 else [0],
+                             cut=bool(door.get('cut'))))
+# rooms (Blender rects) for names and floor lines, and the walk maps (walk_game.py) if present
+out['rooms'] = [dict(id=rid, title=R.get('title', rid), deck=R['deck'], r=[R['x0'], R['x1'], R['y0'], R['y1']])
+                for rid, R in rooms.ROOMS.items() if R.get('deck') in ('up', 'main')]
+wj = os.path.join(dst, 'walk.json')
+if os.path.exists(wj): out['walk'] = json.load(open(wj))
 json.dump(out, open(dst + '/cut.json', 'w'), indent=1)
 print('decks', [(d['id'], d['w'], d['h'], 'hfile' in d) for d in out['decks']])
-print('doors', len(out['doors']), [(d['id'], d['n'], d['cut']) for d in out['doors']])
+print('doors', len(out['doors']), [(d['id'], d['type'], d['axis'], d['n'], d['cut']) for d in out['doors']])
