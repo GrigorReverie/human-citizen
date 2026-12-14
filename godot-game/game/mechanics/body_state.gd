@@ -73,6 +73,7 @@ func update(delta: float, fx: Fx, p: Vector3, facing: Vector2, speed: float, sta
 	# the engine blast is wind too (Grigor 2026-12-13: people react to it with their body)
 	var bw: Vector2 = fx.blast_wind(p)
 	blast = bw.length()
+	water.shove = bw * 0.035                 # a swimmer under a hovering ship is pushed out across the water
 	# a duck when the blast reaches them after a calm spell (a sudden gust front, or a ship coming down on them),
 	# not again while it keeps blowing
 	if blast > BLAST_HIT and (_blast_was < BLAST_BRACE * 0.7 or _calm_t > 2.0):

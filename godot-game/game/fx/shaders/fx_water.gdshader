@@ -1,5 +1,5 @@
 // Greybox water drawn flat, like the rest of the painted world: one colour, a lighter shallow band and
-// a crisp waterline at the shore, ring lines from the captain and the rain, wind dashes. No 3D waves.
+// a crisp waterline at the shore, ring lines from the captain and the rain. No 3D waves.
 // Stand-in for ponds until the biome work brings its own water; any water shader can use the include.
 // Opaque (murky water): a wader is cut off at the waterline, and the thin-line pass stays clean.
 shader_type spatial;
