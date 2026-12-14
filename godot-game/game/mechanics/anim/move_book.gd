@@ -23,7 +23,7 @@ const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint",
 ## moves a body lies in while it slides down a slope (held until the slide stops, like "down")
 const SLIDES := {&"fwd": ["fall_fwd", "slide_fwd", "getup_fwd"], &"back": ["fall_back", "slide_back", "getup_back"]}
 ## metres covered by one loop of each moving move
-const STRIDE := {"walk": 1.552, "run": 2.364, "crouch": 0.90, "snow": 1.10, "mud": 1.00, "ice": 0.80, "sand": 1.28,
+const STRIDE := {"ladder_rope": 0.6, "walk": 1.552, "run": 2.364, "crouch": 0.90, "snow": 1.10, "mud": 1.00, "ice": 0.80, "sand": 1.28,
 		"wade": 1.02, "crawl": 0.30, "cold_walk": 1.25, "wind_walk": 1.28, "rain_walk": 1.55, "dust_walk": 1.30,
 		"hail_walk": 1.45, "tired_walk": 1.12, "limp": 1.00, "arm_walk": 1.35, "dizzy_walk": 2.10, "bleed_walk": 1.12, "swim": 0.9,
 		"slope_up": 0.92, "slope_down": 0.80}
@@ -61,7 +61,7 @@ const FALLBACK := {"swim": "wade", "tread": "idle", "wade": "walk", "snow": "wal
 		"flinch": "idle", "slip": "idle",
 		"slope_up": "snow", "slope_down": "ice", "slope_slip": "slip", "fall_fwd": "slip", "fall_back": "faint",
 		"slide_fwd": "prone", "slide_back": "down", "getup_fwd": "getup", "getup_back": "getup",
-		"hop_down": "jump", "ledge_down": "jump", "ladder_on": "ladder", "ladder_top": "ladder", "ladder": "idle", "wave": "idle", "point": "idle", "look_around": "idle", "sit": "idle"}
+		"hop_down": "jump", "ledge_down": "jump", "ladder_on": "ladder", "ladder_top": "ladder", "ladder_rope": "ladder", "ladder": "idle", "wave": "idle", "point": "idle", "look_around": "idle", "sit": "idle"}
 ## which moves each rig has art for today (both ways: a move in one list is wanted in the others)
 const RIGS := {
 	"captain": "people/captain/sprites.json (all moves above except wave, point, look_around, sit)",
