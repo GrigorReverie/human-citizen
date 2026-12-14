@@ -258,7 +258,21 @@ func _end_checks() -> void:
 	var deep := world_of(Vector2(0, 0))
 	cap.place_world(Vector3(deep.x, pond.level - 1.3, deep.y))
 	cap.stance = 1
-	cap._water_state()
+	cap._water_state(1.0 / 60.0)
 	ok(cap.stance == 0, "no kneeling in deep water")
+	# the shared mechanics library: on the silt strip his boots go into the mud (the picture goes down with them)
+	var silt := world_of(Vector2(-2.0, HaldenPond.B))
+	for k in 100:
+		var q := world_of(Vector2(-2.0, HaldenPond.B - 0.5 + 0.02 * k))
+		if pond.surface(q.x, q.y, 0.0) == &"mud" and pond.depth_at(q.x, q.y) <= 0.0 and pond.inward(q.x, q.y) < -0.12:
+			silt = q
+			break
+	cap.place_world(Vector3(silt.x, main.place.height_at(silt.x, silt.y), silt.y))
+	cap.stance = 0
+	for i in 90:
+		cap._water_state(1.0 / 60.0)
+		cap._wear(1.0 / 60.0)
+	ok(cap.state.ground == &"mud" and cap.sprite.position.y < -0.1, "boots down in the silt (mechanics library: %s, %.2f m)" % [cap.state.ground, -cap.sprite.position.y])
+	ok(cap.state is BodyState and cap.SWIM_IN == WaterMover.SWIM_IN, "the captain uses the shared water rules")
 	print("POND TEST: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)

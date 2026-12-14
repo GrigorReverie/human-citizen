@@ -1,14 +1,15 @@
 extends CharacterBody3D
-## Greybox walker for the effects range: a 1.8 m figure with knees that can stand, kneel / crouch
-## and crawl, wades slowly through water and lopes in low gravity. Self-contained on purpose (the
-## game's captain is being rebuilt in other threads); effects only need Fx.follow(body) + stance.
+## The effects range's walker: the captain's sprites on a floating body that can stand, kneel / crouch and crawl,
+## wades, swims and lopes in low gravity. Water, deep ground, weather, engine blast and clothes come from the
+## shared mechanics library (mechanics/body_state.gd + mechanics/water/water_mover.gd), the same rules the game's
+## captain (scripts/captain.gd) and the NPCs use. The greybox limbs show only when the sprite is off.
 
 const WALK := 1.6
 const RUN := 4.2
 const CROUCH := 0.9
 const CRAWL := 0.55
 const STEP_LAG := 0.12   # share of a stride between heel strike and the print showing
-const FOOT_AT := CaptainSprite.FOOT_AT   # print centre ahead, to the side, per move (walk 0.42 / 0.085 ...)
+const FOOT_AT := MoveBook.FOOT_AT   # print centre ahead, to the side, per move (walk 0.42 / 0.085 ...)
 
 var lab: Node3D
 var rig: Node3D
@@ -25,8 +26,7 @@ var _k2 := 0.0                  # how far into the crawl pose
 var _mv := 0.0                  # 0 still .. 1 moving (kneel -> crouch walk)
 var _pending: Array = []   # prints waiting for the boot to settle: [seconds left, pos, yaw, left, speed]
 var recent_steps: Array[Vector3] = []   # last few print centres (for the stills check)
-var _blast_was := 0.0
-var _sink := 0.0                # how far the body is down in snow / mud now (m)
+var state := BodyState.new()    # water, ground, weather, blast, clothes: the shared rules (mechanics library)
 var hips: Node3D
 var spine: Node3D
 var legs: Array[Node3D] = []
@@ -36,6 +36,9 @@ var sprite: CaptainSprite        # the remodelled captain (8-direction sprites, 
 var health: StringName = &""    # set from the panel: &"leg", &"arm", &"bleed", &"dizzy", &"headache", &"tired", &"sick"
 var slippery := false           # panel: treat firm ground as ice
 var _thunder := 9.0
+var swimming := false           # (mirrors state.water for the panel and tests)
+var water_depth := 0.0
+var water_sink := 0.0           # metres of him under the surface
 
 
 func _ready() -> void:
@@ -122,20 +125,33 @@ func _physics_process(delta: float) -> void:
 		top = CROUCH
 	elif stance == 2:
 		top = CRAWL
-	var depth: float = fx.depth_at(global_position) if fx else 0.0
-	top *= lerpf(1.0, 0.32, clampf(depth / 0.9, 0.0, 1.0))      # wading is slow work
-	var feel: Vector3 = feet.feel if feet else Vector3(0, 1, 0)
-	top *= feel.y                                               # ploughing through snow, dragging through mud
+	# the shared rules: water (wade, swim, current), deep ground, weather, blast
+	state.slippery = slippery
+	state.update(delta, fx, global_position, Vector2(-sin(rotation.y), -cos(rotation.y)), _speed, stance, _sky())
+	var w := state.water
+	if state.stance_ok(stance) != stance:
+		set_stance(0)                                           # no kneeling or crawling in more than shin-deep water
+	swimming = w.swimming
+	water_depth = w.depth
+	top = state.top_speed(top)                                  # wading, swimming, ploughing through snow, dragging through mud
 	if sprite:
 		top = minf(top, sprite.top_speed(top, stance))          # each move's own pace (snow 0.72, limp 0.95, crawl 0.42 ...)
-	_speed = move_toward(_speed, top * amount, (12.0 if feel.y > 0.9 else 5.0) * delta)
+	_speed = move_toward(_speed, top * amount, (12.0 if state.feel.y > 0.9 else 5.0) * delta)
 	var flat := move.normalized() * _speed if amount > 0.01 else Vector3.ZERO
-	velocity = Vector3(flat.x, 0.0, flat.z)
+	var drift := w.drift()                                      # a current carries a swimmer, pushes a wader
+	velocity = Vector3(flat.x + drift.x, 0.0, flat.z + drift.z)
 	move_and_slide()
-	# deep ground swallows the boots: standing to the shin in snow, kneeling and crawling ride higher
-	var sink_k: float = [1.0, 0.55, 0.3][stance]
-	_sink = move_toward(_sink, feel.x * sink_k, delta * 0.8)
-	global_position.y = lab.ground_y(global_position) - _sink
+	if swimming:
+		# afloat; where the bed comes up (here or just ahead) his feet ride up over it (WaterMover.float_y)
+		var p := global_position
+		var fy := w.float_y(fx, p, flat, _speed > 0.15)
+		global_position.y = move_toward(p.y, fy, clampf(absf(fy - p.y) * 5.0, 0.05, 1.5) * delta)
+		w.strokes(fx, global_position, Vector2(-sin(rotation.y), -cos(rotation.y)), _speed, delta)
+	else:
+		# deep ground swallows the boots: standing to the shin in snow, kneeling and crawling ride higher
+		var gy: float = lab.ground_y(global_position) - state.sink
+		global_position.y = gy if global_position.y <= gy + 0.02 else move_toward(global_position.y, gy, 2.0 * delta)
+	water_sink = w.update_sink(fx, global_position)
 	if amount > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(-move.x, -move.z), minf(1.0, 10.0 * delta))
 	_animate(delta, Vector2(velocity.x, velocity.z).length())
@@ -145,8 +161,8 @@ func _animate(delta: float, spd: float) -> void:
 	_k1 = move_toward(_k1, 1.0 if stance == 1 else 0.0, delta * 4.0)
 	_k2 = move_toward(_k2, 1.0 if stance == 2 else 0.0, delta * 3.0)
 	_mv = move_toward(_mv, 1.0 if spd > 0.1 else 0.0, delta * 4.0)
-	var low: float = clampf((5.0 - fx.g) / 3.4, 0.0, 1.0) if fx else 0.0
-	var feel: Vector3 = feet.feel if feet else Vector3(0, 1, 0)
+	var low: float = fx.rules.lope() if fx else 0.0
+	var feel: Vector3 = state.feel
 	var deep := clampf(maxf(feel.x / 0.4, feel.z * 0.8), 0.0, 1.0) * (1.0 if stance == 0 else 0.4)   # 1 = to the shin in snow
 	var suck := feel.z * (1.0 if stance == 0 else 0.3)
 	var before := _phase
@@ -233,10 +249,12 @@ func _animate(delta: float, spd: float) -> void:
 	sprite.camera = rig.camera if rig else null
 	sprite.facing = Vector2(-sin(rotation.y), -cos(rotation.y))
 	sprite.shown = true
-	sprite.sink = _sink + (minf(fx.depth_at(global_position), 0.9) if fx else 0.0)
+	sprite.sink = water_sink if water_depth > 0.0 else state.sink   # the water hides what is under the surface
+	sprite.position.y = -state.water.look_drop                      # swept along a shallow riffle: lying in it, not on it
+	sprite.water_sink = water_sink
 	sprite.push = 0.7
 	if fx and fx.snow_depth(global_position) > 0.02:
-		sprite.sink = _snow_hide()
+		sprite.sink = BodyState.snow_hide(fx, global_position, rig.camera.global_basis.z if rig and rig.camera else Vector3(0, 0.57, 0.82))
 		# he stands below the snow's flat surface: draw him far enough forward that it doesn't cut him off
 		# like a waterline; the snow that really is in front of him hides him through sink instead
 		sprite.push = 0.7 + maxf(lab.ground_y(global_position) - global_position.y, 0.0) * 1.8
@@ -244,7 +262,7 @@ func _animate(delta: float, spd: float) -> void:
 	sprite.drive(delta, spd, stance)
 	# each print goes exactly where the sprite's heel comes down: the strike frame's ankle sits this far
 	# ahead of the hips and this far to the side (from the captain's gait: walk reach 0.40 m, run 0.24 m)
-	if sprite.shown and sprite.foot_side != 0 and feet and stance < 2:
+	if sprite.shown and sprite.foot_side != 0 and feet and stance < 2 and not swimming:
 		var at: Vector2 = FOOT_AT.get(sprite.move, FOOT_AT["walk"])
 		if sprite.move == "crawl":
 			at = Vector2.ZERO
@@ -279,60 +297,27 @@ func _animate(delta: float, spd: float) -> void:
 		arms[i].rotation.z = arm_out * (1.0 if i == 1 else -1.0)
 
 
+## the place's sky events the shared rules can't read from Fx (hail, sandstorm)
+func _sky() -> Dictionary:
+	return {"hail": lab.weather == "HAIL", "dust": 1.0 if lab.weather == "SANDSTORM" else 0.0}
+
+
 ## what he is walking in, the weather on him and how he is, for the sprite's move and his clothes
-func _conditions(delta: float, spd: float) -> void:
+## (ground, weather, blast and clothes come from the shared BodyState; thunder and wounds are the range's own)
+func _conditions(delta: float, _spd: float) -> void:
 	if fx == null:
 		return
-	var p := global_position
-	var key: StringName = fx.surface_at(p)
-	var depth: float = fx.depth_at(p)
-	var feel: Vector3 = feet.feel if feet else Vector3(0, 1, 0)
-	var indoor: bool = fx.is_indoor(p)
-	var frozen: bool = fx.ice > 0.5 and (fx.wet > 0.2 or fx.puddles > 0.05)
-	var g: StringName = &""
-	if depth > 0.3:
-		g = &"wade"
-	elif key == &"snow" and feel.x > 0.12:
-		g = &"snow"
-	elif key == &"mud" and feel.x > 0.08 and not frozen:
-		g = &"mud"
-	elif (slippery or frozen) and key in [&"hard", &"salt", &"dust", &"mud"]:
-		g = &"ice"
-	elif key == &"sand":
-		g = &"sand"
-	sprite.ground = g
-	# the engine blast is wind too (Grigor 2026-12-13: people react to it with their body)
-	var bw: Vector2 = fx.blast_wind(global_position)
-	var bl := bw.length()
-	if bl > 14.0 and _blast_was < 7.0:
+	sprite.ground = state.ground
+	if state.flinched:
 		sprite.flinch()                      # the blast hits: a flinch, then he braces into it
-	_blast_was = bl
-	var wv: Vector2 = fx.wind + bw
-	var wl := wv.length()
-	var into := sprite.facing.normalized().dot(-wv / maxf(wl, 0.01))
-	var wx: StringName = &""
-	if not indoor:
-		if bl > 10.0:
-			wx = &"wind"
-		elif lab.weather == "HAIL":
-			wx = &"hail"
-		elif lab.weather == "SANDSTORM":
-			wx = &"dust"
-		elif fx.rain > 0.35 and fx.temp > 1.0:
-			wx = &"rain"
-		elif fx.temp < 3.0:
-			wx = &"cold"
-		elif wl > 10.0 and (into > 0.2 or spd < 0.15):
-			wx = &"wind"
-		elif fx.temp > 32.0:
-			wx = &"heat"
+	sprite.weather = state.weather
+	if not state.indoor:
 		# thunder in a storm, stones in hail: a duck now and then
 		if lab.weather in ["STORM", "HAIL"]:
 			_thunder -= delta
 			if _thunder <= 0.0:
 				_thunder = randf_range(6.0, 16.0) if lab.weather == "STORM" else randf_range(3.0, 8.0)
 				sprite.flinch()
-	sprite.weather = wx
 	sprite.health = health
 	fx.headache = 1.0 if health == &"headache" else 0.0
 	# an open wound drips: a small trail of drops that fade (none once it is bandaged)
@@ -349,9 +334,7 @@ func _conditions(delta: float, spd: float) -> void:
 					side = 1.0 if pn.ends_with(".R") else (-1.0 if pn.ends_with(".L") or pn == "torso" else 0.0)
 		feet.bleed = clampf(b * 1.4, 0.0, 1.0)
 		feet.bleed_side = side
-	sprite.wear(delta, {"water": depth, "ground": &"paving" if key == &"hard" else key, "sink": _sink, "speed": spd,
-			"stance": stance, "rain": fx.rain, "snow": fx.snow, "wind": wl, "temp": fx.temp, "indoor": indoor,
-			"age": fx.age_speed, "ground_wet": fx.wet})
+	sprite.wear(delta, state.wear_ctx(fx, _speed, stance))
 
 
 ## the panel's health buttons: the move changes, and the clothes show the hurt
@@ -368,28 +351,6 @@ func set_health(h: StringName) -> void:
 		&"bleed":
 			c.centre[2] = Vector3(0.80, 1.06, 0.10)   # left flank, under the hand that holds it
 			c.injure(2, 0.7, 0.45)
-
-
-## In snow he stands on the floor of the path he has cleared, so only what the snow between him and the
-## camera covers is hidden: look from his feet toward the camera and find the highest snow top above
-## the line of sight (the near wall of the path, or untouched snow when he faces the camera).
-func _snow_hide() -> float:
-	var cam_back := Vector3(0, 0.57, 0.82)
-	if rig and rig.camera:
-		cam_back = rig.camera.global_basis.z
-	var flat := Vector3(cam_back.x, 0.0, cam_back.z)
-	var slope := cam_back.y / maxf(flat.length(), 0.05)
-	flat = flat.normalized()
-	var floor_y := global_position.y
-	var hide := 0.0
-	for i in 33:
-		var x := 0.05 * float(i)
-		var q := global_position + flat * x
-		var top: float = lab.ground_y(q)
-		if fx.surface_at(q) == &"snow":
-			top += -fx.deform.depth_at(q) + fx.deform.pile_at(q)
-		hide = maxf(hide, top - floor_y - slope * x)
-	return hide
 
 
 func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scl := Vector3.ONE, rot := Vector3.ZERO) -> void:
