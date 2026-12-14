@@ -11,6 +11,7 @@ var water := 0.82
 var food := 0.74
 var rest := 0.9
 var canteen := 3
+var resting := false             # REST from his own ring: kneels and gets his breath back (a minute or so); moving ends it
 const CANTEEN_MAX := 3
 var air_temp := 31.0
 var o2 := 1.0
@@ -32,7 +33,13 @@ func _process(delta: float) -> void:
 		work = 0.0
 	water = clampf(water - delta * (1.0 + heat * 0.8 + work * 0.9) / 2400.0, 0.0, 1.0)
 	food = clampf(food - delta * (1.0 + work * 0.5) / 7200.0, 0.0, 1.0)
-	if cap.mode == "seat" or spd < 0.05:
+	if resting and (spd > 0.05 or cap.mode != "world" and cap.mode != "ship" or cap.stance != 1 or rest >= 1.0):
+		resting = false
+		if rest >= 1.0:
+			main.ui.toast("Rested.")
+	if resting:
+		rest = clampf(rest + delta / 200.0, 0.0, 1.0)
+	elif cap.mode == "seat" or spd < 0.05:
 		rest = clampf(rest + delta / (900.0 if cap.mode == "seat" else 2400.0), 0.0, 1.0)
 	else:
 		rest = clampf(rest - delta * (0.6 + work) / 3600.0, 0.0, 1.0)
@@ -46,6 +53,14 @@ func _process(delta: float) -> void:
 		_lane_t = 0.5
 		_read_body()
 	_effects()
+
+
+func start_rest() -> String:
+	if rest >= 0.97:
+		return "Not tired."
+	main.captain.stance = 1
+	resting = true
+	return "Resting. Move to stop."
 
 
 func drink() -> String:

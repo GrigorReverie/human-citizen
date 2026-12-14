@@ -6,6 +6,9 @@ extends Control
 ##  - by radio (out of sight, far away, or the ship's intercom while the captain flies): the radio pill at the top
 ##    edge, "RADIO · INES" with the line under it for a few seconds, then just the pill, then it goes. Tap it to
 ##    open the mobiGlas on Comms.
+##  - the captain himself: his spoken lines get the same bubble over his head, named YOU; a person's reply waits
+##    until his line is up (so the two read in order). His inner thoughts (tap him) get a quieter thought bubble:
+##    see-through glass, rounder, no name, two small dots instead of a tail, never logged as heard.
 ## The HUD gives this Control the free world area each frame (world_rect) and the things it must not cover
 ## (avoid: the captain, the HUD pieces); bubbles are pushed clear of them.
 
@@ -13,6 +16,7 @@ const MAXW := 230.0
 const NAME_FS := 12
 const LINE_FS := 15
 const NEAR := 10.0                  # metres: closer than this and on screen = in person
+const REPLY_WAIT := 0.85            # seconds a reply waits after the captain's own line
 
 var main: Node3D
 var world_rect := Rect2()
@@ -21,6 +25,7 @@ var bubbles: Array = []             # {who, person, line, t, life, node}
 var heard: Array = []           # {who, line, radio, at}: the Comms app reads it
 var pill: RadioPill
 var unread_radio := 0
+var _cap_said_ms := -100000         # when the captain last spoke out loud (a reply waits for it)
 
 
 class Bubble extends Control:
@@ -29,6 +34,7 @@ class Bubble extends Control:
 	var col := Color("e0a43a")
 	var tail_x := 0.5               # 0..1 along the bottom edge, where the tail leaves
 	var tail_on := true
+	var thought := false            # an inner thought: see-through, rounder, no name, dots for a tail
 	var _para := TextParagraph.new()
 	var _name_w := 0.0
 
@@ -39,13 +45,26 @@ class Bubble extends Control:
 		who = w.to_upper()
 		line = l
 		_para.clear()
-		_para.add_string(line, MgStyle.font(1), Speech.LINE_FS)
-		_para.width = Speech.MAXW - 20.0
+		_para.add_string(line, MgStyle.font(0 if thought else 1), Speech.LINE_FS)
+		_para.width = Speech.MAXW - (28.0 if thought else 20.0)
+		if thought:
+			size = Vector2(minf(Speech.MAXW - 28.0, _para.get_size().x) + 28.0, _para.get_size().y + 18.0)
+			return
 		_name_w = MgStyle.font(2, true).get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, Speech.NAME_FS).x
 		var tw := minf(Speech.MAXW - 20.0, maxf(_para.get_size().x, _name_w))
 		size = Vector2(tw + 20.0, _para.get_size().y + 30.0)
 
 	func _draw() -> void:
+		if thought:
+			var tb := MgStyle.box(Color(0.07, 0.07, 0.08, 0.52), MgStyle.a(MgStyle.CREAM, 0.20), 1, int(minf(size.y * 0.5, 16.0)))
+			draw_style_box(tb, Rect2(Vector2.ZERO, size))
+			if tail_on:
+				var tx := clampf(size.x * tail_x, 14.0, size.x - 14.0)
+				draw_circle(Vector2(tx, size.y + 5.0), 3.2, Color(0.07, 0.07, 0.08, 0.52))
+				draw_arc(Vector2(tx, size.y + 5.0), 3.2, 0, TAU, 16, MgStyle.a(MgStyle.CREAM, 0.22), 1.0, true)
+				draw_circle(Vector2(tx + 2.0, size.y + 12.0), 1.8, MgStyle.a(MgStyle.CREAM, 0.35))
+			_para.draw(get_canvas_item(), Vector2(14, 9), MgStyle.a(MgStyle.CREAM, 0.88))
+			return
 		var sb := MgStyle.box(Color(0.07, 0.07, 0.08, 0.84), MgStyle.a(MgStyle.CREAM, 0.30), 1, 8)
 		draw_style_box(sb, Rect2(Vector2.ZERO, size))
 		if tail_on:
@@ -182,7 +201,42 @@ func say(who: String, line: String, person: Node = null, col := MgStyle.AMBER) -
 	n.col = col.lightened(0.25) if col != MgStyle.AMBER else col
 	n.setup(who, line)
 	add_child(n)
-	bubbles.append({"who": who, "person": person, "line": line, "t": 0.0, "life": 3.0 + line.length() * 0.055, "node": n})
+	# a reply right after the captain's own line waits until his is up
+	var wait := maxf(0.0, REPLY_WAIT - (Time.get_ticks_msec() - _cap_said_ms) / 1000.0)
+	bubbles.append({"who": who, "person": person, "line": line, "t": -wait, "life": 3.0 + line.length() * 0.055, "node": n})
+	_trim()
+
+
+## the captain's own words (spoken: a YOU bubble, logged as heard) or an inner thought (quiet bubble, not logged)
+func say_self(line: String, thought := false) -> void:
+	var cap = main.captain
+	if not thought:
+		_cap_said_ms = Time.get_ticks_msec()
+		heard.append({"who": "You", "line": line, "radio": false, "at": _cap_said_ms})
+		if heard.size() > 40:
+			heard.pop_front()
+	for b in bubbles:
+		if b["person"] == cap:
+			b["node"].queue_free()
+	bubbles = bubbles.filter(func(b): return b["person"] != cap)
+	var n := Bubble.new()
+	n.thought = thought
+	n.col = MgStyle.CREAM
+	n.setup("You", line)
+	add_child(n)
+	bubbles.append({"who": "You", "person": cap, "line": line, "t": 0.0, "life": (3.4 if thought else 2.6) + line.length() * 0.055, "node": n, "thought": thought})
+	_trim()
+
+
+## the captain's thought bubble showing now (tests, the HUD)
+func thought_now() -> String:
+	for b in bubbles:
+		if b.get("thought", false) and is_instance_valid(b["node"]):
+			return b["line"]
+	return ""
+
+
+func _trim() -> void:
 	while bubbles.size() > 3:
 		bubbles[0]["node"].queue_free()
 		bubbles.pop_front()
@@ -190,9 +244,11 @@ func say(who: String, line: String, person: Node = null, col := MgStyle.AMBER) -
 
 ## near the captain, in the same space, and on screen
 func in_person(p: Node) -> bool:
+	var cap = main.captain
+	if p != null and p == cap:
+		return cap.visible and _on_screen(_head(cap))
 	if p == null or not (p is Person) or not p.visible:
 		return false
-	var cap = main.captain
 	var fl = main.flight
 	# flying from the chair the view is outside the hull: the crew are heard over the intercom
 	if cap.mode == "seat" and (fl.airborne() or fl.inside < 0.5):
@@ -203,11 +259,22 @@ func in_person(p: Node) -> bool:
 	var head: Vector3 = p.world_pos() + Vector3(0, 2.0, 0)
 	if head.distance_to(cap.global_position) > NEAR:
 		return false
+	return _on_screen(head)
+
+
+func _on_screen(head: Vector3) -> bool:
 	var cam: Camera3D = main.rig.camera
 	if cam.is_position_behind(head):
 		return false
 	var sp := cam.unproject_position(head)
 	return get_viewport().get_visible_rect().grow(-20.0).has_point(sp)
+
+
+## where a speaker's bubble hangs: over a person's head, or the captain's
+func _head(p: Node) -> Vector3:
+	if p == main.captain:
+		return p.global_position + Vector3(0, 2.0, 0)
+	return p.world_pos() + Vector3(0, 2.05, 0)
 
 
 ## per frame (from the HUD's layout): age, follow the speaker, keep clear of the captain and the HUD
@@ -223,9 +290,9 @@ func place(dt: float, hide_all: bool) -> void:
 			n.queue_free()
 			continue
 		keep.append(b)
-		n.visible = not hide_all
+		n.visible = not hide_all and float(b["t"]) > 0.0
 		n.modulate.a = clampf((float(b["life"]) - float(b["t"])) / 0.5, 0.0, 1.0) * clampf(float(b["t"]) / 0.15, 0.0, 1.0)
-		var head: Vector3 = p.world_pos() + Vector3(0, 2.05, 0)
+		var head: Vector3 = _head(p)
 		var sp := cam.unproject_position(head)
 		var want := Vector2(sp.x - n.size.x * 0.5, sp.y - n.size.y - 10.0)
 		n.position = _clear_spot(want, n.size, n)

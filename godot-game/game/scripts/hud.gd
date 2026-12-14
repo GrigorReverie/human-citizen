@@ -67,6 +67,7 @@ const ICON := 42.0
 # only while something needs him), the Tactical button (beside the squad faces, only while there is a squad), and the
 # swipe-up grip at the bottom edge (glows amber when something waits in the device)
 var speech: Speech
+var thoughts: Thoughts
 var _char: CharIcon
 var _tac_btn: TacBtn
 # tap mode round 2: the on-foot switch (bottom left) and the hold action menu
@@ -603,6 +604,7 @@ func _ready() -> void:
 	add_child(speech)
 	move_child(speech, _ctx.get_index())        # bubbles under the buttons and cards
 	speech.pill.tapped.connect(func(): main.mobiglas.open("comms"))
+	thoughts = Thoughts.new(main)
 	_char = CharIcon.new()
 	_char.visible = false
 	_char.tapped.connect(func(): main.mobiglas.open())
@@ -1118,8 +1120,8 @@ func _process(delta: float) -> void:
 	if _grip.glow != g or g:
 		_grip.glow = g
 		_grip.queue_redraw()
-	_grip.visible = not device_open() and not card_open
-	var on_foot: bool = cap.mode != "seat" and not card_open and not ship_open
+	_grip.visible = not device_open() and not card_open and not ui.open
+	var on_foot: bool = cap.mode != "seat" and not card_open and not ship_open and not ui.open
 	var t2s = main.get("t20")
 	if t2s != null and t2s.flying:
 		on_foot = false
@@ -1410,6 +1412,7 @@ func world_tap(pos: Vector2) -> void:
 			ui.toast("Back to you.")
 		else:
 			cap.stop_route()
+			think()
 		return
 	if best:
 		tap_person(best)
@@ -1477,6 +1480,8 @@ func ring_items(vp: Vector2) -> Array:
 	var cap = main.captain
 	var fl: Flight = main.flight
 	var out := []
+	if on_captain(vp) and person_at(vp) == null:
+		return self_items()
 	var gp := ground_point(vp)
 	var who := person_at(vp)
 	var sel := people.selected()
@@ -1501,7 +1506,7 @@ func ring_items(vp: Vector2) -> Array:
 					continue
 				var id: String = ch[1]
 				out.append([ch[0], func():
-					people.do(who, id)
+					speak_to(who, id)
 					if id == "follow":
 						cap.stop_route(), false])
 		else:
@@ -1511,6 +1516,11 @@ func ring_items(vp: Vector2) -> Array:
 			out.append(["RUN UP", func():
 				cap.go_to(who.mode, who.lp, true, who)
 				main.touch.ping(who.mode, who.lp), false])
+			# crew out of reach answer the radio (squad members already do, through the card chips above)
+			if who.kind == "crew":
+				out.append(["RADIO REPORT", func(): speak_to(who, "report"), false])
+				out.append(["RADIO WITH ME", func(): speak_to(who, "follow"), false])
+		out.append(["LOOK", func(): look_at_person(who), false])
 		return out
 	if gp.is_empty() or cap.mode == "seat":
 		return out
@@ -1541,6 +1551,64 @@ func ring_items(vp: Vector2) -> Array:
 				var w2: Vector3 = main.ship.global_transform * Vector3(Interior.FOOT_X - 4.0, 0, 0)
 				_walk(Vector2(w2.x, w2.z), "world", false), false])
 	return out
+
+
+## the screen point is on the captain himself (tap = a thought, hold = his own ring)
+func on_captain(vp: Vector2) -> bool:
+	var cap = main.captain
+	if cap == null or cap.mode == "seat" or not cap.visible:
+		return false
+	var cam: Camera3D = main.rig.camera
+	var px_per_m: float = get_viewport().get_visible_rect().size.y / main.rig.size
+	return cam.unproject_position(cap.global_position + Vector3(0, 0.9, 0)).distance_to(vp) < maxf(24.0, px_per_m * 0.9)
+
+
+## hold on the captain: his own ring (Lili). Four open the mobiGlas on that app; the rest act at once.
+## WAVE waits for a captain wave move (a render on the PC); DRINK and REST stand in for it.
+func self_items() -> Array:
+	var cap = main.captain
+	var mg = main.mobiglas
+	var v = main.get("vitals")
+	var out := []
+	out.append(["STATUS", func(): mg.open("body"), true])
+	out.append(["BAG", func(): mg.open("bag"), false])
+	out.append(["MAP", func(): mg.open("map"), false])
+	out.append(["JOURNAL", func(): mg.open("journal"), false])
+	var next_st: String = ["KNEEL", "CRAWL", "STAND"][clampi(cap.stance, 0, 2)]
+	out.append([next_st, func():
+		cap.stop_route()
+		cap.stance = (cap.stance + 1) % 3, false])
+	if v:
+		out.append(["DRINK", func(): ui.toast(v.drink()), false])
+		out.append(["REST", func():
+			cap.stop_route()
+			ui.toast(v.start_rest()), false])
+	return out
+
+
+## tap on the captain: one inner thought (Wren's lines, ui/thoughts.gd)
+func think() -> void:
+	speech.say_self(thoughts.think(), true)
+
+
+## LOOK on a person: he turns to them and thinks what he knows of them
+func look_at_person(p: Person) -> void:
+	var cap = main.captain
+	cap.stop_route()
+	var d: Vector3 = p.world_pos() - cap.global_position
+	if Vector2(d.x, d.z).length() > 0.2:
+		cap.facing = Vector2(d.x, d.z).normalized()
+	speech.say_self(thoughts.look(p), true)
+
+
+## the captain says his line, then the person answers (their bubble waits for his)
+func speak_to(p: Person, id: String) -> void:
+	var l := thoughts.line(id, p)
+	if l != "":
+		speech.say_self(l)
+		p.set_meta("you_said", l)
+		p.set_meta("you_pending", true)
+	main.people.do(p, id)
 
 
 func _walk(p: Vector2, m: String, run: bool) -> void:
@@ -1623,8 +1691,14 @@ func _build_card() -> void:
 	_card_body.add_child(t)
 	_card_body.add_child(ui._label(d["sub"], 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.65)))
 	_card_body.add_child(ui._label(d["status"], 13))
+	if p.has_meta("you_said"):
+		var y: Label = ui._label("You: “%s”" % p.get_meta("you_said"), 13, Color(CREAM.r, CREAM.g, CREAM.b, 0.72))
+		y.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_card_body.add_child(y)
 	if d["said"] != "":
-		_card_body.add_child(ui._label("“%s”" % d["said"], 14, Color("fff6e2")))
+		var said: Label = ui._label("%s: “%s”" % [p.first, d["said"]], 14, Color("fff6e2"))
+		said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_card_body.add_child(said)
 	for l in d["lines"]:
 		_card_body.add_child(ui._label(l, 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.7)))
 	var flow := HFlowContainer.new()
@@ -1645,7 +1719,7 @@ func card_action(id: String) -> void:
 	var p: Person = main.people.card_person
 	if p == null:
 		return
-	main.people.do(p, id)
+	speak_to(p, id)
 	if id in ["follow", "hold", "post"]:
 		close_card()
 	else:
