@@ -248,6 +248,8 @@ func _animate_cave(delta: float) -> void:
 	if t.mode == "walk":
 		st = {"stand": 0, "stoop": 1, "crawl": 2, "squeeze": 1}[t.posture]
 	sprite.cave_move = t.mode + ":" + (t.act.get("kind", "") if t.mode == "act" else (t.lad["f"]["type"] if t.mode == "ladder" else t.posture))
+	if t.mode == "act" and t.act.has("mv"):
+		sprite.cave_move += ":" + str(t.act["mv"]) + ("<" if t.act.get("back", false) else "")
 	sprite.cave_t = t.act.get("t", 0.0) if t.mode == "act" else (t.lad.get("t", 0.0) if t.mode == "ladder" else 0.0)
 	if t.mode == "ladder":
 		sprite.cave_h = float(t.lad["f"].get("h", 4.0))

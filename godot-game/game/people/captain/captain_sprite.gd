@@ -298,7 +298,12 @@ func _drive_cave(delta: float, speed: float, stance: int) -> bool:
 	var mv := ""
 	var scrub := -1.0
 	if kv[0] == "act":
-		if kind in ["jump", "hop", "drop"]:
+		var mvk := kv[2] if kv.size() > 2 else ""
+		if mvk != "" and _sheet.has(mvk.trim_suffix("<")):
+			# captain thread cave moves (hop_down, ledge_down, ladder_on, ladder_top), "<" = played backwards
+			mv = mvk.trim_suffix("<")
+			scrub = 1.0 - clampf(cave_t, 0.0, 1.0) if mvk.ends_with("<") else clampf(cave_t, 0.0, 1.0)
+		elif kind in ["jump", "hop", "drop"]:
 			mv = "jump"
 			scrub = cave_t if kind == "jump" else 0.35 + 0.65 * cave_t
 		elif kind in ["climb", "haul"]:
