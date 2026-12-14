@@ -376,3 +376,11 @@ send them there in a line facing the drag; the selection stays until you tap the
   It stays open after the finger lifts; tap an option or outside. Ground: walk / run / sneak here, look (+ to the chair,
   leave ship aboard); the parked ship: board, to the chair; a person: walk / run up, or near: talk + their orders;
   squad selected: go / cover / scan here, come back, clear. The ring slides clear of HUD pieces.
+- Round 3 (movement): crew and pad people use WalkRoute too (`PadNav.walk`, ramp + props forced solid, no water over
+  0.6 m, 1500 cells per search, short searches once 4 ms of a frame is spent), so they go round rocks, trees and the
+  T-20 anywhere on Halden. The captain swings round people on his route (`captain._avoid`); someone standing still
+  steps 1.1 m aside as he walks at them and goes back afterwards (`people._make_room`). Kneeling or crawling (and
+  SNEAK HERE), a route prefers cover: open ground costs up to 3x (`WalkRoute.SNEAK_OPEN`, shelter from
+  `Cover.shelter` via `halden_main.shelter_at`). The captain's search runs 2.5 ms a physics frame
+  (`WalkRoute.begin` / `Search.step`), and a long one sets him off after 5 frames along the best way so far.
+  Probe: `tests/route_perf.gd`.

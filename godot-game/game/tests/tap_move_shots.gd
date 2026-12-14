@@ -5,6 +5,7 @@ extends SceneTree
 ##   tap    the faint ring the moment after a tap (he starts towards it)
 ##   walk   1.2 s later: walking his own way, nothing on screen
 ##   steer  hold + drag: only a small dot where the finger landed
+##   room   (round 3) someone standing on his way steps aside as he walks at them (at=frame)
 ##   squad  three faces selected, a hold-drag on a spot: where each will stand and the way they will face
 var main
 var f := 0
@@ -67,6 +68,19 @@ func _process(_d) -> bool:
 		main.hud.open_ring(main.rig.camera.unproject_position(who2.world_pos() + Vector3(0, 0.9, 0)))
 	if f == 60 and kind == "ringsq":
 		main.hud.open_ring(scr(cp + Vector2(-4.0, -5.0)))
+	if f == 30 and kind == "room":
+		# round 3: someone standing on his way steps aside as he walks at them
+		var who3: Person = main.people.by_id["juno"]
+		who3.place("world", cp + Vector2(3.2, -1.8))
+		who3.dwell = 999.0
+		who3.chat_with = null
+		who3.yaw = 2.2
+		main.rig.zoom_by(0.3)
+		main.rig.snap()
+	if kind == "room" and f > 30:
+		main.people.by_id["juno"].dwell = 999.0
+	if f == 60 and kind == "room":
+		main.captain.go_to("world", cp + Vector2(8.0, -4.5))
 	if f == 30 and kind == "squad":
 		var i := 0
 		for id in ["rook", "kaia", "odile"]:
@@ -96,7 +110,7 @@ func _process(_d) -> bool:
 		ev_drag(_a + Vector2(30, -12))
 	if kind == "squad" and f > 60:
 		ev_drag(_b)
-	var at: int = {"tap": 62, "walk": 100, "steer": 110, "squad": 80, "ring": 70, "ringp": 70, "ringsq": 70}[kind]
+	var at: int = {"tap": 62, "walk": 100, "steer": 110, "squad": 80, "ring": 70, "ringp": 70, "ringsq": 70, "room": int(opts.get("at", "100"))}[kind]
 	if f == at:
 		var img = root.get_viewport().get_texture().get_image()
 		img.save_png(out)

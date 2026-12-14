@@ -188,11 +188,13 @@ func _initialize() -> void:
 			mem["g"] = foot + Vector2(-8.0, 6.0)
 			cap().go_to("world", mem["g"])
 			return false
+		if OS.get_environment("TAP_TRACE") != "" and Engine.get_process_frames() % 10 == 0:
+			print("      trace ", cap().mode, " ", cpos(), " lp ", cap().lp, " route ", cap().route.slice(0, 2), " n ", cap().route.size(), " plan ", cap().planning())
 		if cap().routing():
 			return false
 		ok(cap().mode == "world", "back on the ground")
 		var tol := 1.8 if cap().walker.blocked(WalkRoute.cell(mem["g"])) else 0.8     # a tap on something solid = beside it
-		ok(cpos().distance_to(mem["g"]) < tol, "at the pad spot (%.2f m, wanted %s, at %s, blocked %s)" % [cpos().distance_to(mem["g"]), mem["g"], cpos(), cap().walker.blocked(WalkRoute.cell(mem["g"]))])
+		ok(cpos().distance_to(mem["g"]) < tol, "at the pad spot (%.2f m, wanted %s, at %s, blocked %s, fail '%s')" % [cpos().distance_to(mem["g"]), mem["g"], cpos(), cap().walker.blocked(WalkRoute.cell(mem["g"])), cap().route_fail])
 		return true)
 	step("squad: tap sends them, he stays, selection stays", 60.0, func(_d):
 		var rook: Person = main.people.by_id["rook"]
@@ -416,6 +418,161 @@ func _initialize() -> void:
 			return false
 		ok(cpos().distance_to(mem["kt"]) < 1.0, "across the pond (%.2f m off, deepest water %.2f m)" % [cpos().distance_to(mem["kt"]), mem["wet"]])
 		return true)
+	# ---- round 3: people on the captain's pathfinder, stepping round each other, sneak routes, sliced searches
+	step("people walk round rocks (the captain's pathfinder)", 90.0, func(_d):
+		var who: Person = main.people.by_id["juno"]
+		if not mem.has("r3r"):
+			var best = null
+			for r in main.foliage.blockers:
+				if r["r"] > 1.2 and (best == null or Vector2(r["pos"].x, r["pos"].z).length() < Vector2(best["pos"].x, best["pos"].z).length()):
+					best = r
+			mem["r3rock"] = best
+			var rc := Vector2(best["pos"].x, best["pos"].z)
+			var off := Vector2(best["r"] + 6.0, 0.4)
+			pin(who)
+			main.nav.world_path(rc, rc)          # (sets up the people's pathfinder)
+			who.place("world", WalkRoute.centre(main.nav.walk.nearest_free(rc - off, 8)))
+			mem["r3r"] = WalkRoute.centre(main.nav.walk.nearest_free(rc + off, 8))
+			mem["r3inside"] = 0
+			mem["r3rmin"] = INF
+			ok(who.go_to("world", mem["r3r"]), "%s found a way past the rock (r %.1f m)" % [who.first, best["r"]])
+			return false
+		pin(who, false)
+		var rc2 := Vector2(mem["r3rock"]["pos"].x, mem["r3rock"]["pos"].z)
+		mem["r3rmin"] = minf(mem["r3rmin"], who.lp.distance_to(rc2))
+		if main.nav.walk.blocked(WalkRoute.cell(who.lp)):
+			mem["r3inside"] += 1
+		if not who.arrived():
+			return false
+		ok(who.lp.distance_to(mem["r3r"]) < 1.0, "%s arrived on the far side (%.2f m off)" % [who.first, who.lp.distance_to(mem["r3r"])])
+		ok(mem["r3inside"] == 0, "never in a solid cell on the way (%d frames)" % mem["r3inside"])
+		ok(mem["r3rmin"] > mem["r3rock"]["r"] * 0.9, "kept off the rock (closest %.2f m to its centre, rock %.2f m)" % [mem["r3rmin"], mem["r3rock"]["r"]])
+		return true)
+	step("the captain swings round someone in his way", 40.0, func(_d):
+		var who: Person = main.people.by_id["juno"]
+		if not mem.has("r3s"):
+			mem["r3s"] = true
+			var a := Vector2(-20.0, 46.0)
+			cap().place_world(Vector3(a.x, main.ground_height(a.x, a.y) + 0.05, a.y))
+			main.rig.snap()
+			pin(who)
+			who.set_meta("room_cd", 999.0)          # this one does not make room: he has to go round
+			who.place("world", a + Vector2(5.0, 0.0))
+			mem["r3st"] = a + Vector2(10.0, 0.0)
+			mem["r3smin"] = INF
+			return false
+		if not mem.has("r3s1"):
+			if t < 0.3:
+				return false
+			mem["r3s1"] = true
+			cap().go_to("world", mem["r3st"])
+			return false
+		pin(who, false)
+		mem["r3smin"] = minf(mem["r3smin"], cpos().distance_to(who.lp))
+		if cap().routing():
+			return false
+		who.set_meta("room_cd", 0.0)
+		ok(cpos().distance_to(mem["r3st"]) < 0.8, "arrived past them (%.2f m off)" % cpos().distance_to(mem["r3st"]))
+		ok(mem["r3smin"] > 0.45, "never walked through them (closest %.2f m)" % mem["r3smin"])
+		return true)
+	step("someone standing in his way makes room, then steps back", 40.0, func(_d):
+		var who: Person = main.people.by_id["juno"]
+		if not mem.has("r3m"):
+			mem["r3m"] = true
+			var a := Vector2(-20.0, 52.0)
+			cap().place_world(Vector3(a.x, main.ground_height(a.x, a.y) + 0.05, a.y))
+			main.rig.snap()
+			pin(who)
+			who.set_meta("room_cd", 0.0)
+			who.place("world", a + Vector2(4.0, 0.0))
+			who.yaw = 1.0
+			mem["r3home"] = who.lp
+			mem["r3mt"] = a + Vector2(9.0, 0.0)
+			mem["r3moved"] = 0.0
+			return false
+		if not mem.has("r3m1"):
+			if t < 0.3:
+				return false
+			mem["r3m1"] = true
+			cap().go_to("world", mem["r3mt"])
+			return false
+		pin(who, false)
+		mem["r3moved"] = maxf(mem["r3moved"], who.lp.distance_to(mem["r3home"]))
+		if cap().routing() or not who.arrived() or who.has_meta("room_back") or t < 3.0:
+			return false
+		ok(mem["r3moved"] > 0.7, "%s stepped aside (%.2f m)" % [who.first, mem["r3moved"]])
+		ok(who.lp.distance_to(mem["r3home"]) < 0.3, "and went back to the spot (%.2f m off)" % who.lp.distance_to(mem["r3home"]))
+		ok(absf(angle_difference(who.yaw, 1.0)) < 0.1, "facing the way they did")
+		return true)
+	step("kneeling, a route keeps to the bushes", 30.0, func(_d):
+		var a := Vector2(-80.0, 90.0)
+		var b := Vector2(-20.0, 92.0)
+		if not mem.has("r3k3"):
+			mem["r3k3"] = true
+			cap().place_world(Vector3(a.x, main.ground_height(a.x, a.y) + 0.05, a.y))
+			main.rig.snap()
+			cap().stance = 1
+			cap().go_to("world", b)
+			return false
+		if cap().planning() or cap().route.is_empty():
+			return false
+		var pts := PackedVector2Array([a])
+		for q in cap().route:
+			pts.append(q["p"])
+		var direct := PackedVector2Array([a, b])
+		var sh_r := shelter_along(pts)
+		var sh_d := shelter_along(direct)
+		var ln := 0.0
+		for i in range(1, pts.size()):
+			ln += pts[i - 1].distance_to(pts[i])
+		print("      sneak route: %d corners, %.0f m (straight %.0f m), cover %.2f vs %.2f straight" % [pts.size() - 2, ln, a.distance_to(b), sh_r, sh_d])
+		ok(sh_r > sh_d + 0.05, "the sneak way is in more cover (%.2f vs %.2f)" % [sh_r, sh_d])
+		ok(ln < a.distance_to(b) * 1.3, "and not much longer (%.0f%% more)" % ((ln / a.distance_to(b) - 1.0) * 100.0))
+		cap().stop_route()
+		cap().stance = 0
+		return true)
+	step("a long search is spread over frames and he sets off early", 30.0, func(_d):
+		if not mem.has("r3l"):
+			mem["r3l"] = true
+			mem["r3early"] = false
+			var a := Vector2(-20.0, 46.0)
+			cap().place_world(Vector3(a.x, main.ground_height(a.x, a.y) + 0.05, a.y))
+			main.rig.snap()
+			cap().walker.clear()
+			cap().go_to("world", a + Vector2(-150.0, 160.0))
+			return false
+		if cap().planning():
+			if not cap().route.is_empty():
+				mem["r3early"] = true
+			return false
+		ok(cap().plan_frames > 1, "the search took %d frames" % cap().plan_frames)
+		ok(cap().plan_peak_usec < cap().PLAN_USEC + 3000, "no slice over budget (longest %.1f ms)" % (cap().plan_peak_usec / 1000.0))
+		ok(mem["r3early"] or cap().plan_frames < cap().EARLY, "set off before the search was done")
+		ok(not cap().route.is_empty(), "with a way to walk (%d corners)" % cap().route.size())
+		cap().stop_route()
+		return true)
+
+
+## keep a pad person still for a test (their own day would walk them off); first=true also clears their errands
+func pin(p: Person, first := true) -> void:
+	p.dwell = 999.0
+	p.chat_with = null
+	p.order = ""
+	if first:
+		p.path.clear()
+		p.remove_meta("room_back")
+
+
+func shelter_along(pts: PackedVector2Array) -> float:
+	var tot := 0.0
+	var n := 0
+	for i in range(1, pts.size()):
+		var k := int(ceil(pts[i - 1].distance_to(pts[i]) / 0.5))
+		for j in k:
+			var m := pts[i - 1].lerp(pts[i], float(j) / k)
+			tot += main.shelter_at(m.x, m.y)
+			n += 1
+	return tot / maxf(n, 1)
 
 
 func _process(d: float) -> bool:

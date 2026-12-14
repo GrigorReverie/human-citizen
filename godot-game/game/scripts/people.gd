@@ -248,6 +248,7 @@ func _process(delta: float) -> void:
 		_crew_brain(p, dt, cpos)
 	for p in pad:
 		_pad_brain(p, dt, cpos)
+	_make_room(dt)
 	_chat_tick -= dt
 	if _chat_tick <= 0.0:
 		_chat_tick = 1.0
@@ -257,6 +258,71 @@ func _process(delta: float) -> void:
 		p.step(dt)
 	if card_person and not _can_talk(card_person):
 		main.hud.close_card()
+
+
+## round 3 (tap to move): someone standing about as the captain walks at them takes a step to the side (ramp,
+## corridors, the pad), then goes back to where they stood (and faces the way they did) once he has passed.
+## Walking people, his squad on his trail, the one he is talking to and crew sitting a flight out don't.
+const ROOM_NEAR := 1.4
+const ROOM_STEP := 1.1
+func _make_room(dt: float) -> void:
+	var cap = main.captain
+	var cpos: Vector3 = cap.global_position
+	var moving: bool = cap.mode != "seat" and cap.moving_speed > 0.4
+	var fwd := Vector3(cap.facing.x, 0.0, cap.facing.y)
+	for p in everyone:
+		var cd: float = p.get_meta("room_cd", 0.0)
+		if cd > 0.0:
+			p.set_meta("room_cd", cd - dt)
+		var back: Dictionary = p.get_meta("room_back", {})
+		var rel := p.world_pos() - cpos
+		var flat := Vector2(rel.x, rel.z)
+		if not back.is_empty():
+			# he has gone by: back to the spot (unless their own day moved them on meanwhile)
+			if p.arrived() and flat.length() > 2.6 and absf(rel.y) < 2.0:
+				if p.mode == back["m"] and p.lp.distance_to(back["p"]) > 0.15:
+					if p.go_to(back["m"], back["p"]):
+						p.set_meta("room_go", true)
+					else:
+						p.remove_meta("room_back")
+				else:
+					p.yaw = back["yaw"]
+					p.remove_meta("room_back")
+			elif not p.arrived() and p.get_meta("room_go", false) == false:
+				p.remove_meta("room_back")          # off on their own errand
+			continue
+		if not moving or cd > 0.0 or p == card_person or not p.visible or not p.arrived():
+			continue
+		if p.order == "follow" or p.act == "at flight station":
+			continue
+		if absf(rel.y) > 1.2 or flat.length() > ROOM_NEAR:
+			continue
+		var f2 := Vector2(fwd.x, fwd.z)
+		if f2.dot(flat) < -0.2:
+			continue                               # behind him
+		var side := Vector2(-f2.y, f2.x)
+		var sgn := 1.0 if side.dot(flat) >= 0.0 else -1.0
+		var home := {"m": p.mode, "p": p.lp, "yaw": p.yaw}
+		var moved := false
+		for k in [sgn, -sgn]:
+			var wd: Vector2 = side * k * ROOM_STEP + f2 * 0.35
+			var tgt: Vector2 = p.lp + wd
+			if p.mode == "ship":
+				var lv: Vector3 = main.ship.global_transform.basis.inverse() * Vector3(wd.x, 0.0, wd.y)
+				tgt = p.lp + Vector2(lv.x, lv.z)
+				if not main.interior.walkable(tgt):
+					continue
+			if p.go_to(p.mode, tgt):
+				moved = true
+				break
+		p.set_meta("room_cd", 2.5)
+		if moved:
+			p.set_meta("room_back", home)
+			p.set_meta("room_go", true)
+			p.chat_with = null
+	for p in everyone:
+		if p.get_meta("room_go", false) and p.arrived():
+			p.set_meta("room_go", false)
 
 
 func _near(p: Person, cpos: Vector3) -> float:
