@@ -158,6 +158,7 @@ func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
 		return
 	origin = o
 	extent = ext
+	_set_px(512 if ext >= 320.0 else 1024)      # speed round 3: a wide (flying) square uses a half-size map
 	z1 = nz
 	march = reach
 	var c := Vector3(origin.x + extent * 0.5, 0, origin.y + extent * 0.5)
@@ -251,3 +252,14 @@ func add_caster(mi: MeshInstance3D) -> void:
 	h.material_override = material
 	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.add_child(h)
+
+
+func _set_px(n: int) -> void:
+	if n == px or top_vp == null:
+		return
+	px = n
+	for vp in [top_vp, bot_vp, mask_vp, soft_vp]:
+		vp.size = Vector2i(px, px)
+	for c in soft_vp.get_children():
+		if c is ColorRect:
+			c.size = Vector2(px, px)

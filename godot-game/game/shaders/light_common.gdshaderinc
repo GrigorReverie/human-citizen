@@ -292,7 +292,11 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 					&& abs(dot(sq, ss_r.xyz)) < ss_c.w * 0.5 && abs(dot(sq, ss_u.xyz)) < ss_c.w * 0.5;
 				if (wp.y > rcv - hf_mask_on.y && (!on_ship || wp.y < rcv + 3.0)) {
 					// smooth read: the still mask's cell stair becomes a clean, slightly soft edge
+#ifdef MASK_ONE_TAP
+					occ = 1.0 - texture(hf_mask, muv).r;     // ground: one smooth tap (speed round 3)
+#else
 					occ = 1.0 - tex_bspline(hf_mask, muv, float(textureSize(hf_mask, 0).x), 0);
+#endif
 					done = true;
 				}
 			}

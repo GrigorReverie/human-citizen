@@ -7,6 +7,7 @@
 shader_type spatial;
 render_mode unshaded, world_vertex_coords;
 
+#define MASK_ONE_TAP
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://shaders/wx_common.gdshaderinc"
 #include "res://fx/shaders/fx_deform.gdshaderinc"

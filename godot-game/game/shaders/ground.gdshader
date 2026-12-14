@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode unshaded;
 
+#define MASK_ONE_TAP
 #include "res://shaders/light_common.gdshaderinc"
 
 uniform vec4 paving : source_color = vec4(0.62, 0.6, 0.56, 1.0);
