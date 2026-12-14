@@ -27,6 +27,11 @@ const LIVE_WEIGHT := {"clear": 5.0, "breeze": 4.0, "gale": 1.5, "rain": 0.8, "st
 
 var main: Node3D
 var foliage: Foliage
+## a place can set its own mix (forest round 1: no sandstorms or dust devils in a wet mountain valley)
+var live_weight: Dictionary = LIVE_WEIGHT
+## the place's air: dust a gale lifts (desert 1, wet forest 0)
+var dust_k := 1.0
+var rain_draw := 1.0  ## 0..1: how much of the rain the screen pass draws as streaks (a cold place sets 0 where it falls as snow)
 var height_at: Callable
 var kind := "clear"
 var live := false
@@ -125,7 +130,7 @@ func set_live(on: bool) -> void:
 func snap(k: String) -> void:
 	set_kind(k)
 	for key in cur:
-		cur[key] = float(KINDS[k][key])
+		cur[key] = float(KINDS[k][key]) * (dust_k if key == "dust" else 1.0)
 	wetness = clampf(cur["rain"] * 1.6, 0.0, 1.0)
 	if k == "sandstorm":
 		front = _focus2().dot(wind_dir) + 120.0
@@ -172,18 +177,18 @@ func _process(delta: float) -> void:
 		if _live_t <= 0.0:
 			_live_t = _rng.randf_range(45.0, 110.0)
 			var total := 0.0
-			for k in LIVE_WEIGHT:
-				total += LIVE_WEIGHT[k]
+			for k in live_weight:
+				total += live_weight[k]
 			var pick := _rng.randf() * total
 			for k in ORDER:
-				pick -= LIVE_WEIGHT[k]
+				pick -= live_weight[k]
 				if pick <= 0.0:
 					set_kind(k, false)
 					break
 	var tgt: Dictionary = KINDS[kind]
 	for key in cur:
 		var span := 25.0 if key == "wind" else 1.0
-		cur[key] = move_toward(cur[key], float(tgt[key]), rate * span * delta)
+		cur[key] = move_toward(cur[key], float(tgt[key]) * (dust_k if key == "dust" else 1.0), rate * span * delta)
 	# gusts: slow swell plus short bursts, harder in storms
 	var g: float = 0.82 + 0.26 * sin(_t * 0.37) + 0.14 * sin(_t * 1.13 + 1.7) + 0.1 * cur["storm"] * sin(_t * 2.9)
 	wind_now = cur["wind"] * g
@@ -206,8 +211,8 @@ func _process(delta: float) -> void:
 	_lightning(delta, f2)
 	_step_devils(delta, f2)
 	RenderingServer.global_shader_parameter_set("wind_vec", Vector4(wind_dir.x, wind_dir.y, s, phase))
-	RenderingServer.global_shader_parameter_set("wx_a", Vector4(cur["rain"], cur["dust"], cur["fog"], cur["storm"]))
-	RenderingServer.global_shader_parameter_set("wx_b", Vector4(wetness, flash, cur["cloud"], 0.0))
+	RenderingServer.global_shader_parameter_set("wx_a", Vector4(cur["rain"] * rain_draw, cur["dust"], cur["fog"], cur["storm"]))
+	RenderingServer.global_shader_parameter_set("wx_b", Vector4(wetness, flash, cur["cloud"], cur["rain"] * (1.0 - rain_draw)))
 	RenderingServer.global_shader_parameter_set("wx_front", Vector4(wind_dir.x, wind_dir.y, front, cur["wall"] if front_on else 0.0))
 	var f3: Vector3 = main.rig._focus if main and main.rig else Vector3.ZERO
 	RenderingServer.global_shader_parameter_set("wx_focus", Vector4(f3.x, f3.y, f3.z, 0.0))

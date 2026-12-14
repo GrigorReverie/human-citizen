@@ -67,6 +67,102 @@ static func animate(body: Node3D, phase: float, spd: float, wave := 0.0, sit := 
 	torso.rotation.x = -0.12 * clampf(spd / 4.2, 0.0, 1.0)
 
 
+## The moves the greybox people draw (the shared move catalogue, mechanics/anim/move_book.gd, falls back to
+## the nearest of these for any other move). Body language from the same states as the captain: wading with
+## high steps and arms out, swimming low, treading water, high knees in snow and mud, short careful steps on ice,
+## leaning into the wind with a forearm up, a hand over the face in dust, hunched in rain, arms crossed in the
+## cold, arms over the head in hail, a duck when the engine blast arrives.
+const POSES := ["idle", "walk", "run", "wade", "swim", "tread", "snow", "mud", "ice", "sand", "wind_walk", "wind_idle",
+		"dust_walk", "rain_walk", "cold_walk", "cold_idle", "hail_walk", "heat_idle", "flinch", "wave"]
+
+
+static func has_pose(mv: String) -> bool:
+	return POSES.has(mv)
+
+
+## Pose a greybox body for a move from the shared book. phase runs with the stride, spd m/s, once_t 0..1 through
+## a one-shot (flinch), delta for easing between poses.
+static func pose(body: Node3D, mv: String, phase: float, spd: float, delta: float, once_t := 0.0) -> void:
+	var legs: Array = body.get_meta("legs")
+	var arms: Array = body.get_meta("arms")
+	var torso: Node3D = body.get_meta("torso")
+	var s := sin(phase)
+	var c := cos(phase)
+	var moving := spd > 0.05
+	var swing := (clampf(spd / 4.2, 0.0, 1.0) * 0.75 + 0.25) if moving else 0.0
+	var leg := [s * swing, -s * swing]
+	var arm_x := [-s * swing * 0.8, s * swing * 0.8]
+	var arm_z := [0.0, 0.0]
+	var lean := -0.12 * clampf(spd / 4.2, 0.0, 1.0)
+	var hip_y := 0.92
+	match mv:
+		"wade", "snow", "mud":
+			# high steps to lift each leg up and out, chest forward, arms out for balance
+			var hi := 0.55 if mv == "wade" else 0.75
+			leg = [maxf(s, -0.3) * hi * (1.0 if moving else 0.0), maxf(-s, -0.3) * hi * (1.0 if moving else 0.0)]
+			arm_z = [-0.32, 0.32]
+			arm_x = [0.25 - s * 0.3 * float(moving), 0.25 + s * 0.3 * float(moving)]
+			lean = -0.22 if moving else -0.08
+		"swim":
+			# lying forward in the water, a breaststroke: arms sweep out and back, the legs kick
+			lean = -1.15
+			hip_y = 1.1
+			arm_x = [2.2 + 0.6 * c, 2.2 + 0.6 * c]
+			arm_z = [-0.5 - 0.4 * s, 0.5 + 0.4 * s]
+			leg = [-0.2 + 0.25 * c, -0.2 + 0.25 * c]
+		"tread":
+			# upright, arms sculling out to the sides, slow cycling legs
+			arm_z = [-1.0 - 0.18 * s, 1.0 + 0.18 * s]
+			arm_x = [0.3, 0.3]
+			leg = [0.35 * s, -0.35 * s]
+			lean = -0.05
+		"ice":
+			leg = [s * swing * 0.45, -s * swing * 0.45]
+			arm_z = [-0.45, 0.45]
+			lean = -0.06
+		"wind_walk", "wind_idle":
+			# into the wind: lean in, a forearm up in front of the face
+			lean = -0.28 if moving else -0.18
+			arm_x[1] = 2.0
+			arm_z[1] = -0.35
+		"dust_walk":
+			lean = -0.25
+			arm_x[1] = 2.35
+			arm_z[1] = -0.55
+		"rain_walk":
+			lean = -0.16
+			arm_x = [arm_x[0] * 0.4 + 0.15, arm_x[1] * 0.4 + 0.15]
+			arm_z = [0.12, -0.12]
+		"cold_walk", "cold_idle":
+			lean = -0.1
+			arm_x = [0.9, 0.9]
+			arm_z = [0.55, -0.55]
+		"hail_walk":
+			lean = -0.2
+			arm_x = [2.8, 2.8]
+			arm_z = [0.3, -0.3]
+		"heat_idle":
+			lean = 0.06
+			arm_x = [0.0, 0.0]
+		"flinch":
+			# a duck: knees give, shoulders down, both arms come up over the head, then ease out
+			var k := sin(clampf(once_t, 0.0, 1.0) * PI)
+			hip_y = 0.92 - 0.22 * k
+			lean = -0.5 * k
+			arm_x = [2.4 * k, 2.4 * k]
+			arm_z = [0.25 * k, -0.25 * k]
+			leg = [0.6 * k, 0.6 * k]
+		"wave":
+			arm_x[1] = 2.7 + sin(phase * 3.0) * 0.25
+	var e := minf(1.0, delta * 10.0) if delta > 0.0 else 1.0
+	for i in 2:
+		legs[i].rotation.x = lerpf(legs[i].rotation.x, leg[i], e)
+		arms[i].rotation.x = lerpf(arms[i].rotation.x, arm_x[i], e)
+		arms[i].rotation.z = lerpf(arms[i].rotation.z, arm_z[i], e)
+	torso.rotation.x = lerpf(torso.rotation.x, lean, e)
+	torso.position.y = lerpf(torso.position.y, hip_y, e)
+
+
 static func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scl := Vector3.ONE, rot := Vector3.ZERO) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh

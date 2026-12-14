@@ -71,6 +71,7 @@ func _run() -> void:
 	await process_frame
 	fx = lab.fx
 	cap = lab.captain
+	lab.set_npcs(false)          # the range's people make prints too: these checks count only the walker's
 	print("Special effects playtest")
 
 	await fresh()
@@ -288,7 +289,7 @@ func _run() -> void:
 	cap.auto_path.clear()
 	await wait(3.0)
 	ok(cap.swimming and cap.sprite.move == "tread", "stopped in deep water he treads water (%s)" % cap.sprite.move)
-	var dr: PondDrift = lab.pond.drift
+	var dr: WaterDrift = lab.pond.drift
 	var near_bits := 0
 	var cp := Vector2(cap.global_position.x, cap.global_position.z)
 	for b in dr.pos:

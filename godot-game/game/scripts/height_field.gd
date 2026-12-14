@@ -138,6 +138,9 @@ func _pass(top: bool) -> SubViewport:
 ## (view_ext > 0); on the ground it wins over the ship's own 112 m square, in the air the bigger one wins
 var view_center := Vector2.ZERO
 var view_ext := 0.0
+## the lowest top the buffer may have (m): a place with high ground (forest round 1: mountains to ~260 m) sets it, so
+## trees on the slopes stay inside the height range whatever the ship asks for
+var min_top := 0.0
 
 
 func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
@@ -146,7 +149,7 @@ func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
 		ext = view_ext
 	var texel := ext / float(px)
 	var o := Vector2(snappedf(center.x - ext * 0.5, texel), snappedf(center.y - ext * 0.5, texel))
-	var nz := maxf(39.0, ceilf(top / 8.0) * 8.0)
+	var nz := maxf(maxf(39.0, min_top), ceilf(top / 8.0) * 8.0)
 	if o.is_equal_approx(origin) and is_equal_approx(ext, extent) and is_equal_approx(nz, z1) and is_equal_approx(reach, march):
 		return
 	origin = o

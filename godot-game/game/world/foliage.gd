@@ -60,6 +60,7 @@ var _lod_near := Vector4(0, 0, -1, -1)
 var cover_rect := Rect2()        # set by the place: the cover map (melted plants' colour in the ground) covers this
 var cover_material: ShaderMaterial
 var _mean := {}                 # mesh name -> painted mean colour (linear)
+var mesh_mats := {}             # mesh name -> material that replaces its kind's (a place's own shader, e.g. forest trees)
 
 
 func _init() -> void:
@@ -129,6 +130,18 @@ func variants(key: String) -> Array:
 	return out
 
 
+## adds a mesh built elsewhere (a place's greybox stand-ins, a palette swap of a kit piece) under a kit key, so the
+## scatter, cover, height buffer and pixel rule treat it like any kit piece. Its vertex colours follow the kit rule
+## (rgb = paint, a = leafiness). Forest round 1 (places/forest/forest_kit.gd) uses it.
+func register_mesh(key: String, mesh_name: String, mesh: Mesh) -> void:
+	var ab := mesh.get_aabb()
+	var rad := maxf(maxf(absf(ab.position.x), absf(ab.end.x)), maxf(absf(ab.position.z), absf(ab.end.z)))
+	info[mesh_name] = {"mesh": mesh, "rad": rad, "h": ab.end.y}
+	if not meta.has(key):
+		meta[key] = []
+	meta[key].append({"name": mesh_name, "rad": rad, "ext": [ab.size.x, ab.end.y, ab.size.z]})
+
+
 ## full = a hand-made landmark (Wren): never swapped for a card or melted
 func add(mesh_name: String, pos: Vector3, yaw: float, scl: float, kind: String, dens := 0.0, sight_block := false, full := false) -> void:
 	# rocks and ground clutter are cheap in triangles but many in draw calls: they group in 96 m blocks (round 1)
@@ -183,7 +196,7 @@ func commit(hf: HeightField) -> void:
 				bushes[bi]["idx"] = i
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
-		mi.material_override = mats[kind]
+		mi.material_override = mesh_mats.get(p["mesh"], mats[kind])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		# pixel rule: how tall this group stands on screen per pixel-per-metre (mean of its plants)
@@ -495,7 +508,7 @@ func _process(delta: float) -> void:
 	for bi in _active.keys():
 		var b: Dictionary = bushes[bi]
 		b["shake"] = maxf(0.0, b["shake"] - delta * 0.75)
-		if b["mm"]:
+		if b["mm"] and b["mm"].use_custom_data:        # cover that does not sway (a young fir drawn as "rock") just counts
 			var c: Vector2 = b.get("contact", Vector2.ZERO)
 			b["mm"].set_instance_custom_data(b["idx"], Color(c.x, c.y, b["shake"], b.get("rad", 1.0)))
 		if b["shake"] <= 0.0:
