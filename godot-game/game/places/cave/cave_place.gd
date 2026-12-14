@@ -309,6 +309,91 @@ func start_inside(cap) -> void:
 	cap.enter_cave(self)
 
 
+## test checklist "Go there": put him just before the first feature of a kind (climb, haul, gap, ladder, pitch,
+## squeeze, crawl, knee), facing it. Returns false if this seed has none.
+func start_at(cap, kind: String) -> bool:
+	if kind == "haul":
+		return _start_at_act(cap, "haul")
+	for f in feats:
+		if f["type"] != kind:
+			continue
+		var at := Vector3.ZERO
+		var look := Vector2.ZERO
+		match kind:
+			"climb", "haul", "gap":
+				var fo := _v(f["foot"] if kind != "gap" else f["top"])
+				var fc := Vector2(f["face"][0], f["face"][1])
+				var dir := (fc - Vector2(fo.x, fo.y)).normalized()
+				if kind == "gap":
+					dir = (Vector2(f["far"][0], f["far"][1]) - Vector2(fo.x, fo.y)).normalized()
+				at = fo - Vector3(dir.x, dir.y, 0.0) * 0.9
+				look = dir
+			"ladder":
+				var n := Vector2(f["n"][0], f["n"][1])
+				var fo := _v(f["foot"])
+				at = fo + Vector3(n.x, n.y, 0.0) * 1.0
+				look = -n
+			"pitch":
+				var n := Vector2(f["n"][0], f["n"][1])
+				var li := _v(f["lip"])
+				at = li - Vector3(n.x, n.y, 0.0) * 1.0
+				look = n
+			_:
+				var mid := _v(f["mid"])
+				at = mid
+				look = Vector2(0, 1)
+		trav.place(Vector2(at.x, at.y), atan2(look.y, look.x))
+		var h := floor_h(at.x, at.y, at.z)
+		trav.z = at.z if is_nan(h) else h
+		inside = true
+		s = 40.0
+		cap.enter_cave(self)
+		return true
+	return false
+
+
+## a room ledge has no spot of its own: walk the route by himself (off screen, in one go) until that move starts
+func _start_at_act(cap, kind: String) -> bool:
+	var p0 := Vector2.ZERO
+	for q in stub:
+		if q[4] >= 1.5:
+			p0 = Vector2(q[0], q[1])
+			break
+	trav.place(p0, PI * 0.5)
+	trav.reset_gear()
+	trav.log.clear()
+	trav.way = meta["route"]
+	var best := 1e9
+	for i in trav.way.size():          # join the route where it is nearest
+		var d: float = Vector2(trav.way[i][0], trav.way[i][1]).distance_to(p0)
+		if d < best:
+			best = d
+			trav.ai = i
+	trav.auto = true
+	for i in 12000:
+		trav.step(1.0 / 30.0, Vector2.ZERO)
+		if trav.mode == "act" and trav.act.get("kind", "") == kind:
+			var fr: Dictionary = trav.act["from"]
+			var to: Dictionary = trav.act["to"]
+			var dir := (Vector2(to["x"], to["y"]) - Vector2(fr["x"], fr["y"])).normalized()
+			var at := Vector2(fr["x"], fr["y"]) - dir * 0.6
+			trav.auto = false
+			trav.way = []
+			trav.log.clear()
+			trav.place(at, atan2(dir.y, dir.x))
+			var h := floor_h(at.x, at.y, float(fr["z"]))
+			trav.z = float(fr["z"]) if is_nan(h) else h
+			inside = true
+			s = 40.0
+			cap.enter_cave(self)
+			return true
+		if not trav.auto:
+			break
+	trav.auto = false
+	trav.way = []
+	return false
+
+
 func world_of_captain() -> Vector3:
 	return to_world(Vector3(trav.p.x, trav.p.y, trav.z))
 

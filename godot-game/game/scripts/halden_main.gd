@@ -282,6 +282,24 @@ func go_to_cave(inside := false) -> void:
 
 
 ## MENU > PLAY: the captain to the T-20's crew door
+## test checklist "Go there" spots for the cave (all in Deepvault, the seed with every move):
+## cave_mouth, cave_inside, cave_climb, cave_haul, cave_gap, cave_ladder, cave_pitch (rope), cave_squeeze, cave_crawl, cave_knee
+func go_to_cave_spot(spot: String) -> bool:
+	if spot == "cave_mouth":
+		go_to_cave(false)
+		return true
+	if cave.seed_id != "deep_6":
+		set_cave_seed("deep_6")
+	if spot == "cave_inside":
+		go_to_cave(true)
+		return true
+	if captain.mode == "cave":
+		captain.leave_cave()
+	if captain.mode != "world":
+		captain.place_world(Vector3.ZERO)
+	return cave.start_at(captain, spot.trim_prefix("cave_"))
+
+
 func go_to_t20() -> void:
 	if t20.flying:
 		return
