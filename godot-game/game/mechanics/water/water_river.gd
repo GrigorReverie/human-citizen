@@ -225,7 +225,11 @@ func _water_mesh() -> Mesh:
 		rows.append([pts[n - 1] + d1 * hw[n - 1] * e, d1, hw[n - 1], surf[n - 1]])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var along := 0.0                     # UV.x = metres along the channel (row centres), UV.y = metres across
+	var last: Vector2 = rows[0][0]
 	for r in rows:
+		along += (r[0] as Vector2).distance_to(last)
+		last = r[0]
 		var dir: Vector2 = r[1]
 		var nrm := Vector2(-dir.y, dir.x)
 		if nrm.dot(Vector2(-0.7071, 0.7071)) < 0.0:
@@ -238,6 +242,7 @@ func _water_mesh() -> Mesh:
 			var fd := fl.normalized() if fl.length() > 1e-4 else dir
 			st.set_color(Color(clampf(d / 8.0, 0.0, 1.0), fd.x * 0.5 + 0.5, fd.y * 0.5 + 0.5, clampf(fl.length() / 4.0, 0.0, 1.0)))
 			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(along, off))
 			st.add_vertex(Vector3(q.x, float(r[3]), q.y))
 	for i in rows.size() - 1:
 		for k in cols - 1:

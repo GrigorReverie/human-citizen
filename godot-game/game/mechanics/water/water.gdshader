@@ -25,10 +25,12 @@ uniform bool vertex_depth = false;
 
 varying vec3 wp;
 varying vec4 vflow;
+varying vec2 vuv;                                  // rivers: metres along the channel, metres across it
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vflow = COLOR;
+	vuv = UV;
 }
 
 vec3 pal(int i, int k) {
@@ -43,6 +45,20 @@ vec3 pal(int i, int k) {
 	}
 	vec3 c[4] = vec3[](vec3(0.60, 0.58, 0.40), vec3(0.36, 0.47, 0.36), vec3(0.20, 0.32, 0.30), vec3(0.70, 0.79, 0.76));
 	return c[k];
+}
+
+// one layer of sky-sheen strokes: short tapered light strokes in cells along a1 (stroke length) and b1 (across)
+float sheen_stroke(float a1, float b1) {
+	vec2 sk = vec2(floor(a1 / 3.2), floor(b1 / 0.75));
+	if (wx_hash(sk + 5.0) >= 0.35) {
+		return 0.0;
+	}
+	float len = mix(0.5, 1.5, wx_hash(sk + 1.3));
+	float ca = (sk.x + 0.25 + 0.5 * wx_hash(sk + 2.7)) * 3.2;
+	float cb = (sk.y + 0.3 + 0.4 * wx_hash(sk + 4.4)) * 0.75;
+	float u_ = (a1 - ca) / len;
+	float wdt = 0.035 * (1.0 - u_ * u_);
+	return step(abs(u_), 1.0) * (1.0 - smoothstep(wdt * 0.6, wdt, abs(b1 - cb)));
 }
 
 // Engine downwash on the water (2026-12-14 sketch): every pod's jet (fx_wash0..3: x, power, z, reach) works the
@@ -134,24 +150,20 @@ void fragment() {
 	// over deeper water (a painter's touch, not stripes)
 	vec2 sc = vec2(0.7071, 0.7071);                   // screen-right on the ground
 	vec2 sn = vec2(0.7071, -0.7071);                  // screen-up
-	float a1 = dot(p, sc) + t * 0.06;
-	float b1 = dot(p, sn);
-	if (fspd > 0.02) {
-		// running water: the strokes lie along the current and slide downstream with it
-		vec2 fd = normalize(fdir + vec2(1e-4));
-		a1 = dot(p, fd) - t * fspd * 0.8;
-		b1 = dot(p, vec2(-fd.y, fd.x));
-	}
-	vec2 sk = vec2(floor(a1 / 3.2), floor(b1 / 0.75));
-	float sh_ = wx_hash(sk + 5.0);
-	float stroke = 0.0;
-	if (sh_ < 0.35) {
-		float len = mix(0.5, 1.5, wx_hash(sk + 1.3));
-		float ca = (sk.x + 0.25 + 0.5 * wx_hash(sk + 2.7)) * 3.2;
-		float cb = (sk.y + 0.3 + 0.4 * wx_hash(sk + 4.4)) * 0.75;
-		float u_ = (a1 - ca) / len;
-		float wdt = 0.035 * (1.0 - u_ * u_);
-		stroke = step(abs(u_), 1.0) * (1.0 - smoothstep(wdt * 0.6, wdt, abs(b1 - cb)));
+	float stroke;
+	if (vertex_depth && fspd > 0.02) {
+		// running water: the strokes lie in the ribbon's own along/across metres (so they follow the bends and never
+		// twist), and slide downstream in two crossfaded layers that restart every few seconds, so the slide never
+		// shears where the speed changes along the river
+		float T = 4.0;
+		float ph0 = fract(t / T);
+		float ph1 = fract(t / T + 0.5);
+		float k0 = 1.0 - abs(2.0 * ph0 - 1.0);
+		float s0 = sheen_stroke(vuv.x - fspd * 0.8 * T * ph0, vuv.y);
+		float s1 = sheen_stroke(vuv.x - fspd * 0.8 * T * ph1 + 1.6, vuv.y + 0.37);
+		stroke = s0 * k0 + s1 * (1.0 - k0);
+	} else {
+		stroke = sheen_stroke(dot(p, sc) + t * 0.06, dot(p, sn));
 	}
 	base = mix(base, pal(palette, 3), stroke * 0.32 * max(smoothstep(0.5, 1.0, d), 0.8 * step(0.02, fspd)) * (1.0 - wx_b.z * 0.6));
 	// cat's paws: gusts darken and roughen patches of the surface that run downwind
