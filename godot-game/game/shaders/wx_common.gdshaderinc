@@ -2,7 +2,7 @@
 // Set every frame by world/weather.gd and world/foliage.gd.
 global uniform vec4 wind_vec;   // x, z = unit direction the wind blows TOWARDS, z = strength 0..1 (25 m/s = 1), w = phase
 global uniform vec4 wx_a;       // rain, dust, fog, storm (all 0..1)
-global uniform vec4 wx_b;       // wetness, lightning flash, cloud cover, unused
+global uniform vec4 wx_b;       // wetness, lightning flash, cloud cover, snowfall (rain that falls as snow)
 global uniform vec4 wx_front;   // sandstorm wall: dir x, dir z, front position along dir (m), strength
 global uniform vec4 wx_focus;   // camera focus x, y, z (the air clears a little around the captain)
 global uniform vec4 mov0;       // movers that part the plants: x, y, z, radius (0 = off)

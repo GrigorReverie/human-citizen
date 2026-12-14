@@ -48,6 +48,7 @@ func _ready() -> void:
 	weather.live_weight = {"clear": 3.0, "breeze": 3.0, "gale": 1.0, "rain": 3.0, "storm": 1.0, "sandstorm": 0.0, "devils": 0.0, "fog": 3.0}
 	weather.dust_k = 0.0
 	if fx:
+		fx.set_world(&"tessaly", {"temp": FLOOR_TEMP})     # the valley region of Tessaly's cold wet belt
 		fx.snow_depth_fn = place.snow_depth
 		fx.register_ground(place.terrain_mat)
 	# the two watchers: a ranger walking the far bank, a trapper by the lake beach
@@ -85,8 +86,8 @@ func go_to_pond() -> void:
 
 func set_water_look(k: int) -> void:
 	water_look = k
-	if place and place.pond and place.pond.get("water_mat"):
-		place.pond.water_mat.set_shader_parameter("palette", k)
+	for b in place.waters.bodies:
+		b.set_palette(k)
 
 
 func set_thin(on: bool) -> void:
@@ -107,6 +108,7 @@ func _process(delta: float) -> void:
 	if fx and weather:
 		# halden_main sets a desert 24 C; here the air cools with height (breath fog, frost holding prints)
 		var tc := temp_at(captain.global_position.y)
+		weather.rain_draw = move_toward(weather.rain_draw, 0.0 if tc < 0.5 else 1.0, delta * 0.5)
 		var on_snow: bool = place.mask_at(captain.global_position.x, captain.global_position.z).b > 0.5
 		fx.set_weather({"rain": weather.cur["rain"] * (0.0 if tc < 0.5 else 1.0), "snow": weather.cur["rain"] if tc < 0.5 or on_snow else 0.0,
 			"wind": weather.wind_dir * weather.wind_now, "temp": tc})

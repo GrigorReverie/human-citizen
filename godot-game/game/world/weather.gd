@@ -31,6 +31,7 @@ var foliage: Foliage
 var live_weight: Dictionary = LIVE_WEIGHT
 ## the place's air: dust a gale lifts (desert 1, wet forest 0)
 var dust_k := 1.0
+var rain_draw := 1.0  ## 0..1: how much of the rain the screen pass draws as streaks (a cold place sets 0 where it falls as snow)
 var height_at: Callable
 var kind := "clear"
 var live := false
@@ -210,8 +211,8 @@ func _process(delta: float) -> void:
 	_lightning(delta, f2)
 	_step_devils(delta, f2)
 	RenderingServer.global_shader_parameter_set("wind_vec", Vector4(wind_dir.x, wind_dir.y, s, phase))
-	RenderingServer.global_shader_parameter_set("wx_a", Vector4(cur["rain"], cur["dust"], cur["fog"], cur["storm"]))
-	RenderingServer.global_shader_parameter_set("wx_b", Vector4(wetness, flash, cur["cloud"], 0.0))
+	RenderingServer.global_shader_parameter_set("wx_a", Vector4(cur["rain"] * rain_draw, cur["dust"], cur["fog"], cur["storm"]))
+	RenderingServer.global_shader_parameter_set("wx_b", Vector4(wetness, flash, cur["cloud"], cur["rain"] * (1.0 - rain_draw)))
 	RenderingServer.global_shader_parameter_set("wx_front", Vector4(wind_dir.x, wind_dir.y, front, cur["wall"] if front_on else 0.0))
 	var f3: Vector3 = main.rig._focus if main and main.rig else Vector3.ZERO
 	RenderingServer.global_shader_parameter_set("wx_focus", Vector4(f3.x, f3.y, f3.z, 0.0))

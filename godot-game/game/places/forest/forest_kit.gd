@@ -7,16 +7,21 @@ class_name ForestKit
 ##   ForestKit.register_all(foliage)
 ## Conifers: young fir (crown to the ground, real cover), grown fir (18 m), old fir (28 m, high open crown), snag,
 ## fallen log, stump, krummholz (wind-stunted firs at the treeline), alder (broadleaf by the water).
-## Recoloured kit pieces (palette swap, same meshes): granite rocks and scree, meadow grass, alpine grass, berry shrub,
-## fern clump.
+## Low ground plants as light stand-ins (a few blades or fronds each, so thousands stay cheap): fern, berry shrub,
+## meadow tuft, alpine tuft, rush. Recoloured kit rocks (palette swap, same meshes): granite boulders, slabs, scree.
 
-const NEEDLE := Color(0.17, 0.27, 0.2)
-const NEEDLE_LIT := Color(0.24, 0.36, 0.25)
-const NEEDLE_OLD := Color(0.15, 0.23, 0.19)
-const BARK := Color(0.33, 0.24, 0.18)
-const BARK_DEAD := Color(0.55, 0.52, 0.47)
-const LEAF := Color(0.36, 0.46, 0.24)
-const LEAF_LIT := Color(0.47, 0.56, 0.3)
+## paint as stored (display values; the kit shader turns them linear), like the Blender kit's vertex colours
+const NEEDLE := Color(0.31, 0.43, 0.31)
+const NEEDLE_LIT := Color(0.41, 0.53, 0.36)
+const NEEDLE_OLD := Color(0.27, 0.38, 0.29)
+const BARK := Color(0.47, 0.36, 0.27)
+const BARK_DEAD := Color(0.7, 0.67, 0.6)
+const LEAF := Color(0.5, 0.6, 0.32)
+const LEAF_LIT := Color(0.62, 0.7, 0.38)
+const FERN := Color(0.52, 0.68, 0.32)
+const GRASS := Color(0.6, 0.68, 0.36)
+const ALPINE := Color(0.72, 0.66, 0.44)
+const RUSH := Color(0.5, 0.6, 0.3)
 
 ## mesh names this kit added (the place swaps their material for the forest tree shader)
 static var names: Dictionary = {}
@@ -25,9 +30,9 @@ static var names: Dictionary = {}
 static func register_all(f: Foliage) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4410
-	for i in 3:
+	for i in 2:
 		_add(f, "fr:fir:young", "fir_young_%d" % i, conifer(rng, 4.5, 1.35, 0.03, 3 + i % 2, NEEDLE_LIT))
-	for i in 3:
+	for i in 2:
 		_add(f, "fr:fir:grown", "fir_grown_%d" % i, conifer(rng, 18.0, 2.9, 0.16, 5 + i % 2, NEEDLE))
 	for i in 2:
 		_add(f, "fr:fir:old", "fir_old_%d" % i, conifer(rng, 28.0, 3.6, 0.3, 6, NEEDLE_OLD, 0.22))
@@ -44,17 +49,23 @@ static func register_all(f: Foliage) -> void:
 	# palette swaps of the Halden kit (same meshes): grey granite, green meadow, tawny alpine grass, shrubs
 	for k in ["boulderS", "boulderM", "boulderL", "slab", "scree", "outcrop"]:
 		_recolour(f, "rock:" + k, "fr:rock:" + k, func(c: Color) -> Color: return _granite(c))
-	_recolour(f, "plant:grass:live", "fr:grass:meadow", func(c: Color) -> Color: return _tint(c, Color(0.42, 0.52, 0.26), 0.85))
-	_recolour(f, "plant:grass:dry", "fr:grass:alpine", func(c: Color) -> Color: return _tint(c, Color(0.6, 0.55, 0.36), 0.8))
-	_recolour(f, "plant:sage:live", "fr:shrub:berry", func(c: Color) -> Color: return _tint(c, Color(0.24, 0.36, 0.2), 0.9) if c.a > 0.3 else _tint(c, BARK, 0.7))
-	_recolour(f, "plant:brush:live", "fr:shrub:fern", func(c: Color) -> Color: return _tint(c, Color(0.38, 0.55, 0.24), 0.9))
-	_recolour(f, "clutter:pebbles", "fr:clutter:pebbles", func(c: Color) -> Color: return _granite(c))
+	for i in 2:
+		_plant(f, "fr:shrub:fern", "fern_%d" % i, fern(rng))
+		_plant(f, "fr:shrub:berry", "berry_%d" % i, berry(rng))
+		_plant(f, "fr:grass:meadow", "tuft_%d" % i, tuft(rng, GRASS, 0.7))
+		_plant(f, "fr:grass:alpine", "alptuft_%d" % i, tuft(rng, ALPINE, 0.45))
+		_plant(f, "fr:rush", "rush_%d" % i, rush(rng))
 	_recolour(f, "clutter:branch", "fr:clutter:branch", func(c: Color) -> Color: return _tint(c, Color(0.38, 0.3, 0.24), 0.7))
 
 
 static func _add(f: Foliage, key: String, name: String, mesh: ArrayMesh) -> void:
 	f.register_mesh(key, name, mesh)
 	names[name] = true
+
+
+## low plants keep the kit plant shader (sway, flutter, the shake when walked through): not in names
+static func _plant(f: Foliage, key: String, name: String, mesh: ArrayMesh) -> void:
+	f.register_mesh(key, name, mesh)
 
 
 ## palette swap: every vertex colour of every variant of a kit key goes through fn (alpha kept)
@@ -81,8 +92,8 @@ static func _lum(c: Color) -> float:
 ## desert ochre stone -> cold grey granite with a faint green-grey lichen cast, same light and dark pattern
 static func _granite(c: Color) -> Color:
 	var l := _lum(c)
-	var g := Color(0.52, 0.53, 0.52) * (0.45 + 0.85 * l)
-	return Color(g.r * 0.98, g.g, g.b * 1.04)
+	var g := clampf(0.66 + (l - 0.37) * 0.9, 0.3, 0.9)
+	return Color(g * 0.98, g, g * 1.03)
 
 
 static func _tint(c: Color, to: Color, k: float) -> Color:
@@ -239,10 +250,12 @@ static func stump(rng: RandomNumberGenerator) -> ArrayMesh:
 ## broadleaf by the water (alder / birch stand-in): pale trunk, two or three rounded leaf masses
 static func alder(rng: RandomNumberGenerator, h: float) -> ArrayMesh:
 	var b := _B.new()
-	_prism(b, Vector3.ZERO, Vector3(0.3, h * 0.8, 0.1), 0.16, 0.07, 6, Color(0.6, 0.58, 0.52))
+	_prism(b, Vector3.ZERO, Vector3(0.3, h * 0.75, 0.1), 0.2, 0.08, 6, Color(0.72, 0.7, 0.64))
+	_prism(b, Vector3(0.1, h * 0.35, 0), Vector3(1.4, h * 0.6, 0.6), 0.09, 0.04, 5, Color(0.72, 0.7, 0.64))
+	_blob(b, Vector3(0.2, h * 0.68, 0.0), Vector3(2.6, 2.4, 2.6), LEAF, LEAF_LIT)
 	for i in 3:
-		var c := Vector3(rng.randf_range(-1.0, 1.2), h * rng.randf_range(0.58, 0.82), rng.randf_range(-1.0, 1.0))
-		_blob(b, c, Vector3(rng.randf_range(1.6, 2.3), rng.randf_range(1.3, 1.9), rng.randf_range(1.6, 2.3)), LEAF, LEAF_LIT)
+		var c := Vector3(rng.randf_range(-1.6, 1.8), h * rng.randf_range(0.42, 0.62), rng.randf_range(-1.6, 1.6))
+		_blob(b, c, Vector3(rng.randf_range(1.7, 2.3), rng.randf_range(1.4, 1.9), rng.randf_range(1.7, 2.3)), LEAF, LEAF_LIT)
 	return b.mesh()
 
 
@@ -265,3 +278,64 @@ static func _blob(b: _B, c: Vector3, s: Vector3, col: Color, lit: Color) -> void
 				cc.a = 1.0
 				ids.append(b.vert(c + q * s, q, cc))
 			b.tri(ids[0], ids[1], ids[2])
+
+
+# ------------------------------------------------------------------ low plants (cheap stand-ins)
+## a thin tapered blade from p leaning along d, 2 triangles, leafy
+static func _blade(b: _B, p: Vector3, d: Vector3, w: float, col: Color) -> void:
+	var side := d.cross(Vector3.UP).normalized() * w
+	if side.length() < 0.001:
+		side = Vector3(w, 0, 0)
+	var nn := side.cross(d).normalized()
+	if nn.y < 0.0:
+		nn = -nn
+	var c0 := col.darkened(0.25)
+	c0.a = 1.0
+	var c1 := col.lightened(0.1)
+	c1.a = 1.0
+	var a := b.vert(p - side, nn, c0)
+	var e := b.vert(p + side, nn, c0)
+	var mid := b.vert(p + d * 0.55 + Vector3(0, 0.02, 0), nn, col)
+	var tip := b.vert(p + d, nn, c1)
+	b.tri(a, e, mid)
+	b.tri(a, mid, tip)
+
+
+## fern: 7 fronds arching out from the middle, about 0.8 m high and 1.4 m across
+static func fern(rng: RandomNumberGenerator) -> ArrayMesh:
+	var b := _B.new()
+	for i in 7:
+		var t := TAU * i / 7.0 + rng.randf_range(-0.2, 0.2)
+		var out := rng.randf_range(0.55, 0.8)
+		var up := rng.randf_range(0.55, 0.85)
+		var d := Vector3(cos(t) * out, up, sin(t) * out)
+		_blade(b, Vector3(0, 0.02, 0), d, 0.16, FERN.lerp(FERN.darkened(0.2), rng.randf()))
+	return b.mesh()
+
+
+## berry shrub (bilberry / huckleberry stand-in): two low rounded masses, dark leaves, about 0.9 m
+static func berry(rng: RandomNumberGenerator) -> ArrayMesh:
+	var b := _B.new()
+	_blob(b, Vector3(0, 0.42, 0), Vector3(0.75, 0.42, 0.7), Color(0.33, 0.45, 0.28), Color(0.42, 0.54, 0.32))
+	_blob(b, Vector3(rng.randf_range(0.3, 0.6), 0.32, rng.randf_range(-0.4, 0.4)), Vector3(0.55, 0.32, 0.5), Color(0.36, 0.44, 0.27), Color(0.46, 0.55, 0.33))
+	return b.mesh()
+
+
+## a grass tuft: 6 blades fanning out, h metres high
+static func tuft(rng: RandomNumberGenerator, col: Color, h: float) -> ArrayMesh:
+	var b := _B.new()
+	for i in 6:
+		var t := TAU * i / 6.0 + rng.randf_range(-0.4, 0.4)
+		var o := rng.randf_range(0.15, 0.35) * h
+		_blade(b, Vector3(cos(t) * 0.05, 0.0, sin(t) * 0.05), Vector3(cos(t) * o, h * rng.randf_range(0.75, 1.1), sin(t) * o), 0.035, col.lerp(col.darkened(0.25), rng.randf()))
+	return b.mesh()
+
+
+## rushes: tall straight stems, about 1 m
+static func rush(rng: RandomNumberGenerator) -> ArrayMesh:
+	var b := _B.new()
+	for i in 8:
+		var t := rng.randf() * TAU
+		var o := rng.randf_range(0.0, 0.12)
+		_blade(b, Vector3(cos(t) * o, 0.0, sin(t) * o), Vector3(cos(t) * 0.12, rng.randf_range(0.75, 1.15), sin(t) * 0.12), 0.018, RUSH.lerp(RUSH.darkened(0.3), rng.randf()))
+	return b.mesh()

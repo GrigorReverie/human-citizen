@@ -13,8 +13,9 @@ class_name ForestValley
 ##   right end and falls about 2% across the map. Down-screen the land rises gently into more forest.
 ## Everything is real size: firs 4.5 / 18 / 28 m, doors 2.2 m, storeys 3 m. Heights are walked on the drawn mesh
 ## (2 m cells), so prints, wading depth and the painted shore all agree with what you see.
-## Water bodies come from the shared water library (mechanics thread); until it lands the place hands a plain water
-## level (lake + river) to the effects, so wading and swimming already use the captain's existing rules.
+## Water comes from the shared mechanics library: Greymere is a WaterPool, the creek + river Tarrow one WaterRiver
+## (a centre line with surface height, half width and depth per point, so it slopes and carries a current), both in
+## one Waters registry that the effects, cover and the captain's swim and wade rules read.
 
 const TERRAIN := preload("res://shaders/forest_terrain.gdshader")
 const TREE := preload("res://shaders/forest_tree.gdshader")
@@ -43,12 +44,17 @@ const SNOWLINE := 120.0
 
 var main: Node3D
 var foliage: Foliage
-var pond                            # the place's water (halden_main reads place.pond: hook_fx, water_y)
+var waters := Waters.new()          # every water body here (halden_main hooks it to Fx, cover and movers)
+var lake: WaterPool                 # Greymere
+var river: WaterRiver               # the river Tarrow below the lake
+var creek: WaterRiver               # the mountain creek that feeds the lake
+var pond: WaterPool                 # (halden_main's name for the place's main still water: the lake)
 var hm := PackedFloat32Array()      # mesh heights at the grid nodes
 var mk := PackedColorArray()        # paint masks at the grid nodes: r wet, g gravel, b snow, a meadow
 var built := false
 var terrain_mat: ShaderMaterial
 var tree_mat: ShaderMaterial
+var tree_log: Array = []            # [key, base, scale] of every tree (tests, later the art swap)
 var trees_placed := 0
 var _n1 := FastNoiseLite.new()
 var _n2 := FastNoiseLite.new()
@@ -66,7 +72,51 @@ func _init() -> void:
 		n.frequency = p[1]
 		n.fractal_octaves = p[2]
 	_rng.seed = SEED
-	pond = ForestWaterLevel.new(self)
+	_make_water()
+
+
+## the creek and the river as centre lines (every 4 m: surface, half width, depth from the design curves), each
+## reaching a few metres into the lake, and the lake as a pool
+func _make_water() -> void:
+	creek = _river_body("Creek", -398.0, INLET_T + 4.0, 0.6)
+	river = _river_body("Tarrow", OUTLET_T + 3.4, 430.0, 2.2)   # starts right at the lake's tip: no two water layers
+	lake = WaterPool.new()
+	lake.name = "Greymere"
+	lake.half_len = LAKE_A
+	lake.half_wid = LAKE_B
+	lake.shelf_w = 4.0
+	lake.shelf_d = 1.0
+	lake.deep = 3.5
+	lake.lip = 0.3
+	lake.lip_out = 7.0
+	lake.patch = 54.0
+	lake.cell = 0.25
+	var lc := xz(LAKE_S, LAKE_T)
+	lake.setup(lc, atan2(RIGHT.y, RIGHT.x), func(x: float, z: float) -> float: return LAKE_L + 1.0)
+	lake.level = LAKE_L
+	waters.add(lake)
+	pond = lake
+
+
+func _river_body(nm: String, t0: float, t1: float, q: float) -> WaterRiver:
+	var pts := PackedVector2Array()
+	var sf := PackedFloat32Array()
+	var hws := PackedFloat32Array()
+	var dps := PackedFloat32Array()
+	var t := t0
+	while t <= t1 + 0.01:
+		var tt := clampf(t, -9999.0, INLET_T - 0.1) if nm == "Creek" else maxf(t, OUTLET_T)
+		pts.append(xz(sr(tt) if nm != "Creek" else sr(minf(t, INLET_T - 0.1)), t))
+		sf.append(lv(tt))
+		hws.append(maxf(ww(tt), 2.4))
+		dps.append(wd(tt))
+		t += 4.0
+	var r := WaterRiver.new()
+	r.name = nm
+	r.setup(pts, sf, hws, dps, q)
+	r.lip = 0.12
+	waters.add(r)
+	return r
 
 
 # ------------------------------------------------------------------ frames
@@ -83,11 +133,11 @@ static func xz(s: float, t: float) -> Vector2:
 func lv(t: float) -> float:
 	if t < INLET_T:
 		return LAKE_L + 0.05 * (INLET_T - t)
-	if t < OUTLET_T:
-		return LAKE_L
+	if t < OUTLET_T + 6.0:
+		return LAKE_L                       # the outlet stays at lake level for 6 m: no step where the water meets
 	if t < 0.0:
-		return LAKE_L - 0.02 * (t - OUTLET_T)
-	return LAKE_L - 0.02 * -OUTLET_T - 0.014 * t
+		return LAKE_L - 0.02 * (t - OUTLET_T - 6.0)
+	return LAKE_L - 0.02 * (-OUTLET_T - 6.0) - 0.014 * t
 
 
 ## centre line of the water (s at t)
@@ -147,15 +197,9 @@ static func lake_depth(s_in: float) -> float:
 	return 0.25 * smoothstep(0.0, 1.5, s_in) + 0.75 * smoothstep(1.0, 4.0, s_in) + 2.2 * smoothstep(4.0, 14.0, s_in)
 
 
-## where the water would stand at x, z (lake or river), or -INF where there is no water body nearby
+## the water surface at x, z (lake or river), or -INF where it is dry
 func water_level(x: float, z: float) -> float:
-	var q := st(x, z)
-	if lake_in(q.x, q.y) > -0.5:
-		return LAKE_L
-	var w := ww(q.y)
-	if w > 0.0 and absf(river_d(q.x, q.y)) < w + 0.5:
-		return lv(q.y)
-	return -INF
+	return waters.water_y(Vector3(x, height_at(x, z), z))
 
 
 # ------------------------------------------------------------------ land shape
@@ -188,28 +232,22 @@ func shape(x: float, z: float) -> float:
 	if head > 0.0:
 		flo += 0.34 * head * smoothstep(4.0, 22.0, absf(d)) + 0.04 * head * head * 0.02
 	var h := flo
-	# the water and its banks
+	# the banks: a long low gravel bar on the camera side, a cut bank on the far side (the river cuts its own bed)
 	var w := ww(t)
 	if w > 0.0:
-		var e := absf(d) - w
-		if e < 0.0:
-			var a := absf(d) / w
-			h = lev - wd(t) * (1.0 - pow(a, 2.2))
+		var e := maxf(absf(d) - w, 0.0)
+		var bank: float
+		if d < 0.0:
+			bank = lev + 1.0 * smoothstep(0.0, 12.0, e)
 		else:
-			var bank: float
-			if d < 0.0:
-				bank = lev + 1.0 * smoothstep(0.0, 12.0, e)         # near side: a low gravel bar (camera side stays open)
-			else:
-				bank = lev + 1.8 * smoothstep(0.0, 4.0, e)          # far side: a cut bank
-			h = lerpf(bank, flo, smoothstep(4.0 if d > 0.0 else 9.0, 22.0, e))
-	# Greymere: a basin with a shelf, 3 m deep in the middle, a low lip round it
+			bank = lev + 1.8 * smoothstep(0.0, 4.0, e)
+		h = lerpf(bank, flo, smoothstep(4.0 if d > 0.0 else 9.0, 22.0, e))
+	# round Greymere the ground settles to a metre above the water before the pool cuts its basin
 	var li := lake_in(s, t)
-	if li > -14.0:
-		if li > 0.0:
-			h = LAKE_L - lake_depth(li)
-		else:
-			var o := -li
-			h = lerpf(LAKE_L + 0.3 * smoothstep(0.0, 3.0, o), h, smoothstep(2.0, 12.0, o))
+	if li > -16.0:
+		h = lerpf(LAKE_L + 1.0, h, smoothstep(-2.0, -16.0, li))
+	# union of the basins: the lake's lip must not dam the river or the creek where they meet it
+	h = minf(lake.carve(x, z, h), river.carve(x, z, creek.carve(x, z, h)))
 	# the landing terrace: flat at 0 inside the 105 m apron, eased into the land by 78 m
 	var da := maxf(absf(x), absf(z))
 	var k := smoothstep(54.0, 78.0, da)
@@ -297,6 +335,9 @@ func surface_at(p: Vector3) -> StringName:
 	var z := p.z
 	if maxf(absf(x), absf(z)) < 52.5:
 		return &"gravel"                     # the compacted landing terrace
+	var ws := waters.surface(x, z, height_at(x, z))
+	if ws != &"":
+		return ws                            # river bed and bars, the lake's silt and beach
 	var m := mask_at(x, z)
 	if m.b > 0.5:
 		return &"snow"
@@ -333,11 +374,7 @@ func free_spot(x: float, z: float, margin := 0.0) -> bool:
 
 
 func in_water(x: float, z: float, margin := 0.0) -> bool:
-	var q := st(x, z)
-	if lake_in(q.x, q.y) > -margin:
-		return true
-	var w := ww(q.y)
-	return w > 0.0 and absf(river_d(q.x, q.y)) < w + margin
+	return waters.keep_out(x, z, margin)
 
 
 ## forest density 0..1 (also the ground paint: under trees needles and moss, elsewhere meadow)
@@ -428,6 +465,13 @@ func build_ground() -> void:
 			shape3.set_faces(mesh.get_faces())
 			cs.shape = shape3
 			body.add_child(cs)
+	# the water paints itself over the drawn ground: the lake's depth map is baked from the mesh heights
+	add_child(lake)
+	lake.bake(_lake_bed, _lake_shore)      # only the lake's own basin: the river channel in its patch stays the river's
+	lake.build_water()
+	for r in [creek, river]:
+		add_child(r)
+		r.build_water()
 
 
 ## paint masks: r wet ground, g gravel, b snow cover, a meadow (open ground; the rest is forest floor)
@@ -529,6 +573,7 @@ func _tree(key: String, x: float, z: float, scl: float, block := true) -> void:
 	if key != "fr:krumm":
 		_solid(Vector3(x, 0, z), r, 3.0)
 	trees_placed += 1
+	tree_log.append([key, Vector3(x, height_at(x, z), z), scl])
 
 
 ## firs by height and openness; alders by the water; krummholz at the treeline; snags here and there
@@ -560,20 +605,52 @@ func _trees() -> void:
 				continue
 			if roll > f * 0.92:
 				# open ground: the odd young fir out in the meadow, alders along the water
-				if _near_water(px, pz) and roll < 0.75 and pick < 0.35:
+				if _near_water(px, pz) and roll < 0.75 and pick < 0.35 and not _hides_water(px, pz, 11.0):
 					_tree("fr:alder", px, pz, scl)
 				elif f > 0.05 and pick < 0.08:
 					_tree("fr:fir:young", px, pz, scl)
 				continue
-			if f < 0.55 or pick < 0.22:
-				_tree("fr:fir:young", px, pz, scl)              # the forest edge and the gaps fill with young firs
-			elif pick < 0.8:
-				_tree("fr:fir:grown", px, pz, scl)
-			elif pick < 0.94:
-				_tree("fr:fir:old", px, pz, scl)
-			else:
-				_tree("fr:snag", px, pz, scl)
+			var key := "fr:fir:young"                           # the forest edge and the gaps fill with young firs
+			if f >= 0.55 and pick >= 0.22:
+				key = "fr:fir:grown" if pick < 0.8 else ("fr:fir:old" if pick < 0.94 else "fr:snag")
+			# camera side of a river or lake: a tree whose crown would cover the water (and a wading captain) steps
+			# down to a shorter one; the reach is about the tree's height (45 degree view)
+			if key == "fr:fir:old" and _hides_water(px, pz, 48.0):
+				key = "fr:fir:grown"
+			if (key == "fr:fir:grown" or key == "fr:snag") and _hides_water(px, pz, 30.0):
+				key = "fr:fir:young"
+			if key == "fr:fir:young" and _hides_water(px, pz, 7.0) and pick < 0.5:
+				continue
+			_tree(key, px, pz, scl)
 		x += cell
+
+
+## the lake's shore distance, except across the river and creek mouths (no shore line drawn over flowing water)
+func _lake_shore(x: float, z: float) -> float:
+	if river.inward(x, z) > -1.0 or creek.inward(x, z) > -1.0:
+		return minf(lake.shore_out(x, z), -3.0)
+	return lake.shore_out(x, z)
+
+
+func _lake_bed(x: float, z: float) -> float:
+	if lake.inward(x, z) > -0.5:
+		return mesh_h(x, z)
+	# the river and creek mouths up to where their own ribbons take over
+	var t := st(x, z).y
+	if (t < OUTLET_T + 3.6 and river.inward(x, z) > -0.5) or (t > INLET_T + 2.6 and creek.inward(x, z) > -0.5):
+		return mesh_h(x, z)
+	return 99.0
+
+
+## true when water lies within reach m up-screen of (x, z): a tall tree here would hide the water and anyone in it
+func _hides_water(x: float, z: float, reach := 26.0) -> bool:
+	var d := 3.0
+	while d <= reach:
+		var p: Vector2 = Vector2(x, z) + UP * d
+		d += 4.0
+		if in_water(p.x, p.y, 0.0):
+			return true
+	return false
 
 
 func _near_water(x: float, z: float) -> bool:
@@ -627,7 +704,7 @@ func _understory() -> void:
 
 ## granite: boulders scattered over the slopes, more under the rock bands, scree fans, stones in the riffles
 func _rocks() -> void:
-	for i in 1500:
+	for i in 700:
 		var x := _rng.randf_range(X0 + 6.0, X0 + SIZE - 6.0)
 		var z := _rng.randf_range(Z0 + 6.0, Z0 + SIZE - 6.0)
 		if not free_spot(x, z, 1.0) or in_water(x, z, 1.0):
@@ -663,7 +740,7 @@ func _rocks() -> void:
 
 ## rushes along the banks, cattails in the lake's far shallows (the near shore stays an open beach)
 func _waterside() -> void:
-	for i in 1400:
+	for i in 900:
 		var t := _rng.randf_range(-390.0, 400.0)
 		var w := ww(t)
 		var side := -1.0 if _rng.randf() < 0.35 else 1.0
@@ -676,7 +753,7 @@ func _waterside() -> void:
 		var d := maxf(water_level(p.x, p.y) - height_at(p.x, p.y), 0.0)
 		if d > 0.25:
 			continue
-		_put("plant:rush:live" if _rng.randf() < 0.85 else "plant:rush:dry", p.x, p.y, _rng.randf_range(0.8, 1.2), "grass", 0.45)
+		_put("fr:rush", p.x, p.y, _rng.randf_range(0.8, 1.2), "grass", 0.45)
 	for i in 700:
 		var a := _rng.randf() * TAU
 		var k := _rng.randf_range(0.82, 1.06)
@@ -770,6 +847,9 @@ func spot(name: String) -> Dictionary:
 		"lake":
 			var p := xz(LAKE_S - LAKE_B - 4.0, LAKE_T + 6.0)
 			return {"p": p, "face": UP}
+		"outlet":
+			var p := xz(sr(-150.0) - ww(-150.0) - 2.0, -150.0)
+			return {"p": p, "face": UP}
 		"forest":
 			return {"p": xz(160.0, -20.0), "face": UP}
 		"treeline":
@@ -794,20 +874,3 @@ func _find_band(h: float) -> Dictionary:
 			s += 2.0
 	return {"p": xz(300.0, 0.0), "face": UP}
 
-
-## a plain water level for the effects until the shared water library lands: lake + river surface where water stands
-class ForestWaterLevel:
-	var place: ForestValley
-	var water_mat: ShaderMaterial = null
-
-	func _init(p: ForestValley) -> void:
-		place = p
-
-	func water_y(p: Vector3) -> float:
-		var w := place.water_level(p.x, p.z)
-		if w < -1e8:
-			return -INF
-		return w if w > place.height_at(p.x, p.z) else -INF
-
-	func hook_fx(fx: Fx) -> void:
-		fx.water_fn = water_y

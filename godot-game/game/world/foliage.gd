@@ -461,7 +461,7 @@ func _process(delta: float) -> void:
 	for bi in _active.keys():
 		var b: Dictionary = bushes[bi]
 		b["shake"] = maxf(0.0, b["shake"] - delta * 0.75)
-		if b["mm"]:
+		if b["mm"] and b["mm"].use_custom_data:        # cover that does not sway (a young fir drawn as "rock") just counts
 			var c: Vector2 = b.get("contact", Vector2.ZERO)
 			b["mm"].set_instance_custom_data(b["idx"], Color(c.x, c.y, b["shake"], b.get("rad", 1.0)))
 		if b["shake"] <= 0.0:

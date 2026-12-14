@@ -49,3 +49,22 @@ The quality bar applies to every biome: real scale, nothing floats or clips, not
 - [ ] weather weights + light colours
 - [ ] hooks: Fx (surface, ground, water), Cover (water), Foliage movers
 - [ ] playtest + stills, Pip pass against the quality bar
+
+## Second biome built from this template: Tarrow Vale (cold mountain forest, greybox, 2026-12-14)
+
+`places/forest/forest.gd` (ForestValley), `scripts/forest_main.gd` + `forest_ui.gd` (extend the Halden ones),
+`forest.tscn`, export preset "Web Forest" (feature tag `forest`), tests `tests/forest_test.gd` + `forest_shots.gd`.
+What it showed about the template:
+
+- **Height bands**: treeline ~90 m and snow line ~120 m are noisy height lines (`treeline_at`, `snowline_at`);
+  the terrain shader, tree table, snow depth and air temperature (`forest_main.temp_at`, 7 C on the floor,
+  -0.075 C/m) all read the same lines. Snow depth: ankle at the patchy edge, waist 32 m above it.
+- **Water through the shared library** (`mechanics/water`): one `WaterPool` lake + two `WaterRiver` bodies in a
+  `Waters` registry. Carve the basins as a union (`minf(lake.carve, river.carve)`), bake the lake only over its
+  own basin, start each river ribbon at the lake's tip and keep it at lake level for the first metres: no seam.
+- **Big terrain**: 640 m in 64 m collision tiles; `HeightField.min_top` lifts the shadow buffer's top for tall
+  land. Stand-in meshes register at run time with `Foliage.register_mesh` (no kit export needed for greybox),
+  `Foliage.mesh_mats` gives them their own shader.
+- **Weather**: `Weather.live_weight` per place (no sandstorms here), `dust_k`, `rain_draw` (0 where rain falls as
+  snow; the screen pass then paints falling snow from `wx_b.w`).
+- **Camera side of water**: tall trees step down to young firs where their crowns would cover the water.

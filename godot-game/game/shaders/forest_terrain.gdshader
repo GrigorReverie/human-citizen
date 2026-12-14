@@ -17,7 +17,7 @@ uniform vec4 c_litter : source_color = vec4(0.36, 0.29, 0.21, 1.0);
 uniform vec4 c_moss : source_color = vec4(0.31, 0.37, 0.22, 1.0);
 uniform vec4 c_meadow : source_color = vec4(0.5, 0.55, 0.3, 1.0);
 uniform vec4 c_meadow2 : source_color = vec4(0.6, 0.6, 0.36, 1.0);
-uniform vec4 c_alpine : source_color = vec4(0.6, 0.55, 0.4, 1.0);
+uniform vec4 c_alpine : source_color = vec4(0.5, 0.56, 0.4, 1.0);
 uniform vec4 c_rock : source_color = vec4(0.53, 0.53, 0.52, 1.0);
 uniform vec4 c_rock_dark : source_color = vec4(0.36, 0.37, 0.38, 1.0);
 uniform vec4 c_gravel : source_color = vec4(0.62, 0.6, 0.55, 1.0);
@@ -69,13 +69,26 @@ void fragment() {
 	col = mix(col, mead, mk_m);
 	// ---- above the treeline: tawny alpine grass and scree
 	float alp = smoothstep(treeline - 6.0, treeline + 10.0, wp.y + (n1 - 0.5) * 10.0);
-	vec3 alpc = mix(c_alpine.rgb, c_rock.rgb * 0.95, smoothstep(0.5, 0.75, n2) * 0.7);
+	vec3 alpc = mix(c_alpine.rgb, c_meadow2.rgb * 0.92, wx_step(0.6, n3 + (n1 - 0.5) * 0.2) * 0.55);
+	alpc = mix(alpc, c_rock.rgb * 0.95, wx_step(0.68, n2) * 0.75);
 	col = mix(col, alpc, alp * 0.9);
 	// ---- rock where it is too steep for soil: grey granite with dark cracks and ledges
 	float steep = 1.0 - smoothstep(0.66, 0.8, nrm.y + (n3 - 0.5) * 0.08);
 	vec3 rock = mix(c_rock.rgb, c_rock_dark.rgb, smoothstep(0.45, 0.8, n2) * 0.6);
-	float cr = abs(wx_noise(vec2(p.x * 0.7, wp.y * 1.6) + 3.0) - 0.5);
-	rock = mix(rock, c_rock_dark.rgb * 0.8, (1.0 - smoothstep(0.0, 0.035, cr)) * 0.7);
+	// flat granite planes plus short broken cracks down the fall line (no long wavy lines: they read as map contours)
+	rock = mix(rock, rock * 1.1, wx_step(0.55, wx_noise(vec2(p.x + wp.y, p.y - wp.y) * 0.18 + 7.0)) * 0.6);
+	vec2 cc = vec2(p.x * 0.45 + p.y * 0.2, wp.y * 0.28);
+	vec2 ci = floor(cc);
+	vec2 cf = fract(cc) - 0.5;
+	float ch = wx_hash(ci + 11.0);
+	float cd = abs(cf.x + cf.y * (wx_hash(ci + 5.0) - 0.5) * 0.8 + (ch - 0.5) * 0.5);
+	float crack = step(0.8, ch) * (1.0 - smoothstep(0.02, 0.05, cd)) * (1.0 - smoothstep(0.15, 0.35, abs(cf.y)));
+	// ledges: short level shelves, a lit lip over a dark underside
+	float lh = wx_hash(ci + 23.0);
+	float ledge = step(0.7, lh) * (1.0 - smoothstep(0.25, 0.4, abs(cf.x + (lh - 0.85) * 0.6)));
+	rock = mix(rock, c_rock_dark.rgb * 0.75, crack * 0.5);
+	rock = mix(rock, rock * 1.14, ledge * (1.0 - smoothstep(0.0, 0.05, abs(cf.y - 0.05))));
+	rock = mix(rock, c_rock_dark.rgb * 0.85, ledge * (1.0 - smoothstep(0.0, 0.06, abs(cf.y + 0.04))) * 0.6);
 	col = mix(col, rock, wx_step(0.5, steep));
 	// ---- gravel bars and the landing terrace
 	vec2 pc = floor(p * 5.0);
@@ -138,7 +151,10 @@ void fragment() {
 		float melt = 1.0 - smoothstep(lod_px.z * 0.7, lod_px.z * 1.15, px);
 		col = mix(col, cv.rgb, cv.a * melt * (1.0 - sn));
 	}
-	col = mix(col, c_snow.rgb * (0.97 + 0.05 * n2), sn);
+	// snow keeps its form: faces turned from the sky and hollows go a cool blue-grey, wind-packed patches a touch brighter
+	vec3 snc = c_snow.rgb * (0.95 + 0.06 * wx_step(0.6, n2));
+	snc = mix(snc, snc * vec3(0.8, 0.86, 0.96), (1.0 - smoothstep(0.55, 0.95, nrm.y)) * 0.9);
+	col = mix(col, snc, sn);
 	float vis = sun_visibility(wp, nrm, FRAGCOORD.xy);
 	vec3 lit = paint_light(col, nrm, vis);
 	if (sn > 0.5) {
