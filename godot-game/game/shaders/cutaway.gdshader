@@ -9,4 +9,5 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = c.rgb;
+	DEPTH = cut_depth(VERTEX + vec3(0.0, 0.0, cut_lift(cut_full())), PROJECTION_MATRIX);
 }

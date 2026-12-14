@@ -30,10 +30,13 @@ const STEP_H := 0.45            # the most a step may climb (stairs and ramp are
 const AREAS := [
 	["ramp", -28.8, -27.23, -3.9, 3.9, 2.75, 3.30, "c"],
 	["ramp", -27.23, -22.0, -3.9, 3.9, 3.30, 4.80, "c"],
-	["stairs", -16.8, -16.1, -4.4, -3.4, F2, F2, "c"],      # the landing at the top (level with the catwalk)
-	["stairs", -16.1, -13.2, -4.4, -3.4, F2, F1, "c"],
+	# hold stairs against the port hull (Grigor 2026-12-14: off the cargo floor): foot x -16.9 on the main deck,
+	# rising forward to the landing grate at x -14.5; the catwalk is open above them (x -18.2 .. -14.5)
+	["stairs", -16.9, -14.5, -5.55, -4.75, F1, F2, "c"],
 	["hold", -22.0, -13.2, -4.4, 6.4, F1, F1, "c"],
-	["catwalk", -23.0, -13.2, -6.6, -4.4, F2, F2, "c"],
+	["hold", -18.2, -16.9, -5.55, -4.4, F1, F1, "c"],       # the stair foot, under the open stairwell
+	["catwalk", -23.4, -18.2, -6.6, -4.4, F2, F2, "c"],
+	["catwalk", -14.5, -13.2, -6.6, -4.4, F2, F2, "c"],     # the landing grate at the stair top
 	["gallery", -13.2, -12.0, -6.6, 6.6, F2, F2, "c"],
 	["corridor", -12.0, 14.0, -3.5, -2.3, F2, F2, "c"],
 	["trunk", 5.0, 6.4, -6.4, -3.5, F2, F2, "c"],
@@ -57,9 +60,6 @@ const DOORS := [
 ]
 ## furniture people may not walk through: Blender x0, x1, y0, y1 (v3 data.py FURN)
 const BLOCKS := [
-	[-16.8, -13.2, -4.4, -3.4],    # under the stairs (the stairs area wins where they overlap)
-	[-16.8, -13.7, -3.4, -3.1],    # the stair rail on the hold side (you step on at the foot, not over the side)
-	[-16.1, -13.2, -4.6, -4.4],    # the catwalk rail beside the stairs (on and off at the top landing only)
 	[-11.6, -8.4, 5.5, 6.4], [-7.3, -4.7, 5.4, 6.4], [-8.3, -5.7, 1.4, 2.4], [-12.0, -11.4, 0.2, 3.2],
 	[-1.5, 0.7, 5.3, 6.3], [0.7, 1.15, 1.6, 3.2], [-1.95, -1.55, 1.7, 3.9],
 	[25.0, 25.8, 0.4, 1.3], [25.0, 25.8, -1.3, -0.4], [21.9, 22.9, -0.55, 0.55], [20.0, 21.6, 2.2, 3.3], [19.2, 19.7, -3.7, -1.6],
@@ -106,6 +106,8 @@ var hold_box: Node3D
 var dark: MeshInstance3D
 var _dark_mat: ShaderMaterial
 var _dbg: Node3D
+var lines := {}                  # deck -> MeshInstance3D (every wall base + doorway bar on that deck, depth-tested)
+var lines_through := {}          # area name -> MeshInstance3D (that room's outline, drawn through walls)
 var _info := {}
 
 
@@ -124,6 +126,7 @@ func _ready() -> void:
 	_build_cut()
 	_build_ramp()
 	_build_dark()
+	_build_lines()
 
 
 static func spot(key: String) -> Vector2:
@@ -181,6 +184,10 @@ func can_step(a: Vector2, b: Vector2) -> bool:
 		return true
 	if ra["kind"] == "c" and rb["kind"] == "c":
 		return true
+	return _through_door(a, b)
+
+
+func _through_door(a: Vector2, b: Vector2) -> bool:
 	for d in doors:
 		if d["axis"] == "x":
 			if (a.x - d["at"]) * (b.x - d["at"]) <= 0.0:
@@ -338,6 +345,7 @@ func _build_cut() -> void:
 		mi.extra_cull_margin = 200.0
 		var settled := _deck_mat(CUT, tex, dk, fy, Vector4(0, 0, 1, 1))
 		var fading := _deck_mat(CUT_FADE, tex, dk, fy, Vector4(0, 0, 1, 1))
+		_set_height(settled, dk)
 		settled.render_priority = 0 if id == "main" else 1
 		fading.render_priority = 60 if id == "main" else 61
 		_mats[id] = [settled, fading]
@@ -345,7 +353,9 @@ func _build_cut() -> void:
 		mi.visible = false
 		add_child(mi)
 		deck_meshes[id] = mi
-	# doors on the captain's path: 5 painted frames each (0 shut .. 4 open), drawn over their deck picture
+	# doors: a strip of painted frames each (0 shut .. n-1 open), drawn over their deck picture; every doorway people
+	# walk through has one (c = Blender x, y of the doorway; so / sc = the frame sequences to open / close: unlock,
+	# slide, settle, as on the interior page). Older data: the five captain's-path doors, frames played straight.
 	var centres := {"corrU_A0": Vector2(-12.0, 2.9), "corrU_pd1": Vector2(1.2, 2.9), "corrU_pd2": Vector2(9.0, 2.9),
 		"corrU_F6": Vector2(14.0, 2.9), "lobby_F2": Vector2(19.0, 0.0)}
 	for d in _info["doors"]:
@@ -361,7 +371,11 @@ func _build_cut() -> void:
 		m.shader = DOOR_SHADER
 		m.set_shader_parameter("frames", float(d["n"]))
 		m.render_priority = 2
+		_set_height(m, dk)
+		m.set_shader_parameter("h_bias", 0.12)
 		var c: Vector2 = centres.get(d["id"], Vector2.ZERO)
+		if d.has("c"):
+			c = Vector2(float(d["c"][0]), -float(d["c"][1]))
 		var st2 := SurfaceTool.new()
 		st2.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_quad(st2, Vector3(c.x - 6, fy, c.y - 6), Vector3(c.x + 6, fy, c.y - 6), Vector3(c.x + 6, fy, c.y + 6), Vector3(c.x - 6, fy, c.y + 6))
@@ -372,10 +386,128 @@ func _build_cut() -> void:
 		mi2.material_override = m
 		mi2.visible = false
 		add_child(mi2)
-		door_fx.append({"mesh": mi2, "mat": m, "centre": c, "deck": d["deck"], "n": int(d["n"]), "open": 0.0})
+		var so: Array = d.get("so", range(int(d["n"])))
+		var sc: Array = d.get("sc", range(int(d["n"]) - 1, -1, -1))
+		door_fx.append({"mesh": mi2, "mat": m, "centre": c, "deck": d["deck"], "n": int(d["n"]), "so": so, "sc": sc,
+			"state": "shut", "t": 0.0, "clear": 0.0})
+
+
+## the deck's height map (deck_height.py): how far each painted pixel stands in front of the floor, into the depth
+func _set_height(m: ShaderMaterial, dk: Dictionary) -> void:
+	if not dk.has("hfile") or not ResourceLoader.exists(DIR + dk["hfile"]):
+		return
+	m.set_shader_parameter("htex", load(DIR + dk["hfile"]))
+	m.set_shader_parameter("hmax", float(dk.get("hmax", 8.0)))
+	m.set_shader_parameter("has_h", true)
 
 
 const DOOR_SHADER := preload("res://shaders/cutaway_door.gdshader")
+const LINE := preload("res://shaders/floor_line.gdshader")
+const LINE_THROUGH := preload("res://shaders/floor_line_through.gdshader")
+const LINE_W := 0.05             # trim width (m): about 2 px at the walking zoom
+const LINE_IN := 0.05            # inset from the wall line into the room
+const SILL_W := 0.12             # the doorway bar
+const LINE_COL := Color(0.95, 0.88, 0.72, 1.0)
+const SILL_COL := Color(1.0, 0.74, 0.32, 1.0)
+
+
+# ------------------------------------------------------------------ floor lines (Grigor 2026-12-14)
+## a thin trim along every wall base and an amber bar across every doorway, so the floor plan reads at a glance;
+## the room you are in also gets its outline drawn through walls and lockers (faint), so even when the captain is
+## a ghost behind them you see where that room's walls and doorways are.
+func _build_lines() -> void:
+	var by_deck := {"main": SurfaceTool.new(), "up": SurfaceTool.new()}
+	var by_area := {}
+	for k in by_deck:
+		by_deck[k].begin(Mesh.PRIMITIVE_TRIANGLES)
+	for a in areas:
+		if a["name"] in ["ramp", "stairs"]:
+			continue
+		var r: Rect2 = a["rect"]
+		var y: float = a["h0"] + 0.015
+		var dk := "up" if a["h0"] > (F1 + F2) * 0.5 else "main"
+		if not by_area.has(a["name"]):
+			var st0 := SurfaceTool.new()
+			st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+			by_area[a["name"]] = st0
+		# the four edges: start, end, inward normal
+		var edges := [[r.position, Vector2(r.end.x, r.position.y), Vector2(0, 1)],
+			[Vector2(r.end.x, r.position.y), r.end, Vector2(-1, 0)],
+			[r.end, Vector2(r.position.x, r.end.y), Vector2(0, -1)],
+			[Vector2(r.position.x, r.end.y), r.position, Vector2(1, 0)]]
+		for e in edges:
+			var p0: Vector2 = e[0]
+			var p1: Vector2 = e[1]
+			var nin: Vector2 = e[2]
+			var n := int(ceil(p0.distance_to(p1) / 0.1))
+			var run_start := -1
+			for i in n + 1:
+				var t := float(i) / n
+				var q := p0.lerp(p1, t)
+				var wall := i < n and _is_wall(a, q + (p1 - p0).normalized() * 0.05, nin)
+				if wall and run_start < 0:
+					run_start = i
+				elif not wall and run_start >= 0:
+					var qa := p0.lerp(p1, float(run_start) / n) + nin * LINE_IN
+					var qb := p0.lerp(p1, t) + nin * LINE_IN
+					for st in [by_deck[dk], by_area[a["name"]]]:
+						_strip(st, qa, qb, y, LINE_W, LINE_COL)
+					run_start = -1
+	# doorway bars, on the wall line, across the opening
+	for d in DOORS:
+		var c := Vector2(d[0], -d[1])
+		var half: float = d[3] * 0.5 - 0.08
+		var along := Vector2(0, 1) if d[2] == "x" else Vector2(1, 0)
+		var y := height_at(c + along.orthogonal() * 0.3) + 0.016
+		var dk := "up" if y > (F1 + F2) * 0.5 else "main"
+		_strip(by_deck[dk], c - along * half, c + along * half, y, SILL_W, SILL_COL)
+		for side in [-1.0, 1.0]:
+			var a2 := area_at(c + along.orthogonal() * 0.3 * side)
+			if a2 and by_area.has(a2["name"]):
+				_strip(by_area[a2["name"]], c - along * half, c + along * half, y, SILL_W, SILL_COL)
+	for k in by_deck:
+		lines[k] = _line_mesh(by_deck[k], LINE, 3 if k == "main" else 4)
+	for k in by_area:
+		lines_through[k] = _line_mesh(by_area[k], LINE_THROUGH, 5)
+
+
+## is the edge of area a at point q a wall? (the step across it, 0.15 m, is not allowed)
+func _is_wall(a: Dictionary, q: Vector2, nin: Vector2) -> bool:
+	var outside := q - nin * 0.15
+	var rb := area_at(outside)
+	if rb.is_empty() or rb["name"] == "stairs":
+		return true
+	if absf(a["h0"] - height_at(outside)) > STEP_H:
+		return true
+	if a == rb or (a["kind"] == "c" and rb["kind"] == "c"):
+		return false
+	return not _through_door(q + nin * 0.15, outside)
+
+
+func _strip(st: SurfaceTool, a: Vector2, b: Vector2, y: float, w: float, col: Color) -> void:
+	var dir := (b - a).normalized()
+	var nrm := dir.orthogonal() * (w * 0.5)
+	var ea := a - dir * (w * 0.5)
+	var eb := b + dir * (w * 0.5)
+	var v := [Vector3(ea.x + nrm.x, y, ea.y + nrm.y), Vector3(eb.x + nrm.x, y, eb.y + nrm.y),
+		Vector3(eb.x - nrm.x, y, eb.y - nrm.y), Vector3(ea.x - nrm.x, y, ea.y - nrm.y)]
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_color(col)
+		st.add_vertex(v[i])
+
+
+func _line_mesh(st: SurfaceTool, sh: Shader, prio: int) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 60.0
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.render_priority = prio
+	mi.material_override = m
+	mi.visible = false
+	add_child(mi)
+	return mi
 
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
@@ -383,7 +515,10 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> v
 		st.add_vertex(v)
 
 
-## doors open when someone aboard comes within 1.8 m, and close behind them (about 0.45 s each way)
+## doors open when someone aboard comes within NEAR m (unlock, slide, settle: the frame sequence so) and close
+## behind them once nobody has been near for a moment (sequence sc); STEP s per sequence entry
+const DOOR_NEAR := 2.4
+const DOOR_STEP := 0.065
 func _doors_step(delta: float, show: bool) -> void:
 	var near: Array[Vector2] = []
 	if main and main.captain and main.captain.mode == "ship":
@@ -393,15 +528,45 @@ func _doors_step(delta: float, show: bool) -> void:
 			if p.mode == "ship":
 				near.append(p.lp)
 	for d in door_fx:
-		var want := 0.0
+		var want := false
 		for q in near:
-			if q.distance_to(d["centre"]) < 1.8:
-				want = 1.0
+			if q.distance_to(d["centre"]) < DOOR_NEAR:
+				want = true
 				break
-		d["open"] = move_toward(d["open"], want, delta / 0.45)
-		var k := clampi(roundi(d["open"] * (d["n"] - 1)), 0, d["n"] - 1)
-		d["mat"].set_shader_parameter("frame", float(k))
+		d["clear"] = 0.0 if want else d["clear"] + delta
+		var st: String = d["state"]
+		if want and (st == "shut" or st == "closing"):
+			# a door caught while closing reopens from its current frame (no second unlock)
+			var cur := int(_door_frame(d))
+			var so: Array = d["so"]
+			var k0 := 0
+			if st == "closing":
+				for i in so.size():
+					if int(so[i]) >= cur:
+						k0 = i
+						break
+			d["state"] = "opening"
+			d["t"] = k0 * DOOR_STEP
+		elif st == "open" and d["clear"] > 0.6:
+			d["state"] = "closing"
+			d["t"] = 0.0
+		d["t"] += delta
+		var seq: Array = d["so"] if d["state"] == "opening" else d["sc"]
+		if d["state"] in ["opening", "closing"] and d["t"] >= seq.size() * DOOR_STEP:
+			d["state"] = "open" if d["state"] == "opening" else "shut"
+		d["mat"].set_shader_parameter("frame", _door_frame(d))
 		d["mesh"].visible = show and (d["deck"] == "main" or deck_shown == "up")
+
+
+func _door_frame(d: Dictionary) -> float:
+	match d["state"]:
+		"open":
+			return float(d["n"] - 1)
+		"shut":
+			return 0.0
+	var seq: Array = d["so"] if d["state"] == "opening" else d["sc"]
+	var i := clampi(int(d["t"] / DOOR_STEP), 0, seq.size() - 1)
+	return float(seq[i])
 
 
 func _build_ramp() -> void:
@@ -491,9 +656,16 @@ func update(ramp: float, kneel: float, inside: float, darkness: float, ground_y:
 			mi.material_override = _mats[id][1]
 			_mats[id][1].set_shader_parameter("fade", inside)
 	_doors_step(get_process_delta_time(), inside >= 0.999)
+	var here := ""
+	if main and main.captain and main.captain.mode == "ship":
+		here = area_at(main.captain.lp).get("name", "")
+	for k in lines:
+		lines[k].visible = inside >= 0.999 and (k == "main" or deck_shown == "up")
+	for k in lines_through:
+		lines_through[k].visible = inside >= 0.999 and k == here
 	var o := ship.global_position
-	RenderingServer.global_shader_parameter_set("indoor_min", Vector4(o.x - 22.3, o.y + F1 - 0.2, o.z - 7.5, 1.0 if inside >= 0.999 else 0.0))
-	RenderingServer.global_shader_parameter_set("indoor_max", Vector4(o.x + 28.0, o.y + 12.0, o.z + 7.5, 0.0))
+	RenderingServer.global_shader_parameter_set("indoor_min", Vector4(o.x - 22.3, o.y + F1 - 0.2, o.z - 9.0, 1.0 if inside >= 0.999 else 0.0))
+	RenderingServer.global_shader_parameter_set("indoor_max", Vector4(o.x + 30.0, o.y + 12.0, o.z + 9.0, 0.0))
 	ship.set_exterior(outside)
 	# outside goes dark (only while flying): a sheet under the hull
 	dark.visible = darkness > 0.0
