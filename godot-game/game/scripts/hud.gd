@@ -91,14 +91,21 @@ class CharIcon extends Control:
 		elif ev is InputEventScreenTouch or ev is InputEventMouseButton:
 			accept_event()
 
+	## glow = something needs him (amber pulse); otherwise a quiet cream ring
+	var glow := false
+
 	func _draw() -> void:
 		var c := size * 0.5
-		var pulse := 0.5 + 0.5 * absf(sin(Time.get_ticks_msec() * 0.004))
 		draw_circle(c, 20.0, Color(0.07, 0.07, 0.08, 0.62))
-		draw_circle(c, 21.0 + pulse * 2.0, Color(AMBER.r, AMBER.g, AMBER.b, 0.10 + 0.12 * pulse))
-		draw_arc(c, 20.0, 0, TAU, 40, Color(AMBER.r, AMBER.g, AMBER.b, 0.95), 1.6, true)
-		draw_arc(c + Vector2(0, -5), 5.5, 0, TAU, 20, AMBER, 1.6, true)
-		draw_arc(c + Vector2(0, 13), 11.0, PI * 1.15, PI * 1.85, 16, AMBER, 1.6, true)
+		var col := AMBER
+		if glow:
+			var pulse := 0.5 + 0.5 * absf(sin(Time.get_ticks_msec() * 0.004))
+			draw_circle(c, 21.0 + pulse * 2.0, Color(AMBER.r, AMBER.g, AMBER.b, 0.10 + 0.12 * pulse))
+		else:
+			col = Color(0.937, 0.902, 0.831, 0.85)
+		draw_arc(c, 20.0, 0, TAU, 40, Color(col.r, col.g, col.b, 0.95 if glow else 0.6), 1.6, true)
+		draw_arc(c + Vector2(0, -5), 5.5, 0, TAU, 20, col, 1.6, true)
+		draw_arc(c + Vector2(0, 13), 11.0, PI * 1.15, PI * 1.85, 16, col, 1.6, true)
 
 
 ## the Tactical button: amber crosshair ring, TAC under it
@@ -475,7 +482,7 @@ func _ready() -> void:
 	speech.pill.tapped.connect(func(): main.mobiglas.open("comms"))
 	_char = CharIcon.new()
 	_char.visible = false
-	_char.tapped.connect(func(): main.mobiglas.open("body"))
+	_char.tapped.connect(func(): main.mobiglas.open())
 	add_child(_char)
 	_tac_btn = TacBtn.new()
 	_tac_btn.visible = false
@@ -592,7 +599,7 @@ func _layout() -> void:
 	var tb: Button = ui._test_btn
 	tb.position = Vector2(vs.x - mr - RIGHT_COL, mt)
 	_dial.position = Vector2(vs.x - mr - RIGHT_COL, mt + MENU_H + GAP)
-	# top left: the character icon (only while something needs him); the text column starts right of it
+	# top left: the character icon (always; amber while something needs him); the text column starts right of it
 	var lx := ml
 	_char.position = Vector2(ml, mt)
 	if _char.visible:
@@ -957,9 +964,12 @@ func _process(delta: float) -> void:
 	_tac_btn.visible = _squad.visible and not ship_open
 	var vit = main.get("vitals")
 	var glow_icon: bool = vit != null and vit.icon_glow() and not card_open and not device_open()
-	if _char.visible != glow_icon:
-		_char.visible = glow_icon
-	if _char.visible:
+	# the character icon is the always-there way into the mobiGlas (swipe up works too)
+	var show_icon: bool = not card_open and not device_open()
+	if _char.visible != show_icon:
+		_char.visible = show_icon
+	if _char.glow != glow_icon or glow_icon:
+		_char.glow = glow_icon
 		_char.queue_redraw()
 	var g: bool = glow_icon or speech.unread_radio > 0
 	if _grip.glow != g or g:
