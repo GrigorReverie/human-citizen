@@ -94,12 +94,12 @@ add(room('cap', title="Captain's quarters", sides=dict(S='H', A='F', P='F', F='F
     inserts=[('A', -1.3, 'F_screen')],
     items=[dict(n='capdesk', side='A', at=-1.3), dict(n='charttable', x=12.4, y=.2), dict(n='safe', side='A', at=1.85),
            dict(n='capbed', side='S', at=10.35, off=.27, sx=.89), dict(n='B_lockers', side='A', at=3.0),
-           dict(n='head', side='S', at=12.85, off=.08), dict(n='shower', x=13.42, y=4.2), dict(n='B_firepoint', side='A', at=.02)]))
+           dict(n='head', side='S', at=12.85, off=.08), dict(n='K_shower', x=13.92, y=4.2, rot=-90, tag='cut'), dict(n='B_firepoint', side='A', at=.02)]))
 
 # ---------------------------------------------------------------- lift lobby (top stop of the lift)
 add(room('lobby', title='Lift lobby', sides=dict(S='H', A='F', P='H', F='F'), no_fs=True,
     inserts=[('S', 18.2, 'H_screen')],
-    items=[dict(n='lift', x=16.5, y=0), dict(n='suitlocker', side='A', at=2.75), dict(n='suitlocker', side='A', at=4.05),
+    items=[dict(n='lift', x=16.5, y=0, tag='itemc'), dict(n='suitlocker', side='A', at=2.75), dict(n='suitlocker', side='A', at=4.05),
            dict(n='rescuesuit', side='A', at=-5.25), dict(n='bench', side='S', at=16.4), dict(n='B_firepoint', side='A', at=5.1),
            dict(n='helmethook', side='S', at=14.8), dict(n='helmethook', side='S', at=15.3)]))
 
@@ -115,7 +115,7 @@ add(room('survey', title='Survey bay', sides=dict(S='F', A='F', P='H', F='F'), n
 
 # ---------------------------------------------------------------- washroom
 add(room('wash', title='Washroom', sides=dict(S='F', A='F', P='H', F='F'),
-    items=[dict(n='head', side='A', at=-5.95, off=.08), dict(n='head', side='A', at=-4.85, off=.08), dict(n='shower', x=4.4, y=-6.0), dict(n='shower', x=3.3, y=-6.0),
+    items=[dict(n='K_shower', side='A', at=-6.1), dict(n='K_shower', side='A', at=-5.12), dict(n='head', side='P', at=2.95, off=.08), dict(n='head', side='P', at=4.1, off=.08),
            dict(n='sink', side='S', at=1.9), dict(n='sink', side='S', at=4.4)]))
 
 # ---------------------------------------------------------------- armoury
@@ -203,7 +203,7 @@ add(room('grow', title='Grow room', sides=dict(S='H', A='F', P='F', F='F'), auto
 add(room('life', title='Life support', sides=dict(S='H', A='F', P='F', F='F'), auto_panels=False, no_fs=True,
     inserts=[SV('A', 4.9, 'WTR')],
     items=[dict(n='scrubber', side='S', at=12.2, off=.32), dict(n='waterrec', x=11.9, y=2.7), dict(n='tanks', x=13.5, y=3.0, rot=90),
-           dict(n='airhandler', x=13.1, y=-1.3), dict(n='B_scrubwall', side='A', at=3.3), dict(n='B_firepoint', side='A', at=-0.75)]))
+           dict(n='K_airhandler', x=13.1, y=-1.3, tag='itemc'), dict(n='B_scrubwall', side='A', at=3.3), dict(n='B_firepoint', side='A', at=-0.75)]))
 
 # ---------------------------------------------------------------- general stores (port side, along the corridor)
 add(room('store', title='General stores', sides=dict(S='F', A='F', P='H', F='F'), auto_panels=False, no_fs=True,
@@ -232,7 +232,7 @@ add(room('corrM', title='Main corridor', sides=dict(S='F', A='F', P='H', F='F'),
 # ---------------------------------------------------------------- prep room (bottom stop of the lift, dust stops here)
 add(room('prep', title='Prep room', sides=dict(S='H', A='F', P='H', F='F'), auto_panels=False, no_el=True, no_fs=True,
     inserts=[SV('S', 19.6, 'HYD', 'H')],
-    items=[dict(n='lift', x=16.5, y=0), dict(n='suitlocker', side='A', at=2.35, sx=.9), dict(n='suitlocker', side='A', at=3.47, sx=.9),
+    items=[dict(n='lift', x=16.5, y=0, tag='itemc'), dict(n='suitlocker', side='A', at=2.35, sx=.9), dict(n='suitlocker', side='A', at=3.47, sx=.9),
            dict(n='suitlocker', side='A', at=4.59, sx=.9), dict(n='bench', side='S', at=16.8), dict(n='gearrack', side='S', at=19.15, sx=.9),
            dict(n='helmethook', side='S', at=15.0), dict(n='bootwash', x=15.3, y=-4.6), dict(n='B_firepoint', side='A', at=-4.6),
            dict(n='B_emlocker', side='A', at=-0.55), dict(n='rescuesuit', side='A', at=-1.45)]))
@@ -291,5 +291,5 @@ add(room('dcrawl', title='Roof crawlway', sides=dict(S='H', A='F', P='H', F='F')
 
 # ---------------------------------------------------------------- roof airlock (top of the lift, under the docking collar)
 add(room('lock', title='Roof airlock', sides=dict(S='H', A='F', P='H', F='F'), auto_panels=False, no_el=True, no_fs=True,
-    items=[dict(n='lift', x=16.5, y=0), dict(n='suitlocker', side='S', at=18.25, sx=.9), dict(n='B_emlocker', side='A', at=1.35),
+    items=[dict(n='lift', x=16.5, y=0, tag='itemc'), dict(n='suitlocker', side='S', at=18.25, sx=.9), dict(n='B_emlocker', side='A', at=1.35),
            dict(n='B_firepoint', side='A', at=-1.35)]))

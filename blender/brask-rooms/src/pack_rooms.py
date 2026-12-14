@@ -9,6 +9,8 @@ with zipfile.ZipFile(out + '.tmp', 'w', zipfile.ZIP_STORED) as z:
         if top in skip or not os.path.isdir(os.path.join(root, top)): continue
         for dp, dn, fn in os.walk(os.path.join(root, top)):
             for f in fn:
+                parts = os.path.relpath(dp, root).replace('\\', '/').split('/')
+                if len(parts) >= 3 and parts[1] == 'doors' and '_f' not in parts[2]: continue     # old round A-C frame dirs
                 if f.endswith('_painted.png') or f == 'info.json':
                     p = os.path.join(dp, f); z.write(p, os.path.relpath(p, root).replace('\\', '/')); n += 1
 if os.path.exists(out): os.remove(out)

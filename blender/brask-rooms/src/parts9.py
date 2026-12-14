@@ -247,3 +247,114 @@ def dash(m, L=4.2):
     box(.006, .5, .06, (-.03, 0, .6), m['cream'], bevel=0)
     return dict(desc='Flight deck dash')
 P.MODULES['K_dash'] = dash
+
+# ------------------------------------------------------------ door life (round D): unlock motion, lock lamp, frame set
+# Timing follows library-night night.py door_frames(): unlock (6 steps), open (9 eased), settle (.985, 1.004, 1),
+# shut bounce (.014, 0, .004). Rooms render a reduced set of (s, t) frames; the page plays the night.py steps by
+# snapping each step to the nearest rendered frame (seq_open / seq_close in info.doors).
+EASE = lambda u: u * u * (3 - 2 * u)
+def door_steps():
+    sec = [i / 5 for i in range(6)]
+    pri = [EASE(i / 9) for i in range(1, 10)]
+    return ([('unlock', s, 0.0) for s in sec] + [('open', 1.0, t) for t in pri] +
+            [('settle', 1.0, t) for t in (.985, 1.004, 1.0)] + [('shut', 1.0, t) for t in (.014, -.0, .004)])
+FR_FAR = [(0., 0.), (.5, 0.), (1., 0.), (1., .03), (1., .1), (1., .25), (1., .5), (1., .75), (1., .9), (1., .97), (1., 1.)]
+FR_CUT = [(0., 0.), (0., .03), (0., .1), (0., .25), (0., .5), (0., .75), (0., .9), (0., .97), (0., 1.)]
+
+def _near(fr, s, t, cut):
+    if cut: s = 0.
+    if t > 1: t = 2 - t                       # 1.004 overshoot -> the settle frame below 1
+    if t < 0: t = -t
+    if .975 < t < 1: t = .97                  # settle step reads as the bounce frame
+    return min(range(len(fr)), key=lambda i: abs(fr[i][1] - t) * 4 + abs(fr[i][0] - s))
+
+def door_seqs(cut):
+    fr = FR_CUT if cut else FR_FAR
+    st = door_steps()
+    op = [_near(fr, s, t, cut) for (ph, s, t) in st[:18]]
+    # close: run the open steps back (t 1 -> 0, still unlocked), shut bounce, then relock (s 1 -> 0)
+    back = [_near(fr, 1., t, cut) for (ph, s, t) in reversed(st[6:15])][1:] + [_near(fr, 1., 0., cut)]
+    shut = [_near(fr, 1., .03, cut), _near(fr, 1., 0., cut), _near(fr, 1., 0., cut)]    # night.py .014/0/.004, shown on the .03 frame
+    lock = [_near(fr, s, 0., cut) for (ph, s, t) in reversed(st[:6])]
+    return fr, op, back + shut + lock
+
+# lock lamp beside each far-wall door: same spots as night.py LAMP, plus the wide hatch and the ramp
+LAMP = dict(p=(.82, -.17, 2.3), d=(.7, -.15, 2.25), h=(.72, -.17, 2.3), c=(.6, -.15, 1.5), b=(1.62, -.12, 2.0),
+            w=(-.95, -.1, 2.28), r=(-1.5, -.11, 2.8))
+def build_lamp(m, kind):
+    x, y, z = LAMP[kind]
+    box(.09, .1, .09, (x, y + .06, z), m['frame_dk'], bevel=.006)
+    box(.055, .012, .055, (x, y, z), M('lock_lens', '#3d4441', .25, 0, 0), bevel=0)
+    return dict()
+
+def unlock(kind, objs, s):
+    """Secondary motion on a leaf built at t = 0 (night.py rules): pressure-door dogs retract, cabin pull pressed,
+    hatch wheel spins + dogs pull in, wide-hatch pulls pressed."""
+    if s <= 0: return
+    bpy.context.view_layer.update()
+    zc = {'h': .2 + 1.0, 'c': .45 + .45}.get(kind)
+    for o in objs:
+        mat = o.data.materials[0].name if (o.type == 'MESH' and o.data.materials) else ''
+        if kind == 'p' and mat.startswith('frame_dk') and abs(o.location.x - .39) < .02: o.location.x -= .06 * s
+        if kind in 'dw' and mat.startswith('orange'): o.location.y += .012 * math.sin(math.pi * s) * (1 if kind == 'd' else -1)
+        if kind in 'hc' and mat.startswith('orange'): o.rotation_euler.y += math.radians(270 * s)
+        if kind in 'hc' and mat.startswith('steel'):
+            v = Vector((o.location.x, 0, o.location.z - zc))
+            if v.length > .1: o.location -= v.normalized() * .035 * s
+    bpy.context.view_layer.update()
+
+def motion(kind, objs, t, dirn=-1):
+    """Main motion of a leaf built at t = 0 (same moves as the leaf builders)."""
+    if t == 0: return
+    bpy.context.view_layer.update()
+    if kind == 'p':
+        for o in objs: o.location.x += dirn * t * (1.1 + .1)
+    elif kind == 'd':
+        for o in objs: o.location.x += dirn * t * (.9 + .14)
+    elif kind == 'w':
+        hw = WIDE['OW'] / 2
+        for o in objs: o.location.x += (1 if o.location.x > 0 else -1) * t * (hw + .05)
+    else:
+        if kind in 'hc': piv, ax, ang = Vector((-.45 - .06, -.1, 0)), 'Z', -100. * t     # swings INTO the room (round D: away showed the leaf above the wall)
+        elif kind == 'b': piv, ax, ang = Vector((0, .14, 0)), 'X', -92. * t
+        else: piv, ax, ang = Vector((0, .2, .12)), 'X', -104. * t
+        R = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(ang), 4, ax) @ Matrix.Translation(-piv)
+        for o in objs: o.matrix_world = R @ o.matrix_world
+    bpy.context.view_layer.update()
+
+def leaf_state(kind, m, s, t, dirn=-1):
+    objs = LEAF[kind](m, 0., dirn) if SLIDE[kind] else LEAF[kind](m, 0.)
+    unlock(kind, objs, s); motion(kind, objs, t, dirn)
+    return objs
+
+# ------------------------------------------------------------ polish parts
+def K_shower(m):
+    """Open shower stall against a wall (back at y 0, open toward -y): tray + drain, tiled back and dividers,
+    head + valve, curtain on a rail pulled to one side. Reads from the camera instead of a white box."""
+    W, D, H = .95, .95, 2.1
+    tile = M('tile', '#dfe3df', .35, 0, .05)
+    box(W, D, .08, (0, -D / 2, .04), m['frame_dk'], bevel=.01)
+    box(W - .1, D - .1, .01, (0, -D / 2, .085), m['steel'], bevel=0)
+    for k in range(6): box(.012, D - .3, .006, (-.25 + k * .1, -D / 2, .092), m['dark'], bevel=0)
+    box(W, .04, H, (0, -.02, H / 2), tile, bevel=.006)
+    for z in (.6, 1.2, 1.8): box(W - .04, .005, .006, (0, -.043, z), m['frame'], bevel=0)
+    box(.04, D, H, (W / 2 - .02, -D / 2, H / 2), tile, bevel=.006)       # one divider (+x): the camera-side end stays open
+    box(W, .03, .03, (0, -D + .02, H - .05), m['steel'], bevel=.004)                      # curtain rail
+    cur = M('curtain', '#6c8c86', .95, 0, .2)
+    for k in range(4): box(.06, .05, H - .35, (W / 2 - .1 - k * .07, -D + .03 + (k % 2) * .02, H / 2 + .1), cur, bevel=.02)
+    cyl(.07, .03, (.2, -.12, 1.95), m['steel'], (60, 0, 0), 20, .004)
+    tube([(.2, -.03, 2.05), (.2, -.1, 1.97)], .015, m['steel'], 0)
+    box(.18, .04, .1, (-.2, -.06, 1.2), m['frame_dk'], bevel=.008)
+    cyl(.02, .02, (-.25, -.085, 1.2), m['red'], (90, 0, 0), 10, 0); cyl(.02, .02, (-.15, -.085, 1.2), m['c2'], (90, 0, 0), 10, 0)
+    box(.4, .04, .04, (.2, -.06, .2), m['frame_dk'], bevel=.004)
+    return dict(desc='Open shower stall', size='0.95 x 0.95 x 2.1 m')
+P.MODULES['K_shower'] = K_shower
+
+def K_airhandler(m):
+    """Props air handler with its duct carried up into the ceiling (clipped at the ceiling by the composer)."""
+    import parts5 as P5
+    r = P5.p_airhandler(m)
+    tube([(0, .3, 2.2), (0, .3, 2.8)], .18, m['frame'], 0)
+    torus(.21, .025, (0, .3, 2.36), m['frame_dk'], None, 32, 6)
+    return r
+P.MODULES['K_airhandler'] = K_airhandler
