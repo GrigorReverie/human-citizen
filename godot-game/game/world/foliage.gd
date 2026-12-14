@@ -8,6 +8,12 @@ class_name Foliage
 const KIT := preload("res://shaders/kit.gdshader")
 const KIT_PLANT := preload("res://shaders/kit_plant.gdshader")
 const KIT_CARD := preload("res://shaders/kit_card.gdshader")
+const PLANT_SHADOW := preload("res://shaders/plant_shadow.gdshader")
+## Shadow tiers (2026-12-14): kinds in PAINTED_SHADOW lay a painted contact shadow cut from their card (tier 1) and
+## stay OUT of the height buffer; other casting kinds (rocks, trees) stay in it and bake with the world (tier 2).
+## A place can change the list (e.g. the forest: firs painted too) before commit().
+var painted_shadow := ["bush", "stiff", "cactus"]
+var shadow_mat: ShaderMaterial
 const CARDS := "res://places/halden/kit/cards/"
 ## pixel rule (performance round 1, 2026-12-13): a plant group draws as its full mesh while it is at least CARD_PX
 ## render pixels tall, as a painted card below that, and melts into the ground tint below MELT_PX (1.5 px: specks still read). Bushes, grass and
@@ -108,6 +114,12 @@ func _load_cards() -> void:
 	card_mat.set_shader_parameter("grid", Vector3(cj["cols"], cj["rows"], cj["cell"]))
 	card_mat.set_shader_parameter("chunk", CHUNK)
 	card_mat.set_shader_parameter("sway", 0.16)
+	shadow_mat = ShaderMaterial.new()
+	shadow_mat.shader = PLANT_SHADOW
+	shadow_mat.render_priority = 103
+	shadow_mat.set_shader_parameter("card_paint", load(CARDS + "paint.png"))
+	shadow_mat.set_shader_parameter("cards", arr)
+	shadow_mat.set_shader_parameter("grid", Vector3(cj["cols"], cj["rows"], cj["cell"]))
 
 
 ## names of the kit variants under a key such as "plant:sage:live" or "rock:boulderM"
@@ -207,14 +219,16 @@ func commit(hf: HeightField) -> void:
 			# cards are 4 corners each: they group in 96 m blocks (fewer draw calls), the shader still decides per plant
 			var cc := Vector2i(int(floor(p["xf"][0].origin.x / CARD_CHUNK)), int(floor(p["xf"][0].origin.z / CARD_CHUNK)))
 			if not _cards.has(cc):
-				_cards[cc] = {"xf": [], "cd": []}
+				_cards[cc] = {"xf": [], "cd": [], "sh": []}
 			var pi: int = _card_idx[p["mesh"]]
 			for i in p["xf"].size():
 				var xf: Transform3D = p["xf"][i]
 				var s := xf.basis.x.length()
 				_cards[cc]["xf"].append(Transform3D(Basis().scaled(Vector3.ONE * s), xf.origin))
 				_cards[cc]["cd"].append(Color(pi * _card_turns + p["turn"][i], rep, 1.0 if KINDS[kind][2] > 0.0 else 0.0, KINDS[kind][4]))
-		if KINDS[kind][3] and hf and not OS.get_cmdline_user_args().has("notwin=1"):
+				_cards[cc]["sh"].append(KINDS[kind][3] and kind in painted_shadow)
+		var painted: bool = card and kind in painted_shadow and shadow_mat != null
+		if KINDS[kind][3] and hf and not painted and not OS.get_cmdline_user_args().has("notwin=1"):
 			var tw := MultiMeshInstance3D.new()
 			tw.multimesh = mm
 			tw.layers = 2
@@ -339,6 +353,39 @@ func _build_cards() -> void:
 		mi.name = "Cards_%d_%d" % [c.x, c.y]
 		add_child(mi)
 		card_mis.append(mi)
+		# tier 1 shadows: one painted shadow quad per casting plant in this block
+		var n := 0
+		for f in d["sh"]:
+			if f:
+				n += 1
+		if n > 0 and shadow_mat:
+			var sq := ArrayMesh.new()
+			var sa := []
+			sa.resize(Mesh.ARRAY_MAX)
+			sa[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(1, 0, 1)])
+			sa[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)])
+			sa[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 1, 3, 2])
+			sq.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sa)
+			sq.custom_aabb = AABB(Vector3(-40, -10, -40), Vector3(80, 30, 80))
+			var sm := MultiMesh.new()
+			sm.transform_format = MultiMesh.TRANSFORM_3D
+			sm.use_custom_data = true
+			sm.use_colors = true
+			sm.mesh = sq
+			sm.instance_count = n
+			var k := 0
+			for i in d["xf"].size():
+				if d["sh"][i]:
+					sm.set_instance_transform(k, d["xf"][i])
+					sm.set_instance_custom_data(k, d["cd"][i])
+					sm.set_instance_color(k, Color.WHITE)
+					k += 1
+			var smi := MultiMeshInstance3D.new()
+			smi.multimesh = sm
+			smi.material_override = shadow_mat
+			smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			smi.name = "Shadows_%d_%d" % [c.x, c.y]
+			add_child(smi)
 	_cards.clear()
 
 

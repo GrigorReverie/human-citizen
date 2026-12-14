@@ -334,7 +334,7 @@ void fragment() {
 	// bare metal: a bit cooler and with a soft sky sheen on the up faces
 	col = mix(col, col * vec3(0.96, 0.98, 1.03), met);
 	float vis = sun_visibility(wp, n, FRAGCOORD.xy);
-	vec3 lit = paint_light(col, n, vis);
+	vec3 lit = paint_light(col, n, vis) + col * lamp_light(wp, n);
 	if (indoor_min.w > 0.5 && all(greaterThan(wp, indoor_min.xyz)) && all(lessThan(wp, indoor_max.xyz))) {
 		// inside the cutaway: the picture's own lamp light, not the sun
 		float k = 0.66 + 0.26 * (n.y * 0.5 + 0.5) + 0.16 * max(dot(n, normalize(vec3(-0.5, 0.3, 0.8))), 0.0);

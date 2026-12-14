@@ -89,10 +89,15 @@ func run() -> void:
 	# --- rustle
 	cap.global_position = inside + Vector3(-1.5, 0.05, 0)
 	await frames(3)
-	for i in 40:
-		cap.global_position.x += 0.05
+	var peak := 0.0
+	var walked := 0.0
+	while walked < 2.0:   # a walk (3 m/s) through the bush, whatever the frame rate
+		var stp: float = 3.0 * clampf(get_root().get_process_delta_time(), 0.005, 0.1)
+		cap.global_position.x += stp
+		walked += stp
 		await process_frame
-	check("a bush rustles when someone moves through it", fol.bushes[best]["shake"] > 0.4, "%.2f" % fol.bushes[best]["shake"])
+		peak = maxf(peak, fol.bushes[best]["shake"])
+	check("a bush rustles when someone moves through it", peak > 0.4, "%.2f" % peak)
 	var c_rustle: Dictionary = main.cover.evaluate(cap.global_position, 1, 0.0, obs)
 	wx.snap("gale")
 	await frames(2)
@@ -175,8 +180,10 @@ func run() -> void:
 	var flinches := 0
 	var was_f := false
 	var strikes0: int = wx.bolt_seq
-	for i in 3600:
+	var secs := 0.0
+	while secs < 60.0:
 		await process_frame
+		secs += get_root().get_process_delta_time()
 		var now_f := cs._once == "flinch"
 		if now_f and not was_f:
 			flinches += 1

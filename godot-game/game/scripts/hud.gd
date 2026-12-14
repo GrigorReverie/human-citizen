@@ -23,7 +23,8 @@ const CTX := 72.0          # context button
 const SEC := 54.0          # small round buttons
 const ROCK := Vector2(58, 124)
 const FACE := 44.0
-const RIGHT_COL := 64.0    # TEST button and dial column
+const RIGHT_COL := 64.0    # MENU button and dial column
+const MENU_H := 44.0       # Apple's smallest comfortable tap height
 
 var main: Node3D
 var ui: CanvasLayer
@@ -49,10 +50,19 @@ var _btn_down := false
 var _press := {}                # pointer id -> [pos, time]
 var card_open := false
 var cluster := Rect2()          # the right-thumb area in use this frame (tests read it)
+var safe_rect := Rect2()        # the screen minus the phone's own edges (tests read it)
 var ship_open := false          # the ship-controls panel (GEAR, ENGINES, AUTO) from the SHIP button in the chair
 var _ship_panel: Control
 var _pills: Array[Pill] = []
 const PILL := Vector2(184, 46)
+# round 18: the old game's flight screen. The ring round the ship, and between the sticks the HOVER / FLIGHT button
+# with two small icon buttons above it: CPL / DEC (coupled / decoupled) and DIR / REL (directional / relative)
+var ring: FlightRing
+var _mode_btn: Round
+var _cpl_btn: Round
+var _dir_btn: Round
+const MODE := 58.0
+const ICON := 42.0
 
 
 # ------------------------------------------------------------------ round thumb buttons (drawn, design system colours)
@@ -64,6 +74,7 @@ class Round extends Control:
 	var sub := ""
 	var main_action := false
 	var held := false
+	var meter := -1.0          # 0..1: an amber arc round the ring (stance button: how hidden the captain is)
 	var _ids := {}
 
 	func _init() -> void:
@@ -114,6 +125,8 @@ class Round extends Control:
 		draw_arc(c, r - 0.75, 0, TAU, 56, Color(fg.r, fg.g, fg.b, 0.95 if main_action else 0.6), 1.5, true)
 		if held:
 			draw_circle(c, r - 3.0, Color(fg.r, fg.g, fg.b, 0.18))
+		if meter >= 0.0:
+			draw_arc(c, r + 3.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(meter, 0.0, 1.0), 48, AMBER, 2.5, true)
 		var f := ThemeDB.fallback_font
 		var fs := 15 if size.x >= 64.0 else 12
 		var lines := text.split("\n")
@@ -267,6 +280,10 @@ func _shadowed(l: Label) -> Label:
 func _ready() -> void:
 	layer = 2
 	ui = main.ui
+	StickFeel.load_once()
+	ring = FlightRing.new()
+	ring.main = main
+	add_child(ring)
 	_read = _shadowed(ui._label("", 14))
 	_read.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_read.clip_text = true
@@ -310,6 +327,20 @@ func _ready() -> void:
 	_rock = Rocker.new()
 	_rock.size = ROCK
 	add_child(_rock)
+	_mode_btn = Round.new()
+	_mode_btn.size = Vector2(MODE, MODE)
+	_mode_btn.tapped.connect(func(): press("mode"))
+	add_child(_mode_btn)
+	_cpl_btn = Round.new()
+	_cpl_btn.size = Vector2(ICON, ICON)
+	_cpl_btn.tapped.connect(func(): press("cpl"))
+	add_child(_cpl_btn)
+	_dir_btn = Round.new()
+	_dir_btn.size = Vector2(ICON, ICON)
+	_dir_btn.tapped.connect(func(): press("dir"))
+	add_child(_dir_btn)
+	for b in [_mode_btn, _cpl_btn, _dir_btn]:
+		b.visible = false
 	_veil = Control.new()
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -333,6 +364,7 @@ func _ready() -> void:
 		_pills.append(pl)
 	add_child(_ship_panel)
 	main.flight.warn.connect(func(t): ui.toast(t))
+	main.flight.said.connect(func(who, t): caption(who, t, Color(0.45, 0.55, 0.72) if who == "Ines" else CREAM))
 	# the veil (tap outside closes) lies under the thumb buttons, so the rocker still works with the panel open
 	move_child(_veil, _ctx.get_index())
 	_card = PanelContainer.new()
@@ -342,12 +374,17 @@ func _ready() -> void:
 	_card_body.add_theme_constant_override("separation", 6)
 	_card.add_child(_card_body)
 	add_child(_card)
-	# the TEST button is a tool, not play: small, quiet, top right
+	style_menu_button()
+
+
+## the MENU button (top right, quiet): restyled again whenever a place swaps in its own panel
+func style_menu_button() -> void:
 	var tb: Button = ui._test_btn
 	tb.icon = null
-	tb.custom_minimum_size = Vector2(RIGHT_COL, 32)
+	tb.text = "MENU"
+	tb.custom_minimum_size = Vector2(RIGHT_COL, MENU_H)
 	tb.size = tb.custom_minimum_size
-	tb.add_theme_font_size_override("font_size", 12)
+	tb.add_theme_font_size_override("font_size", 13)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		tb.add_theme_color_override(c, Color(CREAM.r, CREAM.g, CREAM.b, 0.8))
 	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
@@ -420,14 +457,21 @@ func portrait() -> bool:
 func _layout() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var tall := vs.y > vs.x
-	# right column: TEST, then the dial
+	# the phone's own edges (Dynamic Island / notch, home bar) stay clear: margins grow by the safe-area insets
+	var sa: Vector4 = main.safe
+	var mt := M + sa.x
+	var mr := M + sa.y
+	var mb := maxf(M, sa.z)
+	var ml := M + sa.w
+	safe_rect = Rect2(ml, mt, vs.x - ml - mr, vs.y - mt - mb)
+	# right column: MENU, then the dial
 	var tb: Button = ui._test_btn
-	tb.position = Vector2(vs.x - M - RIGHT_COL, M)
-	_dial.position = Vector2(vs.x - M - RIGHT_COL, M + 32.0 + GAP)
+	tb.position = Vector2(vs.x - mr - RIGHT_COL, mt)
+	_dial.position = Vector2(vs.x - mr - RIGHT_COL, mt + MENU_H + GAP)
 	# left column of the top band: read-out, hint / toast, caption; each row starts under the one before
-	var colw := vs.x - 2.0 * M - RIGHT_COL - GAP
-	var y := M
-	_read.position = Vector2(M, y + 6.0)
+	var colw := vs.x - ml - mr - RIGHT_COL - GAP
+	var y := mt
+	_read.position = Vector2(ml, y + 6.0)
 	_read.size = Vector2(colw, 0)
 	if _read.visible:
 		y = _read.position.y + _read.get_combined_minimum_size().y + 4.0
@@ -436,9 +480,9 @@ func _layout() -> void:
 	tst.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tst.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tst.max_lines_visible = 2
-	tst.position = Vector2(M, y)
+	tst.position = Vector2(ml, y)
 	tst.size = Vector2(colw, 0)
-	_msg.position = Vector2(M, y)
+	_msg.position = Vector2(ml, y)
 	_msg.size = Vector2(colw, 0)
 	var row := 0.0
 	if tst.modulate.a > 0.02 and tst.text != "":
@@ -449,21 +493,21 @@ func _layout() -> void:
 		y += row + GAP
 	_cap_lbl.custom_minimum_size = Vector2(minf(colw - 16.0, 460.0), 0)
 	_cap_panel.size = Vector2.ZERO
-	_cap_panel.position = Vector2(M, y)
+	_cap_panel.position = Vector2(ml, y)
 	var top_band := y + (_cap_panel.get_combined_minimum_size().y + GAP if _cap_panel.visible else 0.0)
 	if _dial.visible:
 		top_band = maxf(top_band, _dial.position.y + _dial.size.y + GAP)
 	# right thumb: context button in the corner, small ones to its left, rocker above it
-	var cx := vs.x - M - CTX
-	var cy := vs.y - M - CTX
+	var cx := vs.x - mr - CTX
+	var cy := vs.y - mb - CTX
 	_ctx.position = Vector2(cx, cy)
-	cluster = Rect2(_ctx.position, _ctx.size) if _ctx.visible else Rect2(vs.x - M, vs.y - M, 0, 0)
+	cluster = Rect2(_ctx.position, _ctx.size) if _ctx.visible else Rect2(vs.x - mr, vs.y - mb, 0, 0)
 	var sx := cx - GAP
 	for r in _sec:
 		if not r.visible:
 			continue
 		sx -= SEC
-		r.position = Vector2(sx, vs.y - M - SEC)
+		r.position = Vector2(sx, vs.y - mb - SEC)
 		sx -= GAP
 		cluster = cluster.merge(Rect2(r.position, r.size))
 	_rock.position = Vector2(cx + (CTX - ROCK.x) * 0.5, cy - GAP - ROCK.y)
@@ -472,8 +516,21 @@ func _layout() -> void:
 	# ship-controls panel: its bottom row sits where the small buttons were, right edge by the rocker / context button
 	if ship_open:
 		var right := (_rock.position.x if _rock.visible else cx) - GAP
-		_ship_panel.position = Vector2(maxf(M, right - _ship_panel.size.x), vs.y - M - _ship_panel.size.y)
+		_ship_panel.position = Vector2(maxf(ml, right - _ship_panel.size.x), vs.y - mb - _ship_panel.size.y)
 		cluster = cluster.merge(Rect2(_ship_panel.position, _ship_panel.size))
+	# flight buttons: HOVER / FLIGHT between the sticks, just under their middle; CPL and DIR side by side above it
+	var fb_top := vs.y
+	if _mode_btn.visible:
+		var mx := vs.x * 0.5
+		_mode_btn.position = Vector2(mx - MODE * 0.5, vs.y - mb - MODE - 6.0)
+		# upright phones: the thumb buttons fill the bottom row, so the flight buttons sit just above them
+		if Rect2(_mode_btn.position, _mode_btn.size).grow(GAP * 0.5).intersects(cluster):
+			_mode_btn.position.y = cluster.position.y - GAP - MODE
+		fb_top = _mode_btn.position.y
+		if _cpl_btn.visible:
+			_cpl_btn.position = Vector2(mx - ICON - 5.0, fb_top - GAP - ICON)
+			_dir_btn.position = Vector2(mx + 5.0, fb_top - GAP - ICON)
+			fb_top = _cpl_btn.position.y
 	# squad faces
 	var n := _squad.get_child_count()
 	var want_col := tall
@@ -488,15 +545,15 @@ func _layout() -> void:
 	var ss := _squad.get_combined_minimum_size()
 	if _squad_col:
 		var top := maxf(top_band, vs.y * 0.38)
-		_squad.position = Vector2(M, minf(top, vs.y - M - ss.y))
+		_squad.position = Vector2(ml, minf(top, vs.y - mb - ss.y))
 	else:
-		_squad.position = Vector2((vs.x - ss.x) * 0.5, vs.y - M - ss.y)
+		_squad.position = Vector2((vs.x - ss.x) * 0.5, minf(vs.y - mb - ss.y, fb_top - GAP - ss.y))
 	# talk card: a sheet from the bottom
 	if card_open:
-		var w := vs.x - 2.0 * M if tall else minf(380.0, vs.x * 0.5)
+		var w := vs.x - ml - mr if tall else minf(380.0, vs.x * 0.5)
 		_card.custom_minimum_size = Vector2(w, 0)
 		_card.size = Vector2(w, 0)
-		_card.position = Vector2(M, vs.y - M - _card.size.y)
+		_card.position = Vector2(ml, vs.y - mb - _card.size.y)
 
 
 # ------------------------------------------------------------------ captions
@@ -517,19 +574,24 @@ func _actions_now() -> Array:
 	var out := []
 	if card_open or ui.open or ui.hit_mode:
 		return out
+	# the T-20 (MENU > PLAY > T-20, or walk to her crew door)
+	var t2: T20Ship = main.get("t20")
+	if t2 and t2.flying:
+		if t2.phase == "parked":
+			out.append(["TAKE OFF", "t20_up", true])
+			out.append(["EXIT", "t20_exit", false])
+		else:
+			out.append(["LANDING" if t2.phase == "landing" else "LAND", "t20_land", true])
+		return out
+	if t2 and cap.mode == "world" and t2.can_board(cap.global_position):
+		out.append(["FLY T-20", "t20_board", true])
 	if ship_open:
-		# the panel sits over the small buttons: only the rocker stays (thumb can still climb / sink)
-		if cap.mode == "seat" and fl.phase == "air":
-			out.append(["UP", "up", false])
-			out.append(["DOWN", "down", false])
 		return out
 	if cap.mode == "seat":
 		if fl.phase == "parked":
 			out.append(["TAKE OFF", "takeoff", true])
 		elif fl.phase == "air":
 			out.append(["LANDING" if fl.auto_land else "LAND", "land", true])
-			out.append(["UP", "up", false])
-			out.append(["DOWN", "down", false])
 		out.append(["STAND UP", "stand", false])
 		if not ship_open:
 			out.append(["SHIP", "ship", false])
@@ -539,6 +601,15 @@ func _actions_now() -> Array:
 	var p: Person = main.people.nearest_talkable()
 	if p:
 		out.append(["TALK · " + p.first.to_upper(), "talk", out.is_empty()])
+	# aboard: walk me to the chair / walk me out (the thumb doesn't have to find the way through the decks)
+	if cap.mode == "ship" and out.size() < 3:
+		if cap.lp.distance_to(Interior.spot("chair")) >= 2.0 and cap.lp.x > -22.0:
+			out.append(["TO CHAIR", "to_chair", false])
+		if fl.parked_ready() and out.size() < 3:
+			out.append(["LEAVE", "leave", false])
+	# on foot: the stance button (stand / crouch / crawl), its ring shows how hidden he is
+	if cap.mode == "world" and main.has_method("cycle_stance") and not cap.swimming and out.size() < 3:
+		out.append(["STANCE", "stance", false])
 	return out
 
 
@@ -590,6 +661,9 @@ func _dress(r: Round, label: String) -> void:
 	elif label == "SHIP":
 		r.text = "SHIP"
 		r.sub = "AUTO" if main.flight.auto else "SET"
+	elif label == "STANCE":
+		r.text = ["STAND", "CROUCH", "CRAWL"][main.captain.stance]
+		r.sub = "TAP"
 	else:
 		r.text = label.replace(" ", "\n")
 
@@ -621,6 +695,45 @@ func press(id: String) -> void:
 			var p: Person = main.people.nearest_talkable()
 			if p:
 				open_card(p)
+		"stance":
+			main.cycle_stance()
+		"to_chair":
+			cap.walk_to(Interior.spot("chair_side"))
+		"leave":
+			cap.walk_to(Vector2(Interior.FOOT_X + 0.3, 0.0), true)
+		"t20_board":
+			var t2: T20Ship = main.t20
+			t2.board()
+			cap.visible = false
+			cap.set_physics_process(false)
+			ui.toast("T-20: in the seat. TAKE OFF, then steer with the stick.")
+		"mode":
+			var t2m: T20Ship = main.get("t20")
+			if t2m and t2m.flying:
+				var w := t2m.toggle_mode()
+				if w != "":
+					ui.toast(w)
+			else:
+				fl.toggle_mode()
+		"cpl":
+			var c := _core()
+			if c:
+				c.set_coupled(not c.coupled)
+				ui.toast("Coupled: let go and she settles, holds the spot and the height." if c.coupled else "Decoupled: she keeps her drift, climb and spin until you push against them.")
+		"dir":
+			var c := _core()
+			if c:
+				c.directional = not c.directional
+				ui.toast("Directional: push the stick where you want her to go on screen." if c.directional else "Relative: stick up flies her ahead, sideways turns her; the height stick slides her.")
+		"t20_up":
+			main.t20.take_off()
+		"t20_land":
+			main.t20.land()
+		"t20_exit":
+			var w: Vector3 = main.t20.exit()
+			cap.place_world(w)
+			cap.visible = true
+			cap.set_physics_process(true)
 	_act_key = ""
 
 
@@ -629,34 +742,58 @@ func _process(delta: float) -> void:
 	var fl: Flight = main.flight
 	# the chair flies the ship
 	fl.seated = cap.mode == "seat"
-	var st := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	if main.touch.stick.length() > 0.05:
-		st = main.touch.stick
-	fl.stick = st if fl.seated and not card_open and not ui.open else Vector2.ZERO
+	var sticks := _flight_sticks()
+	var hands: bool = not card_open and not ui.open
+	fl.stick = sticks[0] if fl.seated and hands else Vector2.ZERO
+	fl.stick_r = sticks[1] if fl.seated and hands else Vector2.ZERO
+	fl.r_held = sticks[2] and fl.seated and hands
 	fl.up = _btn_up or _rock.up_on or Input.is_key_pressed(KEY_SPACE)
 	fl.down = _btn_down or _rock.down_on or Input.is_key_pressed(KEY_C)
+	var t2: T20Ship = main.get("t20")
+	if t2:
+		t2.stick = sticks[0] if t2.flying and hands else Vector2.ZERO
+		t2.stick_r = sticks[1] if t2.flying and hands else Vector2.ZERO
+		t2.r_held = sticks[2] and t2.flying and hands
+		t2.up = t2.flying and fl.up
+		t2.down = t2.flying and fl.down
+	_flight_buttons()
 	if ship_open:
 		if cap.mode != "seat" or card_open:
 			close_ship_panel()
 		else:
 			_ship_sync()
 	var list := _actions_now()
-	var key := "A" if fl.auto else "M"
+	var key := ("A" if fl.auto else "M") + str(cap.stance)
 	for a in list:
 		key += a[0] + "|"
 	if key != _act_key:
 		_act_key = key
 		_rebuild_actions(list)
 	_squad.visible = not card_open and _squad.get_child_count() > 0
+	# stance ring: how hidden the captain is from the nearest watcher (Halden cover)
+	for i in 3:
+		var r: Round = _ctx if i == 0 else _sec[i - 1]
+		var m := -1.0
+		if _slots[i] == "stance" and main.get("cover_now") is Dictionary and main.cover_now.has("seen"):
+			m = 1.0 - float(main.cover_now["seen"])
+		if absf(r.meter - m) > 0.01:
+			r.meter = m
+			r.queue_redraw()
 	# flight read-out: one quiet line, only while flying or in the chair
 	var flying := fl.seated or fl.phase != "parked"
-	_read.visible = flying and not card_open
-	if _read.visible:
+	_read.visible = flying and not card_open and not (ring.visible and ring.alpha > 0.5)
+	if not fl.seated and fl.airborne():
+		_read.visible = false
+	if t2 and t2.flying and not card_open and not ring.visible:
+		_read.visible = true
+		_read.text = "T-20   %d m   %d m/s" % [roundi(t2.alt), roundi(t2.speed())]
+		_read.add_theme_color_override("font_color", CREAM)
+	elif _read.visible:
 		var low := fl.airborne() and fl.alt < Flight.ALIGN_ALT
-		_read.text = "%d m   %03d°   %d m/s   LANDS 090" % [roundi(fl.alt), fl.heading_deg(), roundi(fl.speed())]
+		_read.text = "%d m   %03d°   %d m/s   LANDS %03d" % [roundi(fl.alt), fl.heading_deg(), roundi(fl.speed()), fl.land_deg()]
 		_read.add_theme_color_override("font_color", AMBER if low else CREAM)
 	# hint: shows when it changes, fades after a few seconds (the read-out stays)
-	var s := _status() if flying else ""
+	var s := _status() if flying and fl.seated else ""
 	if s != _msg_text:
 		_msg_text = s
 		_msg.text = s
@@ -664,7 +801,7 @@ func _process(delta: float) -> void:
 	_msg_t = maxf(0.0, _msg_t - delta)
 	_msg.visible = _msg_t > 0.0 and not card_open and not (ui._toast.modulate.a > 0.02)
 	_msg.modulate.a = clampf(_msg_t / 0.8, 0.0, 1.0)
-	_dial.visible = fl.airborne() and not fl.seated and not card_open
+	_dial.visible = false      # Grigor 2026-12-13: no ship interface while he walks about; Ines flies her
 	if _dial.visible:
 		_dial.queue_redraw()
 	if _cap_t > 0.0:
@@ -677,15 +814,92 @@ func _process(delta: float) -> void:
 	_layout()
 
 
+## the flight model flown from a seat now (Brask or T-20), or null
+func _core() -> FlightCore:
+	var t2: T20Ship = main.get("t20")
+	if t2 and t2.flying:
+		return t2.core
+	if main.captain.mode == "seat":
+		return main.flight.core
+	return null
+
+
+## [move stick, height stick, height stick held]: thumbs (shaped by Stick feel), keys on a computer
+## (WASD move stick, arrows height stick). Screen axes: x right, y down. Directional hover shapes the move stick as
+## one push (its length on the curve); otherwise each axis has its own curve.
+func _flight_sticks() -> Array:
+	var tc = main.touch
+	var l: Vector2 = tc.stick
+	var r: Vector2 = tc.stick_r
+	var held: bool = tc.r_held
+	if StickFeel.mirrored and tc.twin():
+		var tmp := l
+		l = r
+		r = tmp
+	var c := _core()
+	var twin: bool = tc.twin()
+	if twin:
+		var kl := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+		var kr := Vector2(float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
+		if l.length() < 0.02:
+			l = kl.limit_length(1.0)
+		if r.length() < 0.02 and kr != Vector2.ZERO:
+			r = kr
+			held = true
+	else:
+		var st := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		if l.length() < 0.05:
+			l = st
+	if c and c.mode == "hover" and c.directional:
+		l = StickFeel.radial("L", l)
+	else:
+		l = StickFeel.split("L", l)
+	r = StickFeel.split("R", r)
+	return [l, r, held]
+
+
+## HOVER / FLIGHT between the sticks; CPL / DEC and DIR / REL above it (hover only)
+func _flight_buttons() -> void:
+	var c := _core()
+	var on: bool = c != null and main.touch.twin() and not card_open and not ui.open and not ship_open
+	_mode_btn.visible = on
+	_cpl_btn.visible = on and c.mode == "hover" and not c.locked()
+	_dir_btn.visible = _cpl_btn.visible
+	if not on:
+		return
+	var t := "FLIGHT" if c.mode == "hover" else "HOVER"
+	var sub := "TAP"
+	var m := -1.0
+	if c.locked():
+		t = "FLIGHT" if c.ho_dir > 0 else "HOVER"
+		sub = "…"
+		var tot := FlightCore.PRE + FlightCore.SWING + FlightCore.POST
+		var done := c.ho_t + (FlightCore.PRE if c.ho == "swing" else 0.0) + (FlightCore.PRE + FlightCore.SWING if c.ho == "post" else 0.0)
+		m = clampf(done / tot, 0.0, 1.0)
+	if _mode_btn.text != t or _mode_btn.sub != sub or absf(_mode_btn.meter - m) > 0.01:
+		_mode_btn.text = t
+		_mode_btn.sub = sub
+		_mode_btn.meter = m
+		_mode_btn.queue_redraw()
+	var ct := "CPL" if c.coupled else "DEC"
+	var dt := "DIR" if c.directional else "REL"
+	if _cpl_btn.text != ct:
+		_cpl_btn.text = ct
+		_cpl_btn.queue_redraw()
+	if _dir_btn.text != dt:
+		_dir_btn.text = dt
+		_dir_btn.queue_redraw()
+
+
 func _status() -> String:
 	var fl: Flight = main.flight
 	if fl.want_inside or fl.dark > 0.0 or fl.inside > 0.0:
 		if fl.want_inside:
 			if fl.inside >= 1.0:
-				return "Standing. Ines holds the course; the dial shows where she flies." if fl.airborne() else ""
+				return ""
 			if fl.airborne() and fl.dark < 1.0:
 				return "1 · Outside goes dark"
-			if fl.frame != 0:
+			if fl.frame != fl.land_frame():
 				return "2 · The ship steps round to the interior view"
 			return "3 · Interior"
 		return "Sitting down…"
@@ -703,10 +917,16 @@ func _status() -> String:
 	var err := absf(rad_to_deg(angle_difference(fl.h, Flight.LAND_H)))
 	if fl.alt >= Flight.ALIGN_ALT and fl.auto_land:
 		return "Descending. Any heading above 30 m."
-	if not fl.hovering:
-		return "Flying: the nose turns to the stick. Ease off to slow; under 14 m/s she hovers again."
-	if fl.alt >= Flight.ALIGN_ALT or (not fl.auto_land and not fl.down):
-		return "Hovering: the stick slides her. Push ahead to speed up; the engines tip forward."
+	var c: FlightCore = fl.core
+	if c.locked():
+		return "Hand-over to %s: sticks locked for a moment." % ("FLIGHT" if c.ho_dir > 0 else "HOVER")
+	if c.mode == "flight":
+		return "FLIGHT · right stick: throttle (stays put), slide · left stick: turn, nose (let go = level)."
+	if fl.alt >= Flight.ALIGN_ALT or (not fl.auto_land and not fl.down and fl.stick_r.y <= 0.1):
+		if c.directional:
+			return "HOVER · left stick: where she goes · right stick: climb / sink, drift. FLIGHT button for speed."
+		return "HOVER · left stick: ahead / back, turn · right stick: climb / sink, slide."
+
 	if err > 1.0:
 		return "Lining up: %d° to go%s" % [roundi(err), ", holding at 10 m" if fl.alt <= Flight.LINE_UP_HOLD + 0.2 else ""]
 	return "Lined up%s. Hold DOWN or tap LAND." % (" over the pad" if fl.on_pad() else "")

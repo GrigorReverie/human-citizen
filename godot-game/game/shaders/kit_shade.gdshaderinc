@@ -25,7 +25,7 @@ vec3 kit_light(vec3 vc, vec3 n, vec3 wp, float leafy, float lift, bool rigid, bo
 	// a plant is a loose volume in the height buffer: testing from inside it would shade every leaf, so the test
 	// starts above its own crown (other things still shade it) and the form comes from the foliage normals
 	float vis = sun_visibility(wp + vec3(0.0, lift, 0.0), lift > 0.0 ? vec3(0.0, 1.0, 0.0) : n, frag);
-	vec3 lit = paint_light(a, n, vis);
+	vec3 lit = paint_light(a, n, vis) + a * lamp_light(wp, n);
 #ifdef KIT_PLANT
 	// plants are drawn after the thin-line pass (leaf cards would turn into a scribble of lines), so they get
 	// a painted edge instead: the clump darkens and warms where it turns away from the camera

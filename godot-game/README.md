@@ -344,3 +344,17 @@ Grigor: zooming should change the detail without the scenery losing its impact. 
 Cloud software renderer, 1170x540, frame ms before -> after: 9 m 138 -> 77, 26 m 153 -> 100, 72 m 309 -> 205,
 120 m 425 -> 191, 170 m 537 -> 204. Triangles at 170 m 1.73 M -> 0.42 M. The remaining draw calls at wide zoom are
 mostly the Brask's ~400 separate parts: merging its still parts is the next draw-call win.
+
+## Round 18: the old game's flight (2026-12-13)
+
+Both ships fly on one model ported from the HTML game: `scripts/flight_core.gd` (`FlightCore`, profiles `brask` heavy and `FlightCore.light("T-20")`).
+
+- **Hover**: the pods tilt to push, with lag and a rate limit, so she leans in and slides; drag, a lift budget, engine spool and ground effect. COUPLED holds position and brakes when you let go; DECOUPLED drifts and carves. DIRECTIONAL = push where you want to go on screen; RELATIVE = push ahead to go nose first.
+- **Height**: the right stick is a height slider (hold height, or climb rate while held). Terrain look-ahead lifts her over rises.
+- **Flight**: tap HOVER/FLIGHT (sticks lock for ~4 s while the pods swing). Right stick = throttle, left stick = turn + pitch (springs back level, max 20 deg). The path follows the nose, she banks into turns. Brask: push up = nose down (old game), T-20: push up = nose up; both changeable in MENU > STICKS. Below 14 m/s (after going faster than 20) hover takes back over.
+- **Crew pilot**: stand up in the air and Ines takes the controls (no flight screen while walking). She holds heading and climb, levels off at 30 m above the ground, or flies to `flight.set_destination(point, land)` (the hook the mobiGlas map will use).
+- **Ring** (`scripts/flight_ring.gd`): compass ring round the ship, upright pitch ring through the nose, yellow nose path, height + speed labels, ground pad and drift line in hover. MENU > STICKS turns it off.
+- **Stick feel** (`scripts/stick_feel.gd`, `scripts/curve_edit.gd`): four editable curves (dead zone, soft/sharp start, top), presets, size, swapped thumbs, nose direction per ship. Saved in `user://sticks.cfg`.
+- Link options: `mode=flight` with `start=air`. Stills: `tests/flight_shots.gd` (see its header).
+- **Always the interior heading**: standing up in the air swings the drawn ship to `Flight.LAND_H` (the deck pictures' heading) before the decks show. Coming down below 30 m both ships line up by themselves (Brask on `LAND_H`, holds at 10 m; T-20 on its `park_h`, holds at 6 m) and only touch down lined up. `tests/heading_test.gd` checks the T-20.
+- Known gap: Halden is 640 m across, so at 140 m/s she leaves the made ground in a few seconds.
