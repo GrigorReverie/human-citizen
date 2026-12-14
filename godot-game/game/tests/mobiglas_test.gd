@@ -40,13 +40,16 @@ func _process(_d) -> bool:
 			ok(not mg.test_swipe(Vector2(vs.x * 0.5, vs.y * 0.5), Vector2(vs.x * 0.5, vs.y * 0.5 - 120)), "a drag mid-screen does not")
 			ok(not mg.test_swipe(Vector2(vs.x * 0.5, vs.y - 10), Vector2(vs.x * 0.5 + 90, vs.y - 60)), "a sideways drag does not")
 			ok(mg.situation_app() == "home", "opens on Home when nothing is going on")
+			ok(main.hud._char.visible and not main.hud._char.glow, "character icon is always there on foot (quiet when nothing is wrong)")
 			main.vitals.water = 0.2
 		14:
 			ok(mg.situation_app() == "body", "opens on Body while the character icon glows (thirsty)")
-			ok(main.hud._char.visible, "character icon shows when thirsty")
-			mg.open()
+			ok(main.hud._char.visible and main.hud._char.glow, "character icon glows when thirsty")
+			var ic: Vector2 = main.hud._char.get_global_rect().get_center()
+			_touch(ic, true)
+			_touch(ic, false)
 		20:
-			ok(mg.is_open and mg.current == "body", "opened on Body")
+			ok(mg.is_open and mg.current == "body", "tapping the character icon opened the device on Body")
 			ok(not main.vitals.icon_glow(), "looking at Body stops the glow")
 			var w0: float = main.vitals.water
 			var c0: int = main.vitals.canteen
