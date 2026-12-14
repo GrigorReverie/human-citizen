@@ -6,8 +6,14 @@ class_name Interior
 ## the hold stairs up to the port catwalk, and the stern ramp.
 ## Everything here is in SHIP-LOCAL glb coordinates (x = nose, y = up from the gear-down ground,
 ## z = -Blender y, so +z is the near side). People aboard keep ship-local positions (Vector2 x, z).
-## Rooms, furniture and doors come from blender/brask-rooms/v3 data.py (Blender x, y): see AREAS, BLOCKS, DOORS.
+## Rooms, furniture and doors: cut.json (walk maps, rooms, doors) from the brask-rooms renders; aft hold: AREAS.
 ## Deck peel: on the main deck only the main deck picture shows; on the upper deck the upper picture lies over it.
+## WALK MAPS (Grigor 2026-12-14: "if I can't pass through, then they should be walls. If I can, then I should be able
+## to"): forward of the hold gallery (x > SPLIT_X) every deck is walked on a 10 cm walk map measured from the 3D rooms
+## (walkmask.py + walk_game.py), so every open doorway is a way through and every wall and locker stops you. The main
+## deck there lies under the upper deck, so its points live at x + MAIN_OFF (a second sheet of the same 2D plane):
+## the hold floor crosses into it at SPLIT_X; to_world / ship_local / height_at know the sheet. Crawl hatches and the
+## survey bay doors stay shut (drawn shut, not walkable). Aft of SPLIT_X the hand-made hold areas below still rule.
 
 const CUT := preload("res://shaders/cutaway.gdshader")
 const CUT_FADE := preload("res://shaders/cutaway_fade.gdshader")
@@ -24,6 +30,9 @@ const RAMP_W := 8.4
 const FOOT_X := -28.7           # where the ramp meets the ground (kneeling)
 const CELL := 0.35
 const STEP_H := 0.45            # the most a step may climb (stairs and ramp are made of small steps)
+const SPLIT_X := -13.2          # forward of this: walk maps; aft: the hold areas
+const MAIN_OFF := 99.75         # the forward main deck's sheet (a whole number of path cells, 285 x 0.35)
+const SHEET_X := 50.0           # x beyond this = a point on the forward main deck's sheet
 
 ## walkable areas: name, x0, x1, Blender y0, y1, height at x0, height at x1, kind (r room / c corridor: corridors
 ## join each other anywhere; everything else only through a doorway in DOORS)
@@ -33,48 +42,24 @@ const AREAS := [
 	# hold stairs against the port hull (Grigor 2026-12-14: off the cargo floor): foot x -16.9 on the main deck,
 	# rising forward to the landing grate at x -14.5; the catwalk is open above them (x -18.2 .. -14.5)
 	["stairs", -16.9, -14.5, -5.55, -4.75, F1, F2, "c"],
-	["hold", -22.0, -13.2, -4.4, 6.4, F1, F1, "c"],
+	["hold", -22.0, SPLIT_X, -4.4, 6.4, F1, F1, "c"],
 	["hold", -18.2, -16.9, -5.55, -4.4, F1, F1, "c"],       # the stair foot, under the open stairwell
 	["catwalk", -23.4, -18.2, -6.6, -4.4, F2, F2, "c"],
-	["catwalk", -14.5, -13.2, -6.6, -4.4, F2, F2, "c"],     # the landing grate at the stair top
-	["gallery", -13.2, -12.0, -6.6, 6.6, F2, F2, "c"],
-	["corridor", -12.0, 14.0, -3.5, -2.3, F2, F2, "c"],
-	["trunk", 5.0, 6.4, -6.4, -3.5, F2, F2, "c"],
-	["alcove", 10.4, 14.0, -5.9, -3.5, F2, F2, "c"],
-	["galley", -12.0, -2.0, -2.3, 6.4, F2, F2, "r"],
-	["med", -2.0, 1.2, -2.3, 6.4, F2, F2, "r"],
-	["crew", 1.2, 9.0, -2.3, 6.3, F2, F2, "r"],
-	["cap", 9.0, 14.0, -2.3, 5.9, F2, F2, "r"],
-	["survey", -12.0, 1.2, -8.1, -3.5, F2, F2, "r"],
-	["wash", 1.2, 5.0, -6.6, -3.5, F2, F2, "r"],
-	["arms", 6.4, 10.4, -6.3, -3.5, F2, F2, "r"],
-	["lobby", 14.0, 19.0, -5.6, 5.6, F2, F2, "r"],
-	["deck", 19.0, 26.0, -3.8, 3.8, F2, F2, "r"],
+	["catwalk", -14.5, SPLIT_X, -6.6, -4.4, F2, F2, "c"],   # the landing grate at the stair top
 ]
-## doorways people walk through (Blender x, y): axis "x" = in a wall across the ship at x, "y" = in a wall along
-## the ship at y; width. The crawl and escape hatches of v3 stay shut (not walkable).
-const DOORS := [
-	[-12.0, -2.9, "x", 1.1], [-3.3, -2.3, "y", 1.1], [-0.4, -2.3, "y", 1.1], [1.2, -2.9, "x", 1.1], [2.4, -2.3, "y", 1.1],
-	[7.6, -2.3, "y", 1.1], [9.0, -2.9, "x", 1.1], [10.2, -2.3, "y", 1.1], [14.0, 0.95, "x", 1.0], [14.0, -2.9, "x", 1.1],
-	[19.0, 0.0, "x", 1.1], [-9.0, -3.5, "y", 1.4], [-1.5, -3.5, "y", 1.4], [3.2, -3.5, "y", 0.9], [8.4, -3.5, "y", 0.9],
-]
+## room ids of the walk-map decks -> the area names the rest of the game knows
+const ALIAS := {"corrU": "corridor", "trunkU": "trunk", "fd": "deck", "holdU": "gallery", "corrM": "main corridor",
+	"trunkM": "main trunk"}
 ## furniture people may not walk through: Blender x0, x1, y0, y1 (v3 data.py FURN)
-const BLOCKS := [
-	[-11.6, -8.4, 5.5, 6.4], [-7.3, -4.7, 5.4, 6.4], [-8.3, -5.7, 1.4, 2.4], [-12.0, -11.4, 0.2, 3.2],
-	[-1.5, 0.7, 5.3, 6.3], [0.7, 1.15, 1.6, 3.2], [-1.95, -1.55, 1.7, 3.9],
-	[25.0, 25.8, 0.4, 1.3], [25.0, 25.8, -1.3, -0.4], [21.9, 22.9, -0.55, 0.55], [20.0, 21.6, 2.2, 3.3], [19.2, 19.7, -3.7, -1.6],
-	[1.5, 3.5, 5.3, 6.2], [4.1, 6.1, 5.3, 6.2], [6.7, 8.7, 5.3, 6.1], [4.0, 6.2, -0.7, 0.3], [8.4, 8.9, -2.1, 0.2],
-	[9.6, 11.4, -1.7, -0.8], [11.4, 13.2, -0.1, 1.2], [9.3, 11.4, 4.3, 5.8], [12.5, 13.9, 3.8, 5.8],
-	[15.4, 17.6, -1.1, 1.1], [14.2, 14.7, 2.2, 5.0], [15.6, 17.6, 3.8, 4.4],
-	[-11.6, -9.6, -8.0, -7.0], [-8.6, -4.6, -8.1, -7.3], [-4.0, -1.4, -8.0, -7.1], [-7.2, -5.6, -5.6, -4.4],
-	[1.5, 3.1, -6.4, -5.4], [3.3, 4.9, -6.4, -5.4], [6.7, 9.1, -6.0, -5.3], [9.5, 10.2, -6.0, -4.3], [10.7, 13.8, -5.6, -5.0],
-	[5.3, 6.1, -4.7, -3.9],
-]
+const BLOCKS := []             # furniture: the walk maps carry it now
 const ROOM_NAMES := {"ramp": "on the ramp", "hold": "in the cargo hold", "stairs": "on the hold stairs",
 	"catwalk": "on the hold catwalk", "gallery": "in the forward gallery", "corridor": "in the upper corridor",
 	"trunk": "at the ladder trunk", "alcove": "at the lockers", "galley": "in the galley", "med": "in the med bay",
 	"crew": "in the crew quarters", "cap": "in the captain's quarters", "survey": "in the survey bay",
-	"wash": "in the washroom", "arms": "in the armoury", "lobby": "in the lift lobby", "deck": "on the flight deck"}
+	"wash": "in the washroom", "arms": "in the armoury", "lobby": "in the lift lobby", "deck": "on the flight deck",
+	"main corridor": "in the main corridor", "main trunk": "at the ladder trunk", "power": "in the power room",
+	"shop": "in the workshop", "grow": "in the grow room", "life": "in life support", "store": "in the stores",
+	"prep": "in the prep room", "av": "in the avionics bay"}
 ## named spots: Blender x, y
 const SPOTS := {
 	"chair": Vector2(22.4, 0.0), "chair_side": Vector2(21.3, -1.0),
@@ -91,7 +76,10 @@ var main: Node3D
 var ship: Brask
 var areas := []                  # {name, rect: Rect2 (x, z), h0, h1, kind}
 var blocks: Array[Rect2] = []
-var doors := []                  # {axis, at (x or z), lo, hi} in ship-local x, z
+var doors := []                  # {axis, at (x or z), lo, hi} in ship-local x, z (aft areas only: none now)
+var walk := {}                   # "up" / "main" -> {d: PackedByteArray, x0, y0, cell, nx, ny} (Blender x, y grid)
+var rooms := []                  # walk-map rooms: {name, sheet ("up" / "main"), rect (game x, z), h0, h1, kind}
+var doorways := []                # every doorway from cut.json: {id, deck, c (game x, z), real (ship x, z), axis, ow, lock}
 var astar: AStar2D
 var gw := 0
 var gh := 0
@@ -116,12 +104,7 @@ func _ready() -> void:
 		areas.append({"name": a[0], "rect": Rect2(a[1], -a[4], a[2] - a[1], a[4] - a[3]), "h0": a[5], "h1": a[6], "kind": a[7]})
 	for b in BLOCKS:
 		blocks.append(Rect2(b[0], -b[3], b[1] - b[0], b[3] - b[2]))
-	for d in DOORS:
-		var half: float = d[3] * 0.5 - 0.12
-		if d[2] == "x":
-			doors.append({"axis": "x", "at": d[0], "lo": -d[1] - half, "hi": -d[1] + half})
-		else:
-			doors.append({"axis": "z", "at": -d[1], "lo": d[0] - half, "hi": d[0] + half})
+	_load_walk()
 	_build_grid()
 	_build_cut()
 	_build_ramp()
@@ -134,15 +117,82 @@ static func spot(key: String) -> Vector2:
 	return Vector2(s.x, -s.y)
 
 
-# ------------------------------------------------------------------ walk areas
+# ------------------------------------------------------------------ walk maps (cut.json: walk, rooms, doors)
+func _load_walk() -> void:
+	_info = JSON.parse_string(FileAccess.get_file_as_string(DIR + "cut.json"))
+	var wj: Dictionary = _info.get("walk", {})
+	for dk in wj:
+		var g: Dictionary = wj[dk]
+		var img: Image = (load(DIR + g["file"]) as Texture2D).get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_L8)
+		walk[dk] = {"d": img.get_data(), "x0": float(g["x0"]), "y0": float(g["y0"]), "cell": float(g["cell"]),
+			"nx": int(g["nx"]), "ny": int(g["ny"])}
+	for r in _info.get("rooms", []):
+		var q: Array = r["r"]
+		if r["id"] in ["hold", "gal", "fuelP", "fuelS", "nose"]:
+			if r["id"] != "hold":
+				continue          # crawl spaces behind shut hatches
+		var x0: float = maxf(float(q[0]), SPLIT_X)
+		var rect := Rect2(x0, -float(q[3]), float(q[1]) - x0, float(q[3]) - float(q[2]))
+		if rect.size.x <= 0.0:
+			continue
+		var sheet: String = r["deck"]
+		if sheet == "main":
+			rect.position.x += MAIN_OFF
+		var h: float = F1 if sheet == "main" else F2
+		rooms.append({"name": ALIAS.get(r["id"], r["id"]), "sheet": sheet, "rect": rect, "h0": h, "h1": h, "kind": "r"})
+	for d in _info.get("doors", []):
+		var real := Vector2(float(d["c"][0]), -float(d["c"][1]))
+		var c := real
+		if d["deck"] == "main" and real.x >= SPLIT_X:
+			c.x += MAIN_OFF
+		doorways.append({"id": d["id"], "deck": d["deck"], "c": c, "real": real, "axis": d.get("axis", "y"),
+			"ow": float(d.get("ow", 0.9)), "lock": bool(d.get("lock", false))})
+
+
+## which sheet a point is on: "aft" (hand-made hold areas), "up" (upper deck walk map) or "main" (main deck walk map)
+static func sheet_of(p: Vector2) -> String:
+	if p.x > SHEET_X:
+		return "main"
+	return "up" if p.x >= SPLIT_X else "aft"
+
+
+## the ship-local x, z of a deck point (the main deck sheet shifted back under the upper deck)
+static func real(p: Vector2) -> Vector2:
+	return p - Vector2(MAIN_OFF, 0.0) if p.x > SHEET_X else p
+
+
+## walk map value at a deck point: 255 stand, 128 floor too near a wall, 0 nothing
+func walk_v(p: Vector2) -> int:
+	var sh := sheet_of(p)
+	if sh == "aft" or not walk.has(sh):
+		return 0
+	var g: Dictionary = walk[sh]
+	var r := real(p)
+	var i := int(floor((r.x - g["x0"]) / g["cell"]))
+	var j := int(floor((-r.y - g["y0"]) / g["cell"]))
+	if i < 0 or j < 0 or i >= g["nx"] or j >= g["ny"]:
+		return 0
+	return g["d"][j * g["nx"] + i]
+
+
 func area_at(p: Vector2) -> Dictionary:
-	for a in areas:
+	if sheet_of(p) == "aft":
+		for a in areas:
+			if a["rect"].has_point(p):
+				return a
+		return {}
+	for a in rooms:
 		if a["rect"].has_point(p):
 			return a
 	return {}
 
 
 func walkable(p: Vector2) -> bool:
+	if sheet_of(p) != "aft":
+		return walk_v(p) == 255
 	var a := area_at(p)
 	if a.is_empty():
 		return false
@@ -155,6 +205,11 @@ func walkable(p: Vector2) -> bool:
 
 
 func height_at(p: Vector2) -> float:
+	match sheet_of(p):
+		"main":
+			return F1
+		"up":
+			return F2
 	var a := area_at(p)
 	if a.is_empty():
 		return F1
@@ -172,67 +227,61 @@ func deck_of(p: Vector2) -> String:
 	return "up" if height_at(p) > (F1 + F2) * 0.5 else "main"
 
 
-## can someone step from a to b (short step)? same area, two corridors, or through a doorway; never up a wall
+## where a step from a towards b really lands: the hold floor and the forward main deck are one floor on two sheets
+func cross(a: Vector2, b: Vector2) -> Vector2:
+	var sa := sheet_of(a)
+	if sa == "aft" and b.x >= SPLIT_X and height_at(a) < (F1 + F2) * 0.5:
+		return b + Vector2(MAIN_OFF, 0.0)
+	if sa == "main" and b.x - MAIN_OFF < SPLIT_X:
+		return b - Vector2(MAIN_OFF, 0.0)
+	return b
+
+
+## can someone step from a to b (short step)? b must be standable and no higher or lower than a step; the walk
+## maps already hold every wall, so only doorways lead between rooms
 func can_step(a: Vector2, b: Vector2) -> bool:
+	b = cross(a, b)
 	if not walkable(b):
 		return false
 	if absf(height_at(a) - height_at(b)) > STEP_H:
 		return false
-	var ra := area_at(a)
-	var rb := area_at(b)
-	if ra.is_empty() or ra == rb:
-		return true
-	if ra["kind"] == "c" and rb["kind"] == "c":
-		return true
-	return _through_door(a, b)
-
-
-func _through_door(a: Vector2, b: Vector2) -> bool:
-	for d in doors:
-		if d["axis"] == "x":
-			if (a.x - d["at"]) * (b.x - d["at"]) <= 0.0:
-				var t: float = 0.5 if is_equal_approx(a.x, b.x) else (float(d["at"]) - a.x) / (b.x - a.x)
-				var z := lerpf(a.y, b.y, t)
-				if z >= d["lo"] and z <= d["hi"]:
-					return true
-		else:
-			if (a.y - d["at"]) * (b.y - d["at"]) <= 0.0:
-				var t2: float = 0.5 if is_equal_approx(a.y, b.y) else (float(d["at"]) - a.y) / (b.y - a.y)
-				var x := lerpf(a.x, b.x, t2)
-				if x >= d["lo"] and x <= d["hi"]:
-					return true
-	return false
+	return true
 
 
 func to_world(p: Vector2) -> Vector3:
-	return ship.global_transform * Vector3(p.x, height_at(p), p.y)
+	var r := real(p)
+	return ship.global_transform * Vector3(r.x, height_at(p), r.y)
 
 
 func ship_local(w: Vector3) -> Vector2:
 	var l := ship.global_transform.affine_inverse() * w
+	if l.y < (F1 + F2) * 0.5 and l.x >= SPLIT_X and l.y > F1 - 1.0:
+		return Vector2(l.x + MAIN_OFF, l.z)
 	return Vector2(l.x, l.z)
 
 
 ## one step of walking with sliding along walls; returns the new position
 func slide(p: Vector2, d: Vector2) -> Vector2:
-	if can_step(p, p + d):
-		return p + d
-	if can_step(p, p + Vector2(d.x, 0)):
-		return p + Vector2(d.x, 0)
-	if can_step(p, p + Vector2(0, d.y)):
-		return p + Vector2(0, d.y)
+	for dd in [d, Vector2(d.x, 0), Vector2(0, d.y)]:
+		if dd != Vector2.ZERO and can_step(p, p + dd):
+			return cross(p, p + dd)
 	return p
 
 
 func _build_grid() -> void:
 	# one point per free cell; neighbours are joined only when the step between them is walkable all
-	# the way and stays on one level (so nobody hops sideways onto the stairs or the ramp)
+	# the way and stays on one level (so nobody hops sideways onto the stairs or the ramp). The forward main deck's
+	# sheet is the same grid MAIN_OFF further on (285 cells), joined to the hold floor across SPLIT_X.
 	astar = AStar2D.new()
-	gw = int(ceil((26.4 - grid_origin.x) / CELL))
-	gh = int(ceil(14.0 / CELL))
+	grid_origin = Vector2(-29.4, -9.0)
+	gw = int(ceil((28.4 + MAIN_OFF - grid_origin.x) / CELL))
+	gh = int(ceil(18.0 / CELL))
+	var shift := int(round(MAIN_OFF / CELL))
 	for y in gh:
 		for x in gw:
 			var p := grid_origin + (Vector2(x, y) + Vector2(0.5, 0.5)) * CELL
+			if p.x > 28.4 and p.x < SPLIT_X + MAIN_OFF:
+				continue
 			if walkable(p):
 				astar.add_point(y * gw + x, p)
 	for y in gh:
@@ -248,14 +297,22 @@ func _build_grid() -> void:
 				var nid := ny * gw + nx
 				if astar.has_point(nid) and _step_ok(astar.get_point_position(id), astar.get_point_position(nid)):
 					astar.connect_points(id, nid)
+			# across SPLIT_X on the main deck: the hold cell joins the next cell on the main deck's sheet
+			var p0 := astar.get_point_position(id)
+			if sheet_of(p0) == "aft" and p0.x + CELL >= SPLIT_X and height_at(p0) < (F1 + F2) * 0.5:
+				var mid := y * gw + x + 1 + shift
+				if astar.has_point(mid):
+					astar.connect_points(id, mid)
 
 
 func _step_ok(a: Vector2, b: Vector2) -> bool:
+	if sheet_of(a) != sheet_of(b) and (sheet_of(a) == "main" or sheet_of(b) == "main"):
+		return false
 	var prev := a
 	for i in range(1, 7):
 		var q := a.lerp(b, i / 6.0)
-		if not can_step(prev, q):
-			return false
+		if not can_step(prev, q) or cross(prev, q) != q:
+			return false            # (the hold floor's crossing onto the main deck sheet is joined in _build_grid)
 		prev = q
 	# a diagonal may not cut a corner
 	if a.x != b.x and a.y != b.y:
@@ -281,7 +338,7 @@ func path(a: Vector2, b: Vector2) -> PackedVector2Array:
 		else:
 			var d0 := (pts[i] - pts[i - 1]).normalized()
 			var d1 := (pts[i + 1] - pts[i]).normalized()
-			if d0.dot(d1) < 0.999:
+			if d0.dot(d1) < 0.999 or pts[i].distance_to(pts[i - 1]) > 5.0 or pts[i].distance_to(pts[i + 1]) > 5.0:
 				out.append(pts[i])
 	if walkable(b) and _step_ok(out[out.size() - 1], b) and out[out.size() - 1].distance_to(b) < CELL * 1.5:
 		out.append(b)
@@ -376,6 +433,9 @@ func _build_cut() -> void:
 		var c: Vector2 = centres.get(d["id"], Vector2.ZERO)
 		if d.has("c"):
 			c = Vector2(float(d["c"][0]), -float(d["c"][1]))
+		var gc := c                         # where people stand by it, on their sheet
+		if d["deck"] == "main" and c.x >= SPLIT_X:
+			gc.x += MAIN_OFF
 		var st2 := SurfaceTool.new()
 		st2.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_quad(st2, Vector3(c.x - 6, fy, c.y - 6), Vector3(c.x + 6, fy, c.y - 6), Vector3(c.x + 6, fy, c.y + 6), Vector3(c.x - 6, fy, c.y + 6))
@@ -388,8 +448,8 @@ func _build_cut() -> void:
 		add_child(mi2)
 		var so: Array = d.get("so", range(int(d["n"])))
 		var sc: Array = d.get("sc", range(int(d["n"]) - 1, -1, -1))
-		door_fx.append({"mesh": mi2, "mat": m, "centre": c, "deck": d["deck"], "n": int(d["n"]), "so": so, "sc": sc,
-			"state": "shut", "t": 0.0, "clear": 0.0})
+		door_fx.append({"mesh": mi2, "mat": m, "centre": gc, "deck": d["deck"], "n": int(d["n"]), "so": so, "sc": sc,
+			"state": "shut", "t": 0.0, "clear": 0.0, "lock": bool(d.get("lock", false)), "id": d.get("id", "")})
 
 
 ## the deck's height map (deck_height.py): how far each painted pixel stands in front of the floor, into the depth
@@ -420,10 +480,11 @@ func _build_lines() -> void:
 	var by_area := {}
 	for k in by_deck:
 		by_deck[k].begin(Mesh.PRIMITIVE_TRIANGLES)
-	for a in areas:
+	for a in areas + rooms:
 		if a["name"] in ["ramp", "stairs"]:
 			continue
 		var r: Rect2 = a["rect"]
+		var sx: float = MAIN_OFF if a.get("sheet", "") == "main" else 0.0      # drawn where it really is
 		var y: float = a["h0"] + 0.015
 		var dk := "up" if a["h0"] > (F1 + F2) * 0.5 else "main"
 		if not by_area.has(a["name"]):
@@ -448,40 +509,42 @@ func _build_lines() -> void:
 				if wall and run_start < 0:
 					run_start = i
 				elif not wall and run_start >= 0:
-					var qa := p0.lerp(p1, float(run_start) / n) + nin * LINE_IN
-					var qb := p0.lerp(p1, t) + nin * LINE_IN
+					var qa := p0.lerp(p1, float(run_start) / n) + nin * LINE_IN - Vector2(sx, 0)
+					var qb := p0.lerp(p1, t) + nin * LINE_IN - Vector2(sx, 0)
 					for st in [by_deck[dk], by_area[a["name"]]]:
 						_strip(st, qa, qb, y, LINE_W, LINE_COL)
 					run_start = -1
-	# doorway bars, on the wall line, across the opening
-	for d in DOORS:
-		var c := Vector2(d[0], -d[1])
-		var half: float = d[3] * 0.5 - 0.08
-		var along := Vector2(0, 1) if d[2] == "x" else Vector2(1, 0)
-		var y := height_at(c + along.orthogonal() * 0.3) + 0.016
-		var dk := "up" if y > (F1 + F2) * 0.5 else "main"
-		_strip(by_deck[dk], c - along * half, c + along * half, y, SILL_W, SILL_COL)
+	# doorway bars, on the wall line, across the opening (shut hatches get none)
+	for d in doorways:
+		if d["lock"]:
+			continue
+		var c: Vector2 = d["c"]
+		var rc: Vector2 = d["real"]
+		var half: float = d["ow"] * 0.5
+		var along := Vector2(0, 1) if d["axis"] == "x" else Vector2(1, 0)
+		var y: float = (F1 if d["deck"] == "main" else F2) + 0.016
+		_strip(by_deck[d["deck"]], rc - along * half, rc + along * half, y, SILL_W, SILL_COL)
 		for side in [-1.0, 1.0]:
-			var a2 := area_at(c + along.orthogonal() * 0.3 * side)
+			var a2 := area_at(c + along.orthogonal() * 0.4 * side)
 			if a2 and by_area.has(a2["name"]):
-				_strip(by_area[a2["name"]], c - along * half, c + along * half, y, SILL_W, SILL_COL)
+				_strip(by_area[a2["name"]], rc - along * half, rc + along * half, y, SILL_W, SILL_COL)
 	for k in by_deck:
 		lines[k] = _line_mesh(by_deck[k], LINE, 3 if k == "main" else 4)
 	for k in by_area:
 		lines_through[k] = _line_mesh(by_area[k], LINE_THROUGH, 5)
 
 
-## is the edge of area a at point q a wall? (the step across it, 0.15 m, is not allowed)
+## is the edge of area a at point q a wall? (on a walk map: no floor just across it; aft: the hold areas' rule)
 func _is_wall(a: Dictionary, q: Vector2, nin: Vector2) -> bool:
 	var outside := q - nin * 0.15
+	if a.has("sheet"):
+		return walk_v(outside) == 0 or walk_v(q + nin * 0.15) == 0
 	var rb := area_at(outside)
 	if rb.is_empty() or rb["name"] == "stairs":
 		return true
 	if absf(a["h0"] - height_at(outside)) > STEP_H:
 		return true
-	if a == rb or (a["kind"] == "c" and rb["kind"] == "c"):
-		return false
-	return not _through_door(q + nin * 0.15, outside)
+	return not (a == rb or (a["kind"] == "c" and rb["kind"] == "c"))
 
 
 func _strip(st: SurfaceTool, a: Vector2, b: Vector2, y: float, w: float, col: Color) -> void:
@@ -529,7 +592,7 @@ func _doors_step(delta: float, show: bool) -> void:
 				near.append(p.lp)
 	for d in door_fx:
 		var want := false
-		for q in near:
+		for q in near if not d["lock"] else []:
 			if q.distance_to(d["centre"]) < DOOR_NEAR:
 				want = true
 				break

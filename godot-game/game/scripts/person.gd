@@ -157,5 +157,8 @@ func _sync() -> void:
 	var vis := true
 	if mode == "ship" and fl:
 		vis = fl.inside >= 0.999 or (lp.x < -22.0 and fl.ramp > 0.5)
+		# the upper deck is peeled away while the captain is below: nobody stands on it in the picture
+		if vis and main.interior.deck_shown == "main" and main.interior.deck_of(lp) == "up":
+			vis = false
 	visible = vis
 	ring.visible = selected

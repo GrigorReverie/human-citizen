@@ -1455,7 +1455,8 @@ func ground_point(vp: Vector2) -> Dictionary:
 	var dir := cam.project_ray_normal(vp)
 	var inter: Interior = main.interior
 	if main.flight.inside >= 0.999:
-		for f in [Interior.F2, Interior.F1]:
+		# the deck he is looking at first (on the main deck the upper deck is peeled away)
+		for f in ([Interior.F1, Interior.F2] if inter.deck_shown == "main" else [Interior.F2, Interior.F1]):
 			var y: float = main.ship.global_position.y + f
 			var hit: Vector3 = o + dir * ((y - o.y) / dir.y)
 			var l := inter.ship_local(hit)
