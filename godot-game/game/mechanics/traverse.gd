@@ -349,8 +349,13 @@ func _cave_move_act(dt: float) -> void:
 			var c1 := CaveMoves.curve(mv, 1.0).x
 			if not a["back"]:
 				# from where he stands to the climb spot along the posed curve
+				# along the ladder normal on the posed curve; any sideways offset slides out over the step-in
 				var k := CaveMoves.curve(mv, u).x / c1
-				p = p0.lerp(Vector2(cs.x, cs.y), k)
+				var nn := -fwd
+				var rel := p0 - Vector2(cs.x, cs.y)
+				var along := rel.dot(nn)
+				var lat := rel - nn * along
+				p = Vector2(cs.x, cs.y) + nn * along * (1.0 - k) + lat * (1.0 - smoothstep(0.0, 0.45, u))
 				z = lerpf(z0, cs.z, k)
 			else:
 				# off at the bottom: back out from the climb spot (frames backwards)
