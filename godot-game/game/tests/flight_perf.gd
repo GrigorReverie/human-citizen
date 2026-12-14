@@ -8,6 +8,7 @@ var main
 var f := 0
 var case_ := "flight"
 var off := []
+var opts_zoom := 0.0
 var warm := 40
 var n := 90
 var t_last := 0
@@ -26,6 +27,7 @@ func _initialize():
 		if kv.size() == 2:
 			opts[kv[0]] = kv[1]
 	case_ = opts.get("case", case_)
+	opts_zoom = float(opts.get("zoom", "0"))
 	off = Array(opts.get("off", "").split(",", false))
 	main = load("res://halden.tscn").instantiate()
 	root.add_child(main)
@@ -71,6 +73,15 @@ func _setup():
 	if "fol" in off and main.foliage:
 		main.foliage.visible = false
 		main.foliage.process_mode = Node.PROCESS_MODE_DISABLED
+	if opts_zoom > 0.0:
+		main.rig._goal = opts_zoom
+		main.rig.snap()
+	if "ship" in off:
+		main.ship.visible = false
+	if "ui" in off:
+		main.hud.visible = false
+		if main.has_node("TouchControls"):
+			main.get_node("TouchControls").visible = false
 	if "weather" in off and main.weather:
 		main.weather.process_mode = Node.PROCESS_MODE_DISABLED
 	if case_ == "stand":

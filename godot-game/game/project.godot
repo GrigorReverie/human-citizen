@@ -65,6 +65,26 @@ fx_style={
 "value": 2.0
 }
 
+hfm_top={
+"type": "sampler2D",
+"value": ""
+}
+hfm_bot={
+"type": "sampler2D",
+"value": ""
+}
+hfm_frame={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
+hfm_z={
+"type": "vec4",
+"value": Vector4(0, -24, 40, 0)
+}
+hfm_ext={
+"type": "vec4",
+"value": Vector4(84, 0, 0, 0)
+}
 hf_top={
 "type": "sampler2D",
 "value": ""

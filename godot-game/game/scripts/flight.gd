@@ -600,17 +600,25 @@ func _apply(dt: float, power: float, thrust: Dictionary) -> void:
 	if "settled" in ship:
 		ship.set("settled", phase == "parked" and (kneel >= 0.999 or (not kneel_enabled and kneel <= 0.001)) and ship.tilt <= 0.001)
 	interior.update(ramp, kneel, inside, dark, g)
-	# the height buffer follows the ship; in the air it grows to hold the ship and its shadow
+	# shadows (tier 3, 2026-12-14): while she moves (flying, gear, ramp, kneel) she has her own small height buffer
+	# and the world buffer stays still; parked and settled she goes back into the world buffer
 	var hf: HeightField = main.hf
-	if phase == "air" and alt > 1.0:
-		var sun: Vector3 = main.sun_vector()
-		var reach := (alt + 8.0) / maxf(sun.y, 0.26)
-		var off := Vector2(sun.x, sun.z).normalized() * reach * sqrt(maxf(0.0, 1.0 - sun.y * sun.y))
-		var ext := maxf(112.0, ceilf((off.length() + 96.0) / 16.0) * 16.0)
-		hf.frame(pos - off * 0.5, minf(ext, 720.0), alt + 22.0, maxf(80.0, reach + 30.0))
-	else:
-		hf.frame(pos, 112.0, 39.0, 80.0)
-	_hf_tick += 1
-	if phase != "parked" or kneel < 0.999 or ramp < 0.999 or ship.moving:
+	var moving_now: bool = phase != "parked" or kneel < 0.999 or ramp < 0.999 or ship.moving
+	if moving_now and hf.take_mover(ship, 84.0):
+		hf.frame(Vector2(snappedf(pos.x, 16.0), snappedf(pos.y, 16.0)), 112.0, 39.0, 80.0)
+	elif moving_now:
+		# another ship holds the mover buffer: the old way, the world buffer grows round her and redraws
+		if phase == "air" and alt > 1.0:
+			var sun: Vector3 = main.sun_vector()
+			var reach := (alt + 8.0) / maxf(sun.y, 0.26)
+			var off := Vector2(sun.x, sun.z).normalized() * reach * sqrt(maxf(0.0, 1.0 - sun.y * sun.y))
+			var ext := maxf(112.0, ceilf((off.length() + 96.0) / 16.0) * 16.0)
+			hf.frame(pos - off * 0.5, minf(ext, 720.0), alt + 22.0, maxf(80.0, reach + 30.0))
+		else:
+			hf.frame(pos, 112.0, 39.0, 80.0)
+		_hf_tick += 1
 		if not main.phone or _hf_tick % 2 == 0:
 			hf.mark_dirty()
+	else:
+		hf.release_mover(ship)
+		hf.frame(pos, 112.0, 39.0, 80.0)

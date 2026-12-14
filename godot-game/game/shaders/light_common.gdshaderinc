@@ -32,6 +32,12 @@ global uniform sampler2D hf_mask;
 global uniform vec4 hf_mask_on;       // x 1 = mask valid, y receiver tolerance (m)
 global uniform sampler2D hf_ground;   // the place's ground height (m), raw float
 global uniform vec4 hf_ground_rect;   // x0, z0, size (m), 1 = present (else ground is y 0)
+// Shadow tier 3 (2026-12-14): a moving ship has her own small height buffer, in her own frame (see height_field.gd).
+global uniform sampler2D hfm_top;
+global uniform sampler2D hfm_bot;
+global uniform vec4 hfm_frame;        // centre x, z (world), cos yaw, sin yaw
+global uniform vec4 hfm_z;            // base y, z0 rel, z1 rel, on
+global uniform vec4 hfm_ext;          // size (m), band lo rel, band hi rel
 
 
 float hf_dec(vec2 rg) {
@@ -170,6 +176,85 @@ float hf_march(vec3 wp, vec3 n, vec2 frag) {
 	return occ;
 }
 
+float hfm_dec(vec2 rg) {
+	return hfm_z.x + hfm_z.y + (rg.r * 255.0 * 256.0 + rg.g * 255.0) / 65535.0 * (hfm_z.z - hfm_z.y);
+}
+
+// the mover's own buffer: same answers as hf_block (0 empty, 0.5 passed over / under, 1 blocked)
+float hfm_block(vec3 q, float y0, float y1, float bias) {
+	vec2 d = q.xz - hfm_frame.xy;
+	vec2 l = vec2(d.x * hfm_frame.z - d.y * hfm_frame.w, d.x * hfm_frame.w + d.y * hfm_frame.z);
+	vec2 uv = l / hfm_ext.x + 0.5;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
+		return 0.0;
+	}
+	ivec2 ts = textureSize(hfm_top, 0);
+	vec2 tr = texelFetch(hfm_top, clamp(ivec2(uv * vec2(ts)), ivec2(0), ts - 1), 0).rg;
+	if (tr.r + tr.g <= 0.0) {
+		return 0.0;
+	}
+	float top = hfm_dec(tr) - bias;
+	if (y0 > top) {
+		return 0.5;
+	}
+	vec2 bt = texelFetch(hfm_bot, clamp(ivec2(vec2(uv.x, 1.0 - uv.y) * vec2(ts)), ivec2(0), ts - 1), 0).rg;
+	float bot = (bt.r + bt.g > 0.0) ? hfm_dec(bt) : -1e6;
+	return y1 > bot - 0.05 ? 1.0 : 0.5;
+}
+
+// one ray through the mover's buffer, only across the height band she fills (cheap reject when it can't meet her)
+float hfm_ray(vec3 p, vec3 L, out vec2 span) {
+	span = vec2(1e9, -1e9);
+	float ly = max(L.y, 0.05);
+	float t0 = max((hfm_z.x + hfm_ext.y - p.y) / ly, 0.0);
+	float t1 = (hfm_z.x + hfm_ext.z - p.y) / ly;
+	if (t1 <= 0.0) {
+		return 0.0;
+	}
+	// does the ray's ground track pass within her radius between t0 and t1?
+	vec2 a = p.xz + L.xz * t0 - hfm_frame.xy;
+	vec2 b = p.xz + L.xz * t1 - hfm_frame.xy;
+	vec2 ab = b - a;
+	float k = clamp(-dot(a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+	if (length(a + ab * k) > hfm_ext.x * 0.72) {
+		return 0.0;
+	}
+	float n = 28.0;
+	for (int i = 0; i < 28; i++) {
+		float e0 = mix(t0, t1, float(i) / n);
+		float e1 = mix(t0, t1, float(i + 1) / n);
+		vec3 q = p + L * (0.5 * (e0 + e1));
+		float r = hfm_block(q, p.y + L.y * e0, p.y + L.y * e1, 0.12 + 0.02 * e0);
+		if (r > 0.25) {
+			span = vec2(min(span.x, e0), max(span.y, e1));
+		}
+		if (r > 0.5) {
+			return 1.0;
+		}
+	}
+	return 0.0;
+}
+
+// the moving ship's shadow on this point (0 = none, 1 = full), soft rim like the world march
+float hfm_shadow(vec3 wp, vec3 n) {
+	if (hfm_z.w < 0.5) {
+		return 0.0;
+	}
+	vec3 L = sun_dir;
+	vec3 p = wp + n * 0.12 + L * 0.4;
+	vec2 span;
+	vec2 sp2;
+	float occ = hfm_ray(p, L, span);
+	if (span.y > 0.0) {
+		vec3 side = normalize(cross(L, vec3(0.0, 1.0, 0.0)));
+		vec3 up = cross(side, L);
+		float s1 = hfm_ray(p, normalize(L + (side + up) * 0.0045), sp2);
+		float s2 = hfm_ray(p, normalize(L - (side + up) * 0.0045), sp2);
+		occ = smoothstep(0.0, 1.0, occ * 0.5 + (s1 + s2) * 0.25);
+	}
+	return occ;
+}
+
 // 1 = in sun, 0 = in shadow
 float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 	float occ = 0.0;
@@ -185,6 +270,7 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 		if (!done) {
 			occ = hf_march(wp, n, frag);
 		}
+		occ = max(occ, hfm_shadow(wp, n));
 	}
 	occ = max(occ, cap_shadow(wp, cap0));
 	occ = max(occ, cap_shadow(wp, cap1));

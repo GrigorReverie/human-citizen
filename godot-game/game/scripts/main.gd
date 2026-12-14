@@ -636,7 +636,7 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("cap0", c0)
 	for i in 7:
 		RenderingServer.global_shader_parameter_set("cap%d" % (i + 1), caps[i] if i < caps.size() else Vector4.ZERO)
-	if ship.moving or hover_state != "parked":
+	if (ship.moving or hover_state != "parked") and hf.mover != ship:
 		hf.mark_dirty()
 	_spark_step(delta)
 	for sm in _smokes:
@@ -919,6 +919,7 @@ func _rebuild_fx() -> void:
 			leak.set_meta("fx", true)
 	_add_sparks()
 	hf.mark_dirty()
+	hf.mover_dirty()
 
 
 ## Sparks (round 15b, Grigor: "very minimal, tiny lines that spark out a little once in a while", from exactly where

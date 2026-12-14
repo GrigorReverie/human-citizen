@@ -159,6 +159,11 @@ func take_off() -> void:
 		core.roll = 0.0
 
 
+## shadow tier 3: her shape for the mover buffer (pods, gear)
+func shadow_sig() -> PackedFloat32Array:
+	return PackedFloat32Array([tilt, gear])
+
+
 func land() -> void:
 	if phase == "air":
 		phase = "landing"
@@ -235,6 +240,12 @@ func _process(delta: float) -> void:
 			core.roll = 0.0
 	gear = move_toward(gear, 1.0 if alt < GEAR_ALT else 0.0, dt * 0.5)
 	_apply(g)
+	# shadows (tier 3): flying, she has her own small height buffer; parked, she is baked with the world
+	if main.hf:
+		if phase != "parked" or tilt < 0.999 or gear < 0.999:
+			main.hf.take_mover(self, 24.0)
+		else:
+			main.hf.release_mover(self)
 	# ground wash under the pods
 	if main.fx and alt < 14.0 and power > 0.1:
 		for p in pods:
