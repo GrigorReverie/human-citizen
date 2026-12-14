@@ -1,5 +1,5 @@
 extends SceneTree
-## Pip's headless check of mobiGlas round 1:
+## Pip's check of mobiGlas round 3 (half sheet, 5 apps) + Tactics (stop time, GO):
 ##   xvfb-run godot --rendering-driver opengl3 --resolution 1704x786 --path . -s res://tests/mobiglas_test.gd -- dpr=2
 ##   (needs a real window: headless runs a 64 x 64 screen)
 ## swipe recogniser, tap outside closes, Tactical slows time and gives it back, the situation app, orders from the
@@ -8,6 +8,8 @@ var main
 var f := 0
 var fails := 0
 var step := 0
+var cap_t := Vector2.ZERO
+var rook_t := Vector2.ZERO
 
 
 func _initialize():
@@ -32,96 +34,68 @@ func _touch(p: Vector2, down: bool) -> void:
 func _process(_d) -> bool:
 	f += 1
 	var mg: MobiGlas = main.mobiglas
+	var t: Tactics = main.tactics
 	var vs: Vector2 = root.get_visible_rect().size
 	match f:
 		10:
 			ok(not mg.is_open, "device starts closed")
 			ok(mg.test_swipe(Vector2(vs.x * 0.5, vs.y - 10), Vector2(vs.x * 0.5 + 8, vs.y - 90)), "swipe up from the bottom edge opens")
 			ok(not mg.test_swipe(Vector2(vs.x * 0.5, vs.y * 0.5), Vector2(vs.x * 0.5, vs.y * 0.5 - 120)), "a drag mid-screen does not")
-			ok(not mg.test_swipe(Vector2(vs.x * 0.5, vs.y - 10), Vector2(vs.x * 0.5 + 90, vs.y - 60)), "a sideways drag does not")
-			ok(mg.situation_app() == "home", "opens on Home when nothing is going on")
-			ok(main.hud._char.visible and not main.hud._char.glow, "character icon is always there on foot (quiet when nothing is wrong)")
+			ok(mg.situation_app() == "you", "opens on YOU when nothing is going on")
 			main.vitals.water = 0.2
-		14:
-			ok(mg.situation_app() == "body", "opens on Body while the character icon glows (thirsty)")
-			ok(main.hud._char.visible and main.hud._char.glow, "character icon glows when thirsty")
 			var ic: Vector2 = main.hud._char.get_global_rect().get_center()
 			_touch(ic, true)
 			_touch(ic, false)
 		20:
-			ok(mg.is_open and mg.current == "body", "tapping the character icon opened the device on Body")
-			ok(not main.vitals.icon_glow(), "looking at Body stops the glow")
+			ok(mg.is_open and mg.current == "you", "tapping the character icon opens YOU (%s)" % mg.current)
+			ok(main.blocks_walk(), "walking is blocked while the sheet is up")
 			var w0: float = main.vitals.water
-			var c0: int = main.vitals.canteen
 			main.vitals.drink()
-			ok(main.vitals.water > w0 + 0.3 and main.vitals.canteen == c0 - 1, "a drink from the canteen")
-			ok(main.blocks_walk(), "walking is blocked while the device is up")
-			mg.show_app("tac")
-		24:
-			ok(is_equal_approx(Engine.time_scale, MobiGlas.SLOW), "Tactical slows time to x0.2")
-			mg.show_app("map")
-		26:
-			ok(is_equal_approx(Engine.time_scale, 1.0), "leaving Tactical gives time back")
-			mg.show_app("tac")
+			ok(main.vitals.water > w0 + 0.3, "a drink from the canteen")
+			var fr: Rect2 = mg.frame_rect
+			ok(fr.size.y < vs.y * 0.6 and fr.end.y >= vs.y - 2, "a half sheet from the bottom (%d of %d px)" % [fr.size.y, vs.y])
+			for a in ["comms", "map", "jobs", "ship", "you"]:
+				mg.show_app(a)
+				ok(mg.current == a, "tab " + a)
+			mg.show_app("body")
+			ok(mg.current == "you", "old names land on the new tabs (body -> you)")
 		40:
-			# tap outside the frame (top left corner of the screen in the dim)
-			var p := Vector2(2, 2)
-			if mg.frame_rect.has_point(p):
-				p = Vector2(vs.x - 2, 2)
+			var p := Vector2(vs.x * 0.5, 4)
 			_touch(p, true)
 			_touch(p, false)
 		46:
-			ok(not mg.is_open, "a tap outside closes the device")
-			ok(is_equal_approx(Engine.time_scale, 1.0), "closing gives time back")
-			# squad: Rook with me, then far away and out of sight
+			ok(not mg.is_open, "a tap above the sheet closes it")
 			var rook: Person = main.people.by_id["rook"]
 			main.people.join_squad(rook)
-			ok(main.hud._tac_btn.visible or true, "squad joined")
+			var cc: Vector3 = main.captain.global_position
+			rook.place("world", Vector2(cc.x - 2, cc.z + 1))
 		52:
-			ok(main.hud._tac_btn.visible, "Tactical button shows while there is a squad")
-			var rook: Person = main.people.by_id["rook"]
-			rook.place("world", Vector2(-90, 10))
-			rook.order = "hold"
-			rook.path.clear()
-		60:
-			var rook: Person = main.people.by_id["rook"]
-			var fx: Dictionary = main.intel.fixes.get("rook", {})
-			ok(not fx.is_empty() and not fx["live"], "Rook out of sight: a dashed face at the last radio fix")
-			main.people.say(rook, "In position.")
-			ok(main.hud.speech.pill.visible, "a squad member far away talks by radio (the pill)")
-			ok(mg.situation_app() == "comms", "the radio just called: the device opens on Comms")
-			# someone beside the captain talks in person
-			var w: Person = main.people.by_id["wenna"]
-			var c: Vector3 = main.captain.global_position
-			w.place("world", Vector2(c.x + 1.6, c.z - 1.0))
-			w.order = "hold"
-			w.dwell = 999.0
-		64:
-			main.people.say(main.people.by_id["wenna"], "Morning, Captain.")
-		66:
-			ok(main.hud.speech.visible_bubbles().size() == 1, "beside the captain: a bubble over the speaker")
+			ok(main.hud._tac_btn.visible, "TAC button shows while there is a squad")
 			mg.open("tac")
-		70:
-			var tac = mg.apps["tac"]
-			var rook: Person = main.people.by_id["rook"]
-			tac.tap_face(rook)
-			ok(rook.get_meta("sel", false), "tap a face in the window selects it")
-			tac.tap_spot(Vector2(-84, 14))
-			ok(rook.order == "goto", "then a spot sends them there, by radio, out of sight")
-			ok(not rook.get_meta("sel", false), "deselected after the send (07:43Z rule)")
-			tac.tap_face(rook)
-			tac.order("hold")
-			ok(rook.order == "hold", "HOLD")
-			if not rook.get_meta("sel", false):
-				tac.tap_face(rook)
-			tac.order("back")
-			ok(rook.order == "follow", "COME BACK")
-			var n: int = main.intel.scan_from(SquadIntel.flat(main.ship.global_position), 250.0)
-			ok(n >= 1 and not main.intel.blips.is_empty(), "the ship's scanner puts blips on the map (%d)" % n)
-			ok(main.intel.is_seen(Vector2.ZERO), "the pad is known ground from the start")
-			ok(not main.intel.is_seen(Vector2(160, -160)), "far ground nobody has seen stays blank")
-			mg.close()
-		74:
+		54:
+			ok(t.is_open and not mg.is_open, "TAC opens full-screen Tactics, not the sheet")
+			ok(paused, "time stops while planning")
+			var c: Vector2 = SquadIntel.flat(main.captain.global_position)
+			cap_t = c + Vector2(5, -3)
+			rook_t = c + Vector2(-6, -5)
+			t.units[0]["steps"].append({"k": "move", "p": cap_t})
+			t.units[1]["steps"].append({"k": "move", "p": rook_t})
+			t.units[1]["on_call"] = false
+			t._known.clear()
+			for w in t._watchers():
+				t._known[w.get_instance_id()] = true
+			t.go()
+			ok(not paused and t.state == "play", "GO plays it out")
+		200:
+			var c2: Vector2 = SquadIntel.flat(main.captain.global_position)
+			var r2: Vector2 = SquadIntel.flat(main.people.by_id["rook"].global_position)
+			ok(t.state == "plan" and t.banner == "Every order done.", "time stops again when every order is done (%s)" % t.banner)
+			ok(c2.distance_to(cap_t) < 2.5, "the captain walked his waypoint (%.1f m off)" % c2.distance_to(cap_t))
+			ok(r2.distance_to(rook_t) < 2.5, "Rook walked to the waypoint (%.1f m off)" % r2.distance_to(rook_t))
+			ok(paused, "stopped = paused")
+			t.close()
+			ok(not paused and not t.is_open, "close gives time back")
+		204:
 			print("MOBIGLAS TEST: %d failed" % fails)
 			return true
 	return false

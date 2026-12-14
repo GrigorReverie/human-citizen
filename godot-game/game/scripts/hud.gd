@@ -629,7 +629,7 @@ func _ready() -> void:
 	add_child(_char)
 	_tac_btn = TacBtn.new()
 	_tac_btn.visible = false
-	_tac_btn.tapped.connect(func(): main.mobiglas.open("tac"))
+	_tac_btn.tapped.connect(func(): main.tactics.open())
 	add_child(_tac_btn)
 	_grip = Grip.new()
 	add_child(_grip)
@@ -662,7 +662,12 @@ func style_menu_button() -> void:
 
 
 func blocks_walk() -> bool:
-	return card_open or device_open() or ring_menu.visible
+	return card_open or device_open() or ring_menu.visible or tactics_open()
+
+
+func tactics_open() -> bool:
+	var t = main.get("tactics")
+	return t != null and t.is_open
 
 
 func device_open() -> bool:
@@ -1087,9 +1092,33 @@ func press(id: String) -> void:
 	_act_key = ""
 
 
+## the HUD steps back while the mobiGlas sheet is up (it would show through the glass) and while Tactics has the
+## screen; the character icon stays for the sheet (its tab is lit), nothing stays for Tactics
+func _step_back() -> void:
+	var mg = main.get("mobiglas")
+	var k: float = clampf(mg._anim, 0.0, 1.0) if mg != null else 0.0
+	var tac := tactics_open()
+	if tac:
+		k = 1.0
+	if absf(k - _back) < 0.001:
+		return
+	_back = k
+	for c in get_children():
+		if c is CanvasItem and c != ring_menu:
+			(c as CanvasItem).modulate.a = 1.0 - k
+	# the MENU button lives in the menu layer; it steps back with the rest (sideways the sheet covers it)
+	var mg_tall: bool = mg == null or get_viewport().get_visible_rect().size.y >= get_viewport().get_visible_rect().size.x
+	ui._test_btn.modulate.a = 1.0 - (k if (tac or not mg_tall) else 0.0)
+	ui._test_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE if (tac or (k > 0.5 and not mg_tall)) else Control.MOUSE_FILTER_STOP
+
+
+var _back := 0.0
+
+
 func _process(delta: float) -> void:
 	var cap = main.captain
 	var fl: Flight = main.flight
+	_step_back()
 	if cap.route_fail != "":
 		ui.toast(cap.route_fail)
 		cap.route_fail = ""
@@ -1609,10 +1638,10 @@ func self_items() -> Array:
 	var mg = main.mobiglas
 	var v = main.get("vitals")
 	var out := []
-	out.append(["STATUS", func(): mg.open("body"), true])
-	out.append(["BAG", func(): mg.open("bag"), false])
+	out.append(["STATUS", func(): mg.open("you"), true])
 	out.append(["MAP", func(): mg.open("map"), false])
-	out.append(["JOURNAL", func(): mg.open("journal"), false])
+	out.append(["JOURNAL", func(): mg.open("jobs"), false])
+	out.append(["SHIP", func(): mg.open("ship"), false])
 	var next_st: String = ["KNEEL", "CRAWL", "STAND"][clampi(cap.stance, 0, 2)]
 	out.append([next_st, func():
 		cap.stop_route()

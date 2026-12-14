@@ -322,40 +322,21 @@ func go_to_brask() -> void:
 
 ## MENU > TESTS (shared panel, ui/test_checks.gd): what to try on this test link, with Go there spots
 func test_checks() -> Dictionary:
-	# all updates together (merge thread 2026-12-14): UI round 2 checks, then the cave round 2 checks
-	return {"key": "all-updates-1", "title": "All updates together", "items": [
-		["Tap the captain: a thought shows over him, quieter than speech", "pad"],
-		["Tap him again: a different thought (try thirsty, in rain, by the pond)", "pond"],
-		["Hold on the captain: his own ring (Status, Bag, Map, Journal, Stance, Drink, Rest)", "pad"],
-		["Status, Bag, Map and Journal open the mobiGlas on that app", ""],
-		["Rest: he kneels and Rest fills; walking stops it", ""],
-		["Hold on Wenna, then LOOK: the captain thinks what he knows of Wenna", "wenna"],
-		["Tap Wenna: his line first, then Wenna's answer", "wenna"],
-		["No talk box: hold on Wenna for the rest (Greet, Rumours, Help, Rude, Look)", "wenna"],
-		["Hold on Kaia across the pad (in your squad, too far to talk): orders go by radio", "far"],
-		["The character icon top left opens the mobiGlas", ""],
-		["Swipe up from the bottom also opens it; tap outside closes", ""],
-		["A radio call shows the pill at the top; tapping it opens Comms", ""],
-		["With a squad: TAC opens the top-down view and time slows", ""],
-		["Tap to walk, double tap to run, hold the ground for its ring", "pad"],
+	# interface round 3 (2026-12-14): half-sheet mobiGlas with 5 apps + full-screen Tactics
+	return {"key": "ui3-1", "title": "mobiGlas half sheet + Tactics", "items": [
+		["The character icon opens the mobiGlas as a half sheet; you still see the captain above it", "pad"],
+		["Swipe up from the bottom also opens it; tap above it or drag the tabs down to close", ""],
+		["5 tabs only (You, Comms, Map, Jobs, Ship), one screen each, no menus inside", ""],
+		["YOU: bars, needs, stance, drink and rest all on one screen", ""],
+		["COMMS: tap a face, then its actions; radio log below", "far"],
+		["MAP: pan and pinch, tap seen ground for a pin, WALK THERE walks him", ""],
+		["SHIP: hull and crew; tapping a crew row opens Comms on them", ""],
+		["Turn the phone sideways: the sheet takes the right half", ""],
+		["With a squad: TAC opens Tactics full screen and time stops", "far"],
+		["Pick a face, pick an order, tap the ground: waypoints, cover shields, overwatch cones", "far"],
+		["ON CALL holds a unit until you press SEND", "far"],
+		["GO plays it at full speed; time stops again on a new contact or when all is done", "far"],
 		["Everything reads well and nothing covers the captain", ""],
-		["Frame rate feels OK on the phone", ""],
-
-		["Edges have thin ink lines: ledge lips, drops, wall tops, boulders", "cave_climb"],
-		["Explored walls read as walls (pale top edge), never like the unexplored black", "cave_inside"],
-		["Up and down read: higher ground looks nearer, lower ground sinks into shadow", "cave_climb"],
-		["Dark contact shadows under ledges, at wall feet and round boulders", "cave_haul"],
-		["Low roof reads: hatching on the floor where you must stoop or crawl", "cave_crawl"],
-		["Stoop passage (sparser hatching) reads as a low roof", "cave_knee"],
-		["Squeeze: the narrow walls are easy to see", "cave_squeeze"],
-		["Gap: both edges and the drop between read; JUMP works", "cave_gap"],
-		["Ladder: the step it climbs reads as a ledge", "cave_ladder"],
-		["RIG ROPE: he kneels at the bolt, ties off, throws the coil; the rope uncoils down", "cave_pitch"],
-		["The rope and its bolt stay clearly visible; go down and back up", "cave_pitch"],
-		["TAKE ROPE: the move plays back and the rope comes up", "cave_pitch"],
-		["Lamp pool vs the dim explored cave: still moody, not too dark", "cave_inside"],
-		["The captain never shows as a white ghost by mistake", "cave_inside"],
-		["Overall: the cave is readable on the phone", "cave_mouth"],
 	]}
 
 

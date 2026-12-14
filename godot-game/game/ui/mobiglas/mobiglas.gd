@@ -1,60 +1,58 @@
 class_name MobiGlas
 extends CanvasLayer
-## The captain's wrist device (approved layouts + Look A "Clean glass", Grigor 2026-12-13/14).
-## One frame for every app: the game stays visible but dimmed around it, apps sit in a rail on the left, the app on
-## the right. It comes up when you swipe up from the bottom edge (his C3x pick), and a tap outside closes it
-## (project rule). It opens on the app the situation needs (Lili): Comms when the radio just called, Body when the
-## character icon glows, otherwise Home. While Tactical is open the game runs at a fifth of its speed.
-## Keys on a computer: Tab or M opens / closes, Esc closes.
-## Each app is its own script under ui/mobiglas/ (Gale: built one at a time). Round 1: Home, Body, Tactical real;
-## Comms shows the radio log; Map, Journal, Jobs, Bag, Ship and People are empty panels for later rounds.
+## The captain's wrist device, round 3 (Grigor 2026-12-14: "takes too much of the screen... too many menus").
+## A HALF SHEET (his pick on the sketch canvas, 15:10Z): upright it slides up from the bottom over about half the
+## screen, sideways it slides in from the right as the right half. The game stays bright and moving around it, and
+## the view eases over so the captain stays in sight. FIVE apps in one row of tabs, one screen each, nothing inside
+## a menu (Tim): YOU (was Home + Body + Bag), COMMS (+ People), MAP, JOBS (+ Journal), SHIP (+ crew).
+## Tactical left the device: it is its own full-screen mode (ui/tactics.gd), opened from the TAC button.
+## Opens on the app the situation needs (Lili): Comms when the radio just called, else You.
+## Closes on a tap outside, a drag down on the tabs (sideways: a drag right), Esc; Tab or M toggles on a computer.
 
-const APPS := ["home", "body", "comms", "map", "journal", "jobs", "bag", "ship", "people", "tac"]
-const NAMES := {"home": "HOME", "body": "BODY", "comms": "COMMS", "map": "MAP", "journal": "JOURNAL", "jobs": "JOBS",
-		"bag": "BAG", "ship": "SHIP", "people": "PEOPLE", "tac": "TACTICAL"}
-const SCRIPTS := {"home": "res://ui/mobiglas/app_home.gd", "body": "res://ui/mobiglas/app_body.gd",
-		"comms": "res://ui/mobiglas/app_comms.gd", "tac": "res://ui/mobiglas/app_tac.gd"}
-const RAIL_W := 54.0
-const ICON := 36.0
-const HEAD_H := 44.0
-const SLOW := 0.2                 # Tactical: game speed while open (Grigor: time slows to about 1/5)
+const APPS := ["you", "comms", "map", "jobs", "ship"]
+const NAMES := {"you": "YOU", "comms": "COMMS", "map": "MAP", "jobs": "JOBS", "ship": "SHIP"}
+## old app names (links, rings, tests) land on the app that took them in
+const ALIAS := {"home": "you", "body": "you", "bag": "you", "people": "comms", "journal": "jobs"}
+const SCRIPTS := {"you": "res://ui/mobiglas/app_you.gd", "comms": "res://ui/mobiglas/app_comms.gd",
+		"map": "res://ui/mobiglas/app_map.gd", "jobs": "res://ui/mobiglas/app_jobs.gd", "ship": "res://ui/mobiglas/app_ship.gd"}
+const TAB_H := 54.0
+const HANDLE_H := 14.0
+const SHEET_A := 0.90             # the sheet's glass: a little more solid than a card so the HUD under it never shows
 const SWIPE_ZONE := 72.0          # a swipe must start this close to the bottom edge (points)
 const SWIPE_UP := 54.0            # and travel this far up
 const OPEN_S := 0.22
 const SWIPE_MS := 1200            # a slow, deliberate swipe still counts; so does one over at most 8 frames
 								  # (a busy phone delivers the drag late); holding the walk stick up does not
+const SHUT_DRAG := 60.0           # drag the tabs this far down (sideways: right) and it closes
 
 var main: Node3D
 var is_open := false
-var current := "home"
-var veil: ColorRect
+var current := "you"
+var header_text := ""             # what the open app says about itself (tests read it; the sheet shows tabs instead)
+var veil: Control
 var frame: Control
-var rail_box: VBoxContainer
-var rail_scroll: ScrollContainer
-var rail: Array = []
-var title: Label
-var close_btn: Control
+var tabs: Array = []
 var content: Control
 var apps := {}
-var frame_rect := Rect2()         # where the frame sits when fully up (tests read it)
+var frame_rect := Rect2()         # where the sheet sits when fully up (tests read it)
+var tall := true                  # upright phone: sheet from the bottom; sideways: from the right
 var _anim := 0.0                  # 0 down .. 1 up
-var _slowed := false
-var _swipe := {}                  # pointer id -> [start pos, start ms]
+var _swipe := {}                  # pointer id -> [start pos, start ms, frame]
+var _shut := {}                   # pointer id -> start pos (a drag on the tabs that may close the sheet)
+var _lift := Vector2.ZERO         # the view offset we last put on the camera (metres)
 
 
-# ------------------------------------------------------------------ rail icon
-class RailIcon extends Control:
+# ------------------------------------------------------------------ one tab
+class Tab extends Control:
 	signal tapped
 	var app := ""
 	var lit := false
 	var badge := false
-	var dia := MobiGlas.ICON
 	var _down := {}
 
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		custom_minimum_size = Vector2(MobiGlas.RAIL_W, MobiGlas.ICON + 2.0)
+		mouse_filter = Control.MOUSE_FILTER_PASS
 
 	func _gui_input(ev: InputEvent) -> void:
 		var id := -99
@@ -73,20 +71,20 @@ class RailIcon extends Control:
 		if pressed:
 			_down[id] = pos
 		elif _down.has(id):
-			# a drag that scrolled the rail is not a tap
 			if pos.distance_to(_down[id]) < 14.0:
 				tapped.emit()
 			_down.erase(id)
 
 	func _draw() -> void:
-		var c := Vector2(size.x * 0.5, size.y * 0.5)
-		var r := dia * 0.5
-		var col := MgStyle.AMBER if lit else MgStyle.a(MgStyle.CREAM, 0.72)
-		draw_circle(c, r, Color(0.09, 0.09, 0.10, 0.6 if lit else 0.35))
-		draw_arc(c, r - 0.5, 0, TAU, 40, MgStyle.a(col, 0.95 if lit else 0.5), 1.25, true)
-		MobiGlas.glyph(self, app, c, 8.0 * dia / MobiGlas.ICON, col)
+		var col := MgStyle.AMBER if lit else MgStyle.a(MgStyle.CREAM, 0.80)
+		var c := Vector2(size.x * 0.5, 19.0)
+		MobiGlas.glyph(self, app, c, 9.0, col)
+		var f := MgStyle.font(2, true)
+		draw_string(f, Vector2(0, 42.0), String(MobiGlas.NAMES.get(app, app)), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, col)
+		if lit:
+			draw_line(Vector2(size.x * 0.5 - 11.0, 49.0), Vector2(size.x * 0.5 + 11.0, 49.0), MgStyle.AMBER, 2.0, true)
 		if badge:
-			draw_circle(c + Vector2(r * 0.72, -r * 0.72), 4.0, MgStyle.AMBER)
+			draw_circle(c + Vector2(13.0, -9.0), 4.0, MgStyle.AMBER)
 
 
 ## the little line icons (Tim: one hairline weight, 16 pt box)
@@ -99,6 +97,9 @@ static func glyph(ci: CanvasItem, app: String, c: Vector2, s: float, col: Color)
 			ci.draw_line(c + Vector2(-0.2 * s, 0.85 * s), c + Vector2(-0.2 * s, 0.25 * s), col, w)
 			ci.draw_line(c + Vector2(0.2 * s, 0.25 * s), c + Vector2(0.2 * s, 0.85 * s), col, w)
 			ci.draw_line(c + Vector2(-0.2 * s, 0.25 * s), c + Vector2(0.2 * s, 0.25 * s), col, w)
+		"you":
+			ci.draw_arc(c + Vector2(0, -0.42 * s), 0.36 * s, 0, TAU, 20, col, w, true)
+			ci.draw_arc(c + Vector2(0, 1.05 * s), 0.95 * s, PI * 1.12, PI * 1.88, 18, col, w, true)
 		"body":
 			ci.draw_arc(c + Vector2(0, -0.62 * s), 0.3 * s, 0, TAU, 20, col, w, true)
 			ci.draw_line(c + Vector2(0, -0.3 * s), c + Vector2(0, 0.35 * s), col, w)
@@ -143,47 +144,39 @@ static func glyph(ci: CanvasItem, app: String, c: Vector2, s: float, col: Color)
 			ci.draw_circle(c, 0.12 * s, col)
 
 
-# ------------------------------------------------------------------ the frame
-class Frame extends Control:
+# ------------------------------------------------------------------ the sheet
+class Sheet extends Control:
+	var tall := true
+
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 
 	func _gui_input(ev: InputEvent) -> void:
-		accept_event()          # taps on the frame never reach the game
+		accept_event()          # taps on the sheet never reach the game
 
 	func _draw() -> void:
-		var sb := MgStyle.box(MgStyle.GLASS, MgStyle.a(MgStyle.CREAM, 0.30), 1, 12)
-		sb.corner_radius_bottom_left = 0
-		sb.corner_radius_bottom_right = 0
-		draw_style_box(sb, Rect2(Vector2.ZERO, size + Vector2(0, 2)))
-		draw_line(Vector2(MobiGlas.RAIL_W + 8.0, 0), Vector2(MobiGlas.RAIL_W + 8.0, size.y), MgStyle.a(MgStyle.CREAM, 0.18), 1.0)
-
-
-class CloseBtn extends Control:
-	signal tapped
-
-	func _init() -> void:
-		focus_mode = Control.FOCUS_NONE
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		size = Vector2(44, 44)
-
-	func _gui_input(ev: InputEvent) -> void:
-		if (ev is InputEventScreenTouch and not ev.pressed) or (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed and ev.device != InputEvent.DEVICE_ID_EMULATION):
-			accept_event()
-			tapped.emit()
-
-	func _draw() -> void:
-		var c := size * 0.5
-		draw_arc(c, 11.0, 0, TAU, 32, MgStyle.a(MgStyle.CREAM, 0.6), 1.2, true)
-		var k := 4.0
-		draw_line(c + Vector2(-k, -k), c + Vector2(k, k), MgStyle.a(MgStyle.CREAM, 0.85), 1.3, true)
-		draw_line(c + Vector2(k, -k), c + Vector2(-k, k), MgStyle.a(MgStyle.CREAM, 0.85), 1.3, true)
+		var sb := MgStyle.box(MgStyle.a(MgStyle.GLASS, MobiGlas.SHEET_A), MgStyle.a(MgStyle.CREAM, 0.30), 1, 18)
+		var r := Rect2(Vector2.ZERO, size)
+		if tall:
+			sb.corner_radius_bottom_left = 0
+			sb.corner_radius_bottom_right = 0
+			sb.border_width_bottom = 0
+			r.size.y += 2.0
+			draw_style_box(sb, r)
+			draw_line(Vector2(size.x * 0.5 - 20.0, 7.0), Vector2(size.x * 0.5 + 20.0, 7.0), MgStyle.a(MgStyle.CREAM, 0.35), 4.0, true)
+		else:
+			sb.corner_radius_top_right = 0
+			sb.corner_radius_bottom_right = 0
+			sb.border_width_right = 0
+			r.size.x += 2.0
+			draw_style_box(sb, r)
+		var y: float = MobiGlas.TAB_H + (MobiGlas.HANDLE_H if tall else float(get_meta("top", 0.0)))
+		draw_line(Vector2(14, y), Vector2(size.x - 14.0 - float(get_meta("right", 0.0)), y), MgStyle.a(MgStyle.CREAM, 0.20), 1.0)
 
 
 func _ready() -> void:
 	layer = 6
-	veil = ColorRect.new()
-	veil.color = MgStyle.DIM
+	veil = Control.new()
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_STOP
 	veil.visible = false
@@ -191,29 +184,17 @@ func _ready() -> void:
 		if (ev is InputEventMouseButton and ev.pressed and ev.device != InputEvent.DEVICE_ID_EMULATION) or (ev is InputEventScreenTouch and ev.pressed):
 			close())
 	add_child(veil)
-	frame = Frame.new()
+	frame = Sheet.new()
 	frame.visible = false
+	frame.gui_input.connect(_sheet_input)
 	add_child(frame)
-	rail_scroll = ScrollContainer.new()
-	rail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	rail_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	frame.add_child(rail_scroll)
-	rail_box = VBoxContainer.new()
-	rail_box.add_theme_constant_override("separation", 2)
-	rail_scroll.add_child(rail_box)
 	for id in APPS:
-		var ri := RailIcon.new()
-		ri.app = id
+		var t := Tab.new()
+		t.app = id
 		var k: String = id
-		ri.tapped.connect(func(): show_app(k))
-		rail_box.add_child(ri)
-		rail.append(ri)
-	title = MgStyle.label("", 14, MgStyle.CREAM, 1, true)
-	title.clip_text = true
-	frame.add_child(title)
-	close_btn = CloseBtn.new()
-	close_btn.tapped.connect(close)
-	frame.add_child(close_btn)
+		t.tapped.connect(func(): show_app(k))
+		frame.add_child(t)
+		tabs.append(t)
 	content = Control.new()
 	content.clip_contents = true
 	content.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -223,12 +204,7 @@ func _ready() -> void:
 func _app(id: String) -> Control:
 	if apps.has(id):
 		return apps[id]
-	var a: Control
-	if SCRIPTS.has(id):
-		a = load(SCRIPTS[id]).new()
-	else:
-		a = load("res://ui/mobiglas/app_empty.gd").new()
-		a.set("app", id)
+	var a: Control = load(SCRIPTS[id]).new()
 	a.set("mg", self)
 	a.set("main", main)
 	a.visible = false
@@ -244,17 +220,21 @@ func situation_app() -> String:
 	var sp = main.hud.speech if main.hud else null
 	if sp and sp.pill.visible and sp.pill.expanded():
 		return "comms"
-	if main.get("vitals") and main.vitals.icon_glow():
-		return "body"
-	return "home"
+	return "you"
 
 
 func open(id := "") -> void:
-	if id == "":
+	if id == "tac" or id == "tactical":
+		if main.get("tactics"):
+			main.tactics.open()
+		return
+	id = ALIAS.get(id, id)
+	if id == "" or not SCRIPTS.has(id):
 		id = situation_app()
 	if main.hud:
 		main.hud.close_card()
 		main.hud.close_ship_panel()
+		main.hud.close_ring()
 	if main.ui and main.ui.open:
 		main.ui.show_panel(false)
 	if main.touch:
@@ -271,7 +251,9 @@ func close() -> void:
 	if not is_open:
 		return
 	is_open = false
-	_set_slow(false)
+	_shut.clear()
+	if main.has_method("note_closed"):
+		main.note_closed()
 	for a in apps.values():
 		if a.has_method("closed"):
 			a.closed()
@@ -287,6 +269,9 @@ func toggle() -> void:
 func show_app(id: String) -> void:
 	if not is_open:
 		return
+	id = ALIAS.get(id, id)
+	if not SCRIPTS.has(id):
+		return
 	current = id
 	for k in apps:
 		apps[k].visible = k == id
@@ -294,20 +279,10 @@ func show_app(id: String) -> void:
 	a.visible = true
 	if a.has_method("opened"):
 		a.opened()
-	for ri in rail:
-		ri.lit = ri.app == id
-		ri.queue_redraw()
-	_set_slow(id == "tac")
+	for t in tabs:
+		t.lit = t.app == id
+		t.queue_redraw()
 	_layout()
-
-
-func _set_slow(on: bool) -> void:
-	if on and not _slowed:
-		_slowed = true
-		Engine.time_scale = SLOW
-	elif not on and _slowed:
-		_slowed = false
-		Engine.time_scale = 1.0
 
 
 ## the Brask's hull: 1 = clean, 0 = every zone wrecked
@@ -323,11 +298,17 @@ func ship_hull() -> float:
 
 
 func header(t: String) -> void:
-	title.text = t
+	header_text = t
 
 
 func blocks_walk() -> bool:
 	return is_open or _anim > 0.01
+
+
+## how much of the screen the sheet covers when up (0..1, tests + Pip's budget)
+func cover_share() -> float:
+	var vs := get_viewport().get_visible_rect().size
+	return frame_rect.size.x * minf(frame_rect.size.y, vs.y - frame_rect.position.y) / (vs.x * vs.y)
 
 
 # ------------------------------------------------------------------ layout + animation (real time, not game time)
@@ -338,18 +319,18 @@ func _process(delta: float) -> void:
 	if not is_open and _anim <= 0.0:
 		veil.visible = false
 		frame.visible = false
-	veil.modulate.a = _anim
-	# badges: Comms when there is radio you have not read, Body while the character icon glows
+	_lift_view()
+	# badges: Comms when there is radio you have not read, You while the character icon glows
 	var sp = main.hud.speech if main.hud else null
-	for ri in rail:
+	for t in tabs:
 		var b := false
-		if ri.app == "comms" and sp:
+		if t.app == "comms" and sp:
 			b = sp.unread_radio > 0
-		elif ri.app == "body" and main.get("vitals"):
+		elif t.app == "you" and main.get("vitals"):
 			b = main.vitals.alert_key() != ""
-		if b != ri.badge:
-			ri.badge = b
-			ri.queue_redraw()
+		if b != t.badge:
+			t.badge = b
+			t.queue_redraw()
 	if frame.visible:
 		_layout()
 		var a: Control = apps.get(current)
@@ -357,53 +338,113 @@ func _process(delta: float) -> void:
 			a.tick(real)
 
 
+## the view eases over so the captain stays in the part of the screen the sheet leaves free (Tim)
+func _lift_view() -> void:
+	var rig = main.get("rig")
+	if rig == null or rig.camera == null:
+		return
+	var tac = main.get("tactics")
+	if tac != null and tac.is_open:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var ease := 1.0 - pow(1.0 - _anim, 3.0)
+	var mpp: float = rig.camera.size / maxf(vs.y, 1.0)       # metres per screen point
+	var want := Vector2.ZERO
+	if frame_rect.size != Vector2.ZERO:
+		if tall:
+			want.y = -frame_rect.size.y * 0.5 * mpp * ease
+		else:
+			want.x = (vs.x - frame_rect.position.x) * 0.5 * mpp * ease
+	if want.distance_to(_lift) > 0.001:
+		_lift = want
+		rig.camera.h_offset = want.x
+		rig.camera.v_offset = want.y
+
+
 func _layout() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var sa: Vector4 = main.safe
-	var ml := 8.0 + sa.w
-	var mr := 8.0 + sa.y
-	var mt := 10.0 + sa.x
-	var tall := vs.y > vs.x
-	var w := minf(vs.x - ml - mr, 820.0)
-	var top := mt + (36.0 if tall else 0.0)
-	var r := Rect2((vs.x - w) * 0.5, top, w, vs.y - top)
-	# keep clear of the notch in landscape: the centred frame must not reach into the side insets
-	if r.position.x < ml:
-		r.position.x = ml
+	tall = vs.y >= vs.x
+	frame.tall = tall
+	var r: Rect2
+	if tall:
+		var h := clampf(vs.y * 0.47, 330.0, 560.0)
+		var w := minf(vs.x, 820.0)
+		r = Rect2((vs.x - w) * 0.5, vs.y - h, w, h)
+	else:
+		var w2 := clampf(vs.x * 0.46, 330.0, 480.0) + sa.y
+		r = Rect2(vs.x - w2, 0, w2, vs.y)
 	frame_rect = r
 	var ease := 1.0 - pow(1.0 - _anim, 3.0)
-	frame.position = Vector2(r.position.x, r.position.y + (1.0 - ease) * (vs.y - r.position.y + 10.0))
+	if tall:
+		frame.position = Vector2(r.position.x, r.position.y + (1.0 - ease) * (r.size.y + 12.0))
+	else:
+		frame.position = Vector2(r.position.x + (1.0 - ease) * (r.size.x + 12.0), r.position.y)
 	frame.size = r.size
-	var mb := maxf(10.0, sa.z)
-	var inner_h := r.size.y - mb
-	rail_scroll.position = Vector2(4, 6)
-	rail_scroll.size = Vector2(RAIL_W, inner_h - 6.0)
-	# ten icons: 36 pt when there is room, down to 32 on a short (sideways) phone, spread over the rail; else they scroll
-	var icon := clampf((inner_h - 12.0) / float(rail.size()) - 2.0, 32.0, ICON)
-	var need := rail.size() * (icon + 2.0)
-	var gap := clampf((inner_h - 12.0 - need) / float(rail.size() - 1), 0.0, 14.0)
-	rail_box.add_theme_constant_override("separation", int(gap))
-	for ri in rail:
-		if absf(ri.custom_minimum_size.y - icon - 2.0) > 0.5:
-			ri.custom_minimum_size = Vector2(RAIL_W, icon + 2.0)
-			ri.dia = icon
-			ri.queue_redraw()
-	var cx := RAIL_W + 18.0
-	title.position = Vector2(cx, 12)
-	title.size = Vector2(r.size.x - cx - 56.0, 22)
-	close_btn.position = Vector2(r.size.x - 50.0, 2)
-	content.position = Vector2(cx, HEAD_H + 4.0)
-	content.size = Vector2(r.size.x - cx - 12.0, inner_h - HEAD_H - 8.0)
+	frame.set_meta("top", sa.x + 6.0)
+	frame.set_meta("right", sa.y if not tall else 0.0)
+	var top := HANDLE_H if tall else sa.x + 6.0
+	var right := 10.0 + (sa.y if not tall else 0.0)
+	var bottom := maxf(10.0, sa.z) + 4.0
+	var tw := (r.size.x - 10.0 - right) / float(tabs.size())
+	for i in tabs.size():
+		var t: Tab = tabs[i]
+		t.position = Vector2(10.0 + i * tw, top)
+		t.size = Vector2(tw, TAB_H)
+	content.position = Vector2(14.0, top + TAB_H + 10.0)
+	content.size = Vector2(r.size.x - 14.0 - right - 4.0, r.size.y - top - TAB_H - 10.0 - bottom)
 	var a: Control = apps.get(current)
 	if a:
 		a.position = Vector2.ZERO
 		a.size = content.size
 		if a.has_method("relayout"):
 			a.relayout(content.size)
+	frame.queue_redraw()
+
+
+## a drag down on the tabs / handle closes the sheet (sideways: a drag to the right)
+func _sheet_input(ev: InputEvent) -> void:
+	var id := -99
+	var pos := Vector2.ZERO
+	var pressed := false
+	var drag := false
+	if ev is InputEventScreenTouch:
+		id = ev.index
+		pos = ev.position
+		pressed = ev.pressed
+	elif ev is InputEventScreenDrag:
+		id = ev.index
+		pos = ev.position
+		drag = true
+	elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+		id = -1
+		pos = ev.position
+		pressed = ev.pressed
+	elif ev is InputEventMouseMotion and ev.device != InputEvent.DEVICE_ID_EMULATION and _shut.has(-1):
+		id = -1
+		pos = ev.position
+		drag = true
+	if id == -99:
+		return
+	if drag:
+		if _shut.has(id):
+			var d: Vector2 = pos - _shut[id]
+			if (tall and d.y > SHUT_DRAG and absf(d.x) < d.y) or (not tall and d.x > SHUT_DRAG and absf(d.y) < d.x):
+				_shut.clear()
+				close()
+		return
+	var top: float = HANDLE_H if tall else main.safe.x + 6.0
+	if pressed and pos.y <= top + TAB_H:
+		_shut[id] = pos
+	elif not pressed:
+		_shut.erase(id)
 
 
 # ------------------------------------------------------------------ swipe up from the bottom edge
 func _input(event: InputEvent) -> void:
+	var tac = main.get("tactics")
+	if tac != null and tac.is_open:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_TAB or event.physical_keycode == KEY_M:
 			toggle()

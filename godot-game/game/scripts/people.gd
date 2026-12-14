@@ -98,6 +98,7 @@ var by_id := {}
 var squad: Array[Person] = []
 var ties := {}
 var deeds := []
+var leads: Array = []             # town news passed on to the captain (the JOBS app's journal lists them)
 var card_person: Person
 var _rng := RandomNumberGenerator.new()
 var _nav_wait := -1
@@ -799,7 +800,10 @@ func do(p: Person, action: String) -> void:
 			if p.tie <= -10.0:
 				say(p, "Ask someone else.")
 			else:
-				say(p, _rumour(p))
+				var line := _rumour(p)
+				say(p, line)
+				if line != "Nothing worth passing on." and not leads.has([p.first, line]):
+					leads.append([p.first, line])
 		"help":
 			_deed(p, 8.0, "helped")
 			say(p, "Thanks for the hand with %s. I will remember that." % _gerund(p))

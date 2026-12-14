@@ -1,7 +1,7 @@
 extends SceneTree
 ## Pip's playtest of UI round 2 (you, people, the test checklist), on Halden, with real touch events:
 ##   tap the captain = a thought (quiet bubble, not logged), again = a different one; hold on him = his own ring,
-##   STATUS opens Body, BAG opens Bag; REST kneels and fills Rest, walking ends it; Wenna: hold = ring with LOOK,
+##   STATUS opens YOU, MAP opens Map; REST kneels and fills Rest, walking ends it; Wenna: hold = ring with LOOK,
 ##   LOOK = a thought naming Wenna; greet = his line first, Wenna's bubble waits, the card shows You: and the reply;
 ##   Kaia far in the squad = radio orders in the ring; MENU > TESTS: answer chips, comment, SUBMIT writes the record.
 ##   xvfb-run -a godot --rendering-driver opengl3 --resolution 786x1704 --fixed-fps 30 --path . -s res://tests/ui2_test.gd
@@ -119,7 +119,7 @@ func _initialize() -> void:
 		touch(0, cap_sp(), false)
 		var ls := labels(main.hud._ring_items)
 		ok(main.hud.ring_menu.visible, "the ring is open")
-		for want in ["STATUS", "BAG", "MAP", "JOURNAL", "KNEEL", "DRINK", "REST"]:
+		for want in ["STATUS", "MAP", "JOURNAL", "SHIP", "KNEEL", "DRINK", "REST"]:
 			ok(ls.has(want), "self ring has %s" % want)
 		var vr: Rect2 = main.hud.safe_rect
 		var inside := true
@@ -129,14 +129,14 @@ func _initialize() -> void:
 		ok(inside, "every ring button inside the safe area")
 		ok(pick("STATUS"), "picked STATUS")
 		return true)
-	step("STATUS opens Body", 4.0, func(_d):
+	step("STATUS opens YOU", 4.0, func(_d):
 		if t < 0.4:
 			return false
 		var mg = main.mobiglas
-		ok(mg.is_open and mg.current == "body", "the mobiGlas opened on Body (%s)" % mg.current)
+		ok(mg.is_open and mg.current == "you", "the mobiGlas opened on YOU (%s)" % mg.current)
 		mg.close()
 		return true)
-	step("BAG opens Bag", 6.0, func(_d):
+	step("MAP opens Map", 6.0, func(_d):
 		if not mem.has("e"):
 			if t < 0.6:
 				return false
@@ -145,11 +145,11 @@ func _initialize() -> void:
 			return false
 		if not mem.has("e2"):
 			mem["e2"] = true
-			ok(pick("BAG"), "picked BAG")
+			ok(pick("MAP"), "picked MAP")
 			return false
 		if t < 1.2:
 			return false
-		ok(main.mobiglas.is_open and main.mobiglas.current == "bag", "the mobiGlas opened on Bag")
+		ok(main.mobiglas.is_open and main.mobiglas.current == "map", "the mobiGlas opened on Map")
 		main.mobiglas.close()
 		return true)
 	step("REST kneels and fills Rest; walking ends it", 20.0, func(_d):

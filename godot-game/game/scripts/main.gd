@@ -59,6 +59,7 @@ var ship_shadow: ShipShadow      # a flying ship's own soft shadow (round 17)
 var vitals: Vitals               # mobiGlas: water, food, rest, effects (ui/vitals.gd)
 var intel: SquadIntel            # mobiGlas Tactical: discovered ground, scanner blips, radio fixes (ui/squad_intel.gd)
 var mobiglas: MobiGlas           # the wrist device (ui/mobiglas/mobiglas.gd)
+var tactics: Tactics             # full-screen squad tactics, time stopped while planning (ui/tactics.gd)
 var lights: MovingLights         # the nearest moving lamps light the world and cast shadows in their beam
 
 
@@ -140,6 +141,10 @@ func _ready() -> void:
 	mobiglas.name = "MobiGlas"
 	mobiglas.main = self
 	add_child(mobiglas)
+	tactics = Tactics.new()
+	tactics.name = "Tactics"
+	tactics.main = self
+	add_child(tactics)
 	engines = EngineFx.new()
 	engines.name = "Engines"
 	engines.main = self
@@ -282,7 +287,8 @@ func _apply_options() -> void:
 		ui.tab = _opts["tab"]
 		ui._build_tabs()
 		ui.show_panel(true)
-	# mobiGlas link options: vit=low (thirsty + tired: the character icon glows), mg=home|body|tac|... opens it
+	# mobiGlas link options: vit=low (thirsty + tired: the character icon glows), mg=you|comms|map|jobs|ship opens it
+	# (old names land on the app that took them in; mg=tac opens Tactics)
 	if _opts.get("vit", "") == "low":
 		vitals.water = 0.22
 		vitals.rest = 0.25
