@@ -13,6 +13,7 @@ var tests: TestChecks
 
 func _ready() -> void:
 	super._ready()
+	show_fps.call_deferred(true)          # Grigor 2026-12-14: fps, draws and triangles always on
 	if tab == "DAMAGE":
 		tab = "PLAY"
 		_build_tabs()
@@ -74,6 +75,11 @@ func _process(_delta: float) -> void:
 		if open and tab == "SPEED" and is_instance_valid(_sp_label):
 			_sp_label.text = speed_text()
 		if _fps_label:
+			# top centre, just under the phone's own top edge (clear of the character icon and MENU)
+			var vs := get_viewport().get_visible_rect().size
+			var sa: Vector4 = main.safe if main and main.get("safe") != null else Vector4.ZERO
+			_fps_label.position = Vector2(0, sa.x + 2.0)
+			_fps_label.size = Vector2(vs.x, 16)
 			_fps_label.text = "%d fps · %d draws · %dk tris" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0]
 	if tests:
 		tests.sync(_scroll.get_global_rect(), open and tab == "TESTS")
@@ -373,8 +379,7 @@ func _tab_speed() -> void:
 		_toggle("BAKED ONCE (SMART)", hf.still_shadows, func():
 			hf.still_shadows = true
 			hf.sun_changed())])
-	_head("Readout in the corner")
-	_row([_toggle("OFF", _fps_layer == null, func(): show_fps(false)), _toggle("FPS · DRAWS · TRIANGLES", _fps_layer != null, func(): show_fps(true))])
+	_head("Readout at the top: fps, draws, triangles (always on)")
 	_body.add_child(_label("Plants smaller than the card size on screen are drawn as one painted card each (painted from the same plant at this exact camera angle, lit by the same sun), and below 1.5 px they melt into the ground colour. Bushes within 10 m of the captain and the landmarks always stay full. When nothing big moves, shadows are worked out once and reused; while the ship or the sun moves they are live.", 12))
 
 
@@ -391,8 +396,11 @@ func show_fps(on: bool) -> void:
 		_fps_layer = CanvasLayer.new()
 		_fps_layer.layer = 50
 		_fps_label = _label("", 12)
-		_fps_label.position = Vector2(8, 4)
 		_fps_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fps_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		_fps_label.add_theme_constant_override("outline_size", 4)
 		_fps_layer.add_child(_fps_label)
 		main.add_child(_fps_layer)
 	elif not on and _fps_layer:
