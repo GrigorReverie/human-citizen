@@ -1,7 +1,7 @@
 extends SceneTree
 ## Stills of the combined slice (Halden + Brask + T-20 + pond), phone sized:
 ## xvfb-run godot --rendering-driver opengl3 --resolution 786x1704 -s res://tests/combined_shots.gd -- out=/tmp/a.png dpr=2 safe=59,0,34,0
-##   menu=1 (MENU open)  t20=board|fly (in the T-20 seat / flying it)  start=deck|hold  at=x,z  frames=N  zoom=N
+##   lp=x,y (aboard, Blender deck coords)  menu=1 (MENU open)  t20=board|fly (in the T-20 seat / flying it)  start=deck|hold  at=x,z  frames=N  zoom=N
 var main
 var f := 0
 var frames := 90
@@ -29,6 +29,9 @@ func _process(d):
 				main.hud.press("t20_up")
 		if opts.has("menu"):
 			main.ui.show_panel(true)
+		if opts.has("lp"):          # aboard at Blender x,y (interior spot)
+			var xy = opts["lp"].split(",")
+			main.captain.place_ship(Vector2(float(xy[0]), -float(xy[1])))
 		if opts.has("walkto"):
 			main.captain.walk_to(Interior.spot(opts["walkto"]))
 	if opts.get("t20", "") == "fly" and f > 3:

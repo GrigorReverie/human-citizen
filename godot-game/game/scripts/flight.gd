@@ -26,7 +26,7 @@ signal said(who: String, text: String)   # the pilot (or the ship) says somethin
 const STEPS := 32
 const STEP := TAU / STEPS
 const ALIGN_ALT := 30.0
-const LAND_H := -PI * 0.5       # the interior pictures' heading (layout v3 decks, room camera h12): nose along +Z (down-right on screen)
+const LAND_H := 0.0             # the interior pictures' heading (layout v3 decks re-rendered at heading 0, Grigor 2026-12-14): nose along +X (up-right on screen), stern + hold toward the camera
 const KNEEL := 2.6
 const TOP_SPEED := 40.0
 const HOVER_SPEED := 6.0

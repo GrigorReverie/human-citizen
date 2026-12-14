@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://blcdjyo5oyfvr"
-path="res://.godot/imported/door_lobby_F2.webp-a1b23c3575767eb106dbc8dfbb29eeb0.ctex"
+uid="uid://btp61slpuj457"
+path="res://.godot/imported/door_corrU_P8.webp-c80dde291a35e09f01431c3c1a7f70bd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://ships/brask/interior_v3/door_lobby_F2.webp"
-dest_files=["res://.godot/imported/door_lobby_F2.webp-a1b23c3575767eb106dbc8dfbb29eeb0.ctex"]
+source_file="res://ships/brask/interior_v3/door_corrU_P8.webp"
+dest_files=["res://.godot/imported/door_corrU_P8.webp-c80dde291a35e09f01431c3c1a7f70bd.ctex"]
 
 [params]
 
