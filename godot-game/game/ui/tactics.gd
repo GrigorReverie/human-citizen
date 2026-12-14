@@ -2,8 +2,9 @@ class_name Tactics
 extends CanvasLayer
 ## TACTICS (Grigor 2026-12-14: "full screen so I can give better orders, have better details and more actions...
 ## almost XCOM"). Its own full-screen mode, opened from the TAC button by the squad faces; it left the mobiGlas.
-## TIME STOPS while you plan (his pick on the card, 15:08Z). GO plays the plan out at full speed; time stops again
-## by itself on a new contact, when you get hurt, or when every order is done. STOP pauses it any time.
+## LIVE by default (Grigor 16:36Z, replaces the 15:08Z stop-time pick): the game keeps running and a new order takes
+## over at once, mid-action. The LIVE / PLAN switch: PLAN pauses the game so you can chain waypoints for several
+## people; LIVE plays them out. Contacts and getting hurt show a red banner but never pause by themselves.
 ##
 ## Plan: pick someone (their card, or their marker on the ground), pick an order, tap the ground.
 ##   MOVE / RUN  add a waypoint (tap again for the next one, numbered)
@@ -29,7 +30,7 @@ const ARRIVE := 1.2
 
 var main: Node3D
 var is_open := false
-var state := "plan"                # plan | play
+var state := "play"                # play (LIVE) | plan (paused)
 var banner := ""                   # why time stopped by itself ("" = you stopped it)
 var units: Array = []              # [{who: Person or null (you), steps: [], on_call, released, i, started}]
 var sel := 0
@@ -56,6 +57,7 @@ var _blips_n := 0
 var _health0 := 1.0
 var _cover_cache := {}             # "x,z" key of the selected spot -> [[pos, full]]
 var _cover_key := ""
+var _banner_t := 0.0
 
 
 # ------------------------------------------------------------------ little icons (one hairline weight)
@@ -432,11 +434,13 @@ func open() -> void:
 	if main.touch:
 		main.touch._end_stick()
 	is_open = true
-	state = "plan"
+	state = "play"
 	banner = ""
 	sel = 0
 	mode = "move"
 	_make_units()
+	for u in units:
+		u["released"] = true
 	_learn_contacts()
 	_health0 = main.vitals.health if main.get("vitals") else 1.0
 	# the view: same camera, zoomed out to fit everyone, panned by hand from here on
@@ -451,7 +455,7 @@ func open() -> void:
 	board.visible = true
 	ui_root.visible = true
 	_rebuild_roster()
-	get_tree().paused = true
+	get_tree().paused = false
 	main.hud._step_back()
 	_layout()
 
@@ -594,33 +598,51 @@ func select(i: int) -> void:
 
 
 func pick_order(k: String) -> void:
-	if state != "plan":
-		return
 	mode = k
 	if k in NO_TAP:
 		var u: Dictionary = units[sel]
+		_live_reset(u)
 		if k == "hold":
 			u["steps"] = [{"k": "hold", "p": _end_of(u)}]
+			u["i"] = 0
+			u["busy"] = false
 		else:
 			u["steps"].append({"k": "regroup", "p": SquadIntel.flat(main.captain.global_position)})
 		mode = "move"
 	_refresh()
 
 
+## LIVE: a new order takes over at once (the old plan is dropped); PLAN: it chains on as the next waypoint
+func _live_reset(u: Dictionary) -> void:
+	if state != "play" or mode == "watch":
+		return
+	u["steps"].clear()
+	u["i"] = 0
+	u["busy"] = false
+	u["started"] = false
+	u["released"] = not u["on_call"]
+	if u["who"] == null:
+		main.captain.stop_route()
+
+
 func toggle_call() -> void:
-	if state != "plan" or units.is_empty():
+	if units.is_empty():
 		return
 	var u: Dictionary = units[sel]
 	u["on_call"] = not u["on_call"]
+	if not u["started"]:
+		u["released"] = not u["on_call"]
 	_refresh()
 
 
 func undo() -> void:
-	if state != "plan":
-		return
-	var st: Array = units[sel]["steps"]
+	var u: Dictionary = units[sel]
+	var st: Array = u["steps"]
 	if not st.is_empty():
 		st.pop_back()
+	if u["i"] > st.size():
+		u["i"] = st.size()
+		u["busy"] = false
 	_refresh()
 
 
@@ -634,8 +656,6 @@ func _end_of(u: Dictionary) -> Vector2:
 
 
 func tap(sp: Vector2) -> void:
-	if state != "plan":
-		return
 	# a marker first: tap someone to pick them
 	for i in units.size():
 		if to_screen(unit_pos(units[i])).distance_to(sp + Vector2(0, 14)) < 26.0:
@@ -643,6 +663,7 @@ func tap(sp: Vector2) -> void:
 			return
 	var w := to_world(sp)
 	var u: Dictionary = units[sel]
+	_live_reset(u)
 	var from := _end_of(u)
 	match mode:
 		"move", "run":
@@ -734,10 +755,12 @@ func go_or_stop() -> void:
 func go() -> void:
 	state = "play"
 	banner = ""
+	_banner_t = 0.0
 	_learn_contacts()
 	_health0 = main.vitals.health if main.get("vitals") else 1.0
 	for u in units:
-		u["released"] = not u["on_call"]
+		if not u["started"]:
+			u["released"] = not u["on_call"]
 	get_tree().paused = false
 	_refresh()
 
@@ -763,29 +786,29 @@ func _process(_delta: float) -> void:
 	board.queue_redraw()
 	if state != "play":
 		return
-	var all_done := true
 	for u in units:
 		var st: Array = u["steps"]
-		if u["i"] >= st.size():
+		if u["i"] >= st.size() or not u["released"]:
 			continue
-		if not u["released"]:
-			all_done = false
-			continue
-		all_done = false
 		_run_unit(u)
-	# a new contact, or you got hurt: time stops by itself
+	# a new contact, or you got hurt: a red banner for a few seconds; the game never pauses by itself
 	var why := _new_contact()
+	if why == "" and main.get("vitals") and main.vitals.health < _health0 - 0.05:
+		why = "You're hurt."
+		_health0 = main.vitals.health
 	if why != "":
-		stop(why)
-		return
-	if main.get("vitals") and main.vitals.health < _health0 - 0.05:
-		stop("You're hurt.")
-		return
-	if all_done:
-		for u in units:
+		banner = why
+		_banner_t = 4.0
+	elif _banner_t > 0.0:
+		_banner_t -= _delta
+		if _banner_t <= 0.0:
+			banner = ""
+	# finished plans are cleared so the paths go away
+	for u in units:
+		if u["i"] >= u["steps"].size() and not u["steps"].is_empty() and not u["busy"]:
 			u["steps"].clear()
 			u["i"] = 0
-		stop("Every order done.")
+			u["started"] = false
 
 
 func _run_unit(u: Dictionary) -> void:
@@ -910,7 +933,7 @@ func _watchers() -> Array:
 func draw_overlay(b: Board) -> void:
 	var f := MgStyle.font(2, true)
 	# cover shields round the selected person's plan end
-	if state == "plan":
+	if true:
 		for cs in cover_spots():
 			var sp := to_screen(cs[0])
 			glyph(b, "cover" if cs[1] else "half", sp + Vector2(0, -6), 6.0, MgStyle.a(MgStyle.CREAM, 0.85), 1.4)
@@ -1031,7 +1054,7 @@ func _refresh() -> void:
 	for c in _cards:
 		c.queue_redraw()
 	for b in _orders:
-		var lit: bool = b.key == mode and state == "plan"
+		var lit: bool = b.key == mode
 		if b.lit != lit:
 			b.lit = lit
 		b.queue_redraw()
@@ -1056,9 +1079,9 @@ func _layout() -> void:
 	_title.update_minimum_size()
 	_title.size = _title.get_combined_minimum_size()
 	var playing := state == "play"
-	_time.text = ("Playing · tap stop to plan" if not tall else "Playing") if playing else (("Contact · time stopped" if banner.begins_with("Contact") or banner.begins_with("Scanner") else "Time stopped") if banner != "" else ("Time stopped · planning" if not tall else "Time stopped"))
+	_time.text = ("Live" if playing else ("Paused · planning" if not tall else "Paused"))
 	_time.icon = "play" if playing else "pause"
-	_time.col = RED_TXT if (not playing and banner != "" and banner != "Every order done.") else (MgStyle.CREAM if playing else BLUE)
+	_time.col = RED_TXT if banner != "" else (MgStyle.CREAM if playing else BLUE)
 	_time.position = Vector2(_title.position.x + _title.size.x + 8.0, mt + 4)
 	_time.update_minimum_size()
 	_time.size = _time.get_combined_minimum_size()
@@ -1067,7 +1090,7 @@ func _layout() -> void:
 	_close.position = Vector2(vs.x - mr - 40.0, mt + 0)
 	_undo.size = Vector2(66, 34)
 	_undo.position = Vector2(_close.position.x - 74.0, mt + 3)
-	_undo.visible = state == "plan" and not tall
+	_undo.visible = not tall
 	# roster
 	var top := mt + 48.0
 	if tall:
@@ -1082,16 +1105,16 @@ func _layout() -> void:
 	var gap := 5.0 if tall else 4.0
 	var go_d := 70.0
 	for b in _orders:
-		b.visible = not playing
-	_call.visible = not playing
-	_go.text = "Stop" if playing else ("Carry on" if banner != "" and banner != "Every order done." else "Go")
+		b.visible = true
+	_call.visible = true
+	_go.text = "Plan" if playing else "Live"
 	_go.key = "pause" if playing else "play"
 	_go.queue_redraw()
 	var waiting := false
 	for u in units:
 		if u["on_call"] and not u["released"] and u["i"] < u["steps"].size():
 			waiting = true
-	_send.visible = playing and waiting
+	_send.visible = waiting
 	if tall:
 		var x0 := ml
 		var y0 := vs.y - mb - bh * 2.0 - gap
@@ -1105,7 +1128,7 @@ func _layout() -> void:
 		_call.size = Vector2(go_d, bh - 6.0)
 		_call.position = Vector2(_go.position.x, y0 + bh + gap + 3.0)
 		_send.size = Vector2(110, 44)
-		_send.position = Vector2(ml, vs.y - mb - 44.0)
+		_send.position = Vector2(ml, y0 - 44.0 - 10.0)
 	else:
 		var x1 := ml + 122.0 + 8.0
 		var y1 := vs.y - mb - bh
@@ -1118,9 +1141,9 @@ func _layout() -> void:
 		_go.size = Vector2(go_d, go_d)
 		_go.position = Vector2(vs.x - mr - go_d, vs.y - mb - go_d)
 		_send.size = Vector2(110, 44)
-		_send.position = Vector2(x1, vs.y - mb - 44.0)
+		_send.position = Vector2(x1, y1 - 44.0 - 8.0)
 	# the banner: why time stopped
-	_banner_box.visible = banner != "" and not playing
+	_banner_box.visible = banner != ""
 	if _banner_box.visible:
 		if _banner_lbl.text != banner:
 			_banner_lbl.text = banner

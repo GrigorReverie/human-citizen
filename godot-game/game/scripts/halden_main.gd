@@ -323,7 +323,7 @@ func go_to_brask() -> void:
 ## MENU > TESTS (shared panel, ui/test_checks.gd): what to try on this test link, with Go there spots
 func test_checks() -> Dictionary:
 	# interface round 3 (2026-12-14): half-sheet mobiGlas with 5 apps + full-screen Tactics
-	return {"key": "ui3-1", "title": "mobiGlas half sheet + Tactics", "items": [
+	return {"key": "ui3-2", "title": "mobiGlas half sheet + Tactics", "items": [
 		["The character icon opens the mobiGlas as a half sheet; you still see the captain above it", "pad"],
 		["Swipe up from the bottom also opens it; tap above it or drag the tabs down to close", ""],
 		["5 tabs only (You, Comms, Map, Jobs, Ship), one screen each, no menus inside", ""],
@@ -332,10 +332,12 @@ func test_checks() -> Dictionary:
 		["MAP: pan and pinch, tap seen ground for a pin, WALK THERE walks him", ""],
 		["SHIP: hull and crew; tapping a crew row opens Comms on them", ""],
 		["Turn the phone sideways: the sheet takes the right half", ""],
-		["With a squad: TAC opens Tactics full screen and time stops", "far"],
+		["With a squad: TAC opens Tactics full screen; the game keeps running (LIVE)", "far"],
 		["Pick a face, pick an order, tap the ground: waypoints, cover shields, overwatch cones", "far"],
 		["ON CALL holds a unit until you press SEND", "far"],
-		["GO plays it at full speed; time stops again on a new contact or when all is done", "far"],
+		["LIVE: a new order takes over at once, even mid-move", "far"],
+		["PLAN pauses the game; chain waypoints for several people, then LIVE plays them", "far"],
+		["A contact or getting hurt shows a red banner but does not pause", "far"],
 		["Everything reads well and nothing covers the captain", ""],
 	]}
 

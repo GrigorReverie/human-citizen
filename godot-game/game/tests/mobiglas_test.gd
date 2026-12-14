@@ -74,28 +74,34 @@ func _process(_d) -> bool:
 			mg.open("tac")
 		54:
 			ok(t.is_open and not mg.is_open, "TAC opens full-screen Tactics, not the sheet")
-			ok(paused, "time stops while planning")
+			ok(not paused and t.state == "play", "Tactics opens LIVE: the game keeps running")
 			var c: Vector2 = SquadIntel.flat(main.captain.global_position)
 			cap_t = c + Vector2(5, -3)
 			rook_t = c + Vector2(-6, -5)
-			t.units[0]["steps"].append({"k": "move", "p": cap_t})
-			t.units[1]["steps"].append({"k": "move", "p": rook_t})
-			t.units[1]["on_call"] = false
-			t._known.clear()
-			for w in t._watchers():
-				t._known[w.get_instance_id()] = true
-			t.go()
-			ok(not paused and t.state == "play", "GO plays it out")
-		200:
+			t.go_or_stop()
+			ok(paused and t.state == "plan", "PLAN pauses")
+			t.select(0)
+			t.mode = "move"
+			t.tap(t.to_screen(cap_t) - Vector2(0, 0))
+			t.select(1)
+			t.tap(t.to_screen(c + Vector2(-20, 10)))
+			t.go_or_stop()
+			ok(not paused and t.state == "play", "LIVE again plays the plan")
+		90:
+			# mid-move, a new order for Rook takes over at once
+			t.select(1)
+			t.mode = "move"
+			t.tap(t.to_screen(rook_t))
+			ok(t.units[1]["steps"].size() == 1, "LIVE: a new order replaces the old plan")
+		220:
 			var c2: Vector2 = SquadIntel.flat(main.captain.global_position)
 			var r2: Vector2 = SquadIntel.flat(main.people.by_id["rook"].global_position)
-			ok(t.state == "plan" and t.banner == "Every order done.", "time stops again when every order is done (%s)" % t.banner)
 			ok(c2.distance_to(cap_t) < 2.5, "the captain walked his waypoint (%.1f m off)" % c2.distance_to(cap_t))
-			ok(r2.distance_to(rook_t) < 2.5, "Rook walked to the waypoint (%.1f m off)" % r2.distance_to(rook_t))
-			ok(paused, "stopped = paused")
+			ok(r2.distance_to(rook_t) < 2.5, "Rook went to the new spot (%.1f m off)" % r2.distance_to(rook_t))
+			ok(not paused, "still live")
 			t.close()
-			ok(not paused and not t.is_open, "close gives time back")
-		204:
+			ok(not paused and not t.is_open, "close")
+		224:
 			print("MOBIGLAS TEST: %d failed" % fails)
 			return true
 	return false
