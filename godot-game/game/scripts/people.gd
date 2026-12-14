@@ -176,6 +176,11 @@ func all_aboard() -> void:
 
 # ------------------------------------------------------------------ talking (voices, not overlays)
 func say(p: Person, line: String) -> void:
+	# the captain's own line stays on the card only for the answer it asked for
+	if p.get_meta("you_pending", false):
+		p.set_meta("you_pending", false)
+	elif p.has_meta("you_said"):
+		p.remove_meta("you_said")
 	p.log.append(line)
 	if p.log.size() > 12:
 		p.log.pop_front()

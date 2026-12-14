@@ -1,13 +1,14 @@
 extends "res://scripts/ui.gd"
 ## The test panel for the Halden demo: main.gd's tabs plus WEATHER and COVER.
 
-const H_TABS := ["PLAY", "STICKS", "WEATHER", "COVER", "SPEED", "LIGHT", "DAMAGE", "EFFECTS", "PANELS", "PAINT", "ENGINES", "AIR"]
+const H_TABS := ["PLAY", "TESTS", "STICKS", "WEATHER", "COVER", "SPEED", "LIGHT", "DAMAGE", "EFFECTS", "PANELS", "PAINT", "ENGINES", "AIR"]
 var _wx_label: Label
 var _cv_label: Label
 var _sp_label: Label
 var _fps_layer: CanvasLayer
 var _fps_label: Label
 var _fps_t := 0.0
+var tests: TestChecks
 
 
 func _ready() -> void:
@@ -37,6 +38,11 @@ func _rebuild() -> void:
 	if tab == "PLAY":
 		_clear()
 		_tab_play()
+	elif tab == "TESTS":
+		_clear()
+		if tests == null:
+			tests = TestChecks.new(main, self)
+		tests.build(_body)
 	elif tab == "SPEED":
 		_clear()
 		_tab_speed()
@@ -62,6 +68,8 @@ func _process(_delta: float) -> void:
 			_sp_label.text = speed_text()
 		if _fps_label:
 			_fps_label.text = "%d fps · %d draws · %dk tris" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0]
+	if tests:
+		tests.sync(_scroll.get_global_rect(), open and tab == "TESTS")
 	if open and tab == "WEATHER" and is_instance_valid(_wx_label):
 		_wx_label.text = main.weather.readout()
 	if open and tab == "COVER" and is_instance_valid(_cv_label):
