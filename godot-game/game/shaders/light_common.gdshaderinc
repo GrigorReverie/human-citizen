@@ -32,12 +32,17 @@ global uniform sampler2D hf_mask;
 global uniform vec4 hf_mask_on;       // x 1 = mask valid, y receiver tolerance (m)
 global uniform sampler2D hf_ground;   // the place's ground height (m), raw float
 global uniform vec4 hf_ground_rect;   // x0, z0, size (m), 1 = present (else ground is y 0)
-// Shadow tier 3 (2026-12-14): a moving ship has her own small height buffer, in her own frame (see height_field.gd).
-global uniform sampler2D hfm_top;
-global uniform sampler2D hfm_bot;
-global uniform vec4 hfm_frame;        // centre x, z (world), cos yaw, sin yaw
-global uniform vec4 hfm_z;            // base y, z0 rel, z1 rel, on
-global uniform vec4 hfm_ext;          // size (m), band lo rel, band hi rel
+global uniform vec4 hf_mask_rect;     // x0, z0, size (m) of the square the still mask was baked for
+// Ship shadow LOD (round 17): a flying ship casts from its own sun-view map (ship_shadow.gd), blurred more the
+// higher it is. L0 = sharp (heights R+G, coverage B); ss_a / ss_b = the two blur levels in use.
+global uniform vec4 ss_on;            // x strength (0 = off), y blend a -> b, z self-shadow bias (m), w L0 size
+global uniform vec4 ss_c;             // map centre (world), size (m)
+global uniform vec4 ss_r;             // map right axis, level a size (texels)
+global uniform vec4 ss_u;             // map up axis, level b size (texels)
+global uniform vec4 ss_z;             // L0 height range y0, y1; ship bottom, top (m)
+global uniform sampler2D ss_l0;
+global uniform sampler2D ss_a;
+global uniform sampler2D ss_b;
 
 
 float hf_dec(vec2 rg) {
@@ -152,6 +157,67 @@ float hf_ray(vec3 p, vec3 L, float steps, out vec2 span) {
 	return 0.0;
 }
 
+
+// smooth read of a coverage map: cubic B-spline from 4 bilinear taps (no stair steps, no diamond blobs)
+float tex_bspline(sampler2D t, vec2 uv, float n, int ch) {
+	vec2 st = uv * n - 0.5;
+	vec2 i = floor(st);
+	vec2 f = st - i;
+	vec2 f2 = f * f;
+	vec2 f3 = f2 * f;
+	vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
+	vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
+	vec2 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
+	vec2 w3 = f3 / 6.0;
+	vec2 g0 = w0 + w1;
+	vec2 g1 = w2 + w3;
+	vec2 p0 = (i - 0.5 + w1 / g0) / n;
+	vec2 p1 = (i + 1.5 + w3 / g1) / n;
+	vec4 a = texture(t, vec2(p0.x, p0.y));
+	vec4 b = texture(t, vec2(p1.x, p0.y));
+	vec4 c = texture(t, vec2(p0.x, p1.y));
+	vec4 d = texture(t, vec2(p1.x, p1.y));
+	vec4 r = g0.y * (g0.x * a + g1.x * b) + g1.y * (g0.x * c + g1.x * d);
+	return ch == 0 ? r.r : r.b;
+}
+
+// the flying ship's shadow: 1 = shaded by the ship. Below the ship = the blurred silhouette (softer the higher it
+// flies); on the ship itself = a sharp test against its own map (wings shade the hull).
+float ss_shadow(vec3 wp, vec3 n) {
+	if (ss_on.x <= 0.0) {
+		return 0.0;
+	}
+	vec3 q = wp + n * 0.15 - ss_c.xyz;
+	vec2 uv = vec2(0.5 + dot(q, ss_r.xyz) / ss_c.w, 0.5 - dot(q, ss_u.xyz) / ss_c.w);
+	if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) {
+		return 0.0;
+	}
+	float k = smoothstep(ss_z.z - 1.5, ss_z.z - 0.3, wp.y);
+	float cov = 0.0;
+	if (k < 1.0) {
+		cov = mix(tex_bspline(ss_a, uv, ss_r.w, 1), tex_bspline(ss_b, uv, ss_u.w, 1), ss_on.y);
+		cov = smoothstep(0.0, 1.0, cov);
+	}
+	float self_sh = 0.0;
+	if (k > 0.0) {
+		// bilinear-weighted 2 x 2 compare (soft-edged, no stair steps on the hull)
+		float py = wp.y + n.y * 0.15;
+		vec2 st = uv * ss_on.w - 0.5;
+		ivec2 i0 = ivec2(floor(st));
+		vec2 f = fract(st);
+		int nn = int(ss_on.w);
+		float s4[4];
+		for (int j = 0; j < 4; j++) {
+			ivec2 ij = clamp(i0 + ivec2(j & 1, j >> 1), ivec2(0), ivec2(nn - 1));
+			vec4 t = texelFetch(ss_l0, ij, 0);
+			float ym = ss_z.x + (t.r * 255.0 * 256.0 + t.g * 255.0) / 65535.0 * (ss_z.y - ss_z.x);
+			s4[j] = (t.b > 0.5 && py < ym - ss_on.z) ? 1.0 : 0.0;
+		}
+		self_sh = mix(mix(s4[0], s4[1], f.x), mix(s4[2], s4[3], f.x), f.y);
+	}
+	return ss_on.x * mix(cov, self_sh, k);
+}
+
 // the live march through the height buffer: 0 = open sky towards the sun, 1 = blocked
 float hf_march(vec3 wp, vec3 n, vec2 frag) {
 	float occ = 0.0;
@@ -168,89 +234,19 @@ float hf_march(vec3 wp, vec3 n, vec2 frag) {
 		if (span.y > 0.0) {
 			// soft rim: two side rays (the sun as a disc about 0.5 degrees across), only where the main ray met
 			// something; open ground away from the ship costs one ray as before
-			float s1 = hf_ray(p, normalize(L + (side + up) * 0.0045), steps, sp2);
-			float s2 = hf_ray(p, normalize(L - (side + up) * 0.0045), steps, sp2);
-			occ = smoothstep(0.0, 1.0, occ * 0.5 + (s1 + s2) * 0.25);
+			// the rim is at least about one buffer texel wide, so the texel stair never shows as a jagged edge
+			float ang = max(0.0045, 1.1 * (hf_rect.z / float(textureSize(hf_top, 0).x)) / max(span.x, 1.5));
+			float s1 = hf_ray(p, normalize(L + (side + up) * ang), steps, sp2);
+			float s2 = hf_ray(p, normalize(L - (side + up) * ang), steps, sp2);
+			if (s1 != s2 || s1 != occ) {
+				// right on the edge: two more rays across the other diagonal, so the rim has five even steps
+				float s3 = hf_ray(p, normalize(L + (side - up) * ang), steps, sp2);
+				float s4 = hf_ray(p, normalize(L - (side - up) * ang), steps, sp2);
+				occ = smoothstep(0.0, 1.0, occ * 0.2 + (s1 + s2 + s3 + s4) * 0.2);
+			} else {
+				occ = smoothstep(0.0, 1.0, occ * 0.5 + (s1 + s2) * 0.25);
+			}
 		}
-	}
-	return occ;
-}
-
-float hfm_dec(vec2 rg) {
-	return hfm_z.x + hfm_z.y + (rg.r * 255.0 * 256.0 + rg.g * 255.0) / 65535.0 * (hfm_z.z - hfm_z.y);
-}
-
-// the mover's own buffer: same answers as hf_block (0 empty, 0.5 passed over / under, 1 blocked)
-float hfm_block(vec3 q, float y0, float y1, float bias) {
-	vec2 d = q.xz - hfm_frame.xy;
-	vec2 l = vec2(d.x * hfm_frame.z - d.y * hfm_frame.w, d.x * hfm_frame.w + d.y * hfm_frame.z);
-	vec2 uv = l / hfm_ext.x + 0.5;
-	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
-		return 0.0;
-	}
-	ivec2 ts = textureSize(hfm_top, 0);
-	vec2 tr = texelFetch(hfm_top, clamp(ivec2(uv * vec2(ts)), ivec2(0), ts - 1), 0).rg;
-	if (tr.r + tr.g <= 0.0) {
-		return 0.0;
-	}
-	float top = hfm_dec(tr) - bias;
-	if (y0 > top) {
-		return 0.5;
-	}
-	vec2 bt = texelFetch(hfm_bot, clamp(ivec2(vec2(uv.x, 1.0 - uv.y) * vec2(ts)), ivec2(0), ts - 1), 0).rg;
-	float bot = (bt.r + bt.g > 0.0) ? hfm_dec(bt) : -1e6;
-	return y1 > bot - 0.05 ? 1.0 : 0.5;
-}
-
-// one ray through the mover's buffer, only across the height band she fills (cheap reject when it can't meet her)
-float hfm_ray(vec3 p, vec3 L, out vec2 span) {
-	span = vec2(1e9, -1e9);
-	float ly = max(L.y, 0.05);
-	float t0 = max((hfm_z.x + hfm_ext.y - p.y) / ly, 0.0);
-	float t1 = (hfm_z.x + hfm_ext.z - p.y) / ly;
-	if (t1 <= 0.0) {
-		return 0.0;
-	}
-	// does the ray's ground track pass within her radius between t0 and t1?
-	vec2 a = p.xz + L.xz * t0 - hfm_frame.xy;
-	vec2 b = p.xz + L.xz * t1 - hfm_frame.xy;
-	vec2 ab = b - a;
-	float k = clamp(-dot(a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
-	if (length(a + ab * k) > hfm_ext.x * 0.72) {
-		return 0.0;
-	}
-	float n = 28.0;
-	for (int i = 0; i < 28; i++) {
-		float e0 = mix(t0, t1, float(i) / n);
-		float e1 = mix(t0, t1, float(i + 1) / n);
-		vec3 q = p + L * (0.5 * (e0 + e1));
-		float r = hfm_block(q, p.y + L.y * e0, p.y + L.y * e1, 0.12 + 0.02 * e0);
-		if (r > 0.25) {
-			span = vec2(min(span.x, e0), max(span.y, e1));
-		}
-		if (r > 0.5) {
-			return 1.0;
-		}
-	}
-	return 0.0;
-}
-
-// the moving ship's shadow on this point (0 = none, 1 = full), soft rim like the world march
-float hfm_shadow(vec3 wp, vec3 n) {
-	if (hfm_z.w < 0.5) {
-		return 0.0;
-	}
-	vec3 L = sun_dir;
-	vec3 p = wp + n * 0.12 + L * 0.4;
-	vec2 span;
-	vec2 sp2;
-	float occ = hfm_ray(p, L, span);
-	if (span.y > 0.0) {
-		vec3 side = normalize(cross(L, vec3(0.0, 1.0, 0.0)));
-		vec3 up = cross(side, L);
-		float s1 = hfm_ray(p, normalize(L + (side + up) * 0.0045), sp2);
-		float s2 = hfm_ray(p, normalize(L - (side + up) * 0.0045), sp2);
-		occ = smoothstep(0.0, 1.0, occ * 0.5 + (s1 + s2) * 0.25);
 	}
 	return occ;
 }
@@ -262,16 +258,23 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 		bool done = false;
 		if (hf_mask_on.x > 0.5) {
 			vec2 uv = (wp.xz - hf_rect.xy) / hf_rect.z;
-			if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 && wp.y > hf_receiver(uv, wp.xz) - hf_mask_on.y) {
-				occ = 1.0 - texture(hf_mask, uv).r;
-				done = true;
+			vec2 muv = (wp.xz - hf_mask_rect.xy) / hf_mask_rect.z;
+			float m = 1.5 / 1024.0;
+			if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 && muv.x > m && muv.y > m && muv.x < 1.0 - m && muv.y < 1.0 - m) {
+				float rcv = hf_receiver(uv, wp.xz);
+				// only points that ARE the cell's top surface (a flying ship over a bush is not)
+				if (wp.y > rcv - hf_mask_on.y && wp.y < rcv + 3.0) {
+					// smooth read: the still mask's cell stair becomes a clean, slightly soft edge
+					occ = 1.0 - tex_bspline(hf_mask, muv, float(textureSize(hf_mask, 0).x), 0);
+					done = true;
+				}
 			}
 		}
 		if (!done) {
 			occ = hf_march(wp, n, frag);
 		}
-		occ = max(occ, hfm_shadow(wp, n));
 	}
+	occ = max(occ, ss_shadow(wp, n));
 	occ = max(occ, cap_shadow(wp, cap0));
 	occ = max(occ, cap_shadow(wp, cap1));
 	occ = max(occ, cap_shadow(wp, cap2));

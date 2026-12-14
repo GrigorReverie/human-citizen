@@ -55,6 +55,7 @@ var _sun_dir := Vector3(-0.4, 0.75, 0.5)
 var _env: Environment
 var night := 0.0                 # 1 = the NIGHT light preset (moonlight; engine glow and lamps read it)
 var engines: EngineFx            # engine plumes, glow on the ground, heat shimmer, blast dust
+var ship_shadow: ShipShadow      # a flying ship's own soft shadow (round 17)
 
 
 func _ready() -> void:
@@ -71,6 +72,12 @@ func _ready() -> void:
 	ship.height_material = hf.material
 	ship.solid_below = 2.3 + (Flight.KNEEL if Flight.kneel_enabled else 0.0)     # the parked ship kneels: everything down to captain height is solid
 	add_child(ship)
+	ship_shadow = ShipShadow.new()
+	ship_shadow.name = "ShipShadow"
+	ship_shadow.main = self
+	ship_shadow.hf = hf
+	add_child(ship_shadow)
+	ship_shadow.watch(ship)
 	interior = Interior.new()
 	interior.name = "Interior"
 	interior.main = self
@@ -325,6 +332,8 @@ func set_env(k: String) -> void:
 
 
 func _on_ship_changed() -> void:
+	if ship_shadow:
+		ship_shadow.rescan(ship)
 	var s := ship.state()
 	var key := JSON.stringify(s["breach"])
 	if key != _breach_key:
@@ -636,7 +645,7 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("cap0", c0)
 	for i in 7:
 		RenderingServer.global_shader_parameter_set("cap%d" % (i + 1), caps[i] if i < caps.size() else Vector4.ZERO)
-	if (ship.moving or hover_state != "parked") and hf.mover != ship:
+	if (ship.moving or hover_state != "parked") and (ship_shadow == null or ship_shadow.in_buffer(ship)):
 		hf.mark_dirty()
 	_spark_step(delta)
 	for sm in _smokes:
@@ -919,7 +928,6 @@ func _rebuild_fx() -> void:
 			leak.set_meta("fx", true)
 	_add_sparks()
 	hf.mark_dirty()
-	hf.mover_dirty()
 
 
 ## Sparks (round 15b, Grigor: "very minimal, tiny lines that spark out a little once in a while", from exactly where

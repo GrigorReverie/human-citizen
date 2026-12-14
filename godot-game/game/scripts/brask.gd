@@ -157,14 +157,6 @@ func _read_moving() -> void:
 		mv_keys[pn] = d
 
 
-## shadow tier 3: what the mover buffer must redraw her for (pods, gear, kneel, ramp, a sagging wing...)
-var _sig_bump := 0.0
-func shadow_sig() -> PackedFloat32Array:
-	if moving:
-		_sig_bump += 1.0
-	return PackedFloat32Array([tilt, gear, kneel, ramp_shut, _sig_bump * 0.01])
-
-
 func has_moving() -> bool:
 	return not mv_keys.is_empty()
 

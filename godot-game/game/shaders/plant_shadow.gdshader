@@ -57,7 +57,7 @@ void fragment() {
 	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float lit = 1.0;
 	if (hf_mask_on.x > 0.5) {
-		vec2 uv = (wp.xz - hf_rect.xy) / hf_rect.z;
+		vec2 uv = (wp.xz - hf_mask_rect.xy) / hf_mask_rect.z;
 		if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
 			lit = texture(hf_mask, uv).r;
 		}

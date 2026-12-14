@@ -36,6 +36,42 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+hf_mask_rect={
+"type": "vec4",
+"value": Vector4(-56, -56, 112, 0)
+}
+ss_on={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ss_c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 96)
+}
+ss_r={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 512)
+}
+ss_u={
+"type": "vec4",
+"value": Vector4(0, 1, 0, 256)
+}
+ss_z={
+"type": "vec4",
+"value": Vector4(-40, 40, 0, 0)
+}
+ss_l0={
+"type": "sampler2D",
+"value": ""
+}
+ss_a={
+"type": "sampler2D",
+"value": ""
+}
+ss_b={
+"type": "sampler2D",
+"value": ""
+}
 hf_mask={
 "type": "sampler2D",
 "value": ""
@@ -65,26 +101,6 @@ fx_style={
 "value": 2.0
 }
 
-hfm_top={
-"type": "sampler2D",
-"value": ""
-}
-hfm_bot={
-"type": "sampler2D",
-"value": ""
-}
-hfm_frame={
-"type": "vec4",
-"value": Vector4(0, 0, 1, 0)
-}
-hfm_z={
-"type": "vec4",
-"value": Vector4(0, -24, 40, 0)
-}
-hfm_ext={
-"type": "vec4",
-"value": Vector4(84, 0, 0, 0)
-}
 hf_top={
 "type": "sampler2D",
 "value": ""
