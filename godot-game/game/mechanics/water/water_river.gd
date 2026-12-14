@@ -90,7 +90,9 @@ func _near(x: float, z: float) -> Array:
 			var nrm := Vector2(-ab.y, ab.x).normalized()
 			if nrm.dot(Vector2(-0.7071, 0.7071)) < 0.0:
 				nrm = -nrm
-			best = [i, t, (p - q).dot(nrm), dd]
+			# true distance, signed by side: past either end this is the distance to the end point, so the
+			# river's ends (bed, water, current) come out round instead of cut square
+			best = [i, t, dd if (p - q).dot(nrm) >= 0.0 else -dd, dd]
 	return best
 
 
@@ -211,14 +213,14 @@ func _water_mesh() -> Mesh:
 	# at each vertex is the river's own depth there, which rounds off past the end points like the carved bed)
 	var n := pts.size()
 	var rows: Array = []                 # [centre, normal, half width to cover, surface y]
-	for e in [1.0, 0.5]:
+	for e in [1.04, 0.9, 0.7, 0.4]:
 		var d0 := (pts[1] - pts[0]).normalized()
 		rows.append([pts[0] - d0 * hw[0] * e, d0, hw[0], surf[0]])
 	for i in n:
 		var a := pts[maxi(i - 1, 0)]
 		var b := pts[mini(i + 1, n - 1)]
 		rows.append([pts[i], (b - a).normalized(), hw[i], surf[i]])
-	for e in [0.5, 1.0]:
+	for e in [0.4, 0.7, 0.9, 1.04]:
 		var d1 := (pts[n - 1] - pts[n - 2]).normalized()
 		rows.append([pts[n - 1] + d1 * hw[n - 1] * e, d1, hw[n - 1], surf[n - 1]])
 	var st := SurfaceTool.new()

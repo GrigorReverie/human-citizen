@@ -5,12 +5,15 @@ extends SceneTree
 var lab
 var out := "/tmp/mech"
 var _i := 0
+var only := ""
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.substr(4)
+		if a.begins_with("only="):
+			only = a.substr(5)
 	DirAccess.make_dir_recursive_absolute(out)
 	lab = load("res://fx/lab/fx_lab.tscn").instantiate()
 	root.add_child(lab)
@@ -49,6 +52,9 @@ func _run() -> void:
 	zoom(16.0)
 	await frames(75)
 	await shot("swept")
+	if only == "river":
+		quit()
+		return
 	# 3. the pond keeper (greybox NPC) swimming the deep middle, the captain wading the shelf beside him
 	var keeper: BeatWalker = lab.npcs[0]
 	keeper.global_position = Vector3(20.0, lab.pond.level - 1.2, 29.0)

@@ -34,7 +34,7 @@ const SPOTS := {
 ## a short river beyond the pond (mechanics library demo): riffle, pool, run; the middle takes you off your feet
 ## it rises from a seep at the west end and sinks into a gravel fan at the east end (inside the fine ground)
 const RIVER_PTS := [Vector2(-9, 57.4), Vector2(-5, 56.8), Vector2(0, 56), Vector2(10, 57.5), Vector2(20, 58.5), Vector2(30, 57.5), Vector2(40, 56), Vector2(46, 56.2), Vector2(50, 56.6)]
-const RIVER_HW := [0.6, 2.2, 2.6, 2.8, 3.6, 3.4, 2.8, 2.2, 0.6]
+const RIVER_HW := [1.3, 2.2, 2.6, 2.8, 3.6, 3.4, 2.8, 2.2, 1.3]
 const RIVER_D := [0.06, 0.4, 0.55, 0.8, 1.45, 1.1, 0.6, 0.35, 0.06]
 const RIVER_Y := [-0.2, -0.24, -0.26, -0.3, -0.34, -0.38, -0.42, -0.45, -0.48]
 const RIVER_Q := [0.005, 0.9, 2.0, 2.0, 2.0, 2.0, 2.0, 0.9, 0.005]   # m3/s: grows from the seep, sinks into the fan
