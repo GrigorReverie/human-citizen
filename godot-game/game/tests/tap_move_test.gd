@@ -279,24 +279,26 @@ func _initialize() -> void:
 		ok(not cap().routing() and cap().moving_speed < 0.05, "no walk from a tap while the menu is up")
 		main.ui.show_panel(false)
 		return true)
-	step("talk card open: a tap outside only closes it (no walk)", 10.0, func(_d):
+	step("a person's ring open: a tap outside only closes it (no walk; the talk card is gone)", 10.0, func(_d):
 		if not mem.has("tc"):
 			mem["tc"] = true
 			var who: Person = main.people.by_id["halvar"]
+			mem["hl"] = who.lp
 			who.place("world", cpos() + Vector2(1.5, 0.0))
-			main.hud.open_card(who)
+			main.hud.open_ring_with(main.hud.person_items(who), main.rig.camera.unproject_position(who.world_pos() + Vector3(0, 0.9, 0)))
 			return false
 		if not mem.has("tc1"):
 			if t < 0.3:
 				return false
 			mem["tc1"] = true
-			ok(main.hud.card_open, "card up")
+			ok(main.hud.ring_menu.visible, "ring up")
 			mem["tcp"] = cpos()
 			tap_at(scr(cpos() + Vector2(-5.0, 4.0)))
 			return false
 		if t < 1.2:
 			return false
-		ok(not main.hud.card_open, "the tap outside closed the card")
+		ok(not main.hud.ring_menu.visible, "the tap outside closed the ring")
+		main.people.by_id["halvar"].place("world", mem["hl"])
 		ok(not cap().routing() and cpos().distance_to(mem["tcp"]) < 0.2, "and did not walk him (%.2f m)" % cpos().distance_to(mem["tcp"]))
 		return true)
 	step("swipe up from the bottom edge = device, no walk", 10.0, func(_d):
@@ -322,7 +324,7 @@ func _initialize() -> void:
 			main.rig.snap()
 			return false
 		if not mem.has("r1"):
-			if t < 0.3:
+			if t < 0.3 or main.just_closed():      # the mobiGlas just closed: a press now only closes things
 				return false
 			mem["r1"] = true
 			mem["rt"] = cpos() + Vector2(4.0, -6.0)
