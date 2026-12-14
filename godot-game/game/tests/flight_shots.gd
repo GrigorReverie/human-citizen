@@ -7,6 +7,7 @@ extends SceneTree
 ##   shot=hover   Brask at 30 m, move stick pushed ahead: nose dips, pods tip, pad + drift line on the ground
 ##   shot=flight  Brask at 120 m in FLIGHT, turning left with the nose up: bank, pitch ring, yellow path
 ##   shot=t20     the T-20 in FLIGHT, banking
+##   shot=stand   STAND UP in the air: the decks show at the landing heading
 ##   shot=sticks  Menu > STICKS (stick feel card)
 var main
 var f := 0
@@ -74,6 +75,15 @@ func _process(_d):
 			if f > 60:
 				_drag(1, R0 + Vector2(StickFeel.radius * 0.35, -StickFeel.radius * 0.25))
 			if f == 230:
+				return _save()
+		"stand":     # in the air, then STAND UP: dark, she swings to the landing heading, the decks show
+			if f == 60:
+				main.hud.press("stand")
+			if f > 60 and main.flight.inside >= 1.0 and opts.get("_t", "") == "":
+				opts["_t"] = str(f)
+			if opts.get("_t", "") != "" and f >= int(opts["_t"]) + 30:
+				return _save()
+			if f == 900:
 				return _save()
 		"flight":
 			if f == 40:

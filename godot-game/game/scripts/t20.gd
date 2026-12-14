@@ -28,6 +28,10 @@ var phase := "parked"            # parked | air | landing
 var pos := Vector2.ZERO          # world x, z
 var alt := 0.0                   # m above the ground under her
 var h := 0.0                     # heading (rotation.y)
+var park_h := 0.0                # the heading she parks at (walk grid + the interior to come): she lines up on it to land
+const ALIGN_ALT := 30.0          # below this, coming down, she turns onto park_h by herself
+const ALIGN_TURN := deg_to_rad(18.0)
+const LINE_UP_HOLD := 6.0        # m: not lined up yet, she holds here (or where she is, if lower)
 var vel := Vector2.ZERO
 var tilt := 1.0                  # pods: 1 nozzle down (hover), 0 aft (flight)
 var gear := 1.0
@@ -108,6 +112,7 @@ func _dress(n: Node) -> void:
 func park_at(p: Vector2, heading: float) -> void:
 	pos = p
 	h = heading
+	park_h = heading
 	alt = 0.0
 	phase = "parked"
 	_apply(0.0)
@@ -198,7 +203,16 @@ func _process(delta: float) -> void:
 			core.vy_goal = clampf((LIFT_TO - alt) * 0.8, 0.4, 3.0)
 		if alt >= LIFT_TO - 0.3:
 			_lifted = true
-		core.step(dt, 0.0 if phase == "landing" or r.y < -0.05 else minf(1.2, alt), 420.0)
+		# coming down low: she lines up on her parking heading, the stick only slides her (like the Brask)
+		var lining_up := alt < ALIGN_ALT and (phase == "landing" or r.y < -0.1) and core.mode == "hover"
+		core.heading_goal = park_h if lining_up else null
+		core.heading_rate = ALIGN_TURN
+		core.no_turn = lining_up
+		var aligned := absf(angle_difference(h, park_h)) < deg_to_rad(1.0)
+		var lo := 0.0 if phase == "landing" or r.y < -0.05 else minf(1.2, alt)
+		if not aligned and alt < ALIGN_ALT and core.mode == "hover":
+			lo = maxf(lo, minf(LINE_UP_HOLD, alt))
+		core.step(dt, lo, 420.0)
 		pos = core.pos
 		h = core.h
 		vel = core.vel
@@ -208,8 +222,12 @@ func _process(delta: float) -> void:
 			if main.hud:
 				main.hud.caption("T-20", core.said.trim_prefix("Ines: "), Color(0.94, 0.9, 0.83))
 			core.said = ""
-		if phase == "landing" and alt <= 0.02:
+		if phase == "landing" and alt <= 0.02 and absf(angle_difference(h, park_h)) < deg_to_rad(1.0):
 			alt = 0.0
+			h = park_h
+			core.h = h
+			core.heading_goal = null
+			core.no_turn = false
 			phase = "parked"
 			_lifted = false
 			vel = Vector2.ZERO

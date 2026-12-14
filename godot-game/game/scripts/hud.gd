@@ -899,7 +899,7 @@ func _status() -> String:
 				return ""
 			if fl.airborne() and fl.dark < 1.0:
 				return "1 · Outside goes dark"
-			if fl.frame != 0:
+			if fl.frame != fl.land_frame():
 				return "2 · The ship steps round to the interior view"
 			return "3 · Interior"
 		return "Sitting down…"

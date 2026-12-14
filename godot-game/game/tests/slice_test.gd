@@ -252,13 +252,13 @@ func _initialize() -> void:
 			mem["bad_order"] = false
 		if fl.frame != mem["frame_before"] and fl.dark < 0.999 and fl.inside <= 0.0:
 			mem["bad_order"] = true
-		if fl.inside > 0.0 and (fl.frame != 0 or fl.dark < 0.999):
+		if fl.inside > 0.0 and (fl.frame != fl.land_frame() or fl.dark < 0.999):
 			mem["bad_order"] = true
 		if fl.inside < 0.999:
 			return false
 		ok(not mem["bad_order"], "order kept: outside dark first, then the ship steps round, then the interior")
-		ok(mem["frame_before"] != 0, "the ship had to step round (from step %d)" % mem["frame_before"])
-		ok(absf(main.ship.rotation.y) < 0.001, "ship shown at the interior heading")
+		ok(mem["frame_before"] != fl.land_frame(), "the ship had to step round (from step %d)" % mem["frame_before"])
+		ok(absf(angle_difference(main.ship.rotation.y, Flight.LAND_H)) < 0.001, "ship shown at the interior heading (the landing heading)")
 		ok(absf(angle_difference(fl.h, mem["h_before"])) < deg_to_rad(2.0), "real heading kept while standing")
 		ok(fl.speed() > mem["v_before"] * 0.8, "pilot holds speed while the captain stands (%.0f m/s)" % fl.speed())
 		ok(not main.hud._dial.visible and main.hud.ring.alpha < 0.05 and not main.hud._mode_btn.visible, "no flight screen while he walks about")

@@ -356,4 +356,5 @@ Both ships fly on one model ported from the HTML game: `scripts/flight_core.gd` 
 - **Ring** (`scripts/flight_ring.gd`): compass ring round the ship, upright pitch ring through the nose, yellow nose path, height + speed labels, ground pad and drift line in hover. MENU > STICKS turns it off.
 - **Stick feel** (`scripts/stick_feel.gd`, `scripts/curve_edit.gd`): four editable curves (dead zone, soft/sharp start, top), presets, size, swapped thumbs, nose direction per ship. Saved in `user://sticks.cfg`.
 - Link options: `mode=flight` with `start=air`. Stills: `tests/flight_shots.gd` (see its header).
+- **Always the interior heading**: standing up in the air swings the drawn ship to `Flight.LAND_H` (the deck pictures' heading) before the decks show. Coming down below 30 m both ships line up by themselves (Brask on `LAND_H`, holds at 10 m; T-20 on its `park_h`, holds at 6 m) and only touch down lined up. `tests/heading_test.gd` checks the T-20.
 - Known gap: Halden is 640 m across, so at 140 m/s she leaves the made ground in a few seconds.

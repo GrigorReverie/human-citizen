@@ -152,6 +152,11 @@ func on_pad() -> bool:
 	return pos.distance_to(pad) < pad_radius
 
 
+## the picture step the interior (and the parked ship) is drawn at
+func land_frame() -> int:
+	return step_of(LAND_H)
+
+
 func step_of(a: float) -> int:
 	return posmod(roundi(a / STEP), STEPS)
 
@@ -541,7 +546,7 @@ func _sequence(dt: float) -> void:
 			return
 		if dark > need:
 			dark = maxf(need, dark - dt / 0.6)
-		if not _swing_to(0.0, dt):
+		if not _swing_to(LAND_H, dt):      # the deck pictures are drawn at the landing heading
 			_sync_frame()
 			return
 		_sync_frame()
@@ -565,8 +570,9 @@ func _sequence(dt: float) -> void:
 ## frame = the nearest of 32 headings to what is drawn (the HUD and tests read it)
 func _sync_frame() -> void:
 	frame = step_of(shown_h)
-	if steps <= 0 and absf(angle_difference(shown_h, 0.0)) > 0.002 and frame == 0:
-		frame = 1 if angle_difference(0.0, shown_h) > 0.0 else STEPS - 1
+	var lf := land_frame()
+	if steps <= 0 and absf(angle_difference(shown_h, LAND_H)) > 0.002 and frame == lf:
+		frame = posmod(lf + (1 if angle_difference(LAND_H, shown_h) > 0.0 else -1), STEPS)
 
 
 func _apply(dt: float, power: float, thrust: Dictionary) -> void:
