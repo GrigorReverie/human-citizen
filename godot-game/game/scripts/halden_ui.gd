@@ -1,13 +1,14 @@
 extends "res://scripts/ui.gd"
 ## The test panel for the Halden demo: main.gd's tabs plus WEATHER and COVER.
 
-const H_TABS := ["PLAY", "WEATHER", "COVER", "SPEED", "LIGHT", "DAMAGE", "EFFECTS", "PANELS", "PAINT", "ENGINES", "AIR"]
+const H_TABS := ["PLAY", "TESTS", "WEATHER", "COVER", "SPEED", "LIGHT", "DAMAGE", "EFFECTS", "PANELS", "PAINT", "ENGINES", "AIR"]
 var _wx_label: Label
 var _cv_label: Label
 var _sp_label: Label
 var _fps_layer: CanvasLayer
 var _fps_label: Label
 var _fps_t := 0.0
+var tests: TestChecks
 
 
 func _ready() -> void:
@@ -46,12 +47,19 @@ func _rebuild() -> void:
 	elif tab == "COVER":
 		_clear()
 		_tab_cover()
+	elif tab == "TESTS":
+		_clear()
+		if tests == null:
+			tests = TestChecks.new(main, self)
+		tests.build(_body)
 	else:
 		super._rebuild()
 
 
 func _process(_delta: float) -> void:
 	super._process(_delta)
+	if tests:
+		tests.sync(_scroll.get_global_rect(), open and tab == "TESTS")
 	_fps_t -= _delta
 	if _fps_t <= 0.0:
 		_fps_t = 0.5

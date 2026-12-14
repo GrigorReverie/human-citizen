@@ -282,6 +282,30 @@ func go_to_cave(inside := false) -> void:
 
 
 ## MENU > PLAY: the captain to the T-20's crew door
+## MENU > TESTS (shared panel, ui/test_checks.gd): this round's checks and where GO THERE puts him
+func test_checks() -> Dictionary:
+	return {"key": "cave-r1", "title": "Caves · round 2", "items": [
+		["Cliffs and the cave rock are soft sandstone, not harsh red", "cave_mouth"],
+		["Walking into the rock, the outside fades to dark smoothly, no pop", "cave_mouth"],
+		["The rock opens as he walks; places he has been stay faintly visible", "cave_inside"],
+		["Helmet lamp comes on by itself; LAMP cycles auto, off, on", "cave_inside"],
+		["The captain is always visible, no white ghost unless rock is really in front", "cave_inside"],
+		["Ledge climb (walk at the step)", "cave_climb"],
+		["High-ledge haul (walk at the ledge)", "cave_haul"],
+		["Jump a gap with the JUMP button", "cave_gap"],
+		["Ladder up and down", "cave_ladder"],
+		["Rope: RIG ROPE, go down, climb back up, TAKE ROPE", "cave_pitch"],
+		["Sideways squeeze, prints on the floor", "cave_squeeze"],
+		["Crawl through a low passage", "cave_crawl"],
+		["Stoop under a low roof", "cave_knee"],
+		["Walking back out brings back daylight and the normal zoom", "cave_inside"],
+		["The other five caves (PLAY tab, cave buttons)", "cave_mouth"]]}
+
+
+func test_go(name: String) -> void:
+	go_to_cave_spot(name)
+
+
 ## test checklist "Go there" spots for the cave (all in Deepvault, the seed with every move):
 ## cave_mouth, cave_inside, cave_climb, cave_haul, cave_gap, cave_ladder, cave_pitch (rope), cave_squeeze, cave_crawl, cave_knee
 func go_to_cave_spot(spot: String) -> bool:
