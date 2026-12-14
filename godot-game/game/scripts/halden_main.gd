@@ -277,30 +277,6 @@ func go_to_cave(inside := false) -> void:
 	rig.snap()
 
 
-## MENU > PLAY: the captain to the T-20's crew door
-## MENU > TESTS (shared panel, ui/test_checks.gd): this round's checks and where GO THERE puts him
-func test_checks() -> Dictionary:
-	# round cave-r2 (readability, Grigor's cave-r1 notes 06:13Z 12-14). Round 1 answers stay under cave-r1.
-	return {"key": "cave-r2", "title": "Caves · readability", "items": [
-		["Edges have thin ink lines: ledge lips, drops, wall tops, boulders", "cave_climb"],
-		["Explored walls read as walls (pale top edge), never like the unexplored black", "cave_inside"],
-		["Up and down read: higher ground looks nearer, lower ground sinks into shadow", "cave_climb"],
-		["Dark contact shadows under ledges, at wall feet and round boulders", "cave_haul"],
-		["Low roof reads: hatching on the floor where you must stoop or crawl", "cave_crawl"],
-		["Stoop passage (sparser hatching) reads as a low roof", "cave_knee"],
-		["Squeeze: the narrow walls are easy to see", "cave_squeeze"],
-		["Gap: both edges and the drop between read; JUMP works", "cave_gap"],
-		["Ladder: the step it climbs reads as a ledge", "cave_ladder"],
-		["RIG ROPE: he kneels at the bolt, ties off, throws the coil; the rope uncoils down", "cave_pitch"],
-		["The rope and its bolt stay clearly visible; go down and back up", "cave_pitch"],
-		["TAKE ROPE: the move plays back and the rope comes up", "cave_pitch"],
-		["Lamp pool vs the dim explored cave: still moody, not too dark", "cave_inside"],
-		["The captain never shows as a white ghost by mistake", "cave_inside"],
-		["Overall: the cave is readable on the phone", "cave_mouth"]]}
-
-
-func test_go(name: String) -> void:
-	go_to_cave_spot(name)
 
 
 ## test checklist "Go there" spots for the cave (all in Deepvault, the seed with every move):
@@ -321,6 +297,7 @@ func go_to_cave_spot(spot: String) -> bool:
 	return cave.start_at(captain, spot.trim_prefix("cave_"))
 
 
+## MENU > PLAY: the captain to the T-20's crew door
 func go_to_t20() -> void:
 	if t20.flying:
 		return
@@ -340,9 +317,10 @@ func go_to_brask() -> void:
 	rig.snap()
 
 
-## MENU > TESTS: what to try on this test link (UI round 2: you, people, the mobiGlas), with Go there spots
+## MENU > TESTS (shared panel, ui/test_checks.gd): what to try on this test link, with Go there spots
 func test_checks() -> Dictionary:
-	return {"key": "halden-ui2", "title": "Halden Flats · UI round 2", "items": [
+	# all updates together (merge thread 2026-12-14): UI round 2 checks, then the cave round 2 checks
+	return {"key": "all-updates-1", "title": "All updates together", "items": [
 		["Tap the captain: a thought shows over him, quieter than speech", "pad"],
 		["Tap him again: a different thought (try thirsty, in rain, by the pond)", "pond"],
 		["Hold on the captain: his own ring (Status, Bag, Map, Journal, Stance, Drink, Rest)", "pad"],
@@ -359,11 +337,30 @@ func test_checks() -> Dictionary:
 		["Tap to walk, double tap to run, hold the ground for its ring", "pad"],
 		["Everything reads well and nothing covers the captain", ""],
 		["Frame rate feels OK on the phone", ""],
+
+		["Edges have thin ink lines: ledge lips, drops, wall tops, boulders", "cave_climb"],
+		["Explored walls read as walls (pale top edge), never like the unexplored black", "cave_inside"],
+		["Up and down read: higher ground looks nearer, lower ground sinks into shadow", "cave_climb"],
+		["Dark contact shadows under ledges, at wall feet and round boulders", "cave_haul"],
+		["Low roof reads: hatching on the floor where you must stoop or crawl", "cave_crawl"],
+		["Stoop passage (sparser hatching) reads as a low roof", "cave_knee"],
+		["Squeeze: the narrow walls are easy to see", "cave_squeeze"],
+		["Gap: both edges and the drop between read; JUMP works", "cave_gap"],
+		["Ladder: the step it climbs reads as a ledge", "cave_ladder"],
+		["RIG ROPE: he kneels at the bolt, ties off, throws the coil; the rope uncoils down", "cave_pitch"],
+		["The rope and its bolt stay clearly visible; go down and back up", "cave_pitch"],
+		["TAKE ROPE: the move plays back and the rope comes up", "cave_pitch"],
+		["Lamp pool vs the dim explored cave: still moody, not too dark", "cave_inside"],
+		["The captain never shows as a white ghost by mistake", "cave_inside"],
+		["Overall: the cave is readable on the phone", "cave_mouth"],
 	]}
 
 
 ## MENU > TESTS > GO THERE
 func test_go(name: String) -> void:
+	if name.begins_with("cave_"):
+		go_to_cave_spot(name)
+		return
 	match name:
 		"pond":
 			go_to_pond()
