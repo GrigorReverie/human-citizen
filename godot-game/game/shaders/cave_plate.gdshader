@@ -13,6 +13,7 @@ uniform sampler2D t_dep : filter_nearest, repeat_disable;
 uniform sampler2D t_mask : filter_linear, repeat_disable;
 uniform sampler2D t_shade : filter_linear, repeat_disable;
 uniform sampler2D t_rev : filter_linear, repeat_disable;
+uniform sampler2D t_ink : filter_linear, repeat_disable;   // r ink distance (texels / 4), g pale rim, b contact shadow, a open rock (smoothed cut)
 uniform vec4 win;            // plate window in plate metres: x0, y0 (top edge), width, height
 uniform vec4 walk_rect;      // walk map in cave metres: x0, y0, width, height
 uniform vec4 rev_rect;       // reveal map in cave metres
@@ -31,6 +32,7 @@ uniform vec3 lamp_p;         // cave coordinates
 uniform vec3 lamp_d = vec3(0.0, 1.0, 0.0);
 uniform float lamp_k = 0.0;
 uniform float bright = 1.0;  // test: lift the whole cave
+uniform float feet_z = 0.0;  // the captain's floor height (cave z): lower ground sinks into the dark, higher reads nearer
 
 varying vec3 wq;
 
@@ -60,7 +62,9 @@ void fragment() {
 	vec3 P = cam_c + R_c * vp.x + U_c * vp.y - D_c * dep_b(uv);
 	float rev = texture(t_rev, (P.xy - rev_rect.xy) / rev_rect.zw).r;
 	float inside = smoothstep(lip_y - 0.6, lip_y + 0.4, P.y);
-	float k = clamp(mk.r * rev * gate * inside, 0.0, 1.0);
+	vec4 ik = texture(t_ink, uv);
+	// walls reach their cut top (outlined, pale rim); floors keep their own edge fade
+	float k = clamp(max(mk.r, ik.a) * rev * gate * inside, 0.0, 1.0);
 	if (k < 0.01) {
 		discard;
 	}
@@ -101,7 +105,25 @@ void fragment() {
 	vec3 day = fl * 0.92;
 	vec3 lit = fl * vec3(1.0, 0.9, 0.74) * lamp * 1.75;
 	lit = lit / (1.0 + max(max(lit.r, lit.g), lit.b) * 0.35);        // soft roll-off: no burnt orange
-	vec3 c = mix(day, dark + fl * vec3(0.3, 0.3, 0.34) * bright, fade * 0.92 + 0.08) + lit;
+	// cave readability round (Grigor 06:13Z 12-14: edges, up/down, under, walls vs unexplored):
+	// explored rock keeps a dim cool memory tone (never the black of unexplored), contact shadows under ledges,
+	// wall feet and low roofs, lower ground sinks away, higher ground reads nearer
+	float below = smoothstep(0.3, 4.5, feet_z - P.z);
+	float above = smoothstep(0.4, 2.5, P.z - feet_z);
+	float ao = ik.b;
+	vec3 amb = fl * vec3(0.46, 0.46, 0.53) * (1.0 - 0.72 * ao) * (1.0 - 0.6 * below) * (1.0 + 0.15 * above) * bright;
+	lit *= (1.0 - 0.45 * ao);
+	vec3 c = mix(day, dark + amb, fade * 0.92 + 0.08) + lit;
+	// pale lit rim on every lip and cut wall top (brighter in the lamp), thin warm ink on every edge
+	float mouth = smoothstep(lip_y + 0.8, lip_y + 3.5, P.y);         // the approved mouth keeps its own painted look
+	float rimk = ik.g * (0.55 + 0.45 * fade) * (1.0 - 0.5 * below) * mouth;
+	c += rimk * vec3(0.30, 0.27, 0.22) * (0.55 + 1.4 * min(lamp, 1.0));
+	// ink is a distance field (texels to the nearest line): the same thin line at any zoom
+	float ppt = d_tex.x / max(fwidth(uv.x), 1e-6);                  // screen pixels per ink texel
+	float dpx = ik.r * 4.0 * ppt;                                    // screen pixels to the line
+	float hw = clamp(0.22 * ppt, 0.45, 1.8);                          // half width ~0.9 cm, about a pixel at least
+	float ln = 1.0 - smoothstep(hw - 0.6, hw + 0.6, dpx);
+	c = mix(c, vec3(0.13, 0.085, 0.065), ln * (0.4 + 0.5 * fade) * mouth);
 	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2));
 	ALPHA = k;
 	// floors and walls behind the walk line keep their depth; rock above the walk line is always cut in depth

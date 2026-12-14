@@ -157,11 +157,36 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 				if auto and not jp.is_empty() and push > 0.25:
 					start_act("jump", jp, 0.5 + jp["d"] * 0.06)
 				if auto and not pf.is_empty() and not rig.has(pf["tube"]) and ropes > 0 and push > 0.3:
-					rig[pf["tube"]] = true
-					ropes -= 1
-					log.append("rig")
+					start_rig("rig", pf)
 			else:
 				push = maxf(0.0, push - dt * 2.0)
+	elif mode == "act" and act["kind"] in ["rig", "unrig"]:
+		# kneel at the anchor, tie off (or untie), throw the coil over the lip (or haul it up), stand (RIG_T s)
+		var a := act
+		a["t"] += dt / a["T"]
+		var u := minf(1.0, a["t"])
+		var fr: Dictionary = a["from"]
+		var kp: Vector2 = a["kneel"]
+		var e := smoothstep(0.0, 0.18, u)
+		p = Vector2(fr["x"], fr["y"]).lerp(kp, e)
+		var h: float = map.floor_h(p.x, p.y, z)
+		if not is_nan(h):
+			z = h
+		face = a["face"]
+		face_s += wrapf(face - face_s, -PI, PI) * minf(1.0, dt * 10.0)
+		v = 0.0
+		if u >= 1.0:
+			var f: Dictionary = a["to"]
+			if a["kind"] == "rig":
+				rig[f["tube"]] = true
+				ropes -= 1
+				say = "Rope rigged. Walk over the edge to go down."
+			else:
+				rig.erase(f["tube"])
+				ropes += 1
+				say = "Rope coiled back. %d carried." % ropes
+			mode = "walk"
+			act = {}
 	elif mode == "act":
 		var a := act
 		a["t"] += dt / a["T"]
@@ -238,15 +263,24 @@ func press(id: String) -> void:
 	match id:
 		"jump":
 			start_act("jump", _act_target, 0.5 + _act_target["d"] * 0.06)
-		"rig":
-			rig[_act_target["tube"]] = true
-			ropes -= 1
-			log.append("rig")
-			say = "Rope rigged. Walk over the edge to go down."
-		"unrig":
-			rig.erase(_act_target["tube"])
-			ropes += 1
-			log.append("unrig")
+		"rig", "unrig":
+			start_rig(id, _act_target)
+
+
+## RIG ROPE / TAKE ROPE: a timed move at the anchor bolt (the rope shows uncoiling / coming up while it plays)
+const RIG_T := 2.6
+const UNRIG_T := 2.2
+func start_rig(kind: String, f: Dictionary) -> void:
+	var n := Vector2(f["n"][0], f["n"][1])
+	var an := Vector2(f["anchor"][0], f["anchor"][1])
+	var kp := an - n * 0.36                      # kneel just behind the bolt, the drop in front of him
+	if is_nan(map.floor_h(kp.x, kp.y, z)):
+		kp = p
+	mode = "act"
+	act = {"kind": kind, "t": 0.0, "T": RIG_T if kind == "rig" else UNRIG_T, "from": {"x": p.x, "y": p.y, "z": z}, "to": f,
+		"kneel": kp, "face": atan2(n.y, n.x)}
+	push = 0.0
+	log.append(kind)
 
 
 func start_act(kind: String, to: Dictionary, t: float) -> void:
@@ -359,7 +393,7 @@ func doing() -> String:
 	if mode == "ladder":
 		return "On the ladder" if lad["f"]["type"] == "ladder" else "On the rope"
 	if mode == "act":
-		return {"climb": "Climbing up", "haul": "Hauling up", "hop": "Hopping down", "drop": "Dropping down", "jump": "Jumping", "step": "Stepping over"}[act["kind"]]
+		return {"climb": "Climbing up", "haul": "Hauling up", "hop": "Hopping down", "drop": "Dropping down", "jump": "Jumping", "step": "Stepping over", "rig": "Rigging the rope", "unrig": "Taking the rope back"}[act["kind"]]
 	return {"stand": "Walking", "stoop": "Low roof", "crawl": "Crawling", "squeeze": "Squeezing through"}[posture]
 
 

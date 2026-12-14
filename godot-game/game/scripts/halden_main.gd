@@ -284,22 +284,23 @@ func go_to_cave(inside := false) -> void:
 ## MENU > PLAY: the captain to the T-20's crew door
 ## MENU > TESTS (shared panel, ui/test_checks.gd): this round's checks and where GO THERE puts him
 func test_checks() -> Dictionary:
-	return {"key": "cave-r1", "title": "Caves · round 2", "items": [
-		["Cliffs and the cave rock are soft sandstone, not harsh red", "cave_mouth"],
-		["Walking into the rock, the outside fades to dark smoothly, no pop", "cave_mouth"],
-		["The rock opens as he walks; places he has been stay faintly visible", "cave_inside"],
-		["Helmet lamp comes on by itself; LAMP cycles auto, off, on", "cave_inside"],
-		["The captain is always visible, no white ghost unless rock is really in front", "cave_inside"],
-		["Ledge climb (walk at the step)", "cave_climb"],
-		["High-ledge haul (walk at the ledge)", "cave_haul"],
-		["Jump a gap with the JUMP button", "cave_gap"],
-		["Ladder up and down", "cave_ladder"],
-		["Rope: RIG ROPE, go down, climb back up, TAKE ROPE", "cave_pitch"],
-		["Sideways squeeze, prints on the floor", "cave_squeeze"],
-		["Crawl through a low passage", "cave_crawl"],
-		["Stoop under a low roof", "cave_knee"],
-		["Walking back out brings back daylight and the normal zoom", "cave_inside"],
-		["The other five caves (PLAY tab, cave buttons)", "cave_mouth"]]}
+	# round cave-r2 (readability, Grigor's cave-r1 notes 06:13Z 12-14). Round 1 answers stay under cave-r1.
+	return {"key": "cave-r2", "title": "Caves · readability", "items": [
+		["Edges have thin ink lines: ledge lips, drops, wall tops, boulders", "cave_climb"],
+		["Explored walls read as walls (pale top edge), never like the unexplored black", "cave_inside"],
+		["Up and down read: higher ground looks nearer, lower ground sinks into shadow", "cave_climb"],
+		["Dark contact shadows under ledges, at wall feet and round boulders", "cave_haul"],
+		["Low roof reads: hatching on the floor where you must stoop or crawl", "cave_crawl"],
+		["Stoop passage (sparser hatching) reads as a low roof", "cave_knee"],
+		["Squeeze: the narrow walls are easy to see", "cave_squeeze"],
+		["Gap: both edges and the drop between read; JUMP works", "cave_gap"],
+		["Ladder: the step it climbs reads as a ledge", "cave_ladder"],
+		["RIG ROPE: he kneels at the bolt, ties off, throws the coil; the rope uncoils down", "cave_pitch"],
+		["The rope and its bolt stay clearly visible; go down and back up", "cave_pitch"],
+		["TAKE ROPE: the move plays back and the rope comes up", "cave_pitch"],
+		["Lamp pool vs the dim explored cave: still moody, not too dark", "cave_inside"],
+		["The captain never shows as a white ghost by mistake", "cave_inside"],
+		["Overall: the cave is readable on the phone", "cave_mouth"]]}
 
 
 func test_go(name: String) -> void:

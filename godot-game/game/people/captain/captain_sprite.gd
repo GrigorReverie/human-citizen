@@ -304,6 +304,10 @@ func _drive_cave(delta: float, speed: float, stance: int) -> bool:
 		elif kind in ["climb", "haul"]:
 			mv = ("haul" if kind == "haul" and _sheet.has("haul") else "climb") if _sheet.has("climb") else "kneelin"
 			scrub = cave_t
+		elif kind in ["rig", "unrig"]:
+			# kneel at the bolt, tie off, throw the coil; taking the rope back plays it backwards
+			mv = "rig" if _sheet.has("rig") else "kneel"
+			scrub = clampf(cave_t, 0.0, 1.0) if kind == "rig" else 1.0 - clampf(cave_t, 0.0, 1.0)
 		else:
 			return false
 	elif kv[0] == "ladder":
