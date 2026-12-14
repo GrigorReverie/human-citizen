@@ -371,3 +371,8 @@ send them there in a line facing the drag; the selection stays until you tap the
 - `hud.world_tap` / `hud.ground_point`; `people.send(m, p, facing)` + `People.formation`.
 - Tests: `tests/tap_move_test.gd` (needs a window: `xvfb-run godot --rendering-driver opengl3 --resolution 780x1520
   --fixed-fps 30 --path . -s res://tests/tap_move_test.gd`), stills `tests/tap_move_shots.gd`.
+- Round 2: the on-foot switch (bottom left, footprints / stick, saved as `StickFeel.foot`) and the hold action menu
+  (`hud.open_ring` / `ring_items` / `ActionRing`): press and hold still 0.4 s in tap mode (right click on a computer).
+  It stays open after the finger lifts; tap an option or outside. Ground: walk / run / sneak here, look (+ to the chair,
+  leave ship aboard); the parked ship: board, to the chair; a person: walk / run up, or near: talk + their orders;
+  squad selected: go / cover / scan here, come back, clear. The ring slides clear of HUD pieces.

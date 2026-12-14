@@ -48,6 +48,25 @@ func _process(_d) -> bool:
 	var kind: String = opts.get("kind", "tap")
 	var c: Vector3 = main.captain.global_position
 	var cp := Vector2(c.x, c.z)
+	if f == 30 and kind == "ringp":
+		var who: Person = main.people.by_id["halvar"]
+		who.place("world", cp + Vector2(2.2, -1.6))
+		who.order = "hold"
+		who.dwell = 999.0
+	if f == 30 and kind == "ringsq":
+		for id in ["rook", "kaia"]:
+			var p: Person = main.people.by_id[id]
+			p.place("world", cp + Vector2(1.6, 1.2 if id == "rook" else 0.2))
+			main.people.join_squad(p)
+			p.set_meta("sel", true)
+		main.hud.refresh_squad()
+	if f == 60 and kind == "ring":
+		main.hud.open_ring(scr(cp + Vector2(5.0, -4.0)))
+	if f == 60 and kind == "ringp":
+		var who2: Person = main.people.by_id["halvar"]
+		main.hud.open_ring(main.rig.camera.unproject_position(who2.world_pos() + Vector3(0, 0.9, 0)))
+	if f == 60 and kind == "ringsq":
+		main.hud.open_ring(scr(cp + Vector2(-4.0, -5.0)))
 	if f == 30 and kind == "squad":
 		var i := 0
 		for id in ["rook", "kaia", "odile"]:
@@ -57,7 +76,7 @@ func _process(_d) -> bool:
 			p.set_meta("sel", true)
 			i += 1
 		main.hud.refresh_squad()
-	if f == 60:
+	if f == 60 and not kind.begins_with("ring"):
 		match kind:
 			"tap", "walk":
 				var s := scr(cp + Vector2(7.0, -4.0))
@@ -77,7 +96,7 @@ func _process(_d) -> bool:
 		ev_drag(_a + Vector2(30, -12))
 	if kind == "squad" and f > 60:
 		ev_drag(_b)
-	var at: int = {"tap": 62, "walk": 100, "steer": 110, "squad": 80}[kind]
+	var at: int = {"tap": 62, "walk": 100, "steer": 110, "squad": 80, "ring": 70, "ringp": 70, "ringsq": 70}[kind]
 	if f == at:
 		var img = root.get_viewport().get_texture().get_image()
 		img.save_png(out)

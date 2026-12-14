@@ -20,6 +20,7 @@ static var radius := 55.0                 # stick size (px from the centre to th
 static var mirrored := false              # false: left thumb moves her, right thumb height / throttle
 static var invert := {}                   # ship name -> push up = nose down (missing: the ship's own default)
 static var ring := true                   # the flight ring round the ship
+static var foot := "tap"                  # on foot: "tap" (tap to move + hold menu) | "stick" (the floating stick)
 static var _loaded := false
 
 
@@ -39,6 +40,7 @@ static func load_once() -> void:
 	radius = float(cf.get_value("sticks", "radius", radius))
 	mirrored = bool(cf.get_value("sticks", "mirrored", mirrored))
 	ring = bool(cf.get_value("sticks", "ring", ring))
+	foot = str(cf.get_value("sticks", "foot", foot))
 	var inv: Variant = cf.get_value("sticks", "invert", {})
 	if inv is Dictionary:
 		invert = inv
@@ -52,6 +54,7 @@ static func save() -> void:
 	cf.set_value("sticks", "mirrored", mirrored)
 	cf.set_value("sticks", "ring", ring)
 	cf.set_value("sticks", "invert", invert)
+	cf.set_value("sticks", "foot", foot)
 	cf.save(PATH)
 
 

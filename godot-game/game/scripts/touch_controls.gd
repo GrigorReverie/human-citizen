@@ -2,7 +2,9 @@ extends CanvasLayer
 ## Phone controls, minimal on screen:
 ##  - on foot, TAP TO MOVE (round 1, the default; Grigor 2026-12-14 "Tap and hold I like"): nothing on screen.
 ##      tap the ground = he walks there (hud.world_tap), double tap = he runs there
-##      hold + drag anywhere = steer him directly, like the old stick but invisible (push far to run)
+##      drag anywhere = steer him directly, like the old stick but invisible (push far to run)
+##      press and hold still (0.4 s) = the action menu round that spot (hud.open_ring); it stays open, tap an option
+##      the corner switch (bottom left) flips to the old stick and back; remembered on the device (StickFeel.foot)
 ##      with squad faces selected: tap = send them; hold on a spot + drag = send them there in a line facing the drag
 ##      a faint ring where the tap landed, gone in half a second (no markers in the live view)
 ##  - on foot, OLD STICK (Menu > PLAY > SETTINGS, link move=stick): put a finger on the left 2/3 and drag: a stick
@@ -31,6 +33,8 @@ const RADIUS := 55.0
 const STICK_TOP := 0.4           # flying: sticks start below this fraction of the screen height
 const DRAG := 14.0               # tap to move: a finger that moves this far is a hold-drag, not a tap
 const PING_S := 0.5
+const HOLD_S := 0.4              # tap mode: a finger held still this long opens the action menu at that spot
+var _f_ms := 0
 var scheme := "tap"              # on foot: "tap" (tap to move + hold to steer) | "stick" (the old floating stick)
 var _f_id := -1                  # tap to move: a finger down that is not yet a tap or a drag
 var _f_start := Vector2.ZERO
@@ -41,6 +45,8 @@ var _ping := {}                  # {m, p, t}
 
 
 func _ready() -> void:
+	StickFeel.load_once()
+	scheme = StickFeel.foot
 	_draw = Control.new()
 	_draw.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,6 +94,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _stick_id == -1 and _f_id == -1 and not main.blocks_walk():
 				_f_id = event.index
 				_f_start = event.position
+				_f_ms = Time.get_ticks_msec()
 		elif _stick_id == -1 and not main.ui.blocks_walk() and event.position.x < vs.x * 0.66:
 			_stick_id = event.index
 			_origin = event.position
@@ -261,6 +268,24 @@ func _process(_delta: float) -> void:
 		_end_arc(false)
 	if not _ping.is_empty() or _arc:
 		_draw.queue_redraw()
+	# tap mode: held still = the action menu at that spot (the finger is then done; letting go leaves it open)
+	if _f_id != -1 and _stick_id == -1 and not _arc and scheme == "tap" and Time.get_ticks_msec() - _f_ms >= int(HOLD_S * 1000.0):
+		var now: Vector2 = _touches.get(_f_id, _f_start)
+		if now.distance_to(_f_start) < DRAG:
+			_f_id = -1
+			main.hud.open_ring(_f_start)
+
+
+## the corner switch / Menu: tap mode or the floating stick; remembered on the device
+func set_scheme(s: String) -> void:
+	scheme = s
+	StickFeel.foot = s
+	StickFeel.save()
+	_f_id = -1
+	_arc = false
+	_end_stick()
+	if main.captain:
+		main.captain.stop_route()
 
 
 const LINE := Color(0.94, 0.9, 0.83, 0.55)

@@ -88,6 +88,7 @@ func _check() -> void:
 	parts["radio"] = hud.speech.pill
 	parts["tacbtn"] = hud._tac_btn
 	parts["grip"] = hud._grip
+	parts["switch"] = hud._switch
 	var bi := 0
 	for b in hud.speech.visible_bubbles():
 		parts["bubble%d" % bi] = b

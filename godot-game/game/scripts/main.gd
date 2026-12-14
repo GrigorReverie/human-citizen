@@ -275,8 +275,8 @@ func _apply_options() -> void:
 	if _opts.has("mg"):
 		mobiglas.open.call_deferred(_opts["mg"])
 	# on foot: move=stick brings back the old floating stick (default: tap to move + hold to steer)
-	if _opts.get("move", "") == "stick":
-		touch.scheme = "stick"
+	if _opts.get("move", "") in ["stick", "tap"]:
+		touch.scheme = _opts["move"]
 	rig.snap()
 
 

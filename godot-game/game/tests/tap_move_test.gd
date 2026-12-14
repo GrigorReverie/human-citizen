@@ -39,10 +39,15 @@ func scr(w: Vector2) -> Vector2:
 	return main.rig.camera.unproject_position(Vector3(w.x, main.ground_height(w.x, w.y), w.y))
 
 
+## game (viewport) points -> window pixels: the events come in as the phone would send them
+func win(p: Vector2) -> Vector2:
+	return root.get_final_transform() * p
+
+
 func touch(i: int, pos: Vector2, down: bool) -> void:
 	var e := InputEventScreenTouch.new()
 	e.index = i
-	e.position = pos
+	e.position = win(pos)
 	e.pressed = down
 	Input.parse_input_event(e)
 
@@ -50,7 +55,7 @@ func touch(i: int, pos: Vector2, down: bool) -> void:
 func drag(i: int, pos: Vector2, rel: Vector2) -> void:
 	var e := InputEventScreenDrag.new()
 	e.index = i
-	e.position = pos
+	e.position = win(pos)
 	e.relative = rel
 	Input.parse_input_event(e)
 
@@ -283,6 +288,119 @@ func _initialize() -> void:
 		ok(main.mobiglas.is_open, "the device came up")
 		ok(cpos().distance_to(mem["j"]) < 0.2, "he did not walk (%.2f m)" % cpos().distance_to(mem["j"]))
 		main.mobiglas.close()
+		return true)
+	step("hold still = the action menu; it stays open; WALK HERE walks", 30.0, func(_d):
+		if not mem.has("r"):
+			mem["r"] = true
+			cap().place_world(Vector3(-22.0, main.ground_height(-22.0, 42.0) + 0.05, 42.0))
+			main.rig.snap()
+			return false
+		if not mem.has("r1"):
+			if t < 0.3:
+				return false
+			mem["r1"] = true
+			mem["rt"] = cpos() + Vector2(4.0, -6.0)
+			mem["rs"] = scr(mem["rt"])
+			mem["rc"] = cpos()
+			touch(0, mem["rs"], true)
+			return false
+		if not mem.has("r2"):
+			if t < 0.9:
+				return false
+			mem["r2"] = true
+			ok(main.hud.ring_menu.visible, "held still: the menu is up")
+			touch(0, mem["rs"], false)
+			return false
+		if not mem.has("r3"):
+			if t < 1.2:
+				return false
+			mem["r3"] = true
+			ok(main.hud.ring_menu.visible, "let go: still up (a button to press, not a let-go)")
+			ok(cpos().distance_to(mem["rc"]) < 0.1 and not cap().routing(), "the hold did not walk him")
+			var labels := []
+			for b in main.hud.ring_menu.buttons:
+				labels.append(b.text.replace("\n", " "))
+			ok(labels.has("WALK HERE") and labels.has("RUN HERE") and labels.has("SNEAK HERE"), "ground actions: %s" % ", ".join(labels))
+			var vs: Vector2 = main.get_viewport().get_visible_rect().size
+			var all_in := true
+			for b in main.hud.ring_menu.buttons:
+				if not Rect2(Vector2.ZERO, vs).encloses(Rect2(b.global_position, b.size)):
+					all_in = false
+			ok(all_in, "every option on screen")
+			var b0: Control = main.hud.ring_menu.buttons[0]
+			var c0: Vector2 = b0.global_position + b0.size * 0.5
+			touch(0, c0, true)
+			touch(0, c0, false)
+			return false
+		if cap().routing() or t < 1.6:
+			return false
+		ok(not main.hud.ring_menu.visible, "the menu closed after the pick")
+		ok(cpos().distance_to(mem["rt"]) < 0.8, "WALK HERE took him there (%.2f m)" % cpos().distance_to(mem["rt"]))
+		return true)
+	step("menu: a tap outside closes it and does not walk", 10.0, func(_d):
+		if not mem.has("s"):
+			mem["s"] = true
+			mem["sc"] = cpos()
+			main.hud.open_ring(scr(cpos() + Vector2(-3.0, 3.0)))
+			ok(main.hud.ring_menu.visible, "menu up")
+			var vs: Vector2 = main.get_viewport().get_visible_rect().size
+			tap_at(Vector2(vs.x * 0.5, vs.y * 0.3))
+			return false
+		if t < 0.6:
+			return false
+		ok(not main.hud.ring_menu.visible, "closed")
+		ok(cpos().distance_to(mem["sc"]) < 0.1 and not cap().routing(), "no walk")
+		return true)
+	step("the corner switch: stick mode and back", 10.0, func(_d):
+		var sw: Control = main.hud._switch
+		if not mem.has("w"):
+			mem["w"] = true
+			ok(sw.is_visible_in_tree(), "switch shows on foot")
+			var c: Vector2 = sw.global_position + sw.size * 0.5
+			tap_at(c)
+			return false
+		if not mem.has("w2"):
+			if t < 0.3:
+				return false
+			mem["w2"] = true
+			ok(main.touch.scheme == "stick", "one tap: the stick")
+			mem["wc"] = cpos()
+			tap_at(scr(cpos() + Vector2(3.0, 3.0)))
+			return false
+		if not mem.has("w3"):
+			if t < 0.8:
+				return false
+			mem["w3"] = true
+			ok(not cap().routing(), "stick mode: a tap on the ground does not walk")
+			var c2: Vector2 = sw.global_position + sw.size * 0.5
+			tap_at(c2)
+			return false
+		if t < 1.1:
+			return false
+		ok(main.touch.scheme == "tap", "tap again: back to tap mode")
+		ok(StickFeel.foot == "tap", "remembered")
+		return true)
+	step("squad selected: hold = their orders", 60.0, func(_d):
+		var rook: Person = main.people.by_id["rook"]
+		if not mem.has("q"):
+			mem["q"] = true
+			rook.place("world", cpos() + Vector2(2, 0))
+			main.people.join_squad(rook)
+			rook.set_meta("sel", true)
+			main.hud.refresh_squad()
+			mem["qt"] = cpos() + Vector2(-5.0, 4.0)
+			main.hud.open_ring(scr(mem["qt"]))
+			var labels := []
+			for b in main.hud.ring_menu.buttons:
+				labels.append(b.text.replace("\n", " "))
+			ok(labels.has("GO HERE") and labels.has("COVER HERE") and labels.has("COME BACK"), "squad orders: %s" % ", ".join(labels))
+			main.hud._ring_pick(0)
+			return false
+		if rook.order != "hold" or t < 0.5:
+			return false
+		ok(rook.lp.distance_to(mem["qt"]) < 1.0, "GO HERE sent Rook")
+		main.people.clear_selection()
+		main.people.leave_squad(rook)
 		return true)
 	step("the pond: a tap across it arrives", 120.0, func(_d):
 		if not mem.has("k"):
