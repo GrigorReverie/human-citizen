@@ -15,6 +15,8 @@ var size := 72.0
 var _goal := 72.0
 var _focus := Vector3.ZERO
 var focus_offset := Vector3(0, 1.0, 0)
+var view_mix := 0.0              # a place can take the view over (0..1): the cave zooms in as he walks in
+var view_size := 15.0           # metres of screen height while it does (pinch still works)
 
 
 func _ready() -> void:
@@ -32,6 +34,8 @@ func _ready() -> void:
 
 func zoom_by(factor: float) -> void:
 	_goal = clampf(_goal * factor, ZOOM_MIN, ZOOM_MAX)
+	if view_mix > 0.5:
+		view_size = clampf(view_size * factor, ZOOM_MIN, 48.0)
 
 
 func snap() -> void:
@@ -56,7 +60,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_pressed("zoom_out"):
 		zoom_by(1.0 + delta * 1.2)
 	size = lerpf(size, _goal, minf(1.0, delta * 6.0))
-	camera.size = size
+	camera.size = lerpf(size, view_size, view_mix)
 	if target:
 		_focus = _focus.lerp(target.global_position + focus_offset, minf(1.0, delta * 5.0))
 	var pitch := deg_to_rad(PITCH_DEG)

@@ -553,6 +553,8 @@ func _actions_now() -> Array:
 			out.append(["UP", "up", false])
 			out.append(["DOWN", "down", false])
 		return out
+	if cap.mode == "cave" and cap.cave:
+		return cap.cave.actions()
 	if cap.mode == "seat":
 		if fl.phase == "parked":
 			out.append(["TAKE OFF", "takeoff", true])
@@ -644,6 +646,10 @@ func _tap_slot(i: int) -> void:
 func press(id: String) -> void:
 	var cap = main.captain
 	var fl: Flight = main.flight
+	if id.begins_with("cave_") and cap.cave:
+		cap.cave.press(id)
+		_act_key = ""
+		return
 	match id:
 		"sit":
 			cap.sit()

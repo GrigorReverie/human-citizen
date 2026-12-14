@@ -1,0 +1,693 @@
+class_name CavePlace
+extends Node3D
+## A generated cave in the game (cave generator round 2, 2026-12-14). Grigor: "bring the cave generator to have
+## all the latest animations, effects and things like that". One seed = one cave baked by the generator
+## (/mnt/project-files/human-citizen/cave-generator: caveplan.py -> cavebuild.py -> genpaint.py), shipped as a
+## painted plate with its depth, normals, masks and walk maps in places/cave/seeds/<id>/.
+##
+## How it sits in the world: the cave's own frame (x right on screen, y into the scene, z up; the plate was rendered
+## from exactly the game camera's direction) is laid so its entrance (the stub at s = 0) meets the mouth of the
+## Halden cave rock. Walking in: the outside fades to the cave dark (cave_dark pass), the view zooms in, the cut-away
+## plate opens as far as he has walked (reveal), the helmet lamp lights it. Walking out reverses all of it.
+## The captain moves over the cave's walk map with the shared Traverse mechanics (mechanics/traverse.gd).
+
+const PLATE := preload("res://shaders/cave_plate.gdshader")
+const DARK := preload("res://shaders/cave_dark.gdshader")
+const ROOT := "res://places/cave/seeds/"
+const RIGHT3 := Vector3(0.70710678, 0.0, 0.70710678)
+const UP3 := Vector3(0.70710678, 0.0, -0.70710678)
+const BUD := 8.2                 # metres of walking the reveal reaches ahead (fully open within 5.4 m)
+const ENTER_S := 0.4             # he switches onto the cave map this far past the rock face ...
+const LEAVE_S := -0.25           # ... and back onto the open ground here
+
+var main: Node3D
+var seed_id := ""
+var meta := {}
+var plan := {}
+var feats: Array = []
+var stub: Array = []
+var origin := Vector3.ZERO       # world point of cave (0, 0, 0)
+var lip_y := 0.0                 # cave y of the rock face
+var trav := Traverse.new()
+var s := -20.0                   # how far into the cave he is along the entrance passage (smoothed)
+var fade := 0.0
+var gate := 0.0
+var lamp_k := 0.0
+var inside := false              # the captain is on the cave map
+var seeds: Array = []
+# walk map
+var _wk := {}
+var _wd: PackedByteArray
+var _wd2: PackedByteArray
+# reveal (0.4 m cells)
+var _g := {}
+var _rev_img: Image
+var _rev_tex: ImageTexture
+var _rev_t := 0.0
+# drawing
+var plate: MeshInstance3D
+var plate_mat: ShaderMaterial
+var dark: MeshInstance3D
+var dark_mat: ShaderMaterial
+var ropes_mesh: MeshInstance3D
+var _rope_mat: StandardMaterial3D
+var _hidden: Array = []          # world nodes switched off while only the cave shows
+var _cap_shader: Shader
+var _cap_shader_was: Shader
+var _fx_surface := Callable()
+var _fx_ground := Callable()
+var _fx_indoor := Callable()
+
+
+func _init() -> void:
+	trav.map = self
+	seeds = JSON.parse_string(FileAccess.get_file_as_string(ROOT + "seeds.json"))
+
+
+func _ready() -> void:
+	plate = MeshInstance3D.new()
+	plate_mat = ShaderMaterial.new()
+	plate_mat.shader = PLATE
+	plate_mat.render_priority = -20
+	plate.material_override = plate_mat
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plate.extra_cull_margin = 16384.0
+	plate.top_level = true
+	add_child(plate)
+	dark_mat = ShaderMaterial.new()
+	dark_mat.shader = DARK
+	dark_mat.render_priority = -30
+	dark = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	dark.mesh = q
+	dark.material_override = dark_mat
+	dark.extra_cull_margin = 16384.0
+	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dark.visible = false
+	if main and main.rig:
+		main.rig.camera.add_child(dark)
+		dark.position = Vector3(0, 0, -2)
+	ropes_mesh = MeshInstance3D.new()
+	ropes_mesh.top_level = true
+	ropes_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rope_mat = StandardMaterial3D.new()
+	_rope_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_rope_mat.albedo_color = Color("d9c49a")
+	_rope_mat.render_priority = 20
+	_rope_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ropes_mesh.material_override = _rope_mat
+	add_child(ropes_mesh)
+	_cap_shader = _make_captain_shader()
+
+
+# ------------------------------------------------------------------ seed
+## load one baked cave and lay its entrance on the mouth: lip = world point on the floor at the rock face
+func load_seed(id: String, lip: Vector3) -> void:
+	seed_id = id
+	var dir := ROOT + id + "/"
+	meta = JSON.parse_string(FileAccess.get_file_as_string(dir + "meta.json"))
+	plan = meta["plan"]
+	feats = meta["feats"]
+	stub = meta["stub"]
+	_wk = meta["walk"]
+	_wd = _bytes(dir + "walk.png")
+	_wd2 = _bytes(dir + "walk2.png")
+	# the stub point at s = 0 (the rock face) meets the lip
+	var c0 := Vector3.ZERO
+	var best := 1e9
+	for q in stub:
+		if absf(q[4]) < best:
+			best = absf(q[4])
+			c0 = Vector3(q[0], q[1], q[2])
+	lip_y = c0.y
+	origin = lip - RIGHT3 * c0.x - UP3 * c0.y - Vector3.UP * c0.z
+	_build_plate(dir)
+	_build_reveal()
+	trav.reset_gear()
+	trav.log.clear()
+	trav.auto = false
+	trav.way = []
+	_draw_ropes()
+
+
+func _bytes(path: String) -> PackedByteArray:
+	var img: Image = (load(path) as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGB8)
+	return img.get_data()
+
+
+func _tex(path: String) -> Texture2D:
+	return load(path)
+
+
+func _build_plate(dir: String) -> void:
+	var R := _v(meta["R"])
+	var U := _v(meta["U"])
+	var D := _v(meta["D"])
+	var tgt := _v(meta["TARGET"])
+	var cw: Dictionary = meta["cave_win"]
+	var x0: float = cw["cx"] - cw["w"] / 100.0
+	var x1: float = cw["cx"] + cw["w"] / 100.0
+	var y0: float = cw["cy"] - cw["h"] / 100.0
+	var y1: float = cw["cy"] + cw["h"] / 100.0
+	var corners := [Vector2(x0, y1), Vector2(x1, y1), Vector2(x1, y0), Vector2(x0, y0)]
+	var uvs := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	var pv := PackedVector3Array()
+	var tv := PackedVector2Array()
+	for i in [0, 1, 2, 0, 2, 3]:
+		var c: Vector2 = corners[i]
+		pv.append(to_world(tgt + R * c.x + U * c.y))
+		tv.append(uvs[i])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pv
+	arr[Mesh.ARRAY_TEX_UV] = tv
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	plate.mesh = m
+	plate.global_transform = Transform3D.IDENTITY
+	var dep: Texture2D = _tex(dir + "dep.png")
+	plate_mat.set_shader_parameter("t_flat", _tex(dir + "flat.jpg"))
+	plate_mat.set_shader_parameter("t_nrm", _tex(dir + "nrm.jpg"))
+	plate_mat.set_shader_parameter("t_dep", dep)
+	plate_mat.set_shader_parameter("t_mask", _tex(dir + "mask.png"))
+	plate_mat.set_shader_parameter("t_shade", _tex(dir + "shade.png"))
+	plate_mat.set_shader_parameter("win", Vector4(x0, y1, x1 - x0, y1 - y0))
+	plate_mat.set_shader_parameter("walk_rect", Vector4(_wk["x0"], _wk["y0"], _wk["s"] * _wk["nx"], _wk["s"] * _wk["ny"]))
+	plate_mat.set_shader_parameter("cam_c", tgt + D * 300.0)
+	plate_mat.set_shader_parameter("R_c", R)
+	plate_mat.set_shader_parameter("U_c", U)
+	plate_mat.set_shader_parameter("D_c", D)
+	plate_mat.set_shader_parameter("D_w", (to_world(D) - to_world(Vector3.ZERO)).normalized())
+	plate_mat.set_shader_parameter("dep0", float(meta["DEP0"]))
+	plate_mat.set_shader_parameter("depr", float(meta["DEPR"]))
+	plate_mat.set_shader_parameter("d_tex", Vector2(1.0 / dep.get_width(), 1.0 / dep.get_height()))
+	plate_mat.set_shader_parameter("lip_y", lip_y)
+
+
+# ------------------------------------------------------------------ frames
+func to_world(c: Vector3) -> Vector3:
+	return origin + RIGHT3 * c.x + UP3 * c.y + Vector3.UP * c.z
+
+
+func to_cave(w: Vector3) -> Vector3:
+	var d := w - origin
+	return Vector3(d.dot(RIGHT3), d.dot(UP3), d.y)
+
+
+## a ground direction in the world (x, z) -> cave map (x, y), and back
+func dir_to_cave(w: Vector2) -> Vector2:
+	return Vector2(w.x * RIGHT3.x + w.y * RIGHT3.z, w.x * UP3.x + w.y * UP3.z)
+
+
+func dir_to_world(c: Vector2) -> Vector2:
+	var w := RIGHT3 * c.x + UP3 * c.y
+	return Vector2(w.x, w.z)
+
+
+# ------------------------------------------------------------------ the walk map (Traverse asks these)
+func cell(x: float, y: float) -> Dictionary:
+	var i := floori((x - _wk["x0"]) / _wk["s"])
+	var j := floori((y - _wk["y0"]) / _wk["s"])
+	if i < 0 or j < 0 or i >= int(_wk["nx"]) or j >= int(_wk["ny"]):
+		return {}
+	var o := (j * int(_wk["nx"]) + i) * 3
+	var b := _wd[o + 2]
+	var f := _wd2[o + 2]
+	return {"h": (_wd[o] * 256 + _wd[o + 1]) / 65535.0 * 64.0 - 40.0, "ok": b > 0, "head": b / 255.0 * 5.1,
+		"wl": _wd2[o] / 255.0, "clr": _wd2[o + 1] / 255.0, "zone": (f & 128) > 0, "room": (f & 64) > 0, "rock": (f & 32) > 0}
+
+
+## bilinear over the cells you can stand on (only those near the height you are at; zref NAN = any)
+func floor_h(x: float, y: float, zref: float) -> float:
+	var sz: float = _wk["s"]
+	var fx: float = (x - _wk["x0"]) / sz - 0.5
+	var fy: float = (y - _wk["y0"]) / sz - 0.5
+	var i := floori(fx)
+	var j := floori(fy)
+	var tx := fx - i
+	var ty := fy - j
+	var sum := 0.0
+	var w := 0.0
+	for k in 4:
+		var a := i + (k & 1)
+		var b := j + (k >> 1)
+		var kw := (tx if (k & 1) else 1.0 - tx) * (ty if (k >> 1) else 1.0 - ty)
+		var c := cell(_wk["x0"] + (a + 0.5) * sz, _wk["y0"] + (b + 0.5) * sz)
+		if not c.is_empty() and c["ok"] and (is_nan(zref) or absf(c["h"] - zref) < 0.6):
+			sum += c["h"] * kw
+			w += kw
+	return sum / w if w > 0.0 else NAN
+
+
+## how far along the entrance passage a cave point is (negative = still outside the rock face)
+func s_of(p: Vector2) -> float:
+	var best := 1e9
+	var sv := -20.0
+	var w := 2.0
+	for q in stub:
+		var d := Vector2(q[0], q[1]).distance_to(p)
+		if d < best:
+			best = d
+			sv = q[4]
+			w = q[3]
+	if best < w + 2.2:
+		return sv
+	var c := cell(p.x, p.y)
+	if (not c.is_empty() and c["zone"]) or p.y > lip_y + 6.5:
+		return 40.0
+	return minf(-1.2, -best)
+
+
+## the world floor height under a world point when he is in the cave (fx prints, dust)
+func floor_world(w: Vector3) -> float:
+	var c := to_cave(w)
+	var h := floor_h(c.x, c.y, c.z)
+	return origin.y + (c.z if is_nan(h) else h)
+
+
+func near_captain(w: Vector3) -> bool:
+	return inside and main and Vector2(w.x - main.captain.global_position.x, w.z - main.captain.global_position.z).length() < 4.0
+
+
+# ------------------------------------------------------------------ the captain comes and goes
+## world mode: has he stepped in past the rock face? (call every physics frame while he is on foot)
+func check_enter(cap) -> bool:
+	if plan.is_empty():
+		return false
+	var c := to_cave(cap.global_position)
+	if c.y < lip_y - 4.0 or c.y > lip_y + 3.0:
+		return false
+	var sv := s_of(Vector2(c.x, c.y))
+	if sv < ENTER_S or sv > 6.0:
+		return false
+	var h := floor_h(c.x, c.y, NAN)
+	if is_nan(h):
+		return false
+	trav.place(Vector2(c.x, c.y), atan2(dir_to_cave(cap.facing).y, dir_to_cave(cap.facing).x))
+	inside = true
+	return true
+
+
+## cave mode: back out past the rock face?
+func check_leave() -> bool:
+	return trav.mode == "walk" and s_of(trav.p) < LEAVE_S
+
+
+## TEST panel / link: put him just inside the mouth
+func start_inside(cap) -> void:
+	var p := Vector2.ZERO
+	for q in stub:
+		if q[4] >= 1.5:
+			p = Vector2(q[0], q[1])
+			break
+	trav.place(p, PI * 0.5)
+	inside = true
+	cap.enter_cave(self)
+
+
+func world_of_captain() -> Vector3:
+	return to_world(Vector3(trav.p.x, trav.p.y, trav.z))
+
+
+# ------------------------------------------------------------------ actions for the HUD
+func actions() -> Array:
+	var out := []
+	if not inside:
+		return out
+	if trav.act_label != "":
+		out.append([trav.act_label, "cave_" + trav.act_id, true])
+	if out.size() < 3:
+		out.append(["LAMP", "cave_lamp", false])
+	return out
+
+
+var lamp_mode := "auto"           # auto | on | off
+
+
+func press(id: String) -> void:
+	if id == "cave_lamp":
+		lamp_mode = {"auto": "off", "off": "on", "on": "auto"}[lamp_mode]
+		return
+	trav.press(id.substr(5))
+	_draw_ropes()
+
+
+# ------------------------------------------------------------------ each frame
+func _process(delta: float) -> void:
+	if plan.is_empty() or main == null:
+		return
+	var cap = main.captain
+	var c3 := to_cave(cap.global_position)
+	var sv := s_of(trav.p) if inside else (s_of(Vector2(c3.x, c3.y)) if absf(c3.x) < 30.0 and c3.y > lip_y - 14.0 and c3.y < lip_y + 4.0 else -20.0)
+	s += (sv - s) * minf(1.0, delta * 3.0)
+	fade = smoothstep(-1.5, 8.0, s)
+	gate = smoothstep(-0.6, 1.4, s)
+	var lamp_on := lamp_mode == "on" or (lamp_mode == "auto" and s > 0.0)
+	lamp_k += ((1.0 if lamp_on else 0.0) - lamp_k) * minf(1.0, delta * 5.0)
+	dark.visible = fade > 0.002
+	dark_mat.set_shader_parameter("fade", fade)
+	plate.visible = gate > 0.002
+	plate_mat.set_shader_parameter("gate", gate)
+	plate_mat.set_shader_parameter("fade", fade)
+	plate_mat.set_shader_parameter("lamp_k", lamp_k)
+	_lamp()
+	_rev_t -= delta
+	if _rev_t <= 0.0 and s > -9.0:
+		_reveal()
+		_rev_t = 0.12
+	_reveal_draw(delta)
+	_world_shown(fade < 0.985)
+	# the view: zoom toward the passage as he walks in (approved walk-in: about 2x by 7 m in)
+	var rig = main.rig
+	if rig and "view_mix" in rig:
+		rig.view_mix = smoothstep(-7.0, 7.0, s)
+	if main.get("weather") and main.weather.get("_post"):
+		main.weather._post.visible = fade < 0.6
+	_captain_light()
+
+
+func _lamp() -> void:
+	var f := trav.face_s
+	var lad := trav.mode == "ladder"
+	var fd := Vector3(cos(f), sin(f), -0.6 if lad else -0.2).normalized()
+	var h := 1.68
+	if trav.mode == "walk":
+		h = {"stand": 1.68, "stoop": 1.2, "crawl": 0.45, "squeeze": 1.6}[trav.posture]
+	var lp := Vector3(trav.p.x, trav.p.y, trav.z + h) + fd * (-0.25 if lad else 0.14)
+	if not inside:
+		var c := to_cave(main.captain.global_position)
+		var fc: Vector2 = dir_to_cave(main.captain.facing)
+		fd = Vector3(fc.x, fc.y, -0.2).normalized()
+		lp = c + Vector3(0, 0, 1.68) + fd * 0.14
+	plate_mat.set_shader_parameter("lamp_p", lp)
+	plate_mat.set_shader_parameter("lamp_d", fd)
+
+
+# ------------------------------------------------------------------ while only the cave shows, the rest of the world rests
+func _world_shown(on: bool) -> void:
+	if on == _hidden.is_empty():
+		return
+	if not on:
+		for n in main.get_children():
+			if n == self or n == main.captain or n == main.rig or n is WorldEnvironment or n is DirectionalLight3D or n is CanvasLayer:
+				continue
+			if n.get_class() == "Node" or not (n is Node3D):
+				continue
+			if n == main.get("fx") or n == main.get("hf"):
+				continue
+			if n.visible:
+				n.visible = false
+				_hidden.append(n)
+	else:
+		for n in _hidden:
+			if is_instance_valid(n):
+				n.visible = true
+		_hidden.clear()
+
+
+# ------------------------------------------------------------------ the captain in the cave: lamp-lit, sorted against the plate
+func _make_captain_shader() -> Shader:
+	var code: String = CaptainSprite.SPRITE.code
+	var a := "render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;"
+	var b := "\tALBEDO = lit;\n}"
+	if code.find(a) < 0 or code.rfind(b) < 0:
+		push_warning("CavePlace: captain shader changed; cave light off")
+		return null
+	code = code.replace(a, "render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_always;\n"
+		+ "uniform float cave_k = 0.0;\nuniform vec3 cave_fwd = vec3(0.0, 0.0, 1.0);\nuniform float cave_lamp = 0.0;")
+	var i := code.rfind(b)
+	code = code.substr(0, i) + """	// in a cave: a faint cave ambient, and the lamp's light thrown back off the rock in front of him
+	if (cave_k > 0.0) {
+		float face_k = 0.5 + 0.5 * dot(n, normalize(cave_fwd));
+		vec3 cl = base * (vec3(0.16, 0.165, 0.19) + vec3(1.0, 0.88, 0.7) * cave_lamp * (0.3 + 0.5 * face_k));
+		lit = mix(lit, cl, cave_k);
+	}
+	ALBEDO = lit;
+	ALPHA = 1.0;
+}""" + code.substr(i + b.length())
+	var sh := Shader.new()
+	sh.code = code
+	return sh
+
+
+func _captain_light() -> void:
+	var cs: CaptainSprite = main.captain.sprite
+	if cs == null or _cap_shader == null:
+		return
+	var m: ShaderMaterial = cs._mat
+	var want := fade > 0.002
+	if want and m.shader != _cap_shader:
+		_cap_shader_was = m.shader
+		m.shader = _cap_shader
+		m.render_priority = 30
+	elif not want and m.shader == _cap_shader:
+		m.shader = _cap_shader_was if _cap_shader_was else CaptainSprite.SPRITE
+		m.render_priority = 0
+	if want:
+		var fw: Vector2 = dir_to_world(Vector2(cos(trav.face_s), sin(trav.face_s))) if inside else main.captain.facing
+		m.set_shader_parameter("cave_k", fade)
+		m.set_shader_parameter("cave_fwd", Vector3(fw.x, 0.25, fw.y))
+		m.set_shader_parameter("cave_lamp", lamp_k)
+
+
+# ------------------------------------------------------------------ effects: prints and dust on the cave floor
+func hook_fx(fx: Fx) -> void:
+	_fx_surface = fx.surface_fn
+	_fx_ground = fx.ground_fn
+	_fx_indoor = fx.indoor_fn
+	fx.surface_fn = func(p: Vector3) -> StringName:
+		if near_captain(p):
+			return &"dust"
+		return _fx_surface.call(p) if _fx_surface.is_valid() else &"dust"
+	fx.ground_fn = func(p: Vector3) -> float:
+		if near_captain(p):
+			return floor_world(p)
+		return _fx_ground.call(p) if _fx_ground.is_valid() else 0.0
+	fx.indoor_fn = func(p: Vector3) -> bool:
+		if near_captain(p):
+			return true
+		return _fx_indoor.call(p) if _fx_indoor.is_valid() else false
+
+
+# ------------------------------------------------------------------ ropes he rigged
+func _draw_ropes() -> void:
+	var im := ImmediateMesh.new()
+	var any := false
+	for f in feats:
+		if f["type"] != "pitch" or not trav.rig.has(f["tube"]):
+			continue
+		var n := Vector2(f["n"][0], f["n"][1])
+		var pts := [_v(f["anchor"]) + Vector3(0, 0, 0.08), _v(f["lip"]) + Vector3(0, 0, 0.05),
+			_v(f["lip"]) + Vector3(n.x * 0.32, n.y * 0.32, -0.25), _v(f["foot"]) + Vector3(-n.x * 0.18, -n.y * 0.18, 0.1)]
+		# a thin ribbon facing the camera (lines are 1 px on phones)
+		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in pts.size() - 1:
+			var a := to_world(pts[k])
+			var b := to_world(pts[k + 1])
+			var side := (b - a).cross(Vector3(-0.41, 0.57, 0.71)).normalized() * 0.025
+			for v in [a - side, a + side, b + side, a - side, b + side, b - side]:
+				im.surface_add_vertex(v)
+		im.surface_end()
+		any = true
+	ropes_mesh.mesh = im if any else null
+
+
+# ------------------------------------------------------------------ the reveal: the rock opens as far as your steps reach, and stays open
+func _build_reveal() -> void:
+	var q := 4
+	var nx: int = _wk["nx"]
+	var ny: int = _wk["ny"]
+	var gnx := ceili(nx / float(q))
+	var gny := ceili(ny / float(q))
+	var n := gnx * gny
+	_g = {"q": q, "gnx": gnx, "gny": gny, "n": n, "s": _wk["s"] * q, "ok": PackedByteArray(), "room": PackedByteArray(),
+		"h": PackedFloat32Array(), "seen": PackedFloat32Array(), "tgt": PackedFloat32Array(), "disp": PackedFloat32Array(),
+		"px": PackedByteArray(), "rect": Rect2i(), "dirty": true}
+	for k in ["ok", "room", "px"]:
+		_g[k].resize(n)
+	for k in ["h", "seen", "tgt", "disp"]:
+		_g[k].resize(n)
+	for j in gny:
+		for i in gnx:
+			var c := 0
+			var r := 0
+			var hs := 0.0
+			for b in q:
+				for a in q:
+					var ii := i * q + a
+					var jj := j * q + b
+					if ii >= nx or jj >= ny:
+						continue
+					var o := (jj * nx + ii) * 3
+					if _wd[o + 2] > 0:
+						c += 1
+						hs += (_wd[o] * 256 + _wd[o + 1]) / 65535.0 * 64.0 - 40.0
+						if _wd2[o + 2] & 64:
+							r += 1
+			var k := j * gnx + i
+			_g["ok"][k] = 1 if c > 0 else 0
+			_g["h"][k] = hs / c if c > 0 else 0.0
+			_g["room"][k] = 1 if r * 2 > c else 0
+	_rev_img = Image.create_from_data(gnx, gny, false, Image.FORMAT_L8, _g["px"])
+	_rev_tex = ImageTexture.create_from_image(_rev_img)
+	plate_mat.set_shader_parameter("t_rev", _rev_tex)
+	plate_mat.set_shader_parameter("rev_rect", Vector4(_wk["x0"], _wk["y0"], _g["s"] * gnx, _g["s"] * gny))
+
+
+func forget() -> void:
+	if _g.is_empty():
+		return
+	_g["seen"].fill(0.0)
+	_g["tgt"].fill(0.0)
+	_g["disp"].fill(0.0)
+	_g["px"].fill(0)
+	_g["dirty"] = true
+
+
+func _reveal() -> void:
+	var gnx: int = _g["gnx"]
+	var gny: int = _g["gny"]
+	var gs: float = _g["s"]
+	var pp := trav.p if inside else Vector2(to_cave(main.captain.global_position).x, to_cave(main.captain.global_position).y)
+	var ci := floori((pp.x - _wk["x0"]) / gs)
+	var cj := floori((pp.y - _wk["y0"]) / gs)
+	if ci < 1 or cj < 1 or ci >= gnx - 1 or cj >= gny - 1:
+		return
+	var ok: PackedByteArray = _g["ok"]
+	var hh: PackedFloat32Array = _g["h"]
+	var room: PackedByteArray = _g["room"]
+	var seen: PackedFloat32Array = _g["seen"]
+	var tgt: PackedFloat32Array = _g["tgt"]
+	var k0 := cj * gnx + ci
+	if not ok[k0]:
+		for dd in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var k: int = (cj + dd.y) * gnx + ci + dd.x
+			if ok[k]:
+				k0 = k
+				break
+	var dist := {k0: 0.0}
+	var heap := [[0.0, k0]]
+	var i0 := ci
+	var i1 := ci
+	var j0 := cj
+	var j1 := cj
+	while not heap.is_empty():
+		var top: Array = _hpop(heap)
+		var d: float = top[0]
+		var k: int = top[1]
+		if d > dist.get(k, 1e9):
+			continue
+		var i := k % gnx
+		var j := k / gnx
+		i0 = mini(i0, i); i1 = maxi(i1, i); j0 = mini(j0, j); j1 = maxi(j1, j)
+		var r := 1.0 - smoothstep(BUD - 2.8, BUD, d)
+		if r > seen[k]:
+			seen[k] = r
+		for b in range(-1, 2):
+			for a in range(-1, 2):
+				if a == 0 and b == 0:
+					continue
+				var ii := i + a
+				var jj := j + b
+				if ii < 0 or jj < 0 or ii >= gnx or jj >= gny:
+					continue
+				var k2 := jj * gnx + ii
+				if not ok[k2]:
+					continue
+				var nd := d + gs * (1.414 if (a != 0 and b != 0) else 1.0) * (0.3 if room[k2] else 1.0) + absf(hh[k2] - hh[k]) * 0.45
+				if nd < BUD and nd < dist.get(k2, 1e9):
+					dist[k2] = nd
+					_hpush(heap, [nd, k2])
+	# the walls around what you have seen open with it
+	i0 = maxi(0, i0 - 4); i1 = mini(gnx - 1, i1 + 4); j0 = maxi(0, j0 - 4); j1 = mini(gny - 1, j1 + 4)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			var k := j * gnx + i
+			var m := seen[k]
+			if not ok[k]:
+				for b in range(-3, 4):
+					for a in range(-3, 4):
+						var ii := i + a
+						var jj := j + b
+						if ii < 0 or jj < 0 or ii >= gnx or jj >= gny:
+							continue
+						m = maxf(m, seen[jj * gnx + ii])
+			tgt[k] = m
+	var rc := Rect2i(i0, j0, i1 - i0 + 1, j1 - j0 + 1)
+	_g["rect"] = rc if _g["rect"].size == Vector2i.ZERO else _g["rect"].merge(rc)
+
+
+func _reveal_draw(delta: float) -> void:
+	if _g.is_empty():
+		return
+	var rc: Rect2i = _g["rect"]
+	if rc.size == Vector2i.ZERO and not _g["dirty"]:
+		return
+	var gx: int = _g["gnx"]
+	var gy: int = _g["gny"]
+	var e := minf(1.0, delta * 2.6)
+	var tgt: PackedFloat32Array = _g["tgt"]
+	var d: PackedFloat32Array = _g["disp"]
+	var px: PackedByteArray = _g["px"]
+	var still := true
+	for j in range(rc.position.y, rc.end.y):
+		for i in range(rc.position.x, rc.end.x):
+			var k := j * gx + i
+			var t := tgt[k]
+			if t != d[k]:
+				var v := d[k] + (t - d[k]) * e
+				if absf(t - v) < 0.004:
+					v = t
+				d[k] = v
+				still = false
+	# soft front: each cell shows the blend of itself and its neighbours (no blocky edge where the opened part ends)
+	for j in range(maxi(1, rc.position.y - 1), mini(gy - 1, rc.end.y + 1)):
+		for i in range(maxi(1, rc.position.x - 1), mini(gx - 1, rc.end.x + 1)):
+			var k := j * gx + i
+			var v := (d[k] * 4.0 + (d[k - 1] + d[k + 1] + d[k - gx] + d[k + gx]) * 2.0 + d[k - gx - 1] + d[k - gx + 1] + d[k + gx - 1] + d[k + gx + 1]) / 16.0
+			px[k] = int(clampf(v, 0.0, 1.0) * 255.0)
+	_rev_img.set_data(gx, gy, false, Image.FORMAT_L8, px)
+	_rev_tex.update(_rev_img)
+	_g["dirty"] = false
+	if still:
+		_g["rect"] = Rect2i()
+
+
+static func _hpush(h: Array, it: Array) -> void:
+	h.append(it)
+	var i := h.size() - 1
+	while i > 0:
+		var p := (i - 1) >> 1
+		if h[p][0] <= h[i][0]:
+			break
+		var t = h[p]; h[p] = h[i]; h[i] = t
+		i = p
+
+
+static func _hpop(h: Array) -> Array:
+	var t: Array = h[0]
+	var l: Array = h.pop_back()
+	if not h.is_empty():
+		h[0] = l
+		var i := 0
+		while true:
+			var a := i * 2 + 1
+			var b := a + 1
+			var m := i
+			if a < h.size() and h[a][0] < h[m][0]:
+				m = a
+			if b < h.size() and h[b][0] < h[m][0]:
+				m = b
+			if m == i:
+				break
+			var tt = h[m]; h[m] = h[i]; h[i] = tt
+			i = m
+	return t
+
+
+static func _v(a: Array) -> Vector3:
+	return Vector3(a[0], a[1], a[2])

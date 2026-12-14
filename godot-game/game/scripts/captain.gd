@@ -21,7 +21,8 @@ const STROKE := 0.9             # metres per stroke (a ring on the water each st
 var main: Node3D
 var camera_rig: Node3D
 var touch: Node
-var mode := "world"             # world | ship | seat
+var mode := "world"             # world | ship | seat | cave (on a generated cave's walk map, places/cave)
+var cave: CavePlace            # the cave he is in (mode "cave")
 var lp := Vector2.ZERO          # ship-local x, z while aboard
 var facing := Vector2(1, 0)     # ground direction he looks (world x, z)
 var stance := 0                 # 0 stand, 1 kneel, 2 crawl
@@ -96,6 +97,24 @@ func place_ship(p: Vector2) -> void:
 	lp = p
 
 
+## onto a cave's walk map (CavePlace.check_enter / start_inside put him there first)
+func enter_cave(c: CavePlace) -> void:
+	cave = c
+	mode = "cave"
+	velocity = Vector3.ZERO
+	global_position = c.world_of_captain()
+	stance = 0
+
+
+## back out onto the open ground at the rock face
+func leave_cave() -> void:
+	var w: Vector3 = cave.world_of_captain()
+	mode = "world"
+	cave.inside = false
+	cave = null
+	place_world(Vector3(w.x, main.ground_height(w.x, w.z) + 0.05, w.z))
+
+
 ## walk by himself along the deck to a spot (aboard only); leave = step off the ramp foot at the end
 func walk_to(p: Vector2, leave := false) -> void:
 	if mode != "ship":
@@ -133,6 +152,12 @@ func _physics_process(delta: float) -> void:
 	var interior: Interior = main.interior
 	var flight: Flight = main.flight
 	_shape.disabled = mode != "world"
+	if mode == "cave":
+		_cave_step(delta, dir2, move, amount)
+		return
+	if mode == "world" and main.get("cave") and main.cave.check_enter(self):
+		enter_cave(main.cave)
+		return
 	if mode == "world":
 		velocity.x = flat.x
 		velocity.z = flat.z
@@ -188,8 +213,49 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 
 
+## on a cave map: the shared Traverse mechanics move him (posture from the roof and walls, climb, hop, drop, jump,
+## ladders, ropes); the sprite plays the matching move
+func _cave_step(delta: float, dir2: Vector2, move: Vector3, amount: float) -> void:
+	var t: Traverse = cave.trav
+	var wish := cave.dir_to_cave(Vector2(move.x, move.z)) * amount if amount > 0.01 else Vector2.ZERO
+	t.step(delta, wish, -dir2.y if absf(dir2.y) > 0.2 else 0.0)
+	if t.say != "" and main.get("ui") and main.ui.has_method("toast"):
+		main.ui.toast(t.say)
+	t.say = ""
+	global_position = cave.world_of_captain()
+	velocity = Vector3.ZERO
+	facing = cave.dir_to_world(Vector2(cos(t.face_s), sin(t.face_s)))
+	moving_speed = t.v if (t.moved or t.mode != "walk") else 0.0
+	if cave.check_leave():
+		leave_cave()
+		return
+	_crumb()
+	_animate_cave(delta)
+
+
+func _animate_cave(delta: float) -> void:
+	var t: Traverse = cave.trav
+	sprite.facing = facing
+	sprite.camera = camera_rig.camera if camera_rig else null
+	sprite.shown = true
+	sprite.indoor = true
+	sprite.torch = true
+	sprite.ground = &""
+	sprite.sink = 0.0
+	sprite.water_sink = 0.0
+	sprite.wear(delta, {"indoor": true, "temp": 14.0, "ground": &"dust", "stance": 2 if t.posture == "crawl" else 0, "speed": moving_speed})
+	var st := 0
+	if t.mode == "walk":
+		st = {"stand": 0, "stoop": 1, "crawl": 2, "squeeze": 1}[t.posture]
+	sprite.cave_move = t.mode + ":" + (t.act.get("kind", "") if t.mode == "act" else (t.lad["f"]["type"] if t.mode == "ladder" else t.posture))
+	sprite.cave_t = t.act.get("t", 0.0) if t.mode == "act" else (t.lad.get("t", 0.0) if t.mode == "ladder" else 0.0)
+	if t.mode == "ladder":
+		sprite.cave_h = float(t.lad["f"].get("h", 4.0))
+	sprite.drive(delta, moving_speed, st)
+
+
 func _crumb() -> void:
-	var m := "world" if mode == "world" else "ship"
+	var m := "world" if mode in ["world", "cave"] else "ship"
 	var p := pos2()
 	if crumbs.is_empty() or crumbs[-1]["m"] != m or crumbs[-1]["p"].distance_to(p) > 0.5:
 		crumbs.append({"m": m, "p": p})
@@ -201,6 +267,8 @@ func _animate(delta: float) -> void:
 	var hidden_aboard: bool = main != null and main.get("flight") != null and mode != "world" and lp.x > -22.0 and main.flight.inside < 0.999
 	sprite.shown = not (hidden_aboard and (main.flight.airborne() or main.flight.phase == "prep" or main.flight.inside > 0.0))
 	sprite.indoor = mode != "world" and lp.x > -22.0
+	sprite.torch = false
+	sprite.cave_move = ""
 	_wear(delta)
 	sprite.drive(delta, moving_speed if mode != "seat" else 0.0, stance)
 

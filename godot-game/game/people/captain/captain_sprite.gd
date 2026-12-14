@@ -61,6 +61,9 @@ var ground: StringName = &""    # &"snow", &"mud", &"ice", &"sand", &"wade", &"s
 var weather: StringName = &""   # &"cold", &"wind", &"rain", &"dust", &"hail", &"heat" or &""
 var health: StringName = &""    # &"leg", &"arm", &"bleed", &"dizzy", &"headache", &"tired", &"sick" or &""
 var coat := CaptainCoat.new()   # what his clothes have been through (see captain_coat.gd)
+var cave_move := ""              # set by the captain on a cave map: "walk:<posture>", "act:<kind>", "ladder:<ladder|pitch>" ("" = off)
+var cave_t := 0.0               # 0..1 through the current climb / jump, or up the ladder / rope
+var cave_h := 4.0               # metres of ladder or rope (one hand-over-hand cycle per 0.6 m)
 var _t := 0.0
 var _once := ""
 var _rev := false
@@ -253,6 +256,8 @@ func _idle_move(stance: int) -> String:
 
 ## pick the move from speed, stance, ground, weather and health, and advance it
 func drive(delta: float, speed: float, stance := 0) -> void:
+	if cave_move != "" and _drive_cave(delta, speed, stance):
+		return
 	if _down or _once == "faint" or _once == "getup":
 		advance(delta, 0.0)
 		return
@@ -281,6 +286,58 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 			_slip_cool = 6.0
 	_dizzy(delta, speed, stance)
 	advance(delta, speed)
+
+
+## cave moves (Traverse): climbs, jumps and drops play their move scrubbed by how far through they are; ladders and
+## ropes cycle with the height climbed; a squeeze shuffles sideways. Returns false to let the normal walk run.
+## Moves not rendered yet fall back to the nearest one there is (jump for hops and drops, kneel-in for climbs).
+func _drive_cave(delta: float, speed: float, stance: int) -> bool:
+	var kv := cave_move.split(":")
+	var kind := kv[1] if kv.size() > 1 else ""
+	var mv := ""
+	var scrub := -1.0
+	if kv[0] == "act":
+		if kind in ["jump", "hop", "drop"]:
+			mv = "jump"
+			scrub = cave_t if kind == "jump" else 0.35 + 0.65 * cave_t
+		elif kind in ["climb", "haul"]:
+			mv = ("haul" if kind == "haul" and _sheet.has("haul") else "climb") if _sheet.has("climb") else "kneelin"
+			scrub = cave_t
+		else:
+			return false
+	elif kv[0] == "ladder":
+		mv = ("ladder" if kind == "ladder" else "rope")
+		if not _sheet.has(mv):
+			mv = "ladder" if _sheet.has("ladder") else "idle"
+		if _sheet.has(mv) and mv != "idle":
+			var n := float(_sheet[mv]["n"])
+			scrub = fposmod(cave_t * cave_h / 0.6, 1.0)
+	elif kind == "squeeze" and _sheet.has("squeeze"):
+		_once = ""
+		_stance = 1
+		if speed > 0.1:
+			play("squeeze")
+		else:
+			play("squeeze")
+			_t = 0.0
+		advance(delta, speed)
+		return true
+	else:
+		return false
+	_once = ""
+	_rev = false
+	if not _sheet.has(mv):
+		mv = "idle"
+	move = mv
+	_stance = 0 if kv[0] != "act" else _stance
+	if scrub >= 0.0:
+		var n2 := float(_sheet[_name_of(mv)]["n"])
+		_t = clampf(scrub, 0.0, 0.999) * n2
+		foot_side = 0
+		show_frame()
+	else:
+		advance(delta, 0.0)
+	return true
 
 
 ## dizzy: now and then a lurch and catch step while walking, or a hand to the forehead while standing (not every loop)

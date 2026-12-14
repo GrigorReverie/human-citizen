@@ -21,6 +21,7 @@ var _cover_bar: ColorRect
 var _hud: CanvasLayer
 var t20: T20Ship
 const T20_SPOT := Vector2(30.0, 22.0)
+var cave: CavePlace              # the generated cave behind the cave rock (places/cave); link cave=<seed>, start=cave
 
 
 func _build_ground() -> void:
@@ -109,6 +110,7 @@ func _ready() -> void:
 		InputMap.action_add_event("stance", ev)
 	_build_hud()
 	_add_t20()
+	_add_cave()
 	if not _opts.has("at"):
 		captain.global_position = Vector3(-24.0, 0.05, 50.0)
 		captain.rotation.y = PI
@@ -130,6 +132,8 @@ func _ready() -> void:
 		weather._devils[0]["pos"] = Vector3(float(dz[0]), 0, float(dz[1]))
 		weather._devils[0]["born"] = true
 		weather._devils[0]["node"].material_override.set_shader_parameter("strength", 1.0)
+	if _opts.get("start", "") == "cave" or _opts.has("incave"):
+		go_to_cave(true)
 	if _opts.has("wxlive"):
 		weather.set_live(true)
 	if _opts.has("windfrom"):
@@ -241,6 +245,40 @@ func _add_t20() -> void:
 	if ship_shadow:
 		ship_shadow.watch(t20)
 	nav.block_rect(Rect2(T20_SPOT.x - T20Ship.HALF.x - 0.6, T20_SPOT.y - T20Ship.HALF.z - 0.6, T20Ship.HALF.x * 2.0 + 1.2, T20Ship.HALF.z * 2.0 + 1.2))
+
+
+## the generated cave: a baked seed laid behind the cave rock's mouth (default Emberseam: every kind of move)
+func _add_cave() -> void:
+	cave = CavePlace.new()
+	cave.name = "Cave"
+	cave.main = self
+	add_child(cave)
+	cave.load_seed(_opts.get("cave", "deep_3"), place.cave_lip)
+	if fx:
+		cave.hook_fx(fx)
+
+
+## MENU > PLAY: another baked cave behind the same mouth (he is put back outside it if he was in)
+func set_cave_seed(id: String) -> void:
+	if captain.mode == "cave":
+		captain.leave_cave()
+	cave.forget()
+	cave.load_seed(id, place.cave_lip)
+
+
+## MENU > PLAY: the captain in front of the cave rock's mouth, facing in (inside = just past the rock face)
+func go_to_cave(inside := false) -> void:
+	if captain.mode == "cave":
+		captain.leave_cave()
+	if captain.mode != "world":
+		captain.place_world(Vector3.ZERO)
+	if inside:
+		cave.start_inside(captain)
+	else:
+		var p: Vector3 = place.cave_lip - Vector3(HaldenFlats.UP.x, 0, HaldenFlats.UP.y) * 6.0
+		captain.place_world(Vector3(p.x, place.height_at(p.x, p.z) + 0.05, p.z))
+		captain.facing = HaldenFlats.UP
+	rig.snap()
 
 
 ## MENU > PLAY: the captain to the T-20's crew door
