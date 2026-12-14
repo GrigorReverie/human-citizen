@@ -1614,6 +1614,31 @@ func person_items(who: Person) -> Array:
 	return out
 
 
+## COMMS (mobiGlas): crew answer the radio from anywhere, squad or not (Grigor 20:03Z); pad people have no radio
+func radio_items(who: Person) -> Array:
+	if who.kind != "crew" and not main.people.squad.has(who):
+		return person_items(who)
+	var people: People = main.people
+	var out := []
+	out.append(["RADIO TALK", func(): speak_to(who, "talk"), false])
+	out.append(["REPORT", func(): speak_to(who, "report"), false])
+	out.append(["COME TO ME", func(): speak_to(who, "come"), true])
+	if not people.squad.has(who):
+		out.append(["WITH ME", func(): speak_to(who, "follow"), false])
+	else:
+		if who.order == "follow":
+			out.append(["HOLD", func(): speak_to(who, "hold"), false])
+		else:
+			out.append(["FOLLOW", func(): speak_to(who, "follow"), false])
+		out.append(["BACK TO POST", func(): speak_to(who, "post"), false])
+	if not people._can_talk(who):
+		out.append(["WALK UP", func():
+			main.captain.go_to(who.mode, who.lp, false, who)
+			main.touch.ping(who.mode, who.lp), false])
+	out.append(["LOOK", func(): look_at_person(who), false])
+	return out
+
+
 ## what a plain tap (or TALK) says to someone: crew talk shop; pad people get a hello first, then small talk
 func talk_id(p: Person) -> String:
 	if p.kind == "crew":

@@ -323,12 +323,12 @@ func go_to_brask() -> void:
 ## MENU > TESTS (shared panel, ui/test_checks.gd): what to try on this test link, with Go there spots
 func test_checks() -> Dictionary:
 	# interface round 3 (2026-12-14): half-sheet mobiGlas with 5 apps + full-screen Tactics
-	return {"key": "ui3-2", "title": "mobiGlas half sheet + Tactics", "items": [
+	return {"key": "ui3-3", "title": "mobiGlas half sheet + Tactics", "items": [
 		["The character icon opens the mobiGlas as a half sheet; you still see the captain above it", "pad"],
 		["Swipe up from the bottom also opens it; tap above it or drag the tabs down to close", ""],
 		["5 tabs only (You, Comms, Map, Jobs, Ship), one screen each, no menus inside", ""],
 		["YOU: bars, needs, stance, drink and rest all on one screen", ""],
-		["COMMS: tap a face, then its actions; radio log below", "far"],
+		["COMMS: tap any crew face (squad or not): radio talk, report, COME TO ME", "far"],
 		["MAP: pan and pinch, tap seen ground for a pin, WALK THERE walks him", ""],
 		["SHIP: hull and crew; tapping a crew row opens Comms on them", ""],
 		["Turn the phone sideways: the sheet takes the right half", ""],

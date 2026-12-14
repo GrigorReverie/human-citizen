@@ -774,6 +774,20 @@ func do(p: Person, action: String) -> void:
 			p.path.clear()
 			p.act = "holding here"
 			say(p, "Holding here.")
+		"come":
+			# come to the captain and wait beside him (does not join the squad)
+			var cap = main.captain
+			var cm: String = "world" if cap.mode == "world" else "ship"
+			if main.flight.airborne() and p.mode != cm:
+				say(p, "Not while we're in the air, Captain.")
+				return
+			if not p.go_to(cm, cap.pos2() + Vector2(1.2, 0.8), false):
+				say(p, "Can't find a way to you, Captain.")
+				return
+			p.order = "goto"
+			p.set_meta("face_to", Vector2.ZERO)
+			p.act = "coming to you"
+			say(p, "On my way, Captain.")
 		"post":
 			leave_squad(p)
 			p.order = ""

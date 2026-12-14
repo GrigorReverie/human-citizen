@@ -168,7 +168,7 @@ func _fill_acts() -> void:
 		return
 	var p := _sel
 	_who_lbl.text = "%s · %s" % [p.pname, main.people._where(p)]
-	for it in main.hud.person_items(p):
+	for it in main.hud.radio_items(p):
 		var ch := MgStyle.Chip.new(String(it[0]).capitalize(), it[2])
 		var fn: Callable = it[1]
 		var label: String = it[0]

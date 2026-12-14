@@ -65,6 +65,20 @@ func _process(_d) -> bool:
 			_touch(p, false)
 		46:
 			ok(not mg.is_open, "a tap above the sheet closes it")
+			var cr: Person = null
+			for q in main.people.crew:
+				if not main.people.squad.has(q) and not main.people._can_talk(q):
+					cr = q
+					break
+			if cr:
+				var labels := []
+				for it in main.hud.radio_items(cr):
+					labels.append(it[0])
+				ok("COME TO ME" in labels and "REPORT" in labels, "COMMS: %s (crew, not squad, far) has radio + COME TO ME" % cr.first)
+				for it in main.hud.radio_items(cr):
+					if it[0] == "COME TO ME":
+						it[1].call()
+				ok(cr.order == "goto" and cr.act == "coming to you", "COME TO ME sends them to you (%s, %s)" % [cr.order, cr.act])
 			var rook: Person = main.people.by_id["rook"]
 			main.people.join_squad(rook)
 			var cc: Vector3 = main.captain.global_position
