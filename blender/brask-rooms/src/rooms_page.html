@@ -30,22 +30,26 @@ button{font:inherit;border:0;border-radius:6px;padding:8px 12px;background:#ddd5
 #cap{position:absolute;width:calc(30px / var(--z,1));height:calc(30px / var(--z,1));margin:calc(-36px / var(--z,1)) 0 0 calc(-15px / var(--z,1));border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#e0a030;border:calc(4px / var(--z,1)) solid #fff3df;box-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:none;z-index:5}
 .lay{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}.lay button{padding:5px 10px;font-size:13px}.lay button.off{opacity:.45}
 .lights{display:flex;gap:4px;align-items:center;font-size:13px;color:var(--muted)}.lights button{padding:5px 9px;font-size:13px}.lights button.on{background:#7a2a22;color:#fff}
-.stage img.al{opacity:0}
-.stage .df{position:absolute;overflow:hidden;pointer-events:none}.stage .df img{top:0;max-width:none}
+/* light modes (Grigor 2026-12-14): the ROOM colour is steady; only the status beacons flash */
+.stage img.al,.stage img.en{opacity:0}
+.stage[data-light=danger] img.al,.stage[data-light=eng] img.en,.stage[data-light=engem] img.en{opacity:1}
 .stage[data-light=night] img.al{opacity:1;filter:brightness(.62)}
-.stage[data-light=danger] img.al{animation:pulse 1.3s ease-in-out infinite}
-@keyframes pulse{0%,100%{opacity:.3}50%{opacity:1}}
-.stage[data-light=eng] img.base{animation:eng 1.6s ease-in-out infinite}
-@keyframes eng{0%,100%{filter:none}50%{filter:sepia(.5) saturate(1.5) brightness(.93)}}
+.stage[data-light=dark] img,.stage[data-light=dark] .df{filter:brightness(.035)}
 .stage[data-light=night] .df{filter:sepia(1) saturate(3) hue-rotate(-38deg) brightness(.42)}
 .stage[data-light=danger] .df{filter:sepia(1) saturate(3) hue-rotate(-38deg) brightness(.72)}
+.stage[data-light=eng] .df,.stage[data-light=engem] .df{filter:sepia(.9) saturate(1.8) hue-rotate(5deg) brightness(.9)}
+.stage .df{position:absolute;overflow:hidden;pointer-events:none}.stage .df img{top:0;max-width:none}
 .lamp{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:2px;background:#b07a2c;box-shadow:0 0 6px 2px rgba(255,170,60,.35);pointer-events:none}
 .lamp.unl{animation:blinkA .34s steps(2) infinite}.lamp.open{background:#6dffa0;box-shadow:0 0 12px 5px rgba(93,255,138,.55)}
 @keyframes blinkA{0%{background:#ffb347;box-shadow:0 0 14px 6px rgba(255,179,71,.7)}100%{background:#6a4a1c;box-shadow:none}}
-.stage[data-light=danger] .lamp{animation:blinkR .5s steps(2) infinite}
-@keyframes blinkR{0%{background:#ff3a2a;box-shadow:0 0 16px 7px rgba(255,58,42,.75)}100%{background:#4a1410;box-shadow:none}}
 .stage[data-light=night] .lamp{background:#a02a20;box-shadow:0 0 8px 3px rgba(255,60,40,.35);animation:none}
-.stage[data-light=eng] .lamp{animation:blinkA .8s steps(2) infinite}
+.stage[data-light=dark] .lamp,.stage[data-light=dark] .bcn{display:none}
+.bcn{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#5a1d18;pointer-events:none}
+.bcn::after{content:"";position:absolute;left:50%;top:50%;width:240px;height:240px;margin:-120px 0 0 -120px;border-radius:50%;background:radial-gradient(rgba(255,60,40,.55),rgba(255,40,30,0) 70%);mix-blend-mode:screen;opacity:0}
+.stage[data-light=danger] .bcn,.stage[data-light=engem] .bcn{animation:bcn .9s steps(1) infinite}
+.stage[data-light=danger] .bcn::after,.stage[data-light=engem] .bcn::after{animation:bcng .9s steps(1) infinite}
+@keyframes bcn{0%{background:#ff4030;box-shadow:0 0 22px 9px rgba(255,64,48,.9)}50%{background:#5a1d18;box-shadow:none}}
+@keyframes bcng{0%{opacity:1}50%{opacity:0}}
 .pf{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,252,245,.85),rgba(255,252,245,0) 70%);pointer-events:none;animation:puff .9s ease-out forwards}
 @keyframes puff{0%{transform:scale(.2);opacity:.9}100%{transform:scale(1.6) translate(var(--dx),var(--dy));opacity:0}}
 </style></head><body>
@@ -54,11 +58,11 @@ button{font:inherit;border:0;border-radius:6px;padding:8px 12px;background:#ddd5
 <main>
 <div class="decks" id="decks"></div>
 <div class="tabs" id="tabs"></div>
-<div class="bar"><button class="main" id="all">Open all doors</button><button id="marks">Hide markers</button><button id="walk" style="display:none">Walk the captain's path</button><span class="lights" id="lights">Lights:<button data-l="normal" class="on">Normal</button><button data-l="night">Night red</button><button data-l="danger">Danger</button><button data-l="eng">Engineering</button></span><span class="lay" id="lay"></span><span class="sp"></span>
+<div class="bar"><button class="main" id="all">Open all doors</button><button id="marks">Hide markers</button><button id="walk" style="display:none">Walk the captain's path</button><span class="lights" id="lights">Lights:<button data-l="normal" class="on">Normal</button><button data-l="eng">Engineering</button><button data-l="engem">Eng. emergency</button><button data-l="danger">Evacuate</button><button data-l="night">Lights off</button><button data-l="dark">No power</button></span><span class="lay" id="lay"></span><span class="sp"></span>
 <button id="zo">−</button><button id="zi">+</button></div>
 <div class="view" id="view"><div class="stage" id="stage"></div></div>
 <p class="note" id="note"></p>
-<p class="legend">Doors unlock first (marker and door lamp turn amber, handles and dogs move), hiss, move, then settle at the stop; closing seals with a hiss and relocks. Lights: night red (steady), danger (red pulse, lamps flash red), engineering (amber). Cabin and pressure doors slide into the wall, escape hatches swing, crawl hatches swing, the wide hoist hatch parts in the middle, outer bay doors and the stern ramp drop outward. Near walls are cut at knee height so the captain is never hidden.</p>
+<p class="legend">Doors unlock first (marker and door lamp turn amber, handles and dogs move), hiss, move, then settle at the stop; closing seals with a hiss and relocks. Lights: the room colour never flashes, only the red status beacons high on the walls do. Engineering = yellow room; engineering emergency = yellow room + flashing red beacons; evacuate = red room + flashing red beacons; lights off = dim red; no power = pitch black. Cabin and pressure doors slide into the wall, escape hatches swing, crawl hatches swing, the wide hoist hatch parts in the middle, outer bay doors and the stern ramp drop outward. Near walls are cut at knee height so the captain is never hidden.</p>
 <div class="dec" id="dec"></div>
 </main>
 <script>
@@ -73,6 +77,8 @@ function pickDeck(id){curDeck=id;[...decksEl.children].forEach(b=>b.classList.to
   if(id==='ship'){show('ship');return}
   tab('deck','Whole deck');D.rooms.filter(r=>r.deck===id).forEach(r=>tab(r.id,r.title));show('deck')}
 function tab(id,label){const b=document.createElement('button');b.textContent=label;b.onclick=()=>show(id);b.dataset.id=id;tabs.appendChild(b)}
+function overlays(o,name,w,h,x,y){if((LIGHT==='night'||LIGHT==='danger')&&o.alert)addImg('img/'+name+'_alert.webp',w,h,x,y,'al');
+  if((LIGHT==='eng'||LIGHT==='engem')&&o.eng)addImg('img/'+name+'_eng.webp',w,h,x,y,'en')}
 function addImg(src,w,h,x,y,cls){const im=new Image();im.src=src;im.width=w;im.height=h;im.style.left=x+'px';im.style.top=y+'px';if(cls)im.className=cls;stage.appendChild(im);return im}
 function setFrame(g,k){const fr=g.d.f[k];if(!fr){g.f.style.display='none';return}const s=g.s,c=g.d.crop;
   if(!g.im.src)g.im.src='img/'+g.r.id+'_'+g.d.id+'.webp';g.f.style.left=(g.bx+(c[0]+fr[0])*s)+'px';g.f.style.top=(g.by+(c[1]+fr[1])*s)+'px';
@@ -89,7 +95,8 @@ function hot(r,d,g,front,minz){const k=key(r.id,d.id);const [x0,y0,x1,y1]=d.crop
 function build(list,offs,W,H){
   stage.innerHTML='';stage.style.width=W+'px';stage.style.height=H+'px';const front=[];
   list.forEach((r,i)=>{const [ox,oy]=offs[i];addImg('img/'+r.id+'.webp',r.w,r.h,ox,oy,'base');
-    if(LIGHT!=='normal'&&r.alert)addImg('img/'+r.id+'_alert.webp',r.w,r.h,ox,oy,'al');
+    overlays(r,r.id,r.w,r.h,ox,oy);
+    (r.beacons||[]).forEach(b=>{const e=document.createElement('b');e.className='bcn';e.style.left=(ox+b[0])+'px';e.style.top=(oy+b[1])+'px';front.push(e)});
     r.doors.forEach(d=>{const g=reg(r,d,ox,oy,1,true);hot(r,d,g,front)})});
   front.forEach(b=>stage.appendChild(b))}
 const HISS={p:1,h:1,c:1,w:1,b:1,r:1};
@@ -115,7 +122,7 @@ function apply(){stage.style.transform='scale('+zoom+')';stage.style.setProperty
 function doorLayer(r,ox,oy,s,front,nohot){ // door frames of room r placed by ship origin (ox,oy) in stage px at scale s
   r.doors.forEach(d=>{const g=reg(r,d,ox-r.o[0]*s,oy-r.o[1]*s,s,false);if(!state[key(r.id,d.id)])g.f.style.display='none';if(!nohot)hot(r,d,g,front,60)})}
 function deckView(dk){stage.innerHTML='';stage.style.width=dk.w+'px';stage.style.height=dk.h+'px';
-  addImg('img/'+dk.name+'.webp',dk.w,dk.h,0,0,'base');if(LIGHT!=='normal'&&dk.alert)addImg('img/'+dk.name+'_alert.webp',dk.w,dk.h,0,0,'al');
+  addImg('img/'+dk.name+'.webp',dk.w,dk.h,0,0,'base');overlays(dk,dk.name,dk.w,dk.h,0,0);
   const front=[];D.rooms.filter(r=>r.deck===dk.id).forEach(r=>doorLayer(r,dk.o[0],dk.o[1],dk.ppm/r.ppm,front));
   const ns='http://www.w3.org/2000/svg';const sv=document.createElementNS(ns,'svg');sv.setAttribute('width',dk.w);sv.setAttribute('height',dk.h);
   sv.style.position='absolute';sv.style.left=0;sv.style.top=0;
@@ -124,7 +131,7 @@ function deckView(dk){stage.innerHTML='';stage.style.width=dk.w+'px';stage.style
     const t=document.createElementNS(ns,'text');t.setAttribute('x',r.label[0]);t.setAttribute('y',r.label[1]);t.textContent=r.title;t.setAttribute('class','rl');sv.appendChild(t)});
   stage.appendChild(sv);front.forEach(b=>stage.appendChild(b));fit(dk.w)}
 // captain's path: stern ramp, hold, stairs to the forward gallery, upper corridor, lift lobby, flight deck (ship metres, z = floor)
-const PATH=[[-29,0,-1.6],[-26.6,0,-1.4],[-23.6,0,0],[-19,-1.2,0],[-17.6,-3.7,0],[-13.0,-3.7,3],[-12.6,-2.9,3],[1.2,-2.9,3],[9,-2.9,3],[14.6,-2.9,3],[16.2,-1.4,3],[18.4,0,3],[20.4,0,3],[22.4,0,3]];
+const PATH=[[-29,0,-1.6],[-26.6,0,-1.4],[-23.6,0,0],[-19.5,-3.4,0],[-17.4,-5.15,0],[-13.6,-5.15,3],[-12.6,-2.9,3],[1.2,-2.9,3],[9,-2.9,3],[14.6,-2.9,3],[16.2,-1.4,3],[18.4,0,3],[20.4,0,3],[22.4,0,3]];
 const PDOORS=[['hold','A0'],['corrU','A0'],['corrU','pd1'],['corrU','pd2'],['corrU','F6'],['lobby','F2']];
 let SV=null,walk=null;
 function shipView(){const ds=D.decks.filter(d=>d.w>0);stage.innerHTML='';
@@ -135,7 +142,7 @@ function shipView(){const ds=D.decks.filter(d=>d.w>0);stage.innerHTML='';
   const m=ds.find(d=>d.id==='main')||ds[0];SV={ox:-mx,oy:-my,ppm:m.ppm,R:m.R};
   const vis=['main','up','roof'].filter(id=>ds.some(d=>d.id===id)&&!hide[id]),top=vis[vis.length-1];
   ['main','up','roof'].forEach(id=>{const i=ds.findIndex(d=>d.id===id);if(i<0||hide[id])return;const d=ds[i];
-    addImg('img/'+d.name+'.webp',d.w,d.h,pos[i][0]-mx,pos[i][1]-my,'base');if(LIGHT!=='normal'&&d.alert)addImg('img/'+d.name+'_alert.webp',d.w,d.h,pos[i][0]-mx,pos[i][1]-my,'al');
+    addImg('img/'+d.name+'.webp',d.w,d.h,pos[i][0]-mx,pos[i][1]-my,'base');overlays(d,d.name,d.w,d.h,pos[i][0]-mx,pos[i][1]-my);
     const ox=pos[i][0]-mx+d.o[0],oy=pos[i][1]-my+d.o[1];D.rooms.filter(r=>r.deck===id).forEach(r=>doorLayer(r,ox,oy,d.ppm/r.ppm,front,id!==top))});
   front.forEach(b=>stage.appendChild(b));
   const c=document.createElement('div');c.id='cap';stage.appendChild(c);placeCap(walk?walk.p:PATH[0]);fit(Mx-mx)}

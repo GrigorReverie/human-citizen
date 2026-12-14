@@ -10,6 +10,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for p in (HERE, os.path.join(HERE, '..', 'props-kit'), '/home/user/kit'):
     if os.path.isdir(p) and p not in sys.path: sys.path.insert(0, p)
 import bpy, bmesh
+import klib
+# HEADING 0 (Grigor 2026-12-14): nose up-right, stern + ramp toward the camera. Camera from aft-port (AZ -135):
+# near walls P (port) + A (aft) are knee-cut, far walls S (starboard) + F (forward) stand full.
+HDG0 = True
+if HDG0: klib.AZ = -135.0
+NEAR = 'PA' if HDG0 else 'PF'
+FAR = 'SF' if HDG0 else 'SA'
 from mathutils import Vector, Matrix
 from klib import sc, setup, proj, render_all, reset, MATS, hx, link, box, M
 import parts7 as P
@@ -95,12 +102,14 @@ def plan_run(a0, a1, fixed):
     fill(cur, a1, slots)
     return slots
 
+BEACONS = []
 def build_room(R, quick=False):
+    BEACONS.clear()
     """Returns dict(doors=[...]) after building every object of room R in the scene."""
     mk = P.mats(); mp = mk
     rng = random.Random(R['id'])
     doors = []
-    near = set(R.get('near', 'PF')); WZ = R.get('wall_sz', 1.)
+    near = set(R.get('near', NEAR)); WZ = R.get('wall_sz', 1.)
     global TOPZ; TOPZ = 2.4 * WZ + .05 if WZ < 1 else None
     for side in 'SAPF':
         kind = R['sides'].get(side)
@@ -143,6 +152,7 @@ def build_room(R, quick=False):
             xe, ye = side_pos(R, side, a1)
             place(P.MODULES['H_rib' if kind == 'H' else 'F_post'], mk, TT(xe, ye, ROT[side], 1., 0., WZ), tag)
     for (side, u, v, kind, uz) in R.get('upper', []):
+        if side in near: continue
         n = max(1, int(round((v - u) / 1.5))); sc_ = (v - u) / (1.5 * n)
         for i in range(n):
             c = u + (i + .5) * (v - u) / n; x, y = side_pos(R, side, c)
@@ -151,8 +161,10 @@ def build_room(R, quick=False):
         place(P.MODULES['H_rib' if kind == 'H' else 'F_post'], mk, TT(xe, ye, ROT[side], 1., uz), 'far')
     for (cx, cy, cz) in R.get('upper_corners', []):
         place(P.MODULES['C_corner'], mk, TT(cx, cy, 0, 1., cz), 'far')
-    if R['sides'].get('S') and R['sides'].get('A') and 'S' not in near and 'A' not in near:
-        place(P.MODULES['C_corner'], mk, TT(R['x0'], R['y1'], 0, 1., 0., WZ), 'far')
+    fa = FAR[1]
+    if R['sides'].get('S') and R['sides'].get(fa) and 'S' not in near and fa not in near:
+        if fa == 'A': place(P.MODULES['C_corner'], mk, TT(R['x0'], R['y1'], 0, 1., 0., WZ), 'far')
+        else: place(P.MODULES['C_corner'], mk, TT(R['x1'], R['y1'], -90, 1., 0., WZ), 'far')
     # partitions inside the room (always knee-cut): (x0,y0,x1,y1) segments, doors given separately
     for seg in R.get('parts', []):
         (xa, ya, xb, yb) = seg[:4]; face = seg[4] if len(seg) > 4 else None; pz = seg[5] if len(seg) > 5 else 0.
@@ -196,6 +208,7 @@ def build_room(R, quick=False):
         if it.get('mirror'): T = T @ Matrix.Diagonal((-1, 1, 1, 1))
         dtag = 'cut' if it.get('side') in near else 'item'          # items on a near wall are knee-cut with it
         place(fn, mk if name in P.MODULES else mp, T, it.get('tag', dtag))
+        if name == 'K_beacon': BEACONS.append(T @ Vector((0, -.14, K3.BEACON_Z)))   # lens centre, lit by the page / game
     # dark space beyond far-wall doorways (the next room in shadow)
     for dd in doors:
         if dd['cut']: continue
@@ -289,7 +302,7 @@ def room_lights(R):
         if o.type == 'LIGHT': bpy.data.objects.remove(o, do_unlink=True)
     sun = bpy.data.lights.new('key', 'SUN'); sun.angle = math.radians(25); sun.energy = 2.2; sun.color = hx('#fff1dc')[:3]
     so = bpy.data.objects.new('key', sun); link(so)
-    so.rotation_euler = Vector((.42, -.62, .66)).normalized().to_track_quat('Z', 'Y').to_euler()
+    so.rotation_euler = Vector(((-.62, -.42, .66) if HDG0 else (.42, -.62, .66))).normalized().to_track_quat('Z', 'Y').to_euler()
     lamps = R.get('lamps')
     if lamps is None:
         lamps = []
@@ -304,7 +317,7 @@ def room_lights(R):
     fl = bpy.data.lights.new('fill', 'AREA'); fl.energy = 60; fl.size = 6; fl.color = hx('#b9c8de')[:3]
     fo = bpy.data.objects.new('fill', fl); link(fo)
     cx, cy = (R['x0'] + R['x1']) / 2, (R['y0'] + R['y1']) / 2
-    fo.location = (cx + 5, cy - 5, 1.5)
+    fo.location = ((cx - 5, cy - 5, 1.5) if HDG0 else (cx + 5, cy - 5, 1.5))
     fo.rotation_euler = (Vector((cx, cy, 1.0)) - fo.location).to_track_quat('-Z', 'Y').to_euler()
     sc().world.node_tree.nodes['Background'].inputs[1].default_value = .4
 
@@ -349,7 +362,7 @@ def run_room(R, out, ppm, samples, flags):
     R3 = s.camera.matrix_world.to_3x3()
     info = dict(name=R['id'], room=R['id'], title=R.get('title', R['id']), ppm=ppm, paint_res=int(ppm * 4), w=s.render.resolution_x,
                 h=s.render.resolution_y, origin_px=proj((0, 0, 0)), deck=R.get('deck', 'up'), R=[list(R3.col[0]), list(R3.col[1]), list(R3.col[2])],
-                box=[R['x0'], R['x1'], R['y0'], R['y1']], doors=[])
+                box=[R['x0'], R['x1'], R['y0'], R['y1']], doors=[], beacons=[proj(tuple(p)) for p in BEACONS])
     # door frame crops (same camera)
     for dd in B['doors']:
         hw = K3.WIDTH[dd['type']] / 2 + .25; bo = dict(b=2.5, r=2.9).get(dd['type'], .45); zl = -.9 if dd['type'] == 'r' else -.05

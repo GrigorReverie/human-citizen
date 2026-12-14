@@ -9,6 +9,18 @@ for p in (os.path.join(HERE, 'v3'), '/mnt/project-files/human-citizen/brask-blue
 sys.path.insert(0, V3)
 import data as D
 
+# HEADING 0 (2026-12-14): camera from aft-port, so far walls are S + F. Wall items and inserts that were
+# designed for the old far aft wall move to the forward wall (same position along it); glass stays where it is.
+HDG0 = True
+FAR = 'SF' if HDG0 else 'SA'
+SWAP = {'A': 'F', 'F': 'A'}
+def to_hdg0(R):
+    if not HDG0: return R
+    for it in R.get('items', []):
+        if it.get('side') in SWAP: it['side'] = SWAP[it['side']]
+    R['inserts'] = [(SWAP.get(sd, sd) if 'window' not in mod else sd, pos, mod) for (sd, pos, mod) in R.get('inserts', [])]
+    return R
+
 SYSK = dict(Power='PWR', Coolant='CLN', Fuel='FUE', Hydraulics='HYD', Air='AIR', Data='DAT', Water='WTR')
 
 def auto(R, deck='up'):
@@ -42,19 +54,19 @@ def auto(R, deck='up'):
         if R.get('no_el'): break
         if dk == deck and x0 <= x <= x1 and y0 <= y <= y1:
             b = near_side(x, y, .6)
-            if b and b[0] in R.get('far', 'SA'): R['items'].append(dict(n='B_emlocker', side=b[0], at=b[2]))
+            if b and b[0] in R.get('far', FAR): R['items'].append(dict(n='B_emlocker', side=b[0], at=b[2]))
     for (dk, x, y) in D.FS:
         if R.get('no_fs'): break
         if dk == deck and x0 <= x <= x1 and y0 <= y <= y1:
             b = near_side(x, y, .6)
-            if b and b[0] in R.get('far', 'SA'): R['items'].append(dict(n='B_firepoint', side=b[0], at=b[2]))
+            if b and b[0] in R.get('far', FAR): R['items'].append(dict(n='B_firepoint', side=b[0], at=b[2]))
     return R
 
 def room(id, **k):
     r = [q for q in D.ROOMS if q['id'] == id][0]
     R = dict(id=id, title=r['n'], x0=r['x0'], x1=r['x1'], y0=r['y0'], y1=r['y1'], deck=r['deck'])
     R.update(k)
-    return auto(R, r['deck'])
+    return auto(to_hdg0(R), r['deck'])
 
 ROOMS = {}
 def add(R): ROOMS[R['id']] = R; return R
@@ -94,7 +106,7 @@ add(room('cap', title="Captain's quarters", sides=dict(S='H', A='F', P='F', F='F
     inserts=[('A', -1.3, 'F_screen')],
     items=[dict(n='capdesk', side='A', at=-1.3), dict(n='charttable', x=12.4, y=.2), dict(n='safe', side='A', at=1.85),
            dict(n='capbed', side='S', at=10.35, off=.27, sx=.89), dict(n='B_lockers', side='A', at=3.0),
-           dict(n='head', side='S', at=12.85, off=.08), dict(n='K_shower', x=13.92, y=4.2, rot=-90, tag='cut'), dict(n='B_firepoint', side='A', at=.02)]))
+           dict(n='head', side='S', at=12.85, off=.08), dict(n='K_shower', x=13.92, y=4.2, rot=-90), dict(n='B_firepoint', side='A', at=.02)]))
 
 # ---------------------------------------------------------------- lift lobby (top stop of the lift)
 add(room('lobby', title='Lift lobby', sides=dict(S='H', A='F', P='H', F='F'), no_fs=True,
@@ -152,11 +164,9 @@ _hold = room('hold', title='Cargo hold', sides=dict(S='H', A='F', P='H', F='F'),
     floors=[(-23.4, -6.6, -4.5, 6.6)],   # catwalks + gallery live on the upper deck (room holdU) so they never hide the captain below
     lamps=[(x, y, z) for x in (-20.5, -15.5) for y in (-3.0, 3.0) for z in (5.2,)] + [(x, y) for x in (-10.0, -6.5) for y in (-3.5, 0.0, 3.5)],
     lampW=90,
-    items=[dict(n='stairs', x=-14.55, y=-3.62, rot=0),
-           dict(n='hoist', x=-18.0, y=0.0, rot=90, z=0.),
-           dict(n='crate', x=-19.5, y=4.9), dict(n='crate', x=-18.45, y=4.9), dict(n='crate', x=-19.5, y=3.85), dict(n='crate', x=-19.5, y=4.9, z=.95),
-           dict(n='cargonet', side='S', at=-15.6), dict(n='tiedown', x=-16.5, y=1.2), dict(n='tiedown', x=-16.5, y=-1.2, rot=180),
-           dict(n='sled', x=-8.0, y=-2.0, rot=90),
+    items=[dict(n='stairs', x=-15.75, y=-5.15, rot=180),   # against the port hull, foot aft at x -16.9, top at the landing grate x -14.6 (Grigor 2026-12-14: keep the hold floor clear)
+           # cargo floor stays EMPTY: crates and loose gear only appear when the player loads them (Grigor 2026-12-14)
+           dict(n='cargonet', side='S', at=-15.6),
            dict(n='B_emlocker', side='A', at=-5.85), dict(n='B_firepoint', side='S', at=-21.0),
            dict(n='B_lockers', side='S', at=-6.2), dict(n='B_shelf', side='S', at=-10.0)])
 add(_hold)
@@ -172,11 +182,12 @@ def _rails(n, a0, a1, fixed, rot, off):
     return out
 add(auto(dict(id='holdU', title='Hold catwalks', x0=-23.4, x1=-12.0, y0=-6.6, y1=6.6, deck='up', sides={}, auto_panels=False,
     no_el=True, no_fs=True,
-    floors=[(-23.4, 4.4, -13.2, 6.6, 0.0, 'G_grate'), (-23.4, -6.6, -13.2, -4.4, 0.0, 'G_grate'),
+    floors=[(-23.4, 4.4, -13.2, 6.6, 0.0, 'G_grate'), (-23.4, -6.6, -18.2, -4.4, 0.0, 'G_grate'), (-14.5, -6.6, -13.2, -4.4, 0.0, 'G_grate'),
             (-23.4, -4.4, -21.9, 4.4, 0.0, 'G_grate'), (-13.2, -6.6, -12.0, 6.6, 0.0, 'G_grate')],
     lamps=[(x, y, 2.2) for x in (-20.5, -15.5) for y in (-3.0, 3.0)], lampW=90,
-    items=_rails(6, -21.9, -13.2, 4.4, 0, .72) + _rails(6, -21.9, -13.2, -4.4, 180, -.72)
-          + _rails(6, -4.4, 4.4, -21.9, 90, -.72) + _rails(5, -2.8, 4.4, -13.2, -90, .72)), 'up'))
+    items=_rails(6, -21.9, -13.2, 4.4, 0, .72) + _rails(3, -21.9, -18.2, -4.4, 180, -.72) + _rails(1, -6.6, -4.4, -18.2, 90, -.72)
+          + _rails(1, -14.5, -13.2, -4.4, 180, -.72)
+          + _rails(6, -4.4, 4.4, -21.9, 90, -.72) + _rails(6, -4.4, 4.4, -13.2, -90, .72)), 'up'))   # port catwalk opens over the wall stairs
 
 # ---------------------------------------------------------------- power room: plant on its skid, batteries, switchboard
 add(room('power', title='Power room', sides=dict(S='H', A='F', P='F', F='F'), auto_panels=False, no_fs=True,
@@ -293,3 +304,41 @@ add(room('dcrawl', title='Roof crawlway', sides=dict(S='H', A='F', P='H', F='F')
 add(room('lock', title='Roof airlock', sides=dict(S='H', A='F', P='H', F='F'), auto_panels=False, no_el=True, no_fs=True,
     items=[dict(n='lift', x=16.5, y=0, tag='itemc'), dict(n='suitlocker', side='S', at=18.25, sx=.9), dict(n='B_emlocker', side='A', at=1.35),
            dict(n='B_firepoint', side='A', at=-1.35)]))
+
+# ---------------------------------------------------------------- HEADING 0: clear the forward-wall doors (Pip, 2026-12-14)
+def _fix(rid, n, at=None, side='F'):
+    for it in ROOMS[rid]['items']:
+        if it['n'] == n and it.get('side') == side: it['at'] = at; return
+    raise KeyError((rid, n))
+def _ins(rid, mod, pos):
+    ROOMS[rid]['inserts'] = [(s, (pos if m == mod else p), m) for (s, p, m) in ROOMS[rid]['inserts'] if pos is not None or m != mod]
+if HDG0:
+    _fix('galley', 'B_tankwall', -0.55); _fix('galley', 'B_emlocker', -1.85); _ins('galley', 'F_vent', None)
+    _fix('cap', 'safe', 2.1); _fix('cap', 'B_firepoint', 4.4); _ins('cap', 'F_svc_DAT', 5.2)
+    _fix('power', 'fusewall', 2.4)
+    _fix('prep', 'B_emlocker', -2.4)
+    _ins('hold', 'F_svc_HYD', 5.0)
+    _ins('dflat', 'F_svc_HYD', 2.0)
+
+# ---------------------------------------------------------------- status beacons (Grigor 2026-12-14): wall strobes on the far walls of
+# every standing-height room, high in the dark band, clear of doors, tall wall items and windows. Lit by the page / game.
+BW = dict(p=1.4, d=1.1, h=1.0, c=.8, b=3.2, w=3.0, r=5.0)
+def _beacons(R):
+    if R.get('wall_sz', 1.) < 1 or not R.get('sides'): return
+    for side in FAR:
+        if side not in R['sides']: continue
+        a0, a1 = (R['x0'], R['x1']) if side in 'SP' else (R['y0'], R['y1'])
+        L = a1 - a0; n = 1 if L < 9 else (2 if L < 16 else 3)
+        block = [(d['pos'], BW.get(d['type'], 1.2) / 2 + .6) for d in R.get('doors', []) if d['side'] == side]
+        block += [(it['at'], .75) for it in R.get('items', []) if it.get('side') == side]
+        block += [(p, .8) for (sd, p, mod) in R.get('inserts', []) if sd == side and 'window' in mod]
+        for i in range(n):
+            tgt = a0 + L * (i + .5) / n
+            for k in range(80):
+                for c in (tgt + .1 * k, tgt - .1 * k):
+                    if a0 + .6 <= c <= a1 - .6 and all(abs(c - p) > r for (p, r) in block): break
+                else: continue
+                break
+            else: continue
+            R['items'].append(dict(n='K_beacon', side=side, at=round(c, 2))); block.append((c, 1.0))
+for _R in ROOMS.values(): _beacons(_R)

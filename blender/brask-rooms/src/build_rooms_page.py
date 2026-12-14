@@ -50,6 +50,9 @@ for rid in ORDER + sorted(set(os.listdir(src)) - set(ORDER) - {'deckU', 'deckM',
     pa = d + '/alert/%s_alert_painted.png' % rid
     alert = os.path.exists(pa)
     if alert: Image.open(pa).convert('RGBA').save(dst + '/img/%s_alert.webp' % rid, quality=80, method=5)
+    pe = d + '/eng/%s_eng_painted.png' % rid
+    eng = os.path.exists(pe)
+    if eng: Image.open(pe).convert('RGBA').save(dst + '/img/%s_eng.webp' % rid, quality=80, method=5)
     doors = []
     for di in info.get('doors', []):
         fr = []; crops = []; sx = 0
@@ -69,7 +72,8 @@ for rid in ORDER + sorted(set(os.listdir(src)) - set(ORDER) - {'deckU', 'deckM',
                           so=di['seq_open'], sc=di['seq_close'], lamp=di.get('lamp'), c=di.get('c')))
     x0, x1, y0, y1 = info['box']
     rooms.append(dict(id=rid, title=info.get('title', rid), w=info['w'], h=info['h'], o=info['origin_px'], ppm=info['ppm'], doors=doors,
-                      box=info['box'], alert=alert, note=NOTE.get(rid, ''), deck=info.get('deck', 'up'), depth=-.579 * (x0 + x1) / 2 + .579 * (y0 + y1) / 2))
+                      box=info['box'], alert=alert, note=NOTE.get(rid, ''), deck=info.get('deck', 'up'), depth=.579 * (x0 + x1) / 2 + .579 * (y0 + y1) / 2,   # far-ness for draw order (heading 0 camera from aft-port)
+                      beacons=[[round(v, 1) for v in b] for b in info.get('beacons', [])], eng=eng))
     print('room', rid, info['w'], info['h'], len(doors))
 decks = []
 for (dk, name, label) in DECKS:
@@ -79,8 +83,10 @@ for (dk, name, label) in DECKS:
         Image.open(dd + '/%s_painted.png' % name).convert('RGBA').save(dst + '/img/%s.webp' % name, quality=84, method=5)
         pa = dd + '/alert/%s_alert_painted.png' % name
         if os.path.exists(pa): Image.open(pa).convert('RGBA').save(dst + '/img/%s_alert.webp' % name, quality=78, method=5)
+        pe = dd + '/eng/%s_eng_painted.png' % name
+        if os.path.exists(pe): Image.open(pe).convert('RGBA').save(dst + '/img/%s_eng.webp' % name, quality=78, method=5)
         decks.append(dict(id=dk, name=name, label=label, w=di['w'], h=di['h'], o=di['origin_px'], ppm=di['ppm'], R=di['R'], rooms=di['rooms'],
-                          alert=os.path.exists(pa)))
+                          alert=os.path.exists(pa), eng=os.path.exists(pe)))
     else:
         decks.append(dict(id=dk, name=name, label=label, w=0, h=0, rooms=[]))
 data = json.dumps(dict(rooms=rooms, decks=decks))

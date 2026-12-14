@@ -358,3 +358,18 @@ def K_airhandler(m):
     torus(.21, .025, (0, .3, 2.36), m['frame_dk'], None, 32, 6)
     return r
 P.MODULES['K_airhandler'] = K_airhandler
+
+# ---------------------------------------------------------------- status beacon (wall strobe), reusable kit part (Grigor 2026-12-14):
+# housing unlit in the render; the game / page lights its lens: red flash = evacuate or engineering emergency.
+BEACON_Z = 2.25
+def K_beacon(m):
+    z = BEACON_Z
+    box(.07, .32, .05, (0, .14, z), m['frame'], bevel=.004)                     # bracket arm back to the wall (reaches a leaning hull lining)
+    box(.26, .03, .2, (0, .3, z), m['frame_dk'], bevel=.004)                    # wall plate (hidden in flat walls)
+    box(.22, .1, .13, (0, -.02, z), m['frame_dk'], bevel=.008)                  # housing
+    lens = M('beacon_lens', '#7c2b25', .2, 0, 0)
+    cyl(.062, .08, (0, -.1, z), lens, (90, 0, 0), verts=20)   # lens (unlit)
+    for zz in (z - .035, z + .035): box(.15, .012, .012, (0, -.15, zz), m['steel'], bevel=0)   # guard bars
+    box(.22, .012, .03, (0, -.075, z - .09), m['orange'], bevel=.002)           # hazard strip
+    return dict(family='beacon')
+P.MODULES['K_beacon'] = K_beacon
