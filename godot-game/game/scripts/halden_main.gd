@@ -21,6 +21,7 @@ var _cover_bar: ColorRect
 var _hud: CanvasLayer
 var t20: T20Ship
 const T20_SPOT := Vector2(30.0, 22.0)
+var cave: CavePlace              # the generated cave behind the cave rock (places/cave); link cave=<seed>, start=cave
 
 
 func _build_ground() -> void:
@@ -106,6 +107,7 @@ func _ready() -> void:
 		InputMap.action_add_event("stance", ev)
 	_build_hud()
 	_add_t20()
+	_add_cave()
 	if not _opts.has("at"):
 		captain.global_position = Vector3(-24.0, 0.05, 50.0)
 		captain.rotation.y = PI
@@ -127,6 +129,8 @@ func _ready() -> void:
 		weather._devils[0]["pos"] = Vector3(float(dz[0]), 0, float(dz[1]))
 		weather._devils[0]["born"] = true
 		weather._devils[0]["node"].material_override.set_shader_parameter("strength", 1.0)
+	if _opts.get("start", "") == "cave" or _opts.has("incave"):
+		go_to_cave(true)
 	if _opts.has("wxlive"):
 		weather.set_live(true)
 	if _opts.has("windfrom"):
@@ -239,7 +243,84 @@ func _add_t20() -> void:
 	nav.block_rect(Rect2(T20_SPOT.x - T20Ship.HALF.x - 0.6, T20_SPOT.y - T20Ship.HALF.z - 0.6, T20Ship.HALF.x * 2.0 + 1.2, T20Ship.HALF.z * 2.0 + 1.2))
 
 
+## the generated cave: a baked seed laid behind the cave rock's mouth (default Emberseam: every kind of move)
+func _add_cave() -> void:
+	cave = CavePlace.new()
+	cave.name = "Cave"
+	cave.main = self
+	add_child(cave)
+	cave.load_seed(_opts.get("cave", "deep_3"), place.cave_lip)
+	if fx:
+		cave.hook_fx(fx)
+
+
+## MENU > PLAY: another baked cave behind the same mouth (he is put back outside it if he was in)
+func set_cave_seed(id: String) -> void:
+	if captain.mode == "cave":
+		captain.leave_cave()
+	cave.forget()
+	cave.load_seed(id, place.cave_lip)
+
+
+## MENU > PLAY: the captain in front of the cave rock's mouth, facing in (inside = just past the rock face)
+func go_to_cave(inside := false) -> void:
+	if captain.mode == "cave":
+		captain.leave_cave()
+	if captain.mode != "world":
+		captain.place_world(Vector3.ZERO)
+	if inside:
+		cave.start_inside(captain)
+	else:
+		var p: Vector3 = place.cave_lip - Vector3(HaldenFlats.UP.x, 0, HaldenFlats.UP.y) * 6.0
+		captain.place_world(Vector3(p.x, place.height_at(p.x, p.z) + 0.05, p.z))
+		captain.facing = HaldenFlats.UP
+	rig.snap()
+
+
 ## MENU > PLAY: the captain to the T-20's crew door
+## MENU > TESTS (shared panel, ui/test_checks.gd): this round's checks and where GO THERE puts him
+func test_checks() -> Dictionary:
+	# round cave-r2 (readability, Grigor's cave-r1 notes 06:13Z 12-14). Round 1 answers stay under cave-r1.
+	return {"key": "cave-r2", "title": "Caves · readability", "items": [
+		["Edges have thin ink lines: ledge lips, drops, wall tops, boulders", "cave_climb"],
+		["Explored walls read as walls (pale top edge), never like the unexplored black", "cave_inside"],
+		["Up and down read: higher ground looks nearer, lower ground sinks into shadow", "cave_climb"],
+		["Dark contact shadows under ledges, at wall feet and round boulders", "cave_haul"],
+		["Low roof reads: hatching on the floor where you must stoop or crawl", "cave_crawl"],
+		["Stoop passage (sparser hatching) reads as a low roof", "cave_knee"],
+		["Squeeze: the narrow walls are easy to see", "cave_squeeze"],
+		["Gap: both edges and the drop between read; JUMP works", "cave_gap"],
+		["Ladder: the step it climbs reads as a ledge", "cave_ladder"],
+		["RIG ROPE: he kneels at the bolt, ties off, throws the coil; the rope uncoils down", "cave_pitch"],
+		["The rope and its bolt stay clearly visible; go down and back up", "cave_pitch"],
+		["TAKE ROPE: the move plays back and the rope comes up", "cave_pitch"],
+		["Lamp pool vs the dim explored cave: still moody, not too dark", "cave_inside"],
+		["The captain never shows as a white ghost by mistake", "cave_inside"],
+		["Overall: the cave is readable on the phone", "cave_mouth"]]}
+
+
+func test_go(name: String) -> void:
+	go_to_cave_spot(name)
+
+
+## test checklist "Go there" spots for the cave (all in Deepvault, the seed with every move):
+## cave_mouth, cave_inside, cave_climb, cave_haul, cave_gap, cave_ladder, cave_pitch (rope), cave_squeeze, cave_crawl, cave_knee
+func go_to_cave_spot(spot: String) -> bool:
+	if spot == "cave_mouth":
+		go_to_cave(false)
+		return true
+	if cave.seed_id != "deep_6":
+		set_cave_seed("deep_6")
+	if spot == "cave_inside":
+		go_to_cave(true)
+		return true
+	if captain.mode == "cave":
+		captain.leave_cave()
+	if captain.mode != "world":
+		captain.place_world(Vector3.ZERO)
+	return cave.start_at(captain, spot.trim_prefix("cave_"))
+
+
 func go_to_t20() -> void:
 	if t20.flying:
 		return
