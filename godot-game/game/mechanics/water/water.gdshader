@@ -1,4 +1,6 @@
-// The Halden seep pond, painted flat like the rest of the world (Grigor's rule: water is 2D, matter is painted):
+// Painted water for every WaterBody (mechanics/water): ponds, lakes, flooded caves (depth from the body's baked
+// depth map) and rivers (vertex_depth: depth + flow ride on the ribbon's vertex colour, the sheen runs downstream).
+// First made for the Halden seep pond, painted flat like the rest of the world (Grigor's rule: water is 2D, matter is painted):
 // three flat tones by depth with a crisp wandering step between them (sandy shallows where the bed shows, green
 // middle, dark deep), a pale lapping waterline, long light strokes of sky sheen, darker gust patches (cat's paws)
 // that run downwind, and the shared effects lines on top (rings from steps and strokes, the wader's wake, rain
@@ -17,11 +19,15 @@ uniform vec2 pond_c = vec2(0.0);
 uniform vec2 pond_u = vec2(1.0, 0.0);
 // look (team pick 0 "seep", his call): 0 seep olive-green, 1 clear teal, 2 silty brown-green
 uniform int palette = 0;
+// rivers: COLOR.r = depth / 8 m, COLOR.gb = flow direction * 0.5 + 0.5, COLOR.a = flow speed / 4 m/s
+uniform bool vertex_depth = false;
 
 varying vec3 wp;
+varying vec4 vflow;
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vflow = COLOR;
 }
 
 vec3 pal(int i, int k) {
@@ -41,9 +47,21 @@ vec3 pal(int i, int k) {
 void fragment() {
 	vec2 p = wp.xz;
 	vec2 uv = (p - map_rect.xy) / map_rect.z;
-	float d = texture(depth_map, uv).r;
-	if (d < -0.04 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
-		discard;                       // dry ground: the terrain's own depth cuts the exact shoreline
+	float d;
+	vec2 fdir = vec2(0.0);
+	float fspd = 0.0;
+	if (vertex_depth) {
+		d = vflow.r * 8.0;
+		fdir = vflow.gb * 2.0 - 1.0;
+		fspd = vflow.a * 4.0;
+		if (d < 0.005) {
+			discard;
+		}
+	} else {
+		d = texture(depth_map, uv).r;
+		if (d < -0.04 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
+			discard;                       // dry ground: the terrain's own depth cuts the exact shoreline
+		}
 	}
 	float t = fx_now;
 	// flat tones with a hand-drawn step: the boundary wanders a little so it never reads as a contour line
@@ -59,6 +77,12 @@ void fragment() {
 	vec2 sn = vec2(0.7071, -0.7071);                  // screen-up
 	float a1 = dot(p, sc) + t * 0.06;
 	float b1 = dot(p, sn);
+	if (fspd > 0.02) {
+		// running water: the strokes lie along the current and slide downstream with it
+		vec2 fd = normalize(fdir + vec2(1e-4));
+		a1 = dot(p, fd) - t * fspd * 0.8;
+		b1 = dot(p, vec2(-fd.y, fd.x));
+	}
 	vec2 sk = vec2(floor(a1 / 3.2), floor(b1 / 0.75));
 	float sh_ = wx_hash(sk + 5.0);
 	float stroke = 0.0;
@@ -70,7 +94,7 @@ void fragment() {
 		float wdt = 0.035 * (1.0 - u_ * u_);
 		stroke = step(abs(u_), 1.0) * (1.0 - smoothstep(wdt * 0.6, wdt, abs(b1 - cb)));
 	}
-	base = mix(base, pal(palette, 3), stroke * 0.32 * smoothstep(0.5, 1.0, d) * (1.0 - wx_b.z * 0.6));
+	base = mix(base, pal(palette, 3), stroke * 0.32 * max(smoothstep(0.5, 1.0, d), 0.8 * step(0.02, fspd)) * (1.0 - wx_b.z * 0.6));
 	// cat's paws: gusts darken and roughen patches of the surface that run downwind
 	vec2 wd = fx_wx.xy;
 	float ws = clamp((fx_wx.z - 3.0) / 10.0, 0.0, 1.0);
@@ -95,7 +119,7 @@ void fragment() {
 	// waterline: a pale lapping line where the water meets the bank, breathing in and out, and a faint
 	// second line a hand's width out
 	vec2 rel = p - pond_c;
-	float ang = atan(rel.y, rel.x);
+	float ang = vertex_depth ? dot(p, vec2(0.37, 0.61)) * 0.4 : atan(rel.y, rel.x);
 	float lap = 0.025 + 0.012 * sin(t * 1.3 + ang * 6.0) + 0.006 * sin(t * 2.1 + ang * 15.0);
 	float edge = fx_line(d - lap, 0.008);
 	float edge2 = fx_line(d - lap - 0.07 - 0.02 * sin(t * 0.9 + ang * 4.0), 0.006) * 0.45 * smoothstep(0.35, 0.6, wx_noise(p * 1.4 + t * 0.1));

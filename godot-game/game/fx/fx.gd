@@ -11,7 +11,9 @@ extends Node3D
 ##   fx.ground_fn = func(p): return 0.0          # ground height there
 ##   fx.indoor_fn = func(p): return false        # under a roof (no rain, no wind, no breath fog)
 ##   fx.follow(captain)                          # footprints, wading, drips, breath for a walker
-##   fx.set_world(&"pell")                       # gravity + air (FxSurfaces.WORLDS)
+##   fx.set_world(&"pell")                       # the world's rules (mechanics/world_rules.gd): gravity, air, liquids
+##   fx.set_world(&"tessaly", {"temp": -4.0})    # ... a region of it
+##   waters.hook_fx(fx)                          # every water body of the place (mechanics/water/waters.gd)
 ##   fx.set_weather({"rain": 0.8, "wind": Vector2(6, 0), "temp": 12.0, "snow": 0.0})
 ##   fx.register_water(pond_material)            # a shader that includes fx_water.gdshaderinc
 ##   fx.wash(ground_point, radius, power, delta) # thruster blast (dust ring, wipes prints)
@@ -22,6 +24,7 @@ extends Node3D
 ## Weather drives the rest: `wet` (how wet the ground is), `puddles`, `ice`, how fast marks wear.
 
 var world_key := &"tessaly"
+var rules := WorldRules.make(&"tessaly")   # the world's rules; g and air below are its numbers
 var g := 7.4
 var air := 1.0
 var rain := 0.0                 # 0..1
@@ -55,6 +58,8 @@ var _wash_hit_dirs: Array[Vector4] = []
 var _wash_dn := Vector3.ZERO
 var _wash_slant := 0.0
 var water_fn := Callable()
+var flow_fn := Callable()          # (p) -> current at p, m/s along x, z (rivers); set by Waters.hook_fx
+var waters: Waters                 # the place's water bodies, when it uses the library
 var ground_fn := Callable()
 var snow_depth_fn := Callable()   # (p) -> metres of snow lying there (optional; default the table depth)
 var indoor_fn := Callable()
@@ -103,11 +108,15 @@ func _ready() -> void:
 
 
 # ------------------------------------------------------------------ setup
-func set_world(key: StringName) -> void:
-	var w: Dictionary = FxSurfaces.WORLDS.get(key, FxSurfaces.WORLDS[&"tessaly"])
-	world_key = key
-	g = w["g"]
-	air = w["air"]
+func set_world(key: StringName, over := {}) -> void:
+	set_rules(WorldRules.make(key, over))
+
+
+func set_rules(r: WorldRules) -> void:
+	rules = r
+	world_key = r.key
+	g = r.g
+	air = r.air
 	if air <= 0.0:
 		rain = 0.0
 		snow = 0.0
@@ -180,7 +189,7 @@ static func halden_pad_surface(p: Vector3) -> StringName:
 func surface_at(p: Vector3) -> StringName:
 	if surface_fn.is_valid():
 		return surface_fn.call(p)
-	return FxSurfaces.WORLDS[world_key]["ground"]
+	return rules.ground
 
 
 func ground_y(p: Vector3) -> float:
@@ -193,6 +202,20 @@ func depth_at(p: Vector3) -> float:
 		return 0.0
 	var wy: float = water_fn.call(p)
 	return maxf(wy - ground_y(p), 0.0) if wy > -1e8 else 0.0
+
+
+## the current at p (m/s along world x, z); zero in still water and on land
+func flow_at(p: Vector3) -> Vector2:
+	if not flow_fn.is_valid() or depth_at(p) <= 0.0:
+		return Vector2.ZERO
+	return flow_fn.call(p)
+
+
+## the liquid at p (&"water", &"brine" ...), &"" where it is dry
+func liquid_at(p: Vector3) -> StringName:
+	if depth_at(p) <= 0.0:
+		return &""
+	return waters.liquid_at(p) if waters else rules.liquid
 
 
 func is_indoor(p: Vector3) -> bool:

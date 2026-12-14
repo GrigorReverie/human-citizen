@@ -85,16 +85,13 @@ func _ready() -> void:
 	if fx:
 		fx.surface_fn = place.surface_at
 		fx.ground_fn = place.ground_y
-		place.pond.hook_fx(fx)
+		place.waters.hook_fx(fx)
 	cover = Cover.new()
 	cover.foliage = foliage
 	cover.weather = weather
-	cover.water_fn = func(p: Vector3) -> float:
-		var wy: float = place.pond.water_y(p)
-		return maxf(wy - p.y, 0.0) if wy > -1e8 else 0.0
+	cover.water_fn = place.waters.depth_over
 	foliage.add_mover(captain)
-	if place.pond:
-		place.pond.add_mover(captain)
+	place.waters.add_mover(captain)
 	foliage.camera = rig.camera
 	foliage.focus = captain
 	_add_watcher("Surveyor", [Vector3(-74, 0, 86), Vector3(-44, 0, 78)])
@@ -151,7 +148,7 @@ var water_look := 0
 
 func set_water_look(k: int) -> void:
 	water_look = k
-	place.pond.water_mat.set_shader_parameter("palette", k)
+	place.pond.set_palette(k)
 
 
 ## TEST button: the captain to the beach on the far bank of the pond, facing the water
@@ -192,8 +189,7 @@ func _add_watcher(title: String, beat: Array) -> void:
 	w.beat = beat
 	add_child(w)
 	foliage.add_mover(w)
-	if place.pond:
-		place.pond.add_mover(w)
+	place.waters.add_mover(w)
 	watchers.append(w)
 	hands.append(w)
 

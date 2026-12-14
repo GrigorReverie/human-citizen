@@ -1,11 +1,14 @@
 extends MultiMeshInstance3D
-class_name PondDrift
-## Small things floating on the pond (Grigor 2026-12-13): leaves, dry leaves, duckweed clumps, reed bits and seed
-## fluff that drift slowly downwind and part round anyone wading or swimming through, then slowly settle.
-## Made by HaldenPond._water(); the pond's movers (captain, people) push them; pond.fx gives the wind.
+class_name WaterDrift
+## Small things floating on any WaterBody (Grigor 2026-12-13, first on the Halden pond): leaves, dry leaves,
+## duckweed clumps, reed bits and seed fluff that drift slowly downwind (and downstream in a river) and part round
+## anyone wading or swimming through, then slowly settle. Rooted floaters (lily pads, duckweed rafts, weed mats)
+## are pushed aside, turn, squash and ease back home.
+## Made by WaterBody.build_water(); the body's movers (captain, walkers, NPCs) push them; body.fx gives the wind,
+## body.flow_at the current, body.drift_spot / drift_counts where and how many.
 
-const SHADER := preload("res://places/halden/pond_drift.gdshader")
-const LILY := preload("res://places/halden/pond_lily.gdshader")
+const SHADER := preload("res://mechanics/water/water_drift.gdshader")
+const LILY := preload("res://mechanics/water/water_lily.gdshader")
 const KINDS := [   # count, length range (m), colours (sRGB)
 	[60, Vector2(0.20, 0.34), [Color("7c8a3e"), Color("8f9a4a"), Color("6a7a34")]],      # green leaves
 	[36, Vector2(0.18, 0.30), [Color("b08a3c"), Color("9c6f32"), Color("c4a052")]],       # dry leaves
@@ -14,13 +17,14 @@ const KINDS := [   # count, length range (m), colours (sRGB)
 	[24, Vector2(0.09, 0.15), [Color("e8e2cc"), Color("f0ead6")]],                         # seed fluff
 ]
 const REACH := 1.1          # metres round a mover that the bits are pushed away
-var pond: HaldenPond
+var body: WaterBody
 var pos: PackedVector2Array = []
 var vel: PackedVector2Array = []
 var yaw: PackedFloat32Array = []
 var spin: PackedFloat32Array = []
 var size: PackedFloat32Array = []
 var _prev := {}
+var _rng := RandomNumberGenerator.new()
 # floating weed mats and algae slicks (kit meshes): rooted, pushed aside, turned and squashed, then ease back
 var floaters: Array = []    # {mi, idx, home: Vector2, off, vel, yaw, spin, scl, rad, y, squish, sq_dir}
 var _float_mm := {}         # mesh -> MultiMeshInstance3D
@@ -28,8 +32,9 @@ var floater_moved := 0.0    # for tests: largest push-off so far (m)
 var pushed := 0.0           # for tests: total push given out
 
 
-func setup(p: HaldenPond) -> void:
-	pond = p
+func setup(b: WaterBody) -> void:
+	body = b
+	var counts: Array = b.drift_counts()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5531
 	var mm := MultiMesh.new()
@@ -40,14 +45,14 @@ func setup(p: HaldenPond) -> void:
 	qm.orientation = PlaneMesh.FACE_Y
 	mm.mesh = qm
 	var total := 0
-	for k in KINDS:
-		total += k[0]
+	for ki in KINDS.size():
+		total += int(counts[ki])
 	mm.instance_count = total
 	var cols: Array[Color] = []
 	for ki in KINDS.size():
 		var k: Array = KINDS[ki]
-		for i in k[0]:
-			var at := _spot(rng, ki)
+		for i in int(counts[ki]):
+			var at := body.drift_spot(rng, ki)
 			pos.append(at)
 			vel.append(Vector2.ZERO)
 			yaw.append(rng.randf() * TAU)
@@ -166,42 +171,22 @@ func _floaters_step(delta: float, push: Array, wind: Vector2) -> void:
 		_place_floater(f)
 
 
-## where a bit starts: anywhere on the water, more of them under the reeds (far bank, west end) and in calm water
-func _spot(rng: RandomNumberGenerator, kind: int) -> Vector2:
-	for t in 200:
-		var l := Vector2(rng.randf_range(-1, 1) * HaldenPond.A, rng.randf_range(-1, 1) * HaldenPond.B)
-		var q := pond.c + pond.u * l.x + pond.v * l.y
-		var d := pond.depth_at(q.x, q.y)
-		if d < 0.06:
-			continue
-		var reedy := 0.0
-		if l.y < -HaldenPond.B * 0.3 or l.x < -HaldenPond.A * 0.5:
-			reedy = 1.0
-		var w := 0.12 + 0.88 * reedy
-		w *= 1.0 - 0.6 * smoothstep(0.9, 1.6, d)      # fewer over the deep middle
-		if kind == 2:
-			w *= 1.0 - smoothstep(0.6, 1.4, d)      # duckweed keeps to the shallow calm edges
-		if rng.randf() < w:
-			return q
-	return pond.c
-
-
 func _physics_process(delta: float) -> void:
-	if pond == null or not visible:
+	if body == null or not visible:
 		return
 	var wind := Vector2.ZERO
-	if pond.fx and is_instance_valid(pond.fx):
-		wind = pond.fx.wind
+	if body.fx and is_instance_valid(body.fx):
+		wind = body.fx.wind
 	# who is in the water, where, how fast
 	var push: Array = []
-	for m in pond.movers:
+	for m in body.movers:
 		if not is_instance_valid(m):
 			continue
 		var p3: Vector3 = m.global_position
 		var p := Vector2(p3.x, p3.z)
 		var prev: Vector2 = _prev.get(m, p)
 		_prev[m] = p
-		if pond.depth_at(p.x, p.y) < 0.05:
+		if body.depth_at(p.x, p.y) < 0.05:
 			continue
 		var v := (p - prev) / maxf(delta, 1e-4)
 		if v.length() > 20.0:
@@ -227,11 +212,16 @@ func _physics_process(delta: float) -> void:
 				spin[i] += (away.cross(mv)) * k * delta * 4.0
 				pushed += s * delta
 		v += wind * 0.004 * delta                # a breeze moves them a few cm a second
+		var fl := body.flow_at(b.x, b.y)
+		v += (fl - v) * (1.0 - drag) * 1.5 if fl.length_squared() > 1e-4 else Vector2.ZERO   # the current carries them
 		v *= drag
 		var nb := b + v * delta
-		if pond.depth_at(nb.x, nb.y) < 0.03:
+		if body.depth_at(nb.x, nb.y) < 0.03:
 			v *= -0.2                           # they stop at the bank
 			nb = b
+			if fl.length_squared() > 0.01 and _rng.randf() < delta * 0.5:
+				nb = body.drift_spot(_rng, 0)    # running water: a stranded bit is gone; another comes down
+				v = Vector2.ZERO
 		pos[i] = nb
 		vel[i] = v
 		spin[i] *= exp(-2.0 * delta)
@@ -243,7 +233,7 @@ func _write(t: float) -> void:
 	var mm := multimesh
 	for i in pos.size():
 		var b := pos[i]
-		var y := pond.level + 0.012 + 0.006 * sin(t * 1.7 + float(i) * 1.37)
+		var y := body.surface_y(b.x, b.y) + 0.012 + 0.006 * sin(t * 1.7 + float(i) * 1.37)
 		var s := size[i]
 		var bs := Basis(Vector3.UP, yaw[i]).scaled(Vector3(s, 1.0, s))
 		mm.set_instance_transform(i, Transform3D(bs, Vector3(b.x, y, b.y)))

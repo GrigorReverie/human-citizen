@@ -60,6 +60,7 @@ var ground_mat: ShaderMaterial
 var ground_far: ShaderMaterial     # the wide sheet: same shader, cut out over the pool basin
 var water: MeshInstance3D          # the pond's water (HaldenPond.water)
 var pond: HaldenPond
+var waters := Waters.new()         # the range's water bodies (mechanics library): the pond
 var foliage: Foliage               # the pond's reeds, rushes, weed mats and sill rocks (Halden kit)
 var env: Environment
 var world := &"tessaly"
@@ -88,6 +89,7 @@ func _ready() -> void:
 	pond.setup(POOL_C, 0.0, func(_x: float, _z: float) -> float: return 0.0)
 	add_child(pond)
 	pond._bake(self)
+	waters.add(pond)
 	_build_ground()
 	_build_props()
 	fx = Fx.new()
@@ -96,13 +98,12 @@ func _ready() -> void:
 	fx.surface_fn = surface_at
 	fx.ground_fn = ground_y
 	fx.snow_depth_fn = snow_depth
-	fx.water_fn = water_y
 	fx.indoor_fn = indoor_at
 	fx.register_water(ground_mat)
 	fx.register_water(ground_far)
 	fx.register_ground(ground_mat)
 	fx.register_ground(ground_far)
-	fx.register_water(pond.water_mat)
+	waters.hook_fx(fx)                 # fx.water_fn / flow_fn, rings on the pond (a vacuum leaves it dry)
 	_build_ship()
 	plants = FxLabPlants.new()
 	plants.name = "Plants"
@@ -122,8 +123,7 @@ func _ready() -> void:
 	captain.feet = fx.follow(captain)
 	captain.feet.auto = false
 	foliage.add_mover(captain)
-	pond.add_mover(captain)
-	pond.fx = fx
+	waters.add_mover(captain)
 	foliage.focus = captain
 	_build_camera()
 	fx.camera = rig.camera
