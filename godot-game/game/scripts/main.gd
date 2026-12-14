@@ -55,6 +55,9 @@ var _sun_dir := Vector3(-0.4, 0.75, 0.5)
 var _env: Environment
 var night := 0.0                 # 1 = the NIGHT light preset (moonlight; engine glow and lamps read it)
 var engines: EngineFx            # engine plumes, glow on the ground, heat shimmer, blast dust
+var vitals: Vitals               # mobiGlas: water, food, rest, effects (ui/vitals.gd)
+var intel: SquadIntel            # mobiGlas Tactical: discovered ground, scanner blips, radio fixes (ui/squad_intel.gd)
+var mobiglas: MobiGlas           # the wrist device (ui/mobiglas/mobiglas.gd)
 
 
 func _ready() -> void:
@@ -112,6 +115,19 @@ func _ready() -> void:
 	hud = HUD.new()
 	hud.main = self
 	add_child(hud)
+	# mobiGlas round 1: the body numbers, what the squad knows (Tactical), and the device itself
+	vitals = Vitals.new()
+	vitals.name = "Vitals"
+	vitals.main = self
+	add_child(vitals)
+	intel = SquadIntel.new()
+	intel.name = "SquadIntel"
+	intel.main = self
+	add_child(intel)
+	mobiglas = MobiGlas.new()
+	mobiglas.name = "MobiGlas"
+	mobiglas.main = self
+	add_child(mobiglas)
 	engines = EngineFx.new()
 	engines.name = "Engines"
 	engines.main = self
@@ -252,6 +268,12 @@ func _apply_options() -> void:
 		ui.tab = _opts["tab"]
 		ui._build_tabs()
 		ui.show_panel(true)
+	# mobiGlas link options: vit=low (thirsty + tired: the character icon glows), mg=home|body|tac|... opens it
+	if _opts.get("vit", "") == "low":
+		vitals.water = 0.22
+		vitals.rest = 0.25
+	if _opts.has("mg"):
+		mobiglas.open.call_deferred(_opts["mg"])
 	rig.snap()
 
 

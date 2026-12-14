@@ -263,7 +263,9 @@ func _initialize() -> void:
 		ok(fl.speed() > mem["v_before"] * 0.8, "pilot holds speed while the captain stands (%.0f m/s)" % fl.speed())
 		ok(not main.hud._dial.visible and main.hud.ring.alpha < 0.05 and not main.hud._mode_btn.visible, "no flight screen while he walks about")
 		ok(fl.core.pilot and absf(fl.core.pitch) < 0.05, "Ines has her, nose level (%.1f deg)" % rad_to_deg(fl.core.pitch))
-		ok(main.hud._cap_lbl.text.contains("INES"), "Ines says she has her: %s" % main.hud._cap_lbl.text)
+		var heard: Array = main.hud.speech.heard
+		var last_who: String = heard[-1]["who"] if not heard.is_empty() else ""
+		ok(last_who == "Ines", "Ines says she has her (bubble or radio since the mobiGlas round): %s" % (heard[-1]["line"] if not heard.is_empty() else ""))
 		ok(main.captain.mode == "ship", "captain is on his feet on the flight deck")
 		return true)
 	step("talk to the pilot face to face", 3.0, func(_d):
