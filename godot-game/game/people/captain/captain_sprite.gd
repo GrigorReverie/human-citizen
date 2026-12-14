@@ -384,3 +384,4 @@ func show_frame() -> void:
 	_gmat.set_shader_parameter("nrm", tex[1])
 	_gmat.set_shader_parameter("sink", sink)
 	_gmat.set_shader_parameter("frame", fr)
+	_gmat.set_shader_parameter("push", push)   # same as the sprite, or in deep snow (push up to 2+ m) his own body reads as "in front"

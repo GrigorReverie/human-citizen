@@ -143,6 +143,10 @@ func run() -> void:
 	check("air cools with height: mild on the floor, freezing on the snow", main.temp_at(0.0) > 4.0 and main.temp_at(place.snowline_at(sp.x, sp.y)) < 0.5,
 		"floor %.1f C, snow line %.1f C" % [main.temp_at(0.0), main.temp_at(place.snowline_at(sp.x, sp.y))])
 	put(cap, sp)
+	await frames(60)
+	var cs: CaptainSprite = cap.sprite
+	check("deep snow: the ghost uses the sprite's own push, so he never ghosts behind himself", is_equal_approx(float(cs._gmat.get_shader_parameter("push")), cs.push),
+		"push %.2f" % cs.push)
 	wx.snap("rain")
 	await frames(300)
 	check("rain falls as snow above the freeze line", wx.rain_draw < 0.05 and fx.snow > 0.3 and fx.rain < 0.01, "rain drawn %.2f, fx snow %.2f" % [wx.rain_draw, fx.snow])

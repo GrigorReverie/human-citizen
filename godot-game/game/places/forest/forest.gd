@@ -78,8 +78,10 @@ func _init() -> void:
 ## the creek and the river as centre lines (every 4 m: surface, half width, depth from the design curves), each
 ## reaching a few metres into the lake, and the lake as a pool
 func _make_water() -> void:
-	creek = _river_body("Creek", -398.0, INLET_T + 4.0, 0.6)
-	river = _river_body("Tarrow", OUTLET_T + 3.4, 430.0, 2.2)   # starts right at the lake's tip: no two water layers
+	# both run on under the lake, their surface sinking a few cm below it, so the lake plane covers their round ends
+	# and the hand-over at the lake's tip is level: no seam, no outline step (see _lake_bed)
+	creek = _river_body("Creek", -398.0, INLET_T + 16.0, 0.6)
+	river = _river_body("Tarrow", OUTLET_T - 10.0, 430.0, 2.2)
 	lake = WaterPool.new()
 	lake.name = "Greymere"
 	lake.half_len = LAKE_A
@@ -107,7 +109,12 @@ func _river_body(nm: String, t0: float, t1: float, q: float) -> WaterRiver:
 	while t <= t1 + 0.01:
 		var tt := clampf(t, -9999.0, INLET_T - 0.1) if nm == "Creek" else maxf(t, OUTLET_T)
 		pts.append(xz(sr(tt) if nm != "Creek" else sr(minf(t, INLET_T - 0.1)), t))
-		sf.append(lv(tt))
+		var under := 0.0
+		if nm == "Creek" and t > INLET_T + 2.4:
+			under = 0.04 * (t - INLET_T - 2.4) / 13.6
+		elif nm != "Creek" and t < OUTLET_T + 3.4:
+			under = 0.04 * (OUTLET_T + 3.4 - t) / 13.4
+		sf.append(lv(tt) - under)
 		hws.append(maxf(ww(tt), 2.4))
 		dps.append(wd(tt))
 		t += 4.0
