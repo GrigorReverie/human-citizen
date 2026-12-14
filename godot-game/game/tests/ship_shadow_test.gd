@@ -40,6 +40,7 @@ func _process(_d):
 		fl.alt = a
 		fl.vz_v = 0.0
 		fl._climb = 0.0
+		fl._core_from_ship()            # the flight core owns the height in the air (round 18)
 	else:
 		fl.phase = "parked"
 		fl.alt = 0.0
