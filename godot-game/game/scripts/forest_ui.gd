@@ -2,9 +2,10 @@ extends "res://scripts/halden_ui.gd"
 ## The test panel for Tarrow Vale (forest round 1): Halden's tabs plus VALLEY (jump to the ford, the pool, the lake,
 ## the forest, the treeline and the snow; what the ground, the air and the water are doing where you stand; canopy).
 
-const F_TABS := ["VALLEY", "WEATHER", "COVER", "SPEED", "LIGHT", "EFFECTS", "DAMAGE", "PANELS", "PAINT", "ENGINES", "AIR"]
+const F_TABS := ["VALLEY", "TESTS", "WEATHER", "COVER", "SPEED", "LIGHT", "EFFECTS", "DAMAGE", "PANELS", "PAINT", "ENGINES", "AIR"]
 const FOREST_WX := ["clear", "breeze", "gale", "rain", "storm", "fog"]
 var _va_label: Label
+var tests: TestChecks          # the shared TESTS panel (owned by the interface thread; do not restyle here)
 
 
 func _ready() -> void:
@@ -35,12 +36,19 @@ func _rebuild() -> void:
 		_sp_label = null
 		_clear()
 		_tab_valley()
+	elif tab == "TESTS":
+		_clear()
+		if tests == null:
+			tests = TestChecks.new(main, self)
+		tests.build(_body)
 	else:
 		super._rebuild()
 
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	if tests:
+		tests.sync(_scroll.get_global_rect(), open and tab == "TESTS")
 	if open and tab == "VALLEY" and is_instance_valid(_va_label):
 		_va_label.text = valley_text()
 

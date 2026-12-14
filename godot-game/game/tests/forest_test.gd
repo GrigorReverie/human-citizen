@@ -177,5 +177,17 @@ func run() -> void:
 	check("valley fog cuts sight", wx.sight_factor() < 0.5, "%.2f" % wx.sight_factor())
 	check("no sandstorms or dust devils in the forest", float(wx.live_weight.get("sandstorm", 0.0)) == 0.0 and float(wx.live_weight.get("devils", 0.0)) == 0.0)
 	wx.snap("clear")
+	# --- the shared TESTS panel
+	var tc: Dictionary = main.test_checks()
+	main.ui.show_panel(true)
+	main.ui.tab = "TESTS"
+	main.ui._build_tabs()
+	main.ui._rebuild()
+	await frames(3)
+	check("the TESTS tab lists the valley checks", main.ui.tests != null and tc["key"] == "forest-r1" and tc["items"].size() == 15, "%d checks" % tc["items"].size())
+	main.test_go("lake")
+	await frames(5)
+	check("a check's GO THERE moves the captain", cap.global_position.distance_to(Vector3(place.spot("lake")["p"].x, cap.global_position.y, place.spot("lake")["p"].y)) < 3.0)
+	main.ui.show_panel(false)
 	print("RESULT %d passed, %d failed" % [ok, bad])
 	quit(1 if bad > 0 else 0)

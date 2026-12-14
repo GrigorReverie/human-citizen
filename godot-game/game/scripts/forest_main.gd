@@ -113,3 +113,28 @@ func _process(delta: float) -> void:
 		fx.set_weather({"rain": weather.cur["rain"] * (0.0 if tc < 0.5 else 1.0), "snow": weather.cur["rain"] if tc < 0.5 or on_snow else 0.0,
 			"wind": weather.wind_dir * weather.wind_now, "temp": tc})
 
+
+
+## the shared TESTS panel: what Grigor should try in this round (key changes each round so old answers don't carry over)
+func test_checks() -> Dictionary:
+	return {"key": "forest-r1", "title": "Tarrow Vale · round 1", "items": [
+		["Pad, ring and ranger hut sit right; the Brask fits", "start"],
+		["River reads as a river; the ford is knee deep and you wade", "ford"],
+		["Swimming in the pool below the log jam", "pool"],
+		["Swimming in the lake; walking out up the shelf", "lake"],
+		["Lake and river join with no seam", "outlet"],
+		["Walking among firs: the ghost shows only when a tree hides you, and it is faint enough", "forest"],
+		["Steep ground and granite ledges; the treeline thins out", "treeline"],
+		["Deep snow: sinking, tracks, no ghost on open snow", "snow"],
+		["Snow falls up high when it rains (set weather to Rain), rain below", "snow"],
+		["Hiding: kneel or crawl in young firs and ferns; bushes shake", "forest"],
+		["Ranger and Trapper notice you in the open, not in cover", "start"],
+		["Weather: fog, gale, storm look right in a forest (no sandstorms)", ""],
+		["No tall trees hide the water or you when wading", "ford"],
+		["Colours: trees, rock, alpine grass, snow", "treeline"],
+		["Frame rate feels OK on the phone", "start"],
+	]}
+
+
+func test_go(name: String) -> void:
+	go_to(name)
