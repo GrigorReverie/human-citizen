@@ -1356,6 +1356,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			open_ring(event.position)      # a computer: right click = the action menu
 		return
 	if pressed:
+		if main.blocks_walk() or main.just_closed():
+			return                      # this finger closed a menu: it is spent (no walk on its release)
 		_press[id] = [pos, Time.get_ticks_msec()]
 	elif _press.has(id):
 		var p: Array = _press[id]

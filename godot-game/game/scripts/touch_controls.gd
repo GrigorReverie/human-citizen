@@ -91,11 +91,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_arc = false
 			_maybe_pinch()
 		elif scheme == "tap":
-			if _stick_id == -1 and _f_id == -1 and not main.blocks_walk():
+			if _stick_id == -1 and _f_id == -1 and not main.blocks_walk() and not main.just_closed():
 				_f_id = event.index
 				_f_start = event.position
 				_f_ms = Time.get_ticks_msec()
-		elif _stick_id == -1 and not main.ui.blocks_walk() and event.position.x < vs.x * 0.66:
+		elif _stick_id == -1 and not main.ui.blocks_walk() and not main.just_closed() and event.position.x < vs.x * 0.66:
 			_stick_id = event.index
 			_origin = event.position
 			_knob = event.position
