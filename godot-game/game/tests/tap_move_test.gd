@@ -164,8 +164,7 @@ func _initialize() -> void:
 		ok(d < 2.4 and d > 1.0, "stopped %.2f m from %s" % [d, who.first])
 		ok(main.people._can_talk(who), "TALK in reach")
 		main.hud.tap_person(who)
-		ok(main.hud.card_open, "a tap now opens the talk card")
-		main.hud.close_card()
+		ok(not main.hud.card_open and main.hud.speech.heard[-1]["who"] == who.first, "a tap now talks to %s (no card)" % who.first)
 		return true)
 	step("tap the decks = board by the ramp and walk the decks", 120.0, func(_d):
 		if not main.flight.parked_ready():

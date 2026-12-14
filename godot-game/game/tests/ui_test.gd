@@ -3,7 +3,7 @@ extends SceneTree
 ## then check that no two pieces of the interface overlap and all sit inside the screen.
 ## Run per size and state (needs a real window, not --headless, so the window can take the phone size):
 ##   xvfb-run -s "-screen 0 2200x2200x24" godot --rendering-driver opengl3 --resolution 780x1520 --path . \
-##       -s res://tests/ui_test.gd -- dpr=2 state=fly [squad=ines,tomas] [card=ines]
+##       -s res://tests/ui_test.gd -- dpr=2 state=fly [squad=ines,tomas] [card=ines (opens that person's ring)]
 ## Prints "UI OK <state> <w>x<h>" or one "UI OVERLAP a / b" line per clash.
 ## mobiGlas round 1: scene=halden (the shipped scene) and the new pieces: character icon, radio pill, Tactical
 ## button, swipe grip, speech bubbles (each must stay off every other piece and off the captain); bubble=1 puts a pad
@@ -79,7 +79,6 @@ func _check() -> void:
 	parts["small1"] = hud._sec[0]
 	parts["small2"] = hud._sec[1]
 	parts["rocker"] = hud._rock
-	parts["card"] = hud._card
 	parts["shippanel"] = hud._ship_panel
 	parts["mode"] = hud._mode_btn
 	parts["cpl"] = hud._cpl_btn
@@ -89,6 +88,11 @@ func _check() -> void:
 	parts["tacbtn"] = hud._tac_btn
 	parts["grip"] = hud._grip
 	parts["switch"] = hud._switch
+	if hud.ring_menu.visible:
+		var ri := 0
+		for rb in hud.ring_menu.buttons:
+			parts["ring%d" % ri] = rb
+			ri += 1
 	var bi := 0
 	for b in hud.speech.visible_bubbles():
 		parts["bubble%d" % bi] = b
@@ -115,6 +119,12 @@ func _check() -> void:
 			fails += 1
 		for j in range(i + 1, keys.size()):
 			var b: Rect2 = shown[keys[j]]
+			if String(keys[i]).begins_with("ring") and String(keys[j]).begins_with("ring"):
+				# the ring's buttons are round: neighbours on a diagonal only clash if the circles touch
+				if a.get_center().distance_to(b.get_center()) < a.size.x - 1.0:
+					print("UI OVERLAP %s %s / %s %s" % [keys[i], a, keys[j], b])
+					fails += 1
+				continue
 			if a.grow(-0.5).intersects(b.grow(-0.5)):
 				print("UI OVERLAP %s %s / %s %s" % [keys[i], a, keys[j], b])
 				fails += 1

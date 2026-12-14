@@ -195,13 +195,13 @@ func _initialize() -> void:
 		var th: String = main.hud.speech.thought_now()
 		ok(th.contains("Wenna"), "LOOK thought names Wenna: \"%s\"" % th)
 		return true)
-	step("greet: his line first, Wenna's waits, card shows both", 6.0, func(_d):
+	step("tap Wenna: his line first, Wenna's waits; the ring has the rest", 6.0, func(_d):
 		var w = main.people.by_id["wenna"]
 		var sp: Speech = main.hud.speech
 		if not mem.has("h"):
 			mem["h"] = true
-			main.hud.open_card(w)
-			main.hud.card_action("greet")
+			main.hud.tap_person(w)
+			ok(not main.hud.card_open, "no talk box: a tap just talks")
 			var last: Array = sp.heard.slice(sp.heard.size() - 2)
 			ok(last.size() == 2 and last[0]["who"] == "You" and last[1]["who"] == "Wenna", "heard: You then Wenna (%s)" % str(last.map(func(x): return x["who"])))
 			var wb = null
@@ -209,18 +209,15 @@ func _initialize() -> void:
 				if b["person"] == w:
 					wb = b
 			ok(wb != null and float(wb["t"]) < 0.0, "Wenna's bubble waits for the captain's line")
-			var you := false
-			var said := false
-			for c in main.hud._card_body.get_children():
-				if c is Label and c.text.begins_with("You: "):
-					you = true
-				if c is Label and c.text.begins_with("Wenna: "):
-					said = true
-			ok(you and said, "the card shows You: and Wenna: lines")
+			main.hud.open_ring(person_sp(w))
+			var ls := labels(main.hud._ring_items)
+			ok(ls.has("TALK") and ls.has("GREET") and ls.has("RUMOURS") and ls.has("HELP") and ls.has("RUDE") and ls.has("LOOK"), "everything the talk box had is on the ring: %s" % ", ".join(ls))
+			ok(pick("RUMOURS"), "picked RUMOURS")
 			return false
 		if t < 1.0:
 			return false
-		main.hud.close_card()
+		var hd: Array = main.hud.speech.heard
+		ok(hd[-2]["who"] == "You" and hd[-1]["who"] == "Wenna", "rumour from the ring: his line, Wenna's answer")
 		return true)
 	step("Kaia far in the squad: orders by radio", 6.0, func(_d):
 		var k = main.people.by_id["kaia"]
@@ -233,6 +230,11 @@ func _initialize() -> void:
 		var d: float = k.world_pos().distance_to(cap().global_position)
 		ok(d > 15.0 and main.people.squad.has(k), "Kaia is in the squad, %d m off" % roundi(d))
 		main.people.clear_selection()
+		main.hud.refresh_squad()
+		main.hud._face(k)
+		main.hud._face(k)
+		ok(main.hud.ring_menu.visible and labels(main.hud._ring_items).has("BACK TO POST"), "tap the face twice = Kaia's orders ring (%s)" % ", ".join(labels(main.hud._ring_items)))
+		main.hud.close_ring()
 		main.hud.open_ring(person_sp(k))
 		var ls := labels(main.hud._ring_items)
 		ok(ls.has("TALK") and ls.has("LOOK") and (ls.has("FOLLOW") or ls.has("HOLD HERE")), "Kaia's ring: %s" % ", ".join(ls))

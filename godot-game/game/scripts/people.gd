@@ -256,8 +256,6 @@ func _process(delta: float) -> void:
 	for p in everyone:
 		p.selected = p.get_meta("sel", false)
 		p.step(dt)
-	if card_person and not _can_talk(card_person):
-		main.hud.close_card()
 
 
 ## round 3 (tap to move): someone standing about as the captain walks at them takes a step to the side (ramp,

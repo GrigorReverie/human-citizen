@@ -251,8 +251,10 @@ func _apply_options() -> void:
 	if _opts.has("panel"):
 		hud.open_ship_panel()
 	if _opts.has("card") and people.by_id.has(_opts["card"]):
-		hud.open_card(people.by_id[_opts["card"]])
-		hud.card_action("talk")
+		# the talk card is gone: card=ID now opens that person's ring where they stand (layout tests)
+		var cp: Person = people.by_id[_opts["card"]]
+		get_tree().create_timer(0.5).timeout.connect(func():
+			hud.open_ring_with(hud.person_items(cp), rig.camera.unproject_position(cp.world_pos() + Vector3(0, 0.9, 0))))
 	if not _opts.has("stand"):
 		if st != "":
 			flight.want_inside = captain.deep_inside()
