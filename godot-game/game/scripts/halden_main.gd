@@ -272,6 +272,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## the nearest watcher who could see the captain; cover is judged against them
+## sneak routes (captain.gd round 3): how hidden a crouching body is at (x, z)
+func shelter_at(x: float, z: float) -> float:
+	return cover.shelter(Vector3(x, ground_height(x, z), z), Cover.STANCE_H[1]) if cover else 0.0
+
+
 func nearest_watcher() -> Watcher:
 	var best: Watcher = null
 	var bd := 1e9
