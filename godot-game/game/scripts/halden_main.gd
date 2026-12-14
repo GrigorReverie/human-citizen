@@ -9,7 +9,7 @@ extends "res://scripts/main.gd"
 const HaldenUI := preload("res://scripts/halden_ui.gd")
 const HF_EXTENT := 144.0
 
-var place: HaldenFlats
+var place                     # the place: HaldenFlats here, ForestValley in forest_main (same shape)
 var weather: Weather
 var foliage: Foliage
 var cover: Cover

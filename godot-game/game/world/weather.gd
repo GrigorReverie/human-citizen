@@ -27,6 +27,10 @@ const LIVE_WEIGHT := {"clear": 5.0, "breeze": 4.0, "gale": 1.5, "rain": 0.8, "st
 
 var main: Node3D
 var foliage: Foliage
+## a place can set its own mix (forest round 1: no sandstorms or dust devils in a wet mountain valley)
+var live_weight: Dictionary = LIVE_WEIGHT
+## the place's air: dust a gale lifts (desert 1, wet forest 0)
+var dust_k := 1.0
 var height_at: Callable
 var kind := "clear"
 var live := false
@@ -125,7 +129,7 @@ func set_live(on: bool) -> void:
 func snap(k: String) -> void:
 	set_kind(k)
 	for key in cur:
-		cur[key] = float(KINDS[k][key])
+		cur[key] = float(KINDS[k][key]) * (dust_k if key == "dust" else 1.0)
 	wetness = clampf(cur["rain"] * 1.6, 0.0, 1.0)
 	if k == "sandstorm":
 		front = _focus2().dot(wind_dir) + 120.0
@@ -172,18 +176,18 @@ func _process(delta: float) -> void:
 		if _live_t <= 0.0:
 			_live_t = _rng.randf_range(45.0, 110.0)
 			var total := 0.0
-			for k in LIVE_WEIGHT:
-				total += LIVE_WEIGHT[k]
+			for k in live_weight:
+				total += live_weight[k]
 			var pick := _rng.randf() * total
 			for k in ORDER:
-				pick -= LIVE_WEIGHT[k]
+				pick -= live_weight[k]
 				if pick <= 0.0:
 					set_kind(k, false)
 					break
 	var tgt: Dictionary = KINDS[kind]
 	for key in cur:
 		var span := 25.0 if key == "wind" else 1.0
-		cur[key] = move_toward(cur[key], float(tgt[key]), rate * span * delta)
+		cur[key] = move_toward(cur[key], float(tgt[key]) * (dust_k if key == "dust" else 1.0), rate * span * delta)
 	# gusts: slow swell plus short bursts, harder in storms
 	var g: float = 0.82 + 0.26 * sin(_t * 0.37) + 0.14 * sin(_t * 1.13 + 1.7) + 0.1 * cur["storm"] * sin(_t * 2.9)
 	wind_now = cur["wind"] * g
