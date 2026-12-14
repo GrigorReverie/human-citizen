@@ -56,7 +56,7 @@ vec4 wash_water(vec4 b, vec2 p, float t, inout float dim) {
 	}
 	vec2 q = p - b.xz;
 	float dist = length(q) + 1e-3;
-	float R = max(b.w, 1.0);
+	float R = max(b.w, 1.0) * 1.5;                          // water carries the push further than dust
 	float r = dist / R;
 	if (r > 2.4) {
 		return vec4(0.0);
@@ -69,20 +69,27 @@ vec4 wash_water(vec4 b, vec2 p, float t, inout float dim) {
 	float k = clamp(P * 2.6, 0.0, 1.0) * (1.0 - smoothstep(0.45, 1.25, r)) * surge;
 	float g = wx_noise(vec2(a * 5.0, (dist - t * (3.0 + 6.0 * P)) * 0.35)) * 0.7 + wx_noise(vec2(a * 13.0, dist * 0.9 - t * 5.0)) * 0.3;
 	float ruff = k * wx_step(0.62 - 0.35 * k, g);
-	// short pale dashes inside the rough water, lying along the blast and sliding out with it
-	vec2 cs = vec2(0.9, 0.32);
-	vec2 lq = vec2(dist - t * (4.0 + 10.0 * P), arc);
-	vec2 cell = floor(lq / cs);
-	vec2 f = lq / cs - cell;
+	// short pale dashes in the rough water, pointing away from the jet and sliding out with it
+	vec2 dir = q / dist;
+	float spd = 3.0 + 8.0 * P;
+	vec2 cs = vec2(1.1);
+	vec2 pc = p - dir * fract(t * spd / 1.1) * 1.1;       // the dash field streams outward
+	vec2 cell = floor(pc / cs);
+	vec2 cc = (cell + 0.5 + 0.3 * (vec2(wx_hash(cell + 3.0), wx_hash(cell + 8.0)) - 0.5)) * cs;
+	vec2 lo = pc - cc;
 	float h = wx_hash(cell + 7.0);
-	float dash = fx_line((f.y - 0.5) * cs.y, 0.014) * (1.0 - smoothstep(0.22, 0.3, abs(f.x - 0.3 - 0.4 * h))) * step(0.5 - 0.25 * P, h);
-	dash *= ruff;
-	// rings racing outward past the patch, broken like brush work
-	float ph = (dist - t * (2.4 + 3.0 * P)) / mix(2.6, 1.6, P);
-	float rr = abs(fract(ph) - 0.5) * mix(2.6, 1.6, P);
-	float ring = (1.0 - smoothstep(0.025, 0.06 + 0.03 * P, rr));
-	ring *= smoothstep(0.35, 0.8, r) * (1.0 - smoothstep(1.3, 2.3, r)) * clamp(P * 3.0, 0.0, 1.0);
-	ring *= step(0.38, wx_noise(vec2(a * 4.0, floor(ph) * 3.1)));
+	float along = dot(lo, dir);
+	float across = dot(lo, vec2(-dir.y, dir.x));
+	float len = mix(0.22, 0.45, wx_hash(cell + 1.7));
+	float dash = (1.0 - smoothstep(0.02, 0.035, abs(across))) * (1.0 - smoothstep(len - 0.05, len, abs(along)));
+	dash *= step(0.45 - 0.25 * P, h) * ruff;
+	// one or two broken rings running out past the patch, like the rings off a stone
+	float per = mix(5.5, 3.5, P);
+	float ph = (dist - t * (2.0 + 3.0 * P)) / per;
+	float rr = abs(fract(ph) - 0.5) * per;
+	float ring = 1.0 - smoothstep(0.04, 0.09 + 0.04 * P, rr);
+	ring *= smoothstep(0.5, 0.85, r) * (1.0 - smoothstep(1.1, 1.7, r)) * clamp(P * 3.0, 0.0, 1.0);
+	ring *= wx_step(0.5, wx_noise(vec2(a * 3.0 + floor(ph) * 1.7, floor(ph) * 3.1)));
 	// strong: white churn round the jet, and the surface under it pressed flat and dark
 	float strong = smoothstep(0.3, 0.75, P);
 	float band = smoothstep(0.08, 0.16, r) * (1.0 - smoothstep(0.3, 0.55, r));
@@ -153,7 +160,7 @@ void fragment() {
 	float dim = 0.0;
 	vec4 ww = wash_water(fx_wash0, p, t, dim) + wash_water(fx_wash1, p, t, dim) + wash_water(fx_wash2, p, t, dim) + wash_water(fx_wash3, p, t, dim);
 	ww = clamp(ww, 0.0, 1.0);
-	base = mix(base, base * 0.74, ww.x * 0.9);
+	base = mix(base, base * 0.8 + vec3(0.07, 0.09, 0.1), ww.x * 0.85);   // roughened water scatters the sky: a paler, greyer patch
 	base = mix(base, pal(palette, 2) * 0.8, dim * 0.85);
 	// rain dulls the water towards the grey sky
 	base = mix(base, base * 0.88 + vec3(0.04, 0.05, 0.06), wx_a.x * 0.6);
@@ -170,7 +177,7 @@ void fragment() {
 		col = mix(col, mix(lit, vec3(0.92, 0.95, 0.96), 0.5), dash * paw);
 	}
 	col = mix(col, mix(lit, vec3(0.93, 0.96, 0.97), 0.6), ww.y);
-	col = mix(col, mix(lit, vec3(0.93, 0.96, 0.97), 0.5), ww.z * 0.75);
+	col = mix(col, mix(lit, vec3(0.93, 0.96, 0.97), 0.65), ww.z * 0.85);
 	col = mix(col, vec3(0.9, 0.94, 0.95), ww.w * 0.92);
 	// waterline: a pale lapping line where the water meets the bank, breathing in and out, and a faint
 	// second line a hand's width out
