@@ -257,12 +257,15 @@ func _initialize() -> void:
 		tc._answer(2, "skip")
 		tc._answer(2, "skip")
 		ok(tc.answers.get("0") == "ok" and tc.answers.get("1") == "problem" and not tc.answers.has("2"), "chips set, a second tap clears")
-		tc._edit.text = "The thought bubble is nice."
-		tc._edit.text_changed.emit()
+		tc._edits["all"].text = "The thought bubble is nice."
+		tc._edits["all"].text_changed.emit()
+		tc._edits["1"].text = "Same thought twice in a row."
+		tc._edits["1"].text_changed.emit()
+		ok(tc._edits.size() == tc.spec["items"].size() + 1, "a note box on every check, plus one at the end (%d)" % tc._edits.size())
 		tc.submit()
 		var f := FileAccess.get_file_as_string("user://test_checks_sent.json")
 		var rec = JSON.parse_string(f)
-		ok(rec is Dictionary and rec["comment"] == "The thought bubble is nice." and rec["answers"][1]["answer"] == "problem", "SUBMIT wrote the record with answers and comment")
+		ok(rec is Dictionary and rec["comment"] == "The thought bubble is nice." and rec["answers"][1]["answer"] == "problem" and rec["answers"][1]["note"] == "Same thought twice in a row." and rec["answers"][0]["note"] == "", "SUBMIT wrote the record with answers, per-check notes and comment")
 		ok(tc.sent_at != "", "marked as sent")
 		var go_n := 0
 		for b in _all_buttons(u._body):
@@ -273,7 +276,7 @@ func _initialize() -> void:
 		return true)
 	step("reload keeps the answers", 3.0, func(_d):
 		var tc2 := TestChecks.new(main, main.ui)
-		ok(tc2.answers.get("1") == "problem" and tc2.comment == "The thought bubble is nice.", "answers and comment come back after a reload")
+		ok(tc2.answers.get("1") == "problem" and tc2.comment == "The thought bubble is nice." and tc2.notes.get("1") == "Same thought twice in a row.", "answers, notes and comment come back after a reload")
 		return true)
 
 
