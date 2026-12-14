@@ -71,6 +71,9 @@ void fragment() {
 	vec3 dark = vec3(0.043, 0.035, 0.031);
 	// the helmet lamp on the cut-open cave (same numbers as the approved walk-in page)
 	vec3 N = normalize(texture(t_nrm, uv).xyz * 2.0 - 1.0);
+	// (Grigor 07:29Z 12-14: high ledges lit wrong) the baked normals are blurred, so a ledge top leaned toward the lamp
+	// and glowed. Tops are flat: the lamp only grazes a top near his eye height and never lights one above it.
+	N = normalize(mix(N, vec3(0.0, 0.0, 1.0), smoothstep(0.55, 0.8, N.z)));
 	vec3 L = lamp_p - P;
 	float dist = length(L);
 	vec3 l = L / max(dist, 0.001);
@@ -95,7 +98,9 @@ void fragment() {
 		vis = min(vis, 1.0 - occ);
 	}
 	float flick = 0.97 + 0.03 * sin(TIME * 23.0) * sin(TIME * 7.3);
-	float lamp = (cone * 0.85 + 0.15) * att * (0.3 + 0.7 * ndl) * vis * lamp_k * flick;
+	float top_k = smoothstep(0.6, 0.85, N.z);
+	float over = mix(1.0, smoothstep(lamp_p.z + 0.05, lamp_p.z - 0.45, P.z), top_k);   // a top above the lamp: unlit
+	float lamp = (cone * 0.85 + 0.15) * att * mix(0.3 + 0.7 * ndl, ndl, top_k) * vis * over * lamp_k * flick;
 	// the lamp's spill round his own feet: the ground he stands on always reads (Pip: never lose the captain)
 	vec2 fe = vec2(lamp_p.x, lamp_p.y) - lamp_d.xy * 0.3;
 	float near_k = smoothstep(3.2, 0.4, length(P.xy - fe)) * smoothstep(1.6, 0.0, abs(P.z - (lamp_p.z - 1.3))) * lamp_k;
@@ -112,7 +117,7 @@ void fragment() {
 	float above = smoothstep(0.4, 2.5, P.z - feet_z);
 	float ao = ik.b;
 	vec3 amb = fl * vec3(0.46, 0.46, 0.53) * (1.0 - 0.72 * ao) * (1.0 - 0.6 * below) * (1.0 + 0.15 * above) * bright;
-	lit *= (1.0 - 0.45 * ao);
+	lit *= (1.0 - 0.45 * ao * top_k);                                // walls facing him keep the lamp; tops keep contact shadow
 	vec3 c = mix(day, dark + amb, fade * 0.92 + 0.08) + lit;
 	// pale lit rim on every lip and cut wall top (brighter in the lamp), thin warm ink on every edge
 	float mouth = smoothstep(lip_y + 0.8, lip_y + 3.5, P.y);         // the approved mouth keeps its own painted look

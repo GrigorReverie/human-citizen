@@ -94,6 +94,9 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 		if not ln.is_empty():
 			mode = "ladder"
 			lad = ln
+			lad["g"] = 0.0                    # (Grigor 07:29Z 12-14: no snap onto the ladder) glide from where he stands
+			lad["p0"] = p
+			lad["z0"] = z
 			log.append("ladder" if ln["f"]["type"] == "ladder" else "rope")
 		elif v > 0.02:
 			var dir := Vector2(cos(face_s), sin(face_s))
@@ -228,32 +231,44 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 		elif absf(climb) < 0.2:
 			inp = -wish.dot(n) * (1.0 if mag > 0.3 else 0.0)
 		var sp := (0.9 if lad_ladder else 0.7) / maxf(1.0, f.get("h", foot.distance_to(top)))
+		var g: float = lad.get("g", 1.0)
+		if g < 1.0:
+			lad["g"] = minf(1.0, g + dt / LAD_IN_T)
+			inp = 0.0                         # step in to the rungs first, then climb
 		lad["t"] += clampf(inp, -1.0, 1.0) * sp * dt
 		v = absf(inp) * 0.7
 		var t := clampf(lad["t"], 0.0, 1.0)
 		if lad_ladder:
-			p = Vector2(lerpf(foot.x, top.x, t), lerpf(foot.y, top.y, t))
+			p = Vector2(lerpf(foot.x, top.x, t), lerpf(foot.y, top.y, t)) + n * LAD_OUT
 		else:
 			p = Vector2(f["lip"][0], f["lip"][1]) + n * 0.3
 		z = lerpf(foot.z, top.z, t)
+		if lad.get("g", 1.0) < 1.0:
+			var e := smoothstep(0.0, 1.0, lad["g"])
+			p = (lad["p0"] as Vector2).lerp(p, e)
+			z = lerpf(lad["z0"], z, e)
 		face = atan2(-n.y, -n.x)
 		face_s = face
+		# getting off: a short step onto the floor, never a snap
 		if lad["t"] >= 1.0:
 			var q := Vector2(top.x, top.y) - n * (0.6 if lad_ladder else 0.55)
-			p = q
 			var hq: float = map.floor_h(q.x, q.y, NAN)
-			z = top.z if is_nan(hq) else hq
-			mode = "walk"
 			lad = {}
+			mode = "walk"
+			start_act("step", {"x": q.x, "y": q.y, "h": top.z if is_nan(hq) else hq}, LAD_OFF_T)
 		elif lad["t"] <= 0.0:
-			var q := Vector2(foot.x, foot.y) + n * 0.25
-			p = q
+			var q := Vector2(foot.x, foot.y) + n * 0.45
 			var hq: float = map.floor_h(q.x, q.y, NAN)
-			z = foot.z if is_nan(hq) else hq
-			mode = "walk"
 			lad = {}
+			mode = "walk"
+			start_act("step", {"x": q.x, "y": q.y, "h": foot.z if is_nan(hq) else hq}, LAD_OFF_T)
 	act_label = label if mode == "walk" else ""
 	act_id = id if mode == "walk" else ""
+
+
+const LAD_IN_T := 0.45     # seconds to step in to the rungs
+const LAD_OFF_T := 0.55    # seconds to step off at either end
+const LAD_OUT := 0.18      # he climbs a body's depth out from the rungs, not inside them
 
 
 ## the button: JUMP, RIG ROPE, TAKE ROPE
@@ -373,7 +388,7 @@ func ladder_near(wish: Vector2) -> Dictionary:
 		var foot := _v3(f["foot"])
 		var top := _v3(f["top"]) if t == "ladder" else _v3(f["lip"])
 		var n := Vector2(f["n"][0], f["n"][1])
-		if p.distance_to(Vector2(foot.x, foot.y)) < 1.0 and absf(z - foot.z) < 0.7 and wish.dot(n) < -0.35:
+		if p.distance_to(Vector2(foot.x, foot.y) + n * LAD_OUT) < 0.7 and absf(z - foot.z) < 0.7 and wish.dot(n) < -0.35:
 			return {"f": f, "t": 0.04, "dirn": 1.0}
 		if p.distance_to(Vector2(top.x, top.y)) < 1.25 and absf(z - top.z) < 0.7 and wish.dot(n) > 0.35:
 			return {"f": f, "t": 0.98, "dirn": -1.0}
