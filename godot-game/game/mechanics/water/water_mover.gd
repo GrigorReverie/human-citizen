@@ -37,6 +37,7 @@ var swimming := false
 var swept := false              # the current has taken the feet away (swims, carried downstream)
 var bed_walk := false           # in a liquid too light to float in (walks on the bed, slowly)
 var flow := Vector2.ZERO        # current at the body, m/s
+var shove := Vector2.ZERO       # engine downwash shoving a swimmer across the surface (m/s), set by BodyState
 var liquid := &""
 var strokes_made := 0           # (tests)
 var look_drop := 0.0            # swimming in water shallower than a swimmer floats (a fast riffle): how far the
@@ -100,10 +101,11 @@ func top_speed() -> float:
 
 ## what the current does to the body: a swimmer goes with it, a wader is pushed a little (more the deeper)
 func drift() -> Vector3:
+	var out := Vector3(shove.x, 0.0, shove.y) * (1.0 if swimming else 0.0)
 	if flow == Vector2.ZERO:
-		return Vector3.ZERO
+		return out
 	var k := 1.0 if swimming else 0.35 * smoothstep(0.1, 1.0, depth / size)
-	return Vector3(flow.x, 0.0, flow.y) * k
+	return out + Vector3(flow.x, 0.0, flow.y) * k
 
 
 ## how far under the surface the feet hang while floating (deeper and denser liquids hold you higher)
