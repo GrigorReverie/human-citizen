@@ -4,7 +4,7 @@
 // three flat tones by depth with a crisp wandering step between them (sandy shallows where the bed shows, green
 // middle, dark deep), a pale lapping waterline, long light strokes of sky sheen, darker gust patches (cat's paws)
 // that run downwind, and the shared effects lines on top (rings from steps and strokes, the wader's wake, rain
-// rings, wind dashes) from fx_water.gdshaderinc. Opaque, so a wader is cut at the waterline and the line pass
+// rings) from fx_water.gdshaderinc. Opaque, so a wader is cut at the waterline and the line pass
 // stays clean. Depth comes from the baked pond map (HaldenPond._bake): R = metres of water over the bed.
 shader_type spatial;
 render_mode unshaded, cull_disabled;
@@ -172,15 +172,6 @@ void fragment() {
 	float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
 	vec3 lit = paint_light(base, vec3(0.0, 1.0, 0.0), vis);
 	vec3 col = fx_water_paint(p, base, lit);
-	// rough patch: a scatter of short crisp dashes inside each cat's paw
-	if (paw > 0.01) {
-		vec2 cs = vec2(0.7, 0.28);
-		vec2 cell = floor(q / cs);
-		vec2 f = q / cs - cell;
-		float h = wx_hash(cell + 2.0);
-		float dash = fx_line((f.y - 0.5) * cs.y, 0.012) * (1.0 - smoothstep(0.25, 0.32, abs(f.x - 0.3 - 0.4 * h))) * step(0.45, h);
-		col = mix(col, mix(lit, vec3(0.92, 0.95, 0.96), 0.5), dash * paw);
-	}
 	col = mix(col, mix(lit, vec3(0.93, 0.96, 0.97), 0.6), ww.y);
 	col = mix(col, mix(lit, vec3(0.93, 0.96, 0.97), 0.65), ww.z * 0.85);
 	col = mix(col, vec3(0.9, 0.94, 0.95), ww.w * 0.92);

@@ -1,11 +1,11 @@
 // Water that reacts, drawn flat like an illustration: include this in any water or wet-ground
 // shader, then register the material with Fx.register_water(material). Fx keeps the uniforms below
 // up to date. No 3D shading: the surface is one flat painted colour with drawn lines on it.
-//   fx_water_lines(world xz) -> x = light lines (ring crests, wind glints, rain rings)
+//   fx_water_lines(world xz) -> x = light lines (ring crests, rain rings)
 //                               y = dark lines (the trough drawn just outside each crest)
 //   fx_water_paint(world xz, base colour, sun visibility) -> finished flat water colour
 // Rings spread from wherever Fx.ripple() was called (steps, wading, splashes, thruster wash);
-// rain adds small rings everywhere; wind adds short dashes across the wind that drift downwind.
+// rain adds small rings everywhere. No wind dashes (removed 2026-12-14).
 
 uniform vec4 fx_ripples[16];        // x, z, birth time, strength
 uniform float fx_now = 0.0;
@@ -161,24 +161,8 @@ vec2 fx_water_lines(vec2 p) {
 			light = max(light, fx_line(r - R - 0.16, 0.012) * k * 0.4 * smoothstep(0.6, 1.4, hs));
 		}
 	}
-	// wind: short dashes lying across the wind, drifting downwind, coming and going
-	vec2 wd = fx_wx.xy;
-	vec2 wc = vec2(-wd.y, wd.x);
-	float ws = clamp(fx_wx.z / 14.0, 0.0, 1.0);
-	vec2 q = vec2(dot(p, wc), dot(p, wd) - t * (0.35 + 1.4 * ws));
-	vec2 cs = vec2(1.6, 0.55);
-	vec2 cell = floor(q / cs);
-	vec2 f = q / cs - cell;
-	float h = fx_hash(cell);
-	float dens = 0.05 + 0.6 * ws;
-	if (h < dens) {
-		vec2 c = vec2(0.2 + 0.6 * fx_hash(cell + 3.1), 0.3 + 0.4 * fx_hash(cell + 7.7));
-		vec2 dv = (f - c) * cs;
-		float len = mix(0.25, 0.55, fx_hash(cell + 1.9)) * (0.6 + 0.6 * ws);
-		float pulse = 0.5 + 0.5 * sin(t * (1.2 + h * 2.0) + h * 40.0);
-		float dash = fx_line(dv.y, 0.016 + 0.01 * ws) * (1.0 - smoothstep(len * 0.5, len * 0.5 + 0.05, abs(dv.x)));
-		light = max(light, dash * smoothstep(0.25, 0.8, pulse) * 0.8);
-	}
+	// (wind dashes removed, Grigor 2026-12-14: short lines across the wind moved against the river and made no sense;
+	// wind on water shows only as the darker gust patches the water shaders paint)
 	// rain: little crisp rings popping everywhere
 	float rain = fx_wx.w;
 	if (rain > 0.01) {
