@@ -12,6 +12,8 @@ extends Node3D
 ## Weather moves: cold_walk / cold_idle, wind_walk / wind_idle, rain_walk, dust_walk, hail_walk, heat_idle, flinch.
 ## Health moves: limp, arm_walk / arm_idle, bleed_walk / bleed_idle, dizzy_walk / dizzy_idle, headache_idle,
 ## tired_walk / pant_idle, nausea_idle, faint > down > getup.
+## Steep ground (round 9, from BodyState.slope / SlopeGrip): slope_up, slope_down; slope_event(&"slip_up" |
+## &"slip_down" | &"fall_fwd" | &"fall_back"); while sliding he lies in slide_fwd / slide_back; slope_get_up(kind).
 ## Loop lengths match the real stride (STRIDE), so the feet keep to the ground.
 
 const SPRITE := preload("res://shaders/sprite.gdshader")
@@ -45,12 +47,14 @@ var ghost_on := true
 var foot_side := 0              # +1 left foot just landed, -1 right, 0 none this frame (for footprints)
 var ground: StringName = &""    # &"snow", &"mud", &"ice", &"sand", &"wade", &"swim" or &"" (firm ground)
 var weather: StringName = &""   # &"cold", &"wind", &"rain", &"dust", &"hail", &"heat" or &""
+var slope: StringName = &""     # &"up" / &"down" on steep ground (SlopeGrip.way)
 var health: StringName = &""    # &"leg", &"arm", &"bleed", &"dizzy", &"headache", &"tired", &"sick" or &""
 var coat := CaptainCoat.new()   # what his clothes have been through (see captain_coat.gd)
 var _t := 0.0
 var _once := ""
 var _rev := false
 var _down := false
+var _slide := &""                # &"fwd" / &"back" while sliding down a slope
 var _stance := 0
 var _sheet := {}
 var _tex := {}
@@ -158,7 +162,43 @@ func busy() -> bool:
 
 
 func is_down() -> bool:
-	return _down or _once == "faint" or _once == "getup"
+	return _down or _once == "faint" or _once == "getup" or _slide != &"" or _once in HOLD_ONCE
+
+
+## one-shots that hold him where he is (no walking until they finish)
+const HOLD_ONCE := ["slope_slip", "fall_fwd", "fall_back", "getup_fwd", "getup_back"]
+
+
+## steep ground (SlopeGrip events): a slip he catches, or a fall into a slide that lasts until slope_get_up()
+func slope_event(ev: StringName) -> void:
+	if _down:
+		return
+	match ev:
+		&"slip_up":
+			if _once == "":
+				play_once(MoveBook.resolve("slope_slip", has_move))
+		&"slip_down":
+			if _once == "":
+				play_once("slip")
+		&"fall_fwd", &"fall_back":
+			var k := &"fwd" if ev == &"fall_fwd" else &"back"
+			_slide = k
+			_once = ""
+			play_once(MoveBook.resolve(MoveBook.SLIDES[k][0], has_move))
+			move = MoveBook.resolve(MoveBook.SLIDES[k][1], has_move)
+
+
+func slope_get_up(kind: StringName) -> void:
+	if _slide == &"":
+		return
+	_slide = &""
+	_once = ""
+	play_once(MoveBook.resolve(MoveBook.SLIDES[kind][2], has_move))
+	move = "idle"
+
+
+func sliding() -> bool:
+	return _slide != &""
 
 
 ## thunder, a hail stone, a near miss: a short duck
@@ -202,7 +242,7 @@ func top_speed(normal: float, stance := 0) -> float:
 
 
 func _state(stance: int, speed: float) -> Dictionary:
-	return {"stance": stance, "speed": speed, "ground": ground, "weather": weather, "health": health}
+	return {"stance": stance, "speed": speed, "ground": ground, "weather": weather, "health": health, "slope": slope}
 
 
 func _walk_move(stance: int, speed: float) -> String:
@@ -215,7 +255,7 @@ func _idle_move(stance: int) -> String:
 
 ## pick the move from speed, stance, ground, weather and health, and advance it
 func drive(delta: float, speed: float, stance := 0) -> void:
-	if _down or _once == "faint" or _once == "getup":
+	if _down or _once == "faint" or _once == "getup" or _slide != &"" or _once in HOLD_ONCE:
 		advance(delta, 0.0)
 		return
 	# crawling: get down onto the belly first, and back up the same way

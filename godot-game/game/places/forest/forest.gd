@@ -863,7 +863,32 @@ func spot(name: String) -> Dictionary:
 			return _find_band(TREELINE - 4.0)
 		"snow":
 			return _find_band(SNOWLINE + 6.0)
+		"steep":
+			return _find_slope(27.0, 31.0)     # captain round 9: climb, slips near the limit of the grip
+		"cliff":
+			return _find_slope(36.0, 41.0)     # past the grip: falls and slides (more so when wet)
 	return {"p": Vector2(40, -30), "face": UP}
+
+
+## the first spot up-screen of the ford whose slope is between lo and hi degrees (dry ground, not snow), with gentler
+## ground within ~25 m below; he faces up the slope
+func _find_slope(lo: float, hi: float) -> Dictionary:
+	for t in [10.0, -20.0, 40.0, -50.0, 70.0, -80.0, 100.0, -110.0]:
+		var s := 100.0
+		while s < 600.0:
+			var p := xz(s, t)
+			if p.x > X0 + SIZE - 8.0 or p.y < Z0 + 8.0 or p.x < X0 + 8.0 or p.y > Z0 + SIZE - 8.0:
+				break
+			var a := slope_at(p.x, p.y)
+			if a >= lo and a <= hi and mask_at(p.x, p.y).b < 0.3 and waters.surface(p.x, p.y, height_at(p.x, p.y)) == &"":
+				var n := normal_at(p.x, p.y)
+				var dn := Vector2(n.x, n.z).normalized()
+				for k in range(4, 26, 2):
+					var q := p + dn * float(k)
+					if slope_at(q.x, q.y) < 16.0:
+						return {"p": p, "face": -dn}
+			s += 2.0
+	return _find_band(TREELINE - 4.0)
 
 
 ## the first walkable spot straight up-screen of the ford where the ground reaches height h
