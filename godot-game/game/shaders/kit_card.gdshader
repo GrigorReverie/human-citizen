@@ -83,6 +83,6 @@ void fragment() {
 	vec3 F = -normalize(INV_VIEW_MATRIX[2].xyz);
 	float hh = fo.a * hs * sc_lift.x;
 	vec3 p = wq + F * ((base.y + hh - wq.y) / min(F.y, -0.05));
-	ALBEDO = kit_light(pa.rgb, n, p, fo.b, sc_lift.y, false, true, FRAGCOORD.xy, INV_VIEW_MATRIX);
+	ALBEDO = kit_light(pa.rgb, n, p, fo.b, sc_lift.y, false, true, FRAGCOORD.xy, INV_VIEW_MATRIX, 0.0);
 	ALPHA = 1.0;
 }
