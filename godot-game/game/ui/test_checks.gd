@@ -3,9 +3,11 @@ extends RefCounted
 ## The shared test-feedback panel (MENU > TESTS), for every test link (UI thread, 2026-12-14).
 ## Each place gives its own list: main.test_checks() -> {"key": "halden-ui2", "title": "...", "items": [[text, go], ...]}
 ## where go is a name main.test_go(go) understands ("" = no Go there button). Each check is answered OK / PROBLEM /
-## DIDN'T TRY (Pip: a plain tick can't tell a skipped check from a passed one). Below the list: a comment box and
-## SUBMIT. On the web the comment box is a real page text box laid over the game, so the phone keyboard's mic
-## dictation works in it; submits are saved to the test link's own database (feedback/<id>) for the thread to read.
+## DIDN'T TRY (Pip: a plain tick can't tell a skipped check from a passed one), and has its own note box (Grigor
+## 2026-12-14: "the comment box should be for each test"); one more box at the end for anything else, then SUBMIT.
+## On the web every note box is a real page text box laid over the game, so the phone keyboard's mic dictation
+## works in it; submits are saved to the test link's own database (feedback/<id>) for the thread to read:
+## {id, key, title, at, answers: [{check, answer, note}], comment}.
 ## Answers and the comment are kept on the phone between visits until submitted.
 
 const ANSWERS := [["ok", "OK"], ["problem", "PROBLEM"], ["skip", "DIDN'T TRY"]]
@@ -15,16 +17,18 @@ var main: Node3D
 var ui: Node
 var spec := {}
 var answers := {}                 # item index (as String) -> "ok" | "problem" | "skip"
-var comment := ""
+var notes := {}                   # item index (as String) -> the note typed under that check
+var comment := ""                 # the last box: anything else
 var sent_at := ""
 var _web := false
-var _box: Control                 # where the comment box sits (the web text box follows it)
-var _edit: TextEdit               # desktop / tests: Godot's own box
+var _boxes := {}                  # box id ("0".."n-1", "all") -> the Control the web text box follows
+var _edits := {}                  # desktop / tests: box id -> Godot's own TextEdit
+var _shown := {}                  # box id -> the rect it was last shown at (web)
 var _status: Label
 var _rows: Array = []             # [[chips]] per item
-var _shown := false               # the web box is showing
-var _last_rect := Rect2()
 var _waiting := 0.0               # seconds since SUBMIT while the page saves
+var _seen_web := {}               # box ids the page already holds text for (sent once, then the page keeps it)
+var _was_on := false
 
 
 func _init(m: Node3D, u: Node) -> void:
@@ -44,6 +48,7 @@ func _load() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(p))
 	if d is Dictionary:
 		answers = d.get("answers", {})
+		notes = d.get("notes", {})
 		comment = d.get("comment", "")
 		sent_at = d.get("sent", "")
 
@@ -51,14 +56,19 @@ func _load() -> void:
 func _save() -> void:
 	var f := FileAccess.open(SAVE % spec.get("key", "test"), FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"answers": answers, "comment": comment, "sent": sent_at}))
+		f.store_string(JSON.stringify({"answers": answers, "notes": notes, "comment": comment, "sent": sent_at}))
 
 
 ## fill the MENU's TESTS tab
 func build(body: VBoxContainer) -> void:
 	_rows.clear()
+	if _web and not _shown.is_empty():
+		JavaScriptBridge.eval("if (window.hcNote) {" + ";".join(_shown.keys().map(func(k): return "window.hcNote.hide(%s)" % JSON.stringify(k))) + "}", true)
+	_boxes.clear()
+	_edits.clear()
+	_shown.clear()
 	body.add_child(ui._label(String(spec.get("title", "TESTS")).to_upper(), 12, ui.AMBER))
-	var intro: Label = ui._label("Try each one and mark it. Add anything else in the comment, then SUBMIT.", 12, Color(ui.CREAM.r, ui.CREAM.g, ui.CREAM.b, 0.7))
+	var intro: Label = ui._label("Try each one, mark it and say what you saw in its note. Tap a note, then the mic on your keyboard to talk instead of typing. SUBMIT at the end.", 12, Color(ui.CREAM.r, ui.CREAM.g, ui.CREAM.b, 0.7))
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(intro)
 	var items: Array = spec.get("items", [])
@@ -96,27 +106,10 @@ func build(body: VBoxContainer) -> void:
 				ui.show_panel(false))
 			row.add_child(g)
 		_rows.append(chips)
+		v.add_child(_note_box(str(i), 64, "What did you see? (optional)"))
 		body.add_child(card)
-	body.add_child(ui._label("COMMENT", 12, ui.AMBER))
-	var hint: Label = ui._label("Tap the box, then the mic on your keyboard to talk instead of typing.", 12, Color(ui.CREAM.r, ui.CREAM.g, ui.CREAM.b, 0.7))
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(hint)
-	_box = PanelContainer.new()
-	_box.custom_minimum_size = Vector2(0, 120)
-	_box.add_theme_stylebox_override("panel", ui._box(Color(0.06, 0.06, 0.07, 0.75), Color(ui.CREAM.r, ui.CREAM.g, ui.CREAM.b, 0.5), 1, 6))
-	body.add_child(_box)
-	if not _web:
-		_edit = TextEdit.new()
-		_edit.text = comment
-		_edit.placeholder_text = "What felt wrong, what you liked, what to try next ..."
-		_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-		_edit.add_theme_font_size_override("font_size", 15)
-		_edit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-		_edit.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		_edit.text_changed.connect(func():
-			comment = _edit.text
-			_save())
-		_box.add_child(_edit)
+	body.add_child(ui._label("ANYTHING ELSE", 12, ui.AMBER))
+	body.add_child(_note_box("all", 110, "What felt wrong, what you liked, what to try next ..."))
 	var sub: Button = ui._button("SUBMIT", true)
 	sub.custom_minimum_size = Vector2(0, 44)
 	sub.pressed.connect(submit)
@@ -124,8 +117,53 @@ func build(body: VBoxContainer) -> void:
 	_status = ui._label(_sent_text(), 12, Color(ui.CREAM.r, ui.CREAM.g, ui.CREAM.b, 0.7))
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(_status)
-	_shown = false
-	_last_rect = Rect2()
+
+
+## a note box: on the web a page text box follows it (dictation); elsewhere Godot's own TextEdit
+func _note_box(id: String, h: float, hint: String) -> Control:
+	var box := PanelContainer.new()
+	box.custom_minimum_size = Vector2(0, h)
+	box.add_theme_stylebox_override("panel", ui._box(Color(0.06, 0.06, 0.07, 0.75), Color(ui.CREAM.r, ui.CREAM.g, ui.CREAM.b, 0.4), 1, 6))
+	_boxes[id] = box
+	if not _web:
+		var e := TextEdit.new()
+		e.text = _note(id)
+		e.placeholder_text = hint
+		e.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+		e.add_theme_font_size_override("font_size", 15)
+		e.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		e.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		e.text_changed.connect(func():
+			_set_note(id, e.text)
+			_save())
+		box.add_child(e)
+		_edits[id] = e
+	else:
+		box.set_meta("hint", hint)
+	return box
+
+
+func _note(id: String) -> String:
+	return comment if id == "all" else String(notes.get(id, ""))
+
+
+func _set_note(id: String, text: String) -> void:
+	if id == "all":
+		comment = text
+	elif text.strip_edges() == "":
+		notes.erase(id)
+	else:
+		notes[id] = text
+
+
+## web: pull every page box's text back in
+func _read_web() -> void:
+	if not _web:
+		return
+	var all = JSON.parse_string(str(JavaScriptBridge.eval("window.hcNote ? JSON.stringify(window.hcNote.all()) : '{}'", true)))
+	if all is Dictionary:
+		for id in all:
+			_set_note(String(id), String(all[id]))
 
 
 func _sent_text() -> String:
@@ -161,7 +199,7 @@ func record() -> Dictionary:
 	var items: Array = spec.get("items", [])
 	var rows := []
 	for i in items.size():
-		rows.append({"check": items[i][0], "answer": answers.get(str(i), "")})
+		rows.append({"check": items[i][0], "answer": answers.get(str(i), ""), "note": String(notes.get(str(i), ""))})
 	var now := Time.get_datetime_dict_from_system(true)
 	var id := "%04d%02d%02d-%02d%02d%02d-%d" % [now.year, now.month, now.day, now.hour, now.minute, now.second, randi() % 1000]
 	return {"id": id, "key": spec.get("key", "test"), "title": spec.get("title", ""), "at": Time.get_datetime_string_from_system(true) + "Z",
@@ -169,8 +207,7 @@ func record() -> Dictionary:
 
 
 func submit() -> void:
-	if _web:
-		comment = str(JavaScriptBridge.eval("window.hcNote ? window.hcNote.get() : ''", true))
+	_read_web()
 	_save()
 	var rec := record()
 	if _web:
@@ -210,25 +247,34 @@ func sync(clip: Rect2, on: bool) -> void:
 				_status.text = "Couldn't send from here (%s). Your notes stay on this phone; open the link inside Claude and SUBMIT again." % (st if st != "" else "no answer")
 	if not _web:
 		return
-	var vis := on and _box != null and is_instance_valid(_box) and _box.is_visible_in_tree()
-	var r := Rect2()
-	if vis:
-		r = _box.get_global_rect().intersection(clip)
-		vis = r.size.y > 24.0
-	if not vis:
-		if _shown:
-			JavaScriptBridge.eval("window.hcNote && window.hcNote.hide()", true)
-			comment = str(JavaScriptBridge.eval("window.hcNote ? window.hcNote.get() : ''", true))
-			_save()
-			_shown = false
-		return
-	if _shown and r.is_equal_approx(_last_rect):
-		return
-	_last_rect = r
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
-	var pad := 6.0
-	JavaScriptBridge.eval("window.hcNote && window.hcNote.show(%f,%f,%f,%f)" % [(r.position.x + pad) / vs.x, (r.position.y + pad) / vs.y, (r.size.x - pad * 2.0) / vs.x, (r.size.y - pad * 2.0) / vs.y], true)
-	_shown = true
+	var cmds := []
+	var pad := 5.0
+	for id in _boxes:
+		var b: Control = _boxes[id]
+		var r := Rect2()
+		var vis: bool = on and is_instance_valid(b) and b.is_visible_in_tree()
+		if vis:
+			r = b.get_global_rect().intersection(clip)
+			vis = r.size.y > 22.0
+		if not vis:
+			if _shown.has(id):
+				_shown.erase(id)
+				cmds.append("window.hcNote.hide(%s)" % JSON.stringify(id))
+			continue
+		if _shown.has(id) and r.is_equal_approx(_shown[id]):
+			continue
+		_shown[id] = r
+		cmds.append("window.hcNote.show(%s,%s,%f,%f,%f,%f)" % [JSON.stringify(id), JSON.stringify(_note(id) if not _seen_web.has(id) else null), (r.position.x + pad) / vs.x, (r.position.y + pad) / vs.y, (r.size.x - pad * 2.0) / vs.x, (r.size.y - pad * 2.0) / vs.y])
+		_seen_web[id] = true
+		if b.has_meta("hint"):
+			cmds.append("window.hcNote.hint(%s,%s)" % [JSON.stringify(id), JSON.stringify(b.get_meta("hint"))])
+	if not on and _was_on:
+		_read_web()
+		_save()
+	_was_on = on
+	if not cmds.is_empty():
+		JavaScriptBridge.eval("if (window.hcNote) {" + ";".join(cmds) + "}", true)
 
 
 ## close: hide the page box and keep what was typed
@@ -238,33 +284,40 @@ func hide() -> void:
 
 ## the page side, put in once: a text box laid over the game canvas, and the save to the artifact's database
 func _install_js() -> void:
-	var key: String = "hc-note-" + String(spec.get("key", "test"))
-	var start := JSON.stringify(comment)
+	var key: String = "hc-notes-" + String(spec.get("key", "test"))
 	var js := """
 (function(){
   if (window.hcNote) return;
   var KEY = %s;
-  var ta = document.createElement('textarea');
-  ta.setAttribute('placeholder', 'What felt wrong, what you liked, what to try next ...');
-  ta.setAttribute('aria-label', 'Test comment');
-  ta.style.cssText = 'position:fixed;display:none;z-index:20;box-sizing:border-box;margin:0;padding:6px 8px;border:0;outline:none;resize:none;background:transparent;color:#efe6d4;font:16px/1.35 system-ui,-apple-system,sans-serif;caret-color:#e0a43a;';
-  var saved = null; try { saved = localStorage.getItem(KEY); } catch (e) {}
-  ta.value = saved !== null ? saved : %s;
-  ['keydown','keyup','keypress','input','paste'].forEach(function(t){ ta.addEventListener(t, function(e){ e.stopPropagation(); }); });
-  ta.addEventListener('input', function(){ try { localStorage.setItem(KEY, ta.value); } catch (e) {} });
-  document.body.appendChild(ta);
+  var store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  var boxes = {};
   var cv = document.querySelector('canvas');
-  if (cv) cv.addEventListener('pointerdown', function(){ ta.blur(); }, true);
+  function keep(){ try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+  function make(id){
+    var ta = document.createElement('textarea');
+    ta.setAttribute('aria-label', 'Test note');
+    ta.style.cssText = 'position:fixed;display:none;z-index:20;box-sizing:border-box;margin:0;padding:5px 8px;border:0;outline:none;resize:none;background:transparent;color:#efe6d4;font:16px/1.3 system-ui,-apple-system,sans-serif;caret-color:#e0a43a;';
+    ['keydown','keyup','keypress','input','paste'].forEach(function(t){ ta.addEventListener(t, function(e){ e.stopPropagation(); }); });
+    ta.addEventListener('input', function(){ store[id] = ta.value; keep(); });
+    document.body.appendChild(ta);
+    boxes[id] = ta;
+    return ta;
+  }
+  if (cv) cv.addEventListener('pointerdown', function(){ var a = document.activeElement; if (a && a.tagName === 'TEXTAREA') a.blur(); }, true);
   window.hcNote = {
-    show: function(x, y, w, h){
+    show: function(id, start, x, y, w, h){
+      var ta = boxes[id] || make(id);
+      if (store[id] === undefined && start !== null && start !== undefined) store[id] = start;
+      if (ta.value !== (store[id] || '') && document.activeElement !== ta) ta.value = store[id] || '';
       var c = (cv || document.body).getBoundingClientRect();
       ta.style.left = (c.left + x * c.width) + 'px'; ta.style.top = (c.top + y * c.height) + 'px';
       ta.style.width = (w * c.width) + 'px'; ta.style.height = (h * c.height) + 'px';
       ta.style.display = 'block';
     },
-    hide: function(){ ta.blur(); ta.style.display = 'none'; },
-    get: function(){ return ta.value; },
-    clear: function(){ ta.value = ''; try { localStorage.removeItem(KEY); } catch (e) {} }
+    hint: function(id, t){ if (boxes[id]) boxes[id].setAttribute('placeholder', t); },
+    hide: function(id){ var ta = boxes[id]; if (ta) { if (document.activeElement === ta) ta.blur(); ta.style.display = 'none'; } },
+    all: function(){ return store; },
+    get: function(id){ return store[id] || ''; }
   };
   window.hcSubmitState = '';
   window.hcSubmit = function(s){
@@ -282,5 +335,5 @@ func _install_js() -> void:
     })();
   };
 })();
-""" % [JSON.stringify(key), start]
+""" % JSON.stringify(key)
 	JavaScriptBridge.eval(js, true)
