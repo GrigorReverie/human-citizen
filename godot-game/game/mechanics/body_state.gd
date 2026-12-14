@@ -14,6 +14,7 @@ extends RefCounted
 ##   st.weather -> &"wind" / &"hail" / &"dust" / &"rain" / &"cold" / &"heat" / &""
 ##   st.flinched -> true on the frame the engine blast hits (a duck, then they brace into it)
 ##   st.sink   -> metres the feet are down in snow / mud (eased)
+##   st.slope  -> SlopeGrip: steep walk (slope.way), slips, falls, slides and get-ups on steep ground (slope_grip.gd)
 ##   st.move_state(speed, stance, health) -> the dictionary MoveBook.walk_move / idle_move take
 ##   st.wear_ctx(speed, stance) -> the dictionary CaptainCoat.update takes (wet, mud, dust, snow on the clothes)
 ##   BodyState.snow_hide(fx, floor_pos, cam_back, ground_fn) -> how much of a body standing down in a cleared
@@ -25,6 +26,7 @@ const SINK_K := [1.0, 0.55, 0.3]   # share of the ground's sink by stance (stand
 
 var size := 1.0
 var water := WaterMover.new()
+var slope := SlopeGrip.new()   # steep ground: grip, slip, fall, slide
 var feel := Vector3(0, 1, 0)   # eased Fx.ground_feel: x sink m, y speed kept, z suck
 var sink := 0.0                # metres the feet are down in snow / mud, eased
 var key := &""                 # ground type under the feet (FxSurfaces key)
@@ -66,6 +68,8 @@ func update(delta: float, fx: Fx, p: Vector3, facing: Vector2, speed: float, sta
 		elif key == &"sand":
 			g = &"sand"
 	ground = g
+	slope.update(delta, fx, p, facing, facing, speed, stance, key, fx.wet + 0.6 * fx.rain, frozen or slippery or g == &"ice",
+			water.depth > 0.35)
 	# the engine blast is wind too (Grigor 2026-12-13: people react to it with their body)
 	var bw: Vector2 = fx.blast_wind(p)
 	blast = bw.length()
@@ -108,7 +112,7 @@ func top_speed(normal: float) -> float:
 
 
 func move_state(speed: float, stance: int, health := &"") -> Dictionary:
-	return {"stance": stance, "speed": speed, "ground": ground, "weather": weather, "health": health}
+	return {"stance": stance, "speed": speed, "ground": ground, "weather": weather, "health": health, "slope": slope.way}
 
 
 ## what the clothes take on (CaptainCoat.update ctx)
@@ -125,7 +129,7 @@ func wear_ctx(fx: Fx, speed: float, stance: int) -> Dictionary:
 ## sight (the near wall of the path, or untouched snow when facing the camera). floor_pos = where the feet are.
 static func snow_hide(fx: Fx, floor_pos: Vector3, cam_back: Vector3) -> float:
 	var flat := Vector3(cam_back.x, 0.0, cam_back.z)
-	var slope := cam_back.y / maxf(flat.length(), 0.05)
+	var sl := cam_back.y / maxf(flat.length(), 0.05)
 	flat = flat.normalized()
 	var hide := 0.0
 	for i in 33:
@@ -134,5 +138,5 @@ static func snow_hide(fx: Fx, floor_pos: Vector3, cam_back: Vector3) -> float:
 		var top: float = fx.ground_y(q)
 		if fx.surface_at(q) == &"snow":
 			top += -fx.deform.depth_at(q) + fx.deform.pile_at(q)
-		hide = maxf(hide, top - floor_pos.y - slope * x)
+		hide = maxf(hide, top - floor_pos.y - sl * x)
 	return hide

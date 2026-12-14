@@ -114,6 +114,14 @@ func _physics_process(delta: float) -> void:
 	if move.length() > 1.0:
 		move = move.normalized()
 	_water_state(delta)
+	var sg := state.slope
+	if mode == "world" and sprite:
+		# steep ground (mechanics/slope_grip.gd): slips he catches, falls into a slide, getting up when it stops
+		if sg.event != &"":
+			sprite.slope_event(sg.event)
+		if sg.done:
+			sprite.slope_get_up(sg.kind)
+		sprite.slope = sg.way
 	if stance != 0:
 		running = false
 	var target: float = (RUN if running else WALK) * amount * STANCE_SPEED[stance]
@@ -130,7 +138,12 @@ func _physics_process(delta: float) -> void:
 		var drift := state.water.drift()        # a current carries him swimming, pushes him wading
 		velocity.x = flat.x + drift.x
 		velocity.z = flat.z + drift.z
-		if swimming:
+		if sg.holding():
+			var sv := sg.velocity()               # sliding down the fall line, or the step lost in a slip
+			velocity.x = sv.x + flat.x
+			velocity.z = sv.z + flat.z
+			velocity.y = sv.y if is_on_floor() else velocity.y - GRAVITY * delta
+		elif swimming:
 			velocity.y = state.water.float_vy(main.fx, global_position, flat, moving_speed > 0.15)
 		elif not is_on_floor():
 			velocity.y -= GRAVITY * delta
@@ -164,6 +177,8 @@ func _physics_process(delta: float) -> void:
 		global_position = interior.to_world(lp) if interior.walkable(lp) else interior.ship.global_transform * Vector3(lp.x, Interior.F2, lp.y)
 	if amount > 0.01 and mode != "seat":
 		facing = Vector2(move.x, move.z).normalized()
+	if mode == "world" and sg.sliding and sg.down != Vector2.ZERO:
+		facing = sg.slide_facing()               # the belly slide looks up the slope, the back slide down it
 	_crumb()
 	_animate(delta)
 
