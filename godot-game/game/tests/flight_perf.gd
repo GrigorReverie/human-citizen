@@ -17,6 +17,7 @@ var proc := 0.0
 var dc := 0.0
 var pr := 0.0
 var hf_redraws := 0
+var mask_valid := 0
 var _hf_o := Vector2.INF
 
 
@@ -46,6 +47,8 @@ func _process(_d):
 		proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		dc += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		pr += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		if main.hf._mask_wait == 0 or main.hf.get("_mask_ok") == true:
+			mask_valid += 1
 		if main.hf.origin != _hf_o:
 			_hf_o = main.hf.origin
 			hf_redraws += 1
@@ -56,7 +59,7 @@ func _process(_d):
 		for m in ms:
 			avg += m
 		avg /= ms.size()
-		print("RESULT case=%s off=%s  avg %.0f ms  p90 %.0f ms  script %.1f ms  draws %.0f  tris %.0fk  hf-redraws %d/%d frames  zoom %.0f m" % [case_, ",".join(off), avg, ms[int(ms.size() * 0.9)], proc / n, dc / n, pr / n / 1000.0, hf_redraws, n, main.rig.camera.size])
+		print("RESULT case=%s off=%s  avg %.0f ms  p90 %.0f ms  script %.1f ms  draws %.0f  tris %.0fk  hf-redraws %d/%d frames  zoom %.0f m  mask %d/%d" % [case_, ",".join(off), avg, ms[int(ms.size() * 0.9)], proc / n, dc / n, pr / n / 1000.0, hf_redraws, n, main.rig.camera.size, mask_valid, n])
 		return true
 	return false
 
@@ -76,6 +79,8 @@ func _setup():
 	if opts_zoom > 0.0:
 		main.rig._goal = opts_zoom
 		main.rig.snap()
+	if "ss" in off and main.get("ship_shadow"):
+		main.ship_shadow.process_mode = Node.PROCESS_MODE_DISABLED
 	if "ship" in off:
 		main.ship.visible = false
 	if "ui" in off:

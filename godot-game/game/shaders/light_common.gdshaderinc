@@ -262,8 +262,13 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 			float m = 1.5 / 1024.0;
 			if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 && muv.x > m && muv.y > m && muv.x < 1.0 - m && muv.y < 1.0 - m) {
 				float rcv = hf_receiver(uv, wp.xz);
-				// only points that ARE the cell's top surface (a flying ship over a bush is not)
-				if (wp.y > rcv - hf_mask_on.y && wp.y < rcv + 3.0) {
+				// only points that ARE the cell's top surface (a flying ship over a bush is not). 2026-12-14: the 3 m
+				// cap only applies to the flying ship's own surfaces; plants read their shade a few metres up (crown
+				// lift) and must keep the one-lookup mask, or every plant pixel marches live (doubled on-foot frames)
+				vec3 sq = wp - ss_c.xyz;
+				bool on_ship = ss_on.x > 0.0 && wp.y > ss_z.z - 0.5 && wp.y < ss_z.w + 0.5
+					&& abs(dot(sq, ss_r.xyz)) < ss_c.w * 0.5 && abs(dot(sq, ss_u.xyz)) < ss_c.w * 0.5;
+				if (wp.y > rcv - hf_mask_on.y && (!on_ship || wp.y < rcv + 3.0)) {
 					// smooth read: the still mask's cell stair becomes a clean, slightly soft edge
 					occ = 1.0 - tex_bspline(hf_mask, muv, float(textureSize(hf_mask, 0).x), 0);
 					done = true;
