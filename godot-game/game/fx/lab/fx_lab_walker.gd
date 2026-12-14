@@ -250,6 +250,7 @@ func _animate(delta: float, spd: float) -> void:
 	sprite.facing = Vector2(-sin(rotation.y), -cos(rotation.y))
 	sprite.shown = true
 	sprite.sink = water_sink if water_depth > 0.0 else state.sink   # the water hides what is under the surface
+	sprite.position.y = -state.water.look_drop                      # swept along a shallow riffle: lying in it, not on it
 	sprite.water_sink = water_sink
 	sprite.push = 0.7
 	if fx and fx.snow_depth(global_position) > 0.02:

@@ -71,6 +71,7 @@ func _run() -> void:
 	await process_frame
 	fx = lab.fx
 	cap = lab.captain
+	lab.set_npcs(false)          # the range's people make prints too: these checks count only the walker's
 	print("Special effects playtest")
 
 	await fresh()

@@ -219,7 +219,7 @@ func _wear(delta: float) -> void:
 		sprite.flinch()                          # the engine blast arrives: a duck, then he braces into it
 	# deep snow and mud: he stands down in it (the body keeps to the ground mesh, the picture goes down), and only
 	# what lies between him and the camera hides him; water hides what is under its surface
-	var down := state.sink if water_depth <= 0.0 else 0.0
+	var down := state.sink if water_depth <= 0.0 else state.water.look_drop
 	sprite.position.y = -down
 	sprite.sink = water_sink if water_depth > 0.0 else down
 	sprite.push = 0.7

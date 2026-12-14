@@ -37,6 +37,7 @@ var slippery := false          # treat firm ground as ice (panels, spilt oil ...
 var indoor := false
 var frozen := false
 var _blast_was := 0.0
+var _calm_t := 9.0
 
 
 func update(delta: float, fx: Fx, p: Vector3, facing: Vector2, speed: float, stance: int, sky := {}) -> void:
@@ -68,8 +69,12 @@ func update(delta: float, fx: Fx, p: Vector3, facing: Vector2, speed: float, sta
 	# the engine blast is wind too (Grigor 2026-12-13: people react to it with their body)
 	var bw: Vector2 = fx.blast_wind(p)
 	blast = bw.length()
-	if blast > BLAST_HIT and _blast_was < BLAST_BRACE * 0.7:
+	# a duck when the blast reaches them after a calm spell (a sudden gust front, or a ship coming down on them),
+	# not again while it keeps blowing
+	if blast > BLAST_HIT and (_blast_was < BLAST_BRACE * 0.7 or _calm_t > 2.0):
 		flinched = true
+		_calm_t = 0.0
+	_calm_t = _calm_t + delta if blast < 5.0 else (0.0 if blast > BLAST_HIT else _calm_t)
 	_blast_was = blast
 	wind = (fx.wind * (fx.rules.wind_k() if fx.rules else 1.0)) + bw
 	var wl := wind.length()

@@ -29,8 +29,15 @@ const FIELD_R := 33.0
 const SPOTS := {
 	"DUST": Vector3(7, 0, 4), "SAND": Vector3(-7, 0, 4), "SALT": Vector3(-21, 0, 4), "SNOW": Vector3(-35, 0, 4),
 	"MUD": Vector3(21, 0, 4), "PAVING": Vector3(36, 0, 4), "INDOORS": Vector3(42, 0, 0), "POND": Vector3(21, 0, 19.5),
-	"LANDING FIELD": Vector3(-30, 0, -36),
+	"LANDING FIELD": Vector3(-30, 0, -36), "RIVER": Vector3(18, 0, 51),
 }
+## a short river beyond the pond (mechanics library demo): riffle, pool, run; the middle takes you off your feet
+## it rises from a seep at the west end and sinks into a gravel fan at the east end (inside the fine ground)
+const RIVER_PTS := [Vector2(-9, 57.4), Vector2(-5, 56.8), Vector2(0, 56), Vector2(10, 57.5), Vector2(20, 58.5), Vector2(30, 57.5), Vector2(40, 56), Vector2(46, 56.2), Vector2(50, 56.6)]
+const RIVER_HW := [0.6, 2.2, 2.6, 2.8, 3.6, 3.4, 2.8, 2.2, 0.6]
+const RIVER_D := [0.06, 0.4, 0.55, 0.8, 1.45, 1.1, 0.6, 0.35, 0.06]
+const RIVER_Y := [-0.2, -0.24, -0.26, -0.3, -0.34, -0.38, -0.42, -0.45, -0.48]
+const RIVER_Q := [0.005, 0.9, 2.0, 2.0, 2.0, 2.0, 2.0, 0.9, 0.005]   # m3/s: grows from the seep, sinks into the fan
 const WEATHER := {
 	"CLEAR": {"rain": 0.0, "snow": 0.0, "wind": 2.0, "temp": 23.0},
 	"RAIN": {"rain": 0.7, "snow": 0.0, "wind": 4.0, "temp": 14.0},
@@ -60,7 +67,9 @@ var ground_mat: ShaderMaterial
 var ground_far: ShaderMaterial     # the wide sheet: same shader, cut out over the pool basin
 var water: MeshInstance3D          # the pond's water (HaldenPond.water)
 var pond: HaldenPond
-var waters := Waters.new()         # the range's water bodies (mechanics library): the pond
+var waters := Waters.new()         # the range's water bodies (mechanics library): the pond and the river
+var river: WaterRiver
+var npcs: Array[BeatWalker] = []   # greybox people on the shared rules: one walks through the pond, one stands by the landing field
 var foliage: Foliage               # the pond's reeds, rushes, weed mats and sill rocks (Halden kit)
 var env: Environment
 var world := &"tessaly"
@@ -88,8 +97,13 @@ func _ready() -> void:
 	pond.name = "Pond"
 	pond.setup(POOL_C, 0.0, func(_x: float, _z: float) -> float: return 0.0)
 	add_child(pond)
-	pond._bake(self)
 	waters.add(pond)
+	river = WaterRiver.new()
+	river.name = "River"
+	river.setup(PackedVector2Array(RIVER_PTS), PackedFloat32Array(RIVER_Y), PackedFloat32Array(RIVER_HW), PackedFloat32Array(RIVER_D), PackedFloat32Array(RIVER_Q))
+	add_child(river)
+	waters.add(river)
+	pond._bake(self)
 	_build_ground()
 	_build_props()
 	fx = Fx.new()
@@ -125,6 +139,7 @@ func _ready() -> void:
 	foliage.add_mover(captain)
 	waters.add_mover(captain)
 	foliage.focus = captain
+	_add_npcs()
 	_build_camera()
 	fx.camera = rig.camera
 	foliage.camera = rig.camera
@@ -187,16 +202,19 @@ func surface_at(p: Vector3) -> StringName:
 	var ps := pond.surface(p.x, p.z, 0.0)
 	if ps == &"mud" or (ps == &"sand" and pond.depth_at(p.x, p.z) > 0.0):
 		return ps                        # the silt strip at the waterline, sand under the water
+	var rs := river.surface(p.x, p.z, 0.0)
+	if rs != &"":
+		return rs                        # the river's gravel bed and bar, the muddy cut bank
 	return &"dust"
 
 
 func ground_y(p: Vector3) -> float:
-	return pond.carve(p.x, p.z, 0.0)
+	return waters.carve(p.x, p.z, 0.0)
 
 
 ## what the pond asks of its place (HaldenPond._bake / _plants)
 func height_at(x: float, z: float) -> float:
-	return pond.carve(x, z, 0.0)
+	return waters.carve(x, z, 0.0)
 
 
 func _solid_cyl(base: Vector3, radius: float, height: float, _force := false) -> void:
@@ -327,6 +345,8 @@ func set_world(k: StringName) -> void:
 	for gm in [ground_mat, ground_far]:
 		gm.set_shader_parameter("moon", 1.0 if moon else 0.0)
 	water.visible = not moon
+	river.water.visible = not moon
+	river.drift.visible = not moon
 	foliage.visible = not moon
 	pond.drift.visible = not moon
 	env.background_color = Color("0c0c0f") if moon else Color("d2c2a8")
@@ -391,7 +411,12 @@ func status_line() -> String:
 	var s := FxSurfaces.get_s(surface_at(p))
 	var where: String = "INDOORS" if indoor_at(p) else String(s["label"]).to_upper()
 	if fx.depth_at(p) > 0.04:
+		var wm: WaterMover = captain.state.water
 		where = ("SWIMMING %.1f M" if captain.swimming else "WATER %.1f M") % fx.depth_at(p)
+		if wm.flow.length() > 0.05:
+			where += "  CURRENT %.1f M/S%s" % [wm.flow.length(), "  SWEPT OFF HIS FEET" if wm.swept else ""]
+		if wm.liquid == &"brine":
+			where += "  BRINE"
 	var ground := "DRY"
 	if fx.ice > 0.5 and (fx.wet > 0.2 or fx.puddles > 0.05):
 		ground = "FROZEN"
@@ -505,6 +530,7 @@ func _build_ground() -> void:
 	add_child(fine)
 	pond._water(self)
 	water = pond.water
+	river.build_water()
 	foliage = Foliage.new()
 	foliage.name = "Foliage"
 	add_child(foliage)
@@ -515,31 +541,21 @@ func _build_ground() -> void:
 ## the 72 m square the wide sheet leaves out round the pond: 25 cm cells over the pond and its banks, 2 m cells
 ## out to the edge, heights from the carved pond basin
 func _pond_ground_mesh() -> ArrayMesh:
-	var xs: Array[float] = []
-	var t := -36.0
-	while t < -POND_FINE - 0.01:
-		xs.append(t)
-		t += 2.0
-	t = -POND_FINE
-	while t < POND_FINE + 0.01:
-		xs.append(t)
-		t += 0.25
-	t = POND_FINE + 2.0
-	while t < 36.01:
-		xs.append(t)
-		t += 2.0
+	var xs := _cells(-36.0, -POND_FINE, POND_FINE, 36.0)
+	var zs := _cells(-36.0, -POND_FINE, 32.0, 36.0)       # the river's channel lies 22-32 m beyond the pond's centre
 	var n := xs.size()
+	var nz := zs.size()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in n:
+	for j in nz:
 		for i in n:
 			var x := POOL_C.x + xs[i]
-			var z := POOL_C.y + xs[j]
+			var z := POOL_C.y + zs[j]
 			var e := 0.12
 			var nrm := Vector3(height_at(x - e, z) - height_at(x + e, z), 2.0 * e, height_at(x, z - e) - height_at(x, z + e)).normalized()
 			st.set_normal(nrm)
 			st.add_vertex(Vector3(x, height_at(x, z), z))
-	for j in n - 1:
+	for j in nz - 1:
 		for i in n - 1:
 			var a := j * n + i
 			st.add_index(a)
@@ -549,6 +565,70 @@ func _pond_ground_mesh() -> ArrayMesh:
 			st.add_index(a + n + 1)
 			st.add_index(a + n)
 	return st.commit()
+
+
+## grid lines: 2 m cells from lo to a, 25 cm cells from a to b, 2 m cells from b to hi
+func _cells(lo: float, a: float, b: float, hi: float) -> Array[float]:
+	var xs: Array[float] = []
+	var t := lo
+	while t < a - 0.01:
+		xs.append(t)
+		t += 2.0
+	t = a
+	while t < b + 0.01:
+		xs.append(t)
+		t += 0.25
+	t = b + 2.0
+	while t < hi + 0.01:
+		xs.append(t)
+		t += 2.0
+	return xs
+
+
+## two greybox people on the shared rules: a pond keeper walks a beat through the shallows, across the deep middle
+## (swimming), out to the river's edge and back; a pad hand waits by the landing field (the blast: a duck, then
+## braced with the back to it)
+func _add_npcs() -> void:
+	var a := BeatWalker.new()
+	a.name = "PondKeeper"
+	a.main = self
+	a.fx = fx
+	a.beat = [Vector3(33, 0, 19), Vector3(21, 0, 30), Vector3(13, 0, 33), Vector3(10, 0, 46), Vector3(14, 0, 55.2), Vector3(10, 0, 46), Vector3(13, 0, 33), Vector3(21, 0, 30)]
+	a.sky_fn = _sky
+	add_child(a)
+	waters.add_mover(a)
+	foliage.add_mover(a)
+	npcs.append(a)
+	var b := BeatWalker.new()
+	b.name = "PadHand"
+	b.main = self
+	b.fx = fx
+	b.suit = Color("5b5a4a")
+	b.beat = [Vector3(-22, 0, -48), Vector3(-26, 0, -44)]
+	b.wait_range = Vector2(6.0, 12.0)
+	b.sky_fn = _sky
+	add_child(b)
+	npcs.append(b)
+
+
+## people on / off (the effects tests count every print and puff, so they run without them)
+func set_npcs(on: bool) -> void:
+	for n in npcs:
+		n.visible = on
+		n.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+		if n.feet:
+			n.feet.process_mode = n.process_mode
+
+
+func _sky() -> Dictionary:
+	return {"hail": weather == "HAIL", "dust": 1.0 if weather == "SANDSTORM" else 0.0}
+
+
+## the pond's liquid: fresh water or brine (a salt seep: you float higher, wade slower)
+func set_pond_liquid(l: StringName) -> void:
+	pond.liquid = l
+	pond.set_palette(1 if l == &"brine" else 0)
+	ui.refresh()
 
 
 func _build_props() -> void:

@@ -14,7 +14,8 @@ it different. Halden is the reference (spacing, landing-area size, look). Writte
 | Weather | `world/weather.gd` | clear, breeze, gale, rain, storm, sandstorm, devils, fog; wind, sight and sound numbers; light colours. |
 | Cover and watchers | `world/cover.gd`, `world/watcher.gd` | Hiding by stance, bushes, rocks, weather and water depth. |
 | Effects | `fx/fx.gd` | Prints, dust, puddles, wet clothes, splashes, wake, rings. Hook it with `fx.surface_fn`, `fx.ground_fn`, `fx.water_fn` and `fx.register_water(material)`. |
-| Water body | `places/halden/pond.gd` + `pond_water.gdshader` | An oval basin cut into the ground, with a fine ground patch, a baked depth map, painted water, a damp bank, a silt strip, wading and swimming. To add a pond, call `setup(centre, angle, base_height_fn)`, put `carve()` inside `height_at`, then call `build()` and `hook_fx()`. |
+| Water bodies | `game/mechanics/` (see its README) | Ponds, lakes and flooded caves (`WaterPool`), rivers with current (`WaterRiver`), all in one `Waters` registry hooked to Fx. Wading, swimming, treading, currents and floating bits work in every body. The Halden pond is a `WaterPool`. |
+| World rules + body mechanics | `game/mechanics/` | `WorldRules` (gravity, air, temperature, liquids) per world or region, `BodyState` (water, snow, mud, ice, weather, blast, clothes) for the captain and NPCs, and `MoveBook`, the shared captain + NPC moves. |
 | Terrain shader | `shaders/terrain.gdshader` | Four paint masks in the vertex colour (wash bed, gravel, crust, road), weather layers, and the pond bank. |
 | Captain in the world | `scripts/captain.gd`, `people/captain/` | Walk, run, kneel, crawl, the ground moves (sand, mud, snow, ice, wade, swim), the weather moves and the clothes state. |
 
@@ -45,7 +46,7 @@ The quality bar applies to every biome: real scale, nothing floats or clips, not
 
 - [ ] palette region + kit export (and `add_kit.gd` for extra pieces)
 - [ ] place script: land shape, surface types, free spots, scatter, landmarks
-- [ ] water bodies through `HaldenPond` (or a shared water module once there are two)
+- [ ] water bodies through the mechanics library (`WaterPool`, `WaterRiver`, `Waters`), world rules via `fx.set_world(key, region)`
 - [ ] weather weights + light colours
 - [ ] hooks: Fx (surface, ground, water), Cover (water), Foliage movers
 - [ ] playtest + stills, Pip pass against the quality bar
