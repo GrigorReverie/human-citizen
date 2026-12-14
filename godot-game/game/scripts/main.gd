@@ -59,6 +59,7 @@ var ship_shadow: ShipShadow      # a flying ship's own soft shadow (round 17)
 var vitals: Vitals               # mobiGlas: water, food, rest, effects (ui/vitals.gd)
 var intel: SquadIntel            # mobiGlas Tactical: discovered ground, scanner blips, radio fixes (ui/squad_intel.gd)
 var mobiglas: MobiGlas           # the wrist device (ui/mobiglas/mobiglas.gd)
+var lights: MovingLights         # the nearest moving lamps light the world and cast shadows in their beam
 
 
 func _ready() -> void:
@@ -81,6 +82,10 @@ func _ready() -> void:
 	ship_shadow.hf = hf
 	add_child(ship_shadow)
 	ship_shadow.watch(ship)
+	lights = MovingLights.new()
+	lights.name = "MovingLights"
+	lights.main = self
+	add_child(lights)
 	interior = Interior.new()
 	interior.name = "Interior"
 	interior.main = self

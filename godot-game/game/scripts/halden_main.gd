@@ -404,8 +404,12 @@ func _hf_follow() -> void:
 	var h: float = rig.camera.size
 	var vp := get_viewport().get_visible_rect().size
 	var w := h * vp.x / maxf(vp.y, 1.0)
-	var ext := clampf(ceilf(((w + h / sin(deg_to_rad(35.0))) * 0.71 + 40.0) / 64.0) * 64.0, HF_EXTENT, 512.0)
-	var snap := ext / 16.0
+	var need := clampf(ceilf(((w + h / sin(deg_to_rad(35.0))) * 0.71 + 40.0) / 64.0) * 64.0, HF_EXTENT, 512.0)
+	# shadow tier 2 (2026-12-14): the square carries a margin of one step each side and moves in steps of a sixth,
+	# so flying across the map redraws it about a third as often as with 1/16 steps (each redraw = every still
+	# caster twice + the mask bake)
+	var snap := need / 6.0
+	var ext := minf(need + snap * 2.0, 640.0)
 	var c := Vector2(snappedf(f.x, snap), snappedf(f.z, snap))
 	hf.view_center = c
 	hf.view_ext = ext

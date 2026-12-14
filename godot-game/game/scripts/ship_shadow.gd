@@ -33,6 +33,9 @@ var _last := {}               # ship -> last transform (a ship moving inside the
 var active: Node3D = null
 var level := 0.0              # blur level in use (tests read it)
 var strength := 0.0
+var redraws := 0
+var _sig := PackedFloat32Array()
+var _sig_ship: Node3D = null
 
 
 func _ready() -> void:
@@ -103,6 +106,7 @@ func rescan(ship: Node3D) -> void:
 		first = false
 	_copies[ship] = list
 	_box[ship] = box
+	_sig_ship = null          # her shape changed: the sun-view map redraws
 	_inbuf.erase(ship)
 
 
@@ -168,8 +172,26 @@ func _process(_delta: float) -> void:
 	var fade := smoothstep(LIFT_A, LIFT_B, alt)
 	# up high the shade lightens a little but never goes (it is still implied)
 	strength = fade * lerpf(1.0, 0.55, smoothstep(60.0, 500.0, d))
+	# 2026-12-14 (frame-rate round): the sun-view map only changes when her shape or her angle to the sun does,
+	# not when she slides or climbs (the camera follows her), so it is redrawn only then (or when the blur level
+	# in use moves up)
+	var bs := active.global_basis
+	var sig := PackedFloat32Array([bs.x.x, bs.x.y, bs.x.z, bs.y.x, bs.y.y, bs.y.z, L.x, L.y, L.z, size, float(la)])
+	for k in ["tilt", "gear", "kneel", "ramp_shut"]:
+		if k in active:
+			sig.append(float(active.get(k)))
+	var redraw: bool = active != _sig_ship or sig.size() != _sig.size() or bool(active.get("moving"))
+	if not redraw:
+		for i in sig.size():
+			if absf(sig[i] - _sig[i]) > 0.002:
+				redraw = true
+				break
+	if redraw:
+		_sig = sig
+		_sig_ship = active
+		redraws += 1
 	for i in LEVELS:
-		vps[i].render_target_update_mode = SubViewport.UPDATE_ALWAYS if i <= la + 1 else SubViewport.UPDATE_DISABLED
+		vps[i].render_target_update_mode = SubViewport.UPDATE_ONCE if (redraw and i <= la + 1) else SubViewport.UPDATE_DISABLED
 	var bot := c.y - box.size.y * 0.5
 	var top := c.y + box.size.y * 0.5
 	RenderingServer.global_shader_parameter_set("ss_a", vps[la].get_texture())
