@@ -17,6 +17,7 @@ uniform vec4 c_litter : source_color = vec4(0.36, 0.29, 0.21, 1.0);
 uniform vec4 c_moss : source_color = vec4(0.31, 0.37, 0.22, 1.0);
 uniform vec4 c_meadow : source_color = vec4(0.5, 0.55, 0.3, 1.0);
 uniform vec4 c_meadow2 : source_color = vec4(0.6, 0.6, 0.36, 1.0);
+uniform float contour_k = 0.0;   // OFF until Grigor says go. Faint height lines: every 10 m, slightly stronger every 50 m (Grigor 2026-12-14)
 uniform vec4 c_alpine : source_color = vec4(0.5, 0.56, 0.4, 1.0);
 uniform vec4 c_rock : source_color = vec4(0.53, 0.53, 0.52, 1.0);
 uniform vec4 c_rock_dark : source_color = vec4(0.36, 0.37, 0.38, 1.0);
@@ -155,6 +156,18 @@ void fragment() {
 	vec3 snc = c_snow.rgb * (0.95 + 0.06 * wx_step(0.6, n2));
 	snc = mix(snc, snc * vec3(0.8, 0.86, 0.96), (1.0 - smoothstep(0.55, 0.95, nrm.y)) * 0.9);
 	col = mix(col, snc, sn);
+	if (contour_k > 0.0) {
+		// thin lines of equal height, a constant hair's width on screen; they fade where they would crowd (steep
+		// ground seen from far out) and off the flat pad
+		float fy = max(fwidth(wp.y), 1e-5);
+		float d10 = abs(fract(wp.y / 10.0 + 0.5) - 0.5) * 10.0 / fy;
+		float d50 = abs(fract(wp.y / 50.0 + 0.5) - 0.5) * 50.0 / fy;
+		float l10 = 1.0 - smoothstep(0.35, 1.1, d10);
+		float l50 = 1.0 - smoothstep(0.7, 1.6, d50);
+		float room = smoothstep(5.0, 12.0, 10.0 / fy);
+		float k = max(l10 * 0.1, l50 * 0.17) * room * contour_k * (1.0 - 0.35 * sn) * step(0.5, -edge);
+		col *= 1.0 - k;
+	}
 	float vis = sun_visibility(wp, nrm, FRAGCOORD.xy);
 	vec3 lit = paint_light(col, nrm, vis);
 	if (sn > 0.5) {
