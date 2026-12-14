@@ -43,6 +43,22 @@ global uniform vec4 ss_z;             // L0 height range y0, y1; ship bottom, to
 global uniform sampler2D ss_l0;
 global uniform sampler2D ss_a;
 global uniform sampler2D ss_b;
+// Moving lights (shadow tier 3 for lamps): the nearest few lamps that move (flashlight, landing lights, headlights),
+// picked each frame by MovingLights (scripts/moving_lights.gd). Each lamp traces the same height buffer as the sun,
+// but only inside its own beam, so it costs nothing where it does not shine. Still lamps get baked with the world.
+global uniform vec4 lamp_on;          // x number of lamps in use (0..4)
+global uniform vec4 lp0;              // lamp position (world), range (m)
+global uniform vec4 lp1;
+global uniform vec4 lp2;
+global uniform vec4 lp3;
+global uniform vec4 ld0;              // beam direction (unit), w: cos of the outer edge (-1 = all round)
+global uniform vec4 ld1;
+global uniform vec4 ld2;
+global uniform vec4 ld3;
+global uniform vec4 lc0;              // colour x power, w: cos of the inner edge (full light inside)
+global uniform vec4 lc1;
+global uniform vec4 lc2;
+global uniform vec4 lc3;
 
 
 float hf_dec(vec2 rg) {
@@ -289,6 +305,70 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 	occ = max(occ, cap_shadow(wp, cap6));
 	occ = max(occ, cap_shadow(wp, cap7));
 	return 1.0 - occ;
+}
+
+// 1 = the lamp sees this point, 0 = something in the height buffer stands between (the last metre by the lamp is
+// skipped, so a lamp fixed under a hull is not blocked by its own ship)
+float lamp_ray(vec3 p, vec3 to, float d) {
+	if (hf_mode < 0.5) {
+		return 1.0;
+	}
+	vec3 L = to / d;
+	float t_end = max(d - 1.2, 0.0);
+	float e0 = 0.15;
+	for (int i = 0; i < 16; i++) {
+		float e1 = t_end * pow((float(i) + 1.0) / 16.0, 1.4);
+		if (e1 <= e0) {
+			continue;
+		}
+		vec3 q = p + L * (0.5 * (e0 + e1));
+		float y0 = p.y + L.y * e0;
+		float y1 = p.y + L.y * e1;
+		if (hf_block(q, min(y0, y1), max(y0, y1), 0.12) > 0.75) {
+			return 0.0;
+		}
+		e0 = e1;
+	}
+	return 1.0;
+}
+
+vec3 lamp_one(vec3 wp, vec3 n, vec4 p, vec4 d, vec4 c) {
+	vec3 to = p.xyz - wp;
+	float dist = length(to);
+	if (dist > p.w || dist < 0.01) {
+		return vec3(0.0);
+	}
+	vec3 L = to / dist;
+	float cone = d.w < -0.99 ? 1.0 : smoothstep(d.w, c.w, dot(-L, d.xyz));
+	if (cone <= 0.0) {
+		return vec3(0.0);
+	}
+	// falloff 1 / (1 + d^2 / k) with k from the range (17 m -> 30, the cave lamp), faded to nothing at the range;
+	// the first metre is held back so the pool next to the lamp does not burn out
+	float fall = 1.0 / (1.0 + max(dist * dist, 1.0) * 9.6 / (p.w * p.w)) * (1.0 - smoothstep(p.w * 0.7, p.w, dist));
+	float ndl = smoothstep(-0.1, 0.5, dot(n, L)) * 0.8 + 0.2;
+	// the ray leaves a little off the surface (towards the lamp and out along the normal) so a lit face does not
+	// shadow itself in its own column of the buffer
+	vec3 o = wp + n * 0.25 + L * 0.35;
+	return c.rgb * cone * fall * ndl * lamp_ray(o, p.xyz - o, max(dist - 0.35, 0.01));
+}
+
+// extra light from the moving lamps (add albedo x this after paint_light)
+vec3 lamp_light(vec3 wp, vec3 n) {
+	if (lamp_on.x < 0.5) {
+		return vec3(0.0);
+	}
+	vec3 sum = lamp_one(wp, n, lp0, ld0, lc0);
+	if (lamp_on.x > 1.5) {
+		sum += lamp_one(wp, n, lp1, ld1, lc1);
+	}
+	if (lamp_on.x > 2.5) {
+		sum += lamp_one(wp, n, lp2, ld2, lc2);
+	}
+	if (lamp_on.x > 3.5) {
+		sum += lamp_one(wp, n, lp3, ld3, lc3);
+	}
+	return sum;
 }
 
 const vec3 CAST_SHADOW = vec3(0.56, 0.57, 0.68);   // sunlit colour x this inside a cast shadow (about 40% opacity, cool)

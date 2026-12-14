@@ -56,6 +56,7 @@ var _env: Environment
 var night := 0.0                 # 1 = the NIGHT light preset (moonlight; engine glow and lamps read it)
 var engines: EngineFx            # engine plumes, glow on the ground, heat shimmer, blast dust
 var ship_shadow: ShipShadow      # a flying ship's own soft shadow (round 17)
+var lights: MovingLights         # the nearest moving lamps light the world and cast shadows in their beam
 
 
 func _ready() -> void:
@@ -78,6 +79,10 @@ func _ready() -> void:
 	ship_shadow.hf = hf
 	add_child(ship_shadow)
 	ship_shadow.watch(ship)
+	lights = MovingLights.new()
+	lights.name = "MovingLights"
+	lights.main = self
+	add_child(lights)
 	interior = Interior.new()
 	interior.name = "Interior"
 	interior.main = self

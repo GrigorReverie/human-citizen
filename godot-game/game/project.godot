@@ -36,6 +36,58 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+lamp_on={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 hf_mask_rect={
 "type": "vec4",
 "value": Vector4(-56, -56, 112, 0)

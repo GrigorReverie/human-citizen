@@ -19,10 +19,10 @@ var pr := 0.0
 var hf_redraws := 0
 var mask_valid := 0
 var _hf_o := Vector2.INF
+var opts := {}
 
 
 func _initialize():
-	var opts := {}
 	for a in OS.get_cmdline_user_args():
 		var kv = a.split("=", true, 1)
 		if kv.size() == 2:
@@ -35,6 +35,8 @@ func _initialize():
 
 
 func _process(_d):
+	if opts.has("night"):
+		main.night = 1.0            # moving lamps on (flashlight on foot, landing lights low in the air)
 	f += 1
 	if f == 3:
 		_setup()
