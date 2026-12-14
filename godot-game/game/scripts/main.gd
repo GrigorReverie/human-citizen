@@ -268,6 +268,11 @@ func _apply_options() -> void:
 	if not _opts.has("stand"):
 		if st != "":
 			flight.want_inside = captain.deep_inside()
+	# speed (Grigor 2026-12-14): aboard, the outside is not seen, so it is not drawn (ground, plants, effects)
+	var aboard: bool = flight.inside >= 0.99
+	for n in [get("place"), get("foliage"), get("fx")]:
+		if n is Node3D and n.visible == aboard:
+			n.visible = not aboard
 			if flight.want_inside:
 				flight.inside = 1.0
 		rig._goal = _zoom_for[view_mode]
@@ -602,7 +607,7 @@ func _build_camera() -> void:
 func _fit_resolution() -> void:
 	# phones: draw the 3D at about 1.3 million pixels, the UI stays sharp
 	var px := Vector2(get_window().size)
-	var scale := clampf(sqrt(1.3e6 / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
+	var scale := clampf(sqrt(0.9e6 / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
 	get_viewport().scaling_3d_scale = scale
 	var w: float = maxf(1.0, roundf(px.y * scale / 720.0))
 	outline.material_override.set_shader_parameter("width", w)
