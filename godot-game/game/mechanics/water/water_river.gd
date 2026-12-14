@@ -7,7 +7,8 @@ extends WaterBody
 ##
 ##   var r := WaterRiver.new()
 ##   r.setup(points: PackedVector2Array, surface: PackedFloat32Array, half_width: PackedFloat32Array,
-##           depth: PackedFloat32Array, discharge_m3s)
+##           depth: PackedFloat32Array, discharge_m3s)   # one number, or one per point (a creek grows from its
+##                                                         # seep, a stream sinks into a gravel fan)
 ##   height_at(x, z) = r.carve(x, z, base(x, z))         # in the place
 ##   add_child(r); r.build_water(); waters.add(r)
 ##
@@ -22,32 +23,37 @@ var surf := PackedFloat32Array()   # surface height at each point
 var hw := PackedFloat32Array()     # half width at each point
 var dep := PackedFloat32Array()    # depth in the middle at each point
 var spd := PackedFloat32Array()    # mean speed at each point (m/s), from the discharge
-var discharge := 1.5               # m3/s
+var discharge := 1.5               # m3/s (the largest, when given per point)
+var q_at := PackedFloat32Array()   # discharge at each point
 var bank_w := 3.0                  # m beyond the edge where the bank meets the place's own ground
 var lip := 0.15                    # m, bank edge above the water
 var near_p := 2.0                  # bed profile exponent on the camera side (gentle gravel bar)
 var far_p := 6.0                   # ... on the far side (cut bank)
-var cols := 9                      # ribbon vertices across
+var cols := 13                     # ribbon vertices across
 var length := 0.0
 var _cum := PackedFloat32Array()   # distance along the line at each point
 var _grid := {}                    # Vector2i -> Array of segment indices
 
 
 func setup(points: PackedVector2Array, surface_h: PackedFloat32Array, half_width: PackedFloat32Array,
-		depth_mid: PackedFloat32Array, q := 1.5) -> void:
+		depth_mid: PackedFloat32Array, q: Variant = 1.5) -> void:
 	pts = points
 	surf = surface_h
 	hw = half_width
 	dep = depth_mid
-	discharge = q
 	var n := pts.size()
+	q_at.resize(n)
+	discharge = 0.0
+	for i in n:
+		q_at[i] = float(q[i]) if q is PackedFloat32Array or q is Array else float(q)
+		discharge = maxf(discharge, q_at[i])
 	spd.resize(n)
 	_cum.resize(n)
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	for i in n:
 		# wetted area of the cross-section: about 0.6 of width x middle depth for these bank shapes
-		spd[i] = clampf(discharge / maxf(2.0 * hw[i] * dep[i] * 0.6, 0.05), 0.03, 4.0)
+		spd[i] = clampf(q_at[i] / maxf(2.0 * hw[i] * dep[i] * 0.6, 0.05), 0.0, 4.0)
 		_cum[i] = 0.0 if i == 0 else _cum[i - 1] + pts[i].distance_to(pts[i - 1])
 		var r := hw[i] + bank_w + 1.0
 		lo = lo.min(pts[i] - Vector2(r, r))
@@ -84,7 +90,9 @@ func _near(x: float, z: float) -> Array:
 			var nrm := Vector2(-ab.y, ab.x).normalized()
 			if nrm.dot(Vector2(-0.7071, 0.7071)) < 0.0:
 				nrm = -nrm
-			best = [i, t, (p - q).dot(nrm), dd]
+			# true distance, signed by side: past either end this is the distance to the end point, so the
+			# river's ends (bed, water, current) come out round instead of cut square
+			best = [i, t, dd if (p - q).dot(nrm) >= 0.0 else -dd, dd]
 	return best
 
 
@@ -201,26 +209,37 @@ func drift_counts() -> Array:
 
 # ------------------------------------------------------------------ the painted ribbon
 func _water_mesh() -> Mesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# rows across the channel at every point, plus two rows beyond each end so the ends come out round (the depth
+	# at each vertex is the river's own depth there, which rounds off past the end points like the carved bed)
 	var n := pts.size()
+	var rows: Array = []                 # [centre, normal, half width to cover, surface y]
+	for e in [1.04, 0.9, 0.7, 0.4]:
+		var d0 := (pts[1] - pts[0]).normalized()
+		rows.append([pts[0] - d0 * hw[0] * e, d0, hw[0], surf[0]])
 	for i in n:
 		var a := pts[maxi(i - 1, 0)]
 		var b := pts[mini(i + 1, n - 1)]
-		var dir := (b - a).normalized()
+		rows.append([pts[i], (b - a).normalized(), hw[i], surf[i]])
+	for e in [0.4, 0.7, 0.9, 1.04]:
+		var d1 := (pts[n - 1] - pts[n - 2]).normalized()
+		rows.append([pts[n - 1] + d1 * hw[n - 1] * e, d1, hw[n - 1], surf[n - 1]])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in rows:
+		var dir: Vector2 = r[1]
 		var nrm := Vector2(-dir.y, dir.x)
 		if nrm.dot(Vector2(-0.7071, 0.7071)) < 0.0:
 			nrm = -nrm
 		for k in cols:
-			var off := lerpf(-1.04, 1.04, float(k) / float(cols - 1)) * hw[i]
-			var q := pts[i] + nrm * off
-			var d := dep[i] * _bed_k(off, hw[i]) if absf(off) < hw[i] else 0.0
-			var lat := clampf(absf(off) / hw[i], 0.0, 1.0)
-			var sp := spd[i] * lerpf(1.3, 0.35, lat * lat)
-			st.set_color(Color(clampf(d / 8.0, 0.0, 1.0), dir.x * 0.5 + 0.5, dir.y * 0.5 + 0.5, clampf(sp / 4.0, 0.0, 1.0)))
+			var off := lerpf(-1.06, 1.06, float(k) / float(cols - 1)) * float(r[2])
+			var q: Vector2 = r[0] + nrm * off
+			var d := depth_at(q.x, q.y)
+			var fl := flow_at(q.x, q.y)
+			var fd := fl.normalized() if fl.length() > 1e-4 else dir
+			st.set_color(Color(clampf(d / 8.0, 0.0, 1.0), fd.x * 0.5 + 0.5, fd.y * 0.5 + 0.5, clampf(fl.length() / 4.0, 0.0, 1.0)))
 			st.set_normal(Vector3.UP)
-			st.add_vertex(Vector3(q.x, surf[i], q.y))
-	for i in n - 1:
+			st.add_vertex(Vector3(q.x, float(r[3]), q.y))
+	for i in rows.size() - 1:
 		for k in cols - 1:
 			var a := i * cols + k
 			var b := a + 1

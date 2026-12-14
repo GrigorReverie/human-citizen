@@ -39,7 +39,10 @@ var bed_walk := false           # in a liquid too light to float in (walks on th
 var flow := Vector2.ZERO        # current at the body, m/s
 var liquid := &""
 var strokes_made := 0           # (tests)
+var look_drop := 0.0            # swimming in water shallower than a swimmer floats (a fast riffle): how far the
+                                # picture is drawn down so the body lies in the water, not on it
 var rules: WorldRules
+var _moving := false
 var _stroke := 0.0
 var _tread := 0.0
 
@@ -112,6 +115,7 @@ func float_depth(moving: bool) -> float:
 ## where the body's foot origin should be while swimming: FLOAT under the surface, but where the bed comes up
 ## (here or just ahead) the feet ride up over it, so he swims into the shallows and stands up there
 func float_y(fx: Fx, p: Vector3, dir: Vector3, moving: bool) -> float:
+	_moving = moving
 	var wy: float = fx.ground_y(p) + fx.depth_at(p)
 	var ahead := p + (Vector3(dir.x, 0, dir.z).normalized() * 0.45 if Vector2(dir.x, dir.z).length() > 0.01 else Vector3.ZERO)
 	return maxf(maxf(fx.ground_y(p), fx.ground_y(ahead) + 0.03), wy - float_depth(moving))
@@ -124,10 +128,14 @@ func float_vy(fx: Fx, p: Vector3, dir: Vector3, moving: bool) -> float:
 
 ## metres of the body under the surface (the sprite hides what is under it and shows it faintly through)
 func update_sink(fx: Fx, p: Vector3) -> float:
+	look_drop = 0.0
 	if fx == null or depth <= 0.0:
 		sink = 0.0
 	else:
-		sink = maxf(fx.ground_y(p) + depth - p.y, 0.0)
+		var wy := fx.ground_y(p) + depth
+		if swimming:
+			look_drop = maxf(p.y - (wy - float_depth(_moving)), 0.0)
+		sink = maxf(wy - (p.y - look_drop), 0.0)
 	return sink
 
 

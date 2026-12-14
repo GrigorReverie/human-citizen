@@ -11,12 +11,12 @@ extends RefCounted
 ##   r.float_depth(1.22, &"brine")  r.swim_top(0.6, &"water")  r.knock_down(depth, speed)  r.safe_fall()
 ##
 ## Real numbers on purpose (Sam): g from size and density, water 1000 kg/m3, brine (a salt seep, like the
-## Dead Sea) 1240 kg/m3, a person 985 kg/m3 with full lungs, depth x speed > 0.5 m2/s knocks an adult off
+## Dead Sea) 1240 kg/m3, a person 985 kg/m3 with full lungs, depth x speed > 0.8 m2/s knocks an adult off
 ## their feet in Earth gravity (flood safety tables), 7.7 m/s is the landing speed legs take (a 3 m drop on Earth).
 
 const EARTH_G := 9.81
 const BODY_DENSITY := 985.0          # kg/m3, a person with full lungs
-const KNOCK_DV := 0.5                # m2/s: depth x speed that sweeps an adult off their feet at 1 g
+const KNOCK_DV := 0.8                # m2/s: depth x speed that sweeps an adult off their feet at 1 g (flood research: 0.6-1.2)
 const SAFE_LAND := 7.7               # m/s: the hardest landing the legs take without harm
 
 ## Liquids a water body can hold. density kg/m3, visc = how thick it is next to water (swimming and wading

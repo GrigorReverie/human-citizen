@@ -43,11 +43,13 @@ var chat_with: Person
 var chat_t := 0.0
 var selected := false
 var ring: MeshInstance3D
+var drv := BodyDriver.new()     # outside: the shared rules (blast, weather, water) and body language
 var _phase := 0.0
 
 
 func setup(skin: Color, hair: Color, suit: Color, accent: Color) -> void:
 	body = Body.make(main, suit, accent, skin, hair)
+	drv.body = body
 	add_child(body)
 	ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -126,6 +128,11 @@ func step(delta: float) -> void:
 				# ship space and world space share axes while the ship sits at the landing heading
 				var want := atan2(-d.x, -d.y)
 				yaw = lerp_angle(yaw, want, minf(1.0, 9.0 * delta))
+	var fx: Fx = main.get("fx") if mode == "world" else null
+	if fx:
+		drv.sense(delta, fx, world_pos(), Vector2(-sin(yaw), -cos(yaw)), speed)
+		if target > 0.0:
+			target = drv.cap(target)            # a duck when the blast arrives, wading, snow ...
 	speed = move_toward(speed, target, 8.0 * delta)
 	if path.is_empty() and target == 0.0:
 		speed = move_toward(speed, 0.0, 20.0 * delta)
@@ -134,7 +141,12 @@ func step(delta: float) -> void:
 		_phase += delta * (2.0 + speed * 1.9)
 	else:
 		_phase = lerpf(_phase, roundf(_phase / PI) * PI, minf(1.0, delta * 8.0))
-	Body.animate(body, _phase if wave_t <= 0.0 else main._time * 3.0, speed, clampf(wave_t * 3.0, 0.0, 1.0))
+	if fx:
+		yaw = drv.brace_yaw(yaw, delta, speed > 0.05)   # standing in the engine blast: back to it, braced
+		drv.wave = clampf(wave_t * 3.0, 0.0, 1.0)
+		drv.animate(delta, speed)
+	else:
+		Body.animate(body, _phase if wave_t <= 0.0 else main._time * 3.0, speed, clampf(wave_t * 3.0, 0.0, 1.0))
 	_sync()
 
 

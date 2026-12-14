@@ -121,5 +121,5 @@ func keep_out(x: float, z: float, margin := 1.0) -> bool:
 
 
 func drift_counts() -> Array:
-	var k := clampf(half_len * half_wid / 54.0, 0.3, 4.0)
+	var k := clampf(half_len * half_wid / 54.0, 0.3, 2.5)
 	return [roundi(60 * k), roundi(36 * k), roundi(26 * k), roundi(20 * k), roundi(24 * k)]
