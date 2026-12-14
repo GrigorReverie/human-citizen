@@ -101,10 +101,6 @@ void fragment() {
 	float top_k = smoothstep(0.6, 0.85, N.z);
 	float over = mix(1.0, smoothstep(lamp_p.z + 0.05, lamp_p.z - 0.45, P.z), top_k);   // a top above the lamp: unlit
 	float lamp = (cone * 0.85 + 0.15) * att * mix(0.3 + 0.7 * ndl, ndl, top_k) * vis * over * lamp_k * flick;
-	// the lamp's spill round his own feet: the ground he stands on always reads (Pip: never lose the captain)
-	vec2 fe = vec2(lamp_p.x, lamp_p.y) - lamp_d.xy * 0.3;
-	float near_k = smoothstep(3.2, 0.4, length(P.xy - fe)) * smoothstep(1.6, 0.0, abs(P.z - (lamp_p.z - 1.3))) * lamp_k;
-	lamp = max(lamp, near_k * 0.42 * vis + near_k * 0.12);
 	// the page did its light in display colours: do the same, then hand Godot linear
 	vec3 fl = pow(texture(t_flat, uv).rgb, vec3(1.0 / 2.2));
 	vec3 day = fl * 0.92;

@@ -441,6 +441,14 @@ func _try_move(d: Vector2, dt: float) -> bool:
 	var c: Dictionary = map.cell(n.x, n.y)
 	if c.is_empty() or not c["ok"] or c["clr"] < 0.08 or c["head"] < 0.5:
 		return false
+	# (Grigor 14:13Z 12-14) he only crawls or stoops where a passage really goes low (the plan's crawl / squeeze
+	# zones, low tunnels). Where a room's roof just comes down to meet its wall he stops instead of dropping to a crawl.
+	if not c["zone"]:
+		var low := 1.62 if c.get("room", false) else 1.02
+		var c0: Dictionary = map.cell(p.x, p.y)
+		var here: float = c0["head"] if not c0.is_empty() else 9.0
+		if c["head"] < low and c["head"] < here - 0.02:
+			return false
 	var h: float = map.floor_h(n.x, n.y, z)
 	if is_nan(h) or absf(h - z) > 0.45:
 		return false

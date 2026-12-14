@@ -316,9 +316,9 @@ func _drive_cave(delta: float, speed: float, stance: int) -> bool:
 		else:
 			return false
 	elif kv[0] == "ladder":
-		mv = ("ladder" if kind == "ladder" else "rope")
+		mv = ("ladder_rope" if kind == "ladder" else "rope")       # cave ladders are hand-made rope ladders (14:13Z 12-14)
 		if not _sheet.has(mv):
-			mv = "ladder" if _sheet.has("ladder") else "idle"
+			mv = "ladder" if _sheet.has("ladder") else "idle"     # MoveBook fallback: ladder_rope -> ladder
 		if _sheet.has(mv) and mv != "idle":
 			var n := float(_sheet[mv]["n"])
 			scrub = fposmod(cave_t * cave_h / 0.6, 1.0)
