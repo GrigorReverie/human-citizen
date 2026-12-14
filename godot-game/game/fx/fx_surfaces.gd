@@ -32,19 +32,22 @@ const TABLE := {
 		"puff": &"powder", "amt": 0.6, "carry": 3, "frost": 0.15, "sink": 0.4, "slow": 0.45, "suck": 0.15, "col": Color("e6eaf0"), "dust": Color("f6f8fc")},
 	&"regolith": {"label": "Moon dust", "print": 0.46, "relief": 1.0, "life": 0.0, "wind": 0.0, "rain": 0.0, "hold": 0.0,
 		"puff": &"vac", "amt": 1.0, "carry": 6, "frost": 1.0, "sink": 0.04, "slow": 1, "suck": 0, "col": Color("8f8d89"), "dust": Color("d6d4cf")},
+	# forest ground (mechanics library 2026-12-14, for the mountain forest valley): needle litter takes a faint
+	# soft print and throws nothing up; river gravel takes no print and kicks a little grit
+	&"litter": {"label": "Needle litter", "print": 0.18, "relief": 0.4, "life": 300.0, "wind": 0.001, "rain": 0.01, "hold": 0.2,
+		"puff": &"none", "amt": 0.0, "carry": 1, "frost": 0.4, "sink": 0.03, "slow": 0.97, "suck": 0, "col": Color("6b5a3e"), "dust": Color("8a7454")},
+	&"gravel": {"label": "Gravel", "print": 0.0, "relief": 0.0, "life": 0.0, "wind": 0.0, "rain": 0.0, "hold": 0.0,
+		"puff": &"sand", "amt": 0.2, "carry": 0, "frost": 1.0, "sink": 0.0, "slow": 0.95, "suck": 0, "col": Color("8e8a80"), "dust": Color("b4ada0")},
 	# traces the boots leave on hard ground (not ground types a place can have)
 	&"trace_wet": {"label": "Wet print", "print": 0.3, "relief": 0.0, "life": 45.0, "wind": 0.002, "rain": 0.3, "hold": 0.0,
 		"puff": &"none", "amt": 0.0, "carry": 0, "frost": 0.05, "sink": 0, "slow": 1, "suck": 0, "col": Color("5a5a5c"), "dust": Color.WHITE},
 	&"trace_dirt": {"label": "Dirt print", "print": 0.3, "relief": 0.0, "life": 240.0, "wind": 0.004, "rain": 0.08, "hold": 0.0,
 		"puff": &"none", "amt": 0.0, "carry": 0, "frost": 1.0, "sink": 0, "slow": 1, "suck": 0, "col": Color("6e5a48"), "dust": Color.WHITE},
 }
-const ORDER: Array[StringName] = [&"hard", &"dust", &"sand", &"salt", &"mud", &"snow", &"regolith", &"trace_wet", &"trace_dirt"]
+const ORDER: Array[StringName] = [&"hard", &"dust", &"sand", &"salt", &"mud", &"snow", &"regolith", &"trace_wet", &"trace_dirt", &"litter", &"gravel"]
 
-## g from size and density (project rule): Tessaly 7.4, Pell 1.6. air 0 = vacuum.
-const WORLDS := {
-	&"tessaly": {"label": "Tessaly", "g": 7.4, "air": 1.0, "ground": &"dust"},
-	&"pell": {"label": "Pell", "g": 1.6, "air": 0.0, "ground": &"regolith"},
-}
+## The worlds live in the mechanics library now (mechanics/world_rules.gd: g, air, temperature, liquids).
+const WORLDS := WorldRules.PROFILES
 
 
 static func get_s(s: StringName) -> Dictionary:

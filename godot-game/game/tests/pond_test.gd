@@ -258,7 +258,7 @@ func _end_checks() -> void:
 	var deep := world_of(Vector2(0, 0))
 	cap.place_world(Vector3(deep.x, pond.level - 1.3, deep.y))
 	cap.stance = 1
-	cap._water_state()
+	cap._water_state(1.0 / 60.0)
 	ok(cap.stance == 0, "no kneeling in deep water")
 	print("POND TEST: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)

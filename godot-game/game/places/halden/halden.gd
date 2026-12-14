@@ -18,6 +18,7 @@ const SEED := 2026
 var main: Node3D
 var foliage: Foliage
 var pond: HaldenPond             # the seep pond in the wash (pond round 1)
+var waters := Waters.new()       # every water body here (mechanics library): Fx, cover and movers read this
 var _n1 := FastNoiseLite.new()
 var _n2 := FastNoiseLite.new()
 var _n3 := FastNoiseLite.new()
@@ -42,6 +43,7 @@ func _init() -> void:
 	var px := -42.0
 	var slope := (wash_z(px + 0.5) - wash_z(px - 0.5))
 	pond.setup(Vector2(px, wash_z(px)), atan2(slope, 1.0), _base_height)
+	waters.add(pond)
 
 
 # ------------------------------------------------------------------ land shape

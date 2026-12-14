@@ -1,7 +1,7 @@
 extends Node3D
 ## Special effects test range (greybox). Run this scene to try every effect in one place:
 ## five strips of ground (snow, salt crust, sand, dust, mud), a paved strip, an indoor floor, a
-## shallow pool and a landing field for the Brask. The FX button (top right) switches world,
+## seep pond (the same one as in Halden: wade, swim, water plants) and a landing field for the Brask. The FX button (top right) switches world,
 ## weather, time speed, lands the ship and jumps between spots.
 ## Link / command-line options: world=pell  weather=rain|storm|wind|sandstorm|snow|frost|heat|blizzard|hail
 ##   at=x,z  zoom=NN  stance=0..2  ff=8  wet=0..1  puddles=0..1  path=x,z;x,z  run=1  ship=land|cycle  wetboots=1  panel=1  sun=0..3
@@ -9,7 +9,6 @@ extends Node3D
 const PAINT := preload("res://shaders/paint.gdshader")
 const OUTLINE := preload("res://shaders/outline.gdshader")
 const GROUND := preload("res://fx/shaders/fx_lab_ground.gdshader")
-const WATER := preload("res://fx/shaders/fx_water.gdshader")
 const CameraRig := preload("res://scripts/camera_rig.gd")
 const TouchControls := preload("res://scripts/touch_controls.gd")
 const Walker := preload("res://fx/lab/fx_lab_walker.gd")
@@ -22,15 +21,14 @@ const W := 14.0
 const ZH := 16.0
 const PAVE_X1 := 44.0
 const INDOOR := Rect2(44.0, -3.5, 10.0, 7.0)
-const POOL_C := Vector2(21.0, 30.0)
-const POOL_R := Vector2(12.0, 8.5)
-const POOL_DEPTH := 0.95            # waist deep at most: wading. Swimming belongs to the pond work.
-const WATER_Y := -0.05
+const POOL_C := Vector2(21.0, 30.0)  # the pond's centre: Halden's seep pond (18 x 12 m, shelf to the waist, deep middle to swim)
+const POOL_R := Vector2(12.0, 8.5)   # the area it may use
+const POND_FINE := 18.0              # the fine ground patch (25 cm cells) reaches this far round the centre
 const FIELD_C := Vector2(0.0, -64.0)
 const FIELD_R := 33.0
 const SPOTS := {
 	"DUST": Vector3(7, 0, 4), "SAND": Vector3(-7, 0, 4), "SALT": Vector3(-21, 0, 4), "SNOW": Vector3(-35, 0, 4),
-	"MUD": Vector3(21, 0, 4), "PAVING": Vector3(36, 0, 4), "INDOORS": Vector3(42, 0, 0), "POOL": Vector3(21, 0, 19.5),
+	"MUD": Vector3(21, 0, 4), "PAVING": Vector3(36, 0, 4), "INDOORS": Vector3(42, 0, 0), "POND": Vector3(21, 0, 19.5),
 	"LANDING FIELD": Vector3(-30, 0, -36),
 }
 const WEATHER := {
@@ -60,7 +58,10 @@ var ship: Brask
 var plants: FxLabPlants
 var ground_mat: ShaderMaterial
 var ground_far: ShaderMaterial     # the wide sheet: same shader, cut out over the pool basin
-var water: MeshInstance3D
+var water: MeshInstance3D          # the pond's water (HaldenPond.water)
+var pond: HaldenPond
+var waters := Waters.new()         # the range's water bodies (mechanics library): the pond
+var foliage: Foliage               # the pond's reeds, rushes, weed mats and sill rocks (Halden kit)
 var env: Environment
 var world := &"tessaly"
 var weather := "CLEAR"
@@ -83,6 +84,12 @@ func _ready() -> void:
 	hf.origin = Vector2(-88, -112)
 	hf.extent = 176.0
 	add_child(hf)
+	pond = HaldenPond.new()
+	pond.name = "Pond"
+	pond.setup(POOL_C, 0.0, func(_x: float, _z: float) -> float: return 0.0)
+	add_child(pond)
+	pond._bake(self)
+	waters.add(pond)
 	_build_ground()
 	_build_props()
 	fx = Fx.new()
@@ -91,13 +98,12 @@ func _ready() -> void:
 	fx.surface_fn = surface_at
 	fx.ground_fn = ground_y
 	fx.snow_depth_fn = snow_depth
-	fx.water_fn = water_y
 	fx.indoor_fn = indoor_at
 	fx.register_water(ground_mat)
 	fx.register_water(ground_far)
 	fx.register_ground(ground_mat)
 	fx.register_ground(ground_far)
-	fx.register_water(water.material_override)
+	waters.hook_fx(fx)                 # fx.water_fn / flow_fn, rings on the pond (a vacuum leaves it dry)
 	_build_ship()
 	plants = FxLabPlants.new()
 	plants.name = "Plants"
@@ -116,8 +122,12 @@ func _ready() -> void:
 	captain.rotation.y = -PI * 0.25
 	captain.feet = fx.follow(captain)
 	captain.feet.auto = false
+	foliage.add_mover(captain)
+	waters.add_mover(captain)
+	foliage.focus = captain
 	_build_camera()
 	fx.camera = rig.camera
+	foliage.camera = rig.camera
 	captain.rig = rig
 	_build_precip()
 	touch = TouchControls.new()
@@ -174,20 +184,37 @@ func surface_at(p: Vector3) -> StringName:
 		return &"regolith" if moon else STRIPS[i]
 	if moon:
 		return &"regolith"
-	if ((Vector2(p.x, p.z) - POOL_C) / POOL_R).length() < 1.3:
-		return &"mud"
+	var ps := pond.surface(p.x, p.z, 0.0)
+	if ps == &"mud" or (ps == &"sand" and pond.depth_at(p.x, p.z) > 0.0):
+		return ps                        # the silt strip at the waterline, sand under the water
 	return &"dust"
 
 
 func ground_y(p: Vector3) -> float:
-	var r := ((Vector2(p.x, p.z) - POOL_C) / POOL_R).length()
-	return -POOL_DEPTH * (1.0 - smoothstep(0.35, 1.0, r))
+	return pond.carve(p.x, p.z, 0.0)
+
+
+## what the pond asks of its place (HaldenPond._bake / _plants)
+func height_at(x: float, z: float) -> float:
+	return pond.carve(x, z, 0.0)
+
+
+func _solid_cyl(base: Vector3, radius: float, height: float, _force := false) -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = radius
+	sh.height = height + 4.0
+	cs.shape = sh
+	body.add_child(cs)
+	body.position = Vector3(base.x, height_at(base.x, base.z) + height * 0.5 - 1.0, base.z)
+	add_child(body)
 
 
 func water_y(p: Vector3) -> float:
 	if world == &"pell":
 		return -INF
-	return WATER_Y if ((Vector2(p.x, p.z) - POOL_C) / POOL_R).length() < 1.0 else -INF
+	return pond.water_y(p)
 
 
 func indoor_at(p: Vector3) -> bool:
@@ -249,9 +276,9 @@ func _apply_options() -> void:
 		var cs: CaptainSprite = captain.sprite
 		match String(_opts.get("coat", "")):
 			"dirty":
-				cs.coat.dirty()
+				cs.coat.dirty(true)
 			"soak":
-				cs.coat.soak()
+				cs.coat.soak(true)
 		if _opts.get("care", "") == "bandage" or _opts.get("care", "") == "splint":
 			for i in range(1, CaptainCoat.PARTS.size()):
 				var v: Vector4 = cs.coat.inj[i]
@@ -300,6 +327,8 @@ func set_world(k: StringName) -> void:
 	for gm in [ground_mat, ground_far]:
 		gm.set_shader_parameter("moon", 1.0 if moon else 0.0)
 	water.visible = not moon
+	foliage.visible = not moon
+	pond.drift.visible = not moon
 	env.background_color = Color("0c0c0f") if moon else Color("d2c2a8")
 	env.fog_enabled = false          # distance fog with the camera far out = a grey veil over everything
 	for l in _labels:
@@ -362,7 +391,7 @@ func status_line() -> String:
 	var s := FxSurfaces.get_s(surface_at(p))
 	var where: String = "INDOORS" if indoor_at(p) else String(s["label"]).to_upper()
 	if fx.depth_at(p) > 0.04:
-		where = "WATER %.1f M" % fx.depth_at(p)
+		where = ("SWIMMING %.1f M" if captain.swimming else "WATER %.1f M") % fx.depth_at(p)
 	var ground := "DRY"
 	if fx.ice > 0.5 and (fx.wet > 0.2 or fx.puddles > 0.05):
 		ground = "FROZEN"
@@ -453,37 +482,73 @@ func _build_ground() -> void:
 	ground_mat.set_shader_parameter("pave_x1", PAVE_X1)
 	ground_mat.set_shader_parameter("indoor_rect", Vector4(INDOOR.position.x, INDOOR.position.y, INDOOR.end.x, INDOOR.end.y))
 	ground_mat.set_shader_parameter("pool_c", POOL_C)
-	ground_mat.set_shader_parameter("pool_r", POOL_R)
-	ground_mat.set_shader_parameter("pool_depth", POOL_DEPTH)
+	# the shader's mud zone (r < 1.3) = the pond plus its silt strip; the basin comes from the mesh, not the shader
+	ground_mat.set_shader_parameter("pool_r", Vector2(HaldenPond.A + 0.4, HaldenPond.B + 0.4) / 1.3)
+	ground_mat.set_shader_parameter("pool_depth", 0.0)
 	ground_mat.set_shader_parameter("field_c", FIELD_C)
 	ground_mat.set_shader_parameter("field_r", FIELD_R)
 	ground_far = ground_mat.duplicate()
 	ground_far.set_shader_parameter("cut_pool", 1.0)
-	for spec in [[2400.0, 0, 0.0], [72.0, 144, 0.0]]:
-		var mi := MeshInstance3D.new()
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(spec[0], spec[0])
-		pm.subdivide_width = spec[1]
-		pm.subdivide_depth = spec[1]
-		mi.mesh = pm
-		mi.material_override = ground_mat if spec[1] > 0 else ground_far
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position = Vector3(POOL_C.x, spec[2], POOL_C.y) if spec[1] > 0 else Vector3(0, spec[2], 0)
-		mi.extra_cull_margin = 2.0
-		add_child(mi)
-	water = MeshInstance3D.new()
-	var wm := PlaneMesh.new()
-	wm.size = POOL_R * 2.1
-	water.mesh = wm
-	var m := ShaderMaterial.new()
-	m.shader = WATER
-	m.set_shader_parameter("shore", Vector4(POOL_C.x, POOL_C.y, POOL_R.x, POOL_R.y))
-	m.set_shader_parameter("shore_depth", POOL_DEPTH)
-	m.set_shader_parameter("surface_y", WATER_Y)
-	water.material_override = m
-	water.position = Vector3(POOL_C.x, WATER_Y, POOL_C.y)
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
+	var far := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2400.0, 2400.0)
+	far.mesh = pm
+	far.material_override = ground_far
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far.extra_cull_margin = 2.0
+	add_child(far)
+	var fine := MeshInstance3D.new()
+	fine.mesh = _pond_ground_mesh()
+	fine.material_override = ground_mat
+	fine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fine.extra_cull_margin = 2.0
+	add_child(fine)
+	pond._water(self)
+	water = pond.water
+	foliage = Foliage.new()
+	foliage.name = "Foliage"
+	add_child(foliage)
+	pond._plants(self, foliage)
+	foliage.commit(hf)
+
+
+## the 72 m square the wide sheet leaves out round the pond: 25 cm cells over the pond and its banks, 2 m cells
+## out to the edge, heights from the carved pond basin
+func _pond_ground_mesh() -> ArrayMesh:
+	var xs: Array[float] = []
+	var t := -36.0
+	while t < -POND_FINE - 0.01:
+		xs.append(t)
+		t += 2.0
+	t = -POND_FINE
+	while t < POND_FINE + 0.01:
+		xs.append(t)
+		t += 0.25
+	t = POND_FINE + 2.0
+	while t < 36.01:
+		xs.append(t)
+		t += 2.0
+	var n := xs.size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in n:
+		for i in n:
+			var x := POOL_C.x + xs[i]
+			var z := POOL_C.y + xs[j]
+			var e := 0.12
+			var nrm := Vector3(height_at(x - e, z) - height_at(x + e, z), 2.0 * e, height_at(x, z - e) - height_at(x, z + e)).normalized()
+			st.set_normal(nrm)
+			st.add_vertex(Vector3(x, height_at(x, z), z))
+	for j in n - 1:
+		for i in n - 1:
+			var a := j * n + i
+			st.add_index(a)
+			st.add_index(a + 1)
+			st.add_index(a + n)
+			st.add_index(a + 1)
+			st.add_index(a + n + 1)
+			st.add_index(a + n)
+	return st.commit()
 
 
 func _build_props() -> void:
@@ -538,7 +603,7 @@ func _build_props() -> void:
 		var txt := ("%d CM" % roundi(depth * 100.0)) if depth < 1.0 else ("%.2f M" % depth)
 		_ground_label(txt, Vector3(X0 - 1.6, 0, b[0]), false, 0.006)
 	_ground_label("INDOORS", Vector3(INDOOR.get_center().x, 0, INDOOR.position.y + 1.0), true)
-	_ground_label("POOL", Vector3(POOL_C.x, 0, POOL_C.y - POOL_R.y - 2.6))
+	_ground_label("POND", Vector3(POOL_C.x - 5.0, 0, POOL_C.y - POOL_R.y - 2.6))
 	_ground_label("LANDING FIELD", Vector3(FIELD_C.x, 0, FIELD_C.y + FIELD_R + 2.0), true)
 
 
