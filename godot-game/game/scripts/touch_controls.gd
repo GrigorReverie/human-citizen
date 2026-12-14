@@ -1,6 +1,12 @@
 extends CanvasLayer
 ## Phone controls, minimal on screen:
-##  - on foot: put a finger anywhere on the left 2/3 and drag: a stick appears under it (push far to run)
+##  - on foot, TAP TO MOVE (round 1, the default; Grigor 2026-12-14 "Tap and hold I like"): nothing on screen.
+##      tap the ground = he walks there (hud.world_tap), double tap = he runs there
+##      hold + drag anywhere = steer him directly, like the old stick but invisible (push far to run)
+##      with squad faces selected: tap = send them; hold on a spot + drag = send them there in a line facing the drag
+##      a faint ring where the tap landed, gone in half a second (no markers in the live view)
+##  - on foot, OLD STICK (Menu > PLAY > SETTINGS, link move=stick): put a finger on the left 2/3 and drag: a stick
+##    appears under it (push far to run)
 ##  - flying (in the seat, in the air): TWO floating sticks, the old game's twin sticks. Each appears where its thumb
 ##    lands in the lower 60% of the screen: the left half is the move stick (a round pad), the right half the height
 ##    stick (a tall slider that leans sideways). Stick feel (Menu > PLAY > STICK FEEL) can swap them.
@@ -23,6 +29,15 @@ var _pinch_dist := 0.0
 var _draw: Control
 const RADIUS := 55.0
 const STICK_TOP := 0.4           # flying: sticks start below this fraction of the screen height
+const DRAG := 14.0               # tap to move: a finger that moves this far is a hold-drag, not a tap
+const PING_S := 0.5
+var scheme := "tap"              # on foot: "tap" (tap to move + hold to steer) | "stick" (the old floating stick)
+var _f_id := -1                  # tap to move: a finger down that is not yet a tap or a drag
+var _f_start := Vector2.ZERO
+var _arc := false                # squad hold-drag in progress
+var _arc_gp := {}                # where it started: {m, p}
+var _arc_to := Vector2.ZERO      # finger now (screen)
+var _ping := {}                  # {m, p, t}
 
 
 func _ready() -> void:
@@ -66,7 +81,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				r_held = true
 		elif _touches.size() == 2:
 			_end_stick()
+			_f_id = -1
+			_arc = false
 			_maybe_pinch()
+		elif scheme == "tap":
+			if _stick_id == -1 and _f_id == -1 and not main.blocks_walk():
+				_f_id = event.index
+				_f_start = event.position
 		elif _stick_id == -1 and not main.ui.blocks_walk() and event.position.x < vs.x * 0.66:
 			_stick_id = event.index
 			_origin = event.position
@@ -87,6 +108,10 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if not event.pressed:
 			_touches.erase(event.index)
+			if event.index == _f_id:
+				_f_id = -1
+				if _arc:
+					_end_arc(true)
 			if event.index == _stick_id:
 				_end_stick()
 			if event.index == _r_id:
@@ -95,7 +120,12 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		_touches[event.index] = event.position
 		var R := radius()
-		if event.index == _stick_id:
+		if event.index == _f_id and _stick_id == -1 and not _arc:
+			_finger_moved(event.position)
+		if event.index == _f_id and _arc:
+			_arc_to = event.position
+			_draw.queue_redraw()
+		elif event.index == _stick_id:
 			var v: Vector2 = event.position - _origin
 			if v.length() > R:
 				v = v.normalized() * R
@@ -122,6 +152,92 @@ func _input(event: InputEvent) -> void:
 				_pinch_dist = d
 
 
+## tap to move: the first finger has moved past DRAG. Which kind of drag is it?
+func _finger_moved(pos: Vector2) -> void:
+	var d := pos - _f_start
+	if d.length() < DRAG:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var safe_b: float = main.safe.z if main.get("safe") != null else 0.0
+	var in_swipe := _f_start.y >= vs.y - MobiGlas.SWIPE_ZONE - safe_b and absf(_f_start.x - vs.x * 0.5) < vs.x * 0.26
+	if in_swipe and -d.y > absf(d.x):
+		_f_id = -1               # the device swipe from the bottom edge: leave it to the mobiGlas
+		return
+	if main.blocks_walk():
+		_f_id = -1
+		return
+	if not main.people.selected().is_empty():
+		_arc_gp = main.hud.ground_point(_f_start)
+		if _arc_gp.is_empty():
+			_f_id = -1
+			return
+		_arc = true
+		_arc_to = pos
+		_draw.queue_redraw()
+		return
+	if main.captain.mode == "seat":
+		_f_id = -1
+		return
+	# steer: the invisible stick, centred where the finger first landed
+	_stick_id = _f_id
+	_origin = _f_start
+	var v: Vector2 = pos - _origin
+	if v.length() > radius():
+		v = v.normalized() * radius()
+	_knob = _origin + v
+	stick = v / radius()
+
+
+## the squad hold-drag ends: send them to where it started, facing the way it was dragged
+func _end_arc(send: bool) -> void:
+	_arc = false
+	_draw.queue_redraw()
+	if not send or _arc_gp.is_empty():
+		return
+	var face := _arc_facing()
+	if main.people.send(_arc_gp["m"], _arc_gp["p"], face):
+		ping(_arc_gp["m"], _arc_gp["p"])
+	else:
+		main.ui.toast("They can't get there.")
+
+
+## the drag direction on the ground (same space as the start point); zero when the drag was too short to mean a way
+func _arc_facing() -> Vector2:
+	var to: Dictionary = main.hud.ground_point(_arc_to)
+	if to.is_empty():
+		return Vector2.ZERO
+	var a := _space_world(_arc_gp["m"], _arc_gp["p"])
+	var b: Vector3 = _space_world("world", to["p"]) if to["m"] == "world" else _space_world("ship", to["p"])
+	var w := Vector2(b.x - a.x, b.z - a.z)
+	if w.length() < 0.6:
+		return Vector2.ZERO
+	if _arc_gp["m"] == "ship":
+		var lv: Vector3 = main.ship.global_transform.basis.inverse() * Vector3(w.x, 0, w.y)
+		return Vector2(lv.x, lv.z).normalized()
+	return w.normalized()
+
+
+func _space_world(m: String, p: Vector2) -> Vector3:
+	if m == "ship":
+		return main.interior.to_world(p)
+	return Vector3(p.x, main.ground_height(p.x, p.y), p.y)
+
+
+## the faint ring where a tap landed
+func ping(m: String, p: Vector2) -> void:
+	_ping = {"m": m, "p": p, "t": Time.get_ticks_msec()}
+	_draw.queue_redraw()
+
+
+func _ring_pts(centre: Vector3, r: float) -> PackedVector2Array:
+	var cam: Camera3D = main.rig.camera
+	var pts := PackedVector2Array()
+	for i in 33:
+		var a := TAU * i / 32.0
+		pts.append(cam.unproject_position(centre + Vector3(cos(a) * r, 0.03, sin(a) * r)))
+	return pts
+
+
 func _end_stick() -> void:
 	_stick_id = -1
 	stick = Vector2.ZERO
@@ -139,6 +255,12 @@ func _process(_delta: float) -> void:
 	# leaving the seat or landing drops a held flying stick
 	if _r_id != -1 and not twin():
 		_end_r()
+	# a card or the device coming up drops a tap-to-move drag
+	if (_arc or _f_id != -1) and main.blocks_walk():
+		_f_id = -1
+		_end_arc(false)
+	if not _ping.is_empty() or _arc:
+		_draw.queue_redraw()
 
 
 const LINE := Color(0.94, 0.9, 0.83, 0.55)
@@ -148,6 +270,21 @@ const RIM := Color(0.94, 0.9, 0.83, 0.8)
 
 func _on_draw() -> void:
 	var R := radius()
+	if not _ping.is_empty():
+		var age := (Time.get_ticks_msec() - int(_ping["t"])) / 1000.0
+		if age >= PING_S:
+			_ping = {}
+		else:
+			var k := age / PING_S
+			var c := _space_world(_ping["m"], _ping["p"])
+			_draw.draw_polyline(_ring_pts(c, 0.25 + 0.35 * k), Color(LINE.r, LINE.g, LINE.b, 0.7 * (1.0 - k)), 1.5, true)
+	if _arc:
+		_draw_arc()
+	if scheme == "tap" and not twin():
+		if _stick_id != -1:
+			# steering: only a faint dot where the finger first landed
+			_draw.draw_arc(_origin, 7.0, 0, TAU, 20, Color(LINE.r, LINE.g, LINE.b, 0.35), 1.2, true)
+		return
 	if _stick_id != -1:
 		_draw.draw_arc(_origin, R, 0, TAU, 48, LINE, 1.5, true)
 		_draw.draw_circle(_knob, R * 0.4, FILL)
@@ -175,3 +312,25 @@ func _on_draw() -> void:
 		var k := mid + dir * (-stick_r.y) * half
 		_draw.draw_circle(k, R * 0.36, FILL)
 		_draw.draw_arc(k, R * 0.36, 0, TAU, 32, RIM, 1.5, true)
+
+
+## squad hold-drag: a faint line from the spot the way they will face, and a small ring where each of them will stand
+func _draw_arc() -> void:
+	var cam: Camera3D = main.rig.camera
+	var face := _arc_facing()
+	var n: int = main.people.selected().size()
+	var slots: Array = People.formation(_arc_gp["p"], face, n)
+	var col := Color(LINE.r, LINE.g, LINE.b, 0.6)
+	var a := _space_world(_arc_gp["m"], _arc_gp["p"])
+	var sa := cam.unproject_position(a)
+	for q in slots:
+		_draw.draw_polyline(_ring_pts(_space_world(_arc_gp["m"], q), 0.35), col, 1.2, true)
+	if face != Vector2.ZERO:
+		var fw: Vector3 = Vector3(face.x, 0, face.y)
+		if _arc_gp["m"] == "ship":
+			fw = main.ship.global_transform.basis * fw
+		var tip := cam.unproject_position(a + fw * 2.2)
+		_draw.draw_line(sa, tip, col, 1.5, true)
+		var back := (sa - tip).normalized() * 9.0
+		_draw.draw_line(tip, tip + back.rotated(0.5), col, 1.5, true)
+		_draw.draw_line(tip, tip + back.rotated(-0.5), col, 1.5, true)

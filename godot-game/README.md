@@ -358,3 +358,16 @@ Both ships fly on one model ported from the HTML game: `scripts/flight_core.gd` 
 - Link options: `mode=flight` with `start=air`. Stills: `tests/flight_shots.gd` (see its header).
 - **Always the interior heading**: standing up in the air swings the drawn ship to `Flight.LAND_H` (the deck pictures' heading) before the decks show. Coming down below 30 m both ships line up by themselves (Brask on `LAND_H`, holds at 10 m; T-20 on its `park_h`, holds at 6 m) and only touch down lined up. `tests/heading_test.gd` checks the T-20.
 - Known gap: Halden is 640 m across, so at 140 m/s she leaves the made ground in a few seconds.
+
+## Tap to move (round 1)
+
+On foot the captain is moved by touch with nothing on screen (Grigor 2026-12-14: "Tap and hold I like"):
+tap the ground = walk there, double tap = run, hold + drag anywhere = steer (an invisible stick), tap a far person =
+walk up to talk range (TALK shows). With squad faces selected the finger is theirs: tap = send, hold on a spot + drag =
+send them there in a line facing the drag; the selection stays until you tap the captain or the lit face.
+- `scripts/walk_route.gd` (WalkRoute): A* on a 1 m grid that asks the physics world per cell (a capsule his size,
+  slopes over ~40 deg), water costs more. `captain.go_to(m, p, run, who)` plans world + ramp + deck routes.
+- `touch_controls.gd`: `scheme` "tap" (default) or "stick" (Menu > PLAY > SETTINGS, link option `move=stick`).
+- `hud.world_tap` / `hud.ground_point`; `people.send(m, p, facing)` + `People.formation`.
+- Tests: `tests/tap_move_test.gd` (needs a window: `xvfb-run godot --rendering-driver opengl3 --resolution 780x1520
+  --fixed-fps 30 --path . -s res://tests/tap_move_test.gd`), stills `tests/tap_move_shots.gd`.

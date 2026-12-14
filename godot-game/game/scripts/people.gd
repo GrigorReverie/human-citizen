@@ -315,6 +315,10 @@ func _crew_brain(p: Person, dt: float, cpos: Vector3) -> void:
 			if p.arrived():
 				p.order = "hold"
 				p.act = "holding where you sent them"
+				var f: Vector2 = p.get_meta("face_to", Vector2.ZERO)
+				if f != Vector2.ZERO:
+					# ship space shares the world axes while she sits at the landing heading (person.gd)
+					p.yaw = atan2(-f.x, -f.y)
 			return
 	if fl.phase != "parked":
 		# flight stations
@@ -420,27 +424,49 @@ func selected() -> Array[Person]:
 	return out
 
 
-## send the selected crew to a spot; they hold there. The selection clears after each send.
-func send(m: String, target: Vector2) -> bool:
+## send the selected crew to a spot; they hold there. The selection STAYS (tap-to-move round: tap the captain or
+## the lit face to hand the finger back to him), so he can place several people in a row.
+## facing (optional, same space as target): a hold-drag on the spot. They stand in a line across that direction,
+## 1.2 m apart, and turn that way when they arrive; without it they gather round the spot as before.
+func send(m: String, target: Vector2, facing := Vector2.ZERO) -> bool:
 	var sel := selected()
 	var ok := false
+	var slots := formation(target, facing, sel.size())
 	for i in sel.size():
 		var p := sel[i]
-		var off := Vector2.ZERO
-		if i > 0:
-			off = Vector2(cos(i * 2.4), sin(i * 2.4)) * 0.9
-		var t := target + off
+		var t: Vector2 = slots[i]
 		if m == "ship" and not main.interior.walkable(t):
 			t = target
 		if p.go_to(m, t, false):
 			p.order = "goto"
 			p.act = "moving to the spot you pointed at"
+			p.set_meta("face_to", facing.normalized() if facing.length() > 0.01 else Vector2.ZERO)
 			ok = true
-		p.set_meta("sel", false)
 	if ok and not sel.is_empty():
 		say(sel[0], "Moving." if sel.size() == 1 else "Moving, Captain.")
 	main.hud.refresh_squad()
 	return ok
+
+
+## where each of n people stands for a send (the hold-drag arc draws the same slots)
+static func formation(target: Vector2, facing: Vector2, n: int) -> Array:
+	var out := []
+	if facing.length() > 0.01:
+		var f := facing.normalized()
+		var side := Vector2(-f.y, f.x)
+		for i in n:
+			out.append(target + side * (i - (n - 1) * 0.5) * 1.2)
+		return out
+	for i in n:
+		out.append(target + (Vector2(cos(i * 2.4), sin(i * 2.4)) * 0.9 if i > 0 else Vector2.ZERO))
+	return out
+
+
+## nobody selected any more: the finger is the captain's again
+func clear_selection() -> void:
+	for p in squad:
+		p.set_meta("sel", false)
+	main.hud.refresh_squad()
 
 
 # ------------------------------------------------------------------ pad people

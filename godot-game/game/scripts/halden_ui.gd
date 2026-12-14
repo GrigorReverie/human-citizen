@@ -110,6 +110,15 @@ func _tab_play() -> void:
 		show_panel(false))
 	_body.add_child(pond)
 	_body.add_child(_label("SETTINGS", 12, AMBER))
+	var tap_on: bool = main.touch.scheme == "tap"
+	var mv := _button("ON FOOT: TAP TO MOVE" if tap_on else "ON FOOT: OLD STICK", false, tap_on)
+	mv.custom_minimum_size = Vector2(0, 44)
+	mv.pressed.connect(func():
+		main.touch.scheme = "stick" if main.touch.scheme == "tap" else "tap"
+		main.captain.stop_route()
+		toast("Tap to move: tap to walk, double tap to run, hold and drag to steer." if main.touch.scheme == "tap" else "Old stick: drag on the left of the screen to walk.")
+		_rebuild())
+	_body.add_child(mv)
 	var sf := _button("STICK FEEL", false)
 	sf.custom_minimum_size = Vector2(0, 44)
 	sf.pressed.connect(func():

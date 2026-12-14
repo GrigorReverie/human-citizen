@@ -924,6 +924,9 @@ func press(id: String) -> void:
 func _process(delta: float) -> void:
 	var cap = main.captain
 	var fl: Flight = main.flight
+	if cap.route_fail != "":
+		ui.toast(cap.route_fail)
+		cap.route_fail = ""
 	# the chair flies the ship
 	fl.seated = cap.mode == "seat"
 	var sticks := _flight_sticks()
@@ -1206,10 +1209,19 @@ func screen_of(w: Vector3) -> Vector2:
 	return main.rig.camera.unproject_position(w)
 
 
+## a tap in the world (tap-to-move round 1). In order:
+##   a person            their talk card when near, otherwise the captain walks up to them (TALK then shows)
+##   the captain         with crew selected: hands the finger back to him (selection clears); otherwise stops him
+##   crew selected       they go to the spot (selection stays)
+##   anything else       the captain walks there; a double tap runs
+var _last_tap := [Vector2(-999, -999), 0]
+
+
 func world_tap(pos: Vector2) -> void:
 	var cam: Camera3D = main.rig.camera
 	var vp := _to_view(pos)
 	var people: People = main.people
+	var cap: CharacterBody3D = main.captain
 	var best: Person = null
 	var bd := INF
 	var px_per_m: float = get_viewport().get_visible_rect().size.y / main.rig.size
@@ -1221,11 +1233,39 @@ func world_tap(pos: Vector2) -> void:
 		if d < maxf(24.0, px_per_m * 1.1) and d < bd:
 			bd = d
 			best = p
+	var on_cap: bool = cap.mode != "seat" and cam.unproject_position(cap.global_position + Vector3(0, 0.9, 0)).distance_to(vp) < maxf(24.0, px_per_m * 0.9)
+	if on_cap and (best == null or not people.selected().is_empty()):
+		if not people.selected().is_empty():
+			people.clear_selection()
+			ui.toast("Back to you.")
+		else:
+			cap.stop_route()
+		return
 	if best:
 		tap_person(best)
 		return
-	if people.selected().is_empty():
+	var gp := ground_point(vp)
+	if gp.is_empty():
 		return
+	if not people.selected().is_empty():
+		if people.send(gp["m"], gp["p"]):
+			main.touch.ping(gp["m"], gp["p"])
+		else:
+			ui.toast("They can't get there.")
+		return
+	if main.touch.scheme != "tap" or cap.mode == "seat":
+		return
+	var now := Time.get_ticks_msec()
+	var double: bool = now - int(_last_tap[1]) < 380 and pos.distance_to(_last_tap[0]) < 48.0
+	_last_tap = [pos, now]
+	cap.go_to(gp["m"], gp["p"], double or (cap.route_run and cap.routing()))
+	main.touch.ping(gp["m"], gp["p"])
+
+
+## the walkable spot under a screen point: {m: "ship", p: deck-local} when the decks are showing, else
+## {m: "world", p: ground x, z} (the ground height is followed over the hills); {} when nothing is there
+func ground_point(vp: Vector2) -> Dictionary:
+	var cam: Camera3D = main.rig.camera
 	var o := cam.project_ray_origin(vp)
 	var dir := cam.project_ray_normal(vp)
 	var inter: Interior = main.interior
@@ -1235,20 +1275,25 @@ func world_tap(pos: Vector2) -> void:
 			var hit: Vector3 = o + dir * ((y - o.y) / dir.y)
 			var l := inter.ship_local(hit)
 			if inter.walkable(l) and absf(inter.height_at(l) - f) < 0.3:
-				people.send("ship", l)
-				return
-	var g: float = main.ground_height(o.x, o.z)
-	var hit2: Vector3 = o + dir * ((g - o.y) / dir.y)
-	if not people.send("world", Vector2(hit2.x, hit2.z)):
-		ui.toast("They can't get there.")
+				return {"m": "ship", "p": l}
+	if absf(dir.y) < 0.01:
+		return {}
+	var g := 0.0
+	var hit2: Vector3 = o
+	for i in 4:
+		hit2 = o + dir * ((g - o.y) / dir.y)
+		g = main.ground_height(hit2.x, hit2.z)
+	return {"m": "world", "p": Vector2(hit2.x, hit2.z)}
 
 
 func tap_person(p: Person) -> void:
 	var people: People = main.people
-	if not people.selected().is_empty() and not people.squad.has(p):
-		pass
 	if people._can_talk(p):
+		main.captain.stop_route()
 		open_card(p)
+	elif main.touch.scheme == "tap" and main.captain.mode != "seat":
+		main.captain.go_to(p.mode, p.lp, false, p)
+		main.touch.ping(p.mode, p.lp)
 	else:
 		ui.toast("%s is too far to talk to. Walk closer." % p.first)
 

@@ -105,10 +105,11 @@ func _process(_d) -> bool:
 			ok(rook.get_meta("sel", false), "tap a face in the window selects it")
 			tac.tap_spot(Vector2(-84, 14))
 			ok(rook.order == "goto", "then a spot sends them there, by radio, out of sight")
-			tac.tap_face(rook)
+			ok(rook.get_meta("sel", false), "still selected after the send (tap-to-move round: selection stays)")
 			tac.order("hold")
 			ok(rook.order == "hold", "HOLD")
-			tac.tap_face(rook)
+			if not rook.get_meta("sel", false):
+				tac.tap_face(rook)
 			tac.order("back")
 			ok(rook.order == "follow", "COME BACK")
 			var n: int = main.intel.scan_from(SquadIntel.flat(main.ship.global_position), 250.0)

@@ -38,6 +38,20 @@ var _shape: CollisionShape3D
 var sprite: CaptainSprite
 var auto_path := PackedVector2Array()   # TO CHAIR / LEAVE: deck points he walks by himself (any stick cancels)
 var _auto_leave := false
+# tap to move (round 1): a tapped spot becomes a route of {m: "world" | "ship", p: Vector2} steps he walks by himself;
+# a hold-drag (the touch stick) or a key takes over at once. route_to = a person he walks up to (stops at TALK range).
+var route := []
+var route_run := false
+var route_to: Node3D = null
+var route_goal := {}            # {m, p}: where the tap was (for a re-plan)
+var route_fail := ""            # why the last tap found no way (the HUD shows it once)
+var _want := {}                 # a tap waiting for the next physics frame: {m, p, run, who}
+var _stuck := 0.0
+var _replans := 0
+var _who_t := 0.0
+var walker: WalkRoute
+const ARRIVE := 0.18
+const TALK_STOP := 1.7
 
 
 func _ready() -> void:
@@ -104,6 +118,121 @@ func walk_to(p: Vector2, leave := false) -> void:
 	_auto_leave = leave
 
 
+## tap to move: walk (or run) to a spot in world or ship space; the way is found on the next physics frame
+func go_to(m: String, p: Vector2, run := false, who: Node3D = null) -> void:
+	_want = {"m": m, "p": p, "run": run, "who": who}
+
+
+func stop_route() -> void:
+	route.clear()
+	route_to = null
+	_want = {}
+	_stuck = 0.0
+
+
+func routing() -> bool:
+	return not route.is_empty() or not _want.is_empty()
+
+
+func _plan(m: String, p: Vector2) -> Array:
+	if walker == null:
+		walker = WalkRoute.new()
+		walker.height_fn = main.ground_height
+		walker.exclude = [get_rid()]
+	walker.space = get_world_3d().direct_space_state
+	var fxn: Fx = main.get("fx")
+	walker.depth_fn = fxn.depth_at if fxn else Callable()
+	var here := "world" if mode == "world" else "ship"
+	var a := pos2()
+	var nav: PadNav = main.nav
+	var flight: Flight = main.flight
+	var out := []
+	if here == m:
+		if m == "world":
+			for q in walker.find(a, p):
+				out.append({"m": "world", "p": q})
+		else:
+			var pts: PackedVector2Array = main.interior.path(a, p)
+			for i in range(1, pts.size()):
+				out.append({"m": "ship", "p": pts[i]})
+		return out
+	if not flight.parked_ready():
+		return []
+	if here == "world":
+		var foot := nav.foot_world()
+		var w: PackedVector2Array = walker.find(a, foot, false)
+		if w.is_empty() and a.distance_to(foot) > 1.0:
+			return []
+		for q in w:
+			out.append({"m": "world", "p": q})
+		out.append({"m": "ship", "p": nav.foot_ship()})
+		var pts2: PackedVector2Array = main.interior.path(nav.foot_ship(), p)
+		for i in range(1, pts2.size()):
+			out.append({"m": "ship", "p": pts2[i]})
+		return out
+	var pts3: PackedVector2Array = main.interior.path(a, nav.foot_ship())
+	for i in range(1, pts3.size()):
+		out.append({"m": "ship", "p": pts3[i]})
+	out.append({"m": "ship", "p": nav.foot_ship()})
+	out.append({"m": "world", "p": nav.foot_world()})
+	for q in walker.find(nav.foot_world(), p):
+		out.append({"m": "world", "p": q})
+	return out
+
+
+func _start_wanted() -> void:
+	var w := _want
+	_want = {}
+	route_fail = ""
+	route_goal = {"m": w["m"], "p": w["p"]}
+	route_run = w["run"]
+	route_to = w["who"]
+	_replans = 0
+	_stuck = 0.0
+	auto_path = PackedVector2Array()
+	route = _plan(w["m"], w["p"])
+	if route.is_empty() and pos2().distance_to(w["p"]) > 0.5:
+		route_fail = "No way there from here." if w["m"] == ("world" if mode == "world" else "ship") or main.flight.parked_ready() else "The ramp is up."
+
+
+## the direction to walk this frame along the route (world, flat), or zero when it is done
+func _route_dir() -> Vector3:
+	var interior: Interior = main.interior
+	if route_to != null and is_instance_valid(route_to):
+		var tp: Vector3 = route_to.world_pos() if route_to.has_method("world_pos") else route_to.global_position
+		var dd := tp - global_position
+		dd.y = 0.0
+		if dd.length() < TALK_STOP:
+			facing = Vector2(dd.x, dd.z).normalized()
+			stop_route()
+			return Vector3.ZERO
+		_who_t -= get_physics_process_delta_time()
+		if _who_t <= 0.0 and not route.is_empty():
+			_who_t = 1.5
+			var last: Dictionary = route[-1]
+			var tm: String = route_to.get("mode") if route_to.get("mode") != null else "world"
+			var tl: Vector2 = route_to.get("lp") if route_to.get("lp") != null else Vector2(tp.x, tp.z)
+			if last["m"] != tm or last["p"].distance_to(tl) > 2.0:
+				route = _plan(tm, tl)
+	while not route.is_empty():
+		var nx: Dictionary = route[0]
+		var here := "world" if mode == "world" else "ship"
+		var tw: Vector3 = Vector3(nx["p"].x, 0.0, nx["p"].y) if nx["m"] == "world" else interior.to_world(nx["p"])
+		var d := tw - global_position
+		d.y = 0.0
+		if nx["m"] == here and d.length() < (ARRIVE if route.size() == 1 else 0.35):
+			route.pop_front()
+			continue
+		if nx["m"] == "world" and here == "ship" and lp.distance_to((main.nav as PadNav).foot_ship()) < 0.35:
+			# off the ramp foot, as a walk off it does
+			var w0 := interior.to_world(lp)
+			place_world(Vector3(w0.x, main.ground_height(w0.x, w0.z) + 0.05, w0.z) + interior.ship.global_transform.basis * Vector3(-0.35, 0, 0))
+			route.pop_front()
+			return Vector3.ZERO
+		return d
+	return Vector3.ZERO
+
+
 func _input_dir() -> Vector2:
 	var d := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if main and main.blocks_walk():
@@ -121,6 +250,21 @@ func _physics_process(delta: float) -> void:
 	var move := Vector3(dir2.x, 0, dir2.y).rotated(Vector3.UP, yaw)
 	if move.length() > 1.0:
 		move = move.normalized()
+	# tap to move: the stick or a key takes over at once; otherwise walk the route
+	if mode == "seat" or amount > 0.05:
+		if routing():
+			stop_route()
+	else:
+		if not _want.is_empty():
+			_start_wanted()
+		if not route.is_empty() and not (main and main.blocks_walk()):
+			var rd := _route_dir()
+			if rd.length() > 0.001:
+				move = rd.normalized()
+				var last := route.size() == 1 and route_to == null
+				amount = clampf(rd.length() / 0.5, 0.35, 1.0) if last else 1.0
+				running = route_run
+				_route_stuck(delta)
 	_water_state()
 	if stance != 0:
 		running = false
@@ -186,6 +330,29 @@ func _physics_process(delta: float) -> void:
 		facing = Vector2(move.x, move.z).normalized()
 	_crumb()
 	_animate(delta)
+
+
+## a route that makes no headway for a second is planned again once (fresh look at the ground), then given up
+func _route_stuck(delta: float) -> void:
+	if moving_speed > 0.25 or swimming or water_depth > 0.3:
+		_stuck = maxf(0.0, _stuck - delta)
+		return
+	_stuck += delta
+	if _stuck < 1.0:
+		return
+	_stuck = 0.0
+	_replans += 1
+	if _replans > 2 or route_goal.is_empty():
+		stop_route()
+		route_fail = "Can't get any closer."
+		return
+	if walker:
+		walker.clear()
+	var keep_who := route_to
+	route = _plan(route_goal["m"], route_goal["p"])
+	route_to = keep_who
+	if route.is_empty():
+		route_fail = "Can't get any closer."
 
 
 func _crumb() -> void:

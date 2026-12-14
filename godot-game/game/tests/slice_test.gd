@@ -466,7 +466,8 @@ func _initialize() -> void:
 			mem["sent"] = true
 			rook.set_meta("sel", true)
 			ok(main.people.send("world", Vector2(-46.0, 14.0)), "selected + spot = on his way")
-			ok(main.people.selected().is_empty(), "selection clears after the send")
+			ok(main.people.selected().size() == 1, "selection stays after the send (tap-to-move round)")
+			main.people.clear_selection()
 		if rook.order != "hold":
 			return false
 		ok(rook.lp.distance_to(Vector2(-46.0, 14.0)) < 1.0, "Rook holds at the spot")
