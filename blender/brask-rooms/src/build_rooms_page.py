@@ -21,7 +21,7 @@ NOTE = dict(galley='Muster point. Galley units and fold-down mess on the hull, t
             trunkU='Mid-ship ladder through every level.',
             fd='Rebuilt from the kit: wraparound glass on the hull, dash, two pilot seats, the captain\'s chair behind them, systems desk, lockers, the floor hatch down to avionics.',
             gal='Inside the starboard blister: cooler 1, water tanks, fire bottles. The outer bay door drops out so a cooler can be swapped from outside.',
-            hold='Double height: catwalks on both sides at upper-deck level, ship stairs to the forward gallery, gantry hoist, tie-down rails, crates and a cargo net. The stern ramp drops to the ground; the wide hatch forward lets the power plant out on the hoist.',
+            hold='Double height, and the cargo floor is empty until you load it. Ship stairs run up the port wall to the landing grate by the forward gallery; the port catwalk stays open above them. Wall lockers, a shelf and a cargo net for ship stores. The stern ramp drops to the ground; the wide hatch forward lets the power plant out.',
             corrM='Same line as the upper corridor. Doors into power, workshop, grow room and life support; pressure doors split it; service panels along the wall.',
             power='Power plant on its skid, batteries, switchboard and the engineer console. The wide hatch aft is the plant\'s way out to the hold.',
             shop='Fabricator in the middle, material hoppers and the recycler on the hull, console, workbench and tool wall, the hover sled parked by the door.',
