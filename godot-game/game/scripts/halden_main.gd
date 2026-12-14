@@ -288,8 +288,12 @@ func go_to_cave_spot(spot: String) -> bool:
 	if spot == "cave_mouth":
 		go_to_cave(false)
 		return true
-	if cave.seed_id != "deep_6":
-		set_cave_seed("deep_6")
+	# water spots live in Quietkeep (a swimming pool in its heart room, a flooded passage to swim); the rest in Deepvault
+	var want := "small_14" if spot in ["cave_pool", "cave_wade", "cave_swim", "cave_flood"] else ("deep_15" if spot == "cave_wadeflood" else "deep_6")
+	if spot == "cave_wadeflood":
+		spot = "cave_flood"
+	if cave.seed_id != want:
+		set_cave_seed(want)
 	if spot == "cave_inside":
 		go_to_cave(true)
 		return true
@@ -322,6 +326,31 @@ func go_to_brask() -> void:
 
 ## MENU > TESTS (shared panel, ui/test_checks.gd): what to try on this test link, with Go there spots
 func test_checks() -> Dictionary:
+	if _opts.get("checks", "") == "cave":
+		return cave_checks()
+	return _all_checks()
+
+
+## the cave test link (index args checks=cave): Grigor's 14:13Z cave notes + water in caves (14:14Z), round 3
+func cave_checks() -> Dictionary:
+	return {"key": "cave-r3", "title": "Caves · light, rope ladder, water", "items": [
+		["Light: only the cave and his flashlight; no glow round his body", "cave_inside"],
+		["The rope ladder looks hand-made and always draws under him; he climbs it hand over hand", "cave_ladder"],
+		["Rig the rope: rope and bolt hanger look real and don't glow", "cave_pitch"],
+		["Walk into a wall: he stops (crawls only under a real low roof)", "cave_crawl"],
+		["A pool in a low chamber: dark, clear, the rock shows through the shallows", "cave_pool"],
+		["Walk in: he wades and slows; the water hides his legs and shows them faintly", "cave_wade"],
+		["Deeper: he swims with his head out, a ring off each stroke, a wake behind", "cave_swim"],
+		["Stop while swimming: he treads water", "cave_swim"],
+		["Walk out up the shallow edge; his clothes stay wet and dry slowly", "cave_wade"],
+		["A flooded passage you swim through to the far side", "cave_flood"],
+		["A flooded passage you wade through (Echovault)", "cave_wadeflood"],
+		["His lamp glints on the water; the pale wet line at the shore reads", "cave_pool"],
+		["Overall: water in caves feels real and fits the look", "cave_pool"],
+	]}
+
+
+func _all_checks() -> Dictionary:
 	# all updates together (merge thread 2026-12-14): UI round 2 checks, then the cave round 2 checks
 	return {"key": "all-updates-1", "title": "All updates together", "items": [
 		["Tap the captain: a thought shows over him, quieter than speech", "pad"],

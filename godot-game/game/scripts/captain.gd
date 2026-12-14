@@ -512,7 +512,13 @@ func _route_stuck(delta: float) -> void:
 func _cave_step(delta: float, dir2: Vector2, move: Vector3, amount: float) -> void:
 	var t: Traverse = cave.trav
 	var wish := cave.dir_to_cave(Vector2(move.x, move.z)) * amount if amount > 0.01 else Vector2.ZERO
+	# cave water: the shared WaterMover (state.water) says wading or swimming and how fast; the walk map already
+	# floats a swimmer at the shared 1.22 m under the surface
+	t.wet = 2 if swimming else (1 if water_depth > WaterMover.WADE else 0)
+	t.top = state.water.top_speed() if water_depth > 0.0 else 99.0
 	t.step(delta, wish, -dir2.y if absf(dir2.y) > 0.2 else 0.0)
+	if swimming and main.get("fx"):
+		state.water.strokes(main.fx, global_position, facing, t.v if t.moved else 0.0, delta)
 	if t.say != "" and main.get("ui") and main.ui.has_method("toast"):
 		main.ui.toast(t.say)
 	t.say = ""
@@ -537,7 +543,23 @@ func _animate_cave(delta: float) -> void:
 	sprite.ground = &""
 	sprite.sink = 0.0
 	sprite.water_sink = 0.0
-	sprite.wear(delta, {"indoor": true, "temp": 14.0, "ground": &"dust", "stance": 2 if t.posture == "crawl" else 0, "speed": moving_speed})
+	sprite.position.y = 0.0
+	if t.mode == "walk" and (swimming or water_depth > WaterMover.WADE):
+		# in a cave pool or a flooded passage: the shared water moves (wade, swim, tread), the water hides what is
+		# under its surface and shows it faintly through, the clothes soak (BodyState, as at the Halden pond)
+		var fxn: Fx = main.get("fx")
+		sprite.ground = state.ground
+		sprite.sink = water_sink
+		sprite.water_sink = water_sink
+		sprite.position.y = -state.water.look_drop
+		sprite.cave_move = ""
+		var ctx := state.wear_ctx(fxn, moving_speed, 0)
+		ctx.merge({"indoor": true, "temp": 12.0, "rain": 0.0, "snow": 0.0, "wind": 0.0, "ground_wet": 0.0}, true)
+		sprite.wear(delta, ctx)
+		sprite.drive(delta, moving_speed, 0)
+		return
+	sprite.wear(delta, {"indoor": true, "temp": 14.0, "ground": &"dust", "stance": 2 if t.posture == "crawl" else 0, "speed": moving_speed,
+		"water": state.water.coat_water() if water_depth > 0.0 else 0.0})
 	var st := 0
 	if t.mode == "walk":
 		st = {"stand": 0, "stoop": 1, "crawl": 2, "squeeze": 1}[t.posture]
@@ -573,7 +595,7 @@ func _animate(delta: float) -> void:
 ## crawling in more than shin-deep water
 func _water_state(delta: float) -> void:
 	var fxn: Fx = main.get("fx") if main else null
-	if fxn == null or mode != "world":
+	if fxn == null or not (mode == "world" or (mode == "cave" and cave and cave.has_water())):
 		state.water.depth = 0.0
 		state.water.swimming = false
 		water_depth = 0.0

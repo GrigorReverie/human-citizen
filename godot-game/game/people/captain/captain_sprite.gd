@@ -483,7 +483,7 @@ func show_frame() -> void:
 	_umat.set_shader_parameter("frame", fr)
 	_umat.set_shader_parameter("foot", foot)
 	_umat.set_shader_parameter("sink", sink)
-	_umat.set_shader_parameter("under", minf(water_sink, sink) if not indoor else 0.0)
+	_umat.set_shader_parameter("under", minf(water_sink, sink) if (not indoor or cave_move == "" and water_sink > 0.0) else 0.0)   # (cave pools too)
 	_umat.set_shader_parameter("push", push)
 	_gmat.set_shader_parameter("col", tex[0])
 	_gmat.set_shader_parameter("nrm", tex[1])

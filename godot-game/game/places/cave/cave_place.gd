@@ -39,6 +39,8 @@ var seeds: Array = []
 var _wk := {}
 var _wd: PackedByteArray
 var _wd2: PackedByteArray
+var _wat := PackedByteArray()      # water.png (cavewater.py): level hi / lo like walk.png, depth * 50; empty = a dry cave
+var water: CaveWater               # the shared mechanics' view of it (mechanics/water), in the place's Waters
 # reveal (0.4 m cells)
 var _g := {}
 var _rev_img: Image
@@ -114,6 +116,8 @@ func load_seed(id: String, lip: Vector3) -> void:
 	_wk = meta["walk"]
 	_wd = _bytes(dir + "walk.png")
 	_wd2 = _bytes(dir + "walk2.png")
+	_wat = _bytes(dir + "water.png") if ResourceLoader.exists(dir + "water.png") else PackedByteArray()
+	_hook_water(dir)
 	# the stub point at s = 0 (the rock face) meets the lip
 	var c0 := Vector3.ZERO
 	var best := 1e9
@@ -223,6 +227,89 @@ func cell(x: float, y: float) -> Dictionary:
 		"wl": _wd2[o] / 255.0, "clr": _wd2[o + 1] / 255.0, "zone": (f & 128) > 0, "room": (f & 64) > 0, "rock": (f & 32) > 0}
 
 
+# ------------------------------------------------------------------ water (Grigor 2026-12-14: water in some caves)
+func has_water() -> bool:
+	return not _wat.is_empty()
+
+
+## (surface z, depth over the bed) at a cave point; depth 0 = dry
+func water_at(x: float, y: float) -> Vector2:
+	if _wat.is_empty():
+		return Vector2.ZERO
+	var i := floori((x - _wk["x0"]) / _wk["s"])
+	var j := floori((y - _wk["y0"]) / _wk["s"])
+	if i < 0 or j < 0 or i >= int(_wk["nx"]) or j >= int(_wk["ny"]):
+		return Vector2.ZERO
+	var o := (j * int(_wk["nx"]) + i) * 3
+	var d := _wat[o + 2] / 50.0
+	if d <= 0.0:
+		return Vector2.ZERO
+	return Vector2((_wat[o] * 256 + _wat[o + 1]) / 65535.0 * 64.0 - 40.0, d)
+
+
+func water_at_world(x: float, z: float) -> Vector2:
+	var c := to_cave(Vector3(x, origin.y, z))
+	return water_at(c.x, c.y)
+
+
+## the cave's water joins the place's Waters once (so Fx, BodyState and the movers find it), and the plate gets the map
+func _hook_water(dir: String) -> void:
+	if water == null and main and main.get("place") and main.place.get("waters"):
+		water = CaveWater.new(self)
+		add_child(water)
+		main.place.waters.add(water)
+		if main.get("fx"):
+			water.hook_fx(main.fx)
+	plate_mat.set_shader_parameter("water_on", has_water())
+	if has_water():
+		plate_mat.set_shader_parameter("t_water", _tex(dir + "water.png"))
+
+
+## GO THERE in the water (cavewater.py spots): pool = on the bank of the first pool, looking at it; wade / swim =
+## in it; flood = at the start of the flooded passage, looking along it
+func _start_at_water(cap, kind: String) -> bool:
+	var bodies: Array = plan.get("water", [])
+	for b in bodies:
+		if kind == "flood" and b["kind"] != "flood":
+			continue
+		if kind in ["pool", "swim"] and b["kind"] != "pool":
+			continue
+		var sp: Dictionary = b["spots"]
+		var at := Vector3.ZERO
+		var look := Vector2(0, 1)
+		match kind:
+			"pool":
+				var c := Vector2(b["c"][0], b["c"][1])
+				var w := Vector2(sp["wade"][0], sp["wade"][1])
+				var out := (w - c).normalized()
+				var p2 := w + out * 1.6
+				at = Vector3(p2.x, p2.y, b["floor"])
+				look = -out
+			"wade":
+				at = Vector3(sp["wade"][0], sp["wade"][1], 0)
+			"swim":
+				if not sp.has("swim"):
+					continue
+				at = Vector3(sp["swim"][0], sp["swim"][1], 0)
+			"flood":
+				# stand on the dry floor before the flooded stretch, looking along it
+				var w := Vector2(sp["wade"][0], sp["wade"][1])
+				var m := Vector2(sp["mid"][0], sp["mid"][1])
+				var back := (w - m).normalized()
+				var p2 := w + back * 1.4
+				at = Vector3(p2.x, p2.y, 0)
+				look = -back
+		trav.place(Vector2(at.x, at.y), atan2(look.y, look.x))
+		var h := floor_h(at.x, at.y, NAN)
+		trav.z = at.z if is_nan(h) else h
+		inside = true
+		s = 40.0
+		reveal_to(trav.p)
+		cap.enter_cave(self)
+		return true
+	return false
+
+
 ## bilinear over the cells you can stand on (only those near the height you are at; zref NAN = any)
 func floor_h(x: float, y: float, zref: float) -> float:
 	var sz: float = _wk["s"]
@@ -267,6 +354,9 @@ func s_of(p: Vector2) -> float:
 ## the world floor height under a world point when he is in the cave (fx prints, dust)
 func floor_world(w: Vector3) -> float:
 	var c := to_cave(w)
+	var wa := water_at(c.x, c.y)
+	if wa.y > 0.0:
+		return origin.y + wa.x - wa.y            # under water: the bed (the walk map holds a swimmer's floating height)
 	var h := floor_h(c.x, c.y, c.z)
 	return origin.y + (c.z if is_nan(h) else h)
 
@@ -316,6 +406,8 @@ func start_inside(cap) -> void:
 func start_at(cap, kind: String) -> bool:
 	if kind == "haul":
 		return _start_at_act(cap, "haul")
+	if kind in ["pool", "wade", "swim", "flood"]:
+		return _start_at_water(cap, kind)
 	for f in feats:
 		if f["type"] != kind:
 			continue
@@ -510,6 +602,17 @@ func _lamp() -> void:
 			["cave_cam", "cam_c"], ["cave_R", "R_c"], ["cave_U", "U_c"], ["cave_D", "D_c"], ["cave_dep0", "dep0"], ["cave_depr", "depr"]]:
 		_rope_sm.set_shader_parameter(k[0], plate_mat.get_shader_parameter(k[1]))
 	_rope_sm.set_shader_parameter("cave_o", origin)
+	if has_water() and main and main.get("fx"):
+		# the shared Fx rings and wake on the cave water (copied, not registered: no wind dashes or rain rings in here)
+		var fxm: Fx = main.fx
+		plate_mat.set_shader_parameter("cave_o", origin)
+		plate_mat.set_shader_parameter("fx_ripples", fxm._rip)
+		plate_mat.set_shader_parameter("fx_now", fxm.now)
+		plate_mat.set_shader_parameter("fx_wx", Vector4(1, 0, 0, 0))
+		plate_mat.set_shader_parameter("fx_ice", 0.0)
+		plate_mat.set_shader_parameter("fx_trail", fxm._trail)
+		plate_mat.set_shader_parameter("fx_head", fxm._head)
+		plate_mat.set_shader_parameter("fx_head_depth", fxm._head_depth)
 	# the floor he stands on: lower ground sinks into the dark, higher reads nearer (eased, so a climb doesn't snap)
 	var fz := lp.z - (h if inside else 1.68)
 	_feet_z = fz if is_nan(_feet_z) or absf(fz - _feet_z) > 6.0 else lerpf(_feet_z, fz, 0.08)

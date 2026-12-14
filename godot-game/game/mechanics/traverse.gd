@@ -43,6 +43,10 @@ var way: Array = []             # auto-walk waypoints (map space)
 var ai := 0
 var moved := false
 var _act_target := {}
+# water (set by the body each step from the shared WaterMover, mechanics/water): 0 dry, 1 wading, 2 swimming, and
+# the top speed the water allows. The walk map already holds a swimmer's floating height over deep water.
+var wet := 0
+var top := 99.0
 
 
 func place(at: Vector2, face_dir := PI * 0.5) -> void:
@@ -86,11 +90,13 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 		var squeeze: bool = c0["zone"] and c0["wl"] < 0.36
 		var head: float = c0["head"]
 		posture = "squeeze" if squeeze else ("crawl" if head < 1.02 else ("stoop" if head < 1.62 else "stand"))
-		v += (SPEED[posture] * mag - v) * minf(1.0, dt * 6.0)
+		if wet > 0:
+			posture = "stand"                  # no kneeling or crawling in water (WaterMover.NO_LOW)
+		v += (minf(SPEED[posture], top) * mag - v) * minf(1.0, dt * 6.0)
 		if mag > 0.05:
 			face = atan2(wish.y, wish.x)
 		face_s += wrapf(face - face_s, -PI, PI) * minf(1.0, dt * 9.0)
-		var ln := ladder_near(wn) if mag > 0.3 else {}
+		var ln := ladder_near(wn) if mag > 0.3 and wet < 2 else {}
 		if not ln.is_empty():
 			_ladder_in(ln)                    # (Grigor 07:29Z 12-14: no snap onto the ladder) a real step on
 			log.append("ladder" if ln["f"]["type"] == "ladder" else "rope")
@@ -111,6 +117,8 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 				jpos = p
 			elif mag < 0.3 and jdir != Vector2.ZERO and jpos.distance_to(p) < 0.4:
 				jp = jump_scan(jdir)
+			if wet == 2:
+				jp = {}                        # no jumping off the water
 			if not jp.is_empty() and posture == "stand":
 				label = "JUMP"
 				id = "jump"
@@ -144,6 +152,8 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 						kind = "climb"; hold = 0.3; tm = 0.8
 					elif dh > 1.05 and dh <= 1.85:
 						kind = "haul"; hold = 0.5; tm = 1.7
+					elif wet == 2 and dh < 0.0:
+						kind = ""                  # swimming: the bed under you is not a ledge
 					elif dh < 0.0 and dh >= -1.05:
 						kind = "hop"; hold = 0.3; tm = 0.45
 					elif dh < -1.05 and dh >= -2.25:
@@ -157,7 +167,7 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 							act.merge({"mv": dm, "p0": p, "z0": z, "fwd": dd, "back": false, "then": {}, "f": {}}, true)
 							face = atan2(dd.y, dd.x)
 							face_s = face
-					elif kind == "" and push > 0.6 and pf.is_empty():
+					elif kind == "" and push > 0.6 and pf.is_empty() and not (wet == 2 and dh < 0.0):
 						say = "Too high to climb." if dh > 0.0 else "Too deep to drop. That needs a rope."
 						push = 0.0
 				if auto and not jp.is_empty() and push > 0.25:
@@ -549,6 +559,10 @@ func doing() -> String:
 	if mode == "act":
 		return {"climb": "Climbing up", "haul": "Hauling up", "hop": "Hopping down", "drop": "Dropping down", "jump": "Jumping", "step": "Stepping over", "rig": "Rigging the rope", "unrig": "Taking the rope back",
 			"ladder_on": "Onto the ladder", "ladder_top": "Over the top"}.get(act["kind"], "Climbing")
+	if wet == 2:
+		return "Swimming"
+	if wet == 1:
+		return "Wading"
 	return {"stand": "Walking", "stoop": "Low roof", "crawl": "Crawling", "squeeze": "Squeezing through"}[posture]
 
 
