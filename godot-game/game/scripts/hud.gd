@@ -1361,11 +1361,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			open_ring(event.position)      # a computer: right click = the action menu
 		return
+	# a finger that lands while a menu, card or the device is up (or on the tap that just closed one) is not a walk
 	if pressed:
+		if main.blocks_walk() or int(main.ui.get("closed_frame") if main.ui.get("closed_frame") != null else -9) >= Engine.get_process_frames() - 1:
+			_press.erase(id)
+			return
 		_press[id] = [pos, Time.get_ticks_msec()]
 	elif _press.has(id):
 		var p: Array = _press[id]
 		_press.erase(id)
+		if main.blocks_walk():
+			return
 		if pos.distance_to(p[0]) < 12.0 and Time.get_ticks_msec() - int(p[1]) < 450:
 			main.world_tap(pos)
 
