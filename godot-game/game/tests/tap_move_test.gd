@@ -2,7 +2,7 @@ extends SceneTree
 ## Pip's playtest of tap to move (round 1), on Halden, with real touch events where it matters:
 ##   tap = walk there, double tap = run, a way round the T-20 and round rocks, hold + drag steers (and takes over a
 ##   walk), tap a far person = walk up and stop at talk range, tap the Brask's ramp foot then a deck spot = board and
-##   walk the decks, tap back out, squad: tap sends (selection stays, captain stays), hold-drag sends them in a line
+##   walk the decks, tap back out, squad: tap sends (selection clears, captain stays), hold-drag sends them in a line
 ##   facing the drag, tap the captain = the finger is his again, the menu open = a tap does nothing, a swipe up from
 ##   the bottom edge opens the device and does not walk him, the pond: a tap across it arrives.
 ##   godot --headless --fixed-fps 30 --path . -s res://tests/tap_move_test.gd
@@ -195,7 +195,7 @@ func _initialize() -> void:
 		var tol := 1.8 if cap().walker.blocked(WalkRoute.cell(mem["g"])) else 0.8     # a tap on something solid = beside it
 		ok(cpos().distance_to(mem["g"]) < tol, "at the pad spot (%.2f m, wanted %s, at %s, blocked %s, fail '%s')" % [cpos().distance_to(mem["g"]), mem["g"], cpos(), cap().walker.blocked(WalkRoute.cell(mem["g"])), cap().route_fail])
 		return true)
-	step("squad: tap sends them, he stays, selection stays", 60.0, func(_d):
+	step("squad: tap sends them, he stays, selection clears", 60.0, func(_d):
 		var rook: Person = main.people.by_id["rook"]
 		if not mem.has("h"):
 			mem["h"] = true
@@ -218,12 +218,14 @@ func _initialize() -> void:
 
 		ok(cpos().distance_to(mem["hc"]) < 0.3, "the captain stayed put")
 		ok(rook.lp.distance_to(mem["hs"]) < 1.0, "Rook holds at the tapped spot")
-		ok(main.people.selected().size() == 1, "Rook is still selected")
+		ok(main.people.selected().is_empty(), "Rook is deselected once he is on his way (07:43Z rule)")
 		return true)
 	step("squad: hold + drag = there, facing the drag", 60.0, func(_d):
 		var rook: Person = main.people.by_id["rook"]
 		if not mem.has("i"):
 			mem["i"] = true
+			rook.set_meta("sel", true)
+			main.hud.refresh_squad()
 			mem["is"] = cpos() + Vector2(5.0, 3.0)
 			var a := scr(mem["is"])
 			var b := scr(mem["is"] + Vector2(0, 3.0))     # face +z
@@ -244,10 +246,13 @@ func _initialize() -> void:
 		ok(rook.lp.distance_to(mem["is"]) < 1.0, "Rook went to where the drag started (%.2f m off, gp %s)" % [rook.lp.distance_to(mem["is"]), main.touch._arc_gp])
 		var fw := Vector2(-sin(rook.yaw), -cos(rook.yaw))
 		ok(fw.dot(Vector2(0, 1)) > 0.9, "Rook faces the drag (%.2f)" % fw.dot(Vector2(0, 1)))
+		ok(main.people.selected().is_empty(), "and deselected after the drag order")
 		return true)
 	step("tap the captain = the finger is his again", 10.0, func(_d):
 		if not mem.has("l"):
 			mem["l"] = true
+			main.people.by_id["rook"].set_meta("sel", true)
+			main.hud.refresh_squad()
 			tap_at(main.rig.camera.unproject_position(cap().global_position + Vector3(0, 0.9, 0)))
 			return false
 		if not mem.has("l2"):
@@ -273,6 +278,26 @@ func _initialize() -> void:
 			return false
 		ok(not cap().routing() and cap().moving_speed < 0.05, "no walk from a tap while the menu is up")
 		main.ui.show_panel(false)
+		return true)
+	step("talk card open: a tap outside only closes it (no walk)", 10.0, func(_d):
+		if not mem.has("tc"):
+			mem["tc"] = true
+			var who: Person = main.people.by_id["halvar"]
+			who.place("world", cpos() + Vector2(1.5, 0.0))
+			main.hud.open_card(who)
+			return false
+		if not mem.has("tc1"):
+			if t < 0.3:
+				return false
+			mem["tc1"] = true
+			ok(main.hud.card_open, "card up")
+			mem["tcp"] = cpos()
+			tap_at(scr(cpos() + Vector2(-5.0, 4.0)))
+			return false
+		if t < 1.2:
+			return false
+		ok(not main.hud.card_open, "the tap outside closed the card")
+		ok(not cap().routing() and cpos().distance_to(mem["tcp"]) < 0.2, "and did not walk him (%.2f m)" % cpos().distance_to(mem["tcp"]))
 		return true)
 	step("swipe up from the bottom edge = device, no walk", 10.0, func(_d):
 		if not mem.has("j"):
