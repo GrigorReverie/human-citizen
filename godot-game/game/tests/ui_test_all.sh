@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: uitest.sh  -> runs every state at three sizes
-cd /home/user/human-citizen/godot-game/game
-G=/home/user/tools/godot
+cd "$(dirname "$0")/.."
+G=${GODOT:-godot}
 run(){ res=$1; dpr=$2; shift 2; xvfb-run -a -s "-screen 0 2400x2400x24" $G --rendering-driver opengl3 --resolution $res --path . -s res://tests/ui_test.gd -- dpr=$dpr "$@" 2>&1 | grep -E "^UI |SCRIPT ERROR" ; }
 for size in "780x1520 2" "1688x780 2" "1280x720 1" "640x1136 2"; do
   set -- $size

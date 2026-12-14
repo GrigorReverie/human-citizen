@@ -156,7 +156,7 @@ func _initialize() -> void:
 			var pv: Node3D = ship.pivots["move_LEG_f1_thigh"]
 			ok(pv.transform.origin.distance_to(Vector3.ZERO) > 0.5 or not pv.transform.basis.is_equal_approx(Basis()), "front leg folded into its bay")
 		return true)
-	step("hover to flight: pods tip with the speed until flat", 40.0, func(_d):
+	step("hover: push ahead, she tilts her lift and speeds up, pods tip with the speed", 40.0, func(_d):
 		var fl: Flight = main.flight
 		var n: Vector2 = fl.nose(fl.h)
 		var v3 := Vector3(n.x, 0, n.y).rotated(Vector3.UP, -main.rig.yaw)
@@ -165,36 +165,81 @@ func _initialize() -> void:
 			mem["hf"] = true
 			mem["tilt_at_10"] = -1.0
 			mem["tilt_at_20"] = -1.0
+			mem["pitch_min"] = 0.0
+		mem["pitch_min"] = minf(mem["pitch_min"], fl.core.pitch)
 		if mem["tilt_at_10"] < 0.0 and fl.fwd_speed >= 10.0:
 			mem["tilt_at_10"] = main.ship.tilt
+			mem["t10"] = t
 		if mem["tilt_at_20"] < 0.0 and fl.fwd_speed >= 20.0:
 			mem["tilt_at_20"] = main.ship.tilt
-		if fl.hovering or main.ship.tilt > 0.03:
+		if fl.fwd_speed < 30.0:
 			return false
-		ok(t > 6.0, "speeds up gradually (%.1f s from a hover to flight)" % t)
+		ok(mem.get("t10", 0.0) > 2.5, "a heavy ship: %.1f s to 10 m/s (the lift tilts with a lag)" % mem.get("t10", 0.0))
 		ok(mem["tilt_at_10"] < 0.95 and mem["tilt_at_10"] > mem["tilt_at_20"], "pods tip further as she goes faster (tilt %.2f at 10 m/s, %.2f at 20)" % [mem["tilt_at_10"], mem["tilt_at_20"]])
-		ok(fl.fwd_speed > Flight.V_FLAT - 2.0, "flight mode at %.0f m/s, pods flat" % fl.fwd_speed)
+		ok(mem["pitch_min"] < -0.08, "she dips her nose to speed up (%.0f deg)" % rad_to_deg(mem["pitch_min"]))
+		ok(fl.core.mode == "hover", "still hover at %.0f m/s: flight only by the button" % fl.fwd_speed)
+		var ship_b: Basis = main.ship.global_transform.basis
+		ok(ship_b.x.y < -0.05, "the 3D ship really pitches (nose dips %.2f)" % ship_b.x.y)
 		return true)
-	step("stick to screen-left in flight: turns first, then moves along the nose", 16.0, func(_d):
+	step("FLIGHT button: sticks locked for the hand-over, then flight", 20.0, func(_d):
 		var fl: Flight = main.flight
-		if not mem.has("f0"):
-			mem["f0"] = fl.pos
-			mem["grew_early"] = 0.0
-			mem["v_start"] = fl.fwd_speed
-		main.touch.stick = Vector2(-1, 0)
-		var want_dir: Vector2 = fl.screen_to_ground(Vector2(-1, 0)).normalized()
-		var want := atan2(-want_dir.y, want_dir.x)
-		if absf(angle_difference(fl.h, want)) > Flight.NOSE_GATE:
-			mem["grew_early"] = maxf(mem["grew_early"], fl.fwd_speed - mem["v_start"])
+		if not mem.has("fb"):
+			mem["fb"] = true
+			ok(main.hud._mode_btn.visible and main.hud._mode_btn.text == "FLIGHT", "HOVER / FLIGHT button between the sticks")
+			main.hud.press("mode")
+			mem["lock_t"] = -1.0
+		if fl.core.locked():
+			mem["lock_t"] = t
+		if fl.core.mode != "flight" or fl.core.locked():
+			return false
+		main.touch.stick = Vector2.ZERO
+		ok(mem["lock_t"] > 3.8 and mem["lock_t"] < 4.6, "hand-over took %.1f s (0.5 + 2.5 + 1.2)" % mem["lock_t"])
+		ok(main.ship.tilt < 0.02, "pods flat in flight")
+		ok(fl.core.thr > 0.15, "throttle starts where her speed was (%.0f%%)" % (fl.core.thr * 100.0))
+		return true)
+	step("flight: throttle up on the right stick, turn left on the left stick", 16.0, func(_d):
+		var fl: Flight = main.flight
+		if not mem.has("ft"):
+			mem["ft"] = true
+			mem["h0"] = fl.h
+			mem["roll_min"] = 0.0
+			mem["slip"] = 0.0
+		main.touch.stick_r = Vector2(0, -1) if t < 3.0 else Vector2.ZERO
+		main.touch.r_held = t < 3.0
+		main.touch.stick = Vector2(-1, 0) if t > 4.0 else Vector2.ZERO
+		mem["roll_min"] = minf(mem["roll_min"], fl.core.roll)
+		mem["turned"] = mem.get("turned", 0.0) + angle_difference(mem.get("h_prev", fl.h), fl.h)
+		mem["h_prev"] = fl.h
+		if fl.speed() > 20.0 and t > 6.0:
+			var va := atan2(-fl.vel.y, fl.vel.x)
+			mem["slip"] = maxf(mem["slip"], absf(rad_to_deg(angle_difference(va, fl.h))))
 		if t < 14.0:
 			return false
 		main.touch.stick = Vector2.ZERO
-		ok(mem["grew_early"] < 0.5, "no thrust until the nose is within 12 degrees (speed gain before: %.1f m/s)" % mem["grew_early"])
-		ok(absf(angle_difference(fl.h, want)) < deg_to_rad(6.0), "nose turned to the stick direction")
-		ok(fl.speed() > 20.0, "flying at %.0f m/s" % fl.speed())
-		if Flight.steps <= 0:
-			ok(absf(angle_difference(main.ship.rotation.y, fl.h)) < 0.001, "ship turns smoothly: drawn at its exact heading")
+		ok(fl.core.thr > 0.5, "throttle stays where he left it (%.0f%%)" % (fl.core.thr * 100.0))
+		ok(fl.speed() > 40.0, "flying at %.0f m/s" % fl.speed())
+		ok(mem["turned"] > 0.5, "turned left %.0f deg" % rad_to_deg(mem["turned"]))
+		ok(mem["roll_min"] < -0.15, "she banks into the turn (%.0f deg)" % rad_to_deg(mem["roll_min"]))
+		ok(mem["slip"] < 15.0, "her path follows the nose (slip at most %.0f deg)" % mem["slip"])
+		var bx: Vector3 = main.ship.global_transform.basis.x
+		ok(absf(angle_difference(atan2(-bx.z, bx.x), fl.shown_h)) < 0.01, "ship turns smoothly: drawn at its exact heading")
 		ok(not fl.on_pad(), "left the pad (%.0f m away)" % fl.pos.distance_to(fl.pad))
+		return true)
+	step("flight: pull the nose up (Brask: push up = nose down), she climbs; let go, the nose levels", 14.0, func(_d):
+		var fl: Flight = main.flight
+		if not mem.has("np"):
+			mem["np"] = true
+			mem["vy_max"] = 0.0
+			mem["p_max"] = 0.0
+			mem["a0"] = fl.alt
+		main.touch.stick = Vector2(0, 1) if t < 4.0 else Vector2.ZERO
+		mem["vy_max"] = maxf(mem["vy_max"], fl.core.vy)
+		mem["p_max"] = maxf(mem["p_max"], fl.core.pitch)
+		if t < 11.0:
+			return false
+		ok(mem["p_max"] > 0.15 and mem["p_max"] < 0.45, "nose up %.0f deg (kept under about 20)" % rad_to_deg(mem["p_max"]))
+		ok(mem["vy_max"] > 5.0, "she climbs (%.0f m/s)" % mem["vy_max"])
+		ok(absf(fl.core.pitch) < 0.06, "let go: the nose comes back level (%.1f deg)" % rad_to_deg(fl.core.pitch))
 		return true)
 	step("stand up mid-flight: dark, then turn, then interior", 20.0, func(_d):
 		var fl: Flight = main.flight
@@ -207,16 +252,20 @@ func _initialize() -> void:
 			mem["bad_order"] = false
 		if fl.frame != mem["frame_before"] and fl.dark < 0.999 and fl.inside <= 0.0:
 			mem["bad_order"] = true
-		if fl.inside > 0.0 and (fl.frame != 0 or fl.dark < 0.999):
+		if fl.inside > 0.0 and (fl.frame != fl.land_frame() or fl.dark < 0.999):
 			mem["bad_order"] = true
 		if fl.inside < 0.999:
 			return false
 		ok(not mem["bad_order"], "order kept: outside dark first, then the ship steps round, then the interior")
-		ok(mem["frame_before"] != 0, "the ship had to step round (from step %d)" % mem["frame_before"])
-		ok(absf(main.ship.rotation.y) < 0.001, "ship shown at the interior heading")
+		ok(mem["frame_before"] != fl.land_frame(), "the ship had to step round (from step %d)" % mem["frame_before"])
+		ok(absf(angle_difference(main.ship.rotation.y, Flight.LAND_H)) < 0.001, "ship shown at the interior heading (the landing heading)")
 		ok(absf(angle_difference(fl.h, mem["h_before"])) < deg_to_rad(2.0), "real heading kept while standing")
 		ok(fl.speed() > mem["v_before"] * 0.8, "pilot holds speed while the captain stands (%.0f m/s)" % fl.speed())
-		ok(main.hud._dial.visible, "FLYING dial is up")
+		ok(not main.hud._dial.visible and main.hud.ring.alpha < 0.05 and not main.hud._mode_btn.visible, "no flight screen while he walks about")
+		ok(fl.core.pilot and absf(fl.core.pitch) < 0.05, "Ines has her, nose level (%.1f deg)" % rad_to_deg(fl.core.pitch))
+		var heard: Array = main.hud.speech.heard
+		var last_who: String = heard[-1]["who"] if not heard.is_empty() else ""
+		ok(last_who == "Ines", "Ines says she has her (bubble or radio since the mobiGlas round): %s" % (heard[-1]["line"] if not heard.is_empty() else ""))
 		ok(main.captain.mode == "ship", "captain is on his feet on the flight deck")
 		return true)
 	step("talk to the pilot face to face", 3.0, func(_d):
@@ -239,17 +288,22 @@ func _initialize() -> void:
 		ok(fl.frame == fl.step_of(fl.h), "ship drawn at its real heading again")
 		ok(main.ship.exterior, "hull is back")
 		return true)
-	step("ease off: hover takes over below 14 m/s, pods swing back down", 40.0, func(_d):
+	step("throttle off: hover takes over below 14 m/s, pods swing back down", 90.0, func(_d):
 		var fl: Flight = main.flight
 		main.touch.stick = Vector2.ZERO
+		main.touch.stick_r = Vector2(0, 1) if fl.core.thr > 0.0 and fl.core.mode == "flight" else Vector2.ZERO
+		main.touch.r_held = main.touch.stick_r != Vector2.ZERO
 		if not mem.has("slow"):
 			mem["slow"] = true
 			mem["engaged_at"] = -1.0
-		if mem["engaged_at"] < 0.0 and fl.hovering:
-			mem["engaged_at"] = fl.fwd_speed
-		if fl.fwd_speed > 0.5 or main.ship.tilt < 0.97:
+		if mem["engaged_at"] < 0.0 and fl.core.ho_dir < 0:
+			mem["engaged_at"] = fl.speed()
+		if fl.core.mode != "hover" or fl.core.locked() or fl.speed() > 0.8 or main.ship.tilt < 0.97:
 			return false
-		ok(mem["engaged_at"] >= 0.0 and mem["engaged_at"] <= Flight.V_HOVER + 0.5, "hover engaged at %.1f m/s" % mem["engaged_at"])
+		main.touch.stick_r = Vector2.ZERO
+		main.touch.r_held = false
+		ok(mem["engaged_at"] >= 0.0 and mem["engaged_at"] <= FlightCore.V_HOVER + 0.5, "hover engaged at %.1f m/s" % mem["engaged_at"])
+		ok(fl.core.coupled and fl.core.directional, "hover comes back coupled and directional")
 		return true)
 	step("ship controls: gear and engines by hand, held at 4 m with the gear up", 150.0, func(_d):
 		var fl: Flight = main.flight
@@ -266,6 +320,9 @@ func _initialize() -> void:
 			ok(ids.has("ship"), "SHIP button in the chair (%s)" % ", ".join(ids))
 			hud.press("ship")
 			ok(hud.ship_open and hud._ship_panel.visible, "ship-controls panel opens")
+		if int(t) % 10 == 0 and not mem.has("scp%d" % int(t)):
+			mem["scp%d" % int(t)] = true
+			print("      ship controls t %.0f sc %d alt %.1f gear %.2f tilt %.2f mode %s ho %s vy %.1f down %s" % [t, mem["sc"], fl.alt, ship.gear, ship.tilt, fl.core.mode, fl.core.ho, fl.core.vy, fl.down])
 		match mem["sc"]:
 			0:
 				hud._ship_tap(0)                       # gear: down
@@ -332,6 +389,8 @@ func _initialize() -> void:
 		return false)
 	step("fly back to the pad", 300.0, func(_d):
 		var fl: Flight = main.flight
+		if fl.core.mode == "flight" and not fl.core.locked():
+			main.hud.press("mode")
 		var d: Vector2 = fl.pad - fl.pos
 		if d.length() < 12.0:
 			main.touch.stick = Vector2.ZERO
@@ -407,7 +466,8 @@ func _initialize() -> void:
 			mem["sent"] = true
 			rook.set_meta("sel", true)
 			ok(main.people.send("world", Vector2(-46.0, 14.0)), "selected + spot = on his way")
-			ok(main.people.selected().is_empty(), "selection clears after the send")
+			ok(main.people.selected().size() == 1, "selection stays after the send (tap-to-move round)")
+			main.people.clear_selection()
 		if rook.order != "hold":
 			return false
 		ok(rook.lp.distance_to(Vector2(-46.0, 14.0)) < 1.0, "Rook holds at the spot")

@@ -1,13 +1,14 @@
 extends "res://scripts/ui.gd"
 ## The test panel for the Halden demo: main.gd's tabs plus WEATHER and COVER.
 
-const H_TABS := ["PLAY", "WEATHER", "COVER", "SPEED", "LIGHT", "DAMAGE", "EFFECTS", "PANELS", "PAINT", "ENGINES", "AIR"]
+const H_TABS := ["PLAY", "TESTS", "STICKS", "WEATHER", "COVER", "SPEED", "LIGHT", "DAMAGE", "EFFECTS", "PANELS", "PAINT", "ENGINES", "AIR"]
 var _wx_label: Label
 var _cv_label: Label
 var _sp_label: Label
 var _fps_layer: CanvasLayer
 var _fps_label: Label
 var _fps_t := 0.0
+var tests: TestChecks
 
 
 func _ready() -> void:
@@ -37,9 +38,17 @@ func _rebuild() -> void:
 	if tab == "PLAY":
 		_clear()
 		_tab_play()
+	elif tab == "TESTS":
+		_clear()
+		if tests == null:
+			tests = TestChecks.new(main, self)
+		tests.build(_body)
 	elif tab == "SPEED":
 		_clear()
 		_tab_speed()
+	elif tab == "STICKS":
+		_clear()
+		_tab_sticks()
 	elif tab == "WEATHER":
 		_clear()
 		_tab_weather()
@@ -59,6 +68,8 @@ func _process(_delta: float) -> void:
 			_sp_label.text = speed_text()
 		if _fps_label:
 			_fps_label.text = "%d fps · %d draws · %dk tris" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0]
+	if tests:
+		tests.sync(_scroll.get_global_rect(), open and tab == "TESTS")
 	if open and tab == "WEATHER" and is_instance_valid(_wx_label):
 		_wx_label.text = main.weather.readout()
 	if open and tab == "COVER" and is_instance_valid(_cv_label):
@@ -107,6 +118,21 @@ func _tab_play() -> void:
 		show_panel(false))
 	_body.add_child(pond)
 	_body.add_child(_label("SETTINGS", 12, AMBER))
+	var tap_on: bool = main.touch.scheme == "tap"
+	var mv := _button("ON FOOT: TAP TO MOVE" if tap_on else "ON FOOT: OLD STICK", false, tap_on)
+	mv.custom_minimum_size = Vector2(0, 44)
+	mv.pressed.connect(func():
+		main.touch.set_scheme("stick" if main.touch.scheme == "tap" else "tap")
+		toast("Tap to move: tap to walk, double tap to run, drag to steer, hold still for actions." if main.touch.scheme == "tap" else "Old stick: drag on the left of the screen to walk.")
+		_rebuild())
+	_body.add_child(mv)
+	var sf := _button("STICK FEEL", false)
+	sf.custom_minimum_size = Vector2(0, 44)
+	sf.pressed.connect(func():
+		tab = "STICKS"
+		_build_tabs()
+		_rebuild())
+	_body.add_child(sf)
 	var sp := _button("GAME SPEED AND DETAIL", false)
 	sp.custom_minimum_size = Vector2(0, 44)
 	sp.pressed.connect(func():
@@ -115,6 +141,83 @@ func _tab_play() -> void:
 		_rebuild())
 	_body.add_child(sp)
 	_body.add_child(_label("Weather, light, damage and the rest are test tools: the tabs above.", 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.7)))
+
+
+var _stick_key := "L"
+
+
+## Stick feel (the old game's Controls card): a curve per stick and axis, size, which thumb holds which stick,
+## the nose direction per ship, the ring round the ship
+func _tab_sticks() -> void:
+	StickFeel.load_once()
+	var kb := _stick_key.substr(0, 1)
+	_head("Which stick")
+	_row([_stick_btn("MOVE (LEFT)" if not StickFeel.mirrored else "MOVE (RIGHT)", "L" + _stick_key.substr(1), kb == "L"), _stick_btn("HEIGHT · THROTTLE", "R" + _stick_key.substr(1), kb == "R")])
+	_row([_stick_btn("UP AND DOWN", kb, not _stick_key.ends_with("x")), _stick_btn("SIDE TO SIDE", kb + "x", _stick_key.ends_with("x"))])
+	var ce := CurveEdit.new()
+	ce.key = _stick_key
+	_body.add_child(ce)
+	_body.add_child(_label("Drag the points: the dead zone along the bottom, the middle two for a soft or sharp start, the top one for the most it gives. Touch the graph to try a push.", 11, Color(CREAM.r, CREAM.g, CREAM.b, 0.7)))
+	var row := []
+	for n in ["SOFTER", "DEFAULT", "SHARPER"]:
+		var b := _button(n, false)
+		var name: String = n
+		b.pressed.connect(func():
+			StickFeel.preset(_stick_key, name)
+			StickFeel.save()
+			_rebuild())
+		row.append(b)
+	var rs := _button("RESET", false)
+	rs.pressed.connect(func():
+		StickFeel.reset(_stick_key)
+		StickFeel.save()
+		_rebuild())
+	row.append(rs)
+	_row(row)
+	_head("Stick size")
+	var sl := HSlider.new()
+	sl.min_value = 36
+	sl.max_value = 90
+	sl.step = 1
+	sl.value = StickFeel.radius
+	sl.custom_minimum_size = Vector2(240, 30)
+	sl.value_changed.connect(func(v):
+		StickFeel.radius = v
+		StickFeel.save())
+	_body.add_child(sl)
+	_head("Thumbs")
+	_row([_toggle("LEFT MOVES HER", not StickFeel.mirrored, func(): _set_mirror(false)), _toggle("SWAPPED", StickFeel.mirrored, func(): _set_mirror(true))])
+	_head("Nose in flight")
+	for sh in [["Brask", true], ["T-20", false]]:
+		var nm: String = sh[0]
+		var inv := StickFeel.invert_for(nm, sh[1])
+		_body.add_child(_label(nm.to_upper() + ": PUSH THE STICK UP AND THE NOSE GOES", 11, Color(CREAM.r, CREAM.g, CREAM.b, 0.7)))
+		_row([_toggle("DOWN", inv, func(): _set_inv(nm, true)), _toggle("UP", not inv, func(): _set_inv(nm, false))])
+	_head("Ring round the ship")
+	_row([_toggle("ON", StickFeel.ring, func(): _set_ring(true)), _toggle("OFF", not StickFeel.ring, func(): _set_ring(false))])
+
+
+func _stick_btn(text: String, key: String, on: bool) -> Button:
+	var b := _button(text, false, on)
+	b.pressed.connect(func():
+		_stick_key = key
+		_rebuild())
+	return b
+
+
+func _set_mirror(v: bool) -> void:
+	StickFeel.mirrored = v
+	StickFeel.save()
+
+
+func _set_inv(ship: String, v: bool) -> void:
+	StickFeel.invert[ship] = v
+	StickFeel.save()
+
+
+func _set_ring(v: bool) -> void:
+	StickFeel.ring = v
+	StickFeel.save()
 
 
 func _tab_weather() -> void:

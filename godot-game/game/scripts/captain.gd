@@ -38,6 +38,28 @@ var _shape: CollisionShape3D
 var sprite: CaptainSprite
 var auto_path := PackedVector2Array()   # TO CHAIR / LEAVE: deck points he walks by himself (any stick cancels)
 var _auto_leave := false
+# tap to move (round 1): a tapped spot becomes a route of {m: "world" | "ship", p: Vector2} steps he walks by himself;
+# a hold-drag (the touch stick) or a key takes over at once. route_to = a person he walks up to (stops at TALK range).
+var route := []
+var route_run := false
+var route_to: Node3D = null
+var route_goal := {}            # {m, p}: where the tap was (for a re-plan)
+var route_fail := ""            # why the last tap found no way (the HUD shows it once)
+var _want := {}                 # a tap waiting for the next physics frame: {m, p, run, who}
+var _stuck := 0.0
+var _replans := 0
+var _who_t := 0.0
+var walker: WalkRoute
+# round 3: the search runs a slice per physics frame (PLAN_USEC), so a long tap never stalls a phone frame.
+# _plan_job = {kind: start | follow | stuck, pre: [], s: WalkRoute.Search or null, post: []}
+var _plan_job := {}
+var plan_frames := 0            # frames the last search took (tests read it)
+var plan_peak_usec := 0         # the longest single slice of the last search (tests read it)
+const PLAN_USEC := 2500
+const ARRIVE := 0.18
+const TALK_STOP := 1.7
+const AVOID_AHEAD := 2.2        # people this close ahead on his route make him swing round them
+const AVOID_SIDE := 0.8
 
 
 func _ready() -> void:
@@ -104,6 +126,219 @@ func walk_to(p: Vector2, leave := false) -> void:
 	_auto_leave = leave
 
 
+## tap to move: walk (or run) to a spot in world or ship space; the way is found on the next physics frame
+func go_to(m: String, p: Vector2, run := false, who: Node3D = null) -> void:
+	_want = {"m": m, "p": p, "run": run, "who": who}
+
+
+func stop_route() -> void:
+	route.clear()
+	route_to = null
+	_want = {}
+	_plan_job = {}
+	_stuck = 0.0
+
+
+func routing() -> bool:
+	return not route.is_empty() or not _want.is_empty() or not _plan_job.is_empty()
+
+
+## still working out the way to a fresh tap (he waits a frame or two before setting off)
+func planning() -> bool:
+	return not _plan_job.is_empty()
+
+
+## start working out a route to (m, p). Sneaking (kneeling or crawling) favours cover. Returns false when there
+## can be no way at all (the ramp is up between the two spaces).
+func _plan(m: String, p: Vector2, kind: String) -> bool:
+	if walker == null:
+		walker = WalkRoute.new()
+		walker.height_fn = main.ground_height
+		walker.exclude = [get_rid()]
+	walker.space = get_world_3d().direct_space_state
+	var fxn: Fx = main.get("fx")
+	walker.depth_fn = fxn.depth_at if fxn else Callable()
+	walker.shelter_fn = main.shelter_at if main.has_method("shelter_at") else Callable()
+	var sneak := stance != 0
+	var here := "world" if mode == "world" else "ship"
+	var a := pos2()
+	var nav: PadNav = main.nav
+	var flight: Flight = main.flight
+	var job := {"kind": kind, "pre": [], "s": null, "post": [], "need": false, "a": a, "foot": Vector2.ZERO}
+	if here == m:
+		if m == "world":
+			job["s"] = walker.begin(a, p, true, sneak)
+		else:
+			var pts: PackedVector2Array = main.interior.path(a, p)
+			for i in range(1, pts.size()):
+				job["post"].append({"m": "ship", "p": pts[i]})
+	elif not flight.parked_ready():
+		return false
+	elif here == "world":
+		var foot := nav.foot_world()
+		job["s"] = walker.begin(a, foot, false, sneak)
+		job["need"] = a.distance_to(foot) > 1.0      # no way to the foot = no way aboard
+		job["post"].append({"m": "ship", "p": nav.foot_ship()})
+		var pts2: PackedVector2Array = main.interior.path(nav.foot_ship(), p)
+		for i in range(1, pts2.size()):
+			job["post"].append({"m": "ship", "p": pts2[i]})
+	else:
+		var pts3: PackedVector2Array = main.interior.path(a, nav.foot_ship())
+		for i in range(1, pts3.size()):
+			job["pre"].append({"m": "ship", "p": pts3[i]})
+		job["pre"].append({"m": "ship", "p": nav.foot_ship()})
+		job["pre"].append({"m": "world", "p": nav.foot_world()})
+		job["s"] = walker.begin(nav.foot_world(), p, true, sneak)
+	_plan_job = job
+	plan_frames = 0
+	plan_peak_usec = 0
+	if kind == "start" and not job["pre"].is_empty():
+		route = job["pre"].duplicate()    # down the decks to the ramp while the outside way is worked out
+	_plan_tick()
+	return true
+
+
+## one slice of the search; when it is done the route is set (or the failure told). A fresh tap that needs a long
+## think sets off after EARLY frames along the best way found so far and picks up the full way where he is.
+const EARLY := 5
+func _plan_tick() -> void:
+	if _plan_job.is_empty():
+		return
+	var job := _plan_job
+	var srch: WalkRoute.Search = job["s"]
+	if srch != null:
+		var t0 := Time.get_ticks_usec()
+		var done := srch.step(PLAN_USEC)
+		plan_peak_usec = maxi(plan_peak_usec, Time.get_ticks_usec() - t0)
+		plan_frames += 1
+		if not done:
+			if job["kind"] == "start" and plan_frames == EARLY and job["pre"].is_empty() and not job["need"]:
+				for q in srch.peek(pos2()):
+					route.append({"m": "world", "p": q})
+				job["early"] = not route.is_empty()
+			return
+	_plan_job = {}
+	var res := PackedVector2Array()
+	var ok := true
+	if srch != null:
+		res = srch.result
+		if job.get("early", false) and not res.is_empty() and mode == "world":
+			res = srch.path_from(pos2())
+		if res.is_empty() and job["need"]:
+			ok = false
+	var out: Array = []
+	if job["kind"] == "start" and not job["pre"].is_empty():
+		out = route.duplicate()           # the deck part he has been walking while the search ran
+	elif job["kind"] != "start":
+		out = job["pre"].duplicate()
+	for q in res:
+		out.append({"m": "world", "p": q})
+	out.append_array(job["post"])
+	if not ok:
+		out = []
+	match job["kind"]:
+		"start":
+			route = out
+			if route.is_empty() and pos2().distance_to(route_goal["p"]) > 0.5:
+				route_fail = "No way there from here."
+				route_to = null
+		"follow":
+			if not out.is_empty():
+				route = out
+		"stuck":
+			route = out
+			if route.is_empty():
+				route_fail = "Can't get any closer."
+				route_to = null
+
+
+func _start_wanted() -> void:
+	var w := _want
+	_want = {}
+	route_fail = ""
+	route_goal = {"m": w["m"], "p": w["p"]}
+	route_run = w["run"]
+	route_to = w["who"]
+	_replans = 0
+	_stuck = 0.0
+	auto_path = PackedVector2Array()
+	route = []
+	if not _plan(w["m"], w["p"], "start"):
+		route_fail = "The ramp is up."
+		route_to = null
+
+
+## the direction to walk this frame along the route (world, flat), or zero when it is done
+func _route_dir() -> Vector3:
+	var interior: Interior = main.interior
+	if route_to != null and is_instance_valid(route_to):
+		var tp: Vector3 = route_to.world_pos() if route_to.has_method("world_pos") else route_to.global_position
+		var dd := tp - global_position
+		dd.y = 0.0
+		if dd.length() < TALK_STOP:
+			facing = Vector2(dd.x, dd.z).normalized()
+			stop_route()
+			return Vector3.ZERO
+		_who_t -= get_physics_process_delta_time()
+		if _who_t <= 0.0 and not route.is_empty():
+			_who_t = 1.5
+			var last: Dictionary = route[-1]
+			var tm: String = route_to.get("mode") if route_to.get("mode") != null else "world"
+			var tl: Vector2 = route_to.get("lp") if route_to.get("lp") != null else Vector2(tp.x, tp.z)
+			if (last["m"] != tm or last["p"].distance_to(tl) > 2.0) and _plan_job.is_empty():
+				_plan(tm, tl, "follow")
+	while not route.is_empty():
+		var nx: Dictionary = route[0]
+		var here := "world" if mode == "world" else "ship"
+		var tw: Vector3 = Vector3(nx["p"].x, 0.0, nx["p"].y) if nx["m"] == "world" else interior.to_world(nx["p"])
+		var d := tw - global_position
+		d.y = 0.0
+		if nx["m"] == here and d.length() < (ARRIVE if route.size() == 1 else 0.35):
+			route.pop_front()
+			continue
+		if nx["m"] == "world" and here == "ship" and lp.distance_to((main.nav as PadNav).foot_ship()) < 0.35:
+			# off the ramp foot, as a walk off it does
+			var w0 := interior.to_world(lp)
+			place_world(Vector3(w0.x, main.ground_height(w0.x, w0.z) + 0.05, w0.z) + interior.ship.global_transform.basis * Vector3(-0.35, 0, 0))
+			route.pop_front()
+			return Vector3.ZERO
+		return d
+	return Vector3.ZERO
+
+
+## round 3: a person standing on his way makes him swing round them (a sideways lean that grows as he closes
+## in), so a route never walks through a body. The person he is walking up to is not in the way.
+func _avoid(dir: Vector3) -> Vector3:
+	var ppl = main.get("people")
+	if ppl == null:
+		return Vector3.ZERO
+	var f := Vector3(dir.x, 0.0, dir.z).normalized()
+	var side := Vector3(-f.z, 0.0, f.x)
+	var push := Vector3.ZERO
+	var here := global_position
+	var left := 0.0
+	if not route.is_empty():
+		var nx: Dictionary = route[-1]
+		var tw: Vector3 = Vector3(nx["p"].x, 0.0, nx["p"].y) if nx["m"] == "world" else main.interior.to_world(nx["p"])
+		left = Vector2(tw.x - here.x, tw.z - here.z).length()
+	for p in ppl.everyone:
+		if p == route_to or not p.visible:
+			continue
+		var rel: Vector3 = p.world_pos() - here
+		if absf(rel.y) > 1.5:
+			continue
+		rel.y = 0.0
+		var along := rel.dot(f)
+		if along <= 0.05 or along > AVOID_AHEAD or along > left + 0.4:
+			continue
+		var lat := rel.dot(side)
+		if absf(lat) > AVOID_SIDE:
+			continue
+		var k := (1.0 - absf(lat) / AVOID_SIDE) * (1.0 - along / AVOID_AHEAD) * 2.2
+		push -= side * (signf(lat) if absf(lat) > 0.02 else 1.0) * k
+	return push
+
+
 func _input_dir() -> Vector2:
 	var d := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if main and main.blocks_walk():
@@ -121,6 +356,23 @@ func _physics_process(delta: float) -> void:
 	var move := Vector3(dir2.x, 0, dir2.y).rotated(Vector3.UP, yaw)
 	if move.length() > 1.0:
 		move = move.normalized()
+	# tap to move: the stick or a key takes over at once; otherwise walk the route
+	if mode == "seat" or amount > 0.05:
+		if routing():
+			stop_route()
+	else:
+		if not _want.is_empty():
+			_start_wanted()
+		elif not _plan_job.is_empty():
+			_plan_tick()
+		if not route.is_empty() and not (main and main.blocks_walk()):
+			var rd := _route_dir()
+			if rd.length() > 0.001:
+				move = (rd.normalized() + _avoid(rd)).normalized()
+				var last := route.size() == 1 and route_to == null
+				amount = clampf(rd.length() / 0.5, 0.35, 1.0) if last else 1.0
+				running = route_run
+				_route_stuck(delta)
 	_water_state()
 	if stance != 0:
 		running = false
@@ -147,7 +399,9 @@ func _physics_process(delta: float) -> void:
 		if swimming:
 			_swim(delta)
 		# step onto the ramp foot
-		if flight.parked_ready() and amount > 0.01:
+		# (not while a tapped route still has ground to cover: a way along the ramp's edge stays on the ground)
+		var on_ground_route: bool = not route.is_empty() and route[0]["m"] == "world"
+		if flight.parked_ready() and amount > 0.01 and not on_ground_route:
 			var l := interior.ship_local(global_position)
 			var lv := interior.ship.global_transform.basis.inverse() * flat
 			if l.x > Interior.FOOT_X - 1.0 and l.x < Interior.FOOT_X + 0.4 and absf(l.y) < 3.85 and lv.x > 0.05:
@@ -186,6 +440,27 @@ func _physics_process(delta: float) -> void:
 		facing = Vector2(move.x, move.z).normalized()
 	_crumb()
 	_animate(delta)
+
+
+## a route that makes no headway for a second is planned again once (fresh look at the ground), then given up
+func _route_stuck(delta: float) -> void:
+	if moving_speed > 0.25 or swimming or water_depth > 0.3:
+		_stuck = maxf(0.0, _stuck - delta)
+		return
+	_stuck += delta
+	if _stuck < 1.0:
+		return
+	_stuck = 0.0
+	_replans += 1
+	if _replans > 2 or route_goal.is_empty():
+		stop_route()
+		route_fail = "Can't get any closer."
+		return
+	if walker:
+		walker.clear()
+	if not _plan(route_goal["m"], route_goal["p"], "stuck"):
+		stop_route()
+		route_fail = "Can't get any closer."
 
 
 func _crumb() -> void:

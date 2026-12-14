@@ -9,6 +9,10 @@ class_name Flight
 ##  - standing up mid-flight: outside goes dark FIRST, THEN the ship steps round to the interior
 ##    heading, THEN the cutaway shows; sitting down reverses. The real heading is kept (dial).
 ##  - on the ground it kneels 2.6 m and lowers the stern ramp; take-off raises both first.
+## Round 18 (Grigor 2026-12-13, "bring the old flight controls"): the air is flown by FlightCore, the old HTML game's
+## flight model (twin sticks, HOVER / FLIGHT button, coupled / decoupled, tilt-lift hover, throttle + pitch flight,
+## ground look-ahead), heavy Brask numbers. She pitches and banks for real (live 3D, no new renders); standing up,
+## Ines the pilot takes her (nose level, same heading, speed and climb), and the ship is drawn level inside.
 
 ## tests of the bare ship (tests/pip_test.gd) park her standing on her gear with the ramp shut
 static var kneel_enabled := true
@@ -17,6 +21,7 @@ signal took_off
 signal touched_down
 signal low_pass          # came down through 30 m
 signal warn(text: String)  # a ship-control order that can't be done yet (the HUD shows it)
+signal said(who: String, text: String)   # the pilot (or the ship) says something (the HUD shows it as a caption)
 
 const STEPS := 32
 const STEP := TAU / STEPS
@@ -53,6 +58,11 @@ const LINE_UP_HOLD := 10.0      # m: coming down not yet lined up, she holds her
 var main: Node3D
 var ship: Brask
 var interior: Interior
+var core: FlightCore
+var stick_r := Vector2.ZERO     # the height stick (screen: x right, y down)
+var r_held := false
+const PIVOT := Vector3(0.0, 5.0, 0.0)   # she pitches and banks about her middle, not her feet
+const MAX_ALT := 400.0
 
 var pos := Vector2.ZERO         # world x, z
 var alt := 0.0                  # metres above the ground under the gear
@@ -93,6 +103,43 @@ var _was_low := true
 var _hf_tick := 0
 
 
+func _ready() -> void:
+	core = FlightCore.new(FlightCore.brask())
+	core.ground = func(x: float, z: float) -> float: return main.ground_height(x, z)
+	core.s2g = screen_to_ground
+
+
+## the air state starts from what the ship is doing now (lift-off, or a test link that starts her flying)
+func _core_from_ship() -> void:
+	core.pos = pos
+	core.y = main.ground_height(pos.x, pos.y) + alt
+	core.h = h
+	core.vel = vel
+	core.vy = vz_v
+	core.yaw_rate = 0.0
+	core.mode = "hover" if hovering else "flight"
+	core.thr = clampf(vel.length() / core.P.flight_top, 0.0, 1.0)
+	core.ho = ""
+	core.T = Vector2.ZERO
+	core.lift = 1.0
+	core.hold_pos = null
+	core.hold_y = core.y
+	core.pitch = 0.0
+	core.roll = 0.0
+	_core_on = true
+
+
+var _core_on := false
+var _was_seated := true
+
+
+func _pilot_line() -> String:
+	if core.dest != null:
+		return "I have her. Taking her where you set."
+	var c := "climbing" if core.vy > 0.8 else ("coming down" if core.vy < -0.8 else "level")
+	return "I have her. Holding %03d at %d m/s, %s." % [heading_deg(), roundi(speed()), c]
+
+
 func airborne() -> bool:
 	return phase == "air"
 
@@ -103,6 +150,11 @@ func parked_ready() -> bool:
 
 func on_pad() -> bool:
 	return pos.distance_to(pad) < pad_radius
+
+
+## the picture step the interior (and the parked ship) is drawn at
+func land_frame() -> int:
+	return step_of(LAND_H)
 
 
 func step_of(a: float) -> int:
@@ -183,9 +235,50 @@ func set_pods(hover: bool) -> void:
 		warn.emit("Too low to swing the engines back: climb above %d m." % int(PODS_MIN))
 		return
 	pods_hover = hover
-	hovering = hover
 	if not hover:
 		auto_land = false
+	if core.locked():
+		_pods_next = hover            # mid hand-over: the next swing follows once this one ends
+		return
+	_pods_next = null
+	if (core.mode == "hover") == hover:
+		return
+	if hover:
+		core._handover(-1)
+	else:
+		core._handover(1)
+
+
+var _pods_next: Variant = null
+
+
+## the HOVER / FLIGHT button between the sticks (the old game's mode button); AUTO stays as it is
+func toggle_mode() -> void:
+	if phase != "air":
+		warn.emit("Take off first. FLIGHT works once she is in the air.")
+		return
+	var why := core.toggle_mode(alt)
+	if why != "":
+		warn.emit(why)
+		return
+	auto_land = false
+	pods_hover = core.ho_dir < 0
+
+
+func set_coupled(on: bool) -> void:
+	core.set_coupled(on)
+
+
+## where the pilot flies her while the captain is up (null = hold the course); arrive_land: she lands there
+var dest_land := false
+
+
+func set_destination(d: Variant, arrive_land := false) -> void:
+	core.dest = d
+	core.arrived = false
+	dest_land = arrive_land
+	if d != null and not seated:
+		said.emit("Ines", "Course set. Taking her there.")
 
 
 func set_auto(v: bool) -> void:
@@ -255,13 +348,19 @@ func _process(delta: float) -> void:
 				_was_low = true
 				took_off.emit()
 		"air":
+			if seated != _was_seated:
+				_was_seated = seated
+				if seated:
+					said.emit("Ines", "She's yours, captain.")
+				else:
+					said.emit("Ines", _pilot_line())
 			_fly(dt)
 			if phase == "air":
 				_controls(dt)
 			if ship.tilt > 0.5:
 				power = 0.62 + 0.3 * clampf(vz_now / 8.0, -0.6, 1.0) + 0.1 * clampf(speed() / HOVER_SPEED, 0.0, 1.0)
 			else:
-				power = 0.45 + 0.5 * clampf(speed() / TOP_SPEED, 0.0, 1.0) + 0.1 * clampf(vz_now / 8.0, 0.0, 1.0)
+				power = 0.45 + 0.5 * clampf(speed() / core.P.flight_top, 0.0, 1.0) + 0.1 * clampf(vz_now / 8.0, 0.0, 1.0)
 	if phase != "air":
 		ship.gear = move_toward(ship.gear, 0.0, dt / GEAR_TIME)
 	engine_power = move_toward(engine_power, clampf(power, 0.0, 1.0), dt * (1.6 if power > engine_power else 0.9))
@@ -270,29 +369,16 @@ func _process(delta: float) -> void:
 	_apply(dt, engine_power, th)
 
 
-## gear and pods follow the orders. AUTO: gear down below 30 m, up above; the pods follow the speed: they tip
-## forward as she speeds up out of a hover until they lie flat (flight), and swing back down once she slows below
-## V_HOVER. Backing up tips them a little past straight down. A manual ENGINES order fixes them.
+## gear and pods follow the orders. AUTO: gear down below 30 m, up above. The pods follow the flight model: in hover
+## they tip forward as she speeds up (flat by 26 m/s), the HOVER / FLIGHT hand-over swings them, and backing up
+## tips them a little past straight down. A manual ENGINES order fixes them.
 func _controls(dt: float) -> void:
 	if auto and not auto_land:
 		var low := alt < ALIGN_ALT
 		gear_up = not low and alt >= GEAR_MIN
-	var tilt_goal := 1.0
-	if auto or auto_land:
-		if hovering:
-			if fwd_speed >= 0.0:
-				tilt_goal = 1.0 - smoothstep(2.0, V_FLAT, fwd_speed)
-			else:
-				tilt_goal = 1.0 + REVERSE_TILT * clampf(-fwd_speed / HOVER_SPEED, 0.0, 1.0)
-			if fwd_speed >= V_FLAT - 1.0 and ship.tilt <= 0.03 and not auto_land:
-				hovering = false
-		else:
-			tilt_goal = 0.0
-			if speed() < V_HOVER or auto_land:
-				hovering = true
-		pods_hover = hovering
-	else:
-		tilt_goal = 1.0 if pods_hover else 0.0
+	var tilt_goal := core.pods()
+	if not auto and not auto_land:
+		tilt_goal = minf(tilt_goal, 1.0) if pods_hover else 0.0
 	var goal := 1.0 if gear_up else 0.0
 	if goal > ship.gear and alt < GEAR_MIN - 0.01:
 		goal = ship.gear
@@ -300,122 +386,98 @@ func _controls(dt: float) -> void:
 	ship.set_tilt_goal(tilt_goal)
 
 
-## move a speed toward a target at up to `acc` m/s2, slowing the change in the last couple of m/s (no jolt)
-func _ease_to(v: float, target: float, acc: float, dt: float) -> float:
-	var d := target - v
-	var step := minf(acc * dt, absf(d) * minf(1.0, dt * 1.5) + 0.02 * dt)
-	return v + signf(d) * minf(step, absf(d))
-
-
-## turn toward a heading with a soft start and stop (rate builds at TURN_ACC, eases off near the goal)
-func _turn_to(want: float, max_rate: float, dt: float) -> void:
-	var err := angle_difference(h, want)
-	var goal := clampf(err * 1.6, -max_rate, max_rate)
-	yaw_rate = move_toward(yaw_rate, goal, TURN_ACC * dt)
-	h += yaw_rate * dt
-
-
-func _hold_turn(dt: float) -> void:
-	yaw_rate = move_toward(yaw_rate, 0.0, TURN_ACC * dt)
-	h += yaw_rate * dt
+## the sticks for the flight model: move stick (left) and height stick (right), y up; keys and the rocker add in
+func _sticks() -> Array:
+	var l := Vector2(stick.x, -stick.y)
+	var r := Vector2(stick_r.x, -stick_r.y)
+	if up:
+		r.y = 1.0
+	elif down:
+		r.y = -1.0
+	return [l, r]
 
 
 func _fly(dt: float) -> void:
+	if not _core_on:
+		_core_from_ship()
 	var low := alt < ALIGN_ALT
-	# vertical: a target climb rate, reached smoothly (no jumps off the pad)
-	var vz_t := 0.0
+	var st := _sticks()
+	var l: Vector2 = st[0] if seated else Vector2.ZERO
+	var r: Vector2 = st[1] if seated else Vector2.ZERO
+	core.seated = seated
+	core.take_pilot(not seated)
+	core.L = l
+	core.R = r
+	core.R_held = (r_held or up or down) and seated
+	core.auto_down = auto or auto_land
+	# vertical orders: the first climb off the pad, LAND
+	core.vy_goal = null
 	var descending := false
-	if _climb > 0.0 and not down and not auto_land:
-		vz_t = lerpf(1.2, 5.0, clampf(alt / 6.0, 0.0, 1.0))      # lifts gently, climbs once clear
-		if alt >= _climb:
+	if _climb > 0.0 and not auto_land and r.y >= -0.05:
+		if r.y > 0.05 or alt >= _climb:
 			_climb = 0.0
-	if up and seated:
-		vz_t = 8.0
-		auto_land = false
-		_climb = 0.0
-	elif (down and seated) or auto_land:
-		vz_t = -9.0 if alt > ALIGN_ALT else -3.5
+		else:
+			core.vy_goal = lerpf(1.2, 5.0, clampf(alt / 6.0, 0.0, 1.0))      # lifts gently, climbs once clear
+	if auto_land:
+		var w := -9.0 if alt > ALIGN_ALT else -3.5
 		if alt < 3.0:
-			vz_t = maxf(vz_t, -lerpf(0.7, 3.5, alt / 3.0))      # eases onto the pad
+			w = maxf(w, -lerpf(0.7, 3.5, alt / 3.0))      # eases onto the pad
+		core.vy_goal = w
 		_climb = 0.0
 		descending = true
-	vz_v = move_toward(vz_v, vz_t, (ACC_UP if vz_t > vz_v else ACC_DOWN) * dt)
-	# stick
-	var mag := minf(1.0, stick.length()) if seated else 0.0
-	var dir := Vector2.ZERO
-	if mag > 0.08:
-		dir = screen_to_ground(stick).normalized()
-	var shown := _drawn(h)
-	var n := nose(shown)
-	var side := Vector2(-n.y, n.x)
-	var fwd := vel.dot(n)
-	var lat := vel.dot(side)
-	var tl := clampf(ship.tilt, 0.0, 1.0)
-	var cap := lerpf(HOVER_CAP, TOP_SPEED * thrust_factor, 1.0 - tl)
-	var lining_up := low and descending
-	var want := atan2(-dir.y, dir.x)
-	if tl >= 0.5:
-		# hover: the stick slides her; ahead she speeds up (and the pods tip with the speed), back she backs off
-		var ahead := dir.dot(n) * mag
-		var fwd_t := cap * ahead if ahead >= 0.0 else HOVER_SPEED * ahead
-		var lat_t := HOVER_SPEED * dir.dot(side) * mag
-		if auto_land:
-			fwd_t = 0.0
-			lat_t = 0.0
-		# a big ship: speed builds and bleeds at a steady rate, softened near the target
-		fwd = _ease_to(fwd, fwd_t, 1.6 if absf(fwd_t) > absf(fwd) else 1.9, dt)
-		lat = _ease_to(lat, lat_t, 1.4, dt)
-		if lining_up:
-			_turn_to(LAND_H, ALIGN_TURN, dt)
-		elif mag > 0.08 and dir.dot(n) > 0.3:
-			_turn_to(want, TURN * mag, dt)          # pushing ahead-ish: the nose comes round to the stick
-		else:
-			_hold_turn(dt)
-		if on_pad() and low and mag <= 0.08:
-			pos += (pad - pos) * minf(1.0, dt * 0.8)
-	else:
-		# flight: the nose turns to the stick, thrust once it points within NOSE_GATE; the wings carry her
-		# round, so her path swings after the nose (speed kept) with a little sideways drift
-		var sp := vel.length()
-		if sp > 0.5:
-			var va := atan2(vel.y, vel.x)
-			var na := atan2(n.y, n.x)
-			va += clampf(angle_difference(va, na), -TURN * 0.9 * dt, TURN * 0.9 * dt)
-			var nv := Vector2(cos(va), sin(va)) * sp
-			fwd = nv.dot(n)
-			lat = nv.dot(side)
-		var target := fwd if not seated else 0.0      # nobody at the stick: the pilot holds course and speed
-		if auto_land:
-			target = 0.0
-		if mag > 0.08:
-			_turn_to(want, TURN, dt)
-			if absf(angle_difference(shown, want)) < NOSE_GATE:
-				target = cap * mag
-			else:
-				target = fwd * 0.97              # no thrust off the nose: she carries her speed round the turn
-		elif lining_up:
-			_turn_to(LAND_H, ALIGN_TURN, dt)
-		else:
-			_hold_turn(dt)
-		fwd = _ease_to(fwd, target, 3.0 if target > fwd else 2.2, dt)
-		lat = _ease_to(lat, 0.0, 1.5, dt)
-	fwd = minf(fwd, cap + 0.5)
-	vel = n * fwd + side * lat
-	fwd_speed = fwd
-	h = wrapf(h, -PI, PI)
-	pos += vel * dt
+	if seated and r.y < -0.1:
+		descending = true
+		_climb = 0.0
+	# coming down low: she lines up on the landing heading; the stick only slides her
+	var lining_up := low and descending and core.mode == "hover"
+	core.heading_goal = LAND_H if lining_up else null
+	core.heading_rate = ALIGN_TURN
+	core.no_turn = lining_up
+	core.stop = auto_land
+	if auto_land and core.mode == "flight" and not core.locked():
+		core._handover(-1)
 	# floors: lined up to land, gear down, engines able to hold her
 	var aligned := absf(angle_difference(h, LAND_H)) < deg_to_rad(1.0)
 	var fl := floor_alt()
 	var lo := fl
-	if not aligned:
-		lo = maxf(lo, minf(LINE_UP_HOLD, maxf(alt, 0.0)) if low else 0.0)     # finish the turn before coming lower
-	if vz_v < 0.0:
-		vz_v = maxf(vz_v, -sqrt(2.0 * ACC_DOWN * maxf(alt - lo, 0.0)))        # brakes softly onto the floor
+	if not aligned and low and core.mode == "hover":
+		lo = maxf(lo, minf(LINE_UP_HOLD, maxf(alt, 0.0)))     # finish the turn before coming lower
+	if core.vy < 0.0:
+		core.vy = maxf(core.vy, -sqrt(2.0 * ACC_DOWN * maxf(alt - lo, 0.0)) - 0.3)   # brakes softly onto the floor
 	var before := alt
-	alt = clampf(alt + vz_v * dt, minf(lo, maxf(alt, 0.0)), 400.0)
+	core.step(dt, minf(lo, maxf(alt, 0.0)), MAX_ALT)
+	# over the pad, hands off, low: she drifts onto the centre
+	if on_pad() and low and l.length() <= 0.08 and r.length() <= 0.08 and core.mode == "hover" and (descending or auto_land):
+		core.pos += (pad - core.pos) * minf(1.0, dt * 0.8)
+		core.hold_pos = null
+	pos = core.pos
+	h = core.h
+	vel = core.vel
+	var g: float = main.ground_height(pos.x, pos.y)
+	alt = maxf(core.y - g, 0.0)
+	vz_v = core.vy
 	vz_now = (alt - before) / maxf(dt, 1e-4)
-	if vz_t < 0.0 and fl > 0.0 and alt <= fl + 0.05 and not auto_land:
+	yaw_rate = core.yaw_rate
+	fwd_speed = core.fwd()
+	hovering = core.mode == "hover" and core.ho_dir <= 0
+	if _pods_next != null and not core.locked():
+		var want: bool = _pods_next
+		_pods_next = null
+		if (core.mode == "hover") != want:
+			core._handover(-1 if want else 1)
+	pods_hover = core.ho_dir < 0 if core.locked() else core.mode == "hover"     # the ENGINES pill shows the flight model's mode
+	if _pods_next != null:
+		pods_hover = _pods_next
+	if core.said != "":
+		var t := core.said
+		core.said = ""
+		var who := "Ines" if t.begins_with("Ines: ") else "Ship"
+		said.emit(who, t.trim_prefix("Ines: "))
+	if core.arrived and dest_land and not auto_land:
+		dest_land = false
+		core.dest = null
+		land()
+	if r.y < 0.0 and fl > 0.0 and alt <= fl + 0.05 and not auto_land:
 		var why := "Gear is up: put it DOWN to land." if (gear_up or gear_shown() > 0.001) else "Engines are swung back: set them to HOVER to come lower."
 		if why != _floor_warned:
 			_floor_warned = why
@@ -426,15 +488,19 @@ func _fly(dt: float) -> void:
 		_was_low = low
 		if low:
 			low_pass.emit()
-	if alt <= 0.001 and aligned and vz_t < 0.0:
+	if alt <= 0.02 and aligned and descending and core.mode == "hover":
 		alt = 0.0
+		core.y = g
 		h = LAND_H
+		core.h = h
 		vel = Vector2.ZERO
 		vz_v = 0.0
 		yaw_rate = 0.0
 		auto_land = false
 		phase = "parked"
 		hovering = true
+		_core_on = false
+		core.dest = null
 		ship.set_tilt_goal(0.0)
 		squash_t = 0.0
 		touched_down.emit()
@@ -480,7 +546,7 @@ func _sequence(dt: float) -> void:
 			return
 		if dark > need:
 			dark = maxf(need, dark - dt / 0.6)
-		if not _swing_to(0.0, dt):
+		if not _swing_to(LAND_H, dt):      # the deck pictures are drawn at the landing heading
 			_sync_frame()
 			return
 		_sync_frame()
@@ -504,8 +570,9 @@ func _sequence(dt: float) -> void:
 ## frame = the nearest of 32 headings to what is drawn (the HUD and tests read it)
 func _sync_frame() -> void:
 	frame = step_of(shown_h)
-	if steps <= 0 and absf(angle_difference(shown_h, 0.0)) > 0.002 and frame == 0:
-		frame = 1 if angle_difference(0.0, shown_h) > 0.0 else STEPS - 1
+	var lf := land_frame()
+	if steps <= 0 and absf(angle_difference(shown_h, LAND_H)) > 0.002 and frame == lf:
+		frame = posmod(lf + (1 if angle_difference(LAND_H, shown_h) > 0.0 else -1), STEPS)
 
 
 func _apply(dt: float, power: float, thrust: Dictionary) -> void:
@@ -519,8 +586,13 @@ func _apply(dt: float, power: float, thrust: Dictionary) -> void:
 		ship.kneel = kk
 		ship.hang = alt + bob
 		ship.ramp_shut = 1.0 - ramp
-	ship.position = Vector3(pos.x, g + alt - KNEEL * kk + bob, pos.y)
-	ship.rotation = Vector3(0.0, shown_h, 0.0)
+	# she pitches and banks for real while she flies; drawn level once the outside goes dark (the decks are flat pictures)
+	var att := 0.0
+	if phase == "air" and _core_on:
+		att = 1.0 - maxf(dark, inside)
+	var b := Basis(Vector3.UP, shown_h) * Basis(Vector3.BACK, core.pitch * att) * Basis(Vector3.RIGHT, core.roll * att)
+	var base := Vector3(pos.x, g + alt - KNEEL * kk + bob, pos.y)
+	ship.transform = Transform3D(b, base + Basis(Vector3.UP, shown_h) * PIVOT - b * PIVOT)
 	var glow := {}
 	for k in thrust:
 		glow[k] = 7.0 * power * float(thrust[k]) * (1.0 if ship.tilt > 0.5 else 0.45)

@@ -18,6 +18,24 @@ var weather: Weather
 var water_fn := Callable()      # (feet position) -> metres of him under water (pond round 1); empty = no water
 
 
+## how sheltered a spot is from all sides at once (0 open .. 1 deep in a tall bush), for a body sh metres tall.
+## Sneak routes (tap to move round 3) prefer cells with more of it: inside a bush counts fully, hugging a bush
+## or a rock counts part, as either hides you from the side it is on.
+func shelter(pos: Vector3, sh := 1.1) -> float:
+	var best := 0.0
+	for bi in foliage.bushes_near(pos, 1.2):
+		var b: Dictionary = foliage.bushes[bi]
+		var d := Vector2(b["pos"].x - pos.x, b["pos"].z - pos.z).length()
+		var cov: float = clampf(b["h"] / sh, 0.0, 1.0) * b["dens"]
+		var c: float = cov * (1.0 - 0.3 * d / b["r"]) if d < b["r"] else cov * 0.55 * (1.0 - (d - b["r"]) / 1.2)
+		best = maxf(best, c)
+	for r in foliage.blockers:
+		var d2: float = Vector2(r["pos"].x - pos.x, r["pos"].z - pos.z).length() - r["r"]
+		if d2 < 1.6:
+			best = maxf(best, clampf(r["h"] / sh, 0.0, 1.0) * 0.7 * (1.0 - maxf(d2, 0.0) / 1.6))
+	return best
+
+
 func evaluate(pos: Vector3, stance: int, speed: float, observer = null) -> Dictionary:
 	var sh: float = STANCE_H[stance]
 	var c_in := 0.0

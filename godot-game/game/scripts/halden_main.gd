@@ -263,6 +263,62 @@ func go_to_brask() -> void:
 	rig.snap()
 
 
+## MENU > TESTS: what to try on this test link (UI round 2: you, people, the mobiGlas), with Go there spots
+func test_checks() -> Dictionary:
+	return {"key": "halden-ui2", "title": "Halden Flats · UI round 2", "items": [
+		["Tap the captain: a thought shows over him, quieter than speech", "pad"],
+		["Tap him again: a different thought (try thirsty, in rain, by the pond)", "pond"],
+		["Hold on the captain: his own ring (Status, Bag, Map, Journal, Stance, Drink, Rest)", "pad"],
+		["Status, Bag, Map and Journal open the mobiGlas on that app", ""],
+		["Rest: he kneels and Rest fills; walking stops it", ""],
+		["Hold on Wenna, then LOOK: the captain thinks what he knows of Wenna", "wenna"],
+		["Talk to Wenna: his line first, then Wenna's answer", "wenna"],
+		["The talk card shows You: and the reply under it", "wenna"],
+		["Hold on Kaia across the pad (in your squad, too far to talk): orders go by radio", "far"],
+		["The character icon top left opens the mobiGlas", ""],
+		["Swipe up from the bottom also opens it; tap outside closes", ""],
+		["A radio call shows the pill at the top; tapping it opens Comms", ""],
+		["With a squad: TAC opens the top-down view and time slows", ""],
+		["Tap to walk, double tap to run, hold the ground for its ring", "pad"],
+		["Everything reads well and nothing covers the captain", ""],
+		["Frame rate feels OK on the phone", ""],
+	]}
+
+
+## MENU > TESTS > GO THERE
+func test_go(name: String) -> void:
+	match name:
+		"pond":
+			go_to_pond()
+		"wenna":
+			go_to_brask()
+			var p: Person = people.by_id.get("wenna")
+			if p == null or p.mode != "world":
+				return
+			var w: Vector3 = p.world_pos()
+			var at := w + Vector3(2.2, 0, 1.2)
+			captain.place_world(Vector3(at.x, place.height_at(at.x, at.z) + 0.05, at.z))
+			var d := w - at
+			captain.facing = Vector2(d.x, d.z).normalized()
+			rig.snap()
+		"far":
+			# Kaia joins the squad, holds 24 m off across the pad: too far to talk, so orders go by radio
+			go_to_brask()
+			var k: Person = people.by_id.get("kaia")
+			if k == null:
+				return
+			var c: Vector3 = captain.global_position
+			var at2 := Vector2(c.x + 20.0, c.z + 13.0)
+			k.place("world", at2)
+			people.join_squad(k)
+			k.order = "hold"
+			k.path.clear()
+			k.act = "holding here"
+			hud.refresh_squad()
+		_:
+			go_to_brask()
+
+
 func cycle_stance() -> void:
 	captain.stance = (captain.stance + 1) % 3
 
@@ -274,6 +330,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## the nearest watcher who could see the captain; cover is judged against them
+## sneak routes (captain.gd round 3): how hidden a crouching body is at (x, z)
+func shelter_at(x: float, z: float) -> float:
+	return cover.shelter(Vector3(x, ground_height(x, z), z), Cover.STANCE_H[1]) if cover else 0.0
+
+
 func nearest_watcher() -> Watcher:
 	var best: Watcher = null
 	var bd := 1e9

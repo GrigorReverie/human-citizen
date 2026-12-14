@@ -4,6 +4,14 @@ class_name PadNav
 ##   "world": the pad and apron, a 1 m grid (props and the parked ship's footprint are solid)
 ##   "ship":  the Brask's decks, ship-local (interior.gd)
 ## route() returns a list of {m: space, p: Vector2} steps; a change of space happens at the ramp foot.
+## Round 3 (tap to move): the world part now uses the captain's own pathfinder (WalkRoute), so crew and pad
+## people go round Halden's rocks, trees, the cliff and the T-20 like he does, anywhere on the map. The old
+## 1 m grid stays for the props and the parked-ship footprint (nearest_free, is_free), and its props + the
+## ramp are forced solid for them (people cross the ramp in ship space).
+
+const PEOPLE_EXPAND := 1500     # cells one person's search may look at (pad routes need ~50-300)
+const FRAME_USEC := 4000        # once people's searches have used this much of a frame, the rest get short ones
+const SHORT_EXPAND := 300
 
 const HALF := 72
 var main: Node3D
@@ -11,6 +19,10 @@ var grid: AStarGrid2D
 var _static := {}               # Vector2i -> true (props)
 var _ship_cells := {}
 var ship_in := false
+var walk: WalkRoute             # people's way across open ground (world space)
+var _ramp := {}
+var _frame := -1
+var _spent := 0
 
 
 func _init() -> void:
@@ -20,6 +32,7 @@ func _init() -> void:
 	grid.offset = Vector2(0.5, 0.5)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
+	walk = WalkRoute.new()
 
 
 func block_rect(r: Rect2) -> void:
@@ -29,6 +42,8 @@ func block_rect(r: Rect2) -> void:
 			if grid.is_in_boundsv(c):
 				_static[c] = true
 				grid.set_point_solid(c, true)
+			if walk:
+				walk.forced[c] = true
 
 
 func cell(p: Vector2) -> Vector2i:
@@ -87,6 +102,10 @@ func add_ship(space: PhysicsDirectSpaceState3D) -> void:
 			if not _static.has(c):
 				_ship_cells[c] = true
 				grid.set_point_solid(c, true)
+				_ramp[c] = true
+				walk.forced[c] = true
+	walk.clear()                # the ship is solid now where she stands
+	_clear_captain()
 	ship_in = true
 
 
@@ -94,7 +113,19 @@ func remove_ship() -> void:
 	for c in _ship_cells:
 		grid.set_point_solid(c, false)
 	_ship_cells.clear()
+	for c in _ramp:
+		if not _static.has(c):
+			walk.forced.erase(c)
+	_ramp.clear()
+	walk.clear()
+	_clear_captain()
 	ship_in = false
+
+
+func _clear_captain() -> void:
+	var cap = main.get("captain")
+	if cap != null and cap.get("walker") != null:
+		cap.walker.clear()
 
 
 func foot_world() -> Vector2:
@@ -107,24 +138,26 @@ func foot_ship() -> Vector2:
 
 
 func world_path(a: Vector2, b: Vector2) -> Array:
-	var ca := nearest_free(a)
-	var cb := nearest_free(b)
-	var pts := grid.get_point_path(ca, cb)
+	var space := (main.get_world_3d() as World3D).direct_space_state
+	if walk.space != space or not walk.height_fn.is_valid():
+		walk.space = space
+		walk.height_fn = main.ground_height
+		walk.max_depth = 0.6        # people wade a shallow edge at most; they don't swim (yet)
+		if main.get("captain") != null:
+			walk.exclude = [main.captain.get_rid()]
+	var fxn = main.get("fx")
+	walk.depth_fn = fxn.depth_at if fxn else Callable()
+	# a frame's worth of people's searches is capped: the rest walk a short way and try again later
+	var f := Engine.get_process_frames()
+	if f != _frame:
+		_frame = f
+		_spent = 0
+	var t0 := Time.get_ticks_usec()
+	var pts := walk.find(a, b, true, false, PEOPLE_EXPAND if _spent < FRAME_USEC else SHORT_EXPAND)
+	_spent += Time.get_ticks_usec() - t0
 	var out := []
-	for i in pts.size():
-		if i == 0:
-			continue
-		if i < pts.size() - 1:
-			var d0 := (pts[i] - pts[i - 1]).normalized()
-			var d1 := (pts[i + 1] - pts[i]).normalized()
-			if d0.dot(d1) > 0.999:
-				continue
-		out.append({"m": "world", "p": pts[i]})
-	if not pts.is_empty() and is_free(b):
-		if out.is_empty():
-			out.append({"m": "world", "p": b})
-		else:
-			out[-1] = {"m": "world", "p": b}
+	for q in pts:
+		out.append({"m": "world", "p": q})
 	return out
 
 
