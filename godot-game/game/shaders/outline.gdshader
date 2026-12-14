@@ -8,6 +8,8 @@ uniform vec4 ink : source_color = vec4(0.17, 0.12, 0.09, 1.0);
 uniform float width = 1.0;          // pixels
 uniform float strength = 0.75;
 uniform float crease = 0.9;         // lower = more crease lines
+global uniform vec4 indoor_min;     // the shown ship interior (interior.gd): its deck pictures are painted with their
+global uniform vec4 indoor_max;     // own lines and carry a per-pixel depth map, so no extra lines inside that box
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 0.0, 1.0);
@@ -38,6 +40,12 @@ void fragment() {
 	float edge = smoothstep(crease, crease * 2.0, e);
 	// far sky never gets lines
 	edge *= step(-c.z, 3000.0);
+	if (indoor_min.w > 0.5) {
+		vec3 wp = (INV_VIEW_MATRIX * vec4(c, 1.0)).xyz;
+		if (all(greaterThan(wp, indoor_min.xyz)) && all(lessThan(wp, indoor_max.xyz))) {
+			edge = 0.0;
+		}
+	}
 	ALBEDO = ink.rgb;
 	ALPHA = edge * strength;
 }

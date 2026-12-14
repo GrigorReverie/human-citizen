@@ -121,6 +121,9 @@ func _rebuild() -> void:
 	_head("World")
 	_row([_pick("TESSALY", lab.world == &"tessaly", func(): lab.set_world(&"tessaly")),
 		_pick("PELL (MOON)", lab.world == &"pell", func(): lab.set_world(&"pell"))])
+	_head("Pond water")
+	_row([_pick("FRESH", lab.pond.liquid != &"brine", func(): lab.set_pond_liquid(&"water")),
+		_pick("BRINE", lab.pond.liquid == &"brine", func(): lab.set_pond_liquid(&"brine"))])
 	_head("Weather")
 	var names: Array = lab.WEATHER.keys()
 	for i in range(0, names.size(), 4):

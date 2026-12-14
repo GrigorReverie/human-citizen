@@ -56,6 +56,10 @@ var _env: Environment
 var night := 0.0                 # 1 = the NIGHT light preset (moonlight; engine glow and lamps read it)
 var engines: EngineFx            # engine plumes, glow on the ground, heat shimmer, blast dust
 var ship_shadow: ShipShadow      # a flying ship's own soft shadow (round 17)
+var vitals: Vitals               # mobiGlas: water, food, rest, effects (ui/vitals.gd)
+var intel: SquadIntel            # mobiGlas Tactical: discovered ground, scanner blips, radio fixes (ui/squad_intel.gd)
+var mobiglas: MobiGlas           # the wrist device (ui/mobiglas/mobiglas.gd)
+var lights: MovingLights         # the nearest moving lamps light the world and cast shadows in their beam
 
 
 func _ready() -> void:
@@ -78,6 +82,10 @@ func _ready() -> void:
 	ship_shadow.hf = hf
 	add_child(ship_shadow)
 	ship_shadow.watch(ship)
+	lights = MovingLights.new()
+	lights.name = "MovingLights"
+	lights.main = self
+	add_child(lights)
 	interior = Interior.new()
 	interior.name = "Interior"
 	interior.main = self
@@ -119,6 +127,19 @@ func _ready() -> void:
 	hud = HUD.new()
 	hud.main = self
 	add_child(hud)
+	# mobiGlas round 1: the body numbers, what the squad knows (Tactical), and the device itself
+	vitals = Vitals.new()
+	vitals.name = "Vitals"
+	vitals.main = self
+	add_child(vitals)
+	intel = SquadIntel.new()
+	intel.name = "SquadIntel"
+	intel.main = self
+	add_child(intel)
+	mobiglas = MobiGlas.new()
+	mobiglas.name = "MobiGlas"
+	mobiglas.main = self
+	add_child(mobiglas)
 	engines = EngineFx.new()
 	engines.name = "Engines"
 	engines.main = self
@@ -225,7 +246,7 @@ func _apply_options() -> void:
 				var sp := float(_opts["speed"])
 				flight.vel = flight.nose(flight.h) * sp
 				flight.fwd_speed = sp
-				flight.hovering = sp < Flight.V_FLAT
+				flight.hovering = sp < Flight.V_FLAT if not _opts.has("mode") else _opts["mode"] != "flight"
 				ship.tilt_goal = (1.0 - smoothstep(2.0, Flight.V_FLAT, sp)) if flight.hovering else 0.0
 				ship.tilt = ship.tilt_goal
 			if _opts.has("gearpos"):      # stills: gear part-way (it keeps moving toward the gear= order)
@@ -259,6 +280,15 @@ func _apply_options() -> void:
 		ui.tab = _opts["tab"]
 		ui._build_tabs()
 		ui.show_panel(true)
+	# mobiGlas link options: vit=low (thirsty + tired: the character icon glows), mg=home|body|tac|... opens it
+	if _opts.get("vit", "") == "low":
+		vitals.water = 0.22
+		vitals.rest = 0.25
+	if _opts.has("mg"):
+		mobiglas.open.call_deferred(_opts["mg"])
+	# on foot: move=stick brings back the old floating stick (default: tap to move + hold to steer)
+	if _opts.get("move", "") in ["stick", "tap"]:
+		touch.scheme = _opts["move"]
 	rig.snap()
 
 
@@ -625,6 +655,18 @@ func _process(delta: float) -> void:
 		_set_sun(34.0, _sun_theta + delta * 9.0)
 	flight.want_inside = captain.deep_inside()
 	_update_view(false)
+	# flying from a seat: the view eases out with speed and height (round 18), so there is room to see ahead
+	var fc: FlightCore = null
+	var t2v: Variant = get("t20")
+	if t2v != null and t2v.flying and t2v.phase != "parked":
+		fc = t2v.core
+	elif captain.mode == "seat" and flight.phase == "air" and flight._core_on:
+		fc = flight.core
+	if fc:
+		var fa: float = fc.y - ground_height(fc.pos.x, fc.pos.y)
+		rig.boost = 1.0 + 0.3 * clampf(fc.speed() / 140.0, 0.0, 1.0) + 0.2 * clampf(fa / 300.0, 0.0, 1.0)
+	else:
+		rig.boost = 1.0
 	# people are capsules in the shadow light, not part of the height buffer: the captain + the 7 nearest
 	var caps: Array = people.shadow_capsules(rig._focus)
 	var c0 := Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, (6.30 if captain.sprite and captain.sprite.is_down() else [0.22, 11.24, 6.30][captain.stance]))   # lower when kneeling / crawling

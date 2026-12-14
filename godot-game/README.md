@@ -344,3 +344,43 @@ Grigor: zooming should change the detail without the scenery losing its impact. 
 Cloud software renderer, 1170x540, frame ms before -> after: 9 m 138 -> 77, 26 m 153 -> 100, 72 m 309 -> 205,
 120 m 425 -> 191, 170 m 537 -> 204. Triangles at 170 m 1.73 M -> 0.42 M. The remaining draw calls at wide zoom are
 mostly the Brask's ~400 separate parts: merging its still parts is the next draw-call win.
+
+## Round 18: the old game's flight (2026-12-13)
+
+Both ships fly on one model ported from the HTML game: `scripts/flight_core.gd` (`FlightCore`, profiles `brask` heavy and `FlightCore.light("T-20")`).
+
+- **Hover**: the pods tilt to push, with lag and a rate limit, so she leans in and slides; drag, a lift budget, engine spool and ground effect. COUPLED holds position and brakes when you let go; DECOUPLED drifts and carves. DIRECTIONAL = push where you want to go on screen; RELATIVE = push ahead to go nose first.
+- **Height**: the right stick is a height slider (hold height, or climb rate while held). Terrain look-ahead lifts her over rises.
+- **Flight**: tap HOVER/FLIGHT (sticks lock for ~4 s while the pods swing). Right stick = throttle, left stick = turn + pitch (springs back level, max 20 deg). The path follows the nose, she banks into turns. Brask: push up = nose down (old game), T-20: push up = nose up; both changeable in MENU > STICKS. Below 14 m/s (after going faster than 20) hover takes back over.
+- **Crew pilot**: stand up in the air and Ines takes the controls (no flight screen while walking). She holds heading and climb, levels off at 30 m above the ground, or flies to `flight.set_destination(point, land)` (the hook the mobiGlas map will use).
+- **Ring** (`scripts/flight_ring.gd`): compass ring round the ship, upright pitch ring through the nose, yellow nose path, height + speed labels, ground pad and drift line in hover. MENU > STICKS turns it off.
+- **Stick feel** (`scripts/stick_feel.gd`, `scripts/curve_edit.gd`): four editable curves (dead zone, soft/sharp start, top), presets, size, swapped thumbs, nose direction per ship. Saved in `user://sticks.cfg`.
+- Link options: `mode=flight` with `start=air`. Stills: `tests/flight_shots.gd` (see its header).
+- **Always the interior heading**: standing up in the air swings the drawn ship to `Flight.LAND_H` (the deck pictures' heading) before the decks show. Coming down below 30 m both ships line up by themselves (Brask on `LAND_H`, holds at 10 m; T-20 on its `park_h`, holds at 6 m) and only touch down lined up. `tests/heading_test.gd` checks the T-20.
+- Known gap: Halden is 640 m across, so at 140 m/s she leaves the made ground in a few seconds.
+
+## Tap to move (round 1)
+
+On foot the captain is moved by touch with nothing on screen (Grigor 2026-12-14: "Tap and hold I like"):
+tap the ground = walk there, double tap = run, hold + drag anywhere = steer (an invisible stick), tap a far person =
+walk up to talk range (TALK shows). With squad faces selected the finger is theirs: tap = send, hold on a spot + drag =
+send them there in a line facing the drag; the selection stays until you tap the captain or the lit face.
+- `scripts/walk_route.gd` (WalkRoute): A* on a 1 m grid that asks the physics world per cell (a capsule his size,
+  slopes over ~40 deg), water costs more. `captain.go_to(m, p, run, who)` plans world + ramp + deck routes.
+- `touch_controls.gd`: `scheme` "tap" (default) or "stick" (Menu > PLAY > SETTINGS, link option `move=stick`).
+- `hud.world_tap` / `hud.ground_point`; `people.send(m, p, facing)` + `People.formation`.
+- Tests: `tests/tap_move_test.gd` (needs a window: `xvfb-run godot --rendering-driver opengl3 --resolution 780x1520
+  --fixed-fps 30 --path . -s res://tests/tap_move_test.gd`), stills `tests/tap_move_shots.gd`.
+- Round 2: the on-foot switch (bottom left, footprints / stick, saved as `StickFeel.foot`) and the hold action menu
+  (`hud.open_ring` / `ring_items` / `ActionRing`): press and hold still 0.4 s in tap mode (right click on a computer).
+  It stays open after the finger lifts; tap an option or outside. Ground: walk / run / sneak here, look (+ to the chair,
+  leave ship aboard); the parked ship: board, to the chair; a person: walk / run up, or near: talk + their orders;
+  squad selected: go / cover / scan here, come back, clear. The ring slides clear of HUD pieces.
+- Round 3 (movement): crew and pad people use WalkRoute too (`PadNav.walk`, ramp + props forced solid, no water over
+  0.6 m, 1500 cells per search, short searches once 4 ms of a frame is spent), so they go round rocks, trees and the
+  T-20 anywhere on Halden. The captain swings round people on his route (`captain._avoid`); someone standing still
+  steps 1.1 m aside as he walks at them and goes back afterwards (`people._make_room`). Kneeling or crawling (and
+  SNEAK HERE), a route prefers cover: open ground costs up to 3x (`WalkRoute.SNEAK_OPEN`, shelter from
+  `Cover.shelter` via `halden_main.shelter_at`). The captain's search runs 2.5 ms a physics frame
+  (`WalkRoute.begin` / `Search.step`), and a long one sets him off after 5 frames along the best way so far.
+  Probe: `tests/route_perf.gd`.

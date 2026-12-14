@@ -12,6 +12,8 @@ extends Node3D
 ## Weather moves: cold_walk / cold_idle, wind_walk / wind_idle, rain_walk, dust_walk, hail_walk, heat_idle, flinch.
 ## Health moves: limp, arm_walk / arm_idle, bleed_walk / bleed_idle, dizzy_walk / dizzy_idle, headache_idle,
 ## tired_walk / pant_idle, nausea_idle, faint > down > getup.
+## Steep ground (round 9, from BodyState.slope / SlopeGrip): slope_up, slope_down; slope_event(&"slip_up" |
+## &"slip_down" | &"fall_fwd" | &"fall_back"); while sliding he lies in slide_fwd / slide_back; slope_get_up(kind).
 ## Loop lengths match the real stride (STRIDE), so the feet keep to the ground.
 
 const SPRITE := preload("res://shaders/sprite.gdshader")
@@ -19,33 +21,18 @@ const GHOST := preload("res://shaders/sprite_ghost.gdshader")
 const UNDER := preload("res://shaders/sprite_under.gdshader")
 const DIR := "res://people/captain/"
 const PXM := 80.0
-const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint", "getup", "dizzy_touch", "dizzy_stumble"]
-## metres covered by one loop of each moving move
-const STRIDE := {"walk": 1.552, "run": 2.364, "crouch": 0.90, "snow": 1.10, "mud": 1.00, "ice": 0.80, "sand": 1.28,
-		"wade": 1.02, "crawl": 0.30, "cold_walk": 1.25, "wind_walk": 1.28, "rain_walk": 1.55, "dust_walk": 1.30,
-		"hail_walk": 1.45, "tired_walk": 1.12, "limp": 1.00, "arm_walk": 1.35, "dizzy_walk": 2.10, "bleed_walk": 1.12, "swim": 0.9, "squeeze": 0.5}
-## heel strikes in each loop: [phase, foot] (+1 left, -1 right); crawl drags, no prints
-const STRIKES := {"limp": [[0.0, 1], [0.60, -1]], "dizzy_walk": [[0.0, 1], [0.25, -1], [0.5, 1], [0.75, -1]], "crawl": [], "swim": [], "squeeze": [[0.42, 1], [0.92, -1]]}
-## where the ankle lands at a heel strike: metres ahead of the body, metres to the side (for footprints)
-const FOOT_AT := {"walk": Vector2(0.42, 0.085), "run": Vector2(0.27, 0.06), "crouch": Vector2(0.26, 0.10),
-		"snow": Vector2(0.32, 0.105), "mud": Vector2(0.32, 0.10), "ice": Vector2(0.24, 0.12), "sand": Vector2(0.38, 0.09),
-		"wade": Vector2(0.32, 0.10), "cold_walk": Vector2(0.36, 0.075), "wind_walk": Vector2(0.38, 0.085),
-		"rain_walk": Vector2(0.42, 0.085), "dust_walk": Vector2(0.37, 0.085), "hail_walk": Vector2(0.38, 0.085),
-		"tired_walk": Vector2(0.35, 0.085), "limp": Vector2(0.32, 0.09), "arm_walk": Vector2(0.38, 0.085),
-		"dizzy_walk": Vector2(0.34, 0.11), "bleed_walk": Vector2(0.34, 0.085),
-		"squeeze": Vector2(0.14, 0.02)}
-## top walking speed (m/s) each move is made for; the game slows him to this
-const TOP := {"snow": 0.72, "mud": 0.80, "ice": 1.05, "sand": 1.25, "wade": 0.85, "swim": 0.6, "crawl": 0.32, "crouch": 1.3,
-		"limp": 0.95, "bleed_walk": 1.05, "dizzy_walk": 0.85, "tired_walk": 1.0, "arm_walk": 1.45, "cold_walk": 1.3,
-		"wind_walk": 1.15, "hail_walk": 1.5, "dust_walk": 1.2}
-## health states that stop him running
-const NO_RUN := [&"leg", &"bleed", &"dizzy", &"tired", &"faint"]
-const WALK_OF := {&"leg": "limp", &"arm": "arm_walk", &"bleed": "bleed_walk", &"dizzy": "dizzy_walk",
-		&"tired": "tired_walk", &"sick": "tired_walk"}
-const IDLE_OF := {&"arm": "arm_idle", &"bleed": "bleed_idle", &"dizzy": "dizzy_idle", &"headache": "headache_idle",
-		&"tired": "pant_idle", &"sick": "nausea_idle"}
-const WX_WALK := {&"cold": "cold_walk", &"wind": "wind_walk", &"rain": "rain_walk", &"dust": "dust_walk", &"hail": "hail_walk"}
-const WX_IDLE := {&"cold": "cold_idle", &"wind": "wind_idle", &"dust": "wind_idle", &"heat": "heat_idle"}
+## The move tables and the picking live in the shared animation library (mechanics/anim/move_book.gd), so the
+## captain and every NPC pick moves the same way; these names stay for older callers.
+const ONCE := MoveBook.ONCE
+const STRIDE := MoveBook.STRIDE
+const STRIKES := MoveBook.STRIKES
+const FOOT_AT := MoveBook.FOOT_AT
+const TOP := MoveBook.TOP
+const NO_RUN := MoveBook.NO_RUN
+const WALK_OF := MoveBook.WALK_OF
+const IDLE_OF := MoveBook.IDLE_OF
+const WX_WALK := MoveBook.WX_WALK
+const WX_IDLE := MoveBook.WX_IDLE
 
 var camera: Camera3D
 var facing := Vector2(1, 0)     # ground direction he looks (world x, z)
@@ -60,6 +47,7 @@ var ghost_on := true
 var foot_side := 0              # +1 left foot just landed, -1 right, 0 none this frame (for footprints)
 var ground: StringName = &""    # &"snow", &"mud", &"ice", &"sand", &"wade", &"swim" or &"" (firm ground)
 var weather: StringName = &""   # &"cold", &"wind", &"rain", &"dust", &"hail", &"heat" or &""
+var slope: StringName = &""     # &"up" / &"down" on steep ground (SlopeGrip.way)
 var health: StringName = &""    # &"leg", &"arm", &"bleed", &"dizzy", &"headache", &"tired", &"sick" or &""
 var coat := CaptainCoat.new()   # what his clothes have been through (see captain_coat.gd)
 var cave_move := ""              # set by the captain on a cave map: "walk:<posture>", "act:<kind>", "ladder:<ladder|pitch>" ("" = off)
@@ -69,6 +57,7 @@ var _t := 0.0
 var _once := ""
 var _rev := false
 var _down := false
+var _slide := &""                # &"fwd" / &"back" while sliding down a slope
 var _stance := 0
 var _sheet := {}
 var _tex := {}
@@ -176,7 +165,43 @@ func busy() -> bool:
 
 
 func is_down() -> bool:
-	return _down or _once == "faint" or _once == "getup"
+	return _down or _once == "faint" or _once == "getup" or _slide != &"" or _once in HOLD_ONCE
+
+
+## one-shots that hold him where he is (no walking until they finish)
+const HOLD_ONCE := ["slope_slip", "fall_fwd", "fall_back", "getup_fwd", "getup_back"]
+
+
+## steep ground (SlopeGrip events): a slip he catches, or a fall into a slide that lasts until slope_get_up()
+func slope_event(ev: StringName) -> void:
+	if _down:
+		return
+	match ev:
+		&"slip_up":
+			if _once == "":
+				play_once(MoveBook.resolve("slope_slip", has_move))
+		&"slip_down":
+			if _once == "":
+				play_once("slip")
+		&"fall_fwd", &"fall_back":
+			var k := &"fwd" if ev == &"fall_fwd" else &"back"
+			_slide = k
+			_once = ""
+			play_once(MoveBook.resolve(MoveBook.SLIDES[k][0], has_move))
+			move = MoveBook.resolve(MoveBook.SLIDES[k][1], has_move)
+
+
+func slope_get_up(kind: StringName) -> void:
+	if _slide == &"":
+		return
+	_slide = &""
+	_once = ""
+	play_once(MoveBook.resolve(MoveBook.SLIDES[kind][2], has_move))
+	move = "idle"
+
+
+func sliding() -> bool:
+	return _slide != &""
 
 
 ## thunder, a hail stone, a near miss: a short duck
@@ -219,47 +244,23 @@ func top_speed(normal: float, stance := 0) -> float:
 	return minf(top, 0.4) if _once == "dizzy_stumble" else top
 
 
+func _state(stance: int, speed: float) -> Dictionary:
+	return {"stance": stance, "speed": speed, "ground": ground, "weather": weather, "health": health, "slope": slope}
+
+
 func _walk_move(stance: int, speed: float) -> String:
-	if stance == 2:
-		return "crawl"
-	if stance == 1:
-		return "crouch"
-	if ground == &"swim":
-		return "swim" if _sheet.has("swim") else "wade"     # (the swim atlases come from the captain renders)
-	if ground in [&"snow", &"mud", &"wade"]:
-		return String(ground)
-	if ground == &"ice":
-		return "ice"
-	if WALK_OF.has(health):
-		return WALK_OF[health]
-	if speed > 2.4 and not health in NO_RUN:
-		return "run"
-	if WX_WALK.has(weather):
-		return WX_WALK[weather]
-	if ground == &"sand":
-		return "sand"
-	return "walk"
+	return MoveBook.walk_move(_state(stance, speed), has_move)
 
 
 func _idle_move(stance: int) -> String:
-	if stance == 2:
-		return "prone"
-	if stance == 1:
-		return "kneel"
-	if ground == &"swim":
-		return "tread" if _sheet.has("tread") else "idle"
-	if IDLE_OF.has(health):
-		return IDLE_OF[health]
-	if WX_IDLE.has(weather):
-		return WX_IDLE[weather]
-	return "idle"
+	return MoveBook.idle_move(_state(stance, 0.0), has_move)
 
 
 ## pick the move from speed, stance, ground, weather and health, and advance it
 func drive(delta: float, speed: float, stance := 0) -> void:
 	if cave_move != "" and _drive_cave(delta, speed, stance):
 		return
-	if _down or _once == "faint" or _once == "getup":
+	if _down or _once == "faint" or _once == "getup" or _slide != &"" or _once in HOLD_ONCE:
 		advance(delta, 0.0)
 		return
 	# crawling: get down onto the belly first, and back up the same way
@@ -488,3 +489,4 @@ func show_frame() -> void:
 	_gmat.set_shader_parameter("nrm", tex[1])
 	_gmat.set_shader_parameter("sink", sink)
 	_gmat.set_shader_parameter("frame", fr)
+	_gmat.set_shader_parameter("push", push)   # same as the sprite, or in deep snow (push up to 2+ m) his own body reads as "in front"

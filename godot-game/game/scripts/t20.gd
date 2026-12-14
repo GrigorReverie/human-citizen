@@ -4,8 +4,8 @@ class_name T20Ship
 ## the Blender model (blender/t20/export_t20.py) and flown from its single seat. Parked on the Halden pad beside
 ## the Brask, crew door and big window towards the camera. No walk-in interior yet (greybox step): the captain
 ## climbs in at the crew door (FLY T-20) and climbs out when she is down (EXIT).
-## Flying (same stick as the Brask): push towards a spot on screen, she turns and goes there; light and quick
-## (hover 14 m/s, flight 60 m/s), UP / DOWN hold the height, LAND sets her down where she is.
+## Flying: the same flight model and sticks as the Brask (FlightCore, the old game's controls), light and quick
+## numbers (hover 40 m/s, flight 120 m/s, the old Mule's feel); LAND sets her down where she is.
 ## glb groups: pod_L / pod_R (turn about local Z: 0 nozzle aft, 90 deg nozzle down), gear (legs, hidden when up).
 
 const GLB := preload("res://ships/t20/t20.glb")
@@ -28,18 +28,30 @@ var phase := "parked"            # parked | air | landing
 var pos := Vector2.ZERO          # world x, z
 var alt := 0.0                   # m above the ground under her
 var h := 0.0                     # heading (rotation.y)
+var park_h := 0.0                # the heading she parks at (walk grid + the interior to come): she lines up on it to land
+const ALIGN_ALT := 30.0          # below this, coming down, she turns onto park_h by herself
+const ALIGN_TURN := deg_to_rad(18.0)
+const LINE_UP_HOLD := 6.0        # m: not lined up yet, she holds here (or where she is, if lower)
 var vel := Vector2.ZERO
 var tilt := 1.0                  # pods: 1 nozzle down (hover), 0 aft (flight)
 var gear := 1.0
 var power := 0.0
 var stick := Vector2.ZERO
+var stick_r := Vector2.ZERO
+var r_held := false
 var up := false
 var down := false
+var core: FlightCore
+const PIVOT := Vector3(0.0, 1.6, 0.0)
 var _body: StaticBody3D
+var _lifted := false
 var _glow: Array[MeshInstance3D] = []
 
 
 func _ready() -> void:
+	core = FlightCore.new(FlightCore.light("T-20"))
+	core.ground = func(x: float, z: float) -> float: return main.ground_height(x, z)
+	core.s2g = func(v: Vector2) -> Vector2: return main.flight.screen_to_ground(v)
 	model = GLB.instantiate()
 	add_child(model)
 	_dress(model)
@@ -100,6 +112,7 @@ func _dress(n: Node) -> void:
 func park_at(p: Vector2, heading: float) -> void:
 	pos = p
 	h = heading
+	park_h = heading
 	alt = 0.0
 	phase = "parked"
 	_apply(0.0)
@@ -131,11 +144,32 @@ func exit() -> Vector3:
 func take_off() -> void:
 	if phase == "parked":
 		phase = "air"
+		core.pos = pos
+		core.h = h
+		core.y = main.ground_height(pos.x, pos.y)
+		core.vel = Vector2.ZERO
+		core.vy = 0.0
+		core.mode = "hover"
+		core.ho = ""
+		core.T = Vector2.ZERO
+		core.lift = 1.0
+		core.hold_pos = null
+		core.hold_y = NAN
+		core.pitch = 0.0
+		core.roll = 0.0
 
 
 func land() -> void:
 	if phase == "air":
 		phase = "landing"
+		if core.mode == "flight" and not core.locked():
+			core._handover(-1)
+
+
+func toggle_mode() -> String:
+	if phase != "air":
+		return "Take off first."
+	return core.toggle_mode(alt)
 
 
 func speed() -> float:
@@ -151,34 +185,54 @@ func _process(delta: float) -> void:
 		tilt = move_toward(tilt, 1.0, dt * 0.5)
 	else:
 		power = move_toward(power, 1.0, dt * 1.5)
-		var want := Vector2.ZERO
-		if flying and stick.length() > 0.05:
-			var d: Vector2 = main.flight.screen_to_ground(stick)
-			var top := FLIGHT_TOP if alt > 12.0 else HOVER_TOP
-			want = d.normalized() * minf(stick.length(), 1.0) * top
-		if phase == "landing":
-			want = Vector2.ZERO
-		vel = vel.move_toward(want, ACC * dt)
-		# the nose follows where she goes
-		if vel.length() > 2.0:
-			var goal := atan2(-vel.y, vel.x)
-			h += clampf(angle_difference(h, goal), -TURN * dt, TURN * dt)
-		pos += vel * dt
-		var vz := 0.0
-		if phase == "landing":
-			vz = -clampf(alt * 0.6, 0.6, 4.0)
-			if alt <= 0.02:
-				alt = 0.0
-				phase = "parked"
-		elif alt < LIFT_TO and not down:
-			vz = clampf((LIFT_TO - alt) * 0.8, 0.4, 3.0)
+		var l := Vector2(stick.x, -stick.y)
+		var r := Vector2(stick_r.x, -stick_r.y)
 		if up:
-			vz = CLIMB
-		elif down and phase == "air":
-			vz = -CLIMB if alt > 2.0 else -0.4
-		alt = clampf(alt + vz * dt, 0.0 if phase == "landing" else 1.2, 420.0)
-		var spd := vel.length()
-		tilt = move_toward(tilt, 1.0 - smoothstep(4.0, 32.0, spd), dt * 0.8)
+			r.y = 1.0
+		elif down:
+			r.y = -1.0
+		core.seated = flying
+		core.L = l
+		core.R = r
+		core.R_held = r_held or up or down
+		core.vy_goal = null
+		core.stop = phase == "landing"
+		if phase == "landing":
+			core.vy_goal = -clampf(alt * 0.6, 0.6, 4.0)
+		elif alt < LIFT_TO and r.y > -0.05 and r.y < 0.05 and core.vel.length() < 3.0 and not _lifted:
+			core.vy_goal = clampf((LIFT_TO - alt) * 0.8, 0.4, 3.0)
+		if alt >= LIFT_TO - 0.3:
+			_lifted = true
+		# coming down low: she lines up on her parking heading, the stick only slides her (like the Brask)
+		var lining_up := alt < ALIGN_ALT and (phase == "landing" or r.y < -0.1) and core.mode == "hover"
+		core.heading_goal = park_h if lining_up else null
+		core.heading_rate = ALIGN_TURN
+		core.no_turn = lining_up
+		var aligned := absf(angle_difference(h, park_h)) < deg_to_rad(1.0)
+		var lo := 0.0 if phase == "landing" or r.y < -0.05 else minf(1.2, alt)
+		if not aligned and alt < ALIGN_ALT and core.mode == "hover":
+			lo = maxf(lo, minf(LINE_UP_HOLD, alt))
+		core.step(dt, lo, 420.0)
+		pos = core.pos
+		h = core.h
+		vel = core.vel
+		alt = maxf(core.y - main.ground_height(pos.x, pos.y), 0.0)
+		tilt = move_toward(tilt, core.pods(), dt * 0.8)
+		if core.said != "":
+			if main.hud:
+				main.hud.caption("T-20", core.said.trim_prefix("Ines: "), Color(0.94, 0.9, 0.83))
+			core.said = ""
+		if phase == "landing" and alt <= 0.02 and absf(angle_difference(h, park_h)) < deg_to_rad(1.0):
+			alt = 0.0
+			h = park_h
+			core.h = h
+			core.heading_goal = null
+			core.no_turn = false
+			phase = "parked"
+			_lifted = false
+			vel = Vector2.ZERO
+			core.pitch = 0.0
+			core.roll = 0.0
 	gear = move_toward(gear, 1.0 if alt < GEAR_ALT else 0.0, dt * 0.5)
 	_apply(g)
 	# ground wash under the pods
@@ -191,8 +245,10 @@ func _process(delta: float) -> void:
 func _apply(g: float) -> void:
 	if main and g == 0.0:
 		g = main.ground_height(pos.x, pos.y)
-	position = Vector3(pos.x, g + alt, pos.y)
-	rotation = Vector3(0, h, 0)
+	var b := Basis(Vector3.UP, h)
+	if core and phase != "parked":
+		b = b * Basis(Vector3.BACK, core.pitch) * Basis(Vector3.RIGHT, core.roll)
+	transform = Transform3D(b, Vector3(pos.x, g + alt, pos.y) + Basis(Vector3.UP, h) * PIVOT - b * PIVOT)
 	for p in pods:
 		p.rotation = Vector3(0, 0, deg_to_rad(90.0) * tilt)
 	if gear_node:

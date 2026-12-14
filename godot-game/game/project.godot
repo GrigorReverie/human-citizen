@@ -8,6 +8,7 @@ config/name="Human Citizen"
 config/description="The combined slice: Halden Flats with the pond, the Brask (walk-in decks, flight) and the T-20, captain moves, effects."
 run/main_scene="res://halden.tscn"
 run/main_scene.halden="res://halden.tscn"
+run/main_scene.forest="res://forest.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -36,6 +37,58 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+lamp_on={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 hf_mask_rect={
 "type": "vec4",
 "value": Vector4(-56, -56, 112, 0)

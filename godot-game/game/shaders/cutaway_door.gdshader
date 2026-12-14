@@ -7,8 +7,7 @@ uniform float frames = 5.0;
 uniform float frame = 0.0;
 
 void fragment() {
-	vec3 d = lp - target;
-	vec2 full = vec2(0.5 + dot(d, cam_right) / size_m.x, 0.5 - dot(d, cam_up) / size_m.y);
+	vec2 full = cut_full();
 	vec2 uv = (full - crop.xy) / crop.zw;
 	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
 		discard;
@@ -19,4 +18,5 @@ void fragment() {
 	}
 	ALBEDO = c.rgb;
 	ALPHA = c.a;
+	DEPTH = cut_depth(VERTEX + vec3(0.0, 0.0, cut_lift(full)), PROJECTION_MATRIX);
 }
