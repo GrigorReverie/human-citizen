@@ -514,7 +514,7 @@ func _process(d: float) -> bool:
 		print("\n%s  slice playtest: %d failed" % ["OK" if fails == 0 else "FAILED", fails])
 		quit(1 if fails > 0 else 0)
 		return true
-	t += d
+	t += minf(d, 0.05)      # game time: the flight steps at most 0.05 s a frame, so a slow test machine keeps the same clock
 	var s: Dictionary = steps[si]
 	if s["fn"].call(d):
 		print("----  %s (%.1f s)" % [s["name"], t])

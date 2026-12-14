@@ -107,7 +107,8 @@ func _ready() -> void:
 		InputMap.action_add_event("stance", ev)
 	_build_hud()
 	_add_t20()
-	_add_cave()
+	if place.get("cave_lip") != null:
+		_add_cave()
 	if not _opts.has("at"):
 		captain.global_position = Vector3(-24.0, 0.05, 50.0)
 		captain.rotation.y = PI
@@ -249,7 +250,7 @@ func _add_cave() -> void:
 	cave.name = "Cave"
 	cave.main = self
 	add_child(cave)
-	cave.load_seed(_opts.get("cave", "deep_3"), place.cave_lip)
+	cave.load_seed(_opts.get("cave", "deep_3"), _cave_lip())
 	if fx:
 		cave.hook_fx(fx)
 
@@ -259,7 +260,7 @@ func set_cave_seed(id: String) -> void:
 	if captain.mode == "cave":
 		captain.leave_cave()
 	cave.forget()
-	cave.load_seed(id, place.cave_lip)
+	cave.load_seed(id, _cave_lip())
 
 
 ## MENU > PLAY: the captain in front of the cave rock's mouth, facing in (inside = just past the rock face)
@@ -271,7 +272,7 @@ func go_to_cave(inside := false) -> void:
 	if inside:
 		cave.start_inside(captain)
 	else:
-		var p: Vector3 = place.cave_lip - Vector3(HaldenFlats.UP.x, 0, HaldenFlats.UP.y) * 6.0
+		var p: Vector3 = _cave_lip() - Vector3(HaldenFlats.UP.x, 0, HaldenFlats.UP.y) * 6.0
 		captain.place_world(Vector3(p.x, place.height_at(p.x, p.z) + 0.05, p.z))
 		captain.facing = HaldenFlats.UP
 	rig.snap()
@@ -491,3 +492,9 @@ func _hf_follow() -> void:
 		return
 	_hf_c = c
 	hf.frame(c, ext, hf.z1, hf.march)
+
+
+## where the cave rock's mouth is (Halden has one; other places built on this scene may not)
+func _cave_lip() -> Vector3:
+	var v = place.get("cave_lip")
+	return v if v is Vector3 else Vector3.ZERO

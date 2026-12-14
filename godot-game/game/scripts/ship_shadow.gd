@@ -180,7 +180,7 @@ func _process(_delta: float) -> void:
 	for k in ["tilt", "gear", "kneel", "ramp_shut"]:
 		if k in active:
 			sig.append(float(active.get(k)))
-	var redraw: bool = active != _sig_ship or sig.size() != _sig.size() or bool(active.get("moving"))
+	var redraw: bool = active != _sig_ship or sig.size() != _sig.size() or active.get("moving") == true
 	if not redraw:
 		for i in sig.size():
 			if absf(sig[i] - _sig[i]) > 0.002:

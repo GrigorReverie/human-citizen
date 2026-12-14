@@ -270,6 +270,12 @@ func _make_room(dt: float) -> void:
 	var cpos: Vector3 = cap.global_position
 	var moving: bool = cap.mode != "seat" and cap.moving_speed > 0.4
 	var fwd := Vector3(cap.facing.x, 0.0, cap.facing.y)
+	if main.flight.phase != "parked":
+		# the ship is getting ready or flying: crew go to their stations, nobody steps aside or walks back
+		for p in everyone:
+			p.remove_meta("room_back")
+			p.set_meta("room_go", false)
+		return
 	for p in everyone:
 		var cd: float = p.get_meta("room_cd", 0.0)
 		if cd > 0.0:

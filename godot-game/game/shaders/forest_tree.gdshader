@@ -47,5 +47,5 @@ void fragment() {
 			}
 		}
 	}
-	ALBEDO = kit_light(vc, normalize(wn), wp, 0.0, 0.0, false, FRONT_FACING, FRAGCOORD.xy, INV_VIEW_MATRIX);
+	ALBEDO = kit_light(vc, normalize(wn), wp, 0.0, 0.0, false, FRONT_FACING, FRAGCOORD.xy, INV_VIEW_MATRIX, 0.0);
 }
