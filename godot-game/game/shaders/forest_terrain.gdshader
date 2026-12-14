@@ -38,6 +38,8 @@ global uniform vec4 lod_px;
 varying vec3 wp;
 varying vec3 wn;
 varying vec4 mk;
+uniform sampler2D mask_tex : filter_linear, repeat_disable;
+uniform vec4 mask_rect = vec4(0.0, 0.0, 2.0, 0.0);   // x0, z0, node step, nodes (0 = use the vertex colours)
 
 void vertex() {
 	wp = VERTEX;
@@ -57,10 +59,14 @@ void fragment() {
 	float n3 = wx_noise(p * 0.8 + 5.0);
 	float n4 = wx_noise(p * 3.1);
 	vec3 nrm = normalize(wn);
-	float wet = mk.r;
-	float grav = mk.g;
-	float snow = mk.b;
-	float meadow = mk.a;
+	vec4 m4 = mk;
+	if (mask_rect.w > 0.5) {
+		m4 = texture(mask_tex, ((wp.xz - mask_rect.xy) / mask_rect.z + 0.5) / mask_rect.w);
+	}
+	float wet = m4.r;
+	float grav = m4.g;
+	float snow = m4.b;
+	float meadow = m4.a;
 	// ---- forest floor: needles, moss in drifts, darker under the crowns
 	vec3 col = mix(c_litter.rgb, c_moss.rgb, smoothstep(0.35, 0.7, n2 * 0.7 + n3 * 0.3));
 	col *= 0.9 + 0.12 * n1;
