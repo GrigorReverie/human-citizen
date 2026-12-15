@@ -366,6 +366,8 @@ func _notice_captain(p: Person, dt: float, cpos: Vector3) -> void:
 
 # ------------------------------------------------------------------ crew
 func _spot_of(p: Person, i: int) -> Dictionary:
+	if p.spots[i].has("m"):          # plain world spot (crew around the T-20)
+		return {"m": p.spots[i]["m"], "p": p.spots[i]["p"]}
 	var key: String = p.spots[i]["key"]
 	if key == "out_ramp":
 		var w: Vector3 = main.ship.global_transform * Vector3(Interior.FOOT_X - 3.2, 0, 5.6)
