@@ -36,11 +36,15 @@ global uniform vec4 lod_px;
 varying vec3 wp;
 varying vec3 wn;
 varying vec4 mk;
+varying vec3 bt;
+// generated planet chunks (world/planet): UV, UV2.x = the biome's ground colour r, g, b (display values), use_bt = 1
+uniform float use_bt = 0.0;
 
 void vertex() {
 	wp = VERTEX;
 	wn = NORMAL;
 	mk = COLOR;
+	bt = pow(vec3(UV.x, UV.y, UV2.x), vec3(2.2));
 }
 
 float line(float v, float w) {
@@ -68,6 +72,11 @@ void fragment() {
 	col = mix(col, c_gravel.rgb, clamp(grav * (0.5 + 0.9 * n3), 0.0, 1.0));
 	col = mix(col, c_bed.rgb, clamp(bed * 1.25 - 0.1 + (n3 - 0.5) * 0.4, 0.0, 1.0));
 	col = mix(col, c_gravel.rgb * 0.92, road * 0.75);
+	if (use_bt > 0.5) {
+		// the biome's own ground colour, keeping this shader's mask shading (gravel, crust, noise) as light and dark
+		vec3 lw = vec3(0.299, 0.587, 0.114);
+		col = bt * clamp(dot(col, lw) / dot(c_sand.rgb, lw), 0.35, 1.5);
+	}
 	vec2 wd = normalize(vec2(0.9, 0.44));
 	float open_sand = (1.0 - grav) * (1.0 - bed) * (1.0 - road);
 	float along = dot(p, wd) + 1.6 * wx_noise(p * 0.22);
