@@ -33,6 +33,8 @@ var loaded_fine := 0
 var loaded_coarse := 0
 var chunk_builds := 0
 var _queue := {}                  # Vector2i -> fine (bool), what still has to be built
+var _drop_q := {}                 # Vector2i -> true, far chunks waiting to be dropped, DROPS_PER_FRAME at a time (round C: no 500 ms hitch at 3 km)
+const DROPS_PER_FRAME := 2
 var _busy := false
 var _t0 := 0
 var _poll := 0.0
@@ -117,6 +119,13 @@ func _process(delta: float) -> void:
 		_plan(Vector2(focus.global_position.x, focus.global_position.z))
 	if not _busy and not _queue.is_empty():
 		_run()
+	var nd := 0
+	for cell in _drop_q.keys():
+		_drop(cell)
+		_drop_q.erase(cell)
+		nd += 1
+		if nd >= DROPS_PER_FRAME:
+			break
 	if _hf_dirty and not _busy:
 		_hf_dirty = false
 		_update_hf_ground(Vector2(focus.global_position.x, focus.global_position.z))
@@ -141,6 +150,7 @@ func _plan(p: Vector2) -> void:
 			elif d < coarse_r:
 				want[cell] = false
 	for cell in want:
+		_drop_q.erase(cell)
 		var fine: bool = want[cell]
 		var have: Dictionary = chunks.get(cell, {})
 		if have.is_empty() or (fine and not have["fine"]):
@@ -150,7 +160,7 @@ func _plan(p: Vector2) -> void:
 			_queue[cell] = false
 	for cell in chunks.keys():
 		if not want.has(cell) and cell_dist(cell, p) > coarse_r + CH * 0.7:
-			_drop(cell)
+			_drop_q[cell] = true
 	for cell in _queue.keys():
 		if not want.has(cell):
 			_queue.erase(cell)
