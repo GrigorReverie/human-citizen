@@ -231,10 +231,8 @@ class ActionRing extends Control:
 	var spot := Vector2.ZERO          # where the finger was (a small ring is drawn there)
 	var centre := Vector2.ZERO        # the ring's middle (moved in from the edges when needed)
 	var buttons: Array[Round] = []
-	var style := "ring"               # ring (round buttons) | list (labelled rows beside the finger)
-	var _list: Control
-	const R := 78.0
-	const B := 58.0
+	const R := 66.0                   # smaller round buttons, icons with a tiny caption (Grigor 2026-12-15)
+	const B := 44.0
 
 	func _init() -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -251,13 +249,7 @@ class ActionRing extends Control:
 		for b in buttons:
 			b.queue_free()
 		buttons.clear()
-		if _list != null:
-			_list.queue_free()
-			_list = null
 		spot = at
-		if style == "list":
-			_build_list(items, at, room)
-			return
 		var n := items.size()
 		# try the plain ring first, then turned a little and a little wider, until no button sits on a HUD piece
 		# (a person by the screen edge next to the squad faces): the fewest overlaps, then the least moved, wins
@@ -277,52 +269,18 @@ class ActionRing extends Control:
 			var it: Array = items[i]
 			var r := Round.new()
 			r.size = Vector2(B, B)
-			r.text = String(it[0]).replace(" ", "\n")
+			var gl := String(it[3]) if it.size() > 3 else Glyphs.for_label(String(it[0]))
+			if gl != "":
+				r.glyph = gl
+				r.caption = Glyphs.caption(String(it[0]))
+			else:
+				r.text = String(it[0]).replace(" ", "\n")
 			r.main_action = it[2]
 			r.position = centre + offs[i] - r.size * 0.5
 			var k := i
 			r.tapped.connect(func(): picked.emit(k))
 			add_child(r)
 			buttons.append(r)
-		queue_redraw()
-
-	## the list style: one labelled pill per option in a column beside the finger (right if it fits, else left),
-	## the main action amber; a long list scrolls. Easier to read than a crowd of round icons.
-	func _build_list(items: Array, at: Vector2, room: Rect2) -> void:
-		centre = at
-		var sc := ScrollContainer.new()
-		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		sc.mouse_filter = Control.MOUSE_FILTER_PASS
-		var pan := PanelContainer.new()
-		pan.add_theme_stylebox_override("panel", MgStyle.box(MgStyle.GLASS, MgStyle.a(MgStyle.CREAM, MgStyle.LINE_A), 1, 10))
-		var pad := MarginContainer.new()
-		for side in ["left", "right", "top", "bottom"]:
-			pad.add_theme_constant_override("margin_" + side, 6)
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 4)
-		for i in items.size():
-			var it: Array = items[i]
-			var ch := MgStyle.Chip.new(String(it[0]), bool(it[2]))
-			ch.custom_minimum_size = Vector2(150, 38)
-			var k := i
-			ch.tapped.connect(func(): picked.emit(k))
-			col.add_child(ch)
-		pad.add_child(col)
-		pan.add_child(pad)
-		sc.add_child(pan)
-		pan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		add_child(sc)
-		_list = sc
-		var w := 150.0 + 12.0 + 12.0
-		var h := minf(items.size() * 42.0 + 12.0, room.size.y - 16.0)
-		sc.size = Vector2(w, h)
-		sc.custom_minimum_size = Vector2(w, h)
-		var x := at.x + 22.0
-		if x + w > room.end.x - 8.0:
-			x = at.x - 22.0 - w
-		x = clampf(x, room.position.x + 8.0, maxf(room.position.x + 8.0, room.end.x - w - 8.0))
-		var y := clampf(at.y - h * 0.5, room.position.y + 8.0, maxf(room.position.y + 8.0, room.end.y - h - 8.0))
-		sc.position = Vector2(x, y)
 		queue_redraw()
 
 	func _offsets(n: int, rad: float, turn: float, flip: float) -> Array:
@@ -364,7 +322,7 @@ class ActionRing extends Control:
 	func _draw() -> void:
 		draw_arc(spot, 9.0, 0, TAU, 28, Color(CREAM.r, CREAM.g, CREAM.b, 0.8), 1.5, true)
 		draw_circle(spot, 2.0, Color(CREAM.r, CREAM.g, CREAM.b, 0.8))
-		if style != "list" and spot.distance_to(centre) > 12.0:
+		if spot.distance_to(centre) > 12.0:
 			draw_line(spot, spot + (centre - spot).normalized() * (spot.distance_to(centre) - R + B * 0.5), Color(CREAM.r, CREAM.g, CREAM.b, 0.35), 1.0, true)
 
 
@@ -377,6 +335,8 @@ class Round extends Control:
 	var main_action := false
 	var held := false
 	var meter := -1.0          # 0..1: an amber arc round the ring (stance button: how hidden the captain is)
+	var glyph := ""            # a line icon from ui/glyphs.gd instead of text (the hold menu)
+	var caption := ""          # tiny label drawn just under a glyph button
 	var _ids := {}
 
 	func _init() -> void:
@@ -430,6 +390,13 @@ class Round extends Control:
 		if meter >= 0.0:
 			draw_arc(c, r + 3.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(meter, 0.0, 1.0), 48, AMBER, 2.5, true)
 		var f := ThemeDB.fallback_font
+		if glyph != "":
+			Glyphs.draw_on(self, glyph, c, fg, 0.95)
+			if caption != "":
+				var cw := f.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+				draw_string(f, Vector2(c.x - cw * 0.5 + 0.7, size.y + 11.7), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0, 0, 0, 0.7))
+				draw_string(f, Vector2(c.x - cw * 0.5, size.y + 11.0), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(CREAM.r, CREAM.g, CREAM.b, 0.95))
+			return
 		var fs := 15 if size.x >= 64.0 else 12
 		var lines := text.split("\n")
 		var lh := fs * 1.15
@@ -2055,21 +2022,87 @@ func open_ring(pos: Vector2) -> void:
 
 
 ## a ring of given items at a screen point (a person's ring from their squad face)
-static var ring_style := "ring"      # ring | small (6 round buttons, the rest under MORE) | list
-
-
+## a crowded ring groups itself (Grigor 2026-12-15: "if it's a group, I can tap it, the rest of the circles disappear and
+## new circles appear, expanding that branch"): at most six circles show; FIRE rules, MOVE and ORDERS options each fold
+## into one group circle (with at least two options), and a leftover overflow folds into ORDERS. A branch shows its own
+## circles plus a BACK circle that returns to the first ring.
 func open_ring_with(items: Array, pos: Vector2) -> void:
 	if items.is_empty():
 		return
-	ring_menu.style = "list" if ring_style == "list" else "ring"
-	if ring_style == "small" and items.size() > 6:
-		# six at most so the round buttons never crowd; the rest sit behind MORE (and a BACK there)
-		var first: Array = items.slice(0, 5)
-		var rest: Array = items.slice(5)
-		var all := items
-		rest.append(["BACK", func(): open_ring_with(all, pos), false])
-		first.append(["MORE", func(): open_ring_with(rest, pos), false])
-		items = first
+	_ring_all = items
+	var shown := _grouped(items, pos)
+	_open_ring_raw(shown, pos)
+
+
+var _ring_all: Array = []          # every option of the open menu, groups unfolded (tests and keyboards)
+
+
+func ring_labels() -> Array:
+	return _ring_all.map(func(it): return it[0])
+
+
+## pick an option by its words, wherever it sits in the groups
+func ring_pick_label(label: String) -> bool:
+	for it in _ring_all:
+		if it[0] == label:
+			close_ring()
+			it[1].call()
+			return true
+	return false
+
+
+func _grouped(items: Array, pos: Vector2) -> Array:
+	if items.size() <= 6:
+		return items
+	var buckets := {}
+	for it in items:
+		var g := Glyphs.group_of(String(it[0]))
+		if g != "":
+			if not buckets.has(g):
+				buckets[g] = []
+			buckets[g].append(it)
+	# a group needs two or more; a single one stays where it is
+	for g in buckets.keys():
+		if buckets[g].size() < 2:
+			buckets.erase(g)
+	var top := []
+	var done := {}
+	for it in items:
+		var g := Glyphs.group_of(String(it[0]))
+		if g != "" and buckets.has(g):
+			if not done.has(g):
+				done[g] = true
+				top.append(_group_item(g, buckets[g], items, pos))
+		else:
+			top.append(it)
+	# still more than six: the tail of the loose ones folds into ORDERS
+	if top.size() > 6:
+		var keep := []
+		var tail := []
+		for it in top:
+			if keep.size() < 5 or it.size() > 3 and String(it[3]).begins_with("group_"):
+				keep.append(it)
+			else:
+				tail.append(it)
+		if tail.size() >= 2:
+			if buckets.has("ORDERS"):
+				for it in buckets["ORDERS"]:
+					tail.append(it)
+				keep = keep.filter(func(x): return not (x.size() > 3 and x[3] == "group_orders"))
+			keep.append(_group_item("ORDERS", tail, items, pos))
+			top = keep
+	return top
+
+
+func _group_item(g: String, kids: Array, all: Array, pos: Vector2) -> Array:
+	var branch: Array = kids.duplicate()
+	branch.append(["BACK", func(): _open_ring_raw(_grouped(all, pos), pos), false])
+	return [g, func(): _open_ring_raw(branch, pos), false, String(Glyphs.GROUPS[g])]
+
+
+func _open_ring_raw(items: Array, pos: Vector2) -> void:
+	if items.is_empty():
+		return
 	_press.clear()                      # the finger that opened it is not a tap
 	_ring_items = items
 	ring_menu.visible = true

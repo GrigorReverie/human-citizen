@@ -127,8 +127,6 @@ func _ready() -> void:
 	set_grade(int(_opts.get("grade", "2")))
 	set_fx_style(int(_opts.get("paint", "2")))
 	set_water_look(int(_opts.get("water", "0")))
-	if _opts.get("ring", "") in ["ring", "small", "list"]:       # link option: the tap-and-hold menu style
-		HUD.ring_style = _opts["ring"]
 	if _opts.has("pond"):
 		go_to_pond()
 	if _opts.get("ship", "") == "t20":       # link option: start at the T-20's crew door

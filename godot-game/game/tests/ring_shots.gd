@@ -25,7 +25,6 @@ func _initialize():
 func _process(_d) -> bool:
 	f += 1
 	if f == 30:
-		HUD.ring_style = style
 		for id in ["rook", "kaia"]:
 			main.people.join_squad(main.people.by_id[id])
 		main.set_status("combat")
@@ -37,6 +36,8 @@ func _process(_d) -> bool:
 		var items: Array = main.hud.person_items(p) if what == "person" else main.hud.ring_items(Vector2(196, 300))
 		print("items: ", items.size())
 		main.hud.open_ring_with(items, main.hud.screen_of(p.world_pos() + Vector3(0, 0.9, 0)) if what == "person" else Vector2(196, 300))
+	if f == 52 and style == "branch":
+		main.hud._ring_pick(2)         # tap the first group circle: its branch fans out
 	if f == 60:
 		root.get_viewport().get_texture().get_image().save_png(out)
 		quit()

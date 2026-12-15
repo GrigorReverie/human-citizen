@@ -174,13 +174,6 @@ func _tab_play() -> void:
 		_build_tabs()
 		_rebuild())
 	_body.add_child(sf)
-	var rs := _button("HOLD MENU: " + {"ring": "ROUND ICONS", "small": "SIX + MORE", "list": "LIST"}[HUD.ring_style], false)
-	rs.custom_minimum_size = Vector2(0, 44)
-	rs.pressed.connect(func():
-		HUD.ring_style = {"ring": "small", "small": "list", "list": "ring"}[HUD.ring_style]
-		toast("Hold menu: " + {"ring": "round icons, all at once.", "small": "six round icons, the rest under MORE.", "list": "a list of labelled rows."}[HUD.ring_style])
-		_rebuild())
-	_body.add_child(rs)
 	var sp := _button("GAME SPEED AND DETAIL", false)
 	sp.custom_minimum_size = Vector2(0, 44)
 	sp.pressed.connect(func():
