@@ -80,6 +80,8 @@ func place(m: String, p: Vector2) -> void:
 func world_pos() -> Vector3:
 	if mode == "ship":
 		return main.interior.to_world(lp)
+	if mode == "t20":                       # riding in the T-20's hold (lp = the T-20's x, y)
+		return main.t20.spot_world(lp)
 	return Vector3(lp.x, main.ground_height(lp.x, lp.y), lp.y)
 
 

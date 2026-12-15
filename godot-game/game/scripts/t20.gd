@@ -9,6 +9,7 @@ class_name T20Ship
 ## glb groups: pod_L / pod_R (turn about local Z: 0 nozzle aft, 90 deg nozzle down), gear (legs, hidden when up).
 
 const GLB := preload("res://ships/t20/t20.glb")
+const GLB_CUT := preload("res://ships/t20/t20_cut.glb")      # roof off, near side knee-cut, interior: shown while he is inside
 const HOVER_TOP := 14.0
 const FLIGHT_TOP := 60.0
 const ACC := 7.0                 # m/s2
@@ -17,7 +18,13 @@ const CLIMB := 6.0               # m/s on the rocker
 const LIFT_TO := 8.0             # take-off climbs to this height
 const GEAR_ALT := 5.0            # the legs fold away above this
 const DOOR_LOCAL := Vector3(4.85, 0.0, 3.0)   # just outside the crew door (camera side)
-const HALF := Vector3(7.6, 2.4, 2.3)          # hull box half sizes (collision, walk grid)
+const HALF := Vector3(7.6, 2.4, 2.3)          # hull box half sizes (nav block around her, walk grid)
+const FLOOR_H := 1.45                         # cabin floor above the pad
+const RAMP_X := -4.05                         # cargo door centre (Blender x); the ramp leaf hinges at the sill, y = -2.08
+const RAMP_OUT := 2.59                        # how far the laid-down ramp reaches out from the sill
+const RAMP_OPEN := deg_to_rad(119.34)
+const DOOR_OPEN := deg_to_rad(95.0)
+const SLOTS := [Vector2(-4.2, -0.7), Vector2(-5.5, 0.6), Vector2(-3.2, 0.8), Vector2(-5.7, -0.9), Vector2(-4.7, 1.0), Vector2(-6.2, 0.0)]
 
 var main: Node3D
 var model: Node3D
@@ -42,6 +49,17 @@ var r_held := false
 var up := false
 var down := false
 var core: FlightCore
+var ramp_node: Node3D
+var door_node: Node3D
+var ladder_node: Node3D
+var shell_node: Node3D
+var int_node: Node3D
+var cut_model: Node3D
+var ramp := 0.0                  # 0 shut .. 1 laid down
+var door := 0.0                  # crew door 0 shut .. 1 open
+var inside := false              # the captain is in the cabin: the cutaway shows
+var passengers: Array = []       # crew loaded into the hold (Person)
+var _lights: Array[SpotLight3D] = []
 const PIVOT := Vector3(0.0, 1.6, 0.0)
 var _body: StaticBody3D
 var _lifted := false
@@ -71,16 +89,57 @@ func _ready() -> void:
 			p.add_child(g)
 			_glow.append(g)
 	gear_node = model.find_child("gear", true, false) as Node3D
-	# solid hull: people walk round it, the camera-side door is the way in
+	ramp_node = model.find_child("ramp", true, false) as Node3D
+	door_node = model.find_child("cdoor", true, false) as Node3D
+	ladder_node = model.find_child("ladder", true, false) as Node3D
+	shell_node = model.find_child("shell", true, false) as Node3D
+	int_node = model.find_child("int", true, false) as Node3D
+	cut_model = GLB_CUT.instantiate()
+	add_child(cut_model)
+	_dress(cut_model)
+	cut_model.visible = false
+	# landing lights under the nose
+	for sg in [-1.0, 1.0]:
+		var sl := SpotLight3D.new()
+		sl.position = Vector3(6.2, 1.0, sg * 0.6)
+		sl.rotation = Vector3(-PI / 2.0, 0, 0)
+		sl.spot_range = 30.0
+		sl.spot_angle = 38.0
+		sl.light_energy = 3.0
+		sl.light_color = Color(1.0, 0.92, 0.78)
+		sl.visible = false
+		add_child(sl)
+		_lights.append(sl)
+	_build_body()
+	_apply(0.0)
+
+
+## solid hull while she is parked (Blender x forward, y left; here z = -y): the lower hull is the cabin floor,
+## walls round the cabin with the cargo door gap, the ramp leaf is a wall when shut and a slope when down
+func _build_body() -> void:
 	_body = StaticBody3D.new()
+	add_child(_body)
+	_box(_body, Vector3(0, FLOOR_H * 0.5, 0), Vector3(14.9, FLOOR_H, 4.0))
+	var wh := 3.4
+	var wy := FLOOR_H + wh * 0.5
+	_box(_body, Vector3(-0.8, wy, -1.9), Vector3(12.5, wh, 0.3))                        # far wall (Blender +y)
+	_box(_body, Vector3(-6.45, wy, 1.9), Vector3(1.3, wh, 0.3))                         # camera side, aft of the cargo door
+	_box(_body, Vector3(1.575, wy, 1.9), Vector3(7.85, wh, 0.3))                        # camera side, ahead of it
+	_box(_body, Vector3(-7.05, wy, 0), Vector3(0.3, wh, 4.0))                           # stern
+	_box(_body, Vector3(5.65, wy, 0), Vector3(0.3, wh, 4.0))                            # cockpit bulkhead
+	if ramp_node:
+		var rb := StaticBody3D.new()
+		ramp_node.add_child(rb)
+		_box(rb, Vector3(0, 1.48, 0.06), Vector3(3.4, 2.96, 0.12))
+
+
+func _box(par: Node, c: Vector3, size: Vector3) -> void:
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = HALF * 2.0
+	bs.size = size
 	cs.shape = bs
-	cs.position = Vector3(0, HALF.y, 0)
-	_body.add_child(cs)
-	add_child(_body)
-	_apply(0.0)
+	cs.position = c
+	par.add_child(cs)
 
 
 func _dress(n: Node) -> void:
@@ -96,7 +155,8 @@ func _dress(n: Node) -> void:
 			if src.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or src.albedo_color.a < 0.99:
 				glass = true
 				continue
-			mi.set_surface_override_material(s, main.toon(src.albedo_color, 0.0, 0.03))
+			var em := 1.2 if src.emission_enabled and (src.emission.r + src.emission.g + src.emission.b) > 0.6 else 0.0
+			mi.set_surface_override_material(s, main.toon(src.albedo_color if em == 0.0 else src.emission, em, 0.03))
 		# height buffer copy: the T-20 casts the same live shadows as everything else
 		if main.hf and not glass:
 			var hc := MeshInstance3D.new()
@@ -125,7 +185,78 @@ func door_world() -> Vector3:
 
 ## the captain is close enough to climb in (parked only)
 func can_board(p: Vector3) -> bool:
-	return phase == "parked" and not flying and Vector2(p.x, p.z).distance_to(Vector2(door_world().x, door_world().z)) < 3.2
+	if phase != "parked" or flying:
+		return false
+	if Vector2(p.x, p.z).distance_to(Vector2(door_world().x, door_world().z)) < 3.2:
+		return true
+	var l := to_local(p)
+	return inside and l.x > 1.5                  # in the cabin, up the forward end: sit in the seat
+
+
+## ground position (world x, z) at the foot of the laid-down ramp
+func ramp_foot() -> Vector2:
+	var w := global_transform * Vector3(RAMP_X, 0, RAMP_OUT + 2.08)
+	return Vector2(w.x, w.z)
+
+
+## world point of a spot in the hold or on the ramp (Blender x, y): the cabin floor, or the ramp slope outside
+func spot_world(lp: Vector2) -> Vector3:
+	var hgt := FLOOR_H
+	if lp.y < -2.08:
+		hgt = FLOOR_H * clampf(1.0 - (-2.08 - lp.y) / RAMP_OUT, 0.0, 1.0)
+	return global_transform * Vector3(lp.x, hgt, -lp.y)
+
+
+func near_ship(p: Vector3, r: float) -> bool:
+	return to_local(p).length() < r
+
+
+## crew walk to the ramp foot, up the ramp and take a spot in the hold
+func board_crew(list: Array) -> int:
+	var n := 0
+	for p in list:
+		if passengers.has(p) or p.mode != "world":
+			continue
+		var r: Array = main.nav.route("world", p.lp, "world", ramp_foot())
+		if r.is_empty():
+			r = [{"m": "world", "p": ramp_foot()}]
+		var idx := passengers.size()
+		r.append({"m": "t20", "p": Vector2(RAMP_X, -2.08 - RAMP_OUT)})
+		r.append({"m": "t20", "p": Vector2(RAMP_X, -1.2)})
+		r.append({"m": "t20", "p": SLOTS[idx % SLOTS.size()]})
+		p.path = r
+		p.run = false
+		p.order = "hold"
+		p.act = "getting into the hold"
+		passengers.append(p)
+		n += 1
+	return n
+
+
+func aboard_count() -> int:
+	var n := 0
+	for p in passengers:
+		if p.mode == "t20" and p.arrived():
+			n += 1
+	return n
+
+
+func boarding_count() -> int:
+	return passengers.size() - aboard_count()
+
+
+## everybody out of the hold, down the ramp, on to follow the captain
+func unload_crew() -> int:
+	var n := passengers.size()
+	var f := ramp_foot()
+	for i in passengers.size():
+		var p: Person = passengers[i]
+		var out := f + Vector2(1.2 + 0.9 * (i % 3), -0.8 + 0.9 * (i / 3))
+		p.path = [{"m": "t20", "p": Vector2(RAMP_X, -1.2)}, {"m": "t20", "p": Vector2(RAMP_X, -2.08 - RAMP_OUT)}, {"m": "world", "p": out}]
+		p.order = "follow" if main.people.squad.has(p) else "hold"
+		p.act = "getting out of the hold"
+	passengers.clear()
+	return n
 
 
 func board() -> void:
@@ -182,7 +313,7 @@ func _process(delta: float) -> void:
 	if phase == "parked":
 		vel = Vector2.ZERO
 		power = move_toward(power, 0.0, dt * 0.8)
-		tilt = move_toward(tilt, 1.0, dt * 0.5)
+		tilt = move_toward(tilt, 0.0, dt * 0.5)         # parked: engines level aft like the drawing
 	else:
 		power = move_toward(power, 1.0, dt * 1.5)
 		var l := Vector2(stick.x, -stick.y)
@@ -234,12 +365,47 @@ func _process(delta: float) -> void:
 			core.pitch = 0.0
 			core.roll = 0.0
 	gear = move_toward(gear, 1.0 if alt < GEAR_ALT else 0.0, dt * 0.5)
+	_parts(dt)
 	_apply(g)
 	# ground wash under the pods
 	if main.fx and alt < 14.0 and power > 0.1:
 		for p in pods:
 			var pw: Vector3 = p.global_position
 			main.fx.wash(Vector3(pw.x, g, pw.z), 6.0 + alt * 0.4, power * (1.0 - alt / 14.0) * tilt, dt)
+
+
+## ramp, crew door, cabin cutaway and collision follow what is going on around her
+func _parts(dt: float) -> void:
+	var cap: Node3D = main.captain
+	var parked := phase == "parked" and not flying
+	var near_door := false
+	var near_ramp := false
+	inside = false
+	if parked and cap.visible and cap.mode == "world":
+		var l := to_local(cap.global_position)
+		near_door = Vector2(l.x - 4.85, l.z - 3.0).length() < 3.4
+		near_ramp = Vector2(l.x - RAMP_X, l.z - 4.4).length() < 4.5 and l.y < 2.0
+		inside = l.x > -7.2 and l.x < 5.3 and absf(l.z) < 1.95 and l.y > 1.2
+		near_ramp = near_ramp or inside
+	if parked and boarding_count() + aboard_count() > 0:
+		for p in passengers:
+			var pl: Vector2 = Vector2(p.lp.x, p.lp.y) if p.mode == "t20" else Vector2(1000, 1000)
+			if p.mode == "t20" and pl.y < 0.0 or p.mode == "world" and Vector2(p.lp - ramp_foot()).length() < 5.0:
+				near_ramp = true
+	if not parked:
+		near_door = false
+		near_ramp = false
+	ramp = move_toward(ramp, 1.0 if near_ramp else 0.0, dt * 0.5)
+	door = move_toward(door, 1.0 if near_door else 0.0, dt * 1.2)
+	if shell_node:
+		shell_node.visible = not inside
+	if int_node:
+		int_node.visible = not inside
+	cut_model.visible = inside
+	_body.collision_layer = 1 if phase == "parked" else 0
+	var lamps := phase != "parked" and alt < 40.0
+	for sl in _lights:
+		sl.visible = lamps
 
 
 func _apply(g: float) -> void:
@@ -253,6 +419,12 @@ func _apply(g: float) -> void:
 		p.rotation = Vector3(0, 0, deg_to_rad(90.0) * tilt)
 	if gear_node:
 		gear_node.visible = gear > 0.5
+	if ladder_node:
+		ladder_node.visible = phase == "parked"
+	if ramp_node:
+		ramp_node.rotation = Vector3(RAMP_OPEN * ramp, 0, 0)
+	if door_node:
+		door_node.rotation = Vector3(0, -DOOR_OPEN * door, 0)
 	for gl in _glow:
 		gl.visible = power > 0.05
 		gl.scale = Vector3.ONE * (0.5 + 0.6 * power)

@@ -918,6 +918,11 @@ func _actions_now() -> Array:
 		return out
 	if t2 and cap.mode == "world" and t2.can_board(cap.global_position):
 		out.append(["FLY T-20", "t20_board", true])
+	if t2 and cap.mode == "world" and t2.phase == "parked" and not t2.flying and t2.near_ship(cap.global_position, 16.0):
+		if t2.aboard_count() > 0 or t2.boarding_count() > 0:
+			out.append(["UNLOAD CREW", "t20_crew_out", false])
+		if not main.people.squad.is_empty() and t2.passengers.size() < main.people.squad.size():
+			out.append(["BOARD CREW", "t20_crew_in", false])
 	if ship_open:
 		return out
 	if cap.mode == "cave" and cap.cave:
@@ -1064,6 +1069,12 @@ func press(id: String) -> void:
 			if c:
 				c.directional = not c.directional
 				ui.toast("Directional: push the stick where you want her to go on screen." if c.directional else "Relative: stick up flies her ahead, sideways turns her; the height stick slides her.")
+		"t20_crew_in":
+			var nb: int = main.t20.board_crew(main.people.squad)
+			ui.toast("%d in the hold. They walk up the ramp." % nb if nb > 0 else "Nobody to load: ask your crew to come with you first.")
+		"t20_crew_out":
+			main.t20.unload_crew()
+			ui.toast("Crew out of the hold, following you.")
 		"t20_up":
 			main.t20.take_off()
 		"t20_land":
