@@ -7,6 +7,7 @@ var frames := 4000
 var out := "/tmp/pshot.png"
 var zoom := 0.0
 var idle_at := -1
+var cpos := Vector2(-34, 58)
 func _initialize():
 	var biome := "home"
 	var ax := INF
@@ -19,6 +20,8 @@ func _initialize():
 		if kv.size() == 2 and kv[0] == "biome": biome = kv[1]
 		if kv.size() == 2 and kv[0] == "ax": ax = float(kv[1])
 		if kv.size() == 2 and kv[0] == "az": az = float(kv[1])
+		if kv.size() == 2 and kv[0] == "cx": cpos.x = float(kv[1])
+		if kv.size() == 2 and kv[0] == "cz": cpos.y = float(kv[1])
 	var map := PlanetMap.new(7)
 	var anchor := Vector2.ZERO
 	if ax != INF:
@@ -38,11 +41,13 @@ func _initialize():
 func _process(d):
 	f += 1
 	if f == 8:
-		main.captain.global_position = Vector3(-34, 0.05, 58)
+		main.captain.global_position = Vector3(cpos.x, main.place.height_at(cpos.x, cpos.y) + 0.05, cpos.y)
 		if zoom > 0.0:
 			main.rig._goal = zoom
 		main.rig.snap()
-	if f > 8 and idle_at < 0 and main.place.idle():
+	if f > 8 and (idle_at < 0 or f < idle_at + 10) and (cpos != Vector2(-34, 58)):
+		main.captain.global_position = Vector3(cpos.x, main.place.height_at(cpos.x, cpos.y) + 0.3, cpos.y)
+	if f > 90 and idle_at < 0 and main.place.idle():
 		idle_at = f
 	if idle_at > 0 and f == idle_at + 40 and f < frames:
 		frames = f

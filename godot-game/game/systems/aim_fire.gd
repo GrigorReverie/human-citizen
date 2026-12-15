@@ -16,6 +16,7 @@ var main: Node3D
 var pack: Pack
 var aim := Vector2.ZERO            # world x z direction, zero = not aiming
 var aim_t := 0.0
+var enabled := true                # off while the fight system has its own captain weapon (combat.gd aim_at), see setup
 var rounds := 0                    # loaded
 var _cool := 0.0
 var last_said := ""
@@ -24,10 +25,13 @@ var last_said := ""
 func setup(m: Node3D, p: Pack) -> void:
 	main = m
 	pack = p
+	var cb = m.get("combat")
+	if cb != null and cb.has_method("aim_at"):
+		enabled = false                # the fight system's own AIM button is live: this one stays dormant (logic kept, no buttons)
 
 
 func has_gun() -> bool:
-	return pack.count("sidearm") > 0
+	return enabled and pack.count("sidearm") > 0
 
 
 func aim_at(world_xz: Vector2) -> bool:

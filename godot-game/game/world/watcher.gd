@@ -14,6 +14,7 @@ var hostile := false            # placed from the test menu: shoots when it has 
 var hp := 3                      # hostiles: three hits
 var fire_cd := 0.0
 var _alert_t := 0.0             # how long they have been in alert
+var _point_w := 0.0             # how far the pointing arm is raised (0..1)
 var _cool := 0.0                # after giving up the chase they ignore a faint notice for a while
 var beat: Array = []            # Vector3 points
 var notice := 0.0
@@ -109,8 +110,15 @@ func _process(delta: float) -> void:
 					_face(d, delta)
 					moving = true
 	_body_step(delta, wish, moving)
-	if state == "alert":
-		arms[1].rotation.x = lerpf(arms[1].rotation.x, -1.9, minf(1.0, delta * 8.0))       # points at the spot
+	_point_w = move_toward(_point_w, 1.0 if state == "alert" else 0.0, delta * 5.0)
+	if _point_w > 0.0:
+		# the arm points FORWARD (the body faces -Z, and a positive turn about the shoulder swings the arm forward and up;
+		# the old -1.9 pointed it backwards). A hostile holds its weapon out with both arms.
+		# (blended over the walk animation, which sets the arms every frame)
+		var up := 1.45
+		arms[1].rotation.x = lerpf(arms[1].rotation.x, up, _point_w)
+		if hostile:
+			arms[0].rotation.x = lerpf(arms[0].rotation.x, up, _point_w)
 
 
 ## the shared rules move and pose them: wading slows them, deep water floats them, a current carries them, the

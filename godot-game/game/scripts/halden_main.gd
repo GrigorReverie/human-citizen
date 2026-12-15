@@ -255,6 +255,11 @@ func _add_t20() -> void:
 
 
 ## the Brask is parked for now (Grigor 12-15): out of the previews, the crew stand around the T-20 so they can be tasked or told to board
+var _brask_home := Vector3.ZERO
+var _crew_home := []
+var brask_parked := false
+
+
 func _add_systems() -> void:
 	systems = GameSystems.new()
 	add_child(systems)
@@ -262,6 +267,11 @@ func _add_systems() -> void:
 
 
 func _park_brask() -> void:
+	brask_parked = true
+	_brask_home = ship.global_position
+	_crew_home.clear()
+	for c in people.crew:
+		_crew_home.append({"station": c.station, "spots": c.spots.duplicate(true)})
 	ship.visible = false
 	ship.global_position = Vector3(-600.0, -300.0, -600.0)
 	var base := T20_SPOT
@@ -350,10 +360,27 @@ func go_to_t20() -> void:
 	rig.snap()
 
 
+## the Brask comes back for whoever wants to play her: ship home, crew at their posts again (T-20 stays the default)
+func show_brask() -> void:
+	if not brask_parked:
+		return
+	brask_parked = false
+	ship.global_position = _brask_home
+	ship.visible = true
+	for i in people.crew.size():
+		var c: Person = people.crew[i]
+		c.station = _crew_home[i]["station"]
+		c.spots = _crew_home[i]["spots"]
+		c.place("ship", Interior.spot(People.CREW[i]["post"]))
+		c.at_spot = 0
+		c.act = People.CREW[i]["acts"][0]
+
+
 ## MENU > PLAY: back to the Brask's ramp foot
 func go_to_brask() -> void:
 	if t20.flying:
 		return
+	show_brask()
 	var w: Vector3 = ship.global_transform * Vector3(Interior.FOOT_X - 3.0, 0, 0)
 	captain.place_world(Vector3(w.x, place.height_at(w.x, w.z) + 0.05, w.z))
 	rig.snap()
@@ -387,7 +414,7 @@ func cave_checks() -> Dictionary:
 
 func _all_checks() -> Dictionary:
 	# all updates together (merge thread 2026-12-15): interface round 3 checks, then the cave checks
-	return {"key": "all-updates-3", "title": "All updates together", "items": [
+	return {"key": "all-updates-6", "title": "All updates together", "items": [
 		["The character icon opens the mobiGlas as a half sheet; you still see the captain above it", "pad"],
 		["Swipe up from the bottom also opens it; tap above it or drag the tabs down to close", ""],
 		["5 tabs only (You, Comms, Map, Jobs, Ship), one screen each, no menus inside", ""],
@@ -402,14 +429,22 @@ func _all_checks() -> Dictionary:
 		["LIVE: a new order takes over at once, even mid-move", "far"],
 		["PLAN pauses the game; chain waypoints for several people, then LIVE plays them", "far"],
 		["A contact or getting hurt shows a red banner but does not pause", "far"],
-		["Status button (bottom right) pops out Relaxed, Sneak, Combat, Kneel, Crawl; the squad copies the mode", "far"],
+		["Status button (bottom right) pops out Relaxed, Sneak, Combat and two small arrows (stand taller / lower); the squad copies the mode", "far"],
 		["Sneak or Combat: you kneel, and thin view outlines show for you, the squad and watchers, fading with distance", "pad"],
 		["Kneel-walk and crawl are about 60% faster than before", "pad"],
-		["Hold a squad member: the whole squad is selected; hold a spot and drag: line up facing the drag, wider the longer the drag", "far"],
+		["Crew demo controls: tap a squad face (or ALL / A / B) to select, tap a spot to send them, the selection clears", "far"],
+		["Select crew, hold a spot and drag: the spot, facing and line are drawn and the ORDER panel comes up; nothing moves until GO", "far"],
+		["ORDER panel: Hold / Guard / Look / Scan / Hunt (More: Watch, Cover, Ship), plus Stance, Formation, Fire rule, Careful; they do it on arrival", "far"],
+		["Tap anywhere else cancels a staged order; tap a selected face twice, or a team chip twice, for the order menu", "far"],
+		["With crew selected: tap another person for orders between you two, tap a hostile to pin it", "far"],
 		["Hold the ground: PLACE HOSTILE / CLEAR HOSTILES; a hostile that notices shoots, your squad shoots back by its fire rule", "far"],
 		["In Combat, hold a squad face: HOLD FIRE, RETURN FIRE, FIRE AT WILL, TAKE COVER, OVERWATCH", "far"],
 		["Tactics TEST button: place or clear hostiles, hostile fire on or off", "far"],
 		["The Surveyor gives up following after about half a minute", "pad"],
+		["Walk up to the T-20: small icons float over her ramp and crew door; tap one for its menu (ramp, door, fly, crew)", "pad"],
+		["Walk away and the icons fade out; aboard the Brask a chair icon floats over the pilot's chair (SIT / TO CHAIR / LEAVE)", "pad"],
+		["Surveyor and hostiles point their arm toward you when they spot you (not backwards)", "pad"],
+		["Combat status + a hostile in range: AIM (or tap the hostile) turns you onto it; you fire by yourself while it is inside the thin red 20 degree cone, no fire button", "far"],
 		["Everything reads well and nothing covers the captain", ""],
 	]}
 

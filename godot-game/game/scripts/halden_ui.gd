@@ -141,10 +141,9 @@ func _tab_play() -> void:
 			toast("The cave rock: walk into the mouth."))
 		_body.add_child(gc)
 		# which generated cave lies behind the mouth (six baked seeds)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		var row2 := HBoxContainer.new()
-		row2.add_theme_constant_override("separation", 6)
+		var row := HFlowContainer.new()      # wraps, so a narrow phone never pushes the panel past its edge
+		row.add_theme_constant_override("h_separation", 6)
+		row.add_theme_constant_override("v_separation", 6)
 		var k := 0
 		for sd in cv.seeds:
 			var b := _button(String(sd["name"]).to_upper(), sd["id"] == cv.seed_id)
@@ -156,10 +155,9 @@ func _tab_play() -> void:
 				main.set_cave_seed(sid)
 				_rebuild()
 				toast("%s: %s cave, %d rooms, %.1f m down." % [sd["name"], sd["size"], sd["rooms"], sd["depth"]]))
-			(row if k < 3 else row2).add_child(b)
+			row.add_child(b)
 			k += 1
 		_body.add_child(row)
-		_body.add_child(row2)
 	_body.add_child(_label("SETTINGS", 12, AMBER))
 	var tap_on: bool = main.touch.scheme == "tap"
 	var mv := _button("ON FOOT: TAP TO MOVE" if tap_on else "ON FOOT: OLD STICK", false, tap_on)

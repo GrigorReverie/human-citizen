@@ -25,6 +25,10 @@ func add(b: WaterBody) -> WaterBody:
 	return b
 
 
+func remove(b: WaterBody) -> void:
+	bodies.erase(b)
+
+
 func add_mover(n: Node3D) -> void:
 	if not _movers.has(n):
 		_movers.append(n)

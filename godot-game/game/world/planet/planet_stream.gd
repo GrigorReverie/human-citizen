@@ -37,6 +37,11 @@ var _coarse_mat: ShaderMaterial
 var _cur: Node3D                  # the chunk node being scatter-built (solids go there)
 var _root: Node3D
 var _hf_dirty := false
+var _sheet_mat: StandardMaterial3D
+var cave_lips: Array = []                 # {lip: Vector3 (local), id: String, name} of the cave rocks that are built now
+var _roofs: Array = []                    # {mi, rect}: roofs that fade while the captain is under them
+var _flats: Dictionary = {}               # town number -> Vector3(x, z, y): level ground under a town (pad + buildings)
+var _clear: Array = []                    # Vector3(x, z, r): town ground, kept free of plants
 
 
 func _init() -> void:
@@ -98,6 +103,10 @@ func build_props() -> void:
 func _process(delta: float) -> void:
 	if focus == null or not is_instance_valid(focus):
 		return
+	_roofs = _roofs.filter(func(r): return is_instance_valid(r["mi"]))
+	var fp := Vector2(focus.global_position.x, focus.global_position.z)
+	for r in _roofs:
+		r["mi"].visible = not (r["rect"] as Rect2).has_point(fp)
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = 0.25
@@ -147,6 +156,9 @@ func _drop(cell: Vector2i) -> void:
 		loaded_fine -= 1
 		if c["foliage"]:
 			sfoliage.detach(c["foliage"])
+		if c.get("lake") != null:
+			waters.remove(c["lake"])
+		cave_lips = cave_lips.filter(func(e): return e["node"] != c["node"])
 		_pool.append(c["mat"])
 	else:
 		loaded_coarse -= 1
@@ -177,7 +189,37 @@ func _run() -> void:
 
 # ------------------------------------------------------------------ chunk ground
 ## builds the grid of n x n vertices (+1 margin each side) for a chunk: heights, normals, paint, biome colour
+const FLAT := Rect2(-30.0, -16.0, 60.0, 48.0)        # town ground, metres from the town centre
+const FLAT_BLEND := 10.0
+
+
+## level the ground under every town near a chunk BEFORE its mesh is made, so pads and floors sit on the ground
+func _ensure_flats(cell: Vector2i) -> void:
+	var rect := Rect2(cell.x * CH - CH * 0.5 - 60.0, cell.y * CH - CH * 0.5 - 60.0, CH + 120.0, CH + 120.0)
+	var tn := 0
+	for p in map.places():
+		if p["kind"] != "town":
+			continue
+		tn += 1
+		var q: Vector2 = p["pos"] - anchor
+		if _flats.has(tn) or not rect.has_point(q):
+			continue
+		_flats[tn] = Vector3(q.x, q.y, super._base_height(q.x, q.y))
+
+
+func _base_height(x: float, z: float) -> float:
+	var h := super._base_height(x, z)
+	for f in _flats.values():
+		var dx := maxf(maxf(FLAT.position.x - (x - f.x), (x - f.x) - FLAT.end.x), 0.0)
+		var dz := maxf(maxf(FLAT.position.y - (z - f.y), (z - f.y) - FLAT.end.y), 0.0)
+		var d := sqrt(dx * dx + dz * dz)
+		if d < FLAT_BLEND:
+			h = lerpf(f.z, h, smoothstep(0.0, FLAT_BLEND, d))
+	return h
+
+
 func _grid(cell: Vector2i, n: int, step: float) -> Dictionary:
+	_ensure_flats(cell)
 	var ox := cell.x * CH - CH * 0.5
 	var oz := cell.y * CH - CH * 0.5
 	var w := n + 2
@@ -305,6 +347,7 @@ func _build_coarse(cell: Vector2i) -> void:
 	mi.material_override = _coarse_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
+	_add_coarse_water(node, cell, g)
 	_root.add_child(node)
 	chunks[cell] = {"node": node, "fine": false, "mat": null, "foliage": null, "hm": PackedFloat32Array()}
 	loaded_coarse += 1
@@ -348,6 +391,7 @@ func _build_fine(cell: Vector2i) -> void:
 			tree_mat.shader = TREE
 		for nm in ForestKit.names:
 			f.mesh_mats[nm] = tree_mat
+	_features(cell, rect)
 	await _scatter_chunk(cell, rect)
 	foliage = sfoliage
 	f.commit(main.hf)
@@ -368,11 +412,131 @@ func _build_fine(cell: Vector2i) -> void:
 	top = tmax
 	if main and main.get("hf") != null and main.hf:
 		main.hf.min_top = maxf(main.hf.min_top, top + 20.0)
-	chunks[cell] = {"node": node, "fine": true, "mat": mat, "foliage": f, "hm": hm}
+	var lake := _add_lake(node, cell, hm)
+	chunks[cell] = {"node": node, "fine": true, "mat": mat, "foliage": f, "hm": hm, "lake": lake}
 	sfoliage.attach(f, rect)
 	loaded_fine += 1
 	chunk_builds += 1
 	_hf_dirty = true
+
+
+## the shared painted water over a fine chunk that has any ground under the map's water line
+func _add_lake(node: Node3D, cell: Vector2i, hm: PackedFloat32Array) -> MapLake:
+	if not (water_y > -1.0e8):
+		return null
+	var lo := 1.0e9
+	for h in hm:
+		lo = minf(lo, h)
+	if lo >= water_y - 0.02:
+		return null
+	var lake := MapLake.new()
+	lake.name = "Lake"
+	lake.build_from(hm, FN, FSTEP, Vector2(cell.x * CH - CH * 0.5, cell.y * CH - CH * 0.5), water_y, CH)
+	node.add_child(lake)
+	lake.build_water()
+	waters.add(lake)
+	if waters.fx:
+		lake.hook_fx(waters.fx)
+	return lake
+
+
+func _add_coarse_water(node: Node3D, cell: Vector2i, g: Dictionary) -> void:
+	if not (water_y > -1.0e8):
+		return
+	var hr: PackedFloat32Array = g["hr"]
+	var w: int = g["w"]
+	var hm := PackedFloat32Array()
+	hm.resize(CN * CN)
+	for j in CN:
+		for i in CN:
+			hm[j * CN + i] = hr[(j + 1) * w + i + 1]
+	var m := MapLake.coarse_mesh(hm, CN, CSTEP, Vector2(g["ox"], g["oz"]), water_y)
+	if m == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Sheet"
+	mi.mesh = m
+	if _sheet_mat == null:
+		_sheet_mat = StandardMaterial3D.new()
+		_sheet_mat.albedo_color = Color(0.25, 0.45, 0.5, 0.85)
+		_sheet_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sheet_mat.roughness = 0.4
+	mi.material_override = _sheet_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+
+
+func free_spot(x: float, z: float, margin := 0.0) -> bool:
+	for c in _clear:
+		if Vector2(x - c.x, z - c.y).length() < c.z + margin:
+			return false
+	return super.free_spot(x, z, margin)
+
+
+const CAVE_SEEDS := ["deep_3", "deep_6", "deep_15", "medium_2", "medium_7", "medium_20", "small_2", "small_8", "small_14"]
+
+
+## the map's towns and caves that lie in this chunk, at the spots the chart marks them
+func _features(cell: Vector2i, rect: Rect2) -> void:
+	var idx := 0
+	var tn := 0
+	for p in map.places():
+		idx += 1
+		if p["kind"] == "town":
+			tn += 1
+		if p["kind"] == "home":
+			continue
+		var q: Vector2 = p["pos"] - anchor
+		if not rect.has_point(q) or is_water(q.x, q.y):
+			continue
+		if p["kind"] == "town":
+			_town(q, tn)
+		elif p["kind"] == "cave":
+			_cave_rock(q, p, idx, cell)
+
+
+func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size + Vector3(0, 0.8, 0)
+	mi.mesh = bm
+	mi.material_override = main.toon(col)
+	mi.position = c + Vector3(0, size.y * 0.5 - 0.4, 0)
+	_cur.add_child(mi)
+	main.hf.add_caster(mi)
+	if solid:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = bm.size
+		cs.shape = sh
+		body.add_child(cs)
+		mi.add_child(body)
+	return mi
+
+
+## a greybox town (world/planet/town_kit.gd): landing pad + two walk-in buildings of the four types
+func _town(q: Vector2, idx: int) -> void:
+	_clear.append(Vector3(q.x, q.y, 48.0))
+	TownKit.build(self, q, idx)
+
+
+## a cave rock like Halden's: mouth square to the camera, solid all round except the mouth; the lip is where the
+## generated cave starts (planet_main loads the nearest one's cave)
+func _cave_rock(q: Vector2, p: Dictionary, idx: int, cell: Vector2i) -> void:
+	_clear.append(Vector3(q.x, q.y, 14.0))
+	var toward := -HaldenFlats.UP
+	var side := HaldenFlats.RIGHT
+	var o := q
+	var v: Array = foliage.variants("rock:outcrop")
+	if not v.is_empty():
+		foliage.add(v[0], Vector3(o.x, height_at(o.x, o.y) - 0.6, o.y), deg_to_rad(-90.0), 1.0, "rock", 0.0, true, true)
+	_solid_cyl(Vector3(o.x, 0, o.y) - Vector3(toward.x, 0, toward.y) * 1.2, 8.0, 12.0)
+	for sg in [-1.0, 1.0]:
+		var c: Vector2 = o + toward * 6.6 + side * sg * 5.4
+		_solid_cyl(Vector3(c.x, 0, c.y), 2.6, 12.0)
+	var lip := o + toward * 8.4
+	cave_lips.append({"lip": Vector3(lip.x, height_at(lip.x, lip.y), lip.y), "id": p.get("cave_seed", CAVE_SEEDS[idx % CAVE_SEEDS.size()]), "name": p["name"], "cell": cell, "node": _cur})
 
 
 func _wants_firs(cell: Vector2i) -> bool:
