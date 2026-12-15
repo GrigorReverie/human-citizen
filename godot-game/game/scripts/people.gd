@@ -755,7 +755,7 @@ func _cover_behind(fo, from: Vector2, ship: Vector2) -> Variant:
 		var away := (rp - ship)
 		if away.length() < 6.0:
 			continue
-		var spot := rp + away.normalized() * (r["r"] + 0.8)
+		var spot: Vector2 = rp + away.normalized() * (r["r"] + 0.8)
 		if spot.length() < 36.0:
 			continue
 		best_d = d
