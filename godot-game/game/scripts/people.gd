@@ -256,8 +256,6 @@ func _process(delta: float) -> void:
 	for p in everyone:
 		p.selected = p.get_meta("sel", false)
 		p.step(dt)
-	if card_person and not _can_talk(card_person):
-		main.hud.close_card()
 
 
 ## round 3 (tap to move): someone standing about as the captain walks at them takes a step to the side (ramp,
@@ -501,8 +499,8 @@ func selected() -> Array[Person]:
 	return out
 
 
-## send the selected crew to a spot; they hold there. The selection STAYS (tap-to-move round: tap the captain or
-## the lit face to hand the finger back to him), so he can place several people in a row.
+## send the selected crew to a spot; they hold there. Once they are on their way the selection clears and the
+## finger is the captain's again (Grigor 2026-12-14 07:43Z, replacing round 1's "selection stays").
 ## facing (optional, same space as target): a hold-drag on the spot. They stand in a line across that direction,
 ## 1.2 m apart, and turn that way when they arrive; without it they gather round the spot as before.
 func send(m: String, target: Vector2, facing := Vector2.ZERO) -> bool:
@@ -521,6 +519,8 @@ func send(m: String, target: Vector2, facing := Vector2.ZERO) -> bool:
 			ok = true
 	if ok and not sel.is_empty():
 		say(sel[0], "Moving." if sel.size() == 1 else "Moving, Captain.")
+		for p in sel:
+			p.set_meta("sel", false)
 	main.hud.refresh_squad()
 	return ok
 

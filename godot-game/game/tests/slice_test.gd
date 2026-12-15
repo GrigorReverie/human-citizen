@@ -272,11 +272,10 @@ func _initialize() -> void:
 		var ines: Person = main.people.by_id["ines"]
 		ok(ines.visible and ines.room() == "deck", "Ines is at the helm")
 		main.hud.tap_person(ines)
-		ok(main.hud.card_open, "talk card opens")
-		main.hud.card_action("report")
+		var hd: Array = main.hud.speech.heard
+		ok(not main.hud.card_open and hd.size() >= 2 and hd[-2]["who"] == "You" and hd[-1]["who"] == "Ines", "a tap talks: his line, then Ines answers (no card)")
+		main.hud.speak_to(ines, "report")
 		ok(String(ines.log[-1]).begins_with("Height"), "she reports the flight: %s" % ines.log[-1])
-		main.hud.card_action("talk")
-		main.hud.close_card()
 		return true)
 	step("sit down: interior fades, ship steps back, outside returns", 20.0, func(_d):
 		var fl: Flight = main.flight
@@ -466,8 +465,7 @@ func _initialize() -> void:
 			mem["sent"] = true
 			rook.set_meta("sel", true)
 			ok(main.people.send("world", Vector2(-46.0, 14.0)), "selected + spot = on his way")
-			ok(main.people.selected().size() == 1, "selection stays after the send (tap-to-move round)")
-			main.people.clear_selection()
+			ok(main.people.selected().is_empty(), "selection clears after the send (07:43Z rule)")
 		if rook.order != "hold":
 			return false
 		ok(rook.lp.distance_to(Vector2(-46.0, 14.0)) < 1.0, "Rook holds at the spot")
@@ -479,12 +477,12 @@ func _initialize() -> void:
 			return false
 		stick_world(Vector2.ZERO)
 		main.hud.tap_person(who)
-		ok(main.hud.card_open and main.people.card_person == who, "talk card for %s" % who.first)
+		ok(not main.hud.card_open and main.hud.speech.heard[-1]["who"] == who.first, "a tap talks to %s (no card)" % who.first)
 		var before := who.tie
-		main.hud.card_action("help")
+		main.hud.speak_to(who, "help")
 		ok(who.tie > before, "helping raises what he thinks of the captain (%.0f -> %.0f)" % [before, who.tie])
 		ok(not who.memory.is_empty(), "he remembers: %s" % who.memory[-1])
-		main.hud.card_action("rumour")
+		main.hud.speak_to(who, "rumour")
 		ok(who.log.size() >= 2, "rumour: %s" % who.log[-1])
 		var wenna: Person = main.people.by_id["wenna"]
 		var tw := wenna.tie

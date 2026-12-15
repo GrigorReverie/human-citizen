@@ -42,13 +42,11 @@ var _cap_lbl: RichTextLabel
 var _cap_t := 0.0
 var _squad: Container
 var _squad_col := false
-var _card: PanelContainer
-var _card_body: VBoxContainer
 var _veil: Control
 var _btn_up := false
 var _btn_down := false
 var _press := {}                # pointer id -> [pos, time]
-var card_open := false
+var card_open := false          # the talk card is gone (Grigor 2026-12-14: people by tap and hold); stays false
 var cluster := Rect2()          # the right-thumb area in use this frame (tests read it)
 var safe_rect := Rect2()        # the screen minus the phone's own edges (tests read it)
 var ship_open := false          # the ship-controls panel (GEAR, ENGINES, AUTO) from the SHIP button in the chair
@@ -248,29 +246,21 @@ class ActionRing extends Control:
 			b.queue_free()
 		buttons.clear()
 		spot = at
-		var inner := room.grow(-(R + B * 0.5 + 2.0))
 		var n := items.size()
-		var arc := TAU if n > 4 else PI * 1.15
-		var a0 := -PI * 0.5 - (arc * 0.5 if n <= 4 else 0.0)
-		var offs: Array[Vector2] = []
-		for i in n:
-			var a := a0 + (arc * (i + 0.5) / n if n <= 4 else arc * i / n)
-			if n == 1:
-				a = -PI * 0.5
-			offs.append(Vector2(cos(a), sin(a)) * R)
-		centre = at
-		for it2 in 40:
-			centre = Vector2(clampf(centre.x, inner.position.x, maxf(inner.position.x, inner.end.x)), clampf(centre.y, inner.position.y, maxf(inner.position.y, inner.end.y)))
-			var push := Vector2.ZERO
-			for o in offs:
-				var br := Rect2(centre + o - Vector2(B, B) * 0.5, Vector2(B, B)).grow(4.0)
-				for av in avoid:
-					if br.intersects(av):
-						var d := (br.get_center() - av.get_center())
-						push += d.normalized() * 6.0 if d.length() > 0.1 else Vector2(6, 0)
-			if push == Vector2.ZERO:
-				break
-			centre += push
+		# try the plain ring first, then turned a little and a little wider, until no button sits on a HUD piece
+		# (a person by the screen edge next to the squad faces): the fewest overlaps, then the least moved, wins
+		var best := {}
+		for rad in [R, R + 14.0]:
+			for k in 8:
+				for flip in ([0.0, PI] if n <= 4 else [0.0]):
+					var offs: Array = _offsets(n, rad, k * (TAU / maxf(n, 1.0)) / 8.0 if n > 4 else (k - 3.5) * 0.06, flip)
+					var c: Vector2 = _settle(at, offs, room.grow(-(float(rad) + B * 0.5 + 2.0)), avoid)
+					var hits := _hits(c, offs, avoid)
+					var score: float = hits * 100000.0 + c.distance_to(at) + float(rad) * 0.5 + k * 0.4 + float(flip) * 20.0
+					if best.is_empty() or score < best["score"]:
+						best = {"score": score, "c": c, "offs": offs}
+		centre = best["c"]
+		var offs: Array = best["offs"]
 		for i in n:
 			var it: Array = items[i]
 			var r := Round.new()
@@ -283,6 +273,42 @@ class ActionRing extends Control:
 			add_child(r)
 			buttons.append(r)
 		queue_redraw()
+
+	func _offsets(n: int, rad: float, turn: float, flip: float) -> Array:
+		var arc := TAU if n > 4 else PI * 1.15
+		var a0 := -PI * 0.5 - (arc * 0.5 if n <= 4 else 0.0) + turn + flip
+		var out := []
+		for i in n:
+			var a := a0 + (arc * (i + 0.5) / n if n <= 4 else arc * i / n)
+			if n == 1:
+				a = -PI * 0.5 + flip
+			out.append(Vector2(cos(a), sin(a)) * rad)
+		return out
+
+	func _settle(at: Vector2, offs: Array, inner: Rect2, avoid: Array[Rect2]) -> Vector2:
+		var c := at
+		for it2 in 40:
+			c = Vector2(clampf(c.x, inner.position.x, maxf(inner.position.x, inner.end.x)), clampf(c.y, inner.position.y, maxf(inner.position.y, inner.end.y)))
+			var push := Vector2.ZERO
+			for o in offs:
+				var br := Rect2(c + o - Vector2(B, B) * 0.5, Vector2(B, B)).grow(4.0)
+				for av in avoid:
+					if br.intersects(av):
+						var d := (br.get_center() - av.get_center())
+						push += d.normalized() * 6.0 if d.length() > 0.1 else Vector2(6, 0)
+			if push == Vector2.ZERO:
+				break
+			c += push
+		return Vector2(clampf(c.x, inner.position.x, maxf(inner.position.x, inner.end.x)), clampf(c.y, inner.position.y, maxf(inner.position.y, inner.end.y)))
+
+	func _hits(c: Vector2, offs: Array, avoid: Array[Rect2]) -> int:
+		var h := 0
+		for o in offs:
+			var br := Rect2(c + o - Vector2(B, B) * 0.5, Vector2(B, B)).grow(2.0)
+			for av in avoid:
+				if br.intersects(av):
+					h += 1
+		return h
 
 	func _draw() -> void:
 		draw_arc(spot, 9.0, 0, TAU, 28, Color(CREAM.r, CREAM.g, CREAM.b, 0.8), 1.5, true)
@@ -572,7 +598,6 @@ func _ready() -> void:
 	_veil.visible = false
 	_veil.gui_input.connect(func(ev):
 		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
-			close_card()
 			close_ship_panel())
 	add_child(_veil)
 	_ship_panel = Control.new()
@@ -592,13 +617,6 @@ func _ready() -> void:
 	main.flight.said.connect(func(who, t): caption(who, t, Color(0.45, 0.55, 0.72) if who == "Ines" else CREAM))
 	# the veil (tap outside closes) lies under the thumb buttons, so the rocker still works with the panel open
 	move_child(_veil, _ctx.get_index())
-	_card = PanelContainer.new()
-	_card.add_theme_stylebox_override("panel", ui._box(GLASS, CREAM, 1, 10))
-	_card.visible = false
-	_card_body = VBoxContainer.new()
-	_card_body.add_theme_constant_override("separation", 6)
-	_card.add_child(_card_body)
-	add_child(_card)
 	speech = Speech.new()
 	speech.main = main
 	add_child(speech)
@@ -849,16 +867,10 @@ func _layout() -> void:
 		_tac_btn.position = Vector2(_squad.position.x + ss.x + GAP, ry + (rh - TAC) * 0.5)
 	# swipe-up grip: bottom centre, inside the bottom margin (under everything else)
 	_grip.position = Vector2((vs.x - _grip.size.x) * 0.5, vs.y - mb * 0.5 - 3.0 if mb > 14.0 else vs.y - 7.0)
-	# talk card: a sheet from the bottom
-	if card_open:
-		var w := vs.x - ml - mr if tall else minf(380.0, vs.x * 0.5)
-		_card.custom_minimum_size = Vector2(w, 0)
-		_card.size = Vector2(w, 0)
-		_card.position = Vector2(ml, vs.y - mb - _card.size.y)
 	# speech bubbles: in the world area, never over the captain or a HUD piece
 	speech.world_rect = Rect2(ml, top_band, vs.x - ml - mr, vs.y - mb - top_band)
 	var av: Array[Rect2] = []
-	for c in [_ctx, _sec[0], _sec[1], _rock, _mode_btn, _cpl_btn, _dir_btn, _tac_btn, _char, pill, _ship_panel, _card, ui._test_btn, _switch]:
+	for c in [_ctx, _sec[0], _sec[1], _rock, _mode_btn, _cpl_btn, _dir_btn, _tac_btn, _char, pill, _ship_panel, ui._test_btn, _switch]:
 		if c.visible:
 			av.append(Rect2(c.position, c.size).grow(6.0))
 	if _squad.visible:
@@ -879,8 +891,6 @@ func caption(who: String, line: String, col: Color) -> void:
 			person = p
 			break
 	speech.say(who, line, person, AMBER)
-	if card_open:
-		_build_card()
 
 
 ## the captain on screen (bubbles keep off him)
@@ -1033,7 +1043,8 @@ func press(id: String) -> void:
 		"talk":
 			var p: Person = main.people.nearest_talkable()
 			if p:
-				open_card(p)
+				main.captain.stop_route()
+				speak_to(p, talk_id(p))
 		"stance":
 			main.cycle_stance()
 		"to_chair":
@@ -1355,7 +1366,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if main.captain.mode == "seat":
 					main.flight.set_pods(not main.flight.pods_hover)
 			KEY_ESCAPE:
-				close_card()
+				close_ring()
 		return
 	if id == -99:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
@@ -1363,9 +1374,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# a finger that lands while a menu, card or the device is up (or on the tap that just closed one) is not a walk
 	if pressed:
-		if main.blocks_walk() or int(main.ui.get("closed_frame") if main.ui.get("closed_frame") != null else -9) >= Engine.get_process_frames() - 1:
+		if main.blocks_walk() or main.just_closed() or int(main.ui.get("closed_frame") if main.ui.get("closed_frame") != null else -9) >= Engine.get_process_frames() - 1:
 			_press.erase(id)
-			return
+			return                      # this finger closed a menu: it is spent (no walk on its release)
 		_press[id] = [pos, Time.get_ticks_msec()]
 	elif _press.has(id):
 		var p: Array = _press[id]
@@ -1476,7 +1487,7 @@ func tap_person(p: Person) -> void:
 	var people: People = main.people
 	if people._can_talk(p):
 		main.captain.stop_route()
-		open_card(p)
+		speak_to(p, talk_id(p))
 	elif main.touch.scheme == "tap" and main.captain.mode != "seat":
 		main.captain.go_to(p.mode, p.lp, false, p)
 		main.touch.ping(p.mode, p.lp)
@@ -1509,32 +1520,7 @@ func ring_items(vp: Vector2) -> Array:
 			people.clear_selection(), false])
 		return out
 	if who != null:
-		if people._can_talk(who):
-			out.append(["TALK", func():
-				cap.stop_route()
-				open_card(who)
-				card_action("talk"), true])
-			for ch in people.card(who)["chips"]:
-				if ch[1] in ["talk", "report", "small", "rude"]:
-					continue
-				var id: String = ch[1]
-				out.append([ch[0], func():
-					speak_to(who, id)
-					if id == "follow":
-						cap.stop_route(), false])
-		else:
-			out.append(["WALK UP", func():
-				cap.go_to(who.mode, who.lp, false, who)
-				main.touch.ping(who.mode, who.lp), true])
-			out.append(["RUN UP", func():
-				cap.go_to(who.mode, who.lp, true, who)
-				main.touch.ping(who.mode, who.lp), false])
-			# crew out of reach answer the radio (squad members already do, through the card chips above)
-			if who.kind == "crew":
-				out.append(["RADIO REPORT", func(): speak_to(who, "report"), false])
-				out.append(["RADIO WITH ME", func(): speak_to(who, "follow"), false])
-		out.append(["LOOK", func(): look_at_person(who), false])
-		return out
+		return person_items(who)
 	if gp.is_empty() or cap.mode == "seat":
 		return out
 	var ship_hit := false
@@ -1564,6 +1550,46 @@ func ring_items(vp: Vector2) -> Array:
 				var w2: Vector3 = main.ship.global_transform * Vector3(Interior.FOOT_X - 4.0, 0, 0)
 				_walk(Vector2(w2.x, w2.z), "world", false), false])
 	return out
+
+
+## hold on a person (or tap a lit squad face): everything there is to do with them, on the ring. Near (or squad,
+## by radio): TALK first, then what the old talk card offered; far: walk or run up, crew answer the radio; LOOK last.
+func person_items(who: Person) -> Array:
+	var people: People = main.people
+	var cap = main.captain
+	var out := []
+	if people._can_talk(who):
+		out.append(["TALK", func():
+			cap.stop_route()
+			speak_to(who, talk_id(who)), true])
+		for ch in people.card(who)["chips"]:
+			if ch[1] in ["talk", "small"]:
+				continue
+			var id: String = ch[1]
+			out.append([ch[0], func():
+				speak_to(who, id)
+				if id == "follow":
+					cap.stop_route(), false])
+	else:
+		out.append(["WALK UP", func():
+			cap.go_to(who.mode, who.lp, false, who)
+			main.touch.ping(who.mode, who.lp), true])
+		out.append(["RUN UP", func():
+			cap.go_to(who.mode, who.lp, true, who)
+			main.touch.ping(who.mode, who.lp), false])
+		# crew out of reach answer the radio (squad members are in reach by radio: the branch above)
+		if who.kind == "crew":
+			out.append(["RADIO REPORT", func(): speak_to(who, "report"), false])
+			out.append(["RADIO WITH ME", func(): speak_to(who, "follow"), false])
+	out.append(["LOOK", func(): look_at_person(who), false])
+	return out
+
+
+## what a plain tap (or TALK) says to someone: crew talk shop; pad people get a hello first, then small talk
+func talk_id(p: Person) -> String:
+	if p.kind == "crew":
+		return "talk"
+	return "greet" if not p.met else "small"
 
 
 ## the screen point is on the captain himself (tap = a thought, hold = his own ring)
@@ -1616,6 +1642,8 @@ func look_at_person(p: Person) -> void:
 
 ## the captain says his line, then the person answers (their bubble waits for his)
 func speak_to(p: Person, id: String) -> void:
+	if main.people._near(p, main.captain.global_position) <= People.TALK_RANGE + 1.0:
+		p.face(main.captain.global_position)
 	var l := thoughts.line(id, p)
 	if l != "":
 		speech.say_self(l)
@@ -1645,7 +1673,11 @@ func _squad_at(gp: Dictionary, what: String) -> void:
 func open_ring(pos: Vector2) -> void:
 	if blocks_walk() or ui.open:
 		return
-	var items := ring_items(_to_view(pos))
+	open_ring_with(ring_items(_to_view(pos)), pos)
+
+
+## a ring of given items at a screen point (a person's ring from their squad face)
+func open_ring_with(items: Array, pos: Vector2) -> void:
 	if items.is_empty():
 		return
 	_press.clear()                      # the finger that opened it is not a tap
@@ -1673,70 +1705,8 @@ func _ring_pick(i: int) -> void:
 		items[i][1].call()
 
 
-# ------------------------------------------------------------------ talk card
-func open_card(p: Person) -> void:
-	main.people.card_person = p
-	card_open = true
-	_cap_panel.visible = false
-	_veil.visible = true
-	_card.visible = true
-	p.face(main.captain.global_position)
-	_build_card()
-
-
 func close_card() -> void:
-	if not card_open:
-		return
 	card_open = false
-	main.people.card_person = null
-	_veil.visible = false
-	_card.visible = false
-
-
-func _build_card() -> void:
-	var p: Person = main.people.card_person
-	if p == null:
-		return
-	for c in _card_body.get_children():
-		c.queue_free()
-	var d: Dictionary = main.people.card(p)
-	var t: Label = ui._label(d["title"], 15, AMBER)
-	_card_body.add_child(t)
-	_card_body.add_child(ui._label(d["sub"], 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.65)))
-	_card_body.add_child(ui._label(d["status"], 13))
-	if p.has_meta("you_said"):
-		var y: Label = ui._label("You: “%s”" % p.get_meta("you_said"), 13, Color(CREAM.r, CREAM.g, CREAM.b, 0.72))
-		y.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_card_body.add_child(y)
-	if d["said"] != "":
-		var said: Label = ui._label("%s: “%s”" % [p.first, d["said"]], 14, Color("fff6e2"))
-		said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_card_body.add_child(said)
-	for l in d["lines"]:
-		_card_body.add_child(ui._label(l, 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.7)))
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 8)
-	flow.add_theme_constant_override("v_separation", 8)
-	for ch in d["chips"]:
-		var b: Button = ui._button(ch[0], ch[2])
-		b.custom_minimum_size = Vector2(0, 44)
-		b.add_theme_font_size_override("font_size", 14)
-		var id: String = ch[1]
-		b.pressed.connect(func(): card_action(id))
-		flow.add_child(b)
-	_card_body.add_child(flow)
-	_card.reset_size()
-
-
-func card_action(id: String) -> void:
-	var p: Person = main.people.card_person
-	if p == null:
-		return
-	speak_to(p, id)
-	if id in ["follow", "hold", "post"]:
-		close_card()
-	else:
-		_build_card()
 
 
 # ------------------------------------------------------------------ squad bar
@@ -1767,12 +1737,16 @@ func refresh_squad() -> void:
 		_squad.add_child(b)
 
 
-## tap a face = select; tap a selected face again = their card (orders), by radio
+## tap a face = select; tap a selected face again = their ring (orders, by radio)
 func _face(p: Person) -> void:
 	if p.get_meta("sel", false):
 		p.set_meta("sel", false)
 		refresh_squad()
-		open_card(p)
+		var face_at := get_viewport().get_visible_rect().get_center()
+		for b in _squad.get_children():
+			if b is Button and b.text == p.first.substr(0, 1):
+				face_at = b.get_global_rect().get_center()
+		open_ring_with(person_items(p), face_at)
 	else:
 		p.set_meta("sel", true)
 		refresh_squad()

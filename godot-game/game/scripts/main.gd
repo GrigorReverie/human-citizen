@@ -263,8 +263,10 @@ func _apply_options() -> void:
 	if _opts.has("panel"):
 		hud.open_ship_panel()
 	if _opts.has("card") and people.by_id.has(_opts["card"]):
-		hud.open_card(people.by_id[_opts["card"]])
-		hud.card_action("talk")
+		# the talk card is gone: card=ID now opens that person's ring where they stand (layout tests)
+		var cp: Person = people.by_id[_opts["card"]]
+		get_tree().create_timer(0.5).timeout.connect(func():
+			hud.open_ring_with(hud.person_items(cp), rig.camera.unproject_position(cp.world_pos() + Vector3(0, 0.9, 0))))
 	if not _opts.has("stand"):
 		if st != "":
 			flight.want_inside = captain.deep_inside()
@@ -653,6 +655,8 @@ func _read_safe_area(units_per_css: float) -> void:
 # ------------------------------------------------------------------ per frame
 func _process(delta: float) -> void:
 	_time += delta
+	if blocks_walk() or ui.open:
+		_blocked_ms = Time.get_ticks_msec()
 	if sun_sweep:
 		if night > 0.0:
 			night = 0.0
@@ -700,6 +704,14 @@ func sun_vector() -> Vector3:
 
 func blocks_walk() -> bool:
 	return ui.blocks_walk() or (hud != null and hud.blocks_walk())
+
+
+## a menu, card or the device was open a moment ago: the finger that closed it (a tap outside) is spent and
+## must not also walk him, steer or open the hold menu (Grigor 07:43Z). On a phone the browser's copy of the
+## touch reaches the veil first, so the touch itself arrives after the menu is already gone.
+var _blocked_ms := -100000
+func just_closed() -> bool:
+	return Time.get_ticks_msec() - _blocked_ms < 300
 
 
 func close_panels() -> void:
