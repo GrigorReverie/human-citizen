@@ -18,6 +18,7 @@ var wear: ShipWear
 var jobboard: Jobs
 var clues: Clues
 var talk: TalkLearn
+var crew: CrewLife
 
 
 func setup(m: Node3D) -> void:
@@ -60,6 +61,10 @@ func setup(m: Node3D) -> void:
 		jobboard.name = "Jobs"
 		add_child(jobboard)
 		jobboard.setup(m)
+	crew = CrewLife.new()
+	crew.name = "CrewLife"
+	add_child(crew)
+	crew.setup(m)
 	jobs = ToolJobs.new(pack, [life.state.supplies, life.state.locker, life.state.hold] if life else [])
 	if life:
 		wear = ShipWear.new()
@@ -202,6 +207,15 @@ func _next_buy() -> String:
 ## ring entries on a person: WORK? (they pitch), TAKE JOB (their offer), ASK AROUND (a clue)
 func person_items(who: Person) -> Array:
 	var out := []
+	if who.kind == "crew" and crew:
+		for o in crew.orders_for(who):
+			if o[1] in ["watch", "rest", "fix"]:
+				var oid: String = o[1]
+				out.append([o[0], func():
+					var said := crew.order(who, oid)
+					if said != "":
+						main.people.say(who, said), false])
+		return out
 	if who.kind != "pad" or not main.people._can_talk(who):
 		return out
 	if jobboard:
