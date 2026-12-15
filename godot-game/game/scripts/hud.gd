@@ -936,6 +936,9 @@ func _actions_now() -> Array:
 	if t2 and cap.mode == "world" and t2.phase == "parked" and not t2.flying and t2.near_ship(cap.global_position, 16.0):
 		if t2.aboard_count() > 0 or t2.boarding_count() > 0:
 			out.append(["UNLOAD CREW", "t20_crew_out", false])
+		out.append(["RAMP UP" if t2.ramp > 0.5 else "RAMP DOWN", "t20_ramp", false])
+		if t2.inside or Vector2(t2.to_local(cap.global_position).x - 4.85, t2.to_local(cap.global_position).z - 3.0).length() < 3.4:
+			out.append(["CLOSE DOOR" if t2.door_is_open() else "OPEN DOOR", "t20_door", false])
 		if not main.people.squad.is_empty() and t2.passengers.size() < main.people.squad.size():
 			out.append(["BOARD CREW", "t20_crew_in", false])
 	if ship_open:
@@ -1085,6 +1088,10 @@ func press(id: String) -> void:
 			if c:
 				c.directional = not c.directional
 				ui.toast("Directional: push the stick where you want her to go on screen." if c.directional else "Relative: stick up flies her ahead, sideways turns her; the height stick slides her.")
+		"t20_ramp":
+			main.t20.toggle_ramp()
+		"t20_door":
+			main.t20.toggle_door()
 		"t20_crew_in":
 			var nb: int = main.t20.board_crew(main.people.squad)
 			ui.toast("%d in the hold. They walk up the ramp." % nb if nb > 0 else "Nobody to load: ask your crew to come with you first.")

@@ -107,6 +107,7 @@ func _ready() -> void:
 		InputMap.action_add_event("stance", ev)
 	_build_hud()
 	_add_t20()
+	_park_brask()
 	if place.get("cave_lip") != null:
 		_add_cave()
 	if not _opts.has("at"):
@@ -242,6 +243,25 @@ func _add_t20() -> void:
 	if ship_shadow:
 		ship_shadow.watch(t20)
 	nav.block_rect(Rect2(T20_SPOT.x - T20Ship.HALF.x - 0.6, T20_SPOT.y - T20Ship.HALF.z - 0.6, T20Ship.HALF.x * 2.0 + 1.2, T20Ship.HALF.z * 2.0 + 1.2))
+
+
+## the Brask is parked for now (Grigor 12-15): out of the previews, the crew stand around the T-20 so they can be tasked or told to board
+func _park_brask() -> void:
+	ship.visible = false
+	ship.global_position = Vector3(-600.0, -300.0, -600.0)
+	var base := T20_SPOT
+	var spots := [Vector2(-3.0, 6.5), Vector2(-1.0, 7.5), Vector2(1.5, 7.0), Vector2(3.5, 6.2), Vector2(-5.5, 6.0), Vector2(6.0, 5.5), Vector2(-7.5, 5.0)]
+	var acts := ["checking the pod mounts", "reading the pad weather", "on a coffee break", "waiting by the crew door", "looking over the ramp", "stretching", "watching the horizon"]
+	for i in people.crew.size():
+		var c: Person = people.crew[i]
+		var w: Vector2 = base + spots[i % spots.size()]
+		c.station = {"m": "world", "p": w}
+		c.spots.clear()
+		c.spots.append({"m": "world", "p": w, "act": acts[i % acts.size()]})
+		c.spots.append({"m": "world", "p": w + Vector2(1.5, 1.0), "act": acts[(i + 3) % acts.size()]})
+		c.place("world", w)
+		c.at_spot = 0
+		c.act = acts[i % acts.size()]
 
 
 ## the generated cave: a baked seed laid behind the cave rock's mouth (default Emberseam: every kind of move)
