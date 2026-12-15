@@ -172,6 +172,8 @@ func line(id: String, p: Person) -> String:
 			opts = ["%s, with me." % n, "You're with me, %s." % n]
 		"hold":
 			opts = ["Hold here.", "Stay put, %s." % n]
+		"come":
+			opts = ["%s, come to me." % n, "I need you over here, %s." % n]
 		"post":
 			opts = ["Back to your post.", "That's all, %s. Back to it." % n]
 		"greet":

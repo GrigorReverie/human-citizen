@@ -98,6 +98,7 @@ var by_id := {}
 var squad: Array[Person] = []
 var ties := {}
 var deeds := []
+var leads: Array = []             # town news passed on to the captain (the JOBS app's journal lists them)
 var card_person: Person
 var _rng := RandomNumberGenerator.new()
 var _nav_wait := -1
@@ -773,6 +774,20 @@ func do(p: Person, action: String) -> void:
 			p.path.clear()
 			p.act = "holding here"
 			say(p, "Holding here.")
+		"come":
+			# come to the captain and wait beside him (does not join the squad)
+			var cap = main.captain
+			var cm: String = "world" if cap.mode == "world" else "ship"
+			if main.flight.airborne() and p.mode != cm:
+				say(p, "Not while we're in the air, Captain.")
+				return
+			if not p.go_to(cm, cap.pos2() + Vector2(1.2, 0.8), false):
+				say(p, "Can't find a way to you, Captain.")
+				return
+			p.order = "goto"
+			p.set_meta("face_to", Vector2.ZERO)
+			p.act = "coming to you"
+			say(p, "On my way, Captain.")
 		"post":
 			leave_squad(p)
 			p.order = ""
@@ -799,7 +814,10 @@ func do(p: Person, action: String) -> void:
 			if p.tie <= -10.0:
 				say(p, "Ask someone else.")
 			else:
-				say(p, _rumour(p))
+				var line := _rumour(p)
+				say(p, line)
+				if line != "Nothing worth passing on." and not leads.has([p.first, line]):
+					leads.append([p.first, line])
 		"help":
 			_deed(p, 8.0, "helped")
 			say(p, "Thanks for the hand with %s. I will remember that." % _gerund(p))
