@@ -61,6 +61,10 @@ func set_hour(h: float) -> void:
 		_apply(true)
 
 
+func abs_hours() -> float:
+	return float(days) * 24.0 + hour
+
+
 func clock_text() -> String:
 	return "%02d:%02d" % [int(hour), int((hour - floor(hour)) * 60.0)]
 

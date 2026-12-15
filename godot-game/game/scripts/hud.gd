@@ -1624,6 +1624,9 @@ func ring_items(vp: Vector2) -> Array:
 		out.append(["PLACE HOSTILE", func(): main.combat.place_hostile(gp["p"].x, gp["p"].y), false])
 		if not main.combat.hostiles.is_empty():
 			out.append(["CLEAR HOSTILES", func(): main.combat.clear_hostiles(), false])
+	var sy2 = main.get("systems")
+	if sy2:
+		out.append_array(sy2.ground_items(gp))
 	out.append(["LOOK", func():
 		var w: Vector3 = main.interior.to_world(gp["p"]) if gp["m"] == "ship" else Vector3(gp["p"].x, 0, gp["p"].y)
 		var d: Vector3 = w - cap.global_position
@@ -1772,6 +1775,9 @@ func self_items() -> Array:
 	out.append(["JOURNAL", func(): mg.open("jobs"), false])
 	out.append(["SHIP", func(): mg.open("ship"), false])
 	out.append(["MODE", func(): open_status(), false])
+	var sy3 = main.get("systems")
+	if sy3:
+		out.append_array(sy3.self_items())
 	if v:
 		out.append(["DRINK", func(): ui.toast(v.drink()), false])
 		out.append(["REST", func():

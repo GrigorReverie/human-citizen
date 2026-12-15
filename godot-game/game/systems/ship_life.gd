@@ -154,7 +154,7 @@ func press(id: String) -> bool:
 			said = state.supplies.line()
 			store_open = "supplies"
 		"life_suit":
-			said = "The white suit hangs on the rack. Suits and armour live in the gear lockers."
+			said = main.systems.toggle_suit()
 		"life_fire":
 			said = "Fire point: extinguisher charged. Nothing is burning."
 	last_said = said

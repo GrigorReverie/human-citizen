@@ -20,7 +20,25 @@ const TABLE := {
 	"filter": ["Air filter", 1, "part"],
 	"crate": ["Cargo crate", 6, "cargo"],
 	"sample": ["Sample case", 2, "cargo"],
+	"ammo": ["Magazine", 1, "tool"],
+	"sidearm": ["Kestrel sidearm", 1, "tool"],
+	"chalk": ["Chalk", 1, "tool"],
+	"beacon": ["Small beacon", 1, "tool"],
+	"wrench": ["Bolt wrench", 1, "tool"],
+	"driver": ["Fuse driver", 1, "tool"],
+	"sealant": ["Sealant gun", 1, "tool"],
+	"pry": ["Pry bar", 1, "tool"],
+	"multitool": ["Tessel multitool", 1, "tool"],
 }
+
+## kg each (default: 0.4 per size unit)
+const KG := {"meal": 0.4, "water": 1.0, "medkit": 0.6, "o2can": 2.2, "rope": 2.5, "lamp": 0.5, "cutter": 0.8, "scanner": 0.7,
+	"patch": 0.5, "coil": 3.0, "seal": 0.4, "filter": 1.0, "crate": 14.0, "sample": 2.0, "ammo": 0.3, "sidearm": 0.9,
+	"chalk": 0.1, "beacon": 0.3, "wrench": 0.9, "driver": 0.3, "sealant": 0.7, "pry": 1.1, "multitool": 0.5}
+
+
+static func kg_of(id: String) -> float:
+	return float(KG.get(id, 0.4 * size_of(id)))
 
 
 static func name_of(id: String) -> String:
@@ -76,6 +94,12 @@ class Store extends RefCounted:
 			items[id] = count(id) - k
 			if items[id] <= 0:
 				items.erase(id)
+		return k
+
+	func kg() -> float:
+		var k := 0.0
+		for id in items:
+			k += Items.kg_of(id) * int(items[id])
 		return k
 
 	func list() -> Array:

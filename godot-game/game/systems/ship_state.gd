@@ -26,6 +26,8 @@ func _init() -> void:
 	supplies.add("water", 6)
 	supplies.add("patch", 2)
 	supplies.add("seal", 1)
+	for t in ["sealant", "wrench", "pry", "driver", "cutter"]:
+		supplies.add(t, 1)
 	locker.add("medkit", 1)
 	locker.add("o2can", 2)
 	locker.add("lamp", 1)

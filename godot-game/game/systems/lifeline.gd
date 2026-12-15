@@ -47,7 +47,8 @@ func _process(dt: float) -> void:
 	if v.food <= 0.01:
 		drain += 0.0015
 		why = why if why != "" else "hunger"
-	if v.o2 <= 0.01:
+	var sealed_ok: bool = main.systems.gear != null and main.systems.gear.sealed() and main.systems.gear.suit_air > 0.0
+	if v.o2 <= 0.01 and not sealed_ok:
 		drain += 0.05
 		why = "no air"
 	if v.wound > 0.02:
