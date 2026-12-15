@@ -19,6 +19,8 @@ var jobboard: Jobs
 var clues: Clues
 var talk: TalkLearn
 var crew: CrewLife
+var world: WorldInfo
+var ghost: Ghost
 
 
 func setup(m: Node3D) -> void:
@@ -61,6 +63,14 @@ func setup(m: Node3D) -> void:
 		jobboard.name = "Jobs"
 		add_child(jobboard)
 		jobboard.setup(m)
+	world = WorldInfo.new()
+	world.name = "WorldInfo"
+	add_child(world)
+	world.setup(m)
+	ghost = Ghost.new()
+	ghost.name = "Ghost"
+	add_child(ghost)
+	ghost.setup(m)
 	crew = CrewLife.new()
 	crew.name = "CrewLife"
 	add_child(crew)
@@ -143,6 +153,8 @@ func self_items() -> Array:
 		out.append(["JOB", func(): main.ui.toast(jobboard.status_line()), false])
 		if not jobboard.active.is_empty():
 			out.append(["DROP JOB", func(): main.ui.toast(jobboard.abandon()), false])
+	out.append(["SCAN: " + scan_mode.to_upper(), func(): main.ui.toast(scan_here()), false])
+	out.append(["GUIDE ME", func(): main.ui.toast(guide_me()), false])
 	if pack.count("chalk") > 0:
 		out.append(["CHALK", func(): main.ui.toast(drop_chalk()), false])
 	return out
@@ -268,3 +280,28 @@ func say_to(who: Person, text: String) -> String:
 		_:
 			main.people.do(who, "small")
 	return r["topic"]
+
+
+var scan_mode := "surface"
+
+
+## one SCAN button: it does the current mode, then moves to the next (surface, life, air)
+func scan_here() -> String:
+	var c: Vector3 = main.captain.global_position
+	var f: Vector2 = main.captain.facing if main.captain.moving_speed < 0.2 else Vector2.ZERO
+	var r := world.scan(scan_mode, Vector2(c.x, c.z), Vector2.ZERO)
+	var modes := ["surface", "life", "air"]
+	scan_mode = modes[(modes.find(scan_mode) + 1) % 3]
+	return r["text"]
+
+
+## GUIDE ME walks to where the current job wants him, else to the job board
+func guide_me() -> String:
+	var id := "board"
+	if jobboard and not jobboard.active.is_empty():
+		var o: Dictionary = jobboard.active
+		var spot: int = o["from"] if o["stage"] == "pickup" else o["to"]
+		var v: Vector2 = jobboard.spot_vec(spot)
+		main.captain.go_to("world", v, false)
+		return "Guiding you to %s." % Jobs.SPOTS[spot][0]
+	return world.guide_me(id)
