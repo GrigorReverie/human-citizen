@@ -868,7 +868,6 @@ func wash(c: Vector3, radius: float, power: float, delta: float, dir := Vector3.
 			p.y = water_fn.call(p)
 			if _rng.randf() < 0.3:
 				_spray(p, d, power)
-				ripple(p, 0.8 * power)
 			elif air > 0.0 and _rng.randf() < 0.45 * power:
 				_mist(p, d, push)
 			continue

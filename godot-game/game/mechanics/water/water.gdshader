@@ -4,7 +4,7 @@
 // three flat tones by depth with a crisp wandering step between them (sandy shallows where the bed shows, green
 // middle, dark deep), a pale lapping waterline, long light strokes of sky sheen, darker gust patches (cat's paws)
 // that run downwind, and the shared effects lines on top (rings from steps and strokes, the wader's wake, rain
-// rings, wind dashes) from fx_water.gdshaderinc. Opaque, so a wader is cut at the waterline and the line pass
+// rings) from fx_water.gdshaderinc. Opaque, so a wader is cut at the waterline and the line pass
 // stays clean. Depth comes from the baked pond map (HaldenPond._bake): R = metres of water over the bed.
 shader_type spatial;
 render_mode unshaded, cull_disabled;
@@ -25,10 +25,12 @@ uniform bool vertex_depth = false;
 
 varying vec3 wp;
 varying vec4 vflow;
+varying vec2 vuv;                                  // rivers: metres along the channel, metres across it
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vflow = COLOR;
+	vuv = UV;
 }
 
 vec3 pal(int i, int k) {
@@ -43,6 +45,28 @@ vec3 pal(int i, int k) {
 	}
 	vec3 c[4] = vec3[](vec3(0.60, 0.58, 0.40), vec3(0.36, 0.47, 0.36), vec3(0.20, 0.32, 0.30), vec3(0.70, 0.79, 0.76));
 	return c[k];
+}
+
+// one layer of sky-sheen strokes: short tapered light strokes in cells along a1 (stroke length) and b1 (across).
+// Each stroke lives on its own clock (Grigor 2026-12-14: the water should feel alive): it grows in, holds,
+// shrinks away and rests a while, every stroke with its own period and phase, so the glints come and go.
+float sheen_stroke(float a1, float b1, float t) {
+	vec2 sk = vec2(floor(a1 / 3.2), floor(b1 / 0.75));
+	if (wx_hash(sk + 5.0) >= 0.45) {
+		return 0.0;
+	}
+	float per = mix(3.0, 7.5, wx_hash(sk + 9.1));
+	float ph = fract(t / per + wx_hash(sk + 6.3));
+	float life = smoothstep(0.0, 0.22, ph) * (1.0 - smoothstep(0.5, 0.75, ph));   // in, hold, out, then a rest
+	if (life <= 0.001) {
+		return 0.0;
+	}
+	float len = mix(0.5, 1.5, wx_hash(sk + 1.3)) * mix(0.45, 1.0, life);
+	float ca = (sk.x + 0.25 + 0.5 * wx_hash(sk + 2.7)) * 3.2;
+	float cb = (sk.y + 0.3 + 0.4 * wx_hash(sk + 4.4)) * 0.75;
+	float u_ = (a1 - ca) / len;
+	float wdt = 0.035 * (1.0 - u_ * u_);
+	return life * step(abs(u_), 1.0) * (1.0 - smoothstep(wdt * 0.6, wdt, abs(b1 - cb)));
 }
 
 // Engine downwash on the water (2026-12-14 sketch): every pod's jet (fx_wash0..3: x, power, z, reach) works the
@@ -82,20 +106,25 @@ vec4 wash_water(vec4 b, vec2 p, float t, inout float dim) {
 	float across = dot(lo, vec2(-dir.y, dir.x));
 	float len = mix(0.22, 0.45, wx_hash(cell + 1.7));
 	float dash = (1.0 - smoothstep(0.02, 0.035, abs(across))) * (1.0 - smoothstep(len - 0.05, len, abs(along)));
-	dash *= step(0.45 - 0.25 * P, h) * ruff;
-	// one or two broken rings running out past the patch, like the rings off a stone
-	float per = mix(5.5, 3.5, P);
-	float ph = (dist - t * (2.0 + 3.0 * P)) / per;
-	float rr = abs(fract(ph) - 0.5) * per;
-	float ring = 1.0 - smoothstep(0.04, 0.09 + 0.04 * P, rr);
-	ring *= smoothstep(0.5, 0.85, r) * (1.0 - smoothstep(1.1, 1.7, r)) * clamp(P * 3.0, 0.0, 1.0);
-	ring *= wx_step(0.5, wx_noise(vec2(a * 3.0 + floor(ph) * 1.7, floor(ph) * 3.1)));
+	dash *= step(0.72 - 0.15 * P, h);
+	// gusts: rough patches fanning out past the jet in surges, broken into sectors like squalls on a lake
+	// (no drawn rings: Grigor 2026-12-14 found the long ring lines intrusive and unreal)
+	float per = mix(9.0, 6.0, P);
+	float fz = (dist - t * (3.0 + 5.0 * P)) / per;
+	float fr = fract(fz);
+	float fband = smoothstep(0.0, 0.12, fr) * (1.0 - smoothstep(0.3, 0.85, fr));
+	float sector = wx_noise(vec2(a * 3.5 + floor(fz) * 2.3, floor(fz) * 1.7 + 0.5));
+	float gz = clamp(P * 3.0, 0.0, 1.0) * smoothstep(0.3, 0.6, r) * (1.0 - smoothstep(0.95, 1.8, r));
+	float g2 = wx_noise(vec2(a * 9.0, dist * 0.8 - t * 4.0)) * 0.6 + wx_noise(p * 0.9 + t * 0.3) * 0.4;
+	float gust = fband * smoothstep(0.4, 0.62, sector) * gz * wx_step(0.42, g2);
+	ruff = max(ruff, gust);
+	float ring = 0.0;
 	// strong: white churn round the jet, and the surface under it pressed flat and dark
 	float strong = smoothstep(0.3, 0.75, P);
 	float band = smoothstep(0.08, 0.16, r) * (1.0 - smoothstep(0.3, 0.55, r));
 	float churn = strong * band * wx_step(0.48, wx_noise(vec2(a * 7.0, dist * 1.3 - t * 9.0)) * 0.7 + wx_noise(vec2(a * 17.0, dist * 3.0 - t * 14.0)) * 0.3);
 	dim = max(dim, strong * (1.0 - smoothstep(0.07, 0.16, r)));
-	return vec4(ruff, dash, ring, churn);
+	return vec4(ruff, dash * step(0.5, ruff), ring, churn);
 }
 
 void fragment() {
@@ -129,24 +158,20 @@ void fragment() {
 	// over deeper water (a painter's touch, not stripes)
 	vec2 sc = vec2(0.7071, 0.7071);                   // screen-right on the ground
 	vec2 sn = vec2(0.7071, -0.7071);                  // screen-up
-	float a1 = dot(p, sc) + t * 0.06;
-	float b1 = dot(p, sn);
-	if (fspd > 0.02) {
-		// running water: the strokes lie along the current and slide downstream with it
-		vec2 fd = normalize(fdir + vec2(1e-4));
-		a1 = dot(p, fd) - t * fspd * 0.8;
-		b1 = dot(p, vec2(-fd.y, fd.x));
-	}
-	vec2 sk = vec2(floor(a1 / 3.2), floor(b1 / 0.75));
-	float sh_ = wx_hash(sk + 5.0);
-	float stroke = 0.0;
-	if (sh_ < 0.35) {
-		float len = mix(0.5, 1.5, wx_hash(sk + 1.3));
-		float ca = (sk.x + 0.25 + 0.5 * wx_hash(sk + 2.7)) * 3.2;
-		float cb = (sk.y + 0.3 + 0.4 * wx_hash(sk + 4.4)) * 0.75;
-		float u_ = (a1 - ca) / len;
-		float wdt = 0.035 * (1.0 - u_ * u_);
-		stroke = step(abs(u_), 1.0) * (1.0 - smoothstep(wdt * 0.6, wdt, abs(b1 - cb)));
+	float stroke;
+	if (vertex_depth && fspd > 0.02) {
+		// running water: the strokes lie in the ribbon's own along/across metres (so they follow the bends and never
+		// twist), and slide downstream in two crossfaded layers that restart every few seconds, so the slide never
+		// shears where the speed changes along the river
+		float T = 4.0;
+		float ph0 = fract(t / T);
+		float ph1 = fract(t / T + 0.5);
+		float k0 = 1.0 - abs(2.0 * ph0 - 1.0);
+		float s0 = sheen_stroke(vuv.x - fspd * 0.8 * T * ph0, vuv.y, t);
+		float s1 = sheen_stroke(vuv.x - fspd * 0.8 * T * ph1 + 1.6, vuv.y + 0.37, t + 2.3);
+		stroke = s0 * k0 + s1 * (1.0 - k0);
+	} else {
+		stroke = sheen_stroke(dot(p, sc) + t * 0.06, dot(p, sn), t);
 	}
 	base = mix(base, pal(palette, 3), stroke * 0.32 * max(smoothstep(0.5, 1.0, d), 0.8 * step(0.02, fspd)) * (1.0 - wx_b.z * 0.6));
 	// cat's paws: gusts darken and roughen patches of the surface that run downwind
@@ -160,22 +185,13 @@ void fragment() {
 	float dim = 0.0;
 	vec4 ww = wash_water(fx_wash0, p, t, dim) + wash_water(fx_wash1, p, t, dim) + wash_water(fx_wash2, p, t, dim) + wash_water(fx_wash3, p, t, dim);
 	ww = clamp(ww, 0.0, 1.0);
-	base = mix(base, base * 0.8 + vec3(0.07, 0.09, 0.1), ww.x * 0.85);   // roughened water scatters the sky: a paler, greyer patch
+	base = mix(base, mix(base, pal(palette, 3), 0.36), ww.x);   // roughened water scatters the sky: a silvery patch
 	base = mix(base, pal(palette, 2) * 0.8, dim * 0.85);
 	// rain dulls the water towards the grey sky
 	base = mix(base, base * 0.88 + vec3(0.04, 0.05, 0.06), wx_a.x * 0.6);
 	float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
 	vec3 lit = paint_light(base, vec3(0.0, 1.0, 0.0), vis);
 	vec3 col = fx_water_paint(p, base, lit);
-	// rough patch: a scatter of short crisp dashes inside each cat's paw
-	if (paw > 0.01) {
-		vec2 cs = vec2(0.7, 0.28);
-		vec2 cell = floor(q / cs);
-		vec2 f = q / cs - cell;
-		float h = wx_hash(cell + 2.0);
-		float dash = fx_line((f.y - 0.5) * cs.y, 0.012) * (1.0 - smoothstep(0.25, 0.32, abs(f.x - 0.3 - 0.4 * h))) * step(0.45, h);
-		col = mix(col, mix(lit, vec3(0.92, 0.95, 0.96), 0.5), dash * paw);
-	}
 	col = mix(col, mix(lit, vec3(0.93, 0.96, 0.97), 0.6), ww.y);
 	col = mix(col, mix(lit, vec3(0.93, 0.96, 0.97), 0.65), ww.z * 0.85);
 	col = mix(col, vec3(0.9, 0.94, 0.95), ww.w * 0.92);
