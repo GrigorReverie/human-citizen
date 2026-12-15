@@ -108,8 +108,8 @@ func actions() -> Array:
 	return out
 
 
-func flight_actions(t20: T20Ship) -> Array:
-	return voyage.flight_actions(t20) if voyage else []
+func flight_actions(s: Node) -> Array:
+	return voyage.flight_actions(s) if voyage else []
 
 
 func press(id: String) -> bool:

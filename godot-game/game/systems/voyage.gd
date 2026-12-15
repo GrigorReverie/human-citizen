@@ -15,10 +15,11 @@ const WORLDS := {
 }
 const FUEL_PER_HOUR := 0.05          # of a tank
 const ASCENT_MIN_ALT := 80.0         # m, he must be in the air above this
-const ASCENT_T := 40.0
-const DESCENT_T := 40.0
+const ASCENT_T := 60.0
+const DESCENT_T := 45.0
+const LOW_ALT := 400.0              # m: the descent hands the stick back here (Tessaly only for now, Grigor 12-15)
 const TRANSIT_PER_HOUR := 6.0        # real seconds per game hour
-const ORBIT_KM := 80.0
+const ORBIT_KM := 100.0
 const BANDS := [["ground", 0.0], ["low air", 0.5], ["cloud deck", 2.0], ["high air", 9.0], ["thin air", 40.0], ["space", 70.0]]
 
 var main: Node3D
@@ -31,6 +32,8 @@ var transit_hours := 0.0
 var _hours_done := 0.0
 var last_said := ""
 var visits := {"tessaly": 1}
+var ship: Node = null                # the flying ship (T-20 or Brask): the voyage drives her height
+var _from_m := 0.0
 
 
 func setup(m: Node3D) -> void:
@@ -73,15 +76,16 @@ func _eff_engines() -> float:
 
 # ------------------------------------------------------------------ what the HUD may offer
 ## [[label, id, main], ...] while the T-20 is in flight
-func flight_actions(t20: T20Ship) -> Array:
+func flight_actions(s: Node) -> Array:
 	var out := []
+	if phase in ["ground", "air"]:
+		ship = s
 	match phase:
 		"ground", "air":
-			if t20.phase == "air" and t20.alt >= ASCENT_MIN_ALT:
+			if s.phase == "air" and s.alt >= ASCENT_MIN_ALT:
 				out.append(["TO ORBIT", "voy_up", false])
 		"orbit":
-			if at != "pell":
-				out.append(["TO PELL", "voy_pell", false])
+			# Pell is parked (Grigor 12-15 17:04Z: "let's not do the moon part"); the logic stays for later
 			if at != "tessaly":
 				out.append(["TO TESSALY", "voy_tessaly", false])
 			if at != "station" and at == "tessaly":
@@ -115,8 +119,9 @@ func press(id: String) -> String:
 
 # ------------------------------------------------------------------ the legs
 func ascend() -> String:
-	var t20: T20Ship = main.t20
-	if phase not in ["ground", "air"] or t20.phase != "air" or t20.alt < ASCENT_MIN_ALT:
+	var s: Node = ship if ship != null else main.t20
+	ship = s
+	if phase not in ["ground", "air"] or s.phase != "air" or s.alt < ASCENT_MIN_ALT:
 		return "Climb above %d m first." % int(ASCENT_MIN_ALT)
 	if _eff_engines() < 0.3:
 		return "The engines are too worn for the climb."
@@ -125,6 +130,7 @@ func ascend() -> String:
 	main.systems.life.state.fuel -= 0.1
 	phase = "ascent"
 	t = 0.0
+	_from_m = s.alt
 	return "Climbing through the clouds. Hold on."
 
 
@@ -159,6 +165,7 @@ func descend() -> String:
 		return "The engines are too worn to land on Pell."
 	phase = "descent"
 	t = 0.0
+	_from_m = alt_km * 1000.0
 	return "Descending to %s." % WORLDS[at]["name"]
 
 
@@ -191,7 +198,7 @@ func _process(dt: float) -> void:
 	match phase:
 		"ascent":
 			t += dt
-			alt_km = ORBIT_KM * smoothstep(0.0, 1.0, t / ASCENT_T)
+			alt_km = lerpf(_from_m, ORBIT_KM * 1000.0, smoothstep(0.0, 1.0, t / ASCENT_T)) / 1000.0
 			if t >= ASCENT_T:
 				alt_km = ORBIT_KM
 				phase = "orbit"
@@ -213,7 +220,7 @@ func _process(dt: float) -> void:
 				_say("Arrived at %s." % WORLDS[dest]["name"])
 		"descent":
 			t += dt
-			alt_km = ORBIT_KM * (1.0 - smoothstep(0.0, 1.0, t / DESCENT_T))
+			alt_km = lerpf(_from_m, LOW_ALT, smoothstep(0.0, 1.0, t / DESCENT_T)) / 1000.0
 			if t >= DESCENT_T:
 				alt_km = 0.0
 				_land()
@@ -221,12 +228,33 @@ func _process(dt: float) -> void:
 			alt_km = ORBIT_KM
 		_:
 			alt_km = 0.0
+	_hold_ship()
 	if main.get("_env") != null and main._env and phase in ["ascent", "descent", "orbit", "transit", "approach", "docked"]:
 		main._env.background_color = main._env.background_color.lerp(Color(0.02, 0.02, 0.05), sky_k())
 
 
+## on a voyage leg the ship's height follows the leg, and she holds still over the ground (no drift, no re-anchor)
+func _hold_ship() -> void:
+	if phase in ["ground", "air"] or ship == null or not is_instance_valid(ship) or ship.get("core") == null:
+		return
+	var fc: FlightCore = ship.core
+	fc.y = main.ground_height(fc.pos.x, fc.pos.y) + alt_km * 1000.0
+	fc.vy = 0.0
+	fc.vel = Vector2.ZERO
+
+
 func _land() -> void:
 	var w: Dictionary = WORLDS[at]
+	if at == "tessaly" and ship != null and is_instance_valid(ship) and ship.get("core") != null and (ship.get("flying") == true or ship == main.get("flight")):
+		# back in the low air: the stick is his again where the descent ended
+		phase = "air"
+		alt_km = 0.0
+		ship.core.hold_y = ship.core.y
+		main.systems.wear.bump("hull", 0.02)
+		main.systems.wear.bump("engines", 0.015)
+		visits[at] = int(visits.get(at, 0)) + 1
+		_say("Back in the low air over Tessaly. She is yours.")
+		return
 	phase = "ground"
 	var wear: ShipWear = main.systems.wear
 	wear.bump("hull", 0.02 if w["air"] else 0.01)

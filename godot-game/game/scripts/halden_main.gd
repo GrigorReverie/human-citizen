@@ -114,6 +114,7 @@ func _ready() -> void:
 	_build_hud()
 	_add_t20()
 	_add_systems()
+	sky = SkyClouds.new(); sky.name = "SkyClouds"; add_child(sky); sky.setup(self)   # the climb lab's clouds, far land, globe
 	if _opts.get("park", "") == "1":   # Brask shows by default again (Grigor 12-15 15:49Z); park=1 hides her
 		_park_brask()
 	if place.get("cave_lip") != null:
@@ -259,6 +260,7 @@ func _add_t20() -> void:
 var _brask_home := Vector3.ZERO
 var _crew_home := []
 var brask_parked := false
+var sky: SkyClouds
 
 
 func _add_systems() -> void:

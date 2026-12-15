@@ -445,7 +445,7 @@ func _fly(dt: float) -> void:
 	if core.vy < 0.0:
 		core.vy = maxf(core.vy, -sqrt(2.0 * ACC_DOWN * maxf(alt - lo, 0.0)) - 0.3)   # brakes softly onto the floor
 	var before := alt
-	core.step(dt, minf(lo, maxf(alt, 0.0)), MAX_ALT)
+	core.step(dt, minf(lo, maxf(alt, 0.0)), main.alt_ceiling())
 	# over the pad, hands off, low: she drifts onto the centre
 	if on_pad() and low and l.length() <= 0.08 and r.length() <= 0.08 and core.mode == "hover" and (descending or auto_land):
 		core.pos += (pad - core.pos) * minf(1.0, dt * 0.8)
