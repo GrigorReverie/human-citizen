@@ -15,6 +15,9 @@ var marks: Marks
 var aimfire: AimFire
 var collar: DockingCollar
 var wear: ShipWear
+var jobboard: Jobs
+var clues: Clues
+var talk: TalkLearn
 
 
 func setup(m: Node3D) -> void:
@@ -50,6 +53,13 @@ func setup(m: Node3D) -> void:
 		life.name = "ShipLife"
 		add_child(life)
 		life.setup(m, m.t20)
+	clues = Clues.new()
+	talk = TalkLearn.new()
+	if life:
+		jobboard = Jobs.new()
+		jobboard.name = "Jobs"
+		add_child(jobboard)
+		jobboard.setup(m)
 	jobs = ToolJobs.new(pack, [life.state.supplies, life.state.locker, life.state.hold] if life else [])
 	if life:
 		wear = ShipWear.new()
@@ -63,6 +73,15 @@ func actions() -> Array:
 	var out := []
 	if life:
 		out.append_array(life.actions())
+	if jobboard:
+		if jobboard.at_pickup():
+			out.append(["LOAD CRATES", "job_load", true])
+		elif jobboard.at_drop():
+			out.append(["UNLOAD", "job_unload", true])
+		elif jobboard.near_board():
+			if jobboard.active.is_empty():
+				out.append(["TAKE JOB", "job_take", true])
+			out.append(["NEXT JOB", "job_next", false])
 	if wear and wear.near_shop():
 		out.append(["SUPPLIES", "shop_buy", false])
 	if aimfire and aimfire.fire_visible():
@@ -71,6 +90,19 @@ func actions() -> Array:
 
 
 func press(id: String) -> bool:
+	if id.begins_with("job_"):
+		var said := ""
+		match id:
+			"job_take":
+				said = jobboard.accept()
+			"job_next":
+				said = jobboard.next_offer()
+			"job_load":
+				said = jobboard.load_crates()
+			"job_unload":
+				said = jobboard.unload_crates()
+		main.ui.toast(said)
+		return true
 	if id == "shop_buy":
 		main.ui.toast(wear.buy(_next_buy()))
 		return true
@@ -102,6 +134,10 @@ func self_items() -> Array:
 	out.append(["PACK", func(): main.ui.toast(pack.line()), false])
 	var fam := gear.set_of()
 	out.append(["SUIT OFF" if fam != "" else "SUIT ON", func(): main.ui.toast(toggle_suit()), false])
+	if jobboard:
+		out.append(["JOB", func(): main.ui.toast(jobboard.status_line()), false])
+		if not jobboard.active.is_empty():
+			out.append(["DROP JOB", func(): main.ui.toast(jobboard.abandon()), false])
 	if pack.count("chalk") > 0:
 		out.append(["CHALK", func(): main.ui.toast(drop_chalk()), false])
 	return out
@@ -161,3 +197,60 @@ func _next_buy() -> String:
 		return ShipWear.PARTS[w][1]
 	_buy_i += 1
 	return ["meal", "water", "ammo", "chalk"][_buy_i % 4]
+
+
+## ring entries on a person: WORK? (they pitch), TAKE JOB (their offer), ASK AROUND (a clue)
+func person_items(who: Person) -> Array:
+	var out := []
+	if who.kind != "pad" or not main.people._can_talk(who):
+		return out
+	if jobboard:
+		if jobboard.pending_from(who) and jobboard.active.is_empty():
+			out.append(["TAKE JOB", func(): main.ui.toast(jobboard.accept_from(who)), false])
+		elif Jobs.PITCH.has(who.role):
+			out.append(["WORK?", func(): ask_work(who), false])
+	out.append(["ASK AROUND", func(): ask_around(who), false])
+	return out
+
+
+func ask_work(who: Person) -> void:
+	who.met = true
+	var line := jobboard.pitch(who)
+	if line == "":
+		line = "Nothing going."
+	talk.choose("work")
+	main.people.say(who, line)
+	if jobboard.pending_from(who):
+		main.ui.toast(jobboard.describe(jobboard.offers[jobboard.sel]))
+
+
+func ask_around(who: Person) -> void:
+	who.met = true
+	talk.choose("clue")
+	var c := clues.next_for(who)
+	if c.is_empty():
+		main.people.say(who, "Nothing new from me." if who.tie > -10.0 else "Ask someone else.")
+		return
+	clues.learn(c, who.first)
+	main.people.leads.append([who.first, c["text"]])
+	main.people.say(who, c["text"])
+
+
+## free typing at someone: matched or learned, then answered by the same code the buttons use
+func say_to(who: Person, text: String) -> String:
+	var r := talk.ask(text)
+	if not r["known"]:
+		main.people.say(who, "I am not sure what you mean. Try one of the questions.")
+		return ""
+	match r["topic"]:
+		"work":
+			ask_work(who)
+		"clue":
+			ask_around(who)
+		"rumour":
+			main.people.do(who, "rumour")
+		"small":
+			main.people.do(who, "small")
+		_:
+			main.people.do(who, "small")
+	return r["topic"]

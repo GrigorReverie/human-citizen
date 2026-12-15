@@ -1681,6 +1681,9 @@ func person_items(who: Person) -> Array:
 				people.say(who, rs), who.roe == rk])
 		out.append(["TAKE COVER", func(): _take_cover(who), false])
 		out.append(["OVERWATCH", func(): _overwatch(who), false])
+	var sy4 = main.get("systems")
+	if sy4:
+		out.append_array(sy4.person_items(who))
 	out.append(["LOOK", func(): look_at_person(who), false])
 	return out
 
