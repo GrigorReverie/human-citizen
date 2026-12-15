@@ -970,16 +970,7 @@ func _actions_now() -> Array:
 	var sy = main.get("systems")
 	if sy and cap.mode == "world":
 		out.append_array(sy.actions())
-	if t2 and cap.mode == "world" and t2.can_board(cap.global_position):
-		out.append(["FLY T-20", "t20_board", true])
-	if t2 and cap.mode == "world" and t2.phase == "parked" and not t2.flying and t2.near_ship(cap.global_position, 16.0):
-		if t2.aboard_count() > 0 or t2.boarding_count() > 0:
-			out.append(["UNLOAD CREW", "t20_crew_out", false])
-		out.append(["RAMP UP" if t2.ramp > 0.5 else "RAMP DOWN", "t20_ramp", false])
-		if t2.inside or Vector2(t2.to_local(cap.global_position).x - 4.85, t2.to_local(cap.global_position).z - 3.0).length() < 3.4:
-			out.append(["CLOSE DOOR" if t2.door_is_open() else "OPEN DOOR", "t20_door", false])
-		if not main.people.squad.is_empty() and t2.passengers.size() < main.people.squad.size():
-			out.append(["BOARD CREW", "t20_crew_in", false])
+	# (the T-20's ramp, doors, seat and crew options are floating icons now: marker_specs(), no bottom buttons)
 	if ship_open:
 		return out
 	if cap.mode == "cave" and cap.cave:
@@ -1153,6 +1144,10 @@ func press(id: String) -> void:
 			if c:
 				c.directional = not c.directional
 				ui.toast("Directional: push the stick where you want her to go on screen." if c.directional else "Relative: stick up flies her ahead, sideways turns her; the height stick slides her.")
+		"t20_toseat":
+			var ts: T20Ship = main.t20
+			var sp2: Vector3 = ts.global_transform * Vector3(6.3, 0.0, 0.0)
+			cap.go_to("world", Vector2(sp2.x, sp2.z), false)
 		"t20_ramp":
 			main.t20.toggle_ramp()
 		"t20_door":
@@ -1630,6 +1625,19 @@ func marker_specs() -> Array:
 		if t2.aboard_count() > 0 or t2.boarding_count() > 0:
 			its.append(["UNLOAD CREW", "t20_crew_out", false])
 		out.append({"key": "t20_door", "pos": dw + Vector3(0, 2.2, 0), "icon": "door", "r": 7.0, "items": its})
+	# inside the T-20: the cockpit door, the pilot's seat and the cabin spots (galley, bunk, panels ...)
+	if t2 and cap.mode == "world" and not t2.flying and t2.phase == "parked" and t2.inside:
+		var seat_its := []
+		if t2.can_board(cap.global_position):
+			seat_its.append(["FLY T-20", "t20_board", true])
+		else:
+			seat_its.append(["TO THE SEAT", "t20_toseat", true])
+		out.append({"key": "t20_seat", "pos": t2.global_transform * Vector3(6.3, T20Ship.FLOOR_H + 1.9, 0.0), "icon": "seat", "r": 12.0, "items": seat_its})
+		out.append({"key": "t20_cab_door", "pos": t2.global_transform * Vector3(5.5, T20Ship.FLOOR_H + 1.5, 0.0), "icon": "door", "r": 4.5,
+			"items": [["CLOSE DOOR" if t2.door_is_open() else "OPEN DOOR", "t20_door", true]]})
+		var sy = main.get("systems")
+		if sy and sy.life:
+			out.append_array(sy.life.markers())
 	# the Brask's chair, from anywhere aboard
 	if cap.mode == "ship" and fl.inside >= 0.999:
 		var cs: Vector3 = main.interior.to_world(Interior.spot("chair"))

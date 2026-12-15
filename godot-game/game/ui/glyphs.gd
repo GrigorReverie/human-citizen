@@ -81,6 +81,28 @@ static func shape(g: String) -> Array:
 			return [[Vector2(-8, 0), Vector2(0, -8), Vector2(8, 0)], [Vector2(-5, -2), Vector2(-5, 8), Vector2(5, 8), Vector2(5, -2)]]
 		"fix":
 			return [[Vector2(-8, 8), Vector2(2, -2)], _arc(5.0, -2.6, 2.2, Vector2(4, -4)), [Vector2(-9, 5), Vector2(-5, 9)]]
+		"ramp":
+			return [[Vector2(-10, 7), Vector2(10, -5)], [Vector2(-10, 7), Vector2(10, 7), Vector2(10, -5)], [Vector2(-3, 7), Vector2(-3, 3)], [Vector2(3, 7), Vector2(3, 0)]]
+		"door":
+			return [[Vector2(-6, 10), Vector2(-6, -10), Vector2(6, -10), Vector2(6, 10), Vector2(-6, 10)], [Vector2(2.5, 0.5), Vector2(3.5, 0.5)]]
+		"cup":
+			return [[Vector2(-6, -6), Vector2(-5, 7), Vector2(3, 7), Vector2(4, -6), Vector2(-6, -6)], [Vector2(4, -3), Vector2(8, -3), Vector2(8, 2), Vector2(4, 2)], [Vector2(-3, -10), Vector2(-3, -8)], [Vector2(1, -10), Vector2(1, -8)]]
+		"bed":
+			return [[Vector2(-9, 7), Vector2(-9, -3)], [Vector2(-9, 3), Vector2(9, 3), Vector2(9, 7)], [Vector2(-9, 3), Vector2(-9, 3.2)], _circle(2.4, Vector2(-5, -1), 8), [Vector2(-2, 3), Vector2(-2, -2), Vector2(8, -2), Vector2(8, 3)]]
+		"locker":
+			return [[Vector2(-6, -9), Vector2(6, -9), Vector2(6, 9), Vector2(-6, 9), Vector2(-6, -9)], [Vector2(0, -9), Vector2(0, 9)], [Vector2(-2.5, 0), Vector2(-2.5, 1.5)], [Vector2(2.5, 0), Vector2(2.5, 1.5)]]
+		"light":
+			return [_arc(6.0, -2.6, -0.54, Vector2(0, -2), 12), [Vector2(-3.7, 2.2), Vector2(-3, 6), Vector2(3, 6), Vector2(3.7, 2.2)], [Vector2(-2, 9), Vector2(2, 9)]]
+		"screen":
+			return [[Vector2(-9, -6), Vector2(9, -6), Vector2(9, 4), Vector2(-9, 4), Vector2(-9, -6)], [Vector2(-3, 8), Vector2(3, 8)], [Vector2(0, 4), Vector2(0, 8)], [Vector2(-5, 0), Vector2(-2, -2), Vector2(1, 1), Vector2(5, -3)]]
+		"crate":
+			return [[Vector2(-8, -3), Vector2(0, -8), Vector2(8, -3), Vector2(8, 6), Vector2(0, 9), Vector2(-8, 6), Vector2(-8, -3)], [Vector2(-8, -3), Vector2(0, 2), Vector2(8, -3)], [Vector2(0, 2), Vector2(0, 9)]]
+		"suit":
+			return [[Vector2(-4, -9), Vector2(-9, -4), Vector2(-7, 0), Vector2(-5, -2), Vector2(-5, 9), Vector2(-1, 9), Vector2(0, 3), Vector2(1, 9), Vector2(5, 9), Vector2(5, -2), Vector2(7, 0), Vector2(9, -4), Vector2(4, -9), Vector2(0, -6), Vector2(-4, -9)]]
+		"wrench":
+			return [[Vector2(-8, 8), Vector2(2, -2)], _arc(5.0, -2.6, 2.2, Vector2(4, -4)), [Vector2(-9, 5), Vector2(-5, 9)]]
+		"flame":
+			return [[Vector2(0, -9), Vector2(5, -2), Vector2(6, 4), Vector2(3, 8), Vector2(-3, 8), Vector2(-6, 4), Vector2(-4, -1), Vector2(-1, 1), Vector2(0, -9)]]
 		"stand":
 			return [[Vector2(0, -9), Vector2(0, 9)], [Vector2(-5, -4), Vector2(0, -9), Vector2(5, -4)]]
 		"group_fire":
@@ -144,3 +166,16 @@ static func draw_on(ci: CanvasItem, g: String, centre: Vector2, col: Color, scal
 			for q in pl:
 				pts.append(centre + (q as Vector2) * scale)
 			ci.draw_polyline(pts, dark if pass_i == 0 else col, 3.0 if pass_i == 0 else 1.5, true)
+
+
+## the glyph scaled so its longest side is `fit` pixels: every floating icon reads the same size (a ramp is no bigger
+## than a door)
+static func fit_scale(g: String, fit: float) -> float:
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	for pl in shape(g):
+		for q in pl:
+			lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y))
+			hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+	var e := maxf(hi.x - lo.x, hi.y - lo.y)
+	return fit / maxf(e, 1.0)

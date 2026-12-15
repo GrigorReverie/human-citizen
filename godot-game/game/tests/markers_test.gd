@@ -55,6 +55,29 @@ func _process(_d) -> bool:
 			main.captain.global_position = Vector3(-80, 0, 80)
 		50:
 			ok(main.hud.use_markers._marks.is_empty(), "icons go when he walks away")
-			print("MARKERS TEST: %d failed" % fails)
-			quit(1 if fails > 0 else 0)
+			var t2: T20Ship = main.t20
+			t2.ramp = 1.0
+			t2.ramp_cmd = 1
+			main.captain.global_position = t2.spot_world(Vector2(2.0, 0.0)) + Vector3(0, 0.1, 0)
+		60:
+			var t2: T20Ship = main.t20
+			ok(t2.inside, "he is inside the T-20")
+			var um: UseMarkers = main.hud.use_markers
+			ok(um._marks.has("life_galley") and um._marks.has("life_booth"), "cabin spots float icons (%s)" % [um._marks.keys()])
+			var acts: Array = main.hud._actions_now()
+			var lab := acts.map(func(a): return a[0])
+			ok(not lab.has("EAT") and not lab.has("RAMP DOWN") and not lab.has("RAMP UP") and not lab.has("OPEN DOOR") and not lab.has("CLOSE DOOR"), "no bottom buttons for them (%s)" % [lab])
+			ok(main.systems.life.get("_icons") == null, "the yellow spheres are gone")
+			var e1 := 1.0 / Glyphs.fit_scale("ramp", 1.0)
+			var e2 := 1.0 / Glyphs.fit_scale("door", 1.0)
+			ok(absf(Glyphs.fit_scale("ramp", 14.0) * e1 - Glyphs.fit_scale("door", 14.0) * e2) < 0.01, "ramp and door icons fit the same size")
+			um._tap("life_galley")
+			ok(main.hud.ring_menu.visible and main.hud.ring_labels().has("EAT") and main.hud.ring_labels().has("DRINK"), "tap the galley icon: EAT / DRINK (%s)" % [main.hud.ring_labels()])
+			main.hud.close_ring()
+			main.captain.global_position = Vector3(-80, 0, 80)
+		70:
+			ok(main.hud.use_markers._marks.is_empty(), "icons gone again outside")
+	if f == 75:
+		print("MARKERS TEST: %d failed" % fails)
+		quit(1 if fails > 0 else 0)
 	return false

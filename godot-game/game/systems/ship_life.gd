@@ -6,8 +6,8 @@ extends Node
 ## frame as the SLOTS in t20.gd. Spots follow the cabin layout in blender/t20/t22_int.py (frames FR k at x = 5.5 - 1.5 k).
 ## The HUD asks actions() each frame and calls press(id); the buttons themselves belong to the interface thread.
 
-const REACH := 1.3                     # m: how close he must stand to use a spot
-const SHOW := 3.4                      # m: the use icon shows inside this
+const REACH := 1.3                     # m: how close he must stand for a spot's own button (icons work from SHOW)
+const SHOW := 3.4                      # m: the floating use icon shows inside this
 const EAT_T := 5.0
 const SLEEP_HOURS := 8.0
 
@@ -34,7 +34,6 @@ var store_open := ""                   # which store the last open call showed (
 var busy := 0.0                        # eating / sitting seconds left (he can walk off any time)
 var sitting := ""                      # "booth" while seated
 var _lamps: Array[OmniLight3D] = []
-var _icons := {}                       # spot id -> MeshInstance3D
 var _t := 0.0
 var _fade: ColorRect
 var last_said := ""
@@ -55,20 +54,7 @@ func setup(m: Node3D, ship: T20Ship) -> void:
 		l.visible = false
 		t20.add_child(l)
 		_lamps.append(l)
-	var mat: ShaderMaterial = main.toon(Color(0.88, 0.64, 0.23), 1.3, 0.0)
-	for k in SPOTS:
-		var d := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.11
-		sm.height = 0.3
-		sm.radial_segments = 4
-		sm.rings = 2
-		d.mesh = sm
-		d.material_override = mat
-		d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		d.visible = false
-		t20.add_child(d)
-		_icons[k] = d
+	# the use icons are the HUD's floating line icons now (ui/use_markers.gd), no more yellow spheres in the cabin
 
 
 ## the captain's place in ship-local Blender x, y, or INF when he is not in the cabin
@@ -99,7 +85,11 @@ func spot_pos(k: String) -> Vector2:
 
 ## HUD buttons for the spot he stands at: [[label, id, main], ...]
 func actions() -> Array:
-	var k := spot_here()
+	return acts_for(spot_here())
+
+
+## the options of one spot (its floating icon's menu)
+func acts_for(k: String) -> Array:
 	if k == "":
 		return []
 	var out: Array = []
@@ -109,6 +99,24 @@ func actions() -> Array:
 		out = [["STAND", "life_stand", true]]
 	if k == "galley" and state.supplies.count("meal") == 0:
 		out[0] = ["NO MEALS", "life_eat", false]
+	return out
+
+
+const ICON := {"booth": "seat", "galley": "cup", "bunk": "bed", "locker": "locker", "switch": "light", "panel": "screen",
+	"boxes": "crate", "shelf": "crate", "suits": "suit", "bay": "wrench", "fire": "flame"}
+
+
+## floating icons for the spots near him inside the cabin (the old game's use icons): [{key, pos, icon, r, items}]
+func markers() -> Array:
+	var out := []
+	var c := cabin_pos()
+	if c.x == INF or t20 == null:
+		return out
+	for k in SPOTS:
+		var p: Vector2 = SPOTS[k]["p"]
+		if c.distance_to(p) > SHOW:
+			continue
+		out.append({"key": "life_" + k, "pos": t20.global_transform * Vector3(p.x, T20Ship.FLOOR_H + 1.3, -p.y), "icon": ICON[k], "r": SHOW + 1.0, "items": acts_for(k)})
 	return out
 
 
@@ -261,15 +269,6 @@ func _process(delta: float) -> void:
 	var c := cabin_pos()
 	if sitting != "" and (here != "booth" or main.captain.stance == 0):
 		sitting = ""
-	for k in _icons:
-		var d: MeshInstance3D = _icons[k]
-		var show := inside and c.x != INF and c.distance_to(SPOTS[k]["p"] as Vector2) < SHOW
-		d.visible = show
-		if show:
-			var p: Vector2 = SPOTS[k]["p"]
-			d.position = Vector3(p.x, T20Ship.FLOOR_H + 1.9 + sin(_t * 2.4) * 0.05, -p.y)
-			d.rotation.y = _t * 0.8
-			d.scale = Vector3.ONE * (1.25 if k == here else 0.85)
 	state.power = clampf(state.power - delta * (0.0006 if state.lights_on and inside else 0.0002), 0.0, 1.0) if t20.phase != "parked" else state.power
 
 
