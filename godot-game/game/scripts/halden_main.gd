@@ -21,6 +21,7 @@ var _stance_btn: Button
 var _cover_bar: ColorRect
 var _hud: CanvasLayer
 var t20: T20Ship
+var systems: GameSystems          # logic ported from the old game (systems/): ship life, day cycle, jobs, repair...
 const T20_SPOT := Vector2(30.0, 22.0)
 var cave: CavePlace              # the generated cave behind the cave rock (places/cave); link cave=<seed>, start=cave
 
@@ -112,6 +113,7 @@ func _ready() -> void:
 		InputMap.action_add_event("stance", ev)
 	_build_hud()
 	_add_t20()
+	_add_systems()
 	_park_brask()
 	if place.get("cave_lip") != null:
 		_add_cave()
@@ -256,6 +258,12 @@ func _add_t20() -> void:
 var _brask_home := Vector3.ZERO
 var _crew_home := []
 var brask_parked := false
+
+
+func _add_systems() -> void:
+	systems = GameSystems.new()
+	add_child(systems)
+	systems.setup(self)
 
 
 func _park_brask() -> void:

@@ -950,6 +950,9 @@ func _actions_now() -> Array:
 		else:
 			out.append(["LANDING" if t2.phase == "landing" else "LAND", "t20_land", true])
 		return out
+	var sy = main.get("systems")
+	if sy and cap.mode == "world":
+		out.append_array(sy.actions())
 	if t2 and cap.mode == "world" and t2.can_board(cap.global_position):
 		out.append(["FLY T-20", "t20_board", true])
 	if t2 and cap.mode == "world" and t2.phase == "parked" and not t2.flying and t2.near_ship(cap.global_position, 16.0):
@@ -1071,6 +1074,10 @@ func _tap_slot(i: int) -> void:
 func press(id: String) -> void:
 	var cap = main.captain
 	var fl: Flight = main.flight
+	var sy = main.get("systems")
+	if sy and sy.press(id):
+		_act_key = ""
+		return
 	if id.begins_with("cave_") and cap.cave:
 		cap.cave.press(id)
 		_act_key = ""
@@ -1766,6 +1773,9 @@ func ring_items(vp: Vector2) -> Array:
 		out.append(["PLACE HOSTILE", func(): main.combat.place_hostile(gp["p"].x, gp["p"].y), false])
 		if not main.combat.hostiles.is_empty():
 			out.append(["CLEAR HOSTILES", func(): main.combat.clear_hostiles(), false])
+	var sy2 = main.get("systems")
+	if sy2:
+		out.append_array(sy2.ground_items(gp))
 	out.append(["LOOK", func():
 		var w: Vector3 = main.interior.to_world(gp["p"]) if gp["m"] == "ship" else Vector3(gp["p"].x, 0, gp["p"].y)
 		var d: Vector3 = w - cap.global_position
@@ -1820,6 +1830,9 @@ func person_items(who: Person) -> Array:
 				people.say(who, rs), who.roe == rk])
 		out.append(["TAKE COVER", func(): _take_cover(who), false])
 		out.append(["OVERWATCH", func(): _overwatch(who), false])
+	var sy4 = main.get("systems")
+	if sy4:
+		out.append_array(sy4.person_items(who))
 	out.append(["LOOK", func(): look_at_person(who), false])
 	return out
 
@@ -1914,6 +1927,9 @@ func self_items() -> Array:
 	out.append(["JOURNAL", func(): mg.open("jobs"), false])
 	out.append(["SHIP", func(): mg.open("ship"), false])
 	out.append(["MODE", func(): open_status(), false])
+	var sy3 = main.get("systems")
+	if sy3:
+		out.append_array(sy3.self_items())
 	if v:
 		out.append(["DRINK", func(): ui.toast(v.drink()), false])
 		out.append(["REST", func():
