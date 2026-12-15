@@ -62,9 +62,15 @@ float sheen_stroke(float a1, float b1, float t) {
 		return 0.0;
 	}
 	float len = mix(0.5, 1.5, wx_hash(sk + 1.3)) * mix(0.45, 1.0, life);
-	float ca = (sk.x + 0.25 + 0.5 * wx_hash(sk + 2.7)) * 3.2;
-	float cb = (sk.y + 0.3 + 0.4 * wx_hash(sk + 4.4)) * 0.75;
+	// it moves while it lives (Grigor 2026-12-15: lines should move a little, not only fade): a short drift along
+	// its length over its life, a slow sideways sway, and a gentle bend travelling along it
+	float hd = wx_hash(sk + 3.9);
+	float drift = (ph - 0.35) * mix(0.35, 0.7, hd) * (hd < 0.5 ? -1.0 : 1.0);
+	float sway = sin(t * mix(0.9, 1.6, wx_hash(sk + 8.2)) + hd * 6.28) * 0.05;
+	float ca = (sk.x + 0.35 + 0.3 * wx_hash(sk + 2.7)) * 3.2 + drift;
+	float cb = (sk.y + 0.3 + 0.4 * wx_hash(sk + 4.4)) * 0.75 + sway;
 	float u_ = (a1 - ca) / len;
+	cb += sin(u_ * 2.2 - t * 2.4 + hd * 9.0) * 0.025 * life;
 	float wdt = 0.035 * (1.0 - u_ * u_);
 	return life * step(abs(u_), 1.0) * (1.0 - smoothstep(wdt * 0.6, wdt, abs(b1 - cb)));
 }
@@ -167,8 +173,8 @@ void fragment() {
 		float ph0 = fract(t / T);
 		float ph1 = fract(t / T + 0.5);
 		float k0 = 1.0 - abs(2.0 * ph0 - 1.0);
-		float s0 = sheen_stroke(vuv.x - fspd * 0.8 * T * ph0, vuv.y, t);
-		float s1 = sheen_stroke(vuv.x - fspd * 0.8 * T * ph1 + 1.6, vuv.y + 0.37, t + 2.3);
+		float s0 = sheen_stroke(vuv.x - max(fspd, 0.25) * T * ph0, vuv.y, t);
+		float s1 = sheen_stroke(vuv.x - max(fspd, 0.25) * T * ph1 + 1.6, vuv.y + 0.37, t + 2.3);
 		stroke = s0 * k0 + s1 * (1.0 - k0);
 	} else {
 		stroke = sheen_stroke(dot(p, sc) + t * 0.06, dot(p, sn), t);
