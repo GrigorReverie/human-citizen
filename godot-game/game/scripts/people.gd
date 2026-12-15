@@ -390,6 +390,8 @@ func _crew_brain(p: Person, dt: float, cpos: Vector3) -> void:
 		"hold":
 			return
 		"goto":
+			if p.arrived() and _next_queued(p):
+				return
 			if p.arrived():
 				p.order = "hold"
 				p.act = "holding where you sent them"
@@ -397,6 +399,7 @@ func _crew_brain(p: Person, dt: float, cpos: Vector3) -> void:
 				if f != Vector2.ZERO:
 					# ship space shares the world axes while she sits at the landing heading (person.gd)
 					p.yaw = atan2(-f.x, -f.y)
+				_run_then(p)
 			return
 	if fl.phase != "parked":
 		# flight stations
@@ -478,6 +481,86 @@ func _follow(p: Person, dt: float) -> void:
 		p.face(cap.global_position)
 
 
+## ---- staged orders (the crew demo's "Then, once there"): what they do when they get to the spot ----
+## then: hold | guard | look | scan | hunt | watch | cover | ship (set by the order panel, run on arrival)
+func _next_queued(p: Person) -> bool:
+	var q: Array = p.get_meta("queue", [])
+	if q.is_empty():
+		return false
+	var nx: Vector2 = q.pop_front()
+	p.set_meta("queue", q)
+	if not p.go_to(p.mode, nx, false):
+		return false
+	return true
+
+
+func _run_then(p: Person) -> void:
+	var t: String = p.get_meta("then", "")
+	p.set_meta("then", "")
+	if t == "" or t == "hold":
+		return
+	match t:
+		"guard", "watch":
+			if p.status == "relaxed":
+				p.status = "sneak"
+			p.order = "hold"
+			p.act = "on guard here" if t == "guard" else "watching from here"
+			say(p, "On guard here." if t == "guard" else "Watching from here.")
+		"scan":
+			p.order = "hold"
+			p.act = "scanning the ground"
+			say(p, "Scanning the area.")
+		"look":
+			var o: Vector2 = p.lp
+			var pts: Array = []
+			for a in [0.0, 2.1, 4.2]:
+				pts.append(o + Vector2(cos(a), sin(a)) * 3.5)
+			pts.append(o)
+			p.set_meta("queue", pts)
+			p.order = "goto"
+			p.act = "looking round the spot"
+			p.set_meta("then", "looked")
+			say(p, "Looking around.")
+			_next_queued(p)
+		"looked":
+			p.order = "hold"
+			p.act = "area checked"
+			say(p, "Area checked.")
+		"hunt":
+			p.status = "combat"
+			p.roe = "will"
+			p.order = "hold"
+			p.act = "clearing the area"
+			var c = main.get("combat")
+			var best = null
+			var bd := 60.0
+			if c != null:
+				for h in c.alive_hostiles():
+					var d: float = p.world_pos().distance_to(h.global_position)
+					if d < bd:
+						bd = d
+						best = h
+			if best != null:
+				p.face(best.global_position)
+				if bd > 12.0 and p.mode == "world":
+					var tp := Vector2(best.global_position.x, best.global_position.z)
+					var dir := (tp - p.lp).normalized()
+					p.go_to("world", tp - dir * 9.0, false)
+					p.order = "goto"
+			say(p, "Clearing it." if best != null else "Nothing to clear. Holding.")
+		"cover":
+			if p.status == "relaxed":
+				p.status = "sneak"
+			main.hud._take_cover(p)
+		"ship":
+			var sp: Vector2 = Interior.spot("hold_mid")
+			if p.go_to("ship", sp, false):
+				p.order = "goto"
+				p.set_meta("face_to", Vector2.ZERO)
+				p.act = "heading back to the ship"
+				say(p, "Heading back to the ship.")
+
+
 func join_squad(p: Person) -> void:
 	if not squad.has(p):
 		squad.append(p)
@@ -507,10 +590,10 @@ func selected() -> Array[Person]:
 ## finger is the captain's again (Grigor 2026-12-14 07:43Z, replacing round 1's "selection stays").
 ## facing (optional, same space as target): a hold-drag on the spot. They stand in a line across that direction,
 ## 1.2 m apart, and turn that way when they arrive; without it they gather round the spot as before.
-func send(m: String, target: Vector2, facing := Vector2.ZERO, spacing := 1.2) -> bool:
+func send(m: String, target: Vector2, facing := Vector2.ZERO, spacing := 1.2, form := "line") -> bool:
 	var sel := selected()
 	var ok := false
-	var slots := formation(target, facing, sel.size(), spacing)
+	var slots := formation(target, facing, sel.size(), spacing, form)
 	for i in sel.size():
 		var p := sel[i]
 		if p.hp <= 0.0:
@@ -532,13 +615,24 @@ func send(m: String, target: Vector2, facing := Vector2.ZERO, spacing := 1.2) ->
 
 
 ## where each of n people stands for a send (the hold-drag arc draws the same slots)
-static func formation(target: Vector2, facing: Vector2, n: int, spacing := 1.2) -> Array:
+## form (the crew demo's four): line across the facing (default), column behind the leader, wedge, spread (line, wider)
+static func formation(target: Vector2, facing: Vector2, n: int, spacing := 1.2, form := "line") -> Array:
 	var out := []
 	if facing.length() > 0.01:
 		var f := facing.normalized()
 		var side := Vector2(-f.y, f.x)
 		for i in n:
-			out.append(target + side * (i - (n - 1) * 0.5) * spacing)
+			match form:
+				"column":
+					out.append(target - f * i * spacing)
+				"wedge":
+					var k := (i + 1) / 2
+					var sgn := 1.0 if i % 2 == 1 else -1.0
+					out.append(target + side * sgn * k * spacing - f * k * spacing * 0.8)
+				"spread":
+					out.append(target + side * (i - (n - 1) * 0.5) * spacing * 1.8)
+				_:
+					out.append(target + side * (i - (n - 1) * 0.5) * spacing)
 		return out
 	for i in n:
 		out.append(target + (Vector2(cos(i * 2.4), sin(i * 2.4)) * 0.9 if i > 0 else Vector2.ZERO))
@@ -570,6 +664,29 @@ func _pad_brain(p: Person, dt: float, cpos: Vector3) -> void:
 		p.act = "guiding the Brask in"
 		p.chat_with = null
 		return
+	# Defilade-style: with the ship coming or going, pad people near it duck behind a real rock or crate stack on
+	# the far side of it (not a painted zone) and crouch there until she has settled
+	var fo = main.get("foliage")
+	if fl.phase != "parked" and fo != null and fl.pos.distance_to(p.lp) < 60.0:
+		var spot = p.get_meta("cover_spot", null)
+		if spot == null:
+			spot = _cover_behind(fo, p.lp, fl.pos)
+			p.set_meta("cover_spot", spot if spot != null else Vector2.INF)
+		if spot is Vector2 and spot != Vector2.INF:
+			if p.lp.distance_to(spot) > 0.5:
+				if p.arrived():
+					p.go_to("world", spot, true)
+				p.act = "ducking behind cover"
+			else:
+				p.crouch = true
+				p.face(main.ship.global_position)
+				p.act = "keeping low behind cover"
+			p.chat_with = null
+			return
+	elif p.crouch or p.has_meta("cover_spot"):
+		p.crouch = false
+		p.remove_meta("cover_spot")
+		p.dwell = minf(p.dwell, 2.0)
 	# nobody stays inside the landing ring while the ship is moving
 	if fl.phase != "parked" and p.lp.length() < 35.5:
 		if p.arrived() or p.act != "clearing the pad":
@@ -621,6 +738,29 @@ func _pad_brain(p: Person, dt: float, cpos: Vector3) -> void:
 			p.act = "on a break " + HANGOUTS[best][2]
 		p.dwell = _rng.randf_range(12.0, 22.0)
 		p.set_meta("brk", true)
+
+
+## the nearest rock within 25 m whose far side (away from the ship) is outside the landing ring; the spot is just
+## behind it. Null when nothing there is big enough to hide a crouching person (about 0.9 m).
+func _cover_behind(fo, from: Vector2, ship: Vector2) -> Variant:
+	var best = null
+	var best_d := 25.0
+	for r in fo.blockers:
+		if r["h"] < 0.9:
+			continue
+		var rp := Vector2(r["pos"].x, r["pos"].z)
+		var d := rp.distance_to(from)
+		if d >= best_d:
+			continue
+		var away := (rp - ship)
+		if away.length() < 6.0:
+			continue
+		var spot: Vector2 = rp + away.normalized() * (r["r"] + 0.8)
+		if spot.length() < 36.0:
+			continue
+		best_d = d
+		best = spot
+	return best
 
 
 ## two idle people close together talk: ties grow (or sour between rivals), friends pass on news of the captain
