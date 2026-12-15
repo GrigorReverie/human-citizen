@@ -41,6 +41,7 @@ var _f_start := Vector2.ZERO
 var _arc := false                # squad hold-drag in progress
 var _arc_gp := {}                # where it started: {m, p}
 var _arc_to := Vector2.ZERO      # finger now (screen)
+var _pend_gp := {}               # the staged order's spot (drawn while its panel is up)
 var _ping := {}                  # {m, p, t}
 
 
@@ -201,11 +202,10 @@ func _end_arc(send: bool) -> void:
 	_draw.queue_redraw()
 	if not send or _arc_gp.is_empty():
 		return
-	var face := _arc_facing()
-	if main.people.send(_arc_gp["m"], _arc_gp["p"], face, _arc_spacing()):
-		ping(_arc_gp["m"], _arc_gp["p"])
-	else:
-		main.ui.toast("They can't get there.")
+	# the crew demo's staged order: the panel comes up and nothing moves until GO
+	main.hud.order_panel.open(_arc_gp["m"], _arc_gp["p"], _arc_facing(), _arc_spacing())
+	_pend_gp = _arc_gp.duplicate()
+	_draw.queue_redraw()
 
 
 ## the drag direction on the ground (same space as the start point); zero when the drag was too short to mean a way
@@ -274,7 +274,7 @@ func _process(_delta: float) -> void:
 	if (_arc or _f_id != -1) and main.blocks_walk():
 		_f_id = -1
 		_end_arc(false)
-	if not _ping.is_empty() or _arc:
+	if not _ping.is_empty() or _arc or main.hud.order_panel.visible:
 		_draw.queue_redraw()
 	# tap mode: held still = the action menu at that spot (the finger is then done; letting go leaves it open)
 	if _f_id != -1 and _stick_id == -1 and not _arc and scheme == "tap" and Time.get_ticks_msec() - _f_ms >= int(HOLD_S * 1000.0):
@@ -312,7 +312,10 @@ func _on_draw() -> void:
 			var c := _space_world(_ping["m"], _ping["p"])
 			_draw.draw_polyline(_ring_pts(c, 0.25 + 0.35 * k), Color(LINE.r, LINE.g, LINE.b, 0.7 * (1.0 - k)), 1.5, true)
 	if _arc:
-		_draw_arc()
+		_draw_arc(_arc_gp, _arc_facing(), _arc_spacing(), main.people.selected().size(), OrderPanel.form)
+	elif main.hud.order_panel.visible and not main.hud.order_panel.P.is_empty():
+		var op: Dictionary = main.hud.order_panel.P
+		_draw_arc({"m": op["m"], "p": op["p"]}, op["face"], op["sp"], op["sel"].size(), OrderPanel.form)
 	if scheme == "tap" and not twin():
 		if _stick_id != -1:
 			# steering: only a faint dot where the finger first landed
@@ -348,19 +351,17 @@ func _on_draw() -> void:
 
 
 ## squad hold-drag: a faint line from the spot the way they will face, and a small ring where each of them will stand
-func _draw_arc() -> void:
+func _draw_arc(gp: Dictionary, face: Vector2, sp: float, n: int, form := "line") -> void:
 	var cam: Camera3D = main.rig.camera
-	var face := _arc_facing()
-	var n: int = main.people.selected().size()
-	var slots: Array = People.formation(_arc_gp["p"], face, n, _arc_spacing())
+	var slots: Array = People.formation(gp["p"], face, n, sp, form)
 	var col := Color(LINE.r, LINE.g, LINE.b, 0.6)
-	var a := _space_world(_arc_gp["m"], _arc_gp["p"])
+	var a := _space_world(gp["m"], gp["p"])
 	var sa := cam.unproject_position(a)
 	for q in slots:
-		_draw.draw_polyline(_ring_pts(_space_world(_arc_gp["m"], q), 0.35), col, 1.2, true)
+		_draw.draw_polyline(_ring_pts(_space_world(gp["m"], q), 0.35), col, 1.2, true)
 	if face != Vector2.ZERO:
 		var fw: Vector3 = Vector3(face.x, 0, face.y)
-		if _arc_gp["m"] == "ship":
+		if gp["m"] == "ship":
 			fw = main.ship.global_transform.basis * fw
 		var tip := cam.unproject_position(a + fw * 2.2)
 		_draw.draw_line(sa, tip, col, 1.5, true)

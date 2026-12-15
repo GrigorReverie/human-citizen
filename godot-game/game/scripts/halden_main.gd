@@ -406,7 +406,7 @@ func cave_checks() -> Dictionary:
 
 func _all_checks() -> Dictionary:
 	# all updates together (merge thread 2026-12-15): interface round 3 checks, then the cave checks
-	return {"key": "all-updates-3", "title": "All updates together", "items": [
+	return {"key": "all-updates-4", "title": "All updates together", "items": [
 		["The character icon opens the mobiGlas as a half sheet; you still see the captain above it", "pad"],
 		["Swipe up from the bottom also opens it; tap above it or drag the tabs down to close", ""],
 		["5 tabs only (You, Comms, Map, Jobs, Ship), one screen each, no menus inside", ""],
@@ -421,10 +421,14 @@ func _all_checks() -> Dictionary:
 		["LIVE: a new order takes over at once, even mid-move", "far"],
 		["PLAN pauses the game; chain waypoints for several people, then LIVE plays them", "far"],
 		["A contact or getting hurt shows a red banner but does not pause", "far"],
-		["Status button (bottom right) pops out Relaxed, Sneak, Combat, Kneel, Crawl; the squad copies the mode", "far"],
+		["Status button (bottom right) pops out Relaxed, Sneak, Combat and two small arrows (stand taller / lower); the squad copies the mode", "far"],
 		["Sneak or Combat: you kneel, and thin view outlines show for you, the squad and watchers, fading with distance", "pad"],
 		["Kneel-walk and crawl are about 60% faster than before", "pad"],
-		["Hold a squad member: the whole squad is selected; hold a spot and drag: line up facing the drag, wider the longer the drag", "far"],
+		["Crew demo controls: tap a squad face (or ALL / A / B) to select, tap a spot to send them, the selection clears", "far"],
+		["Select crew, hold a spot and drag: the spot, facing and line are drawn and the ORDER panel comes up; nothing moves until GO", "far"],
+		["ORDER panel: Hold / Guard / Look / Scan / Hunt (More: Watch, Cover, Ship), plus Stance, Formation, Fire rule, Careful; they do it on arrival", "far"],
+		["Tap anywhere else cancels a staged order; tap a selected face twice, or a team chip twice, for the order menu", "far"],
+		["With crew selected: tap another person for orders between you two, tap a hostile to pin it", "far"],
 		["Hold the ground: PLACE HOSTILE / CLEAR HOSTILES; a hostile that notices shoots, your squad shoots back by its fire rule", "far"],
 		["In Combat, hold a squad face: HOLD FIRE, RETURN FIRE, FIRE AT WILL, TAKE COVER, OVERWATCH", "far"],
 		["Tactics TEST button: place or clear hostiles, hostile fire on or off", "far"],

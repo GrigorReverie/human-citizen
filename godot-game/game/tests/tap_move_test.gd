@@ -241,6 +241,13 @@ func _initialize() -> void:
 			ok(main.touch._arc, "the drag became a squad order, not a walk")
 			touch(0, mem["ib"], false)
 			return false
+		if not mem.has("i3"):
+			if t < 0.5:
+				return false
+			mem["i3"] = true
+			ok(main.hud.order_panel.visible and rook.order != "goto", "the drag staged an order: the panel is up, nobody moves yet")
+			main.hud.order_panel._go()          # the demo's GO
+			return false
 		if rook.order != "hold" or t < 0.8:
 			return false
 		ok(rook.lp.distance_to(mem["is"]) < 1.0, "Rook went to where the drag started (%.2f m off, gp %s)" % [rook.lp.distance_to(mem["is"]), main.touch._arc_gp])
