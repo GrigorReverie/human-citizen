@@ -939,6 +939,9 @@ func _actions_now() -> Array:
 			out.append(["EXIT", "t20_exit", false])
 		else:
 			out.append(["LANDING" if t2.phase == "landing" else "LAND", "t20_land", true])
+		var sy5 = main.get("systems")
+		if sy5:
+			out.append_array(sy5.flight_actions(t2))
 		return out
 	var sy = main.get("systems")
 	if sy and cap.mode == "world":
