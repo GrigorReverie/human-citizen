@@ -76,6 +76,7 @@ func _process(_d: float) -> bool:
 		hostile = main.combat.hostiles[0]
 	if f == 8:
 		var af: AimFire = sy.aimfire
+		af.enabled = true
 		ok(not af.fire_visible(), "no FIRE button before aiming")
 		ok(af.fire() == "", "cannot fire without aiming")
 		ok(af.aim_at(Vector2(-24, 38)), "aim at the hostile")
