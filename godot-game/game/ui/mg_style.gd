@@ -177,3 +177,31 @@ class Chip extends Control:
 		var f := MgStyle.font(1, true)
 		var col := Color("e0a43a") if lit else Color("efe6d4")
 		draw_string(f, Vector2(0, size.y * 0.5 + 4.5), text.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, col)
+
+## Small round arrow button (stance: up = stand taller, down = lower). Dim at the end of the range.
+class ArrowChip extends Chip:
+	var up := true
+	var dim := false
+
+	func _init(is_up := true) -> void:
+		super._init("")
+		up = is_up
+
+	func _get_minimum_size() -> Vector2:
+		return Vector2(44.0, 38.0)
+
+	func _draw() -> void:
+		var h := 30.0
+		var rect := Rect2((size.x - h) * 0.5, (size.y - h) * 0.5, h, h)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.08, 0.08, 0.09, 0.85 if not _down.is_empty() else 0.45)
+		sb.border_color = Color(0.937, 0.902, 0.831, 0.25 if dim else 0.45)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(15)
+		sb.anti_aliasing = true
+		draw_style_box(sb, rect)
+		var c := rect.get_center()
+		var d := -1.0 if up else 1.0
+		var col := Color(0.937, 0.902, 0.831, 0.3 if dim else 1.0)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -3.5 * d), c + Vector2(6, -3.5 * d), c + Vector2(0, 4.5 * d)]), col)
+
