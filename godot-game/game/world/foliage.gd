@@ -47,6 +47,7 @@ var _prev := {}
 # pixel rule
 var lod_on := true               # lod=0 on the link: everything full, plant turns not snapped (the "before")
 var lod_card_px := CARD_PX
+static var quality_k := 1.0           # the quality governor (round B) pushes painted cards closer when the phone struggles
 var camera: Camera3D
 var focus: Node3D               # the captain: bushes round him stay full meshes
 var groups: Array = []          # {mi, rep, c: Vector2i, near: bool, card: bool}
@@ -407,9 +408,9 @@ func update_lod() -> void:
 		var p := focus.global_position
 		near = Vector4(floor((p.x - NEAR_M) / CHUNK), floor((p.z - NEAR_M) / CHUNK), floor((p.x + NEAR_M) / CHUNK), floor((p.z + NEAR_M) / CHUNK))
 	var on := lod_on and card_mat != null
-	RenderingServer.global_shader_parameter_set("lod_px", Vector4(ppm, lod_card_px, MELT_PX, 1.0 if on else 0.0))
+	RenderingServer.global_shader_parameter_set("lod_px", Vector4(ppm, lod_card_px * quality_k, MELT_PX, 1.0 if on else 0.0))
 	RenderingServer.global_shader_parameter_set("lod_near", near)
-	var key := Vector4(snappedf(ppm, 0.01), lod_card_px, 1.0 if on else 0.0, 0.0)
+	var key := Vector4(snappedf(ppm, 0.01), lod_card_px * quality_k, 1.0 if on else 0.0, 0.0)
 	if key == _lod_key and near == _lod_near:
 		return
 	_lod_key = key
@@ -419,7 +420,7 @@ func update_lod() -> void:
 		if on and g["rep"] > 0.0:
 			var px: float = g["rep"] * ppm
 			var is_near: bool = g["near"] and g["c"].x >= near.x and g["c"].x <= near.z and g["c"].y >= near.y and g["c"].y <= near.w
-			show = is_near or px >= (lod_card_px if g["card"] else CLUTTER_MELT_PX)
+			show = is_near or px >= (lod_card_px * quality_k if g["card"] else CLUTTER_MELT_PX)
 		g["mi"].visible = show
 	for mi in card_mis:
 		mi.visible = on
