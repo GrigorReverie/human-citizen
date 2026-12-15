@@ -940,6 +940,9 @@ func _actions_now() -> Array:
 		else:
 			out.append(["LANDING" if t2.phase == "landing" else "LAND", "t20_land", true])
 		return out
+	var sy = main.get("systems")
+	if sy and cap.mode == "world":
+		out.append_array(sy.actions())
 	if t2 and cap.mode == "world" and t2.can_board(cap.global_position):
 		out.append(["FLY T-20", "t20_board", true])
 	if t2 and cap.mode == "world" and t2.phase == "parked" and not t2.flying and t2.near_ship(cap.global_position, 16.0):
@@ -1054,6 +1057,10 @@ func _tap_slot(i: int) -> void:
 func press(id: String) -> void:
 	var cap = main.captain
 	var fl: Flight = main.flight
+	var sy = main.get("systems")
+	if sy and sy.press(id):
+		_act_key = ""
+		return
 	if id.begins_with("cave_") and cap.cave:
 		cap.cave.press(id)
 		_act_key = ""
