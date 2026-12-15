@@ -60,6 +60,7 @@ var ship_shadow: ShipShadow      # a flying ship's own soft shadow (round 17)
 var vitals: Vitals               # mobiGlas: water, food, rest, effects (ui/vitals.gd)
 var intel: SquadIntel            # mobiGlas Tactical: discovered ground, scanner blips, radio fixes (ui/squad_intel.gd)
 var mobiglas: MobiGlas           # the wrist device (ui/mobiglas/mobiglas.gd)
+var inventory: Inventory          # items-only inventory: the box on top, you below (ui/inventory.gd)
 var tactics: Tactics             # full-screen squad tactics, time stopped while planning (ui/tactics.gd)
 var lights: MovingLights         # the nearest moving lamps light the world and cast shadows in their beam
 
@@ -142,6 +143,10 @@ func _ready() -> void:
 	mobiglas.name = "MobiGlas"
 	mobiglas.main = self
 	add_child(mobiglas)
+	inventory = Inventory.new()
+	inventory.name = "Inventory"
+	inventory.main = self
+	add_child(inventory)
 	tactics = Tactics.new()
 	tactics.name = "Tactics"
 	tactics.main = self
