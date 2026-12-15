@@ -409,6 +409,7 @@ func speed_text() -> String:
 		"Draw calls %d  (budget %d)  ·  triangles %dk  (budget %dk)" % [dc, b["draws"], tr / 1000.0, b["tris"] / 1000.0],
 		"Zoom %.0f m  ·  %.1f px per metre  ·  plant groups as full meshes: %d plants, swapped: %d" % [main.rig.camera.size, lc["ppm"], lc["full"], lc["swapped"]],
 		"Shadows: %s  ·  area %.0f m  ·  baked %d times" % [sh, hf.extent, hf.mask_bakes],
+		main.quality.readout() if main.get("quality") != null else "",
 	])
 
 

@@ -24,6 +24,7 @@ const HOP_M := 12000.0
 var chunks := {}                  # Vector2i -> {node, fine, mat, foliage, hm}
 var focus: Node3D
 var alt := 0.0                    # the flying ship's height above the ground (0 on foot): detail thins as it climbs
+var detail_k := 1.0               # quality governor (round B): 1 = full reach, lower = the ground detail ends sooner
 var fine_r := FINE_R
 var coarse_r := COARSE_R
 var sfoliage: StreamFoliage
@@ -126,8 +127,8 @@ func _plan(p: Vector2) -> void:
 	sfoliage.set_view(sfoliage.camera, sfoliage.focus)
 	# detail follows what he can know from up there (Grigor 12-15): plants + 2.5 m ground go by ~350 m, the 8.5 m ground by ~3.5 km,
 	# the baked far land (FarLand) carries everything beyond
-	fine_r = FINE_R * (1.0 - smoothstep(60.0, 350.0, alt))
-	coarse_r = COARSE_R * (1.0 - smoothstep(1200.0, 3500.0, alt))
+	fine_r = FINE_R * detail_k * (1.0 - smoothstep(60.0, 350.0, alt))
+	coarse_r = COARSE_R * detail_k * (1.0 - smoothstep(1200.0, 3500.0, alt))
 	var c0 := cell_of(p.x - coarse_r, p.y - coarse_r)
 	var c1 := cell_of(p.x + coarse_r, p.y + coarse_r)
 	var want := {}

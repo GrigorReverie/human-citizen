@@ -48,5 +48,7 @@ func _process(_d):
 		print("SLEEP ", main.far_sleep.asleep_count, " ship_vis ", main.ship.visible, " t20_vis ", main.t20.visible)
 		var pl = main.place
 		print("RESULT %s avg %.0f ms p90 %.0f draws %.0f tris %.0fk objs %.0f fine %d coarse %d builds %d zoom %.0f" % [o.get("label","?"), avg, ms[int(ms.size()*0.9)], dc/N, pr/N/1000.0, ob/N, pl.loaded_fine, pl.loaded_coarse, pl.chunk_builds, main.rig.camera.size])
+		if o.has("shot"):
+			root.get_texture().get_image().save_png(o["shot"])
 		return true
 	return false
