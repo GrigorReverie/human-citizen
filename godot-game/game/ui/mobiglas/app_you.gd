@@ -19,6 +19,8 @@ var _need_act := ""
 var _bars := {}
 var _grid: GridContainer
 var _stance: Array = []
+var _lower: MgStyle.ArrowChip
+var _rise: MgStyle.ArrowChip
 var _drink: MgStyle.Chip
 var _rest: MgStyle.Chip
 var _fig: BodyFig
@@ -130,17 +132,24 @@ func build() -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 6)
 	row.add_theme_constant_override("v_separation", 6)
-	for i in 5:
-		var ch := MgStyle.Chip.new(["Relaxed", "Sneak", "Combat", "Kneel", "Crawl"][i])
+	for i in 3:
+		var ch := MgStyle.Chip.new(["Relaxed", "Sneak", "Combat"][i])
 		var k2 := i
 		ch.tapped.connect(func():
-			if k2 < 3:
-				main.set_status(["relaxed", "sneak", "combat"][k2])
-			else:
-				main.captain.stance = k2 - 2
+			main.set_status(["relaxed", "sneak", "combat"][k2])
 			_t = 0.0)
 		row.add_child(ch)
 		_stance.append(ch)
+	_lower = MgStyle.ArrowChip.new(false)
+	_lower.tapped.connect(func():
+		main.captain.stance = clampi(main.captain.stance + 1, 0, 2)
+		_t = 0.0)
+	row.add_child(_lower)
+	_rise = MgStyle.ArrowChip.new(true)
+	_rise.tapped.connect(func():
+		main.captain.stance = clampi(main.captain.stance - 1, 0, 2)
+		_t = 0.0)
+	row.add_child(_rise)
 	_drink = MgStyle.Chip.new("Drink")
 	_drink.tapped.connect(func(): _act("drink"))
 	row.add_child(_drink)
@@ -266,11 +275,15 @@ func tick(dt: float) -> void:
 	_put("Rest", v.rest, v.rest < 0.3)
 	_put("O2", v.o2, v.o2 < 0.5)
 	_bars["O2"][0].visible = v.o2 < 0.999
-	for i in 5:
-		var lit: bool = (["relaxed", "sneak", "combat"][i] == main.status) if i < 3 else (cap.stance == i - 2)
+	for i in 3:
+		var lit: bool = ["relaxed", "sneak", "combat"][i] == main.status
 		if _stance[i].lit != lit:
 			_stance[i].lit = lit
 			_stance[i].queue_redraw()
+	_rise.dim = cap.stance == 0
+	_lower.dim = cap.stance == 2
+	_rise.queue_redraw()
+	_lower.queue_redraw()
 	var dt2 := "Drink · %d" % v.canteen if v.canteen > 0 else "Canteen empty"
 	if _drink.text != dt2:
 		_drink.text = dt2
