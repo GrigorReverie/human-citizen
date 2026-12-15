@@ -31,6 +31,8 @@ func _process(d):
 		main.rig.target = t2
 		main.rig.snap()
 		cap.place_world(t2.spot_world(wp[0]))
+	if f == 60:
+		ok(t2.ramp < 0.05 and t2.door < 0.05, "ramp and door stay shut with him standing next to them")
 		t2.toggle_ramp()
 	if f % 120 == 0 and f < 1400:
 		var l0: Vector3 = t2.to_local(cap.global_position)
