@@ -21,6 +21,7 @@ var talk: TalkLearn
 var crew: CrewLife
 var world: WorldInfo
 var ghost: Ghost
+var voyage: Voyage
 
 
 func setup(m: Node3D) -> void:
@@ -67,6 +68,10 @@ func setup(m: Node3D) -> void:
 	world.name = "WorldInfo"
 	add_child(world)
 	world.setup(m)
+	voyage = Voyage.new()
+	voyage.name = "Voyage"
+	add_child(voyage)
+	voyage.setup(m)
 	ghost = Ghost.new()
 	ghost.name = "Ghost"
 	add_child(ghost)
@@ -104,7 +109,16 @@ func actions() -> Array:
 	return out
 
 
+func flight_actions(t20: T20Ship) -> Array:
+	return voyage.flight_actions(t20) if voyage else []
+
+
 func press(id: String) -> bool:
+	if id.begins_with("voy_"):
+		var said := voyage.press(id)
+		if said != "":
+			main.ui.toast(said)
+		return true
 	if id.begins_with("job_"):
 		var said := ""
 		match id:
