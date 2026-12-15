@@ -681,11 +681,14 @@ func _process(delta: float) -> void:
 	if fc:
 		var fa: float = fc.y - ground_height(fc.pos.x, fc.pos.y)
 		# Grigor 12-15: zoom out as she climbs, and look ahead along the flight so he sees where he is going
-		rig.boost = 1.0 + 0.4 * clampf(fc.speed() / 140.0, 0.0, 1.0) + 4.5 * clampf(fa / 300.0, 0.0, 1.0)
+		# Grigor 12-15 16:38Z: zoom out with SPEED as well as height (far more room ahead), and only a little look-ahead
+		# so the ship always stays on screen (cap = 18% of the view height, under the phone's half width)
+		rig.boost = 1.0 + 2.5 * clampf(fc.speed() / 120.0, 0.0, 1.0) + 4.5 * clampf(fa / 300.0, 0.0, 1.0)
 		var base_y: float = 3.0 if view_mode == "t20" else 7.0
-		var ahead: Vector3 = Vector3(fc.vel.x, 0.0, fc.vel.y) * 0.45 * rig.boost
-		if ahead.length() > 60.0 * rig.boost:
-			ahead = ahead.normalized() * 60.0 * rig.boost
+		var ahead: Vector3 = Vector3(fc.vel.x, 0.0, fc.vel.y) * 0.15 * rig.boost
+		var cap: float = 0.18 * rig.size * rig.boost
+		if ahead.length() > cap:
+			ahead = ahead.normalized() * cap
 		_look = _look.lerp(ahead, minf(1.0, delta * 1.5))
 		rig.focus_offset = Vector3(0, base_y, 0) + _look
 	else:
