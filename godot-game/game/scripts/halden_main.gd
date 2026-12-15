@@ -21,6 +21,7 @@ var _stance_btn: Button
 var _cover_bar: ColorRect
 var _hud: CanvasLayer
 var t20: T20Ship
+var far_sleep: FarSleep       # performance round A: parked things too small to see are not drawn
 var systems: GameSystems          # logic ported from the old game (systems/): ship life, day cycle, jobs, repair...
 const T20_SPOT := Vector2(30.0, 22.0)
 var cave: CavePlace              # the generated cave behind the cave rock (places/cave); link cave=<seed>, start=cave
@@ -115,6 +116,15 @@ func _ready() -> void:
 	_add_t20()
 	_add_systems()
 	sky = SkyClouds.new(); sky.name = "SkyClouds"; add_child(sky); sky.setup(self)   # the climb lab's clouds, far land, globe
+	far_sleep = FarSleep.new()
+	far_sleep.name = "FarSleep"
+	far_sleep.cam = rig.camera
+	far_sleep.focus = captain
+	add_child(far_sleep)
+	far_sleep.watch(t20, 15.0)
+	far_sleep.watch(ship, 58.0)
+	for c in people.crew:
+		far_sleep.watch(c, 3.0)
 	if _opts.get("park", "") == "1":   # Brask shows by default again (Grigor 12-15 15:49Z); park=1 hides her
 		_park_brask()
 	if place.get("cave_lip") != null:
