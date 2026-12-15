@@ -14,6 +14,8 @@ var map: PlanetMap
 var chart_layer: CanvasLayer
 var chart_view: Control
 var _cave_off := true
+var cave_at := Vector3.INF
+var _cave_t := 0.0
 
 
 func _build_ground() -> void:
@@ -40,7 +42,35 @@ func _build_props() -> void:
 
 
 func _add_cave() -> void:
-	pass                                   # no Halden cave rock here (map caves come with the cave round)
+	pass                                   # the cave is made when the first cave rock of the map is built (_tend_cave)
+
+
+## one CavePlace serves the nearest built cave rock of the map (its baked seed laid behind that rock's mouth)
+func _tend_cave() -> void:
+	if captain.mode == "cave" or place.cave_lips.is_empty():
+		return
+	var c := captain.global_position
+	var best: Dictionary = {}
+	var bd := 1.0e9
+	for e in place.cave_lips:
+		var d := Vector2(c.x - e["lip"].x, c.z - e["lip"].z).length()
+		if d < bd:
+			bd = d
+			best = e
+	if best.is_empty() or bd > 250.0 or (cave and cave_at == best["lip"]):
+		return
+	if cave == null:
+		cave = CavePlace.new()
+		cave.name = "Cave"
+		cave.main = self
+		add_child(cave)
+		cave.load_seed(best["id"], best["lip"])
+		if fx:
+			cave.hook_fx(fx)
+	else:
+		cave.forget()
+		cave.load_seed(best["id"], best["lip"])
+	cave_at = best["lip"]
 
 
 func set_water_look(_k: int) -> void:
@@ -62,6 +92,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	# far from the landing spot the numbers thin out: land fresh where he stands (the Brask follows him)
+	_cave_t += delta
+	if _cave_t > 1.0:
+		_cave_t = 0.0
+		_tend_cave()
 	var c := captain.global_position
 	if Vector2(c.x, c.z).length() > PlanetStream.HOP_M and next_anchor == Vector2.INF:
 		travel_to(place.anchor + Vector2(c.x, c.z))
