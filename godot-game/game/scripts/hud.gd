@@ -231,8 +231,8 @@ class ActionRing extends Control:
 	var spot := Vector2.ZERO          # where the finger was (a small ring is drawn there)
 	var centre := Vector2.ZERO        # the ring's middle (moved in from the edges when needed)
 	var buttons: Array[Round] = []
-	const R := 78.0
-	const B := 58.0
+	const R := 66.0                   # smaller round buttons, icons with a tiny caption (Grigor 2026-12-15)
+	const B := 44.0
 
 	func _init() -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -269,7 +269,12 @@ class ActionRing extends Control:
 			var it: Array = items[i]
 			var r := Round.new()
 			r.size = Vector2(B, B)
-			r.text = String(it[0]).replace(" ", "\n")
+			var gl := String(it[3]) if it.size() > 3 else Glyphs.for_label(String(it[0]))
+			if gl != "":
+				r.glyph = gl
+				r.caption = Glyphs.caption(String(it[0]))
+			else:
+				r.text = String(it[0]).replace(" ", "\n")
 			r.main_action = it[2]
 			r.position = centre + offs[i] - r.size * 0.5
 			var k := i
@@ -330,6 +335,8 @@ class Round extends Control:
 	var main_action := false
 	var held := false
 	var meter := -1.0          # 0..1: an amber arc round the ring (stance button: how hidden the captain is)
+	var glyph := ""            # a line icon from ui/glyphs.gd instead of text (the hold menu)
+	var caption := ""          # tiny label drawn just under a glyph button
 	var _ids := {}
 
 	func _init() -> void:
@@ -383,6 +390,13 @@ class Round extends Control:
 		if meter >= 0.0:
 			draw_arc(c, r + 3.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(meter, 0.0, 1.0), 48, AMBER, 2.5, true)
 		var f := ThemeDB.fallback_font
+		if glyph != "":
+			Glyphs.draw_on(self, glyph, c, fg, 0.95)
+			if caption != "":
+				var cw := f.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+				draw_string(f, Vector2(c.x - cw * 0.5 + 0.7, size.y + 11.7), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0, 0, 0, 0.7))
+				draw_string(f, Vector2(c.x - cw * 0.5, size.y + 11.0), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(CREAM.r, CREAM.g, CREAM.b, 0.95))
+			return
 		var fs := 15 if size.x >= 64.0 else 12
 		var lines := text.split("\n")
 		var lh := fs * 1.15
@@ -956,16 +970,7 @@ func _actions_now() -> Array:
 	var sy = main.get("systems")
 	if sy and cap.mode == "world":
 		out.append_array(sy.actions())
-	if t2 and cap.mode == "world" and t2.can_board(cap.global_position):
-		out.append(["FLY T-20", "t20_board", true])
-	if t2 and cap.mode == "world" and t2.phase == "parked" and not t2.flying and t2.near_ship(cap.global_position, 16.0):
-		if t2.aboard_count() > 0 or t2.boarding_count() > 0:
-			out.append(["UNLOAD CREW", "t20_crew_out", false])
-		out.append(["RAMP UP" if t2.ramp > 0.5 else "RAMP DOWN", "t20_ramp", false])
-		if t2.inside or Vector2(t2.to_local(cap.global_position).x - 4.85, t2.to_local(cap.global_position).z - 3.0).length() < 3.4:
-			out.append(["CLOSE DOOR" if t2.door_is_open() else "OPEN DOOR", "t20_door", false])
-		if not main.people.squad.is_empty() and t2.passengers.size() < main.people.squad.size():
-			out.append(["BOARD CREW", "t20_crew_in", false])
+	# (the T-20's ramp, doors, seat and crew options are floating icons now: marker_specs(), no bottom buttons)
 	if ship_open:
 		return out
 	if cap.mode == "cave" and cap.cave:
@@ -1139,6 +1144,10 @@ func press(id: String) -> void:
 			if c:
 				c.directional = not c.directional
 				ui.toast("Directional: push the stick where you want her to go on screen." if c.directional else "Relative: stick up flies her ahead, sideways turns her; the height stick slides her.")
+		"t20_toseat":
+			var ts: T20Ship = main.t20
+			var sp2: Vector3 = ts.global_transform * Vector3(6.3, 0.0, 0.0)
+			cap.go_to("world", Vector2(sp2.x, sp2.z), false)
 		"t20_ramp":
 			main.t20.toggle_ramp()
 		"t20_door":
@@ -1616,6 +1625,19 @@ func marker_specs() -> Array:
 		if t2.aboard_count() > 0 or t2.boarding_count() > 0:
 			its.append(["UNLOAD CREW", "t20_crew_out", false])
 		out.append({"key": "t20_door", "pos": dw + Vector3(0, 2.2, 0), "icon": "door", "r": 7.0, "items": its})
+	# inside the T-20: the cockpit door, the pilot's seat and the cabin spots (galley, bunk, panels ...)
+	if t2 and cap.mode == "world" and not t2.flying and t2.phase == "parked" and t2.inside:
+		var seat_its := []
+		if t2.can_board(cap.global_position):
+			seat_its.append(["FLY T-20", "t20_board", true])
+		else:
+			seat_its.append(["TO THE SEAT", "t20_toseat", true])
+		out.append({"key": "t20_seat", "pos": t2.global_transform * Vector3(6.3, T20Ship.FLOOR_H + 1.9, 0.0), "icon": "seat", "r": 12.0, "items": seat_its})
+		out.append({"key": "t20_cab_door", "pos": t2.global_transform * Vector3(5.5, T20Ship.FLOOR_H + 1.5, 0.0), "icon": "door", "r": 4.5,
+			"items": [["CLOSE DOOR" if t2.door_is_open() else "OPEN DOOR", "t20_door", true]]})
+		var sy = main.get("systems")
+		if sy and sy.life:
+			out.append_array(sy.life.markers())
 	# the Brask's chair, from anywhere aboard
 	if cap.mode == "ship" and fl.inside >= 0.999:
 		var cs: Vector3 = main.interior.to_world(Interior.spot("chair"))
@@ -2008,7 +2030,85 @@ func open_ring(pos: Vector2) -> void:
 
 
 ## a ring of given items at a screen point (a person's ring from their squad face)
+## a crowded ring groups itself (Grigor 2026-12-15: "if it's a group, I can tap it, the rest of the circles disappear and
+## new circles appear, expanding that branch"): at most six circles show; FIRE rules, MOVE and ORDERS options each fold
+## into one group circle (with at least two options), and a leftover overflow folds into ORDERS. A branch shows its own
+## circles plus a BACK circle that returns to the first ring.
 func open_ring_with(items: Array, pos: Vector2) -> void:
+	if items.is_empty():
+		return
+	_ring_all = items
+	var shown := _grouped(items, pos)
+	_open_ring_raw(shown, pos)
+
+
+var _ring_all: Array = []          # every option of the open menu, groups unfolded (tests and keyboards)
+
+
+func ring_labels() -> Array:
+	return _ring_all.map(func(it): return it[0])
+
+
+## pick an option by its words, wherever it sits in the groups
+func ring_pick_label(label: String) -> bool:
+	for it in _ring_all:
+		if it[0] == label:
+			close_ring()
+			it[1].call()
+			return true
+	return false
+
+
+func _grouped(items: Array, pos: Vector2) -> Array:
+	if items.size() <= 6:
+		return items
+	var buckets := {}
+	for it in items:
+		var g := Glyphs.group_of(String(it[0]))
+		if g != "":
+			if not buckets.has(g):
+				buckets[g] = []
+			buckets[g].append(it)
+	# a group needs two or more; a single one stays where it is
+	for g in buckets.keys():
+		if buckets[g].size() < 2:
+			buckets.erase(g)
+	var top := []
+	var done := {}
+	for it in items:
+		var g := Glyphs.group_of(String(it[0]))
+		if g != "" and buckets.has(g):
+			if not done.has(g):
+				done[g] = true
+				top.append(_group_item(g, buckets[g], items, pos))
+		else:
+			top.append(it)
+	# still more than six: the tail of the loose ones folds into ORDERS
+	if top.size() > 6:
+		var keep := []
+		var tail := []
+		for it in top:
+			if keep.size() < 5 or it.size() > 3 and String(it[3]).begins_with("group_"):
+				keep.append(it)
+			else:
+				tail.append(it)
+		if tail.size() >= 2:
+			if buckets.has("ORDERS"):
+				for it in buckets["ORDERS"]:
+					tail.append(it)
+				keep = keep.filter(func(x): return not (x.size() > 3 and x[3] == "group_orders"))
+			keep.append(_group_item("ORDERS", tail, items, pos))
+			top = keep
+	return top
+
+
+func _group_item(g: String, kids: Array, all: Array, pos: Vector2) -> Array:
+	var branch: Array = kids.duplicate()
+	branch.append(["BACK", func(): _open_ring_raw(_grouped(all, pos), pos), false])
+	return [g, func(): _open_ring_raw(branch, pos), false, String(Glyphs.GROUPS[g])]
+
+
+func _open_ring_raw(items: Array, pos: Vector2) -> void:
 	if items.is_empty():
 		return
 	_press.clear()                      # the finger that opened it is not a tap

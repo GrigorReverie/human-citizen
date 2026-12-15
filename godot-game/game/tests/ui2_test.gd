@@ -57,12 +57,7 @@ func labels(items: Array) -> Array:
 
 
 func pick(label: String) -> bool:
-	var items: Array = main.hud._ring_items
-	for i in items.size():
-		if items[i][0] == label:
-			main.hud._ring_pick(i)
-			return true
-	return false
+	return main.hud.ring_pick_label(label)
 
 
 func _initialize() -> void:
@@ -117,7 +112,7 @@ func _initialize() -> void:
 		if t < 0.7:
 			return false
 		touch(0, cap_sp(), false)
-		var ls := labels(main.hud._ring_items)
+		var ls: Array = main.hud.ring_labels()
 		ok(main.hud.ring_menu.visible, "the ring is open")
 		for want in ["STATUS", "MAP", "JOURNAL", "SHIP", "MODE", "DRINK", "REST"]:
 			ok(ls.has(want), "self ring has %s" % want)
@@ -188,7 +183,7 @@ func _initialize() -> void:
 		if not mem.has("g2"):
 			mem["g2"] = true
 			main.hud.open_ring(person_sp(w))
-			var ls := labels(main.hud._ring_items)
+			var ls: Array = main.hud.ring_labels()
 			ok(ls.has("TALK") and ls.has("LOOK"), "Wenna's ring: %s" % ", ".join(ls))
 			ok(pick("LOOK"), "picked LOOK")
 			return false
@@ -210,7 +205,7 @@ func _initialize() -> void:
 					wb = b
 			ok(wb != null and float(wb["t"]) < 0.0, "Wenna's bubble waits for the captain's line")
 			main.hud.open_ring(person_sp(w))
-			var ls := labels(main.hud._ring_items)
+			var ls: Array = main.hud.ring_labels()
 			ok(ls.has("TALK") and ls.has("GREET") and ls.has("RUMOURS") and ls.has("HELP") and ls.has("RUDE") and ls.has("LOOK"), "everything the talk box had is on the ring: %s" % ", ".join(ls))
 			ok(pick("RUMOURS"), "picked RUMOURS")
 			return false
@@ -233,7 +228,7 @@ func _initialize() -> void:
 		main.hud.refresh_squad()
 		main.hud._face(k)
 		main.hud._face(k)
-		ok(main.hud.ring_menu.visible and labels(main.hud._ring_items).has("BACK TO POST"), "tap the face twice = Kaia's orders ring (%s)" % ", ".join(labels(main.hud._ring_items)))
+		ok(main.hud.ring_menu.visible and main.hud.ring_labels().has("BACK TO POST"), "tap the face twice = Kaia's orders ring (%s)" % ", ".join(main.hud.ring_labels()))
 		main.hud.close_ring()
 		main.hud.open_ring(person_sp(k))
 		ok(main.people.selected().size() == main.people.squad.size() and not main.hud.ring_menu.visible, "hold on a squad member in the world selects the whole squad (Grigor 2026-12-15)")

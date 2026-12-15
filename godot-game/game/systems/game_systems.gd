@@ -91,8 +91,7 @@ func setup(m: Node3D) -> void:
 ## context buttons from every system: [[label, id, main], ...]
 func actions() -> Array:
 	var out := []
-	if life:
-		out.append_array(life.actions())
+	# (the cabin spots' options are floating icons now: ShipLife.markers(), no bottom buttons)
 	if jobboard:
 		if jobboard.at_pickup():
 			out.append(["LOAD CRATES", "job_load", true])
