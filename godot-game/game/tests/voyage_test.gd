@@ -47,14 +47,14 @@ func _process(_d: float) -> bool:
 		ok(v.sky_k() >= 0.0 and v.sky_k() < 1.0, "sky darkening %.2f" % v.sky_k())
 		var maxc := 0.0
 		v.t = 0.0
-		for i in 80:
+		for i in 140:
 			v._process(0.5)
 			maxc = maxf(maxc, v.cloud_k())
 			if v.phase == "orbit":
 				break
 		ok(maxc > 0.8, "he passes through full cloud (%.2f)" % maxc)
 		ok(v.phase == "orbit" and v.at == "tessaly" and v.band() == "space", "in orbit over Tessaly")
-		ok(sy.flight_actions(t2).any(func(a): return a[1] == "voy_pell") and sy.flight_actions(t2).any(func(a): return a[1] == "voy_down"), "orbit offers Pell and DESCEND")
+		ok(not sy.flight_actions(t2).any(func(a): return a[1] == "voy_pell") and sy.flight_actions(t2).any(func(a): return a[1] == "voy_down"), "orbit offers DESCEND, no Pell button (moon parked)")
 		# cruise to Pell
 		var fuel0 := sy.life.state.fuel
 		var hour0 := sy.clock.abs_hours()

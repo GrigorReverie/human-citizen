@@ -390,7 +390,7 @@ func _process(delta: float) -> void:
 		var lo := 0.0 if phase == "landing" or r.y < -0.05 else minf(1.2, alt)
 		if not aligned and alt < ALIGN_ALT and core.mode == "hover":
 			lo = maxf(lo, minf(LINE_UP_HOLD, alt))
-		core.step(dt, lo, 420.0)
+		core.step(dt, lo, main.alt_ceiling())
 		pos = core.pos
 		h = core.h
 		vel = core.vel

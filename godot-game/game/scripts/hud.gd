@@ -988,6 +988,9 @@ func _actions_now() -> Array:
 			out.append(["TAKE OFF", "takeoff", true])
 		elif fl.phase == "air":
 			out.append(["LANDING" if fl.auto_land else "LAND", "land", true])
+			var sy6 = main.get("systems")
+			if sy6:
+				out.append_array(sy6.flight_actions(fl))
 		out.append(["STAND UP", "stand", false])
 		if not ship_open:
 			out.append(["SHIP", "ship", false])
