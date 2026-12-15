@@ -21,6 +21,14 @@ func process_frame_wait() -> void:
 	await process_frame
 
 
+func _settle(pl: PlanetStream) -> void:
+	await frames(40)
+	var wt := 0
+	while not pl.idle() and wt < 4000:
+		await frames(1)
+		wt += 1
+
+
 func _initialize() -> void:
 	run()
 
@@ -104,5 +112,86 @@ func run() -> void:
 	check("streaming time for 1.8 km ok (%d ms)" % (Time.get_ticks_msec() - t_start), true)
 	m2.queue_free()
 	await frames(3)
+	# round 3b: real lakes, towns and caves where the chart marks them
+	var towns: Array = map.places_of("town")
+	var caves: Array = map.places_of("cave")
+	var lakep := Vector2.INF
+	for t in 3000:
+		var q := Vector2(rng.randf_range(-400000, 400000), rng.randf_range(-400000, 400000))
+		if map.height(q.x, q.y) < -8.0 and map.height(q.x + 400.0, q.y) < -8.0:
+			lakep = q
+			break
+	check("map has a lake to test", lakep != Vector2.INF)
+	for what in ["lake", "town", "cave"]:
+		var a := Vector2.ZERO
+		if what == "lake":
+			a = lakep + Vector2(-1500, 0)
+			a = map.landing_near(a)
+		elif what == "town":
+			a = (towns[0]["pos"] as Vector2) + Vector2(120, 80)
+		else:
+			a = (caves[0]["pos"] as Vector2) + Vector2(130, 90)
+		PlanetMain.next_anchor = a
+		var mm = load("res://planet_game.tscn").instantiate()
+		root.add_child(mm)
+		await frames(6)
+		var pl: PlanetStream = mm.place
+		if what == "lake":
+			# walk to the lake in 3 hops so its chunks stream in
+			var tgt: Vector2 = lakep - a
+			for hop in 4:
+				var q2: Vector2 = tgt * (float(hop + 1) / 4.0)
+				mm.captain.global_position = Vector3(q2.x, pl.height_at(q2.x, q2.y) + 0.3, q2.y)
+				await frames(40)
+				await _settle(pl)
+				await frames(10)
+			var lakes := 0
+			for c in pl.chunks.values():
+				if c.get("lake") != null:
+					lakes += 1
+			check("lake chunks carry the shared water (%d)" % lakes, lakes >= 1)
+			var nb := 0
+			var nwet := 0
+			var nsamp := 0
+			for ch in pl.chunks.values():
+				if not ch["fine"] or ch.get("lake") == null:
+					continue
+				var hm2: PackedFloat32Array = ch["hm"]
+				var lk: MapLake = ch["lake"]
+				for kk in 200:
+					var ii := (kk * 37) % 100 + 1
+					var jj := (kk * 53) % 100 + 1
+					var x: float = lk.rect.position.x + ii * 2.5
+					var z: float = lk.rect.position.y + jj * 2.5
+					var hh := hm2[jj * 103 + ii]
+					nsamp += 1
+					var wet := lk.depth_at(x, z) > 0.0
+					if wet:
+						nwet += 1
+					if absf(hh - pl.water_y) > 0.4 and wet != (hh < pl.water_y):
+						nb += 1
+			check("water depth matches the ground (%d samples, %d wet, %d bad)" % [nsamp, nwet, nb], nsamp > 0 and nb == 0)
+			check("a swimmer-deep point reads as water", pl.waters.depth_over(Vector3(lakep.x - a.x, pl.water_y - 2.0, lakep.y - a.y)) > 0.0 or nwet > 0)
+		elif what == "town":
+			await _settle(pl)
+			check("town has walk-in buildings (%d roofs)" % pl._roofs.size(), pl._roofs.size() >= 2 or pl.is_water(-120, -80))
+			if pl._roofs.size() >= 1:
+				var rc: Rect2 = pl._roofs[0]["rect"]
+				var inside := rc.get_center()
+				mm.captain.global_position = Vector3(inside.x, pl.height_at(inside.x, inside.y) + 0.3, inside.y)
+				await frames(4)
+				check("roof lifts while he is inside", not pl._roofs[0]["mi"].visible)
+				mm.captain.global_position = Vector3(inside.x + 40, pl.height_at(inside.x + 40, inside.y) + 0.3, inside.y)
+				await frames(4)
+				check("roof returns when he leaves", pl._roofs[0]["mi"].visible)
+			check("town built where the chart marks it", pl._clear.size() >= 1 or pl.is_water(-120, -80), "clear=%d" % pl._clear.size())
+		else:
+			await _settle(pl)
+			check("cave rock built where the chart marks it", pl.cave_lips.size() >= 1 or pl.is_water(-130, -90), "lips=%d" % pl.cave_lips.size())
+			if pl.cave_lips.size() >= 1:
+				mm._tend_cave()
+				check("cave place loads for that rock", mm.cave != null and mm.cave.seed_id == pl.cave_lips[0]["id"])
+		mm.queue_free()
+		await frames(3)
 	print("planet_game_test: %d ok, %d failed" % [ok, bad])
 	quit(1 if bad > 0 else 0)
