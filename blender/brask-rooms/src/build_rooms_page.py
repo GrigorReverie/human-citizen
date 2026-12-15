@@ -21,7 +21,7 @@ NOTE = dict(galley='Muster point. Galley units and fold-down mess on the hull, t
             trunkU='Mid-ship ladder through every level.',
             fd='Rebuilt from the kit: wraparound glass on the hull, dash, two pilot seats, the captain\'s chair behind them, systems desk, lockers, the floor hatch down to avionics.',
             gal='Inside the starboard blister: cooler 1, water tanks, fire bottles. The outer bay door drops out so a cooler can be swapped from outside.',
-            hold='Double height: catwalks on both sides at upper-deck level, ship stairs to the forward gallery, gantry hoist, tie-down rails, crates and a cargo net. The stern ramp drops to the ground; the wide hatch forward lets the power plant out on the hoist.',
+            hold='Double height, and the cargo floor is empty until you load it. Ship stairs run up the port wall to the landing grate by the forward gallery; the port catwalk stays open above them. Wall lockers, a shelf and a cargo net for ship stores. The stern ramp drops to the ground; the wide hatch forward lets the power plant out.',
             corrM='Same line as the upper corridor. Doors into power, workshop, grow room and life support; pressure doors split it; service panels along the wall.',
             power='Power plant on its skid, batteries, switchboard and the engineer console. The wide hatch aft is the plant\'s way out to the hold.',
             shop='Fabricator in the middle, material hoppers and the recycler on the hull, console, workbench and tool wall, the hover sled parked by the door.',
@@ -40,25 +40,40 @@ NOTE = dict(galley='Muster point. Galley units and fold-down mess on the hull, t
             holdU='The hold\'s upper level: catwalks down both sides, the stern bridge and the forward gallery, all grating with railings. The ship stairs come up through the gap by the gallery.',
             corrU='1.2 m wide on the near side so the captain is never hidden. Pressure doors split it into sections. Service panels all along.')
 rooms = []
-for rid in ORDER + sorted(set(os.listdir(src)) - set(ORDER) - {'deckU', 'deckM', 'deckR', '_r2', '_r3', '_q'}):
+for rid in ORDER + sorted(set(os.listdir(src)) - set(ORDER) - {'deckU', 'deckM', 'deckR', '_r2', '_r3', '_q', '_pack'}):
     d = os.path.join(src, rid)
     if not os.path.isfile(d + '/info.json'): continue
     info = json.load(open(d + '/info.json'))
     p = d + '/%s_painted.png' % rid
     if not os.path.exists(p): print('no paint', rid); continue
     im = Image.open(p).convert('RGBA'); im.save(dst + '/img/%s.webp' % rid, quality=84, method=5)
+    pa = d + '/alert/%s_alert_painted.png' % rid
+    alert = os.path.exists(pa)
+    if alert: Image.open(pa).convert('RGBA').save(dst + '/img/%s_alert.webp' % rid, quality=80, method=5)
+    pe = d + '/eng/%s_eng_painted.png' % rid
+    eng = os.path.exists(pe)
+    if eng: Image.open(pe).convert('RGBA').save(dst + '/img/%s_eng.webp' % rid, quality=80, method=5)
     doors = []
     for di in info.get('doors', []):
-        fr = []
-        for k in range(len(di['ts'])):
-            fp = d + '/doors/%s_%d/%s_%s_%d_painted.png' % (di['id'], k, rid, di['id'], k)
-            if os.path.exists(fp):
-                Image.open(fp).convert('RGBA').save(dst + '/img/%s_%s_%d.webp' % (rid, di['id'], k), quality=86, method=5); fr.append(1)
-            else: fr.append(0)
-        doors.append(dict(id=di['id'], type=di['type'], name=TYPE.get(di['type'], 'Door'), crop=di['crop'], fr=fr, cut=di['cut']))
+        fr = []; crops = []; sx = 0
+        for k, fn in enumerate(di.get('frames', [])):
+            fp = d + '/doors/%s/%s_%s_painted.png' % (fn, rid, fn)
+            if not os.path.exists(fp): fr.append(0); continue
+            fi = Image.open(fp).convert('RGBA'); bb = fi.getchannel('A').point(lambda a: 255 if a > 6 else 0).getbbox()
+            if not bb: fr.append(0); continue
+            crops.append(fi.crop(bb))
+            fr.append([bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1], sx]); sx += bb[2] - bb[0] + 2
+        if crops:  # one strip per door (artifact file limit): frames side by side, f[k][4] = x in strip
+            st = Image.new('RGBA', (sx, max(c.size[1] for c in crops)), (0, 0, 0, 0))
+            for c, f in zip(crops, [f for f in fr if f]): st.paste(c, (f[4], 0))
+            st.save(dst + '/img/%s_%s.webp' % (rid, di['id']), quality=86, method=5)
+        x0c, y0c = di['crop'][:2]
+        doors.append(dict(id=di['id'], type=di['type'], name=TYPE.get(di['type'], 'Door'), crop=di['crop'], f=fr, cut=di['cut'],
+                          so=di['seq_open'], sc=di['seq_close'], lamp=di.get('lamp'), c=di.get('c')))
     x0, x1, y0, y1 = info['box']
     rooms.append(dict(id=rid, title=info.get('title', rid), w=info['w'], h=info['h'], o=info['origin_px'], ppm=info['ppm'], doors=doors,
-                      box=info['box'], note=NOTE.get(rid, ''), deck=info.get('deck', 'up'), depth=-.579 * (x0 + x1) / 2 + .579 * (y0 + y1) / 2))
+                      box=info['box'], alert=alert, note=NOTE.get(rid, ''), deck=info.get('deck', 'up'), depth=.579 * (x0 + x1) / 2 + .579 * (y0 + y1) / 2,   # far-ness for draw order (heading 0 camera from aft-port)
+                      beacons=[[round(v, 1) for v in b] for b in info.get('beacons', [])], eng=eng))
     print('room', rid, info['w'], info['h'], len(doors))
 decks = []
 for (dk, name, label) in DECKS:
@@ -66,7 +81,12 @@ for (dk, name, label) in DECKS:
     if os.path.isfile(dd + '/%s_painted.png' % name):
         di = json.load(open(dd + '/info.json'))
         Image.open(dd + '/%s_painted.png' % name).convert('RGBA').save(dst + '/img/%s.webp' % name, quality=84, method=5)
-        decks.append(dict(id=dk, name=name, label=label, w=di['w'], h=di['h'], o=di['origin_px'], ppm=di['ppm'], R=di['R'], rooms=di['rooms']))
+        pa = dd + '/alert/%s_alert_painted.png' % name
+        if os.path.exists(pa): Image.open(pa).convert('RGBA').save(dst + '/img/%s_alert.webp' % name, quality=78, method=5)
+        pe = dd + '/eng/%s_eng_painted.png' % name
+        if os.path.exists(pe): Image.open(pe).convert('RGBA').save(dst + '/img/%s_eng.webp' % name, quality=78, method=5)
+        decks.append(dict(id=dk, name=name, label=label, w=di['w'], h=di['h'], o=di['origin_px'], ppm=di['ppm'], R=di['R'], rooms=di['rooms'],
+                          alert=os.path.exists(pa), eng=os.path.exists(pe)))
     else:
         decks.append(dict(id=dk, name=name, label=label, w=0, h=0, rooms=[]))
 data = json.dumps(dict(rooms=rooms, decks=decks))

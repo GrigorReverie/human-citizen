@@ -26,12 +26,12 @@ for rid, did in PDOORS:
     door = door[0]; s = ppm_of[info['deck']] / info['ppm']
     x0, y0, x1, y1 = door['crop']
     W, H = max(1, round((x1 - x0) * s)), max(1, round((y1 - y0) * s))
-    n = 0
-    for k in range(len(door['ts'])):
-        fp = d + '/doors/%s_%d/%s_%s_%d_painted.png' % (did, k, rid, did, k)
-        if not os.path.exists(fp): continue
-        Image.open(fp).convert('RGBA').resize((W, H), Image.LANCZOS).save(dst + '/img/pd_%s_%s_%d.webp' % (rid, did, k), quality=86, method=5); n += 1
-    out['doors'].append(dict(r=rid, d=did, deck=info['deck'], n=n,
+    n = len(door['frames'])
+    for k, fn in enumerate(door['frames']):
+        fp = d + '/doors/%s/%s_%s_painted.png' % (fn, rid, fn)
+        im = Image.open(fp).convert('RGBA').resize((W, H), Image.LANCZOS) if os.path.exists(fp) else Image.new('RGBA', (W, H))
+        im.save(dst + '/img/pd_%s_%s_%d.webp' % (rid, did, k), quality=86, method=5)
+    out['doors'].append(dict(r=rid, d=did, deck=info['deck'], n=n, so=door['seq_open'], sc=door['seq_close'],
                              at=[round((x0 - info['origin_px'][0]) * s, 1), round((y0 - info['origin_px'][1]) * s, 1)], wh=[W, H]))
 json.dump(out, open(dst + '/img/cut.json', 'w'))
 print('decks', [d['id'] for d in out['decks']], 'doors', [(d['r'], d['d'], d['n']) for d in out['doors']])

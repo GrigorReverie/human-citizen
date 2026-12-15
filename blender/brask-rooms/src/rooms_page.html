@@ -29,23 +29,46 @@ button{font:inherit;border:0;border-radius:6px;padding:8px 12px;background:#ddd5
 .hot.unlock i{background:rgba(214,160,40,.95)}
 #cap{position:absolute;width:calc(30px / var(--z,1));height:calc(30px / var(--z,1));margin:calc(-36px / var(--z,1)) 0 0 calc(-15px / var(--z,1));border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#e0a030;border:calc(4px / var(--z,1)) solid #fff3df;box-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:none;z-index:5}
 .lay{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}.lay button{padding:5px 10px;font-size:13px}.lay button.off{opacity:.45}
+.lights{display:flex;gap:4px;align-items:center;font-size:13px;color:var(--muted)}.lights button{padding:5px 9px;font-size:13px}.lights button.on{background:#7a2a22;color:#fff}
+/* light modes (Grigor 2026-12-14): the ROOM colour is steady; only the status beacons flash */
+.stage img.al,.stage img.en{opacity:0}
+.stage[data-light=danger] img.al,.stage[data-light=eng] img.en,.stage[data-light=engem] img.en{opacity:1}
+.stage[data-light=night] img.al{opacity:1;filter:brightness(.62)}
+.stage[data-light=dark] img,.stage[data-light=dark] .df{filter:brightness(.035)}
+.stage[data-light=night] .df{filter:sepia(1) saturate(3) hue-rotate(-38deg) brightness(.42)}
+.stage[data-light=danger] .df{filter:sepia(1) saturate(3) hue-rotate(-38deg) brightness(.72)}
+.stage[data-light=eng] .df,.stage[data-light=engem] .df{filter:sepia(.9) saturate(1.8) hue-rotate(5deg) brightness(.9)}
+.stage .df{position:absolute;overflow:hidden;pointer-events:none}.stage .df img{top:0;max-width:none}
+.lamp{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:2px;background:#b07a2c;box-shadow:0 0 6px 2px rgba(255,170,60,.35);pointer-events:none}
+.lamp.unl{animation:blinkA .34s steps(2) infinite}.lamp.open{background:#6dffa0;box-shadow:0 0 12px 5px rgba(93,255,138,.55)}
+@keyframes blinkA{0%{background:#ffb347;box-shadow:0 0 14px 6px rgba(255,179,71,.7)}100%{background:#6a4a1c;box-shadow:none}}
+.stage[data-light=night] .lamp{background:#a02a20;box-shadow:0 0 8px 3px rgba(255,60,40,.35);animation:none}
+.stage[data-light=dark] .lamp,.stage[data-light=dark] .bcn{display:none}
+.bcn{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#5a1d18;pointer-events:none}
+.bcn::after{content:"";position:absolute;left:50%;top:50%;width:240px;height:240px;margin:-120px 0 0 -120px;border-radius:50%;background:radial-gradient(rgba(255,60,40,.55),rgba(255,40,30,0) 70%);mix-blend-mode:screen;opacity:0}
+.stage[data-light=danger] .bcn,.stage[data-light=engem] .bcn{animation:bcn .9s steps(1) infinite}
+.stage[data-light=danger] .bcn::after,.stage[data-light=engem] .bcn::after{animation:bcng .9s steps(1) infinite}
+@keyframes bcn{0%{background:#ff4030;box-shadow:0 0 22px 9px rgba(255,64,48,.9)}50%{background:#5a1d18;box-shadow:none}}
+@keyframes bcng{0%{opacity:1}50%{opacity:0}}
+.pf{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,252,245,.85),rgba(255,252,245,0) 70%);pointer-events:none;animation:puff .9s ease-out forwards}
+@keyframes puff{0%{transform:scale(.2);opacity:.9}100%{transform:scale(1.6) translate(var(--dx),var(--dy));opacity:0}}
 </style></head><body>
 <header><div class="st" style="font-size:12px;color:#cfc8b8">Brask Heavy Works · M-58</div><h1 class="st">The whole interior, deck by deck</h1>
 <p>Every room built from the maker kit and the props library. Tap a diamond to open or close that door.</p></header>
 <main>
 <div class="decks" id="decks"></div>
 <div class="tabs" id="tabs"></div>
-<div class="bar"><button class="main" id="all">Open all doors</button><button id="marks">Hide markers</button><button id="walk" style="display:none">Walk the captain's path</button><span class="lay" id="lay"></span><span class="sp"></span>
+<div class="bar"><button class="main" id="all">Open all doors</button><button id="marks">Hide markers</button><button id="walk" style="display:none">Walk the captain's path</button><span class="lights" id="lights">Lights:<button data-l="normal" class="on">Normal</button><button data-l="eng">Engineering</button><button data-l="engem">Eng. emergency</button><button data-l="danger">Evacuate</button><button data-l="night">Lights off</button><button data-l="dark">No power</button></span><span class="lay" id="lay"></span><span class="sp"></span>
 <button id="zo">−</button><button id="zi">+</button></div>
 <div class="view" id="view"><div class="stage" id="stage"></div></div>
 <p class="note" id="note"></p>
-<p class="legend">Doors unlock first (marker turns amber), then move, then settle at the stop. Cabin and pressure doors slide into the wall, escape hatches swing, crawl hatches swing, the wide hoist hatch parts in the middle, outer bay doors and the stern ramp drop outward. Near walls are cut at knee height so the captain is never hidden.</p>
+<p class="legend">Doors unlock first (marker and door lamp turn amber, handles and dogs move), hiss, move, then settle at the stop; closing seals with a hiss and relocks. Lights: the room colour never flashes, only the red status beacons high on the walls do. Engineering = yellow room; engineering emergency = yellow room + flashing red beacons; evacuate = red room + flashing red beacons; lights off = dim red; no power = pitch black. Cabin and pressure doors slide into the wall, escape hatches swing, crawl hatches swing, the wide hoist hatch parts in the middle, outer bay doors and the stern ramp drop outward. Near walls are cut at knee height so the captain is never hidden.</p>
 <div class="dec" id="dec"></div>
 </main>
 <script>
 const D=__DATA__;
 const decksEl=document.getElementById('decks'),tabs=document.getElementById('tabs'),stage=document.getElementById('stage'),view=document.getElementById('view'),lay=document.getElementById('lay');
-let curDeck='up',cur='deck',zoom=1,state={},anim={},hide={roof:true};
+let curDeck='up',cur='deck',zoom=1,state={},anim={},hide={roof:true},LIGHT='normal',REG={};
 const DZ={main:0,up:3,roof:6};
 function key(r,d){return r+':'+d}
 function deckBtn(id,label){const b=document.createElement('button');b.textContent=label;b.dataset.id=id;b.onclick=()=>pickDeck(id);decksEl.appendChild(b)}
@@ -54,41 +77,52 @@ function pickDeck(id){curDeck=id;[...decksEl.children].forEach(b=>b.classList.to
   if(id==='ship'){show('ship');return}
   tab('deck','Whole deck');D.rooms.filter(r=>r.deck===id).forEach(r=>tab(r.id,r.title));show('deck')}
 function tab(id,label){const b=document.createElement('button');b.textContent=label;b.onclick=()=>show(id);b.dataset.id=id;tabs.appendChild(b)}
-function frameSrc(r,d,k){return 'img/'+r.id+'_'+d.id+'_'+k+'.webp'}
-function setFrame(el,r,d,k){if(d.fr[k]){el.style.display='block';el.src=frameSrc(r,d,k)}else el.style.display='none'}
+function overlays(o,name,w,h,x,y){if((LIGHT==='night'||LIGHT==='danger')&&o.alert)addImg('img/'+name+'_alert.webp',w,h,x,y,'al');
+  if((LIGHT==='eng'||LIGHT==='engem')&&o.eng)addImg('img/'+name+'_eng.webp',w,h,x,y,'en')}
+function addImg(src,w,h,x,y,cls){const im=new Image();im.src=src;im.width=w;im.height=h;im.style.left=x+'px';im.style.top=y+'px';if(cls)im.className=cls;stage.appendChild(im);return im}
+function setFrame(g,k){const fr=g.d.f[k];if(!fr){g.f.style.display='none';return}const s=g.s,c=g.d.crop;
+  if(!g.im.src)g.im.src='img/'+g.r.id+'_'+g.d.id+'.webp';g.f.style.left=(g.bx+(c[0]+fr[0])*s)+'px';g.f.style.top=(g.by+(c[1]+fr[1])*s)+'px';
+  g.f.style.width=(fr[2]*s)+'px';g.f.style.height=(fr[3]*s)+'px';g.im.style.left=(-fr[4]*s)+'px';g.im.style.height=(g.sh*s)+'px';g.f.style.display='block'}
+function reg(r,d,bx,by,s,lamps){const k=key(r.id,d.id);const f=document.createElement('div');f.className='df';f.style.display='none';const im=new Image();f.appendChild(im);stage.appendChild(f);
+  const g={r,d,bx,by,s,f,im,sh:Math.max(...d.f.map(q=>q?q[3]:0)),lamp:null};REG[k]=g;if(lamps&&d.lamp){const l=document.createElement('b');l.className='lamp'+(state[k]?' open':'');
+    l.style.left=(bx+d.lamp[0]*s)+'px';l.style.top=(by+d.lamp[1]*s)+'px';stage.appendChild(l);g.lamp=l}
+  setFrame(g,state[k]?d.so[d.so.length-1]:0);return g}
+function hot(r,d,g,front,minz){const k=key(r.id,d.id);const [x0,y0,x1,y1]=d.crop;const c=d.c||[(x0+x1)/2,(y0+y1)/2];
+  const b=document.createElement('button');b.className='hot'+(state[k]?' open':'');b.title=r.title+': '+d.name;b.id='h_'+k;
+  const z=Math.max(minz||0,Math.min(x1-x0,y1-y0,260)*.55*g.s);const cx=g.bx+c[0]*g.s,cy=g.by+c[1]*g.s;
+  b.style.left=(cx-z/2)+'px';b.style.top=(cy-z/2)+'px';b.style.width=z+'px';b.style.height=z+'px';
+  b.innerHTML='<i></i>';b.onclick=e=>{e.stopPropagation();toggle(r,d)};front.push(b)}
 function build(list,offs,W,H){
-  stage.innerHTML='';stage.style.width=W+'px';stage.style.height=H+'px';
-  list.forEach((r,i)=>{const [ox,oy]=offs[i];
-    const im=new Image();im.src='img/'+r.id+'.webp';im.style.left=ox+'px';im.style.top=oy+'px';im.width=r.w;im.height=r.h;stage.appendChild(im);
-    r.doors.forEach(d=>{const [x0,y0,x1,y1]=d.crop;const k=key(r.id,d.id);
-      const f=new Image();f.style.left=(ox+x0)+'px';f.style.top=(oy+y0)+'px';f.id='f_'+k;stage.appendChild(f);
-      setFrame(f,r,d,state[k]?4:0)})});
-  list.forEach((r,i)=>{const [ox,oy]=offs[i];r.doors.forEach(d=>{const [x0,y0,x1,y1]=d.crop;const k=key(r.id,d.id);
-    const b=document.createElement('button');b.className='hot'+(state[k]?' open':'');b.title=d.name;b.id='h_'+k;
-    const cx=(x0+x1)/2,cy=(y0+y1)/2;const s=Math.min(x1-x0,y1-y0,260)*.55;
-    b.style.left=(ox+cx-s/2)+'px';b.style.top=(oy+cy-s/2)+'px';b.style.width=s+'px';b.style.height=s+'px';
-    b.innerHTML='<i></i>';b.onclick=e=>{e.stopPropagation();toggle(r,d)};stage.appendChild(b)})});
-}
+  stage.innerHTML='';stage.style.width=W+'px';stage.style.height=H+'px';const front=[];
+  list.forEach((r,i)=>{const [ox,oy]=offs[i];addImg('img/'+r.id+'.webp',r.w,r.h,ox,oy,'base');
+    overlays(r,r.id,r.w,r.h,ox,oy);
+    (r.beacons||[]).forEach(b=>{const e=document.createElement('b');e.className='bcn';e.style.left=(ox+b[0])+'px';e.style.top=(oy+b[1])+'px';front.push(e)});
+    r.doors.forEach(d=>{const g=reg(r,d,ox,oy,1,true);hot(r,d,g,front)})});
+  front.forEach(b=>stage.appendChild(b))}
+const HISS={p:1,h:1,c:1,w:1,b:1,r:1};
+function puff(g,strong){if(!HISS[g.d.type]||!g.d.c)return;const x=g.bx+g.d.c[0]*g.s,y=g.by+g.d.c[1]*g.s,R=(strong?70:46)*Math.max(g.s,.45);
+  for(let j=0;j<4;j++){const p=document.createElement('span');p.className='pf';const sz=R*(.6+Math.random()*.6);
+    p.style.width=p.style.height=sz+'px';p.style.left=(x-sz/2+(Math.random()-.5)*R*.6)+'px';p.style.top=(y-sz/2-R*.2*j)+'px';
+    p.style.setProperty('--dx',((Math.random()-.5)*R*.5)+'px');p.style.setProperty('--dy',(-R*.35)+'px');p.style.animationDelay=(j*60)+'ms';
+    stage.appendChild(p);setTimeout(()=>p.remove(),1200)}}
 function toggle(r,d,to){const k=key(r.id,d.id);const target=to===undefined?!state[k]:to;if(!!state[k]===target)return;state[k]=target;
-  const f=document.getElementById('f_'+k),h=document.getElementById('h_'+k);
-  // secondary motion: unlock beat before the move, small settle at the stop
-  const seq=target?[0,0,1,2,3,4,3,4]:[4,3,2,1,0,1,0];clearInterval(anim[k]);let i=0;
-  if(h){h.classList.add('unlock');h.classList.remove('open')}
-  anim[k]=setInterval(()=>{if(i>=seq.length){clearInterval(anim[k]);if(h){h.classList.remove('unlock');h.classList.toggle('open',target)}return}
-    if(f)setFrame(f,r,d,seq[i]);i++},115)}
+  // night.py steps: unlock (marker + lamp amber), hiss, move, settle at the stop; closing runs back, seals (hiss), relocks
+  const seq=target?d.so:d.sc,n=seq.length;clearInterval(anim[k]);let i=0;
+  const mark=(c)=>{const h=document.getElementById('h_'+k);if(h){h.classList.toggle('unlock',c==='u');h.classList.toggle('open',c==='o')}};
+  const lamp=(c)=>{const g=REG[k];if(g&&g.lamp){g.lamp.classList.toggle('unl',c==='u');g.lamp.classList.toggle('open',c==='o')}};
+  mark('u');lamp(target?'u':'o');
+  anim[k]=setInterval(()=>{const g=REG[k];if(i>=n){clearInterval(anim[k]);mark(target?'o':'');lamp(target?'o':'');return}
+    if(target&&i===6){puff(g,1);lamp('o')}
+    if(!target&&i===n-9&&g)puff(g,0);
+    if(!target&&i===n-6)lamp('u');
+    if(g)setFrame(g,seq[i]);i++},115)}
 function fit(W){zoom=Math.min(1,(view.clientWidth-4)/W);apply()}
 function apply(){stage.style.transform='scale('+zoom+')';stage.style.setProperty('--z',zoom);
   stage.style.marginRight=(-(1-zoom)*parseFloat(stage.style.width))+'px';stage.style.marginBottom=(-(1-zoom)*parseFloat(stage.style.height))+'px'}
 function doorLayer(r,ox,oy,s,front,nohot){ // door frames of room r placed by ship origin (ox,oy) in stage px at scale s
-  r.doors.forEach(d=>{const [x0,y0,x1,y1]=d.crop;const k=key(r.id,d.id);
-    const f=new Image();f.style.left=(ox+(x0-r.o[0])*s)+'px';f.style.top=(oy+(y0-r.o[1])*s)+'px';f.style.width=((x1-x0)*s)+'px';f.style.height=((y1-y0)*s)+'px';
-    f.id='f_'+k;f.style.display='none';stage.appendChild(f);if(state[k])setFrame(f,r,d,4);
-    const b=document.createElement('button');b.className='hot'+(state[k]?' open':'');b.title=r.title+': '+d.name;b.id='h_'+k;
-    const cx=ox+((x0+x1)/2-r.o[0])*s,cy=oy+((y0+y1)/2-r.o[1])*s,z=Math.max(60,Math.min(x1-x0,y1-y0)*s*.55);
-    b.style.left=(cx-z/2)+'px';b.style.top=(cy-z/2)+'px';b.style.width=z+'px';b.style.height=z+'px';b.innerHTML='<i></i>';
-    b.onclick=e=>{e.stopPropagation();toggle(r,d)};if(!nohot)front.push(b)})}
+  r.doors.forEach(d=>{const g=reg(r,d,ox-r.o[0]*s,oy-r.o[1]*s,s,false);if(!state[key(r.id,d.id)])g.f.style.display='none';if(!nohot)hot(r,d,g,front,60)})}
 function deckView(dk){stage.innerHTML='';stage.style.width=dk.w+'px';stage.style.height=dk.h+'px';
-  const im=new Image();im.src='img/'+dk.name+'.webp';im.width=dk.w;im.height=dk.h;im.style.left='0';im.style.top='0';stage.appendChild(im);
+  addImg('img/'+dk.name+'.webp',dk.w,dk.h,0,0,'base');overlays(dk,dk.name,dk.w,dk.h,0,0);
   const front=[];D.rooms.filter(r=>r.deck===dk.id).forEach(r=>doorLayer(r,dk.o[0],dk.o[1],dk.ppm/r.ppm,front));
   const ns='http://www.w3.org/2000/svg';const sv=document.createElementNS(ns,'svg');sv.setAttribute('width',dk.w);sv.setAttribute('height',dk.h);
   sv.style.position='absolute';sv.style.left=0;sv.style.top=0;
@@ -97,7 +131,7 @@ function deckView(dk){stage.innerHTML='';stage.style.width=dk.w+'px';stage.style
     const t=document.createElementNS(ns,'text');t.setAttribute('x',r.label[0]);t.setAttribute('y',r.label[1]);t.textContent=r.title;t.setAttribute('class','rl');sv.appendChild(t)});
   stage.appendChild(sv);front.forEach(b=>stage.appendChild(b));fit(dk.w)}
 // captain's path: stern ramp, hold, stairs to the forward gallery, upper corridor, lift lobby, flight deck (ship metres, z = floor)
-const PATH=[[-29,0,-1.6],[-26.6,0,-1.4],[-23.6,0,0],[-19,-1.2,0],[-17.6,-3.7,0],[-13.0,-3.7,3],[-12.6,-2.9,3],[1.2,-2.9,3],[9,-2.9,3],[14.6,-2.9,3],[16.2,-1.4,3],[18.4,0,3],[20.4,0,3],[22.4,0,3]];
+const PATH=[[-29,0,-1.6],[-26.6,0,-1.4],[-23.6,0,0],[-19.5,-3.4,0],[-17.4,-5.15,0],[-13.6,-5.15,3],[-12.6,-2.9,3],[1.2,-2.9,3],[9,-2.9,3],[14.6,-2.9,3],[16.2,-1.4,3],[18.4,0,3],[20.4,0,3],[22.4,0,3]];
 const PDOORS=[['hold','A0'],['corrU','A0'],['corrU','pd1'],['corrU','pd2'],['corrU','F6'],['lobby','F2']];
 let SV=null,walk=null;
 function shipView(){const ds=D.decks.filter(d=>d.w>0);stage.innerHTML='';
@@ -108,7 +142,7 @@ function shipView(){const ds=D.decks.filter(d=>d.w>0);stage.innerHTML='';
   const m=ds.find(d=>d.id==='main')||ds[0];SV={ox:-mx,oy:-my,ppm:m.ppm,R:m.R};
   const vis=['main','up','roof'].filter(id=>ds.some(d=>d.id===id)&&!hide[id]),top=vis[vis.length-1];
   ['main','up','roof'].forEach(id=>{const i=ds.findIndex(d=>d.id===id);if(i<0||hide[id])return;const d=ds[i];
-    const im=new Image();im.src='img/'+d.name+'.webp';im.width=d.w;im.height=d.h;im.style.left=(pos[i][0]-mx)+'px';im.style.top=(pos[i][1]-my)+'px';stage.appendChild(im);
+    addImg('img/'+d.name+'.webp',d.w,d.h,pos[i][0]-mx,pos[i][1]-my,'base');overlays(d,d.name,d.w,d.h,pos[i][0]-mx,pos[i][1]-my);
     const ox=pos[i][0]-mx+d.o[0],oy=pos[i][1]-my+d.o[1];D.rooms.filter(r=>r.deck===id).forEach(r=>doorLayer(r,ox,oy,d.ppm/r.ppm,front,id!==top))});
   front.forEach(b=>stage.appendChild(b));
   const c=document.createElement('div');c.id='cap';stage.appendChild(c);placeCap(walk?walk.p:PATH[0]);fit(Mx-mx)}
@@ -150,5 +184,7 @@ document.getElementById('all').onclick=function(){const open=this.textContent.st
   this.textContent=open?'Close all doors':'Open all doors'};
 document.getElementById('marks').onclick=function(){view.classList.toggle('nomark');this.textContent=view.classList.contains('nomark')?'Show markers':'Hide markers'};
 document.getElementById('dec').innerHTML=`__DEC__`;
+document.querySelectorAll('#lights button').forEach(b=>b.onclick=()=>{LIGHT=b.dataset.l;stage.dataset.light=LIGHT;
+  document.querySelectorAll('#lights button').forEach(q=>q.classList.toggle('on',q===b));show(cur)});
 pickDeck('ship');addEventListener('resize',()=>show(cur));
 </script></body></html>

@@ -5,11 +5,18 @@
 python compose.py -- <room,room|all|list> <outdir> [ppm] [samples] [--quick] [--paint] [--nodoors]
 Rooms are in rooms.py. Output: <outdir>/<room>/ (base passes + <room>_painted.png + info.json) and
 <outdir>/<room>/doors/<door>_<k>/ (crop passes + painted, info with the crop offset)."""
-import sys, os, math, json, random
+import sys, os, math, json, random, shutil, subprocess, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 for p in (HERE, os.path.join(HERE, '..', 'props-kit'), '/home/user/kit'):
     if os.path.isdir(p) and p not in sys.path: sys.path.insert(0, p)
 import bpy, bmesh
+import klib
+# HEADING 0 (Grigor 2026-12-14): nose up-right, stern + ramp toward the camera. Camera from aft-port (AZ -135):
+# near walls P (port) + A (aft) are knee-cut, far walls S (starboard) + F (forward) stand full.
+HDG0 = True
+if HDG0: klib.AZ = -135.0
+NEAR = 'PA' if HDG0 else 'PF'
+FAR = 'SF' if HDG0 else 'SA'
 from mathutils import Vector, Matrix
 from klib import sc, setup, proj, render_all, reset, MATS, hx, link, box, M
 import parts7 as P
@@ -42,7 +49,8 @@ def wall_face(name):
 
 CUTZ = P.CUTZ
 TOPZ = None
-TS = (0., .25, .5, .75, 1.)
+TS = (0., .25, .5, .75, 1.)          # round A-C frame set (old dirs <id>_<k>, reused where unchanged)
+CEILZ = 2.42
 
 def objs_new(before): return [o for o in bpy.data.objects if o.name not in before]
 
@@ -94,12 +102,14 @@ def plan_run(a0, a1, fixed):
     fill(cur, a1, slots)
     return slots
 
+BEACONS = []
 def build_room(R, quick=False):
+    BEACONS.clear()
     """Returns dict(doors=[...]) after building every object of room R in the scene."""
     mk = P.mats(); mp = mk
     rng = random.Random(R['id'])
     doors = []
-    near = set(R.get('near', 'PF')); WZ = R.get('wall_sz', 1.)
+    near = set(R.get('near', NEAR)); WZ = R.get('wall_sz', 1.)
     global TOPZ; TOPZ = 2.4 * WZ + .05 if WZ < 1 else None
     for side in 'SAPF':
         kind = R['sides'].get(side)
@@ -132,6 +142,7 @@ def build_room(R, quick=False):
             if tg and tg[0] == 'door':
                 dd = tg[1]; dd['c'] = c
                 place(lambda m: K3.FRAME[dd['type']](m), mk, T, tag)
+                if tag != 'cut' and dd['type'] in K3.LAMP: place(lambda m: K3.build_lamp(m, dd['type']), mk, T, tag)
                 doors.append(dict(dd, T=T, cut=(tag == 'cut'), side=side))
             else:
                 mod = ins.get(i) or (kind + '_plain')
@@ -141,6 +152,7 @@ def build_room(R, quick=False):
             xe, ye = side_pos(R, side, a1)
             place(P.MODULES['H_rib' if kind == 'H' else 'F_post'], mk, TT(xe, ye, ROT[side], 1., 0., WZ), tag)
     for (side, u, v, kind, uz) in R.get('upper', []):
+        if side in near: continue
         n = max(1, int(round((v - u) / 1.5))); sc_ = (v - u) / (1.5 * n)
         for i in range(n):
             c = u + (i + .5) * (v - u) / n; x, y = side_pos(R, side, c)
@@ -149,8 +161,10 @@ def build_room(R, quick=False):
         place(P.MODULES['H_rib' if kind == 'H' else 'F_post'], mk, TT(xe, ye, ROT[side], 1., uz), 'far')
     for (cx, cy, cz) in R.get('upper_corners', []):
         place(P.MODULES['C_corner'], mk, TT(cx, cy, 0, 1., cz), 'far')
-    if R['sides'].get('S') and R['sides'].get('A') and 'S' not in near and 'A' not in near:
-        place(P.MODULES['C_corner'], mk, TT(R['x0'], R['y1'], 0, 1., 0., WZ), 'far')
+    fa = FAR[1]
+    if R['sides'].get('S') and R['sides'].get(fa) and 'S' not in near and fa not in near:
+        if fa == 'A': place(P.MODULES['C_corner'], mk, TT(R['x0'], R['y1'], 0, 1., 0., WZ), 'far')
+        else: place(P.MODULES['C_corner'], mk, TT(R['x1'], R['y1'], -90, 1., 0., WZ), 'far')
     # partitions inside the room (always knee-cut): (x0,y0,x1,y1) segments, doors given separately
     for seg in R.get('parts', []):
         (xa, ya, xb, yb) = seg[:4]; face = seg[4] if len(seg) > 4 else None; pz = seg[5] if len(seg) > 5 else 0.
@@ -192,7 +206,9 @@ def build_room(R, quick=False):
             T = TT(it['x'], it['y'], it.get('rot', 0), 1., it.get('z', 0.))
         if it.get('sx'): T = T @ Matrix.Diagonal((it['sx'], 1, 1, 1))     # stretch/shrink along the wall to fit
         if it.get('mirror'): T = T @ Matrix.Diagonal((-1, 1, 1, 1))
-        place(fn, mk if name in P.MODULES else mp, T, it.get('tag', 'item'))
+        dtag = 'cut' if it.get('side') in near else 'item'          # items on a near wall are knee-cut with it
+        place(fn, mk if name in P.MODULES else mp, T, it.get('tag', dtag))
+        if name == 'K_beacon': BEACONS.append(T @ Vector((0, -.14, K3.BEACON_Z)))   # lens centre, lit by the page / game
     # dark space beyond far-wall doorways (the next room in shadow)
     for dd in doors:
         if dd['cut']: continue
@@ -224,6 +240,19 @@ def bake_objs(objs, cutmat):
             if zmax > CUTZ:
                 geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
                 r = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, CUTZ), plane_no=(0, 0, 1), clear_outer=True)
+                ce = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+                if ce:
+                    fr = bmesh.ops.holes_fill(bm, edges=ce, sides=0)
+                    if cutmat.name not in [mm.name for mm in me.materials if mm]: me.materials.append(cutmat)
+                    mi = [mm.name if mm else '' for mm in me.materials].index(cutmat.name)
+                    for f in fr['faces']: f.material_index = mi; f.smooth = False
+            bm.to_mesh(me); bm.free()
+            if not me.polygons: continue
+        if tag == 'itemc':                       # tall items (lift rails, ducts) end in the ceiling: clip with a dark cap
+            bm = bmesh.new(); bm.from_mesh(me)
+            if max(v.co.z for v in bm.verts) > CEILZ:
+                geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+                r = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, CEILZ), plane_no=(0, 0, 1), clear_outer=True)
                 ce = [e for e in r['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
                 if ce:
                     fr = bmesh.ops.holes_fill(bm, edges=ce, sides=0)
@@ -273,7 +302,7 @@ def room_lights(R):
         if o.type == 'LIGHT': bpy.data.objects.remove(o, do_unlink=True)
     sun = bpy.data.lights.new('key', 'SUN'); sun.angle = math.radians(25); sun.energy = 2.2; sun.color = hx('#fff1dc')[:3]
     so = bpy.data.objects.new('key', sun); link(so)
-    so.rotation_euler = Vector((.42, -.62, .66)).normalized().to_track_quat('Z', 'Y').to_euler()
+    so.rotation_euler = Vector(((-.62, -.42, .66) if HDG0 else (.42, -.62, .66))).normalized().to_track_quat('Z', 'Y').to_euler()
     lamps = R.get('lamps')
     if lamps is None:
         lamps = []
@@ -288,7 +317,7 @@ def room_lights(R):
     fl = bpy.data.lights.new('fill', 'AREA'); fl.energy = 60; fl.size = 6; fl.color = hx('#b9c8de')[:3]
     fo = bpy.data.objects.new('fill', fl); link(fo)
     cx, cy = (R['x0'] + R['x1']) / 2, (R['y0'] + R['y1']) / 2
-    fo.location = (cx + 5, cy - 5, 1.5)
+    fo.location = ((cx - 5, cy - 5, 1.5) if HDG0 else (cx + 5, cy - 5, 1.5))
     fo.rotation_euler = (Vector((cx, cy, 1.0)) - fo.location).to_track_quat('-Z', 'Y').to_euler()
     sc().world.node_tree.nodes['Background'].inputs[1].default_value = .4
 
@@ -333,7 +362,7 @@ def run_room(R, out, ppm, samples, flags):
     R3 = s.camera.matrix_world.to_3x3()
     info = dict(name=R['id'], room=R['id'], title=R.get('title', R['id']), ppm=ppm, paint_res=int(ppm * 4), w=s.render.resolution_x,
                 h=s.render.resolution_y, origin_px=proj((0, 0, 0)), deck=R.get('deck', 'up'), R=[list(R3.col[0]), list(R3.col[1]), list(R3.col[2])],
-                box=[R['x0'], R['x1'], R['y0'], R['y1']], doors=[])
+                box=[R['x0'], R['x1'], R['y0'], R['y1']], doors=[], beacons=[proj(tuple(p)) for p in BEACONS])
     # door frame crops (same camera)
     for dd in B['doors']:
         hw = K3.WIDTH[dd['type']] / 2 + .25; bo = dict(b=2.5, r=2.9).get(dd['type'], .45); zl = -.9 if dd['type'] == 'r' else -.05
@@ -341,30 +370,50 @@ def run_room(R, out, ppm, samples, flags):
         ps = [proj(c) for c in corners]
         x0 = max(0, int(min(p[0] for p in ps)) - 6); x1 = min(s.render.resolution_x, int(max(p[0] for p in ps)) + 6)
         y0 = max(0, int(min(p[1] for p in ps)) - 6); y1 = min(s.render.resolution_y, int(max(p[1] for p in ps)) + 6)
+        fr, sop, scl = K3.door_seqs(dd['cut'])
+        lamp = proj(dd['T'] @ Vector(K3.LAMP[dd['type']])) if (not dd['cut'] and dd['type'] in K3.LAMP) else None
+        cz = dict(c=.9, r=1.3).get(dd['type'], 1.1)
         info['doors'].append(dict(id=dd['id'], type=dd['type'], side=dd['side'], cut=dd['cut'], crop=[x0, y0, x1, y1],
-                                  frames=['%s_%d' % (dd['id'], k) for k in range(len(TS))], ts=list(TS), to=dd.get('to', '')))
+                                  frames=['%s_f%02d' % (dd['id'], k) for k in range(len(fr))], fr=[list(q) for q in fr],
+                                  seq_open=sop, seq_close=scl, lamp=lamp, c=proj(dd['T'] @ Vector((0, -.15, cz))), to=dd.get('to', '')))
     json.dump(info, open(d + '/info.json', 'w'), indent=1)
     if '--quick' in flags:
         s.cycles.samples = min(samples, 16)
         s.render.filepath = d + '/quick.png'; bpy.ops.render.render(write_still=True)
         print('QUICK', R['id'], s.render.resolution_x, s.render.resolution_y)
+    elif '--doorsonly' in flags:
+        print('DOORSONLY', R['id'])                       # base render kept from the last run
     else:
         render_all(d, info)
         if '--paint' in flags: do_paint(d)
         print('DONE', R['id'])
     if '--nodoors' in flags: return
-    # ---- door frames: the room is held out, only the leaf renders
+    # ---- door frames: the room is held out, only the leaf renders. Frame set + timing from parts9 (night.py steps).
     restore(s, R)
     for o in base: o.is_holdout = True
     W_, H_ = s.render.resolution_x, s.render.resolution_y
     only = [a.split('=')[1] for a in flags if a.startswith('--door=')]
+    fresh = '--fresh' in flags
     for dd, di in zip(B['doors'], info['doors']):
         if only and dd['id'] not in only[0].split(','): continue
+        types = [a.split('=')[1] for a in flags if a.startswith('--types=')]
+        if types and dd['type'] not in types[0]: continue
         x0, y0, x1, y1 = di['crop']
-        for k, t in enumerate(TS):
+        todo = []
+        for k, (sv, t) in enumerate(di['fr']):
+            fd = os.path.join(d, 'doors', di['frames'][k]); os.makedirs(fd, exist_ok=True)
+            fi = dict(info); fi.pop('doors'); fi.update(name='%s_%s' % (R['id'], di['frames'][k]), crop=[x0, y0, x1, y1], s=sv, t=t)
+            # reuse a round A-C frame when the leaf state is the same (s 0 at an old t) and the room did not change
+            if not fresh and sv == 0 and t in TS and dd['type'] not in 'hc':     # hatches swing the other way now
+                od = os.path.join(d, 'doors', '%s_%d' % (dd['id'], TS.index(t)))
+                op = os.path.join(od, '%s_%s_%d_painted.png' % (R['id'], dd['id'], TS.index(t)))
+                if os.path.exists(op):
+                    shutil.copy(op, os.path.join(fd, fi['name'] + '_painted.png'))
+                    json.dump(dict(fi, reused=True), open(fd + '/info.json', 'w')); continue
+                if os.path.exists(os.path.join(od, 'info.json')) and json.load(open(os.path.join(od, 'info.json'))).get('empty'):
+                    json.dump(dict(fi, empty=True), open(fd + '/info.json', 'w')); continue
             before = set(bpy.data.objects.keys())
-            dirn = dd.get('dir', -1)
-            leaf = K3.LEAF[dd['type']](mk, t, dirn) if K3.SLIDE[dd['type']] else K3.LEAF[dd['type']](mk, t)
+            leaf = K3.leaf_state(dd['type'], mk, sv, t, dd.get('dir', -1))
             bpy.context.view_layer.update()
             for o in leaf:
                 if o.parent is None: o.matrix_world = dd['T'] @ o.matrix_world
@@ -375,23 +424,49 @@ def run_room(R, out, ppm, samples, flags):
             s.render.use_border = True; s.render.use_crop_to_border = True
             s.render.border_min_x = x0 / W_; s.render.border_max_x = x1 / W_
             s.render.border_min_y = 1 - y1 / H_; s.render.border_max_y = 1 - y0 / H_
-            fd = os.path.join(d, 'doors', '%s_%d' % (dd['id'], k)); os.makedirs(fd, exist_ok=True)
-            fi = dict(info); fi.pop('doors'); fi.update(name='%s_%s_%d' % (R['id'], dd['id'], k), crop=[x0, y0, x1, y1], t=t)
             s.cycles.samples = samples
             if lb:
                 if '--quick' in flags:
                     s.cycles.samples = min(samples, 16); s.render.filepath = fd + '/quick.png'; bpy.ops.render.render(write_still=True)
                     json.dump(fi, open(fd + '/info.json', 'w'))
                 else:
-                    render_all(fd, fi)
-                    if '--paint' in flags: do_paint(fd)
+                    render_all(fd, fi); todo.append(fd)
             else:
                 json.dump(dict(fi, empty=True), open(fd + '/info.json', 'w'))
             for o in lb: bpy.data.objects.remove(o, do_unlink=True)
-            # restore render settings that render_all changed
             s.render.use_border = False
             restore(s, R)
-        print('DOOR', R['id'], dd['id'])
+        if todo and '--paint' in flags: paint_async(todo)
+        print('DOOR', R['id'], dd['id'], len(todo), flush=True)
+
+# ---- painting door frames in a side process while the GPU renders the next door
+PAINTQ = []
+def paint_async(dirs):
+    exe = sys.executable or ''
+    script = os.path.join(HERE, 'paint_dirs.py')
+    if 'python' not in os.path.basename(exe).lower() or not os.path.exists(script):
+        for fd in dirs: do_paint(fd)
+        return
+    while len([q for q in PAINTQ if q.poll() is None]) >= 3: time.sleep(.3)
+    try:
+        log = open(os.path.join(dirs[0], '..', 'paint_%d.log' % len(PAINTQ)), 'w')
+        PAINTQ.append(subprocess.Popen([exe, script] + dirs, stdout=log, stderr=subprocess.STDOUT))
+    except Exception as e:
+        print('ASYNC PAINT FAIL', e)
+        for fd in dirs: do_paint(fd)
+
+def paint_wait(root, names):
+    for q in PAINTQ: q.wait()
+    n = 0
+    for rid in names:                           # anything the side process missed is painted here
+        dd = os.path.join(root, rid, 'doors')
+        if not os.path.isdir(dd): continue
+        for f in os.listdir(dd):
+            fd = os.path.join(dd, f)
+            if not os.path.isfile(fd + '/info.json') or not os.path.isfile(fd + '/alb.png'): continue
+            nm = json.load(open(fd + '/info.json'))['name']
+            if not os.path.exists(os.path.join(fd, nm + '_painted.png')): do_paint(fd); n += 1
+    print('PAINT WAIT DONE, inline repaint', n, flush=True)
 
 def restore(s, R):
     s.view_settings.view_transform = 'Standard'; s.render.image_settings.color_depth = '8'
@@ -412,3 +487,4 @@ if __name__ == '__main__':
         try: run_room(rooms.ROOMS[n], out, ppm, samples, argv)
         except Exception as e:
             import traceback; traceback.print_exc(); print('FAIL', n, e)
+    if '--paint' in argv: paint_wait(out, names)
