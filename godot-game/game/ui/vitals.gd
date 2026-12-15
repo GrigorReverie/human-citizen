@@ -174,6 +174,9 @@ func _effects() -> void:
 	if maxf(t.z, maxf(l.z, ar.z)) > 0.15:
 		effects.append(["Dusty", false])
 	health = clampf(health - wound, 0.0, 1.0)
+	var sy = main.get("systems")
+	if sy and sy.lifeline:
+		health = minf(health, sy.lifeline.hp)
 	if wound > 0.05:
 		effects.append(["Shot", true])
 

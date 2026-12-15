@@ -200,7 +200,7 @@ func sleep() -> String:
 		v.rest = 1.0
 		v.food = maxf(0.05, v.food - 0.12)
 		v.water = maxf(0.05, v.water - 0.12)
-	var clk = main.get("daycycle")
+	var clk = main.systems.clock if main.get("systems") else null
 	if clk:
 		clk.advance_hours(SLEEP_HOURS)
 	_black_flash()
