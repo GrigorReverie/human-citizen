@@ -71,6 +71,7 @@ var _tac_btn: TacBtn
 # tap mode round 2: the on-foot switch (bottom left) and the hold action menu
 var _switch: MoveSwitch
 var status_menu: StatusMenu
+var order_panel: OrderPanel
 var sight_lines: SightLines
 var ring_menu: ActionRing
 var _ring_items := []
@@ -652,6 +653,10 @@ func _ready() -> void:
 	ring_menu.closed.connect(close_ring)
 	add_child(ring_menu)
 	add_child(status_menu)
+	order_panel = OrderPanel.new()
+	order_panel.main = main
+	order_panel.hud = self
+	add_child(order_panel)
 	style_menu_button()
 
 
@@ -1490,6 +1495,9 @@ func person_at(vp: Vector2) -> Person:
 
 
 func world_tap(pos: Vector2) -> void:
+	if order_panel.visible:
+		order_panel.cancel()              # a tap elsewhere drops a staged order (the demo's rule)
+		return
 	var cam: Camera3D = main.rig.camera
 	var vp := _to_view(pos)
 	var people: People = main.people
@@ -1506,12 +1514,16 @@ func world_tap(pos: Vector2) -> void:
 			think()
 		return
 	if best:
-		tap_person(best)
+		_tap_person_crew(best)
 		return
 	var gp := ground_point(vp)
 	if gp.is_empty():
 		return
 	if not people.selected().is_empty():
+		var hostile = _hostile_at(vp)
+		if hostile != null:
+			_pin(hostile)
+			return
 		if people.send(gp["m"], gp["p"]):
 			main.touch.ping(gp["m"], gp["p"])
 		else:
@@ -1549,6 +1561,86 @@ func ground_point(vp: Vector2) -> Dictionary:
 		hit2 = o + dir * ((g - o.y) / dir.y)
 		g = main.ground_height(hit2.x, hit2.z)
 	return {"m": "world", "p": Vector2(hit2.x, hit2.z)}
+
+
+## the crew demo's person taps. Nobody selected: a squad member is selected (tap again to talk to them);
+## crew selected: tapping a selected one deselects them (or talks, when they are the only one), tapping anyone
+## else opens the orders between the two. Everyone else: the plain talk / walk-up tap.
+func _tap_person_crew(p: Person) -> void:
+	var people: People = main.people
+	var sel := people.selected()
+	if people.squad.has(p) and p.hp > 0.0:
+		if sel.is_empty():
+			p.set_meta("sel", true)
+			refresh_squad()
+			ui.toast("%s selected. Tap a spot to send them, hold and drag to set facing." % p.first)
+			return
+		if sel.has(p):
+			if sel.size() == 1:
+				tap_person(p)
+			else:
+				p.set_meta("sel", false)
+				refresh_squad()
+			return
+	if not sel.is_empty():
+		var vp := get_viewport().get_visible_rect().get_center()
+		var sp := screen_of(p.world_pos() + Vector3(0, 0.9, 0))
+		open_ring_with(pair_items(sel, p), sp if sp.x == sp.x else vp)
+		return
+	tap_person(p)
+
+
+## orders between the selected crew and one other person (the demo's pair menu)
+func pair_items(sel: Array, other: Person) -> Array:
+	var people: People = main.people
+	var out := []
+	var m: String = other.mode
+	out.append(["GO TO " + other.first.to_upper(), func():
+		if people.send(m, other.lp + Vector2(1.2, 0.6)):
+			main.touch.ping(m, other.lp), true])
+	out.append(["GUARD " + other.first.to_upper(), func():
+		if people.send(m, other.lp + Vector2(1.5, 0.0)):
+			for p in sel:
+				p.set_meta("then", "guard")
+			main.touch.ping(m, other.lp), false])
+	out.append(["COVER " + other.first.to_upper(), func():
+		if people.send(m, other.lp + Vector2(-1.5, 0.0)):
+			for p in sel:
+				p.set_meta("then", "cover")
+			main.touch.ping(m, other.lp), false])
+	out.append(["CLEAR", func(): people.clear_selection(), false])
+	return out
+
+
+## the nearest alive hostile under a screen point (selected crew tap one to pin it down)
+func _hostile_at(vp: Vector2):
+	var c = main.get("combat")
+	if c == null:
+		return null
+	var best = null
+	var bd := 34.0
+	for h in c.alive_hostiles():
+		var d := screen_of(h.global_position + Vector3(0, 0.9, 0)).distance_to(vp)
+		if d < bd:
+			bd = d
+			best = h
+	return best
+
+
+## the selected crew face the hostile, hold, and fire at will: pinned down (the demo's PIN)
+func _pin(h) -> void:
+	var people: People = main.people
+	var sel := people.selected()
+	for p in sel:
+		p.face(h.global_position)
+		p.order = "hold"
+		p.path.clear()
+		p.status = "combat"
+		p.roe = "will"
+		p.act = "pinning the hostile down"
+	if not sel.is_empty():
+		people.say(sel[0], "Pinning it down.")
+	people.clear_selection()
 
 
 func tap_person(p: Person) -> void:
@@ -1884,6 +1976,25 @@ func refresh_squad() -> void:
 	for c in _squad.get_children():
 		_squad.remove_child(c)
 		c.queue_free()
+	# the demo's ALL / A / B: tap = select that group, tap again = the group's order menu
+	var n_sq: int = main.people.squad.size()
+	if n_sq >= 2:
+		for k in (["ALL"] if n_sq < 3 else ["ALL", "A", "B"]):
+			var tb := Button.new()
+			tb.text = k
+			tb.focus_mode = Control.FOCUS_NONE
+			tb.custom_minimum_size = Vector2(FACE, FACE)
+			tb.add_theme_font_size_override("font_size", 13)
+			var members := _team(k)
+			var lit: bool = not members.is_empty() and main.people.selected().size() == members.size() and members.all(func(q): return q.get_meta("sel", false))
+			var tsb: StyleBoxFlat = ui._box(Color(0.1, 0.1, 0.11, 0.8), AMBER if lit else Color(CREAM.r, CREAM.g, CREAM.b, 0.6), 3 if lit else 1, int(FACE * 0.5))
+			for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+				tb.add_theme_stylebox_override(st, tsb)
+			for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+				tb.add_theme_color_override(c, AMBER if lit else CREAM)
+			var key: String = k
+			tb.pressed.connect(func(): _team_tap(key, tb))
+			_squad.add_child(tb)
 	for p in main.people.squad:
 		var b := Button.new()
 		b.text = p.first.substr(0, 1)
@@ -1898,6 +2009,61 @@ func refresh_squad() -> void:
 			b.add_theme_color_override(c, Color("fff6e2"))
 		b.pressed.connect(func(): _face(p))
 		_squad.add_child(b)
+
+
+## ALL = everyone in the squad, A = the first half, B = the rest (the demo's automatic fire teams)
+func _team(k: String) -> Array:
+	var live := []
+	for p in main.people.squad:
+		if p.hp > 0.0:
+			live.append(p)
+	if k == "ALL" or live.size() < 3:
+		return live
+	var half := (live.size() + 1) / 2
+	return live.slice(0, half) if k == "A" else live.slice(half)
+
+
+func _team_tap(k: String, btn: Control) -> void:
+	var members := _team(k)
+	if members.is_empty():
+		return
+	var people: People = main.people
+	var sel := people.selected()
+	var same: bool = sel.size() == members.size() and members.all(func(q): return q.get_meta("sel", false))
+	if same:
+		open_ring_with(group_items(members), btn.get_global_rect().get_center())
+		return
+	for p in people.squad:
+		p.set_meta("sel", members.has(p))
+	refresh_squad()
+	ui.toast("%s selected. Tap a spot to send them, tap again for orders." % ("Squad" if k == "ALL" else "Team " + k))
+
+
+## orders for a whole group (the demo's group menu): follow, hold, stance, fire rule
+func group_items(members: Array) -> Array:
+	var people: People = main.people
+	var out := []
+	out.append(["FOLLOW", func():
+		for p in members:
+			people.do(p, "follow"), true])
+	out.append(["HOLD", func():
+		for p in members:
+			people.do(p, "hold"), false])
+	for r in [["HOLD FIRE", "hold", "Holding fire."], ["RETURN FIRE", "return", "Only if they shoot first."], ["FIRE AT WILL", "will", "Weapons free."]]:
+		var rk: String = r[1]
+		var rs: String = r[2]
+		out.append([r[0], func():
+			for p in members:
+				p.roe = rk
+			people.say(members[0], rs), false])
+	for st in [["SNEAK", "sneak"], ["COMBAT", "combat"]]:
+		var sk: String = st[1]
+		out.append([st[0], func():
+			for p in members:
+				p.status = sk
+			people.say(members[0], "Sneaking." if sk == "sneak" else "Weapons ready."), false])
+	out.append(["CLEAR", func(): people.clear_selection(), false])
+	return out
 
 
 ## tap a face = select; tap a selected face again = their ring (orders, by radio)

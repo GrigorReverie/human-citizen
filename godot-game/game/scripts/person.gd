@@ -124,7 +124,7 @@ func step(delta: float) -> void:
 		else:
 			var d: Vector2 = nx["p"] - lp
 			var dist := d.length()
-			target = RUN if run else WALK
+			target = (RUN if run else WALK) * (0.6 if get_meta("careful", false) else 1.0)
 			var stepd := speed * delta
 			if dist <= maxf(stepd, 0.08):
 				lp = nx["p"]
