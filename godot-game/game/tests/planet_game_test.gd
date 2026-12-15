@@ -199,5 +199,23 @@ func run() -> void:
 				check("cave place loads for that rock", mm.cave != null and mm.cave.seed_id == pl.cave_lips[0]["id"])
 		mm.queue_free()
 		await frames(3)
+	# MENU > PLAY places on the planet
+	PlanetMain.next_anchor = Vector2.ZERO
+	var pm = load("res://planet_game.tscn").instantiate()
+	root.add_child(pm)
+	await frames(6)
+	check("project main scene is the planet", ProjectSettings.get_setting("application/run/main_scene") == "res://planet_game.tscn")
+	var fnd := 0
+	for b in [&"forest", &"canyon", &"salt_pan", &"cold_desert", &"lake"]:
+		var at: Vector2 = pm.nearest_biome(b)
+		if at != Vector2.INF and pm.map.biome(at.x, at.y) == b:
+			fnd += 1
+	check("nearest forest, canyon, salt pan, cold desert, lake shore found (%d of 5)" % fnd, fnd >= 4)
+	check("nearest towns listed", pm.nearest_places("town", 3).size() == 3 and pm.nearest_places("town", 3)[0]["km"] <= pm.nearest_places("town", 3)[2]["km"])
+	pm.ui.show_panel(true)
+	await frames(3)
+	check("PLAY tab builds with the places", pm.ui._body.get_child_count() > 8)
+	pm.queue_free()
+	await frames(3)
 	print("planet_game_test: %d ok, %d failed" % [ok, bad])
 	quit(1 if bad > 0 else 0)

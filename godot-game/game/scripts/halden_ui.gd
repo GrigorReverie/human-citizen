@@ -123,13 +123,18 @@ func _tab_play() -> void:
 		show_panel(false))
 	_body.add_child(seat)
 	_body.add_child(_label("PLACES", 12, AMBER))
+	if main.has_method("travel_to"):
+		_planet_places()
 	var pond := _button("GO TO THE POND", false)
 	pond.custom_minimum_size = Vector2(0, 44)
 	pond.disabled = busy
 	pond.pressed.connect(func():
 		main.go_to_pond()
 		show_panel(false))
-	_body.add_child(pond)
+	if not main.has_method("travel_to"):
+		_body.add_child(pond)
+	else:
+		pond.free()
 	var cv = main.get("cave")
 	if cv:
 		var gc := _button("GO TO THE CAVE", false)
@@ -182,6 +187,44 @@ func _tab_play() -> void:
 		_rebuild())
 	_body.add_child(sp)
 	_body.add_child(_label("Weather, light, damage and the rest are test tools: the tabs above.", 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.7)))
+
+
+## the endless planet: jump to the nearest forest, lake shore, canyon..., a town or a cave (lands there, the
+## ground streams in as you walk). Biomes are searched outward from where he stands.
+func _planet_places() -> void:
+	var names := {&"desert": "DESERT", &"scrub": "SCRUB", &"forest": "FOREST", &"snow": "SNOW", &"cold_desert": "COLD DESERT", &"salt_pan": "SALT PAN", &"canyon": "CANYON", &"lake": "LAKE SHORE"}
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	for b in names:
+		var bt := _button(names[b], false)
+		bt.custom_minimum_size = Vector2(0, 40)
+		bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var bk: StringName = b
+		bt.pressed.connect(func():
+			var at: Vector2 = main.nearest_biome(bk)
+			if at == Vector2.INF:
+				toast("No %s within 300 km." % String(names[bk]).to_lower())
+				return
+			show_panel(false)
+			main.travel_to(at))
+		row.add_child(bt)
+	_body.add_child(row)
+	var home := _button("HALDEN PAD (HOME)", false)
+	home.custom_minimum_size = Vector2(0, 40)
+	home.pressed.connect(func():
+		show_panel(false)
+		main.travel_to(Vector2.ZERO))
+	_body.add_child(home)
+	for kind in ["town", "cave"]:
+		for pl in main.nearest_places(kind, 3 if kind == "town" else 2):
+			var tb := _button("%s  %d KM" % [String(pl["name"]).to_upper(), int(pl["km"])], false)
+			tb.custom_minimum_size = Vector2(0, 40)
+			var pp: Vector2 = pl["pos"]
+			tb.pressed.connect(func():
+				show_panel(false)
+				main.travel_to(pp))
+			_body.add_child(tb)
 
 
 var _stick_key := "L"
