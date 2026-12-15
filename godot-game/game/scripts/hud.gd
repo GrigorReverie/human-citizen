@@ -231,6 +231,8 @@ class ActionRing extends Control:
 	var spot := Vector2.ZERO          # where the finger was (a small ring is drawn there)
 	var centre := Vector2.ZERO        # the ring's middle (moved in from the edges when needed)
 	var buttons: Array[Round] = []
+	var style := "ring"               # ring (round buttons) | list (labelled rows beside the finger)
+	var _list: Control
 	const R := 78.0
 	const B := 58.0
 
@@ -249,7 +251,13 @@ class ActionRing extends Control:
 		for b in buttons:
 			b.queue_free()
 		buttons.clear()
+		if _list != null:
+			_list.queue_free()
+			_list = null
 		spot = at
+		if style == "list":
+			_build_list(items, at, room)
+			return
 		var n := items.size()
 		# try the plain ring first, then turned a little and a little wider, until no button sits on a HUD piece
 		# (a person by the screen edge next to the squad faces): the fewest overlaps, then the least moved, wins
@@ -276,6 +284,45 @@ class ActionRing extends Control:
 			r.tapped.connect(func(): picked.emit(k))
 			add_child(r)
 			buttons.append(r)
+		queue_redraw()
+
+	## the list style: one labelled pill per option in a column beside the finger (right if it fits, else left),
+	## the main action amber; a long list scrolls. Easier to read than a crowd of round icons.
+	func _build_list(items: Array, at: Vector2, room: Rect2) -> void:
+		centre = at
+		var sc := ScrollContainer.new()
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.mouse_filter = Control.MOUSE_FILTER_PASS
+		var pan := PanelContainer.new()
+		pan.add_theme_stylebox_override("panel", MgStyle.box(MgStyle.GLASS, MgStyle.a(MgStyle.CREAM, MgStyle.LINE_A), 1, 10))
+		var pad := MarginContainer.new()
+		for side in ["left", "right", "top", "bottom"]:
+			pad.add_theme_constant_override("margin_" + side, 6)
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 4)
+		for i in items.size():
+			var it: Array = items[i]
+			var ch := MgStyle.Chip.new(String(it[0]), bool(it[2]))
+			ch.custom_minimum_size = Vector2(150, 38)
+			var k := i
+			ch.tapped.connect(func(): picked.emit(k))
+			col.add_child(ch)
+		pad.add_child(col)
+		pan.add_child(pad)
+		sc.add_child(pan)
+		pan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		add_child(sc)
+		_list = sc
+		var w := 150.0 + 12.0 + 12.0
+		var h := minf(items.size() * 42.0 + 12.0, room.size.y - 16.0)
+		sc.size = Vector2(w, h)
+		sc.custom_minimum_size = Vector2(w, h)
+		var x := at.x + 22.0
+		if x + w > room.end.x - 8.0:
+			x = at.x - 22.0 - w
+		x = clampf(x, room.position.x + 8.0, maxf(room.position.x + 8.0, room.end.x - w - 8.0))
+		var y := clampf(at.y - h * 0.5, room.position.y + 8.0, maxf(room.position.y + 8.0, room.end.y - h - 8.0))
+		sc.position = Vector2(x, y)
 		queue_redraw()
 
 	func _offsets(n: int, rad: float, turn: float, flip: float) -> Array:
@@ -317,7 +364,7 @@ class ActionRing extends Control:
 	func _draw() -> void:
 		draw_arc(spot, 9.0, 0, TAU, 28, Color(CREAM.r, CREAM.g, CREAM.b, 0.8), 1.5, true)
 		draw_circle(spot, 2.0, Color(CREAM.r, CREAM.g, CREAM.b, 0.8))
-		if spot.distance_to(centre) > 12.0:
+		if style != "list" and spot.distance_to(centre) > 12.0:
 			draw_line(spot, spot + (centre - spot).normalized() * (spot.distance_to(centre) - R + B * 0.5), Color(CREAM.r, CREAM.g, CREAM.b, 0.35), 1.0, true)
 
 
@@ -2008,9 +2055,21 @@ func open_ring(pos: Vector2) -> void:
 
 
 ## a ring of given items at a screen point (a person's ring from their squad face)
+static var ring_style := "ring"      # ring | small (6 round buttons, the rest under MORE) | list
+
+
 func open_ring_with(items: Array, pos: Vector2) -> void:
 	if items.is_empty():
 		return
+	ring_menu.style = "list" if ring_style == "list" else "ring"
+	if ring_style == "small" and items.size() > 6:
+		# six at most so the round buttons never crowd; the rest sit behind MORE (and a BACK there)
+		var first: Array = items.slice(0, 5)
+		var rest: Array = items.slice(5)
+		var all := items
+		rest.append(["BACK", func(): open_ring_with(all, pos), false])
+		first.append(["MORE", func(): open_ring_with(rest, pos), false])
+		items = first
 	_press.clear()                      # the finger that opened it is not a tap
 	_ring_items = items
 	ring_menu.visible = true
