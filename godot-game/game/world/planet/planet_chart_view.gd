@@ -1,3 +1,4 @@
+class_name PlanetChartView
 extends Control
 ## The chart of the 1,000 km map as a screen: paints in the background, drag to pan, pinch / wheel to zoom,
 ## tap = drop a marker (card: biome, distance, assets that dress it), buttons: FOG on/off, WALK (fake travel that
@@ -5,6 +6,9 @@ extends Control
 
 const PX := 512
 var map: PlanetMap
+var travel_cb: Callable        # (map metres) -> land there (planet_main)
+var close_cb: Callable
+var visited: Array = []
 var chart: PlanetChart
 var rect := TextureRect.new()
 var tex: ImageTexture
@@ -18,7 +22,19 @@ var _moved := 0.0
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_new_map(7)
+	if map == null:
+		_new_map(7)
+	else:
+		chart = PlanetChart.new(map, PX)
+		chart.fog = true
+		for v: Vector2 in visited:
+			chart.reveal(v, 40_000.0)
+		chart.reveal(you, 40_000.0)
+	var bg := ColorRect.new()
+	bg.color = Color(0.03, 0.03, 0.04)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rect.stretch_mode = TextureRect.STRETCH_SCALE
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -33,7 +49,8 @@ func _ready() -> void:
 	var bar := HBoxContainer.new()
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.offset_top = -48
-	for t in ["FOG", "WALK", "RESEED"]:
+	var names := ["FOG", "TRAVEL", "CLOSE"] if map != null and travel_cb.is_valid() else ["FOG", "WALK", "RESEED"]
+	for t in names:
 		var b := Button.new()
 		b.text = t
 		b.custom_minimum_size = Vector2(96, 40)
@@ -94,6 +111,11 @@ func _on_button(t: String) -> void:
 			chart.repaint()
 		"RESEED":
 			_new_map(randi() % 90 + 1)
+		"TRAVEL":
+			if marker != Vector2.INF:
+				travel_cb.call(marker)
+		"CLOSE":
+			close_cb.call()
 
 
 func _gui_input(e: InputEvent) -> void:

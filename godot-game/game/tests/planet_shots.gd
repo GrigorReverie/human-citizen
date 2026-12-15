@@ -1,0 +1,44 @@
+extends SceneTree
+## Stills of a planet window: xvfb-run godot --rendering-driver opengl3 --path . -s res://tests/planet_shots.gd -- biome=forest out=/tmp/a.png frames=60
+## biome = home|desert|canyon|forest|salt_pan|cold_desert|scrub  (finds a landing of that biome on map seed 7), or ax=,az= map metres
+var main
+var f := 0
+var frames := 60
+var out := "/tmp/pshot.png"
+func _initialize():
+	var biome := "home"
+	var ax := INF
+	var az := 0.0
+	for a in OS.get_cmdline_user_args():
+		var kv = a.split("=", true, 1)
+		if kv.size() == 2 and kv[0] == "frames": frames = int(kv[1])
+		if kv.size() == 2 and kv[0] == "out": out = kv[1]
+		if kv.size() == 2 and kv[0] == "biome": biome = kv[1]
+		if kv.size() == 2 and kv[0] == "ax": ax = float(kv[1])
+		if kv.size() == 2 and kv[0] == "az": az = float(kv[1])
+	var map := PlanetMap.new(7)
+	var anchor := Vector2.ZERO
+	if ax != INF:
+		anchor = Vector2(ax, az)
+	elif biome != "home":
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		for t in 4000:
+			var a := map.landing_near(Vector2(rng.randf_range(-480000, 480000), rng.randf_range(-480000, 480000)))
+			if String(map.biome(a.x, a.y)) == biome and map._landable(a):
+				anchor = a
+				break
+	print("anchor ", anchor, " biome ", map.biome(anchor.x, anchor.y))
+	PlanetMain.next_anchor = anchor
+	main = load("res://planet_game.tscn").instantiate()
+	root.add_child(main)
+func _process(d):
+	f += 1
+	if f == 8:
+		main.captain.global_position = Vector3(-34, 0.05, 58)
+		main.rig.snap()
+	if f == frames:
+		root.get_viewport().get_texture().get_image().save_png(out)
+		print("saved ", out, " fps ", Engine.get_frames_per_second())
+		return true
+	return false

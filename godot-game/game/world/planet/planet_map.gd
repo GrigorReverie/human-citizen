@@ -215,3 +215,32 @@ func places_of(kind: String) -> Array:
 		if p["kind"] == kind:
 			out.append(p)
 	return out
+
+
+## A dry, gentle spot to land near `p` (spiral out in 500 m steps, up to 40 km): no water or steep ground within
+## 300 m. The generated ground window is built round it. Falls back to `p` clamped inside the map.
+func landing_near(p: Vector2) -> Vector2:
+	p = p.clamp(Vector2(-HALF + 2000.0, -HALF + 2000.0), Vector2(HALF - 2000.0, HALF - 2000.0))
+	for ring in 81:
+		var r := ring * 500.0
+		var n := 1 if ring == 0 else mini(8 + ring * 4, 48)
+		for k in n:
+			var a := TAU * k / float(n)
+			var q := p + Vector2(cos(a), sin(a)) * r
+			if _landable(q):
+				return q
+	return p
+
+
+func _landable(q: Vector2) -> bool:
+	if absf(q.x) > HALF - 2000.0 or absf(q.y) > HALF - 2000.0:
+		return false
+	var h := height(q.x, q.y)
+	if h < 8.0 or h > 1500.0:
+		return false
+	for a in 8:
+		var ang := a * PI * 0.25
+		var h2 := height(q.x + cos(ang) * 300.0, q.y + sin(ang) * 300.0)
+		if h2 < 2.0 or absf(h2 - h) > 60.0:
+			return false
+	return true
