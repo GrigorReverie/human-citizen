@@ -41,9 +41,13 @@ func setup(m: PlanetMap, a: Vector2) -> void:
 func _base_height(x: float, z: float) -> float:
 	if map == null:
 		return 0.0
+	return rel_height(x, z, map.height(anchor.x + x, anchor.y + z))
+
+
+## local ground height from the map's own height `mh` at that spot (the streamed chunks sample the map once per vertex)
+func rel_height(x: float, z: float, mh: float) -> float:
 	var da := maxf(absf(x), absf(z))
 	var k := smoothstep(WINDOW_APRON, 105.0, da)
-	var mh := map.height(anchor.x + x, anchor.y + z)
 	# lake beds are shallow in the window (at most 6 m), so a shore can be walked and read at this scale
 	var wh := mh if mh >= 0.0 else -6.0 * (1.0 - exp(mh / 150.0))
 	return (wh - h0) * k
@@ -110,8 +114,11 @@ func surface_at(p: Vector3) -> StringName:
 
 ## ground paint masks (vertex colour): r unused (no wash), g gravel (steep ground, rock biomes), b crust, a unused
 func _paint(x: float, z: float) -> Color:
-	var b := biome_at(x, z)
-	var sl := slope_here(x, z)
+	return paint_for(biome_at(x, z), slope_here(x, z), x, z)
+
+
+## the same masks from a known biome and slope (the streamed chunks know both from their height grid)
+func paint_for(b: StringName, sl: float, x: float, z: float) -> Color:
 	var grav := clampf(sl * 2.2, 0.0, 1.0)
 	if b == &"canyon" or b == &"cold_desert":
 		grav = maxf(grav, 0.35 + 0.4 * smoothstep(0.2, 0.5, _n3.get_noise_2d(x * 2.0, z * 2.0)))
@@ -122,6 +129,18 @@ func _paint(x: float, z: float) -> Color:
 		crust = smoothstep(0.2, 0.45, _n3.get_noise_2d(x - 900.0, z + 120.0)) * 0.7
 	return Color(0.0, grav, crust, 0.0)
 
+
+## ground colours per biome: sand, crust, gravel, soil, bleach, bed (the terrain shader's uniforms)
+const PALETTES := {
+		&"desert": [Color("d3a56b"), Color("c99a66"), Color("a58466"), Color("9a5f3e"), Color("e0c9a2"), Color("b77650")],
+		&"scrub": [Color("b8a468"), Color("a89a60"), Color("8d7f58"), Color("7d5f3a"), Color("d2c48e"), Color("9c7a4c")],
+		&"canyon": [Color("b86a46"), Color("a85c3c"), Color("8d5240"), Color("7a3b2a"), Color("d19a78"), Color("9a5238")],
+		&"salt_pan": [Color("dcd6c8"), Color("e6e1d4"), Color("bdb7a8"), Color("a79d8c"), Color("f0ece2"), Color("c9c2b2")],
+		&"cold_desert": [Color("9c978a"), Color("a8a496"), Color("86826f"), Color("6e6a5a"), Color("c4c0b2"), Color("7d7966")],
+		&"forest": [Color("6f7456"), Color("7d8260"), Color("5f6149"), Color("4f4a38"), Color("8e9268"), Color("5d5a42")],
+		&"snow": [Color("e8ecef"), Color("dde3e8"), Color("b9c0c6"), Color("a4aab0"), Color("f4f6f8"), Color("c9cfd4")],
+		&"lake": [Color("b8a889"), Color("a89878"), Color("8d7f66"), Color("7a6a50"), Color("d0c4a8"), Color("8f7e60")],
+	}
 
 # ------------------------------------------------------------------ build
 func build_ground() -> void:
@@ -136,16 +155,7 @@ func build_ground() -> void:
 
 
 func _palette() -> void:
-	var c := {
-		&"desert": [Color("d3a56b"), Color("c99a66"), Color("a58466"), Color("9a5f3e"), Color("e0c9a2"), Color("b77650")],
-		&"scrub": [Color("b8a468"), Color("a89a60"), Color("8d7f58"), Color("7d5f3a"), Color("d2c48e"), Color("9c7a4c")],
-		&"canyon": [Color("b86a46"), Color("a85c3c"), Color("8d5240"), Color("7a3b2a"), Color("d19a78"), Color("9a5238")],
-		&"salt_pan": [Color("dcd6c8"), Color("e6e1d4"), Color("bdb7a8"), Color("a79d8c"), Color("f0ece2"), Color("c9c2b2")],
-		&"cold_desert": [Color("9c978a"), Color("a8a496"), Color("86826f"), Color("6e6a5a"), Color("c4c0b2"), Color("7d7966")],
-		&"forest": [Color("6f7456"), Color("7d8260"), Color("5f6149"), Color("4f4a38"), Color("8e9268"), Color("5d5a42")],
-		&"snow": [Color("e8ecef"), Color("dde3e8"), Color("b9c0c6"), Color("a4aab0"), Color("f4f6f8"), Color("c9cfd4")],
-		&"lake": [Color("b8a889"), Color("a89878"), Color("8d7f66"), Color("7a6a50"), Color("d0c4a8"), Color("8f7e60")],
-	}
+	var c := PALETTES
 	var pal: Array = c.get(dom, c[&"desert"])
 	for i in 6:
 		terrain_mat.set_shader_parameter(["c_sand", "c_crust", "c_gravel", "c_soil", "c_bleach", "c_bed"][i], pal[i])

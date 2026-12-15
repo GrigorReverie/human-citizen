@@ -24,8 +24,8 @@ func _build_ground() -> void:
 		if _opts.has("mx"):
 			a = map.landing_near(Vector2(float(_opts["mx"]), float(_opts.get("mz", "0"))) * 1000.0)
 	next_anchor = Vector2.INF
-	place = PlanetWindow.new()
-	place.name = "PlanetWindow"
+	place = PlanetStream.new()
+	place.name = "PlanetStream"
 	place.main = self
 	place.setup(map, a)
 	add_child(place)
@@ -35,7 +35,8 @@ func _build_ground() -> void:
 
 
 func _build_props() -> void:
-	super._build_props()
+	place.build_props()
+	foliage = place.foliage
 
 
 func _add_cave() -> void:
@@ -52,9 +53,18 @@ func go_to_pond() -> void:
 
 func _ready() -> void:
 	super._ready()
+	place.focus = captain
 	if fx:
-		fx.register_ground(place.terrain_mat)
+		place.register_all_ground(fx)
 	_build_chart_ui()
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	# far from the landing spot the numbers thin out: land fresh where he stands (the Brask follows him)
+	var c := captain.global_position
+	if Vector2(c.x, c.z).length() > PlanetStream.HOP_M and next_anchor == Vector2.INF:
+		travel_to(place.anchor + Vector2(c.x, c.z))
 
 
 func _build_chart_ui() -> void:

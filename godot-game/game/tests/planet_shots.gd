@@ -3,8 +3,10 @@ extends SceneTree
 ## biome = home|desert|canyon|forest|salt_pan|cold_desert|scrub  (finds a landing of that biome on map seed 7), or ax=,az= map metres
 var main
 var f := 0
-var frames := 60
+var frames := 4000
 var out := "/tmp/pshot.png"
+var zoom := 0.0
+var idle_at := -1
 func _initialize():
 	var biome := "home"
 	var ax := INF
@@ -13,6 +15,7 @@ func _initialize():
 		var kv = a.split("=", true, 1)
 		if kv.size() == 2 and kv[0] == "frames": frames = int(kv[1])
 		if kv.size() == 2 and kv[0] == "out": out = kv[1]
+		if kv.size() == 2 and kv[0] == "zoom": zoom = float(kv[1])
 		if kv.size() == 2 and kv[0] == "biome": biome = kv[1]
 		if kv.size() == 2 and kv[0] == "ax": ax = float(kv[1])
 		if kv.size() == 2 and kv[0] == "az": az = float(kv[1])
@@ -36,7 +39,13 @@ func _process(d):
 	f += 1
 	if f == 8:
 		main.captain.global_position = Vector3(-34, 0.05, 58)
+		if zoom > 0.0:
+			main.rig._goal = zoom
 		main.rig.snap()
+	if f > 8 and idle_at < 0 and main.place.idle():
+		idle_at = f
+	if idle_at > 0 and f == idle_at + 40 and f < frames:
+		frames = f
 	if f == frames:
 		root.get_viewport().get_texture().get_image().save_png(out)
 		print("saved ", out, " fps ", Engine.get_frames_per_second())
