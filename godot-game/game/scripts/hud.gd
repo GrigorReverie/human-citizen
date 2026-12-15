@@ -975,6 +975,13 @@ func _actions_now() -> Array:
 		return out
 	if cap.mode == "ship" and fl.inside >= 0.999 and cap.lp.distance_to(Interior.spot("chair")) < 2.0:
 		out.append(["SIT", "sit", true])
+	# the captain's weapon (Combat status): AIM turns him onto the nearest hostile; he fires by himself in a 20 degree cone
+	var cb = main.get("combat")
+	if cb != null and cap.mode == "world" and cb.gun_ready():
+		if cb.is_aiming():
+			out.append(["STOP AIM", "aim_off", true])
+		elif cb.nearest_aimable() != null:
+			out.append(["AIM", "aim", true])
 	var p: Person = main.people.nearest_talkable()
 	if p:
 		out.append(["TALK · " + p.first.to_upper(), "talk", out.is_empty()])
@@ -1090,6 +1097,10 @@ func press(id: String) -> void:
 				speak_to(p, talk_id(p))
 		"stance":
 			open_status()
+		"aim":
+			main.combat.aim_at(main.combat.nearest_aimable())
+		"aim_off":
+			main.combat.stop_aim()
 		"to_chair":
 			cap.walk_to(Interior.spot("chair_side"))
 		"leave":
@@ -1524,6 +1535,11 @@ func world_tap(pos: Vector2) -> void:
 	var gp := ground_point(vp)
 	if gp.is_empty():
 		return
+	if people.selected().is_empty() and main.get("combat") != null and main.combat.gun_ready():
+		var tgt = _hostile_at(vp)
+		if tgt != null:
+			main.combat.aim_at(tgt)             # tap a hostile = aim (he fires by himself inside the 20 degree cone)
+			return
 	if not people.selected().is_empty():
 		var hostile = _hostile_at(vp)
 		if hostile != null:

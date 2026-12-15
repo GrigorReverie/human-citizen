@@ -21,6 +21,10 @@ var fire_on := true              # test switch: Hostiles fire
 var shots: Array = []            # [{a: Vector3, b: Vector3, t: float, hit: bool, hostile: bool}]
 var _clock := 0.0
 var _said := {}
+var aim_target: Watcher          # the captain's weapon: AIM picks a hostile, FIRE shoots (never fires by itself)
+var _cap_cd := 0.0
+const CAP_HIT := 0.5             # his chance, x0.6 while moving
+const CONE_HALF := 10.0          # degrees: the 20 degree cone of his aim
 
 
 func place_hostile(x: float, z: float) -> void:
@@ -30,6 +34,7 @@ func place_hostile(x: float, z: float) -> void:
 
 
 func clear_hostiles() -> void:
+	aim_target = null
 	for h in hostiles:
 		if is_instance_valid(h):
 			main.watchers.erase(h)
@@ -48,8 +53,92 @@ func alive_hostiles() -> Array:
 	return out
 
 
+## ---- the captain's weapon: aim (AIM / tap a hostile), and he fires by himself inside a 20 degree cone ----
+func gun_ready() -> bool:
+	return main.get("status") == "combat" and main.captain.mode == "world"
+
+
+func aimable(h) -> bool:
+	return is_instance_valid(h) and h.hp > 0 and h.global_position.distance_to(main.captain.global_position) <= RANGE + 5.0
+
+
+func nearest_aimable() -> Watcher:
+	var best: Watcher = null
+	var bd := 1e9
+	for h in alive_hostiles():
+		var d: float = h.global_position.distance_to(main.captain.global_position)
+		if d < bd and aimable(h):
+			bd = d
+			best = h
+	return best
+
+
+func is_aiming() -> bool:
+	return aim_target != null and aimable(aim_target) and gun_ready()
+
+
+func aim_at(h: Watcher) -> void:
+	if not gun_ready() or h == null:
+		return
+	aim_target = h
+	main.captain.stop_route()
+	_turn_to(h)
+	main.ui.toast("Aiming. He fires by himself while it is in the cone.")
+
+
+func stop_aim() -> void:
+	aim_target = null
+
+
+func _turn_to(h: Watcher) -> void:
+	var d: Vector3 = h.global_position - main.captain.global_position
+	if Vector2(d.x, d.z).length() > 0.2:
+		main.captain.facing = Vector2(d.x, d.z).normalized()
+
+
+## he fires by himself while a hostile stands inside the 20 degree cone of his aim (Grigor 2026-12-15 07:55Z: "instead of a
+## fire button, the character shoots automatically when I aim within a 20 degree cone at an enemy"). Aiming = AIM or a tap
+## on the hostile turns him onto it; walking or steering that way works too. Called each frame from _process.
+func _auto_fire() -> void:
+	if not gun_ready() or _cap_cd > 0.0:
+		return
+	var cap: Node3D = main.captain
+	var best: Watcher = null
+	var ba := 1e9
+	for h in alive_hostiles():
+		var d: Vector3 = h.global_position - cap.global_position
+		var flat := Vector2(d.x, d.z)
+		if flat.length() > RANGE or flat.length() < 0.5:
+			continue
+		var ang := absf(rad_to_deg(cap.facing.angle_to(flat)))
+		if ang <= CONE_HALF and ang < ba:
+			ba = ang
+			best = h
+	if best == null:
+		return
+	_cap_cd = 0.9
+	var moving := Vector2(cap.velocity.x, cap.velocity.z).length() > 0.3
+	var hit := randf() < CAP_HIT * (0.6 if moving else 1.0)
+	shots.append({"a": cap.global_position + Vector3(0, 1.3, 0), "b": best.global_position + Vector3(0, 1.0, 0), "t": 0.16, "hit": hit, "hostile": false})
+	best.notice = 1.3
+	best._last = cap.global_position
+	if hit:
+		best.hp -= 1
+		if best.hp <= 0:
+			_hostile_down(best, null)
+			if aim_target == best:
+				aim_target = null
+
+
 func _process(delta: float) -> void:
 	_clock += delta
+	_cap_cd = maxf(0.0, _cap_cd - delta)
+	if aim_target != null:
+		if not is_aiming():
+			aim_target = null
+		elif Vector2(main.captain.velocity.x, main.captain.velocity.z).length() < 0.3:
+			_turn_to(aim_target)          # standing still: he keeps the muzzle on it
+	_auto_fire()
 	for i in range(shots.size() - 1, -1, -1):
 		shots[i]["t"] -= delta
 		if shots[i]["t"] <= 0.0:
@@ -165,7 +254,10 @@ func _hostile_down(h: Watcher, by: Person) -> void:
 	h.state = "down"
 	h.rotation.x = -1.45
 	h.position.y += 0.15
-	main.people.say(by, "Target down.")
+	if by != null:
+		main.people.say(by, "Target down.")
+	else:
+		main.ui.toast("Target down.")
 
 
 func _down(p: Person) -> void:
