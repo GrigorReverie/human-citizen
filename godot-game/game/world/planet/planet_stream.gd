@@ -37,6 +37,9 @@ var _coarse_mat: ShaderMaterial
 var _cur: Node3D                  # the chunk node being scatter-built (solids go there)
 var _root: Node3D
 var _hf_dirty := false
+var _sheet_mat: StandardMaterial3D
+var cave_lips: Array = []                 # {lip: Vector3 (local), id: String, name} of the cave rocks that are built now
+var _clear: Array = []                    # Vector3(x, z, r): town ground, kept free of plants
 
 
 func _init() -> void:
@@ -147,6 +150,9 @@ func _drop(cell: Vector2i) -> void:
 		loaded_fine -= 1
 		if c["foliage"]:
 			sfoliage.detach(c["foliage"])
+		if c.get("lake") != null:
+			waters.remove(c["lake"])
+		cave_lips = cave_lips.filter(func(e): return e["node"] != c["node"])
 		_pool.append(c["mat"])
 	else:
 		loaded_coarse -= 1
@@ -305,6 +311,7 @@ func _build_coarse(cell: Vector2i) -> void:
 	mi.material_override = _coarse_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
+	_add_coarse_water(node, cell, g)
 	_root.add_child(node)
 	chunks[cell] = {"node": node, "fine": false, "mat": null, "foliage": null, "hm": PackedFloat32Array()}
 	loaded_coarse += 1
@@ -348,6 +355,7 @@ func _build_fine(cell: Vector2i) -> void:
 			tree_mat.shader = TREE
 		for nm in ForestKit.names:
 			f.mesh_mats[nm] = tree_mat
+	_features(cell, rect)
 	await _scatter_chunk(cell, rect)
 	foliage = sfoliage
 	f.commit(main.hf)
@@ -368,11 +376,192 @@ func _build_fine(cell: Vector2i) -> void:
 	top = tmax
 	if main and main.get("hf") != null and main.hf:
 		main.hf.min_top = maxf(main.hf.min_top, top + 20.0)
-	chunks[cell] = {"node": node, "fine": true, "mat": mat, "foliage": f, "hm": hm}
+	var lake := _add_lake(node, cell, hm)
+	chunks[cell] = {"node": node, "fine": true, "mat": mat, "foliage": f, "hm": hm, "lake": lake}
 	sfoliage.attach(f, rect)
 	loaded_fine += 1
 	chunk_builds += 1
 	_hf_dirty = true
+
+
+## the shared painted water over a fine chunk that has any ground under the map's water line
+func _add_lake(node: Node3D, cell: Vector2i, hm: PackedFloat32Array) -> MapLake:
+	if not (water_y > -1.0e8):
+		return null
+	var lo := 1.0e9
+	for h in hm:
+		lo = minf(lo, h)
+	if lo >= water_y - 0.02:
+		return null
+	var lake := MapLake.new()
+	lake.name = "Lake"
+	lake.build_from(hm, FN, FSTEP, Vector2(cell.x * CH - CH * 0.5, cell.y * CH - CH * 0.5), water_y, CH)
+	node.add_child(lake)
+	lake.build_water()
+	waters.add(lake)
+	if waters.fx:
+		lake.hook_fx(waters.fx)
+	return lake
+
+
+func _add_coarse_water(node: Node3D, cell: Vector2i, g: Dictionary) -> void:
+	if not (water_y > -1.0e8):
+		return
+	var hr: PackedFloat32Array = g["hr"]
+	var w: int = g["w"]
+	var hm := PackedFloat32Array()
+	hm.resize(CN * CN)
+	for j in CN:
+		for i in CN:
+			hm[j * CN + i] = hr[(j + 1) * w + i + 1]
+	var m := MapLake.coarse_mesh(hm, CN, CSTEP, Vector2(g["ox"], g["oz"]), water_y)
+	if m == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Sheet"
+	mi.mesh = m
+	if _sheet_mat == null:
+		_sheet_mat = StandardMaterial3D.new()
+		_sheet_mat.albedo_color = Color(0.25, 0.45, 0.5, 0.85)
+		_sheet_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sheet_mat.roughness = 0.4
+	mi.material_override = _sheet_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+
+
+func free_spot(x: float, z: float, margin := 0.0) -> bool:
+	for c in _clear:
+		if Vector2(x - c.x, z - c.y).length() < c.z + margin:
+			return false
+	return super.free_spot(x, z, margin)
+
+
+const CAVE_SEEDS := ["deep_3", "deep_6", "deep_15", "medium_2", "medium_7", "medium_20", "small_2", "small_8", "small_14"]
+
+
+## the map's towns and caves that lie in this chunk, at the spots the chart marks them
+func _features(cell: Vector2i, rect: Rect2) -> void:
+	var idx := 0
+	for p in map.places():
+		idx += 1
+		if p["kind"] == "home":
+			continue
+		var q: Vector2 = p["pos"] - anchor
+		if not rect.has_point(q) or is_water(q.x, q.y):
+			continue
+		if p["kind"] == "town":
+			_town(q)
+		elif p["kind"] == "cave":
+			_cave_rock(q, p, idx, cell)
+
+
+func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size + Vector3(0, 0.8, 0)
+	mi.mesh = bm
+	mi.material_override = main.toon(col)
+	mi.position = c + Vector3(0, size.y * 0.5 - 0.4, 0)
+	_cur.add_child(mi)
+	main.hf.add_caster(mi)
+	if solid:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = bm.size
+		cs.shape = sh
+		body.add_child(cs)
+		mi.add_child(body)
+
+
+## a greybox outpost of Halden's parts at real sizes: office, dome, shed, tanks, mast, lamps (storeys 3 m, doors 2.2 m)
+func _town(q: Vector2) -> void:
+	_clear.append(Vector3(q.x, q.y, 34.0))
+	var at := func(dx: float, dz: float) -> Vector3: return Vector3(q.x + dx, height_at(q.x + dx, q.y + dz), q.y + dz)
+	var wall := Color("bdb8ac")
+	var wall2 := Color("a9a08e")
+	var dark := Color("3b3f44")
+	var steel := Color("8e9296")
+	var glass := Color("7d9fae")
+	_blk(at.call(-8.0, -6.0), Vector3(12, 6, 6), wall)
+	_blk(at.call(-8.0, -6.0) + Vector3(0, 6, 0), Vector3(12.5, 0.3, 6.5), dark, false)
+	_blk(at.call(-8.0, -2.95) + Vector3(-3.5, 0, 0), Vector3(1.2, 2.2, 0.08), dark, false)
+	for wx in [-0.5, 2.2, 4.6]:
+		_blk(at.call(-8.0, -2.95) + Vector3(wx, 1.1, 0), Vector3(1.6, 1.0, 0.08), glass, false)
+	_blk(at.call(8.0, 6.0), Vector3(10, 4.5, 0.4), wall)
+	_blk(at.call(3.2, 9.0), Vector3(0.4, 4.5, 7), wall)
+	_blk(at.call(12.8, 9.0), Vector3(0.4, 4.5, 7), wall)
+	_blk(at.call(8.0, 9.0) + Vector3(0, 4.5, 0), Vector3(10.6, 0.3, 7.6), dark, false)
+	for tx in [-18.0, -11.5]:
+		var cyl := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 2.2
+		cm.bottom_radius = 2.2
+		cm.height = 5.4
+		cyl.mesh = cm
+		cyl.material_override = main.toon(steel)
+		var tp: Vector3 = at.call(tx, 8.0)
+		cyl.position = tp + Vector3(0, 2.3, 0)
+		_cur.add_child(cyl)
+		main.hf.add_caster(cyl)
+		_solid_cyl(Vector3(tp.x, 0, tp.z), 2.2, 5.0)
+	var mp: Vector3 = at.call(14.0, -14.0)
+	var mast := MeshInstance3D.new()
+	var mm := CylinderMesh.new()
+	mm.top_radius = 0.16
+	mm.bottom_radius = 0.16
+	mm.height = 18.0
+	mast.mesh = mm
+	mast.material_override = main.toon(steel)
+	mast.position = mp + Vector3(0, 8.8, 0)
+	_cur.add_child(mast)
+	main.hf.add_caster(mast)
+	# dome
+	var dome := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 5.0
+	sm.height = 5.0
+	sm.is_hemisphere = true
+	sm.radial_segments = 24
+	sm.rings = 8
+	dome.mesh = sm
+	dome.material_override = main.toon(wall2)
+	var dp: Vector3 = at.call(10.0, -10.0)
+	dome.position = dp - Vector3(0, 0.3, 0)
+	_cur.add_child(dome)
+	main.hf.add_caster(dome)
+	_solid_cyl(Vector3(dp.x, 0, dp.z), 5.0, 5.0)
+	# the road lamps along the front
+	for lx in [-16.0, -4.0, 8.0, 20.0]:
+		var lp: Vector3 = at.call(lx, 0.0)
+		var lamp := MeshInstance3D.new()
+		var lm := CylinderMesh.new()
+		lm.top_radius = 0.09
+		lm.bottom_radius = 0.09
+		lm.height = 6.0
+		lamp.mesh = lm
+		lamp.material_override = main.toon(steel)
+		lamp.position = lp + Vector3(0, 2.8, 0)
+		_cur.add_child(lamp)
+
+
+## a cave rock like Halden's: mouth square to the camera, solid all round except the mouth; the lip is where the
+## generated cave starts (planet_main loads the nearest one's cave)
+func _cave_rock(q: Vector2, p: Dictionary, idx: int, cell: Vector2i) -> void:
+	_clear.append(Vector3(q.x, q.y, 14.0))
+	var toward := -HaldenFlats.UP
+	var side := HaldenFlats.RIGHT
+	var o := q
+	var v: Array = foliage.variants("rock:outcrop")
+	if not v.is_empty():
+		foliage.add(v[0], Vector3(o.x, height_at(o.x, o.y) - 0.6, o.y), deg_to_rad(-90.0), 1.0, "rock", 0.0, true, true)
+	_solid_cyl(Vector3(o.x, 0, o.y) - Vector3(toward.x, 0, toward.y) * 1.2, 8.0, 12.0)
+	for sg in [-1.0, 1.0]:
+		var c: Vector2 = o + toward * 6.6 + side * sg * 5.4
+		_solid_cyl(Vector3(c.x, 0, c.y), 2.6, 12.0)
+	var lip := o + toward * 8.4
+	cave_lips.append({"lip": Vector3(lip.x, height_at(lip.x, lip.y), lip.y), "id": p.get("cave_seed", CAVE_SEEDS[idx % CAVE_SEEDS.size()]), "name": p["name"], "cell": cell, "node": _cur})
 
 
 func _wants_firs(cell: Vector2i) -> bool:

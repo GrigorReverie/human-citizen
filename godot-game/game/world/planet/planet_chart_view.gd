@@ -16,6 +16,8 @@ var card := Label.new()
 var marker := Vector2.INF
 var you := Vector2.ZERO
 var zoom := 1.0
+var labels := Control.new()      # height numbers on the darker lines
+var _lab_key := ""
 var _drag_from := Vector2.ZERO
 var _moved := 0.0
 
@@ -40,6 +42,9 @@ func _ready() -> void:
 	rect.stretch_mode = TextureRect.STRETCH_SCALE
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(rect)
+	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	labels.draw.connect(_draw_labels)
+	add_child(labels)
 	card.position = Vector2(8, 8)
 	card.add_theme_font_size_override("font_size", 14)
 	card.add_theme_color_override("font_shadow_color", Color.BLACK)
@@ -80,6 +85,52 @@ func _fit() -> void:
 	var s := minf(size.x, size.y) * zoom
 	rect.size = Vector2(s, s)
 	rect.position = (size - rect.size) * 0.5 + rect.position * 0.0
+	labels.size = size
+	labels.queue_redraw()
+
+
+## "1,500 m" on the darker (every 500 m) lines, spaced out so they never crowd: zoomed out only every 1,000 m
+## and about every 150 screen px, zoomed in every 500 m and about every 90 px
+func _draw_labels() -> void:
+	if chart == null:
+		return
+	var s := rect.size.x
+	var k := float(PX) / s                         # chart px per screen px
+	var every := 1000.0 if zoom < 2.5 else 500.0
+	var gap := 150 if zoom < 2.5 else 90
+	var font := ThemeDB.fallback_font
+	var used := {}
+	var y := 0.0
+	while y < size.y:
+		var x := 0.0
+		while x < size.x:
+			var cx := int((x - rect.position.x) * k)
+			var cy := int((y - rect.position.y) * k)
+			if cx >= 1 and cy >= 1 and cx < PX - 2 and cy < chart._row - 2:
+				var h := chart._hg(cx, cy)
+				var h2 := chart._hg(cx + 1, cy)
+				var h3 := chart._hg(cx, cy + 1)
+				var a := floorf(h / every)
+				if h > 0.0 and (a != floorf(h2 / every) or a != floorf(h3 / every)):
+					var wp := chart.px_to_world(Vector2(cx, cy))
+					if not chart.fog or chart._is_known(wp):
+						var key := Vector2i(int(x / gap), int(y / gap))
+						if not used.has(key):
+							used[key] = true
+							var v := maxf(a, floorf(maxf(h2, h3) / every)) * every
+							if v <= 0.0:
+								continue
+							var txt := _thousands(int(v)) + " m"
+							var at := Vector2(x, y)
+							labels.draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, Color(0, 0, 0, 0.7))
+							labels.draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.95, 0.92, 0.8))
+			x += 6.0
+		y += 6.0
+
+
+func _thousands(n: int) -> String:
+	var t := str(n)
+	return t if n < 1000 else t.substr(0, t.length() - 3) + "," + t.substr(t.length() - 3)
 
 
 func _process(_dt: float) -> void:
@@ -88,6 +139,10 @@ func _process(_dt: float) -> void:
 		while Time.get_ticks_msec() - t0 < 8 and chart.step(2):
 			pass
 	_refresh()
+	var key := "%s/%s/%d" % [rect.size, rect.position, chart._row / 64]
+	if key != _lab_key:
+		_lab_key = key
+		labels.queue_redraw()
 
 
 func _refresh() -> void:
