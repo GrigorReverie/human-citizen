@@ -26,7 +26,7 @@ func _process(d):
 	if f == 400 or f == 700:
 		print("f%d alt %.1f speed %.1f boost %.2f look %s" % [f, t2.alt, t2.speed(), main.rig.boost, str(main._look)])
 	if f == 400:
-		ok(main.rig.boost > 1.4, "view zoomed out while climbing")
+		ok(main.rig.boost > 2.0, "view zoomed out while climbing")
 		ok(main._look.x > 20.0, "view looks ahead along the flight")
 	if f == 700:
 		main.show_brask()

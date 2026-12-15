@@ -681,7 +681,7 @@ func _process(delta: float) -> void:
 	if fc:
 		var fa: float = fc.y - ground_height(fc.pos.x, fc.pos.y)
 		# Grigor 12-15: zoom out as she climbs, and look ahead along the flight so he sees where he is going
-		rig.boost = 1.0 + 0.35 * clampf(fc.speed() / 140.0, 0.0, 1.0) + 1.0 * clampf(fa / 200.0, 0.0, 1.0)
+		rig.boost = 1.0 + 0.4 * clampf(fc.speed() / 140.0, 0.0, 1.0) + 4.5 * clampf(fa / 300.0, 0.0, 1.0)
 		var base_y: float = 3.0 if view_mode == "t20" else 7.0
 		var ahead: Vector3 = Vector3(fc.vel.x, 0.0, fc.vel.y) * 0.45 * rig.boost
 		if ahead.length() > 60.0 * rig.boost:
