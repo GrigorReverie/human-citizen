@@ -91,6 +91,7 @@ func _temp_outside() -> float:
 	if wx:
 		t -= 9.0 * float(wx.cur["rain"]) + 14.0 * float(wx.cur["fog"]) + 3.0 * float(wx.cur["storm"])
 		t -= clampf((wx.wind_now - 8.0) * 0.25, 0.0, 4.0)
+		t += float(wx.cur.get("tempd", 0.0)) * 0.8
 	return t
 
 

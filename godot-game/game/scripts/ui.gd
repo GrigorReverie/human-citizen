@@ -240,16 +240,30 @@ func _head(text: String) -> void:
 	_body.add_child(l)
 
 
-func _row(items: Array) -> HBoxContainer:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 4)
+func _row(items: Array) -> Container:
+	# a row that would be wider than a phone panel folds into two columns
+	var total := 0.0
+	for it in items:
+		if it is Control:
+			total += (it as Control).get_combined_minimum_size().x + 4.0
+	var box: Container
+	if total > 320.0 and items.size() > 1:
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 4)
+		g.add_theme_constant_override("v_separation", 4)
+		box = g
+	else:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 4)
+		box = h
 	for it in items:
 		if it is Control:
 			if it is Button:
 				it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			h.add_child(it)
-	_body.add_child(h)
-	return h
+			box.add_child(it)
+	_body.add_child(box)
+	return box
 
 
 func _build_tabs() -> void:

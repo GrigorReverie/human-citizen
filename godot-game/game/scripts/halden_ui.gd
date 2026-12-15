@@ -95,6 +95,15 @@ func _process(_delta: float) -> void:
 
 ## PLAY: the things a player wants (ships, places, quick settings); every other tab is a test tool
 func _tab_play() -> void:
+	if main.has_method("_toggle_chart"):
+		# the world map lives here now (it used to be a loose MAP button on the screen)
+		_body.add_child(_label("WORLD", 12, AMBER))
+		var wm := _button("OPEN THE WORLD MAP", true)
+		wm.custom_minimum_size = Vector2(0, 44)
+		wm.pressed.connect(func():
+			show_panel(false)
+			main._toggle_chart())
+		_body.add_child(wm)
 	_body.add_child(_label("SHIPS", 12, AMBER))
 	var t2 = main.get("t20")
 	var busy: bool = t2 != null and t2.flying
@@ -318,6 +327,8 @@ func _tab_weather() -> void:
 		if row.size() == 2:
 			_row(row)
 			row = []
+	if row.size() > 0:
+		_row(row)
 	var lv := _button("LIVE: CHANGES BY ITSELF", true, wx.live)
 	lv.pressed.connect(func():
 		wx.set_live(not wx.live)
