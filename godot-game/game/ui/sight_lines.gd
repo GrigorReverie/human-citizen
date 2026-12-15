@@ -76,6 +76,15 @@ func _draw() -> void:
 			_cone(w.global_position, Vector2(-sin(w.rotation.y), -cos(w.rotation.y)), 60.0, maxf(rng, 6.0), col, cam)
 	# shot tracers (any mode)
 	var cb = main.get("combat")
+	if cb != null and cb.gun_ready():
+		# the gun's own 20 degree cone, thin red: he fires by himself at anything inside it
+		_cone(main.captain.global_position, main.captain.facing, Combat.CONE_HALF, Combat.RANGE, RED, cam)
+	if cb != null and cb.is_aiming():
+		# the captain's aim: a thin red line to the target and a ring on it
+		var ta: Vector2 = cam.unproject_position(main.captain.global_position + Vector3(0, 1.2, 0))
+		var tb: Vector2 = cam.unproject_position(cb.aim_target.global_position + Vector3(0, 0.9, 0))
+		draw_line(ta, tb, Color(RED.r, RED.g, RED.b, 0.55), 1.0, true)
+		draw_arc(tb, 14.0, 0.0, TAU, 28, Color(RED.r, RED.g, RED.b, 0.8), 1.4, true)
 	if cb != null:
 		for s in cb.shots:
 			var a: Vector2 = cam.unproject_position(s["a"])
