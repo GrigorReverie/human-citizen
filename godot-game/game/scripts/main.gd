@@ -50,6 +50,7 @@ var ui_dpr := 0.0          # tests set it; 0 = ask the browser
 ## screen edges the phone keeps for itself (notch / Dynamic Island, home bar), in UI units: top, right, bottom, left.
 ## Read from the browser's CSS safe-area insets; link option safe=59,0,34,0 fakes them (iPhone 14 Pro upright).
 var safe := Vector4.ZERO
+var _look := Vector3.ZERO           # flight look-ahead offset (eased)
 var _zoom_for := {"foot": 26.0, "inside": 24.0, "fly": 120.0, "t20": 60.0}
 var _sun_dir := Vector3(-0.4, 0.75, 0.5)
 var _env: Environment
@@ -679,9 +680,17 @@ func _process(delta: float) -> void:
 		fc = flight.core
 	if fc:
 		var fa: float = fc.y - ground_height(fc.pos.x, fc.pos.y)
-		rig.boost = 1.0 + 0.3 * clampf(fc.speed() / 140.0, 0.0, 1.0) + 0.2 * clampf(fa / 300.0, 0.0, 1.0)
+		# Grigor 12-15: zoom out as she climbs, and look ahead along the flight so he sees where he is going
+		rig.boost = 1.0 + 0.35 * clampf(fc.speed() / 140.0, 0.0, 1.0) + 1.0 * clampf(fa / 200.0, 0.0, 1.0)
+		var base_y: float = 3.0 if view_mode == "t20" else 7.0
+		var ahead: Vector3 = Vector3(fc.vel.x, 0.0, fc.vel.y) * 0.45 * rig.boost
+		if ahead.length() > 60.0 * rig.boost:
+			ahead = ahead.normalized() * 60.0 * rig.boost
+		_look = _look.lerp(ahead, minf(1.0, delta * 1.5))
+		rig.focus_offset = Vector3(0, base_y, 0) + _look
 	else:
 		rig.boost = 1.0
+		_look = _look.lerp(Vector3.ZERO, minf(1.0, delta * 3.0))
 	# people are capsules in the shadow light, not part of the height buffer: the captain + the 7 nearest
 	var caps: Array = people.shadow_capsules(rig._focus)
 	var c0 := Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, (6.30 if captain.sprite and captain.sprite.is_down() else [0.22, 11.24, 6.30][captain.stance]))   # lower when kneeling / crawling
