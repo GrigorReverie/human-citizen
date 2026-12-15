@@ -159,7 +159,7 @@ func now_hours() -> float:
 ## entries for the hold-on-the-captain ring: [label, Callable, main]
 func self_items() -> Array:
 	var out := []
-	out.append(["PACK", func(): main.ui.toast(pack.line()), false])
+	out.append(["PACK", func(): main.inventory.open(null), false])
 	var fam := gear.set_of()
 	out.append(["SUIT OFF" if fam != "" else "SUIT ON", func(): main.ui.toast(toggle_suit()), false])
 	if jobboard:

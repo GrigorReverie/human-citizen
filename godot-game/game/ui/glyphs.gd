@@ -113,6 +113,37 @@ static func shape(g: String) -> Array:
 			return [[Vector2(-6, -9), Vector2(-6, 9)], [Vector2(-6, -9), Vector2(7, -5), Vector2(-6, 0)]]
 		"talk_group":
 			return [[Vector2(-8, -6), Vector2(8, -6), Vector2(8, 3), Vector2(1, 3), Vector2(-3, 8), Vector2(-3, 3), Vector2(-8, 3), Vector2(-8, -6)]]
+		# item icons for the inventory (items only, no art needed)
+		"drop":
+			return [[Vector2(0, -9), Vector2(6, 1), Vector2(6, 4), Vector2(3, 8), Vector2(-3, 8), Vector2(-6, 4), Vector2(-6, 1), Vector2(0, -9)]]
+		"medkit":
+			return [[Vector2(-8, -5), Vector2(8, -5), Vector2(8, 8), Vector2(-8, 8), Vector2(-8, -5)], [Vector2(-3, -5), Vector2(-3, -8), Vector2(3, -8), Vector2(3, -5)], [Vector2(0, -1), Vector2(0, 5)], [Vector2(-3, 2), Vector2(3, 2)]]
+		"can":
+			return [[Vector2(-4, -8), Vector2(4, -8), Vector2(4, 9), Vector2(-4, 9), Vector2(-4, -8)], [Vector2(-4, -4), Vector2(4, -4)], [Vector2(-4, 5), Vector2(4, 5)]]
+		"rope":
+			return [_circle(7.0), _circle(3.5), [Vector2(7, 0), Vector2(9, 6)]]
+		"gun":
+			return [[Vector2(-9, -3), Vector2(6, -3), Vector2(6, 1), Vector2(1, 1), Vector2(0, 8), Vector2(-4, 8), Vector2(-4, 1), Vector2(-9, 1), Vector2(-9, -3)]]
+		"mag":
+			return [[Vector2(-4, -8), Vector2(4, -8), Vector2(4, 8), Vector2(-4, 8), Vector2(-4, -8)], [Vector2(-4, -4), Vector2(4, -4)], [Vector2(-4, 0), Vector2(4, 0)]]
+		"part":
+			var out: Array = [_circle(4.0)]
+			for i in 8:
+				var a := TAU * i / 8.0
+				out.append([Vector2(cos(a), sin(a)) * 6.0, Vector2(cos(a), sin(a)) * 8.5])
+			return out
+		"beacon":
+			return [[Vector2(0, 9), Vector2(0, -3)], _circle(2.5, Vector2(0, -5), 10), _arc(6.5, -2.4, -0.74, Vector2(0, -5)), _arc(9.0, -2.4, -0.74, Vector2(0, -5))]
+		"pry":
+			return [[Vector2(-8, 8), Vector2(5, -5), Vector2(8, -2), Vector2(6, 0)], [Vector2(-9, 5), Vector2(-5, 9)]]
+		"cutter":
+			return [[Vector2(-3, 2), Vector2(7, -8)], [Vector2(3, 2), Vector2(-7, -8)], _circle(2.6, Vector2(-5, 6), 8), _circle(2.6, Vector2(5, 6), 8)]
+		"driver":
+			return [[Vector2(-3, -9), Vector2(3, -9), Vector2(3, -2), Vector2(-3, -2), Vector2(-3, -9)], [Vector2(0, -2), Vector2(0, 9)], [Vector2(-1.5, 9), Vector2(1.5, 9)]]
+		"chalk":
+			return [[Vector2(-7, 6), Vector2(5, -6), Vector2(8, -3), Vector2(-4, 9), Vector2(-7, 6)]]
+		"pack":
+			return [[Vector2(-6, -6), Vector2(6, -6), Vector2(7, 9), Vector2(-7, 9), Vector2(-6, -6)], [Vector2(-3, -6), Vector2(-3, -9), Vector2(3, -9), Vector2(3, -6)], [Vector2(-4, 2), Vector2(4, 2)]]
 	return []
 
 
@@ -128,7 +159,7 @@ static func for_label(label: String) -> String:
 		["WALK", "walk"], ["RUN", "run"], ["SNEAK", "sneak"], ["GO", "go"],
 		["COME", "come"], ["FOLLOW", "follow"], ["WITH ME", "follow"], ["HOLD", "hold"],
 		["BOARD", "board"], ["TO THE CHAIR", "seat"], ["TO CHAIR", "seat"], ["SIT", "seat"], ["LEAVE", "exit"],
-		["STAND", "stand"],
+		["STAND", "stand"], ["BAG", "pack"], ["PACK", "pack"], ["LOCKER", "locker"], ["BOXES", "crate"], ["SUPPLIES", "crate"],
 	]
 	for t in table:
 		if l.contains(String(t[0])):

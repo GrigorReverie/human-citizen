@@ -712,7 +712,8 @@ func tactics_open() -> bool:
 
 func device_open() -> bool:
 	var mg = main.get("mobiglas")
-	return mg != null and mg.blocks_walk()
+	var inv = main.get("inventory")
+	return (mg != null and mg.blocks_walk()) or (inv != null and inv.is_open)
 
 
 ## a screen point on one of the HUD's buttons (the swipe-up gesture must not start there)
@@ -1086,12 +1087,25 @@ func _tap_slot(i: int) -> void:
 		press(_slots[i])
 
 
+## a ship spot (locker, boxes, supplies shelf) asked for its store: show it on the inventory, box on top
+func _open_store_if_asked(sy) -> void:
+	if sy.life == null or sy.life.store_open == "":
+		return
+	var k: String = sy.life.store_open
+	sy.life.store_open = ""
+	var st: ShipState = sy.life.state
+	var box: Items.Store = {"locker": st.locker, "hold": st.hold, "supplies": st.supplies}.get(k)
+	if box != null:
+		main.inventory.open(box, k == "hold")
+
+
 func press(id: String) -> void:
 	var cap = main.captain
 	var fl: Flight = main.flight
 	var sy = main.get("systems")
 	if sy and sy.press(id):
 		_act_key = ""
+		_open_store_if_asked(sy)
 		return
 	if id.begins_with("cave_") and cap.cave:
 		cap.cave.press(id)
@@ -1955,6 +1969,7 @@ func self_items() -> Array:
 	out.append(["STATUS", func(): mg.open("you"), true])
 	out.append(["MAP", func(): mg.open("map"), false])
 	out.append(["JOURNAL", func(): mg.open("jobs"), false])
+	out.append(["BAG", func(): main.inventory.open(null), false])
 	out.append(["SHIP", func(): mg.open("ship"), false])
 	out.append(["MODE", func(): open_status(), false])
 	var sy3 = main.get("systems")

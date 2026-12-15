@@ -415,8 +415,9 @@ func cave_checks() -> Dictionary:
 
 func _all_checks() -> Dictionary:
 	# all updates together (merge thread 2026-12-15): interface round 3 checks, then the cave checks
-	return {"key": "all-updates-7", "title": "All updates together", "items": [
+	return {"key": "all-updates-8", "title": "All updates together", "items": [
 		["One mobiGlas icon, top left (a small device, no character head, no thin line at the bottom): tap it, the half sheet opens", "pad"],
+		["INVENTORY: hold the captain > BAG (or tap a locker, boxes or supplies icon in the T-20): the box on top, you below, tap an item twice to move it", ""],
 		["The world map is no longer a loose button: MENU > PLAY > OPEN THE WORLD MAP", ""],
 		["Every MENU tab fits the phone: nothing cut off on the right, buttons fold to two columns", ""],
 		["MENU > WEATHER lists 17 kinds incl. Snow, Blizzard, Hot sun, Cold clear, Drizzle, Downpour, Mist, Overcast, Blowing dust", ""],
