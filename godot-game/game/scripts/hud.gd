@@ -82,7 +82,7 @@ const CHAR := 44.0
 const TAC := 54.0
 
 
-## the character icon: shows only when something needs him; tap = the device on Body
+## the mobiGlas button (top left, the ONLY way in besides a swipe up): a small device icon; amber pulse when the device has something for him
 class CharIcon extends Control:
 	signal tapped
 	var _ids := {}
@@ -112,8 +112,15 @@ class CharIcon extends Control:
 		else:
 			col = Color(0.937, 0.902, 0.831, 0.85)
 		draw_arc(c, 20.0, 0, TAU, 40, Color(col.r, col.g, col.b, 0.95 if glow else 0.6), 1.6, true)
-		draw_arc(c + Vector2(0, -5), 5.5, 0, TAU, 20, col, 1.6, true)
-		draw_arc(c + Vector2(0, 13), 11.0, PI * 1.15, PI * 1.85, 16, col, 1.6, true)
+		# the wrist device: a slim rounded slab with a lit screen and a small bar under it
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.border_color = col
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(4)
+		draw_style_box(sb, Rect2(c + Vector2(-8, -12), Vector2(16, 24)))
+		draw_rect(Rect2(c + Vector2(-5, -8), Vector2(10, 12)), Color(col.r, col.g, col.b, 0.28 if not glow else 0.5))
+		draw_line(c + Vector2(-3, 8), c + Vector2(3, 8), col, 1.6)
 
 
 ## the Tactical button: amber crosshair ring, TAC under it
@@ -1237,14 +1244,12 @@ func _process(delta: float) -> void:
 	var show_icon: bool = not card_open and not device_open()
 	if _char.visible != show_icon:
 		_char.visible = show_icon
-	if _char.glow != glow_icon or glow_icon:
-		_char.glow = glow_icon
-		_char.queue_redraw()
+	# one button for the device: it pulses for radio too (the thin bottom line is gone; swiping up still opens it)
 	var g: bool = glow_icon or speech.unread_radio > 0
-	if _grip.glow != g or g:
-		_grip.glow = g
-		_grip.queue_redraw()
-	_grip.visible = not device_open() and not card_open and not ui.open
+	if _char.glow != g or g:
+		_char.glow = g
+		_char.queue_redraw()
+	_grip.visible = false
 	var on_foot: bool = cap.mode != "seat" and not card_open and not ship_open and not ui.open
 	var t2s = main.get("t20")
 	if t2s != null and t2s.flying:

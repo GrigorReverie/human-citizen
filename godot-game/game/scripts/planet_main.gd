@@ -105,12 +105,7 @@ func _build_chart_ui() -> void:
 	chart_layer = CanvasLayer.new()
 	chart_layer.layer = 60
 	add_child(chart_layer)
-	var b := Button.new()
-	b.text = "MAP"
-	b.custom_minimum_size = Vector2(84, 44)
-	b.position = Vector2(8, 120)
-	b.pressed.connect(_toggle_chart)
-	chart_layer.add_child(b)
+	# the map opens from MENU > PLAY > OPEN THE WORLD MAP (no loose button on the screen)
 
 
 func _toggle_chart() -> void:
