@@ -58,6 +58,12 @@ var cut_model: Node3D
 var ramp := 0.0                  # 0 shut .. 1 laid down
 var door := 0.0                  # crew door 0 shut .. 1 open
 var inside := false              # the captain is in the cabin: the cutaway shows
+var ramp_cmd := -1               # RAMP button: -1 automatic, 0 held up, 1 held down
+var door_cmd := -1               # crew door by hand: -1 automatic, 0 shut, 1 open
+var cab_cmd := 0                 # cockpit door by hand: 0 shut, 1 open
+var cab_door := 0.0
+var _cab_leaf: MeshInstance3D
+var _cab_block: CollisionShape3D
 var passengers: Array = []       # crew loaded into the hold (Person)
 var _lights: Array[SpotLight3D] = []
 const PIVOT := Vector3(0.0, 1.6, 0.0)
@@ -126,20 +132,40 @@ func _build_body() -> void:
 	_box(_body, Vector3(-6.45, wy, 1.9), Vector3(1.3, wh, 0.3))                         # camera side, aft of the cargo door
 	_box(_body, Vector3(1.575, wy, 1.9), Vector3(7.85, wh, 0.3))                        # camera side, ahead of it
 	_box(_body, Vector3(-7.05, wy, 0), Vector3(0.3, wh, 4.0))                           # stern
-	_box(_body, Vector3(5.65, wy, 0), Vector3(0.3, wh, 4.0))                            # cockpit bulkhead
+	# cockpit bulkhead with a door gap (Blender y -1.25..-0.25 = z 0.25..1.25), the step up to the deck, deck and nose
+	_box(_body, Vector3(5.55, wy, -0.875), Vector3(0.3, wh, 2.25))
+	_box(_body, Vector3(5.55, wy, 1.625), Vector3(0.3, wh, 0.75))
+	_cab_block = _box(_body, Vector3(5.55, wy, 0.75), Vector3(0.3, wh, 1.0))
+	var ang := atan2(0.55, 0.8)
+	var sl := _box(_body, Vector3(5.8, 1.725, 0.4) - Vector3(-sin(ang), cos(ang), 0) * 0.05, Vector3(0.971, 0.1, 2.1))
+	sl.rotation = Vector3(0, 0, ang)
+	_box(_body, Vector3(6.85, 1.725, 0), Vector3(1.2, 0.55, 3.0))
+	_box(_body, Vector3(6.3, 1.725, 0), Vector3(0.2, 0.55, 3.0))      # flat top meets the slope's end
+	_box(_body, Vector3(7.45, 3.5, 0), Vector3(0.3, 3.0, 3.0))
+	for sg in [-1.0, 1.0]:
+		_box(_body, Vector3(6.4, 3.4, sg * 1.5), Vector3(1.8, 2.8, 0.3))
+	_cab_leaf = MeshInstance3D.new()
+	var lm := BoxMesh.new()
+	lm.size = Vector3(0.07, 2.2, 0.95)
+	_cab_leaf.mesh = lm
+	_cab_leaf.material_override = main.toon(Color(0.62, 0.6, 0.55), 0.0, 0.03)
+	_cab_leaf.position = Vector3(5.5, FLOOR_H + 1.1, 0.75)
+	_cab_leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_cab_leaf)
 	if ramp_node:
 		var rb := StaticBody3D.new()
 		ramp_node.add_child(rb)
 		_box(rb, Vector3(0, 1.48, 0.06), Vector3(3.4, 2.96, 0.12))
 
 
-func _box(par: Node, c: Vector3, size: Vector3) -> void:
+func _box(par: Node, c: Vector3, size: Vector3) -> CollisionShape3D:
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = size
 	cs.shape = bs
 	cs.position = c
 	par.add_child(cs)
+	return cs
 
 
 func _dress(n: Node) -> void:
@@ -190,7 +216,24 @@ func can_board(p: Vector3) -> bool:
 	if Vector2(p.x, p.z).distance_to(Vector2(door_world().x, door_world().z)) < 3.2:
 		return true
 	var l := to_local(p)
-	return inside and l.x > 1.5                  # in the cabin, up the forward end: sit in the seat
+	return inside and l.x > 5.9 and l.x < 6.9 and absf(l.z) < 0.9     # on the flight deck, by the pilot's chair
+
+
+## RAMP button: held down or held up by hand until he walks away
+func toggle_ramp() -> void:
+	ramp_cmd = 0 if ramp > 0.5 else 1
+
+
+## DOOR button: the cockpit door when he is inside, the crew door when he is outside
+func toggle_door() -> void:
+	if inside:
+		cab_cmd = 0 if cab_door > 0.5 else 1
+	else:
+		door_cmd = 0 if door > 0.5 else 1
+
+
+func door_is_open() -> bool:
+	return cab_door > 0.5 if inside else door > 0.5
 
 
 ## ground position (world x, z) at the foot of the laid-down ramp
@@ -331,8 +374,8 @@ func _process(delta: float) -> void:
 		if phase == "landing":
 			core.vy_goal = -clampf(alt * 0.6, 0.6, 4.0)
 		elif alt < LIFT_TO and r.y > -0.05 and r.y < 0.05 and core.vel.length() < 3.0 and not _lifted:
-			core.vy_goal = clampf((LIFT_TO - alt) * 0.8, 0.4, 3.0)
-		if alt >= LIFT_TO - 0.3:
+			core.vy_goal = clampf((LIFT_TO - alt) * 0.55, 0.0, 3.0)     # eases to a stop at LIFT_TO (no overshoot, no sag)
+		if alt >= LIFT_TO - 0.5:
 			_lifted = true
 		# coming down low: she lines up on her parking heading, the stick only slides her (like the Brask)
 		var lining_up := alt < ALIGN_ALT and (phase == "landing" or r.y < -0.1) and core.mode == "hover"
@@ -385,7 +428,10 @@ func _parts(dt: float) -> void:
 		var l := to_local(cap.global_position)
 		near_door = Vector2(l.x - 4.85, l.z - 3.0).length() < 3.4
 		near_ramp = Vector2(l.x - RAMP_X, l.z - 4.4).length() < 4.5 and l.y < 2.0
-		inside = l.x > -7.2 and l.x < 5.3 and absf(l.z) < 1.95 and l.y > 1.2
+		inside = l.x > -7.2 and l.x < 7.2 and absf(l.z) < 1.95 and l.y > 1.2
+		if l.length() > 16.0:
+			ramp_cmd = -1
+			door_cmd = -1
 		near_ramp = near_ramp or inside
 	if parked and boarding_count() + aboard_count() > 0:
 		for p in passengers:
@@ -395,8 +441,21 @@ func _parts(dt: float) -> void:
 	if not parked:
 		near_door = false
 		near_ramp = false
-	ramp = move_toward(ramp, 1.0 if near_ramp else 0.0, dt * 0.5)
-	door = move_toward(door, 1.0 if near_door else 0.0, dt * 1.2)
+		ramp_cmd = -1
+		door_cmd = -1
+		cab_cmd = 0
+	var rt := 1.0 if near_ramp else 0.0
+	if ramp_cmd >= 0:
+		rt = float(ramp_cmd)
+	var dtg := 1.0 if near_door else 0.0
+	if door_cmd >= 0:
+		dtg = float(door_cmd)
+	ramp = move_toward(ramp, rt, dt * 0.5)
+	door = move_toward(door, dtg, dt * 1.2)
+	cab_door = move_toward(cab_door, float(cab_cmd), dt * 1.6)
+	_cab_leaf.position.z = 0.75 + 1.0 * cab_door
+	_cab_leaf.visible = cab_door < 0.97
+	_cab_block.disabled = cab_door > 0.5
 	if shell_node:
 		shell_node.visible = not inside
 	if int_node:

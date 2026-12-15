@@ -149,7 +149,7 @@ func build_ground() -> void:
 			nv[k] = normal_at(x, z)
 			cv[k] = _paint(x, z)
 	# the pond's fine patch replaces the coarse cells under it (2.5 m cells are too coarse for a shore)
-	var pr := pond.patch_rect()
+	var pr := pond.patch_rect() if pond else Rect2(-1.0e6, -1.0e6, 0.0, 0.0)   # no pond (generated planet windows): no fine patch
 	var pi0 := roundi((pr.position.x + SIZE * 0.5) / step)
 	var pj0 := roundi((pr.position.y + SIZE * 0.5) / step)
 	var pn := roundi(pr.size.x / step)
@@ -180,9 +180,10 @@ func build_ground() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = TERRAIN
 	_ground_mesh("Terrain", mesh, m)
-	add_child(pond)
-	pond._bake(self)
-	_pond_patch(pv, pi0, pj0, pn, m)
+	if pond:
+		add_child(pond)
+		pond._bake(self)
+		_pond_patch(pv, pi0, pj0, pn, m)
 
 
 func _ground_mesh(nm: String, mesh: ArrayMesh, m: Material) -> void:
@@ -321,7 +322,7 @@ func _put(key: String, x: float, z: float, scl: float, kind: String, dens := 0.0
 		return
 	var name: String = v[_rng.randi() % v.size()]
 	var yaw := _rng.randf() * TAU
-	if pond.keep_out(x, z, 3.0 if kind == "rock" or kind == "tree" else 1.2):
+	if pond and pond.keep_out(x, z, 3.0 if kind == "rock" or kind == "tree" else 1.2):
 		return                               # (the draws above still happen, so the rest of the scatter is unchanged)
 	foliage.add(name, Vector3(x, height_at(x, z) - sink, z), yaw, scl, kind, dens, block)
 

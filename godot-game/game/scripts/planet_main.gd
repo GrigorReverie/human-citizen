@@ -1,0 +1,101 @@
+class_name PlanetMain
+extends "res://scripts/halden_main.gd"
+## The generated 1,000 km planet map, playable (planet round 2, greybox). The same game scene as the Halden demo
+## (Brask on its pad, captain, crew, camera, weather, cover, watchers, effects) on a 640 m window of the map
+## (world/planet/planet_window.gd). MAP opens the chart: tap to mark a spot, TRAVEL lands you at the nearest
+## dry, gentle ground by it (the window is rebuilt there and the scene restarts on the same map).
+## Link options on top of halden_main's: seed=<n> (the map), mx=<km>,mz=<km> (start there, from the map centre).
+
+static var map_seed := 7
+static var next_anchor := Vector2.INF
+static var visited: Array = []           # map points landed at this session (revealed on the chart)
+
+var map: PlanetMap
+var chart_layer: CanvasLayer
+var chart_view: Control
+var _cave_off := true
+
+
+func _build_ground() -> void:
+	map = PlanetMap.new(int(_opts.get("seed", str(map_seed))))
+	var a := next_anchor
+	if a == Vector2.INF:
+		a = Vector2.ZERO
+		if _opts.has("mx"):
+			a = map.landing_near(Vector2(float(_opts["mx"]), float(_opts.get("mz", "0"))) * 1000.0)
+	next_anchor = Vector2.INF
+	place = PlanetStream.new()
+	place.name = "PlanetStream"
+	place.main = self
+	place.setup(map, a)
+	add_child(place)
+	place.build_ground()
+	hf.min_top = place.top + 20.0
+	visited.append(a)
+
+
+func _build_props() -> void:
+	place.build_props()
+	foliage = place.foliage
+
+
+func _add_cave() -> void:
+	pass                                   # no Halden cave rock here (map caves come with the cave round)
+
+
+func set_water_look(_k: int) -> void:
+	pass
+
+
+func go_to_pond() -> void:
+	pass
+
+
+func _ready() -> void:
+	super._ready()
+	place.focus = captain
+	if fx:
+		place.register_all_ground(fx)
+	_build_chart_ui()
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	# far from the landing spot the numbers thin out: land fresh where he stands (the Brask follows him)
+	var c := captain.global_position
+	if Vector2(c.x, c.z).length() > PlanetStream.HOP_M and next_anchor == Vector2.INF:
+		travel_to(place.anchor + Vector2(c.x, c.z))
+
+
+func _build_chart_ui() -> void:
+	chart_layer = CanvasLayer.new()
+	chart_layer.layer = 60
+	add_child(chart_layer)
+	var b := Button.new()
+	b.text = "MAP"
+	b.custom_minimum_size = Vector2(84, 44)
+	b.position = Vector2(8, 120)
+	b.pressed.connect(_toggle_chart)
+	chart_layer.add_child(b)
+
+
+func _toggle_chart() -> void:
+	if chart_view:
+		chart_view.queue_free()
+		chart_view = null
+		return
+	var v := PlanetChartView.new()
+	v.map = map
+	v.you = place.anchor
+	v.travel_cb = travel_to
+	v.close_cb = _toggle_chart
+	v.visited = visited
+	chart_view = v
+	chart_layer.add_child(v)
+
+
+## land at the dry spot nearest `p` (map metres) on the same map: rebuild the window and restart the scene
+func travel_to(p: Vector2) -> void:
+	next_anchor = map.landing_near(p)
+	map_seed = map.seed_value
+	get_tree().reload_current_scene.call_deferred()
