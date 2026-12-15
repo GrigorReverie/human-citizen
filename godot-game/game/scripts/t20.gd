@@ -58,8 +58,8 @@ var cut_model: Node3D
 var ramp := 0.0                  # 0 shut .. 1 laid down
 var door := 0.0                  # crew door 0 shut .. 1 open
 var inside := false              # the captain is in the cabin: the cutaway shows
-var ramp_cmd := -1               # RAMP button: -1 automatic, 0 held up, 1 held down
-var door_cmd := -1               # crew door by hand: -1 automatic, 0 shut, 1 open
+var ramp_cmd := 0                # RAMP button: -1 automatic, 0 held up, 1 held down
+var door_cmd := 0                # crew door by hand: -1 automatic, 0 shut, 1 open
 var cab_cmd := 0                 # cockpit door by hand: 0 shut, 1 open
 var cab_door := 0.0
 var _cab_leaf: MeshInstance3D
@@ -257,6 +257,8 @@ func near_ship(p: Vector3, r: float) -> bool:
 ## crew walk to the ramp foot, up the ramp and take a spot in the hold
 func board_crew(list: Array) -> int:
 	var n := 0
+	if not list.is_empty():
+		ramp_cmd = 1                  # crew need the ramp down to walk up it
 	for p in list:
 		if passengers.has(p) or p.mode != "world":
 			continue
@@ -291,6 +293,8 @@ func boarding_count() -> int:
 ## everybody out of the hold, down the ramp, on to follow the captain
 func unload_crew() -> int:
 	var n := passengers.size()
+	if n > 0:
+		ramp_cmd = 1
 	var f := ramp_foot()
 	for i in passengers.size():
 		var p: Person = passengers[i]
@@ -429,10 +433,6 @@ func _parts(dt: float) -> void:
 		near_door = Vector2(l.x - 4.85, l.z - 3.0).length() < 3.4
 		near_ramp = Vector2(l.x - RAMP_X, l.z - 4.4).length() < 4.5 and l.y < 2.0
 		inside = l.x > -7.2 and l.x < 7.2 and absf(l.z) < 1.95 and l.y > 1.2
-		if l.length() > 16.0:
-			ramp_cmd = -1
-			door_cmd = -1
-		near_ramp = near_ramp or inside
 	if parked and boarding_count() + aboard_count() > 0:
 		for p in passengers:
 			var pl: Vector2 = Vector2(p.lp.x, p.lp.y) if p.mode == "t20" else Vector2(1000, 1000)
@@ -441,15 +441,12 @@ func _parts(dt: float) -> void:
 	if not parked:
 		near_door = false
 		near_ramp = false
-		ramp_cmd = -1
-		door_cmd = -1
+		ramp_cmd = 0
+		door_cmd = 0
 		cab_cmd = 0
-	var rt := 1.0 if near_ramp else 0.0
-	if ramp_cmd >= 0:
-		rt = float(ramp_cmd)
-	var dtg := 1.0 if near_door else 0.0
-	if door_cmd >= 0:
-		dtg = float(door_cmd)
+	# Grigor 12-15: ramp and crew door start shut and only move when the icon is tapped (crew boarding opens the ramp for them)
+	var rt := float(ramp_cmd)
+	var dtg := float(door_cmd)
 	ramp = move_toward(ramp, rt, dt * 0.5)
 	door = move_toward(door, dtg, dt * 1.2)
 	cab_door = move_toward(cab_door, float(cab_cmd), dt * 1.6)
