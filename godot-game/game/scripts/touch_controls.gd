@@ -202,7 +202,7 @@ func _end_arc(send: bool) -> void:
 	if not send or _arc_gp.is_empty():
 		return
 	var face := _arc_facing()
-	if main.people.send(_arc_gp["m"], _arc_gp["p"], face):
+	if main.people.send(_arc_gp["m"], _arc_gp["p"], face, _arc_spacing()):
 		ping(_arc_gp["m"], _arc_gp["p"])
 	else:
 		main.ui.toast("They can't get there.")
@@ -222,6 +222,14 @@ func _arc_facing() -> Vector2:
 		var lv: Vector3 = main.ship.global_transform.basis.inverse() * Vector3(w.x, 0, w.y)
 		return Vector2(lv.x, lv.z).normalized()
 	return w.normalized()
+
+
+## the longer the drag, the wider the line (Grigor 2026-12-15, from the tactics artifact): 1.2 m apart up to 6 m
+func _arc_spacing() -> float:
+	var to: Dictionary = main.hud.ground_point(_arc_to)
+	if to.is_empty() or to["m"] != _arc_gp["m"]:
+		return 1.2
+	return clampf(((to["p"] as Vector2) - (_arc_gp["p"] as Vector2)).length() * 0.35, 1.2, 6.0)
 
 
 func _space_world(m: String, p: Vector2) -> Vector3:
@@ -344,7 +352,7 @@ func _draw_arc() -> void:
 	var cam: Camera3D = main.rig.camera
 	var face := _arc_facing()
 	var n: int = main.people.selected().size()
-	var slots: Array = People.formation(_arc_gp["p"], face, n)
+	var slots: Array = People.formation(_arc_gp["p"], face, n, _arc_spacing())
 	var col := Color(LINE.r, LINE.g, LINE.b, 0.6)
 	var a := _space_world(_arc_gp["m"], _arc_gp["p"])
 	var sa := cam.unproject_position(a)

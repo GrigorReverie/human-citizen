@@ -480,6 +480,7 @@ func join_squad(p: Person) -> void:
 	if not squad.has(p):
 		squad.append(p)
 	p.order = "follow"
+	p.status = String(main.get("status")) if main.get("status") != null else "relaxed"
 	p.set_meta("trail", false)
 	p.repath = 0.0
 	p.path.clear()
@@ -504,12 +505,14 @@ func selected() -> Array[Person]:
 ## finger is the captain's again (Grigor 2026-12-14 07:43Z, replacing round 1's "selection stays").
 ## facing (optional, same space as target): a hold-drag on the spot. They stand in a line across that direction,
 ## 1.2 m apart, and turn that way when they arrive; without it they gather round the spot as before.
-func send(m: String, target: Vector2, facing := Vector2.ZERO) -> bool:
+func send(m: String, target: Vector2, facing := Vector2.ZERO, spacing := 1.2) -> bool:
 	var sel := selected()
 	var ok := false
-	var slots := formation(target, facing, sel.size())
+	var slots := formation(target, facing, sel.size(), spacing)
 	for i in sel.size():
 		var p := sel[i]
+		if p.hp <= 0.0:
+			continue                      # down: no orders
 		var t: Vector2 = slots[i]
 		if m == "ship" and not main.interior.walkable(t):
 			t = target
@@ -527,13 +530,13 @@ func send(m: String, target: Vector2, facing := Vector2.ZERO) -> bool:
 
 
 ## where each of n people stands for a send (the hold-drag arc draws the same slots)
-static func formation(target: Vector2, facing: Vector2, n: int) -> Array:
+static func formation(target: Vector2, facing: Vector2, n: int, spacing := 1.2) -> Array:
 	var out := []
 	if facing.length() > 0.01:
 		var f := facing.normalized()
 		var side := Vector2(-f.y, f.x)
 		for i in n:
-			out.append(target + side * (i - (n - 1) * 0.5) * 1.2)
+			out.append(target + side * (i - (n - 1) * 0.5) * spacing)
 		return out
 	for i in n:
 		out.append(target + (Vector2(cos(i * 2.4), sin(i * 2.4)) * 0.9 if i > 0 else Vector2.ZERO))

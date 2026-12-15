@@ -70,6 +70,8 @@ var _char: CharIcon
 var _tac_btn: TacBtn
 # tap mode round 2: the on-foot switch (bottom left) and the hold action menu
 var _switch: MoveSwitch
+var status_menu: StatusMenu
+var sight_lines: SightLines
 var ring_menu: ActionRing
 var _ring_items := []
 const SW := 44.0
@@ -638,11 +640,18 @@ func _ready() -> void:
 		main.touch.set_scheme("stick" if main.touch.scheme == "tap" else "tap")
 		ui.toast("Tap mode: tap to walk, double tap to run, drag to steer, hold still for actions." if main.touch.scheme == "tap" else "Stick: drag on the left of the screen to walk."))
 	add_child(_switch)
+	sight_lines = SightLines.new()
+	sight_lines.main = main
+	add_child(sight_lines)
+	move_child(sight_lines, 0)
+	status_menu = StatusMenu.new()
+	status_menu.main = main
 	ring_menu = ActionRing.new()
 	ring_menu.visible = false
 	ring_menu.picked.connect(_ring_pick)
 	ring_menu.closed.connect(close_ring)
 	add_child(ring_menu)
+	add_child(status_menu)
 	style_menu_button()
 
 
@@ -662,7 +671,7 @@ func style_menu_button() -> void:
 
 
 func blocks_walk() -> bool:
-	return card_open or device_open() or ring_menu.visible or tactics_open()
+	return card_open or device_open() or ring_menu.visible or tactics_open() or status_menu.visible
 
 
 func tactics_open() -> bool:
@@ -1017,10 +1026,21 @@ func _dress(r: Round, label: String) -> void:
 		r.text = "SHIP"
 		r.sub = "AUTO" if main.flight.auto else "SET"
 	elif label == "STANCE":
-		r.text = ["STAND", "CROUCH", "CRAWL"][main.captain.stance]
-		r.sub = "TAP"
+		r.text = String(main.get("status") if main.get("status") != null else "relaxed").to_upper()
+		r.sub = ["STAND", "KNEEL", "CRAWL"][main.captain.stance]
 	else:
 		r.text = label.replace(" ", "\n")
+
+
+## the status pop-out beside the button that shows it
+func open_status() -> void:
+	var btns: Array = [_ctx, _sec[0], _sec[1]]
+	var r := Rect2(Vector2(get_viewport().get_visible_rect().size.x - 120.0, 300.0), Vector2(104, 40))
+	for i in 3:
+		if _slots[i] == "stance":
+			r = Rect2(btns[i].position, btns[i].size)
+	status_menu.open_at(r)
+	move_child(status_menu, get_child_count() - 1)
 
 
 func _tap_slot(i: int) -> void:
@@ -1056,7 +1076,7 @@ func press(id: String) -> void:
 				main.captain.stop_route()
 				speak_to(p, talk_id(p))
 		"stance":
-			main.cycle_stance()
+			open_status()
 		"to_chair":
 			cap.walk_to(Interior.spot("chair_side"))
 		"leave":
@@ -1156,7 +1176,7 @@ func _process(delta: float) -> void:
 		else:
 			_ship_sync()
 	var list := _actions_now()
-	var key := ("A" if fl.auto else "M") + str(cap.stance)
+	var key := ("A" if fl.auto else "M") + str(cap.stance) + String(main.get("status") if main.get("status") != null else "")
 	for a in list:
 		key += a[0] + "|"
 	if key != _act_key:
@@ -1554,11 +1574,19 @@ func ring_items(vp: Vector2) -> Array:
 		out.append(["GO HERE", func(): people.send(gp["m"], gp["p"]), true])
 		out.append(["COVER HERE", func(): _squad_at(gp, "cover"), false])
 		out.append(["SCAN HERE", func(): _squad_at(gp, "scan"), false])
+		out.append(["FACE HERE", func(): _squad_face(gp), false])
 		out.append(["COME BACK", func():
 			for p in people.selected():
 				people.do(p, "follow"), false])
 		out.append(["CLEAR", func():
 			people.clear_selection(), false])
+		return out
+	if who != null and people.squad.has(who) and sel.is_empty():
+		for q in people.squad:
+			if q.hp > 0.0:
+				q.set_meta("sel", true)
+		refresh_squad()
+		ui.toast("Squad selected. Tap or hold a spot; drag to face and spread them.")
 		return out
 	if who != null:
 		return person_items(who)
@@ -1578,6 +1606,10 @@ func ring_items(vp: Vector2) -> Array:
 	out.append(["SNEAK HERE", func():
 		cap.stance = maxi(cap.stance, 1)
 		_walk(gp["p"], gp["m"], false), false])
+	if gp["m"] == "world" and main.get("combat") != null:
+		out.append(["PLACE HOSTILE", func(): main.combat.place_hostile(gp["p"].x, gp["p"].y), false])
+		if not main.combat.hostiles.is_empty():
+			out.append(["CLEAR HOSTILES", func(): main.combat.clear_hostiles(), false])
 	out.append(["LOOK", func():
 		var w: Vector3 = main.interior.to_world(gp["p"]) if gp["m"] == "ship" else Vector3(gp["p"].x, 0, gp["p"].y)
 		var d: Vector3 = w - cap.global_position
@@ -1622,8 +1654,54 @@ func person_items(who: Person) -> Array:
 		if who.kind == "crew":
 			out.append(["RADIO REPORT", func(): speak_to(who, "report"), false])
 			out.append(["RADIO WITH ME", func(): speak_to(who, "follow"), false])
+	# combat status: the squad's fire rule, cover and overwatch (the old crew demo's Fire menu)
+	if people.squad.has(who) and main.get("status") == "combat" and who.hp > 0.0:
+		for r in [["HOLD FIRE", "hold", "Holding fire."], ["RETURN FIRE", "return", "Only if they shoot first."], ["FIRE AT WILL", "will", "Weapons free."]]:
+			var rk: String = r[1]
+			var rs: String = r[2]
+			out.append([r[0], func():
+				who.roe = rk
+				people.say(who, rs), who.roe == rk])
+		out.append(["TAKE COVER", func(): _take_cover(who), false])
+		out.append(["OVERWATCH", func(): _overwatch(who), false])
 	out.append(["LOOK", func(): look_at_person(who), false])
 	return out
+
+
+## go to the most sheltered spot within 12 m of where they stand
+func _take_cover(who: Person) -> void:
+	var best: Vector2 = who.lp
+	var bs: float = main.shelter_at(who.lp.x, who.lp.y)
+	for r in [3.0, 6.0, 9.0, 12.0]:
+		for i in 12:
+			var q: Vector2 = who.lp + Vector2(r, 0).rotated(i * TAU / 12.0)
+			var s: float = main.shelter_at(q.x, q.y)
+			if s > bs + 0.05:
+				bs = s
+				best = q
+	if best == who.lp or not who.go_to("world", best, true):
+		main.people.say(who, "No cover near, Captain.")
+		return
+	who.order = "goto"
+	who.act = "taking cover"
+	main.people.say(who, "Finding cover!")
+
+
+## turn toward the nearest known hostile (or the way the captain faces) and hold there
+func _overwatch(who: Person) -> void:
+	var wp: Vector3 = who.world_pos()
+	var tgt: Vector3 = wp + Vector3(main.captain.facing.x, 0, main.captain.facing.y) * 10.0
+	var bd := 1e9
+	for h in main.combat.alive_hostiles():
+		var d := wp.distance_to(h.global_position)
+		if d < bd:
+			bd = d
+			tgt = h.global_position
+	who.face(tgt)
+	who.order = "hold"
+	who.path.clear()
+	who.act = "on overwatch"
+	main.people.say(who, "On overwatch.")
 
 
 ## COMMS (mobiGlas): crew answer the radio from anywhere, squad or not (Grigor 20:03Z); pad people have no radio
@@ -1679,10 +1757,7 @@ func self_items() -> Array:
 	out.append(["MAP", func(): mg.open("map"), false])
 	out.append(["JOURNAL", func(): mg.open("jobs"), false])
 	out.append(["SHIP", func(): mg.open("ship"), false])
-	var next_st: String = ["KNEEL", "CRAWL", "STAND"][clampi(cap.stance, 0, 2)]
-	out.append([next_st, func():
-		cap.stop_route()
-		cap.stance = (cap.stance + 1) % 3, false])
+	out.append(["MODE", func(): open_status(), false])
 	if v:
 		out.append(["DRINK", func(): ui.toast(v.drink()), false])
 		out.append(["REST", func():
@@ -1721,6 +1796,21 @@ func speak_to(p: Person, id: String) -> void:
 func _walk(p: Vector2, m: String, run: bool) -> void:
 	main.captain.go_to(m, p, run)
 	main.touch.ping(m, p)
+
+
+## the selected squad turn toward a spot and stay where they are, then deselect (an order deselects)
+func _squad_face(gp: Dictionary) -> void:
+	var people: People = main.people
+	var sel := people.selected()
+	var w: Vector3 = main.interior.to_world(gp["p"]) if gp["m"] == "ship" else Vector3(gp["p"].x, 0, gp["p"].y)
+	for p in sel:
+		p.face(w)
+		p.order = "hold"
+		p.path.clear()
+		p.act = "facing where you pointed"
+	if not sel.is_empty():
+		people.say(sel[0], "Facing that way.")
+	people.clear_selection()
 
 
 ## squad cover / scan at a spot: they go there, then do it

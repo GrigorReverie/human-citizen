@@ -14,6 +14,7 @@ var weather: Weather
 var foliage: Foliage
 var cover: Cover
 var watchers: Array = []
+var combat: Combat
 var cover_now := {}
 var _hf_c := Vector2(1e9, 0)
 var _stance_btn: Button
@@ -99,6 +100,10 @@ func _ready() -> void:
 	foliage.camera = rig.camera
 	foliage.focus = captain
 	_add_watcher("Surveyor", [Vector3(-74, 0, 86), Vector3(-44, 0, 78)])
+	combat = Combat.new()
+	combat.main = self
+	combat.name = "Combat"
+	add_child(combat)
 	_add_watcher("Pad hand", [Vector3(57, 0, -12), Vector3(57, 0, 22)])
 	if not InputMap.has_action("stance"):
 		InputMap.add_action("stance")
@@ -190,8 +195,9 @@ func set_grade(g: int) -> void:
 	env.adjustment_brightness = 1.0
 
 
-func _add_watcher(title: String, beat: Array) -> void:
+func _add_watcher(title: String, beat: Array, hostile := false) -> Watcher:
 	var w := Watcher.new()
+	w.hostile = hostile
 	w.main = self
 	w.cover = cover
 	w.title = title
@@ -203,6 +209,7 @@ func _add_watcher(title: String, beat: Array) -> void:
 	place.waters.add_mover(w)
 	watchers.append(w)
 	hands.append(w)
+	return w
 
 
 ## one small stance button, bottom right; the bar under it fills as the captain gets harder to see
@@ -352,7 +359,7 @@ func cave_checks() -> Dictionary:
 
 func _all_checks() -> Dictionary:
 	# all updates together (merge thread 2026-12-15): interface round 3 checks, then the cave checks
-	return {"key": "all-updates-2", "title": "All updates together", "items": [
+	return {"key": "all-updates-3", "title": "All updates together", "items": [
 		["The character icon opens the mobiGlas as a half sheet; you still see the captain above it", "pad"],
 		["Swipe up from the bottom also opens it; tap above it or drag the tabs down to close", ""],
 		["5 tabs only (You, Comms, Map, Jobs, Ship), one screen each, no menus inside", ""],
@@ -367,6 +374,14 @@ func _all_checks() -> Dictionary:
 		["LIVE: a new order takes over at once, even mid-move", "far"],
 		["PLAN pauses the game; chain waypoints for several people, then LIVE plays them", "far"],
 		["A contact or getting hurt shows a red banner but does not pause", "far"],
+		["Status button (bottom right) pops out Relaxed, Sneak, Combat, Kneel, Crawl; the squad copies the mode", "far"],
+		["Sneak or Combat: you kneel, and thin view outlines show for you, the squad and watchers, fading with distance", "pad"],
+		["Kneel-walk and crawl are about 60% faster than before", "pad"],
+		["Hold a squad member: the whole squad is selected; hold a spot and drag: line up facing the drag, wider the longer the drag", "far"],
+		["Hold the ground: PLACE HOSTILE / CLEAR HOSTILES; a hostile that notices shoots, your squad shoots back by its fire rule", "far"],
+		["In Combat, hold a squad face: HOLD FIRE, RETURN FIRE, FIRE AT WILL, TAKE COVER, OVERWATCH", "far"],
+		["Tactics TEST button: place or clear hostiles, hostile fire on or off", "far"],
+		["The Surveyor gives up following after about half a minute", "pad"],
 		["Everything reads well and nothing covers the captain", ""],
 	]}
 
@@ -410,6 +425,32 @@ func test_go(name: String) -> void:
 
 func cycle_stance() -> void:
 	captain.stance = (captain.stance + 1) % 3
+
+
+## STATUS (Grigor 2026-12-15): relaxed (as before), sneak (kneel-walk, view cones show), combat (gun ready, kneeling
+## for now, cones show, combat orders). The squad copies it. The old crew demo had these (STSAY lines).
+const STATUS_SAY := {"relaxed": "Easy now. We will look around.", "sneak": "Quiet now. Shadows and cover.",
+		"combat": "Finding cover!"}
+var status := "relaxed"
+
+
+func set_status(s: String, speak := true) -> void:
+	if not STATUS_SAY.has(s):
+		return
+	status = s
+	if s == "relaxed":
+		captain.stance = 0
+	elif captain.stance == 0:
+		captain.stance = 1                # crawl stays crawl; combat kneels until the hunched pose is drawn
+	for p in people.squad:
+		p.status = s
+	if speak and not people.squad.is_empty():
+		people.say(people.squad[0], STATUS_SAY[s])
+	hud.refresh_squad()
+
+
+func cones_on() -> bool:
+	return status != "relaxed"
 
 
 func _unhandled_input(event: InputEvent) -> void:

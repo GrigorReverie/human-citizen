@@ -9,7 +9,7 @@ const WALK := 1.6
 const RUN := 3.6
 const GRAVITY := 9.8
 const PXM := 80.0
-const STANCE_SPEED := [1.0, 0.45, 0.25]
+const STANCE_SPEED := [1.0, 0.72, 0.40]      # kneel + crawl walking speed +60% (Grigor 2026-12-15)
 ## water, deep ground, weather, engine blast and clothes: the shared mechanics library (mechanics/README.md), the
 ## same rules as the effects walker and the NPCs. The water numbers (swim from 1.3 m, float 1.22 m under, 0.6 m/s
 ## ...) live in mechanics/water/water_mover.gd.

@@ -16,6 +16,7 @@ const CANTEEN_MAX := 3
 var air_temp := 31.0
 var o2 := 1.0
 var health := 1.0
+var wound := 0.0                 # damage taken in a fight (0..1): takes health down, heals about 1 per 100 s
 var effects: Array = []          # [[name, warn]]
 var lanes := {}                  # "trunk"/"legs"/"arms" -> Vector3(wet, mud, dust) averages 0..1
 var wounds: Array = []           # [[part name, kind]] for the body outline
@@ -24,6 +25,7 @@ var _seen_alert := ""            # the alert key the player last opened Body for
 
 
 func _process(delta: float) -> void:
+	wound = maxf(0.0, wound - delta * 0.01)
 	var cap = main.captain
 	var spd: float = cap.moving_speed if cap.get("moving_speed") != null else 0.0
 	air_temp = _temp()
@@ -171,7 +173,9 @@ func _effects() -> void:
 		effects.append(["Muddy", false])
 	if maxf(t.z, maxf(l.z, ar.z)) > 0.15:
 		effects.append(["Dusty", false])
-	health = clampf(health, 0.0, 1.0)
+	health = clampf(health - wound, 0.0, 1.0)
+	if wound > 0.05:
+		effects.append(["Shot", true])
 
 
 func _has_wound(kind: String) -> bool:

@@ -40,7 +40,7 @@ const FOOT_AT := {"walk": Vector2(0.42, 0.085), "run": Vector2(0.27, 0.06), "cro
 		"slope_up": Vector2(0.27, 0.10), "slope_down": Vector2(0.26, 0.115),
 		"squeeze": Vector2(0.14, 0.02)}
 ## top walking speed (m/s) each move is made for; the game slows the body to this
-const TOP := {"snow": 0.72, "mud": 0.80, "ice": 1.05, "sand": 1.25, "wade": 0.85, "swim": 0.6, "crawl": 0.32, "crouch": 1.3,
+const TOP := {"snow": 0.72, "mud": 0.80, "ice": 1.05, "sand": 1.25, "wade": 0.85, "swim": 0.6, "crawl": 0.512, "crouch": 1.3,
 		"limp": 0.95, "bleed_walk": 1.05, "dizzy_walk": 0.85, "tired_walk": 1.0, "arm_walk": 1.45, "cold_walk": 1.3,
 		"wind_walk": 1.15, "hail_walk": 1.5, "dust_walk": 1.2,
 		"slope_up": 0.85, "slope_down": 1.0}

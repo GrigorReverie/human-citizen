@@ -119,7 +119,7 @@ func _initialize() -> void:
 		touch(0, cap_sp(), false)
 		var ls := labels(main.hud._ring_items)
 		ok(main.hud.ring_menu.visible, "the ring is open")
-		for want in ["STATUS", "MAP", "JOURNAL", "SHIP", "KNEEL", "DRINK", "REST"]:
+		for want in ["STATUS", "MAP", "JOURNAL", "SHIP", "MODE", "DRINK", "REST"]:
 			ok(ls.has(want), "self ring has %s" % want)
 		var vr: Rect2 = main.hud.safe_rect
 		var inside := true
@@ -236,8 +236,12 @@ func _initialize() -> void:
 		ok(main.hud.ring_menu.visible and labels(main.hud._ring_items).has("BACK TO POST"), "tap the face twice = Kaia's orders ring (%s)" % ", ".join(labels(main.hud._ring_items)))
 		main.hud.close_ring()
 		main.hud.open_ring(person_sp(k))
-		var ls := labels(main.hud._ring_items)
-		ok(ls.has("TALK") and ls.has("LOOK") and (ls.has("FOLLOW") or ls.has("HOLD HERE")), "Kaia's ring: %s" % ", ".join(ls))
+		ok(main.people.selected().size() == main.people.squad.size() and not main.hud.ring_menu.visible, "hold on a squad member in the world selects the whole squad (Grigor 2026-12-15)")
+		main.people.clear_selection()
+		var ls: Array = []
+		for it in main.hud.person_items(k):
+			ls.append(it[0])
+		ok(ls.has("TALK") and ls.has("LOOK") and (ls.has("FOLLOW") or ls.has("HOLD HERE")), "Kaia's ring (face tapped twice): %s" % ", ".join(ls))
 		main.hud.close_ring()
 		return true)
 	step("MENU > TESTS: answers, comment, SUBMIT", 6.0, func(_d):
