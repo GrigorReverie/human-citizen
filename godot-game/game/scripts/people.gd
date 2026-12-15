@@ -570,6 +570,29 @@ func _pad_brain(p: Person, dt: float, cpos: Vector3) -> void:
 		p.act = "guiding the Brask in"
 		p.chat_with = null
 		return
+	# Defilade-style: with the ship coming or going, pad people near it duck behind a real rock or crate stack on
+	# the far side of it (not a painted zone) and crouch there until she has settled
+	var fo = main.get("foliage")
+	if fl.phase != "parked" and fo != null and fl.pos.distance_to(p.lp) < 60.0:
+		var spot = p.get_meta("cover_spot", null)
+		if spot == null:
+			spot = _cover_behind(fo, p.lp, fl.pos)
+			p.set_meta("cover_spot", spot if spot != null else Vector2.INF)
+		if spot is Vector2 and spot != Vector2.INF:
+			if p.lp.distance_to(spot) > 0.5:
+				if p.arrived():
+					p.go_to("world", spot, true)
+				p.act = "ducking behind cover"
+			else:
+				p.crouch = true
+				p.face(main.ship.global_position)
+				p.act = "keeping low behind cover"
+			p.chat_with = null
+			return
+	elif p.crouch or p.has_meta("cover_spot"):
+		p.crouch = false
+		p.remove_meta("cover_spot")
+		p.dwell = minf(p.dwell, 2.0)
 	# nobody stays inside the landing ring while the ship is moving
 	if fl.phase != "parked" and p.lp.length() < 35.5:
 		if p.arrived() or p.act != "clearing the pad":
@@ -621,6 +644,29 @@ func _pad_brain(p: Person, dt: float, cpos: Vector3) -> void:
 			p.act = "on a break " + HANGOUTS[best][2]
 		p.dwell = _rng.randf_range(12.0, 22.0)
 		p.set_meta("brk", true)
+
+
+## the nearest rock within 25 m whose far side (away from the ship) is outside the landing ring; the spot is just
+## behind it. Null when nothing there is big enough to hide a crouching person (about 0.9 m).
+func _cover_behind(fo, from: Vector2, ship: Vector2) -> Variant:
+	var best = null
+	var best_d := 25.0
+	for r in fo.blockers:
+		if r["h"] < 0.9:
+			continue
+		var rp := Vector2(r["pos"].x, r["pos"].z)
+		var d := rp.distance_to(from)
+		if d >= best_d:
+			continue
+		var away := (rp - ship)
+		if away.length() < 6.0:
+			continue
+		var spot := rp + away.normalized() * (r["r"] + 0.8)
+		if spot.length() < 36.0:
+			continue
+		best_d = d
+		best = spot
+	return best
 
 
 ## two idle people close together talk: ties grow (or sour between rivals), friends pass on news of the captain

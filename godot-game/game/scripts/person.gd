@@ -42,6 +42,7 @@ var wave_t := 0.0
 var chat_with: Person
 var chat_t := 0.0
 var selected := false
+var crouch := false             # keeping low behind cover (people.gd)
 var status := "relaxed"          # relaxed | sneak | combat: copies the captain's
 var roe := "return"              # fire rule: hold | return | will
 var hp := 1.0                    # fights: 0 = down
@@ -151,6 +152,8 @@ func step(delta: float) -> void:
 		yaw = drv.brace_yaw(yaw, delta, speed > 0.05)   # standing in the engine blast: back to it, braced
 		drv.wave = clampf(wave_t * 3.0, 0.0, 1.0)
 		drv.animate(delta, speed)
+		if crouch and speed < 0.05:
+			Body.animate(body, 0.0, 0.0, 0.0, true)
 	else:
 		Body.animate(body, _phase if wave_t <= 0.0 else main._time * 3.0, speed, clampf(wave_t * 3.0, 0.0, 1.0))
 	_sync()
