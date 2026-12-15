@@ -1013,9 +1013,7 @@ func _actions_now() -> Array:
 			out.append(["TO CHAIR", "to_chair", false])
 		if fl.parked_ready() and out.size() < 3:
 			out.append(["LEAVE", "leave", false])
-	# on foot: the stance button (stand / crouch / crawl), its ring shows how hidden he is
-	if cap.mode == "world" and main.has_method("cycle_stance") and not cap.swimming and out.size() < 3:
-		out.append(["STANCE", "stance", false])
+	# no stance button on the screen (Grigor 2026-12-15): stance lives in the hold-the-captain ring (MODE) and the YOU app arrows
 	return out
 
 
