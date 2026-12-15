@@ -11,6 +11,8 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, blen
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D far_a : filter_linear, repeat_disable;     // painted map around the ship (rect far_ra)
 uniform sampler2D far_b : filter_linear, repeat_disable;     // painted whole map (rect far_rb)
+uniform sampler2D far_n : filter_linear, repeat_disable;     // painted 8 km round the ship for low flight (rect far_rn)
+uniform vec4 far_rn = vec4(0.0, 0.0, 1.0, 0.0);
 uniform vec4 far_ra = vec4(0.0, 0.0, 1.0, 0.0);               // centre x, z (local m), span (m), on
 uniform vec4 far_rb = vec4(0.0, 0.0, 1.0, 0.0);
 uniform vec3 far_col = vec3(0.62, 0.55, 0.43);
@@ -24,6 +26,7 @@ uniform float mpp = 0.1;                                       // metres per scr
 uniform float view_h = 72.0;                                   // metres of screen height
 uniform vec2 drift = vec2(0.0);
 uniform float dbg = 0.0;
+uniform float lake_y = -1.0e9;                                 // the flat lake stand-in sheet (above base_y): not real land
 uniform float base_y = 0.0;                                    // world y of the landing ground (cloud heights start here)
 uniform vec4 holes[12];                                        // x, z, radius, y (radius 0 = off)
 uniform vec4 trail[12];                                        // x, y, z, strength 0..1
@@ -102,7 +105,7 @@ void fragment() {
 	// the ground plane under the ship, along this pixel's view line
 	vec3 g = p + vdir * ((ship.w - p.y) / min(vdir.y, -0.05));
 	// past the streamed land (1.1 km) the picture is the painted far land (high up the depth there is not to be trusted)
-	bool sky = dpt >= 0.999 || (far_ra.w > 0.5 && length(g.xz - ship.xz) > 1050.0);
+	bool sky = dpt >= 0.999 || ((far_ra.w > 0.5 || far_rn.w > 0.5) && (length(g.xz - ship.xz) > 1050.0 || ((abs(p.y - lake_y) < 0.6 || p.y < ship.w - 80.0) && length(p.xz - ship.xz) > 250.0)));
 	if (sky) {
 		vec3 col = far_col;
 		vec2 ua = (g.xz - far_ra.xy) / far_ra.z + 0.5;
@@ -112,7 +115,13 @@ void fragment() {
 			float ea = 1.0 - smoothstep(0.42, 0.5, max(abs(ua.x - 0.5), abs(ua.y - 0.5)));
 			col = mix(col, texture(far_a, clamp(ua, 0.0, 1.0)).rgb, ea);
 		}
-		col = pow(col, vec3(0.95, 1.12, 1.45)) * 1.04;      // warm it towards the painted land shader
+		if (far_rn.w > 0.5) {
+			vec2 un = (g.xz - far_rn.xy) / far_rn.z + 0.5;
+			float en = 1.0 - smoothstep(0.42, 0.5, max(abs(un.x - 0.5), abs(un.y - 0.5)));
+			col = mix(col, texture(far_n, clamp(un, 0.0, 1.0)).rgb, en);
+		}
+		col = pow(col, vec3(0.9, 1.25, 1.8));                // warm it towards the painted land shader
+		col *= 0.9 + 0.12 * vn(g.xz / 140.0) + 0.08 * vn(g.xz / 37.0);   // a little ground grain, never flat
 		over(c, a, col, 1.0);
 		p = g;
 	}
@@ -194,6 +203,7 @@ void fragment() {
 	}
 	ALBEDO = a > 0.0 ? c / a : vec3(0.0);
 	ALPHA = a;
-	if (dbg > 2.5) { ALBEDO = vec3(clamp(abs(g.x - ship.x) / 5000.0, 0.0, 1.0), clamp(abs(g.z - ship.z) / 5000.0, 0.0, 1.0), isnan(g.x) || isinf(g.x) ? 1.0 : 0.0); ALPHA = 1.0; }
+	if (dbg > 1.5) { ALBEDO = vec3(clamp((p.y - ship.w) / 200.0 + 0.5, 0.0, 1.0), dpt > 0.999 ? 1.0 : 0.0, sky ? 1.0 : 0.0); ALPHA = 1.0; }
+	else if (dbg > 2.5) { ALBEDO = vec3(clamp(abs(g.x - ship.x) / 5000.0, 0.0, 1.0), clamp(abs(g.z - ship.z) / 5000.0, 0.0, 1.0), isnan(g.x) || isinf(g.x) ? 1.0 : 0.0); ALPHA = 1.0; }
 	else if (dbg > 0.5) { ALBEDO = vec3(sky ? 1.0 : 0.0, clamp(p.y / 10000.0, 0.0, 1.0), dpt > 0.999 ? 1.0 : 0.0); ALPHA = 1.0; }
 }

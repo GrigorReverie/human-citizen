@@ -69,7 +69,7 @@ func _process(dt: float) -> void:
 	var cam: Camera3D = main.rig.camera
 	var vh := float(main.get_viewport().get_visible_rect().size.y)
 	var k_card := smoothstep(150.0, 550.0, ship_alt)
-	quad.visible = k_card > 0.0
+	quad.visible = ship_alt > 12.0          # low flight too: painted land past the streamed 3D patch (old game: endless land)
 	if not quad.visible:
 		return
 	var w = main.get("weather")
@@ -79,6 +79,8 @@ func _process(dt: float) -> void:
 	drift += wd * maxf(ws, 2.0) * dt * 3.0
 	mat.set_shader_parameter("ship", Vector4(ship_pos.x, ship_pos.y - base_y, ship_pos.z, gy - base_y))
 	mat.set_shader_parameter("base_y", base_y)
+	var pl = main.get("place")
+	mat.set_shader_parameter("lake_y", (pl.water_y - base_y) if pl != null and pl.get("has_water") == true else -1.0e9)
 	mat.set_shader_parameter("sun", main.get("_sun_dir"))
 	mat.set_shader_parameter("cover", clampf(0.35 + 0.6 * cloud, 0.0, 1.0))
 	mat.set_shader_parameter("card_k", k_card)
@@ -137,13 +139,22 @@ func _step_far() -> void:
 	var map = main.get("map")
 	if map == null:
 		return
+	if ship_alt > 12.0 and (not _far.has("n") or Vector2(ship_pos.x, ship_pos.z).distance_to(Vector2(_far["n"]["cx"], _far["n"]["cz"])) > 2500.0):
+		if not _far.has("n") or _far["n"]["done"]:
+			# paint ahead of her: the new square is centred where she will be in ~10 s
+			var fc := _core()
+			var ahead := fc.vel * 10.0 if fc else Vector2.ZERO
+			var nf := _new_far(ship_pos.x + ahead.x, ship_pos.z + ahead.y, 8000.0)
+			if _far.has("n"):
+				nf["old"] = true
+			_far["n"] = nf
 	if ship_alt > 250.0 and (not _far.has("a") or Vector2(ship_pos.x, ship_pos.z).distance_to(Vector2(_far["a"]["cx"], _far["a"]["cz"])) > 16000.0):
 		_far["a"] = _new_far(ship_pos.x, ship_pos.z, 64000.0)
 	if ship_alt > 5000.0 and not _far.has("b"):
 		var an: Vector2 = main.place.anchor
 		_far["b"] = _new_far(-an.x, -an.y, PlanetMap.SIZE)
 	var t0 := Time.get_ticks_usec()
-	for key in ["a", "b"]:
+	for key in ["n", "a", "b"]:
 		if not _far.has(key) or _far[key]["done"]:
 			continue
 		var f: Dictionary = _far[key]
