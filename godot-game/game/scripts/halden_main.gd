@@ -114,7 +114,8 @@ func _ready() -> void:
 	_build_hud()
 	_add_t20()
 	_add_systems()
-	_park_brask()
+	if _opts.get("park", "") == "1":   # Brask shows by default again (Grigor 12-15 15:49Z); park=1 hides her
+		_park_brask()
 	if place.get("cave_lip") != null:
 		_add_cave()
 	if not _opts.has("at"):
