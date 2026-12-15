@@ -406,7 +406,7 @@ func cave_checks() -> Dictionary:
 
 func _all_checks() -> Dictionary:
 	# all updates together (merge thread 2026-12-15): interface round 3 checks, then the cave checks
-	return {"key": "all-updates-4", "title": "All updates together", "items": [
+	return {"key": "all-updates-5", "title": "All updates together", "items": [
 		["The character icon opens the mobiGlas as a half sheet; you still see the captain above it", "pad"],
 		["Swipe up from the bottom also opens it; tap above it or drag the tabs down to close", ""],
 		["5 tabs only (You, Comms, Map, Jobs, Ship), one screen each, no menus inside", ""],
@@ -433,6 +433,8 @@ func _all_checks() -> Dictionary:
 		["In Combat, hold a squad face: HOLD FIRE, RETURN FIRE, FIRE AT WILL, TAKE COVER, OVERWATCH", "far"],
 		["Tactics TEST button: place or clear hostiles, hostile fire on or off", "far"],
 		["The Surveyor gives up following after about half a minute", "pad"],
+		["Walk up to the T-20: small icons float over her ramp and crew door; tap one for its menu (ramp, door, fly, crew)", "pad"],
+		["Walk away and the icons fade out; aboard the Brask a chair icon floats over the pilot's chair (SIT / TO CHAIR / LEAVE)", "pad"],
 		["Everything reads well and nothing covers the captain", ""],
 	]}
 

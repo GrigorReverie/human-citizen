@@ -72,6 +72,7 @@ var _tac_btn: TacBtn
 var _switch: MoveSwitch
 var status_menu: StatusMenu
 var order_panel: OrderPanel
+var use_markers: UseMarkers
 var sight_lines: SightLines
 var ring_menu: ActionRing
 var _ring_items := []
@@ -651,6 +652,10 @@ func _ready() -> void:
 	ring_menu.visible = false
 	ring_menu.picked.connect(_ring_pick)
 	ring_menu.closed.connect(close_ring)
+	use_markers = UseMarkers.new()
+	use_markers.main = main
+	use_markers.hud = self
+	add_child(use_markers)
 	add_child(ring_menu)
 	add_child(status_menu)
 	order_panel = OrderPanel.new()
@@ -1561,6 +1566,42 @@ func ground_point(vp: Vector2) -> Dictionary:
 		hit2 = o + dir * ((g - o.y) / dir.y)
 		g = main.ground_height(hit2.x, hit2.z)
 	return {"m": "world", "p": Vector2(hit2.x, hit2.z)}
+
+
+## what floats an icon over the world: [{key, pos (world), icon, r (how near he must be), items [[label, press id, main]]}]
+func marker_specs() -> Array:
+	var out := []
+	var cap = main.captain
+	var fl: Flight = main.flight
+	if cap == null or cap.mode == "seat" or ui.hit_mode:
+		return out
+	var t2: T20Ship = main.get("t20")
+	if t2 and cap.mode == "world" and not t2.flying and t2.phase == "parked":
+		var rf := t2.ramp_foot()
+		out.append({"key": "t20_ramp", "pos": Vector3(rf.x, main.ground_height(rf.x, rf.y) + 1.2, rf.y), "icon": "ramp", "r": 9.0,
+			"items": [["RAMP UP" if t2.ramp > 0.5 else "RAMP DOWN", "t20_ramp", true]]})
+		var dw := t2.door_world()
+		var its := []
+		if t2.can_board(cap.global_position):
+			its.append(["FLY T-20", "t20_board", true])
+		its.append(["CLOSE DOOR" if t2.door_is_open() else "OPEN DOOR", "t20_door", its.is_empty()])
+		if not main.people.squad.is_empty() and t2.passengers.size() < main.people.squad.size():
+			its.append(["BOARD CREW", "t20_crew_in", false])
+		if t2.aboard_count() > 0 or t2.boarding_count() > 0:
+			its.append(["UNLOAD CREW", "t20_crew_out", false])
+		out.append({"key": "t20_door", "pos": dw + Vector3(0, 2.2, 0), "icon": "door", "r": 7.0, "items": its})
+	# the Brask's chair, from anywhere aboard
+	if cap.mode == "ship" and fl.inside >= 0.999:
+		var cs: Vector3 = main.interior.to_world(Interior.spot("chair"))
+		var its2 := []
+		if cap.lp.distance_to(Interior.spot("chair")) < 2.0:
+			its2.append(["SIT", "sit", true])
+		else:
+			its2.append(["TO CHAIR", "to_chair", true])
+		if fl.parked_ready():
+			its2.append(["LEAVE", "leave", false])
+		out.append({"key": "brask_chair", "pos": cs + Vector3(0, 1.6, 0), "icon": "seat", "r": 14.0, "items": its2})
+	return out
 
 
 ## the crew demo's person taps. Nobody selected: a squad member is selected (tap again to talk to them);
