@@ -50,6 +50,11 @@ func run() -> void:
 		check("%s: foliage placed" % k, place.foliage != null and place.foliage.get_child_count() > 0)
 		check("%s: ground height sane (%.0f m top)" % [k, place.top], place.top < 1500.0)
 		check("%s: surface answers" % k, String(place.surface_at(Vector3(120, 0, 90))) != "")
+		if k == &"home":
+			main._toggle_chart()
+			await frames(3)
+			check("chart overlay fills the screen", main.chart_view != null and main.chart_view.size.is_equal_approx(main.get_viewport().get_visible_rect().size))
+			main._toggle_chart()
 		await frames(20)
 		main.queue_free()
 		await frames(3)

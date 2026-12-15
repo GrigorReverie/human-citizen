@@ -21,7 +21,8 @@ var _moved := 0.0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	size = get_viewport_rect().size            # under a CanvasLayer there is no parent Control to fill
+	get_viewport().size_changed.connect(_on_viewport_resized)
 	if map == null:
 		_new_map(7)
 	else:
@@ -58,6 +59,11 @@ func _ready() -> void:
 		bar.add_child(b)
 	add_child(bar)
 	resized.connect(_fit)
+	_fit()
+
+
+func _on_viewport_resized() -> void:
+	size = get_viewport_rect().size
 	_fit()
 
 
