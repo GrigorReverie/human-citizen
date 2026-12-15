@@ -27,6 +27,8 @@ func ids() -> Array:
 	var out := []
 	for a in main.systems.actions():
 		out.append(a[1])
+	for a in main.systems.life.actions():          # the spot's options are floating icons now, not bottom buttons
+		out.append(a[1])
 	return out
 
 
@@ -48,10 +50,7 @@ func _process(_d: float) -> bool:
 		main.vitals.canteen = 0
 		main.hud.press("life_drink")
 		ok(main.vitals.canteen == 3, "canteen refilled")
-		var seen := false
-		for k in life._icons:
-			seen = seen or (life._icons[k] as MeshInstance3D).visible
-		ok(seen, "a use icon shows near the spots")
+		ok(life.markers().size() > 0, "a floating use icon shows near the spots")
 		at(0.35, 0.0)
 	if f == 25:
 		ok(life.spot_here() == "bunk" and ids().has("life_sleep"), "SLEEP at the bunk")

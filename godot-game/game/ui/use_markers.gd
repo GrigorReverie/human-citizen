@@ -6,7 +6,7 @@ extends Control
 ## clear up close, amber while its menu is open). Tap it and the usual action ring opens at the icon with that
 ## thing's functions. No new art: icons are drawn lines, the menu is the existing ActionRing.
 
-const TAP := 44.0
+const TAP := 40.0
 const CREAM := Color(0.937, 0.902, 0.831)
 const AMBER := Color(0.878, 0.643, 0.227)
 
@@ -52,32 +52,9 @@ class UseMark extends Control:
 		var a := lerpf(0.55, 0.95, strength)
 		var col := UseMarkers.AMBER if lit else UseMarkers.CREAM
 		col.a = 1.0 if lit else a
-		var dark := Color(0.05, 0.05, 0.06, 0.55 * col.a)
-		var k := 1.6 if (lit or _down) else 1.3
-		for pass_i in 2:
-			var cc := dark if pass_i == 0 else col
-			var w := 3.4 if pass_i == 0 else 1.6
-			for pl in UseMarkers.shape(icon):
-				var pts := PackedVector2Array()
-				for q in pl:
-					pts.append(c + q * k)
-				draw_polyline(pts, cc, w, true)
-
-
-## the icons: lines in a 22 x 22 box around (0, 0)
-static func shape(icon: String) -> Array:
-	match icon:
-		"seat":
-			return [[Vector2(-5, -9), Vector2(-5, 2), Vector2(6, 2)], [Vector2(-7, 2), Vector2(7, 2), Vector2(7, 6), Vector2(-7, 6), Vector2(-7, 2)], [Vector2(-5, 6), Vector2(-5, 10)], [Vector2(5, 6), Vector2(5, 10)]]
-		"ramp":
-			return [[Vector2(-10, 7), Vector2(10, -5)], [Vector2(-10, 7), Vector2(10, 7), Vector2(10, -5)], [Vector2(-3, 7), Vector2(-3, 3)], [Vector2(3, 7), Vector2(3, 0)]]
-		"door":
-			return [[Vector2(-6, 10), Vector2(-6, -10), Vector2(6, -10), Vector2(6, 10), Vector2(-6, 10)], [Vector2(2.5, 0.5), Vector2(3.5, 0.5)]]
-		_:
-			var ring := []
-			for i in 17:
-				ring.append(Vector2(cos(TAU * i / 16.0), sin(TAU * i / 16.0)) * 7.0)
-			return [ring]
+		# every icon is fitted to the same size (a ramp is no bigger than a door), a little larger while it is open
+		var fit := 17.0 if (lit or _down) else 14.0
+		Glyphs.draw_on(self, icon, c, col, Glyphs.fit_scale(icon, fit))
 
 
 func _init() -> void:
