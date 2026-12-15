@@ -174,6 +174,25 @@ func run() -> void:
 			check("a swimmer-deep point reads as water", pl.waters.depth_over(Vector3(lakep.x - a.x, pl.water_y - 2.0, lakep.y - a.y)) > 0.0 or nwet > 0)
 		elif what == "town":
 			await _settle(pl)
+<<<<<<< Updated upstream
+=======
+			check("town has walk-in buildings (%d roofs)" % pl._roofs.size(), pl._roofs.size() >= 2 or pl.is_water(-120, -80))
+			if pl._roofs.size() >= 1:
+				var rc: Rect2 = pl._roofs[0]["rect"]
+				var inside := rc.get_center()
+				mm.captain.global_position = Vector3(inside.x, pl.height_at(inside.x, inside.y) + 0.3, inside.y)
+				await frames(4)
+				check("roof lifts while he is inside", not pl._roofs[0]["mi"].visible)
+				mm.captain.global_position = Vector3(inside.x + 40, pl.height_at(inside.x + 40, inside.y) + 0.3, inside.y)
+				await frames(4)
+				check("roof returns when he leaves", pl._roofs[0]["mi"].visible)
+			var flat_ok := true
+			for f in pl._flats.values():
+				for o in [Vector2(0, 20), Vector2(-17, -8), Vector2(17, -8), Vector2(10, 25)]:
+					if absf(pl.height_at(f.x + o.x, f.y + o.y) - f.z) > 0.05:
+						flat_ok = false
+			check("ground under the town pad and buildings is level", pl._flats.size() >= 1 and flat_ok)
+>>>>>>> Stashed changes
 			check("town built where the chart marks it", pl._clear.size() >= 1 or pl.is_water(-120, -80), "clear=%d" % pl._clear.size())
 		else:
 			await _settle(pl)

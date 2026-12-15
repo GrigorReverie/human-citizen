@@ -39,6 +39,11 @@ var _root: Node3D
 var _hf_dirty := false
 var _sheet_mat: StandardMaterial3D
 var cave_lips: Array = []                 # {lip: Vector3 (local), id: String, name} of the cave rocks that are built now
+<<<<<<< Updated upstream
+=======
+var _roofs: Array = []                    # {mi, rect}: roofs that fade while the captain is under them
+var _flats: Dictionary = {}               # town number -> Vector3(x, z, y): level ground under a town (pad + buildings)
+>>>>>>> Stashed changes
 var _clear: Array = []                    # Vector3(x, z, r): town ground, kept free of plants
 
 
@@ -183,7 +188,37 @@ func _run() -> void:
 
 # ------------------------------------------------------------------ chunk ground
 ## builds the grid of n x n vertices (+1 margin each side) for a chunk: heights, normals, paint, biome colour
+const FLAT := Rect2(-30.0, -16.0, 60.0, 48.0)        # town ground, metres from the town centre
+const FLAT_BLEND := 10.0
+
+
+## level the ground under every town near a chunk BEFORE its mesh is made, so pads and floors sit on the ground
+func _ensure_flats(cell: Vector2i) -> void:
+	var rect := Rect2(cell.x * CH - CH * 0.5 - 60.0, cell.y * CH - CH * 0.5 - 60.0, CH + 120.0, CH + 120.0)
+	var tn := 0
+	for p in map.places():
+		if p["kind"] != "town":
+			continue
+		tn += 1
+		var q: Vector2 = p["pos"] - anchor
+		if _flats.has(tn) or not rect.has_point(q):
+			continue
+		_flats[tn] = Vector3(q.x, q.y, super._base_height(q.x, q.y))
+
+
+func _base_height(x: float, z: float) -> float:
+	var h := super._base_height(x, z)
+	for f in _flats.values():
+		var dx := maxf(maxf(FLAT.position.x - (x - f.x), (x - f.x) - FLAT.end.x), 0.0)
+		var dz := maxf(maxf(FLAT.position.y - (z - f.y), (z - f.y) - FLAT.end.y), 0.0)
+		var d := sqrt(dx * dx + dz * dz)
+		if d < FLAT_BLEND:
+			h = lerpf(f.z, h, smoothstep(0.0, FLAT_BLEND, d))
+	return h
+
+
 func _grid(cell: Vector2i, n: int, step: float) -> Dictionary:
+	_ensure_flats(cell)
 	var ox := cell.x * CH - CH * 0.5
 	var oz := cell.y * CH - CH * 0.5
 	var w := n + 2
