@@ -5,6 +5,7 @@
 shader_type spatial;
 render_mode unshaded, world_vertex_coords;
 
+#define MASK_ONE_TAP
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://shaders/wx_common.gdshaderinc"
 
@@ -173,5 +174,5 @@ void fragment() {
 		col = mix(col, cv.rgb, cv.a * melt);
 	}
 	float vis = sun_visibility(wp, nrm, FRAGCOORD.xy);
-	ALBEDO = paint_light(col, nrm, vis);
+	ALBEDO = paint_light(col, nrm, vis) + col * lamp_light(wp, nrm);
 }

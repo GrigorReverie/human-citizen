@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode unshaded;
 
+#define MASK_ONE_TAP
 #include "res://shaders/light_common.gdshaderinc"
 
 uniform vec4 paving : source_color = vec4(0.62, 0.6, 0.56, 1.0);
@@ -62,5 +63,5 @@ void fragment() {
 		col = mix(col, bandc, band);
 	}
 	float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
-	ALBEDO = paint_light(col, vec3(0.0, 1.0, 0.0), vis);
+	ALBEDO = paint_light(col, vec3(0.0, 1.0, 0.0), vis) + col * lamp_light(wp, vec3(0.0, 1.0, 0.0));
 }

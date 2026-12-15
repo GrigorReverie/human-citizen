@@ -47,11 +47,20 @@ var nav: PadNav
 var phone := false
 var view_mode := "foot"         # foot | inside | fly
 var ui_dpr := 0.0          # tests set it; 0 = ask the browser
-var _zoom_for := {"foot": 26.0, "inside": 24.0, "fly": 120.0}
+## screen edges the phone keeps for itself (notch / Dynamic Island, home bar), in UI units: top, right, bottom, left.
+## Read from the browser's CSS safe-area insets; link option safe=59,0,34,0 fakes them (iPhone 14 Pro upright).
+var safe := Vector4.ZERO
+var _zoom_for := {"foot": 26.0, "inside": 24.0, "fly": 120.0, "t20": 60.0}
 var _sun_dir := Vector3(-0.4, 0.75, 0.5)
 var _env: Environment
 var night := 0.0                 # 1 = the NIGHT light preset (moonlight; engine glow and lamps read it)
 var engines: EngineFx            # engine plumes, glow on the ground, heat shimmer, blast dust
+var ship_shadow: ShipShadow      # a flying ship's own soft shadow (round 17)
+var vitals: Vitals               # mobiGlas: water, food, rest, effects (ui/vitals.gd)
+var intel: SquadIntel            # mobiGlas Tactical: discovered ground, scanner blips, radio fixes (ui/squad_intel.gd)
+var mobiglas: MobiGlas           # the wrist device (ui/mobiglas/mobiglas.gd)
+var tactics: Tactics             # full-screen squad tactics, time stopped while planning (ui/tactics.gd)
+var lights: MovingLights         # the nearest moving lamps light the world and cast shadows in their beam
 
 
 func _ready() -> void:
@@ -68,6 +77,16 @@ func _ready() -> void:
 	ship.height_material = hf.material
 	ship.solid_below = 2.3 + (Flight.KNEEL if Flight.kneel_enabled else 0.0)     # the parked ship kneels: everything down to captain height is solid
 	add_child(ship)
+	ship_shadow = ShipShadow.new()
+	ship_shadow.name = "ShipShadow"
+	ship_shadow.main = self
+	ship_shadow.hf = hf
+	add_child(ship_shadow)
+	ship_shadow.watch(ship)
+	lights = MovingLights.new()
+	lights.name = "MovingLights"
+	lights.main = self
+	add_child(lights)
 	interior = Interior.new()
 	interior.name = "Interior"
 	interior.main = self
@@ -109,6 +128,23 @@ func _ready() -> void:
 	hud = HUD.new()
 	hud.main = self
 	add_child(hud)
+	# mobiGlas round 1: the body numbers, what the squad knows (Tactical), and the device itself
+	vitals = Vitals.new()
+	vitals.name = "Vitals"
+	vitals.main = self
+	add_child(vitals)
+	intel = SquadIntel.new()
+	intel.name = "SquadIntel"
+	intel.main = self
+	add_child(intel)
+	mobiglas = MobiGlas.new()
+	mobiglas.name = "MobiGlas"
+	mobiglas.main = self
+	add_child(mobiglas)
+	tactics = Tactics.new()
+	tactics.name = "Tactics"
+	tactics.main = self
+	add_child(tactics)
 	engines = EngineFx.new()
 	engines.name = "Engines"
 	engines.main = self
@@ -215,7 +251,7 @@ func _apply_options() -> void:
 				var sp := float(_opts["speed"])
 				flight.vel = flight.nose(flight.h) * sp
 				flight.fwd_speed = sp
-				flight.hovering = sp < Flight.V_FLAT
+				flight.hovering = sp < Flight.V_FLAT if not _opts.has("mode") else _opts["mode"] != "flight"
 				ship.tilt_goal = (1.0 - smoothstep(2.0, Flight.V_FLAT, sp)) if flight.hovering else 0.0
 				ship.tilt = ship.tilt_goal
 			if _opts.has("gearpos"):      # stills: gear part-way (it keeps moving toward the gear= order)
@@ -232,11 +268,18 @@ func _apply_options() -> void:
 	if _opts.has("panel"):
 		hud.open_ship_panel()
 	if _opts.has("card") and people.by_id.has(_opts["card"]):
-		hud.open_card(people.by_id[_opts["card"]])
-		hud.card_action("talk")
+		# the talk card is gone: card=ID now opens that person's ring where they stand (layout tests)
+		var cp: Person = people.by_id[_opts["card"]]
+		get_tree().create_timer(0.5).timeout.connect(func():
+			hud.open_ring_with(hud.person_items(cp), rig.camera.unproject_position(cp.world_pos() + Vector3(0, 0.9, 0))))
 	if not _opts.has("stand"):
 		if st != "":
 			flight.want_inside = captain.deep_inside()
+	# speed (Grigor 2026-12-14): aboard, the outside is not seen, so it is not drawn (ground, plants, effects)
+	var aboard: bool = flight.inside >= 0.99
+	for n in [get("place"), get("foliage"), get("fx")]:
+		if n is Node3D and n.visible == aboard:
+			n.visible = not aboard
 			if flight.want_inside:
 				flight.inside = 1.0
 		rig._goal = _zoom_for[view_mode]
@@ -249,6 +292,16 @@ func _apply_options() -> void:
 		ui.tab = _opts["tab"]
 		ui._build_tabs()
 		ui.show_panel(true)
+	# mobiGlas link options: vit=low (thirsty + tired: the character icon glows), mg=you|comms|map|jobs|ship opens it
+	# (old names land on the app that took them in; mg=tac opens Tactics)
+	if _opts.get("vit", "") == "low":
+		vitals.water = 0.22
+		vitals.rest = 0.25
+	if _opts.has("mg"):
+		mobiglas.open.call_deferred(_opts["mg"])
+	# on foot: move=stick brings back the old floating stick (default: tap to move + hold to steer)
+	if _opts.get("move", "") in ["stick", "tap"]:
+		touch.scheme = _opts["move"]
 	rig.snap()
 
 
@@ -322,6 +375,8 @@ func set_env(k: String) -> void:
 
 
 func _on_ship_changed() -> void:
+	if ship_shadow:
+		ship_shadow.rescan(ship)
 	var s := ship.state()
 	var key := JSON.stringify(s["breach"])
 	if key != _breach_key:
@@ -560,7 +615,7 @@ func _build_camera() -> void:
 func _fit_resolution() -> void:
 	# phones: draw the 3D at about 1.3 million pixels, the UI stays sharp
 	var px := Vector2(get_window().size)
-	var scale := clampf(sqrt(1.3e6 / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
+	var scale := clampf(sqrt(0.9e6 / maxf(px.x * px.y, 1.0)), 0.4, 1.0)
 	get_viewport().scaling_3d_scale = scale
 	var w: float = maxf(1.0, roundf(px.y * scale / 720.0))
 	outline.material_override.set_shader_parameter("width", w)
@@ -580,11 +635,34 @@ func _fit_resolution() -> void:
 	var k := want / maxf(s0, 0.001)
 	if absf(get_window().content_scale_factor - k) > 0.001:
 		get_window().content_scale_factor = k
+	_read_safe_area(want)
+
+
+func _read_safe_area(units_per_css: float) -> void:
+	var v := Vector4.ZERO
+	if _opts.has("safe"):
+		var a: PackedStringArray = String(_opts["safe"]).split(",")
+		for i in mini(a.size(), 4):
+			v[i] = float(a[i])
+	elif OS.has_feature("web"):
+		var js := "(function(){var d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;visibility:hidden;" + \
+			"padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';" + \
+			"document.body.appendChild(d);var c=getComputedStyle(d);var r=[c.paddingTop,c.paddingRight,c.paddingBottom,c.paddingLeft]" + \
+			".map(function(x){return parseFloat(x)||0}).join(',');d.remove();return r})()"
+		var r: Variant = JavaScriptBridge.eval(js)
+		if r is String:
+			var a2: PackedStringArray = String(r).split(",")
+			var dpr := maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
+			for i in mini(a2.size(), 4):
+				v[i] = float(a2[i]) * dpr / maxf(units_per_css, 0.001)
+	safe = v
 
 
 # ------------------------------------------------------------------ per frame
 func _process(delta: float) -> void:
 	_time += delta
+	if blocks_walk() or ui.open:
+		_blocked_ms = Time.get_ticks_msec()
 	if sun_sweep:
 		if night > 0.0:
 			night = 0.0
@@ -592,6 +670,18 @@ func _process(delta: float) -> void:
 		_set_sun(34.0, _sun_theta + delta * 9.0)
 	flight.want_inside = captain.deep_inside()
 	_update_view(false)
+	# flying from a seat: the view eases out with speed and height (round 18), so there is room to see ahead
+	var fc: FlightCore = null
+	var t2v: Variant = get("t20")
+	if t2v != null and t2v.flying and t2v.phase != "parked":
+		fc = t2v.core
+	elif captain.mode == "seat" and flight.phase == "air" and flight._core_on:
+		fc = flight.core
+	if fc:
+		var fa: float = fc.y - ground_height(fc.pos.x, fc.pos.y)
+		rig.boost = 1.0 + 0.3 * clampf(fc.speed() / 140.0, 0.0, 1.0) + 0.2 * clampf(fa / 300.0, 0.0, 1.0)
+	else:
+		rig.boost = 1.0
 	# people are capsules in the shadow light, not part of the height buffer: the captain + the 7 nearest
 	var caps: Array = people.shadow_capsules(rig._focus)
 	var c0 := Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, (6.30 if captain.sprite and captain.sprite.is_down() else [0.22, 11.24, 6.30][captain.stance]))   # lower when kneeling / crawling
@@ -600,7 +690,7 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("cap0", c0)
 	for i in 7:
 		RenderingServer.global_shader_parameter_set("cap%d" % (i + 1), caps[i] if i < caps.size() else Vector4.ZERO)
-	if ship.moving or hover_state != "parked":
+	if (ship.moving or hover_state != "parked") and (ship_shadow == null or ship_shadow.in_buffer(ship)):
 		hf.mark_dirty()
 	_spark_step(delta)
 	for sm in _smokes:
@@ -622,6 +712,14 @@ func blocks_walk() -> bool:
 	return ui.blocks_walk() or (hud != null and hud.blocks_walk())
 
 
+## a menu, card or the device was open a moment ago: the finger that closed it (a tap outside) is spent and
+## must not also walk him, steer or open the hold menu (Grigor 07:43Z). On a phone the browser's copy of the
+## touch reaches the veil first, so the touch itself arrives after the menu is already gone.
+var _blocked_ms := -100000
+func just_closed() -> bool:
+	return Time.get_ticks_msec() - _blocked_ms < 300
+
+
 func close_panels() -> void:
 	for p in ship.open_panels.keys():
 		ship.set_panel(p, false)
@@ -630,7 +728,10 @@ func close_panels() -> void:
 ## which thing the camera follows and how far out: on foot, inside the ship, flying from the chair
 func _update_view(now: bool) -> void:
 	var m := "foot"
-	if captain.mode == "seat":
+	var t2: Variant = get("t20")
+	if t2 != null and t2.flying:
+		m = "t20"
+	elif captain.mode == "seat":
 		m = "fly"
 	elif captain.aboard() and (captain.lp.x > -22.0):
 		m = "inside"
@@ -642,6 +743,9 @@ func _update_view(now: bool) -> void:
 	if m == "fly":
 		rig.target = ship
 		rig.focus_offset = Vector3(0, 7.0, 0)
+	elif m == "t20":
+		rig.target = t2
+		rig.focus_offset = Vector3(0, 3.0, 0)
 	else:
 		rig.target = captain
 		rig.focus_offset = Vector3(0, 1.0, 0)
@@ -926,6 +1030,7 @@ func _add_sparks() -> void:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.render_priority = 106
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD     # light and heat glow (Grigor's look rule 2026-12-13)
 		_spark_mesh.material_override = m
 		add_child(_spark_mesh)
 

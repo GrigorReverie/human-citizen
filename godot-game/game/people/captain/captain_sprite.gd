@@ -12,6 +12,8 @@ extends Node3D
 ## Weather moves: cold_walk / cold_idle, wind_walk / wind_idle, rain_walk, dust_walk, hail_walk, heat_idle, flinch.
 ## Health moves: limp, arm_walk / arm_idle, bleed_walk / bleed_idle, dizzy_walk / dizzy_idle, headache_idle,
 ## tired_walk / pant_idle, nausea_idle, faint > down > getup.
+## Steep ground (round 9, from BodyState.slope / SlopeGrip): slope_up, slope_down; slope_event(&"slip_up" |
+## &"slip_down" | &"fall_fwd" | &"fall_back"); while sliding he lies in slide_fwd / slide_back; slope_get_up(kind).
 ## Loop lengths match the real stride (STRIDE), so the feet keep to the ground.
 
 const SPRITE := preload("res://shaders/sprite.gdshader")
@@ -45,12 +47,17 @@ var ghost_on := true
 var foot_side := 0              # +1 left foot just landed, -1 right, 0 none this frame (for footprints)
 var ground: StringName = &""    # &"snow", &"mud", &"ice", &"sand", &"wade", &"swim" or &"" (firm ground)
 var weather: StringName = &""   # &"cold", &"wind", &"rain", &"dust", &"hail", &"heat" or &""
+var slope: StringName = &""     # &"up" / &"down" on steep ground (SlopeGrip.way)
 var health: StringName = &""    # &"leg", &"arm", &"bleed", &"dizzy", &"headache", &"tired", &"sick" or &""
 var coat := CaptainCoat.new()   # what his clothes have been through (see captain_coat.gd)
+var cave_move := ""              # set by the captain on a cave map: "walk:<posture>", "act:<kind>", "ladder:<ladder|pitch>" ("" = off)
+var cave_t := 0.0               # 0..1 through the current climb / jump, or up the ladder / rope
+var cave_h := 4.0               # metres of ladder or rope (one hand-over-hand cycle per 0.6 m)
 var _t := 0.0
 var _once := ""
 var _rev := false
 var _down := false
+var _slide := &""                # &"fwd" / &"back" while sliding down a slope
 var _stance := 0
 var _sheet := {}
 var _tex := {}
@@ -158,7 +165,43 @@ func busy() -> bool:
 
 
 func is_down() -> bool:
-	return _down or _once == "faint" or _once == "getup"
+	return _down or _once == "faint" or _once == "getup" or _slide != &"" or _once in HOLD_ONCE
+
+
+## one-shots that hold him where he is (no walking until they finish)
+const HOLD_ONCE := ["slope_slip", "fall_fwd", "fall_back", "getup_fwd", "getup_back"]
+
+
+## steep ground (SlopeGrip events): a slip he catches, or a fall into a slide that lasts until slope_get_up()
+func slope_event(ev: StringName) -> void:
+	if _down:
+		return
+	match ev:
+		&"slip_up":
+			if _once == "":
+				play_once(MoveBook.resolve("slope_slip", has_move))
+		&"slip_down":
+			if _once == "":
+				play_once("slip")
+		&"fall_fwd", &"fall_back":
+			var k := &"fwd" if ev == &"fall_fwd" else &"back"
+			_slide = k
+			_once = ""
+			play_once(MoveBook.resolve(MoveBook.SLIDES[k][0], has_move))
+			move = MoveBook.resolve(MoveBook.SLIDES[k][1], has_move)
+
+
+func slope_get_up(kind: StringName) -> void:
+	if _slide == &"":
+		return
+	_slide = &""
+	_once = ""
+	play_once(MoveBook.resolve(MoveBook.SLIDES[kind][2], has_move))
+	move = "idle"
+
+
+func sliding() -> bool:
+	return _slide != &""
 
 
 ## thunder, a hail stone, a near miss: a short duck
@@ -202,7 +245,7 @@ func top_speed(normal: float, stance := 0) -> float:
 
 
 func _state(stance: int, speed: float) -> Dictionary:
-	return {"stance": stance, "speed": speed, "ground": ground, "weather": weather, "health": health}
+	return {"stance": stance, "speed": speed, "ground": ground, "weather": weather, "health": health, "slope": slope}
 
 
 func _walk_move(stance: int, speed: float) -> String:
@@ -215,7 +258,9 @@ func _idle_move(stance: int) -> String:
 
 ## pick the move from speed, stance, ground, weather and health, and advance it
 func drive(delta: float, speed: float, stance := 0) -> void:
-	if _down or _once == "faint" or _once == "getup":
+	if cave_move != "" and _drive_cave(delta, speed, stance):
+		return
+	if _down or _once == "faint" or _once == "getup" or _slide != &"" or _once in HOLD_ONCE:
 		advance(delta, 0.0)
 		return
 	# crawling: get down onto the belly first, and back up the same way
@@ -243,6 +288,66 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 			_slip_cool = 6.0
 	_dizzy(delta, speed, stance)
 	advance(delta, speed)
+
+
+## cave moves (Traverse): climbs, jumps and drops play their move scrubbed by how far through they are; ladders and
+## ropes cycle with the height climbed; a squeeze shuffles sideways. Returns false to let the normal walk run.
+## Moves not rendered yet fall back to the nearest one there is (jump for hops and drops, kneel-in for climbs).
+func _drive_cave(delta: float, speed: float, stance: int) -> bool:
+	var kv := cave_move.split(":")
+	var kind := kv[1] if kv.size() > 1 else ""
+	var mv := ""
+	var scrub := -1.0
+	if kv[0] == "act":
+		var mvk := kv[2] if kv.size() > 2 else ""
+		if mvk != "" and _sheet.has(mvk.trim_suffix("<")):
+			# captain thread cave moves (hop_down, ledge_down, ladder_on, ladder_top), "<" = played backwards
+			mv = mvk.trim_suffix("<")
+			scrub = 1.0 - clampf(cave_t, 0.0, 1.0) if mvk.ends_with("<") else clampf(cave_t, 0.0, 1.0)
+		elif kind in ["jump", "hop", "drop"]:
+			mv = "jump"
+			scrub = cave_t if kind == "jump" else 0.35 + 0.65 * cave_t
+		elif kind in ["climb", "haul"]:
+			mv = ("haul" if kind == "haul" and _sheet.has("haul") else "climb") if _sheet.has("climb") else "kneelin"
+			scrub = cave_t
+		elif kind in ["rig", "unrig"]:
+			# kneel at the bolt, tie off, throw the coil; taking the rope back plays it backwards
+			mv = "rig" if _sheet.has("rig") else "kneel"
+			scrub = clampf(cave_t, 0.0, 1.0) if kind == "rig" else 1.0 - clampf(cave_t, 0.0, 1.0)
+		else:
+			return false
+	elif kv[0] == "ladder":
+		mv = ("ladder_rope" if kind == "ladder" else "rope")       # cave ladders are hand-made rope ladders (14:13Z 12-14)
+		if not _sheet.has(mv):
+			mv = "ladder" if _sheet.has("ladder") else "idle"     # MoveBook fallback: ladder_rope -> ladder
+		if _sheet.has(mv) and mv != "idle":
+			var n := float(_sheet[mv]["n"])
+			scrub = fposmod(cave_t * cave_h / 0.6, 1.0)
+	elif kind == "squeeze" and _sheet.has("squeeze"):
+		_once = ""
+		_stance = 1
+		play("squeeze")
+		if speed > 0.05:
+			advance(delta, speed)                      # one shuffle per 0.5 m (STRIDE), prints at each foot set down
+		else:
+			show_frame()
+		return true
+	else:
+		return false
+	_once = ""
+	_rev = false
+	if not _sheet.has(mv):
+		mv = "idle"
+	move = mv
+	_stance = 0 if kv[0] != "act" else _stance
+	if scrub >= 0.0:
+		var n2 := float(_sheet[_name_of(mv)]["n"])
+		_t = clampf(scrub, 0.0, 0.999) * n2
+		foot_side = 0
+		show_frame()
+	else:
+		advance(delta, 0.0)
+	return true
 
 
 ## dizzy: now and then a lurch and catch step while walking, or a hand to the forehead while standing (not every loop)
@@ -378,9 +483,10 @@ func show_frame() -> void:
 	_umat.set_shader_parameter("frame", fr)
 	_umat.set_shader_parameter("foot", foot)
 	_umat.set_shader_parameter("sink", sink)
-	_umat.set_shader_parameter("under", minf(water_sink, sink) if not indoor else 0.0)
+	_umat.set_shader_parameter("under", minf(water_sink, sink) if (not indoor or cave_move == "" and water_sink > 0.0) else 0.0)   # (cave pools too)
 	_umat.set_shader_parameter("push", push)
 	_gmat.set_shader_parameter("col", tex[0])
 	_gmat.set_shader_parameter("nrm", tex[1])
 	_gmat.set_shader_parameter("sink", sink)
 	_gmat.set_shader_parameter("frame", fr)
+	_gmat.set_shader_parameter("push", push)   # same as the sprite, or in deep snow (push up to 2+ m) his own body reads as "in front"

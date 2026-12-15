@@ -46,8 +46,8 @@ float ground_sun(vec3 p) {
 	}
 	vec3 g = vec3(p.x, ground_h, p.z);
 	float occ = 0.0;
-	for (int i = 0; i < 8; i++) {
-		float y = 1.2 + float(i) * (1.6 + float(i) * 0.35);
+	for (int i = 0; i < 5; i++) {
+		float y = 1.2 + float(i) * (2.4 + float(i) * 0.7);      // 1.2 .. 22 m up the sun line, as the old 8 taps
 		vec3 q = g + sun_dir * (y / max(sun_dir.y, 0.26));
 		vec2 uv = (q.xz - hf_rect.xy) / hf_rect.z;
 		if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
@@ -69,7 +69,8 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	rp = (rest_from_world * vec4(wp, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	gsun = art > 0.5 ? ground_sun(wp) : 1.0;
+	// only faces that look down get bounce from the ground (paint_light mixes it out above n.y 0.84)
+	gsun = (art > 0.5 && wn.y < 0.75) ? ground_sun(wp) : 1.0;
 }
 
 float n3(vec3 p) {
@@ -230,7 +231,10 @@ void fragment() {
 		vec3 rn = normalize(mat3(rest_from_world) * n);
 		vec3 qn = vec3(rn.x, -rn.z, rn.y);
 		vec3 fq = fwidth(q);
-		float chipn = fbm3(q * 4.6);
+		// pixel rule: noise finer than a pixel is drawn as its average (same look from afar, much cheaper)
+		float mpp = max(fq.x, max(fq.y, fq.z));         // metres per pixel here
+		float lod_chip = smoothstep(0.12, 0.2, mpp);     // chips (4.6 / m) melt once a pixel is ~0.2 m
+		float chipn = lod_chip > 0.99 ? 0.5 : mix(fbm3(q * 4.6), 0.5, lod_chip);
 		float crease = 1.0 - smoothstep(0.35, 1.0, bk.g);
 		if (paint_zone > 0.5) {
 			// panels: 2.9 x 1.45 m on the sides, 2.9 x 1.9 m on top, 1.9 x 1.45 m on the ends
@@ -266,7 +270,9 @@ void fragment() {
 			col *= mix(vec3(1.0), vec3(0.86, 0.86, 0.85), tint);
 			col *= mix(vec3(1.0), vec3(0.30, 0.27, 0.25), seam * 0.9);
 			// grime streaks running down
-			float gs = smoothstep(0.56, 0.8, fbm3(q * vec3(3.5, 3.5, 0.26))) * (0.12 + 0.3 * grime) * (1.0 - 0.7 * abs(qn.z));
+			float lod_gr = smoothstep(0.16, 0.26, mpp);
+			float gn = lod_gr > 0.99 ? 0.0 : smoothstep(0.56, 0.8, fbm3(q * vec3(3.5, 3.5, 0.26)));
+			float gs = mix(gn, 0.1, lod_gr) * (0.12 + 0.3 * grime) * (1.0 - 0.7 * abs(qn.z));
 			col = mix(col, col * vec3(0.55, 0.47, 0.38), gs);
 			// road dust under the belly
 			col = mix(col, vec3(0.55, 0.45, 0.35), smoothstep(-0.2, -0.9, qn.z) * (0.1 + 0.25 * grime));
@@ -275,7 +281,9 @@ void fragment() {
 			float bare = smoothstep(0.16 - 0.07 * wear, 0.3 - 0.07 * wear, a_bake.z * (0.4 + chipn)) * (0.3 + 0.7 * wear);
 			// rust runs
 			if (rust > 0.0) {
-				col = mix(col, vec3(0.50, 0.28, 0.14), smoothstep(0.7, 0.84, fbm2(q * vec3(7.0, 7.0, 0.35) + vec3(3.1, 7.7, 1.3))) * 0.55 * rust * (1.0 - 0.85 * smoothstep(0.3, 0.8, abs(qn.z))));
+				float lod_ru = smoothstep(0.08, 0.14, mpp);
+				float rn_ = lod_ru > 0.99 ? 0.06 : mix(smoothstep(0.7, 0.84, fbm2(q * vec3(7.0, 7.0, 0.35) + vec3(3.1, 7.7, 1.3))), 0.06, lod_ru);
+				col = mix(col, vec3(0.50, 0.28, 0.14), rn_ * 0.55 * rust * (1.0 - 0.85 * smoothstep(0.3, 0.8, abs(qn.z))));
 			}
 			col = mix(col, vec3(0.52, 0.52, 0.54), bare);
 			met = max(met, bare * 0.7);
@@ -334,7 +342,7 @@ void fragment() {
 	// bare metal: a bit cooler and with a soft sky sheen on the up faces
 	col = mix(col, col * vec3(0.96, 0.98, 1.03), met);
 	float vis = sun_visibility(wp, n, FRAGCOORD.xy);
-	vec3 lit = paint_light(col, n, vis);
+	vec3 lit = paint_light(col, n, vis) + col * lamp_light(wp, n);
 	if (indoor_min.w > 0.5 && all(greaterThan(wp, indoor_min.xyz)) && all(lessThan(wp, indoor_max.xyz))) {
 		// inside the cutaway: the picture's own lamp light, not the sun
 		float k = 0.66 + 0.26 * (n.y * 0.5 + 0.5) + 0.16 * max(dot(n, normalize(vec3(-0.5, 0.3, 0.8))), 0.0);

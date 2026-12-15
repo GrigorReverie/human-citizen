@@ -712,8 +712,103 @@ def build_galley():
     kit_place(mess_table, -7.0, 1.7)
     return ((RX0 + RX1) / 2 + 0.2, 2.1, F2 + 0.7), 14.2
 
+# ================================================================== MED BAY (upper deck, x 0.8 .. 4.0; blueprint v2 'med')
+# Same ship as the galley: far-wall lining with hull frames, lined bulkheads, pressure hatch, porthole, hidden lights,
+# nothing on the floor. Treatment bed on the far wall under a porthole, medical stores + sink on the forward bulkhead.
+def med_sink(m):
+    """wall sink: rounded steel basin in a white shroud, sensor tap, splash panel, towel clip (0 g: water by suction)."""
+    z = .9
+    P3.poly_prism(P3.rr(.62, .5, .08), .3, m['white'], (0, -.03, z - .1), bevel=.012)            # shroud
+    P3.box(.5, .26, .04, (0, -.12, z + .13), m['steel'], bevel=.01)
+    P3.cyl(.16, .06, (0, -.14, z + .13), m['frame_dk'], None, 24, .004)                           # basin
+    P3.box(.06, .06, .14, (0, .04, z + .25), m['steel'], bevel=.01); P3.box(.05, .1, .03, (0, -.02, z + .32), m['steel'], bevel=.008)
+    P3.box(.6, .02, .5, (0, .11, z + .48), m['white'], bevel=.006)                                 # splash panel
+    P3.box(.16, .04, .22, (.2, .08, z + .55), m['frame_dk'], bevel=.01); P3.box(.1, .01, .05, (.2, .055, z + .6), m['scr_g'], bevel=0)
+    P3.box(.22, .03, .3, (-.4, .09, z + .18), m['canvas'], bevel=.01)                              # towel under a clip
+    P3.box(.24, .02, .03, (-.4, .07, z + .34), m['steel'], bevel=.004)
+    return {}
+
+def stretcher(m):
+    """folded rescue stretcher strapped flat to the wall, for 0 g casualty moves (survival: carry / drag / stretcher)."""
+    P3.box(.5, .08, 1.0, (0, .1, .65), m['ochre'], bevel=.02)
+    for z in (.3, 1.0): P3.box(.56, .1, .05, (0, .09, z), m['canvas'], bevel=.006)
+    P3.box(.04, .1, 1.05, (-.22, .08, .65), m['frame_dk'], bevel=.006); P3.box(.04, .1, 1.05, (.22, .08, .65), m['frame_dk'], bevel=.006)
+    return {}
+
+def build_medbay():
+    global RX0, RX1, RIBS, BAYS, ROOMLIGHT, PEOPLE_D, PEOPLE_N
+    RX0, RX1 = 0.8, 4.0
+    RIBS = [1.3, 3.5]; BAYS = [2.4]
+    x0, x1, lin = RX0 - 0.3, RX1 + 0.3, 0.32
+    xs = sorted(set([x0, x1] + [x for x, _ in a2.ALL_SECS if x0 < x < x1]))
+    bm = bmesh.new(); annulus(bm, xs, lambda x: offset_ring(ring_at(x), lin), ring_at)
+    sk = _obj("skin", bm, M['skin']); skin_mats(sk, lin); dollhouse(sk, x0, x1, F2, F2 + CEIL + 0.1, below=F2 - 0.6)
+    bm = bmesh.new()
+    for x in [x0 + 0.15] + RIBS + [x1 - 0.15]:
+        r0 = offset_ring(ring_at(x), lin - 0.02); r1 = offset_ring(ring_at(x), lin + 0.24)
+        annulus(bm, [x - 0.12, x + 0.12], lambda _x, r=r1: r, lambda _x, r=r0: r)
+    rb = _obj("ribs", bm, M['rib']); dollhouse(rb, x0, x1, F2, F2 + CEIL + 0.1, below=F2 + 0.01)
+    for nm in ("skin", "ribs"):
+        g = GHOSTS.pop(nm); bpy.data.objects.remove(g, do_unlink=True)
+    hw = max(abs(p[0]) for p in ring_at(2.4)) + 0.2
+    ghost_box("top_ghost", ((x0 + x1) / 2, 0, F2 + CEIL + 0.05), (x1 - x0 + 0.4, 2 * hw, 0.1))
+    ghost_box("side_ghost-1", ((x0 + x1) / 2, -hw, F2 + (1.2 + CEIL) / 2 + 0.01), (x1 - x0 + 0.4, 0.1, CEIL - 1.2))
+    for xx in (x0 - 0.1, x1 + 0.1): ghost_box(f"end_ghost{xx}", (xx, 0, F2 + (1.2 + CEIL) / 2 + 0.01), (0.1, 2 * hw, CEIL - 1.2))
+    dk, w = deck("deck", x0, x1, F2, lin, hole=(RX0, RX1, YN, -0.8)); keep(dk)
+    keep(box("deck_under", ((x0 + x1) / 2, 0, F2 - 0.45), (x1 - x0, 2 * w, 0.3), M['sect'], 0.0))
+    keep(box("void", ((RX0 + RX1) / 2, (YN - 0.8) / 2, F2 - 0.34), (RX1 - RX0, -0.8 - YN, 0.04), M['dark'], 0.0))
+    for x in (1.55, 3.05): kit_place(P1m.p_grating, x, -1.55, 0, F2 - 0.32)
+    # walls: same lining everywhere
+    far_wall()
+    fwd_bulkhead(RX1, 0.95)
+    low_wall("aftw", RX0 - 0.15, RX0 + 0.15, YN, YF - 0.05)
+    low_wall("corrw", RX0, RX1, YN - 0.15, YN, gaps=((1.6, 1.0),))
+    keep(box("corr_sill", (1.6, YN - 0.07, F2 + 0.1), (1.0, 0.3, 0.2), M['rib'], 0.01))
+    low_wall("corrw2", RX0 - 0.3, RX1 + 0.3, -3.55, -3.4, h=1.2)
+    grab_rail("corrgrab", (2.4, -3.38, F2 + 1.0), (4.1, -3.38, F2 + 1.0), 'y', -0.07)
+    # treatment bed on the far wall (kit med bed without its flat wall slab), porthole over the bed, light on the patient
+    new = kit_place(P2m.p_medbed, 2.4, YF - 0.27)
+    for o in [o for o in new if o.type == 'MESH' and (o.active_material in (KM['panel'], KM['olive'])
+              or (o.active_material == KM['frame'] and o.dimensions.z > 2.2))]:
+        PROPS.remove(o) if o in PROPS else None; bpy.data.objects.remove(o, do_unlink=True)
+    porthole("phM", 2.4, F2 + 1.25, r=0.24)
+    # forward bulkhead: hatch to crew quarters, room panel, fire station, medical stores (glass-front), wall sink
+    kit_place(ship_hatch, RX1, 0.95, -90)
+    for fn, yy in ((P1m.p_roompanel, -1.45), (P1m.p_fire, 2.6), (P2m.p_medlocker, 4.0)):
+        new = kit_place(fn, RX1 - 0.38 if fn is not P2m.p_medlocker else RX1 - 0.36, yy, -90)
+        for o in [o for o in new if o.type == 'MESH' and (o.active_material in (KM['panel'], KM['olive'])
+                  or (o.active_material == KM['frame'] and o.dimensions.z > 2.2))]:
+            PROPS.remove(o) if o in PROPS else None; bpy.data.objects.remove(o, do_unlink=True)
+    kit_place(med_sink, RX1 - 0.3, 5.25, -90)
+    lining("fwdL", 'x', RX1 - 0.15, -1, YN + 0.15, YF - 0.05, CEIL, frames=(-0.62, 2.0, 3.3, 4.7),
+           gaps=((-0.05, 1.95),), trims=((0.9, None), (2.02, YF - 0.25)))
+    lining("aftL", 'x', RX0 - 0.15, -1, YN, YF - 0.05, 1.2, frames=(-0.75, 0.75, 2.25, 3.75, 5.25))
+    lining("corrL", 'y', YN - 0.15, -1, RX0, RX1, 1.2, frames=RIBS, gaps=((1.1, 2.1),))
+    lining("corr2L", 'y', -3.55, -1, RX0 - 0.3, RX1 + 0.3, 1.2, frames=RIBS)
+    end_section("aftEnd", RX0 + 0.13, 1.2)
+    corner_chamfer("cornerF", RX1 - 0.15, -1); corner_chamfer("cornerA", RX0 + 0.15, 1)
+    corner_post("postFN", RX1 - 0.3, YN, CEIL); corner_post("postAN", RX0, YN - 0.07, 1.2, 0.4)
+    keep(box("crowncut", ((RX0 + RX1) / 2, (YF - 1.0 + 6.95) / 2, F2 + CEIL - 0.05), (RX1 - RX0 + 0.3, 6.95 - YF + 1.0, 0.1), M['sect'], 0.0))
+    # stretcher strapped to the aft wall (inside face), by the door
+    kit_place(stretcher, RX0 + 0.22, 0.4, 90)
+    ROOMLIGHT = dict(hid=(1.7, 3.1), nb=(1.0, 3.6),
+                     keys=(("key", (RX0 + 0.4, -1.6), (2.8, 3.6), 520), ("key2", (RX1 - 0.4, -1.8), (3.6, 4.2), 260)),
+                     pools=(("bedpool", (2.4, 5.3, F2 + CEIL - 0.1), 45, (1.0, 0.8, 0.6)),
+                            ("lockerglow", (3.4, 4.0, F2 + 1.3), 12, (0.8, 0.9, 1.0))))
+    PEOPLE_D = (("woman", 2.8, 4.6, -150), ("man", 1.45, 3.6, 160))      # medic at the bed, captain waiting
+    PEOPLE_N = (("woman", 2.05, 4.9, 180),)                               # night: medic checking the bed
+    return ((RX0 + RX1) / 2 + 0.3, 2.0, F2 + 0.7), 10.5
+
 # ================================================================== build, light, shoot
-tgt, osz = build_galley()
+RL = dict(hid=(-10.0, -7.0, -4.0), nb=(-10.5, -7.0, -3.5),
+          keys=(("key", (-11.2, -1.6), (-6.5, 2.6), 900), ("key2", (-4.8, -1.8), (-3.0, 3.5), 450)),
+          pools=(("tablepool", (-7.0, 1.25, F2 + CEIL - 0.1), 60, (1.0, 0.72, 0.45)), ("galleyglow", (-9.75, 3.7, F2 + 1.0), 25, (1.0, 0.75, 0.5))))
+if ROOM == "medbay":
+    tgt, osz = build_medbay(); RL.update(ROOMLIGHT)
+else:
+    tgt, osz = build_galley()
+if ROOM == "medbay":
+    for args in (PEOPLE_N if NIGHT else PEOPLE_D): load_person(*args)
 if ROOM == "galley":
     # people for scale: day = captain at the galley + crew at the table; night = one crew on night watch with a mug
     if not NIGHT:
@@ -731,9 +826,9 @@ bg = world.node_tree.nodes["Background"]
 # closed room: the uncut ghosts (hull, ceiling, near walls) keep the sun out. Only the ship's own lamps light it:
 # panels in the cut-away ceiling + near wall (not drawn, still lighting), the far-wall light bars and the galley strips.
 hid = []
-for i, x in enumerate((-10.0, -7.0, -4.0)):                       # cut-away ceiling panels: small, so shadows stay firm
+for i, x in enumerate(RL['hid']):                       # cut-away ceiling panels: small, so shadows stay firm
     hid.append(((x, 1.6, F2 + CEIL - 0.05), (0.5, 0.2), 0))
-nb = [((x, y, F2 + CEIL - 0.1), (1.2, 0.3), 2) for x in (-10.5, -7.0, -3.5) for y in (-2.9, -5.3)]   # corridor + near side bay
+nb = [((x, y, F2 + CEIL - 0.1), (1.2, 0.3), 2) for x in RL['nb'] for y in (-2.9, -5.3)]   # corridor + near side bay
 if NIGHT:
     col, e_ceil = (1.0, 0.66, 0.38), 45                        # ship night: dim amber
     bg.inputs[0].default_value = (0.05, 0.07, 0.14, 1); bg.inputs[1].default_value = 0.35
@@ -759,18 +854,17 @@ for i, pc in enumerate(PORTS):
     fo.location = pc + Vector((0, -0.12, DZ)); fo.rotation_euler = (math.radians(-90), 0, 0)
 # key light: one cut-away ceiling spot over the near-aft corner, small, so people, chairs and props throw readable
 # shadows across the floor toward the far walls (the same side the camera sees)
-for nm, p, aim, e in (("key", (-11.2, -1.6, F2 + CEIL - 0.05), (-6.5, 2.6, F2), 900), ("key2", (-4.8, -1.8, F2 + CEIL - 0.05), (-3.0, 3.5, F2), 450)):
+for nm, p, aim, e in [(n_, (p_[0], p_[1], F2 + CEIL - 0.05), (a_[0], a_[1], F2), e_) for n_, p_, a_, e_ in RL['keys']]:
     l = bpy.data.lights.new(nm, 'SPOT'); l.energy = e * (0.35 if NIGHT else 1.0); l.color = col; l.spot_size = math.radians(110)
     l.spot_blend = 0.6; l.shadow_soft_size = 0.06
     o = bpy.data.objects.new(nm, l); sc.collection.objects.link(o); o.location = (p[0], p[1], p[2] + DZ)
     o.rotation_euler = (Vector(aim) - Vector(p)).to_track_quat('-Z', 'Y').to_euler()
 if NIGHT:
     # warm pool over the table (cut-away pendant) + the galley under-glow
-    for nm, p, e, c in (("tablepool", (-7.0, 1.25, F2 + CEIL - 0.1), 60, (1.0, 0.72, 0.45)),
-                        ("galleyglow", (-9.75, 3.7, F2 + 1.0), 25, (1.0, 0.75, 0.5))):
-        l = bpy.data.lights.new(nm, 'AREA'); l.shape = 'DISK'; l.size = 1.2 if nm == "tablepool" else 0.8; l.energy = e; l.color = c
+    for nm, p, e, c in RL['pools']:
+        l = bpy.data.lights.new(nm, 'AREA'); l.shape = 'DISK'; l.size = 0.8 if nm.endswith("glow") else 1.2; l.energy = e; l.color = c
         o = bpy.data.objects.new(nm, l); sc.collection.objects.link(o); o.location = (p[0], p[1], p[2] + DZ)
-        if nm == "galleyglow": o.rotation_euler = (math.radians(-80), 0, 0)
+        if nm.endswith("glow"): o.rotation_euler = (math.radians(-80), 0, 0)
 for m in bpy.data.materials:            # kit lamp lenses: a touch dimmer by day, brighter by night
     if m.name.startswith("lamp") and m.node_tree and "BSDF" in m.node_tree.nodes:
         m.node_tree.nodes["BSDF"].inputs["Emission Strength"].default_value = 14 if NIGHT else 6
@@ -813,7 +907,7 @@ try: st.media_type = 'IMAGE'
 except Exception: pass
 st.file_format = 'OPEN_EXR'; st.color_mode = 'RGBA'; st.color_depth = '16'
 if "blend" in ARGS:
-    bpy.ops.wm.save_as_mainfile(filepath=f"{OUT}/galley_{LIGHT}.blend"); print("saved blend")
+    bpy.ops.wm.save_as_mainfile(filepath=f"{OUT}/{ROOM}_{LIGHT}.blend"); print("saved blend")
     if "checkonly" in ARGS: sys.exit(0)
 path = f"{OUT}/interior_{ROOM}_{LIGHT}.png"; exr = path[:-4] + ".exr"; lexr = path[:-4] + "_ln.exr"
 sc.render.use_freestyle = False; sc.render.filepath = exr; bpy.ops.render.render(write_still=True)

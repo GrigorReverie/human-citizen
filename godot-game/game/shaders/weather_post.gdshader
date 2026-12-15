@@ -174,6 +174,25 @@ void fragment() {
 		over(c, a, vec3(0.80, 0.85, 0.94), ra * 0.36);
 		over(c, a, vec3(0.55, 0.60, 0.70), rain * 0.04 * (0.4 + 0.6 * smoothstep(8.0, 70.0, dist)));
 	}
+	float snowfall = wx_b.w;
+	if (snowfall > 0.01) {
+		// falling snow: flat painted flakes drifting down and sideways with the wind, three depths
+		vec2 uv = SCREEN_UV * VIEWPORT_SIZE / VIEWPORT_SIZE.y;
+		float fa = 0.0;
+		for (int i = 0; i < 3; i++) {
+			float sc = 14.0 + float(i) * 9.0;
+			float sp = 0.22 - float(i) * 0.04;
+			vec2 g = uv * sc + vec2(-wind_screen.x * wind_vec.z * 0.08 * TIME * sc * sp, -TIME * sc * sp);
+			vec2 ci = floor(g);
+			float h = wx_hash(ci + float(i) * 13.0);
+			vec2 f = fract(g) - 0.5 + (vec2(wx_hash(ci + 3.1), wx_hash(ci + 7.7)) - 0.5) * 0.6;
+			f.x += sin(TIME * (1.3 + h) + h * 20.0) * 0.12;
+			float r = 0.07 - float(i) * 0.015;
+			fa = max(fa, (1.0 - smoothstep(r * 0.6, r, length(f))) * step(1.0 - snowfall * 0.7, h) * (1.0 - float(i) * 0.2));
+		}
+		over(c, a, vec3(0.97, 0.98, 1.0), fa * 0.85);
+		over(c, a, vec3(0.86, 0.89, 0.95), snowfall * 0.06 * (0.4 + 0.6 * smoothstep(8.0, 70.0, dist)));
+	}
 	over(c, a, vec3(1.0, 0.98, 0.94), wx_b.y * 0.34);
 	ALBEDO = c / max(a, 1e-4);
 	ALPHA = a;

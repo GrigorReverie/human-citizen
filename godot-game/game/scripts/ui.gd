@@ -19,6 +19,7 @@ var ship: Brask
 var tab := "DAMAGE"
 var hit_mode := false
 var open := false
+var closed_frame := -9          # the frame the menu card last closed (the closing tap must not also walk)
 var _test_btn: Button
 var _veil: Control
 var _panel: PanelContainer
@@ -115,11 +116,17 @@ func blocks_walk() -> bool:
 
 func _layout() -> void:
 	var vs := get_viewport().get_visible_rect().size
-	var w := minf(clampf(vs.x * 0.46, 300.0, 440.0), vs.x - 16)
-	_panel.offset_left = -w - 8
-	_panel.offset_right = -8
-	_panel.offset_top = 52
-	_panel.offset_bottom = -8
+	# the menu card: right half sideways, full width upright; clear of the phone's own edges (safe areas)
+	var sa: Vector4 = main.safe if main and main.get("safe") != null else Vector4.ZERO
+	var mr := 8.0 + sa.y
+	var ml := 8.0 + sa.w
+	var w := minf(clampf(vs.x * 0.46, 300.0, 440.0), vs.x - ml - mr)
+	if vs.y > vs.x:
+		w = vs.x - ml - mr
+	_panel.offset_left = -w - mr
+	_panel.offset_right = -mr
+	_panel.offset_top = 12.0 + sa.x + 44.0 + 8.0
+	_panel.offset_bottom = -maxf(8.0, sa.z)
 	_hit_chip.reset_size()
 	_hit_chip.position = Vector2((vs.x - _hit_chip.get_combined_minimum_size().x) * 0.5, 10)
 	_toast.position = Vector2(vs.x * 0.5 - 300, vs.y - 64)
@@ -127,6 +134,8 @@ func _layout() -> void:
 
 
 func show_panel(on: bool) -> void:
+	if open and not on:
+		closed_frame = Engine.get_process_frames()
 	open = on
 	_panel.visible = on
 	_veil.visible = on
@@ -152,6 +161,8 @@ func toast(text: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	if Engine.get_process_frames() % 30 == 0:
+		_layout()
 	if _refresh_soon and open:
 		_refresh_soon = false
 		_rebuild()

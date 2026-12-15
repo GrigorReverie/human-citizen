@@ -10,28 +10,40 @@ extends RefCounted
 ##   MoveBook.top_speed(mv, normal)             # the pace each move is made for
 ##   MoveBook.STRIDE / STRIKES / FOOT_AT        # loop lengths and heel strikes (footprints land under the heel)
 ##
-## Picking order (captain round 8): down > crawl > swim > snow / mud / wade > ice > health walk > run >
+## Picking order (captain round 8): down > crawl > swim > steep slope > snow / mud / wade > ice > health walk > run >
 ## weather walk > sand > walk.
+## Steep ground (round 9, SlopeGrip): slope_up / slope_down walks; slope_slip (catches himself on a knee and both
+## hands going up; going down the ice slip is used), fall_fwd > slide_fwd > getup_fwd (belly, facing up the slope),
+## fall_back > slide_back > getup_back (on his back, facing down). Drawn on a 30 degree slope.
 
 ## moves that play once and hand back
-const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint", "getup", "dizzy_touch", "dizzy_stumble", "wave", "point"]
+const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint", "getup", "dizzy_touch", "dizzy_stumble", "wave", "point",
+		"slope_slip", "fall_fwd", "fall_back", "getup_fwd", "getup_back",
+		"hop_down", "ledge_down", "ladder_on", "ladder_top"]
+## moves a body lies in while it slides down a slope (held until the slide stops, like "down")
+const SLIDES := {&"fwd": ["fall_fwd", "slide_fwd", "getup_fwd"], &"back": ["fall_back", "slide_back", "getup_back"]}
 ## metres covered by one loop of each moving move
-const STRIDE := {"walk": 1.552, "run": 2.364, "crouch": 0.90, "snow": 1.10, "mud": 1.00, "ice": 0.80, "sand": 1.28,
+const STRIDE := {"ladder_rope": 0.6, "walk": 1.552, "run": 2.364, "crouch": 0.90, "snow": 1.10, "mud": 1.00, "ice": 0.80, "sand": 1.28,
 		"wade": 1.02, "crawl": 0.30, "cold_walk": 1.25, "wind_walk": 1.28, "rain_walk": 1.55, "dust_walk": 1.30,
-		"hail_walk": 1.45, "tired_walk": 1.12, "limp": 1.00, "arm_walk": 1.35, "dizzy_walk": 2.10, "bleed_walk": 1.12, "swim": 0.9}
+		"hail_walk": 1.45, "tired_walk": 1.12, "limp": 1.00, "arm_walk": 1.35, "dizzy_walk": 2.10, "bleed_walk": 1.12, "swim": 0.9,
+		"slope_up": 0.92, "slope_down": 0.80, "squeeze": 0.5}
+## cave moves: the body travels along a curve while the move plays (CaveMove in mechanics/cave_moves.gd)
 ## heel strikes in each loop: [phase, foot] (+1 left, -1 right); crawl drags, no prints
-const STRIKES := {"limp": [[0.0, 1], [0.60, -1]], "dizzy_walk": [[0.0, 1], [0.25, -1], [0.5, 1], [0.75, -1]], "crawl": [], "swim": []}
+const STRIKES := {"limp": [[0.0, 1], [0.60, -1]], "dizzy_walk": [[0.0, 1], [0.25, -1], [0.5, 1], [0.75, -1]], "crawl": [], "swim": [], "squeeze": [[0.42, 1], [0.92, -1]]}
 ## where the ankle lands at a heel strike: metres ahead of the body, metres to the side (for footprints)
 const FOOT_AT := {"walk": Vector2(0.42, 0.085), "run": Vector2(0.27, 0.06), "crouch": Vector2(0.26, 0.10),
 		"snow": Vector2(0.32, 0.105), "mud": Vector2(0.32, 0.10), "ice": Vector2(0.24, 0.12), "sand": Vector2(0.38, 0.09),
 		"wade": Vector2(0.32, 0.10), "cold_walk": Vector2(0.36, 0.075), "wind_walk": Vector2(0.38, 0.085),
 		"rain_walk": Vector2(0.42, 0.085), "dust_walk": Vector2(0.37, 0.085), "hail_walk": Vector2(0.38, 0.085),
 		"tired_walk": Vector2(0.35, 0.085), "limp": Vector2(0.32, 0.09), "arm_walk": Vector2(0.38, 0.085),
-		"dizzy_walk": Vector2(0.34, 0.11), "bleed_walk": Vector2(0.34, 0.085)}
+		"dizzy_walk": Vector2(0.34, 0.11), "bleed_walk": Vector2(0.34, 0.085),
+		"slope_up": Vector2(0.27, 0.10), "slope_down": Vector2(0.26, 0.115),
+		"squeeze": Vector2(0.14, 0.02)}
 ## top walking speed (m/s) each move is made for; the game slows the body to this
 const TOP := {"snow": 0.72, "mud": 0.80, "ice": 1.05, "sand": 1.25, "wade": 0.85, "swim": 0.6, "crawl": 0.32, "crouch": 1.3,
 		"limp": 0.95, "bleed_walk": 1.05, "dizzy_walk": 0.85, "tired_walk": 1.0, "arm_walk": 1.45, "cold_walk": 1.3,
-		"wind_walk": 1.15, "hail_walk": 1.5, "dust_walk": 1.2}
+		"wind_walk": 1.15, "hail_walk": 1.5, "dust_walk": 1.2,
+		"slope_up": 0.85, "slope_down": 1.0}
 ## health states that stop running
 const NO_RUN := [&"leg", &"bleed", &"dizzy", &"tired", &"faint"]
 const WALK_OF := {&"leg": "limp", &"arm": "arm_walk", &"bleed": "bleed_walk", &"dizzy": "dizzy_walk",
@@ -47,7 +59,10 @@ const FALLBACK := {"swim": "wade", "tread": "idle", "wade": "walk", "snow": "wal
 		"cold_idle": "idle", "wind_idle": "idle", "heat_idle": "idle", "limp": "walk", "arm_walk": "walk",
 		"bleed_walk": "limp", "dizzy_walk": "walk", "tired_walk": "walk", "arm_idle": "idle", "bleed_idle": "idle",
 		"dizzy_idle": "idle", "headache_idle": "idle", "pant_idle": "idle", "nausea_idle": "idle",
-		"flinch": "idle", "slip": "idle", "wave": "idle", "point": "idle", "look_around": "idle", "sit": "idle"}
+		"flinch": "idle", "slip": "idle",
+		"slope_up": "snow", "slope_down": "ice", "slope_slip": "slip", "fall_fwd": "slip", "fall_back": "faint",
+		"slide_fwd": "prone", "slide_back": "down", "getup_fwd": "getup", "getup_back": "getup",
+		"hop_down": "jump", "ledge_down": "jump", "ladder_on": "ladder", "ladder_top": "ladder", "ladder_rope": "ladder", "ladder": "idle", "wave": "idle", "point": "idle", "look_around": "idle", "sit": "idle"}
 ## which moves each rig has art for today (both ways: a move in one list is wanted in the others)
 const RIGS := {
 	"captain": "people/captain/sprites.json (all moves above except wave, point, look_around, sit)",
@@ -69,6 +84,10 @@ static func walk_move(state: Dictionary, has := Callable()) -> String:
 		mv = "crouch"
 	elif ground == &"swim":
 		mv = "swim"
+	elif state.get("slope", &"") == &"up":
+		mv = "slope_up"
+	elif state.get("slope", &"") == &"down":
+		mv = "slope_down"
 	elif ground in [&"snow", &"mud", &"wade"]:
 		mv = String(ground)
 	elif ground == &"ice":
