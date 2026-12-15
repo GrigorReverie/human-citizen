@@ -22,6 +22,7 @@ const SPOTS := {
 	"boxes":  {"p": Vector2(-4.6, 0.9), "what": "Boxes", "acts": [["BOXES", "life_boxes", true], ["STRAPS", "life_straps", false]]},
 	"shelf":  {"p": Vector2(-4.25, 1.05), "what": "Parts shelf", "acts": [["SUPPLIES", "life_supplies", true]]},
 	"suits":  {"p": Vector2(-2.05, 0.7), "what": "Suit rack", "acts": [["SUIT", "life_suit", true]]},
+	"bay":    {"p": Vector2(-1.4, -0.8), "what": "Machinery bay", "acts": [["REPAIR", "life_repair", true], ["CLEAN", "life_clean", false]]},
 	"fire":   {"p": Vector2(-6.4, 0.7), "what": "Fire point", "acts": [["FIRE POINT", "life_fire", true]]},
 }
 const LAMPS := [Vector3(5.0, 3.1, 0.0), Vector3(1.8, 3.1, 0.0), Vector3(-1.5, 3.1, 0.0), Vector3(-4.5, 3.1, 0.0)]   # local x, y, z
@@ -143,7 +144,7 @@ func press(id: String) -> bool:
 		"life_lights":
 			said = toggle_lights()
 		"life_status":
-			said = "\n".join(state.status_lines(t20))
+			said = status_text()
 			store_open = ""
 		"life_boxes":
 			said = state.hold.line()
@@ -155,6 +156,10 @@ func press(id: String) -> bool:
 			store_open = "supplies"
 		"life_suit":
 			said = main.systems.toggle_suit()
+		"life_repair":
+			said = main.systems.wear.repair()
+		"life_clean":
+			said = main.systems.wear.clean()
 		"life_fire":
 			said = "Fire point: extinguisher charged. Nothing is burning."
 	last_said = said
@@ -269,4 +274,8 @@ func _process(delta: float) -> void:
 
 
 func status_text() -> String:
-	return "\n".join(state.status_lines(t20))
+	var lines: Array = state.status_lines(t20)
+	var w = main.systems.wear if main.get("systems") else null
+	if w:
+		lines.append_array(w.report())
+	return "\n".join(lines)

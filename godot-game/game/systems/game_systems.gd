@@ -14,6 +14,7 @@ var jobs: ToolJobs
 var marks: Marks
 var aimfire: AimFire
 var collar: DockingCollar
+var wear: ShipWear
 
 
 func setup(m: Node3D) -> void:
@@ -50,6 +51,11 @@ func setup(m: Node3D) -> void:
 		add_child(life)
 		life.setup(m, m.t20)
 	jobs = ToolJobs.new(pack, [life.state.supplies, life.state.locker, life.state.hold] if life else [])
+	if life:
+		wear = ShipWear.new()
+		wear.name = "ShipWear"
+		add_child(wear)
+		wear.setup(m, m.t20, life.state)
 
 
 ## context buttons from every system: [[label, id, main], ...]
@@ -57,12 +63,17 @@ func actions() -> Array:
 	var out := []
 	if life:
 		out.append_array(life.actions())
+	if wear and wear.near_shop():
+		out.append(["SUPPLIES", "shop_buy", false])
 	if aimfire and aimfire.fire_visible():
 		out.append(["FIRE", "aim_fire", true])
 	return out
 
 
 func press(id: String) -> bool:
+	if id == "shop_buy":
+		main.ui.toast(wear.buy(_next_buy()))
+		return true
 	if id == "aim_fire":
 		var said := aimfire.fire()
 		if said != "":
@@ -133,3 +144,20 @@ func _process(delta: float) -> void:
 		var cap = main.captain
 		var air_out: bool = not (main.env_key == "space" and cap.mode == "world")
 		gear.breathe(delta, air_out)
+
+
+var _buy_i := 0
+
+
+## the shop button buys the thing the ship is shortest of (meals, water, then spares for the worst part)
+func _next_buy() -> String:
+	var st: ShipState = life.state
+	if st.supplies.count("meal") < 6:
+		return "meal"
+	if st.supplies.count("water") < 4:
+		return "water"
+	var w := wear.worst()
+	if w != "" and st.parts[w] < 0.8:
+		return ShipWear.PARTS[w][1]
+	_buy_i += 1
+	return ["meal", "water", "ammo", "chalk"][_buy_i % 4]
