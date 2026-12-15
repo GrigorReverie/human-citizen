@@ -20,10 +20,20 @@ const KINDS := {
 	"sandstorm": {"label": "Sandstorm", "wind": 23.0, "rain": 0.0, "dust": 0.2, "fog": 0.0, "storm": 0.0, "cloud": 0.2, "devils": 0.0, "wall": 1.0},
 	"devils": {"label": "Dust devils", "wind": 4.0, "rain": 0.0, "dust": 0.0, "fog": 0.0, "storm": 0.0, "cloud": 0.05, "devils": 1.0, "wall": 0.0},
 	"fog": {"label": "Ground fog", "wind": 0.8, "rain": 0.0, "dust": 0.0, "fog": 1.0, "storm": 0.0, "cloud": 0.6, "devils": 0.0, "wall": 0.0},
+	# more ways to try (the old game's picker had snow, hot sun and cold too); a key left out means 0
+	"overcast": {"label": "Overcast", "wind": 3.0, "cloud": 1.0},
+	"drizzle": {"label": "Drizzle", "wind": 4.0, "rain": 0.22, "cloud": 0.8},
+	"downpour": {"label": "Downpour", "wind": 10.0, "rain": 1.0, "cloud": 1.0},
+	"mist": {"label": "Mist", "wind": 1.5, "fog": 0.4, "cloud": 0.4},
+	"dust": {"label": "Blowing dust", "wind": 14.0, "dust": 0.35, "cloud": 0.15},
+	"snow": {"label": "Snow", "wind": 5.0, "snow": 0.7, "cloud": 0.9, "tempd": -33.0},
+	"blizzard": {"label": "Blizzard", "wind": 22.0, "snow": 1.0, "cloud": 1.0, "tempd": -42.0},
+	"hot": {"label": "Hot sun", "wind": 2.0, "cloud": 0.0, "tempd": 13.0},
+	"cold": {"label": "Cold clear", "wind": 6.0, "cloud": 0.1, "tempd": -45.0},
 }
-const ORDER := ["clear", "breeze", "gale", "rain", "storm", "sandstorm", "devils", "fog"]
+const ORDER := ["clear", "breeze", "gale", "overcast", "drizzle", "rain", "downpour", "storm", "mist", "fog", "dust", "sandstorm", "devils", "snow", "blizzard", "hot", "cold"]
 ## how often each kind comes up when the weather runs by itself (Halden: dry desert, about 23 C)
-const LIVE_WEIGHT := {"clear": 5.0, "breeze": 4.0, "gale": 1.5, "rain": 0.8, "storm": 0.6, "sandstorm": 0.8, "devils": 1.5, "fog": 0.8}
+const LIVE_WEIGHT := {"clear": 5.0, "breeze": 4.0, "gale": 1.5, "rain": 0.8, "storm": 0.6, "sandstorm": 0.8, "devils": 1.5, "fog": 0.8, "overcast": 1.0, "drizzle": 0.6, "mist": 0.4, "dust": 0.8}
 
 var main: Node3D
 var foliage: Foliage
@@ -36,7 +46,7 @@ var height_at: Callable
 var kind := "clear"
 var live := false
 var rate := 0.5                  # share of the full range per second (menu picks); live weather uses 0.05
-var cur: Dictionary[String, float] = {"wind": 2.0, "rain": 0.0, "dust": 0.0, "fog": 0.0, "storm": 0.0, "cloud": 0.08, "devils": 0.0, "wall": 0.0}
+var cur: Dictionary[String, float] = {"wind": 2.0, "rain": 0.0, "dust": 0.0, "fog": 0.0, "storm": 0.0, "cloud": 0.08, "devils": 0.0, "wall": 0.0, "snow": 0.0, "tempd": 0.0}
 var wind_dir := Vector2(0.9, 0.44).normalized()     # blows towards (x, z)
 var wind_now := 2.0              # m/s with gusts
 var phase := 0.0
@@ -130,7 +140,7 @@ func set_live(on: bool) -> void:
 func snap(k: String) -> void:
 	set_kind(k)
 	for key in cur:
-		cur[key] = float(KINDS[k][key]) * (dust_k if key == "dust" else 1.0)
+		cur[key] = float(KINDS[k].get(key, 0.0)) * (dust_k if key == "dust" else 1.0)
 	wetness = clampf(cur["rain"] * 1.6, 0.0, 1.0)
 	if k == "sandstorm":
 		front = _focus2().dot(wind_dir) + 120.0
@@ -147,12 +157,12 @@ func wind01() -> float:
 
 ## how far you can see, as a share of clear weather
 func sight_factor(_pos := Vector3.ZERO) -> float:
-	return clampf((1.0 - 0.35 * cur["rain"]) * (1.0 - 0.7 * cur["fog"]) * (1.0 - 0.85 * dust_here) * (1.0 - 0.15 * cur["storm"]), 0.1, 1.0)
+	return clampf((1.0 - 0.35 * cur["rain"]) * (1.0 - 0.45 * cur["snow"]) * (1.0 - 0.7 * cur["fog"]) * (1.0 - 0.85 * dust_here) * (1.0 - 0.15 * cur["storm"]), 0.1, 1.0)
 
 
 ## how much of a sound gets through (1 = still air, low = drowned by wind and rain)
 func sound_mask() -> float:
-	return 1.0 - clampf(0.5 * cur["rain"] + 0.6 * wind01() + 0.25 * cur["storm"], 0.0, 0.85)
+	return 1.0 - clampf(0.5 * cur["rain"] + 0.25 * cur["snow"] + 0.6 * wind01() + 0.25 * cur["storm"], 0.0, 0.85)
 
 
 func label() -> String:
@@ -160,8 +170,8 @@ func label() -> String:
 
 
 func readout() -> String:
-	return "%s. Wind %d m/s. Rain %d%%, ground wet %d%%. Dust %d%%, fog %d%%. Sight %d%%, sound carries %d%%." % [
-		label(), roundi(wind_now), roundi(cur["rain"] * 100.0), roundi(wetness * 100.0), roundi(dust_here * 100.0),
+	return "%s. Wind %d m/s. Rain %d%%, snow %d%%, ground wet %d%%. Dust %d%%, fog %d%%. Sight %d%%, sound carries %d%%." % [
+		label(), roundi(wind_now), roundi(cur["rain"] * 100.0), roundi(cur["snow"] * 100.0), roundi(wetness * 100.0), roundi(dust_here * 100.0),
 		roundi(cur["fog"] * 100.0), roundi(sight_factor() * 100.0), roundi(sound_mask() * 100.0)]
 
 
@@ -181,14 +191,14 @@ func _process(delta: float) -> void:
 				total += live_weight[k]
 			var pick := _rng.randf() * total
 			for k in ORDER:
-				pick -= live_weight[k]
+				pick -= float(live_weight.get(k, 0.0))
 				if pick <= 0.0:
 					set_kind(k, false)
 					break
 	var tgt: Dictionary = KINDS[kind]
 	for key in cur:
-		var span := 25.0 if key == "wind" else 1.0
-		cur[key] = move_toward(cur[key], float(tgt[key]) * (dust_k if key == "dust" else 1.0), rate * span * delta)
+		var span := 25.0 if key == "wind" else (40.0 if key == "tempd" else 1.0)
+		cur[key] = move_toward(cur[key], float(tgt.get(key, 0.0)) * (dust_k if key == "dust" else 1.0), rate * span * delta)
 	# gusts: slow swell plus short bursts, harder in storms
 	var g: float = 0.82 + 0.26 * sin(_t * 0.37) + 0.14 * sin(_t * 1.13 + 1.7) + 0.1 * cur["storm"] * sin(_t * 2.9)
 	wind_now = cur["wind"] * g
@@ -212,7 +222,7 @@ func _process(delta: float) -> void:
 	_step_devils(delta, f2)
 	RenderingServer.global_shader_parameter_set("wind_vec", Vector4(wind_dir.x, wind_dir.y, s, phase))
 	RenderingServer.global_shader_parameter_set("wx_a", Vector4(cur["rain"] * rain_draw, cur["dust"], cur["fog"], cur["storm"]))
-	RenderingServer.global_shader_parameter_set("wx_b", Vector4(wetness, flash, cur["cloud"], cur["rain"] * (1.0 - rain_draw)))
+	RenderingServer.global_shader_parameter_set("wx_b", Vector4(wetness, flash, cur["cloud"], cur["rain"] * (1.0 - rain_draw) + cur["snow"]))
 	RenderingServer.global_shader_parameter_set("wx_front", Vector4(wind_dir.x, wind_dir.y, front, cur["wall"] if front_on else 0.0))
 	var f3: Vector3 = main.rig._focus if main and main.rig else Vector3.ZERO
 	RenderingServer.global_shader_parameter_set("wx_focus", Vector4(f3.x, f3.y, f3.z, 0.0))

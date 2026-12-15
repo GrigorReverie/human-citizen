@@ -415,8 +415,12 @@ func cave_checks() -> Dictionary:
 
 func _all_checks() -> Dictionary:
 	# all updates together (merge thread 2026-12-15): interface round 3 checks, then the cave checks
-	return {"key": "all-updates-6", "title": "All updates together", "items": [
-		["The character icon opens the mobiGlas as a half sheet; you still see the captain above it", "pad"],
+	return {"key": "all-updates-7", "title": "All updates together", "items": [
+		["One mobiGlas icon, top left (a small device, no character head, no thin line at the bottom): tap it, the half sheet opens", "pad"],
+		["The world map is no longer a loose button: MENU > PLAY > OPEN THE WORLD MAP", ""],
+		["Every MENU tab fits the phone: nothing cut off on the right, buttons fold to two columns", ""],
+		["MENU > WEATHER lists 17 kinds incl. Snow, Blizzard, Hot sun, Cold clear, Drizzle, Downpour, Mist, Overcast, Blowing dust", ""],
+		["The mobiGlas half sheet opens as a half sheet; you still see the captain above it", ""],
 		["Swipe up from the bottom also opens it; tap above it or drag the tabs down to close", ""],
 		["5 tabs only (You, Comms, Map, Jobs, Ship), one screen each, no menus inside", ""],
 		["YOU: bars, needs, stance, drink and rest all on one screen", ""],
@@ -544,7 +548,7 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	_hf_follow()
 	if fx and weather:
-		fx.set_weather({"rain": weather.cur["rain"], "snow": 0.0, "wind": weather.wind_dir * weather.wind_now, "temp": 24.0})
+		fx.set_weather({"rain": weather.cur["rain"], "snow": weather.cur["snow"], "wind": weather.wind_dir * weather.wind_now, "temp": 24.0 + weather.cur["tempd"]})
 	if weather:
 		air_wind = Vector3(weather.wind_dir.x, 0.0, weather.wind_dir.y) * weather.wind_now
 		_flinch_cool -= delta
