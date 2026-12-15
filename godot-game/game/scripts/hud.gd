@@ -23,7 +23,8 @@ const CTX := 72.0          # context button
 const SEC := 54.0          # small round buttons
 const ROCK := Vector2(58, 124)
 const FACE := 44.0
-const RIGHT_COL := 64.0    # TEST button and dial column
+const RIGHT_COL := 64.0    # MENU button and dial column
+const MENU_H := 44.0       # Apple's smallest comfortable tap height
 
 var main: Node3D
 var ui: CanvasLayer
@@ -41,21 +42,283 @@ var _cap_lbl: RichTextLabel
 var _cap_t := 0.0
 var _squad: Container
 var _squad_col := false
-var _card: PanelContainer
-var _card_body: VBoxContainer
 var _veil: Control
 var _btn_up := false
 var _btn_down := false
 var _press := {}                # pointer id -> [pos, time]
-var card_open := false
+var card_open := false          # the talk card is gone (Grigor 2026-12-14: people by tap and hold); stays false
 var cluster := Rect2()          # the right-thumb area in use this frame (tests read it)
+var safe_rect := Rect2()        # the screen minus the phone's own edges (tests read it)
 var ship_open := false          # the ship-controls panel (GEAR, ENGINES, AUTO) from the SHIP button in the chair
 var _ship_panel: Control
 var _pills: Array[Pill] = []
 const PILL := Vector2(184, 46)
+# round 18: the old game's flight screen. The ring round the ship, and between the sticks the HOVER / FLIGHT button
+# with two small icon buttons above it: CPL / DEC (coupled / decoupled) and DIR / REL (directional / relative)
+var ring: FlightRing
+var _mode_btn: Round
+var _cpl_btn: Round
+var _dir_btn: Round
+const MODE := 58.0
+const ICON := 42.0
+# mobiGlas round 1 (Look A): who talks (bubbles in the world, radio pill top centre), the character icon (top left,
+# only while something needs him), the Tactical button (beside the squad faces, only while there is a squad), and the
+# swipe-up grip at the bottom edge (glows amber when something waits in the device)
+var speech: Speech
+var thoughts: Thoughts
+var _char: CharIcon
+var _tac_btn: TacBtn
+# tap mode round 2: the on-foot switch (bottom left) and the hold action menu
+var _switch: MoveSwitch
+var status_menu: StatusMenu
+var sight_lines: SightLines
+var ring_menu: ActionRing
+var _ring_items := []
+const SW := 44.0
+var _grip: Control
+const CHAR := 44.0
+const TAC := 54.0
+
+
+## the character icon: shows only when something needs him; tap = the device on Body
+class CharIcon extends Control:
+	signal tapped
+	var _ids := {}
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		size = Vector2(44, 44)
+
+	func _gui_input(ev: InputEvent) -> void:
+		if (ev is InputEventScreenTouch and not ev.pressed) or (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed and ev.device != InputEvent.DEVICE_ID_EMULATION):
+			accept_event()
+			tapped.emit()
+		elif ev is InputEventScreenTouch or ev is InputEventMouseButton:
+			accept_event()
+
+	## glow = something needs him (amber pulse); otherwise a quiet cream ring
+	var glow := false
+
+	func _draw() -> void:
+		var c := size * 0.5
+		draw_circle(c, 20.0, Color(0.07, 0.07, 0.08, 0.62))
+		var col := AMBER
+		if glow:
+			var pulse := 0.5 + 0.5 * absf(sin(Time.get_ticks_msec() * 0.004))
+			draw_circle(c, 21.0 + pulse * 2.0, Color(AMBER.r, AMBER.g, AMBER.b, 0.10 + 0.12 * pulse))
+		else:
+			col = Color(0.937, 0.902, 0.831, 0.85)
+		draw_arc(c, 20.0, 0, TAU, 40, Color(col.r, col.g, col.b, 0.95 if glow else 0.6), 1.6, true)
+		draw_arc(c + Vector2(0, -5), 5.5, 0, TAU, 20, col, 1.6, true)
+		draw_arc(c + Vector2(0, 13), 11.0, PI * 1.15, PI * 1.85, 16, col, 1.6, true)
+
+
+## the Tactical button: amber crosshair ring, TAC under it
+class TacBtn extends Control:
+	signal tapped
+	var _held := false
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		size = Vector2(54, 54)
+
+	func _has_point(p: Vector2) -> bool:
+		return p.distance_to(size * 0.5) <= size.x * 0.5 + 6.0
+
+	func _gui_input(ev: InputEvent) -> void:
+		var is_t: bool = ev is InputEventScreenTouch or (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION)
+		if not is_t:
+			return
+		accept_event()
+		if ev.pressed:
+			_held = true
+		elif _held:
+			_held = false
+			tapped.emit()
+		queue_redraw()
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := size.x * 0.5
+		draw_circle(c, r, Color(0.08, 0.08, 0.09, 0.82 if _held else 0.62))
+		draw_arc(c, r - 0.75, 0, TAU, 56, Color(AMBER.r, AMBER.g, AMBER.b, 0.95), 1.5, true)
+		var k := c + Vector2(0, -5)
+		draw_arc(k, 9.0, 0, TAU, 28, AMBER, 1.5, true)
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			draw_line(k + d * 5.0, k + d * 13.0, AMBER, 1.5)
+		draw_circle(k, 1.8, AMBER)
+		draw_string(MgStyle.font(1, true), Vector2(0, size.y - 8.0), "TAC", HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color(CREAM.r, CREAM.g, CREAM.b, 0.85))
+
+
+## the swipe-up hint: a short line at the bottom edge, amber and breathing when the device has something for him
+class Grip extends Control:
+	var glow := false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size = Vector2(56, 5)
+
+	func _draw() -> void:
+		var a := 0.32
+		var col := CREAM
+		if glow:
+			col = AMBER
+			a = 0.55 + 0.4 * absf(sin(Time.get_ticks_msec() * 0.003))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(col.r, col.g, col.b, a)
+		sb.set_corner_radius_all(3)
+		draw_style_box(sb, Rect2(Vector2(0, 1), Vector2(size.x, 3)))
 
 
 # ------------------------------------------------------------------ round thumb buttons (drawn, design system colours)
+## the on-foot switch (bottom left corner): footprints = tap mode, a stick = the floating stick. One tap flips it.
+class MoveSwitch extends Control:
+	signal tapped
+	var tap_mode := true
+	var _held := false
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		size = Vector2(44, 44)
+
+	func _has_point(p: Vector2) -> bool:
+		return p.distance_to(size * 0.5) <= size.x * 0.5 + 4.0
+
+	func _gui_input(ev: InputEvent) -> void:
+		var is_t: bool = ev is InputEventScreenTouch or (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION)
+		if not is_t:
+			return
+		accept_event()
+		if ev.pressed:
+			_held = true
+		elif _held:
+			_held = false
+			tapped.emit()
+		queue_redraw()
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var col := Color(CREAM.r, CREAM.g, CREAM.b, 0.8)
+		draw_circle(c, 17.0, Color(0.08, 0.08, 0.09, 0.78 if _held else 0.45))
+		draw_arc(c, 17.0, 0, TAU, 40, Color(CREAM.r, CREAM.g, CREAM.b, 0.45), 1.2, true)
+		if tap_mode:
+			# two boot prints, one ahead of the other
+			for k in [[Vector2(-4.5, 3.5), -0.25], [Vector2(4.0, -3.5), 0.2]]:
+				var o: Vector2 = c + k[0]
+				var rot: float = k[1]
+				var sole := PackedVector2Array()
+				for i in 13:
+					var a := TAU * i / 12.0
+					sole.append(o + Vector2(cos(a) * 2.6, sin(a) * 4.2).rotated(rot))
+				draw_polyline(sole, col, 1.3, true)
+				draw_circle(o + Vector2(0, 6.4).rotated(rot), 1.5, col)
+		else:
+			# a stick: ring and knob
+			draw_arc(c, 9.0, 0, TAU, 32, col, 1.3, true)
+			draw_circle(c + Vector2(2.5, -2.5), 4.0, col)
+
+
+## the action menu (tap mode, press and hold still): round buttons in a ring round the spot. It stays open when the
+## finger lifts (Grigor's rule: an action is a button you press, never a let-go); tap one, or tap outside to close.
+class ActionRing extends Control:
+	signal picked(i: int)
+	signal closed
+	var spot := Vector2.ZERO          # where the finger was (a small ring is drawn there)
+	var centre := Vector2.ZERO        # the ring's middle (moved in from the edges when needed)
+	var buttons: Array[Round] = []
+	const R := 78.0
+	const B := 58.0
+
+	func _init() -> void:
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		focus_mode = Control.FOCUS_NONE
+
+	func _gui_input(ev: InputEvent) -> void:
+		if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed and ev.device != InputEvent.DEVICE_ID_EMULATION):
+			accept_event()
+			closed.emit()
+
+	## avoid: the HUD pieces on screen (squad faces, thumb buttons, switch ...): the ring slides clear of them
+	func build(items: Array, at: Vector2, room: Rect2, avoid: Array[Rect2] = []) -> void:
+		for b in buttons:
+			b.queue_free()
+		buttons.clear()
+		spot = at
+		var n := items.size()
+		# try the plain ring first, then turned a little and a little wider, until no button sits on a HUD piece
+		# (a person by the screen edge next to the squad faces): the fewest overlaps, then the least moved, wins
+		var best := {}
+		for rad in [R, R + 14.0]:
+			for k in 8:
+				for flip in ([0.0, PI] if n <= 4 else [0.0]):
+					var offs: Array = _offsets(n, rad, k * (TAU / maxf(n, 1.0)) / 8.0 if n > 4 else (k - 3.5) * 0.06, flip)
+					var c: Vector2 = _settle(at, offs, room.grow(-(float(rad) + B * 0.5 + 2.0)), avoid)
+					var hits := _hits(c, offs, avoid)
+					var score: float = hits * 100000.0 + c.distance_to(at) + float(rad) * 0.5 + k * 0.4 + float(flip) * 20.0
+					if best.is_empty() or score < best["score"]:
+						best = {"score": score, "c": c, "offs": offs}
+		centre = best["c"]
+		var offs: Array = best["offs"]
+		for i in n:
+			var it: Array = items[i]
+			var r := Round.new()
+			r.size = Vector2(B, B)
+			r.text = String(it[0]).replace(" ", "\n")
+			r.main_action = it[2]
+			r.position = centre + offs[i] - r.size * 0.5
+			var k := i
+			r.tapped.connect(func(): picked.emit(k))
+			add_child(r)
+			buttons.append(r)
+		queue_redraw()
+
+	func _offsets(n: int, rad: float, turn: float, flip: float) -> Array:
+		var arc := TAU if n > 4 else PI * 1.15
+		var a0 := -PI * 0.5 - (arc * 0.5 if n <= 4 else 0.0) + turn + flip
+		var out := []
+		for i in n:
+			var a := a0 + (arc * (i + 0.5) / n if n <= 4 else arc * i / n)
+			if n == 1:
+				a = -PI * 0.5 + flip
+			out.append(Vector2(cos(a), sin(a)) * rad)
+		return out
+
+	func _settle(at: Vector2, offs: Array, inner: Rect2, avoid: Array[Rect2]) -> Vector2:
+		var c := at
+		for it2 in 40:
+			c = Vector2(clampf(c.x, inner.position.x, maxf(inner.position.x, inner.end.x)), clampf(c.y, inner.position.y, maxf(inner.position.y, inner.end.y)))
+			var push := Vector2.ZERO
+			for o in offs:
+				var br := Rect2(c + o - Vector2(B, B) * 0.5, Vector2(B, B)).grow(4.0)
+				for av in avoid:
+					if br.intersects(av):
+						var d := (br.get_center() - av.get_center())
+						push += d.normalized() * 6.0 if d.length() > 0.1 else Vector2(6, 0)
+			if push == Vector2.ZERO:
+				break
+			c += push
+		return Vector2(clampf(c.x, inner.position.x, maxf(inner.position.x, inner.end.x)), clampf(c.y, inner.position.y, maxf(inner.position.y, inner.end.y)))
+
+	func _hits(c: Vector2, offs: Array, avoid: Array[Rect2]) -> int:
+		var h := 0
+		for o in offs:
+			var br := Rect2(c + o - Vector2(B, B) * 0.5, Vector2(B, B)).grow(2.0)
+			for av in avoid:
+				if br.intersects(av):
+					h += 1
+		return h
+
+	func _draw() -> void:
+		draw_arc(spot, 9.0, 0, TAU, 28, Color(CREAM.r, CREAM.g, CREAM.b, 0.8), 1.5, true)
+		draw_circle(spot, 2.0, Color(CREAM.r, CREAM.g, CREAM.b, 0.8))
+		if spot.distance_to(centre) > 12.0:
+			draw_line(spot, spot + (centre - spot).normalized() * (spot.distance_to(centre) - R + B * 0.5), Color(CREAM.r, CREAM.g, CREAM.b, 0.35), 1.0, true)
+
+
 class Round extends Control:
 	signal down
 	signal up
@@ -64,6 +327,7 @@ class Round extends Control:
 	var sub := ""
 	var main_action := false
 	var held := false
+	var meter := -1.0          # 0..1: an amber arc round the ring (stance button: how hidden the captain is)
 	var _ids := {}
 
 	func _init() -> void:
@@ -114,6 +378,8 @@ class Round extends Control:
 		draw_arc(c, r - 0.75, 0, TAU, 56, Color(fg.r, fg.g, fg.b, 0.95 if main_action else 0.6), 1.5, true)
 		if held:
 			draw_circle(c, r - 3.0, Color(fg.r, fg.g, fg.b, 0.18))
+		if meter >= 0.0:
+			draw_arc(c, r + 3.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(meter, 0.0, 1.0), 48, AMBER, 2.5, true)
 		var f := ThemeDB.fallback_font
 		var fs := 15 if size.x >= 64.0 else 12
 		var lines := text.split("\n")
@@ -267,6 +533,10 @@ func _shadowed(l: Label) -> Label:
 func _ready() -> void:
 	layer = 2
 	ui = main.ui
+	StickFeel.load_once()
+	ring = FlightRing.new()
+	ring.main = main
+	add_child(ring)
 	_read = _shadowed(ui._label("", 14))
 	_read.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_read.clip_text = true
@@ -310,13 +580,26 @@ func _ready() -> void:
 	_rock = Rocker.new()
 	_rock.size = ROCK
 	add_child(_rock)
+	_mode_btn = Round.new()
+	_mode_btn.size = Vector2(MODE, MODE)
+	_mode_btn.tapped.connect(func(): press("mode"))
+	add_child(_mode_btn)
+	_cpl_btn = Round.new()
+	_cpl_btn.size = Vector2(ICON, ICON)
+	_cpl_btn.tapped.connect(func(): press("cpl"))
+	add_child(_cpl_btn)
+	_dir_btn = Round.new()
+	_dir_btn.size = Vector2(ICON, ICON)
+	_dir_btn.tapped.connect(func(): press("dir"))
+	add_child(_dir_btn)
+	for b in [_mode_btn, _cpl_btn, _dir_btn]:
+		b.visible = false
 	_veil = Control.new()
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_STOP
 	_veil.visible = false
 	_veil.gui_input.connect(func(ev):
 		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
-			close_card()
 			close_ship_panel())
 	add_child(_veil)
 	_ship_panel = Control.new()
@@ -333,21 +616,53 @@ func _ready() -> void:
 		_pills.append(pl)
 	add_child(_ship_panel)
 	main.flight.warn.connect(func(t): ui.toast(t))
+	main.flight.said.connect(func(who, t): caption(who, t, Color(0.45, 0.55, 0.72) if who == "Ines" else CREAM))
 	# the veil (tap outside closes) lies under the thumb buttons, so the rocker still works with the panel open
 	move_child(_veil, _ctx.get_index())
-	_card = PanelContainer.new()
-	_card.add_theme_stylebox_override("panel", ui._box(GLASS, CREAM, 1, 10))
-	_card.visible = false
-	_card_body = VBoxContainer.new()
-	_card_body.add_theme_constant_override("separation", 6)
-	_card.add_child(_card_body)
-	add_child(_card)
-	# the TEST button is a tool, not play: small, quiet, top right
+	speech = Speech.new()
+	speech.main = main
+	add_child(speech)
+	move_child(speech, _ctx.get_index())        # bubbles under the buttons and cards
+	speech.pill.tapped.connect(func(): main.mobiglas.open("comms"))
+	thoughts = Thoughts.new(main)
+	_char = CharIcon.new()
+	_char.visible = false
+	_char.tapped.connect(func(): main.mobiglas.open())
+	add_child(_char)
+	_tac_btn = TacBtn.new()
+	_tac_btn.visible = false
+	_tac_btn.tapped.connect(func(): main.tactics.open())
+	add_child(_tac_btn)
+	_grip = Grip.new()
+	add_child(_grip)
+	_switch = MoveSwitch.new()
+	_switch.tapped.connect(func():
+		main.touch.set_scheme("stick" if main.touch.scheme == "tap" else "tap")
+		ui.toast("Tap mode: tap to walk, double tap to run, drag to steer, hold still for actions." if main.touch.scheme == "tap" else "Stick: drag on the left of the screen to walk."))
+	add_child(_switch)
+	sight_lines = SightLines.new()
+	sight_lines.main = main
+	add_child(sight_lines)
+	move_child(sight_lines, 0)
+	status_menu = StatusMenu.new()
+	status_menu.main = main
+	ring_menu = ActionRing.new()
+	ring_menu.visible = false
+	ring_menu.picked.connect(_ring_pick)
+	ring_menu.closed.connect(close_ring)
+	add_child(ring_menu)
+	add_child(status_menu)
+	style_menu_button()
+
+
+## the MENU button (top right, quiet): restyled again whenever a place swaps in its own panel
+func style_menu_button() -> void:
 	var tb: Button = ui._test_btn
 	tb.icon = null
-	tb.custom_minimum_size = Vector2(RIGHT_COL, 32)
+	tb.text = "MENU"
+	tb.custom_minimum_size = Vector2(RIGHT_COL, MENU_H)
 	tb.size = tb.custom_minimum_size
-	tb.add_theme_font_size_override("font_size", 12)
+	tb.add_theme_font_size_override("font_size", 13)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		tb.add_theme_color_override(c, Color(CREAM.r, CREAM.g, CREAM.b, 0.8))
 	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
@@ -356,7 +671,27 @@ func _ready() -> void:
 
 
 func blocks_walk() -> bool:
-	return card_open
+	return card_open or device_open() or ring_menu.visible or tactics_open() or status_menu.visible
+
+
+func tactics_open() -> bool:
+	var t = main.get("tactics")
+	return t != null and t.is_open
+
+
+func device_open() -> bool:
+	var mg = main.get("mobiglas")
+	return mg != null and mg.blocks_walk()
+
+
+## a screen point on one of the HUD's buttons (the swipe-up gesture must not start there)
+func point_on_button(p: Vector2) -> bool:
+	for c in [_ctx, _sec[0], _sec[1], _rock, _mode_btn, _cpl_btn, _dir_btn, _tac_btn, _char, speech.pill, ui._test_btn, _switch]:
+		if c.is_visible_in_tree() and Rect2(c.global_position, c.size).grow(4.0).has_point(p):
+			return true
+	if _squad.visible and Rect2(_squad.global_position, _squad.size).grow(4.0).has_point(p):
+		return true
+	return false
 
 
 # ------------------------------------------------------------------ ship controls (SHIP button in the chair)
@@ -420,14 +755,36 @@ func portrait() -> bool:
 func _layout() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var tall := vs.y > vs.x
-	# right column: TEST, then the dial
+	# the phone's own edges (Dynamic Island / notch, home bar) stay clear: margins grow by the safe-area insets
+	var sa: Vector4 = main.safe
+	var mt := M + sa.x
+	var mr := M + sa.y
+	var mb := maxf(M, sa.z)
+	var ml := M + sa.w
+	safe_rect = Rect2(ml, mt, vs.x - ml - mr, vs.y - mt - mb)
+	# right column: MENU, then the dial
 	var tb: Button = ui._test_btn
-	tb.position = Vector2(vs.x - M - RIGHT_COL, M)
-	_dial.position = Vector2(vs.x - M - RIGHT_COL, M + 32.0 + GAP)
-	# left column of the top band: read-out, hint / toast, caption; each row starts under the one before
-	var colw := vs.x - 2.0 * M - RIGHT_COL - GAP
-	var y := M
-	_read.position = Vector2(M, y + 6.0)
+	tb.position = Vector2(vs.x - mr - RIGHT_COL, mt)
+	_dial.position = Vector2(vs.x - mr - RIGHT_COL, mt + MENU_H + GAP)
+	# top left: the character icon (always; amber while something needs him); the text column starts right of it
+	var lx := ml
+	_char.position = Vector2(ml, mt)
+	if _char.visible:
+		lx = ml + CHAR + GAP
+	# radio pill: top centre, between the icon and the MENU column; the text rows start under it
+	var y := mt
+	var pill: Control = speech.pill
+	if pill.visible:
+		pill.set_max(vs.x - mr - RIGHT_COL - GAP - lx)
+		var px := (vs.x - pill.size.x) * 0.5
+		px = clampf(px, lx, maxf(lx, vs.x - mr - RIGHT_COL - GAP - pill.size.x))
+		pill.position = Vector2(px, mt)
+		y = mt + pill.size.y + GAP
+	elif _char.visible:
+		y = mt
+	# left column of the top band: read-out, hint / toast; each row starts under the one before
+	var colw := vs.x - lx - mr - RIGHT_COL - GAP
+	_read.position = Vector2(lx, y + 6.0)
 	_read.size = Vector2(colw, 0)
 	if _read.visible:
 		y = _read.position.y + _read.get_combined_minimum_size().y + 4.0
@@ -436,9 +793,9 @@ func _layout() -> void:
 	tst.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tst.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tst.max_lines_visible = 2
-	tst.position = Vector2(M, y)
+	tst.position = Vector2(lx, y)
 	tst.size = Vector2(colw, 0)
-	_msg.position = Vector2(M, y)
+	_msg.position = Vector2(lx, y)
 	_msg.size = Vector2(colw, 0)
 	var row := 0.0
 	if tst.modulate.a > 0.02 and tst.text != "":
@@ -449,21 +806,23 @@ func _layout() -> void:
 		y += row + GAP
 	_cap_lbl.custom_minimum_size = Vector2(minf(colw - 16.0, 460.0), 0)
 	_cap_panel.size = Vector2.ZERO
-	_cap_panel.position = Vector2(M, y)
+	_cap_panel.position = Vector2(ml, y)
 	var top_band := y + (_cap_panel.get_combined_minimum_size().y + GAP if _cap_panel.visible else 0.0)
+	if _char.visible:
+		top_band = maxf(top_band, mt + CHAR + GAP)
 	if _dial.visible:
 		top_band = maxf(top_band, _dial.position.y + _dial.size.y + GAP)
 	# right thumb: context button in the corner, small ones to its left, rocker above it
-	var cx := vs.x - M - CTX
-	var cy := vs.y - M - CTX
+	var cx := vs.x - mr - CTX
+	var cy := vs.y - mb - CTX
 	_ctx.position = Vector2(cx, cy)
-	cluster = Rect2(_ctx.position, _ctx.size) if _ctx.visible else Rect2(vs.x - M, vs.y - M, 0, 0)
+	cluster = Rect2(_ctx.position, _ctx.size) if _ctx.visible else Rect2(vs.x - mr, vs.y - mb, 0, 0)
 	var sx := cx - GAP
 	for r in _sec:
 		if not r.visible:
 			continue
 		sx -= SEC
-		r.position = Vector2(sx, vs.y - M - SEC)
+		r.position = Vector2(sx, vs.y - mb - SEC)
 		sx -= GAP
 		cluster = cluster.merge(Rect2(r.position, r.size))
 	_rock.position = Vector2(cx + (CTX - ROCK.x) * 0.5, cy - GAP - ROCK.y)
@@ -472,13 +831,30 @@ func _layout() -> void:
 	# ship-controls panel: its bottom row sits where the small buttons were, right edge by the rocker / context button
 	if ship_open:
 		var right := (_rock.position.x if _rock.visible else cx) - GAP
-		_ship_panel.position = Vector2(maxf(M, right - _ship_panel.size.x), vs.y - M - _ship_panel.size.y)
+		_ship_panel.position = Vector2(maxf(ml, right - _ship_panel.size.x), vs.y - mb - _ship_panel.size.y)
 		cluster = cluster.merge(Rect2(_ship_panel.position, _ship_panel.size))
+	# flight buttons: HOVER / FLIGHT between the sticks, just under their middle; CPL and DIR side by side above it
+	var fb_top := vs.y
+	if _mode_btn.visible:
+		var mx := vs.x * 0.5
+		_mode_btn.position = Vector2(mx - MODE * 0.5, vs.y - mb - MODE - 6.0)
+		# upright phones: the thumb buttons fill the bottom row, so the flight buttons sit just above them
+		if Rect2(_mode_btn.position, _mode_btn.size).grow(GAP * 0.5).intersects(cluster):
+			_mode_btn.position.y = cluster.position.y - GAP - MODE
+		fb_top = _mode_btn.position.y
+		if _cpl_btn.visible:
+			_cpl_btn.position = Vector2(mx - ICON - 5.0, fb_top - GAP - ICON)
+			_dir_btn.position = Vector2(mx + 5.0, fb_top - GAP - ICON)
+			fb_top = _cpl_btn.position.y
+	# the on-foot switch: bottom left corner
+	_switch.position = Vector2(ml, vs.y - mb - SW)
+	var sw_r := Rect2(_switch.position, _switch.size) if _switch.visible else Rect2()
 	# squad faces
 	var n := _squad.get_child_count()
 	var want_col := tall
 	var row_w := n * FACE + maxf(0.0, n - 1.0) * 8.0
-	if not tall and (vs.x - row_w) * 0.5 + row_w > cluster.position.x - GAP:
+	var tac_w := (GAP + TAC) if _tac_btn.visible else 0.0
+	if not tall and (vs.x - row_w - tac_w) * 0.5 + row_w + tac_w > cluster.position.x - GAP:
 		want_col = true
 	if want_col != _squad_col or not is_instance_valid(_squad):
 		_squad_col = want_col
@@ -488,25 +864,63 @@ func _layout() -> void:
 	var ss := _squad.get_combined_minimum_size()
 	if _squad_col:
 		var top := maxf(top_band, vs.y * 0.38)
-		_squad.position = Vector2(M, minf(top, vs.y - M - ss.y))
+		var bottom_free := vs.y - mb - ((SW + GAP) if _switch.visible else 0.0)
+		_squad.position = Vector2(ml, minf(top, bottom_free - ss.y - tac_w))
+		# Tactical under the column, centred on the faces
+		_tac_btn.position = Vector2(ml + (FACE - TAC) * 0.5, _squad.position.y + ss.y + GAP)
+		if _tac_btn.position.x < ml:
+			_tac_btn.position.x = ml
 	else:
-		_squad.position = Vector2((vs.x - ss.x) * 0.5, vs.y - M - ss.y)
-	# talk card: a sheet from the bottom
-	if card_open:
-		var w := vs.x - 2.0 * M if tall else minf(380.0, vs.x * 0.5)
-		_card.custom_minimum_size = Vector2(w, 0)
-		_card.size = Vector2(w, 0)
-		_card.position = Vector2(M, vs.y - M - _card.size.y)
+		var rw := ss.x + tac_w
+		var rh := maxf(ss.y, TAC if _tac_btn.visible else 0.0)
+		var ry := minf(vs.y - mb - rh, fb_top - GAP - rh)
+		var rx := (vs.x - rw) * 0.5
+		if sw_r.size.x > 0.0 and rx < sw_r.end.x + GAP and ry + rh > sw_r.position.y:
+			rx = sw_r.end.x + GAP
+		_squad.position = Vector2(rx, ry + (rh - ss.y) * 0.5)
+		_tac_btn.position = Vector2(_squad.position.x + ss.x + GAP, ry + (rh - TAC) * 0.5)
+	# swipe-up grip: bottom centre, inside the bottom margin (under everything else)
+	_grip.position = Vector2((vs.x - _grip.size.x) * 0.5, vs.y - mb * 0.5 - 3.0 if mb > 14.0 else vs.y - 7.0)
+	# speech bubbles: in the world area, never over the captain or a HUD piece
+	speech.world_rect = Rect2(ml, top_band, vs.x - ml - mr, vs.y - mb - top_band)
+	var av: Array[Rect2] = []
+	for c in [_ctx, _sec[0], _sec[1], _rock, _mode_btn, _cpl_btn, _dir_btn, _tac_btn, _char, pill, _ship_panel, ui._test_btn, _switch]:
+		if c.visible:
+			av.append(Rect2(c.position, c.size).grow(6.0))
+	if _squad.visible:
+		av.append(Rect2(_squad.position, _squad.get_combined_minimum_size()).grow(6.0))
+	var cap_r := captain_rect()
+	if cap_r.size.x > 0.0:
+		av.append(cap_r)
+	speech.avoid = av
 
 
 # ------------------------------------------------------------------ captions
+## someone says a line: a bubble over them if they are beside the captain and on screen, else the radio pill
+## (mobiGlas round 1 replaces the old caption box)
 func caption(who: String, line: String, col: Color) -> void:
-	_cap_lbl.text = "[b][color=#%s]%s[/color][/b]  %s" % [col.lightened(0.35).to_html(false), who.to_upper(), line]
-	_cap_panel.visible = not card_open
-	_cap_panel.modulate.a = 1.0
-	_cap_t = 3.0 + line.length() * 0.045
-	if card_open:
-		_build_card()
+	var person: Person = null
+	for p in main.people.everyone:
+		if p.first == who:
+			person = p
+			break
+	speech.say(who, line, person, AMBER)
+
+
+## the captain on screen (bubbles keep off him)
+func captain_rect() -> Rect2:
+	var cap = main.captain
+	if cap == null or not cap.visible:
+		return Rect2()
+	var cam: Camera3D = main.rig.camera
+	var feet: Vector3 = cap.global_position
+	var head: Vector3 = feet + Vector3(0, 1.9, 0)
+	if cam.is_position_behind(head):
+		return Rect2()
+	var a := cam.unproject_position(head)
+	var b := cam.unproject_position(feet)
+	var h := maxf(absf(b.y - a.y), 12.0)
+	return Rect2(Vector2(a.x - h * 0.4, a.y - 4.0), Vector2(h * 0.8, h + 8.0))
 
 
 # ------------------------------------------------------------------ actions
@@ -517,19 +931,31 @@ func _actions_now() -> Array:
 	var out := []
 	if card_open or ui.open or ui.hit_mode:
 		return out
-	if ship_open:
-		# the panel sits over the small buttons: only the rocker stays (thumb can still climb / sink)
-		if cap.mode == "seat" and fl.phase == "air":
-			out.append(["UP", "up", false])
-			out.append(["DOWN", "down", false])
+	# the T-20 (MENU > PLAY > T-20, or walk to her crew door)
+	var t2: T20Ship = main.get("t20")
+	if t2 and t2.flying:
+		if t2.phase == "parked":
+			out.append(["TAKE OFF", "t20_up", true])
+			out.append(["EXIT", "t20_exit", false])
+		else:
+			out.append(["LANDING" if t2.phase == "landing" else "LAND", "t20_land", true])
 		return out
+	if t2 and cap.mode == "world" and t2.can_board(cap.global_position):
+		out.append(["FLY T-20", "t20_board", true])
+	if t2 and cap.mode == "world" and t2.phase == "parked" and not t2.flying and t2.near_ship(cap.global_position, 16.0):
+		if t2.aboard_count() > 0 or t2.boarding_count() > 0:
+			out.append(["UNLOAD CREW", "t20_crew_out", false])
+		if not main.people.squad.is_empty() and t2.passengers.size() < main.people.squad.size():
+			out.append(["BOARD CREW", "t20_crew_in", false])
+	if ship_open:
+		return out
+	if cap.mode == "cave" and cap.cave:
+		return cap.cave.actions()
 	if cap.mode == "seat":
 		if fl.phase == "parked":
 			out.append(["TAKE OFF", "takeoff", true])
 		elif fl.phase == "air":
 			out.append(["LANDING" if fl.auto_land else "LAND", "land", true])
-			out.append(["UP", "up", false])
-			out.append(["DOWN", "down", false])
 		out.append(["STAND UP", "stand", false])
 		if not ship_open:
 			out.append(["SHIP", "ship", false])
@@ -539,6 +965,15 @@ func _actions_now() -> Array:
 	var p: Person = main.people.nearest_talkable()
 	if p:
 		out.append(["TALK · " + p.first.to_upper(), "talk", out.is_empty()])
+	# aboard: walk me to the chair / walk me out (the thumb doesn't have to find the way through the decks)
+	if cap.mode == "ship" and out.size() < 3:
+		if cap.lp.distance_to(Interior.spot("chair")) >= 2.0 and cap.lp.x > -22.0:
+			out.append(["TO CHAIR", "to_chair", false])
+		if fl.parked_ready() and out.size() < 3:
+			out.append(["LEAVE", "leave", false])
+	# on foot: the stance button (stand / crouch / crawl), its ring shows how hidden he is
+	if cap.mode == "world" and main.has_method("cycle_stance") and not cap.swimming and out.size() < 3:
+		out.append(["STANCE", "stance", false])
 	return out
 
 
@@ -590,8 +1025,22 @@ func _dress(r: Round, label: String) -> void:
 	elif label == "SHIP":
 		r.text = "SHIP"
 		r.sub = "AUTO" if main.flight.auto else "SET"
+	elif label == "STANCE":
+		r.text = String(main.get("status") if main.get("status") != null else "relaxed").to_upper()
+		r.sub = ["STAND", "KNEEL", "CRAWL"][main.captain.stance]
 	else:
 		r.text = label.replace(" ", "\n")
+
+
+## the status pop-out beside the button that shows it
+func open_status() -> void:
+	var btns: Array = [_ctx, _sec[0], _sec[1]]
+	var r := Rect2(Vector2(get_viewport().get_visible_rect().size.x - 120.0, 300.0), Vector2(104, 40))
+	for i in 3:
+		if _slots[i] == "stance":
+			r = Rect2(btns[i].position, btns[i].size)
+	status_menu.open_at(r)
+	move_child(status_menu, get_child_count() - 1)
 
 
 func _tap_slot(i: int) -> void:
@@ -602,6 +1051,10 @@ func _tap_slot(i: int) -> void:
 func press(id: String) -> void:
 	var cap = main.captain
 	var fl: Flight = main.flight
+	if id.begins_with("cave_") and cap.cave:
+		cap.cave.press(id)
+		_act_key = ""
+		return
 	match id:
 		"sit":
 			cap.sit()
@@ -620,43 +1073,171 @@ func press(id: String) -> void:
 		"talk":
 			var p: Person = main.people.nearest_talkable()
 			if p:
-				open_card(p)
+				main.captain.stop_route()
+				speak_to(p, talk_id(p))
+		"stance":
+			open_status()
+		"to_chair":
+			cap.walk_to(Interior.spot("chair_side"))
+		"leave":
+			cap.walk_to(Vector2(Interior.FOOT_X + 0.3, 0.0), true)
+		"t20_board":
+			var t2: T20Ship = main.t20
+			t2.board()
+			cap.visible = false
+			cap.set_physics_process(false)
+			ui.toast("T-20: in the seat. TAKE OFF, then steer with the stick.")
+		"mode":
+			var t2m: T20Ship = main.get("t20")
+			if t2m and t2m.flying:
+				var w := t2m.toggle_mode()
+				if w != "":
+					ui.toast(w)
+			else:
+				fl.toggle_mode()
+		"cpl":
+			var c := _core()
+			if c:
+				c.set_coupled(not c.coupled)
+				ui.toast("Coupled: let go and she settles, holds the spot and the height." if c.coupled else "Decoupled: she keeps her drift, climb and spin until you push against them.")
+		"dir":
+			var c := _core()
+			if c:
+				c.directional = not c.directional
+				ui.toast("Directional: push the stick where you want her to go on screen." if c.directional else "Relative: stick up flies her ahead, sideways turns her; the height stick slides her.")
+		"t20_crew_in":
+			var nb: int = main.t20.board_crew(main.people.squad)
+			ui.toast("%d in the hold. They walk up the ramp." % nb if nb > 0 else "Nobody to load: ask your crew to come with you first.")
+		"t20_crew_out":
+			main.t20.unload_crew()
+			ui.toast("Crew out of the hold, following you.")
+		"t20_up":
+			main.t20.take_off()
+		"t20_land":
+			main.t20.land()
+		"t20_exit":
+			var w: Vector3 = main.t20.exit()
+			cap.place_world(w)
+			cap.visible = true
+			cap.set_physics_process(true)
 	_act_key = ""
+
+
+## the HUD steps back while the mobiGlas sheet is up (it would show through the glass) and while Tactics has the
+## screen; the character icon stays for the sheet (its tab is lit), nothing stays for Tactics
+func _step_back() -> void:
+	var mg = main.get("mobiglas")
+	var k: float = clampf(mg._anim, 0.0, 1.0) if mg != null else 0.0
+	var tac := tactics_open()
+	if tac:
+		k = 1.0
+	if absf(k - _back) < 0.001:
+		return
+	_back = k
+	for c in get_children():
+		if c is CanvasItem and c != ring_menu:
+			(c as CanvasItem).modulate.a = 1.0 - k
+	# the MENU button lives in the menu layer; it steps back with the rest (sideways the sheet covers it)
+	var mg_tall: bool = mg == null or get_viewport().get_visible_rect().size.y >= get_viewport().get_visible_rect().size.x
+	ui._test_btn.modulate.a = 1.0 - (k if (tac or not mg_tall) else 0.0)
+	ui._test_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE if (tac or (k > 0.5 and not mg_tall)) else Control.MOUSE_FILTER_STOP
+
+
+var _back := 0.0
 
 
 func _process(delta: float) -> void:
 	var cap = main.captain
 	var fl: Flight = main.flight
+	_step_back()
+	if cap.route_fail != "":
+		ui.toast(cap.route_fail)
+		cap.route_fail = ""
 	# the chair flies the ship
 	fl.seated = cap.mode == "seat"
-	var st := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	if main.touch.stick.length() > 0.05:
-		st = main.touch.stick
-	fl.stick = st if fl.seated and not card_open and not ui.open else Vector2.ZERO
+	var sticks := _flight_sticks()
+	var hands: bool = not card_open and not ui.open and not device_open()
+	fl.stick = sticks[0] if fl.seated and hands else Vector2.ZERO
+	fl.stick_r = sticks[1] if fl.seated and hands else Vector2.ZERO
+	fl.r_held = sticks[2] and fl.seated and hands
 	fl.up = _btn_up or _rock.up_on or Input.is_key_pressed(KEY_SPACE)
 	fl.down = _btn_down or _rock.down_on or Input.is_key_pressed(KEY_C)
+	var t2: T20Ship = main.get("t20")
+	if t2:
+		t2.stick = sticks[0] if t2.flying and hands else Vector2.ZERO
+		t2.stick_r = sticks[1] if t2.flying and hands else Vector2.ZERO
+		t2.r_held = sticks[2] and t2.flying and hands
+		t2.up = t2.flying and fl.up
+		t2.down = t2.flying and fl.down
+	_flight_buttons()
 	if ship_open:
 		if cap.mode != "seat" or card_open:
 			close_ship_panel()
 		else:
 			_ship_sync()
 	var list := _actions_now()
-	var key := "A" if fl.auto else "M"
+	var key := ("A" if fl.auto else "M") + str(cap.stance) + String(main.get("status") if main.get("status") != null else "")
 	for a in list:
 		key += a[0] + "|"
 	if key != _act_key:
 		_act_key = key
 		_rebuild_actions(list)
 	_squad.visible = not card_open and _squad.get_child_count() > 0
+	_tac_btn.visible = _squad.visible and not ship_open
+	var vit = main.get("vitals")
+	var glow_icon: bool = vit != null and vit.icon_glow() and not card_open and not device_open()
+	# the character icon is the always-there way into the mobiGlas (swipe up works too)
+	var show_icon: bool = not card_open and not device_open()
+	if _char.visible != show_icon:
+		_char.visible = show_icon
+	if _char.glow != glow_icon or glow_icon:
+		_char.glow = glow_icon
+		_char.queue_redraw()
+	var g: bool = glow_icon or speech.unread_radio > 0
+	if _grip.glow != g or g:
+		_grip.glow = g
+		_grip.queue_redraw()
+	_grip.visible = not device_open() and not card_open and not ui.open
+	var on_foot: bool = cap.mode != "seat" and not card_open and not ship_open and not ui.open
+	var t2s = main.get("t20")
+	if t2s != null and t2s.flying:
+		on_foot = false
+	_switch.visible = on_foot
+	if _switch.tap_mode != (main.touch.scheme == "tap"):
+		_switch.tap_mode = main.touch.scheme == "tap"
+		_switch.queue_redraw()
+	if ring_menu.visible and (cap.mode == "seat" or card_open):
+		close_ring()
+	# under an open device the game is only scenery: no buttons show through the glass
+	var dev := device_open()
+	if visible == dev:
+		visible = not dev
+		if ui._test_btn:
+			ui._test_btn.visible = not dev
+	# stance ring: how hidden the captain is from the nearest watcher (Halden cover)
+	for i in 3:
+		var r: Round = _ctx if i == 0 else _sec[i - 1]
+		var m := -1.0
+		if _slots[i] == "stance" and main.get("cover_now") is Dictionary and main.cover_now.has("seen"):
+			m = 1.0 - float(main.cover_now["seen"])
+		if absf(r.meter - m) > 0.01:
+			r.meter = m
+			r.queue_redraw()
 	# flight read-out: one quiet line, only while flying or in the chair
 	var flying := fl.seated or fl.phase != "parked"
-	_read.visible = flying and not card_open
-	if _read.visible:
+	_read.visible = flying and not card_open and not (ring.visible and ring.alpha > 0.5)
+	if not fl.seated and fl.airborne():
+		_read.visible = false
+	if t2 and t2.flying and not card_open and not ring.visible:
+		_read.visible = true
+		_read.text = "T-20   %d m   %d m/s" % [roundi(t2.alt), roundi(t2.speed())]
+		_read.add_theme_color_override("font_color", CREAM)
+	elif _read.visible:
 		var low := fl.airborne() and fl.alt < Flight.ALIGN_ALT
-		_read.text = "%d m   %03d°   %d m/s   LANDS 090" % [roundi(fl.alt), fl.heading_deg(), roundi(fl.speed())]
+		_read.text = "%d m   %03d°   %d m/s   LANDS %03d" % [roundi(fl.alt), fl.heading_deg(), roundi(fl.speed()), fl.land_deg()]
 		_read.add_theme_color_override("font_color", AMBER if low else CREAM)
 	# hint: shows when it changes, fades after a few seconds (the read-out stays)
-	var s := _status() if flying else ""
+	var s := _status() if flying and fl.seated else ""
 	if s != _msg_text:
 		_msg_text = s
 		_msg.text = s
@@ -664,7 +1245,7 @@ func _process(delta: float) -> void:
 	_msg_t = maxf(0.0, _msg_t - delta)
 	_msg.visible = _msg_t > 0.0 and not card_open and not (ui._toast.modulate.a > 0.02)
 	_msg.modulate.a = clampf(_msg_t / 0.8, 0.0, 1.0)
-	_dial.visible = fl.airborne() and not fl.seated and not card_open
+	_dial.visible = false      # Grigor 2026-12-13: no ship interface while he walks about; Ines flies her
 	if _dial.visible:
 		_dial.queue_redraw()
 	if _cap_t > 0.0:
@@ -672,9 +1253,86 @@ func _process(delta: float) -> void:
 		_cap_panel.modulate.a = clampf(_cap_t / 0.6, 0.0, 1.0)
 		if _cap_t <= 0.0:
 			_cap_panel.visible = false
-	if card_open:
-		_cap_panel.visible = false
+	_cap_panel.visible = false
 	_layout()
+	speech.place(delta / maxf(Engine.time_scale, 0.01), card_open or device_open())
+
+
+## the flight model flown from a seat now (Brask or T-20), or null
+func _core() -> FlightCore:
+	var t2: T20Ship = main.get("t20")
+	if t2 and t2.flying:
+		return t2.core
+	if main.captain.mode == "seat":
+		return main.flight.core
+	return null
+
+
+## [move stick, height stick, height stick held]: thumbs (shaped by Stick feel), keys on a computer
+## (WASD move stick, arrows height stick). Screen axes: x right, y down. Directional hover shapes the move stick as
+## one push (its length on the curve); otherwise each axis has its own curve.
+func _flight_sticks() -> Array:
+	var tc = main.touch
+	var l: Vector2 = tc.stick
+	var r: Vector2 = tc.stick_r
+	var held: bool = tc.r_held
+	if StickFeel.mirrored and tc.twin():
+		var tmp := l
+		l = r
+		r = tmp
+	var c := _core()
+	var twin: bool = tc.twin()
+	if twin:
+		var kl := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+		var kr := Vector2(float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
+		if l.length() < 0.02:
+			l = kl.limit_length(1.0)
+		if r.length() < 0.02 and kr != Vector2.ZERO:
+			r = kr
+			held = true
+	else:
+		var st := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		if l.length() < 0.05:
+			l = st
+	if c and c.mode == "hover" and c.directional:
+		l = StickFeel.radial("L", l)
+	else:
+		l = StickFeel.split("L", l)
+	r = StickFeel.split("R", r)
+	return [l, r, held]
+
+
+## HOVER / FLIGHT between the sticks; CPL / DEC and DIR / REL above it (hover only)
+func _flight_buttons() -> void:
+	var c := _core()
+	var on: bool = c != null and main.touch.twin() and not card_open and not ui.open and not ship_open
+	_mode_btn.visible = on
+	_cpl_btn.visible = on and c.mode == "hover" and not c.locked()
+	_dir_btn.visible = _cpl_btn.visible
+	if not on:
+		return
+	var t := "FLIGHT" if c.mode == "hover" else "HOVER"
+	var sub := "TAP"
+	var m := -1.0
+	if c.locked():
+		t = "FLIGHT" if c.ho_dir > 0 else "HOVER"
+		sub = "…"
+		var tot := FlightCore.PRE + FlightCore.SWING + FlightCore.POST
+		var done := c.ho_t + (FlightCore.PRE if c.ho == "swing" else 0.0) + (FlightCore.PRE + FlightCore.SWING if c.ho == "post" else 0.0)
+		m = clampf(done / tot, 0.0, 1.0)
+	if _mode_btn.text != t or _mode_btn.sub != sub or absf(_mode_btn.meter - m) > 0.01:
+		_mode_btn.text = t
+		_mode_btn.sub = sub
+		_mode_btn.meter = m
+		_mode_btn.queue_redraw()
+	var ct := "CPL" if c.coupled else "DEC"
+	var dt := "DIR" if c.directional else "REL"
+	if _cpl_btn.text != ct:
+		_cpl_btn.text = ct
+		_cpl_btn.queue_redraw()
+	if _dir_btn.text != dt:
+		_dir_btn.text = dt
+		_dir_btn.queue_redraw()
 
 
 func _status() -> String:
@@ -682,10 +1340,10 @@ func _status() -> String:
 	if fl.want_inside or fl.dark > 0.0 or fl.inside > 0.0:
 		if fl.want_inside:
 			if fl.inside >= 1.0:
-				return "Standing. Ines holds the course; the dial shows where she flies." if fl.airborne() else ""
+				return ""
 			if fl.airborne() and fl.dark < 1.0:
 				return "1 · Outside goes dark"
-			if fl.frame != 0:
+			if fl.frame != fl.land_frame():
 				return "2 · The ship steps round to the interior view"
 			return "3 · Interior"
 		return "Sitting down…"
@@ -703,10 +1361,16 @@ func _status() -> String:
 	var err := absf(rad_to_deg(angle_difference(fl.h, Flight.LAND_H)))
 	if fl.alt >= Flight.ALIGN_ALT and fl.auto_land:
 		return "Descending. Any heading above 30 m."
-	if not fl.hovering:
-		return "Flying: the nose turns to the stick. Ease off to slow; under 14 m/s she hovers again."
-	if fl.alt >= Flight.ALIGN_ALT or (not fl.auto_land and not fl.down):
-		return "Hovering: the stick slides her. Push ahead to speed up; the engines tip forward."
+	var c: FlightCore = fl.core
+	if c.locked():
+		return "Hand-over to %s: sticks locked for a moment." % ("FLIGHT" if c.ho_dir > 0 else "HOVER")
+	if c.mode == "flight":
+		return "FLIGHT · right stick: throttle (stays put), slide · left stick: turn, nose (let go = level)."
+	if fl.alt >= Flight.ALIGN_ALT or (not fl.auto_land and not fl.down and fl.stick_r.y <= 0.1):
+		if c.directional:
+			return "HOVER · left stick: where she goes · right stick: climb / sink, drift. FLIGHT button for speed."
+		return "HOVER · left stick: ahead / back, turn · right stick: climb / sink, slide."
+
 	if err > 1.0:
 		return "Lining up: %d° to go%s" % [roundi(err), ", holding at 10 m" if fl.alt <= Flight.LINE_UP_HOLD + 0.2 else ""]
 	return "Lined up%s. Hold DOWN or tap LAND." % (" over the pad" if fl.on_pad() else "")
@@ -762,15 +1426,24 @@ func _unhandled_input(event: InputEvent) -> void:
 				if main.captain.mode == "seat":
 					main.flight.set_pods(not main.flight.pods_hover)
 			KEY_ESCAPE:
-				close_card()
+				close_ring()
 		return
 	if id == -99:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			open_ring(event.position)      # a computer: right click = the action menu
 		return
+	# a finger that lands while a menu, card or the device is up (or on the tap that just closed one) is not a walk
 	if pressed:
+		var cf = main.ui.get("closed_frame")
+		if main.blocks_walk() or main.just_closed() or int(cf if cf != null else -9) >= Engine.get_process_frames() - 1:
+			_press.erase(id)
+			return                      # this finger closed a menu: it is spent (no walk on its release)
 		_press[id] = [pos, Time.get_ticks_msec()]
 	elif _press.has(id):
 		var p: Array = _press[id]
 		_press.erase(id)
+		if main.blocks_walk():
+			return
 		if pos.distance_to(p[0]) < 12.0 and Time.get_ticks_msec() - int(p[1]) < 450:
 			main.world_tap(pos)
 
@@ -784,14 +1457,21 @@ func screen_of(w: Vector3) -> Vector2:
 	return main.rig.camera.unproject_position(w)
 
 
-func world_tap(pos: Vector2) -> void:
+## a tap in the world (tap-to-move round 1). In order:
+##   a person            their talk card when near, otherwise the captain walks up to them (TALK then shows)
+##   the captain         with crew selected: hands the finger back to him (selection clears); otherwise stops him
+##   crew selected       they go to the spot (selection stays)
+##   anything else       the captain walks there; a double tap runs
+var _last_tap := [Vector2(-999, -999), 0]
+
+
+## the person under a screen point, or null
+func person_at(vp: Vector2) -> Person:
 	var cam: Camera3D = main.rig.camera
-	var vp := _to_view(pos)
-	var people: People = main.people
 	var best: Person = null
 	var bd := INF
 	var px_per_m: float = get_viewport().get_visible_rect().size.y / main.rig.size
-	for p in people.everyone:
+	for p in main.people.everyone:
 		if not p.visible:
 			continue
 		var sp := cam.unproject_position(p.world_pos() + Vector3(0, 0.9, 0))
@@ -799,96 +1479,390 @@ func world_tap(pos: Vector2) -> void:
 		if d < maxf(24.0, px_per_m * 1.1) and d < bd:
 			bd = d
 			best = p
+	return best
+
+
+func world_tap(pos: Vector2) -> void:
+	var cam: Camera3D = main.rig.camera
+	var vp := _to_view(pos)
+	var people: People = main.people
+	var cap: CharacterBody3D = main.captain
+	var best: Person = person_at(vp)
+	var px_per_m: float = get_viewport().get_visible_rect().size.y / main.rig.size
+	var on_cap: bool = cap.mode != "seat" and cam.unproject_position(cap.global_position + Vector3(0, 0.9, 0)).distance_to(vp) < maxf(24.0, px_per_m * 0.9)
+	if on_cap and (best == null or not people.selected().is_empty()):
+		if not people.selected().is_empty():
+			people.clear_selection()
+			ui.toast("Back to you.")
+		else:
+			cap.stop_route()
+			think()
+		return
 	if best:
 		tap_person(best)
 		return
-	if people.selected().is_empty():
+	var gp := ground_point(vp)
+	if gp.is_empty():
 		return
+	if not people.selected().is_empty():
+		if people.send(gp["m"], gp["p"]):
+			main.touch.ping(gp["m"], gp["p"])
+		else:
+			ui.toast("They can't get there.")
+		return
+	if main.touch.scheme != "tap" or cap.mode == "seat":
+		return
+	var now := Time.get_ticks_msec()
+	var double: bool = now - int(_last_tap[1]) < 380 and pos.distance_to(_last_tap[0]) < 48.0
+	_last_tap = [pos, now]
+	cap.go_to(gp["m"], gp["p"], double or (cap.route_run and cap.routing()))
+	main.touch.ping(gp["m"], gp["p"])
+
+
+## the walkable spot under a screen point: {m: "ship", p: deck-local} when the decks are showing, else
+## {m: "world", p: ground x, z} (the ground height is followed over the hills); {} when nothing is there
+func ground_point(vp: Vector2) -> Dictionary:
+	var cam: Camera3D = main.rig.camera
 	var o := cam.project_ray_origin(vp)
 	var dir := cam.project_ray_normal(vp)
 	var inter: Interior = main.interior
 	if main.flight.inside >= 0.999:
-		for f in [Interior.F2, Interior.F1]:
+		# the deck he is looking at first (on the main deck the upper deck is peeled away)
+		for f in ([Interior.F1, Interior.F2] if inter.deck_shown == "main" else [Interior.F2, Interior.F1]):
 			var y: float = main.ship.global_position.y + f
 			var hit: Vector3 = o + dir * ((y - o.y) / dir.y)
 			var l := inter.ship_local(hit)
 			if inter.walkable(l) and absf(inter.height_at(l) - f) < 0.3:
-				people.send("ship", l)
-				return
-	var g: float = main.ground_height(o.x, o.z)
-	var hit2: Vector3 = o + dir * ((g - o.y) / dir.y)
-	if not people.send("world", Vector2(hit2.x, hit2.z)):
-		ui.toast("They can't get there.")
+				return {"m": "ship", "p": l}
+	if absf(dir.y) < 0.01:
+		return {}
+	var g := 0.0
+	var hit2: Vector3 = o
+	for i in 4:
+		hit2 = o + dir * ((g - o.y) / dir.y)
+		g = main.ground_height(hit2.x, hit2.z)
+	return {"m": "world", "p": Vector2(hit2.x, hit2.z)}
 
 
 func tap_person(p: Person) -> void:
 	var people: People = main.people
-	if not people.selected().is_empty() and not people.squad.has(p):
-		pass
 	if people._can_talk(p):
-		open_card(p)
+		main.captain.stop_route()
+		speak_to(p, talk_id(p))
+	elif main.touch.scheme == "tap" and main.captain.mode != "seat":
+		main.captain.go_to(p.mode, p.lp, false, p)
+		main.touch.ping(p.mode, p.lp)
 	else:
 		ui.toast("%s is too far to talk to. Walk closer." % p.first)
 
 
-# ------------------------------------------------------------------ talk card
-func open_card(p: Person) -> void:
-	main.people.card_person = p
-	card_open = true
-	_cap_panel.visible = false
-	_veil.visible = true
-	_card.visible = true
-	p.face(main.captain.global_position)
-	_build_card()
+# ------------------------------------------------------------------ the hold action menu (tap mode)
+## what can be done at a screen point: [[label, callable, main]]. Squad selected = their orders; a person = walk up,
+## or near: talk and their orders; the parked ship from outside = board / to the chair; aboard = to the chair, leave;
+## the ground = walk, run, sneak there, or look that way.
+func ring_items(vp: Vector2) -> Array:
+	var people: People = main.people
+	var cap = main.captain
+	var fl: Flight = main.flight
+	var out := []
+	if on_captain(vp) and person_at(vp) == null:
+		return self_items()
+	var gp := ground_point(vp)
+	var who := person_at(vp)
+	var sel := people.selected()
+	if not sel.is_empty() and not gp.is_empty() and (who == null or sel.has(who)):
+		out.append(["GO HERE", func(): people.send(gp["m"], gp["p"]), true])
+		out.append(["COVER HERE", func(): _squad_at(gp, "cover"), false])
+		out.append(["SCAN HERE", func(): _squad_at(gp, "scan"), false])
+		out.append(["FACE HERE", func(): _squad_face(gp), false])
+		out.append(["COME BACK", func():
+			for p in people.selected():
+				people.do(p, "follow"), false])
+		out.append(["CLEAR", func():
+			people.clear_selection(), false])
+		return out
+	if who != null and people.squad.has(who) and sel.is_empty():
+		for q in people.squad:
+			if q.hp > 0.0:
+				q.set_meta("sel", true)
+		refresh_squad()
+		ui.toast("Squad selected. Tap or hold a spot; drag to face and spread them.")
+		return out
+	if who != null:
+		return person_items(who)
+	if gp.is_empty() or cap.mode == "seat":
+		return out
+	var ship_hit := false
+	if not cap.aboard() and fl.parked_ready():
+		var cam: Camera3D = main.rig.camera
+		ship_hit = main.ship.hit_zone(cam.project_ray_origin(vp), cam.project_ray_normal(vp)) != ""
+	if ship_hit:
+		out.append(["BOARD", func(): _walk(Interior.spot("hold_mid"), "ship", false), true])
+		out.append(["TO THE CHAIR", func(): _walk(Interior.spot("chair_side"), "ship", false), false])
+		out.append(["WALK HERE", func(): _walk(gp["p"], gp["m"], false), false])
+		return out
+	out.append(["WALK HERE", func(): _walk(gp["p"], gp["m"], false), true])
+	out.append(["RUN HERE", func(): _walk(gp["p"], gp["m"], true), false])
+	out.append(["SNEAK HERE", func():
+		cap.stance = maxi(cap.stance, 1)
+		_walk(gp["p"], gp["m"], false), false])
+	if gp["m"] == "world" and main.get("combat") != null:
+		out.append(["PLACE HOSTILE", func(): main.combat.place_hostile(gp["p"].x, gp["p"].y), false])
+		if not main.combat.hostiles.is_empty():
+			out.append(["CLEAR HOSTILES", func(): main.combat.clear_hostiles(), false])
+	out.append(["LOOK", func():
+		var w: Vector3 = main.interior.to_world(gp["p"]) if gp["m"] == "ship" else Vector3(gp["p"].x, 0, gp["p"].y)
+		var d: Vector3 = w - cap.global_position
+		cap.stop_route()
+		if Vector2(d.x, d.z).length() > 0.2:
+			cap.facing = Vector2(d.x, d.z).normalized(), false])
+	if cap.aboard():
+		out.append(["TO THE CHAIR", func(): _walk(Interior.spot("chair_side"), "ship", false), false])
+		if fl.parked_ready():
+			out.append(["LEAVE SHIP", func():
+				var w2: Vector3 = main.ship.global_transform * Vector3(Interior.FOOT_X - 4.0, 0, 0)
+				_walk(Vector2(w2.x, w2.z), "world", false), false])
+	return out
+
+
+## hold on a person (or tap a lit squad face): everything there is to do with them, on the ring. Near (or squad,
+## by radio): TALK first, then what the old talk card offered; far: walk or run up, crew answer the radio; LOOK last.
+func person_items(who: Person) -> Array:
+	var people: People = main.people
+	var cap = main.captain
+	var out := []
+	if people._can_talk(who):
+		out.append(["TALK", func():
+			cap.stop_route()
+			speak_to(who, talk_id(who)), true])
+		for ch in people.card(who)["chips"]:
+			if ch[1] in ["talk", "small"]:
+				continue
+			var id: String = ch[1]
+			out.append([ch[0], func():
+				speak_to(who, id)
+				if id == "follow":
+					cap.stop_route(), false])
+	else:
+		out.append(["WALK UP", func():
+			cap.go_to(who.mode, who.lp, false, who)
+			main.touch.ping(who.mode, who.lp), true])
+		out.append(["RUN UP", func():
+			cap.go_to(who.mode, who.lp, true, who)
+			main.touch.ping(who.mode, who.lp), false])
+		# crew out of reach answer the radio (squad members are in reach by radio: the branch above)
+		if who.kind == "crew":
+			out.append(["RADIO REPORT", func(): speak_to(who, "report"), false])
+			out.append(["RADIO WITH ME", func(): speak_to(who, "follow"), false])
+	# combat status: the squad's fire rule, cover and overwatch (the old crew demo's Fire menu)
+	if people.squad.has(who) and main.get("status") == "combat" and who.hp > 0.0:
+		for r in [["HOLD FIRE", "hold", "Holding fire."], ["RETURN FIRE", "return", "Only if they shoot first."], ["FIRE AT WILL", "will", "Weapons free."]]:
+			var rk: String = r[1]
+			var rs: String = r[2]
+			out.append([r[0], func():
+				who.roe = rk
+				people.say(who, rs), who.roe == rk])
+		out.append(["TAKE COVER", func(): _take_cover(who), false])
+		out.append(["OVERWATCH", func(): _overwatch(who), false])
+	out.append(["LOOK", func(): look_at_person(who), false])
+	return out
+
+
+## go to the most sheltered spot within 12 m of where they stand
+func _take_cover(who: Person) -> void:
+	var best: Vector2 = who.lp
+	var bs: float = main.shelter_at(who.lp.x, who.lp.y)
+	for r in [3.0, 6.0, 9.0, 12.0]:
+		for i in 12:
+			var q: Vector2 = who.lp + Vector2(r, 0).rotated(i * TAU / 12.0)
+			var s: float = main.shelter_at(q.x, q.y)
+			if s > bs + 0.05:
+				bs = s
+				best = q
+	if best == who.lp or not who.go_to("world", best, true):
+		main.people.say(who, "No cover near, Captain.")
+		return
+	who.order = "goto"
+	who.act = "taking cover"
+	main.people.say(who, "Finding cover!")
+
+
+## turn toward the nearest known hostile (or the way the captain faces) and hold there
+func _overwatch(who: Person) -> void:
+	var wp: Vector3 = who.world_pos()
+	var tgt: Vector3 = wp + Vector3(main.captain.facing.x, 0, main.captain.facing.y) * 10.0
+	var bd := 1e9
+	for h in main.combat.alive_hostiles():
+		var d := wp.distance_to(h.global_position)
+		if d < bd:
+			bd = d
+			tgt = h.global_position
+	who.face(tgt)
+	who.order = "hold"
+	who.path.clear()
+	who.act = "on overwatch"
+	main.people.say(who, "On overwatch.")
+
+
+## COMMS (mobiGlas): crew answer the radio from anywhere, squad or not (Grigor 20:03Z); pad people have no radio
+func radio_items(who: Person) -> Array:
+	if who.kind != "crew" and not main.people.squad.has(who):
+		return person_items(who)
+	var people: People = main.people
+	var out := []
+	out.append(["RADIO TALK", func(): speak_to(who, "talk"), false])
+	out.append(["REPORT", func(): speak_to(who, "report"), false])
+	out.append(["COME TO ME", func(): speak_to(who, "come"), true])
+	if not people.squad.has(who):
+		out.append(["WITH ME", func(): speak_to(who, "follow"), false])
+	else:
+		if who.order == "follow":
+			out.append(["HOLD", func(): speak_to(who, "hold"), false])
+		else:
+			out.append(["FOLLOW", func(): speak_to(who, "follow"), false])
+		out.append(["BACK TO POST", func(): speak_to(who, "post"), false])
+	if not people._can_talk(who):
+		out.append(["WALK UP", func():
+			main.captain.go_to(who.mode, who.lp, false, who)
+			main.touch.ping(who.mode, who.lp), false])
+	out.append(["LOOK", func(): look_at_person(who), false])
+	return out
+
+
+## what a plain tap (or TALK) says to someone: crew talk shop; pad people get a hello first, then small talk
+func talk_id(p: Person) -> String:
+	if p.kind == "crew":
+		return "talk"
+	return "greet" if not p.met else "small"
+
+
+## the screen point is on the captain himself (tap = a thought, hold = his own ring)
+func on_captain(vp: Vector2) -> bool:
+	var cap = main.captain
+	if cap == null or cap.mode == "seat" or not cap.visible:
+		return false
+	var cam: Camera3D = main.rig.camera
+	var px_per_m: float = get_viewport().get_visible_rect().size.y / main.rig.size
+	return cam.unproject_position(cap.global_position + Vector3(0, 0.9, 0)).distance_to(vp) < maxf(24.0, px_per_m * 0.9)
+
+
+## hold on the captain: his own ring (Lili). Four open the mobiGlas on that app; the rest act at once.
+## WAVE waits for a captain wave move (a render on the PC); DRINK and REST stand in for it.
+func self_items() -> Array:
+	var cap = main.captain
+	var mg = main.mobiglas
+	var v = main.get("vitals")
+	var out := []
+	out.append(["STATUS", func(): mg.open("you"), true])
+	out.append(["MAP", func(): mg.open("map"), false])
+	out.append(["JOURNAL", func(): mg.open("jobs"), false])
+	out.append(["SHIP", func(): mg.open("ship"), false])
+	out.append(["MODE", func(): open_status(), false])
+	if v:
+		out.append(["DRINK", func(): ui.toast(v.drink()), false])
+		out.append(["REST", func():
+			cap.stop_route()
+			ui.toast(v.start_rest()), false])
+	return out
+
+
+## tap on the captain: one inner thought (Wren's lines, ui/thoughts.gd)
+func think() -> void:
+	speech.say_self(thoughts.think(), true)
+
+
+## LOOK on a person: he turns to them and thinks what he knows of them
+func look_at_person(p: Person) -> void:
+	var cap = main.captain
+	cap.stop_route()
+	var d: Vector3 = p.world_pos() - cap.global_position
+	if Vector2(d.x, d.z).length() > 0.2:
+		cap.facing = Vector2(d.x, d.z).normalized()
+	speech.say_self(thoughts.look(p), true)
+
+
+## the captain says his line, then the person answers (their bubble waits for his)
+func speak_to(p: Person, id: String) -> void:
+	if main.people._near(p, main.captain.global_position) <= People.TALK_RANGE + 1.0:
+		p.face(main.captain.global_position)
+	var l := thoughts.line(id, p)
+	if l != "":
+		speech.say_self(l)
+		p.set_meta("you_said", l)
+		p.set_meta("you_pending", true)
+	main.people.do(p, id)
+
+
+func _walk(p: Vector2, m: String, run: bool) -> void:
+	main.captain.go_to(m, p, run)
+	main.touch.ping(m, p)
+
+
+## the selected squad turn toward a spot and stay where they are, then deselect (an order deselects)
+func _squad_face(gp: Dictionary) -> void:
+	var people: People = main.people
+	var sel := people.selected()
+	var w: Vector3 = main.interior.to_world(gp["p"]) if gp["m"] == "ship" else Vector3(gp["p"].x, 0, gp["p"].y)
+	for p in sel:
+		p.face(w)
+		p.order = "hold"
+		p.path.clear()
+		p.act = "facing where you pointed"
+	if not sel.is_empty():
+		people.say(sel[0], "Facing that way.")
+	people.clear_selection()
+
+
+## squad cover / scan at a spot: they go there, then do it
+func _squad_at(gp: Dictionary, what: String) -> void:
+	var people: People = main.people
+	var sel := people.selected()
+	if not people.send(gp["m"], gp["p"]):
+		ui.toast("They can't get there.")
+		return
+	for p in sel:
+		p.act = "moving up to cover the spot" if what == "cover" else "moving up to scan the ground"
+	if not sel.is_empty():
+		people.say(sel[0], "Moving to cover." if what == "cover" else "On my way to scan it.")
+
+
+func open_ring(pos: Vector2) -> void:
+	if blocks_walk() or ui.open:
+		return
+	open_ring_with(ring_items(_to_view(pos)), pos)
+
+
+## a ring of given items at a screen point (a person's ring from their squad face)
+func open_ring_with(items: Array, pos: Vector2) -> void:
+	if items.is_empty():
+		return
+	_press.clear()                      # the finger that opened it is not a tap
+	_ring_items = items
+	ring_menu.visible = true
+	var av: Array[Rect2] = []
+	for c in [_ctx, _sec[0], _sec[1], _rock, _tac_btn, _char, speech.pill, ui._test_btn, _switch]:
+		if c.visible:
+			av.append(Rect2(c.position, c.size))
+	if _squad.visible:
+		av.append(Rect2(_squad.position, _squad.get_combined_minimum_size()))
+	ring_menu.build(items, pos, safe_rect if safe_rect.size.x > 0.0 else get_viewport().get_visible_rect(), av)
+	move_child(ring_menu, get_child_count() - 1)
+
+
+func close_ring() -> void:
+	ring_menu.visible = false
+	_ring_items = []
+
+
+func _ring_pick(i: int) -> void:
+	var items := _ring_items
+	close_ring()
+	if i >= 0 and i < items.size():
+		items[i][1].call()
 
 
 func close_card() -> void:
-	if not card_open:
-		return
 	card_open = false
-	main.people.card_person = null
-	_veil.visible = false
-	_card.visible = false
-
-
-func _build_card() -> void:
-	var p: Person = main.people.card_person
-	if p == null:
-		return
-	for c in _card_body.get_children():
-		c.queue_free()
-	var d: Dictionary = main.people.card(p)
-	var t: Label = ui._label(d["title"], 15, AMBER)
-	_card_body.add_child(t)
-	_card_body.add_child(ui._label(d["sub"], 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.65)))
-	_card_body.add_child(ui._label(d["status"], 13))
-	if d["said"] != "":
-		_card_body.add_child(ui._label("“%s”" % d["said"], 14, Color("fff6e2")))
-	for l in d["lines"]:
-		_card_body.add_child(ui._label(l, 12, Color(CREAM.r, CREAM.g, CREAM.b, 0.7)))
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 8)
-	flow.add_theme_constant_override("v_separation", 8)
-	for ch in d["chips"]:
-		var b: Button = ui._button(ch[0], ch[2])
-		b.custom_minimum_size = Vector2(0, 44)
-		b.add_theme_font_size_override("font_size", 14)
-		var id: String = ch[1]
-		b.pressed.connect(func(): card_action(id))
-		flow.add_child(b)
-	_card_body.add_child(flow)
-	_card.reset_size()
-
-
-func card_action(id: String) -> void:
-	var p: Person = main.people.card_person
-	if p == null:
-		return
-	main.people.do(p, id)
-	if id in ["follow", "hold", "post"]:
-		close_card()
-	else:
-		_build_card()
 
 
 # ------------------------------------------------------------------ squad bar
@@ -919,12 +1893,16 @@ func refresh_squad() -> void:
 		_squad.add_child(b)
 
 
-## tap a face = select; tap a selected face again = their card (orders), by radio
+## tap a face = select; tap a selected face again = their ring (orders, by radio)
 func _face(p: Person) -> void:
 	if p.get_meta("sel", false):
 		p.set_meta("sel", false)
 		refresh_squad()
-		open_card(p)
+		var face_at := get_viewport().get_visible_rect().get_center()
+		for b in _squad.get_children():
+			if b is Button and b.text == p.first.substr(0, 1):
+				face_at = b.get_global_rect().get_center()
+		open_ring_with(person_items(p), face_at)
 	else:
 		p.set_meta("sel", true)
 		refresh_squad()

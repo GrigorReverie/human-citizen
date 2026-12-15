@@ -1,0 +1,84 @@
+extends Node
+class_name MovingLights
+## Shadow tier 3 for lamps. Any Lamp node (scripts/lamp.gd) that moves (flashlight, landing lights, vehicle headlights)
+## joins the "moving_lamp" group. Every frame the nearest MAX that are on and could light the view are handed to the
+## shaders (lamp_on, lp*/ld*/lc* globals). In the shader each one traces the same height buffer as the sun, but only
+## inside its own beam (see lamp_light in light_common.gdshaderinc), so a lamp costs nothing where it does not shine.
+## The others stay dark. Engine glow and fire keep their soft painted glow and cast no shadow; still lamps are baked
+## with the world (tier 2) and are not Lamp nodes.
+
+const MAX := 4
+var main: Node
+var used := 0                  # lamps handed to the shaders this frame (tests)
+var _last := -1
+var torch: Lamp                # the captain's flashlight (on at night)
+var landing: Array[Lamp] = []  # the Brask's two landing lights (on at night, low in the air)
+
+
+## the game's own lamps: the captain's flashlight, the Brask's landing lights
+func _make_lamps() -> void:
+	if torch == null and main.get("captain"):
+		torch = Lamp.flashlight()
+		torch.name = "Flashlight"
+		torch.on = false
+		main.captain.add_child(torch)
+		torch.position = Vector3(0, 1.3, 0)
+	if landing.is_empty() and main.get("ship"):
+		for side in [-1.0, 1.0]:
+			var l := Lamp.landing_light()
+			l.name = "LandingLight"
+			l.on = false
+			main.ship.add_child(l)
+			# under the nose, pointing down and a little ahead (the ship's nose is its +x)
+			l.transform = Transform3D(Basis.looking_at(Vector3(0.45, -1.0, 0.12 * side).normalized(), Vector3.RIGHT), Vector3(13.0, 2.6, 2.4 * side))
+			landing.append(l)
+
+
+func _auto(_dt: float) -> void:
+	_make_lamps()
+	var dark: bool = float(main.get("night") if main.get("night") != null else 0.0) > 0.5
+	if torch:
+		var cap = main.captain
+		torch.on = dark and not (main.get("flight") and main.flight.phase == "air")
+		var f: Vector2 = cap.facing if cap.get("facing") != null else Vector2(1, 0)
+		var aim := Vector3(f.x, -0.32, f.y).normalized()
+		torch.global_basis = Basis.looking_at(aim, Vector3.UP)
+	if landing.size() > 0 and main.get("flight"):
+		var fl = main.flight
+		var low: bool = fl.phase == "air" and fl.alt < 90.0
+		for l in landing:
+			l.on = dark and (low or fl.phase == "prep")
+
+
+func _process(dt: float) -> void:
+	if main:
+		_auto(dt)
+	var at := Vector3.ZERO
+	var reach := 80.0
+	if main and main.get("rig") and main.rig.target:
+		at = main.rig.target.global_position
+		reach = maxf(main.rig.size, 40.0)        # roughly what the view can see
+	var lamps: Array = []
+	for l in get_tree().get_nodes_in_group("moving_lamp"):
+		var lamp := l as Lamp
+		if lamp == null or not lamp.on or lamp.power <= 0.0 or not lamp.is_visible_in_tree():
+			continue
+		var d := lamp.global_position.distance_to(at)
+		if d > reach + lamp.reach:
+			continue
+		lamps.append([d, lamp])
+	lamps.sort_custom(func(a, b): return a[0] < b[0])
+	used = mini(lamps.size(), MAX)
+	for i in used:
+		var lamp: Lamp = lamps[i][1]
+		var p := lamp.global_position
+		var dir := (-lamp.global_basis.z).normalized()
+		var c := lamp.color * lamp.power
+		var co := -1.0 if lamp.cone_deg >= 179.0 else cos(deg_to_rad(lamp.cone_deg))
+		var ci := 1.0 if lamp.cone_deg >= 179.0 else cos(deg_to_rad(lamp.cone_deg * lamp.core))
+		RenderingServer.global_shader_parameter_set("lp%d" % i, Vector4(p.x, p.y, p.z, lamp.reach))
+		RenderingServer.global_shader_parameter_set("ld%d" % i, Vector4(dir.x, dir.y, dir.z, co))
+		RenderingServer.global_shader_parameter_set("lc%d" % i, Vector4(c.r, c.g, c.b, ci))
+	if used != _last:
+		RenderingServer.global_shader_parameter_set("lamp_on", Vector4(used, 0, 0, 0))
+		_last = used

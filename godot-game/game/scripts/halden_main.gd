@@ -9,16 +9,20 @@ extends "res://scripts/main.gd"
 const HaldenUI := preload("res://scripts/halden_ui.gd")
 const HF_EXTENT := 144.0
 
-var place: HaldenFlats
+var place                     # the place: HaldenFlats here, ForestValley in forest_main (same shape)
 var weather: Weather
 var foliage: Foliage
 var cover: Cover
 var watchers: Array = []
+var combat: Combat
 var cover_now := {}
 var _hf_c := Vector2(1e9, 0)
 var _stance_btn: Button
 var _cover_bar: ColorRect
 var _hud: CanvasLayer
+var t20: T20Ship
+const T20_SPOT := Vector2(30.0, 22.0)
+var cave: CavePlace              # the generated cave behind the cave rock (places/cave); link cave=<seed>, start=cave
 
 
 func _build_ground() -> void:
@@ -68,7 +72,8 @@ func _ready() -> void:
 	ui.main = self
 	add_child(ui)
 	if hud:
-		hud.ui = ui          # the slice's HUD lays the TEST button out: point it at the Halden panel
+		hud.ui = ui          # the slice's HUD lays the MENU button out: point it at the Halden panel
+		hud.style_menu_button.call_deferred()
 	weather = Weather.new()
 	weather.name = "Weather"
 	weather.main = self
@@ -95,6 +100,10 @@ func _ready() -> void:
 	foliage.camera = rig.camera
 	foliage.focus = captain
 	_add_watcher("Surveyor", [Vector3(-74, 0, 86), Vector3(-44, 0, 78)])
+	combat = Combat.new()
+	combat.main = self
+	combat.name = "Combat"
+	add_child(combat)
 	_add_watcher("Pad hand", [Vector3(57, 0, -12), Vector3(57, 0, 22)])
 	if not InputMap.has_action("stance"):
 		InputMap.add_action("stance")
@@ -102,6 +111,9 @@ func _ready() -> void:
 		ev.physical_keycode = KEY_C
 		InputMap.action_add_event("stance", ev)
 	_build_hud()
+	_add_t20()
+	if place.get("cave_lip") != null:
+		_add_cave()
 	if not _opts.has("at"):
 		captain.global_position = Vector3(-24.0, 0.05, 50.0)
 		captain.rotation.y = PI
@@ -114,6 +126,8 @@ func _ready() -> void:
 	set_water_look(int(_opts.get("water", "0")))
 	if _opts.has("pond"):
 		go_to_pond()
+	if _opts.get("ship", "") == "t20":       # link option: start at the T-20's crew door
+		go_to_t20()
 	if _opts.has("wxfront"):
 		weather.front = Vector2(rig._focus.x, rig._focus.z).dot(weather.wind_dir) + float(_opts["wxfront"])
 	if _opts.has("devil"):          # stills: put a dust devil at x,z
@@ -121,6 +135,8 @@ func _ready() -> void:
 		weather._devils[0]["pos"] = Vector3(float(dz[0]), 0, float(dz[1]))
 		weather._devils[0]["born"] = true
 		weather._devils[0]["node"].material_override.set_shader_parameter("strength", 1.0)
+	if _opts.get("start", "") == "cave" or _opts.has("incave"):
+		go_to_cave(true)
 	if _opts.has("wxlive"):
 		weather.set_live(true)
 	if _opts.has("windfrom"):
@@ -179,8 +195,9 @@ func set_grade(g: int) -> void:
 	env.adjustment_brightness = 1.0
 
 
-func _add_watcher(title: String, beat: Array) -> void:
+func _add_watcher(title: String, beat: Array, hostile := false) -> Watcher:
 	var w := Watcher.new()
+	w.hostile = hostile
 	w.main = self
 	w.cover = cover
 	w.title = title
@@ -192,6 +209,7 @@ func _add_watcher(title: String, beat: Array) -> void:
 	place.waters.add_mover(w)
 	watchers.append(w)
 	hands.append(w)
+	return w
 
 
 ## one small stance button, bottom right; the bar under it fills as the captain gets harder to see
@@ -205,6 +223,7 @@ func _build_hud() -> void:
 	_stance_btn.pressed.connect(cycle_stance)
 	_hud.add_child(_stance_btn)
 	var back := ColorRect.new()
+	back.visible = false
 	back.color = Color(0.07, 0.07, 0.08, 0.7)
 	back.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	back.position = Vector2(-120, -20)
@@ -220,8 +239,218 @@ func _build_hud() -> void:
 	_hud.add_child(_cover_bar)
 
 
+## the T-20 parked at the pad edge, clear of the Brask (5 m off her engine pod) and in front of her from the camera, door and window to the camera
+func _add_t20() -> void:
+	t20 = T20Ship.new()
+	t20.name = "T20"
+	t20.main = self
+	add_child(t20)
+	t20.park_at(T20_SPOT, 0.0)
+	if ship_shadow:
+		ship_shadow.watch(t20)
+	nav.block_rect(Rect2(T20_SPOT.x - T20Ship.HALF.x - 0.6, T20_SPOT.y - T20Ship.HALF.z - 0.6, T20Ship.HALF.x * 2.0 + 1.2, T20Ship.HALF.z * 2.0 + 1.2))
+
+
+## the generated cave: a baked seed laid behind the cave rock's mouth (default Emberseam: every kind of move)
+func _add_cave() -> void:
+	if not ("cave_lip" in place):          # places without a cave rock (Tarrow Vale) skip it
+		return
+	cave = CavePlace.new()
+	cave.name = "Cave"
+	cave.main = self
+	add_child(cave)
+	cave.load_seed(_opts.get("cave", "deep_3"), _cave_lip())
+	if fx:
+		cave.hook_fx(fx)
+
+
+## MENU > PLAY: another baked cave behind the same mouth (he is put back outside it if he was in)
+func set_cave_seed(id: String) -> void:
+	if captain.mode == "cave":
+		captain.leave_cave()
+	cave.forget()
+	cave.load_seed(id, _cave_lip())
+
+
+## MENU > PLAY: the captain in front of the cave rock's mouth, facing in (inside = just past the rock face)
+func go_to_cave(inside := false) -> void:
+	if captain.mode == "cave":
+		captain.leave_cave()
+	if captain.mode != "world":
+		captain.place_world(Vector3.ZERO)
+	if inside:
+		cave.start_inside(captain)
+	else:
+		var p: Vector3 = _cave_lip() - Vector3(HaldenFlats.UP.x, 0, HaldenFlats.UP.y) * 6.0
+		captain.place_world(Vector3(p.x, place.height_at(p.x, p.z) + 0.05, p.z))
+		captain.facing = HaldenFlats.UP
+	rig.snap()
+
+
+
+
+## test checklist "Go there" spots for the cave (all in Deepvault, the seed with every move):
+## cave_mouth, cave_inside, cave_climb, cave_haul, cave_gap, cave_ladder, cave_pitch (rope), cave_squeeze, cave_crawl, cave_knee
+func go_to_cave_spot(spot: String) -> bool:
+	if spot == "cave_mouth":
+		go_to_cave(false)
+		return true
+	# water spots live in Quietkeep (a swimming pool in its heart room, a flooded passage to swim); the rest in Deepvault
+	var want := "small_14" if spot in ["cave_pool", "cave_wade", "cave_swim", "cave_flood"] else ("deep_15" if spot == "cave_wadeflood" else "deep_6")
+	if spot == "cave_wadeflood":
+		spot = "cave_flood"
+	if cave.seed_id != want:
+		set_cave_seed(want)
+	if spot == "cave_inside":
+		go_to_cave(true)
+		return true
+	if captain.mode == "cave":
+		captain.leave_cave()
+	if captain.mode != "world":
+		captain.place_world(Vector3.ZERO)
+	return cave.start_at(captain, spot.trim_prefix("cave_"))
+
+
+## MENU > PLAY: the captain to the T-20's crew door
+func go_to_t20() -> void:
+	if t20.flying:
+		return
+	if captain.mode != "world":
+		captain.place_world(Vector3.ZERO)
+	captain.place_world(t20.door_world() + Vector3(0, 0, 0.6))
+	captain.facing = Vector2(0, -1)
+	rig.snap()
+
+
+## MENU > PLAY: back to the Brask's ramp foot
+func go_to_brask() -> void:
+	if t20.flying:
+		return
+	var w: Vector3 = ship.global_transform * Vector3(Interior.FOOT_X - 3.0, 0, 0)
+	captain.place_world(Vector3(w.x, place.height_at(w.x, w.z) + 0.05, w.z))
+	rig.snap()
+
+
+## MENU > TESTS (shared panel, ui/test_checks.gd): what to try on this test link, with Go there spots
+func test_checks() -> Dictionary:
+	if _opts.get("checks", "") == "cave":
+		return cave_checks()
+	return _all_checks()
+
+
+## the cave test link (index args checks=cave): Grigor's 14:13Z cave notes + water in caves (14:14Z), round 3
+func cave_checks() -> Dictionary:
+	return {"key": "cave-r3", "title": "Caves · light, rope ladder, water", "items": [
+		["Light: only the cave and his flashlight; no glow round his body", "cave_inside"],
+		["The rope ladder looks hand-made and always draws under him; he climbs it hand over hand", "cave_ladder"],
+		["Rig the rope: rope and bolt hanger look real and don't glow", "cave_pitch"],
+		["Walk into a wall: he stops (crawls only under a real low roof)", "cave_crawl"],
+		["A pool in a low chamber: dark, clear, the rock shows through the shallows", "cave_pool"],
+		["Walk in: he wades and slows; the water hides his legs and shows them faintly", "cave_wade"],
+		["Deeper: he swims with his head out, a ring off each stroke, a wake behind", "cave_swim"],
+		["Stop while swimming: he treads water", "cave_swim"],
+		["Walk out up the shallow edge; his clothes stay wet and dry slowly", "cave_wade"],
+		["A flooded passage you swim through to the far side", "cave_flood"],
+		["A flooded passage you wade through (Echovault)", "cave_wadeflood"],
+		["His lamp glints on the water; the pale wet line at the shore reads", "cave_pool"],
+		["Overall: water in caves feels real and fits the look", "cave_pool"],
+	]}
+
+
+func _all_checks() -> Dictionary:
+	# all updates together (merge thread 2026-12-15): interface round 3 checks, then the cave checks
+	return {"key": "all-updates-3", "title": "All updates together", "items": [
+		["The character icon opens the mobiGlas as a half sheet; you still see the captain above it", "pad"],
+		["Swipe up from the bottom also opens it; tap above it or drag the tabs down to close", ""],
+		["5 tabs only (You, Comms, Map, Jobs, Ship), one screen each, no menus inside", ""],
+		["YOU: bars, needs, stance, drink and rest all on one screen", ""],
+		["COMMS: tap any crew face (squad or not): radio talk, report, COME TO ME", "far"],
+		["MAP: pan and pinch, tap seen ground for a pin, WALK THERE walks him", ""],
+		["SHIP: hull and crew; tapping a crew row opens Comms on them", ""],
+		["Turn the phone sideways: the sheet takes the right half", ""],
+		["With a squad: TAC opens Tactics full screen; the game keeps running (LIVE)", "far"],
+		["Pick a face, pick an order, tap the ground: waypoints, cover shields, overwatch cones", "far"],
+		["ON CALL holds a unit until you press SEND", "far"],
+		["LIVE: a new order takes over at once, even mid-move", "far"],
+		["PLAN pauses the game; chain waypoints for several people, then LIVE plays them", "far"],
+		["A contact or getting hurt shows a red banner but does not pause", "far"],
+		["Status button (bottom right) pops out Relaxed, Sneak, Combat, Kneel, Crawl; the squad copies the mode", "far"],
+		["Sneak or Combat: you kneel, and thin view outlines show for you, the squad and watchers, fading with distance", "pad"],
+		["Kneel-walk and crawl are about 60% faster than before", "pad"],
+		["Hold a squad member: the whole squad is selected; hold a spot and drag: line up facing the drag, wider the longer the drag", "far"],
+		["Hold the ground: PLACE HOSTILE / CLEAR HOSTILES; a hostile that notices shoots, your squad shoots back by its fire rule", "far"],
+		["In Combat, hold a squad face: HOLD FIRE, RETURN FIRE, FIRE AT WILL, TAKE COVER, OVERWATCH", "far"],
+		["Tactics TEST button: place or clear hostiles, hostile fire on or off", "far"],
+		["The Surveyor gives up following after about half a minute", "pad"],
+		["Everything reads well and nothing covers the captain", ""],
+	]}
+
+
+## MENU > TESTS > GO THERE
+func test_go(name: String) -> void:
+	if name.begins_with("cave_"):
+		go_to_cave_spot(name)
+		return
+	match name:
+		"pond":
+			go_to_pond()
+		"wenna":
+			go_to_brask()
+			var p: Person = people.by_id.get("wenna")
+			if p == null or p.mode != "world":
+				return
+			var w: Vector3 = p.world_pos()
+			var at := w + Vector3(2.2, 0, 1.2)
+			captain.place_world(Vector3(at.x, place.height_at(at.x, at.z) + 0.05, at.z))
+			var d := w - at
+			captain.facing = Vector2(d.x, d.z).normalized()
+			rig.snap()
+		"far":
+			# Kaia joins the squad, holds 24 m off across the pad: too far to talk, so orders go by radio
+			go_to_brask()
+			var k: Person = people.by_id.get("kaia")
+			if k == null:
+				return
+			var c: Vector3 = captain.global_position
+			var at2 := Vector2(c.x + 20.0, c.z + 13.0)
+			k.place("world", at2)
+			people.join_squad(k)
+			k.order = "hold"
+			k.path.clear()
+			k.act = "holding here"
+			hud.refresh_squad()
+		_:
+			go_to_brask()
+
+
 func cycle_stance() -> void:
 	captain.stance = (captain.stance + 1) % 3
+
+
+## STATUS (Grigor 2026-12-15): relaxed (as before), sneak (kneel-walk, view cones show), combat (gun ready, kneeling
+## for now, cones show, combat orders). The squad copies it. The old crew demo had these (STSAY lines).
+const STATUS_SAY := {"relaxed": "Easy now. We will look around.", "sneak": "Quiet now. Shadows and cover.",
+		"combat": "Finding cover!"}
+var status := "relaxed"
+
+
+func set_status(s: String, speak := true) -> void:
+	if not STATUS_SAY.has(s):
+		return
+	status = s
+	if s == "relaxed":
+		captain.stance = 0
+	elif captain.stance == 0:
+		captain.stance = 1                # crawl stays crawl; combat kneels until the hunched pose is drawn
+	for p in people.squad:
+		p.status = s
+	if speak and not people.squad.is_empty():
+		people.say(people.squad[0], STATUS_SAY[s])
+	hud.refresh_squad()
+
+
+func cones_on() -> bool:
+	return status != "relaxed"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -231,6 +460,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## the nearest watcher who could see the captain; cover is judged against them
+## sneak routes (captain.gd round 3): how hidden a crouching body is at (x, z)
+func shelter_at(x: float, z: float) -> float:
+	return cover.shelter(Vector3(x, ground_height(x, z), z), Cover.STANCE_H[1]) if cover else 0.0
+
+
 func nearest_watcher() -> Watcher:
 	var best: Watcher = null
 	var bd := 1e9
@@ -256,8 +490,9 @@ func _process(delta: float) -> void:
 	cover_now = cover.evaluate(captain.global_position, captain.stance, spd, w.global_position if w else null)
 	_stance_btn.text = Cover.STANCE_NAME[captain.stance]
 	_cover_bar.size.x = lerpf(_cover_bar.size.x, 104.0 * (1.0 - cover_now["seen"]), minf(1.0, delta * 6.0))
-	_stance_btn.visible = not ui.open and not ui.hit_mode
-	_cover_bar.visible = _stance_btn.visible
+	# the HUD's round STANCE button (thumb slots, ring = how hidden) replaces the old bottom-right button + bar
+	_stance_btn.visible = false
+	_cover_bar.visible = false
 
 
 ## the weather on the captain picks his walk and idle (dust storm: forearm over the face, rain: hunched,
@@ -299,8 +534,12 @@ func _hf_follow() -> void:
 	var h: float = rig.camera.size
 	var vp := get_viewport().get_visible_rect().size
 	var w := h * vp.x / maxf(vp.y, 1.0)
-	var ext := clampf(ceilf(((w + h / sin(deg_to_rad(35.0))) * 0.71 + 40.0) / 64.0) * 64.0, HF_EXTENT, 512.0)
-	var snap := ext / 16.0
+	var need := clampf(ceilf(((w + h / sin(deg_to_rad(35.0))) * 0.71 + 40.0) / 64.0) * 64.0, HF_EXTENT, 512.0)
+	# shadow tier 2 (2026-12-14): the square carries a margin of one step each side and moves in steps of a sixth,
+	# so flying across the map redraws it about a third as often as with 1/16 steps (each redraw = every still
+	# caster twice + the mask bake)
+	var snap := need / 6.0
+	var ext := minf(need + snap * 2.0, 640.0)
 	var c := Vector2(snappedf(f.x, snap), snappedf(f.z, snap))
 	hf.view_center = c
 	hf.view_ext = ext
@@ -308,3 +547,9 @@ func _hf_follow() -> void:
 		return
 	_hf_c = c
 	hf.frame(c, ext, hf.z1, hf.march)
+
+
+## where the cave rock's mouth is (Halden has one; other places built on this scene may not)
+func _cave_lip() -> Vector3:
+	var v = place.get("cave_lip")
+	return v if v is Vector3 else Vector3.ZERO

@@ -1,0 +1,532 @@
+class_name PlanetStream
+extends PlanetWindow
+## The generated map as endless ground (planet round 3a): 255 m chunks are built round the captain as he walks and
+## dropped behind him, always from the same PlanetMap functions as the chart, so a lake, forest or canyon on the chart
+## is what he stands in. Local (0, 0) stays the landing spot (pad, Brask, crew); map metres = anchor + local metres.
+##   FINE chunks (within FINE_R of him): 2.5 m ground, collision, its own Foliage (plants, firs, rocks), its own cover map.
+##   COARSE chunks (out to COARSE_R): 8.5 m ground in the biome colours, nothing on it, so the edge never shows when zoomed out.
+## Builds are coroutines on a frame budget (no threads in the web build), one chunk at a time; the first chunk
+## under the pad is built before the first frame. A far walk (HOP_M from the landing spot) re-anchors: the scene
+## restarts there, because float precision thins out far from the origin (planet_main does that).
+## Same seed + anchor = same chunks, every time (per-chunk scatter seed).
+
+const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
+const CH := 255.0                 # chunk side (m): 102 cells of 2.5 m
+const FN := 103                   # fine vertices per side
+const FSTEP := 2.5
+const CN := 31                    # coarse vertices per side
+const CSTEP := 8.5
+const FINE_R := 300.0
+const COARSE_R := 1100.0
+const SKIRT := 3.0
+const HOP_M := 12000.0
+
+var chunks := {}                  # Vector2i -> {node, fine, mat, foliage, hm}
+var focus: Node3D
+var sfoliage: StreamFoliage
+var budget_us := 5000
+var loaded_fine := 0
+var loaded_coarse := 0
+var chunk_builds := 0
+var _queue := {}                  # Vector2i -> fine (bool), what still has to be built
+var _busy := false
+var _t0 := 0
+var _poll := 0.0
+var _pool: Array = []             # fine ground materials of dropped chunks (fx keeps a list of them, so they are reused)
+var _coarse_mat: ShaderMaterial
+var _cur: Node3D                  # the chunk node being scatter-built (solids go there)
+var _root: Node3D
+var _hf_dirty := false
+
+
+func _init() -> void:
+	super._init()
+
+
+# ------------------------------------------------------------------ plumbing
+func cell_of(x: float, z: float) -> Vector2i:
+	return Vector2i(floori((x + CH * 0.5) / CH), floori((z + CH * 0.5) / CH))
+
+
+func cell_dist(cell: Vector2i, p: Vector2) -> float:
+	var dx := maxf(absf(p.x - cell.x * CH) - CH * 0.5, 0.0)
+	var dz := maxf(absf(p.y - cell.y * CH) - CH * 0.5, 0.0)
+	return sqrt(dx * dx + dz * dz)
+
+
+func _slice() -> void:
+	if Time.get_ticks_usec() - _t0 > budget_us:
+		await get_tree().process_frame
+		_t0 = Time.get_ticks_usec()
+
+
+func build_ground() -> void:
+	top = 120.0
+	_root = Node3D.new()
+	_root.name = "Chunks"
+	add_child(_root)
+	_coarse_mat = _new_mat(false)
+
+
+func _new_mat(register: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = TERRAIN_SHADER
+	m.set_shader_parameter("use_bt", 1.0)
+	if register and main and main.get("fx") != null and main.fx:
+		main.fx.register_ground(m)
+	return m
+
+
+func build_props() -> void:
+	sfoliage = StreamFoliage.new()
+	sfoliage.name = "Foliage"
+	add_child(sfoliage)
+	foliage = sfoliage
+	_pad_furniture()
+	# the chunk under the pad first, all at once (no frame budget), then the ring round it
+	var saved := budget_us
+	budget_us = 1 << 60
+	_t0 = Time.get_ticks_usec()
+	_busy = true
+	_build_fine(Vector2i.ZERO)
+	_busy = false
+	budget_us = saved
+	_plan(Vector2.ZERO)
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if focus == null or not is_instance_valid(focus):
+		return
+	_poll -= delta
+	if _poll <= 0.0:
+		_poll = 0.25
+		_plan(Vector2(focus.global_position.x, focus.global_position.z))
+	if not _busy and not _queue.is_empty():
+		_run()
+	if _hf_dirty and not _busy:
+		_hf_dirty = false
+		_update_hf_ground(Vector2(focus.global_position.x, focus.global_position.z))
+
+
+## what should exist now round the captain p (local metres): queue what is missing, drop what is far
+func _plan(p: Vector2) -> void:
+	sfoliage.set_view(sfoliage.camera, sfoliage.focus)
+	var c0 := cell_of(p.x - COARSE_R, p.y - COARSE_R)
+	var c1 := cell_of(p.x + COARSE_R, p.y + COARSE_R)
+	var want := {}
+	for j in range(c0.y, c1.y + 1):
+		for i in range(c0.x, c1.x + 1):
+			var cell := Vector2i(i, j)
+			var d := cell_dist(cell, p)
+			if d < FINE_R:
+				want[cell] = true
+			elif d < COARSE_R:
+				want[cell] = false
+	for cell in want:
+		var fine: bool = want[cell]
+		var have: Dictionary = chunks.get(cell, {})
+		if have.is_empty() or (fine and not have["fine"]):
+			_queue[cell] = fine
+		elif not fine and have["fine"] and cell_dist(cell, p) > FINE_R + CH * 0.7:
+			_drop(cell)
+			_queue[cell] = false
+	for cell in chunks.keys():
+		if not want.has(cell) and cell_dist(cell, p) > COARSE_R + CH * 0.7:
+			_drop(cell)
+	for cell in _queue.keys():
+		if not want.has(cell):
+			_queue.erase(cell)
+
+
+func _drop(cell: Vector2i) -> void:
+	var c: Dictionary = chunks.get(cell, {})
+	if c.is_empty():
+		return
+	if c["fine"]:
+		loaded_fine -= 1
+		if c["foliage"]:
+			sfoliage.detach(c["foliage"])
+		_pool.append(c["mat"])
+	else:
+		loaded_coarse -= 1
+	c["node"].queue_free()
+	chunks.erase(cell)
+	_hf_dirty = true
+
+
+func _run() -> void:
+	_busy = true
+	var p := Vector2(focus.global_position.x, focus.global_position.z)
+	var best := Vector2i.ZERO
+	var bd := 1.0e12
+	for cell in _queue:
+		var d := cell_dist(cell, p) - (400.0 if _queue[cell] else 0.0)    # fine ones first
+		if d < bd:
+			bd = d
+			best = cell
+	var fine: bool = _queue[best]
+	_queue.erase(best)
+	_t0 = Time.get_ticks_usec()
+	if fine:
+		await _build_fine(best)
+	else:
+		await _build_coarse(best)
+	_busy = false
+
+
+# ------------------------------------------------------------------ chunk ground
+## builds the grid of n x n vertices (+1 margin each side) for a chunk: heights, normals, paint, biome colour
+func _grid(cell: Vector2i, n: int, step: float) -> Dictionary:
+	var ox := cell.x * CH - CH * 0.5
+	var oz := cell.y * CH - CH * 0.5
+	var w := n + 2
+	var hr := PackedFloat32Array()
+	hr.resize(w * w)
+	var mhs := PackedFloat32Array()
+	mhs.resize(w * w)
+	for j in range(-1, n + 1):
+		for i in range(-1, n + 1):
+			var x := ox + i * step
+			var z := oz + j * step
+			var mh := map.height(anchor.x + x, anchor.y + z)
+			mhs[(j + 1) * w + i + 1] = mh
+			hr[(j + 1) * w + i + 1] = rel_height(x, z, mh)
+		await _slice()
+	return {"hr": hr, "mh": mhs, "ox": ox, "oz": oz, "w": w}
+
+
+func _mesh(_cell: Vector2i, n: int, step: float, g: Dictionary) -> ArrayMesh:
+	var hr: PackedFloat32Array = g["hr"]
+	var mhs: PackedFloat32Array = g["mh"]
+	var w: int = g["w"]
+	var ox: float = g["ox"]
+	var oz: float = g["oz"]
+	var pv := PackedVector3Array()
+	var nv := PackedVector3Array()
+	var cv := PackedColorArray()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	pv.resize(n * n)
+	nv.resize(n * n)
+	cv.resize(n * n)
+	uv.resize(n * n)
+	uv2.resize(n * n)
+	for j in n:
+		for i in n:
+			var k := j * n + i
+			var gi := (j + 1) * w + i + 1
+			var x := ox + i * step
+			var z := oz + j * step
+			var h := hr[gi]
+			pv[k] = Vector3(x, h, z)
+			var dx := hr[gi - 1] - hr[gi + 1]
+			var dz := hr[gi - w] - hr[gi + w]
+			nv[k] = Vector3(dx, 2.0 * step, dz).normalized()
+			var sl := sqrt(dx * dx + dz * dz) / (2.0 * step)
+			var b := map.biome(anchor.x + x, anchor.y + z, mhs[gi])
+			cv[k] = paint_for(b, sl, x, z)
+			var sc: Color = PALETTES[b][0] if PALETTES.has(b) else PALETTES[&"desert"][0]
+			uv[k] = Vector2(sc.r, sc.g)
+			uv2[k] = Vector2(sc.b, 0.0)
+		if j % 8 == 7:
+			await _slice()
+	var idx := PackedInt32Array()
+	idx.resize((n - 1) * (n - 1) * 6 + 4 * (n - 1) * 6)
+	var q := 0
+	for j in n - 1:
+		for i in n - 1:
+			var a := j * n + i
+			idx[q] = a
+			idx[q + 1] = a + 1
+			idx[q + 2] = a + n
+			idx[q + 3] = a + 1
+			idx[q + 4] = a + n + 1
+			idx[q + 5] = a + n
+			q += 6
+	# skirts: the border vertices again, SKIRT m lower, so chunks of other resolutions never show a crack
+	var border: Array = []
+	var side0: Array = []
+	var side1: Array = []
+	var side2: Array = []
+	var side3: Array = []
+	for i in n:
+		side0.append(i)                          # z min
+		side1.append((n - 1) * n + i)            # z max
+		side2.append(i * n)                      # x min
+		side3.append(i * n + n - 1)              # x max
+	border = [side0, side1, side2, side3]
+	var base := pv.size()
+	for s in 4:
+		var list: Array = border[s]
+		for t in list.size():
+			var src: int = list[t]
+			pv.append(pv[src] - Vector3(0, SKIRT, 0))
+			nv.append(nv[src])
+			cv.append(cv[src])
+			uv.append(uv[src])
+			uv2.append(uv2[src])
+		for t in list.size() - 1:
+			var a0: int = list[t]
+			var a1: int = list[t + 1]
+			var b0 := base + t
+			var b1 := base + t + 1
+			if s == 0 or s == 3:
+				idx[q] = a0; idx[q + 1] = b0; idx[q + 2] = a1
+				idx[q + 3] = a1; idx[q + 4] = b0; idx[q + 5] = b1
+			else:
+				idx[q] = a0; idx[q + 1] = a1; idx[q + 2] = b0
+				idx[q + 3] = a1; idx[q + 4] = b1; idx[q + 5] = b0
+			q += 6
+		base += list.size()
+	idx.resize(q)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pv
+	arr[Mesh.ARRAY_NORMAL] = nv
+	arr[Mesh.ARRAY_COLOR] = cv
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+
+func _build_coarse(cell: Vector2i) -> void:
+	if chunks.has(cell):
+		_drop(cell)
+	var g: Dictionary = await _grid(cell, CN, CSTEP)
+	var mesh: ArrayMesh = await _mesh(cell, CN, CSTEP, g)
+	var node := Node3D.new()
+	node.name = "C%d_%d" % [cell.x, cell.y]
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _coarse_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+	_root.add_child(node)
+	chunks[cell] = {"node": node, "fine": false, "mat": null, "foliage": null, "hm": PackedFloat32Array()}
+	loaded_coarse += 1
+	chunk_builds += 1
+
+
+func _build_fine(cell: Vector2i) -> void:
+	var old: Dictionary = chunks.get(cell, {})
+	var g: Dictionary = await _grid(cell, FN, FSTEP)
+	var mesh: ArrayMesh = await _mesh(cell, FN, FSTEP, g)
+	var mat: ShaderMaterial = _pool.pop_back() if not _pool.is_empty() else _new_mat(true)
+	var node := Node3D.new()
+	node.name = "F%d_%d" % [cell.x, cell.y]
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(mesh.get_faces())
+	cs.shape = shape
+	body.add_child(cs)
+	node.add_child(body)
+	_root.add_child(node)
+	await _slice()
+	# plants, firs, rocks: this chunk's own Foliage
+	var f := Foliage.new()
+	f.name = "Foliage"
+	var rect := Rect2(cell.x * CH - CH * 0.5, cell.y * CH - CH * 0.5, CH, CH)
+	f.cover_rect = rect
+	f.cover_material = mat
+	node.add_child(f)
+	_cur = node
+	foliage = f
+	if _wants_firs(cell):
+		ForestKit.register_all(f)
+		if tree_mat == null:
+			tree_mat = ShaderMaterial.new()
+			tree_mat.shader = TREE
+		for nm in ForestKit.names:
+			f.mesh_mats[nm] = tree_mat
+	await _scatter_chunk(cell, rect)
+	foliage = sfoliage
+	f.commit(main.hf)
+	_cur = null
+	if not old.is_empty():
+		_drop(cell)                  # the coarse version it replaces
+	# keep the heights for the shadow ground texture
+	var hm := PackedFloat32Array()
+	hm.resize(FN * FN)
+	var hr: PackedFloat32Array = g["hr"]
+	var w: int = g["w"]
+	var tmax := top
+	for j in FN:
+		for i in FN:
+			var h := hr[(j + 1) * w + i + 1]
+			hm[j * FN + i] = h
+			tmax = maxf(tmax, h)
+	top = tmax
+	if main and main.get("hf") != null and main.hf:
+		main.hf.min_top = maxf(main.hf.min_top, top + 20.0)
+	chunks[cell] = {"node": node, "fine": true, "mat": mat, "foliage": f, "hm": hm}
+	sfoliage.attach(f, rect)
+	loaded_fine += 1
+	chunk_builds += 1
+	_hf_dirty = true
+
+
+func _wants_firs(cell: Vector2i) -> bool:
+	for j in 5:
+		for i in 5:
+			var x := cell.x * CH + (i - 2) * CH * 0.22
+			var z := cell.y * CH + (j - 2) * CH * 0.22
+			var b := biome_at(x, z)
+			if b == &"forest" or b == &"snow":
+				return true
+	return map.rain(anchor.x + cell.x * CH, anchor.y + cell.y * CH) > 0.4
+
+
+## the scatter rules of PlanetWindow, for one chunk (about a sixth of the window's counts), sliced on the frame budget
+func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
+	_rng.seed = int(absf(anchor.x) * 13.0 + absf(anchor.y) * 7.0) + cell.x * 73856093 + cell.y * 19349663 + 11
+	var has_fir := foliage.variants("fr:fir:grown").size() > 0
+	var x0 := rect.position.x
+	var z0 := rect.position.y
+	var placed := 0
+	var tries := 0
+	while placed < 26 and tries < 500:
+		tries += 1
+		var x := x0 + _rng.randf() * CH
+		var z := z0 + _rng.randf() * CH
+		if not free_spot(x, z, 2.0):
+			continue
+		var b := biome_at(x, z)
+		if b == &"salt_pan" or b == &"snow":
+			continue
+		var m := moisture(x, z)
+		if _rng.randf() > 0.2 + 0.8 * m:
+			continue
+		_clump(x, z, 2 + int(_rng.randf() * (2.0 + 5.0 * m)), 2.0 + 2.5 * _rng.randf())
+		placed += 1
+		if tries % 6 == 0:
+			await _slice()
+	for i in 200:
+		var x := x0 + _rng.randf() * CH
+		var z := z0 + _rng.randf() * CH
+		if free_spot(x, z) and biome_at(x, z) != &"salt_pan":
+			var m := moisture(x, z)
+			if _rng.randf() < 0.25 + 0.7 * m:
+				_grass(x, z, m)
+		if i % 25 == 0:
+			await _slice()
+	for i in 34:
+		var x := x0 + _rng.randf() * CH
+		var z := z0 + _rng.randf() * CH
+		if free_spot(x, z, 1.0) and biome_at(x, z) != &"salt_pan":
+			_bush(x, z, moisture(x, z))
+	await _slice()
+	if has_fir:
+		for i in 150:
+			var x := x0 + _rng.randf() * CH
+			var z := z0 + _rng.randf() * CH
+			var b := biome_at(x, z)
+			if not (b == &"forest" or (b == &"snow" and _rng.randf() < 0.15)):
+				continue
+			if not free_spot(x, z, 4.0) or slope_here(x, z) > 0.6:
+				continue
+			var key := "fr:fir:grown" if _rng.randf() < 0.55 else ("fr:fir:young" if _rng.randf() < 0.6 else "fr:fir:old")
+			var v: Array = foliage.variants(key)
+			if v.is_empty():
+				continue
+			var sc := _rng.randf_range(0.85, 1.25)
+			foliage.add(v[_rng.randi() % v.size()], Vector3(x, height_at(x, z) - 0.1, z), _rng.randf() * TAU, sc, "tree")
+			_solid_cyl(Vector3(x, 0, z), 0.35 * sc, 3.0)
+			if i % 20 == 0:
+				await _slice()
+	for i in 85:
+		var x := x0 + _rng.randf() * CH
+		var z := z0 + _rng.randf() * CH
+		if not free_spot(x, z, 1.0):
+			continue
+		var b := biome_at(x, z)
+		var w := clampf(slope_here(x, z) * 1.6, 0.0, 1.0)
+		if b == &"canyon" or b == &"cold_desert":
+			w = maxf(w, 0.45)
+		if _rng.randf() > 0.06 + 0.9 * w:
+			continue
+		var r := _rng.randf()
+		if r < 0.5:
+			_put("rock:boulderS", x, z, _rng.randf_range(0.7, 1.3), "rock", 0.0, false, 0.12)
+		elif r < 0.72:
+			_put("rock:boulderM", x, z, _rng.randf_range(0.8, 1.2), "rock", 0.0, true, 0.25)
+			_solid_cyl(Vector3(x, 0, z), 0.95, 1.4)
+		elif r < 0.84:
+			_put("rock:slab", x, z, _rng.randf_range(0.8, 1.3), "rock", 0.0, false, 0.1)
+		elif r < 0.94:
+			_put("rock:scree", x, z, _rng.randf_range(0.8, 1.2), "rock", 0.0, false, 0.08)
+		else:
+			_put("rock:boulderL", x, z, _rng.randf_range(0.8, 1.15), "rock", 0.0, true, 0.45)
+			_solid_cyl(Vector3(x, 0, z), 2.0, 2.6)
+	await _slice()
+	for i in 80:
+		var cx := x0 + _rng.randf() * CH
+		var cz := z0 + _rng.randf() * CH
+		if free_spot(cx, cz):
+			var k: String = ["clutter:twigs", "clutter:branch", "clutter:pebbles", "clutter:flatstones", "clutter:pebbles"][_rng.randi() % 5]
+			_put(k, cx, cz, _rng.randf_range(0.7, 1.3), "clutter", 0.0, false, 0.01)
+
+
+## solids (rocks, trunks) belong to the chunk being built, so they go when it goes
+func _solid_cyl(base: Vector3, radius: float, height: float, force := false) -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = radius
+	sh.height = height + 4.0
+	cs.shape = sh
+	body.add_child(cs)
+	body.position = Vector3(base.x, height_at(base.x, base.z) + height * 0.5 - 1.0, base.z)
+	(_cur if _cur else self).add_child(body)
+
+
+# ------------------------------------------------------------------ shadows: the ground height under the height field
+## the open-ground shadow reads a height texture; keep it centred on the captain from the fine chunks' own heights
+func _update_hf_ground(p: Vector2) -> void:
+	var c := cell_of(p.x, p.y)
+	var span := 3
+	var wpx := span * (FN - 1) + 1
+	var data := PackedFloat32Array()
+	data.resize(wpx * wpx)
+	var any := false
+	for cj in span:
+		for ci in span:
+			var cell := Vector2i(c.x - 1 + ci, c.y - 1 + cj)
+			var ch: Dictionary = chunks.get(cell, {})
+			if ch.is_empty() or not ch["fine"]:
+				continue
+			any = true
+			var hm: PackedFloat32Array = ch["hm"]
+			for j in FN:
+				var row := (cj * (FN - 1) + j) * wpx + ci * (FN - 1)
+				for i in FN:
+					data[row + i] = hm[j * FN + i]
+	if not any:
+		return
+	var img := Image.create_from_data(wpx, wpx, false, Image.FORMAT_RF, data.to_byte_array())
+	var x0 := (c.x - 1) * CH - CH * 0.5
+	var z0 := (c.y - 1) * CH - CH * 0.5
+	RenderingServer.global_shader_parameter_set("hf_ground", ImageTexture.create_from_image(img))
+	RenderingServer.global_shader_parameter_set("hf_ground_rect", Vector4(x0 - FSTEP * 0.5, z0 - FSTEP * 0.5, wpx * FSTEP, 1.0))
+
+
+## fx keeps a list of ground materials: hand it every chunk material made before it existed
+func register_all_ground(fx: Node) -> void:
+	fx.register_ground(_coarse_mat)
+	for c in chunks.values():
+		if c["mat"]:
+			fx.register_ground(c["mat"])
+
+
+## true while chunks are still being built or queued (tests wait on this)
+func idle() -> bool:
+	return not _busy and _queue.is_empty()

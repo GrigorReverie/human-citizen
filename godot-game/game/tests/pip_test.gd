@@ -129,6 +129,7 @@ func _process(d):
 		for z in ship.info["zones"]:
 			var hb: Array = ship.info["zones"][z]["hit_boxes"][0]
 			var c := Vector3((hb[0] + hb[1]) * 0.5, (hb[4] + hb[5]) * 0.5, -(hb[2] + hb[3]) * 0.5)
+			c = ship.global_transform * c
 			var got := ship.hit_zone(c - dir * 200.0, dir)
 			if got == z:
 				hits += 1
@@ -213,7 +214,12 @@ func _process(d):
 			# 5. walk round the ship: past the gear legs, under the belly, round the nose
 			route = [Vector3(-31, 0, 8), Vector3(-29, 0, 14), Vector3(-10, 0, 14), Vector3(12, 0, 13), Vector3(32, 0, 6), Vector3(33, 0, -6),
 				Vector3(12, 0, -14), Vector3(-10, 0, -14), Vector3(-29, 0, -14), Vector3(-34, 0, -8), Vector3(-34, 0, 4), Vector3(-2, 0, 2), Vector3(14, 0, 0)]
-			main.captain.global_position = Vector3(-31, 0.05, 8)
+			# the route is drawn in ship space (nose +X): turn it to the ship's parked heading
+			var sb: Transform3D = main.ship.global_transform
+			for i in route.size():
+				var w: Vector3 = sb * route[i]
+				route[i] = Vector3(w.x, 0, w.z)
+			main.captain.global_position = route[0] + Vector3(0, 0.05, 0)
 			step = 4
 			t = 0.0
 	elif step == 4:

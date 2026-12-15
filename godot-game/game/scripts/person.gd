@@ -42,6 +42,10 @@ var wave_t := 0.0
 var chat_with: Person
 var chat_t := 0.0
 var selected := false
+var status := "relaxed"          # relaxed | sneak | combat: copies the captain's
+var roe := "return"              # fire rule: hold | return | will
+var hp := 1.0                    # fights: 0 = down
+var shot_t := -99.0              # when someone last shot at them (seconds, game time)
 var ring: MeshInstance3D
 var drv := BodyDriver.new()     # outside: the shared rules (blast, weather, water) and body language
 var _phase := 0.0
@@ -80,6 +84,8 @@ func place(m: String, p: Vector2) -> void:
 func world_pos() -> Vector3:
 	if mode == "ship":
 		return main.interior.to_world(lp)
+	if mode == "t20":                       # riding in the T-20's hold (lp = the T-20's x, y)
+		return main.t20.spot_world(lp)
 	return Vector3(lp.x, main.ground_height(lp.x, lp.y), lp.y)
 
 
@@ -157,5 +163,8 @@ func _sync() -> void:
 	var vis := true
 	if mode == "ship" and fl:
 		vis = fl.inside >= 0.999 or (lp.x < -22.0 and fl.ramp > 0.5)
+		# the upper deck is peeled away while the captain is below: nobody stands on it in the picture
+		if vis and main.interior.deck_shown == "main" and main.interior.deck_of(lp) == "up":
+			vis = false
 	visible = vis
 	ring.visible = selected

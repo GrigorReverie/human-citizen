@@ -1,6 +1,7 @@
 #include "res://shaders/kit_shade.gdshaderinc"
 #include "res://fx/shaders/fx_wash.gdshaderinc"
 
+uniform float rock_paint_on = 0.0;   // 1 = rocks and cliffs: cave-test sandstone paint (kit_shade rock_paint)
 uniform float sway = 0.0;        // metres of lean per metre of height^1.5 at full wind (0 = rigid: rocks)
 uniform float flutter = 0.0;     // leaf flutter amount
 uniform float part = 0.0;        // how far it parts around a mover (bushes 1, trees 0)
@@ -70,7 +71,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = kit_light(vc, normalize(wn), wp, leafy, lift, sway <= 0.0, FRONT_FACING, FRAGCOORD.xy, INV_VIEW_MATRIX);
+	ALBEDO = kit_light(vc, normalize(wn), wp, leafy, lift, sway <= 0.0, FRONT_FACING, FRAGCOORD.xy, INV_VIEW_MATRIX, rock_paint_on);
 #ifdef KIT_PLANT
 	// never lose the captain: leaves between the camera and the captain thin out to a see-through window
 	// Grigor 2026-12-12: no see-through window, bushes simply hide the captain

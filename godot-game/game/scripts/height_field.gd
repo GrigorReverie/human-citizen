@@ -9,6 +9,7 @@ class_name HeightField
 
 const HEIGHT_PASS := preload("res://shaders/height_pass.gdshader")
 const SHADOW_MASK := preload("res://shaders/shadow_mask.gdshader")
+const MASK_SOFT := preload("res://shaders/shadow_mask_soft.gdshader")
 const BAKED := preload("res://ships/brask/P14_walk_top_h_rg.png")
 
 var origin := Vector2(-56, -56)     # world x, z of the buffer's top-left corner
@@ -20,15 +21,24 @@ var material: ShaderMaterial
 var top_vp: SubViewport
 var bot_vp: SubViewport
 var _empty: ImageTexture
-var _dirty := 2
+var _dirty := 2                    # > 0 while a pass still has to catch up with the newest change
+var _seq := 1                      # changes so far (mark_dirty / frame bump it)
+var _top_seq := 0                  # the change each pass last drew
+var _bot_seq := 0
+var _last_top := false
 var z1 := 39.0                     # top of the height range (grows when the ship flies high)
 var march := 80.0                 # longest shadow ray (m)
 var _cams: Array[Camera3D] = []
 ## still shadows (performance round 1): baked once the buffer and the sun hold still, live march while they move
 var still_shadows := true
 var mask_vp: SubViewport
+var soft_vp: SubViewport           # the mask softened once per bake (round 17); the mask viewport sits inside it
 var _mask_wait := 2                 # 2 = needs a bake, 1 = bake drawn this frame, 0 = valid
 var mask_bakes := 0
+## round 17: a mask stays usable while the square only MOVES (it keeps its own rect, hf_mask_rect), so following
+## the camera never flips the ground between baked and live shadows; it is dropped only when something in it moved
+## or the sun turned
+var _mask_ok := false
 
 
 func _init() -> void:
@@ -50,6 +60,11 @@ func _ready() -> void:
 
 
 func _build_mask() -> void:
+	soft_vp = SubViewport.new()
+	soft_vp.size = Vector2i(px, px)
+	soft_vp.transparent_bg = false
+	soft_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(soft_vp)
 	mask_vp = SubViewport.new()
 	mask_vp.size = Vector2i(px, px)
 	mask_vp.transparent_bg = false
@@ -57,7 +72,7 @@ func _build_mask() -> void:
 	mask_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	mask_vp.positional_shadow_atlas_size = 0
 	mask_vp.own_world_3d = true
-	add_child(mask_vp)
+	soft_vp.add_child(mask_vp)     # drawn before soft_vp each bake
 	var cam := Camera3D.new()
 	cam.cull_mask = 4
 	cam.current = true
@@ -71,12 +86,20 @@ func _build_mask() -> void:
 	q.material_override = m
 	q.position = Vector3(0, 0, -2)
 	cam.add_child(q)
-	RenderingServer.global_shader_parameter_set("hf_mask", mask_vp.get_texture())
+	var r := ColorRect.new()
+	r.size = Vector2(px, px)
+	var sm := ShaderMaterial.new()
+	sm.shader = MASK_SOFT
+	sm.set_shader_parameter("src", mask_vp.get_texture())
+	r.material = sm
+	soft_vp.add_child(r)
+	RenderingServer.global_shader_parameter_set("hf_mask", soft_vp.get_texture())
 
 
 ## the sun moved: the still shadows must be baked again (live march until then)
 func sun_changed() -> void:
 	_mask_wait = 2
+	_mask_ok = false
 
 
 func _pass(top: bool) -> SubViewport:
@@ -119,6 +142,9 @@ func _pass(top: bool) -> SubViewport:
 ## (view_ext > 0); on the ground it wins over the ship's own 112 m square, in the air the bigger one wins
 var view_center := Vector2.ZERO
 var view_ext := 0.0
+## the lowest top the buffer may have (m): a place with high ground (forest round 1: mountains to ~260 m) sets it, so
+## trees on the slopes stay inside the height range whatever the ship asks for
+var min_top := 0.0
 
 
 func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
@@ -127,11 +153,12 @@ func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
 		ext = view_ext
 	var texel := ext / float(px)
 	var o := Vector2(snappedf(center.x - ext * 0.5, texel), snappedf(center.y - ext * 0.5, texel))
-	var nz := maxf(39.0, ceilf(top / 8.0) * 8.0)
+	var nz := maxf(maxf(39.0, min_top), ceilf(top / 8.0) * 8.0)
 	if o.is_equal_approx(origin) and is_equal_approx(ext, extent) and is_equal_approx(nz, z1) and is_equal_approx(reach, march):
 		return
 	origin = o
 	extent = ext
+	_set_px(512 if ext >= 320.0 else 1024)      # speed round 3: a wide (flying) square uses a half-size map
 	z1 = nz
 	march = reach
 	var c := Vector3(origin.x + extent * 0.5, 0, origin.y + extent * 0.5)
@@ -145,7 +172,9 @@ func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
 	if mode == "live":
 		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
 		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, z1, march, 0.0))
-	mark_dirty()
+	_dirty = 2
+	_seq += 1
+	_mask_wait = 2
 
 
 func set_mode(m: String) -> void:
@@ -175,24 +204,43 @@ func set_steps(n: int) -> void:
 
 func mark_dirty() -> void:
 	_dirty = 2
+	_seq += 1
 	_mask_wait = 2
+	_mask_ok = false
 
 
 func _process(_delta: float) -> void:
-	if _dirty > 0 and mode == "live":
-		top_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		bot_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-		_dirty -= 1
+	# 2026-12-14 (speed round 2): a re-bake draws ONE pass per frame, top and bottom in turn, instead of both passes
+	# twice in a row (a hitch of four full caster passes every time the square moved). If something keeps changing
+	# the passes simply take turns. The still mask keeps its own rect meanwhile, so the ground does not jump.
+	if mode == "live" and (_top_seq < _seq or _bot_seq < _seq):
+		var do_top := _top_seq < _seq and (_bot_seq >= _seq or not _last_top)
+		if do_top:
+			top_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_top_seq = _seq
+		else:
+			bot_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_bot_seq = _seq
+		_last_top = do_top
+		_dirty = 1
+	else:
+		_dirty = 0
 	# still shadows: bake one frame after the buffer settles, use it the frame after that
 	var valid := false
 	if mode == "live" and still_shadows and _dirty == 0:
 		if _mask_wait == 2:
 			mask_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			soft_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 			_mask_wait = 1
 			mask_bakes += 1
+			# the bake draws this frame, before the main view: its rect goes with it
+			RenderingServer.global_shader_parameter_set("hf_mask_rect", Vector4(origin.x, origin.y, extent, 0.0))
 		elif _mask_wait == 1:
 			_mask_wait = 0
+			_mask_ok = true
 		valid = _mask_wait == 0
+	if mode == "live" and still_shadows and _mask_ok:
+		valid = true
 	RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if valid else 0.0, 0.3, 0.0, 0.0))
 
 
@@ -204,3 +252,14 @@ func add_caster(mi: MeshInstance3D) -> void:
 	h.material_override = material
 	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.add_child(h)
+
+
+func _set_px(n: int) -> void:
+	if n == px or top_vp == null:
+		return
+	px = n
+	for vp in [top_vp, bot_vp, mask_vp, soft_vp]:
+		vp.size = Vector2i(px, px)
+	for c in soft_vp.get_children():
+		if c is ColorRect:
+			c.size = Vector2(px, px)

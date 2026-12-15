@@ -10,6 +10,11 @@ const SIGHT := 75.0
 var main: Node3D
 var cover: Cover
 var title := "Watcher"
+var hostile := false            # placed from the test menu: shoots when it has noticed someone (world/combat.gd)
+var hp := 3                      # hostiles: three hits
+var fire_cd := 0.0
+var _alert_t := 0.0             # how long they have been in alert
+var _cool := 0.0                # after giving up the chase they ignore a faint notice for a while
 var beat: Array = []            # Vector3 points
 var notice := 0.0
 var state := "calm"
@@ -24,7 +29,7 @@ var _last := Vector3.ZERO
 
 
 func _ready() -> void:
-	_body = Body.make(main, Color("5b5a4a"))
+	_body = Body.make(main, Color("7a3b32") if hostile else Color("5b5a4a"))
 	add_child(_body)
 	drv.body = _body
 	if beat.size() > 0:
@@ -37,6 +42,8 @@ func _face(dir: Vector3, delta: float, rate := 4.0) -> void:
 
 
 func _process(delta: float) -> void:
+	if hp <= 0:
+		return
 	var cap: Node3D = main.captain
 	var to := cap.global_position - global_position
 	var dist := Vector2(to.x, to.z).length()
@@ -52,6 +59,9 @@ func _process(delta: float) -> void:
 			rate += sig * 1.8
 	if dist < c["noise"] * 16.0:
 		rate += 0.6
+	if _cool > 0.0:
+		_cool -= delta
+		rate = minf(rate, 0.25)
 	seen_now = rate
 	if rate > 0.02:
 		notice = minf(1.3, notice + rate * delta)
@@ -61,6 +71,13 @@ func _process(delta: float) -> void:
 	var moving := false
 	var wish := Vector3.ZERO                 # where they want to go (m/s); the shared rules decide how it goes
 	var arms: Array = _body.get_meta("arms")
+	# the Surveyor and the pad hand give up a chase after about 30 s (Grigor 2026-12-15); hostiles never do
+	_alert_t = _alert_t + delta if state == "alert" else 0.0
+	if _alert_t > 30.0 and not hostile:
+		notice = 0.0
+		state = "calm"
+		_alert_t = 0.0
+		_cool = 20.0
 	if notice >= 1.0:
 		state = "alert"
 	elif state == "alert" and notice < 0.6:

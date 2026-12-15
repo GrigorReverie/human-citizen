@@ -12,7 +12,8 @@ const SIZE := 640.0
 const N := 257                      # terrain vertices per side (2.5 m cells)
 const UP := Vector2(0.7071, -0.7071)
 const RIGHT := Vector2(0.7071, 0.7071)
-const CLIFF_S := 176.0              # the cliff band sits this far up-screen of the pad
+const CLIFF_S := 176.0
+var cave_lip := Vector3.ZERO          # world point on the floor at the cave rock's mouth (the generated cave starts here)              # the cliff band sits this far up-screen of the pad
 const SEED := 2026
 
 var main: Node3D
@@ -148,7 +149,7 @@ func build_ground() -> void:
 			nv[k] = normal_at(x, z)
 			cv[k] = _paint(x, z)
 	# the pond's fine patch replaces the coarse cells under it (2.5 m cells are too coarse for a shore)
-	var pr := pond.patch_rect()
+	var pr := pond.patch_rect() if pond else Rect2(-1.0e6, -1.0e6, 0.0, 0.0)   # no pond (generated planet windows): no fine patch
 	var pi0 := roundi((pr.position.x + SIZE * 0.5) / step)
 	var pj0 := roundi((pr.position.y + SIZE * 0.5) / step)
 	var pn := roundi(pr.size.x / step)
@@ -179,9 +180,10 @@ func build_ground() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = TERRAIN
 	_ground_mesh("Terrain", mesh, m)
-	add_child(pond)
-	pond._bake(self)
-	_pond_patch(pv, pi0, pj0, pn, m)
+	if pond:
+		add_child(pond)
+		pond._bake(self)
+		_pond_patch(pv, pi0, pj0, pn, m)
 
 
 func _ground_mesh(nm: String, mesh: ArrayMesh, m: Material) -> void:
@@ -320,7 +322,7 @@ func _put(key: String, x: float, z: float, scl: float, kind: String, dens := 0.0
 		return
 	var name: String = v[_rng.randi() % v.size()]
 	var yaw := _rng.randf() * TAU
-	if pond.keep_out(x, z, 3.0 if kind == "rock" or kind == "tree" else 1.2):
+	if pond and pond.keep_out(x, z, 3.0 if kind == "rock" or kind == "tree" else 1.2):
 		return                               # (the draws above still happen, so the rest of the scatter is unchanged)
 	foliage.add(name, Vector3(x, height_at(x, z) - sink, z), yaw, scl, kind, dens, block)
 
@@ -408,9 +410,18 @@ func _thicket(cx: float, cz: float) -> void:
 func _landmarks() -> void:
 	for c in [Vector2(-30, 63), Vector2(-15, 68), Vector2(-45, 70), Vector2(4, 64), Vector2(-28, 80), Vector2(-60, 62)]:
 		_thicket(c.x, c.y)
+	# the cave rock: its mouth turned square to the camera (cave generator round 2), so the generated cave behind it
+	# runs straight into the scene like its plate; solid all round except the mouth and its throat
 	var o := RIGHT * -120.0 + UP * 62.0
-	foliage.add(foliage.variants("rock:outcrop")[0], Vector3(o.x, height_at(o.x, o.y) - 0.6, o.y), deg_to_rad(-45.0), 1.0, "rock", 0.0, true, true)
-	_solid_cyl(Vector3(o.x, 0, o.y), 9.5, 12.0)
+	foliage.add(foliage.variants("rock:outcrop")[0], Vector3(o.x, height_at(o.x, o.y) - 0.6, o.y), deg_to_rad(-90.0), 1.0, "rock", 0.0, true, true)
+	var toward := -UP                          # the mouth looks at the camera
+	var side := RIGHT
+	_solid_cyl(Vector3(o.x, 0, o.y) - Vector3(toward.x, 0, toward.y) * 1.2, 8.0, 12.0)
+	for sg in [-1.0, 1.0]:
+		var c: Vector2 = o + toward * 6.6 + side * sg * 5.4
+		_solid_cyl(Vector3(c.x, 0, c.y), 2.6, 12.0)
+	var lip := o + toward * 8.4
+	cave_lip = Vector3(lip.x, height_at(lip.x, lip.y), lip.y)
 	var t := Vector2(-52.0, wash_z(-52.0) - 9.0)
 	foliage.add(foliage.variants("plant:tree:live")[0], Vector3(t.x, height_at(t.x, t.y) - 0.1, t.y), 0.6, 1.15, "tree", 0.0, false, true)
 	_solid_cyl(Vector3(t.x, 0, t.y), 0.35, 3.0)

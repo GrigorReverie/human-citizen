@@ -7,6 +7,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 uniform sampler2D col : source_color, filter_linear, repeat_disable;
 uniform vec4 frame = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 ghost : source_color = vec4(0.94, 0.9, 0.82, 1.0);
+uniform float strength = 0.28;   // Grigor 2026-12-14: ghost only, but less visible (was 0.5)
 uniform float push = 0.7;
 uniform sampler2D nrm : filter_linear, repeat_disable;   // b = height on him: what is sunk (water, snow) shows no ghost
 uniform float sink = 0.0;
@@ -31,5 +32,5 @@ void fragment() {
 	vp.xyz /= vp.w;
 	float hidden = step(VERTEX.z + 0.08, vp.z);
 	ALBEDO = ghost.rgb;
-	ALPHA = hidden * 0.5 * step(0.5, a);
+	ALPHA = hidden * strength * step(0.5, a);
 }

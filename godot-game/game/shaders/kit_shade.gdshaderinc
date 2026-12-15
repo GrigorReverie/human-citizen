@@ -7,8 +7,25 @@ uniform float wet_dark = 0.3;
 
 // vc = paint as stored (vertex colour), n = normal, wp = world point, leafy = leaf amount (vertex alpha),
 // lift = plants test sun shadows from this far above their own crown, rigid = rocks (back faces flip the normal)
-vec3 kit_light(vec3 vc, vec3 n, vec3 wp, float leafy, float lift, bool rigid, bool front, vec2 frag, mat4 inv_view) {
+// Rock and cliff paint (2026-12-14, Grigor liked the softer cliffs of the cave test): the vertex colour reaches the
+// shader already linear, so rocks skip the second pow (that made them dark brick red). Then the cave-test sandstone:
+// warm salmon sandstone, cream strata lines that follow world height, pale bleached tops.
+vec3 rock_paint(vec3 vc, vec3 n, vec3 wp) {
+	vec3 a = mix(vec3(dot(vc, vec3(0.3, 0.55, 0.15))), vc, 0.7) * vec3(1.04, 1.0, 0.98);
+	vec3 pale = vec3(0.8, 0.6, 0.42);
+	float s = wp.y / 0.34 + (wx_noise(wp.xz * 0.11) - 0.5) * 3.2 + (wx_noise(wp.xz * 0.8 + wp.y * 0.7) - 0.5) * 0.7;
+	float stripe = smoothstep(0.42, 0.78, abs(fract(s) - 0.5) * 2.0);
+	float thick = smoothstep(0.35, 0.7, wx_noise(vec2(floor(s) * 0.37, 1.7)));
+	a = mix(a, pale, stripe * mix(0.34, 0.66, thick));
+	a = mix(a, pale * 1.04, smoothstep(0.55, 0.9, n.y) * 0.55);
+	return a;
+}
+
+vec3 kit_light(vec3 vc, vec3 n, vec3 wp, float leafy, float lift, bool rigid, bool front, vec2 frag, mat4 inv_view, float rock) {
 	vec3 a = pow(vc, vec3(2.2));
+	if (rock > 0.5) {
+		a = rock_paint(vc, n, wp);
+	}
 #ifdef KIT_PLANT
 	// paint, not photo: a little more colour than the raw palette
 	a = clamp(mix(vec3(dot(a, vec3(0.3, 0.55, 0.15))), a, 1.3) * 1.2, 0.0, 1.0);
@@ -25,7 +42,7 @@ vec3 kit_light(vec3 vc, vec3 n, vec3 wp, float leafy, float lift, bool rigid, bo
 	// a plant is a loose volume in the height buffer: testing from inside it would shade every leaf, so the test
 	// starts above its own crown (other things still shade it) and the form comes from the foliage normals
 	float vis = sun_visibility(wp + vec3(0.0, lift, 0.0), lift > 0.0 ? vec3(0.0, 1.0, 0.0) : n, frag);
-	vec3 lit = paint_light(a, n, vis);
+	vec3 lit = paint_light(a, n, vis) + a * lamp_light(wp, n);
 #ifdef KIT_PLANT
 	// plants are drawn after the thin-line pass (leaf cards would turn into a scribble of lines), so they get
 	// a painted edge instead: the clump darkens and warms where it turns away from the camera

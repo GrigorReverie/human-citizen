@@ -98,6 +98,7 @@ var by_id := {}
 var squad: Array[Person] = []
 var ties := {}
 var deeds := []
+var leads: Array = []             # town news passed on to the captain (the JOBS app's journal lists them)
 var card_person: Person
 var _rng := RandomNumberGenerator.new()
 var _nav_wait := -1
@@ -176,6 +177,11 @@ func all_aboard() -> void:
 
 # ------------------------------------------------------------------ talking (voices, not overlays)
 func say(p: Person, line: String) -> void:
+	# the captain's own line stays on the card only for the answer it asked for
+	if p.get_meta("you_pending", false):
+		p.set_meta("you_pending", false)
+	elif p.has_meta("you_said"):
+		p.remove_meta("you_said")
 	p.log.append(line)
 	if p.log.size() > 12:
 		p.log.pop_front()
@@ -243,6 +249,7 @@ func _process(delta: float) -> void:
 		_crew_brain(p, dt, cpos)
 	for p in pad:
 		_pad_brain(p, dt, cpos)
+	_make_room(dt)
 	_chat_tick -= dt
 	if _chat_tick <= 0.0:
 		_chat_tick = 1.0
@@ -250,8 +257,77 @@ func _process(delta: float) -> void:
 	for p in everyone:
 		p.selected = p.get_meta("sel", false)
 		p.step(dt)
-	if card_person and not _can_talk(card_person):
-		main.hud.close_card()
+
+
+## round 3 (tap to move): someone standing about as the captain walks at them takes a step to the side (ramp,
+## corridors, the pad), then goes back to where they stood (and faces the way they did) once he has passed.
+## Walking people, his squad on his trail, the one he is talking to and crew sitting a flight out don't.
+const ROOM_NEAR := 1.4
+const ROOM_STEP := 1.1
+func _make_room(dt: float) -> void:
+	var cap = main.captain
+	var cpos: Vector3 = cap.global_position
+	var moving: bool = cap.mode != "seat" and cap.moving_speed > 0.4
+	var fwd := Vector3(cap.facing.x, 0.0, cap.facing.y)
+	if main.flight.phase != "parked":
+		# the ship is getting ready or flying: crew go to their stations, nobody steps aside or walks back
+		for p in everyone:
+			p.remove_meta("room_back")
+			p.set_meta("room_go", false)
+		return
+	for p in everyone:
+		var cd: float = p.get_meta("room_cd", 0.0)
+		if cd > 0.0:
+			p.set_meta("room_cd", cd - dt)
+		var back: Dictionary = p.get_meta("room_back", {})
+		var rel := p.world_pos() - cpos
+		var flat := Vector2(rel.x, rel.z)
+		if not back.is_empty():
+			# he has gone by: back to the spot (unless their own day moved them on meanwhile)
+			if p.arrived() and flat.length() > 2.6 and absf(rel.y) < 2.0:
+				if p.mode == back["m"] and p.lp.distance_to(back["p"]) > 0.15:
+					if p.go_to(back["m"], back["p"]):
+						p.set_meta("room_go", true)
+					else:
+						p.remove_meta("room_back")
+				else:
+					p.yaw = back["yaw"]
+					p.remove_meta("room_back")
+			elif not p.arrived() and p.get_meta("room_go", false) == false:
+				p.remove_meta("room_back")          # off on their own errand
+			continue
+		if not moving or cd > 0.0 or p == card_person or not p.visible or not p.arrived():
+			continue
+		if p.order == "follow" or p.act == "at flight station":
+			continue
+		if absf(rel.y) > 1.2 or flat.length() > ROOM_NEAR:
+			continue
+		var f2 := Vector2(fwd.x, fwd.z)
+		if f2.dot(flat) < -0.2:
+			continue                               # behind him
+		var side := Vector2(-f2.y, f2.x)
+		var sgn := 1.0 if side.dot(flat) >= 0.0 else -1.0
+		var home := {"m": p.mode, "p": p.lp, "yaw": p.yaw}
+		var moved := false
+		for k in [sgn, -sgn]:
+			var wd: Vector2 = side * k * ROOM_STEP + f2 * 0.35
+			var tgt: Vector2 = p.lp + wd
+			if p.mode == "ship":
+				var lv: Vector3 = main.ship.global_transform.basis.inverse() * Vector3(wd.x, 0.0, wd.y)
+				tgt = p.lp + Vector2(lv.x, lv.z)
+				if not main.interior.walkable(tgt):
+					continue
+			if p.go_to(p.mode, tgt):
+				moved = true
+				break
+		p.set_meta("room_cd", 2.5)
+		if moved:
+			p.set_meta("room_back", home)
+			p.set_meta("room_go", true)
+			p.chat_with = null
+	for p in everyone:
+		if p.get_meta("room_go", false) and p.arrived():
+			p.set_meta("room_go", false)
 
 
 func _near(p: Person, cpos: Vector3) -> float:
@@ -315,6 +391,10 @@ func _crew_brain(p: Person, dt: float, cpos: Vector3) -> void:
 			if p.arrived():
 				p.order = "hold"
 				p.act = "holding where you sent them"
+				var f: Vector2 = p.get_meta("face_to", Vector2.ZERO)
+				if f != Vector2.ZERO:
+					# ship space shares the world axes while she sits at the landing heading (person.gd)
+					p.yaw = atan2(-f.x, -f.y)
 			return
 	if fl.phase != "parked":
 		# flight stations
@@ -400,6 +480,7 @@ func join_squad(p: Person) -> void:
 	if not squad.has(p):
 		squad.append(p)
 	p.order = "follow"
+	p.status = String(main.get("status")) if main.get("status") != null else "relaxed"
 	p.set_meta("trail", false)
 	p.repath = 0.0
 	p.path.clear()
@@ -420,27 +501,53 @@ func selected() -> Array[Person]:
 	return out
 
 
-## send the selected crew to a spot; they hold there. The selection clears after each send.
-func send(m: String, target: Vector2) -> bool:
+## send the selected crew to a spot; they hold there. Once they are on their way the selection clears and the
+## finger is the captain's again (Grigor 2026-12-14 07:43Z, replacing round 1's "selection stays").
+## facing (optional, same space as target): a hold-drag on the spot. They stand in a line across that direction,
+## 1.2 m apart, and turn that way when they arrive; without it they gather round the spot as before.
+func send(m: String, target: Vector2, facing := Vector2.ZERO, spacing := 1.2) -> bool:
 	var sel := selected()
 	var ok := false
+	var slots := formation(target, facing, sel.size(), spacing)
 	for i in sel.size():
 		var p := sel[i]
-		var off := Vector2.ZERO
-		if i > 0:
-			off = Vector2(cos(i * 2.4), sin(i * 2.4)) * 0.9
-		var t := target + off
+		if p.hp <= 0.0:
+			continue                      # down: no orders
+		var t: Vector2 = slots[i]
 		if m == "ship" and not main.interior.walkable(t):
 			t = target
 		if p.go_to(m, t, false):
 			p.order = "goto"
 			p.act = "moving to the spot you pointed at"
+			p.set_meta("face_to", facing.normalized() if facing.length() > 0.01 else Vector2.ZERO)
 			ok = true
-		p.set_meta("sel", false)
 	if ok and not sel.is_empty():
 		say(sel[0], "Moving." if sel.size() == 1 else "Moving, Captain.")
+		for p in sel:
+			p.set_meta("sel", false)
 	main.hud.refresh_squad()
 	return ok
+
+
+## where each of n people stands for a send (the hold-drag arc draws the same slots)
+static func formation(target: Vector2, facing: Vector2, n: int, spacing := 1.2) -> Array:
+	var out := []
+	if facing.length() > 0.01:
+		var f := facing.normalized()
+		var side := Vector2(-f.y, f.x)
+		for i in n:
+			out.append(target + side * (i - (n - 1) * 0.5) * spacing)
+		return out
+	for i in n:
+		out.append(target + (Vector2(cos(i * 2.4), sin(i * 2.4)) * 0.9 if i > 0 else Vector2.ZERO))
+	return out
+
+
+## nobody selected any more: the finger is the captain's again
+func clear_selection() -> void:
+	for p in squad:
+		p.set_meta("sel", false)
+	main.hud.refresh_squad()
 
 
 # ------------------------------------------------------------------ pad people
@@ -670,6 +777,20 @@ func do(p: Person, action: String) -> void:
 			p.path.clear()
 			p.act = "holding here"
 			say(p, "Holding here.")
+		"come":
+			# come to the captain and wait beside him (does not join the squad)
+			var cap = main.captain
+			var cm: String = "world" if cap.mode == "world" else "ship"
+			if main.flight.airborne() and p.mode != cm:
+				say(p, "Not while we're in the air, Captain.")
+				return
+			if not p.go_to(cm, cap.pos2() + Vector2(1.2, 0.8), false):
+				say(p, "Can't find a way to you, Captain.")
+				return
+			p.order = "goto"
+			p.set_meta("face_to", Vector2.ZERO)
+			p.act = "coming to you"
+			say(p, "On my way, Captain.")
 		"post":
 			leave_squad(p)
 			p.order = ""
@@ -696,7 +817,10 @@ func do(p: Person, action: String) -> void:
 			if p.tie <= -10.0:
 				say(p, "Ask someone else.")
 			else:
-				say(p, _rumour(p))
+				var line := _rumour(p)
+				say(p, line)
+				if line != "Nothing worth passing on." and not leads.has([p.first, line]):
+					leads.append([p.first, line])
 		"help":
 			_deed(p, 8.0, "helped")
 			say(p, "Thanks for the hand with %s. I will remember that." % _gerund(p))
