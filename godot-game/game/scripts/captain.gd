@@ -410,7 +410,8 @@ func _physics_process(delta: float) -> void:
 		sprite.slope = sg.way
 	if stance != 0:
 		running = false
-	var target: float = (RUN if running else WALK) * amount * STANCE_SPEED[stance]
+	var pk: float = main.systems.speed_factor() if main.get("systems") else 1.0
+	var target: float = (RUN if running else WALK) * amount * STANCE_SPEED[stance] * pk
 	if sprite:
 		target = minf(target, sprite.top_speed(RUN if running else WALK, stance) * amount)   # deep ground, limp, fainted ...
 	if mode == "world":
