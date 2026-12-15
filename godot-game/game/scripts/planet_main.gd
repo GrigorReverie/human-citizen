@@ -128,6 +128,34 @@ func _toggle_chart() -> void:
 	chart_layer.add_child(v)
 
 
+## nearest landable ground of a biome to the captain (map metres), searched outward in rings up to 300 km; INF if none
+func nearest_biome(b: StringName) -> Vector2:
+	var c: Vector2 = place.anchor + Vector2(captain.global_position.x, captain.global_position.z)
+	for ring in range(1, 61):
+		var r := ring * 5000.0
+		var n := mini(8 + ring * 2, 40)
+		for k in n:
+			var a := TAU * k / float(n) + ring * 0.37
+			var q: Vector2 = c + Vector2(cos(a), sin(a)) * r
+			if absf(q.x) > PlanetMap.HALF - 3000.0 or absf(q.y) > PlanetMap.HALF - 3000.0:
+				continue
+			if map.biome(q.x, q.y) == b:
+				var l := map.landing_near(q)
+				if map.biome(l.x, l.y) == b:
+					return l
+	return Vector2.INF
+
+
+## the `n` nearest map places of a kind ("town" or "cave"), nearest first: [{name, pos, km}]
+func nearest_places(kind: String, n: int) -> Array:
+	var c: Vector2 = place.anchor + Vector2(captain.global_position.x, captain.global_position.z)
+	var out: Array = []
+	for p in map.places_of(kind):
+		out.append({"name": p["name"], "pos": p["pos"], "km": (p["pos"] as Vector2).distance_to(c) / 1000.0})
+	out.sort_custom(func(a, b): return a["km"] < b["km"])
+	return out.slice(0, n)
+
+
 ## land at the dry spot nearest `p` (map metres) on the same map: rebuild the window and restart the scene
 func travel_to(p: Vector2) -> void:
 	next_anchor = map.landing_near(p)
