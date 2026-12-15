@@ -58,6 +58,10 @@ var _health0 := 1.0
 var _cover_cache := {}             # "x,z" key of the selected spot -> [[pos, full]]
 var _cover_key := ""
 var _banner_t := 0.0
+var _test: Btn
+var _tbtns: Array = []             # PLACE HOSTILE / CLEAR / FIRE on-off
+var _test_open := false
+var _arm_hostile := false
 
 
 # ------------------------------------------------------------------ little icons (one hairline weight)
@@ -382,6 +386,28 @@ func _ready() -> void:
 	_undo.round = true
 	_undo.tapped.connect(undo)
 	ui_root.add_child(_undo)
+	_test = Btn.new("", "Test")
+	_test.round = true
+	_test.tapped.connect(func():
+		_test_open = not _test_open
+		_arm_hostile = false)
+	ui_root.add_child(_test)
+	for tb in [["Place hostile", func():
+			_arm_hostile = true
+			_test_open = false
+			banner = "Tap the ground to place a hostile."
+			_banner_t = 6.0],
+			["Clear hostiles", func():
+			main.combat.clear_hostiles()
+			_test_open = false],
+			["Hostiles fire", func():
+			main.combat.fire_on = not main.combat.fire_on
+			main.ui.toast("Hostiles fire: " + ("on" if main.combat.fire_on else "off"))]]:
+		var tbtn := Btn.new("", String(tb[0]))
+		tbtn.round = true
+		tbtn.tapped.connect(tb[1])
+		ui_root.add_child(tbtn)
+		_tbtns.append(tbtn)
 	_close = Btn.new("x", "")
 	_close.round = true
 	_close.tapped.connect(close)
@@ -464,6 +490,8 @@ func close() -> void:
 	if not is_open:
 		return
 	is_open = false
+	_test_open = false
+	_arm_hostile = false
 	get_tree().paused = false
 	board.visible = false
 	ui_root.visible = false
@@ -656,6 +684,15 @@ func _end_of(u: Dictionary) -> Vector2:
 
 
 func tap(sp: Vector2) -> void:
+	if _arm_hostile:
+		_arm_hostile = false
+		var hw := to_world(sp)
+		main.combat.place_hostile(hw.x, hw.y)
+		banner = ""
+		return
+	if _test_open:
+		_test_open = false
+		return
 	# a marker first: tap someone to pick them
 	for i in units.size():
 		if to_screen(unit_pos(units[i])).distance_to(sp + Vector2(0, 14)) < 26.0:
@@ -1091,6 +1128,16 @@ func _layout() -> void:
 	_undo.size = Vector2(66, 34)
 	_undo.position = Vector2(_close.position.x - 74.0, mt + 3)
 	_undo.visible = not tall
+	_test.size = Vector2(60, 34)
+	_test.position = Vector2(_close.position.x - (74.0 if tall else 148.0), mt + 3)
+	_test.lit = _test_open or _arm_hostile
+	_test.queue_redraw()
+	for i in _tbtns.size():
+		var tb2: Btn = _tbtns[i]
+		tb2.visible = _test_open
+		tb2.size = Vector2(130, 34)
+		tb2.position = Vector2(vs.x - mr - 130.0, mt + 50.0 + i * 40.0)
+		tb2.queue_redraw()
 	# roster
 	var top := mt + 48.0
 	if tall:

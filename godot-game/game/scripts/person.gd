@@ -42,6 +42,10 @@ var wave_t := 0.0
 var chat_with: Person
 var chat_t := 0.0
 var selected := false
+var status := "relaxed"          # relaxed | sneak | combat: copies the captain's
+var roe := "return"              # fire rule: hold | return | will
+var hp := 1.0                    # fights: 0 = down
+var shot_t := -99.0              # when someone last shot at them (seconds, game time)
 var ring: MeshInstance3D
 var drv := BodyDriver.new()     # outside: the shared rules (blast, weather, water) and body language
 var _phase := 0.0

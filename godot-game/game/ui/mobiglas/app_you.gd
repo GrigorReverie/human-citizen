@@ -130,11 +130,14 @@ func build() -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 6)
 	row.add_theme_constant_override("v_separation", 6)
-	for i in 3:
-		var ch := MgStyle.Chip.new(["Stand", "Kneel", "Crawl"][i])
+	for i in 5:
+		var ch := MgStyle.Chip.new(["Relaxed", "Sneak", "Combat", "Kneel", "Crawl"][i])
 		var k2 := i
 		ch.tapped.connect(func():
-			main.captain.stance = k2
+			if k2 < 3:
+				main.set_status(["relaxed", "sneak", "combat"][k2])
+			else:
+				main.captain.stance = k2 - 2
 			_t = 0.0)
 		row.add_child(ch)
 		_stance.append(ch)
@@ -263,8 +266,8 @@ func tick(dt: float) -> void:
 	_put("Rest", v.rest, v.rest < 0.3)
 	_put("O2", v.o2, v.o2 < 0.5)
 	_bars["O2"][0].visible = v.o2 < 0.999
-	for i in 3:
-		var lit: bool = cap.stance == i
+	for i in 5:
+		var lit: bool = (["relaxed", "sneak", "combat"][i] == main.status) if i < 3 else (cap.stance == i - 2)
 		if _stance[i].lit != lit:
 			_stance[i].lit = lit
 			_stance[i].queue_redraw()
