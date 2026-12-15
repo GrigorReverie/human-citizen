@@ -39,6 +39,7 @@ var _root: Node3D
 var _hf_dirty := false
 var _sheet_mat: StandardMaterial3D
 var cave_lips: Array = []                 # {lip: Vector3 (local), id: String, name} of the cave rocks that are built now
+var _roofs: Array = []                    # {mi, rect}: roofs that fade while the captain is under them
 var _clear: Array = []                    # Vector3(x, z, r): town ground, kept free of plants
 
 
@@ -101,6 +102,10 @@ func build_props() -> void:
 func _process(delta: float) -> void:
 	if focus == null or not is_instance_valid(focus):
 		return
+	_roofs = _roofs.filter(func(r): return is_instance_valid(r["mi"]))
+	var fp := Vector2(focus.global_position.x, focus.global_position.z)
+	for r in _roofs:
+		r["mi"].visible = not (r["rect"] as Rect2).has_point(fp)
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = 0.25
@@ -443,20 +448,23 @@ const CAVE_SEEDS := ["deep_3", "deep_6", "deep_15", "medium_2", "medium_7", "med
 ## the map's towns and caves that lie in this chunk, at the spots the chart marks them
 func _features(cell: Vector2i, rect: Rect2) -> void:
 	var idx := 0
+	var tn := 0
 	for p in map.places():
 		idx += 1
+		if p["kind"] == "town":
+			tn += 1
 		if p["kind"] == "home":
 			continue
 		var q: Vector2 = p["pos"] - anchor
 		if not rect.has_point(q) or is_water(q.x, q.y):
 			continue
 		if p["kind"] == "town":
-			_town(q)
+			_town(q, tn)
 		elif p["kind"] == "cave":
 			_cave_rock(q, p, idx, cell)
 
 
-func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> void:
+func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size + Vector3(0, 0.8, 0)
@@ -473,77 +481,13 @@ func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> void:
 		cs.shape = sh
 		body.add_child(cs)
 		mi.add_child(body)
+	return mi
 
 
-## a greybox outpost of Halden's parts at real sizes: office, dome, shed, tanks, mast, lamps (storeys 3 m, doors 2.2 m)
-func _town(q: Vector2) -> void:
-	_clear.append(Vector3(q.x, q.y, 34.0))
-	var at := func(dx: float, dz: float) -> Vector3: return Vector3(q.x + dx, height_at(q.x + dx, q.y + dz), q.y + dz)
-	var wall := Color("bdb8ac")
-	var wall2 := Color("a9a08e")
-	var dark := Color("3b3f44")
-	var steel := Color("8e9296")
-	var glass := Color("7d9fae")
-	_blk(at.call(-8.0, -6.0), Vector3(12, 6, 6), wall)
-	_blk(at.call(-8.0, -6.0) + Vector3(0, 6, 0), Vector3(12.5, 0.3, 6.5), dark, false)
-	_blk(at.call(-8.0, -2.95) + Vector3(-3.5, 0, 0), Vector3(1.2, 2.2, 0.08), dark, false)
-	for wx in [-0.5, 2.2, 4.6]:
-		_blk(at.call(-8.0, -2.95) + Vector3(wx, 1.1, 0), Vector3(1.6, 1.0, 0.08), glass, false)
-	_blk(at.call(8.0, 6.0), Vector3(10, 4.5, 0.4), wall)
-	_blk(at.call(3.2, 9.0), Vector3(0.4, 4.5, 7), wall)
-	_blk(at.call(12.8, 9.0), Vector3(0.4, 4.5, 7), wall)
-	_blk(at.call(8.0, 9.0) + Vector3(0, 4.5, 0), Vector3(10.6, 0.3, 7.6), dark, false)
-	for tx in [-18.0, -11.5]:
-		var cyl := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 2.2
-		cm.bottom_radius = 2.2
-		cm.height = 5.4
-		cyl.mesh = cm
-		cyl.material_override = main.toon(steel)
-		var tp: Vector3 = at.call(tx, 8.0)
-		cyl.position = tp + Vector3(0, 2.3, 0)
-		_cur.add_child(cyl)
-		main.hf.add_caster(cyl)
-		_solid_cyl(Vector3(tp.x, 0, tp.z), 2.2, 5.0)
-	var mp: Vector3 = at.call(14.0, -14.0)
-	var mast := MeshInstance3D.new()
-	var mm := CylinderMesh.new()
-	mm.top_radius = 0.16
-	mm.bottom_radius = 0.16
-	mm.height = 18.0
-	mast.mesh = mm
-	mast.material_override = main.toon(steel)
-	mast.position = mp + Vector3(0, 8.8, 0)
-	_cur.add_child(mast)
-	main.hf.add_caster(mast)
-	# dome
-	var dome := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 5.0
-	sm.height = 5.0
-	sm.is_hemisphere = true
-	sm.radial_segments = 24
-	sm.rings = 8
-	dome.mesh = sm
-	dome.material_override = main.toon(wall2)
-	var dp: Vector3 = at.call(10.0, -10.0)
-	dome.position = dp - Vector3(0, 0.3, 0)
-	_cur.add_child(dome)
-	main.hf.add_caster(dome)
-	_solid_cyl(Vector3(dp.x, 0, dp.z), 5.0, 5.0)
-	# the road lamps along the front
-	for lx in [-16.0, -4.0, 8.0, 20.0]:
-		var lp: Vector3 = at.call(lx, 0.0)
-		var lamp := MeshInstance3D.new()
-		var lm := CylinderMesh.new()
-		lm.top_radius = 0.09
-		lm.bottom_radius = 0.09
-		lm.height = 6.0
-		lamp.mesh = lm
-		lamp.material_override = main.toon(steel)
-		lamp.position = lp + Vector3(0, 2.8, 0)
-		_cur.add_child(lamp)
+## a greybox town (world/planet/town_kit.gd): landing pad + two walk-in buildings of the four types
+func _town(q: Vector2, idx: int) -> void:
+	_clear.append(Vector3(q.x, q.y, 48.0))
+	TownKit.build(self, q, idx)
 
 
 ## a cave rock like Halden's: mouth square to the camera, solid all round except the mouth; the lip is where the
