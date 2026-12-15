@@ -253,7 +253,17 @@ func _add_t20() -> void:
 
 
 ## the Brask is parked for now (Grigor 12-15): out of the previews, the crew stand around the T-20 so they can be tasked or told to board
+var _brask_home := Vector3.ZERO
+var _crew_home := []
+var brask_parked := false
+
+
 func _park_brask() -> void:
+	brask_parked = true
+	_brask_home = ship.global_position
+	_crew_home.clear()
+	for c in people.crew:
+		_crew_home.append({"station": c.station, "spots": c.spots.duplicate(true)})
 	ship.visible = false
 	ship.global_position = Vector3(-600.0, -300.0, -600.0)
 	var base := T20_SPOT
@@ -342,10 +352,27 @@ func go_to_t20() -> void:
 	rig.snap()
 
 
+## the Brask comes back for whoever wants to play her: ship home, crew at their posts again (T-20 stays the default)
+func show_brask() -> void:
+	if not brask_parked:
+		return
+	brask_parked = false
+	ship.global_position = _brask_home
+	ship.visible = true
+	for i in people.crew.size():
+		var c: Person = people.crew[i]
+		c.station = _crew_home[i]["station"]
+		c.spots = _crew_home[i]["spots"]
+		c.place("ship", Interior.spot(People.CREW[i]["post"]))
+		c.at_spot = 0
+		c.act = People.CREW[i]["acts"][0]
+
+
 ## MENU > PLAY: back to the Brask's ramp foot
 func go_to_brask() -> void:
 	if t20.flying:
 		return
+	show_brask()
 	var w: Vector3 = ship.global_transform * Vector3(Interior.FOOT_X - 3.0, 0, 0)
 	captain.place_world(Vector3(w.x, place.height_at(w.x, w.z) + 0.05, w.z))
 	rig.snap()
