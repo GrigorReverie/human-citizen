@@ -1297,11 +1297,11 @@ func _process(delta: float) -> void:
 		_read.visible = false
 	if t2 and t2.flying and not card_open and not ring.visible:
 		_read.visible = true
-		_read.text = "T-20   %d m   %d m/s" % [roundi(t2.alt), roundi(t2.speed())]
+		_read.text = "T-20   %d m   %d m/s" % [roundi(t2.alt), roundi(t2.core.ground_speed())]
 		_read.add_theme_color_override("font_color", CREAM)
 	elif _read.visible:
 		var low := fl.airborne() and fl.alt < Flight.ALIGN_ALT
-		_read.text = "%d m   %03d°   %d m/s   LANDS %03d" % [roundi(fl.alt), fl.heading_deg(), roundi(fl.speed()), fl.land_deg()]
+		_read.text = "%d m   %03d°   %d m/s   LANDS %03d" % [roundi(fl.alt), fl.heading_deg(), roundi(fl.core.ground_speed()), fl.land_deg()]
 		_read.add_theme_color_override("font_color", AMBER if low else CREAM)
 	# hint: shows when it changes, fades after a few seconds (the read-out stays)
 	var s := _status() if flying and fl.seated else ""

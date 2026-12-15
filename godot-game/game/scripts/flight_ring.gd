@@ -181,7 +181,7 @@ func _draw() -> void:
 	var climb := core.vy
 	if absf(climb) >= 0.5:
 		_label(hl + Vector2(0, 16), ("↑ %.1f" if climb > 0.0 else "↓ %.1f") % absf(climb), CREAM, a * 0.8, 12)
-	_label(sl, "%d m/s" % roundi(core.speed()), CREAM, a, 15)
+	_label(sl, "%d m/s" % roundi(core.ground_speed()), CREAM, a, 15)
 	var sub := ""
 	if core.locked():
 		sub = "TO FLIGHT…" if core.ho_dir > 0 else "TO HOVER…"

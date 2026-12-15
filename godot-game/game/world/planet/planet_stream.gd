@@ -23,6 +23,9 @@ const HOP_M := 12000.0
 
 var chunks := {}                  # Vector2i -> {node, fine, mat, foliage, hm}
 var focus: Node3D
+var alt := 0.0                    # the flying ship's height above the ground (0 on foot): detail thins as it climbs
+var fine_r := FINE_R
+var coarse_r := COARSE_R
 var sfoliage: StreamFoliage
 var budget_us := 5000
 var loaded_fine := 0
@@ -121,27 +124,31 @@ func _process(delta: float) -> void:
 ## what should exist now round the captain p (local metres): queue what is missing, drop what is far
 func _plan(p: Vector2) -> void:
 	sfoliage.set_view(sfoliage.camera, sfoliage.focus)
-	var c0 := cell_of(p.x - COARSE_R, p.y - COARSE_R)
-	var c1 := cell_of(p.x + COARSE_R, p.y + COARSE_R)
+	# detail follows what he can know from up there (Grigor 12-15): plants + 2.5 m ground go by ~350 m, the 8.5 m ground by ~3.5 km,
+	# the baked far land (FarLand) carries everything beyond
+	fine_r = FINE_R * (1.0 - smoothstep(60.0, 350.0, alt))
+	coarse_r = COARSE_R * (1.0 - smoothstep(1200.0, 3500.0, alt))
+	var c0 := cell_of(p.x - coarse_r, p.y - coarse_r)
+	var c1 := cell_of(p.x + coarse_r, p.y + coarse_r)
 	var want := {}
 	for j in range(c0.y, c1.y + 1):
 		for i in range(c0.x, c1.x + 1):
 			var cell := Vector2i(i, j)
 			var d := cell_dist(cell, p)
-			if d < FINE_R:
+			if d < fine_r:
 				want[cell] = true
-			elif d < COARSE_R:
+			elif d < coarse_r:
 				want[cell] = false
 	for cell in want:
 		var fine: bool = want[cell]
 		var have: Dictionary = chunks.get(cell, {})
 		if have.is_empty() or (fine and not have["fine"]):
 			_queue[cell] = fine
-		elif not fine and have["fine"] and cell_dist(cell, p) > FINE_R + CH * 0.7:
+		elif not fine and have["fine"] and cell_dist(cell, p) > fine_r + CH * 0.7:
 			_drop(cell)
 			_queue[cell] = false
 	for cell in chunks.keys():
-		if not want.has(cell) and cell_dist(cell, p) > COARSE_R + CH * 0.7:
+		if not want.has(cell) and cell_dist(cell, p) > coarse_r + CH * 0.7:
 			_drop(cell)
 	for cell in _queue.keys():
 		if not want.has(cell):

@@ -79,6 +79,8 @@ func _process(dt: float) -> void:
 	drift += wd * maxf(ws, 2.0) * dt * 3.0
 	mat.set_shader_parameter("ship", Vector4(ship_pos.x, ship_pos.y - base_y, ship_pos.z, gy - base_y))
 	mat.set_shader_parameter("base_y", base_y)
+	var fl = main.get("far_land")
+	mat.set_shader_parameter("mesh_on", 1.0 if fl != null and fl.enabled else 0.0)
 	var pl = main.get("place")
 	mat.set_shader_parameter("lake_y", (pl.water_y - base_y) if pl != null and pl.get("has_water") == true else -1.0e9)
 	mat.set_shader_parameter("sun", main.get("_sun_dir"))
@@ -139,7 +141,8 @@ func _step_far() -> void:
 	var map = main.get("map")
 	if map == null:
 		return
-	if ship_alt > 12.0 and (not _far.has("n") or Vector2(ship_pos.x, ship_pos.z).distance_to(Vector2(_far["n"]["cx"], _far["n"]["cz"])) > 2500.0):
+	var meshed: bool = main.get("far_land") != null and main.far_land.enabled
+	if not meshed and ship_alt > 12.0 and (not _far.has("n") or Vector2(ship_pos.x, ship_pos.z).distance_to(Vector2(_far["n"]["cx"], _far["n"]["cz"])) > 2500.0):
 		if not _far.has("n") or _far["n"]["done"]:
 			# paint ahead of her: the new square is centred where she will be in ~10 s
 			var fc := _core()
