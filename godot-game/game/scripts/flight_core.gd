@@ -111,6 +111,7 @@ var pos := Vector2.ZERO
 var y := 0.0                    # height of the ship's base (gear contact) above sea level
 var vel := Vector2.ZERO
 var vy := 0.0
+var speed_k := 1.0              # ground speed factor (altitude: the higher, the faster over the ground; planet_main sets it)
 var h := 0.0
 var yaw_rate := 0.0
 var mode := "hover"             # hover | flight
@@ -176,6 +177,11 @@ func fwd() -> float:
 
 func speed() -> float:
 	return vel.length()
+
+
+## what the ground really slides by (speed x the altitude factor): the readouts and the camera use this
+func ground_speed() -> float:
+	return vel.length() * speed_k
 
 
 func locked() -> bool:
@@ -268,7 +274,7 @@ func step(dt: float, alt_floor := 0.0, max_alt := 400.0) -> void:
 		var goal := clampf(err * 1.6, -heading_rate, heading_rate)
 		yaw_rate = move_toward(yaw_rate, goal, deg_to_rad(45.0) * dt)
 	h = wrapf(h + yaw_rate * dt, -PI, PI)
-	pos += vel * dt
+	pos += vel * dt * speed_k
 	y += vy * dt
 	# floors and ceiling (above the ground under her now)
 	var g2: float = ground.call(pos.x, pos.y)

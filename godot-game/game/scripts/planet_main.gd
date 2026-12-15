@@ -11,6 +11,7 @@ static var next_anchor := Vector2.INF
 static var visited: Array = []           # map points landed at this session (revealed on the chart)
 
 var map: PlanetMap
+var far_land: FarLand
 var chart_layer: CanvasLayer
 var chart_view: Control
 var _cave_off := true
@@ -84,6 +85,10 @@ func go_to_pond() -> void:
 func _ready() -> void:
 	super._ready()
 	place.focus = captain
+	far_land = FarLand.new()
+	far_land.name = "FarLand"
+	add_child(far_land)
+	far_land.setup(self, place)
 	if fx:
 		place.register_all_ground(fx)
 	_build_chart_ui()
@@ -96,8 +101,9 @@ func _process(delta: float) -> void:
 	if _cave_t > 1.0:
 		_cave_t = 0.0
 		_tend_cave()
+	_alt_factors()
 	var c := captain.global_position
-	if Vector2(c.x, c.z).length() > PlanetStream.HOP_M and next_anchor == Vector2.INF:
+	if Vector2(c.x, c.z).length() > PlanetStream.HOP_M and next_anchor == Vector2.INF and not (sky != null and sky.flying):
 		travel_to(place.anchor + Vector2(c.x, c.z))
 
 
@@ -156,3 +162,18 @@ func travel_to(p: Vector2) -> void:
 	next_anchor = map.landing_near(p)
 	map_seed = map.seed_value
 	get_tree().reload_current_scene.call_deferred()
+
+
+## altitude drives both the ground detail (the stream drops plants, then fine ground, then coarse ground as she climbs) and
+## the ground speed (Grigor 12-15: faster high up, slower low; the same factor as the detail it no longer has to draw)
+func _alt_factors() -> void:
+	for c in [flight.core, t20.core]:
+		if c != null:
+			c.speed_k = 1.0
+	var fc: FlightCore = sky._core() if sky != null else null
+	var a := 0.0
+	if fc != null:
+		a = maxf(fc.y - ground_height(fc.pos.x, fc.pos.y), 0.0)
+		var t := clampf(log(maxf(a, 150.0) / 150.0) / log(40000.0 / 150.0), 0.0, 1.0)
+		fc.speed_k = pow(150.0, t)
+	place.alt = a

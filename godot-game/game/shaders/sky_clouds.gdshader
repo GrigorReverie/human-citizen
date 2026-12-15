@@ -26,6 +26,7 @@ uniform float mpp = 0.1;                                       // metres per scr
 uniform float view_h = 72.0;                                   // metres of screen height
 uniform vec2 drift = vec2(0.0);
 uniform float dbg = 0.0;
+uniform float mesh_on = 0.0;                                   // the far-land mesh draws the land: only empty depth is sky
 uniform float lake_y = -1.0e9;                                 // the flat lake stand-in sheet (above base_y): not real land
 uniform float base_y = 0.0;                                    // world y of the landing ground (cloud heights start here)
 uniform vec4 holes[12];                                        // x, z, radius, y (radius 0 = off)
@@ -105,7 +106,7 @@ void fragment() {
 	// the ground plane under the ship, along this pixel's view line
 	vec3 g = p + vdir * ((ship.w - p.y) / min(vdir.y, -0.05));
 	// past the streamed land (1.1 km) the picture is the painted far land (high up the depth there is not to be trusted)
-	bool sky = dpt >= 0.999 || ((far_ra.w > 0.5 || far_rn.w > 0.5) && (length(g.xz - ship.xz) > 1050.0 || ((abs(p.y - lake_y) < 0.6 || p.y < ship.w - 80.0) && length(p.xz - ship.xz) > 250.0)));
+	bool sky = mesh_on > 0.5 ? dpt >= 0.99999 : dpt >= 0.999 || ((far_ra.w > 0.5 || far_rn.w > 0.5) && (length(g.xz - ship.xz) > 1050.0 || ((abs(p.y - lake_y) < 0.6 || p.y < ship.w - 80.0) && length(p.xz - ship.xz) > 250.0)));
 	if (sky) {
 		vec3 col = far_col;
 		vec2 ua = (g.xz - far_ra.xy) / far_ra.z + 0.5;

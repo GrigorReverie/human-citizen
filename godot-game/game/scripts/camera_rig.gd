@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 	var pitch := deg_to_rad(PITCH_DEG)
 	var back := Vector3(0, sin(pitch), cos(pitch)).rotated(Vector3.UP, yaw)
 	camera.global_position = _focus + back * 400.0
-	camera.far = 900.0 + maxf(_focus.y, 0.0) * 1.9      # high up the land is far below the focus
+	camera.far = 900.0 + maxf(_focus.y, 0.0) * 1.9 + _boost * size * 2.4      # high up the land is far below the focus, and a wide view looks far along the ground
 	camera.look_at(_focus, Vector3.UP)
 	# a dizzy captain makes the view drift a little (CaptainSprite.cam_sway); nothing otherwise
 	var sp: Variant = target.get("sprite") if target else null
