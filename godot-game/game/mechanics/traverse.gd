@@ -43,6 +43,10 @@ var way: Array = []             # auto-walk waypoints (map space)
 var ai := 0
 var moved := false
 var _act_target := {}
+# water (set by the body each step from the shared WaterMover, mechanics/water): 0 dry, 1 wading, 2 swimming, and
+# the top speed the water allows. The walk map already holds a swimmer's floating height over deep water.
+var wet := 0
+var top := 99.0
 
 
 func place(at: Vector2, face_dir := PI * 0.5) -> void:
@@ -86,14 +90,15 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 		var squeeze: bool = c0["zone"] and c0["wl"] < 0.36
 		var head: float = c0["head"]
 		posture = "squeeze" if squeeze else ("crawl" if head < 1.02 else ("stoop" if head < 1.62 else "stand"))
-		v += (SPEED[posture] * mag - v) * minf(1.0, dt * 6.0)
+		if wet > 0:
+			posture = "stand"                  # no kneeling or crawling in water (WaterMover.NO_LOW)
+		v += (minf(SPEED[posture], top) * mag - v) * minf(1.0, dt * 6.0)
 		if mag > 0.05:
 			face = atan2(wish.y, wish.x)
 		face_s += wrapf(face - face_s, -PI, PI) * minf(1.0, dt * 9.0)
-		var ln := ladder_near(wn) if mag > 0.3 else {}
+		var ln := ladder_near(wn) if mag > 0.3 and wet < 2 else {}
 		if not ln.is_empty():
-			mode = "ladder"
-			lad = ln
+			_ladder_in(ln)                    # (Grigor 07:29Z 12-14: no snap onto the ladder) a real step on
 			log.append("ladder" if ln["f"]["type"] == "ladder" else "rope")
 		elif v > 0.02:
 			var dir := Vector2(cos(face_s), sin(face_s))
@@ -112,6 +117,8 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 				jpos = p
 			elif mag < 0.3 and jdir != Vector2.ZERO and jpos.distance_to(p) < 0.4:
 				jp = jump_scan(jdir)
+			if wet == 2:
+				jp = {}                        # no jumping off the water
 			if not jp.is_empty() and posture == "stand":
 				label = "JUMP"
 				id = "jump"
@@ -145,13 +152,22 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 						kind = "climb"; hold = 0.3; tm = 0.8
 					elif dh > 1.05 and dh <= 1.85:
 						kind = "haul"; hold = 0.5; tm = 1.7
+					elif wet == 2 and dh < 0.0:
+						kind = ""                  # swimming: the bed under you is not a ledge
 					elif dh < 0.0 and dh >= -1.05:
 						kind = "hop"; hold = 0.3; tm = 0.45
 					elif dh < -1.05 and dh >= -2.25:
 						kind = "drop"; hold = 1.3 if not jp.is_empty() else 0.55; tm = 0.8
 					if kind != "" and push > hold:
-						start_act(kind, pr, tm)
-					elif kind == "" and push > 0.6 and pf.is_empty():
+						var dm := CaveMoves.drop_move(-dh) if kind in ["hop", "drop"] else ""
+						start_act(kind, pr, CaveMoves.T[dm] if dm != "" else tm)
+						if dm != "":
+							# (Grigor 07:29Z: a real descent, not a snappy jump) body on CaveMoves.curve
+							var dd := (Vector2(pr["x"], pr["y"]) - p).normalized()
+							act.merge({"mv": dm, "p0": p, "z0": z, "fwd": dd, "back": false, "then": {}, "f": {}}, true)
+							face = atan2(dd.y, dd.x)
+							face_s = face
+					elif kind == "" and push > 0.6 and pf.is_empty() and not (wet == 2 and dh < 0.0):
 						say = "Too high to climb." if dh > 0.0 else "Too deep to drop. That needs a rope."
 						push = 0.0
 				if auto and not jp.is_empty() and push > 0.25:
@@ -187,6 +203,8 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 				say = "Rope coiled back. %d carried." % ropes
 			mode = "walk"
 			act = {}
+	elif mode == "act" and act.has("mv"):
+		_cave_move_act(dt)
 	elif mode == "act":
 		var a := act
 		a["t"] += dt / a["T"]
@@ -232,14 +250,21 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 		v = absf(inp) * 0.7
 		var t := clampf(lad["t"], 0.0, 1.0)
 		if lad_ladder:
-			p = Vector2(lerpf(foot.x, top.x, t), lerpf(foot.y, top.y, t))
+			p = Vector2(lerpf(foot.x, top.x, t), lerpf(foot.y, top.y, t)) + n * LAD_OUT
 		else:
 			p = Vector2(f["lip"][0], f["lip"][1]) + n * 0.3
 		z = lerpf(foot.z, top.z, t)
 		face = atan2(-n.y, -n.x)
 		face_s = face
-		if lad["t"] >= 1.0:
-			var q := Vector2(top.x, top.y) - n * (0.6 if lad_ladder else 0.55)
+		# getting off: over the lip with ladder_top once the feet are LT_UP under it; at the foot, ladder_on backwards
+		var t_top := clampf(1.0 - CaveMoves.LT_UP / maxf(top.z - foot.z, 0.01), 0.05, 0.99)
+		if lad_ladder:
+			if (lad["t"] >= t_top and inp > 0.0) or lad["t"] >= 1.0:
+				_move_act("ladder_top", false, p, z, Vector2(-n.x, -n.y), {})
+			elif lad["t"] <= 0.0:
+				_move_act("ladder_on", true, p, z, Vector2(-n.x, -n.y), {})
+		elif lad["t"] >= 1.0:
+			var q := Vector2(top.x, top.y) - n * 0.55
 			p = q
 			var hq: float = map.floor_h(q.x, q.y, NAN)
 			z = top.z if is_nan(hq) else hq
@@ -254,6 +279,137 @@ func step(dt: float, wish: Vector2, climb := 0.0) -> void:
 			lad = {}
 	act_label = label if mode == "walk" else ""
 	act_id = id if mode == "walk" else ""
+
+
+const LAD_OUT := 0.18      # he climbs a body's depth out from the rungs, not inside them
+
+
+## ---- captain cave moves (captain thread, CaveMoves, 66a2617): one-shot sprites whose body path is CaveMoves.curve
+## a move act: mv sprite, back = played backwards, from p/z facing fwd (the facing the sprite was posed with)
+func _move_act(mv: String, back: bool, p0: Vector2, z0: float, fwd: Vector2, then: Dictionary) -> void:
+	var lf: Dictionary = lad.get("f", {})
+	mode = "act"
+	act = {"kind": mv, "mv": mv, "back": back, "t": 0.0, "T": CaveMoves.T[mv], "p0": p0, "z0": z0, "fwd": fwd.normalized(),
+		"then": then, "f": lf, "from": {"x": p0.x, "y": p0.y, "z": z0}, "to": {"x": p0.x, "y": p0.y, "h": z0}}
+	lad = {}
+	face = atan2(fwd.y, fwd.x)
+	face_s = face
+	push = 0.0
+	log.append(mv)
+
+
+## onto a ladder: from the foot, ladder_on (walking in from where he stands); from the top, ladder_top backwards
+func _ladder_in(ln: Dictionary) -> void:
+	var f: Dictionary = ln["f"]
+	var n := Vector2(f["n"][0], f["n"][1])
+	var foot := _v3(f["foot"])
+	var top := _v3(f["top"]) if f["type"] == "ladder" else _v3(f["lip"])
+	if f["type"] != "ladder":
+		# a rigged rope keeps its plain mount (the rope moves are their own)
+		mode = "ladder"
+		lad = ln
+		log.append("rope")
+		return
+	lad = ln
+	log.append("ladder")
+	var fwd := Vector2(-n.x, -n.y)
+	if ln["dirn"] > 0.0:
+		_move_act("ladder_on", false, p, z, fwd, ln)
+	else:
+		var t0 := clampf(1.0 - CaveMoves.LT_UP / maxf(top.z - foot.z, 0.01), 0.05, 0.99)
+		var ln2 := ln.duplicate()
+		ln2["t"] = t0
+		_move_act("ladder_top", true, p, z, fwd, ln2)
+
+
+func _climb_spot(f: Dictionary, t: float) -> Vector3:
+	var n := Vector2(f["n"][0], f["n"][1])
+	var foot := _v3(f["foot"])
+	var top := _v3(f["top"])
+	var q := Vector2(lerpf(foot.x, top.x, t), lerpf(foot.y, top.y, t)) + n * LAD_OUT
+	return Vector3(q.x, q.y, lerpf(foot.z, top.z, t))
+
+
+func _cave_move_act(dt: float) -> void:
+	var a := act
+	a["t"] += dt / a["T"]
+	var u := minf(1.0, a["t"])
+	var mv: String = a["mv"]
+	var p0: Vector2 = a["p0"]
+	var z0: float = a["z0"]
+	var fwd: Vector2 = a["fwd"]
+	v = 0.0
+	match mv:
+		"hop_down", "ledge_down":
+			# drop: the posed curve, its forward part stretched to where the ground really is
+			var d := z0 - float(a["to"]["h"])
+			var c := CaveMoves.curve(mv, u, d)
+			var c1 := CaveMoves.curve(mv, 1.0, d)
+			var tgt := Vector2(a["to"]["x"], a["to"]["y"])
+			var dir := (tgt - p0)
+			var L := dir.length()
+			dir = dir / maxf(L, 0.001)
+			p = p0 + dir * L * (c.x / maxf(c1.x, 0.001))
+			z = z0 - c.y
+			if u >= 1.0:
+				z = a["to"]["h"]
+		"ladder_on":
+			var lf: Dictionary = a["f"] if not a["f"].is_empty() else a["then"].get("f", {})
+			var cs := _climb_spot(lf, 0.0)
+			var c1 := CaveMoves.curve(mv, 1.0).x
+			if not a["back"]:
+				# from where he stands to the climb spot along the posed curve
+				# along the ladder normal on the posed curve; any sideways offset slides out over the step-in
+				var k := CaveMoves.curve(mv, u).x / c1
+				var nn := -fwd
+				var rel := p0 - Vector2(cs.x, cs.y)
+				var along := rel.dot(nn)
+				var lat := rel - nn * along
+				p = Vector2(cs.x, cs.y) + nn * along * (1.0 - k) + lat * (1.0 - smoothstep(0.0, 0.45, u))
+				z = lerpf(z0, cs.z, k)
+			else:
+				# off at the bottom: back out from the climb spot (frames backwards)
+				var k := 1.0 - CaveMoves.curve(mv, 1.0 - u).x / c1
+				p = Vector2(cs.x, cs.y) - fwd * CaveMoves.LON_IN * k
+				var hq: float = map.floor_h(p.x, p.y, NAN)
+				z = cs.z if is_nan(hq) else lerpf(cs.z, hq, k)
+		"ladder_top":
+			var lf: Dictionary = a["f"] if not a["f"].is_empty() else a["then"].get("f", {})
+			var foot := _v3(lf["foot"])
+			var top := _v3(lf["top"])
+			var t0 := clampf(1.0 - CaveMoves.LT_UP / maxf(top.z - foot.z, 0.01), 0.05, 0.99)
+			var s0 := _climb_spot(lf, t0)                          # feet LT_UP under the lip, on the ladder
+			var uu := u if not a["back"] else 1.0 - u
+			var c := CaveMoves.curve(mv, uu)
+			var end := Vector2(s0.x, s0.y) + fwd * CaveMoves.LT_IN
+			if not a["back"]:
+				p = Vector2(s0.x, s0.y) + fwd * c.x
+				z = s0.z - c.y
+			else:
+				# onto the ladder from the top: he starts where he stands near the lip, ends on the ladder
+				var k := c.x / CaveMoves.LT_IN                      # 1 at the start ... 0 at the end
+				p = Vector2(s0.x, s0.y).lerp(p0, k)
+				z = s0.z - c.y
+				if u < 0.05:
+					z = lerpf(z0, z, u / 0.05)
+			if u >= 1.0 and not a["back"]:
+				var hq: float = map.floor_h(end.x, end.y, NAN)
+				p = end
+				z = top.z if is_nan(hq) else hq
+	face = atan2(fwd.y, fwd.x)
+	face_s = face
+	if u >= 1.0:
+		var then: Dictionary = a["then"]
+		act = {}
+		if not then.is_empty():
+			mode = "ladder"
+			lad = then
+			if not lad.has("t") or lad["t"] < 0.04:
+				lad["t"] = 0.04 if lad.get("dirn", 1.0) > 0.0 else lad["t"]
+			if a["mv"] == "ladder_on":
+				lad["t"] = 0.02
+		else:
+			mode = "walk"
 
 
 ## the button: JUMP, RIG ROPE, TAKE ROPE
@@ -295,6 +451,14 @@ func _try_move(d: Vector2, dt: float) -> bool:
 	var c: Dictionary = map.cell(n.x, n.y)
 	if c.is_empty() or not c["ok"] or c["clr"] < 0.08 or c["head"] < 0.5:
 		return false
+	# (Grigor 14:13Z 12-14) he only crawls or stoops where a passage really goes low (the plan's crawl / squeeze
+	# zones, low tunnels). Where a room's roof just comes down to meet its wall he stops instead of dropping to a crawl.
+	if not c["zone"]:
+		var low := 1.62 if c.get("room", false) else 1.02
+		var c0: Dictionary = map.cell(p.x, p.y)
+		var here: float = c0["head"] if not c0.is_empty() else 9.0
+		if c["head"] < low and c["head"] < here - 0.02:
+			return false
 	var h: float = map.floor_h(n.x, n.y, z)
 	if is_nan(h) or absf(h - z) > 0.45:
 		return false
@@ -373,7 +537,7 @@ func ladder_near(wish: Vector2) -> Dictionary:
 		var foot := _v3(f["foot"])
 		var top := _v3(f["top"]) if t == "ladder" else _v3(f["lip"])
 		var n := Vector2(f["n"][0], f["n"][1])
-		if p.distance_to(Vector2(foot.x, foot.y)) < 1.0 and absf(z - foot.z) < 0.7 and wish.dot(n) < -0.35:
+		if p.distance_to(Vector2(foot.x, foot.y) + n * LAD_OUT) < 0.7 and absf(z - foot.z) < 0.7 and wish.dot(n) < -0.35:
 			return {"f": f, "t": 0.04, "dirn": 1.0}
 		if p.distance_to(Vector2(top.x, top.y)) < 1.25 and absf(z - top.z) < 0.7 and wish.dot(n) > 0.35:
 			return {"f": f, "t": 0.98, "dirn": -1.0}
@@ -393,7 +557,12 @@ func doing() -> String:
 	if mode == "ladder":
 		return "On the ladder" if lad["f"]["type"] == "ladder" else "On the rope"
 	if mode == "act":
-		return {"climb": "Climbing up", "haul": "Hauling up", "hop": "Hopping down", "drop": "Dropping down", "jump": "Jumping", "step": "Stepping over", "rig": "Rigging the rope", "unrig": "Taking the rope back"}[act["kind"]]
+		return {"climb": "Climbing up", "haul": "Hauling up", "hop": "Hopping down", "drop": "Dropping down", "jump": "Jumping", "step": "Stepping over", "rig": "Rigging the rope", "unrig": "Taking the rope back",
+			"ladder_on": "Onto the ladder", "ladder_top": "Over the top"}.get(act["kind"], "Climbing")
+	if wet == 2:
+		return "Swimming"
+	if wet == 1:
+		return "Wading"
 	return {"stand": "Walking", "stoop": "Low roof", "crawl": "Crawling", "squeeze": "Squeezing through"}[posture]
 
 

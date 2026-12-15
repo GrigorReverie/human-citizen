@@ -55,12 +55,12 @@ vec2 fx_water_lines(vec2 p) {
 		vec2 ac = vec2(cos(ang), sin(ang)) * 1.6 + seed * 31.0;
 		float R = 0.2 + 0.85 * age + (fx_vnoise(ac + age * 0.4) - 0.5) * (0.05 + 0.05 * age);
 		float arcs = smoothstep(0.3, 0.55, fx_vnoise(ac * 1.3 + 7.0));
-		float fade = clamp(r.w, 0.0, 1.5) * (1.0 - smoothstep(1.2, 3.2, age)) * (1.0 - smoothstep(0.0, 6.0, d)) * arcs;
+		float rfade = clamp(r.w, 0.0, 1.5) * (1.0 - smoothstep(1.2, 3.2, age)) * (1.0 - smoothstep(0.0, 6.0, d)) * arcs;
 		float w = 0.016 + 0.005 * age;
-		light = max(light, fx_line(d - R, w) * fade);
-		dark = max(dark, fx_line(d - R - 0.06, w * 0.8) * fade * 0.6);
+		light = max(light, fx_line(d - R, w) * rfade);
+		dark = max(dark, fx_line(d - R - 0.06, w * 0.8) * rfade * 0.6);
 		if (R > 0.45) {
-			light = max(light, fx_line(d - R + 0.26, w * 0.7) * fade * 0.4 * smoothstep(0.4, 0.6, fx_vnoise(ac * 2.1 + 3.0)));
+			light = max(light, fx_line(d - R + 0.26, w * 0.7) * rfade * 0.4 * smoothstep(0.4, 0.6, fx_vnoise(ac * 2.1 + 3.0)));
 		}
 	}
 	// the wader's wake: two arms spreading out behind (wider when slow, longer and sharper when fast),

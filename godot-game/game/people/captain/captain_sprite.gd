@@ -299,7 +299,12 @@ func _drive_cave(delta: float, speed: float, stance: int) -> bool:
 	var mv := ""
 	var scrub := -1.0
 	if kv[0] == "act":
-		if kind in ["jump", "hop", "drop"]:
+		var mvk := kv[2] if kv.size() > 2 else ""
+		if mvk != "" and _sheet.has(mvk.trim_suffix("<")):
+			# captain thread cave moves (hop_down, ledge_down, ladder_on, ladder_top), "<" = played backwards
+			mv = mvk.trim_suffix("<")
+			scrub = 1.0 - clampf(cave_t, 0.0, 1.0) if mvk.ends_with("<") else clampf(cave_t, 0.0, 1.0)
+		elif kind in ["jump", "hop", "drop"]:
 			mv = "jump"
 			scrub = cave_t if kind == "jump" else 0.35 + 0.65 * cave_t
 		elif kind in ["climb", "haul"]:
@@ -312,9 +317,9 @@ func _drive_cave(delta: float, speed: float, stance: int) -> bool:
 		else:
 			return false
 	elif kv[0] == "ladder":
-		mv = ("ladder" if kind == "ladder" else "rope")
+		mv = ("ladder_rope" if kind == "ladder" else "rope")       # cave ladders are hand-made rope ladders (14:13Z 12-14)
 		if not _sheet.has(mv):
-			mv = "ladder" if _sheet.has("ladder") else "idle"
+			mv = "ladder" if _sheet.has("ladder") else "idle"     # MoveBook fallback: ladder_rope -> ladder
 		if _sheet.has(mv) and mv != "idle":
 			var n := float(_sheet[mv]["n"])
 			scrub = fposmod(cave_t * cave_h / 0.6, 1.0)
@@ -478,7 +483,7 @@ func show_frame() -> void:
 	_umat.set_shader_parameter("frame", fr)
 	_umat.set_shader_parameter("foot", foot)
 	_umat.set_shader_parameter("sink", sink)
-	_umat.set_shader_parameter("under", minf(water_sink, sink) if not indoor else 0.0)
+	_umat.set_shader_parameter("under", minf(water_sink, sink) if (not indoor or cave_move == "" and water_sink > 0.0) else 0.0)   # (cave pools too)
 	_umat.set_shader_parameter("push", push)
 	_gmat.set_shader_parameter("col", tex[0])
 	_gmat.set_shader_parameter("nrm", tex[1])

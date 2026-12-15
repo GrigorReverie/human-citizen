@@ -39,6 +39,8 @@ var seeds: Array = []
 var _wk := {}
 var _wd: PackedByteArray
 var _wd2: PackedByteArray
+var _wat := PackedByteArray()      # water.png (cavewater.py): level hi / lo like walk.png, depth * 50; empty = a dry cave
+var water: CaveWater               # the shared mechanics' view of it (mechanics/water), in the place's Waters
 # reveal (0.4 m cells)
 var _g := {}
 var _rev_img: Image
@@ -51,8 +53,9 @@ var plate_mat: ShaderMaterial
 var dark: MeshInstance3D
 var dark_mat: ShaderMaterial
 var ropes_mesh: MeshInstance3D
-var _rope_mat: StandardMaterial3D
-var _rope_dark: StandardMaterial3D
+var _rope_sm: ShaderMaterial
+var _was_lad := false
+var _rope_mpp := 0.0
 var _rope_sig := ""
 var _hidden: Array = []          # world nodes switched off while only the cave shows
 var _cap_shader: Shader
@@ -94,22 +97,9 @@ func _ready() -> void:
 	ropes_mesh = MeshInstance3D.new()
 	ropes_mesh.top_level = true
 	ropes_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rope_mat = StandardMaterial3D.new()
-	_rope_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_rope_mat.albedo_color = Color("d9c49a")
-	_rope_mat.render_priority = 20
-	_rope_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_rope_mat.albedo_color = Color("e6d2a4")
-	_rope_mat.render_priority = 21
-	_rope_mat.no_depth_test = true
-	_rope_dark = StandardMaterial3D.new()
-	_rope_dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_rope_dark.albedo_color = Color("2b1d14")
-	_rope_dark.render_priority = 20
-	_rope_dark.no_depth_test = true
-	_rope_dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_rope_dark.cull_mode = BaseMaterial3D.CULL_DISABLED      # (the ribbons faced away: why the round-2 rope never showed)
-	_rope_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_rope_sm = ShaderMaterial.new()
+	_rope_sm.shader = load("res://shaders/cave_rope.gdshader")
+	_rope_sm.render_priority = 20                              # always under the captain (30), over the plate
 	add_child(ropes_mesh)
 	_cap_shader = _make_captain_shader()
 
@@ -126,6 +116,8 @@ func load_seed(id: String, lip: Vector3) -> void:
 	_wk = meta["walk"]
 	_wd = _bytes(dir + "walk.png")
 	_wd2 = _bytes(dir + "walk2.png")
+	_wat = _bytes(dir + "water.png") if ResourceLoader.exists(dir + "water.png") else PackedByteArray()
+	_hook_water(dir)
 	# the stub point at s = 0 (the rock face) meets the lip
 	var c0 := Vector3.ZERO
 	var best := 1e9
@@ -235,6 +227,89 @@ func cell(x: float, y: float) -> Dictionary:
 		"wl": _wd2[o] / 255.0, "clr": _wd2[o + 1] / 255.0, "zone": (f & 128) > 0, "room": (f & 64) > 0, "rock": (f & 32) > 0}
 
 
+# ------------------------------------------------------------------ water (Grigor 2026-12-14: water in some caves)
+func has_water() -> bool:
+	return not _wat.is_empty()
+
+
+## (surface z, depth over the bed) at a cave point; depth 0 = dry
+func water_at(x: float, y: float) -> Vector2:
+	if _wat.is_empty():
+		return Vector2.ZERO
+	var i := floori((x - _wk["x0"]) / _wk["s"])
+	var j := floori((y - _wk["y0"]) / _wk["s"])
+	if i < 0 or j < 0 or i >= int(_wk["nx"]) or j >= int(_wk["ny"]):
+		return Vector2.ZERO
+	var o := (j * int(_wk["nx"]) + i) * 3
+	var d := _wat[o + 2] / 50.0
+	if d <= 0.0:
+		return Vector2.ZERO
+	return Vector2((_wat[o] * 256 + _wat[o + 1]) / 65535.0 * 64.0 - 40.0, d)
+
+
+func water_at_world(x: float, z: float) -> Vector2:
+	var c := to_cave(Vector3(x, origin.y, z))
+	return water_at(c.x, c.y)
+
+
+## the cave's water joins the place's Waters once (so Fx, BodyState and the movers find it), and the plate gets the map
+func _hook_water(dir: String) -> void:
+	if water == null and main and main.get("place") and main.place.get("waters"):
+		water = CaveWater.new(self)
+		add_child(water)
+		main.place.waters.add(water)
+		if main.get("fx"):
+			water.hook_fx(main.fx)
+	plate_mat.set_shader_parameter("water_on", has_water())
+	if has_water():
+		plate_mat.set_shader_parameter("t_water", _tex(dir + "water.png"))
+
+
+## GO THERE in the water (cavewater.py spots): pool = on the bank of the first pool, looking at it; wade / swim =
+## in it; flood = at the start of the flooded passage, looking along it
+func _start_at_water(cap, kind: String) -> bool:
+	var bodies: Array = plan.get("water", [])
+	for b in bodies:
+		if kind == "flood" and b["kind"] != "flood":
+			continue
+		if kind in ["pool", "swim"] and b["kind"] != "pool":
+			continue
+		var sp: Dictionary = b["spots"]
+		var at := Vector3.ZERO
+		var look := Vector2(0, 1)
+		match kind:
+			"pool":
+				var c := Vector2(b["c"][0], b["c"][1])
+				var w := Vector2(sp["wade"][0], sp["wade"][1])
+				var out := (w - c).normalized()
+				var p2 := w + out * 1.6
+				at = Vector3(p2.x, p2.y, b["floor"])
+				look = -out
+			"wade":
+				at = Vector3(sp["wade"][0], sp["wade"][1], 0)
+			"swim":
+				if not sp.has("swim"):
+					continue
+				at = Vector3(sp["swim"][0], sp["swim"][1], 0)
+			"flood":
+				# stand on the dry floor before the flooded stretch, looking along it
+				var w := Vector2(sp["wade"][0], sp["wade"][1])
+				var m := Vector2(sp["mid"][0], sp["mid"][1])
+				var back := (w - m).normalized()
+				var p2 := w + back * 1.4
+				at = Vector3(p2.x, p2.y, 0)
+				look = -back
+		trav.place(Vector2(at.x, at.y), atan2(look.y, look.x))
+		var h := floor_h(at.x, at.y, NAN)
+		trav.z = at.z if is_nan(h) else h
+		inside = true
+		s = 40.0
+		reveal_to(trav.p)
+		cap.enter_cave(self)
+		return true
+	return false
+
+
 ## bilinear over the cells you can stand on (only those near the height you are at; zref NAN = any)
 func floor_h(x: float, y: float, zref: float) -> float:
 	var sz: float = _wk["s"]
@@ -279,6 +354,9 @@ func s_of(p: Vector2) -> float:
 ## the world floor height under a world point when he is in the cave (fx prints, dust)
 func floor_world(w: Vector3) -> float:
 	var c := to_cave(w)
+	var wa := water_at(c.x, c.y)
+	if wa.y > 0.0:
+		return origin.y + wa.x - wa.y            # under water: the bed (the walk map holds a swimmer's floating height)
 	var h := floor_h(c.x, c.y, c.z)
 	return origin.y + (c.z if is_nan(h) else h)
 
@@ -328,6 +406,8 @@ func start_inside(cap) -> void:
 func start_at(cap, kind: String) -> bool:
 	if kind == "haul":
 		return _start_at_act(cap, "haul")
+	if kind in ["pool", "wade", "swim", "flood"]:
+		return _start_at_water(cap, kind)
 	for f in feats:
 		if f["type"] != kind:
 			continue
@@ -476,8 +556,11 @@ func _process(delta: float) -> void:
 	plate_mat.set_shader_parameter("fade", fade)
 	plate_mat.set_shader_parameter("lamp_k", lamp_k)
 	_lamp()
-	if (trav.mode == "act" and trav.act.get("kind", "") in ["rig", "unrig"]) or _rope_sig != str(trav.rig.keys()):
+	var on_lad := trav.mode == "ladder"
+	if (trav.mode == "act" and trav.act.get("kind", "") in ["rig", "unrig"]) or _rope_sig != str(trav.rig.keys()) or on_lad or _was_lad \
+			or absf(_m_per_px() - _rope_mpp) > _rope_mpp * 0.04:
 		_draw_ropes()
+	_was_lad = on_lad
 	_rev_t -= delta
 	if _rev_t <= 0.0 and s > -9.0:
 		_reveal()
@@ -508,6 +591,28 @@ func _lamp() -> void:
 		lp = c + Vector3(0, 0, 1.68) + fd * 0.14
 	plate_mat.set_shader_parameter("lamp_p", lp)
 	plate_mat.set_shader_parameter("lamp_d", fd)
+	_rope_sm.set_shader_parameter("lamp_w", to_world(lp))
+	_rope_sm.set_shader_parameter("lamp_dw", RIGHT3 * fd.x + UP3 * fd.y + Vector3.UP * fd.z)
+	_rope_sm.set_shader_parameter("lamp_k", lamp_k)
+	_rope_sm.set_shader_parameter("fade", fade)
+	_rope_sm.set_shader_parameter("gate", gate)
+	if main and main.rig and main.rig.camera:
+		_rope_sm.set_shader_parameter("cam_dw", main.rig.camera.global_transform.basis.z)
+	for k in [["cave_dep", "t_dep"], ["cave_mask", "t_mask"], ["cave_rev", "t_rev"], ["cave_rev_rect", "rev_rect"], ["cave_win", "win"],
+			["cave_cam", "cam_c"], ["cave_R", "R_c"], ["cave_U", "U_c"], ["cave_D", "D_c"], ["cave_dep0", "dep0"], ["cave_depr", "depr"]]:
+		_rope_sm.set_shader_parameter(k[0], plate_mat.get_shader_parameter(k[1]))
+	_rope_sm.set_shader_parameter("cave_o", origin)
+	if has_water() and main and main.get("fx"):
+		# the shared Fx rings and wake on the cave water (copied, not registered: no wind dashes or rain rings in here)
+		var fxm: Fx = main.fx
+		plate_mat.set_shader_parameter("cave_o", origin)
+		plate_mat.set_shader_parameter("fx_ripples", fxm._rip)
+		plate_mat.set_shader_parameter("fx_now", fxm.now)
+		plate_mat.set_shader_parameter("fx_wx", Vector4(1, 0, 0, 0))
+		plate_mat.set_shader_parameter("fx_ice", 0.0)
+		plate_mat.set_shader_parameter("fx_trail", fxm._trail)
+		plate_mat.set_shader_parameter("fx_head", fxm._head)
+		plate_mat.set_shader_parameter("fx_head_depth", fxm._head_depth)
 	# the floor he stands on: lower ground sinks into the dark, higher reads nearer (eased, so a climb doesn't snap)
 	var fz := lp.z - (h if inside else 1.68)
 	_feet_z = fz if is_nan(_feet_z) or absf(fz - _feet_z) > 6.0 else lerpf(_feet_z, fz, 0.08)
@@ -559,10 +664,11 @@ func _make_captain_shader() -> Shader:
 		return null
 	code = code.replace(vv, vv + "\tcave_wq = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n")
 	var i := code.rfind(b)
-	code = code.substr(0, i) + """	// in a cave: a faint cave ambient, and the lamp's light thrown back off the rock in front of him
+	code = code.substr(0, i) + """	// in a cave (Grigor 14:13Z 12-14: realistic light): only the cave's own dim light, and a little of his
+	// flashlight on his face and chest (the parts that face where it points); no glow round his body
 	if (cave_k > 0.0) {
-		float face_k = 0.5 + 0.5 * dot(n, normalize(cave_fwd));
-		vec3 cl = base * (vec3(0.16, 0.165, 0.19) + vec3(1.0, 0.88, 0.7) * cave_lamp * (0.3 + 0.5 * face_k));
+		float face_k = smoothstep(0.1, 0.9, dot(n, normalize(cave_fwd)));
+		vec3 cl = base * (vec3(0.30, 0.30, 0.345) + vec3(1.0, 0.88, 0.7) * cave_lamp * (0.05 + 0.25 * face_k));
 		lit = mix(lit, cl, cave_k);
 	}
 	ALBEDO = lit;
@@ -637,69 +743,151 @@ func hook_fx(fx: Fx) -> void:
 		return _fx_indoor.call(p) if _fx_indoor.is_valid() else false
 
 
-# ------------------------------------------------------------------ ropes he rigged
+# ------------------------------------------------------------------ ropes he rigged, rope ladders, bolt hangers
+# (Grigor 14:13Z 12-14) real rope, not a glowing line: round strands lit only by the cave and his lamp (cave_rope.gdshader).
+# Ladders are hand-made rope ladders (two hemp ropes, lashed wooden rungs) tied off behind the lip and hanging down
+# the face; the plates are baked without a ladder (cavebuild NOLADDER=1) so it is never drawn over him.
+const ROPE_C := 0       # material ids for cave_rope.gdshader (colours live there): worn kernmantle
+const HEMP_C := 1       # the ladder's hemp
+const WOOD_C := 2       # lashed wooden rungs
+const METAL_C := 3      # steel hanger
+
+
 func _draw_ropes() -> void:
-	# (readability round, Grigor 06:13Z 12-14: "the rope is not visible") a rope = dark outline + pale core, 5 cm wide
-	# on screen so it reads on a phone, from the bolt over the lip and down the face; every pitch shows its bolt.
-	# While RIG / TAKE ROPE plays, the rope uncoils down the face / comes back up with the move.
 	var im := ImmediateMesh.new()
-	var segs := []          # [a, b] world pairs
-	var bolts := []
+	var segs := []          # [a, b, half width, colour, along0] in world
 	var ak: String = trav.act.get("kind", "") if trav.mode == "act" else ""
-	for f in feats:
-		if f["type"] != "pitch":
-			continue
-		var n := Vector2(f["n"][0], f["n"][1])
-		bolts.append(to_world(_v(f["anchor"]) + Vector3(0, 0, 0.06)))
-		var shown := 1.0 if trav.rig.has(f["tube"]) else 0.0
-		if ak in ["rig", "unrig"] and trav.act["to"].get("tube", -1) == f["tube"]:
-			var u: float = trav.act["t"]
-			shown = smoothstep(0.58, 1.0, u) if ak == "rig" else 1.0 - smoothstep(0.0, 0.7, u)
-		if shown <= 0.0:
-			continue
-		var pts := [_v(f["anchor"]) + Vector3(0, 0, 0.08), _v(f["lip"]) + Vector3(0, 0, 0.05),
-			_v(f["lip"]) + Vector3(n.x * 0.28, n.y * 0.28, -0.3), _v(f["foot"]) + Vector3(-n.x * 0.18, -n.y * 0.18, 0.1)]
-		var lens := []
-		var tot := 0.0
-		for k in pts.size() - 1:
-			lens.append(pts[k].distance_to(pts[k + 1]))
-			tot += lens[k]
-		var left := tot * shown
-		for k in pts.size() - 1:
-			if left <= 0.0:
-				break
-			var e: float = minf(1.0, left / maxf(lens[k], 0.001))
-			segs.append([to_world(pts[k]), to_world(pts[k].lerp(pts[k + 1], e))])
-			left -= lens[k]
 	var cam_d := Vector3(-0.41, 0.57, 0.71)
 	if main and main.rig and main.rig.camera:
 		cam_d = main.rig.camera.global_transform.basis.z
+	var tnow := Time.get_ticks_msec() / 1000.0
+	for f in feats:
+		if f["type"] == "pitch":
+			var n := Vector2(f["n"][0], f["n"][1])
+			var shown := 1.0 if trav.rig.has(f["tube"]) else 0.0
+			if ak in ["rig", "unrig"] and trav.act["to"].get("tube", -1) == f["tube"]:
+				var u: float = trav.act["t"]
+				shown = smoothstep(0.58, 1.0, u) if ak == "rig" else 1.0 - smoothstep(0.0, 0.7, u)
+			if shown <= 0.0:
+				continue
+			var an := _v(f["anchor"])
+			_hanger(segs, an, n)
+			var pts := [an + Vector3(n.x * 0.05, n.y * 0.05, 0.07), _v(f["lip"]) + Vector3(0, 0, 0.04),
+				_v(f["lip"]) + Vector3(n.x * 0.22, n.y * 0.22, -0.3), _v(f["foot"]) + Vector3(-n.x * 0.18, -n.y * 0.18, 0.04)]
+			_polyline(segs, pts, shown, 0.028, ROPE_C)
+			if shown >= 1.0:                  # the tail lies coiled a little on the floor at the foot
+				var ft: Vector3 = pts[3]
+				var sd := Vector3(-n.y, n.x, 0)
+				_polyline(segs, [ft, ft + sd * 0.25 + Vector3(n.x, n.y, 0) * 0.15, ft + sd * 0.05 + Vector3(n.x, n.y, 0) * 0.35], 1.0, 0.028, ROPE_C)
+		elif f["type"] == "ladder":
+			_rope_ladder(segs, f, tnow)
+	# real rope is a centimetre or two: on a phone that is under a pixel, so every strand keeps at least ~3.5 px
+	var mpp := _m_per_px()
 	var any := false
-	for layer in [[_rope_dark, 0.032, 0.05], [_rope_mat, 0.016, 0.0]]:
-		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, layer[0])
-		var w: float = layer[1]
-		for sg in segs:
-			var a: Vector3 = sg[0]
-			var b: Vector3 = sg[1]
-			var dd := (b - a).normalized()
-			var side := dd.cross(cam_d).normalized() * w
-			var ext: Vector3 = dd * layer[2]
-			a -= ext
-			b += ext
-			for v in [a - side, a + side, b + side, a - side, b + side, b - side]:
-				im.surface_add_vertex(v)
-			any = true
-		# the bolt: a dark plate with a pale ring
-		var bs: float = 0.075 if layer[0] == _rope_dark else 0.035
-		var bx := cam_d.cross(Vector3.UP).normalized() * bs
-		var by := cam_d.cross(bx).normalized() * bs
-		for c in bolts:
-			for v in [c - bx - by, c + bx - by, c + bx + by, c - bx - by, c + bx + by, c - bx + by]:
-				im.surface_add_vertex(v)
-			any = true
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _rope_sm)
+	for sg in segs:
+		var a: Vector3 = sg[0]
+		var b: Vector3 = sg[1]
+		var w: float = maxf(sg[2], mpp * (1.0 if sg[3] == METAL_C else 1.75))
+		var col: int = sg[3]
+		var l0: float = sg[4]
+		var dd := (b - a).normalized()
+		var sd := dd.cross(cam_d).normalized()
+		var fr := (cam_d - dd * cam_d.dot(dd)).normalized()
+		var ext := dd * w * 0.6            # a little overlap so joints stay round
+		a -= ext
+		b += ext
+		var l1 := l0 + a.distance_to(b)
+		var vs := [[a - sd * w, -1.0, l0], [a + sd * w, 1.0, l0], [b + sd * w, 1.0, l1], [a - sd * w, -1.0, l0], [b + sd * w, 1.0, l1], [b - sd * w, -1.0, l1]]
+		for vv in vs:
+			im.surface_set_uv2(Vector2(col, 0.0))
+			im.surface_set_normal(sd)
+			im.surface_set_tangent(Plane(fr, 1.0))
+			im.surface_set_uv(Vector2(vv[1], vv[2]))
+			im.surface_add_vertex(vv[0])
+		any = true
+	if any:
 		im.surface_end()
-	ropes_mesh.mesh = im if any else null
+	else:
+		im = null
+	ropes_mesh.mesh = im
 	_rope_sig = str(trav.rig.keys()) + ak
+	_rope_mpp = mpp
+
+
+func _m_per_px() -> float:
+	var cam: Camera3D = main.rig.camera if main and main.rig else null
+	if cam == null or cam.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return 0.0
+	var vh := float(get_viewport().get_visible_rect().size.y)
+	return cam.size / maxf(vh, 1.0) if cam.keep_aspect == Camera3D.KEEP_HEIGHT else cam.size / maxf(float(get_viewport().get_visible_rect().size.x), 1.0)
+
+
+## a run of rope through cave points, cut at the shown fraction (rig / take back)
+func _polyline(segs: Array, pts: Array, shown: float, w: float, col: int) -> void:
+	var lens := []
+	var tot := 0.0
+	for k in pts.size() - 1:
+		lens.append((pts[k] as Vector3).distance_to(pts[k + 1]))
+		tot += lens[k]
+	var left := tot * shown
+	var along := 0.0
+	for k in pts.size() - 1:
+		if left <= 0.0:
+			break
+		var e: float = minf(1.0, left / maxf(lens[k], 0.001))
+		var a: Vector3 = pts[k]
+		var b: Vector3 = a.lerp(pts[k + 1], e)
+		segs.append([to_world(a), to_world(b), w, col, along])
+		along += lens[k]
+		left -= lens[k]
+
+
+## a steel hanger on the bolt: a plate on the rock and a ring standing up toward the drop, with the rope's knot in it
+func _hanger(segs: Array, an: Vector3, n: Vector2) -> void:
+	var c := an + Vector3(0, 0, 0.06)
+	var nn := Vector3(n.x, n.y, 0)
+	segs.append([to_world(c - nn * 0.03), to_world(c + nn * 0.05), 0.03, METAL_C, 0.0])
+	var rc := c + nn * 0.08 + Vector3(0, 0, 0.03)
+	var k := 9
+	for i in k:
+		var a0 := TAU * i / k
+		var a1 := TAU * (i + 1) / k
+		var p0 := rc + nn * cos(a0) * 0.035 + Vector3(0, 0, sin(a0) * 0.035)
+		var p1 := rc + nn * cos(a1) * 0.035 + Vector3(0, 0, sin(a1) * 0.035)
+		segs.append([to_world(p0), to_world(p1), 0.008, METAL_C, 0.0])
+
+
+## a hand-made rope ladder: tied to a bolt back from the lip, over the edge, hanging down the face to the floor.
+## It sways a little while he is on it.
+func _rope_ladder(segs: Array, f: Dictionary, tnow: float) -> void:
+	var n := Vector3(f["n"][0], f["n"][1], 0)
+	var sd := Vector3(-n.y, n.x, 0)
+	var top := _v(f["top"])
+	var fc := top - n * 0.16                       # the lip edge
+	var zb: float = f["foot"][2]
+	var tie := fc - n * 0.75 + Vector3(0, 0, 0.04)
+	var lipp := fc + n * 0.08 + Vector3(0, 0, 0.03)
+	var bot := fc + n * 0.47                         # his rung line: 0.26 m in front of his climb line (captain thread f61d7e8)
+	bot.z = zb + 0.06
+	var on: bool = trav.mode == "ladder" and int(trav.lad.get("f", {}).get("tube", -1)) == int(f["tube"])
+	var sway := sin(tnow * 2.1) * 0.02 if on else 0.0
+	_hanger(segs, tie - Vector3(0, 0, 0.04) - n * 0.1, Vector2(n.x, n.y))
+	var nr := maxi(3, int(round((lipp.z - bot.z) / 0.3)))
+	for s in [-1.0, 1.0]:
+		var o: Vector3 = sd * 0.19 * s
+		var pts := [tie - n * 0.1 + sd * 0.03 * s, tie + o, lipp + o]
+		for i in range(1, 7):                        # a slight belly away from the face, more at the bottom when he's on it
+			var u := i / 6.0
+			var p: Vector3 = lipp.lerp(bot, u) + o
+			p += n * (sin(u * PI) * 0.06 + u * sway) + sd * sway * 0.5 * u
+			pts.append(p)
+		_polyline(segs, pts, 1.0, 0.024, HEMP_C)
+	for i in range(1, nr + 1):
+		var u := float(i) / (nr + 0.35)
+		var c := lipp.lerp(bot, u) + n * (sin(u * PI) * 0.06 + u * sway) + sd * sway * 0.5 * u
+		var tilt := Vector3(0, 0, sin(i * 12.9898 + float(f["tube"]) * 3.7) * 0.025)    # hand-cut rungs, never quite level
+		segs.append([to_world(c - sd * 0.21 - tilt), to_world(c + sd * 0.21 + tilt), 0.026, WOOD_C, float(i) * 0.37])
 
 
 # ------------------------------------------------------------------ the reveal: the rock opens as far as your steps reach, and stays open
