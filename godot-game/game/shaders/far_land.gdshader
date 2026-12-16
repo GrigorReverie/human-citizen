@@ -6,6 +6,9 @@ render_mode unshaded, world_vertex_coords, cull_disabled;
 
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://shaders/wx_common.gdshaderinc"
+#include "res://shaders/far_cover.gdshaderinc"
+
+global uniform vec4 lod_px;            // x = render px per metre (foliage.gd sets it every frame)
 
 uniform sampler2D hmap : filter_nearest, repeat_disable;
 uniform sampler2D cmap : filter_linear, repeat_disable;
@@ -19,6 +22,12 @@ uniform float hole = 950.0;            // the streamed ground covers this radius
 uniform vec3 prev = vec3(0.0, 0.0, 0.0);   // centre x, z and half width of the next finer ring (0 = none)
 const float SIZE = 1000000.0;
 const float PX = 2048.0;
+
+// chart colours (planet_map.gd BIOMES) and their ground palettes (planet_window.gd PALETTES[0]), same order
+const vec3 CHART[8] = vec3[8](vec3(0.247, 0.435, 0.478), vec3(0.914, 0.929, 0.941), vec3(0.239, 0.353, 0.271), vec3(0.604, 0.580, 0.518),
+	vec3(0.851, 0.827, 0.769), vec3(0.659, 0.341, 0.231), vec3(0.788, 0.651, 0.420), vec3(0.639, 0.604, 0.345));
+const vec3 GROUND[8] = vec3[8](vec3(0.722, 0.659, 0.537), vec3(0.910, 0.925, 0.937), vec3(0.435, 0.455, 0.337), vec3(0.612, 0.592, 0.541),
+	vec3(0.863, 0.839, 0.784), vec3(0.722, 0.416, 0.275), vec3(0.827, 0.647, 0.420), vec3(0.722, 0.643, 0.408));
 
 varying vec3 wpos;
 varying vec3 nrm;
@@ -57,8 +66,36 @@ void fragment() {
 	if (length(d) < hole) discard;
 	if (prev.z > 0.0 && max(abs(wpos.x - prev.x), abs(wpos.z - prev.y)) < prev.z * 0.97) discard;
 	vec2 m = wpos.xz + anchor;
-	vec3 base = pow(texture(cmap, (m + 0.5 * SIZE) / SIZE).rgb, vec3(2.2));
-	float g = wx_noise(m / 900.0) * 0.5 + wx_noise(m / 230.0) * 0.3 + wx_noise(m / 60.0) * 0.2;
-	vec3 col = base * (0.86 + 0.26 * g) * vec3(1.35, 1.25, 0.95);   // the near ground's mask light lifts the biome colour; match it
-	ALBEDO = paint_light(col, normalize(nrm), 1.0);
+	vec3 disp = texture(cmap, (m + 0.5 * SIZE) / SIZE).rgb;
+	// the baked map holds the biome's CHART colour; the near ground uses the biome's ground palette (planet_window.gd PALETTES[0]),
+	// so swap one for the other here (soft nearest match, so biome borders still blend)
+	vec3 gsum = vec3(0.0);
+	float wsum = 0.0;
+	for (int i = 0; i < 8; i++) {
+		vec3 dc = disp - CHART[i];
+		float wgt = exp(-dot(dc, dc) * 60.0);
+		gsum += wgt * GROUND[i];
+		wsum += wgt;
+	}
+	vec3 gdisp = wsum > 1e-4 ? gsum / wsum : disp;
+	vec3 base = pow(gdisp, vec3(2.2));
+	// the near ground's own recipe (terrain.gdshader: same noises on the same local metres, so the pattern runs straight across
+	// the edge), with the biome's chart colour as the base; ground that is not steep gets no gravel
+	vec2 p = wpos.xz;
+	float n1 = wx_noise(p * 0.035);
+	float n2 = wx_noise(p * 0.13 + 11.0);
+	float n3 = wx_noise(p * 0.9 + 5.0);
+	float n4 = wx_noise(p * 3.7);
+	vec3 nn = normalize(nrm);
+	float grav = clamp(length(nn.xz) / max(nn.y, 0.2) * 2.2, 0.0, 1.0);
+	const vec3 SAND = vec3(0.827, 0.647, 0.42);
+	const vec3 LW = vec3(0.299, 0.587, 0.114);
+	vec3 pal = mix(SAND, vec3(0.878, 0.788, 0.635), smoothstep(0.5, 0.8, n1) * 0.55);
+	pal = mix(pal, vec3(0.604, 0.373, 0.243), smoothstep(0.45, 0.9, n2 * 0.5 + n1 * 0.5) * 0.3);
+	pal = mix(pal, vec3(0.647, 0.518, 0.4), clamp(grav * (0.5 + 0.9 * n3), 0.0, 1.0));
+	vec3 col = base * clamp(dot(pal, LW) / dot(SAND, LW), 0.35, 1.5);
+	float ppm = lod_px.x;
+	col *= 1.0 + (0.94 + 0.12 * n4 - 1.0) * smoothstep(1.5, 4.0, ppm);     // the fine grain only where a pixel is smaller than it
+	col = far_veg(p, col, gdisp, ppm);
+	ALBEDO = paint_light(col, nn, 1.0);
 }

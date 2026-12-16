@@ -77,6 +77,7 @@ func build_ground() -> void:
 	_root.name = "Chunks"
 	add_child(_root)
 	_coarse_mat = _new_mat(false)
+	_coarse_mat.set_shader_parameter("veg_on", 1.0)       # painted bushes on the ground that has no 3D plants (no edge against the detailed patch)
 
 
 func _new_mat(register: bool) -> ShaderMaterial:

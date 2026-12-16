@@ -8,6 +8,7 @@ render_mode unshaded, world_vertex_coords;
 #define MASK_ONE_TAP
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://shaders/wx_common.gdshaderinc"
+#include "res://shaders/far_cover.gdshaderinc"
 
 uniform vec4 paving : source_color = vec4(0.62, 0.6, 0.56, 1.0);
 uniform vec4 pad : source_color = vec4(0.55, 0.54, 0.52, 1.0);
@@ -39,6 +40,7 @@ varying vec4 mk;
 varying vec3 bt;
 // generated planet chunks (world/planet): UV, UV2.x = the biome's ground colour r, g, b (display values), use_bt = 1
 uniform float use_bt = 0.0;
+uniform float veg_on = 0.0;      // coarse chunks only: painted bushes where no 3D plants stand (far_cover.gdshaderinc)
 
 void vertex() {
 	wp = VERTEX;
@@ -181,6 +183,9 @@ void fragment() {
 		float px = texture(cover_size, cuv).r * 4.0 * lod_px.x;
 		float melt = 1.0 - smoothstep(lod_px.z * 0.7, lod_px.z * 1.15, px);
 		col = mix(col, cv.rgb, cv.a * melt);
+	}
+	if (veg_on > 0.5 && use_bt > 0.5) {
+		col = far_veg(p, col, pow(bt, vec3(1.0 / 2.2)), lod_px.x);
 	}
 	float vis = sun_visibility(wp, nrm, FRAGCOORD.xy);
 	ALBEDO = paint_light(col, nrm, vis) + col * lamp_light(wp, nrm);
