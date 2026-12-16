@@ -67,6 +67,8 @@ var _cab_block: CollisionShape3D
 var passengers: Array = []       # crew loaded into the hold (Person)
 var _lights: Array[SpotLight3D] = []
 const PIVOT := Vector3(0.0, 1.6, 0.0)
+## drawn this many times bigger when the view is so far out it would vanish (set by FlightRing; 1 = real size)
+var fake_scale := 1.0
 var _body: StaticBody3D
 var _lifted := false
 var _glow: Array[MeshInstance3D] = []
@@ -470,6 +472,7 @@ func _apply(g: float) -> void:
 	var b := Basis(Vector3.UP, h)
 	if core and phase != "parked":
 		b = b * Basis(Vector3.BACK, core.pitch) * Basis(Vector3.RIGHT, core.roll)
+	b = b.scaled(Vector3.ONE * fake_scale)
 	transform = Transform3D(b, Vector3(pos.x, g + alt, pos.y) + Basis(Vector3.UP, h) * PIVOT - b * PIVOT)
 	for p in pods:
 		p.rotation = Vector3(0, 0, deg_to_rad(90.0) * tilt)
