@@ -139,7 +139,9 @@ func _process(delta: float) -> void:
 		_poll = 0.25
 		var fpv := Vector2(focus.global_position.x, focus.global_position.z)
 		if _last_fp.x < 1.0e8:
-			_speed = lerpf(_speed, minf((fpv - _last_fp).length() / maxf(_poll_dt, 0.05), 400.0), 0.5)
+			var v := (fpv - _last_fp).length() / maxf(_poll_dt, 0.05)
+			# nothing flies at 600 m/s here: a jump that big is a teleport / hop, and the new place wants its fine ring at once
+			_speed = 0.0 if v > 600.0 else lerpf(_speed, minf(v, 400.0), 0.5)
 		_last_fp = fpv
 		_poll_dt = 0.0
 		_plan(fpv)
