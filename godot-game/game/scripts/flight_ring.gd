@@ -15,6 +15,8 @@ const CREAM := Color("efe6d4")
 const AMBER := Color("e0a43a")
 const PITCH := Color(0.62, 0.8, 0.95)
 const YELLOW := Color(1.0, 0.86, 0.3)
+const MIN_SHIP_PX := 70.0           # the ship is drawn at least this long on the screen (points), bigger than real when far out
+const MAX_STAND_IN := 30.0
 const MIN_RING_PX := 84.0          # smallest ring radius on the screen (points): ticks and the numbers stay readable
 
 var main: Node3D
@@ -53,6 +55,7 @@ func flier() -> Dictionary:
 
 func _process(delta: float) -> void:
 	var f := flier()
+	_stand_in(f, delta)
 	var want := 1.0 if not f.is_empty() and StickFeel.ring and not main.hud.card_open and not main.ui.open else 0.0
 	alpha = move_toward(alpha, want, delta * 2.5)
 	visible = alpha > 0.01
@@ -60,6 +63,25 @@ func _process(delta: float) -> void:
 	if visible and not f.is_empty():
 		_ground_marks(f)
 	queue_redraw()
+
+
+## the ship itself: when the view is so far out she would shrink to a dot, draw her bigger so her shape still reads
+## (Grigor 2026-12-16: faking the size is fine). 1 close in; eased so it never pops.
+func _stand_in(f: Dictionary, delta: float) -> void:
+	var fl: Flight = main.flight
+	var t2: Variant = main.get("t20")
+	var vs := get_viewport_rect().size
+	var ppm: float = vs.y / maxf(main.rig.camera.size, 0.01)
+	var goal := 1.0
+	if not f.is_empty():
+		goal = clampf(MIN_SHIP_PX / maxf(float(f["r"]) * 2.0 * ppm, 0.01), 1.0, MAX_STAND_IN)
+	var cur := 1.0
+	if not f.is_empty():
+		cur = fl.fake_scale if f["node"] == main.ship else float(t2.fake_scale)
+	var nxt := move_toward(cur, goal, maxf(absf(goal - cur), 0.5) * minf(1.0, delta * 3.0)) if not f.is_empty() else 1.0
+	fl.fake_scale = 1.0 if (f.is_empty() or f["node"] != main.ship) else nxt
+	if t2 != null:
+		t2.fake_scale = nxt if (not f.is_empty() and f["node"] == t2) else 1.0
 
 
 ## round the ship, but never wider than the screen (upright phones are narrow)
@@ -106,7 +128,8 @@ func _draw() -> void:
 		var s := _scr(p)
 		var fr := _front(p, c)
 		if i > 0:
-			draw_line(prev, s, Color(CREAM.r, CREAM.g, CREAM.b, (0.22 if fr else 0.1) * a), 1.0, true)
+			draw_line(prev, s, Color(0.05, 0.05, 0.06, (0.2 if fr else 0.09) * a), 2.6, true)       # dark under-line: it reads on snow and sand
+			draw_line(prev, s, Color(CREAM.r, CREAM.g, CREAM.b, (0.4 if fr else 0.18) * a), 1.0, true)
 		prev = s
 		prev_front = fr
 	# bright arc round the nose, ticks fixed to the compass
@@ -115,7 +138,8 @@ func _draw() -> void:
 		var bd := hdg - 15.0 + k
 		var b := deg_to_rad(bd)
 		pts.append(_scr(c + Vector3(sin(b), 0, -cos(b)) * R))
-	draw_polyline(pts, Color(CREAM.r, CREAM.g, CREAM.b, 0.85 * a), 2.0, true)
+	draw_polyline(pts, Color(0.05, 0.05, 0.06, 0.4 * a), 4.2, true)
+	draw_polyline(pts, Color(CREAM.r, CREAM.g, CREAM.b, 0.9 * a), 2.0, true)
 	var t0 := ceilf((hdg - 15.0) / 5.0) * 5.0
 	var tk := t0
 	while tk <= hdg + 15.0:
@@ -143,14 +167,16 @@ func _draw() -> void:
 		var p := c + (n3 * cos(t) + Vector3.UP * sin(t)) * pr
 		var s := _scr(p)
 		if i > 0:
-			draw_line(prev, s, Color(PITCH.r, PITCH.g, PITCH.b, (0.2 if _front(p, c) else 0.08) * a), 1.0, true)
+			draw_line(prev, s, Color(0.05, 0.05, 0.06, (0.18 if _front(p, c) else 0.07) * a), 2.6, true)
+			draw_line(prev, s, Color(PITCH.r, PITCH.g, PITCH.b, (0.38 if _front(p, c) else 0.16) * a), 1.0, true)
 		prev = s
 	var pd := rad_to_deg(core.pitch)
 	pts = PackedVector2Array()
 	for k in 31:
 		var t := deg_to_rad(pd - 15.0 + k)
 		pts.append(_scr(c + (n3 * cos(t) + Vector3.UP * sin(t)) * pr))
-	draw_polyline(pts, Color(PITCH.r, PITCH.g, PITCH.b, 0.85 * a), 2.0, true)
+	draw_polyline(pts, Color(0.05, 0.05, 0.06, 0.4 * a), 4.2, true)
+	draw_polyline(pts, Color(PITCH.r, PITCH.g, PITCH.b, 0.9 * a), 2.0, true)
 	tk = ceilf((pd - 15.0) / 5.0) * 5.0
 	while tk <= pd + 15.0:
 		var t := deg_to_rad(tk)
