@@ -204,7 +204,8 @@ func nearest_places(kind: String, n: int) -> Array:
 func travel_to(p: Vector2) -> void:
 	next_anchor = map.landing_near(p)
 	map_seed = map.seed_value
-	get_tree().reload_current_scene.call_deferred()
+	TravelWait.target = scene_file_path if scene_file_path != "" else "res://planet_game.tscn"
+	get_tree().change_scene_to_file.call_deferred("res://travel_wait.tscn")
 
 
 ## altitude drives both the ground detail (the stream drops plants, then fine ground, then coarse ground as she climbs) and
