@@ -55,6 +55,8 @@ const ACC_DOWN := 2.4
 const TURN_ACC := deg_to_rad(45.0)   # rad/s2: turns start and stop softly
 const LINE_UP_HOLD := 10.0      # m: coming down not yet lined up, she holds here (or where she is, if lower)
 
+## drawn this many times bigger when the view is so far out she would vanish (set by FlightRing; 1 = her real size)
+var fake_scale := 1.0
 var main: Node3D
 var ship: Brask
 var interior: Interior
@@ -591,6 +593,7 @@ func _apply(dt: float, power: float, thrust: Dictionary) -> void:
 	if phase == "air" and _core_on:
 		att = 1.0 - maxf(dark, inside)
 	var b := Basis(Vector3.UP, shown_h) * Basis(Vector3.BACK, core.pitch * att) * Basis(Vector3.RIGHT, core.roll * att)
+	b = b.scaled(Vector3.ONE * fake_scale)        # the high-up stand-in size (FlightRing), 1 = real size
 	var base := Vector3(pos.x, g + alt - KNEEL * kk + bob, pos.y)
 	ship.transform = Transform3D(b, base + Basis(Vector3.UP, shown_h) * PIVOT - b * PIVOT)
 	var glow := {}

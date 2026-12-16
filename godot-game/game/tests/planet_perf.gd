@@ -1,5 +1,4 @@
 extends SceneTree
-## Planet speed probe (perf round A): xvfb-run godot --rendering-driver opengl3 --resolution 800x450 --fixed-fps 30 --path . -s res://tests/planet_perf.gd -- label=air8000 start=air alt=8000 x=0 z=0 hdg=150 speed=110 mode=flight [zoom=170] [hide=ship,t20]
 ## usage: -s planet_perf.gd -- label=x [start=air alt=.. x= z= hdg= speed= mode=flight] [zoom=72]
 var main
 var f := 0
@@ -28,6 +27,16 @@ func _process(_d):
 	if f == 3 and o.has("nohcopy"):
 		for n in main.ship.find_children("*", "MeshInstance3D", true, false):
 			if n.layers == 2: n.visible = false
+	if f == 10 and o.get("where", "") == "t20in":
+		main.captain.global_position = main.t20.to_global(Vector3(0.0, 1.6, 0.0))
+	if f > 12 and o.has("hidecut"):
+		main.t20.cut_model.visible = false
+	if f > 12 and o.has("hidet20"):
+		main.t20.visible = false
+	if f > 12 and o.has("hideprops"):
+		for n in main.get_children():
+			if String(n.name).begins_with("@MeshInstance3D@") or String(n.name).begins_with("@Node3D@"):
+				n.visible = false
 	var now := Time.get_ticks_usec()
 	if f > WARM and f <= WARM + N:
 		ms.append((now - t_last) / 1000.0)
@@ -45,7 +54,15 @@ func _process(_d):
 			var top = n
 			var path := String(main.get_path_to(n)).split("/")[0]
 			cnt[path] = cnt.get(path, 0) + 1
-		print("SLEEP ", main.far_sleep.asleep_count, " ship_vis ", main.ship.visible, " t20_vis ", main.t20.visible)
+		var vis := {}
+		for n in main.get_children():
+			if n is Node3D:
+				var c := 0
+				for mi in n.find_children("*", "MeshInstance3D", true, false):
+					if mi.is_visible_in_tree() and mi.layers == 1: c += 1
+				vis[n.name] = c
+		print("VISMESH ", vis)
+		print("INSIDE t20=", main.t20.inside, " cave_mode=", main.captain.mode)
 		var pl = main.place
 		print("RESULT %s avg %.0f ms p90 %.0f draws %.0f tris %.0fk objs %.0f fine %d coarse %d builds %d zoom %.0f" % [o.get("label","?"), avg, ms[int(ms.size()*0.9)], dc/N, pr/N/1000.0, ob/N, pl.loaded_fine, pl.loaded_coarse, pl.chunk_builds, main.rig.camera.size])
 		if o.has("shot"):

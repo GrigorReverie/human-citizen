@@ -130,6 +130,12 @@ func _ready() -> void:
 	far_sleep.watch(ship, 58.0)
 	for c in people.crew:
 		far_sleep.watch(c, 3.0)
+	for n in get_children():           # the pad's lamp posts and watchers: a few pixels from high up, so they sleep too (106 draws at 8 km)
+		if n is MeshInstance3D and String(n.name).begins_with("@MeshInstance3D@"):
+			var sz: Vector3 = (n as MeshInstance3D).get_aabb().size
+			far_sleep.watch(n, maxf(maxf(sz.x, sz.y), sz.z))
+		elif n is Node3D and n.get_script() != null and String(n.get_script().resource_path).ends_with("watcher.gd"):
+			far_sleep.watch(n, 3.0)
 	if _opts.get("park", "") == "1":   # Brask shows by default again (Grigor 12-15 15:49Z); park=1 hides her
 		_park_brask()
 	if place.get("cave_lip") != null:

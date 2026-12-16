@@ -67,6 +67,8 @@ var _cab_block: CollisionShape3D
 var passengers: Array = []       # crew loaded into the hold (Person)
 var _lights: Array[SpotLight3D] = []
 const PIVOT := Vector3(0.0, 1.6, 0.0)
+## drawn this many times bigger when the view is so far out it would vanish (set by FlightRing; 1 = real size)
+var fake_scale := 1.0
 var _body: StaticBody3D
 var _lifted := false
 var _glow: Array[MeshInstance3D] = []
@@ -100,6 +102,10 @@ func _ready() -> void:
 	ladder_node = model.find_child("ladder", true, false) as Node3D
 	shell_node = model.find_child("shell", true, false) as Node3D
 	int_node = model.find_child("int", true, false) as Node3D
+	# performance (Grigor 12-16: low poly for the T-20): the parts of a unit that move or hide together become one mesh per material
+	for u in [model.find_child("pod_L", true, false), model.find_child("pod_R", true, false), gear_node, ramp_node, door_node, ladder_node, shell_node]:
+		if u != null:
+			merged_draws += _merge_unit(u)
 	cut_model = GLB_CUT.instantiate()
 	add_child(cut_model)
 	_dress(cut_model)
@@ -193,6 +199,57 @@ func _dress(n: Node) -> void:
 			mi.add_child(hc)
 	for c in kids:
 		_dress(c)
+
+
+var merged_draws := 0            # how many meshes the unit merge removed (test + SPEED readout)
+
+
+## One unit (a pod, the gear, the ramp, the shell...) moves, folds or hides as a whole, so its dressed meshes that share a
+## material can be one mesh: fewer draw calls, the same picture. Glass and undressed surfaces stay as they are.
+## Returns how many mesh instances it saved.
+func _merge_unit(unit: Node3D) -> int:
+	var inv := unit.global_transform.affine_inverse()
+	var by_mat := {}                       # material -> {st: SurfaceTool, mis: [MeshInstance3D]}
+	var all: Array = []
+	for mi in unit.find_children("*", "MeshInstance3D", true, false):
+		if mi.layers == 2 or mi.mesh == null or not (mi.mesh is ArrayMesh):
+			continue
+		var ok := true
+		for si in mi.mesh.get_surface_count():
+			if mi.get_surface_override_material(si) == null:
+				ok = false
+		if not ok:
+			continue
+		all.append(mi)
+	var before := all.size()
+	for mi in all:
+		var rel: Transform3D = inv * mi.global_transform
+		for si in mi.mesh.get_surface_count():
+			var m: Material = mi.get_surface_override_material(si)
+			if not by_mat.has(m):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				by_mat[m] = {"st": st, "mis": []}
+			by_mat[m]["st"].append_from(mi.mesh, si, rel)
+		for e in by_mat.values():
+			pass
+	for mi in all:
+		mi.get_parent().remove_child(mi)
+		mi.queue_free()
+	for m in by_mat:
+		var out := MeshInstance3D.new()
+		out.mesh = by_mat[m]["st"].commit()
+		out.set_surface_override_material(0, m)
+		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		unit.add_child(out)
+		if main.hf:
+			var hc := MeshInstance3D.new()
+			hc.mesh = out.mesh
+			hc.layers = 2
+			hc.material_override = main.hf.material
+			hc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			out.add_child(hc)
+	return before - by_mat.size()
 
 
 func park_at(p: Vector2, heading: float) -> void:
@@ -470,6 +527,7 @@ func _apply(g: float) -> void:
 	var b := Basis(Vector3.UP, h)
 	if core and phase != "parked":
 		b = b * Basis(Vector3.BACK, core.pitch) * Basis(Vector3.RIGHT, core.roll)
+	b = b.scaled(Vector3.ONE * fake_scale)
 	transform = Transform3D(b, Vector3(pos.x, g + alt, pos.y) + Basis(Vector3.UP, h) * PIVOT - b * PIVOT)
 	for p in pods:
 		p.rotation = Vector3(0, 0, deg_to_rad(90.0) * tilt)
