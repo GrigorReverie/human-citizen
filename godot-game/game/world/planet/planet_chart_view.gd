@@ -21,6 +21,16 @@ var marker := Vector2.INF
 var you := Vector2.ZERO
 var zoom := 1.0
 var pan_c := Vector2.ZERO        # the world point (metres) at the middle of the screen
+var embedded := false            # inside the mobiGlas MAP app: sized by its parent, no CLOSE bar
+var follow := false              # keep `you` in the middle (the live map)
+var you_cb: Callable             # () -> Vector2: where you are now (map metres), called every frame
+var facing := Vector2(0, -1)
+var art := Control.new()         # draws the map pictures: only the part on screen, so no huge quads
+var _fade := 0.0                 # how far the sharp window has faded in
+var _zleft := 0.0                # log zoom still to animate
+var _zpivot := Vector2.ZERO
+var _revealed := Vector2.INF
+var _pinch_mid := Vector2.ZERO
 const ZOOM_MAX := 500.0          # 1,000 km / 500 = about 2 km across a phone
 const DET := 224                 # the close window's pixels
 const DET_ZOOM := 3.0            # from here a sharp window repaints under the view
@@ -48,8 +58,10 @@ var _moved := 0.0
 
 
 func _ready() -> void:
-	size = get_viewport_rect().size            # under a CanvasLayer there is no parent Control to fill
-	get_viewport().size_changed.connect(_on_viewport_resized)
+	if not embedded:
+		size = get_viewport_rect().size            # under a CanvasLayer there is no parent Control to fill
+		get_viewport().size_changed.connect(_on_viewport_resized)
+	clip_contents = true
 	if map == null:
 		_new_map(7)
 	else:
@@ -63,15 +75,12 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	rect.stretch_mode = TextureRect.STRETCH_SCALE
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(rect)
-	_det_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_det_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	_det_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# `rect` and `_det_rect` only hold the geometry + picture; `art` draws the part that is on screen
 	_det_rect.visible = false
-	add_child(_det_rect)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	art.draw.connect(_draw_art)
+	add_child(art)
 	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	labels.draw.connect(_draw_labels)
 	add_child(labels)
@@ -89,6 +98,8 @@ func _ready() -> void:
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.offset_top = -48
 	var names := ["FOG", "CLOSE"] if map != null and travel_cb.is_valid() else ["FOG", "WALK", "RESEED"]
+	if embedded:
+		names = ["CENTRE", "FOG"]
 	for t in names:
 		var b := Button.new()
 		b.text = t
@@ -108,10 +119,11 @@ func _ready() -> void:
 		b2.text = t
 		b2.custom_minimum_size = Vector2(48, 48)
 		b2.add_theme_font_size_override("font_size", 22)
-		b2.pressed.connect(func(): zoom_at(1.8 if t == "+" else 1.0 / 1.8, size * 0.5))
+		b2.pressed.connect(func(): zoom_smooth(1.8 if t == "+" else 1.0 / 1.8, size * 0.5))
 		zb.add_child(b2)
 	add_child(zb)
 	_build_pop()
+	art.size = size
 	resized.connect(_fit)
 	_fit()
 
@@ -146,6 +158,8 @@ func _fit() -> void:
 	rect.position = size * 0.5 - cpx * s
 	labels.size = size
 	pins.size = size
+	art.size = size
+	art.queue_redraw()
 	labels.queue_redraw()
 	pins.queue_redraw()
 	_det_wait = 0.25
@@ -172,9 +186,18 @@ func zoom_at(f: float, pivot: Vector2) -> void:
 	_fit()
 
 
+## zoom by `f` over a few frames (buttons, double tap, wheel): no jump
+func zoom_smooth(f: float, pivot: Vector2) -> void:
+	var want := clampf(zoom * exp(_zleft) * f, 1.0, ZOOM_MAX)
+	_zleft = log(want / zoom)
+	_zpivot = pivot
+
+
 func pan_by(d: Vector2) -> void:
 	var s := minf(size.x, size.y) * zoom
 	pan_c -= d / s * PlanetMap.SIZE
+	if follow and d.length() > 0.0:
+		follow = false
 	_clamp_pan()
 	_fit()
 
@@ -226,6 +249,29 @@ func _thousands(n: int) -> String:
 
 
 func _process(dt: float) -> void:
+	if you_cb.is_valid():
+		var y: Vector2 = you_cb.call()
+		if y != you:
+			if y.distance_to(you) > 0.3 and y.distance_to(you) < 400.0:
+				facing = facing.lerp((y - you).normalized(), 0.35).normalized()
+			you = y
+			pins.queue_redraw()
+		if _revealed == Vector2.INF or _revealed.distance_to(you) > 4000.0:
+			_revealed = you
+			chart.reveal(you, 40_000.0)
+			if chart.done():
+				chart.repaint()
+			_dirty = true
+	if follow and pan_c != you:
+		pan_c = you
+		_clamp_pan()
+		_fit()
+	if absf(_zleft) > 0.002:
+		var stp := _zleft * minf(1.0, dt * 9.0)
+		_zleft -= stp
+		zoom_at(exp(stp), size * 0.5 if follow else _zpivot)
+	else:
+		_zleft = 0.0
 	if not chart.done():
 		var t0 := Time.get_ticks_msec()
 		while Time.get_ticks_msec() - t0 < 8 and chart.step(2):
@@ -249,6 +295,7 @@ func _refresh() -> void:
 	else:
 		tex.update(im)
 	rect.texture = tex
+	art.queue_redraw()
 	if not chart.done():
 		card.text = "Charting... %d%%" % int(100.0 * chart._row / PX)
 	elif card.text.begins_with("Charting"):
@@ -292,6 +339,8 @@ func _on_button(t: String) -> void:
 				waypoint = marker
 				way_cb.call(marker)
 				close_cb.call()
+		"CENTRE":
+			follow = true
 		"CLOSE":
 			close_cb.call()
 
@@ -309,6 +358,7 @@ func _gui_input(e: InputEvent) -> void:
 			else:
 				_gesture = true
 				_pinch_d = _finger_gap()
+				_pinch_mid = _finger_mid()
 		else:
 			var was_single := _touches.size() == 1 and not _gesture
 			_touches.erase(e.index)
@@ -326,9 +376,11 @@ func _gui_input(e: InputEvent) -> void:
 			var d := _finger_gap()
 			var mid := _finger_mid()
 			if _pinch_d > 8.0 and d > 8.0:
-				zoom_at(d / _pinch_d, mid)
+				_zleft = 0.0
+				zoom_at(d / _pinch_d, _pinch_mid)          # about where the fingers were...
 			_pinch_d = d
-			pan_by(e.relative * 0.5)
+			pan_by(mid - _pinch_mid)                      # ...then follow where they went
+			_pinch_mid = mid
 		else:
 			_moved += e.relative.length()
 			pan_by(e.relative)
@@ -337,9 +389,9 @@ func _gui_input(e: InputEvent) -> void:
 		if e.device == InputEvent.DEVICE_ID_EMULATION:
 			return             # a finger: the touch events above already handled it
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
-			zoom_at(1.25, e.position)
+			zoom_smooth(1.25, e.position)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
-			zoom_at(0.8, e.position)
+			zoom_smooth(0.8, e.position)
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				_drag_from = e.position
@@ -370,7 +422,7 @@ func _tap_or_double(p: Vector2) -> void:
 	var now := Time.get_ticks_msec()
 	if now - int(_last_tap[1]) < 350 and p.distance_to(_last_tap[0]) < 30.0 and zoom < ZOOM_MAX:
 		_last_tap = [Vector2.ZERO, 0]
-		zoom_at(3.0, p)
+		zoom_smooth(3.0, p)
 		return
 	_last_tap = [p, now]
 	_tap(p)
@@ -509,6 +561,7 @@ func _place_det() -> void:
 	_det_rect.position = a
 	_det_rect.size = Vector2(sz, sz)
 	_det_rect.visible = zoom >= DET_ZOOM * 0.8 and view_rect().intersects(Rect2(det.org, Vector2(det.span, det.span)))
+	art.queue_redraw()
 
 
 ## does the finished window cover the view, sharply enough?
@@ -561,6 +614,30 @@ func _step_det(dt: float) -> void:
 	_det_new = n
 
 
+# ------------------------------------------------------------------ the pictures
+## draw only the part of a texture that is on screen (a 500x zoom would be a 200,000 px quad otherwise = jitter)
+func _draw_part(tex: Texture2D, top_left: Vector2, side: float, alpha: float) -> void:
+	if tex == null or side <= 0.0:
+		return
+	var vis := Rect2(top_left, Vector2(side, side)).intersection(Rect2(Vector2.ZERO, size))
+	if vis.size.x <= 0.0 or vis.size.y <= 0.0:
+		return
+	var ts := tex.get_size()
+	var src := Rect2((vis.position - top_left) / side * ts, vis.size / side * ts)
+	art.draw_texture_rect_region(tex, vis, src, Color(1, 1, 1, alpha))
+
+
+func _draw_art() -> void:
+	_draw_part(rect.texture, rect.position, rect.size.x, 1.0)
+	if _det_rect.visible and _det_rect.texture != null:
+		_fade = minf(_fade + 0.12, 1.0)
+		_draw_part(_det_rect.texture, _det_rect.position, _det_rect.size.x, _fade)
+		if _fade < 1.0:
+			art.queue_redraw.call_deferred()
+	else:
+		_fade = 0.0
+
+
 # ------------------------------------------------------------------ the crisp overlay
 func _draw_pins() -> void:
 	if map == null or chart == null or rect.size.x <= 0.0:
@@ -605,6 +682,9 @@ func _draw_pins() -> void:
 	var ys := world_to_screen(you)
 	pins.draw_circle(ys, 6.0, dark)
 	pins.draw_circle(ys, 4.0, Color("5ec8e8"))
+	if you_cb.is_valid():
+		var tip := ys + facing * 13.0
+		pins.draw_colored_polygon(PackedVector2Array([tip, ys + facing.rotated(2.5) * 7.0, ys + facing.rotated(-2.5) * 7.0]), Color("5ec8e8"))
 	# the pin
 	if marker != Vector2.INF:
 		var ms := world_to_screen(marker)

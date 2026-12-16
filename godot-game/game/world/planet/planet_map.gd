@@ -98,7 +98,7 @@ func temp(x: float, z: float, h: float = NAN) -> float:
 	if is_nan(h):
 		h = height(x, z)
 	var north := smoothstep(-150_000.0, 500_000.0, -z)
-	var t := lerpf(31.0, 5.0, north) + _tmp.get_noise_2d(x, z) * 3.5
+	var t := lerpf(31.0, 5.0, north) - 15.0 * smoothstep(0.7, 1.0, north) + _tmp.get_noise_2d(x, z) * 3.5   # the far north freezes (Grigor 2026-12-16: show the snow biome)
 	return t - 6.5 * maxf(h, 0.0) / 1000.0
 
 
@@ -128,7 +128,7 @@ func biome(x: float, z: float, h: float = NAN) -> StringName:
 	var r := rain(x, z, h)
 	if t < -1.0 or h > 2700.0:
 		return &"snow"
-	if t < 12.0:
+	if t < 17.0:
 		return &"forest" if r > 0.42 else &"cold_desert"
 	if h < 260.0 and r < 0.3 and _n01(_salt, x, z) > 0.62:
 		return &"salt_pan"

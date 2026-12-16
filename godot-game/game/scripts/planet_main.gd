@@ -142,6 +142,12 @@ func _check_arrival() -> void:
 		ui.toast("You have arrived.")
 
 
+## where the player is now, in map metres (walking or flying)
+func map_you() -> Vector2:
+	var f: Vector3 = rig._focus
+	return place.anchor + Vector2(f.x, f.z)
+
+
 func _toggle_chart() -> void:
 	if chart_view:
 		chart_view.queue_free()
@@ -149,7 +155,8 @@ func _toggle_chart() -> void:
 		return
 	var v := PlanetChartView.new()
 	v.map = map
-	v.you = place.anchor
+	v.you = map_you()
+	v.you_cb = map_you
 	v.travel_cb = travel_to
 	v.way_cb = set_waypoint
 	v.waypoint = waypoint

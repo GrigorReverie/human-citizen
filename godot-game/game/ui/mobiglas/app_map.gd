@@ -17,6 +17,9 @@ var _walk: MgStyle.Chip
 var _run: MgStyle.Chip
 var _clear: MgStyle.Chip
 var _centre: MgStyle.Chip
+var _mode: MgStyle.Chip
+var world: PlanetChartView      # the live world map (planet game): the same chart as the full-screen one, following you
+var _world_on := true
 var _info: Label
 var pin := Vector2.INF
 var lines_minor := PackedVector2Array()   # world x z pairs
@@ -251,13 +254,64 @@ func build() -> void:
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_info.clip_text = true
-	for c in [_walk, _run, _clear, _info, _centre]:
+	_mode = MgStyle.Chip.new("Nearby")
+	_mode.tapped.connect(_toggle_mode)
+	for c in [_walk, _run, _clear, _info, _centre, _mode]:
 		_row.add_child(c)
+
+
+func _has_world() -> bool:
+	return main.get("map") is PlanetMap
+
+
+func _make_world() -> void:
+	world = PlanetChartView.new()
+	world.embedded = true
+	world.map = main.map
+	world.you = main.map_you()
+	world.you_cb = main.map_you
+	world.travel_cb = main.travel_to
+	world.way_cb = main.set_waypoint
+	world.waypoint = main.waypoint
+	if main.waypoint != Vector2.INF:
+		world.marker = main.waypoint
+	world.close_cb = mg.close
+	world.visited = main.visited
+	world.follow = true
+	world.zoom = 60.0                  # about 16 km across: where you are, with the land round you
+	world.pan_c = world.you
+	add_child(world)
+	move_child(world, 1)
+	relayout(size)
+
+
+func _toggle_mode() -> void:
+	_world_on = not _world_on
+	if _world_on:
+		world.follow = true
+	_apply_mode()
+
+
+func _apply_mode() -> void:
+	var w := _world_on and world != null
+	if world != null:
+		world.visible = w
+	map.visible = not w
+	_mode.text = "Nearby" if w else "World"
+	_mode.update_minimum_size()
+	_mode.queue_redraw()
+	mg.header("MAP · WORLD" if w else "MAP · HALDEN FLATS")
 
 
 func opened() -> void:
 	mg.header("MAP · HALDEN FLATS")
 	map.follow = true
+	if _has_world():
+		if world == null:
+			_make_world()
+		world.follow = true
+		_apply_mode()
+	_mode.visible = _has_world()
 	if not _lines_done:
 		_make_lines()
 
@@ -266,11 +320,19 @@ func relayout(sz: Vector2) -> void:
 	var rh := 40.0
 	map.position = Vector2.ZERO
 	map.size = Vector2(sz.x, maxf(80.0, sz.y - rh - 8.0))
+	if world != null:
+		world.position = Vector2.ZERO
+		world.size = map.size
 	_row.position = Vector2(0, sz.y - rh)
 	_row.size = Vector2(sz.x, rh)
 
 
 func tick(_dt: float) -> void:
+	if world != null and world.visible:
+		for c in [_walk, _run, _clear, _centre]:
+			c.visible = false
+		_info.text = ""
+		return
 	if map.follow:
 		map.centre = SquadIntel.flat(main.captain.global_position)
 	map.sync_ground()
