@@ -8,12 +8,13 @@ var t_last := 0
 var dc := 0.0
 var pr := 0.0
 var ob := 0.0
-const WARM := 120
+var WARM := 120
 const N := 40
 func _initialize():
 	for a in OS.get_cmdline_user_args():
 		var kv = a.split("=", true, 1)
 		if kv.size() == 2: o[kv[0]] = kv[1]
+	if o.has("warm"): WARM = int(o["warm"])
 	main = load("res://planet_game.tscn").instantiate()
 	root.add_child(main)
 func _process(_d):
