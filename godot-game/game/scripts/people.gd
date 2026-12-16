@@ -174,6 +174,13 @@ func add_local(d: Dictionary) -> Person:
 	return p
 
 
+## the Halden pad people stay at Halden when the captain travels (planet landings away from home)
+func drop_pad() -> void:
+	for p in pad.duplicate():
+		pad.erase(p)
+		remove_local(p)
+
+
 func remove_local(p: Person) -> void:
 	everyone.erase(p)
 	by_id.erase(p.id)

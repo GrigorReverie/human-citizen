@@ -100,7 +100,7 @@ func free_spot(x: float, z: float, margin := 0.0) -> bool:
 
 
 func surface_at(p: Vector3) -> StringName:
-	if maxf(absf(p.x), absf(p.z)) < 52.5:
+	if anchor.length() < 50.0 and maxf(absf(p.x), absf(p.z)) < 52.5:
 		return &"hard"
 	var b := biome_at(p.x, p.z)
 	match b:
@@ -151,6 +151,8 @@ func build_ground() -> void:
 	super.build_ground()
 	terrain_mat = get_node("Terrain").material_override
 	_palette()
+	if anchor.length() >= 50.0:
+		terrain_mat.set_shader_parameter("apron_half", -1.0)      # no paving or landing ring away from Halden
 	_water_plane()
 
 
@@ -198,7 +200,8 @@ func build_props() -> void:
 		tree_mat.shader = TREE
 		for nm in ForestKit.names:
 			foliage.mesh_mats[nm] = tree_mat
-	_pad_furniture()
+	if anchor.length() < 50.0:          # the Halden pad stays at Halden: remote landings are bare ground
+		_pad_furniture()
 	_scatter()
 	foliage.commit(main.hf)
 
