@@ -1,8 +1,10 @@
 class_name PlanetChartView
 extends Control
-## The chart of the 1,000 km map as a screen: paints in the background, drag to pan, pinch / wheel to zoom,
-## tap = drop a marker (card: biome, distance, assets that dress it), buttons: FOG on/off, WALK (fake travel that
-## reveals ground) and RESEED. Greybox of the mobiGlas MAP app (the interface thread owns the final look).
+## The chart of the 1,000 km map as a screen: paints in the background, drag to pan, pinch / wheel / double tap /
+## + - buttons to zoom from the whole planet down to about 2 km (a close window repaints sharp, 10 m contours),
+## tap = drop a pin (it snaps to a named town, camp, outpost or cave) and a small card opens beside it with
+## TELEPORT, SET COURSE and a close button. Buttons: FOG on/off, WALK / RESEED (test charts), CLOSE.
+## Greybox of the mobiGlas MAP app (the interface thread owns the final look).
 
 const PX := 512
 var map: PlanetMap
@@ -18,6 +20,27 @@ var card := Label.new()
 var marker := Vector2.INF
 var you := Vector2.ZERO
 var zoom := 1.0
+var pan_c := Vector2.ZERO        # the world point (metres) at the middle of the screen
+const ZOOM_MAX := 500.0          # 1,000 km / 500 = about 2 km across a phone
+const DET := 224                 # the close window's pixels
+const DET_ZOOM := 3.0            # from here a sharp window repaints under the view
+var det: PlanetChart             # the finished close window (null = none yet)
+var _det_new: PlanetChart        # the one being painted
+var _det_rect := TextureRect.new()
+var _det_tex: ImageTexture
+var _det_wait := 0.0
+var _touches := {}               # finger index -> screen position
+var _pinch_d := 0.0
+var _gesture := false            # a 2-finger gesture is (or was) on: no tap when the fingers lift
+var _t_down := 0
+var _last_tap := [Vector2.ZERO, 0]
+var pins := Control.new()        # crisp overlay: places and their names, the pin, the course, you
+var pop := PanelContainer.new()  # the card beside the pin
+var _pop_title: Label
+var _pop_info: Label
+var _pop_way: Button
+var pin_name := ""
+var _dirty := true
 var labels := Control.new()      # height numbers on the darker lines
 var _lab_key := ""
 var _drag_from := Vector2.ZERO
@@ -44,9 +67,17 @@ func _ready() -> void:
 	rect.stretch_mode = TextureRect.STRETCH_SCALE
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(rect)
+	_det_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_det_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_det_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_det_rect.visible = false
+	add_child(_det_rect)
 	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	labels.draw.connect(_draw_labels)
 	add_child(labels)
+	pins.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pins.draw.connect(_draw_pins)
+	add_child(pins)
 	card.position = Vector2(8, 8)
 	card.add_theme_font_size_override("font_size", 14)
 	card.add_theme_color_override("font_shadow_color", Color.BLACK)
@@ -57,27 +88,41 @@ func _ready() -> void:
 	var bar := HBoxContainer.new()
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.offset_top = -48
-	var names := ["FOG", "TRAVEL", "FLY THERE", "CLOSE"] if map != null and travel_cb.is_valid() else ["FOG", "WALK", "RESEED"]
+	var names := ["FOG", "CLOSE"] if map != null and travel_cb.is_valid() else ["FOG", "WALK", "RESEED"]
 	for t in names:
 		var b := Button.new()
 		b.text = t
-		b.custom_minimum_size = Vector2(84, 40)
-		if t == "FLY THERE":
-			_way_btn = b
-			_way_label()
+		b.custom_minimum_size = Vector2(96, 40)
 		b.pressed.connect(_on_button.bind(t))
 		bar.add_child(b)
 	add_child(bar)
+	# zoom buttons on the right edge
+	var zb := VBoxContainer.new()
+	zb.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	zb.offset_left = -56
+	zb.offset_right = -8
+	zb.offset_top = -52
+	zb.offset_bottom = 52
+	for t in ["+", "-"]:
+		var b2 := Button.new()
+		b2.text = t
+		b2.custom_minimum_size = Vector2(48, 48)
+		b2.add_theme_font_size_override("font_size", 22)
+		b2.pressed.connect(func(): zoom_at(1.8 if t == "+" else 1.0 / 1.8, size * 0.5))
+		zb.add_child(b2)
+	add_child(zb)
+	_build_pop()
 	resized.connect(_fit)
 	_fit()
 
 
-var _way_btn: Button
-
-
 func _way_label() -> void:
-	if _way_btn:
-		_way_btn.text = "CLEAR COURSE" if waypoint != Vector2.INF and (marker == Vector2.INF or marker.distance_to(waypoint) < 1.0) else "FLY THERE"
+	if _pop_way:
+		_pop_way.text = "CLEAR COURSE" if _course_here() else "SET COURSE"
+
+
+func _course_here() -> bool:
+	return waypoint != Vector2.INF and marker != Vector2.INF and marker.distance_to(waypoint) < 1.0
 
 
 func _on_viewport_resized() -> void:
@@ -97,15 +142,49 @@ func _new_map(s: int) -> void:
 func _fit() -> void:
 	var s := minf(size.x, size.y) * zoom
 	rect.size = Vector2(s, s)
-	rect.position = (size - rect.size) * 0.5 + rect.position * 0.0
+	var cpx := (pan_c + Vector2(PlanetMap.HALF, PlanetMap.HALF)) / PlanetMap.SIZE
+	rect.position = size * 0.5 - cpx * s
 	labels.size = size
+	pins.size = size
 	labels.queue_redraw()
+	pins.queue_redraw()
+	_det_wait = 0.25
+	_place_det()
+	_place_pop()
 
 
-## "1,500 m" on the darker (every 500 m) lines, spaced out so they never crowd: zoomed out only every 1,000 m
-## and about every 150 screen px, zoomed in every 500 m and about every 90 px
+## the world point under a screen point
+func screen_to_world(p: Vector2) -> Vector2:
+	return ((p - rect.position) / rect.size.x) * PlanetMap.SIZE - Vector2(PlanetMap.HALF, PlanetMap.HALF)
+
+
+func world_to_screen(w: Vector2) -> Vector2:
+	return rect.position + (w + Vector2(PlanetMap.HALF, PlanetMap.HALF)) / PlanetMap.SIZE * rect.size.x
+
+
+## zoom by `f` keeping the world point under `pivot` where it is
+func zoom_at(f: float, pivot: Vector2) -> void:
+	var w := screen_to_world(pivot)
+	zoom = clampf(zoom * f, 1.0, ZOOM_MAX)
+	var s := minf(size.x, size.y) * zoom
+	pan_c = w - (pivot - size * 0.5) / s * PlanetMap.SIZE
+	_clamp_pan()
+	_fit()
+
+
+func pan_by(d: Vector2) -> void:
+	var s := minf(size.x, size.y) * zoom
+	pan_c -= d / s * PlanetMap.SIZE
+	_clamp_pan()
+	_fit()
+
+
+func _clamp_pan() -> void:
+	pan_c = pan_c.clamp(Vector2(-PlanetMap.HALF, -PlanetMap.HALF), Vector2(PlanetMap.HALF, PlanetMap.HALF))
+
+
 func _draw_labels() -> void:
-	if chart == null:
+	if chart == null or zoom >= 6.0:
 		return
 	var s := rect.size.x
 	var k := float(PX) / s                         # chart px per screen px
@@ -146,20 +225,25 @@ func _thousands(n: int) -> String:
 	return t if n < 1000 else t.substr(0, t.length() - 3) + "," + t.substr(t.length() - 3)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if not chart.done():
 		var t0 := Time.get_ticks_msec()
 		while Time.get_ticks_msec() - t0 < 8 and chart.step(2):
 			pass
-	_refresh()
+		_dirty = true
+	if _dirty:
+		_dirty = false
+		_refresh()
+	_step_det(dt)
 	var key := "%s/%s/%d" % [rect.size, rect.position, chart._row / 64]
 	if key != _lab_key:
 		_lab_key = key
 		labels.queue_redraw()
+		pins.queue_redraw()
 
 
 func _refresh() -> void:
-	var im := chart.with_markers(marker, you)
+	var im := chart.with_markers()
 	if tex == null:
 		tex = ImageTexture.create_from_image(im)
 	else:
@@ -167,6 +251,8 @@ func _refresh() -> void:
 	rect.texture = tex
 	if not chart.done():
 		card.text = "Charting... %d%%" % int(100.0 * chart._row / PX)
+	elif card.text.begins_with("Charting"):
+		card.text = ""
 
 
 func _on_button(t: String) -> void:
@@ -174,6 +260,10 @@ func _on_button(t: String) -> void:
 		"FOG":
 			chart.fog = not chart.fog
 			chart.repaint()
+			_dirty = true
+			_det_wait = 0.05
+			det = null
+			_det_rect.visible = false
 		"WALK":
 			# step towards the marker (or east) 60 km, revealing as we go
 			var to := marker if marker != Vector2.INF else you + Vector2(60_000, 0)
@@ -183,17 +273,21 @@ func _on_button(t: String) -> void:
 			you = you.clamp(Vector2(-499_000, -499_000), Vector2(499_000, 499_000))
 			chart.reveal(you, 40_000.0)
 			chart.repaint()
+			_dirty = true
 		"RESEED":
 			_new_map(randi() % 90 + 1)
-		"TRAVEL":
-			if marker != Vector2.INF:
+			_dirty = true
+		"TRAVEL", "TELEPORT":
+			# land there now (the scene restarts on that spot)
+			if marker != Vector2.INF and travel_cb.is_valid():
 				travel_cb.call(marker)
-		"FLY THERE":
+		"FLY THERE", "SET COURSE":
 			# set a course: an arrow with the distance slides round the screen edge while he flies himself
-			if waypoint != Vector2.INF and (marker == Vector2.INF or marker.distance_to(waypoint) < 1.0):
+			if _course_here():
 				waypoint = Vector2.INF
 				way_cb.call(Vector2.INF)
 				_way_label()
+				pins.queue_redraw()
 			elif marker != Vector2.INF:
 				waypoint = marker
 				way_cb.call(marker)
@@ -202,36 +296,319 @@ func _on_button(t: String) -> void:
 			close_cb.call()
 
 
+# ------------------------------------------------------------------ input
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton:
+	if e is InputEventScreenTouch:
+		accept_event()
+		if e.pressed:
+			_touches[e.index] = e.position
+			if _touches.size() == 1:
+				_moved = 0.0
+				_gesture = false
+				_t_down = Time.get_ticks_msec()
+			else:
+				_gesture = true
+				_pinch_d = _finger_gap()
+		else:
+			var was_single := _touches.size() == 1 and not _gesture
+			_touches.erase(e.index)
+			if was_single and _moved < 10.0:
+				_tap_or_double(e.position)
+			if _touches.is_empty():
+				_gesture = false
+	elif e is InputEventScreenDrag:
+		accept_event()
+		if not _touches.has(e.index):
+			return
+		var old: Vector2 = _touches[e.index]
+		_touches[e.index] = e.position
+		if _touches.size() >= 2:
+			var d := _finger_gap()
+			var mid := _finger_mid()
+			if _pinch_d > 8.0 and d > 8.0:
+				zoom_at(d / _pinch_d, mid)
+			_pinch_d = d
+			pan_by(e.relative * 0.5)
+		else:
+			_moved += e.relative.length()
+			pan_by(e.relative)
+		_pop_follow()
+	elif e is InputEventMouseButton:
+		if e.device == InputEvent.DEVICE_ID_EMULATION:
+			return             # a finger: the touch events above already handled it
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
-			zoom = minf(zoom * 1.15, 6.0); _fit()
+			zoom_at(1.25, e.position)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed:
-			zoom = maxf(zoom / 1.15, 1.0); _fit()
+			zoom_at(0.8, e.position)
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				_drag_from = e.position
 				_moved = 0.0
 			elif _moved < 6.0:
-				_tap(e.position)
+				_tap_or_double(e.position)
 	elif e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
-		rect.position += e.relative
+		if e.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+		pan_by(e.relative)
 		_moved += e.relative.length()
 	elif e is InputEventMagnifyGesture:
-		zoom = clampf(zoom * e.factor, 1.0, 6.0); _fit()
+		zoom_at(e.factor, e.position)
+
+
+func _finger_gap() -> float:
+	var v: Array = _touches.values()
+	return (v[0] as Vector2).distance_to(v[1]) if v.size() >= 2 else 0.0
+
+
+func _finger_mid() -> Vector2:
+	var v: Array = _touches.values()
+	return ((v[0] as Vector2) + (v[1] as Vector2)) * 0.5 if v.size() >= 2 else size * 0.5
+
+
+## a second tap close by within 0.35 s zooms in on the spot; one tap drops the pin
+func _tap_or_double(p: Vector2) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(_last_tap[1]) < 350 and p.distance_to(_last_tap[0]) < 30.0 and zoom < ZOOM_MAX:
+		_last_tap = [Vector2.ZERO, 0]
+		zoom_at(3.0, p)
+		return
+	_last_tap = [p, now]
+	_tap(p)
+
+
+## the named place nearest a screen point, within `px` screen points (or {})
+func snap_place(p: Vector2, px := 20.0) -> Dictionary:
+	var w := screen_to_world(p)
+	var lim := px / maxf(rect.size.x, 1.0) * PlanetMap.SIZE
+	var best := {}
+	var bd := lim
+	for lst in [map.places(), map.minor_places()]:
+		for pl in lst:
+			var q: Vector2 = pl["pos"]
+			if absf(q.x - w.x) > lim or absf(q.y - w.y) > lim:
+				continue
+			if pl["kind"] == "cave" and chart.fog and not chart._is_known(q):
+				continue
+			var d := q.distance_to(w)
+			if d < bd:
+				bd = d
+				best = pl
+	return best
 
 
 func _tap(p: Vector2) -> void:
 	var q := (p - rect.position) / rect.size * PX
 	if q.x < 0 or q.y < 0 or q.x >= PX or q.y >= PX:
 		return
-	marker = chart.px_to_world(q)
-	_way_label()
+	var sn := snap_place(p)
+	if not sn.is_empty():
+		marker = sn["pos"]
+		pin_name = String(sn.get("name", ""))
+	else:
+		marker = chart.px_to_world(q)
+		pin_name = ""
 	var h := map.height(marker.x, marker.y)
 	var b := map.biome(marker.x, marker.y, h)
 	var known := (not chart.fog) or chart._is_known(marker)
 	var dist := marker.distance_to(you) / 1000.0
+	card.text = ""
 	if known:
-		card.text = "%s  |  %d m  |  %.0f C  |  %.0f km from you\n%s" % [PlanetMap.BIOMES[b]["label"], h, map.temp(marker.x, marker.y, h), dist, map.assets(b)]
+		_pop_title.text = pin_name if pin_name != "" else String(PlanetMap.BIOMES[b]["label"])
+		_pop_info.text = "%d m up  ·  %.0f C  ·  %s" % [h, map.temp(marker.x, marker.y, h), _km(dist)]
+		if pin_name != "":
+			_pop_info.text = "%s  ·  %s" % [PlanetMap.BIOMES[b]["label"], _pop_info.text]
 	else:
-		card.text = "Uncharted  |  %.0f km from you" % dist
+		_pop_title.text = pin_name if pin_name != "" else "Uncharted"
+		_pop_info.text = "Uncharted  ·  %s" % _km(dist)
+	pop.visible = true
+	_way_label()
+	_dirty = true
+	_place_pop()
+	pins.queue_redraw()
+
+
+func _km(d: float) -> String:
+	return "%.0f km from you" % d if d >= 10.0 else "%.1f km from you" % d
+
+
+# ------------------------------------------------------------------ the card beside the pin
+func _build_pop() -> void:
+	pop.visible = false
+	pop.mouse_filter = Control.MOUSE_FILTER_STOP
+	pop.add_theme_stylebox_override("panel", MgStyle.box(MgStyle.GLASS, MgStyle.a(MgStyle.CREAM, 0.4), 1, 8))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	pop.add_child(v)
+	var top := HBoxContainer.new()
+	_pop_title = MgStyle.label("", 15, MgStyle.CREAM, 2, true)
+	_pop_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_pop_title)
+	var x := Button.new()
+	x.text = "X"
+	x.custom_minimum_size = Vector2(34, 30)
+	x.pressed.connect(func():
+		pop.visible = false
+		marker = Vector2.INF
+		_dirty = true
+		pins.queue_redraw())
+	top.add_child(x)
+	v.add_child(top)
+	_pop_info = MgStyle.label("", 12, MgStyle.a(MgStyle.CREAM, 0.8))
+	v.add_child(_pop_info)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var tp := Button.new()
+	tp.text = "TELEPORT"
+	tp.custom_minimum_size = Vector2(0, 40)
+	tp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tp.pressed.connect(_on_button.bind("TELEPORT"))
+	row.add_child(tp)
+	_pop_way = Button.new()
+	_pop_way.text = "SET COURSE"
+	_pop_way.custom_minimum_size = Vector2(0, 40)
+	_pop_way.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pop_way.pressed.connect(_on_button.bind("SET COURSE"))
+	row.add_child(_pop_way)
+	v.add_child(row)
+	pop.custom_minimum_size = Vector2(250, 0)
+	add_child(pop)
+
+
+## beside the pin, never off the screen, never under the bottom bar
+func _place_pop() -> void:
+	if not pop.visible or marker == Vector2.INF:
+		return
+	pop.reset_size()
+	var sp := world_to_screen(marker)
+	var ps := pop.get_combined_minimum_size()
+	var x := sp.x + 22.0
+	if x + ps.x > size.x - 8.0:
+		x = sp.x - 22.0 - ps.x
+	var y := sp.y - ps.y * 0.5
+	pop.position = Vector2(clampf(x, 8.0, maxf(8.0, size.x - ps.x - 8.0)), clampf(y, 8.0, maxf(8.0, size.y - ps.y - 60.0)))
+
+
+func _pop_follow() -> void:
+	_place_pop()
+
+
+# ------------------------------------------------------------------ the sharp close window
+## the visible world rectangle
+func view_rect() -> Rect2:
+	var a := screen_to_world(Vector2.ZERO)
+	var b := screen_to_world(size)
+	return Rect2(a, b - a)
+
+
+func _place_det() -> void:
+	if det == null:
+		_det_rect.visible = false
+		return
+	var a := world_to_screen(det.org)
+	var sz := det.span / PlanetMap.SIZE * rect.size.x
+	_det_rect.position = a
+	_det_rect.size = Vector2(sz, sz)
+	_det_rect.visible = zoom >= DET_ZOOM * 0.8 and view_rect().intersects(Rect2(det.org, Vector2(det.span, det.span)))
+
+
+## does the finished window cover the view, sharply enough?
+func _det_ok() -> bool:
+	if det == null:
+		return false
+	var vr := view_rect()
+	var dr := Rect2(det.org, Vector2(det.span, det.span))
+	var need := maxf(vr.size.x, vr.size.y) / float(DET)        # metres per px the view wants
+	return dr.encloses(vr) and det.metres_per_px() <= need * 2.2
+
+
+func _step_det(dt: float) -> void:
+	if zoom < DET_ZOOM or not chart.done():
+		return
+	if _det_new != null:
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 8 and _det_new.step(3):
+			pass
+		if _det_new.done():
+			det = _det_new
+			_det_new = null
+			_det_tex = ImageTexture.create_from_image(det.image)
+			_det_rect.texture = _det_tex
+			_place_det()
+		return
+	if _det_ok():
+		return
+	_det_wait -= dt
+	if _det_wait > 0.0:
+		return
+	# a new window: the view with a margin, square, 10 m / 50 m contours once it is close
+	var vr := view_rect()
+	var span := maxf(vr.size.x, vr.size.y) * 1.7
+	span = clampf(span, 1000.0, PlanetMap.SIZE)
+	var c := vr.get_center()
+	var n := PlanetChart.new(map, DET)
+	n.span = span
+	n.org = c - Vector2(span, span) * 0.5
+	if span < 30_000.0:
+		n.minor = 10.0
+		n.major = 50.0
+	elif span < 150_000.0:
+		n.minor = 50.0
+		n.major = 250.0
+	n.fog = chart.fog
+	n.seen = chart.seen
+	n.now_pos = chart.now_pos
+	n.now_r = chart.now_r
+	_det_new = n
+
+
+# ------------------------------------------------------------------ the crisp overlay
+func _draw_pins() -> void:
+	if map == null or chart == null or rect.size.x <= 0.0:
+		return
+	var font := ThemeDB.fallback_font
+	var vr := view_rect().grow(2000.0)
+	var s := rect.size.x
+	var lists := [map.places(), map.minor_places()]
+	var dark := Color(0.05, 0.05, 0.06, 0.85)
+	for lst in lists:
+		for pl in lst:
+			var q: Vector2 = pl["pos"]
+			if not vr.has_point(q):
+				continue
+			var k: String = pl["kind"]
+			if k == "cave" and chart.fog and not chart._is_known(q):
+				continue
+			# names: the big places from the start, camps / outposts / caves once close
+			var named: bool = (k == "home" or k == "town") and zoom >= 1.5 or zoom >= 12.0
+			if zoom < DET_ZOOM and not (k == "home" or k == "town"):
+				continue                       # the whole-map base picture already carries the small dots
+			var sp := world_to_screen(q)
+			var col := Color("f5c451") if k == "home" else (Color("f2ede0") if k == "town" else (Color("2b2118") if k == "cave" else Color("e8dcc0")))
+			var r := 5.0 if k == "home" or k == "town" else 3.5
+			if zoom >= DET_ZOOM:
+				pins.draw_circle(sp, r + 1.6, dark)
+				pins.draw_circle(sp, r, col)
+			if named:
+				var nm := String(pl.get("name", ""))
+				if nm != "":
+					pins.draw_string_outline(font, sp + Vector2(r + 5.0, 5.0), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, dark)
+					pins.draw_string(font, sp + Vector2(r + 5.0, 5.0), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("efe6d4"))
+	# the course
+	if waypoint != Vector2.INF:
+		var wp := world_to_screen(waypoint)
+		var d := PackedVector2Array([wp + Vector2(0, -10), wp + Vector2(8, 0), wp + Vector2(0, 10), wp + Vector2(-8, 0)])
+		pins.draw_colored_polygon(d, Color("e0a43a"))
+		var cl := d.duplicate()
+		cl.append(d[0])
+		pins.draw_polyline(cl, dark, 1.6, true)
+	# you
+	var ys := world_to_screen(you)
+	pins.draw_circle(ys, 6.0, dark)
+	pins.draw_circle(ys, 4.0, Color("5ec8e8"))
+	# the pin
+	if marker != Vector2.INF:
+		var ms := world_to_screen(marker)
+		pins.draw_arc(ms, 11.0, 0, TAU, 28, dark, 4.0, true)
+		pins.draw_arc(ms, 11.0, 0, TAU, 28, Color("e8603c"), 2.2, true)
+		pins.draw_line(ms + Vector2(-5, 0), ms + Vector2(5, 0), Color("e8603c"), 1.6)
+		pins.draw_line(ms + Vector2(0, -5), ms + Vector2(0, 5), Color("e8603c"), 1.6)
