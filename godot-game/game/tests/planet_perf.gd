@@ -33,6 +33,10 @@ func _process(_d):
 		main.t20.cut_model.visible = false
 	if f > 12 and o.has("hidet20"):
 		main.t20.visible = false
+	if f > 12 and o.has("hideprops"):
+		for n in main.get_children():
+			if String(n.name).begins_with("@MeshInstance3D@") or String(n.name).begins_with("@Node3D@"):
+				n.visible = false
 	var now := Time.get_ticks_usec()
 	if f > WARM and f <= WARM + N:
 		ms.append((now - t_last) / 1000.0)
