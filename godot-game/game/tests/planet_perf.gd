@@ -15,6 +15,8 @@ func _initialize():
 		var kv = a.split("=", true, 1)
 		if kv.size() == 2: o[kv[0]] = kv[1]
 	if o.has("warm"): WARM = int(o["warm"])
+	if o.has("mx"):
+		PlanetMain.next_anchor = Vector2(float(o["mx"]), float(o["mz"]))
 	main = load("res://planet_game.tscn").instantiate()
 	root.add_child(main)
 func _process(_d):

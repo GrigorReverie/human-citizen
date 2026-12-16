@@ -168,6 +168,22 @@ func _plan(p: Vector2) -> void:
 			_queue.erase(cell)
 
 
+## radius round `p` that is fully covered by built chunks (fine or coarse): the distance to the nearest wanted chunk that is not built yet.
+## The far land leaves a hole only this wide, so ground that is still being streamed in (a fast flight, the first seconds after a
+## travel hop) shows the far land, never an empty gap (Grigor 12-16: far places must look like the start).
+func solid_r(p: Vector2) -> float:
+	var best := coarse_r
+	var c0 := cell_of(p.x - coarse_r, p.y - coarse_r)
+	var c1 := cell_of(p.x + coarse_r, p.y + coarse_r)
+	for j in range(c0.y, c1.y + 1):
+		for i in range(c0.x, c1.x + 1):
+			var cell := Vector2i(i, j)
+			var d := cell_dist(cell, p)
+			if d < best and not chunks.has(cell):
+				best = d
+	return best
+
+
 func _drop(cell: Vector2i) -> void:
 	var c: Dictionary = chunks.get(cell, {})
 	if c.is_empty():
