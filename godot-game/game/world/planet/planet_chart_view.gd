@@ -7,6 +7,8 @@ extends Control
 const PX := 512
 var map: PlanetMap
 var travel_cb: Callable        # (map metres) -> land there (planet_main)
+var way_cb: Callable           # (map metres or INF) -> set / clear the course arrow (planet_main)
+var waypoint := Vector2.INF     # the course set now
 var close_cb: Callable
 var visited: Array = []
 var chart: PlanetChart
@@ -55,16 +57,27 @@ func _ready() -> void:
 	var bar := HBoxContainer.new()
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bar.offset_top = -48
-	var names := ["FOG", "TRAVEL", "CLOSE"] if map != null and travel_cb.is_valid() else ["FOG", "WALK", "RESEED"]
+	var names := ["FOG", "TRAVEL", "FLY THERE", "CLOSE"] if map != null and travel_cb.is_valid() else ["FOG", "WALK", "RESEED"]
 	for t in names:
 		var b := Button.new()
 		b.text = t
-		b.custom_minimum_size = Vector2(96, 40)
+		b.custom_minimum_size = Vector2(84, 40)
+		if t == "FLY THERE":
+			_way_btn = b
+			_way_label()
 		b.pressed.connect(_on_button.bind(t))
 		bar.add_child(b)
 	add_child(bar)
 	resized.connect(_fit)
 	_fit()
+
+
+var _way_btn: Button
+
+
+func _way_label() -> void:
+	if _way_btn:
+		_way_btn.text = "CLEAR COURSE" if waypoint != Vector2.INF and (marker == Vector2.INF or marker.distance_to(waypoint) < 1.0) else "FLY THERE"
 
 
 func _on_viewport_resized() -> void:
@@ -175,6 +188,16 @@ func _on_button(t: String) -> void:
 		"TRAVEL":
 			if marker != Vector2.INF:
 				travel_cb.call(marker)
+		"FLY THERE":
+			# set a course: an arrow with the distance slides round the screen edge while he flies himself
+			if waypoint != Vector2.INF and (marker == Vector2.INF or marker.distance_to(waypoint) < 1.0):
+				waypoint = Vector2.INF
+				way_cb.call(Vector2.INF)
+				_way_label()
+			elif marker != Vector2.INF:
+				waypoint = marker
+				way_cb.call(marker)
+				close_cb.call()
 		"CLOSE":
 			close_cb.call()
 
@@ -203,6 +226,7 @@ func _tap(p: Vector2) -> void:
 	if q.x < 0 or q.y < 0 or q.x >= PX or q.y >= PX:
 		return
 	marker = chart.px_to_world(q)
+	_way_label()
 	var h := map.height(marker.x, marker.y)
 	var b := map.biome(marker.x, marker.y, h)
 	var known := (not chart.fog) or chart._is_known(marker)
