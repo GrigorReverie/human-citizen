@@ -10,6 +10,9 @@ uniform float wet_dark = 0.3;
 // Rock and cliff paint (2026-12-14, Grigor liked the softer cliffs of the cave test): the vertex colour reaches the
 // shader already linear, so rocks skip the second pow (that made them dark brick red). Then the cave-test sandstone:
 // warm salmon sandstone, cream strata lines that follow world height, pale bleached tops.
+uniform vec3 rock_tint = vec3(1.0);
+uniform float rock_mix = 0.0;   // the land's rock colour (planet chunks set it by biome; 1 = Halden's salmon sandstone)
+
 vec3 rock_paint(vec3 vc, vec3 n, vec3 wp) {
 	vec3 a = mix(vec3(dot(vc, vec3(0.3, 0.55, 0.15))), vc, 0.7) * vec3(1.04, 1.0, 0.98);
 	vec3 pale = vec3(0.8, 0.6, 0.42);
@@ -18,7 +21,8 @@ vec3 rock_paint(vec3 vc, vec3 n, vec3 wp) {
 	float thick = smoothstep(0.35, 0.7, wx_noise(vec2(floor(s) * 0.37, 1.7)));
 	a = mix(a, pale, stripe * mix(0.34, 0.66, thick));
 	a = mix(a, pale * 1.04, smoothstep(0.55, 0.9, n.y) * 0.55);
-	return a;
+	float lum = dot(a, vec3(0.3, 0.55, 0.15));
+	return mix(a, vec3(lum) * rock_tint * 1.25, rock_mix);
 }
 
 vec3 kit_light(vec3 vc, vec3 n, vec3 wp, float leafy, float lift, bool rigid, bool front, vec2 frag, mat4 inv_view, float rock) {
