@@ -4,6 +4,8 @@ extends Control
 ## (Grigor's rule 2026-12-14). Your ship, you, your squad, people you can see.
 ## Tap the map to drop a pin, then WALK THERE / RUN THERE (the device closes and he goes, pathfinding on). Drag pans,
 ## two fingers pinch, the wheel zooms; CENTRE brings you back to the middle.
+## RANGES (2026-12-16): SHIP deck plan / LOCAL (this map) / SECTOR / REGION / PLANET (the live world chart at fixed zooms) /
+## SYSTEM (Tessaly, Pell, the ring); SOLAR + GALAXY later. See map_ranges.gd.
 
 const MINOR := 10.0
 const MAJOR := 50.0
@@ -17,9 +19,11 @@ var _walk: MgStyle.Chip
 var _run: MgStyle.Chip
 var _clear: MgStyle.Chip
 var _centre: MgStyle.Chip
-var _mode: MgStyle.Chip
+var bar: MapRanges.RangeBar
+var ship_plan: MapRanges.ShipPlan
+var system_view: MapRanges.SystemView
+var rng := 1                     # the range shown: index into MapRanges.NAMES
 var world: PlanetChartView      # the live world map (planet game): the same chart as the full-screen one, following you
-var _world_on := true
 var _info: Label
 var pin := Vector2.INF
 var lines_minor := PackedVector2Array()   # world x z pairs
@@ -254,9 +258,16 @@ func build() -> void:
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_info.clip_text = true
-	_mode = MgStyle.Chip.new("Nearby")
-	_mode.tapped.connect(_toggle_mode)
-	for c in [_walk, _run, _clear, _info, _centre, _mode]:
+	bar = MapRanges.RangeBar.new()
+	bar.picked.connect(set_range)
+	add_child(bar)
+	ship_plan = MapRanges.ShipPlan.new()
+	ship_plan.main = main
+	add_child(ship_plan)
+	system_view = MapRanges.SystemView.new()
+	system_view.main = main
+	add_child(system_view)
+	for c in [_walk, _run, _clear, _info, _centre]:
 		_row.add_child(c)
 
 
@@ -278,60 +289,109 @@ func _make_world() -> void:
 	world.close_cb = mg.close
 	world.visited = main.visited
 	world.follow = true
-	world.zoom = 60.0                  # about 16 km across: where you are, with the land round you
+	world.zoom = 200.0                 # SECTOR: about 5 km across, where you are
 	world.pan_c = world.you
 	add_child(world)
-	move_child(world, 1)
 	relayout(size)
 
 
-func _toggle_mode() -> void:
-	_world_on = not _world_on
-	if _world_on:
-		world.follow = true
-	_apply_mode()
+func _inside() -> bool:
+	var cap = main.captain
+	return main.get("interior") != null and (cap.mode == "ship" or cap.mode == "seat")
 
 
-func _apply_mode() -> void:
-	var w := _world_on and world != null
+## which range to show: SHIP while you are aboard, else SECTOR (the live land round you), or LOCAL without a planet map
+func _default_range() -> int:
+	if _inside():
+		return 0
+	return 2 if _has_world() else 1
+
+
+func set_range(i: int) -> void:
+	var av: Array = bar.avail
+	if i < 0 or i >= av.size():
+		return
+	if not av[i]:
+		main.ui.toast("%s comes later, with the other worlds." % MapRanges.NAMES[i].capitalize())
+		return
+	rng = i
+	bar.sel = i
+	if i in MapRanges.SPANS and world != null:
+		if i == 4:
+			world.follow = false
+			world.pan_c = Vector2.ZERO
+		else:
+			world.follow = true
+		# the chart's zoom 1 fits the whole 1,000 km across its short side
+		var want: float = PlanetMap.SIZE / MapRanges.SPANS[i]
+		world.zoom_smooth(want / world.zoom, world.size * 0.5)
+		if i == 4:
+			world._fit()
+	_show_range()
+
+
+func _show_range() -> void:
+	map.visible = rng == 1
+	ship_plan.visible = rng == 0
+	system_view.visible = rng == 5
 	if world != null:
-		world.visible = w
-	map.visible = not w
-	_mode.text = "Nearby" if w else "World"
-	_mode.update_minimum_size()
-	_mode.queue_redraw()
-	mg.header("MAP · WORLD" if w else "MAP · HALDEN FLATS")
+		world.visible = rng in MapRanges.SPANS
+	_row.visible = rng == 1
+	mg.header("MAP · " + MapRanges.TITLES[rng])
+	bar.queue_redraw()
+	relayout(size)
 
 
 func opened() -> void:
-	mg.header("MAP · HALDEN FLATS")
 	map.follow = true
-	if _has_world():
-		if world == null:
-			_make_world()
+	if _has_world() and world == null:
+		_make_world()
+	bar.avail = [main.get("interior") != null, true, _has_world(), _has_world(), _has_world(), true, false, false]
+	if world != null:
 		world.follow = true
-		_apply_mode()
-	_mode.visible = _has_world()
+	set_range(_default_range())
 	if not _lines_done:
 		_make_lines()
 
 
 func relayout(sz: Vector2) -> void:
 	var rh := 40.0
-	map.position = Vector2.ZERO
-	map.size = Vector2(sz.x, maxf(80.0, sz.y - rh - 8.0))
+	var top := 34.0
+	bar.position = Vector2.ZERO
+	bar.size = Vector2(sz.x, 30.0)
+	var full := Vector2(sz.x, maxf(80.0, sz.y - top))
+	var near := Vector2(sz.x, maxf(80.0, sz.y - top - rh - 8.0))
+	for v in [map, ship_plan, system_view]:
+		v.position = Vector2(0, top)
+		v.size = near if v == map else full
 	if world != null:
-		world.position = Vector2.ZERO
-		world.size = map.size
+		world.position = Vector2(0, top)
+		world.size = full
 	_row.position = Vector2(0, sz.y - rh)
 	_row.size = Vector2(sz.x, rh)
 
 
 func tick(_dt: float) -> void:
+	# a range chosen by pinching the chart: light up the nearest of SECTOR / REGION / PLANET
 	if world != null and world.visible:
-		for c in [_walk, _run, _clear, _centre]:
-			c.visible = false
-		_info.text = ""
+		var best := 2
+		var bd := 1e9
+		for k in MapRanges.SPANS:
+			var d := absf(log(PlanetMap.SIZE / MapRanges.SPANS[k] / world.zoom))
+			if d < bd:
+				bd = d
+				best = k
+		if best != rng and world._zleft == 0.0:
+			rng = best
+			bar.sel = best
+			mg.header("MAP · " + MapRanges.TITLES[rng])
+			bar.queue_redraw()
+		return
+	if ship_plan.visible:
+		ship_plan.tick()
+		return
+	if system_view.visible:
+		system_view.tick()
 		return
 	if map.follow:
 		map.centre = SquadIntel.flat(main.captain.global_position)
