@@ -8,12 +8,15 @@ func _initialize():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.substr(4)
-	main = load("res://halden.tscn").instantiate()
+	main = load("res://planet_game.tscn").instantiate()
 	root.add_child(main)
 func _process(_d) -> bool:
 	f += 1
+	if f == 60:
+		# a course set the way the chart does it (PlanetChartView FLY THERE -> set_waypoint)
+		main.set_waypoint(main.place.anchor + Vector2(60000, -40000))
 	if f == 200:
 		root.get_viewport().get_texture().get_image().save_png(out)
-		print("HIGH SHOT cam ", main.rig.camera.size, " stand-in ", main.flight.fake_scale, " phase ", main.flight.phase, " ring alpha ", main.hud.ring.alpha)
+		print("HIGH SHOT arrow ", main.waypoint_local(), " cam ", main.rig.camera.size, " stand-in ", main.flight.fake_scale, " phase ", main.flight.phase, " ring alpha ", main.hud.ring.alpha)
 		quit()
 	return false
