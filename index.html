@@ -125,7 +125,7 @@ body {
       localStorage.setItem('hc-manifest', JSON.stringify(manifest));
     } catch (e) {
       const old = localStorage.getItem('hc-manifest');   // offline: run what is already on the phone
-      if (!old) throw new Error('Could not reach the game files. Check the connection and open the app again.');
+      if (!old) { location.replace('classic.html'); return new Promise(() => {}); }   // nothing cached and no copy reachable: the classic game still opens
       manifest = JSON.parse(old);
     }
     return manifest;
