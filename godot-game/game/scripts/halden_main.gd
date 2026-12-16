@@ -102,12 +102,14 @@ func _ready() -> void:
 	place.waters.add_mover(captain)
 	foliage.camera = rig.camera
 	foliage.focus = captain
-	_add_watcher("Surveyor", [Vector3(-74, 0, 86), Vector3(-44, 0, 78)])
+	if not _remote():
+		_add_watcher("Surveyor", [Vector3(-74, 0, 86), Vector3(-44, 0, 78)])
 	combat = Combat.new()
 	combat.main = self
 	combat.name = "Combat"
 	add_child(combat)
-	_add_watcher("Pad hand", [Vector3(57, 0, -12), Vector3(57, 0, 22)])
+	if not _remote():
+		_add_watcher("Pad hand", [Vector3(57, 0, -12), Vector3(57, 0, 22)])
 	if not InputMap.has_action("stance"):
 		InputMap.add_action("stance")
 		var ev := InputEventKey.new()
@@ -136,11 +138,16 @@ func _ready() -> void:
 			far_sleep.watch(n, maxf(maxf(sz.x, sz.y), sz.z))
 		elif n is Node3D and n.get_script() != null and String(n.get_script().resource_path).ends_with("watcher.gd"):
 			far_sleep.watch(n, 3.0)
-	if _opts.get("park", "") == "1":   # Brask shows by default again (Grigor 12-15 15:49Z); park=1 hides her
+	if _opts.get("park", "") == "1" or _remote():   # Brask shows by default again (Grigor 12-15 15:49Z); park=1 hides her
 		_park_brask()
+	if _remote():                       # travel takes only the captain, the T-20 and the crew (Grigor 12-16): no pad people
+		people.drop_pad()
 	if place.get("cave_lip") != null:
 		_add_cave()
-	if not _opts.has("at"):
+	if _remote() and not _opts.has("at"):
+		captain.global_position = Vector3(T20_SPOT.x - 6.0, 0.05, T20_SPOT.y + 11.0)
+		captain.rotation.y = PI
+	elif not _opts.has("at"):
 		captain.global_position = Vector3(-24.0, 0.05, 50.0)
 		captain.rotation.y = PI
 	else:
@@ -276,6 +283,11 @@ func _add_t20() -> void:
 	if ship_shadow:
 		ship_shadow.watch(t20)
 	nav.block_rect(Rect2(T20_SPOT.x - T20Ship.HALF.x - 0.6, T20_SPOT.y - T20Ship.HALF.z - 0.6, T20Ship.HALF.x * 2.0 + 1.2, T20Ship.HALF.z * 2.0 + 1.2))
+
+
+## true away from Halden (a planet landing): the pad, its people and the Brask stay behind
+func _remote() -> bool:
+	return false
 
 
 ## the Brask is parked for now (Grigor 12-15): out of the previews, the crew stand around the T-20 so they can be tasked or told to board
