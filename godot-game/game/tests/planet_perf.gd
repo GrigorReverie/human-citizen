@@ -42,6 +42,23 @@ func _process(_d):
 		for n in main.get_children():
 			if String(n.name).begins_with("@MeshInstance3D@") or String(n.name).begins_with("@Node3D@"):
 				n.visible = false
+	if o.has("trace") and f % 30 == 0 and main.get("place") != null:
+		var pl = main.place
+		var fp := Vector2(pl.focus.global_position.x, pl.focus.global_position.z)
+		var c0: Vector2i = pl.cell_of(fp.x - pl.fine_r, fp.y - pl.fine_r)
+		var c1: Vector2i = pl.cell_of(fp.x + pl.fine_r, fp.y + pl.fine_r)
+		var want := 0
+		var built := 0
+		for j in range(c0.y, c1.y + 1):
+			for i in range(c0.x, c1.x + 1):
+				var cell := Vector2i(i, j)
+				if pl.cell_dist(cell, fp) < pl.fine_r:
+					want += 1
+					var ch: Dictionary = pl.chunks.get(cell, {})
+					if not ch.is_empty() and ch["fine"]:
+						built += 1
+		var under: Dictionary = pl.chunks.get(pl.cell_of(fp.x, fp.y), {})
+		print("TRACE t=%d pos=(%.0f,%.0f) fine_r=%.0f fine %d/%d under=%s queue=%d busy=%s" % [f / 30, fp.x, fp.y, pl.fine_r, built, want, ("fine" if (not under.is_empty() and under["fine"]) else ("coarse" if not under.is_empty() else "NONE")), pl._queue.size(), pl._busy])
 	var now := Time.get_ticks_usec()
 	if f > WARM and f <= WARM + N:
 		ms.append((now - t_last) / 1000.0)
