@@ -615,9 +615,56 @@ func _wants_firs(cell: Vector2i) -> bool:
 			var x := cell.x * CH + (i - 2) * CH * 0.22
 			var z := cell.y * CH + (j - 2) * CH * 0.22
 			var b := biome_at(x, z)
-			if b == &"forest" or b == &"snow":
+			if b == &"forest" or b == &"snow" or b == &"cold_desert":
 				return true
 	return map.rain(anchor.x + cell.x * CH, anchor.y + cell.y * CH) > 0.4
+
+
+## BIOME PLANT SETS (Grigor 12-16: far places must look and feel like the start): the Halden desert kit only suits the dry biomes.
+## Forest gets ferns, berry shrubs and meadow tufts, cold desert and snow get dry brush, sage, stunted trees (krummholz) and alpine
+## grass, no cacti; snow is mostly bare. Everything comes from kits we already have (ForestKit + the Halden kit); a key that the
+## chunk did not register is simply skipped by _put.
+func _bush(x: float, z: float, m: float, big := 1.0) -> void:
+	var b := biome_at(x, z)
+	if b != &"forest" and b != &"snow" and b != &"cold_desert":
+		super(x, z, m, big)
+		return
+	var r := _rng.randf()
+	var s := _rng.randf_range(0.8, 1.35) * big
+	if b == &"forest":
+		if r < 0.38:
+			_put("fr:shrub:fern", x, z, s, "bush", 0.55)
+		elif r < 0.7:
+			_put("fr:shrub:berry", x, z, s * 0.9, "bush", 0.8)
+		elif r < 0.88:
+			_put("plant:brush:live", x, z, s, "bush", 0.55)
+		else:
+			_put("plant:sage:live", x, z, s, "bush", 0.85)
+		return
+	if b == &"snow" and r > 0.25:
+		return                                  # high snow is mostly bare
+	r = _rng.randf()
+	if r < 0.3:
+		_put("plant:brush:dry", x, z, s, "bush", 0.5)
+	elif r < 0.5:
+		_put("plant:sage:dry", x, z, s * 0.9, "bush", 0.6)
+	elif r < 0.6:
+		_put("plant:sage:dead", x, z, s, "bush", 0.25)
+	elif r < 0.8:
+		_put("fr:krumm", x, z, s, "rock", 0.85)
+	else:
+		_put("fr:grass:alpine", x, z, _rng.randf_range(0.6, 1.0), "grass", 0.35)
+
+
+func _grass(x: float, z: float, m: float) -> void:
+	var b := biome_at(x, z)
+	if b == &"forest":
+		_put("fr:grass:meadow", x, z, _rng.randf_range(0.65, 1.15), "grass", 0.4)
+	elif b == &"snow" or b == &"cold_desert":
+		if b == &"cold_desert" or _rng.randf() < 0.25:
+			_put("fr:grass:alpine", x, z, _rng.randf_range(0.6, 1.0), "grass", 0.35)
+	else:
+		super(x, z, m)
 
 
 ## the scatter rules of PlanetWindow, for one chunk (about a sixth of the window's counts), sliced on the frame budget
@@ -683,6 +730,18 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 		if not free_spot(x, z, 1.0):
 			continue
 		var b := biome_at(x, z)
+		if b == &"canyon" and _rng.randf() < 0.14:
+			# red canyon: hoodoos and outcrops stand out of the dry ground
+			var rr := _rng.randf()
+			if rr < 0.5:
+				_put("rock:hoodooS", x, z, _rng.randf_range(0.8, 1.3), "rock", 0.0, true, 0.2)
+				_solid_cyl(Vector3(x, 0, z), 1.1, 3.0)
+			elif rr < 0.8:
+				_put("rock:outcrop", x, z, _rng.randf_range(0.8, 1.2), "rock", 0.0, true, 0.3)
+			else:
+				_put("rock:hoodooL", x, z, _rng.randf_range(0.8, 1.2), "rock", 0.0, true, 0.3)
+				_solid_cyl(Vector3(x, 0, z), 1.8, 5.0)
+			continue
 		var w := clampf(slope_here(x, z) * 1.6, 0.0, 1.0)
 		if b == &"canyon" or b == &"cold_desert":
 			w = maxf(w, 0.45)
