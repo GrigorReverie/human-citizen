@@ -78,5 +78,27 @@ func run() -> void:
 		if p.id.begins_with("tf"):
 			left += 1
 	check("people leave when he walks away (%d left)" % left, left == 0)
+	# an extra (small) cave: its rock is built, the cave loads when he is near, and he can step in
+	main.queue_free()
+	await frames(3)
+	var cv: Dictionary = {}
+	for p in map.places_of("cave"):
+		if p.get("minor", false) and p["pos"].length() < 250000.0:
+			cv = p
+			break
+	check("an extra cave exists", not cv.is_empty())
+	PlanetMain.next_anchor = cv["pos"] + Vector2(90, 90)
+	var m2 = load("res://planet_game.tscn").instantiate()
+	root.add_child(m2)
+	await frames(6)
+	var p2: PlanetStream = m2.place
+	var cq: Vector2 = cv["pos"] - p2.anchor
+	wt = 0
+	while (p2.cave_lips.is_empty() or m2.cave == null) and wt < 3000:
+		m2.captain.global_position = Vector3(cq.x, p2.height_at(cq.x, cq.y) + 0.3, cq.y + 18.0)
+		await frames(1)
+		wt += 1
+	check("cave rock built for the extra cave", not p2.cave_lips.is_empty())
+	check("cave place loaded near it", m2.cave != null)
 	print("town_folk_test: %d ok, %d failed" % [ok, bad])
 	quit(1 if bad > 0 else 0)

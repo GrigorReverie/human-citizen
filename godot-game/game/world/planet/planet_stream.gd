@@ -412,6 +412,10 @@ func _build_fine(cell: Vector2i) -> void:
 	node.add_child(f)
 	_cur = node
 	foliage = f
+	if f.mats.has("rock"):
+		var rt: Vector4 = ROCK_TINT.get(biome_at(rect.get_center().x, rect.get_center().y), Vector4(1, 1, 1, 0))
+		f.mats["rock"].set_shader_parameter("rock_tint", Vector3(rt.x, rt.y, rt.z))
+		f.mats["rock"].set_shader_parameter("rock_mix", rt.w)
 	if _wants_firs(cell):
 		ForestKit.register_all(f)
 		if tree_mat == null:
@@ -501,6 +505,10 @@ func free_spot(x: float, z: float, margin := 0.0) -> bool:
 	return super.free_spot(x, z, margin)
 
 
+## rock colour by land (multiplies the sandstone paint): cave mouths and boulders belong to the ground they stand on
+const ROCK_TINT := {&"canyon": Vector4(1.05, 0.72, 0.58, 0.2), &"desert": Vector4(1.0, 0.85, 0.65, 0.25), &"scrub": Vector4(0.92, 0.85, 0.65, 0.55),
+	&"forest": Vector4(0.6, 0.66, 0.7, 0.85), &"snow": Vector4(0.78, 0.84, 0.92, 0.85), &"cold_desert": Vector4(0.62, 0.6, 0.55, 0.85),
+	&"salt_pan": Vector4(1.0, 0.96, 0.9, 0.7)}
 const CAVE_SEEDS := ["deep_3", "deep_6", "deep_15", "medium_2", "medium_7", "medium_20", "small_2", "small_8", "small_14"]
 
 
