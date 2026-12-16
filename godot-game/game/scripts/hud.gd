@@ -560,6 +560,9 @@ func _ready() -> void:
 	ring = FlightRing.new()
 	ring.main = main
 	add_child(ring)
+	var wa := WaypointArrow.new()        # the course arrow round the screen edge (ui/waypoint_arrow.gd)
+	wa.main = main
+	add_child(wa)
 	_read = _shadowed(ui._label("", 14))
 	_read.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_read.clip_text = true
