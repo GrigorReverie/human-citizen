@@ -163,7 +163,8 @@ func _ready() -> void:
 		weather._devils[0]["node"].material_override.set_shader_parameter("strength", 1.0)
 	if _opts.get("start", "") == "cave" or _opts.has("incave"):
 		go_to_cave(true)
-	if _opts.has("wxlive"):
+	# the weather changes by itself unless a still picks one (wx=) or wxlive=0 turns it off
+	if _opts.get("wxlive", "1") != "0" and not _opts.has("wx"):
 		weather.set_live(true)
 	if _opts.has("windfrom"):
 		weather.set_wind_from(float(_opts["windfrom"]))

@@ -107,10 +107,22 @@ func _apply(force: bool) -> void:
 	var day_sun := Color(1.0, 0.93, 0.8).lerp(Color(1.0, 0.72, 0.5), low * 0.8) * (0.8 - low * 0.1)
 	day_sun = day_sun.lerp(Color(1.0, 0.64, 0.38), gold * 0.35)
 	var day_sky := Color(0.56, 0.6, 0.72).lerp(Color(0.48, 0.5, 0.68), low).lerp(Color(0.72, 0.58, 0.6), gold * 0.3)
-	RenderingServer.global_shader_parameter_set("sun_color", day_sun.lerp(NIGHT_SUN, n))
-	RenderingServer.global_shader_parameter_set("sky_color", day_sky.lerp(NIGHT_SKY, n))
-	RenderingServer.global_shader_parameter_set("shade_color", Color(0.42, 0.38, 0.56).lerp(NIGHT_SHADE, n))
-	RenderingServer.global_shader_parameter_set("bounce_color", Color(0.5, 0.41, 0.33).lerp(NIGHT_BOUNCE, n))
+	var c_sun := day_sun.lerp(NIGHT_SUN, n)
+	var c_sky := day_sky.lerp(NIGHT_SKY, n)
+	var c_shade := Color(0.42, 0.38, 0.56).lerp(NIGHT_SHADE, n)
+	var c_bounce := Color(0.5, 0.41, 0.33).lerp(NIGHT_BOUNCE, n)
+	var wx = main.get("weather")
+	if wx:
+		# the weather owns the final colours: the clock hands it the time-of-day base, the weather tints on top
+		wx.base_sun = c_sun
+		wx.base_sky = c_sky
+		wx.base_shade = c_shade
+		wx.base_bounce = c_bounce
+	else:
+		RenderingServer.global_shader_parameter_set("sun_color", c_sun)
+		RenderingServer.global_shader_parameter_set("sky_color", c_sky)
+		RenderingServer.global_shader_parameter_set("shade_color", c_shade)
+		RenderingServer.global_shader_parameter_set("bounce_color", c_bounce)
 	main.night = n
 	if main._env:
 		main._env.background_color = Color("d2c2a8").lerp(Color(0.05, 0.06, 0.1), n)
