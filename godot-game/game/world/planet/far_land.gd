@@ -28,6 +28,8 @@ var enabled := false
 var use_tiles := true          # false = the baked map only (tests, A/B stills)
 var tiles: Array = []          # per ring: {centre: Vector2, job: Dictionary}
 var tile_ms := 0.0             # last frame's tile work (the SPEED readout / tests)
+var _hole := 0.0
+var _hole_t := 0.0
 
 
 func setup(m: Node3D, pl) -> void:
@@ -63,12 +65,17 @@ func setup(m: Node3D, pl) -> void:
 		add_child(mi)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if not enabled:
 		return
 	var f: Vector3 = place.focus.global_position if place.focus != null else Vector3.ZERO
 	var fxz := Vector2(f.x, f.z)
 	var prev := Vector3.ZERO
+	# the hole for the streamed ground: only as wide as the chunks that are really built (minus a little for the ship's speed)
+	_hole_t -= dt
+	if _hole_t <= 0.0:
+		_hole_t = 0.2
+		_hole = maxf(minf(place.coarse_r * 0.86, place.solid_r(fxz) - 40.0), 0.0)
 	for i in CELLS.size():
 		var c: float = CELLS[i]
 		var ctr := Vector2(roundf(fxz.x / c) * c, roundf(fxz.y / c) * c)
@@ -76,7 +83,7 @@ func _process(_dt: float) -> void:
 		mat.set_shader_parameter("centre", ctr)
 		mat.set_shader_parameter("focus", fxz)
 		mat.set_shader_parameter("prev", prev)
-		mat.set_shader_parameter("hole", maxf(place.coarse_r * 0.86, 0.0))
+		mat.set_shader_parameter("hole", _hole)
 		prev = Vector3(ctr.x, ctr.y, c * N * 0.5)
 	_tiles(fxz, f.y)
 
