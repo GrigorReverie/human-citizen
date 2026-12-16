@@ -224,6 +224,13 @@ func _ensure_flats(cell: Vector2i) -> void:
 		if _flats.has(tn) or not rect.has_point(q):
 			continue
 		_flats[tn] = Vector3(q.x, q.y, super._base_height(q.x, q.y))
+	for p in map.minor_in(Rect2(rect.position + anchor, rect.size)):
+		if p["kind"] != "outpost":
+			continue
+		var key := "o%d" % int(p["n"] * 7 + absf(p["pos"].x) * 0.001)
+		var q: Vector2 = p["pos"] - anchor
+		if not _flats.has(key):
+			_flats[key] = Vector3(q.x, q.y, super._base_height(q.x, q.y))
 
 
 func _base_height(x: float, z: float) -> float:
@@ -511,6 +518,17 @@ func _features(cell: Vector2i, rect: Rect2) -> void:
 		if p["kind"] == "town":
 			_town(q, tn)
 		elif p["kind"] == "cave":
+			_cave_rock(q, p, idx, cell)
+	# camps, outposts and the extra caves close together
+	for p in map.minor_in(Rect2(rect.position + anchor, rect.size)):
+		idx += 1
+		var q: Vector2 = p["pos"] - anchor
+		if is_water(q.x, q.y):
+			continue
+		if p["kind"] == "outpost":
+			_clear.append(Vector3(q.x, q.y, 40.0))
+			TownKit.build_outpost(self, q, p)
+		else:
 			_cave_rock(q, p, idx, cell)
 
 

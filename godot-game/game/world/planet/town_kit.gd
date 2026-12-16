@@ -29,6 +29,31 @@ static func build(s: PlanetStream, q: Vector2, idx: int) -> void:
 		_cyl(s, q + Vector2(tx, -6), 2.0, 5.0, STEEL, true)
 
 
+## a camp (pad + one hut + crates), an outpost (pad + two buildings + lamps) or a hamlet (three buildings + mast);
+## kinds of building picked from the place's number so no two read the same
+static func build_outpost(s: PlanetStream, q: Vector2, p: Dictionary) -> void:
+	var n: int = p["n"]
+	_pad(s, q + Vector2(0, 20))
+	match p["size"]:
+		"camp":
+			_building(s, TYPES[n % 4] if n % 4 != 3 else "habitat", q + Vector2(-17, -8))
+			for i in 3:
+				_box(s, q + Vector2(6 + i * 1.5, -6), _h(s, q + Vector2(6 + i * 1.5, -6)), Vector3(1.25, 1.25, 1.25), Color("8d8c7b"))
+			_cyl(s, q + Vector2(8, 6), 0.09, 6.0, STEEL, false)
+		"outpost":
+			_building(s, TYPES[n % 4], q + Vector2(-17, -8))
+			_building(s, TYPES[(n + 2) % 4], q + Vector2(17, -8))
+			for lx in [-8.0, 8.0]:
+				_cyl(s, q + Vector2(lx, 6.0), 0.09, 6.0, STEEL, false)
+		_:
+			_building(s, TYPES[n % 4], q + Vector2(-21, -6))
+			_building(s, TYPES[(n + 1) % 4], q + Vector2(21, -6))
+			_building(s, TYPES[(n + 3) % 4], q + Vector2(0, -10))
+			_cyl(s, q + Vector2(24, 6), 0.16, 18.0, STEEL, false)
+			for tx in [-3.0, 3.0]:
+				_cyl(s, q + Vector2(26 + tx, 10), 2.0, 5.0, STEEL, true)
+
+
 # ------------------------------------------------------------------ pieces
 static func _h(s: PlanetStream, p: Vector2) -> float:
 	return s.height_at(p.x, p.y)

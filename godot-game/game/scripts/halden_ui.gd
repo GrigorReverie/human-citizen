@@ -225,8 +225,8 @@ func _planet_places() -> void:
 		show_panel(false)
 		main.travel_to(Vector2.ZERO))
 	_body.add_child(home)
-	for kind in ["town", "cave"]:
-		for pl in main.nearest_places(kind, 3 if kind == "town" else 2):
+	for kind in ["outpost", "town", "cave"]:
+		for pl in main.nearest_places(kind, 2 if kind == "outpost" else (3 if kind == "town" else 2)):
 			var tb := _button("%s  %d KM" % [String(pl["name"]).to_upper(), int(pl["km"])], false)
 			tb.custom_minimum_size = Vector2(0, 40)
 			var pp: Vector2 = pl["pos"]
