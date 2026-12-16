@@ -68,8 +68,12 @@ func _process(delta: float) -> void:
 		_focus = _focus.lerp(target.global_position + focus_offset, minf(1.0, delta * 5.0))
 	var pitch := deg_to_rad(PITCH_DEG)
 	var back := Vector3(0, sin(pitch), cos(pitch)).rotated(Vector3.UP, yaw)
-	camera.global_position = _focus + back * 400.0
-	camera.far = 900.0 + maxf(_focus.y, 0.0) * 1.9 + _boost * size * 2.4      # high up the land is far below the focus, and a wide view looks far along the ground
+	# a wide view reaches ground that is nearer the camera than the focus: at 35 deg the bottom of the screen is 0.72 x size closer
+	# along the view line, so the camera has to sit further back or the near plane cuts the ground there (a beige band, "super
+	# low quality and missing" around the ship, Grigor 12-16)
+	var back_m := 400.0 + maxf(0.0, camera.size * 0.72 - 300.0)
+	camera.global_position = _focus + back * back_m
+	camera.far = back_m + 500.0 + maxf(_focus.y, 0.0) * 1.9 + _boost * size * 2.4      # high up the land is far below the focus, and a wide view looks far along the ground
 	camera.look_at(_focus, Vector3.UP)
 	# a dizzy captain makes the view drift a little (CaptainSprite.cam_sway); nothing otherwise
 	var sp: Variant = target.get("sprite") if target else null

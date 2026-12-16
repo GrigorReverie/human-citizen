@@ -88,6 +88,9 @@ func _process(_d):
 		var pl = main.place
 		if main.get("far_land") != null and main.far_land.enabled:
 			print("TILES ", main.far_land.tiles.map(func(t): return t["centre"]), " busy ", main.far_land.tiles.map(func(t): return not t["job"].is_empty()), " ms ", main.far_land.tile_ms)
+		if main.get("far_land") != null:
+			var fl = main.far_land
+			print("FAR enabled=", fl.enabled, " hole=", fl._hole, " coarse_r=", pl.coarse_r, " visible=", fl.is_visible_in_tree(), " cam_far=", main.rig.camera.far, " proj=", main.rig.camera.projection)
 		print("RESULT %s avg %.0f ms p90 %.0f draws %.0f tris %.0fk objs %.0f fine %d coarse %d builds %d zoom %.0f" % [o.get("label","?"), avg, ms[int(ms.size()*0.9)], dc/N, pr/N/1000.0, ob/N, pl.loaded_fine, pl.loaded_coarse, pl.chunk_builds, main.rig.camera.size])
 		if o.has("shot"):
 			root.get_texture().get_image().save_png(o["shot"])
