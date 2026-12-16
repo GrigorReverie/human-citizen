@@ -44,6 +44,7 @@ var _cur: Node3D                  # the chunk node being scatter-built (solids g
 var _root: Node3D
 var _hf_dirty := false
 var _sheet_mat: StandardMaterial3D
+var settlements: Array = []                # {q: Vector2 local centre, size, n, name, node} of the towns/outposts built now
 var cave_lips: Array = []                 # {lip: Vector3 (local), id: String, name} of the cave rocks that are built now
 var _roofs: Array = []                    # {mi, rect}: roofs that fade while the captain is under them
 var _flats: Dictionary = {}               # town number -> Vector3(x, z, y): level ground under a town (pad + buildings)
@@ -178,6 +179,7 @@ func _drop(cell: Vector2i) -> void:
 		if c.get("lake") != null:
 			waters.remove(c["lake"])
 		cave_lips = cave_lips.filter(func(e): return e["node"] != c["node"])
+		settlements = settlements.filter(func(e): return e["node"] != c["node"])
 		_pool.append(c["mat"])
 	else:
 		loaded_coarse -= 1
@@ -504,6 +506,7 @@ const CAVE_SEEDS := ["deep_3", "deep_6", "deep_15", "medium_2", "medium_7", "med
 
 ## the map's towns and caves that lie in this chunk, at the spots the chart marks them
 func _features(cell: Vector2i, rect: Rect2) -> void:
+	_clear_near(rect)
 	var idx := 0
 	var tn := 0
 	for p in map.places():
@@ -517,6 +520,7 @@ func _features(cell: Vector2i, rect: Rect2) -> void:
 			continue
 		if p["kind"] == "town":
 			_town(q, tn)
+			settlements[-1]["name"] = p["name"]
 		elif p["kind"] == "cave":
 			_cave_rock(q, p, idx, cell)
 	# camps, outposts and the extra caves close together
@@ -528,8 +532,28 @@ func _features(cell: Vector2i, rect: Rect2) -> void:
 		if p["kind"] == "outpost":
 			_clear.append(Vector3(q.x, q.y, 40.0))
 			TownKit.build_outpost(self, q, p)
+			settlements.append({"q": q, "size": p["size"], "n": p["n"], "name": p["name"], "node": _cur})
 		else:
 			_cave_rock(q, p, idx, cell)
+
+
+## a settlement just over a chunk edge still keeps this chunk's plants and trees off its ground
+var _clear_seen: Dictionary = {}
+func _clear_near(rect: Rect2) -> void:
+	var wr := Rect2(rect.position + anchor - Vector2(60, 60), rect.size + Vector2(120, 120))
+	var list: Array = map.minor_in(wr)
+	for p in map.places():
+		if p["kind"] != "home" and wr.has_point(p["pos"]):
+			list.append(p)
+	for p in list:
+		var k := Vector2i(int(p["pos"].x), int(p["pos"].y))
+		if _clear_seen.has(k):
+			continue
+		var q: Vector2 = p["pos"] - anchor
+		var r := 14.0 if p["kind"] == "cave" else 48.0
+		if not rect.has_point(q):
+			_clear_seen[k] = true
+			_clear.append(Vector3(q.x, q.y, r))
 
 
 func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> MeshInstance3D:
@@ -556,6 +580,7 @@ func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> MeshInstance3
 func _town(q: Vector2, idx: int) -> void:
 	_clear.append(Vector3(q.x, q.y, 48.0))
 	TownKit.build(self, q, idx)
+	settlements.append({"q": q, "size": "town", "n": idx, "name": "", "node": _cur})
 
 
 ## a cave rock like Halden's: mouth square to the camera, solid all round except the mouth; the lip is where the

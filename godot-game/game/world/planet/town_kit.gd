@@ -17,6 +17,18 @@ const FLOOR := Color("7c7568")
 const PAD := Color("a9a79f")
 
 
+## which building types stand at the two town slots / outpost slots: [[type, offset from centre], ...]
+static func slots(size: String, n: int) -> Array:
+	match size:
+		"town":
+			return [[TYPES[n % 4], Vector2(-17, -8)], [TYPES[(n + 1 + (n / 4) % 3) % 4], Vector2(17, -8)]]
+		"camp":
+			return [[TYPES[n % 4] if n % 4 != 3 else "habitat", Vector2(-17, -8)]]
+		"outpost":
+			return [[TYPES[n % 4], Vector2(-17, -8)], [TYPES[(n + 2) % 4], Vector2(17, -8)]]
+	return [[TYPES[n % 4], Vector2(-21, -6)], [TYPES[(n + 1) % 4], Vector2(21, -6)], [TYPES[(n + 3) % 4], Vector2(0, -10)]]
+
+
 static func build(s: PlanetStream, q: Vector2, idx: int) -> void:
 	_pad(s, q + Vector2(0, 20))
 	_building(s, TYPES[idx % 4], q + Vector2(-17, -8))
