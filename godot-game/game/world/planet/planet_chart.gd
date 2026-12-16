@@ -157,6 +157,12 @@ func with_markers(marker: Vector2 = Vector2.INF, you: Vector2 = Vector2.INF) -> 
 			"home": _dot(im, q, 4, Color("f5c451"))
 			"town": _dot(im, q, 3, Color("f2ede0"))
 			"cave": _dot(im, q, 2, Color("2b2118"))
+	for p in map.minor_places():
+		var q2 := world_to_px(p["pos"])
+		if p["kind"] == "outpost":
+			_dot(im, q2, 1, Color("e8dcc0"))
+		elif (not fog) or _is_known(p["pos"]):
+			_dot(im, q2, 1, Color("2b2118"))
 	if marker != Vector2.INF:
 		_ring(im, world_to_px(marker), 6, Color("e8603c"))
 	if you != Vector2.INF:

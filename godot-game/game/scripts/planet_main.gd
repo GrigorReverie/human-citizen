@@ -13,6 +13,7 @@ static var visited: Array = []           # map points landed at this session (re
 
 var map: PlanetMap
 var far_land: FarLand
+var folk: TownFolk
 var chart_layer: CanvasLayer
 var chart_view: Control
 var _cave_off := true
@@ -90,6 +91,11 @@ func _ready() -> void:
 	far_land.name = "FarLand"
 	add_child(far_land)
 	far_land.setup(self, place)
+	folk = TownFolk.new()
+	folk.name = "TownFolk"
+	folk.main = self
+	folk.place = place
+	add_child(folk)
 	if fx:
 		place.register_all_ground(fx)
 	_build_chart_ui()

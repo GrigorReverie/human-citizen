@@ -1,0 +1,141 @@
+class_name TownFolk
+extends Node
+## People of the planet's towns, hamlets, outposts and camps (round 2). While the captain is within ~110 m of a
+## settlement its people are made: a bartender behind the cantina bar, a clerk at the depot desk, and walkers who
+## drift between the doors, the street lamps and the pad edge, stopping to look at him as he passes. They are the
+## same Person bodies as Halden's pad people (talk card: GREET, SMALL TALK, RUMOURS, HELP, RUDE), added to People;
+## rumours are real: they point at the nearest caves, outposts and towns of the map. Nothing is drawn over the view.
+## Walkers use straight legs along the open street (z +5 from the centre), so no path grid is needed out here.
+
+const SPAWN_R := 110.0
+const KEEP_R := 230.0
+const FIRST := ["Arlo", "Bree", "Cato", "Dara", "Esme", "Finn", "Gita", "Hobb", "Isla", "Jory", "Kell", "Lio", "Maren", "Nils", "Orla", "Pavo", "Quill", "Reva", "Soren", "Tamsin", "Uma", "Vik", "Wilm", "Yara"]
+const LOOKS := [
+	["a9785a", "1e1a18", "8a6a3c"], ["c79a7c", "6b4a32", "4f5a66"], ["8a5f44", "17130f", "7a7a66"], ["d2a888", "c9b48a", "6b5d7a"],
+	["5e4233", "100d0b", "7a4a3a"], ["b98a6a", "3a2a22", "3d4146"], ["6b4a36", "0f0d0c", "5b5a4a"], ["c79a7c", "2a2622", "6a7a5a"],
+]
+const ROLES := ["Pad crew", "Mechanic", "Watch guard", "Prospector", "Settler"]
+const ACTS := ["by the pad", "on the street", "under the lamps", "by the tanks", "at the crates"]
+
+var main: Node3D
+var place: PlanetStream
+var _made := {}                 # settlement node id -> Array[Person]
+var _t := 0.0
+var _rng := RandomNumberGenerator.new()
+
+
+func _process(delta: float) -> void:
+	_t -= delta
+	_drive(delta)
+	if _t > 0.0:
+		return
+	_t = 1.0
+	var cp := Vector2(main.captain.global_position.x, main.captain.global_position.z)
+	var alive := {}
+	for s in place.settlements:
+		var key: int = s["node"].get_instance_id() * 8 + int(absf(s["q"].x)) % 8
+		alive[key] = true
+		if not _made.has(key) and cp.distance_to(s["q"]) < SPAWN_R:
+			_made[key] = _spawn(s, key)
+	for key in _made.keys():
+		var list: Array = _made[key]
+		var far := true
+		if alive.has(key):
+			var c: Vector2 = list[0].get_meta("home") if not list.is_empty() else Vector2.INF
+			far = c == Vector2.INF or cp.distance_to(c) > KEEP_R
+		if far:
+			for p in list:
+				main.people.remove_local(p)
+			_made.erase(key)
+
+
+func _spawn(s: Dictionary, key: int) -> Array:
+	var q: Vector2 = s["q"]
+	var n: int = s["n"]
+	_rng.seed = n * 7919 + int(absf(q.x))
+	var out: Array = []
+	var bsl: Array = TownKit.slots(s["size"], n)
+	var count: int = {"camp": 2, "outpost": 3, "hamlet": 5, "town": 6}.get(s["size"], 3)
+	var rum := _rumours(q)
+	var door_spots: Array = []
+	for b in bsl:
+		var c: Vector2 = q + b[1]
+		door_spots.append(c + Vector2(0, 0.5 + (4.0 if b[0] != "hangar" else 5.0)))
+		var fixed := ""
+		var at := Vector2.ZERO
+		if b[0] == "cantina":
+			fixed = "Bartender"
+			at = c + Vector2(0, -4.3)
+		elif b[0] == "depot":
+			fixed = "Depot hand"
+			at = c + Vector2(-3.5, -3.7)
+		if fixed != "":
+			out.append(_person(fixed, at, key, q, rum, true, "behind the %s" % ("bar" if fixed == "Bartender" else "desk")))
+	var spots: Array = door_spots + [q + Vector2(-24, 5), q + Vector2(-8, 5), q + Vector2(8, 5), q + Vector2(24, 5), q + Vector2(-12, 18), q + Vector2(12, 18)]
+	while out.size() < count:
+		var role: String = ROLES[_rng.randi() % ROLES.size()]
+		var sp: Vector2 = spots[_rng.randi() % spots.size()]
+		out.append(_person(role, sp, key, q, rum, false, ACTS[_rng.randi() % ACTS.size()]))
+	for p in out:
+		p.set_meta("spots", spots)
+	return out
+
+
+func _person(role: String, at: Vector2, key: int, home: Vector2, rum: Array, fixed: bool, act: String) -> Person:
+	var look: Array = LOOKS[_rng.randi() % LOOKS.size()]
+	var nm: String = FIRST[_rng.randi() % FIRST.size()]
+	var p: Person = main.people.add_local({"id": "tf%d_%d" % [key, _rng.randi() % 100000], "name": nm, "role": role, "group": "Locals",
+		"skin": look[0], "hair": look[1], "suit": look[2]})
+	p.place("world", at)
+	p.act = act
+	p.yaw = _rng.randf() * TAU
+	p.dwell = _rng.randf_range(3.0, 20.0)
+	p.set_meta("home", home)
+	p.set_meta("fixed", fixed)
+	p.set_meta("rumours", rum)
+	return p
+
+
+func _drive(delta: float) -> void:
+	var cpos: Vector3 = main.captain.global_position
+	for key in _made:
+		for p in _made[key]:
+			main.people._notice_captain(p, delta, cpos)
+			if p == main.people.card_person:
+				p.path.clear()
+				continue
+			if p.get_meta("fixed", false) or not p.arrived():
+				continue
+			p.dwell -= delta
+			if p.dwell > 0.0:
+				continue
+			var spots: Array = p.get_meta("spots")
+			var sp: Vector2 = spots[_rng.randi() % spots.size()]
+			p.path = [{"m": "world", "p": sp}]
+			p.run = false
+			p.act = ACTS[_rng.randi() % ACTS.size()]
+			p.dwell = _rng.randf_range(8.0, 28.0)
+
+
+## what a local knows: the nearest cave, outpost and town of the map, as a distance and a compass word
+func _rumours(q: Vector2) -> Array:
+	var out: Array = []
+	var here: Vector2 = place.anchor + q
+	for k in [["cave", "There is a cave %s, %d km out."], ["outpost", "%s there is a camp, %d km. Good for water."], ["town", "A proper town lies %s, %d km. Bring credits."]]:
+		var best: Dictionary = {}
+		var bd := 1.0e12
+		for pl in main.map.places_of(k[0]):
+			var d: float = (pl["pos"] as Vector2).distance_to(here)
+			if d > 600.0 and d < bd:
+				bd = d
+				best = pl
+		if not best.is_empty():
+			var v: Vector2 = best["pos"] - here
+			out.append(k[1] % [_compass(v), maxi(1, int(round(bd / 1000.0)))])
+	return out
+
+
+static func _compass(v: Vector2) -> String:
+	# north is -z
+	var a := fposmod(rad_to_deg(atan2(v.x, -v.y)), 360.0)
+	return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][int(round(a / 45.0)) % 8]

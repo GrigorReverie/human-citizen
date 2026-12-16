@@ -31,6 +31,7 @@ const BIOMES := {
 const TOWN_NAMES := ["Corrie Ridge", "Ironvein", "Tern Field", "Marrow Port", "Cinder Roost", "Dunmere", "Salt Hollow",
 	"Kestrel Rest", "Brannock", "Ashwell", "Low Anvil", "Greymere Landing", "Vesper Cross", "Hollin Wells"]
 ## The six baked cave seeds from the cave generator.
+const CAVE_SEEDS_ALL := ["deep_3", "deep_6", "deep_15", "medium_2", "medium_7", "medium_20", "small_2", "small_8", "small_14"]
 const CAVE_SEEDS := ["small_2", "small_8", "medium_7", "medium_2", "deep_3", "deep_6"]
 
 var seed_value := 7
@@ -214,7 +215,108 @@ func places_of(kind: String) -> Array:
 	for p in places():
 		if p["kind"] == kind:
 			out.append(p)
+	for p in minor_places():
+		if p["kind"] == kind:
+			out.append(p)
 	return out
+
+
+# ------------------------------------------------------------------ small places (round: towns and caves close by)
+## Camps and outposts every ~14 km and extra caves every ~9 km in steep land, so a flight of a few minutes always
+## passes something. Same numbers every time for one seed; the 18 big towns and 42 famous caves above stay as they are.
+const OUT_CELL := 14_000.0
+const CAVE_CELL := 9_000.0
+const OUT_PRE := ["Dry", "Red", "Salt", "Tin", "Gull", "Lone", "Pike", "Ash", "Cold", "Bell", "Rust", "Wren", "Stone", "Dust", "Hare"]
+const OUT_SUF := ["Camp", "Wells", "Stop", "Rest", "Post", "Yard", "Landing", "Spur", "Cut", "Crossing", "Forge", "Hold"]
+const CAVE_PRE := ["Hollow", "Crow", "Lamp", "Drip", "Fox", "Bone", "Echo", "Grit", "Mole", "Tallow", "Murk", "Slate"]
+const CAVE_SUF := ["Mouth", "Hole", "Deep", "Seam", "Gap", "Throat", "Vault", "Cleft"]
+var _minor: Array = []
+var _minor_grid: Dictionary = {}     # Vector2i(cell of 14 km) -> Array of places
+
+
+## every camp, outpost and extra cave of the map (built once, ~1 s)
+func minor_places() -> Array:
+	if not _minor.is_empty():
+		return _minor
+	for cz in range(-36, 36):
+		for cx in range(-36, 36):
+			var op := _outpost_in_cell(cx, cz)
+			if not op.is_empty():
+				_minor.append(op)
+	for cz in range(-56, 56):
+		for cx in range(-56, 56):
+			var cp := _cave_in_cell(cx, cz)
+			if not cp.is_empty():
+				_minor.append(cp)
+	for p in _minor:
+		var k := Vector2i(floori(p["pos"].x / OUT_CELL), floori(p["pos"].y / OUT_CELL))
+		if not _minor_grid.has(k):
+			_minor_grid[k] = []
+		_minor_grid[k].append(p)
+	return _minor
+
+
+## the small places inside `rect` (map metres)
+func minor_in(rect: Rect2) -> Array:
+	minor_places()
+	var out: Array = []
+	for cz in range(floori(rect.position.y / OUT_CELL), floori(rect.end.y / OUT_CELL) + 1):
+		for cx in range(floori(rect.position.x / OUT_CELL), floori(rect.end.x / OUT_CELL) + 1):
+			for p in _minor_grid.get(Vector2i(cx, cz), []):
+				if rect.has_point(p["pos"]):
+					out.append(p)
+	return out
+
+
+func _outpost_in_cell(cx: int, cz: int) -> Dictionary:
+	if _hash(cx, cz, 90) > 0.62:
+		return {}
+	var best := Vector2.ZERO
+	var bs := 1.0e9
+	for k in 4:
+		var px := (cx + _hash(cx, cz, 91 + k * 2)) * OUT_CELL
+		var pz := (cz + _hash(cx, cz, 92 + k * 2)) * OUT_CELL
+		if absf(px) > HALF - 8000.0 or absf(pz) > HALF - 8000.0 or Vector2(px, pz).length() < 9000.0:
+			continue
+		var h := height(px, pz)
+		if h < 8.0 or h > 1600.0:
+			continue
+		var sl := slope(px, pz, 60.0) + slope(px + 90.0, pz, 40.0) * 0.5
+		if sl < bs:
+			bs = sl
+			best = Vector2(px, pz)
+	if bs > 0.16:
+		return {}
+	# town-sized outposts are rarer; camps are one hut and a pad
+	var r := _hash(cx, cz, 99)
+	var size := "camp" if r < 0.55 else ("outpost" if r < 0.88 else "hamlet")
+	var nm := "%s %s" % [OUT_PRE[int(_hash(cx, cz, 97) * OUT_PRE.size())], OUT_SUF[int(_hash(cx, cz, 98) * OUT_SUF.size())]]
+	return {"kind": "outpost", "name": nm, "pos": best, "size": size, "n": int(_hash(cx, cz, 96) * 1000.0)}
+
+
+func _cave_in_cell(cx: int, cz: int) -> Dictionary:
+	if _hash(cx, cz, 80) > 0.5:
+		return {}
+	var bp := Vector2.ZERO
+	var bs := 0.0
+	for k in 4:
+		var px := (cx + _hash(cx, cz, 81 + k * 2)) * CAVE_CELL
+		var pz := (cz + _hash(cx, cz, 82 + k * 2)) * CAVE_CELL
+		if absf(px) > HALF - 5000.0 or absf(pz) > HALF - 5000.0 or Vector2(px, pz).length() < 6000.0:
+			continue
+		var h := height(px, pz)
+		if h < 20.0 or h > 2300.0:
+			continue
+		var sl := slope(px, pz, 150.0)
+		if sl > bs:
+			bs = sl
+			bp = Vector2(px, pz)
+	if bs < 0.24:
+		return {}
+	var seeds: Array = CAVE_SEEDS_ALL
+	var ci := int(_hash(cx, cz, 83) * seeds.size()) % seeds.size()
+	var nm := "%s %s" % [CAVE_PRE[int(_hash(cx, cz, 84) * CAVE_PRE.size())], CAVE_SUF[int(_hash(cx, cz, 85) * CAVE_SUF.size())]]
+	return {"kind": "cave", "name": nm, "pos": bp, "cave_seed": seeds[ci], "minor": true}
 
 
 ## A dry, gentle spot to land near `p` (spiral out in 500 m steps, up to 40 km): no water or steep ground within

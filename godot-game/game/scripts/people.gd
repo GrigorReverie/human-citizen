@@ -87,6 +87,10 @@ const SMALL := {
 	"Clerk": ["Docking is by the day. The Guild keeps the book.", "Notices go on the board. Work, lost dogs, the lot."],
 	"Watch guard": ["Quiet shift. I like them quiet.", "The Watch keeps the ring clear and the office honest."],
 	"Trader": ["Everything on this pad has a price and I know most of them.", "Empty hold? We should talk when you are buying."],
+	"Depot hand": ["Stock is counted twice a day. Short a crate and I hear about it.", "Parts, water, rations. If it is not on the shelf it is two weeks out."],
+	"Bartender": ["Water is free. Everything else has a price.", "People come in off the flats and tell me where they have been. I listen."],
+	"Prospector": ["I read the rock, not the map. Maps lie about caves.", "Steep ground, cold air coming out of it: that is a cave."],
+	"Settler": ["We came out here for the quiet. You are not quiet, Captain.", "Dust is the only neighbour I trust."],
 	"Drifter": ["Any work going on that ship of yours?", "I have crewed worse than a Brask Heavy."],
 }
 
@@ -159,6 +163,23 @@ func _make(d: Dictionary, kind: String) -> Person:
 	everyone.append(p)
 	by_id[p.id] = p
 	return p
+
+
+## a person of a remote settlement (world/planet/town_folk.gd): same body and talk card as the pad people
+func add_local(d: Dictionary) -> Person:
+	var p := _make({"id": d["id"], "name": d["name"], "role": d["role"]}, "pad")
+	p.group = d["group"]
+	p.setup(Color(d["skin"]), Color(d["hair"]), Color(d["suit"]), Color(0, 0, 0, 0))
+	p.color = Color(d["suit"]).lightened(0.25)
+	return p
+
+
+func remove_local(p: Person) -> void:
+	everyone.erase(p)
+	by_id.erase(p.id)
+	if card_person == p:
+		card_person = null
+	p.queue_free()
 
 
 func _key(a: String, b: String) -> String:
@@ -946,7 +967,7 @@ func do(p: Person, action: String) -> void:
 				if p.greet_cd < 100.0:
 					p.tie = minf(100.0, p.tie + 2.0)
 				p.greet_cd = 160.0
-				say(p, ["Captain.", "Good to see you, Captain.", "Welcome to Halden Flats."][clampi(int(p.tie / 12.0), 0, 2)])
+				say(p, ["Captain.", "Good to see you, Captain.", "Welcome to Halden Flats." if p.get_meta("home", Vector2.INF) == Vector2.INF else "Welcome, Captain."][clampi(int(p.tie / 12.0), 0, 2)])
 		"small":
 			if p.tie <= -10.0:
 				say(p, "I have work to do.")
@@ -1029,6 +1050,8 @@ func _report(p: Person) -> String:
 func _rumour(p: Person) -> String:
 	# town news from the ties, or what they heard about the captain
 	var opts := []
+	if p.has_meta("rumours"):
+		opts.append_array(p.get_meta("rumours"))
 	for q in pad:
 		for r in pad:
 			if q.id >= r.id:
