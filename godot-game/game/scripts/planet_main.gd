@@ -8,6 +8,7 @@ extends "res://scripts/halden_main.gd"
 
 static var map_seed := 7
 static var next_anchor := Vector2.INF
+static var waypoint := Vector2.INF       # a course set on the world map (map metres): the HUD arrow points at it; survives a travel reload
 static var visited: Array = []           # map points landed at this session (revealed on the chart)
 
 var map: PlanetMap
@@ -102,6 +103,7 @@ func _process(delta: float) -> void:
 		_cave_t = 0.0
 		_tend_cave()
 	_alt_factors()
+	_check_arrival()
 	var c := captain.global_position
 	if Vector2(c.x, c.z).length() > PlanetStream.HOP_M and next_anchor == Vector2.INF and not (sky != null and sky.flying):
 		travel_to(place.anchor + Vector2(c.x, c.z))
@@ -114,6 +116,26 @@ func _build_chart_ui() -> void:
 	# the map opens from MENU > PLAY > OPEN THE WORLD MAP (no loose button on the screen)
 
 
+## the course in local metres (x, z) for the HUD arrow, or INF
+func waypoint_local() -> Vector2:
+	return waypoint - place.anchor if waypoint != Vector2.INF else Vector2.INF
+
+
+func set_waypoint(p: Vector2) -> void:
+	waypoint = p
+	if p != Vector2.INF:
+		ui.toast("Course set. An arrow shows the way.")
+
+
+func _check_arrival() -> void:
+	if waypoint == Vector2.INF:
+		return
+	var f: Vector3 = rig._focus
+	if (waypoint - place.anchor).distance_to(Vector2(f.x, f.z)) < 120.0:
+		waypoint = Vector2.INF
+		ui.toast("You have arrived.")
+
+
 func _toggle_chart() -> void:
 	if chart_view:
 		chart_view.queue_free()
@@ -123,6 +145,10 @@ func _toggle_chart() -> void:
 	v.map = map
 	v.you = place.anchor
 	v.travel_cb = travel_to
+	v.way_cb = set_waypoint
+	v.waypoint = waypoint
+	if waypoint != Vector2.INF:
+		v.marker = waypoint
 	v.close_cb = _toggle_chart
 	v.visited = visited
 	chart_view = v
