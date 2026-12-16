@@ -21,6 +21,10 @@ var cave_at := Vector3.INF
 var _cave_t := 0.0
 
 
+func _remote() -> bool:
+	return place != null and place.anchor.length() >= 50.0
+
+
 func _build_ground() -> void:
 	map = PlanetMap.new(int(_opts.get("seed", str(map_seed))))
 	var a := next_anchor
