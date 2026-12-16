@@ -48,7 +48,9 @@ func run() -> void:
 			check("remote: no paving here", m.place.surface_at(Vector3(5, 0, 5)) != &"hard")
 		else:
 			check("home: paving stays at Halden", m.place.surface_at(Vector3(5, 0, 5)) == &"hard")
+		var st: PlanetStream = m.place
 		m.queue_free()
 		await frames(3)
+		check("%s: the ground builder stops when the scene leaves (no builds against a dead tree)" % case, st._dead)
 	print("travel_test: %d ok, %d failed" % [ok, bad])
 	quit(1 if bad > 0 else 0)
