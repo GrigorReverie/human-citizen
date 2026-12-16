@@ -85,6 +85,8 @@ func _new_mat(register: bool) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = TERRAIN_SHADER
 	m.set_shader_parameter("use_bt", 1.0)
+	if anchor.length() >= 50.0:
+		m.set_shader_parameter("apron_half", -1.0)        # no paving or landing ring away from Halden
 	if register and main and main.get("fx") != null and main.fx:
 		main.fx.register_ground(m)
 	return m
@@ -95,7 +97,8 @@ func build_props() -> void:
 	sfoliage.name = "Foliage"
 	add_child(sfoliage)
 	foliage = sfoliage
-	_pad_furniture()
+	if anchor.length() < 50.0:
+		_pad_furniture()
 	# the chunk under the pad first, all at once (no frame budget), then the ring round it
 	var saved := budget_us
 	budget_us = 1 << 60

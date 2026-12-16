@@ -45,10 +45,10 @@ func _process(_d) -> bool:
 		check("you moved on the map", w.you.distance_to(p0) > 700.0)
 		check("the map moved with you", w.pan_c.distance_to(w.you) < 5.0)
 		w.zoom_smooth(1.8, w.size * 0.5)
-		check("smooth zoom has not jumped yet", w.zoom < 61.0)
+		check("smooth zoom has not jumped yet", w.zoom < 205.0)
 	if f == 100:
 		var w: PlanetChartView = app.world
-		check("smooth zoom arrived (1.8x)", absf(w.zoom / 60.0 - 1.8) < 0.1)
+		check("smooth zoom arrived (1.8x)", absf(w.zoom / 200.0 - 1.8) < 0.1)
 		w._touches = {0: Vector2(100, 200), 1: Vector2(200, 200)}
 		w._pinch_d = 100.0
 		w._pinch_mid = Vector2(150, 200)
