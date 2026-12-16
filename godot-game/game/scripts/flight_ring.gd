@@ -15,6 +15,7 @@ const CREAM := Color("efe6d4")
 const AMBER := Color("e0a43a")
 const PITCH := Color(0.62, 0.8, 0.95)
 const YELLOW := Color(1.0, 0.86, 0.3)
+const MIN_RING_PX := 84.0          # smallest ring radius on the screen (points): ticks and the numbers stay readable
 
 var main: Node3D
 var alpha := 0.0
@@ -65,7 +66,11 @@ func _process(delta: float) -> void:
 func ring_r(f: Dictionary) -> float:
 	var vs := get_viewport_rect().size
 	var w_m: float = main.rig.camera.size * vs.x / maxf(vs.y, 1.0)
-	return clampf(w_m * 0.4, minf(10.0, f["r"]), f["r"])
+	var r := clampf(w_m * 0.4, minf(10.0, f["r"]), f["r"])
+	# zoomed far out (high up) the ring would shrink until the ticks and numbers run together: hold a minimum
+	# readable size on the screen (Grigor 2026-12-16); it stays that size until he zooms back in
+	var px_per_m: float = vs.y / maxf(main.rig.camera.size, 0.01)
+	return maxf(r, minf(MIN_RING_PX / px_per_m, w_m * 0.4))
 
 
 func _scr(p: Vector3) -> Vector2:
