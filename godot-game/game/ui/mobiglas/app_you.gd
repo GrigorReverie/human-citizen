@@ -1,6 +1,6 @@
 extends Control
 ## YOU (mobiGlas round 3, Tim): everything about the captain on one screen, nothing behind a menu. It took in the
-## old Home, Body and Bag apps. Top: what needs you, with the fix right there (DRINK, REST). Then the bars, stance,
+## old Home, Body and Bag apps. Top: what needs you, with the fix right there (DRINK, REST). Then the bars,
 ## the body outline (wet, mud, dust, wounds), effects, what he wears and carries, and where and when he is.
 
 const OUTFIT := [["Clothes", "Bomber jacket, blue shirt, charcoal cargo pants, boots"],
@@ -18,9 +18,6 @@ var _need_btn: MgStyle.Chip
 var _need_act := ""
 var _bars := {}
 var _grid: GridContainer
-var _stance: Array = []
-var _lower: MgStyle.ArrowChip
-var _rise: MgStyle.ArrowChip
 var _drink: MgStyle.Chip
 var _rest: MgStyle.Chip
 var _fig: BodyFig
@@ -128,28 +125,10 @@ func build() -> void:
 		_grid.add_child(br[0])
 		_bars[k] = br
 	_col.add_child(_grid)
-	# stance + the two things he can do for himself
+	# the two things he can do for himself (no stance here: Grigor 2026-12-16, stance stays on the lower right buttons)
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 6)
 	row.add_theme_constant_override("v_separation", 6)
-	for i in 3:
-		var ch := MgStyle.Chip.new(["Relaxed", "Sneak", "Combat"][i])
-		var k2 := i
-		ch.tapped.connect(func():
-			main.set_status(["relaxed", "sneak", "combat"][k2])
-			_t = 0.0)
-		row.add_child(ch)
-		_stance.append(ch)
-	_lower = MgStyle.ArrowChip.new(false)
-	_lower.tapped.connect(func():
-		main.captain.stance = clampi(main.captain.stance + 1, 0, 2)
-		_t = 0.0)
-	row.add_child(_lower)
-	_rise = MgStyle.ArrowChip.new(true)
-	_rise.tapped.connect(func():
-		main.captain.stance = clampi(main.captain.stance - 1, 0, 2)
-		_t = 0.0)
-	row.add_child(_rise)
 	_drink = MgStyle.Chip.new("Drink")
 	_drink.tapped.connect(func(): _act("drink"))
 	row.add_child(_drink)
@@ -275,15 +254,6 @@ func tick(dt: float) -> void:
 	_put("Rest", v.rest, v.rest < 0.3)
 	_put("O2", v.o2, v.o2 < 0.5)
 	_bars["O2"][0].visible = v.o2 < 0.999
-	for i in 3:
-		var lit: bool = ["relaxed", "sneak", "combat"][i] == main.status
-		if _stance[i].lit != lit:
-			_stance[i].lit = lit
-			_stance[i].queue_redraw()
-	_rise.dim = cap.stance == 0
-	_lower.dim = cap.stance == 2
-	_rise.queue_redraw()
-	_lower.queue_redraw()
 	var dt2 := "Drink · %d" % v.canteen if v.canteen > 0 else "Canteen empty"
 	if _drink.text != dt2:
 		_drink.text = dt2
