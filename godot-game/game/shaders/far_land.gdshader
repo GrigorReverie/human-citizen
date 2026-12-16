@@ -56,7 +56,7 @@ void vertex() {
 	nrm = normalize(vec3(-hx / (2.0 * e), 1.0, -hz / (2.0 * e)));
 	float dist = length(w - focus);
 	// the baked map misses a few metres of fine detail: sit a little under the streamed ground where they meet
-	float drop = 9.0 * (1.0 - smoothstep(hole, 4000.0, dist)) + 1.5 * lvl;
+	float drop = 2.0 * (1.0 - smoothstep(hole, 4000.0, dist)) + 1.5 * lvl;
 	wpos = vec3(w.x, h - h0 - drop, w.y);
 	VERTEX = wpos;
 }

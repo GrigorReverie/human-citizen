@@ -38,6 +38,10 @@ void fragment() {
 	float lap = abs(l.z + r.z - 2.0 * c.z) + abs(u.z + d.z - 2.0 * c.z);
 	float e = lap / pix;
 	float edge = smoothstep(crease, crease * 2.0, e);
+	// wide zoom (more than ~1 m a pixel): a height step of a few metres is ground, not a silhouette (the streamed ground meeting the
+	// baked far land drew a thin dark line along every chunk edge), so only real steps get a line
+	float min_lap = 9.0 * smoothstep(1.0, 3.0, pix);
+	edge *= smoothstep(min_lap, min_lap * 1.6 + 1e-3, lap);
 	// far sky never gets lines
 	edge *= step(-c.z, 3000.0);
 	if (indoor_min.w > 0.5) {
