@@ -66,7 +66,19 @@ func cell_dist(cell: Vector2i, p: Vector2) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
+## set when this stream leaves the tree (a travel reloads the scene): the chunk builds that were mid-await stop at the next
+## slice instead of running on against a dead tree (thousands of errors, and the page froze on the phone)
+var _dead := false
+
+
+func _exit_tree() -> void:
+	_dead = true
+
+
 func _slice() -> void:
+	if _dead or not is_inside_tree():
+		_dead = true
+		return
 	if Time.get_ticks_usec() - _t0 > budget_us:
 		await get_tree().process_frame
 		_t0 = Time.get_ticks_usec()
@@ -282,6 +294,8 @@ func _grid(cell: Vector2i, n: int, step: float) -> Dictionary:
 			mhs[(j + 1) * w + i + 1] = mh
 			hr[(j + 1) * w + i + 1] = rel_height(x, z, mh)
 		await _slice()
+		if _dead:
+			return {}
 	return {"hr": hr, "mh": mhs, "ox": ox, "oz": oz, "w": w}
 
 
@@ -320,6 +334,8 @@ func _mesh(_cell: Vector2i, n: int, step: float, g: Dictionary) -> ArrayMesh:
 			uv2[k] = Vector2(sc.b, 0.0)
 		if j % 8 == 7:
 			await _slice()
+			if _dead:
+				return null
 	var idx := PackedInt32Array()
 	idx.resize((n - 1) * (n - 1) * 6 + 4 * (n - 1) * 6)
 	var q := 0
@@ -386,7 +402,11 @@ func _build_coarse(cell: Vector2i) -> void:
 	if chunks.has(cell):
 		_drop(cell)
 	var g: Dictionary = await _grid(cell, CN, CSTEP)
+	if _dead:
+		return
 	var mesh: ArrayMesh = await _mesh(cell, CN, CSTEP, g)
+	if _dead or mesh == null:
+		return
 	var node := Node3D.new()
 	node.name = "C%d_%d" % [cell.x, cell.y]
 	var mi := MeshInstance3D.new()
@@ -404,7 +424,11 @@ func _build_coarse(cell: Vector2i) -> void:
 func _build_fine(cell: Vector2i) -> void:
 	var old: Dictionary = chunks.get(cell, {})
 	var g: Dictionary = await _grid(cell, FN, FSTEP)
+	if _dead:
+		return
 	var mesh: ArrayMesh = await _mesh(cell, FN, FSTEP, g)
+	if _dead or mesh == null:
+		return
 	var mat: ShaderMaterial = _pool.pop_back() if not _pool.is_empty() else _new_mat(true)
 	var node := Node3D.new()
 	node.name = "F%d_%d" % [cell.x, cell.y]
@@ -422,6 +446,8 @@ func _build_fine(cell: Vector2i) -> void:
 	node.add_child(body)
 	_root.add_child(node)
 	await _slice()
+	if _dead:
+		return
 	# plants, firs, rocks: this chunk's own Foliage
 	var f := Foliage.new()
 	f.name = "Foliage"
@@ -444,6 +470,8 @@ func _build_fine(cell: Vector2i) -> void:
 			f.mesh_mats[nm] = tree_mat
 	_features(cell, rect)
 	await _scatter_chunk(cell, rect)
+	if _dead:
+		return
 	foliage = sfoliage
 	f.commit(main.hf)
 	_cur = null
@@ -716,6 +744,8 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 		placed += 1
 		if tries % 6 == 0:
 			await _slice()
+			if _dead:
+				return
 	for i in 200:
 		var x := x0 + _rng.randf() * CH
 		var z := z0 + _rng.randf() * CH
@@ -725,12 +755,16 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 				_grass(x, z, m)
 		if i % 25 == 0:
 			await _slice()
+			if _dead:
+				return
 	for i in 34:
 		var x := x0 + _rng.randf() * CH
 		var z := z0 + _rng.randf() * CH
 		if free_spot(x, z, 1.0) and biome_at(x, z) != &"salt_pan":
 			_bush(x, z, moisture(x, z))
 	await _slice()
+	if _dead:
+		return
 	if has_fir:
 		for i in 150:
 			var x := x0 + _rng.randf() * CH
@@ -749,6 +783,8 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 			_solid_cyl(Vector3(x, 0, z), 0.35 * sc, 3.0)
 			if i % 20 == 0:
 				await _slice()
+				if _dead:
+					return
 	for i in 85:
 		var x := x0 + _rng.randf() * CH
 		var z := z0 + _rng.randf() * CH
@@ -786,6 +822,8 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 			_put("rock:boulderL", x, z, _rng.randf_range(0.8, 1.15), "rock", 0.0, true, 0.45)
 			_solid_cyl(Vector3(x, 0, z), 2.0, 2.6)
 	await _slice()
+	if _dead:
+		return
 	for i in 80:
 		var cx := x0 + _rng.randf() * CH
 		var cz := z0 + _rng.randf() * CH
