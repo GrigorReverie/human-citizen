@@ -35,6 +35,15 @@ func _init() -> void:
 	print("  places: %d towns, %d caves" % [towns.size(), caves.size()])
 	check(towns.size() >= 4, "at least 4 towns")
 	check(caves.size() >= 8, "at least 8 caves")
+	var t1 := Time.get_ticks_msec()
+	var outs := m.places_of("outpost")
+	print("  small places: %d outposts, %d caves in %d ms" % [outs.size(), m.places_of("cave").size(), Time.get_ticks_msec() - t1])
+	check(outs.size() > 600, "hundreds of outposts (%d)" % outs.size())
+	check(m.places_of("cave").size() > 300, "hundreds of caves")
+	for p in outs:
+		check(m.height(p["pos"].x, p["pos"].y) > 0.0, "%s is on dry land" % p["name"])
+		if fails > 5:
+			break
 	for p in pl:
 		var pp: Vector2 = p["pos"]
 		if p["kind"] != "cave":

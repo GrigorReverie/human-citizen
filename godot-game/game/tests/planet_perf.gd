@@ -25,6 +25,8 @@ func _process(_d):
 		for h in o["hide"].split(","):
 			var n = main.get(h)
 			if n != null and n is Node3D: n.visible = false
+	if f == 3 and o.get("tiles", "1") == "0" and main.get("far_land") != null:
+		main.far_land.use_tiles = false
 	if f == 3 and o.has("nohcopy"):
 		for n in main.ship.find_children("*", "MeshInstance3D", true, false):
 			if n.layers == 2: n.visible = false
@@ -65,6 +67,8 @@ func _process(_d):
 		print("VISMESH ", vis)
 		print("INSIDE t20=", main.t20.inside, " cave_mode=", main.captain.mode)
 		var pl = main.place
+		if main.get("far_land") != null and main.far_land.enabled:
+			print("TILES ", main.far_land.tiles.map(func(t): return t["centre"]), " busy ", main.far_land.tiles.map(func(t): return not t["job"].is_empty()), " ms ", main.far_land.tile_ms)
 		print("RESULT %s avg %.0f ms p90 %.0f draws %.0f tris %.0fk objs %.0f fine %d coarse %d builds %d zoom %.0f" % [o.get("label","?"), avg, ms[int(ms.size()*0.9)], dc/N, pr/N/1000.0, ob/N, pl.loaded_fine, pl.loaded_coarse, pl.chunk_builds, main.rig.camera.size])
 		if o.has("shot"):
 			root.get_texture().get_image().save_png(o["shot"])
