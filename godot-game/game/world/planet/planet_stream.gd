@@ -23,6 +23,9 @@ const HOP_M := 12000.0
 
 var chunks := {}                  # Vector2i -> {node, fine, mat, foliage, hm}
 var focus: Node3D
+var _speed := 0.0                 # how fast the focus moves (m/s, smoothed): fast = wide view, so fewer of the expensive 2.5 m chunks
+var _last_fp := Vector2(1.0e9, 1.0e9)
+var _poll_dt := 0.0
 var alt := 0.0                    # the flying ship's height above the ground (0 on foot): detail thins as it climbs
 var detail_k := 1.0               # quality governor (round B): 1 = full reach, lower = the ground detail ends sooner
 var fine_r := FINE_R
@@ -131,9 +134,15 @@ func _process(delta: float) -> void:
 	for r in _roofs:
 		r["mi"].visible = not (r["rect"] as Rect2).has_point(fp)
 	_poll -= delta
+	_poll_dt += delta
 	if _poll <= 0.0:
 		_poll = 0.25
-		_plan(Vector2(focus.global_position.x, focus.global_position.z))
+		var fpv := Vector2(focus.global_position.x, focus.global_position.z)
+		if _last_fp.x < 1.0e8:
+			_speed = lerpf(_speed, minf((fpv - _last_fp).length() / maxf(_poll_dt, 0.05), 400.0), 0.5)
+		_last_fp = fpv
+		_poll_dt = 0.0
+		_plan(fpv)
 	if not _busy and not _queue.is_empty():
 		_run()
 	var nd := 0
@@ -153,7 +162,11 @@ func _plan(p: Vector2) -> void:
 	sfoliage.set_view(sfoliage.camera, sfoliage.focus)
 	# detail follows what he can know from up there (Grigor 12-15): plants + 2.5 m ground go by ~350 m, the 8.5 m ground by ~3.5 km,
 	# the baked far land (FarLand) carries everything beyond
-	fine_r = FINE_R * detail_k * (1.0 - smoothstep(60.0, 350.0, alt))
+	# speed (Grigor 12-16: out of the detailed radius everything was bare): a fine chunk costs ~150 ms to build, the 5 ms/frame budget
+	# makes ~1 a second, so above ~40 m/s the fine ring cannot keep up (and the 8.5 m ring was starved behind it). Fast also means a wide
+	# view where plants melt anyway, so the fine ring shrinks to the chunk under the ship and the cheap 8.5 m ring builds first.
+	var fast := smoothstep(35.0, 90.0, _speed)
+	fine_r = FINE_R * detail_k * (1.0 - smoothstep(60.0, 350.0, alt)) * lerpf(1.0, 0.35, fast)
 	coarse_r = COARSE_R * detail_k * (1.0 - smoothstep(1200.0, 3500.0, alt))
 	var c0 := cell_of(p.x - coarse_r, p.y - coarse_r)
 	var c1 := cell_of(p.x + coarse_r, p.y + coarse_r)
@@ -225,7 +238,7 @@ func _run() -> void:
 	var best := Vector2i.ZERO
 	var bd := 1.0e12
 	for cell in _queue:
-		var d := cell_dist(cell, p) - (400.0 if _queue[cell] else 0.0)    # fine ones first
+		var d := cell_dist(cell, p) - ((400.0 * (1.0 - smoothstep(35.0, 90.0, _speed))) if _queue[cell] else 0.0)    # fine ones first (not while fast)
 		if d < bd:
 			bd = d
 			best = cell
@@ -437,11 +450,24 @@ func _build_fine(cell: Vector2i) -> void:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
+	# collision: the chunk's own height grid (one regular 103 x 103 grid, 2.5 m apart) as a HeightMapShape3D. Building a trimesh from
+	# 20k triangles cost ~23 ms a chunk, this costs almost nothing.
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(mesh.get_faces())
+	var shape := HeightMapShape3D.new()
+	shape.map_width = FN
+	shape.map_depth = FN
+	var gh: PackedFloat32Array = g["hr"]
+	var gw: int = g["w"]
+	var hgrid := PackedFloat32Array()
+	hgrid.resize(FN * FN)
+	for j in FN:
+		for i in FN:
+			hgrid[j * FN + i] = gh[(j + 1) * gw + i + 1]
+	shape.map_data = hgrid
 	cs.shape = shape
+	cs.scale = Vector3(FSTEP, 1.0, FSTEP)
+	cs.position = Vector3(cell.x * CH, 0.0, cell.y * CH)
 	body.add_child(cs)
 	node.add_child(body)
 	_root.add_child(node)
@@ -492,7 +518,8 @@ func _build_fine(cell: Vector2i) -> void:
 	if main and main.get("hf") != null and main.hf:
 		main.hf.min_top = maxf(main.hf.min_top, top + 20.0)
 	var lake := _add_lake(node, cell, hm)
-	chunks[cell] = {"node": node, "fine": true, "mat": mat, "foliage": f, "hm": hm, "lake": lake}
+	chunks[cell] = {"node": node, "fine": true, "mat": mat, "foliage": f, "hm": hm, "lake": lake,
+		"himg": Image.create_from_data(FN, FN, false, Image.FORMAT_RF, hm.to_byte_array())}
 	sfoliage.attach(f, rect)
 	loaded_fine += 1
 	chunk_builds += 1
@@ -851,8 +878,8 @@ func _update_hf_ground(p: Vector2) -> void:
 	var c := cell_of(p.x, p.y)
 	var span := 3
 	var wpx := span * (FN - 1) + 1
-	var data := PackedFloat32Array()
-	data.resize(wpx * wpx)
+	# (blit each chunk's cached height image: copying 9 x 10k floats in GDScript was a ~20 ms hitch after every chunk build)
+	var img := Image.create(wpx, wpx, false, Image.FORMAT_RF)
 	var any := false
 	for cj in span:
 		for ci in span:
@@ -861,14 +888,9 @@ func _update_hf_ground(p: Vector2) -> void:
 			if ch.is_empty() or not ch["fine"]:
 				continue
 			any = true
-			var hm: PackedFloat32Array = ch["hm"]
-			for j in FN:
-				var row := (cj * (FN - 1) + j) * wpx + ci * (FN - 1)
-				for i in FN:
-					data[row + i] = hm[j * FN + i]
+			img.blit_rect(ch["himg"], Rect2i(0, 0, FN, FN), Vector2i(ci * (FN - 1), cj * (FN - 1)))
 	if not any:
 		return
-	var img := Image.create_from_data(wpx, wpx, false, Image.FORMAT_RF, data.to_byte_array())
 	var x0 := (c.x - 1) * CH - CH * 0.5
 	var z0 := (c.y - 1) * CH - CH * 0.5
 	RenderingServer.global_shader_parameter_set("hf_ground", ImageTexture.create_from_image(img))
