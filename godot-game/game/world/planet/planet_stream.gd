@@ -521,7 +521,13 @@ func free_spot(x: float, z: float, margin := 0.0) -> bool:
 	for c in _clear:
 		if Vector2(x - c.x, z - c.y).length() < c.z + margin:
 			return false
-	return super.free_spot(x, z, margin)
+	# (PlanetWindow.free_spot also refuses everything beyond its 640 m window, which left every chunk more than ~300 m from the
+	# landing spot bare: no plants, rocks or firs. The stream has no such edge.)
+	if maxf(absf(x), absf(z)) < 55.5 + margin:
+		return false
+	if is_water(x, z) or height_at(x, z) < water_y + 0.6 + margin * 0.1:
+		return false
+	return slope_here(x, z) < 0.9
 
 
 ## rock colour by land (multiplies the sandstone paint): cave mouths and boulders belong to the ground they stand on
