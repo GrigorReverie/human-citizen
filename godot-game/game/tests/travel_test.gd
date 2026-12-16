@@ -51,6 +51,6 @@ func run() -> void:
 		var st: PlanetStream = m.place
 		m.queue_free()
 		await frames(3)
-		check("%s: the ground builder stops when the scene leaves (no builds against a dead tree)" % case, st._dead)
+		check("%s: the ground builder stops when the scene leaves (no builds against a dead tree)" % case, not is_instance_valid(st) or st._dead)
 	print("travel_test: %d ok, %d failed" % [ok, bad])
 	quit(1 if bad > 0 else 0)
