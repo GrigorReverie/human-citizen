@@ -86,6 +86,12 @@ var gh := 0
 var grid_origin := Vector2(-29.4, -7.0)
 var deck_meshes := {}            # "main" / "up" -> MeshInstance3D
 var _mats := {}                  # deck -> [settled, fading]
+## deck pictures, height maps and door strips are loaded only when the captain walks up to the ship (they were ~250 MB of
+## graphics memory at start, and the phone's page was killed during the initial load: Grigor 12-17)
+var _lazy: Array = []             # [material, parameter, path]
+var _lazy_done := false
+const LAZY_NEAR := 40.0           # metres from the ship at which they start to load, a couple per frame
+const LAZY_PER_FRAME := 2
 var door_fx := []                # {mesh, mat, centre (x, z), deck, n, open}
 var deck_shown := "main"         # which deck is peeled to (the captain's)
 var ramp_pivot: Node3D
@@ -382,7 +388,6 @@ func _build_cut() -> void:
 		decks[dk["id"]] = dk
 	for id in ["main", "up"]:
 		var dk: Dictionary = decks[id]
-		var tex: Texture2D = load(DIR + dk["file"])
 		var fy: float = (F1 if id == "main" else F2) - 0.02
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -400,8 +405,10 @@ func _build_cut() -> void:
 		mi.mesh = st.commit()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 200.0
-		var settled := _deck_mat(CUT, tex, dk, fy, Vector4(0, 0, 1, 1))
-		var fading := _deck_mat(CUT_FADE, tex, dk, fy, Vector4(0, 0, 1, 1))
+		var settled := _deck_mat(CUT, null, dk, fy, Vector4(0, 0, 1, 1))
+		var fading := _deck_mat(CUT_FADE, null, dk, fy, Vector4(0, 0, 1, 1))
+		_defer(settled, "tex", DIR + dk["file"])
+		_defer(fading, "tex", DIR + dk["file"])
 		_set_height(settled, dk)
 		settled.render_priority = 0 if id == "main" else 1
 		fading.render_priority = 60 if id == "main" else 61
@@ -424,7 +431,8 @@ func _build_cut() -> void:
 		var h := float(dk["h"])
 		var crop := Vector4((float(o[0]) + float(at[0])) / w, (float(o[1]) + float(at[1])) / h, float(wh[0]) / w, float(wh[1]) / h)
 		var fy: float = (F1 if d["deck"] == "main" else F2) - 0.01
-		var m := _deck_mat(CUT, load(DIR + d["file"]), dk, fy, crop)
+		var m := _deck_mat(CUT, null, dk, fy, crop)
+		_defer(m, "tex", DIR + d["file"])
 		m.shader = DOOR_SHADER
 		m.set_shader_parameter("frames", float(d["n"]))
 		m.render_priority = 2
@@ -452,11 +460,35 @@ func _build_cut() -> void:
 			"state": "shut", "t": 0.0, "clear": 0.0, "lock": bool(d.get("lock", false)), "id": d.get("id", "")})
 
 
+func _defer(m: ShaderMaterial, param: String, path: String) -> void:
+	_lazy.append([m, param, path])
+
+
+## load up to n of the waiting pictures (all of them when n < 0); true when none are left
+func load_pictures(n: int) -> bool:
+	while not _lazy.is_empty() and n != 0:
+		var e: Array = _lazy.pop_front()
+		(e[0] as ShaderMaterial).set_shader_parameter(e[1], load(e[2]))
+		n -= 1
+	_lazy_done = _lazy.is_empty()
+	return _lazy_done
+
+
+func _pictures_wanted(inside: float) -> void:
+	if _lazy_done:
+		return
+	if inside > 0.0:
+		load_pictures(-1)               # he is in the ship: everything now
+		return
+	if main and main.captain and ship and main.captain.global_position.distance_to(ship.global_position) < LAZY_NEAR:
+		load_pictures(LAZY_PER_FRAME)
+
+
 ## the deck's height map (deck_height.py): how far each painted pixel stands in front of the floor, into the depth
 func _set_height(m: ShaderMaterial, dk: Dictionary) -> void:
 	if not dk.has("hfile") or not ResourceLoader.exists(DIR + dk["hfile"]):
 		return
-	m.set_shader_parameter("htex", load(DIR + dk["hfile"]))
+	_defer(m, "htex", DIR + dk["hfile"])
 	m.set_shader_parameter("hmax", float(dk.get("hmax", 8.0)))
 	m.set_shader_parameter("has_h", true)
 
@@ -618,7 +650,7 @@ func _doors_step(delta: float, show: bool) -> void:
 		if d["state"] in ["opening", "closing"] and d["t"] >= seq.size() * DOOR_STEP:
 			d["state"] = "open" if d["state"] == "opening" else "shut"
 		d["mat"].set_shader_parameter("frame", _door_frame(d))
-		d["mesh"].visible = show and (d["deck"] == "main" or deck_shown == "up")
+		d["mesh"].visible = show and _lazy_done and (d["deck"] == "main" or deck_shown == "up")
 
 
 func _door_frame(d: Dictionary) -> float:
@@ -703,6 +735,7 @@ func update(ramp: float, kneel: float, inside: float, darkness: float, ground_y:
 	var end_h := hinge_h + sin(a) * RAMP_L
 	var a2 := -asin(clampf((end_h - 0.14) / TOE_L, 0.0, 0.9))
 	toe_pivot.rotation.z = lerpf(0.0, a - a2, e)
+	_pictures_wanted(inside)
 	var outside := inside < 0.999
 	ship.set_ramp_clip(ramp > 0.02)
 	ramp_pivot.visible = ramp > 0.02 and outside and not ship.has_moving()     # greybox plate until the glb had a real ramp
@@ -712,7 +745,7 @@ func update(ramp: float, kneel: float, inside: float, darkness: float, ground_y:
 		deck_shown = deck_of(main.captain.lp) if main.captain.mode == "ship" else "up"
 	for id in deck_meshes:
 		var mi: MeshInstance3D = deck_meshes[id]
-		mi.visible = inside > 0.0 and (id == "main" or deck_shown == "up")
+		mi.visible = inside > 0.0 and (id == "main" or deck_shown == "up") and _lazy_done
 		if inside >= 0.999:
 			mi.material_override = _mats[id][0]
 		else:
