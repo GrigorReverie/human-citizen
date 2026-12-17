@@ -5,7 +5,7 @@ extends CanvasLayer
 ## screen, sideways it slides in from the right as the right half. The game stays bright and moving around it, and
 ## the view eases over so the captain stays in sight. FIVE apps in one row of tabs, one screen each, nothing inside
 ## a menu (Tim): YOU (was Home + Body + Bag), COMMS (+ People), MAP, JOBS (+ Journal), SHIP (+ crew).
-## Tactical left the device: it is its own full-screen mode (ui/tactics.gd), opened from the TAC button.
+## Tactical left the device: TAC is a switch on the normal view (ui/tactics.gd), from the button by the squad faces.
 ## Opens on the app the situation needs (Lili): Comms when the radio just called, else You.
 ## Closes on a tap outside, a drag down on the tabs (sideways: a drag right), Esc; Tab or M toggles on a computer.
 
@@ -226,7 +226,7 @@ func situation_app() -> String:
 func open(id := "") -> void:
 	if id == "tac" or id == "tactical":
 		if main.get("tactics"):
-			main.tactics.open()
+			main.tactics.toggle()
 		return
 	id = ALIAS.get(id, id)
 	if id == "" or not SCRIPTS.has(id):
@@ -343,9 +343,6 @@ func _lift_view() -> void:
 	var rig = main.get("rig")
 	if rig == null or rig.camera == null:
 		return
-	var tac = main.get("tactics")
-	if tac != null and tac.is_open:
-		return
 	var vs := get_viewport().get_visible_rect().size
 	var ease := 1.0 - pow(1.0 - _anim, 3.0)
 	var mpp: float = rig.camera.size / maxf(vs.y, 1.0)       # metres per screen point
@@ -442,9 +439,6 @@ func _sheet_input(ev: InputEvent) -> void:
 
 # ------------------------------------------------------------------ swipe up from the bottom edge
 func _input(event: InputEvent) -> void:
-	var tac = main.get("tactics")
-	if tac != null and tac.is_open:
-		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_TAB or event.physical_keycode == KEY_M:
 			toggle()

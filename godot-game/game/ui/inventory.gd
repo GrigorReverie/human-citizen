@@ -3,12 +3,23 @@ extends CanvasLayer
 ## The inventory screen (Grigor 2026-12-15, items only: no clothes or suits yet). The standing split-view sizes:
 ## the box (a ship store: supplies, locker, hold) on top, YOU (the pack) below, a 6-column grid, 24 px item icons.
 ## Tap an item to pick it, tap it again (or MOVE 1 / ALL) to send it across. A tap outside closes it.
-## Data lives in systems/items.gd (Items.Store, Items.move), pack.gd and ship_state.gd; nothing is drawn but line icons.
+## Data lives in systems/items.gd (Items.Store, Items.move), pack.gd and ship_state.gd. Items drawn in the items library
+## show that picture (ui/item_art/<id>.png, 80 px, from library/items); the rest keep their line icon (Glyphs).
 
 const CREAM := MgStyle.CREAM
 const AMBER := MgStyle.AMBER
 const COLS := 6
 const ICON := 24.0
+const ART := 40.0                    # a library picture, in points
+static var _art := {}                # item id -> Texture2D or null (no picture yet)
+
+
+## the picture of an item, or null: ui/item_art/<id>.png
+static func art_of(id: String) -> Texture2D:
+	if not _art.has(id):
+		var path := "res://ui/item_art/%s.png" % id
+		_art[id] = load(path) if ResourceLoader.exists(path) else null
+	return _art[id]
 
 ## item id -> glyph (kind is the fallback)
 const GLYPH := {"meal": "cup", "water": "drop", "medkit": "medkit", "o2can": "can", "rope": "rope", "lamp": "light",
@@ -90,7 +101,11 @@ class Cell extends Tap:
 			return
 		var g: String = GLYPH.get(id, KIND_GLYPH.get(Items.kind_of(id), "crate"))
 		var c := Vector2(size.x * 0.5, size.y * 0.5 - 3.0)
-		Glyphs.draw_on(self, g, c, AMBER if picked else CREAM, Glyphs.fit_scale(g, ICON))
+		var tex := Inventory.art_of(id)
+		if tex != null:
+			draw_texture_rect(tex, Rect2(c - Vector2(ART, ART) * 0.5 + Vector2(0, -1), Vector2(ART, ART)), false)
+		else:
+			Glyphs.draw_on(self, g, c, AMBER if picked else CREAM, Glyphs.fit_scale(g, ICON))
 		if count > 1:
 			draw_string(MgStyle.font(2, true), Vector2(0, size.y - 5.0), "x%d" % count, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 5.0, 11, Color(CREAM.r, CREAM.g, CREAM.b, 0.9))
 

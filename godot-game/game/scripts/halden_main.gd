@@ -453,10 +453,11 @@ func cave_checks() -> Dictionary:
 
 func _all_checks() -> Dictionary:
 	# all updates together (merge thread 2026-12-15): interface round 3 checks, then the cave checks
-	return {"key": "all-updates-9", "title": "All updates together", "items": [
+	return {"key": "all-updates-10", "title": "All updates together", "items": [
 		["One mobiGlas icon, top left (a small device, no character head, no thin line at the bottom): tap it, the half sheet opens", "pad"],
 		["COURSE ARROW: MENU > PLAY > OPEN THE WORLD MAP, tap a place, FLY THERE: an amber arrow with the distance slides round the screen edge; it turns into a ring when the spot is on screen", ""],
 		["INVENTORY: hold the captain > BAG (or tap a locker, boxes or supplies icon in the T-20): the box on top, you below, tap an item twice to move it", ""],
+		["INVENTORY: items that have a library picture (med kit, multitool, patch kit, water pouch, torch, scanner pad, filter, power cable, canister, beacon, crate) show it instead of a line icon; the rest keep line icons", ""],
 		["The world map is no longer a loose button: MENU > PLAY > OPEN THE WORLD MAP", ""],
 		["Every MENU tab fits the phone: nothing cut off on the right, buttons fold to two columns", ""],
 		["MENU > WEATHER lists 17 kinds incl. Snow, Blizzard, Hot sun, Cold clear, Drizzle, Downpour, Mist, Overcast, Blowing dust", ""],
@@ -468,12 +469,13 @@ func _all_checks() -> Dictionary:
 		["MAP: pan and pinch, tap seen ground for a pin, WALK THERE walks him", ""],
 		["SHIP: hull and crew; tapping a crew row opens Comms on them", ""],
 		["Turn the phone sideways: the sheet takes the right half", ""],
-		["With a squad: TAC opens Tactics full screen; the game keeps running (LIVE)", "far"],
-		["Pick a face, pick an order, tap the ground: waypoints, cover shields, overwatch cones", "far"],
-		["ON CALL holds a unit until you press SEND", "far"],
-		["LIVE: a new order takes over at once, even mid-move", "far"],
-		["PLAN pauses the game; chain waypoints for several people, then LIVE plays them", "far"],
-		["A contact or getting hurt shows a red banner but does not pause", "far"],
+		["With a squad: TAC (by the squad faces) switches the tactical view on and off; the controls stay exactly as in the normal view", "far"],
+		["TAC on: thin view cones show for you, the squad, watchers and hostiles; the view pulls back a little only if the squad is far", "far"],
+		["TAC on: each member you sent somewhere shows a small ring with their letter at their assigned place", "far"],
+		["Send the squad to spots (select, tap or hold-drag a formation), then walk: they keep the same places round you and follow, with TAC on or off", "far"],
+		["Their stance, fire rule and what they do on arrival (guard, scan) stay after you leave TAC; HOLD or COME BACK drops the place", "far"],
+		["You can still walk yourself (stick or tap) with TAC on", "far"],
+		["Footprints, dust, wading rings, drips and breath also come from the crew, the Surveyor and other people, like yours", "far"],
 		["Status button (bottom right) pops out Relaxed, Sneak, Combat and two small arrows (stand taller / lower); the squad copies the mode", "far"],
 		["Sneak or Combat: you kneel, and thin view outlines show for you, the squad and watchers, fading with distance", "pad"],
 		["Kneel-walk and crawl are about 60% faster than before", "pad"],
@@ -482,9 +484,8 @@ func _all_checks() -> Dictionary:
 		["ORDER panel: Hold / Guard / Look / Scan / Hunt (More: Watch, Cover, Ship), plus Stance, Formation, Fire rule, Careful; they do it on arrival", "far"],
 		["Tap anywhere else cancels a staged order; tap a selected face twice, or a team chip twice, for the order menu", "far"],
 		["With crew selected: tap another person for orders between you two, tap a hostile to pin it", "far"],
-		["Hold the ground: PLACE HOSTILE / CLEAR HOSTILES; a hostile that notices shoots, your squad shoots back by its fire rule", "far"],
+		["Hold the ground: PLACE HOSTILE / CLEAR HOSTILES / HOSTILES FIRE (on or off); a hostile that notices shoots, your squad shoots back by its fire rule", "far"],
 		["In Combat, hold a squad face: HOLD FIRE, RETURN FIRE, FIRE AT WILL, TAKE COVER, OVERWATCH", "far"],
-		["Tactics TEST button: place or clear hostiles, hostile fire on or off", "far"],
 		["The Surveyor gives up following after about half a minute", "pad"],
 		["Walk up to the T-20: small icons float over her ramp and crew door; tap one for its menu (ramp, door, fly, crew)", "pad"],
 		["Walk away and the icons fade out; aboard the Brask a chair icon floats over the pilot's chair (SIT / TO CHAIR / LEAVE)", "pad"],
@@ -558,7 +559,7 @@ func set_status(s: String, speak := true) -> void:
 
 
 func cones_on() -> bool:
-	return status != "relaxed"
+	return status != "relaxed" or tactics.is_open       # the tactical view shows every cone
 
 
 func _unhandled_input(event: InputEvent) -> void:

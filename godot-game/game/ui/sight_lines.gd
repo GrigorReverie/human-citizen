@@ -21,7 +21,7 @@ func _init() -> void:
 
 
 func _process(_d: float) -> void:
-	visible = main != null and not main.tactics.is_open
+	visible = main != null
 	if visible:
 		queue_redraw()
 
@@ -74,6 +74,23 @@ func _draw() -> void:
 			var rng: float = Watcher.SIGHT * float(cv["sight"])
 			var col := RED if w.hostile else AMBER
 			_cone(w.global_position, Vector2(-sin(w.rotation.y), -cos(w.rotation.y)), 60.0, maxf(rng, 6.0), col, cam)
+	# the tactical view: the place each member was assigned (kept round you as you walk), a small ring with their letter
+	if main.tactics.is_open and main.captain.mode == "world":
+		var font := ThemeDB.fallback_font
+		var cp2: Vector2 = main.captain.pos2()
+		for p in main.people.squad:
+			if p.mode != "world" or p.hp <= 0.0 or not p.has_meta("rel"):
+				continue
+			var w: Vector2 = cp2 + (p.get_meta("rel") as Vector2)
+			var wy: float = main.ground_height(w.x, w.y) + 0.05
+			var sp: Vector2 = cam.unproject_position(Vector3(w.x, wy, w.y))
+			var here: bool = p.lp.distance_to(w) < 1.2
+			var a := 0.35 if here else 0.9
+			draw_arc(sp, 11.0, 0.0, TAU, 24, Color(AMBER.r, AMBER.g, AMBER.b, a), 1.4, true)
+			draw_string(font, sp + Vector2(-4, 5), p.first.substr(0, 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(CREAM.r, CREAM.g, CREAM.b, a))
+			if not here:
+				var from: Vector2 = cam.unproject_position(p.world_pos() + Vector3(0, 0.1, 0))
+				draw_line(from, sp, Color(AMBER.r, AMBER.g, AMBER.b, 0.35), 1.0, true)
 	# shot tracers (any mode)
 	var cb = main.get("combat")
 	if cb != null and cb.gun_ready():

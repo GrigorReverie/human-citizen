@@ -10,6 +10,8 @@ var fails := 0
 var step := 0
 var cap_t := Vector2.ZERO
 var rook_t := Vector2.ZERO
+var rook_rel := Vector2.INF
+var rook_rest := Vector2.ZERO
 
 
 func _initialize():
@@ -85,37 +87,42 @@ func _process(_d) -> bool:
 			rook.place("world", Vector2(cc.x - 2, cc.z + 1))
 		52:
 			ok(main.hud._tac_btn.visible, "TAC button shows while there is a squad")
+			ok(not main.cones_on() and not t.is_open, "TAC starts off, relaxed: no cones")
 			mg.open("tac")
 		54:
-			ok(t.is_open and not mg.is_open, "TAC opens full-screen Tactics, not the sheet")
-			ok(not paused and t.state == "play", "Tactics opens LIVE: the game keeps running")
+			ok(t.is_open and not mg.is_open, "TAC switches the tactical view on, not the sheet")
+			ok(main.hud._tac_btn.lit, "the TAC button lights")
+			ok(main.cones_on(), "TAC on shows every cone")
+			ok(not paused and not main.blocks_walk(), "the game runs and walking is free in TAC")
 			var c: Vector2 = SquadIntel.flat(main.captain.global_position)
-			cap_t = c + Vector2(5, -3)
-			rook_t = c + Vector2(-6, -5)
-			t.go_or_stop()
-			ok(paused and t.state == "plan", "PLAN pauses")
-			t.select(0)
-			t.mode = "move"
-			t.tap(t.to_screen(cap_t) - Vector2(0, 0))
-			t.select(1)
-			t.tap(t.to_screen(c + Vector2(-20, 10)))
-			t.go_or_stop()
-			ok(not paused and t.state == "play", "LIVE again plays the plan")
-		90:
-			# mid-move, a new order for Rook takes over at once
-			t.select(1)
-			t.mode = "move"
-			t.tap(t.to_screen(rook_t))
-			ok(t.units[1]["steps"].size() == 1, "LIVE: a new order replaces the old plan")
+			var r0: Person = main.people.by_id["rook"]
+			# select Rook, send him to a spot: his place is kept relative to the captain
+			r0.set_meta("sel", true)
+			ok(main.people.send("world", c + Vector2(-6, -5)), "send Rook to a spot")
+			rook_rel = r0.get_meta("rel", Vector2.INF)
+			ok(rook_rel != Vector2.INF, "his place is kept relative to you (%s)" % str(rook_rel))
 		220:
-			var c2: Vector2 = SquadIntel.flat(main.captain.global_position)
-			var r2: Vector2 = SquadIntel.flat(main.people.by_id["rook"].global_position)
-			ok(c2.distance_to(cap_t) < 2.5, "the captain walked his waypoint (%.1f m off)" % c2.distance_to(cap_t))
-			ok(r2.distance_to(rook_t) < 2.5, "Rook went to the new spot (%.1f m off)" % r2.distance_to(rook_t))
-			ok(not paused, "still live")
+			var r1: Person = main.people.by_id["rook"]
+			var cc1: Vector2 = SquadIntel.flat(main.captain.global_position)
+			ok(r1.lp.distance_to(cc1 + rook_rel) < 2.0, "Rook stands at his place (%.1f m off)" % r1.lp.distance_to(cc1 + rook_rel))
+			ok(r1.order == "hold" and r1.has_meta("rel"), "he holds it and keeps it (%s)" % r1.order)
 			t.close()
-			ok(not paused and not t.is_open, "close")
-		224:
+			ok(not t.is_open and not main.cones_on(), "TAC off: cones go, orders stay")
+			ok(r1.has_meta("rel"), "the assigned place stays after TAC is off")
+			# the captain walks: Rook follows and keeps the same place
+			main.captain.global_position += Vector3(14, 0, 0)
+		380:
+			var r2: Person = main.people.by_id["rook"]
+			var cc2: Vector2 = SquadIntel.flat(main.captain.global_position)
+			ok(r2.lp.distance_to(cc2 + rook_rel) < 2.5, "he walked with the captain and kept the place (%.1f m off)" % r2.lp.distance_to(cc2 + rook_rel))
+			main.people.do(r2, "hold")
+			ok(not r2.has_meta("rel"), "HOLD drops the kept place")
+			rook_rest = r2.lp
+			main.captain.global_position += Vector3(10, 0, 0)
+		470:
+			var r3: Person = main.people.by_id["rook"]
+			ok(r3.lp.distance_to(rook_rest) < 0.5, "held: he stays put when the captain walks")
+		472:
 			print("MOBIGLAS TEST: %d failed" % fails)
 			return true
 	return false
