@@ -127,6 +127,11 @@ class CharIcon extends Control:
 class TacBtn extends Control:
 	signal tapped
 	var _held := false
+	var lit := false:                # tactical view on: filled amber
+		set(v):
+			if v != lit:
+				lit = v
+				queue_redraw()
 
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
@@ -152,7 +157,9 @@ class TacBtn extends Control:
 		var c := size * 0.5
 		var r := size.x * 0.5
 		draw_circle(c, r, Color(0.08, 0.08, 0.09, 0.82 if _held else 0.62))
-		draw_arc(c, r - 0.75, 0, TAU, 56, Color(AMBER.r, AMBER.g, AMBER.b, 0.95), 1.5, true)
+		if lit:
+			draw_circle(c, r, Color(AMBER.r, AMBER.g, AMBER.b, 0.22))
+		draw_arc(c, r - 0.75, 0, TAU, 56, Color(AMBER.r, AMBER.g, AMBER.b, 0.95), 3.0 if lit else 1.5, true)
 		var k := c + Vector2(0, -5)
 		draw_arc(k, 9.0, 0, TAU, 28, AMBER, 1.5, true)
 		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
@@ -657,7 +664,7 @@ func _ready() -> void:
 	add_child(_char)
 	_tac_btn = TacBtn.new()
 	_tac_btn.visible = false
-	_tac_btn.tapped.connect(func(): main.tactics.open())
+	_tac_btn.tapped.connect(func(): main.tactics.toggle())
 	add_child(_tac_btn)
 	_grip = Grip.new()
 	add_child(_grip)
@@ -705,12 +712,7 @@ func style_menu_button() -> void:
 
 
 func blocks_walk() -> bool:
-	return card_open or device_open() or ring_menu.visible or tactics_open() or status_menu.visible
-
-
-func tactics_open() -> bool:
-	var t = main.get("tactics")
-	return t != null and t.is_open
+	return card_open or device_open() or ring_menu.visible or status_menu.visible
 
 
 func device_open() -> bool:
@@ -1198,14 +1200,11 @@ func press(id: String) -> void:
 	_act_key = ""
 
 
-## the HUD steps back while the mobiGlas sheet is up (it would show through the glass) and while Tactics has the
-## screen; the character icon stays for the sheet (its tab is lit), nothing stays for Tactics
+## the HUD steps back while the mobiGlas sheet is up (it would show through the glass); the character icon stays
+## for the sheet (its tab is lit)
 func _step_back() -> void:
 	var mg = main.get("mobiglas")
 	var k: float = clampf(mg._anim, 0.0, 1.0) if mg != null else 0.0
-	var tac := tactics_open()
-	if tac:
-		k = 1.0
 	if absf(k - _back) < 0.001:
 		return
 	_back = k
@@ -1214,8 +1213,8 @@ func _step_back() -> void:
 			(c as CanvasItem).modulate.a = 1.0 - k
 	# the MENU button lives in the menu layer; it steps back with the rest (sideways the sheet covers it)
 	var mg_tall: bool = mg == null or get_viewport().get_visible_rect().size.y >= get_viewport().get_visible_rect().size.x
-	ui._test_btn.modulate.a = 1.0 - (k if (tac or not mg_tall) else 0.0)
-	ui._test_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE if (tac or (k > 0.5 and not mg_tall)) else Control.MOUSE_FILTER_STOP
+	ui._test_btn.modulate.a = 1.0 - (k if not mg_tall else 0.0)
+	ui._test_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE if (k > 0.5 and not mg_tall) else Control.MOUSE_FILTER_STOP
 
 
 var _back := 0.0
@@ -1259,6 +1258,7 @@ func _process(delta: float) -> void:
 		_rebuild_actions(list)
 	_squad.visible = not card_open and _squad.get_child_count() > 0
 	_tac_btn.visible = _squad.visible and not ship_open
+	_tac_btn.lit = main.tactics.is_open
 	var vit = main.get("vitals")
 	var glow_icon: bool = vit != null and vit.icon_glow() and not card_open and not device_open()
 	# the character icon is the always-there way into the mobiGlas (swipe up works too)
@@ -1824,6 +1824,9 @@ func ring_items(vp: Vector2) -> Array:
 		out.append(["PLACE HOSTILE", func(): main.combat.place_hostile(gp["p"].x, gp["p"].y), false])
 		if not main.combat.hostiles.is_empty():
 			out.append(["CLEAR HOSTILES", func(): main.combat.clear_hostiles(), false])
+			out.append(["HOSTILES FIRE", func():
+				main.combat.fire_on = not main.combat.fire_on
+				ui.toast("Hostiles fire: " + ("on" if main.combat.fire_on else "off")), false])
 	var sy2 = main.get("systems")
 	if sy2:
 		out.append_array(sy2.ground_items(gp))

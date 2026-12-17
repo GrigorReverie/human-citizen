@@ -124,6 +124,7 @@ func _auto_fire() -> void:
 	best._last = cap.global_position
 	if hit:
 		best.hp -= 1
+		_hit_fx(best.global_position, cap.global_position)
 		if best.hp <= 0:
 			_hostile_down(best, null)
 			if aim_target == best:
@@ -139,6 +140,7 @@ func _process(delta: float) -> void:
 		elif Vector2(main.captain.velocity.x, main.captain.velocity.z).length() < 0.3:
 			_turn_to(aim_target)          # standing still: he keeps the muzzle on it
 	_auto_fire()
+	_bleed_trail(delta)
 	for i in range(shots.size() - 1, -1, -1):
 		shots[i]["t"] -= delta
 		if shots[i]["t"] <= 0.0:
@@ -201,6 +203,8 @@ func _hostile_turn(hs: Array, mates: Array, delta: float) -> void:
 			tpos = (best as Person).world_pos() + Vector3(0, 1.0, 0)
 		var hit := randf() < chance
 		shots.append({"a": hp3 + Vector3(0, 1.3, 0), "b": tpos, "t": 0.16, "hit": hit, "hostile": true})
+		if hit:
+			_hit_fx(tpos, hp3)
 		if best == cap:
 			if hit:
 				main.vitals.wound = minf(0.95, main.vitals.wound + 0.12)
@@ -246,12 +250,47 @@ func _squad_turn(hs: Array, mates: Array, delta: float) -> void:
 		tgt._last = wp
 		if hit:
 			tgt.hp -= 1
+			_hit_fx(tgt.global_position, wp)
 			if tgt.hp <= 0:
 				_hostile_down(tgt, p)
 
 
+## blood: a splatter when someone is hit, a pool when they go down, drops while a hurt one walks around
+var _bleed_t := 0.0
+func _hit_fx(pos: Vector3, from: Vector3) -> void:
+	var fx: Fx = main.get("fx")
+	if fx == null:
+		return
+	var d := pos - from
+	d.y = 0.0
+	fx.blood_splat(Vector3(pos.x, 0, pos.z), d.normalized() if d.length() > 0.01 else Vector3.FORWARD)
+
+
+func _pool_fx(pos: Vector3) -> void:
+	var fx: Fx = main.get("fx")
+	if fx:
+		fx.blood_pool(Vector3(pos.x, 0, pos.z))
+
+
+func _bleed_trail(delta: float) -> void:
+	_bleed_t -= delta
+	if _bleed_t > 0.0:
+		return
+	_bleed_t = 0.7
+	var fx: Fx = main.get("fx")
+	if fx == null:
+		return
+	for h in hostiles:
+		if is_instance_valid(h) and h.hp > 0 and h.hp < 3 and h.state == "alert":
+			fx.blood(h.global_position, -h.rotation.y, 0.6)
+	for p in main.people.squad:
+		if p.hp > 0.0 and p.hp < 1.0 and p.mode == "world":
+			fx.blood(p.world_pos(), p.yaw, maxf(p.speed, 0.3))
+
+
 func _hostile_down(h: Watcher, by: Person) -> void:
 	h.state = "down"
+	_pool_fx(h.global_position)
 	h.rotation.x = -1.45
 	h.position.y += 0.15
 	if by != null:
@@ -265,6 +304,7 @@ func _down(p: Person) -> void:
 	p.order = "hold"
 	p.path.clear()
 	p.act = "down"
+	_pool_fx(p.world_pos())
 	p.set_meta("sel", false)
 	if p.body:
 		p.body.rotation.x = -1.45

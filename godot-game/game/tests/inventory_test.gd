@@ -43,6 +43,12 @@ func _run() -> void:
 	var st: ShipState = sy.life.state
 	var pk: Pack = sy.pack
 	check("inventory exists and starts closed", inv != null and not inv.is_open)
+	var with_pic := []
+	for id in Items.TABLE:
+		if Inventory.art_of(id) != null:
+			with_pic.append(id)
+	check("library pictures load for the items that have one (%d: %s)" % [with_pic.size(), ", ".join(with_pic)], with_pic.size() >= 19 and "medkit" in with_pic and "crate" in with_pic)
+	check("rope + wrench have pictures, seal keeps its line icon", Inventory.art_of("rope") != null and Inventory.art_of("wrench") != null and Inventory.art_of("seal") == null)
 	# a locker spot opens its store on the inventory
 	main.hud.press("life_locker")
 	check("the locker spot opens the inventory with the locker on top", inv.is_open and inv.box == st.locker)

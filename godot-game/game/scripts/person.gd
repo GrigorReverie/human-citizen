@@ -5,6 +5,7 @@ class_name Person
 
 const WALK := 1.5
 const RUN := 3.4
+const FEET_NEAR_M := 90.0       # beyond this the feet sleep (nobody sees the prints; keeps the frame rate)
 
 var main: Node3D
 var id := ""
@@ -22,7 +23,11 @@ var run := false
 var speed := 0.0
 var body: Node3D
 # brain state (people.gd)
-var order := ""                 # "" routine | follow | hold | goto
+var order := "":                # "" routine | follow | hold | goto
+	set(v):
+		order = v
+		if has_meta("rel"):
+			remove_meta("rel")      # a new order drops the place kept round the captain (people.gd _station)
 var act := ""                   # what they are doing, in words
 var spots := []                 # routine: [{m, p, act, w}]
 var station := {}               # crew: where they sit out a flight {m, p}
@@ -50,6 +55,8 @@ var shot_t := -99.0              # when someone last shot at them (seconds, game
 var ring: MeshInstance3D
 var drv := BodyDriver.new()     # outside: the shared rules (blast, weather, water) and body language
 var _phase := 0.0
+var feet: FxFeet                # prints, wading rings, drips and breath: the same Fx the captain's feet use
+var keep_station := false       # people.gd re-aiming a held place: go_to must not drop it
 
 
 func setup(skin: Color, hair: Color, suit: Color, accent: Color) -> void:
@@ -95,6 +102,8 @@ func room() -> String:
 
 
 func go_to(m: String, p: Vector2, fast := false) -> bool:
+	if not keep_station and has_meta("rel"):
+		remove_meta("rel")
 	var r: Array = main.nav.route(mode, lp, m, p)
 	if r.is_empty() and not (m == mode and lp.distance_to(p) < 0.6):
 		return false
@@ -156,7 +165,34 @@ func step(delta: float) -> void:
 			Body.animate(body, 0.0, 0.0, 0.0, true)
 	else:
 		Body.animate(body, _phase if wave_t <= 0.0 else main._time * 3.0, speed, clampf(wave_t * 3.0, 0.0, 1.0))
+	if hp > 0.0:
+		Body.gun(body, status == "combat" and mode == "world")     # greybox gun in hand while the squad is in a fight
 	_sync()
+
+
+## footprints and effects (Grigor 2026-12-17: NPCs leave them too): the walker's Fx feet, only awake near the view
+func _feet_tick() -> void:
+	var fx: Fx = main.get("fx")
+	if fx == null:
+		return
+	var live := mode == "world" and visible
+	if feet == null:
+		if not live:
+			return
+		feet = fx.follow(self)
+	var rig = main.get("rig")
+	var near: bool = live and rig != null and rig._focus.distance_to(global_position) < FEET_NEAR_M
+	if feet.is_physics_processing() != near:
+		feet.set_physics_process(near)
+	feet.stance = 1 if crouch else 0
+
+
+func _exit_tree() -> void:
+	if feet != null and is_instance_valid(feet):
+		if feet.fx != null:
+			feet.fx.walkers.erase(feet)
+		feet.queue_free()
+	feet = null
 
 
 func _sync() -> void:
@@ -171,3 +207,4 @@ func _sync() -> void:
 			vis = false
 	visible = vis
 	ring.visible = selected
+	_feet_tick()

@@ -533,6 +533,7 @@ func _build_mid(cell: Vector2i) -> void:
 		var rt: Vector4 = ROCK_TINT.get(biome_at(rect.get_center().x, rect.get_center().y), Vector4(1, 1, 1, 0))
 		f.mats["rock"].set_shader_parameter("rock_tint", Vector3(rt.x, rt.y, rt.z))
 		f.mats["rock"].set_shader_parameter("rock_mix", rt.w)
+	f.set_plant_tint(PLANT_TINT.get(biome_at(rect.get_center().x, rect.get_center().y), Vector3.ONE))
 	if _wants_firs(cell):
 		ForestKit.register_all(f)
 		if tree_mat == null:
@@ -611,6 +612,7 @@ func _build_fine(cell: Vector2i) -> void:
 		var rt: Vector4 = ROCK_TINT.get(biome_at(rect.get_center().x, rect.get_center().y), Vector4(1, 1, 1, 0))
 		f.mats["rock"].set_shader_parameter("rock_tint", Vector3(rt.x, rt.y, rt.z))
 		f.mats["rock"].set_shader_parameter("rock_mix", rt.w)
+	f.set_plant_tint(PLANT_TINT.get(biome_at(rect.get_center().x, rect.get_center().y), Vector3.ONE))
 	if _wants_firs(cell):
 		ForestKit.register_all(f)
 		if tree_mat == null:
@@ -725,6 +727,8 @@ func free_spot(x: float, z: float, margin := 0.0) -> bool:
 const ROCK_TINT := {&"canyon": Vector4(1.05, 0.72, 0.58, 0.2), &"desert": Vector4(1.0, 0.85, 0.65, 0.25), &"scrub": Vector4(0.92, 0.85, 0.65, 0.55),
 	&"forest": Vector4(0.6, 0.66, 0.7, 0.85), &"snow": Vector4(0.78, 0.84, 0.92, 0.85), &"cold_desert": Vector4(0.62, 0.6, 0.55, 0.85),
 	&"salt_pan": Vector4(1.0, 0.96, 0.9, 0.7)}
+## plant colour by region, from the biome kit's own palettes (leaf, grass, yucca, cactus, wood means vs Halden, eased 70%)
+const PLANT_TINT := {&"salt_pan": Vector3(1.06, 1.08, 1.23), &"canyon": Vector3(0.94, 0.92, 0.92), &"cold_desert": Vector3(0.95, 0.99, 1.2)}
 const CAVE_SEEDS := ["deep_3", "deep_6", "deep_15", "medium_2", "medium_7", "medium_20", "small_2", "small_8", "small_14"]
 
 
@@ -987,6 +991,10 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 	await _slice()
 	if _dead:
 		return
+	await _region_extras(x0, z0)
+	await _slice()
+	if _dead:
+		return
 	if _mid:
 		return                                  # no twigs and pebbles on the mid ring: too small to see from there
 	for i in 80:
@@ -995,6 +1003,57 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 		if free_spot(cx, cz):
 			var k: String = ["clutter:twigs", "clutter:branch", "clutter:pebbles", "clutter:flatstones", "clutter:pebbles"][_rng.randi() % 5]
 			_put(k, cx, cz, _rng.randf_range(0.7, 1.3), "clutter", 0.0, false, 0.01)
+
+
+## REGION EXTRAS (Grigor 12-17: richer land): the moisture rules leave the dry regions nearly bare, so each gets its own thin cast
+## from the same Halden kit pieces, not new art. Salt pan: scattered crust shrubs, dry tufts, bleached slabs. Red canyon: yucca, creosote,
+## cactus and dry brush between the hoodoos. Cold desert: stones and dry tufts. A key the chunk did not register is skipped by _put.
+func _region_extras(x0: float, z0: float) -> void:
+	for i in 320:
+		if i % 40 == 39:
+			await _slice()
+			if _dead:
+				return
+		var x := x0 + _rng.randf() * CH
+		var z := z0 + _rng.randf() * CH
+		var b := biome_at(x, z)
+		if b != &"salt_pan" and b != &"canyon" and b != &"cold_desert":
+			continue
+		if not free_spot(x, z, 1.0):
+			continue
+		if _rng.randf() > (0.4 if b == &"salt_pan" else 0.7):
+			continue
+		var r := _rng.randf()
+		var sc := _rng.randf_range(0.7, 1.25)
+		if b == &"salt_pan":
+			if r < 0.3:
+				_put("plant:brush:dry", x, z, sc, "bush", 0.5)
+			elif r < 0.5:
+				_put("plant:sage:dry", x, z, sc * 0.9, "bush", 0.6)
+			elif r < 0.75:
+				_put("plant:grass:dry", x, z, sc, "grass", 0.4)
+			elif r < 0.9:
+				_put("rock:slab", x, z, sc, "rock", 0.0, false, 0.1)
+			else:
+				_put("rock:scree", x, z, sc, "rock", 0.0, false, 0.08)
+		elif b == &"canyon":
+			if r < 0.25:
+				_put("plant:yucca:live", x, z, sc, "bush", 0.5)
+			elif r < 0.45:
+				_put("plant:creosote:dry", x, z, sc, "bush", 0.7)
+			elif r < 0.6:
+				_put("plant:cactus:live", x, z, sc, "cactus", 0.3)
+			elif r < 0.8:
+				_put("plant:brush:dry", x, z, sc, "bush", 0.5)
+			else:
+				_put("plant:grass:dry", x, z, sc, "grass", 0.4)
+		else:
+			if r < 0.4:
+				_put("plant:grass:dry", x, z, sc, "grass", 0.4)
+			elif r < 0.7:
+				_put("rock:boulderS", x, z, sc, "rock", 0.0, false, 0.12)
+			else:
+				_put("rock:scree", x, z, sc, "rock", 0.0, false, 0.08)
 
 
 ## solids (rocks, trunks) belong to the chunk being built, so they go when it goes

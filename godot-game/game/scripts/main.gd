@@ -61,7 +61,7 @@ var vitals: Vitals               # mobiGlas: water, food, rest, effects (ui/vita
 var intel: SquadIntel            # mobiGlas Tactical: discovered ground, scanner blips, radio fixes (ui/squad_intel.gd)
 var mobiglas: MobiGlas           # the wrist device (ui/mobiglas/mobiglas.gd)
 var inventory: Inventory          # items-only inventory: the box on top, you below (ui/inventory.gd)
-var tactics: Tactics             # full-screen squad tactics, time stopped while planning (ui/tactics.gd)
+var tactics: Tactics             # the tactical view: a switch on the normal view (cones, assigned places), ui/tactics.gd
 var lights: MovingLights         # the nearest moving lamps light the world and cast shadows in their beam
 
 

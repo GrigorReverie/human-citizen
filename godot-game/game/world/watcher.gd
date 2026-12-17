@@ -27,6 +27,7 @@ var _wait := 2.0
 var _look := 0.0
 var _phase := 0.0
 var _last := Vector3.ZERO
+var feet: FxFeet                # footprints and effects, like the captain's (Fx.follow), awake only near the view
 
 
 func _ready() -> void:
@@ -111,6 +112,8 @@ func _process(delta: float) -> void:
 					moving = true
 	_body_step(delta, wish, moving)
 	_point_w = move_toward(_point_w, 1.0 if state == "alert" else 0.0, delta * 5.0)
+	if hostile:
+		Body.gun(_body, state == "alert")
 	if _point_w > 0.0:
 		# the arm points FORWARD (the body faces -Z, and a positive turn about the shoulder swings the arm forward and up;
 		# the old -1.9 pointed it backwards). A hostile holds its weapon out with both arms.
@@ -141,6 +144,21 @@ func _body_step(delta: float, wish: Vector3, moving: bool) -> void:
 		global_position.y = main.ground_height(global_position.x, global_position.z)
 	rotation.y = drv.brace_yaw(rotation.y, delta, moving)
 	drv.animate(delta, spd)
+	if fx:
+		if feet == null:
+			feet = fx.follow(self)
+		var rig = main.get("rig")
+		var near: bool = rig != null and rig._focus.distance_to(global_position) < 90.0
+		if feet.is_physics_processing() != near:
+			feet.set_physics_process(near)
+
+
+func _exit_tree() -> void:
+	if feet != null and is_instance_valid(feet):
+		if feet.fx != null:
+			feet.fx.walkers.erase(feet)
+		feet.queue_free()
+	feet = null
 
 
 func status() -> String:

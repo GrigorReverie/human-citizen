@@ -46,6 +46,28 @@ static func make(main: Node, suit: Color, accent := Color(0, 0, 0, 0), skin := C
 	return root
 
 
+## A plain box gun in the right hand (greybox): shown while someone has a weapon out, arm raised toward the target.
+static func gun(body: Node3D, on: bool) -> void:
+	var arms: Array = body.get_meta("arms")
+	var g: Node3D = body.get_meta("gun") if body.has_meta("gun") else null
+	if g == null:
+		g = Node3D.new()
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.06, 0.28, 0.09)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.12, 0.12, 0.13)
+		bm.material = m
+		mi.mesh = bm
+		mi.position = Vector3(0.06, -0.68, 0)
+		g.add_child(mi)
+		arms[1].add_child(g)
+		body.set_meta("gun", g)
+	g.visible = on
+	if on:
+		arms[1].rotation.x = 1.45
+
+
 ## phase runs with the stride; spd in m/s; wave 0..1 raises the right arm; sit folds the legs.
 static func animate(body: Node3D, phase: float, spd: float, wave := 0.0, sit := false) -> void:
 	var legs: Array = body.get_meta("legs")
