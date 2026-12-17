@@ -35,6 +35,23 @@ const ORDER := ["clear", "breeze", "gale", "overcast", "drizzle", "rain", "downp
 ## how often each kind comes up when the weather runs by itself (Halden: dry desert, about 23 C)
 const LIVE_WEIGHT := {"clear": 5.0, "breeze": 4.0, "gale": 1.5, "rain": 0.8, "storm": 0.6, "sandstorm": 0.8, "devils": 1.5, "fog": 0.8, "overcast": 1.0, "drizzle": 0.6, "mist": 0.4, "dust": 0.8}
 
+## what the land under the player allows (Grigor: no dust devils on snow). weights per kind; a missing kind never happens there.
+## dust = how much dust a gale lifts. Used when a place sets biome_fn (the planet); forest and Halden keep live_weight.
+const BIOME_WEIGHT := {
+	&"desert": {"clear": 5.0, "breeze": 4.0, "gale": 1.5, "overcast": 0.6, "rain": 0.4, "storm": 0.3, "sandstorm": 0.8, "devils": 1.5, "dust": 0.8, "hot": 0.4},
+	&"scrub": {"clear": 5.0, "breeze": 4.0, "gale": 1.5, "overcast": 1.0, "drizzle": 0.4, "rain": 0.9, "storm": 0.5, "sandstorm": 0.4, "devils": 0.9, "dust": 0.6, "fog": 0.3},
+	&"canyon": {"clear": 5.0, "breeze": 3.0, "gale": 1.5, "overcast": 0.6, "rain": 0.7, "storm": 0.8, "sandstorm": 0.5, "devils": 0.8, "dust": 0.8, "hot": 0.4},
+	&"salt_pan": {"clear": 5.0, "breeze": 4.0, "gale": 1.5, "overcast": 0.4, "devils": 1.2, "dust": 0.6, "mist": 0.4, "hot": 0.5},
+	&"cold_desert": {"clear": 4.0, "breeze": 4.0, "gale": 1.5, "overcast": 1.0, "dust": 0.5, "fog": 0.4, "snow": 0.6, "cold": 0.8},
+	&"forest": {"clear": 3.0, "breeze": 3.0, "gale": 1.0, "overcast": 1.5, "drizzle": 1.5, "rain": 3.0, "downpour": 0.6, "storm": 1.0, "mist": 1.2, "fog": 3.0},
+	&"lake": {"clear": 4.0, "breeze": 3.0, "gale": 1.0, "overcast": 1.0, "drizzle": 1.0, "rain": 1.5, "storm": 0.6, "mist": 1.0, "fog": 1.5},
+	&"snow": {"clear": 3.0, "breeze": 2.0, "gale": 1.0, "overcast": 2.0, "snow": 3.0, "blizzard": 1.0, "cold": 1.5, "mist": 0.4, "fog": 1.0},
+}
+const BIOME_DUST := {&"desert": 1.0, &"scrub": 0.7, &"canyon": 1.0, &"salt_pan": 0.8, &"cold_desert": 0.4, &"forest": 0.0, &"lake": 0.0, &"snow": 0.0}
+var biome_fn := Callable()      # () -> the biome under the player (the planet sets it)
+var _biome: StringName = &""
+var _biome_t := 0.0
+
 var main: Node3D
 var foliage: Foliage
 ## a place can set its own mix (forest round 1: no sandstorms or dust devils in a wet mountain valley)
@@ -180,18 +197,43 @@ func _focus2() -> Vector2:
 	return Vector2(f.x, f.z)
 
 
+func _weights() -> Dictionary:
+	if _biome != &"" and BIOME_WEIGHT.has(_biome):
+		return BIOME_WEIGHT[_biome]
+	return live_weight
+
+
+## the land changed under him: dust and the live mix follow it, and weather that does not belong there gives way at once
+func _follow_biome(delta: float) -> void:
+	if not biome_fn.is_valid():
+		return
+	_biome_t -= delta
+	if _biome_t > 0.0:
+		return
+	_biome_t = 1.5
+	var b: StringName = biome_fn.call()
+	if b == _biome:
+		return
+	_biome = b
+	dust_k = float(BIOME_DUST.get(b, 1.0))
+	if live and float(_weights().get(kind, 0.0)) <= 0.0:
+		_live_t = 0.0
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	_follow_biome(delta)
 	if live:
 		_live_t -= delta
 		if _live_t <= 0.0:
 			_live_t = _rng.randf_range(45.0, 110.0)
+			var lw := _weights()
 			var total := 0.0
-			for k in live_weight:
-				total += live_weight[k]
+			for k in lw:
+				total += lw[k]
 			var pick := _rng.randf() * total
 			for k in ORDER:
-				pick -= float(live_weight.get(k, 0.0))
+				pick -= float(lw.get(k, 0.0))
 				if pick <= 0.0:
 					set_kind(k, false)
 					break

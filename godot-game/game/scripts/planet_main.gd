@@ -91,6 +91,8 @@ func go_to_pond() -> void:
 func _ready() -> void:
 	super._ready()
 	place.focus = captain
+	# weather that fits the land under him: no dust devils or sandstorms on snow, no blowing dust in forest
+	weather.biome_fn = func() -> StringName: return place.biome_at(rig._focus.x, rig._focus.z)
 	far_land = FarLand.new()
 	far_land.name = "FarLand"
 	add_child(far_land)
