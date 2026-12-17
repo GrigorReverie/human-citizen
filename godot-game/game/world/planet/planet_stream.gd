@@ -406,8 +406,8 @@ func _level(x: float, z: float, h: float) -> float:
 const BLEND_R := 80.0
 const BLEND_S := 12.0
 ## how dry the ground is per biome (drives cracked mud plates and dust in the ground shader)
-const DRYNESS := {&"desert": 1.0, &"salt_pan": 1.0, &"canyon": 0.9, &"cold_desert": 0.7, &"scrub": 0.45, &"forest": 0.0, &"snow": 0.0, &"lake": 0.0}
-var _bnodes: Dictionary = {}                 # Vector2i lattice node -> [Color ground, salt fraction, gravel fraction, dry fraction]
+const DRYNESS := {&"desert": 1.0, &"salt_pan": 1.0, &"canyon": 0.9, &"cold_desert": 0.4, &"scrub": 0.45, &"forest": 0.0, &"snow": 0.0, &"lake": 0.0}
+var _bnodes: Dictionary = {}                 # Vector2i lattice node -> [Color ground, salt fraction, gravel fraction, dry fraction, forest fraction]
 
 
 func _node_hash(i: int, j: int, salt: int) -> float:
@@ -427,6 +427,7 @@ func _blend_node(i: int, j: int) -> Array:
 	var salt := 0.0
 	var grav := 0.0
 	var dry := 0.0
+	var fore := 0.0
 	var wsum := 0.0
 	for s in 9:
 		var wgt := 1.6 if s == 0 else 1.0
@@ -445,8 +446,10 @@ func _blend_node(i: int, j: int) -> Array:
 		elif b == &"canyon" or b == &"cold_desert":
 			grav += wgt
 		dry += wgt * DRYNESS.get(b, 1.0)
+		if b == &"forest":
+			fore += wgt
 		wsum += wgt
-	var res := [Color(col.r / wsum, col.g / wsum, col.b / wsum), salt / wsum, grav / wsum, dry / wsum]
+	var res := [Color(col.r / wsum, col.g / wsum, col.b / wsum), salt / wsum, grav / wsum, dry / wsum, fore / wsum]
 	if _bnodes.size() > 40000:
 		_bnodes.clear()
 	_bnodes[key] = res
@@ -471,7 +474,8 @@ func _blend_at(x: float, z: float) -> Array:
 	var salt := lerpf(lerpf(a[1], b[1], tx), lerpf(c[1], d[1], tx), tz)
 	var grav := lerpf(lerpf(a[2], b[2], tx), lerpf(c[2], d[2], tx), tz)
 	var dry := lerpf(lerpf(a[3], b[3], tx), lerpf(c[3], d[3], tx), tz)
-	return [col, salt, grav, dry]
+	var fore := lerpf(lerpf(a[4], b[4], tx), lerpf(c[4], d[4], tx), tz)
+	return [col, salt, grav, dry, fore]
 
 
 ## the biome that a plant or rock at (x, z) belongs to: the biome of a random point inside the blend radius, so near an edge the
@@ -541,7 +545,7 @@ func _mesh(_cell: Vector2i, n: int, step: float, g: Dictionary) -> ArrayMesh:
 			var sc: Color = bl[0]
 			var pd := paint_for(&"desert", sl, x, z)
 			var pc := paint_for(&"canyon", sl, x, z)
-			cv[k] = Color(0.0, lerpf(pd.g, pc.g, bl[2]), lerpf(pd.b, 0.9, bl[1]), 0.0)
+			cv[k] = Color(0.0, lerpf(pd.g, pc.g, bl[2]), lerpf(pd.b, 0.9, bl[1]), bl[4])
 			uv[k] = Vector2(sc.r, sc.g)
 			uv2[k] = Vector2(sc.b, bl[3])
 		if j % 8 == 7:
@@ -1139,11 +1143,14 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 			if rr < 0.5:
 				_put("rock:hoodooS", x, z, _rng.randf_range(0.8, 1.3), "rock", 0.0, true, 0.2)
 				_solid_cyl(Vector3(x, 0, z), 1.1, 3.0)
+				_rubble(x, z, 2.4, 8)
 			elif rr < 0.8:
 				_put("rock:outcrop", x, z, _rng.randf_range(0.8, 1.2), "rock", 0.0, true, 0.3)
+				_rubble(x, z, 4.0, 10)
 			else:
 				_put("rock:hoodooL", x, z, _rng.randf_range(0.8, 1.2), "rock", 0.0, true, 0.3)
 				_solid_cyl(Vector3(x, 0, z), 1.8, 5.0)
+				_rubble(x, z, 3.2, 12)
 			continue
 		var w := clampf(slope_here(x, z) * 1.6, 0.0, 1.0)
 		if b == &"canyon" or b == &"cold_desert":
@@ -1153,9 +1160,11 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 		var r := _rng.randf()
 		if r < 0.5:
 			_put("rock:boulderS", x, z, _rng.randf_range(0.7, 1.3), "rock", 0.0, false, 0.12)
+			_rubble(x, z, 0.9, 3)
 		elif r < 0.72:
 			_put("rock:boulderM", x, z, _rng.randf_range(0.8, 1.2), "rock", 0.0, true, 0.25)
 			_solid_cyl(Vector3(x, 0, z), 0.95, 1.4)
+			_rubble(x, z, 1.7, 6)
 		elif r < 0.84:
 			_put("rock:slab", x, z, _rng.randf_range(0.8, 1.3), "rock", 0.0, false, 0.1)
 		elif r < 0.94:
@@ -1163,6 +1172,7 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 		else:
 			_put("rock:boulderL", x, z, _rng.randf_range(0.8, 1.15), "rock", 0.0, true, 0.45)
 			_solid_cyl(Vector3(x, 0, z), 2.0, 2.6)
+			_rubble(x, z, 3.0, 10)
 	await _slice()
 	if _dead:
 		return
@@ -1178,6 +1188,22 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 		if free_spot(cx, cz):
 			var k: String = ["clutter:twigs", "clutter:branch", "clutter:pebbles", "clutter:flatstones", "clutter:pebbles"][_rng.randi() % 5]
 			_put(k, cx, cz, _rng.randf_range(0.7, 1.3), "clutter", 0.0, false, 0.01)
+
+
+## RUBBLE RINGS (terrain library): loose chips and flat stones around a rock, count and ring width grow with the rock. The random
+## draws always happen (so a chunk built mid and later fine keeps every rock where it was); the chips themselves are fine-only.
+func _rubble(x: float, z: float, rad: float, n: int) -> void:
+	for i in n:
+		var a := _rng.randf() * TAU
+		var r := rad * (0.7 + 0.9 * _rng.randf())
+		var k: String = ["clutter:pebbles", "clutter:flatstones", "clutter:pebbles"][_rng.randi() % 3]
+		var sc := _rng.randf_range(1.0, 2.0)
+		if _mid:
+			continue
+		var px := x + cos(a) * r
+		var pz := z + sin(a) * r
+		if free_spot(px, pz):
+			_put(k, px, pz, sc, "clutter", 0.0, false, 0.01)
 
 
 ## REGION EXTRAS (Grigor 12-17: richer land): the moisture rules leave the dry regions nearly bare, so each gets its own thin cast

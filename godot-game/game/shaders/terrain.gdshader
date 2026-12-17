@@ -69,7 +69,7 @@ void fragment() {
 	float bed = mk.r;
 	float grav = mk.g;
 	float crust = mk.b;
-	float road = mk.a;
+	float road = use_bt > 0.5 ? 0.0 : mk.a;     // planet ground carries the forest fraction in alpha instead
 	vec3 nrm = normalize(wn);
 	// ---- desert
 	vec3 col = mix(c_sand.rgb, c_bleach.rgb, smoothstep(0.5, 0.8, n1) * 0.55);
@@ -104,6 +104,7 @@ void fragment() {
 		col = g_gully(col, p, nrm, dryv);
 		col = g_scree(col, p, nrm, grav);
 		col = g_stones(col, p, grav, smoothstep(0.96, 0.85, nrm.y));
+		col = g_forest_floor(col, p, mk.a, nrm);
 	}
 	// tyre ruts on the road
 	float rut = road * (line(fract(mk.a * 3.0) - 0.5, 0.02));

@@ -113,3 +113,29 @@ vec3 g_scree(vec3 col, vec2 p, vec3 nrm, float grav) {
 	vec3 flake = col * mix(0.7, 1.15, wx_hash(ci + 4.4));
 	return mix(col, flake, chip * present * steep * fd);
 }
+
+// forest floor (from the old game's woodland ground): dark needle litter flecks, moss patches, bare soil showing through,
+// all in a painted band so it reads at pixel size; fades with distance like the rest
+vec3 g_forest_floor(vec3 col, vec2 p, float forest, vec3 nrm) {
+	float amount = smoothstep(0.1, 0.6, forest);
+	float fd = g_fade(0.6);
+	if (amount * fd < 0.02) {
+		return col;
+	}
+	float patch_n = wx_noise(p * 0.18 + 3.0) * 0.6 + wx_noise(p * 0.7 + 8.0) * 0.4;
+	vec3 moss = vec3(0.30, 0.42, 0.18);
+	vec3 litter = vec3(0.30, 0.20, 0.12);
+	vec3 c = mix(col, mix(col, moss, 0.55), smoothstep(0.52, 0.66, patch_n) * 0.6);
+	c = mix(c, litter, smoothstep(0.38, 0.28, patch_n) * 0.4);
+	// needle flecks: tiny dashes along a fixed angle, dark on lit ground
+	vec2 q = p * 5.0;
+	vec2 ci = floor(q);
+	vec2 cf = fract(q) - 0.5;
+	float h = wx_hash(ci + 41.0);
+	float ang = h * 6.2831;
+	float along = dot(cf, vec2(cos(ang), sin(ang)));
+	float across = dot(cf, vec2(-sin(ang), cos(ang)));
+	float fleck = (1.0 - smoothstep(0.03, 0.07, abs(across))) * (1.0 - smoothstep(0.12, 0.2, abs(along))) * step(0.55, h);
+	c = mix(c, litter * 0.7, fleck * 0.7);
+	return mix(col, c, amount * fd);
+}
