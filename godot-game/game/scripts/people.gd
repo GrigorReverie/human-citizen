@@ -1136,6 +1136,13 @@ func _rumour(p: Person) -> String:
 		return "Nothing worth passing on."
 	var line: String = opts[p.topic_i % opts.size()]
 	p.topic_i += 1
+	# a raider rumour carries the camp it is about: hearing it puts the camp on the map
+	var tag := line.find(" [raid:")
+	if tag >= 0:
+		var key := line.substr(tag + 7, line.length() - tag - 8)
+		line = line.substr(0, tag)
+		if main.get("systems") != null and main.systems.world != null:
+			main.systems.world.found_raiders(key)
 	return line
 
 

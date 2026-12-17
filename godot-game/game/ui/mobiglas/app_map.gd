@@ -37,6 +37,7 @@ var _l_places: MgStyle.Chip
 var _l_radar: MgStyle.Chip
 var _l_terr: MgStyle.Chip
 var _l_scan: MgStyle.Chip
+var _course: MgStyle.Chip
 var scan_note := ""
 var scan_note_t := -99.0
 var lines_minor := PackedVector2Array()   # world x z pairs
@@ -382,6 +383,8 @@ func build() -> void:
 	_walk.tapped.connect(func(): _go(false))
 	_run = MgStyle.Chip.new("Run there")
 	_run.tapped.connect(func(): _go(true))
+	_course = MgStyle.Chip.new("Set course")
+	_course.tapped.connect(_set_course)
 	_clear = MgStyle.Chip.new("Clear")
 	_clear.tapped.connect(func():
 		pin = Vector2.INF
@@ -404,7 +407,7 @@ func build() -> void:
 	system_view = MapRanges.SystemView.new()
 	system_view.main = main
 	add_child(system_view)
-	for c in [_walk, _run, _clear, _info, _centre]:
+	for c in [_walk, _run, _course, _clear, _info, _centre]:
 		_row.add_child(c)
 	_layers = HFlowContainer.new()
 	_layers.add_theme_constant_override("separation", 6)
@@ -555,6 +558,7 @@ func tick(_dt: float) -> void:
 	_walk.visible = has
 	_run.visible = has
 	_clear.visible = has
+	_course.visible = has and _has_world()
 	_centre.visible = not map.follow
 	_l_places.lit = show_places
 	_l_radar.lit = show_radar
@@ -663,6 +667,13 @@ func tap_spot(w: Vector2) -> void:
 		return
 	pin = w
 	map.queue_redraw()
+
+
+## a course arrow to the pinned spot (works while flying: the arrow points the way, the map shows the camp)
+func _set_course() -> void:
+	if pin == Vector2.INF or not _has_world():
+		return
+	main.set_waypoint(main.place.anchor + pin)
 
 
 func _go(run: bool) -> void:

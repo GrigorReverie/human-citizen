@@ -52,6 +52,8 @@ static func build_outpost(s: PlanetStream, q: Vector2, p: Dictionary) -> void:
 			for i in 3:
 				_box(s, q + Vector2(6 + i * 1.5, -6), _h(s, q + Vector2(6 + i * 1.5, -6)), Vector3(1.25, 1.25, 1.25), Color("8d8c7b"))
 			_cyl(s, q + Vector2(8, 6), 0.09, 6.0, STEEL, false)
+			if p.get("hostile", false):
+				_raider_extras(s, q + Vector2(0, 20), n)
 		"outpost":
 			_building(s, TYPES[n % 4], q + Vector2(-17, -8))
 			_building(s, TYPES[(n + 2) % 4], q + Vector2(17, -8))
@@ -64,6 +66,21 @@ static func build_outpost(s: PlanetStream, q: Vector2, p: Dictionary) -> void:
 			_cyl(s, q + Vector2(24, 6), 0.16, 18.0, STEEL, false)
 			for tx in [-3.0, 3.0]:
 				_cyl(s, q + Vector2(26 + tx, 10), 2.0, 5.0, STEEL, true)
+
+
+## what makes a camp a raider camp: a ring of low barricades with a gap, a tall pole with a dark rag, scrap crates and a
+## burn barrel. Plain colours, no stripes (the faction look stays minimal).
+static func _raider_extras(s: PlanetStream, c: Vector2, n: int) -> void:
+	var scrap := Color("6a5a4a")
+	for i in 7:
+		var a := TAU * float(i) / 8.0 + float(n % 7) * 0.3        # 8 slots, one left open
+		var pos := c + Vector2(cos(a), sin(a)) * 13.0
+		_box(s, pos, _h(s, pos), Vector3(3.2, 1.1, 0.7), scrap)
+	_cyl(s, c + Vector2(-3, -3), 0.07, 7.0, DARK, false)
+	_box(s, c + Vector2(-2.4, -3), _h(s, c + Vector2(-2.4, -3)) + 5.2, Vector3(1.1, 1.3, 0.05), Color("3a2a26"), false)
+	_cyl(s, c + Vector2(3, 2), 0.45, 0.95, Color("5a4a3a"), true)
+	for i in 2:
+		_box(s, c + Vector2(-6 - i * 1.4, 5), _h(s, c + Vector2(-6 - i * 1.4, 5)), Vector3(1.2, 1.2, 1.2), Color("7a6a55"))
 
 
 # ------------------------------------------------------------------ pieces

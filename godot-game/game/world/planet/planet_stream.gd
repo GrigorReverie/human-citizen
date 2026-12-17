@@ -760,7 +760,7 @@ func _features(cell: Vector2i, rect: Rect2) -> void:
 		if p["kind"] == "outpost":
 			_clear.append(Vector3(q.x, q.y, 40.0))
 			TownKit.build_outpost(self, q, p)
-			settlements.append({"q": q, "size": p["size"], "n": p["n"], "name": p["name"], "node": _cur})
+			settlements.append({"q": q, "size": p["size"], "n": p["n"], "name": p["name"], "node": _cur, "hostile": p.get("hostile", false), "pos": p["pos"]})
 		else:
 			_cave_rock(q, p, idx, cell)
 
