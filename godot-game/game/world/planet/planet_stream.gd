@@ -747,7 +747,7 @@ func _features(cell: Vector2i, rect: Rect2) -> void:
 		if not rect.has_point(q) or is_water(q.x, q.y):
 			continue
 		if p["kind"] == "town":
-			_town(q, tn)
+			_town(q, int(p.get("n", tn)))
 			settlements[-1]["name"] = p["name"]
 		elif p["kind"] == "cave":
 			_cave_rock(q, p, idx, cell)
@@ -758,9 +758,8 @@ func _features(cell: Vector2i, rect: Rect2) -> void:
 		if is_water(q.x, q.y):
 			continue
 		if p["kind"] == "outpost":
-			_clear.append(Vector3(q.x, q.y, 40.0))
-			TownKit.build_outpost(self, q, p)
-			settlements.append({"q": q, "size": p["size"], "n": p["n"], "name": p["name"], "node": _cur})
+			var plan := TownKit.build_outpost(self, q, p)
+			settlements.append({"q": q, "size": p["size"], "n": p["n"], "name": p["name"], "node": _cur, "plan": plan, "pos": p["pos"]})
 		else:
 			_cave_rock(q, p, idx, cell)
 
@@ -778,10 +777,17 @@ func _clear_near(rect: Rect2) -> void:
 		if _clear_seen.has(k):
 			continue
 		var q: Vector2 = p["pos"] - anchor
-		var r := 14.0 if p["kind"] == "cave" else 48.0
 		if not rect.has_point(q):
 			_clear_seen[k] = true
-			_clear.append(Vector3(q.x, q.y, r))
+			if p["kind"] == "cave":
+				_clear.append(Vector3(q.x, q.y, 14.0))
+			else:
+				# a settlement just over the edge: keep off the plan's own footprint (site + pad), not a guess
+				var plan := TownKit.plan_for(self, q, "village" if p["kind"] == "town" else String(p["size"]), int(p.get("n", 1)))
+				_clear.append(Vector3(q.x, q.y, TownPlan.CELL * maxf(plan["W"], plan["H"]) * 0.55))
+				var pd: Dictionary = plan["pad"]
+				var pc := q + TownPlan.centre_m(plan, pd)
+				_clear.append(Vector3(pc.x, pc.y, pd["w"] * TownPlan.CELL * 0.75))
 
 
 func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> MeshInstance3D:
@@ -806,9 +812,8 @@ func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> MeshInstance3
 
 ## a greybox town (world/planet/town_kit.gd): landing pad + two walk-in buildings of the four types
 func _town(q: Vector2, idx: int) -> void:
-	_clear.append(Vector3(q.x, q.y, 48.0))
-	TownKit.build(self, q, idx)
-	settlements.append({"q": q, "size": "town", "n": idx, "name": "", "node": _cur})
+	var plan := TownKit.build(self, q, idx)
+	settlements.append({"q": q, "size": "town", "n": idx, "name": "", "node": _cur, "plan": plan})
 
 
 ## a cave rock like Halden's: mouth square to the camera, solid all round except the mouth; the lip is where the

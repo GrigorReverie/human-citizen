@@ -22,6 +22,9 @@ var _centre: MgStyle.Chip
 var bar: MapRanges.RangeBar
 var ship_plan: MapRanges.ShipPlan
 var system_view: MapRanges.SystemView
+var town_view: TownMapView          # the plan of the settlement you stand in (LOCAL, chip TOWN MAP)
+var _town_chip: MgStyle.Chip
+var town_on := false
 var rng := 1                     # the range shown: index into MapRanges.NAMES
 var world: PlanetChartView      # the live world map (planet game): the same chart as the full-screen one, following you
 var _info: Label
@@ -267,7 +270,17 @@ func build() -> void:
 	system_view = MapRanges.SystemView.new()
 	system_view.main = main
 	add_child(system_view)
-	for c in [_walk, _run, _clear, _info, _centre]:
+	town_view = TownMapView.new()
+	town_view.main = main
+	town_view.go_cb = _town_go
+	town_view.visible = false
+	add_child(town_view)
+	_town_chip = MgStyle.Chip.new("Town map")
+	_town_chip.tapped.connect(func():
+		town_on = not town_on
+		_show_range())
+	_town_chip.visible = false
+	for c in [_walk, _run, _clear, _info, _centre, _town_chip]:
 		_row.add_child(c)
 
 
@@ -331,7 +344,8 @@ func set_range(i: int) -> void:
 
 
 func _show_range() -> void:
-	map.visible = rng == 1
+	map.visible = rng == 1 and not (town_on and not _near_town().is_empty())
+	town_view.visible = rng == 1 and not map.visible
 	ship_plan.visible = rng == 0
 	system_view.visible = rng == 5
 	if world != null:
@@ -361,9 +375,9 @@ func relayout(sz: Vector2) -> void:
 	bar.size = Vector2(sz.x, 30.0)
 	var full := Vector2(sz.x, maxf(80.0, sz.y - top))
 	var near := Vector2(sz.x, maxf(80.0, sz.y - top - rh - 8.0))
-	for v in [map, ship_plan, system_view]:
+	for v in [map, ship_plan, system_view, town_view]:
 		v.position = Vector2(0, top)
-		v.size = near if v == map else full
+		v.size = near if (v == map or v == town_view) else full
 	if world != null:
 		world.position = Vector2(0, top)
 		world.size = full
@@ -393,6 +407,19 @@ func tick(_dt: float) -> void:
 	if system_view.visible:
 		system_view.tick()
 		return
+	var tn := _near_town()
+	_town_chip.visible = not tn.is_empty()
+	if tn.is_empty() and town_on:
+		town_on = false
+		_show_range()
+	if town_on:
+		town_view.set_town(tn)
+		_walk.visible = false
+		_run.visible = false
+		_clear.visible = false
+		_centre.visible = false
+		_info.text = "Tap a building. Guide me walks you to its door."
+		return
 	if map.follow:
 		map.centre = SquadIntel.flat(main.captain.global_position)
 	map.sync_ground()
@@ -415,6 +442,35 @@ func tap_spot(w: Vector2) -> void:
 		return
 	pin = w
 	map.queue_redraw()
+
+
+## the settlement the captain stands in or beside (within 90 m of its centre), with its plan: {plan, q, name, size} or {}
+func _near_town() -> Dictionary:
+	var pl = main.get("place")
+	if pl == null or not (pl is PlanetStream) or main.get("captain") == null:
+		return {}
+	var cp3: Vector3 = main.captain.global_position
+	var me := Vector2(cp3.x, cp3.z)
+	var best := {}
+	var bd := 90.0
+	for st in pl.settlements:
+		if not st.has("plan"):
+			continue
+		var d: float = me.distance_to(st["q"])
+		if d < bd:
+			bd = d
+			best = {"plan": st["plan"], "q": st["q"], "name": st.get("name", ""), "size": st["size"]}
+	return best
+
+
+func _town_go(pt: Vector2) -> void:
+	var cap = main.captain
+	if cap.mode == "seat":
+		main.ui.toast("You're in the chair. Stand up first.")
+		return
+	cap.go_to("world", pt, false)
+	main.touch.ping("world", pt)
+	mg.close()
 
 
 func _go(run: bool) -> void:
