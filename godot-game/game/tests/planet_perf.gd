@@ -23,6 +23,8 @@ func _process(_d):
 	f += 1
 	if f == 3 and o.has("zoom"):
 		main.rig._goal = float(o["zoom"]); main.rig.snap()
+	if f == 3 and o.has("mid") and main.get("place") != null:
+		main.place.mid_k = float(o["mid"])
 	if f == 3 and o.has("hide"):
 		for h in o["hide"].split(","):
 			var n = main.get(h)
@@ -84,6 +86,25 @@ func _process(_d):
 					if mi.is_visible_in_tree() and mi.layers == 1: c += 1
 				vis[n.name] = c
 		print("VISMESH ", vis)
+		if o.has("midinfo"):
+			for cell in main.place.chunks:
+				var ch: Dictionary = main.place.chunks[cell]
+				if int(ch["lvl"]) == 1:
+					var fo: Foliage = ch["foliage"]
+					var kinds := {}
+					var tri := 0
+					for g in fo.groups:
+						if g["mi"].visible:
+							var key: String = String(g["mi"].multimesh.mesh.resource_name)
+							var tcount := 0
+							for sidx in g["mi"].multimesh.mesh.get_surface_count():
+								tcount += g["mi"].multimesh.mesh.surface_get_array_len(sidx)
+							tri += tcount * g["mi"].multimesh.instance_count / 3
+							var nm := String(g["mi"].multimesh.mesh.resource_name) + "/rep" + str(snappedf(g["rep"], 0.1)) + "/n" + str(g["mi"].multimesh.instance_count) + "/t" + str(tcount / 3)
+							kinds[nm] = kinds.get(nm, 0) + 1
+					print("MID ", cell, " groups ", fo.groups.size(), " visible tris ", tri, " cards ", fo.card_mis.size(), " card_mat ", fo.card_mat != null, " lod_on ", fo.lod_on)
+					print("  GROUPS ", kinds)
+					break
 		print("INSIDE t20=", main.t20.inside, " cave_mode=", main.captain.mode)
 		var pl = main.place
 		if main.get("far_land") != null and main.far_land.enabled:
@@ -91,7 +112,7 @@ func _process(_d):
 		if main.get("far_land") != null:
 			var fl = main.far_land
 			print("FAR enabled=", fl.enabled, " hole=", fl._hole, " coarse_r=", pl.coarse_r, " visible=", fl.is_visible_in_tree(), " cam_far=", main.rig.camera.far, " proj=", main.rig.camera.projection)
-		print("RESULT %s avg %.0f ms p90 %.0f draws %.0f tris %.0fk objs %.0f fine %d coarse %d builds %d zoom %.0f" % [o.get("label","?"), avg, ms[int(ms.size()*0.9)], dc/N, pr/N/1000.0, ob/N, pl.loaded_fine, pl.loaded_coarse, pl.chunk_builds, main.rig.camera.size])
+		print("RESULT %s avg %.0f ms p90 %.0f draws %.0f tris %.0fk objs %.0f fine %d mid %d coarse %d builds %d zoom %.0f fine_r %.0f mid_r %.0f" % [o.get("label","?"), avg, ms[int(ms.size()*0.9)], dc/N, pr/N/1000.0, ob/N, pl.loaded_fine, pl.loaded_mid, pl.loaded_coarse, pl.chunk_builds, main.rig.camera.size, pl.fine_r, pl.mid_r])
 		if o.has("shot"):
 			root.get_texture().get_image().save_png(o["shot"])
 		return true
