@@ -93,6 +93,8 @@ func _ready() -> void:
 	if fx:
 		fx.surface_fn = place.surface_at
 		fx.ground_fn = place.ground_y
+		if place.has_method("snow_depth"):
+			fx.snow_depth_fn = place.snow_depth      # the planet's drifts (waist deep at most); Halden has no snow
 		place.waters.hook_fx(fx)
 	cover = Cover.new()
 	cover.foliage = foliage
