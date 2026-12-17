@@ -78,6 +78,12 @@ func moisture(x: float, z: float) -> float:
 	return clampf(r * 1.5 + _n3.get_noise_2d(x + 500.0, z) * 0.3 - 0.15, 0.0, 1.0)
 
 
+## snow lying at p (m): knee-deep where the snow thins, up to the waist (1.0 m, the library's maximum) in the drifts
+func snow_depth(p: Vector3) -> float:
+	var n := _n3.get_noise_2d(p.x * 0.35 + 90.0, p.z * 0.35) * 0.5 + 0.5
+	return clampf(0.4 + 0.65 * smoothstep(0.3, 0.75, n), 0.4, 1.0)
+
+
 func slope_here(x: float, z: float) -> float:
 	var e := 2.5
 	var dx := height_at(x + e, z) - height_at(x - e, z)

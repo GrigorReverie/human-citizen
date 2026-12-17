@@ -86,6 +86,7 @@ var pods_hover := true          # the order for the engine pods: hover (pointing
 var auto := true                # AUTO: gear + pods down below 30 m, up and back above it; a manual order switches it off
 var engine_power := 0.0         # 0..1, smoothed: what the burners give (glow, plumes, ground blast read it)
 var vz_now := 0.0               # m/s, climb rate this frame
+var snow_sink := 0.0            # m the landing gear has settled into snow (eases in after touchdown, out when she lifts)
 var squash_t := 9.0             # s since touchdown (the legs give a little)
 var _floor_warned := ""
 var vz_v := 0.0                 # m/s, smoothed climb rate
@@ -594,7 +595,12 @@ func _apply(dt: float, power: float, thrust: Dictionary) -> void:
 		att = 1.0 - maxf(dark, inside)
 	var b := Basis(Vector3.UP, shown_h) * Basis(Vector3.BACK, core.pitch * att) * Basis(Vector3.RIGHT, core.roll * att)
 	b = b.scaled(Vector3.ONE * fake_scale)        # the high-up stand-in size (FlightRing), 1 = real size
-	var base := Vector3(pos.x, g + alt - KNEEL * kk + bob, pos.y)
+	# parked on snow she settles a little (feet pads into the snow, about a third of its depth), and climbs back out
+	var sink_goal := 0.0
+	if phase == "parked" and main.fx != null:
+		sink_goal = 0.3 * main.fx.snow_depth(Vector3(pos.x, g, pos.y))
+	snow_sink = move_toward(snow_sink, sink_goal, dt * (0.12 if sink_goal > snow_sink else 0.5))
+	var base := Vector3(pos.x, g + alt - KNEEL * kk + bob - snow_sink, pos.y)
 	ship.transform = Transform3D(b, base + Basis(Vector3.UP, shown_h) * PIVOT - b * PIVOT)
 	var glow := {}
 	for k in thrust:

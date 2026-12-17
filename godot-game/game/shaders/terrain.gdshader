@@ -9,6 +9,7 @@ render_mode unshaded, world_vertex_coords;
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://shaders/wx_common.gdshaderinc"
 #include "res://shaders/far_cover.gdshaderinc"
+#include "res://fx/shaders/fx_deform.gdshaderinc"      // deep-snow tracks (planet snow ground)
 
 uniform vec4 paving : source_color = vec4(0.62, 0.6, 0.56, 1.0);
 uniform vec4 pad : source_color = vec4(0.55, 0.54, 0.52, 1.0);
@@ -188,5 +189,15 @@ void fragment() {
 		col = far_veg(p, col, pow(bt, vec3(1.0 / 2.2)), lod_px.x);
 	}
 	float vis = sun_visibility(wp, nrm, FRAGCOORD.xy);
-	ALBEDO = paint_light(col, nrm, vis) + col * lamp_light(wp, nrm);
+	vec3 lit_c = paint_light(col, nrm, vis);
+	vec3 outc = lit_c;
+	// pale ground (snow): the tracks, the cleared path and the banks he has made, carved into the fx depth map
+	if (use_bt > 0.5 && dot(bt, vec3(0.299, 0.587, 0.114)) > 0.6) {
+		vec3 dcol;
+		vec3 lit_s = mix(lit_c, lit_c * vec3(0.86, 0.92, 1.08), (1.0 - vis) * 0.6);
+		if (fx_deform_paint(wp, lit_s, min(paint_light(col, nrm, 0.0), lit_s * vec3(0.76, 0.81, 0.93)), vec3(0.78, 0.85, 1.0), INV_VIEW_MATRIX, dcol)) {
+			outc = dcol;
+		}
+	}
+	ALBEDO = outc + col * lamp_light(wp, nrm);
 }
