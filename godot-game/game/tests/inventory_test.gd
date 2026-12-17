@@ -47,8 +47,8 @@ func _run() -> void:
 	for id in Items.TABLE:
 		if Inventory.art_of(id) != null:
 			with_pic.append(id)
-	check("library pictures load for the items that have one (%d: %s)" % [with_pic.size(), ", ".join(with_pic)], with_pic.size() >= 10 and "medkit" in with_pic and "crate" in with_pic)
-	check("items without a picture keep their line icon", Inventory.art_of("rope") == null and Inventory.art_of("wrench") == null)
+	check("library pictures load for the items that have one (%d: %s)" % [with_pic.size(), ", ".join(with_pic)], with_pic.size() >= 12 and "medkit" in with_pic and "crate" in with_pic)
+	check("rope has a picture, wrench keeps its line icon", Inventory.art_of("rope") != null and Inventory.art_of("wrench") == null)
 	# a locker spot opens its store on the inventory
 	main.hud.press("life_locker")
 	check("the locker spot opens the inventory with the locker on top", inv.is_open and inv.box == st.locker)
