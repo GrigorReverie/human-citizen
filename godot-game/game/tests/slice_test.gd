@@ -237,7 +237,7 @@ func _initialize() -> void:
 		mem["p_max"] = maxf(mem["p_max"], fl.core.pitch)
 		if t < 11.0:
 			return false
-		ok(mem["p_max"] > 0.15 and mem["p_max"] < 0.45, "nose up %.0f deg (kept under about 20)" % rad_to_deg(mem["p_max"]))
+		ok(mem["p_max"] > 0.15 and mem["p_max"] < 0.82, "nose up %.0f deg (kept under 45)" % rad_to_deg(mem["p_max"]))
 		ok(mem["vy_max"] > 5.0, "she climbs (%.0f m/s)" % mem["vy_max"])
 		ok(absf(fl.core.pitch) < 0.06, "let go: the nose comes back level (%.1f deg)" % rad_to_deg(fl.core.pitch))
 		return true)

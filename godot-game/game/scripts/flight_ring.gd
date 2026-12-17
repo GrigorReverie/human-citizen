@@ -208,11 +208,11 @@ func _draw() -> void:
 	var alt := core.y - float(core.ground.call(core.pos.x, core.pos.y))
 	var hl := cs + Vector2(-ex * 0.78, ey * 0.78 + 18.0)
 	var sl := cs + Vector2(ex * 0.78, ey * 0.78 + 18.0)
-	_label(hl, "%d m" % roundi(maxf(alt, 0.0)), CREAM, a, 15)
+	var left := [["%d m" % roundi(maxf(alt, 0.0)), CREAM, a, 15]]
 	var climb := core.vy
 	if absf(climb) >= 0.5:
-		_label(hl + Vector2(0, 16), ("↑ %.1f" if climb > 0.0 else "↓ %.1f") % absf(climb), CREAM, a * 0.8, 12)
-	_label(sl, "%d m/s" % roundi(core.ground_speed()), CREAM, a, 15)
+		left.append([("↑ %.1f" if climb > 0.0 else "↓ %.1f") % absf(climb), CREAM, a * 0.8, 12])
+	_stack(hl, left)
 	var sub := ""
 	if core.locked():
 		sub = "TO FLIGHT…" if core.ho_dir > 0 else "TO HOVER…"
@@ -220,16 +220,35 @@ func _draw() -> void:
 		sub = "THR %d%%" % roundi(core.thr * 100.0)
 	else:
 		sub = "HOVER · " + ("CPL" if core.coupled else "DEC")
-	_label(sl + Vector2(0, 16), sub, AMBER if core.locked() else CREAM, a * 0.8, 12)
+	_stack(sl, [["%d m/s" % roundi(core.ground_speed()), CREAM, a, 15], [sub, AMBER if core.locked() else CREAM, a * 0.8, 12]])
+
+
+## lines of text one under another, spaced the same wherever the stack sits: it is kept on screen as one block
+## (clamping each line alone squashed them together at the bottom of the screen: Grigor 2026-12-17)
+func _stack(p: Vector2, lines: Array) -> void:
+	var vs := get_viewport_rect().size
+	var y := p.y
+	var total := 0.0
+	for i in lines.size():
+		total += 0.0 if i == 0 else 21.0
+	y = clampf(y, 15.0 + 70.0, vs.y - 150.0 - total)
+	for ln in lines:
+		_label_at(Vector2(p.x, y), String(ln[0]), ln[1], float(ln[2]), int(ln[3]))
+		y += 21.0
 
 
 func _label(p: Vector2, t: String, col: Color, a: float, sz: int) -> void:
+	var vs := get_viewport_rect().size
+	_label_at(Vector2(p.x, clampf(p.y, sz + 70.0, vs.y - 150.0)), t, col, a, sz)
+
+
+## a label with its centre at p (x kept on screen), y as given
+func _label_at(p: Vector2, t: String, col: Color, a: float, sz: int) -> void:
 	var font := ThemeDB.fallback_font
 	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 	var vs := get_viewport_rect().size
 	var q := p + Vector2(-w * 0.5, sz * 0.35)
 	q.x = clampf(q.x, 10.0, vs.x - w - 10.0)
-	q.y = clampf(q.y, sz + 70.0, vs.y - 150.0)
 	draw_string_outline(font, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 3, Color(0.05, 0.05, 0.06, 0.55 * a))
 	draw_string(font, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(col.r, col.g, col.b, a))
 
