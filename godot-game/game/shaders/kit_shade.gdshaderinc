@@ -26,10 +26,25 @@ vec3 rock_paint(vec3 vc, vec3 n, vec3 wp) {
 	return mix(a, vec3(lum) * rock_tint * 1.25, rock_mix);
 }
 
+// strata relief (terrain library): the cream strata lines are also thin ledges, so the sun catches the layers and cliff faces read as
+// stacked rock, not a painted stripe. Same stripe function as rock_paint; metres of height, bent into the normal by derivatives.
+float rock_relief(vec3 wp) {
+	float s = wp.y / 0.34 + (wx_noise(wp.xz * 0.11) - 0.5) * 3.2 + (wx_noise(wp.xz * 0.8 + wp.y * 0.7) - 0.5) * 0.7;
+	float ledge = smoothstep(0.42, 0.78, abs(fract(s) - 0.5) * 2.0);
+	float thick = smoothstep(0.35, 0.7, wx_noise(vec2(floor(s) * 0.37, 1.7)));
+	return ledge * mix(0.02, 0.05, thick) + 0.03 * (wx_noise(wp.xz * 1.7 + wp.y * 2.3) - 0.5);
+}
+
 vec3 kit_light(vec3 vc, vec3 n, vec3 wp, float leafy, float lift, bool rigid, bool front, vec2 frag, mat4 inv_view, float rock) {
 	vec3 a = pow(vc, vec3(2.2));
 	if (rock > 0.5) {
 		a = rock_paint(vc, n, wp);
+		float rh = rock_relief(wp);
+		vec3 dpx = dFdx(wp) + n * dFdx(rh);
+		vec3 dpy = dFdy(wp) + n * dFdy(rh);
+		vec3 nb = normalize(cross(dpx, dpy));
+		nb = dot(nb, n) < 0.0 ? -nb : nb;
+		n = normalize(mix(n, nb, 0.6));
 	} else {
 		a *= plant_tint;
 	}
