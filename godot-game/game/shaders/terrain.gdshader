@@ -34,11 +34,13 @@ uniform sampler2D cover_map : filter_linear, repeat_disable;    // rgb = mean pl
 uniform sampler2D cover_size : filter_linear, repeat_disable;   // r = typical plant size / 4 m
 uniform vec4 cover_rect = vec4(-320.0, -320.0, 640.0, 0.0);     // x0, z0, size, on
 global uniform vec4 lod_px;
+#include "res://shaders/ground_detail.gdshaderinc"   // the terrain library: ground detail layers
 
 varying vec3 wp;
 varying vec3 wn;
 varying vec4 mk;
 varying vec3 bt;
+varying float dryv;
 // generated planet chunks (world/planet): UV, UV2.x = the biome's ground colour r, g, b (display values), use_bt = 1
 uniform float use_bt = 0.0;
 uniform float veg_on = 0.0;      // coarse chunks only: painted bushes where no 3D plants stand (far_cover.gdshaderinc)
@@ -48,6 +50,7 @@ void vertex() {
 	wn = NORMAL;
 	mk = COLOR;
 	bt = pow(vec3(UV.x, UV.y, UV2.x), vec3(2.2));
+	dryv = UV2.y;
 }
 
 float line(float v, float w) {
@@ -93,6 +96,15 @@ void fragment() {
 	float peb = step(0.95 - 0.14 * grav - 0.08 * bed, pk) * (1.0 - smoothstep(0.2, 0.42, length(fract(p * 6.0) - 0.5)));
 	col = mix(col, col * mix(0.62, 1.22, wx_hash(pc + 3.0)), peb * (0.35 + 0.6 * grav));
 	col *= 0.94 + 0.12 * n4;
+	// ---- terrain library layers (generated planet ground only; Halden keeps its hand-set look)
+	if (use_bt > 0.5) {
+		float flat_p = smoothstep(0.93, 0.99, nrm.y);
+		float basin = smoothstep(0.4, 0.75, n2 * 0.6 + n1 * 0.4);
+		col = g_plates(col, p, dryv, flat_p, crust, basin);
+		col = g_gully(col, p, nrm, dryv);
+		col = g_scree(col, p, nrm, grav);
+		col = g_stones(col, p, grav, smoothstep(0.96, 0.85, nrm.y));
+	}
 	// tyre ruts on the road
 	float rut = road * (line(fract(mk.a * 3.0) - 0.5, 0.02));
 	col *= 1.0 - 0.0 * rut;

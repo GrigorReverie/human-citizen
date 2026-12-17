@@ -398,6 +398,94 @@ func _level(x: float, z: float, h: float) -> float:
 	return h
 
 
+# ------------------------------------------------------------------ soft biome edges
+## Where two biomes meet the ground used to flip colour inside one 2.5 m step. Now every biome edge is a 100 to 160 m ragged
+## gradient: a 12 m lattice averages the biome colours of 9 samples (centre + 8 around it, each ring turned and stretched by its own
+## hash, so the edge wanders instead of running straight), and the chunk meshes interpolate that lattice. Plants and rocks follow
+## the same idea through biome_mix (each one asks the biome at a random point inside the blend radius).
+const BLEND_R := 80.0
+const BLEND_S := 12.0
+## how dry the ground is per biome (drives cracked mud plates and dust in the ground shader)
+const DRYNESS := {&"desert": 1.0, &"salt_pan": 1.0, &"canyon": 0.9, &"cold_desert": 0.7, &"scrub": 0.45, &"forest": 0.0, &"snow": 0.0, &"lake": 0.0}
+var _bnodes: Dictionary = {}                 # Vector2i lattice node -> [Color ground, salt fraction, gravel fraction, dry fraction]
+
+
+func _node_hash(i: int, j: int, salt: int) -> float:
+	var h := sin(float(i) * 127.1 + float(j) * 311.7 + float(salt) * 74.7) * 43758.5453
+	return h - floorf(h)
+
+
+func _blend_node(i: int, j: int) -> Array:
+	var key := Vector2i(i, j)
+	if _bnodes.has(key):
+		return _bnodes[key]
+	var x := i * BLEND_S
+	var z := j * BLEND_S
+	var a0 := _node_hash(i, j, 1) * TAU
+	var rk := 0.55 + 0.45 * _node_hash(i, j, 2)
+	var col := Color(0, 0, 0)
+	var salt := 0.0
+	var grav := 0.0
+	var dry := 0.0
+	var wsum := 0.0
+	for s in 9:
+		var wgt := 1.6 if s == 0 else 1.0
+		var px := x
+		var pz := z
+		if s > 0:
+			var a := a0 + (s - 1) * TAU / 8.0 + (_node_hash(i, j, 10 + s) - 0.5) * 0.7
+			var r := BLEND_R * rk * (0.6 + 0.4 * _node_hash(i, j, 20 + s))
+			px += cos(a) * r
+			pz += sin(a) * r
+		var b := map.biome(anchor.x + px, anchor.y + pz)
+		var pal: Array = PALETTES[b] if PALETTES.has(b) else PALETTES[&"desert"]
+		col += (pal[0] as Color) * wgt
+		if b == &"salt_pan":
+			salt += wgt
+		elif b == &"canyon" or b == &"cold_desert":
+			grav += wgt
+		dry += wgt * DRYNESS.get(b, 1.0)
+		wsum += wgt
+	var res := [Color(col.r / wsum, col.g / wsum, col.b / wsum), salt / wsum, grav / wsum, dry / wsum]
+	if _bnodes.size() > 40000:
+		_bnodes.clear()
+	_bnodes[key] = res
+	return res
+
+
+## [ground colour, salt fraction, gravel fraction] at chunk-local (x, z), bilinear from the lattice
+func _blend_at(x: float, z: float) -> Array:
+	var fx := x / BLEND_S
+	var fz := z / BLEND_S
+	var i := floori(fx)
+	var j := floori(fz)
+	var tx := fx - i
+	var tz := fz - j
+	tx = tx * tx * (3.0 - 2.0 * tx)
+	tz = tz * tz * (3.0 - 2.0 * tz)
+	var a := _blend_node(i, j)
+	var b := _blend_node(i + 1, j)
+	var c := _blend_node(i, j + 1)
+	var d := _blend_node(i + 1, j + 1)
+	var col: Color = (a[0] as Color).lerp(b[0], tx).lerp((c[0] as Color).lerp(d[0], tx), tz)
+	var salt := lerpf(lerpf(a[1], b[1], tx), lerpf(c[1], d[1], tx), tz)
+	var grav := lerpf(lerpf(a[2], b[2], tx), lerpf(c[2], d[2], tx), tz)
+	var dry := lerpf(lerpf(a[3], b[3], tx), lerpf(c[3], d[3], tx), tz)
+	return [col, salt, grav, dry]
+
+
+## the biome that a plant or rock at (x, z) belongs to: the biome of a random point inside the blend radius, so near an edge the
+## two plant sets mix (more of the far side the closer you are to it) instead of switching along a line
+func biome_mix(x: float, z: float) -> StringName:
+	var h := sin(x * 12.9898 + z * 78.233) * 43758.5453
+	h -= floorf(h)
+	var h2 := sin(x * 39.346 + z * 11.135) * 24634.6345
+	h2 -= floorf(h2)
+	var a := h * TAU
+	var r := BLEND_R * h2
+	return biome_at(x + cos(a) * r, z + sin(a) * r)
+
+
 func _grid(cell: Vector2i, n: int, step: float) -> Dictionary:
 	_ensure_flats(cell)
 	var ox := cell.x * CH - CH * 0.5
@@ -448,11 +536,14 @@ func _mesh(_cell: Vector2i, n: int, step: float, g: Dictionary) -> ArrayMesh:
 			var dz := hr[gi - w] - hr[gi + w]
 			nv[k] = Vector3(dx, 2.0 * step, dz).normalized()
 			var sl := sqrt(dx * dx + dz * dz) / (2.0 * step)
-			var b := map.biome(anchor.x + x, anchor.y + z, mhs[gi])
-			cv[k] = paint_for(b, sl, x, z)
-			var sc: Color = PALETTES[b][0] if PALETTES.has(b) else PALETTES[&"desert"][0]
+			# soft biome edges: ground colour and paint come from a blended lattice (_blend_at), not one biome per vertex
+			var bl := _blend_at(x, z)
+			var sc: Color = bl[0]
+			var pd := paint_for(&"desert", sl, x, z)
+			var pc := paint_for(&"canyon", sl, x, z)
+			cv[k] = Color(0.0, lerpf(pd.g, pc.g, bl[2]), lerpf(pd.b, 0.9, bl[1]), 0.0)
 			uv[k] = Vector2(sc.r, sc.g)
-			uv2[k] = Vector2(sc.b, 0.0)
+			uv2[k] = Vector2(sc.b, bl[3])
 		if j % 8 == 7:
 			await _slice()
 			if _dead:
@@ -929,7 +1020,7 @@ func _wants_firs(cell: Vector2i) -> bool:
 ## grass, no cacti; snow is mostly bare. Everything comes from kits we already have (ForestKit + the Halden kit); a key that the
 ## chunk did not register is simply skipped by _put.
 func _bush(x: float, z: float, m: float, big := 1.0) -> void:
-	var b := biome_at(x, z)
+	var b := biome_mix(x, z)
 	if b != &"forest" and b != &"snow" and b != &"cold_desert":
 		super(x, z, m, big)
 		return
@@ -961,7 +1052,7 @@ func _bush(x: float, z: float, m: float, big := 1.0) -> void:
 
 
 func _grass(x: float, z: float, m: float) -> void:
-	var b := biome_at(x, z)
+	var b := biome_mix(x, z)
 	if b == &"forest":
 		_put("fr:grass:meadow", x, z, _rng.randf_range(0.65, 1.15), "grass", 0.4)
 	elif b == &"snow" or b == &"cold_desert":
@@ -985,7 +1076,7 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 		var z := z0 + _rng.randf() * CH
 		if not free_spot(x, z, 2.0):
 			continue
-		var b := biome_at(x, z)
+		var b := biome_mix(x, z)
 		if b == &"salt_pan" or b == &"snow":
 			continue
 		var m := moisture(x, z)
@@ -1000,7 +1091,7 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 	for i in 200:
 		var x := x0 + _rng.randf() * CH
 		var z := z0 + _rng.randf() * CH
-		if free_spot(x, z) and biome_at(x, z) != &"salt_pan":
+		if free_spot(x, z) and biome_mix(x, z) != &"salt_pan":
 			var m := moisture(x, z)
 			if _rng.randf() < 0.25 + 0.7 * m:
 				_grass(x, z, m)
@@ -1011,7 +1102,7 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 	for i in 34:
 		var x := x0 + _rng.randf() * CH
 		var z := z0 + _rng.randf() * CH
-		if free_spot(x, z, 1.0) and biome_at(x, z) != &"salt_pan":
+		if free_spot(x, z, 1.0) and biome_mix(x, z) != &"salt_pan":
 			_bush(x, z, moisture(x, z))
 	await _slice()
 	if _dead:
@@ -1020,7 +1111,7 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 		for i in 150:
 			var x := x0 + _rng.randf() * CH
 			var z := z0 + _rng.randf() * CH
-			var b := biome_at(x, z)
+			var b := biome_mix(x, z)
 			if not (b == &"forest" or (b == &"snow" and _rng.randf() < 0.15)):
 				continue
 			if not free_spot(x, z, 4.0) or slope_here(x, z) > 0.6:
@@ -1041,7 +1132,7 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 		var z := z0 + _rng.randf() * CH
 		if not free_spot(x, z, 1.0):
 			continue
-		var b := biome_at(x, z)
+		var b := biome_mix(x, z)
 		if b == &"canyon" and _rng.randf() < 0.14:
 			# red canyon: hoodoos and outcrops stand out of the dry ground
 			var rr := _rng.randf()
@@ -1100,7 +1191,7 @@ func _region_extras(x0: float, z0: float) -> void:
 				return
 		var x := x0 + _rng.randf() * CH
 		var z := z0 + _rng.randf() * CH
-		var b := biome_at(x, z)
+		var b := biome_mix(x, z)
 		if b != &"salt_pan" and b != &"canyon" and b != &"cold_desert":
 			continue
 		if not free_spot(x, z, 1.0):
