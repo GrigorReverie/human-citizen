@@ -22,6 +22,7 @@ var _cover_bar: ColorRect
 var _hud: CanvasLayer
 var t20: T20Ship
 var pixel: PixelLook          # pixel art look over the whole game (2026-12-17)
+var black_box: BlackBox        # crash monitor: says what ended the last session and when (2026-12-17)
 var quality: QualityGovernor   # performance round B: steps detail down and up by itself to hold about 30 fps
 var far_sleep: FarSleep       # performance round A: parked things too small to see are not drawn
 var systems: GameSystems          # logic ported from the old game (systems/): ship life, day cycle, jobs, repair...
@@ -127,6 +128,10 @@ func _ready() -> void:
 	quality.name = "Quality"
 	add_child(quality)
 	quality.setup(self, _opts.get("q", "auto"))
+	black_box = BlackBox.new()
+	black_box.name = "BlackBox"
+	add_child(black_box)
+	black_box.setup(self, _opts)
 	pixel = PixelLook.new()
 	pixel.name = "Pixel"
 	add_child(pixel)

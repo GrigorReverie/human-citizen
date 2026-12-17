@@ -51,6 +51,7 @@ var ui_dpr := 0.0          # tests set it; 0 = ask the browser
 ## Read from the browser's CSS safe-area insets; link option safe=59,0,34,0 fakes them (iPhone 14 Pro upright).
 var safe := Vector4.ZERO
 var _look := Vector3.ZERO           # flight look-ahead offset (eased)
+const TIER_K := {"fly": 0.6}
 var _zoom_for := {"foot": 26.0, "inside": 24.0, "fly": 120.0, "t20": 60.0}
 var _sun_dir := Vector3(-0.4, 0.75, 0.5)
 var _env: Environment
@@ -688,7 +689,8 @@ func _process(delta: float) -> void:
 		# Grigor 12-15: zoom out as she climbs, and look ahead along the flight so he sees where he is going
 		# Grigor 12-15 16:38Z: zoom out with SPEED as well as height (far more room ahead), and only a little look-ahead
 		# so the ship always stays on screen (cap = 18% of the view height, under the phone's half width)
-		rig.boost = 1.0 + 2.5 * clampf(fc.ground_speed() / 120.0, 0.0, 1.0) + 4.5 * clampf(fa / 300.0, 0.0, 1.0) + maxf(fa - 300.0, 0.0) * 2.4 / 72.0   # climb lab: the view keeps widening with height
+		rig.tier_boost = 1.0 + 4.5 * clampf(fa / 300.0, 0.0, 1.0) + maxf(fa - 300.0, 0.0) * 2.4 / 72.0   # climb lab: the view keeps widening with height
+		rig.boost = rig.tier_boost + 2.5 * clampf(fc.ground_speed() / 120.0, 0.0, 1.0)
 		var base_y: float = 3.0 if view_mode == "t20" else 7.0
 		var ahead: Vector3 = Vector3(fc.vel.x, 0.0, fc.vel.y) * 0.15 * rig.boost
 		var cap: float = 0.18 * rig.size * rig.boost
@@ -698,6 +700,7 @@ func _process(delta: float) -> void:
 		rig.focus_offset = Vector3(0, base_y, 0) + _look
 	else:
 		rig.boost = 1.0
+		rig.tier_boost = 1.0
 		_look = _look.lerp(Vector3.ZERO, minf(1.0, delta * 3.0))
 	# people are capsules in the shadow light, not part of the height buffer: the captain + the 7 nearest
 	var caps: Array = people.shadow_capsules(rig._focus)
@@ -765,6 +768,9 @@ func _update_view(now: bool) -> void:
 	_zoom_for[view_mode] = rig._goal
 	view_mode = m
 	rig._goal = _zoom_for[m]
+	# the pixel size reads the zoom against each view's own normal (the chair view starts at 120 m, on foot 26): the flying
+	# view's normal is "3 px", not "zoomed out" (Grigor 12-17: the ground detail only came back once he stood up after landing)
+	rig.tier_k = TIER_K.get(m, 1.0)
 	if m == "fly":
 		rig.target = ship
 		rig.focus_offset = Vector3(0, 7.0, 0)

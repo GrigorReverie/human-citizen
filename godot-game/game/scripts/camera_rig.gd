@@ -17,6 +17,11 @@ var _focus := Vector3.ZERO
 var focus_offset := Vector3(0, 1.0, 0)
 var boost := 1.0                # flying: the view eases out with speed and height (main sets it), on top of the zoom
 var _boost := 1.0
+## the part of the boost that comes from HEIGHT only (main sets it): the pixel size and the far-detail tier follow this, not the
+## speed widening, so low fast flight keeps the ground detail it has on foot (Grigor 12-17: "detail only switched when I landed")
+var tier_boost := 1.0
+var tier_k := 1.0                # main sets it per view (the chair view's normal zoom is wider)
+var _tier_boost := 1.0
 var view_mix := 0.0              # a place can take the view over (0..1): the cave zooms in as he walks in
 var view_size := 15.0           # metres of screen height while it does (pinch still works)
 
@@ -38,6 +43,11 @@ func zoom_by(factor: float) -> void:
 	_goal = clampf(_goal * factor, ZOOM_MIN, ZOOM_MAX)
 	if view_mix > 0.5:
 		view_size = clampf(view_size * factor, ZOOM_MIN, 48.0)
+
+
+## metres of screen height that decide the pixel size: the zoom and the height, without the widening for speed
+func tier_size() -> float:
+	return lerpf(size * tier_k * minf(_tier_boost, _boost), view_size, view_mix)
 
 
 func snap() -> void:
@@ -63,6 +73,7 @@ func _process(delta: float) -> void:
 		zoom_by(1.0 + delta * 1.2)
 	size = lerpf(size, _goal, minf(1.0, delta * 6.0))
 	_boost = lerpf(_boost, boost, minf(1.0, delta * 0.8))
+	_tier_boost = lerpf(_tier_boost, tier_boost, minf(1.0, delta * 0.8))
 	camera.size = lerpf(size * _boost, view_size, view_mix)
 	if target:
 		_focus = _focus.lerp(target.global_position + focus_offset, minf(1.0, delta * 5.0))

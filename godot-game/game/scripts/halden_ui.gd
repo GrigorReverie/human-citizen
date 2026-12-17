@@ -402,17 +402,18 @@ func _pixel_rows() -> void:
 	if px == null:
 		return
 	_body.add_child(_label("LOOK: PIXEL ART", 12, AMBER))
-	var r := [_toggle("PAINTED (BEFORE)", px.pix == 0, func(): px.set_pix(0)),
-		_toggle("AUTO", px.auto and px.pix != 0, func(): px.set_pix(-1))]
+	_row([_toggle("PAINTED", px.pix == 0, func(): px.set_pix(0)),
+		_toggle("AUTO", px.auto and px.pix != 0, func(): px.set_pix(-1))])
+	var r := []
 	for n in [2, 3, 4]:
 		r.append(_toggle("%d PX" % n, px.pix == n and not px.auto, func(): px.set_pix(n)))
 	_row(r)
-	_row([_toggle("GAME COLOURS", px.colour == 0, func(): px.set_colour(0)),
-		_toggle("SOFT GEMINI", px.colour == 1, func(): px.set_colour(1)),
-		_toggle("FULL GEMINI", px.colour == 2, func(): px.set_colour(2))])
-	_row([_toggle("NO OUTLINES", px.outline == 0, func(): px.set_outline(0)),
-		_toggle("SOFT OUTLINES", px.outline == 1, func(): px.set_outline(1)),
-		_toggle("DARK OUTLINES", px.outline == 2, func(): px.set_outline(2))])
+	_row([_toggle("GAME", px.colour == 0, func(): px.set_colour(0)),
+		_toggle("SOFT", px.colour == 1, func(): px.set_colour(1)),
+		_toggle("GEMINI", px.colour == 2, func(): px.set_colour(2))])
+	_row([_toggle("NO LINES", px.outline == 0, func(): px.set_outline(0)),
+		_toggle("SOFT LINES", px.outline == 1, func(): px.set_outline(1)),
+		_toggle("DARK LINES", px.outline == 2, func(): px.set_outline(2))])
 
 
 ## SPEED (performance round 1): what the frame costs right now, the place's budget, and the switches to compare
@@ -442,20 +443,46 @@ func _tab_speed() -> void:
 	_sp_label = _label(speed_text(), 12)
 	_body.add_child(_sp_label)
 	_head("Plants far away")
-	_row([_toggle("ALL FULL (BEFORE)", not f.lod_on, func(): f.lod_on = false),
-		_toggle("SMART: CARDS WHEN SMALL", f.lod_on, func(): f.lod_on = true)])
+	_row([_toggle("ALL FULL", not f.lod_on, func(): f.lod_on = false),
+		_toggle("SMART CARDS", f.lod_on, func(): f.lod_on = true)])
 	_head("Swap to a card below")
 	var r := []
 	for px in [24.0, 40.0, 64.0]:
 		r.append(_toggle("%d PX" % px, is_equal_approx(f.lod_card_px, px), func(): f.lod_card_px = px))
 	_row(r)
 	_head("Shadows when nothing moves")
-	_row([_toggle("LIVE EVERY FRAME (BEFORE)", not hf.still_shadows, func(): hf.still_shadows = false),
-		_toggle("BAKED ONCE (SMART)", hf.still_shadows, func():
+	_row([_toggle("LIVE SHADOWS", not hf.still_shadows, func(): hf.still_shadows = false),
+		_toggle("BAKED ONCE", hf.still_shadows, func():
 			hf.still_shadows = true
 			hf.sun_changed())])
+	_black_box_section()
 	_head("Readout at the top: fps, draws, triangles (always on)")
 	_body.add_child(_label("Plants smaller than the card size on screen are drawn as one painted card each (painted from the same plant at this exact camera angle, lit by the same sun), and below 1.5 px they melt into the ground colour. Bushes within 10 m of the captain and the landmarks always stay full. When nothing big moves, shadows are worked out once and reused; while the ship or the sun moves they are live.", 12))
+
+
+## the crash monitor (scripts/black_box.gd): last session's verdict, the history, copy + fake crash
+func _black_box_section() -> void:
+	var bb: BlackBox = main.get("black_box")
+	if bb == null:
+		return
+	_head("Last session (crash monitor)")
+	var v := bb.verdict
+	var line := "Nothing to report: the last session ended cleanly." if not v.get("unclean", false) else "%s, about %s." % [v.get("title", ""), bb.when_text(float(bb.prev.get("t", 0)))]
+	if bb.prev.is_empty():
+		line = "No earlier session on this phone yet."
+	_body.add_child(_label(line, 12))
+	var b_show := _button("SHOW LAST REPORT")
+	var b_copy := _button("COPY REPORT")
+	var b_fake := _button("FAKE A CRASH")
+	_row([b_show, b_copy, b_fake])
+	b_show.pressed.connect(func():
+		show_panel(false)
+		bb.show_card())
+	b_copy.pressed.connect(func(): bb.copy_report())
+	b_fake.pressed.connect(func():
+		show_panel(false)
+		bb.fake_crash())
+	_body.add_child(_label("Earlier unexpected endings:\n" + bb.history_text(), 12))
 
 
 func _toggle(text: String, on: bool, fn: Callable) -> Button:
