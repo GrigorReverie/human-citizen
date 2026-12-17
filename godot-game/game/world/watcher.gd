@@ -111,6 +111,8 @@ func _process(delta: float) -> void:
 					moving = true
 	_body_step(delta, wish, moving)
 	_point_w = move_toward(_point_w, 1.0 if state == "alert" else 0.0, delta * 5.0)
+	if hostile:
+		Body.gun(_body, state == "alert")
 	if _point_w > 0.0:
 		# the arm points FORWARD (the body faces -Z, and a positive turn about the shoulder swings the arm forward and up;
 		# the old -1.9 pointed it backwards). A hostile holds its weapon out with both arms.

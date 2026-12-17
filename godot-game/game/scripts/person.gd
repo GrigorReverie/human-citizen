@@ -156,6 +156,8 @@ func step(delta: float) -> void:
 			Body.animate(body, 0.0, 0.0, 0.0, true)
 	else:
 		Body.animate(body, _phase if wave_t <= 0.0 else main._time * 3.0, speed, clampf(wave_t * 3.0, 0.0, 1.0))
+	if hp > 0.0:
+		Body.gun(body, status == "combat" and mode == "world")     # greybox gun in hand while the squad is in a fight
 	_sync()
 
 
