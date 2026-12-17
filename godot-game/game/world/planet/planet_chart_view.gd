@@ -12,6 +12,7 @@ var travel_cb: Callable        # (map metres) -> land there (planet_main)
 var way_cb: Callable           # (map metres or INF) -> set / clear the course arrow (planet_main)
 var waypoint := Vector2.INF     # the course set now
 var close_cb: Callable
+var tap_gate: Callable            # embedded: a tap that only grows the chart (returns true = the tap is used up)
 var visited: Array = []
 var chart: PlanetChart
 var rect := TextureRect.new()
@@ -419,6 +420,8 @@ func _finger_mid() -> Vector2:
 
 ## a second tap close by within 0.35 s zooms in on the spot; one tap drops the pin
 func _tap_or_double(p: Vector2) -> void:
+	if tap_gate.is_valid() and tap_gate.call():
+		return
 	var now := Time.get_ticks_msec()
 	if now - int(_last_tap[1]) < 350 and p.distance_to(_last_tap[0]) < 30.0 and zoom < ZOOM_MAX:
 		_last_tap = [Vector2.ZERO, 0]

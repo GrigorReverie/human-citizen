@@ -15,6 +15,7 @@ var mg: MobiGlas
 var main: Node3D
 var map: MapView
 var _row: HBoxContainer
+var _shrink: IconChip
 var _walk: MgStyle.Chip
 var _run: MgStyle.Chip
 var _clear: MgStyle.Chip
@@ -124,6 +125,8 @@ class MapView extends Control:
 				_pinch = 0.0
 			return
 		if not pt["moved"]:
+			if app.expand_gate():
+				return
 			app.tap_spot(to_world(pos))
 		queue_redraw()
 
@@ -269,6 +272,22 @@ func build() -> void:
 	add_child(system_view)
 	for c in [_walk, _run, _clear, _info, _centre]:
 		_row.add_child(c)
+	system_view.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventScreenTouch or ev is InputEventMouseButton) and not ev.pressed:
+			expand_gate())
+	_shrink = IconChip.new("back", "Smaller", false, false)
+	_shrink.visible = false
+	_shrink.tapped.connect(func(): mg.set_full(false))
+	add_child(_shrink)
+
+
+## Grigor 2026-12-17: tap the map in the half sheet and it goes full screen. The first tap only grows it (no pin);
+## once it is full a tap works as before, and the SMALLER button (top right) brings the half sheet back.
+func expand_gate() -> bool:
+	if mg.full:
+		return false
+	mg.set_full(true)
+	return true
 
 
 func _has_world() -> bool:
@@ -287,11 +306,13 @@ func _make_world() -> void:
 	if main.waypoint != Vector2.INF:
 		world.marker = main.waypoint
 	world.close_cb = mg.close
+	world.tap_gate = expand_gate
 	world.visited = main.visited
 	world.follow = true
 	world.zoom = 200.0                 # SECTOR: about 5 km across, where you are
 	world.pan_c = world.you
 	add_child(world)
+	move_child(_shrink, -1)
 	relayout(size)
 
 
@@ -369,6 +390,9 @@ func relayout(sz: Vector2) -> void:
 		world.size = full
 	_row.position = Vector2(0, sz.y - rh)
 	_row.size = Vector2(sz.x, rh)
+	_shrink.visible = mg.full
+	_shrink.size = Vector2(58, 54)
+	_shrink.position = Vector2(sz.x - 64.0, top + 6.0)
 
 
 func tick(_dt: float) -> void:
