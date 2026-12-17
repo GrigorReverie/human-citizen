@@ -48,12 +48,17 @@ func _process(_d: float) -> bool:
 		var app = main.mobiglas.apps["map"]
 		app.set_range(1)
 		app._toggle("radar")
-		app._toggle("terr")
+		app._scan()
 	if f == 420:
 		_shot("map")
 		var app = main.mobiglas.apps["map"]
 		if not app.hits.is_empty():
 			app.tap_spot(app.map.to_world(app.hits[0][0]))
+	if f == 440:
+		var app2 = main.mobiglas.apps["map"]
+		app2.scan_note_t = -99.0
+		app2._toggle("terr")
+		_shot("map_terr")
 	if f == 450:
 		_shot("map_card")
 		quit()

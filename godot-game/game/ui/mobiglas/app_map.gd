@@ -32,10 +32,13 @@ var show_terr := false            # TERRITORY: who holds the land you know of
 var sel_place: Dictionary = {}    # the place tapped last (card at the bottom of the map)
 var hits: Array = []              # [[screen point, place]] of the pins drawn last, for taps
 var radar_n := 0
-var _layers: HBoxContainer
+var _layers: HFlowContainer
 var _l_places: MgStyle.Chip
 var _l_radar: MgStyle.Chip
 var _l_terr: MgStyle.Chip
+var _l_scan: MgStyle.Chip
+var scan_note := ""
+var scan_note_t := -99.0
 var lines_minor := PackedVector2Array()   # world x z pairs
 var lines_major := PackedVector2Array()
 var _lines_done := false
@@ -403,16 +406,18 @@ func build() -> void:
 	add_child(system_view)
 	for c in [_walk, _run, _clear, _info, _centre]:
 		_row.add_child(c)
-	_layers = HBoxContainer.new()
+	_layers = HFlowContainer.new()
 	_layers.add_theme_constant_override("separation", 6)
 	add_child(_layers)
 	_l_places = MgStyle.Chip.new("Places", true)
 	_l_places.tapped.connect(func(): _toggle("places"))
 	_l_radar = MgStyle.Chip.new("Radar")
 	_l_radar.tapped.connect(func(): _toggle("radar"))
-	_l_terr = MgStyle.Chip.new("Territory")
+	_l_terr = MgStyle.Chip.new("Factions")
 	_l_terr.tapped.connect(func(): _toggle("terr"))
-	for c in [_l_places, _l_radar, _l_terr]:
+	_l_scan = MgStyle.Chip.new("Scan: surface", true)
+	_l_scan.tapped.connect(_scan)
+	for c in [_l_scan, _l_places, _l_radar, _l_terr]:
 		_layers.add_child(c)
 
 
@@ -554,7 +559,11 @@ func tick(_dt: float) -> void:
 	_l_places.lit = show_places
 	_l_radar.lit = show_radar
 	_l_terr.lit = show_terr
-	for c in [_l_places, _l_radar, _l_terr]:
+	var st: String = "Scan: " + main.systems.scan_mode
+	if _l_scan.text != st:
+		_l_scan.text = st
+		_l_scan.update_minimum_size()
+	for c in [_l_scan, _l_places, _l_radar, _l_terr]:
 		c.queue_redraw()
 	if has:
 		var d: float = pin.distance_to(SquadIntel.flat(main.captain.global_position))
@@ -563,6 +572,15 @@ func tick(_dt: float) -> void:
 		_info.text = "%d contact%s" % [radar_n, "" if radar_n == 1 else "s"]
 	else:
 		_info.text = "Tap the map to drop a pin."
+
+
+## SCAN here (on foot) or under the ship (flying); the result shows on the card at the foot of the map
+func _scan() -> void:
+	scan_note = main.systems.scan_here()
+	scan_note_t = Time.get_ticks_msec() / 1000.0
+	if not show_places:
+		show_places = true
+	map.queue_redraw()
 
 
 func _toggle(k: String) -> void:
@@ -599,10 +617,28 @@ func card_lines() -> Array:
 		var parts: PackedStringArray = wi.describe(sel_place, you).split(" · ")
 		var head := "%s · %s" % [parts[0], parts[1]] if parts.size() > 1 else parts[0]
 		return [head, " · ".join(parts.slice(2))] if parts.size() > 2 else [head]
+	if Time.get_ticks_msec() / 1000.0 - scan_note_t < 9.0:
+		return ["Scan", scan_note]
 	if show_terr:
 		var t := wi.territory_at(you, true)
 		if t != "":
 			return ["You are on %s land" % t, "They feel %s towards you." % wi.standing_word(t)]
+		return ["Factions", "No claimed land here. Walk near a camp or outpost to learn who holds it."]
+	if show_places:
+		var best: Dictionary = {}
+		var bd := 1e9
+		var n := 0
+		for p in wi.poi_list(true):
+			if p["kind"] in ["building", "service", "view"] or p.get("start", false):
+				continue
+			n += 1
+			var d: float = (p["pos"] as Vector2).distance_to(you)
+			if d < bd:
+				bd = d
+				best = p
+		if n == 0:
+			return ["Places", "None found yet. Walk up to a camp or cave, or tap SCAN."]
+		return ["%d place%s found" % [n, "" if n == 1 else "s"], "Nearest: " + " · ".join(wi.describe(best, you).split(" · ").slice(0, 1) + wi.describe(best, you).split(" · ").slice(-1)) + ". Tap a pin."]
 	return []
 
 

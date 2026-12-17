@@ -304,13 +304,20 @@ func say_to(who: Person, text: String) -> String:
 var scan_mode := "surface"
 
 
-## one SCAN button: it does the current mode, then moves to the next (surface, life, air)
+## ranges grow 6x from a flying ship (it sees a wide patch of ground from up there)
+func scan_scale() -> float:
+	var sky = main.get("sky")
+	return 6.0 if sky != null and sky.flying else 1.0
+
+
+## one SCAN button: it does the current mode, then moves to the next (surface, life, air). Works on foot and from the ship
+## (a flying ship scans the ground under it).
 func scan_here() -> String:
-	var c: Vector3 = main.captain.global_position
-	var f: Vector2 = main.captain.facing if main.captain.moving_speed < 0.2 else Vector2.ZERO
-	var r := world.scan(scan_mode, Vector2(c.x, c.z), Vector2.ZERO)
+	var c: Vector3 = main.rig._focus if main.get("rig") != null else main.captain.global_position
+	var k := scan_scale()
+	var r := world.scan(scan_mode, Vector2(c.x, c.z), Vector2.ZERO, k)
 	if marks_view:
-		marks_view.ripple(Vector2(c.x, c.z), float(WorldInfo.SCAN_RANGE.get(scan_mode, 120.0)), scan_mode)
+		marks_view.ripple(Vector2(c.x, c.z), float(WorldInfo.SCAN_RANGE.get(scan_mode, 120.0)) * k, scan_mode)
 		marks_view.refresh()
 	var modes := ["surface", "life", "air"]
 	scan_mode = modes[(modes.find(scan_mode) + 1) % 3]
