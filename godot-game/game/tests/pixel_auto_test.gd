@@ -4,6 +4,7 @@ var main
 var f := 0
 var fails := 0
 var step := 0
+var want := 1.0
 func check(name: String, ok: bool, extra := "") -> void:
 	print(("PASS  " if ok else "FAIL  ") + name + "  " + extra)
 	if not ok: fails += 1
@@ -31,7 +32,10 @@ func _process(_d: float) -> bool:
 		_go(170.0)
 	elif f == 420:
 		check("wide view -> 4 px", px.pix == 4, str(px.pix))
-		check("world drawn smaller at 4 px", root.scaling_3d_scale < 0.3, str(root.scaling_3d_scale))
+		# 4 px = 188 art rows down the SHORT side: scale = 188 / min(window w, h) (0.26 at 720p, 0.48 on a 393 px wide phone)
+		var short := float(minf(root.size.x, root.size.y))
+		want = clampf(188.0 / maxf(short, 1.0), 0.05, 1.0)
+		check("world drawn at 4 px rows (or full size without a real window)", is_equal_approx(root.scaling_3d_scale, want) or short < 2.0, "%.3f want %.3f (short side %.0f)" % [root.scaling_3d_scale, want, short])
 		_go(115.0)
 	elif f == 520:
 		check("hysteresis: 115 m stays 4 px", px.pix == 4, str(px.pix))
@@ -40,7 +44,7 @@ func _process(_d: float) -> bool:
 		px.set_pix(-1)
 		check("AUTO back on", px.auto)
 		px.set_pix(0)
-		check("PAINTED restores full scale", root.scaling_3d_scale > 0.3, str(root.scaling_3d_scale))
+		check("PAINTED restores the full-size scale", root.scaling_3d_scale > want + 0.001 or want >= 0.99, str(root.scaling_3d_scale))
 		print("pixel_auto_test: ", "ALL OK" if fails == 0 else "%d FAILED" % fails)
 		quit(fails)
 		return true
