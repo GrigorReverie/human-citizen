@@ -55,8 +55,8 @@ class Profile:
 	var turn_lo := 0.56         # rad/s flight turn at low speed
 	var turn_hi := 0.44         # at top speed
 	var flight_yaw_damp := 4.8
-	var pitch_max := 0.35       # rad (20 deg: the baked shading still reads)
-	var pitch_rate := 0.85      # rad/s
+	var pitch_max := 0.785      # rad (45 deg in flight mode, Grigor 2026-12-17; was 20)
+	var pitch_rate := 1.1       # rad/s (a little quicker so 45 deg is reached in under a second)
 	var brake := 1.3            # x flight_acc
 	var invert := true          # push up = nose down (Grigor's v214 pick for the Brask)
 	var slide := 12.0           # m/s sideways in flight
@@ -634,7 +634,7 @@ func _flight(dt: float, Lm: Vector2, Rm: Vector2, alt: float) -> void:
 		yaw_rate = damp(yaw_rate, want, P.flight_yaw_damp, dt)
 	# shown attitude: the nose along her real path (level when the pilot flies: the pods carry the climb)
 	var path := atan2(vy, maxf(absf(f), 10.0))
-	var p_goal := 0.0 if pilot else clampf(path, -P.pitch_max * 1.15, P.pitch_max * 1.15) - aF * 0.006
+	var p_goal := 0.0 if pilot else clampf(path, -P.pitch_max, P.pitch_max) - aF * 0.006
 	pitch = damp(pitch, p_goal, 2.2, dt)
 	roll = damp(roll, clampf(aL * 0.02 - yaw_rate * 0.6, -P.bank, P.bank), 1.4, dt)
 	cv = 1.0

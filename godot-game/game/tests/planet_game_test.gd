@@ -62,6 +62,12 @@ func run() -> void:
 		check("%s: foliage placed" % k, place.sfoliage != null and place.sfoliage.kids.size() > 0 and place.sfoliage.kids[0]["foliage"].get_child_count() > 0)
 		check("%s: ground height sane (%.0f m top)" % [k, place.top], place.top < 1500.0)
 		check("%s: surface answers" % k, String(place.surface_at(Vector3(120, 0, 90))) != "")
+		if k == &"forest" or k == &"scrub":
+			var lit := 0
+			for i in 20:
+				if place.surface_at(Vector3(-100 + i * 10, 0, 90)) == &"litter" or place.surface_at(Vector3(-100 + i * 10, 0, 90)) == &"mud":
+					lit += 1
+			check("%s: grass/forest floor throws no sand dust (%d of 20 soft)" % [k, lit], lit >= 14)
 		if k == &"home":
 			main._toggle_chart()
 			await frames(3)

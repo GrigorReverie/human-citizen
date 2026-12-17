@@ -98,7 +98,11 @@ var _start_unix := 0.0
 func setup(m: Node, opts: Dictionary) -> void:
 	main = m
 	web = OS.has_feature("web")
-	var default := "0" if DisplayServer.get_name() == "headless" else "1"      # headless test runs do not write records (bb=1 turns it on)
+	# test runs (headless, or any -s script run) end by quit() and would leave "unexpected ending" records whose card then eats taps
+	# in later UI tests: off by default there (link option bb=1 turns it on)
+	var args := OS.get_cmdline_args()
+	var scripted := "-s" in args or "--script" in args
+	var default := "0" if DisplayServer.get_name() == "headless" or scripted else "1"
 	if str(opts.get("bb", default)) == "0":
 		set_process(false)
 		return
