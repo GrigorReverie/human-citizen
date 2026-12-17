@@ -1164,6 +1164,24 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 				await _slice()
 				if _dead:
 					return
+	if has_fir:
+		# fallen logs (with their root plates) and stumps on the forest floor, from the forest kit
+		for i in 22:
+			var x := x0 + _rng.randf() * CH
+			var z := z0 + _rng.randf() * CH
+			var yaw := _rng.randf() * TAU
+			var sc := _rng.randf_range(0.85, 1.15)
+			var pick := _rng.randf()
+			if biome_mix(x, z) != &"forest" or not free_spot(x, z, 3.0) or slope_here(x, z) > 0.45:
+				continue
+			if pick < 0.3:
+				var v: Array = foliage.variants("fr:log")
+				if not v.is_empty():
+					foliage.add(v[_rng.randi() % v.size()], Vector3(x, height_at(x, z) - 0.15, z), yaw, sc, "rock", 0.0, true, true)
+			elif pick < 0.75:
+				var v: Array = foliage.variants("fr:stump")
+				if not v.is_empty():
+					foliage.add(v[_rng.randi() % v.size()], Vector3(x, height_at(x, z) - 0.1, z), yaw, sc, "tree")
 	for i in 85:
 		var x := x0 + _rng.randf() * CH
 		var z := z0 + _rng.randf() * CH
@@ -1194,10 +1212,12 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 		if r < 0.5:
 			_put("rock:boulderS", x, z, _rng.randf_range(0.7, 1.3), "rock", 0.0, false, 0.12)
 			_rubble(x, z, 0.9, 3)
+			_drift(x, z, b, 0.7)
 		elif r < 0.72:
 			_put("rock:boulderM", x, z, _rng.randf_range(0.8, 1.2), "rock", 0.0, true, 0.25)
 			_solid_cyl(Vector3(x, 0, z), 0.95, 1.4)
 			_rubble(x, z, 1.7, 6)
+			_drift(x, z, b, 1.2)
 		elif r < 0.84:
 			_put("rock:slab", x, z, _rng.randf_range(0.8, 1.3), "rock", 0.0, false, 0.1)
 		elif r < 0.94:
@@ -1206,6 +1226,7 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 			_put("rock:boulderL", x, z, _rng.randf_range(0.8, 1.15), "rock", 0.0, true, 0.45)
 			_solid_cyl(Vector3(x, 0, z), 2.0, 2.6)
 			_rubble(x, z, 3.0, 10)
+			_drift(x, z, b, 2.2)
 	await _slice()
 	if _dead:
 		return
@@ -1226,17 +1247,35 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 ## RUBBLE RINGS (terrain library): loose chips and flat stones around a rock, count and ring width grow with the rock. The random
 ## draws always happen (so a chunk built mid and later fine keeps every rock where it was); the chips themselves are fine-only.
 func _rubble(x: float, z: float, rad: float, n: int) -> void:
+	var snowy := biome_mix(x, z) == &"snow"      # the pebble kit is brown: on snow it read as rust specks, the drift wedge does the job there
 	for i in n:
 		var a := _rng.randf() * TAU
 		var r := rad * (0.7 + 0.9 * _rng.randf())
 		var k: String = ["clutter:pebbles", "clutter:flatstones", "clutter:pebbles"][_rng.randi() % 3]
 		var sc := _rng.randf_range(1.0, 2.0)
-		if _mid:
+		if _mid or snowy:
 			continue
 		var px := x + cos(a) * r
 		var pz := z + sin(a) * r
 		if free_spot(px, pz):
 			_put(k, px, pz, sc, "clutter", 0.0, false, 0.01)
+
+
+## SNOW DRIFTS (terrain library): on snow ground a rock gets a wedge of snow banked behind it, downwind (+x toward the lee side of
+## a steady wind from the west-south-west), long tail, short steep face upwind. Rock size scales it. The random draws always happen.
+const WIND_DIR := Vector2(0.9, 0.44)
+func _drift(x: float, z: float, b: StringName, size: float) -> void:
+	var yaw := _rng.randf_range(-0.25, 0.25)
+	var sc := size * _rng.randf_range(0.9, 1.3)
+	if _mid or b != &"snow":
+		return
+	var v: Array = foliage.variants("fr:drift")
+	if v.is_empty():
+		return
+	var ang := -atan2(WIND_DIR.y, WIND_DIR.x) + yaw
+	var px := x + WIND_DIR.x * 0.5 * size
+	var pz := z + WIND_DIR.y * 0.5 * size
+	foliage.add(v[_rng.randi() % v.size()], Vector3(px, height_at(px, pz), pz), ang, sc, "rock", 0.0, false)
 
 
 ## REGION EXTRAS (Grigor 12-17: richer land): the moisture rules leave the dry regions nearly bare, so each gets its own thin cast

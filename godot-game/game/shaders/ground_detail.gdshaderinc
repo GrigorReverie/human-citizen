@@ -144,7 +144,11 @@ vec3 g_forest_floor(vec3 col, vec2 p, float forest, vec3 nrm, inout float hh) {
 	float across = dot(cf, vec2(-sin(ang), cos(ang)));
 	float fleck = (1.0 - smoothstep(0.03, 0.07, abs(across))) * (1.0 - smoothstep(0.12, 0.2, abs(along))) * step(0.55, h);
 	c = mix(c, litter * 0.7, fleck * 0.7);
-	hh += amount * fd * (0.07 * smoothstep(0.52, 0.66, patch_n) + 0.02 * fleck);      // moss cushions stand proud of the litter
+	// roots: a ridged network of thin dark ridges lying on the litter, thicker near trunks is not known here so it is even
+	float rt = abs(wx_noise(p * 0.55 + 31.0) - 0.5);
+	float root = (1.0 - smoothstep(0.0, 0.035, rt)) * smoothstep(0.3, 0.6, wx_noise(p * 0.12 + 5.0));
+	c = mix(c, vec3(0.2, 0.14, 0.1), root * 0.55);
+	hh += amount * fd * (0.07 * smoothstep(0.52, 0.66, patch_n) + 0.02 * fleck + 0.07 * root);      // moss cushions and root ridges stand proud of the litter
 	return mix(col, c, amount * fd);
 }
 
@@ -265,4 +269,22 @@ vec3 g_pad_wear(vec3 slab, vec2 p, float ring_r) {
 	float tyre = (1.0 - smoothstep(0.0, 0.03, arc)) * smoothstep(ring_r * 0.2, ring_r * 0.4, r) * (1.0 - smoothstep(ring_r * 0.8, ring_r, r));
 	c = mix(c, c * 0.72, tyre * 0.5);
 	return c;
+}
+
+// snow (terrain library): wind-sculpted drifts and sastrugi. Long low ridges laid along the wind, blue in the troughs, with broad
+// dune-like swells; bright ground only. The drifts that bank against rocks are meshes (planet_stream.gd _drift).
+vec3 g_snow(vec3 col, vec2 p, float lum, inout float hh) {
+	float amount = smoothstep(0.5, 0.65, lum);
+	float fd = g_fade(1.2);
+	if (amount * fd < 0.02) {
+		return col;
+	}
+	vec2 w = normalize(vec2(0.9, 0.44));
+	vec2 q = vec2(dot(p, w), dot(p, vec2(-w.y, w.x)));
+	float swell = wx_noise(vec2(q.x * 0.04, q.y * 0.16) + 12.0);
+	float ridge = wx_noise(vec2(q.x * 0.12, q.y * 0.9) + 3.0);
+	float saw = smoothstep(0.55, 0.8, ridge);
+	hh += amount * fd * (0.22 * swell + 0.06 * saw);
+	vec3 c = mix(col, col * vec3(0.84, 0.9, 1.0), smoothstep(0.35, 0.55, swell) * 0.0 + (1.0 - saw) * 0.12 * smoothstep(0.4, 0.7, swell));
+	return mix(col, c, amount * fd);
 }

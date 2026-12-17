@@ -115,6 +115,7 @@ void fragment() {
 		float cshade = clamp((mk.a - 0.5) * 2.0, -1.0, 1.0);      // real crater: dark floor, lit rim
 		col *= 1.0 + 0.28 * cshade;
 		col = g_tundra(col, p, cold_k, nrm, relief);
+		col = g_snow(col, p, dot(bt, vec3(0.299, 0.587, 0.114)), relief);
 		col = g_craters(col, p, max(cold_k, mk.r) * flat_p, relief);
 		col = g_lava_rock(col, p, mk.r, nrm, relief);
 		col = g_shore(col, p, wp.y, shore_y, relief);
