@@ -756,8 +756,43 @@ const CAVE_SEEDS := ["deep_3", "deep_6", "deep_15", "medium_2", "medium_7", "med
 
 
 ## the map's towns and caves that lie in this chunk, at the spots the chart marks them
+## where a ship that lands here (teleport, travel) sets down, metres from the window centre: the pad of the settlement the
+## landing was aimed at, or a pad of its own at the centre when the landing is out in the open (then `_land_own` is true)
+var _land_pad := Vector2.INF
+var _land_own := false
+var _land_built := false
+func landing_pad() -> Vector2:
+	if _land_pad != Vector2.INF:
+		return _land_pad
+	_land_pad = Vector2.ZERO
+	_land_own = anchor.length() >= 50.0
+	if not _land_own:
+		return _land_pad
+	var list: Array = []
+	for p in map.places():
+		if p["kind"] == "town":
+			list.append(p)
+	list.append_array(map.minor_in(Rect2(anchor - Vector2(40, 40), Vector2(80, 80))))
+	var tn := 0
+	for p in list:
+		if p["kind"] != "town" and p["kind"] != "outpost":
+			continue
+		var q: Vector2 = p["pos"] - anchor
+		if q.length() > 40.0:
+			continue
+		var plan := TownKit.plan_for(self, q, "village" if p["kind"] == "town" else String(p["size"]), int(p.get("n", 1)))
+		_land_pad = q + TownPlan.centre_m(plan, plan["pad"])
+		_land_own = false
+		break
+	return _land_pad
+
+
 func _features(cell: Vector2i, rect: Rect2) -> void:
 	_clear_near(rect)
+	if rect.has_point(Vector2.ZERO) and landing_pad() == Vector2.ZERO and _land_own and not _land_built:
+		_land_built = true
+		TownKit._pad(self, Vector2.ZERO, 26.0)
+		_clear.append(Vector3(0.0, 0.0, 22.0))
 	var idx := 0
 	var tn := 0
 	for p in map.places():
