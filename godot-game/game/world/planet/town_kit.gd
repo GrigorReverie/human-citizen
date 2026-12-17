@@ -209,6 +209,12 @@ static func _table(s: PlanetStream, c: Vector2, y: float) -> void:
 		_cyl(s, c + Vector2(sg * 1.2, 0), 0.25, 0.5, DARK, false)
 
 
+## a painted prop from the kit (world/planet/prop_cards.gd) with its floor centre at p. wall "n" = built against the north (back) wall,
+## "e" = against the east wall, "" = free standing. solid = footprint (x, z) of a blocking box of height h.
+static func _prop(s: PlanetStream, id: String, p: Vector2, y: float, wall := "", solid := Vector2.ZERO, h := 1.0) -> void:
+	PropCards.place(s._cur, id, Vector3(p.x, y, p.y), wall == "n", Vector3(solid.x, h, solid.y) if solid != Vector2.ZERO else Vector3.ZERO)
+
+
 ## the point furniture hangs from: the room's centre moved to its back wall for a room deeper than the furniture's own plan
 static func furniture_origin(kind: String, c: Vector2, d: float) -> Vector2:
 	var dd: float = {"cantina": 10.0, "depot": 9.0, "habitat": 8.0, "hangar": 12.0}[kind]
@@ -224,27 +230,69 @@ static func _building(s: PlanetStream, kind: String, c: Vector2, pw := 0.0, pd :
 	match kind:
 		"cantina":
 			var y := _room(s, c, bw, bd, 3.2, WALL)
-			_box(s, f + Vector2(0, -3.2), y, Vector3(7, 1.1, 0.9), WOOD)                  # bar
+			var back := f.y - 5.0 + 0.2                 # inside face of the back wall
+			var east := c.x + bw * 0.5 - 0.2            # inside face of the east wall
+			_box(s, f + Vector2(0, -3.2), y, Vector3(6.4, 1.1, 0.9), WOOD)                  # bar counter (the bartender stands behind it)
 			for i in 4:
 				_cyl(s, f + Vector2(-2.4 + i * 1.6, -2.3), 0.25, 0.7, DARK, false)
-			for t in [Vector2(-4, 1), Vector2(0, 2), Vector2(4, 1)]:
+			for i in 3:                                                                     # the back bar: three galley units on the back wall
+				_prop(s, "galley", Vector2(f.x - 2.2 + i * 2.2, back + 0.33), y, "n", Vector2(1.9, 0.62), 0.9)
+			_prop(s, "tanks", Vector2(f.x - 5.6, back + 0.4), y, "n", Vector2(2.0, 0.6), 1.9)      # cold store
+			_prop(s, "walllamp", Vector2(f.x - 3.3, back), y, "n")
+			_prop(s, "walllamp", Vector2(f.x + 3.3, back), y, "n")
+			for i in 2:                                                                     # two wall booths on the east wall
+				_prop(s, "messtable", Vector2(east - 0.45, f.y + 0.2 + i * 3.4), y, "", Vector2(0.9, 1.5), 0.8)
+			_prop(s, "roompanel", Vector2(east, f.y - 2.6), y, "", Vector2.ZERO)             # the job board panel
+			for t in [Vector2(-4, 1), Vector2(0, 2), Vector2(-2, 4)]:
 				_table(s, f + t, y)
-			_box(s, f + Vector2(6.8, -2.0), y + 1.0, Vector3(0.1, 1.4, 2.4), ORANGE, false)     # job board on the wall
-			_box(s, f + Vector2(-6.4, -3.5), y, Vector3(0.8, 2.0, 2.0), STEEL)               # cold store
+				_prop(s, "galleysmalls", f + t + Vector2(0, 0), y + 0.8)
+			_prop(s, "crate", Vector2(f.x + 5.6, back + 0.6), y, "n", Vector2(1.0, 1.0), 0.95)
+			_prop(s, "toolbox", Vector2(f.x + 5.6, back + 1.6), y)
 		"depot":
 			var y := _room(s, c, bw, bd, 3.4, WALL2)
-			_box(s, f + Vector2(-3.5, -2.5), y, Vector3(3.0, 0.9, 1.2), WOOD)                # desk
+			var back := f.y - 4.5 + 0.2
+			var east := c.x + bw * 0.5 - 0.2
+			_box(s, f + Vector2(-3.5, -2.5), y, Vector3(3.0, 0.9, 1.2), WOOD)                # the counter (the depot hand stands behind it)
 			_box(s, f + Vector2(-3.5, -2.0), y + 0.9, Vector3(0.9, 0.5, 0.05), GLASS, false)
-			for i in 3:
-				_box(s, f + Vector2(3.0 + i * 1.6, -3.6), y, Vector3(1.25, 1.25, 1.25), Color("8d8c7b"))   # stacked crates
-			_box(s, f + Vector2(3.8, -3.6), y + 1.25, Vector3(1.25, 1.25, 1.25), Color("6d7161"))
-			_box(s, f + Vector2(-6.4, 1.0), y, Vector3(0.6, 2.2, 5.0), STEEL)                 # shelving
+			_prop(s, "toolbox", f + Vector2(-2.6, -2.5), y + 0.9)
+			_prop(s, "walllamp", Vector2(f.x - 3.5, back), y, "n")
+			match plan_kind:
+				"med":
+					for i in 2:
+						_prop(s, "medbed", Vector2(east - 0.5, f.y - 1.0 + i * 2.6), y, "", Vector2(1.0, 2.0), 0.8)
+					for i in 2:
+						_prop(s, "medlocker", Vector2(f.x + 1.5 + i * 1.2, back + 0.2), y, "n", Vector2(0.8, 0.3), 1.0)
+					_prop(s, "fire", Vector2(f.x + 5.0, back), y, "n")
+				"barracks", "school", "sheriff":
+					for i in 2:
+						_prop(s, "bunk", Vector2(f.x + 1.6 + i * 2.5, back + 0.45), y, "n", Vector2(2.0, 0.8), 0.6)
+					for i in 2:
+						_prop(s, "locker", Vector2(east - 0.35, f.y - 0.5 + i * 1.2), y, "", Vector2(0.6, 1.0), 2.0)
+					_prop(s, "roompanel", Vector2(f.x + 6.2, back), y, "n")
+				_:
+					for i in 3:
+						_prop(s, "crate", Vector2(f.x + 2.6 + i * 1.3, back + 0.6), y, "n", Vector2(1.0, 1.0), 0.95)
+					_prop(s, "crate", Vector2(f.x + 3.9, back + 0.6), y + 0.95, "n")        # one stacked
+					for i in 3:
+						_prop(s, "locker", Vector2(east - 0.35, f.y - 1.2 + i * 1.15), y, "", Vector2(0.6, 1.0), 2.0)
+					_prop(s, "sled", Vector2(f.x - 0.5, f.y + 2.5), y, "", Vector2(1.6, 0.9), 0.4)
+					_prop(s, "fuelcell", Vector2(f.x + 3.0, f.y + 1.0), y)
+					_prop(s, "fuelcell", Vector2(f.x + 3.4, f.y + 1.2), y)
+					_prop(s, "rope", Vector2(f.x + 5.0, f.y + 0.4), y)
+					_prop(s, "straps", Vector2(f.x + 2.6, back + 0.6), y + 0.95)
 		"habitat":
 			var y := _room(s, c, bw, bd, 3.0, WALL)
 			_box(s, f + Vector2(0, 0.5), y, Vector3(0.3, 3.0, 5.0), WALL2)                    # a partition between airlock and bunks
-			for i in 3:
-				_box(s, f + Vector2(-5.0, -2.6 + i * 2.2), y, Vector3(2.0, 0.5, 0.9), Color("5f6f7a"))   # bunks
-			_box(s, f + Vector2(4.0, -2.0), y, Vector3(1.6, 0.9, 1.6), WOOD)
+			var back := f.y - 4.0 + 0.2
+			var east := c.x + bw * 0.5 - 0.2
+			for bx in [-4.6, -2.3, 2.6]:                                                  # fold-down bunks on the back wall
+				_prop(s, "bunk", Vector2(f.x + bx, back + 0.45), y, "n", Vector2(2.0, 0.8), 0.6)
+			for i in 2:
+				_prop(s, "locker", Vector2(east - 0.35, f.y - 2.8 + i * 1.2), y, "", Vector2(0.6, 1.0), 2.0)
+			_prop(s, "messtable", Vector2(east - 0.45, f.y + 0.5), y, "", Vector2(0.9, 1.5), 0.8)
+			_prop(s, "walllamp", Vector2(f.x - 3.4, back), y, "n")
+			_prop(s, "fire", Vector2(f.x + 5.2, back), y, "n")
+			_prop(s, "roompanel", Vector2(east, f.y - 0.8), y, "")
 			var dome := MeshInstance3D.new()
 			var sm := SphereMesh.new()
 			sm.radius = 3.0
@@ -254,9 +302,22 @@ static func _building(s: PlanetStream, kind: String, c: Vector2, pw := 0.0, pd :
 			dome.material_override = s.main.toon(WALL2)
 			dome.position = Vector3(f.x, y + 3.3, f.y - 1.0)
 			s._cur.add_child(dome)
+			s._roofs.append({"mi": dome, "rect": Rect2(c - Vector2(bw, bd) * 0.5, Vector2(bw, bd))})      # the dome lifts with the roof
 		"hangar":
 			var y := _room(s, c, bw, bd, 5.0, WALL, 2.2, true)
-			_box(s, f + Vector2(-6.5, -4.5), y, Vector3(2.5, 1.0, 1.0), STEEL)               # workbench
+			var back := f.y - 6.0 + 0.2
+			var east := c.x + bw * 0.5 - 0.2
+			_prop(s, "workbench", Vector2(f.x - 2.4, back + 0.55), y, "n", Vector2(1.8, 0.75), 0.9)
+			_prop(s, "toolwall", Vector2(f.x - 4.4, back), y, "n")
+			_prop(s, "fusewall", Vector2(f.x - 0.6, back), y, "n")
+			_prop(s, "powerplant", Vector2(f.x + 2.2, back + 1.2), y, "n", Vector2(2.0, 1.45), 1.5)
+			_prop(s, "tanks", Vector2(east - 0.5, f.y - 3.0), y, "", Vector2(0.7, 2.0), 1.9)
 			for i in 4:
-				_box(s, f + Vector2(5.0 + (i % 2) * 1.35, -4.8 + (i / 2) * 1.35), y, Vector3(1.25, 1.25, 1.25), Color("8d8c7b") if i % 2 == 0 else Color("6d7161"))
+				_prop(s, "crate", Vector2(f.x + 5.6 + (i % 2) * 1.35, back + 0.7 + (i / 2) * 1.35), y, "", Vector2(1.0, 1.0), 0.95)
+			_prop(s, "cradle", Vector2(f.x - 4.5, f.y - 1.0), y, "", Vector2(0.9, 1.8), 0.9)
+			_prop(s, "sled", Vector2(f.x - 6.0, f.y + 1.8), y, "", Vector2(1.6, 0.9), 0.4)
+			_prop(s, "hoist", Vector2(f.x, f.y - 1.5), y)
+			_prop(s, "toolbox", Vector2(f.x - 2.9, back + 0.55), y + 0.9)
+			_prop(s, "rope", Vector2(f.x - 3.6, f.y - 3.2), y)
+			_prop(s, "fuelcell", Vector2(f.x - 2.8, f.y - 3.0), y)
 			_cyl(s, f + Vector2(0, 0), 0.08, 4.4, STEEL, false)                               # a hanging lamp pole

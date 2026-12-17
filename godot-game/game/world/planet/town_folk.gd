@@ -79,9 +79,56 @@ func _spawn(s: Dictionary, key: int) -> Array:
 		var role: String = ROLES[_rng.randi() % ROLES.size()]
 		var sp: Vector2 = spots[_rng.randi() % spots.size()]
 		out.append(_person(role, sp, key, q, rum, false, ACTS[_rng.randi() % ACTS.size()]))
+	var indoors := _indoor_spots(plan, q)
 	for p in out:
 		p.set_meta("spots", spots)
+		p.set_meta("indoors", indoors)
+		p.set_meta("in", -1)
 	return out
+
+
+## inside every enterable building: the way in (a point out on the street, the doorway) and where a person can stand or sit, from the furniture
+## TownKit hangs there (front of the tables, in front of the bunks, beside the bench, by the counter)
+func _indoor_spots(plan: Dictionary, q: Vector2) -> Array:
+	var out: Array = []
+	for b in TownPlan.buildings(plan):
+		var bc: Vector2 = q + (b["c"] as Vector2)
+		var fb: Vector2 = TownKit.furniture_origin(b["type"], bc, b["d"])
+		var inside: Array = []
+		match b["type"]:
+			"cantina":
+				inside = [fb + Vector2(-4, 2.6), fb + Vector2(0, 3.6), fb + Vector2(-2.2, 5.4), fb + Vector2(3.5, 3.5)]
+			"depot":
+				inside = [fb + Vector2(-3.5, -0.4), fb + Vector2(1.0, 0.8), fb + Vector2(3.0, -1.0)]
+			"hangar":
+				inside = [fb + Vector2(-2.4, -4.2), fb + Vector2(2.2, -2.6), fb + Vector2(-5.0, 0.5)]
+			_:
+				inside = [fb + Vector2(-4.5, -1.9), fb + Vector2(-2.3, -1.9), fb + Vector2(2.6, -1.9), fb + Vector2(-1.0, 2.0)]
+		out.append({"type": b["type"], "k": b["k"], "out": bc + Vector2(0, b["d"] * 0.5 + 2.2), "door": bc + Vector2(0, b["d"] * 0.5 - 1.2), "spots": inside})
+	return out
+
+
+## the game's hour (0..24), noon when there is no clock
+func _hour() -> float:
+	var sys: Variant = main.get("systems")
+	if sys != null and sys.get("clock") != null:
+		return float(sys.clock.hour)
+	return 12.0
+
+
+## which kind of room a local heads for at this hour: homes at night, the cantina in the evening, workplaces by day
+func _want_room(hour: float, role: String) -> String:
+	var r := _rng.randf()
+	if hour >= 22.0 or hour < 6.0:
+		return "habitat" if r < 0.85 else ""
+	if hour >= 18.0:
+		return "cantina" if r < 0.55 else ("habitat" if r < 0.7 else "")
+	if role == "Mechanic" or role == "Pad crew":
+		return "hangar" if r < 0.45 else ("depot" if r < 0.6 else "")
+	return "depot" if r < 0.2 else ("cantina" if r < 0.3 else "")
+
+
+const IN_ACT := {"cantina": "at a table", "depot": "at the counter", "hangar": "at the workbench", "habitat": "resting"}
 
 
 func _person(role: String, at: Vector2, key: int, home: Vector2, rum: Array, fixed: bool, act: String) -> Person:
@@ -113,11 +160,43 @@ func _drive(delta: float) -> void:
 			if p.dwell > 0.0:
 				continue
 			var spots: Array = p.get_meta("spots")
-			var sp: Vector2 = spots[_rng.randi() % spots.size()]
-			p.path = [{"m": "world", "p": sp}]
+			var ind: Array = p.get_meta("indoors", [])
+			var cur: int = p.get_meta("in", -1)
 			p.run = false
-			p.act = ACTS[_rng.randi() % ACTS.size()]
 			p.dwell = _rng.randf_range(8.0, 28.0)
+			var want := _want_room(_hour(), String(p.role))
+			var pick := -1
+			if want != "":
+				var opts: Array = []
+				for i in ind.size():
+					if ind[i]["type"] == want:
+						opts.append(i)
+				if not opts.is_empty():
+					pick = opts[_rng.randi() % opts.size()]
+			if pick >= 0:
+				var b: Dictionary = ind[pick]
+				var sp_in: Vector2 = b["spots"][_rng.randi() % (b["spots"] as Array).size()]
+				var way: Array = []
+				if cur >= 0 and cur != pick:
+					way.append({"m": "world", "p": ind[cur]["door"]})
+					way.append({"m": "world", "p": ind[cur]["out"]})
+				if cur != pick:
+					way.append({"m": "world", "p": b["out"]})
+					way.append({"m": "world", "p": b["door"]})
+				way.append({"m": "world", "p": sp_in})
+				p.path = way
+				p.act = IN_ACT[b["type"]]
+				p.set_meta("in", pick)
+				p.dwell = _rng.randf_range(15.0, 45.0)
+			else:
+				var way2: Array = []
+				if cur >= 0:
+					way2.append({"m": "world", "p": ind[cur]["door"]})
+					way2.append({"m": "world", "p": ind[cur]["out"]})
+				way2.append({"m": "world", "p": spots[_rng.randi() % spots.size()]})
+				p.path = way2
+				p.act = ACTS[_rng.randi() % ACTS.size()]
+				p.set_meta("in", -1)
 
 
 ## what a local knows: the nearest cave, outpost and town of the map, as a distance and a compass word
