@@ -147,7 +147,7 @@ func _process(delta: float) -> void:
 		return
 	var vp := get_viewport()
 	if auto and main.get("rig") != null:
-		_tend_auto(delta, main.rig.camera.size)
+		_tend_auto(delta, main.rig.tier_size() if main.rig.has_method("tier_size") else main.rig.camera.size)
 	var want := scale_for(Vector2(vp.size))
 	if not is_equal_approx(vp.scaling_3d_scale, want):
 		vp.scaling_3d_scale = want                 # holds against the quality governor's resolution steps

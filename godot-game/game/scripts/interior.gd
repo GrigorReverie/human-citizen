@@ -92,6 +92,16 @@ var _lazy: Array = []             # [material, parameter, path]
 var _lazy_done := false
 const LAZY_NEAR := 40.0           # metres from the ship at which they start to load, a couple per frame
 const LAZY_PER_FRAME := 2
+## Pip's crash check (Grigor 12-17 16:52Z "the game refreshes / crashes once in a while"): once loaded they stayed for good,
+## ~127 MB of graphics memory through every flight and town walk, and an iPhone page that runs out of memory is simply
+## reloaded. Now they are let go when nobody can see them (flying from the chair with the outside view, or the captain far
+## from the ship) and come back while the stand-up sequence darkens the outside, or as he walks back up to her.
+const UNLOAD_FAR := 90.0          # metres from the ship past which the pictures are let go
+const UNLOAD_AFTER := 4.0         # s of not being needed before they go (no churn on a quick sit / stand)
+const STANDUP_PER_FRAME := 6      # the 0.6 s dark fade + swing of the stand-up covers the reload
+var _all_lazy: Array = []
+var _idle_t := 0.0
+var pictures_unloads := 0         # tests read it
 var door_fx := []                # {mesh, mat, centre (x, z), deck, n, open}
 var deck_shown := "main"         # which deck is peeled to (the captain's)
 var ramp_pivot: Node3D
@@ -462,6 +472,17 @@ func _build_cut() -> void:
 
 func _defer(m: ShaderMaterial, param: String, path: String) -> void:
 	_lazy.append([m, param, path])
+	_all_lazy.append([m, param, path])
+
+
+## let the deck pictures go (the materials keep their paths; load_pictures brings them back)
+func unload_pictures() -> void:
+	for e in _all_lazy:
+		(e[0] as ShaderMaterial).set_shader_parameter(e[1], null)
+	_lazy = _all_lazy.duplicate()
+	_lazy_done = false
+	_idle_t = 0.0
+	pictures_unloads += 1
 
 
 ## load up to n of the waiting pictures (all of them when n < 0); true when none are left
@@ -475,13 +496,26 @@ func load_pictures(n: int) -> bool:
 
 
 func _pictures_wanted(inside: float) -> void:
-	if _lazy_done:
+	var fl = main.get("flight") if main else null
+	var cap = main.get("captain") if main else null
+	var standing_up: bool = fl != null and fl.want_inside
+	var seated_flying: bool = fl != null and cap != null and cap.mode == "seat" and fl.phase == "air" and not standing_up
+	var d: float = cap.global_position.distance_to(ship.global_position) if cap != null and ship != null else 0.0
+	if not _lazy_done:
+		_idle_t = 0.0
+		if inside > 0.0:
+			load_pictures(-1)               # he is in the ship: everything now
+		elif standing_up:
+			load_pictures(STANDUP_PER_FRAME)
+		elif d < LAZY_NEAR and not seated_flying:
+			load_pictures(LAZY_PER_FRAME)
 		return
-	if inside > 0.0:
-		load_pictures(-1)               # he is in the ship: everything now
-		return
-	if main and main.captain and ship and main.captain.global_position.distance_to(ship.global_position) < LAZY_NEAR:
-		load_pictures(LAZY_PER_FRAME)
+	if inside <= 0.0 and (seated_flying or d > UNLOAD_FAR):
+		_idle_t += get_process_delta_time()
+		if _idle_t > UNLOAD_AFTER:
+			unload_pictures()
+	else:
+		_idle_t = 0.0
 
 
 ## the deck's height map (deck_height.py): how far each painted pixel stands in front of the floor, into the depth
