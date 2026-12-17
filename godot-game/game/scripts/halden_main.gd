@@ -231,6 +231,13 @@ func set_grade(g: int) -> void:
 	env.adjustment_brightness = 1.0
 
 
+## hostiles only ever see the captain on foot: never from the air, never while he is aboard or in a chair (Grigor 12-17)
+func hostile_can_see_captain() -> bool:
+	if captain.mode != "world":
+		return false
+	return not (sky != null and sky.flying)
+
+
 func _add_watcher(title: String, beat: Array, hostile := false) -> Watcher:
 	var w := Watcher.new()
 	w.hostile = hostile

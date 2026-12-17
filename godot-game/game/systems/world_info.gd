@@ -12,6 +12,7 @@ const START_KNOWN_R := 60.0           # the pad area is handed to him on landing
 const SCAN_RANGE := {"surface": 120.0, "air": 400.0, "life": 250.0}
 const FOCUS := deg_to_rad(22.0)
 const PLANET_R := 2600.0             # places this close to the window are listed (metres)
+const RAID_SEE := 150.0               # a raider camp's smoke and lamps give it away from this far
 const SEE_R := {"cave": 32.0, "camp": 70.0, "outpost": 90.0, "hamlet": 90.0, "town": 140.0}
 ## the owners of the land. On the planet each settlement belongs to one of these (by its name), camps to the Drifters.
 const FACTIONS := {
@@ -19,6 +20,7 @@ const FACTIONS := {
 	"Locals": {"color": Color("8a6a3c"), "home": Vector2.ZERO, "radius": 0.0, "group": "Locals"},
 	"Union Watch": {"color": Color("5d7186"), "home": Vector2.ZERO, "radius": 0.0, "group": "Union Watch"},
 	"Drifters": {"color": Color("5b5a4a"), "home": Vector2.ZERO, "radius": 0.0, "group": "Drifters"},
+	"Raiders": {"color": Color("a2402f"), "home": Vector2.ZERO, "radius": 0.0, "group": "Raiders"},
 	"Surveyors": {"color": Color("6b8a5a"), "home": Vector2.ZERO, "radius": 0.0, "group": ""},
 }
 
@@ -110,8 +112,23 @@ func reveal_near(at: Vector2, r: float) -> Array:
 	for p in pois:
 		if not p["known"] and (p["pos"] as Vector2).distance_to(at) < r:
 			p["known"] = true
+			_note_found(p)
 			out.append(p["name"])
 	return out
+
+
+## a raider camp that becomes known goes on the charts for good (this session)
+func _note_found(p: Dictionary) -> void:
+	if p.get("hostile", false):
+		PlanetMap.found_hostile[p["id"]] = true
+
+
+## a rumour named a raider camp (key "m<x>_<z>"): it is on the map now
+func found_raiders(key: String) -> void:
+	PlanetMap.found_hostile[key] = true
+	var p := poi(key)
+	if not p.is_empty():
+		p["known"] = true
 
 
 # ------------------------------------------------------------------ mobile camps
@@ -170,6 +187,7 @@ func scan(mode: String, at: Vector2, facing := Vector2.ZERO, scale := 1.0) -> Di
 					continue
 				if not p["known"]:
 					p["known"] = true
+					_note_found(p)
 				res["found"].append({"name": p["name"], "dist": d.length(), "kind": p["kind"]})
 				sy.marks.add("ping", p["pos"], sy.now_hours(), "scanner", p["name"])
 			res["text"] = "Surface scan: %d found." % res["found"].size() if not res["found"].is_empty() else "Surface scan: nothing within %d m." % int(rng)
@@ -182,6 +200,17 @@ func scan(mode: String, at: Vector2, facing := Vector2.ZERO, scale := 1.0) -> Di
 					sy.marks.add("ping", b["pos"], sy.now_hours(), "scanner", "life")
 			res["found"] = [{"name": "life signs", "count": n}] if n > 0 else []
 			res["text"] = "Life scan: %d contact%s." % [n, "" if n == 1 else "s"]
+			# a crowd of life signs round a camp: raiders (a wide scan from the ship finds them from afar)
+			var raids := 0
+			for p in pois:
+				if p.get("hostile", false) and (p["pos"] as Vector2).distance_to(at) <= rng:
+					if not p["known"]:
+						p["known"] = true
+						_note_found(p)
+					sy.marks.add("ping", p["pos"], sy.now_hours(), "scanner", "raiders")
+					raids += 1
+			if raids > 0:
+				res["text"] += " %d raider camp%s found." % [raids, "" if raids == 1 else "s"]
 		"air":
 			var wx = main.get("weather")
 			if wx:
@@ -252,6 +281,8 @@ func guide_me(id: String) -> String:
 
 # ------------------------------------------------------------------ factions and territory
 func standing(faction: String) -> float:
+	if faction == "Raiders":
+		return -100.0                      # raiders hate everyone
 	var sum := 0.0
 	var n := 0
 	for p in main.people.pad:
@@ -356,10 +387,17 @@ func sync_planet() -> void:
 			"camp":
 				fac = "Drifters"
 				claim = 60.0
+		var raid: bool = p.get("hostile", false)
+		if raid:
+			fac = "Raiders"
+			claim = 90.0
 		_add(id, p["name"], kind, (p["pos"] as Vector2) - anchor, fac)
 		pois[-1]["synced"] = true
 		pois[-1]["claim"] = claim
-		pois[-1]["see"] = float(SEE_R.get(kind, SIGHT))
+		pois[-1]["see"] = RAID_SEE if raid else float(SEE_R.get(kind, SIGHT))
+		pois[-1]["hostile"] = raid
+		if raid and PlanetMap.found_hostile.has(id):
+			pois[-1]["known"] = true
 
 
 func hostile_ground(pos: Vector2) -> bool:
@@ -382,4 +420,5 @@ func _process(_dt: float) -> void:
 		for p in pois:
 			if not p["known"] and p.get("see", 0.0) > sight and (p["pos"] as Vector2).distance_to(here) < p["see"] * (sight / SIGHT):
 				p["known"] = true
+				_note_found(p)
 	_move_camps()

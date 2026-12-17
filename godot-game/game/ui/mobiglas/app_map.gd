@@ -41,6 +41,7 @@ var _l_places: MgStyle.Chip
 var _l_radar: MgStyle.Chip
 var _l_terr: MgStyle.Chip
 var _l_scan: MgStyle.Chip
+var _course: MgStyle.Chip
 var scan_note := ""
 var scan_note_t := -99.0
 var lines_minor := PackedVector2Array()   # world x z pairs
@@ -388,6 +389,8 @@ func build() -> void:
 	_walk.tapped.connect(func(): _go(false))
 	_run = MgStyle.Chip.new("Run there")
 	_run.tapped.connect(func(): _go(true))
+	_course = MgStyle.Chip.new("Set course")
+	_course.tapped.connect(_set_course)
 	_clear = MgStyle.Chip.new("Clear")
 	_clear.tapped.connect(func():
 		pin = Vector2.INF
@@ -420,7 +423,7 @@ func build() -> void:
 		town_on = not town_on
 		_show_range())
 	_town_chip.visible = false
-	for c in [_walk, _run, _clear, _info, _centre, _town_chip]:
+	for c in [_walk, _run, _course, _clear, _info, _centre, _town_chip]:
 		_row.add_child(c)
 	system_view.gui_input.connect(func(ev: InputEvent):
 		if (ev is InputEventScreenTouch or ev is InputEventMouseButton) and not ev.pressed:
@@ -608,6 +611,7 @@ func tick(_dt: float) -> void:
 	_walk.visible = has
 	_run.visible = has
 	_clear.visible = has
+	_course.visible = has and _has_world()
 	_centre.visible = not map.follow
 	_l_places.lit = show_places
 	_l_radar.lit = show_radar
@@ -745,6 +749,13 @@ func _town_go(pt: Vector2) -> void:
 	cap.go_to("world", pt, false)
 	main.touch.ping("world", pt)
 	mg.close()
+
+
+## a course arrow to the pinned spot (works while flying: the arrow points the way, the map shows the camp)
+func _set_course() -> void:
+	if pin == Vector2.INF or not _has_world():
+		return
+	main.set_waypoint(main.place.anchor + pin)
 
 
 func _go(run: bool) -> void:

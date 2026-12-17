@@ -61,6 +61,8 @@ func _process(delta: float) -> void:
 			rate += sig * 1.8
 	if dist < c["noise"] * 16.0:
 		rate += 0.6
+	if hostile and not main.hostile_can_see_captain():
+		rate = 0.0                 # raiders never react to a ship, only to the captain on foot
 	if _cool > 0.0:
 		_cool -= delta
 		rate = minf(rate, 0.25)
