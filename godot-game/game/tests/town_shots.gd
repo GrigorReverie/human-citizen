@@ -13,6 +13,7 @@ var nth := 0
 var mapshot := false
 var seltap := -1
 var tz := 1.0
+var into := ""
 func _initialize():
 	var biome := "home"
 	var ax := INF
@@ -25,6 +26,7 @@ func _initialize():
 		if kv.size() == 2 and kv[0] == "map": mapshot = true
 		if kv.size() == 2 and kv[0] == "sel": seltap = int(kv[1])
 		if kv.size() == 2 and kv[0] == "tz": tz = float(kv[1])
+		if kv.size() == 2 and kv[0] == "into": into = kv[1]
 		if kv.size() == 2 and kv[0] == "out": out = kv[1]
 		if kv.size() == 2 and kv[0] == "zoom": zoom = float(kv[1])
 		if kv.size() == 2 and kv[0] == "biome": biome = kv[1]
@@ -38,6 +40,13 @@ func _initialize():
 	var pick: Dictionary = list[nth % list.size()]
 	anchor = pick["pos"]
 	print("place ", pick)
+	if into != "":
+		var pl := TownPlan.make("village" if kind == "town" else String(pick["size"]), int(pick.get("n", 1)), TownPlan.loc_of(map.biome(pick["pos"].x, pick["pos"].y)))
+		for pp in pl["parts"]:
+			if TownPlan.enterable(pp["k"]) and (TownPlan.room_type(pp["k"]) == into or pp["k"] == into):
+				cpos = TownPlan.centre_m(pl, pp)
+				print("into ", pp["k"], " at ", cpos)
+				break
 	print("anchor ", anchor, " biome ", map.biome(anchor.x, anchor.y))
 	PlanetMain.next_anchor = anchor
 	main = load("res://planet_game.tscn").instantiate()
