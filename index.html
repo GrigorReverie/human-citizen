@@ -110,70 +110,136 @@ body {
 		</div>
 
 		<script>
-// Human Citizen app loader: the heavy game files (engine + game data) live in a side copy that is replaced on
-// every update. version.json names them; pieces are cached on this phone and only changed pieces are fetched.
+// Human Citizen app loader. The heavy game files (engine + game data) live in a side copy (branch play-build)
+// that is replaced on every update; version.json there lists them as small content-named pieces.
+// Pieces are kept on this phone. A launch plays the copy already saved here straight away, and any newer
+// version is fetched quietly in the background (only the pieces that changed) and used on the next launch.
 (function () {
   const BASE = (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('base')) ||
     'https://raw.githubusercontent.com/GrigorReverie/human-citizen/play-build/';
+  const CACHE = 'hc-pieces', READY = 'hc-ready', OLD = 'hc-manifest';
   const realFetch = window.fetch.bind(window);
-  let manifest = null;
-  const note = (t) => { const n = document.getElementById('status-notice'); if (n) { n.style.display = 'block'; n.textContent = t; } };
-  async function getManifest() {
-    if (manifest) return manifest;
+  const note = (t) => { const n = document.getElementById('status-notice'); if (n) { n.style.display = t ? 'block' : 'none'; n.textContent = t; } };
+  const names = (m) => [].concat(m.pck.parts, m.wasm.parts);
+  const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  const log = (...a) => console.log('[hc-loader]', ...a);
+  window.hcLoader = { log: [] };
+  const track = (k, v) => { window.hcLoader[k] = v; window.hcLoader.log.push(k + ' ' + JSON.stringify(v)); };
+
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then((p) => track('persist', p)).catch(() => {});
+
+  async function latest() {
+    const r = await realFetch(BASE + 'version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('version.json ' + r.status);
+    return r.json();
+  }
+  async function missing(m, cache) {
+    const have = new Set((await cache.keys()).map((k) => k.url));   // one look, not one per piece
+    return names(m).filter((n) => !have.has(BASE + n));
+  }
+  async function jsMatches(m) {   // the engine script on the page must belong to the engine in the pieces
+    if (!m.js) return true;
     try {
-      manifest = await (await realFetch(BASE + 'version.json?t=' + Date.now(), { cache: 'no-store' })).json();
-      localStorage.setItem('hc-manifest', JSON.stringify(manifest));
-    } catch (e) {
-      const old = localStorage.getItem('hc-manifest');   // offline: run what is already on the phone
-      if (!old) { location.replace('classic.html'); return new Promise(() => {}); }   // nothing cached and no copy reachable: the classic game still opens
-      manifest = JSON.parse(old);
-    }
-    return manifest;
+      const buf = await (await realFetch('index.js')).arrayBuffer();
+      const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf))).map((b) => b.toString(16).padStart(2, '0')).join('');
+      return h.slice(0, 16) === m.js;
+    } catch (e) { return true; }
   }
-  async function piece(cache, name, done, total) {
-    const url = BASE + name;
-    let r = await cache.match(url);
-    if (!r) {
-      const net = await realFetch(url);
-      if (!net.ok) throw new Error('Download failed (' + net.status + ')');
-      const reader = net.body.getReader(); const chunks = []; let got = 0;
-      for (;;) {
-        const { done: d, value } = await reader.read();
-        if (d) break;
-        chunks.push(value); got += value.length;
-        note('Downloading the game ' + Math.round(100 * (done.n + got) / total) + '%');
+  // Fetch the pieces of m that are not on the phone yet, a few at a time, straight into the cache.
+  async function download(m, cache, onBytes) {
+    const todo = await missing(m, cache);
+    let i = 0, got = 0;
+    async function worker() {
+      while (i < todo.length) {
+        const n = todo[i++];
+        for (let tries = 0; ; tries++) {
+          try {
+            const r = await realFetch(BASE + n);
+            if (!r.ok) throw new Error('Download failed (' + r.status + ')');
+            const len = +r.headers.get('Content-Length') || 0;
+            await cache.put(BASE + n, r);
+            got += len; if (onBytes) onBytes(got);
+            break;
+          } catch (e) { if (tries >= 2) throw e; await new Promise((ok) => setTimeout(ok, 800 * (tries + 1))); }
+        }
       }
-      done.n += got;
-      const blob = new Blob(chunks);
-      await cache.put(url, new Response(blob));
-      return new Uint8Array(await blob.arrayBuffer());
     }
-    const b = new Uint8Array(await r.arrayBuffer());
-    done.n += b.length;
-    return b;
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    return todo.length;
   }
-  async function assemble(list, size, total, done) {
-    const cache = await caches.open('hc-pieces');
-    const out = new Uint8Array(size); let o = 0;
-    for (const name of list) { const b = await piece(cache, name, done, total); out.set(b, o); o += b.length; }
-    return out;
-  }
-  async function prune(m) {
-    const cache = await caches.open('hc-pieces');
-    const keep = new Set([].concat(m.pck.parts, m.wasm.parts).map((n) => BASE + n));
+  async function prune(cache, keepMs) {
+    const keep = new Set([].concat(...keepMs.filter(Boolean).map(names)).map((n) => BASE + n));
     for (const k of await cache.keys()) if (!keep.has(k.url)) await cache.delete(k);
   }
+
+  // Which copy this launch plays. Saved copy first; only a phone with nothing usable waits for a download.
+  const chosen = (async () => {
+    const cache = await caches.open(CACHE);
+    const saved = read(READY) || read(OLD);
+    const complete = saved && (await missing(saved, cache)).length === 0;
+    if (complete && await jsMatches(saved)) {
+      track('play', { version: saved.version, from: 'phone' });
+      return { m: saved, cache, saved };
+    }
+    let m;
+    try {
+      m = await latest();
+      if (complete && m.js === saved.js) {   // engine script differs but a download would not fix it: play what is here
+        track('play', { version: saved.version, from: 'phone', jsMismatch: true });
+        return { m: saved, cache, saved };
+      }
+    } catch (e) {
+      if (complete) { track('play', { version: saved.version, from: 'phone', offline: true }); return { m: saved, cache, saved }; }
+      if (!saved) { location.replace('classic.html'); return new Promise(() => {}); }   // offline, nothing saved: the classic game still opens
+      m = saved;   // offline with a partly saved copy: try what is there
+    }
+    const total = m.pck.size + m.wasm.size;
+    const fetched = await download(m, cache, (b) => note('Downloading the game ' + Math.min(99, Math.round(100 * b / total)) + '%  (only once)'));
+    note('');
+    localStorage.setItem(READY, JSON.stringify(m));
+    track('play', { version: m.version, from: 'download', pieces: fetched });
+    return { m, cache, saved: m, fresh: true };
+  })();
+
+  // After the game is going: fetch a newer version quietly for the next launch, then tidy old pieces.
+  async function background() {
+    const { m: playing, cache, fresh } = await chosen;
+    await new Promise((ok) => setTimeout(ok, 4000));   // let the game start first
+    let next = playing;
+    if (!fresh) {
+      try { next = await latest(); } catch (e) { track('update', 'offline'); return; }
+      if (next.version !== playing.version) {
+        const t0 = Date.now();
+        const n = await download(next, cache, (b) => { window.hcLoader.updateBytes = b; });
+        localStorage.setItem(READY, JSON.stringify(next));
+        track('update', { version: next.version, pieces: n, bytes: window.hcLoader.updateBytes || 0, ms: Date.now() - t0 });
+      } else track('update', 'none');
+    }
+    await prune(cache, [playing, next]);
+    localStorage.removeItem(OLD);
+  }
+
+  // Godot asks for index.wasm and index.pck: hand it the saved pieces as one stream, read piece by piece from
+  // the phone's cache, so the whole file is never held twice in memory.
+  let started = 0;
   window.fetch = async function (input, init) {
     const url = typeof input === 'string' ? input : input.url;
     const isWasm = /index\.wasm(\?|$)/.test(url), isPck = /index\.pck(\?|$)/.test(url);
     if (!isWasm && !isPck) return realFetch(input, init);
-    const m = await getManifest();
-    const total = m.pck.size + m.wasm.size;
-    const done = window.__hcDone || (window.__hcDone = { n: 0 });
+    const { m, cache } = await chosen;
     const part = isWasm ? m.wasm : m.pck;
-    const bytes = await assemble(part.parts, part.size, total, done);
-    if (isPck) prune(m).catch(() => {});
-    return new Response(bytes, { headers: { 'Content-Type': isWasm ? 'application/wasm' : 'application/octet-stream', 'Content-Length': String(bytes.length) } });
+    let i = 0;
+    const body = new ReadableStream({
+      async pull(ctl) {
+        if (i >= part.parts.length) { ctl.close(); return; }
+        const r = await cache.match(BASE + part.parts[i++]);
+        if (!r) { ctl.error(new Error('A saved game piece is missing. Reopen the game.')); localStorage.removeItem(READY); return; }
+        ctl.enqueue(new Uint8Array(await r.arrayBuffer()));
+      },
+    });
+    window.hcLoader.started = ++started;
+    if (started === 2) background().catch((e) => track('update', 'failed: ' + e.message));
+    return new Response(body, { headers: { 'Content-Type': isWasm ? 'application/wasm' : 'application/octet-stream', 'Content-Length': String(part.size) } });
   };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
