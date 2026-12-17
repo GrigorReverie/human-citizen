@@ -95,6 +95,7 @@ func _process(_delta: float) -> void:
 
 ## PLAY: the things a player wants (ships, places, quick settings); every other tab is a test tool
 func _tab_play() -> void:
+	_pixel_rows()
 	if main.has_method("_toggle_chart"):
 		# the world map lives here now (it used to be a loose MAP button on the screen)
 		_body.add_child(_label("WORLD", 12, AMBER))
@@ -395,6 +396,20 @@ func _tab_cover() -> void:
 	_body.add_child(_label("A bush hides the part of you it is tall enough to cover, so kneel or crawl. Being inside it or keeping it between you and a watcher both count. Moving makes the bush rustle and gives you away, unless the wind is already shaking everything. Two people can notice you here: the surveyor out by the wash and the pad hand by the road gate. They stop, turn and walk over; nothing is drawn over the world.", 12))
 
 
+## Pixel look (2026-12-17): size of the art pixels + the Gemini colour pass, on PLAY and SPEED
+func _pixel_rows() -> void:
+	var px = main.get("pixel")
+	if px == null:
+		return
+	_body.add_child(_label("LOOK: PIXEL ART", 12, AMBER))
+	var r := [_toggle("PAINTED (BEFORE)", px.pix == 0, func(): px.set_pix(0))]
+	for n in [2, 3, 4]:
+		r.append(_toggle("%d PX" % n, px.pix == n, func(): px.set_pix(n)))
+	_row(r)
+	_row([_toggle("GAME COLOURS", not px.colour, func(): px.set_colour(false)),
+		_toggle("GEMINI COLOURS", px.colour, func(): px.set_colour(true))])
+
+
 ## SPEED (performance round 1): what the frame costs right now, the place's budget, and the switches to compare
 func speed_text() -> String:
 	var f: Foliage = main.foliage
@@ -410,12 +425,14 @@ func speed_text() -> String:
 		"Zoom %.0f m  ·  %.1f px per metre  ·  plant groups as full meshes: %d plants, swapped: %d" % [main.rig.camera.size, lc["ppm"], lc["full"], lc["swapped"]],
 		"Shadows: %s  ·  area %.0f m  ·  baked %d times" % [sh, hf.extent, hf.mask_bakes],
 		main.quality.readout() if main.get("quality") != null else "",
+		main.pixel.readout() if main.get("pixel") != null else "",
 	])
 
 
 func _tab_speed() -> void:
 	var f: Foliage = main.foliage
 	var hf: HeightField = main.hf
+	_pixel_rows()
 	_head("Right now")
 	_sp_label = _label(speed_text(), 12)
 	_body.add_child(_sp_label)
