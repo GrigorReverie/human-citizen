@@ -44,6 +44,8 @@ static func register_all(f: Foliage) -> void:
 		_add(f, "fr:log", "log_%d" % i, fallen_log(rng, 9.0 + 3.5 * i))
 	for i in 2:
 		_add(f, "fr:stump", "stump_%d" % i, stump(rng))
+	for i in 3:
+		f.register_mesh("fr:drift", "drift_%d" % i, snow_drift(rng, 1.0 + 0.15 * i))      # rock kind: the planet's snow rock tint makes it white-blue
 	for i in 2:
 		_add(f, "fr:alder", "alder_%d" % i, alder(rng, 9.0 + 2.0 * i))
 	# palette swaps of the Halden kit (same meshes): grey granite, green meadow, tawny alpine grass, shrubs
@@ -230,6 +232,33 @@ static func fallen_log(rng: RandomNumberGenerator, l: float) -> ArrayMesh:
 		var s := Vector3(l * 0.5 * rng.randf_range(-0.6, 0.8), r * 0.8, 0)
 		var t := rng.randf_range(-0.8, 0.8) + (PI if i % 2 else 0.0)
 		_prism(b, s, s + Vector3(0.3, rng.randf_range(0.2, 0.7), sin(t) * 0.9), 0.06, 0.02, 4, BARK_DEAD)
+	return b.mesh()
+
+
+## a snow drift banked behind a rock: a low wedge along +x (the way the wind blows), steep and short upwind, a long tail downwind.
+## Unit rock size; the planet scales it with the rock. Pale vertex colours, bluer low down.
+static func snow_drift(rng: RandomNumberGenerator, k: float) -> ArrayMesh:
+	var b := _B.new()
+	var rows := 7
+	var cols := 9
+	var idx := []
+	for j in rows:
+		var row := []
+		var vz := (float(j) / (rows - 1)) * 2.0 - 1.0
+		for i in cols:
+			var u := float(i) / (cols - 1)                     # 0 upwind .. 1 tail
+			var x := lerpf(-0.9, 3.6, u) * k
+			var half := (1.0 - u * 0.85) * 1.1 * k
+			var z := vz * half
+			var env := (1.0 - vz * vz) * (smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.35, 1.0, u)) * 0.85 + 0.15 * (1.0 - u))
+			var y := 0.62 * k * env * (0.9 + 0.2 * rng.randf())
+			var low := clampf(y / (0.62 * k), 0.0, 1.0)
+			row.append(b.vert(Vector3(x, y - 0.05, z), Vector3(0.0, 1.0, 0.0), Color(0.78, 0.83, 0.92).lerp(Color(0.97, 0.98, 1.0), low)))
+		idx.append(row)
+	for j in rows - 1:
+		for i in cols - 1:
+			b.tri(idx[j][i], idx[j][i + 1], idx[j + 1][i])
+			b.tri(idx[j][i + 1], idx[j + 1][i + 1], idx[j + 1][i])
 	return b.mesh()
 
 

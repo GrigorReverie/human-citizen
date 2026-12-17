@@ -43,6 +43,7 @@ varying vec3 bt;
 varying float dryv;
 // generated planet chunks (world/planet): UV, UV2.x = the biome's ground colour r, g, b (display values), use_bt = 1
 uniform float use_bt = 0.0;
+uniform float shore_y = -1.0e9;   // local y of the lake surface (planet ground): the shore sand band sits just above it
 uniform float veg_on = 0.0;      // coarse chunks only: painted bushes where no 3D plants stand (far_cover.gdshaderinc)
 
 void vertex() {
@@ -66,10 +67,11 @@ void fragment() {
 	float n3 = wx_noise(p * 0.9 + 5.0);
 	float n4 = wx_noise(p * 3.7);
 	float big = n1 * 0.6 + n2 * 0.3 + n3 * 0.1;
-	float bed = mk.r;
+	float bed = use_bt > 0.5 ? 0.0 : mk.r;
 	float grav = mk.g;
 	float crust = mk.b;
-	float road = use_bt > 0.5 ? 0.0 : mk.a;     // planet ground carries the forest fraction in alpha instead
+	float relief = 0.0;          // height (m) the library layers add, turned into a bumped normal below
+	float road = use_bt > 0.5 ? 0.0 : mk.a;     // planet ground carries the real-crater shade in alpha instead
 	vec3 nrm = normalize(wn);
 	// ---- desert
 	vec3 col = mix(c_sand.rgb, c_bleach.rgb, smoothstep(0.5, 0.8, n1) * 0.55);
@@ -88,6 +90,7 @@ void fragment() {
 	float along = dot(p, wd) + 1.6 * wx_noise(p * 0.22);
 	float rip = sin(along * 8.0) * 0.5 + 0.5;
 	col *= 1.0 - 0.075 * rip * open_sand * smoothstep(0.3, 0.6, n2);
+	relief += 0.035 * rip * open_sand * smoothstep(0.3, 0.6, n2);      // sand ripples stand up a few cm
 	float cr = abs(wx_noise(p * 1.6 + 3.0) - 0.5);
 	float crack = (1.0 - smoothstep(0.0, 0.03, cr)) * max(crust * 0.65, bed * 0.55);
 	col = mix(col, col * 0.6, crack);
@@ -100,11 +103,22 @@ void fragment() {
 	if (use_bt > 0.5) {
 		float flat_p = smoothstep(0.93, 0.99, nrm.y);
 		float basin = smoothstep(0.4, 0.75, n2 * 0.6 + n1 * 0.4);
-		col = g_plates(col, p, dryv, flat_p, crust, basin);
-		col = g_gully(col, p, nrm, dryv);
-		col = g_scree(col, p, nrm, grav);
-		col = g_stones(col, p, grav, smoothstep(0.96, 0.85, nrm.y));
-		col = g_forest_floor(col, p, mk.a, nrm);
+		col = g_plates(col, p, floor(dryv) / 15.0, flat_p, crust, basin, relief);
+		col = g_gully(col, p, nrm, floor(dryv) / 15.0, relief);
+		col = g_scree(col, p, nrm, grav, relief);
+		col = g_stones(col, p, grav, smoothstep(0.96, 0.85, nrm.y), relief);
+		float lum_b = dot(bt, vec3(0.299, 0.587, 0.114));
+		col = g_forest_floor(col, p, smoothstep(0.65, 0.95, 1.0 - floor(dryv) / 15.0) * step(lum_b, 0.5), nrm, relief);
+		float yi = floor(dryv);
+		float cold_k = clamp((dryv - yi) / 0.99, 0.0, 1.0);
+		float dry_k = yi / 15.0;
+		float cshade = clamp((mk.a - 0.5) * 2.0, -1.0, 1.0);      // real crater: dark floor, lit rim
+		col *= 1.0 + 0.28 * cshade;
+		col = g_tundra(col, p, cold_k, nrm, relief);
+		col = g_snow(col, p, dot(bt, vec3(0.299, 0.587, 0.114)), relief);
+		col = g_craters(col, p, max(cold_k, mk.r) * flat_p, relief);
+		col = g_lava_rock(col, p, mk.r, nrm, relief);
+		col = g_shore(col, p, wp.y, shore_y, relief);
 	}
 	// tyre ruts on the road
 	float rut = road * (line(fract(mk.a * 3.0) - 0.5, 0.02));
@@ -124,6 +138,9 @@ void fragment() {
 			inner = mix(inner, inner * 0.84, line(r - (ring_radius - 6.0), 0.12));
 			inner = mix(inner, inner * 0.84, line(r - 6.0, 0.12));
 			slab = r < ring_radius ? inner : slab;
+			if (use_bt > 0.5 && r < ring_radius) {
+				slab = g_pad_wear(slab, p, ring_radius);
+			}
 			float band = step(ring_radius, r) * step(r, ring_radius + 2.5);
 			float ang = atan(p.y, p.x) * ring_radius;
 			float stripe = step(0.5, fract(ang / 2.4));
@@ -201,14 +218,23 @@ void fragment() {
 	if (veg_on > 0.5 && use_bt > 0.5) {
 		col = far_veg(p, col, pow(bt, vec3(1.0 / 2.2)), lod_px.x);
 	}
-	float vis = sun_visibility(wp, nrm, FRAGCOORD.xy);
-	vec3 lit_c = paint_light(col, nrm, vis);
+	// bumped normal from the library's relief (screen-space derivatives of the height, so it costs two instructions per pixel)
+	vec3 nrm_l = nrm;
+	if (use_bt > 0.5) {
+		vec3 dpx = dFdx(wp) + nrm * dFdx(relief);
+		vec3 dpy = dFdy(wp) + nrm * dFdy(relief);
+		vec3 nb = normalize(cross(dpx, dpy));
+		nb = dot(nb, nrm) < 0.0 ? -nb : nb;
+		nrm_l = normalize(mix(nrm, nb, 0.7));
+	}
+	float vis = sun_visibility(wp, nrm_l, FRAGCOORD.xy);
+	vec3 lit_c = paint_light(col, nrm_l, vis);
 	vec3 outc = lit_c;
 	// pale ground (snow): the tracks, the cleared path and the banks he has made, carved into the fx depth map
 	if (use_bt > 0.5 && dot(bt, vec3(0.299, 0.587, 0.114)) > 0.6) {
 		vec3 dcol;
 		vec3 lit_s = mix(lit_c, lit_c * vec3(0.86, 0.92, 1.08), (1.0 - vis) * 0.6);
-		if (fx_deform_paint(wp, lit_s, min(paint_light(col, nrm, 0.0), lit_s * vec3(0.76, 0.81, 0.93)), vec3(0.78, 0.85, 1.0), INV_VIEW_MATRIX, dcol)) {
+		if (fx_deform_paint(wp, lit_s, min(paint_light(col, nrm_l, 0.0), lit_s * vec3(0.76, 0.81, 0.93)), vec3(0.78, 0.85, 1.0), INV_VIEW_MATRIX, dcol)) {
 			outc = dcol;
 		}
 	}
