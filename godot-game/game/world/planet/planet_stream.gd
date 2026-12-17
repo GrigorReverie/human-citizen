@@ -490,6 +490,21 @@ func biome_mix(x: float, z: float) -> StringName:
 	return biome_at(x + cos(a) * r, z + sin(a) * r)
 
 
+## what the ground under a foot is. The window's rule is one biome per point, so grass and forest floor threw sand dust. Here the
+## soft-edge lattice decides: forest and grassy ground (scrub, or damp enough to carry grass) are needle/leaf litter, which takes a
+## faint print and throws nothing up; only dry ground keeps dust.
+func surface_at(p: Vector3) -> StringName:
+	var r := super.surface_at(p)
+	if r != &"dust":
+		return r
+	var bl := _blend_at(p.x, p.z)
+	if bl[4] > 0.4:
+		return &"litter"
+	if bl[3] < 0.6 or (moisture(p.x, p.z) > 0.45 and bl[3] < 0.95):
+		return &"litter"
+	return r
+
+
 func _grid(cell: Vector2i, n: int, step: float) -> Dictionary:
 	_ensure_flats(cell)
 	var ox := cell.x * CH - CH * 0.5
