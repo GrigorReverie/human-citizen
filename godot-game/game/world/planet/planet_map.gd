@@ -184,7 +184,7 @@ func places() -> Array:
 					best_s = s
 					best = Vector2(px, pz)
 			if best_s > 0.95 and _hash(cx, cz, 5) > 0.55:
-				_places.append({"kind": "town", "name": TOWN_NAMES[ti % TOWN_NAMES.size()], "pos": best})
+				_places.append({"kind": "town", "name": TOWN_NAMES[ti % TOWN_NAMES.size()], "pos": best, "n": ti + 1})
 				ti += 1
 	# caves: one per 50 km cell where the land is steep (canyon walls, mountain sides)
 	var ccell := 50_000.0

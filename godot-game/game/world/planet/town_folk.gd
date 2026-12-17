@@ -54,24 +54,27 @@ func _spawn(s: Dictionary, key: int) -> Array:
 	var n: int = s["n"]
 	_rng.seed = n * 7919 + int(absf(q.x))
 	var out: Array = []
-	var bsl: Array = TownKit.slots(s["size"], n)
-	var count: int = {"camp": 2, "outpost": 3, "hamlet": 5, "town": 6}.get(s["size"], 3)
+	var plan: Dictionary = s["plan"]
+	var count: int = {"camp": 2, "outpost": 4, "hamlet": 4, "town": 9}.get(s["size"], 3)
 	var rum := _rumours(q)
-	var door_spots: Array = []
-	for b in bsl:
-		var c: Vector2 = q + b[1]
-		door_spots.append(c + Vector2(0, 0.5 + (4.0 if b[0] != "hangar" else 5.0)))
-		var fixed := ""
-		var at := Vector2.ZERO
-		if b[0] == "cantina":
-			fixed = "Bartender"
-			at = c + Vector2(0, -4.3)
-		elif b[0] == "depot":
-			fixed = "Depot hand"
-			at = c + Vector2(-3.5, -3.7)
-		if fixed != "":
-			out.append(_person(fixed, at, key, q, rum, true, "behind the %s" % ("bar" if fixed == "Bartender" else "desk")))
-	var spots: Array = door_spots + [q + Vector2(-24, 5), q + Vector2(-8, 5), q + Vector2(8, 5), q + Vector2(24, 5), q + Vector2(-12, 18), q + Vector2(12, 18)]
+	var blds: Array = TownPlan.buildings(plan)
+	var bar_at := false
+	var desk_at := false
+	for b in blds:
+		# the barman and the depot hand stand where TownKit hangs the bar and the desk (back wall of the room)
+		var bc: Vector2 = q + (b["c"] as Vector2)
+		var fb: Vector2 = TownKit.furniture_origin(b["type"], bc, b["d"])
+		if not bar_at and b["k"] == "cantina":
+			bar_at = true
+			out.append(_person("Bartender", fb + Vector2(0, -4.3), key, q, rum, true, "behind the bar"))
+		elif not desk_at and (b["k"] == "store" or b["k"] == "genstore" or b["k"] == "cargooff"):
+			desk_at = true
+			out.append(_person("Depot hand", fb + Vector2(-3.5, -3.7), key, q, rum, true, "behind the desk"))
+	var spots: Array = []
+	for ps in TownPlan.spots(plan):
+		spots.append(q + (ps as Vector2))
+	if spots.is_empty():
+		spots.append(q + Vector2(0, 5))
 	while out.size() < count:
 		var role: String = ROLES[_rng.randi() % ROLES.size()]
 		var sp: Vector2 = spots[_rng.randi() % spots.size()]
