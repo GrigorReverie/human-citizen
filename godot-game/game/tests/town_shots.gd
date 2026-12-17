@@ -80,6 +80,19 @@ func _process(d):
 					if ch is MeshInstance3D:
 						cnt += 1
 			print("settlement ", st["size"], " parts ", st["plan"]["parts"].size(), " meshes in its chunk ", cnt)
+	if idle_at > 0 and f == idle_at + 6:
+		for st in main.place.settlements:
+			var pl: Dictionary = st["plan"]
+			var pc: Vector2 = st["q"] + TownPlan.centre_m(pl, pl["pad"])
+			var half: float = pl["pad"]["w"] * TownPlan.CELL * 0.5
+			var lo := 1.0e9
+			var hi := -1.0e9
+			for i in 9:
+				for j in 9:
+					var hh: float = main.place.height_at(pc.x + (i / 4.0 - 1.0) * half, pc.y + (j / 4.0 - 1.0) * half)
+					lo = minf(lo, hh)
+					hi = maxf(hi, hh)
+			print("pad captain ", main.captain.global_position, " q ", st["q"], " centre ", pc, " ground min ", lo, " max ", hi, " flats ", main.place._flats.size())
 	if f == frames:
 		root.get_viewport().get_texture().get_image().save_png(out)
 		print("saved ", out, " fps ", Engine.get_frames_per_second())

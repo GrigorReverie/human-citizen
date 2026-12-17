@@ -318,13 +318,29 @@ func _run() -> void:
 
 # ------------------------------------------------------------------ chunk ground
 ## builds the grid of n x n vertices (+1 margin each side) for a chunk: heights, normals, paint, biome colour
-const FLAT := Rect2(-30.0, -16.0, 60.0, 48.0)        # town ground, metres from the town centre
 const FLAT_BLEND := 10.0
 
 
-## level the ground under every town near a chunk BEFORE its mesh is made, so pads and floors sit on the ground
+## level the ground under every settlement near a chunk BEFORE its mesh is made, so pads and floors sit on the ground.
+## The level patch is the settlement's own plan (buildings + pad to the south) plus a margin, not a fixed square.
+var _flat_rect: Dictionary = {}           # same keys as _flats: Rect2 of the level patch, metres from the settlement centre
+func _flat_add(key, q: Vector2, size: String, n: int) -> void:
+	var plan := TownKit.plan_for(self, q, size, n)
+	var c: float = TownPlan.CELL
+	var pd: Dictionary = plan["pad"]
+	var top: float = -plan["cy"] * c
+	var r := Rect2(-plan["cx"] * c, top, plan["W"] * c, (pd["y"] + pd["h"] - plan["cy"]) * c - top)
+	r = r.grow(2.0)
+	var sum := 0.0
+	for i in 3:
+		for j in 3:
+			sum += super._base_height(q.x + r.position.x + r.size.x * i * 0.5, q.y + r.position.y + r.size.y * j * 0.5)
+	_flats[key] = Vector3(q.x, q.y, sum / 9.0)
+	_flat_rect[key] = r
+
+
 func _ensure_flats(cell: Vector2i) -> void:
-	var rect := Rect2(cell.x * CH - CH * 0.5 - 60.0, cell.y * CH - CH * 0.5 - 60.0, CH + 120.0, CH + 120.0)
+	var rect := Rect2(cell.x * CH - CH * 0.5 - 100.0, cell.y * CH - CH * 0.5 - 100.0, CH + 200.0, CH + 200.0)
 	var tn := 0
 	for p in map.places():
 		if p["kind"] != "town":
@@ -333,21 +349,28 @@ func _ensure_flats(cell: Vector2i) -> void:
 		var q: Vector2 = p["pos"] - anchor
 		if _flats.has(tn) or not rect.has_point(q):
 			continue
-		_flats[tn] = Vector3(q.x, q.y, super._base_height(q.x, q.y))
+		_flat_add(tn, q, "village", int(p.get("n", tn)))
 	for p in map.minor_in(Rect2(rect.position + anchor, rect.size)):
 		if p["kind"] != "outpost":
 			continue
 		var key := "o%d" % int(p["n"] * 7 + absf(p["pos"].x) * 0.001)
 		var q: Vector2 = p["pos"] - anchor
 		if not _flats.has(key):
-			_flats[key] = Vector3(q.x, q.y, super._base_height(q.x, q.y))
+			_flat_add(key, q, String(p["size"]), int(p["n"]))
 
 
 func _base_height(x: float, z: float) -> float:
-	var h := super._base_height(x, z)
-	for f in _flats.values():
-		var dx := maxf(maxf(FLAT.position.x - (x - f.x), (x - f.x) - FLAT.end.x), 0.0)
-		var dz := maxf(maxf(FLAT.position.y - (z - f.y), (z - f.y) - FLAT.end.y), 0.0)
+	return _level(x, z, super._base_height(x, z))
+
+
+## the ground height h at (x, z) after every settlement's level patch is blended in. The chunk meshes use this too
+## (they sample the map once per vertex), so the ground you see is the ground you stand on and the floors sit on.
+func _level(x: float, z: float, h: float) -> float:
+	for k in _flats:
+		var f: Vector3 = _flats[k]
+		var fr: Rect2 = _flat_rect[k]
+		var dx := maxf(maxf(fr.position.x - (x - f.x), (x - f.x) - fr.end.x), 0.0)
+		var dz := maxf(maxf(fr.position.y - (z - f.y), (z - f.y) - fr.end.y), 0.0)
 		var d := sqrt(dx * dx + dz * dz)
 		if d < FLAT_BLEND:
 			h = lerpf(f.z, h, smoothstep(0.0, FLAT_BLEND, d))
@@ -369,7 +392,7 @@ func _grid(cell: Vector2i, n: int, step: float) -> Dictionary:
 			var z := oz + j * step
 			var mh := map.height(anchor.x + x, anchor.y + z)
 			mhs[(j + 1) * w + i + 1] = mh
-			hr[(j + 1) * w + i + 1] = rel_height(x, z, mh)
+			hr[(j + 1) * w + i + 1] = _level(x, z, rel_height(x, z, mh))
 		await _slice()
 		if _dead:
 			return {}

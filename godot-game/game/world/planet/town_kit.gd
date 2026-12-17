@@ -15,6 +15,7 @@ const ORANGE := Color("d9642c")
 const WOOD := Color("8a6a46")
 const FLOOR := Color("7c7568")
 const PAD := Color("a9a79f")
+const LIFT := 0.06        # floors and pads sit this far above the level ground, so the two surfaces never share a plane (that flickered)
 
 
 ## the plan of a settlement (town_plan.gd), kept per settlement so the people and the map read the same one
@@ -107,7 +108,7 @@ static func _part(s: PlanetStream, k: String, c: Vector2, sz: Vector2, p: Dictio
 			var w2 := sz.x - 0.6
 			var d2 := sz.y - 0.6
 			var y := _base(s, c, w2, d2)
-			_box(s, c, y - 0.4, Vector3(sz.x, 0.4, sz.y), FLOOR, false)
+			_box(s, c, y - 0.4 + LIFT, Vector3(sz.x, 0.4, sz.y), FLOOR, false)
 			var m := _box(s, c, y, Vector3(w2, ht, d2), col)
 			if k == "glass" or k == "fungus":
 				m.material_override = s.main.toon(Color(K[4]))
@@ -167,26 +168,26 @@ static func _cyl(s: PlanetStream, c: Vector2, r: float, h: float, col: Color, so
 ## a flat pad (22 m) with a hazard edge, corner lights and a centre ring, like Halden's
 static func _pad(s: PlanetStream, c: Vector2, size := 22.0) -> void:
 	var y := _base(s, c, size, size)
-	_box(s, c, y - 0.4, Vector3(size, 0.4, size), PAD, false)
+	_box(s, c, y - 0.4 + LIFT, Vector3(size, 0.4, size), PAD, false)
 	for i in 4:
 		var sg := Vector2(1 if i % 2 == 0 else -1, 1 if i < 2 else -1)
 		_cyl(s, c + sg * (size * 0.5), 0.12, 1.0, ORANGE, false)
 	for e in 2:
-		_box(s, c + Vector2(0, (size * 0.5 + 0.2) * (1 if e == 0 else -1)), y, Vector3(size, 0.05, 0.4), Color("e0b020"), false)
+		_box(s, c + Vector2(0, (size * 0.5 + 0.2) * (1 if e == 0 else -1)), y + LIFT, Vector3(size, 0.05, 0.4), Color("e0b020"), false)
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()
 	tm.inner_radius = size * 0.2
 	tm.outer_radius = size * 0.2 + 0.4
 	ring.mesh = tm
 	ring.material_override = s.main.toon(Color("6d6a62"))
-	ring.position = Vector3(c.x, y + 0.04, c.y)
+	ring.position = Vector3(c.x, y + LIFT + 0.04, c.y)
 	s._cur.add_child(ring)
 
 
 ## a room: four walls (door gap `door` m wide on the +z wall, centred at `dx`), floor, roof (returned, registered to fade)
 static func _room(s: PlanetStream, c: Vector2, w: float, d: float, h: float, col: Color, door := 2.2, open_front := false) -> float:
 	var y := _base(s, c, w, d)
-	_box(s, c, y - 0.4, Vector3(w, 0.4, d), FLOOR, false)
+	_box(s, c, y - 0.4 + LIFT, Vector3(w, 0.4, d), FLOOR, false)
 	var t := 0.3
 	_box(s, c + Vector2(0, -d * 0.5), y, Vector3(w, h, t), col)                       # back
 	_box(s, c + Vector2(-w * 0.5, 0), y, Vector3(t, h, d), col)                       # left
