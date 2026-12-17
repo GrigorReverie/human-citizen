@@ -20,6 +20,7 @@ var clues: Clues
 var talk: TalkLearn
 var crew: CrewLife
 var world: WorldInfo
+var marks_view: WorldMarks
 var ghost: Ghost
 var voyage: Voyage
 
@@ -68,6 +69,9 @@ func setup(m: Node3D) -> void:
 	world.name = "WorldInfo"
 	add_child(world)
 	world.setup(m)
+	marks_view = WorldMarks.new()
+	add_child(marks_view)
+	marks_view.setup(m, self)
 	voyage = Voyage.new()
 	voyage.name = "Voyage"
 	add_child(voyage)
@@ -196,6 +200,8 @@ func drop_chalk() -> String:
 		return "No chalk."
 	var c: Vector3 = main.captain.global_position
 	marks.add("chalk", Vector2(c.x, c.z), now_hours())
+	if marks_view:
+		marks_view.refresh()
 	return "Chalk mark left here. It fades in a day unless you come back."
 
 
@@ -303,6 +309,9 @@ func scan_here() -> String:
 	var c: Vector3 = main.captain.global_position
 	var f: Vector2 = main.captain.facing if main.captain.moving_speed < 0.2 else Vector2.ZERO
 	var r := world.scan(scan_mode, Vector2(c.x, c.z), Vector2.ZERO)
+	if marks_view:
+		marks_view.ripple(Vector2(c.x, c.z), float(WorldInfo.SCAN_RANGE.get(scan_mode, 120.0)), scan_mode)
+		marks_view.refresh()
 	var modes := ["surface", "life", "air"]
 	scan_mode = modes[(modes.find(scan_mode) + 1) % 3]
 	return r["text"]

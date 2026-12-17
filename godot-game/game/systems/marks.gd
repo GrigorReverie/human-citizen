@@ -7,11 +7,13 @@ extends RefCounted
 const FADE_HOURS := 24.0
 const KINDS := {"chalk": [true, "Chalk mark"], "beacon_s": [false, "Small beacon"], "beacon_b": [false, "Big beacon"], "ping": [true, "Scan mark"]}
 
+var _uid := 0
 var marks: Array = []                   # {kind, pos: Vector2, t, seen_t, src, note, mode}
 
 
 func add(kind: String, pos: Vector2, now: float, src := "captain", note := "", mode := "world") -> Dictionary:
-	var m := {"kind": kind, "pos": pos, "t": now, "seen_t": now, "src": src, "note": note, "mode": mode}
+	_uid += 1
+	var m := {"uid": _uid, "kind": kind, "pos": pos, "t": now, "seen_t": now, "src": src, "note": note, "mode": mode}
 	marks.append(m)
 	return m
 
