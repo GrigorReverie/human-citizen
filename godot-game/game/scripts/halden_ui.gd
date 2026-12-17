@@ -406,8 +406,12 @@ func _pixel_rows() -> void:
 	for n in [2, 3, 4]:
 		r.append(_toggle("%d PX" % n, px.pix == n, func(): px.set_pix(n)))
 	_row(r)
-	_row([_toggle("GAME COLOURS", not px.colour, func(): px.set_colour(false)),
-		_toggle("GEMINI COLOURS", px.colour, func(): px.set_colour(true))])
+	_row([_toggle("GAME COLOURS", px.colour == 0, func(): px.set_colour(0)),
+		_toggle("SOFT GEMINI", px.colour == 1, func(): px.set_colour(1)),
+		_toggle("FULL GEMINI", px.colour == 2, func(): px.set_colour(2))])
+	_row([_toggle("NO OUTLINES", px.outline == 0, func(): px.set_outline(0)),
+		_toggle("SOFT OUTLINES", px.outline == 1, func(): px.set_outline(1)),
+		_toggle("DARK OUTLINES", px.outline == 2, func(): px.set_outline(2))])
 
 
 ## SPEED (performance round 1): what the frame costs right now, the place's budget, and the switches to compare

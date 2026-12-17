@@ -8,7 +8,7 @@ uniform sampler2D lut : filter_nearest, repeat_disable;
 uniform vec2 low_size = vec2(450.0, 250.0);
 uniform vec2 shift = vec2(0.0);
 uniform float pix_on = 1.0;
-uniform float lut_on = 1.0;
+uniform float lut_mix = 0.0;          // 0 = the game's own colours, 1 = the full Gemini pass
 
 vec3 grade(vec3 c) {
 	vec3 q = floor(clamp(c, 0.0, 1.0) * 31.0 + 0.5);
@@ -23,8 +23,8 @@ void fragment() {
 		uv = clamp(p / low_size, vec2(0.0), vec2(1.0));
 	}
 	vec3 c = texture(screen_tex, uv).rgb;
-	if (lut_on > 0.5) {
-		c = grade(c);
+	if (lut_mix > 0.001) {
+		c = mix(c, grade(c), lut_mix);
 	}
 	COLOR = vec4(c, 1.0);
 }

@@ -6,7 +6,9 @@ extends Node
 ## canvas layers). Sizes are named after the pictures he picked from: "3 px" = about 250 art pixels down the screen,
 ## like the Gemini picture pixelated at 3 px.
 ## The camera snaps to the pixel grid (no shimmer when walking or flying) and the leftover is shifted in the shader.
-## Link options: pix=0|2|3|4, col=0|1.
+## Link options: pix=0|2|3|4, col=0|1|2 (game / soft / Gemini colours), ol=0|1|2 (outlines off / soft / full).
+## Round 2 (Grigor 14:08Z): the Gemini colours felt forced and the dark outlines came out thick at pixel size,
+## so the game's own colours and no outlines are the default; both stay as switches.
 
 const LUT := preload("res://shaders/pixel_lut.png")
 const SHADER := preload("res://shaders/pixel_look.gdshader")
@@ -15,7 +17,11 @@ const DEFAULT_PIX := 3
 
 var main: Node
 var pix := DEFAULT_PIX            # 0 = off (the painted game as before)
-var colour := true                # the Gemini colour pass
+const COL_MIX := [0.0, 0.4, 1.0]                 # game / soft / Gemini
+const OL_K := [0.0, 0.35, 1.0]                   # outline strength x: off / soft / full
+var colour := 0
+var outline := 0
+var _ol_strength := 0.75
 var _layer: CanvasLayer
 var _rect: ColorRect
 var _mat: ShaderMaterial
@@ -28,7 +34,11 @@ func setup(m: Node, opts: Dictionary) -> void:
 	pix = int(opts.get("pix", str(DEFAULT_PIX)))
 	if not ROWS.has(pix):
 		pix = 0
-	colour = str(opts.get("col", "1")) != "0"
+	colour = clampi(int(opts.get("col", "0")), 0, 2)
+	outline = clampi(int(opts.get("ol", "0")), 0, 2)
+	if main.get("outline") != null:
+		var st = main.outline.material_override.get_shader_parameter("strength")
+		_ol_strength = float(st) if st != null else 0.75
 	_layer = CanvasLayer.new()
 	_layer.name = "PixelLook"
 	_layer.layer = 0                              # over the world and the painted effects (-1), under every HUD layer
@@ -56,15 +66,24 @@ func set_pix(n: int) -> void:
 	apply()
 
 
-func set_colour(on: bool) -> void:
-	colour = on
+func set_colour(n: int) -> void:
+	colour = n
+	apply()
+
+
+func set_outline(n: int) -> void:
+	outline = n
 	apply()
 
 
 func apply() -> void:
-	_layer.visible = pix != 0 or colour
+	_layer.visible = pix != 0 or colour != 0
 	_mat.set_shader_parameter("pix_on", 1.0 if pix != 0 else 0.0)
-	_mat.set_shader_parameter("lut_on", 1.0 if colour else 0.0)
+	_mat.set_shader_parameter("lut_mix", COL_MIX[colour])
+	if main.get("outline") != null:
+		var k: float = OL_K[outline] if pix != 0 else 1.0
+		main.outline.material_override.set_shader_parameter("strength", _ol_strength * k)
+		main.outline.visible = k > 0.0
 
 
 func scale_for(px: Vector2) -> float:
@@ -79,9 +98,9 @@ func low_size() -> Vector2:
 
 func readout() -> String:
 	if pix == 0:
-		return "pixel look off" + ("  ·  colour pass on" if colour else "")
+		return "pixel look off" + ("  ·  colour pass %d%%" % int(COL_MIX[colour] * 100) if colour else "")
 	var ls := low_size()
-	return "pixel look %d px: world drawn at %d x %d  ·  colour pass %s" % [pix, ls.x, ls.y, "on" if colour else "off"]
+	return "pixel look %d px: world drawn at %d x %d  ·  colour pass %d%%  ·  outlines %s" % [pix, ls.x, ls.y, int(COL_MIX[colour] * 100), ["off", "soft", "full"][outline]]
 
 
 func _process(_delta: float) -> void:
