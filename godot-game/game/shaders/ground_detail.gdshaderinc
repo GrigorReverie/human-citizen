@@ -123,7 +123,7 @@ vec3 g_scree(vec3 col, vec2 p, vec3 nrm, float grav, inout float hh) {
 
 // forest floor (from the old game's woodland ground): dark needle litter flecks, moss patches, bare soil showing through,
 // all in a painted band so it reads at pixel size; fades with distance like the rest
-vec3 g_forest_floor(vec3 col, vec2 p, float forest, vec3 nrm) {
+vec3 g_forest_floor(vec3 col, vec2 p, float forest, vec3 nrm, inout float hh) {
 	float amount = smoothstep(0.1, 0.6, forest);
 	float fd = g_fade(0.6);
 	if (amount * fd < 0.02) {
@@ -144,22 +144,24 @@ vec3 g_forest_floor(vec3 col, vec2 p, float forest, vec3 nrm) {
 	float across = dot(cf, vec2(-sin(ang), cos(ang)));
 	float fleck = (1.0 - smoothstep(0.03, 0.07, abs(across))) * (1.0 - smoothstep(0.12, 0.2, abs(along))) * step(0.55, h);
 	c = mix(c, litter * 0.7, fleck * 0.7);
+	hh += amount * fd * (0.07 * smoothstep(0.52, 0.66, patch_n) + 0.02 * fleck);      // moss cushions stand proud of the litter
 	return mix(col, c, amount * fd);
 }
 
 // shore sand (old game: sand at the shore, h < 4 m + noise): a pale damp band along any water, darker right at the waterline
-vec3 g_shore(vec3 col, vec2 p, float y, float water_y) {
+vec3 g_shore(vec3 col, vec2 p, float y, float water_y, inout float hh) {
 	float above = y - water_y;
 	float band = 1.3 + 2.2 * wx_noise(p * 0.12 + 5.0) + 0.5 * wx_noise(p * 0.6);
 	float k = (1.0 - smoothstep(band * 0.55, band, above)) * step(-0.2, above);
 	vec3 sand = vec3(0.87, 0.80, 0.66) * (0.94 + 0.1 * wx_noise(p * 2.2));
 	vec3 c = mix(col, sand, k * 0.85);
 	float wet = 1.0 - smoothstep(0.0, 0.5 + 0.25 * wx_noise(p * 0.8), above);
+	hh += k * 0.05 * sin(above * 9.0 + wx_noise(p * 0.5) * 6.0);      // wave-laid ripples in the sand band
 	return mix(c, c * vec3(0.72, 0.7, 0.68), wet * 0.7 * step(-0.2, above));
 }
 
 // tundra (old game: cold ground goes grey): grey-tan mottles with pale frost patches and a few embedded stones
-vec3 g_tundra(vec3 col, vec2 p, float cold, vec3 nrm) {
+vec3 g_tundra(vec3 col, vec2 p, float cold, vec3 nrm, inout float hh) {
 	float amount = smoothstep(0.15, 0.7, cold);
 	float fd = g_fade(1.5);
 	if (amount * fd < 0.02) {
@@ -170,6 +172,7 @@ vec3 g_tundra(vec3 col, vec2 p, float cold, vec3 nrm) {
 	vec3 c = mix(col, grey * (0.85 + 0.3 * n), 0.35 * amount);
 	float frost = smoothstep(0.66, 0.74, wx_noise(p * 0.22 + 41.0)) * (0.6 + 0.4 * nrm.y);
 	c = mix(c, vec3(0.86, 0.9, 0.93), frost * 0.28 * amount);
+	hh += amount * fd * (0.05 * frost + 0.04 * (n - 0.5));      // frost lies in low drifts, the ground is lumpy
 	return mix(col, c, fd);
 }
 

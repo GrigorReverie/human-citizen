@@ -50,7 +50,76 @@ func rel_height(x: float, z: float, mh: float) -> float:
 	var k := smoothstep(WINDOW_APRON, 105.0, da)
 	# lake beds are shallow in the window (at most 6 m), so a shore can be walked and read at this scale
 	var wh := mh if mh >= 0.0 else -6.0 * (1.0 - exp(mh / 150.0))
+	if mh > 40.0 and k > 0.0:
+		wh += crater_h(anchor.x + x, anchor.y + z)
 	return (wh - h0) * k
+
+
+## METEOR CRATERS (terrain library, real dips): a 120 m grid, a quarter of the cells hold one crater, only on cold high desert and
+## lava country, never within 400 m of a town or outpost. Bowl 18 to 48 m wide, depth about 15 percent of the radius, a low rim.
+## Same absolute map position -> same crater whichever way you came, so heights, collision, plants and the stills agree.
+const CRATER_CELL := 120.0
+var _crater_cache: Dictionary = {}
+var _crater_lava: FastNoiseLite
+
+
+func _crater_in_cell(cx: int, cz: int) -> Array:
+	var key := Vector2i(cx, cz)
+	if _crater_cache.has(key):
+		return _crater_cache[key]
+	var res: Array = []
+	var h1 := PlanetMap._hash(cx, cz, 301)
+	if h1 < 0.26:
+		var ax := (cx + 0.2 + 0.6 * PlanetMap._hash(cx, cz, 302)) * CRATER_CELL
+		var az := (cz + 0.2 + 0.6 * PlanetMap._hash(cx, cz, 303)) * CRATER_CELL
+		var b := map.biome(ax, az)
+		if _crater_lava == null:
+			_crater_lava = PlanetMap._mk(map.seed_value + 21, 90000.0, 2)
+		var lava := map._n01(_crater_lava, ax, az) > 0.78 and map.height(ax, az) > 320.0 and b != &"forest" and b != &"snow" and b != &"lake"
+		if b == &"cold_desert" or lava:
+			var ok := true
+			for pl in map.places():
+				if (pl["pos"] as Vector2).distance_to(Vector2(ax, az)) < 400.0:
+					ok = false
+					break
+			if ok:
+				for pl in map.minor_in(Rect2(ax - 400.0, az - 400.0, 800.0, 800.0)):
+					ok = false
+					break
+			if ok:
+				var R := 9.0 + 15.0 * PlanetMap._hash(cx, cz, 304)
+				res = [Vector3(ax, az, R)]
+	_crater_cache[key] = res
+	return res
+
+
+func crater_h(ax: float, az: float) -> float:
+	return crater_hk(ax, az).x
+
+
+## (height change m, shade -1..1): shade is -1 on a bowl floor (darker, in shadow) and up to +1 on the sunlit rim, for the ground colour
+func crater_hk(ax: float, az: float) -> Vector2:
+	var cx := floori(ax / CRATER_CELL)
+	var cz := floori(az / CRATER_CELL)
+	var out := Vector2.ZERO
+	for j in range(cz - 1, cz + 2):
+		for i in range(cx - 1, cx + 2):
+			var cs: Array = _crater_in_cell(i, j)
+			if cs.is_empty():
+				continue
+			var c: Vector3 = cs[0]
+			var dv := Vector2(ax - c.x, az - c.y)
+			var r := dv.length() / c.z
+			if r > 1.6:
+				continue
+			var d := c.z * 0.15
+			var bowl := 1.0 - smoothstep(0.0, 1.0, r)
+			var rim := exp(-pow((r - 1.05) / 0.2, 2.0))
+			out.x += -d * bowl + d * 0.4 * rim
+			var sun := 0.5 + 0.5 * (dv / maxf(dv.length(), 0.001)).dot(Vector2(-0.6, 0.8))
+			out.y += -bowl * (0.9 - 0.4 * sun) + rim * (0.35 + 0.65 * sun)
+	out.y = clampf(out.y, -1.0, 1.0)
+	return out
 
 
 func height_at(x: float, z: float) -> float:

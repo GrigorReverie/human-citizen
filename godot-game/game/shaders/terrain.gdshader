@@ -70,7 +70,8 @@ void fragment() {
 	float bed = use_bt > 0.5 ? 0.0 : mk.r;
 	float grav = mk.g;
 	float crust = mk.b;
-	float road = use_bt > 0.5 ? 0.0 : mk.a;     // planet ground carries the forest fraction in alpha instead
+	float relief = 0.0;          // height (m) the library layers add, turned into a bumped normal below
+	float road = use_bt > 0.5 ? 0.0 : mk.a;     // planet ground carries the real-crater shade in alpha instead
 	vec3 nrm = normalize(wn);
 	// ---- desert
 	vec3 col = mix(c_sand.rgb, c_bleach.rgb, smoothstep(0.5, 0.8, n1) * 0.55);
@@ -89,6 +90,7 @@ void fragment() {
 	float along = dot(p, wd) + 1.6 * wx_noise(p * 0.22);
 	float rip = sin(along * 8.0) * 0.5 + 0.5;
 	col *= 1.0 - 0.075 * rip * open_sand * smoothstep(0.3, 0.6, n2);
+	relief += 0.035 * rip * open_sand * smoothstep(0.3, 0.6, n2);      // sand ripples stand up a few cm
 	float cr = abs(wx_noise(p * 1.6 + 3.0) - 0.5);
 	float crack = (1.0 - smoothstep(0.0, 0.03, cr)) * max(crust * 0.65, bed * 0.55);
 	col = mix(col, col * 0.6, crack);
@@ -97,7 +99,6 @@ void fragment() {
 	float peb = step(0.95 - 0.14 * grav - 0.08 * bed, pk) * (1.0 - smoothstep(0.2, 0.42, length(fract(p * 6.0) - 0.5)));
 	col = mix(col, col * mix(0.62, 1.22, wx_hash(pc + 3.0)), peb * (0.35 + 0.6 * grav));
 	col *= 0.94 + 0.12 * n4;
-	float relief = 0.0;          // height (m) the library layers add, turned into a bumped normal below
 	// ---- terrain library layers (generated planet ground only; Halden keeps its hand-set look)
 	if (use_bt > 0.5) {
 		float flat_p = smoothstep(0.93, 0.99, nrm.y);
@@ -106,13 +107,17 @@ void fragment() {
 		col = g_gully(col, p, nrm, floor(dryv) / 15.0, relief);
 		col = g_scree(col, p, nrm, grav, relief);
 		col = g_stones(col, p, grav, smoothstep(0.96, 0.85, nrm.y), relief);
-		col = g_forest_floor(col, p, mk.a, nrm);
-		float dry_i = floor(dryv);
-		float cold_k = clamp((dryv - dry_i) / 0.99, 0.0, 1.0);
-		col = g_tundra(col, p, cold_k, nrm);
+		float lum_b = dot(bt, vec3(0.299, 0.587, 0.114));
+		col = g_forest_floor(col, p, smoothstep(0.65, 0.95, 1.0 - floor(dryv) / 15.0) * step(lum_b, 0.5), nrm, relief);
+		float yi = floor(dryv);
+		float cold_k = clamp((dryv - yi) / 0.99, 0.0, 1.0);
+		float dry_k = yi / 15.0;
+		float cshade = clamp((mk.a - 0.5) * 2.0, -1.0, 1.0);      // real crater: dark floor, lit rim
+		col *= 1.0 + 0.28 * cshade;
+		col = g_tundra(col, p, cold_k, nrm, relief);
 		col = g_craters(col, p, max(cold_k, mk.r) * flat_p, relief);
 		col = g_lava_rock(col, p, mk.r, nrm, relief);
-		col = g_shore(col, p, wp.y, shore_y);
+		col = g_shore(col, p, wp.y, shore_y, relief);
 	}
 	// tyre ruts on the road
 	float rut = road * (line(fract(mk.a * 3.0) - 0.5, 0.02));

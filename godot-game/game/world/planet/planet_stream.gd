@@ -574,7 +574,11 @@ func _mesh(_cell: Vector2i, n: int, step: float, g: Dictionary) -> ArrayMesh:
 			var sc: Color = bl[0]
 			var pd := paint_for(&"desert", sl, x, z)
 			var pc := paint_for(&"canyon", sl, x, z)
-			cv[k] = Color(bl[5], lerpf(pd.g, pc.g, bl[2]), lerpf(pd.b, 0.9, bl[1]), bl[4])     # r = lava, a = forest (planet ground has no bed or road)
+			var ck := 0.0
+			if mhs[gi] > 40.0:
+				ck = crater_hk(anchor.x + x, anchor.y + z).y
+			# vertex colour on planet ground: r lava, g gravel, b crust, a real-crater shade (0.5 = none, 0 dark floor, 1 lit rim)
+			cv[k] = Color(bl[5], lerpf(pd.g, pc.g, bl[2]), lerpf(pd.b, 0.9, bl[1]), 0.5 + 0.5 * ck)
 			uv[k] = Vector2(sc.r, sc.g)
 			uv2[k] = Vector2(sc.b, floorf(bl[3] * 15.0) + bl[6] * 0.99)     # dry in the whole part, cold in the fraction
 		if j % 8 == 7:
