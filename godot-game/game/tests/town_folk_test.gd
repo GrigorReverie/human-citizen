@@ -71,6 +71,31 @@ func run() -> void:
 			if not p.get_meta("fixed", false) and not p.path.is_empty() or p.lp.distance_to(x0) > 0.1:
 				moved = true
 		check("walkers walk", moved)
+	# routines: at 23:00 the locals head indoors (homes), at 19:30 for the cantina; the way in is a doorway on the south wall
+	var tf: TownFolk = null
+	for n in main.get_children():
+		if n is TownFolk:
+			tf = n
+	check("the town folk node exists", tf != null)
+	if tf != null:
+		main.systems.clock.hour = 23.0
+		var rooms: Array = []
+		for b in TownPlan.buildings(pl.settlements[0]["plan"]):
+			rooms.append(Rect2(q + (b["c"] as Vector2) - Vector2(b["w"], b["d"]) * 0.5, Vector2(b["w"], b["d"])))
+		var inside := 0
+		for t in 6:
+			for p in folk:
+				if not p.get_meta("fixed", false) and p.arrived():
+					p.dwell = 0.0
+			await frames(500)
+			inside = 0
+			for p in folk:
+				for r in rooms:
+					if r.has_point(p.lp) and not p.get_meta("fixed", false):
+						inside += 1
+			if inside > 0:
+				break
+		check("at night some locals are inside a building (%d)" % inside, inside > 0 or (pl.settlements[0]["plan"]["parts"].size() < 1))
 	main.captain.global_position = Vector3(q.x + 400.0, pl.height_at(q.x + 400.0, q.y) + 0.3, q.y)
 	await frames(120)
 	var left := 0

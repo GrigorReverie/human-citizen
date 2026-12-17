@@ -318,13 +318,29 @@ func _run() -> void:
 
 # ------------------------------------------------------------------ chunk ground
 ## builds the grid of n x n vertices (+1 margin each side) for a chunk: heights, normals, paint, biome colour
-const FLAT := Rect2(-30.0, -16.0, 60.0, 48.0)        # town ground, metres from the town centre
 const FLAT_BLEND := 10.0
 
 
-## level the ground under every town near a chunk BEFORE its mesh is made, so pads and floors sit on the ground
+## level the ground under every settlement near a chunk BEFORE its mesh is made, so pads and floors sit on the ground.
+## The level patch is the settlement's own plan (buildings + pad to the south) plus a margin, not a fixed square.
+var _flat_rect: Dictionary = {}           # same keys as _flats: Rect2 of the level patch, metres from the settlement centre
+func _flat_add(key, q: Vector2, size: String, n: int) -> void:
+	var plan := TownKit.plan_for(self, q, size, n)
+	var c: float = TownPlan.CELL
+	var pd: Dictionary = plan["pad"]
+	var top: float = -plan["cy"] * c
+	var r := Rect2(-plan["cx"] * c, top, plan["W"] * c, (pd["y"] + pd["h"] - plan["cy"]) * c - top)
+	r = r.grow(2.0)
+	var sum := 0.0
+	for i in 3:
+		for j in 3:
+			sum += super._base_height(q.x + r.position.x + r.size.x * i * 0.5, q.y + r.position.y + r.size.y * j * 0.5)
+	_flats[key] = Vector3(q.x, q.y, sum / 9.0)
+	_flat_rect[key] = r
+
+
 func _ensure_flats(cell: Vector2i) -> void:
-	var rect := Rect2(cell.x * CH - CH * 0.5 - 60.0, cell.y * CH - CH * 0.5 - 60.0, CH + 120.0, CH + 120.0)
+	var rect := Rect2(cell.x * CH - CH * 0.5 - 100.0, cell.y * CH - CH * 0.5 - 100.0, CH + 200.0, CH + 200.0)
 	var tn := 0
 	for p in map.places():
 		if p["kind"] != "town":
@@ -333,21 +349,28 @@ func _ensure_flats(cell: Vector2i) -> void:
 		var q: Vector2 = p["pos"] - anchor
 		if _flats.has(tn) or not rect.has_point(q):
 			continue
-		_flats[tn] = Vector3(q.x, q.y, super._base_height(q.x, q.y))
+		_flat_add(tn, q, "village", int(p.get("n", tn)))
 	for p in map.minor_in(Rect2(rect.position + anchor, rect.size)):
 		if p["kind"] != "outpost":
 			continue
 		var key := "o%d" % int(p["n"] * 7 + absf(p["pos"].x) * 0.001)
 		var q: Vector2 = p["pos"] - anchor
 		if not _flats.has(key):
-			_flats[key] = Vector3(q.x, q.y, super._base_height(q.x, q.y))
+			_flat_add(key, q, String(p["size"]), int(p["n"]))
 
 
 func _base_height(x: float, z: float) -> float:
-	var h := super._base_height(x, z)
-	for f in _flats.values():
-		var dx := maxf(maxf(FLAT.position.x - (x - f.x), (x - f.x) - FLAT.end.x), 0.0)
-		var dz := maxf(maxf(FLAT.position.y - (z - f.y), (z - f.y) - FLAT.end.y), 0.0)
+	return _level(x, z, super._base_height(x, z))
+
+
+## the ground height h at (x, z) after every settlement's level patch is blended in. The chunk meshes use this too
+## (they sample the map once per vertex), so the ground you see is the ground you stand on and the floors sit on.
+func _level(x: float, z: float, h: float) -> float:
+	for k in _flats:
+		var f: Vector3 = _flats[k]
+		var fr: Rect2 = _flat_rect[k]
+		var dx := maxf(maxf(fr.position.x - (x - f.x), (x - f.x) - fr.end.x), 0.0)
+		var dz := maxf(maxf(fr.position.y - (z - f.y), (z - f.y) - fr.end.y), 0.0)
 		var d := sqrt(dx * dx + dz * dz)
 		if d < FLAT_BLEND:
 			h = lerpf(f.z, h, smoothstep(0.0, FLAT_BLEND, d))
@@ -369,7 +392,7 @@ func _grid(cell: Vector2i, n: int, step: float) -> Dictionary:
 			var z := oz + j * step
 			var mh := map.height(anchor.x + x, anchor.y + z)
 			mhs[(j + 1) * w + i + 1] = mh
-			hr[(j + 1) * w + i + 1] = rel_height(x, z, mh)
+			hr[(j + 1) * w + i + 1] = _level(x, z, rel_height(x, z, mh))
 		await _slice()
 		if _dead:
 			return {}
@@ -733,8 +756,43 @@ const CAVE_SEEDS := ["deep_3", "deep_6", "deep_15", "medium_2", "medium_7", "med
 
 
 ## the map's towns and caves that lie in this chunk, at the spots the chart marks them
+## where a ship that lands here (teleport, travel) sets down, metres from the window centre: the pad of the settlement the
+## landing was aimed at, or a pad of its own at the centre when the landing is out in the open (then `_land_own` is true)
+var _land_pad := Vector2.INF
+var _land_own := false
+var _land_built := false
+func landing_pad() -> Vector2:
+	if _land_pad != Vector2.INF:
+		return _land_pad
+	_land_pad = Vector2.ZERO
+	_land_own = anchor.length() >= 50.0
+	if not _land_own:
+		return _land_pad
+	var list: Array = []
+	for p in map.places():
+		if p["kind"] == "town":
+			list.append(p)
+	list.append_array(map.minor_in(Rect2(anchor - Vector2(40, 40), Vector2(80, 80))))
+	var tn := 0
+	for p in list:
+		if p["kind"] != "town" and p["kind"] != "outpost":
+			continue
+		var q: Vector2 = p["pos"] - anchor
+		if q.length() > 40.0:
+			continue
+		var plan := TownKit.plan_for(self, q, "village" if p["kind"] == "town" else String(p["size"]), int(p.get("n", 1)))
+		_land_pad = q + TownPlan.centre_m(plan, plan["pad"])
+		_land_own = false
+		break
+	return _land_pad
+
+
 func _features(cell: Vector2i, rect: Rect2) -> void:
 	_clear_near(rect)
+	if rect.has_point(Vector2.ZERO) and landing_pad() == Vector2.ZERO and _land_own and not _land_built:
+		_land_built = true
+		TownKit._pad(self, Vector2.ZERO, 26.0)
+		_clear.append(Vector3(0.0, 0.0, 22.0))
 	var idx := 0
 	var tn := 0
 	for p in map.places():
@@ -747,7 +805,7 @@ func _features(cell: Vector2i, rect: Rect2) -> void:
 		if not rect.has_point(q) or is_water(q.x, q.y):
 			continue
 		if p["kind"] == "town":
-			_town(q, tn)
+			_town(q, int(p.get("n", tn)))
 			settlements[-1]["name"] = p["name"]
 		elif p["kind"] == "cave":
 			_cave_rock(q, p, idx, cell)
@@ -758,9 +816,8 @@ func _features(cell: Vector2i, rect: Rect2) -> void:
 		if is_water(q.x, q.y):
 			continue
 		if p["kind"] == "outpost":
-			_clear.append(Vector3(q.x, q.y, 40.0))
-			TownKit.build_outpost(self, q, p)
-			settlements.append({"q": q, "size": p["size"], "n": p["n"], "name": p["name"], "node": _cur})
+			var plan := TownKit.build_outpost(self, q, p)
+			settlements.append({"q": q, "size": p["size"], "n": p["n"], "name": p["name"], "node": _cur, "plan": plan, "hostile": p.get("hostile", false), "pos": p["pos"]})
 		else:
 			_cave_rock(q, p, idx, cell)
 
@@ -778,10 +835,17 @@ func _clear_near(rect: Rect2) -> void:
 		if _clear_seen.has(k):
 			continue
 		var q: Vector2 = p["pos"] - anchor
-		var r := 14.0 if p["kind"] == "cave" else 48.0
 		if not rect.has_point(q):
 			_clear_seen[k] = true
-			_clear.append(Vector3(q.x, q.y, r))
+			if p["kind"] == "cave":
+				_clear.append(Vector3(q.x, q.y, 14.0))
+			else:
+				# a settlement just over the edge: keep off the plan's own footprint (site + pad), not a guess
+				var plan := TownKit.plan_for(self, q, "village" if p["kind"] == "town" else String(p["size"]), int(p.get("n", 1)))
+				_clear.append(Vector3(q.x, q.y, TownPlan.CELL * maxf(plan["W"], plan["H"]) * 0.55))
+				var pd: Dictionary = plan["pad"]
+				var pc := q + TownPlan.centre_m(plan, pd)
+				_clear.append(Vector3(pc.x, pc.y, pd["w"] * TownPlan.CELL * 0.75))
 
 
 func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> MeshInstance3D:
@@ -806,9 +870,8 @@ func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> MeshInstance3
 
 ## a greybox town (world/planet/town_kit.gd): landing pad + two walk-in buildings of the four types
 func _town(q: Vector2, idx: int) -> void:
-	_clear.append(Vector3(q.x, q.y, 48.0))
-	TownKit.build(self, q, idx)
-	settlements.append({"q": q, "size": "town", "n": idx, "name": "", "node": _cur})
+	var plan := TownKit.build(self, q, idx)
+	settlements.append({"q": q, "size": "town", "n": idx, "name": "", "node": _cur, "plan": plan})
 
 
 ## a cave rock like Halden's: mouth square to the camera, solid all round except the mouth; the lip is where the

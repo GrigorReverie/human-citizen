@@ -9,6 +9,7 @@ extends "res://scripts/halden_main.gd"
 static var map_seed := 7
 static var next_anchor := Vector2.INF
 static var waypoint := Vector2.INF       # a course set on the world map (map metres): the HUD arrow points at it; survives a travel reload
+static var cleared_camps := {}           # raider camps (PlanetMap.place_key) whose raiders are all down; they do not come back
 static var visited: Array = []           # map points landed at this session (revealed on the chart)
 
 var map: PlanetMap
@@ -197,6 +198,8 @@ func nearest_places(kind: String, n: int) -> Array:
 	var c: Vector2 = place.anchor + Vector2(captain.global_position.x, captain.global_position.z)
 	var out: Array = []
 	for p in map.places_of(kind):
+		if not PlanetMap.shown(p):
+			continue
 		out.append({"name": p["name"], "pos": p["pos"], "km": (p["pos"] as Vector2).distance_to(c) / 1000.0})
 	out.sort_custom(func(a, b): return a["km"] < b["km"])
 	return out.slice(0, n)

@@ -36,6 +36,7 @@ var content: Control
 var apps := {}
 var frame_rect := Rect2()         # where the sheet sits when fully up (tests read it)
 var tall := true                  # upright phone: sheet from the bottom; sideways: from the right
+var full := false                 # the sheet fills the whole screen (the MAP app: tap the map)
 var _anim := 0.0                  # 0 down .. 1 up
 var _swipe := {}                  # pointer id -> [start pos, start ms, frame]
 var _shut := {}                   # pointer id -> start pos (a drag on the tabs that may close the sheet)
@@ -147,6 +148,7 @@ static func glyph(ci: CanvasItem, app: String, c: Vector2, s: float, col: Color)
 # ------------------------------------------------------------------ the sheet
 class Sheet extends Control:
 	var tall := true
+	var full := false
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -157,7 +159,11 @@ class Sheet extends Control:
 	func _draw() -> void:
 		var sb := MgStyle.box(MgStyle.a(MgStyle.GLASS, MobiGlas.SHEET_A), MgStyle.a(MgStyle.CREAM, 0.30), 1, 18)
 		var r := Rect2(Vector2.ZERO, size)
-		if tall:
+		if full:
+			sb.set_corner_radius_all(0)
+			sb.set_border_width_all(0)
+			draw_style_box(sb, r)
+		elif tall:
 			sb.corner_radius_bottom_left = 0
 			sb.corner_radius_bottom_right = 0
 			sb.border_width_bottom = 0
@@ -170,7 +176,7 @@ class Sheet extends Control:
 			sb.border_width_right = 0
 			r.size.x += 2.0
 			draw_style_box(sb, r)
-		var y: float = MobiGlas.TAB_H + (MobiGlas.HANDLE_H if tall else float(get_meta("top", 0.0)))
+		var y: float = MobiGlas.TAB_H + (MobiGlas.HANDLE_H if tall and not full else float(get_meta("top", 0.0)))
 		draw_line(Vector2(14, y), Vector2(size.x - 14.0 - float(get_meta("right", 0.0)), y), MgStyle.a(MgStyle.CREAM, 0.20), 1.0)
 
 
@@ -247,10 +253,19 @@ func open(id := "") -> void:
 	show_app(id)
 
 
+## the sheet over the whole screen (or back to the half sheet)
+func set_full(on: bool) -> void:
+	if full == on:
+		return
+	full = on
+	_layout()
+
+
 func close() -> void:
 	if not is_open:
 		return
 	is_open = false
+	full = false
 	_shut.clear()
 	if main.has_method("note_closed"):
 		main.note_closed()
@@ -347,7 +362,7 @@ func _lift_view() -> void:
 	var ease := 1.0 - pow(1.0 - _anim, 3.0)
 	var mpp: float = rig.camera.size / maxf(vs.y, 1.0)       # metres per screen point
 	var want := Vector2.ZERO
-	if frame_rect.size != Vector2.ZERO:
+	if frame_rect.size != Vector2.ZERO and not full:
 		if tall:
 			want.y = -frame_rect.size.y * 0.5 * mpp * ease
 		else:
@@ -362,9 +377,12 @@ func _layout() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	var sa: Vector4 = main.safe
 	tall = vs.y >= vs.x
-	frame.tall = tall
+	frame.tall = tall and not full
+	frame.full = full
 	var r: Rect2
-	if tall:
+	if full:
+		r = Rect2(Vector2.ZERO, vs)
+	elif tall:
 		var h := clampf(vs.y * 0.47, 330.0, 560.0)
 		var w := minf(vs.x, 820.0)
 		r = Rect2((vs.x - w) * 0.5, vs.y - h, w, h)
@@ -373,15 +391,17 @@ func _layout() -> void:
 		r = Rect2(vs.x - w2, 0, w2, vs.y)
 	frame_rect = r
 	var ease := 1.0 - pow(1.0 - _anim, 3.0)
-	if tall:
+	if full:
+		frame.position = r.position
+	elif tall:
 		frame.position = Vector2(r.position.x, r.position.y + (1.0 - ease) * (r.size.y + 12.0))
 	else:
 		frame.position = Vector2(r.position.x + (1.0 - ease) * (r.size.x + 12.0), r.position.y)
 	frame.size = r.size
 	frame.set_meta("top", sa.x + 6.0)
-	frame.set_meta("right", sa.y if not tall else 0.0)
-	var top := HANDLE_H if tall else sa.x + 6.0
-	var right := 10.0 + (sa.y if not tall else 0.0)
+	frame.set_meta("right", sa.y if (full or not tall) else 0.0)
+	var top := HANDLE_H if (tall and not full) else sa.x + 6.0
+	var right := 10.0 + (sa.y if (full or not tall) else 0.0)
 	var bottom := maxf(10.0, sa.z) + 4.0
 	var tw := (r.size.x - 10.0 - right) / float(tabs.size())
 	for i in tabs.size():
@@ -429,6 +449,8 @@ func _sheet_input(ev: InputEvent) -> void:
 			if (tall and d.y > SHUT_DRAG and absf(d.x) < d.y) or (not tall and d.x > SHUT_DRAG and absf(d.y) < d.x):
 				_shut.clear()
 				close()
+		return
+	if full:
 		return
 	var top: float = HANDLE_H if tall else main.safe.x + 6.0
 	if pressed and pos.y <= top + TAB_H:

@@ -164,7 +164,11 @@ func with_markers(marker: Vector2 = Vector2.INF, you: Vector2 = Vector2.INF) -> 
 			"cave": _dot(im, q, 2, Color("2b2118"))
 	for p in map.minor_places():
 		var q2 := world_to_px(p["pos"])
-		if p["kind"] == "outpost":
+		if not PlanetMap.shown(p):
+			continue
+		if p.get("hostile", false):
+			_dot(im, q2, 2, Color("c2402f"))
+		elif p["kind"] == "outpost":
 			_dot(im, q2, 1, Color("e8dcc0"))
 		elif (not fog) or _is_known(p["pos"]):
 			_dot(im, q2, 1, Color("2b2118"))

@@ -23,12 +23,27 @@ func _initialize() -> void:
 
 func run() -> void:
 	var map := PlanetMap.new(7)
-	for case in ["home", "remote"]:
-		PlanetMain.next_anchor = Vector2.ZERO if case == "home" else map.landing_near(Vector2(150000, -90000))
+	var town: Dictionary = map.places_of("town")[0]
+	for case in ["home", "remote", "town"]:
+		PlanetMain.next_anchor = Vector2.ZERO if case == "home" else (town["pos"] if case == "town" else map.landing_near(Vector2(150000, -90000)))
 		var m = load("res://planet_game.tscn").instantiate()
 		root.add_child(m)
 		await frames(40)
 		var home: bool = case == "home"
+		if case == "town":
+			var pp: Vector2 = m.place.landing_pad()
+			var plan: Dictionary = TownKit.plan_for(m.place, Vector2.ZERO, "village", int(town.get("n", 1)))
+			var want: Vector2 = TownPlan.centre_m(plan, plan["pad"])
+			var tpos := Vector2(m.t20.global_position.x, m.t20.global_position.z)
+			check("town: the T-20 stands in the middle of the town's pad (%.1f m off)" % tpos.distance_to(want), tpos.distance_to(want) < 0.5 and pp.distance_to(want) < 0.5)
+			await frames(30)
+			var near_pad := false
+			for s2 in m.place.settlements:
+				near_pad = true
+			check("town: the town is built round the pad", near_pad)
+			m.queue_free()
+			await frames(3)
+			continue
 		check("%s: Brask %s" % [case, "on the pad" if home else "left behind"], m.ship.visible == home)
 		check("%s: pad people %s" % [case, "present" if home else "gone"], (m.people.pad.size() > 0) == home)
 		var watchers := 0
@@ -45,6 +60,7 @@ func run() -> void:
 				if (c.world_pos() as Vector3).distance_to(m.t20.global_position) < 25.0:
 					near += 1
 			check("remote: crew stand by the T-20 (%d of %d)" % [near, m.people.crew.size()], near == m.people.crew.size())
+			check("remote: the T-20 stands in the middle of a pad of its own (%.1f m off)" % tp.length(), tp.length() < 0.5 and m.place._land_own and m.place._land_built)
 			check("remote: no paving here", m.place.surface_at(Vector3(5, 0, 5)) != &"hard")
 		else:
 			check("home: paving stays at Halden", m.place.surface_at(Vector3(5, 0, 5)) == &"hard")

@@ -106,6 +106,23 @@ func _flow() -> HFlowContainer:
 	return f
 
 
+## icon chips (a line icon + one word); `more` = a small chevron: it opens another set of choices
+func _ic(g: String, text: String, lit: bool, more: bool, fn: Callable) -> IconChip:
+	var ch := IconChip.new(g, text, lit, more)
+	ch.tapped.connect(fn)
+	return ch
+
+
+const GL := {"hold": "hold", "guard": "guard", "look": "look", "scan": "scan", "hunt": "target", "watch": "watch", "cover": "cover", "ship": "board",
+	"relaxed": "stand", "sneak": "sneak", "combat": "gun", "line": "line", "column": "column", "wedge": "wedge", "spread": "spread",
+	"return": "return_fire", "will": "fire"}
+
+
+func _go_to(pg: String) -> void:
+	P["pg"] = pg
+	_build()
+
+
 func _build() -> void:
 	for c in col.get_children():
 		col.remove_child(c)
@@ -126,81 +143,63 @@ func _build() -> void:
 		"then1":
 			for t in THEN1:
 				var k: String = t[0]
-				row.add_child(_chip(String(t[1]), P["act"] == k, func():
+				row.add_child(_ic(String(GL[k]), String(t[1]), P["act"] == k, false, func():
 					P["act"] = k
 					_build()))
-			row.add_child(_chip("More", false, func():
-				P["pg"] = "then2"
-				_build()))
+			row.add_child(_ic("more", "More", P["act"] in ["watch", "cover", "ship"], true, func(): _go_to("then2")))
 		"then2":
 			for t in THEN2:
 				var k: String = t[0]
-				row.add_child(_chip(String(t[1]), P["act"] == k, func():
+				row.add_child(_ic(String(GL[k]), String(t[1]), P["act"] == k, false, func():
 					P["act"] = k
 					_build()))
-			row.add_child(_chip("Back", false, func():
-				P["pg"] = "then1"
-				_build()))
+			row.add_child(_ic("back", "Back", false, false, func(): _go_to("then1")))
 		"stance":
 			var cur := _same("stance") if P["stance"] == "" else String(P["stance"])
 			for t in STANCES:
 				var k: String = t[0]
-				row.add_child(_chip(String(t[1]), cur == k, func():
+				row.add_child(_ic(String(GL[k]), String(t[1]), cur == k, false, func():
 					P["stance"] = k
-					P["pg"] = "then1"
-					_build()))
-			row.add_child(_chip("Back", false, func():
-				P["pg"] = "then1"
-				_build()))
+					_go_to("then1")))
+			row.add_child(_ic("back", "Back", false, false, func(): _go_to("then1")))
 		"form":
 			for t in FORMS:
 				var k: String = t[0]
-				row.add_child(_chip(String(t[1]), form == k, func():
+				row.add_child(_ic(String(GL[k]), String(t[1]), form == k, false, func():
 					form = k
-					P["pg"] = "then1"
-					_build()))
-			row.add_child(_chip("Back", false, func():
-				P["pg"] = "then1"
-				_build()))
+					_go_to("then1")))
+			row.add_child(_ic("back", "Back", false, false, func(): _go_to("then1")))
 		_:
 			var cur2 := _same("roe") if P["roe"] == "" else String(P["roe"])
 			for t in ROES:
 				var k: String = t[0]
-				row.add_child(_chip(String(t[1]), cur2 == k, func():
+				var g: String = "hold_fire" if k == "hold" else String(GL[k])
+				row.add_child(_ic(g, String(t[1]), cur2 == k, false, func():
 					P["roe"] = k
-					P["pg"] = "then1"
-					_build()))
-			row.add_child(_chip("Back", false, func():
-				P["pg"] = "then1"
-				_build()))
+					_go_to("then1")))
+			row.add_child(_ic("back", "Back", false, false, func(): _go_to("then1")))
 	col.add_child(row)
 	col.add_child(MgStyle.label("SETTINGS", 11, MgStyle.a(MgStyle.CREAM, 0.65), 1, true))
 	var st := _flow()
 	var cs := _same("stance") if P["stance"] == "" else String(P["stance"])
-	st.add_child(_chip(cs.capitalize() if cs != "" else "Stance", pg == "stance", func():
-		P["pg"] = "stance"
-		_build()))
-	st.add_child(_chip(form.capitalize(), pg == "form", func():
-		P["pg"] = "form"
-		_build()))
+	st.add_child(_ic(String(GL.get(cs, "stand")), cs.capitalize() if cs != "" else "Stance", pg == "stance", true, func(): _go_to("stance")))
+	st.add_child(_ic(String(GL[form]), form.capitalize(), pg == "form", true, func(): _go_to("form")))
 	var cr := _same("roe") if P["roe"] == "" else String(P["roe"])
 	var rn := "Fire rule"
+	var rg := "fire"
 	for t in ROES:
 		if t[0] == cr:
 			rn = String(t[1])
-	st.add_child(_chip(rn, pg == "fire", func():
-		P["pg"] = "fire"
-		_build()))
-	st.add_child(_chip("Careful", careful, func():
+			rg = "hold_fire" if cr == "hold" else String(GL[cr])
+	st.add_child(_ic(rg, rn, pg == "fire", true, func(): _go_to("fire")))
+	st.add_child(_ic("careful", "Careful", careful, false, func():
 		careful = not careful
 		_build()))
 	col.add_child(st)
 	var tk := HBoxContainer.new()
 	tk.add_theme_constant_override("separation", 8)
-	var go := _chip("Go", true, _go)
-	go.custom_minimum_size = Vector2(96, 40)
-	tk.add_child(go)
-	tk.add_child(_chip("Cancel", false, cancel))
+	tk.add_child(_ic("go", "Go", true, false, _go))
+	tk.add_child(_ic("x", "Cancel", false, false, cancel))
 	col.add_child(tk)
 	_place()
 

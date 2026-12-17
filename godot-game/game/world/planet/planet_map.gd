@@ -184,7 +184,7 @@ func places() -> Array:
 					best_s = s
 					best = Vector2(px, pz)
 			if best_s > 0.95 and _hash(cx, cz, 5) > 0.55:
-				_places.append({"kind": "town", "name": TOWN_NAMES[ti % TOWN_NAMES.size()], "pos": best})
+				_places.append({"kind": "town", "name": TOWN_NAMES[ti % TOWN_NAMES.size()], "pos": best, "n": ti + 1})
 				ti += 1
 	# caves: one per 50 km cell where the land is steep (canyon walls, mountain sides)
 	var ccell := 50_000.0
@@ -291,7 +291,25 @@ func _outpost_in_cell(cx: int, cz: int) -> Dictionary:
 	var r := _hash(cx, cz, 99)
 	var size := "camp" if r < 0.55 else ("outpost" if r < 0.88 else "hamlet")
 	var nm := "%s %s" % [OUT_PRE[int(_hash(cx, cz, 97) * OUT_PRE.size())], OUT_SUF[int(_hash(cx, cz, 98) * OUT_SUF.size())]]
-	return {"kind": "outpost", "name": nm, "pos": best, "size": size, "n": int(_hash(cx, cz, 96) * 1000.0)}
+	# about a third of the camps are raider camps: they stay off the map until found
+	var raiders := size == "camp" and _hash(cx, cz, 95) < 0.36
+	if raiders:
+		nm = "Raiders at " + nm
+	return {"kind": "outpost", "name": nm, "pos": best, "size": size, "n": int(_hash(cx, cz, 96) * 1000.0), "hostile": raiders}
+
+
+## raider camps he has found out about (by sight, scan or a rumour): key = place_key(place). Survives a travel reload.
+static var found_hostile := {}
+
+
+static func place_key(pl: Dictionary) -> String:
+	var q: Vector2 = pl["pos"]
+	return "m%d_%d" % [roundi(q.x), roundi(q.y)]
+
+
+## a place the charts may show: raider camps only once found
+static func shown(pl: Dictionary) -> bool:
+	return not pl.get("hostile", false) or found_hostile.has(place_key(pl))
 
 
 func _cave_in_cell(cx: int, cz: int) -> Dictionary:
