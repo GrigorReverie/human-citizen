@@ -455,8 +455,34 @@ func _tab_speed() -> void:
 		_toggle("BAKED ONCE", hf.still_shadows, func():
 			hf.still_shadows = true
 			hf.sun_changed())])
+	_black_box_section()
 	_head("Readout at the top: fps, draws, triangles (always on)")
 	_body.add_child(_label("Plants smaller than the card size on screen are drawn as one painted card each (painted from the same plant at this exact camera angle, lit by the same sun), and below 1.5 px they melt into the ground colour. Bushes within 10 m of the captain and the landmarks always stay full. When nothing big moves, shadows are worked out once and reused; while the ship or the sun moves they are live.", 12))
+
+
+## the crash monitor (scripts/black_box.gd): last session's verdict, the history, copy + fake crash
+func _black_box_section() -> void:
+	var bb: BlackBox = main.get("black_box")
+	if bb == null:
+		return
+	_head("Last session (crash monitor)")
+	var v := bb.verdict
+	var line := "Nothing to report: the last session ended cleanly." if not v.get("unclean", false) else "%s, about %s." % [v.get("title", ""), bb.when_text(float(bb.prev.get("t", 0)))]
+	if bb.prev.is_empty():
+		line = "No earlier session on this phone yet."
+	_body.add_child(_label(line, 12))
+	var b_show := _button("SHOW LAST REPORT")
+	var b_copy := _button("COPY REPORT")
+	var b_fake := _button("FAKE A CRASH")
+	_row([b_show, b_copy, b_fake])
+	b_show.pressed.connect(func():
+		show_panel(false)
+		bb.show_card())
+	b_copy.pressed.connect(func(): bb.copy_report())
+	b_fake.pressed.connect(func():
+		show_panel(false)
+		bb.fake_crash())
+	_body.add_child(_label("Earlier unexpected endings:\n" + bb.history_text(), 12))
 
 
 func _toggle(text: String, on: bool, fn: Callable) -> Button:

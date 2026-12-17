@@ -19,7 +19,12 @@ const CSTEP := 8.5
 const FINE_R := 300.0
 const COARSE_R := 1100.0
 const SKIRT := 3.0
-const HOP_M := 12000.0
+## Grigor 12-17 ("should be seamless"): the re-anchor restarts the scene, which felt like a teleport the moment he left the seat far from the
+## start (the ring built at once there). float32 is still 4 mm fine at 40 km, so the restart waits until then; the stream builds the detail
+## around the ship as it flies instead (catch-up budget + look-ahead below).
+const HOP_M := 40000.0
+const CATCH_BUDGET_US := 14000    # frame budget for chunk builds while the ground right round the ship is still missing its detail
+const LOOK_AHEAD_S := 2.5         # the plan also covers where the ship will be this many seconds from now (capped)
 ## MID chunks (Grigor 12-17: "the further I fly the less detail, it needs to be progressive as I fly and as I gain or lose altitude"):
 ## the 8.5 m ground of a coarse chunk plus the plants, bushes and rocks of a fine one (pixel rule: cards, melting to the ground tint),
 ## no collision. About a quarter of a fine chunk's build cost, so a phone can keep up while flying; they fill the ring between the
@@ -28,6 +33,8 @@ const MID_R_MAX := 520.0
 
 var chunks := {}                  # Vector2i -> {node, fine, mat, foliage, hm}
 var focus: Node3D
+var _vel := Vector2.ZERO          # the focus' velocity (m/s, smoothed): the plan looks ahead along it
+var catching_up := false          # true while the ground near the ship waits for its detail (the build budget is raised)
 var _speed := 0.0                 # how fast the focus moves (m/s, smoothed): fast = wide view, so fewer of the expensive 2.5 m chunks
 var _last_fp := Vector2(1.0e9, 1.0e9)
 var _poll_dt := 0.0
@@ -152,6 +159,8 @@ func _process(delta: float) -> void:
 			var v := (fpv - _last_fp).length() / maxf(_poll_dt, 0.05)
 			# nothing flies at 600 m/s here: a jump that big is a teleport / hop, and the new place wants its fine ring at once
 			_speed = 0.0 if v > 600.0 else lerpf(_speed, minf(v, 400.0), 0.5)
+			var vv: Vector2 = (fpv - _last_fp) / maxf(_poll_dt, 0.05)
+			_vel = Vector2.ZERO if v > 600.0 else _vel.lerp(vv, 0.5)
 		_last_fp = fpv
 		_poll_dt = 0.0
 		_plan(fpv)
@@ -218,16 +227,28 @@ func _plan(p: Vector2) -> void:
 	var c0 := cell_of(p.x - coarse_r, p.y - coarse_r)
 	var c1 := cell_of(p.x + coarse_r, p.y + coarse_r)
 	var want := {}
+	var ahead := _vel * LOOK_AHEAD_S
+	if ahead.length() > 220.0:
+		ahead = ahead.normalized() * 220.0
+	var pa := p + ahead
+	var missing_near := false
 	for j in range(c0.y, c1.y + 1):
 		for i in range(c0.x, c1.x + 1):
 			var cell := Vector2i(i, j)
-			var d := cell_dist(cell, p)
+			var d := minf(cell_dist(cell, p), cell_dist(cell, pa))
+			if d < fine_r and cell_dist(cell, p) < 0.45 * fine_r and (not chunks.has(cell) or int(chunks[cell]["lvl"]) < 2):
+				missing_near = true
 			if d < fine_r:
 				want[cell] = 2
 			elif d < mid_r:
 				want[cell] = 1
 			elif d < coarse_r:
 				want[cell] = 0
+	# the ground right round the ship has no detail yet (he just arrived, or stopped after a fast run): raise the build budget until it has
+	# (the quality governor keeps the last word: when the phone is struggling it only gets a smaller raise)
+	catching_up = missing_near and _speed < 60.0
+	var raise_us := CATCH_BUDGET_US if detail_k >= 0.99 else 7000
+	budget_us = raise_us if catching_up else 5000
 	for cell in want:
 		_drop_q.erase(cell)
 		var lvl: int = want[cell]
