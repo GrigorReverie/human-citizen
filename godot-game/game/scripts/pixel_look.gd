@@ -9,11 +9,22 @@ extends Node
 ## Link options: pix=0|2|3|4, col=0|1|2 (game / soft / Gemini colours), ol=0|1|2 (outlines off / soft / full).
 ## Round 2 (Grigor 14:08Z): the Gemini colours felt forced and the dark outlines came out thick at pixel size,
 ## so the game's own colours and no outlines are the default; both stay as switches.
+## Round 3 (Grigor 15:20Z): the pixel size adapts. AUTO (default): 2 px zoomed in, 3 px normal, 4 px zoomed out or flying
+## high/fast (the camera widens with speed and height, so camera.size covers all of it), with hysteresis and a pause between
+## changes. The quality governor coarsens the pixels first (before it cuts anything else) when the phone struggles.
+## Far detail (plant cards, melt, FarSleep) is counted in ART pixels because it reads the scaled viewport.
 
 const LUT := preload("res://shaders/pixel_lut.png")
 const SHADER := preload("res://shaders/pixel_look.gdshader")
 const ROWS := {2: 375.0, 3: 250.0, 4: 188.0}       # art pixels down the screen for each size
-const DEFAULT_PIX := 3
+const DEFAULT_PIX := -1                           # -1 = AUTO
+const PIX_QUALITY_K := [1.0, 0.85, 0.75, 0.65, 0.55]   # governor level -> rows multiplier (coarser pixels first)
+const AUTO_DOWN := [24.0, 40.0]                   # camera.size (m of screen height) under which pixels go finer: 3 -> 2 at 24, 2 -> 3 at 40
+const AUTO_UP := [100.0, 135.0]                   # 3 -> 4 at 135, 4 -> 3 at 100
+const SWITCH_PAUSE := 0.8
+var auto := true
+var _auto_pix := 3
+var _hold := 0.0
 
 var main: Node
 var pix := DEFAULT_PIX            # 0 = off (the painted game as before)
@@ -31,9 +42,12 @@ var _scale_before := 1.0
 func setup(m: Node, opts: Dictionary) -> void:
 	main = m
 	process_priority = 1000                       # after the camera rig has placed the camera this frame
-	pix = int(opts.get("pix", str(DEFAULT_PIX)))
+	var want := str(opts.get("pix", "auto"))
+	auto = want == "auto"
+	pix = 3 if auto else int(want)
 	if not ROWS.has(pix):
 		pix = 0
+		auto = false
 	colour = clampi(int(opts.get("col", "0")), 0, 2)
 	outline = clampi(int(opts.get("ol", "0")), 0, 2)
 	if main.get("outline") != null:
@@ -55,10 +69,12 @@ func setup(m: Node, opts: Dictionary) -> void:
 	apply()
 
 
-func set_pix(n: int) -> void:
+func set_pix(n: int) -> void:                       # n = -1: AUTO
 	if pix == 0 and n != 0:
 		_scale_before = get_viewport().scaling_3d_scale
-	pix = n if ROWS.has(n) else 0
+	auto = n == -1
+	pix = 3 if auto else (n if ROWS.has(n) else 0)
+	_auto_pix = pix if pix != 0 else 3
 	if pix == 0:
 		get_viewport().scaling_3d_scale = _scale_before
 		if main.has_method("_fit_resolution"):
@@ -87,7 +103,30 @@ func apply() -> void:
 
 
 func scale_for(px: Vector2) -> float:
-	return clampf(ROWS[pix] / maxf(minf(px.x, px.y), 1.0), 0.05, 1.0)
+	var k := 1.0
+	var q = main.get("quality")
+	if q != null:
+		k = PIX_QUALITY_K[clampi(q.level, 0, 4)]
+	return clampf(ROWS[pix] * k / maxf(minf(px.x, px.y), 1.0), 0.05, 1.0)
+
+
+func _tend_auto(delta: float, cam_size: float) -> void:
+	_hold = maxf(_hold - delta, 0.0)
+	if _hold > 0.0:
+		return
+	var n := pix
+	if pix == 3:
+		if cam_size < AUTO_DOWN[0]:
+			n = 2
+		elif cam_size > AUTO_UP[1]:
+			n = 4
+	elif pix == 2 and cam_size > AUTO_DOWN[1]:
+		n = 3
+	elif pix == 4 and cam_size < AUTO_UP[0]:
+		n = 3
+	if n != pix:
+		pix = n
+		_hold = SWITCH_PAUSE
 
 
 func low_size() -> Vector2:
@@ -100,13 +139,15 @@ func readout() -> String:
 	if pix == 0:
 		return "pixel look off" + ("  ·  colour pass %d%%" % int(COL_MIX[colour] * 100) if colour else "")
 	var ls := low_size()
-	return "pixel look %d px: world drawn at %d x %d  ·  colour pass %d%%  ·  outlines %s" % [pix, ls.x, ls.y, int(COL_MIX[colour] * 100), ["off", "soft", "full"][outline]]
+	return "pixel look %s%d px: world drawn at %d x %d  ·  colour pass %d%%  ·  outlines %s" % ["auto " if auto else "", pix, ls.x, ls.y, int(COL_MIX[colour] * 100), ["off", "soft", "full"][outline]]
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if pix == 0:
 		return
 	var vp := get_viewport()
+	if auto and main.get("rig") != null:
+		_tend_auto(delta, main.rig.camera.size)
 	var want := scale_for(Vector2(vp.size))
 	if not is_equal_approx(vp.scaling_3d_scale, want):
 		vp.scaling_3d_scale = want                 # holds against the quality governor's resolution steps

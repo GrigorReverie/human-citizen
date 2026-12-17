@@ -402,9 +402,10 @@ func _pixel_rows() -> void:
 	if px == null:
 		return
 	_body.add_child(_label("LOOK: PIXEL ART", 12, AMBER))
-	var r := [_toggle("PAINTED (BEFORE)", px.pix == 0, func(): px.set_pix(0))]
+	var r := [_toggle("PAINTED (BEFORE)", px.pix == 0, func(): px.set_pix(0)),
+		_toggle("AUTO", px.auto and px.pix != 0, func(): px.set_pix(-1))]
 	for n in [2, 3, 4]:
-		r.append(_toggle("%d PX" % n, px.pix == n, func(): px.set_pix(n)))
+		r.append(_toggle("%d PX" % n, px.pix == n and not px.auto, func(): px.set_pix(n)))
 	_row(r)
 	_row([_toggle("GAME COLOURS", px.colour == 0, func(): px.set_colour(0)),
 		_toggle("SOFT GEMINI", px.colour == 1, func(): px.set_colour(1)),

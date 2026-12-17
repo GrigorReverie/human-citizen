@@ -25,7 +25,8 @@ func _process(delta: float) -> void:
 	if _t > 0.0 or cam == null:
 		return
 	_t = EVERY
-	var px_per_m := float(cam.get_viewport().get_visible_rect().size.y) / maxf(cam.size, 1.0)
+	# counted in the pixels the world is really drawn in (art pixels when the pixel look is on)
+	var px_per_m := float(cam.get_viewport().get_visible_rect().size.y) * cam.get_viewport().scaling_3d_scale / maxf(cam.size, 1.0)
 	var f: Vector3 = focus.global_position if focus != null else cam.global_position
 	asleep_count = 0
 	for w in watched:
