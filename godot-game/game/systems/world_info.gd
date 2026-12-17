@@ -153,8 +153,8 @@ static func fold(points: Array, cell: float) -> Array:
 
 
 # ------------------------------------------------------------------ the scanner
-func scan(mode: String, at: Vector2, facing := Vector2.ZERO) -> Dictionary:
-	var rng: float = SCAN_RANGE.get(mode, 120.0)
+func scan(mode: String, at: Vector2, facing := Vector2.ZERO, scale := 1.0) -> Dictionary:
+	var rng: float = SCAN_RANGE.get(mode, 120.0) * scale
 	var focused := facing != Vector2.ZERO
 	if focused:
 		rng *= 1.6

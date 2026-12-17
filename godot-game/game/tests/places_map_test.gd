@@ -72,6 +72,9 @@ func run() -> void:
 	if app != null:
 		app.set_range(1)
 		await frames(10)
+		var before: String = app.card_lines()[0] if not app.card_lines().is_empty() else ""
+		app._scan()
+		check("SCAN chip works from the map and reports on the card", app.card_lines()[0] == "Scan" and app._l_scan.text.begins_with("Scan:"), str(app.card_lines()))
 		app._toggle("radar")
 		app._toggle("terr")
 		await frames(15)
