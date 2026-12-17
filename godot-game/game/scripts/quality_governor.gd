@@ -16,6 +16,8 @@ const UP_AFTER := 10.0
 const LOCK_AFTER_DOWN := 15.0      # no step up this long after a step down (no flicker)
 const START_AFTER := 8.0           # the first seconds are loading, not play
 const CARD_K := [1.0, 1.8, 1.8, 1.8, 1.8]
+## the mid ring's reach per level
+const MID_K := [1.0, 0.55, 0.25, 0.0, 0.0]
 const DETAIL_K := [1.0, 0.8, 0.8, 0.8, 0.8]
 const SHADOW_Q := [2, 2, 0, 0, 0]  # RenderingServer soft shadow filter quality (2 = the project's setting)
 const RES_K := [1.0, 1.0, 1.0, 0.85, 0.72]
@@ -75,6 +77,8 @@ func apply(l: int) -> void:
 	Foliage.quality_k = CARD_K[l]
 	if main != null and main.get("place") != null and main.place.get("detail_k") != null:
 		main.place.detail_k = DETAIL_K[l]
+		if main.place.get("mid_k") != null:
+			main.place.mid_k = MID_K[l]               # the mid ring (plants + rocks beyond the fine ground) is the first far detail to give way
 	RenderingServer.directional_soft_shadow_filter_set_quality(SHADOW_Q[l])
 	var vp := get_viewport()
 	vp.scaling_3d_scale = _base_scale * RES_K[l]

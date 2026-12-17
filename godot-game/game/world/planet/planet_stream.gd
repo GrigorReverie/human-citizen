@@ -20,6 +20,11 @@ const FINE_R := 300.0
 const COARSE_R := 1100.0
 const SKIRT := 3.0
 const HOP_M := 12000.0
+## MID chunks (Grigor 12-17: "the further I fly the less detail, it needs to be progressive as I fly and as I gain or lose altitude"):
+## the 8.5 m ground of a coarse chunk plus the plants, bushes and rocks of a fine one (pixel rule: cards, melting to the ground tint),
+## no collision. About a quarter of a fine chunk's build cost, so a phone can keep up while flying; they fill the ring between the
+## fine chunks and the painted coarse ground, as wide as the plants can still be seen at the current zoom.
+const MID_R_MAX := 520.0
 
 var chunks := {}                  # Vector2i -> {node, fine, mat, foliage, hm}
 var focus: Node3D
@@ -29,6 +34,11 @@ var _poll_dt := 0.0
 var alt := 0.0                    # the flying ship's height above the ground (0 on foot): detail thins as it climbs
 var detail_k := 1.0               # quality governor (round B): 1 = full reach, lower = the ground detail ends sooner
 var fine_r := FINE_R
+var mid_r := 0.0
+var mid_k := 1.0                  # 0 = no mid ring (tests, A/B)
+var loaded_mid := 0
+var _mid := false                 # true while a MID chunk is being scatter-built (no solids, no small clutter)
+var _lod_i := 0
 var coarse_r := COARSE_R
 var sfoliage: StreamFoliage
 var budget_us := 5000
@@ -157,6 +167,32 @@ func _process(delta: float) -> void:
 	if _hf_dirty and not _busy:
 		_hf_dirty = false
 		_update_hf_ground(Vector2(focus.global_position.x, focus.global_position.z))
+	_tend_mid_lod()
+
+
+## the pixel rule of the MID chunks' plants: a few chunks a frame, all within ~6 frames (their own Foliage does not process)
+func _tend_mid_lod() -> void:
+	if loaded_mid <= 0:
+		return
+	var n := 0
+	var seen := 0
+	for cell in chunks:
+		var c: Dictionary = chunks[cell]
+		if int(c["lvl"]) != 1:
+			continue
+		seen += 1
+		if seen <= _lod_i:
+			continue
+		var f: Foliage = c["foliage"]
+		f.lod_on = sfoliage.lod_on
+		f.lod_card_px = sfoliage.lod_card_px
+		f.update_lod()
+		n += 1
+		_lod_i = seen
+		if n >= 6:
+			return
+	_lod_i = 0
+
 
 
 ## what should exist now round the captain p (local metres): queue what is missing, drop what is far
@@ -170,6 +206,15 @@ func _plan(p: Vector2) -> void:
 	var fast := smoothstep(35.0, 90.0, _speed)
 	fine_r = FINE_R * detail_k * (1.0 - smoothstep(60.0, 350.0, alt)) * lerpf(1.0, 0.35, fast)
 	coarse_r = COARSE_R * detail_k * (1.0 - smoothstep(1200.0, 3500.0, alt))
+	# how far the plants can still be seen: the view is `size` m tall, a ~1.2 m plant melts into the ground tint under ~1.5 px
+	var vsz := 72.0
+	var vpx := 450.0
+	if sfoliage.camera != null and is_instance_valid(sfoliage.camera) and is_inside_tree() and get_viewport() != null:
+		vsz = sfoliage.camera.size
+		vpx = get_viewport().size.y * get_viewport().scaling_3d_scale
+	var lim := maxf(vpx * 0.8, 120.0)
+	mid_r = minf(MID_R_MAX, 1.3 * vsz) * detail_k * mid_k * (1.0 - smoothstep(0.8 * lim, 1.6 * lim, vsz)) * (1.0 - smoothstep(400.0, 1500.0, alt))
+	mid_r = minf(mid_r, coarse_r)
 	var c0 := cell_of(p.x - coarse_r, p.y - coarse_r)
 	var c1 := cell_of(p.x + coarse_r, p.y + coarse_r)
 	var want := {}
@@ -178,18 +223,22 @@ func _plan(p: Vector2) -> void:
 			var cell := Vector2i(i, j)
 			var d := cell_dist(cell, p)
 			if d < fine_r:
-				want[cell] = true
+				want[cell] = 2
+			elif d < mid_r:
+				want[cell] = 1
 			elif d < coarse_r:
-				want[cell] = false
+				want[cell] = 0
 	for cell in want:
 		_drop_q.erase(cell)
-		var fine: bool = want[cell]
+		var lvl: int = want[cell]
 		var have: Dictionary = chunks.get(cell, {})
-		if have.is_empty() or (fine and not have["fine"]):
-			_queue[cell] = fine
-		elif not fine and have["fine"] and cell_dist(cell, p) > fine_r + CH * 0.7:
-			_drop(cell)
-			_queue[cell] = false
+		if have.is_empty() or lvl > int(have["lvl"]):
+			_queue[cell] = lvl
+		elif lvl < int(have["lvl"]):
+			var dd := cell_dist(cell, p)
+			if (have["lvl"] == 2 and dd > fine_r + CH * 0.7) or (have["lvl"] == 1 and dd > mid_r + CH * 0.7):
+				_drop(cell)
+				_queue[cell] = lvl
 	for cell in chunks.keys():
 		if not want.has(cell) and cell_dist(cell, p) > coarse_r + CH * 0.7:
 			_drop_q[cell] = true
@@ -218,7 +267,9 @@ func _drop(cell: Vector2i) -> void:
 	var c: Dictionary = chunks.get(cell, {})
 	if c.is_empty():
 		return
-	if c["fine"]:
+	if int(c["lvl"]) == 1:
+		loaded_mid -= 1
+	elif c["fine"]:
 		loaded_fine -= 1
 		if c["foliage"]:
 			sfoliage.detach(c["foliage"])
@@ -240,17 +291,28 @@ func _run() -> void:
 	var best := Vector2i.ZERO
 	var bd := 1.0e12
 	for cell in _queue:
-		var d := cell_dist(cell, p) - ((400.0 * (1.0 - smoothstep(35.0, 90.0, _speed))) if _queue[cell] else 0.0)    # fine ones first (not while fast)
+		# ground first (a cell with no chunk at all), then the plants of the mid ring, then fine chunks (not while fast)
+		var lv: int = _queue[cell]
+		var bias := 0.0
+		if not chunks.has(cell):
+			bias = 2000.0
+		elif lv == 1:
+			bias = 200.0
+		elif lv == 2:
+			bias = 400.0 * (1.0 - smoothstep(35.0, 90.0, _speed))
+		var d := cell_dist(cell, p) - bias
 		if d < bd:
 			bd = d
 			best = cell
-	var fine: bool = _queue[best]
+	var lvl: int = _queue[best]
 	_queue.erase(best)
 	_t0 = Time.get_ticks_usec()
-	if fine:
+	if lvl == 2:
 		await _build_fine(best)
+	elif lvl == 1 and chunks.has(best):
+		await _build_mid(best)
 	else:
-		await _build_coarse(best)
+		await _build_coarse(best)          # (a mid cell with no ground yet gets the cheap ground first; _plan queues the upgrade)
 	_busy = false
 
 
@@ -431,9 +493,69 @@ func _build_coarse(cell: Vector2i) -> void:
 	node.add_child(mi)
 	_add_coarse_water(node, cell, g)
 	_root.add_child(node)
-	chunks[cell] = {"node": node, "fine": false, "mat": null, "foliage": null, "hm": PackedFloat32Array()}
+	chunks[cell] = {"node": node, "fine": false, "lvl": 0, "mat": null, "foliage": null, "hm": PackedFloat32Array()}
 	loaded_coarse += 1
 	chunk_builds += 1
+
+
+## a MID chunk: the 8.5 m ground of a coarse chunk with this chunk's plants and rocks (same seed as the fine one, so they do not
+## change when the chunk later becomes fine), no collision, not in the place's bush list
+func _build_mid(cell: Vector2i) -> void:
+	var g: Dictionary = await _grid(cell, CN, CSTEP)
+	if _dead:
+		return
+	var mesh: ArrayMesh = await _mesh(cell, CN, CSTEP, g)
+	if _dead or mesh == null:
+		return
+	var node := Node3D.new()
+	node.name = "M%d_%d" % [cell.x, cell.y]
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _coarse_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+	_add_coarse_water(node, cell, g)
+	await _slice()
+	if _dead:
+		return
+	var f := Foliage.new()
+	f.name = "Foliage"
+	f.melt_rocks = true
+	f.set_process(false)                     # the stream refreshes its pixel rule (and it must not touch the movers' shader globals)
+	f.camera = sfoliage.camera
+	f.focus = sfoliage.focus
+	var rect := Rect2(cell.x * CH - CH * 0.5, cell.y * CH - CH * 0.5, CH, CH)
+	node.add_child(f)
+	_cur = node
+	foliage = f
+	_mid = true
+	if f.mats.has("rock"):
+		var rt: Vector4 = ROCK_TINT.get(biome_at(rect.get_center().x, rect.get_center().y), Vector4(1, 1, 1, 0))
+		f.mats["rock"].set_shader_parameter("rock_tint", Vector3(rt.x, rt.y, rt.z))
+		f.mats["rock"].set_shader_parameter("rock_mix", rt.w)
+	if _wants_firs(cell):
+		ForestKit.register_all(f)
+		if tree_mat == null:
+			tree_mat = ShaderMaterial.new()
+			tree_mat.shader = TREE
+		for nm in ForestKit.names:
+			f.mesh_mats[nm] = tree_mat
+	_clear_near(rect)
+	await _scatter_chunk(cell, rect)
+	_mid = false
+	foliage = sfoliage
+	_cur = null
+	if _dead:
+		return
+	f.commit(main.hf)
+	if chunks.has(cell):
+		_drop(cell)                          # the plain coarse ground it replaces
+	_root.add_child(node)
+	f.update_lod()
+	chunks[cell] = {"node": node, "fine": false, "lvl": 1, "mat": null, "foliage": f, "hm": PackedFloat32Array()}
+	loaded_mid += 1
+	chunk_builds += 1
+	_hf_dirty = true
 
 
 func _build_fine(cell: Vector2i) -> void:
@@ -520,7 +642,7 @@ func _build_fine(cell: Vector2i) -> void:
 	if main and main.get("hf") != null and main.hf:
 		main.hf.min_top = maxf(main.hf.min_top, top + 20.0)
 	var lake := _add_lake(node, cell, hm)
-	chunks[cell] = {"node": node, "fine": true, "mat": mat, "foliage": f, "hm": hm, "lake": lake,
+	chunks[cell] = {"node": node, "fine": true, "lvl": 2, "mat": mat, "foliage": f, "hm": hm, "lake": lake,
 		"himg": Image.create_from_data(FN, FN, false, Image.FORMAT_RF, hm.to_byte_array())}
 	sfoliage.attach(f, rect)
 	loaded_fine += 1
@@ -572,6 +694,18 @@ func _add_coarse_water(node: Node3D, cell: Vector2i, g: Dictionary) -> void:
 	mi.material_override = _sheet_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
+
+
+## MID chunks keep the plants and the big rocks only: grass tufts and small stones are specks from up there and cost draws.
+## (The random draws still happen, so the same chunk later built as fine has every plant where this one had it.)
+const MID_SKIP := ["rock:boulderS", "rock:slab", "rock:scree"]
+func _put(key: String, x: float, z: float, scl: float, kind: String, dens := 0.0, block := false, sink := 0.0) -> void:
+	if _mid and (kind == "grass" or MID_SKIP.has(key)):
+		if not foliage.variants(key).is_empty():
+			_rng.randi()
+			_rng.randf()
+		return
+	super(key, x, z, scl, kind, dens, block, sink)
 
 
 func free_spot(x: float, z: float, margin := 0.0) -> bool:
@@ -853,6 +987,8 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 	await _slice()
 	if _dead:
 		return
+	if _mid:
+		return                                  # no twigs and pebbles on the mid ring: too small to see from there
 	for i in 80:
 		var cx := x0 + _rng.randf() * CH
 		var cz := z0 + _rng.randf() * CH
@@ -863,6 +999,8 @@ func _scatter_chunk(cell: Vector2i, rect: Rect2) -> void:
 
 ## solids (rocks, trunks) belong to the chunk being built, so they go when it goes
 func _solid_cyl(base: Vector3, radius: float, height: float, force := false) -> void:
+	if _mid:
+		return
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var sh := CylinderShape3D.new()

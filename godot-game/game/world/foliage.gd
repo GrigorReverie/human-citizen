@@ -47,6 +47,7 @@ var _prev := {}
 # pixel rule
 var lod_on := true               # lod=0 on the link: everything full, plant turns not snapped (the "before")
 var lod_card_px := CARD_PX
+var melt_rocks := false          # true on the streamed planet's mid chunks: rocks melt with the clutter rule (3 px) instead of staying full
 static var quality_k := 1.0           # the quality governor (round B) pushes painted cards closer when the phone struggles
 var camera: Camera3D
 var focus: Node3D               # the captain: bushes round him stay full meshes
@@ -215,6 +216,8 @@ func commit(hf: HeightField) -> void:
 			rep *= inf["rad"]                        # twigs and pebbles read as specks across the patch: keep them while the patch is 3+ px
 		elif KINDS[kind][0] > 0.0:
 			rep *= maxf(inf["h"], inf["rad"] * 1.6)
+		elif melt_rocks and kind == "rock":
+			rep *= inf["rad"] * 2.0                  # the mid ring of the streamed planet: a boulder melts while it is under ~3 px
 		else:
 			rep = -1.0                               # rocks and cliffs: always full (round 1)
 		groups.append({"mi": mi, "rep": rep, "c": p["c"], "near": KINDS[kind][2] > 0.0, "card": card})
