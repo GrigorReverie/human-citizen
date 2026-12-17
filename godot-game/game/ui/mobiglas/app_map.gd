@@ -27,6 +27,16 @@ var rng := 1                     # the range shown: index into MapRanges.NAMES
 var world: PlanetChartView      # the live world map (planet game): the same chart as the full-screen one, following you
 var _info: Label
 var pin := Vector2.INF
+var show_places := true           # PLACES: the places you have found (pins), camps that move on
+var show_radar := false           # RADAR: a ring round you with people, watchers and the ship (what the scanner and your eyes can't be sure of)
+var show_terr := false            # TERRITORY: who holds the land you know of
+var sel_place: Dictionary = {}    # the place tapped last (card at the bottom of the map)
+var hits: Array = []              # [[screen point, place]] of the pins drawn last, for taps
+var radar_n := 0
+var _layers: HBoxContainer
+var _l_places: MgStyle.Chip
+var _l_radar: MgStyle.Chip
+var _l_terr: MgStyle.Chip
 var lines_minor := PackedVector2Array()   # world x z pairs
 var lines_major := PackedVector2Array()
 var _lines_done := false
@@ -106,7 +116,7 @@ class MapView extends Control:
 		accept_event()
 
 	func zoom(k: float) -> void:
-		span = clampf(span * k, 30.0, 380.0)
+		span = clampf(span * k, 30.0, app.span_max())
 		queue_redraw()
 
 	func _press(id: int, pos: Vector2, down: bool) -> void:
@@ -140,7 +150,7 @@ class MapView extends Control:
 			var ps: Array = _ptr.values()
 			var d: float = ps[0]["pos"].distance_to(ps[1]["pos"])
 			if d > 10.0:
-				span = clampf(span * _pinch / d, 30.0, 380.0)
+				span = clampf(span * _pinch / d, 30.0, app.span_max())
 				_pinch = d
 			queue_redraw()
 			return
@@ -172,6 +182,121 @@ class MapView extends Control:
 				continue
 			draw_line(to_map(a), to_map(b), col, w, true)
 
+
+	func _kind_icon(c: Vector2, kind: String, col: Color, r: float) -> void:
+		match kind:
+			"town", "hamlet":
+				draw_rect(Rect2(c - Vector2(r, r * 0.7), Vector2(r * 2.0, r * 1.4)), MgStyle.a(col, 0.25))
+				draw_polyline(PackedVector2Array([c + Vector2(-r, r * 0.7), c + Vector2(-r, -r * 0.7), c + Vector2(0, -r * 1.5), c + Vector2(r, -r * 0.7), c + Vector2(r, r * 0.7), c + Vector2(-r, r * 0.7)]), col, 1.4, true)
+			"outpost":
+				draw_rect(Rect2(c - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), MgStyle.a(col, 0.25))
+				draw_rect(Rect2(c - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), col, false, 1.4)
+			"camp":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 1.3), c + Vector2(r * 1.2, r), c + Vector2(-r * 1.2, r)]), MgStyle.a(col, 0.25))
+				draw_polyline(PackedVector2Array([c + Vector2(0, -r * 1.3), c + Vector2(r * 1.2, r), c + Vector2(-r * 1.2, r), c + Vector2(0, -r * 1.3)]), col, 1.4, true)
+			"cave":
+				draw_arc(c + Vector2(0, r * 0.6), r, PI, TAU, 14, col, 1.6, true)
+				draw_line(c + Vector2(-r, r * 0.6), c + Vector2(r, r * 0.6), col, 1.4, true)
+			"ruin":
+				draw_polyline(PackedVector2Array([c + Vector2(0, -r * 1.2), c + Vector2(r * 1.2, 0), c + Vector2(0, r * 1.2), c + Vector2(-r * 1.2, 0), c + Vector2(0, -r * 1.2)]), col, 1.4, true)
+			"water":
+				draw_arc(c, r, 0, TAU, 16, MgStyle.WATER, 1.4, true)
+			_:
+				draw_arc(c, r * 0.8, 0, TAU, 14, col, 1.4, true)
+
+	func _draw_territory(you: Vector2) -> void:
+		var f := MgStyle.font(1, true)
+		for t in app.main.systems.world.territories(true):
+			var c := to_map(t["pos"])
+			var r: float = float(t["r"]) * scale_px()
+			if c.x + r < 0.0 or c.y + r < 0.0 or c.x - r > size.x or c.y - r > size.y or r < 3.0:
+				continue
+			var col: Color = t["color"]
+			draw_circle(c, r, MgStyle.a(col, 0.14))
+			draw_arc(c, r, 0, TAU, 48, MgStyle.a(col, 0.6), 1.3, true)
+			if r > 26.0:
+				draw_string(f, c + Vector2(-r, -r - 4.0), String(t["faction"]).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 10, MgStyle.a(col.lightened(0.35), 0.9))
+
+	func _draw_places(you: Vector2) -> void:
+		var f := MgStyle.font(1, true)
+		var wi: WorldInfo = app.main.systems.world
+		var view := Rect2(to_world(Vector2.ZERO), size / scale_px()).grow(6.0)
+		var pts := []
+		for p in wi.poi_list(true):
+			if p["kind"] in ["building", "service", "view"] or not view.has_point(p["pos"]):
+				continue
+			pts.append({"pos": p["pos"], "name": p["name"], "p": p})
+		app.hits.clear()
+		for g in WorldInfo.fold(pts, 16.0 / scale_px()):
+			var c := to_map(g["pos"])
+			if g["stack"]:
+				draw_circle(c, 9.0, MgStyle.a(MgStyle.INK, 0.75))
+				draw_arc(c, 9.0, 0, TAU, 20, MgStyle.a(MgStyle.CREAM, 0.8), 1.2, true)
+				draw_string(f, c + Vector2(-9, 4), str(g["items"].size()), HORIZONTAL_ALIGNMENT_CENTER, 18.0, 12, MgStyle.CREAM)
+				app.hits.append([c, g["items"][0]["p"]])
+				continue
+			var p: Dictionary = g["items"][0]["p"]
+			var lit: bool = not app.sel_place.is_empty() and app.sel_place.get("id", "") == p["id"]
+			var col: Color = MgStyle.AMBER if lit else MgStyle.CREAM
+			if p["faction"] != "" and wi.factions.has(p["faction"]) and not lit:
+				col = (wi.factions[p["faction"]]["color"] as Color).lightened(0.45)
+			draw_circle(c, 10.5, MgStyle.a(MgStyle.INK, 0.55))
+			_kind_icon(c, p["kind"], col, 5.0)
+			if p.get("mobile", false):
+				draw_arc(c, 13.0, 0, TAU, 20, MgStyle.a(col, 0.5), 1.0, true)
+				draw_arc(c, 17.0, 0.3, 1.0, 6, MgStyle.a(col, 0.35), 1.0, true)
+			if span < 300.0 or lit:
+				draw_string(f, c + Vector2(13, 4), String(p["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 150.0, 11, MgStyle.a(col, 0.95))
+			app.hits.append([c, p])
+
+	func _draw_radar(you: Vector2) -> void:
+		var wi: WorldInfo = app.main.systems.world
+		var rr: float = app.radar_range()
+		var c := to_map(you)
+		var rp := rr * scale_px()
+		var f := MgStyle.font(1, true)
+		var green := Color(0.62, 0.78, 0.55)
+		for k in [1.0, 0.5]:
+			draw_arc(c, rp * k, 0, TAU, 64, MgStyle.a(green, 0.35 if k == 1.0 else 0.2), 1.1, true)
+		draw_string(f, c + Vector2(4, -rp - 4.0), "%s M" % roundi(rr) if rr < 1000.0 else "%.1f KM" % (rr / 1000.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MgStyle.a(green, 0.8))
+		# the sweep: a line that turns, with a fading tail
+		var ang := fmod(Time.get_ticks_msec() * 0.0012, TAU)
+		for i in 10:
+			var a := ang - float(i) * 0.07
+			draw_line(c, c + Vector2(cos(a), sin(a)) * rp, MgStyle.a(green, 0.30 * (1.0 - float(i) / 10.0)), 1.4)
+		var n := 0
+		for k in wi.radar(you, rr):
+			if k["kind"] == "place":
+				continue
+			var bp := to_map(k["pos"])
+			var ba := fposmod(ang - atan2(k["pos"].y - you.y, k["pos"].x - you.x), TAU)
+			var glow := clampf(1.0 - ba / TAU, 0.35, 1.0)    # blips flare as the sweep passes
+			match k["kind"]:
+				"ship":
+					draw_rect(Rect2(bp - Vector2(4, 4), Vector2(8, 8)), MgStyle.a(MgStyle.AMBER, glow), false, 1.6)
+				"watcher":
+					draw_circle(bp, 4.0, MgStyle.a(MgStyle.BLOOD, glow))
+				_:
+					draw_circle(bp, 3.2, MgStyle.a(green.lightened(0.3), glow))
+			n += 1
+		app.radar_n = n
+
+
+	func _draw_card(f: Font, f2: Font) -> void:
+		var lines: Array = app.card_lines()
+		if lines.is_empty():
+			return
+		var h := 8.0 + 17.0 * lines.size()
+		var r := Rect2(10, size.y - h - 22.0, size.x - 20.0, h)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.07, 0.07, 0.08, 0.78)
+		sb.border_color = MgStyle.a(MgStyle.CREAM, 0.3)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(8)
+		draw_style_box(sb, r)
+		for i in lines.size():
+			draw_string(f2 if i == 0 else f, r.position + Vector2(10, 17 + 17 * i), String(lines[i]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20.0, 14 if i == 0 else 12, MgStyle.AMBER if i == 0 else MgStyle.a(MgStyle.CREAM, 0.85))
+
 	func _draw() -> void:
 		var m = app.main
 		var intel: SquadIntel = m.intel
@@ -189,6 +314,9 @@ class MapView extends Control:
 				draw_circle(tc, tr, MgStyle.a(MgStyle.CREAM, 0.30))
 			else:
 				draw_circle(tc, tr, Color(0.60, 0.68, 0.46, 0.26))
+		var you_w := SquadIntel.flat(m.captain.global_position)
+		if app.show_terr:
+			_draw_territory(you_w)
 		# your ship
 		var ship: Node3D = m.ship
 		_hull(ship.global_transform, [Vector2(29, 0), Vector2(17, -6.5), Vector2(2, -7.5), Vector2(-8, -16), Vector2(-17, -16),
@@ -208,6 +336,10 @@ class MapView extends Control:
 			var c := to_map(SquadIntel.flat(p.world_pos()))
 			draw_circle(c, 7.0, Color(p.color.r, p.color.g, p.color.b, 0.9))
 			draw_arc(c, 7.0, 0, TAU, 20, MgStyle.a(MgStyle.CREAM, 0.8), 1.0, true)
+		if app.show_places:
+			_draw_places(you_w)
+		if app.show_radar:
+			_draw_radar(you_w)
 		# you, with the way you face
 		var cap = m.captain
 		var you := to_map(SquadIntel.flat(cap.global_position))
@@ -221,6 +353,7 @@ class MapView extends Control:
 			draw_circle(pc + Vector2(0, -12), 7.0, MgStyle.AMBER)
 			draw_colored_polygon(PackedVector2Array([pc, pc + Vector2(-5, -9), pc + Vector2(5, -9)]), MgStyle.AMBER)
 			draw_circle(pc + Vector2(0, -12), 2.6, MgStyle.INK)
+		_draw_card(f, f2)
 		# north + scale + frame
 		draw_string(f2, Vector2(12, 22), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MgStyle.a(MgStyle.CREAM, 0.8))
 		draw_line(Vector2(16, 28), Vector2(16, 40), MgStyle.a(MgStyle.CREAM, 0.6), 1.2)
@@ -252,6 +385,7 @@ func build() -> void:
 	_clear = MgStyle.Chip.new("Clear")
 	_clear.tapped.connect(func():
 		pin = Vector2.INF
+		sel_place = {}
 		map.queue_redraw())
 	_centre = MgStyle.Chip.new("Centre")
 	_centre.tapped.connect(func():
@@ -279,6 +413,18 @@ func build() -> void:
 	_shrink.visible = false
 	_shrink.tapped.connect(func(): mg.set_full(false))
 	add_child(_shrink)
+	_layers = HBoxContainer.new()
+	_layers.add_theme_constant_override("separation", 6)
+	add_child(_layers)
+	_l_places = MgStyle.Chip.new("Places", true)
+	_l_places.tapped.connect(func(): _toggle("places"))
+	_l_radar = MgStyle.Chip.new("Radar")
+	_l_radar.tapped.connect(func(): _toggle("radar"))
+	_l_terr = MgStyle.Chip.new("Territory")
+	_l_terr.tapped.connect(func(): _toggle("terr"))
+	for c in [_l_places, _l_radar, _l_terr]:
+		_layers.add_child(c)
+
 
 
 ## Grigor 2026-12-17: tap the map in the half sheet and it goes full screen. The first tap only grows it (no pin);
@@ -358,6 +504,7 @@ func _show_range() -> void:
 	if world != null:
 		world.visible = rng in MapRanges.SPANS
 	_row.visible = rng == 1
+	_layers.visible = rng == 1
 	mg.header("MAP · " + MapRanges.TITLES[rng])
 	bar.queue_redraw()
 	relayout(size)
@@ -381,10 +528,13 @@ func relayout(sz: Vector2) -> void:
 	bar.position = Vector2.ZERO
 	bar.size = Vector2(sz.x, 30.0)
 	var full := Vector2(sz.x, maxf(80.0, sz.y - top))
-	var near := Vector2(sz.x, maxf(80.0, sz.y - top - rh - 8.0))
+	var lay := 40.0
+	var near := Vector2(sz.x, maxf(80.0, sz.y - top - rh - lay - 8.0))
 	for v in [map, ship_plan, system_view]:
-		v.position = Vector2(0, top)
+		v.position = Vector2(0, top + (lay if v == map else 0.0))
 		v.size = near if v == map else full
+	_layers.position = Vector2(0, top)
+	_layers.size = Vector2(sz.x, lay - 2.0)
 	if world != null:
 		world.position = Vector2(0, top)
 		world.size = full
@@ -426,14 +576,77 @@ func tick(_dt: float) -> void:
 	_run.visible = has
 	_clear.visible = has
 	_centre.visible = not map.follow
+	_l_places.lit = show_places
+	_l_radar.lit = show_radar
+	_l_terr.lit = show_terr
+	for c in [_l_places, _l_radar, _l_terr]:
+		c.queue_redraw()
 	if has:
 		var d: float = pin.distance_to(SquadIntel.flat(main.captain.global_position))
 		_info.text = "%d m away · %d m up" % [roundi(d), roundi(main.ground_height(pin.x, pin.y))]
+	elif show_radar:
+		_info.text = "%d contact%s" % [radar_n, "" if radar_n == 1 else "s"]
 	else:
 		_info.text = "Tap the map to drop a pin."
 
 
+func _toggle(k: String) -> void:
+	match k:
+		"places":
+			show_places = not show_places
+			if not show_places:
+				sel_place = {}
+		"radar":
+			show_radar = not show_radar
+			if show_radar:
+				map.span = clampf(maxf(map.span, radar_range() * 2.2), 30.0, span_max())
+				map.follow = true
+		"terr":
+			show_terr = not show_terr
+	map.queue_redraw()
+
+
+## the radar reaches 300 m on foot and 3 km from a flying ship
+func radar_range() -> float:
+	var sky = main.get("sky")
+	return 3000.0 if sky != null and sky.flying else 300.0
+
+
+func span_max() -> float:
+	return maxf(380.0, radar_range() * 2.4) if show_radar else 380.0
+
+
+## the lines of the card at the foot of the map: the tapped place, or whose land you stand on
+func card_lines() -> Array:
+	var wi: WorldInfo = main.systems.world
+	var you := SquadIntel.flat(main.captain.global_position)
+	if not sel_place.is_empty():
+		var parts: PackedStringArray = wi.describe(sel_place, you).split(" · ")
+		var head := "%s · %s" % [parts[0], parts[1]] if parts.size() > 1 else parts[0]
+		return [head, " · ".join(parts.slice(2))] if parts.size() > 2 else [head]
+	if show_terr:
+		var t := wi.territory_at(you, true)
+		if t != "":
+			return ["You are on %s land" % t, "They feel %s towards you." % wi.standing_word(t)]
+	return []
+
+
 func tap_spot(w: Vector2) -> void:
+	# a pin of a place first
+	var best: Dictionary = {}
+	var bd := 22.0
+	var sp: Vector2 = map.to_map(w)
+	for h in hits:
+		var d: float = (h[0] as Vector2).distance_to(sp)
+		if d < bd:
+			bd = d
+			best = h[1]
+	if not best.is_empty():
+		sel_place = best
+		pin = best["pos"]
+		map.queue_redraw()
+		return
+	sel_place = {}
 	if not main.intel.is_seen(w):
 		main.ui.toast("You haven't seen that ground yet.")
 		return
