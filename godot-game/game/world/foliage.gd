@@ -126,6 +126,15 @@ func _load_cards() -> void:
 	shadow_mat.set_shader_parameter("grid", Vector3(cj["cols"], cj["rows"], cj["cell"]))
 
 
+## the land's plant colour: one multiplier on every plant mesh and on the painted cards (rocks keep their own rock_tint)
+func set_plant_tint(t: Vector3) -> void:
+	for k in mats:
+		if k != "rock":
+			mats[k].set_shader_parameter("plant_tint", t)
+	if card_mat != null:
+		card_mat.set_shader_parameter("plant_tint", t)
+
+
 ## names of the kit variants under a key such as "plant:sage:live" or "rock:boulderM"
 func variants(key: String) -> Array:
 	var out := []

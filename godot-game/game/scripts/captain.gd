@@ -360,11 +360,6 @@ func _avoid(dir: Vector3) -> Vector3:
 	return push
 
 
-func _tac_play() -> bool:
-	var t = main.get("tactics") if main else null
-	return t != null and t.is_open and t.state == "play"
-
-
 func _input_dir() -> Vector2:
 	var d := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if main and main.blocks_walk():
@@ -391,7 +386,7 @@ func _physics_process(delta: float) -> void:
 			_start_wanted()
 		elif not _plan_job.is_empty():
 			_plan_tick()
-		if not route.is_empty() and not (main and main.blocks_walk() and not _tac_play()):
+		if not route.is_empty() and not (main and main.blocks_walk()):
 			var rd := _route_dir()
 			if rd.length() > 0.001:
 				move = (rd.normalized() + _avoid(rd)).normalized()

@@ -416,12 +416,17 @@ func _crew_brain(p: Person, dt: float, cpos: Vector3) -> void:
 			_follow(p, dt)
 			return
 		"hold":
+			_station(p, dt)
 			return
 		"goto":
+			_station(p, dt)
 			if p.arrived() and _next_queued(p):
 				return
 			if p.arrived():
-				p.order = "hold"
+				var rel: Variant = p.get_meta("rel", null)
+				p.order = "hold"                      # (the setter drops the kept place: put it back)
+				if rel != null:
+					p.set_meta("rel", rel)
 				p.act = "holding where you sent them"
 				var f: Vector2 = p.get_meta("face_to", Vector2.ZERO)
 				if f != Vector2.ZERO:
@@ -509,6 +514,45 @@ func _follow(p: Person, dt: float) -> void:
 		p.face(cap.global_position)
 
 
+## ---- a place kept round the captain (Grigor 2026-12-17) ----
+## A member sent to a spot (People.send) keeps the spot RELATIVE TO THE CAPTAIN (meta "rel", world metres): when he walks
+## they re-aim at captain + rel, so the squad stays in the same formation round him and follows him, in or out of
+## the tactical view. Any other order, a HOLD, calling them back, cover/overwatch or a talk drops it (Person.order and
+## Person.go_to clear the meta). Only in the world and only while he is in the world; staged detours (look) wait.
+const STATION_SLACK := 0.9
+func _station(p: Person, dt: float) -> void:
+	if not p.has_meta("rel"):
+		return
+	var cap = main.captain
+	if cap.mode != "world" or p.mode != "world" or p.hp <= 0.0:
+		return
+	if not (p.get_meta("queue", []) as Array).is_empty() or p.get_meta("then", "") == "looked":
+		return
+	var want: Vector2 = cap.pos2() + (p.get_meta("rel") as Vector2)
+	var dist := p.lp.distance_to(want)
+	if dist <= STATION_SLACK:
+		if p.arrived() and p.get_meta("st_move", false):
+			p.set_meta("st_move", false)
+			var f: Vector2 = p.get_meta("face_to", Vector2.ZERO)
+			if f != Vector2.ZERO:
+				p.yaw = atan2(-f.x, -f.y)
+		return
+	p.repath -= dt
+	var dest: Vector2 = (p.path[-1]["p"] as Vector2) if not p.path.is_empty() else p.lp
+	if p.repath > 0.0 and not p.arrived():
+		return
+	if not p.arrived() and dest.distance_to(want) <= STATION_SLACK * 0.8:
+		return
+	p.repath = 0.35
+	p.keep_station = true
+	var ok := p.go_to("world", want, dist > 5.0 or cap.moving_speed > 2.4)
+	p.keep_station = false
+	if ok:
+		p.set_meta("st_move", true)
+		if p.order == "hold":
+			p.act = "keeping their place round you"
+
+
 ## ---- staged orders (the crew demo's "Then, once there"): what they do when they get to the spot ----
 ## then: hold | guard | look | scan | hunt | watch | cover | ship (set by the order panel, run on arrival)
 func _next_queued(p: Person) -> bool:
@@ -527,6 +571,13 @@ func _run_then(p: Person) -> void:
 	p.set_meta("then", "")
 	if t == "" or t == "hold":
 		return
+	var rel: Variant = p.get_meta("rel", null)
+	if t == "looked":
+		rel = p.get_meta("rel_back", null)
+	if t in ["guard", "watch", "scan", "looked"]:
+		_run_then_keep.call_deferred(p, rel)       # (their set order drops it; put it back after)
+	if t == "look":
+		p.set_meta("rel_back", rel)
 	match t:
 		"guard", "watch":
 			if p.status == "relaxed":
@@ -589,6 +640,11 @@ func _run_then(p: Person) -> void:
 				say(p, "Heading back to the ship.")
 
 
+func _run_then_keep(p: Person, rel: Variant) -> void:
+	if rel != null and is_instance_valid(p) and (p.order == "hold" or p.order == "goto"):
+		p.set_meta("rel", rel)
+
+
 func join_squad(p: Person) -> void:
 	if not squad.has(p):
 		squad.append(p)
@@ -633,6 +689,9 @@ func send(m: String, target: Vector2, facing := Vector2.ZERO, spacing := 1.2, fo
 			p.order = "goto"
 			p.act = "moving to the spot you pointed at"
 			p.set_meta("face_to", facing.normalized() if facing.length() > 0.01 else Vector2.ZERO)
+			if m == "world" and main.captain.mode == "world":
+				p.set_meta("rel", t - main.captain.pos2())       # this place, kept round him as he walks
+				p.set_meta("st_move", true)
 			ok = true
 	if ok and not sel.is_empty():
 		say(sel[0], "Moving." if sel.size() == 1 else "Moving, Captain.")

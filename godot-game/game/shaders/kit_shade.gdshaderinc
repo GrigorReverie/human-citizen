@@ -11,6 +11,7 @@ uniform float wet_dark = 0.3;
 // shader already linear, so rocks skip the second pow (that made them dark brick red). Then the cave-test sandstone:
 // warm salmon sandstone, cream strata lines that follow world height, pale bleached tops.
 uniform vec3 rock_tint = vec3(1.0);
+uniform vec3 plant_tint = vec3(1.0);   // the land's plant colour (planet chunks set it by region: salt pan paler, red canyon browner, cold desert greyer)
 uniform float rock_mix = 0.0;   // the land's rock colour (planet chunks set it by biome; 1 = Halden's salmon sandstone)
 
 vec3 rock_paint(vec3 vc, vec3 n, vec3 wp) {
@@ -29,6 +30,8 @@ vec3 kit_light(vec3 vc, vec3 n, vec3 wp, float leafy, float lift, bool rigid, bo
 	vec3 a = pow(vc, vec3(2.2));
 	if (rock > 0.5) {
 		a = rock_paint(vc, n, wp);
+	} else {
+		a *= plant_tint;
 	}
 #ifdef KIT_PLANT
 	// paint, not photo: a little more colour than the raw palette

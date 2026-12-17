@@ -99,7 +99,7 @@ func _process(_d: float) -> void:
 
 func _shown() -> bool:
 	var cap = main.captain
-	return cap != null and cap.mode != "seat" and not hud.card_open and not hud.device_open() and not hud.tactics_open() and not hud.status_menu.visible and not main.ui.open
+	return cap != null and cap.mode != "seat" and not hud.card_open and not hud.device_open() and not hud.status_menu.visible and not main.ui.open
 
 
 func _tap(key: String) -> void:

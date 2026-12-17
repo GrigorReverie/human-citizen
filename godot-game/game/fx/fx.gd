@@ -338,7 +338,8 @@ func _mark_rates(i: int, dt: float) -> void:
 	elif k == FxMarks.BLOT:
 		r *= 3.0
 	elif k == FxMarks.BLOOD:
-		r = 1.0 / 150.0 + (0.02 * rain if out else 0.0)     # dries and fades in about two and a half minutes, faster in rain
+		# Grigor 2026-12-17: all blood (drops, trails, splatter, pools) fades in 15 minutes, 5 on the moon (Pell)
+		r = 1.0 / (300.0 if world_key == &"pell" else 900.0) + (0.02 * rain if out else 0.0)
 	marks.wear[i] += r * dt
 	var hold: float = s["hold"]
 	if out and hold > 0.0 and k != FxMarks.BLOT and k != FxMarks.BLOOD:
@@ -542,6 +543,27 @@ func blood(p: Vector3, yaw: float, speed: float, stance := 0) -> void:
 	marks.add(sim, FxMarks.BLOOD, p, yaw + randf_range(-0.3, 0.3), Vector2(sz, sz * (1.0 + 0.9 * clampf(speed, 0.0, 1.5))),
 		col, 1.0, randf(), FxSurfaces.index(key), 1.0, is_indoor(p), 0.0)
 	blood_drops += 1
+
+
+## A splatter where someone is hit: a few drops thrown out to the sides, away from the shot.
+func blood_splat(p: Vector3, dir: Vector3, n := 5) -> void:
+	var yaw := atan2(-dir.x, -dir.z)
+	for _i in n:
+		var off := dir * randf_range(0.1, 0.9) + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+		blood(p + off, yaw, randf_range(0.0, 1.2))
+
+
+## A pool under someone who went down: a few big overlapping blots.
+func blood_pool(p: Vector3, r := 1.1) -> void:
+	for _i in 3:
+		var q := p + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2))
+		if depth_at(q) > 0.02:
+			continue
+		q.y = ground_y(q)
+		var sz := r * randf_range(0.8, 1.3)
+		marks.add(sim, FxMarks.BLOOD, q, randf() * TAU, Vector2(sz, sz), Color(0.36, 0.02, 0.03), 1.0, randf(),
+			FxSurfaces.index(surface_at(q)), 1.0, is_indoor(q), 0.0)
+		blood_drops += 1
 
 
 ## Crawling: a body smear with two knee furrows, no boot prints, no puffs (HTML game rule).
