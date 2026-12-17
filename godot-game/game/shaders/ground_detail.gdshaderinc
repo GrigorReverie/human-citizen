@@ -1,6 +1,8 @@
 // TERRAIN LIBRARY (ground detail layers). Each layer is one function: it takes the colour so far and returns it with the layer
 // laid on, fades out by itself when its features drop under ~5 screen pixels (lod_px.x = pixels per metre), and works on any
 // biome through three inputs: dry (0..1 how dry the ground is), the slope (nrm.y) and the biome colour already in col.
+// Every layer also adds its relief (metres) to an inout height. terrain.gdshader turns that height into a bumped normal with
+// screen derivatives, so plates, stones, slabs, gullies and crater bowls catch the sun and read as depth, not flat paint.
 // Layers: g_plates (cracked mud / salt plates), g_stones (loose stones with a small shadow), g_gully (rain gullies down slopes),
 //         g_scree (chips and flakes on steep rock), g_frost_k (helper: how much a shaded north slope holds frost).
 // New layers are added here and listed in library/terrain/terrain.json.
@@ -14,7 +16,7 @@ vec2 g_hash2(vec2 c) {
 }
 
 // cracked mud and salt plates: a voronoi net, the seams dark with a pale lip, every plate a touch different in tone
-vec3 g_plates(vec3 col, vec2 p, float dry, float flat_k, float salt, float basin) {
+vec3 g_plates(vec3 col, vec2 p, float dry, float flat_k, float salt, float basin, inout float h) {
 	float amount = dry * flat_k * clamp(basin * 0.9 + salt, 0.0, 1.0);
 	float fd = g_fade(1.1);
 	if (amount * fd < 0.02) {
@@ -45,11 +47,13 @@ vec3 g_plates(vec3 col, vec2 p, float dry, float flat_k, float salt, float basin
 	vec3 c = col * (0.93 + 0.12 * id);
 	c = mix(c, c * 1.08, lip * 0.5);
 	c = mix(c, col * 0.5, seam);
+	// relief (m): seams cut in, a lifted lip, every plate a little higher or lower than its neighbour
+	h += amount * fd * (-0.07 * seam + 0.03 * lip);
 	return mix(col, c, amount * fd);
 }
 
 // loose stones: scattered discs, lit top and a dark rim on the low side, size and number grow with gravel
-vec3 g_stones(vec3 col, vec2 p, float grav, float slope_k) {
+vec3 g_stones(vec3 col, vec2 p, float grav, float slope_k, inout float hh) {
 	float fd = g_fade(0.75);
 	float amount = clamp(grav * 0.9 + slope_k * 0.5, 0.0, 1.0);
 	if (amount * fd < 0.02) {
@@ -72,12 +76,13 @@ vec3 g_stones(vec3 col, vec2 p, float grav, float slope_k) {
 		float rim = (1.0 - smoothstep(r * 0.95, r * 1.35, length(d - vec2(0.03, -0.045)))) * (1.0 - disc);
 		outc = mix(outc, col * 0.78, rim * present * 0.4 * fd);
 		outc = mix(outc, stone, disc * present * fd);
+		hh += disc * present * fd * 0.9 * r / sc;      // a stone stands up about as high as it is wide
 	}
 	return outc;
 }
 
 // rain gullies: thin dark channels that run down the slope, branching by a warped ridge, deeper where it is steeper
-vec3 g_gully(vec3 col, vec2 p, vec3 nrm, float dry) {
+vec3 g_gully(vec3 col, vec2 p, vec3 nrm, float dry, inout float h) {
 	float steep = smoothstep(0.88, 0.7, nrm.y);
 	float fd = g_fade(0.8);
 	if (steep * fd < 0.02) {
@@ -93,11 +98,12 @@ vec3 g_gully(vec3 col, vec2 p, vec3 nrm, float dry) {
 	vec3 c = mix(col, col * mix(0.62, 0.5, steep), ch * 0.8);
 	// a pale gravel apron where the channel spreads out
 	c = mix(c, col * 1.08, smoothstep(0.015, 0.0, abs(ridge - 0.08)) * 0.25 * steep);
+	h -= ch * steep * fd * 0.14 * (0.55 + 0.45 * dry);      // the channel is cut into the slope
 	return mix(col, c, steep * fd * (0.55 + 0.45 * dry));
 }
 
 // scree: flakes and chips thrown over steep ground, coarse and dark
-vec3 g_scree(vec3 col, vec2 p, vec3 nrm, float grav) {
+vec3 g_scree(vec3 col, vec2 p, vec3 nrm, float grav, inout float hh) {
 	float steep = smoothstep(0.93, 0.78, nrm.y);
 	float fd = g_fade(0.75);
 	if (steep * fd < 0.02) {
@@ -111,6 +117,7 @@ vec3 g_scree(vec3 col, vec2 p, vec3 nrm, float grav) {
 	vec2 o = g_hash2(ci + 3.0) * 0.5 + 0.25;
 	float chip = 1.0 - smoothstep(0.1, 0.2, length((cf - o) * vec2(1.0, 1.7)));
 	vec3 flake = col * mix(0.7, 1.15, wx_hash(ci + 4.4));
+	hh += chip * present * steep * fd * 0.05;
 	return mix(col, flake, chip * present * steep * fd);
 }
 
@@ -167,7 +174,7 @@ vec3 g_tundra(vec3 col, vec2 p, float cold, vec3 nrm) {
 }
 
 // lava country (old game: V > 0.01 -> dark basalt 74,66,64 with mottling): broken slabs, pale cracks, small vesicle pits
-vec3 g_lava_rock(vec3 col, vec2 p, float lava, vec3 nrm) {
+vec3 g_lava_rock(vec3 col, vec2 p, float lava, vec3 nrm, inout float hh) {
 	float amount = smoothstep(0.1, 0.55, lava + (wx_noise(p * 0.35) - 0.5) * 0.3);
 	if (amount < 0.02) {
 		return col;
@@ -200,13 +207,14 @@ vec3 g_lava_rock(vec3 col, vec2 p, float lava, vec3 nrm) {
 		base = mix(base, base * 1.6 + 0.02, seam * 0.5 * fd);
 		float pit = step(0.93, wx_hash(floor(p * 6.0) + 70.0)) * (1.0 - smoothstep(0.12, 0.3, length(fract(p * 6.0) - 0.5)));
 		base = mix(base, base * 0.45, pit * fd);
+		hh += amount * fd * (0.05 * wx_noise(p * 0.8) - 0.1 * seam - 0.05 * pit);      // broken slabs, dropped seams, small pits
 	}
 	return mix(col, base, amount * 0.92);
 }
 
 // meteor craters (old game's Pell craters, sparse here): a dark bowl floor, a bright rim on the sun side, thrown-out pale rock;
 // only on barren flats (cold land, lava fields). Colour only for now; no bowl in the height.
-vec3 g_craters(vec3 col, vec2 p, float barren) {
+vec3 g_craters(vec3 col, vec2 p, float barren, inout float hh) {
 	float fd = g_fade(3.0);
 	if (barren * fd < 0.02) {
 		return col;
@@ -230,6 +238,7 @@ vec3 g_craters(vec3 col, vec2 p, float barren) {
 			float rim = smoothstep(0.85, 1.0, r) * (1.0 - smoothstep(1.0, 1.25, r));
 			float sun = clamp(0.5 + 0.5 * dot(normalize(d + 0.0001), vec2(-0.6, 0.8)), 0.0, 1.0);
 			float rays = smoothstep(1.0, 1.1, r) * (1.0 - smoothstep(1.6, 2.6, r)) * smoothstep(0.55, 0.8, wx_noise(vec2(atan(d.y, d.x) * 3.0 + cc.x, cc.y)));
+			hh += (-0.06 * bowl + 0.03 * rim) * R * fd * barren;      // bowl down, rim up (shading only; the real ground height is unchanged)
 			outc = mix(outc, col * (0.62 + 0.2 * (1.0 - sun)), bowl * 0.9 * fd);
 			outc = mix(outc, col * 1.28 + 0.03, rim * (0.4 + 0.6 * sun) * fd);
 			outc = mix(outc, col * 1.15 + 0.02, rays * 0.35 * fd);

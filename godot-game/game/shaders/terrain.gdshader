@@ -97,20 +97,21 @@ void fragment() {
 	float peb = step(0.95 - 0.14 * grav - 0.08 * bed, pk) * (1.0 - smoothstep(0.2, 0.42, length(fract(p * 6.0) - 0.5)));
 	col = mix(col, col * mix(0.62, 1.22, wx_hash(pc + 3.0)), peb * (0.35 + 0.6 * grav));
 	col *= 0.94 + 0.12 * n4;
+	float relief = 0.0;          // height (m) the library layers add, turned into a bumped normal below
 	// ---- terrain library layers (generated planet ground only; Halden keeps its hand-set look)
 	if (use_bt > 0.5) {
 		float flat_p = smoothstep(0.93, 0.99, nrm.y);
 		float basin = smoothstep(0.4, 0.75, n2 * 0.6 + n1 * 0.4);
-		col = g_plates(col, p, floor(dryv) / 15.0, flat_p, crust, basin);
-		col = g_gully(col, p, nrm, floor(dryv) / 15.0);
-		col = g_scree(col, p, nrm, grav);
-		col = g_stones(col, p, grav, smoothstep(0.96, 0.85, nrm.y));
+		col = g_plates(col, p, floor(dryv) / 15.0, flat_p, crust, basin, relief);
+		col = g_gully(col, p, nrm, floor(dryv) / 15.0, relief);
+		col = g_scree(col, p, nrm, grav, relief);
+		col = g_stones(col, p, grav, smoothstep(0.96, 0.85, nrm.y), relief);
 		col = g_forest_floor(col, p, mk.a, nrm);
 		float dry_i = floor(dryv);
 		float cold_k = clamp((dryv - dry_i) / 0.99, 0.0, 1.0);
 		col = g_tundra(col, p, cold_k, nrm);
-		col = g_craters(col, p, max(cold_k, mk.r) * flat_p);
-		col = g_lava_rock(col, p, mk.r, nrm);
+		col = g_craters(col, p, max(cold_k, mk.r) * flat_p, relief);
+		col = g_lava_rock(col, p, mk.r, nrm, relief);
 		col = g_shore(col, p, wp.y, shore_y);
 	}
 	// tyre ruts on the road
@@ -211,14 +212,23 @@ void fragment() {
 	if (veg_on > 0.5 && use_bt > 0.5) {
 		col = far_veg(p, col, pow(bt, vec3(1.0 / 2.2)), lod_px.x);
 	}
-	float vis = sun_visibility(wp, nrm, FRAGCOORD.xy);
-	vec3 lit_c = paint_light(col, nrm, vis);
+	// bumped normal from the library's relief (screen-space derivatives of the height, so it costs two instructions per pixel)
+	vec3 nrm_l = nrm;
+	if (use_bt > 0.5) {
+		vec3 dpx = dFdx(wp) + nrm * dFdx(relief);
+		vec3 dpy = dFdy(wp) + nrm * dFdy(relief);
+		vec3 nb = normalize(cross(dpx, dpy));
+		nb = dot(nb, nrm) < 0.0 ? -nb : nb;
+		nrm_l = normalize(mix(nrm, nb, 0.7));
+	}
+	float vis = sun_visibility(wp, nrm_l, FRAGCOORD.xy);
+	vec3 lit_c = paint_light(col, nrm_l, vis);
 	vec3 outc = lit_c;
 	// pale ground (snow): the tracks, the cleared path and the banks he has made, carved into the fx depth map
 	if (use_bt > 0.5 && dot(bt, vec3(0.299, 0.587, 0.114)) > 0.6) {
 		vec3 dcol;
 		vec3 lit_s = mix(lit_c, lit_c * vec3(0.86, 0.92, 1.08), (1.0 - vis) * 0.6);
-		if (fx_deform_paint(wp, lit_s, min(paint_light(col, nrm, 0.0), lit_s * vec3(0.76, 0.81, 0.93)), vec3(0.78, 0.85, 1.0), INV_VIEW_MATRIX, dcol)) {
+		if (fx_deform_paint(wp, lit_s, min(paint_light(col, nrm_l, 0.0), lit_s * vec3(0.76, 0.81, 0.93)), vec3(0.78, 0.85, 1.0), INV_VIEW_MATRIX, dcol)) {
 			outc = dcol;
 		}
 	}
