@@ -43,6 +43,7 @@ varying vec3 bt;
 varying float dryv;
 // generated planet chunks (world/planet): UV, UV2.x = the biome's ground colour r, g, b (display values), use_bt = 1
 uniform float use_bt = 0.0;
+uniform float shore_y = -1.0e9;   // local y of the lake surface (planet ground): the shore sand band sits just above it
 uniform float veg_on = 0.0;      // coarse chunks only: painted bushes where no 3D plants stand (far_cover.gdshaderinc)
 
 void vertex() {
@@ -66,7 +67,7 @@ void fragment() {
 	float n3 = wx_noise(p * 0.9 + 5.0);
 	float n4 = wx_noise(p * 3.7);
 	float big = n1 * 0.6 + n2 * 0.3 + n3 * 0.1;
-	float bed = mk.r;
+	float bed = use_bt > 0.5 ? 0.0 : mk.r;
 	float grav = mk.g;
 	float crust = mk.b;
 	float road = use_bt > 0.5 ? 0.0 : mk.a;     // planet ground carries the forest fraction in alpha instead
@@ -100,11 +101,17 @@ void fragment() {
 	if (use_bt > 0.5) {
 		float flat_p = smoothstep(0.93, 0.99, nrm.y);
 		float basin = smoothstep(0.4, 0.75, n2 * 0.6 + n1 * 0.4);
-		col = g_plates(col, p, dryv, flat_p, crust, basin);
-		col = g_gully(col, p, nrm, dryv);
+		col = g_plates(col, p, floor(dryv) / 15.0, flat_p, crust, basin);
+		col = g_gully(col, p, nrm, floor(dryv) / 15.0);
 		col = g_scree(col, p, nrm, grav);
 		col = g_stones(col, p, grav, smoothstep(0.96, 0.85, nrm.y));
 		col = g_forest_floor(col, p, mk.a, nrm);
+		float dry_i = floor(dryv);
+		float cold_k = clamp((dryv - dry_i) / 0.99, 0.0, 1.0);
+		col = g_tundra(col, p, cold_k, nrm);
+		col = g_craters(col, p, max(cold_k, mk.r) * flat_p);
+		col = g_lava_rock(col, p, mk.r, nrm);
+		col = g_shore(col, p, wp.y, shore_y);
 	}
 	// tyre ruts on the road
 	float rut = road * (line(fract(mk.a * 3.0) - 0.5, 0.02));
@@ -124,6 +131,9 @@ void fragment() {
 			inner = mix(inner, inner * 0.84, line(r - (ring_radius - 6.0), 0.12));
 			inner = mix(inner, inner * 0.84, line(r - 6.0, 0.12));
 			slab = r < ring_radius ? inner : slab;
+			if (use_bt > 0.5 && r < ring_radius) {
+				slab = g_pad_wear(slab, p, ring_radius);
+			}
 			float band = step(ring_radius, r) * step(r, ring_radius + 2.5);
 			float ang = atan(p.y, p.x) * ring_radius;
 			float stripe = step(0.5, fract(ang / 2.4));

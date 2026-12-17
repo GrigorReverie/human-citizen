@@ -117,6 +117,7 @@ func _new_mat(register: bool) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = TERRAIN_SHADER
 	m.set_shader_parameter("use_bt", 1.0)
+	m.set_shader_parameter("shore_y", water_y)
 	if anchor.length() >= 50.0:
 		m.set_shader_parameter("apron_half", -1.0)        # no paving or landing ring away from Halden
 	if register and main and main.get("fx") != null and main.fx:
@@ -407,7 +408,8 @@ const BLEND_R := 80.0
 const BLEND_S := 12.0
 ## how dry the ground is per biome (drives cracked mud plates and dust in the ground shader)
 const DRYNESS := {&"desert": 1.0, &"salt_pan": 1.0, &"canyon": 0.9, &"cold_desert": 0.4, &"scrub": 0.45, &"forest": 0.0, &"snow": 0.0, &"lake": 0.0}
-var _bnodes: Dictionary = {}                 # Vector2i lattice node -> [Color ground, salt fraction, gravel fraction, dry fraction, forest fraction]
+var _lava_n: FastNoiseLite
+var _bnodes: Dictionary = {}                 # Vector2i lattice node -> [Color ground, salt fraction, gravel fraction, dry fraction, forest fraction, lava, cold fraction]
 
 
 func _node_hash(i: int, j: int, salt: int) -> float:
@@ -416,6 +418,8 @@ func _node_hash(i: int, j: int, salt: int) -> float:
 
 
 func _blend_node(i: int, j: int) -> Array:
+	if _lava_n == null:
+		_lava_n = PlanetMap._mk(map.seed_value + 21, 90000.0, 2)
 	var key := Vector2i(i, j)
 	if _bnodes.has(key):
 		return _bnodes[key]
@@ -428,6 +432,8 @@ func _blend_node(i: int, j: int) -> Array:
 	var grav := 0.0
 	var dry := 0.0
 	var fore := 0.0
+	var cold := 0.0
+	var lava := 0.0
 	var wsum := 0.0
 	for s in 9:
 		var wgt := 1.6 if s == 0 else 1.0
@@ -448,8 +454,14 @@ func _blend_node(i: int, j: int) -> Array:
 		dry += wgt * DRYNESS.get(b, 1.0)
 		if b == &"forest":
 			fore += wgt
+		if b == &"cold_desert" or b == &"snow":
+			cold += wgt
+		if s == 0 and b != &"forest" and b != &"snow" and b != &"lake" and b != &"salt_pan":
+			# volcanic ground (old game's lava country): dark basalt fields on high dry land, none in the wet or the cold
+			var hh := map.height(anchor.x + px, anchor.y + pz)
+			lava = smoothstep(0.64, 0.78, map._n01(_lava_n, anchor.x + px, anchor.y + pz)) * smoothstep(120.0, 320.0, hh)
 		wsum += wgt
-	var res := [Color(col.r / wsum, col.g / wsum, col.b / wsum), salt / wsum, grav / wsum, dry / wsum, fore / wsum]
+	var res := [Color(col.r / wsum, col.g / wsum, col.b / wsum), salt / wsum, grav / wsum, dry / wsum, fore / wsum, lava, cold / wsum]
 	if _bnodes.size() > 40000:
 		_bnodes.clear()
 	_bnodes[key] = res
@@ -475,7 +487,9 @@ func _blend_at(x: float, z: float) -> Array:
 	var grav := lerpf(lerpf(a[2], b[2], tx), lerpf(c[2], d[2], tx), tz)
 	var dry := lerpf(lerpf(a[3], b[3], tx), lerpf(c[3], d[3], tx), tz)
 	var fore := lerpf(lerpf(a[4], b[4], tx), lerpf(c[4], d[4], tx), tz)
-	return [col, salt, grav, dry, fore]
+	var lava := lerpf(lerpf(a[5], b[5], tx), lerpf(c[5], d[5], tx), tz)
+	var cold := lerpf(lerpf(a[6], b[6], tx), lerpf(c[6], d[6], tx), tz)
+	return [col, salt, grav, dry, fore, lava, cold]
 
 
 ## the biome that a plant or rock at (x, z) belongs to: the biome of a random point inside the blend radius, so near an edge the
@@ -560,9 +574,9 @@ func _mesh(_cell: Vector2i, n: int, step: float, g: Dictionary) -> ArrayMesh:
 			var sc: Color = bl[0]
 			var pd := paint_for(&"desert", sl, x, z)
 			var pc := paint_for(&"canyon", sl, x, z)
-			cv[k] = Color(0.0, lerpf(pd.g, pc.g, bl[2]), lerpf(pd.b, 0.9, bl[1]), bl[4])
+			cv[k] = Color(bl[5], lerpf(pd.g, pc.g, bl[2]), lerpf(pd.b, 0.9, bl[1]), bl[4])     # r = lava, a = forest (planet ground has no bed or road)
 			uv[k] = Vector2(sc.r, sc.g)
-			uv2[k] = Vector2(sc.b, bl[3])
+			uv2[k] = Vector2(sc.b, floorf(bl[3] * 15.0) + bl[6] * 0.99)     # dry in the whole part, cold in the fraction
 		if j % 8 == 7:
 			await _slice()
 			if _dead:

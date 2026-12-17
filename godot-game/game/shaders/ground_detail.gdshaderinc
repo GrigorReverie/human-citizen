@@ -139,3 +139,118 @@ vec3 g_forest_floor(vec3 col, vec2 p, float forest, vec3 nrm) {
 	c = mix(c, litter * 0.7, fleck * 0.7);
 	return mix(col, c, amount * fd);
 }
+
+// shore sand (old game: sand at the shore, h < 4 m + noise): a pale damp band along any water, darker right at the waterline
+vec3 g_shore(vec3 col, vec2 p, float y, float water_y) {
+	float above = y - water_y;
+	float band = 1.3 + 2.2 * wx_noise(p * 0.12 + 5.0) + 0.5 * wx_noise(p * 0.6);
+	float k = (1.0 - smoothstep(band * 0.55, band, above)) * step(-0.2, above);
+	vec3 sand = vec3(0.87, 0.80, 0.66) * (0.94 + 0.1 * wx_noise(p * 2.2));
+	vec3 c = mix(col, sand, k * 0.85);
+	float wet = 1.0 - smoothstep(0.0, 0.5 + 0.25 * wx_noise(p * 0.8), above);
+	return mix(c, c * vec3(0.72, 0.7, 0.68), wet * 0.7 * step(-0.2, above));
+}
+
+// tundra (old game: cold ground goes grey): grey-tan mottles with pale frost patches and a few embedded stones
+vec3 g_tundra(vec3 col, vec2 p, float cold, vec3 nrm) {
+	float amount = smoothstep(0.15, 0.7, cold);
+	float fd = g_fade(1.5);
+	if (amount * fd < 0.02) {
+		return col;
+	}
+	float n = wx_noise(p * 0.09 + 17.0) * 0.6 + wx_noise(p * 0.5 + 2.0) * 0.4;
+	vec3 grey = vec3(0.55, 0.53, 0.47);
+	vec3 c = mix(col, grey * (0.85 + 0.3 * n), 0.35 * amount);
+	float frost = smoothstep(0.66, 0.74, wx_noise(p * 0.22 + 41.0)) * (0.6 + 0.4 * nrm.y);
+	c = mix(c, vec3(0.86, 0.9, 0.93), frost * 0.28 * amount);
+	return mix(col, c, fd);
+}
+
+// lava country (old game: V > 0.01 -> dark basalt 74,66,64 with mottling): broken slabs, pale cracks, small vesicle pits
+vec3 g_lava_rock(vec3 col, vec2 p, float lava, vec3 nrm) {
+	float amount = smoothstep(0.1, 0.55, lava + (wx_noise(p * 0.35) - 0.5) * 0.3);
+	if (amount < 0.02) {
+		return col;
+	}
+	float v = 0.8 + 0.3 * wx_noise(p * 0.45);
+	vec3 base = vec3(0.075, 0.066, 0.064) * 2.0 * v;
+	float fd = g_fade(0.9);
+	if (fd > 0.02) {
+		vec2 q = p * 0.7 + 0.3 * vec2(wx_noise(p * 0.3), wx_noise(p * 0.3 + 9.0));
+		vec2 ci = floor(q);
+		vec2 cf = fract(q);
+		float d1 = 9.0;
+		float d2 = 9.0;
+		float id = 0.0;
+		for (int j = -1; j <= 1; j++) {
+			for (int i = -1; i <= 1; i++) {
+				vec2 g = vec2(float(i), float(j));
+				float d = length(g + g_hash2(ci + g + 60.0) - cf);
+				if (d < d1) {
+					d2 = d1;
+					d1 = d;
+					id = wx_hash(ci + g + 6.6);
+				} else if (d < d2) {
+					d2 = d;
+				}
+			}
+		}
+		float seam = 1.0 - smoothstep(0.04, 0.12, d2 - d1);
+		base *= (0.88 + 0.28 * id);
+		base = mix(base, base * 1.6 + 0.02, seam * 0.5 * fd);
+		float pit = step(0.93, wx_hash(floor(p * 6.0) + 70.0)) * (1.0 - smoothstep(0.12, 0.3, length(fract(p * 6.0) - 0.5)));
+		base = mix(base, base * 0.45, pit * fd);
+	}
+	return mix(col, base, amount * 0.92);
+}
+
+// meteor craters (old game's Pell craters, sparse here): a dark bowl floor, a bright rim on the sun side, thrown-out pale rock;
+// only on barren flats (cold land, lava fields). Colour only for now; no bowl in the height.
+vec3 g_craters(vec3 col, vec2 p, float barren) {
+	float fd = g_fade(3.0);
+	if (barren * fd < 0.02) {
+		return col;
+	}
+	vec2 q = p / 36.0;
+	vec2 ci = floor(q);
+	vec3 outc = col;
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 g = vec2(float(i), float(j));
+			vec2 cc = ci + g;
+			float h = wx_hash(cc + 90.0);
+			if (h > 0.2 * barren) {
+				continue;
+			}
+			vec2 ctr = (cc + g_hash2(cc + 91.0) * 0.6 + 0.2) * 36.0;
+			float R = 2.0 + 5.0 * wx_hash(cc + 92.0);
+			vec2 d = p - ctr;
+			float r = length(d) / R;
+			float bowl = 1.0 - smoothstep(0.55, 0.95, r);
+			float rim = smoothstep(0.85, 1.0, r) * (1.0 - smoothstep(1.0, 1.25, r));
+			float sun = clamp(0.5 + 0.5 * dot(normalize(d + 0.0001), vec2(-0.6, 0.8)), 0.0, 1.0);
+			float rays = smoothstep(1.0, 1.1, r) * (1.0 - smoothstep(1.6, 2.6, r)) * smoothstep(0.55, 0.8, wx_noise(vec2(atan(d.y, d.x) * 3.0 + cc.x, cc.y)));
+			outc = mix(outc, col * (0.62 + 0.2 * (1.0 - sun)), bowl * 0.9 * fd);
+			outc = mix(outc, col * 1.28 + 0.03, rim * (0.4 + 0.6 * sun) * fd);
+			outc = mix(outc, col * 1.15 + 0.02, rays * 0.35 * fd);
+		}
+	}
+	return outc;
+}
+
+// pad wear (old game: tyre marks, oil, scorch on the paving): scorch around the landing spot, oil spots, rubber arcs
+vec3 g_pad_wear(vec3 slab, vec2 p, float ring_r) {
+	float r = length(p);
+	vec3 c = slab;
+	float scorch = (1.0 - smoothstep(2.0, ring_r * 0.45, r)) * (0.55 + 0.45 * wx_noise(p * 0.7 + 3.0));
+	c = mix(c, c * vec3(0.42, 0.4, 0.4), scorch * 0.7);
+	vec2 oi = floor(p * 0.8);
+	vec2 of = fract(p * 0.8);
+	float oh = wx_hash(oi + 120.0);
+	float oil = step(0.9, oh) * (1.0 - smoothstep(0.1, 0.32, length(of - 0.5 - (g_hash2(oi + 121.0) - 0.5) * 0.3)));
+	c = mix(c, c * vec3(0.55, 0.57, 0.62), oil * 0.7);
+	float arc = abs(wx_noise(vec2(atan(p.y, p.x) * 6.0, r * 0.35)) - 0.5);
+	float tyre = (1.0 - smoothstep(0.0, 0.03, arc)) * smoothstep(ring_r * 0.2, ring_r * 0.4, r) * (1.0 - smoothstep(ring_r * 0.8, ring_r, r));
+	c = mix(c, c * 0.72, tyre * 0.5);
+	return c;
+}
