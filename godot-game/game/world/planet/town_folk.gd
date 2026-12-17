@@ -20,6 +20,7 @@ const ACTS := ["by the pad", "on the street", "under the lamps", "by the tanks",
 var main: Node3D
 var place: PlanetStream
 var _made := {}                 # settlement node id -> Array[Person]
+var _raiders := {}              # raider camp key -> Array[Watcher]
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -35,6 +36,9 @@ func _process(delta: float) -> void:
 	for s in place.settlements:
 		var key: int = s["node"].get_instance_id() * 8 + int(absf(s["q"].x)) % 8
 		alive[key] = true
+		if s.get("hostile", false):
+			_tend_raiders(s, key, cp)
+			continue
 		if not _made.has(key) and cp.distance_to(s["q"]) < SPAWN_R:
 			_made[key] = _spawn(s, key)
 	for key in _made.keys():
@@ -49,29 +53,74 @@ func _process(delta: float) -> void:
 			_made.erase(key)
 
 
+## raider camps: three raiders keep the pad. They are made when he walks up (never while he is flying: they only ever see
+## the captain on foot), and stay dead once the camp is cleared. Same Watcher bodies as every hostile (world/combat.gd).
+const RAIDERS := 3
+
+
+func _tend_raiders(s: Dictionary, key: int, cp: Vector2) -> void:
+	var ck := PlanetMap.place_key(s)
+	var q: Vector2 = s["q"]
+	var flying: bool = main.sky != null and main.sky.flying
+	if _raiders.has(key):
+		var list: Array = _raiders[key]
+		var alive_n := 0
+		for w in list:
+			if is_instance_valid(w) and w.hp > 0:
+				alive_n += 1
+		if alive_n == 0:
+			PlanetMain.cleared_camps[ck] = true
+		if cp.distance_to(q) > KEEP_R + 40.0 or alive_n == 0 and cp.distance_to(q) > KEEP_R:
+			for w in list:
+				if is_instance_valid(w):
+					main.watchers.erase(w)
+					main.hands.erase(w)
+					main.combat.hostiles.erase(w)
+					w.queue_free()
+			_raiders.erase(key)
+		return
+	if PlanetMain.cleared_camps.has(ck) or flying or cp.distance_to(q) > SPAWN_R:
+		return
+	var c := q + Vector2(0, 20)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(s["n"]) * 31 + 5
+	var out: Array = []
+	for i in RAIDERS:
+		var a := TAU * float(i) / float(RAIDERS) + rng.randf() * 0.8
+		var p1 := c + Vector2(cos(a), sin(a)) * 7.0
+		var p2 := c + Vector2(cos(a + 1.1), sin(a + 1.1)) * 11.0
+		var w: Watcher = main._add_watcher("Raider", [Vector3(p1.x, 0, p1.y), Vector3(p2.x, 0, p2.y)], true)
+		main.combat.hostiles.append(w)
+		out.append(w)
+	_raiders[key] = out
+
+
 func _spawn(s: Dictionary, key: int) -> Array:
 	var q: Vector2 = s["q"]
 	var n: int = s["n"]
 	_rng.seed = n * 7919 + int(absf(q.x))
 	var out: Array = []
-	var bsl: Array = TownKit.slots(s["size"], n)
-	var count: int = {"camp": 2, "outpost": 3, "hamlet": 5, "town": 6}.get(s["size"], 3)
+	var plan: Dictionary = s["plan"]
+	var count: int = {"camp": 2, "outpost": 4, "hamlet": 4, "town": 9}.get(s["size"], 3)
 	var rum := _rumours(q)
-	var door_spots: Array = []
-	for b in bsl:
-		var c: Vector2 = q + b[1]
-		door_spots.append(c + Vector2(0, 0.5 + (4.0 if b[0] != "hangar" else 5.0)))
-		var fixed := ""
-		var at := Vector2.ZERO
-		if b[0] == "cantina":
-			fixed = "Bartender"
-			at = c + Vector2(0, -4.3)
-		elif b[0] == "depot":
-			fixed = "Depot hand"
-			at = c + Vector2(-3.5, -3.7)
-		if fixed != "":
-			out.append(_person(fixed, at, key, q, rum, true, "behind the %s" % ("bar" if fixed == "Bartender" else "desk")))
-	var spots: Array = door_spots + [q + Vector2(-24, 5), q + Vector2(-8, 5), q + Vector2(8, 5), q + Vector2(24, 5), q + Vector2(-12, 18), q + Vector2(12, 18)]
+	var blds: Array = TownPlan.buildings(plan)
+	var bar_at := false
+	var desk_at := false
+	for b in blds:
+		# the barman and the depot hand stand where TownKit hangs the bar and the desk (back wall of the room)
+		var bc: Vector2 = q + (b["c"] as Vector2)
+		var fb: Vector2 = TownKit.furniture_origin(b["type"], bc, b["d"])
+		if not bar_at and b["k"] == "cantina":
+			bar_at = true
+			out.append(_person("Bartender", fb + Vector2(0, -4.3), key, q, rum, true, "behind the bar"))
+		elif not desk_at and (b["k"] == "store" or b["k"] == "genstore" or b["k"] == "cargooff"):
+			desk_at = true
+			out.append(_person("Depot hand", fb + Vector2(-3.5, -3.7), key, q, rum, true, "behind the desk"))
+	var spots: Array = []
+	for ps in TownPlan.spots(plan):
+		spots.append(q + (ps as Vector2))
+	if spots.is_empty():
+		spots.append(q + Vector2(0, 5))
 	while out.size() < count:
 		var role: String = ROLES[_rng.randi() % ROLES.size()]
 		var sp: Vector2 = spots[_rng.randi() % spots.size()]
@@ -125,6 +174,8 @@ func _rumours(q: Vector2) -> Array:
 		var best: Dictionary = {}
 		var bd := 1.0e12
 		for pl in main.map.places_of(k[0]):
+			if pl.get("hostile", false):
+				continue                         # raiders get their own rumour below
 			var d: float = (pl["pos"] as Vector2).distance_to(here)
 			if d > 600.0 and d < bd:
 				bd = d
@@ -132,6 +183,17 @@ func _rumours(q: Vector2) -> Array:
 		if not best.is_empty():
 			var v: Vector2 = best["pos"] - here
 			out.append(k[1] % [_compass(v), maxi(1, int(round(bd / 1000.0)))])
+	# raiders: the nearest raider camp within 14 km. Hearing it puts it on the map.
+	var rbest: Dictionary = {}
+	var rd := 14000.0
+	for pl in main.map.minor_places():
+		if pl.get("hostile", false):
+			var d2: float = (pl["pos"] as Vector2).distance_to(here)
+			if d2 > 600.0 and d2 < rd:
+				rd = d2
+				rbest = pl
+	if not rbest.is_empty():
+		out.append("Raiders have dug in %s, %d km. Stay clear, or go in ready. [raid:%s]" % [_compass(rbest["pos"] - here), maxi(1, int(round(rd / 1000.0))), PlanetMap.place_key(rbest)])
 	return out
 
 

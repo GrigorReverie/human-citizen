@@ -142,6 +142,18 @@ static func shape(g: String) -> Array:
 			return [[Vector2(-3, -9), Vector2(3, -9), Vector2(3, -2), Vector2(-3, -2), Vector2(-3, -9)], [Vector2(0, -2), Vector2(0, 9)], [Vector2(-1.5, 9), Vector2(1.5, 9)]]
 		"chalk":
 			return [[Vector2(-7, 6), Vector2(5, -6), Vector2(8, -3), Vector2(-4, 9), Vector2(-7, 6)]]
+		"line":
+			return [_circle(2.2, Vector2(-7, 0), 8), _circle(2.2, Vector2(0, 0), 8), _circle(2.2, Vector2(7, 0), 8)]
+		"column":
+			return [_circle(2.2, Vector2(0, -7), 8), _circle(2.2, Vector2(0, 0), 8), _circle(2.2, Vector2(0, 7), 8)]
+		"wedge":
+			return [_circle(2.2, Vector2(0, -7), 8), _circle(2.2, Vector2(-5, 0), 8), _circle(2.2, Vector2(5, 0), 8), _circle(2.2, Vector2(-9, 7), 8), _circle(2.2, Vector2(9, 7), 8)]
+		"spread":
+			return [_circle(2.2, Vector2(-7, -5), 8), _circle(2.2, Vector2(6, -7), 8), _circle(2.2, Vector2(0, 1), 8), _circle(2.2, Vector2(-6, 7), 8), _circle(2.2, Vector2(8, 6), 8)]
+		"careful":
+			return [[Vector2(0, -9), Vector2(8, -6), Vector2(7, 2), Vector2(0, 9), Vector2(-7, 2), Vector2(-8, -6), Vector2(0, -9)], [Vector2(0, -4), Vector2(0, 3)]]
+		"x":
+			return [[Vector2(-7, -7), Vector2(7, 7)], [Vector2(7, -7), Vector2(-7, 7)]]
 		"pack":
 			return [[Vector2(-6, -6), Vector2(6, -6), Vector2(7, 9), Vector2(-7, 9), Vector2(-6, -6)], [Vector2(-3, -6), Vector2(-3, -9), Vector2(3, -9), Vector2(3, -6)], [Vector2(-4, 2), Vector2(4, 2)]]
 	return []
@@ -156,7 +168,7 @@ static func for_label(label: String) -> String:
 		["TAKE COVER", "cover"], ["COVER", "cover"], ["OVERWATCH", "watch"], ["TAKE WATCH", "watch"], ["WATCH", "watch"],
 		["GUARD", "guard"], ["SCAN", "scan"], ["FACE", "face"],
 		["REPORT", "report"], ["TALK", "talk"], ["LOOK", "look"],
-		["WALK", "walk"], ["RUN", "run"], ["SNEAK", "sneak"], ["GO", "go"],
+		["COMBAT", "gun"], ["WALK", "walk"], ["RUN", "run"], ["SNEAK", "sneak"], ["GO", "go"],
 		["COME", "come"], ["FOLLOW", "follow"], ["WITH ME", "follow"], ["HOLD", "hold"],
 		["BOARD", "board"], ["TO THE CHAIR", "seat"], ["TO CHAIR", "seat"], ["SIT", "seat"], ["LEAVE", "exit"],
 		["STAND", "stand"], ["BAG", "pack"], ["PACK", "pack"], ["LOCKER", "locker"], ["BOXES", "crate"], ["SUPPLIES", "crate"],

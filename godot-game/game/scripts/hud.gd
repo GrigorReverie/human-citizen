@@ -71,6 +71,7 @@ var _tac_btn: TacBtn
 # tap mode round 2: the on-foot switch (bottom left) and the hold action menu
 var _switch: MoveSwitch
 var status_menu: StatusMenu
+var side_list: SideList
 var order_panel: OrderPanel
 var use_markers: UseMarkers
 var sight_lines: SightLines
@@ -689,6 +690,8 @@ func _ready() -> void:
 	add_child(use_markers)
 	add_child(ring_menu)
 	add_child(status_menu)
+	side_list = SideList.new()
+	add_child(side_list)
 	order_panel = OrderPanel.new()
 	order_panel.main = main
 	order_panel.hud = self
@@ -712,7 +715,7 @@ func style_menu_button() -> void:
 
 
 func blocks_walk() -> bool:
-	return card_open or device_open() or ring_menu.visible or status_menu.visible
+	return card_open or device_open() or ring_menu.visible or status_menu.visible or side_list.visible
 
 
 func device_open() -> bool:
@@ -2199,7 +2202,7 @@ func refresh_squad() -> void:
 			for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 				tb.add_theme_color_override(c, AMBER if lit else CREAM)
 			var key: String = k
-			tb.pressed.connect(func(): _team_tap(key, tb))
+			_hold_btn(tb, func(): _team_tap(key, tb), func(): _team_hold(key, tb))
 			_squad.add_child(tb)
 	for p in main.people.squad:
 		var b := Button.new()
@@ -2213,7 +2216,7 @@ func refresh_squad() -> void:
 			b.add_theme_stylebox_override(st, sb)
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			b.add_theme_color_override(c, Color("fff6e2"))
-		b.pressed.connect(func(): _face(p))
+		_hold_btn(b, func(): _face(p), func(): _face_hold(p, b))
 		_squad.add_child(b)
 
 
@@ -2229,20 +2232,57 @@ func _team(k: String) -> Array:
 	return live.slice(0, half) if k == "A" else live.slice(half)
 
 
-func _team_tap(k: String, btn: Control) -> void:
+func _team_tap(k: String, _btn: Control) -> void:
 	var members := _team(k)
 	if members.is_empty():
 		return
 	var people: People = main.people
 	var sel := people.selected()
 	var same: bool = sel.size() == members.size() and members.all(func(q): return q.get_meta("sel", false))
-	if same:
-		open_ring_with(group_items(members), btn.get_global_rect().get_center())
+	if same:                                       # tap a lit group again: they are let go
+		people.clear_selection()
+		refresh_squad()
 		return
 	for p in people.squad:
 		p.set_meta("sel", members.has(p))
 	refresh_squad()
-	ui.toast("%s selected. Tap a spot to send them, tap again for orders." % ("Squad" if k == "ALL" else "Team " + k))
+	ui.toast("%s selected. Tap a spot to send them, hold for orders." % ("Squad" if k == "ALL" else "Team " + k))
+
+
+## hold a group button: its orders as a list beside the squad bar
+func _team_hold(k: String, btn: Control) -> void:
+	var members := _team(k)
+	if members.is_empty():
+		return
+	_open_side(("Squad" if k == "ALL" else "Team " + k), group_items(members), btn)
+
+
+## a list of options beside the squad bar (it opens on the side with room)
+func _open_side(title: String, items: Array, btn: Control) -> void:
+	close_ring()
+	var bar := Rect2(_squad.global_position, _squad.size)
+	var anchor := Rect2(btn.global_position, btn.size) if _squad_col else bar
+	side_list.open(title, items, anchor, "right" if _squad_col else "up")
+	move_child(side_list, get_child_count() - 1)
+
+
+## tap = pressed and let go inside; hold = held for HOLD_S without lifting (the list opens, the tap is dropped)
+const HOLD_S := 0.4
+
+
+func _hold_btn(b: Button, on_tap: Callable, on_hold: Callable) -> void:
+	var st := {"id": 0, "fired": false}
+	b.button_down.connect(func():
+		st["id"] = int(st["id"]) + 1
+		st["fired"] = false
+		var my: int = st["id"]
+		await get_tree().create_timer(HOLD_S).timeout
+		if is_instance_valid(b) and my == int(st["id"]) and b.button_pressed and not st["fired"]:
+			st["fired"] = true
+			on_hold.call())
+	b.pressed.connect(func():                  # a release inside the button, unless the hold already opened the list
+		if not st["fired"]:
+			on_tap.call())
 
 
 ## orders for a whole group (the demo's group menu): follow, hold, stance, fire rule
@@ -2272,17 +2312,14 @@ func group_items(members: Array) -> Array:
 	return out
 
 
-## tap a face = select; tap a selected face again = their ring (orders, by radio)
+## tap a face = select, tap it again = let them go; hold = their orders as a list beside the bar
 func _face(p: Person) -> void:
-	if p.get_meta("sel", false):
-		p.set_meta("sel", false)
-		refresh_squad()
-		var face_at := get_viewport().get_visible_rect().get_center()
-		for b in _squad.get_children():
-			if b is Button and b.text == p.first.substr(0, 1):
-				face_at = b.get_global_rect().get_center()
-		open_ring_with(person_items(p), face_at)
-	else:
-		p.set_meta("sel", true)
-		refresh_squad()
-		ui.toast("%s selected. Tap a spot to send them, or the face again for orders." % p.first)
+	var on: bool = not p.get_meta("sel", false)
+	p.set_meta("sel", on)
+	refresh_squad()
+	if on:
+		ui.toast("%s selected. Tap a spot to send them, hold the face for orders." % p.first)
+
+
+func _face_hold(p: Person, btn: Control) -> void:
+	_open_side(p.first, person_items(p), btn)

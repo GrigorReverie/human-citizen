@@ -79,6 +79,22 @@ func _process(_d) -> bool:
 		_tap(2)
 	if f == 215:
 		_snap("sector")
+		var mg = main.mobiglas
+		var wv: PlanetChartView = app.world
+		check("the map starts in the half sheet", not mg.full)
+		wv._tap_or_double(Vector2(120, 120))
+		check("a tap on the map takes it full screen, no pin", mg.full and wv.marker == main.waypoint)
+		check("the sheet covers the screen", is_equal_approx(mg.frame.size.x, root.get_visible_rect().size.x) and is_equal_approx(mg.frame.size.y, root.get_visible_rect().size.y))
+		check("SMALLER is showing", app._shrink.visible)
+	if f == 230:
+		_snap("full")
+		var wv2: PlanetChartView = app.world
+		wv2._last_tap = [Vector2.ZERO, 0]
+		wv2._tap_or_double(Vector2(120, 140))
+		check("a tap when full works as before (drops the pin)", wv2.marker != Vector2.INF and main.mobiglas.full)
+		app._shrink.tapped.emit()
+		check("SMALLER brings the half sheet back", not main.mobiglas.full and not app._shrink.visible)
+	if f == 240:
 		print("MAP RANGES TEST: %d failed" % fails)
 		quit()
 	return false

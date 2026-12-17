@@ -206,5 +206,5 @@ func _sync() -> void:
 		if vis and main.interior.deck_shown == "main" and main.interior.deck_of(lp) == "up":
 			vis = false
 	visible = vis
-	ring.visible = selected
+	ring.visible = selected and main.get("tactics") != null and main.tactics.is_open      # squad markers show in the tactical view only (Grigor 2026-12-17)
 	_feet_tick()

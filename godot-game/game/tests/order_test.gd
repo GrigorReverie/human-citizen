@@ -47,8 +47,11 @@ func _process(d) -> bool:
 			main.hud._team_tap("A", main.hud._squad)
 			ok(main.people.selected().size() == 2, "team A tap selects its two")
 			main.hud._team_tap("A", main.hud._squad)
-			ok(main.hud.ring_menu.visible, "tap team A again: group menu")
-			main.hud.close_ring()
+			ok(main.people.selected().is_empty(), "tap team A again lets them go")
+			main.hud._team_hold("A", main.hud._squad)
+			ok(main.hud.side_list.visible and main.hud.side_list.labels().has("HOLD"), "hold team A: its orders list beside the bar")
+			main.hud.side_list.close()
+			main.hud._team_tap("A", main.hud._squad)          # select them again for the staged order below
 			# staged order: nothing moves until GO
 			target = Vector2(c.x + 12, c.z + 6)
 			main.hud.order_panel.open("world", target, Vector2(0, 1), 2.0)

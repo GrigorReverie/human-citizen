@@ -32,5 +32,9 @@ func _process(_d) -> bool:
 		main.hud.order_panel._build()
 	if f == 60:
 		root.get_viewport().get_texture().get_image().save_png(out)
+		main.hud.order_panel.cancel()
+		main.hud._team_hold("ALL", main.hud._squad)
+	if f == 80:
+		root.get_viewport().get_texture().get_image().save_png(out.replace(".png", "-list.png"))
 		quit()
 	return false

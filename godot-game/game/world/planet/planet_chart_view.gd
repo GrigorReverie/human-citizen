@@ -12,6 +12,7 @@ var travel_cb: Callable        # (map metres) -> land there (planet_main)
 var way_cb: Callable           # (map metres or INF) -> set / clear the course arrow (planet_main)
 var waypoint := Vector2.INF     # the course set now
 var close_cb: Callable
+var tap_gate: Callable            # embedded: a tap that only grows the chart (returns true = the tap is used up)
 var visited: Array = []
 var chart: PlanetChart
 var rect := TextureRect.new()
@@ -419,6 +420,8 @@ func _finger_mid() -> Vector2:
 
 ## a second tap close by within 0.35 s zooms in on the spot; one tap drops the pin
 func _tap_or_double(p: Vector2) -> void:
+	if tap_gate.is_valid() and tap_gate.call():
+		return
 	var now := Time.get_ticks_msec()
 	if now - int(_last_tap[1]) < 350 and p.distance_to(_last_tap[0]) < 30.0 and zoom < ZOOM_MAX:
 		_last_tap = [Vector2.ZERO, 0]
@@ -440,6 +443,8 @@ func snap_place(p: Vector2, px := 20.0) -> Dictionary:
 			if absf(q.x - w.x) > lim or absf(q.y - w.y) > lim:
 				continue
 			if pl["kind"] == "cave" and chart.fog and not chart._is_known(q):
+				continue
+			if not PlanetMap.shown(pl):
 				continue
 			var d := q.distance_to(w)
 			if d < bd:
@@ -655,14 +660,21 @@ func _draw_pins() -> void:
 			var k: String = pl["kind"]
 			if k == "cave" and chart.fog and not chart._is_known(q):
 				continue
+			if not PlanetMap.shown(pl):
+				continue
 			# names: the big places from the start, camps / outposts / caves once close
 			var named: bool = (k == "home" or k == "town") and zoom >= 1.5 or zoom >= 12.0
-			if zoom < DET_ZOOM and not (k == "home" or k == "town"):
+			var raid: bool = pl.get("hostile", false)
+			if zoom < DET_ZOOM and not (k == "home" or k == "town" or raid):
 				continue                       # the whole-map base picture already carries the small dots
 			var sp := world_to_screen(q)
 			var col := Color("f5c451") if k == "home" else (Color("f2ede0") if k == "town" else (Color("2b2118") if k == "cave" else Color("e8dcc0")))
 			var r := 5.0 if k == "home" or k == "town" else 3.5
-			if zoom >= DET_ZOOM:
+			if raid:
+				col = Color("d84a38")
+				r = 5.0
+				named = named or zoom >= 3.0
+			if zoom >= DET_ZOOM or raid:
 				pins.draw_circle(sp, r + 1.6, dark)
 				pins.draw_circle(sp, r, col)
 			if named:

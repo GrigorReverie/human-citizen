@@ -25,6 +25,7 @@ var quality: QualityGovernor   # performance round B: steps detail down and up b
 var far_sleep: FarSleep       # performance round A: parked things too small to see are not drawn
 var systems: GameSystems          # logic ported from the old game (systems/): ship life, day cycle, jobs, repair...
 const T20_SPOT := Vector2(30.0, 22.0)
+var t20_spot := T20_SPOT           # where the T-20 stands: Halden's spot, or the middle of the pad a landing came down on
 var cave: CavePlace              # the generated cave behind the cave rock (places/cave); link cave=<seed>, start=cave
 
 
@@ -147,7 +148,7 @@ func _ready() -> void:
 	if place.get("cave_lip") != null:
 		_add_cave()
 	if _remote() and not _opts.has("at"):
-		captain.global_position = Vector3(T20_SPOT.x - 6.0, 0.05, T20_SPOT.y + 11.0)
+		captain.global_position = Vector3(t20_spot.x - 6.0, place.height_at(t20_spot.x - 6.0, t20_spot.y + 11.0) + 0.05, t20_spot.y + 11.0)
 		captain.rotation.y = PI
 	elif not _opts.has("at"):
 		captain.global_position = Vector3(-24.0, 0.05, 50.0)
@@ -231,6 +232,13 @@ func set_grade(g: int) -> void:
 	env.adjustment_brightness = 1.0
 
 
+## hostiles only ever see the captain on foot: never from the air, never while he is aboard or in a chair (Grigor 12-17)
+func hostile_can_see_captain() -> bool:
+	if captain.mode != "world":
+		return false
+	return not (sky != null and sky.flying)
+
+
 func _add_watcher(title: String, beat: Array, hostile := false) -> Watcher:
 	var w := Watcher.new()
 	w.hostile = hostile
@@ -281,10 +289,12 @@ func _add_t20() -> void:
 	t20.name = "T20"
 	t20.main = self
 	add_child(t20)
-	t20.park_at(T20_SPOT, 0.0)
+	if _remote() and place.has_method("landing_pad"):
+		t20_spot = place.landing_pad()          # teleport / travel: she stands in the middle of the pad
+	t20.park_at(t20_spot, 0.0)
 	if ship_shadow:
 		ship_shadow.watch(t20)
-	nav.block_rect(Rect2(T20_SPOT.x - T20Ship.HALF.x - 0.6, T20_SPOT.y - T20Ship.HALF.z - 0.6, T20Ship.HALF.x * 2.0 + 1.2, T20Ship.HALF.z * 2.0 + 1.2))
+	nav.block_rect(Rect2(t20_spot.x - T20Ship.HALF.x - 0.6, t20_spot.y - T20Ship.HALF.z - 0.6, T20Ship.HALF.x * 2.0 + 1.2, T20Ship.HALF.z * 2.0 + 1.2))
 
 
 ## true away from Halden (a planet landing): the pad, its people and the Brask stay behind
@@ -313,7 +323,7 @@ func _park_brask() -> void:
 		_crew_home.append({"station": c.station, "spots": c.spots.duplicate(true)})
 	ship.visible = false
 	ship.global_position = Vector3(-600.0, -300.0, -600.0)
-	var base := T20_SPOT
+	var base := t20_spot
 	var spots := [Vector2(-3.0, 6.5), Vector2(-1.0, 7.5), Vector2(1.5, 7.0), Vector2(3.5, 6.2), Vector2(-5.5, 6.0), Vector2(6.0, 5.5), Vector2(-7.5, 5.0)]
 	var acts := ["checking the pod mounts", "reading the pad weather", "on a coffee break", "waiting by the crew door", "looking over the ramp", "stretching", "watching the horizon"]
 	for i in people.crew.size():
