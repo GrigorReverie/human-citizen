@@ -108,5 +108,14 @@ func _draw() -> void:
 			var b: Vector2 = cam.unproject_position(s["b"])
 			var c := RED if s["hostile"] else CREAM
 			draw_line(a, b, Color(c.r, c.g, c.b, clampf(float(s["t"]) / 0.16, 0.0, 1.0) * 0.9), 1.5, true)
+			if float(s["t"]) > 0.11:
+				draw_circle(a, 5.0, Color(1.0, 0.85, 0.4, 0.9))      # muzzle flash
 			if s["hit"]:
 				draw_circle(b, 3.0, Color(c.r, c.g, c.b, 0.8))
+	# the captain's own gun: a short dark line toward where he faces while a fight is on
+	if cb != null and cb.gun_ready():
+		var cp: Vector3 = main.captain.global_position + Vector3(0, 1.0, 0)
+		var f2: Vector2 = main.captain.facing
+		var ga: Vector2 = cam.unproject_position(cp)
+		var gb: Vector2 = cam.unproject_position(cp + Vector3(f2.x, 0, f2.y) * 0.5)
+		draw_line(ga, gb, Color(0.1, 0.1, 0.1, 0.95), 3.0, true)
