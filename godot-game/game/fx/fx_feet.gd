@@ -144,6 +144,8 @@ func _physics_process(delta: float) -> void:
 func step(p: Vector3, step_yaw: float, _is_left: bool, spd: float) -> void:
 	var dp := fx.depth_at(p)
 	if dp > 0.04:
+		if fx.step_cb.is_valid():
+			fx.step_cb.call(p, &"water", false, spd, dp)
 		var s := Vector3(p.x, fx.ground_y(p) + dp, p.z)
 		# slow steps lift a little ring off the leg; a striding or running leg throws water instead
 		# (the wake itself is drawn from the path, see Fx.wade)

@@ -377,6 +377,10 @@ func _gusts(delta: float, wl: float) -> void:
 
 
 # ------------------------------------------------------------------ things that happen
+## the sound of feet listens here: (p, ground key, indoor, speed, water depth) for every foot that lands (GameSound)
+var step_cb := Callable()
+
+
 ## A foot lands. `feet` carries what the boots have on them (wet, dirt).
 func footfall(feet: FxFeet, p: Vector3, yaw: float, speed: float) -> void:
 	var gy := ground_y(p)
@@ -385,6 +389,8 @@ func footfall(feet: FxFeet, p: Vector3, yaw: float, speed: float) -> void:
 	var key := surface_at(p)
 	var s := FxSurfaces.get_s(key)
 	var dir := Vector3(-sin(yaw), 0, -cos(yaw))
+	if step_cb.is_valid():
+		step_cb.call(p, key, indoor, speed, 0.0)
 	if puddle_at(p) and ice < 0.5:
 		splash(p, 0.3 + speed * 0.14)
 		ripple(p, 0.5 + speed * 0.2)
