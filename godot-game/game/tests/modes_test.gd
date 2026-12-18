@@ -125,6 +125,24 @@ func _process(_d) -> bool:
 		hud._switch.tapped.emit()
 	if f == 160:
 		ok(main.touch.scheme == "tap" and not hud.action_bar.is_bar_shown(), "the footprints button back: Chill, no bar")
+		# fire teams: the automatic halves, then assigned by hand
+		var live: Array = hud._team("ALL")
+		ok(hud._team("A").size() + hud._team("B").size() == live.size(), "fire teams start as halves covering the squad")
+		var rook = main.people.by_id["rook"]
+		var mira = main.people.by_id["mira"]
+		hud.set_fteam(rook, "B")
+		hud.set_fteam(mira, "")
+		ok(hud._team("B").has(rook) and not hud._team("A").has(rook), "Rook put in team B")
+		ok(not hud._team("A").has(mira) and not hud._team("B").has(mira), "Mira in no team")
+		ok(hud._team("ALL").has(mira), "ALL still has Mira")
+		# call the away team: Kaia sent far away comes back to follow
+		var kaia = main.people.by_id["kaia"]
+		var c: Vector3 = main.captain.global_position
+		kaia.place("world", Vector2(c.x + 40.0, c.z))
+		kaia.order = "hold"
+		hud.call_away_team()
+		ok(kaia.order == "follow", "away team: the far squad member follows again")
+	if f == 170:
 		print("MODES TEST: %d failed" % fails)
 		quit()
 	return false

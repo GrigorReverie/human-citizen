@@ -1970,6 +1970,29 @@ func _overwatch(who: Person) -> void:
 	main.people.say(who, "On overwatch.")
 
 
+## COMMS: everybody from the crew (squad or not) who is away from the captain comes to him. Squad members follow again.
+func call_away_team() -> void:
+	var people: People = main.people
+	var cp: Vector3 = main.captain.global_position
+	var n := 0
+	var all: Array = []
+	for p in people.squad:
+		all.append(p)
+	for p in people.crew:
+		if not all.has(p):
+			all.append(p)
+	for p in all:
+		if p.hp <= 0.0 or people._near(p, cp) <= 5.0:
+			continue
+		if people.squad.has(p):
+			people.do(p, "follow")
+		else:
+			people.do(p, "come")
+		n += 1
+	speech.say_self("All hands, to me.")
+	ui.toast("Calling the away team: %d on the way." % n if n > 0 else "Everyone is already here.")
+
+
 ## COMMS (mobiGlas): crew answer the radio from anywhere, squad or not (Grigor 20:03Z); pad people have no radio
 func radio_items(who: Person) -> Array:
 	if who.kind != "crew" and not main.people.squad.has(who):
@@ -2228,7 +2251,7 @@ func refresh_squad() -> void:
 	# the demo's ALL / A / B: tap = select that group, tap again = the group's order menu
 	var n_sq: int = main.people.squad.size()
 	if n_sq >= 2:
-		for k in (["ALL"] if n_sq < 3 else ["ALL", "A", "B"]):
+		for k in (["ALL"] if n_sq < 3 and not _any_assigned() else ["ALL", "A", "B"]):
 			var tb := Button.new()
 			tb.text = k
 			tb.focus_mode = Control.FOCUS_NONE
@@ -2257,19 +2280,70 @@ func refresh_squad() -> void:
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			b.add_theme_color_override(c, Color("fff6e2"))
 		_hold_btn(b, func(): _face(p), func(): _face_hold(p, b))
+		var ft := fteam(p)
+		if ft != "" and (n_sq >= 3 or _any_assigned()):
+			var tg := Label.new()
+			tg.text = ft
+			tg.add_theme_font_size_override("font_size", 11)
+			tg.add_theme_color_override("font_color", AMBER)
+			tg.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+			tg.add_theme_constant_override("outline_size", 4)
+			tg.position = Vector2(FACE - 14.0, FACE - 18.0)
+			tg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(tg)
 		_squad.add_child(b)
 
 
-## ALL = everyone in the squad, A = the first half, B = the rest (the demo's automatic fire teams)
+## ALL = everyone in the squad. A / B = the members you put in that fire team (hold their face > TEAM A / TEAM B / NO TEAM).
+## Until you assign anybody the squad splits by halves (the demo's automatic fire teams); after that, anyone not assigned is in no team.
 func _team(k: String) -> Array:
 	var live := []
 	for p in main.people.squad:
 		if p.hp > 0.0:
 			live.append(p)
-	if k == "ALL" or live.size() < 3:
+	if k == "ALL":
 		return live
-	var half := (live.size() + 1) / 2
-	return live.slice(0, half) if k == "A" else live.slice(half)
+	var out := []
+	for p in live:
+		if fteam(p, live) == k:
+			out.append(p)
+	return out
+
+
+func _any_assigned() -> bool:
+	for p in main.people.squad:
+		if p.has_meta("fteam"):
+			return true
+	return false
+
+
+## "A", "B" or "" (not in a fire team)
+func fteam(p: Person, live: Array = []) -> String:
+	if p.has_meta("fteam"):
+		return String(p.get_meta("fteam"))
+	if _any_assigned():
+		return ""
+	if live.is_empty():
+		for q in main.people.squad:
+			if q.hp > 0.0:
+				live.append(q)
+	var i := live.find(p)
+	if i < 0:
+		return ""
+	return "A" if i < (live.size() + 1) / 2 else "B"
+
+
+func set_fteam(p: Person, k: String) -> void:
+	if not _any_assigned():                       # the first pick freezes the automatic split, so nobody else moves
+		var live := []
+		for q in main.people.squad:
+			if q.hp > 0.0:
+				live.append(q)
+		for q in live:
+			q.set_meta("fteam", fteam(q, live))
+	p.set_meta("fteam", k)
+	refresh_squad()
+	ui.toast("%s: %s." % [p.first, ("team " + k) if k != "" else "no fire team"])
 
 
 func _team_tap(k: String, _btn: Control) -> void:
@@ -2362,4 +2436,10 @@ func _face(p: Person) -> void:
 
 
 func _face_hold(p: Person, btn: Control) -> void:
-	_open_side(p.first, person_items(p), btn)
+	var items := person_items(p)
+	if main.people.squad.has(p):
+		var cur := fteam(p)
+		for t in [["TEAM A", "A"], ["TEAM B", "B"], ["NO TEAM", ""]]:
+			var tk: String = t[1]
+			items.append([t[0] + (" (now)" if cur == tk else ""), func(): set_fteam(p, tk), false])
+	_open_side(p.first, items, btn)
