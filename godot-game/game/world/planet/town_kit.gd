@@ -54,7 +54,7 @@ static func build_plan(s: PlanetStream, q: Vector2, plan: Dictionary) -> void:
 		var sz := Vector2(p["w"], p["h"]) * TownPlan.CELL
 		var r: float = maxf(sz.x, sz.y) * 0.5 + 3.0
 		if k == "pad":
-			_pad(s, c, sz.x)
+			_pad(s, c, sz.x, big)
 			s._clear.append(Vector3(c.x, c.y, sz.x * 0.75))
 			continue
 		s._clear.append(Vector3(c.x, c.y, r))
@@ -188,12 +188,16 @@ static func _cyl(s: PlanetStream, c: Vector2, r: float, h: float, col: Color, so
 
 
 ## a flat pad (22 m) with a hazard edge, corner lights and a centre ring, like Halden's
-static func _pad(s: PlanetStream, c: Vector2, size := 22.0) -> void:
+## slab = false (every settlement but a large town, Grigor 12-18): no paving at all, only the corner lights and one in the middle
+static func _pad(s: PlanetStream, c: Vector2, size := 22.0, slab := true) -> void:
 	var y := _base(s, c, size, size)
-	_box(s, c, y - 0.4 + LIFT, Vector3(size, 0.4, size), PAD, false)
 	for i in 4:
 		var sg := Vector2(1 if i % 2 == 0 else -1, 1 if i < 2 else -1)
 		_cyl(s, c + sg * (size * 0.5), 0.12, 1.0, ORANGE, false)
+	if not slab:
+		_cyl(s, c, 0.12, 0.4, ORANGE, false)
+		return
+	_box(s, c, y - 0.4 + LIFT, Vector3(size, 0.4, size), PAD, false)
 	for e in 2:
 		_box(s, c + Vector2(0, (size * 0.5 + 0.2) * (1 if e == 0 else -1)), y + LIFT, Vector3(size, 0.05, 0.4), Color("e0b020"), false)
 	var ring := MeshInstance3D.new()
