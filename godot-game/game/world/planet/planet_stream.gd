@@ -1032,6 +1032,7 @@ func _blk(c: Vector3, size: Vector3, col: Color, solid := true) -> MeshInstance3
 	_cur.add_child(mi)
 	main.hf.add_caster(mi)
 	if solid:
+		CoverProps.add(mi, c, size)
 		var body := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()

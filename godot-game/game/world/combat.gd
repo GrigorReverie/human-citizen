@@ -9,7 +9,8 @@ extends Node
 ##   - tracers are drawn by the sight lines layer (ui/sight_lines.gd) for a moment
 ## Greybox on purpose: no ammo, no wounds beyond a number, no captain gun yet.
 
-const RANGE := 25.0
+const RANGE := 16.0              # base engagement range (was 25): shorter at night and in bad weather, see range_k()
+const VIEW_HALF := 55.0          # degrees: the 110 degree view cone nobody shoots outside of
 const HIT_HOSTILE := 0.40
 const HIT_SQUAD := 0.40
 const HIT_CAPTAIN := 0.38
@@ -25,6 +26,34 @@ var aim_target: Watcher          # the captain's weapon: AIM picks a hostile, FI
 var _cap_cd := 0.0
 const CAP_HIT := 0.5             # his chance, x0.6 while moving
 const CONE_HALF := 10.0          # degrees: the 20 degree cone of his aim
+
+
+## night and weather shorten how far anyone can see to shoot (main.night 1 = night preset)
+func range_k() -> float:
+	var w: Weather = main.get("weather")
+	return (1.0 - 0.45 * float(main.get("night"))) * (w.sight_factor() if w else 1.0)
+
+
+func _fol():
+	return main.cover.foliage
+
+
+## is `to` inside the view cone of someone at `from` facing `fwd` (flat vector), within `reach` metres?
+func in_view(from: Vector3, fwd: Vector2, to: Vector3, reach: float) -> bool:
+	var d := Vector2(to.x - from.x, to.z - from.z)
+	if d.length() > reach or d.length() < 0.3:
+		return false
+	return absf(rad_to_deg(fwd.angle_to(d))) <= VIEW_HALF
+
+
+func _stance_of(n) -> int:
+	if n == main.captain:
+		return int(main.captain.stance)
+	if n is Person:
+		return 1 if n.crouch else 0
+	if n is Watcher:
+		return 1 if n.cover_spot != null and n.cover_spot_ok else 0
+	return 0
 
 
 func place_hostile(x: float, z: float) -> void:
@@ -59,7 +88,12 @@ func gun_ready() -> bool:
 
 
 func aimable(h) -> bool:
-	return is_instance_valid(h) and h.hp > 0 and h.global_position.distance_to(main.captain.global_position) <= RANGE + 5.0
+	if not (is_instance_valid(h) and h.hp > 0):
+		return false
+	var cap: Node3D = main.captain
+	var reach := RANGE * range_k()
+	return in_view(cap.global_position, cap.facing, h.global_position, reach) \
+		and not CoverProps.blocked(cap.global_position + Vector3(0, 1.0, 0), h.global_position, _stance_of(h), _fol())
 
 
 func nearest_aimable() -> Watcher:
@@ -79,6 +113,9 @@ func is_aiming() -> bool:
 
 func aim_at(h: Watcher) -> void:
 	if not gun_ready() or h == null:
+		return
+	if not aimable(h):
+		main.ui.toast("Can't see that target from here.")
 		return
 	aim_target = h
 	main.captain.stop_route()
@@ -108,7 +145,7 @@ func _auto_fire() -> void:
 	for h in alive_hostiles():
 		var d: Vector3 = h.global_position - cap.global_position
 		var flat := Vector2(d.x, d.z)
-		if flat.length() > RANGE or flat.length() < 0.5:
+		if flat.length() > RANGE * range_k() or flat.length() < 0.5 or not aimable(h):
 			continue
 		var ang := absf(rad_to_deg(cap.facing.angle_to(flat)))
 		if ang <= CONE_HALF and ang < ba:
@@ -158,8 +195,63 @@ func _process(delta: float) -> void:
 			p.order = "hold"
 			p.path.clear()
 	_hostile_turn(hs, mates, delta)
+	_squad_cover(mates, hs, delta)
 	_squad_turn(hs, mates, delta)
 
+
+var _cover_t := 0.0
+## hostiles that are alert step to the nearest cover from the nearest target (re-picked every 1.5 s)
+func _hostile_cover(h: Watcher, cap: Node3D, mates: Array, delta: float) -> void:
+	if h.state != "alert":
+		h.cover_spot = null
+		return
+	h.cover_t -= delta
+	if h.cover_t > 0.0:
+		return
+	h.cover_t = 1.5
+	var foe: Vector3 = cap.global_position
+	var fd := foe.distance_to(h.global_position)
+	for p in mates:
+		var q: Vector3 = p.world_pos()
+		if q.distance_to(h.global_position) < fd:
+			foe = q
+			fd = q.distance_to(h.global_position)
+	if fd > RANGE * range_k() * 1.4:
+		h.cover_spot = null
+		return
+	var sp = CoverProps.spot_behind(h.global_position, foe, 9.0, _fol())
+	h.cover_spot = null if sp == null else Vector3(sp.x, 0, sp.y)
+	h.cover_spot_ok = false
+
+
+func _squad_cover(mates: Array, hs: Array, delta: float) -> void:
+	_cover_t -= delta
+	if _cover_t > 0.0:
+		return
+	_cover_t = 1.5
+	for p in mates:
+		if p.order != "" or p.mode != "world":
+			continue
+		var wp: Vector3 = p.world_pos()
+		var foe: Watcher = null
+		var fd := RANGE * range_k() * 1.5
+		for h in hs:
+			var d := wp.distance_to(h.global_position)
+			if d < fd:
+				fd = d
+				foe = h
+		if foe == null:
+			p.crouch = false
+			continue
+		if p.has_meta("cover_at") and wp.distance_to(p.get_meta("cover_at")) < 0.8:
+			p.crouch = true
+			continue
+		var sp = CoverProps.spot_behind(wp, foe.global_position, 10.0, _fol())
+		if sp != null and p.go_to("world", sp):
+			p.set_meta("cover_at", Vector3(sp.x, wp.y, sp.y))
+			p.run = true
+		else:
+			p.crouch = true
 
 func _hostile_turn(hs: Array, mates: Array, delta: float) -> void:
 	var cap: Node3D = main.captain
@@ -174,21 +266,26 @@ func _hostile_turn(hs: Array, mates: Array, delta: float) -> void:
 				h.notice = minf(1.3, h.notice + 0.5 * delta)
 				h._last = wp
 		h.fire_cd -= delta
+		_hostile_cover(h, cap, mates, delta)
 		if not fire_on or h.state != "alert" or h.fire_cd > 0.0:
 			continue
 		var best: Variant = null
-		var bd := RANGE
+		var bd := 1e9
+		var k := range_k()
 		if cap.mode == "world":
-			var cd := Vector2(cap.global_position.x - hp3.x, cap.global_position.z - hp3.z)
-			if cd.length() < bd and fwd.dot(cd.normalized()) > 0.5:
+			var cs := Vector3(cap.velocity.x, 0, cap.velocity.z).length()
+			var cv0: Dictionary = h.cover.evaluate(cap.global_position, cap.stance, cs, hp3)
+			var reach := RANGE * k * (0.4 + 0.6 * clampf(float(cv0["seen"]), 0.0, 1.0))
+			if in_view(hp3, fwd, cap.global_position, reach) and fwd.dot(Vector2(cap.global_position.x - hp3.x, cap.global_position.z - hp3.z).normalized()) > 0.5 \
+					and not CoverProps.blocked(hp3 + Vector3(0, 1.3, 0), cap.global_position, cap.stance, _fol()):
 				best = cap
-				bd = cd.length()
+				bd = Vector2(cap.global_position.x - hp3.x, cap.global_position.z - hp3.z).length()
 		for p in mates:
 			var wp2: Vector3 = p.world_pos()
-			var pd := Vector2(wp2.x - hp3.x, wp2.z - hp3.z)
-			if pd.length() < bd and fwd.dot(pd.normalized()) > 0.5:
+			var pd := Vector2(wp2.x - hp3.x, wp2.z - hp3.z).length()
+			if pd < bd and in_view(hp3, fwd, wp2, RANGE * k) and not CoverProps.blocked(hp3 + Vector3(0, 1.3, 0), wp2, _stance_of(p), _fol()):
 				best = p
-				bd = pd.length()
+				bd = pd
 		if best == null:
 			continue
 		h.fire_cd = COSTS
@@ -232,15 +329,25 @@ func _squad_turn(hs: Array, mates: Array, delta: float) -> void:
 			continue
 		var wp: Vector3 = p.world_pos()
 		var tgt: Watcher = null
-		var bd := RANGE
+		var bd := RANGE * range_k()
+		var fwd := Vector2(-sin(p.yaw), -cos(p.yaw))
+		var turn_to: Watcher = null
 		for h in hs:
-			var d := Vector2(h.global_position.x - wp.x, h.global_position.z - wp.z).length()
-			if d < bd:
+			var hp3: Vector3 = h.global_position
+			var d := Vector2(hp3.x - wp.x, hp3.z - wp.z).length()
+			if d >= bd:
+				continue
+			if CoverProps.blocked(wp + Vector3(0, 1.0, 0), hp3, _stance_of(h), _fol()):
+				continue
+			if in_view(wp, fwd, hp3, bd):
 				bd = d
 				tgt = h
+			else:
+				turn_to = h
 		if tgt == null:
+			if turn_to != null:
+				p.yaw = lerp_angle(p.yaw, atan2(-(turn_to.global_position.x - wp.x), -(turn_to.global_position.z - wp.z)), minf(1.0, 3.0 * delta))
 			continue
-		p.face(tgt.global_position)
 		p.set_meta("fire_cd", COSTS * 0.9)
 		var moving: bool = p.speed > 0.3
 		var hit := randf() < (HIT_HOSTILE * (0.6 if moving else 1.0))

@@ -13,6 +13,9 @@ var title := "Watcher"
 var hostile := false            # placed from the test menu: shoots when it has noticed someone (world/combat.gd)
 var hp := 3                      # hostiles: three hits
 var fire_cd := 0.0
+var cover_spot: Variant = null   # hostiles in a fight: the spot behind cover they step to (world/combat.gd)
+var cover_spot_ok := false
+var cover_t := 0.0
 var _alert_t := 0.0             # how long they have been in alert
 var _point_w := 0.0             # how far the pointing arm is raised (0..1)
 var _cool := 0.0                # after giving up the chase they ignore a faint notice for a while
@@ -91,7 +94,14 @@ func _process(delta: float) -> void:
 	match state:
 		"alert":
 			_face(_last - global_position, delta, 6.0)
-			if Vector2(_last.x - global_position.x, _last.z - global_position.z).length() > 7.0:
+			if hostile and cover_spot != null:
+				var cd: Vector3 = cover_spot - global_position
+				cd.y = 0.0
+				cover_spot_ok = cd.length() < 0.8
+				if not cover_spot_ok:
+					wish = cd.normalized() * 2.0
+					moving = true
+			elif Vector2(_last.x - global_position.x, _last.z - global_position.z).length() > 7.0:
 				wish = ((_last - global_position) * Vector3(1, 0, 1)).normalized() * 1.5
 				moving = true
 		"suspicious":
