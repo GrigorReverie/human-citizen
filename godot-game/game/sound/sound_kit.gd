@@ -29,7 +29,7 @@ const STEPS := {
 const STEP_GAIN := {"hard": .55, "deck": .5, "stone": .5, "litter": .4, "dust": .3, "mud": .5, "sand": .38, "snow": .45,
 	"salt": .4, "gravel": .5, "regolith": .6}
 
-const LOOPS := ["engine", "rush", "wind", "moan", "rain", "rain_hull", "lap", "hum", "cave_air"]
+const LOOPS := ["engine", "rush", "wind", "moan", "rain", "rain_hull", "lap", "hum", "cave_air", "engine_in", "rush_in", "wind_in", "moan_in", "lap_in", "hum_in"]
 
 
 static func is_loop(n: String) -> bool:
@@ -44,7 +44,8 @@ static func names() -> Array:
 	out.append_array(["step_water", "step_wade", "engine", "rush", "engine_start", "engine_stop", "ramp_down", "ramp_up", "door",
 		"gear", "touchdown", "tick", "clunk", "cool", "creak", "beacon", "wind", "moan", "rain", "rain_hull", "thunder_near",
 		"thunder_far", "lap", "drip", "hum", "pebbles", "shot", "shot_hostile", "shot_far", "impact_rock", "impact_metal",
-		"impact_dirt", "impact_body", "ricochet", "whiz", "grunt_hit", "grunt_jump", "grunt_land", "aim", "reload", "cave_air"])
+		"impact_dirt", "impact_body", "ricochet", "whiz", "grunt_hit", "grunt_jump", "grunt_land", "aim", "reload", "cave_air",
+		"engine_in", "rush_in", "wind_in", "moan_in", "lap_in", "hum_in"])
 	return out
 
 
@@ -65,6 +66,8 @@ static func build(n: String, v := 0) -> AudioStreamWAV:
 ## A phone speaker plays nothing below about 150 Hz, so energy down there only eats headroom and leaves the sound
 ## thin and quiet. Cut it softly (keeps the body of the old recipes, loses the sub), then bring the level back up.
 static func _phone(x: PackedFloat32Array, n: String, sr: int) -> PackedFloat32Array:
+	if n.ends_with("_in"):
+		return x
 	var cut := 70.0 if (n.begins_with("thunder") or n in ["touchdown", "engine_start", "engine_stop", "ramp_down", "ramp_up", "gear"]) else 120.0
 	var before := S.peak(x)
 	var y := S.biquad(x, "hp", cut, 0.7, sr)
@@ -76,6 +79,16 @@ static func _phone(x: PackedFloat32Array, n: String, sr: int) -> PackedFloat32Ar
 
 ## the numbers behind a sound (for tests and for the rest of the kit to mix)
 static func recipe(n: String, v: int, sr: int) -> PackedFloat32Array:
+	if n.ends_with("_in"):
+		# the same sound heard from inside the ship: the highs shut out by the hull
+		var x := recipe(n.trim_suffix("_in"), v, sr)
+		var k := x.size()
+		var x3 := PackedFloat32Array()
+		x3.append_array(x)
+		x3.append_array(x)
+		x3.append_array(x)
+		var f := S.biquad(x3, "lp", 420.0, 0.7, sr)      # three laps so the loop joins up smoothly
+		return S.normalize(f.slice(k, 2 * k), 0.7)
 	if n.begins_with("step_") and STEPS.has(n.substr(5)):
 		return _step(STEPS[n.substr(5)], sr, 100 + v * 17 + hash(n) % 97)
 	var seed_ := 500 + v * 31 + absi(hash(n)) % 997
