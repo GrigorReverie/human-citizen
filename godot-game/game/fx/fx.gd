@@ -41,6 +41,9 @@ var now := 0.0                  # effect clock (s)
 var sim := 0.0                  # weathering clock (s, runs at age_speed)
 
 var surface_fn := Callable()
+## the painted ground colour at a point (alpha 0 = unknown, use the table's dust). Dust kicked up takes this colour so a
+## red canyon throws red dust and a pale salt pan pale flakes. Optional.
+var ground_col_fn := Callable()
 ## small plants (grass, tufts) 0..1 at a point: the blast tears bits off them. Optional.
 var veg_fn := Callable()
 var blood_drops := 0
@@ -186,6 +189,23 @@ static func halden_pad_surface(p: Vector3) -> StringName:
 
 
 # ------------------------------------------------------------------ the place
+## Colour of what a step or a blast throws up at p: the ground's own colour, a touch paler (fine dust catches the light),
+## so the puff matches the biome. Snow powder and mud splats keep their table colour; paving falls back to the table grit.
+func dust_col(p: Vector3, s: Dictionary) -> Color:
+	var c: Color = s["dust"]
+	var kind: StringName = s["puff"]
+	if not ground_col_fn.is_valid() or kind == &"powder" or kind == &"splat":
+		return c
+	var g: Color = ground_col_fn.call(p)
+	if g.a <= 0.0:
+		return c
+	g.a = 1.0
+	# the terrain lights its biome colour as a linear value (pow 2.2), so the puff must too or it reads pale and washed out;
+	# then a little brighter and a touch toward the sunlit haze so it still shows against the ground it came off
+	var l := g.srgb_to_linear()
+	return Color(minf(l.r * 1.45, 1.0), minf(l.g * 1.45, 1.0), minf(l.b * 1.45, 1.0)).lerp(Color(0.92, 0.88, 0.8), 0.1)
+
+
 func surface_at(p: Vector3) -> StringName:
 	if surface_fn.is_valid():
 		return surface_fn.call(p)
@@ -371,7 +391,7 @@ func _gusts(delta: float, wl: float) -> void:
 		if s["puff"] == &"none" or s["puff"] == &"splat":
 			continue
 		var gy := ground_y(p)
-		var c: Color = s["dust"]
+		var c: Color = dust_col(p, s)
 		parts.emit(now, Vector3(p.x, gy + 0.12, p.z), Vector3(wind.x, 0.1, wind.y) * 0.45, Color(c.r, c.g, c.b, 0.34),
 			_rng.randf_range(1.8, 2.8), 0.3, _rng.randf_range(1.4, 2.6), FxParticles.PUFF, 1.0, 0.0, gy, 1.0)
 
@@ -625,7 +645,7 @@ func puff(p: Vector3, dir: Vector3, speed: float, key: StringName, indoor := fal
 	if kind == &"none":
 		return
 	var sp := clampf(speed / 4.2, 0.2, 1.2)
-	var c: Color = s["dust"]
+	var c: Color = dust_col(p, s)
 	var gy := p.y
 	var amt: float = s["amt"] * scale
 	var vac := air <= 0.0 and not indoor
@@ -902,7 +922,7 @@ func wash(c: Vector3, radius: float, power: float, delta: float, dir := Vector3.
 		var s := FxSurfaces.get_s(surface_at(p))
 		if s["puff"] == &"none" and blast_film != &"":
 			s = FxSurfaces.get_s(blast_film)
-		var col: Color = s["dust"]
+		var col: Color = dust_col(p, s)
 		var wet_ground: bool = s["puff"] == &"splat" or wet > 0.6
 		if s["puff"] == &"none":
 			# bare paving: only a little grit skitters out

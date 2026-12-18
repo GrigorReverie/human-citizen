@@ -96,6 +96,8 @@ func _ready() -> void:
 	if fx:
 		fx.surface_fn = place.surface_at
 		fx.ground_fn = place.ground_y
+		if place.has_method("ground_colour"):
+			fx.ground_col_fn = place.ground_colour   # dust takes the colour of the ground it comes off
 		if place.has_method("snow_depth"):
 			fx.snow_depth_fn = place.snow_depth      # the planet's drifts (waist deep at most); Halden has no snow
 		place.waters.hook_fx(fx)

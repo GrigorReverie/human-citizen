@@ -63,6 +63,7 @@ var _cap_shader_was: Shader
 var _fx_surface := Callable()
 var _fx_ground := Callable()
 var _fx_indoor := Callable()
+var _fx_col := Callable()
 
 
 func _init() -> void:
@@ -729,6 +730,11 @@ func hook_fx(fx: Fx) -> void:
 	_fx_surface = fx.surface_fn
 	_fx_ground = fx.ground_fn
 	_fx_indoor = fx.indoor_fn
+	_fx_col = fx.ground_col_fn
+	fx.ground_col_fn = func(p: Vector3) -> Color:
+		if near_captain(p):
+			return Color(0, 0, 0, 0)             # cave floor: the table's dust, not the land above
+		return _fx_col.call(p) if _fx_col.is_valid() else Color(0, 0, 0, 0)
 	fx.surface_fn = func(p: Vector3) -> StringName:
 		if near_captain(p):
 			return &"dust"

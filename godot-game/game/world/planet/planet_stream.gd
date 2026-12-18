@@ -519,6 +519,16 @@ func surface_at(p: Vector3) -> StringName:
 	return r
 
 
+## the ground colour under a foot, from the same soft-edge lattice the terrain is painted with (so dust at a biome edge is the
+## mix the ground shows), darkened toward basalt on lava fields
+func ground_colour(p: Vector3) -> Color:
+	if surface_at(p) == &"hard":
+		return Color(0, 0, 0, 0)
+	var bl := _blend_at(p.x, p.z)
+	var c: Color = bl[0]
+	return c.lerp(Color(0.24, 0.22, 0.21), clampf(bl[5], 0.0, 1.0) * 0.8)
+
+
 func _grid(cell: Vector2i, n: int, step: float) -> Dictionary:
 	_ensure_flats(cell)
 	var ox := cell.x * CH - CH * 0.5
