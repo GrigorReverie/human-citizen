@@ -85,7 +85,7 @@ func job_for(p: Person, target) -> String:
 
 
 ## give the order. Returns false (and they say it is not their job) when they cannot do it.
-func order(p: Person, target, job := "") -> bool:
+func order(p: Person, target, job := "", auto := false) -> bool:
 	if job == "":
 		job = job_for(p, target)
 	if job == "" or not JOBS.has(job) or not (p.role in JOBS[job]["roles"]):
@@ -96,7 +96,7 @@ func order(p: Person, target, job := "") -> bool:
 	var prev: String = p.order
 	if active.has(p):
 		prev = active[p]["prev"]
-	active[p] = {"job": job, "target": target, "t": 0.0, "prev": prev, "walk": 0.0}
+	active[p] = {"job": job, "target": target, "t": 0.0, "prev": prev, "walk": 0.0, "auto": auto}
 	p.order = "hold"
 	p.act = "going to %s" % _name(target)
 	main.people.say(p, "On my way to %s." % ("you" if _is_cap(target) else _name(target)))
@@ -138,7 +138,10 @@ func _process(delta: float) -> void:
 			cancel(p, true)
 			continue
 		var tp := _pos(t)
-		var wp := p.world_pos()
+		var wp: Vector3 = p.world_pos()
+		if a["auto"] and not _safe(p, t):
+			cancel(p)                                  # it got dangerous: a self-started job stops, the medic keeps his head down
+			continue
 		var d := Vector2(tp.x - wp.x, tp.z - wp.z).length()
 		if d > j["reach"]:
 			a["t"] = 0.0
@@ -188,9 +191,26 @@ func _auto(delta: float) -> void:
 				if d < 14.0 and hp < bw:
 					bw = hp
 					best = c
-			if best != null and bw < 0.9:
-				order(p, best, id)
+			if best != null and bw < 0.9 and _safe(p, best):
+				order(p, best, id, true)
 				break
+
+
+## safe for a self-started job: the medic was not shot at lately, and no hostile that has noticed anyone can see the
+## patient or the medic (a prop in the way counts as cover). An order from the captain skips this check.
+func _safe(p: Person, target) -> bool:
+	var c: Combat = main.combat
+	if c._clock - p.shot_t < 6.0:
+		return false
+	var reach: float = Combat.RANGE * c.range_k() * 1.3
+	for h in c.alive_hostiles():
+		if h.state != "alert":
+			continue
+		for spot in [_pos(target), p.world_pos()]:
+			var d: float = h.global_position.distance_to(spot)
+			if d < reach and not CoverProps.blocked(h.global_position + Vector3(0, 1.3, 0), spot, 1, main.cover.foliage):
+				return false
+	return true
 
 
 func _bleed_out(delta: float) -> void:

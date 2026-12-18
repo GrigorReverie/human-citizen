@@ -58,6 +58,16 @@ func _process(_d) -> bool:
 			main.specialty._auto_t = 0.0
 		520:
 			ok(main.specialty.active.has(sefu) or main.vitals.wound < 0.4, "idle medic goes to heal the hurt captain by himself")
+			# not safe: an alert hostile with a clear line stops the self-started heal
+			main.specialty.cancel(sefu)
+			main.vitals.wound = 0.4
+			var c2: Vector3 = main.captain.global_position
+			main.combat.place_hostile(c2.x + 9, c2.z)
+			main.combat.hostiles[0].state = "alert"
+			ok(not main.specialty._safe(sefu, main.captain), "an alert hostile in sight makes automatic healing unsafe")
+			main.combat.clear_hostiles()
+			sefu.shot_t = main.combat._clock
+			ok(not main.specialty._safe(sefu, main.captain), "just shot at: not safe")
 			print("HEAL TEST: %d failed" % fails)
 			quit(1 if fails > 0 else 0)
 	return false
