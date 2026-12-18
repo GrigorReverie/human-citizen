@@ -86,7 +86,7 @@ func _ready() -> void:
 	_mat.next_pass = _umat
 	_gmat = ShaderMaterial.new()
 	_gmat.shader = GHOST
-	_gmat.render_priority = 50
+	_gmat.render_priority = 107   # after the leaf cards (104), before the weather air (110): the ghost reads the whole depth buffer
 	_sprite = MeshInstance3D.new()
 	_sprite.material_override = _mat
 	_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
