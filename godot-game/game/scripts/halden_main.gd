@@ -174,6 +174,13 @@ func _ready() -> void:
 		go_to_pond()
 	if _opts.get("ship", "") == "t20":       # link option: start at the T-20's crew door
 		go_to_t20()
+	# the start cover: up until the ground round him is built (test scripts skip it unless settle=1)
+	var in_test: bool = get_tree().get_script() != null
+	if _opts.get("settle", "0" if in_test else "1") != "0":
+		settle = SettleCover.new()
+		settle.name = "SettleCover"
+		add_child(settle)
+		settle.setup(self, "LANDING" if place != null and place.get("anchor") != null and place.anchor.length() >= 50.0 else "GETTING READY")
 	if _opts.has("wxfront"):
 		weather.front = Vector2(rig._focus.x, rig._focus.z).dot(weather.wind_dir) + float(_opts["wxfront"])
 	if _opts.has("devil"):          # stills: put a dust devil at x,z

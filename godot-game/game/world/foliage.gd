@@ -421,6 +421,10 @@ func update_lod() -> void:
 		near = Vector4(floor((p.x - NEAR_M) / CHUNK), floor((p.z - NEAR_M) / CHUNK), floor((p.x + NEAR_M) / CHUNK), floor((p.z + NEAR_M) / CHUNK))
 	var on := lod_on and card_mat != null
 	RenderingServer.global_shader_parameter_set("lod_px", Vector4(ppm, lod_card_px * quality_k, MELT_PX, 1.0 if on else 0.0))
+	# the ground detail's own pixel scale: screen pixels per metre at the 3 px art size, NOT the render size, so a quality step
+	# (render at 85 %) or a pixel-size switch does not make the cracks and stones fade in and out at a fixed zoom (Grigor 12-18)
+	if camera != null:
+		RenderingServer.global_shader_parameter_set("ground_px", float(get_viewport().size.y) / 3.0 / maxf(camera.size, 0.1))
 	RenderingServer.global_shader_parameter_set("lod_near", near)
 	var key := Vector4(snappedf(ppm, 0.01), lod_card_px * quality_k, 1.0 if on else 0.0, 0.0)
 	if key == _lod_key and near == _lod_near:

@@ -9,6 +9,7 @@ var zoom := 120.0
 var idle_at := -1
 var n := 0
 var cpos := Vector2(-60, 70)
+var z1 := -1.0                    # zoom=a z1=b: sweep the zoom from a to b over the saved frames instead of panning
 func _initialize():
 	var biome := "salt_pan"
 	for a in OS.get_cmdline_user_args():
@@ -16,6 +17,7 @@ func _initialize():
 		if kv.size() == 2 and kv[0] == "out": out = kv[1]
 		if kv.size() == 2 and kv[0] == "zoom": zoom = float(kv[1])
 		if kv.size() == 2 and kv[0] == "biome": biome = kv[1]
+		if kv.size() == 2 and kv[0] == "z1": z1 = float(kv[1])
 	var map := PlanetMap.new(7)
 	var anchor := Vector2.ZERO
 	if biome != "home":
@@ -33,10 +35,11 @@ func _process(_d):
 	f += 1
 	var c: Vector3
 	if f >= 8:
-		var x := cpos.x + (0.0 if idle_at < 0 else (f - idle_at) * 0.04)
+		var k := 0.0 if idle_at < 0 else float(f - idle_at)
+		var x := cpos.x + (k * 0.04 if z1 < 0.0 else 0.0)
 		main.captain.global_position = Vector3(x, main.place.height_at(x, cpos.y) + 0.05, cpos.y)
 		main.captain.velocity = Vector3.ZERO
-		main.rig._goal = zoom
+		main.rig._goal = zoom if z1 < 0.0 else lerpf(zoom, z1, clampf((k - 20.0) / 24.0, 0.0, 1.0))
 		main.rig.snap()
 	if f > 90 and idle_at < 0 and main.place.idle():
 		idle_at = f

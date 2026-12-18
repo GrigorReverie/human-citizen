@@ -7,8 +7,12 @@
 //         g_scree (chips and flakes on steep rock), g_frost_k (helper: how much a shaded north slope holds frost).
 // New layers are added here and listed in library/terrain/terrain.json.
 
+// ground_px: screen pixels per metre at the 3 px art size (set by foliage.gd). Steady under the quality governor's resolution
+// steps, so which layers show only changes when HE zooms, never by itself (Grigor 12-18: "the detail comes in and comes out")
+global uniform float ground_px;
+
 float g_fade(float feature_m) {
-	return smoothstep(4.5, 10.0, lod_px.x * feature_m);
+	return smoothstep(4.5, 10.0, ground_px * feature_m);
 }
 
 // ANTI-SHIMMER (Grigor 12-18: cracks and ground detail flickered from a distance). The view is orthographic, so one render pixel
@@ -28,9 +32,9 @@ float g_band(float d, float w, float soft, float fw) {
 	return (1.0 - smoothstep(we - s, we + s, d)) * pow(w / we, 0.6);
 }
 
-// 1 while a pattern of period `size_m` spans 4+ render pixels, 0 under 2
+// 1 while a pattern of period `size_m` spans 4+ art pixels, 0 under 2 (art pixels, so it holds still through quality steps)
 float g_lod(float size_m) {
-	return smoothstep(2.0, 4.0, size_m / g_mpp());
+	return smoothstep(2.0, 4.0, size_m * ground_px / 1.5);
 }
 
 vec2 g_hash2(vec2 c) {
