@@ -22,7 +22,7 @@ const SKIRT := 3.0
 ## Grigor 12-17 ("should be seamless"): the re-anchor restarts the scene, which felt like a teleport the moment he left the seat far from the
 ## start (the ring built at once there). float32 is still 4 mm fine at 40 km, so the restart waits until then; the stream builds the detail
 ## around the ship as it flies instead (catch-up budget + look-ahead below).
-const HOP_M := 520000.0
+const HOP_M := 1.0e12                # never: landing never restarts the world (Grigor 12-18); only the map TRAVEL button re-anchors
 const CATCH_BUDGET_US := 14000    # frame budget for chunk builds while the ground right round the ship is still missing its detail
 const LOOK_AHEAD_S := 2.5         # the plan also covers where the ship will be this many seconds from now (capped)
 ## MID chunks (Grigor 12-17: "the further I fly the less detail, it needs to be progressive as I fly and as I gain or lose altitude"):
