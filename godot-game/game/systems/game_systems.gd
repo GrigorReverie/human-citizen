@@ -23,6 +23,7 @@ var world: WorldInfo
 var marks_view: WorldMarks
 var ghost: Ghost
 var voyage: Voyage
+var sound: GameSound
 
 
 func setup(m: Node3D) -> void:
@@ -37,6 +38,9 @@ func setup(m: Node3D) -> void:
 	add_child(lifeline)
 	lifeline.setup(m)
 	SoundMix.apply()
+	sound = GameSound.new()
+	add_child(sound)
+	sound.setup(m, self)
 	pack = Pack.new("field")
 	pack.add("water", 1)
 	pack.add("meal", 1)
