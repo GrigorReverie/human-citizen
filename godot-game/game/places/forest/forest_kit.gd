@@ -14,6 +14,8 @@ class_name ForestKit
 const NEEDLE := Color(0.31, 0.43, 0.31)
 const NEEDLE_LIT := Color(0.41, 0.53, 0.36)
 const NEEDLE_OLD := Color(0.27, 0.38, 0.29)
+const KRUMM := Color(0.46, 0.52, 0.4)
+const KRUMM_LIT := Color(0.62, 0.66, 0.52)
 const BARK := Color(0.47, 0.36, 0.27)
 const BARK_DEAD := Color(0.7, 0.67, 0.6)
 const LEAF := Color(0.5, 0.6, 0.32)
@@ -196,7 +198,9 @@ static func krummholz(rng: RandomNumberGenerator) -> ArrayMesh:
 		var c := Vector2(rng.randf_range(-0.9, 0.9), rng.randf_range(-0.9, 0.9))
 		var hh := rng.randf_range(0.8, 1.6)
 		_prism(b, Vector3(c.x, 0, c.y), Vector3(c.x, hh * 0.8, c.y), 0.07, 0.03, 5, BARK)
-		_cone(b, rng, c, 0.05, hh, rng.randf_range(0.8, 1.3), 7, NEEDLE_OLD, NEEDLE)
+		# weathered olive needles with pale wind-burnt and frosted tips (was the dark forest fir paint: from above, a low
+		# mat of it read as a black patch on open ground, Grigor 2026-12-18)
+		_cone(b, rng, c, 0.05, hh, rng.randf_range(0.8, 1.3), 7, KRUMM, KRUMM_LIT)
 	return b.mesh()
 
 
