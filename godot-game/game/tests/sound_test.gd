@@ -83,19 +83,19 @@ func _process(_d: float) -> bool:
 			t.take_off()
 		_e0 = e0
 	if f == 430:
-		ok(int(snd.heard.get("engine_start", 0)) > _e0 or main.t20 == null, "take-off plays the engine start-up")
+		ok(GameSound.SHIP_ENGINE or int(snd.heard.get("engine_start", 0)) == _e0, "engine sounds are off while SHIP_ENGINE is false")
 	if f == 560:
 		var t: T20Ship = main.t20
 		if t != null:
-			ok(float(snd.snapshot()["engine"]) > 0.02, "the engine growl is up in flight (%.2f)" % float(snd.snapshot()["engine"]))
+			ok(GameSound.SHIP_ENGINE == (float(snd.snapshot()["engine"]) > 0.02), "the engine growl follows the switch (%.2f)" % float(snd.snapshot()["engine"]))
 			ok(float(snd.snapshot()["rush"]) >= 0.0, "air rush bed is alive")
 			t.land()
 	if f == 1100:
 		var t: T20Ship = main.t20
 		if t != null:
 			ok(t.phase == "parked", "landed (%s)" % t.phase)
-			ok(int(snd.heard.get("touchdown", 0)) >= 1, "touchdown thump played")
-			ok(int(snd.heard.get("engine_stop", 0)) >= 1, "engine shut-down played")
+			ok(GameSound.SHIP_ENGINE == (int(snd.heard.get("touchdown", 0)) >= 1), "touchdown thump follows the switch")
+			ok(GameSound.SHIP_ENGINE == (int(snd.heard.get("engine_stop", 0)) >= 1), "engine shut-down follows the switch")
 			ok(int(snd.heard.get("cool", 0)) >= 1, "the hull ticks as it cools")
 			t.toggle_ramp()
 	if f == 1130:
