@@ -15,6 +15,7 @@ var foliage: Foliage
 var cover: Cover
 var watchers: Array = []
 var combat: Combat
+var specialty: Specialty
 var cover_now := {}
 var _hf_c := Vector2(1e9, 0)
 var _stance_btn: Button
@@ -115,6 +116,10 @@ func _ready() -> void:
 	combat.main = self
 	combat.name = "Combat"
 	add_child(combat)
+	specialty = Specialty.new()
+	specialty.main = self
+	specialty.name = "Specialty"
+	add_child(specialty)
 	if not _remote():
 		_add_watcher("Pad hand", [Vector3(57, 0, -12), Vector3(57, 0, 22)])
 	if not InputMap.has_action("stance"):

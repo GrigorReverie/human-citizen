@@ -35,7 +35,10 @@ func _process(_d) -> bool:
 			main.set_status("combat")
 		14:
 			ok(labels().has("AIM"), "Combat + a hostile in range: AIM button (%s)" % [labels()])
-			main.captain.facing = Vector2(0, 1)          # looking 90 degrees away from it (it is on +x)
+			main.captain.facing = Vector2(0, 1)          # looking 90 degrees away from it (it is on +x): can't aim outside the view cone
+			main.hud.press("aim")
+			ok(not main.combat.is_aiming(), "can't aim at a target outside the 110 degree view cone")
+			main.captain.facing = Vector2(1, 0.4).normalized()   # within the view cone, off the 20 degree fire cone
 			main.hud.press("aim")
 			ok(main.combat.is_aiming(), "AIM picks the hostile")
 			ok(not labels().has("FIRE") and labels().has("STOP AIM"), "no FIRE button, STOP AIM instead (%s)" % [labels()])
