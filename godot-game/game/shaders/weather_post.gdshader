@@ -11,6 +11,8 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable
 uniform vec2 wind_screen = vec2(0.6, 0.2);     // wind direction on screen (x right, y down)
 // Cloud shadows OFF for now (Grigor 2026-12-18 "not really working as I want"). Set true to bring them back.
 uniform bool cloud_shadows = false;
+// screen shift (in screen heights) that keeps rain + snow pinned to the ground as the camera moves (weather.gd)
+uniform vec2 air_off = vec2(0.0);
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 0.0, 1.0);
@@ -160,7 +162,7 @@ void fragment() {
 		}
 	}
 	if (rain > 0.01) {
-		vec2 uv = SCREEN_UV * VIEWPORT_SIZE / VIEWPORT_SIZE.y;
+		vec2 uv = SCREEN_UV * VIEWPORT_SIZE / VIEWPORT_SIZE.y - air_off;
 		float slant = wind_screen.x * wind_vec.z * 0.9;
 		float ra = 0.0;
 		for (int i = 0; i < 3; i++) {
@@ -179,7 +181,7 @@ void fragment() {
 	float snowfall = wx_b.w;
 	if (snowfall > 0.01) {
 		// falling snow: flat painted flakes drifting down and sideways with the wind, three depths
-		vec2 uv = SCREEN_UV * VIEWPORT_SIZE / VIEWPORT_SIZE.y;
+		vec2 uv = SCREEN_UV * VIEWPORT_SIZE / VIEWPORT_SIZE.y - air_off;
 		float fa = 0.0;
 		for (int i = 0; i < 3; i++) {
 			float sc = 14.0 + float(i) * 9.0;

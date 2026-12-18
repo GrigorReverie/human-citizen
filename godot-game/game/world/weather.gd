@@ -79,6 +79,11 @@ var base_sky := Color(0.56, 0.6, 0.72)
 var base_shade := Color(0.42, 0.38, 0.56)
 var base_bounce := Color(0.5, 0.41, 0.33)
 var _post: MeshInstance3D
+var _cam: Camera3D
+## rain + snow are drawn in screen space; this shifts them with the ground as the camera moves, so you walk
+## and fly through the rain instead of it riding along with you (Grigor 2026-12-18)
+var _air_off := Vector2.ZERO
+var _air_last := Vector3.INF
 var _t := 0.0
 var _live_t := 20.0
 var _bolt_t := 3.0
@@ -134,6 +139,7 @@ func attach(camera: Camera3D) -> void:
 	_post.material_override = m
 	_post.extra_cull_margin = 16384.0
 	_post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cam = camera
 	camera.add_child(_post)
 	_post.position = Vector3(0, 0, -2)
 
@@ -273,6 +279,22 @@ func _process(delta: float) -> void:
 		var back := Vector3(0, 0, 1).rotated(Vector3.UP, main.rig.yaw)
 		var w3 := Vector3(wind_dir.x, 0, wind_dir.y)
 		_post.material_override.set_shader_parameter("wind_screen", Vector2(w3.dot(right), w3.dot(back)))
+		_anchor_air(f3)
+
+
+## keep the falling rain/snow pattern pinned to the ground: move it by how far the focus point slid on screen
+func _anchor_air(f3: Vector3) -> void:
+	if _cam == null or not _cam.is_inside_tree():
+		return
+	if _air_last != Vector3.INF and f3.distance_to(_air_last) < 200.0:
+		var vh: float = maxf(_cam.get_viewport().get_visible_rect().size.y, 1.0)
+		var a: Vector2 = _cam.unproject_position(_air_last)
+		var b: Vector2 = _cam.unproject_position(f3)
+		# the ground under the old focus point is now drawn (a - b) further along; move the rain the same way
+		_air_off += (a - b) / vh
+		_air_off = Vector2(fposmod(_air_off.x, 512.0), fposmod(_air_off.y, 512.0))
+	_air_last = f3
+	_post.material_override.set_shader_parameter("air_off", _air_off)
 	_apply_light()
 
 
