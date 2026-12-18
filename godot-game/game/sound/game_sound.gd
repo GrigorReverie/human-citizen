@@ -10,10 +10,13 @@ extends Node
 ## One node watches the game (the ships, weather, the captain, fights) and plays what it sees; the feet come in
 ## through Fx.step_cb, which every walker's footfall already goes through (captain, crew and townspeople alike;
 ## far ones are quieter and past 45 m silent). Looped beds (engine, wind, rain, hum, water, cave air) are faded
-## by what is around the captain. Inside the ship, sound is muffled by a low-pass on the GameWorld bus.
+## by what is around the captain. Inside the ship the beds swap to pre-muffled copies ("_in").
+##
+## WEB LESSON (2026-12-18, "I don't hear any sounds"): in the web build (no threads) ANY audio bus added at run time
+## or any bus effect made the whole game silent. Everything plays on the Master bus; no AudioServer bus is created
+## and no effect is used. Muffling is baked into the "_in" recipes, muting is done here.
 
-const BUS := "Game"
-const WORLD := "GameWorld"
+const BUS := "Master"
 const POOL := 14
 const HEAR_STEP := 45.0          ## m: beyond this nobody's step is played
 const BUILD_BUDGET_US := 4000    ## microseconds of sound-making per frame
@@ -28,6 +31,9 @@ const VOL := {
 }
 ## beds: [volume at full]
 const BED := {"engine": 0.34, "rush": 0.22, "wind": 0.34, "moan": 0.16, "rain": 0.30, "rain_hull": 0.34, "lap": 0.28, "hum": 0.10, "cave_air": 0.22}
+## heard from outside: quieter when he is inside the ship
+const OUTSIDE_SHOTS := ["thunder_near", "thunder_far", "shot", "shot_hostile", "shot_far", "impact_rock", "impact_metal", "impact_dirt", "impact_body", "ricochet", "whiz"]
+const INSIDE_COPY := ["engine", "rush", "wind", "moan", "lap", "hum"]
 const STEP_KIND := {&"hard": "hard", &"dust": "dust", &"sand": "sand", &"salt": "salt", &"mud": "mud", &"snow": "snow",
 	&"regolith": "regolith", &"litter": "litter", &"gravel": "gravel"}
 
@@ -47,9 +53,6 @@ var _later: Array = []           ## [time, name, variant, volume, pitch]
 var _t := 0.0
 var _slow_t := 0.0
 var _rng := RandomNumberGenerator.new()
-var _bus := -1
-var _wbus := -1
-var _lp: AudioEffectLowPassFilter
 var _muffle := 0.0               ## 0 open air .. 1 inside the ship
 # watched state
 var _phase := ""
@@ -84,15 +87,14 @@ func setup(m: Node3D, s: Node = null) -> void:
 	sys = s
 	name = "GameSound"
 	_rng.seed = 2026
-	_make_buses()
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
-		p.bus = WORLD
+		p.bus = BUS
 		add_child(p)
 		_pool.append(p)
 	for n in BED:
 		var p := AudioStreamPlayer.new()
-		p.bus = WORLD
+		p.bus = BUS
 		p.volume_db = -80.0
 		add_child(p)
 		_beds[n] = {"p": p, "v": 0.0, "t": 0.0, "pitch": 1.0}
@@ -106,30 +108,13 @@ func setup(m: Node3D, s: Node = null) -> void:
 		fx.step_cb = Callable(self, "_on_step")
 
 
-func _make_buses() -> void:
-	_bus = AudioServer.get_bus_index(BUS)
-	if _bus < 0:
-		AudioServer.add_bus()
-		_bus = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(_bus, BUS)
-		AudioServer.set_bus_send(_bus, "Master")
-	_wbus = AudioServer.get_bus_index(WORLD)
-	if _wbus < 0:
-		AudioServer.add_bus()
-		_wbus = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(_wbus, WORLD)
-		AudioServer.set_bus_send(_wbus, BUS)
-		_lp = AudioEffectLowPassFilter.new()
-		_lp.cutoff_hz = 20000.0
-		AudioServer.add_bus_effect(_wbus, _lp)
-	else:
-		_lp = AudioServer.get_bus_effect(_wbus, 0) as AudioEffectLowPassFilter
-	_apply_mute()
-
-
 func _apply_mute() -> void:
-	if _bus >= 0:
-		AudioServer.set_bus_mute(_bus, muted)
+	if muted:
+		for p in _pool:
+			p.stop()
+		for n in _beds:
+			var bp: AudioStreamPlayer = _beds[n]["p"]
+			bp.stop()
 
 
 func _enqueue(n: String) -> void:
@@ -182,6 +167,10 @@ func play(n: String, vol := 1.0, pitch := 1.0, delay := 0.0, v := -1) -> void:
 		return
 	var base: float = VOL.get(n, VOL["step"] if n.begins_with("step_") else 0.3)
 	var lin: float = base * vol * level
+	if muted:
+		return
+	if _muffle > 0.5 and n in OUTSIDE_SHOTS:
+		lin *= 0.5                                      # heard through the hull
 	if lin < 0.004:
 		return
 	var p := _free_player()
@@ -271,8 +260,6 @@ func _process(delta: float) -> void:
 	_world_beds(dt)
 	_update_beds(dt)
 	_muffle = move_toward(_muffle, _inside_ship_target(), dt * 3.0)
-	if _lp:
-		_lp.cutoff_hz = lerpf(20000.0, 420.0, _muffle)
 
 
 func _run_later() -> void:
@@ -587,25 +574,29 @@ func _shot(sh: Dictionary, cp: Vector3) -> void:
 func _update_beds(dt: float) -> void:
 	for n in _beds:
 		var b: Dictionary = _beds[n]
-		var tg: float = float(b["t"]) * (1.0 - (0.45 * _muffle if n == "rain" else 0.0)) * (BED[n]) * level
-		if _muffle > 0.01 and n in ["wind", "moan", "lap", "hum"]:
-			tg *= 1.0 - 0.5 * _muffle
+		var tg: float = float(b["t"]) * (BED[n]) * level
+		if _muffle > 0.01 and n in INSIDE_COPY:
+			tg *= 1.0 - 0.45 * _muffle
 		var rate := 1.2 if n == "engine" else 0.8
 		var v: float = move_toward(float(b["v"]), tg, dt * rate * maxf(BED[n], 0.1) * 2.0)
 		if n == "engine":
 			v = lerpf(float(b["v"]), tg, minf(dt * 3.0, 1.0))
 		b["v"] = v
 		var p: AudioStreamPlayer = b["p"]
-		if v < 0.004:
+		if v < 0.004 or muted:
 			if p.playing:
 				p.stop()
 			continue
-		if not p.playing:
-			var st := _stream(n, 0)
-			if st == null:
-				continue
+		var want: String = n + "_in" if (_muffle > 0.5 and n in INSIDE_COPY) else n
+		var st := _stream(want, 0)
+		if st == null:
+			st = _stream(n, 0)
+		if st == null:
+			continue
+		if not p.playing or p.stream != st:
+			var pos := p.get_playback_position() if p.playing else _rng.randf() * 0.5
 			p.stream = st
-			p.play(_rng.randf() * 0.5)
+			p.play(pos)
 		p.volume_db = linear_to_db(v)
 		p.pitch_scale = clampf(float(b["pitch"]), 0.5, 2.0)
 	_stats = {"engine": _beds["engine"]["v"], "wind": _beds["wind"]["v"], "rain": _beds["rain"]["v"], "lap": _beds["lap"]["v"], "hum": _beds["hum"]["v"]}
