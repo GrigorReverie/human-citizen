@@ -22,6 +22,7 @@ var marker := Vector2.INF
 var you := Vector2.ZERO
 var zoom := 1.0
 var pan_c := Vector2.ZERO        # the world point (metres) at the middle of the screen
+var shown_kinds := {"town": true, "outpost": true, "enemy": true, "cave": true}   # the filter chips
 var embedded := false            # inside the mobiGlas MAP app: sized by its parent, no CLOSE bar
 var follow := false              # keep `you` in the middle (the live map)
 var you_cb: Callable             # () -> Vector2: where you are now (map metres), called every frame
@@ -34,6 +35,7 @@ var _revealed := Vector2.INF
 var _pinch_mid := Vector2.ZERO
 const ZOOM_MAX := 500.0          # 1,000 km / 500 = about 2 km across a phone
 const DET := 224                 # the close window's pixels
+const MINOR_ICON_ZOOM := 4.0     # the small outposts and caves get icons from here (below it the base picture keeps their dots)
 const DET_ZOOM := 3.0            # from here a sharp window repaints under the view
 var det: PlanetChart             # the finished close window (null = none yet)
 var _det_new: PlanetChart        # the one being painted
@@ -108,6 +110,28 @@ func _ready() -> void:
 		b.pressed.connect(_on_button.bind(t))
 		bar.add_child(b)
 	add_child(bar)
+	# filter chips: which kinds of places the chart shows
+	var fb := HBoxContainer.new()
+	fb.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	fb.offset_top = -90
+	fb.offset_bottom = -52
+	fb.add_theme_constant_override("separation", 4)
+	fb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for t in [["TOWNS", "town"], ["OUTPOSTS", "outpost"], ["ENEMY", "enemy"], ["CAVES", "cave"]]:
+		var cb := Button.new()
+		cb.text = t[0]
+		cb.toggle_mode = true
+		cb.button_pressed = true
+		cb.focus_mode = Control.FOCUS_NONE
+		cb.custom_minimum_size = Vector2(70, 32)
+		cb.add_theme_font_size_override("font_size", 11)
+		var kk: String = t[1]
+		cb.toggled.connect(func(on: bool):
+			shown_kinds[kk] = on
+			_dirty = true
+			pins.queue_redraw())
+		fb.add_child(cb)
+	add_child(fb)
 	# zoom buttons on the right edge
 	var zb := VBoxContainer.new()
 	zb.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
@@ -290,7 +314,11 @@ func _process(dt: float) -> void:
 
 
 func _refresh() -> void:
-	var im := chart.with_markers()
+	var hide := {}
+	for k in shown_kinds:
+		if not shown_kinds[k]:
+			hide[k] = true
+	var im := chart.with_markers(Vector2.INF, Vector2.INF, hide, false)
 	if tex == null:
 		tex = ImageTexture.create_from_image(im)
 	else:
@@ -644,6 +672,50 @@ func _draw_art() -> void:
 
 
 # ------------------------------------------------------------------ the crisp overlay
+## one small icon per kind of place (a different shape each, so the chart reads at a glance); returns its half width
+func _icon(c: Vector2, k: String, dark: Color) -> float:
+	var polys: Array = []          # [points, colour]
+	var cream := Color("f2ede0")
+	var r := 7.0
+	match k:
+		"home":                    # a house
+			polys.append([PackedVector2Array([Vector2(-6, -1), Vector2(0, -7), Vector2(6, -1), Vector2(6, 6), Vector2(-6, 6)]), Color("f5c451")])
+		"town":                    # a cluster of buildings
+			polys.append([PackedVector2Array([Vector2(-7, 6), Vector2(-7, 0), Vector2(-3, 0), Vector2(-3, -6), Vector2(2, -6), Vector2(2, -2), Vector2(7, -2), Vector2(7, 6)]), cream])
+		"outpost":                 # a tent
+			polys.append([PackedVector2Array([Vector2(-6, 5), Vector2(0, -6), Vector2(6, 5)]), Color("e8c28a")])
+			r = 6.0
+		"enemy":                   # a red diamond with a cross
+			polys.append([PackedVector2Array([Vector2(0, -8), Vector2(8, 0), Vector2(0, 8), Vector2(-8, 0)]), Color("d84a38")])
+			r = 8.0
+		"cave":                    # an arch
+			var arch := PackedVector2Array([Vector2(-6, 6)])
+			for i in range(0, 9):
+				var a := PI - PI * float(i) / 8.0
+				arch.append(Vector2(cos(a) * 6.0, 1.0 - sin(a) * 7.0))
+			arch.append(Vector2(6, 6))
+			polys.append([arch, Color("7a5c3e")])
+			r = 6.0
+		_:
+			pins.draw_circle(c, 4.0, cream)
+			return 4.0
+	for pr in polys:
+		var pts: PackedVector2Array = pr[0]
+		var big := PackedVector2Array()
+		var out := PackedVector2Array()
+		for v in pts:
+			big.append(c + v * 1.3)
+			out.append(c + v)
+		pins.draw_colored_polygon(big, dark)
+		pins.draw_colored_polygon(out, pr[1])
+	if k == "enemy":
+		pins.draw_line(c + Vector2(-3, -3), c + Vector2(3, 3), dark, 1.8)
+		pins.draw_line(c + Vector2(3, -3), c + Vector2(-3, 3), dark, 1.8)
+	elif k == "cave":
+		pins.draw_colored_polygon(PackedVector2Array([c + Vector2(-2.5, 6), c + Vector2(-2.5, 1.5), c + Vector2(0, -0.5), c + Vector2(2.5, 1.5), c + Vector2(2.5, 6)]), Color("1a130d"))
+	return r
+
+
 func _draw_pins() -> void:
 	if map == null or chart == null or rect.size.x <= 0.0:
 		return
@@ -652,31 +724,28 @@ func _draw_pins() -> void:
 	var s := rect.size.x
 	var lists := [map.places(), map.minor_places()]
 	var dark := Color(0.05, 0.05, 0.06, 0.85)
-	for lst in lists:
-		for pl in lst:
+	for li in 2:
+		for pl in lists[li]:
 			var q: Vector2 = pl["pos"]
 			if not vr.has_point(q):
 				continue
 			var k: String = pl["kind"]
+			var raid: bool = pl.get("hostile", false)
+			var fk := "enemy" if raid else k
+			if shown_kinds.has(fk) and not shown_kinds[fk]:
+				continue
 			if k == "cave" and chart.fog and not chart._is_known(q):
 				continue
 			if not PlanetMap.shown(pl):
 				continue
+			if li == 1 and zoom < MINOR_ICON_ZOOM and not raid:
+				continue                       # the small outposts and caves come up as you zoom in (the base picture keeps their dots)
 			# names: the big places from the start, camps / outposts / caves once close
 			var named: bool = (k == "home" or k == "town") and zoom >= 1.5 or zoom >= 12.0
-			var raid: bool = pl.get("hostile", false)
-			if zoom < DET_ZOOM and not (k == "home" or k == "town" or raid):
-				continue                       # the whole-map base picture already carries the small dots
 			var sp := world_to_screen(q)
-			var col := Color("f5c451") if k == "home" else (Color("f2ede0") if k == "town" else (Color("2b2118") if k == "cave" else Color("e8dcc0")))
-			var r := 5.0 if k == "home" or k == "town" else 3.5
+			var r := _icon(sp, fk, dark)
 			if raid:
-				col = Color("d84a38")
-				r = 5.0
 				named = named or zoom >= 3.0
-			if zoom >= DET_ZOOM or raid:
-				pins.draw_circle(sp, r + 1.6, dark)
-				pins.draw_circle(sp, r, col)
 			if named:
 				var nm := String(pl.get("name", ""))
 				if nm != "":

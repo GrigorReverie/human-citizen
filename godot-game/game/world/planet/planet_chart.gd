@@ -151,9 +151,12 @@ func repaint() -> void:
 
 
 ## A copy of the image with place markers on top (home, towns, caves, marker, you).
-func with_markers(marker: Vector2 = Vector2.INF, you: Vector2 = Vector2.INF) -> Image:
+## hide = {"town"/"outpost"/"enemy"/"cave": true} leaves that kind out; big_dots false = the big places are drawn as icons by the view
+func with_markers(marker: Vector2 = Vector2.INF, you: Vector2 = Vector2.INF, hide: Dictionary = {}, big_dots := true) -> Image:
 	var im := image.duplicate() as Image
-	for p in map.places():
+	for p in (map.places() if big_dots else []):
+		if hide.has(p["kind"]):
+			continue
 		var q := world_to_px(p["pos"])
 		var seen_it: bool = (not fog) or _is_known(p["pos"]) or p["kind"] != "cave"
 		if not seen_it:
@@ -167,9 +170,13 @@ func with_markers(marker: Vector2 = Vector2.INF, you: Vector2 = Vector2.INF) -> 
 		if not PlanetMap.shown(p):
 			continue
 		if p.get("hostile", false):
-			_dot(im, q2, 2, Color("c2402f"))
+			if not hide.has("enemy"):
+				_dot(im, q2, 2, Color("c2402f"))
 		elif p["kind"] == "outpost":
-			_dot(im, q2, 1, Color("e8dcc0"))
+			if not hide.has("outpost"):
+				_dot(im, q2, 1, Color("e8dcc0"))
+		elif hide.has("cave"):
+			continue
 		elif (not fog) or _is_known(p["pos"]):
 			_dot(im, q2, 1, Color("2b2118"))
 	if marker != Vector2.INF:
