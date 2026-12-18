@@ -924,20 +924,18 @@ func _layout() -> void:
 	var ss := _squad.get_combined_minimum_size()
 	_tac_btn.position = tac_p
 	if _squad_col:
-		_squad.position = Vector2(ml, maxf(top_band + ActionBar.BAR_H + GAP, tac_p.y - GAP - ss.y))
+		_squad.position = Vector2(ml, maxf(top_band, tac_p.y - GAP - ss.y))
 	else:
 		_squad.position = Vector2(ml + tac_w, tac_p.y + (TAC - ss.y) * 0.5)
-	# the TAC team buttons: in a row above the faces (above TAC when the faces lie in a row)
+	# the TAC team buttons: in the bottom row, right of TAC; they step up just clear of the right thumb buttons
 	var show_team: bool = _tac_btn.visible and main.tactics.is_open
 	if show_team:
-		var tx: float
-		var ty: float
-		tx = tac_p.x
-		ty = (_squad.position.y if _squad_col else tac_p.y) - ActionBar.BAR_H - GAP
-		var avail := vs.x - mr - tx
-		if cluster.size.x > 0.0 and ty + ActionBar.BAR_H > cluster.position.y and ty < cluster.end.y:
-			avail = minf(avail, cluster.position.x - GAP - tx)
-		action_bar.place_team(true, Vector2(tx, ty), maxf(avail, 4.0 * 44.0 + 18.0))
+		var tx := tac_p.x + TAC + GAP
+		var ty := tac_p.y + (TAC - ActionBar.BAR_H) * 0.5
+		var need := 4.0 * 50.0 + 3.0 * 6.0
+		if cluster.size.x > 0.0 and tx + need > cluster.position.x - GAP:
+			ty = minf(ty, cluster.position.y - GAP - ActionBar.BAR_H)
+		action_bar.place_team(true, Vector2(tx, ty), minf(need, maxf(vs.x - mr - tx, 4.0 * 44.0 + 18.0)))
 	else:
 		action_bar.place_team(false, Vector2.ZERO, 0.0)
 	action_bar.place_row(0.0)
