@@ -883,6 +883,17 @@ func _put(key: String, x: float, z: float, scl: float, kind: String, dens := 0.0
 			_rng.randi()
 			_rng.randf()
 		return
+	# quick win 4 (2026-12-18): the quality level keeps only a share of the plants and rocks of the MID ring (everything past the fine
+	# ground, ~150-300 m out). Fine chunks are never thinned: he walks into them and they must be full when he gets there. A position hash decides, so the same spot always keeps or drops the same plant (no flicker between
+	# builds); blocking props (walls, trunks you bump into) are never dropped. Level 0 keeps everything.
+	var keep := QualityGovernor.scatter_keep
+	if keep < 1.0 and _mid and not block:
+		var hsh := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
+		if hsh > keep:
+			if not foliage.variants(key).is_empty():
+				_rng.randi()
+				_rng.randf()
+			return
 	super(key, x, z, scl, kind, dens, block, sink)
 
 

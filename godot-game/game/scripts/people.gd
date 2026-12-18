@@ -269,6 +269,9 @@ func _physics_process(_delta: float) -> void:
 		main.nav.remove_ship()
 
 
+var _sleep_frame := 0
+
+
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.1)
 	var cap: Node3D = main.captain
@@ -282,8 +285,27 @@ func _process(delta: float) -> void:
 	if _chat_tick <= 0.0:
 		_chat_tick = 1.0
 		_find_chats()
+	# quick win 6 (2026-12-18): people well outside the view step a quarter as often (with the time they missed), so the crowd costs
+	# little where nobody can see it. Level 0 and anyone near the camera step every frame.
+	var every := QualityGovernor.sleep_every
+	var focus: Vector3 = main.rig._focus if every > 1 else cpos
+	var reach := maxf(60.0, float(main.rig.size) * 1.3)
+	_sleep_frame += 1
+	var idx := 0
 	for p in everyone:
 		p.selected = p.get_meta("sel", false)
+		idx += 1
+		if every > 1 and not p.selected and p != card_person:
+			var rel := p.world_pos() - focus
+			if Vector2(rel.x, rel.z).length() > reach:
+				var acc: float = p.get_meta("sleep_dt", 0.0) + dt
+				if (_sleep_frame + idx) % every != 0:
+					p.set_meta("sleep_dt", acc)
+					continue
+				p.set_meta("sleep_dt", 0.0)
+				p.step(acc)
+				continue
+		p.set_meta("sleep_dt", 0.0)
 		p.step(dt)
 
 

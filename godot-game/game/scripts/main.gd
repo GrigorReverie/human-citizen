@@ -709,7 +709,7 @@ func _process(delta: float) -> void:
 		c0.w = 0.0
 	RenderingServer.global_shader_parameter_set("cap0", c0)
 	for i in 7:
-		RenderingServer.global_shader_parameter_set("cap%d" % (i + 1), caps[i] if i < caps.size() else Vector4.ZERO)
+		RenderingServer.global_shader_parameter_set("cap%d" % (i + 1), caps[i] if i < caps.size() and i < QualityGovernor.shadow_caps else Vector4.ZERO)
 	if (ship.moving or hover_state != "parked") and (ship_shadow == null or ship_shadow.in_buffer(ship)):
 		hf.mark_dirty()
 	_spark_step(delta)

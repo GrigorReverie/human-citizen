@@ -9,6 +9,8 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, blen
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform vec2 wind_screen = vec2(0.6, 0.2);     // wind direction on screen (x right, y down)
+// Cloud shadows OFF for now (Grigor 2026-12-18 "not really working as I want"). Set true to bring them back.
+uniform bool cloud_shadows = false;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 0.0, 1.0);
@@ -50,7 +52,7 @@ void fragment() {
 	// brush strokes run along the wind: long in x, thin in y
 	float brush = wx_noise(vec2(qw.x * 0.06 - drift * 0.6, qw.y * 0.9)) * 0.6 + wx_noise(vec2(qw.x * 0.15 - drift, qw.y * 2.4)) * 0.4;
 	// cloud shadows sliding over the land (broken cloud only; full overcast is in the sun colour)
-	if (cloud > 0.02) {
+	if (cloud_shadows && cloud > 0.02) {
 		float cn = wx_fbm((p.xz - d * drift * 3.0) * 0.011);
 		float sk = cloud * (1.0 - smoothstep(0.7, 1.0, cloud));
 		if (st < 0.5) {

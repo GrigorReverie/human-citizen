@@ -124,6 +124,10 @@ func _ready() -> void:
 	_add_t20()
 	_add_systems()
 	sky = SkyClouds.new(); sky.name = "SkyClouds"; add_child(sky); sky.setup(self)   # the climb lab's clouds, far land, globe
+	var cap := FrameCap.new()
+	cap.name = "FrameCap"
+	add_child(cap)
+	cap.setup(str(_opts.get("fps", "")), phone)      # quick win 1: phones draw at most 30 frames a second
 	quality = QualityGovernor.new()
 	quality.name = "Quality"
 	add_child(quality)
@@ -693,7 +697,7 @@ func _hf_follow() -> void:
 	var h: float = rig.camera.size
 	var vp := get_viewport().get_visible_rect().size
 	var w := h * vp.x / maxf(vp.y, 1.0)
-	var need := clampf(ceilf(((w + h / sin(deg_to_rad(35.0))) * 0.71 + 40.0) / 64.0) * 64.0, HF_EXTENT, 512.0)
+	var need := clampf(ceilf(((w + h / sin(deg_to_rad(35.0))) * 0.71 + 40.0) / 64.0) * 64.0, HF_EXTENT, maxf(QualityGovernor.hf_max, HF_EXTENT))
 	# shadow tier 2 (2026-12-14): the square carries a margin of one step each side and moves in steps of a sixth,
 	# so flying across the map redraws it about a third as often as with 1/16 steps (each redraw = every still
 	# caster twice + the mask bake)

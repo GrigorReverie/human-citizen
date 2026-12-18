@@ -68,7 +68,7 @@ func _process(dt: float) -> void:
 			continue
 		lamps.append([d, lamp])
 	lamps.sort_custom(func(a, b): return a[0] < b[0])
-	used = mini(lamps.size(), MAX)
+	used = mini(lamps.size(), mini(MAX, QualityGovernor.lamp_max))
 	for i in used:
 		var lamp: Lamp = lamps[i][1]
 		var p := lamp.global_position
