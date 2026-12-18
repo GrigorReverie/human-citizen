@@ -62,6 +62,20 @@ func run() -> void:
 		check("%s: foliage placed" % k, place.sfoliage != null and place.sfoliage.kids.size() > 0 and place.sfoliage.kids[0]["foliage"].get_child_count() > 0)
 		check("%s: ground height sane (%.0f m top)" % [k, place.top], place.top < 1500.0)
 		check("%s: surface answers" % k, String(place.surface_at(Vector3(120, 0, 90))) != "")
+		# dust takes the ground's colour (Grigor 2026-12-18: white dust over red desert): off the apron the puff colour
+		# is within reach of the painted ground there, and the paved apron keeps its grit colour
+		if main.fx:
+			var gp := Vector3(120, 0, 90)
+			var gs := FxSurfaces.get_s(place.surface_at(gp))
+			var dc: Color = main.fx.dust_col(gp, gs)
+			var gc: Color = place.ground_colour(gp)
+			var dh := absf(dc.h - gc.h)
+			var near := gc.a <= 0.0 or gc.s < 0.15 or minf(dh, 1.0 - dh) < 0.05      # same hue as the ground (red ground, red dust)
+			print("  dust %s ground %s at %s (%s)" % [dc.to_html(false), gc.to_html(false), k, gs["label"]])
+			check("%s: dust matches the ground colour" % k, near)
+			var pc: Color = main.fx.dust_col(Vector3(10, 0, 10), FxSurfaces.get_s(place.surface_at(Vector3(10, 0, 10))))
+			if k == &"home":
+				check("%s: apron grit keeps its own colour" % k, place.ground_colour(Vector3(10, 0, 10)).a == 0.0 and pc == FxSurfaces.TABLE[&"hard"]["dust"])
 		if k == &"forest" or k == &"scrub":
 			var lit := 0
 			for i in 20:
