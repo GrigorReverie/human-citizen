@@ -72,6 +72,8 @@ var _tac_btn: TacBtn
 var _switch: MoveSwitch
 var status_menu: StatusMenu
 var side_list: SideList
+var action_bar: ActionBar
+var _row_hid: Array = []
 var order_panel: OrderPanel
 var use_markers: UseMarkers
 var sight_lines: SightLines
@@ -220,7 +222,7 @@ class MoveSwitch extends Control:
 		var c := size * 0.5
 		var col := Color(CREAM.r, CREAM.g, CREAM.b, 0.8)
 		draw_circle(c, 17.0, Color(0.08, 0.08, 0.09, 0.78 if _held else 0.45))
-		draw_arc(c, 17.0, 0, TAU, 40, Color(CREAM.r, CREAM.g, CREAM.b, 0.45), 1.2, true)
+		draw_arc(c, 17.0, 0, TAU, 40, Color(CREAM.r, CREAM.g, CREAM.b, 0.45) if tap_mode else AMBER, 1.2 if tap_mode else 2.4, true)
 		if tap_mode:
 			# two boot prints, one ahead of the other
 			for k in [[Vector2(-4.5, 3.5), -0.25], [Vector2(4.0, -3.5), 0.2]]:
@@ -233,9 +235,9 @@ class MoveSwitch extends Control:
 				draw_polyline(sole, col, 1.3, true)
 				draw_circle(o + Vector2(0, 6.4).rotated(rot), 1.5, col)
 		else:
-			# a stick: ring and knob
-			draw_arc(c, 9.0, 0, TAU, 32, col, 1.3, true)
-			draw_circle(c + Vector2(2.5, -2.5), 4.0, col)
+			# a stick: ring and knob (lit: Action mode is on)
+			draw_arc(c, 9.0, 0, TAU, 32, AMBER, 1.3, true)
+			draw_circle(c + Vector2(2.5, -2.5), 4.0, AMBER)
 
 
 ## the action menu (tap mode, press and hold still): round buttons in a ring round the spot. It stays open when the
@@ -671,9 +673,14 @@ func _ready() -> void:
 	add_child(_grip)
 	_switch = MoveSwitch.new()
 	_switch.tapped.connect(func():
-		main.touch.set_scheme("stick" if main.touch.scheme == "tap" else "tap")
-		ui.toast("Tap mode: tap to walk, double tap to run, drag to steer, hold still for actions." if main.touch.scheme == "tap" else "Stick: drag on the left of the screen to walk."))
+		main.touch.set_scheme("action" if main.touch.scheme != "action" else "tap")
+		action_bar.close_row()
+		ui.toast("Chill: tap to walk, double tap to run, hold still for actions." if main.touch.scheme == "tap" else "Action: left stick walks, right stick looks, the bar below holds stance, items and orders."))
 	add_child(_switch)
+	action_bar = ActionBar.new()
+	action_bar.main = main
+	action_bar.hud = self
+	add_child(action_bar)
 	sight_lines = SightLines.new()
 	sight_lines.main = main
 	add_child(sight_lines)
@@ -712,6 +719,16 @@ func style_menu_button() -> void:
 	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 		tb.add_theme_stylebox_override(st, ui._box(Color(0.08, 0.08, 0.09, 0.5), Color(CREAM.r, CREAM.g, CREAM.b, 0.4), 1, 6))
 	tb.set_anchors_preset(Control.PRESET_TOP_LEFT)
+
+
+## the action bar (and its two sticks) show in Action mode, on foot, with no card or device over the game
+func action_on() -> bool:
+	if main.touch == null or main.touch.scheme != "action":
+		return false
+	var t2 = main.get("t20")
+	if t2 != null and t2.flying:
+		return false
+	return main.captain.mode != "seat" and not card_open and not ship_open and not ui.open and not device_open()
 
 
 func blocks_walk() -> bool:
@@ -799,8 +816,10 @@ func _layout() -> void:
 	var sa: Vector4 = main.safe
 	var mt := M + sa.x
 	var mr := M + sa.y
-	var mb := maxf(M, sa.z)
+	var mb0 := maxf(M, sa.z)
+	var mb := mb0 + (ActionBar.BAR_H + GAP if action_on() else 0.0)
 	var ml := M + sa.w
+	action_bar.area = Rect2(ml, 0, vs.x - ml - mr, vs.y - mb0)
 	safe_rect = Rect2(ml, mt, vs.x - ml - mr, vs.y - mt - mb)
 	# right column: MENU, then the dial
 	var tb: Button = ui._test_btn
@@ -888,13 +907,14 @@ func _layout() -> void:
 			fb_top = _cpl_btn.position.y
 	# the on-foot switch: bottom left corner
 	_switch.position = Vector2(ml, vs.y - mb - SW)
-	var sw_r := Rect2(_switch.position, _switch.size) if _switch.visible else Rect2()
-	# squad faces
+	# TAC: bottom left, just above the footprints switch; the squad faces and team buttons grow from it
 	var n := _squad.get_child_count()
 	var want_col := tall
 	var row_w := n * FACE + maxf(0.0, n - 1.0) * 8.0
+	var tac_base := (_switch.position.y - GAP) if _switch.visible else (vs.y - mb)
+	var tac_p := Vector2(ml, tac_base - TAC)
 	var tac_w := (GAP + TAC) if _tac_btn.visible else 0.0
-	if not tall and (vs.x - row_w - tac_w) * 0.5 + row_w + tac_w > cluster.position.x - GAP:
+	if not tall and ml + tac_w + row_w > cluster.position.x - GAP and cluster.size.x > 0.0:
 		want_col = true
 	if want_col != _squad_col or not is_instance_valid(_squad):
 		_squad_col = want_col
@@ -902,23 +922,23 @@ func _layout() -> void:
 		return
 	_squad.reset_size()
 	var ss := _squad.get_combined_minimum_size()
+	_tac_btn.position = tac_p
 	if _squad_col:
-		var top := maxf(top_band, vs.y * 0.38)
-		var bottom_free := vs.y - mb - ((SW + GAP) if _switch.visible else 0.0)
-		_squad.position = Vector2(ml, minf(top, bottom_free - ss.y - tac_w))
-		# Tactical under the column, centred on the faces
-		_tac_btn.position = Vector2(ml + (FACE - TAC) * 0.5, _squad.position.y + ss.y + GAP)
-		if _tac_btn.position.x < ml:
-			_tac_btn.position.x = ml
+		_squad.position = Vector2(ml, maxf(top_band, tac_p.y - GAP - ss.y))
 	else:
-		var rw := ss.x + tac_w
-		var rh := maxf(ss.y, TAC if _tac_btn.visible else 0.0)
-		var ry := minf(vs.y - mb - rh, fb_top - GAP - rh)
-		var rx := (vs.x - rw) * 0.5
-		if sw_r.size.x > 0.0 and rx < sw_r.end.x + GAP and ry + rh > sw_r.position.y:
-			rx = sw_r.end.x + GAP
-		_squad.position = Vector2(rx, ry + (rh - ss.y) * 0.5)
-		_tac_btn.position = Vector2(_squad.position.x + ss.x + GAP, ry + (rh - TAC) * 0.5)
+		_squad.position = Vector2(ml + tac_w, tac_p.y + (TAC - ss.y) * 0.5)
+	# the TAC team buttons: in the bottom row, right of TAC; they step up just clear of the right thumb buttons
+	var show_team: bool = _tac_btn.visible and main.tactics.is_open
+	if show_team:
+		var tx := tac_p.x + TAC + GAP
+		var ty := tac_p.y + (TAC - ActionBar.BAR_H) * 0.5
+		var need := 4.0 * 50.0 + 3.0 * 6.0
+		if cluster.size.x > 0.0 and tx + need > cluster.position.x - GAP:
+			ty = minf(ty, cluster.position.y - GAP - ActionBar.BAR_H)
+		action_bar.place_team(true, Vector2(tx, ty), minf(need, maxf(vs.x - mr - tx, 4.0 * 44.0 + 18.0)))
+	else:
+		action_bar.place_team(false, Vector2.ZERO, 0.0)
+	action_bar.place_row(0.0)
 	# swipe-up grip: bottom centre, inside the bottom margin (under everything else)
 	_grip.position = Vector2((vs.x - _grip.size.x) * 0.5, vs.y - mb * 0.5 - 3.0 if mb > 14.0 else vs.y - 7.0)
 	# speech bubbles: in the world area, never over the captain or a HUD piece
@@ -1259,8 +1279,9 @@ func _process(delta: float) -> void:
 	if key != _act_key:
 		_act_key = key
 		_rebuild_actions(list)
-	_squad.visible = not card_open and _squad.get_child_count() > 0
-	_tac_btn.visible = _squad.visible and not ship_open
+	# the squad tags show only while TAC is on (Grigor 2026-12-18); the TAC button itself shows whenever there is a squad
+	_squad.visible = not card_open and _squad.get_child_count() > 0 and main.tactics.is_open
+	_tac_btn.visible = not card_open and not main.people.squad.is_empty() and not ship_open
 	_tac_btn.lit = main.tactics.is_open
 	var vit = main.get("vitals")
 	var glow_icon: bool = vit != null and vit.icon_glow() and not card_open and not device_open()
@@ -1279,9 +1300,28 @@ func _process(delta: float) -> void:
 	if t2s != null and t2s.flying:
 		on_foot = false
 	_switch.visible = on_foot
-	if _switch.tap_mode != (main.touch.scheme == "tap"):
-		_switch.tap_mode = main.touch.scheme == "tap"
+	if _switch.tap_mode != (main.touch.scheme != "action"):
+		_switch.tap_mode = main.touch.scheme != "action"
 		_switch.queue_redraw()
+	var bar_on := action_on()
+	if action_bar.is_bar_shown() != bar_on:
+		action_bar.show_bar(bar_on)
+		if not bar_on:
+			action_bar.close_row()
+	if bar_on:
+		action_bar.refresh()
+	# while a row of the bar is open it has the thumb zone to itself: the right-hand buttons and the switch step aside
+	var row_open: bool = bar_on and action_bar.cat != ""
+	if row_open:
+		for c in [_ctx, _sec[0], _sec[1], _rock, _switch]:
+			if c.visible:
+				c.visible = false
+				if not _row_hid.has(c):
+					_row_hid.append(c)
+	elif not _row_hid.is_empty():
+		for c in _row_hid:
+			c.visible = true
+		_row_hid.clear()
 	if ring_menu.visible and (cap.mode == "seat" or card_open):
 		close_ring()
 	# under an open device the game is only scenery: no buttons show through the glass
@@ -1930,6 +1970,29 @@ func _overwatch(who: Person) -> void:
 	main.people.say(who, "On overwatch.")
 
 
+## COMMS: everybody from the crew (squad or not) who is away from the captain comes to him. Squad members follow again.
+func call_away_team() -> void:
+	var people: People = main.people
+	var cp: Vector3 = main.captain.global_position
+	var n := 0
+	var all: Array = []
+	for p in people.squad:
+		all.append(p)
+	for p in people.crew:
+		if not all.has(p):
+			all.append(p)
+	for p in all:
+		if p.hp <= 0.0 or people._near(p, cp) <= 5.0:
+			continue
+		if people.squad.has(p):
+			people.do(p, "follow")
+		else:
+			people.do(p, "come")
+		n += 1
+	speech.say_self("All hands, to me.")
+	ui.toast("Calling the away team: %d on the way." % n if n > 0 else "Everyone is already here.")
+
+
 ## COMMS (mobiGlas): crew answer the radio from anywhere, squad or not (Grigor 20:03Z); pad people have no radio
 func radio_items(who: Person) -> Array:
 	if who.kind != "crew" and not main.people.squad.has(who):
@@ -2188,7 +2251,7 @@ func refresh_squad() -> void:
 	# the demo's ALL / A / B: tap = select that group, tap again = the group's order menu
 	var n_sq: int = main.people.squad.size()
 	if n_sq >= 2:
-		for k in (["ALL"] if n_sq < 3 else ["ALL", "A", "B"]):
+		for k in (["ALL"] if n_sq < 3 and not _any_assigned() else ["ALL", "A", "B"]):
 			var tb := Button.new()
 			tb.text = k
 			tb.focus_mode = Control.FOCUS_NONE
@@ -2217,19 +2280,70 @@ func refresh_squad() -> void:
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			b.add_theme_color_override(c, Color("fff6e2"))
 		_hold_btn(b, func(): _face(p), func(): _face_hold(p, b))
+		var ft := fteam(p)
+		if ft != "" and (n_sq >= 3 or _any_assigned()):
+			var tg := Label.new()
+			tg.text = ft
+			tg.add_theme_font_size_override("font_size", 11)
+			tg.add_theme_color_override("font_color", AMBER)
+			tg.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+			tg.add_theme_constant_override("outline_size", 4)
+			tg.position = Vector2(FACE - 14.0, FACE - 18.0)
+			tg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(tg)
 		_squad.add_child(b)
 
 
-## ALL = everyone in the squad, A = the first half, B = the rest (the demo's automatic fire teams)
+## ALL = everyone in the squad. A / B = the members you put in that fire team (hold their face > TEAM A / TEAM B / NO TEAM).
+## Until you assign anybody the squad splits by halves (the demo's automatic fire teams); after that, anyone not assigned is in no team.
 func _team(k: String) -> Array:
 	var live := []
 	for p in main.people.squad:
 		if p.hp > 0.0:
 			live.append(p)
-	if k == "ALL" or live.size() < 3:
+	if k == "ALL":
 		return live
-	var half := (live.size() + 1) / 2
-	return live.slice(0, half) if k == "A" else live.slice(half)
+	var out := []
+	for p in live:
+		if fteam(p, live) == k:
+			out.append(p)
+	return out
+
+
+func _any_assigned() -> bool:
+	for p in main.people.squad:
+		if p.has_meta("fteam"):
+			return true
+	return false
+
+
+## "A", "B" or "" (not in a fire team)
+func fteam(p: Person, live: Array = []) -> String:
+	if p.has_meta("fteam"):
+		return String(p.get_meta("fteam"))
+	if _any_assigned():
+		return ""
+	if live.is_empty():
+		for q in main.people.squad:
+			if q.hp > 0.0:
+				live.append(q)
+	var i := live.find(p)
+	if i < 0:
+		return ""
+	return "A" if i < (live.size() + 1) / 2 else "B"
+
+
+func set_fteam(p: Person, k: String) -> void:
+	if not _any_assigned():                       # the first pick freezes the automatic split, so nobody else moves
+		var live := []
+		for q in main.people.squad:
+			if q.hp > 0.0:
+				live.append(q)
+		for q in live:
+			q.set_meta("fteam", fteam(q, live))
+	p.set_meta("fteam", k)
+	refresh_squad()
+	ui.toast("%s: %s." % [p.first, ("team " + k) if k != "" else "no fire team"])
 
 
 func _team_tap(k: String, _btn: Control) -> void:
@@ -2322,4 +2436,10 @@ func _face(p: Person) -> void:
 
 
 func _face_hold(p: Person, btn: Control) -> void:
-	_open_side(p.first, person_items(p), btn)
+	var items := person_items(p)
+	if main.people.squad.has(p):
+		var cur := fteam(p)
+		for t in [["TEAM A", "A"], ["TEAM B", "B"], ["NO TEAM", ""]]:
+			var tk: String = t[1]
+			items.append([t[0] + (" (now)" if cur == tk else ""), func(): set_fteam(p, tk), false])
+	_open_side(p.first, items, btn)
