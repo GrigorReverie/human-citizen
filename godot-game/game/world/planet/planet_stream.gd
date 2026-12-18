@@ -1098,7 +1098,14 @@ func _bush(x: float, z: float, m: float, big := 1.0) -> void:
 	elif r < 0.6:
 		_put("plant:sage:dead", x, z, s, "bush", 0.25)
 	elif r < 0.8:
-		_put("fr:krumm", x, z, s, "rock", 0.85)
+		# krummholz is the treeline's wind-stunted fir: it belongs on snow ground. Out on the dry cold desert flats it read as
+		# a dark green blob that matched nothing (Grigor 2026-12-18), so there the slot is more dry brush and sage.
+		if b == &"snow":
+			_put("fr:krumm", x, z, s, "rock", 0.85)
+		elif _rng.randf() < 0.5:
+			_put("plant:brush:dry", x, z, s, "bush", 0.5)
+		else:
+			_put("plant:sage:dry", x, z, s * 0.9, "bush", 0.6)
 	else:
 		_put("fr:grass:alpine", x, z, _rng.randf_range(0.6, 1.0), "grass", 0.35)
 
