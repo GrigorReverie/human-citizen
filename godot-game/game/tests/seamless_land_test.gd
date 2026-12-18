@@ -1,5 +1,5 @@
 extends SceneTree
-## Pip (Grigor 12-18: "it should all be seamless"): fly far from the start, land, step out: no loading screen, no restart, the same
+## Pip (Grigor 12-18: "nowhere on the map should restart"): fly far from the start (also x=490000 z=-490000, x=900000 z=-700000), land, step out: no loading screen, no restart, the same
 ## ship under you, solid ground.
 ##   xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --fixed-fps 30 --path . -s res://tests/seamless_land_test.gd -- q=0 start=air alt=14 speed=0 mode=hover x=150000 z=-120000
 var main
