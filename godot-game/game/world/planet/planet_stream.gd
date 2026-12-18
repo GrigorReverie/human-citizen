@@ -900,7 +900,7 @@ func free_spot(x: float, z: float, margin := 0.0) -> bool:
 
 
 ## rock colour by land (multiplies the sandstone paint): cave mouths and boulders belong to the ground they stand on
-const ROCK_TINT := {&"canyon": Vector4(1.0, 0.52, 0.4, 0.75), &"desert": Vector4(1.0, 0.85, 0.65, 0.25), &"scrub": Vector4(0.92, 0.85, 0.65, 0.55),
+const ROCK_TINT := {&"canyon": Vector4(0.8, 0.5, 0.3, 0.8), &"desert": Vector4(1.0, 0.85, 0.65, 0.25), &"scrub": Vector4(0.92, 0.85, 0.65, 0.55),
 	&"forest": Vector4(0.6, 0.66, 0.7, 0.85), &"snow": Vector4(0.78, 0.84, 0.92, 0.85), &"cold_desert": Vector4(0.62, 0.6, 0.55, 0.85),
 	&"salt_pan": Vector4(1.0, 0.96, 0.9, 0.7)}
 ## plant colour by region, from the biome kit's own palettes (leaf, grass, yucca, cactus, wood means vs Halden, eased 70%)
