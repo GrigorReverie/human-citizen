@@ -6,6 +6,8 @@ extends Node
 ## a few rows a frame (A: 64 km round the ship from 250 m up, B: the whole map from 5 km up).
 
 const SHADER := preload("res://shaders/sky_clouds.gdshader")
+## Cloud shadows on the land OFF for now (Grigor 2026-12-18 "not really working as I want"). true brings them back.
+const CLOUD_SHADOWS := false
 const BANDS := [[1250.0, 2350.0], [4000.0, 4480.0]]      # where flying cuts a tunnel (world y)
 const FAR_PX := 256
 
@@ -86,7 +88,7 @@ func _process(dt: float) -> void:
 	mat.set_shader_parameter("sun", main.get("_sun_dir"))
 	mat.set_shader_parameter("cover", clampf(0.35 + 0.6 * cloud, 0.0, 1.0))
 	mat.set_shader_parameter("card_k", k_card)
-	mat.set_shader_parameter("shade_k", k_card)
+	mat.set_shader_parameter("shade_k", k_card if CLOUD_SHADOWS else 0.0)
 	mat.set_shader_parameter("globe_k", smoothstep(25000.0, 100000.0, ship_alt))
 	mat.set_shader_parameter("mpp", cam.size / maxf(vh, 1.0))
 	mat.set_shader_parameter("view_h", cam.size)
