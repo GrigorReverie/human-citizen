@@ -116,6 +116,18 @@ func surface_at(p: Vector3) -> StringName:
 	return &"dust"                           # open plain, gravel, road and yard dirt
 
 
+## painted ground colour at p for the dust a step throws up (alpha 0 on the paved apron: grit keeps its own colour)
+func ground_colour(p: Vector3) -> Color:
+	match surface_at(p):
+		&"hard":
+			return Color(0, 0, 0, 0)
+		&"salt":
+			return Color(0.788, 0.604, 0.4).lerp(Color(0.94, 0.92, 0.88), 0.6)
+		&"sand":
+			return Color(0.878, 0.788, 0.635)
+	return Color(0.827, 0.647, 0.42)        # the plain's sand-dust (terrain c_sand)
+
+
 func ground_y(p: Vector3) -> float:
 	return height_at(p.x, p.z)
 

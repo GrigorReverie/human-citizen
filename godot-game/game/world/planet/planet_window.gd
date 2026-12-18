@@ -187,6 +187,15 @@ func surface_at(p: Vector3) -> StringName:
 	return &"dust"
 
 
+## the biome's own ground colour at p (dust colour); alpha 0 on the paved apron and on bare rock
+func ground_colour(p: Vector3) -> Color:
+	if surface_at(p) == &"hard":
+		return Color(0, 0, 0, 0)
+	var b := biome_at(p.x, p.z)
+	var pal: Array = PALETTES[b] if PALETTES.has(b) else PALETTES[&"desert"]
+	return pal[0]
+
+
 ## ground paint masks (vertex colour): r unused (no wash), g gravel (steep ground, rock biomes), b crust, a unused
 func _paint(x: float, z: float) -> Color:
 	return paint_for(biome_at(x, z), slope_here(x, z), x, z)
