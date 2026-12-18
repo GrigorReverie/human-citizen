@@ -103,6 +103,7 @@ func _process(_d: float) -> bool:
 		main.captain.place_world(Vector3(-24, 0.05, 50))
 	if f == 50:
 		ok(not sy.ghost.blocked(), "no ghost in the open")
+		ok(sy.ghost.get_child_count() == 0, "no ring or dot marker: only the faint sprite ghost (Grigor 2026-12-18)")
 	if f == 51:
 		print("RESULT ", "ALL PASS" if fails == 0 else "%d FAIL" % fails)
 		quit(fails)

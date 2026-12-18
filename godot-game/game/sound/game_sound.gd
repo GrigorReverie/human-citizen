@@ -18,6 +18,9 @@ extends Node
 
 const BUS := "Master"
 const POOL := 14
+## the ship's engine sounds (growl, air rush, start-up, shut-down, touchdown thump) are OFF for now (Grigor 2026-12-18: too
+## intrusive). Set true to bring them back; ramp, door, gear, cooling ticks, creak and beacon are not affected.
+const SHIP_ENGINE := false
 const HEAR_STEP := 45.0          ## m: beyond this nobody's step is played
 const BUILD_BUDGET_US := 4000    ## microseconds of sound-making per frame
 
@@ -349,8 +352,9 @@ func _ships(dt: float) -> void:
 		rush = maxf(rush, clampf(float(s["speed"]) / 30.0 + pw * 0.3, 0.0, 1.0) * pw * a)
 		pitch = maxf(pitch, 0.8 + pw * 0.42 + clampf(float(s["speed"]) / 70.0, 0.0, 0.25))
 	# the growl waits for the start-up's ignition
-	if _t < _eng_gate:
+	if _t < _eng_gate or not SHIP_ENGINE:
 		eng = 0.0
+		rush = 0.0 if not SHIP_ENGINE else rush
 	_beds["engine"]["t"] = eng
 	_beds["engine"]["pitch"] = pitch
 	_beds["rush"]["t"] = rush
@@ -368,11 +372,13 @@ func _ships(dt: float) -> void:
 		_gear = t20.gear
 	if ph != _phase:
 		if _phase == "parked" and ph == "air":
-			play("engine_start", a20, 1.0)
+			if SHIP_ENGINE:
+				play("engine_start", a20, 1.0)
 			_eng_gate = _t + 1.55                     # the ignition whump of the start-up recipe
 		elif ph == "parked" and (_phase == "landing" or _phase == "air"):
-			play("touchdown", a20)
-			play("engine_stop", a20, 1.0, 0.35)
+			if SHIP_ENGINE:
+				play("touchdown", a20)
+				play("engine_stop", a20, 1.0, 0.35)
 			_cool_until = _t + 45.0
 			_cool_next = _t + 3.0
 		_phase = ph

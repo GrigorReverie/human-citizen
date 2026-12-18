@@ -1,14 +1,13 @@
 class_name Ghost
 extends Node3D
-## Your own ship's view: when walls or the hull hide the captain from the camera, a ghost outline (a ring at his feet
-## and a small marker above) shows where he is, drawn over everything. Also the crawl-only shafts: rectangles on the
+## Knows when something solid stands between the camera and the captain (`hidden`). The see-through itself is the
+## captain sprite's own faint ghost (shaders/sprite_ghost.gdshader); Grigor 2026-12-18: no ring and no dot, ever.
+## Also the crawl-only shafts: rectangles on the
 ## ground (x, z) where he can only crawl; standing and kneeling are refused inside them.
 
 const SHAFTS_NONE := []
 
 var main: Node3D
-var ring: MeshInstance3D
-var dot: MeshInstance3D
 var hidden := false
 var shafts: Array = []            # Rect2 in world x z
 var _t := 0.0
@@ -17,30 +16,6 @@ var _told := false
 
 func setup(m: Node3D) -> void:
 	main = m
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.no_depth_test = true
-	mat.albedo_color = Color(0.94, 0.9, 0.83, 0.75)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.render_priority = 100
-	ring = MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.42
-	tm.outer_radius = 0.5
-	ring.mesh = tm
-	ring.material_override = mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	ring.visible = false
-	add_child(ring)
-	dot = MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.12
-	sm.height = 0.24
-	dot.mesh = sm
-	dot.material_override = mat
-	dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	dot.visible = false
-	add_child(dot)
 
 
 func in_shaft(p: Vector2) -> bool:
@@ -77,8 +52,3 @@ func _process(dt: float) -> void:
 	if _t >= 0.2:
 		_t = 0.0
 		hidden = cap.visible and cap.mode == "world" and blocked()
-	ring.visible = hidden
-	dot.visible = hidden
-	if hidden:
-		ring.global_position = c + Vector3(0, 0.08, 0)
-		dot.global_position = c + Vector3(0, 1.0, 0)
