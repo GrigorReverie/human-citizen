@@ -736,7 +736,12 @@ func sun_vector() -> Vector3:
 	return _sun_dir
 
 
+var settle: SettleCover = null      # the start cover while the ground round him streams in (halden_main adds it)
+
+
 func blocks_walk() -> bool:
+	if settle != null and is_instance_valid(settle) and settle.active:
+		return true
 	return ui.blocks_walk() or (hud != null and hud.blocks_walk())
 
 

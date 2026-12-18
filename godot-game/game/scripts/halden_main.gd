@@ -174,6 +174,13 @@ func _ready() -> void:
 		go_to_pond()
 	if _opts.get("ship", "") == "t20":       # link option: start at the T-20's crew door
 		go_to_t20()
+	# the start cover: up until the ground round him is built (test scripts skip it unless settle=1)
+	var in_test: bool = get_tree().get_script() != null
+	if _opts.get("settle", "0" if in_test else "1") != "0":
+		settle = SettleCover.new()
+		settle.name = "SettleCover"
+		add_child(settle)
+		settle.setup(self, "LANDING" if place != null and place.get("anchor") != null and place.anchor.length() >= 50.0 else "GETTING READY")
 	if _opts.has("wxfront"):
 		weather.front = Vector2(rig._focus.x, rig._focus.z).dot(weather.wind_dir) + float(_opts["wxfront"])
 	if _opts.has("devil"):          # stills: put a dust devil at x,z
@@ -607,6 +614,7 @@ func nearest_watcher() -> Watcher:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	_sync_focus()
 	_hf_follow()
 	if fx and weather:
 		fx.set_weather({"rain": weather.cur["rain"], "snow": weather.cur["snow"], "wind": weather.wind_dir * weather.wind_now, "temp": 24.0 + weather.cur["tempd"]})
@@ -622,6 +630,25 @@ func _process(delta: float) -> void:
 	# the HUD's round STANCE button (thumb slots, ring = how hidden) replaces the old bottom-right button + bar
 	_stance_btn.visible = false
 	_cover_bar.visible = false
+
+
+## what the world builds itself round: the captain, or the T-20 while he flies it (he stays behind, hidden, at the spot he boarded).
+## Grigor 12-18: landing the T-20 far off and stepping out, he fell through the map: the ground streamed in round the empty boarding
+## spot, so the landing site had no fine chunk and no collision under the door. The stream, the plants and the far-sleep follow her now.
+func focus_node() -> Node3D:
+	if t20 != null and t20.flying:
+		return t20
+	return captain
+
+
+func _sync_focus() -> void:
+	var f := focus_node()
+	if place != null and "focus" in place and place.focus != f:
+		place.focus = f
+	if foliage != null and foliage.focus != f:
+		foliage.focus = f
+	if far_sleep != null and far_sleep.focus != f:
+		far_sleep.focus = f
 
 
 ## the weather on the captain picks his walk and idle (dust storm: forearm over the face, rain: hunched,

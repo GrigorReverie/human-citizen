@@ -147,6 +147,10 @@ lod_px={
 "type": "vec4",
 "value": Vector4(20, 40, 3, 0)
 }
+ground_px={
+"type": "float",
+"value": 20.0
+}
 lod_near={
 "type": "vec4",
 "value": Vector4(0, 0, -1, -1)

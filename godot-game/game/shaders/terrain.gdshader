@@ -65,7 +65,7 @@ void fragment() {
 	float n1 = wx_noise(p * 0.035);
 	float n2 = wx_noise(p * 0.13 + 11.0);
 	float n3 = wx_noise(p * 0.9 + 5.0);
-	float n4 = wx_noise(p * 3.7);
+	float n4 = mix(0.5, wx_noise(p * 3.7), g_lod(0.27));      // (fades to its mean when its 27 cm grain is under a few pixels)
 	float big = n1 * 0.6 + n2 * 0.3 + n3 * 0.1;
 	float bed = use_bt > 0.5 ? 0.0 : mk.r;
 	float grav = mk.g;
@@ -88,15 +88,15 @@ void fragment() {
 	vec2 wd = normalize(vec2(0.9, 0.44));
 	float open_sand = (1.0 - grav) * (1.0 - bed) * (1.0 - road);
 	float along = dot(p, wd) + 1.6 * wx_noise(p * 0.22);
-	float rip = sin(along * 8.0) * 0.5 + 0.5;
+	float rip = mix(0.5, sin(along * 8.0) * 0.5 + 0.5, g_lod(0.785));
 	col *= 1.0 - 0.075 * rip * open_sand * smoothstep(0.3, 0.6, n2);
 	relief += 0.035 * rip * open_sand * smoothstep(0.3, 0.6, n2);      // sand ripples stand up a few cm
 	float cr = abs(wx_noise(p * 1.6 + 3.0) - 0.5);
-	float crack = (1.0 - smoothstep(0.0, 0.03, cr)) * max(crust * 0.65, bed * 0.55);
+	float crack = g_band(cr, 0.015, 0.015, g_mpp() * 1.6 * 1.4) * max(crust * 0.65, bed * 0.55);
 	col = mix(col, col * 0.6, crack);
 	vec2 pc = floor(p * 6.0);
 	float pk = wx_hash(pc);
-	float peb = step(0.95 - 0.14 * grav - 0.08 * bed, pk) * (1.0 - smoothstep(0.2, 0.42, length(fract(p * 6.0) - 0.5)));
+	float peb = step(0.95 - 0.14 * grav - 0.08 * bed, pk) * g_band(length(fract(p * 6.0) - 0.5), 0.31, 0.11, g_mpp() * 6.0);
 	col = mix(col, col * mix(0.62, 1.22, wx_hash(pc + 3.0)), peb * (0.35 + 0.6 * grav));
 	col *= 0.94 + 0.12 * n4;
 	// ---- terrain library layers (generated planet ground only; Halden keeps its hand-set look)
@@ -177,7 +177,7 @@ void fragment() {
 			float t = fract(TIME * (1.1 + h1 * 0.6) + h1 * 9.0);
 			vec2 o = vec2(wx_hash(c + 1.7), wx_hash(c + 4.1)) * 0.6 + 0.2;
 			float d = length(fract(q) - o);
-			float ring = (1.0 - smoothstep(0.0, 0.035, abs(d - t * 0.38))) * (1.0 - t) * step(h1, rain * 1.2);
+			float ring = g_band(abs(d - t * 0.38), 0.0175, 0.0175, g_mpp() * (1.7 + float(i) * 0.9)) * (1.0 - t) * step(h1, rain * 1.2);
 			rings = max(rings, ring);
 		}
 	}
@@ -225,7 +225,7 @@ void fragment() {
 		vec3 dpy = dFdy(wp) + nrm * dFdy(relief);
 		vec3 nb = normalize(cross(dpx, dpy));
 		nb = dot(nb, nrm) < 0.0 ? -nb : nb;
-		nrm_l = normalize(mix(nrm, nb, 0.7));
+		nrm_l = normalize(mix(nrm, nb, 0.7 * g_lod(1.0)));      // far out the bumps are under a pixel: their lighting only sparkled
 	}
 	float vis = sun_visibility(wp, nrm_l, FRAGCOORD.xy);
 	vec3 lit_c = paint_light(col, nrm_l, vis);
