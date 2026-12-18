@@ -965,7 +965,7 @@ func _features(cell: Vector2i, rect: Rect2) -> void:
 	_clear_near(rect)
 	if rect.has_point(Vector2.ZERO) and landing_pad() == Vector2.ZERO and _land_own and not _land_built:
 		_land_built = true
-		TownKit._pad(self, Vector2.ZERO, 26.0)
+		TownKit._pad(self, Vector2.ZERO, 26.0, false)
 		_clear.append(Vector3(0.0, 0.0, 22.0))
 	var idx := 0
 	var tn := 0
