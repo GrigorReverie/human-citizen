@@ -907,13 +907,14 @@ func _layout() -> void:
 			fb_top = _cpl_btn.position.y
 	# the on-foot switch: bottom left corner
 	_switch.position = Vector2(ml, vs.y - mb - SW)
-	var sw_r := Rect2(_switch.position, _switch.size) if _switch.visible else Rect2()
-	# squad faces
+	# TAC: bottom left, just above the footprints switch; the squad faces and team buttons grow from it
 	var n := _squad.get_child_count()
 	var want_col := tall
 	var row_w := n * FACE + maxf(0.0, n - 1.0) * 8.0
+	var tac_base := (_switch.position.y - GAP) if _switch.visible else (vs.y - mb)
+	var tac_p := Vector2(ml, tac_base - TAC)
 	var tac_w := (GAP + TAC) if _tac_btn.visible else 0.0
-	if not tall and (vs.x - row_w - tac_w) * 0.5 + row_w + tac_w > cluster.position.x - GAP:
+	if not tall and ml + tac_w + row_w > cluster.position.x - GAP and cluster.size.x > 0.0:
 		want_col = true
 	if want_col != _squad_col or not is_instance_valid(_squad):
 		_squad_col = want_col
@@ -921,34 +922,18 @@ func _layout() -> void:
 		return
 	_squad.reset_size()
 	var ss := _squad.get_combined_minimum_size()
+	_tac_btn.position = tac_p
 	if _squad_col:
-		var top := maxf(top_band, vs.y * 0.38)
-		var bottom_free := vs.y - mb - ((SW + GAP) if _switch.visible else 0.0)
-		_squad.position = Vector2(ml, minf(top, bottom_free - ss.y - tac_w))
-		# Tactical under the column, centred on the faces
-		_tac_btn.position = Vector2(ml + (FACE - TAC) * 0.5, _squad.position.y + ss.y + GAP)
-		if _tac_btn.position.x < ml:
-			_tac_btn.position.x = ml
+		_squad.position = Vector2(ml, maxf(top_band + ActionBar.BAR_H + GAP, tac_p.y - GAP - ss.y))
 	else:
-		var rw := ss.x + tac_w
-		var rh := maxf(ss.y, TAC if _tac_btn.visible else 0.0)
-		var ry := minf(vs.y - mb - rh, fb_top - GAP - rh)
-		var rx := (vs.x - rw) * 0.5
-		if sw_r.size.x > 0.0 and rx < sw_r.end.x + GAP and ry + rh > sw_r.position.y:
-			rx = sw_r.end.x + GAP
-		_squad.position = Vector2(rx, ry + (rh - ss.y) * 0.5)
-		_tac_btn.position = Vector2(_squad.position.x + ss.x + GAP, ry + (rh - TAC) * 0.5)
-	# the TAC team buttons: beside the TAC button (above the faces when they lie in a row)
+		_squad.position = Vector2(ml + tac_w, tac_p.y + (TAC - ss.y) * 0.5)
+	# the TAC team buttons: in a row above the faces (above TAC when the faces lie in a row)
 	var show_team: bool = _tac_btn.visible and main.tactics.is_open
 	if show_team:
 		var tx: float
 		var ty: float
-		if _squad_col:
-			tx = _tac_btn.position.x + TAC + GAP
-			ty = _tac_btn.position.y + (TAC - ActionBar.BAR_H) * 0.5
-		else:
-			tx = _squad.position.x
-			ty = _squad.position.y - ActionBar.BAR_H - GAP
+		tx = tac_p.x
+		ty = (_squad.position.y if _squad_col else tac_p.y) - ActionBar.BAR_H - GAP
 		var avail := vs.x - mr - tx
 		if cluster.size.x > 0.0 and ty + ActionBar.BAR_H > cluster.position.y and ty < cluster.end.y:
 			avail = minf(avail, cluster.position.x - GAP - tx)
