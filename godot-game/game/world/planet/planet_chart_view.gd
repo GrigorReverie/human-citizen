@@ -472,7 +472,7 @@ func snap_place(p: Vector2, px := 20.0) -> Dictionary:
 				continue
 			if pl["kind"] == "cave" and chart.fog and not chart._is_known(q):
 				continue
-			if not PlanetMap.shown(pl):
+			if chart.fog and not PlanetMap.shown(pl):      # fog off = everything on the map, enemy camps too
 				continue
 			var d := q.distance_to(w)
 			if d < bd:
@@ -736,7 +736,7 @@ func _draw_pins() -> void:
 				continue
 			if k == "cave" and chart.fog and not chart._is_known(q):
 				continue
-			if not PlanetMap.shown(pl):
+			if chart.fog and not PlanetMap.shown(pl):      # fog off = everything on the map, enemy camps too
 				continue
 			if li == 1 and zoom < MINOR_ICON_ZOOM and not raid:
 				continue                       # the small outposts and caves come up as you zoom in (the base picture keeps their dots)

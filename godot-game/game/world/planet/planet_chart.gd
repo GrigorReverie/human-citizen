@@ -167,7 +167,7 @@ func with_markers(marker: Vector2 = Vector2.INF, you: Vector2 = Vector2.INF, hid
 			"cave": _dot(im, q, 2, Color("2b2118"))
 	for p in map.minor_places():
 		var q2 := world_to_px(p["pos"])
-		if not PlanetMap.shown(p):
+		if fog and not PlanetMap.shown(p):
 			continue
 		if p.get("hostile", false):
 			if not hide.has("enemy"):
