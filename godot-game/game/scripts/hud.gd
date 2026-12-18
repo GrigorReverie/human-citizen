@@ -72,6 +72,8 @@ var _tac_btn: TacBtn
 var _switch: MoveSwitch
 var status_menu: StatusMenu
 var side_list: SideList
+var action_bar: ActionBar
+var _row_hid: Array = []
 var order_panel: OrderPanel
 var use_markers: UseMarkers
 var sight_lines: SightLines
@@ -220,7 +222,7 @@ class MoveSwitch extends Control:
 		var c := size * 0.5
 		var col := Color(CREAM.r, CREAM.g, CREAM.b, 0.8)
 		draw_circle(c, 17.0, Color(0.08, 0.08, 0.09, 0.78 if _held else 0.45))
-		draw_arc(c, 17.0, 0, TAU, 40, Color(CREAM.r, CREAM.g, CREAM.b, 0.45), 1.2, true)
+		draw_arc(c, 17.0, 0, TAU, 40, Color(CREAM.r, CREAM.g, CREAM.b, 0.45) if tap_mode else AMBER, 1.2 if tap_mode else 2.4, true)
 		if tap_mode:
 			# two boot prints, one ahead of the other
 			for k in [[Vector2(-4.5, 3.5), -0.25], [Vector2(4.0, -3.5), 0.2]]:
@@ -233,9 +235,9 @@ class MoveSwitch extends Control:
 				draw_polyline(sole, col, 1.3, true)
 				draw_circle(o + Vector2(0, 6.4).rotated(rot), 1.5, col)
 		else:
-			# a stick: ring and knob
-			draw_arc(c, 9.0, 0, TAU, 32, col, 1.3, true)
-			draw_circle(c + Vector2(2.5, -2.5), 4.0, col)
+			# a stick: ring and knob (lit: Action mode is on)
+			draw_arc(c, 9.0, 0, TAU, 32, AMBER, 1.3, true)
+			draw_circle(c + Vector2(2.5, -2.5), 4.0, AMBER)
 
 
 ## the action menu (tap mode, press and hold still): round buttons in a ring round the spot. It stays open when the
@@ -671,9 +673,14 @@ func _ready() -> void:
 	add_child(_grip)
 	_switch = MoveSwitch.new()
 	_switch.tapped.connect(func():
-		main.touch.set_scheme("stick" if main.touch.scheme == "tap" else "tap")
-		ui.toast("Tap mode: tap to walk, double tap to run, drag to steer, hold still for actions." if main.touch.scheme == "tap" else "Stick: drag on the left of the screen to walk."))
+		main.touch.set_scheme("action" if main.touch.scheme != "action" else "tap")
+		action_bar.close_row()
+		ui.toast("Chill: tap to walk, double tap to run, hold still for actions." if main.touch.scheme == "tap" else "Action: left stick walks, right stick looks, the bar below holds stance, items and orders."))
 	add_child(_switch)
+	action_bar = ActionBar.new()
+	action_bar.main = main
+	action_bar.hud = self
+	add_child(action_bar)
 	sight_lines = SightLines.new()
 	sight_lines.main = main
 	add_child(sight_lines)
@@ -712,6 +719,16 @@ func style_menu_button() -> void:
 	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
 		tb.add_theme_stylebox_override(st, ui._box(Color(0.08, 0.08, 0.09, 0.5), Color(CREAM.r, CREAM.g, CREAM.b, 0.4), 1, 6))
 	tb.set_anchors_preset(Control.PRESET_TOP_LEFT)
+
+
+## the action bar (and its two sticks) show in Action mode, on foot, with no card or device over the game
+func action_on() -> bool:
+	if main.touch == null or main.touch.scheme != "action":
+		return false
+	var t2 = main.get("t20")
+	if t2 != null and t2.flying:
+		return false
+	return main.captain.mode != "seat" and not card_open and not ship_open and not ui.open and not device_open()
 
 
 func blocks_walk() -> bool:
@@ -799,8 +816,10 @@ func _layout() -> void:
 	var sa: Vector4 = main.safe
 	var mt := M + sa.x
 	var mr := M + sa.y
-	var mb := maxf(M, sa.z)
+	var mb0 := maxf(M, sa.z)
+	var mb := mb0 + (ActionBar.BAR_H + GAP if action_on() else 0.0)
 	var ml := M + sa.w
+	action_bar.area = Rect2(ml, 0, vs.x - ml - mr, vs.y - mb0)
 	safe_rect = Rect2(ml, mt, vs.x - ml - mr, vs.y - mt - mb)
 	# right column: MENU, then the dial
 	var tb: Button = ui._test_btn
@@ -919,6 +938,24 @@ func _layout() -> void:
 			rx = sw_r.end.x + GAP
 		_squad.position = Vector2(rx, ry + (rh - ss.y) * 0.5)
 		_tac_btn.position = Vector2(_squad.position.x + ss.x + GAP, ry + (rh - TAC) * 0.5)
+	# the TAC team buttons: beside the TAC button (above the faces when they lie in a row)
+	var show_team: bool = _tac_btn.visible and main.tactics.is_open
+	if show_team:
+		var tx: float
+		var ty: float
+		if _squad_col:
+			tx = _tac_btn.position.x + TAC + GAP
+			ty = _tac_btn.position.y + (TAC - ActionBar.BAR_H) * 0.5
+		else:
+			tx = _squad.position.x
+			ty = _squad.position.y - ActionBar.BAR_H - GAP
+		var avail := vs.x - mr - tx
+		if cluster.size.x > 0.0 and ty + ActionBar.BAR_H > cluster.position.y and ty < cluster.end.y:
+			avail = minf(avail, cluster.position.x - GAP - tx)
+		action_bar.place_team(true, Vector2(tx, ty), maxf(avail, 4.0 * 44.0 + 18.0))
+	else:
+		action_bar.place_team(false, Vector2.ZERO, 0.0)
+	action_bar.place_row(0.0)
 	# swipe-up grip: bottom centre, inside the bottom margin (under everything else)
 	_grip.position = Vector2((vs.x - _grip.size.x) * 0.5, vs.y - mb * 0.5 - 3.0 if mb > 14.0 else vs.y - 7.0)
 	# speech bubbles: in the world area, never over the captain or a HUD piece
@@ -1259,8 +1296,9 @@ func _process(delta: float) -> void:
 	if key != _act_key:
 		_act_key = key
 		_rebuild_actions(list)
-	_squad.visible = not card_open and _squad.get_child_count() > 0
-	_tac_btn.visible = _squad.visible and not ship_open
+	# the squad tags show only while TAC is on (Grigor 2026-12-18); the TAC button itself shows whenever there is a squad
+	_squad.visible = not card_open and _squad.get_child_count() > 0 and main.tactics.is_open
+	_tac_btn.visible = not card_open and not main.people.squad.is_empty() and not ship_open
 	_tac_btn.lit = main.tactics.is_open
 	var vit = main.get("vitals")
 	var glow_icon: bool = vit != null and vit.icon_glow() and not card_open and not device_open()
@@ -1279,9 +1317,28 @@ func _process(delta: float) -> void:
 	if t2s != null and t2s.flying:
 		on_foot = false
 	_switch.visible = on_foot
-	if _switch.tap_mode != (main.touch.scheme == "tap"):
-		_switch.tap_mode = main.touch.scheme == "tap"
+	if _switch.tap_mode != (main.touch.scheme != "action"):
+		_switch.tap_mode = main.touch.scheme != "action"
 		_switch.queue_redraw()
+	var bar_on := action_on()
+	if action_bar.is_bar_shown() != bar_on:
+		action_bar.show_bar(bar_on)
+		if not bar_on:
+			action_bar.close_row()
+	if bar_on:
+		action_bar.refresh()
+	# while a row of the bar is open it has the thumb zone to itself: the right-hand buttons and the switch step aside
+	var row_open: bool = bar_on and action_bar.cat != ""
+	if row_open:
+		for c in [_ctx, _sec[0], _sec[1], _rock, _switch]:
+			if c.visible:
+				c.visible = false
+				if not _row_hid.has(c):
+					_row_hid.append(c)
+	elif not _row_hid.is_empty():
+		for c in _row_hid:
+			c.visible = true
+		_row_hid.clear()
 	if ring_menu.visible and (cap.mode == "seat" or card_open):
 		close_ring()
 	# under an open device the game is only scenery: no buttons show through the glass

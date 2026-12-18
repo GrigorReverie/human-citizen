@@ -49,10 +49,11 @@ func set_on(on: bool) -> void:
 		_base = rig._goal
 		_applied = rig._goal
 		_t = 0.0
-		main.ui.toast("Tactical view on: view cones shown, your squad keeps its places round you.")
+		main.ui.toast("Tactical view on: squad tags, team buttons and view cones. Your squad keeps its places round you.")
 	else:
 		if is_equal_approx(rig._goal, _applied):
 			rig._goal = _base                        # untouched by hand: back to what it was
+		main.people.clear_selection()                # the tags are hidden now, so nobody stays selected unseen
 		main.ui.toast("Tactical view off. Orders and places stay.")
 	if main.hud:
 		main.hud.refresh_squad()

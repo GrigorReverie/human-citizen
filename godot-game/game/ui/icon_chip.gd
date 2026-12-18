@@ -6,6 +6,7 @@ extends MgStyle.Chip
 
 var glyph := ""
 var more := false
+var art: Texture2D = null       # a picture instead of the line icon (item pictures)
 
 
 func _init(g := "", cap := "", is_lit := false, has_more := false) -> void:
@@ -14,8 +15,11 @@ func _init(g := "", cap := "", is_lit := false, has_more := false) -> void:
 	more = has_more
 
 
+var w := 58.0
+
+
 func _get_minimum_size() -> Vector2:
-	return Vector2(58.0, 54.0)
+	return Vector2(w, 54.0)
 
 
 func _draw() -> void:
@@ -28,7 +32,9 @@ func _draw() -> void:
 	sb.anti_aliasing = true
 	draw_style_box(sb, rect)
 	var col := MgStyle.AMBER if lit else MgStyle.CREAM
-	if glyph != "":
+	if art != null:
+		draw_texture_rect(art, Rect2(size.x * 0.5 - 14.0, 5.0, 28.0, 28.0), false)
+	elif glyph != "":
 		Glyphs.draw_on(self, glyph, Vector2(size.x * 0.5, 19.0), col, 1.0)
 	var f := MgStyle.font(1, true)
 	draw_string(f, Vector2(2, size.y - 7.0), text.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, size.x - 4.0, 10, col)

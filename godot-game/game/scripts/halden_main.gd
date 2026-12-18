@@ -480,7 +480,10 @@ func cave_checks() -> Dictionary:
 
 func _all_checks() -> Dictionary:
 	# all updates together (merge thread 2026-12-15): interface round 3 checks, then the cave checks
-	return {"key": "all-updates-10", "title": "All updates together", "items": [
+	return {"key": "all-updates-11", "title": "All updates together", "items": [
+		["MODES: tap the footprints button, bottom left: Action mode. A move stick on the left, a look stick on the right, view cones on, and a bar along the bottom (STANCE, ITEMS, ORDERS, PACK, MAP). Tap it again for Chill (tap to move)", ""],
+		["ACTION: tap STANCE, ITEMS or ORDERS: a row opens above the bar. FOLLOW, HOLD, ATTACK, RETREAT order the whole squad. Taps on the world do nothing in Action", ""],
+		["TAC: the squad tags (ALL, A, B and each face) show only while TAC is on; beside TAC four team buttons: MODE, HOLD or FOLLOW, FORM, FIRE (MODE includes you). Tap a tag again to let them go; hold one for its list", ""],
 		["One mobiGlas icon, top left (a small device, no character head, no thin line at the bottom): tap it, the half sheet opens", "pad"],
 		["COURSE ARROW: MENU > PLAY > OPEN THE WORLD MAP, tap a place, FLY THERE: an amber arrow with the distance slides round the screen edge; it turns into a ring when the spot is on screen", ""],
 		["INVENTORY: hold the captain > BAG (or tap a locker, boxes or supplies icon in the T-20): the box on top, you below, tap an item twice to move it", ""],
@@ -586,7 +589,7 @@ func set_status(s: String, speak := true) -> void:
 
 
 func cones_on() -> bool:
-	return status != "relaxed" or tactics.is_open       # the tactical view shows every cone
+	return status != "relaxed" or tactics.is_open or (touch != null and touch.scheme == "action")       # TAC and Action mode show every cone
 
 
 func _unhandled_input(event: InputEvent) -> void:
