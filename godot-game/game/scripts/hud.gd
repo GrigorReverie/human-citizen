@@ -1610,6 +1610,9 @@ func world_tap(pos: Vector2) -> void:
 	var px_per_m: float = get_viewport().get_visible_rect().size.y / main.rig.size
 	var on_cap: bool = cap.mode != "seat" and cam.unproject_position(cap.global_position + Vector3(0, 0.9, 0)).distance_to(vp) < maxf(24.0, px_per_m * 0.9)
 	if on_cap and (best == null or not people.selected().is_empty()):
+		if not people.selected().is_empty() and main.specialty.order_selected(cap):
+			people.clear_selection()
+			return
 		if not people.selected().is_empty():
 			people.clear_selection()
 			ui.toast("Back to you.")
@@ -1753,6 +1756,13 @@ func pair_items(sel: Array, other: Person) -> Array:
 	var people: People = main.people
 	var out := []
 	var m: String = other.mode
+	for sp in sel:
+		var jb: String = main.specialty.job_for(sp, other)
+		if jb != "":
+			var spp: Person = sp
+			out.append([("%s %s" % [main.specialty.JOBS[jb]["label"], other.first]).to_upper(), func():
+				main.specialty.order(spp, other, jb)
+				main.people.clear_selection(), true])
 	out.append(["GO TO " + other.first.to_upper(), func():
 		if people.send(m, other.lp + Vector2(1.2, 0.6)):
 			main.touch.ping(m, other.lp), true])
