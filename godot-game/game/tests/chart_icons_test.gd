@@ -57,6 +57,12 @@ func _process(_d) -> bool:
 		cv.pins.queue_redraw()
 	if f == 60:
 		_snap("filtered")
+		var hid := 0
+		for h in map.minor_places():
+			if h.get("hostile", false) and not PlanetMap.shown(h):
+				hid += 1
+		check("undiscovered enemy camps exist (%d)" % hid, hid > 0)
+		check("fog off: the chart draws them (fog=%s)" % cv.chart.fog, not cv.chart.fog)
 		check("filters stay off", not cv.shown_kinds["town"] and not cv.shown_kinds["cave"] and cv.shown_kinds["outpost"])
 		print("CHART ICONS TEST: %d failed" % fails)
 		quit()
