@@ -80,7 +80,7 @@ func _process(_delta: float) -> void:
 			var sa: Vector4 = main.safe if main and main.get("safe") != null else Vector4.ZERO
 			_fps_label.position = Vector2(0, sa.x + 2.0)
 			_fps_label.size = Vector2(vs.x, 16)
-			_fps_label.text = "%d fps · %d draws · %dk tris" % [Engine.get_frames_per_second(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0]
+			_fps_label.text = "%d fps · %d draws · %dk tris" % [FrameCap.picture_fps(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0]
 	if tests:
 		tests.sync(_scroll.get_global_rect(), open and tab == "TESTS")
 	if open and tab == "WEATHER" and is_instance_valid(_wx_label):
@@ -426,7 +426,7 @@ func speed_text() -> String:
 	var hf: HeightField = main.hf
 	var sh := "baked (still)" if hf._mask_wait == 0 and hf.still_shadows else "live (something moving)"
 	return "\n".join([
-		"%d fps  ·  %.1f ms a frame" % [Engine.get_frames_per_second(), 1000.0 / maxf(Engine.get_frames_per_second(), 1.0)],
+		"%d fps  ·  %.1f ms a frame" % [FrameCap.picture_fps(), 1000.0 / maxf(FrameCap.picture_fps(), 1.0)],
 		"Draw calls %d  (budget %d)  ·  triangles %dk  (budget %dk)" % [dc, b["draws"], tr / 1000.0, b["tris"] / 1000.0],
 		"Zoom %.0f m  ·  %.1f px per metre  ·  plant groups as full meshes: %d plants, swapped: %d" % [main.rig.camera.size, lc["ppm"], lc["full"], lc["swapped"]],
 		"Shadows: %s  ·  area %.0f m  ·  baked %d times" % [sh, hf.extent, hf.mask_bakes],
