@@ -38,6 +38,7 @@ func run() -> void:
 			fc._process(1.0 / hz)
 		var n := FrameCap.drawn - d0
 		check("cap 30 at %d Hz draws about 60 of 2 s" % int(hz), absi(n - 60) <= 3, "%d frames" % n)
+		check("readout says the drawn rate (about 30) at %d Hz" % int(hz), absf(FrameCap.picture_fps() - 30.0) < 5.0, "%.1f" % FrameCap.picture_fps())
 		fc.free()
 	RenderingServer.render_loop_enabled = true
 	# cloud shadows off
