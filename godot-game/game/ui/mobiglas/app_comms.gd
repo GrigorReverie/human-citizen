@@ -68,6 +68,11 @@ func build() -> void:
 	_col = VBoxContainer.new()
 	_col.add_theme_constant_override("separation", 10)
 	_scroll.add_child(_col)
+	var call := MgStyle.Chip.new("CALL AWAY TEAM", true)
+	call.tapped.connect(func():
+		main.hud.call_away_team()
+		_n = -1)
+	_col.add_child(call)
 	_faces = HFlowContainer.new()
 	_faces.add_theme_constant_override("h_separation", 4)
 	_faces.add_theme_constant_override("v_separation", 4)

@@ -30,6 +30,7 @@ var _touches := {}
 var _pinch_dist := 0.0
 var _draw: Control
 const RADIUS := 55.0
+const ACTION_TOP := 0.3          # Action mode: the sticks start below this fraction of the screen height
 const STICK_TOP := 0.4           # flying: sticks start below this fraction of the screen height
 const DRAG := 14.0               # tap to move: a finger that moves this far is a hold-drag, not a tap
 const PING_S := 0.5
@@ -86,11 +87,25 @@ func _unhandled_input(event: InputEvent) -> void:
 				_r_origin = event.position
 				_r_knob = event.position
 				r_held = true
-		elif _touches.size() == 2:
+		elif _touches.size() == 2 and not (scheme == "action" and (_stick_id != -1 or _r_id != -1)):
 			_end_stick()
 			_f_id = -1
 			_arc = false
 			_maybe_pinch()
+		elif scheme == "action":
+			# Action mode (Grigor 2026-12-18): left thumb walks, right thumb looks; taps on the world do nothing
+			if not main.hud.action_on() or main.ui.blocks_walk() or main.just_closed() or event.position.y < vs.y * ACTION_TOP or event.position.y > action_floor():
+				pass
+			elif event.position.x < vs.x * 0.5:
+				if _stick_id == -1:
+					_stick_id = event.index
+					_origin = event.position
+					_knob = event.position
+			elif _r_id == -1:
+				_r_id = event.index
+				_r_origin = event.position
+				_r_knob = event.position
+				r_held = true
 		elif scheme == "tap":
 			if _stick_id == -1 and _f_id == -1 and not main.blocks_walk() and not main.just_closed():
 				_f_id = event.index
@@ -101,6 +116,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			_origin = event.position
 			_knob = event.position
 		_draw.queue_redraw()
+
+
+## Action mode: the lowest screen y a stick may start at (the bar and its open row are HUD)
+func action_floor() -> float:
+	var vs := get_viewport().get_visible_rect().size
+	var ab: ActionBar = main.hud.action_bar
+	return ab.area.end.y - ActionBar.BAR_H - ActionBar.GAP - (ActionBar.BAR_H + ActionBar.GAP if ab.cat != "" else 0.0) if ab != null else vs.y
+
+
+## Action mode: the right stick is held and pushed far enough to turn him
+func look_active() -> bool:
+	return scheme == "action" and _r_id != -1 and stick_r.length() > 0.25 and not twin()
 
 
 func _maybe_pinch() -> void:
@@ -139,6 +166,13 @@ func _input(event: InputEvent) -> void:
 				v = v.normalized() * R
 			_knob = _origin + v
 			stick = v / R
+			_draw.queue_redraw()
+		elif event.index == _r_id and scheme == "action" and not twin():
+			var vl: Vector2 = event.position - _r_origin
+			if vl.length() > R:
+				vl = vl.normalized() * R
+			_r_knob = _r_origin + vl
+			stick_r = vl / R
 			_draw.queue_redraw()
 		elif event.index == _r_id:
 			# the slider: up / down along its length (1.3 x the stick), sideways leans it
@@ -268,13 +302,16 @@ func _end_r() -> void:
 
 func _process(_delta: float) -> void:
 	# leaving the seat or landing drops a held flying stick
-	if _r_id != -1 and not twin():
+	if _r_id != -1 and not twin() and scheme != "action":
+		_end_r()
+	if scheme == "action" and (_stick_id != -1 or _r_id != -1) and not main.hud.action_on():
+		_end_stick()
 		_end_r()
 	# a card or the device coming up drops a tap-to-move drag
 	if (_arc or _f_id != -1) and main.blocks_walk():
 		_f_id = -1
 		_end_arc(false)
-	if not _ping.is_empty() or _arc or main.hud.order_panel.visible:
+	if not _ping.is_empty() or _arc or main.hud.order_panel.visible or scheme == "action":
 		_draw.queue_redraw()
 	# tap mode: held still = the action menu at that spot (the finger is then done; letting go leaves it open)
 	if _f_id != -1 and _stick_id == -1 and not _arc and scheme == "tap" and Time.get_ticks_msec() - _f_ms >= int(HOLD_S * 1000.0):
@@ -292,6 +329,7 @@ func set_scheme(s: String) -> void:
 	_f_id = -1
 	_arc = false
 	_end_stick()
+	_end_r()
 	if main.captain:
 		main.captain.stop_route()
 
@@ -316,6 +354,24 @@ func _on_draw() -> void:
 	elif main.hud.order_panel.visible and not main.hud.order_panel.P.is_empty():
 		var op: Dictionary = main.hud.order_panel.P
 		_draw_arc({"m": op["m"], "p": op["p"]}, op["face"], op["sp"], op["sel"].size(), OrderPanel.form)
+	if scheme == "action" and not twin():
+		if main.hud.action_on():
+			var vs2 := get_viewport().get_visible_rect().size
+			var fl := action_floor()
+			# idle: two faint rings show where the thumbs go; held: the stick where the thumb landed
+			if _stick_id == -1:
+				_draw.draw_arc(Vector2(vs2.x * 0.22, fl - 90.0), R, 0, TAU, 48, Color(LINE.r, LINE.g, LINE.b, 0.22), 1.2, true)
+			if _r_id == -1:
+				_draw.draw_arc(Vector2(vs2.x * 0.78, fl - 90.0), R, 0, TAU, 48, Color(LINE.r, LINE.g, LINE.b, 0.22), 1.2, true)
+			if _stick_id != -1:
+				_draw.draw_arc(_origin, R, 0, TAU, 48, LINE, 1.5, true)
+				_draw.draw_circle(_knob, R * 0.4, FILL)
+				_draw.draw_arc(_knob, R * 0.4, 0, TAU, 32, RIM, 1.5, true)
+			if _r_id != -1:
+				_draw.draw_arc(_r_origin, R, 0, TAU, 48, LINE, 1.5, true)
+				_draw.draw_circle(_r_knob, R * 0.4, FILL)
+				_draw.draw_arc(_r_knob, R * 0.4, 0, TAU, 32, RIM, 1.5, true)
+		return
 	if scheme == "tap" and not twin():
 		if _stick_id != -1:
 			# steering: only a faint dot where the finger first landed

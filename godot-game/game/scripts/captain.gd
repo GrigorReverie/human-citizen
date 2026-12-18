@@ -499,6 +499,10 @@ func _physics_process(delta: float) -> void:
 		facing = Vector2(move.x, move.z).normalized()
 	if mode == "world" and sg.sliding and sg.down != Vector2.ZERO:
 		facing = sg.slide_facing()               # the belly slide looks up the slope, the back slide down it
+	if mode == "world" and touch and touch.look_active():
+		# Action mode: the right stick turns him wherever he walks (the gun's cone and his view follow)
+		var lk := Vector3(touch.stick_r.x, 0, touch.stick_r.y).rotated(Vector3.UP, yaw)
+		facing = Vector2(lk.x, lk.z).normalized()
 	_crumb()
 	_animate(delta)
 

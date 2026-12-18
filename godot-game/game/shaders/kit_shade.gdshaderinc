@@ -12,6 +12,7 @@ uniform float wet_dark = 0.3;
 // warm salmon sandstone, cream strata lines that follow world height, pale bleached tops.
 uniform vec3 rock_tint = vec3(1.0);
 uniform vec3 plant_tint = vec3(1.0);   // the land's plant colour (planet chunks set it by region: salt pan paler, red canyon browner, cold desert greyer)
+uniform float stone_mix = 0.0;  // loose stones (pebble and flat-stone clutter): how far their brown paint is pulled to the land's rock colour
 uniform float rock_mix = 0.0;   // the land's rock colour (planet chunks set it by biome; 1 = Halden's salmon sandstone)
 
 vec3 rock_paint(vec3 vc, vec3 n, vec3 wp) {
@@ -47,6 +48,9 @@ vec3 kit_light(vec3 vc, vec3 n, vec3 wp, float leafy, float lift, bool rigid, bo
 		n = normalize(mix(n, nb, 0.6));
 	} else {
 		a *= plant_tint;
+		if (stone_mix > 0.0) {
+			a = mix(a, vec3(dot(a, vec3(0.3, 0.55, 0.15))) * rock_tint * 1.25, stone_mix);
+		}
 	}
 #ifdef KIT_PLANT
 	// paint, not photo: a little more colour than the raw palette
