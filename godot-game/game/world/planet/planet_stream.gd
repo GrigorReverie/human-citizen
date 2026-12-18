@@ -1377,6 +1377,13 @@ func register_all_ground(fx: Node) -> void:
 			fx.register_ground(c["mat"])
 
 
+## true where the ground has collision (a fine chunk is built there). Elsewhere the captain is held on height_at by hand until it is
+## (Grigor 12-18: stepping out of the T-20 on ground that had no fine chunk yet, he fell through the map)
+func solid_at(x: float, z: float) -> bool:
+	var c: Dictionary = chunks.get(cell_of(x, z), {})
+	return not c.is_empty() and int(c["lvl"]) == 2 and c["fine"]
+
+
 ## true while chunks are still being built or queued (tests wait on this)
 func idle() -> bool:
 	return not _busy and _queue.is_empty()

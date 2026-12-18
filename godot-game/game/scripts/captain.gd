@@ -116,6 +116,21 @@ func place_world(p: Vector3) -> void:
 	velocity = Vector3.ZERO
 
 
+## streamed ground that has no collision yet (its fine chunk is still being built): stand on the ground height by hand, never fall
+## through the map (Grigor 12-18, after stepping out of the T-20 far from the start)
+func _hold_on_ground() -> void:
+	var pl = main.get("place")
+	if pl == null or not pl.has_method("solid_at") or swimming:
+		return
+	var p := global_position
+	if pl.solid_at(p.x, p.z):
+		return
+	var g: float = main.ground_height(p.x, p.z)
+	if p.y < g + 0.02:
+		global_position.y = g + 0.02
+		velocity.y = maxf(velocity.y, 0.0)
+
+
 func place_ship(p: Vector2) -> void:
 	mode = "ship"
 	lp = p
@@ -438,6 +453,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity.y = minf(velocity.y, 0.0)
 		move_and_slide()
+		_hold_on_ground()
 		moving_speed = Vector2(velocity.x, velocity.z).length()
 		if swimming:
 			state.water.strokes(main.fx, global_position, facing, _speed, delta)

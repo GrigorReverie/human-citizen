@@ -607,6 +607,7 @@ func nearest_watcher() -> Watcher:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	_sync_focus()
 	_hf_follow()
 	if fx and weather:
 		fx.set_weather({"rain": weather.cur["rain"], "snow": weather.cur["snow"], "wind": weather.wind_dir * weather.wind_now, "temp": 24.0 + weather.cur["tempd"]})
@@ -622,6 +623,25 @@ func _process(delta: float) -> void:
 	# the HUD's round STANCE button (thumb slots, ring = how hidden) replaces the old bottom-right button + bar
 	_stance_btn.visible = false
 	_cover_bar.visible = false
+
+
+## what the world builds itself round: the captain, or the T-20 while he flies it (he stays behind, hidden, at the spot he boarded).
+## Grigor 12-18: landing the T-20 far off and stepping out, he fell through the map: the ground streamed in round the empty boarding
+## spot, so the landing site had no fine chunk and no collision under the door. The stream, the plants and the far-sleep follow her now.
+func focus_node() -> Node3D:
+	if t20 != null and t20.flying:
+		return t20
+	return captain
+
+
+func _sync_focus() -> void:
+	var f := focus_node()
+	if place != null and "focus" in place and place.focus != f:
+		place.focus = f
+	if foliage != null and foliage.focus != f:
+		foliage.focus = f
+	if far_sleep != null and far_sleep.focus != f:
+		far_sleep.focus = f
 
 
 ## the weather on the captain picks his walk and idle (dust storm: forearm over the face, rain: hunched,
