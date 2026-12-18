@@ -22,6 +22,22 @@ const DETAIL_K := [1.0, 0.8, 0.8, 0.8, 0.8]
 const SHADOW_Q := [2, 2, 0, 0, 0]  # RenderingServer soft shadow filter quality (2 = the project's setting)
 const RES_K := [1.0, 1.0, 1.0, 0.85, 0.72]
 const MAX_LEVEL := 4
+## quick wins 3, 4, 6 (2026-12-18): the shadow work, the scatter and the off-screen work shrink with the level. Level 0 = as before.
+##   shadow_caps: people that cast a capsule shadow besides the captain (was 7)
+##   lamp_max:    moving lamps that cast a beam shadow (was 4)
+##   hf_max:      widest shadow square in metres (was 512)
+##   scatter_keep: share of plants/rocks kept in the mid ring and past 150 m in the fine ring (new chunks only)
+##   sleep_k:     off-screen people update this many times slower
+const SHADOW_CAPS := [7, 3, 3, 2, 2]
+const LAMP_MAX := [4, 2, 2, 2, 2]
+const HF_MAX := [512.0, 384.0, 384.0, 320.0, 320.0]
+const SCATTER_KEEP := [1.0, 0.6, 0.6, 0.5, 0.5]
+const SLEEP_EVERY := [1, 4, 4, 4, 4]
+static var shadow_caps := 7
+static var lamp_max := 4
+static var hf_max := 512.0
+static var scatter_keep := 1.0
+static var sleep_every := 1
 
 var main: Node
 var level := 0
@@ -33,6 +49,7 @@ var _fast := 0.0
 var _lock := 0.0
 var _base_scale := 1.0
 var _outline_w := 1.0
+var _seen_drawn := 0
 
 
 func setup(m: Node, opt := "auto") -> void:
@@ -46,12 +63,22 @@ func setup(m: Node, opt := "auto") -> void:
 	elif opt.is_valid_int():
 		auto = false
 		apply(clampi(int(opt), 0, MAX_LEVEL))
+	elif main.get("phone") == true:
+		apply(1)                    # quick win 8: a phone STARTS at the "Phone" level; the governor steps up when there is room
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	if not auto or _t < START_AFTER or delta > 0.25:
 		return                      # loading hitches and pauses do not count
+	if FrameCap.cap_fps > 0.0:
+		# frames the cap skipped are not slow, they are not drawn: judge the time between DRAWN frames
+		if FrameCap.drawn == _seen_drawn:
+			return
+		_seen_drawn = FrameCap.drawn
+		delta = FrameCap.render_dt
+		if delta > 0.25:
+			return
 	ema_ms = lerpf(ema_ms, delta * 1000.0, minf(delta * 3.0, 1.0))
 	_lock = maxf(_lock - delta, 0.0)
 	if ema_ms > STEP_DOWN_MS:
@@ -80,6 +107,11 @@ func apply(l: int) -> void:
 		if main.place.get("mid_k") != null:
 			main.place.mid_k = MID_K[l]               # the mid ring (plants + rocks beyond the fine ground) is the first far detail to give way
 	RenderingServer.directional_soft_shadow_filter_set_quality(SHADOW_Q[l])
+	shadow_caps = SHADOW_CAPS[l]
+	lamp_max = LAMP_MAX[l]
+	hf_max = HF_MAX[l]
+	scatter_keep = SCATTER_KEEP[l]
+	sleep_every = SLEEP_EVERY[l]
 	var vp := get_viewport()
 	vp.scaling_3d_scale = _base_scale * RES_K[l]
 	if main != null and main.get("outline") != null:
