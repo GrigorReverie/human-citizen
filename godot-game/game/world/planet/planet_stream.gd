@@ -706,6 +706,8 @@ func _build_mid(cell: Vector2i) -> void:
 		f.mats["rock"].set_shader_parameter("rock_tint", Vector3(rt.x, rt.y, rt.z))
 		f.mats["rock"].set_shader_parameter("rock_mix", rt.w)
 	f.set_plant_tint(PLANT_TINT.get(biome_at(rect.get_center().x, rect.get_center().y), Vector3.ONE))
+	f.rock_biome = Callable(self, "biome_mix")     # each rock takes the colour of the land it stands on, not of the chunk centre
+	f.rock_tints = ROCK_TINT
 	if _wants_firs(cell):
 		ForestKit.register_all(f)
 		if tree_mat == null:
@@ -785,6 +787,8 @@ func _build_fine(cell: Vector2i) -> void:
 		f.mats["rock"].set_shader_parameter("rock_tint", Vector3(rt.x, rt.y, rt.z))
 		f.mats["rock"].set_shader_parameter("rock_mix", rt.w)
 	f.set_plant_tint(PLANT_TINT.get(biome_at(rect.get_center().x, rect.get_center().y), Vector3.ONE))
+	f.rock_biome = Callable(self, "biome_mix")     # each rock takes the colour of the land it stands on, not of the chunk centre
+	f.rock_tints = ROCK_TINT
 	if _wants_firs(cell):
 		ForestKit.register_all(f)
 		if tree_mat == null:
@@ -900,7 +904,7 @@ const ROCK_TINT := {&"canyon": Vector4(1.05, 0.72, 0.58, 0.2), &"desert": Vector
 	&"forest": Vector4(0.6, 0.66, 0.7, 0.85), &"snow": Vector4(0.78, 0.84, 0.92, 0.85), &"cold_desert": Vector4(0.62, 0.6, 0.55, 0.85),
 	&"salt_pan": Vector4(1.0, 0.96, 0.9, 0.7)}
 ## plant colour by region, from the biome kit's own palettes (leaf, grass, yucca, cactus, wood means vs Halden, eased 70%)
-const PLANT_TINT := {&"salt_pan": Vector3(1.06, 1.08, 1.23), &"canyon": Vector3(0.94, 0.92, 0.92), &"cold_desert": Vector3(0.95, 0.99, 1.2)}
+const PLANT_TINT := {&"forest": Vector3(0.97, 1.0, 0.95), &"snow": Vector3(0.97, 1.0, 1.1), &"desert": Vector3(1.04, 1.0, 0.9), &"salt_pan": Vector3(1.06, 1.08, 1.23), &"canyon": Vector3(0.94, 0.92, 0.92), &"cold_desert": Vector3(0.95, 0.99, 1.2)}
 const CAVE_SEEDS := ["deep_3", "deep_6", "deep_15", "medium_2", "medium_7", "medium_20", "small_2", "small_8", "small_14"]
 
 

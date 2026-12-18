@@ -63,6 +63,11 @@ var cover_rect := Rect2()        # set by the place: the cover map (melted plant
 var cover_material: ShaderMaterial
 var _mean := {}                 # mesh name -> painted mean colour (linear)
 var mesh_mats := {}             # mesh name -> material that replaces its kind's (a place's own shader, e.g. forest trees)
+## per-rock land colour (planet streaming): rock_biome.call(x, z) names the land under each rock, rock_tints maps that land to
+## Vector4(tint rgb, mix). Without it every rock in a chunk takes the chunk's one tint (a 255 m chunk spans several lands).
+var rock_biome: Callable
+var rock_tints := {}
+var _rock_mats := {}
 
 
 func _init() -> void:
@@ -135,6 +140,23 @@ func set_plant_tint(t: Vector3) -> void:
 		card_mat.set_shader_parameter("plant_tint", t)
 
 
+## the rock material for one land: the chunk's rock material with that land's tint (cached, shared by every rock on that land)
+func _rock_mat(land: StringName, kind: String) -> ShaderMaterial:
+	if not rock_tints.has(land):
+		return mats[kind]
+	var ck := "%s|%s" % [land, kind]
+	if not _rock_mats.has(ck):
+		var m: ShaderMaterial = mats[kind].duplicate()
+		var rt: Vector4 = rock_tints[land]
+		m.set_shader_parameter("rock_tint", Vector3(rt.x, rt.y, rt.z))
+		if kind == "rock":
+			m.set_shader_parameter("rock_mix", rt.w)
+		else:
+			m.set_shader_parameter("stone_mix", rt.w * 0.85)    # chips: a touch less than the boulders, so they still read as loose stones
+		_rock_mats[ck] = m
+	return _rock_mats[ck]
+
+
 ## names of the kit variants under a key such as "plant:sage:live" or "rock:boulderM"
 func variants(key: String) -> Array:
 	var out := []
@@ -161,9 +183,14 @@ func add(mesh_name: String, pos: Vector3, yaw: float, scl: float, kind: String, 
 	var csz := CHUNK if KINDS[kind][0] > 0.0 else ROCK_CHUNK
 	var cx := int(floor(pos.x / csz))
 	var cz := int(floor(pos.z / csz))
-	var key := "%d,%d|%s|%s%s" % [cx, cz, mesh_name, kind, "|L" if full else ""]
+	var land := &""
+	# stone takes the colour of the land it lies on: rocks, and the pebble and flat-stone chips (twigs and branches stay wood)
+	var stone := kind == "rock" or (kind == "clutter" and (mesh_name.begins_with("pebbles") or mesh_name.begins_with("flatstones")))
+	if stone and not full and rock_biome.is_valid():
+		land = rock_biome.call(pos.x, pos.z)
+	var key := "%d,%d|%s|%s%s|%s" % [cx, cz, mesh_name, kind, "|L" if full else "", land]
 	if not _pending.has(key):
-		_pending[key] = {"mesh": mesh_name, "kind": kind, "xf": [], "bush": [], "turn": [], "c": Vector2i(cx, cz), "full": full}
+		_pending[key] = {"mesh": mesh_name, "kind": kind, "xf": [], "bush": [], "turn": [], "c": Vector2i(cx, cz), "full": full, "land": land}
 	var turn := -1
 	if card_mat and not full and KINDS[kind][0] > 0.0 and _card_idx.has(mesh_name):
 		# plants stand at one of the 8 baked turns, so mesh and card show exactly the same plant
@@ -209,7 +236,7 @@ func commit(hf: HeightField) -> void:
 				bushes[bi]["idx"] = i
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
-		mi.material_override = mesh_mats.get(p["mesh"], mats[kind])
+		mi.material_override = mesh_mats.get(p["mesh"], _rock_mat(p["land"], kind) if p["land"] != &"" else mats[kind])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		# pixel rule: how tall this group stands on screen per pixel-per-metre (mean of its plants)
