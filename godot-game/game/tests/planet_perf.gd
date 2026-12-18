@@ -8,6 +8,8 @@ var t_last := 0
 var dc := 0.0
 var pr := 0.0
 var ob := 0.0
+var proc := 0.0
+var phys := 0.0
 var WARM := 120
 const N := 40
 func _initialize():
@@ -25,6 +27,13 @@ func _process(_d):
 		main.rig._goal = float(o["zoom"]); main.rig.snap()
 	if f == 3 and o.has("mid") and main.get("place") != null:
 		main.place.mid_k = float(o["mid"])
+	if f == 6 and o.has("off"):
+		for nm in o["off"].split(","):
+			var n = main.get_node_or_null(nm)
+			if n != null:
+				n.process_mode = Node.PROCESS_MODE_DISABLED
+				if n is Node3D or n is CanvasLayer:
+					n.visible = false
 	if f == 3 and o.has("hide"):
 		for h in o["hide"].split(","):
 			var n = main.get(h)
@@ -67,6 +76,8 @@ func _process(_d):
 		dc += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		pr += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		ob += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
+		proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 	t_last = now
 	if f == WARM + N:
 		ms.sort()
@@ -86,6 +97,11 @@ func _process(_d):
 					if mi.is_visible_in_tree() and mi.layers == 1: c += 1
 				vis[n.name] = c
 		print("VISMESH ", vis)
+		if o.has("kids"):
+			var names := []
+			for n in main.get_children():
+				names.append(String(n.name) + ":" + n.get_class())
+			print("LISTKIDS ", names)
 		if o.has("midinfo"):
 			for cell in main.place.chunks:
 				var ch: Dictionary = main.place.chunks[cell]
@@ -112,6 +128,7 @@ func _process(_d):
 		if main.get("far_land") != null:
 			var fl = main.far_land
 			print("FAR enabled=", fl.enabled, " hole=", fl._hole, " coarse_r=", pl.coarse_r, " visible=", fl.is_visible_in_tree(), " cam_far=", main.rig.camera.far, " proj=", main.rig.camera.projection)
+		print("CPU script process %.1f ms physics %.1f ms per frame" % [proc / N, phys / N])
 		print("RESULT %s avg %.0f ms p90 %.0f draws %.0f tris %.0fk objs %.0f fine %d mid %d coarse %d builds %d zoom %.0f fine_r %.0f mid_r %.0f" % [o.get("label","?"), avg, ms[int(ms.size()*0.9)], dc/N, pr/N/1000.0, ob/N, pl.loaded_fine, pl.loaded_mid, pl.loaded_coarse, pl.chunk_builds, main.rig.camera.size, pl.fine_r, pl.mid_r])
 		if o.has("shot"):
 			root.get_texture().get_image().save_png(o["shot"])
