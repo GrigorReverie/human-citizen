@@ -78,4 +78,5 @@ static func place(parent: Node, id: String, foot: Vector3, flip := false, solid 
 		body.add_child(cs)
 		parent.add_child(body)
 		body.global_position = foot + Vector3(0, solid.y * 0.5, 0)
+		CoverProps.add(body, foot, solid)
 	return mi

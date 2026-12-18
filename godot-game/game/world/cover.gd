@@ -64,7 +64,7 @@ func evaluate(pos: Vector3, stance: int, speed: float, observer = null) -> Dicti
 					c_behind = c2
 					behind_name = b["name"]
 	if observer != null:
-		for r in foliage.blockers:
+		for r in foliage.blockers + CoverProps.all_near(pos, 8.0):
 			var rel := Vector2(r["pos"].x - pos.x, r["pos"].z - pos.z)
 			var along := rel.dot(to_obs)
 			if along <= 0.0 or along > r["r"] + 4.0:

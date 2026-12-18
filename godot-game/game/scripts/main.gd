@@ -550,6 +550,7 @@ func _box(base: Vector3, size: Vector3, mat: Material, solid := false) -> MeshIn
 	add_child(mi)
 	hf.add_caster(mi)
 	if solid:
+		CoverProps.add(mi, base, size)
 		var body := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
