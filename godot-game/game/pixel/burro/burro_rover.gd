@@ -1,0 +1,949 @@
+extends Node3D
+class_name BurroRover
+## Brask R-7 "Burro": the Brask's 6-wheel expedition rover, live 3D in the pixel valley (like the flying Brask and
+## the captain). The captain drives it with the stick (up = throttle, sides = steer, as the ship rule), or the squad
+## rides with him: MOUNT UP / DISMOUNT, and Rook Osei (driver-mechanic) drives to a spot he taps. Parked, the mast
+## raises and SCAN sends a ping ring over the land. Effects: suspension per wheel on the height map, body roll, dust by
+## ground kind, creek splash, fading tyre tracks, headlights at night (MovingLights lamps), camera pulls out with speed.
+## Greybox round 1 (team: Gale engineering, Sam numbers, Lili play, Tim buttons, Pip checks).
+## Link options: rover=0 (no rover), drive=1 (start at the wheel), rover_at=x,z.
+
+const PAINT := preload("res://shaders/paint.gdshader")
+const GLB := "res://pixel/burro/burro.glb"
+const CREW_NAMES := ["Rook", "Kaia", "Mira"]
+
+# Sam's numbers
+const VMAX := 16.7            # m/s, 60 km/h on the flat
+const VREV := 4.0
+const ACC := 3.2              # m/s2
+const BRAKE := 7.0
+const WHEELBASE := 4.6        # front axle to the rear pair's middle
+const STEER_MAX := 0.55       # rad at the front wheels
+const WADE_MAX := 1.0         # m of water it can ford
+const CLIMB_MAX := 0.62       # tan of the steepest slope it climbs (~32 deg)
+const WR := 0.62
+# wheel spots in rover space (Godot: x forward, y up, z right; Blender +Y left = Godot -Z)
+const WHEELS := {"wheel_FL": Vector2(2.30, -1.12), "wheel_FR": Vector2(2.30, 1.12),
+	"wheel_ML": Vector2(-1.45, -1.12), "wheel_MR": Vector2(-1.45, 1.12),
+	"wheel_RL": Vector2(-2.87, -1.12), "wheel_RR": Vector2(-2.87, 1.12)}
+# seats: rider node per seat (0 driver, 1 scanner, 2..4 rear, 5 gunner who stands in the ring)
+const SEAT_RIDER := ["rider_0", "rider_1", "rider_2", "rider_3", "rider_4", "rider_gunner"]
+
+var main: Node
+var model: Node3D
+var parts := {}
+var _rest := {}                # part -> its own basis from the glb (wheels lie on their side there)
+var heading := PI              # world yaw (rotation.y); PI = nose towards -x (off the Brask's ramp)
+var speed := 0.0
+var steer := 0.0
+var driving := false           # the captain is at the wheel
+var aboard := false            # the captain is in the rover (driving or riding)
+var auto_to = null             # Vector2: Rook drives here
+var picking := false           # next tap on the land = where Rook drives
+var seats := ["", "", "", "", "", ""]     # who sits where ("captain", "Rook", ...)
+var crew := {}                 # name -> {node, cs, state: "out"/"walk"/"in", seat}
+var _wz := {}                  # wheel name -> smoothed suspension offset
+var _spin := 0.0
+var _body_y := 0.0
+var _pitch := 0.0
+var _roll := 0.0
+var _vy := 0.0
+var _mast := 0.0               # 0 stowed .. 1 up
+var _turret := 0.0
+var _ping_t := -1.0
+var _ping: MeshInstance3D
+var _ping_mat: ShaderMaterial
+var _dust: CPUParticles3D
+var _splash: CPUParticles3D
+var _tracks: MultiMeshInstance3D
+var _track_i := 0
+var _track_d := 0.0
+var _track_age: PackedFloat32Array
+var _blob: MeshInstance3D
+var _lamps: Array = []
+var _lamp_mats: Array = []
+var _mats: Array = []
+var _hud: CanvasLayer
+var _btn := {}
+var _hint: Label
+var _ui_t := 0.0
+var _say_t := 0.0
+var _checking := false
+var _back_t := 0.0             # Rook backing up to turn round something
+var _tries := 0
+var _path: Array = []          # Rook's waypoints round the ship, the wreck, deep water and cliffs
+
+
+func setup(m: Node, at: Vector2, yaw: float) -> void:
+	main = m
+	heading = yaw
+	position = Vector3(at.x, main.ground.height_at(at.x, at.y), at.y)
+	_body_y = position.y
+
+
+func _ready() -> void:
+	name = "Burro"
+	model = (load(GLB) as PackedScene).instantiate()
+	add_child(model)
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		parts[n.name] = n
+		_rest[n.name] = n.basis
+		_paint(n)
+		_wz[n.name] = 0.0
+	for r in SEAT_RIDER:
+		if parts.has(r):
+			parts[r].visible = false
+	_make_lamps()
+	_make_fx()
+	_make_crew()
+	_make_hud()
+	_place(0.0)
+
+
+# ------------------------------------------------------------------ look: the ship's painted shader on every part
+func _paint(mi: MeshInstance3D) -> void:
+	for s in mi.mesh.get_surface_count():
+		var src := mi.mesh.surface_get_material(s)
+		var mname := src.resource_name if src else ""
+		var col := Color(0.6, 0.58, 0.52)
+		if src is BaseMaterial3D:
+			col = src.albedo_color
+		var m := ShaderMaterial.new()
+		m.shader = PAINT
+		m.set_shader_parameter("albedo", col)
+		var metal := 0.0
+		var emit := 0.0
+		var zone := 0.0
+		if mname.contains("frame") or mname.contains("hub"):
+			metal = 0.6
+		if mname.contains("plate"):
+			zone = 1.0
+			m.set_shader_parameter("albedo", Color(0.62, 0.58, 0.49))   # tan-grey yard plate
+			m.set_shader_parameter("grime", 0.2)
+			m.set_shader_parameter("wear", 0.4)
+			m.set_shader_parameter("rust", 0.15)
+		if mname.contains("lamp") or mname.contains("red"):
+			emit = 0.2
+			m.set_shader_parameter("emission_color", Color(1.0, 0.95, 0.85) if mname.contains("lamp") else Color(1.0, 0.12, 0.06))
+			_lamp_mats.append(m)
+		m.set_shader_parameter("metal", metal)
+		m.set_shader_parameter("emission", emit)
+		m.set_shader_parameter("paint_zone", zone)
+		m.set_shader_parameter("grain", 0.03)
+		mi.set_surface_override_material(s, m)
+		_mats.append(m)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _make_lamps() -> void:
+	for side in [-1.0, 1.0]:
+		var l := Lamp.headlight()
+		l.name = "Headlight"
+		l.on = false
+		add_child(l)
+		l.transform = Transform3D(Basis.looking_at(Vector3(1.0, -0.22, 0.08 * side).normalized(), Vector3.UP), Vector3(3.3, 1.2, 0.66 * side))
+		_lamps.append(l)
+
+
+func _make_fx() -> void:
+	# soft contact shadow under the body (cheap: moving casters would redraw the whole height buffer)
+	_blob = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(8.2, 3.4)
+	q.orientation = PlaneMesh.FACE_Y
+	_blob.mesh = q
+	var bm := StandardMaterial3D.new()
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bm.albedo_texture = _soft_tex()
+	bm.albedo_color = Color(0.05, 0.04, 0.06, 0.55)
+	_blob.material_override = bm
+	add_child(_blob)
+	# dust / sand / mud kicked up behind the rear pair
+	_dust = _particles(48, 1.6, Color(0.55, 0.44, 0.32, 0.55), 0.9, 2.4)
+	_dust.position = Vector3(-3.4, 0.5, 0)
+	_dust.direction = Vector3(-1, 0.6, 0)
+	_dust.spread = 28.0
+	_dust.initial_velocity_min = 1.5
+	_dust.initial_velocity_max = 4.0
+	_dust.gravity = Vector3(0, 0.25, 0)
+	_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_dust.emission_box_extents = Vector3(0.6, 0.2, 1.3)
+	add_child(_dust)
+	_splash = _particles(90, 0.9, Color(0.85, 0.92, 0.95, 0.9), 0.5, 1.3)
+	_splash.position = Vector3(0.0, 0.4, 0)
+	_splash.direction = Vector3(0, 1, 0)
+	_splash.spread = 60.0
+	_splash.initial_velocity_min = 2.0
+	_splash.initial_velocity_max = 4.5
+	_splash.gravity = Vector3(0, -9.8, 0)
+	_splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_splash.emission_box_extents = Vector3(3.2, 0.1, 1.5)
+	add_child(_splash)
+	# tyre tracks: 600 marks laid flat on the land, fading over two minutes (top level: they stay where they were laid)
+	_tracks = MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var tq := QuadMesh.new()
+	tq.size = Vector2(0.62, 0.42)
+	tq.orientation = PlaneMesh.FACE_Y
+	mm.mesh = tq
+	mm.instance_count = 600
+	mm.visible_instance_count = 0
+	_tracks.multimesh = mm
+	var tm := StandardMaterial3D.new()
+	tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tm.vertex_color_use_as_albedo = true
+	_tracks.material_override = tm
+	_tracks.top_level = true
+	_tracks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_tracks)
+	_track_age.resize(600)
+	# scanner ping: a ring that sweeps out over the land from the mast
+	_ping = MeshInstance3D.new()
+	var pq := QuadMesh.new()
+	pq.size = Vector2(2, 2)
+	pq.orientation = PlaneMesh.FACE_Y
+	_ping.mesh = pq
+	var rg := Gradient.new()
+	rg.offsets = PackedFloat32Array([0.0, 0.86, 0.95, 0.985, 1.0])
+	rg.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.5), Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.0)])
+	var rt := GradientTexture2D.new()
+	rt.gradient = rg
+	rt.fill = GradientTexture2D.FILL_RADIAL
+	rt.fill_from = Vector2(0.5, 0.5)
+	rt.fill_to = Vector2(1.0, 0.5)
+	rt.width = 512
+	rt.height = 512
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.albedo_texture = rt
+	pm.albedo_color = Color(0.45, 0.95, 1.0, 0.0)
+	pm.no_depth_test = true
+	pm.render_priority = 10
+	_ping.material_override = pm
+	_ping.top_level = true
+	_ping.visible = false
+	add_child(_ping)
+
+
+func _soft_tex() -> Texture2D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 64
+	gt.height = 64
+	return gt
+
+
+func _particles(n: int, life: float, col: Color, s0: float, s1: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = n
+	p.lifetime = life
+	p.emitting = false
+	p.local_coords = false
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	p.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_texture = _soft_tex()
+	m.vertex_color_use_as_albedo = true
+	p.material_override = m
+	p.color = col
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 1))
+	ramp.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = ramp
+	var c := Curve.new()
+	c.add_point(Vector2(0, s0))
+	c.add_point(Vector2(1, s1))
+	c.max_value = maxf(s0, s1)
+	p.scale_amount_curve = c
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 1.0
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
+# ------------------------------------------------------------------ the squad (Wren: Rook Osei drives, Kaia Lund and Mira Castell ride)
+func _make_crew() -> void:
+	var spots := [Vector3(-1.0, 0, -3.2), Vector3(1.5, 0, -3.6), Vector3(-3.0, 0, -3.4)]
+	for i in CREW_NAMES.size():
+		var n: String = CREW_NAMES[i]
+		var node := Node3D.new()
+		node.name = "Crew_" + n
+		node.top_level = true
+		add_child(node)
+		var cs := CaptainSprite.new()
+		node.add_child(cs)
+		cs.camera = main.rig.camera
+		var p := to_global(spots[i])
+		node.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
+		cs.facing = Vector2(cos(heading + PI * 0.5), -sin(heading + PI * 0.5))
+		crew[n] = {"node": node, "cs": cs, "state": "out", "seat": -1}
+
+
+func _seat_free(pref: Array) -> int:
+	for s in pref:
+		if seats[s] == "":
+			return s
+	return -1
+
+
+## where someone climbs in or steps out: beside their seat, on the left (driver's) side
+func _door(seat: int) -> Vector3:
+	var x: float = [1.02, 1.02, 0.16, 0.16, -0.74, -0.74][seat]
+	var z := 2.4 if seat in [1, 3] else -2.4
+	return to_global(Vector3(x, 0, z))
+
+
+func mount_up() -> void:
+	var pref := {"Rook": [1, 0], "Kaia": [2, 3, 4], "Mira": [5, 4, 3]}
+	if not aboard:
+		pref["Rook"] = [0, 1]
+	for n in crew:
+		var c: Dictionary = crew[n]
+		if c["state"] != "out":
+			continue
+		var s := _seat_free(pref[n])
+		if s < 0:
+			continue
+		seats[s] = n
+		c["seat"] = s
+		c["state"] = "walk"
+	_say("Mount up!")
+
+
+func dismount() -> void:
+	auto_to = null
+	speed = minf(speed, 0.0) if absf(speed) < 0.5 else speed
+	for n in crew:
+		var c: Dictionary = crew[n]
+		if c["state"] == "out":
+			continue
+		var s: int = c["seat"]
+		if s >= 0:
+			seats[s] = ""
+			_rider(s, false)
+		c["seat"] = -1
+		c["state"] = "out"
+		var d := _door(maxi(s, 0)) + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.4, 0.4))
+		d.y = main.ground.height_at(d.x, d.z)
+		c["node"].global_position = d
+		c["node"].visible = true
+	_say("Everyone out.")
+
+
+func _rider(seat: int, on: bool) -> void:
+	var r: String = SEAT_RIDER[seat]
+	if parts.has(r):
+		parts[r].visible = on
+
+
+func _crew_step(delta: float) -> void:
+	for n in crew:
+		var c: Dictionary = crew[n]
+		var node: Node3D = c["node"]
+		var cs: CaptainSprite = c["cs"]
+		var spd := 0.0
+		if c["state"] == "walk":
+			var goal := _door(c["seat"])
+			var d := Vector2(goal.x - node.global_position.x, goal.z - node.global_position.z)
+			if d.length() < 0.5:
+				c["state"] = "in"
+				node.visible = false
+				_rider(c["seat"], true)
+			else:
+				var dir := d.normalized()
+				spd = 4.2 if d.length() > 6.0 else 2.0
+				node.global_position += Vector3(dir.x, 0, dir.y) * minf(spd * delta, d.length())
+				cs.facing = dir
+		if c["state"] != "in":
+			node.global_position.y = main.ground.height_at(node.global_position.x, node.global_position.z)
+			cs.drive(delta, spd, 0)
+
+
+func crew_aboard() -> int:
+	var k := 0
+	for n in crew:
+		if crew[n]["state"] == "in":
+			k += 1
+	return k
+
+
+# ------------------------------------------------------------------ the captain gets in / out
+func near_captain() -> bool:
+	if aboard or not main.captain.visible:
+		return false
+	var p: Vector3 = main.captain.position
+	return Vector2(p.x - position.x, p.z - position.z).length() < 6.0
+
+
+func get_in(at_wheel := true) -> void:
+	if seats[0] != "" and seats[0] != "captain":
+		# Rook slides over to the scanner seat
+		var who: String = seats[0]
+		var s := _seat_free([1, 2, 3, 4])
+		if at_wheel and s >= 0:
+			seats[0] = ""
+			_rider(0, false)
+			seats[s] = who
+			crew[who]["seat"] = s
+			_rider(s, true)
+	var seat := 0 if at_wheel and seats[0] == "" else _seat_free([1, 2, 3, 4, 0])
+	if seat < 0:
+		return
+	seats[seat] = "captain"
+	_rider(seat, true)
+	aboard = true
+	driving = seat == 0
+	main.captain.visible = false
+	main.cs.visible = false
+	main.rig.target = self
+	main._stick = Vector2.ZERO
+
+
+func get_out() -> void:
+	if not aboard:
+		return
+	var seat := seats.find("captain")
+	if seat >= 0:
+		seats[seat] = ""
+		_rider(seat, false)
+	aboard = false
+	driving = false
+	auto_to = null
+	var d := _door(maxi(seat, 0))
+	d.y = main.ground.height_at(d.x, d.z)
+	main.captain.position = d
+	main.captain.visible = true
+	main.cs.visible = true
+	main.rig.target = main.captain
+	main.rig.boost = 1.0
+
+
+func take_wheel() -> void:
+	if not aboard or driving:
+		return
+	var my := seats.find("captain")
+	var who: String = seats[0]
+	if who != "":
+		seats[0] = ""
+		seats[my] = who
+		crew[who]["seat"] = my
+	else:
+		seats[my] = ""
+		_rider(my, false)
+	seats[0] = "captain"
+	_rider(0, true)
+	driving = true
+	auto_to = null
+
+
+## Rook takes the wheel (captain moves over if he was driving), then the next tap on the land is where to go
+func rook_drives() -> void:
+	if crew["Rook"]["state"] != "in":
+		return
+	var rs: int = crew["Rook"]["seat"]
+	if seats[0] == "captain":
+		seats[0] = "Rook"
+		seats[rs] = "captain"
+		crew["Rook"]["seat"] = 0
+	elif seats[0] == "":
+		seats[rs] = ""
+		_rider(rs, false)
+		seats[0] = "Rook"
+		crew["Rook"]["seat"] = 0
+		_rider(0, true)
+	driving = false
+	picking = true
+	_say("Rook: Where to, Captain? Tap the spot.")
+
+
+# ------------------------------------------------------------------ driving
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.05)
+	var throttle := 0.0
+	var want_steer := 0.0
+	if driving:
+		var st: Vector2 = main._stick
+		throttle = st.y
+		want_steer = -st.x * STEER_MAX if absf(st.x) > 0.08 else 0.0
+	elif auto_to != null:
+		var here := Vector2(position.x, position.z)
+		while _path.size() > 1 and here.distance_to(_path[0]) < 6.0:
+			_path.pop_front()
+		var to: Vector2 = _path[0] if _path.size() > 0 else auto_to
+		var d := to - here
+		if here.distance_to(auto_to) < 5.0:
+			auto_to = null
+			_tries = 0
+			_back_t = 0.0
+			_say("Rook: Here we are.")
+		else:
+			var fwd := Vector2(cos(heading), -sin(heading))
+			var ang := fwd.angle_to(d.normalized())
+			want_steer = clampf(-ang * 1.6, -STEER_MAX, STEER_MAX)
+			throttle = clampf(d.length() / 25.0, 0.25, 0.8) * (0.55 if absf(ang) > 0.8 else 1.0)
+			# look ahead: if the straight line is blocked (ship, wreck, deep water, cliff), steer for the freer side
+			if _back_t <= 0.0 and not _free(heading):
+				var picked := false
+				for a in [0.6, 1.2, 1.8]:
+					var l := _free(heading + a)
+					var r := _free(heading - a)
+					if l or r:
+						var side := 1.0 if (l and (not r or ang > 0.0)) else -1.0
+						want_steer = -side * STEER_MAX
+						throttle = 0.45
+						picked = true
+						break
+				if not picked:
+					_back_t = 2.5
+			if _back_t > 0.0 or absf(ang) > 2.4:
+				# backing up with the wheels the other way: a three-point turn
+				_back_t -= delta
+				throttle = -0.6
+				want_steer = STEER_MAX if _tries % 2 == 0 else -STEER_MAX
+	steer = move_toward(steer, want_steer, delta * 1.8)
+	# throttle / brake
+	if absf(throttle) > 0.05:
+		if signf(throttle) != signf(speed) and absf(speed) > 0.3:
+			speed = move_toward(speed, 0.0, BRAKE * delta)
+		else:
+			speed += throttle * ACC * delta
+	elif not driving and auto_to == null:
+		speed = move_toward(speed, 0.0, BRAKE * 0.7 * delta)      # nobody driving: Rook pulls up / handbrake
+	else:
+		speed = move_toward(speed, 0.0, (1.2 + absf(speed) * 0.12) * delta)
+	# ground: slope along the nose, water depth
+	var fwd3 := Vector3(cos(heading), 0, -sin(heading))
+	var hf_: float = main.ground.height_at(position.x + fwd3.x * 2.5, position.z + fwd3.z * 2.5)
+	var hb: float = main.ground.height_at(position.x - fwd3.x * 2.5, position.z - fwd3.z * 2.5)
+	var grade: float = (hf_ - hb) / 5.0 * signf(speed if absf(speed) > 0.1 else 1.0)
+	speed -= 9.8 * clampf(grade, -0.6, 0.9) * 0.35 * delta * signf(speed)
+	var k: Color = main.ground.kinds_at(position.x, position.z)
+	var depth := k.g * 2.0
+	var vmax := VMAX * (1.0 - 0.45 * k.r)                 # forest floor is slower
+	if depth > 0.15:
+		vmax = minf(vmax, 4.5)                            # fording
+	speed = clampf(speed, -VREV, vmax)
+	# what's ahead: deep water, too steep, the parked ship or the wreck stop it
+	var ahead := position + fwd3 * signf(speed) * 4.2 + fwd3 * speed * delta
+	var ka: Color = main.ground.kinds_at(ahead.x, ahead.z)
+	var steep: float = (main.ground.height_at(ahead.x, ahead.z) - main.ground.height_at(position.x, position.z)) / 4.2
+	if absf(speed) > 0.01 and (ka.g * 2.0 > WADE_MAX or steep > CLIMB_MAX or _hits(ahead)):
+		speed = 0.0
+		if auto_to != null:
+			_tries += 1
+			if _tries > 8:
+				auto_to = null
+				_tries = 0
+				_say("Rook: Can't get through there.")
+			elif speed >= 0.0 or _back_t <= 0.0:
+				_back_t = 2.5 if _back_t <= 0.0 else 0.0
+	heading += speed * tan(steer) / WHEELBASE * delta
+	position += fwd3 * speed * delta
+	_place(delta)
+	_effects(delta, k, depth)
+	_crew_step(delta)
+	if aboard:
+		main.captain.position = position
+		main.rig.boost = 1.0 + 0.55 * absf(speed) / VMAX
+	# mast + turret
+	var up_ok := absf(speed) < 0.5
+	_mast = move_toward(_mast, 1.0 if up_ok else 0.0, delta * 1.2)
+	if parts.has("scanner"):
+		parts["scanner"].basis = Basis(Vector3(0, 0, 1), -lerpf(1.1, 0.0, _mast)) * _rest["scanner"]    # folds forward over the rack while moving
+	if parts.has("turret") and seats[5] != "":
+		_turret += delta * 0.35
+		parts["turret"].basis = Basis(Vector3.UP, sin(_turret) * 1.2) * _rest["turret"]        # the gunner sweeps the ground ahead
+	if parts.has("antenna"):
+		parts["antenna"].basis = Basis(Vector3(0, 0, 1), sin(Time.get_ticks_msec() * 0.006) * 0.04 * (0.3 + absf(speed) / VMAX) - speed * 0.006) * _rest["antenna"]
+	_ping_step(delta)
+	_ui(delta)
+
+
+func _place(delta: float) -> void:
+	var b := Basis(Vector3.UP, heading)
+	var hs := {}
+	var lsum := 0.0
+	var rsum := 0.0
+	var fsum := 0.0
+	var bsum := 0.0
+	var all := 0.0
+	for w in WHEELS:
+		var o: Vector2 = WHEELS[w]
+		var p := position + b * Vector3(o.x, 0, o.y)
+		var h: float = main.ground.height_at(p.x, p.z)
+		hs[w] = h
+		all += h
+		if o.y < 0:
+			lsum += h
+		else:
+			rsum += h
+		if o.x > 0:
+			fsum += h
+		elif o.x < -2:
+			bsum += h
+	var gy := all / 6.0
+	var pitch := atan2(fsum / 2.0 - bsum / 2.0, 2.30 + 2.87)
+	var roll := atan2(rsum / 3.0 - lsum / 3.0, 2.24)
+	# body on springs: it lags the land a little, squats under throttle and leans out in turns
+	var yaw_rate := speed * tan(steer) / WHEELBASE
+	var lean := clampf(-speed * yaw_rate * 0.012, -0.08, 0.08)
+	var k := 1.0 - exp(-delta * 9.0) if delta > 0.0 else 1.0
+	_pitch = lerpf(_pitch, pitch, k)
+	_roll = lerpf(_roll, roll + lean, k)
+	var ty := gy
+	_vy += ((ty - _body_y) * 120.0 - _vy * 16.0) * delta
+	_body_y = ty if delta == 0.0 else _body_y + _vy * delta
+	if absf(_body_y - ty) > 0.4:
+		_body_y = ty + signf(_body_y - ty) * 0.4
+	position.y = _body_y
+	model.basis = Basis.IDENTITY
+	rotation = Vector3(0, heading, 0)
+	model.rotate_object_local(Vector3(0, 0, 1), _pitch)
+	model.rotate_object_local(Vector3(1, 0, 0), -_roll)
+	# wheels: each follows its own patch of land (suspension), spins with the speed, the front pair steers
+	_spin += speed / WR * delta
+	var inv := model.global_transform.affine_inverse()
+	for w in WHEELS:
+		if not parts.has(w):
+			continue
+		var o: Vector2 = WHEELS[w]
+		var mi: MeshInstance3D = parts[w]
+		var gp := global_transform * Vector3(o.x, 0, o.y)
+		gp.y = hs[w] + WR
+		var lp := inv * gp
+		var off := clampf(lp.y - WR, -0.28, 0.28)
+		_wz[w] = lerpf(_wz[w], off, 1.0 - exp(-delta * 18.0)) if delta > 0.0 else off
+		mi.position = Vector3(o.x, WR + _wz[w], o.y)
+		var st := steer if o.x > 0 else 0.0
+		mi.basis = Basis(Vector3.UP, st) * Basis(Vector3(0, 0, 1), -_spin) * _rest[w]
+	# contact shadow lies on the land under the body
+	_blob.global_position = Vector3(position.x, gy + 0.05, position.z)
+	_blob.global_basis = Basis(Vector3.UP, heading)
+
+
+func _effects(delta: float, k: Color, depth: float) -> void:
+	var spd := absf(speed)
+	var night: float = main.get("night") if main.get("night") != null else 0.0
+	for l in _lamps:
+		l.on = night > 0.45 and (aboard or seats[0] != "")
+	for m in _lamp_mats:
+		m.set_shader_parameter("emission", 0.2 + 2.5 * night)
+	var wet := depth > 0.08
+	_dust.emitting = spd > 2.0 and not wet
+	if _dust.emitting:
+		_dust.initial_velocity_max = 1.5 + spd * 0.3
+		# colour by the ground: dry wash tan, forest soil dark, rock grey
+		var c := Color(0.62, 0.5, 0.36, 0.55).lerp(Color(0.3, 0.24, 0.17, 0.5), k.r).lerp(Color(0.5, 0.5, 0.48, 0.45), k.b * 0.7)
+		_dust.color = c
+	_splash.emitting = wet and spd > 0.8
+	# tracks: two lines (left and right wheels) every 0.55 m
+	_track_d += spd * delta
+	if _track_d > 0.55 and not wet:
+		_track_d = 0.0
+		var b := Basis(Vector3.UP, heading)
+		for side in [-1.12, 1.12]:
+			var p := position + b * Vector3(-1.45, 0, side)
+			p.y = main.ground.height_at(p.x, p.z) + 0.03
+			_lay_track(p, b)
+	# fade
+	var mm := _tracks.multimesh
+	var n := mm.visible_instance_count
+	for i in n:
+		_track_age[i] += delta
+	if Engine.get_frames_drawn() % 15 == 0:
+		for i in n:
+			var a := clampf(1.0 - _track_age[i] / 120.0, 0.0, 1.0)
+			mm.set_instance_color(i, Color(0.2, 0.14, 0.09, 0.55 * a))
+
+
+func _lay_track(p: Vector3, b: Basis) -> void:
+	var mm := _tracks.multimesh
+	var i := _track_i % mm.instance_count
+	_track_i += 1
+	mm.visible_instance_count = mini(_track_i, mm.instance_count)
+	var nrm: Vector3 = main.ground.normal_at(p.x, p.z)
+	var x := b.x.slide(nrm).normalized()
+	var bb := Basis(x, nrm, x.cross(nrm).normalized() * -1.0)
+	mm.set_instance_transform(i, Transform3D(bb, p))
+	mm.set_instance_color(i, Color(0.2, 0.14, 0.09, 0.55))
+	_track_age[i] = 0.0
+
+
+# ------------------------------------------------------------------ scanner
+func scan() -> void:
+	if _mast < 0.95 or _ping_t >= 0.0:
+		return
+	_ping_t = 0.0
+	_ping.visible = true
+	_say("Scanning…")
+
+
+func _ping_step(delta: float) -> void:
+	if _ping_t < 0.0:
+		return
+	_ping_t += delta
+	var t := _ping_t / 4.0
+	var r := lerpf(3.0, 160.0, ease(t, 0.6))
+	_ping.global_position = Vector3(position.x, position.y + 0.3, position.z)
+	_ping.scale = Vector3(r, 1.0, r)
+	var m: StandardMaterial3D = _ping.material_override
+	m.albedo_color.a = 0.75 * (1.0 - t)
+	if t >= 1.0:
+		_ping_t = -1.0
+		_ping.visible = false
+		_report()
+
+
+## what the ping found within 160 m: the crew says it (clues, not markers)
+func _report() -> void:
+	var p := Vector2(position.x, position.z)
+	var found := []
+	if p.distance_to(ValleyMap.WRECK) < 400.0:
+		found.append("metal, a lot of it, north-east")
+	if p.distance_to(ValleyMap.CAVE) < 400.0:
+		found.append("a hollow under the south cliffs")
+	if absf(position.z - ValleyMap.creek_z(position.x)) < 160.0:
+		found.append("running water close by")
+	if found.is_empty():
+		_say("Kaia: Nothing but rock and dust out here.")
+	else:
+		_say("Kaia: Ping shows " + ", ".join(found) + ".")
+
+
+# ------------------------------------------------------------------ taps on the land (Rook's destination)
+func _input(e: InputEvent) -> void:
+	if not picking:
+		return
+	var pos = null
+	if e is InputEventScreenTouch and e.pressed:
+		pos = e.position
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		pos = e.position
+	if pos == null:
+		return
+	var hit = _ground_hit(pos)
+	if hit == null:
+		return
+	get_viewport().set_input_as_handled()
+	picking = false
+	drive_to(Vector2(hit.x, hit.z))
+
+
+func _ground_hit(sp: Vector2):
+	var cam: Camera3D = main.rig.camera
+	var o := cam.project_ray_origin(sp)
+	var d := cam.project_ray_normal(sp)
+	var t := 0.0
+	for i in 400:
+		var p := o + d * t
+		if p.y <= main.ground.height_at(p.x, p.z):
+			return p
+		t += 1.5
+	return null
+
+
+# ------------------------------------------------------------------ buttons (Tim: same dark glass + hairline as the valley's, left column)
+func _make_hud() -> void:
+	_hud = CanvasLayer.new()
+	_hud.layer = 6
+	add_child(_hud)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	box.position = Vector2(12, -250)
+	box.size = Vector2(120, 236)
+	box.add_theme_constant_override("separation", 8)
+	box.alignment = BoxContainer.ALIGNMENT_END
+	_hud.add_child(box)
+	for e in [["scan", "SCAN"], ["rook", "ROOK DRIVES"], ["wheel", "TAKE WHEEL"], ["squad", "MOUNT UP"], ["drive", "DRIVE"]]:
+		var b := Button.new()
+		b.text = e[1]
+		b.custom_minimum_size = Vector2(120, 44)
+		b.focus_mode = Control.FOCUS_NONE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.08, 0.09, 0.1, 0.62)
+		sb.border_color = Color(0.93, 0.89, 0.8, 0.55)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(4)
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
+		var sp := sb.duplicate()
+		sp.bg_color = Color(0.85, 0.55, 0.2, 0.75)
+		b.add_theme_stylebox_override("pressed", sp)
+		b.add_theme_font_size_override("font_size", 13)
+		box.add_child(b)
+		_btn[e[0]] = b
+	_btn["drive"].add_theme_stylebox_override("normal", _btn["drive"].get_theme_stylebox("pressed"))
+	_btn["drive"].pressed.connect(func(): get_out() if aboard else get_in(true))
+	_btn["squad"].pressed.connect(func(): dismount() if crew_aboard() > 0 else mount_up())
+	_btn["rook"].pressed.connect(rook_drives)
+	_btn["wheel"].pressed.connect(take_wheel)
+	_btn["scan"].pressed.connect(scan)
+	_hint = Label.new()
+	_hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_hint.position = Vector2(-180, 62)
+	_hint.size = Vector2(360, 40)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.add_theme_font_size_override("font_size", 13)
+	_hint.add_theme_color_override("font_color", Color(1, 0.96, 0.88))
+	_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	_hint.add_theme_constant_override("outline_size", 4)
+	_hud.add_child(_hint)
+	if main.opts.get("hud", "1") == "0":
+		box.visible = false
+
+
+func _say(t: String) -> void:
+	_hint.text = t
+	_say_t = 4.0
+
+
+func _ui(delta: float) -> void:
+	_say_t -= delta
+	_hint.visible = _say_t > 0.0
+	_ui_t -= delta
+	if _ui_t > 0.0:
+		return
+	_ui_t = 0.15
+	var near := near_captain()
+	var crew_near := false
+	for n in crew:
+		if crew[n]["state"] == "out" and crew[n]["node"].global_position.distance_to(position) < 30.0:
+			crew_near = true
+	_btn["drive"].visible = aboard or near
+	_btn["drive"].text = "GET OUT" if aboard else "DRIVE"
+	_btn["squad"].visible = aboard or near
+	_btn["squad"].text = "DISMOUNT" if crew_aboard() > 0 else "MOUNT UP"
+	_btn["squad"].disabled = crew_aboard() == 0 and not crew_near
+	_btn["rook"].visible = aboard and crew["Rook"]["state"] == "in" and not picking
+	_btn["rook"].text = "ROOK: GO TO…" if seats[0] == "Rook" else "ROOK DRIVES"
+	_btn["wheel"].visible = aboard and not driving
+	_btn["scan"].visible = (aboard or near) and seats[1] != ""
+	_btn["scan"].disabled = _mast < 0.95
+	if main._btn.has("fly"):
+		if aboard:
+			main._btn["fly"].disabled = true
+
+
+## the captain can't walk through the parked rover (its footprint, a little smaller than the body)
+func blocks(p: Vector3) -> bool:
+	if _checking:
+		return false
+	var l := global_transform.affine_inverse() * p
+	return absf(l.x) < 3.4 and absf(l.z) < 1.15 and p.y < position.y + 2.5
+
+
+func _hits(p: Vector3) -> bool:
+	_checking = true
+	var h: bool = main._solid(p)
+	_checking = false
+	return h
+
+
+## is the way along this heading clear for the next ~15 m (for Rook)
+func _free(h: float) -> bool:
+	var f := Vector3(cos(h), 0, -sin(h))
+	var y0: float = main.ground.height_at(position.x, position.z)
+	for dd in [6.0, 10.0, 15.0]:
+		var p: Vector3 = position + f * dd
+		var k: Color = main.ground.kinds_at(p.x, p.z)
+		if k.g * 2.0 > WADE_MAX or _hits(p) or (main.ground.height_at(p.x, p.z) - y0) / dd > CLIMB_MAX:
+			return false
+	return true
+
+
+## Rook plans a way there on a 4 m grid (A*) round anything he can't drive through, then follows it
+func drive_to(goal: Vector2) -> void:
+	auto_to = goal
+	_tries = 0
+	_back_t = 0.0
+	_path = _plan(Vector2(position.x, position.z), goal)
+	if _path.is_empty():
+		auto_to = null
+		_say("Rook: No way through to there.")
+	else:
+		_say("Rook: On our way.")
+
+
+func _passable(p: Vector2) -> bool:
+	for o in [Vector2.ZERO, Vector2(2.5, 0), Vector2(-2.5, 0), Vector2(0, 2.5), Vector2(0, -2.5)]:
+		var q: Vector2 = p + o
+		var k: Color = main.ground.kinds_at(q.x, q.y)
+		if k.g * 2.0 > WADE_MAX or _hits(Vector3(q.x, main.ground.height_at(q.x, q.y) + 0.5, q.y)):
+			return false
+	return true
+
+
+func _plan(a: Vector2, b: Vector2) -> Array:
+	const C := 4.0
+	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(80, 80)
+	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(80, 80)
+	var nx := int((hi.x - lo.x) / C) + 1
+	var nz := int((hi.y - lo.y) / C) + 1
+	if nx * nz > 40000:
+		return [b]
+	var cell := func(p: Vector2) -> Vector2i: return Vector2i(clampi(int((p.x - lo.x) / C), 0, nx - 1), clampi(int((p.y - lo.y) / C), 0, nz - 1))
+	var at := func(c: Vector2i) -> Vector2: return lo + Vector2(c.x + 0.5, c.y + 0.5) * C
+	var s: Vector2i = cell.call(a)
+	var g: Vector2i = cell.call(b)
+	var ok := {}
+	var cost := {s: 0.0}
+	var came := {}
+	var open := [s]
+	var steps := 0
+	while open.size() > 0 and steps < 12000:
+		steps += 1
+		var bi := 0
+		var bf := INF
+		for i in open.size():
+			var f: float = cost[open[i]] + Vector2(open[i] - g).length()
+			if f < bf:
+				bf = f
+				bi = i
+		var c: Vector2i = open[bi]
+		open.remove_at(bi)
+		if c == g:
+			var out := [b]
+			while came.has(c):
+				c = came[c]
+				out.push_front(at.call(c))
+			out.pop_front()                 # the cell we stand in
+			return out
+		var hc: float = main.ground.height_at(at.call(c).x, at.call(c).y)
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				if dx == 0 and dz == 0:
+					continue
+				var n := c + Vector2i(dx, dz)
+				if n.x < 0 or n.y < 0 or n.x >= nx or n.y >= nz:
+					continue
+				if not ok.has(n):
+					ok[n] = _passable(at.call(n))
+				if not ok[n] and n != g:
+					continue
+				var step := C * (1.414 if dx != 0 and dz != 0 else 1.0)
+				var dh: float = absf(main.ground.height_at(at.call(n).x, at.call(n).y) - hc)
+				if dh / step > CLIMB_MAX:
+					continue
+				var nc: float = cost[c] + step / C
+				if not cost.has(n) or nc < cost[n]:
+					cost[n] = nc
+					came[n] = c
+					if not open.has(n):
+						open.append(n)
+	return []

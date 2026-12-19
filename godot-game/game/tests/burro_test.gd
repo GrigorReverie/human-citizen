@@ -1,0 +1,84 @@
+extends SceneTree
+## Burro rover in the pixel valley: drive, wheels on the land, get out, squad mounts up, Rook drives to a spot, scan.
+## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --fixed-fps 30 --path . -s res://tests/burro_test.gd
+var main
+var rv
+var f := 0
+var fails := 0
+var p0: Vector3
+
+func ok(c: bool, what: String) -> void:
+	print(("PASS " if c else "FAIL ") + what)
+	if not c:
+		fails += 1
+
+func _initialize():
+	main = load("res://pixel/pixel_valley.tscn").instantiate()
+	main.set_meta("opts", {"t": "17", "time_run": "0", "at": "-12,38"})
+	root.add_child(main)
+
+func grounded() -> float:
+	var worst := 0.0
+	for w in rv.WHEELS:
+		var mi: MeshInstance3D = rv.parts[w]
+		var c := mi.global_position
+		var g: float = main.ground.height_at(c.x, c.z)
+		worst = maxf(worst, absf(c.y - rv.WR - g))
+	return worst
+
+func _process(_d):
+	f += 1
+	if f == 5:
+		rv = main.rover
+		ok(rv != null, "rover spawned")
+		ok(rv.parts.has("wheel_FL") and rv.parts.has("turret") and rv.parts.has("scanner"), "moving parts found")
+		ok(grounded() < 0.35, "wheels on the land parked (worst %.2f m)" % grounded())
+		ok(rv.near_captain(), "captain near the rover")
+	if f == 10:
+		rv.get_in(true)
+		ok(rv.driving and not main.captain.visible, "captain at the wheel")
+		main._stick_id = 99
+		main._stick = Vector2(0, 1)
+		p0 = rv.position
+	if f == 100:
+		ok(rv.position.distance_to(p0) > 10.0, "drives forward (%.1f m, %.1f m/s)" % [rv.position.distance_to(p0), rv.speed])
+		ok(grounded() < 0.35, "wheels on the land while driving (worst %.2f m)" % grounded())
+		ok(rv._dust.emitting, "dust kicks up")
+		main._stick = Vector2(0.8, 0.6)
+	if f == 160:
+		ok(absf(wrapf(rv.heading - PI, -PI, PI)) > 0.3, "steers (heading %.2f)" % rv.heading)
+		ok(rv._tracks.multimesh.visible_instance_count > 20, "tracks laid (%d)" % rv._tracks.multimesh.visible_instance_count)
+		main._stick = Vector2(0, -1)
+	if f == 220:
+		main._stick = Vector2.ZERO
+		main._stick_id = -1
+	if f == 260:
+		ok(absf(rv.speed) < 0.6, "brakes to a stop (%.2f)" % rv.speed)
+		rv.get_out()
+		ok(main.captain.visible and not rv.aboard, "captain steps out")
+		ok(absf(main.captain.position.y - main.ground.height_at(main.captain.position.x, main.captain.position.z)) < 0.1, "captain's feet on the land")
+		ok(rv.blocks(rv.position + Vector3(0, 0.5, 0)), "parked rover is solid to walk into")
+		rv.mount_up()
+	if f == 520:
+		ok(rv.crew_aboard() == 3, "squad mounted up (%d aboard)" % rv.crew_aboard())
+		rv.get_in(true)
+		ok(rv.seats[0] == "captain" and rv.seats.has("Rook"), "captain drives, Rook rides (%s)" % str(rv.seats))
+		rv.rook_drives()
+		ok(rv.seats[0] == "Rook" and rv.picking, "Rook takes the wheel, waits for a spot")
+		rv.picking = false
+		rv.drive_to(Vector2(rv.position.x, rv.position.z) + Vector2(rv.position.x, rv.position.z).normalized().rotated(0.5) * 40.0)
+		p0 = rv.position
+	if f == 1150:
+		ok(rv.auto_to == null and rv.position.distance_to(p0) > 25.0, "Rook drove there (%.1f m)" % rv.position.distance_to(p0))
+	if f == 1250:
+		ok(rv._mast > 0.95, "mast up when stopped")
+		rv.scan()
+		ok(rv._ping_t >= 0.0, "scan ping starts")
+	if f == 1390:
+		ok(rv._ping_t < 0.0, "ping finished, crew reports")
+		rv.dismount()
+		ok(rv.crew_aboard() == 0, "everyone out")
+		rv.get_out()
+		print("RESULT fails=%d" % fails)
+		quit(1 if fails > 0 else 0)
+	return false

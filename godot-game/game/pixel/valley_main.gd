@@ -52,6 +52,7 @@ var _fire: CPUParticles3D
 var _flies: CPUParticles3D
 var _brask_script: GDScript
 var _hb := {}                        # ship id -> [Image, size]: the baked top-down outline (shadows + where he can't walk)
+var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.gd), live 3D like the flying Brask
 
 
 
@@ -122,6 +123,16 @@ func _ready() -> void:
 	_fit()
 	if opts.get("fly", "0") == "1":
 		call_deferred("_take_off", true)
+	if opts.get("rover", "1") != "0":
+		rover = (load("res://pixel/burro/burro_rover.gd") as GDScript).new()
+		var ra := Vector2(-16, 34)        # parked on the pad edge beside where the captain starts, nose west
+		if opts.has("rover_at"):
+			var rx: PackedStringArray = str(opts["rover_at"]).split(",")
+			ra = Vector2(float(rx[0]), float(rx[1]))
+		rover.setup(self, ra, float(opts.get("rover_h", str(PI))))
+		add_child(rover)
+		if opts.get("drive", "0") == "1":
+			rover.call_deferred("get_in", true)
 
 
 func _setup_input() -> void:
@@ -655,6 +666,8 @@ func _walk(delta: float) -> void:
 
 ## a parked ship or the wreck stands here (its top-down outline, below head height)
 func _solid(p: Vector3) -> bool:
+	if rover and not rover.aboard and rover.has_method("blocks") and rover.blocks(p):
+		return true
 	var spots := [["brask_wreck", Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y)]]
 	if _parked:
 		spots.append(["brask_landed", _ship_at])
@@ -681,7 +694,8 @@ func _solid(p: Vector3) -> bool:
 func _process(delta: float) -> void:
 	_keys()
 	if _parked:
-		_walk(delta)
+		if rover == null or not rover.aboard:
+			_walk(delta)
 	else:
 		_fly_step(delta)
 	_day(delta)
