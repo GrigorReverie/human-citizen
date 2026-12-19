@@ -3,6 +3,7 @@ extends SceneTree
 var ONLY := ""
 var SHOTS := [
 	["parked_dusk", {"t": "19.0", "at": "-11,37", "zoom": "30"}, ""],
+	["parked_nomerge", {"t": "19.0", "at": "-11,37", "zoom": "30", "merge": "0"}, ""],
 	["squad_aboard", {"t": "16.5", "at": "-11,37", "zoom": "24"}, "mount"],
 	["drive_day", {"t": "11", "drive": "1", "zoom": "40"}, "drive"],
 	["drive_night", {"t": "21.6", "drive": "1", "zoom": "36"}, "drive"],

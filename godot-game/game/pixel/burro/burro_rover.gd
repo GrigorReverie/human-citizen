@@ -78,7 +78,9 @@ var _mud := 0.0                 # share of that wet that is mud (forest soil) ra
 var _tyre_mats: Array = []
 var _drip: CPUParticles3D
 var _track_wet: PackedFloat32Array
-var _path: Array = []          # Rook's waypoints round the ship, the wreck, deep water and cliffs
+var _path: Array = []
+var _merged: Array = []         # [{lut: ImageTexture, img: Image, src: [ShaderMaterial]}]: each part drawn as ONE mesh (draws ~41 -> ~11)
+var _lut_t := 0.0          # Rook's waypoints round the ship, the wreck, deep water and cliffs
 
 
 func setup(m: Node, at: Vector2, yaw: float) -> void:
@@ -100,6 +102,10 @@ func _ready() -> void:
 	for r in parts:
 		if String(r).begins_with("rider_"):
 			parts[r].visible = false      # seat 5 = the gunner standing in the roof ring; rider_5 (seated) is never used
+	if main.opts.get("merge", "1") != "0":
+		for n in parts:
+			if not String(n).begins_with("rider_"):
+				_merge_part(parts[n])
 	_make_lamps()
 	_make_fx()
 	_make_crew()
@@ -602,6 +608,7 @@ func _process(delta: float) -> void:
 	position += fwd3 * speed * delta
 	if camp and absf(speed) > 0.5:
 		set_camp(false)
+	_sync_luts(delta)
 	_place(delta)
 	_effects(delta, k, depth)
 	_crew_step(delta)
@@ -706,6 +713,15 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 			m.set_shader_parameter("grime", 0.2 + 0.35 * _wet * _mud)
 	_drip.emitting = not wet and _wet > 0.35 and _mud < 0.6
 	_camp_lamp.on = camp and night > 0.3
+	for pe in [_dust, _splash, _drip]:      # idle emitters cost a draw each: hide once their last puff has gone
+		if pe.emitting:
+			pe.visible = true
+			pe.set_meta("off_t", 0.0)
+		elif pe.visible:
+			var ot: float = pe.get_meta("off_t", 0.0) + delta
+			pe.set_meta("off_t", ot)
+			if ot > pe.lifetime + 0.2:
+				pe.visible = false
 	_dust.emitting = spd > 2.0 and not wet
 	if _dust.emitting:
 		_dust.initial_velocity_max = 1.5 + spd * 0.3
@@ -747,6 +763,79 @@ func _lay_track(p: Vector3, b: Basis) -> void:
 	mm.set_instance_color(i, Color(0.2, 0.14, 0.09, 0.55))
 	_track_age[i] = 0.0
 	_track_wet[i] = 0.0
+
+
+# ------------------------------------------------------------------ draws: one mesh per moving part
+## Folds every surface of a part into one surface; each vertex names its material in UV2.x and paint.gdshader
+## reads that material's values from a small LUT (same packing as brask.gd _merge_sync). The source
+## ShaderMaterials stay the place to change values (lamps, wet tyres); _sync_luts copies them over.
+func _merge_part(mi: MeshInstance3D) -> void:
+	var n_s := mi.mesh.get_surface_count()
+	if n_s < 2:
+		return
+	var st := SurfaceTool.new()
+	var src := []
+	for si in n_s:
+		var arr := mi.mesh.surface_get_arrays(si)
+		var n: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var out := []
+		out.resize(Mesh.ARRAY_MAX)
+		out[Mesh.ARRAY_VERTEX] = arr[Mesh.ARRAY_VERTEX]
+		out[Mesh.ARRAY_NORMAL] = arr[Mesh.ARRAY_NORMAL]
+		out[Mesh.ARRAY_INDEX] = arr[Mesh.ARRAY_INDEX]
+		var uv := PackedVector2Array()
+		uv.resize(n)
+		out[Mesh.ARRAY_TEX_UV] = uv
+		var uv2 := PackedVector2Array()
+		uv2.resize(n)
+		uv2.fill(Vector2(si, 0))
+		out[Mesh.ARRAY_TEX_UV2] = uv2
+		var one := ArrayMesh.new()
+		one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+		st.append_from(one, 0, Transform3D.IDENTITY)
+		src.append(mi.get_surface_override_material(si))
+	var mesh := st.commit()
+	var img := Image.create(src.size(), 3, false, Image.FORMAT_RGBA8)   # 8-bit: float pictures read black on some phones
+	var lut := ImageTexture.create_from_image(img)
+	var mat := ShaderMaterial.new()
+	mat.shader = PAINT
+	mat.set_shader_parameter("merged", 1.0)
+	mat.set_shader_parameter("mat_lut", lut)
+	for m in src:
+		if m.get_shader_parameter("paint_zone") == 1.0:
+			for u in ["grime", "wear", "rust"]:
+				mat.set_shader_parameter(u, m.get_shader_parameter(u))
+	mi.mesh = mesh
+	mi.set_surface_override_material(0, mat)
+	var e := {"lut": lut, "img": img, "src": src, "mat": mat}
+	_merged.append(e)
+	_sync_lut(e)
+
+
+func _sync_lut(e: Dictionary) -> void:
+	var img: Image = e["img"]
+	var src: Array = e["src"]
+	for i in src.size():
+		var m: ShaderMaterial = src[i]
+		var a: Color = m.get_shader_parameter("albedo")
+		var ec = m.get_shader_parameter("emission_color")
+		img.set_pixel(i, 0, Color(a.r, a.g, a.b, float(m.get_shader_parameter("paint_zone"))))
+		var bs = m.get_shader_parameter("bake_src")
+		img.set_pixel(i, 1, Color(float(m.get_shader_parameter("metal")), clampf(float(m.get_shader_parameter("emission")) / 8.0, 0.0, 1.0),
+			(float(bs) if bs != null else 0.0) / 4.0, clampf(float(m.get_shader_parameter("grain")) * 10.0, 0.0, 1.0)))
+		img.set_pixel(i, 2, ec if ec != null else Color.BLACK)
+		if m.get_shader_parameter("paint_zone") == 1.0:
+			e["mat"].set_shader_parameter("grime", m.get_shader_parameter("grime"))
+	(e["lut"] as ImageTexture).update(img)
+
+
+func _sync_luts(delta: float) -> void:
+	_lut_t -= delta
+	if _lut_t > 0.0:
+		return
+	_lut_t = 0.25
+	for e in _merged:
+		_sync_lut(e)
 
 
 # ------------------------------------------------------------------ camp
