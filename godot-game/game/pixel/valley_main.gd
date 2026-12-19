@@ -31,6 +31,7 @@ var night := 0.0
 var folk: Node3D
 var _fly_focus: Node3D        # where the flying ship really is (the camera follows it; the ship picture is drawn nearer the camera)
 var ship_grow := 1.0
+const FLY_VIEW := 200.0         # m of view height at take-off (on foot it is ~50)
 var hour := 19.2
 var time_run := true
 var opts := {}
@@ -590,21 +591,22 @@ func _fly_step(delta: float) -> void:
 	flight.alt = core.y - gy2
 	var true_at := Vector3(core.pos.x, core.y - 1.0, core.pos.y)
 	_fly_focus.position = true_at
-	# Grigor 12-19 (UP / DOWN felt inverted): the view zooms out as she climbs, so in a top-down picture she shrank as
-	# she went UP, which reads as going away / down. 2D trick: she now GROWS a little as she climbs (closer to the
-	# camera), against the land that shrinks below; her shadow stays true size on the ground and drifts away from her.
-	# The bigger picture is drawn toward the camera (no size change in an ortho view) so she never cuts into the land.
+	# Grigor 12-19 23:54Z: the ship must stay modest on screen so he can see around; the view widens as he climbs (the
+	# V2 zoom-with-altitude). Going up reads from the land shrinking below and her shadow drifting away from her.
+	# (The 'grow as she climbs' trick of 22:30Z filled the screen and is gone; link grow=1 brings it back to compare.)
 	var a_c := clampf(flight.alt, 0.0, 400.0)
-	ship_grow = (1.0 + 4.5 * a_c / 300.0) * (1.0 + minf(a_c, 180.0) / 1500.0) if opts.get("grow", "1") != "0" else 1.0
-	var back: Vector3 = rig.camera.global_basis.z
-	ship.position = true_at + back * (minf(20.0 * (ship_grow - 1.0), 250.0) if opts.get("push", "1") != "0" else 0.0)
+	ship_grow = (1.0 + minf(a_c, 180.0) / 1500.0) if opts.get("grow", "0") == "1" else 1.0
+	ship.position = true_at
 	ship.rotation = Vector3(0, core.h, 0)
 	ship.rotate_object_local(Vector3(0, 0, 1), core.pitch)
 	ship.rotate_object_local(Vector3(1, 0, 0), core.roll)
 	ship.scale = Vector3.ONE * ship_grow
 	_shadow_card()
 	var spd := core.speed()
-	rig.boost = 1.0 + 2.5 * spd / 120.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0
+	# flight view: about 200 m tall at take-off (the 58 m ship about two thirds of a phone's width, eased in over ~2 s),
+	# then out with speed and height as in V2
+	var fly_view := FLY_VIEW / maxf(rig._goal, 10.0)
+	rig.boost = fly_view * (1.0 + 2.5 * spd / 120.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0)
 	rig.tier_boost = 1.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0
 
 
