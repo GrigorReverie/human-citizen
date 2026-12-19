@@ -11,6 +11,7 @@ run/main_scene.halden="res://halden.tscn"
 run/main_scene.planet="res://planet.tscn"
 run/main_scene.planetgame="res://planet_game.tscn"
 run/main_scene.forest="res://forest.tscn"
+run/main_scene.pixel="res://pixel/pixel_valley.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 

@@ -1,0 +1,176 @@
+// Pixel pivot: the ground, drawn flat-painted from the land's height picture (no textures): sand, dry wash, cracked
+// clay, path, rock, forest floor and the creek's water, each a small palette with world-pinned stipple so it holds
+// still under the pixel camera. Lit by the game's sun + height-buffer shadows, the moving lamps and the glow lamps;
+// faint height lines every 10 m (darker every 50 m) fade out as the camera widens. A grid mesh that follows the camera
+// is pushed up to the land's height in the vertex shader (one draw for everything near, one for the far ring).
+shader_type spatial;
+render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
+#include "res://shaders/light_common.gdshaderinc"
+#include "res://pixel/pixel_common.gdshaderinc"
+
+uniform sampler2D hmap : filter_nearest, repeat_disable;
+uniform sampler2D kmap : filter_linear, repeat_disable;
+uniform vec4 rect = vec4(-768.0, -768.0, 3072.0, 1536.0);   // x0, z0, width, depth (m)
+uniform vec2 hrange = vec2(-20.0, 140.0);
+uniform float sink = 0.0;            // the far ring sits a little lower so the near grid always wins
+uniform float lines = 1.0;           // height lines strength (fades with zoom)
+uniform float view_m = 72.0;         // metres of screen height (detail fades out wide)
+uniform float time_k = 1.0;
+uniform vec3 meadow = vec3(1900.0, 140.0, 42.0);   // the forest clearing: x, z, radius
+
+varying vec3 wpos;
+varying float far;
+
+float h_at(ivec2 p) {
+	ivec2 s = textureSize(hmap, 0);
+	vec4 c = texelFetch(hmap, clamp(p, ivec2(0), s - 1), 0);
+	return hrange.x + (c.r * 255.0 * 256.0 + c.g * 255.0) / 65535.0 * (hrange.y - hrange.x);
+}
+
+float height(vec2 xz) {
+	vec2 s = vec2(textureSize(hmap, 0));
+	vec2 t = (xz - rect.xy) / rect.zw * s - 0.5;
+	ivec2 i = ivec2(floor(t));
+	vec2 f = t - floor(t);
+	return mix(mix(h_at(i), h_at(i + ivec2(1, 0)), f.x), mix(h_at(i + ivec2(0, 1)), h_at(i + ivec2(1, 1)), f.x), f.y);
+}
+
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	w.y = height(w.xz) - sink;
+	wpos = w;
+	vec4 vp = VIEW_MATRIX * vec4(w, 1.0);
+	far = clamp((-vp.z - 40.0) / 900.0, 0.0, 1.0);
+	POSITION = PROJECTION_MATRIX * vp;
+}
+
+vec3 lin(vec3 c) {
+	return pow(c, vec3(2.2));
+}
+
+void fragment() {
+	vec2 xz = wpos.xz;
+	vec2 kuv = (xz - rect.xy) / rect.zw;
+	vec4 k = texture(kmap, kuv);
+	// normal from the height picture (2 m steps)
+	float e = 2.0;
+	float hx = height(xz + vec2(e, 0.0)) - height(xz - vec2(e, 0.0));
+	float hz = height(xz + vec2(0.0, e)) - height(xz - vec2(0.0, e));
+	vec3 n = normalize(vec3(-hx, 2.0 * e, -hz));
+	float slope = 1.0 - n.y;
+	// world-pinned stipple at 0.25 m and 1 m (pixel art speckle), soft blotches at 9 m and 40 m
+	vec2 q = floor(xz * 4.0);
+	float s1 = px_hash(q);
+	float s2 = px_hash(floor(xz));
+	float b1 = px_noise(xz / 9.0);
+	float b2 = px_noise(xz / 40.0 + 3.0);
+	float detail = 1.0 - smoothstep(60.0, 260.0, view_m);
+	// dry ground palette (style guide: ochre sand, pale wash, cracked clay), display space
+	vec3 sand = mix(vec3(0.84, 0.62, 0.41), vec3(0.89, 0.69, 0.47), b1);
+	sand = mix(sand, vec3(0.80, 0.56, 0.37), smoothstep(0.55, 0.8, b2) * 0.7);
+	// wind ripples: long soft dune lines across the wind, bent by the blotches
+	float rip = sin(dot(xz, vec2(0.36, 0.93)) * 1.15 + b1 * 7.0 + b2 * 11.0);
+	sand *= 1.0 + (smoothstep(0.55, 0.95, rip) * 0.045 - smoothstep(-0.2, -0.75, rip) * 0.035) * detail;
+	sand *= 1.0 + (s1 - 0.5) * 0.05 * detail + (s2 - 0.5) * 0.03;
+	// sparse grit and pale grains
+	sand = mix(sand, vec3(0.70, 0.50, 0.34), step(0.988, s1) * detail);
+	sand = mix(sand, vec3(0.94, 0.80, 0.60), step(0.992, px_hash(q + 17.0)) * detail);
+	vec3 c = sand;
+	// rock and steep ground: banded cliff rock
+	float rk = max(k.b, smoothstep(0.35, 0.6, slope));
+	vec3 rockc = mix(vec3(0.66, 0.43, 0.31), vec3(0.78, 0.56, 0.39), step(0.5, fract(wpos.y / 3.2 + b1 * 0.4)));
+	rockc *= 0.92 + 0.14 * s2;
+	c = mix(c, rockc, rk);
+	// forest floor: moss, needles, dark loam
+	vec3 moss = mix(vec3(0.30, 0.40, 0.21), vec3(0.40, 0.50, 0.26), b1);
+	moss = mix(moss, vec3(0.36, 0.31, 0.21), smoothstep(0.6, 0.85, b2) * 0.6);
+	moss *= 1.0 + (s1 - 0.5) * 0.12 * detail;
+	moss = mix(moss, vec3(0.52, 0.52, 0.30), step(0.975, s1) * detail);
+	c = mix(c, moss, smoothstep(0.25, 0.75, k.r));
+	// the clearing: a meadow of short grass, blades as light and dark flecks, flowers here and there
+	float md = length(xz - meadow.xy);
+	float mk = smoothstep(meadow.z + 12.0, meadow.z - 14.0, md + (b1 - 0.5) * 16.0);
+	if (mk > 0.0) {
+		vec3 gr = mix(vec3(0.40, 0.52, 0.23), vec3(0.50, 0.60, 0.27), b1);
+		gr = mix(gr, vec3(0.34, 0.45, 0.21), smoothstep(0.5, 0.8, b2) * 0.6);
+		float bl = px_hash(q + 5.0);
+		gr = mix(gr, gr * 1.22, step(0.72, bl) * detail);
+		gr = mix(gr, gr * 0.78, step(bl, 0.18) * detail);
+		float fl = px_hash(floor(xz * 4.0) + 31.0);
+		gr = mix(gr, vec3(0.92, 0.86, 0.55), step(0.994, fl) * detail);
+		gr = mix(gr, vec3(0.80, 0.55, 0.75), step(0.9965, px_hash(floor(xz * 4.0) + 63.0)) * detail);
+		c = mix(c, gr, mk);
+	}
+	// worn path
+	c = mix(c, c * vec3(1.05, 0.99, 0.92) + vec3(0.03, 0.025, 0.01), k.a * 0.8);
+	// pad: a square of pale concrete tiles (fits the 58 m Brask), a dotted landing circle, sand drifting over the edges
+	float pd = length(xz);
+	float sq = max(abs(xz.x), abs(xz.y));
+	if (sq < 36.0) {
+		vec2 g = fract(xz / 4.0);
+		float seam = max(step(g.x, 0.035), step(g.y, 0.035));
+		vec3 conc = vec3(0.67, 0.66, 0.63) * (0.95 + 0.07 * px_hash(floor(xz / 4.0))) * (1.0 - seam * 0.12);
+		conc *= 1.0 + (s1 - 0.5) * 0.04;
+		// stains under the ship and tyre-dark arcs
+		conc *= 1.0 - smoothstep(0.55, 0.9, px_noise(xz / 7.0)) * 0.12 * (1.0 - smoothstep(10.0, 24.0, pd));
+		float ang = atan(xz.y, xz.x);
+		float dots = step(abs(pd - 24.0), 0.55) * step(0.6, fract(ang * 48.0 / 6.2832));
+		float line = step(abs(pd - 22.6), 0.18);
+		conc = mix(conc, vec3(0.88, 0.62, 0.20), dots);
+		conc = mix(conc, conc * 0.78, line);
+		// edge kerb + drifting sand
+		float drift = px_noise(xz / 3.0) * 2.4 + px_noise(xz / 11.0) * 2.5;
+		float edge = smoothstep(33.5 + drift * 0.4, 31.5 + drift * 0.2, sq);
+		conc = mix(conc, conc * 0.82, step(31.8, sq) * step(sq, 32.4));
+		c = mix(c, conc, edge);
+	}
+	// wet ground darkens near water
+	float wet = smoothstep(0.0, 0.08, k.g);
+	c = mix(c, c * vec3(0.62, 0.6, 0.6), wet * 0.7);
+	vec3 base = c;
+	vec3 lp = wpos + vec3(0.0, sink, 0.0);      // the far ring is drawn a little low: light it at the land's real height
+	float vis = px_sun(lp, n, FRAGCOORD.xy) * cloud_shade(xz);
+	vec3 o = paint_light(base, n, vis) + base * (lamp_light(lp + n * 0.05, n) + glow_light(lp, n, TIME));
+	// water: sky reflection, ripples, sun and lamp glints
+	float wd = k.g * 2.0;
+	if (wd > 0.04) {
+		float t = TIME * time_k;
+		vec2 rp = xz * 1.3 + vec2(t * 0.6, 0.0);
+		float rip = px_noise(rp) * 0.6 + px_noise(rp * 2.7 - vec2(t * 0.9, t * 0.3)) * 0.4;
+		vec3 deep = vec3(0.18, 0.26, 0.30);
+		vec3 skyr = sky_color.rgb * 0.9 + sun_color.rgb * 0.15;
+		vec3 wc = mix(deep, skyr, 0.45 + rip * 0.3);
+		// glints: sun + glow lamps mirrored in the water
+		vec3 v = normalize((INV_VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+		vec3 wn = normalize(vec3((rip - 0.5) * 0.25, 1.0, (px_noise(rp + 5.0) - 0.5) * 0.25));
+		vec3 r = reflect(-v, wn);
+		float sg = pow(max(0.0, dot(r, sun_dir)), 60.0) * vis;
+		wc += sun_color.rgb * sg * 1.5;
+		for (int i = 0; i < 16; i++) {
+			if (i >= glow_n) break;
+			vec3 tl = glow_p[i].xyz - wpos;
+			float dl = length(tl);
+			if (dl < glow_p[i].w * 2.5) {
+				float g = pow(max(0.0, dot(r, tl / dl)), 24.0);
+				wc += glow_c[i].rgb * g * 0.6 * (1.0 - dl / (glow_p[i].w * 2.5));
+			}
+		}
+		wc += base * lamp_light(wpos, vec3(0.0, 1.0, 0.0)) * 0.5;
+		float a = smoothstep(0.04, 0.3, wd);
+		o = mix(o, wc * mix(0.55, 1.0, vis), a);
+		// foam / bright edge where the water meets the bank
+		o += vec3(0.08) * (smoothstep(0.04, 0.1, wd) - smoothstep(0.1, 0.2, wd)) * detail;
+	}
+	// height lines: thin every 10 m, darker every 50 m, fading as the view widens
+	float lk = lines * (1.0 - smoothstep(110.0, 320.0, view_m)) * (1.0 - smoothstep(0.02, 0.3, k.g));
+	// flat ground has no contour to draw (a level floor at exactly 10 m would otherwise be all line)
+	lk *= smoothstep(0.0004, 0.004, slope);
+	if (lk > 0.0 && sq > 36.0) {
+		float y = wpos.y + sink;
+		float fw = fwidth(y) * 1.2 + 0.01;
+		float l10 = 1.0 - smoothstep(0.0, fw, abs(fract(y / 10.0 + 0.5) - 0.5) * 10.0);
+		float l50 = 1.0 - smoothstep(0.0, fw * 1.4, abs(fract(y / 50.0 + 0.5) - 0.5) * 50.0);
+		o *= 1.0 - (l10 * 0.10 + l50 * 0.12) * lk;
+	}
+	ALBEDO = px_grade(o, far);
+}

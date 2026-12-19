@@ -1,0 +1,73 @@
+extends SceneTree
+## Pixel valley stills: several places and hours, one scene each.
+## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --path . -s res://tests/pixel_valley_shots.gd -- out=/tmp/pv only=pad_dusk
+var SHOTS := [
+	["pad_dusk", {"t": "19.3", "at": "-6,40"}],
+	["pad_dusk_wide", {"t": "19.3", "at": "-6,40", "zoom": "110"}],
+	["pad_dusk_ns", {"t": "19.3", "at": "-6,40", "shadows": "0"}],
+	["pad_center", {"t": "15", "at": "0,0", "zoom": "100", "hud": "0"}],
+	["pad_day", {"t": "11", "at": "-6,40"}],
+	["creek_day", {"t": "9.5", "at": "300,236", "zoom": "45"}],
+	["cave_night", {"t": "22", "at": "520,236"}],
+	["wreck_dusk", {"t": "18.8", "at": "1060,-240", "zoom": "40"}],
+	["clearing_dusk", {"t": "19.4", "at": "1890,150"}],
+	["fly_low", {"t": "17", "fly": "1", "at": "-40,10"}],
+	["valley_high", {"t": "16", "at": "400,0", "zoom": "170"}],
+]
+var out := "/tmp/pv"
+var only := ""
+var hide_hud := false
+var wait := 90
+var i := -1
+var f := 0
+var main: Node
+var stats := []
+
+func _initialize():
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			out = a.substr(4)
+		if a.begins_with("only="):
+			only = a.substr(5)
+		if a == "nohud":
+			hide_hud = true
+		if a.begins_with("wait="):
+			wait = int(a.substr(5))
+	DirAccess.make_dir_recursive_absolute(out)
+	_next()
+
+func _next():
+	if main:
+		main.queue_free()
+		main = null
+	i += 1
+	while i < SHOTS.size() and only != "" and not (SHOTS[i][0] in only.split(",")):
+		i += 1
+	if i >= SHOTS.size():
+		for s in stats:
+			print(s)
+		quit()
+		return
+	var o: Dictionary = SHOTS[i][1].duplicate()
+	o["time_run"] = "0"
+	if hide_hud:
+		o["hud"] = "0"
+	main = load("res://pixel/pixel_valley.tscn").instantiate()
+	main.set_meta("opts", o)
+	root.add_child(main)
+	f = 0
+
+func _process(_d):
+	if main == null:
+		return false
+	f += 1
+	if f == wait:
+		var img := root.get_viewport().get_texture().get_image()
+		img.save_png("%s/%s.png" % [out, SHOTS[i][0]])
+		var rs := RenderingServer
+		stats.append("%s fps %d draws %d objs %d prims %d vmem %.0f MB tex %.0f MB nodes %d" % [SHOTS[i][0], Engine.get_frames_per_second(),
+			rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+			rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0,
+			rs.get_rendering_info(rs.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0, root.get_tree().get_node_count()])
+		_next()
+	return false

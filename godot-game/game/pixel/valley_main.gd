@@ -1,0 +1,690 @@
+extends Node3D
+## Pixel pivot phase 1: the valley test (Sennet Wash). The whole world is flat lit pixel pictures (ground, plants, rocks,
+## landmarks, the parked ship); only the captain and the flying Brask are live. Walk from the pad down to the creek and the
+## cave, follow the debris to the wreck, or take the Brask up the valley to the forest clearing. Time of day cycles
+## (TIME button) so the sun, shadows, lamps and flashlight show. Link options: t=6..21 (start hour), fly=1 (start in the
+## air), at=x,z (captain), zoom=N, hud=0 (photo), time_run=0 (hold the hour), shadows=0.
+## Readout top centre (project rule): fps, draws, objects drawn, video memory.
+
+const Rig := preload("res://scripts/camera_rig.gd")
+const BRASK_PATH := "res://scripts/brask.gd"
+
+class FlightState:
+	var phase := "ground"           # ground | air
+	var alt := 0.0
+
+var rig: Node3D
+var ground: PixelGround
+var pieces: PixelPieces
+var scatter: ValleyScatter
+var hf: HeightField
+var lights: MovingLights
+var pixel: PixelLook
+var captain: Node3D
+var cs: CaptainSprite
+var ship: Node3D                     # the flying 3D Brask (null while parked)
+var ship_anchor: Node3D              # where the parked ship stands (MovingLights reads main.ship)
+var flight := FlightState.new()
+var core: FlightCore
+var night := 0.0
+var hour := 19.2
+var time_run := true
+var opts := {}
+var _glow_fixed: Array = []
+var _env: Environment
+var _wanted := {}
+var _small_r := 0.0
+var _hud: CanvasLayer
+var _readout: Label
+var _btn := {}
+var _stick := Vector2.ZERO
+var _stick_id := -1
+var _stick_o := Vector2.ZERO
+var _up := 0.0
+var _parked := true
+var _ship_at := Vector3.ZERO
+var _landing := false
+var _cloud_off := Vector2.ZERO
+var _sun_last := Vector3.ZERO
+var _pieces_mats: Array = []
+var _fire: CPUParticles3D
+var _flies: CPUParticles3D
+var _brask_script: GDScript
+var _hb := {}                        # ship id -> [Image, size]: the baked top-down outline (shadows + where he can't walk)
+var _fly_card: MeshInstance3D        # the flying ship's shadow: its baked top-down outline, one card in the height buffer
+
+
+func _ready() -> void:
+	_read_opts()
+	_setup_input()
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_COLOR
+	_env.background_color = Color(0.1, 0.1, 0.12)
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var we := WorldEnvironment.new()
+	we.environment = _env
+	add_child(we)
+	hf = HeightField.new()
+	hf.name = "HeightField"
+	hf.min_top = 140.0
+	add_child(hf)
+	if opts.get("shadows", "1") == "0":
+		hf.set_mode("off")
+	ground = PixelGround.new()
+	ground.name = "Ground"
+	add_child(ground)
+	ground.setup("res://pixel/valley/valley_h.png", "res://pixel/valley/valley_k.png", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D), Vector2(ValleyMap.H0, ValleyMap.H1))
+	pieces = PixelPieces.new()
+	pieces.name = "Pieces"
+	pieces.hmat = hf.material
+	add_child(pieces)
+	scatter = ValleyScatter.new(ground, pieces)
+	# the captain: the 8-direction lit sprite set, his feet on the land
+	captain = (load("res://pixel/captain_spot.gd") as GDScript).new()
+	captain.name = "Captain"
+	add_child(captain)
+	var at := Vector2(-6, 40)
+	if opts.has("at"):
+		var xz: PackedStringArray = str(opts["at"]).split(",")
+		at = Vector2(float(xz[0]), float(xz[1]))
+	captain.position = Vector3(at.x, ground.height_at(at.x, at.y), at.y)
+	ship_anchor = Node3D.new()
+	ship_anchor.name = "ShipSpot"
+	add_child(ship_anchor)
+	rig = Rig.new()
+	rig.name = "Rig"
+	rig.target = captain
+	add_child(rig)
+	rig._goal = 50.0                 # a little closer than the 3D game: the captain reads as a person, not a dot
+	rig.size = 50.0
+	if opts.has("zoom"):
+		rig._goal = float(opts["zoom"])
+		rig.size = rig._goal
+	cs = CaptainSprite.new()
+	captain.add_child(cs)
+	cs.camera = rig.camera
+	lights = MovingLights.new()
+	lights.main = self
+	add_child(lights)
+	pixel = PixelLook.new()
+	add_child(pixel)
+	pixel.setup(self, opts)
+	pieces.right_axis = Basis(Vector3.UP, rig.yaw).x
+	_glow_fixed = scatter.fixed(true)
+	_pieces_mats = pieces.materials() + ground.materials()
+	hour = float(opts.get("t", "19.2"))
+	time_run = opts.get("time_run", "1") != "0"
+	_make_fx()
+	_make_hud()
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+	if opts.get("fly", "0") == "1":
+		call_deferred("_take_off", true)
+
+
+func _setup_input() -> void:
+	var keys := {"zoom_in": [KEY_EQUAL, KEY_KP_ADD], "zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT]}
+	for action in keys:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for k in keys[action]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = k
+			InputMap.action_add_event(action, ev)
+
+
+func _read_opts() -> void:
+	var raw := []
+	raw.append_array(OS.get_cmdline_user_args())
+	if OS.has_feature("web"):
+		var q := str(JavaScriptBridge.eval("location.search", true))
+		raw.append_array(q.trim_prefix("?").split("&", false))
+	for a in raw:
+		var kv := String(a).trim_prefix("--").split("=", true, 1)
+		if kv.size() == 2:
+			opts[kv[0]] = kv[1].uri_decode()
+	if has_meta("opts"):
+		opts.merge(get_meta("opts"), true)
+
+
+func _fit() -> void:
+	var px := Vector2(get_window().size)
+	var dpr := 1.0
+	if OS.has_feature("web"):
+		dpr = maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
+	var s0 := minf(px.x / 800.0, px.y / 450.0)
+	var want := dpr if minf(px.x, px.y) / dpr < 600.0 else s0
+	get_window().content_scale_factor = want / maxf(s0, 0.001) * s0 / maxf(s0, 0.001) if false else want
+	if pixel:
+		pixel.apply()
+
+
+# ------------------------------------------------------------------ the world round the view
+func _stream() -> void:
+	var c := Vector2(rig.camera.global_position.x, rig.camera.global_position.z)
+	var f: Node3D = rig.target
+	var fc := Vector2(f.global_position.x, f.global_position.z)
+	var view: float = rig.camera.size
+	ground.follow(fc, view)
+	var reach := clampf(view * 1.25, 110.0, 900.0)
+	var small := view < 150.0
+	var want := {}
+	var r := int(ceil(reach / ValleyScatter.CH)) + 1
+	var kc := Vector2i(floori(fc.x / ValleyScatter.CH), floori(fc.y / ValleyScatter.CH))
+	for j in range(-r, r + 1):
+		for i in range(-r, r + 1):
+			var k := kc + Vector2i(i, j)
+			var cc := (Vector2(k) + Vector2(0.5, 0.5)) * ValleyScatter.CH
+			if cc.distance_to(fc) < reach + ValleyScatter.CH * 0.7:
+				want[k] = small
+	# drop what left the view (or lost / gained its small clutter)
+	for k in pieces.chunks.keys():
+		if k is Vector2i and (not want.has(k) or _wanted.get(k, false) != want[k]):
+			pieces.drop_chunk(k)
+			_wanted.erase(k)
+	# build the nearest missing chunk(s), a couple per frame
+	var todo := []
+	for k in want:
+		if not pieces.chunks.has(k):
+			todo.append(k)
+	todo.sort_custom(func(a, b): return Vector2(a).distance_squared_to(Vector2(kc)) < Vector2(b).distance_squared_to(Vector2(kc)))
+	var built := 0
+	var t0 := Time.get_ticks_usec()
+	for k in todo:
+		scatter.dress(k, want[k])
+		_wanted[k] = want[k]
+		built += 1
+		if Time.get_ticks_usec() - t0 > 6000:
+			break
+	if built > 0:
+		hf.mark_dirty()
+	var ext := clampf(view * 2.6, 130.0, 600.0)      # the 3/4 view sees about 2.5 x its height of ground
+	var top := 140.0 if ship == null else maxf(140.0, ship.global_position.y + 40.0)
+	hf.frame(fc, ext, top, 90.0)
+
+
+# ------------------------------------------------------------------ time of day (style guide strips)
+const KEYS := [
+	# hour, sun colour, sky fill, shade, bounce, grade, haze, background (display space: the pipeline shows colours as written)
+	[4.5, Color(0.22, 0.27, 0.44), Color(0.20, 0.24, 0.38), Color(0.12, 0.13, 0.24), Color(0.10, 0.10, 0.14), Color(0.86, 0.92, 1.08), 0.25, Color(0.06, 0.07, 0.12)],
+	[6.0, Color(0.85, 0.55, 0.45), Color(0.42, 0.40, 0.55), Color(0.28, 0.25, 0.42), Color(0.35, 0.28, 0.26), Color(1.0, 0.93, 0.93), 0.35, Color(0.55, 0.50, 0.55)],
+	[8.5, Color(0.80, 0.74, 0.64), Color(0.45, 0.48, 0.58), Color(0.34, 0.32, 0.48), Color(0.42, 0.36, 0.30), Color(1.0, 1.0, 1.0), 0.18, Color(0.78, 0.72, 0.62)],
+	[13.0, Color(0.80, 0.77, 0.70), Color(0.46, 0.50, 0.60), Color(0.36, 0.34, 0.50), Color(0.44, 0.38, 0.31), Color(1.0, 1.0, 1.0), 0.15, Color(0.80, 0.76, 0.66)],
+	[17.5, Color(0.86, 0.68, 0.48), Color(0.44, 0.44, 0.56), Color(0.34, 0.29, 0.46), Color(0.46, 0.36, 0.28), Color(1.02, 0.97, 0.92), 0.2, Color(0.80, 0.64, 0.50)],
+	[19.3, Color(0.95, 0.68, 0.46), Color(0.40, 0.40, 0.54), Color(0.28, 0.26, 0.44), Color(0.42, 0.32, 0.27), Color(1.0, 0.96, 0.94), 0.26, Color(0.60, 0.48, 0.44)],
+	[20.4, Color(0.30, 0.30, 0.50), Color(0.26, 0.27, 0.44), Color(0.16, 0.16, 0.30), Color(0.16, 0.14, 0.18), Color(0.9, 0.92, 1.05), 0.28, Color(0.14, 0.14, 0.22)],
+	[21.5, Color(0.22, 0.27, 0.44), Color(0.20, 0.24, 0.38), Color(0.12, 0.13, 0.24), Color(0.10, 0.10, 0.14), Color(0.86, 0.92, 1.08), 0.25, Color(0.06, 0.07, 0.12)],
+	[28.5, Color(0.22, 0.27, 0.44), Color(0.20, 0.24, 0.38), Color(0.12, 0.13, 0.24), Color(0.10, 0.10, 0.14), Color(0.86, 0.92, 1.08), 0.25, Color(0.06, 0.07, 0.12)],
+]
+
+
+func _key(h: float) -> Array:
+	var t := fmod(h, 24.0)
+	if t < KEYS[0][0]:
+		t += 24.0
+	for i in KEYS.size() - 1:
+		var a: Array = KEYS[i]
+		var b: Array = KEYS[i + 1]
+		if t >= a[0] and t <= b[0]:
+			var k := smoothstep(0.0, 1.0, (t - a[0]) / (b[0] - a[0]))
+			var out := [t]
+			for j in range(1, a.size()):
+				out.append(lerp(a[j], b[j], k))
+			return out
+	return KEYS[0]
+
+
+func _day(delta: float) -> void:
+	if time_run:
+		hour = fmod(hour + delta / 45.0, 24.0)      # one game hour every 45 s
+	var e := sin((hour - 6.0) / 14.0 * PI)          # sun height -1..1 (sunrise 6:00, sunset 20:00)
+	var az := (hour - 6.0) / 14.0 * PI
+	var d := Vector3(cos(az) * 0.8, maxf(e, 0.0) * 0.9 + 0.12, 0.45 - sin(az) * 0.3).normalized()
+	if e < -0.02:
+		# moonlight from up left, on the camera's side
+		d = Vector3(-0.45, 0.8, 0.35).normalized()
+	night = clampf((0.25 - e) * 4.0, 0.0, 1.0)      # lamps come on in the golden hour
+	var k := _key(hour)
+	RenderingServer.global_shader_parameter_set("sun_dir", d)
+	RenderingServer.global_shader_parameter_set("sun_color", k[1])
+	RenderingServer.global_shader_parameter_set("sky_color", k[2])
+	RenderingServer.global_shader_parameter_set("shade_color", k[3])
+	RenderingServer.global_shader_parameter_set("bounce_color", k[4])
+	_env.background_color = k[7]
+	if d.distance_to(_sun_last) > 0.01:
+		_sun_last = d
+		hf.sun_changed()
+	var gr: Color = k[5]
+	for m in _pieces_mats:
+		m.set_shader_parameter("grade", Vector4(gr.r, gr.g, gr.b, k[6]))
+		m.set_shader_parameter("haze_col", Vector3(k[7].r, k[7].g, k[7].b))
+
+
+# ------------------------------------------------------------------ lamps, wind, clouds, people bending the grass
+func _shared(delta: float) -> void:
+	var at: Vector3 = rig.target.global_position
+	var lamps := []
+	for l in _glow_fixed:
+		lamps.append([at.distance_to(l[0]), l])
+	# the parked ship: red nav lights at the pod tips, the open ramp glowing warm
+	if _parked:
+		var s := _ship_at
+		for o in [Vector3(20, 9, 13), Vector3(20, 9, -13), Vector3(-16, 9, 13), Vector3(-16, 9, -13)]:
+			lamps.append([at.distance_to(s + o), [s + o, Color(1.0, 0.12, 0.08) * 1.4 * night, 7.0, 0.0]])
+		lamps.append([at.distance_to(s), [s + Vector3(-27, 1.5, 3), Color(1.0, 0.7, 0.35) * 2.2 * maxf(night, 0.15), 14.0, 0.02]])
+	lamps.sort_custom(func(a, b): return a[0] < b[0])
+	var gp := []
+	var gc := []
+	var dark := clampf(night * 1.2 + 0.08, 0.08, 1.0)
+	for i in mini(16, lamps.size()):
+		var l: Array = lamps[i][1]
+		gp.append(Vector4(l[0].x, l[0].y, l[0].z, l[2]))
+		var c: Color = l[1] * dark
+		gc.append(Vector4(c.r, c.g, c.b, l[3]))
+	while gp.size() < 16:
+		gp.append(Vector4.ZERO)
+		gc.append(Vector4.ZERO)
+	_cloud_off += Vector2(-3.0, 1.2) * delta
+	var wind := Vector4(1, 0, 0.35 + 0.15 * sin(Time.get_ticks_msec() * 0.0002), 0)
+	var push := []
+	push.append(Vector4(captain.global_position.x, captain.global_position.z, 1.6, 0.6))
+	if ship and not _parked:
+		var alt := flight.alt
+		var r := clampf(40.0 - alt * 0.5, 0.0, 40.0)
+		push.append(Vector4(ship.global_position.x, ship.global_position.z, r, clampf(1.6 - alt * 0.04, 0.0, 1.6)))
+	while push.size() < 4:
+		push.append(Vector4.ZERO)
+	for m in _pieces_mats:
+		m.set_shader_parameter("glow_p", gp)
+		m.set_shader_parameter("glow_c", gc)
+		m.set_shader_parameter("glow_n", mini(16, lamps.size()))
+		m.set_shader_parameter("wind", wind)
+		m.set_shader_parameter("cloud", Vector4(_cloud_off.x, _cloud_off.y, 0.35, 0.28 * (1.0 - night)))
+		m.set_shader_parameter("pushers", push)
+	RenderingServer.global_shader_parameter_set("cap0", Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, 0.3) if captain.visible else Vector4.ZERO)
+
+
+func _make_fx() -> void:
+	# smoke from the wreck: soft pixel puffs drifting with the wind
+	var w := ValleyMap.WRECK
+	_fire = CPUParticles3D.new()
+	_fire.position = Vector3(w.x - 4, ground.height_at(w.x, w.y) + 3.0, w.y + 2)
+	_fire.amount = 40
+	_fire.lifetime = 9.0
+	_fire.preprocess = 9.0
+	_fire.direction = Vector3(0, 1, 0)
+	_fire.spread = 12.0
+	_fire.gravity = Vector3(1.2, 1.4, -0.4)
+	_fire.initial_velocity_min = 2.0
+	_fire.initial_velocity_max = 3.5
+	_fire.scale_amount_min = 3.0
+	_fire.scale_amount_max = 6.0
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.4))
+	sc.add_point(Vector2(1, 2.6))
+	_fire.scale_amount_curve = sc
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	for j in 16:
+		for i in 16:
+			var dd := Vector2(i - 7.5, j - 7.5).length() / 7.5
+			img.set_pixel(i, j, Color(1, 1, 1, clampf(1.0 - dd, 0.0, 1.0) * 0.8))
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	q.material = m
+	_fire.mesh = q
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0.25, 0.22, 0.2, 0.7))
+	gr.set_color(1, Color(0.5, 0.48, 0.46, 0.0))
+	_fire.color_ramp = gr
+	add_child(_fire)
+	# fireflies over the creek and the forest edge at night
+	_flies = CPUParticles3D.new()
+	_flies.amount = 60
+	_flies.lifetime = 6.0
+	_flies.preprocess = 6.0
+	_flies.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_flies.emission_box_extents = Vector3(60, 2, 60)
+	_flies.direction = Vector3(0, 1, 0)
+	_flies.spread = 180.0
+	_flies.gravity = Vector3.ZERO
+	_flies.initial_velocity_min = 0.2
+	_flies.initial_velocity_max = 0.8
+	var q2 := QuadMesh.new()
+	q2.size = Vector2(0.22, 0.22)
+	var m2 := StandardMaterial3D.new()
+	m2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m2.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m2.albedo_color = Color(1.0, 0.92, 0.45)
+	m2.vertex_color_use_as_albedo = true
+	q2.material = m2
+	_flies.mesh = q2
+	var g2 := Gradient.new()
+	g2.set_color(0, Color(1, 0.9, 0.4, 0))
+	g2.add_point(0.3, Color(1, 0.95, 0.5, 1))
+	g2.add_point(0.7, Color(1, 0.9, 0.4, 0.2))
+	g2.set_color(g2.get_point_count() - 1, Color(1, 0.9, 0.4, 0))
+	_flies.color_ramp = g2
+	add_child(_flies)
+
+
+# ------------------------------------------------------------------ the Brask: a picture parked, live 3D in the air
+func _take_off(now := false) -> void:
+	if not _parked:
+		return
+	if _brask_script == null:
+		_brask_script = load(BRASK_PATH)
+	ship = _brask_script.new()
+	ship.name = "Brask"
+	add_child(ship)
+	core = FlightCore.new()
+	core.ground = func(x: float, z: float) -> float: return ground.height_at(x, z)
+	core.s2g = func(v: Vector2) -> Vector2:
+		var r := Vector3(rig.camera.global_basis.x.x, 0, rig.camera.global_basis.x.z).normalized()
+		var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
+		var g := r * v.x - u * v.y
+		return Vector2(g.x, g.z)
+	core.pos = Vector2(_ship_at.x, _ship_at.z)
+	core.y = _ship_at.y
+	core.h = 0.0
+	core.vy_goal = 6.0
+	_parked = false
+	_landing = false
+	_set_parked_picture(false)
+	captain.visible = false
+	cs.visible = false
+	rig.target = ship
+	if now:
+		core.y += 60.0
+		core.vy_goal = null
+	flight.phase = "air"
+	_btn["fly"].text = "LAND"
+
+
+func _land() -> void:
+	if _parked or _landing:
+		return
+	_landing = true
+	core.heading_goal = 0.0
+	core.no_turn = true
+	core.stop = true
+
+
+func _set_parked_picture(on: bool) -> void:
+	# the parked ship picture lives in the fixed chunk: rebuild it with or without the ship
+	pieces.drop_chunk("fixed")
+	_glow_fixed = scatter.fixed(on)
+
+
+func _fly_step(delta: float) -> void:
+	if ship == null:
+		return
+	core.L = _stick
+	core.R = Vector2(0, _up)
+	core.R_held = absf(_up) > 0.01
+	if _landing:
+		var gy := ground.height_at(core.pos.x, core.pos.y)
+		var a := core.y - gy
+		core.vy_goal = -clampf(a * 0.35, 1.2, 9.0) if absf(wrapf(core.h, -PI, PI)) < 0.05 or a > 6.0 else 0.0
+		if a < 0.25:
+			_touch_down(gy)
+			return
+	core.step(delta)
+	var gy2 := ground.height_at(core.pos.x, core.pos.y)
+	flight.alt = core.y - gy2
+	ship.position = Vector3(core.pos.x, core.y - 1.0, core.pos.y)
+	ship.rotation = Vector3(0, core.h, 0)
+	ship.rotate_object_local(Vector3(0, 0, 1), core.pitch)
+	ship.rotate_object_local(Vector3(1, 0, 0), core.roll)
+	_shadow_card()
+	var spd := core.speed()
+	rig.boost = 1.0 + 2.5 * spd / 120.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0
+	rig.tier_boost = 1.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0
+
+
+func _shadow_card() -> void:
+	if _fly_card == null:
+		var top: Dictionary = pieces.piece("brask_landed").get("top", {})
+		if top.is_empty():
+			return
+		var pl := PlaneMesh.new()
+		pl.size = Vector2(top["size"][0], top["size"][1])
+		var cm := ShaderMaterial.new()
+		cm.shader = PixelPieces.SHIP_HEIGHT
+		cm.set_shader_parameter("hb", load(top["img"]))
+		cm.set_shader_parameter("range", float(top["range"]))
+		_fly_card = MeshInstance3D.new()
+		_fly_card.mesh = pl
+		_fly_card.layers = 2
+		_fly_card.material_override = cm
+		_fly_card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_fly_card)
+	_fly_card.visible = ship != null
+	if ship == null:
+		return
+	# the card lies flat under the ship, turned with its heading; the outline is the landed pose (gear in), close enough
+	var base := ship.global_position.y - 1.0
+	_fly_card.global_position = Vector3(ship.global_position.x, base + 22.0, ship.global_position.z)
+	_fly_card.rotation = Vector3(0, core.h, 0)
+	_fly_card.material_override.set_shader_parameter("y0", base)
+	hf.mark_dirty()
+
+
+func _touch_down(gy: float) -> void:
+	_ship_at = Vector3(core.pos.x, gy, core.pos.y)
+	lights.landing.clear()           # its landing lights go with it
+	ship.queue_free()
+	ship = null
+	core = null
+	_shadow_card()
+	_parked = true
+	_landing = false
+	flight.phase = "ground"
+	flight.alt = 0.0
+	# the picture is drawn at the pad's own anchor; move the anchor with the ship
+	_set_parked_picture_at(_ship_at)
+	captain.position = _ship_at + Vector3(-34, 0, 3)
+	captain.position.y = ground.height_at(captain.position.x, captain.position.z)
+	captain.visible = true
+	cs.visible = true
+	rig.target = captain
+	rig.boost = 1.0
+	rig.tier_boost = 1.0
+	_btn["fly"].text = "FLY"
+
+
+func _set_parked_picture_at(p: Vector3) -> void:
+	pieces.drop_chunk("fixed")
+	_glow_fixed = scatter.fixed(false)
+	pieces.drop_chunk("ship")
+	pieces.begin_chunk("ship")
+	pieces.add("brask_landed", p, 1.0)
+	pieces.end_chunk()
+	hf.mark_dirty()
+
+
+# ------------------------------------------------------------------ walking
+func _walk(delta: float) -> void:
+	if not captain.visible:
+		return
+	var v := _stick
+	if v.length() < 0.08:
+		v = Vector2.ZERO
+	var run := v.length() > 0.85
+	var spd := (5.0 if run else 1.9) * minf(v.length() / 0.85, 1.0)
+	var r := Vector3(rig.camera.global_basis.x.x, 0, rig.camera.global_basis.x.z).normalized()
+	var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
+	var dir := (r * v.x - u * v.y)
+	if dir.length() > 0.01:
+		dir = dir.normalized()
+		var np := captain.position + dir * spd * delta
+		var k := ground.kinds_at(np.x, np.z)
+		if k.g < 0.45 and not _solid(np):        # deep water and ship hulls stop him
+			captain.position = np
+		cs.facing = Vector2(dir.x, dir.z)
+		captain.facing = cs.facing
+	captain.position.y = ground.height_at(captain.position.x, captain.position.z)
+	var kk := ground.kinds_at(captain.position.x, captain.position.z)
+	cs.ground = &"wade" if kk.g > 0.06 else &""
+	cs.sink = clampf(kk.g * 2.0 - 0.1, 0.0, 0.6)
+	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, 0)
+	if _parked and Vector2(captain.position.x, captain.position.z).distance_to(Vector2(_ship_at.x, _ship_at.z)) < 40.0:
+		_btn["fly"].disabled = false
+	else:
+		_btn["fly"].disabled = _parked
+
+
+## a parked ship or the wreck stands here (its top-down outline, below head height)
+func _solid(p: Vector3) -> bool:
+	var spots := [["brask_wreck", Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y)]]
+	if _parked:
+		spots.append(["brask_landed", _ship_at])
+	for sp in spots:
+		if not _hb.has(sp[0]):
+			var top: Dictionary = pieces.piece(sp[0]).get("top", {})
+			if top.is_empty():
+				continue
+			var tex: Texture2D = load(top["img"])
+			_hb[sp[0]] = [tex.get_image(), Vector2(top["size"][0], top["size"][1])]
+		var img: Image = _hb[sp[0]][0]
+		var sz: Vector2 = _hb[sp[0]][1]
+		var at: Vector3 = sp[1]
+		var u: float = (p.x - at.x) / sz.x + 0.5
+		var v: float = (p.z - at.z) / sz.y + 0.5
+		if u < 0.0 or v < 0.0 or u >= 1.0 or v >= 1.0:
+			continue
+		var c := img.get_pixel(int(u * img.get_width()), int(v * img.get_height()))
+		if c.a > 0.5 and c.g * 24.0 < 2.0:
+			return true
+	return false
+
+
+func _process(delta: float) -> void:
+	_keys()
+	if _parked:
+		_walk(delta)
+	else:
+		_fly_step(delta)
+	_day(delta)
+	_shared(delta)
+	_stream()
+	var at: Vector3 = rig.target.global_position
+	# fireflies only by the water and in the forest, after dark
+	var kk := ground.kinds_at(at.x, at.z)
+	var wet_near := absf(at.z - ValleyMap.creek_z(at.x)) < 45.0 or kk.r > 0.3
+	_flies.position = at + Vector3(0, 1.5, 0)
+	_flies.emitting = night > 0.6 and wet_near
+	_flies.visible = night > 0.5
+	_readout.text = "%d fps · %d draws · %d drawn · %d MB · %02d:%02d" % [Engine.get_frames_per_second(),
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(hour), int(fmod(hour, 1.0) * 60.0)]
+
+
+func _keys() -> void:
+	if _stick_id >= 0:
+		return
+	var v := Vector2.ZERO
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		v.x -= 1
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		v.x += 1
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		v.y += 1
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		v.y -= 1
+	if Input.is_key_pressed(KEY_SHIFT):
+		v *= 1.0
+	else:
+		v *= 0.8
+	_stick = v
+	if not _btn_held():
+		_up = (1.0 if Input.is_key_pressed(KEY_SPACE) else 0.0) - (1.0 if Input.is_key_pressed(KEY_C) else 0.0)
+
+
+func _btn_held() -> bool:
+	return _btn.has("up") and (_btn["up"].button_pressed or _btn["down"].button_pressed)
+
+
+# ------------------------------------------------------------------ phone controls + buttons
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		if e.pressed and _stick_id < 0:
+			_stick_id = e.index
+			_stick_o = e.position
+			_stick = Vector2.ZERO
+		elif not e.pressed and e.index == _stick_id:
+			_stick_id = -1
+			_stick = Vector2.ZERO
+	elif e is InputEventScreenDrag and e.index == _stick_id:
+		var d: Vector2 = (e.position - _stick_o) / 70.0
+		if d.length() > 1.0:
+			d = d.normalized()
+		_stick = Vector2(d.x, -d.y)
+
+
+func _make_hud() -> void:
+	_hud = CanvasLayer.new()
+	_hud.layer = 5
+	add_child(_hud)
+	_readout = Label.new()
+	_readout.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_readout.position = Vector2(-150, 34)
+	_readout.size = Vector2(300, 20)
+	_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_readout.add_theme_font_size_override("font_size", 11)
+	_readout.add_theme_color_override("font_color", Color(1, 0.96, 0.88))
+	_readout.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	_readout.add_theme_constant_override("outline_size", 3)
+	_hud.add_child(_readout)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	box.position = Vector2(-96, -300)
+	box.size = Vector2(84, 280)
+	box.add_theme_constant_override("separation", 8)
+	_hud.add_child(box)
+	for e in [["time", "TIME"], ["fly", "FLY"], ["up", "UP"], ["down", "DOWN"], ["photo", "PHOTO"]]:
+		var b := Button.new()
+		b.text = e[1]
+		b.custom_minimum_size = Vector2(84, 44)
+		b.focus_mode = Control.FOCUS_NONE
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.08, 0.09, 0.1, 0.62)
+		sb.border_color = Color(0.93, 0.89, 0.8, 0.55)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(4)
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
+		var sp := sb.duplicate()
+		sp.bg_color = Color(0.85, 0.55, 0.2, 0.75)
+		b.add_theme_stylebox_override("pressed", sp)
+		b.add_theme_font_size_override("font_size", 13)
+		box.add_child(b)
+		_btn[e[0]] = b
+	_btn["fly"].add_theme_stylebox_override("normal", _btn["fly"].get_theme_stylebox("pressed"))
+	_btn["time"].pressed.connect(_next_time)
+	_btn["fly"].pressed.connect(func(): _take_off() if _parked else _land())
+	_btn["up"].button_down.connect(func(): _up = 1.0)
+	_btn["up"].button_up.connect(func(): _up = 0.0)
+	_btn["down"].button_down.connect(func(): _up = -1.0)
+	_btn["down"].button_up.connect(func(): _up = 0.0)
+	_btn["photo"].pressed.connect(func(): box.visible = false; _readout.visible = false; get_tree().create_timer(6.0).timeout.connect(func(): box.visible = true; _readout.visible = true))
+	if opts.get("hud", "1") == "0":
+		box.visible = false
+		_readout.visible = false
+
+
+func _next_time() -> void:
+	var stops := [6.4, 12.5, 17.6, 19.2, 22.0]
+	for s in stops:
+		if s > hour + 0.05:
+			hour = s
+			return
+	hour = stops[0]

@@ -1,0 +1,1896 @@
+{
+ "version": 1,
+ "m_per_px": 0.08,
+ "atlases": {
+  "desert": {
+   "col": "res://pixel/atlas/desert_col.png",
+   "nh": "res://pixel/atlas/desert_nh.png",
+   "size": [
+    2048,
+    1024
+   ]
+  },
+  "forest": {
+   "col": "res://pixel/atlas/forest_col.png",
+   "nh": "res://pixel/atlas/forest_nh.png",
+   "size": [
+    2048,
+    512
+   ]
+  }
+ },
+ "pieces": {
+  "sage_bush": {
+   "kind": "plant",
+   "biomes": [
+    "desert",
+    "scrub"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "search"
+   ],
+   "sway": 0.5,
+   "size_m": [
+    1.4,
+    1.4
+   ],
+   "height_m": 1.07,
+   "footprint_r": 0.5,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    14.2,
+    20.5
+   ],
+   "source": "gemini:sprites-mixed-20.png#0",
+   "atlas": "desert",
+   "rect": [
+    672,
+    956,
+    28,
+    23
+   ]
+  },
+  "dry_grass": {
+   "kind": "plant",
+   "biomes": [
+    "desert",
+    "scrub"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend"
+   ],
+   "sway": 1.0,
+   "size_m": [
+    1.1,
+    1.71
+   ],
+   "height_m": 1.38,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    9.9,
+    23.5
+   ],
+   "source": "gemini:sprites-mixed-20.png#1",
+   "atlas": "desert",
+   "rect": [
+    583,
+    956,
+    22,
+    28
+   ]
+  },
+  "yucca": {
+   "kind": "plant",
+   "biomes": [
+    "desert",
+    "scrub"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend"
+   ],
+   "sway": 0.8,
+   "size_m": [
+    1.2,
+    1.89
+   ],
+   "height_m": 1.52,
+   "footprint_r": 0.3,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    10.7,
+    26.9
+   ],
+   "source": "gemini:sprites-mixed-20.png#2",
+   "atlas": "desert",
+   "rect": [
+    537,
+    956,
+    24,
+    31
+   ]
+  },
+  "dead_shrub": {
+   "kind": "plant",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "burn"
+   ],
+   "sway": 0.3,
+   "size_m": [
+    1.6,
+    1.65
+   ],
+   "height_m": 1.05,
+   "footprint_r": 0.4,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    16.0,
+    25.3
+   ],
+   "source": "gemini:sprites-mixed-20.png#3",
+   "atlas": "desert",
+   "rect": [
+    638,
+    956,
+    32,
+    27
+   ]
+  },
+  "pampas": {
+   "kind": "plant",
+   "biomes": [
+    "desert",
+    "shore"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend"
+   ],
+   "sway": 1.0,
+   "size_m": [
+    1.6,
+    2.44
+   ],
+   "height_m": 2.1,
+   "footprint_r": 0.2,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    14.6,
+    36.5
+   ],
+   "source": "gemini:sprites-mixed-20.png#4",
+   "atlas": "desert",
+   "rect": [
+    387,
+    956,
+    32,
+    40
+   ]
+  },
+  "barrel_cactus": {
+   "kind": "plant",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    0.9,
+    1.04
+   ],
+   "height_m": 0.9,
+   "footprint_r": 0.4,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    8.6,
+    15.7
+   ],
+   "source": "gemini:sprites-mixed-20.png#5",
+   "atlas": "desert",
+   "rect": [
+    744,
+    956,
+    18,
+    17
+   ]
+  },
+  "saguaro": {
+   "kind": "plant",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.05,
+   "size_m": [
+    3.75,
+    7.87
+   ],
+   "height_m": 7.08,
+   "footprint_r": 0.6,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    37.4,
+    119.0
+   ],
+   "source": "gemini:sprites-mixed-20.png#6",
+   "atlas": "desert",
+   "rect": [
+    1352,
+    618,
+    75,
+    129
+   ]
+  },
+  "prickly_pear": {
+   "kind": "plant",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.05,
+   "size_m": [
+    1.45,
+    1.71
+   ],
+   "height_m": 1.52,
+   "footprint_r": 0.6,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    14.8,
+    25.9
+   ],
+   "source": "gemini:sprites-mixed-20.png#7",
+   "atlas": "desert",
+   "rect": [
+    607,
+    956,
+    29,
+    28
+   ]
+  },
+  "dead_tree": {
+   "kind": "tree",
+   "biomes": [
+    "desert",
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "burn"
+   ],
+   "sway": 0.08,
+   "size_m": [
+    5.85,
+    8.06
+   ],
+   "height_m": 6.54,
+   "footprint_r": 0.5,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    43.7,
+    119.1
+   ],
+   "source": "gemini:sprites-mixed-20.png#8",
+   "atlas": "desert",
+   "rect": [
+    1233,
+    618,
+    117,
+    132
+   ]
+  },
+  "acacia": {
+   "kind": "tree",
+   "biomes": [
+    "desert",
+    "scrub"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade"
+   ],
+   "sway": 0.3,
+   "size_m": [
+    7.65,
+    7.75
+   ],
+   "height_m": 6.85,
+   "footprint_r": 0.5,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    74.2,
+    116.3
+   ],
+   "source": "gemini:sprites-mixed-20.png#9",
+   "atlas": "desert",
+   "rect": [
+    1429,
+    618,
+    153,
+    127
+   ]
+  },
+  "hoodoo": {
+   "kind": "rock",
+   "biomes": [
+    "canyon",
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "climb"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    5.6,
+    9.22
+   ],
+   "height_m": 8.09,
+   "footprint_r": 2.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    55.9,
+    136.5
+   ],
+   "source": "gemini:sprites-mixed-20.png#10",
+   "atlas": "desert",
+   "rect": [
+    1119,
+    618,
+    112,
+    151
+   ]
+  },
+  "red_stump_rock": {
+   "kind": "rock",
+   "biomes": [
+    "canyon",
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.5,
+    4.58
+   ],
+   "height_m": 4.06,
+   "footprint_r": 1.8,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    48.9,
+    68.5
+   ],
+   "source": "gemini:sprites-mixed-20.png#11",
+   "atlas": "desert",
+   "rect": [
+    1584,
+    618,
+    90,
+    75
+   ]
+  },
+  "rubble_pile": {
+   "kind": "rock",
+   "biomes": [
+    "canyon",
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "mine"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.2,
+    2.5
+   ],
+   "height_m": 2.08,
+   "footprint_r": 1.2,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    32.8,
+    36.0
+   ],
+   "source": "gemini:sprites-mixed-20.png#12",
+   "atlas": "desert",
+   "rect": [
+    321,
+    956,
+    64,
+    41
+   ]
+  },
+  "flat_rock": {
+   "kind": "rock",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover_low",
+    "sit"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.0,
+    2.87
+   ],
+   "height_m": 2.47,
+   "footprint_r": 1.8,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    45.1,
+    42.5
+   ],
+   "source": "gemini:sprites-mixed-20.png#13",
+   "atlas": "desert",
+   "rect": [
+    239,
+    956,
+    80,
+    47
+   ]
+  },
+  "split_rock": {
+   "kind": "rock",
+   "biomes": [
+    "canyon",
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "hide"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.4,
+    3.54
+   ],
+   "height_m": 3.13,
+   "footprint_r": 1.4,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    36.7,
+    53.2
+   ],
+   "source": "gemini:sprites-mixed-20.png#14",
+   "atlas": "desert",
+   "rect": [
+    1914,
+    618,
+    68,
+    58
+   ]
+  },
+  "bones": {
+   "kind": "debris",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "search",
+    "trail"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    2.0,
+    1.4
+   ],
+   "height_m": 1.18,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    19.3,
+    20.3
+   ],
+   "source": "gemini:sprites-mixed-20.png#15",
+   "atlas": "desert",
+   "rect": [
+    702,
+    956,
+    40,
+    23
+   ]
+  },
+  "scrap_sheet": {
+   "kind": "debris",
+   "biomes": [
+    "desert",
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "salvage",
+    "trail"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    2.6,
+    2.14
+   ],
+   "height_m": 1.78,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    20.6,
+    31.2
+   ],
+   "source": "gemini:sprites-mixed-20.png#16",
+   "atlas": "desert",
+   "rect": [
+    483,
+    956,
+    52,
+    35
+   ]
+  },
+  "rusty_pipe": {
+   "kind": "debris",
+   "biomes": [
+    "desert",
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "salvage",
+    "trail"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.0,
+    2.44
+   ],
+   "height_m": 2.12,
+   "footprint_r": 0.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    10.0,
+    35.8
+   ],
+   "source": "gemini:sprites-mixed-20.png#17",
+   "atlas": "desert",
+   "rect": [
+    421,
+    956,
+    60,
+    40
+   ]
+  },
+  "tumbleweed": {
+   "kind": "plant",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "roll"
+   ],
+   "sway": 0.4,
+   "size_m": [
+    0.8,
+    0.98
+   ],
+   "height_m": 0.8,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    7.7,
+    14.0
+   ],
+   "source": "gemini:sprites-mixed-20.png#18",
+   "atlas": "desert",
+   "rect": [
+    764,
+    956,
+    16,
+    16
+   ]
+  },
+  "wood_marker": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trail"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.9,
+    1.83
+   ],
+   "height_m": 1.62,
+   "footprint_r": 0.1,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    5.8,
+    27.6
+   ],
+   "source": "gemini:sprites-mixed-20.png#19",
+   "atlas": "desert",
+   "rect": [
+    563,
+    956,
+    18,
+    30
+   ]
+  },
+  "boulder_a": {
+   "kind": "rock",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.0,
+    4.21
+   ],
+   "height_m": 3.89,
+   "footprint_r": 1.7,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    43.5,
+    64.7
+   ],
+   "source": "gemini:sprites-boulders-1.png#0",
+   "atlas": "desert",
+   "rect": [
+    1676,
+    618,
+    80,
+    69
+   ]
+  },
+  "boulder_cracked": {
+   "kind": "rock",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.6,
+    3.42
+   ],
+   "height_m": 3.11,
+   "footprint_r": 1.5,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    38.0,
+    52.0
+   ],
+   "source": "gemini:sprites-boulders-1.png#1",
+   "atlas": "desert",
+   "rect": [
+    75,
+    956,
+    72,
+    56
+   ]
+  },
+  "boulder_banded": {
+   "kind": "rock",
+   "biomes": [
+    "desert",
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.6,
+    3.48
+   ],
+   "height_m": 3.2,
+   "footprint_r": 1.5,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    40.1,
+    53.4
+   ],
+   "source": "gemini:sprites-boulders-1.png#2",
+   "atlas": "desert",
+   "rect": [
+    1,
+    956,
+    72,
+    57
+   ]
+  },
+  "slab_low": {
+   "kind": "rock",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover_low",
+    "sit"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.4,
+    3.17
+   ],
+   "height_m": 2.86,
+   "footprint_r": 1.9,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    50.0,
+    47.8
+   ],
+   "source": "gemini:sprites-boulders-1.png#3",
+   "atlas": "desert",
+   "rect": [
+    149,
+    956,
+    88,
+    52
+   ]
+  },
+  "rock_cleft": {
+   "kind": "rock",
+   "biomes": [
+    "desert",
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "hide"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.6,
+    3.72
+   ],
+   "height_m": 3.43,
+   "footprint_r": 1.5,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    38.8,
+    57.2
+   ],
+   "source": "gemini:sprites-boulders-1.png#4",
+   "atlas": "desert",
+   "rect": [
+    1840,
+    618,
+    72,
+    61
+   ]
+  },
+  "rock_cluster": {
+   "kind": "rock",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.0,
+    3.78
+   ],
+   "height_m": 3.5,
+   "footprint_r": 1.6,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    49.2,
+    58.3
+   ],
+   "source": "gemini:sprites-boulders-1.png#5",
+   "atlas": "desert",
+   "rect": [
+    1758,
+    618,
+    80,
+    62
+   ]
+  },
+  "mesa_butte": {
+   "kind": "landmark",
+   "biomes": [
+    "desert",
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "climb",
+    "view"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    57.6,
+    60.06
+   ],
+   "height_m": 55.41,
+   "footprint_r": 26.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    371.3,
+    576.3
+   ],
+   "source": "gemini:sprites-landmarks-6.png#0",
+   "atlas": "desert",
+   "rect": [
+    1,
+    1,
+    720,
+    615
+   ]
+  },
+  "rock_arch": {
+   "kind": "landmark",
+   "biomes": [
+    "desert",
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "walk_under",
+    "view"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    42.0,
+    32.81
+   ],
+   "height_m": 29.83,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    288.3,
+    312.4
+   ],
+   "source": "gemini:sprites-landmarks-6.png#1",
+   "atlas": "desert",
+   "rect": [
+    1,
+    618,
+    525,
+    336
+   ]
+  },
+  "overhang_cave": {
+   "kind": "landmark",
+   "biomes": [
+    "desert",
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "walk_in",
+    "shelter"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    40.0,
+    38.28
+   ],
+   "height_m": 35.07,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    272.4,
+    366.1
+   ],
+   "source": "gemini:sprites-landmarks-6.png#2",
+   "atlas": "desert",
+   "rect": [
+    1475,
+    1,
+    500,
+    392
+   ]
+  },
+  "balanced_rock": {
+   "kind": "landmark",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "view"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    18.96,
+    19.73
+   ],
+   "height_m": 18.15,
+   "footprint_r": 7.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    108.8,
+    188.9
+   ],
+   "source": "gemini:sprites-landmarks-6.png#3",
+   "atlas": "desert",
+   "rect": [
+    880,
+    618,
+    237,
+    202
+   ]
+  },
+  "cliff_chunk": {
+   "kind": "landmark",
+   "biomes": [
+    "desert",
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "climb"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    28.0,
+    28.91
+   ],
+   "height_m": 26.5,
+   "footprint_r": 11.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    215.9,
+    276.4
+   ],
+   "source": "gemini:sprites-landmarks-6.png#4",
+   "atlas": "desert",
+   "rect": [
+    528,
+    618,
+    350,
+    296
+   ]
+  },
+  "crater": {
+   "kind": "ground",
+   "biomes": [
+    "desert",
+    "moon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "dip"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    60.0,
+    42.58
+   ],
+   "height_m": 0.15,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    347.7,
+    404.5
+   ],
+   "source": "gemini:sprites-landmarks-6.png#5",
+   "atlas": "desert",
+   "rect": [
+    723,
+    1,
+    750,
+    436
+   ]
+  },
+  "fern": {
+   "kind": "plant",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend"
+   ],
+   "sway": 0.8,
+   "size_m": [
+    1.3,
+    1.1
+   ],
+   "height_m": 0.68,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    13.2,
+    14.2
+   ],
+   "source": "gemini:sprites-forest-20.png#0",
+   "atlas": "forest",
+   "rect": [
+    1589,
+    1,
+    26,
+    18
+   ]
+  },
+  "moss_mound": {
+   "kind": "plant",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    2.0,
+    1.22
+   ],
+   "height_m": 1.04,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    22.9,
+    18.0
+   ],
+   "source": "gemini:sprites-forest-20.png#1",
+   "atlas": "forest",
+   "rect": [
+    1511,
+    1,
+    40,
+    20
+   ]
+  },
+  "berry_bush": {
+   "kind": "plant",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "search",
+    "forage"
+   ],
+   "sway": 0.5,
+   "size_m": [
+    1.6,
+    1.34
+   ],
+   "height_m": 1.12,
+   "footprint_r": 0.5,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    15.9,
+    19.3
+   ],
+   "source": "gemini:sprites-forest-20.png#2",
+   "atlas": "forest",
+   "rect": [
+    1477,
+    1,
+    32,
+    22
+   ]
+  },
+  "pine_litter": {
+   "kind": "ground",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "burn"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.7,
+    1.16
+   ],
+   "height_m": 0.15,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    19.6,
+    15.9
+   ],
+   "source": "gemini:sprites-forest-20.png#3",
+   "atlas": "forest",
+   "rect": [
+    1553,
+    1,
+    34,
+    19
+   ]
+  },
+  "clover": {
+   "kind": "plant",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.4,
+   "size_m": [
+    1.6,
+    1.04
+   ],
+   "height_m": 0.7,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    15.6,
+    15.5
+   ],
+   "source": "gemini:sprites-forest-20.png#4",
+   "atlas": "forest",
+   "rect": [
+    1617,
+    1,
+    32,
+    17
+   ]
+  },
+  "spruce": {
+   "kind": "tree",
+   "biomes": [
+    "forest",
+    "cold"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade",
+    "sway"
+   ],
+   "sway": 0.12,
+   "size_m": [
+    16.65,
+    26.31
+   ],
+   "height_m": 23.19,
+   "footprint_r": 0.8,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    162.5,
+    395.9
+   ],
+   "source": "gemini:sprites-forest-20.png#5",
+   "atlas": "forest",
+   "rect": [
+    1,
+    1,
+    333,
+    431
+   ]
+  },
+  "pine": {
+   "kind": "tree",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade",
+    "sway"
+   ],
+   "sway": 0.12,
+   "size_m": [
+    14.88,
+    25.29
+   ],
+   "height_m": 22.52,
+   "footprint_r": 0.8,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    92.8,
+    237.6
+   ],
+   "source": "gemini:sprites-forest-20.png#6",
+   "atlas": "forest",
+   "rect": [
+    532,
+    1,
+    186,
+    259
+   ]
+  },
+  "birch": {
+   "kind": "tree",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade",
+    "sway"
+   ],
+   "sway": 0.18,
+   "size_m": [
+    9.7,
+    19.65
+   ],
+   "height_m": 17.46,
+   "footprint_r": 0.5,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    96.0,
+    297.1
+   ],
+   "source": "gemini:sprites-forest-20.png#7",
+   "atlas": "forest",
+   "rect": [
+    336,
+    1,
+    194,
+    322
+   ]
+  },
+  "shelf_stump": {
+   "kind": "prop",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "sit",
+    "search"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.45,
+    1.71
+   ],
+   "height_m": 1.51,
+   "footprint_r": 0.6,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    14.3,
+    25.7
+   ],
+   "source": "gemini:sprites-forest-20.png#8",
+   "atlas": "forest",
+   "rect": [
+    1418,
+    1,
+    29,
+    28
+   ]
+  },
+  "mossy_log": {
+   "kind": "prop",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "cover_low",
+    "vault"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    5.0,
+    4.27
+   ],
+   "height_m": 3.65,
+   "footprint_r": 0.7,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    22.7,
+    62.8
+   ],
+   "source": "gemini:sprites-forest-20.png#9",
+   "atlas": "forest",
+   "rect": [
+    754,
+    1,
+    100,
+    70
+   ]
+  },
+  "granite_boulder": {
+   "kind": "rock",
+   "biomes": [
+    "forest",
+    "cold"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.2,
+    3.42
+   ],
+   "height_m": 2.98,
+   "footprint_r": 1.4,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    37.8,
+    50.9
+   ],
+   "source": "gemini:sprites-forest-20.png#10",
+   "atlas": "forest",
+   "rect": [
+    918,
+    1,
+    64,
+    56
+   ]
+  },
+  "mossy_boulder": {
+   "kind": "rock",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "climb"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.2,
+    3.05
+   ],
+   "height_m": 2.66,
+   "footprint_r": 1.8,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    40.3,
+    45.5
+   ],
+   "source": "gemini:sprites-forest-20.png#11",
+   "atlas": "forest",
+   "rect": [
+    1132,
+    1,
+    84,
+    50
+   ]
+  },
+  "slab_stack": {
+   "kind": "rock",
+   "biomes": [
+    "forest",
+    "cold"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "climb"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.2,
+    3.3
+   ],
+   "height_m": 2.87,
+   "footprint_r": 1.8,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    44.8,
+    49.1
+   ],
+   "source": "gemini:sprites-forest-20.png#12",
+   "atlas": "forest",
+   "rect": [
+    984,
+    1,
+    84,
+    54
+   ]
+  },
+  "gravel_patch": {
+   "kind": "ground",
+   "biomes": [
+    "forest",
+    "any"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    4.0,
+    2.56
+   ],
+   "height_m": 0.15,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    40.0,
+    37.9
+   ],
+   "source": "gemini:sprites-forest-20.png#13",
+   "atlas": "forest",
+   "rect": [
+    1300,
+    1,
+    80,
+    42
+   ]
+  },
+  "root_patch": {
+   "kind": "ground",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    4.0,
+    2.69
+   ],
+   "height_m": 0.15,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    40.0,
+    39.8
+   ],
+   "source": "gemini:sprites-forest-20.png#14",
+   "atlas": "forest",
+   "rect": [
+    1218,
+    1,
+    80,
+    44
+   ]
+  },
+  "lamp_post": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "light"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.6,
+    4.52
+   ],
+   "height_m": 4.04,
+   "footprint_r": 0.15,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    7.7,
+    68.2
+   ],
+   "source": "gemini:sprites-forest-20.png#15",
+   "atlas": "forest",
+   "rect": [
+    720,
+    1,
+    32,
+    74
+   ]
+  },
+  "fence": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "cover_low"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.0,
+    3.11
+   ],
+   "height_m": 2.74,
+   "footprint_r": 0.1,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    14.8,
+    46.9
+   ],
+   "source": "gemini:sprites-forest-20.png#16",
+   "atlas": "forest",
+   "rect": [
+    1070,
+    1,
+    60,
+    51
+   ]
+  },
+  "cairn": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trail"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.7,
+    1.83
+   ],
+   "height_m": 1.63,
+   "footprint_r": 0.5,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    17.4,
+    27.7
+   ],
+   "source": "gemini:sprites-forest-20.png#17",
+   "atlas": "forest",
+   "rect": [
+    1382,
+    1,
+    34,
+    30
+   ]
+  },
+  "ruined_arch": {
+   "kind": "landmark",
+   "biomes": [
+    "forest",
+    "ruins"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "walk_under",
+    "ruins"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.8,
+    5.76
+   ],
+   "height_m": 5.02,
+   "footprint_r": 0.6,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    36.6,
+    53.4
+   ],
+   "source": "gemini:sprites-forest-20.png#18",
+   "atlas": "forest",
+   "rect": [
+    856,
+    1,
+    60,
+    59
+   ]
+  },
+  "crate": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "cover_low",
+    "push",
+    "search"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.3,
+    1.65
+   ],
+   "height_m": 1.41,
+   "footprint_r": 0.65,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    12.7,
+    24.1
+   ],
+   "source": "gemini:sprites-forest-20.png#19",
+   "atlas": "forest",
+   "rect": [
+    1449,
+    1,
+    26,
+    27
+   ]
+  }
+ },
+ "BACKLOG": "heights/normals estimated from pictures; Blender pieces bring real passes (art-backlog.md)"
+}

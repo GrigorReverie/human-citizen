@@ -1,0 +1,155 @@
+class_name ValleyMap
+extends RefCounted
+## Pixel pivot phase 1: "Sennet Wash", a Halden side valley (Wren). The land the valley test stands on, as functions
+## (used once by the baker, tools/bake_valley.gd) and as the baked pictures the game reads (height + ground kinds).
+## Layout (Sid / Lili): the pad at (0, 0) on the dry valley floor; the creek winds down from the cold forest in the
+## east, past the pad to the south, into a seep pool in the west. The south wall steps up in a cliff band with a cave
+## mouth at its foot; a mesa stands on the north rim; a crashed hauler lies in the north-east, its debris strewn back
+## towards the pad. Up the creek the valley climbs into the forest and opens into a clearing big enough for the Brask.
+## Metres: x east, z south, y up. Baked at 2 m per texel.
+
+const X0 := -768.0
+const Z0 := -768.0
+const W := 3072.0
+const D := 1536.0
+const TEX := 2.0
+const PAD := Vector2(0, 0)
+const PAD_R := 46.0
+const PAD_Y := 0.0
+const CLEARING := Vector2(1900, 140)
+const CLEARING_R := 42.0          # room for the 58 m Brask to set down, trees close round it
+const CAVE := Vector2(520, 392)
+const MESA := Vector2(760, -430)
+const WRECK := Vector2(1080, -260)
+const POOL := Vector2(-560, 250)
+
+var _n1 := FastNoiseLite.new()
+var _n2 := FastNoiseLite.new()
+
+
+func _init() -> void:
+	_n1.seed = 7
+	_n1.frequency = 0.004
+	_n1.fractal_octaves = 4
+	_n2.seed = 11
+	_n2.frequency = 0.03
+	_n2.fractal_octaves = 2
+
+
+## the creek's line: z of its centre at this x (it starts in the forest, ends at the pool)
+static func creek_z(x: float) -> float:
+	return 205.0 + 70.0 * sin(x / 340.0 + 0.6) + 28.0 * sin(x / 97.0 + 2.0)
+
+
+static func creek_on(x: float) -> bool:
+	return x > POOL.x - 30.0 and x < 2900.0
+
+
+## 0 = dry valley, 1 = forest (by distance up the valley, ragged edge)
+func forest_k(x: float, z: float) -> float:
+	var edge := 1280.0 + 140.0 * _n1.get_noise_2d(z * 0.6, 40.0)
+	var k := smoothstep(edge - 90.0, edge + 160.0, x)
+	# a ribbon of green along the creek reaches further down the valley
+	var cz := creek_z(x)
+	var near := 1.0 - smoothstep(18.0, 70.0, absf(z - cz))
+	k = maxf(k, near * smoothstep(700.0, 1250.0, x) * 0.8)
+	return clampf(k, 0.0, 1.0)
+
+
+func height(x: float, z: float) -> float:
+	var cz := creek_z(x)
+	var floor_y := 0.018 * maxf(x, 0.0) + 0.004 * minf(x, 0.0)
+	# the valley floor follows the creek's line loosely; the walls rise either side
+	var mid := cz * 0.35
+	var off := z - mid
+	var wall := 0.0
+	# north wall: soft slopes up to the rim (mesa side)
+	if off < 0.0:
+		wall = smoothstep(230.0, 520.0, -off) * 70.0
+	else:
+		# south wall: a cliff band (steep step) above a talus slope
+		var d := off
+		wall = smoothstep(150.0, 230.0, d) * 10.0 + smoothstep(228.0, 246.0, d) * 34.0 + smoothstep(260.0, 560.0, d) * 40.0
+	var y := floor_y + wall
+	y += _n1.get_noise_2d(x, z) * 7.0 * (0.35 + 0.65 * smoothstep(80.0, 400.0, absf(off)))
+	y += _n2.get_noise_2d(x, z) * 0.6
+	# forest country rolls more
+	y += forest_k(x, z) * _n1.get_noise_2d(x * 1.7 + 300.0, z * 1.7) * 9.0
+	# creek channel
+	if creek_on(x):
+		var dc := absf(z - cz)
+		y -= (1.0 - smoothstep(3.0, 15.0, dc)) * 2.4
+	# seep pool at the west end
+	var dp := Vector2(x, z).distance_to(POOL)
+	y -= (1.0 - smoothstep(20.0, 60.0, dp)) * 3.0
+	# the pad: flat
+	# the square pad (72 m) sits flush: flat to 40 m out on both axes, easing into the land over 70 m (no berm)
+	var pq := maxf(absf(x - PAD.x), absf(z - PAD.y))
+	y = lerpf(PAD_Y, y, smoothstep(40.0, 110.0, pq))
+	# the forest clearing: gentle and level enough for the Brask
+	var cd := Vector2(x, z).distance_to(CLEARING)
+	var cy := 0.018 * CLEARING.x + 1.0
+	y = lerpf(cy, y, smoothstep(CLEARING_R * 0.6, CLEARING_R + 40.0, cd))
+	# the wreck sits in a scraped furrow
+	var wd := Vector2(x, z) - WRECK
+	var along := wd.dot(Vector2(0.94, 0.34))
+	var across := wd.dot(Vector2(-0.34, 0.94))
+	if along > -150.0 and along < 30.0:
+		y -= (1.0 - smoothstep(4.0, 12.0, absf(across))) * 1.3 * smoothstep(-150.0, -60.0, along)
+	return y
+
+
+## water depth (m) of the creek / pool at a point (0 = dry)
+func water(x: float, z: float) -> float:
+	var w := 0.0
+	if creek_on(x):
+		var dc := absf(z - creek_z(x))
+		w = (1.0 - smoothstep(2.0, 7.5 + 2.0 * sin(x * 0.03), dc)) * 0.9
+	var dp := Vector2(x, z).distance_to(POOL)
+	w = maxf(w, (1.0 - smoothstep(28.0, 46.0, dp)) * 2.0)
+	return w
+
+
+## bare rock (cliff faces, talus) 0..1
+func rock(x: float, z: float) -> float:
+	var off := z - creek_z(x) * 0.35
+	var r := 0.0
+	if off > 0.0:
+		r = smoothstep(220.0, 232.0, off) * (1.0 - smoothstep(250.0, 262.0, off))
+	return r
+
+
+## the pictures the game reads: height (16 bit in R + G, y = -20 + v * 120 / 65535 ... see H0 / H1) and ground kinds
+## (R forest, G water depth / 2, B rock, A path)
+const H0 := -20.0
+const H1 := 140.0
+
+
+func bake(path_h: String, path_k: String) -> void:
+	var nx := int(W / TEX)
+	var nz := int(D / TEX)
+	var ih := Image.create(nx, nz, false, Image.FORMAT_RGBA8)
+	var ik := Image.create(nx, nz, false, Image.FORMAT_RGBA8)
+	for j in nz:
+		var z := Z0 + (j + 0.5) * TEX
+		for i in nx:
+			var x := X0 + (i + 0.5) * TEX
+			var y := height(x, z)
+			var v := int(clampf((y - H0) / (H1 - H0), 0.0, 1.0) * 65535.0)
+			ih.set_pixel(i, j, Color8(v >> 8, v & 255, 0, 255))
+			ik.set_pixel(i, j, Color(forest_k(x, z), clampf(water(x, z) / 2.0, 0.0, 1.0), rock(x, z), path_k(x, z)))
+	ih.save_png(path_h)
+	ik.save_png(path_k)
+
+
+## worn path: pad to creek, along the creek to the forest (people walk it)
+func path_k(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	var best := 1.0e9
+	var pts := [Vector2(30, 40), Vector2(90, 150), Vector2(260, 175), Vector2(520, 160), Vector2(900, 150), Vector2(1300, 60), Vector2(1600, 90), Vector2(1840, 130)]
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+		best = minf(best, p.distance_to(a.lerp(b, t)))
+	return 1.0 - smoothstep(0.8, 2.2, best + _n2.get_noise_2d(x * 3.0, z * 3.0) * 0.8)

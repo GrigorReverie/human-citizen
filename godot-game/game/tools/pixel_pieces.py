@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Pixel pivot: turn picture sheets into library pieces (colour + normal/height atlases + pieces.json).
+
+Each piece is one standard library piece (plan "Move to pixel art game"): the picture, a normal + height map for live
+light and shadow, its real size and ground anchor, a footprint and height for shadows and walking, and tags (kind, biome,
+tech, wear, mechanics, tint slots) so the world engine can pick it later.
+
+Sources today: Grigor's Gemini sheets on chroma green (look-ref/gemini-desert/). The same script takes Blender renders
+later (a sheet of renders on green, or one file per piece with alpha).
+
+  python3 tools/pixel_pieces.py <sheet dir> <out dir: res pixel/atlas>
+
+Height and normals are estimated from the picture (silhouette dome + luminance detail), like Laigter does; a Blender
+piece can bring its real height/normal passes instead (see BACKLOG in pieces.json).
+"""
+import json
+import math
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+M_PER_PX = 0.08          # target art density: 8 cm per texel (closest zoom shows ~8.5 cm per art pixel)
+COS_P = math.cos(math.radians(35.0))   # a vertical metre shows this tall on screen (camera 35 deg down)
+
+# name, kind, size key ("h" = real height in m, "w" = real width in m), value, biomes, mechanics, sway, footprint r (m)
+SHEETS = {
+    "sprites-mixed-20.png": (4, 5, [
+        ("sage_bush", "plant", "w", 1.4, ["desert", "scrub"], ["sway", "search"], 0.5, 0.5),
+        ("dry_grass", "plant", "w", 1.1, ["desert", "scrub"], ["sway", "bend"], 1.0, 0.0),
+        ("yucca", "plant", "w", 1.2, ["desert", "scrub"], ["sway", "bend"], 0.8, 0.3),
+        ("dead_shrub", "plant", "w", 1.6, ["desert"], ["sway", "burn"], 0.3, 0.4),
+        ("pampas", "plant", "w", 1.6, ["desert", "shore"], ["sway", "bend"], 1.0, 0.2),
+        ("barrel_cactus", "plant", "h", 0.9, ["desert"], [], 0.0, 0.4),
+        ("saguaro", "plant", "h", 7.0, ["desert"], ["cover"], 0.05, 0.6),
+        ("prickly_pear", "plant", "h", 1.5, ["desert"], [], 0.05, 0.6),
+        ("dead_tree", "tree", "h", 6.0, ["desert", "canyon"], ["cover", "burn"], 0.08, 0.5),
+        ("acacia", "tree", "h", 6.5, ["desert", "scrub"], ["cover", "shade"], 0.3, 0.5),
+        ("hoodoo", "rock", "h", 8.0, ["canyon", "desert"], ["cover", "climb"], 0.0, 2.0),
+        ("red_stump_rock", "rock", "w", 4.5, ["canyon", "desert"], ["cover"], 0.0, 1.8),
+        ("rubble_pile", "rock", "w", 3.2, ["canyon", "desert"], ["mine"], 0.0, 1.2),
+        ("flat_rock", "rock", "w", 4.0, ["desert"], ["cover_low", "sit"], 0.0, 1.8),
+        ("split_rock", "rock", "w", 3.4, ["canyon", "desert"], ["cover", "hide"], 0.0, 1.4),
+        ("bones", "debris", "w", 2.0, ["desert"], ["search", "trail"], 0.0, 0.0),
+        ("scrap_sheet", "debris", "w", 2.6, ["desert", "any"], ["salvage", "trail"], 0.0, 0.0),
+        ("rusty_pipe", "debris", "w", 3.0, ["desert", "any"], ["salvage", "trail"], 0.0, 0.3),
+        ("tumbleweed", "plant", "w", 0.8, ["desert"], ["roll"], 0.4, 0.0),
+        ("wood_marker", "prop", "h", 1.6, ["any"], ["trail"], 0.0, 0.1),
+    ]),
+    "sprites-forest-20.png": (4, 5, [
+        ("fern", "plant", "w", 1.3, ["forest"], ["sway", "bend"], 0.8, 0.0),
+        ("moss_mound", "plant", "w", 2.0, ["forest"], [], 0.0, 0.0),
+        ("berry_bush", "plant", "w", 1.6, ["forest"], ["sway", "search", "forage"], 0.5, 0.5),
+        ("pine_litter", "ground", "w", 1.7, ["forest"], ["burn"], 0.0, 0.0),
+        ("clover", "plant", "w", 1.6, ["forest"], ["sway"], 0.4, 0.0),
+        ("spruce", "tree", "h", 20.0, ["forest", "cold"], ["cover", "shade", "sway"], 0.12, 0.8),
+        ("pine", "tree", "h", 22.0, ["forest"], ["cover", "shade", "sway"], 0.12, 0.8),
+        ("birch", "tree", "h", 16.0, ["forest"], ["cover", "shade", "sway"], 0.18, 0.5),
+        ("shelf_stump", "prop", "h", 1.5, ["forest"], ["sit", "search"], 0.0, 0.6),
+        ("mossy_log", "prop", "w", 5.0, ["forest"], ["cover_low", "vault"], 0.0, 0.7),
+        ("granite_boulder", "rock", "w", 3.2, ["forest", "cold"], ["cover"], 0.0, 1.4),
+        ("mossy_boulder", "rock", "w", 4.2, ["forest"], ["cover", "climb"], 0.0, 1.8),
+        ("slab_stack", "rock", "w", 4.2, ["forest", "cold"], ["cover", "climb"], 0.0, 1.8),
+        ("gravel_patch", "ground", "w", 4.0, ["forest", "any"], [], 0.0, 0.0),
+        ("root_patch", "ground", "w", 4.0, ["forest"], [], 0.0, 0.0),
+        ("lamp_post", "prop", "h", 4.0, ["town", "any"], ["light"], 0.0, 0.15),
+        ("fence", "prop", "w", 3.0, ["town", "any"], ["cover_low"], 0.0, 0.1),
+        ("cairn", "prop", "h", 1.6, ["any"], ["trail"], 0.0, 0.5),
+        ("ruined_arch", "landmark", "h", 5.0, ["forest", "ruins"], ["walk_under", "ruins"], 0.0, 0.6),
+        ("crate", "prop", "w", 1.3, ["any"], ["cover_low", "push", "search"], 0.0, 0.65),
+    ]),
+    "sprites-boulders-1.png": (2, 3, [
+        ("boulder_a", "rock", "w", 4.0, ["desert"], ["cover"], 0.0, 1.7),
+        ("boulder_cracked", "rock", "w", 3.6, ["desert"], ["cover"], 0.0, 1.5),
+        ("boulder_banded", "rock", "w", 3.6, ["desert", "canyon"], ["cover"], 0.0, 1.5),
+        ("slab_low", "rock", "w", 4.4, ["desert"], ["cover_low", "sit"], 0.0, 1.9),
+        ("rock_cleft", "rock", "w", 3.6, ["desert", "canyon"], ["cover", "hide"], 0.0, 1.5),
+        ("rock_cluster", "rock", "w", 4.0, ["desert"], ["cover"], 0.0, 1.6),
+    ]),
+    "sprites-landmarks-6.png": (2, 3, [
+        ("mesa_butte", "landmark", "h", 55.0, ["desert", "canyon"], ["climb", "view"], 0.0, 26.0),
+        ("rock_arch", "landmark", "w", 42.0, ["desert", "canyon"], ["walk_under", "view"], 0.0, 0.0),
+        ("overhang_cave", "landmark", "w", 40.0, ["desert", "canyon"], ["walk_in", "shelter"], 0.0, 0.0),
+        ("balanced_rock", "landmark", "h", 18.0, ["desert"], ["view"], 0.0, 7.0),
+        ("cliff_chunk", "landmark", "w", 28.0, ["desert", "canyon"], ["cover", "climb"], 0.0, 11.0),
+        ("crater", "ground", "w", 60.0, ["desert", "moon"], ["dip"], 0.0, 0.0),
+    ]),
+}
+
+
+def key_green(rgb: np.ndarray) -> np.ndarray:
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    green = (g > 120) & (g > r * 1.35) & (g > b * 1.35)
+    return ~green
+
+
+def despill(rgb: np.ndarray) -> np.ndarray:
+    out = rgb.copy()
+    r, g, b = out[..., 0], out[..., 1], out[..., 2]
+    lim = np.maximum(r, b) * 1.05 + 4
+    out[..., 1] = np.minimum(g, lim)
+    return out
+
+
+def cut(sheet: np.ndarray, rows: int, cols: int):
+    h, w = sheet.shape[:2]
+    mask = key_green(sheet)
+    mask = ndimage.binary_opening(mask, iterations=1)
+    lab, n = ndimage.label(ndimage.binary_dilation(mask, iterations=3))
+    cells = [[] for _ in range(rows * cols)]
+    for i, sl in enumerate(ndimage.find_objects(lab)):
+        if sl is None:
+            continue
+        comp = (lab[sl] == i + 1) & mask[sl]
+        area = comp.sum()
+        if area < 12:
+            continue
+        cy = (sl[0].start + sl[0].stop) / 2
+        cx = (sl[1].start + sl[1].stop) / 2
+        ci = min(rows - 1, int(cy / h * rows)) * cols + min(cols - 1, int(cx / w * cols))
+        cells[ci].append((sl, comp, area))
+    out = []
+    for ci in range(rows * cols):
+        parts = cells[ci]
+        if not parts:
+            out.append(None)
+            continue
+        big = max(p[2] for p in parts)
+        parts = [p for p in parts if p[2] > big * 0.002]
+        y0 = min(p[0][0].start for p in parts)
+        y1 = max(p[0][0].stop for p in parts)
+        x0 = min(p[0][1].start for p in parts)
+        x1 = max(p[0][1].stop for p in parts)
+        m = np.zeros((y1 - y0, x1 - x0), bool)
+        for sl, comp, _ in parts:
+            m[sl[0].start - y0:sl[0].stop - y0, sl[1].start - x0:sl[1].stop - x0] |= comp
+        rgb = sheet[y0:y1, x0:x1].astype(np.float32)
+        out.append((rgb, m))
+    return out
+
+
+def resize(arr: np.ndarray, size, resample=Image.BOX) -> np.ndarray:
+    if arr.dtype == bool:
+        im = Image.fromarray((arr * 255).astype(np.uint8))
+        return np.asarray(im.resize(size, resample)).astype(np.float32) / 255.0
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    return np.asarray(im.resize(size, resample)).astype(np.float32)
+
+
+def build_piece(rgb, mask, spec):
+    name, kind, key, val, biomes, mech, sway, foot = spec
+    rgb = despill(rgb)
+    # the anti-aliased rim is mixed with the key green: drop it (2 px on big pictures)
+    er = 2 if min(mask.shape) > 120 else 1
+    mask = ndimage.binary_erosion(mask, iterations=er) | (ndimage.binary_erosion(mask, iterations=er) == 0) & False
+    h0, w0 = mask.shape
+    # ground anchor: centre of the lowest solid band (the main body, not stray pebbles)
+    body = ndimage.binary_erosion(mask, iterations=2) if mask.sum() > 400 else mask
+    rows = np.where(body.any(axis=1))[0]
+    ybot = rows.max() if len(rows) else h0 - 1
+    band = body[max(0, int(ybot - (ybot - rows.min()) * 0.12)):ybot + 1]
+    xs = np.where(band.any(axis=0))[0]
+    ax = (xs.min() + xs.max()) / 2.0 if len(xs) else w0 / 2.0
+    ay = ybot - (ybot - rows.min()) * 0.04 if len(rows) else h0
+    # real size: from width (things seen across) or height (upright things)
+    if key == "w":
+        mpp = val / w0
+    else:
+        mpp = val * COS_P / max(1.0, ay - rows.min())
+    tgt = 0.08 if (kind == "landmark" or val > 20) else 0.05
+    scale = mpp / tgt
+    nw, nh = max(2, int(round(w0 * scale))), max(2, int(round(h0 * scale)))
+    a = resize(mask, (nw, nh))
+    c = resize(rgb * mask[..., None], (nw, nh))
+    c = c / np.maximum(a[..., None], 1e-3)
+    am = a > 0.5
+    # rim pixels: no green cast left from the key
+    rim = am & ~ndimage.binary_erosion(am, iterations=1)
+    g_lim = np.maximum(c[..., 0], c[..., 2]) * 0.98
+    c[..., 1] = np.where(rim & (c[..., 1] > g_lim) & (c[..., 1] > c[..., 0] * 1.05), g_lim, c[..., 1])
+    # delight: soften the baked sun so the live light can play (keep 60% of the painted shading)
+    lum = c @ np.array([0.3, 0.59, 0.11], np.float32)
+    blur = ndimage.gaussian_filter(np.where(am, lum, 0), 6) / np.maximum(ndimage.gaussian_filter(am.astype(np.float32), 6), 1e-3)
+    mean = lum[am].mean() if am.any() else 128
+    big_shade = blur / max(mean, 1)
+    c = c / np.clip(big_shade, 0.55, 1.8)[..., None] ** 0.4
+    # pseudo height: dome from the silhouette + painted detail
+    dist = ndimage.distance_transform_edt(am)
+    dome = np.sqrt(np.clip(dist / max(dist.max(), 1), 0, 1))
+    detail = (lum - ndimage.gaussian_filter(lum, 2)) / 255.0
+    ph = dome * max(4.0, dist.max() * 0.6) + detail * 6.0
+    ph = ndimage.gaussian_filter(ph, 0.7)
+    gy, gx = np.gradient(ph)
+    nx, ny = -gx, gy               # view space: x right, y up (image rows go down)
+    nz = np.ones_like(nx) * 1.6
+    ln = np.sqrt(nx * nx + ny * ny + nz * nz)
+    nx, ny = nx / ln, ny / ln
+    # height above ground per pixel (m): how far above the anchor row it shows, as upright stuff (capped by the dome)
+    ay_s, ax_s = ay * scale, ax * scale
+    yy = np.arange(nh, dtype=np.float32)[:, None].repeat(nw, 1)
+    up = np.clip((ay_s - yy) * tgt / COS_P, 0, None)
+    top = up[am].max() if am.any() else 1.0
+    if kind in ("ground",):
+        hm = np.clip(dome * 0.15, 0, 1) * 0.0
+        height_m = 0.15
+    elif kind in ("tree", "landmark") or key == "h":
+        hm = up
+        height_m = float(top)
+    else:   # mounds: rocks, bushes. Lower in front, highest at the top of the dome
+        hm = np.minimum(up, dome * top * 1.15)
+        height_m = float(top)
+    hfrac = np.clip(hm / max(height_m, 0.01), 0, 1)
+    col = np.dstack([np.clip(c, 0, 255), a * 255]).astype(np.uint8)
+    nrm = np.dstack([(nx * 0.5 + 0.5) * 255, (ny * 0.5 + 0.5) * 255, hfrac * 255, a * 255]).astype(np.uint8)
+    meta = {
+        "kind": kind, "biomes": biomes, "tech": "frontier" if kind in ("prop", "debris") else "natural", "wear": "worn" if kind in ("prop", "debris") else "new",
+        "mechanics": mech, "sway": sway, "size_m": [round(nw * tgt, 2), round(nh * tgt / COS_P, 2)],
+        "height_m": round(height_m, 2), "footprint_r": foot, "tint_slots": ["biome"] if kind in ("plant", "tree", "ground", "rock", "landmark") else ["faction"],
+        "states": {}, "m_per_px": tgt, "anchor": [round(ax_s, 1), round(ay_s, 1)],
+    }
+    return col, nrm, meta
+
+
+def pack(items, width=2048):
+    # simple shelf packer, tallest first
+    order = sorted(range(len(items)), key=lambda i: -items[i][0].shape[0])
+    x = y = shelf = 0
+    pos = {}
+    for i in order:
+        h, w = items[i][0].shape[:2]
+        if w + 2 > width:
+            raise SystemExit("piece too wide: %d" % w)
+        if x + w + 2 > width:
+            x, y, shelf = 0, y + shelf + 2, 0
+        pos[i] = (x + 1, y + 1)
+        x += w + 2
+        shelf = max(shelf, h)
+    height = y + shelf + 2
+    height = 1 << (int(height - 1).bit_length())
+    return pos, height
+
+
+def main():
+    src, out = sys.argv[1], sys.argv[2]
+    os.makedirs(out, exist_ok=True)
+    groups = {"desert": [], "forest": []}
+    for fname, (rows, cols, specs) in SHEETS.items():
+        sheet = np.asarray(Image.open(os.path.join(src, fname)).convert("RGB")).astype(np.float32)
+        cells = cut(sheet, rows, cols)
+        for i, spec in enumerate(specs):
+            if cells[i] is None:
+                print("missing", spec[0])
+                continue
+            col, nrm, meta = build_piece(cells[i][0], cells[i][1], spec)
+            meta["source"] = "gemini:%s#%d" % (fname, i)
+            g = "forest" if fname.startswith("sprites-forest") else "desert"
+            groups[g].append((col, nrm, spec[0], meta))
+            print("%-16s %4dx%-4d %5.1f m tall" % (spec[0], col.shape[1], col.shape[0], meta["height_m"]))
+    lib = {"version": 1, "m_per_px": M_PER_PX, "atlases": {}, "pieces": {},
+           "BACKLOG": "heights/normals estimated from pictures; Blender pieces bring real passes (art-backlog.md)"}
+    for g, items in groups.items():
+        pos, h = pack(items)
+        A = np.zeros((h, 2048, 4), np.uint8)
+        N = np.zeros((h, 2048, 4), np.uint8)
+        N[..., 0:2] = 128
+        for i, (col, nrm, name, meta) in enumerate(items):
+            x, y = pos[i]
+            ph, pw = col.shape[:2]
+            A[y:y + ph, x:x + pw] = col
+            N[y:y + ph, x:x + pw] = nrm
+            meta["atlas"] = g
+            meta["rect"] = [x, y, pw, ph]
+            lib["pieces"][name] = meta
+        Image.fromarray(A).save(os.path.join(out, "%s_col.png" % g), optimize=True)
+        Image.fromarray(N).save(os.path.join(out, "%s_nh.png" % g), optimize=True)
+        lib["atlases"][g] = {"col": "res://pixel/atlas/%s_col.png" % g, "nh": "res://pixel/atlas/%s_nh.png" % g, "size": [2048, h]}
+        print(g, "atlas 2048 x", h)
+    with open(os.path.join(out, "pieces.json"), "w") as f:
+        json.dump(lib, f, indent=1)
+
+
+if __name__ == "__main__":
+    main()

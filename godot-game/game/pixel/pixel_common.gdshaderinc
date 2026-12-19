@@ -1,0 +1,90 @@
+// Pixel pivot: what every flat pixel piece and the pixel ground share on top of the game's light (light_common).
+// Glow lamps: many cheap lamps without shadows (pad lamps, lanterns, nav lights, campfire), set per material by
+// PixelWorld each frame (the 4 moving lamps with shadows stay in light_common: flashlight, landing lights).
+// Wind: one shared field (direction, strength, gusts) every swaying thing reads, so grass, trees and dust lean together.
+// Cloud shadows: soft blotches drifting with the wind over ground and pieces alike.
+
+uniform vec4 glow_p[16];          // xyz position, w reach (m)
+uniform vec4 glow_c[16];          // rgb colour x power, w flicker amount
+uniform int glow_n = 0;
+uniform vec4 wind = vec4(1.0, 0.0, 0.4, 0.0);     // xz direction, strength 0..1, gust phase
+uniform vec4 cloud = vec4(0.0, 0.0, 0.0, 0.0);    // xz drift offset (m), cover 0..1, darkness
+uniform vec4 pushers[4];          // xz position, radius (m), strength (captain, crew, ship downwash)
+uniform vec4 grade = vec4(1.0, 1.0, 1.0, 0.0);    // colour grade by time and weather (rgb multiply), w haze 0..1
+uniform vec3 haze_col = vec3(0.8, 0.72, 0.6);
+
+float px_hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float px_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(px_hash(i), px_hash(i + vec2(1.0, 0.0)), f.x), mix(px_hash(i + vec2(0.0, 1.0)), px_hash(i + vec2(1.0)), f.x), f.y);
+}
+
+// 1 = open sky, down to 1 - darkness under a cloud
+float cloud_shade(vec2 xz) {
+	if (cloud.z <= 0.001) {
+		return 1.0;
+	}
+	vec2 p = (xz + cloud.xy) / 220.0;
+	float n = px_noise(p) * 0.65 + px_noise(p * 2.3 + 11.0) * 0.35;
+	float c = smoothstep(1.0 - cloud.z, 1.0 - cloud.z + 0.18, n);
+	return 1.0 - c * cloud.w;
+}
+
+vec3 glow_light(vec3 wp, vec3 n, float t) {
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 16; i++) {
+		if (i >= glow_n) {
+			break;
+		}
+		vec3 to = glow_p[i].xyz - wp;
+		float d = length(to);
+		float r = glow_p[i].w;
+		if (d < r) {
+			float fall = 1.0 / (1.0 + d * d * 9.0 / (r * r)) * (1.0 - smoothstep(r * 0.6, r, d));
+			float ndl = smoothstep(-0.2, 0.6, dot(n, to / max(d, 0.01))) * 0.7 + 0.3;
+			float fl = 1.0 - glow_c[i].w * (0.5 + 0.5 * sin(t * 13.0 + float(i) * 7.1) * sin(t * 7.3 + float(i)));
+			sum += glow_c[i].rgb * fall * ndl * fl;
+		}
+	}
+	return sum;
+}
+
+// sideways sway of a point h metres up a swaying thing at xz (m on the picture plane)
+float wind_sway(vec2 xz, float t) {
+	float g = 0.6 + 0.4 * sin(t * 0.7 + wind.w) * sin(t * 0.23 + xz.x * 0.01);
+	return wind.z * g * (0.55 + 0.45 * sin(t * 2.1 + xz.x * 0.37 + xz.y * 0.23));
+}
+
+// push away from the nearest pushers (people walking through, the ship's downwash)
+vec2 push_bend(vec2 xz) {
+	vec2 b = vec2(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 d = xz - pushers[i].xy;
+		float r = pushers[i].z;
+		float l = length(d);
+		if (r > 0.0 && l < r) {
+			b += normalize(d + vec2(0.001)) * (1.0 - l / r) * pushers[i].w;
+		}
+	}
+	return b;
+}
+
+vec3 px_grade(vec3 c, float far) {
+	c *= grade.rgb;
+	return mix(c, haze_col, clamp(far * grade.w, 0.0, 0.85));
+}
+
+// sun visibility that fades to open sky at the edge of the height buffer (outside it the buffer knows nothing)
+float px_sun(vec3 wp, vec3 n, vec2 frag) {
+	vec2 uv = (wp.xz - hf_rect.xy) / hf_rect.z;
+	float e = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y));
+	if (e <= 0.0) {
+		return 1.0;
+	}
+	return mix(1.0, sun_visibility(wp, n, frag), smoothstep(0.0, 0.05, e));
+}

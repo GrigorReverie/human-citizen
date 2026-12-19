@@ -1,0 +1,82 @@
+{
+ "brask_landed": {
+  "anchor": [
+   367.0,
+   276.0
+  ],
+  "atlas": "brask_landed",
+  "biomes": [
+   "any"
+  ],
+  "footprint_r": 0.0,
+  "height_m": 10.54,
+  "kind": "ship",
+  "m_per_px": 0.06,
+  "mechanics": [
+   "board",
+   "cover"
+  ],
+  "rect": [
+   0,
+   0,
+   872,
+   602
+  ],
+  "source": "godot bake of ships/brask/brask.glb (tools/bake_ship_sprite.gd)",
+  "states": {},
+  "sway": 0.0,
+  "tech": "industrial",
+  "tint_slots": [
+   "faction"
+  ],
+  "top": {
+   "img": "res://pixel/ships/brask_landed_hb.png",
+   "range": 24.0,
+   "size": [
+    88.0,
+    60.8
+   ]
+  },
+  "wear": "worn"
+ },
+ "brask_wreck": {
+  "anchor": [
+   350.0,
+   245.0
+  ],
+  "atlas": "brask_wreck",
+  "biomes": [
+   "any"
+  ],
+  "footprint_r": 0.0,
+  "height_m": 16.47,
+  "kind": "ship",
+  "m_per_px": 0.06,
+  "mechanics": [
+   "board",
+   "cover"
+  ],
+  "rect": [
+   0,
+   0,
+   834,
+   475
+  ],
+  "source": "godot bake of ships/brask/brask.glb (tools/bake_ship_sprite.gd)",
+  "states": {},
+  "sway": 0.0,
+  "tech": "industrial",
+  "tint_slots": [
+   "faction"
+  ],
+  "top": {
+   "img": "res://pixel/ships/brask_wreck_hb.png",
+   "range": 24.0,
+   "size": [
+    88.0,
+    60.8
+   ]
+  },
+  "wear": "wrecked"
+ }
+}
