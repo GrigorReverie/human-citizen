@@ -33,6 +33,13 @@ uniform sampler2D bake_map : hint_default_white, filter_linear_mipmap, repeat_di
 uniform int bake_src = 0;           // where this surface reads its bake: 0 nowhere, 1 the atlas (UV), 2 vertex colours
 uniform float ship_lift = 2.4;      // rest space y = Blender z + lift
 uniform float ground_h = 0.0;       // world height of the ground under the ship (bounce light)
+// merged (pixel game): many parts drawn as one mesh; each vertex names its material in UV2.x, the material's
+// values live in mat_lut (row 0 albedo + paint_zone, row 1 metal, emission, bake_src, grain, row 2 emission colour)
+uniform float merged = 0.0;
+uniform sampler2D mat_lut : filter_nearest, repeat_disable;
+varying flat vec4 m_a;
+varying flat vec4 m_b;
+varying flat vec4 m_e;
 
 varying vec3 wp;
 varying vec3 rp;
@@ -66,6 +73,16 @@ float ground_sun(vec3 p) {
 }
 
 void vertex() {
+	if (merged > 0.5) {
+		int mi = int(UV2.x + 0.5);
+		m_a = texelFetch(mat_lut, ivec2(mi, 0), 0);
+		m_b = texelFetch(mat_lut, ivec2(mi, 1), 0);
+		m_e = texelFetch(mat_lut, ivec2(mi, 2), 0);
+	} else {
+		m_a = vec4(albedo.rgb, paint_zone);
+		m_b = vec4(metal, emission, float(bake_src), grain);
+		m_e = emission_color;
+	}
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	rp = (rest_from_world * vec4(wp, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -213,17 +230,20 @@ void fragment() {
 	if (dot(n, v) < 0.0) {
 		n = -n;
 	}
-	vec3 col = albedo.rgb;
-	float met = metal;
+	vec3 col = m_a.rgb;
+	float pz = m_a.w;
+	float emi = m_b.y;
+	int bsrc = int(m_b.z + 0.5);
+	float met = m_b.x;
 	vec4 a_bake = vec4(1.0, 1.0, 0.0, 0.0);      // form shadow, crease, edge, edge shine
 	float a_h = max(wp.y - ground_h, 0.0);
 	if (art > 0.5) {
 		// ---------------------------------------------------------------- art pass: the Blender paint recipe (art_look.py)
 		col = pow(col, vec3(2.2));      // the recipe and the ship's light work in linear, like Blender
 		vec3 bk = vec3(1.0);
-		if (bake_src == 1) {
+		if (bsrc == 1) {
 			bk = texture(bake_map, UV).rgb;
-		} else if (bake_src == 2) {
+		} else if (bsrc == 2) {
 			bk = vec3(COLOR.rg, 1.0);
 		}
 		a_bake = vec4(bk.r, bk.g, 1.0 - bk.b, 0.0);
@@ -236,7 +256,7 @@ void fragment() {
 		float lod_chip = smoothstep(0.12, 0.2, mpp);     // chips (4.6 / m) melt once a pixel is ~0.2 m
 		float chipn = lod_chip > 0.99 ? 0.5 : mix(fbm3(q * 4.6), 0.5, lod_chip);
 		float crease = 1.0 - smoothstep(0.35, 1.0, bk.g);
-		if (paint_zone > 0.5) {
+		if (pz > 0.5) {
 			// panels: 2.9 x 1.45 m on the sides, 2.9 x 1.9 m on top, 1.9 x 1.45 m on the ends
 			vec2 pc = q.xz + vec2(0.37, 0.259);
 			vec2 fw = fq.xz;
@@ -303,14 +323,14 @@ void fragment() {
 			if (dec_n > 0) {
 				col = pow(apply_decals(pow(col, vec3(1.0 / 2.2)), rp, met), vec3(2.2));
 			}
-			col = mix(col, vec3(0.16, 0.12, 0.09), crease * (0.3 + 0.1 * grime) * (1.0 - emission));
+			col = mix(col, vec3(0.16, 0.12, 0.09), crease * (0.3 + 0.1 * grime) * (1.0 - emi));
 			a_bake.w = a_bake.z * met * 0.6;
 		}
 	} else {
 		// painted grain so big plates are not dead flat
 		float g = n3(rp * 0.9) * 0.6 + n3(rp * 3.1) * 0.4;
-		col *= 1.0 - grain + grain * 2.0 * g;
-		if (paint_zone > 0.5) {
+		col *= 1.0 - m_b.w + m_b.w * 2.0 * g;
+		if (pz > 0.5) {
 			// panel cells about 1.6 m, each a slightly different batch of paint
 			vec3 cell = floor(rp / vec3(1.7, 1.3, 1.5));
 			float hc = hash12(cell.xy * 1.3 + cell.z * 7.7);
@@ -350,7 +370,7 @@ void fragment() {
 	}
 	float sheen = met * pow(clamp(dot(reflect(-v, n), sun_dir), 0.0, 1.0), 12.0) * vis;
 	lit += sun_color.rgb * sheen * 0.35;
-	lit += emission_color.rgb * emission;
+	lit += m_e.rgb * emi;
 	// art pass: worn edges catch the sun
 	lit += sun_color.rgb * a_bake.w * vis * smoothstep(0.0, 0.5, dot(n, sun_dir)) * 0.10 * art;
 	ALBEDO = lit;

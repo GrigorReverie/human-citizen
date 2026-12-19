@@ -408,6 +408,7 @@ func _take_off(now := false) -> void:
 	ship = _brask_script.new()
 	ship.name = "Brask"
 	ship.solid_below = -1000.0       # no walk collision while she flies (the pixel valley walks on the picture's outline)
+	ship.merge_static = opts.get("merge", "1") != "0"   # parts that keep still draw as a few merged meshes (~300 draws down to ~10)
 	add_child(ship)
 	core = FlightCore.new()
 	core.ground = func(x: float, z: float) -> float: return ground.height_at(x, z)

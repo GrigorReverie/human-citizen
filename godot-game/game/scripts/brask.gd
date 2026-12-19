@@ -78,6 +78,14 @@ var ramp_shut := 1.0            # stern ramp, 1 shut .. 0 down on the pad (only 
 var mv_chan := {}               # channel -> Array of values
 var mv_keys := {}               # pivot name -> {channel: Array[Transform3D]} (already in the pivot's parent frame)
 var _mv_state := ""
+# merged drawing (pixel game): parts that keep still are drawn as one mesh for the hull + one per engine pod
+var merge_static := false       # set before add_child; off = every part draws on its own (the 3D game)
+var merged_on := false
+var _mg := []                   # [{mi, mat, glass_mat, img, lut, src}] while merged
+var _mg_cache := {}             # pose key -> [{node, mesh, src, glass}]
+var _mg_pk := ""
+var _mg_quiet := 0.0
+var _mg_sync := false
 
 
 func _ready() -> void:
@@ -313,6 +321,7 @@ func _material(mname: String, frame: String, dz: String, src: Material, bake := 
 		mats_by_name[mname] = []
 	mats_by_name[mname].append(m)
 	m.set_meta("decal_zone", dz)
+	m.set_meta("pkey", "%s|%d" % [mname, bake])
 	mats[key] = m
 	return m
 
@@ -368,6 +377,7 @@ func set_art(on: bool) -> void:
 	for m in mats.values():
 		if m.shader == PAINT:
 			m.set_shader_parameter("art", 1.0 if on else 0.0)
+	_mg_sync = true
 	changed.emit()
 
 
@@ -416,6 +426,10 @@ func apply_all() -> void:
 	_apply_decals()
 	_dirty_vis = false
 	moving = true
+	if merge_static:            # what is shown changed: build the merged meshes again once she keeps still
+		_merge_off()
+		_mg_cache.clear()
+		_mg_quiet = 0.0
 
 
 func _show(g: String, v: bool) -> void:
@@ -507,6 +521,8 @@ func _process(delta: float) -> void:
 	_pose()
 	_pose_moving()
 	_update_frames()
+	if merge_static:
+		_merge_step(delta)
 
 
 func _pose() -> void:
@@ -594,7 +610,9 @@ func set_exterior(v: bool) -> void:
 		return
 	exterior = v
 	for mi in mesh_instances:
-		mi.layers = 1 if v else 0
+		mi.layers = 1 if v and not merged_on else 0
+	for e in _mg:
+		e["mi"].layers = 1 if v else 0
 
 
 ## Greybox until the glb has a real ramp: cut the closed stern ramp out of the hull paint.
@@ -613,6 +631,7 @@ func set_glow(fire: Dictionary, blue := 0.0) -> void:
 			m.set_shader_parameter("emission", float(fire.get(str(i), 0.0)))
 		for m in glow_mats.get("blue%d" % i, []):
 			m.set_shader_parameter("emission", blue)
+	_mg_sync = true
 
 
 # ------------------------------------------------------------------ hits
@@ -676,3 +695,207 @@ func vent_points(breach: Dictionary) -> Array:
 		elif VENT_AT.has(room):
 			out.append([room, VENT_AT[room][0], VENT_AT[room][1].normalized()])
 	return out
+
+
+# ------------------------------------------------------------------ merged drawing (pixel game)
+## The 3D game draws ~290 parts one by one (each gear leg piece, door and pod part is its own moving piece, so each
+## needs its own draw). Once nothing has moved for a moment, the pixel game draws the hull and everything fixed to it
+## as ONE mesh and each engine pod as one more (pods tilt on their own pivots), plus glass: about 10 draws.
+## Each vertex carries its material's number in UV2.x; the values sit in a small picture the paint shader reads.
+## Anything that moves again (gear, doors, ramp, a wing breaking, damage shown) switches back to the parts first.
+func _pose_key() -> String:
+	var k := _mv_state
+	for w in breaks:
+		k += "|%.3f" % breaks[w]
+	return k
+
+
+func _merge_step(delta: float) -> void:
+	var pk := _pose_key()
+	if pk != _mg_pk:
+		_mg_pk = pk
+		_mg_quiet = 0.0
+		_merge_off()
+		return
+	_mg_quiet += delta
+	if not merged_on and _mg_quiet > 0.35:
+		_merge_on(pk)
+	if merged_on:
+		var ship_inv := Projection(global_transform.affine_inverse())
+		for e in _mg:
+			var f: String = e["frame"]
+			var x := Projection(ship_inv) if f == "ship" else Projection(pivot_rest[f] * pivots[f].global_transform.affine_inverse())
+			e["mat"].set_shader_parameter("rest_from_world", x)
+		if _mg_sync:
+			_merge_sync()
+
+
+func _merge_target(mi: MeshInstance3D) -> String:
+	var p := mi.get_parent()
+	while p and p != glb:
+		var nm := String(p.name)
+		if nm.ends_with("_ground"):
+			return ""                    # lies on the ground on its own
+		if nm.begins_with("pivot_tilt_pod_"):
+			return nm.substr(6)
+		p = p.get_parent()
+	return "ship"
+
+
+func _merge_build() -> Array:
+	var tools := {}                     # target -> {"paint": SurfaceTool, "glass": SurfaceTool, "src": [], "idx": {}, "glass_mat": m}
+	for mi in mesh_instances:
+		if not mi.is_visible_in_tree():
+			continue
+		var t := _merge_target(mi)
+		if t == "":
+			continue
+		if not tools.has(t):
+			tools[t] = {"paint": null, "glass": null, "src": [], "idx": {}, "glass_mat": null}
+		var d: Dictionary = tools[t]
+		var ref: Node3D = self if t == "ship" else pivots[t]
+		var xf := ref.global_transform.affine_inverse() * mi.global_transform
+		for s in mi.mesh.get_surface_count():
+			var m: ShaderMaterial = mi.get_surface_override_material(s)
+			var arr := mi.mesh.surface_get_arrays(s)
+			var n: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			var out := []
+			out.resize(Mesh.ARRAY_MAX)
+			out[Mesh.ARRAY_VERTEX] = arr[Mesh.ARRAY_VERTEX]
+			out[Mesh.ARRAY_NORMAL] = arr[Mesh.ARRAY_NORMAL]
+			out[Mesh.ARRAY_INDEX] = arr[Mesh.ARRAY_INDEX]
+			var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+			if uv.size() != n:
+				uv.resize(n)
+				uv.fill(Vector2.ZERO)
+			out[Mesh.ARRAY_TEX_UV] = uv
+			var col: PackedColorArray = arr[Mesh.ARRAY_COLOR] if arr[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+			if col.size() != n:
+				col.resize(n)
+				col.fill(Color.WHITE)
+			out[Mesh.ARRAY_COLOR] = col
+			var kind := "glass" if m.shader == GLASS else "paint"
+			var id := 0
+			if kind == "paint":
+				var pk: String = m.get_meta("pkey", "")
+				if not d["idx"].has(pk):
+					d["idx"][pk] = d["src"].size()
+					d["src"].append(m)
+				id = d["idx"][pk]
+			elif d["glass_mat"] == null:
+				d["glass_mat"] = m
+			var uv2 := PackedVector2Array()
+			uv2.resize(n)
+			uv2.fill(Vector2(id, 0))
+			out[Mesh.ARRAY_TEX_UV2] = uv2
+			var one := ArrayMesh.new()
+			one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+			if d[kind] == null:
+				d[kind] = SurfaceTool.new()
+			(d[kind] as SurfaceTool).append_from(one, 0, xf)
+	var res := []
+	for t in tools:
+		var d: Dictionary = tools[t]
+		var mesh := ArrayMesh.new()
+		if d["paint"]:
+			(d["paint"] as SurfaceTool).commit(mesh)
+		if d["glass"]:
+			(d["glass"] as SurfaceTool).commit(mesh)
+		res.append({"frame": t, "mesh": mesh, "src": d["src"], "glass_mat": d["glass_mat"], "has_paint": d["paint"] != null})
+	return res
+
+
+func _merge_on(pk: String) -> void:
+	if not _mg_cache.has(pk):
+		if _mg_cache.size() > 3:
+			_mg_cache.clear()
+		_mg_cache[pk] = _merge_build()
+	for b in _mg_cache[pk]:
+		var t: String = b["frame"]
+		var mi := MeshInstance3D.new()
+		mi.name = "merged_" + t
+		mi.mesh = b["mesh"]
+		mi.layers = 1 if exterior else 0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var src: Array = b["src"]
+		var img := Image.create(maxi(src.size(), 1), 3, false, Image.FORMAT_RGBAF)
+		var lut := ImageTexture.create_from_image(img)
+		var mat := ShaderMaterial.new()
+		mat.shader = PAINT
+		var first: ShaderMaterial = src[0] if src.size() > 0 else null
+		if first:
+			for u in ["art", "bake_map", "ship_lift", "wear", "grime", "rust", "fade", "swap", "ramp_open"]:
+				mat.set_shader_parameter(u, first.get_shader_parameter(u))
+		mat.set_shader_parameter("merged", 1.0)
+		mat.set_shader_parameter("mat_lut", lut)
+		# decals: the zones of this part of the ship (at most 8 in all)
+		var da := []
+		var db := []
+		var dc := []
+		var seen := {}
+		for m in src:
+			var dz: String = m.get_meta("decal_zone")
+			if dz == "" or seen.has(dz):
+				continue
+			seen[dz] = true
+			var dn: int = int(m.get_shader_parameter("dec_n"))
+			var A = m.get_shader_parameter("dec_a")
+			var B = m.get_shader_parameter("dec_b")
+			var C = m.get_shader_parameter("dec_c")
+			for i in dn:
+				if da.size() < 8:
+					da.append(A[i])
+					db.append(B[i])
+					dc.append(C[i])
+		var dn_all := da.size()
+		while da.size() < 8:
+			da.append(Vector4.ZERO)
+			db.append(Vector4.ZERO)
+			dc.append(Vector4.ZERO)
+		mat.set_shader_parameter("dec_a", da)
+		mat.set_shader_parameter("dec_b", db)
+		mat.set_shader_parameter("dec_c", dc)
+		mat.set_shader_parameter("dec_n", dn_all)
+		var s := 0
+		if b["has_paint"]:
+			mi.set_surface_override_material(0, mat)
+			s = 1
+		if b["glass_mat"] != null and s < b["mesh"].get_surface_count():
+			mi.set_surface_override_material(s, b["glass_mat"])
+		var parent: Node3D = self if t == "ship" else pivots[t]
+		parent.add_child(mi)
+		_mg.append({"frame": t, "mi": mi, "mat": mat, "img": img, "lut": lut, "src": src})
+	for mi in mesh_instances:
+		if _merge_target(mi) != "":
+			mi.layers = 0
+	merged_on = true
+	_merge_sync()
+
+
+func _merge_sync() -> void:
+	_mg_sync = false
+	for e in _mg:
+		var img: Image = e["img"]
+		var src: Array = e["src"]
+		for i in src.size():
+			var m: ShaderMaterial = src[i]
+			var a: Color = m.get_shader_parameter("albedo")
+			var ec: Color = m.get_shader_parameter("emission_color")
+			img.set_pixel(i, 0, Color(a.r, a.g, a.b, float(m.get_shader_parameter("paint_zone"))))
+			img.set_pixel(i, 1, Color(float(m.get_shader_parameter("metal")), float(m.get_shader_parameter("emission")),
+				float(m.get_shader_parameter("bake_src")), float(m.get_shader_parameter("grain"))))
+			img.set_pixel(i, 2, ec)
+		(e["lut"] as ImageTexture).update(img)
+		if src.size() > 0:
+			e["mat"].set_shader_parameter("art", src[0].get_shader_parameter("art"))
+
+
+func _merge_off() -> void:
+	if not merged_on:
+		return
+	for e in _mg:
+		e["mi"].queue_free()
+	_mg.clear()
+	merged_on = false
+	for mi in mesh_instances:
+		mi.layers = 1 if exterior else 0
