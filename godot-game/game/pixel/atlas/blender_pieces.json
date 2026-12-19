@@ -1,0 +1,325 @@
+{
+ "version": 1,
+ "m_per_px": 0.04,
+ "atlases": {
+  "blender": {
+   "col": "res://pixel/atlas/blender_col.png",
+   "nh": "res://pixel/atlas/blender_nh.png",
+   "size": [
+    256,
+    64
+   ]
+  }
+ },
+ "pieces": {
+  "meadow_grass_a": {
+   "kind": "plant",
+   "biomes": [
+    "meadow",
+    "forest",
+    "creek"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend",
+    "hide_small"
+   ],
+   "sway": 0.9,
+   "size_m": [
+    0.64,
+    0.6
+   ],
+   "height_m": 0.7,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.04,
+   "anchor": [
+    9.0,
+    12.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_plants/plants.py",
+   "atlas": "blender",
+   "rect": [
+    0,
+    0,
+    16,
+    15
+   ]
+  },
+  "meadow_grass_b": {
+   "kind": "plant",
+   "biomes": [
+    "meadow",
+    "forest",
+    "creek"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend",
+    "hide_small"
+   ],
+   "sway": 0.9,
+   "size_m": [
+    0.6,
+    0.56
+   ],
+   "height_m": 0.7,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.04,
+   "anchor": [
+    8.0,
+    11.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_plants/plants.py",
+   "atlas": "blender",
+   "rect": [
+    18,
+    0,
+    15,
+    14
+   ]
+  },
+  "meadow_grass_c": {
+   "kind": "plant",
+   "biomes": [
+    "meadow",
+    "forest",
+    "creek"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend",
+    "hide_small"
+   ],
+   "sway": 0.9,
+   "size_m": [
+    0.6,
+    0.52
+   ],
+   "height_m": 0.7,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.04,
+   "anchor": [
+    7.0,
+    10.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_plants/plants.py",
+   "atlas": "blender",
+   "rect": [
+    35,
+    0,
+    15,
+    13
+   ]
+  },
+  "tall_grass_a": {
+   "kind": "plant",
+   "biomes": [
+    "meadow",
+    "creek"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend",
+    "hide"
+   ],
+   "sway": 1.0,
+   "size_m": [
+    0.92,
+    0.92
+   ],
+   "height_m": 1.1,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.04,
+   "anchor": [
+    11.0,
+    19.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_plants/plants.py",
+   "atlas": "blender",
+   "rect": [
+    52,
+    0,
+    23,
+    23
+   ]
+  },
+  "tall_grass_b": {
+   "kind": "plant",
+   "biomes": [
+    "meadow",
+    "creek"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend",
+    "hide"
+   ],
+   "sway": 1.0,
+   "size_m": [
+    0.88,
+    0.92
+   ],
+   "height_m": 1.1,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.04,
+   "anchor": [
+    10.0,
+    19.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_plants/plants.py",
+   "atlas": "blender",
+   "rect": [
+    77,
+    0,
+    22,
+    23
+   ]
+  },
+  "meadow_flowers": {
+   "kind": "plant",
+   "biomes": [
+    "meadow",
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend",
+    "pick"
+   ],
+   "sway": 0.9,
+   "size_m": [
+    0.6,
+    0.72
+   ],
+   "height_m": 0.7,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.04,
+   "anchor": [
+    7.0,
+    15.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_plants/plants.py",
+   "atlas": "blender",
+   "rect": [
+    101,
+    0,
+    15,
+    18
+   ]
+  },
+  "reeds_a": {
+   "kind": "plant",
+   "biomes": [
+    "creek",
+    "shore"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend",
+    "hide",
+    "water_edge"
+   ],
+   "sway": 0.7,
+   "size_m": [
+    0.64,
+    1.64
+   ],
+   "height_m": 1.8,
+   "footprint_r": 0.25,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.04,
+   "anchor": [
+    9.0,
+    38.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_plants/plants.py",
+   "atlas": "blender",
+   "rect": [
+    118,
+    0,
+    16,
+    41
+   ]
+  },
+  "reeds_b": {
+   "kind": "plant",
+   "biomes": [
+    "creek",
+    "shore"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway",
+    "bend",
+    "hide",
+    "water_edge"
+   ],
+   "sway": 0.7,
+   "size_m": [
+    0.96,
+    1.56
+   ],
+   "height_m": 1.8,
+   "footprint_r": 0.25,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.04,
+   "anchor": [
+    11.0,
+    36.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_plants/plants.py",
+   "atlas": "blender",
+   "rect": [
+    136,
+    0,
+    24,
+    39
+   ]
+  }
+ }
+}

@@ -26,6 +26,13 @@ var right_axis := Vector3(0.70711, 0, -0.70711)   # the camera's right on the gr
 
 func _init() -> void:
 	lib = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/atlas/pieces.json"))
+	# Blender pieces (blender/pixel_plants/plants.py): their own atlas, real normal + height passes
+	if FileAccess.file_exists("res://pixel/atlas/blender_pieces.json"):
+		var bl: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/atlas/blender_pieces.json"))
+		for id in bl["pieces"]:
+			lib["pieces"][id] = bl["pieces"][id]
+		for at in bl["atlases"]:
+			lib["atlases"][at] = bl["atlases"][at]
 	# ships baked by tools/bake_ship_sprite.gd: one picture each (their own atlas)
 	if FileAccess.file_exists("res://pixel/ships/ships.json"):
 		var ships: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/ships.json"))

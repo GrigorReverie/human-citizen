@@ -62,7 +62,7 @@ HGT = [1.0]                 # height the B channel spans (set per species before
 MATS = []
 
 
-def mat(name, rgb, belly=None, back=None):
+def mat(name, rgb, belly=None, back=None, grad=None):
     """Display colour rgb; belly = paler colour where the surface faces down, back = darker on top. The material
     emits its colour, its camera-space normal (0.5 + 0.5 n) or its height / HGT, picked by its "mode" value."""
     m = bpy.data.materials.new(name)
@@ -87,6 +87,21 @@ def mat(name, rgb, belly=None, back=None):
         nt.links.new(sep.outputs["Z"], mr.inputs["Value"])
         oc = nt.nodes.new("ShaderNodeRGB")
         oc.outputs[0].default_value = list(srgb_to_lin(other)) + [1.0]
+        mx = nt.nodes.new("ShaderNodeMix")
+        mx.data_type = "RGBA"
+        nt.links.new(mr.outputs[0], mx.inputs["Factor"])
+        nt.links.new(out, mx.inputs["A"])
+        nt.links.new(oc.outputs[0], mx.inputs["B"])
+        out = mx.outputs["Result"]
+    if grad is not None:             # (tip colour, height): base colour at the ground, tip colour at that height
+        spz = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(geo.outputs["Position"], spz.inputs[0])
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.inputs["From Min"].default_value = 0.0
+        mr.inputs["From Max"].default_value = grad[1]
+        nt.links.new(spz.outputs["Z"], mr.inputs["Value"])
+        oc = nt.nodes.new("ShaderNodeRGB")
+        oc.outputs[0].default_value = list(srgb_to_lin(grad[0])) + [1.0]
         mx = nt.nodes.new("ShaderNodeMix")
         mx.data_type = "RGBA"
         nt.links.new(mr.outputs[0], mx.inputs["Factor"])

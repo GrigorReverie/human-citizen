@@ -31,10 +31,10 @@ func _pick(rng: RandomNumberGenerator, table: Array) -> String:
 
 const DRY_SMALL := [["dry_grass", 4.0], ["sage_bush", 2.5], ["yucca", 1.2], ["dead_shrub", 1.0], ["barrel_cactus", 0.4], ["prickly_pear", 0.5], ["tumbleweed", 0.3], ["bones", 0.05]]
 const DRY_ROCK := [["boulder_a", 1.0], ["boulder_cracked", 1.0], ["boulder_banded", 0.8], ["slab_low", 0.8], ["rock_cleft", 0.6], ["rock_cluster", 1.0], ["flat_rock", 0.7], ["split_rock", 0.6], ["rubble_pile", 0.8]]
-const WET_SMALL := [["dry_grass", 3.0], ["pampas", 2.5], ["yucca", 0.8], ["sage_bush", 1.0], ["clover", 0.8]]
+const WET_SMALL := [["reeds_a", 2.2], ["reeds_b", 2.2], ["tall_grass_a", 1.6], ["tall_grass_b", 1.4], ["meadow_grass_a", 1.2], ["dry_grass", 1.5], ["pampas", 1.5], ["yucca", 0.5], ["sage_bush", 0.6], ["clover", 0.6]]
 const TREES := [["spruce", 4.5], ["pine", 3.5], ["birch", 1.6]]
 const UNDER := [["fern", 3.0], ["moss_mound", 1.5], ["berry_bush", 1.2], ["clover", 1.5], ["pine_litter", 1.5], ["shelf_stump", 0.25], ["mossy_log", 0.25]]
-const MEADOW := [["clover", 3.0], ["dry_grass", 2.5], ["fern", 1.6], ["berry_bush", 0.5], ["pampas", 0.6], ["moss_mound", 0.5]]
+const MEADOW := [["meadow_grass_a", 3.0], ["meadow_grass_b", 3.0], ["meadow_grass_c", 3.0], ["tall_grass_a", 1.2], ["tall_grass_b", 1.0], ["meadow_flowers", 1.6], ["clover", 1.5], ["fern", 1.2], ["berry_bush", 0.4], ["moss_mound", 0.4]]
 const F_ROCK := [["mossy_boulder", 1.5], ["granite_boulder", 1.0], ["slab_stack", 0.8]]
 
 
@@ -110,7 +110,56 @@ func dress(key: Vector2i, small: bool) -> void:
 				# the dry floor: sparse on purpose
 				if rng.randf() < 0.09:
 					p.add(_pick(rng, DRY_SMALL), Vector3(x, y, z), rng.randf_range(0.7, 1.2), rng.randf() < 0.5)
+	_grass(rng, x0, z0, small)
 	p.end_chunk()
+
+
+const GRASS := [["meadow_grass_a", 3.0], ["meadow_grass_b", 3.0], ["meadow_grass_c", 3.0], ["tall_grass_a", 0.5], ["meadow_flowers", 0.7]]
+const TO_CAM := Vector2(-0.7071, 0.7071)   # ground direction towards the fixed camera (yaw -45)
+const BANK := [["reeds_a", 3.0], ["reeds_b", 3.0], ["tall_grass_a", 1.2], ["tall_grass_b", 1.2], ["meadow_grass_b", 0.8]]
+
+
+## Blender meadow pieces, thick where the ground is green: a real meadow in the clearing (open round the lamps in the
+## middle), grass along the forest floor's edges, and reed beds on the creek banks (gaps where the noise says so).
+## Small quads in the same MultiMesh as the chunk's other Blender pieces: one draw.
+func _grass(rng: RandomNumberGenerator, x0: float, z0: float, small: bool) -> void:
+	var dc0 := Vector2(x0 + CH * 0.5, z0 + CH * 0.5).distance_to(ValleyMap.CLEARING)
+	if small and dc0 < ValleyMap.CLEARING_R + CH:
+		for i in 2600:
+			var x := x0 + rng.randf() * CH
+			var z := z0 + rng.randf() * CH
+			var dc := Vector2(x, z).distance_to(ValleyMap.CLEARING)
+			if dc > ValleyMap.CLEARING_R + 6.0 or g.kinds_at(x, z).g > 0.05:
+				continue
+			if rng.randf() > 0.25 + 0.75 * smoothstep(9.0, 30.0, dc):
+				continue
+			var id := _pick(rng, GRASS)
+			if dc > ValleyMap.CLEARING_R - 4.0 and rng.randf() < 0.4:
+				id = "tall_grass_b"
+			p.add(id, Vector3(x, g.height_at(x, z), z), rng.randf_range(0.8, 1.25), rng.randf() < 0.5)
+	# creek banks: walk the creek through this chunk, a reed bed each side just past the water
+	for i in 640:
+		var x := x0 + rng.randf() * CH
+		if not ValleyMap.creek_on(x):
+			continue
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var z := ValleyMap.creek_z(x) + side * (rng.randf_range(5.2, 8.0) + absf(rng.randfn(0.0, 1.6)))
+		if z < z0 or z >= z0 + CH or not _ok(x, z):
+			continue
+		if g.kinds_at(x, z).g > 0.05:
+			continue
+		if sin(x * 0.045 + side * 1.7) + 0.6 * sin(x * 0.13) < -0.35:
+			continue                 # gaps in the reed bed: a way down to the water
+		# on the near bank the ground rises towards the camera and would bury the reeds: stand them on the lip
+		var q := Vector2(x, z)
+		var qy := g.height_at(x, z)
+		for d: float in [1.0, 2.0, 3.0, 4.5]:
+			var r: Vector2 = Vector2(x, z) + TO_CAM * d
+			var ry: float = g.height_at(r.x, r.y)
+			if ry > qy + 0.3:
+				q = r
+				qy = ry
+		p.add(_pick(rng, BANK), Vector3(q.x, qy, q.y), rng.randf_range(0.85, 1.2), rng.randf() < 0.5)
 
 
 ## hand-placed: landmarks, the cliff band, the ship, lamps, the wreck + debris trail, cairns to the cave.
