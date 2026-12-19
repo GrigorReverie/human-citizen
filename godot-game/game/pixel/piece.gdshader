@@ -59,6 +59,23 @@ void fragment() {
 	if (c.a < 0.5) {
 		discard;
 	}
+	// see-through where a piece stands between the camera and the captain: an ordered dither, so the pixel look holds
+	if (cap0.w > 0.0) {
+		vec3 cp = (VIEW_MATRIX * vec4(cap0.xyz + vec3(0.0, 0.9, 0.0), 1.0)).xyz;
+		vec3 bp = (VIEW_MATRIX * vec4(base, 1.0)).xyz;
+		vec2 dxy = VERTEX.xy - cp.xy;
+		float r = length(dxy * vec2(1.0, 0.75));
+		if (bp.z > cp.z + 0.3 && r < 2.6) {
+			int fx = int(FRAGCOORD.x) % 4;
+			int fy = int(FRAGCOORD.y) % 4;
+			const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+			float bayer = BAYER[fy * 4 + fx] / 16.0;
+			float keep = mix(0.3, 1.0, smoothstep(1.4, 2.6, r));
+			if (bayer >= keep) {
+				discard;
+			}
+		}
+	}
 	vec4 t = texture(nh, uv);
 	vec2 nxy = t.xy * 2.0 - 1.0;
 	float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));

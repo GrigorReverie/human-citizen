@@ -318,14 +318,14 @@ func _make_fx() -> void:
 	_fire.gravity = Vector3(1.2, 1.4, -0.4)
 	_fire.initial_velocity_min = 2.0
 	_fire.initial_velocity_max = 3.5
-	_fire.scale_amount_min = 3.0
-	_fire.scale_amount_max = 6.0
+	_fire.scale_amount_min = 1.0
+	_fire.scale_amount_max = 1.8
 	var sc := Curve.new()
 	sc.add_point(Vector2(0, 0.4))
 	sc.add_point(Vector2(1, 2.6))
 	_fire.scale_amount_curve = sc
 	var q := QuadMesh.new()
-	q.size = Vector2(1, 1)
+	q.size = Vector2(5, 5)            # puff size in the mesh (particle scale is not applied to billboards here)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -341,8 +341,9 @@ func _make_fx() -> void:
 	q.material = m
 	_fire.mesh = q
 	var gr := Gradient.new()
-	gr.set_color(0, Color(0.25, 0.22, 0.2, 0.7))
-	gr.set_color(1, Color(0.5, 0.48, 0.46, 0.0))
+	gr.set_color(0, Color(0.30, 0.27, 0.25, 0.8))
+	gr.add_point(0.35, Color(0.48, 0.45, 0.43, 0.55))
+	gr.set_color(gr.get_point_count() - 1, Color(0.66, 0.64, 0.62, 0.0))
 	_fire.color_ramp = gr
 	add_child(_fire)
 	# fireflies over the creek and the forest edge at night
@@ -374,6 +375,28 @@ func _make_fx() -> void:
 	g2.set_color(g2.get_point_count() - 1, Color(1, 0.9, 0.4, 0))
 	_flies.color_ramp = g2
 	add_child(_flies)
+	# carrion birds circling high over the wreck: seen from far off, they lead you to it
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var bq := QuadMesh.new()
+	bq.size = Vector2(1, 1)
+	mm.mesh = bq
+	mm.instance_count = 6
+	var brng := RandomNumberGenerator.new()
+	brng.seed = 31
+	for i in 6:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, Color(brng.randf_range(14, 34), brng.randf_range(34, 52), brng.randf() * TAU, brng.randf_range(0.18, 0.3) * (1.0 if i % 3 else -1.0)))
+	var birds := MultiMeshInstance3D.new()
+	birds.name = "Birds"
+	birds.multimesh = mm
+	var bm := ShaderMaterial.new()
+	bm.shader = load("res://pixel/birds.gdshader")
+	birds.material_override = bm
+	birds.extra_cull_margin = 80.0
+	birds.position = Vector3(w.x, ground.height_at(w.x, w.y), w.y)
+	add_child(birds)
 
 
 # ------------------------------------------------------------------ the Brask: a picture parked, live 3D in the air
@@ -384,6 +407,7 @@ func _take_off(now := false) -> void:
 		_brask_script = load(BRASK_PATH)
 	ship = _brask_script.new()
 	ship.name = "Brask"
+	ship.solid_below = -1000.0       # no walk collision while she flies (the pixel valley walks on the picture's outline)
 	add_child(ship)
 	core = FlightCore.new()
 	core.ground = func(x: float, z: float) -> float: return ground.height_at(x, z)

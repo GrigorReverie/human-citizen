@@ -169,7 +169,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 		var c := start.lerp(w - Vector2(48, 14), t) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * (16.0 * (1.0 - t) + 4.0)
 		var id: String = ["scrap_sheet", "rusty_pipe", "scrap_sheet", "crate", "rubble_pile"][rng.randi() % 5] if t > 0.35 else ["scrap_sheet", "rusty_pipe"][rng.randi() % 2]
 		if rng.randf() < 0.2 + t * 0.8:
-			p.add(id, Vector3(c.x, Y.call(c.x, c.y), c.y), rng.randf_range(0.5, 0.8 + t * 0.5), rng.randf() < 0.5)
+			p.add(id, Vector3(c.x, Y.call(c.x, c.y), c.y), rng.randf_range(1.0, 1.4 + t * 0.6), rng.randf() < 0.5)
 	# the clearing up the creek: ground lanterns round it
 	var cl := ValleyMap.CLEARING
 	for i in 6:
@@ -178,6 +178,11 @@ func fixed(pieces_parked_ship: bool) -> Array:
 		lp.y = Y.call(lp.x, lp.z)
 		p.add("lamp_post", lp, 0.6, i % 2 == 1)
 		lamps.append([lp + Vector3(0, 2.2, 0), Color(1.0, 0.7, 0.32) * 1.3, 11.0, 0.05])
+	# the clearing's own furniture: mossy boulders and a stump at its rim, a log someone sat on by the lamps
+	for e in [["mossy_boulder", 0.6, 36.0, 1.3], ["mossy_boulder", 2.2, 38.0, 1.0], ["granite_boulder", 3.9, 35.0, 1.1], ["shelf_stump", 5.0, 30.0, 1.0], ["mossy_log", 1.4, 22.0, 1.0], ["slab_stack", 4.6, 39.0, 0.9]]:
+		var ex: float = cl.x + cos(e[1]) * e[2]
+		var ez: float = cl.y + sin(e[1]) * e[2]
+		p.add(e[0], Vector3(ex, Y.call(ex, ez), ez), e[3], rng.randf() < 0.5)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
