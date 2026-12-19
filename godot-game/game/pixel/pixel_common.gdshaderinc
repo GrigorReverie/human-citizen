@@ -88,3 +88,27 @@ float px_sun(vec3 wp, vec3 n, vec2 frag) {
 	}
 	return mix(1.0, sun_visibility(wp, n, frag), smoothstep(0.0, 0.05, e));
 }
+
+
+// Contact darkening (light beauty, Grigor's lighting study "soft contact shadows under ship & rocks"): ground next to
+// anything standing in the height buffer gets less sky light, the way real ambient occlusion pools at wall feet,
+// under the parked ship, round rocks and crates. 8 taps of the buffer at art-pixel rate. 1 = open, down to ~0.35.
+float px_contact_ao(vec3 p) {
+	if (hf_mode < 0.5) {
+		return 1.0;
+	}
+	vec2 uv = (p.xz - hf_rect.xy) / hf_rect.z;
+	if (uv.x < 0.01 || uv.y < 0.01 || uv.x > 0.99 || uv.y > 0.99) {
+		return 1.0;
+	}
+	float occ = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.7854 + 0.39;
+		float rad = (i % 2 == 0) ? 1.1 : 2.6;
+		vec2 q = p.xz + vec2(cos(a), sin(a)) * rad;
+		float h = hf_dec(texture(hf_top, (q - hf_rect.xy) / hf_rect.z).rg);
+		occ += clamp((h - p.y - 0.2) / (rad * 1.3), 0.0, 1.0);
+	}
+	return 1.0 - clamp(occ / 8.0, 0.0, 1.0) * 0.65;
+}
+

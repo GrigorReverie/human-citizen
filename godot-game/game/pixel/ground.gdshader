@@ -141,7 +141,8 @@ void fragment() {
 	vec3 base = c;
 	vec3 lp = wpos + vec3(0.0, sink, 0.0);      // the far ring is drawn a little low: light it at the land's real height
 	float vis = px_sun(lp, n, FRAGCOORD.xy) * cloud_shade(xz);
-	vec3 o = paint_light(base, n, vis) + base * (lamp_light(lp + n * 0.05, n) + glow_light(lp, n, TIME));
+	float cao = px_contact_ao(lp);
+	vec3 o = paint_light(base, n, vis) * cao + base * (lamp_light(lp + n * 0.05, n) + glow_light(lp, n, TIME)) * mix(1.0, cao, 0.4);
 	o += vec3(1.0, 0.70, 0.36) * lens * pad_lit * 1.4;
 	// water: sky reflection, ripples, sun and lamp glints
 	float wd = k.g * 2.0;

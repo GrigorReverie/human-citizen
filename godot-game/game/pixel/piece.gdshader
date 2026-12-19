@@ -13,6 +13,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_prepa
 uniform sampler2D col : filter_linear_mipmap, repeat_disable;
 uniform sampler2D nh : filter_linear_mipmap, repeat_disable;
 uniform float lit = 1.0;
+uniform float night = 0.0;         // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
 
 varying vec4 rect;
 varying vec3 base;
@@ -20,6 +21,8 @@ varying vec3 axr;
 varying float hgt;
 varying float far;
 varying float local_x;
+varying float front;
+varying float stiff;
 
 void vertex() {
 	rect = INSTANCE_CUSTOM;
@@ -27,7 +30,9 @@ void vertex() {
 	float w = length(MODEL_MATRIX[0].xyz);
 	float hp = length(MODEL_MATRIX[1].xyz);
 	float flip = sign(dot(MODEL_MATRIX[2].xyz, vec3(1.0)) + 0.0001);
+	front = length(MODEL_MATRIX[2].xyz) - 1.0;
 	float sway = COLOR.r;
+	stiff = 1.0 - step(0.01, sway);
 	float anchor = COLOR.b;
 	hgt = COLOR.a * 64.0;
 	vec3 R = normalize(INV_VIEW_MATRIX[0].xyz);
@@ -81,11 +86,25 @@ void fragment() {
 	float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(nxy, nz, 0.0)).xyz);
 	vec3 wp = base + axr * local_x + vec3(0.0, t.b * hgt + 0.15, 0.0);
+	if (front > 0.01) {
+		// a building: its visible walls and roof edge stand out towards the camera (ground direction of the view)
+		vec3 tc = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
+		wp += tc * (front * (1.0 - smoothstep(0.0, 1.0, abs(local_x) / max(front * 1.6, 0.1)) * 0.5) + 0.6);
+	}
 	vec3 albedo = c.rgb;
 	vec3 o = albedo;
 	if (lit > 0.5) {
 		float vis = px_sun(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 		o = paint_light(albedo, n, vis) + albedo * (lamp_light(wp, n) + glow_light(wp, n, TIME));
+		// bounce light: sunlit ground throws warm light back up onto walls and undersides, strongest near the ground
+		float low = 1.0 - smoothstep(0.0, 5.0, t.b * hgt);
+		float sun_up = clamp(sun_dir.y * 1.4, 0.0, 1.0);
+		o += albedo * sun_color.rgb * vec3(1.0, 0.80, 0.58) * 0.20 * (1.0 - max(n.y, 0.0)) * (0.35 + 0.65 * low) * sun_up * stiff;
+	}
+	// windows, door lamps and signs (baked glow mask = 1 - nh alpha): warm light from inside, on as dusk falls
+	float gm = 1.0 - t.a;
+	if (gm > 0.01) {
+		o = mix(o, albedo * 0.35 + vec3(1.0, 0.74, 0.42) * 1.15, gm * smoothstep(0.15, 0.6, night));
 	}
 	ALBEDO = px_grade(o, far);
 	ALPHA = 1.0;

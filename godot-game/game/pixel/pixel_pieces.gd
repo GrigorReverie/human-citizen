@@ -33,6 +33,13 @@ func _init() -> void:
 			lib["pieces"][id] = bl["pieces"][id]
 		for at in bl["atlases"]:
 			lib["atlases"][at] = bl["atlases"][at]
+	# town and outpost buildings (blender/pixel_town/town.py): own atlas, AO baked in, window glow in nh alpha
+	if FileAccess.file_exists("res://pixel/town/town_pieces.json"):
+		var tw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/town/town_pieces.json"))
+		for id in tw["pieces"]:
+			lib["pieces"][id] = tw["pieces"][id]
+		for at in tw["atlases"]:
+			lib["atlases"][at] = tw["atlases"][at]
 	# ships baked by tools/bake_ship_sprite.gd: one picture each (their own atlas)
 	if FileAccess.file_exists("res://pixel/ships/ships.json"):
 		var ships: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/ships.json"))
@@ -99,7 +106,14 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 	# the anchor sits on the ground point; shift sideways so its x is the picture's anchor x
 	var ax: float = (float(d["anchor"][0]) / float(r[2]) - 0.5) * w * (-1.0 if flip else 1.0)
 	var o := p - right_axis * ax
-	var b := Basis(Vector3(w, 0, 0), Vector3(0, hp, 0), Vector3(0, 0, -1.0 if flip else 1.0))
+	# basis z: its sign mirrors the picture, its length - 1 = how far the visible faces stand out towards the camera
+	# from the ground point (buildings: about half their footprint), so their light and shadow are read on the
+	# outside, not inside their own walls
+	var front := 0.0
+	if d.has("footprint_m"):
+		var fm: Array = d["footprint_m"]
+		front = (float(fm[0]) + float(fm[1])) * 0.25 * k
+	var b := Basis(Vector3(w, 0, 0), Vector3(0, hp, 0), Vector3(0, 0, (-1.0 if flip else 1.0) * (1.0 + front)))
 	var custom := Color(float(r[0]) / sz[0], float(r[1]) / sz[1], float(r[2]) / sz[0], float(r[3]) / sz[1])
 	var hgt: float = float(d["height_m"]) * k
 	var colr := Color(float(d["sway"]) * sway_k, randf(), anchor, clampf(hgt / 64.0, 0.0, 1.0))
@@ -109,7 +123,7 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 	if shadows and d.has("top"):
 		_cur_cards.append([d["top"], p, k])
 	var fr: float = float(d["footprint_r"]) * k
-	if shadows and fr > 0.05 and hgt > 0.4:
+	if shadows and fr > 0.05 and hgt > 0.4 and not d.has("top"):     # pictures with a top card cast their true shape
 		var kind: String = d["kind"]
 		var up: bool = kind == "tree" or (kind == "plant" and hgt > 2.0) or kind == "prop" and hgt > 1.4 and fr < 0.3
 		if up:

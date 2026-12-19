@@ -2,6 +2,15 @@ extends SceneTree
 ## Pixel valley stills: several places and hours, one scene each.
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --path . -s res://tests/pixel_valley_shots.gd -- out=/tmp/pv only=pad_dusk
 var SHOTS := [
+	["halden_day", {"t": "11", "at": "100,-12", "zoom": "80"}],
+	["halden_dusk", {"t": "19.6", "at": "100,-12", "zoom": "80"}],
+	["halden_night", {"t": "22", "at": "100,-12", "zoom": "80"}],
+	["halden_close", {"t": "19.8", "at": "80,-22", "zoom": "40"}],
+	["pad_night_ship", {"t": "21.5", "at": "-6,40", "zoom": "70"}],
+	["clearing_pxp", {"t": "19.3", "at": "1885,150", "zoom": "60", "pxp": "1"}],
+	["clearing_nop", {"t": "19.3", "at": "1885,150", "zoom": "60"}],
+	["halden_morning", {"t": "8.5", "at": "84,-20", "zoom": "45"}],
+	["halden_noon", {"t": "13", "at": "84,-20", "zoom": "45"}],
 	["pad_dusk", {"t": "19.3", "at": "-6,40"}],
 	["pad_dusk_wide", {"t": "19.3", "at": "-6,40", "zoom": "110"}],
 	["pad_night", {"t": "21.5", "at": "-6,40", "zoom": "70"}],

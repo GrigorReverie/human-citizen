@@ -22,6 +22,10 @@ const CAVE := Vector2(520, 392)
 const MESA := Vector2(760, -430)
 const WRECK := Vector2(1080, -260)
 const POOL := Vector2(-560, 250)
+## Halden's outpost (phase 2): east of the pad along the road, the same plan as version 2 (halden.gd _outpost)
+const OUTPOST := Rect2(52, -66, 112, 74)
+const OUTPOST_Y := 1.0
+const ROAD_Z := -15.5
 
 var _n1 := FastNoiseLite.new()
 var _n2 := FastNoiseLite.new()
@@ -86,6 +90,9 @@ func height(x: float, z: float) -> float:
 	# the square pad (72 m) sits flush: flat to 40 m out on both axes, easing into the land over 70 m (no berm)
 	var pq := maxf(absf(x - PAD.x), absf(z - PAD.y))
 	y = lerpf(PAD_Y, y, smoothstep(40.0, 110.0, pq))
+	# Halden's outpost: a levelled yard (rect), easing into the land over 30 m
+	var od := maxf(maxf(OUTPOST.position.x - x, x - OUTPOST.end.x), maxf(OUTPOST.position.y - z, z - OUTPOST.end.y))
+	y = lerpf(OUTPOST_Y, y, smoothstep(0.0, 30.0, od))
 	# the forest clearing: gentle and level enough for the Brask
 	var cd := Vector2(x, z).distance_to(CLEARING)
 	var cy := 0.018 * CLEARING.x + 1.0
@@ -152,4 +159,10 @@ func path_k(x: float, z: float) -> float:
 		var b: Vector2 = pts[i + 1]
 		var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
 		best = minf(best, p.distance_to(a.lerp(b, t)))
-	return 1.0 - smoothstep(0.8, 2.2, best + _n2.get_noise_2d(x * 3.0, z * 3.0) * 0.8)
+	var trail := 1.0 - smoothstep(0.8, 2.2, best + _n2.get_noise_2d(x * 3.0, z * 3.0) * 0.8)
+	# the outpost road: from the pad's east kerb along the street, a graded track 6 m wide
+	var road := 0.0
+	if x > 30.0 and x < OUTPOST.end.x + 20.0:
+		road = 1.0 - smoothstep(2.6, 3.6, absf(z - ROAD_Z) + _n2.get_noise_2d(x * 2.0, z * 2.0) * 0.5)
+		road *= smoothstep(30.0, 38.0, x) * (1.0 - smoothstep(OUTPOST.end.x + 5.0, OUTPOST.end.x + 20.0, x))
+	return maxf(trail, road)

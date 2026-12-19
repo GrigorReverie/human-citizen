@@ -10,6 +10,8 @@ const CH := 128.0
 var g: PixelGround
 var p: PixelPieces
 var map: ValleyMap
+## walls you cannot walk through (outpost buildings): Rect2 in x, z
+var solids: Array[Rect2] = []
 
 
 func _init(ground: PixelGround, pieces: PixelPieces) -> void:
@@ -39,6 +41,8 @@ const F_ROCK := [["mossy_boulder", 1.5], ["granite_boulder", 1.0], ["slab_stack"
 
 
 func _ok(x: float, z: float, clear := 0.0) -> bool:
+	if ValleyMap.OUTPOST.grow(4.0 + clear).has_point(Vector2(x, z)):
+		return false
 	if Vector2(x, z).length() < ValleyMap.PAD_R + 14.0 + clear:
 		return false
 	if clear > 0.0 and Vector2(x, z).distance_to(ValleyMap.CLEARING) < ValleyMap.CLEARING_R + clear:
@@ -237,5 +241,57 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
+	_halden(lamps, Y)
 	p.end_chunk()
 	return lamps
+
+
+## Halden's outpost (phase 2 round 1): version 2's plan (halden.gd _outpost) at the same places, drawn with the
+## Blender town kit. North of the road: the cargo office, the habitat dome, the vehicle shed and the cantina; south:
+## the tanks, the solar field, a container home and a cabin. Road lamps along the north kerb light the street.
+## Building pieces are placed at their footprint centre; doors face south (the camera), as in the town planner.
+func _halden(lamps: Array, Y: Callable) -> void:
+	solids.clear()
+	var B := [
+		["town_office", 78.0, -33.0, [[-3.5, -3.0, 1.6]]],
+		["town_dome", 97.0, -40.0, [[0.0, -6.3, 1.4]]],
+		["town_shed", 114.0, -37.0, [[0.0, 2.2, 1.6]]],
+		["town_cantina", 140.0, -38.0, [[-2.0, -6.0, 2.2], [3.9, -6.0, 1.2]]],
+		["town_tank", 72.0, -6.0, []],
+		["town_tank", 78.5, -6.0, []],
+		["town_mast", 90.0, -54.0, []],
+		["town_crates", 109.0, -31.0, []],
+		["town_conthome", 136.0, -2.0, [[1.5, -1.55, 1.2]]],
+		["town_cabin", 153.0, -3.0, [[-1.0, -4.2, 1.4]]],
+		["town_power", 124.0, -3.0, []],
+		["town_cond", 128.0, -24.5, []],
+		["town_tower", 58.0, -56.0, []],
+	]
+	for b in B:
+		var id: String = b[0]
+		var x: float = b[1]
+		var z: float = b[2]
+		p.add(id, Vector3(x, Y.call(x, z), z), 1.0)
+		var d: Dictionary = p.piece(id)
+		var fm: Array = d.get("footprint_m", [0, 0])
+		if id != "town_shed" and id != "town_mast" and id != "town_tower":
+			solids.append(Rect2(x - fm[0] * 0.5, z - fm[1] * 0.5, fm[0], fm[1]))
+		elif id == "town_shed":
+			# open to the south: back wall and the two side walls only
+			solids.append(Rect2(x - 5.0, z - 3.5, 10.0, 0.5))
+			solids.append(Rect2(x - 5.0, z - 3.5, 0.5, 7.0))
+			solids.append(Rect2(x + 4.5, z - 3.5, 0.5, 7.0))
+		# door lamps: a warm pool on the step (local x east, local y north = game -z)
+		for dl in b[3]:
+			var lp := Vector3(x + dl[0], Y.call(x, z) + 2.4, z - dl[1] + 0.6)
+			lamps.append([lp, Color(1.0, 0.72, 0.40) * dl[2], 7.0, 0.0])
+	# solar field: 4 tables of 3 panels
+	for row in 4:
+		var sz := -9.0 + row * 4.2
+		p.add("town_solar", Vector3(103.0, Y.call(103.0, sz), sz), 1.0)
+		solids.append(Rect2(92.5, sz - 1.2, 21.0, 2.4))
+	# road lamps on the north kerb, their heads over the street
+	for lx in [44.0, 62.0, 86.0, 106.0, 126.0, 148.0]:
+		var lz := ValleyMap.ROAD_Z - 3.6
+		p.add("town_lamp", Vector3(lx, Y.call(lx, lz), lz), 1.0)
+		lamps.append([Vector3(lx, Y.call(lx, lz) + 5.8, lz + 1.0), Color(1.0, 0.78, 0.48) * 1.8, 13.0, 0.0])

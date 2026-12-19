@@ -289,6 +289,41 @@ func _day(delta: float) -> void:
 		m.set_shader_parameter("haze_col", Vector3(k[7].r, k[7].g, k[7].b))
 
 
+# ------------------------------------------------------------------ glow halos round the lamps (light beauty)
+var _halo: MultiMeshInstance3D
+
+
+func _halos(gp: Array, gc: Array) -> void:
+	if _halo == null:
+		var q := QuadMesh.new()
+		q.size = Vector2(2, 2)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = q
+		mm.instance_count = 16
+		_halo = MultiMeshInstance3D.new()
+		_halo.multimesh = mm
+		var m := ShaderMaterial.new()
+		m.shader = load("res://pixel/glow_halo.gdshader")
+		_halo.material_override = m
+		_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_halo.extra_cull_margin = 2000.0
+		add_child(_halo)
+	var mm2 := _halo.multimesh
+	var n := 0
+	for i in gp.size():
+		var c: Vector4 = gc[i]
+		var p: Vector4 = gp[i]
+		if c.x + c.y + c.z < 0.05:
+			continue
+		var size := clampf(p.w * 0.32, 1.2, 6.0)
+		mm2.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(size, size, size)), Vector3(p.x, p.y, p.z)))
+		mm2.set_instance_color(n, Color(c.x * 0.32, c.y * 0.32, c.z * 0.32, c.w))
+		n += 1
+	mm2.visible_instance_count = n
+
+
 # ------------------------------------------------------------------ lamps, wind, clouds, people bending the grass
 func _shared(delta: float) -> void:
 	var at: Vector3 = rig.target.global_position
@@ -310,6 +345,7 @@ func _shared(delta: float) -> void:
 		gp.append(Vector4(l[0].x, l[0].y, l[0].z, l[2]))
 		var c: Color = l[1] * dark
 		gc.append(Vector4(c.r, c.g, c.b, l[3]))
+	_halos(gp, gc)
 	while gp.size() < 16:
 		gp.append(Vector4.ZERO)
 		gc.append(Vector4.ZERO)
@@ -330,6 +366,7 @@ func _shared(delta: float) -> void:
 		m.set_shader_parameter("wind", wind)
 		m.set_shader_parameter("cloud", Vector4(_cloud_off.x, _cloud_off.y, 0.35, 0.28 * (1.0 - night)))
 		m.set_shader_parameter("pushers", push)
+		m.set_shader_parameter("night", night)
 	RenderingServer.global_shader_parameter_set("cap0", Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, 0.3) if captain.visible else Vector4.ZERO)
 
 
@@ -660,6 +697,9 @@ func _walk(delta: float) -> void:
 
 ## a parked ship or the wreck stands here (its top-down outline, below head height)
 func _solid(p: Vector3) -> bool:
+	for r in scatter.solids:
+		if r.has_point(Vector2(p.x, p.z)):
+			return true
 	var spots := [["brask_wreck", Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y)]]
 	if _parked:
 		spots.append(["brask_landed", _ship_at])
