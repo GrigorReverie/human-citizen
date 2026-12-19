@@ -12,6 +12,7 @@ var main: Node
 var used := 0                  # lamps handed to the shaders this frame (tests)
 var _last := -1
 var torch: Lamp                # the captain's flashlight (on at night)
+var torch_tilt := -0.32        # how far down the flashlight points (V3 holds it lower: -0.17)
 var landing: Array[Lamp] = []  # the Brask's two landing lights (on at night, low in the air)
 
 
@@ -41,7 +42,7 @@ func _auto(_dt: float) -> void:
 		var cap = main.captain
 		torch.on = dark and not (main.get("flight") and main.flight.phase == "air")
 		var f: Vector2 = cap.facing if cap.get("facing") != null else Vector2(1, 0)
-		var aim := Vector3(f.x, -0.32, f.y).normalized()
+		var aim := Vector3(f.x, torch_tilt, f.y).normalized()
 		torch.global_basis = Basis.looking_at(aim, Vector3.UP)
 	if landing.size() > 0 and main.get("flight"):
 		var fl = main.flight

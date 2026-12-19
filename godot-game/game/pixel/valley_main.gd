@@ -751,6 +751,7 @@ func _process(delta: float) -> void:
 	else:
 		_fly_step(delta)
 	_day(delta)
+	_torch()
 	_shared(delta)
 	_stream()
 	var at: Vector3 = rig.target.global_position
@@ -865,3 +866,55 @@ func _next_time() -> void:
 			hour = s
 			return
 	hour = stops[0]
+
+
+## V3 night drama (lighting study): the captain's flashlight throws long (40 m, a narrow warm beam held low, so rocks,
+## people and buildings cast long shadows away from him) and its beam shows faintly in the night air (link beam=0 off)
+var _beam: MeshInstance3D
+var _torch_set := false
+
+func _torch() -> void:
+	var t: Lamp = lights.torch
+	if t == null:
+		return
+	if not _torch_set:
+		_torch_set = true
+		t.reach = 40.0
+		t.cone_deg = 30.0
+		t.core = 0.45
+		t.power = 1.6
+		t.color = Color(1.0, 0.90, 0.74)
+		if opts.get("beam", "1") != "0":
+			_beam = MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.04
+			cm.bottom_radius = tan(deg_to_rad(t.cone_deg * 0.8)) * 1.0
+			cm.height = 1.0
+			cm.radial_segments = 12
+			cm.rings = 1
+			cm.cap_top = false
+			cm.cap_bottom = false
+			_beam.mesh = cm
+			var m := ShaderMaterial.new()
+			m.shader = load("res://pixel/torch_beam.gdshader")
+			m.render_priority = 105
+			_beam.material_override = m
+			_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_beam.top_level = true
+			add_child(_beam)
+	# held low and nearly level: the beam rakes along the ground instead of making a pool at his feet
+	var f: Vector2 = captain.facing
+	lights.torch_tilt = -0.11
+	var aim := Vector3(f.x, -0.11, f.y).normalized()
+	if _beam:
+		_beam.visible = t.on and captain.visible
+		if _beam.visible:
+			var L := 13.0
+			var from := t.global_position + aim * 0.3
+			# the cylinder's axis is its +y: point -y along the beam, scale it to L
+			var y := -aim
+			var x := y.cross(Vector3.UP).normalized()
+			if x.length() < 0.1:
+				x = Vector3.RIGHT
+			var z := x.cross(y).normalized()
+			_beam.global_transform = Transform3D(Basis(x * L, y * L, z * L), from + aim * L * 0.5)

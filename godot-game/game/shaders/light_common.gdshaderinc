@@ -258,14 +258,21 @@ float hf_march(vec3 wp, vec3 n, vec2 frag) {
 			// soft rim: two side rays (the sun as a disc about 0.5 degrees across), only where the main ray met
 			// something; open ground away from the ship costs one ray as before
 			// the rim is at least about one buffer texel wide, so the texel stair never shows as a jagged edge
-			float ang = max(0.0045, 1.1 * (hf_rect.z / float(textureSize(hf_top, 0).x)) / max(span.x, 1.5));
+			// V3 (round 3): a wider light source, about 3 degrees (a soft desert sun through haze): the penumbra grows
+			// with the distance to the blocker, so contact shadows stay crisp and long shadows go soft at their tips
+			float ang = max(0.026, 1.1 * (hf_rect.z / float(textureSize(hf_top, 0).x)) / max(span.x, 1.5));
 			float s1 = hf_ray(p, normalize(L + (side + up) * ang), steps, sp2);
 			float s2 = hf_ray(p, normalize(L - (side + up) * ang), steps, sp2);
 			if (s1 != s2 || s1 != occ) {
-				// right on the edge: two more rays across the other diagonal, so the rim has five even steps
+				// in the penumbra: the other diagonal, then an inner ring at half the angle, nine even steps
 				float s3 = hf_ray(p, normalize(L + (side - up) * ang), steps, sp2);
 				float s4 = hf_ray(p, normalize(L - (side - up) * ang), steps, sp2);
-				occ = smoothstep(0.0, 1.0, occ * 0.2 + (s1 + s2 + s3 + s4) * 0.2);
+				float h = ang * 0.5;
+				float s5 = hf_ray(p, normalize(L + side * h), steps, sp2);
+				float s6 = hf_ray(p, normalize(L - side * h), steps, sp2);
+				float s7 = hf_ray(p, normalize(L + up * h), steps, sp2);
+				float s8 = hf_ray(p, normalize(L - up * h), steps, sp2);
+				occ = smoothstep(0.0, 1.0, (occ + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8) / 9.0);
 			} else {
 				occ = smoothstep(0.0, 1.0, occ * 0.5 + (s1 + s2) * 0.25);
 			}
