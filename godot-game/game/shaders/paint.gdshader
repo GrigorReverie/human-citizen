@@ -144,9 +144,9 @@ vec3 ship_light(vec3 alb, vec3 n, float vis, vec4 a, float gs, float h) {
 	}
 	// Light is added up in linear, like the Blender stills (the round 15 path multiplies display values, which is why
 	// it looked washed out), then turned into display values. Sun: Lambert in soft painted steps.
-	float ndl = dot(n, sun_dir);
-	float lit = smoothstep(-0.02, 0.22, ndl);
-	float lam = clamp(ndl, 0.0, 1.0);
+	float ndl = dot(n, key_dir());
+	float lit = smoothstep(-0.04, 0.14, ndl);
+	float lam = pow(clamp(ndl, 0.0, 1.0), 0.6);   // V3 drama: a low sun still reads on the hull tops
 	float sunf = 1.22 * lit * mix(lam, steps_soft(lam, 5.0), 0.6);
 	float form = steps_soft(a.x, 5.0);
 	vec3 direct = sun_color.rgb * sunf * vis * mix(0.45, 1.0, smoothstep(0.2, 0.75, a.y));
@@ -361,7 +361,8 @@ void fragment() {
 	}
 	// bare metal: a bit cooler and with a soft sky sheen on the up faces
 	col = mix(col, col * vec3(0.96, 0.98, 1.03), met);
-	float vis = sun_visibility(wp, n, FRAGCOORD.xy);
+	// V3 drama: a low sun marches long and flat over her own height picture; read the light a little above the hull
+	float vis = sun_visibility(wp + vec3(0.0, 0.3 + 1.2 * (1.0 - smoothstep(0.25, 0.7, sun_dir.y)), 0.0), n, FRAGCOORD.xy);
 	vec3 lit = paint_light(col, n, vis) + col * lamp_light(wp, n);
 	if (indoor_min.w > 0.5 && all(greaterThan(wp, indoor_min.xyz)) && all(lessThan(wp, indoor_max.xyz))) {
 		// inside the cutaway: the picture's own lamp light, not the sun

@@ -76,6 +76,11 @@ vec2 push_bend(vec2 xz) {
 
 vec3 px_grade(vec3 c, float far) {
 	c *= grade.rgb;
+	// V3 drama: a gentle S-curve and a little more colour, so light and shadow part further (cheap, every pixel)
+	float l = dot(c, vec3(0.3, 0.59, 0.11));
+	float ls = l * l * (3.0 - 2.0 * clamp(l, 0.0, 1.0));
+	c *= mix(1.0, ls / max(l, 1e-3), 0.45);
+	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.06);
 	return mix(c, haze_col, clamp(far * grade.w, 0.0, 0.85));
 }
 

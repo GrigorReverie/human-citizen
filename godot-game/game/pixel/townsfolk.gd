@@ -1,0 +1,171 @@
+extends Node3D
+## Halden's people (V3 phase 2 round 2). They wear the captain's 8-direction body (same sheets, same live light and
+## shadows) recoloured per person by body class (skin, hair, jacket, trousers, harness), so a town of people costs no
+## new pictures and one draw each. Roles:
+##   walker  - door to the road, along the road, up to another door; waits a while at each (never through walls:
+##             buildings north of the road open south onto it, so every leg is a straight N-S or E-W line)
+##   loiter  - stands at a spot (cantina step, store front, under a road lamp), shifting and turning now and then
+##   kneel   - a mechanic down on one knee at a machine
+## Everyone turns to look at the captain when he comes close, and walkers pause as he passes.
+## Only made while the captain is within WAKE_R of the town; beyond it they sleep (hidden, no processing).
+
+const WAKE_R := 190.0
+const CENTER := Vector2(108, -28)
+const LOOK_R := 7.0
+const WALK := 1.25
+
+## [skin, hair, jacket, trousers, harness] as painted (display space, about as bright as the captain's own
+## clothes); alpha = how much replaces his.
+const LOOKS := [
+	[Color(0.55, 0.40, 0.31, 1), Color(0.12, 0.09, 0.07, 1), Color(0.40, 0.42, 0.30, 1), Color(0.42, 0.36, 0.27, 1), Color(0.40, 0.42, 0.30, 1)],
+	[Color(0.72, 0.55, 0.44, 1), Color(0.36, 0.24, 0.14, 1), Color(0.45, 0.44, 0.42, 1), Color(0.20, 0.21, 0.24, 1), Color(0.45, 0.44, 0.42, 1)],
+	[Color(0.36, 0.24, 0.17, 1), Color(0.07, 0.06, 0.06, 1), Color(0.58, 0.30, 0.16, 1), Color(0.33, 0.30, 0.28, 1), Color(0, 0, 0, 0)],
+	[Color(0.80, 0.63, 0.52, 1), Color(0.62, 0.50, 0.32, 1), Color(0.22, 0.28, 0.40, 1), Color(0.45, 0.38, 0.27, 1), Color(0.22, 0.28, 0.40, 1)],
+	[Color(0.46, 0.32, 0.23, 1), Color(0.13, 0.10, 0.08, 1), Color(0.66, 0.58, 0.42, 1), Color(0.28, 0.25, 0.21, 1), Color(0, 0, 0, 0)],
+	[Color(0.66, 0.48, 0.37, 1), Color(0.55, 0.53, 0.50, 1), Color(0.50, 0.18, 0.15, 1), Color(0.24, 0.24, 0.26, 1), Color(0.50, 0.18, 0.15, 1)],
+	[Color(0.50, 0.35, 0.26, 1), Color(0.30, 0.19, 0.11, 1), Color(0.30, 0.31, 0.30, 1), Color(0.50, 0.42, 0.30, 1), Color(0, 0, 0, 0)],
+	[Color(0.78, 0.60, 0.50, 1), Color(0.66, 0.64, 0.60, 1), Color(0.55, 0.42, 0.28, 1), Color(0.22, 0.22, 0.20, 1), Color(0.55, 0.42, 0.28, 1)],
+	[Color(0.40, 0.27, 0.19, 1), Color(0.08, 0.07, 0.06, 1), Color(0.72, 0.68, 0.58, 1), Color(0.30, 0.32, 0.36, 1), Color(0.72, 0.68, 0.58, 1)],
+	[Color(0.60, 0.44, 0.34, 1), Color(0.45, 0.22, 0.10, 1), Color(0.25, 0.38, 0.36, 1), Color(0.40, 0.36, 0.30, 1), Color(0, 0, 0, 0)],
+]
+
+var main: Node3D
+var folk: Array = []        # {node, cs, p: Vector2, role, legs: Array[Vector2], wait, face: Vector2, spot, look_t}
+var awake := false
+var _rng := RandomNumberGenerator.new()
+var _spots: Array[Vector2] = []     # walkable stops: door steps north of the road + road points
+
+
+func setup(m: Node3D) -> void:
+	main = m
+	_rng.seed = 2207
+	var road_z: float = ValleyMap.ROAD_Z
+	for d in main.scatter.doors:
+		if d.z < road_z:               # north of the road: door opens south onto it
+			_spots.append(Vector2(d.x, d.z))
+	for x in [48.0, 70.0, 92.0, 118.0, 134.0, 160.0]:
+		_spots.append(Vector2(x, road_z + _rng.randf_range(-1.6, 1.6)))
+	var cantina := Vector2(140, -31.0)
+	# [role, x, z, face x, face z, look]
+	var cast := [
+		["loiter", cantina.x - 3.0, cantina.y + 1.6, 1, 0, 0],
+		["loiter", cantina.x - 1.6, cantina.y + 1.9, -1, -0.2, 1],
+		["loiter", 74.0, -27.2, 0.3, 1, 2],              # office step, watching the pad road
+		["kneel", 123.0, -7.6, 0, 1, 3],                 # mechanic at the power unit
+		["loiter", 62.0, road_z - 2.4, 0.6, 1, 4],       # under a road lamp
+		["walker", 0, 0, 0, 1, 5],
+		["walker", 0, 0, 0, 1, 6],
+		["walker", 0, 0, 0, 1, 7],
+		["walker", 0, 0, 0, 1, 8],
+		["loiter", 111.5, -33.0, -1, 0.4, 9],           # in the open shed, at the bench
+	]
+	for c in cast:
+		var p := Vector2(c[1], c[2])
+		if c[0] == "walker":
+			p = _spots[_rng.randi() % _spots.size()]
+		_add(c[0], p, Vector2(c[3], c[4]).normalized(), LOOKS[c[5]])
+
+
+func _add(role: String, p: Vector2, face: Vector2, look: Array) -> void:
+	var n := Node3D.new()
+	n.name = "Folk%d" % folk.size()
+	add_child(n)
+	var cs := CaptainSprite.new()
+	cs.ghost_on = false
+	cs.camera = main.rig.camera
+	n.add_child(cs)
+	var mat: ShaderMaterial = cs._mat
+	var names := ["look_skin", "look_hair", "look_jacket", "look_pants", "look_harness"]
+	for i in 5:
+		var c: Color = look[i]
+		# a touch of per-person variety so two people in the same colours never read as twins
+		var v := _rng.randf_range(0.9, 1.1)
+		mat.set_shader_parameter(names[i], Vector4(c.r * v, c.g * v, c.b * v, c.a))
+	cs.facing = face
+	n.position = Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)
+	folk.append({"node": n, "cs": cs, "p": p, "role": role, "legs": [], "wait": _rng.randf_range(0.5, 6.0),
+		"face": face, "home_face": face, "look_t": 0.0, "shift": _rng.randf_range(4.0, 12.0)})
+	n.visible = false
+
+
+func _process(delta: float) -> void:
+	if main == null or not main.captain:
+		return
+	var cp := Vector2(main.captain.global_position.x, main.captain.global_position.z)
+	var focus := cp
+	if not main.captain.visible:
+		focus = Vector2(main.rig.global_position.x, main.rig.global_position.z)
+	var want := focus.distance_to(CENTER) < WAKE_R
+	if want != awake:
+		awake = want
+		for f in folk:
+			f["node"].visible = awake
+	if not awake:
+		return
+	var cap_on: bool = main.captain.visible
+	for f in folk:
+		var cs: CaptainSprite = f["cs"]
+		var p: Vector2 = f["p"]
+		var near := cap_on and p.distance_to(cp) < LOOK_R
+		var speed := 0.0
+		match f["role"]:
+			"walker":
+				speed = _walk(f, delta, near)
+			"loiter", "kneel":
+				f["shift"] -= delta
+				if f["shift"] <= 0.0:
+					f["shift"] = _rng.randf_range(5.0, 14.0)
+					f["face"] = f["home_face"].rotated(_rng.randf_range(-0.9, 0.9))
+		var face: Vector2 = f["face"]
+		if near and speed < 0.1:
+			face = (cp - f["p"]).normalized()
+		cs.facing = cs.facing.slerp(face, clampf(delta * 6.0, 0.0, 1.0)) if cs.facing.length() > 0.5 else face
+		var stance := 1 if f["role"] == "kneel" else 0
+		cs.drive(delta, speed, stance)
+		var q: Vector2 = f["p"]
+		f["node"].position = Vector3(q.x, main.ground.height_at(q.x, q.y), q.y)
+
+
+func _walk(f: Dictionary, delta: float, near: bool) -> float:
+	if f["wait"] > 0.0:
+		f["wait"] -= delta
+		return 0.0
+	var legs: Array = f["legs"]
+	if legs.is_empty():
+		_plan(f)
+		legs = f["legs"]
+		if legs.is_empty():
+			f["wait"] = 2.0
+			return 0.0
+	if near and f.get("paused", 0.0) <= 0.0 and _rng.randf() < 0.5:
+		f["paused"] = 1.0
+		f["wait"] = _rng.randf_range(1.2, 2.4)     # stop and look at the stranger
+		return 0.0
+	if not near:
+		f["paused"] = 0.0
+	var p: Vector2 = f["p"]
+	var goal: Vector2 = legs[0]
+	var to := goal - p
+	var step := WALK * delta
+	if to.length() <= step:
+		f["p"] = goal
+		legs.pop_front()
+		if legs.is_empty():
+			f["wait"] = _rng.randf_range(3.0, 11.0)
+			f["face"] = Vector2(0, 1).rotated(_rng.randf_range(-1.2, 1.2))
+		return WALK
+	f["p"] = p + to.normalized() * step
+	f["face"] = to.normalized()
+	return WALK
+
+
+## door (or road point) -> straight onto the road -> along it -> straight up to the next stop
+func _plan(f: Dictionary) -> void:
+	var p: Vector2 = f["p"]
+	var goal: Vector2 = _spots[_rng.randi() % _spots.size()]
+	for i in 4:
+		if goal.distance_to(p) > 8.0:
+			break
+		goal = _spots[_rng.randi() % _spots.size()]
+	var rz: float = ValleyMap.ROAD_Z + _rng.randf_range(-1.2, 1.2)
+	f["legs"] = [Vector2(p.x, rz), Vector2(goal.x, rz), goal]

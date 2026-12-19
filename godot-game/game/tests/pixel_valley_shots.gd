@@ -2,6 +2,16 @@ extends SceneTree
 ## Pixel valley stills: several places and hours, one scene each.
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --path . -s res://tests/pixel_valley_shots.gd -- out=/tmp/pv only=pad_dusk
 var SHOTS := [
+	["drama_noon", {"t": "12.5", "at": "-6,40", "zoom": "80"}],
+	["drama_golden", {"t": "18.6", "at": "-6,40", "zoom": "80"}],
+	["drama_forest", {"t": "12", "at": "1890,150", "zoom": "70"}],
+	["drama_town", {"t": "17.6", "at": "100,-12", "zoom": "60"}],
+	["drama_morning", {"t": "7.6", "at": "-6,40", "zoom": "80"}],
+	["folk_cantina", {"t": "17.2", "at": "128,-24", "zoom": "26"}],
+	["folk_road", {"t": "10", "at": "100,-18", "zoom": "40"}],
+	["folk_road_off", {"t": "10", "at": "100,-18", "zoom": "40", "folk": "0"}],
+	["folk_near", {"t": "13", "at": "141,-27", "zoom": "14"}],
+	["folk_dusk", {"t": "19.8", "at": "128,-24", "zoom": "30"}],
 	["halden_day", {"t": "11", "at": "100,-12", "zoom": "80"}],
 	["halden_dusk", {"t": "19.6", "at": "100,-12", "zoom": "80"}],
 	["halden_night", {"t": "22", "at": "100,-12", "zoom": "80"}],

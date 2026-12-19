@@ -12,6 +12,7 @@ var p: PixelPieces
 var map: ValleyMap
 ## walls you cannot walk through (outpost buildings): Rect2 in x, z
 var solids: Array[Rect2] = []
+var doors: Array[Vector3] = []     # Halden: the step in front of each door (townsfolk walk to them)
 
 
 func _init(ground: PixelGround, pieces: PixelPieces) -> void:
@@ -252,6 +253,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 ## Building pieces are placed at their footprint centre; doors face south (the camera), as in the town planner.
 func _halden(lamps: Array, Y: Callable) -> void:
 	solids.clear()
+	doors.clear()
 	var B := [
 		["town_office", 78.0, -33.0, [[-3.5, -3.0, 1.6]]],
 		["town_dome", 97.0, -40.0, [[0.0, -6.3, 1.4]]],
@@ -285,6 +287,7 @@ func _halden(lamps: Array, Y: Callable) -> void:
 		for dl in b[3]:
 			var lp := Vector3(x + dl[0], Y.call(x, z) + 2.4, z - dl[1] + 0.6)
 			lamps.append([lp, Color(1.0, 0.72, 0.40) * dl[2], 7.0, 0.0])
+			doors.append(Vector3(x + dl[0], Y.call(x, z), z - dl[1] + 1.4))
 	# solar field: 4 tables of 3 panels
 	for row in 4:
 		var sz := -9.0 + row * 4.2

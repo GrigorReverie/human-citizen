@@ -94,12 +94,16 @@ void fragment() {
 	vec3 albedo = c.rgb;
 	vec3 o = albedo;
 	if (lit > 0.5) {
-		float vis = px_sun(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+		// V3 drama: a low sun marches long and flat, so a picture's own small height error would shade its own roof;
+		// read the light a little above the surface (more the lower the sun)
+		float sbias = 0.35 + 1.1 * (1.0 - smoothstep(0.25, 0.7, sun_dir.y));
+		float vis = px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 		o = paint_light(albedo, n, vis) + albedo * (lamp_light(wp, n) + glow_light(wp, n, TIME));
 		// bounce light: sunlit ground throws warm light back up onto walls and undersides, strongest near the ground
 		float low = 1.0 - smoothstep(0.0, 5.0, t.b * hgt);
 		float sun_up = clamp(sun_dir.y * 1.4, 0.0, 1.0);
-		o += albedo * sun_color.rgb * vec3(1.0, 0.80, 0.58) * 0.20 * (1.0 - max(n.y, 0.0)) * (0.35 + 0.65 * low) * sun_up * stiff;
+		o += albedo * sun_color.rgb * vec3(1.0, 0.80, 0.58) * 0.26 * (1.0 - max(n.y, 0.0)) * (0.35 + 0.65 * low) * sun_up * stiff;
+		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff);
 	}
 	// windows, door lamps and signs (baked glow mask = 1 - nh alpha): warm light from inside, on as dusk falls
 	float gm = 1.0 - t.a;

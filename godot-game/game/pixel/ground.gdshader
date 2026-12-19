@@ -139,10 +139,19 @@ void fragment() {
 	float wet = smoothstep(0.0, 0.08, k.g);
 	c = mix(c, c * vec3(0.62, 0.6, 0.6), wet * 0.7);
 	vec3 base = c;
+	// V3 drama: the wind ripples are real relief, so a low sun rakes them into light and shadow lines (sand only)
+	float sandk = (1.0 - rk) * (1.0 - smoothstep(0.25, 0.75, k.r)) * smoothstep(31.0, 35.0, sq) * (1.0 - wet) * detail;
+	if (mk > 0.0) {
+		sandk *= 1.0 - mk;
+	}
+	vec2 rdir = vec2(0.36, 0.93);
+	float rph = dot(xz, rdir) * 1.15 + b1 * 7.0 + b2 * 11.0;
+	n = normalize(n - vec3(rdir.x, 0.0, rdir.y) * cos(rph) * 0.20 * sandk);
 	vec3 lp = wpos + vec3(0.0, sink, 0.0);      // the far ring is drawn a little low: light it at the land's real height
 	float vis = px_sun(lp, n, FRAGCOORD.xy) * cloud_shade(xz);
 	float cao = px_contact_ao(lp);
-	vec3 o = paint_light(base, n, vis) * cao + base * (lamp_light(lp + n * 0.05, n) + glow_light(lp, n, TIME)) * mix(1.0, cao, 0.4);
+	vec3 o = paint_light_dir(base, n, vis, sun_dir) * cao   // the land takes the true low sun: ripples and slopes rake
+		 + base * (lamp_light(lp + n * 0.05, n) + glow_light(lp, n, TIME)) * mix(1.0, cao, 0.4);
 	o += vec3(1.0, 0.70, 0.36) * lens * pad_lit * 1.4;
 	// water: sky reflection, ripples, sun and lamp glints
 	float wd = k.g * 2.0;

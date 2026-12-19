@@ -387,18 +387,40 @@ vec3 lamp_light(vec3 wp, vec3 n) {
 	return sum;
 }
 
-const vec3 CAST_SHADOW = vec3(0.56, 0.57, 0.68);   // sunlit colour x this inside a cast shadow (about 40% opacity, cool)
+const vec3 CAST_SHADOW = vec3(0.40, 0.44, 0.66);   // sunlit colour x this inside a cast shadow (V3 drama: deep and cool, about 60%)
+
+// rim light (V3 drama): edges that turn away from the camera catch the sun as a warm sliver, strongest when the sun is
+// behind the subject (low sun: morning, golden hour). v = towards the camera. vis = sun visibility at that point.
+vec3 px_rim(vec3 albedo, vec3 n, vec3 v, float vis) {
+	float edge = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.2);
+	float facing = clamp(dot(n, sun_dir) + 0.15, 0.0, 1.0);
+	vec2 sf = normalize(sun_dir.xz + vec2(1e-4));
+	vec2 vf = normalize(v.xz + vec2(1e-4));
+	float back = 0.45 + 0.55 * smoothstep(-0.2, 0.7, -dot(sf, vf));
+	float low = 1.0 - smoothstep(0.35, 0.95, sun_dir.y);
+	return (albedo * 0.6 + vec3(0.25)) * sun_color.rgb * vec3(1.0, 0.86, 0.66) * edge * facing * back * (0.55 + 0.75 * low) * vis * 0.9;
+}
 
 // painted light: soft two-band sun, cool sky fill, warm bounce from below
-vec3 paint_light(vec3 albedo, vec3 n, float vis) {
-	float ndl = dot(n, sun_dir);
-	float lit = smoothstep(-0.02, 0.22, ndl);
-	float band = mix(0.78, 1.0, smoothstep(0.30, 0.62, ndl));
+// V3 drama (2D trick): shadows are cast by the true low sun (long), but surfaces are shaded by a key light a little
+// higher up, so roofs and hull tops stay lit in the morning and evening instead of going flat dark
+vec3 key_dir() {
+	return normalize(sun_dir + vec3(0.0, 0.45, 0.0));
+}
+
+vec3 paint_light_dir(vec3 albedo, vec3 n, float vis, vec3 ld) {
+	float ndl = dot(n, ld);
+	float lit = smoothstep(-0.04, 0.14, ndl);
+	float band = mix(0.74, 1.0, smoothstep(0.12, 0.45, ndl));   // V3 drama: a low sun still lights roofs and hull tops
 	vec3 direct = sun_color.rgb * lit * band;
 	float up = n.y * 0.5 + 0.5;
-	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, up) * 0.62;
+	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, up) * 0.54;
 	// the side turned away from the sun leans violet (painted shadow colour)
-	amb = mix(amb, shade_color.rgb, (1.0 - lit) * 0.35);
+	amb = mix(amb, shade_color.rgb, (1.0 - lit) * 0.5);
 	// a cast shadow is one even, see-through cool layer over the sunlit colour (no extra shading inside it)
 	return albedo * (direct + amb) * mix(vec3(1.0), CAST_SHADOW, (1.0 - vis) * lit);
+}
+
+vec3 paint_light(vec3 albedo, vec3 n, float vis) {
+	return paint_light_dir(albedo, n, vis, key_dir());
 }

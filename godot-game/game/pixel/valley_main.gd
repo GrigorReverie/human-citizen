@@ -28,6 +28,7 @@ var ship_anchor: Node3D              # where the parked ship stands (MovingLight
 var flight := FlightState.new()
 var core: FlightCore
 var night := 0.0
+var folk: Node3D
 var hour := 19.2
 var time_run := true
 var opts := {}
@@ -119,6 +120,12 @@ func _ready() -> void:
 	cap.setup(str(opts.get("fps", "")), false, self, str(opts.get("idle", "")))
 	pieces.right_axis = Basis(Vector3.UP, rig.yaw).x
 	_glow_fixed = scatter.fixed(true)
+	# Halden's people (phase 2 round 2): the captain's body recoloured, walking the road between the doors (link folk=0 off)
+	if opts.get("folk", "1") != "0":
+		folk = (load("res://pixel/townsfolk.gd") as GDScript).new()
+		folk.name = "Townsfolk"
+		add_child(folk)
+		folk.setup(self)
 	_pieces_mats = pieces.materials() + ground.materials()
 	hour = float(opts.get("t", "19.2"))
 	time_run = opts.get("time_run", "1") != "0"
@@ -244,11 +251,11 @@ func _stream() -> void:
 const KEYS := [
 	# hour, sun colour, sky fill, shade, bounce, grade, haze, background (display space: the pipeline shows colours as written)
 	[4.5, Color(0.22, 0.27, 0.44), Color(0.20, 0.24, 0.38), Color(0.12, 0.13, 0.24), Color(0.10, 0.10, 0.14), Color(0.86, 0.92, 1.08), 0.25, Color(0.06, 0.07, 0.12)],
-	[6.0, Color(0.85, 0.55, 0.45), Color(0.42, 0.40, 0.55), Color(0.28, 0.25, 0.42), Color(0.35, 0.28, 0.26), Color(1.0, 0.93, 0.93), 0.35, Color(0.55, 0.50, 0.55)],
-	[8.5, Color(0.80, 0.74, 0.64), Color(0.45, 0.48, 0.58), Color(0.34, 0.32, 0.48), Color(0.42, 0.36, 0.30), Color(1.0, 1.0, 1.0), 0.18, Color(0.78, 0.72, 0.62)],
-	[13.0, Color(0.80, 0.77, 0.70), Color(0.46, 0.50, 0.60), Color(0.36, 0.34, 0.50), Color(0.44, 0.38, 0.31), Color(1.0, 1.0, 1.0), 0.15, Color(0.80, 0.76, 0.66)],
-	[17.5, Color(0.86, 0.68, 0.48), Color(0.44, 0.44, 0.56), Color(0.34, 0.29, 0.46), Color(0.46, 0.36, 0.28), Color(1.02, 0.97, 0.92), 0.2, Color(0.80, 0.64, 0.50)],
-	[19.3, Color(0.95, 0.68, 0.46), Color(0.40, 0.40, 0.54), Color(0.28, 0.26, 0.44), Color(0.42, 0.32, 0.27), Color(1.0, 0.96, 0.94), 0.26, Color(0.60, 0.48, 0.44)],
+	[6.0, Color(0.95, 0.58, 0.42), Color(0.38, 0.38, 0.56), Color(0.24, 0.21, 0.44), Color(0.35, 0.28, 0.26), Color(1.0, 0.93, 0.93), 0.35, Color(0.55, 0.50, 0.55)],
+	[8.5, Color(0.98, 0.82, 0.62), Color(0.36, 0.42, 0.60), Color(0.26, 0.26, 0.50), Color(0.50, 0.38, 0.28), Color(1.0, 1.0, 1.0), 0.18, Color(0.78, 0.72, 0.62)],
+	[13.0, Color(1.00, 0.92, 0.78), Color(0.38, 0.44, 0.62), Color(0.28, 0.28, 0.52), Color(0.52, 0.40, 0.30), Color(1.0, 1.0, 1.0), 0.15, Color(0.80, 0.76, 0.66)],
+	[17.5, Color(1.05, 0.74, 0.48), Color(0.36, 0.38, 0.58), Color(0.26, 0.22, 0.48), Color(0.54, 0.38, 0.26), Color(1.02, 0.97, 0.92), 0.2, Color(0.80, 0.64, 0.50)],
+	[19.3, Color(1.08, 0.66, 0.40), Color(0.34, 0.34, 0.54), Color(0.22, 0.20, 0.44), Color(0.48, 0.32, 0.24), Color(1.0, 0.96, 0.94), 0.26, Color(0.60, 0.48, 0.44)],
 	[20.4, Color(0.30, 0.30, 0.50), Color(0.26, 0.27, 0.44), Color(0.16, 0.16, 0.30), Color(0.16, 0.14, 0.18), Color(0.9, 0.92, 1.05), 0.28, Color(0.14, 0.14, 0.22)],
 	[21.5, Color(0.22, 0.27, 0.44), Color(0.20, 0.24, 0.38), Color(0.12, 0.13, 0.24), Color(0.10, 0.10, 0.14), Color(0.86, 0.92, 1.08), 0.25, Color(0.06, 0.07, 0.12)],
 	[28.5, Color(0.22, 0.27, 0.44), Color(0.20, 0.24, 0.38), Color(0.12, 0.13, 0.24), Color(0.10, 0.10, 0.14), Color(0.86, 0.92, 1.08), 0.25, Color(0.06, 0.07, 0.12)],
@@ -276,7 +283,7 @@ func _day(delta: float) -> void:
 		hour = fmod(hour + delta / 45.0, 24.0)      # one game hour every 45 s
 	var e := sin((hour - 6.0) / 14.0 * PI)          # sun height -1..1 (sunrise 6:00, sunset 20:00)
 	var az := (hour - 6.0) / 14.0 * PI
-	var d := Vector3(cos(az) * 0.8, maxf(e, 0.0) * 0.9 + 0.12, 0.45 - sin(az) * 0.3).normalized()
+	var d := Vector3(cos(az) * 0.8, maxf(e, 0.0) * 0.55 + 0.10, 0.45 - sin(az) * 0.3).normalized()   # V3 drama: a lower sun all day = long shadows
 	if e < -0.02:
 		# moonlight from up left, on the camera's side
 		d = Vector3(-0.45, 0.8, 0.35).normalized()
