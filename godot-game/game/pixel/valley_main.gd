@@ -111,6 +111,11 @@ func _ready() -> void:
 	pixel = PixelLook.new()
 	add_child(pixel)
 	pixel.setup(self, opts)
+	# speed round 1 (12-19): phones draw at most 30 frames a second, and 20 while nothing moves (link fps=, idle=)
+	var cap := FrameCap.new()
+	cap.name = "FrameCap"
+	add_child(cap)
+	cap.setup(str(opts.get("fps", "")), false, self, str(opts.get("idle", "")))
 	pieces.right_axis = Basis(Vector3.UP, rig.yaw).x
 	_glow_fixed = scatter.fixed(true)
 	_pieces_mats = pieces.materials() + ground.materials()

@@ -4,6 +4,7 @@ extends SceneTree
 var SHOTS := [
 	["pad_dusk", {"t": "19.3", "at": "-6,40"}],
 	["pad_dusk_wide", {"t": "19.3", "at": "-6,40", "zoom": "110"}],
+	["pad_night", {"t": "21.5", "at": "-6,40", "zoom": "70"}],
 	["pad_dusk_ns", {"t": "19.3", "at": "-6,40", "shadows": "0"}],
 	["wreck_wide", {"t": "15", "at": "1070,-275", "zoom": "90"}],
 	["behind_trees", {"t": "15", "at": "1885,192", "zoom": "40"}],
