@@ -717,6 +717,10 @@ func _set_parked_picture_at(p: Vector3) -> void:
 
 # ------------------------------------------------------------------ walking
 func _walk(delta: float) -> void:
+	if opts.get("dbg", "0") == "1" and Engine.get_process_frames() % 30 == 0:
+		var sp: Vector2 = rig.camera.unproject_position(captain.global_position)
+		var p0: Vector2 = rig.camera.unproject_position(Vector3(0, 0, 0))
+		print("DBG stick %s captain_screen %s pad_screen %s" % [str(_stick), str(sp.round()), str(p0.round())])
 	if not captain.visible:
 		return
 	var v := _stick
@@ -726,7 +730,8 @@ func _walk(delta: float) -> void:
 	var spd := (5.0 if run else 1.9) * minf(v.length() / 0.85, 1.0)
 	var r := Vector3(rig.camera.global_basis.x.x, 0, rig.camera.global_basis.x.z).normalized()
 	var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
-	var dir := (r * v.x - u * v.y)
+	# stick up (v.y > 0, a drag up the screen) walks him UP the screen (Grigor 12-19: it walked him down)
+	var dir := (r * v.x + u * v.y)
 	if dir.length() > 0.01:
 		dir = dir.normalized()
 		var np := captain.position + dir * spd * delta
