@@ -23,6 +23,7 @@ var pixel: PixelLook
 var captain: Node3D
 var cs: CaptainSprite
 var ship: Node3D                     # the flying 3D Brask (null while parked)
+var critters: Critters
 var ship_anchor: Node3D              # where the parked ship stands (MovingLights reads main.ship)
 var flight := FlightState.new()
 var core: FlightCore
@@ -375,28 +376,12 @@ func _make_fx() -> void:
 	g2.set_color(g2.get_point_count() - 1, Color(1, 0.9, 0.4, 0))
 	_flies.color_ramp = g2
 	add_child(_flies)
-	# carrion birds circling high over the wreck: seen from far off, they lead you to it
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	var bq := QuadMesh.new()
-	bq.size = Vector2(1, 1)
-	mm.mesh = bq
-	mm.instance_count = 6
-	var brng := RandomNumberGenerator.new()
-	brng.seed = 31
-	for i in 6:
-		mm.set_instance_transform(i, Transform3D.IDENTITY)
-		mm.set_instance_custom_data(i, Color(brng.randf_range(14, 34), brng.randf_range(34, 52), brng.randf() * TAU, brng.randf_range(0.18, 0.3) * (1.0 if i % 3 else -1.0)))
-	var birds := MultiMeshInstance3D.new()
-	birds.name = "Birds"
-	birds.multimesh = mm
-	var bm := ShaderMaterial.new()
-	bm.shader = load("res://pixel/birds.gdshader")
-	birds.material_override = bm
-	birds.extra_cull_margin = 80.0
-	birds.position = Vector3(w.x, ground.height_at(w.x, w.y), w.y)
-	add_child(birds)
+	# live animals (Blender sheets): grazer herds by the pad and down by the creek, wreck crows circling high over
+	# the wreck (seen from far off, they lead you to it)
+	critters = Critters.new()
+	critters.name = "Critters"
+	add_child(critters)
+	critters.setup(self, [[Vector2(-78, 58), 4], [Vector2(200, 214), 6]], w)
 
 
 # ------------------------------------------------------------------ the Brask: a picture parked, live 3D in the air
