@@ -79,6 +79,23 @@ func _process(_d):
 		rv.dismount()
 		ok(rv.crew_aboard() == 0, "everyone out")
 		rv.get_out()
+		rv.set_camp(true)
+		ok(rv.camp and rv.ping_range() > 300.0, "camp set, ping reaches twice as far")
+	if f == 1560:
+		var settled := 0
+		for n in rv.crew:
+			var c: Dictionary = rv.crew[n]
+			if c["state"] == "camp" and c["node"].global_position.distance_to(c["camp_at"]) < 0.4:
+				settled += 1
+		ok(settled == 3, "crew settled round the camp (%d)" % settled)
+		var base: Color = rv._tyre_mats[0].get_meta("base")
+		rv._effects(0.016, Color(0.8, 0, 0, 0), 0.5)
+		var wetc: Color = rv._tyre_mats[0].get_shader_parameter("albedo")
+		ok(rv._wet > 0.99 and wetc.v < base.v, "tyres wet and darker in the creek")
+		rv._effects(45.0, Color(0, 0, 0, 0), 0.0)
+		ok(rv._wet < 0.6 and rv._wet > 0.0, "tyres drying (%.2f)" % rv._wet)
+		rv.mount_up()
+		ok(not rv.camp, "mount up breaks camp")
 		print("RESULT fails=%d" % fails)
 		quit(1 if fails > 0 else 0)
 	return false

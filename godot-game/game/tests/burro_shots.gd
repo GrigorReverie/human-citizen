@@ -8,6 +8,8 @@ var SHOTS := [
 	["drive_night", {"t": "21.6", "drive": "1", "zoom": "36"}, "drive"],
 	["creek_ford", {"t": "9.5", "drive": "1", "rover_at": "300,222", "rover_h": "-1.5708", "zoom": "34"}, "ford"],
 	["scan_ping", {"t": "17.5", "at": "-13,39", "zoom": "70"}, "scan"],
+	["camp_night", {"t": "21.4", "at": "-10,31", "zoom": "22"}, "camp"],
+	["wet_out", {"t": "10", "drive": "1", "rover_at": "300,222", "rover_h": "-1.5708", "zoom": "30"}, "wet"],
 	["game_wide", {"t": "17.8", "drive": "1", "zoom": "60"}, "drive"],
 ]
 var out := "/tmp/bs"
@@ -62,6 +64,15 @@ func _process(_d):
 			main._stick_id = 99
 			main._stick = Vector2(0.25, 1.0) if act == "drive" else Vector2(0, 0.7)
 		shot_at = 150 if act == "drive" else 175
+	elif act == "camp":
+		if f == 20:
+			rv.set_camp(true)
+		shot_at = 260
+	elif act == "wet":
+		if f == 40:
+			main._stick_id = 99
+			main._stick = Vector2(0, 0.7)
+		shot_at = 360
 	elif act == "scan":
 		if f == 30:
 			rv.mount_up()
