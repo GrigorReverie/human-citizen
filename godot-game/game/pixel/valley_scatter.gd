@@ -125,7 +125,7 @@ const BANK := [["reeds_a", 3.0], ["reeds_b", 3.0], ["tall_grass_a", 1.2], ["tall
 func _grass(rng: RandomNumberGenerator, x0: float, z0: float, small: bool) -> void:
 	var dc0 := Vector2(x0 + CH * 0.5, z0 + CH * 0.5).distance_to(ValleyMap.CLEARING)
 	if small and dc0 < ValleyMap.CLEARING_R + CH:
-		for i in 2600:
+		for i in 1500:
 			var x := x0 + rng.randf() * CH
 			var z := z0 + rng.randf() * CH
 			var dc := Vector2(x, z).distance_to(ValleyMap.CLEARING)
