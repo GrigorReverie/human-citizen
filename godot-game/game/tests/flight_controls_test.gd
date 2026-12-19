@@ -1,0 +1,72 @@
+extends SceneTree
+## Pip's flight-controls playtest (V3, Grigor 12-19): stick up = forward along the nose, stick right = turn right
+## (clockwise seen from above), UP climbs, DOWN descends, letting go holds height.
+## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --fixed-fps 30 --path . -s res://tests/flight_controls_test.gd
+var main
+var f := 0
+var fails := 0
+var t0 := 0
+var mark := {}
+
+func ok(c: bool, what: String) -> void:
+	print(("PASS " if c else "FAIL ") + what)
+	if not c:
+		fails += 1
+
+func press(n: String, on: bool) -> void:
+	var b: Button = main._btn[n]
+	b.button_pressed = on
+	b.emit_signal("button_down" if on else "button_up")
+
+func _initialize():
+	main = load("res://pixel/pixel_valley.tscn").instantiate()
+	main.set_meta("opts", {"t": "13", "time_run": "0", "at": "-6,40", "fly": "1", "falt": "40"})
+	root.add_child(main)
+
+func _process(_d):
+	f += 1
+	if f < 40 or main.core == null:
+		return false
+	var c = main.core
+	if f == 40:
+		main._stick_id = 99
+		mark["y"] = c.y
+		press("up", true)
+	if f == 130:
+		press("up", false)
+		ok(c.y > mark["y"] + 8.0, "UP climbs (%.1f m)" % (c.y - mark["y"]))
+		mark["y"] = c.y
+		press("down", true)
+	if f == 220:
+		press("down", false)
+		ok(c.y < mark["y"] - 6.0, "DOWN descends (%.1f m)" % (c.y - mark["y"]))
+	if f == 280:
+		mark["y"] = c.y
+	if f == 340:
+		ok(absf(c.y - mark["y"]) < 2.5, "let go holds height (%.1f m)" % (c.y - mark["y"]))
+		mark["pos"] = c.pos
+		mark["nose"] = c.nose()
+		main._stick = Vector2(0, 1)
+	if f == 430:
+		main._stick = Vector2.ZERO
+		var mv: Vector2 = c.pos - mark["pos"]
+		ok(mv.length() > 15.0 and mv.normalized().dot(mark["nose"]) > 0.9, "stick up flies forward along the nose (%.1f m, dot %.2f)" % [mv.length(), mv.normalized().dot(mark["nose"])])
+	if f == 470:
+		mark["h"] = c.h
+		main._stick = Vector2(1, 0)
+	if f == 530:
+		main._stick = Vector2.ZERO
+		var dh := angle_difference(mark["h"], c.h)
+		# seen from above (y up), clockwise = heading angle going down with this rotation convention
+		ok(dh < -0.2, "stick right turns her right / clockwise (%.2f rad)" % dh)
+		mark["pos"] = c.pos
+	if f == 600:
+		mark["pos"] = c.pos
+		main._stick = Vector2(0, -1)
+	if f == 720:
+		main._stick = Vector2.ZERO
+		var mv2: Vector2 = c.pos - mark["pos"]
+		ok(mv2.dot(c.nose()) < -2.0, "stick down backs her up (%.1f m)" % mv2.dot(c.nose()))
+		print("RESULT fails=%d" % fails)
+		quit(fails)
+	return false

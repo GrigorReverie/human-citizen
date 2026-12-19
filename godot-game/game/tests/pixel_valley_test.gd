@@ -35,8 +35,10 @@ func _process(_d):
 	if phase == "air" and f == t0 + 5:
 		ok(main.ship != null and main.ship.is_inside_tree(), "3D Brask live when flying")
 		ok(not main.captain.visible, "captain aboard")
+		main._btn["up"].button_pressed = true
 		main._up = 1.0
 	if phase == "air" and f == t0 + 150:
+		main._btn["up"].button_pressed = false
 		main._up = 0.0
 		ok(main.flight.alt > 15.0, "climbs (alt %.1f m)" % main.flight.alt)
 		ok(main.ss_strength > 0.0, "ship shadow map on while flying (%.2f)" % main.ss_strength)

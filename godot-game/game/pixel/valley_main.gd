@@ -29,6 +29,8 @@ var flight := FlightState.new()
 var core: FlightCore
 var night := 0.0
 var folk: Node3D
+var _fly_focus: Node3D        # where the flying ship really is (the camera follows it; the ship picture is drawn nearer the camera)
+var ship_grow := 1.0
 var hour := 19.2
 var time_run := true
 var opts := {}
@@ -374,7 +376,8 @@ func _shared(delta: float) -> void:
 	if ship and not _parked:
 		var alt := flight.alt
 		var r := clampf(40.0 - alt * 0.5, 0.0, 40.0)
-		push.append(Vector4(ship.global_position.x, ship.global_position.z, r, clampf(1.6 - alt * 0.04, 0.0, 1.6)))
+		var tp: Vector3 = _fly_focus.global_position if _fly_focus else ship.global_position
+		push.append(Vector4(tp.x, tp.z, r, clampf(1.6 - alt * 0.04, 0.0, 1.6)))
 	while push.size() < 4:
 		push.append(Vector4.ZERO)
 	for m in _pieces_mats:
@@ -515,6 +518,20 @@ func _take_off(now := false) -> void:
 		var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
 		var g := r * v.x - u * v.y
 		return Vector2(g.x, g.z)
+	# Grigor's approved ship controls (V1/V2, 12-19 "the controls really bug me"): stick UP = forward along her nose,
+	# stick DOWN = back, stick LEFT / RIGHT = turn her; UP / DOWN buttons climb and descend. Link dir=1 = the old
+	# "point where to go" stick.
+	core.directional = opts.get("dir", "0") == "1"
+	# Pip's touch playtest: the v214 heavy turn (0.19 rad/s, a full circle in 33 s) felt stuck on a phone; she still
+	# swings like a big ship (slow to start and stop the turn) but comes round in about 15 s, and DOWN answers like UP
+	core.P.rel_turn = 0.42
+	core.P.yaw_damp = 1.3
+	core.P.climb_down = 5.5
+	# the real 'inverted' feel: the v214 lift engines took ~1 s to spool, so pressing DOWN while climbing kept her going
+	# UP for almost 2 s (and the reverse). Now she answers UP / DOWN within about half a second.
+	core.P.spool = 0.3
+	core.P.v_gain = 3.5
+	core.P.min_lift = -0.8
 	core.pos = Vector2(_ship_at.x, _ship_at.z)
 	core.y = _ship_at.y
 	core.h = 0.0
@@ -524,9 +541,14 @@ func _take_off(now := false) -> void:
 	_set_parked_picture(false)
 	captain.visible = false
 	cs.visible = false
-	rig.target = ship
+	if _fly_focus == null:
+		_fly_focus = Node3D.new()
+		_fly_focus.name = "FlyFocus"
+		add_child(_fly_focus)
+	_fly_focus.position = ship.position
+	rig.target = _fly_focus
 	if now:
-		core.y += 60.0
+		core.y += float(opts.get("falt", "60"))
 		core.vy_goal = null
 	flight.phase = "air"
 	_btn["fly"].text = "LAND"
@@ -566,10 +588,20 @@ func _fly_step(delta: float) -> void:
 	core.step(delta)
 	var gy2 := ground.height_at(core.pos.x, core.pos.y)
 	flight.alt = core.y - gy2
-	ship.position = Vector3(core.pos.x, core.y - 1.0, core.pos.y)
+	var true_at := Vector3(core.pos.x, core.y - 1.0, core.pos.y)
+	_fly_focus.position = true_at
+	# Grigor 12-19 (UP / DOWN felt inverted): the view zooms out as she climbs, so in a top-down picture she shrank as
+	# she went UP, which reads as going away / down. 2D trick: she now GROWS a little as she climbs (closer to the
+	# camera), against the land that shrinks below; her shadow stays true size on the ground and drifts away from her.
+	# The bigger picture is drawn toward the camera (no size change in an ortho view) so she never cuts into the land.
+	var a_c := clampf(flight.alt, 0.0, 400.0)
+	ship_grow = (1.0 + 4.5 * a_c / 300.0) * (1.0 + minf(a_c, 180.0) / 1500.0) if opts.get("grow", "1") != "0" else 1.0
+	var back: Vector3 = rig.camera.global_basis.z
+	ship.position = true_at + back * (minf(20.0 * (ship_grow - 1.0), 250.0) if opts.get("push", "1") != "0" else 0.0)
 	ship.rotation = Vector3(0, core.h, 0)
 	ship.rotate_object_local(Vector3(0, 0, 1), core.pitch)
 	ship.rotate_object_local(Vector3(1, 0, 0), core.roll)
+	ship.scale = Vector3.ONE * ship_grow
 	_shadow_card()
 	var spd := core.speed()
 	rig.boost = 1.0 + 2.5 * spd / 120.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0
@@ -629,12 +661,13 @@ func _shadow_card() -> void:
 		ss_strength = 0.0
 		return
 	var sizes: Array = get_meta("ss_sizes")
-	var base := ship.global_position.y - 1.0
-	var gy := ground.height_at(ship.global_position.x, ship.global_position.z)
+	var sp: Vector3 = _fly_focus.global_position + Vector3(0, 1.0, 0) if _fly_focus else ship.global_position
+	var base := sp.y - 1.0
+	var gy := ground.height_at(sp.x, sp.z)
 	var L := _sun
 	L.y = maxf(L.y, 0.2)
 	var mid := base + 6.0
-	var c := ship.global_position - L * ((mid - gy) / L.y)
+	var c := sp - L * ((mid - gy) / L.y)
 	c.y = gy
 	var hx := Vector3(cos(core.h), 0, -sin(core.h))      # the card's local x (its picture's u)
 	var hz := Vector3(sin(core.h), 0, cos(core.h))       # local z (its picture's v)
@@ -645,7 +678,7 @@ func _shadow_card() -> void:
 	RenderingServer.global_shader_parameter_set("ss_z", Vector4(0.0, 1.0, base, base + 24.0))
 	var strength := lerpf(1.0, 0.55, clampf(alt / 300.0, 0.0, 1.0))
 	ss_strength = strength
-	RenderingServer.global_shader_parameter_set("ss_ship", Vector4(ship.global_position.x, ship.global_position.z, 50.0, 1.0))
+	RenderingServer.global_shader_parameter_set("ss_ship", Vector4(ship.global_position.x, ship.global_position.z, 50.0 * ship_grow, 1.0))
 	RenderingServer.global_shader_parameter_set("ss_on", Vector4(strength, clampf(alt / 120.0, 0.0, 1.0), 0.25, 1.0))
 
 
@@ -822,6 +855,9 @@ func _make_hud() -> void:
 	_readout.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	_readout.add_theme_constant_override("outline_size", 3)
 	_hud.add_child(_readout)
+	var sv: Control = (load("res://pixel/touch_stick_view.gd") as GDScript).new()
+	sv.main = self
+	_hud.add_child(sv)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	box.position = Vector2(-96, -300)
@@ -879,7 +915,7 @@ func _torch() -> void:
 		return
 	if not _torch_set:
 		_torch_set = true
-		t.reach = 40.0
+		t.reach = 30.0
 		t.cone_deg = 30.0
 		t.core = 0.45
 		t.power = 1.6
