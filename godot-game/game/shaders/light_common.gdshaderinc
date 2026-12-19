@@ -363,12 +363,70 @@ vec3 lamp_one(vec3 wp, vec3 n, vec4 p, vec4 d, vec4 c) {
 	return c.rgb * cone * fall * ndl * lamp_ray(o, p.xyz - o, max(dist - 0.35, 0.01));
 }
 
-// extra light from the moving lamps (add albedo x this after paint_light)
-vec3 lamp_light(vec3 wp, vec3 n) {
-	if (lamp_on.x < 0.5) {
+// Still lights (speed round 1, 2026-12-19, scripts/still_lights.gd): pad lamps, town lamp masts, camp fires at night.
+// Lit once per art pixel, so 8 of them cost about what one did at full resolution. No shadow ray; a soft round pool.
+// pl_on: x count (0..8), y 1 = 4-step pools (pixel-art light rings), z 1 = flicker, w night 0..1
+// pl*: position (world), reach (m)   pc*: colour x power, w flicker (0 steady .. 1 fire)
+global uniform vec4 pl_on;
+global uniform vec4 pl0;
+global uniform vec4 pl1;
+global uniform vec4 pl2;
+global uniform vec4 pl3;
+global uniform vec4 pl4;
+global uniform vec4 pl5;
+global uniform vec4 pl6;
+global uniform vec4 pl7;
+global uniform vec4 pc0;
+global uniform vec4 pc1;
+global uniform vec4 pc2;
+global uniform vec4 pc3;
+global uniform vec4 pc4;
+global uniform vec4 pc5;
+global uniform vec4 pc6;
+global uniform vec4 pc7;
+
+vec3 still_one(vec3 wp, vec3 n, vec4 p, vec4 c, float k) {
+	vec3 to = p.xyz - wp;
+	float d = length(to);
+	// the pool is measured along the ground from the foot of the light (a lamp 9 m up still lights the spot under it fully)
+	float r = length(to.xz) + max(-to.y, 0.0);
+	if (r > p.w) {
 		return vec3(0.0);
 	}
-	vec3 sum = lamp_one(wp, n, lp0, ld0, lc0);
+	float f = 1.0 - r / p.w;
+	f = f * f;
+	if (pl_on.y > 0.5) {
+		f = floor(f * 4.0 + 0.6) / 4.0;            // 4 even rings, the outermost a faint quarter
+	}
+	// flicker: a few steps a second, like palette cycling (fires strongly, lamps a slight hum); each light its own beat
+	float ph = p.x * 0.37 + p.z * 0.21;
+	float st = floor(TIME * (5.0 + 3.0 * c.w) + ph);
+	float h = fract(sin(st * 12.9898 + ph) * 43758.55);
+	float fl = 1.0 - c.w * pl_on.z * 0.28 * floor(h * 3.0) / 2.0;
+	float ndl = smoothstep(-0.2, 0.6, dot(n, to / max(d, 0.01))) * 0.7 + 0.3;
+	return c.rgb * f * fl * ndl * k;
+}
+
+vec3 still_light(vec3 wp, vec3 n) {
+	float k = pl_on.w;
+	vec3 sum = still_one(wp, n, pl0, pc0, k);
+	if (pl_on.x > 1.5) { sum += still_one(wp, n, pl1, pc1, k); }
+	if (pl_on.x > 2.5) { sum += still_one(wp, n, pl2, pc2, k); }
+	if (pl_on.x > 3.5) { sum += still_one(wp, n, pl3, pc3, k); }
+	if (pl_on.x > 4.5) { sum += still_one(wp, n, pl4, pc4, k); }
+	if (pl_on.x > 5.5) { sum += still_one(wp, n, pl5, pc5, k); }
+	if (pl_on.x > 6.5) { sum += still_one(wp, n, pl6, pc6, k); }
+	if (pl_on.x > 7.5) { sum += still_one(wp, n, pl7, pc7, k); }
+	return sum;
+}
+
+// extra light from the moving lamps and the still lights (add albedo x this after paint_light)
+vec3 lamp_light(vec3 wp, vec3 n) {
+	vec3 still = pl_on.x > 0.5 ? still_light(wp, n) : vec3(0.0);
+	if (lamp_on.x < 0.5) {
+		return still;
+	}
+	vec3 sum = still + lamp_one(wp, n, lp0, ld0, lc0);
 	if (lamp_on.x > 1.5) {
 		sum += lamp_one(wp, n, lp1, ld1, lc1);
 	}

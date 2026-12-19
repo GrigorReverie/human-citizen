@@ -71,6 +71,9 @@ func _process(delta: float) -> void:
 	_t += delta
 	if not auto or _t < START_AFTER or delta > 0.25:
 		return                      # loading hitches and pauses do not count
+	if FrameCap.idle:
+		_slow = 0.0                 # the idle rate (nothing moving) is slow on purpose: not a reason to step down
+		return
 	if FrameCap.cap_fps > 0.0:
 		# frames the cap skipped are not slow, they are not drawn: judge the time between DRAWN frames
 		if FrameCap.drawn == _seen_drawn:

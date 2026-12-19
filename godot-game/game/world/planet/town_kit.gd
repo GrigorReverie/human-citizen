@@ -97,6 +97,8 @@ static func _part(s: PlanetStream, k: String, c: Vector2, sz: Vector2, p: Dictio
 				"fire": r = 0.5
 				"well": r = 0.5
 			_cyl(s, c, r, ht, col, k != "flag" and k != "lamp" and k != "mast" and k != "wind" and k != "fire")
+			if k == "lamp" or k == "fire":       # night light (speed round 1): goes with the chunk
+				StillLights.mark_at(s._cur, Vector3(c.x, _h(s, c) + (ht if k == "lamp" else 0.9), c.y), k)
 			if k == "tower":
 				_box(s, c, _h(s, c) + ht - 0.1, Vector3(3.0, 1.6, 3.0), col.darkened(0.15), false)
 			if k == "flag":

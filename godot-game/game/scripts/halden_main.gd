@@ -24,6 +24,7 @@ var _hud: CanvasLayer
 var t20: T20Ship
 var pixel: PixelLook          # pixel art look over the whole game (2026-12-17)
 var black_box: BlackBox        # crash monitor: says what ended the last session and when (2026-12-17)
+var still_lights: StillLights  # speed round 1: pad lamps, town lamps and camp fires light the ground at night (per art pixel)
 var quality: QualityGovernor   # performance round B: steps detail down and up by itself to hold about 30 fps
 var far_sleep: FarSleep       # performance round A: parked things too small to see are not drawn
 var systems: GameSystems          # logic ported from the old game (systems/): ship life, day cycle, jobs, repair...
@@ -134,11 +135,15 @@ func _ready() -> void:
 	var cap := FrameCap.new()
 	cap.name = "FrameCap"
 	add_child(cap)
-	cap.setup(str(_opts.get("fps", "")), phone)      # quick win 1: phones draw at most 30 frames a second
+	cap.setup(str(_opts.get("fps", "")), phone, self, str(_opts.get("idle", "")))      # quick win 1: phones draw at most 30 frames a second
 	quality = QualityGovernor.new()
 	quality.name = "Quality"
 	add_child(quality)
 	quality.setup(self, _opts.get("q", "auto"))
+	still_lights = StillLights.new()
+	still_lights.name = "StillLights"
+	add_child(still_lights)
+	still_lights.setup(self, _opts)
 	black_box = BlackBox.new()
 	black_box.name = "BlackBox"
 	add_child(black_box)

@@ -818,6 +818,7 @@ func _landing() -> void:
 		main._cyl(p, 0.16, 6.0, post)
 		main._box(p + Vector3(0, 6.0, 0), Vector3(0.7, 0.22, 0.4), dark)
 		main._box(p + Vector3(0, 5.88, 0), Vector3(0.5, 0.05, 0.26), glow)
+		StillLights.mark_at(main, p + Vector3(0, 5.75, 0), "lamp")        # lights the clearing at night (speed round 1)
 		main._box(p, Vector3(0.6, 0.3, 0.6), dark, true)
 	for i in 28:
 		var t := float(i) / 28.0 * 4.0

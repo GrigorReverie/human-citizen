@@ -38,6 +38,74 @@ lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
 textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
+pl_on={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pl0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pl1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pl2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pl3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pl4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pl5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pl6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pl7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pc0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pc1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pc2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pc3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pc4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pc5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pc6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pc7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 
 lamp_on={
 "type": "vec4",

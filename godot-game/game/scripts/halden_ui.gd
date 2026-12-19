@@ -414,6 +414,17 @@ func _pixel_rows() -> void:
 	_row([_toggle("NO LINES", px.outline == 0, func(): px.set_outline(0)),
 		_toggle("SOFT LINES", px.outline == 1, func(): px.set_outline(1)),
 		_toggle("DARK LINES", px.outline == 2, func(): px.set_outline(2))])
+	_row([_toggle("ENGINE PIXELS", not px.smooth_pass, func(): px.set_smooth(false)),
+		_toggle("SMOOTH GLIDE", px.smooth_pass, func(): px.set_smooth(true))])
+	var sl = main.get("still_lights")
+	if sl != null:
+		_body.add_child(_label("NIGHT LIGHTS (pad lamps, town lamps, camp fires)", 12, AMBER))
+		_row([_toggle("LIGHTS ON", sl.enabled, func(): sl.enabled = true),
+			_toggle("LIGHTS OFF", not sl.enabled, func(): sl.enabled = false)])
+		_row([_toggle("4-STEP POOLS", sl.bands, func(): sl.bands = true),
+			_toggle("SMOOTH POOLS", not sl.bands, func(): sl.bands = false)])
+		_row([_toggle("FLICKER", sl.flicker, func(): sl.flicker = true),
+			_toggle("STEADY", not sl.flicker, func(): sl.flicker = false)])
 
 
 ## SPEED (performance round 1): what the frame costs right now, the place's budget, and the switches to compare
@@ -426,12 +437,13 @@ func speed_text() -> String:
 	var hf: HeightField = main.hf
 	var sh := "baked (still)" if hf._mask_wait == 0 and hf.still_shadows else "live (something moving)"
 	return "\n".join([
-		"%d fps  ·  %.1f ms a frame" % [FrameCap.picture_fps(), 1000.0 / maxf(FrameCap.picture_fps(), 1.0)],
+		"%d fps  ·  %.1f ms a frame%s" % [FrameCap.picture_fps(), 1000.0 / maxf(FrameCap.picture_fps(), 1.0), "  ·  idle rate (nothing moving)" if FrameCap.idle else ""],
 		"Draw calls %d  (budget %d)  ·  triangles %dk  (budget %dk)" % [dc, b["draws"], tr / 1000.0, b["tris"] / 1000.0],
 		"Zoom %.0f m  ·  %.1f px per metre  ·  plant groups as full meshes: %d plants, swapped: %d" % [main.rig.camera.size, lc["ppm"], lc["full"], lc["swapped"]],
 		"Shadows: %s  ·  area %.0f m  ·  baked %d times" % [sh, hf.extent, hf.mask_bakes],
 		main.quality.readout() if main.get("quality") != null else "",
 		main.pixel.readout() if main.get("pixel") != null else "",
+		main.still_lights.readout() if main.get("still_lights") != null else "",
 	])
 
 

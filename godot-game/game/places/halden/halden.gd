@@ -594,6 +594,7 @@ func _pad_furniture() -> void:
 		main._cyl(p, 0.14, 9.0, steel)
 		main._box(p + Vector3(0, 9.0, 0), Vector3(0.9, 0.25, 0.45), dark)
 		main._box(p + Vector3(0, 8.86, 0), Vector3(0.7, 0.05, 0.3), lamp_glow)
+		StillLights.mark_at(main, p + Vector3(0, 8.7, 0), "pad_lamp")    # lights the pad at night (speed round 1)
 		main._box(p, Vector3(0.6, 0.3, 0.6), dark, true)
 	for i in 28:
 		var t := float(i) / 28.0 * 4.0

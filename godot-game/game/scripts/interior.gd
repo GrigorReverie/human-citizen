@@ -442,7 +442,6 @@ func _build_cut() -> void:
 		var crop := Vector4((float(o[0]) + float(at[0])) / w, (float(o[1]) + float(at[1])) / h, float(wh[0]) / w, float(wh[1]) / h)
 		var fy: float = (F1 if d["deck"] == "main" else F2) - 0.01
 		var m := _deck_mat(CUT, null, dk, fy, crop)
-		_defer(m, "tex", DIR + d["file"])
 		m.shader = DOOR_SHADER
 		m.set_shader_parameter("frames", float(d["n"]))
 		m.render_priority = 2
@@ -467,7 +466,8 @@ func _build_cut() -> void:
 		var so: Array = d.get("so", range(int(d["n"])))
 		var sc: Array = d.get("sc", range(int(d["n"]) - 1, -1, -1))
 		door_fx.append({"mesh": mi2, "mat": m, "centre": gc, "deck": d["deck"], "n": int(d["n"]), "so": so, "sc": sc,
-			"state": "shut", "t": 0.0, "clear": 0.0, "lock": bool(d.get("lock", false)), "id": d.get("id", "")})
+			"state": "shut", "t": 0.0, "clear": 0.0, "lock": bool(d.get("lock", false)), "id": d.get("id", ""),
+			"path": DIR + d["file"], "loaded": false})
 
 
 func _defer(m: ShaderMaterial, param: String, path: String) -> void:
@@ -479,6 +479,8 @@ func _defer(m: ShaderMaterial, param: String, path: String) -> void:
 func unload_pictures() -> void:
 	for e in _all_lazy:
 		(e[0] as ShaderMaterial).set_shader_parameter(e[1], null)
+	for d in door_fx:
+		_door_tex(d, false)
 	_lazy = _all_lazy.duplicate()
 	_lazy_done = false
 	_idle_t = 0.0
@@ -649,6 +651,7 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> v
 const DOOR_NEAR := 2.4
 const DOOR_STEP := 0.065
 func _doors_step(delta: float, show: bool) -> void:
+	_doors_stream(show)
 	var near: Array[Vector2] = []
 	if main and main.captain and main.captain.mode == "ship":
 		near.append(main.captain.lp)
@@ -684,7 +687,46 @@ func _doors_step(delta: float, show: bool) -> void:
 		if d["state"] in ["opening", "closing"] and d["t"] >= seq.size() * DOOR_STEP:
 			d["state"] = "open" if d["state"] == "opening" else "shut"
 		d["mat"].set_shader_parameter("frame", _door_frame(d))
-		d["mesh"].visible = show and _lazy_done and (d["deck"] == "main" or deck_shown == "up")
+		d["mesh"].visible = show and _lazy_done and d["loaded"] and (d["deck"] == "main" or deck_shown == "up")
+
+
+## Speed round 1 (12-19): the 45 door strips were ~65 MB of graphics memory, held whenever the captain was near the ship
+## (half of what was loaded when Grigor's iPhone dropped the page). A strip is now loaded only while its door can be on
+## screen: on the deck that is shown and within the camera's view of the captain (with room to walk), and let go again
+## well outside it. A door whose strip is not loaded is not drawn (the shut door is painted on the deck picture).
+const DOOR_VIEW_ADD := 5.0        # m beyond the screen's corner from him: loads before it walks into view
+const DOOR_KEEP_ADD := 12.0        # let go only this much further out (no churn at the edge)
+const DOOR_LOADS_PER_FRAME := 4
+var door_strips_loaded := 0        # tests + SPEED read it
+
+
+func _door_tex(d: Dictionary, on: bool) -> void:
+	if d["loaded"] == on:
+		return
+	d["loaded"] = on
+	(d["mat"] as ShaderMaterial).set_shader_parameter("tex", load(d["path"]) if on else null)
+	door_strips_loaded += 1 if on else -1
+
+
+func _doors_stream(show: bool) -> void:
+	var cap = main.captain if main else null
+	var in_ship: bool = cap != null and cap.mode == "ship"
+	var size: float = main.rig.camera.size if main and main.get("rig") != null else 40.0
+	# what the screen covers of the deck round him: half its width, and half its height stretched by the 35 deg look-down
+	var vs := Vector2(get_viewport().size) if get_viewport() else Vector2(16, 9)
+	var half := Vector2(size * vs.x / maxf(vs.y, 1.0) * 0.5, size * 0.5 / 0.574)
+	var r_in := half.length() + DOOR_VIEW_ADD
+	var r_out := r_in + DOOR_KEEP_ADD
+	var loads := 0
+	for d in door_fx:
+		var on_deck: bool = d["deck"] == "main" or deck_shown == "up"
+		var dist: float = cap.lp.distance_to(d["centre"]) if in_ship else 1e9
+		if show and _lazy_done and on_deck and dist < r_in:
+			if not d["loaded"] and loads < DOOR_LOADS_PER_FRAME:
+				_door_tex(d, true)
+				loads += 1
+		elif d["loaded"] and (not on_deck or dist > r_out or not _lazy_done):
+			_door_tex(d, false)
 
 
 func _door_frame(d: Dictionary) -> float:
