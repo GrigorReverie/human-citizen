@@ -44,17 +44,11 @@ vec3 glow_light(vec3 wp, vec3 n, float t) {
 		vec3 to = glow_p[i].xyz - wp;
 		float d = length(to);
 		float r = glow_p[i].w;
-		// the pool is measured along the ground from the light's foot, so a lamp up a mast still lights the spot under it
-		float g = length(to.xz) + max(-to.y, 0.0);
-		if (g < r) {
-			// Grigor 12-19 (card): 4-step pixel rings, the classic pixel-art light pool, instead of a smooth gradient
-			float f = 1.0 - g / r;
-			f = floor(f * f * 4.0 + 0.6) / 4.0;
+		if (d < r) {
+			float fall = 1.0 / (1.0 + d * d * 9.0 / (r * r)) * (1.0 - smoothstep(r * 0.6, r, d));
 			float ndl = smoothstep(-0.2, 0.6, dot(n, to / max(d, 0.01))) * 0.7 + 0.3;
-			// flicker in a few steps a second (palette-cycling style), each light on its own beat
-			float st = floor(t * (5.0 + 3.0 * glow_c[i].w) + float(i) * 1.7);
-			float fl = 1.0 - glow_c[i].w * 0.6 * floor(fract(sin(st * 12.9898 + float(i)) * 43758.55) * 3.0) / 2.0;
-			sum += glow_c[i].rgb * f * ndl * fl;
+			float fl = 1.0 - glow_c[i].w * (0.5 + 0.5 * sin(t * 13.0 + float(i) * 7.1) * sin(t * 7.3 + float(i)));
+			sum += glow_c[i].rgb * fall * ndl * fl;
 		}
 	}
 	return sum;
