@@ -71,6 +71,13 @@ var _say_t := 0.0
 var _checking := false
 var _back_t := 0.0             # Rook backing up to turn round something
 var _tries := 0
+var camp := false               # parked camp: work light on, mast up, crew kneel round the rover, ping reaches twice as far
+var _camp_lamp: Lamp
+var _wet := 0.0                 # 0..1, tyres wet / muddy after the creek; dries over ~90 s
+var _mud := 0.0                 # share of that wet that is mud (forest soil) rather than water
+var _tyre_mats: Array = []
+var _drip: CPUParticles3D
+var _track_wet: PackedFloat32Array
 var _path: Array = []          # Rook's waypoints round the ship, the wreck, deep water and cliffs
 
 
@@ -90,9 +97,9 @@ func _ready() -> void:
 		_rest[n.name] = n.basis
 		_paint(n)
 		_wz[n.name] = 0.0
-	for r in SEAT_RIDER:
-		if parts.has(r):
-			parts[r].visible = false
+	for r in parts:
+		if String(r).begins_with("rider_"):
+			parts[r].visible = false      # seat 5 = the gunner standing in the roof ring; rider_5 (seated) is never used
 	_make_lamps()
 	_make_fx()
 	_make_crew()
@@ -122,6 +129,9 @@ func _paint(mi: MeshInstance3D) -> void:
 			m.set_shader_parameter("grime", 0.2)
 			m.set_shader_parameter("wear", 0.4)
 			m.set_shader_parameter("rust", 0.15)
+		if mname.contains("tyre"):
+			m.set_meta("base", col)
+			_tyre_mats.append(m)
 		if mname.contains("lamp") or mname.contains("red"):
 			emit = 0.2
 			m.set_shader_parameter("emission_color", Color(1.0, 0.95, 0.85) if mname.contains("lamp") else Color(1.0, 0.12, 0.06))
@@ -143,6 +153,17 @@ func _make_lamps() -> void:
 		add_child(l)
 		l.transform = Transform3D(Basis.looking_at(Vector3(1.0, -0.22, 0.08 * side).normalized(), Vector3.UP), Vector3(3.3, 1.2, 0.66 * side))
 		_lamps.append(l)
+	# camp work light high on the scanner mast: an all-round warm pool
+	_camp_lamp = Lamp.new()
+	_camp_lamp.name = "CampLight"
+	_camp_lamp.on = false
+	_camp_lamp.reach = 15.0
+	_camp_lamp.cone_deg = 180.0
+	_camp_lamp.core = 0.35
+	_camp_lamp.power = 1.1
+	_camp_lamp.color = Color(1.0, 0.82, 0.58)
+	add_child(_camp_lamp)
+	_camp_lamp.transform = Transform3D(Basis.looking_at(Vector3(0, -1, 0.001), Vector3.FORWARD), Vector3(-3.1, 3.4, -0.78))
 
 
 func _make_fx() -> void:
@@ -174,6 +195,14 @@ func _make_fx() -> void:
 	_splash.position = Vector3(0.0, 0.4, 0)
 	_splash.direction = Vector3(0, 1, 0)
 	_splash.spread = 60.0
+	_drip = _particles(24, 0.5, Color(0.55, 0.62, 0.66, 0.7), 0.06, 0.12)
+	_drip.position = Vector3(-0.3, 0.35, 0)
+	_drip.direction = Vector3(0, -1, 0)
+	_drip.spread = 20.0
+	_drip.initial_velocity_min = 0.2
+	_drip.initial_velocity_max = 0.6
+	_drip.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_drip.emission_box_extents = Vector3(2.6, 0.1, 1.2)
 	_splash.initial_velocity_min = 2.0
 	_splash.initial_velocity_max = 4.5
 	_splash.gravity = Vector3(0, -9.8, 0)
@@ -201,6 +230,7 @@ func _make_fx() -> void:
 	_tracks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_tracks)
 	_track_age.resize(600)
+	_track_wet.resize(600)
 	# scanner ping: a ring that sweeps out over the land from the mast
 	_ping = MeshInstance3D.new()
 	var pq := QuadMesh.new()
@@ -309,12 +339,13 @@ func _door(seat: int) -> Vector3:
 
 
 func mount_up() -> void:
+	camp = false
 	var pref := {"Rook": [1, 0], "Kaia": [2, 3, 4], "Mira": [5, 4, 3]}
 	if not aboard:
 		pref["Rook"] = [0, 1]
 	for n in crew:
 		var c: Dictionary = crew[n]
-		if c["state"] != "out":
+		if c["state"] != "out" and c["state"] != "camp":
 			continue
 		var s := _seat_free(pref[n])
 		if s < 0:
@@ -369,6 +400,20 @@ func _crew_step(delta: float) -> void:
 				spd = 4.2 if d.length() > 6.0 else 2.0
 				node.global_position += Vector3(dir.x, 0, dir.y) * minf(spd * delta, d.length())
 				cs.facing = dir
+		elif c["state"] == "camp":
+			var g: Vector3 = c.get("camp_at", node.global_position)
+			var d2 := Vector2(g.x - node.global_position.x, g.z - node.global_position.z)
+			if d2.length() > 0.3:
+				var dir2 := d2.normalized()
+				spd = 2.0
+				node.global_position += Vector3(dir2.x, 0, dir2.y) * minf(spd * delta, d2.length())
+				cs.facing = dir2
+			else:
+				# settled: kneel and face the rover (rest by the work light)
+				cs.facing = Vector2(position.x - g.x, position.z - g.z).normalized()
+				node.global_position.y = main.ground.height_at(node.global_position.x, node.global_position.z)
+				cs.drive(delta, 0.0, 1)
+				continue
 		if c["state"] != "in":
 			node.global_position.y = main.ground.height_at(node.global_position.x, node.global_position.z)
 			cs.drive(delta, spd, 0)
@@ -387,7 +432,8 @@ func near_captain() -> bool:
 	if aboard or not main.captain.visible:
 		return false
 	var p: Vector3 = main.captain.position
-	return Vector2(p.x - position.x, p.z - position.z).length() < 6.0
+	var l := to_local(Vector3(p.x, position.y, p.z))
+	return absf(l.x) < 3.8 + 3.0 and absf(l.z) < 1.4 + 3.0     # within 3 m of the body, any side
 
 
 func get_in(at_wheel := true) -> void:
@@ -554,6 +600,8 @@ func _process(delta: float) -> void:
 				_back_t = 2.5 if _back_t <= 0.0 else 0.0
 	heading += speed * tan(steer) / WHEELBASE * delta
 	position += fwd3 * speed * delta
+	if camp and absf(speed) > 0.5:
+		set_camp(false)
 	_place(delta)
 	_effects(delta, k, depth)
 	_crew_step(delta)
@@ -644,6 +692,20 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 	for m in _lamp_mats:
 		m.set_shader_parameter("emission", 0.2 + 2.5 * night)
 	var wet := depth > 0.08
+	if wet:
+		_wet = 1.0
+		_mud = lerpf(_mud, clampf(k.r * 1.4, 0.0, 1.0), 0.05)
+	else:
+		_wet = maxf(0.0, _wet - delta / 90.0)
+	for m in _tyre_mats:
+		var base: Color = m.get_meta("base")
+		var wc := Color(0.1, 0.09, 0.08).lerp(Color(0.24, 0.17, 0.1), _mud)
+		m.set_shader_parameter("albedo", base.lerp(wc, 0.7 * _wet))
+	for m in _mats:
+		if m.get_shader_parameter("paint_zone") == 1.0:
+			m.set_shader_parameter("grime", 0.2 + 0.35 * _wet * _mud)
+	_drip.emitting = not wet and _wet > 0.35 and _mud < 0.6
+	_camp_lamp.on = camp and night > 0.3
 	_dust.emitting = spd > 2.0 and not wet
 	if _dust.emitting:
 		_dust.initial_velocity_max = 1.5 + spd * 0.3
@@ -660,6 +722,7 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 			var p := position + b * Vector3(-1.45, 0, side)
 			p.y = main.ground.height_at(p.x, p.z) + 0.03
 			_lay_track(p, b)
+			_track_wet[(_track_i - 1) % _tracks.multimesh.instance_count] = _wet
 	# fade
 	var mm := _tracks.multimesh
 	var n := mm.visible_instance_count
@@ -668,7 +731,8 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 	if Engine.get_frames_drawn() % 15 == 0:
 		for i in n:
 			var a := clampf(1.0 - _track_age[i] / 120.0, 0.0, 1.0)
-			mm.set_instance_color(i, Color(0.2, 0.14, 0.09, 0.55 * a))
+			var w := _track_wet[i] * clampf(1.0 - _track_age[i] / 40.0, 0.0, 1.0)
+			mm.set_instance_color(i, Color(0.2, 0.14, 0.09).lerp(Color(0.09, 0.07, 0.05), w) * Color(1, 1, 1, 0.55 * a + 0.3 * w))
 
 
 func _lay_track(p: Vector3, b: Basis) -> void:
@@ -682,6 +746,41 @@ func _lay_track(p: Vector3, b: Basis) -> void:
 	mm.set_instance_transform(i, Transform3D(bb, p))
 	mm.set_instance_color(i, Color(0.2, 0.14, 0.09, 0.55))
 	_track_age[i] = 0.0
+	_track_wet[i] = 0.0
+
+
+# ------------------------------------------------------------------ camp
+func set_camp(on: bool) -> void:
+	if on == camp:
+		return
+	if on:
+		if absf(speed) > 0.5:
+			return
+		if aboard:
+			get_out()
+		dismount()
+		auto_to = null
+		camp = true
+		# kneel spots round the rear, by the crate rack and the work light
+		var spots := [Vector3(-4.4, 0, -1.6), Vector3(-4.8, 0, 0.9), Vector3(-2.6, 0, 2.6)]
+		var i := 0
+		for n in crew:
+			var g := to_global(spots[i])
+			g.y = main.ground.height_at(g.x, g.z)
+			crew[n]["camp_at"] = g
+			crew[n]["state"] = "camp"
+			i += 1
+		_say("Rook: We'll set up here. Mast up, light on.")
+	else:
+		camp = false
+		for n in crew:
+			if crew[n]["state"] == "camp":
+				crew[n]["state"] = "out"
+		_say("Breaking camp.")
+
+
+func ping_range() -> float:
+	return 320.0 if camp else 160.0
 
 
 # ------------------------------------------------------------------ scanner
@@ -698,7 +797,7 @@ func _ping_step(delta: float) -> void:
 		return
 	_ping_t += delta
 	var t := _ping_t / 4.0
-	var r := lerpf(3.0, 160.0, ease(t, 0.6))
+	var r := lerpf(3.0, ping_range(), ease(t, 0.6))
 	_ping.global_position = Vector3(position.x, position.y + 0.3, position.z)
 	_ping.scale = Vector3(r, 1.0, r)
 	var m: StandardMaterial3D = _ping.material_override
@@ -713,11 +812,12 @@ func _ping_step(delta: float) -> void:
 func _report() -> void:
 	var p := Vector2(position.x, position.z)
 	var found := []
-	if p.distance_to(ValleyMap.WRECK) < 400.0:
+	var far := 2.0 if camp else 1.0
+	if p.distance_to(ValleyMap.WRECK) < 400.0 * far:
 		found.append("metal, a lot of it, north-east")
-	if p.distance_to(ValleyMap.CAVE) < 400.0:
+	if p.distance_to(ValleyMap.CAVE) < 400.0 * far:
 		found.append("a hollow under the south cliffs")
-	if absf(position.z - ValleyMap.creek_z(position.x)) < 160.0:
+	if absf(position.z - ValleyMap.creek_z(position.x)) < ping_range():
 		found.append("running water close by")
 	if found.is_empty():
 		_say("Kaia: Nothing but rock and dust out here.")
@@ -764,12 +864,12 @@ func _make_hud() -> void:
 	add_child(_hud)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	box.position = Vector2(12, -250)
-	box.size = Vector2(120, 236)
+	box.position = Vector2(12, -302)
+	box.size = Vector2(120, 288)
 	box.add_theme_constant_override("separation", 8)
 	box.alignment = BoxContainer.ALIGNMENT_END
 	_hud.add_child(box)
-	for e in [["scan", "SCAN"], ["rook", "ROOK DRIVES"], ["wheel", "TAKE WHEEL"], ["squad", "MOUNT UP"], ["drive", "DRIVE"]]:
+	for e in [["camp", "CAMP"], ["scan", "SCAN"], ["rook", "ROOK DRIVES"], ["wheel", "TAKE WHEEL"], ["squad", "MOUNT UP"], ["drive", "DRIVE"]]:
 		var b := Button.new()
 		b.text = e[1]
 		b.custom_minimum_size = Vector2(120, 44)
@@ -793,6 +893,7 @@ func _make_hud() -> void:
 	_btn["rook"].pressed.connect(rook_drives)
 	_btn["wheel"].pressed.connect(take_wheel)
 	_btn["scan"].pressed.connect(scan)
+	_btn["camp"].pressed.connect(func(): set_camp(not camp))
 	_hint = Label.new()
 	_hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_hint.position = Vector2(-180, 62)
@@ -823,7 +924,7 @@ func _ui(delta: float) -> void:
 	var near := near_captain()
 	var crew_near := false
 	for n in crew:
-		if crew[n]["state"] == "out" and crew[n]["node"].global_position.distance_to(position) < 30.0:
+		if crew[n]["state"] in ["out", "camp"] and crew[n]["node"].global_position.distance_to(position) < 30.0:
 			crew_near = true
 	_btn["drive"].visible = aboard or near
 	_btn["drive"].text = "GET OUT" if aboard else "DRIVE"
@@ -833,7 +934,9 @@ func _ui(delta: float) -> void:
 	_btn["rook"].visible = aboard and crew["Rook"]["state"] == "in" and not picking
 	_btn["rook"].text = "ROOK: GO TO…" if seats[0] == "Rook" else "ROOK DRIVES"
 	_btn["wheel"].visible = aboard and not driving
-	_btn["scan"].visible = (aboard or near) and seats[1] != ""
+	_btn["scan"].visible = (aboard or near) and (seats[1] != "" or camp)
+	_btn["camp"].visible = (aboard or near) and absf(speed) < 0.5
+	_btn["camp"].text = "BREAK CAMP" if camp else "CAMP"
 	_btn["scan"].disabled = _mast < 0.95
 	if main._btn.has("fly"):
 		if aboard:
