@@ -13,13 +13,16 @@ var SHOTS := [
 	["cave_night", {"t": "22", "at": "520,236"}],
 	["wreck_dusk", {"t": "18.8", "at": "1060,-240", "zoom": "40"}],
 	["clearing_dusk", {"t": "19.6", "at": "1890,150", "zoom": "80"}],
-	["herd_pad", {"t": "17.6", "at": "-56,34", "zoom": "50"}],
+	["herd_pad", {"t": "17.6", "zoom": "50"}],
+	["start", {"t": "19.3"}],
 	["herd_creek", {"t": "9.5", "at": "196,190", "zoom": "40"}],
 	["herd_close", {"t": "18.6", "at": "-66,38", "zoom": "26"}],
 	["crows_wreck", {"t": "16", "at": "1060,-250", "zoom": "120"}],
 	["fly_low", {"t": "17", "fly": "1", "at": "-40,10"}],
 	["fly_low_parts", {"t": "17", "fly": "1", "at": "-40,10", "merge": "0"}],
 	["fly_dusk", {"t": "19.4", "fly": "1", "at": "-40,10", "zoom": "40"}],
+	["fly_dusk_noship", {"t": "19.4", "fly": "1", "at": "-40,10", "zoom": "40", "shiphide": "1"}],
+	["fly_wide", {"t": "15", "fly": "1", "at": "-40,10", "zoom": "120"}],
 	["fly_dusk_parts", {"t": "19.4", "fly": "1", "at": "-40,10", "zoom": "40", "merge": "0"}],
 	["tod_06", {"t": "6.3", "at": "-20,30", "zoom": "70"}],
 	["tod_09", {"t": "9", "at": "-20,30", "zoom": "70"}],
@@ -77,6 +80,11 @@ func _process(_d):
 	if main == null:
 		return false
 	f += 1
+	if f == wait - 30:
+		main.set_meta("seq0", main.hf._seq)
+		main.set_meta("mb0", main.hf.mask_bakes)
+	if f == wait - 40 and SHOTS[i][1].get("shiphide", "") == "1" and main.ship:
+		main.ship.visible = false
 	if f == wait:
 		var img := root.get_viewport().get_texture().get_image()
 		img.save_png("%s/%s.png" % [out, SHOTS[i][0]])
@@ -85,5 +93,8 @@ func _process(_d):
 			rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
 			rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0,
 			rs.get_rendering_info(rs.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0, root.get_tree().get_node_count()])
+		if main.ship:
+			stats.append("   ship merged %s" % [main.ship.merged_on])
+		stats.append("   hf changes in 30 frames %d, mask bakes %d, ext %.0f px %d" % [main.hf._seq - main.get_meta("seq0"), main.hf.mask_bakes - main.get_meta("mb0"), main.hf.extent, main.hf.px])
 		_next()
 	return false

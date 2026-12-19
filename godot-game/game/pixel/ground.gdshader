@@ -17,6 +17,7 @@ uniform float lines = 1.0;           // height lines strength (fades with zoom)
 uniform float view_m = 72.0;         // metres of screen height (detail fades out wide)
 uniform float time_k = 1.0;
 uniform vec3 meadow = vec3(1900.0, 140.0, 42.0);   // the forest clearing: x, z, radius
+uniform float pad_lit = 0.0;         // pad edge lights on (dusk to dawn)
 
 varying vec3 wpos;
 varying float far;
@@ -124,6 +125,16 @@ void fragment() {
 		conc = mix(conc, conc * 0.82, step(31.8, sq) * step(sq, 32.4));
 		c = mix(c, conc, edge);
 	}
+	// pad edge lights: flush fixtures set into the kerb every 8 m (a landing pad's own lights, not street lamps)
+	float lens = 0.0;
+	if (sq > 30.5 && sq < 33.5) {
+		vec2 along = abs(xz.x) > abs(xz.y) ? vec2(xz.y, abs(xz.x)) : vec2(xz.x, abs(xz.y));
+		float cell = abs(fract((along.x + 4.0) / 8.0) - 0.5) * 8.0;      // distance to the nearest fixture along the edge
+		float box = max(cell, abs(along.y - 32.1));
+		c = mix(c, vec3(0.24, 0.23, 0.22), step(box, 0.34));
+		lens = step(box, 0.2);
+		c = mix(c, vec3(0.95, 0.72, 0.40), lens * 0.6);
+	}
 	// wet ground darkens near water
 	float wet = smoothstep(0.0, 0.08, k.g);
 	c = mix(c, c * vec3(0.62, 0.6, 0.6), wet * 0.7);
@@ -131,6 +142,7 @@ void fragment() {
 	vec3 lp = wpos + vec3(0.0, sink, 0.0);      // the far ring is drawn a little low: light it at the land's real height
 	float vis = px_sun(lp, n, FRAGCOORD.xy) * cloud_shade(xz);
 	vec3 o = paint_light(base, n, vis) + base * (lamp_light(lp + n * 0.05, n) + glow_light(lp, n, TIME));
+	o += vec3(1.0, 0.70, 0.36) * lens * pad_lit * 1.4;
 	// water: sky reflection, ripples, sun and lamp glints
 	float wd = k.g * 2.0;
 	if (wd > 0.04) {

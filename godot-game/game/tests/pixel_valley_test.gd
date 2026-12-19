@@ -39,7 +39,8 @@ func _process(_d):
 	if phase == "air" and f == t0 + 150:
 		main._up = 0.0
 		ok(main.flight.alt > 15.0, "climbs (alt %.1f m)" % main.flight.alt)
-		ok(main._fly_card != null and main._fly_card.visible, "shadow card follows the ship")
+		ok(main.ss_strength > 0.0, "ship shadow map on while flying (%.2f)" % main.ss_strength)
+		ok(main.core.vy_goal == null, "height handed to the stick after the climb-out")
 		main._stick = Vector2(0.0, 0.8)
 	if phase == "air" and f == t0 + 260:
 		main._stick = Vector2.ZERO
@@ -50,7 +51,7 @@ func _process(_d):
 		ok(main.ship == null, "3D ship freed on touch-down")
 		ok(main.pieces.chunks.has("ship"), "landed picture placed where she touched down")
 		ok(main.captain.visible, "captain steps off")
-		ok(not main._fly_card.visible, "shadow card hidden when parked")
+		ok(main.ss_strength == 0.0, "ship shadow map off when parked")
 		print("landed after %d frames at %s" % [f - t0, str(main._ship_at)])
 		ok(Vector2(main._ship_at.x, main._ship_at.z).length() > 20.0, "flew off the pad before landing")
 		phase = "done"

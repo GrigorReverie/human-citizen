@@ -131,6 +131,30 @@ def p_reeds(seed):
     return build
 
 
+def p_campfire(seed):
+    def build():
+        rng = random.Random(seed)
+        stone = C.mat("stone", (0.50, 0.48, 0.45), back=(0.62, 0.60, 0.56))
+        char = C.mat("char", (0.14, 0.11, 0.09))
+        ash = C.mat("ash", (0.55, 0.53, 0.50))
+        ember = C.mat("ember", (0.98, 0.52, 0.16))
+        root = C.empty("fire", (0, 0, 0))
+        for i in range(10):
+            a = math.tau * i / 10 + rng.uniform(-0.12, 0.12)
+            r = 0.52 + rng.uniform(-0.04, 0.04)
+            s = rng.uniform(0.85, 1.2)
+            C.blob("st%d" % i, (math.cos(a) * r, math.sin(a) * r, 0.07 * s), (0.20 * s, 0.15 * s, 0.15 * s), stone, root,
+                   rot=(0, 0, a), segs=8)
+        C.blob("ashbed", (0, 0, 0.01), (0.80, 0.80, 0.05), ash, root, segs=10)
+        for i in range(4):
+            a = math.tau * i / 4 + 0.4
+            C.limb("log%d" % i, (math.cos(a) * 0.42, math.sin(a) * 0.42, 0.05), (math.cos(a) * 0.05, math.sin(a) * 0.05, 0.22),
+                   0.06, 0.045, char, root, 6)
+        C.blob("embers", (0, 0, 0.06), (0.36, 0.36, 0.10), ember, root, segs=10)
+        return 0.35
+    return build
+
+
 PLANTS = [
     ("meadow_grass_a", p_meadow(1), 0.9, ["sway", "bend", "hide_small"], ["meadow", "forest", "creek"], 0.0),
     ("meadow_grass_b", p_meadow(2), 0.9, ["sway", "bend", "hide_small"], ["meadow", "forest", "creek"], 0.0),
@@ -140,6 +164,7 @@ PLANTS = [
     ("meadow_flowers", p_meadow(6, flowers=True), 0.9, ["sway", "bend", "pick"], ["meadow", "forest"], 0.0),
     ("reeds_a", p_reeds(7), 0.7, ["sway", "bend", "hide", "water_edge"], ["creek", "shore"], 0.25),
     ("reeds_b", p_reeds(8), 0.7, ["sway", "bend", "hide", "water_edge"], ["creek", "shore"], 0.25),
+    ("camp_fire", p_campfire(9), 0.0, ["light", "warm", "cook", "burn"], ["any"], 0.6),
 ]
 
 
@@ -157,7 +182,7 @@ def main():
         clear_scene()
         C.MATS.clear()
         # height channel spans the plant's own height
-        h_guess = 1.8 if name.startswith("reeds") else (1.1 if name.startswith("tall") else 0.7)
+        h_guess = 1.8 if name.startswith("reeds") else (1.1 if name.startswith("tall") else (0.4 if name == "camp_fire" else 0.7))
         C.HGT[0] = h_guess
         h = build()
         bpy.context.view_layer.update()
@@ -203,7 +228,7 @@ def main():
         col_img[0:hh, x:x + ww] = c["col"]
         nh_img[0:hh, x:x + ww] = c["nh"]
         pieces[c["name"]] = {
-            "kind": "plant", "biomes": c["biomes"], "tech": "natural", "wear": "new", "mechanics": c["mech"],
+            "kind": "prop" if c["name"] == "camp_fire" else "plant", "biomes": c["biomes"], "tech": "natural", "wear": "new", "mechanics": c["mech"],
             "sway": c["sway"], "size_m": [round(ww * MPP, 2), round(hh * MPP, 2)], "height_m": c["h"],
             "footprint_r": c["fr"], "tint_slots": ["biome"], "states": {}, "m_per_px": MPP,
             "anchor": [round(float(c["anchor"][0]), 1), round(float(c["anchor"][1]), 1)],

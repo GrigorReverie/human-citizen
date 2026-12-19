@@ -20,8 +20,6 @@ var sheets := {}                # species -> {"meta", "mm", "mat", "W", "H"}
 var animals := []               # grazers: {pos, face, state, t, goal, herd, frame, row, speed}
 var birds := []                 # {centre, r, h, ang, spd, t, flap}
 var herds := []                 # {centre: Vector2, calm: float}
-var _domes: MultiMesh
-var _dome_t := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -66,26 +64,6 @@ func setup(valley: Node, herd_spots: Array, wreck: Vector2, n_birds := 6) -> voi
 			"spd": _rng.randf_range(0.18, 0.3) * (1.0 if i % 3 else -1.0), "t": _rng.randf() * 5.0, "frame": 0.0})
 	sheets["grazer"]["mm"].instance_count = animals.size()
 	sheets["bird"]["mm"].instance_count = birds.size()
-	# height-buffer domes: grazer shadows
-	if main.hf != null and main.hf.material != null:
-		_domes = MultiMesh.new()
-		_domes.transform_format = MultiMesh.TRANSFORM_3D
-		var s := SphereMesh.new()
-		s.radius = 1.0
-		s.height = 2.0
-		s.radial_segments = 8
-		s.rings = 4
-		s.is_hemisphere = true
-		_domes.mesh = s
-		_domes.instance_count = animals.size()
-		var dm := MultiMeshInstance3D.new()
-		dm.name = "GrazerShadows"
-		dm.multimesh = _domes
-		dm.layers = 2
-		dm.material_override = main.hf.material
-		dm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		dm.extra_cull_margin = 4000.0
-		add_child(dm)
 	_draw(0.0)
 
 
@@ -229,7 +207,6 @@ func _draw(delta: float) -> void:
 	var anchor := float(gm["anchor_px"]) / float(gm["ch"])
 	var colr := Color(0.0, 0.0, anchor, float(gm["hgt"]) / 64.0)
 	var b := Basis(Vector3(w, 0, 0), Vector3(0, hp, 0), Vector3(0, 0, 1))
-	var moved := false
 	for i in animals.size():
 		var a: Dictionary = animals[i]
 		var mv: String = a["state"]
@@ -239,15 +216,18 @@ func _draw(delta: float) -> void:
 		mm.set_instance_transform(i, Transform3D(b, a["pos"]))
 		mm.set_instance_color(i, colr)
 		mm.set_instance_custom_data(i, _cell(g, mv, a["frame"], _row(a["face"])))
-		if _domes:
-			_domes.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(0.45, 0.85, 0.45)), a["pos"] - Vector3(0, 0.05, 0)))
-		if a["speed"] > 0.0:
-			moved = true
-	if _domes and moved:
-		_dome_t -= delta
-		if _dome_t <= 0.0:
-			_dome_t = 0.2
-			main.hf.mark_dirty()
+	# shadows: the 7 grazers nearest the view centre take the spare person capsules
+	var fc: Vector3 = main.rig.global_position if main.rig else Vector3.ZERO
+	var near := []
+	for i in animals.size():
+		near.append([fc.distance_squared_to(animals[i]["pos"]), i])
+	near.sort_custom(func(x, y): return x[0] < y[0])
+	for k in 7:
+		var v := Vector4.ZERO
+		if k < near.size() and near[k][0] < 200.0 * 200.0:
+			var ap: Vector3 = animals[near[k][1]]["pos"]
+			v = Vector4(ap.x, ap.y, ap.z, 13.0 + 0.42)       # 1.3 m tall, 0.42 m round (w >= 1: dm + radius)
+		RenderingServer.global_shader_parameter_set("cap%d" % (k + 1), v)
 	var bs: Dictionary = sheets["bird"]
 	var bmeta: Dictionary = bs["meta"]
 	var bw := float(bmeta["cw"]) * float(bmeta["m_per_px"])

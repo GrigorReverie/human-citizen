@@ -320,6 +320,44 @@
     24,
     39
    ]
+  },
+  "camp_fire": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "light",
+    "warm",
+    "cook",
+    "burn"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.16,
+    0.72
+   ],
+   "height_m": 0.4,
+   "footprint_r": 0.6,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.04,
+   "anchor": [
+    14.0,
+    10.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_plants/plants.py",
+   "atlas": "blender",
+   "rect": [
+    162,
+    0,
+    29,
+    18
+   ]
   }
  }
 }

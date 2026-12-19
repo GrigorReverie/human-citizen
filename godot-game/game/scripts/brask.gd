@@ -818,7 +818,7 @@ func _merge_on(pk: String) -> void:
 		mi.layers = 1 if exterior else 0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var src: Array = b["src"]
-		var img := Image.create(maxi(src.size(), 1), 3, false, Image.FORMAT_RGBAF)
+		var img := Image.create(maxi(src.size(), 1), 3, false, Image.FORMAT_RGBA8)   # 8-bit: float pictures read black on some phones
 		var lut := ImageTexture.create_from_image(img)
 		var mat := ShaderMaterial.new()
 		mat.shader = PAINT
@@ -882,8 +882,9 @@ func _merge_sync() -> void:
 			var a: Color = m.get_shader_parameter("albedo")
 			var ec: Color = m.get_shader_parameter("emission_color")
 			img.set_pixel(i, 0, Color(a.r, a.g, a.b, float(m.get_shader_parameter("paint_zone"))))
-			img.set_pixel(i, 1, Color(float(m.get_shader_parameter("metal")), float(m.get_shader_parameter("emission")),
-				float(m.get_shader_parameter("bake_src")), float(m.get_shader_parameter("grain"))))
+			# row 1 packed for 8 bits: metal, emission / 8, bake_src / 4, grain * 10 (paint.gdshader unpacks)
+			img.set_pixel(i, 1, Color(float(m.get_shader_parameter("metal")), clampf(float(m.get_shader_parameter("emission")) / 8.0, 0.0, 1.0),
+				float(m.get_shader_parameter("bake_src")) / 4.0, clampf(float(m.get_shader_parameter("grain")) * 10.0, 0.0, 1.0)))
 			img.set_pixel(i, 2, ec)
 		(e["lut"] as ImageTexture).update(img)
 		if src.size() > 0:

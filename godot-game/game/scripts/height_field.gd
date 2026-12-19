@@ -209,6 +209,14 @@ func mark_dirty() -> void:
 	_mask_ok = false
 
 
+## something new appeared at the edge of the square (streamed scenery): redraw the passes and bake the still shadows
+## again, but keep the old still shadows until the new ones are ready (no live march over the whole view meanwhile)
+func mark_added() -> void:
+	_dirty = 2
+	_seq += 1
+	_mask_wait = 2
+
+
 func _process(_delta: float) -> void:
 	# 2026-12-14 (speed round 2): a re-bake draws ONE pass per frame, top and bottom in turn, instead of both passes
 	# twice in a row (a hitch of four full caster passes every time the square moved). If something keeps changing

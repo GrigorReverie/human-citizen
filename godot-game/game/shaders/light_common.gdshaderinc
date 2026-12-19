@@ -40,6 +40,7 @@ global uniform vec4 ss_c;             // map centre (world), size (m)
 global uniform vec4 ss_r;             // map right axis, level a size (texels)
 global uniform vec4 ss_u;             // map up axis, level b size (texels)
 global uniform vec4 ss_z;             // L0 height range y0, y1; ship bottom, top (m)
+global uniform vec4 ss_ship;          // pixel valley: flying ship x, z, radius (m), 1 = its own pixels skip the live march
 global uniform sampler2D ss_l0;
 global uniform sampler2D ss_a;
 global uniform sampler2D ss_b;
@@ -278,6 +279,11 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 	float occ = 0.0;
 	if (hf_mode > 0.5) {
 		bool done = false;
+		// pixel valley: the flying ship is not in the height buffer, so a live march over her pixels finds nothing
+		// but costs the most (she fills the view); her own paint shading does the work
+		if (ss_ship.w > 0.5 && wp.y > ss_z.z - 0.5 && distance(wp.xz, ss_ship.xy) < ss_ship.z) {
+			done = true;
+		}
 		if (hf_mask_on.x > 0.5) {
 			vec2 uv = (wp.xz - hf_rect.xy) / hf_rect.z;
 			vec2 muv = (wp.xz - hf_mask_rect.xy) / hf_mask_rect.z;

@@ -34,7 +34,7 @@ uniform int bake_src = 0;           // where this surface reads its bake: 0 nowh
 uniform float ship_lift = 2.4;      // rest space y = Blender z + lift
 uniform float ground_h = 0.0;       // world height of the ground under the ship (bounce light)
 // merged (pixel game): many parts drawn as one mesh; each vertex names its material in UV2.x, the material's
-// values live in mat_lut (row 0 albedo + paint_zone, row 1 metal, emission, bake_src, grain, row 2 emission colour)
+// values live in mat_lut, 8-bit (row 0 albedo + paint_zone, row 1 metal, emission/8, bake_src/4, grain*10, row 2 emission colour)
 uniform float merged = 0.0;
 uniform sampler2D mat_lut : filter_nearest, repeat_disable;
 varying flat vec4 m_a;
@@ -76,7 +76,7 @@ void vertex() {
 	if (merged > 0.5) {
 		int mi = int(UV2.x + 0.5);
 		m_a = texelFetch(mat_lut, ivec2(mi, 0), 0);
-		m_b = texelFetch(mat_lut, ivec2(mi, 1), 0);
+		m_b = texelFetch(mat_lut, ivec2(mi, 1), 0) * vec4(1.0, 8.0, 4.0, 0.1);    // 8-bit packing (brask.gd _merge_sync)
 		m_e = texelFetch(mat_lut, ivec2(mi, 2), 0);
 	} else {
 		m_a = vec4(albedo.rgb, paint_zone);

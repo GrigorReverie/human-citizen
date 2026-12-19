@@ -52,7 +52,7 @@ var _fire: CPUParticles3D
 var _flies: CPUParticles3D
 var _brask_script: GDScript
 var _hb := {}                        # ship id -> [Image, size]: the baked top-down outline (shadows + where he can't walk)
-var _fly_card: MeshInstance3D        # the flying ship's shadow: its baked top-down outline, one card in the height buffer
+
 
 
 func _ready() -> void:
@@ -162,6 +162,11 @@ func _fit() -> void:
 
 
 # ------------------------------------------------------------------ the world round the view
+var _hf_added := false
+var _hf_wait := 0.0
+var _hf_ext := 0.0
+
+
 func _stream() -> void:
 	var c := Vector2(rig.camera.global_position.x, rig.camera.global_position.z)
 	var f: Node3D = rig.target
@@ -198,11 +203,25 @@ func _stream() -> void:
 		built += 1
 		if Time.get_ticks_usec() - t0 > 6000:
 			break
+	# new scenery only appears at the view's edge: keep the still shadows meanwhile and redraw at most twice a second
+	# (round 3 fix: every built chunk dropped them = a live march over the whole screen, ~20 times a second in flight)
 	if built > 0:
-		hf.mark_dirty()
-	var ext := clampf(view * 2.6, 130.0, 600.0)      # the 3/4 view sees about 2.5 x its height of ground
-	var top := 140.0 if ship == null else maxf(140.0, ship.global_position.y + 40.0)
-	hf.frame(fc, ext, top, 90.0)
+		_hf_added = true
+	_hf_wait -= get_process_delta_time()
+	if _hf_added and _hf_wait <= 0.0:
+		hf.mark_added()
+		_hf_added = false
+		_hf_wait = 0.5
+	# the square only grows in 64 m steps and shrinks once it is well too big (speed changes the zoom all the time)
+	var want_ext := clampf(view * 2.6, 130.0, 600.0)      # the 3/4 view sees about 2.5 x its height of ground
+	if want_ext > _hf_ext or want_ext < _hf_ext * 0.7:
+		_hf_ext = minf(ceilf(want_ext / 64.0) * 64.0, 640.0)
+	var ext := _hf_ext
+	var top := 140.0                                  # the flying ship is not in the buffer (its own shadow map)
+	# the square moves in 8 m steps, not every texel: each move redraws the buffer and drops the still-shadow bake
+	# for a few frames (a costly live march that also looks a touch different = the shadows "tripping" as you walk)
+	var step := 8.0 if ship == null else 24.0
+	hf.frame((fc / step).round() * step, ext + step, top, 90.0)
 
 
 # ------------------------------------------------------------------ time of day (style guide strips)
@@ -246,7 +265,10 @@ func _day(delta: float) -> void:
 		# moonlight from up left, on the camera's side
 		d = Vector3(-0.45, 0.8, 0.35).normalized()
 	night = clampf((0.25 - e) * 4.0, 0.0, 1.0)      # lamps come on in the golden hour
+	ground.mat.set_shader_parameter("pad_lit", night)
+	ground.far_mat.set_shader_parameter("pad_lit", night)
 	var k := _key(hour)
+	_sun = d
 	RenderingServer.global_shader_parameter_set("sun_dir", d)
 	RenderingServer.global_shader_parameter_set("sun_color", k[1])
 	RenderingServer.global_shader_parameter_set("sky_color", k[2])
@@ -347,6 +369,37 @@ func _make_fx() -> void:
 	gr.set_color(gr.get_point_count() - 1, Color(0.66, 0.64, 0.62, 0.0))
 	_fire.color_ramp = gr
 	add_child(_fire)
+	# the camp fire in the clearing: small flames licking up, a thin smoke above
+	var cf := ValleyScatter.camp_fire()
+	var cy := ground.height_at(cf.x, cf.y)
+	for kind in ["flame", "smoke"]:
+		var pf := CPUParticles3D.new()
+		pf.position = Vector3(cf.x, cy + (0.15 if kind == "flame" else 1.0), cf.y)
+		pf.amount = 18 if kind == "flame" else 14
+		pf.lifetime = 0.7 if kind == "flame" else 5.0
+		pf.preprocess = pf.lifetime
+		pf.direction = Vector3(0, 1, 0)
+		pf.spread = 15.0
+		pf.gravity = Vector3(0.3, 0.8, -0.1) if kind == "smoke" else Vector3(0, 1.5, 0)
+		pf.initial_velocity_min = 0.6 if kind == "flame" else 0.6
+		pf.initial_velocity_max = 1.2 if kind == "flame" else 1.0
+		pf.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		pf.emission_sphere_radius = 0.18
+		var pq := QuadMesh.new()
+		pq.size = Vector2(0.45, 0.6) if kind == "flame" else Vector2(1.4, 1.4)
+		pq.material = m
+		pf.mesh = pq
+		var pg := Gradient.new()
+		if kind == "flame":
+			pg.set_color(0, Color(1.0, 0.92, 0.55, 1.0))
+			pg.add_point(0.4, Color(1.0, 0.55, 0.15, 0.9))
+			pg.set_color(pg.get_point_count() - 1, Color(0.8, 0.2, 0.05, 0.0))
+		else:
+			pg.set_color(0, Color(0.42, 0.40, 0.38, 0.0))
+			pg.add_point(0.2, Color(0.50, 0.48, 0.46, 0.35))
+			pg.set_color(pg.get_point_count() - 1, Color(0.62, 0.60, 0.58, 0.0))
+		pf.color_ramp = pg
+		add_child(pf)
 	# fireflies over the creek and the forest edge at night
 	_flies = CPUParticles3D.new()
 	_flies.amount = 60
@@ -381,7 +434,7 @@ func _make_fx() -> void:
 	critters = Critters.new()
 	critters.name = "Critters"
 	add_child(critters)
-	critters.setup(self, [[Vector2(-78, 58), 4], [Vector2(200, 214), 6]], w)
+	critters.setup(self, [[Vector2(-29, 71), 4], [Vector2(200, 214), 6]], w)   # one in sight below the pad, one by the creek
 
 
 # ------------------------------------------------------------------ the Brask: a picture parked, live 3D in the air
@@ -439,6 +492,9 @@ func _fly_step(delta: float) -> void:
 		return
 	core.L = _stick
 	core.R = Vector2(0, _up)
+	# lift-off climbs on its own to 12 m, then UP / DOWN are his (or at once, if he presses one)
+	if not _landing and core.vy_goal != null and (flight.alt > 12.0 or absf(_up) > 0.01):
+		core.vy_goal = null
 	core.R_held = absf(_up) > 0.01
 	if _landing:
 		var gy := ground.height_at(core.pos.x, core.pos.y)
@@ -460,32 +516,77 @@ func _fly_step(delta: float) -> void:
 	rig.tier_boost = 1.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0
 
 
+var _sun := Vector3(0, 1, 0)
+var _ss_ready := false
+var _ss_size := 100.0
+var ss_strength := 0.0          # the flying ship's shadow map strength (0 = off; tests read it)
+
+
+## The flying ship's shadow (round 3 fix, Grigor: "losing fps"): the ship's baked top-down outline, blurred twice on
+## the CPU at start, read by the ground like the old game's ship-shadow map (ss_*), placed under the ship along the
+## sun each frame. No height-buffer redraw and no live shadow march while flying = the still shadows keep working.
 func _shadow_card() -> void:
-	if _fly_card == null:
+	if not _ss_ready:
+		_ss_ready = true
 		var top: Dictionary = pieces.piece("brask_landed").get("top", {})
 		if top.is_empty():
 			return
-		var pl := PlaneMesh.new()
-		pl.size = Vector2(top["size"][0], top["size"][1])
-		var cm := ShaderMaterial.new()
-		cm.shader = PixelPieces.SHIP_HEIGHT
-		cm.set_shader_parameter("hb", load(top["img"]))
-		cm.set_shader_parameter("range", float(top["range"]))
-		_fly_card = MeshInstance3D.new()
-		_fly_card.mesh = pl
-		_fly_card.layers = 2
-		_fly_card.material_override = cm
-		_fly_card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_fly_card)
-	_fly_card.visible = ship != null
-	if ship == null:
+		var hb: Image = (load(top["img"]) as Texture2D).get_image()
+		if hb.is_compressed():
+			hb.decompress()
+		hb.convert(Image.FORMAT_RGBA8)
+		var sx: float = top["size"][0]
+		var sz: float = top["size"][1]
+		_ss_size = maxf(sx, sz) + 24.0                     # room for the blur
+		var ppm := float(hb.get_width()) / sx
+		var n := int(nearest_po2(int(_ss_size * ppm)))
+		var cv := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		cv.fill(Color(0, 0, 0, 1))
+		var cov := Image.create(hb.get_width(), hb.get_height(), false, Image.FORMAT_RGBA8)
+		for y in hb.get_height():
+			for x in hb.get_width():
+				var a := hb.get_pixel(x, y).a
+				cov.set_pixel(x, y, Color(0, 0, a, 1))
+		cov.resize(int(sx / _ss_size * n), int(sz / _ss_size * n), Image.INTERPOLATE_BILINEAR)
+		cv.blit_rect(cov, Rect2i(Vector2i.ZERO, cov.get_size()), (Vector2i(n, n) - cov.get_size()) / 2)
+		var lv := []
+		var im := cv
+		while im.get_width() > 16:
+			im = im.duplicate()
+			im.resize(im.get_width() / 2, im.get_height() / 2, Image.INTERPOLATE_BILINEAR)   # each halving = 2 x 2 average
+			if im.get_width() <= 128:
+				lv.append(ImageTexture.create_from_image(im))
+		# lv[0] = 128 px (about 0.9 m a texel), lv[2] = 32 px (soft, up high)
+		var none := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		none.fill(Color(0, 0, 0, 1))
+		RenderingServer.global_shader_parameter_set("ss_l0", ImageTexture.create_from_image(none))
+		RenderingServer.global_shader_parameter_set("ss_a", lv[0])
+		RenderingServer.global_shader_parameter_set("ss_b", lv[mini(2, lv.size() - 1)])
+		set_meta("ss_sizes", [lv[0].get_width(), lv[mini(2, lv.size() - 1)].get_width()])
+	if ship == null or not has_meta("ss_sizes"):
+		RenderingServer.global_shader_parameter_set("ss_on", Vector4.ZERO)
+		RenderingServer.global_shader_parameter_set("ss_ship", Vector4.ZERO)
+		ss_strength = 0.0
 		return
-	# the card lies flat under the ship, turned with its heading; the outline is the landed pose (gear in), close enough
+	var sizes: Array = get_meta("ss_sizes")
 	var base := ship.global_position.y - 1.0
-	_fly_card.global_position = Vector3(ship.global_position.x, base + 22.0, ship.global_position.z)
-	_fly_card.rotation = Vector3(0, core.h, 0)
-	_fly_card.material_override.set_shader_parameter("y0", base)
-	hf.mark_dirty()
+	var gy := ground.height_at(ship.global_position.x, ship.global_position.z)
+	var L := _sun
+	L.y = maxf(L.y, 0.2)
+	var mid := base + 6.0
+	var c := ship.global_position - L * ((mid - gy) / L.y)
+	c.y = gy
+	var hx := Vector3(cos(core.h), 0, -sin(core.h))      # the card's local x (its picture's u)
+	var hz := Vector3(sin(core.h), 0, cos(core.h))       # local z (its picture's v)
+	var alt := maxf(base - gy, 0.0)
+	RenderingServer.global_shader_parameter_set("ss_c", Vector4(c.x, c.y, c.z, _ss_size))
+	RenderingServer.global_shader_parameter_set("ss_r", Vector4(hx.x, hx.y, hx.z, sizes[0]))
+	RenderingServer.global_shader_parameter_set("ss_u", Vector4(-hz.x, -hz.y, -hz.z, sizes[1]))
+	RenderingServer.global_shader_parameter_set("ss_z", Vector4(0.0, 1.0, base, base + 24.0))
+	var strength := lerpf(1.0, 0.55, clampf(alt / 300.0, 0.0, 1.0))
+	ss_strength = strength
+	RenderingServer.global_shader_parameter_set("ss_ship", Vector4(ship.global_position.x, ship.global_position.z, 50.0, 1.0))
+	RenderingServer.global_shader_parameter_set("ss_on", Vector4(strength, clampf(alt / 120.0, 0.0, 1.0), 0.25, 1.0))
 
 
 func _touch_down(gy: float) -> void:

@@ -162,6 +162,11 @@ func _grass(rng: RandomNumberGenerator, x0: float, z0: float, small: bool) -> vo
 		p.add(_pick(rng, BANK), Vector3(q.x, qy, q.y), rng.randf_range(0.85, 1.2), rng.randf() < 0.5)
 
 
+## the clearing's camp fire (by the log at the same bearing)
+static func camp_fire() -> Vector2:
+	return ValleyMap.CLEARING + Vector2(cos(1.4), sin(1.4)) * 18.0
+
+
 ## hand-placed: landmarks, the cliff band, the ship, lamps, the wreck + debris trail, cairns to the cave.
 ## Returns the glow lamps they carry: [Vector3 pos, Color, reach, flicker]
 func fixed(pieces_parked_ship: bool) -> Array:
@@ -195,15 +200,15 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	# the parked Brask on the pad (a flat picture while nobody flies her)
 	if pieces_parked_ship:
 		p.add("brask_landed", Vector3(0, Y.call(0, 0), 0), 1.0)
-	# pad lamps: posts round the square pad's edge (corners + mid sides), warm glow
-	var posts := [Vector2(-34, -34), Vector2(0, -34), Vector2(34, -34), Vector2(34, 0), Vector2(34, 34), Vector2(0, 34), Vector2(-34, 34), Vector2(-34, 0)]
+	# pad lights: flush fixtures in the kerb (drawn by the ground), each throwing a low warm pool of light
 	for i in 8:
-		var lp := Vector3(posts[i].x, 0, posts[i].y)
-		lp.y = Y.call(lp.x, lp.z)
-		p.add("lamp_post", lp, 1.0, i % 2 == 0)
-		lamps.append([lp + Vector3(0, 3.7, 0), Color(1.0, 0.72, 0.42) * 1.3, 10.0, 0.03])
-	# a few crates and a fence by the pad
-	for e in [[Vector3(-38, 0, 30), "crate"], [Vector3(-36, 0, 31.5), "crate"], [Vector3(-37, 0, 33), "crate"], [Vector3(36, 0, -34), "fence"], [Vector3(39, 0, -31), "fence"]]:
+		var side := i / 2
+		var t := -16.0 + 32.0 * float(i % 2)
+		var e2: Vector2 = [Vector2(t, -32.1), Vector2(32.1, t), Vector2(-t, 32.1), Vector2(-32.1, -t)][side]
+		var lp := Vector3(e2.x, Y.call(e2.x, e2.y) + 0.4, e2.y)
+		lamps.append([lp, Color(1.0, 0.70, 0.36) * 1.1, 9.0, 0.0])
+	# cargo waiting by the pad for the next ship (the only things beside it)
+	for e in [[Vector3(-38, 0, 30), "crate"], [Vector3(-36, 0, 31.5), "crate"], [Vector3(-37, 0, 33), "crate"]]:
 		var v: Vector3 = e[0]
 		v.y = Y.call(v.x, v.z)
 		p.add(e[1], v, 1.0, rng.randf() < 0.5)
@@ -219,14 +224,11 @@ func fixed(pieces_parked_ship: bool) -> Array:
 		var id: String = ["scrap_sheet", "rusty_pipe", "scrap_sheet", "crate", "rubble_pile"][rng.randi() % 5] if t > 0.35 else ["scrap_sheet", "rusty_pipe"][rng.randi() % 2]
 		if rng.randf() < 0.2 + t * 0.8:
 			p.add(id, Vector3(c.x, Y.call(c.x, c.y), c.y), rng.randf_range(1.0, 1.4 + t * 0.6), rng.randf() < 0.5)
-	# the clearing up the creek: ground lanterns round it
+	# the clearing up the creek: someone camps here (a fire ring by the log they sit on), no lamps
 	var cl := ValleyMap.CLEARING
-	for i in 6:
-		var a := TAU * i / 6.0 + 0.3
-		var lp := Vector3(cl.x + cos(a) * 34.0, 0, cl.y + sin(a) * 34.0)
-		lp.y = Y.call(lp.x, lp.z)
-		p.add("lamp_post", lp, 0.6, i % 2 == 1)
-		lamps.append([lp + Vector3(0, 2.2, 0), Color(1.0, 0.7, 0.32) * 1.3, 11.0, 0.05])
+	var fire := camp_fire()
+	p.add("camp_fire", Vector3(fire.x, Y.call(fire.x, fire.y), fire.y), 1.0)
+	lamps.append([Vector3(fire.x, Y.call(fire.x, fire.y) + 0.6, fire.y), Color(1.0, 0.55, 0.22) * 2.0, 12.0, 0.35])
 	# the clearing's own furniture: mossy boulders and a stump at its rim, a log someone sat on by the lamps
 	for e in [["mossy_boulder", 0.6, 36.0, 1.3], ["mossy_boulder", 2.2, 38.0, 1.0], ["granite_boulder", 3.9, 35.0, 1.1], ["shelf_stump", 5.0, 30.0, 1.0], ["mossy_log", 1.4, 22.0, 1.0], ["slab_stack", 4.6, 39.0, 0.9]]:
 		var ex: float = cl.x + cos(e[1]) * e[2]
