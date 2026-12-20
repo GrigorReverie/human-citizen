@@ -22,6 +22,10 @@ var _cur_sh := {"cone": [], "dome": []}
 var _cur_key: Variant = null
 var _cur_cards: Array = []       # ship height cards (top-down outline in the shadow buffer) for this chunk
 var shadows := true
+## gameplay (pixel/play/v3_props.gd): every piece placed in a chunk, [id, ground point, scale, atlas, instance index],
+## so rocks and trunks can be solid and cover, and brush the rover drives over can be flattened in its MultiMesh
+var obs := {}                    # chunk key -> Array
+var _cur_obs: Array = []
 var right_axis := Vector3(0.70711, 0, -0.70711)   # the camera's right on the ground; the scene sets it from its camera
 
 
@@ -90,6 +94,7 @@ func begin_chunk(key: Variant) -> void:
 	_cur = {}
 	_cur_sh = {"cone": [], "dome": []}
 	_cur_cards = []
+	_cur_obs = []
 
 
 ## put a piece on the ground point p. k scales it (0.8..1.2 for variety), flip mirrors it, sway_k scales its sway.
@@ -121,6 +126,7 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 	if not _cur.has(at):
 		_cur[at] = []
 	_cur[at].append([Transform3D(b, o), colr, custom])
+	_cur_obs.append([id, p, k, at, _cur[at].size() - 1])
 	if shadows and d.has("top"):
 		_cur_cards.append([d["top"], p, k])
 	var fr: float = float(d["footprint_r"]) * k
@@ -157,6 +163,7 @@ func end_chunk() -> Node3D:
 		mi.material_override = mats[at]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 40.0
+		mi.set_meta("atlas", at)
 		node.add_child(mi)
 	if hmat != null:
 		for kind in ["cone", "dome"]:
@@ -195,6 +202,8 @@ func end_chunk() -> Node3D:
 	add_child(node)
 	if _cur_key != null:
 		chunks[_cur_key] = node
+		obs[_cur_key] = _cur_obs
+	_cur_obs = []
 	_cur = {}
 	_cur_key = null
 	return node
@@ -204,6 +213,7 @@ func drop_chunk(key: Variant) -> void:
 	if chunks.has(key):
 		chunks[key].queue_free()
 		chunks.erase(key)
+	obs.erase(key)
 
 
 func count() -> int:

@@ -881,6 +881,8 @@ func _solid(p: Vector3) -> bool:
 			return true
 	if rover and not rover.aboard and rover.has_method("blocks") and rover.blocks(p):
 		return true
+	if play != null and play.props != null and play.props.blocks(p, "drive" if (rover != null and rover._checking) else "walk"):
+		return true                       # rocks, trunks and cacti (pixel/play/v3_props.gd)
 	var spots := [["brask_wreck", Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y)]]
 	if _parked:
 		spots.append(["brask_landed", _ship_at])
