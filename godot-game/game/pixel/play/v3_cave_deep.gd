@@ -522,15 +522,21 @@ func _draw_rope() -> void:
 	var foot: Vector2 = d["mid"] - d["up"] * 0.5
 	var y_top: float = cave._floor(stake.x, stake.y)
 	var y_bot: float = cave._floor(foot.x, foot.y)
-	var pts := [Vector3(stake.x, y_top + 0.25, stake.y), Vector3(lip.x, y_top + 0.05, lip.y), Vector3(lip.x, y_bot + 0.3, lip.y),
-		Vector3(foot.x, y_bot + 0.04, foot.y)]
+	# (world thread: the hanging part stands 0.35 m out from the lip, clear of the face's rock in the cut picture,
+	# a little wider so it reads on the phone, and a loose coil at the foot)
+	var hang: Vector2 = lip - d["up"] * 0.35
+	var pts := [Vector3(stake.x, y_top + 0.25, stake.y), Vector3(lip.x, y_top + 0.08, lip.y), Vector3(hang.x, y_top - 0.1, hang.y),
+		Vector3(hang.x, y_bot + 0.3, hang.y), Vector3(foot.x, y_bot + 0.04, foot.y)]
+	for k in 7:
+		var a := k / 6.0 * TAU
+		pts.append(Vector3(foot.x + cos(a) * 0.28, y_bot + 0.05, foot.y + sin(a) * 0.18))
 	var mesh := ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in pts.size() - 1:
 		var p0: Vector3 = pts[i]
 		var p1: Vector3 = pts[i + 1]
 		var along := (p1 - p0).normalized()
-		var side := along.cross(Vector3(-0.7071, 0.0, 0.7071)).normalized() * 0.035     # faces the camera
+		var side := along.cross(Vector3(-0.7071, 0.0, 0.7071)).normalized() * 0.05      # faces the camera
 		if side.length() < 0.01:
 			side = Vector3(0.025, 0, 0.025)
 		for v in [p0 - side, p0 + side, p1 + side, p0 - side, p1 + side, p1 - side]:
@@ -539,7 +545,7 @@ func _draw_rope() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(0.72, 0.56, 0.3)
+	mat.albedo_color = Color(0.80, 0.64, 0.36)
 	_rope_node = MeshInstance3D.new()
 	_rope_node.mesh = mesh
 	_rope_node.material_override = mat

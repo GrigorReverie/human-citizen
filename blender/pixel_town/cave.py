@@ -605,11 +605,17 @@ def _round8_props(b, fz, rng, on_floor):
     # lantern, a survey tripod still standing, a ring of stones round old ashes
     cx, cy = CAMP
     z0 = fz(cx, cy)
-    ob = b.box((21.0, 42.2, z0 + 0.35), (1.9, 1.5, 0.08), cloth, rot=0.5)
-    ob.rotation_euler = (math.radians(22), 0.0, 0.5)
-    ob = b.box((21.3, 41.7, z0 + 0.2), (1.8, 0.9, 0.08), cloth, rot=0.5)
-    ob.rotation_euler = (math.radians(-35), 0.0, 0.5)
-    b.cyl((20.3, 42.9, z0 + 0.5), 0.03, 1.0, metal, segs=6)
+    ob = b.box((21.0, 42.2, z0 + 0.22), (1.9, 1.5, 0.08), cloth, rot=0.5)          # the tent, flat on the ground now
+    ob.rotation_euler = (math.radians(12), 0.0, 0.5)
+    ob = b.box((21.3, 41.7, z0 + 0.12), (1.8, 0.9, 0.08), cloth, rot=0.5)
+    ob.rotation_euler = (math.radians(-18), 0.0, 0.5)
+    ob = b.cyl((20.3, 42.9, z0 + 0.3), 0.03, 1.0, metal, segs=6)
+    ob.rotation_euler = (math.radians(60), 0.0, 0.3)
+    # their survey beacon, still blinking amber on its last cells: the one light down here, so the camp reads
+    beacon = b.m("beacon", (1.0, 0.62, 0.22))
+    b.box((19.9, 42.6, z0 + 0.12), (0.22, 0.16, 0.24), metal, rot=0.4)
+    b.cyl((19.9, 42.6, z0 + 0.3), 0.05, 0.1, beacon, segs=10, glow=True)
+    b.lamps.append([19.9, 42.6, round(z0 + 0.5, 2), 0.7, 1.0, 0.62, 0.22])
     b.box((19.0, 43.9, z0 + 0.25), (0.8, 0.55, 0.5), b.m("crate2209", (0.40, 0.42, 0.36)), rot=0.2)
     b.box((19.3, 44.3, z0 + 0.62), (0.55, 0.4, 0.26), b.m("crate2209", (0.40, 0.42, 0.36)), rot=0.6)
     b.box((19.6, 43.2, z0 + 0.14), (0.42, 0.3, 0.28), metal, rot=-0.3)                 # the survey case
