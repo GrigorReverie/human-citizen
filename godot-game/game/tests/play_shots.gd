@@ -24,6 +24,8 @@ const CAVE_SHOTS := [
 	["cave_lamp", {"t": "14", "at": "429,-63.5", "zoom": "22", "hud": "0"}, "cave_lamp"],
 	["cave_pit", {"t": "14", "at": "418.4,-79.8", "zoom": "20", "hud": "0"}, "cave_pit"],
 	["cave_crawl", {"t": "14", "at": "437.4,-61.2", "zoom": "20", "hud": "0"}, "cave_crawl"],
+	["camp_night", {"t": "21.6", "at": "-300,140", "zoom": "16", "hud": "0"}, "camp"],
+	["camp_dusk", {"t": "19.2", "at": "-300,140", "zoom": "18", "hud": "0"}, "camp"],
 ]
 var i := 0
 var f := 0

@@ -117,7 +117,10 @@ func _process(_d) -> bool:
 			if k == 244:
 				ok(body.can_camp() and _has(main.play.self_items(), "camp"), "PITCH CAMP out in the open")
 				main.play.press("camp")
-				ok(main.pieces.chunks.has("camp") and body.lamps().size() == 1, "fire ring placed and lit")
+				ok(main.pieces.chunks.has("camp") and body.lamps().size() == 2, "fire ring placed and lit, lantern on its pole")
+				var tr = body._tent_rect
+				var cp: Vector3 = main.captain.global_position
+				ok(tr != null and main.scatter.solids.has(tr) and not (tr as Rect2).grow(0.4).has_point(Vector2(cp.x, cp.z)), "tent is solid and clear of where he stands")
 				var cm: Dictionary = {}
 				for m in main.play.markers():
 					if m["key"] == "camp":
@@ -171,7 +174,7 @@ func _process(_d) -> bool:
 			if k == 30:
 				body = main.play.body
 				ok(absf(body.water - 0.77) < 0.02, "water kept in the save")
-				ok(not body.camp.is_empty() and main.pieces.chunks.has("camp"), "camp kept and drawn")
+				ok(not body.camp.is_empty() and main.pieces.chunks.has("camp") and body._tent_rect != null, "camp kept and drawn, tent solid again")
 				ok(absf(float(main.play.kit.brask.parts["hull"]) - float(mark["parts"]["hull"])) < 0.01, "ship wear kept")
 				main.play.save.wipe()
 				print("play_body_test: %d failed" % fails)

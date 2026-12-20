@@ -308,13 +308,21 @@ func can_camp() -> bool:
 	return k.g < 0.05
 
 
+## the camp kit round the fire: [piece, x, z] from the fire (camera side is south-west: the kit stands north-east)
+const CAMP_KIT := [["cmp_tent", 2.6, -2.6], ["cmp_lantern", -1.0, -2.2], ["cmp_chair", 1.6, 0.4], ["cmp_case", 3.4, -0.4]]
+
+
 func pitch_camp() -> String:
 	if not can_camp():
 		return "Not here." if camp.is_empty() else "You already have a camp."
 	var p: Vector2 = _cap2() + main.captain.facing * 2.6
-	camp = {"x": p.x, "z": p.y, "t": hours()}
+	camp = {"x": p.x, "z": p.y, "t": hours(), "s": 1.0}
+	# the kit goes to whichever side keeps the tent clear of where he stands
+	var me := _cap2() - p
+	if me.distance_to(Vector2(CAMP_KIT[0][1], CAMP_KIT[0][2])) < 3.4:
+		camp["s"] = -1.0
 	_show_camp()
-	return "Camp pitched: a ring of stones, a small fire, your bedroll."
+	return "Camp pitched: a ring of stones and a small fire, the tent up behind it, a lantern on its pole."
 
 
 func strike_camp() -> String:
@@ -322,7 +330,8 @@ func strike_camp() -> String:
 		return ""
 	camp = {}
 	main.pieces.drop_chunk("camp")
-	return "Camp struck. Fire out, stones scattered."
+	_tent_solid(false)
+	return "Camp struck. Fire out, tent rolled, stones scattered."
 
 
 func _show_camp() -> void:
@@ -333,7 +342,34 @@ func _show_camp() -> void:
 	var z: float = camp["z"]
 	main.pieces.begin_chunk("camp")
 	main.pieces.add("camp_fire", Vector3(x, main.ground.height_at(x, z), z), 0.8)
+	# the camp kit (world round 10 pieces): set away from the camera side so nothing stands between him and the view
+	for e in CAMP_KIT:
+		if not main.pieces.has(e[0]):
+			continue
+		var o := _kit_off(e)
+		var ex: float = x + o.x
+		var ez: float = z + o.y
+		main.pieces.add(e[0], Vector3(ex, main.ground.height_at(ex, ez), ez), 1.0)
 	main.pieces.end_chunk()
+	_tent_solid(true)
+
+
+## a kit piece's offset from the fire (mirrored east-west when the camp's side "s" is -1)
+func _kit_off(e: Array) -> Vector2:
+	return Vector2(float(e[1]) * float(camp.get("s", 1.0)), float(e[2]))
+
+
+## the tent stands where nobody walks through it
+var _tent_rect = null
+func _tent_solid(on: bool) -> void:
+	var sl: Array = main.scatter.solids
+	if _tent_rect != null:
+		sl.erase(_tent_rect)
+		_tent_rect = null
+	if on and not camp.is_empty() and main.pieces.has("cmp_tent"):
+		var t := Vector2(float(camp["x"]), float(camp["z"])) + _kit_off(CAMP_KIT[0])
+		_tent_rect = Rect2(t.x - 1.2, t.y - 1.2, 2.4, 2.4)
+		sl.append(_tent_rect)
 
 
 func _camp_pos() -> Vector3:
@@ -367,7 +403,12 @@ func lamps() -> Array:
 	if camp.is_empty():
 		return []
 	var flick := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.011) * sin(Time.get_ticks_msec() * 0.0037)
-	return [[_camp_pos() + Vector3(0, 0.6, 0), Color(1.0, 0.55, 0.22) * 1.4 * flick, 11.0, 0.35]]     # matched to the clearing camp fire (12-20)
+	var out := [[_camp_pos() + Vector3(0, 0.6, 0), Color(1.0, 0.55, 0.22) * 1.4 * flick, 11.0, 0.35]]     # matched to the clearing camp fire (12-20)
+	if main.pieces.has("cmp_lantern"):
+		var lo := _kit_off(CAMP_KIT[1])
+		var lp := _camp_pos() + Vector3(lo.x + 0.4 * float(camp.get("s", 1.0)), 1.7, lo.y)     # the lamp hangs off the pole's arm (as at the survey camp)
+		out.append([lp, Color(1.0, 0.72, 0.40) * 0.9, 7.0, 0.0])
+	return out
 
 
 # ------------------------------------------------------------------ gathering (context actions on his own ring)
