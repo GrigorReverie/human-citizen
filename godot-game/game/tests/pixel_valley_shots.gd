@@ -2,6 +2,13 @@ extends SceneTree
 ## Pixel valley stills: several places and hours, one scene each.
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --path . -s res://tests/pixel_valley_shots.gd -- out=/tmp/pv only=pad_dusk
 var SHOTS := [
+	["gem_pad", {"t": "16.5", "at": "-24,46", "zoom": "70"}],
+	["gem_rocks", {"t": "16.5", "at": "-26,58", "zoom": "18"}],
+	["gem_arch", {"t": "16.5", "at": "-258,-372", "zoom": "55"}],
+	["gem_mesa", {"t": "16.5", "at": "765,-405", "zoom": "120"}],
+	["gem_balanced", {"t": "16.5", "at": "424,-322", "zoom": "36"}],
+	["gem_cliff", {"t": "10", "at": "-18,40", "zoom": "40"}],
+	["gem_forest", {"t": "12", "at": "1880,160", "zoom": "22"}],
 	["fly_p0", {"t": "15", "fly": "1", "at": "-40,10", "falt": "150", "push": "0"}],
 	["fly_g0", {"t": "15", "fly": "1", "at": "-40,10", "falt": "150", "grow": "0", "zoom": "90"}],
 	["fly_alt20", {"t": "15", "fly": "1", "at": "-40,10", "falt": "20"}],

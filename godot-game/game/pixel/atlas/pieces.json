@@ -34,27 +34,27 @@
    ],
    "sway": 0.5,
    "size_m": [
-    1.4,
-    1.4
+    1.44,
+    1.37
    ],
-   "height_m": 1.07,
+   "height_m": 1.11,
    "footprint_r": 0.5,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    14.2,
-    20.5
+    8.5,
+    12.4
    ],
    "source": "gemini:sprites-mixed-20.png#0",
    "atlas": "desert",
    "rect": [
-    672,
-    956,
-    28,
-    23
+    39,
+    960,
+    18,
+    14
    ]
   },
   "dry_grass": {
@@ -71,27 +71,27 @@
    ],
    "sway": 1.0,
    "size_m": [
-    1.1,
-    1.71
+    1.12,
+    1.66
    ],
-   "height_m": 1.38,
+   "height_m": 1.44,
    "footprint_r": 0.0,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    9.9,
-    23.5
+    5.8,
+    15.7
    ],
    "source": "gemini:sprites-mixed-20.png#1",
    "atlas": "desert",
    "rect": [
-    583,
-    956,
-    22,
-    28
+    1,
+    960,
+    14,
+    17
    ]
   },
   "yucca": {
@@ -109,26 +109,26 @@
    "sway": 0.8,
    "size_m": [
     1.2,
-    1.89
+    1.86
    ],
-   "height_m": 1.52,
+   "height_m": 1.58,
    "footprint_r": 0.3,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    10.7,
-    26.9
+    7.1,
+    17.2
    ],
    "source": "gemini:sprites-mixed-20.png#2",
    "atlas": "desert",
    "rect": [
-    537,
-    956,
-    24,
-    31
+    1997,
+    622,
+    15,
+    19
    ]
   },
   "dead_shrub": {
@@ -145,26 +145,26 @@
    "sway": 0.3,
    "size_m": [
     1.6,
-    1.65
+    1.66
    ],
-   "height_m": 1.05,
+   "height_m": 1.49,
    "footprint_r": 0.4,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    16.0,
-    25.3
+    10.3,
+    15.3
    ],
    "source": "gemini:sprites-mixed-20.png#3",
    "atlas": "desert",
    "rect": [
-    638,
-    956,
-    32,
-    27
+    17,
+    960,
+    20,
+    17
    ]
   },
   "pampas": {
@@ -184,24 +184,24 @@
     1.6,
     2.44
    ],
-   "height_m": 2.1,
+   "height_m": 2.13,
    "footprint_r": 0.2,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    14.6,
-    36.5
+    8.8,
+    22.8
    ],
    "source": "gemini:sprites-mixed-20.png#4",
    "atlas": "desert",
    "rect": [
-    387,
-    956,
-    32,
-    40
+    1901,
+    622,
+    20,
+    25
    ]
   },
   "barrel_cactus": {
@@ -214,27 +214,27 @@
    "mechanics": [],
    "sway": 0.0,
    "size_m": [
-    0.9,
-    1.04
+    0.96,
+    1.17
    ],
-   "height_m": 0.9,
+   "height_m": 0.88,
    "footprint_r": 0.4,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    8.6,
-    15.7
+    5.8,
+    10.1
    ],
    "source": "gemini:sprites-mixed-20.png#5",
    "atlas": "desert",
    "rect": [
-    744,
-    956,
-    18,
-    17
+    86,
+    960,
+    12,
+    12
    ]
   },
   "saguaro": {
@@ -249,27 +249,27 @@
    ],
    "sway": 0.05,
    "size_m": [
-    3.75,
-    7.87
+    3.84,
+    8.11
    ],
-   "height_m": 7.08,
+   "height_m": 7.07,
    "footprint_r": 0.6,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    37.4,
-    119.0
+    23.7,
+    75.4
    ],
    "source": "gemini:sprites-mixed-20.png#6",
    "atlas": "desert",
    "rect": [
-    1352,
-    618,
-    75,
-    129
+    1192,
+    622,
+    48,
+    83
    ]
   },
   "prickly_pear": {
@@ -282,27 +282,27 @@
    "mechanics": [],
    "sway": 0.05,
    "size_m": [
-    1.45,
-    1.71
+    1.52,
+    1.76
    ],
-   "height_m": 1.52,
+   "height_m": 1.5,
    "footprint_r": 0.6,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    14.8,
-    25.9
+    9.4,
+    16.3
    ],
    "source": "gemini:sprites-mixed-20.png#7",
    "atlas": "desert",
    "rect": [
-    607,
-    956,
-    29,
-    28
+    2027,
+    622,
+    19,
+    18
    ]
   },
   "dead_tree": {
@@ -319,27 +319,27 @@
    ],
    "sway": 0.08,
    "size_m": [
-    5.85,
-    8.06
+    5.12,
+    7.13
    ],
-   "height_m": 6.54,
+   "height_m": 6.52,
    "footprint_r": 0.5,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    43.7,
-    119.1
+    23.1,
+    67.8
    ],
    "source": "gemini:sprites-mixed-20.png#8",
    "atlas": "desert",
    "rect": [
-    1233,
-    618,
-    117,
-    132
+    1337,
+    622,
+    64,
+    73
    ]
   },
   "acacia": {
@@ -356,27 +356,27 @@
    ],
    "sway": 0.3,
    "size_m": [
-    7.65,
-    7.75
+    7.44,
+    7.52
    ],
-   "height_m": 6.85,
+   "height_m": 6.64,
    "footprint_r": 0.5,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    74.2,
-    116.3
+    45.8,
+    69.0
    ],
    "source": "gemini:sprites-mixed-20.png#9",
    "atlas": "desert",
    "rect": [
-    1429,
-    618,
-    153,
-    127
+    1242,
+    622,
+    93,
+    77
    ]
   },
   "hoodoo": {
@@ -393,8 +393,8 @@
    ],
    "sway": 0.0,
    "size_m": [
-    5.6,
-    9.22
+    5.68,
+    9.38
    ],
    "height_m": 8.09,
    "footprint_r": 2.0,
@@ -402,18 +402,18 @@
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    55.9,
-    136.5
+    36.5,
+    85.8
    ],
    "source": "gemini:sprites-mixed-20.png#10",
    "atlas": "desert",
    "rect": [
     1119,
-    618,
-    112,
-    151
+    622,
+    71,
+    96
    ]
   },
   "red_stump_rock": {
@@ -429,27 +429,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    4.5,
-    4.58
+    4.48,
+    4.59
    ],
-   "height_m": 4.06,
+   "height_m": 3.95,
    "footprint_r": 1.8,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    48.9,
-    68.5
+    27.8,
+    42.5
    ],
    "source": "gemini:sprites-mixed-20.png#11",
    "atlas": "desert",
    "rect": [
-    1584,
-    618,
-    90,
-    75
+    1403,
+    622,
+    56,
+    47
    ]
   },
   "rubble_pile": {
@@ -466,26 +466,26 @@
    "sway": 0.0,
    "size_m": [
     3.2,
-    2.5
+    2.54
    ],
-   "height_m": 2.08,
+   "height_m": 2.21,
    "footprint_r": 1.2,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    32.8,
-    36.0
+    17.0,
+    23.6
    ],
    "source": "gemini:sprites-mixed-20.png#12",
    "atlas": "desert",
    "rect": [
-    321,
-    956,
-    64,
-    41
+    1859,
+    622,
+    40,
+    26
    ]
   },
   "flat_rock": {
@@ -502,26 +502,26 @@
    "sway": 0.0,
    "size_m": [
     4.0,
-    2.87
+    2.83
    ],
-   "height_m": 2.47,
+   "height_m": 2.43,
    "footprint_r": 1.8,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    45.1,
-    42.5
+    27.2,
+    25.9
    ],
    "source": "gemini:sprites-mixed-20.png#13",
    "atlas": "desert",
    "rect": [
-    239,
-    956,
-    80,
-    47
+    1807,
+    622,
+    50,
+    29
    ]
   },
   "split_rock": {
@@ -538,27 +538,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    3.4,
-    3.54
+    3.36,
+    3.52
    ],
-   "height_m": 3.13,
+   "height_m": 3.11,
    "footprint_r": 1.4,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    36.7,
-    53.2
+    22.2,
+    32.8
    ],
    "source": "gemini:sprites-mixed-20.png#14",
    "atlas": "desert",
    "rect": [
-    1914,
-    618,
-    68,
-    58
+    1612,
+    622,
+    42,
+    36
    ]
   },
   "bones": {
@@ -575,26 +575,26 @@
    "sway": 0.0,
    "size_m": [
     2.0,
-    1.4
+    1.37
    ],
-   "height_m": 1.18,
+   "height_m": 1.24,
    "footprint_r": 0.0,
    "tint_slots": [
     "faction"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    19.3,
-    20.3
+    14.3,
+    12.7
    ],
    "source": "gemini:sprites-mixed-20.png#15",
    "atlas": "desert",
    "rect": [
-    702,
-    956,
-    40,
-    23
+    59,
+    960,
+    25,
+    14
    ]
   },
   "scrap_sheet": {
@@ -611,27 +611,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    2.6,
-    2.14
+    2.56,
+    2.15
    ],
-   "height_m": 1.78,
+   "height_m": 1.77,
    "footprint_r": 0.0,
    "tint_slots": [
     "faction"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    20.6,
-    31.2
+    12.9,
+    19.2
    ],
    "source": "gemini:sprites-mixed-20.png#16",
    "atlas": "desert",
    "rect": [
-    483,
-    956,
-    52,
-    35
+    1963,
+    622,
+    32,
+    22
    ]
   },
   "rusty_pipe": {
@@ -648,27 +648,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    3.0,
+    3.04,
     2.44
    ],
-   "height_m": 2.12,
+   "height_m": 2.05,
    "footprint_r": 0.3,
    "tint_slots": [
     "faction"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    10.0,
-    35.8
+    6.0,
+    22.0
    ],
    "source": "gemini:sprites-mixed-20.png#17",
    "atlas": "desert",
    "rect": [
-    421,
-    956,
-    60,
-    40
+    1923,
+    622,
+    38,
+    25
    ]
   },
   "tumbleweed": {
@@ -686,24 +686,24 @@
     0.8,
     0.98
    ],
-   "height_m": 0.8,
+   "height_m": 0.86,
    "footprint_r": 0.0,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    7.7,
-    14.0
+    5.0,
+    8.9
    ],
    "source": "gemini:sprites-mixed-20.png#18",
    "atlas": "desert",
    "rect": [
-    764,
-    956,
-    16,
-    16
+    100,
+    960,
+    10,
+    10
    ]
   },
   "wood_marker": {
@@ -718,27 +718,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    0.9,
-    1.83
+    0.88,
+    1.86
    ],
-   "height_m": 1.62,
+   "height_m": 1.6,
    "footprint_r": 0.1,
    "tint_slots": [
     "faction"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    5.8,
-    27.6
+    3.4,
+    17.4
    ],
    "source": "gemini:sprites-mixed-20.png#19",
    "atlas": "desert",
    "rect": [
-    563,
-    956,
-    18,
-    30
+    2014,
+    622,
+    11,
+    19
    ]
   },
   "boulder_a": {
@@ -754,26 +754,26 @@
    "sway": 0.0,
    "size_m": [
     4.0,
-    4.21
+    4.2
    ],
-   "height_m": 3.89,
+   "height_m": 3.79,
    "footprint_r": 1.7,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    43.5,
-    64.7
+    27.0,
+    39.8
    ],
    "source": "gemini:sprites-boulders-1.png#0",
    "atlas": "desert",
    "rect": [
-    1676,
-    618,
-    80,
-    69
+    1461,
+    622,
+    50,
+    43
    ]
   },
   "boulder_cracked": {
@@ -791,24 +791,24 @@
     3.6,
     3.42
    ],
-   "height_m": 3.11,
+   "height_m": 3.04,
    "footprint_r": 1.5,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    38.0,
-    52.0
+    23.7,
+    32.1
    ],
    "source": "gemini:sprites-boulders-1.png#1",
    "atlas": "desert",
    "rect": [
-    75,
-    956,
-    72,
-    56
+    1703,
+    622,
+    45,
+    35
    ]
   },
   "boulder_banded": {
@@ -825,26 +825,26 @@
    "sway": 0.0,
    "size_m": [
     3.6,
-    3.48
+    3.52
    ],
-   "height_m": 3.2,
+   "height_m": 3.11,
    "footprint_r": 1.5,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    40.1,
-    53.4
+    24.9,
+    32.9
    ],
    "source": "gemini:sprites-boulders-1.png#2",
    "atlas": "desert",
    "rect": [
-    1,
-    956,
-    72,
-    57
+    1656,
+    622,
+    45,
+    36
    ]
   },
   "slab_low": {
@@ -861,26 +861,26 @@
    "sway": 0.0,
    "size_m": [
     4.4,
-    3.17
+    3.13
    ],
-   "height_m": 2.86,
+   "height_m": 2.76,
    "footprint_r": 1.9,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    50.0,
-    47.8
+    31.2,
+    29.3
    ],
    "source": "gemini:sprites-boulders-1.png#3",
    "atlas": "desert",
    "rect": [
-    149,
-    956,
-    88,
-    52
+    1750,
+    622,
+    55,
+    32
    ]
   },
   "rock_cleft": {
@@ -898,26 +898,26 @@
    "sway": 0.0,
    "size_m": [
     3.6,
-    3.72
+    3.71
    ],
-   "height_m": 3.43,
+   "height_m": 3.34,
    "footprint_r": 1.5,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    38.8,
-    57.2
+    24.1,
+    35.2
    ],
    "source": "gemini:sprites-boulders-1.png#4",
    "atlas": "desert",
    "rect": [
-    1840,
-    618,
-    72,
-    61
+    1565,
+    622,
+    45,
+    38
    ]
   },
   "rock_cluster": {
@@ -933,26 +933,26 @@
    "sway": 0.0,
    "size_m": [
     4.0,
-    3.78
+    3.81
    ],
-   "height_m": 3.5,
+   "height_m": 3.42,
    "footprint_r": 1.6,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    49.2,
-    58.3
+    30.8,
+    36.0
    ],
    "source": "gemini:sprites-boulders-1.png#5",
    "atlas": "desert",
    "rect": [
-    1758,
-    618,
-    80,
-    62
+    1513,
+    622,
+    50,
+    39
    ]
   },
   "mesa_butte": {
@@ -969,10 +969,10 @@
    ],
    "sway": 0.0,
    "size_m": [
-    57.6,
-    60.06
+    58.0,
+    60.45
    ],
-   "height_m": 55.41,
+   "height_m": 55.39,
    "footprint_r": 26.0,
    "tint_slots": [
     "biome"
@@ -980,16 +980,16 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    371.3,
-    576.3
+    375.6,
+    580.2
    ],
    "source": "gemini:sprites-landmarks-6.png#0",
    "atlas": "desert",
    "rect": [
     1,
     1,
-    720,
-    615
+    725,
+    619
    ]
   },
   "rock_arch": {
@@ -1009,7 +1009,7 @@
     42.0,
     32.81
    ],
-   "height_m": 29.83,
+   "height_m": 29.29,
    "footprint_r": 0.0,
    "tint_slots": [
     "biome"
@@ -1017,14 +1017,14 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    288.3,
-    312.4
+    284.3,
+    309.9
    ],
    "source": "gemini:sprites-landmarks-6.png#1",
    "atlas": "desert",
    "rect": [
     1,
-    618,
+    622,
     525,
     336
    ]
@@ -1046,7 +1046,7 @@
     40.0,
     38.28
    ],
-   "height_m": 35.07,
+   "height_m": 34.66,
    "footprint_r": 0.0,
    "tint_slots": [
     "biome"
@@ -1054,13 +1054,13 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    272.4,
-    366.1
+    270.3,
+    364.9
    ],
    "source": "gemini:sprites-landmarks-6.png#2",
    "atlas": "desert",
    "rect": [
-    1475,
+    1480,
     1,
     500,
     392
@@ -1081,7 +1081,7 @@
     18.96,
     19.73
    ],
-   "height_m": 18.15,
+   "height_m": 18.12,
    "footprint_r": 7.0,
    "tint_slots": [
     "biome"
@@ -1089,14 +1089,14 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    108.8,
-    188.9
+    108.4,
+    189.6
    ],
    "source": "gemini:sprites-landmarks-6.png#3",
    "atlas": "desert",
    "rect": [
     880,
-    618,
+    622,
     237,
     202
    ]
@@ -1118,7 +1118,7 @@
     28.0,
     28.91
    ],
-   "height_m": 26.5,
+   "height_m": 26.03,
    "footprint_r": 11.0,
    "tint_slots": [
     "biome"
@@ -1126,14 +1126,14 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    215.9,
-    276.4
+    214.4,
+    273.5
    ],
    "source": "gemini:sprites-landmarks-6.png#4",
    "atlas": "desert",
    "rect": [
     528,
-    618,
+    622,
     350,
     296
    ]
@@ -1162,13 +1162,13 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    347.7,
-    404.5
+    349.7,
+    404.6
    ],
    "source": "gemini:sprites-landmarks-6.png#5",
    "atlas": "desert",
    "rect": [
-    723,
+    728,
     1,
     750,
     436
@@ -1187,27 +1187,27 @@
    ],
    "sway": 0.8,
    "size_m": [
-    1.3,
-    1.1
+    1.28,
+    1.07
    ],
-   "height_m": 0.68,
+   "height_m": 0.82,
    "footprint_r": 0.0,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    13.2,
-    14.2
+    6.3,
+    9.4
    ],
    "source": "gemini:sprites-forest-20.png#0",
    "atlas": "forest",
    "rect": [
-    1589,
+    1061,
     1,
-    26,
-    18
+    16,
+    11
    ]
   },
   "moss_mound": {
@@ -1221,26 +1221,26 @@
    "sway": 0.0,
    "size_m": [
     2.0,
-    1.22
+    1.27
    ],
-   "height_m": 1.04,
+   "height_m": 0.96,
    "footprint_r": 0.0,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    22.9,
-    18.0
+    14.2,
+    10.8
    ],
    "source": "gemini:sprites-forest-20.png#1",
    "atlas": "forest",
    "rect": [
-    1511,
+    989,
     1,
-    40,
-    20
+    25,
+    13
    ]
   },
   "berry_bush": {
@@ -1258,26 +1258,26 @@
    "sway": 0.5,
    "size_m": [
     1.6,
-    1.34
+    1.27
    ],
-   "height_m": 1.12,
+   "height_m": 1.06,
    "footprint_r": 0.5,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    15.9,
-    19.3
+    9.1,
+    11.8
    ],
    "source": "gemini:sprites-forest-20.png#2",
    "atlas": "forest",
    "rect": [
-    1477,
+    1016,
     1,
-    32,
-    22
+    20,
+    13
    ]
   },
   "pine_litter": {
@@ -1292,8 +1292,8 @@
    ],
    "sway": 0.0,
    "size_m": [
-    1.7,
-    1.16
+    1.68,
+    1.17
    ],
    "height_m": 0.15,
    "footprint_r": 0.0,
@@ -1301,18 +1301,18 @@
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    19.6,
-    15.9
+    11.6,
+    10.9
    ],
    "source": "gemini:sprites-forest-20.png#3",
    "atlas": "forest",
    "rect": [
-    1553,
+    1038,
     1,
-    34,
-    19
+    21,
+    12
    ]
   },
   "clover": {
@@ -1328,26 +1328,26 @@
    "sway": 0.4,
    "size_m": [
     1.6,
-    1.04
+    1.07
    ],
-   "height_m": 0.7,
+   "height_m": 0.76,
    "footprint_r": 0.0,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    15.6,
-    15.5
+    10.1,
+    9.8
    ],
    "source": "gemini:sprites-forest-20.png#4",
    "atlas": "forest",
    "rect": [
-    1617,
+    1079,
     1,
-    32,
-    17
+    20,
+    11
    ]
   },
   "spruce": {
@@ -1365,27 +1365,27 @@
    ],
    "sway": 0.12,
    "size_m": [
-    16.65,
-    26.31
+    14.48,
+    22.85
    ],
-   "height_m": 23.19,
+   "height_m": 20.48,
    "footprint_r": 0.8,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    162.5,
-    395.9
+    87.4,
+    213.7
    ],
    "source": "gemini:sprites-forest-20.png#5",
    "atlas": "forest",
    "rect": [
+    189,
     1,
-    1,
-    333,
-    431
+    181,
+    234
    ]
   },
   "pine": {
@@ -1403,9 +1403,9 @@
    "sway": 0.12,
    "size_m": [
     14.88,
-    25.29
+    25.49
    ],
-   "height_m": 22.52,
+   "height_m": 22.69,
    "footprint_r": 0.8,
    "tint_slots": [
     "biome"
@@ -1413,16 +1413,16 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    92.8,
-    237.6
+    92.0,
+    236.4
    ],
    "source": "gemini:sprites-forest-20.png#6",
    "atlas": "forest",
    "rect": [
-    532,
+    1,
     1,
     186,
-    259
+    261
    ]
   },
   "birch": {
@@ -1439,27 +1439,27 @@
    ],
    "sway": 0.18,
    "size_m": [
-    9.7,
-    19.65
+    8.8,
+    17.77
    ],
-   "height_m": 17.46,
+   "height_m": 16.32,
    "footprint_r": 0.5,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    96.0,
-    297.1
+    54.8,
+    170.1
    ],
    "source": "gemini:sprites-forest-20.png#7",
    "atlas": "forest",
    "rect": [
-    336,
+    372,
     1,
-    194,
-    322
+    110,
+    182
    ]
   },
   "shelf_stump": {
@@ -1475,27 +1475,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    1.45,
-    1.71
+    1.44,
+    1.66
    ],
-   "height_m": 1.51,
+   "height_m": 1.47,
    "footprint_r": 0.6,
    "tint_slots": [
     "faction"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    14.3,
-    25.7
+    8.9,
+    16.1
    ],
    "source": "gemini:sprites-forest-20.png#8",
    "atlas": "forest",
    "rect": [
-    1418,
+    951,
     1,
-    29,
-    28
+    18,
+    17
    ]
   },
   "mossy_log": {
@@ -1511,27 +1511,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    5.0,
-    4.27
+    4.96,
+    4.3
    ],
-   "height_m": 3.65,
+   "height_m": 3.69,
    "footprint_r": 0.7,
    "tint_slots": [
     "faction"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    22.7,
-    62.8
+    17.4,
+    38.8
    ],
    "source": "gemini:sprites-forest-20.png#9",
    "atlas": "forest",
    "rect": [
-    754,
+    568,
     1,
-    100,
-    70
+    62,
+    44
    ]
   },
   "granite_boulder": {
@@ -1550,24 +1550,24 @@
     3.2,
     3.42
    ],
-   "height_m": 2.98,
+   "height_m": 2.84,
    "footprint_r": 1.4,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    37.8,
-    50.9
+    23.5,
+    31.1
    ],
    "source": "gemini:sprites-forest-20.png#10",
    "atlas": "forest",
    "rect": [
-    918,
+    632,
     1,
-    64,
-    56
+    40,
+    35
    ]
   },
   "mossy_boulder": {
@@ -1583,8 +1583,8 @@
    ],
    "sway": 0.0,
    "size_m": [
-    4.2,
-    3.05
+    4.24,
+    3.03
    ],
    "height_m": 2.66,
    "footprint_r": 1.8,
@@ -1592,18 +1592,18 @@
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    40.3,
-    45.5
+    24.3,
+    28.2
    ],
    "source": "gemini:sprites-forest-20.png#11",
    "atlas": "forest",
    "rect": [
-    1132,
+    768,
     1,
-    84,
-    50
+    53,
+    31
    ]
   },
   "slab_stack": {
@@ -1620,27 +1620,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    4.2,
-    3.3
+    4.16,
+    3.32
    ],
-   "height_m": 2.87,
+   "height_m": 2.82,
    "footprint_r": 1.8,
    "tint_slots": [
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    44.8,
-    49.1
+    27.6,
+    29.9
    ],
    "source": "gemini:sprites-forest-20.png#12",
    "atlas": "forest",
    "rect": [
-    984,
+    674,
     1,
-    84,
-    54
+    52,
+    34
    ]
   },
   "gravel_patch": {
@@ -1655,7 +1655,7 @@
    "sway": 0.0,
    "size_m": [
     4.0,
-    2.56
+    2.54
    ],
    "height_m": 0.15,
    "footprint_r": 0.0,
@@ -1663,18 +1663,18 @@
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    40.0,
-    37.9
+    21.0,
+    23.9
    ],
    "source": "gemini:sprites-forest-20.png#13",
    "atlas": "forest",
    "rect": [
-    1300,
+    875,
     1,
-    80,
-    42
+    50,
+    26
    ]
   },
   "root_patch": {
@@ -1688,7 +1688,7 @@
    "sway": 0.0,
    "size_m": [
     4.0,
-    2.69
+    2.73
    ],
    "height_m": 0.15,
    "footprint_r": 0.0,
@@ -1696,18 +1696,18 @@
     "biome"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    40.0,
-    39.8
+    24.8,
+    24.4
    ],
    "source": "gemini:sprites-forest-20.png#14",
    "atlas": "forest",
    "rect": [
-    1218,
+    823,
     1,
-    80,
-    44
+    50,
+    28
    ]
   },
   "lamp_post": {
@@ -1723,27 +1723,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    1.6,
-    4.52
+    1.68,
+    4.59
    ],
-   "height_m": 4.04,
+   "height_m": 4.07,
    "footprint_r": 0.15,
    "tint_slots": [
     "faction"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    7.7,
-    68.2
+    4.2,
+    42.6
    ],
    "source": "gemini:sprites-forest-20.png#15",
    "atlas": "forest",
    "rect": [
-    720,
+    545,
     1,
-    32,
-    74
+    21,
+    47
    ]
   },
   "fence": {
@@ -1759,27 +1759,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    3.0,
-    3.11
+    3.04,
+    3.13
    ],
-   "height_m": 2.74,
+   "height_m": 2.76,
    "footprint_r": 0.1,
    "tint_slots": [
     "faction"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    14.8,
-    46.9
+    9.2,
+    29.3
    ],
    "source": "gemini:sprites-forest-20.png#16",
    "atlas": "forest",
    "rect": [
-    1070,
+    728,
     1,
-    60,
-    51
+    38,
+    32
    ]
   },
   "cairn": {
@@ -1794,27 +1794,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    1.7,
-    1.83
+    1.76,
+    1.95
    ],
-   "height_m": 1.63,
+   "height_m": 1.61,
    "footprint_r": 0.5,
    "tint_slots": [
     "faction"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    17.4,
-    27.7
+    11.1,
+    17.4
    ],
    "source": "gemini:sprites-forest-20.png#17",
    "atlas": "forest",
    "rect": [
-    1382,
+    927,
     1,
-    34,
-    30
+    22,
+    20
    ]
   },
   "ruined_arch": {
@@ -1831,10 +1831,10 @@
    ],
    "sway": 0.0,
    "size_m": [
-    4.8,
-    5.76
+    4.72,
+    5.66
    ],
-   "height_m": 5.02,
+   "height_m": 5.08,
    "footprint_r": 0.6,
    "tint_slots": [
     "biome"
@@ -1842,16 +1842,16 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    36.6,
-    53.4
+    38.2,
+    54.0
    ],
    "source": "gemini:sprites-forest-20.png#18",
    "atlas": "forest",
    "rect": [
-    856,
+    484,
     1,
-    60,
-    59
+    59,
+    58
    ]
   },
   "crate": {
@@ -1868,27 +1868,27 @@
    ],
    "sway": 0.0,
    "size_m": [
-    1.3,
-    1.65
+    1.28,
+    1.66
    ],
-   "height_m": 1.41,
+   "height_m": 1.35,
    "footprint_r": 0.65,
    "tint_slots": [
     "faction"
    ],
    "states": {},
-   "m_per_px": 0.05,
+   "m_per_px": 0.08,
    "anchor": [
-    12.7,
-    24.1
+    7.8,
+    14.8
    ],
    "source": "gemini:sprites-forest-20.png#19",
    "atlas": "forest",
    "rect": [
-    1449,
+    971,
     1,
-    26,
-    27
+    16,
+    17
    ]
   }
  },
