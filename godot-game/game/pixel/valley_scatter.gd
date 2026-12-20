@@ -345,6 +345,35 @@ func cave_walkable(wx: float, wz: float) -> bool:
 	return false
 
 
+## the cave floor's height above the butte's base floor here (raised back chamber up a sloping passage, a rock shelf,
+## a wet hollow; same rule as cave.py floor_dy): the captain stands on it
+func cave_floor_dy(wx: float, wz: float) -> float:
+	if cave.is_empty() or not cave["spec"].has("levels"):
+		return 0.0
+	var o: Vector3 = cave["o"]
+	var lx := wx - o.x
+	var ly := o.z - wz
+	if not (cave["rect"] as Rect2).has_point(Vector2(wx, wz)):
+		return 0.0
+	var up := 0.0
+	var down := 0.0
+	for lv in cave["spec"]["levels"]:
+		var v := 0.0
+		if lv[0] == "c":
+			var d := Vector2(lx - float(lv[1]), ly - float(lv[2])).length()
+			v = float(lv[4]) * clampf((float(lv[3]) - d) / 0.5, 0.0, 1.0)
+		else:
+			var a := Vector2(float(lv[1]), float(lv[2]))
+			var b := Vector2(float(lv[3]), float(lv[4]))
+			var ab := b - a
+			var t := clampf((Vector2(lx, ly) - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+			var d2 := Vector2(lx, ly).distance_to(a + ab * t)
+			v = lerpf(float(lv[6]), float(lv[7]), t) * clampf((float(lv[5]) - d2) / 0.5, 0.0, 1.0)
+		up = maxf(up, v)
+		down = minf(down, v)
+	return up + down
+
+
 ## inside the cave proper (past the dark mouth at the end of the slot)
 func in_cave(wx: float, wz: float, grow := 0.0) -> bool:
 	if cave.is_empty():

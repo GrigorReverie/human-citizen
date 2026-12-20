@@ -139,6 +139,11 @@ void fragment() {
 	float wet = smoothstep(0.0, 0.08, k.g);
 	c = mix(c, c * vec3(0.62, 0.6, 0.6), wet * 0.7);
 	vec3 base = c;
+	// tracks (tyres, boots): pressed sand reads darker and a little cooler; faint on rock, gone in water
+	float trk = trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - smoothstep(0.02, 0.2, k.g));
+	if (trk > 0.0) {
+		base *= 1.0 - trk * vec3(0.30, 0.32, 0.30);
+	}
 	// V3 drama: the wind ripples are real relief, so a low sun rakes them into light and shadow lines (sand only)
 	float sandk = (1.0 - rk) * (1.0 - smoothstep(0.25, 0.75, k.r)) * smoothstep(31.0, 35.0, sq) * (1.0 - wet) * detail;
 	if (mk > 0.0) {

@@ -241,6 +241,14 @@ wi_t={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+trail_map={
+"type": "sampler2D",
+"value": ""
+}
+trail_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 hf_z={
 "type": "vec4",
 "value": Vector4(-1, 39, 80, 0)

@@ -24,6 +24,8 @@ var tier_k := 1.0                # main sets it per view (the chair view's norma
 var _tier_boost := 1.0
 var view_mix := 0.0              # a place can take the view over (0..1): the cave zooms in as he walks in
 var view_size := 15.0           # metres of screen height while it does (pinch still works)
+var zoom_min := ZOOM_MIN         # a scene can narrow the zoom range (V3: today's view is the furthest out)
+var zoom_max := ZOOM_MAX
 
 
 func _ready() -> void:
@@ -40,9 +42,9 @@ func _ready() -> void:
 
 
 func zoom_by(factor: float) -> void:
-	_goal = clampf(_goal * factor, ZOOM_MIN, ZOOM_MAX)
+	_goal = clampf(_goal * factor, zoom_min, zoom_max)
 	if view_mix > 0.5:
-		view_size = clampf(view_size * factor, ZOOM_MIN, 48.0)
+		view_size = clampf(view_size * factor, zoom_min, 48.0)
 
 
 ## metres of screen height that decide the pixel size: the zoom and the height, without the widening for speed

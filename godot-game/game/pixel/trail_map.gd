@@ -1,0 +1,153 @@
+extends Node
+class_name TrailMap
+## Grigor 12-20 (iPhone): "I don't see tracks from the rover", brush the rover runs over should go down "and it restores
+## over time". One small picture of the ground round the captain (0.25 m texels, 128 m square) remembers WHEN each
+## texel was pressed, and the shaders fade it by its age (pixel_common.gdshaderinc trail_track / trail_trample), so the
+## CPU only writes stamps, never fades anything:
+##   R = time a track was laid (seconds mod 256), G = how deep     -> ground.gdshader darkens pressed sand
+##   B = time plants were run over,              A = how hard      -> piece_body.gdshaderinc lays swaying plants flat
+## Old stamps are cleared before their time code wraps (a list of what was written, checked every few seconds).
+## The square re-centres on the captain in 32 m steps (the picture is shifted, stamps that fall off are dropped).
+
+const SIZE := 512                 # texels
+const TEXEL := 0.25               # metres
+const STEP := 32.0                # re-centre in steps of this many metres
+const LIFE := 245.0               # seconds a stamp is kept (track gone by 230 s, plants back by 95 s)
+
+var img: Image
+var tex: ImageTexture
+var origin := Vector2(-64, -64)   # world x, z of texel 0,0
+var now := 0.0
+var _dirty := false
+var _upload_t := 0.0
+var _sweep_t := 0.0
+var _log: Array = []              # one per stamp: [centre x, y (texels), radius (texels), time written, 0 track / 1 plants]
+var _head := 0
+var stamps := 0                   # for tests
+
+
+func _ready() -> void:
+	img = Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	tex = ImageTexture.create_from_image(img)
+	RenderingServer.global_shader_parameter_set("trail_map", tex)
+	_globals()
+
+
+func _globals() -> void:
+	RenderingServer.global_shader_parameter_set("trail_rect", Vector4(origin.x, origin.y, SIZE * TEXEL, fmod(now, 256.0)))
+
+
+## keep the square round this point (the captain or whatever he drives)
+func follow(p: Vector2) -> void:
+	var c := origin + Vector2.ONE * SIZE * TEXEL * 0.5
+	var d := p - c
+	if absf(d.x) < STEP and absf(d.y) < STEP:
+		return
+	var sh := Vector2i(int(round(d.x / STEP)) * int(STEP / TEXEL), int(round(d.y / STEP)) * int(STEP / TEXEL))
+	var n := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	n.fill(Color(0, 0, 0, 0))
+	n.blit_rect(img, Rect2i(sh, Vector2i(SIZE, SIZE)), Vector2i.ZERO)
+	img = n
+	origin += Vector2(sh) * TEXEL
+	var keep: Array = []
+	for i in range(_head, _log.size()):
+		var e: Array = _log[i]
+		var x: float = e[0] - sh.x
+		var y: float = e[1] - sh.y
+		if x > -e[2] and y > -e[2] and x < SIZE + e[2] and y < SIZE + e[2]:
+			keep.append([x, y, e[2], e[3], e[4]])
+	_log = keep
+	_head = 0
+	_dirty = true
+
+
+## a track (tyre or boot) at world point p, r metres across, depth 0..1
+func track(p: Vector2, r: float, depth: float) -> void:
+	_stamp(p, r, depth, 0)
+
+
+## plants run over round world point p (radius r metres), how hard 0..1
+func trample(p: Vector2, r: float, hard: float) -> void:
+	_stamp(p, r, hard, 1)
+
+
+func _stamp(p: Vector2, r: float, v: float, ch: int) -> void:
+	var t := fmod(now, 256.0)
+	var tc := int(t) & 255
+	var q := (p - origin) / TEXEL
+	var rr := maxf(r / TEXEL * 0.5, 0.5)
+	for xy in _cells(q, rr):
+		var c := img.get_pixel(xy.x, xy.y)
+		if ch == 0:
+			c.g = maxf(v, c.g if _fresh(c.r8, t) else 0.0)
+			c.r = tc / 255.0
+		else:
+			c.a = maxf(v, c.a if _fresh(c.b8, t) else 0.0)
+			c.b = tc / 255.0
+		img.set_pixel(xy.x, xy.y, c)
+	_log.append([q.x, q.y, rr, now, ch])
+	stamps += 1
+	_dirty = true
+
+
+## the texels a stamp covers (a round brush when it is more than a few texels across)
+func _cells(q: Vector2, rr: float) -> Array:
+	var out: Array = []
+	var x0 := int(floor(q.x - rr + 0.5))
+	var x1 := int(floor(q.x + rr - 0.5))
+	var y0 := int(floor(q.y - rr + 0.5))
+	var y1 := int(floor(q.y + rr - 0.5))
+	for y in range(maxi(y0, 0), mini(y1, SIZE - 1) + 1):
+		for x in range(maxi(x0, 0), mini(x1, SIZE - 1) + 1):
+			if rr > 1.5 and Vector2(x + 0.5, y + 0.5).distance_to(q) > rr:
+				continue
+			out.append(Vector2i(x, y))
+	return out
+
+
+## was this texel pressed recently (so a new stamp adds to it rather than replacing it)?
+func _fresh(code: int, t: float) -> bool:
+	return fmod(t - code + 512.0, 256.0) < 20.0
+
+
+func _process(delta: float) -> void:
+	now += delta
+	_upload_t -= delta
+	if _dirty and _upload_t <= 0.0:
+		_upload_t = 0.2
+		_dirty = false
+		if tex.get_width() == SIZE:
+			tex.update(img)
+		else:
+			tex = ImageTexture.create_from_image(img)
+			RenderingServer.global_shader_parameter_set("trail_map", tex)
+	_sweep_t -= delta
+	if _sweep_t <= 0.0:
+		_sweep_t = 4.0
+		_sweep()
+	_globals()
+
+
+## clear stamps older than LIFE (unless written again since), before their time code comes round again
+func _sweep() -> void:
+	var changed := false
+	var t := fmod(now, 256.0)
+	while _head < _log.size() and now - float(_log[_head][3]) > LIFE:
+		var e: Array = _log[_head]
+		_head += 1
+		for xy in _cells(Vector2(e[0], e[1]), e[2]):
+			var c := img.get_pixel(xy.x, xy.y)
+			var code: int = c.r8 if e[4] == 0 else c.b8
+			if fmod(t - code + 512.0, 256.0) > LIFE - 10.0:      # not pressed again since
+				if e[4] == 0:
+					c.g = 0.0
+				else:
+					c.a = 0.0
+				img.set_pixel(xy.x, xy.y, c)
+				changed = true
+	if _head > 2048:
+		_log = _log.slice(_head)
+		_head = 0
+	if changed:
+		_dirty = true

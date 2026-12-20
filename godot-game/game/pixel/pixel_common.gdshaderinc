@@ -13,6 +13,41 @@ uniform vec4 pushers[4];          // xz position, radius (m), strength (captain,
 uniform vec4 grade = vec4(1.0, 1.0, 1.0, 0.0);    // colour grade by time and weather (rgb multiply), w haze 0..1
 uniform vec3 haze_col = vec3(0.8, 0.72, 0.6);
 
+// Trail map (Grigor 12-20: tracks, brush that the rover runs over and that springs back): a square of 0.25 m texels round
+// the captain (pixel/trail_map.gd). R = when a track was laid (seconds, mod 256), G = how deep; B = when the plants
+// there were run over, A = how hard. Ages come from trail_rect.w (now, mod 256), so nothing is faded on the CPU.
+global uniform sampler2D trail_map : filter_nearest, repeat_disable;
+global uniform vec4 trail_rect;          // x0, z0, size (m), now (s mod 256)
+
+vec4 trail_at(vec2 xz) {
+	if (trail_rect.z <= 0.0) {
+		return vec4(0.0);
+	}
+	vec2 uv = (xz - trail_rect.xy) / trail_rect.z;
+	if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) {
+		return vec4(0.0);
+	}
+	return texture(trail_map, uv);
+}
+
+float trail_age(float enc) {
+	return mod(trail_rect.w - enc * 255.0 + 512.0, 256.0);
+}
+
+// tyre tracks and footprints: full for two minutes, gone by four
+float trail_track(vec2 xz) {
+	vec4 t = trail_at(xz);
+	return t.g * (1.0 - smoothstep(110.0, 230.0, trail_age(t.r)));
+}
+
+// run-over plants: flat at once, standing back up over about a minute and a half (eased: most of it near the end)
+float trail_trample(vec2 xz) {
+	vec4 t = trail_at(xz);
+	float a = trail_age(t.b);
+	float back = smoothstep(20.0, 95.0, a);
+	return t.a * (1.0 - back) * step(a, 240.0);
+}
+
 float px_hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }

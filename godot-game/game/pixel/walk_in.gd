@@ -101,6 +101,7 @@ func _process(delta: float) -> void:
 				main.pieces.shadows = sh
 			if was_cave or (cur >= 0 and list[cur].has("cave")):
 				main.hf.mark_dirty()
+			_mist(cur >= 0 and list[cur].has("cave"))
 			_set_globals()
 	elif cur >= 0:
 		fade = minf(fade + delta / FADE, 1.0)
@@ -115,6 +116,58 @@ func _process(delta: float) -> void:
 	elif _goal0 > 0.0:
 		main.rig._goal = _goal0
 		_goal0 = -1.0
+
+
+## the cave's still air: slow pale mist lying low on the floor, drifting through the torch and the fungus light
+var _mist_n: CPUParticles3D = null
+func _mist(on: bool) -> void:
+	if not on:
+		if _mist_n:
+			_mist_n.queue_free()
+			_mist_n = null
+		return
+	var c := current()
+	var r: Rect2 = c["rect"]
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(4.5, 2.2)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = true
+	var g := GradientTexture2D.new()
+	g.fill = GradientTexture2D.FILL_RADIAL
+	g.fill_from = Vector2(0.5, 0.5)
+	g.fill_to = Vector2(1.0, 0.5)
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 1))
+	gr.set_color(1, Color(1, 1, 1, 0))
+	g.gradient = gr
+	m.albedo_texture = g
+	m.render_priority = 2
+	q.material = m
+	p.mesh = q
+	p.amount = 26
+	p.lifetime = 16.0
+	p.preprocess = 16.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(r.size.x * 0.42, 0.25, r.size.y * 0.42)
+	p.direction = Vector3(1, 0, -0.4)
+	p.spread = 180.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.05
+	p.initial_velocity_max = 0.25
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.55, 0.62, 0.72, 0.0))
+	ramp.add_point(0.3, Color(0.55, 0.62, 0.72, 0.09))
+	ramp.add_point(0.7, Color(0.55, 0.62, 0.72, 0.07))
+	ramp.set_color(ramp.get_point_count() - 1, Color(0.55, 0.62, 0.72, 0.0))
+	p.color_ramp = ramp
+	var at: Vector3 = c["p"]
+	p.position = Vector3(r.get_center().x, at.y + 0.6, r.get_center().y)
+	main.add_child(p)
+	_mist_n = p
 
 
 ## the cave: once its cutaway has fully dithered in, the butte outside is hidden (its 13 m top would shade the whole

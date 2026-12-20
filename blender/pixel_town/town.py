@@ -1760,11 +1760,12 @@ def pack(cells, out):
                 d["cut_of"] = c["base"]
             pieces[c["name"]] = d
     # a building with a cutaway carries its walk-in plan (walls, doors, furniture blocks, indoor lamps, spots)
+    fresh = {c["base"] for c in cells if "spec" in c}
     for c in cells:
         if "spec" in c:
             pieces[c["base"]]["inside"] = dict(c["spec"], cut=c["name"])
-        elif "old" in c and c["name"] + "_cut" in pieces and "inside" in c["old"]:
-            pieces[c["name"]]["inside"] = c["old"]["inside"]
+        elif "old" in c and c["name"] + "_cut" in pieces and "inside" in c["old"] and c["name"] not in fresh:
+            pieces[c["name"]]["inside"] = c["old"]["inside"]       # (a cutaway packed in this run wins over the kept plan)
     lib = {"version": 1, "m_per_px": MPP, "atlases": atlases, "pieces": dict(sorted(pieces.items()))}
     with open(os.path.join(out, "town_pieces.json"), "w") as fh:
         json.dump(lib, fh, indent=1)

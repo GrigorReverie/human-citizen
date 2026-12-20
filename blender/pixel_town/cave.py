@@ -54,7 +54,41 @@ BLOCKS = [
     ["c", -13.0, 31.6, 1.5],                      # the pit (a drop)
     ["c", 3.0, 11.6, 0.45],                       # stalagmites
     ["c", -4.0, 13.2, 0.4],
+    # round 7b (Grigor 12-20 "too simple, too clean, the floor is very flat"): fallen boulders to pick a way round,
+    # a pinch in the entrance tunnel, a squeeze in the side passage
+    ["c", 1.35, 8.1, 0.45],
+    ["c", -1.6, 12.7, 0.75],
+    ["c", 6.3, 20.5, 0.6],
+    ["c", -6.79, 22.14, 0.5],
+    ["c", -14.4, 27.0, 0.8],
 ]
+# floor levels (metres above the cave's base floor): the side passage climbs to a raised back chamber, a rock shelf
+# by the column, a wet hollow by the crawl. "c" x, y, r, dy / "r" x0, y0, x1, y1, r, dy0, dy1 (a ramp). Soft 0.5 m edges.
+LEVELS = [
+    ["c", -11.0, 29.0, 4.9, 1.2],
+    ["r", -4.5, 18.5, -10.0, 25.0, 1.7, 0.0, 1.2],
+    ["c", -4.4, 21.6, 1.9, 0.6],
+    ["c", 6.4, 13.4, 1.5, -0.3],
+]
+
+
+def floor_dy(X, Y):
+    """the floor's height above the base floor at X, Y (same rule as valley_scatter.cave_floor_dy)"""
+    up = np.zeros(np.shape(X))
+    down = np.zeros(np.shape(X))
+    for lv in LEVELS:
+        if lv[0] == "c":
+            d = np.hypot(X - lv[1], Y - lv[2])
+            v = lv[4] * np.clip((lv[3] - d) / 0.5, 0, 1)
+        else:
+            ax, ay, bx, by, r = lv[1], lv[2], lv[3], lv[4], lv[5]
+            vx, vy = bx - ax, by - ay
+            t = np.clip(((X - ax) * vx + (Y - ay) * vy) / (vx * vx + vy * vy), 0, 1)
+            d = np.hypot(X - (ax + vx * t), Y - (ay + vy * t))
+            v = (lv[6] + (lv[7] - lv[6]) * t) * np.clip((r - d) / 0.5, 0, 1)
+        up = np.maximum(up, v)
+        down = np.minimum(down, v)
+    return up + down
 PIT = [-13.0, 31.6, 1.5, 3.5]                     # x, y, r, depth
 BACK = 3.5
 STUB = 0.9
@@ -63,6 +97,7 @@ MPP_G = 0.1                                       # grid step of the rock surfac
 SAND = (0.62, 0.46, 0.32)
 STRATA = [(0.62, 0.46, 0.32), (0.66, 0.50, 0.35), (0.59, 0.44, 0.31), (0.69, 0.54, 0.38), (0.61, 0.45, 0.32)]
 CAP = (0.15, 0.13, 0.14)
+GLYPH = (0.62, 0.55, 1.00)
 FLOOR = (0.36, 0.32, 0.29)
 FUNGUS = (0.40, 0.95, 0.80)
 CRYSTAL = (0.56, 0.74, 1.00)
@@ -286,6 +321,18 @@ def _nearest(walk, X, Y, steps=90):
     return nx_, ny_, have
 
 
+def _blur(a, r):
+    """box blur (r cells, twice) with numpy only (the PC Blender has no scipy)"""
+    for _ in range(2):
+        for ax in (0, 1):
+            p = np.pad(a, [(r, r) if i == ax else (0, 0) for i in range(2)], mode="edge")
+            c = np.cumsum(p, axis=ax)
+            c = np.concatenate([np.zeros_like(np.take(c, [0], axis=ax)), c], axis=ax)
+            n = a.shape[ax]
+            a = (np.take(c, range(2 * r + 1, 2 * r + 1 + n), axis=ax) - np.take(c, range(0, n), axis=ax)) / (2 * r + 1)
+    return a
+
+
 def in_cave(b, s):
     X, Y = grid()
     bd = _body_d(X, Y) + _noise(X, Y, 3, 0.35) * 0.7
@@ -298,76 +345,150 @@ def in_cave(b, s):
     # height 2-3 m out instead of stopping in a ragged step)
     back = ((X - nx_) + (Y - ny_)) > 0.5 * dist
     cap = np.where(back, STUB + (BACK - STUB) * np.clip((3.2 - dist) / 1.2, 0, 1), STUB)
+    # walls stand on the floor beside them (raised chambers keep their walls): the raise is smoothed and only
+    # lifts rock within ~3 m of a passage, so far rock stays at the cut height (no cliff lines where the nearest
+    # passage switches from a raised chamber to a low one)
+    fdy = floor_dy(X, Y)
+    near_dy = np.where(have, floor_dy(np.nan_to_num(nx_), np.nan_to_num(ny_)), 0.0)
+    lift = _blur(np.maximum(near_dy, 0.0), 6) * np.clip((3.4 - dist) / 0.9, 0, 1)
+    cap = cap + lift
     # and no rock stands taller than what would hide floor behind it from the camera (looking north-east, 35 deg
     # down): a wall in front of another passage is cut down to where its top just clears that floor
     clear = np.full(X.shape, np.inf)
+    fw = np.where(walk, fdy, 0.0)
     for k in range(1, 46):
         sh = np.zeros(X.shape, bool)
         sh[:-k, :-k] = walk[k:, k:]
-        clear = np.where(sh & ~walk, np.minimum(clear, k * MPP_G * 1.4142 * 0.70), clear)
-    cap = np.minimum(cap, np.maximum(STUB, clear))
-    wall = np.minimum(cap, 0.25 + dist * 7.0) + np.where(dist > 0.3, _noise(X, Y, 11, 1.4) * 0.06, 0)
+        fb = np.zeros(X.shape)
+        fb[:-k, :-k] = fw[k:, k:]
+        clear = np.where(sh & ~walk, np.minimum(clear, k * MPP_G * 1.4142 * 0.70 + np.maximum(fb, 0.0)), clear)
+    cap = np.minimum(cap, np.maximum(STUB + lift, clear))
+    wall = np.minimum(cap, 0.25 + lift + dist * 7.0) + np.where(dist > 0.3, _noise(X, Y, 11, 1.4) * 0.06, 0)
     H = np.where(walk, 0.0, np.minimum(wall, cap))
-    # the open slot (outside the mouth) keeps the butte's cut walls too; the floor has a little relief
-    H = np.where(walk, 0.02 + _noise(X, Y, 12, 0.7) * 0.03, H)
+    # the floor: broken and uneven (lumps, cracked slabs, a raised back chamber up a sloping passage, a wet hollow)
+    rough = _noise(X, Y, 12, 0.7) * 0.07 + np.abs(_noise(X, Y, 13, 2.6)) * 0.05
+    slabs = np.floor(_noise(X, Y, 14, 0.45) * 3.0) * 0.05                     # stepped slabs, a few cm each
+    H = np.where(walk, 0.02 + fdy + rough + slabs, H)
     # the pit: a dark shaft in the back chamber
     pd = np.hypot(X - PIT[0], Y - PIT[1])
-    H = np.where(pd < PIT[2], -PIT[3] * np.clip((PIT[2] - pd) / 0.35, 0, 1), H)
+    H = np.where(pd < PIT[2], 1.2 - PIT[3] * np.clip((PIT[2] - pd) / 0.35, 0, 1), H)
     keep = bd < 0.6
 
     def mats(zc, slope, xc, yc):
         ms = [strata_mat(b), b.m("cap", CAP), b.m("cavefloor", FLOOR), b.m("pitdark", (0.04, 0.04, 0.05))]
         mi = np.zeros(zc.shape, int)
-        mi = np.where((slope < 0.6) & (zc > STUB - 0.15), 1, mi)              # cut tops: dark section
-        mi = np.where((slope < 0.8) & (zc < 0.3) & (zc > -0.2), 2, mi)        # the floor
-        mi = np.where(zc < -0.4, 3, mi)                                       # down the pit
+        dd = np.min([_shape_d(sh, xc, yc) for sh in SHAPES + [SLOT, FLARE]], axis=0) + _noise(xc, yc, 9, 0.9) * 0.12
+        onfloor = dd < 0.05
+        mi = np.where((slope < 0.6) & ~onfloor, 1, mi)                        # cut tops: dark section
+        mi = np.where((slope < 0.8) & onfloor, 2, mi)                         # the floor
+        mi = np.where(zc < floor_dy(xc, yc) - 0.4, 3, mi)                     # down the pit
         return ms, mi
     _mesh(b, X, Y, H, keep, mats, "cave")
     rng = random.Random(21)
-    zf = 0.0
+
+    def fz(x, y):
+        return float(floor_dy(np.array(x), np.array(y)))
+
+    def on_floor(x, y, m=0.3):
+        if min(float(_shape_d(sh2, np.array(x), np.array(y))) for sh2 in SHAPES) > -m:
+            return False
+        return all(math.hypot(x - bl[1], y - bl[2]) > bl[3] + 0.15 for bl in BLOCKS)
+
     # the still pool: dark water with a pale rim of flowstone
-    b.cyl((4.2, 18.4, zf + 0.015), 2.1, 0.03, b.m("poolrim", (0.62, 0.58, 0.52)), segs=36)
-    b.cyl((4.2, 18.4, zf + 0.025), 1.85, 0.03, b.m("pool", (0.08, 0.20, 0.24)), segs=36)
-    b.cyl((4.0, 18.6, zf + 0.04), 0.9, 0.005, b.m("poolshine", (0.18, 0.36, 0.40)), segs=24)
-    # the column and stalagmites, rubble
+    b.cyl((4.2, 18.4, 0.015), 2.1, 0.03, b.m("poolrim", (0.62, 0.58, 0.52)), segs=36)
+    b.cyl((4.2, 18.4, 0.025), 1.85, 0.03, b.m("pool", (0.06, 0.15, 0.19)), segs=36)
+    b.cyl((4.0, 18.6, 0.04), 0.9, 0.005, b.m("poolshine", (0.16, 0.32, 0.36)), segs=24)
+    # the wet hollow by the crawl: a skin of standing water
+    b.cyl((6.4, 13.4, -0.27), 1.05, 0.02, b.m("puddle", (0.10, 0.14, 0.16)), segs=24)
+    # the column, stalagmites in clusters (some broken off), fallen boulders, rubble along the walls
     stal = b.m("stal", (0.72, 0.62, 0.50))
+    stal2 = b.m("stal2", (0.62, 0.53, 0.43))
     b.cyl((-2.2, 20.0, 1.75), 0.55, 3.5, stal, segs=14)
     b.cyl((-2.2, 20.0, 0.25), 0.75, 0.5, stal, segs=14)
-    for (x, y, h) in ((3.0, 11.6, 1.1), (3.5, 11.2, 0.6), (-4.0, 13.2, 0.9), (-4.4, 13.6, 0.5), (6.6, 14.8, 0.7),
-                      (-8.6, 30.5, 0.8), (-12.6, 25.5, 0.6)):
-        bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.28 * (0.6 + h * 0.4), radius2=0.03, depth=h,
-                                        location=(x, y, zf + h / 2))
+    spikes = [(3.0, 11.6, 1.1), (3.5, 11.2, 0.6), (2.6, 11.9, 0.4), (-4.0, 13.2, 0.9), (-4.4, 13.6, 0.5),
+              (6.6, 14.8, 0.7), (7.6, 17.6, 1.3), (7.9, 18.2, 0.6), (-8.6, 30.5, 0.8), (-12.6, 25.5, 0.6),
+              (-9.4, 26.8, 0.45), (-15.2, 29.2, 1.2), (-14.8, 30.0, 0.5), (0.9, 21.4, 0.9), (1.4, 21.1, 0.4),
+              (-5.6, 17.0, 0.55), (-3.6, 22.6, 1.0)]
+    for i, (x, y, h) in enumerate(spikes):
+        broken = i % 4 == 3
+        bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.28 * (0.6 + h * 0.4), radius2=0.12 if broken else 0.03,
+                                        depth=h * (0.55 if broken else 1.0), location=(x, y, fz(x, y) + h * (0.55 if broken else 1.0) / 2))
         ob = bpy.context.object
-        ob.data.materials.append(stal)
+        ob.data.materials.append(stal if i % 3 else stal2)
         C.attach(ob, b.root)
-    for k in range(18):
-        sh = SHAPES[rng.randrange(1, 4)]
-        if sh[0] == "c":
-            x, y = sh[1] + rng.uniform(-sh[3], sh[3]) * 0.8, sh[2] + rng.uniform(-sh[3], sh[3]) * 0.8
-        elif sh[0] == "e":
-            x, y = sh[1] + rng.uniform(-sh[3], sh[3]) * 0.85, sh[2] + rng.uniform(-sh[4], sh[4]) * 0.85
-        else:
-            t = rng.uniform(0, 1)
-            x, y = sh[1] + (sh[3] - sh[1]) * t, sh[2] + (sh[4] - sh[2]) * t
-        if min(float(_shape_d(sh2, np.array(x), np.array(y))) for sh2 in SHAPES) > -0.3:
+    for k, bl in enumerate(BLOCKS[5:]):
+        x, y, r = bl[1], bl[2], bl[3]
+        _rock(b, x, y, fz(x, y) - 0.1, r * 1.05, (0.54, 0.43, 0.33), 600 + k, squash=0.85)
+        for j in range(4):                                     # chips round its foot
+            a2 = rng.uniform(0, 6.28)
+            xx, yy = x + math.cos(a2) * (r + 0.25), y + math.sin(a2) * (r + 0.25)
+            _rock(b, xx, yy, fz(xx, yy), rng.uniform(0.07, 0.16), (0.50, 0.41, 0.33), 650 + k * 8 + j)
+    n_rub = 0
+    for k in range(260):
+        if n_rub >= 70:
+            break
+        x = rng.uniform(BODY[0] + 1, BODY[2] - 1)
+        y = rng.uniform(MOUTH_Y - 0.5, BODY[3] - 1)
+        if not on_floor(x, y, 0.15):
             continue
-        _rock(b, x, y, zf, rng.uniform(0.08, 0.22), (0.50, 0.42, 0.34), 400 + k)
+        dwall = -min(float(_shape_d(sh2, np.array(x), np.array(y))) for sh2 in SHAPES)
+        if dwall > 1.6 and rng.random() < 0.7:              # rubble gathers at the foot of the walls
+            continue
+        n_rub += 1
+        _rock(b, x, y, fz(x, y), rng.uniform(0.06, 0.24), (0.50, 0.42, 0.34) if k % 2 else (0.44, 0.37, 0.31), 400 + k)
+    # wet dark patches under drips
+    wet = b.m("wetfloor", (0.24, 0.21, 0.20))
+    for k in range(16):
+        x = rng.uniform(-14, 8)
+        y = rng.uniform(9, 33)
+        if on_floor(x, y, 0.6):
+            ob = b.cyl((x, y, fz(x, y) + 0.06), rng.uniform(0.25, 0.6), 0.01, wet, segs=14)
+            ob.scale = (1.0, rng.uniform(0.5, 1.0), 1.0)
+    # someone was here before: a rotted crate, a rusted lantern on its side, a faded red arrow painted on the rock
+    # pointing up the side passage
+    rust = b.m("rust", (0.42, 0.24, 0.14))
+    wood = b.m("oldwood", (0.36, 0.28, 0.20))
+    ob = b.box((-5.0, 15.6, fz(-5.0, 15.6) + 0.22), (0.8, 0.55, 0.44), wood, rot=0.4)
+    ob.rotation_euler = (0.0, 0.12, 0.4)
+    b.box((-4.7, 15.3, fz(-4.7, 15.3) + 0.47), (0.5, 0.36, 0.05), wood, rot=0.9)
+    ob = b.cyl((-4.2, 16.2, fz(-4.2, 16.2) + 0.12), 0.11, 0.3, rust, segs=10, axis="X")
+    ob.rotation_euler = (0.0, math.pi / 2, 0.7)
+    paint = b.m("oldpaint", (0.58, 0.20, 0.12))
+    for (dx, dz, w, h) in ((0.0, 0.0, 0.9, 0.12), (0.35, 0.18, 0.12, 0.45), (0.35, -0.18, 0.12, 0.45)):
+        ob = b.box((-4.95 - dx * 0.65, 20.9 + dx * 0.76, fz(-4.95, 20.9) + 1.35 + dz), (w, 0.03, h), paint, rot=math.radians(-40))
+        if dx != 0.0:
+            ob.rotation_euler = (0.0, math.radians(45 if dz > 0 else -45), math.radians(-40))
+    # the mystery: a ring of carved marks on the back chamber's far wall, glowing faintly violet, older than anyone
+    gl = b.m("glyph", GLYPH)
+    gx, gy = -11.0 + 4.55 * 0.70711, 29.0 + 4.55 * 0.70711
+    gz = 1.2 + 1.55
+    for k in range(14):
+        a2 = k / 14.0 * 6.283
+        r = 0.62 if k % 2 else 0.5
+        px, pz = math.cos(a2) * r, math.sin(a2) * r
+        ob = b.box((gx + px * 0.70711, gy - px * 0.70711, gz + pz), (0.07, 0.04, 0.22 if k % 3 else 0.12), gl, glow=True,
+                   rot=math.radians(-45))
+        ob.rotation_euler = (0.0, -a2 + math.pi / 2, math.radians(-45))
+    b.box((gx, gy, gz), (0.1, 0.04, 0.1), gl, glow=True, rot=math.radians(-45))
+    b.lamps.append([round(gx - 0.8, 2), round(gy - 0.8, 2), round(gz, 2), 0.55, GLYPH[0], GLYPH[1], GLYPH[2]])
     # glowing fungus along the main chamber's back walls (light the room cyan), blue crystals in the back chamber
     fun = b.m("fungus", FUNGUS)
     for (cx, cy, n) in ((5.2, 21.0, 7), (-3.6, 21.2, 6), (7.4, 14.2, 5), (0.6, 21.6, 5)):
+        z0 = fz(cx, cy - 0.8)
         for k in range(n):
             x = cx + rng.uniform(-0.6, 0.6)
             y = cy + rng.uniform(-0.3, 0.3)
-            z = zf + rng.uniform(0.2, 1.6)
+            z = z0 + rng.uniform(0.2, 1.6)
             b.cyl((x, y, z), rng.uniform(0.07, 0.14), 0.03, fun, segs=10, glow=True)
-        b.lamps.append([round(cx, 2), round(cy - 0.8, 2), 1.0, 0.8, FUNGUS[0], FUNGUS[1], FUNGUS[2]])
+        b.lamps.append([round(cx, 2), round(cy - 0.8, 2), round(z0 + 1.0, 2), 0.8, FUNGUS[0], FUNGUS[1], FUNGUS[2]])
     cry = b.m("crystal", CRYSTAL)
     for (cx, cy) in ((-14.6, 27.6), (-8.2, 31.8), (-12.0, 32.8), (-14.8, 30.4)):
+        z0 = 1.2
         for k in range(5):
             h = rng.uniform(0.4, 1.1)
-            ob = b.box((cx + rng.uniform(-0.35, 0.35), cy + rng.uniform(-0.3, 0.3), zf + h / 2), (0.14, 0.14, h), cry, glow=True)
+            ob = b.box((cx + rng.uniform(-0.35, 0.35), cy + rng.uniform(-0.3, 0.3), z0 + h / 2), (0.14, 0.14, h), cry, glow=True)
             ob.rotation_euler = (rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(0, 3))
-        b.lamps.append([round(cx + 0.6, 2), round(cy - 0.6, 2), 0.8, 0.9, CRYSTAL[0], CRYSTAL[1], CRYSTAL[2]])
+        b.lamps.append([round(cx + 0.6, 2), round(cy - 0.6, 2), round(z0 + 0.8, 2), 0.9, CRYSTAL[0], CRYSTAL[1], CRYSTAL[2]])
     s["spots"] = []
     return s
 
@@ -375,7 +496,7 @@ def in_cave(b, s):
 # the walk-in plan: bounding box (for the dither swap), the shapes the game walks on, the mouth as the door
 T.INSIDE["town_cave"] = {"inner": [BODY[0], BODY[1], BODY[2], BODY[3]], "walls": [BODY[0], BODY[1], BODY[2], BODY[3]],
                          "floor": 0.0, "back": BACK, "doors": [[0.0, 2.9]], "replace": True, "top": True, "cave": True,
-                         "shapes": SHAPES, "slot": SLOT, "flare": FLARE, "mouth_y": MOUTH_Y, "blocks_c": BLOCKS, "pit": PIT,
+                         "shapes": SHAPES, "slot": SLOT, "flare": FLARE, "mouth_y": MOUTH_Y, "blocks_c": BLOCKS, "pit": PIT, "levels": LEVELS,
                          "body": BODY, "body_r": BODY_R, "fn": in_cave}
 T.KINDS["town_cave"] = (k_cave, ["landmark", "cave", "enter", "climb"], BODY[2] - BODY[0], BODY[3] - BODY[1])
 # the piece is placed at its footprint centre: the layout's origin (the slot mouth) sits at -centre

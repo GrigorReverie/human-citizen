@@ -53,6 +53,10 @@ var _cloud_off := Vector2.ZERO
 var _sun_last := Vector3.ZERO
 var _pieces_mats: Array = []
 var walk_in: Node = null
+var trail: TrailMap = null     # tracks + run-over plants (pixel/trail_map.gd)
+var _foot_d := 0.0
+var _foot_side := 1.0
+var _foot_last := Vector3.INF
 var in_cave_dark := false        # round 7: inside the walk-in cave (MovingLights turns the torch on)
 var _fire: CPUParticles3D
 var _flies: CPUParticles3D
@@ -108,12 +112,22 @@ func _ready() -> void:
 	add_child(rig)
 	rig._goal = 50.0                 # a little closer than the 3D game: the captain reads as a person, not a dot
 	rig.size = 50.0
+	# Grigor 12-20: pinch in for detail; this view (50 m of screen height) is the furthest out on foot
+	rig.zoom_max = rig._goal
+	rig.zoom_min = 14.0
 	if opts.has("zoom"):
 		rig._goal = float(opts["zoom"])
 		rig.size = rig._goal
+	trail = TrailMap.new()
+	trail.name = "Trail"
+	add_child(trail)
 	cs = CaptainSprite.new()
 	captain.add_child(cs)
 	cs.camera = rig.camera
+	# Grigor 12-20 (iPhone): a ghost of him through whatever hides him, no see-through hole; strong enough to find on
+	# warm roofs and sand (cool white, a little more than V2's 0.2)
+	cs._gmat.set_shader_parameter("ghost", Color(0.86, 0.93, 1.0))
+	cs._gmat.set_shader_parameter("strength", 0.42)
 	lights = MovingLights.new()
 	lights.main = self
 	add_child(lights)
@@ -747,6 +761,7 @@ func _touch_down(gy: float) -> void:
 	captain.visible = true
 	cs.visible = true
 	rig.target = captain
+	_ramp_down()
 	rig.boost = 1.0
 	rig.tier_boost = 1.0
 
@@ -799,7 +814,7 @@ func _walk(delta: float) -> void:
 			captain.position = np
 		cs.facing = Vector2(dir.x, dir.z)
 		captain.facing = cs.facing
-	captain.position.y = ground.height_at(captain.position.x, captain.position.z)
+	captain.position.y = ground.height_at(captain.position.x, captain.position.z) + scatter.cave_floor_dy(captain.position.x, captain.position.z)
 	var kk := ground.kinds_at(captain.position.x, captain.position.z)
 	cs.ground = &"wade" if kk.g > 0.06 else &""
 	cs.sink = clampf(kk.g * 2.0 - 0.1, 0.0, 1.2 if (play != null and kk.g >= 0.45) else 0.6)      # swimming: head and shoulders
@@ -892,12 +907,15 @@ func _solid(p: Vector3) -> bool:
 func _process(delta: float) -> void:
 	_keys()
 	if _parked:
-		if rover == null or not rover.aboard:
+		if not _auto.is_empty():
+			_auto_step(delta)
+		elif rover == null or not rover.aboard:
 			_walk(delta)
 	else:
 		_fly_step(delta)
 	_day(delta)
 	_torch()
+	_trail_step()
 	_shared(delta)
 	_stream()
 	var at: Vector3 = rig.target.global_position
@@ -911,6 +929,191 @@ func _process(delta: float) -> void:
 		hud.readout = "" if not show_readout else "%d fps · %d draws · %d drawn · %d MB · %02d:%02d" % [Engine.get_frames_per_second(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(hour), int(fmod(hour, 1.0) * 60.0)]
+
+
+# ------------------------------------------------------------------ no snapping (Grigor 12-20): getting on and off things
+# takes time and is seen: he walks to the rover's door, climbs up and settles into the seat; climbs back down; walks to
+# the Brask's ramp, up it and in, a moment while she spools up, then she lifts; after landing he walks down her ramp.
+# A queue of small steps the captain plays instead of the stick: walk (on the ground, to a point), move (straight
+# from where he is to a point in the air: climbing), wait, call. The stick cancels a walk to the door, never a climb.
+var _auto: Array = []
+
+
+func auto_busy() -> bool:
+	return not _auto.is_empty()
+
+
+func _auto_step(delta: float) -> void:
+	var s: Dictionary = _auto[0]
+	var kind: String = s["k"]
+	s["t"] = float(s.get("t", 0.0)) + delta
+	var done := false
+	var spd := 0.0
+	var stance: int = int(s.get("stance", 0))
+	match kind:
+		"walk":
+			if _stick.length() > 0.3 and s.get("cancel", true):
+				_auto.clear()
+				return
+			var to: Vector3 = s["to"]
+			var d := Vector2(to.x - captain.position.x, to.z - captain.position.z)
+			spd = float(s.get("spd", 4.2 if d.length() > 8.0 else 1.9))      # jogs a long way, walks the last steps
+			if d.length() <= spd * delta or s["t"] > float(s.get("max", 20.0)):
+				captain.position.x = to.x
+				captain.position.z = to.z
+				done = true
+			else:
+				var dir := d.normalized()
+				captain.position += Vector3(dir.x, 0, dir.y) * spd * delta
+				cs.facing = dir
+				captain.facing = dir
+			captain.position.y = ground.height_at(captain.position.x, captain.position.z) + scatter.cave_floor_dy(captain.position.x, captain.position.z)
+		"move":
+			if not s.has("from"):
+				s["from"] = captain.position
+			var a: Vector3 = s["from"]
+			var b: Vector3 = s["to"]
+			var k: float = clampf(s["t"] / float(s["dur"]), 0.0, 1.0)
+			var e := k * k * (3.0 - 2.0 * k)
+			var gy := lerpf(a.y - ground.height_at(a.x, a.z), b.y - ground.height_at(b.x, b.z), e)
+			var p := a.lerp(b, e)
+			p.y = ground.height_at(p.x, p.z) + gy
+			captain.position = p
+			var fd := Vector2(b.x - a.x, b.z - a.z)
+			if fd.length() > 0.05:
+				cs.facing = fd.normalized()
+				captain.facing = cs.facing
+			spd = float(s.get("spd", 0.7))
+			done = k >= 1.0
+		"wait":
+			done = s["t"] >= float(s["dur"])
+		"call":
+			(s["fn"] as Callable).call()
+			done = true
+	if captain.visible:
+		cs.drive(delta, spd, stance)
+	if done and not _auto.is_empty() and _auto[0] == s:
+		_auto.pop_front()
+
+
+## walk round the hull (not through it) to a point beside the parked Brask
+func _round_ship(to: Vector3) -> Array:
+	var out: Array = []
+	var c := captain.position - _ship_at
+	if c.x > -31.0:                         # not on the ramp side: go round her nose or tail first
+		var side := 1.0 if c.z >= 0.0 else -1.0
+		out.append({"k": "walk", "to": _ship_at + Vector3(c.x, 0, 34.0 * side)})
+		out.append({"k": "walk", "to": _ship_at + Vector3(-36.0, 0, 30.0 * side)})
+	out.append({"k": "walk", "to": to})
+	return out
+
+
+## the Brask: walk to her ramp, up it into the hold, a moment while she spools up, then lift
+func board_ship() -> void:
+	if not _parked or not captain.visible or auto_busy():
+		return
+	var foot := _ship_at + Vector3(-34.0, 0, 3.0)
+	var top := _ship_at + Vector3(-23.0, 0, 3.0)
+	top.y = ground.height_at(top.x, top.z) + 2.4
+	_auto = _round_ship(foot)
+	_auto.append({"k": "move", "to": top, "dur": 6.5, "spd": 1.7})
+	_auto.append({"k": "call", "fn": func():
+		captain.visible = false
+		cs.visible = false
+		hud_say("Engines spooling up")})
+	_auto.append({"k": "wait", "dur": 1.6})
+	_auto.append({"k": "call", "fn": func(): _take_off()})
+
+
+## after landing: the ramp comes down and he walks down it (from halfway up, so he is soon on the ground)
+func _ramp_down() -> void:
+	var mid := _ship_at + Vector3(-27.0, 0, 3.0)
+	mid.y = ground.height_at(mid.x, mid.z) + 1.3
+	var foot := captain.position
+	captain.position = mid
+	_auto = [{"k": "move", "to": foot, "dur": 4.0, "spd": 1.7}]
+
+
+## the rover: walk to the seat's door, climb up (crouched, slow) and settle in; then the rover takes over
+func board_rover(at_wheel := true) -> void:
+	if rover == null or rover.aboard or not captain.visible or auto_busy():
+		return
+	var seat := 0 if at_wheel and rover.seats[0] == "" else -1
+	if seat < 0:
+		for i in [1, 2, 3, 4, 0]:
+			if rover.seats[i] == "":
+				seat = i
+				break
+	if seat < 0:
+		return
+	var door: Vector3 = rover._door(seat)
+	var sp: Vector3 = door
+	var rn: String = rover.SEAT_RIDER[seat]
+	if rover.parts.has(rn):
+		sp = (rover.parts[rn] as Node3D).global_position
+	var g := ground.height_at(door.x, door.z)
+	var step := door.lerp(sp, 0.45)
+	step.y = g + 0.75
+	var seat_p := door.lerp(sp, 0.85)
+	seat_p.y = g + 1.25
+	door.y = g
+	_auto = [{"k": "walk", "to": door, "max": 8.0},
+		{"k": "move", "to": step, "dur": 0.7, "stance": 1, "spd": 0.6},
+		{"k": "move", "to": seat_p, "dur": 0.6, "stance": 1, "spd": 0.5},
+		{"k": "call", "fn": func(): rover.get_in(at_wheel)}]
+
+
+## climb down from the rover: out of the seat, down the side, feet on the ground
+func leave_rover() -> void:
+	if rover == null or not rover.aboard or auto_busy():
+		return
+	var seat: int = maxi(rover.seats.find("captain"), 0)
+	var sp: Vector3 = rover._door(seat)
+	var rn: String = rover.SEAT_RIDER[seat]
+	if rover.parts.has(rn):
+		sp = (rover.parts[rn] as Node3D).global_position
+	rover.get_out()
+	var door := captain.position
+	var g := ground.height_at(door.x, door.z)
+	var high := door.lerp(sp, 0.8)
+	high.y = g + 1.25
+	var step := door.lerp(sp, 0.4)
+	step.y = g + 0.7
+	captain.position = high
+	_auto = [{"k": "move", "to": step, "dur": 0.6, "stance": 1, "spd": 0.5},
+		{"k": "move", "to": door, "dur": 0.6, "stance": 1, "spd": 0.6},
+		{"k": "wait", "dur": 0.25}]
+
+
+func hud_say(t: String) -> void:
+	if hud and hud.has_method("toast"):
+		hud.toast(t, 2.0)
+
+
+## boot prints in the sand (left, right, every 0.75 m) and plants he walks through bend down a little and come back
+func _trail_step() -> void:
+	var p := captain.global_position
+	trail.follow(Vector2(p.x, p.z))
+	if not captain.visible or not _parked or (walk_in != null and walk_in.cur >= 0) \
+			or p.y > ground.height_at(p.x, p.z) + 0.3:          # climbing (rover side, ramp): no prints in the air
+		_foot_last = Vector3.INF
+		return
+	if _foot_last == Vector3.INF:
+		_foot_last = p
+		return
+	var d := Vector2(p.x - _foot_last.x, p.z - _foot_last.z)
+	_foot_last = p
+	if d.length() > 3.0:                        # a jump (respawn, set down): no prints across the gap
+		return
+	_foot_d += d.length()
+	if _foot_d < 0.75 or d.length() < 0.001:
+		return
+	_foot_d = 0.0
+	_foot_side = -_foot_side
+	var side := Vector2(-d.y, d.x).normalized() * 0.13 * _foot_side
+	if absf(p.x) > 37.0 or absf(p.z) > 37.0:     # not on the pad's concrete
+		trail.track(Vector2(p.x, p.z) + side, 0.22, 0.55)
+	trail.trample(Vector2(p.x, p.z), 1.1, 0.35)
 
 
 func _keys() -> void:
@@ -1086,15 +1289,15 @@ func ui_press(id: String) -> void:
 	match id:
 		"fly":
 			if _near_ship() or flight.phase == "ground" and _parked and _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) < 40.0:
-				_take_off()
+				board_ship()
 			else:
 				hud.toast("Walk to the Brask first")
 		"land":
 			_land()
 		"r_drive":
-			rover.get_in(true)
+			board_rover(true)
 		"r_out":
-			rover.get_out()
+			leave_rover()
 		"r_squad":
 			if rover.crew_aboard() > 0:
 				rover.dismount()

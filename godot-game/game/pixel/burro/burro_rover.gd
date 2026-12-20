@@ -733,7 +733,21 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 	_splash.emitting = wet and spd > 0.8
 	# tracks: two lines (left and right wheels) every 0.55 m
 	_track_d += spd * delta
-	if _track_d > 0.55 and not wet:
+	var tm = main.get("trail")
+	if tm != null:
+		# V3 (Grigor 12-20 "I don't see tracks from the rover"): the tyres press into the ground's own trail map
+		# (pixel/trail_map.gd: drawn by the ground, fading over 4 minutes) and the brush under her lies down and
+		# stands back up over a minute or so; the old flat quads stay off
+		_tracks.visible = false
+		if _track_d > 0.18:
+			_track_d = 0.0
+			var bt := Basis(Vector3.UP, heading)
+			for side in [-1.12, 1.12]:
+				for fwd in [-1.45, 1.45]:
+					var pw := position + bt * Vector3(fwd, 0, side)
+					tm.track(Vector2(pw.x, pw.z), 0.42, 0.9 if not wet else 0.5)
+			tm.trample(Vector2(position.x, position.z), 3.0, 1.0)
+	elif _track_d > 0.55 and not wet:
 		_track_d = 0.0
 		var b := Basis(Vector3.UP, heading)
 		for side in [-1.12, 1.12]:

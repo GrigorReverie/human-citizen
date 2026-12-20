@@ -19,7 +19,8 @@ varying float far;
 varying float local_x;
 varying float front;
 varying float stiff;
-varying vec3 qpos;          // the drawn picture point (world): VERTEX is not it, POSITION is written directly
+varying vec3 qpos;
+varying float crushed;      // 0..1 run over (darker, flattened)          // the drawn picture point (world): VERTEX is not it, POSITION is written directly
 
 void vertex() {
 	rect = INSTANCE_CUSTOM;
@@ -43,7 +44,11 @@ void vertex() {
 	float t = TIME;
 	vec2 bend = push_bend(base.xz) * 0.9;
 	float sx = wind_sway(base.xz, t + COLOR.g * 6.28) * sway * 0.35;
-	vec3 wv = base + R * (VERTEX.x * w) + U * (vy * hp);
+	// run over (trail map): a swaying plant lies down flat and leans away, then stands back up over a minute or so
+	float tr = sway > 0.01 ? trail_trample(base.xz) : 0.0;
+	crushed = tr;
+	vy *= 1.0 - 0.72 * tr;
+	vec3 wv = base + R * (VERTEX.x * w * (1.0 + 0.35 * tr)) + U * (vy * hp);
 	wv += (axr * (sx + dot(bend, axr.xz))) * k * hp * 0.25;
 	wv.y -= length(bend) * k * hp * 0.12;
 	// below the anchor (front pebbles, roots) the picture comes towards the camera so the ground never cuts it
@@ -73,21 +78,8 @@ void fragment() {
 		discard;
 	}
 #endif
-#ifndef CUT
-	// see-through where a piece stands between the camera and the captain: an ordered dither, so the pixel look holds
-	if (cap0.w > 0.0) {
-		vec3 cp = (VIEW_MATRIX * vec4(cap0.xyz + vec3(0.0, 0.9, 0.0), 1.0)).xyz;
-		vec3 bp = (VIEW_MATRIX * vec4(base, 1.0)).xyz;
-		vec2 dxy = VERTEX.xy - cp.xy;
-		float r = length(dxy * vec2(1.0, 0.75));
-		if (bp.z > cp.z + 0.3 && r < 2.6) {
-			float keep = mix(0.3, 1.0, smoothstep(1.4, 2.6, r));
-			if (bayer >= keep) {
-				discard;
-			}
-		}
-	}
-#endif
+	// (Grigor 12-20: no see-through hole round the captain any more; a ghost of him shows through instead, see
+	// shaders/sprite_ghost.gdshader. The hole also sat beside him: VERTEX here is not the drawn point.)
 	vec4 t = texture(nh, uv);
 	vec2 nxy = t.xy * 2.0 - 1.0;
 	float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
@@ -113,7 +105,7 @@ void fragment() {
 	DEPTH = clamp(FRAGCOORD.z + (cl.z / cl.w - cq.z / cq.w) * DEPTH_K, 0.0, 1.0);
 	wp = tp + vec3(0.0, 0.08, 0.0);
 #endif
-	vec3 albedo = c.rgb;
+	vec3 albedo = c.rgb * (1.0 - 0.22 * crushed);      // run-over plants: bruised, a little darker
 	vec3 o = albedo;
 	if (lit > 0.5) {
 		// V3 drama: a low sun marches long and flat, so a picture's own small height error would shade its own roof;
@@ -137,7 +129,7 @@ void fragment() {
 		o += albedo * sun_color.rgb * vec3(1.0, 0.80, 0.58) * 0.26 * (1.0 - max(n.y, 0.0)) * (0.35 + 0.65 * low) * sun_up * stiff * cave_dim();
 		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff) * cave_dim();
 #ifdef CUT
-		o += albedo * vec3(0.17, 0.19, 0.25) * wi_t.y;      // in the cave: a faint cool fill, so the rock still reads past the lamps
+		o += albedo * vec3(0.12, 0.135, 0.18) * wi_t.y;      // in the cave: a faint cool fill, so the rock still reads past the lamps
 #endif
 	}
 	// windows, door lamps and signs (baked glow mask = 1 - nh alpha): warm light from inside, on as dusk falls
