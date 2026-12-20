@@ -58,8 +58,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1770,
-    1202,
+    451,
+    1268,
     58,
     38
    ],
@@ -109,8 +109,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    906,
-    1257,
+    1756,
+    1268,
     23,
     22
    ],
@@ -160,8 +160,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1060,
-    1257,
+    1937,
+    1268,
     20,
     16
    ],
@@ -211,8 +211,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    802,
-    1257,
+    1652,
+    1268,
     10,
     25
    ],
@@ -261,8 +261,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    955,
-    1202,
+    1457,
+    1206,
     56,
     43
    ],
@@ -312,7 +312,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1193,
+    1565,
     1112,
     47,
     64
@@ -362,8 +362,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1898,
-    1202,
+    579,
+    1268,
     47,
     37
    ],
@@ -412,8 +412,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1532,
-    1202,
+    213,
+    1268,
     35,
     40
    ],
@@ -463,8 +463,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    266,
-    1202,
+    648,
+    1206,
     17,
     49
    ],
@@ -513,8 +513,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    986,
-    1257,
+    1836,
+    1268,
     17,
     19
    ],
@@ -563,8 +563,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1082,
-    1257,
+    1959,
+    1268,
     15,
     16
    ],
@@ -613,8 +613,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1219,
-    1257,
+    111,
+    1312,
     6,
     6
    ],
@@ -663,8 +663,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1005,
-    1257,
+    1855,
+    1268,
     28,
     19
    ],
@@ -714,8 +714,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1209,
-    1257,
+    101,
+    1312,
     8,
     7
    ],
@@ -764,8 +764,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1013,
-    1202,
+    1515,
+    1206,
     56,
     43
    ],
@@ -815,8 +815,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    376,
-    1257,
+    1183,
+    1268,
     37,
     31
    ],
@@ -865,8 +865,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    452,
-    1257,
+    1259,
+    1268,
     50,
     30
    ],
@@ -915,8 +915,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    557,
-    1257,
+    1364,
+    1268,
     46,
     29
    ],
@@ -965,7 +965,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    581,
+    953,
     1112,
     102,
     71
@@ -1015,8 +1015,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    229,
-    1202,
+    611,
+    1206,
     35,
     50
    ],
@@ -1064,8 +1064,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1071,
-    1202,
+    1573,
+    1206,
     41,
     43
    ],
@@ -1114,8 +1114,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1992,
-    1202,
+    731,
+    1268,
     56,
     35
    ],
@@ -1164,8 +1164,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    285,
-    1202,
+    667,
+    1206,
     89,
     49
    ],
@@ -1214,8 +1214,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    964,
-    1257,
+    1814,
+    1268,
     20,
     20
    ],
@@ -1264,8 +1264,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    44,
-    1257,
+    789,
+    1268,
     27,
     34
    ],
@@ -1314,8 +1314,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1099,
-    1257,
+    1976,
+    1268,
     19,
     16
    ],
@@ -1364,8 +1364,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    211,
-    1257,
+    1018,
+    1268,
     23,
     32
    ],
@@ -1413,8 +1413,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1183,
-    1257,
+    75,
+    1312,
     24,
     9
    ],
@@ -1463,8 +1463,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1873,
-    1112,
+    208,
+    1206,
     37,
     57
    ],
@@ -1513,8 +1513,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    495,
-    1202,
+    877,
+    1206,
     82,
     47
    ],
@@ -1563,7 +1563,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    418,
+    790,
     1112,
     52,
     74
@@ -1613,7 +1613,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    750,
+    1122,
     1112,
     31,
     70
@@ -1664,8 +1664,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1114,
-    1202,
+    1616,
+    1206,
     59,
     43
    ],
@@ -1713,8 +1713,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    900,
-    1202,
+    1387,
+    1206,
     53,
     44
    ],
@@ -1763,8 +1763,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    0,
-    1257,
+    818,
+    1268,
     42,
     34
    ],
@@ -1813,7 +1813,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1064,
+    1178,
     983,
     127,
     101
@@ -1862,8 +1862,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    29,
-    1202,
+    411,
+    1206,
     15,
     52
    ],
@@ -1913,8 +1913,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1966,
-    983,
+    101,
+    1112,
     49,
     88
    ],
@@ -1963,8 +1963,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1912,
-    1112,
+    247,
+    1206,
     49,
     56
    ],
@@ -2013,7 +2013,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    59,
+    136,
     983,
     67,
     124
@@ -2063,8 +2063,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    97,
-    1257,
+    904,
+    1268,
     55,
     33
    ],
@@ -2114,7 +2114,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    887,
+    1001,
     983,
     92,
     103
@@ -2165,7 +2165,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1613,
+    1727,
     983,
     149,
     94
@@ -2214,8 +2214,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1394,
-    1202,
+    75,
+    1268,
     68,
     41
    ],
@@ -2264,8 +2264,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1963,
-    1112,
+    298,
+    1206,
     23,
     56
    ],
@@ -2314,7 +2314,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    128,
+    205,
     983,
     71,
     122
@@ -2363,7 +2363,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    469,
+    546,
     983,
     21,
     111
@@ -2413,8 +2413,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1988,
-    1112,
+    323,
+    1206,
     57,
     54
    ],
@@ -2463,7 +2463,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    981,
+    1353,
     1112,
     94,
     69
@@ -2513,7 +2513,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1193,
+    1307,
     983,
     169,
     99
@@ -2563,8 +2563,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1569,
-    1202,
+    250,
+    1268,
     61,
     39
    ],
@@ -2613,8 +2613,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1464,
-    1202,
+    145,
+    1268,
     66,
     41
    ],
@@ -2662,8 +2662,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    860,
-    1257,
+    1710,
+    1268,
     7,
     23
    ],
@@ -2712,8 +2712,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    814,
-    1257,
+    1664,
+    1268,
     44,
     25
    ],
@@ -2811,8 +2811,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    676,
-    1257,
+    1483,
+    1268,
     39,
     27
    ],
@@ -2861,8 +2861,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1632,
-    1202,
+    313,
+    1268,
     42,
     39
    ],
@@ -2912,8 +2912,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    717,
-    1257,
+    1524,
+    1268,
     24,
     27
    ],
@@ -2962,8 +2962,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1051,
-    1257,
+    1901,
+    1268,
     7,
     17
    ],
@@ -3012,7 +3012,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    293,
+    542,
     1112,
     123,
     81
@@ -3063,7 +3063,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    201,
+    278,
     983,
     85,
     122
@@ -3112,8 +3112,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1145,
-    1257,
+    2022,
+    1268,
     17,
     15
    ],
@@ -3162,8 +3162,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1175,
-    1202,
+    1749,
+    1206,
     48,
     42
    ],
@@ -3212,7 +3212,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1563,
+    1677,
     983,
     28,
     96
@@ -3262,8 +3262,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    579,
-    1202,
+    961,
+    1206,
     14,
     47
    ],
@@ -3313,7 +3313,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    685,
+    1057,
     1112,
     63,
     71
@@ -3364,8 +3364,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1947,
-    1202,
+    628,
+    1268,
     43,
     36
    ],
@@ -3414,8 +3414,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1830,
-    1202,
+    511,
+    1268,
     37,
     38
    ],
@@ -3465,8 +3465,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    236,
-    1257,
+    1043,
+    1268,
     50,
     32
    ],
@@ -3515,7 +3515,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1364,
+    1478,
     983,
     96,
     98
@@ -3565,7 +3565,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1300,
+    1672,
     1112,
     65,
     63
@@ -3616,8 +3616,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1225,
-    1202,
+    1799,
+    1206,
     28,
     42
    ],
@@ -3667,8 +3667,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    595,
-    1202,
+    977,
+    1206,
     45,
     47
    ],
@@ -3717,7 +3717,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    0,
+    152,
     1112,
     91,
     88
@@ -3767,7 +3767,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1077,
+    1449,
     1112,
     50,
     66
@@ -3818,8 +3818,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1120,
-    1257,
+    1997,
+    1268,
     23,
     16
    ],
@@ -3868,8 +3868,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    869,
-    1257,
+    1719,
+    1268,
     35,
     23
    ],
@@ -3917,8 +3917,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1255,
-    1202,
+    1829,
+    1206,
     62,
     42
    ],
@@ -3967,8 +3967,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1035,
-    1257,
+    1885,
+    1268,
     14,
     19
    ],
@@ -4017,7 +4017,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1129,
+    1501,
     1112,
     62,
     66
@@ -4068,7 +4068,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    492,
+    569,
     983,
     96,
     108
@@ -4118,8 +4118,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    931,
-    1257,
+    1781,
+    1268,
     31,
     22
    ],
@@ -4167,8 +4167,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1731,
-    1112,
+    66,
+    1206,
     80,
     59
    ],
@@ -4216,8 +4216,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1813,
-    1112,
+    148,
+    1206,
     23,
     58
    ],
@@ -4265,8 +4265,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    0,
-    1202,
+    382,
+    1206,
     27,
     53
    ],
@@ -4315,8 +4315,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    46,
-    1202,
+    428,
+    1206,
     85,
     51
    ],
@@ -4366,7 +4366,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    733,
+    847,
     983,
     152,
     104
@@ -4416,7 +4416,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1242,
+    1614,
     1112,
     56,
     64
@@ -4467,8 +4467,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    73,
-    1257,
+    862,
+    1268,
     22,
     34
    ],
@@ -4569,8 +4569,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    789,
-    1202,
+    1276,
+    1206,
     60,
     45
    ],
@@ -4620,7 +4620,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    472,
+    844,
     1112,
     107,
     74
@@ -4671,7 +4671,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    783,
+    1155,
     1112,
     108,
     70
@@ -4682,6 +4682,810 @@
     "size": [
      10.56,
      10.56
+    ]
+   }
+  },
+  "sec_barrier": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "cover",
+    "town"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.3,
+    2.52
+   ],
+   "height_m": 24.0,
+   "real_height_m": 0.8,
+   "footprint_r": 2.2,
+   "footprint_m": [
+    4.6,
+    1.0
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    27.5,
+    26.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    1893,
+    1206,
+    55,
+    42
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sec_barrier_hb.png",
+    "range": 24.0,
+    "size": [
+     7.68,
+     7.68
+    ]
+   }
+  },
+  "sec_dronedock": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "scan",
+    "town"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.92,
+    2.52
+   ],
+   "height_m": 24.0,
+   "real_height_m": 1.8,
+   "footprint_r": 0.9,
+   "footprint_m": [
+    1.6,
+    1.6
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    17.5,
+    35.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    1950,
+    1206,
+    32,
+    42
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sec_dronedock_hb.png",
+    "range": 24.0,
+    "size": [
+     4.8,
+     4.8
+    ]
+   }
+  },
+  "sec_fence": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "town"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    5.7,
+    4.92
+   ],
+   "height_m": 24.0,
+   "real_height_m": 2.0,
+   "footprint_r": 4.2,
+   "footprint_m": [
+    8.2,
+    0.4
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    47.5,
+    55.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    445,
+    1112,
+    95,
+    82
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sec_fence_hb.png",
+    "range": 24.0,
+    "size": [
+     11.200000000000001,
+     11.200000000000001
+    ]
+   }
+  },
+  "sec_gate": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "town"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    7.26,
+    4.8
+   ],
+   "height_m": 24.0,
+   "real_height_m": 2.5,
+   "footprint_r": 2.8,
+   "footprint_m": [
+    7.4,
+    2.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    84.0,
+    38.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    667,
+    1112,
+    121,
+    80
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sec_gate_hb.png",
+    "range": 24.0,
+    "size": [
+     10.56,
+     10.56
+    ]
+   }
+  },
+  "sec_sandbags": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "cover",
+    "town",
+    "camp"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.36,
+    2.16
+   ],
+   "height_m": 24.0,
+   "real_height_m": 0.75,
+   "footprint_r": 2.1,
+   "footprint_m": [
+    4.4,
+    1.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    31.5,
+    22.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    673,
+    1268,
+    56,
+    36
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sec_sandbags_hb.png",
+    "range": 24.0,
+    "size": [
+     7.68,
+     7.68
+    ]
+   }
+  },
+  "sec_spotmast": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "light",
+    "town"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    2.1,
+    6.42
+   ],
+   "height_m": 24.0,
+   "real_height_m": 7.1,
+   "footprint_r": 0.8,
+   "footprint_m": [
+    1.4,
+    1.4
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    14.0,
+    99.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    667,
+    983,
+    35,
+    107
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sec_spotmast_hb.png",
+    "range": 24.0,
+    "size": [
+     4.48,
+     4.48
+    ]
+   }
+  },
+  "sec_warnsign": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "clue",
+    "town"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.96,
+    2.04
+   ],
+   "height_m": 24.0,
+   "real_height_m": 1.9,
+   "footprint_r": 0.7,
+   "footprint_m": [
+    1.4,
+    0.4
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    8.0,
+    30.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    886,
+    1268,
+    16,
+    34
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sec_warnsign_hb.png",
+    "range": 24.0,
+    "size": [
+     4.48,
+     4.48
+    ]
+   }
+  },
+  "sec_watchtower": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "climb",
+    "lookout",
+    "town"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.5,
+    7.5
+   ],
+   "height_m": 24.0,
+   "real_height_m": 6.6,
+   "footprint_r": 1.6,
+   "footprint_m": [
+    3.2,
+    3.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    37.5,
+    107.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    59,
+    983,
+    75,
+    125
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sec_watchtower_hb.png",
+    "range": 24.0,
+    "size": [
+     6.4,
+     6.4
+    ]
+   }
+  },
+  "sign_burrows": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "clue",
+    "wild"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.5,
+    1.02
+   ],
+   "height_m": 24.0,
+   "real_height_m": 0.15,
+   "footprint_r": 1.5,
+   "footprint_m": [
+    3.0,
+    2.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    21.0,
+    3.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    1910,
+    1268,
+    25,
+    17
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sign_burrows_hb.png",
+    "range": 24.0,
+    "size": [
+     6.08,
+     6.08
+    ]
+   }
+  },
+  "sign_cactusnest": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "clue",
+    "wild"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.78,
+    2.64
+   ],
+   "height_m": 24.0,
+   "real_height_m": 2.9,
+   "footprint_r": 0.8,
+   "footprint_m": [
+    1.6,
+    0.8
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    3.5,
+    42.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    1442,
+    1206,
+    13,
+    44
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sign_cactusnest_hb.png",
+    "range": 24.0,
+    "size": [
+     4.8,
+     4.8
+    ]
+   }
+  },
+  "sign_carapace": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "clue",
+    "salvage",
+    "wild"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    2.46,
+    1.62
+   ],
+   "height_m": 24.0,
+   "real_height_m": 0.55,
+   "footprint_r": 1.2,
+   "footprint_m": [
+    2.4,
+    2.0
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    18.5,
+    17.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    1550,
+    1268,
+    41,
+    27
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sign_carapace_hb.png",
+    "range": 24.0,
+    "size": [
+     5.44,
+     5.44
+    ]
+   }
+  },
+  "sign_den": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "clue",
+    "cover",
+    "wild"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.3,
+    2.82
+   ],
+   "height_m": 24.0,
+   "real_height_m": 1.4,
+   "footprint_r": 1.5,
+   "footprint_m": [
+    2.8,
+    3.0
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    29.0,
+    32.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    1024,
+    1206,
+    55,
+    47
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sign_den_hb.png",
+    "range": 24.0,
+    "size": [
+     6.08,
+     6.08
+    ]
+   }
+  },
+  "sign_eggs": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "clue",
+    "food",
+    "wild"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.02,
+    0.6
+   ],
+   "height_m": 24.0,
+   "real_height_m": 0.15,
+   "footprint_r": 0.5,
+   "footprint_m": [
+    1.0,
+    1.0
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    8.5,
+    5.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    56,
+    1312,
+    17,
+    10
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sign_eggs_hb.png",
+    "range": 24.0,
+    "size": [
+     4.16,
+     4.16
+    ]
+   }
+  },
+  "sign_mound": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "clue",
+    "cover",
+    "wild"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    2.76,
+    2.82
+   ],
+   "height_m": 24.0,
+   "real_height_m": 2.4,
+   "footprint_r": 1.3,
+   "footprint_m": [
+    2.6,
+    2.6
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    23.0,
+    34.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    1081,
+    1206,
+    46,
+    47
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sign_mound_hb.png",
+    "range": 24.0,
+    "size": [
+     5.76,
+     5.76
+    ]
+   }
+  },
+  "sign_skull": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "clue",
+    "wild"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    2.1,
+    0.72
+   ],
+   "height_m": 24.0,
+   "real_height_m": 0.45,
+   "footprint_r": 0.9,
+   "footprint_m": [
+    1.8,
+    1.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    16.5,
+    7.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    19,
+    1312,
+    35,
+    12
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sign_skull_hb.png",
+    "range": 24.0,
+    "size": [
+     4.8,
+     4.8
+    ]
+   }
+  },
+  "sign_wallow": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "clue",
+    "wild"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.2,
+    2.58
+   ],
+   "height_m": 24.0,
+   "real_height_m": 0.1,
+   "footprint_r": 2.3,
+   "footprint_m": [
+    4.6,
+    4.6
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    33.0,
+    23.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    1677,
+    1206,
+    70,
+    43
+   ],
+   "top": {
+    "img": "res://pixel/town/top/sign_wallow_hb.png",
+    "range": 24.0,
+    "size": [
+     7.68,
+     7.68
     ]
    }
   },
@@ -4722,8 +5526,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    154,
-    1257,
+    961,
+    1268,
     55,
     33
    ],
@@ -4772,8 +5576,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    681,
-    1202,
+    1168,
+    1206,
     51,
     46
    ],
@@ -5291,8 +6095,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    288,
-    1257,
+    1095,
+    1268,
     37,
     32
    ],
@@ -6126,8 +6930,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1838,
-    1112,
+    173,
+    1206,
     33,
     58
    ]
@@ -6351,7 +7155,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1586,
+    1958,
     1112,
     77,
     61
@@ -6393,7 +7197,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    981,
+    1095,
     983,
     81,
     103
@@ -6650,8 +7454,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1676,
-    1202,
+    357,
+    1268,
     51,
     39
    ],
@@ -6904,8 +7708,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1869,
-    1202,
+    550,
+    1268,
     27,
     38
    ],
@@ -6954,8 +7758,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1729,
-    1202,
+    410,
+    1268,
     39,
     39
    ],
@@ -7374,8 +8178,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    327,
-    1257,
+    1134,
+    1268,
     47,
     32
    ],
@@ -7431,7 +8235,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    93,
+    245,
     1112,
     22,
     85
@@ -7473,7 +8277,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1434,
+    1806,
     1112,
     55,
     62
@@ -7784,8 +8588,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    605,
-    1257,
+    1412,
+    1268,
     33,
     28
    ],
@@ -7841,7 +8645,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    590,
+    704,
     983,
     141,
     105
@@ -7882,7 +8686,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1462,
+    1576,
     983,
     99,
     98
@@ -7932,7 +8736,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    117,
+    269,
     1112,
     80,
     84
@@ -8164,8 +8968,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    642,
-    1202,
+    1129,
+    1206,
     37,
     47
    ],
@@ -8263,7 +9067,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    199,
+    351,
     1112,
     92,
     83
@@ -8518,7 +9322,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    381,
+    458,
     983,
     86,
     112
@@ -8609,8 +9413,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    734,
-    1202,
+    1221,
+    1206,
     53,
     46
    ],
@@ -8658,8 +9462,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1665,
-    1112,
+    0,
+    1206,
     64,
     60
    ],
@@ -8759,7 +9563,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1593,
+    1707,
     983,
     18,
     96
@@ -8808,8 +9612,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    640,
-    1257,
+    1447,
+    1268,
     34,
     28
    ],
@@ -8858,7 +9662,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1367,
+    1739,
     1112,
     65,
     63
@@ -8908,7 +9712,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1764,
+    1878,
     983,
     99,
     92
@@ -8959,8 +9763,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1865,
-    983,
+    0,
+    1112,
     99,
     92
    ],
@@ -9009,8 +9813,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    376,
-    1202,
+    758,
+    1206,
     50,
     49
    ],
@@ -9058,8 +9862,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    415,
-    1257,
+    1222,
+    1268,
     35,
     31
    ],
@@ -9109,8 +9913,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    428,
-    1202,
+    810,
+    1206,
     65,
     48
    ],
@@ -9159,7 +9963,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    893,
+    1265,
     1112,
     86,
     70
@@ -9210,8 +10014,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    133,
-    1202,
+    515,
+    1206,
     94,
     51
    ],
@@ -9260,8 +10064,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    504,
-    1257,
+    1311,
+    1268,
     51,
     30
    ],
@@ -9310,7 +10114,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1491,
+    1863,
     1112,
     93,
     62
@@ -9361,8 +10165,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1164,
-    1257,
+    0,
+    1312,
     17,
     15
    ],
@@ -9410,8 +10214,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1319,
-    1202,
+    0,
+    1268,
     73,
     42
    ],
@@ -9459,8 +10263,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    743,
-    1257,
+    1593,
+    1268,
     57,
     26
    ],
@@ -9508,8 +10312,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    851,
-    1202,
+    1338,
+    1206,
     47,
     45
    ],
@@ -9559,7 +10363,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    288,
+    365,
     983,
     91,
     113

@@ -931,6 +931,15 @@ func in_ship(p: Vector3) -> String:
 	return ""
 
 
+## on the ramp's side edge where it stands more than 0.6 m off the ground (wheels and feet go up its middle)
+func _ramp_edge(p: Vector3) -> bool:
+	if in_ship(p) != "ramp":
+		return false
+	var lz := p.z - _ship_at.z
+	var up := SHIP_FLOOR * (p.x - _ship_at.x - RAMP_X.x) / (RAMP_X.y - RAMP_X.x)
+	return up > 0.6 and (lz - RAMP_Z.x < 0.7 or RAMP_Z.y - lz < 0.7)
+
+
 ## the ramp + hold floor height at (x, z), or NAN (PixelGround.overlay: the captain, the rover and every step rule
 ## walk on it like ground)
 func _ship_floor(x: float, z: float) -> float:
@@ -987,6 +996,8 @@ func _solid(p: Vector3) -> bool:
 		spots.append(["brask_landed", _ship_at])
 	for sp in spots:
 		if sp[0] == "brask_landed" and in_ship(p) != "":
+			if _ramp_edge(p):
+				return true               # the ramp's raised side edges: a drop, not a slope to drive up
 			continue                      # up her ramp and in the hold: the hold's own walls are the hull round it
 		if not _hb.has(sp[0]):
 			var top: Dictionary = pieces.piece(sp[0]).get("top", {})

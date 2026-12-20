@@ -294,6 +294,8 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_cave_props(lamps, Y)
 	_market(lamps, Y)
 	_farm(Y)
+	_wild_signs(Y)
+	_security(lamps, Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -513,6 +515,41 @@ func _farm(Y: Callable) -> void:
 	put.call("farm_bales", 116.0, 27.0, 4.4, 0.6)
 	put.call("farm_scare", 108.5, 28.5)
 	put.call("farm_scare", 84.0, 11.0)
+
+
+## round 11 animal signs (PC-rendered): what the valley's animals leave, for trackers and the scanner: a dust wallow
+## and a skull by the creek herd, colony mounds out on the flats, a beetle's shed shell, a den under a rock lip by the
+## butte, eggs in a scrape, a nest in a cactus fork, burrow patches.
+func _wild_signs(Y: Callable) -> void:
+	for e in [["sign_wallow", 186.0, 176.0], ["sign_skull", 258.0, 140.0], ["sign_burrows", 120.0, 118.0],
+			["sign_burrows", 362.0, 40.0], ["sign_mound", 420.0, 118.0], ["sign_mound", 640.0, 214.0],
+			["sign_mound", -180.0, 62.0], ["sign_carapace", 480.0, 60.0], ["sign_den", 462.0, -45.0],
+			["sign_eggs", 330.0, 92.0], ["sign_cactusnest", 152.0, 60.0]]:
+		var x: float = e[1]
+		var z: float = e[2]
+		p.add(e[0], Vector3(x, Y.call(x, z), z), 1.0)
+		if e[0] == "sign_mound" or e[0] == "sign_den":
+			solids.append(Rect2(x - 0.9, z - 0.9, 1.8, 1.8))
+
+
+## round 11 frontier security (PC-rendered): a watch tower over the traders' square, the yard fenced on its north
+## side under a flood mast, barriers where the road leaves town, and the survey team's sandbags, drone dock and a
+## warning sign at the ruins.
+func _security(lamps: Array, Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
+		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
+		if w > 0.0:
+			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
+	put.call("sec_watchtower", 32.0, -46.0, 2.8, 2.8)
+	put.call("sec_fence", 174.5, -57.5, 8.2, 0.3)
+	put.call("sec_spotmast", 181.5, -43.0, 1.2, 1.2)
+	lamps.append([Vector3(181.5, Y.call(181.5, -43.0) + 6.7, -42.6), Color(1.0, 0.92, 0.75) * 1.2, 14.0, 0.0])
+	put.call("sec_barrier", 186.0, -11.5, 4.2, 0.8)
+	put.call("sec_barrier", 186.0, -20.5, 4.2, 0.8, true)
+	var c := RUINS + Vector2(-20.0, 18.0)
+	put.call("sec_sandbags", c.x - 6.0, c.y + 6.0, 4.0, 0.8)
+	put.call("sec_dronedock", c.x + 6.5, c.y - 3.5, 1.3, 1.1)
+	put.call("sec_warnsign", RUINS.x - 34.0, RUINS.y + 10.0)
 
 
 ## the walkable deck under (x, z): its top y, or NAN (the footbridge's arch: ends on the banks, 1 m up in the middle)
