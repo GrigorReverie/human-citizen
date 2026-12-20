@@ -937,13 +937,29 @@ func _process(delta: float) -> void:
 # A queue of small steps the captain plays instead of the stick: walk (on the ground, to a point), move (straight
 # from where he is to a point in the air: climbing), wait, call. The stick cancels a walk to the door, never a climb.
 var _auto: Array = []
+var _auto_pos = null        # where the last auto step left him: moved elsewhere by other code (a load, a test) = cancel
 
 
 func auto_busy() -> bool:
 	return not _auto.is_empty()
 
 
+## run what is left of a walk / climb at once (tests, skipping a scene)
+func auto_finish() -> void:
+	var n := 0
+	while not _auto.is_empty() and n < 64:
+		_auto_pos = null
+		_auto_step(60.0)
+		n += 1
+	_auto.clear()
+	_auto_pos = null
+
+
 func _auto_step(delta: float) -> void:
+	if _auto_pos != null and captain.position.distance_to(_auto_pos) > 2.0:
+		_auto.clear()
+		_auto_pos = null
+		return
 	var s: Dictionary = _auto[0]
 	var kind: String = s["k"]
 	s["t"] = float(s.get("t", 0.0)) + delta
@@ -994,6 +1010,7 @@ func _auto_step(delta: float) -> void:
 		cs.drive(delta, spd, stance)
 	if done and not _auto.is_empty() and _auto[0] == s:
 		_auto.pop_front()
+	_auto_pos = captain.position if not _auto.is_empty() else null
 
 
 ## walk round the hull (not through it) to a point beside the parked Brask

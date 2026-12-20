@@ -350,7 +350,8 @@ def in_cave(b, s):
     # passage switches from a raised chamber to a low one)
     fdy = floor_dy(X, Y)
     near_dy = np.where(have, floor_dy(np.nan_to_num(nx_), np.nan_to_num(ny_)), 0.0)
-    lift = _blur(np.maximum(near_dy, 0.0), 6) * np.clip((3.4 - dist) / 0.9, 0, 1)
+    lift = _blur(np.maximum(near_dy, 0.0), 6) * np.where(back, np.clip((3.4 - dist) / 0.9, 0, 1),
+                                                        np.clip((1.6 - dist) / 1.0, 0, 1))   # camera side: slopes off
     cap = cap + lift
     # and no rock stands taller than what would hide floor behind it from the camera (looking north-east, 35 deg
     # down): a wall in front of another passage is cut down to where its top just clears that floor

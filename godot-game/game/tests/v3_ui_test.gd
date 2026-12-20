@@ -125,6 +125,9 @@ func _process(_d):
 			touch(8, btn("fly")["c"], true)
 		152:
 			touch(8, btn("fly")["c"], false)
+		154:
+			ok(main.auto_busy(), "FLY: he walks to the ramp and up into her first (no snapping)")
+			main.auto_finish()
 		160:
 			ok(main.flight.phase == "air", "FLY takes off")
 		200:

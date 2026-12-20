@@ -120,7 +120,14 @@ func _cap() -> Vector2:
 
 
 func _y(p: Vector2, h := 0.0) -> Vector3:
-	return Vector3(p.x, main.ground.height_at(p.x, p.y) + h, p.y)
+	return Vector3(p.x, _floor(p.x, p.y) + h, p.y)
+
+
+## the cave floor (the cave has raised and sunken parts: scatter.cave_floor_dy, world thread 12-20)
+func _floor(x: float, z: float) -> float:
+	var sc = main.get("scatter")
+	var dy: float = sc.cave_floor_dy(x, z) if sc != null and sc.has_method("cave_floor_dy") else 0.0
+	return main.ground.height_at(x, z) + dy
 
 
 func on_foot() -> bool:
@@ -282,7 +289,7 @@ func _draw_rope() -> void:
 	var c := pt(p[0], p[1])
 	var mesh := ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var y0: float = main.ground.height_at(a.x, a.y) + 0.06
+	var y0: float = _floor(a.x, a.y) + 0.06
 	var d := (c - a)
 	var side := Vector2(-d.y, d.x).normalized() * 0.035
 	var pts := [Vector3(a.x, y0, a.y), Vector3(a.x + d.x * 0.55, y0, a.y + d.y * 0.55), Vector3(c.x, y0 - PIT_DEPTH, c.y)]

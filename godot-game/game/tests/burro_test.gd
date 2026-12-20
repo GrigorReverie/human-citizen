@@ -47,7 +47,10 @@ func _process(_d):
 		main._stick = Vector2(0.8, 0.6)
 	if f == 160:
 		ok(absf(wrapf(rv.heading - PI, -PI, PI)) > 0.3, "steers (heading %.2f)" % rv.heading)
-		ok(rv._tracks.multimesh.visible_instance_count > 20, "tracks laid (%d)" % rv._tracks.multimesh.visible_instance_count)
+		if main.get("trail") != null:
+			ok(main.trail.stamps > 40, "wheel tracks pressed into the ground (%d stamps)" % main.trail.stamps)
+		else:
+			ok(rv._tracks.multimesh.visible_instance_count > 20, "tracks laid (%d)" % rv._tracks.multimesh.visible_instance_count)
 		main._stick = Vector2(0, -1)
 	if f == 220:
 		main._stick = Vector2.ZERO
