@@ -18,6 +18,8 @@ var near: MeshInstance3D
 var far: MeshInstance3D
 var near_h: MeshInstance3D
 var _himg: Image
+## extra walkable floors over the land (the parked Brask's ramp + hold): (x, z) -> height or NAN
+var overlay := Callable()
 var _kimg: Image
 var _cell := 2.0
 var _snap := Vector2(1.0e9, 1.0e9)
@@ -128,7 +130,12 @@ func height_at(x: float, z: float) -> float:
 	var j := floori(tz)
 	var fx := tx - i
 	var fz := tz - j
-	return lerpf(lerpf(_h_px(i, j), _h_px(i + 1, j), fx), lerpf(_h_px(i, j + 1), _h_px(i + 1, j + 1), fx), fz)
+	var h := lerpf(lerpf(_h_px(i, j), _h_px(i + 1, j), fx), lerpf(_h_px(i, j + 1), _h_px(i + 1, j + 1), fx), fz)
+	if overlay.is_valid():
+		var o: float = overlay.call(x, z)
+		if not is_nan(o):
+			h = maxf(h, o)
+	return h
 
 
 ## ground kinds at a point: r forest, g water depth / 2, b rock, a path

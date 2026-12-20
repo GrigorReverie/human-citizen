@@ -57,6 +57,9 @@ const CLASS := {
 	"veh_bike": ["trunk", -0.4, 0.8], "veh_quad": ["trunk", -0.5, 0.9],
 	"cav_cart": ["rock", 0.5, 1.0], "cav_rockfall": ["rock", 0.7, 1.0], "cav_stalag": ["rock", 0.5, 1.6],
 	"cav_crystals": ["rock", 0.4, 1.0], "cav_scaffold": ["trunk", -0.5, 3.0],
+	"mkt_foodcart": ["rock", 0.5, 1.1], "mkt_barrels": ["rock", 0.5, 1.1], "mkt_tarpstack": ["rock", 0.6, 1.8],
+	"farm_silo": ["rock", 1.2, 5.0], "farm_tank": ["rock", 0.85, 2.6], "farm_bales": ["rock", 0.5, 1.0],
+	"farm_compost": ["rock", 0.5, 0.9], "farm_windpump": ["trunk", -0.7, 6.0],
 	"crk_skiff": ["rock", 0.45, 1.1], "crk_drift": ["trunk", -0.6, 0.5], "crk_intake": ["trunk", -0.4, 1.0],
 }
 ## brush that hides a crouched man (tall enough)

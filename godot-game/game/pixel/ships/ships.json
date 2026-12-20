@@ -1,8 +1,8 @@
 {
  "brask_landed": {
   "anchor": [
-   367.0,
-   276.0
+   516.0,
+   307.0
   ],
   "atlas": "brask_landed",
   "biomes": [
@@ -41,8 +41,8 @@
  },
  "brask_wreck": {
   "anchor": [
-   350.0,
-   245.0
+   504.0,
+   282.0
   ],
   "atlas": "brask_wreck",
   "biomes": [

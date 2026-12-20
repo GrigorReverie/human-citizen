@@ -194,7 +194,10 @@ func state() -> Dictionary:
 		d["ship"] = {"parked": false, "x": main.core.pos.x, "z": main.core.pos.y, "fy": main.core.y, "h": main.core.h, "y": main._ship_at.y}
 	var rv = main.get("rover")
 	if rv != null:
-		d["rover"] = {"x": rv.position.x, "z": rv.position.z, "h": rv.heading}
+		var rp: Vector3 = rv.position
+		if main.get("_rover_hold") != null:         # riding in the flying Brask's hold: saved where she took off
+			rp = main._ship_at + main._rover_hold[0]
+		d["rover"] = {"x": rp.x, "z": rp.z, "h": rv.heading}
 	return d
 
 

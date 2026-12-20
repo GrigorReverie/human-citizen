@@ -51,6 +51,8 @@ const FOREST_MARKS := [["fn_fallen", 1700.0, 70.0, 7.0, false], ["fn_spring", 19
 	["fn_nest", 2010.0, 160.0, 2.0, false], ["fn_rootarch", 1480.0, 120.0, 4.0, false], ["fn_ferns", 1870.0, 178.0, 2.0, false],
 	["fn_ferns", 1992.0, 122.0, 2.0, true]]
 ## round 10 first-wave ruins "Old Sennet" (east of the cave butte: its violet glyphs match the cave's)
+const MARKET := Rect2(37, -36, 14, 13)   # the traders' square west of the hab (round 11)
+const FARM := Rect2(76, 8, 48, 24)     # Halden's dry farm south of the road (round 11)
 const RUINS := Vector2(575, -20)
 ## walkable decks (the footbridge): {c: ground point of its middle, half: half span (m, along z), w: half width, h: arch}
 var decks: Array = []
@@ -76,6 +78,8 @@ func _ok(x: float, z: float, clear := 0.0) -> bool:
 	if clear > 0.0 and (Vector2(x, z).distance_to(HUNT_CAMP) < 9.0 + clear or Vector2(x, z).distance_to(Vector2(BRIDGE_X, ValleyMap.creek_z(BRIDGE_X))) < 8.0 + clear):
 		return false
 	if ValleyMap.BUTTE.grow(5.0 + clear).has_point(Vector2(x, z)):
+		return false
+	if FARM.grow(3.0 + clear).has_point(Vector2(x, z)) or MARKET.grow(3.0 + clear).has_point(Vector2(x, z)):
 		return false
 	return x > ValleyMap.X0 + 4.0 and z > ValleyMap.Z0 + 4.0 and x < ValleyMap.X0 + ValleyMap.W - 4.0 and z < ValleyMap.Z0 + ValleyMap.D - 4.0
 
@@ -288,6 +292,8 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_infra(lamps, Y)
 	_vehicles(lamps, Y)
 	_cave_props(lamps, Y)
+	_market(lamps, Y)
+	_farm(Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -464,6 +470,49 @@ func _cave_props(lamps: Array, Y: Callable) -> void:
 	var b := ValleyMap.BUTTE
 	put.call("cav_rockfall", b.end.x + 6.0, b.position.y + 34.0, 2.8, 2.0)
 	put.call("cav_skeleton", 700.0, 40.0)
+
+
+## round 11 market (PC-rendered): a traders' square north of the road between the pad and town (shade stall, food
+## cart, grill, water drums, a tarped stack under a lantern string, laundry behind), a notice board by the office.
+func _market(lamps: Array, Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
+		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
+		if w > 0.0:
+			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
+	# the traders' square by the road where it enters town from the pad (captains walk past it)
+	var m := MARKET.get_center()
+	put.call("mkt_lanterns", m.x, m.y + 8.5)
+	for lx in [m.x - 2.0, m.x + 2.0]:
+		lamps.append([Vector3(lx, Y.call(lx, m.y + 8.5) + 2.6, m.y + 8.7), Color(1.0, 0.74, 0.40) * 0.7, 6.0, 0.0])
+	put.call("mkt_awning", m.x - 3.0, m.y + 4.0)
+	solids.append(Rect2(m.x - 3.0 - 1.3, m.y + 4.0 + 0.55 - 0.3, 2.6, 0.6))     # the stall's counter
+	put.call("mkt_foodcart", m.x + 2.5, m.y + 4.5, 1.8, 0.9)
+	put.call("mkt_grill", m.x - 1.0, m.y - 1.5, 0.9, 0.7)
+	lamps.append([Vector3(m.x - 1.0, Y.call(m.x - 1.0, m.y - 1.5) + 1.1, m.y - 1.2), Color(1.0, 0.50, 0.20) * 0.55, 4.0, 0.0])
+	put.call("mkt_barrels", m.x + 5.0, m.y - 1.0, 2.6, 1.0)
+	put.call("mkt_tarpstack", m.x - 5.5, m.y - 2.0, 2.4, 1.4)
+	put.call("mkt_laundry", m.x + 3.0, m.y - 8.0)
+	put.call("mkt_notice", 82.0, -21.5, 1.8, 0.3)
+
+
+## round 11 farm (PC-rendered): shaded bean rows, hydro tubs, a wind pump and trough, a seed silo, drip tank,
+## compost bays, a bale stack and bird scarers, just south of town (FARM keeps scatter off it).
+func _farm(Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
+		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
+		if w > 0.0:
+			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
+	for q in [Vector2(88, 18), Vector2(96, 18), Vector2(104, 18), Vector2(92, 25.5), Vector2(100, 25.5)]:
+		put.call("farm_rows", q.x, q.y)
+	put.call("farm_hydro", 80.0, 14.0, 2.4, 0.9)
+	put.call("farm_hydro", 80.0, 17.5, 2.4, 0.9)
+	put.call("farm_windpump", 112.5, 14.0, 1.8, 1.8)
+	put.call("farm_silo", 118.5, 12.5, 2.6, 2.6)
+	put.call("farm_tank", 111.0, 22.0, 1.8, 1.8)
+	put.call("farm_compost", 82.0, 26.0, 3.4, 1.1)
+	put.call("farm_bales", 116.0, 27.0, 4.4, 0.6)
+	put.call("farm_scare", 108.5, 28.5)
+	put.call("farm_scare", 84.0, 11.0)
 
 
 ## the walkable deck under (x, z): its top y, or NAN (the footbridge's arch: ends on the banks, 1 m up in the middle)

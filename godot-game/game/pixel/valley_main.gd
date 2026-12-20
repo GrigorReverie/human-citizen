@@ -89,6 +89,7 @@ func _ready() -> void:
 	ground = PixelGround.new()
 	ground.name = "Ground"
 	add_child(ground)
+	ground.overlay = _ship_floor
 	ground.setup("res://pixel/valley/valley_h.png", "res://pixel/valley/valley_k.png", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D), Vector2(ValleyMap.H0, ValleyMap.H1))
 	pieces = PixelPieces.new()
 	pieces.name = "Pieces"
@@ -599,6 +600,11 @@ func _take_off(now := false) -> void:
 	core.y = _ship_at.y
 	core.h = 0.0
 	core.vy_goal = 6.0
+	if rover != null and not rover.aboard and in_ship(rover.position) == "hold":
+		_rover_hold = [rover.position - _ship_at, rover.heading]     # she carries it: gone with her, back on landing
+		rover.visible = false
+		rover.process_mode = Node.PROCESS_MODE_DISABLED
+		rover.position = Vector3(0, -500, 0)
 	_parked = false
 	_landing = false
 	_set_parked_picture(false)
@@ -767,6 +773,13 @@ func _touch_down(gy: float) -> void:
 	flight.alt = 0.0
 	# the picture is drawn at the pad's own anchor; move the anchor with the ship
 	_set_parked_picture_at(_ship_at)
+	if _rover_hold != null and rover != null:
+		rover.position = _ship_at + _rover_hold[0]
+		rover.position.y = ground.height_at(rover.position.x, rover.position.z)
+		rover.heading = _rover_hold[1]
+		rover.visible = true
+		rover.process_mode = Node.PROCESS_MODE_INHERIT
+		_rover_hold = null
 	captain.position = _ship_at + Vector3(-34, 0, 3)
 	captain.position.y = ground.height_at(captain.position.x, captain.position.z)
 	captain.visible = true
@@ -831,6 +844,12 @@ func _walk(delta: float) -> void:
 			captain.position = np
 		cs.facing = Vector2(dir.x, dir.z)
 		captain.facing = cs.facing
+	# in her hold the whole hull hides him: a stronger, cooler ghost so he is easy to find on the cream paint
+	var aboard_ship := in_ship(captain.position) == "hold"
+	if aboard_ship != _ghost_ship:
+		_ghost_ship = aboard_ship
+		cs._gmat.set_shader_parameter("ghost", Color(0.50, 0.74, 1.0) if aboard_ship else Color(0.86, 0.93, 1.0))
+		cs._gmat.set_shader_parameter("strength", 0.72 if aboard_ship else 0.42)
 	var gy := ground.height_at(captain.position.x, captain.position.z)
 	var fdy := scatter.cave_floor_dy(captain.position.x, captain.position.z)
 	captain.position.y = gy + fdy
@@ -876,6 +895,44 @@ func _trapped(p: Vector3) -> bool:
 	return false
 
 
+# ------------------------------------------------------------------ the parked Brask's ramp + hold (Grigor 12-20:
+# "I can't seem to go up the ramp or get the rover inside"). She always lands nose east, so these are plain boxes
+# round her (ship-local x east, z south). The ramp in her picture comes down off her stern on the starboard half.
+const SHIP_FLOOR := 2.4                     # the hold floor over the pad
+const RAMP_X := Vector2(-32.3, -27.0)       # foot .. hinge
+const RAMP_Z := Vector2(0.5, 7.5)
+const HOLD := Rect2(-27.0, -5.0, 21.0, 12.0)   # x -27 .. -6, z -5 .. 7 (the cargo hold, stern to the power room)
+var _ghost_ship := false
+var _rover_hold = null                      # [local offset, heading] while the rover rides in the hold
+
+
+## "ramp", "hold" or "" for a ground point round the parked ship
+func in_ship(p: Vector3) -> String:
+	if not _parked:
+		return ""
+	var lx := p.x - _ship_at.x
+	var lz := p.z - _ship_at.z
+	if HOLD.has_point(Vector2(lx, lz)):
+		return "hold"
+	if lx >= RAMP_X.x and lx < RAMP_X.y and lz >= RAMP_Z.x and lz <= RAMP_Z.y:
+		return "ramp"
+	return ""
+
+
+## the ramp + hold floor height at (x, z), or NAN (PixelGround.overlay: the captain, the rover and every step rule
+## walk on it like ground)
+func _ship_floor(x: float, z: float) -> float:
+	if not _parked:
+		return NAN
+	var lx := x - _ship_at.x
+	var lz := z - _ship_at.z
+	if HOLD.has_point(Vector2(lx, lz)):
+		return _ship_at.y + SHIP_FLOOR
+	if lx >= RAMP_X.x and lx < RAMP_X.y and lz >= RAMP_Z.x and lz <= RAMP_Z.y:
+		return _ship_at.y + SHIP_FLOOR * (lx - RAMP_X.x) / (RAMP_X.y - RAMP_X.x)
+	return NAN
+
+
 ## at start: a captain standing where he can't be (an old save, a hull that landed on him) steps to the nearest free
 ## ground, searched outward in rings
 func _unstick() -> void:
@@ -917,6 +974,8 @@ func _solid(p: Vector3) -> bool:
 	if _parked:
 		spots.append(["brask_landed", _ship_at])
 	for sp in spots:
+		if sp[0] == "brask_landed" and in_ship(p) != "":
+			continue                      # up her ramp and in the hold: the hold's own walls are the hull round it
 		if not _hb.has(sp[0]):
 			var top: Dictionary = pieces.piece(sp[0]).get("top", {})
 			if top.is_empty():
