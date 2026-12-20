@@ -298,6 +298,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_security(lamps, Y)
 	_pad_kit(lamps, Y)
 	_street(lamps, Y)
+	_ground_dressing(Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -904,3 +905,32 @@ func _halden(lamps: Array, Y: Callable) -> void:
 		var lz := ValleyMap.ROAD_Z - 3.6
 		p.add("town_lamp", Vector3(lx, Y.call(lx, lz), lz), 1.0)
 		lamps.append([Vector3(lx, Y.call(lx, lz) + 5.8, lz + 1.0), Color(1.0, 0.78, 0.48) * 1.8, 13.0, 0.0])
+
+
+## round 11 ground dressing (PC-rendered flat pieces): cracked mud pans where the creek floods in spring, white salt
+## crust on the dry west flats, driftwood left on the banks, old fire rings where travellers camped, broken paving
+## round the ruins, seed pods under the willows and cactus, pebble spreads and a little rubbish by the town's edge.
+## Flat pieces: no solids, walk over them.
+func _ground_dressing(Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, flip := false, sc := 1.0) -> void:
+		if _ok(x, z, 1.0):
+			p.add(id, Vector3(x, Y.call(x, z), z), sc, flip)
+	var i := 0
+	for cx in [-420.0, -250.0, 120.0, 260.0, 520.0, 760.0, 980.0]:
+		var side := 1.0 if i % 2 == 0 else -1.0
+		put.call("gnd_mud", cx, ValleyMap.creek_z(cx) + side * 15.0, i % 3 == 0)
+		put.call("gnd_driftwood", cx + 38.0, ValleyMap.creek_z(cx + 38.0) - side * 11.5, i % 2 == 1)
+		put.call("gnd_pebbles", cx + 70.0, ValleyMap.creek_z(cx + 70.0) + side * 10.0)
+		i += 1
+	for q in [Vector2(-330, -60), Vector2(-300, -90), Vector2(-360, -110), Vector2(-210, -150)]:
+		put.call("gnd_salt", q.x, q.y, int(q.x) % 3 == 0, 1.7)
+	for q in [Vector2(296, 64), Vector2(1080, -220), Vector2(-120, 140), Vector2(640, 40)]:
+		put.call("gnd_firering", q.x, q.y)
+	for o in [Vector2(-14, 26), Vector2(22, 24), Vector2(-31, -6)]:
+		put.call("gnd_paving", RUINS.x + o.x, RUINS.y + o.y, o.x > 0.0)
+	for q in [Vector2(158, 60), Vector2(314, 236), Vector2(474, 270), Vector2(834, 173)]:
+		put.call("gnd_pods", q.x, q.y, int(q.x) % 2 == 0)
+	for q in [Vector2(192, -64), Vector2(44, -78), Vector2(1110, -280)]:
+		put.call("gnd_rubbish", q.x, q.y)
+	for q in [Vector2(-60, 120), Vector2(380, -10), Vector2(200, 300), Vector2(-160, -200)]:
+		put.call("gnd_pebbles", q.x, q.y, true)

@@ -45,28 +45,40 @@ def _plate(b, c, r, m, n=7, rng=None, h=0.03, rot=0.0):
 
 
 def k_mud(b):
-    """A dried mud pan 4 m across: curled polygon plates with dark cracks between them."""
-    b.cyl((0, 0, 0.005), 2.1, 0.01, b.m("crack", (0.36, 0.28, 0.22)), segs=24)
+    """A dried mud pan 4 m across: curled polygon plates with dark cracks between them, a ragged edge where the
+    plates thin out into the sand (no round rim)."""
     rng = random.Random(8001)
-    for i in range(-4, 5):
-        for j in range(-4, 5):
-            x, y = i * 0.45 + rng.uniform(-0.1, 0.1), j * 0.45 + rng.uniform(-0.1, 0.1)
-            if x * x + y * y > 3.8:
+    _plate(b, (0.0, 0.0, 0.0), 1.75, b.m("crack", (0.46, 0.36, 0.28)), n=13, rng=rng, h=0.012, rot=0.3)
+    for i in range(-5, 6):
+        for j in range(-5, 6):
+            x, y = i * 0.42 + rng.uniform(-0.12, 0.12), j * 0.42 + rng.uniform(-0.12, 0.12)
+            d = math.sqrt(x * x + y * y)
+            if d > 2.1 or (d > 1.5 and rng.random() < (d - 1.5) / 0.6):
                 continue
-            _plate(b, (x, y, 0.01), 0.24, b.m("mud%d" % ((i + j) % 2), (0.70, 0.56, 0.42) if (i + j) % 2 else (0.66, 0.52, 0.40)), n=6, rng=rng, h=0.03)
+            tone = rng.uniform(-0.03, 0.03)
+            col = (0.70 + tone, 0.56 + tone, 0.42 + tone) if (i + j) % 2 else (0.66 + tone, 0.52 + tone, 0.40 + tone)
+            _plate(b, (x, y, 0.01), 0.22, b.m("mud%d" % ((i + j) % 2), col), n=6, rng=rng, h=0.03, rot=rng.uniform(0, 1))
     return 0.05, 2.1
 
 
 def k_salt(b):
-    """A white salt crust patch with raised ridges, fading into the sand at its edge."""
-    b.cyl((0, 0, 0.005), 2.0, 0.01, b.m("salt0", (0.86, 0.84, 0.78)), segs=24)
-    b.cyl((0.3, -0.2, 0.012), 1.4, 0.01, b.m("salt1", (0.94, 0.93, 0.90)), segs=20)
+    """A salt crust patch: thin white crust plates, densest in the middle, breaking up into flakes at a ragged edge
+    so it fades into the sand (no disc), with a few raised ridges."""
     rng = random.Random(8011)
-    for k in range(14):
+    for k in range(150):
         a = rng.uniform(0, 6.28)
-        r = rng.uniform(0.2, 1.6)
-        ob = b.box((math.cos(a) * r, math.sin(a) * r, 0.03), (rng.uniform(0.3, 0.8), 0.04, 0.04), b.m("ridge", (0.98, 0.97, 0.94)), rot=rng.uniform(0, 3.14))
-    return 0.05, 2.0
+        r = 2.0 * math.sqrt(rng.random())
+        if r > 1.2 and rng.random() < (r - 1.2) / 0.8:
+            continue
+        x, y = math.cos(a) * r * 1.15, math.sin(a) * r * 0.85
+        w = 0.93 - 0.10 * (r / 2.0) + rng.uniform(-0.03, 0.02)
+        _plate(b, (x, y, 0.0), rng.uniform(0.12, 0.34) * (1.0 - 0.4 * r / 2.0), b.m("salt%d" % (k % 3), (w, w - 0.02, w - 0.07)),
+               n=rng.choice([5, 6, 7]), rng=rng, h=0.012, rot=rng.uniform(0, 6))
+    for k in range(9):
+        a = rng.uniform(0, 6.28)
+        r = rng.uniform(0.1, 1.0)
+        b.box((math.cos(a) * r, math.sin(a) * r, 0.02), (rng.uniform(0.3, 0.7), 0.035, 0.03), b.m("ridge", (0.97, 0.96, 0.92)), rot=rng.uniform(0, 3.14))
+    return 0.04, 2.1
 
 
 def k_pebbles(b):
