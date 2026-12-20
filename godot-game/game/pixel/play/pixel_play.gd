@@ -51,7 +51,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## called by valley_main right after reading its link options: may fill at= / t= / rover_at= from the save
 ## Where the drawn cave mouth sits (under the overhang in the south cliff band; ValleyMap.CAVE is the old marker 55 m further south).
 static func cave_mouth() -> Vector2:
-	return Vector2(ValleyMap.CAVE.x, ValleyMap.creek_z(ValleyMap.CAVE.x) * 0.35 + 236.0)
+	return ValleyMap.CAVE          # round 7: the mouth of the slot canyon in the butte (it faces the camera now)
 
 
 static func pre_load(opts: Dictionary, tree: SceneTree) -> PlaySave:

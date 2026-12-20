@@ -7,8 +7,6 @@ uniform float lit = 1.0;
 uniform float night = 0.0;         // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
 // walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
 // its cutaway picture has replaced it (x, 0..1). The swap is an ordered dither, so the pixel look holds.
-global uniform vec4 wi_box;
-global uniform vec4 wi_t;
 #ifndef DEPTH_K
 #define DEPTH_K 0.5
 #endif
@@ -132,22 +130,28 @@ void fragment() {
 #else
 		float vis = px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 #endif
-		o = paint_light(albedo, n, vis) + albedo * (lamp_light(wp, n) + glow_light(wp, n, TIME));
+		o = paint_light(albedo, n, vis) * cave_dim() + albedo * (lamp_light(wp, n) + glow_light(wp, n, TIME));
 		// bounce light: sunlit ground throws warm light back up onto walls and undersides, strongest near the ground
 		float low = 1.0 - smoothstep(0.0, 5.0, t.b * hgt);
 		float sun_up = clamp(sun_dir.y * 1.4, 0.0, 1.0);
-		o += albedo * sun_color.rgb * vec3(1.0, 0.80, 0.58) * 0.26 * (1.0 - max(n.y, 0.0)) * (0.35 + 0.65 * low) * sun_up * stiff;
-		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff);
+		o += albedo * sun_color.rgb * vec3(1.0, 0.80, 0.58) * 0.26 * (1.0 - max(n.y, 0.0)) * (0.35 + 0.65 * low) * sun_up * stiff * cave_dim();
+		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff) * cave_dim();
+#ifdef CUT
+		o += albedo * vec3(0.17, 0.19, 0.25) * wi_t.y;      // in the cave: a faint cool fill, so the rock still reads past the lamps
+#endif
 	}
 	// windows, door lamps and signs (baked glow mask = 1 - nh alpha): warm light from inside, on as dusk falls
 	float gm = (1.0 - t.a) * step(0.9, c.a);       // never on a sprite's filtered edge (bright rims at night)
 	if (gm > 0.01) {
 #ifdef CUT
-		o = mix(o, albedo * 0.35 + vec3(1.0, 0.74, 0.42) * 1.15, gm);      // indoor lamps, the stove, screens: always on
+		o = mix(o, albedo * 1.3 + vec3(1.0, 0.74, 0.42) * 0.25, gm);       // indoor lamps, screens, cave fungus: always on, in their own colour
 #else
 		o = mix(o, albedo * 0.35 + vec3(1.0, 0.74, 0.42) * 1.15, gm * smoothstep(0.15, 0.6, night));
 #endif
 	}
+#ifndef CUT
+	o *= 1.0 - 0.94 * wi_t.y;           // in the cave: the world outside is dark
+#endif
 	ALBEDO = px_grade(o, far);
 	ALPHA = 1.0;
 }

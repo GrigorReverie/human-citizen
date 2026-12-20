@@ -18,7 +18,11 @@ const PAD_R := 46.0
 const PAD_Y := 0.0
 const CLEARING := Vector2(1900, 140)
 const CLEARING_R := 42.0          # room for the 58 m Brask to set down, trees close round it
-const CAVE := Vector2(520, 392)
+## V3 round 7: the cave is in a sandstone butte on the north valley floor, its slot canyon and mouth facing the camera
+## (south). CAVE = the slot's mouth on the butte's south edge (the cave's layout origin, blender/pixel_town/cave.py);
+## the butte's footprint is BUTTE (world rect), its ground is levelled to the mouth's height.
+const CAVE := Vector2(430, -50)
+const BUTTE := Rect2(410, -89, 36, 39.5)
 const MESA := Vector2(760, -430)
 const WRECK := Vector2(1080, -260)
 const POOL := Vector2(-560, 250)
@@ -60,7 +64,19 @@ func forest_k(x: float, z: float) -> float:
 	return clampf(k, 0.0, 1.0)
 
 
+var _cave_y := INF
+
+
+## the butte stands on level ground at the cave mouth's height (its own picture is the hill)
 func height(x: float, z: float) -> float:
+	var y := _land(x, z)
+	if _cave_y == INF:
+		_cave_y = _land(CAVE.x, CAVE.y)
+	var bd := maxf(maxf(BUTTE.position.x - x, x - BUTTE.end.x), maxf(BUTTE.position.y - z, z - BUTTE.end.y))
+	return lerpf(_cave_y - 0.15, y, smoothstep(0.0, 16.0, bd))
+
+
+func _land(x: float, z: float) -> float:
 	var cz := creek_z(x)
 	var floor_y := 0.018 * maxf(x, 0.0) + 0.004 * minf(x, 0.0)
 	# the valley floor follows the creek's line loosely; the walls rise either side
@@ -123,6 +139,10 @@ func rock(x: float, z: float) -> float:
 	var r := 0.0
 	if off > 0.0:
 		r = smoothstep(220.0, 232.0, off) * (1.0 - smoothstep(250.0, 262.0, off))
+	# round 7: bare rock and talus round the foot of the cave butte (rock samples, the ground drawn as stone)
+	var dx := maxf(maxf(BUTTE.position.x - x, x - BUTTE.end.x), 0.0)
+	var dz := maxf(maxf(BUTTE.position.y - z, z - BUTTE.end.y), 0.0)
+	r = maxf(r, 1.0 - smoothstep(4.0, 10.0, Vector2(dx, dz).length()))
 	return r
 
 

@@ -53,6 +53,7 @@ var _cloud_off := Vector2.ZERO
 var _sun_last := Vector3.ZERO
 var _pieces_mats: Array = []
 var walk_in: Node = null
+var in_cave_dark := false        # round 7: inside the walk-in cave (MovingLights turns the torch on)
 var _fire: CPUParticles3D
 var _flies: CPUParticles3D
 var _brask_script: GDScript
@@ -769,6 +770,8 @@ func _walk(delta: float) -> void:
 
 ## a parked ship or the wreck stands here (its top-down outline, below head height)
 func _solid(p: Vector3) -> bool:
+	if not scatter.cave_walkable(p.x, p.z):
+		return true
 	for r in scatter.solids:
 		if r.has_point(Vector2(p.x, p.z)):
 			return true
@@ -902,7 +905,8 @@ func _torch() -> void:
 			_beam.top_level = true
 			add_child(_beam)
 	# indoors (walk-in rooms have their own lamps) he points it at the floor: a soft pool, no beam in the air
-	var wf: float = walk_in.fade if walk_in else 0.0
+	var wf: float = walk_in.room_fade() if walk_in else 0.0
+	in_cave_dark = walk_in != null and walk_in.cave_fade() > 0.2      # the torch comes on in the cave, day or night
 	t.power = 1.6 * (1.0 - 0.75 * wf)
 	t.reach = 30.0 - 22.0 * wf
 	# held low and nearly level: the beam rakes along the ground instead of making a pool at his feet

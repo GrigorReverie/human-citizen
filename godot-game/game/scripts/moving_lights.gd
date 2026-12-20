@@ -37,7 +37,7 @@ func _make_lamps() -> void:
 
 func _auto(_dt: float) -> void:
 	_make_lamps()
-	var dark: bool = float(main.get("night") if main.get("night") != null else 0.0) > 0.5
+	var dark: bool = float(main.get("night") if main.get("night") != null else 0.0) > 0.5 or main.get("in_cave_dark") == true
 	if torch:
 		var cap = main.captain
 		torch.on = dark and not (main.get("flight") and main.flight.phase == "air") and not main.get("torch_off")

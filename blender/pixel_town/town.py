@@ -1586,10 +1586,20 @@ def build_one(name, sc, tmp, cut=False):
     spec = None
     if cut:
         spec = {k: v for k, v in INSIDE[name].items() if k != "fn"}
-        cut_building(b, spec)
+        if spec.get("replace"):
+            # the cave: the inside is its own model (no boolean cut of the outside)
+            for ob in list(b.root.children_recursive):
+                bpy.data.objects.remove(ob, do_unlink=True)
+            b.glow.clear()
+        else:
+            cut_building(b, spec)
         INSIDE[name]["fn"](b, spec)
         spec["blocks"] = b.blocks
         spec["lamps"] = b.lamps
+    shift = INSIDE.get(name, {}).get("centre")
+    if shift:
+        # a piece laid out round another origin (the cave's slot mouth): its footprint centre goes to 0, 0
+        b.root.location = (-shift[0], -shift[1], 0.0)
     bpy.context.view_layer.update()
     # cell: room for the footprint diagonal and the height
     span = (fw + fd) * 0.7071 + 4.0
@@ -1626,7 +1636,7 @@ def build_one(name, sc, tmp, cut=False):
     nh[..., 2] = np.clip(hb * 255 + 0.5, 0, 255)
     nh[..., 3] = np.clip(255 - gl * 255 + 0.5, 0, 255)
     edge = int(on[0].sum() + on[:, 0].sum() + on[:, -1].sum() + on[-1].sum())
-    if cut:
+    if cut and not spec.get("top"):
         return {"name": name + "_cut", "base": name, "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1],
                 "anchor": [cw / 2.0 - x0, ch - anchor_px - y0], "h": h, "r": 0.0, "mech": ["interior"], "edge": edge,
                 "top": None, "top_n": 0, "fw": fw, "fd": fd, "spec": spec}
@@ -1647,6 +1657,11 @@ def build_one(name, sc, tmp, cut=False):
     hbimg[..., 0] = np.clip(th * 255 + 0.5, 0, 255)
     hbimg[..., 3] = np.where(ta > 0.4, 255, 0)
     hbimg = hbimg[::-1]       # EXR rows run bottom-up here? keep north (+Y) at the top: checked below
+    if cut:
+        # a cutaway that casts its walls into the height buffer (the cave: the torch is shadowed by its rock)
+        return {"name": name + "_cut", "base": name, "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1],
+                "anchor": [cw / 2.0 - x0, ch - anchor_px - y0], "h": h, "r": 0.0, "mech": ["interior"], "edge": edge,
+                "top": hbimg, "top_n": n, "fw": fw, "fd": fd, "spec": spec}
     return {"name": name, "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1],
             "anchor": [cw / 2.0 - x0, ch - anchor_px - y0], "h": h, "r": r, "mech": mech, "edge": edge,
             "top": hbimg, "top_n": n, "fw": fw, "fd": fd}

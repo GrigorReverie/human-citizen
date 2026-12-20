@@ -34,6 +34,18 @@ func is_inside(id_or_index: Variant) -> bool:
 	return c["id"] == id_or_index
 
 
+## round 7: the walk-in cave is dark (no sun, no sky): how far into it the swap is, 0 outside / in a room
+func cave_fade() -> float:
+	var c := current()
+	return fade if not c.is_empty() and c.has("cave") else 0.0
+
+
+## how far into a lit building room (the torch is held low indoors; not in the cave, where it is the only light)
+func room_fade() -> float:
+	var c := current()
+	return fade if not c.is_empty() and not c.has("cave") else 0.0
+
+
 ## indoor lamps of the room being shown: [pos, Color, reach, flicker, indoor]
 func lamps() -> Array:
 	var c := current()
@@ -41,6 +53,14 @@ func lamps() -> Array:
 		return []
 	var out := []
 	var at: Vector3 = c["p"]
+	if c.has("cave"):
+		# the cave's own glow (fungus, crystals): coloured, soft, from the layout's origin at the slot mouth
+		var o: Vector3 = c["o"]
+		for l in c["spec"].get("lamps", []):
+			var pos := Vector3(o.x + float(l[0]), o.y + float(l[2]), o.z - float(l[1]))
+			var col := Color(float(l[4]), float(l[5]), float(l[6])) if l.size() >= 7 else Color(1.0, 0.7, 0.4)
+			out.append([pos, col * 1.1 * float(l[3]) * fade, 6.5, 0.0, true])
+		return out
 	for l in c["spec"].get("lamps", []):
 		var pos := Vector3(at.x + float(l[0]), at.y + float(l[2]), at.z - float(l[1]))
 		var flick := 0.3 if float(l[3]) < 0.85 else 0.0          # the stove flickers
@@ -64,20 +84,28 @@ func _process(delta: float) -> void:
 			want = cur
 	if want != cur:
 		fade = maxf(fade - delta / FADE, 0.0)
+		if fade < 1.0:
+			_outside_shown(true)
 		if fade <= 0.0:
 			main.pieces.drop_chunk("walkin")
+			var was_cave := not current().is_empty() and current().has("cave")
 			cur = want
 			if cur >= 0:
 				var b: Dictionary = list[cur]
 				var sh: bool = main.pieces.shadows
-				main.pieces.shadows = false
+				# the cave casts its cut walls into the height buffer (the torch throws wall shadows); rooms do not
+				main.pieces.shadows = b.has("cave")
 				main.pieces.begin_chunk("walkin")
 				main.pieces.add(b["cut"], b["p"], 1.0)
 				main.pieces.end_chunk()
 				main.pieces.shadows = sh
+			if was_cave or (cur >= 0 and list[cur].has("cave")):
+				main.hf.mark_dirty()
 			_set_globals()
 	elif cur >= 0:
 		fade = minf(fade + delta / FADE, 1.0)
+		if fade >= 1.0:
+			_outside_shown(false)
 	_set_globals()
 	# the camera comes in a little while inside (the outdoor zoom comes back on the way out)
 	if main.rig and main._parked and fade > 0.0:
@@ -89,8 +117,22 @@ func _process(delta: float) -> void:
 		_goal0 = -1.0
 
 
+## the cave: once its cutaway has fully dithered in, the butte outside is hidden (its 13 m top would shade the whole
+## cave in the height buffer and stop every lamp), and shown again as soon as the swap back starts
+func _outside_shown(on: bool) -> void:
+	var c := current()
+	if c.is_empty() or not c.has("cave") or not main.pieces.chunks.has("cave_out"):
+		return
+	var n: Node3D = main.pieces.chunks["cave_out"]
+	if n.visible != on:
+		n.visible = on
+		main.hf.mark_dirty()
+
+
 ## is the point inside this building's room (grown by g metres)? Round rooms (the dome) test their radius.
 func _in(b: Dictionary, cp: Vector2, g: float) -> bool:
+	if b.has("cave"):
+		return main.scatter.in_cave(cp.x, cp.y, g)
 	if b.has("round"):
 		var at: Vector3 = b["p"]
 		return cp.distance_to(Vector2(at.x, at.z)) < float(b["round"]) - 0.3 + g
@@ -104,4 +146,4 @@ func _set_globals() -> void:
 		var r: Rect2 = c["rect"]
 		box = Vector4(r.position.x - 0.5, r.position.y - 0.5, r.end.x + 0.5, r.end.y + 0.5)
 	RenderingServer.global_shader_parameter_set("wi_box", box)
-	RenderingServer.global_shader_parameter_set("wi_t", Vector4(fade if not c.is_empty() else 0.0, 0, 0, 0))
+	RenderingServer.global_shader_parameter_set("wi_t", Vector4(fade if not c.is_empty() else 0.0, cave_fade(), 0, 0))

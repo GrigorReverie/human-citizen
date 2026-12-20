@@ -257,5 +257,6 @@ void fragment() {
 		float l50 = 1.0 - smoothstep(0.0, fw * 1.4, abs(fract(y / 50.0 + 0.5) - 0.5) * 50.0);
 		o *= 1.0 - (l10 * 0.10 + l50 * 0.12) * lk;
 	}
+	o *= 1.0 - 0.95 * wi_t.y;               // in the cave: the valley outside goes dark
 	ALBEDO = px_grade(o, far);
 }

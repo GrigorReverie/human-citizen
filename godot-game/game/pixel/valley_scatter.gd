@@ -52,6 +52,8 @@ func _ok(x: float, z: float, clear := 0.0) -> bool:
 		return false
 	if Vector2(x, z).distance_to(ValleyMap.WRECK) < 34.0 + clear:
 		return false
+	if ValleyMap.BUTTE.grow(5.0 + clear).has_point(Vector2(x, z)):
+		return false
 	return x > ValleyMap.X0 + 4.0 and z > ValleyMap.Z0 + 4.0 and x < ValleyMap.X0 + ValleyMap.W - 4.0 and z < ValleyMap.Z0 + ValleyMap.D - 4.0
 
 
@@ -188,21 +190,17 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	p.add("rock_arch", Vector3(-260, Y.call(-260, -380), -380), 1.0)
 	p.add("hoodoo", Vector3(140, Y.call(140, -300), -300), 1.2)
 	p.add("hoodoo", Vector3(980, Y.call(980, -420), -420), 1.0, true)
-	# the cliff band along the south wall: cliff chunks every ~26 m along its foot, the cave under an overhang
-	var cave_x: float = ValleyMap.CAVE.x
+	# the cliff band along the south wall: cliff chunks every ~26 m along its foot
 	var x := -500.0
 	while x < 1300.0:
 		var zc := ValleyMap.creek_z(x) * 0.35 + 240.0
-		if absf(x - cave_x) > 30.0:
-			p.add("cliff_chunk" if rng.randf() < 0.7 else "red_stump_rock", Vector3(x, Y.call(x, zc), zc), rng.randf_range(0.8, 1.1), rng.randf() < 0.5)
+		p.add("cliff_chunk" if rng.randf() < 0.7 else "red_stump_rock", Vector3(x, Y.call(x, zc), zc), rng.randf_range(0.8, 1.1), rng.randf() < 0.5)
 		x += rng.randf_range(20.0, 30.0)
-	var cz := ValleyMap.creek_z(cave_x) * 0.35 + 236.0
-	p.add("overhang_cave", Vector3(cave_x, Y.call(cave_x, cz), cz), 0.8)
-	# cairns from the creek up to the cave (a trail you notice and follow)
-	for i in 7:
-		var t := float(i) / 6.0
-		var cx := lerpf(360.0, cave_x - 14.0, t) + rng.randf_range(-4, 4)
-		var czz := lerpf(ValleyMap.creek_z(360.0) - 12.0, cz - 16.0, t) + rng.randf_range(-4, 4)
+	# round 7: cairns from the east end of Halden's road out to the butte's slot canyon (a trail you notice and follow)
+	for i in 8:
+		var t := float(i) / 7.0
+		var cx := lerpf(186.0, ValleyMap.CAVE.x - 11.0, t) + rng.randf_range(-3, 3)
+		var czz := lerpf(-17.0, ValleyMap.CAVE.y + 8.0, t) + rng.randf_range(-3, 3)
 		p.add("cairn", Vector3(cx, Y.call(cx, czz), czz), rng.randf_range(0.85, 1.1))
 	# the parked Brask on the pad (a flat picture while nobody flies her)
 	if pieces_parked_ship:
@@ -246,6 +244,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
 	_halden(lamps, Y)
 	p.end_chunk()
+	_cave(Y)
 	return lamps
 
 
@@ -297,6 +296,93 @@ func _round_walls(at: Vector3, r: float, doors: Array, pad: float) -> void:
 		if open:
 			continue
 		solids.append(Rect2(at.x + lx - hs - pad, at.z - ly - hs - pad, (hs + pad) * 2.0, (hs + pad) * 2.0))
+
+
+## Round 7: the butte with the walk-in cave, in its own chunk ("cave_out") so the walk-in can hide it, and its
+## height card, while he is inside (the torch must not be shadowed by the hill he is standing in).
+var cave := {}
+
+
+func _cave(Y: Callable) -> void:
+	if not p.has("town_cave"):
+		return
+	var d: Dictionary = p.piece("town_cave")
+	var ins: Dictionary = d.get("inside", {})
+	var cb := ValleyMap.BUTTE
+	var at := Vector3(cb.get_center().x, Y.call(ValleyMap.CAVE.x, ValleyMap.CAVE.y), cb.get_center().y)
+	p.begin_chunk("cave_out")
+	p.add("town_cave", at, 1.0)
+	p.end_chunk()
+	if ins.is_empty() or not p.has(str(ins["cut"])):
+		solids.append(cb.grow(-1.0))
+		return
+	# the layout's origin (the slot mouth) in the world; local y runs north (world -z)
+	var o := Vector3(ValleyMap.CAVE.x, at.y, ValleyMap.CAVE.y)
+	cave = {"id": "town_cave", "cut": str(ins["cut"]), "p": at, "o": o, "spec": ins, "cave": true,
+		"rect": Rect2(cb.position.x, cb.position.y, cb.size.x, cb.size.y)}
+	inside.append(cave)
+
+
+## the cave's own walk test (local metres from the slot mouth, y north): on its floor, or outside the butte
+func cave_walkable(wx: float, wz: float) -> bool:
+	if cave.is_empty():
+		return true
+	var o: Vector3 = cave["o"]
+	var lx := wx - o.x
+	var ly := o.z - wz
+	var sp: Dictionary = cave["spec"]
+	var body: Array = sp["body"]
+	if _body_d(lx, ly, body, float(sp["body_r"])) > 0.8:
+		return true                       # off the butte: the valley floor
+	for b in sp["blocks_c"]:
+		if Vector2(lx, ly).distance_to(Vector2(b[1], b[2])) < float(b[3]) + 0.2:
+			return false
+	if _shape_d(sp["slot"], lx, ly) < -0.25 or (sp.has("flare") and _shape_d(sp["flare"], lx, ly) < -0.25):
+		return true
+	for sh in sp["shapes"]:
+		if _shape_d(sh, lx, ly) < -0.25:
+			return true
+	return false
+
+
+## inside the cave proper (past the dark mouth at the end of the slot)
+func in_cave(wx: float, wz: float, grow := 0.0) -> bool:
+	if cave.is_empty():
+		return false
+	var o: Vector3 = cave["o"]
+	var lx := wx - o.x
+	var ly := o.z - wz
+	if ly < float(cave["spec"]["mouth_y"]) + 0.3 - grow:
+		return false
+	for sh in cave["spec"]["shapes"]:
+		if _shape_d(sh, lx, ly) < grow:
+			return true
+	return false
+
+
+static func _shape_d(sh: Array, x: float, y: float) -> float:
+	match str(sh[0]):
+		"c":
+			return Vector2(x - sh[1], y - sh[2]).length() - float(sh[3])
+		"e":
+			var rx: float = sh[3]
+			var ry: float = sh[4]
+			return (Vector2((x - sh[1]) / rx, (y - sh[2]) / ry).length() - 1.0) * minf(rx, ry)
+	var a := Vector2(sh[1], sh[2])
+	var b := Vector2(sh[3], sh[4])
+	var ab := b - a
+	var t := clampf((Vector2(x, y) - a).dot(ab) / ab.dot(ab), 0.0, 1.0)
+	return Vector2(x, y).distance_to(a + ab * t) - float(sh[5])
+
+
+static func _body_d(x: float, y: float, body: Array, r: float) -> float:
+	var cx: float = (body[0] + body[2]) * 0.5
+	var cy: float = (body[1] + body[3]) * 0.5
+	var hx: float = (body[2] - body[0]) * 0.5 - r
+	var hy: float = (body[3] - body[1]) * 0.5 - r
+	var qx := absf(x - cx) - hx
+	var qy := absf(y - cy) - hy
+	return Vector2(maxf(qx, 0.0), maxf(qy, 0.0)).length() + minf(maxf(qx, qy), 0.0) - r
 
 
 ## Halden's outpost (phase 2 round 1): version 2's plan (halden.gd _outpost) at the same places, drawn with the

@@ -24,7 +24,7 @@ var FINDS := {
 		"title": "Split crate", "text": "A split crate in the scrap. Someone's repair kit, still sealed.", "again": 0.0},
 	"camp_cache": {"pos": ValleyScatter.camp_fire() + Vector2(-3.5, 2.0), "needs": "", "items": {"meal": 2, "water": 2},
 		"title": "Camp tin", "text": "A tin under the log: rations and water, left for whoever comes next.", "again": 72.0},
-	"cave_cache": {"pos": PixelPlay.cave_mouth() + Vector2(-6, -16), "needs": "", "items": {"rope": 1, "chalk": 2},
+	"cave_cache": {"pos": PixelPlay.cave_mouth() + Vector2(-6, 16), "needs": "", "items": {"rope": 1, "chalk": 2},
 		"title": "Climber's cache", "text": "An old climber's cache under a flat stone: a coiled rope and two sticks of chalk.", "again": 0.0},
 	"pool_sample": {"pos": ValleyMap.POOL + Vector2(14, -6), "needs": "", "items": {"sample": 1},
 		"title": "Seep pool", "text": "You fill a sample case at the seep. Ivo at the office will want to see this.", "again": 48.0},

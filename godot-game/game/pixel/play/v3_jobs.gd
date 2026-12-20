@@ -27,7 +27,7 @@ const SHIP_REACH := 34.0        ## captain this close to the parked ship's middl
 const WRECK_REACH := 18.0
 const MESA_REACH := 70.0
 const FRAGILE_SLOPE := 0.1
-var KESH_AT := PixelPlay.cave_mouth() + Vector2(6, -24)
+var KESH_AT := PixelPlay.cave_mouth() + Vector2(6, 24)      # round 7: the valley is south of the butte now
 
 ## [kind, sub, title, pay, giver]
 const TEMPLATES := [

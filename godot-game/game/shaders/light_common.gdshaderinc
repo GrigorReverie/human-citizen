@@ -397,6 +397,15 @@ vec3 lamp_light(vec3 wp, vec3 n) {
 
 const vec3 CAST_SHADOW = vec3(0.40, 0.44, 0.66);   // sunlit colour x this inside a cast shadow (V3 drama: deep and cool, about 60%)
 
+// V3 walk-in rooms and the cave (pixel/walk_in.gd): the room's box, the swap fade (x) and the cave's darkness (y)
+global uniform vec4 wi_box;
+global uniform vec4 wi_t;
+
+// in the cave the sun and sky stop reaching: what is left is the lamps, the torch and the glow of the rock
+float cave_dim() {
+	return 1.0 - 0.9 * wi_t.y;
+}
+
 // rim light (V3 drama): edges that turn away from the camera catch the sun as a warm sliver, strongest when the sun is
 // behind the subject (low sun: morning, golden hour). v = towards the camera. vis = sun visibility at that point.
 vec3 px_rim(vec3 albedo, vec3 n, vec3 v, float vis) {
