@@ -302,6 +302,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_canyon(Y)
 	_relics(Y)
 	_pens(Y)
+	_geology(Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -982,3 +983,17 @@ func _pens(Y: Callable) -> void:
 	put.call("pen_shade", 136.5, 25.5)
 	put.call("pen_hiderack", 129.5, 27.5)
 	put.call("pen_railstack", 142.5, 26.0, 0.0, 0.0, true)
+
+
+## round 12d more geology for the open flats (PC-rendered): mushroom rocks, a frost-split boulder, wind-cut stone
+## fields, honeycombed boulders, a petrified log, a geode broken open, dark desert pavement patches.
+func _geology(Y: Callable) -> void:
+	for e in [["geo_mushroom", 204.0, -92.0], ["geo_mushroom", -122.0, -58.0], ["geo_split", 62.0, 150.0],
+			["geo_split", 418.0, 24.0], ["geo_ventifacts", -42.0, -118.0], ["geo_ventifacts", 262.0, -36.0],
+			["geo_tafoni", 152.0, 98.0], ["geo_tafoni", 702.0, -62.0], ["geo_petrlog", 482.0, 150.0],
+			["geo_geode", 332.0, -98.0], ["geo_pavement", -198.0, 22.0], ["geo_pavement", 102.0, -118.0],
+			["geo_pavement", 562.0, 104.0]]:
+		var x: float = e[1]
+		var z: float = e[2]
+		if _ok(x, z, 2.0):
+			p.add(e[0], Vector3(x, Y.call(x, z), z), 1.0, int(x) % 3 == 0)

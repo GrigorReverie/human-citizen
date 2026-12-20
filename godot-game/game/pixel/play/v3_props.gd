@@ -69,6 +69,8 @@ const CLASS := {
 	"rel_hatch": ["rock", 0.5, 1.3], "rel_condenser": ["rock", 0.4, 2.0], "rel_pylon": ["trunk", -0.5, 4.0],
 	"rel_ring": ["rock", 0.6, 1.7], "rel_marker": ["rock", 0.35, 2.4],
 	"pen_trough": ["rock", 0.5, 0.6], "pen_feedrack": ["rock", 0.6, 1.5], "pen_railstack": ["rock", 0.5, 0.6],
+	"geo_mushroom": ["rock", 0.5, 3.0], "geo_split": ["rock", 0.7, 1.9], "geo_tafoni": ["rock", 0.7, 2.0],
+	"geo_petrlog": ["rock", 0.25, 0.9], "geo_geode": ["rock", 0.5, 0.8],
 	"crk_skiff": ["rock", 0.45, 1.1], "crk_drift": ["trunk", -0.6, 0.5], "crk_intake": ["trunk", -0.4, 1.0],
 }
 ## brush that hides a crouched man (tall enough)
