@@ -1,0 +1,222 @@
+class_name V3Style
+extends RefCounted
+## Version 3 interface design system: the NEUTRAL wrist-device brand (Grigor's sheet
+## look-ref/pixel-pivot/ui-system-neutral.png, 12-19: universal, not tied to any ship maker).
+## Tokens: smoke, glass, hairline, text, amber (the one thing to press), teal (good readings), danger.
+## Type: Saira (OFL, pixel/ui/fonts/OFL.txt), wide caps with open tracking. Icons: pixel icons, a 15 x 15 grid
+## rasterised once without smoothing and drawn at a whole number of screen pixels so they stay crisp.
+## Sizes are given in phone points (CSS px) and turned into game units with pt(), so every phone sees the same size.
+
+const SMOKE := Color("1c2024")
+const GLASS := Color("343a41")
+const HAIRLINE := Color("5c636b")
+const TEXT := Color("ece9e3")
+const AMBER := Color("f4ac3c")
+const AMBER_DOWN := Color("b77a24")
+const TEAL := Color("3b9a8f")
+const DANGER := Color("d9534f")
+const DIM_TEXT := Color("a9aaa8")
+
+static var _fonts := {}
+static var _icons := {}
+static var _boxes := {}
+static var unit := 1.0          # game px per phone point (set by V3Hud from the window each layout)
+static var phys := 1.0          # screen pixels per game px
+
+
+static func pt(v: float) -> float:
+	return v * unit
+
+
+static func a(c: Color, alpha: float) -> Color:
+	return Color(c.r, c.g, c.b, alpha)
+
+
+## Saira at a width (100 normal, 112 semi expanded) and weight; caps get open tracking
+static func font(weight := 500, wide := 110.0, track := 0.0) -> Font:
+	var key := "%d_%d_%d" % [weight, int(wide), int(track * 10)]
+	if _fonts.has(key):
+		return _fonts[key]
+	var base: Font = load("res://pixel/ui/fonts/Saira.ttf") if ResourceLoader.exists("res://pixel/ui/fonts/Saira.ttf") else ThemeDB.fallback_font
+	var fv := FontVariation.new()
+	fv.base_font = base
+	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight,
+			TextServerManager.get_primary_interface().name_to_tag("wdth"): wide}
+	fv.spacing_glyph = int(round(track))
+	_fonts[key] = fv
+	return fv
+
+
+## caps label: size in points, tracking about 12 % of the size (as on the sheet)
+static func caps(ci: CanvasItem, at: Vector2, s: String, size_pt: float, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT,
+		width := -1.0, weight := 500) -> void:
+	var fs := int(round(pt(size_pt)))
+	var f := font(weight, 112.0, fs * 0.12)
+	ci.draw_string(f, at, s.to_upper(), align, width, fs, col)
+
+
+static func caps_width(s: String, size_pt: float, weight := 500) -> float:
+	var fs := int(round(pt(size_pt)))
+	return font(weight, 112.0, fs * 0.12).get_string_size(s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+
+
+static func text(ci: CanvasItem, at: Vector2, s: String, size_pt: float, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT,
+		width := -1.0, weight := 400) -> void:
+	var fs := int(round(pt(size_pt)))
+	ci.draw_string(font(weight, 100.0, 0.0), at, s, align, width, fs, col)
+
+
+static func text_size(s: String, size_pt: float, weight := 400) -> Vector2:
+	var fs := int(round(pt(size_pt)))
+	return font(weight, 100.0, 0.0).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+
+
+## the panel every card and sheet uses: smoke glass, a hairline, small corners
+static func box(fill: Color, line: Color, radius_pt := 6.0, line_w := 1.0) -> StyleBoxFlat:
+	var key := "%s|%s|%d|%d|%.2f" % [fill.to_html(), line.to_html(), int(radius_pt * 10), int(line_w * 10), unit]
+	if _boxes.has(key):
+		return _boxes[key]
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = line
+	sb.set_border_width_all(maxi(1, int(round(pt(line_w)))) if line.a > 0.0 else 0)
+	sb.set_corner_radius_all(int(round(pt(radius_pt))))
+	sb.anti_aliasing = true
+	_boxes[key] = sb
+	return sb
+
+
+static func panel(ci: CanvasItem, r: Rect2, fill := Color(0, 0, 0, 0), line := Color(0, 0, 0, 0), radius_pt := 6.0) -> void:
+	if fill.a <= 0.0:
+		fill = a(SMOKE, 0.86)
+	if line.a <= 0.0:
+		line = a(HAIRLINE, 0.9)
+	ci.draw_style_box(box(fill, line, radius_pt), r)
+
+
+# ------------------------------------------------------------------ pixel icons
+## each icon: a list of strokes on a 15 x 15 grid. ["L", pts...] polyline, ["C", cx, cy, r] ring, ["D", cx, cy, r] dot,
+## ["R", x, y, w, h] filled block
+const ICONS := {
+	"scan": [["L", Vector2(1, 4), Vector2(1, 1), Vector2(4, 1)], ["L", Vector2(10, 1), Vector2(13, 1), Vector2(13, 4)],
+			["L", Vector2(1, 10), Vector2(1, 13), Vector2(4, 13)], ["L", Vector2(10, 13), Vector2(13, 13), Vector2(13, 10)],
+			["L", Vector2(7, 4), Vector2(7, 10)], ["L", Vector2(4, 7), Vector2(10, 7)]],
+	"map": [["L", Vector2(1, 3), Vector2(5, 1), Vector2(9, 3), Vector2(13, 1), Vector2(13, 11), Vector2(9, 13), Vector2(5, 11), Vector2(1, 13), Vector2(1, 3)],
+			["L", Vector2(5, 1), Vector2(5, 11)], ["L", Vector2(9, 3), Vector2(9, 13)]],
+	"crew": [["D", 7, 3, 2.2], ["D", 2.5, 5, 1.6], ["D", 11.5, 5, 1.6], ["R", 4, 7, 7, 6], ["R", 0, 8, 4, 4], ["R", 11, 8, 4, 4]],
+	"cargo": [["L", Vector2(1, 4), Vector2(7, 1), Vector2(13, 4), Vector2(13, 10), Vector2(7, 13), Vector2(1, 10), Vector2(1, 4)],
+			["L", Vector2(1, 4), Vector2(7, 7), Vector2(13, 4)], ["L", Vector2(7, 7), Vector2(7, 13)]],
+	"ship": [["L", Vector2(7, 0), Vector2(9, 5), Vector2(14, 8), Vector2(14, 10), Vector2(9, 10), Vector2(8, 13), Vector2(6, 13), Vector2(5, 10), Vector2(0, 10), Vector2(0, 8), Vector2(5, 5), Vector2(7, 0)]],
+	"fly": [["L", Vector2(7, 1), Vector2(7, 10)], ["L", Vector2(3, 5), Vector2(7, 1), Vector2(11, 5)], ["R", 1, 12, 13, 2]],
+	"land": [["L", Vector2(7, 0), Vector2(7, 9)], ["L", Vector2(3, 5), Vector2(7, 9), Vector2(11, 5)], ["R", 1, 12, 13, 2]],
+	"up": [["L", Vector2(2, 9), Vector2(7, 4), Vector2(12, 9)], ["L", Vector2(2, 10), Vector2(7, 5), Vector2(12, 10)]],
+	"down": [["L", Vector2(2, 4), Vector2(7, 9), Vector2(12, 4)], ["L", Vector2(2, 5), Vector2(7, 10), Vector2(12, 5)]],
+	"torch": [["L", Vector2(1, 5), Vector2(5, 5), Vector2(5, 9), Vector2(1, 9), Vector2(1, 5)], ["L", Vector2(5, 5), Vector2(8, 3), Vector2(8, 11), Vector2(5, 9)],
+			["L", Vector2(10, 4), Vector2(13, 2)], ["L", Vector2(10, 7), Vector2(14, 7)], ["L", Vector2(10, 10), Vector2(13, 12)]],
+	"camera": [["L", Vector2(1, 4), Vector2(13, 4), Vector2(13, 12), Vector2(1, 12), Vector2(1, 4)], ["L", Vector2(4, 4), Vector2(5, 2), Vector2(9, 2), Vector2(10, 4)], ["C", 7, 8, 2.4]],
+	"clock": [["C", 7, 7, 6.2], ["L", Vector2(7, 3), Vector2(7, 7), Vector2(10, 9)]],
+	"device": [["L", Vector2(4, 0), Vector2(10, 0)], ["L", Vector2(4, 14), Vector2(10, 14)], ["L", Vector2(2, 2), Vector2(12, 2), Vector2(12, 12), Vector2(2, 12), Vector2(2, 2)],
+			["L", Vector2(7, 4), Vector2(10, 7), Vector2(7, 10), Vector2(4, 7), Vector2(7, 4)]],
+	"close": [["L", Vector2(3, 3), Vector2(11, 11)], ["L", Vector2(11, 3), Vector2(3, 11)]],
+	"waypoint": [["L", Vector2(7, 1), Vector2(13, 7), Vector2(7, 13), Vector2(1, 7), Vector2(7, 1)], ["D", 7, 7, 1.2]],
+	"camp": [["L", Vector2(0, 13), Vector2(7, 1), Vector2(14, 13), Vector2(0, 13)], ["L", Vector2(7, 1), Vector2(7, 6)], ["L", Vector2(5, 13), Vector2(7, 8), Vector2(9, 13)]],
+	"cave": [["L", Vector2(1, 13), Vector2(1, 8), Vector2(3, 4), Vector2(7, 1), Vector2(11, 4), Vector2(13, 8), Vector2(13, 13)],
+			["L", Vector2(4, 13), Vector2(4, 9), Vector2(7, 6), Vector2(10, 9), Vector2(10, 13)]],
+	"danger": [["L", Vector2(7, 1), Vector2(13, 13), Vector2(1, 13), Vector2(7, 1)], ["L", Vector2(7, 5), Vector2(7, 9)], ["R", 7, 11, 1, 1]],
+	"rover": [["L", Vector2(0, 6), Vector2(14, 6), Vector2(14, 10), Vector2(0, 10), Vector2(0, 6)], ["L", Vector2(3, 6), Vector2(5, 2), Vector2(10, 2), Vector2(11, 6)],
+			["D", 3, 11, 1.8], ["D", 7, 11, 1.8], ["D", 11, 11, 1.8]],
+	"health": [["L", Vector2(1, 1), Vector2(13, 1), Vector2(13, 13), Vector2(1, 13), Vector2(1, 1)], ["R", 6, 3, 3, 9], ["R", 3, 6, 9, 3]],
+	"oxygen": [["C", 5, 6, 3.6], ["L", Vector2(10, 9), Vector2(13, 9), Vector2(13, 11), Vector2(10, 11), Vector2(10, 13), Vector2(13, 13)]],
+	"talk": [["L", Vector2(1, 2), Vector2(13, 2), Vector2(13, 9), Vector2(6, 9), Vector2(3, 12), Vector2(3, 9), Vector2(1, 9), Vector2(1, 2)]],
+	"drive": [["C", 7, 7, 6.2], ["D", 7, 7, 1.4], ["L", Vector2(1, 7), Vector2(5, 7)], ["L", Vector2(9, 7), Vector2(13, 7)], ["L", Vector2(7, 9), Vector2(7, 13)]],
+	"exit": [["L", Vector2(7, 1), Vector2(1, 1), Vector2(1, 13), Vector2(7, 13)], ["L", Vector2(4, 7), Vector2(13, 7)], ["L", Vector2(10, 4), Vector2(13, 7), Vector2(10, 10)]],
+	"enter": [["L", Vector2(7, 1), Vector2(13, 1), Vector2(13, 13), Vector2(7, 13)], ["L", Vector2(1, 7), Vector2(10, 7)], ["L", Vector2(7, 4), Vector2(10, 7), Vector2(7, 10)]],
+	"ping": [["D", 7, 7, 1.3], ["C", 7, 7, 4.0], ["L", Vector2(1, 4), Vector2(1, 1), Vector2(4, 1)], ["L", Vector2(13, 10), Vector2(13, 13), Vector2(10, 13)]],
+	"back": [["L", Vector2(9, 2), Vector2(4, 7), Vector2(9, 12)], ["L", Vector2(10, 2), Vector2(5, 7), Vector2(10, 12)]],
+	"you": [["D", 7, 3, 2.2], ["L", Vector2(7, 5), Vector2(7, 10)], ["L", Vector2(3, 7), Vector2(11, 7)], ["L", Vector2(7, 10), Vector2(4, 14)], ["L", Vector2(7, 10), Vector2(10, 14)]],
+	"centre": [["C", 7, 7, 4.0], ["L", Vector2(7, 0), Vector2(7, 3)], ["L", Vector2(7, 11), Vector2(7, 14)], ["L", Vector2(0, 7), Vector2(3, 7)], ["L", Vector2(11, 7), Vector2(14, 7)]],
+	"plus": [["L", Vector2(2, 7), Vector2(12, 7)], ["L", Vector2(7, 2), Vector2(7, 12)]],
+	"minus": [["L", Vector2(2, 7), Vector2(12, 7)]],
+	"more": [["D", 2.5, 7, 1.3], ["D", 7, 7, 1.3], ["D", 11.5, 7, 1.3]],
+	"home": [["L", Vector2(1, 7), Vector2(7, 1), Vector2(13, 7)], ["L", Vector2(3, 6), Vector2(3, 13), Vector2(11, 13), Vector2(11, 6)], ["L", Vector2(6, 13), Vector2(6, 9), Vector2(8, 9), Vector2(8, 13)]],
+	"town": [["L", Vector2(0, 13), Vector2(0, 6), Vector2(4, 3), Vector2(8, 6), Vector2(8, 13)], ["L", Vector2(8, 9), Vector2(14, 9), Vector2(14, 13)], ["L", Vector2(0, 13), Vector2(14, 13)], ["R", 3, 8, 2, 2]],
+	"pad": [["L", Vector2(1, 1), Vector2(13, 1), Vector2(13, 13), Vector2(1, 13), Vector2(1, 1)], ["L", Vector2(4, 4), Vector2(4, 10)], ["L", Vector2(10, 4), Vector2(10, 10)], ["L", Vector2(4, 7), Vector2(10, 7)]],
+	"wreck": [["L", Vector2(1, 12), Vector2(4, 8), Vector2(7, 10), Vector2(9, 5), Vector2(13, 3)], ["L", Vector2(9, 5), Vector2(11, 9)], ["R", 2, 13, 11, 1], ["D", 12, 1, 0.8]],
+	"water": [["L", Vector2(0, 5), Vector2(3, 3), Vector2(7, 5), Vector2(11, 3), Vector2(14, 5)], ["L", Vector2(0, 10), Vector2(3, 8), Vector2(7, 10), Vector2(11, 8), Vector2(14, 10)]],
+	"tree": [["L", Vector2(7, 0), Vector2(12, 8), Vector2(2, 8), Vector2(7, 0)], ["L", Vector2(7, 4), Vector2(13, 12), Vector2(1, 12), Vector2(7, 4)], ["L", Vector2(7, 12), Vector2(7, 14)]],
+	"sun": [["C", 7, 7, 3.2], ["L", Vector2(7, 0), Vector2(7, 2)], ["L", Vector2(7, 12), Vector2(7, 14)], ["L", Vector2(0, 7), Vector2(2, 7)], ["L", Vector2(12, 7), Vector2(14, 7)],
+			["L", Vector2(2, 2), Vector2(3, 3)], ["L", Vector2(11, 11), Vector2(12, 12)], ["L", Vector2(12, 2), Vector2(11, 3)], ["L", Vector2(2, 12), Vector2(3, 11)]],
+	"water_can": [["L", Vector2(4, 1), Vector2(10, 1)], ["L", Vector2(3, 3), Vector2(11, 3), Vector2(11, 13), Vector2(3, 13), Vector2(3, 3)], ["R", 5, 7, 4, 4]],
+	"bolt": [["L", Vector2(9, 0), Vector2(3, 8), Vector2(7, 8), Vector2(5, 14), Vector2(11, 6), Vector2(7, 6), Vector2(9, 0)]],
+}
+
+
+## the icon as a texture (15 x 15, white on clear; tinted when drawn)
+static func icon_tex(name: String) -> Texture2D:
+	if _icons.has(name):
+		return _icons[name]
+	var img := Image.create(15, 15, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var on := Color(1, 1, 1, 1)
+	for s in ICONS.get(name, ICONS["more"]):
+		match String(s[0]):
+			"L":
+				for i in range(1, s.size() - 1):
+					_line(img, s[i], s[i + 1], on)
+			"C":
+				var c := Vector2(s[1], s[2])
+				var r: float = s[3]
+				for y in 15:
+					for x in 15:
+						var d := Vector2(x, y).distance_to(c)
+						if absf(d - r) < 0.55:
+							img.set_pixel(x, y, on)
+			"D":
+				var c2 := Vector2(s[1], s[2])
+				for y in 15:
+					for x in 15:
+						if Vector2(x, y).distance_to(c2) <= float(s[3]) + 0.25:
+							img.set_pixel(x, y, on)
+			"R":
+				for y in range(int(s[2]), int(s[2]) + int(s[4])):
+					for x in range(int(s[1]), int(s[1]) + int(s[3])):
+						if x >= 0 and y >= 0 and x < 15 and y < 15:
+							img.set_pixel(x, y, on)
+	var t := ImageTexture.create_from_image(img)
+	_icons[name] = t
+	return t
+
+
+static func _line(img: Image, p0: Vector2, p1: Vector2, col: Color) -> void:
+	var x0 := int(round(p0.x))
+	var y0 := int(round(p0.y))
+	var x1 := int(round(p1.x))
+	var y1 := int(round(p1.y))
+	var dx := absi(x1 - x0)
+	var dy := -absi(y1 - y0)
+	var sx := 1 if x0 < x1 else -1
+	var sy := 1 if y0 < y1 else -1
+	var err := dx + dy
+	while true:
+		if x0 >= 0 and y0 >= 0 and x0 < 15 and y0 < 15:
+			img.set_pixel(x0, y0, col)
+		if x0 == x1 and y0 == y1:
+			break
+		var e2 := 2 * err
+		if e2 >= dy:
+			err += dy
+			x0 += sx
+		if e2 <= dx:
+			err += dx
+			y0 += sy
+
+
+## draw an icon centred at c, about size_pt points tall, snapped to whole screen pixels per icon pixel (crisp)
+static func icon(ci: CanvasItem, name: String, c: Vector2, size_pt: float, col: Color) -> void:
+	var want := pt(size_pt) * phys / 15.0                 # screen pixels per icon pixel
+	var px := maxf(1.0, round(want)) / maxf(phys, 0.001)   # back in game px
+	var s := px * 15.0
+	var tl := c - Vector2(s, s) * 0.5
+	if phys > 0.0:
+		tl = (tl * phys).round() / phys
+	ci.draw_texture_rect(icon_tex(name), Rect2(tl, Vector2(s, s)), false, col)

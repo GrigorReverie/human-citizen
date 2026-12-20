@@ -996,9 +996,26 @@ func _make_hud() -> void:
 	_hud.add_child(_hint)
 	if main.opts.get("hud", "1") == "0":
 		box.visible = false
+	# the V3 interface (pixel/ui/v3_hud.gd) shows the rover's buttons by the right thumb and its words as bubbles
+	if main.has_method("ui_actions"):
+		box.visible = false
+		box.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _say(t: String) -> void:
+	if main.get("hud") != null:
+		# "Name: words" -> a bubble over that crew member (or the rover)
+		var who: Node3D = self
+		var name := ""
+		var words := t
+		var cut := t.find(": ")
+		if cut > 0 and cut < 12:
+			name = t.substr(0, cut)
+			words = t.substr(cut + 2)
+			if crew.has(name) and crew[name]["state"] != "in":
+				who = crew[name]["node"]
+		main.hud.say(who, name, words, 4.0)
+		return
 	_hint.text = t
 	_say_t = 4.0
 

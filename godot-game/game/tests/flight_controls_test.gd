@@ -14,9 +14,8 @@ func ok(c: bool, what: String) -> void:
 		fails += 1
 
 func press(n: String, on: bool) -> void:
-	var b: Button = main._btn[n]
-	b.button_pressed = on
-	b.emit_signal("button_down" if on else "button_up")
+	# the V3 climb / descend rocker (pixel/ui/v3_hud.gd)
+	main.hud.hold_rocker((1.0 if n == "up" else -1.0) if on else 0.0)
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
