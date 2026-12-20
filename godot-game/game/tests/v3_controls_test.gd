@@ -90,6 +90,21 @@ func _process(_d):
 				mark["v"] = absf(main.rover.speed)
 			470:
 				ok(absf(main.rover.speed) < float(mark["v"]) * 0.6 + 0.3, "let go = she rolls to a stop (%.1f -> %.1f m/s)" % [mark["v"], main.rover.speed])
+				# tap to go in the rover (Grigor 12-20 19:59Z)
+				main.ctl.set_move_mode("tap")
+				var rp: Vector3 = main.rover.position
+				var gp := Vector3(rp.x + 45, 0, rp.z + 20)
+				gp.y = main.ground.height_at(gp.x, gp.z)
+				mark["goal"] = gp
+				mark["d0"] = Vector2(rp.x - gp.x, rp.z - gp.z).length()
+				var spg: Vector2 = main.rig.camera.unproject_position(gp)
+				touch(25, spg, true)
+				touch(25, spg, false)
+			760:
+				var rp2: Vector3 = main.rover.position
+				var dn := Vector2(rp2.x - mark["goal"].x, rp2.z - mark["goal"].z).length()
+				ok(dn < 8.0, "tap mode: a tap on the land drives her there (%.0f -> %.0f m)" % [mark["d0"], dn])
+				main.ctl.set_move_mode("stick")
 				print("DONE fails=%d" % fails)
 				quit(1 if fails > 0 else 0)
 	else:
