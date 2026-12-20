@@ -63,7 +63,7 @@ func _process(_d):
 		ok(absf(fl.call(17.5, 41.6) + 1.0) < 0.05, "the hall below it is sunk 1 m (%.2f)" % fl.call(17.5, 41.6))
 		ok(fl.call(20.5, 30.0) > 0.8 and fl.call(20.5, 30.0) < 2.4, "the scree climbs (%.2f)" % fl.call(20.5, 30.0))
 		ok(not sc.cave_step_ok(w(20.9, 37.0), w(21.0, 36.2)), "no walking up the drop's face")
-		ok(not sc.cave_step_ok(w(21.0, 35.9), w(21.0, 36.9)), "no walking off the drop (until the gameplay does falls)")
+		ok(sc.cave.get("falls", false) == (main.play != null) and (sc.cave.get("falls", false) or not sc.cave_step_ok(w(21.0, 35.9), w(21.0, 36.9))), "walking off the drop is the gameplay's fall (play.cave.deep); without it, no walking off")
 		sc.cave["falls"] = true
 		ok(sc.cave_step_ok(w(21.0, 35.9), w(21.0, 36.9)), "with falls on he can step off it")
 		sc.cave.erase("falls")

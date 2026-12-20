@@ -42,6 +42,7 @@ var _nodes: Array = []
 var _rope_node: MeshInstance3D
 var _block_said := 0.0
 var _t := 0.0
+var deep: V3CaveDeep                 # cave round 8: falls, the ledge rope, scree, squeeze, bad air, torch cells
 
 
 ## a cave point (local metres) in the world (x, z), and back
@@ -112,6 +113,9 @@ func setup(m: Node3D, p: Node) -> void:
 	k.FINDS["cave_pit"] = {"pos": pt(pit()[0], pit()[1]), "needs": "", "items": {"sample": 2, "medkit": 1, "lamp": 1},
 		"title": "Bottom of the pit", "again": 0.0, "hidden": true,
 		"text": "At the bottom: a climber's drop bag, rotted at the seams. Two bagged rock samples, a sealed med kit and a hand lamp that still lights."}
+	deep = V3CaveDeep.new()
+	add_child(deep)
+	deep.setup(m, p, self)
 
 
 func _cap() -> Vector2:
@@ -158,15 +162,25 @@ func air_temp() -> float:
 
 
 func speed_factor() -> float:
-	return CRAWL_SPEED if in_crawl else 1.0
+	return (CRAWL_SPEED if in_crawl else 1.0) * deep.speed_factor()
 
 
 func can_run() -> bool:
-	return not in_crawl and doing == ""
+	return not in_crawl and doing == "" and deep.can_run()
 
 
 func stance() -> int:
-	return 1 if in_crawl or doing != "" else 0
+	return maxi(1 if in_crawl or doing != "" else 0, deep.stance())
+
+
+## on the rope at the ledge: the valley lets the climb up the drop's face through
+func rope_step() -> bool:
+	return deep.rope_step()
+
+
+## the torch's cell (1 full .. 0 flat); the valley scales the torch by this
+func torch_k() -> float:
+	return deep.torch_k()
 
 
 ## a step on foot: the frame pack will not go into the crawl
@@ -181,7 +195,7 @@ func step(from: Vector3, to: Vector3) -> Vector3:
 			play.note("The expedition frame will not go through the crawl. Leave it with the ship.")
 			_block_said = 4.0
 		return from
-	return to
+	return deep.step(from, to)
 
 
 func lamps() -> Array:
@@ -384,13 +398,15 @@ func markers() -> Array:
 		if cp.distance_to(p) < 3.0:
 			out.append({"title": "Hand lamp", "key": "lamp_%d" % i, "pos": _y(p, 0.9), "icon": "torch", "r": 3.0,
 				"items": [["TAKE LAMP", "lamp_take:%d" % i, true]]})
+	out.append_array(deep.markers())
 	return out
 
 
 func self_items() -> Array:
+	var out := deep.self_items()
 	if on_foot() and play.kit.pack.count("lamp") > 0:
-		return [["SET DOWN LAMP", "lamp_set", false]]
-	return []
+		out.append(["SET DOWN LAMP", "lamp_set", false])
+	return out
 
 
 func press(id: String) -> String:
@@ -402,24 +418,27 @@ func press(id: String) -> String:
 		"cave_look_pit": return "A pit, %.1f m sheer, its floor lost in the dark. A rope tied off at the lip would get you down and back." % PIT_DEPTH
 		"lamp_set": return set_lamp()
 		"lamp_take": return take_lamp(int(a[1]) if a.size() > 1 else -1)
-	return ""
+	return deep.press(id)
 
 
 func journal() -> Dictionary:
-	return {"entered": entered_h >= 0.0, "pit": climbed, "crawl": play.kit.taken.has("cave_crawl") or play.kit.opened.has("cave_crawl")}
+	var j := {"entered": entered_h >= 0.0, "pit": climbed, "crawl": play.kit.taken.has("cave_crawl") or play.kit.opened.has("cave_crawl")}
+	j.merge(deep.journal())
+	return j
 
 
 func save_state() -> Dictionary:
 	var lp := []
 	for p in lamps_down:
 		lp.append([p.x, p.y])
-	return {"entered_h": entered_h, "rigged": rigged, "climbed": climbed, "lamps": lp}
+	return {"entered_h": entered_h, "rigged": rigged, "climbed": climbed, "lamps": lp, "deep": deep.save_state()}
 
 
 func load_state(d) -> void:
 	if typeof(d) != TYPE_DICTIONARY:
 		return
 	entered_h = float(d.get("entered_h", -1.0))
+	deep.load_state(d.get("deep", {}))
 	climbed = bool(d.get("climbed", false))
 	lamps_down.clear()
 	for e in d.get("lamps", []):

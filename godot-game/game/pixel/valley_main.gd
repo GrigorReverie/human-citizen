@@ -810,7 +810,7 @@ func _walk(delta: float) -> void:
 				_steep_t = 0.0
 				if _cliff_locked(captain.position):
 					_free_t = 2.5
-		if not trapped and not scatter.cave_step_ok(captain.position, np):
+		if not trapped and not scatter.cave_step_ok(captain.position, np) and not (play != null and play.cave.rope_step()):
 			np = captain.position                       # a drop's face, the ledge (round 8 cave)
 		var k := ground.kinds_at(np.x, np.z)
 		var cw := scatter.cave_water(np.x, np.z)       # cave water deeper than 1.2 m: swim, like the creek
@@ -1234,6 +1234,10 @@ func _torch() -> void:
 	in_cave_dark = walk_in != null and walk_in.cave_fade() > 0.2      # the torch comes on in the cave, day or night
 	t.power = 1.6 * (1.0 - 0.75 * wf)
 	t.reach = 30.0 - 22.0 * wf
+	if play != null and play.cave != null:
+		var ck: float = play.cave.torch_k()          # the torch's cell running down (pixel/play/v3_cave_deep.gd)
+		t.power *= ck
+		t.reach *= lerpf(0.25, 1.0, ck)
 	# held low and nearly level: the beam rakes along the ground instead of making a pool at his feet
 	var f: Vector2 = captain.facing
 	lights.torch_tilt = -0.15

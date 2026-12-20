@@ -63,7 +63,7 @@ func setup(m: Node3D, p: Node) -> void:
 	main = m
 	play = p
 	pack = Pack.new("field")
-	for e in [["water", 1], ["meal", 1], ["lamp", 1], ["chalk", 3], ["multitool", 1], ["sidearm", 1], ["ammo", 2], ["beacon", 1]]:
+	for e in [["water", 1], ["meal", 1], ["lamp", 1], ["chalk", 3], ["multitool", 1], ["sidearm", 1], ["ammo", 2], ["beacon", 1], ["cell", 1]]:
 		pack.add(e[0], e[1])
 	_start_sf = pack.speed_factor()
 	brask = ShipState.new()
@@ -78,6 +78,7 @@ func setup(m: Node3D, p: Node) -> void:
 	brask.locker.add("beacon", 4)
 	brask.locker.add("rope", 1)
 	brask.supplies.add("chalk", 2)
+	brask.supplies.add("cell", 3)
 	brask.supplies.add("filter", 1)
 	rover_box = Items.Store.new("Rover box", 16)
 	rover_box.add("water", 2)

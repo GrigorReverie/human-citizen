@@ -31,12 +31,14 @@ const TABLE := {
 	"multitool": ["Tessel multitool", 1, "tool"],
 	"scrap": ["Scrap metal", 2, "cargo"],
 	"forage": ["Wild roots", 1, "food"],
+	"cell": ["Lamp cell", 1, "tool"],
+	"survey": ["Survey case", 2, "cargo"],
 }
 
 ## kg each (default: 0.4 per size unit)
 const KG := {"meal": 0.4, "water": 1.0, "medkit": 0.6, "o2can": 2.2, "rope": 2.5, "lamp": 0.5, "cutter": 0.8, "scanner": 0.7,
 	"patch": 0.5, "coil": 3.0, "seal": 0.4, "filter": 1.0, "crate": 14.0, "sample": 2.0, "ammo": 0.3, "sidearm": 0.9,
-	"chalk": 0.1, "beacon": 0.3, "wrench": 0.9, "driver": 0.3, "sealant": 0.7, "pry": 1.1, "multitool": 0.5, "scrap": 3.0, "forage": 0.3}
+	"chalk": 0.1, "beacon": 0.3, "wrench": 0.9, "driver": 0.3, "sealant": 0.7, "pry": 1.1, "multitool": 0.5, "scrap": 3.0, "forage": 0.3, "cell": 0.2, "survey": 3.0}
 
 
 static func kg_of(id: String) -> float:

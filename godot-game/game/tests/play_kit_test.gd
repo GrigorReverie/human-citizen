@@ -143,6 +143,7 @@ func _process(_d) -> bool:
 				ok(_mk("find_camp_cache").is_empty(), "the tin is empty now")
 				# the wreck hatch: pry it with the bar from the ship
 				kit.pack.add("pry", 1)
+				kit.pack.take("cell", kit.pack.count("cell"))     # the spare torch cell (cave round 8) out: same room as before
 				_put(kit.FINDS["wreck_hatch"]["pos"] + Vector2(1.0, 0.0))
 			if k == 247:
 				var r: String = main.play.press("tool:wreck_hatch")

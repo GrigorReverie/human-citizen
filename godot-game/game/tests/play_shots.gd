@@ -16,6 +16,9 @@ var SHOTS := [
 ]
 var out := "/tmp/ps"
 const CAVE_SHOTS := [
+	["deep_ledge", {"t": "14", "at": "451.5,-85.4", "zoom": "22", "hud": "0"}, "deep_ledge"],
+	["deep_camp", {"t": "14", "at": "449,-91.6", "zoom": "22", "hud": "0"}, "deep_camp"],
+	["deep_squeeze", {"t": "14", "at": "428.5,-88.6", "zoom": "20", "hud": "0"}, "deep_squeeze"],
 	["props_flat", {"t": "10", "at": "-60,80", "zoom": "22", "hud": "0"}, "props_flat"],
 	["props_cover", {"t": "16.5", "at": "-60,80", "zoom": "16", "hud": "0"}, "props_cover"],
 	["cave_lamp", {"t": "14", "at": "429,-63.5", "zoom": "22", "hud": "0"}, "cave_lamp"],
@@ -168,6 +171,30 @@ func _process(_d) -> bool:
 		print("cover rock ", best["id"], " at ", best["pos"])
 	if what == "props_cover" and f == 255:
 		print("stance ", main.play.stance(), " combat ", main.play.combat.stance(), " v ", main.play.combat._cap_v)
+	if what.begins_with("deep_") and f == 15:
+		var dp = main.play.cave.deep
+		if what == "deep_ledge":
+			var tp: Vector2 = dp.top_spot()
+			main.captain.position = Vector3(tp.x, main.play.cave._floor(tp.x, tp.y), tp.y)
+			main.play.kit.pack.add("rope", 1)
+			main.play.press("cave_tie")
+			var dn: Vector2 = -dp.drop_info()["up"]
+			main.captain.facing = dn
+			main.cs.facing = dn
+		elif what == "deep_camp":
+			main.captain.facing = Vector2(0.2, -1).normalized()
+			main.cs.facing = main.captain.facing
+			dp.cell = 1.0
+		else:
+			var sq: Array = main.play.cave.spec()["squeeze"][0]
+			var mouth := V3Cave.pt(sq[1], sq[2])
+			var inn := V3Cave.pt(sq[3], sq[4])
+			main.captain.position = Vector3(mouth.x, main.play.cave._floor(mouth.x, mouth.y), mouth.y)
+			main.play.press("cave_pack_off")
+			var q := mouth.lerp(inn, 0.3)
+			main.captain.position = Vector3(q.x, main.play.cave._floor(q.x, q.y), q.y)
+			main.captain.facing = (inn - mouth).normalized()
+			main.cs.facing = main.captain.facing
 	if what == "cave_lamp" and f == 15:
 		main.captain.facing = Vector2(-0.3, 1).normalized()
 		main.cs.facing = main.captain.facing
