@@ -272,6 +272,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 		p.add(e[0], Vector3(ex, Y.call(ex, ez), ez), e[3], rng.randf() < 0.5)
 	_forest_kit(lamps, Y)
 	_ruins(lamps, Y)
+	_creek_kit(Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -287,9 +288,10 @@ func fixed(pieces_parked_ship: bool) -> Array:
 ## trail posts along the worn path up the creek (the path leads here; Grigor's world-trails idea).
 func _forest_kit(lamps: Array, Y: Callable) -> void:
 	var cz := ValleyMap.creek_z(BRIDGE_X)
-	var by := (float(Y.call(BRIDGE_X, cz - 6.2)) + float(Y.call(BRIDGE_X, cz + 6.2))) * 0.5
-	p.add("for_bridge_ns", Vector3(BRIDGE_X, by, cz), 1.0)
-	decks.append({"c": Vector3(BRIDGE_X, by, cz), "half": 6.0, "w": 0.72, "h": 1.0})
+	var bk := 1.3                                 # drawn 12 m: x1.3 so both ends land on dry bank (the wet band is ~15 m)
+	var by := (float(Y.call(BRIDGE_X, cz - 6.2 * bk)) + float(Y.call(BRIDGE_X, cz + 6.2 * bk))) * 0.5
+	p.add("for_bridge_ns", Vector3(BRIDGE_X, by, cz), bk)
+	decks.append({"c": Vector3(BRIDGE_X, by, cz), "half": 6.0 * bk, "w": 0.72 * bk, "h": 1.0 * bk, "top": 0.15 * bk})
 	var hc := HUNT_CAMP
 	for e in [["for_leanto", -2.0, 2.5, false], ["for_logbench", 4.0, -1.0, false], ["for_woodpile", -6.0, -1.5, false],
 			["for_stump", 2.0, 5.5, true], ["for_shrooms", -5.5, -7.0, false]]:
@@ -332,6 +334,47 @@ func _ruins(lamps: Array, Y: Callable) -> void:
 		var gx: float = r.x + g[0]
 		var gz: float = r.y + g[1]
 		lamps.append([Vector3(gx, Y.call(gx, gz) + g[2], gz + 0.4), Color(0.62, 0.42, 0.95) * 0.35, 3.5, 0.0])
+	# a survey team's camp by the ruins (the camp kit: same pieces the captain can pitch himself)
+	var c := r + Vector2(-20.0, 18.0)
+	for e in [["cmp_tent", 0.0, 0.0], ["cmp_tarp", 4.5, 1.0], ["cmp_chair", 4.0, 0.6], ["cmp_stove", 5.2, -0.4],
+			["cmp_case", 2.4, 2.2], ["cmp_solar", -3.0, 1.5], ["cmp_lantern", 2.2, -1.6], ["cmp_beacon", -2.5, -2.5]]:
+		var ex: float = c.x + float(e[1])
+		var ez: float = c.y + float(e[2])
+		p.add(e[0], Vector3(ex, Y.call(ex, ez), ez), 1.0)
+	lamps.append([Vector3(c.x + 2.6, Y.call(c.x + 2.2, c.y - 1.6) + 1.7, c.y - 1.6), Color(1.0, 0.72, 0.40) * 0.9, 7.0, 0.0])
+	lamps.append([Vector3(c.x - 2.5, Y.call(c.x - 2.5, c.y - 2.5) + 3.2, c.y - 2.5), Color(1.0, 0.62, 0.20) * 0.4, 4.0, 0.0])
+	solids.append(Rect2(c.x - 1.3, c.y - 1.3, 2.6, 2.6))     # the tent
+
+
+## round 10 creek kit (PC-rendered): the seep pool is where Halden fishes and draws water: a plank jetty out over the
+## pool (walk out on it), an upturned skiff on trestles, a fish trap, a drying rack, a hand pump with its pipe in the
+## water; stepping stones over the creek where the worn path meets it; flood depth posts; a driftwood tangle at a bend.
+func _creek_kit(Y: Callable) -> void:
+	# the pool's north shore is low and flat (the south side climbs the valley wall): jetty and gear go there
+	var pl := ValleyMap.POOL
+	var at := func(a: float, r: float) -> Vector3:
+		var x := pl.x + cos(deg_to_rad(a)) * r
+		var z := pl.y + sin(deg_to_rad(a)) * r
+		return Vector3(x, Y.call(x, z), z)
+	var jc: Vector3 = at.call(270.0, 40.5)
+	jc.y = Y.call(jc.x, jc.z - 3.4)                  # the jetty's land end sits on the bank
+	p.add("crk_jetty", jc, 1.0)
+	decks.append({"c": jc, "half": 3.4, "w": 0.75, "h": 0.0, "top": 0.58})
+	for e in [["crk_skiff", 255.0, 49.0, false], ["crk_trap", 282.0, 44.5, true], ["crk_rack", 297.0, 51.0, false],
+			["crk_intake", 246.0, 45.0, false]]:
+		p.add(e[0], at.call(e[1], e[2]), 1.0, e[3])
+	# stepping stones out over the shallows of the pool's flat north-west shore (in the creek channel the banks in
+	# front hid the lower half of a long north-south picture)
+	var sc: Vector3 = at.call(300.0, 44.0)
+	sc.y += 0.3
+	p.add("crk_stones", sc, 1.3)
+	decks.append({"c": sc, "half": 4.4, "w": 0.6, "h": 0.0, "top": 0.32})
+	var px := 700.0
+	var pz := ValleyMap.creek_z(px) + 2.5
+	p.add("crk_posts", Vector3(px, Y.call(px, pz), pz), 1.0)
+	var dx := 1000.0
+	var dz := ValleyMap.creek_z(dx) - 7.0
+	p.add("crk_drift", Vector3(dx, Y.call(dx, dz), dz), 1.0, true)
 
 
 ## the walkable deck under (x, z): its top y, or NAN (the footbridge's arch: ends on the banks, 1 m up in the middle)
@@ -342,7 +385,7 @@ func deck_y(x: float, z: float) -> float:
 		var hf: float = d["half"]
 		if absf(x - c.x) < float(d["w"]) and absf(s) < hf + 0.4:
 			var u := clampf(s / hf, -1.0, 1.0)
-			return c.y + 0.15 + float(d["h"]) * (1.0 - u * u)
+			return c.y + float(d.get("top", 0.15)) + float(d["h"]) * (1.0 - u * u)
 	return NAN
 
 

@@ -45,6 +45,7 @@ const CLASS := {
 	"for_stump": ["trunk", -0.5, 0.6], "for_woodpile": ["rock", 0.55, 1.0], "for_stand": ["trunk", -0.45, 1.0],
 	"ruin_wall": ["rock", 0.45, 2.4], "ruin_columns": ["rock", 0.45, 1.0], "ruin_tank": ["rock", 0.55, 1.5],
 	"ruin_pylon": ["trunk", -0.6, 1.0], "ruin_plate": ["rock", 0.5, 1.0],
+	"crk_skiff": ["rock", 0.45, 1.1], "crk_drift": ["trunk", -0.6, 0.5], "crk_intake": ["trunk", -0.4, 1.0],
 }
 ## brush that hides a crouched man (tall enough)
 const HIDE := {"sage_bush": 0.5, "dead_shrub": 0.35, "dry_grass": 0.3, "berry_bush": 0.55, "pampas": 0.6, "reeds_a": 0.55,
