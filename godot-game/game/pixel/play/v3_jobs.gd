@@ -291,7 +291,7 @@ func markers() -> Array:
 			items.append(["TAKE: %s · %d cr" % [offers[i]["title"], offers[i]["pay"]], "job_take:%d" % i, i == 0])
 		if not active.is_empty():
 			items.append(["DROP: %s" % active["title"], "job_drop", false])
-		out.append({"key": "job_board", "pos": Vector3(BOARD.x, main.ground.height_at(BOARD.x, BOARD.y) + 1.6, BOARD.y), "icon": "board", "r": REACH, "items": items})
+		out.append({"title": "Job board", "key": "job_board", "pos": Vector3(BOARD.x, main.ground.height_at(BOARD.x, BOARD.y) + 1.6, BOARD.y), "icon": "board", "r": REACH, "items": items})
 	if active.is_empty() or not main.captain.visible:
 		return out
 	var cp := _cap2()
@@ -300,12 +300,12 @@ func markers() -> Array:
 		"haul":
 			if main._parked and cp.distance_to(_ship2()) < SHIP_REACH + 10.0:
 				if active["stage"] == "load" and _ship2().distance_to(ValleyMap.PAD) < PAD_NEAR:
-					out.append({"key": "job_load", "pos": ramp, "icon": "crate", "r": SHIP_REACH, "items": [["LOAD CRATES", "job_load", true]]})
+					out.append({"title": "Cargo", "key": "job_load", "pos": ramp, "icon": "crate", "r": SHIP_REACH, "items": [["LOAD CRATES", "job_load", true]]})
 				elif active["stage"] == "aboard" and _ship2().distance_to(ValleyMap.CLEARING) < CAMP_NEAR:
-					out.append({"key": "job_unload", "pos": ramp, "icon": "crate", "r": SHIP_REACH, "items": [["UNLOAD CRATES", "job_unload", true]]})
+					out.append({"title": "Cargo", "key": "job_unload", "pos": ramp, "icon": "crate", "r": SHIP_REACH, "items": [["UNLOAD CRATES", "job_unload", true]]})
 		"salvage":
 			if active["stage"] == "go" and cp.distance_to(ValleyMap.WRECK) < WRECK_REACH + 6.0:
-				out.append({"key": "job_search", "pos": Vector3(ValleyMap.WRECK.x, main.ground.height_at(ValleyMap.WRECK.x, ValleyMap.WRECK.y) + 1.5, ValleyMap.WRECK.y), "icon": "search", "r": WRECK_REACH, "items": [["SEARCH THE WRECK", "job_search", true]]})
+				out.append({"title": "Wreck", "key": "job_search", "pos": Vector3(ValleyMap.WRECK.x, main.ground.height_at(ValleyMap.WRECK.x, ValleyMap.WRECK.y) + 1.5, ValleyMap.WRECK.y), "icon": "search", "r": WRECK_REACH, "items": [["SEARCH THE WRECK", "job_search", true]]})
 		"find":
 			if not kesh.is_empty() and kesh["state"] == "lost":
 				var kp: Vector3 = kesh["node"].global_position
@@ -313,7 +313,7 @@ func markers() -> Array:
 					out.append({"key": "job_kesh", "pos": kp + Vector3(0, 1.9, 0), "icon": "talk", "r": 3.5, "items": [["FOLLOW ME", "job_follow", true], ["TALK", "job_kesh_talk", false]], "node": kesh["node"], "name": "Kesh"})
 		"survey":
 			if cp.distance_to(ValleyMap.MESA) < MESA_REACH + 10.0:
-				out.append({"key": "job_survey", "pos": main.captain.global_position + Vector3(0, 2.2, 0), "icon": "scan", "r": MESA_REACH, "items": [["RUN THE SURVEY", "job_survey", true]]})
+				out.append({"title": "Survey", "key": "job_survey", "pos": main.captain.global_position + Vector3(0, 2.2, 0), "icon": "scan", "r": MESA_REACH, "items": [["RUN THE SURVEY", "job_survey", true]]})
 	return out
 
 
