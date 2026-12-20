@@ -41,7 +41,7 @@ func setup(m: Node3D) -> void:
 	_rng.seed = 2207
 	var road_z: float = ValleyMap.ROAD_Z
 	for d in main.scatter.doors:
-		if d.z < road_z:               # north of the road: door opens south onto it
+		if d.z < road_z and _clear_south(d, road_z):   # north of the road, nothing in the way down to it
 			_spots.append(Vector2(d.x, d.z))
 	for x in [48.0, 70.0, 92.0, 118.0, 134.0, 160.0]:
 		_spots.append(Vector2(x, road_z + _rng.randf_range(-1.6, 1.6)))
@@ -177,6 +177,18 @@ func _walk(f: Dictionary, delta: float, near: bool) -> float:
 	f["p"] = p + to.normalized() * step
 	f["face"] = to.normalized()
 	return WALK
+
+
+## walkers go straight south from a door to the road: skip doors with a building in the way (the greenhouse
+## behind the office)
+func _clear_south(d: Vector3, road_z: float) -> bool:
+	var z := d.z + 0.3
+	while z < road_z:
+		for r in main.scatter.solids:
+			if (r as Rect2).has_point(Vector2(d.x, z)):
+				return false
+		z += 0.5
+	return true
 
 
 ## door (or road point) -> straight onto the road -> along it -> straight up to the next stop

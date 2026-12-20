@@ -257,6 +257,15 @@ func _walk_in(id: String, at: Vector3, ins: Dictionary) -> void:
 	var w: Array = ins["walls"]
 	var t := 0.25
 	var pad := 0.22                   # the captain's half width
+	for r in ins.get("solid", []):    # extra walls (the dome's porch sides)
+		solids.append(L.call(r[0], r[1], r[2], r[3], pad))
+	if ins.has("round"):
+		_round_walls(at, float(ins["round"]) + 0.2, ins["doors"], pad)
+		for b in ins.get("blocks", []):
+			solids.append(L.call(b[0], b[1], b[2], b[3], 0.15))
+		inside.append({"id": id, "cut": str(ins["cut"]), "p": at, "spec": ins, "round": float(ins["round"]),
+			"rect": Rect2(at.x + w[0], at.z - w[3], w[2] - w[0], w[3] - w[1])})
+		return
 	solids.append(L.call(w[0], w[3] - t, w[2], w[3], pad))      # north
 	solids.append(L.call(w[2] - t, w[1], w[2], w[3], pad))      # east
 	solids.append(L.call(w[0], w[1], w[0] + t, w[3], pad))      # west
@@ -271,6 +280,23 @@ func _walk_in(id: String, at: Vector3, ins: Dictionary) -> void:
 		solids.append(L.call(b[0], b[1], b[2], b[3], 0.15))
 	inside.append({"id": id, "cut": str(ins["cut"]), "p": at, "spec": ins,
 		"rect": Rect2(at.x + w[0], at.z - w[3], w[2] - w[0], w[3] - w[1])})
+
+
+## a round wall (the dome) as a ring of small squares around (at, r), open where a south door is
+func _round_walls(at: Vector3, r: float, doors: Array, pad: float) -> void:
+	var n := 40
+	var hs := PI * r / n + 0.05
+	for i in n:
+		var a := TAU * (float(i) + 0.5) / n
+		var lx := cos(a) * r
+		var ly := sin(a) * r
+		var open := false
+		for dr in doors:
+			if ly < 0.0 and absf(lx - float(dr[0])) < float(dr[1]) * 0.5 + hs:
+				open = true
+		if open:
+			continue
+		solids.append(Rect2(at.x + lx - hs - pad, at.z - ly - hs - pad, (hs + pad) * 2.0, (hs + pad) * 2.0))
 
 
 ## Halden's outpost (phase 2 round 1): version 2's plan (halden.gd _outpost) at the same places, drawn with the
@@ -304,6 +330,8 @@ func _halden(lamps: Array, Y: Callable) -> void:
 		["town_stall", 106.0, -22.5, [[0.0, -0.6, 0.9]]],
 		["town_watertower", 70.0, -50.0, []],
 		["town_pump", 60.0, -9.0, [[0.0, 0.1, 1.0]]],
+		["town_greenhouse", 82.0, -52.0, [[-3.0, -3.0, 1.2]]],                 # round 6: food grown behind the office
+		["town_dish", 106.0, -54.0, []],                                       # round 6: the comms dish
 	]
 	for b in B:
 		var id: String = b[0]
@@ -327,6 +355,8 @@ func _halden(lamps: Array, Y: Callable) -> void:
 			var lp := Vector3(x + dl[0], Y.call(x, z) + 2.4, z - dl[1] + 0.6)
 			lamps.append([lp, Color(1.0, 0.72, 0.40) * dl[2], 7.0, 0.0])
 			doors.append(Vector3(x + dl[0], Y.call(x, z), z - dl[1] + 1.4))
+	# round 6: the greenhouse glows through its glass at night (a soft warm pool all round it)
+	lamps.append([Vector3(82.0, Y.call(82.0, -52.0) + 2.2, -52.0), Color(1.0, 0.80, 0.52) * 1.3, 10.0, 0.0])
 	# solar field: 4 tables of 3 panels
 	for row in 4:
 		var sz := -9.0 + row * 4.2

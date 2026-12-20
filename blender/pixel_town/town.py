@@ -535,11 +535,18 @@ def cut_building(b, spec):
     x0, y0, x1, y1 = spec["inner"]
     zf = spec["floor"]
     back = spec["back"]
-    cutters = [
-        _cutter(x0, y0, zf, x1, y1, 60.0),                       # the room's air (solid wall boxes are filled)
-        _cutter(-60.0, -60.0, STUB, x1, y1, 60.0),               # camera side above the stub (keeps N + E walls)
-        _cutter(-60.0, -60.0, back, 60.0, 60.0, 60.0),           # roof and anything above the back walls
-    ]
+    if spec.get("round"):
+        cutters = [
+            _dome_cutter(spec["round"], spec.get("dome_h", 4.6), 0.2),   # round room air (follows the shell in)
+            _half_cutter(0.0, STUB),                             # camera half above the stub (keeps the NE curve)
+            _cutter(-60.0, -60.0, back, 60.0, 60.0, 60.0),
+        ]
+    else:
+        cutters = [
+            _cutter(x0, y0, zf, x1, y1, 60.0),                   # the room's air (solid wall boxes are filled)
+            _cutter(-60.0, -60.0, STUB, x1, y1, 60.0),           # camera side above the stub (keeps N + E walls)
+            _cutter(-60.0, -60.0, back, 60.0, 60.0, 60.0),       # roof and anything above the back walls
+        ]
     for dx, gw in spec["doors"]:                                 # doorways open (the door leaf is cut away too)
         cutters.append(_cutter(dx - gw / 2, -60.0, 0.28, dx + gw / 2, y0 + 0.01, 60.0))
     obs = [ob for ob in b.root.children_recursive if ob.type == "MESH"]
@@ -549,6 +556,7 @@ def cut_building(b, spec):
             md.operation = "DIFFERENCE"
             md.object = c
             md.solver = "EXACT"
+            md.use_hole_tolerant = bool(spec.get("round"))       # open shells (the dome, its ribs) cut cleanly
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     for ob in obs:
@@ -1092,6 +1100,312 @@ def in_garage(b, s):
     wall_lamp(b, 5.78, -1.0, zf + 3.4, "W", col=(0.85, 0.92, 0.95))
     s["spots"] = [["mechanic", 1.0, 0.2, 180], ["bench", 2.8, 3.6, 90]]
 
+# ------------------------------------------------------------------ round 6 kinds + walk-ins (rendered on Grigor's PC)
+def _cyl_cutter(cx, cy, r, z0, z1):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=r, depth=z1 - z0, location=(cx, cy, (z0 + z1) / 2))
+    ob = bpy.context.object
+    ob.hide_render = True
+    return ob
+
+
+def _dome_cutter(r, h, z):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=1.0, location=(0, 0, z))
+    ob = bpy.context.object
+    ob.scale = (r, r, h)
+    ob.hide_render = True
+    return ob
+
+
+def _half_cutter(c, z0):
+    """Everything on the camera side of the line x + y = c * sqrt(2) (south-west of it), from z0 up."""
+    n = Vector((1, 1, 0)).normalized()
+    ctr = n * (c - 100.0)
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(ctr.x, ctr.y, (z0 + 60.0) / 2))
+    ob = bpy.context.object
+    ob.scale = (200.0, 400.0, 60.0 - z0)
+    ob.rotation_euler = (0, 0, math.radians(45))
+    ob.hide_render = True
+    return ob
+
+
+def ring_lamp(b, ang, r, z, col=AMBER):
+    """A lamp on a round wall at angle ang (radians from east), facing the room's centre."""
+    x, y = math.cos(ang) * r, math.sin(ang) * r
+    b.box((x, y, z), (0.12, 0.34, 0.22), b.m("lamp_house", GRAPHITE), rot=ang)
+    b.box((x - math.cos(ang) * 0.07, y - math.sin(ang) * 0.07, z - 0.02), (0.04, 0.26, 0.14), b.m("lampglow", col),
+          glow=True, rot=ang)
+    b.lamps.append([round(x - math.cos(ang) * 0.6, 2), round(y - math.sin(ang) * 0.6, 2), round(z, 2), 1.0])
+
+
+def in_dome(b, s):
+    """The habitat dome is Halden's clinic: two med beds against the curved wall, a scanner hood over one, a supply
+    cabinet, a treatment cart, a desk with a terminal, a privacy curtain on a rail, a plant by the door."""
+    zf = s["floor"]
+    R = s["round"]
+    b.cyl((0, 0, zf - 0.01), R - 0.02, 0.04, b.m("floor", (0.56, 0.58, 0.56)), segs=64)
+    rng = random.Random(71)
+    for i in range(7):
+        a = rng.uniform(0, math.tau)
+        rr = rng.uniform(0.5, R - 1.4)
+        b.cyl((math.cos(a) * rr, math.sin(a) * rr, zf + 0.012 + i * 0.0002), rng.uniform(0.5, 1.2), 0.004,
+              b.m("patch%d" % (i % 2), [(0.53, 0.55, 0.53), (0.60, 0.61, 0.59)][i % 2]), segs=20)
+    b.cyl((0, 0, zf + 0.013), 1.6, 0.004, b.m("floorring", (0.46, 0.60, 0.58)), segs=40)
+    b.cyl((0, 0, zf + 0.014), 1.45, 0.004, b.m("floor", (0.56, 0.58, 0.56)), segs=40)
+    # skirting shadow on the back curve
+    for k in range(16):
+        a = math.radians(-35 + k * 8)
+        b.box((math.cos(a) * (R - 0.05), math.sin(a) * (R - 0.05), zf + 0.06), (0.06, 0.7, 0.12), b.m("skirt", GRAPHITE), rot=a)
+    white = b.m("medwhite", (0.84, 0.86, 0.84))
+    frame = b.m("medframe", (0.46, 0.50, 0.52))
+    sheet = b.m("sheet", (0.62, 0.74, 0.80))
+    # bed 1 along the north curve, with the scanner hood
+    for (bx, by, rot) in ((-1.4, 3.3, 0.0), (3.3, -0.2, math.pi / 2)):
+        b.box((bx, by, zf + 0.42), (2.0, 0.9, 0.12), frame, rot=rot)
+        b.box((bx, by, zf + 0.53), (1.9, 0.84, 0.12), sheet, rot=rot)
+        hx, hy = (bx - 0.75, by) if rot == 0 else (bx, by - 0.75)
+        b.box((hx, hy, zf + 0.62), (0.4, 0.6, 0.1) if rot == 0 else (0.6, 0.4, 0.1), white)
+        for sx in (-0.85, 0.85):
+            for sy in (-0.35, 0.35):
+                ox, oy = (sx, sy) if rot == 0 else (sy, sx)
+                b.box((bx + ox, by + oy, zf + 0.2), (0.05, 0.05, 0.4), b.m("tleg", GRAPHITE))
+        if rot == 0:
+            block(b, bx - 1.0, by - 0.45, bx + 1.0, by + 0.45)
+        else:
+            block(b, bx - 0.45, by - 1.0, bx + 0.45, by + 1.0)
+    hood = b.m("hood", (0.70, 0.72, 0.70))
+    for sx in (-0.95, 0.95):
+        b.box((-1.4 + sx, 3.75, zf + 1.1), (0.12, 0.12, 2.2), frame)
+    b.box((-1.4, 3.3, zf + 2.15), (2.1, 1.1, 0.16), hood)
+    b.box((-1.4, 3.3, zf + 2.06), (1.7, 0.7, 0.03), b.m("hoodglow", (0.70, 0.92, 0.90)), glow=True)
+    b.box((-0.1, 3.9, zf + 1.5), (0.5, 0.06, 0.4), b.m("screen", (0.25, 0.62, 0.55)), glow=True)
+    # supply cabinet on the north-east curve, facing the room
+    a = math.radians(45)
+    cx, cy = math.cos(a) * (R - 0.55), math.sin(a) * (R - 0.55)
+    b.box((cx, cy, zf + 1.0), (0.6, 1.6, 2.0), white, rot=a)
+    for k in range(3):
+        z = zf + 0.45 + k * 0.6
+        b.box((cx - math.cos(a) * 0.31, cy - math.sin(a) * 0.31, z), (0.02, 1.5, 0.04), b.m("tleg", GRAPHITE), rot=a)
+    b.box((cx - math.cos(a) * 0.32, cy - math.sin(a) * 0.32, zf + 1.75), (0.02, 0.3, 0.3), b.m("redcross", RED), rot=a)
+    block(b, cx - 0.65, cy - 0.65, cx + 0.65, cy + 0.65)
+    # treatment cart, desk + terminal + chair, an oxygen bottle, the curtain rail, a plant by the door
+    b.box((1.2, 1.8, zf + 0.45), (0.7, 0.5, 0.06), b.m("ctrtop", (0.62, 0.64, 0.64)))
+    b.box((1.2, 1.8, zf + 0.85), (0.7, 0.5, 0.04), b.m("ctrtop", (0.62, 0.64, 0.64)))
+    for sx in (-0.32, 0.32):
+        for sy in (-0.22, 0.22):
+            b.box((1.2 + sx, 1.8 + sy, zf + 0.45), (0.03, 0.03, 0.9), b.m("tleg", GRAPHITE))
+    for k in range(4):
+        b.box((1.0 + k * 0.14, 1.8, zf + 0.93), (0.08, 0.08, 0.12), b.m("item%d" % (k % 3), [RED, SLATE, (0.62, 0.60, 0.55)][k % 3]))
+    block(b, 0.8, 1.5, 1.6, 2.1)
+    b.box((-3.3, 0.6, zf + 0.74), (0.8, 1.6, 0.05), b.m("tabletop", (0.50, 0.50, 0.48)))
+    b.box((-3.3, 0.6, zf + 0.37), (0.7, 1.5, 0.72), b.m("deskbody", (0.42, 0.44, 0.44)))
+    b.box((-3.55, 0.6, zf + 1.05), (0.05, 0.6, 0.4), b.m("screen", (0.25, 0.62, 0.55)), glow=True)
+    block(b, -3.75, -0.25, -2.85, 1.45)
+    chair(b, -2.4, 0.6, zf, math.pi)
+    b.cyl((2.2, 3.4, zf + 0.6), 0.13, 1.2, b.m("o2", (0.30, 0.52, 0.36)), segs=10)
+    b.cyl((2.2, 3.4, zf + 1.25), 0.05, 0.12, b.m("tleg", GRAPHITE), segs=6)
+    cur = b.m("curtain", (0.56, 0.70, 0.70))
+    for k in range(6):
+        a = math.radians(112 + k * 6)
+        b.box((math.cos(a) * 2.9 + 0.6, math.sin(a) * 2.2 + 0.9, zf + 1.1), (0.05, 0.5, 1.8), cur, rot=a + 0.3 * (k % 2))
+    b.cyl((-2.0, -3.2, zf + 0.25), 0.3, 0.5, b.m("pot", RUST), segs=12)
+    for k in range(5):
+        b.dome((-2.0 + rng.uniform(-0.2, 0.2), -3.2 + rng.uniform(-0.2, 0.2), zf + 0.5 + k * 0.12), 0.3 - k * 0.04, 0.3,
+               b.m("leaf%d" % (k % 2), [(0.30, 0.46, 0.26), (0.38, 0.54, 0.30)][k % 2]), segs=10)
+    block(b, -2.35, -3.55, -1.65, -2.85)
+    for ang in (100, 60, 20):
+        ring_lamp(b, math.radians(ang), R - 0.66, zf + 2.3, col=(0.90, 0.95, 0.96))
+    s["spots"] = [["medic", -1.4, 2.4, -90], ["desk", -2.4, 0.6, 180], ["cart", 1.2, 1.2, 90]]
+
+
+def in_shed(b, s):
+    """The vehicle shed becomes a workshop: a cargo hauler parked in the bay, a workbench and tool wall on the back
+    wall, a tyre stack, a parts rack on the east wall, an oil stain and tool chest."""
+    zf = s["floor"]
+    floor(b, s, (0.40, 0.38, 0.35), planks=1.4)
+    b.box((0.3, -0.4, zf + 0.016), (2.6, 1.8, 0.004), b.m("oilstain", (0.24, 0.23, 0.22)))
+    # the hauler: a flatbed with a cab, four wheels
+    hm = b.m("hauler", (0.62, 0.50, 0.22))
+    b.box((-0.4, -0.6, zf + 0.75), (3.6, 1.7, 0.3), hm)
+    b.box((1.0, -0.6, zf + 1.35), (1.0, 1.6, 0.9), b.m("haulcab", (0.58, 0.47, 0.22)))
+    b.box((1.52, -0.6, zf + 1.5), (0.04, 1.3, 0.5), b.m("glass", GLASS))
+    b.box((-1.2, -0.6, zf + 1.05), (1.6, 1.5, 0.3), b.m("crate%s" % str(SLATE), SLATE))
+    for wx in (-1.6, 0.9):
+        for wy in (-1.45, 0.25):
+            b.cyl((wx, wy, zf + 0.38), 0.38, 0.3, b.m("tyre", (0.16, 0.16, 0.17)), segs=14, axis="Y")
+    block(b, -2.2, -1.6, 1.6, 0.4)
+    b.box((-2.2, 2.6, zf + 0.45), (2.8, 0.8, 0.9), b.m("bench", STEEL))
+    b.box((-2.2, 2.6, zf + 0.92), (2.9, 0.86, 0.05), b.m("ctrtop", (0.30, 0.31, 0.32)))
+    b.box((-2.2, 3.06, zf + 1.8), (2.8, 0.04, 1.2), b.m("pegboard", (0.52, 0.44, 0.34)))
+    rng = random.Random(81)
+    for k in range(11):
+        th = rng.uniform(0.25, 0.6)
+        b.box((-3.3 + k * 0.22, 3.02, zf + 2.1 - th / 2), (0.06, 0.03, th), b.m("tool%d" % (k % 3), [STEEL, RED, GRAPHITE][k % 3]))
+    block(b, -3.65, 2.15, -0.75, 3.1)
+    b.box((1.2, 2.7, zf + 0.5), (0.8, 0.5, 1.0), b.m("chest", RED))
+    for k in range(4):
+        b.box((1.2, 2.44, zf + 0.25 + k * 0.22), (0.7, 0.02, 0.03), b.m("tleg", GRAPHITE))
+    block(b, 0.8, 2.45, 1.6, 2.95)
+    shelf(b, 4.35, 0.2, zf, 3.0, 2.4, "W", items=1, seed=82, deep=0.5)
+    for k in range(3):
+        b.cyl((3.6, 2.5, zf + 0.12 + k * 0.24), 0.4, 0.22, b.m("tyre", (0.16, 0.16, 0.17)), segs=14)
+    block(b, 3.2, 2.1, 4.0, 2.9)
+    wall_lamp(b, -1.5, 3.08, zf + 3.4, "S", col=(0.85, 0.92, 0.95))
+    wall_lamp(b, 2.4, 3.08, zf + 3.4, "S", col=(0.85, 0.92, 0.95))
+    wall_lamp(b, 4.58, -1.6, zf + 3.4, "W")
+    s["spots"] = [["mechanic", 2.2, -0.4, 180], ["bench", -2.2, 1.9, 90]]
+
+
+def k_greenhouse(b):
+    """Hydroponic greenhouse 10 x 6 m: a low kick wall, steel frame, glass walls and a glass gable roof; at night the
+    grow lights make it a lantern."""
+    b.box((0, 0, 0.09), (10.2, 6.2, 0.18), b.m("plinth", (0.30, 0.29, 0.27)))
+    kick = b.m("kick", DIRT, grad=(ALLOY2, 1.6))
+    b.box((0, -2.9, 0.45), (10.0, 0.2, 0.6), kick)
+    b.box((0, 2.9, 0.45), (10.0, 0.2, 0.6), kick)
+    b.box((-4.9, 0, 0.45), (0.2, 6.0, 0.6), kick)
+    b.box((4.9, 0, 0.45), (0.2, 6.0, 0.6), kick)
+    gl = b.m("ghglass", (0.56, 0.68, 0.68))
+    glr = b.m("ghglassroof", (0.64, 0.74, 0.74))
+    st = b.m("ghframe", (0.70, 0.71, 0.70))
+    for y in (-2.93, 2.93):
+        b.box((0, y, 1.75), (9.8, 0.04, 2.1), gl, glow=True)
+    for x in (-4.93, 4.93):
+        b.box((x, 0, 1.75), (0.04, 5.8, 2.1), gl, glow=True)
+    for i in range(9):
+        x = -5.0 + i * 1.25
+        for y in (-3.0, 3.0):
+            b.box((x, y, 1.6), (0.1, 0.1, 2.4), st)
+    for i in range(1, 5):
+        y = -3.0 + i * 1.2
+        for x in (-5.0, 5.0):
+            b.box((x, y, 1.6), (0.1, 0.1, 2.4), st)
+    for y in (-3.0, 3.0):
+        b.box((0, y, 2.82), (10.1, 0.12, 0.12), st)
+    for x in (-5.0, 5.0):
+        b.box((x, 0, 2.82), (0.12, 6.1, 0.12), st)
+    # gable roof: two glass slopes, ridge beam, rafters, gable glass triangles
+    pitch = math.atan2(1.0, 3.0)
+    for sgn in (-1, 1):
+        b.tilt_box((0, sgn * 1.5, 3.33), (9.9, 3.16, 0.04), glr, rx=-sgn * pitch)
+        for i in range(9):
+            b.tilt_box((-5.0 + i * 1.25, sgn * 1.5, 3.36), (0.08, 3.2, 0.08), st, rx=-sgn * pitch)
+    b.box((0, 0, 3.86), (10.2, 0.14, 0.14), st)
+    for x in (-4.97, 4.97):
+        me = bpy.data.meshes.new("gable")
+        me.from_pydata([(x, -3.0, 2.88), (x, 3.0, 2.88), (x, 0.0, 3.86)], [], [(0, 1, 2)])
+        ob = bpy.data.objects.new("gable", me)
+        bpy.context.collection.objects.link(ob)
+        ob.data.materials.append(glr)
+        C.attach(ob, b.root)
+    door(b, -3.0, -3.0, lamp=True)
+    # outside: a water barrel with a pipe into the wall, seed sacks
+    b.cyl((4.2, -3.7, 0.55), 0.45, 1.1, b.m("barrel", (0.30, 0.42, 0.50)), segs=14)
+    b.line((4.2, -3.4, 1.0), (4.2, -3.0, 1.0), 0.04, b.m("pipe", STEEL))
+    for x in (2.9, 3.4):
+        b.dome((x, -3.6, 0.0), 0.3, 0.5, b.m("sack", (0.70, 0.62, 0.46)), segs=10)
+    return 3.95, 4.2
+
+
+def _plant(b, x, y, z, rng, scale=1.0):
+    greens = [(0.30, 0.50, 0.24), (0.40, 0.58, 0.28), (0.26, 0.42, 0.24), (0.48, 0.60, 0.30)]
+    k = rng.randrange(3)
+    if k == 0:       # leafy head
+        for j in range(3):
+            b.dome((x + rng.uniform(-0.08, 0.08), y + rng.uniform(-0.08, 0.08), z), (0.24 - j * 0.05) * scale, (0.22 + j * 0.06) * scale,
+                   b.m("leaf%d" % rng.randrange(4), greens[rng.randrange(4)]), segs=10)
+    elif k == 1:     # vine on a cane with fruit
+        b.line((x, y, z), (x, y, z + 1.1 * scale), 0.012, b.m("cane", (0.60, 0.52, 0.36)))
+        for j in range(4):
+            b.dome((x + rng.uniform(-0.12, 0.12), y + rng.uniform(-0.12, 0.12), z + 0.25 + j * 0.22 * scale), 0.16 * scale, 0.2 * scale,
+                   b.m("leaf%d" % rng.randrange(4), greens[rng.randrange(4)]), segs=8)
+        b.dome((x + 0.1, y - 0.1, z + 0.55), 0.06, 0.07, b.m("fruit", (0.82, 0.30, 0.18)), segs=8)
+    else:            # tall grass-like crop
+        for j in range(5):
+            a = rng.uniform(0, math.tau)
+            b.line((x, y, z), (x + math.cos(a) * 0.15, y + math.sin(a) * 0.15, z + rng.uniform(0.5, 0.8) * scale), 0.02,
+                   b.m("leaf%d" % rng.randrange(4), greens[rng.randrange(4)]))
+
+
+def in_greenhouse(b, s):
+    """Inside: three long troughs of crops under grow-light bars, a potting bench, a water tank with a hose."""
+    # the glass stays plain glass in the cutaway (the lamps light the room instead)
+    b.glow[:] = [o for o in b.glow if not (o.data.materials and o.data.materials[0].name.startswith("ghglass"))]
+    zf = s["floor"]
+    floor(b, s, (0.46, 0.40, 0.32), planks=1.0)
+    rng = random.Random(91)
+    tr = b.m("trough", (0.52, 0.54, 0.52))
+    soil = b.m("soil", (0.30, 0.22, 0.16))
+    bar = b.m("growbar", (0.96, 0.86, 0.70))
+    for ty in (1.7, 0.0):
+        b.box((0.9, ty, zf + 0.35), (6.4, 0.9, 0.7), tr)
+        b.box((0.9, ty, zf + 0.71), (6.2, 0.8, 0.02), soil)
+        for k in range(12):
+            _plant(b, -2.0 + k * 0.53, ty + rng.uniform(-0.15, 0.15), zf + 0.72, rng)
+        block(b, -2.3, ty - 0.45, 4.1, ty + 0.45)
+        b.box((0.9, ty, zf + 2.25), (6.0, 0.16, 0.06), b.m("lamp_house", GRAPHITE))
+        b.box((0.9, ty, zf + 2.21), (5.8, 0.1, 0.03), bar, glow=True)
+        for x in (-2.0, 3.8):
+            b.line((x, ty, zf + 0.7), (x, ty, zf + 2.25), 0.02, b.m("tleg", GRAPHITE))
+        b.lamps.append([-0.6, round(ty, 2), round(zf + 2.1, 2), 0.9])
+        b.lamps.append([2.4, round(ty, 2), round(zf + 2.1, 2), 0.9])
+    # third trough along the back wall, taller vines
+    b.box((0.9, 2.5, zf + 0.25), (6.4, 0.5, 0.5), tr)
+    for k in range(10):
+        _plant(b, -2.0 + k * 0.64, 2.5, zf + 0.52, rng, scale=1.4)
+    block(b, -2.3, 2.25, 4.1, 2.8)
+    # potting bench on the west, a water tank and hose reel in the east corner
+    b.box((-4.0, 1.2, zf + 0.45), (1.0, 2.6, 0.9), b.m("bench", WOOD))
+    for k in range(5):
+        b.cyl((-4.0, 0.2 + k * 0.48, zf + 1.0), 0.12, 0.2, b.m("pot", RUST), segs=10)
+        _plant(b, -4.0, 0.2 + k * 0.48, zf + 1.1, rng, scale=0.5)
+    block(b, -4.55, -0.15, -3.45, 2.55)
+    b.cyl((4.2, -1.9, zf + 0.6), 0.5, 1.2, b.m("barrel", (0.30, 0.42, 0.50)), segs=14)
+    b.cyl((3.2, -2.3, zf + 0.5), 0.3, 0.12, b.m("reel", (0.70, 0.22, 0.16)), segs=12, axis="Y")
+    block(b, 3.65, -2.45, 4.75, -1.35)
+    s["spots"] = [["grower", 0.9, -0.9, 90], ["bench", -3.2, 1.2, 180]]
+
+
+def k_dish(b):
+    """Comms dish on a pedestal: a 4 m bowl tipped up toward the southern sky, a feed horn on three struts, an
+    equipment cabinet with a lit panel, a red beacon on the feed."""
+    b.box((0, 0, 0.15), (3.4, 3.4, 0.3), b.m("plinth", (0.30, 0.29, 0.27)))
+    ped = b.m("pedestal", (0.62, 0.62, 0.58))
+    b.cyl((0, 0, 1.55), 0.45, 2.5, ped, segs=16)
+    b.cyl((0, 0, 2.95), 0.65, 0.3, b.m("bearing", GRAPHITE), segs=16)
+    for sx in (-0.9, 0.9):
+        b.box((sx, 0, 3.5), (0.16, 0.5, 1.0), ped)
+    # the bowl: a cap of a sphere, opened upward, then tipped 40 degrees from straight up toward the south-west
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=3.0, location=(0, 0, 0))
+    ob = bpy.context.object
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > -2.25], context="VERTS")
+    bmesh.ops.translate(bm, verts=bm.verts, vec=(0, 0, 3.0))
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.materials.append(b.m("bowl", (0.80, 0.80, 0.76)))
+    bpy.ops.object.shade_smooth()
+    ob.location = (0, 0, 3.7)
+    ob.rotation_euler = (math.radians(55), 0, math.radians(-15))
+    C.attach(ob, b.root)
+    bpy.context.view_layer.update()
+    mw = ob.matrix_world
+    axis = (mw.to_3x3() @ Vector((0, 0, 1))).normalized()
+    c0 = mw @ Vector((0, 0, 0))
+    feed = c0 + axis * 1.7
+    for k in range(3):
+        a = k * math.tau / 3
+        rim = mw @ Vector((math.cos(a) * 1.9, math.sin(a) * 1.9, 0.6))
+        b.line(tuple(rim), tuple(feed), 0.03, b.m("strut", STEEL))
+    b.line(tuple(c0 + axis * 1.4), tuple(feed + axis * 0.2), 0.12, b.m("feed", GRAPHITE))
+    b.box(tuple(feed + axis * 0.3), (0.16, 0.16, 0.12), b.m("redlamp", RED), glow=True)
+    # cabinet with a lit panel, a cable run
+    b.box((1.2, -1.3, 0.85), (0.9, 0.6, 1.1), b.m("cabinet", (0.42, 0.48, 0.50)))
+    b.box((1.2, -1.61, 1.0), (0.5, 0.02, 0.3), b.m("pscreen", (0.30, 0.75, 0.62)), glow=True)
+    b.line((0.7, -1.2, 0.35), (0.3, -0.3, 0.35), 0.04, b.m("hose", (0.12, 0.12, 0.12)))
+    return 7.4, 2.6
+
+
 # per kind: interior air rect (local m), floor top, back wall height, walls (outer rect), doors on the south wall
 # [x, gap width], the furnishing function
 INSIDE = {
@@ -1109,6 +1423,15 @@ INSIDE = {
                     "doors": [[-1.5, 5.0], [4.0, 1.3]], "fn": in_garage},
     "town_store": {"inner": [-7.3, -4.3, 7.3, 4.3], "walls": [-7.5, -4.5, 7.5, 4.5], "floor": 0.3, "back": 4.0,
                    "doors": [[-2.5, 4.4], [3.5, 1.3]], "fn": in_store},
+    # round 6: the dome is round (air = a cylinder, the back half kept along x + y > 0), "solid" = porch side walls;
+    # "walls" is only its bounding box there
+    "town_dome": {"inner": [-4.8, -4.8, 4.8, 4.8], "round": 4.8, "walls": [-5.3, -6.4, 5.3, 5.3], "floor": 0.3,
+                  "back": 3.0, "doors": [[0.0, 1.3]], "solid": [[-1.2, -6.3, -0.9, -4.7], [0.9, -6.3, 1.2, -4.7]],
+                  "fn": in_dome},
+    "town_shed": {"inner": [-4.6, -3.4, 4.6, 3.1], "walls": [-5.0, -3.5, 5.0, 3.5], "floor": 0.08, "back": 4.5,
+                  "doors": [[0.0, 9.2]], "fn": in_shed},
+    "town_greenhouse": {"inner": [-4.8, -2.8, 4.8, 2.8], "walls": [-5.0, -3.0, 5.0, 3.0], "floor": 0.2, "back": 2.9,
+                        "doors": [[-3.0, 1.3]], "fn": in_greenhouse},
 }
 
 KINDS = {
@@ -1132,6 +1455,8 @@ KINDS = {
     "town_garage": (k_garage, ["building", "enter", "repair"], 12, 10),
     "town_watertower": (k_watertower, ["water", "landmark", "climb"], 4.0, 4.0),
     "town_pump": (k_pump, ["fuel"], 5.0, 2.8),
+    "town_greenhouse": (k_greenhouse, ["building", "enter", "food"], 10.4, 6.4),
+    "town_dish": (k_dish, ["landmark", "comms"], 5.0, 5.0),
 }
 
 
