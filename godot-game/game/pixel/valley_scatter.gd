@@ -337,6 +337,11 @@ func cave_walkable(wx: float, wz: float) -> bool:
 	for b in sp["blocks_c"]:
 		if Vector2(lx, ly).distance_to(Vector2(b[1], b[2])) < float(b[3]) + 0.2:
 			return false
+	# the pit is no block since round 8 (the gameplay lets him fall in); until it says so (cave["falls"]) keep him out
+	if sp.has("pit") and not cave.get("falls", false):
+		var pt: Array = sp["pit"]
+		if Vector2(lx, ly).distance_to(Vector2(pt[0], pt[1])) < float(pt[2]) + 0.15:
+			return false
 	if _shape_d(sp["slot"], lx, ly) < -0.25 or (sp.has("flare") and _shape_d(sp["flare"], lx, ly) < -0.25):
 		return true
 	for sh in sp["shapes"]:
@@ -362,6 +367,9 @@ func cave_floor_dy(wx: float, wz: float) -> float:
 		if lv[0] == "c":
 			var d := Vector2(lx - float(lv[1]), ly - float(lv[2])).length()
 			v = float(lv[4]) * clampf((float(lv[3]) - d) / 0.5, 0.0, 1.0)
+		elif lv[0] == "e":
+			var de := _shape_d(["e", lv[1], lv[2], lv[3], lv[4]], lx, ly)
+			v = float(lv[5]) * clampf(-de / 0.5, 0.0, 1.0)
 		else:
 			var a := Vector2(float(lv[1]), float(lv[2]))
 			var b := Vector2(float(lv[3]), float(lv[4]))
@@ -372,6 +380,45 @@ func cave_floor_dy(wx: float, wz: float) -> float:
 		up = maxf(up, v)
 		down = minf(down, v)
 	return up + down
+
+
+## a step inside the cave: no walking up a rise steeper than ~50 deg (a drop's face, the ledge), and no walking off a
+## drop unless the gameplay handles falls (cave["falls"] = true; then it hurts him)
+func cave_step_ok(a: Vector3, b: Vector3) -> bool:
+	if cave.is_empty():
+		return true
+	var run := Vector2(b.x - a.x, b.z - a.z).length()
+	if run < 0.0001:
+		return true
+	var rise := cave_floor_dy(b.x, b.z) - cave_floor_dy(a.x, a.z)
+	if rise > maxf(0.12, run * 1.2):
+		return false
+	if rise < -maxf(0.25, run * 1.6) and not cave.get("falls", false):
+		return false
+	return true
+
+
+## inside one of the cave spec's shape lists ("water", "scree", "squeeze", "deep"); grow widens the shapes
+func cave_in(key: String, wx: float, wz: float, grow := 0.0) -> bool:
+	if cave.is_empty() or not cave["spec"].has(key):
+		return false
+	var o: Vector3 = cave["o"]
+	for sh in cave["spec"][key]:
+		if _shape_d(sh, wx - o.x, o.z - wz) < grow:
+			return true
+	return false
+
+
+## standing water in the cave here: its surface (metres above the cave's base floor), or NAN
+func cave_water(wx: float, wz: float) -> float:
+	if cave.is_empty() or not cave["spec"].has("water"):
+		return NAN
+	var o: Vector3 = cave["o"]
+	for sh in cave["spec"]["water"]:
+		if _shape_d(sh, wx - o.x, o.z - wz) < 0.0:
+			var surf := float(sh[sh.size() - 1])
+			return surf if cave_floor_dy(wx, wz) < surf else NAN
+	return NAN
 
 
 ## inside the cave proper (past the dark mouth at the end of the slot)

@@ -11,6 +11,7 @@ const ZOOM_IN := 0.82       # camera size while inside, of its outdoor goal
 var main: Node3D
 var cur := -1               # index into main.scatter.inside of the building whose room is shown
 var fade := 0.0
+var deep := 0.0               # 0..1 how deep in the cave's dark parts he is (round 8: the fill light fades, torch only)
 var _goal0 := -1.0
 
 
@@ -107,6 +108,11 @@ func _process(delta: float) -> void:
 		fade = minf(fade + delta / FADE, 1.0)
 		if fade >= 1.0:
 			_outside_shown(false)
+	var dg := 0.0
+	if cur >= 0 and list[cur].has("cave") and main.scatter.has_method("cave_in"):
+		var c3: Vector3 = main.captain.global_position
+		dg = 1.0 if main.scatter.cave_in("deep", c3.x, c3.z, 1.5) else 0.0
+	deep = move_toward(deep, dg, delta / 1.5)
 	_set_globals()
 	# the camera comes in a little while inside (the outdoor zoom comes back on the way out)
 	if main.rig and main._parked and fade > 0.0:
@@ -213,4 +219,4 @@ func _set_globals() -> void:
 		var r: Rect2 = c["rect"]
 		box = Vector4(r.position.x - 0.5, r.position.y - 0.5, r.end.x + 0.5, r.end.y + 0.5)
 	RenderingServer.global_shader_parameter_set("wi_box", box)
-	RenderingServer.global_shader_parameter_set("wi_t", Vector4(fade if not c.is_empty() else 0.0, cave_fade(), 0, 0))
+	RenderingServer.global_shader_parameter_set("wi_t", Vector4(fade if not c.is_empty() else 0.0, cave_fade(), deep, 0))

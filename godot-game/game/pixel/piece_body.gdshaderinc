@@ -129,7 +129,7 @@ void fragment() {
 		o += albedo * sun_color.rgb * vec3(1.0, 0.80, 0.58) * 0.26 * (1.0 - max(n.y, 0.0)) * (0.35 + 0.65 * low) * sun_up * stiff * cave_dim();
 		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff) * cave_dim();
 #ifdef CUT
-		o += albedo * vec3(0.12, 0.135, 0.18) * wi_t.y;      // in the cave: a faint cool fill, so the rock still reads past the lamps
+		o += albedo * vec3(0.12, 0.135, 0.18) * wi_t.y * (1.0 - 0.8 * wi_t.z);      // in the cave: a faint cool fill, so the rock still reads past the lamps (deep parts: almost none, wi_t.z)
 #endif
 	}
 	// windows, door lamps and signs (baked glow mask = 1 - nh alpha): warm light from inside, on as dusk falls

@@ -183,7 +183,7 @@ void fragment() {
 		float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
 		lit = paint_light(base, n, vis) * 1.12 * cave_dim() + base * lamp_light(wp, n);
 		lit += px_rim(base, n, INV_VIEW_MATRIX[2].xyz, vis) * cave_dim();
-		lit += base * vec3(0.15, 0.16, 0.21) * wi_t.y;         // in the cave: the same faint cool fill as the rock
+		lit += base * vec3(0.15, 0.16, 0.21) * wi_t.y * (1.0 - 0.8 * wi_t.z);         // in the cave: the same faint cool fill as the rock (less in the deep parts)
 		// warm ground bounce on the lower body and the shadow side
 		lit += base * bounce_color.rgb * 0.30 * (1.0 - smoothstep(0.0, 1.4, h)) * clamp(sun_dir.y * 1.4, 0.0, 1.0) * (1.0 - max(n.y, 0.0)) * cave_dim();
 		// wet cloth and skin catch a little sheen from the sun

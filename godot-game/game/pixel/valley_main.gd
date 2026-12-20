@@ -810,15 +810,28 @@ func _walk(delta: float) -> void:
 				_steep_t = 0.0
 				if _cliff_locked(captain.position):
 					_free_t = 2.5
+		if not trapped and not scatter.cave_step_ok(captain.position, np):
+			np = captain.position                       # a drop's face, the ledge (round 8 cave)
 		var k := ground.kinds_at(np.x, np.z)
+		var cw := scatter.cave_water(np.x, np.z)       # cave water deeper than 1.2 m: swim, like the creek
+		if not is_nan(cw) and cw - scatter.cave_floor_dy(np.x, np.z) > 1.2:
+			k.g = maxf(k.g, 0.5)
 		if trapped or ((k.g < 0.45 or (play != null and play.can_swim())) and not _solid(np)):        # deep water (unless he can swim) and ship hulls stop him
 			captain.position = np
 		cs.facing = Vector2(dir.x, dir.z)
 		captain.facing = cs.facing
-	captain.position.y = ground.height_at(captain.position.x, captain.position.z) + scatter.cave_floor_dy(captain.position.x, captain.position.z)
+	var gy := ground.height_at(captain.position.x, captain.position.z)
+	var fdy := scatter.cave_floor_dy(captain.position.x, captain.position.z)
+	captain.position.y = gy + fdy
 	var kk := ground.kinds_at(captain.position.x, captain.position.z)
 	cs.ground = &"wade" if kk.g > 0.06 else &""
 	cs.sink = clampf(kk.g * 2.0 - 0.1, 0.0, 1.2 if (play != null and kk.g >= 0.45) else 0.6)      # swimming: head and shoulders
+	var cw2 := scatter.cave_water(captain.position.x, captain.position.z)
+	if not is_nan(cw2):                             # cave water: wade, or swim with his head above it
+		var dep := cw2 - fdy
+		captain.position.y = gy + maxf(fdy, cw2 - 1.2)
+		cs.ground = &"wade"
+		cs.sink = clampf(minf(dep, 1.2), 0.0, 1.2)
 	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, play.stance() if play else 0)
 
 

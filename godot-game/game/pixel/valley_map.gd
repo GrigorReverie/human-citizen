@@ -23,7 +23,7 @@ const CLEARING_R := 42.0          # room for the 58 m Brask to set down, trees c
 ## the butte's footprint is BUTTE (world rect), its ground is levelled to the mouth's height.
 const CAVE := Vector2(430, -50)
 const CAVE_OLD := Vector2(520, 392)      # the south cliff band where the cave used to be (the rope climb is there)
-const BUTTE := Rect2(410, -89, 36, 39.5)
+const BUTTE := Rect2(410, -98.5, 47, 49)        # round 8: grown north + east for the deep cave
 const MESA := Vector2(760, -430)
 const WRECK := Vector2(1080, -260)
 const POOL := Vector2(-560, 250)
