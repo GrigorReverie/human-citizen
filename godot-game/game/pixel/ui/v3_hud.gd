@@ -22,6 +22,7 @@ var hidden_t := 0.0                  # PHOTO: everything hidden for a few second
 var _touch := {}
 var _seen_touch := false
 const MOUSE_ID := 50
+const STICK_HELD := 98              # main._stick_id while this HUD's stick is held (>= 0 = touch drives it)
 
 # the stick
 var stick_on := false
@@ -221,7 +222,7 @@ func _watch_fingers(delta: float) -> void:
 		return
 	if not _js_ok:
 		_js_ok = true
-		JavaScriptBridge.eval("(function(){if(window.hcFingers)return;var f=window.hcFingers={n:0,t:0,ids:{}};function u(e){f.n=e.touches?e.touches.length:0;f.t=Date.now();f.ids={};if(e.touches)for(var i=0;i<e.touches.length;i++)f.ids[e.touches[i].identifier]=1;}['touchstart','touchmove','touchend','touchcancel'].forEach(function(k){document.addEventListener(k,u,{capture:true,passive:true});});})()", true)
+		JavaScriptBridge.eval("(function(){if(window.hcFingers)return;var f=window.hcFingers={n:0,t:0,ids:{}};function u(e){f.n=e.touches?e.touches.length:0;f.t=Date.now();f.ids={};if(e.touches)for(var i=0;i<e.touches.length;i++)f.ids[e.touches[i].identifier|0]=1;}['touchstart','touchmove','touchend','touchcancel'].forEach(function(k){document.addEventListener(k,u,{capture:true,passive:true});});})()", true)
 	_watch_t -= delta
 	var held := 0
 	for i in _touch:
@@ -416,7 +417,10 @@ func _start_stick(i: int, p: Vector2) -> void:
 	stick_o = p
 	stick_p = p
 	stick_v = Vector2.ZERO
-	main._stick_id = i
+	# not the finger's own number: on iPhone those are huge and wrap negative on their way into the engine, and a
+	# negative id reads as "no stick" (the keyboard then zeroed it every frame: Grigor 12-20 "the joypad appears ...
+	# but I cannot get the character to move")
+	main._stick_id = STICK_HELD
 	main._stick = Vector2.ZERO
 
 

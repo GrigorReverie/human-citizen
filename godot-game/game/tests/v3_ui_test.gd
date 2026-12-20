@@ -31,6 +31,12 @@ func drag(i: int, p: Vector2) -> void:
 	e.position = win(p)
 	Input.parse_input_event(e)
 
+const IOS_ID := -1534567890
+
+func o_last() -> Vector2:
+	var vs: Vector2 = hud.vsize()
+	return Vector2(vs.x * 0.25, vs.y * 0.75) + Vector2(0, -V3Style.pt(60))
+
 func cap_screen() -> Vector2:
 	return main.rig.camera.unproject_position(main.captain.global_position + Vector3(0, 0.9, 0))
 
@@ -54,10 +60,12 @@ func _process(_d):
 		20:
 			mark["p"] = main.captain.position
 			var o := Vector2(vs.x * 0.25, vs.y * 0.75)
-			touch(0, o, true)
-			drag(0, o + Vector2(0, -V3Style.pt(60)))
+			# an iPhone finger: its number arrives huge and wrapped negative (Grigor 12-20: stick showed, he never moved)
+			touch(IOS_ID, o, true)
+			drag(IOS_ID, o + Vector2(0, -V3Style.pt(60)))
 		50:
-			ok(main.captain.position.distance_to(mark["p"]) > 1.5, "a thumb drag walks him (%.1f m)" % main.captain.position.distance_to(mark["p"]))
+			ok(main.captain.position.distance_to(mark["p"]) > 1.5, "an iPhone thumb drag (finger %d) walks him (%.1f m)" % [IOS_ID, main.captain.position.distance_to(mark["p"])])
+			touch(IOS_ID, o_last(), false)
 			# a second finger comes down while the first never lifted (lost touch): the stick must still work after
 			touch(0, Vector2(vs.x * 0.3, vs.y * 0.7), true)
 			drag(0, Vector2(vs.x * 0.3, vs.y * 0.7) + Vector2(V3Style.pt(60), 0))

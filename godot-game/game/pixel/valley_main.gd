@@ -914,7 +914,7 @@ func _process(delta: float) -> void:
 
 
 func _keys() -> void:
-	if _stick_id >= 0:
+	if _stick_id >= 0 or (hud != null and hud.stick_on):
 		return
 	var v := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
