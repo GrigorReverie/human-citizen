@@ -160,7 +160,18 @@ func ship_items() -> Array:
 		dmax = maxf(dmax, float(dirt[k]))
 	if dmax >= 0.15:
 		out.append(["CLEAN", "clean", false])
+	out.append(["LIGHTS OFF" if state.lights_on else "LIGHTS ON", "ship_lights", false])
 	return out
+
+
+## her nav lights and the ramp glow (round G7: Version 2's ship controls LIGHTS; off = she is hard to spot at night)
+func lights() -> bool:
+	return state.lights_on
+
+
+func toggle_lights() -> String:
+	state.lights_on = not state.lights_on
+	return "Ship lights on." if state.lights_on else "Ship lights off. She's dark."
 
 
 func press(id: String) -> String:
@@ -168,16 +179,18 @@ func press(id: String) -> String:
 	match a[0]:
 		"repair": return repair(a[1] if a.size() > 1 else "")
 		"clean": return clean()
+		"ship_lights": return toggle_lights()
 	return ""
 
 
 func save_state() -> Dictionary:
-	return {"parts": state.parts.duplicate(), "dirt": dirt.duplicate(), "air": state.air}
+	return {"parts": state.parts.duplicate(), "dirt": dirt.duplicate(), "air": state.air, "lights": state.lights_on}
 
 
 func load_state(d) -> void:
 	if not (d is Dictionary):
 		return
+	state.lights_on = bool(d.get("lights", true))
 	if d.get("parts") is Dictionary:
 		for k in d["parts"]:
 			state.parts[k] = float(d["parts"][k])

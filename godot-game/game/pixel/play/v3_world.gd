@@ -28,8 +28,9 @@ var PLACES := {
 	"arch": {"name": "Widow's Gate", "kind": "view", "at": Vector2(-260, -380), "see": 260.0},
 	"balanced": {"name": "Balanced rock", "kind": "view", "at": Vector2(420, -330), "see": 140.0},
 	"hoodoos": {"name": "The Chimneys", "kind": "view", "at": Vector2(140, -300), "see": 140.0},
+	"scour": {"name": "Scour camp", "kind": "hostile", "at": V3Combat.CAMP, "see": 70.0},
 }
-const KIND_NAMES := {"pad": "Landing pad", "town": "Town", "water": "Water", "cave": "Cave", "view": "Landmark", "wreck": "Wreck", "camp": "Camp"}
+const KIND_NAMES := {"pad": "Landing pad", "town": "Town", "water": "Water", "cave": "Cave", "view": "Landmark", "wreck": "Wreck", "camp": "Camp", "hostile": "Raider camp"}
 ## field guide entries (Wren): id -> [title, group, text]
 const GUIDE := {
 	"shalebuck": ["Shalebuck", "creature", "Oryx-sized grazers that keep to the creek flats in small herds. They let you come to about fifteen paces, then the whole herd goes at once."],

@@ -131,6 +131,11 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var cs: CaptainSprite = c["cs"]
 	var cap: Node3D = main.captain
 	var ord: String = orders[n]
+	var cb = play.get("combat")
+	if cb != null and cb.crew_down.has(n):
+		nd.global_position.y = main.ground.height_at(nd.global_position.x, nd.global_position.z)
+		cs.drive(delta, 0.0, 1)          # down in a fight: kneels where they fell until he helps them up
+		return
 	var goal: Vector3 = _hold_at.get(n, nd.global_position)
 	match ord:
 		"follow":

@@ -214,3 +214,25 @@ func _ships(dt: float) -> void:
 ## no jumping or falling in the valley yet (Version 2's grunts come back with the rough-ground moves, round G5)
 func _captain(dt: float) -> void:
 	pass
+
+
+# ------------------------------------------------------------------ fights: Version 2's shot sounds from V3Combat (round G7)
+var _v3_aim := false
+var _v3_mag := -1
+func _combat() -> void:
+	var cb = sys.get("combat") if sys != null else null
+	if cb == null:
+		return
+	var ready: bool = cb.gun_ready()
+	if ready and not _v3_aim:
+		play("aim", 1.0)
+	_v3_aim = ready
+	if _v3_mag >= 0 and cb.mag > _v3_mag:
+		play("reload", 1.0)
+	_v3_mag = cb.mag
+	var cp := ear()
+	for sh in cb.shots:
+		if sh.has("heard"):
+			continue
+		sh["heard"] = true
+		_shot(sh, cp)

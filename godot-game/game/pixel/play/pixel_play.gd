@@ -20,6 +20,11 @@ extends Node
 ## Round G1 (2026-12-20): saving (PlaySave), sound (PixelSound), the day count and clock line, photo mode.
 ## Round G2 (2026-12-20): people with names, talk, ask around and clues (V3People), the job board and contracts
 ## (V3Jobs), crew orders and crew life (V3Crew).
+## Rounds G3-G6: items and gear (V3Kit), body and survival (V3Body), ship wear (V3Wear), rough ground, ropes and
+## swimming (V3Ground), places, scanner, radar and field guide (V3World).
+## Round G7: fights, cover, sneaking and factions with the Scour raider camp east of the wreck (V3Combat: status
+## relaxed/sneak/combat, auto-fire cone, cones()/hostiles()/fight()/factions()), ship lights (wear), the crash
+## monitor (V3BlackBox, crash_report()).
 ## Desktop keys while testing: P photo mode, O photo shot (in photo mode), M mute, T talk to the nearest person,
 ## Y ask them around, J take the first job (at the board) or use the nearest icon's main action.
 
@@ -37,6 +42,8 @@ var body: V3Body
 var wear: V3Wear
 var ground: V3Ground
 var world: V3World
+var combat: V3Combat
+var black_box: V3BlackBox
 var flags := {}                  ## story flags (kesh_home ...)
 var notes: Array = []            ## the last notices
 var day := 1
@@ -97,6 +104,14 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	world = V3World.new()
 	add_child(world)
 	world.setup(m, self)
+	combat = V3Combat.new()
+	add_child(combat)
+	combat.setup(m, self)
+	black_box = V3BlackBox.new()
+	black_box.play = self
+	add_child(black_box)
+	var bo = m.get("opts")
+	black_box.setup(m, bo if bo is Dictionary else {})
 	save.register("people", people.save_state, people.load_state)
 	save.register("jobs", jobs.save_state, jobs.load_state)
 	save.register("crew", crew.save_state, crew.load_state)
@@ -105,6 +120,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("wear", wear.save_state, wear.load_state)
 	save.register("ground", ground.save_state, ground.load_state)
 	save.register("world", world.save_state, world.load_state)
+	save.register("combat", combat.save_state, combat.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
@@ -240,6 +256,7 @@ func markers() -> Array:
 		out.append(km)
 	out.append_array(body.markers())
 	out.append_array(ground.markers())
+	out.append_array(combat.markers())
 	for pr in people.near(6.0):
 		out.append({"key": "person_" + pr["id"], "pos": people.pos_of(pr) + Vector3(0, 2.0, 0), "icon": "talk",
 			"r": V3People.TALK_R, "items": people.items_for(pr) + body.trade_items(pr), "name": pr["name"], "role": pr["role"], "node": people.node_of(pr)})
@@ -257,16 +274,16 @@ func person_items(node: Node) -> Array:
 
 
 func self_items() -> Array:
-	return ground.self_items() + body.self_items() + kit.self_items() + world.self_items() + crew.self_items()
+	return ground.self_items() + combat.self_items() + body.self_items() + kit.self_items() + world.self_items() + crew.self_items()
 
 
 ## hooks the valley asks every frame: walking pace from the load, no running when overloaded, kneel while working
 func speed_factor() -> float:
-	return kit.speed_factor() * body.speed_factor() * ground.speed_factor()
+	return kit.speed_factor() * body.speed_factor() * ground.speed_factor() * combat.speed_factor()
 
 
 func can_run() -> bool:
-	return kit.can_run() and body.can_run() and ground.can_run()
+	return kit.can_run() and body.can_run() and ground.can_run() and combat.can_run()
 
 
 ## every step on foot: where he may go (steep ground stops him, ropes let him climb)
@@ -274,13 +291,33 @@ func step(from: Vector3, to: Vector3) -> Vector3:
 	return ground.step(from, to)
 
 
+## the crash monitor's account of how the last session ended ("" when there is nothing to tell)
+func crash_report() -> String:
+	if black_box == null or black_box.verdict.is_empty():
+		return ""
+	return black_box.report_text()
+
+
+## the parked Brask's nav lights + ramp glow (valley_main._shared asks)
+func ship_lights() -> bool:
+	return wear.lights()
+
+
+## deep water: may he swim into it? (a heavy pack keeps him out)
+func can_swim() -> bool:
+	if ground.can_swim():
+		return true
+	ground.swim_block_note()
+	return false
+
+
 func stance() -> int:
-	return maxi(kit.stance(), body.stance())
+	return maxi(maxi(kit.stance(), body.stance()), combat.stance())
 
 
 ## extra small lights for the glow pass (beacons)
 func lamps() -> Array:
-	return kit.lamps() + body.lamps()
+	return kit.lamps() + body.lamps() + combat.lamps()
 
 
 ## body numbers for the device (water, food, rest, health, canteen, temp, injury, effects [[name, warn]], camp)
@@ -305,7 +342,7 @@ func journal() -> Dictionary:
 	return {"job": jobs.status_line(), "board": jobs.board_lines(), "clues": cl, "credits": jobs.credits,
 		"standing": jobs.standing, "jobs_done": jobs.done_count, "crew": crew.roster(), "heard": people.log.slice(-8),
 		"places": world.places().filter(func(p): return p["known"]), "field_guide": world.field_guide(),
-		"waypoint": world.waypoint_line()}
+		"waypoint": world.waypoint_line(), "factions": combat.factions(), "fight": combat.fight()}
 
 
 # ------------------------------------------------------------------ for the interface
@@ -342,9 +379,11 @@ func press(id: String) -> String:
 		return body.press(id)
 	if head in ["scan", "scan_life", "scan_focus", "guide", "guide_off"]:
 		return world.press(id)
+	if head in ["status", "fire_rule", "aim", "search", "let_go", "stash", "help_up"]:
+		return combat.press(id)
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
-	if head in ["repair", "clean"]:
+	if head in ["repair", "clean", "ship_lights"]:
 		return wear.press(id)
 	for k in ["kit_", "find:", "tool:", "tool_stop", "look:", "chalk", "beacon"]:
 		if id.begins_with(k):

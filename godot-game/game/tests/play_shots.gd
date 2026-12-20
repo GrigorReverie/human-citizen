@@ -2,14 +2,17 @@ extends SceneTree
 ## Gameplay port stills: the away team following the captain, Kesh found by the cave mouth.
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --path . -s res://tests/play_shots.gd -- out=/tmp/ps
 var SHOTS := [
-	["team_follow", {"t": "18.4", "at": "-20,46", "zoom": "30", "hud": "0"}, "team"],
-	["trail_night", {"t": "20.9", "at": "-40,70", "zoom": "40", "hud": "0"}, "trail"],
-	["beacon_close", {"t": "20.9", "at": "-40,70", "zoom": "8", "hud": "0"}, "beacon"],
-	["pump_fix", {"t": "9.5", "at": "60,-5.4", "zoom": "16", "hud": "0"}, "pump"],
-	["camp_night", {"t": "21.6", "at": "-300,140", "zoom": "16", "hud": "0"}, "camp"],
-	["rope_climb", {"t": "16.2", "at": "534,325", "zoom": "26", "hud": "0"}, "rope"],
-	["kesh_close", {"t": "12", "at": "-20,46", "zoom": "9", "hud": "0"}, "kesh"],
-	["kesh_cave", {"t": "17.6", "at": "519,306", "zoom": "40", "hud": "0"}, "kesh"],
+	#["team_follow", {"t": "18.4", "at": "-20,46", "zoom": "30", "hud": "0"}, "team"],
+	#["trail_night", {"t": "20.9", "at": "-40,70", "zoom": "40", "hud": "0"}, "trail"],
+	#["beacon_close", {"t": "20.9", "at": "-40,70", "zoom": "8", "hud": "0"}, "beacon"],
+	#["pump_fix", {"t": "9.5", "at": "60,-5.4", "zoom": "16", "hud": "0"}, "pump"],
+	#["camp_night", {"t": "21.6", "at": "-300,140", "zoom": "16", "hud": "0"}, "camp"],
+	#["rope_climb", {"t": "16.2", "at": "534,325", "zoom": "26", "hud": "0"}, "rope"],
+	#["kesh_close", {"t": "12", "at": "-20,46", "zoom": "9", "hud": "0"}, "kesh"],
+	#["kesh_cave", {"t": "17.6", "at": "519,306", "zoom": "40", "hud": "0"}, "kesh"],
+	["scour_day", {"t": "10.5", "at": "1173,-138", "zoom": "30", "hud": "0"}, "scour"],
+	["scour_fight", {"t": "19.7", "at": "1177,-140", "zoom": "26", "hud": "0"}, "fight"],
+	["scour_night", {"t": "22.5", "at": "1180,-145", "zoom": "22", "hud": "0"}, "sneak"],
 ]
 var out := "/tmp/ps"
 var i := 0
@@ -85,12 +88,43 @@ func _process(_d) -> bool:
 		var u := Vector2(-cb.z.x, -cb.z.z).normalized()
 		main._stick_id = 99
 		main._stick = Vector2(Vector2(0, 1).dot(r), Vector2(0, 1).dot(u)).normalized() * 0.7
+	if what in ["scour", "fight", "sneak"]:
+		var cb = main.play.combat
+		if f == 15:
+			main.play.press("status:sneak" if what != "fight" else "status:combat")
+			if what == "sneak":
+				main.torch_off = true
+			main.captain.facing = (V3Combat.CAMP - Vector2(main.captain.position.x, main.captain.position.z)).normalized()
+			main.cs.facing = main.captain.facing
+		if what != "fight" and f > 15:
+			for r in cb.raiders:
+				r["notice"] = 0.0
+		if what == "fight" and f == 40:
+			cb.fought = true
+			for r in cb.raiders:
+				r["state"] = "alert"
+				r["notice"] = 1.2
+				r["last"] = main.captain.position
+		if what == "fight" and f > 40:
+			main.play.body.hp = 1.0
+			main.play.body.dead = false
+		if what == "fight" and f == 257:
+			var t: Node3D = cb.raiders[1]["node"]
+			cb._shot(main.captain.position + Vector3(0, 1.3, 0), t.position + Vector3(0, 1.0, 0), true, false)
+			var h: Node3D = cb.raiders[0]["node"]
+			cb._shot(h.position + Vector3(0, 1.5, 0), main.captain.position + Vector3(0, 1.0, 0), false, true)
 	if what == "pump" and f == 200:
 		main.captain.facing = Vector2(0, -1)
 		main.cs.facing = main.captain.facing
 		main.play.press("tool:town_pump")
 	if what == "team" and f == 200:
 		main._stick = Vector2.ZERO
+	if f == 259 and what in ["sneak", "fight", "scour"]:
+		var cam: Camera3D = main.rig.camera
+		var c3 := Vector3(V3Combat.CAMP.x, main.ground.height_at(V3Combat.CAMP.x, V3Combat.CAMP.y), V3Combat.CAMP.y)
+		print("camp on screen ", cam.unproject_position(c3), " captain ", cam.unproject_position(main.captain.position), " lamps ", main.play.combat.lamps().size(), " night ", main.night)
+		for r in main.play.combat.raiders:
+			print(r["name"], " ", r["state"], " ", cam.unproject_position(r["node"].position))
 	if f == 260:
 		var img := root.get_viewport().get_texture().get_image()
 		img.save_png("%s/%s.png" % [out, SHOTS[i][0]])

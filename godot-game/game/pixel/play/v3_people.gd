@@ -72,6 +72,7 @@ const CLUES := [
 	{"id": "cave", "place": "cave", "who": ["Prospector", "Settler", "Bartender"], "text": "There is a mouth at the foot of the south cliffs, past the creek bend. Cold air comes out of it at dawn."},
 	{"id": "clearing", "place": "clearing", "who": ["Cargo hand", "Pad crew", "Drifter"], "text": "Follow the creek up east until the air turns cold. The trees open into a clearing big enough for your ship."},
 	{"id": "pool", "place": "pool", "who": ["Settler", "Watch guard", "Depot hand"], "text": "The creek ends in a seep pool out west. Grazers drink there at dusk."},
+	{"id": "scour", "place": "scour", "who": ["Watch guard", "Bartender", "Trader"], "text": "There's a Scour crew camped east of the crashed hauler, stripping it. They shoot at lights. Go quiet, or don't go."},
 	{"id": "mesa", "place": "mesa", "who": ["Clerk", "Trader", "Watch guard"], "text": "The flat-top on the north rim is the old survey mark. You see the whole wash from up there."},
 ]
 
