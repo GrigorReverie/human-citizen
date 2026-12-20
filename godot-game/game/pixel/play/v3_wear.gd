@@ -5,7 +5,16 @@ extends Node
 ## down (applied to each new flight core). He repairs at her ramp: the spare from his pack or her shelf plus the
 ## right tool job (V3Kit). Read as words, or as numbers with the hand scanner in the pack.
 
-const PARTS := ShipWear.PARTS
+## part -> [label, spare item, tool job] (Version 2's ShipWear.PARTS, copied: referencing ShipWear loads T20Ship and
+## with it the T-20 meshes, about 57 MB of graphics memory)
+const PARTS := {
+	"engines": ["Engine pods", "coil", "bolt"],
+	"hull": ["Hull plating", "patch", "seal"],
+	"airlock": ["Airlock hatch", "seal", "pry"],
+	"filter": ["Air filter", "filter", "fuse"],
+	"coils": ["Power coils", "coil", "fuse"],
+	"seals": ["Door seals", "seal", "seal"],
+}
 const FIX_TO := 0.95
 
 var main: Node3D
@@ -33,7 +42,7 @@ func eff(part: String) -> float:
 func read(part: String) -> String:
 	if play.kit.pack.count("scanner") > 0:
 		return "%d%%" % int(round(eff(part) * 100.0))
-	return ShipWear.word(eff(part))
+	return word(eff(part))
 
 
 func worst() -> String:
@@ -102,7 +111,7 @@ func repair(part := "") -> String:
 	if not PARTS.has(part):
 		return ""
 	if float(state.parts[part]) >= 0.9 and float(dirt[part]) < 0.5:
-		return "%s is %s. Nothing to fix." % [PARTS[part][0], ShipWear.word(eff(part))]
+		return "%s is %s. Nothing to fix." % [PARTS[part][0], word(eff(part))]
 	if not play.kit.brask_near():
 		return "Repairs are done at the Brask."
 	var spare: String = PARTS[part][1]
@@ -125,7 +134,7 @@ func _repaired() -> void:
 		state.supplies.take(spare, 1)
 	state.parts[part] = maxf(float(state.parts[part]), FIX_TO)
 	dirt[part] = 0.0
-	play.note("%s replaced: now %s." % [PARTS[part][0], ShipWear.word(eff(part))])
+	play.note("%s replaced: now %s." % [PARTS[part][0], word(eff(part))])
 
 
 func clean() -> String:
@@ -198,3 +207,7 @@ func load_state(d) -> void:
 		for k in d["dirt"]:
 			dirt[k] = float(d["dirt"][k])
 	state.air = float(d.get("air", 1.0))
+
+
+static func word(h: float) -> String:
+	return "good" if h >= 0.85 else "worn" if h >= 0.6 else "poor" if h >= 0.35 else "failing" if h >= 0.12 else "dead"
