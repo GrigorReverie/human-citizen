@@ -32,6 +32,7 @@ var sound: PixelSound
 var people: V3People
 var jobs: V3Jobs
 var crew: V3Crew
+var kit: V3Kit
 var flags := {}                  ## story flags (kesh_home ...)
 var notes: Array = []            ## the last notices
 var day := 1
@@ -77,9 +78,13 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	crew = V3Crew.new()
 	add_child(crew)
 	crew.setup(m, self)
+	kit = V3Kit.new()
+	add_child(kit)
+	kit.setup(m, self)
 	save.register("people", people.save_state, people.load_state)
 	save.register("jobs", jobs.save_state, jobs.load_state)
 	save.register("crew", crew.save_state, crew.load_state)
+	save.register("kit", kit.save_state, kit.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
@@ -175,13 +180,15 @@ func _process(delta: float) -> void:
 
 var _kp := {}
 func _keys() -> void:
-	for k in [KEY_P, KEY_O, KEY_M, KEY_T, KEY_Y, KEY_J]:
+	for k in [KEY_P, KEY_O, KEY_M, KEY_T, KEY_Y, KEY_J, KEY_C, KEY_B]:
 		var down := Input.is_physical_key_pressed(k)
 		if down and not _kp.get(k, false):
 			match k:
 				KEY_P: press("photo")
 				KEY_O: press("photo_shot")
 				KEY_M: press("unmute" if sound.muted else "mute")
+				KEY_C: note(press("chalk"))
+				KEY_B: note(press("beacon"))
 				KEY_T, KEY_Y:
 					var n: Array = people.near(4.0)
 					if not n.is_empty():
@@ -189,11 +196,13 @@ func _keys() -> void:
 				KEY_J:
 					var mk := markers()
 					if not mk.is_empty() and not (mk[0]["items"] as Array).is_empty():
-						press(mk[0]["items"][0][1])
+						note(press(mk[0]["items"][0][1]))
 		_kp[k] = down
 
 
 func note(t: String) -> void:
+	if t == "":
+		return
 	notes.append(t)
 	if notes.size() > 20:
 		notes.pop_front()
@@ -205,6 +214,7 @@ func markers() -> Array:
 	var out: Array = []
 	out.append_array(jobs.markers())
 	out.append_array(crew.markers())
+	out.append_array(kit.markers())
 	for pr in people.near(6.0):
 		out.append({"key": "person_" + pr["id"], "pos": people.pos_of(pr) + Vector3(0, 2.0, 0), "icon": "talk",
 			"r": V3People.TALK_R, "items": people.items_for(pr), "name": pr["name"], "role": pr["role"], "node": people.node_of(pr)})
@@ -222,7 +232,29 @@ func person_items(node: Node) -> Array:
 
 
 func self_items() -> Array:
-	return crew.self_items()
+	return kit.self_items() + crew.self_items()
+
+
+## hooks the valley asks every frame: walking pace from the load, no running when overloaded, kneel while working
+func speed_factor() -> float:
+	return kit.speed_factor()
+
+
+func can_run() -> bool:
+	return kit.can_run()
+
+
+func stance() -> int:
+	return kit.stance()
+
+
+## extra small lights for the glow pass (beacons)
+func lamps() -> Array:
+	return kit.lamps()
+
+
+func inventory() -> Dictionary:
+	return kit.inventory()
 
 
 func journal() -> Dictionary:
@@ -263,6 +295,9 @@ func press(id: String) -> String:
 		return jobs.press(id)
 	if id.begins_with("crew"):
 		return crew.press(id)
+	for k in ["kit_", "find:", "tool:", "tool_stop", "look:", "chalk", "beacon"]:
+		if id.begins_with(k):
+			return kit.press(id)
 	return ""
 
 

@@ -351,10 +351,12 @@ func press(id: String) -> String:
 		"job_load":
 			if active.get("stage", "") == "load":
 				active["stage"] = "aboard"
+				play.kit.brask.hold.add("crate", 4)
 				play.note("Senna's crew carries four crates up the ramp.")
 				return "loaded"
 		"job_unload":
 			if active.get("stage", "") == "aboard":
+				play.kit.brask.hold.take("crate", 4)
 				return _pay(" The forest camp signs for four crates.")
 		"job_search":
 			if active.get("stage", "") == "go":

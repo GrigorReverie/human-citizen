@@ -3,6 +3,9 @@ extends SceneTree
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --path . -s res://tests/play_shots.gd -- out=/tmp/ps
 var SHOTS := [
 	["team_follow", {"t": "18.4", "at": "-20,46", "zoom": "30", "hud": "0"}, "team"],
+	["trail_night", {"t": "20.9", "at": "-40,70", "zoom": "40", "hud": "0"}, "trail"],
+	["beacon_close", {"t": "20.9", "at": "-40,70", "zoom": "8", "hud": "0"}, "beacon"],
+	["pump_fix", {"t": "9.5", "at": "60,-5.4", "zoom": "16", "hud": "0"}, "pump"],
 	["kesh_close", {"t": "12", "at": "-20,46", "zoom": "9", "hud": "0"}, "kesh"],
 	["kesh_cave", {"t": "17.6", "at": "519,306", "zoom": "40", "hud": "0"}, "kesh"],
 ]
@@ -51,6 +54,25 @@ func _process(_d) -> bool:
 			main.cs.facing = main.captain.facing
 			if SHOTS[i][0] == "kesh_close":
 				main.play.jobs.kesh["node"].position = main.captain.position + Vector3(2.0, 0, 0.5)
+	if what == "trail":
+		if f == 15:
+			main.play.press("beacon")
+			main._stick_id = 99
+			main._stick = Vector2(0.5, 0.45)
+		if f > 15 and f < 120 and f % 16 == 0:
+			main.play.press("chalk")
+		if f == 120:
+			main._stick = Vector2.ZERO
+	if what == "beacon" and f == 15:
+		main.captain.facing = Vector2(1, 0.3).normalized()
+		main.play.press("beacon")
+		main.play.press("chalk")
+	if (what == "beacon" or what == "trail") and f == 255:
+		main.play.kit._blink = 0.0
+	if what == "pump" and f == 200:
+		main.captain.facing = Vector2(0, -1)
+		main.cs.facing = main.captain.facing
+		main.play.press("tool:town_pump")
 	if what == "team" and f == 200:
 		main._stick = Vector2.ZERO
 	if f == 260:

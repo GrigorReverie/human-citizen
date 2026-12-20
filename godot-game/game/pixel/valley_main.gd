@@ -372,6 +372,9 @@ func _shared(delta: float) -> void:
 		for o in [Vector3(20, 9, 13), Vector3(20, 9, -13), Vector3(-16, 9, 13), Vector3(-16, 9, -13)]:
 			lamps.append([at.distance_to(s + o), [s + o, Color(1.0, 0.12, 0.08) * 1.4 * night, 7.0, 0.0]])
 		lamps.append([at.distance_to(s), [s + Vector3(-27, 1.5, 3), Color(1.0, 0.7, 0.35) * 2.2 * maxf(night, 0.15), 14.0, 0.02]])
+	if play:
+		for l in play.lamps():
+			lamps.append([at.distance_to(l[0]), l])
 	lamps.sort_custom(func(a, b): return a[0] < b[0])
 	var gp := []
 	var gc := []
@@ -743,8 +746,8 @@ func _walk(delta: float) -> void:
 	var v := _stick
 	if v.length() < 0.08:
 		v = Vector2.ZERO
-	var run := v.length() > 0.85
-	var spd := (5.0 if run else 1.9) * minf(v.length() / 0.85, 1.0)
+	var run := v.length() > 0.85 and (play == null or play.can_run())
+	var spd := (5.0 if run else 1.9) * minf(v.length() / 0.85, 1.0) * (play.speed_factor() if play else 1.0)
 	var r := Vector3(rig.camera.global_basis.x.x, 0, rig.camera.global_basis.x.z).normalized()
 	var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
 	# stick up (v.y > 0, a drag up the screen) walks him UP the screen (Grigor 12-19: it walked him down)
@@ -761,7 +764,7 @@ func _walk(delta: float) -> void:
 	var kk := ground.kinds_at(captain.position.x, captain.position.z)
 	cs.ground = &"wade" if kk.g > 0.06 else &""
 	cs.sink = clampf(kk.g * 2.0 - 0.1, 0.0, 0.6)
-	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, 0)
+	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, play.stance() if play else 0)
 	if _parked and Vector2(captain.position.x, captain.position.z).distance_to(Vector2(_ship_at.x, _ship_at.z)) < 40.0:
 		_btn["fly"].disabled = false
 	else:
