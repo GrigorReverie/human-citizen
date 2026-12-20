@@ -157,7 +157,14 @@ func _layout() -> void:
 		_buttons.append({"id": a["id"], "kind": "small", "c": mc + Vector2(cos(ang), sin(ang)) * dist, "r": small_r,
 			"icon": a.get("icon", "more"), "label": a.get("label", ""), "off": a.get("off", false)})
 		k += 1
-	if flying:
+	if flying and _ctl() != null and _ctl().slider():
+		# the altimeter: drag to the height wanted (Grigor 12-20 19:59Z "an altimeter where I can set the altitude, like a
+		# slider from ground to space"); a little taller than the rocker, same place
+		var ws := pt * 44
+		var hs := minf(pt * 230, mc.y - main_r - pt * 16 - safe_top - pt * 110)
+		var rs := Rect2(Vector2(mc.x - ws * 0.5, mc.y - main_r - pt * 16 - hs), Vector2(ws, hs))
+		_buttons.append({"id": "alt", "kind": "alt", "rect": rs, "c": rs.get_center(), "r": hs * 0.5})
+	elif flying:
 		# the climb / descend rocker, right above the main button
 		var w := pt * 52
 		var h := pt * 132
@@ -174,7 +181,7 @@ func _layout() -> void:
 
 func _hit(p: Vector2) -> Dictionary:
 	for b in _buttons:
-		if b["kind"] == "rocker" or b["kind"] == "pedal":
+		if b["kind"] == "rocker" or b["kind"] == "pedal" or b["kind"] == "alt":
 			if (b["rect"] as Rect2).grow(V3Style.pt(6)).has_point(p):
 				return b
 		elif p.distance_to(b["c"]) <= b["r"] + V3Style.pt(6):
@@ -299,6 +306,18 @@ func _down(i: int, p: Vector2) -> void:
 			_rocker_at(b, p)
 		elif b["kind"] == "pedal":
 			_pedal_at(b, p)
+		elif b["kind"] == "alt":
+			_alt_at(b, p)
+		return
+	var go := _go_finger()
+	if go != -1 and float(_touch[go]["moved"]) < V3Style.pt(18):
+		# tap-to-go: a second finger while the first has hardly moved = a pinch too
+		_touch[go]["role"] = "pinch"
+		t["role"] = "pinch"
+		_pinch = {"a": go, "b": i, "d": maxf(p.distance_to(_touch[go]["pos"]), 1.0)}
+		return
+	if _ctl() != null and _ctl().tap_mode() and _ctl().mover() != "" and not stick_on:
+		t["role"] = "go"                   # tap the land = go there; keep the finger down and drag = lead him
 		return
 	if not stick_on:
 		t["role"] = "stick"
@@ -334,6 +353,11 @@ func _move(i: int, p: Vector2) -> void:
 				_rocker_at(b, p)
 			elif not b.is_empty() and b["kind"] == "pedal":
 				_pedal_at(b, p)
+			elif not b.is_empty() and b["kind"] == "alt":
+				_alt_at(b, p)
+		"go":
+			if t["moved"] > V3Style.pt(14) or float(t["t"]) > 0.25:
+				_ctl().goto_screen(p, true)
 
 
 func _up(i: int, p: Vector2) -> void:
@@ -352,6 +376,11 @@ func _up(i: int, p: Vector2) -> void:
 		"world":
 			if tap:
 				_tap_world(t["start"])
+		"go":
+			if tap:
+				_tap_world(t["start"])          # a person, the captain ... or else the land: go there
+			elif _ctl() != null:
+				_ctl().goto_lead = false          # let go after leading: he finishes the walk to that spot
 		"device":
 			device.touch_up(i, p)
 		"close":
@@ -378,6 +407,8 @@ func _up(i: int, p: Vector2) -> void:
 			if id == "rocker":
 				rocker = 0.0
 				main._up = 0.0
+			elif id == "alt":
+				pass
 			elif id == "pedal":
 				pedal = 0.0
 			else:
@@ -493,11 +524,13 @@ func _holds(delta: float) -> void:
 	for i in _touch:
 		var t: Dictionary = _touch[i]
 		t["t"] = (Time.get_ticks_msec() - int(t["ms"])) / 1000.0
-		if t["role"] in ["stick", "world"] and t["t"] > 0.5 and t["moved"] < V3Style.pt(12) and not ring_open:
+		if t["role"] in ["stick", "world", "go"] and t["t"] > 0.5 and t["moved"] < V3Style.pt(12) and not ring_open:
 			var tg := _target_at(t["start"])
 			if tg != "":
 				if t["role"] == "stick":
 					_end_stick()
+				if t["role"] == "go" and _ctl() != null:
+					_ctl().clear_goto()
 				t["role"] = "held"
 				open_ring(tg)
 
@@ -621,6 +654,8 @@ func _draw_all() -> void:
 		V3Style.text(c, at + Vector2(0, pt), readout, 9.5, Color(0, 0, 0, 0.55))
 		V3Style.text(c, at, readout, 9.5, V3Style.a(V3Style.TEXT, 0.78))
 	_draw_cones(c)
+	_draw_goto(c)
+	_draw_nav(c)
 	_draw_marks(c)
 	_draw_bubbles(c)
 	_draw_status(c)
@@ -635,6 +670,8 @@ func _draw_all() -> void:
 				_draw_small(c, b)
 			"rocker":
 				_draw_rocker(c, b)
+			"alt":
+				_draw_alt(c, b)
 			"pedal":
 				_draw_pedal(c, b)
 	_draw_stick(c)
@@ -745,6 +782,13 @@ func _draw_stick(c: Control) -> void:
 	var flying: bool = main.flight.phase == "air" and not (main.core != null and main.core.directional)
 	if driving():
 		_draw_steer(c, R)
+		return
+	if not stick_on and _ctl() != null and _ctl().tap_mode():
+		# tap-to-go: no stick ring, just the word until he has tapped somewhere
+		if not _ctl().used and not ring_open and not device.is_open():
+			var vs0 := vsize()
+			var al0 := 0.55 + 0.25 * sin(_t * 2.4)
+			V3Style.caps(c, Vector2(0, vs0.y - safe_bottom - V3Style.pt(40)), "TAP THE LAND TO GO THERE", 8, V3Style.a(V3Style.TEXT, 0.7 * al0), HORIZONTAL_ALIGNMENT_CENTER, vs0.x)
 		return
 	if not stick_on:
 		# until he first uses it: a quiet ring where a left thumb naturally lands, with a word
@@ -1014,6 +1058,160 @@ func cave_meters() -> Array:
 			V3Style.a(V3Style.DANGER, pulse) if cell < 0.1 else V3Style.AMBER, cell])
 	return out
 
+
+
+# ------------------------------------------------------------------ tap to go, altimeter, the way-arrow (Grigor 12-20 19:59Z)
+func _ctl():
+	return main.get("ctl")
+
+
+func _go_finger() -> int:
+	for i in _touch:
+		if _touch[i]["role"] == "go":
+			return i
+	return -1
+
+
+## the altimeter slider: the finger's height on the track = the height she goes to
+func _alt_at(b: Dictionary, p: Vector2) -> void:
+	var r: Rect2 = b["rect"]
+	var inner := r.grow_individual(0, -V3Style.pt(14), 0, -V3Style.pt(14))
+	var v := clampf((inner.end.y - p.y) / inner.size.y, 0.0, 1.0)
+	_ctl().alt_set = V3Controls.alt_of(v)
+
+
+## tests: set the slider to a height (m)
+func set_alt(m: float) -> void:
+	_ctl().alt_set = m
+
+
+func _draw_alt(c: Control, b: Dictionary) -> void:
+	var r: Rect2 = b["rect"]
+	var ct = _ctl()
+	var inner := r.grow_individual(0, -V3Style.pt(14), 0, -V3Style.pt(14))
+	var held := _btn_down.has("alt")
+	V3Style.panel(c, r.grow(V3Style.pt(1)), Color(0, 0, 0, 0.22), Color(0, 0, 0, 0.0001), 22)
+	V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.86), V3Style.a(V3Style.AMBER if held else V3Style.HAIRLINE, 0.95), 22)
+	var cx := r.position.x + r.size.x * 0.64
+	var w := maxf(1.0, V3Style.pt(1))
+	c.draw_line(Vector2(cx, inner.position.y), Vector2(cx, inner.end.y), V3Style.a(V3Style.HAIRLINE, 0.9), w)
+	# marks: more room low down (square-root scale), where landing and hugging the land happen
+	for m in [0, 10, 25, 50, 100, 200, 400]:
+		var y := inner.end.y - V3Controls.v_of(m) * inner.size.y
+		var big: bool = m in [0, 50, 200, 400]
+		c.draw_line(Vector2(cx - V3Style.pt(7 if big else 4), y), Vector2(cx + V3Style.pt(7 if big else 4), y), V3Style.a(V3Style.HAIRLINE, 0.95), w)
+		if big:
+			V3Style.caps(c, Vector2(r.position.x + V3Style.pt(4), y + V3Style.pt(2.5)), str(m), 6.5, V3Style.a(V3Style.DIM_TEXT, 0.95), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+	V3Style.caps(c, Vector2(r.position.x - V3Style.pt(14), r.position.y - V3Style.pt(5)), "SPACE LATER", 6.5, Color(0, 0, 0, 0.55), HORIZONTAL_ALIGNMENT_CENTER, r.size.x + V3Style.pt(28), 600)
+	V3Style.caps(c, Vector2(r.position.x - V3Style.pt(14), r.position.y - V3Style.pt(6)), "SPACE LATER", 6.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + V3Style.pt(28), 600)
+	# where she is now (a bright bar) and where she is going (the amber handle)
+	var alt: float = float(main.flight.alt)
+	var ny := inner.end.y - V3Controls.v_of(alt) * inner.size.y
+	c.draw_line(Vector2(cx - V3Style.pt(12), ny), Vector2(cx + V3Style.pt(12), ny), V3Style.TEXT, maxf(2.0, V3Style.pt(2)))
+	if ct.alt_set != null:
+		var sy := inner.end.y - V3Controls.v_of(float(ct.alt_set)) * inner.size.y
+		var hr := Rect2(Vector2(cx - V3Style.pt(13), sy - V3Style.pt(7)), Vector2(V3Style.pt(26), V3Style.pt(14)))
+		c.draw_style_box(V3Style.box(V3Style.a(V3Style.AMBER, 0.95), Color(0, 0, 0, 0), 6), hr)
+		c.draw_line(Vector2(cx - V3Style.pt(8), sy), Vector2(cx + V3Style.pt(8), sy), V3Style.SMOKE, w)
+	# the number beside it, as on the rocker: now, and the set height under it
+	var s := "%d" % int(round(alt))
+	var ax := r.position.x - V3Style.pt(8)
+	var ay := r.get_center().y
+	var tw := V3Style.text_size(s, 20, 500).x
+	V3Style.text(c, Vector2(ax - tw, ay + V3Style.pt(1)), s, 20, Color(0, 0, 0, 0.5), HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+	V3Style.text(c, Vector2(ax - tw, ay), s, 20, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+	var sub := "M ALT" if ct.alt_set == null else "TO %d M" % int(round(float(ct.alt_set)))
+	var lw := V3Style.caps_width(sub, 7.5)
+	V3Style.caps(c, Vector2(ax - lw, ay + V3Style.pt(13)), sub, 7.5, Color(0, 0, 0, 0.5))
+	V3Style.caps(c, Vector2(ax - lw, ay + V3Style.pt(12)), sub, 7.5, V3Style.AMBER if ct.alt_set != null else V3Style.DIM_TEXT)
+
+
+## tap-to-go: a small ring on the land where he is going (fades once he is there)
+func _draw_goto(c: Control) -> void:
+	var ct = _ctl()
+	if ct == null or ring_open or device.is_open():
+		return
+	var al: float = ct.ring_alpha()
+	if al <= 0.01:
+		return
+	var at: Vector3 = ct.ring_at()
+	var cam: Camera3D = main.rig.camera
+	if cam.is_position_behind(at):
+		return
+	var sp := cam.unproject_position(at)
+	var air: bool = ct.mover() == "air"
+	var rr := V3Style.pt(10 if not air else 18) * (1.0 + 0.35 * (1.0 - al))
+	var pts := PackedVector2Array()
+	for k in 25:
+		var a := TAU * k / 24.0
+		pts.append(sp + Vector2(cos(a) * rr, sin(a) * rr * 0.55))
+	c.draw_polyline(pts, Color(0, 0, 0, 0.45 * al), maxf(2.0, V3Style.pt(2.5)))
+	c.draw_polyline(pts, V3Style.a(V3Style.AMBER, 0.95 * al), maxf(1.0, V3Style.pt(1.3)))
+
+
+## the way-arrow (Grigor 12-20 19:59Z: "the arrow to follow the screen in the direction I should be going"): a small
+## amber chevron that circles him (or the ship) and points at the waypoint, the distance beside it. Hidden with no
+## signal under the rock, and once he is there.
+func nav_dir():
+	var pl = main.get("play")
+	var w = pl.world if pl != null and pl.get("world") != null else null
+	var wp = w.waypoint if w != null else device.waypoint
+	if wp == null:
+		return null
+	if pl != null and pl.cave != null and not pl.cave.signal_ok():
+		return null
+	var at := _focus_at()
+	var d := Vector2(float(wp.x) - at.x, float(wp.y) - at.z)
+	if d.length() < 25.0:
+		return null
+	return d
+
+
+func _focus_at() -> Vector3:
+	if main.flight.phase == "air":
+		return main._fly_focus.global_position
+	if main.rover and main.rover.aboard:
+		return main.rover.global_position
+	return main.captain.global_position
+
+
+func _draw_nav(c: Control) -> void:
+	if ring_open or device.is_open() or hidden_t > 0.0:
+		return
+	var d = nav_dir()
+	if d == null:
+		return
+	var cam: Camera3D = main.rig.camera
+	var at := _focus_at()
+	var fp := cam.unproject_position(at + Vector3(0, 0.9, 0))
+	var g = main.ground
+	var wp3 := Vector3(at.x + d.x, 0, at.z + d.y)
+	wp3.y = g.height_at(wp3.x, wp3.z)
+	var sd: Vector2
+	if cam.is_position_behind(wp3):
+		var r := Vector2(cam.global_basis.x.x, cam.global_basis.x.z).normalized()
+		var u := Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z).normalized()
+		var dn: Vector2 = (d as Vector2).normalized()
+		sd = Vector2(dn.dot(r), -dn.dot(u)).normalized()
+	else:
+		sd = (cam.unproject_position(wp3) - fp).normalized()
+	var R := V3Style.pt(78 if main.flight.phase == "air" else 50)
+	var tip := fp + sd * R
+	var side := Vector2(-sd.y, sd.x)
+	var s := V3Style.pt(10)
+	var chev := PackedVector2Array([tip - sd * s * 1.2 + side * s, tip, tip - sd * s * 1.2 - side * s])
+	var back := PackedVector2Array([tip - sd * s * 2.0 + side * s, tip - sd * s * 0.8, tip - sd * s * 2.0 - side * s])
+	var pulse := 0.75 + 0.25 * sin(_t * 3.0)
+	for poly in [back, chev]:
+		c.draw_polyline(poly, Color(0, 0, 0, 0.5), maxf(3.0, V3Style.pt(4)))
+	c.draw_polyline(back, V3Style.a(V3Style.AMBER, 0.5 * pulse), maxf(2.0, V3Style.pt(2.6)))
+	c.draw_polyline(chev, V3Style.a(V3Style.AMBER, pulse), maxf(2.0, V3Style.pt(3)))
+	var dist: float = (d as Vector2).length()
+	var txt := ("%.1f KM" % (dist / 1000.0)) if dist >= 1000.0 else ("%d M" % int(dist))
+	var lp := fp + sd * (R + V3Style.pt(20))
+	var tw := V3Style.caps_width(txt, 8.5, 600)
+	V3Style.caps(c, Vector2(lp.x - tw * 0.5, lp.y + V3Style.pt(4.5)), txt, 8.5, Color(0, 0, 0, 0.7), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+	V3Style.caps(c, Vector2(lp.x - tw * 0.5, lp.y + V3Style.pt(3.5)), txt, 8.5, V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 
 
 # ------------------------------------------------------------------ pinch: zoom in for detail (Grigor 12-20)

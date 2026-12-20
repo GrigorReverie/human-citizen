@@ -40,6 +40,7 @@ var _env: Environment
 var _wanted := {}
 var _small_r := 0.0
 var hud: CanvasLayer                 # the V3 interface (pixel/ui/v3_hud.gd)
+var ctl: V3Controls                  # stick or tap-to-go, altitude buttons or slider (Grigor 12-20 19:59Z)
 var show_readout := true
 var _btn := {}
 var _stick := Vector2.ZERO
@@ -618,6 +619,9 @@ func _take_off(now := false) -> void:
 func _land() -> void:
 	if _parked or _landing:
 		return
+	if ctl:
+		ctl.alt_set = null
+		ctl.clear_goto()
 	_landing = true
 	core.heading_goal = 0.0
 	core.no_turn = true
@@ -639,6 +643,12 @@ func _fly_step(delta: float) -> void:
 	if not _landing and core.vy_goal != null and (flight.alt > 12.0 or absf(_up) > 0.01):
 		core.vy_goal = null
 	core.R_held = absf(_up) > 0.01
+	if ctl and absf(_up) > 0.01:
+		ctl.alt_set = null                     # the buttons / keys take over from a set height
+	var hold_alt = ctl.fly_goal() if ctl and not _landing else null
+	if hold_alt != null:
+		core.vy_goal = hold_alt
+		core.R_held = true
 	if _landing:
 		var gy := ground.height_at(core.pos.x, core.pos.y)
 		var a := core.y - gy
@@ -922,6 +932,8 @@ func _solid(p: Vector3) -> bool:
 
 func _process(delta: float) -> void:
 	_keys()
+	if ctl:
+		ctl.pre(delta)
 	if _parked:
 		if not _auto.is_empty():
 			_auto_step(delta)
@@ -1176,6 +1188,10 @@ func _btn_held() -> bool:
 
 # ------------------------------------------------------------------ phone controls + HUD (pixel/ui/v3_hud.gd)
 func _make_hud() -> void:
+	ctl = V3Controls.new()
+	ctl.name = "Controls"
+	add_child(ctl)
+	ctl.setup(self)
 	hud = (load("res://pixel/ui/v3_hud.gd") as GDScript).new()
 	hud.name = "V3Hud"
 	add_child(hud)
@@ -1365,6 +1381,26 @@ func ui_press(id: String) -> void:
 			_next_time()
 		"look_ship":
 			hud.say(captain, "", "Fifty-eight metres of tired Brask. She'll fly.", 4.0, "thought")
+		"ship_lights":
+			if play:
+				_play_press("ship_lights")
+			else:
+				hud.toast("Ship lights")
+		"ship_scan":
+			if play:
+				_play_press("scan")
+			else:
+				hud.toast("Scanning")
+		"ship_status":
+			hud.device.open("crew")
+		"ship_hold":
+			_play_press("kit_open:brask_hold")
+		"alt_mode":
+			ctl.set_alt_mode("buttons" if ctl.slider() else "slider")
+			hud.toast("Height: slider. Drag it to the height you want." if ctl.slider() else "Height: climb / descend buttons")
+		"move_mode":
+			ctl.set_move_mode("stick" if ctl.tap_mode() else "tap")
+			hud.toast("Tap the land to go there" if ctl.tap_mode() else "Stick: push the way to go")
 
 
 ## things that open a ring when held
@@ -1374,6 +1410,8 @@ func ui_targets() -> Array:
 		out.append({"id": "captain", "at": captain.global_position + Vector3(0, 0.9, 0), "r": 36.0})
 	if _parked and flight.phase == "ground":
 		out.append({"id": "ship", "at": _ship_at + Vector3(0, 4, 0), "r": 70.0})
+	elif flight.phase == "air" and _fly_focus != null:
+		out.append({"id": "ship", "at": _fly_focus.global_position, "r": 60.0})
 	if rover and not rover.aboard:
 		out.append({"id": "rover", "at": rover.global_position + Vector3(0, 1, 0), "r": 42.0})
 	return out
@@ -1385,7 +1423,7 @@ func target_at(id: String) -> Vector3:
 		return (m["pos"] as Vector3) - Vector3(0, 1.0, 0) if not m.is_empty() else captain.global_position
 	match id:
 		"ship":
-			return _ship_at + Vector3(0, 4, 0)
+			return _fly_focus.global_position if flight.phase == "air" and _fly_focus != null else _ship_at + Vector3(0, 4, 0)
 		"rover":
 			return rover.global_position if rover else captain.global_position
 	return captain.global_position
@@ -1414,10 +1452,7 @@ func ring_items(target: String) -> Array:
 		"captain":
 			return _captain_ring()
 		"ship":
-			var items := [{"id": "look_ship", "label": "Look", "icon": "scan"}, {"id": "map", "label": "Map", "icon": "map"}]
-			if _near_ship():
-				items.push_front({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
-			return items
+			return ship_systems()
 		"rover":
 			var items2 := _rover_extras(false)
 			if _near_rover():
@@ -1427,9 +1462,42 @@ func ring_items(target: String) -> Array:
 	return []
 
 
+## hold the Brask (parked or flying): her own systems (Grigor 12-20 19:59Z "when I tap and hold the ship, the options come
+## out for the ship, specific to the ship functions": lights, scanning, and the rest)
+func ship_systems() -> Array:
+	var air := flight.phase == "air"
+	var lit := true
+	if play and play.wear:
+		lit = play.wear.lights()
+	var items := []
+	if air:
+		items.append({"id": "land", "label": "Landing" if _landing else "Land", "icon": "land", "main": true})
+	elif _near_ship():
+		items.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
+	items.append({"id": "ship_lights", "label": "Lights off" if lit else "Lights on", "icon": "sun"})
+	items.append({"id": "ship_scan", "label": "Scan", "icon": "scan"})
+	items.append({"id": "ship_status", "label": "Status", "icon": "ship"})
+	if air:
+		items.append({"id": "alt_mode", "label": "Up/down" if ctl.slider() else "Height slider", "icon": "up"})
+	else:
+		if _near_ship():
+			items.append({"id": "ship_hold", "label": "Hold", "icon": "cargo"})
+			if play and play.wear:
+				for it in play.wear.ship_items():
+					if String(it[1]) != "ship_lights":
+						items.append({"id": "p:" + String(it[1]), "label": _short(String(it[0])), "icon": _icon_for(String(it[1]))})
+		items.append({"id": "look_ship", "label": "Look", "icon": "eye"})
+	items.append({"id": "move_mode", "label": "Use stick" if ctl.tap_mode() else "Tap to go", "icon": "waypoint"})
+	return items
+
+
 ## a quick tap on the world: the captain thinks, a person answers
 func ui_tap(p: Vector2) -> void:
 	if rover and rover.picking:
+		return
+	if flight.phase == "air":
+		if ctl and ctl.tap_mode():
+			ctl.goto_screen(p)
 		return
 	var cam: Camera3D = rig.camera
 	if captain.visible and p.distance_to(cam.unproject_position(captain.global_position + Vector3(0, 0.9, 0))) < V3Style.pt(30):
@@ -1461,6 +1529,8 @@ func ui_tap(p: Vector2) -> void:
 				best = node2
 				who = ""
 	if best == null:
+		if ctl and ctl.tap_mode():
+			ctl.goto_screen(p)
 		return
 	if who != "":
 		_crew_line(who, best)
@@ -1561,7 +1631,9 @@ func ui_test_rows() -> Array:
 		rows.append({"id": "p_new", "label": "New game", "value": "", "icon": "back"})
 	return rows + [{"id": "t_time", "label": "Time of day", "value": "%02d:%02d" % [int(hour), int(fmod(hour, 1.0) * 60.0)], "icon": "sun"},
 		{"id": "t_photo", "label": "Photo, hide all 6 s", "value": "", "icon": "camera"},
-		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"}]
+		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
+		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
+		{"id": "c_alt", "label": "Flying height", "value": "Slider" if ctl.slider() else "Buttons", "icon": "up"}]
 
 
 func ui_device_press(id: String) -> void:
@@ -1591,6 +1663,10 @@ func ui_device_press(id: String) -> void:
 			hud.hidden_t = 6.0
 		"t_readout":
 			show_readout = not show_readout
+		"c_move":
+			ui_press("move_mode")
+		"c_alt":
+			ui_press("alt_mode")
 
 
 
