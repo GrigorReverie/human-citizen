@@ -68,6 +68,9 @@ func step(from: Vector3, to: Vector3) -> Vector3:
 	if on_rope:
 		return to
 	var s := slope_at(from, mv)
+	# out of the water he can always scramble up a steep creek bank (world thread 12-20: never trapped in the creek)
+	if main.ground.kinds_at(from.x, from.z).g > 0.06 and s <= DOWN_MAX:
+		return to
 	if s > UP_MAX:
 		_say("Too steep to climb. A rope would do it.")
 		return from
