@@ -42,6 +42,21 @@ func _process(_d):
 		ok(not main._solid(Vector3(138.0, 0, -32.0)), "the doorway lets him through")
 		ok(main._solid(Vector3(141.0, 0, -41.6)), "the bar counter stops him")
 		ok(not main._solid(Vector3(139.0, 0, -36.0)), "open floor inside is walkable")
+		# round 6: the round clinic dome (97, -40): its curved wall stops him, its porch door lets him in
+		ok(main.scatter.inside.size() >= 10, "ten walk-in buildings with the dome, shed, greenhouse (%d)" % main.scatter.inside.size())
+		ok(main._solid(Vector3(97.0 + 3.6, 0, -40.0 + 3.6)), "the dome's curved wall stops him (north-east)")
+		ok(main._solid(Vector3(97.0 - 5.0, 0, -40.0)), "the dome's curved wall stops him (west)")
+		ok(not main._solid(Vector3(97.0, 0, -40.0 + 5.0)), "the dome's doorway lets him through")
+		ok(main._solid(Vector3(97.0 + 1.05, 0, -40.0 + 5.5)), "the porch side wall stops him")
+		ok(not main._solid(Vector3(97.0 + 0.8, 0, -40.0 + 0.8)), "the clinic floor is walkable")
+		ok(not main._solid(Vector3(79.0, 0, -52.0 + 3.0)), "the greenhouse doorway lets him through")
+		ok(main._solid(Vector3(84.0, 0, -52.0 + 3.0)), "the greenhouse wall stops him")
+		var dome := {}
+		for b in main.scatter.inside:
+			if b["id"] == "town_dome":
+				dome = b
+		ok(not dome.is_empty() and wi._in(dome, Vector2(97.0, -40.0), -0.1), "standing in the dome counts as inside")
+		ok(not dome.is_empty() and not wi._in(dome, Vector2(97.0 + 4.5, -40.0 + 4.5), -0.1), "outside the curve (in the square's corner) is not inside")
 		g0 = main.rig._goal
 		main._stick_id = 99
 		main._stick = stick_for(Vector2(0, -1))     # north, through the door

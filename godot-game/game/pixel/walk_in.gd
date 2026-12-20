@@ -56,12 +56,11 @@ func _process(delta: float) -> void:
 	if main.captain.visible and main._parked:
 		var cp := Vector2(main.captain.global_position.x, main.captain.global_position.z)
 		for i in list.size():
-			var r: Rect2 = list[i]["rect"]
-			if r.grow(-0.1).has_point(cp):
+			if _in(list[i], cp, -0.1):
 				want = i
 				break
 		# stay inside while on the threshold (no flicker in the doorway)
-		if want < 0 and cur >= 0 and cur < list.size() and (list[cur]["rect"] as Rect2).grow(0.5).has_point(cp):
+		if want < 0 and cur >= 0 and cur < list.size() and _in(list[cur], cp, 0.5):
 			want = cur
 	if want != cur:
 		fade = maxf(fade - delta / FADE, 0.0)
@@ -88,6 +87,14 @@ func _process(delta: float) -> void:
 	elif _goal0 > 0.0:
 		main.rig._goal = _goal0
 		_goal0 = -1.0
+
+
+## is the point inside this building's room (grown by g metres)? Round rooms (the dome) test their radius.
+func _in(b: Dictionary, cp: Vector2, g: float) -> bool:
+	if b.has("round"):
+		var at: Vector3 = b["p"]
+		return cp.distance_to(Vector2(at.x, at.z)) < float(b["round"]) - 0.3 + g
+	return (b["rect"] as Rect2).grow(g).has_point(cp)
 
 
 func _set_globals() -> void:

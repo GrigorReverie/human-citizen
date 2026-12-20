@@ -40,7 +40,7 @@ func _auto(_dt: float) -> void:
 	var dark: bool = float(main.get("night") if main.get("night") != null else 0.0) > 0.5
 	if torch:
 		var cap = main.captain
-		torch.on = dark and not (main.get("flight") and main.flight.phase == "air")
+		torch.on = dark and not (main.get("flight") and main.flight.phase == "air") and not main.get("torch_off")
 		var f: Vector2 = cap.facing if cap.get("facing") != null else Vector2(1, 0)
 		var aim := Vector3(f.x, torch_tilt, f.y).normalized()
 		torch.global_basis = Basis.looking_at(aim, Vector3.UP)

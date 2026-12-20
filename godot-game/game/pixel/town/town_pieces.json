@@ -15,7 +15,7 @@
    "nh": "res://pixel/town/town_cut_nh.png",
    "size": [
     2048,
-    256
+    512
    ]
   }
  },
@@ -533,7 +533,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1229,
+    1511,
     261,
     33,
     58
@@ -583,7 +583,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    337,
+    536,
     261,
     176,
     139
@@ -707,8 +707,8 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town_cut",
    "rect": [
-    1608,
     0,
+    249,
     176,
     139
    ],
@@ -758,11 +758,61 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1150,
+    1432,
     261,
     77,
     61
    ]
+  },
+  "town_dish": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "landmark",
+    "comms"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.86,
+    6.18
+   ],
+   "height_m": 24.0,
+   "real_height_m": 7.4,
+   "footprint_r": 2.6,
+   "footprint_m": [
+    5.0,
+    5.0
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    40.5,
+    80.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    1130,
+    261,
+    81,
+    103
+   ],
+   "top": {
+    "img": "res://pixel/town/top/town_dish_hb.png",
+    "range": 24.0,
+    "size": [
+     8.0,
+     8.0
+    ]
+   }
   },
   "town_dome": {
    "kind": "building",
@@ -808,11 +858,169 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    515,
+    714,
     261,
     183,
     138
-   ]
+   ],
+   "inside": {
+    "inner": [
+     -4.8,
+     -4.8,
+     4.8,
+     4.8
+    ],
+    "round": 4.8,
+    "walls": [
+     -5.3,
+     -6.4,
+     5.3,
+     5.3
+    ],
+    "floor": 0.3,
+    "back": 3.0,
+    "doors": [
+     [
+      0.0,
+      1.3
+     ]
+    ],
+    "solid": [
+     [
+      -1.2,
+      -6.3,
+      -0.9,
+      -4.7
+     ],
+     [
+      0.9,
+      -6.3,
+      1.2,
+      -4.7
+     ]
+    ],
+    "spots": [
+     [
+      "medic",
+      -1.4,
+      2.4,
+      -90
+     ],
+     [
+      "desk",
+      -2.4,
+      0.6,
+      180
+     ],
+     [
+      "cart",
+      1.2,
+      1.2,
+      90
+     ]
+    ],
+    "blocks": [
+     [
+      -2.4,
+      2.85,
+      -0.4,
+      3.75
+     ],
+     [
+      2.85,
+      -1.2,
+      3.75,
+      0.8
+     ],
+     [
+      2.36,
+      2.36,
+      3.66,
+      3.66
+     ],
+     [
+      0.8,
+      1.5,
+      1.6,
+      2.1
+     ],
+     [
+      -3.75,
+      -0.25,
+      -2.85,
+      1.45
+     ],
+     [
+      -2.35,
+      -3.55,
+      -1.65,
+      -2.85
+     ]
+    ],
+    "lamps": [
+     [
+      -0.61,
+      3.49,
+      2.6,
+      1.0
+     ],
+     [
+      1.77,
+      3.07,
+      2.6,
+      1.0
+     ],
+     [
+      3.33,
+      1.21,
+      2.6,
+      1.0
+     ]
+    ],
+    "cut": "town_dome_cut"
+   }
+  },
+  "town_dome_cut": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "interior"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    10.98,
+    8.04
+   ],
+   "height_m": 24.0,
+   "real_height_m": 5.2,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    10,
+    11
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    88.5,
+    80.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town_cut",
+   "rect": [
+    178,
+    249,
+    183,
+    134
+   ],
+   "cut_of": "town_dome"
   },
   "town_garage": {
    "kind": "building",
@@ -1017,6 +1225,194 @@
     221
    ],
    "cut_of": "town_garage"
+  },
+  "town_greenhouse": {
+   "kind": "building",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building",
+    "enter",
+    "food"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    11.82,
+    8.94
+   ],
+   "height_m": 24.0,
+   "real_height_m": 3.95,
+   "footprint_r": 4.2,
+   "footprint_m": [
+    10.4,
+    6.4
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    96.5,
+    94.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    267,
+    261,
+    197,
+    149
+   ],
+   "top": {
+    "img": "res://pixel/town/top/town_greenhouse_hb.png",
+    "range": 24.0,
+    "size": [
+     13.44,
+     13.44
+    ]
+   },
+   "inside": {
+    "inner": [
+     -4.8,
+     -2.8,
+     4.8,
+     2.8
+    ],
+    "walls": [
+     -5.0,
+     -3.0,
+     5.0,
+     3.0
+    ],
+    "floor": 0.2,
+    "back": 2.9,
+    "doors": [
+     [
+      -3.0,
+      1.3
+     ]
+    ],
+    "spots": [
+     [
+      "grower",
+      0.9,
+      -0.9,
+      90
+     ],
+     [
+      "bench",
+      -3.2,
+      1.2,
+      180
+     ]
+    ],
+    "blocks": [
+     [
+      -2.3,
+      1.25,
+      4.1,
+      2.15
+     ],
+     [
+      -2.3,
+      -0.45,
+      4.1,
+      0.45
+     ],
+     [
+      -2.3,
+      2.25,
+      4.1,
+      2.8
+     ],
+     [
+      -4.55,
+      -0.15,
+      -3.45,
+      2.55
+     ],
+     [
+      3.65,
+      -2.45,
+      4.75,
+      -1.35
+     ]
+    ],
+    "lamps": [
+     [
+      -0.6,
+      1.7,
+      2.3,
+      0.9
+     ],
+     [
+      2.4,
+      1.7,
+      2.3,
+      0.9
+     ],
+     [
+      -0.6,
+      0.0,
+      2.3,
+      0.9
+     ],
+     [
+      2.4,
+      0.0,
+      2.3,
+      0.9
+     ]
+    ],
+    "cut": "town_greenhouse_cut"
+   }
+  },
+  "town_greenhouse_cut": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "interior"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    11.82,
+    8.94
+   ],
+   "height_m": 24.0,
+   "real_height_m": 3.95,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    10.4,
+    6.4
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    96.5,
+    94.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town_cut",
+   "rect": [
+    1810,
+    0,
+    197,
+    149
+   ],
+   "cut_of": "town_greenhouse"
   },
   "town_hab": {
    "kind": "building",
@@ -1242,7 +1638,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1032,
+    1314,
     261,
     22,
     85
@@ -1501,7 +1897,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town_cut",
    "rect": [
-    1391,
+    1593,
     0,
     215,
     164
@@ -1551,7 +1947,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    788,
+    987,
     261,
     141,
     105
@@ -1592,7 +1988,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    931,
+    1213,
     261,
     99,
     98
@@ -1655,7 +2051,138 @@
     0,
     214,
     184
-   ]
+   ],
+   "inside": {
+    "inner": [
+     -4.6,
+     -3.4,
+     4.6,
+     3.1
+    ],
+    "walls": [
+     -5.0,
+     -3.5,
+     5.0,
+     3.5
+    ],
+    "floor": 0.08,
+    "back": 4.5,
+    "doors": [
+     [
+      0.0,
+      9.2
+     ]
+    ],
+    "spots": [
+     [
+      "mechanic",
+      2.2,
+      -0.4,
+      180
+     ],
+     [
+      "bench",
+      -2.2,
+      1.9,
+      90
+     ]
+    ],
+    "blocks": [
+     [
+      -2.2,
+      -1.6,
+      1.6,
+      0.4
+     ],
+     [
+      -3.65,
+      2.15,
+      -0.75,
+      3.1
+     ],
+     [
+      0.8,
+      2.45,
+      1.6,
+      2.95
+     ],
+     [
+      4.1,
+      -1.3,
+      4.6,
+      1.7
+     ],
+     [
+      3.2,
+      2.1,
+      4.0,
+      2.9
+     ]
+    ],
+    "lamps": [
+     [
+      -1.5,
+      2.48,
+      3.48,
+      1.0
+     ],
+     [
+      2.4,
+      2.48,
+      3.48,
+      1.0
+     ],
+     [
+      3.98,
+      -1.6,
+      3.48,
+      1.0
+     ]
+    ],
+    "cut": "town_shed_cut"
+   }
+  },
+  "town_shed_cut": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "interior"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    12.0,
+    10.56
+   ],
+   "height_m": 24.0,
+   "real_height_m": 4.8,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    10,
+    7
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    100.0,
+    119.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town_cut",
+   "rect": [
+    1391,
+    0,
+    200,
+    176
+   ],
+   "cut_of": "town_shed"
   },
   "town_solar": {
    "kind": "prop",
@@ -1742,7 +2269,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1056,
+    1338,
     261,
     92,
     83
@@ -1997,7 +2524,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    700,
+    899,
     261,
     86,
     112
@@ -2047,7 +2574,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    267,
+    466,
     261,
     68,
     148

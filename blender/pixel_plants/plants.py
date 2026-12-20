@@ -30,6 +30,16 @@ class Cell:
     cw, ch, mpp, anchor_px = 60, 70, MPP, 8
 
 
+
+def _atlas_bleed():
+    """tools/atlas_bleed.py: copy sprite edges out into the clear area (no bright rims under linear filtering)"""
+    import importlib.util
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "godot-game", "game", "tools", "atlas_bleed.py")
+    sp = importlib.util.spec_from_file_location("atlas_bleed", p)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m.bleed
+
 def blades(name, n, radius, h, w, lean, m, seed, heads=None):
     """A clump of n tapered, curving blades. heads = (material, size, share) puts seed heads on some tips."""
     rng = random.Random(seed)
@@ -235,6 +245,7 @@ def main():
             "source": "blender 5.3.1 (cloud bpy): blender/pixel_plants/plants.py", "atlas": "blender",
             "rect": [x, 0, ww, hh]}
         x += ww + 2
+    col_img, nh_img = _atlas_bleed()(col_img, nh_img)
     Image.fromarray(col_img).save(os.path.join(out, "blender_col.png"))
     Image.fromarray(nh_img).save(os.path.join(out, "blender_nh.png"))
     lib = {"version": 1, "m_per_px": MPP,

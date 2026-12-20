@@ -32,6 +32,16 @@ except ImportError:
     Image = None
 
 
+
+def _atlas_bleed():
+    """tools/atlas_bleed.py: copy sprite edges out into the clear area (no bright rims under linear filtering)"""
+    import importlib.util
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "godot-game", "game", "tools", "atlas_bleed.py")
+    sp = importlib.util.spec_from_file_location("atlas_bleed", p)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m.bleed
+
 def script_args():
     """Arguments after "--" when run inside blender.exe (-b --python x.py -- a b), else after the script."""
     return sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
@@ -515,6 +525,7 @@ def main():
                 nh_img[y0:y0 + sp.ch, x0:x0 + sp.cw] = cell2
                 edge = max(edge, int(on[0].sum() + on[-1].sum() + on[:, 0].sum() + on[:, -1].sum()))
         c0 += n
+    col_img, nh_img = _atlas_bleed()(col_img, nh_img)
     Image.fromarray(col_img).save(os.path.join(out, species + "_col.png"))
     Image.fromarray(nh_img).save(os.path.join(out, species + "_nh.png"))
     with open(os.path.join(out, species + ".json"), "w") as fh:

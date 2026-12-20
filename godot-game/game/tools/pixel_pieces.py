@@ -90,6 +90,16 @@ SHEETS = {
 }
 
 
+
+def _atlas_bleed():
+    """tools/atlas_bleed.py: copy sprite edges out into the clear area (no bright rims under linear filtering)"""
+    import importlib.util
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "atlas_bleed.py")
+    sp = importlib.util.spec_from_file_location("atlas_bleed", p)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m.bleed
+
 def key_green(rgb: np.ndarray) -> np.ndarray:
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     green = (g > 120) & (g > r * 1.35) & (g > b * 1.35)
@@ -273,6 +283,7 @@ def main():
             meta["atlas"] = g
             meta["rect"] = [x, y, pw, ph]
             lib["pieces"][name] = meta
+        A, N = _atlas_bleed()(A, N)
         Image.fromarray(A).save(os.path.join(out, "%s_col.png" % g), optimize=True)
         Image.fromarray(N).save(os.path.join(out, "%s_nh.png" % g), optimize=True)
         lib["atlases"][g] = {"col": "res://pixel/atlas/%s_col.png" % g, "nh": "res://pixel/atlas/%s_nh.png" % g, "size": [2048, h]}

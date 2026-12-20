@@ -140,7 +140,7 @@ void fragment() {
 		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff);
 	}
 	// windows, door lamps and signs (baked glow mask = 1 - nh alpha): warm light from inside, on as dusk falls
-	float gm = 1.0 - t.a;
+	float gm = (1.0 - t.a) * step(0.9, c.a);       // never on a sprite's filtered edge (bright rims at night)
 	if (gm > 0.01) {
 #ifdef CUT
 		o = mix(o, albedo * 0.35 + vec3(1.0, 0.74, 0.42) * 1.15, gm);      // indoor lamps, the stove, screens: always on

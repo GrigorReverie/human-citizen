@@ -366,6 +366,7 @@ vec3 lamp_one(vec3 wp, vec3 n, vec4 p, vec4 d, vec4 c) {
 	if (cone <= 0.0) {
 		return vec3(0.0);
 	}
+	cone *= cone;      // a spot's edge eases in (V3 12-20: the torch pool had a hard near arc on the ground)
 	// falloff 1 / (1 + d^2 / k) with k from the range (17 m -> 30, the cave lamp), faded to nothing at the range;
 	// the first metre is held back so the pool next to the lamp does not burn out
 	float fall = 1.0 / (1.0 + max(dist * dist, 1.0) * 9.6 / (p.w * p.w)) * (1.0 - smoothstep(p.w * 0.7, p.w, dist));

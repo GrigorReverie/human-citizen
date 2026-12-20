@@ -39,8 +39,8 @@ var _glow_fixed: Array = []
 var _env: Environment
 var _wanted := {}
 var _small_r := 0.0
-var _hud: CanvasLayer
-var _readout: Label
+var hud: CanvasLayer                 # the V3 interface (pixel/ui/v3_hud.gd)
+var show_readout := true
 var _btn := {}
 var _stick := Vector2.ZERO
 var _stick_id := -1
@@ -570,7 +570,6 @@ func _take_off(now := false) -> void:
 		core.y += float(opts.get("falt", "60"))
 		core.vy_goal = null
 	flight.phase = "air"
-	_btn["fly"].text = "LAND"
 
 
 func _land() -> void:
@@ -722,7 +721,6 @@ func _touch_down(gy: float) -> void:
 	rig.target = captain
 	rig.boost = 1.0
 	rig.tier_boost = 1.0
-	_btn["fly"].text = "FLY"
 
 
 func _set_parked_picture_at(p: Vector3) -> void:
@@ -765,10 +763,6 @@ func _walk(delta: float) -> void:
 	cs.ground = &"wade" if kk.g > 0.06 else &""
 	cs.sink = clampf(kk.g * 2.0 - 0.1, 0.0, 0.6)
 	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, play.stance() if play else 0)
-	if _parked and Vector2(captain.position.x, captain.position.z).distance_to(Vector2(_ship_at.x, _ship_at.z)) < 40.0:
-		_btn["fly"].disabled = false
-	else:
-		_btn["fly"].disabled = _parked
 
 
 ## a parked ship or the wreck stands here (its top-down outline, below head height)
@@ -819,7 +813,8 @@ func _process(delta: float) -> void:
 	_flies.position = at + Vector3(0, 1.5, 0)
 	_flies.emitting = night > 0.6 and wet_near
 	_flies.visible = night > 0.5
-	_readout.text = "%d fps · %d draws · %d drawn · %d MB · %02d:%02d" % [Engine.get_frames_per_second(),
+	if hud:
+		hud.readout = "" if not show_readout else "%d fps · %d draws · %d drawn · %d MB · %02d:%02d" % [Engine.get_frames_per_second(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(hour), int(fmod(hour, 1.0) * 60.0)]
 
@@ -846,78 +841,19 @@ func _keys() -> void:
 
 
 func _btn_held() -> bool:
-	return _btn.has("up") and (_btn["up"].button_pressed or _btn["down"].button_pressed)
+	return hud != null and hud.rocker_held()
 
 
-# ------------------------------------------------------------------ phone controls + buttons
-func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventScreenTouch:
-		if e.pressed and _stick_id < 0:
-			_stick_id = e.index
-			_stick_o = e.position
-			_stick = Vector2.ZERO
-		elif not e.pressed and e.index == _stick_id:
-			_stick_id = -1
-			_stick = Vector2.ZERO
-	elif e is InputEventScreenDrag and e.index == _stick_id:
-		var d: Vector2 = (e.position - _stick_o) / 70.0
-		if d.length() > 1.0:
-			d = d.normalized()
-		_stick = Vector2(d.x, -d.y)
-
-
+# ------------------------------------------------------------------ phone controls + HUD (pixel/ui/v3_hud.gd)
 func _make_hud() -> void:
-	_hud = CanvasLayer.new()
-	_hud.layer = 5
-	add_child(_hud)
-	_readout = Label.new()
-	_readout.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_readout.position = Vector2(-150, 34)
-	_readout.size = Vector2(300, 20)
-	_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_readout.add_theme_font_size_override("font_size", 11)
-	_readout.add_theme_color_override("font_color", Color(1, 0.96, 0.88))
-	_readout.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
-	_readout.add_theme_constant_override("outline_size", 3)
-	_hud.add_child(_readout)
-	var sv: Control = (load("res://pixel/touch_stick_view.gd") as GDScript).new()
-	sv.main = self
-	_hud.add_child(sv)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	box.position = Vector2(-96, -300)
-	box.size = Vector2(84, 280)
-	box.add_theme_constant_override("separation", 8)
-	_hud.add_child(box)
-	for e in [["time", "TIME"], ["fly", "FLY"], ["up", "UP"], ["down", "DOWN"], ["photo", "PHOTO"]]:
-		var b := Button.new()
-		b.text = e[1]
-		b.custom_minimum_size = Vector2(84, 44)
-		b.focus_mode = Control.FOCUS_NONE
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.08, 0.09, 0.1, 0.62)
-		sb.border_color = Color(0.93, 0.89, 0.8, 0.55)
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(4)
-		b.add_theme_stylebox_override("normal", sb)
-		b.add_theme_stylebox_override("hover", sb)
-		var sp := sb.duplicate()
-		sp.bg_color = Color(0.85, 0.55, 0.2, 0.75)
-		b.add_theme_stylebox_override("pressed", sp)
-		b.add_theme_font_size_override("font_size", 13)
-		box.add_child(b)
-		_btn[e[0]] = b
-	_btn["fly"].add_theme_stylebox_override("normal", _btn["fly"].get_theme_stylebox("pressed"))
-	_btn["time"].pressed.connect(_next_time)
-	_btn["fly"].pressed.connect(func(): _take_off() if _parked else _land())
-	_btn["up"].button_down.connect(func(): _up = 1.0)
-	_btn["up"].button_up.connect(func(): _up = 0.0)
-	_btn["down"].button_down.connect(func(): _up = -1.0)
-	_btn["down"].button_up.connect(func(): _up = 0.0)
-	_btn["photo"].pressed.connect(func(): box.visible = false; _readout.visible = false; get_tree().create_timer(6.0).timeout.connect(func(): box.visible = true; _readout.visible = true))
+	hud = (load("res://pixel/ui/v3_hud.gd") as GDScript).new()
+	hud.name = "V3Hud"
+	add_child(hud)
+	hud.setup(self)
 	if opts.get("hud", "1") == "0":
-		box.visible = false
-		_readout.visible = false
+		hud.visible = false
+	if opts.has("tab"):
+		hud.device.call_deferred("open", str(opts["tab"]))
 
 
 func _next_time() -> void:
@@ -942,10 +878,10 @@ func _torch() -> void:
 		_torch_set = true
 		t.reach = 30.0
 		t.cone_deg = 30.0
-		t.core = 0.45
+		t.core = 0.2         # soft all round: the pool fades in from his feet instead of starting at a hard arc
 		t.power = 1.6
 		t.color = Color(1.0, 0.90, 0.74)
-		if opts.get("beam", "1") != "0":
+		if opts.get("beam", "0") == "1":      # off (Grigor 12-20: read as a second light, cut a line where it met the ground)
 			_beam = MeshInstance3D.new()
 			var cm := CylinderMesh.new()
 			cm.top_radius = 0.04
@@ -969,8 +905,8 @@ func _torch() -> void:
 	t.reach = 30.0 - 22.0 * wf
 	# held low and nearly level: the beam rakes along the ground instead of making a pool at his feet
 	var f: Vector2 = captain.facing
-	lights.torch_tilt = -0.11
-	var aim := Vector3(f.x, -0.11, f.y).normalized()
+	lights.torch_tilt = -0.15
+	var aim := Vector3(f.x, -0.15, f.y).normalized()
 	if _beam:
 		_beam.visible = t.on and captain.visible and wf < 0.5
 		if _beam.visible:
@@ -983,3 +919,318 @@ func _torch() -> void:
 				x = Vector3.RIGHT
 			var z := x.cross(y).normalized()
 			_beam.global_transform = Transform3D(Basis(x * L, y * L, z * L), from + aim * L * 0.5)
+
+
+# ------------------------------------------------------------------ what the V3 interface asks the valley
+## (pixel/ui/v3_hud.gd + v3_device.gd). Other threads feed new actions, rows and lines through these.
+var torch_off := false              # the captain switched his torch off (ring TORCH); MovingLights reads it
+var _said := []                     # last thoughts, so he does not repeat himself
+const CREW_FULL := {"Rook": ["Rook Osei", "Driver"], "Kaia": ["Kaia Lund", "Scanner"], "Mira": ["Mira Castell", "Gunner"]}
+
+
+func _cap2() -> Vector2:
+	return Vector2(captain.global_position.x, captain.global_position.z)
+
+
+func _near_ship() -> bool:
+	return _parked and captain.visible and _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) < 40.0
+
+
+func _near_rover() -> bool:
+	return rover != null and captain.visible and not rover.aboard and rover.near_captain()
+
+
+## the context buttons by the right thumb: the first with main = true is the big amber one
+func ui_actions() -> Array:
+	var out := []
+	if flight.phase == "air":
+		out.append({"id": "land", "label": "Landing" if _landing else "Land", "icon": "land", "main": true, "off": _landing})
+		return out
+	if rover and rover.aboard:
+		out.append({"id": "r_out", "label": "Get out", "icon": "exit", "main": true})
+		out.append_array(_rover_extras(true))
+		return out
+	var ns := _near_ship()
+	var nr := _near_rover()
+	var ship_first: bool = ns and (not nr or _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) - 25.0 < _cap2().distance_to(Vector2(rover.position.x, rover.position.z)))
+	if ns and ship_first:
+		out.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
+	if nr:
+		out.append({"id": "r_drive", "label": "Drive", "icon": "drive", "main": not ship_first})
+		out.append_array(_rover_extras(false))
+	if ns and not ship_first:
+		out.append({"id": "fly", "label": "Fly", "icon": "fly"})
+	return out
+
+
+func _rover_extras(aboard: bool) -> Array:
+	var out := []
+	var crew_near := false
+	for n in rover.crew:
+		if rover.crew[n]["state"] in ["out", "camp"] and rover.crew[n]["node"].global_position.distance_to(rover.position) < 30.0:
+			crew_near = true
+	if rover.crew_aboard() > 0:
+		out.append({"id": "r_squad", "label": "Dismount", "icon": "crew"})
+	elif crew_near:
+		out.append({"id": "r_squad", "label": "Mount up", "icon": "crew"})
+	if aboard and not rover.driving:
+		out.append({"id": "r_wheel", "label": "Wheel", "icon": "drive"})
+	if aboard and rover.crew["Rook"]["state"] == "in" and not rover.picking:
+		out.append({"id": "r_rook", "label": "Rook: go" if rover.seats[0] == "Rook" else "Rook drives", "icon": "waypoint"})
+	if rover.seats[1] != "" or rover.camp:
+		out.append({"id": "r_scan", "label": "Scan", "icon": "ping", "off": rover._mast < 0.95})
+	if absf(rover.speed) < 0.5:
+		out.append({"id": "r_camp", "label": "Break camp" if rover.camp else "Camp", "icon": "camp"})
+	return out
+
+
+func ui_press(id: String) -> void:
+	match id:
+		"fly":
+			if _near_ship() or flight.phase == "ground" and _parked and _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) < 40.0:
+				_take_off()
+			else:
+				hud.toast("Walk to the Brask first")
+		"land":
+			_land()
+		"r_drive":
+			rover.get_in(true)
+		"r_out":
+			rover.get_out()
+		"r_squad":
+			if rover.crew_aboard() > 0:
+				rover.dismount()
+			else:
+				rover.mount_up()
+		"r_rook":
+			rover.rook_drives()
+			if rover.picking:
+				hud.toast("Tap the land where Rook should drive")
+		"r_wheel":
+			rover.take_wheel()
+		"r_scan":
+			rover.scan()
+		"r_camp":
+			rover.set_camp(not rover.camp)
+		"torch":
+			torch_off = not torch_off
+			hud.toast("Torch off" if torch_off else "Torch on")
+		"map", "crew", "cargo", "you":
+			hud.device.open(id)
+		"photo":
+			hud.hidden_t = 6.0
+		"think":
+			_think()
+		"time":
+			_next_time()
+		"look_ship":
+			hud.say(captain, "", "Fifty-eight metres of tired Brask. She'll fly.", 4.0, "thought")
+
+
+## things that open a ring when held
+func ui_targets() -> Array:
+	var out := []
+	if flight.phase == "ground" and captain.visible:
+		out.append({"id": "captain", "at": captain.global_position + Vector3(0, 0.9, 0), "r": 36.0})
+	if _parked and flight.phase == "ground":
+		out.append({"id": "ship", "at": _ship_at + Vector3(0, 4, 0), "r": 70.0})
+	if rover and not rover.aboard:
+		out.append({"id": "rover", "at": rover.global_position + Vector3(0, 1, 0), "r": 42.0})
+	return out
+
+
+func target_at(id: String) -> Vector3:
+	match id:
+		"ship":
+			return _ship_at + Vector3(0, 4, 0)
+		"rover":
+			return rover.global_position if rover else captain.global_position
+	return captain.global_position
+
+
+func target_name(id: String) -> String:
+	return {"captain": "You", "ship": "Brask", "rover": "Burro"}.get(id, id)
+
+
+func ring_items(target: String) -> Array:
+	match target:
+		"captain":
+			return [{"id": "think", "label": "Think", "icon": "talk"}, {"id": "torch", "label": "Torch " + ("on" if torch_off else "off"), "icon": "torch"},
+				{"id": "map", "label": "Map", "icon": "map"}, {"id": "crew", "label": "Crew", "icon": "crew"},
+				{"id": "cargo", "label": "Cargo", "icon": "cargo"}, {"id": "photo", "label": "Photo", "icon": "camera"}]
+		"ship":
+			var items := [{"id": "look_ship", "label": "Look", "icon": "scan"}, {"id": "map", "label": "Map", "icon": "map"}]
+			if _near_ship():
+				items.push_front({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
+			return items
+		"rover":
+			var items2 := _rover_extras(false)
+			if _near_rover():
+				items2.push_front({"id": "r_drive", "label": "Drive", "icon": "drive", "main": true})
+			items2.append({"id": "crew", "label": "Crew", "icon": "crew"})
+			return items2
+	return []
+
+
+## a quick tap on the world: the captain thinks, a person answers
+func ui_tap(p: Vector2) -> void:
+	if rover and rover.picking:
+		return
+	var cam: Camera3D = rig.camera
+	if captain.visible and p.distance_to(cam.unproject_position(captain.global_position + Vector3(0, 0.9, 0))) < V3Style.pt(30):
+		_think()
+		return
+	var best: Node3D = null
+	var bd: float = V3Style.pt(28)
+	var who := ""
+	if rover:
+		for n in rover.crew:
+			var node: Node3D = rover.crew[n]["node"]
+			if not node.visible or rover.crew[n]["state"] == "in":
+				continue
+			var d := p.distance_to(cam.unproject_position(node.global_position + Vector3(0, 0.9, 0)))
+			if d < bd:
+				bd = d
+				best = node
+				who = n
+	if folk:
+		for f in folk.folk:
+			var node2: Node3D = f["node"]
+			if not node2.visible:
+				continue
+			var d2 := p.distance_to(cam.unproject_position(node2.global_position + Vector3(0, 0.9, 0)))
+			if d2 < bd:
+				bd = d2
+				best = node2
+				who = ""
+	if best == null:
+		return
+	if who != "":
+		_crew_line(who, best)
+	else:
+		var lines := ["Pad fees went up again.", "You off the Brask? Good-looking ship.", "Cantina's open till the generator quits.",
+			"Don't camp in the wash after rain.", "Haulers don't come through like they used to.", "Water's sweet up by the forest.",
+			"Seen the crows over the north rim? Something's dead out there."]
+		hud.say(best, "", lines[(int(best.get_instance_id()) + Time.get_ticks_msec() / 4000) % lines.size()], 4.0)
+
+
+func _crew_line(n: String, node: Node3D) -> void:
+	var lines := {"Rook": ["Burro's fuelled. Say the word.", "I can get us anywhere a wheel can go.", "Mind the soft sand, Captain."],
+		"Kaia": ["Scanner's warm. Point me somewhere.", "Mast's good to six hundred metres.", "Something metal out north-east. Big."],
+		"Mira": ["Quiet out here. I don't trust quiet.", "I've got your back, Captain.", "Eyes on the ridge."]}
+	var l: Array = lines.get(n, ["Captain."])
+	hud.say(node, CREW_FULL.get(n, [n])[0], l[(Time.get_ticks_msec() / 3000) % l.size()], 4.0)
+
+
+## the captain thinks out loud (Wren): what is round him first, then the hour, then idle
+func _think() -> void:
+	var c := _cap2()
+	var pool := []
+	if night > 0.6:
+		pool.append_array(["Torch picks out every stone. Stay on the flats.", "Stars like spilled salt. Cold, though."])
+	if absf(captain.global_position.z - ValleyMap.creek_z(captain.global_position.x)) < 40.0:
+		pool.append("Running water this far out. Someone will build here one day.")
+	if c.distance_to(ValleyMap.WRECK) < 160.0:
+		pool.append("That hauler came down hard. Nobody walked away from that.")
+	if c.distance_to(ValleyMap.CAVE) < 120.0:
+		pool.append("Cold air breathing out of the rock. Bring a lamp.")
+	if c.x > 1300.0:
+		pool.append("Pine and wet moss. Smells like nowhere I've lived.")
+	if ValleyMap.OUTPOST.grow(40.0).has_point(c):
+		pool.append("Halden Flats. Dust, coffee, and nobody asks questions.")
+	if _parked and c.distance_to(Vector2(_ship_at.x, _ship_at.z)) < 60.0:
+		pool.append("She needs a wash and a new coupling. Later.")
+	if hour > 5.5 and hour < 8.0:
+		pool.append("Early light. Best hour on this rock.")
+	if hour > 17.5 and hour < 20.0:
+		pool.append("Long shadows. The wash looks deeper than it is.")
+	pool.append_array(["Quiet out here. I like quiet.", "Wind's turning. Dust by evening.", "Long way from anywhere. Good."])
+	var pick := ""
+	for l in pool:
+		if not (l in _said):
+			pick = l
+			break
+	if pick == "":
+		pick = pool[0]
+		_said.clear()
+	_said.append(pick)
+	hud.say(captain, "", pick, 4.0, "thought")
+
+
+func place_name() -> String:
+	var c: Vector2 = Vector2(rig.target.global_position.x, rig.target.global_position.z) if rig and rig.target else _cap2()
+	if ValleyMap.OUTPOST.grow(30.0).has_point(c):
+		return "Halden Flats"
+	if c.distance_to(ValleyMap.PAD) < 60.0:
+		return "Sennet Pad"
+	if c.x > 1300.0:
+		return "Sennet Forest"
+	return "Sennet Wash"
+
+
+func ui_crew() -> Array:
+	var out := []
+	if rover == null:
+		return out
+	for n in rover.CREW_NAMES:
+		var st: String = rover.crew[n]["state"]
+		var where: String = {"in": "In the rover", "camp": "At camp", "walk": "Walking", "out": "On foot"}.get(st, st)
+		var node: Node3D = rover.crew[n]["node"]
+		var d := int(Vector2(node.global_position.x, node.global_position.z).distance_to(_cap2()))
+		out.append({"name": CREW_FULL[n][0], "sub": CREW_FULL[n][1] + " · " + where, "value": "%d m" % d, "id": "radio_" + n, "icon": "you"})
+	return out
+
+
+func ui_cargo() -> Array:
+	# the starting kit until the inventory port lands (gameplay port thread feeds the real lists here)
+	return [{"label": "Torch", "value": "1", "icon": "torch"}, {"label": "Water", "value": "2 L", "icon": "water_can"},
+		{"label": "Medkit", "value": "1", "icon": "health"}, {"label": "Ration bars", "value": "3", "icon": "cargo"},
+		{"section": "Brask hold"}, {"label": "Supplies", "value": "12", "icon": "cargo"}, {"label": "Spare parts", "value": "4", "icon": "bolt"},
+		{"label": "Fuel cells", "value": "6", "icon": "bolt"}]
+
+
+func ui_vitals() -> Dictionary:
+	return {"health": 1.0, "oxygen": 1.0}
+
+
+func ui_test_rows() -> Array:
+	var rows := []
+	# the gameplay port's saving + sound (main.play, pixel/play/pixel_play.gd) when it is in the build
+	var pl = get("play")
+	if pl != null:
+		var st: Dictionary = pl.status() if pl.has_method("status") else {}
+		rows.append({"id": "p_sound", "label": "Sound", "value": "Off" if st.get("muted", false) else "On", "icon": "bolt"})
+		rows.append({"id": "p_save", "label": "Save now", "value": "", "icon": "cargo"})
+		rows.append({"id": "p_new", "label": "New game", "value": "", "icon": "back"})
+	return rows + [{"id": "t_time", "label": "Time of day", "value": "%02d:%02d" % [int(hour), int(fmod(hour, 1.0) * 60.0)], "icon": "sun"},
+		{"id": "t_photo", "label": "Photo, hide all 6 s", "value": "", "icon": "camera"},
+		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"}]
+
+
+func ui_device_press(id: String) -> void:
+	if id.begins_with("radio_"):
+		var n := id.trim_prefix("radio_")
+		if rover and rover.crew.has(n):
+			_crew_line(n, rover.crew[n]["node"])
+			var b: Dictionary = hud.bubbles[-1]
+			hud.toast("%s: %s" % [CREW_FULL[n][0].split(" ")[0], b["text"]], 3.5)
+		return
+	var pl = get("play")
+	match id:
+		"p_sound":
+			if pl:
+				pl.press("unmute" if pl.status().get("muted", false) else "mute")
+		"p_save":
+			if pl:
+				pl.press("save")
+				hud.toast("Saved")
+		"p_new":
+			if pl:
+				pl.press("new_game")
+		"t_time":
+			_next_time()
+		"t_photo":
+			hud.device.close()
+			hud.hidden_t = 6.0
+		"t_readout":
+			show_readout = not show_readout
