@@ -36,6 +36,7 @@ var kit: V3Kit
 var body: V3Body
 var wear: V3Wear
 var ground: V3Ground
+var world: V3World
 var flags := {}                  ## story flags (kesh_home ...)
 var notes: Array = []            ## the last notices
 var day := 1
@@ -93,6 +94,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	ground = V3Ground.new()
 	add_child(ground)
 	ground.setup(m, self)
+	world = V3World.new()
+	add_child(world)
+	world.setup(m, self)
 	save.register("people", people.save_state, people.load_state)
 	save.register("jobs", jobs.save_state, jobs.load_state)
 	save.register("crew", crew.save_state, crew.load_state)
@@ -100,6 +104,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("body", body.save_state, body.load_state)
 	save.register("wear", wear.save_state, wear.load_state)
 	save.register("ground", ground.save_state, ground.load_state)
+	save.register("world", world.save_state, world.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
@@ -252,7 +257,7 @@ func person_items(node: Node) -> Array:
 
 
 func self_items() -> Array:
-	return ground.self_items() + body.self_items() + kit.self_items() + crew.self_items()
+	return ground.self_items() + body.self_items() + kit.self_items() + world.self_items() + crew.self_items()
 
 
 ## hooks the valley asks every frame: walking pace from the load, no running when overloaded, kneel while working
@@ -298,7 +303,9 @@ func journal() -> Dictionary:
 		if people.clues_known.has(c["id"]):
 			cl.append({"place": c["place"], "text": c["text"], "from": people.told_by.get(c["id"], "")})
 	return {"job": jobs.status_line(), "board": jobs.board_lines(), "clues": cl, "credits": jobs.credits,
-		"standing": jobs.standing, "jobs_done": jobs.done_count, "crew": crew.roster(), "heard": people.log.slice(-8)}
+		"standing": jobs.standing, "jobs_done": jobs.done_count, "crew": crew.roster(), "heard": people.log.slice(-8),
+		"places": world.places().filter(func(p): return p["known"]), "field_guide": world.field_guide(),
+		"waypoint": world.waypoint_line()}
 
 
 # ------------------------------------------------------------------ for the interface
@@ -333,6 +340,8 @@ func press(id: String) -> String:
 	var head := id.split(":")[0]
 	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "forage", "scrap", "sample", "buy", "sell"]:
 		return body.press(id)
+	if head in ["scan", "scan_life", "scan_focus", "guide", "guide_off"]:
+		return world.press(id)
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
 	if head in ["repair", "clean"]:
