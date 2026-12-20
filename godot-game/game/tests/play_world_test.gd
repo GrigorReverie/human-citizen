@@ -41,10 +41,10 @@ func _process(_d) -> bool:
 				ok(w.seen_at(Vector2(main.captain.position.x, main.captain.position.z)) and w.seen_share() < 0.05, "the land round him is seen, the rest is not (%.3f)" % w.seen_share())
 				ok(w.radar(300.0).any(func(c): return c["kind"] == "ship") and w.radar(300.0).any(func(c): return c["kind"] == "animal"), "radar: the Brask and the herd below the pad")
 				ok(w.guide.has("shalebuck"), "field guide: shalebuck met by the pad")
-				_put(PixelPlay.cave_mouth() + Vector2(0, -45))
+				_put(PixelPlay.cave_mouth() + Vector2(0, 45))
 			if k == 60:
 				ok(not w.known.has("cave"), "a cave mouth is not seen from 45 m")
-				_put(PixelPlay.cave_mouth() + Vector2(0, -20))
+				_put(PixelPlay.cave_mouth() + Vector2(0, 20))
 			if k == 80:
 				ok(w.known.has("cave"), "Lowhollow found once he sees the mouth")
 				ok(main.play.notes.has("Found: Lowhollow"), "he notes it")
@@ -85,7 +85,7 @@ func _process(_d) -> bool:
 				ok(r.contains("do not know"), "the pool is not found yet")
 				main.play.press("guide:cave")
 				ok(w.waypoint != null and w.waypoint_line().begins_with("Lowhollow"), "waypoint to Lowhollow (%s)" % w.waypoint_line())
-				_put(PixelPlay.cave_mouth() + Vector2(6, -12))
+				_put(PixelPlay.cave_mouth() + Vector2(-6, 12))
 			if k == 146:
 				ok(w.waypoint == null, "arrived: the waypoint clears")
 				# the rover's ping reveals what is round it

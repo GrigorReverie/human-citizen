@@ -44,7 +44,7 @@ func _process(_d) -> bool:
 		0:
 			if k == 10:
 				g = main.play.ground
-				var foot := PixelPlay.cave_mouth() + Vector2(14, -12)
+				var foot := PixelPlay.cliff_foot() + Vector2(14, -12)
 				_put(foot)
 				mark["y0"] = main.captain.position.y
 				main.captain.facing = Vector2(0, 1)

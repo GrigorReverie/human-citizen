@@ -126,7 +126,7 @@ func _process(_d) -> bool:
 				main.captain.position = Vector3(d.x + 3, main.ground.height_at(d.x + 3, d.z + 3), d.z + 3)
 			if k == 640:
 				ok(main.play.sound.snapshot()["hum"] > 0.02, "town hums (%.3f)" % main.play.sound.snapshot()["hum"])
-				var c := PixelPlay.cave_mouth() + Vector2(0, -8)
+				var c := PixelPlay.cave_mouth() + Vector2(0, 8)
 				main.captain.position = Vector3(c.x, main.ground.height_at(c.x, c.y), c.y)
 			if k == 760:
 				ok(main.play.sound.snapshot()["cave_air"] > 0.05, "cave mouth breathes (%.3f)" % main.play.sound.snapshot()["cave_air"])

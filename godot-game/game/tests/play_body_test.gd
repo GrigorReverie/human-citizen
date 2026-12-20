@@ -96,7 +96,7 @@ func _process(_d) -> bool:
 				main.play.press("buy:medkit:teodor")
 				ok(main.play.jobs.credits == int(mark["cr"]) + 8 - 30 and main.play.kit.pack.count("medkit") == 1, "bought a med kit from Teodor")
 				# a rock sample with the multitool's cutter head
-				var rp := _find(PixelPlay.cave_mouth() + Vector2(0, -30), "b", 0.6)
+				var rp := _find(PixelPlay.cave_mouth() + Vector2(0, 30), "b", 0.6)
 				ok(rp != Vector2.INF, "found bare rock")
 				_put(rp)
 			if k == 78:

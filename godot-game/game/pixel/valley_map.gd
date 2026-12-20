@@ -22,6 +22,7 @@ const CLEARING_R := 42.0          # room for the 58 m Brask to set down, trees c
 ## (south). CAVE = the slot's mouth on the butte's south edge (the cave's layout origin, blender/pixel_town/cave.py);
 ## the butte's footprint is BUTTE (world rect), its ground is levelled to the mouth's height.
 const CAVE := Vector2(430, -50)
+const CAVE_OLD := Vector2(520, 392)      # the south cliff band where the cave used to be (the rope climb is there)
 const BUTTE := Rect2(410, -89, 36, 39.5)
 const MESA := Vector2(760, -430)
 const WRECK := Vector2(1080, -260)
