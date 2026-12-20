@@ -54,6 +54,7 @@ func _process(_d) -> bool:
 			if k == 24:
 				var m := _mk("person_senna")
 				ok(not m.is_empty() and m["items"][0][1] == "talk:senna", "Senna has a talk icon with TALK first")
+				ok(main.play.person_items(main.play.people.node_of(_person("senna"))).size() >= 2, "hold ring on Senna found by her node")
 				main.play.press("talk:senna")
 				ok(heard.size() > 0 and heard[-1][0] == "Senna", "Senna speaks (%s)" % (str(heard[-1]) if heard.size() > 0 else "-"))
 				ok(_person("senna")["met"] and float(_person("senna")["tie"]) >= 3.0, "first talk: met, tie up (%.1f)" % float(_person("senna")["tie"]))

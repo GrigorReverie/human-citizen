@@ -45,6 +45,11 @@ var _pending := {}               ## what the save says, applied once the valley 
 
 
 ## called by valley_main right after reading its link options: may fill at= / t= / rover_at= from the save
+## Where the drawn cave mouth sits (under the overhang in the south cliff band; ValleyMap.CAVE is the old marker 55 m further south).
+static func cave_mouth() -> Vector2:
+	return Vector2(ValleyMap.CAVE.x, ValleyMap.creek_z(ValleyMap.CAVE.x) * 0.35 + 236.0)
+
+
 static func pre_load(opts: Dictionary, tree: SceneTree) -> PlaySave:
 	var s := PlaySave.new()
 	var in_test: bool = tree != null and tree.get_script() != null
@@ -202,10 +207,18 @@ func markers() -> Array:
 	out.append_array(crew.markers())
 	for pr in people.near(6.0):
 		out.append({"key": "person_" + pr["id"], "pos": people.pos_of(pr) + Vector3(0, 2.0, 0), "icon": "talk",
-			"r": V3People.TALK_R, "items": people.items_for(pr), "name": pr["name"], "role": pr["role"]})
+			"r": V3People.TALK_R, "items": people.items_for(pr), "name": pr["name"], "role": pr["role"], "node": people.node_of(pr)})
 	var cp: Vector3 = main.captain.global_position
 	out.sort_custom(func(a, b): return (a["pos"] as Vector3).distance_to(cp) < (b["pos"] as Vector3).distance_to(cp))
 	return out
+
+
+## hold-ring items for one person (townsperson, crew member or Kesh), found by their node; [] if none in reach
+func person_items(node: Node) -> Array:
+	for m in markers():
+		if m.get("node") == node:
+			return m["items"]
+	return []
 
 
 func self_items() -> Array:
@@ -272,8 +285,10 @@ func set_photo(on: bool) -> void:
 	if on == photo:
 		return
 	photo = on
-	var hud = main.get("_hud")
-	if hud != null:
+	var hud = main.get("hud")
+	if hud == null:
+		hud = main.get("_hud")
+	if hud is CanvasItem or hud is CanvasLayer:
 		hud.visible = not on
 	if on:
 		_photo_time_run = main.time_run

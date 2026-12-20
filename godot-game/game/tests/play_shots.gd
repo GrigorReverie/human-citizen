@@ -3,7 +3,8 @@ extends SceneTree
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --path . -s res://tests/play_shots.gd -- out=/tmp/ps
 var SHOTS := [
 	["team_follow", {"t": "18.4", "at": "-20,46", "zoom": "30", "hud": "0"}, "team"],
-	["kesh_cave", {"t": "17.6", "at": "520,378", "zoom": "28", "hud": "0"}, "kesh"],
+	["kesh_close", {"t": "12", "at": "-20,46", "zoom": "9", "hud": "0"}, "kesh"],
+	["kesh_cave", {"t": "17.6", "at": "519,306", "zoom": "40", "hud": "0"}, "kesh"],
 ]
 var out := "/tmp/ps"
 var i := 0
@@ -46,8 +47,10 @@ func _process(_d) -> bool:
 		elif what == "kesh":
 			main.play.jobs.offers.append({"id": "s", "kind": "find", "sub": "", "title": "Find Kesh", "pay": 500, "giver": "rhea", "text": ""})
 			main.play.jobs.accept(main.play.jobs.offers.size() - 1)
-			main.captain.facing = Vector2(0.2, 1).normalized()
+			main.captain.facing = Vector2(0.5, 1).normalized()
 			main.cs.facing = main.captain.facing
+			if SHOTS[i][0] == "kesh_close":
+				main.play.jobs.kesh["node"].position = main.captain.position + Vector3(2.0, 0, 0.5)
 	if what == "team" and f == 200:
 		main._stick = Vector2.ZERO
 	if f == 260:

@@ -27,7 +27,7 @@ const SHIP_REACH := 34.0        ## captain this close to the parked ship's middl
 const WRECK_REACH := 18.0
 const MESA_REACH := 70.0
 const FRAGILE_SLOPE := 0.1
-const KESH_AT := Vector2(514, 384)
+var KESH_AT := PixelPlay.cave_mouth() + Vector2(6, -24)
 
 ## [kind, sub, title, pay, giver]
 const TEMPLATES := [
@@ -310,7 +310,7 @@ func markers() -> Array:
 			if not kesh.is_empty() and kesh["state"] == "lost":
 				var kp: Vector3 = kesh["node"].global_position
 				if cp.distance_to(Vector2(kp.x, kp.z)) < 8.0:
-					out.append({"key": "job_kesh", "pos": kp + Vector3(0, 1.9, 0), "icon": "talk", "r": 3.5, "items": [["FOLLOW ME", "job_follow", true], ["TALK", "job_kesh_talk", false]]})
+					out.append({"key": "job_kesh", "pos": kp + Vector3(0, 1.9, 0), "icon": "talk", "r": 3.5, "items": [["FOLLOW ME", "job_follow", true], ["TALK", "job_kesh_talk", false]], "node": kesh["node"], "name": "Kesh"})
 		"survey":
 			if cp.distance_to(ValleyMap.MESA) < MESA_REACH + 10.0:
 				out.append({"key": "job_survey", "pos": main.captain.global_position + Vector3(0, 2.2, 0), "icon": "scan", "r": MESA_REACH, "items": [["RUN THE SURVEY", "job_survey", true]]})
