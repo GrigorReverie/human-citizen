@@ -34,6 +34,8 @@ func _process(_d):
 		ok(tm != null, "trail map is there")
 	if f == 10:
 		rv.get_in(true)
+		if "directional" in rv:
+			rv.directional = false     # the old gas/steer stick: a known path (directional = v3_controls_test)
 		main._stick_id = 99
 		main._stick = Vector2(0.35, 0.9)
 	if f == 120:

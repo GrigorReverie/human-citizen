@@ -130,7 +130,7 @@ func _mist(on: bool) -> void:
 	var r: Rect2 = c["rect"]
 	var p := CPUParticles3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(4.5, 2.2)
+	q.size = Vector2(3.2, 1.5)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -148,16 +148,30 @@ func _mist(on: bool) -> void:
 	m.render_priority = 2
 	q.material = m
 	p.mesh = q
-	p.amount = 26
+	p.amount = 22
 	p.lifetime = 16.0
 	p.preprocess = 16.0
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(r.size.x * 0.42, 0.25, r.size.y * 0.42)
+	# only over the cave floor (a box over the whole rect hung grey blobs over the solid rock)
+	var pts := PackedVector3Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2209
+	var ctr := r.get_center()
+	for i in 400:
+		var x := rng.randf_range(r.position.x, r.end.x)
+		var z := rng.randf_range(r.position.y, r.end.y)
+		if main.scatter.cave_walkable(x, z) and main.scatter.in_cave(x, z):
+			pts.append(Vector3(x - ctr.x, main.scatter.cave_floor_dy(x, z) + rng.randf_range(-0.1, 0.3), z - ctr.y))
+		if pts.size() >= 60:
+			break
+	if pts.is_empty():
+		return
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	p.emission_points = pts
 	p.direction = Vector3(1, 0, -0.4)
 	p.spread = 180.0
 	p.gravity = Vector3.ZERO
 	p.initial_velocity_min = 0.05
-	p.initial_velocity_max = 0.25
+	p.initial_velocity_max = 0.12
 	var ramp := Gradient.new()
 	ramp.set_color(0, Color(0.55, 0.62, 0.72, 0.0))
 	ramp.add_point(0.3, Color(0.55, 0.62, 0.72, 0.09))
