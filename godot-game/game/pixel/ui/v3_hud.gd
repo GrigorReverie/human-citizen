@@ -1,0 +1,705 @@
+extends CanvasLayer
+## Version 3 interface (thread "Build the Version 3 interface", 12-20): the on-screen controls and HUD in the neutral
+## device style (pixel/ui/v3_style.gd). Everything here is drawn by one canvas and every touch is read here FIRST
+## (_input), finger by finger, so a button can never swallow the stick and a lost finger can never lock it:
+## - move stick: put a thumb down anywhere that is not a button; the stick appears there, follows the thumb if it
+##   runs past the edge; light drag walks, full drag runs. In flight: up = forward along the nose, sides turn.
+## - right thumb: one round amber main action (FLY / LAND / DRIVE ...) with up to four smaller context actions on an
+##   arc; in flight a tall CLIMB / DESCEND rocker sits above it (slide between the halves, let go = hold height).
+## - hold the captain (or the parked ship, the rover) for half a second: a ring of icon buttons; tap outside closes.
+## - tap the captain: a thought; tap a person: they talk. Speech shows as bubbles over heads (say()).
+## - top left: the wrist device (pixel/ui/v3_device.gd): MAP, CREW, CARGO, YOU. Tap outside closes it.
+## Touches AND real mouse clicks both work (some browsers hand over only one of them).
+
+const DevScript := preload("res://pixel/ui/v3_device.gd")
+
+var main: Node
+var canvas: Control
+var device: Control
+var hidden_t := 0.0                  # PHOTO: everything hidden for a few seconds
+
+# fingers: index -> {role, start, pos, t, moved, ...}
+var _touch := {}
+var _seen_touch := false
+const MOUSE_ID := 50
+
+# the stick
+var stick_on := false
+var stick_o := Vector2.ZERO
+var stick_p := Vector2.ZERO
+var stick_v := Vector2.ZERO
+var stick_used := false
+var _stick_finger := -1
+
+# buttons laid out each frame: [{id, rect/centre, r, kind}]
+var _buttons: Array = []
+var _btn_down := {}                  # id -> finger index
+var rocker := 0.0                    # -1 descend .. 1 climb (held)
+
+# the hold ring
+var ring_open := false
+var ring_target := ""
+var ring_at := Vector2.ZERO
+var ring_items: Array = []
+var _ring_t := 0.0
+
+# speech
+var bubbles: Array = []              # {who: Node3D or null, at: Vector3, name, text, t, life, kind}
+var _toast := ""
+var _toast_t := 0.0
+
+var _t := 0.0
+var safe_top := 0.0
+var safe_bottom := 0.0
+var readout := ""
+var _dpr := 1.0
+var _dpr_t := 0.0
+var _win_last := Vector2.ZERO
+
+
+func setup(m: Node) -> void:
+	main = m
+	layer = 8
+	canvas = Control.new()
+	canvas.name = "V3Canvas"
+	canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	canvas.draw.connect(_draw_all)
+	add_child(canvas)
+	device = DevScript.new()
+	device.name = "Device"
+	device.hud = self
+	device.main = m
+	add_child(device)
+	device.setup()
+
+
+# ------------------------------------------------------------------ sizes
+func _measure() -> void:
+	var vs := canvas.get_viewport_rect().size
+	var win := Vector2(get_viewport().get_window().size) if get_viewport().get_window() else vs
+	# the browser's pixel ratio, asked now and then (a JS call every frame costs on phones)
+	if OS.has_feature("web") and (_dpr_t <= 0.0 or win != _win_last):
+		_dpr_t = 2.0
+		_win_last = win
+		_dpr = maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
+	var dpr := _dpr
+	var css_w := win.x / dpr                       # phone points across
+	V3Style.unit = vs.x / maxf(css_w, 1.0)          # game px per point
+	V3Style.phys = win.x / maxf(vs.x, 1.0)          # screen px per game px
+	safe_top = V3Style.pt(8)
+	safe_bottom = V3Style.pt(14)
+
+
+func vsize() -> Vector2:
+	return canvas.get_viewport_rect().size
+
+
+# ------------------------------------------------------------------ per frame
+func _process(delta: float) -> void:
+	_t += delta
+	_dpr_t -= delta
+	_measure()
+	if hidden_t > 0.0:
+		hidden_t -= delta
+	_ring_t = move_toward(_ring_t, 1.0 if ring_open else 0.0, delta * 8.0)
+	_layout()
+	_holds(delta)
+	_rocker_to_main()
+	for b in bubbles:
+		b["t"] += delta
+	bubbles = bubbles.filter(func(b): return b["t"] < b["life"])
+	_toast_t -= delta
+	canvas.queue_redraw()
+
+
+## the buttons on screen this frame (positions in game px)
+func _layout() -> void:
+	_buttons.clear()
+	if hidden_t > 0.0:
+		return
+	var vs := vsize()
+	var pt := V3Style.unit
+	# the wrist device button (top left)
+	_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
+	if ring_open or device.is_open():
+		return
+	var acts: Array = main.ui_actions() if main.has_method("ui_actions") else []
+	var main_r := pt * 33
+	var mc := Vector2(vs.x - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
+	var first := true
+	var k := 0
+	var flying: bool = main.flight.phase == "air"
+	for a in acts:
+		if a.get("main", false) and first:
+			first = false
+			_buttons.append({"id": a["id"], "kind": "main", "c": mc, "r": main_r, "icon": a.get("icon", "more"), "label": a.get("label", ""),
+				"off": a.get("off", false)})
+			continue
+		# small ones on an arc round the main button, from its left side up and over
+		var small_r := pt * 23
+		var ang: float = [PI, PI * 1.25, PI * 1.5, PI * 0.82][k % 4]
+		if flying:
+			ang = [PI, PI * 0.82, PI * 1.18, PI * 0.68][k % 4]
+		var dist := main_r + small_r + pt * 16
+		_buttons.append({"id": a["id"], "kind": "small", "c": mc + Vector2(cos(ang), sin(ang)) * dist, "r": small_r,
+			"icon": a.get("icon", "more"), "label": a.get("label", ""), "off": a.get("off", false)})
+		k += 1
+	if flying:
+		# the climb / descend rocker, right above the main button
+		var w := pt * 52
+		var h := pt * 132
+		var r := Rect2(Vector2(mc.x - w * 0.5, mc.y - main_r - pt * 16 - h), Vector2(w, h))
+		_buttons.append({"id": "rocker", "kind": "rocker", "rect": r, "c": r.get_center(), "r": h * 0.5})
+
+
+func _hit(p: Vector2) -> Dictionary:
+	for b in _buttons:
+		if b["kind"] == "rocker":
+			if (b["rect"] as Rect2).grow(V3Style.pt(6)).has_point(p):
+				return b
+		elif p.distance_to(b["c"]) <= b["r"] + V3Style.pt(6):
+			return b
+	return {}
+
+
+# ------------------------------------------------------------------ input (first, before anything else)
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		_seen_touch = true
+		if e.pressed:
+			_down(e.index, e.position)
+		else:
+			_up(e.index, e.position)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventScreenDrag:
+		_seen_touch = true
+		_move(e.index, e.position)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		# a real mouse (desktop), or a phone that only sends mouse events; touches copied to mouse are skipped
+		if e.device == InputEvent.DEVICE_ID_EMULATION or _seen_touch:
+			return
+		if e.pressed:
+			_down(MOUSE_ID, e.position)
+		else:
+			_up(MOUSE_ID, e.position)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseMotion:
+		if e.device == InputEvent.DEVICE_ID_EMULATION or _seen_touch or not _touch.has(MOUSE_ID):
+			return
+		_move(MOUSE_ID, e.position)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		if device.is_open() and device.wheel(e.position, 1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0):
+			get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		release_all()
+
+
+## every finger let go (app hidden, a call, a system gesture): nothing stays pressed
+func release_all() -> void:
+	for i in _touch.keys():
+		_up(i, _touch[i]["pos"])
+	_touch.clear()
+	_end_stick()
+	_btn_down.clear()
+	if rocker != 0.0:
+		main._up = 0.0
+	rocker = 0.0
+
+
+func _down(i: int, p: Vector2) -> void:
+	if OS.has_environment("V3DBG"): print("DOWN ", i, " ", p, " f", Engine.get_process_frames())
+	if _touch.has(i):                      # this finger never said goodbye: finish it first
+		_up(i, _touch[i]["pos"])
+	var t := {"role": "", "start": p, "pos": p, "t": 0.0, "moved": 0.0, "ms": Time.get_ticks_msec()}
+	_touch[i] = t
+	if device.is_open():
+		if device.contains(p):
+			t["role"] = "device"
+			device.touch_down(i, p)
+		else:
+			t["role"] = "close"            # tap outside closes (project rule)
+		return
+	if ring_open:
+		t["role"] = "ring"
+		return
+	var b := _hit(p)
+	if not b.is_empty():
+		t["role"] = "btn"
+		t["btn"] = b["id"]
+		_btn_down[b["id"]] = i
+		if b["kind"] == "rocker":
+			_rocker_at(b, p)
+		return
+	if not stick_on:
+		t["role"] = "stick"
+		_start_stick(i, p)
+	else:
+		t["role"] = "world"
+
+
+func _move(i: int, p: Vector2) -> void:
+	if not _touch.has(i):
+		return
+	var t: Dictionary = _touch[i]
+	t["moved"] = maxf(t["moved"], p.distance_to(t["start"]))
+	t["pos"] = p
+	match t["role"]:
+		"stick":
+			_drag_stick(p)
+		"device":
+			device.touch_move(i, p)
+		"btn":
+			var b := _find(t["btn"])
+			if not b.is_empty() and b["kind"] == "rocker":
+				_rocker_at(b, p)
+
+
+func _up(i: int, p: Vector2) -> void:
+	if OS.has_environment("V3DBG"): print("UP ", i, " ", p, " ", _touch.get(i, {}).get("role", "?"))
+	if not _touch.has(i):
+		return
+	var t: Dictionary = _touch[i]
+	_touch.erase(i)
+	# real time, not frames: a slow frame must not turn a tap into a hold
+	var tap: bool = t["moved"] < V3Style.pt(12) and Time.get_ticks_msec() - int(t["ms"]) < 450
+	match t["role"]:
+		"stick":
+			_end_stick()
+			if tap:
+				_tap_world(t["start"])
+		"world":
+			if tap:
+				_tap_world(t["start"])
+		"device":
+			device.touch_up(i, p)
+		"close":
+			if t["moved"] < V3Style.pt(12):
+				device.close()
+		"ring":
+			if t["moved"] < V3Style.pt(12):
+				var it := _ring_hit(p)
+				if it.is_empty():
+					close_ring()
+				else:
+					close_ring()
+					main.ui_press(it["id"])
+		"btn":
+			var id: String = t["btn"]
+			_btn_down.erase(id)
+			if id == "rocker":
+				rocker = 0.0
+				main._up = 0.0
+			else:
+				var b := _find(id)
+				if not b.is_empty() and p.distance_to(b["c"]) <= b["r"] + V3Style.pt(18) and not b.get("off", false):
+					_press(id)
+		"held":
+			pass
+
+
+func _find(id: String) -> Dictionary:
+	for b in _buttons:
+		if b["id"] == id:
+			return b
+	return {}
+
+
+func _press(id: String) -> void:
+	if id == "device":
+		device.toggle()
+		return
+	if main.has_method("ui_press"):
+		main.ui_press(id)
+
+
+func _rocker_at(b: Dictionary, p: Vector2) -> void:
+	var r: Rect2 = b["rect"]
+	rocker = 1.0 if p.y < r.get_center().y else -1.0
+
+
+func _rocker_to_main() -> void:
+	if main.flight.phase != "air" and rocker != 0.0:
+		rocker = 0.0
+		_btn_down.erase("rocker")
+		main._up = 0.0
+	if rocker_held():
+		main._up = rocker
+
+
+## tests: hold a rocker half (1 up, -1 down, 0 let go)
+func hold_rocker(v: float) -> void:
+	rocker = v
+	if v == 0.0:
+		_btn_down.erase("rocker")
+		main._up = 0.0
+	else:
+		_btn_down["rocker"] = 98
+
+
+func rocker_held() -> bool:
+	return _btn_down.has("rocker") and rocker != 0.0
+
+
+# ------------------------------------------------------------------ the stick
+func stick_radius() -> float:
+	return V3Style.pt(50)
+
+
+func _start_stick(i: int, p: Vector2) -> void:
+	stick_on = true
+	_stick_finger = i
+	stick_o = p
+	stick_p = p
+	stick_v = Vector2.ZERO
+	main._stick_id = i
+	main._stick = Vector2.ZERO
+
+
+func _drag_stick(p: Vector2) -> void:
+	var R := stick_radius()
+	var d := p - stick_o
+	# the base follows a thumb that runs past the edge, so turning back answers at once
+	if d.length() > R * 1.2:
+		stick_o = p - d.normalized() * R * 1.2
+		d = p - stick_o
+	stick_p = p
+	var m := minf(d.length() / R, 1.0)
+	var dz := 0.1
+	var out := 0.0 if m < dz else pow((m - dz) / (1.0 - dz), 1.2)
+	stick_v = d.normalized() * out if d.length() > 0.001 else Vector2.ZERO
+	main._stick = Vector2(stick_v.x, -stick_v.y)
+	if out > 0.15:
+		stick_used = true
+
+
+func _end_stick() -> void:
+	stick_on = false
+	_stick_finger = -1
+	stick_v = Vector2.ZERO
+	if main._stick_id != 99:
+		main._stick_id = -1
+		main._stick = Vector2.ZERO
+
+
+# ------------------------------------------------------------------ hold ring + taps on the world
+func _holds(delta: float) -> void:
+	for i in _touch:
+		var t: Dictionary = _touch[i]
+		t["t"] = (Time.get_ticks_msec() - int(t["ms"])) / 1000.0
+		if t["role"] in ["stick", "world"] and t["t"] > 0.5 and t["moved"] < V3Style.pt(12) and not ring_open:
+			var tg := _target_at(t["start"])
+			if tg != "":
+				if t["role"] == "stick":
+					_end_stick()
+				t["role"] = "held"
+				open_ring(tg)
+
+
+## what is under this screen point that has a ring: the captain, the parked ship, the rover
+func _target_at(p: Vector2) -> String:
+	var best := ""
+	var bd := V3Style.pt(34)
+	for tg in main.ui_targets() if main.has_method("ui_targets") else []:
+		var sp := _screen(tg["at"])
+		var d := p.distance_to(sp + Vector2(0, -V3Style.pt(tg.get("lift", 0.0))))
+		var r: float = V3Style.pt(tg.get("r", 34.0))
+		if d < r and (best == "" or d < bd):
+			best = tg["id"]
+			bd = d
+	return best
+
+
+func _screen(at: Vector3) -> Vector2:
+	var cam: Camera3D = main.rig.camera
+	return cam.unproject_position(at)
+
+
+func open_ring(target: String) -> void:
+	ring_items = main.ring_items(target) if main.has_method("ring_items") else []
+	if ring_items.is_empty():
+		return
+	ring_target = target
+	ring_open = true
+	var at: Vector3 = main.target_at(target)
+	ring_at = _screen(at + Vector3(0, 1.0, 0))
+	var vs := vsize()
+	var R := V3Style.pt(70)
+	ring_at.x = clampf(ring_at.x, R + V3Style.pt(30), vs.x - R - V3Style.pt(30))
+	ring_at.y = clampf(ring_at.y, R + V3Style.pt(70), vs.y - R - V3Style.pt(40))
+	if Input.has_method("vibrate_handheld"):
+		Input.vibrate_handheld(15)
+
+
+func close_ring() -> void:
+	ring_open = false
+
+
+func _ring_spots() -> Array:
+	var n := ring_items.size()
+	var R := V3Style.pt(70)
+	var out := []
+	for k in n:
+		var a := -PI * 0.5 + TAU * k / n
+		out.append(ring_at + Vector2(cos(a), sin(a)) * R * (0.6 + 0.4 * _ring_t))
+	return out
+
+
+func _ring_hit(p: Vector2) -> Dictionary:
+	var spots := _ring_spots()
+	for k in spots.size():
+		if p.distance_to(spots[k]) < V3Style.pt(28):
+			return ring_items[k]
+	return {}
+
+
+func _tap_world(p: Vector2) -> void:
+	if main.has_method("ui_tap"):
+		main.ui_tap(p)
+
+
+# ------------------------------------------------------------------ speech bubbles + toast
+## someone says something: a bubble over their head (who = their Node3D; null = at the point `at`)
+func say(who: Node3D, name: String, text: String, life := 4.5, kind := "talk") -> void:
+	for b in bubbles:
+		if b["who"] == who and who != null:
+			b["name"] = name
+			b["text"] = text
+			b["t"] = 0.0
+			b["life"] = life
+			b["kind"] = kind
+			return
+	bubbles.append({"who": who, "at": who.global_position if who else Vector3.ZERO, "name": name, "text": text, "t": 0.0,
+		"life": life, "kind": kind})
+	if bubbles.size() > 4:
+		bubbles.pop_front()
+
+
+func toast(t: String, life := 3.0) -> void:
+	_toast = t
+	_toast_t = life
+
+
+# ------------------------------------------------------------------ drawing
+func _draw_all() -> void:
+	var c := canvas
+	var vs := vsize()
+	var pt := V3Style.unit
+	if hidden_t > 0.0:
+		return
+	# readout (project rule: fps etc. top centre), small and quiet
+	if readout != "":
+		var fs := V3Style.pt(9.5)
+		var w := V3Style.text_size(readout, 9.5).x
+		var at := Vector2(vs.x * 0.5 - w * 0.5, safe_top + V3Style.pt(12))
+		V3Style.text(c, at + Vector2(0, pt), readout, 9.5, Color(0, 0, 0, 0.55))
+		V3Style.text(c, at, readout, 9.5, V3Style.a(V3Style.TEXT, 0.78))
+	_draw_bubbles(c)
+	# buttons
+	for b in _buttons:
+		match b["kind"]:
+			"square":
+				_draw_device_btn(c, b)
+			"main":
+				_draw_main(c, b)
+			"small":
+				_draw_small(c, b)
+			"rocker":
+				_draw_rocker(c, b)
+	_draw_stick(c)
+	if _ring_t > 0.01:
+		_draw_ring(c)
+	if _toast_t > 0.0 and _toast != "":
+		var al := clampf(_toast_t * 3.0, 0.0, 1.0)
+		var tw := minf(V3Style.text_size(_toast, 12).x + V3Style.pt(28), vs.x - V3Style.pt(40))
+		var r := Rect2(Vector2(vs.x * 0.5 - tw * 0.5, safe_top + V3Style.pt(44)), Vector2(tw, V3Style.pt(32)))
+		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.88 * al), V3Style.a(V3Style.HAIRLINE, al), 6)
+		V3Style.text(c, Vector2(r.position.x, r.position.y + V3Style.pt(21)), _toast, 12, V3Style.a(V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+func _draw_device_btn(c: Control, b: Dictionary) -> void:
+	var r := Rect2(b["c"] - Vector2(b["r"], b["r"]), Vector2(b["r"], b["r"]) * 2.0)
+	var down: bool = _btn_down.has("device") or device.is_open()
+	V3Style.panel(c, r, V3Style.a(V3Style.GLASS if down else V3Style.SMOKE, 0.82), V3Style.a(V3Style.HAIRLINE, 0.95), 7)
+	V3Style.icon(c, "device", b["c"], 17, V3Style.AMBER if down else V3Style.TEXT)
+	# something new on the device: a small amber dot
+	if device.has_news() and not device.is_open():
+		c.draw_circle(r.position + Vector2(r.size.x - V3Style.pt(4), V3Style.pt(4)), V3Style.pt(3.5), V3Style.AMBER)
+	# the waypoint, if set: distance under the device button (the live view stays clean)
+	var wd: String = device.waypoint_line()
+	if wd != "":
+		var dp := Vector2(r.position.x + V3Style.pt(4), r.end.y + V3Style.pt(10))
+		device._diamond(c, dp, V3Style.pt(4), V3Style.AMBER)
+		V3Style.caps(c, Vector2(dp.x + V3Style.pt(8), r.end.y + V3Style.pt(14)), wd, 8.5, Color(0, 0, 0, 0.6), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+		V3Style.caps(c, Vector2(dp.x + V3Style.pt(8), r.end.y + V3Style.pt(13)), wd, 8.5, V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+
+
+func _draw_main(c: Control, b: Dictionary) -> void:
+	var down := _btn_down.has(b["id"])
+	var off: bool = b.get("off", false)
+	var col := V3Style.AMBER_DOWN if down else V3Style.AMBER
+	if off:
+		col = V3Style.GLASS
+	var cc: Vector2 = b["c"]
+	var r: float = b["r"]
+	c.draw_circle(cc + Vector2(0, V3Style.pt(2)), r + V3Style.pt(1), Color(0, 0, 0, 0.28))
+	c.draw_circle(cc, r, V3Style.a(col, 0.96 if not off else 0.75))
+	c.draw_arc(cc, r + V3Style.pt(4), 0, TAU, 48, V3Style.a(V3Style.AMBER if not off else V3Style.HAIRLINE, 0.7), maxf(1.0, V3Style.pt(1.5)), true)
+	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(6)), 22, V3Style.SMOKE if not off else V3Style.DIM_TEXT)
+	V3Style.caps(c, Vector2(cc.x - r, cc.y + V3Style.pt(17)), b["label"], 9.5, V3Style.SMOKE if not off else V3Style.DIM_TEXT,
+		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 600)
+
+
+func _draw_small(c: Control, b: Dictionary) -> void:
+	var down := _btn_down.has(b["id"])
+	var off: bool = b.get("off", false)
+	var cc: Vector2 = b["c"]
+	var r: float = b["r"]
+	c.draw_circle(cc + Vector2(0, V3Style.pt(1.5)), r + V3Style.pt(1), Color(0, 0, 0, 0.25))
+	c.draw_circle(cc, r, V3Style.a(V3Style.GLASS if down else V3Style.SMOKE, 0.86))
+	c.draw_arc(cc, r, 0, TAU, 40, V3Style.a(V3Style.AMBER if down else V3Style.HAIRLINE, 0.95), maxf(1.0, V3Style.pt(1)), true)
+	var ic := V3Style.DIM_TEXT if off else (V3Style.AMBER if down else V3Style.TEXT)
+	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(4)), 16, V3Style.a(ic, 0.5 if off else 1.0))
+	V3Style.caps(c, Vector2(cc.x - r - V3Style.pt(10), cc.y + V3Style.pt(13)), b["label"], 7.5, V3Style.a(ic, 0.5 if off else 0.95),
+		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + V3Style.pt(20), 600)
+
+
+func _draw_rocker(c: Control, b: Dictionary) -> void:
+	var r: Rect2 = b["rect"]
+	var half := r.size.y * 0.5
+	var top := Rect2(r.position, Vector2(r.size.x, half))
+	var bot := Rect2(r.position + Vector2(0, half), Vector2(r.size.x, half))
+	V3Style.panel(c, r.grow(V3Style.pt(1)), Color(0, 0, 0, 0.22), Color(0, 0, 0, 0.0001), 26)
+	V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.86), V3Style.a(V3Style.HAIRLINE, 0.95), 26)
+	if rocker > 0.0:
+		c.draw_style_box(V3Style.box(V3Style.a(V3Style.AMBER, 0.9), Color(0, 0, 0, 0), 26), top.grow_individual(-V3Style.pt(3), -V3Style.pt(3), -V3Style.pt(3), -V3Style.pt(1)))
+	elif rocker < 0.0:
+		c.draw_style_box(V3Style.box(V3Style.a(V3Style.AMBER, 0.9), Color(0, 0, 0, 0), 26), bot.grow_individual(-V3Style.pt(3), -V3Style.pt(1), -V3Style.pt(3), -V3Style.pt(3)))
+	c.draw_line(Vector2(r.position.x + V3Style.pt(10), r.get_center().y), Vector2(r.end.x - V3Style.pt(10), r.get_center().y), V3Style.a(V3Style.HAIRLINE, 0.9), maxf(1.0, V3Style.pt(1)))
+	V3Style.icon(c, "up", top.get_center() - Vector2(0, V3Style.pt(6)), 18, V3Style.SMOKE if rocker > 0.0 else V3Style.TEXT)
+	V3Style.caps(c, Vector2(top.position.x, top.get_center().y + V3Style.pt(14)), "CLIMB", 7, V3Style.SMOKE if rocker > 0.0 else V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_CENTER, top.size.x, 600)
+	V3Style.icon(c, "down", bot.get_center() + Vector2(0, V3Style.pt(4)), 18, V3Style.SMOKE if rocker < 0.0 else V3Style.TEXT)
+	V3Style.caps(c, Vector2(bot.position.x, bot.get_center().y - V3Style.pt(9)), "DESCEND", 7, V3Style.SMOKE if rocker < 0.0 else V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_CENTER, bot.size.x, 600)
+	# height beside it (left), the one flight number he needs
+	var alt: int = int(round(main.flight.alt))
+	var s := "%d" % alt
+	var ax := r.position.x - V3Style.pt(8)
+	var ay := r.get_center().y
+	var w := V3Style.text_size(s, 20, 500).x
+	V3Style.text(c, Vector2(ax - w, ay + V3Style.pt(1)), s, 20, Color(0, 0, 0, 0.5), HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+	V3Style.text(c, Vector2(ax - w, ay), s, 20, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+	var lw := V3Style.caps_width("M ALT", 7.5)
+	V3Style.caps(c, Vector2(ax - lw, ay + V3Style.pt(13)), "M ALT", 7.5, Color(0, 0, 0, 0.5))
+	V3Style.caps(c, Vector2(ax - lw, ay + V3Style.pt(12)), "M ALT", 7.5, V3Style.DIM_TEXT)
+
+
+func _draw_stick(c: Control) -> void:
+	var R := stick_radius()
+	var flying: bool = main.flight.phase == "air"
+	if not stick_on:
+		# until he first uses it: a quiet ring where a left thumb naturally lands, with a word
+		if stick_used or ring_open or device.is_open():
+			return
+		var vs := vsize()
+		var o := Vector2(V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R)
+		var al := 0.55 + 0.25 * sin(_t * 2.4)
+		c.draw_circle(o, R, Color(0.11, 0.125, 0.14, 0.22 * al))
+		c.draw_arc(o, R, 0, TAU, 64, V3Style.a(V3Style.TEXT, 0.35 * al), maxf(1.0, V3Style.pt(1)), true)
+		c.draw_circle(o, V3Style.pt(17), V3Style.a(V3Style.TEXT, 0.16 * al))
+		V3Style.caps(c, Vector2(o.x - R, o.y + R + V3Style.pt(16)), "DRAG TO FLY" if flying else "DRAG TO MOVE", 8, V3Style.a(V3Style.TEXT, 0.6 * al), HORIZONTAL_ALIGNMENT_CENTER, R * 2.0)
+		return
+	var o2 := stick_o
+	c.draw_circle(o2, R, Color(0.11, 0.125, 0.14, 0.34))
+	c.draw_arc(o2, R, 0, TAU, 64, V3Style.a(V3Style.TEXT, 0.5), maxf(1.0, V3Style.pt(1.2)), true)
+	# ticks: in flight forward is marked (up = along her nose) and the sides turn
+	if flying:
+		c.draw_line(o2 + Vector2(0, -R - V3Style.pt(3)), o2 + Vector2(0, -R + V3Style.pt(6)), V3Style.a(V3Style.AMBER, 0.9), maxf(1.0, V3Style.pt(2)))
+		c.draw_arc(o2, R + V3Style.pt(5), PI * 0.85, PI * 1.15, 10, V3Style.a(V3Style.TEXT, 0.5), maxf(1.0, V3Style.pt(1.2)), true)
+		c.draw_arc(o2, R + V3Style.pt(5), -PI * 0.15, PI * 0.15, 10, V3Style.a(V3Style.TEXT, 0.5), maxf(1.0, V3Style.pt(1.2)), true)
+	else:
+		for k in 4:
+			var a := PI * 0.5 * k
+			var d := Vector2(cos(a), sin(a))
+			c.draw_line(o2 + d * (R - V3Style.pt(5)), o2 + d * (R + V3Style.pt(2)), V3Style.a(V3Style.TEXT, 0.4), maxf(1.0, V3Style.pt(1)))
+		# run ring: past it he runs
+		c.draw_arc(o2, R * 0.88, 0, TAU, 48, V3Style.a(V3Style.TEXT, 0.12), maxf(1.0, V3Style.pt(1)), true)
+	var kp := o2 + stick_v * R
+	var full := stick_v.length() > 0.85
+	c.draw_circle(kp, V3Style.pt(21), V3Style.a(V3Style.AMBER if full and not flying else V3Style.TEXT, 0.42))
+	c.draw_arc(kp, V3Style.pt(21), 0, TAU, 40, V3Style.a(V3Style.TEXT, 0.85), maxf(1.0, V3Style.pt(1.2)), true)
+
+
+func _draw_ring(c: Control) -> void:
+	var al := _ring_t
+	var vs := vsize()
+	c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.02, 0.02, 0.03, 0.28 * al))
+	var spots := _ring_spots()
+	var R := V3Style.pt(70)
+	c.draw_arc(ring_at, R * (0.6 + 0.4 * _ring_t), 0, TAU, 64, V3Style.a(V3Style.HAIRLINE, 0.6 * al), maxf(1.0, V3Style.pt(1)), true)
+	var title: String = main.target_name(ring_target) if main.has_method("target_name") else ring_target
+	V3Style.caps(c, Vector2(ring_at.x - R, ring_at.y + V3Style.pt(4)), title, 10, V3Style.a(V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_CENTER, R * 2.0, 600)
+	for k in spots.size():
+		var it: Dictionary = ring_items[k]
+		var p: Vector2 = spots[k]
+		var r := V3Style.pt(24)
+		var amber: bool = it.get("main", false)
+		c.draw_circle(p + Vector2(0, V3Style.pt(1.5)), r + V3Style.pt(1), Color(0, 0, 0, 0.3 * al))
+		c.draw_circle(p, r, V3Style.a(V3Style.AMBER if amber else V3Style.SMOKE, 0.94 * al))
+		c.draw_arc(p, r, 0, TAU, 40, V3Style.a(V3Style.AMBER if amber else V3Style.HAIRLINE, al), maxf(1.0, V3Style.pt(1)), true)
+		V3Style.icon(c, it.get("icon", "more"), p - Vector2(0, V3Style.pt(4)), 16, V3Style.a(V3Style.SMOKE if amber else V3Style.TEXT, al))
+		V3Style.caps(c, Vector2(p.x - r - V3Style.pt(12), p.y + V3Style.pt(13)), it.get("label", ""), 7, V3Style.a(V3Style.SMOKE if amber else V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_CENTER, r * 2 + V3Style.pt(24), 600)
+
+
+func _draw_bubbles(c: Control) -> void:
+	var placed: Array[Rect2] = []
+	for b in bubbles:
+		var who: Node3D = b["who"]
+		if who != null and not is_instance_valid(who):
+			continue
+		var at: Vector3 = who.global_position if who else b["at"]
+		var cam: Camera3D = main.rig.camera
+		if cam.is_position_behind(at):
+			continue
+		var head := cam.unproject_position(at + Vector3(0, 2.2, 0))
+		var al := clampf(b["t"] * 6.0, 0.0, 1.0) * clampf((b["life"] - b["t"]) * 2.5, 0.0, 1.0)
+		var maxw := V3Style.pt(190)
+		var fs := int(round(V3Style.pt(11.5)))
+		var f := V3Style.font(400, 100.0, 0.0)
+		var tsz := f.get_multiline_string_size(b["text"], HORIZONTAL_ALIGNMENT_LEFT, maxw - V3Style.pt(20), fs)
+		var nw: float = V3Style.caps_width(b["name"], 7.5) if b["name"] != "" else 0.0
+		var w: float = maxf(tsz.x, nw) + V3Style.pt(20)
+		var h: float = tsz.y + V3Style.pt(14) + (V3Style.pt(12) if b["name"] != "" else 0.0)
+		var r := Rect2(Vector2(head.x - w * 0.5, head.y - h - V3Style.pt(10)), Vector2(w, h))
+		var vs := vsize()
+		r.position.x = clampf(r.position.x, V3Style.pt(8), vs.x - w - V3Style.pt(8))
+		r.position.y = clampf(r.position.y, safe_top + V3Style.pt(54), vs.y - h - V3Style.pt(8))
+		for q in placed:
+			if q.intersects(r):
+				r.position.y = q.position.y - h - V3Style.pt(6)
+		placed.append(r)
+		var thought: bool = b["kind"] == "thought"
+		var fill := V3Style.a(V3Style.SMOKE, 0.9 * al)
+		var line := V3Style.a(V3Style.TEAL if thought else V3Style.HAIRLINE, al)
+		V3Style.panel(c, r, fill, line, 7)
+		# the tail: a small wedge down to the head (thoughts: two little dots instead)
+		var tx := clampf(head.x, r.position.x + V3Style.pt(10), r.end.x - V3Style.pt(10))
+		if thought:
+			c.draw_circle(Vector2(tx, r.end.y + V3Style.pt(5)), V3Style.pt(2.6), line)
+			c.draw_circle(Vector2(tx + V3Style.pt(2), r.end.y + V3Style.pt(11)), V3Style.pt(1.6), line)
+		else:
+			var tri := PackedVector2Array([Vector2(tx - V3Style.pt(6), r.end.y - 1), Vector2(tx + V3Style.pt(6), r.end.y - 1), Vector2(tx, r.end.y + V3Style.pt(8))])
+			c.draw_colored_polygon(tri, fill)
+			c.draw_line(tri[0] + Vector2(0, 1), tri[2], line, maxf(1.0, V3Style.pt(1)))
+			c.draw_line(tri[1] + Vector2(0, 1), tri[2], line, maxf(1.0, V3Style.pt(1)))
+		var y := r.position.y + V3Style.pt(7)
+		if b["name"] != "":
+			V3Style.caps(c, Vector2(r.position.x + V3Style.pt(10), y + V3Style.pt(8)), b["name"], 7.5, V3Style.a(V3Style.TEAL if thought else V3Style.AMBER, al), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+			y += V3Style.pt(12)
+		c.draw_multiline_string(f, Vector2(r.position.x + V3Style.pt(10), y + fs * 0.95), b["text"], HORIZONTAL_ALIGNMENT_LEFT,
+			maxw - V3Style.pt(20), fs, -1, V3Style.a(V3Style.TEXT, al))
