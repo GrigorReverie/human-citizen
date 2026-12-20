@@ -63,6 +63,11 @@ const CLASS := {
 	"sign_mound": ["rock", 0.8, 2.4], "sign_den": ["rock", 0.9, 1.4], "sign_carapace": ["rock", 0.6, 0.5],
 	"pad_gpu": ["rock", 0.6, 1.2], "pad_jack": ["rock", 0.6, 1.4], "pad_crane": ["trunk", -0.7, 4.0],
 	"sec_sandbags": ["rock", 0.6, 0.75], "sec_barrier": ["rock", 0.5, 0.8], "sec_watchtower": ["trunk", -0.8, 6.0],
+	"cny_shelter": ["rock", 0.55, 3.0], "cny_panel": ["rock", 0.7, 2.7], "cny_seep": ["rock", 0.5, 2.4],
+	"cny_fallslab": ["rock", 0.6, 1.3], "cny_talusfan": ["rock", 0.4, 1.0], "cny_window": ["rock", 0.5, 3.5],
+	"cny_nestpillar": ["rock", 0.6, 4.0], "cny_ladder": ["rock", 0.55, 4.0],
+	"rel_hatch": ["rock", 0.5, 1.3], "rel_condenser": ["rock", 0.4, 2.0], "rel_pylon": ["trunk", -0.5, 4.0],
+	"rel_ring": ["rock", 0.6, 1.7], "rel_marker": ["rock", 0.35, 2.4],
 	"crk_skiff": ["rock", 0.45, 1.1], "crk_drift": ["trunk", -0.6, 0.5], "crk_intake": ["trunk", -0.4, 1.0],
 }
 ## brush that hides a crouched man (tall enough)

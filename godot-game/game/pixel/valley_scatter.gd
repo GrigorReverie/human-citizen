@@ -299,6 +299,8 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_pad_kit(lamps, Y)
 	_street(lamps, Y)
 	_ground_dressing(Y)
+	_canyon(Y)
+	_relics(Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -934,3 +936,31 @@ func _ground_dressing(Y: Callable) -> void:
 		put.call("gnd_rubbish", q.x, q.y)
 	for q in [Vector2(-60, 120), Vector2(380, -10), Vector2(200, 300), Vector2(-160, -200)]:
 		put.call("gnd_pebbles", q.x, q.y, true)
+
+
+## round 12 canyon details (PC-rendered) along the foot of the north wall, which faces the camera (the south wall's
+## cliff faces away: its foot is hidden). West to east: a seep pool, a rock shelter travellers used, a glyph panel,
+## a slab fallen off the wall, a talus fan, a rock window, an old pole ladder up a step, a raptor's nest pillar.
+func _canyon(Y: Callable) -> void:
+	var wall_z := func(x: float) -> float:
+		return ValleyMap.creek_z(x) * 0.35 - 232.0
+	for e in [["cny_seep", -200.0, 0.0], ["cny_shelter", -60.0, 0.0], ["cny_panel", 160.0, 0.0],
+			["cny_fallslab", 520.0, 3.0], ["cny_talusfan", 640.0, -1.0], ["cny_window", 760.0, 1.0],
+			["cny_ladder", 900.0, -1.0], ["cny_nestpillar", 1000.0, 2.0]]:
+		var x: float = e[1]
+		var z: float = wall_z.call(x) + float(e[2])
+		if _ok(x, z, 2.0):
+			p.add(e[0], Vector3(x, Y.call(x, z), z), 1.0)
+
+
+## round 12b relics of the lost first wave (PC-rendered), for the captain to find on the flats: a colony pod's
+## hatch, a toppled solar mast, a dew condenser, an old grave row and a marker pillar near the ruins, a broken rover
+## axle, a dead beacon pylon on the west rise, the arc of a buried habitat ring out east.
+func _relics(Y: Callable) -> void:
+	for e in [["rel_hatch", 222.0, 34.0, false], ["rel_mast", 352.0, -64.0, false], ["rel_condenser", 606.0, 92.0, false],
+			["rel_graves", 615.0, -52.0, false], ["rel_marker", 560.0, 22.0, false], ["rel_axle", 252.0, 122.0, true],
+			["rel_pylon", -252.0, 58.0, false], ["rel_ring", 884.0, 42.0, false]]:
+		var x: float = e[1]
+		var z: float = e[2]
+		if _ok(x, z, 1.5):
+			p.add(e[0], Vector3(x, Y.call(x, z), z), 1.0, e[3])
