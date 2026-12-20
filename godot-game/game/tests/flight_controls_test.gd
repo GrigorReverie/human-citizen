@@ -19,7 +19,7 @@ func press(n: String, on: bool) -> void:
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "13", "time_run": "0", "at": "-6,40", "fly": "1", "falt": "40"})
+	main.set_meta("opts", {"dir": "0", "t": "13", "time_run": "0", "at": "-6,40", "fly": "1", "falt": "40"})
 	root.add_child(main)
 
 func _process(_d):

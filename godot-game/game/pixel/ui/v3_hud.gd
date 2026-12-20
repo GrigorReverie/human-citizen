@@ -36,6 +36,7 @@ var _stick_finger := -1
 var _buttons: Array = []
 var _btn_down := {}                  # id -> finger index
 var rocker := 0.0                    # -1 descend .. 1 climb (held)
+var pedal := 0.0                     # driving: -1 reverse / brake .. 1 gas (the lever's finger position)
 
 # the hold ring
 var ring_open := false
@@ -114,6 +115,7 @@ func _process(delta: float) -> void:
 	_holds(delta)
 	_watch_fingers(delta)
 	_rocker_to_main()
+	_drive_to_main()
 	for b in bubbles:
 		b["t"] += delta
 	bubbles = bubbles.filter(func(b): return b["t"] < b["life"] and (typeof(b["who"]) != TYPE_OBJECT or is_instance_valid(b["who"])))
@@ -139,6 +141,7 @@ func _layout() -> void:
 	var first := true
 	var k := 0
 	var flying: bool = main.flight.phase == "air"
+	var drv := driving()
 	for a in acts:
 		if a.get("main", false) and first:
 			first = false
@@ -148,7 +151,7 @@ func _layout() -> void:
 		# small ones on an arc round the main button, from its left side up and over
 		var small_r := pt * 23
 		var ang: float = [PI, PI * 1.25, PI * 1.5, PI * 0.82][k % 4]
-		if flying:
+		if flying or drv:
 			ang = [PI, PI * 0.82, PI * 1.18, PI * 0.68][k % 4]
 		var dist := main_r + small_r + pt * 16
 		_buttons.append({"id": a["id"], "kind": "small", "c": mc + Vector2(cos(ang), sin(ang)) * dist, "r": small_r,
@@ -160,11 +163,18 @@ func _layout() -> void:
 		var h := pt * 132
 		var r := Rect2(Vector2(mc.x - w * 0.5, mc.y - main_r - pt * 16 - h), Vector2(w, h))
 		_buttons.append({"id": "rocker", "kind": "rocker", "rect": r, "c": r.get_center(), "r": h * 0.5})
+	elif drv:
+		# the gas lever, right above the main button: push up = gas, pull down = brake / reverse (Grigor 12-20:
+		# "one for gas and stop, like forward and back, and another for just turning")
+		var w2 := pt * 56
+		var h2 := pt * 150
+		var r2 := Rect2(Vector2(mc.x - w2 * 0.5, mc.y - main_r - pt * 16 - h2), Vector2(w2, h2))
+		_buttons.append({"id": "pedal", "kind": "pedal", "rect": r2, "c": r2.get_center(), "r": h2 * 0.5})
 
 
 func _hit(p: Vector2) -> Dictionary:
 	for b in _buttons:
-		if b["kind"] == "rocker":
+		if b["kind"] == "rocker" or b["kind"] == "pedal":
 			if (b["rect"] as Rect2).grow(V3Style.pt(6)).has_point(p):
 				return b
 		elif p.distance_to(b["c"]) <= b["r"] + V3Style.pt(6):
@@ -287,6 +297,8 @@ func _down(i: int, p: Vector2) -> void:
 		_btn_down[b["id"]] = i
 		if b["kind"] == "rocker":
 			_rocker_at(b, p)
+		elif b["kind"] == "pedal":
+			_pedal_at(b, p)
 		return
 	if not stick_on:
 		t["role"] = "stick"
@@ -320,6 +332,8 @@ func _move(i: int, p: Vector2) -> void:
 			var b := _find(t["btn"])
 			if not b.is_empty() and b["kind"] == "rocker":
 				_rocker_at(b, p)
+			elif not b.is_empty() and b["kind"] == "pedal":
+				_pedal_at(b, p)
 
 
 func _up(i: int, p: Vector2) -> void:
@@ -364,6 +378,8 @@ func _up(i: int, p: Vector2) -> void:
 			if id == "rocker":
 				rocker = 0.0
 				main._up = 0.0
+			elif id == "pedal":
+				pedal = 0.0
 			else:
 				var b := _find(id)
 				if not b.is_empty() and p.distance_to(b["c"]) <= b["r"] + V3Style.pt(18) and not b.get("off", false):
@@ -454,6 +470,10 @@ func _drag_stick(p: Vector2) -> void:
 	var dz := 0.1
 	var out := 0.0 if m < dz else pow((m - dz) / (1.0 - dz), 1.2)
 	stick_v = d.normalized() * out if d.length() > 0.001 else Vector2.ZERO
+	if driving():
+		# driving: this thumb only steers (left / right); the gas lever is the other thumb
+		var sx := clampf(d.x / R, -1.0, 1.0)
+		stick_v = Vector2(signf(sx) * (0.0 if absf(sx) < dz else pow((absf(sx) - dz) / (1.0 - dz), 1.2)), 0.0)
 	main._stick = Vector2(stick_v.x, -stick_v.y)
 	if out > 0.15:
 		stick_used = true
@@ -615,6 +635,8 @@ func _draw_all() -> void:
 				_draw_small(c, b)
 			"rocker":
 				_draw_rocker(c, b)
+			"pedal":
+				_draw_pedal(c, b)
 	_draw_stick(c)
 	if _ring_t > 0.01:
 		_draw_ring(c)
@@ -720,7 +742,10 @@ func _draw_rocker(c: Control, b: Dictionary) -> void:
 
 func _draw_stick(c: Control) -> void:
 	var R := stick_radius()
-	var flying: bool = main.flight.phase == "air"
+	var flying: bool = main.flight.phase == "air" and not (main.core != null and main.core.directional)
+	if driving():
+		_draw_steer(c, R)
+		return
 	if not stick_on:
 		# until he first uses it: a quiet ring where a left thumb naturally lands, with a word
 		if stick_used or ring_open or device.is_open():
@@ -970,3 +995,83 @@ func _pinch_move() -> void:
 	_pinch["d"] = nd
 	if main.rig != null and main.rig.has_method("zoom_by") and absf(f - 1.0) > 0.0005:
 		main.rig.zoom_by(f)
+
+
+
+# ------------------------------------------------------------------ driving: steer with one thumb, gas lever with the other
+## the split controls (steer thumb + gas lever), only when the rover is set to the old non-directional stick
+func driving() -> bool:
+	return _driving_split()
+
+
+func _driving_split() -> bool:
+	var rv = main.get("rover")
+	return rv != null and bool(rv.aboard) and bool(rv.driving) and not bool(rv.directional)
+
+
+## true while a thumb is on the stick or the gas lever (the keyboard must not overwrite them)
+func controls_busy() -> bool:
+	return stick_on or _btn_down.has("pedal")
+
+
+func _pedal_at(b: Dictionary, p: Vector2) -> void:
+	var r: Rect2 = b["rect"]
+	var v := (r.get_center().y - p.y) / (r.size.y * 0.5 - V3Style.pt(10))
+	v = clampf(v, -1.0, 1.0)
+	pedal = 0.0 if absf(v) < 0.12 else signf(v) * (absf(v) - 0.12) / 0.88
+
+
+func _drive_to_main() -> void:
+	if not driving():
+		pedal = 0.0
+		_btn_down.erase("pedal")
+		return
+	if controls_busy():
+		main._stick_id = STICK_HELD
+		main._stick = Vector2(stick_v.x if stick_on else 0.0, pedal if _btn_down.has("pedal") else 0.0)
+
+
+func _draw_pedal(c: Control, b: Dictionary) -> void:
+	var r: Rect2 = b["rect"]
+	V3Style.panel(c, r.grow(V3Style.pt(1)), Color(0, 0, 0, 0.22), Color(0, 0, 0, 0.0001), 26)
+	V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.86), V3Style.a(V3Style.HAIRLINE, 0.95), 26)
+	var cy := r.get_center().y
+	var half := r.size.y * 0.5 - V3Style.pt(10)
+	# the fill from the middle toward the finger: amber gas, red-ish brake
+	if pedal != 0.0:
+		var y1 := cy - pedal * half
+		var fr := Rect2(Vector2(r.position.x + V3Style.pt(5), minf(cy, y1)), Vector2(r.size.x - V3Style.pt(10), absf(y1 - cy)))
+		c.draw_rect(fr, V3Style.a(V3Style.AMBER if pedal > 0.0 else V3Style.DANGER, 0.85))
+	c.draw_line(Vector2(r.position.x + V3Style.pt(8), cy), Vector2(r.end.x - V3Style.pt(8), cy), V3Style.a(V3Style.HAIRLINE, 0.9), maxf(1.0, V3Style.pt(1)))
+	V3Style.icon(c, "up", Vector2(r.get_center().x, r.position.y + V3Style.pt(18)), 16, V3Style.TEXT)
+	V3Style.caps(c, Vector2(r.position.x, r.position.y + V3Style.pt(38)), "GAS", 7, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
+	V3Style.icon(c, "down", Vector2(r.get_center().x, r.end.y - V3Style.pt(18)), 16, V3Style.TEXT)
+	V3Style.caps(c, Vector2(r.position.x, r.end.y - V3Style.pt(30)), "BACK", 7, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
+	# the speed beside it, the one number a driver needs
+	var rv = main.get("rover")
+	var kmh: int = int(round(absf(float(rv.speed)) * 3.6)) if rv != null else 0
+	var s := "%d" % kmh
+	var ax := r.position.x - V3Style.pt(8)
+	var w := V3Style.text_size(s, 20, 500).x
+	V3Style.text(c, Vector2(ax - w, cy + V3Style.pt(1)), s, 20, Color(0, 0, 0, 0.5), HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+	V3Style.text(c, Vector2(ax - w, cy), s, 20, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+	var lw := V3Style.caps_width("KM/H", 7.5)
+	V3Style.caps(c, Vector2(ax - lw, cy + V3Style.pt(12)), "KM/H", 7.5, V3Style.DIM_TEXT)
+
+
+
+## driving: the left thumb's stick is a steering bar (left / right only)
+func _draw_steer(c: Control, R: float) -> void:
+	var vs := vsize()
+	var o := stick_o if stick_on else Vector2(V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R * 0.5)
+	var al := 1.0 if stick_on else 0.55
+	var h := V3Style.pt(40)
+	var bar := Rect2(o - Vector2(R * 1.1, h * 0.5), Vector2(R * 2.2, h))
+	V3Style.panel(c, bar, Color(0.11, 0.125, 0.14, 0.34 * al), V3Style.a(V3Style.TEXT, 0.5 * al), 20)
+	for sx in [-1.0, 1.0]:
+		V3Style.icon(c, "back" if sx < 0.0 else "enter", o + Vector2(sx * R * 0.82, 0), 11, V3Style.a(V3Style.TEXT, 0.45 * al))
+	var kp := o + Vector2(stick_v.x * R, 0)
+	c.draw_circle(kp, V3Style.pt(19), V3Style.a(V3Style.TEXT, 0.42 * al))
+	c.draw_arc(kp, V3Style.pt(19), 0, TAU, 40, V3Style.a(V3Style.TEXT, 0.85 * al), maxf(1.0, V3Style.pt(1.2)), true)
+	if not stick_on:
+		V3Style.caps(c, Vector2(bar.position.x, bar.end.y + V3Style.pt(14)), "STEER", 8, V3Style.a(V3Style.TEXT, 0.6), HORIZONTAL_ALIGNMENT_CENTER, bar.size.x)
