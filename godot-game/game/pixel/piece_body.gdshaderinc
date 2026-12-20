@@ -1,0 +1,153 @@
+#include "res://shaders/light_common.gdshaderinc"
+#include "res://pixel/pixel_common.gdshaderinc"
+
+uniform sampler2D col : filter_linear_mipmap, repeat_disable;
+uniform sampler2D nh : filter_linear_mipmap, repeat_disable;
+uniform float lit = 1.0;
+uniform float night = 0.0;         // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
+// walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
+// its cutaway picture has replaced it (x, 0..1). The swap is an ordered dither, so the pixel look holds.
+global uniform vec4 wi_box;
+global uniform vec4 wi_t;
+#ifndef DEPTH_K
+#define DEPTH_K 0.5
+#endif
+
+varying vec4 rect;
+varying vec3 base;
+varying vec3 axr;
+varying float hgt;
+varying float far;
+varying float local_x;
+varying float front;
+varying float stiff;
+varying vec3 qpos;          // the drawn picture point (world): VERTEX is not it, POSITION is written directly
+
+void vertex() {
+	rect = INSTANCE_CUSTOM;
+	base = MODEL_MATRIX[3].xyz;
+	float w = length(MODEL_MATRIX[0].xyz);
+	float hp = length(MODEL_MATRIX[1].xyz);
+	float flip = sign(dot(MODEL_MATRIX[2].xyz, vec3(1.0)) + 0.0001);
+	front = length(MODEL_MATRIX[2].xyz) - 1.0;
+	float sway = COLOR.r;
+	stiff = 1.0 - step(0.01, sway);
+	float anchor = COLOR.b;
+	hgt = COLOR.a * 64.0;
+	vec3 R = normalize(INV_VIEW_MATRIX[0].xyz);
+	vec3 U = normalize(INV_VIEW_MATRIX[1].xyz);
+	vec3 B = normalize(INV_VIEW_MATRIX[2].xyz);
+	axr = normalize(vec3(R.x, 0.0, R.z));
+	// VERTEX: unit quad x -0.5..0.5, y 0..1 (bottom of the picture = 0)
+	float vy = VERTEX.y - anchor;          // picture units above the anchor
+	float up = max(vy, 0.0);
+	float k = up * up;
+	float t = TIME;
+	vec2 bend = push_bend(base.xz) * 0.9;
+	float sx = wind_sway(base.xz, t + COLOR.g * 6.28) * sway * 0.35;
+	vec3 wv = base + R * (VERTEX.x * w) + U * (vy * hp);
+	wv += (axr * (sx + dot(bend, axr.xz))) * k * hp * 0.25;
+	wv.y -= length(bend) * k * hp * 0.12;
+	// below the anchor (front pebbles, roots) the picture comes towards the camera so the ground never cuts it
+	wv += B * (max(-vy, 0.0) * hp * 1.43 + 0.25);
+	local_x = VERTEX.x * w;
+	qpos = wv;
+	vec4 vp = VIEW_MATRIX * vec4(wv, 1.0);
+	far = clamp((-vp.z - 40.0) / 900.0, 0.0, 1.0);
+	POSITION = PROJECTION_MATRIX * vp;
+	UV = vec2(flip < 0.0 ? 1.0 - UV.x : UV.x, UV.y);
+}
+
+void fragment() {
+	vec2 uv = rect.xy + UV * rect.zw;
+	vec4 c = texture(col, uv);
+	if (c.a < 0.5) {
+		discard;
+	}
+	const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+	float bayer = BAYER[(int(FRAGCOORD.y) % 4) * 4 + int(FRAGCOORD.x) % 4] / 16.0 + 0.03;
+#ifdef CUT
+	if (bayer >= wi_t.x) {
+		discard;
+	}
+#else
+	if (wi_t.x > 0.0 && base.x > wi_box.x && base.x < wi_box.z && base.z > wi_box.y && base.z < wi_box.w && bayer < wi_t.x) {
+		discard;
+	}
+#endif
+#ifndef CUT
+	// see-through where a piece stands between the camera and the captain: an ordered dither, so the pixel look holds
+	if (cap0.w > 0.0) {
+		vec3 cp = (VIEW_MATRIX * vec4(cap0.xyz + vec3(0.0, 0.9, 0.0), 1.0)).xyz;
+		vec3 bp = (VIEW_MATRIX * vec4(base, 1.0)).xyz;
+		vec2 dxy = VERTEX.xy - cp.xy;
+		float r = length(dxy * vec2(1.0, 0.75));
+		if (bp.z > cp.z + 0.3 && r < 2.6) {
+			float keep = mix(0.3, 1.0, smoothstep(1.4, 2.6, r));
+			if (bayer >= keep) {
+				discard;
+			}
+		}
+	}
+#endif
+	vec4 t = texture(nh, uv);
+	vec2 nxy = t.xy * 2.0 - 1.0;
+	float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(nxy, nz, 0.0)).xyz);
+	vec3 wp = base + axr * local_x + vec3(0.0, t.b * hgt + 0.15, 0.0);
+	if (front > 0.01) {
+		// a building: its visible walls and roof edge stand out towards the camera (ground direction of the view)
+		vec3 tc = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
+		wp += tc * (front * (1.0 - smoothstep(0.0, 1.0, abs(local_x) / max(front * 1.6, 0.1)) * 0.5) + 0.6);
+	}
+#ifdef CUT
+	// a cutaway room: every pixel knows its height, and the camera is orthographic, so the pixel's true point is where
+	// its view ray reaches that height. Its depth goes to the depth buffer: people walk between the tables, behind
+	// the bar and the low front walls, and the lamps light the floor where it really is.
+	vec3 ro = qpos;
+	vec3 fwd = -normalize(INV_VIEW_MATRIX[2].xyz);
+	float hy = base.y + t.b * hgt;
+	vec3 tp = ro + fwd * ((hy - ro.y) / fwd.y);
+	// moved from the picture's own depth by the true point's offset in clip space (so the depth range and direction
+	// of the renderer stay its own business)
+	vec4 cl = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(tp, 1.0));
+	vec4 cq = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(qpos, 1.0));
+	DEPTH = clamp(FRAGCOORD.z + (cl.z / cl.w - cq.z / cq.w) * DEPTH_K, 0.0, 1.0);
+	wp = tp + vec3(0.0, 0.08, 0.0);
+#endif
+	vec3 albedo = c.rgb;
+	vec3 o = albedo;
+	if (lit > 0.5) {
+		// V3 drama: a low sun marches long and flat, so a picture's own small height error would shade its own roof;
+		// read the light a little above the surface (more the lower the sun)
+#ifdef CUT
+		float sbias = 0.05;
+#else
+		float sbias = 0.35 + 1.1 * (1.0 - smoothstep(0.25, 0.7, sun_dir.y));
+#endif
+#ifdef CUT
+		// under the (cut away) roof it is shade: the room is lit by its own lamps, the stove and the doorway
+		bool indoor = tp.x > wi_box.x + 0.3 && tp.x < wi_box.z - 0.3 && tp.z > wi_box.y + 0.3 && tp.z < wi_box.w - 0.3;
+		float vis = indoor ? 0.0 : px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+#else
+		float vis = px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+#endif
+		o = paint_light(albedo, n, vis) + albedo * (lamp_light(wp, n) + glow_light(wp, n, TIME));
+		// bounce light: sunlit ground throws warm light back up onto walls and undersides, strongest near the ground
+		float low = 1.0 - smoothstep(0.0, 5.0, t.b * hgt);
+		float sun_up = clamp(sun_dir.y * 1.4, 0.0, 1.0);
+		o += albedo * sun_color.rgb * vec3(1.0, 0.80, 0.58) * 0.26 * (1.0 - max(n.y, 0.0)) * (0.35 + 0.65 * low) * sun_up * stiff;
+		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff);
+	}
+	// windows, door lamps and signs (baked glow mask = 1 - nh alpha): warm light from inside, on as dusk falls
+	float gm = 1.0 - t.a;
+	if (gm > 0.01) {
+#ifdef CUT
+		o = mix(o, albedo * 0.35 + vec3(1.0, 0.74, 0.42) * 1.15, gm);      // indoor lamps, the stove, screens: always on
+#else
+		o = mix(o, albedo * 0.35 + vec3(1.0, 0.74, 0.42) * 1.15, gm * smoothstep(0.15, 0.6, night));
+#endif
+	}
+	ALBEDO = px_grade(o, far);
+	ALPHA = 1.0;
+}

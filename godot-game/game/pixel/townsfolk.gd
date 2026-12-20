@@ -64,6 +64,20 @@ func setup(m: Node3D) -> void:
 		if c[0] == "walker":
 			p = _spots[_rng.randi() % _spots.size()]
 		_add(c[0], p, Vector2(c[3], c[4]).normalized(), LOOKS[c[5]])
+	# round 4: people inside the walk-in buildings (seen only when the captain walks in): the barkeep and drinkers
+	# in the cantina, the clerk at the office counter, someone at the hab's mess table, a settler at home
+	var li := 0
+	for bi in main.scatter.inside.size():
+		var b: Dictionary = main.scatter.inside[bi]
+		var at: Vector3 = b["p"]
+		for sp in b["spec"].get("spots", []):
+			if b["id"] == "town_store" or (b["id"] == "town_cabin" and sp[0] != "table"):
+				continue
+			var a := deg_to_rad(float(sp[3]))
+			var face := Vector2(cos(a), -sin(a))          # local y north = world -z
+			_add("inside", Vector2(at.x + float(sp[1]), at.z - float(sp[2])), face, LOOKS[(li * 3 + 1) % LOOKS.size()])
+			folk[-1]["bld"] = bi
+			li += 1
 
 
 func _add(role: String, p: Vector2, face: Vector2, look: Array) -> void:
@@ -99,9 +113,13 @@ func _process(delta: float) -> void:
 	if want != awake:
 		awake = want
 		for f in folk:
-			f["node"].visible = awake
+			f["node"].visible = awake and not f.has("bld")
 	if not awake:
 		return
+	var wi: Node = main.get("walk_in")
+	for f in folk:
+		if f.has("bld"):
+			f["node"].visible = wi != null and wi.is_inside(int(f["bld"]))
 	var cap_on: bool = main.captain.visible
 	for f in folk:
 		var cs: CaptainSprite = f["cs"]
@@ -111,7 +129,7 @@ func _process(delta: float) -> void:
 		match f["role"]:
 			"walker":
 				speed = _walk(f, delta, near)
-			"loiter", "kneel":
+			"loiter", "kneel", "inside":
 				f["shift"] -= delta
 				if f["shift"] <= 0.0:
 					f["shift"] = _rng.randf_range(5.0, 14.0)

@@ -13,6 +13,8 @@ var map: ValleyMap
 ## walls you cannot walk through (outpost buildings): Rect2 in x, z
 var solids: Array[Rect2] = []
 var doors: Array[Vector3] = []     # Halden: the step in front of each door (townsfolk walk to them)
+## walk-in buildings: {id, cut, p (ground point), spec (the piece's "inside"), rect (outer walls, world xz)}
+var inside: Array = []
 
 
 func _init(ground: PixelGround, pieces: PixelPieces) -> void:
@@ -247,6 +249,30 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	return lamps
 
 
+## a walk-in building: its walls (a doorway gap on the south wall for each door) and its furniture stop the captain;
+## the cutaway picture takes over when he steps inside (pixel/walk_in.gd). Local x east, local y north (= world -z).
+func _walk_in(id: String, at: Vector3, ins: Dictionary) -> void:
+	var L := func(a: float, b: float, c: float, e: float, pad: float) -> Rect2:
+		return Rect2(at.x + a - pad, at.z - e - pad, c - a + pad * 2.0, e - b + pad * 2.0)
+	var w: Array = ins["walls"]
+	var t := 0.25
+	var pad := 0.22                   # the captain's half width
+	solids.append(L.call(w[0], w[3] - t, w[2], w[3], pad))      # north
+	solids.append(L.call(w[2] - t, w[1], w[2], w[3], pad))      # east
+	solids.append(L.call(w[0], w[1], w[0] + t, w[3], pad))      # west
+	var xs: Array = ins["doors"].duplicate()
+	xs.sort_custom(func(a, b): return a[0] < b[0])
+	var cur: float = w[0]
+	for dr in xs:
+		solids.append(L.call(cur, w[1], float(dr[0]) - float(dr[1]) * 0.5, w[1] + t, pad))
+		cur = float(dr[0]) + float(dr[1]) * 0.5
+	solids.append(L.call(cur, w[1], w[2], w[1] + t, pad))
+	for b in ins.get("blocks", []):
+		solids.append(L.call(b[0], b[1], b[2], b[3], 0.15))
+	inside.append({"id": id, "cut": str(ins["cut"]), "p": at, "spec": ins,
+		"rect": Rect2(at.x + w[0], at.z - w[3], w[2] - w[0], w[3] - w[1])})
+
+
 ## Halden's outpost (phase 2 round 1): version 2's plan (halden.gd _outpost) at the same places, drawn with the
 ## Blender town kit. North of the road: the cargo office, the habitat dome, the vehicle shed and the cantina; south:
 ## the tanks, the solar field, a container home and a cabin. Road lamps along the north kerb light the street.
@@ -254,6 +280,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 func _halden(lamps: Array, Y: Callable) -> void:
 	solids.clear()
 	doors.clear()
+	inside.clear()
 	var B := [
 		["town_office", 78.0, -33.0, [[-3.5, -3.0, 1.6]]],
 		["town_dome", 97.0, -40.0, [[0.0, -6.3, 1.4]]],
@@ -268,6 +295,8 @@ func _halden(lamps: Array, Y: Callable) -> void:
 		["town_power", 124.0, -3.0, []],
 		["town_cond", 128.0, -24.5, []],
 		["town_tower", 58.0, -56.0, []],
+		["town_hab", 60.0, -33.0, [[-2.5, -4.5, 1.4]]],                        # round 4: the crew habitat west of the office
+		["town_store", 126.0, -54.0, [[-2.5, -4.5, 1.3], [3.5, -4.5, 1.2]]],    # round 4: the store behind the shed
 	]
 	for b in B:
 		var id: String = b[0]
@@ -276,7 +305,10 @@ func _halden(lamps: Array, Y: Callable) -> void:
 		p.add(id, Vector3(x, Y.call(x, z), z), 1.0)
 		var d: Dictionary = p.piece(id)
 		var fm: Array = d.get("footprint_m", [0, 0])
-		if id != "town_shed" and id != "town_mast" and id != "town_tower":
+		var ins: Dictionary = d.get("inside", {})
+		if not ins.is_empty() and p.has(str(ins["cut"])):
+			_walk_in(id, Vector3(x, Y.call(x, z), z), ins)
+		elif id != "town_shed" and id != "town_mast" and id != "town_tower":
 			solids.append(Rect2(x - fm[0] * 0.5, z - fm[1] * 0.5, fm[0], fm[1]))
 		elif id == "town_shed":
 			# open to the south: back wall and the two side walls only

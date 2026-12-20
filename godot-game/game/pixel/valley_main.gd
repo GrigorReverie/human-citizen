@@ -52,6 +52,7 @@ var _landing := false
 var _cloud_off := Vector2.ZERO
 var _sun_last := Vector3.ZERO
 var _pieces_mats: Array = []
+var walk_in: Node = null
 var _fire: CPUParticles3D
 var _flies: CPUParticles3D
 var _brask_script: GDScript
@@ -123,6 +124,12 @@ func _ready() -> void:
 	cap.setup(str(opts.get("fps", "")), false, self, str(opts.get("idle", "")))
 	pieces.right_axis = Basis(Vector3.UP, rig.yaw).x
 	_glow_fixed = scatter.fixed(true)
+	# walk-in buildings (phase 2 round 4): step through a door and the room shows (link walkin=0 off)
+	if opts.get("walkin", "1") != "0":
+		walk_in = (load("res://pixel/walk_in.gd") as GDScript).new()
+		walk_in.name = "WalkIn"
+		add_child(walk_in)
+		walk_in.setup(self)
 	# Halden's people (phase 2 round 2): the captain's body recoloured, walking the road between the doors (link folk=0 off)
 	if opts.get("folk", "1") != "0":
 		folk = (load("res://pixel/townsfolk.gd") as GDScript).new()
@@ -351,6 +358,9 @@ func _shared(delta: float) -> void:
 	var lamps := []
 	for l in _glow_fixed:
 		lamps.append([at.distance_to(l[0]), l])
+	if walk_in:
+		for l in walk_in.lamps():
+			lamps.append([at.distance_to(l[0]) - 30.0, l])      # the room's own lamps first while inside
 	# the parked ship: red nav lights at the pod tips, the open ramp glowing warm
 	if _parked:
 		var s := _ship_at
@@ -364,7 +374,7 @@ func _shared(delta: float) -> void:
 	for i in mini(16, lamps.size()):
 		var l: Array = lamps[i][1]
 		gp.append(Vector4(l[0].x, l[0].y, l[0].z, l[2]))
-		var c: Color = l[1] * dark
+		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
 		gc.append(Vector4(c.r, c.g, c.b, l[3]))
 	_halos(gp, gc)
 	while gp.size() < 16:
@@ -945,12 +955,16 @@ func _torch() -> void:
 			_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_beam.top_level = true
 			add_child(_beam)
+	# indoors (walk-in rooms have their own lamps) he points it at the floor: a soft pool, no beam in the air
+	var wf: float = walk_in.fade if walk_in else 0.0
+	t.power = 1.6 * (1.0 - 0.75 * wf)
+	t.reach = 30.0 - 22.0 * wf
 	# held low and nearly level: the beam rakes along the ground instead of making a pool at his feet
 	var f: Vector2 = captain.facing
 	lights.torch_tilt = -0.11
 	var aim := Vector3(f.x, -0.11, f.y).normalized()
 	if _beam:
-		_beam.visible = t.on and captain.visible
+		_beam.visible = t.on and captain.visible and wf < 0.5
 		if _beam.visible:
 			var L := 13.0
 			var from := t.global_position + aim * 0.3

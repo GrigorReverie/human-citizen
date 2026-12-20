@@ -6,6 +6,7 @@ extends Node3D
 ## things, dome for mounds) in the global height buffer (render layer 2), so it casts real sun and lamp shadows.
 
 const SHADER := preload("res://pixel/piece.gdshader")
+const SHADER_CUT := preload("res://pixel/piece_cut.gdshader")     # walk-in cutaway pictures (true per-pixel depth)
 const COS_P := 0.81915
 const SHIP_HEIGHT := preload("res://pixel/ship_height.gdshader")
 
@@ -49,7 +50,7 @@ func _init() -> void:
 			lib["atlases"][id] = {"col": "res://pixel/ships/%s_col.png" % id, "nh": "res://pixel/ships/%s_nh.png" % id, "size": [d["rect"][2], d["rect"][3]]}
 	for a in lib["atlases"]:
 		var m := ShaderMaterial.new()
-		m.shader = SHADER
+		m.shader = SHADER_CUT if str(a).ends_with("_cut") else SHADER
 		m.set_shader_parameter("col", load(lib["atlases"][a]["col"]))
 		m.set_shader_parameter("nh", load(lib["atlases"][a]["nh"]))
 		mats[a] = m

@@ -54,6 +54,8 @@ class B:
         self.root = C.empty("root", (0, 0, 0))
         self.glow = []
         self.mats = {}
+        self.blocks = []        # cutaway furniture footprints (local x0, y0, x1, y1)
+        self.lamps = []         # cutaway indoor lamps (local x, y, z, strength)
 
     def m(self, key, rgb, **kw):
         if key not in self.mats:
@@ -506,6 +508,437 @@ def k_cond(b):
     return 3.5, 0.9
 
 
+
+# ------------------------------------------------------------------ walk-in cutaways (phase 2 round 4)
+# A building's "_cut" picture is the same building with its roof gone and its camera-side walls (south + west) cut
+# down to STUB, the back walls (north + east) left standing to "back" m, the room furnished. The game swaps to it
+# with a dither when the captain walks in. Furniture footprints (blocks), lamps and people spots go to the JSON.
+STUB = 0.8
+FLOOR_WOOD = (0.46, 0.34, 0.24)
+FLOOR_METAL = (0.40, 0.41, 0.42)
+RUG = (0.55, 0.24, 0.18)
+
+
+def _cutter(x0, y0, z0, x1, y1, z1):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+    ob = bpy.context.object
+    ob.scale = (x1 - x0, y1 - y0, z1 - z0)
+    ob.hide_render = True
+    return ob
+
+
+def cut_building(b, spec):
+    """Hollow the walls (interior air), take away the roof and the camera-side walls above STUB."""
+    x0, y0, x1, y1 = spec["inner"]
+    zf = spec["floor"]
+    back = spec["back"]
+    cutters = [
+        _cutter(x0, y0, zf, x1, y1, 60.0),                       # the room's air (solid wall boxes are filled)
+        _cutter(-60.0, -60.0, STUB, x1, y1, 60.0),               # camera side above the stub (keeps N + E walls)
+        _cutter(-60.0, -60.0, back, 60.0, 60.0, 60.0),           # roof and anything above the back walls
+    ]
+    for dx, gw in spec["doors"]:                                 # doorways open (the door leaf is cut away too)
+        cutters.append(_cutter(dx - gw / 2, -60.0, 0.28, dx + gw / 2, y0 + 0.01, 60.0))
+    obs = [ob for ob in b.root.children_recursive if ob.type == "MESH"]
+    for ob in obs:
+        for i, c in enumerate(cutters):
+            md = ob.modifiers.new("cut%d" % i, "BOOLEAN")
+            md.operation = "DIFFERENCE"
+            md.object = c
+            md.solver = "EXACT"
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    for ob in obs:
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+        ob.modifiers.clear()
+        old = ob.data
+        ob.data = me
+        if old.users == 0:
+            bpy.data.meshes.remove(old)
+        if len(me.polygons) == 0:
+            if ob in b.glow:
+                b.glow.remove(ob)
+            bpy.data.objects.remove(ob, do_unlink=True)
+    for c in cutters:
+        bpy.data.objects.remove(c, do_unlink=True)
+
+
+def floor(b, spec, rgb, planks=0.0):
+    x0, y0, x1, y1 = spec["inner"]
+    zf = spec["floor"]
+    b.box(((x0 + x1) / 2, (y0 + y1) / 2, zf - 0.01), (x1 - x0, y1 - y0, 0.04), b.m("floor", rgb))   # top 1 cm above the wall-box remnant
+    if planks > 0:
+        # worn boards / panels as a few soft patches (regular lines would shimmer as moire at 6 cm a pixel)
+        rng = random.Random(int((x1 - x0) * 100 + (y1 - y0) * 7))
+        for i in range(int((x1 - x0) * (y1 - y0) / 6) + 2):
+            w = rng.uniform(0.8, 2.6)
+            d = rng.uniform(0.6, 1.8)
+            px = rng.uniform(x0 + w / 2, x1 - w / 2)
+            py = rng.uniform(y0 + d / 2, y1 - d / 2)
+            k = rng.choice((0.9, 0.94, 1.06, 1.1))
+            b.box((px, py, zf + 0.012 + i * 0.0002), (w, d, 0.004), b.m("patch%.2f%s" % (k, str(rgb)), tuple(min(1, c * k) for c in rgb)))
+    # skirting shadow line where the floor meets the back walls
+    b.box(((x0 + x1) / 2, y1 - 0.04, zf + 0.06), (x1 - x0, 0.06, 0.12), b.m("skirt", GRAPHITE))
+    b.box((x1 - 0.04, (y0 + y1) / 2, zf + 0.06), (0.06, y1 - y0, 0.12), b.m("skirt", GRAPHITE))
+
+
+def block(b, x0, y0, x1, y1):
+    b.blocks.append([round(x0, 2), round(y0, 2), round(x1, 2), round(y1, 2)])
+
+
+def table_round(b, x, y, zf, r=0.5, h=0.76):
+    b.cyl((x, y, zf + h - 0.03), r, 0.05, b.m("tabletop", WOOD), segs=16)
+    b.cyl((x, y, zf + h / 2), 0.05, h, b.m("tleg", GRAPHITE), segs=6)
+    b.cyl((x, y, zf + 0.02), 0.28, 0.04, b.m("tleg", GRAPHITE), segs=10)
+    block(b, x - r, y - r, x + r, y + r)
+
+
+def stool(b, x, y, zf, h=0.48, r=0.18):
+    b.cyl((x, y, zf + h), r, 0.06, b.m("seat", (0.36, 0.22, 0.16)), segs=10)
+    b.cyl((x, y, zf + h / 2), 0.035, h, b.m("tleg", GRAPHITE), segs=6)
+
+
+def chair(b, x, y, zf, face):
+    """face: direction the sitter looks, in radians from east (0) counter-clockwise."""
+    dx, dy = math.cos(face), math.sin(face)
+    b.box((x, y, zf + 0.45), (0.44, 0.44, 0.05), b.m("seat", (0.36, 0.22, 0.16)), rot=face)
+    b.box((x - dx * 0.2, y - dy * 0.2, zf + 0.72), (0.06 if abs(dx) > 0.5 else 0.44, 0.44 if abs(dx) > 0.5 else 0.06, 0.5),
+          b.m("seat", (0.36, 0.22, 0.16)))
+    for sx in (-0.18, 0.18):
+        for sy in (-0.18, 0.18):
+            b.box((x + sx, y + sy, zf + 0.22), (0.04, 0.04, 0.44), b.m("tleg", GRAPHITE))
+
+
+def shelf(b, x, y, zf, w, h, face, items=0, seed=0, deep=0.4):
+    """A shelf unit against a back wall. face 'S' (on the north wall) or 'W' (on the east wall)."""
+    rng = random.Random(seed)
+    fr = b.m("shelf", (0.34, 0.33, 0.31))
+    cols = [RUST, OCHRE, SLATE, (0.30, 0.42, 0.30), CLOTH, (0.62, 0.60, 0.55), RED]
+    n = max(2, int(h / 0.5))
+    for i in range(n + 1):
+        z = zf + 0.08 + i * (h - 0.1) / n
+        if face == "S":
+            b.box((x, y, z), (w, deep, 0.035), fr)
+        else:
+            b.box((x, y, z), (deep, w, 0.035), fr)
+        if i < n and items:
+            k = 0.0
+            while k < w - 0.15:
+                s = rng.uniform(0.12, 0.34)
+                ih = rng.uniform(0.12, min(0.38, (h - 0.1) / n - 0.06))
+                if rng.random() < 0.8:
+                    m = b.m("item%d" % rng.randrange(len(cols)), cols[rng.randrange(len(cols))])
+                    o = -w / 2 + k + s / 2
+                    if face == "S":
+                        b.box((x + o, y + rng.uniform(-0.05, 0.05), z + ih / 2 + 0.02), (s * 0.9, deep * 0.7, ih), m)
+                    else:
+                        b.box((x + rng.uniform(-0.05, 0.05), y + o, z + ih / 2 + 0.02), (deep * 0.7, s * 0.9, ih), m)
+                k += s + 0.04
+    for o in (-w / 2, w / 2):
+        if face == "S":
+            b.box((x + o, y, zf + h / 2), (0.04, deep, h), fr)
+        else:
+            b.box((x, y + o, zf + h / 2), (deep, 0.04, h), fr)
+    if face == "S":
+        block(b, x - w / 2, y - deep / 2, x + w / 2, y + deep / 2)
+    else:
+        block(b, x - deep / 2, y - w / 2, x + deep / 2, y + w / 2)
+
+
+def wall_lamp(b, x, y, z, face, col=AMBER):
+    if face == "S":
+        b.box((x, y - 0.06, z), (0.34, 0.12, 0.22), b.m("lamp_house", GRAPHITE))
+        b.box((x, y - 0.13, z - 0.02), (0.26, 0.04, 0.14), b.m("lampglow", col), glow=True)
+    else:
+        b.box((x - 0.06, y, z), (0.12, 0.34, 0.22), b.m("lamp_house", GRAPHITE))
+        b.box((x - 0.13, y, z - 0.02), (0.04, 0.26, 0.14), b.m("lampglow", col), glow=True)
+    b.lamps.append([round(x, 2), round(y - (0.6 if face == "S" else 0), 2) if face == "S" else round(y, 2),
+                    round(z, 2), 1.0])
+    if face == "W":
+        b.lamps[-1][0] = round(x - 0.6, 2)
+
+
+def crate(b, x, y, zf, s=0.8, h=None, col=OCHRE, rot=0.0):
+    h = h or s
+    b.box((x, y, zf + h / 2), (s, s, h), b.m("crate%s" % str(col), col), rot=rot)
+    b.box((x, y, zf + h + 0.005), (s * 0.9, s * 0.15, 0.01), b.m("strap", GRAPHITE), rot=rot)
+    block(b, x - s / 2, y - s / 2, x + s / 2, y + s / 2)
+
+
+def rug(b, x, y, zf, w, d, col=RUG):
+    b.box((x, y, zf + 0.01), (w, d, 0.02), b.m("rug%s" % str(col), col))
+    b.box((x, y, zf + 0.022), (w - 0.3, d - 0.3, 0.004), b.m("rugin%s" % str(col), tuple(c * 0.8 for c in col)))
+
+
+def poster(b, x, y, z, w, h, col, face="S"):
+    if face == "S":
+        b.box((x, y - 0.02, z), (w, 0.02, h), b.m("poster%s" % str(col), col))
+    else:
+        b.box((x - 0.02, y, z), (0.02, w, h), b.m("poster%s" % str(col), col))
+
+
+def in_cantina(b, s):
+    """Halden's cantina: a bar along the north wall, bottles behind it, round tables, a stove in the corner."""
+    zf = s["floor"]
+    floor(b, s, FLOOR_WOOD, planks=0.6)
+    rug(b, -4.2, -0.5, zf, 4.0, 5.0)
+    # the bar: counter, foot rail, stools, back shelves of bottles under a neon sign
+    bar = b.m("bar", (0.42, 0.28, 0.18))
+    b.box((2.6, 3.6, zf + 0.53), (7.0, 0.7, 1.06), bar)
+    b.box((2.6, 3.6, zf + 1.08), (7.2, 0.82, 0.06), b.m("bartop", (0.30, 0.20, 0.14)))
+    b.box((2.6, 3.15, zf + 0.2), (7.0, 0.05, 0.05), b.m("rail", (0.70, 0.56, 0.32)))
+    b.box((-0.85, 4.65, zf + 0.53), (0.1, 1.4, 1.06), bar)
+    block(b, -0.9, 3.25, 6.1, 3.95)
+    block(b, -0.95, 3.25, -0.75, 5.8)
+    for i in range(6):
+        stool(b, 0.0 + i * 1.15, 2.85, zf, h=0.72, r=0.19)
+    shelf(b, 2.6, 5.55, zf, 6.0, 2.0, "S", items=0, deep=0.3)
+    rng = random.Random(5)
+    glassm = [b.m("bottle%d" % i, c) for i, c in enumerate([(0.30, 0.48, 0.32), (0.55, 0.36, 0.16), (0.62, 0.60, 0.50), (0.40, 0.20, 0.18)])]
+    for row in range(3):
+        z = zf + 0.12 + row * (1.9 / 4) + 0.02
+        x = -0.3
+        while x < 5.5:
+            hh = rng.uniform(0.22, 0.34)
+            b.cyl((x, 5.55, z + hh / 2), 0.05, hh, glassm[rng.randrange(4)], segs=6)
+            x += rng.uniform(0.12, 0.2)
+    b.box((2.6, 5.66, zf + 3.0), (3.4, 0.06, 0.55), b.m("neonback", GRAPHITE))
+    b.box((2.6, 5.62, zf + 3.0), (3.0, 0.04, 0.3), b.m("neon", (0.95, 0.38, 0.30)), glow=True)
+    # kegs and crates behind the bar's east end, a back door
+    for i in range(3):
+        b.cyl((6.6, 1.0 + i * 0.75, zf + 0.42), 0.32, 0.84, b.m("keg", (0.60, 0.58, 0.54)), segs=12)
+    block(b, 6.25, 0.65, 7.3, 2.85)
+    crate(b, 6.8, -1.4, zf, 0.8)
+    crate(b, 6.8, -1.4, zf + 0.8, 0.7, col=RUST, rot=0.2)
+    # tables: two by the windows (west), two by the door, a long card table in the middle
+    for (tx, ty) in ((-5.2, -3.2), (-5.2, 1.6), (2.0, -3.6), (5.0, -2.4)):
+        table_round(b, tx, ty, zf)
+        for k in range(3):
+            a = k * 2.1 + tx
+            stool(b, tx + math.cos(a) * 0.85, ty + math.sin(a) * 0.85, zf)
+        b.cyl((tx + 0.15, ty, zf + 0.85), 0.04, 0.12, glassm[0], segs=6)
+    b.box((-1.6, 0.8, zf + 0.74), (2.4, 1.1, 0.06), b.m("tabletop", WOOD))
+    for sx in (-1.0, 1.0):
+        b.box((-1.6 + sx, 0.8, zf + 0.37), (0.08, 0.9, 0.72), b.m("tleg", GRAPHITE))
+    block(b, -2.8, 0.25, -0.4, 1.35)
+    for cx in (-2.3, -1.6, -0.9):
+        chair(b, cx, 1.7, zf, -math.pi / 2)
+        chair(b, cx, -0.1, zf, math.pi / 2)
+    b.box((-1.9, 0.8, zf + 0.78), (0.5, 0.3, 0.02), b.m("cards", (0.85, 0.82, 0.74)))
+    # a stove under the chimney (north-west), glowing
+    b.box((-5.6, 4.9, zf + 0.5), (1.0, 0.8, 1.0), b.m("stove", (0.20, 0.20, 0.21)))
+    b.box((-5.6, 4.48, zf + 0.45), (0.5, 0.04, 0.34), b.m("fire", (1.0, 0.55, 0.20)), glow=True)
+    b.cyl((-5.6, 4.9, zf + 2.6), 0.16, 3.2, b.m("pipe", STEEL), segs=8)
+    block(b, -6.1, 4.5, -5.1, 5.3)
+    b.lamps.append([-5.6, 4.0, zf + 0.6, 0.8])
+    # a music box on the east wall, wall lamps, posters
+    b.box((7.05, -3.6, zf + 0.8), (0.4, 0.9, 1.6), b.m("juke", (0.40, 0.18, 0.14)))
+    b.box((6.83, -3.6, zf + 1.1), (0.04, 0.6, 0.5), b.m("jukeglow", (0.95, 0.70, 0.35)), glow=True)
+    block(b, 6.85, -4.05, 7.3, -3.15)
+    for lx in (-4.5, -1.2, 5.6):
+        wall_lamp(b, lx, 5.78, zf + 2.4, "S")
+    for ly in (-3.0, 0.5):
+        wall_lamp(b, 7.28, ly, zf + 2.4, "W")
+    poster(b, -3.0, 5.79, zf + 2.0, 0.8, 1.1, (0.70, 0.60, 0.42))
+    poster(b, 7.29, -1.0, zf + 1.9, 0.9, 0.7, (0.34, 0.40, 0.46), face="W")
+    s["spots"] = [["bar", 2.6, 4.6, -90], ["stool", 1.15, 2.85, 90], ["stool", 3.45, 2.85, 90], ["table", -5.2, -2.35, 90],
+                  ["cards", -1.6, -0.1, 90]]
+
+
+def in_office(b, s):
+    """The cargo office's ground floor: a counter facing the door, desks, shelves of parcels, the job board and the
+    stair up to the first floor along the north wall."""
+    zf = s["floor"]
+    floor(b, s, FLOOR_METAL, planks=0.6)
+    rug(b, -3.4, -1.6, zf, 2.0, 1.4, col=(0.32, 0.36, 0.40))
+    ctr = b.m("counter", (0.50, 0.50, 0.48))
+    b.box((0.6, -0.4, zf + 0.55), (3.6, 0.6, 1.1), ctr)
+    b.box((0.6, -0.4, zf + 1.12), (3.8, 0.72, 0.05), b.m("ctrtop", (0.30, 0.31, 0.32)))
+    b.box((0.0, -0.35, zf + 1.3), (0.5, 0.06, 0.36), b.m("screen", (0.25, 0.55, 0.62)), glow=True)
+    block(b, -1.2, -0.76, 2.4, -0.04)
+    # stair along the north wall rising east to the first floor (3 m)
+    st = b.m("stair", (0.44, 0.44, 0.43))
+    n = 14
+    for i in range(n):
+        x = -1.0 + i * 0.28
+        h = (i + 1) * 3.0 / n
+        b.box((x, 2.45, zf + h / 2), (0.28, 1.0, h), st)
+    b.box((-1.0 + n * 0.14, 1.93, zf + 1.6), (n * 0.28, 0.05, 0.05), b.m("rail", (0.70, 0.56, 0.32)))
+    block(b, -1.15, 1.9, -1.0 + n * 0.28, 2.95)
+    # desks on the east side with terminals and chairs
+    for dy in (-1.4, 1.0):
+        b.box((4.6, dy, zf + 0.74), (1.6, 0.8, 0.05), b.m("desk", (0.36, 0.36, 0.36)))
+        for sx in (-0.7, 0.7):
+            b.box((4.6 + sx, dy, zf + 0.37), (0.05, 0.7, 0.72), b.m("tleg", GRAPHITE))
+        b.box((5.1, dy + 0.1, zf + 1.0), (0.05, 0.5, 0.36), b.m("screen", (0.25, 0.55, 0.62)), glow=True)
+        chair(b, 3.7, dy, zf, 0.0)
+        block(b, 3.8, dy - 0.4, 5.4, dy + 0.4)
+    # parcel shelves on the east wall, crates waiting by the door, the job board by the stair
+    shelf(b, 5.65, -0.2, zf, 1.0, 2.4, "W", items=1, seed=3, deep=0.5)
+    shelf(b, 3.9, 2.65, zf, 2.0, 2.2, "S", items=1, seed=4, deep=0.5)
+    crate(b, -5.0, -2.0, zf, 0.9)
+    crate(b, -4.9, -1.0, zf, 0.8, col=RUST, rot=0.3)
+    crate(b, -5.0, -2.0, zf + 0.9, 0.6, col=SLATE)
+    b.box((-3.2, 2.88, zf + 1.7), (1.6, 0.04, 1.0), b.m("board", (0.42, 0.36, 0.28)))
+    for i in range(5):
+        b.box((-3.8 + i * 0.3, 2.85, zf + 1.6 + (i % 2) * 0.3), (0.2, 0.02, 0.26), b.m("note", (0.88, 0.84, 0.72)))
+    b.box((-3.2, 2.86, zf + 2.3), (1.0, 0.03, 0.12), b.m("boardglow", (0.98, 0.70, 0.32)), glow=True)
+    b.cyl((-5.4, 2.5, zf + 0.6), 0.2, 1.2, b.m("cooler", (0.55, 0.62, 0.68)), segs=10)
+    block(b, -5.65, 2.25, -5.15, 2.75)
+    wall_lamp(b, -4.8, 2.92, zf + 2.4, "S")
+    wall_lamp(b, 5.92, 1.9, zf + 2.3, "W")
+    wall_lamp(b, 5.92, -2.0, zf + 2.3, "W")
+    s["spots"] = [["clerk", 0.6, 0.3, -90], ["desk", 3.7, 1.0, 0]]
+
+
+def in_cabin(b, s):
+    """A settler's cabin: bed in the north-east corner, the stove under the chimney, a kitchen, a table for two."""
+    zf = s["floor"]
+    floor(b, s, FLOOR_WOOD, planks=0.6)
+    rug(b, -1.0, 0.0, zf, 3.2, 2.2, col=(0.50, 0.40, 0.26))
+    # bed + blanket + pillow, a chest at its foot
+    b.box((4.0, 2.6, zf + 0.25), (2.0, 2.2, 0.5), b.m("bedframe", WOOD))
+    b.box((4.0, 2.5, zf + 0.55), (1.9, 2.0, 0.14), b.m("blanket", (0.36, 0.44, 0.52)))
+    b.box((4.0, 3.45, zf + 0.66), (1.6, 0.4, 0.12), b.m("pillow", (0.86, 0.84, 0.78)))
+    block(b, 3.0, 1.5, 5.0, 3.7)
+    crate(b, 4.0, 0.95, zf, 0.7, h=0.5, col=WOOD)
+    # stove under the chimney, wood box
+    b.box((1.6, 3.5, zf + 0.45), (0.9, 0.7, 0.9), b.m("stove", (0.20, 0.20, 0.21)))
+    b.box((1.6, 3.13, zf + 0.4), (0.45, 0.04, 0.3), b.m("fire", (1.0, 0.55, 0.20)), glow=True)
+    b.cyl((1.6, 3.6, zf + 2.0), 0.13, 2.2, b.m("pipe", STEEL), segs=8)
+    block(b, 1.15, 3.15, 2.05, 3.85)
+    b.lamps.append([1.6, 2.6, zf + 0.6, 0.8])
+    # kitchen along the north wall (west part), a water tank
+    b.box((-2.6, 3.5, zf + 0.45), (3.6, 0.7, 0.9), b.m("kitchen", (0.58, 0.54, 0.46)))
+    b.box((-2.6, 3.5, zf + 0.92), (3.7, 0.76, 0.05), b.m("ctrtop", (0.30, 0.31, 0.32)))
+    shelf(b, -2.6, 3.7, zf + 1.4, 3.0, 0.9, "S", items=1, seed=8, deep=0.3)
+    block(b, -4.4, 3.15, -0.8, 3.9)
+    b.cyl((-5.0, 3.4, zf + 0.7), 0.3, 1.4, b.m("watertank", SLATE), segs=12)
+    block(b, -5.3, 3.1, -4.7, 3.7)
+    # table and two chairs
+    table_round(b, -1.0, 0.4, zf, r=0.55)
+    chair(b, -1.9, 0.4, zf, 0.0)
+    chair(b, -0.1, 0.4, zf, math.pi)
+    b.cyl((-1.0, 0.4, zf + 0.86), 0.06, 0.16, b.m("lampglow", AMBER), glow=True, segs=8)
+    b.lamps.append([-1.0, 0.4, zf + 1.4, 0.9])
+    # shelf on the east wall, coats on pegs, wall lamp
+    shelf(b, 5.3, -1.8, zf, 1.4, 1.8, "W", items=1, seed=9, deep=0.4)
+    for i in range(3):
+        b.box((5.4, -0.4 + i * 0.35, zf + 1.3), (0.12, 0.3, 0.8), b.m("coat%d" % i, [(0.30, 0.26, 0.22), (0.42, 0.30, 0.20), (0.26, 0.30, 0.34)][i]))
+    wall_lamp(b, 5.55, 0.9, zf + 2.2, "W")
+    wall_lamp(b, 0.2, 3.85, zf + 2.2, "S")
+    s["spots"] = [["table", -1.9, 0.4, 0], ["stove", 1.6, 2.6, 90]]
+
+
+def in_conthome(b, s):
+    """A container home: bunk at the east end, a kitchenette on the north wall, a table by the window."""
+    zf = s["floor"]
+    floor(b, s, FLOOR_METAL, planks=1.0)
+    b.box((4.6, 0.55, zf + 0.25), (2.0, 1.4, 0.5), b.m("bedframe", STEEL))
+    b.box((4.6, 0.5, zf + 0.55), (1.9, 1.3, 0.14), b.m("blanket", (0.50, 0.36, 0.26)))
+    b.box((5.45, 0.5, zf + 0.66), (0.35, 1.0, 0.12), b.m("pillow", (0.86, 0.84, 0.78)))
+    block(b, 3.6, -0.15, 5.6, 1.25)
+    b.box((0.0, 1.0, zf + 0.45), (2.6, 0.6, 0.9), b.m("kitchen", (0.58, 0.54, 0.46)))
+    b.box((0.0, 1.0, zf + 0.92), (2.7, 0.66, 0.05), b.m("ctrtop", (0.30, 0.31, 0.32)))
+    shelf(b, 0.0, 1.15, zf + 1.3, 2.4, 0.8, "S", items=1, seed=12, deep=0.25)
+    block(b, -1.3, 0.7, 1.3, 1.3)
+    b.box((-3.2, 0.6, zf + 0.72), (1.2, 0.8, 0.05), b.m("tabletop", WOOD))
+    b.box((-3.2, 0.6, zf + 0.36), (0.08, 0.6, 0.72), b.m("tleg", GRAPHITE))
+    block(b, -3.8, 0.2, -2.6, 1.0)
+    chair(b, -3.2, -0.2, zf, math.pi / 2)
+    crate(b, -5.2, 0.6, zf, 0.7, col=RUST)
+    b.box((-3.2, 0.7, zf + 0.82), (0.12, 0.12, 0.14), b.m("lampglow", AMBER), glow=True)
+    b.lamps.append([-3.2, 0.4, zf + 1.2, 0.8])
+    wall_lamp(b, 3.0, 1.35, zf + 1.9, "S")
+    wall_lamp(b, 5.85, -0.6, zf + 1.9, "W")
+    s["spots"] = [["table", -3.2, -0.2, 90]]
+
+
+def in_hab(b, s):
+    """Habitat module: two bunk pairs on the north wall, lockers on the east wall, a mess table, a medical cot."""
+    zf = s["floor"]
+    floor(b, s, FLOOR_METAL, planks=0.9)
+    for bx in (-3.0, 0.4):
+        for z in (0.35, 1.55):
+            b.box((bx, 3.6, zf + z), (2.1, 0.95, 0.12), b.m("bunk", STEEL))
+            b.box((bx, 3.6, zf + z + 0.12), (2.0, 0.9, 0.12), b.m("blanket%d" % int(bx), (0.36, 0.44, 0.52) if bx < 0 else (0.48, 0.40, 0.30)))
+        for sx in (-1.0, 1.0):
+            b.box((bx + sx, 3.15, zf + 1.0), (0.05, 0.05, 2.0), b.m("tleg", GRAPHITE))
+        block(b, bx - 1.05, 3.1, bx + 1.05, 4.1)
+    for i in range(6):
+        b.box((5.5, -2.8 + i * 0.6, zf + 1.0), (0.5, 0.55, 2.0), b.m("locker%d" % (i % 2), [(0.46, 0.50, 0.46), (0.42, 0.46, 0.44)][i % 2]))
+        b.box((5.24, -2.8 + i * 0.6, zf + 1.4), (0.02, 0.3, 0.06), b.m("tleg", GRAPHITE))
+    block(b, 5.2, -3.1, 5.8, 0.6)
+    b.box((-1.5, -0.6, zf + 0.74), (3.0, 1.0, 0.05), b.m("tabletop", (0.50, 0.50, 0.48)))
+    for sx in (-1.3, 1.3):
+        b.box((-1.5 + sx, -0.6, zf + 0.37), (0.06, 0.8, 0.72), b.m("tleg", GRAPHITE))
+    block(b, -3.0, -1.1, 0.0, -0.1)
+    for cx in (-2.5, -1.5, -0.5):
+        chair(b, cx, 0.2, zf, -math.pi / 2)
+        chair(b, cx, -1.4, zf, math.pi / 2)
+    b.box((3.4, 1.6, zf + 0.4), (1.0, 2.0, 0.12), b.m("cot", (0.82, 0.84, 0.82)))
+    b.box((3.4, 1.6, zf + 0.2), (0.9, 1.9, 0.3), b.m("tleg", GRAPHITE))
+    b.box((3.4, 2.75, zf + 1.4), (0.6, 0.1, 0.4), b.m("screen", (0.25, 0.62, 0.55)), glow=True)
+    block(b, 2.9, 0.6, 3.9, 2.6)
+    wall_lamp(b, -1.2, 4.28, zf + 2.6, "S")
+    wall_lamp(b, 2.4, 4.28, zf + 2.6, "S")
+    wall_lamp(b, 5.78, 1.6, zf + 2.6, "W")
+    s["spots"] = [["mess", -1.5, 0.2, -90], ["cot", 3.4, 0.4, 90]]
+
+
+def in_store(b, s):
+    """Storage shed: pallet racks of crates, a cargo trolley, the roller door's track."""
+    zf = s["floor"]
+    floor(b, s, FLOOR_METAL, planks=1.5)
+    b.box((-2.5, -4.1, zf + 0.005), (4.2, 0.12, 0.01), b.m("track", GRAPHITE))
+    for rx, w in ((-4.0, 5.6), (2.6, 7.4)):
+        rk = b.m("rack", (0.55, 0.36, 0.20))
+        for z in (0.1, 1.3, 2.5):
+            b.box((rx, 3.7, zf + z), (w, 1.0, 0.08), rk)
+        for o in np.arange(-w / 2, w / 2 + 0.01, w / 3):
+            b.box((rx + o, 3.7, zf + 1.6), (0.08, 1.0, 3.2), b.m("rackpost", (0.30, 0.30, 0.32)))
+        rng = random.Random(int(rx * 10))
+        for z in (0.14, 1.34, 2.54):
+            x = rx - w / 2 + 0.5
+            while x < rx + w / 2 - 0.4:
+                ss = rng.uniform(0.6, 0.9)
+                if rng.random() < 0.8:
+                    b.box((x, 3.7, zf + z + ss / 2), (ss, 0.8, ss), b.m("crate%d" % rng.randrange(3), [OCHRE, RUST, SLATE][rng.randrange(3)]))
+                x += ss + 0.15
+        block(b, rx - w / 2, 3.2, rx + w / 2, 4.2)
+    shelf(b, 6.9, -0.5, zf, 4.0, 2.6, "W", items=1, seed=21, deep=0.8)
+    for (cx, cy, k) in ((-4.0, 0.0, 1.0), (-3.0, -0.4, 0.8), (1.0, 0.6, 0.9)):
+        crate(b, cx, cy, zf, k, col=OCHRE if k > 0.85 else RUST)
+    b.box((3.6, -1.6, zf + 0.35), (1.6, 0.9, 0.08), b.m("trolley", (0.65, 0.55, 0.18)))
+    for sx in (-0.7, 0.7):
+        for sy in (-0.35, 0.35):
+            b.cyl((3.6 + sx, -1.6 + sy, zf + 0.12), 0.1, 0.06, b.m("tleg", GRAPHITE), segs=8, axis="Y")
+    b.box((2.85, -1.6, zf + 0.75), (0.05, 0.8, 0.8), b.m("tleg", GRAPHITE))
+    crate(b, 3.7, -1.6, zf + 0.4, 0.7)
+    block(b, 2.8, -2.05, 4.4, -1.15)
+    wall_lamp(b, -1.0, 4.28, zf + 3.0, "S")
+    wall_lamp(b, 4.5, 4.28, zf + 3.0, "S")
+    wall_lamp(b, 7.28, 2.4, zf + 3.0, "W")
+    s["spots"] = [["trolley", 2.6, -1.6, 0]]
+
+
+# per kind: interior air rect (local m), floor top, back wall height, walls (outer rect), doors on the south wall
+# [x, gap width], the furnishing function
+INSIDE = {
+    "town_cantina": {"inner": [-7.28, -5.78, 7.28, 5.78], "walls": [-7.5, -6.0, 7.5, 6.0], "floor": 0.3, "back": 4.5,
+                     "doors": [[-2.0, 1.8]], "fn": in_cantina},
+    "town_office": {"inner": [-5.8, -2.8, 5.8, 2.8], "walls": [-6.0, -3.0, 6.0, 3.0], "floor": 0.3, "back": 3.1,
+                    "doors": [[-3.5, 1.3]], "fn": in_office},
+    "town_cabin": {"inner": [-5.5, -4.0, 5.5, 4.0], "walls": [-5.7, -4.2, 5.7, 4.2], "floor": 0.3, "back": 3.2,
+                   "doors": [[-1.0, 1.3]], "fn": in_cabin},
+    "town_conthome": {"inner": [-5.88, -1.38, 5.88, 1.38], "walls": [-6.0, -1.5, 6.0, 1.5], "floor": 0.3, "back": 2.85,
+                      "doors": [[1.5, 1.3]], "fn": in_conthome},
+    "town_hab": {"inner": [-5.8, -4.3, 5.8, 4.3], "walls": [-6.0, -4.5, 6.0, 4.5], "floor": 0.3, "back": 4.2,
+                 "doors": [[-2.5, 1.3]], "fn": in_hab},
+    "town_store": {"inner": [-7.3, -4.3, 7.3, 4.3], "walls": [-7.5, -4.5, 7.5, 4.5], "floor": 0.3, "back": 4.0,
+                   "doors": [[-2.5, 4.4], [3.5, 1.3]], "fn": in_store},
+}
+
 KINDS = {
     "town_office": (k_office, ["building", "enter"], 12, 6),
     "town_dome": (k_dome, ["building", "enter"], 10, 11),
@@ -629,7 +1062,7 @@ def restore(saved):
             s.material = m
 
 
-def build_one(name, sc, tmp):
+def build_one(name, sc, tmp, cut=False):
     fn, mech, fw, fd = KINDS[name]
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob, do_unlink=True)
@@ -639,6 +1072,13 @@ def build_one(name, sc, tmp):
     C.HGT[0] = RANGE
     b = B()
     h, r = fn(b)
+    spec = None
+    if cut:
+        spec = {k: v for k, v in INSIDE[name].items() if k != "fn"}
+        cut_building(b, spec)
+        INSIDE[name]["fn"](b, spec)
+        spec["blocks"] = b.blocks
+        spec["lamps"] = b.lamps
     bpy.context.view_layer.update()
     # cell: room for the footprint diagonal and the height
     span = (fw + fd) * 0.7071 + 4.0
@@ -675,6 +1115,10 @@ def build_one(name, sc, tmp):
     nh[..., 2] = np.clip(hb * 255 + 0.5, 0, 255)
     nh[..., 3] = np.clip(255 - gl * 255 + 0.5, 0, 255)
     edge = int(on[0].sum() + on[:, 0].sum() + on[:, -1].sum() + on[-1].sum())
+    if cut:
+        return {"name": name + "_cut", "base": name, "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1],
+                "anchor": [cw / 2.0 - x0, ch - anchor_px - y0], "h": h, "r": 0.0, "mech": ["interior"], "edge": edge,
+                "top": None, "top_n": 0, "fw": fw, "fd": fd, "spec": spec}
     # straight-down heights for the shadow card
     n = int(math.ceil((max(fw, fd) + 3.0) / TOP_MPP / 4.0)) * 4
     top_camera(n)
@@ -697,8 +1141,29 @@ def build_one(name, sc, tmp):
             "top": hbimg, "top_n": n, "fw": fw, "fd": fd}
 
 
-def pack(cells, out):
-    # shelf packing into a power-of-two atlas, widest first
+def existing(out, skip):
+    """Cells already in the atlases that this run does not rebuild (so a partial run keeps the rest)."""
+    jp = os.path.join(out, "town_pieces.json")
+    if not os.path.exists(jp):
+        return []
+    lib = json.load(open(jp))
+    imgs = {}
+    cells = []
+    for name, d in lib["pieces"].items():
+        if name in skip:
+            continue
+        at = d["atlas"]
+        if at not in imgs:
+            a = lib["atlases"][at]
+            imgs[at] = (np.asarray(Image.open(os.path.join(out, os.path.basename(a["col"])))),
+                        np.asarray(Image.open(os.path.join(out, os.path.basename(a["nh"])))))
+        px, py, w, h = d["rect"]
+        cells.append({"name": name, "old": d, "col": imgs[at][0][py:py + h, px:px + w].copy(),
+                      "nh": imgs[at][1][py:py + h, px:px + w].copy(), "cutcell": at == "town_cut"})
+    return cells
+
+
+def _atlas(cells):
     cells = sorted(cells, key=lambda c: -c["col"].shape[0])
     W = 2048
     x = y = rowh = 0
@@ -718,48 +1183,81 @@ def pack(cells, out):
     col_img = np.zeros((H, W, 4), np.uint8)
     nh_img = np.zeros((H, W, 4), np.uint8)
     nh_img[..., 3] = 255
-    os.makedirs(os.path.join(out, "top"), exist_ok=True)
-    pieces = {}
     for c in cells:
         h, w = c["col"].shape[:2]
         px, py = pos[c["name"]]
         col_img[py:py + h, px:px + w] = c["col"]
         nh_img[py:py + h, px:px + w] = c["nh"]
-        Image.fromarray(c["top"]).save(os.path.join(out, "top", c["name"] + "_hb.png"))
-        pieces[c["name"]] = {
-            "kind": "building" if "building" in c["mech"] else "prop", "biomes": ["any"], "tech": "frontier", "wear": "worn",
-            "mechanics": c["mech"], "sway": 0.0, "size_m": [round(w * MPP, 2), round(h * MPP, 2)], "height_m": RANGE,
-            "real_height_m": round(c["h"], 2), "footprint_r": c["r"], "footprint_m": [c["fw"], c["fd"]],
-            "tint_slots": ["faction"], "states": {}, "m_per_px": MPP, "glow": True,
-            "anchor": [round(float(c["anchor"][0]), 1), round(float(c["anchor"][1]), 1)],
-            "top": {"img": "res://pixel/town/top/%s_hb.png" % c["name"], "range": RANGE,
-                    "size": [c["top_n"] * TOP_MPP, c["top_n"] * TOP_MPP]},
-            "source": "blender 5.3.1: blender/pixel_town/town.py", "atlas": "town", "rect": [px, py, w, h]}
-    Image.fromarray(col_img).save(os.path.join(out, "town_col.png"))
-    Image.fromarray(nh_img).save(os.path.join(out, "town_nh.png"))
-    lib = {"version": 1, "m_per_px": MPP,
-           "atlases": {"town": {"col": "res://pixel/town/town_col.png", "nh": "res://pixel/town/town_nh.png", "size": [W, H]}},
-           "pieces": pieces}
+    return pos, col_img, nh_img, W, H
+
+
+def pack(cells, out):
+    os.makedirs(os.path.join(out, "top"), exist_ok=True)
+    cells = cells + existing(out, {c["name"] for c in cells})
+    pieces = {}
+    atlases = {}
+    for at, group in (("town", [c for c in cells if not c.get("cutcell", "base" in c)]),
+                      ("town_cut", [c for c in cells if c.get("cutcell", "base" in c)])):
+        if not group:
+            continue
+        pos, col_img, nh_img, W, H = _atlas(group)
+        stem = "town_col.png" if at == "town" else "town_cut_col.png"
+        stem2 = "town_nh.png" if at == "town" else "town_cut_nh.png"
+        Image.fromarray(col_img).save(os.path.join(out, stem))
+        Image.fromarray(nh_img).save(os.path.join(out, stem2))
+        atlases[at] = {"col": "res://pixel/town/" + stem, "nh": "res://pixel/town/" + stem2, "size": [W, H]}
+        print("atlas", at, W, "x", H)
+        for c in group:
+            h, w = c["col"].shape[:2]
+            px, py = pos[c["name"]]
+            if "old" in c:
+                d = dict(c["old"])
+                d["rect"] = [px, py, w, h]
+                d["atlas"] = at
+                pieces[c["name"]] = d
+                continue
+            if c["top"] is not None:
+                Image.fromarray(c["top"]).save(os.path.join(out, "top", c["name"] + "_hb.png"))
+            d = {
+                "kind": "building" if "building" in c["mech"] else ("interior" if "interior" in c["mech"] else "prop"),
+                "biomes": ["any"], "tech": "frontier", "wear": "worn",
+                "mechanics": c["mech"], "sway": 0.0, "size_m": [round(w * MPP, 2), round(h * MPP, 2)], "height_m": RANGE,
+                "real_height_m": round(c["h"], 2), "footprint_r": c["r"], "footprint_m": [c["fw"], c["fd"]],
+                "tint_slots": ["faction"], "states": {}, "m_per_px": MPP, "glow": True,
+                "anchor": [round(float(c["anchor"][0]), 1), round(float(c["anchor"][1]), 1)],
+                "source": "blender 5.3.1: blender/pixel_town/town.py", "atlas": at, "rect": [px, py, w, h]}
+            if c["top"] is not None:
+                d["top"] = {"img": "res://pixel/town/top/%s_hb.png" % c["name"], "range": RANGE,
+                            "size": [c["top_n"] * TOP_MPP, c["top_n"] * TOP_MPP]}
+            else:
+                d["cut_of"] = c["base"]
+            pieces[c["name"]] = d
+    # a building with a cutaway carries its walk-in plan (walls, doors, furniture blocks, indoor lamps, spots)
+    for c in cells:
+        if "spec" in c:
+            pieces[c["base"]]["inside"] = dict(c["spec"], cut=c["name"])
+        elif "old" in c and c["name"] + "_cut" in pieces and "inside" in c["old"]:
+            pieces[c["name"]]["inside"] = c["old"]["inside"]
+    lib = {"version": 1, "m_per_px": MPP, "atlases": atlases, "pieces": dict(sorted(pieces.items()))}
     with open(os.path.join(out, "town_pieces.json"), "w") as fh:
         json.dump(lib, fh, indent=1)
-    print("atlas", W, "x", H)
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "/tmp/town"
-    only = sys.argv[2].split(",") if len(sys.argv) > 2 else list(KINDS)
+    only = sys.argv[2].split(",") if len(sys.argv) > 2 else list(KINDS) + [k + "_cut" for k in INSIDE]
     os.makedirs(out, exist_ok=True)
     C.SS = SS
     sc = C.reset()
     tmp = "/tmp/town_frame.exr"
     cells = []
     for name in only:
-        c = build_one(name, sc, tmp)
+        cut = name.endswith("_cut")
+        c = build_one(name[:-4] if cut else name, sc, tmp, cut=cut)
         print(name, c["col"].shape[1], "x", c["col"].shape[0], "edge", c["edge"])
         cells.append(c)
         Image.fromarray(c["col"]).save(os.path.join(out, "_prev_" + name + ".png"))
     pack(cells, out)
-
 
 if __name__ == "__main__":
     main()
