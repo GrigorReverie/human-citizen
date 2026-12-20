@@ -44,6 +44,10 @@ var ring_items: Array = []
 var _ring_t := 0.0
 
 # speech
+var ring_stack: Array = []          # parent rings while a group is fanned out (BACK returns)
+var _marks_drawn: Array = []         # [key, screen pos, r] of floating icons this frame
+var _head := ""                       # a big centre line (a death, a new day)
+var _head_t := 0.0
 var bubbles: Array = []              # {who: Node3D or null, at: Vector3, name, text, t, life, kind}
 var _toast := ""
 var _toast_t := 0.0
@@ -110,8 +114,9 @@ func _process(delta: float) -> void:
 	_rocker_to_main()
 	for b in bubbles:
 		b["t"] += delta
-	bubbles = bubbles.filter(func(b): return b["t"] < b["life"])
+	bubbles = bubbles.filter(func(b): return b["t"] < b["life"] and (typeof(b["who"]) != TYPE_OBJECT or is_instance_valid(b["who"])))
 	_toast_t -= delta
+	_head_t -= delta
 	canvas.queue_redraw()
 
 
@@ -267,6 +272,11 @@ func _down(i: int, p: Vector2) -> void:
 	if ring_open:
 		t["role"] = "ring"
 		return
+	var mk := _mark_hit(p)
+	if mk != "":
+		t["role"] = "mark"
+		t["mark"] = mk
+		return
 	var b := _hit(p)
 	if not b.is_empty():
 		t["role"] = "btn"
@@ -325,6 +335,13 @@ func _up(i: int, p: Vector2) -> void:
 				var it := _ring_hit(p)
 				if it.is_empty():
 					close_ring()
+				elif it.has("group"):
+					ring_stack.append(ring_items)
+					ring_items = (it["group"] as Array) + [{"id": "back", "label": "Back", "icon": "back"}]
+					_ring_t = 0.55
+				elif it["id"] == "back" and not ring_stack.is_empty():
+					ring_items = ring_stack.pop_back()
+					_ring_t = 0.55
 				else:
 					close_ring()
 					main.ui_press(it["id"])
@@ -338,6 +355,9 @@ func _up(i: int, p: Vector2) -> void:
 				var b := _find(id)
 				if not b.is_empty() and p.distance_to(b["c"]) <= b["r"] + V3Style.pt(18) and not b.get("off", false):
 					_press(id)
+		"mark":
+			if t["moved"] < V3Style.pt(14):
+				open_ring("m:" + String(t["mark"]))
 		"held":
 			pass
 
@@ -465,23 +485,29 @@ func open_ring(target: String) -> void:
 		return
 	ring_target = target
 	ring_open = true
+	ring_stack.clear()
 	var at: Vector3 = main.target_at(target)
 	ring_at = _screen(at + Vector3(0, 1.0, 0))
 	var vs := vsize()
-	var R := V3Style.pt(70)
+	var R := _ring_r()
 	ring_at.x = clampf(ring_at.x, R + V3Style.pt(30), vs.x - R - V3Style.pt(30))
 	ring_at.y = clampf(ring_at.y, R + V3Style.pt(70), vs.y - R - V3Style.pt(40))
 	if Input.has_method("vibrate_handheld"):
 		Input.vibrate_handheld(15)
 
 
+func _ring_r() -> float:
+	return V3Style.pt(70 if ring_items.size() <= 6 else 84)
+
+
 func close_ring() -> void:
 	ring_open = false
+	ring_stack.clear()
 
 
 func _ring_spots() -> Array:
 	var n := ring_items.size()
-	var R := V3Style.pt(70)
+	var R := _ring_r()
 	var out := []
 	for k in n:
 		var a := -PI * 0.5 + TAU * k / n
@@ -506,7 +532,7 @@ func _tap_world(p: Vector2) -> void:
 ## someone says something: a bubble over their head (who = their Node3D; null = at the point `at`)
 func say(who: Node3D, name: String, text: String, life := 4.5, kind := "talk") -> void:
 	for b in bubbles:
-		if b["who"] == who and who != null:
+		if who != null and typeof(b["who"]) == TYPE_OBJECT and is_instance_valid(b["who"]) and b["who"] == who:
 			b["name"] = name
 			b["text"] = text
 			b["t"] = 0.0
@@ -517,6 +543,20 @@ func say(who: Node3D, name: String, text: String, life := 4.5, kind := "talk") -
 		"life": life, "kind": kind})
 	if bubbles.size() > 4:
 		bubbles.pop_front()
+
+
+## a big line in the middle of the screen (a death, a new day): it matters more than a toast
+func headline(t: String, life := 4.5) -> void:
+	_head = t
+	_head_t = life
+
+
+## did someone just say this in a bubble? (so the same words aren't toasted too)
+func said_recently(t: String) -> bool:
+	for b in bubbles:
+		if String(b["text"]) == t:
+			return true
+	return false
 
 
 func toast(t: String, life := 3.0) -> void:
@@ -538,7 +578,10 @@ func _draw_all() -> void:
 		var at := Vector2(vs.x * 0.5 - w * 0.5, safe_top + V3Style.pt(12))
 		V3Style.text(c, at + Vector2(0, pt), readout, 9.5, Color(0, 0, 0, 0.55))
 		V3Style.text(c, at, readout, 9.5, V3Style.a(V3Style.TEXT, 0.78))
+	_draw_cones(c)
+	_draw_marks(c)
 	_draw_bubbles(c)
+	_draw_status(c)
 	# buttons
 	for b in _buttons:
 		match b["kind"]:
@@ -553,12 +596,24 @@ func _draw_all() -> void:
 	_draw_stick(c)
 	if _ring_t > 0.01:
 		_draw_ring(c)
+	if _head_t > 0.0 and _head != "":
+		var ha := clampf(_head_t * 2.0, 0.0, 1.0) * clampf((4.5 - _head_t) * 4.0 + 0.2, 0.0, 1.0)
+		var hw := vs.x - V3Style.pt(60)
+		var hr := Rect2(Vector2(V3Style.pt(30), vs.y * 0.40), Vector2(hw, V3Style.pt(64)))
+		c.draw_rect(Rect2(Vector2(0, hr.position.y - V3Style.pt(10)), Vector2(vs.x, hr.size.y + V3Style.pt(20))), Color(0.02, 0.02, 0.03, 0.55 * ha))
+		var f := V3Style.font(500, 100.0, 0.0)
+		var fs := int(round(V3Style.pt(17)))
+		c.draw_multiline_string(f, Vector2(hr.position.x, hr.position.y + fs * 1.4), _head, HORIZONTAL_ALIGNMENT_CENTER, hw, fs, 3, V3Style.a(V3Style.TEXT, ha))
 	if _toast_t > 0.0 and _toast != "":
 		var al := clampf(_toast_t * 3.0, 0.0, 1.0)
-		var tw := minf(V3Style.text_size(_toast, 12).x + V3Style.pt(28), vs.x - V3Style.pt(40))
-		var r := Rect2(Vector2(vs.x * 0.5 - tw * 0.5, safe_top + V3Style.pt(44)), Vector2(tw, V3Style.pt(32)))
+		var f := V3Style.font(400, 100.0, 0.0)
+		var fs := int(round(V3Style.pt(12)))
+		var maxw := vs.x - V3Style.pt(60)
+		var tsz := f.get_multiline_string_size(_toast, HORIZONTAL_ALIGNMENT_CENTER, maxw - V3Style.pt(24), fs)
+		var tw := minf(tsz.x + V3Style.pt(28), maxw)
+		var r := Rect2(Vector2(vs.x * 0.5 - tw * 0.5, safe_top + V3Style.pt(58)), Vector2(tw, tsz.y + V3Style.pt(16)))
 		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.88 * al), V3Style.a(V3Style.HAIRLINE, al), 6)
-		V3Style.text(c, Vector2(r.position.x, r.position.y + V3Style.pt(21)), _toast, 12, V3Style.a(V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		c.draw_multiline_string(f, Vector2(r.position.x + V3Style.pt(12), r.position.y + V3Style.pt(8) + fs * 0.95), _toast, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - V3Style.pt(24), fs, -1, V3Style.a(V3Style.TEXT, al))
 
 
 func _draw_device_btn(c: Control, b: Dictionary) -> void:
@@ -566,6 +621,10 @@ func _draw_device_btn(c: Control, b: Dictionary) -> void:
 	var down: bool = _btn_down.has("device") or device.is_open()
 	V3Style.panel(c, r, V3Style.a(V3Style.GLASS if down else V3Style.SMOKE, 0.82), V3Style.a(V3Style.HAIRLINE, 0.95), 7)
 	V3Style.icon(c, "device", b["c"], 17, V3Style.AMBER if down else V3Style.TEXT)
+	# the body needs him (thirst, cold, bleeding ...): the device glows
+	if device.warn() and not device.is_open():
+		var gl := snappedf(0.45 + 0.35 * sin(_t * 3.0), 0.1)
+		c.draw_style_box(V3Style.box(Color(0, 0, 0, 0), V3Style.a(V3Style.DANGER, gl), 9, 2.0), r.grow(V3Style.pt(3)))
 	# something new on the device: a small amber dot
 	if device.has_news() and not device.is_open():
 		c.draw_circle(r.position + Vector2(r.size.x - V3Style.pt(4), V3Style.pt(4)), V3Style.pt(3.5), V3Style.AMBER)
@@ -678,7 +737,7 @@ func _draw_ring(c: Control) -> void:
 	var vs := vsize()
 	c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.02, 0.02, 0.03, 0.28 * al))
 	var spots := _ring_spots()
-	var R := V3Style.pt(70)
+	var R := _ring_r()
 	c.draw_arc(ring_at, R * (0.6 + 0.4 * _ring_t), 0, TAU, 64, V3Style.a(V3Style.HAIRLINE, 0.6 * al), maxf(1.0, V3Style.pt(1)), true)
 	var title: String = main.target_name(ring_target) if main.has_method("target_name") else ring_target
 	V3Style.caps(c, Vector2(ring_at.x - R, ring_at.y + V3Style.pt(4)), title, 10, V3Style.a(V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_CENTER, R * 2.0, 600)
@@ -691,15 +750,21 @@ func _draw_ring(c: Control) -> void:
 		c.draw_circle(p, r, V3Style.a(V3Style.AMBER if amber else V3Style.SMOKE, 0.94 * al))
 		c.draw_arc(p, r, 0, TAU, 40, V3Style.a(V3Style.AMBER if amber else V3Style.HAIRLINE, al), maxf(1.0, V3Style.pt(1)), true)
 		V3Style.icon(c, it.get("icon", "more"), p - Vector2(0, V3Style.pt(4)), 16, V3Style.a(V3Style.SMOKE if amber else V3Style.TEXT, al))
-		V3Style.caps(c, Vector2(p.x - r - V3Style.pt(12), p.y + V3Style.pt(13)), it.get("label", ""), 7, V3Style.a(V3Style.SMOKE if amber else V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_CENTER, r * 2 + V3Style.pt(24), 600)
+		var lb := String(it.get("label", ""))
+		var lw := maxf(r * 2 + V3Style.pt(24), V3Style.caps_width(lb, 7, 600) + V3Style.pt(4))
+		V3Style.caps(c, Vector2(p.x - lw * 0.5 + V3Style.pt(0.5), p.y + V3Style.pt(14)), lb, 7, Color(0, 0, 0, 0.6 * al), HORIZONTAL_ALIGNMENT_CENTER, lw, 600)
+		V3Style.caps(c, Vector2(p.x - lw * 0.5, p.y + V3Style.pt(13)), lb, 7, V3Style.a(V3Style.SMOKE if amber else V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_CENTER, lw, 600)
 
 
 func _draw_bubbles(c: Control) -> void:
 	var placed: Array[Rect2] = []
 	for b in bubbles:
-		var who: Node3D = b["who"]
-		if who != null and not is_instance_valid(who):
-			continue
+		var wv = b["who"]
+		var who: Node3D = null
+		if typeof(wv) == TYPE_OBJECT:
+			if not is_instance_valid(wv):
+				continue
+			who = wv
 		var at: Vector3 = who.global_position if who else b["at"]
 		var cam: Camera3D = main.rig.camera
 		if cam.is_position_behind(at):
@@ -741,3 +806,132 @@ func _draw_bubbles(c: Control) -> void:
 			y += V3Style.pt(12)
 		c.draw_multiline_string(f, Vector2(r.position.x + V3Style.pt(10), y + fs * 0.95), b["text"], HORIZONTAL_ALIGNMENT_LEFT,
 			maxw - V3Style.pt(20), fs, -1, V3Style.a(V3Style.TEXT, al))
+
+
+# ------------------------------------------------------------------ floating icons (the interaction standard)
+## every usable thing near him wears a small icon (same size for all); faint while out of reach, lit in reach;
+## a tap opens its ring. People, crates, the job board, finds, fixes, ropes, lamps, raiders who gave up ...
+const MARK_MAX := 6
+func _mark_hit(p: Vector2) -> String:
+	if ring_open or device.is_open():
+		return ""
+	for m in _marks_drawn:
+		if m[3] and p.distance_to(m[1]) < V3Style.pt(22):
+			return m[0]
+	return ""
+
+
+func _draw_marks(c: Control) -> void:
+	_marks_drawn.clear()
+	if not main.has_method("ui_markers") or ring_open:
+		return
+	var cam: Camera3D = main.rig.camera
+	var cp: Vector3 = main.captain.global_position
+	var r := V3Style.pt(13)
+	var placed: Array[Vector2] = []
+	for m in main.ui_markers():
+		if _marks_drawn.size() >= MARK_MAX:
+			break
+		var pos: Vector3 = m["pos"]
+		var reach: float = float(m.get("r", 4.0))
+		var d := Vector2(pos.x - cp.x, pos.z - cp.z).length()
+		if d > reach * 2.2 or cam.is_position_behind(pos):
+			continue
+		var near := d <= reach + 0.3
+		var sp := cam.unproject_position(pos)
+		for q in placed:
+			if q.distance_to(sp) < r * 2.2:
+				sp.x = q.x + r * 2.4
+		placed.append(sp)
+		var al := 1.0 if near else clampf(1.0 - (d - reach) / (reach * 1.2), 0.25, 0.6)
+		c.draw_circle(sp + Vector2(0, V3Style.pt(1.5)), r + V3Style.pt(1), Color(0, 0, 0, 0.3 * al))
+		c.draw_circle(sp, r, V3Style.a(V3Style.SMOKE, 0.86 * al))
+		c.draw_arc(sp, r, 0, TAU, 32, V3Style.a(V3Style.AMBER if near else V3Style.HAIRLINE, al), maxf(1.0, V3Style.pt(1.2)), true)
+		var ic := _mark_icon(String(m.get("icon", "more")))
+		V3Style.icon(c, ic, sp, 13, V3Style.a(V3Style.AMBER if near else V3Style.TEXT, al))
+		var prog: float = float(m.get("ring", 0.0))
+		if prog > 0.001:
+			c.draw_arc(sp, r + V3Style.pt(3.5), -PI * 0.5, -PI * 0.5 + TAU * clampf(prog, 0.0, 1.0), 40, V3Style.AMBER, maxf(1.0, V3Style.pt(2)), true)
+		_marks_drawn.append([m["key"], sp, r, near])
+
+
+## the gameplay's icon names on the interface's pixel icons
+func _mark_icon(n: String) -> String:
+	return {"scan": "scan", "torch": "lamp"}.get(n, n) if V3Style.ICONS.has(n) or n == "torch" else "more"
+
+
+# ------------------------------------------------------------------ sneak / combat: thin sight cones (Grigor's V2 rule)
+## each watcher's field of view as a very thin outline on the ground, fading with distance as their sight does;
+## shown only when he is sneaking or fighting
+func _draw_cones(c: Control) -> void:
+	var pl = main.get("play")
+	if pl == null or pl.combat == null or ring_open or device.is_open():
+		return
+	if String(pl.combat.status) == "relaxed":
+		return
+	var cam: Camera3D = main.rig.camera
+	var w := maxf(1.0, V3Style.pt(1))
+	for cn in pl.combat.cones():
+		var at: Vector3 = cn["pos"]
+		var f: Vector2 = cn["facing"]
+		if f.length() < 0.01:
+			continue
+		var base := atan2(f.y, f.x)
+		var half := deg_to_rad(float(cn["half"]))
+		var reach: float = cn["reach"]
+		var col: Color = {"calm": V3Style.TEXT, "warn": V3Style.AMBER, "alert": V3Style.DANGER}.get(String(cn["state"]), V3Style.TEXT)
+		var a0 := 0.9 if cn["state"] != "calm" else 0.7
+		var nt: float = float(cn.get("notice", 0.0))
+		if cn["state"] == "calm" and nt > 0.02:
+			col = col.lerp(V3Style.AMBER, clampf(nt, 0.0, 1.0))      # warming toward him: the outline turns amber
+		var y := at.y + 0.15
+		var g := func(ang: float, dist: float) -> Vector3: return Vector3(at.x + cos(ang) * dist, y, at.z + sin(ang) * dist)
+		if cam.is_position_behind(at):
+			continue
+		# two edges, fading out along their length
+		for sgn in [-1.0, 1.0]:
+			var pts := PackedVector2Array()
+			var cols := PackedColorArray()
+			for k in 7:
+				var t := k / 6.0
+				pts.append(cam.unproject_position(g.call(base + half * sgn, reach * t)))
+				cols.append(V3Style.a(col, a0 * (1.0 - t * 0.85)))
+			var dark := PackedColorArray()
+			for q in cols:
+				dark.append(Color(0.05, 0.04, 0.04, q.a * 0.45))
+			var sh := pts.duplicate()
+			for qi in sh.size():
+				sh[qi] += Vector2(0, w)
+			c.draw_polyline_colors(sh, dark, w, true)              # a dark hairline under it, so it reads on bright sand
+			c.draw_polyline_colors(pts, cols, w, true)
+		# the far rim, faintest
+		var rim := PackedVector2Array()
+		for k in 13:
+			rim.append(cam.unproject_position(g.call(base - half + 2.0 * half * k / 12.0, reach)))
+		c.draw_polyline(rim, V3Style.a(col, a0 * 0.22), w, true)
+
+
+## top right: his stance when it isn't relaxed, the gun's magazine in a fight, and no signal under rock
+func _draw_status(c: Control) -> void:
+	var pl = main.get("play")
+	if pl == null or device.is_open():
+		return
+	var vs := vsize()
+	var x := vs.x - V3Style.pt(12)
+	var y := safe_top + V3Style.pt(30)
+	var lines := []
+	if pl.combat != null and String(pl.combat.status) != "relaxed":
+		var st := String(pl.combat.status)
+		lines.append([st.to_upper(), "sneak" if st == "sneak" else "target", V3Style.TEAL if st == "sneak" else V3Style.DANGER])
+		var fi: Dictionary = pl.combat.fight()
+		if st == "combat" and bool(fi.get("gun", false)):
+			lines.append(["RELOADING" if fi.get("reloading", false) else "MAG %d · %d" % [int(fi.get("mag", 0)), int(fi.get("mags", 0))], "target", V3Style.TEXT])
+	if pl.cave != null and not pl.cave.signal_ok():
+		lines.append(["NO SIGNAL", "ping", V3Style.DIM_TEXT])
+	for l in lines:
+		var tw := V3Style.caps_width(l[0], 8.5, 600)
+		var r := Rect2(Vector2(x - tw - V3Style.pt(30), y), Vector2(tw + V3Style.pt(30), V3Style.pt(22)))
+		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.82), V3Style.a(l[2], 0.9), 5)
+		V3Style.icon(c, l[1], Vector2(r.position.x + V3Style.pt(12), r.get_center().y), 11, l[2])
+		V3Style.caps(c, Vector2(r.position.x + V3Style.pt(22), r.get_center().y + V3Style.pt(3.5)), l[0], 8.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+		y += V3Style.pt(26)

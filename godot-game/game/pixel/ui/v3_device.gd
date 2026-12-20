@@ -42,6 +42,12 @@ var _drag := {}
 var _tap_ok := {}
 var show_readout := true
 var _rows: Array = []               # [Rect2, id] tappable rows on list screens
+var kit_focus := ""                  # the store shown above the pack on KIT ("" = the nearest)
+var _sel := {}                       # KIT: the item picked {store, id}
+var _scroll := {}                    # list screens: tab -> scroll offset (game px)
+var _content := {}                   # list screens: tab -> content height last drawn
+var _list_drag := {}                 # finger -> last y while scrolling a list
+const PLACE_ICON := {"pad": "pad", "town": "town", "water": "water", "cave": "cave", "view": "eye", "wreck": "wreck", "camp": "camp", "hostile": "danger"}
 
 
 func setup() -> void:
@@ -73,6 +79,42 @@ func setup() -> void:
 	visible = false
 
 
+func _play():
+	return main.get("play") if main else null
+
+
+func _world():
+	var pl = _play()
+	return pl.world if pl != null and pl.world != null else null
+
+
+## the gameplay's discovery (one source with the save) when it is in the build, else this device's own
+func _places() -> Array:
+	var w = _world()
+	if w == null:
+		return places
+	var out := []
+	for p in w.places():
+		out.append({"id": p["id"], "name": p["name"], "at": p["at"], "icon": PLACE_ICON.get(p["kind"], "more"), "known": p["known"]})
+	return out
+
+
+func signal_ok() -> bool:
+	var pl = _play()
+	return pl == null or pl.cave == null or pl.cave.signal_ok()
+
+
+## something on the device needs him: a body warning (thirst, cold, bleeding ...)
+func warn() -> bool:
+	var pl = _play()
+	if pl == null:
+		return false
+	for e in pl.body_status().get("effects", []):
+		if e.size() > 1 and e[1]:
+			return true
+	return false
+
+
 func is_open() -> bool:
 	return _open
 
@@ -87,8 +129,11 @@ func toggle() -> void:
 func open(which := "") -> void:
 	if which != "":
 		tab = which
+	if which == "cargo":
+		tab = "kit"
 	_open = true
 	_news = false
+	_sel = {}
 	visible = true
 	follow = true
 	if hud:
@@ -140,10 +185,10 @@ func _tabs() -> Array:
 	# [id, icon, label, rect]; the amber SCAN sits at the right end (as on Grigor's sheet)
 	var tb := _tabbar()
 	var scan_w := V3Style.pt(92)
-	var n := 4
+	var ids := [["map", "map", "Map"], ["jobs", "journal", "Jobs"], ["kit", "cargo", "Kit"], ["crew", "crew", "Crew"], ["you", "you", "You"]]
+	var n := ids.size()
 	var w := (tb.size.x - scan_w - V3Style.pt(20)) / n
 	var out := []
-	var ids := [["map", "map", "Map"], ["crew", "crew", "Crew"], ["cargo", "cargo", "Cargo"], ["you", "you", "You"]]
 	for i in n:
 		out.append([ids[i][0], ids[i][1], ids[i][2], Rect2(Vector2(tb.position.x + V3Style.pt(8) + w * i, tb.position.y + V3Style.pt(4)), Vector2(w, tb.size.y - V3Style.pt(12)))])
 	out.append(["scan", "scan", "Scan", Rect2(Vector2(tb.end.x - scan_w - V3Style.pt(10), tb.position.y + V3Style.pt(8)), Vector2(scan_w, tb.size.y - V3Style.pt(18)))])
@@ -159,7 +204,15 @@ func _process(delta: float) -> void:
 	open_t = move_toward(open_t, 1.0 if _open else 0.0, delta * 5.5)
 	visible = open_t > 0.0
 	_seen_t -= delta
-	if _seen_t <= 0.0 and main:
+	var w = _world()
+	if w != null:
+		if w.seen_dirty or _seen_t <= -5.0:
+			w.seen_dirty = false
+			_seen_t = 0.0
+			_seen_tex.update(w.seen_image())
+		waypoint = w.waypoint
+		waypoint_name = w.waypoint_name
+	elif _seen_t <= 0.0 and main:
 		_seen_t = 0.5
 		var p := _you()
 		var r := 110.0
@@ -172,7 +225,7 @@ func _process(delta: float) -> void:
 		if _seen_dirty:
 			_seen_dirty = false
 			_seen_tex.update(_seen)
-	if waypoint != null and _you().distance_to(waypoint) < 25.0 and main.flight.phase == "ground":
+	if w == null and waypoint != null and _you().distance_to(waypoint) < 25.0 and main.flight.phase == "ground":
 		hud.toast("Arrived: " + (waypoint_name if waypoint_name != "" else "waypoint"))
 		waypoint = null
 		waypoint_name = ""
@@ -232,6 +285,15 @@ func scan() -> void:
 	_scan_t = hud._t
 	var p := _you()
 	_scan_at = p
+	var gp = _play()
+	if gp != null and gp.world != null:
+		if not signal_ok():
+			_scan_t = -10.0
+		var t: String = gp.press("scan")
+		if t != "":
+			gp.note(t)
+		_seen_tex.update(gp.world.seen_image())
+		return
 	var r := 650.0
 	_reveal(p, 260.0)
 	var found := []
@@ -252,6 +314,9 @@ static func _dir_word(d: Vector2) -> String:
 
 
 func waypoint_line() -> String:
+	var w = _world()
+	if w != null:
+		return w.waypoint_line()
 	if waypoint == null:
 		return ""
 	var d := _you().distance_to(waypoint)
@@ -262,6 +327,8 @@ func waypoint_line() -> String:
 # ------------------------------------------------------------------ touches (from V3Hud)
 func touch_down(i: int, p: Vector2) -> void:
 	_tap_ok[i] = p
+	if tab != "map" and _body().has_point(p):
+		_list_drag[i] = p.y
 	if tab == "map" and _map_rect().has_point(p):
 		_drag[i] = p
 		if _drag.size() == 2:
@@ -272,6 +339,12 @@ func touch_down(i: int, p: Vector2) -> void:
 func touch_move(i: int, p: Vector2) -> void:
 	if _tap_ok.has(i) and p.distance_to(_tap_ok[i]) > V3Style.pt(10):
 		_tap_ok.erase(i)
+	if _list_drag.has(i):
+		if not _tap_ok.has(i):
+			var room := maxf(0.0, float(_content.get(tab, 0.0)) - _body().size.y + V3Style.pt(10))
+			_scroll[tab] = clampf(float(_scroll.get(tab, 0.0)) - (p.y - float(_list_drag[i])), 0.0, room)
+		_list_drag[i] = p.y
+		return
 	if not _drag.has(i):
 		return
 	var mr := _map_rect()
@@ -291,6 +364,7 @@ func touch_move(i: int, p: Vector2) -> void:
 func touch_up(i: int, p: Vector2) -> void:
 	var tap := _tap_ok.has(i)
 	_tap_ok.erase(i)
+	_list_drag.erase(i)
 	_drag.erase(i)
 	if _drag.size() < 2:
 		_pinch = {}
@@ -305,6 +379,7 @@ func touch_up(i: int, p: Vector2) -> void:
 				scan()
 			else:
 				tab = t[0]
+				_sel = {}
 			return
 	if tab == "map":
 		for b in _map_buttons():
@@ -317,8 +392,7 @@ func touch_up(i: int, p: Vector2) -> void:
 					"centre":
 						follow = true
 					"clear":
-						waypoint = null
-						waypoint_name = ""
+						_set_waypoint(null, "")
 				return
 		if _map_rect().has_point(p):
 			_map_tap(p)
@@ -348,20 +422,34 @@ func _m2w(m: Vector2) -> Vector2:
 
 
 func _map_tap(p: Vector2) -> void:
-	# a known place near the tap takes the waypoint; otherwise the spot itself
-	for pl in places:
+	if not signal_ok():
+		hud.toast(V3Cave.NO_SIGNAL)
+		return
+	# a known place near the tap takes the waypoint (Guide me); otherwise the spot itself
+	for pl in _places():
 		if pl["known"] and _w2m(pl["at"]).distance_to(p) < V3Style.pt(20):
-			waypoint = pl["at"]
-			waypoint_name = pl["name"]
+			var gp = _play()
+			if gp != null and gp.world != null:
+				var t: String = gp.press("guide:" + String(pl["id"]))
+				hud.toast(t if t != "" else "Waypoint: " + String(pl["name"]))
+				return
+			_set_waypoint(pl["at"], pl["name"])
 			hud.toast("Waypoint: %s, %s" % [pl["name"], waypoint_line()])
 			return
 	if waypoint != null and _w2m(waypoint).distance_to(p) < V3Style.pt(16):
-		waypoint = null
-		waypoint_name = ""
+		_set_waypoint(null, "")
 		return
-	waypoint = _m2w(p)
-	waypoint_name = ""
+	_set_waypoint(_m2w(p), "Waypoint")
 	hud.toast("Waypoint set, " + waypoint_line())
+
+
+func _set_waypoint(at, nm: String) -> void:
+	waypoint = at
+	waypoint_name = nm
+	var w = _world()
+	if w != null:
+		w.waypoint = at
+		w.waypoint_name = nm
 
 
 func _map_buttons() -> Array:
@@ -383,6 +471,12 @@ func _header_close() -> Rect2:
 
 
 func _row(id: String) -> void:
+	if id.begins_with("kitcell:") or id.begins_with("kitarea:") or id.begins_with("kitsel:") or id.begins_with("kitmove:"):
+		_kit_tap(id)
+		return
+	if id.begins_with("p:"):
+		main.ui_press(id)
+		return
 	if main.has_method("ui_device_press"):
 		main.ui_device_press(id)
 
@@ -427,8 +521,10 @@ func _draw_front() -> void:
 			_draw_map(c)
 		"crew":
 			_draw_crew(c)
-		"cargo":
-			_draw_cargo(c)
+		"kit", "cargo":
+			_draw_kit(c)
+		"jobs":
+			_draw_jobs(c)
 		"you":
 			_draw_you(c)
 	# tab bar
@@ -470,7 +566,7 @@ func _draw_map(c: Control) -> void:
 		c.draw_arc(_w2m(_scan_at), rr, 0, TAU, 64, V3Style.a(V3Style.TEAL, 1.0 - st / 1.6), maxf(1.0, V3Style.pt(1.5)), true)
 	# places he knows: icon, name to its right (skipped where it would sit on another name or on him)
 	var taken: Array[Rect2] = [Rect2(_w2m(_you()) - Vector2.ONE * V3Style.pt(10), Vector2.ONE * V3Style.pt(20))]
-	for pl in places:
+	for pl in _places():
 		if not pl["known"]:
 			continue
 		var mp := _w2m(pl["at"])
@@ -509,6 +605,25 @@ func _draw_map(c: Control) -> void:
 		if mr.has_point(sp) and sp.distance_to(_w2m(ValleyMap.PAD)) > V3Style.pt(6) or main._ship_at.length() > 5.0:
 			if mr.has_point(sp):
 				V3Style.icon(c, "ship", sp, 14, V3Style.TEAL)
+	# scan pings (teal) and the away team (from the gameplay's radar)
+	var w = _world()
+	if w != null:
+		var now: float = w.hours()
+		for e in w.pings:
+			var age := now - float(e["t"])
+			if age > 2.0:
+				continue
+			var pp := _w2m(e["pos"])
+			if mr.has_point(pp):
+				c.draw_arc(pp, V3Style.pt(15), 0, TAU, 24, V3Style.a(V3Style.TEAL, 0.8 * (1.0 - age / 2.0)), maxf(1.0, V3Style.pt(1)), true)
+		if signal_ok():
+			for r in w.radar(900.0):
+				if r["kind"] != "crew":
+					continue
+				var cpp := _w2m(r["pos"])
+				if mr.has_point(cpp):
+					c.draw_circle(cpp, V3Style.pt(3.2), V3Style.SMOKE)
+					c.draw_circle(cpp, V3Style.pt(2.2), V3Style.TEAL)
 	# waypoint + dotted route (on the map only: the live view stays clean)
 	var you := _w2m(_you())
 	if waypoint != null:
@@ -553,6 +668,12 @@ func _draw_map(c: Control) -> void:
 	c.draw_line(Vector2(bx + bw, by - V3Style.pt(4)), Vector2(bx + bw, by + V3Style.pt(1)), V3Style.TEXT, maxf(1.0, V3Style.pt(1.4)))
 	var lbl := ("%.1f km" % (nice / 1000.0)) if nice >= 1000.0 else ("%d m" % int(nice))
 	V3Style.text(c, Vector2(bx, by - V3Style.pt(6)), lbl, 10, V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, bw, 500)
+	# under rock: no fix, no map (Grigor: no cave map); the last picture greys out
+	if not signal_ok():
+		c.draw_rect(mr, Color(0.06, 0.065, 0.075, 0.82))
+		V3Style.icon(c, "ping", mr.get_center() - Vector2(0, V3Style.pt(14)), 20, V3Style.DIM_TEXT)
+		V3Style.caps(c, Vector2(mr.position.x, mr.get_center().y + V3Style.pt(14)), V3Cave.NO_SIGNAL, 10, V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, mr.size.x, 600)
+		return
 	# map buttons
 	for b in _map_buttons():
 		var r: Rect2 = b[1]
@@ -571,8 +692,10 @@ func _draw_map(c: Control) -> void:
 		V3Style.caps(c, mr.position + Vector2(V3Style.pt(10), V3Style.pt(18)), "Tap the map to set a waypoint", 7.5, V3Style.a(V3Style.TEXT, 0.7))
 
 
-## a list row as on the sheet: icon, caps label, value, chevron
+## a list row as on the sheet: icon, caps label, value, chevron (rows scrolled out of the body are skipped)
 func _list_row(c: Control, r: Rect2, icon: String, label: String, value: String, id := "", tint := V3Style.TEXT, sub := "") -> void:
+	if not _vis(r):
+		return
 	c.draw_style_box(V3Style.box(V3Style.a(V3Style.GLASS, 0.32), V3Style.a(V3Style.HAIRLINE, 0.7), 5), r)
 	V3Style.icon(c, icon, Vector2(r.position.x + V3Style.pt(20), r.get_center().y), 15, tint)
 	var ty := r.get_center().y + (V3Style.pt(4) if sub == "" else V3Style.pt(-1))
@@ -585,46 +708,54 @@ func _list_row(c: Control, r: Rect2, icon: String, label: String, value: String,
 	if id != "":
 		var ch := Vector2(r.end.x - V3Style.pt(14), r.get_center().y)
 		c.draw_polyline(PackedVector2Array([ch + Vector2(-V3Style.pt(3), -V3Style.pt(5)), ch + Vector2(V3Style.pt(2), 0), ch + Vector2(-V3Style.pt(3), V3Style.pt(5))]), V3Style.TEXT, maxf(1.0, V3Style.pt(1.3)))
-		_rows.append([r, id])
+		if _vis(r):
+			_rows.append([r, id])
+
+
+
+
+# ------------------------------------------------------------------ list screens (scroll by dragging the body)
+func _vis(r: Rect2) -> bool:
+	var b := _body()
+	return r.position.y >= b.position.y - 0.5 and r.end.y <= b.end.y + 0.5
+
+
+func _top() -> float:
+	return _body().position.y + V3Style.pt(4) - float(_scroll.get(tab, 0.0))
+
+
+func _done(y: float) -> void:
+	_content[tab] = y - _top() + V3Style.pt(8)
+	# a hint that there is more below
+	var b := _body()
+	if _content[tab] > b.size.y + float(_scroll.get(tab, 0.0)) + V3Style.pt(4):
+		var cx := b.get_center().x
+		var yy := b.end.y - V3Style.pt(5)
+		_front.draw_polyline(PackedVector2Array([Vector2(cx - V3Style.pt(6), yy - V3Style.pt(4)), Vector2(cx, yy), Vector2(cx + V3Style.pt(6), yy - V3Style.pt(4))]), V3Style.a(V3Style.AMBER, 0.9), maxf(1.0, V3Style.pt(1.4)))
 
 
 func _section(c: Control, y: float, title: String) -> float:
 	var b := _body()
-	V3Style.caps(c, Vector2(b.position.x + V3Style.pt(2), y + V3Style.pt(14)), title, 8.5, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+	if y >= b.position.y - V3Style.pt(2) and y + V3Style.pt(18) <= b.end.y:
+		V3Style.caps(c, Vector2(b.position.x + V3Style.pt(2), y + V3Style.pt(14)), title, 8.5, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 	return y + V3Style.pt(22)
 
 
-func _draw_crew(c: Control) -> void:
+## a paragraph of plain text (clues, field guide), wrapped; returns the y below it
+func _para(c: Control, y: float, text: String, col := V3Style.TEXT, size := 10.5, indent := 0.0) -> float:
 	var b := _body()
-	var y := _section(c, b.position.y + V3Style.pt(4), "Crew")
-	var crew: Array = main.ui_crew() if main.has_method("ui_crew") else []
-	if crew.is_empty():
-		V3Style.text(c, Vector2(b.position.x, y + V3Style.pt(14)), "No crew with you.", 11, V3Style.DIM_TEXT)
-	for m in crew:
-		var r := Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(44)))
-		_list_row(c, r, m.get("icon", "you"), m["name"], m.get("value", ""), m.get("id", ""), V3Style.TEAL, m.get("sub", ""))
-		y += V3Style.pt(50)
-		if y > b.end.y - V3Style.pt(44):
-			break
-	V3Style.caps(c, Vector2(b.position.x + V3Style.pt(2), minf(y + V3Style.pt(12), b.end.y - V3Style.pt(4))), "Tap someone to radio them", 7.5, V3Style.a(V3Style.TEXT, 0.6))
+	var f := V3Style.font(400, 100.0, 0.0)
+	var fs := int(round(V3Style.pt(size)))
+	var w := b.size.x - V3Style.pt(8) - indent
+	var h := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, w, fs).y
+	if y >= b.position.y - 0.5 and y + h <= b.end.y + 0.5:
+		c.draw_multiline_string(f, Vector2(b.position.x + V3Style.pt(4) + indent, y + fs * 0.95), text, HORIZONTAL_ALIGNMENT_LEFT, w, fs, -1, col)
+	return y + h + V3Style.pt(6)
 
 
-func _draw_cargo(c: Control) -> void:
-	var b := _body()
-	var y := _section(c, b.position.y + V3Style.pt(4), "Carried")
-	var items: Array = main.ui_cargo() if main.has_method("ui_cargo") else []
-	for it in items:
-		if it.get("section", "") != "":
-			y = _section(c, y, it["section"])
-			continue
-		var r := Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(36)))
-		_list_row(c, r, it.get("icon", "cargo"), it["label"], it.get("value", ""), it.get("id", ""))
-		y += V3Style.pt(41)
-		if y > b.end.y - V3Style.pt(36):
-			break
-
-
-func _bar(c: Control, r: Rect2, icon: String, label: String, v: float, col: Color) -> void:
+func _bar(c: Control, r: Rect2, icon: String, label: String, v: float, col: Color, value := "") -> void:
+	if not _vis(r):
+		return
 	c.draw_style_box(V3Style.box(V3Style.a(V3Style.GLASS, 0.32), V3Style.a(V3Style.HAIRLINE, 0.7), 5), r)
 	var ib := Rect2(r.position + Vector2(V3Style.pt(6), V3Style.pt(6)), Vector2(r.size.y - V3Style.pt(12), r.size.y - V3Style.pt(12)))
 	c.draw_style_box(V3Style.box(Color(0, 0, 0, 0), V3Style.a(col, 0.9), 4), ib)
@@ -638,21 +769,326 @@ func _bar(c: Control, r: Rect2, icon: String, label: String, v: float, col: Colo
 	for k in n:
 		var sr := Rect2(Vector2(x0 + w * k, r.get_center().y - V3Style.pt(5)), Vector2(w - maxf(1.0, V3Style.pt(1.5)), V3Style.pt(10)))
 		c.draw_rect(sr, col if k < lit else V3Style.a(V3Style.HAIRLINE, 0.6))
+	if value != "":
+		var vw := V3Style.text_size(value, 9, 500).x
+		V3Style.text(c, Vector2(x0 - vw - V3Style.pt(8), r.get_center().y + V3Style.pt(3.5)), value, 9, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
 
 
+func _row_h() -> float:
+	return V3Style.pt(40)
+
+
+# ------------------------------------------------------------------ CREW: the away team (radio), the crew aboard, the Brask
+func _draw_crew(c: Control) -> void:
+	var b := _body()
+	var y := _section(c, _top(), "Away team")
+	var crew: Array = main.ui_crew() if main.has_method("ui_crew") else []
+	if crew.is_empty():
+		y = _para(c, y, "No crew with you.", V3Style.DIM_TEXT)
+	for m in crew:
+		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(44))), m.get("icon", "you"), m["name"], m.get("value", ""), m.get("id", ""), V3Style.TEAL, m.get("sub", ""))
+		y += V3Style.pt(50)
+	var pl = _play()
+	if pl == null:
+		_done(y)
+		return
+	y = _section(c, y, "Crew orders")
+	for it in pl.crew.self_items():
+		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, _row_h())), main._icon_for(String(it[1])), String(it[0]), "", "p:" + String(it[1]))
+		y += _row_h() + V3Style.pt(5)
+	y = _section(c, y, "Aboard the Brask")
+	for r in pl.crew.roster():
+		if String(r["doing"]) != "aboard the Brask" or String(r["name"]) in ["Rook", "Kaia", "Mira"]:
+			continue
+		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), "person", r["name"], "", "", V3Style.TEXT, r["role"])
+		y += V3Style.pt(45)
+	y = _section(c, y, "Brask")
+	var near: bool = pl.kit.brask_near()
+	for part in pl.ship_report():
+		var v: float = float(part.get("value", 1.0))
+		var col := V3Style.TEAL if v > 0.6 else (V3Style.AMBER if v > 0.3 else V3Style.DANGER)
+		_bar(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), "wrench", String(part.get("name", "")), v, col, String(part.get("read", "")))
+		y += V3Style.pt(39)
+	if near:
+		for it in pl.wear.ship_items():
+			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, _row_h())), main._icon_for(String(it[1])), String(it[0]).capitalize(), "", "p:" + String(it[1]), V3Style.AMBER if it[2] else V3Style.TEXT)
+			y += _row_h() + V3Style.pt(5)
+	else:
+		y = _para(c, y, "Repairs and cleaning at her ramp.", V3Style.DIM_TEXT, 9.5)
+	_done(y)
+
+
+# ------------------------------------------------------------------ JOBS: the job held, the board, clues, places, field guide
+func _draw_jobs(c: Control) -> void:
+	var b := _body()
+	var y := _top()
+	var pl = _play()
+	if pl == null:
+		y = _para(c, y + V3Style.pt(10), "No jobs yet.", V3Style.DIM_TEXT)
+		_done(y)
+		return
+	var j: Dictionary = pl.journal()
+	y = _section(c, y, "Job")
+	var job := String(j.get("job", ""))
+	y = _para(c, y, job if job != "" else "No job taken. The board is by the Halden office.", V3Style.TEXT if job != "" else V3Style.DIM_TEXT)
+	var stat := "%d credits · standing %d · %d done" % [int(j.get("credits", 0)), int(round(float(j.get("standing", 0)))), int(j.get("jobs_done", 0))]
+	y = _para(c, y, stat, V3Style.AMBER, 9.5)
+	var board: Array = j.get("board", [])
+	if not board.is_empty():
+		y = _section(c, y, "On the board")
+		for l in board:
+			y = _para(c, y, "· " + String(l), V3Style.TEXT, 10)
+	var cl: Array = j.get("clues", [])
+	if not cl.is_empty():
+		y = _section(c, y, "Heard round town")
+		for e in cl:
+			y = _para(c, y, "%s: %s" % [String(e.get("from", "")) if String(e.get("from", "")) != "" else "Someone", String(e.get("text", ""))], V3Style.TEXT, 10)
+	var places_known: Array = j.get("places", [])
+	if not places_known.is_empty():
+		y = _section(c, y, "Places · tap to be guided")
+		for pkn in places_known:
+			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), PLACE_ICON.get(pkn["kind"], "more"), String(pkn["name"]), "", "p:guide:" + String(pkn["id"]), V3Style.TEXT, String(pkn["line"]).get_slice(" · ", 2))
+			y += V3Style.pt(45)
+	var fg: Array = j.get("field_guide", [])
+	if not fg.is_empty():
+		y = _section(c, y, "Field guide")
+		for e in fg:
+			y = _para(c, y, String(e["title"]).to_upper(), V3Style.TEAL, 9)
+			y = _para(c, y - V3Style.pt(4), String(e["text"]), V3Style.TEXT, 10)
+	var fa: Array = j.get("factions", [])
+	if not fa.is_empty():
+		y = _section(c, y, "Factions")
+		for f in fa:
+			var col: Color = {"friendly": V3Style.TEAL, "hostile": V3Style.DANGER}.get(String(f["view"]), V3Style.TEXT)
+			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), "town" if f["id"] == "halden" else "danger", String(f["name"]), String(f["view"]).capitalize(), "", col, String(f["text"]))
+			y += V3Style.pt(45)
+	var heard: Array = j.get("heard", [])
+	if not heard.is_empty():
+		y = _section(c, y, "Last words")
+		for h in heard:
+			y = _para(c, y, "%s: %s" % [h[0], h[1]], V3Style.DIM_TEXT, 9.5)
+	_done(y)
+
+
+# ------------------------------------------------------------------ KIT: what he carries, the box in reach, suits
+var _art := {}
+func _item_art(id: String) -> Texture2D:
+	if _art.has(id):
+		return _art[id]
+	var path := "res://ui/item_art/%s.png" % id
+	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_art[id] = t
+	return t
+
+
+const ITEM_ICON := {"water": "water_can", "medkit": "medkit", "rope": "rope", "lamp": "lamp", "chalk": "chalk", "beacon": "beacon",
+	"crate": "crate", "scanner": "scan", "wrench": "wrench", "driver": "wrench", "pry": "wrench", "multitool": "wrench", "cutter": "wrench",
+	"sealant": "wrench", "ammo": "target", "sidearm": "target", "meal": "eat", "forage": "eat", "sample": "box", "scrap": "box",
+	"patch": "bolt", "coil": "bolt", "seal": "bolt", "filter": "bolt", "o2can": "oxygen"}
+
+
+func _kit_other(inv: Dictionary) -> String:
+	var keys: Array = (inv["stores"] as Dictionary).keys().filter(func(k): return k != "pack")
+	if keys.is_empty():
+		return ""
+	var want := kit_focus
+	if want == "brask" or want == "gear":
+		want = "brask_supplies"
+	elif want == "rover":
+		want = "rover_box"
+	if want in keys:
+		return want
+	return keys[0]
+
+
+func _draw_kit(c: Control) -> void:
+	var b := _body()
+	var pl = _play()
+	var y := _top()
+	if pl == null:
+		y = _para(c, y + V3Style.pt(10), "Starting kit: torch, water, med kit.", V3Style.DIM_TEXT)
+		_done(y)
+		return
+	var inv: Dictionary = pl.inventory()
+	var pace := "Carrying %.1f kg · pace %d%%" % [float(inv["carried_kg"]), int(round(float(inv["speed"]) * 100.0))]
+	if not inv["can_run"]:
+		pace += " · too heavy to run"
+	y = _para(c, y, pace, V3Style.AMBER if not inv["can_run"] else V3Style.DIM_TEXT, 9.5)
+	var other := _kit_other(inv)
+	if other == "":
+		y = _para(c, y, "Nothing else in reach. Her lockers are at the Brask's ramp; the rover has a box.", V3Style.DIM_TEXT, 9.5)
+	else:
+		# the stores in reach: one at a time, chips to switch
+		var keys: Array = (inv["stores"] as Dictionary).keys().filter(func(k): return k != "pack")
+		var x := b.position.x
+		for k in keys:
+			var st: Dictionary = inv["stores"][k]
+			var tw := V3Style.caps_width(String(st["title"]), 8, 600) + V3Style.pt(18)
+			if x + tw > b.end.x:
+				x = b.position.x
+				y += V3Style.pt(30)
+			var r := Rect2(Vector2(x, y), Vector2(tw, V3Style.pt(24)))
+			if _vis(r):
+				c.draw_style_box(V3Style.box(V3Style.a(V3Style.AMBER if k == other else V3Style.GLASS, 0.9 if k == other else 0.4), V3Style.a(V3Style.HAIRLINE, 0.8), 5), r)
+				V3Style.caps(c, r.position + Vector2(V3Style.pt(9), V3Style.pt(15.5)), String(st["title"]), 8, V3Style.SMOKE if k == other else V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+				_rows.append([r, "kitsel:" + String(k)])
+			x += tw + V3Style.pt(6)
+		y += V3Style.pt(30)
+		y = _grid(c, y, inv["stores"][other], other)
+	var pk: Dictionary = inv["stores"]["pack"]
+	y = _section(c, y, "%s · %d/%d" % [String(inv["pack"]["name"]), int(pk["used"]), int(pk["cap"])])
+	y = _grid(c, y, pk, "pack")
+	var worn: Dictionary = inv["worn"]
+	y = _section(c, y, "Wearing · " + String(inv["outfit"]))
+	for slot in worn:
+		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(38))), "suit", String(worn[slot]["name"]), String(slot).capitalize(), "p:kit_strip:" + String(slot) if not (inv["lockers"] as Dictionary).is_empty() else "")
+		y += V3Style.pt(43)
+	for lk in inv["lockers"]:
+		var L: Dictionary = inv["lockers"][lk]
+		if (L["pieces"] as Array).is_empty():
+			continue
+		y = _section(c, y, String(L["title"]))
+		for pc in L["pieces"]:
+			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(38))), "suit", String(pc["name"]), "Wear", "p:kit_wear:" + String(pc["id"]))
+			y += V3Style.pt(43)
+	_done(y + (V3Style.pt(50) if not _sel.is_empty() else 0.0))
+	# the picked item: a move bar pinned to the bottom of the screen (on top of the list)
+	if not _sel.is_empty() and other != "":
+		var to := other if _sel["store"] == "pack" else "pack"
+		var nm := Items.name_of(_sel["id"])
+		var bar := Rect2(Vector2(b.position.x - V3Style.pt(4), b.end.y - V3Style.pt(46)), Vector2(b.size.x + V3Style.pt(8), V3Style.pt(46)))
+		c.draw_rect(bar, V3Style.a(V3Style.SMOKE, 0.97))
+		c.draw_line(bar.position, Vector2(bar.end.x, bar.position.y), V3Style.a(V3Style.HAIRLINE, 0.8), maxf(1.0, V3Style.pt(1)))
+		var bw := (b.size.x - V3Style.pt(6)) / 3.0
+		V3Style.caps(c, Vector2(b.position.x, bar.get_center().y + V3Style.pt(3.5)), nm, 8.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, bw, 600)
+		var r1 := Rect2(Vector2(b.position.x + bw + V3Style.pt(3), bar.position.y + V3Style.pt(7)), Vector2(bw, V3Style.pt(32)))
+		var r2 := Rect2(Vector2(r1.end.x + V3Style.pt(3), r1.position.y), Vector2(bw, V3Style.pt(32)))
+		for pair in [[r1, "INTO PACK" if to == "pack" else "PUT AWAY", "kitmove:1"], [r2, "ALL OF IT", "kitmove:all"]]:
+			var rr: Rect2 = pair[0]
+			c.draw_style_box(V3Style.box(V3Style.a(V3Style.AMBER, 0.95), Color(0, 0, 0, 0), 6), rr)
+			V3Style.caps(c, Vector2(rr.position.x, rr.get_center().y + V3Style.pt(4)), pair[1], 8.5, V3Style.SMOKE, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 600)
+			_rows.push_front([rr, pair[2]])
+
+
+## a box as a 6-column grid of item cells (picture, count); returns the y below it
+func _grid(c: Control, y: float, st: Dictionary, key: String) -> float:
+	var b := _body()
+	var cols := 6
+	var gap := V3Style.pt(5)
+	var cell := (b.size.x - gap * (cols - 1)) / cols
+	var items: Array = st["items"]
+	var rows := maxi(1, int(ceil(items.size() / float(cols))))
+	var area := Rect2(Vector2(b.position.x, y), Vector2(b.size.x, rows * (cell + gap)))
+	for k in rows * cols:
+		var r := Rect2(Vector2(b.position.x + (k % cols) * (cell + gap), y + (k / cols) * (cell + gap)), Vector2(cell, cell))
+		if not _vis(r):
+			continue
+		var has := k < items.size()
+		var picked: bool = has and not _sel.is_empty() and _sel["store"] == key and _sel["id"] == items[k]["id"]
+		c.draw_style_box(V3Style.box(V3Style.a(V3Style.GLASS, 0.45 if has else 0.18), V3Style.a(V3Style.AMBER if picked else V3Style.HAIRLINE, 1.0 if picked else 0.5), 5), r)
+		if not has:
+			continue
+		var it: Dictionary = items[k]
+		var tex := _item_art(String(it["id"]))
+		if tex != null:
+			var ir := r.grow(-V3Style.pt(4))
+			c.draw_texture_rect(tex, ir, false)
+		else:
+			V3Style.icon(c, ITEM_ICON.get(String(it["id"]), "cargo"), r.get_center(), 18, V3Style.TEXT)
+		if int(it["n"]) > 1:
+			var ns := "%d" % int(it["n"])
+			var nw := V3Style.text_size(ns, 9, 600).x
+			V3Style.text(c, Vector2(r.end.x - nw - V3Style.pt(4), r.end.y - V3Style.pt(4)), ns, 9, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+		_rows.append([r, "kitcell:%s:%s" % [key, String(it["id"])]])
+	if _vis(Rect2(area.position, Vector2(area.size.x, minf(area.size.y, V3Style.pt(10))))):
+		_rows.append([area, "kitarea:" + key])
+	if items.is_empty() and _vis(Rect2(Vector2(b.position.x, y), Vector2(b.size.x, cell))):
+		V3Style.caps(c, Vector2(b.position.x, y + cell * 0.5 + V3Style.pt(3)), "Empty", 8, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 600)
+	return y + rows * (cell + gap) + V3Style.pt(4)
+
+
+func _kit_tap(id: String) -> void:
+	var a := id.split(":")
+	var pl = _play()
+	if pl == null:
+		return
+	match a[0]:
+		"kitsel":
+			kit_focus = {"brask_supplies": "brask_supplies", "brask_locker": "brask_locker", "brask_hold": "brask_hold", "rover_box": "rover"}.get(a[1], a[1])
+			_sel = {}
+		"kitcell":
+			if not _sel.is_empty() and _sel["store"] != a[1]:
+				_move(_sel["store"], a[1], _sel["id"], 1)
+			elif not _sel.is_empty() and _sel["id"] == a[2]:
+				_sel = {}
+			else:
+				_sel = {"store": a[1], "id": a[2]}
+		"kitarea":
+			if not _sel.is_empty() and _sel["store"] != a[1]:
+				_move(_sel["store"], a[1], _sel["id"], 1)
+		"kitmove":
+			if _sel.is_empty():
+				return
+			var inv: Dictionary = pl.inventory()
+			var other := _kit_other(inv)
+			var to := other if _sel["store"] == "pack" else "pack"
+			var n := 1
+			if a[1] == "all":
+				n = 0
+				for it in inv["stores"][_sel["store"]]["items"]:
+					if it["id"] == _sel["id"]:
+						n = int(it["n"])
+			_move(_sel["store"], to, _sel["id"], maxi(n, 1))
+
+
+func _move(from: String, to: String, id: String, n: int) -> void:
+	var pl = _play()
+	var t: String = pl.press("kit_move:%s:%s:%s:%d" % [from, to, id, n])
+	if t != "":
+		hud.toast(t, 2.0)
+	# keep it picked while some is left where it was
+	var left := false
+	for it in pl.inventory()["stores"].get(from, {}).get("items", []):
+		if it["id"] == id:
+			left = true
+	if not left:
+		_sel = {}
+
+
+# ------------------------------------------------------------------ YOU: body, then settings
 func _draw_you(c: Control) -> void:
 	var b := _body()
-	var y := _section(c, b.position.y + V3Style.pt(4), "Vitals")
-	var v: Dictionary = main.ui_vitals() if main.has_method("ui_vitals") else {"health": 1.0, "oxygen": 1.0}
-	_bar(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), "health", "Health", v.get("health", 1.0), V3Style.DANGER)
-	y += V3Style.pt(40)
-	_bar(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), "oxygen", "Oxygen", v.get("oxygen", 1.0), V3Style.TEAL)
-	y += V3Style.pt(44)
-	y = _section(c, y, "Settings and test")
+	var y := _section(c, _top(), "Body")
+	var pl = _play()
+	if pl != null:
+		var st: Dictionary = pl.body_status()
+		var bars := [["health", "Health", st.get("health", 1.0), V3Style.DANGER], ["drink", "Water", st.get("water", 1.0), V3Style.TEAL],
+			["eat", "Food", st.get("food", 1.0), V3Style.AMBER], ["rest", "Rest", st.get("rest", 1.0), V3Style.TEXT]]
+		for e in bars:
+			_bar(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), e[0], e[1], float(e[2]), e[3])
+			y += V3Style.pt(39)
+		var line := "Canteen %.1f / %.1f L · air %d °C" % [float(st.get("canteen", 0.0)), float(st.get("canteen_max", 1.0)), int(round(float(st.get("temp", 20.0))))]
+		if String(st.get("injury", "")) != "":
+			line += " · " + String(st["injury"]) + " hurt"
+		y = _para(c, y, line, V3Style.DIM_TEXT, 9.5)
+		var eff: Array = st.get("effects", [])
+		for e in eff:
+			var warn: bool = e.size() > 1 and e[1]
+			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), "danger" if warn else "health", String(e[0]), "", "", V3Style.DANGER if warn else V3Style.TEAL)
+			y += V3Style.pt(39)
+		var acts: Array = pl.body.self_items()
+		if not acts.is_empty():
+			y = _section(c, y, "Look after yourself")
+			for it in acts:
+				_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, _row_h())), main._icon_for(String(it[1])), String(it[0]).capitalize(), "", "p:" + String(it[1]), V3Style.AMBER if it[2] else V3Style.TEXT)
+				y += _row_h() + V3Style.pt(5)
+	else:
+		var v: Dictionary = main.ui_vitals() if main.has_method("ui_vitals") else {"health": 1.0, "oxygen": 1.0}
+		_bar(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), "health", "Health", v.get("health", 1.0), V3Style.DANGER)
+		y += V3Style.pt(40)
+	y = _section(c, y + V3Style.pt(4), "Settings and test")
 	var rows: Array = main.ui_test_rows() if main.has_method("ui_test_rows") else []
 	for it in rows:
-		var r := Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(36)))
-		if y + r.size.y > b.end.y:
-			break
-		_list_row(c, r, it.get("icon", "more"), it["label"], it.get("value", ""), it.get("id", ""))
+		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(36))), it.get("icon", "more"), it["label"], it.get("value", ""), it.get("id", ""))
 		y += V3Style.pt(41)
+	_done(y)

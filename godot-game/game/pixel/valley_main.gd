@@ -168,6 +168,26 @@ func _unstick_late() -> void:
 	# after the save's own deferred placing (the parked ship) has run
 	await get_tree().process_frame
 	_unstick()
+	_wire_play()
+
+
+## the gameplay's voices reach the interface: speech = bubbles, notices = toasts (a death = a big centre line)
+func _wire_play() -> void:
+	if play == null or hud == null:
+		return
+	play.said.connect(func(who, nm, text): hud.say(who, nm, text, clampf(2.5 + text.length() * 0.045, 3.0, 7.0)))
+	play.noted.connect(_on_note)
+	var cr: String = play.crash_report() if play.has_method("crash_report") else ""
+	if cr != "":
+		var first := cr.split("\n")[0]
+		hud.toast(first, 5.0)
+
+
+func _on_note(t: String) -> void:
+	if t.begins_with("You died") or t.begins_with("You wake") or t.begins_with("Day "):
+		hud.headline(t)
+	else:
+		hud.toast(t, clampf(2.0 + t.length() * 0.04, 2.5, 6.0))
 
 
 func _setup_input() -> void:
@@ -1060,6 +1080,9 @@ func _rover_extras(aboard: bool) -> Array:
 
 
 func ui_press(id: String) -> void:
+	if id.begins_with("p:"):
+		_play_press(id.substr(2))
+		return
 	match id:
 		"fly":
 			if _near_ship() or flight.phase == "ground" and _parked and _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) < 40.0:
@@ -1090,8 +1113,10 @@ func ui_press(id: String) -> void:
 		"torch":
 			torch_off = not torch_off
 			hud.toast("Torch off" if torch_off else "Torch on")
-		"map", "crew", "cargo", "you":
+		"map", "crew", "kit", "jobs", "you":
 			hud.device.open(id)
+		"cargo":
+			hud.device.open("kit")
 		"photo":
 			hud.hidden_t = 6.0
 		"think":
@@ -1115,6 +1140,9 @@ func ui_targets() -> Array:
 
 
 func target_at(id: String) -> Vector3:
+	if id.begins_with("m:"):
+		var m := _marker(id.substr(2))
+		return (m["pos"] as Vector3) - Vector3(0, 1.0, 0) if not m.is_empty() else captain.global_position
 	match id:
 		"ship":
 			return _ship_at + Vector3(0, 4, 0)
@@ -1124,15 +1152,27 @@ func target_at(id: String) -> Vector3:
 
 
 func target_name(id: String) -> String:
+	if id.begins_with("m:"):
+		var m := _marker(id.substr(2))
+		var nm := String(m.get("title", m.get("name", "")))
+		if nm == "":
+			nm = {"kit_brask": "Brask", "kit_rover": "Burro", "job_board": "Job board", "camp": "Camp", "cave_pit": "The pit", "scour_stash": "Scour camp"}.get(String(m.get("key", "")), "")
+		if nm == "" and not (m.get("items", []) as Array).is_empty():
+			nm = String(m["items"][0][0]).capitalize()
+		return nm
 	return {"captain": "You", "ship": "Brask", "rover": "Burro"}.get(id, id)
 
 
 func ring_items(target: String) -> Array:
+	if target.begins_with("m:"):
+		var m := _marker(target.substr(2))
+		var out := []
+		for it in m.get("items", []):
+			out.append(_ring_item(it))
+		return out
 	match target:
 		"captain":
-			return [{"id": "think", "label": "Think", "icon": "talk"}, {"id": "torch", "label": "Torch " + ("on" if torch_off else "off"), "icon": "torch"},
-				{"id": "map", "label": "Map", "icon": "map"}, {"id": "crew", "label": "Crew", "icon": "crew"},
-				{"id": "cargo", "label": "Cargo", "icon": "cargo"}, {"id": "photo", "label": "Photo", "icon": "camera"}]
+			return _captain_ring()
 		"ship":
 			var items := [{"id": "look_ship", "label": "Look", "icon": "scan"}, {"id": "map", "label": "Map", "icon": "map"}]
 			if _near_ship():
@@ -1154,6 +1194,8 @@ func ui_tap(p: Vector2) -> void:
 	var cam: Camera3D = rig.camera
 	if captain.visible and p.distance_to(cam.unproject_position(captain.global_position + Vector3(0, 0.9, 0))) < V3Style.pt(30):
 		_think()
+		return
+	if play and captain.visible and _tap_play(p):
 		return
 	var best: Node3D = null
 	var bd: float = V3Style.pt(28)
@@ -1309,3 +1351,177 @@ func ui_device_press(id: String) -> void:
 			hud.hidden_t = 6.0
 		"t_readout":
 			show_readout = not show_readout
+
+
+
+# ------------------------------------------------------------------ the gameplay through the interface (round 2)
+## a gameplay press from a ring, a floating icon or a device row: some open a screen, the rest answer in a line
+func _play_press(id: String) -> void:
+	if play == null:
+		return
+	if id.begins_with("kit_open:"):
+		var which := id.split(":")[1]
+		hud.device.kit_focus = "" if which == "pack" else which
+		hud.device.open("kit")
+		return
+	var r: String = play.press(id)
+	if r != "" and not hud.said_recently(r):       # a line someone already spoke in a bubble isn't toasted again
+		play.note(r)
+
+
+var _marks: Array = []
+var _marks_t := 0.0
+## floating icons for the HUD: the gameplay's markers (nearest first), refreshed a few times a second
+func ui_markers() -> Array:
+	if play == null or flight.phase != "ground":
+		return []
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _marks_t > 0.2:
+		_marks_t = now
+		_marks = play.markers()
+	return _marks
+
+
+func _marker(key: String) -> Dictionary:
+	for m in ui_markers():
+		if m["key"] == key:
+			return m
+	if play:
+		for m2 in play.markers():
+			if m2["key"] == key:
+				return m2
+	return {}
+
+
+## a gameplay item [label, id, main] as a ring entry
+func _ring_item(it: Array) -> Dictionary:
+	var lb := String(it[0])
+	return {"id": "p:" + String(it[1]), "label": _short(lb), "icon": _icon_for(String(it[1]), lb), "main": bool(it[2]) if it.size() > 2 else false}
+
+
+## ring captions stay short: the first two words of long ones
+func _short(lb: String) -> String:
+	var w := lb.split(" ", false)
+	if w.size() <= 2 or lb.length() <= 12:
+		return lb.capitalize() if lb == lb.to_upper() else lb
+	var t := " ".join(w.slice(0, 2))
+	if w[1] in ["+", "&", "-", "AND"]:
+		t = w[0]
+	if w[0] in ["THE", "A", "ALL", "USE", "SET", "TAKE", "RUN", "LET", "CREW:", "HELP", "CALL"]:
+		t = " ".join(w.slice(0, 3)) if lb.length() > 16 else lb
+	return t.capitalize() if t == t.to_upper() else t
+
+
+const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medkit", "camp": "camp", "camp_strike": "camp",
+	"sleep": "rest", "fill": "water_can", "forage": "tree", "scrap": "wrench", "sample": "scan", "buy": "cargo", "sell": "cargo",
+	"scan": "scan", "scan_life": "ping", "scan_focus": "eye", "guide": "waypoint", "guide_off": "close",
+	"status": "eye", "fire_rule": "target", "aim": "target", "search": "search", "let_go": "hand", "stash": "box", "help_up": "medkit",
+	"cave_rig": "rope", "cave_climb": "down", "cave_rope_take": "rope", "cave_look_pit": "eye", "lamp_set": "lamp", "lamp_take": "lamp",
+	"rope_rig": "rope", "rope_take": "rope", "repair": "wrench", "clean": "water", "ship_lights": "sun",
+	"kit_open": "cargo", "kit_move": "cargo", "kit_wear": "suit", "kit_strip": "suit", "kit_set": "suit", "kit_pack": "cargo",
+	"find": "search", "tool": "wrench", "tool_stop": "close", "look": "eye", "chalk": "chalk", "beacon": "beacon", "beacon_take": "beacon",
+	"talk": "talk", "ask": "more", "crew": "crew", "crew_all": "crew"}
+
+
+func _icon_for(id: String, label := "") -> String:
+	var head := id.split(":")[0]
+	if head == "status" and id.length() > 7:
+		return {"relaxed": "relax", "sneak": "sneak", "combat": "target"}.get(id.substr(7), "eye")
+	if head == "crew" or head == "crew_all":
+		var o := id.split(":")[1] if id.split(":").size() > 1 else ""
+		return {"follow": "you", "hold": "hand", "ship": "ship", "come": "crew"}.get(o, "crew")
+	if head.begins_with("job"):
+		if "load" in head:
+			return "crate"
+		if "search" in head:
+			return "search"
+		if "survey" in head:
+			return "scan"
+		if "follow" in head:
+			return "you"
+		if "talk" in head:
+			return "talk"
+		return "journal"
+	if head == "kit_open" and id.ends_with("gear"):
+		return "suit"
+	return _ICON_BY.get(head, "more")
+
+
+## which group of the captain's ring an entry joins (crowded rings fold, Grigor's V2 rule: radial, icons, groups fan out)
+func _group_of(id: String) -> String:
+	var head := id.split(":")[0]
+	if head in ["status", "fire_rule"]:
+		return "Mode"
+	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "forage", "scrap", "sample"]:
+		return "Body"
+	if head in ["scan_life", "scan_focus", "scan"]:
+		return "Scan"
+	if head in ["crew", "crew_all"]:
+		return "Crew"
+	return "Kit"
+
+
+const _GROUP_ICON := {"Mode": "eye", "Body": "health", "Scan": "scan", "Crew": "crew", "Kit": "cargo"}
+
+
+func _captain_ring() -> Array:
+	var top := [{"id": "think", "label": "Think", "icon": "talk"}, {"id": "torch", "label": "Torch " + ("on" if torch_off else "off"), "icon": "torch"},
+		{"id": "map", "label": "Map", "icon": "map"}]
+	if play == null:
+		return top + [{"id": "crew", "label": "Crew", "icon": "crew"}, {"id": "cargo", "label": "Cargo", "icon": "cargo"}, {"id": "photo", "label": "Photo", "icon": "camera"}]
+	var groups := {}
+	var order := []
+	for it in play.self_items():
+		var e := _ring_item(it)
+		if e["main"]:
+			top.append(e)                          # urgent (thirsty, bleeding, the away team): straight on the ring
+			continue
+		var g := _group_of(String(it[1]))
+		if not groups.has(g):
+			groups[g] = []
+			order.append(g)
+		groups[g].append(e)
+	for g in order:
+		var items: Array = groups[g]
+		if items.size() == 1:
+			top.append(items[0])
+		else:
+			top.append({"id": "grp", "label": g, "icon": _GROUP_ICON.get(g, "more"), "group": items})
+	top.append({"id": "photo", "label": "Photo", "icon": "camera"})
+	return top
+
+
+## a tap on a raider turns him onto them (combat), a tap on a named person talks to them
+func _tap_play(p: Vector2) -> bool:
+	var cam: Camera3D = rig.camera
+	var best := ""
+	var bd: float = V3Style.pt(30)
+	for h in play.combat.hostiles():
+		if not (String(h["state"]) in ["calm", "warn", "alert"]):
+			continue
+		var n: Node3D = h["node"]
+		if n == null or not n.visible or cam.is_position_behind(n.global_position):
+			continue
+		var d := p.distance_to(cam.unproject_position(n.global_position + Vector3(0, 0.9, 0)))
+		if d < bd:
+			bd = d
+			best = "aim:" + String(h["id"])
+	for pr in play.people.people:
+		if not play.people.shown(pr):
+			continue
+		var n2: Node3D = play.people.node_of(pr)
+		if n2 == null or not n2.visible or cam.is_position_behind(n2.global_position):
+			continue
+		var d2 := p.distance_to(cam.unproject_position(n2.global_position + Vector3(0, 0.9, 0)))
+		if d2 < bd:
+			bd = d2
+			best = "talk:" + String(pr["id"])
+	if best == "":
+		return false
+	if best.begins_with("talk:"):
+		var pr2: Dictionary = play.people.by_id[best.substr(5)]
+		if play.people.pos_of(pr2).distance_to(captain.global_position) > V3People.TALK_R + 2.0:
+			hud.say(captain, "", "Too far to talk. Walk over first.", 2.5, "thought")
+			return true
+	_play_press(best)
+	return true

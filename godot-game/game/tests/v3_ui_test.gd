@@ -91,10 +91,10 @@ func _process(_d):
 		120:
 			ok(hud.device.is_open() and hud.device.tab == "map", "device opens on the map")
 			# tap the CREW tab
-			var crew_r: Rect2 = hud.device._tabs()[1][3]
+			var crew_r: Rect2 = hud.device._tabs()[3][3]
 			touch(5, crew_r.get_center(), true)
 		122:
-			touch(5, hud.device._tabs()[1][3].get_center(), false)
+			touch(5, hud.device._tabs()[3][3].get_center(), false)
 		124:
 			ok(hud.device.tab == "crew", "CREW tab")
 			var map_r: Rect2 = hud.device._tabs()[0][3]
