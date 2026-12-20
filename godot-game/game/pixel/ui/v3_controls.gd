@@ -123,6 +123,8 @@ func ground_hit(sp: Vector2):
 ## each frame, before the walk / drive / flight step: the goal drives the stick when no thumb is on it
 func pre(delta: float) -> void:
 	_arrive_t = maxf(_arrive_t - delta, 0.0)
+	if main.rover:
+		main.rover.no_reverse = false
 	if goto == null:
 		return
 	var mv := mover()
@@ -160,6 +162,7 @@ func pre(delta: float) -> void:
 			mag = 1.0 if dist > 14.0 else (0.84 if dist > 1.5 else 0.5)    # far = run, near = walk, last steps slow
 		"rover":
 			mag = clampf(dist / 25.0, 0.35, 1.0)
+			main.rover.no_reverse = dist > 30.0          # a short hop back = reverse; far behind = turn round
 			# off the gas once she could only just stop in time (thumb-off brakes at ~4 m/s2)
 			if absf(float(main.rover.speed)) > sqrt(2.0 * 3.4 * maxf(dist - near * 0.5, 0.0)):
 				var fwd := Vector2(cos(main.rover.heading), -sin(main.rover.heading))

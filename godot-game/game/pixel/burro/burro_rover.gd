@@ -38,6 +38,8 @@ var speed := 0.0
 var steer := 0.0
 var driving := false           # the captain is at the wheel
 var directional := true        # the stick points where to go (Grigor 12-20); false = up gas, sides steer
+var backing := false           # directional: pushed against her nose, she is reversing
+var no_reverse := false        # tap-to-go far behind her: turn round instead of backing all the way
 var aboard := false            # the captain is in the rover (driving or riding)
 var auto_to = null             # Vector2: Rook drives here
 var picking := false           # next tap on the land = where Rook drives
@@ -543,8 +545,20 @@ func _process(delta: float) -> void:
 			var w3 := (r * st.x + u * st.y).normalized()
 			var want_h := atan2(-w3.z, w3.x)
 			var da := angle_difference(heading, want_h)
-			want_steer = clampf(da * 1.6, -STEER_MAX, STEER_MAX)
-			throttle = mg * (0.3 + 0.7 * maxf(0.0, cos(da)))
+			# Grigor 12-20 21:32Z: push the opposite way to her nose and she backs up (tail first, wheels turned
+			# the other way) instead of swinging round; once backing, she keeps backing until he pushes ahead again
+			var start_back := absf(da) > 2.1 and speed < 3.0 and not no_reverse
+			if (backing and absf(da) > PI * 0.5 and not no_reverse) or start_back:
+				backing = true
+				var db := angle_difference(heading + PI, want_h)
+				want_steer = clampf(-db * 1.6, -STEER_MAX, STEER_MAX)
+				throttle = -mg * (0.3 + 0.7 * maxf(0.0, cos(db)))
+			else:
+				backing = false
+				want_steer = clampf(da * 1.6, -STEER_MAX, STEER_MAX)
+				throttle = mg * (0.3 + 0.7 * maxf(0.0, cos(da)))
+		else:
+			backing = false
 	elif driving:
 		var st: Vector2 = main._stick
 		throttle = st.y
