@@ -153,35 +153,98 @@ void fragment() {
 	vec3 o = paint_light_dir(base, n, vis, sun_dir) * cao   // the land takes the true low sun: ripples and slopes rake
 		 + base * (lamp_light(lp + n * 0.05, n) + glow_light(lp, n, TIME)) * mix(1.0, cao, 0.4);
 	o += vec3(1.0, 0.70, 0.36) * lens * pad_lit * 1.4;
-	// water: sky reflection, ripples, sun and lamp glints
+	// water (phase 2 round 4): a creek you can see into and that mirrors its banks.
+	//  depth bands  - the bed shows through the shallows (tinted teal), deeper water darkens in a few stepped bands
+	//                 with dithered edges, like painted pixel water
+	//  reflections  - the camera's ray bounces off the water and marches the height buffer and the land: banks,
+	//                 rocks, trees, people and the ship show upside down in it, wobbling with the ripples
+	//  flow         - light streaks drift downstream along the creek, the shoreline laps, sun glitter sparkles,
+	//                 caustic light nets the sunny shallows, lamps and the sun glint in it
 	float wd = k.g * 2.0;
 	if (wd > 0.04) {
 		float t = TIME * time_k;
-		vec2 rp = xz * 1.3 + vec2(t * 0.6, 0.0);
-		float rip = px_noise(rp) * 0.6 + px_noise(rp * 2.7 - vec2(t * 0.9, t * 0.3)) * 0.4;
-		vec3 deep = vec3(0.18, 0.26, 0.30);
-		vec3 skyr = sky_color.rgb * 0.9 + sun_color.rgb * 0.15;
-		vec3 wc = mix(deep, skyr, 0.45 + rip * 0.3);
-		// glints: sun + glow lamps mirrored in the water
-		vec3 v = normalize((INV_VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
-		vec3 wn = normalize(vec3((rip - 0.5) * 0.25, 1.0, (px_noise(rp + 5.0) - 0.5) * 0.25));
+		// downstream (the creek runs from the forest down to the pool: towards -x) along its own curve
+		float dzx = 70.0 / 340.0 * cos(xz.x / 340.0 + 0.6) + 28.0 / 97.0 * cos(xz.x / 97.0 + 2.0);
+		vec2 fl = -normalize(vec2(1.0, dzx));
+		vec2 fs = vec2(dot(xz, fl), dot(xz, vec2(-fl.y, fl.x)));     // along, across
+		vec2 rp = fs * vec2(0.9, 1.6) - vec2(t * 0.8, 0.0);
+		float rip = px_noise(rp) * 0.6 + px_noise(rp * 2.3 - vec2(t * 1.1, t * 0.2)) * 0.4;
+		vec2 slope2 = vec2(px_noise(rp + 7.0) - 0.5, rip - 0.5) * 0.5;
+		vec3 wn = normalize(vec3(fl.x * slope2.x - fl.y * slope2.y, 1.0, fl.y * slope2.x + fl.x * slope2.y));
+		// depth: stepped bands with an ordered dither between them
+		float depth = clamp((wd - 0.04) / 0.9, 0.0, 1.0);
+		const float BY[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+		float by = BY[(int(FRAGCOORD.y) % 4) * 4 + int(FRAGCOORD.x) % 4] / 16.0;
+		float band = floor(depth * 4.0 + by * 0.85) / 4.0;
+		vec3 bed = base * vec3(0.78, 0.92, 0.94);
+		// caustics: a moving light net on the sunny bed, strongest in the shallows
+		float cn = abs(px_noise(xz * 1.4 + vec2(t * 0.35, t * 0.2)) - px_noise(xz * 1.9 - vec2(t * 0.25, -t * 0.3)));
+		bed *= 1.0 + (1.0 - smoothstep(0.0, 0.07, cn)) * 0.55 * vis * (1.0 - band) * detail;
+		vec3 teal = vec3(0.17, 0.42, 0.40);
+		vec3 deep = vec3(0.06, 0.18, 0.22);
+		vec3 body = mix(mix(bed, teal, 0.22 + 0.5 * band), deep, band * band);
+		vec3 lit_body = body * (sun_color.rgb * mix(0.35, 1.0, vis) * max(sun_dir.y, 0.15) * 1.3 + sky_color.rgb * 0.45);
+		// the mirror: march the bounced view ray up the bank
+		vec3 fwd = -normalize(INV_VIEW_MATRIX[2].xyz);
+		vec3 R = normalize(vec3(fwd.x, -fwd.y, fwd.z));
+		vec3 o0 = vec3(xz.x + wn.x * 1.2, wpos.y + sink + 0.05, xz.y + wn.z * 1.2);
+		float hit = 0.0;
+		float hit_obj = 0.0;
+		float hit_d = 0.0;
+		float tt = 0.6;
+		for (int i = 0; i < 14; i++) {
+			vec3 q = o0 + R * tt;
+			float land = height(q.xz);
+			float top = land;
+			if (hf_mode > 0.5) {
+				vec2 uv = (q.xz - hf_rect.xy) / hf_rect.z;
+				if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
+					vec2 tr = texture(hf_top, uv).rg;
+					if (tr.r + tr.g > 0.0) {
+						top = max(top, hf_dec(tr));
+					}
+				}
+			}
+			if (top > q.y) {
+				hit = 1.0;
+				hit_obj = step(land + 0.5, top);
+				hit_d = tt;
+				break;
+			}
+			tt *= 1.32;
+		}
+		float low_sun = 1.0 - smoothstep(0.1, 0.5, sun_dir.y);
+		vec3 skyr = mix(sky_color.rgb * vec3(0.82, 1.0, 1.18), sun_color.rgb, 0.18 + 0.45 * low_sun) * (0.95 + 0.45 * low_sun);
+		vec3 bank = mix(base * 0.85, vec3(0.30, 0.36, 0.26) * (0.6 + 0.4 * max(sun_dir.y, 0.0)), hit_obj);
+		bank *= mix(sun_color.rgb * 0.8 + sky_color.rgb * 0.3, vec3(1.0), 0.4);
+		vec3 refl = mix(skyr, bank * 0.75, hit * (1.0 - smoothstep(14.0, 24.0, hit_d)));
+		float fres = mix(0.14, 0.5, band) + 0.2 * low_sun;
+		vec3 wc = mix(lit_body, refl, fres);
+		// streaks drifting downstream (sky-bright), broken up so they read as moving water, not stripes
+		float st = px_noise(vec2(fs.x * 0.22 - t * 0.9, fs.y * 2.2));
+		wc = mix(wc, skyr * 1.15 + vec3(0.04), step(0.885, st) * step(0.3, depth) * 0.42 * detail);
+		// sun glitter: single pixels that flash where the rippled surface mirrors the sun
+		vec3 v = -fwd;
 		vec3 r = reflect(-v, wn);
-		float sg = pow(max(0.0, dot(r, sun_dir)), 60.0) * vis;
-		wc += sun_color.rgb * sg * 1.5;
+		float sg = pow(max(0.0, dot(r, sun_dir)), 10.0) * vis;
+		float gl = step(0.955, px_hash(floor(xz * 5.0) + floor(t * 7.0) * 13.1));
+		wc += sun_color.rgb * sg * gl * 1.6 + sun_color.rgb * pow(max(0.0, dot(r, sun_dir)), 60.0) * vis * 0.6;
 		for (int i = 0; i < 16; i++) {
 			if (i >= glow_n) break;
 			vec3 tl = glow_p[i].xyz - wpos;
 			float dl = length(tl);
 			if (dl < glow_p[i].w * 2.5) {
 				float g = pow(max(0.0, dot(r, tl / dl)), 24.0);
-				wc += glow_c[i].rgb * g * 0.6 * (1.0 - dl / (glow_p[i].w * 2.5));
+				wc += glow_c[i].rgb * g * 0.7 * (1.0 - dl / (glow_p[i].w * 2.5));
 			}
 		}
 		wc += base * lamp_light(wpos, vec3(0.0, 1.0, 0.0)) * 0.5;
-		float a = smoothstep(0.04, 0.3, wd);
-		o = mix(o, wc * mix(0.55, 1.0, vis), a);
-		// foam / bright edge where the water meets the bank
-		o += vec3(0.08) * (smoothstep(0.04, 0.1, wd) - smoothstep(0.1, 0.2, wd)) * detail;
+		float a = smoothstep(0.04, 0.16, wd);
+		o = mix(o, wc, a);
+		// the shoreline laps: a broken pale line that creeps up the bank and back
+		float lap = 0.075 + 0.025 * sin(t * 1.3 + fs.x * 0.45);
+		float foam = (1.0 - smoothstep(0.0, 0.018, abs(wd - lap))) * step(0.35, px_hash(floor(xz * 4.0)));
+		o = mix(o, mix(skyr, vec3(0.92, 0.90, 0.84), 0.6) * max(mix(0.45, 1.0, vis) * max(sun_dir.y + 0.3, 0.2), 0.25), foam * 0.7 * detail);
 	}
 	// height lines: thin every 10 m, darker every 50 m, fading as the view widens
 	float lk = lines * (1.0 - smoothstep(110.0, 320.0, view_m)) * (1.0 - smoothstep(0.02, 0.3, k.g));
