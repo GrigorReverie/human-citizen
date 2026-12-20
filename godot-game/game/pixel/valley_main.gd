@@ -368,7 +368,7 @@ func _shared(delta: float) -> void:
 		for l in walk_in.lamps():
 			lamps.append([at.distance_to(l[0]) - 30.0, l])      # the room's own lamps first while inside
 	# the parked ship: red nav lights at the pod tips, the open ramp glowing warm
-	if _parked:
+	if _parked and (play == null or play.ship_lights()):
 		var s := _ship_at
 		for o in [Vector3(20, 9, 13), Vector3(20, 9, -13), Vector3(-16, 9, 13), Vector3(-16, 9, -13)]:
 			lamps.append([at.distance_to(s + o), [s + o, Color(1.0, 0.12, 0.08) * 1.4 * night, 7.0, 0.0]])
@@ -757,14 +757,14 @@ func _walk(delta: float) -> void:
 		if play:
 			np = play.step(captain.position, np)
 		var k := ground.kinds_at(np.x, np.z)
-		if k.g < 0.45 and not _solid(np):        # deep water and ship hulls stop him
+		if (k.g < 0.45 or (play != null and play.can_swim())) and not _solid(np):        # deep water (unless he can swim) and ship hulls stop him
 			captain.position = np
 		cs.facing = Vector2(dir.x, dir.z)
 		captain.facing = cs.facing
 	captain.position.y = ground.height_at(captain.position.x, captain.position.z)
 	var kk := ground.kinds_at(captain.position.x, captain.position.z)
 	cs.ground = &"wade" if kk.g > 0.06 else &""
-	cs.sink = clampf(kk.g * 2.0 - 0.1, 0.0, 0.6)
+	cs.sink = clampf(kk.g * 2.0 - 0.1, 0.0, 1.2 if (play != null and kk.g >= 0.45) else 0.6)      # swimming: head and shoulders
 	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, play.stance() if play else 0)
 
 

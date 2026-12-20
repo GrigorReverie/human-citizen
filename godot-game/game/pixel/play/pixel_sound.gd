@@ -214,3 +214,34 @@ func _ships(dt: float) -> void:
 ## no jumping or falling in the valley yet (Version 2's grunts come back with the rough-ground moves, round G5)
 func _captain(dt: float) -> void:
 	pass
+
+
+# ------------------------------------------------------------------ fights: Version 2's shot sounds from V3Combat (round G7)
+var _v3_aim := false
+var _v3_mag := -1
+func _combat() -> void:
+	var cb = sys.get("combat") if sys != null else null
+	if cb == null:
+		return
+	var ready: bool = cb.gun_ready()
+	if ready and not _v3_aim:
+		play("aim", 1.0)
+	_v3_aim = ready
+	if _v3_mag >= 0 and cb.mag > _v3_mag:
+		play("reload", 1.0)
+	_v3_mag = cb.mag
+	var cp := ear()
+	for sh in cb.shots:
+		if sh.has("heard"):
+			continue
+		sh["heard"] = true
+		_shot(sh, cp)
+
+
+# ------------------------------------------------------------------ sound baking kept light (world thread 12-20: the
+# 4 ms a frame bake cost ~10 fps for the first 20 s). 1 ms a frame while he moves or flies, the full 4 ms only while
+# he stands still on foot (nothing on screen is moving fast then).
+func _build(budget_us: int) -> void:
+	var st = main.get("_stick")
+	var still: bool = main.captain.visible and not (st is Vector2 and (st as Vector2).length() > 0.08)
+	super._build(budget_us if still else mini(budget_us, 1000))

@@ -68,6 +68,9 @@ func step(from: Vector3, to: Vector3) -> Vector3:
 	if on_rope:
 		return to
 	var s := slope_at(from, mv)
+	# out of the water he can always scramble up a steep creek bank (world thread 12-20: never trapped in the creek)
+	if main.ground.kinds_at(from.x, from.z).g > 0.06 and s <= DOWN_MAX:
+		return to
 	if s > UP_MAX:
 		_say("Too steep to climb. A rope would do it.")
 		return from
@@ -85,6 +88,8 @@ func _say(t: String) -> void:
 
 
 func speed_factor() -> float:
+	if swimming:
+		return 0.45
 	if on_rope:
 		return 0.35
 	if slope_ahead > SCRAMBLE:
@@ -95,7 +100,34 @@ func speed_factor() -> float:
 
 
 func can_run() -> bool:
-	return not on_rope and absf(slope_ahead) < SCRAMBLE
+	return not on_rope and not swimming and absf(slope_ahead) < SCRAMBLE
+
+
+# ------------------------------------------------------------------ swimming (round G7: Version 2 let him swim deep water)
+## deep water (the creek's middle, the seep pool) is swimmable with a light enough load: slow, no running, tiring,
+## a head and shoulders above the surface (harder to see); a heavy pack keeps him to the bank
+const SWIM_KG := 14.0
+var swimming := false
+
+
+func can_swim() -> bool:
+	return play.kit.carried_kg() <= SWIM_KG and not play.body.dead
+
+
+func _swim_tick(delta: float, cp: Vector3) -> void:
+	var deep: bool = main.ground.kinds_at(cp.x, cp.z).g >= 0.45
+	if deep and not swimming:
+		play.note("You swim. Slow going in your boots.")
+	swimming = deep
+	if swimming:
+		play.body.rest = maxf(0.0, play.body.rest - delta * 0.004)
+
+
+## the valley asks before every step into deep water
+func swim_block_note() -> void:
+	if _say_t <= 0.0:
+		_say_t = 4.0
+		play.note("Too much on your back to swim with. Lighten the pack.")
 
 
 func _process(delta: float) -> void:
@@ -104,9 +136,11 @@ func _process(delta: float) -> void:
 	_say_t = maxf(0.0, _say_t - delta)
 	if not main.captain.visible:
 		on_rope = false
+		swimming = false
 		slope_ahead = 0.0
 		return
 	var cp: Vector3 = main.captain.global_position
+	_swim_tick(delta, cp)
 	slope_ahead = slope_at(cp, main.captain.facing)
 	on_rope = not rope_near(cp).is_empty()
 	# picking his way down steep ground: now and then a foot goes
