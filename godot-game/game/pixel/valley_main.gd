@@ -1193,9 +1193,9 @@ func ui_vitals() -> Dictionary:
 func ui_test_rows() -> Array:
 	var rows := []
 	# the gameplay port's saving + sound (main.play, pixel/play/pixel_play.gd) when it is in the build
-	var play = get("play")
-	if play != null:
-		var st: Dictionary = play.status() if play.has_method("status") else {}
+	var pl = get("play")
+	if pl != null:
+		var st: Dictionary = pl.status() if pl.has_method("status") else {}
 		rows.append({"id": "p_sound", "label": "Sound", "value": "Off" if st.get("muted", false) else "On", "icon": "bolt"})
 		rows.append({"id": "p_save", "label": "Save now", "value": "", "icon": "cargo"})
 		rows.append({"id": "p_new", "label": "New game", "value": "", "icon": "back"})
@@ -1212,18 +1212,18 @@ func ui_device_press(id: String) -> void:
 			var b: Dictionary = hud.bubbles[-1]
 			hud.toast("%s: %s" % [CREW_FULL[n][0].split(" ")[0], b["text"]], 3.5)
 		return
-	var play = get("play")
+	var pl = get("play")
 	match id:
 		"p_sound":
-			if play:
-				play.press("unmute" if play.status().get("muted", false) else "mute")
+			if pl:
+				pl.press("unmute" if pl.status().get("muted", false) else "mute")
 		"p_save":
-			if play:
-				play.press("save")
+			if pl:
+				pl.press("save")
 				hud.toast("Saved")
 		"p_new":
-			if play:
-				play.press("new_game")
+			if pl:
+				pl.press("new_game")
 		"t_time":
 			_next_time()
 		"t_photo":

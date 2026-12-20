@@ -412,6 +412,9 @@ func _draw_front() -> void:
 	V3Style.caps(c, Vector2(h.position.x + V3Style.pt(48), h.get_center().y + V3Style.pt(5)), title, 13, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 	var hr: float = main.hour
 	var clock := "%02d:%02d" % [int(hr), int(fmod(hr, 1.0) * 60.0)]
+	var pl = main.get("play")
+	if pl != null and pl.has_method("clock_text"):
+		clock = String(pl.clock_text())
 	var cx := _header_close().position.x - V3Style.pt(12)
 	var cw := V3Style.text_size(clock, 12, 500).x
 	V3Style.text(c, Vector2(cx - cw, h.get_center().y + V3Style.pt(5)), clock, 12, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)

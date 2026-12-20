@@ -194,7 +194,7 @@ func set_photo(on: bool) -> void:
 	if on == photo:
 		return
 	photo = on
-	var hud = main.get("_hud")
+	var hud = main.get("hud") if main.get("hud") != null else main.get("_hud")
 	if hud != null:
 		hud.visible = not on
 	if on:
