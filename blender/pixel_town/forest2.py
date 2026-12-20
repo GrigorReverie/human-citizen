@@ -54,7 +54,7 @@ def k_fallen(b):
 def k_spring(b):
     """A rock spring: water runs out of a cleft in a mossy rock into a small round pool ringed with stones and moss."""
     N._lump(b, (0, 0.8, 0.5), 1.1, 711, b.m("rock", ROCK), sub=3, rough=0.2, squash=(1.3, 0.8, 0.9))
-    N._lump(b, (0.2, 0.9, 1.05), 0.8, 712, b.m("moss", MOSS2), sub=2, rough=0.2, squash=(1.2, 0.7, 0.5))
+    N._lump(b, (0.2, 0.9, 1.62), 0.75, 712, b.m("moss", MOSS2), sub=2, rough=0.25, squash=(1.2, 0.7, 0.4))
     b.box((0.0, 0.05, 0.45), (0.12, 0.05, 0.5), b.m("trickle", (0.60, 0.74, 0.80)))
     b.cyl((0, -0.7, 0.02), 0.85, 0.04, b.m("water", WATER), segs=20)
     rng = random.Random(713)
@@ -82,7 +82,7 @@ def k_snag(b):
 def k_erratic(b):
     """A huge erratic boulder 4 m high left by old ice, moss blanket on top, ferns at its foot."""
     N._lump(b, (0, 0, 1.8), 2.3, 731, b.m("rock", ROCK), sub=3, rough=0.16, squash=(1.2, 1.0, 0.9))
-    N._lump(b, (0.1, 0.2, 3.0), 1.9, 732, b.m("moss", MOSS), sub=3, rough=0.2, squash=(1.1, 0.95, 0.4))
+    N._lump(b, (0.1, 0.2, 4.05), 1.7, 732, b.m("moss", MOSS), sub=3, rough=0.25, squash=(1.05, 0.9, 0.35))
     rng = random.Random(733)
     for k in range(7):
         a = rng.uniform(3.4, 6.0)
