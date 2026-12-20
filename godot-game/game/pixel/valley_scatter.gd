@@ -303,6 +303,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_relics(Y)
 	_pens(Y)
 	_geology(Y)
+	_yards(Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -997,3 +998,21 @@ func _geology(Y: Callable) -> void:
 		var z: float = e[2]
 		if _ok(x, z, 2.0):
 			p.add(e[0], Vector3(x, Y.call(x, z), z), 1.0, int(x) % 3 == 0)
+
+
+## round 12e Halden backyards (PC-rendered): the homes south of the road (container home, cabin) keep their yards on
+## the camera side: wash tub, rain barrels, a fowl coop, firewood, a roof dish, a tyre swing, spools as a table;
+## a solar cooker by the crew hab.
+func _yards(Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, sol := Rect2(), flip := false) -> void:
+		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
+		if sol.size.x > 0.0:
+			solids.append(Rect2(x + sol.position.x, z + sol.position.y, sol.size.x, sol.size.y))
+	put.call("yd_tub", 131.5, 5.0, Rect2(-0.5, -0.45, 1.0, 0.9))
+	put.call("yd_barrels", 139.5, 4.6, Rect2(-1.0, -0.35, 2.0, 0.7))
+	put.call("yd_coop", 146.0, 5.5, Rect2(-0.8, -1.1, 1.6, 1.0))
+	put.call("yd_dish", 155.5, 3.6)
+	put.call("yd_woodpile", 158.5, 4.0, Rect2(-1.0, -0.2, 2.0, 0.7))
+	put.call("yd_swing", 150.0, 10.0)
+	put.call("yd_spools", 164.0, -8.0, Rect2(-1.2, -0.6, 2.4, 1.2))
+	put.call("yd_cooker", 66.0, -27.0)
