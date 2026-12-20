@@ -227,17 +227,36 @@ func start_work(id: String) -> String:
 	return "%s..." % ToolJobs.JOBS[job][0]
 
 
+## a tool job for another system (repairs, rock samples): done is called when it finishes
+var _done_cb: Callable
+func start_job(job: String, tag: String, done: Callable) -> String:
+	var n := tools.need(job)
+	if not n["ok"]:
+		return n["says"]
+	tools.begin(job)
+	working = tag
+	_done_cb = done
+	_work_at = _cap2()
+	return "%s..." % ToolJobs.JOBS[job][0]
+
+
 func stop_work(why := "Stopped.") -> String:
 	if working == "":
 		return ""
 	tools.cancel()
 	working = ""
+	_done_cb = Callable()
 	return why
 
 
 func _finish_work() -> void:
 	var id := working
 	working = ""
+	if _done_cb.is_valid():
+		var cb := _done_cb
+		_done_cb = Callable()
+		cb.call()
+		return
 	if FIXES.has(id):
 		var f: Dictionary = FIXES[id]
 		fixed_at[id] = hours()

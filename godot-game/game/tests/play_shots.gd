@@ -6,6 +6,7 @@ var SHOTS := [
 	["trail_night", {"t": "20.9", "at": "-40,70", "zoom": "40", "hud": "0"}, "trail"],
 	["beacon_close", {"t": "20.9", "at": "-40,70", "zoom": "8", "hud": "0"}, "beacon"],
 	["pump_fix", {"t": "9.5", "at": "60,-5.4", "zoom": "16", "hud": "0"}, "pump"],
+	["camp_night", {"t": "21.6", "at": "-300,140", "zoom": "16", "hud": "0"}, "camp"],
 	["kesh_close", {"t": "12", "at": "-20,46", "zoom": "9", "hud": "0"}, "kesh"],
 	["kesh_cave", {"t": "17.6", "at": "519,306", "zoom": "40", "hud": "0"}, "kesh"],
 ]
@@ -69,6 +70,11 @@ func _process(_d) -> bool:
 		main.play.press("chalk")
 	if (what == "beacon" or what == "trail") and f == 255:
 		main.play.kit._blink = 0.0
+	if what == "camp" and f == 15:
+		main.captain.facing = Vector2(1, -0.4).normalized()
+		main.play.press("camp")
+		main.play.body.rest = 0.4
+		main.play.press("rest")
 	if what == "pump" and f == 200:
 		main.captain.facing = Vector2(0, -1)
 		main.cs.facing = main.captain.facing
