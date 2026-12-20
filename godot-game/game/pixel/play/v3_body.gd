@@ -505,7 +505,7 @@ func markers() -> Array:
 	var cp := _camp_pos()
 	if cp.distance_to(main.captain.global_position) > 6.0:
 		return []
-	return [{"key": "camp", "pos": cp + Vector3(0, 1.4, 0), "icon": "fire", "r": 6.0,
+	return [{"title": "Camp", "key": "camp", "pos": cp + Vector3(0, 1.4, 0), "icon": "fire", "r": 6.0,
 		"items": [["SLEEP", "sleep", true], ["REST BY THE FIRE", "rest", false], ["STRIKE CAMP", "camp_strike", false]]}]
 
 

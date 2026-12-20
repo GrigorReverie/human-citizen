@@ -375,7 +375,7 @@ func markers() -> Array:
 	for i in lamps_down.size():
 		var p: Vector2 = lamps_down[i]
 		if cp.distance_to(p) < 3.0:
-			out.append({"key": "lamp_%d" % i, "pos": _y(p, 0.9), "icon": "torch", "r": 3.0,
+			out.append({"title": "Hand lamp", "key": "lamp_%d" % i, "pos": _y(p, 0.9), "icon": "torch", "r": 3.0,
 				"items": [["TAKE LAMP", "lamp_take:%d" % i, true]]})
 	return out
 

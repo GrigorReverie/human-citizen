@@ -236,7 +236,7 @@ func markers() -> Array:
 		var r: Dictionary = ropes[i]
 		for end in [r["a"], r["b"]]:
 			if (end as Vector3).distance_to(cp) < 3.0:
-				out.append({"key": "rope_%d" % i, "pos": (end as Vector3) + Vector3(0, 1.2, 0), "icon": "rope", "r": 3.0,
+				out.append({"title": "Rope", "key": "rope_%d" % i, "pos": (end as Vector3) + Vector3(0, 1.2, 0), "icon": "rope", "r": 3.0,
 					"items": [["TAKE ROPE", "rope_take:%d" % i, false]]})
 				break
 	return out

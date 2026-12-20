@@ -477,11 +477,11 @@ func markers() -> Array:
 	var y := func(p: Vector2, h: float) -> Vector3: return Vector3(p.x, main.ground.height_at(p.x, p.y) + h, p.y)
 	if brask_near():
 		var rp := ramp()
-		out.append({"key": "kit_brask", "pos": rp + Vector3(0, 1.6, 0), "icon": "crate", "r": RAMP_REACH,
+		out.append({"title": "Brask stores", "key": "kit_brask", "pos": rp + Vector3(0, 1.6, 0), "icon": "crate", "r": RAMP_REACH,
 			"items": [["LOCKERS", "kit_open:brask", true], ["SUITS + ARMOUR", "kit_open:gear", false]]})
 	if rover_near() and not _on_rover():
 		var r: Node3D = main.rover
-		out.append({"key": "kit_rover", "pos": r.global_position + Vector3(0, 2.4, 0), "icon": "crate", "r": ROVER_REACH,
+		out.append({"title": "Rover box", "key": "kit_rover", "pos": r.global_position + Vector3(0, 2.4, 0), "icon": "crate", "r": ROVER_REACH,
 			"items": [["ROVER BOX", "kit_open:rover", true]]})
 	for id in FINDS:
 		var f: Dictionary = FINDS[id]
@@ -504,7 +504,7 @@ func markers() -> Array:
 				"title": f["title"], "ring": work_ring() if working == id else 0.0})
 	for m in marks.marks:
 		if m["kind"] == "beacon_s" and cp.distance_to(m["pos"]) < 3.0:
-			out.append({"key": "beacon_%d" % int(m["uid"]), "pos": y.call(m["pos"], 0.9), "icon": "beacon", "r": 3.0,
+			out.append({"title": "Beacon", "key": "beacon_%d" % int(m["uid"]), "pos": y.call(m["pos"], 0.9), "icon": "beacon", "r": 3.0,
 				"items": [["TAKE THE BEACON", "beacon_take:%d" % int(m["uid"]), true]]})
 	return out
 

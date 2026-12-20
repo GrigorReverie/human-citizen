@@ -1008,7 +1008,7 @@ func markers() -> Array:
 		items.append(["LET THEM GO", "let_go", r["searched"]])
 		out.append({"key": "raider_" + r["id"], "pos": n.position + Vector3(0, 1.6, 0), "icon": "talk", "r": 4.0, "items": items, "node": n, "name": r["name"]})
 	if cleared and not stash_taken and cp.distance_to(CAMP) < 6.0:
-		out.append({"key": "scour_stash", "pos": Vector3(CAMP.x + 5.4, _y(CAMP.x + 5.4, CAMP.y - 3.2) + 2.0, CAMP.y - 3.2), "icon": "box", "r": 6.0,
+		out.append({"title": "Scour stash", "key": "scour_stash", "pos": Vector3(CAMP.x + 5.4, _y(CAMP.x + 5.4, CAMP.y - 3.2) + 2.0, CAMP.y - 3.2), "icon": "box", "r": 6.0,
 			"items": [["SEARCH THE CAMP", "stash", true]]})
 	for nm in crew_down:
 		var nd: Node3D = play.crew.node_of(nm)
