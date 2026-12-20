@@ -11,12 +11,29 @@ extends Node
 ##   clock_text() -> String  "Day 2 · 19:12"
 ##   status() -> Dictionary  saved_at, continued, day, muted, photo, sound_ready
 ##
+##   markers() -> Array      floating icons in the Version 2 interaction standard: [{key, pos, icon, r, items:
+##                           [[label, press id, main], ...]}] for people, the job board, crates, the wreck, Kesh, crew
+##   self_items() -> Array   the captain's own hold ring (crew orders for everyone)
+##   signal said(node, name, text)   someone speaks (talk bubbles); signal noted(text)   a game notice (a toast)
+##   journal() -> Dictionary the job held, clues heard, standing, credits, the crew roster
+##
 ## Round G1 (2026-12-20): saving (PlaySave), sound (PixelSound), the day count and clock line, photo mode.
-## Desktop keys while testing: P photo mode, O photo shot (in photo mode), M mute.
+## Round G2 (2026-12-20): people with names, talk, ask around and clues (V3People), the job board and contracts
+## (V3Jobs), crew orders and crew life (V3Crew).
+## Desktop keys while testing: P photo mode, O photo shot (in photo mode), M mute, T talk to the nearest person,
+## Y ask them around, J take the first job (at the board) or use the nearest icon's main action.
+
+signal said(who: Node3D, name: String, text: String)
+signal noted(text: String)
 
 var main: Node3D
 var save := PlaySave.new()
 var sound: PixelSound
+var people: V3People
+var jobs: V3Jobs
+var crew: V3Crew
+var flags := {}                  ## story flags (kesh_home ...)
+var notes: Array = []            ## the last notices
 var day := 1
 var continued := false           ## this run carried on from a save
 var photo := false
@@ -45,6 +62,20 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	add_child(sound)
 	sound.setup(m, self)
 	SoundMix.apply()
+	people = V3People.new()
+	add_child(people)
+	people.setup(m, self)
+	people.said.connect(func(w, n, t): said.emit(w, n, t))
+	jobs = V3Jobs.new()
+	add_child(jobs)
+	jobs.setup(m, self)
+	crew = V3Crew.new()
+	add_child(crew)
+	crew.setup(m, self)
+	save.register("people", people.save_state, people.load_state)
+	save.register("jobs", jobs.save_state, jobs.load_state)
+	save.register("crew", crew.save_state, crew.load_state)
+	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
 	sound.muted = bool(_pending.get("muted", false))
@@ -139,14 +170,55 @@ func _process(delta: float) -> void:
 
 var _kp := {}
 func _keys() -> void:
-	for k in [KEY_P, KEY_O, KEY_M]:
+	for k in [KEY_P, KEY_O, KEY_M, KEY_T, KEY_Y, KEY_J]:
 		var down := Input.is_physical_key_pressed(k)
 		if down and not _kp.get(k, false):
 			match k:
 				KEY_P: press("photo")
 				KEY_O: press("photo_shot")
 				KEY_M: press("unmute" if sound.muted else "mute")
+				KEY_T, KEY_Y:
+					var n: Array = people.near(4.0)
+					if not n.is_empty():
+						press(("talk:" if k == KEY_T else "ask:") + n[0]["id"])
+				KEY_J:
+					var mk := markers()
+					if not mk.is_empty() and not (mk[0]["items"] as Array).is_empty():
+						press(mk[0]["items"][0][1])
 		_kp[k] = down
+
+
+func note(t: String) -> void:
+	notes.append(t)
+	if notes.size() > 20:
+		notes.pop_front()
+	noted.emit(t)
+
+
+## floating icons near the captain, nearest first (people, jobs, crew)
+func markers() -> Array:
+	var out: Array = []
+	out.append_array(jobs.markers())
+	out.append_array(crew.markers())
+	for pr in people.near(6.0):
+		out.append({"key": "person_" + pr["id"], "pos": people.pos_of(pr) + Vector3(0, 2.0, 0), "icon": "talk",
+			"r": V3People.TALK_R, "items": people.items_for(pr), "name": pr["name"], "role": pr["role"]})
+	var cp: Vector3 = main.captain.global_position
+	out.sort_custom(func(a, b): return (a["pos"] as Vector3).distance_to(cp) < (b["pos"] as Vector3).distance_to(cp))
+	return out
+
+
+func self_items() -> Array:
+	return crew.self_items()
+
+
+func journal() -> Dictionary:
+	var cl := []
+	for c in V3People.CLUES:
+		if people.clues_known.has(c["id"]):
+			cl.append({"place": c["place"], "text": c["text"], "from": people.told_by.get(c["id"], "")})
+	return {"job": jobs.status_line(), "board": jobs.board_lines(), "clues": cl, "credits": jobs.credits,
+		"standing": jobs.standing, "jobs_done": jobs.done_count, "crew": crew.roster(), "heard": people.log.slice(-8)}
 
 
 # ------------------------------------------------------------------ for the interface
@@ -172,6 +244,12 @@ func press(id: String) -> String:
 			sound.muted = false
 			save_now()
 			return "Sound on."
+	if id.begins_with("talk:") or id.begins_with("ask:"):
+		return people.press(id)
+	if id.begins_with("job"):
+		return jobs.press(id)
+	if id.begins_with("crew"):
+		return crew.press(id)
 	return ""
 
 

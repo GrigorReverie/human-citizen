@@ -351,7 +351,7 @@ func mount_up() -> void:
 		pref["Rook"] = [0, 1]
 	for n in crew:
 		var c: Dictionary = crew[n]
-		if c["state"] != "out" and c["state"] != "camp":
+		if c["state"] != "out" and c["state"] != "camp" and c["state"] != "order":   # "order": V3Crew (pixel/play) had them
 			continue
 		var s := _seat_free(pref[n])
 		if s < 0:
@@ -391,6 +391,8 @@ func _rider(seat: int, on: bool) -> void:
 func _crew_step(delta: float) -> void:
 	for n in crew:
 		var c: Dictionary = crew[n]
+		if c["state"] == "order":      # moved by the crew orders (pixel/play/v3_crew.gd)
+			continue
 		var node: Node3D = c["node"]
 		var cs: CaptainSprite = c["cs"]
 		var spd := 0.0
@@ -1013,7 +1015,7 @@ func _ui(delta: float) -> void:
 	var near := near_captain()
 	var crew_near := false
 	for n in crew:
-		if crew[n]["state"] in ["out", "camp"] and crew[n]["node"].global_position.distance_to(position) < 30.0:
+		if crew[n]["state"] in ["out", "camp", "order"] and crew[n]["node"].global_position.distance_to(position) < 30.0:
 			crew_near = true
 	_btn["drive"].visible = aboard or near
 	_btn["drive"].text = "GET OUT" if aboard else "DRIVE"
