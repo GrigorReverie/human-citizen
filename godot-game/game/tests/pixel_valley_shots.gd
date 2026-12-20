@@ -96,6 +96,8 @@ var SHOTS := [
 	["sign_flats", {"t": "17.0", "at": "420,112", "zoom": "30"}],
 	["sign_den", {"t": "15.0", "at": "466,-78", "zoom": "30"}],
 	["ship_pad", {"t": "16.0", "at": "-12,10", "zoom": "80"}],
+	["street_day", {"t": "10.0", "at": "100,-20", "zoom": "45"}],
+	["street_night", {"t": "21.5", "at": "62,-20", "zoom": "40"}],
 	["nature_chimneys", {"t": "17.0", "at": "300,-150", "zoom": "50"}],
 	["halden_dusk", {"t": "19.6", "at": "100,-12", "zoom": "80"}],
 	["halden_night", {"t": "22", "at": "100,-12", "zoom": "80"}],

@@ -297,6 +297,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_wild_signs(Y)
 	_security(lamps, Y)
 	_pad_kit(lamps, Y)
+	_street(lamps, Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -570,6 +571,27 @@ func _pad_kit(lamps: Array, Y: Callable) -> void:
 	put.call("pad_gpu", 13.0, 26.0, 2.0, 1.1)
 	put.call("pad_stairs", 23.0, 22.0, 3.0, 1.0)
 	put.call("pad_toolchest", -6.0, 23.5, 0.9, 0.5)
+
+
+## round 11 street furniture (PC-rendered) along Halden's road and in front of its buildings, kept off the walkers'
+## straight lines from each door to the road.
+func _street(lamps: Array, Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
+		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
+		if w > 0.0:
+			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
+	put.call("st_bench", 92.0, -19.8, 2.0, 0.5)
+	put.call("st_bench", 132.0, -19.8, 2.0, 0.5, true)
+	put.call("st_booth", 70.0, -19.8, 0.7, 0.5)
+	lamps.append([Vector3(70.0, Y.call(70.0, -19.8) + 1.45, -19.4), Color(0.55, 0.85, 1.0) * 0.35, 2.5, 0.0])
+	put.call("st_kiosk", 54.0, -20.0, 1.1, 0.4)
+	lamps.append([Vector3(54.0, Y.call(54.0, -20.0) + 1.35, -19.7), Color(1.0, 0.92, 0.72) * 0.4, 3.0, 0.0])
+	put.call("st_tap", 111.0, -27.0, 0.8, 0.6)
+	put.call("st_bins", 128.0, -28.5, 1.2, 0.6)
+	put.call("st_planter", 80.0, -20.0, 1.2, 1.2)
+	put.call("st_planter", 118.0, -20.0, 1.2, 1.2)
+	put.call("st_bikes", 89.0, -26.0, 2.4, 1.0)
+	put.call("st_tyres", 163.5, -26.0, 1.0, 1.0)
 
 
 ## the walkable deck under (x, z): its top y, or NAN (the footbridge's arch: ends on the banks, 1 m up in the middle)
