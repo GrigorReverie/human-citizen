@@ -45,12 +45,15 @@ const CLASS := {
 	"for_stump": ["trunk", -0.5, 0.6], "for_woodpile": ["rock", 0.55, 1.0], "for_stand": ["trunk", -0.45, 1.0],
 	"ruin_wall": ["rock", 0.45, 2.4], "ruin_columns": ["rock", 0.45, 1.0], "ruin_tank": ["rock", 0.55, 1.5],
 	"ruin_pylon": ["trunk", -0.6, 1.0], "ruin_plate": ["rock", 0.5, 1.0],
+	"fn_fallen": ["rock", 0.35, 1.0], "fn_erratic": ["rock", 0.6, 4.0], "fn_snag": ["trunk", -0.35, 3.0],
+	"fn_nest": ["trunk", -0.5, 3.0], "fn_rootarch": ["rock", 0.4, 1.5], "fn_ferns": ["brush", 0.0, 0.0],
+	"inf_pipeline": ["rock", 0.35, 1.0], "inf_cache": ["rock", 0.5, 1.1], "inf_weather": ["trunk", -0.3, 1.0],
 	"crk_skiff": ["rock", 0.45, 1.1], "crk_drift": ["trunk", -0.6, 0.5], "crk_intake": ["trunk", -0.4, 1.0],
 }
 ## brush that hides a crouched man (tall enough)
 const HIDE := {"sage_bush": 0.5, "dead_shrub": 0.35, "dry_grass": 0.3, "berry_bush": 0.55, "pampas": 0.6, "reeds_a": 0.55,
 	"reeds_b": 0.55, "tall_grass_a": 0.45, "tall_grass_b": 0.45, "fern": 0.3, "prickly_pear": 0.4, "yucca": 0.3,
-	"nat_saltbush": 0.4, "nat_whips": 0.3}
+	"nat_saltbush": 0.4, "nat_whips": 0.3, "fn_ferns": 0.7}
 
 var main: Node3D
 var play: Node

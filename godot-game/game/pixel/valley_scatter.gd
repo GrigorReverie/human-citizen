@@ -44,6 +44,12 @@ const F_ROCK := [["mossy_boulder", 1.5], ["granite_boulder", 1.0], ["slab_stack"
 ## round 9 forest kit: a hunters' camp by the creek below the clearing and the footbridge over to it (kept clear of trees)
 const HUNT_CAMP := Vector2(1846, 193)
 const BRIDGE_X := 1833.0
+## round 10 forest landmarks (PC-rendered): [id, x, z, room kept clear of trees, flip]; each a thing to find and
+## remember in the trees (the fallen giant, the spring, the nest stump...)
+const FOREST_MARKS := [["fn_fallen", 1700.0, 70.0, 7.0, false], ["fn_spring", 1980.0, 95.0, 3.0, false],
+	["fn_snag", 1760.0, 165.0, 2.0, false], ["fn_erratic", 1620.0, 30.0, 4.5, false], ["fn_burrow", 1950.0, 190.0, 2.5, true],
+	["fn_nest", 2010.0, 160.0, 2.0, false], ["fn_rootarch", 1480.0, 120.0, 4.0, false], ["fn_ferns", 1870.0, 178.0, 2.0, false],
+	["fn_ferns", 1992.0, 122.0, 2.0, true]]
 ## round 10 first-wave ruins "Old Sennet" (east of the cave butte: its violet glyphs match the cave's)
 const RUINS := Vector2(575, -20)
 ## walkable decks (the footbridge): {c: ground point of its middle, half: half span (m, along z), w: half width, h: arch}
@@ -61,6 +67,12 @@ func _ok(x: float, z: float, clear := 0.0) -> bool:
 		return false
 	if clear > 0.0 and Vector2(x, z).distance_to(RUINS) < 30.0 + clear:
 		return false
+	if clear > 0.0:
+		for m in FOREST_MARKS:
+			# a small glade, open towards the camera (south-west): tall crowns in front would hide the thing
+			var mc := Vector2(m[1], m[2])
+			if Vector2(x, z).distance_to(mc) < float(m[3]) + clear or Vector2(x, z).distance_to(mc + Vector2(-7.0, 7.0)) < float(m[3]) + 8.0 + clear:
+				return false
 	if clear > 0.0 and (Vector2(x, z).distance_to(HUNT_CAMP) < 9.0 + clear or Vector2(x, z).distance_to(Vector2(BRIDGE_X, ValleyMap.creek_z(BRIDGE_X))) < 8.0 + clear):
 		return false
 	if ValleyMap.BUTTE.grow(5.0 + clear).has_point(Vector2(x, z)):
@@ -273,6 +285,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_forest_kit(lamps, Y)
 	_ruins(lamps, Y)
 	_creek_kit(Y)
+	_infra(lamps, Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -302,6 +315,8 @@ func _forest_kit(lamps: Array, Y: Callable) -> void:
 	# the tree stand on the clearing's north rim, looking south over it
 	var st := ValleyMap.CLEARING + Vector2(cos(4.4), sin(4.4)) * 44.0
 	p.add("for_stand", Vector3(st.x, Y.call(st.x, st.y), st.y), 1.0)
+	for m in FOREST_MARKS:
+		p.add(m[0], Vector3(m[1], Y.call(m[1], m[2]), m[2]), 1.0, m[4])
 	# a second mushroom ring deeper in, east of the clearing (they glow: someone might follow them at night)
 	var sh := ValleyMap.CLEARING + Vector2(58.0, -12.0)
 	p.add("for_shrooms", Vector3(sh.x, Y.call(sh.x, sh.y), sh.y), 1.1, true)
@@ -375,6 +390,29 @@ func _creek_kit(Y: Callable) -> void:
 	var dx := 1000.0
 	var dz := ValleyMap.creek_z(dx) - 7.0
 	p.add("crk_drift", Vector3(dx, Y.call(dx, dz), dz), 1.0, true)
+
+
+## round 11 frontier infrastructure (PC-rendered): Halden's works reach out along the valley. A relay mast on the
+## west rise (its amber top light is a landmark at night), a weather station and a wind turbine by town, a pipeline
+## run east of the yard, a supply cache where the creek path bends, milestones along the worn path, survey stakes
+## by the ruins (the survey team's), seismic sensors at the cave butte and the wreck.
+func _infra(lamps: Array, Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, flip := false) -> void:
+		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
+	put.call("inf_relay", -150.0, -40.0)
+	lamps.append([Vector3(-150.0, Y.call(-150.0, -40.0) + 7.1, -40.0), Color(1.0, 0.62, 0.20) * 0.6, 6.0, 0.0])
+	put.call("inf_weather", -64.0, -52.0)
+	put.call("inf_turbine", 176.0, 14.0)
+	put.call("inf_pipeline", 232.0, -30.0)
+	put.call("inf_cache", 903.0, 154.0)
+	lamps.append([Vector3(903.0, Y.call(903.0, 154.0) + 0.8, 153.6), Color(1.0, 0.70, 0.36) * 0.4, 3.0, 0.0])
+	for q in [Vector2(262, 178), Vector2(522, 163), Vector2(1302, 63)]:
+		put.call("inf_milestone", q.x, q.y)
+	put.call("inf_stakes", RUINS.x - 31.0, RUINS.y + 4.0)
+	put.call("inf_sensor", 470.0, -36.0)
+	put.call("inf_sensor", 1002.0, -228.0, true)
+	solids.append(Rect2(176.0 - 0.4, 14.0 - 0.4, 0.8, 0.8))       # the turbine pole
+	solids.append(Rect2(-150.0 - 0.5, -40.0 - 0.5, 1.0, 1.0))     # the relay mast
 
 
 ## the walkable deck under (x, z): its top y, or NAN (the footbridge's arch: ends on the banks, 1 m up in the middle)
