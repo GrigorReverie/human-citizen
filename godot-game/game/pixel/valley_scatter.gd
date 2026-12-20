@@ -301,6 +301,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_ground_dressing(Y)
 	_canyon(Y)
 	_relics(Y)
+	_pens(Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -964,3 +965,20 @@ func _relics(Y: Callable) -> void:
 		var z: float = e[2]
 		if _ok(x, z, 1.5):
 			p.add(e[0], Vector3(x, Y.call(x, z), z), 1.0, e[3])
+
+
+## round 12c a herder's corner east of the farm (PC-rendered): a corral side and gate on its north edge, a trough
+## fed by a pipe, a salt lick, a hay rack, a shade tarp, a hide frame and a stack of spare rails.
+func _pens(Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
+		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
+		if w > 0.0:
+			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
+	put.call("pen_rails", 134.0, 14.0, 8.2, 0.3)
+	put.call("pen_gate", 140.0, 14.0)
+	put.call("pen_trough", 134.0, 19.0)
+	put.call("pen_lick", 138.5, 21.0)
+	put.call("pen_feedrack", 130.0, 20.5)
+	put.call("pen_shade", 136.5, 25.5)
+	put.call("pen_hiderack", 129.5, 27.5)
+	put.call("pen_railstack", 142.5, 26.0, 0.0, 0.0, true)

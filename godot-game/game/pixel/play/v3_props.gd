@@ -68,6 +68,7 @@ const CLASS := {
 	"cny_nestpillar": ["rock", 0.6, 4.0], "cny_ladder": ["rock", 0.55, 4.0],
 	"rel_hatch": ["rock", 0.5, 1.3], "rel_condenser": ["rock", 0.4, 2.0], "rel_pylon": ["trunk", -0.5, 4.0],
 	"rel_ring": ["rock", 0.6, 1.7], "rel_marker": ["rock", 0.35, 2.4],
+	"pen_trough": ["rock", 0.5, 0.6], "pen_feedrack": ["rock", 0.6, 1.5], "pen_railstack": ["rock", 0.5, 0.6],
 	"crk_skiff": ["rock", 0.45, 1.1], "crk_drift": ["trunk", -0.6, 0.5], "crk_intake": ["trunk", -0.4, 1.0],
 }
 ## brush that hides a crouched man (tall enough)

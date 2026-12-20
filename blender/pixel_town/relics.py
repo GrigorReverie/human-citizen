@@ -31,7 +31,7 @@ STONE = (0.62, 0.56, 0.48)
 
 
 def _drift(b, c, r, h=0.25):
-    ob = b.dome(c, r, h, b.m("drift", (0.72, 0.60, 0.46)), segs=16)
+    ob = b.dome(c, r, h, b.m("drift", (0.72, 0.52, 0.30)), segs=16)
     return ob
 
 
