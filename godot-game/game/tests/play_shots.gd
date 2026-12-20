@@ -10,11 +10,16 @@ var SHOTS := [
 	#["rope_climb", {"t": "16.2", "at": "534,325", "zoom": "26", "hud": "0"}, "rope"],
 	#["kesh_close", {"t": "12", "at": "-20,46", "zoom": "9", "hud": "0"}, "kesh"],
 	#["kesh_cave", {"t": "17.6", "at": "519,306", "zoom": "40", "hud": "0"}, "kesh"],
-	["scour_day", {"t": "10.5", "at": "1173,-138", "zoom": "30", "hud": "0"}, "scour"],
-	["scour_fight", {"t": "19.7", "at": "1177,-140", "zoom": "26", "hud": "0"}, "fight"],
-	["scour_night", {"t": "22.5", "at": "1180,-145", "zoom": "22", "hud": "0"}, "sneak"],
+	#["scour_day", {"t": "10.5", "at": "1173,-138", "zoom": "30", "hud": "0"}, "scour"],
+	#["scour_fight", {"t": "19.7", "at": "1177,-140", "zoom": "26", "hud": "0"}, "fight"],
+	#["scour_night", {"t": "22.5", "at": "1180,-145", "zoom": "22", "hud": "0"}, "sneak"],
 ]
 var out := "/tmp/ps"
+const CAVE_SHOTS := [
+	["cave_lamp", {"t": "14", "at": "429,-63.5", "zoom": "22", "hud": "0"}, "cave_lamp"],
+	["cave_pit", {"t": "14", "at": "418.4,-79.8", "zoom": "20", "hud": "0"}, "cave_pit"],
+	["cave_crawl", {"t": "14", "at": "437.4,-61.2", "zoom": "20", "hud": "0"}, "cave_crawl"],
+]
 var i := 0
 var f := 0
 var main
@@ -25,6 +30,11 @@ func _initialize() -> void:
 		if a.begins_with("out="):
 			out = a.substr(4)
 	DirAccess.make_dir_recursive_absolute(out)
+	SHOTS.append_array(CAVE_SHOTS)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			var keep: PackedStringArray = a.substr(5).split(",")
+			SHOTS = SHOTS.filter(func(e): return keep.has(e[0]))
 	_next()
 
 
@@ -113,6 +123,20 @@ func _process(_d) -> bool:
 			cb._shot(main.captain.position + Vector3(0, 1.3, 0), t.position + Vector3(0, 1.0, 0), true, false)
 			var h: Node3D = cb.raiders[0]["node"]
 			cb._shot(h.position + Vector3(0, 1.5, 0), main.captain.position + Vector3(0, 1.0, 0), false, true)
+	if what == "cave_lamp" and f == 15:
+		main.captain.facing = Vector2(-0.3, 1).normalized()
+		main.cs.facing = main.captain.facing
+		main.play.press("lamp_set")
+		main.captain.facing = Vector2(0.6, -1).normalized()
+		main.play.press("chalk")
+	if what == "cave_pit" and f == 15:
+		main.captain.facing = (V3Cave.pt(-13, 31.6) - Vector2(main.captain.position.x, main.captain.position.z)).normalized()
+		main.cs.facing = main.captain.facing
+		main.play.kit.pack.add("rope", 1)
+		main.play.press("cave_rig")
+	if what == "cave_crawl" and f == 15:
+		main.captain.facing = Vector2(1, 1).normalized()
+		main.cs.facing = main.captain.facing
 	if what == "pump" and f == 200:
 		main.captain.facing = Vector2(0, -1)
 		main.cs.facing = main.captain.facing

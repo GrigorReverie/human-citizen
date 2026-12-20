@@ -68,6 +68,8 @@ func _moving() -> float:
 
 ## Halden's dry heat: cool at dawn, 31 in the afternoon, 12 at night; rooms, the rover cab and the Brask are kept at 20
 func temp() -> float:
+	if play.cave != null and play.cave.inside:
+		return play.cave.air_temp()        # cave air: the same 14 C day and night (the cave is a walk-in, not a room)
 	if not on_foot() or indoors():
 		return 20.0
 	var h: float = main.hour

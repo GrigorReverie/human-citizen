@@ -61,7 +61,7 @@ const SMALL := {
 	"Prospector": ["I read the rock, not the map. Maps lie about caves.", "Steep ground, cold air coming out of it: that is a cave.", "The banded rock by the creek holds water under it. Dig a hand down."],
 	"Settler": ["We came out here for the quiet. You are not quiet, Captain.", "Dust is the only neighbour I trust.", "The grazers come down to the creek at dusk. Leave them be."],
 	"Drifter": ["Any work going on that ship of yours?", "I have crewed worse than a Brask Heavy.", "I walked in from the forest once. Never again."],
-	"Surveyor": ["I only meant to look at the cliff. The ground had other ideas.", "Thank you. I could not have walked that."],
+	"Surveyor": ["I only meant to look at the butte. The ground had other ideas.", "Thank you. I could not have walked that."],
 }
 const GREETS := [["Captain.", "Hm."], ["Captain.", "Morning, Captain.", "Back again?"], ["Good to see you, Captain.", "Captain! Over here.", "There you are."]]
 const COLD := ["Not now.", "I have nothing for you.", "Keep walking."]
@@ -69,7 +69,7 @@ const COLD := ["Not now.", "I have nothing for you.", "Keep walking."]
 ## clues: words about places, never markers (Version 2's rule). want = the place it points at.
 const CLUES := [
 	{"id": "wreck", "place": "wreck", "who": ["Prospector", "Mechanic", "Drifter"], "text": "A hauler came down past the mesa, north-east. Follow the junk it shed. The crows know where."},
-	{"id": "cave", "place": "cave", "who": ["Prospector", "Settler", "Bartender"], "text": "There is a mouth at the foot of the south cliffs, past the creek bend. Cold air comes out of it at dawn."},
+	{"id": "cave", "place": "cave", "who": ["Prospector", "Settler", "Bartender"], "text": "There's a slot canyon in the red butte north of the flats, past the end of Halden's road. A line of cairns leads to it. Cold air comes out of it at dawn."},
 	{"id": "clearing", "place": "clearing", "who": ["Cargo hand", "Pad crew", "Drifter"], "text": "Follow the creek up east until the air turns cold. The trees open into a clearing big enough for your ship."},
 	{"id": "pool", "place": "pool", "who": ["Settler", "Watch guard", "Depot hand"], "text": "The creek ends in a seep pool out west. Grazers drink there at dusk."},
 	{"id": "scour", "place": "scour", "who": ["Watch guard", "Bartender", "Trader"], "text": "There's a Scour crew camped east of the crashed hauler, stripping it. They shoot at lights. Go quiet, or don't go."},

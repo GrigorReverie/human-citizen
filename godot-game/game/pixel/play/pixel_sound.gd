@@ -108,7 +108,7 @@ func _on_step(p: Vector3, key: StringName, indoor: bool, speed: float, wet: floa
 	if wet > 0.03:
 		play("step_wade" if speed < 3.0 else "step_water", loud * _near(d), 0.92 + _rng.randf() * 0.16)
 		return
-	var kind: String = "hard" if indoor else String(STEP_KIND.get(key, "dust"))
+	var kind: String = "hard" if indoor else ("stone" if _in_cave else String(STEP_KIND.get(key, "dust")))
 	var nm := "step_" + kind
 	var g: float = SoundKit.STEP_GAIN.get(kind, 0.4)
 	if _stream(nm, 0) == null:
@@ -120,7 +120,7 @@ func _on_step(p: Vector3, key: StringName, indoor: bool, speed: float, wet: floa
 func _scan_world() -> void:
 	var c := ear()
 	var g: PixelGround = main.ground
-	_in_cave = false
+	_in_cave = sys != null and sys.cave != null and sys.cave.inside
 	var lap := 0.0
 	if g.kinds_at(c.x, c.z).g > 0.03:
 		lap = 1.0
@@ -154,8 +154,11 @@ func _scan_world() -> void:
 func _world_beds(dt: float) -> void:
 	super._world_beds(dt)
 	var cn := _cave_near * _cave_near
-	_beds["cave_air"]["t"] = cn * 0.8
-	if cn > 0.35 and _t >= _drip_at:
+	_beds["cave_air"]["t"] = 1.0 if _in_cave else cn * 0.8
+	if _in_cave:
+		_beds["lap"]["t"] = 0.0
+		_beds["hum"]["t"] = 0.0
+	elif cn > 0.35 and _t >= _drip_at:
 		_drip_at = _t + _rng.randf_range(2.5, 8.0)
 		play("drip", _rng.randf_range(0.3, 0.6) * cn)
 

@@ -159,6 +159,8 @@ func seen_share() -> float:
 # ------------------------------------------------------------------ scans
 ## the device's scan: places within 650 m and the land within 260 m
 func scan() -> Dictionary:
+	if not _signal():
+		return {"text": V3Cave.NO_SIGNAL, "found": []}
 	var here := _here()
 	_mark_seen(here, SCAN_SEEN)
 	var found := []
@@ -178,6 +180,8 @@ func scan() -> Dictionary:
 
 ## the hand scanner (in the pack): life signs round him, or a long narrow surface scan the way he faces
 func scan_life() -> Dictionary:
+	if not _signal():
+		return {"text": V3Cave.NO_SIGNAL}
 	if play.kit.pack.count("scanner") <= 0:
 		return {"text": "Needs the hand scanner. It is in the Brask's gear locker."}
 	var here := _here()
@@ -204,6 +208,8 @@ func scan_life() -> Dictionary:
 
 
 func scan_focus() -> Dictionary:
+	if not _signal():
+		return {"text": V3Cave.NO_SIGNAL}
 	if play.kit.pack.count("scanner") <= 0:
 		return {"text": "Needs the hand scanner. It is in the Brask's gear locker."}
 	var here := _here()
@@ -224,7 +230,14 @@ func scan_focus() -> Dictionary:
 
 # ------------------------------------------------------------------ radar
 ## contacts round him: people, animals, his crew, the ship, the rover, known places; bearing from north in degrees
+## under the rock (Lowhollow) the device has no signal: no scans, no radar, no waypoint line
+func _signal() -> bool:
+	return play.cave == null or play.cave.signal_ok()
+
+
 func radar(rng := 300.0) -> Array:
+	if not _signal():
+		return []
 	var c := _here()
 	var out := []
 	var add := func(pos: Vector2, nm: String, kind: String) -> void:
@@ -255,6 +268,8 @@ func radar(rng := 300.0) -> Array:
 
 # ------------------------------------------------------------------ guide me
 func guide_me(id: String) -> String:
+	if not _signal():
+		return V3Cave.NO_SIGNAL
 	if not PLACES.has(id) or not known.has(id):
 		return "You do not know that place yet."
 	waypoint = PLACES[id]["at"]
@@ -265,6 +280,8 @@ func guide_me(id: String) -> String:
 func waypoint_line() -> String:
 	if waypoint == null:
 		return ""
+	if not _signal():
+		return "%s · no signal" % waypoint_name
 	var d: Vector2 = (waypoint as Vector2) - _here()
 	return "%s · %s %s" % [waypoint_name, dist_word(d.length()), dir_word(d)]
 
@@ -305,7 +322,7 @@ func _process(delta: float) -> void:
 		var p: Dictionary = PLACES[id]
 		var see: float = float(p["see"]) * (1.0 + alt / 60.0)
 		if p["kind"] == "cave" and not on_foot:
-			continue                         # a cave mouth under the cliffs is not seen from the air
+			continue                         # a slot-canyon mouth in the butte is not seen from the air
 		if (p["at"] as Vector2).distance_to(here) < see:
 			find(id)
 	if waypoint != null and here.distance_to(waypoint) < ARRIVE:

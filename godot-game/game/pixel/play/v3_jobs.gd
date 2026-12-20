@@ -12,7 +12,7 @@ extends Node
 ##           (Senna's crew carries them up); land in the clearing, UNLOAD. Fragile crates crack when she sets down on
 ##           sloping ground (Sam: more than 1 in 10 across her length). Rush: 3 game hours.
 ##   salvage the flight recorder from the wreck past the mesa: SEARCH the wreck, HAND OVER to Juno.
-##   find    Kesh the surveyor went to the south cliffs and did not come back: rumours from townsfolk, find her by
+##   find    Kesh the surveyor went to the red butte and did not come back: rumours from townsfolk, find her by
 ##           the cave mouth, FOLLOW ME, bring her to Rhea (on foot, in the rover or in the Brask).
 ##   survey  a scan of the mesa for the Guild's book: SURVEY at the mesa's foot (or a rover ping that reaches it).
 ## Pay goes to credits (just a number until the economy round) and Halden's standing; the giver's tie grows.
@@ -41,20 +41,20 @@ const TEMPLATES := [
 const TEXT := {
 	"haul": "Four crates from Halden pad to the camp in the forest clearing up the creek. Land her in the clearing.",
 	"salvage": "A hauler came down past the mesa. Its recorder is worth more to the Guild than the hull. Bring it to Juno.",
-	"find": "Kesh went out to the south cliffs two days ago and has not come back. Ask around. Bring her to Rhea.",
+	"find": "Kesh went out to the red butte past the end of the road two days ago and has not come back. Ask around. Bring her to Rhea.",
 	"survey": "The Guild's book wants a fresh scan of the mesa on the north rim. Stand at its foot and run the survey.",
 }
 const PITCH := {
 	"senna": "Short a ship on the forest run. Crates, four of them, up the creek. Pays fair.",
 	"juno": "There is a recorder in that wreck past the mesa. Bring it to me and I'll make it worth the walk.",
-	"rhea": "Kesh is two days overdue from the south cliffs. The Watch has no ship. You do.",
+	"rhea": "Kesh is two days overdue from the red butte. The Watch has no ship. You do.",
 	"ivo": "The board has a survey that suits you. A scan of the mesa, nothing more.",
 }
 const RUMOURS := {
-	"lio": ["Kesh? Went south along the cliff two days back. Said something about cold air."],
-	"nadia": ["Saw a lamp down by the south cliffs last night. Nobody lives down there."],
-	"marlo": ["Kesh always talked about that cave under the cliff. Never had the sense to take a rope."],
-	"halvar": ["If Kesh went to the cliffs she took the creek path. Follow the water and keep the cliff on your left."],
+	"lio": ["Kesh? Took the road east two days back. Said something about cold air coming out of the butte."],
+	"nadia": ["Saw a lamp out by the red butte last night. Nobody lives out there."],
+	"marlo": ["Kesh always talked about that slot in the butte. Never had the sense to take a rope."],
+	"halvar": ["If Kesh went to the butte she followed the cairns. Past the end of the road, the stones lead you in."],
 }
 
 var main: Node3D
@@ -192,7 +192,7 @@ func status_line() -> String:
 		"salvage":
 			s += " (search the wreck)" if active["stage"] == "go" else " (bring the recorder to Juno)"
 		"find":
-			s += " (ask around, look by the south cliffs)" if kesh.get("state", "lost") == "lost" else " (bring Kesh to Rhea)"
+			s += " (ask around, look by the red butte)" if kesh.get("state", "lost") == "lost" else " (bring Kesh to Rhea)"
 		"survey":
 			s += " (run the survey at the mesa)"
 	if active["sub"] == "rush":
@@ -369,7 +369,7 @@ func press(id: String) -> String:
 				_kesh_say("Captain? Thank the stars. My leg's bad, but I can walk if you go slow.")
 				return "follow"
 		"job_kesh_talk":
-			_kesh_say("The cliff gave way under me. I sat by the cave out of the wind.")
+			_kesh_say("A ledge in the slot gave way under me. I sat by the mouth out of the wind.")
 			return "talk"
 		"job_hand":
 			if active.is_empty() or active["giver"] != arg:

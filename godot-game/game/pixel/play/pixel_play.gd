@@ -43,6 +43,7 @@ var wear: V3Wear
 var ground: V3Ground
 var world: V3World
 var combat: V3Combat
+var cave: V3Cave
 var black_box: V3BlackBox
 var flags := {}                  ## story flags (kesh_home ...)
 var notes: Array = []            ## the last notices
@@ -110,6 +111,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	world = V3World.new()
 	add_child(world)
 	world.setup(m, self)
+	cave = V3Cave.new()
+	add_child(cave)
+	cave.setup(m, self)
 	combat = V3Combat.new()
 	add_child(combat)
 	combat.setup(m, self)
@@ -127,6 +131,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("ground", ground.save_state, ground.load_state)
 	save.register("world", world.save_state, world.load_state)
 	save.register("combat", combat.save_state, combat.load_state)
+	save.register("cave", cave.save_state, cave.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
@@ -262,6 +267,7 @@ func markers() -> Array:
 		out.append(km)
 	out.append_array(body.markers())
 	out.append_array(ground.markers())
+	out.append_array(cave.markers())
 	out.append_array(combat.markers())
 	for pr in people.near(6.0):
 		out.append({"key": "person_" + pr["id"], "pos": people.pos_of(pr) + Vector3(0, 2.0, 0), "icon": "talk",
@@ -280,21 +286,21 @@ func person_items(node: Node) -> Array:
 
 
 func self_items() -> Array:
-	return ground.self_items() + combat.self_items() + body.self_items() + kit.self_items() + world.self_items() + crew.self_items()
+	return ground.self_items() + cave.self_items() + combat.self_items() + body.self_items() + kit.self_items() + world.self_items() + crew.self_items()
 
 
 ## hooks the valley asks every frame: walking pace from the load, no running when overloaded, kneel while working
 func speed_factor() -> float:
-	return kit.speed_factor() * body.speed_factor() * ground.speed_factor() * combat.speed_factor()
+	return kit.speed_factor() * body.speed_factor() * ground.speed_factor() * combat.speed_factor() * cave.speed_factor()
 
 
 func can_run() -> bool:
-	return kit.can_run() and body.can_run() and ground.can_run() and combat.can_run()
+	return kit.can_run() and body.can_run() and ground.can_run() and combat.can_run() and cave.can_run()
 
 
 ## every step on foot: where he may go (steep ground stops him, ropes let him climb)
 func step(from: Vector3, to: Vector3) -> Vector3:
-	return ground.step(from, to)
+	return cave.step(from, ground.step(from, to))
 
 
 ## the crash monitor's account of how the last session ended ("" when there is nothing to tell)
@@ -318,12 +324,12 @@ func can_swim() -> bool:
 
 
 func stance() -> int:
-	return maxi(maxi(kit.stance(), body.stance()), combat.stance())
+	return maxi(maxi(maxi(kit.stance(), body.stance()), combat.stance()), cave.stance())
 
 
 ## extra small lights for the glow pass (beacons)
 func lamps() -> Array:
-	return kit.lamps() + body.lamps() + combat.lamps()
+	return kit.lamps() + body.lamps() + combat.lamps() + cave.lamps()
 
 
 ## body numbers for the device (water, food, rest, health, canteen, temp, injury, effects [[name, warn]], camp)
@@ -348,7 +354,8 @@ func journal() -> Dictionary:
 	return {"job": jobs.status_line(), "board": jobs.board_lines(), "clues": cl, "credits": jobs.credits,
 		"standing": jobs.standing, "jobs_done": jobs.done_count, "crew": crew.roster(), "heard": people.log.slice(-8),
 		"places": world.places().filter(func(p): return p["known"]), "field_guide": world.field_guide(),
-		"waypoint": world.waypoint_line(), "factions": combat.factions(), "fight": combat.fight()}
+		"waypoint": world.waypoint_line(), "factions": combat.factions(), "fight": combat.fight(),
+		"cave": cave.journal()}
 
 
 # ------------------------------------------------------------------ for the interface
@@ -387,6 +394,8 @@ func press(id: String) -> String:
 		return world.press(id)
 	if head in ["status", "fire_rule", "aim", "search", "let_go", "stash", "help_up"]:
 		return combat.press(id)
+	if head.begins_with("cave_") or head in ["lamp_set", "lamp_take"]:
+		return cave.press(id)
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
 	if head in ["repair", "clean", "ship_lights"]:
