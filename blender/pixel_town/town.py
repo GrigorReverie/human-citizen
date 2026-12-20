@@ -20,7 +20,10 @@ import bpy
 import bmesh  # noqa: F401,E402 (after bpy)
 import numpy as np
 from mathutils import Vector
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:      # the PC's Blender: it writes --cells (numpy), the cloud packs them
+    Image = None
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pixel_critters"))
 import critters as C  # noqa: E402
@@ -922,6 +925,173 @@ def in_store(b, s):
     s["spots"] = [["trolley", 2.6, -1.6, 0]]
 
 
+
+# ------------------------------------------------------------------ round 5 kinds (rendered on Grigor's PC)
+def k_stall(b):
+    """Market stall 4 x 3 m: a plank counter facing the street, a cloth awning on four poles, crates of goods,
+    sacks, a lamp hung under the awning."""
+    wood = b.m("stallwood", WOOD)
+    dark = b.m("stalldark", tuple(c * 0.75 for c in WOOD))
+    b.box((0, -1.1, 0.5), (3.8, 0.5, 1.0), wood)                     # counter
+    b.box((0, -1.1, 1.03), (4.0, 0.62, 0.06), dark)
+    for i in range(6):
+        b.box((-1.65 + i * 0.66, -1.37, 0.5), (0.04, 0.02, 0.96), dark)   # plank seams
+    for x, y in ((-1.9, -1.4), (1.9, -1.4), (-1.9, 1.3), (1.9, 1.3)):
+        b.cyl((x, y, 1.25), 0.05, 2.5 if y < 0 else 2.8, b.m("pole", (0.40, 0.32, 0.24)), segs=6)
+    b.tilt_box((0, -0.05, 2.62), (4.4, 3.4, 0.05), b.m("awning", (0.62, 0.30, 0.18)), rx=math.radians(-6))
+    b.tilt_box((0, -1.78, 2.38), (4.4, 0.06, 0.34), b.m("awning_hem", (0.52, 0.24, 0.14)))
+    # goods on the counter: trays of fruit and roots, jars, a scale
+    rng = random.Random(51)
+    goods = [(0.86, 0.52, 0.18), (0.62, 0.70, 0.30), (0.72, 0.24, 0.18), (0.88, 0.76, 0.40)]
+    for i, gx in enumerate((-1.3, -0.4, 0.5)):
+        b.box((gx, -1.1, 1.1), (0.7, 0.45, 0.08), b.m("tray", (0.36, 0.28, 0.20)))
+        gm = b.m("goods%d" % i, goods[i])
+        for k in range(7):
+            b.dome((gx + rng.uniform(-0.28, 0.28), -1.1 + rng.uniform(-0.16, 0.16), 1.14), 0.09, 0.08, gm, segs=8)
+    for k in range(4):
+        b.cyl((1.15 + k * 0.17, -1.05, 1.17), 0.06, 0.16, b.m("jar", (0.55, 0.62, 0.58)), segs=8)
+    # crates and sacks behind, a stool for the trader
+    for x, y, s, col in ((-1.3, 0.8, 0.7, OCHRE), (-0.5, 0.9, 0.6, RUST), (-1.3, 0.8, 0.5, SLATE)):
+        z = 0.0 if s > 0.55 else 0.7
+        b.box((x, y, z + s / 2), (s, s, s), b.m("crate%s" % str(col), col))
+    for x in (1.0, 1.45):
+        b.dome((x, 0.9, 0.0), 0.32, 0.55, b.m("sack", (0.70, 0.62, 0.46)), segs=10)
+    b.cyl((0.3, 0.2, 0.3), 0.18, 0.06, b.m("seat", (0.36, 0.22, 0.16)), segs=10)
+    b.cyl((0.3, 0.2, 0.15), 0.03, 0.3, b.m("tleg", GRAPHITE), segs=6)
+    # the lamp under the awning
+    b.line((0.0, -0.6, 2.55), (0.0, -0.6, 2.1), 0.01, b.m("tleg", GRAPHITE))
+    b.cyl((0.0, -0.6, 2.05), 0.12, 0.14, b.m("lampglow", AMBER), segs=10, glow=True)
+    return 2.9, 2.2
+
+
+def k_garage(b):
+    """Repair garage 12 x 10 x 5 m: a wide bay door rolled half up on the south, a side door, a crane rail on the
+    roof, oil drums and tyres out front."""
+    top = prefab(b, 0, 0, 12, 10, 5.0, (0.58, 0.60, 0.58), 61, seams=2.0)
+    # the bay: dark opening, roller door rolled up to 2.9 m, a warning band on its frame
+    b.box((-1.5, -5.02, 1.45), (5.0, 0.06, 2.9), b.m("bay_dark", (0.10, 0.10, 0.11)))
+    b.box((-1.5, -5.06, 3.75), (5.0, 0.06, 1.7), b.m("roller", STEEL))
+    for z in np.arange(3.0, 4.6, 0.25):
+        b.box((-1.5, -5.1, z), (4.9, 0.02, 0.04), b.m("rollerline", (0.42, 0.44, 0.46)))
+    fr = b.m("bayframe", (0.70, 0.56, 0.20))
+    for x in (-4.1, 1.1):
+        b.box((x, -5.08, 2.3), (0.2, 0.1, 4.6), fr)
+    b.box((-1.5, -5.08, 4.65), (5.4, 0.1, 0.2), fr)
+    door(b, 4.0, -5.0)
+    window(b, 4.0, -5.0, 3.6, w=1.4, h=0.8)
+    window(b, -6.0, 1.5, 2.0, w=2.0, h=1.0, face="W")
+    b.box((-1.5, -5.4, 4.95), (0.5, 0.3, 0.14), b.m("lamp_house", GRAPHITE))
+    b.box((-1.5, -5.45, 4.88), (0.4, 0.2, 0.05), b.m("lampglow", AMBER), glow=True)
+    b.box((2.5, -5.12, 4.4), (2.0, 0.08, 0.5), b.m("sign", (0.30, 0.42, 0.50)))
+    # outside: drums, a tyre stack, a fuel can
+    for x in (-5.4, -4.7):
+        b.cyl((x, -5.9, 0.45), 0.3, 0.9, b.m("drum", (0.36, 0.44, 0.34)), segs=12)
+    for k in range(3):
+        b.cyl((5.3, -5.9, 0.12 + k * 0.24), 0.4, 0.22, b.m("tyre", (0.16, 0.16, 0.17)), segs=14)
+    roof_unit(b, -3.0, 2.5, top)
+    vent(b, 3.5, 3.0, top)
+    return 5.4, 6.4
+
+
+def k_watertower(b):
+    """Water tower: a 3 m tank on four 7 m legs with cross bracing, a ladder and a down pipe."""
+    st = b.m("wtleg", (0.46, 0.44, 0.40))
+    for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        b.line((x * 1.7, y * 1.7, 0), (x * 1.3, y * 1.3, 7.0), 0.1, st)
+        b.box((x * 1.7, y * 1.7, 0.1), (0.5, 0.5, 0.2), b.m("plinth", (0.30, 0.29, 0.27)))
+    for z in (2.4, 4.8):
+        k = 1.7 - 0.4 * z / 7.0
+        for a, c in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))):
+            b.line((a[0] * k, a[1] * k, z), (c[0] * k, c[1] * k, z), 0.05, st)
+    b.box((0, 0, 7.05), (3.4, 3.4, 0.14), b.m("deck", GRAPHITE))
+    tank = b.m("wtank", (0.50, 0.58, 0.62), grad=(0.62, 0.68, 0.70) and None)
+    b.cyl((0, 0, 8.6), 1.6, 3.0, tank, segs=24)
+    for z in (7.6, 8.6, 9.6):
+        b.cyl((0, 0, z), 1.63, 0.06, b.m("hoop", (0.34, 0.36, 0.38)), segs=24)
+    b.dome((0, 0, 10.1), 1.62, 0.5, tank, segs=24)
+    b.line((0.6, -1.75, 0.2), (0.6, -1.75, 7.0), 0.03, b.m("ladder", GRAPHITE))
+    b.line((0.9, -1.75, 0.2), (0.9, -1.75, 7.0), 0.03, b.m("ladder", GRAPHITE))
+    for z in np.arange(0.5, 7.0, 0.4):
+        b.line((0.6, -1.75, z), (0.9, -1.75, z), 0.015, b.m("ladder", GRAPHITE))
+    b.line((-0.8, 0.0, 7.0), (-0.8, 0.0, 0.0), 0.08, b.m("pipe", STEEL))
+    b.box((0.3, -1.66, 8.9), (0.9, 0.05, 0.45), b.m("sign", (0.30, 0.42, 0.50)))
+    b.box((0.0, -1.68, 10.65), (0.2, 0.2, 0.12), b.m("redlamp", RED), glow=True)
+    return 10.8, 2.0
+
+
+def k_pump(b):
+    """Rover fuel island 5 x 3 m: a raised slab, two pumps with lit screens and hoses, a small canopy on two posts."""
+    b.box((0, 0, 0.12), (5.0, 2.2, 0.24), b.m("slab", (0.45, 0.44, 0.41)))
+    b.box((0, -1.08, 0.12), (5.0, 0.06, 0.25), b.m("kerb", (0.70, 0.56, 0.20)))
+    for x in (-1.2, 1.2):
+        b.box((x, 0, 1.0), (0.7, 0.5, 1.6), b.m("pump", (0.62, 0.62, 0.58)))
+        b.box((x, -0.26, 1.35), (0.45, 0.04, 0.3), b.m("pscreen", (0.30, 0.75, 0.62)), glow=True)
+        b.box((x, 0, 1.85), (0.75, 0.55, 0.12), b.m("pumptop", (0.70, 0.22, 0.16)))
+        b.line((x + 0.36, -0.1, 1.3), (x + 0.6, -0.5, 0.5), 0.03, b.m("hose", (0.12, 0.12, 0.12)))
+    for x in (-2.3, 2.3):
+        b.cyl((x, 0.6, 1.6), 0.08, 3.2, b.m("post", STEEL), segs=8)
+    b.box((0, 0.1, 3.25), (5.6, 2.8, 0.16), b.m("canopy", (0.72, 0.70, 0.66)))
+    b.box((0, -1.28, 3.2), (5.6, 0.06, 0.3), b.m("canopyband", (0.70, 0.22, 0.16)))
+    b.box((0, 0.1, 3.15), (3.0, 0.4, 0.04), b.m("lampglow", AMBER), glow=True)
+    return 3.4, 2.8
+
+
+def in_garage(b, s):
+    """The garage bay: a vehicle up on a two-post lift, a workbench and tool wall on the north wall, an engine hoist,
+    tyres, a welder, oil on the floor."""
+    zf = s["floor"]
+    floor(b, s, FLOOR_METAL, planks=1.2)
+    for (x, y, w, d) in ((-1.0, -0.6, 2.6, 1.8), (2.0, 1.6, 1.4, 1.0)):
+        b.box((x, y, zf + 0.016), (w, d, 0.004), b.m("oilstain", (0.24, 0.24, 0.25)))
+    b.box((-1.5, -3.6, zf + 0.012), (0.12, 2.4, 0.004), b.m("track", (0.70, 0.56, 0.20)))
+    b.box((-3.7, -1.0, zf + 0.012), (0.12, 6.0, 0.004), b.m("track", (0.70, 0.56, 0.20)))
+    # the lift and a buggy on it
+    lift = b.m("lift", (0.70, 0.56, 0.20))
+    for x in (-2.9, 0.1):
+        b.box((x, 0.3, zf + 1.4), (0.3, 0.3, 2.8), lift)
+        b.box((x + (0.5 if x < 0 else -0.5), 0.3, zf + 1.1), (0.9, 0.16, 0.1), lift)
+    block(b, -3.1, 0.1, -2.7, 0.5)
+    block(b, -0.1, 0.1, 0.3, 0.5)
+    car = b.m("buggy", (0.40, 0.46, 0.38))
+    b.box((-1.4, 0.3, zf + 1.45), (2.6, 1.6, 0.35), car)
+    b.box((-1.7, 0.3, zf + 1.85), (1.2, 1.3, 0.45), b.m("buggycab", (0.24, 0.28, 0.30)))
+    for wx in (-2.4, -0.4):
+        for wy in (-0.5, 1.1):
+            b.cyl((wx, wy, zf + 1.3), 0.34, 0.26, b.m("tyre", (0.16, 0.16, 0.17)), segs=14, axis="Y")
+    # workbench + vice + tools, tool wall above it
+    b.box((2.8, 4.35, zf + 0.45), (3.6, 0.8, 0.9), b.m("bench", STEEL))
+    b.box((2.8, 4.35, zf + 0.92), (3.7, 0.86, 0.05), b.m("ctrtop", (0.30, 0.31, 0.32)))
+    b.box((1.6, 4.2, zf + 1.05), (0.25, 0.2, 0.2), b.m("vice", (0.30, 0.42, 0.50)))
+    block(b, 0.95, 3.9, 4.65, 4.8)
+    b.box((2.8, 4.74, zf + 1.9), (3.6, 0.04, 1.3), b.m("pegboard", (0.52, 0.44, 0.34)))
+    rng = random.Random(62)
+    for k in range(14):
+        tx = 1.2 + k * 0.23
+        th = rng.uniform(0.25, 0.6)
+        b.box((tx, 4.7, zf + 2.2 - th / 2), (0.06, 0.03, th), b.m("tool%d" % (k % 3), [STEEL, RED, GRAPHITE][k % 3]))
+    # parts shelf on the east wall, tyres, the engine hoist, a welder with a lit dial
+    shelf(b, 5.55, 1.2, zf, 2.2, 2.4, "W", items=1, seed=63, deep=0.5)
+    for k in range(4):
+        b.cyl((5.2, -2.2, zf + 0.12 + k * 0.24), 0.4, 0.22, b.m("tyre", (0.16, 0.16, 0.17)), segs=14)
+    block(b, 4.8, -2.6, 5.6, -1.8)
+    ho = b.m("hoist", RED)
+    b.line((2.6, -1.4, zf + 0.1), (2.6, -0.4, zf + 2.4), 0.06, ho)
+    b.line((2.6, 0.6, zf + 0.1), (2.6, -0.4, zf + 2.4), 0.06, ho)
+    b.line((2.6, -0.4, zf + 2.4), (1.6, -0.4, zf + 2.2), 0.06, ho)
+    b.line((1.6, -0.4, zf + 2.2), (1.6, -0.4, zf + 1.4), 0.015, b.m("tleg", GRAPHITE))
+    b.box((1.6, -0.4, zf + 1.25), (0.5, 0.4, 0.35), b.m("engine", (0.30, 0.30, 0.32)))
+    block(b, 2.3, -1.5, 2.9, 0.7)
+    b.box((-4.8, 3.9, zf + 0.45), (0.6, 0.5, 0.9), b.m("welder", (0.30, 0.42, 0.50)))
+    b.box((-4.8, 3.64, zf + 0.7), (0.25, 0.02, 0.15), b.m("dial", (0.95, 0.60, 0.25)), glow=True)
+    block(b, -5.1, 3.65, -4.5, 4.15)
+    for k in range(2):
+        b.cyl((-5.2 + k * 0.7, 4.4, zf + 0.45), 0.3, 0.9, b.m("drum", (0.36, 0.44, 0.34)), segs=12)
+    block(b, -5.5, 4.1, -4.2, 4.7)
+    wall_lamp(b, -2.0, 4.78, zf + 3.4, "S", col=(0.85, 0.92, 0.95))
+    wall_lamp(b, 2.6, 4.78, zf + 3.4, "S", col=(0.85, 0.92, 0.95))
+    wall_lamp(b, 5.78, -1.0, zf + 3.4, "W", col=(0.85, 0.92, 0.95))
+    s["spots"] = [["mechanic", 1.0, 0.2, 180], ["bench", 2.8, 3.6, 90]]
+
 # per kind: interior air rect (local m), floor top, back wall height, walls (outer rect), doors on the south wall
 # [x, gap width], the furnishing function
 INSIDE = {
@@ -935,6 +1105,8 @@ INSIDE = {
                       "doors": [[1.5, 1.3]], "fn": in_conthome},
     "town_hab": {"inner": [-5.8, -4.3, 5.8, 4.3], "walls": [-6.0, -4.5, 6.0, 4.5], "floor": 0.3, "back": 4.2,
                  "doors": [[-2.5, 1.3]], "fn": in_hab},
+    "town_garage": {"inner": [-5.8, -4.8, 5.8, 4.8], "walls": [-6.0, -5.0, 6.0, 5.0], "floor": 0.3, "back": 5.0,
+                    "doors": [[-1.5, 5.0], [4.0, 1.3]], "fn": in_garage},
     "town_store": {"inner": [-7.3, -4.3, 7.3, 4.3], "walls": [-7.5, -4.5, 7.5, 4.5], "floor": 0.3, "back": 4.0,
                    "doors": [[-2.5, 4.4], [3.5, 1.3]], "fn": in_store},
 }
@@ -956,6 +1128,10 @@ KINDS = {
     "town_power": (k_power, ["power"], 6, 6),
     "town_tower": (k_tower, ["climb", "landmark"], 3, 3),
     "town_cond": (k_cond, ["water"], 1.8, 1.8),
+    "town_stall": (k_stall, ["shop", "cover"], 4.2, 3.0),
+    "town_garage": (k_garage, ["building", "enter", "repair"], 12, 10),
+    "town_watertower": (k_watertower, ["water", "landmark", "climb"], 4.0, 4.0),
+    "town_pump": (k_pump, ["fuel"], 5.0, 2.8),
 }
 
 
@@ -1243,21 +1419,57 @@ def pack(cells, out):
         json.dump(lib, fh, indent=1)
 
 
+def save_cell(c, d):
+    """PC run: one rendered cell as numpy (no Pillow in the PC's Blender)."""
+    meta = {k: v for k, v in c.items() if k not in ("col", "nh", "top")}
+    np.savez_compressed(os.path.join(d, c["name"] + ".npz"), col=c["col"], nh=c["nh"],
+                        top=c["top"] if c["top"] is not None else np.zeros((0, 0, 4), np.uint8),
+                        meta=np.frombuffer(json.dumps(meta).encode(), np.uint8))
+
+
+def load_cell(path):
+    z = np.load(path)
+    c = json.loads(bytes(z["meta"]).decode())
+    c["col"] = z["col"]
+    c["nh"] = z["nh"]
+    c["top"] = z["top"] if z["top"].size else None
+    return c
+
+
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else "/tmp/town"
-    only = sys.argv[2].split(",") if len(sys.argv) > 2 else list(KINDS) + [k + "_cut" for k in INSIDE]
+    """town.py <out> [kinds]                render (cloud bpy) and pack into <out>
+    town.py <cells dir> [kinds] --cells     render only, one .npz per piece (Grigor's PC, GPU)
+    town.py <out> --pack-cells <cells dir>   pack .npz cells from the PC into <out> (cloud, no render)"""
+    args = C.script_args()
+    if "--pack-cells" in args:
+        d = args[args.index("--pack-cells") + 1]
+        cells = [load_cell(os.path.join(d, f)) for f in sorted(os.listdir(d)) if f.endswith(".npz")]
+        for c in cells:
+            print("cell", c["name"], c["col"].shape[1], "x", c["col"].shape[0])
+        pack(cells, args[0])
+        return
+    cells_mode = "--cells" in args
+    args = [a for a in args if a != "--cells"]
+    out = args[0] if args else "/tmp/town"
+    only = args[1].split(",") if len(args) > 1 else list(KINDS) + [k + "_cut" for k in INSIDE]
     os.makedirs(out, exist_ok=True)
     C.SS = SS
     sc = C.reset()
-    tmp = "/tmp/town_frame.exr"
+    C.use_gpu(sc)
+    tmp = os.path.join(out, "_frame.exr") if cells_mode else "/tmp/town_frame.exr"
     cells = []
     for name in only:
         cut = name.endswith("_cut")
         c = build_one(name[:-4] if cut else name, sc, tmp, cut=cut)
-        print(name, c["col"].shape[1], "x", c["col"].shape[0], "edge", c["edge"])
+        print(name, c["col"].shape[1], "x", c["col"].shape[0], "edge", c["edge"], flush=True)
+        if cells_mode:
+            save_cell(c, out)
+            continue
         cells.append(c)
         Image.fromarray(c["col"]).save(os.path.join(out, "_prev_" + name + ".png"))
-    pack(cells, out)
+    if not cells_mode:
+        pack(cells, out)
+
 
 if __name__ == "__main__":
     main()

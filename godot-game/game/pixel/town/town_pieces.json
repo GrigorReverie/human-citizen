@@ -64,7 +64,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1133,
+    1407,
     0,
     249,
     187
@@ -218,7 +218,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town_cut",
    "rect": [
-    868,
+    1140,
     0,
     249,
     182
@@ -533,7 +533,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    697,
+    1229,
     261,
     33,
     58
@@ -583,7 +583,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    0,
+    337,
     261,
     176,
     139
@@ -707,7 +707,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town_cut",
    "rect": [
-    1336,
+    1608,
     0,
     176,
     139
@@ -758,7 +758,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    618,
+    1150,
     261,
     77,
     61
@@ -808,11 +808,215 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    178,
+    515,
     261,
     183,
     138
    ]
+  },
+  "town_garage": {
+   "kind": "building",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building",
+    "enter",
+    "repair"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    16.32,
+    13.62
+   ],
+   "height_m": 24.0,
+   "real_height_m": 5.4,
+   "footprint_r": 6.4,
+   "footprint_m": [
+    12,
+    10
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    133.0,
+    148.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    363,
+    0,
+    272,
+    227
+   ],
+   "top": {
+    "img": "res://pixel/town/top/town_garage_hb.png",
+    "range": 24.0,
+    "size": [
+     15.040000000000001,
+     15.040000000000001
+    ]
+   },
+   "inside": {
+    "inner": [
+     -5.8,
+     -4.8,
+     5.8,
+     4.8
+    ],
+    "walls": [
+     -6.0,
+     -5.0,
+     6.0,
+     5.0
+    ],
+    "floor": 0.3,
+    "back": 5.0,
+    "doors": [
+     [
+      -1.5,
+      5.0
+     ],
+     [
+      4.0,
+      1.3
+     ]
+    ],
+    "spots": [
+     [
+      "mechanic",
+      1.0,
+      0.2,
+      180
+     ],
+     [
+      "bench",
+      2.8,
+      3.6,
+      90
+     ]
+    ],
+    "blocks": [
+     [
+      -3.1,
+      0.1,
+      -2.7,
+      0.5
+     ],
+     [
+      -0.1,
+      0.1,
+      0.3,
+      0.5
+     ],
+     [
+      0.95,
+      3.9,
+      4.65,
+      4.8
+     ],
+     [
+      5.3,
+      0.1,
+      5.8,
+      2.3
+     ],
+     [
+      4.8,
+      -2.6,
+      5.6,
+      -1.8
+     ],
+     [
+      2.3,
+      -1.5,
+      2.9,
+      0.7
+     ],
+     [
+      -5.1,
+      3.65,
+      -4.5,
+      4.15
+     ],
+     [
+      -5.5,
+      4.1,
+      -4.2,
+      4.7
+     ]
+    ],
+    "lamps": [
+     [
+      -2.0,
+      4.18,
+      3.7,
+      1.0
+     ],
+     [
+      2.6,
+      4.18,
+      3.7,
+      1.0
+     ],
+     [
+      5.18,
+      -1.0,
+      3.7,
+      1.0
+     ]
+    ],
+    "cut": "town_garage_cut"
+   }
+  },
+  "town_garage_cut": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "interior"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    16.2,
+    13.26
+   ],
+   "height_m": 24.0,
+   "real_height_m": 5.4,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    12,
+    10
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    131.0,
+    142.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town_cut",
+   "rect": [
+    327,
+    0,
+    270,
+    221
+   ],
+   "cut_of": "town_garage"
   },
   "town_hab": {
    "kind": "building",
@@ -858,7 +1062,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    876,
+    1150,
     0,
     255,
     206
@@ -988,7 +1192,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town_cut",
    "rect": [
-    615,
+    887,
     0,
     251,
     200
@@ -1038,7 +1242,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    594,
+    1032,
     261,
     22,
     85
@@ -1137,7 +1341,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    655,
+    929,
     0,
     219,
     209
@@ -1297,7 +1501,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town_cut",
    "rect": [
-    1119,
+    1391,
     0,
     215,
     164
@@ -1347,11 +1551,60 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    451,
+    788,
     261,
     141,
     105
    ]
+  },
+  "town_pump": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "fuel"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    5.94,
+    5.88
+   ],
+   "height_m": 24.0,
+   "real_height_m": 3.4,
+   "footprint_r": 2.8,
+   "footprint_m": [
+    5.0,
+    2.8
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    50.5,
+    74.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    931,
+    261,
+    99,
+    98
+   ],
+   "top": {
+    "img": "res://pixel/town/top/town_pump_hb.png",
+    "range": 24.0,
+    "size": [
+     8.0,
+     8.0
+    ]
+   }
   },
   "town_shed": {
    "kind": "building",
@@ -1398,7 +1651,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1384,
+    1658,
     0,
     214,
     184
@@ -1447,11 +1700,61 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1600,
     0,
+    261,
     265,
     157
    ]
+  },
+  "town_stall": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "shop",
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    5.52,
+    4.98
+   ],
+   "height_m": 24.0,
+   "real_height_m": 2.9,
+   "footprint_r": 2.2,
+   "footprint_m": [
+    4.2,
+    3.0
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    45.0,
+    60.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    1056,
+    261,
+    92,
+    83
+   ],
+   "top": {
+    "img": "res://pixel/town/top/town_stall_hb.png",
+    "range": 24.0,
+    "size": [
+     7.36,
+     7.36
+    ]
+   }
   },
   "town_store": {
    "kind": "building",
@@ -1497,7 +1800,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    363,
+    637,
     0,
     290,
     223
@@ -1643,7 +1946,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town_cut",
    "rect": [
-    327,
+    599,
     0,
     286,
     218
@@ -1694,7 +1997,7 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    363,
+    700,
     261,
     86,
     112
@@ -1744,11 +2047,62 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1867,
-    0,
+    267,
+    261,
     68,
     148
    ]
+  },
+  "town_watertower": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "water",
+    "landmark",
+    "climb"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    5.52,
+    10.86
+   ],
+   "height_m": 24.0,
+   "real_height_m": 10.8,
+   "footprint_r": 2.0,
+   "footprint_m": [
+    4.0,
+    4.0
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    45.5,
+    155.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/town.py",
+   "atlas": "town",
+   "rect": [
+    1874,
+    0,
+    92,
+    181
+   ],
+   "top": {
+    "img": "res://pixel/town/top/town_watertower_hb.png",
+    "range": 24.0,
+    "size": [
+     7.04,
+     7.04
+    ]
+   }
   }
  }
 }
