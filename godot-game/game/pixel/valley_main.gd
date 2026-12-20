@@ -878,10 +878,10 @@ func _torch() -> void:
 		_torch_set = true
 		t.reach = 30.0
 		t.cone_deg = 30.0
-		t.core = 0.45
+		t.core = 0.2         # soft all round: the pool fades in from his feet instead of starting at a hard arc
 		t.power = 1.6
 		t.color = Color(1.0, 0.90, 0.74)
-		if opts.get("beam", "1") != "0":
+		if opts.get("beam", "0") == "1":      # off (Grigor 12-20: read as a second light, cut a line where it met the ground)
 			_beam = MeshInstance3D.new()
 			var cm := CylinderMesh.new()
 			cm.top_radius = 0.04
@@ -905,8 +905,8 @@ func _torch() -> void:
 	t.reach = 30.0 - 22.0 * wf
 	# held low and nearly level: the beam rakes along the ground instead of making a pool at his feet
 	var f: Vector2 = captain.facing
-	lights.torch_tilt = -0.11
-	var aim := Vector3(f.x, -0.11, f.y).normalized()
+	lights.torch_tilt = -0.15
+	var aim := Vector3(f.x, -0.15, f.y).normalized()
 	if _beam:
 		_beam.visible = t.on and captain.visible and wf < 0.5
 		if _beam.visible:

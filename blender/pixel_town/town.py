@@ -122,6 +122,16 @@ class B:
 
 
 # ------------------------------------------------------------------ shared parts
+
+def _atlas_bleed():
+    """tools/atlas_bleed.py: copy sprite edges out into the clear area (no bright rims under linear filtering)"""
+    import importlib.util
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "godot-game", "game", "tools", "atlas_bleed.py")
+    sp = importlib.util.spec_from_file_location("atlas_bleed", p)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m.bleed
+
 def prefab(b, cx, cy, w, d, h, wall, seed, roof=GRAPHITE, seams=1.2, plinth=True):
     """A prefab module: walls with panel seams, a dark plinth, a roof cap with a lip. Returns the roof height."""
     rng = random.Random(seed)
@@ -1704,6 +1714,7 @@ def pack(cells, out):
         pos, col_img, nh_img, W, H = _atlas(group)
         stem = "town_col.png" if at == "town" else "town_cut_col.png"
         stem2 = "town_nh.png" if at == "town" else "town_cut_nh.png"
+        col_img, nh_img = _atlas_bleed()(col_img, nh_img)
         Image.fromarray(col_img).save(os.path.join(out, stem))
         Image.fromarray(nh_img).save(os.path.join(out, stem2))
         atlases[at] = {"col": "res://pixel/town/" + stem, "nh": "res://pixel/town/" + stem2, "size": [W, H]}

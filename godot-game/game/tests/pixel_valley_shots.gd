@@ -8,6 +8,8 @@ var SHOTS := [
 	["fly_alt150", {"t": "15", "fly": "1", "at": "-40,10", "falt": "150"}],
 	["torch_tanks", {"t": "22.5", "at": "62,-6", "zoom": "40"}],
 	["torch_rocks", {"t": "22.5", "at": "-40,60", "zoom": "40"}],
+	["torch_close", {"t": "22.5", "at": "-40,60", "zoom": "18"}],
+	["torch_close_creek", {"t": "22.5", "at": "250,226", "zoom": "18"}],
 	["drama_noon", {"t": "12.5", "at": "-6,40", "zoom": "80"}],
 	["drama_golden", {"t": "18.6", "at": "-6,40", "zoom": "80"}],
 	["drama_forest", {"t": "12", "at": "1890,150", "zoom": "70"}],
