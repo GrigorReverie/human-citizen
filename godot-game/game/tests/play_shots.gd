@@ -16,6 +16,8 @@ var SHOTS := [
 ]
 var out := "/tmp/ps"
 const CAVE_SHOTS := [
+	["props_flat", {"t": "10", "at": "-60,80", "zoom": "22", "hud": "0"}, "props_flat"],
+	["props_cover", {"t": "16.5", "at": "-60,80", "zoom": "16", "hud": "0"}, "props_cover"],
 	["cave_lamp", {"t": "14", "at": "429,-63.5", "zoom": "22", "hud": "0"}, "cave_lamp"],
 	["cave_pit", {"t": "14", "at": "418.4,-79.8", "zoom": "20", "hud": "0"}, "cave_pit"],
 	["cave_crawl", {"t": "14", "at": "437.4,-61.2", "zoom": "20", "hud": "0"}, "cave_crawl"],
@@ -123,6 +125,49 @@ func _process(_d) -> bool:
 			cb._shot(main.captain.position + Vector3(0, 1.3, 0), t.position + Vector3(0, 1.0, 0), true, false)
 			var h: Node3D = cb.raiders[0]["node"]
 			cb._shot(h.position + Vector3(0, 1.5, 0), main.captain.position + Vector3(0, 1.0, 0), false, true)
+	if what == "props_flat" and f == 40:
+		# stand him in the thickest dry brush near by
+		var pr0 = main.play.props
+		var cnt := {}
+		var hc := Vector2(main.captain.position.x, main.captain.position.z)
+		for cc in pr0.grid:
+			for e in pr0.grid[cc]:
+				if e["cls"] == "brush" and (e["pos"] as Vector2).distance_to(hc) < 220.0 and main.ground.kinds_at(e["pos"].x, e["pos"].y).g < 0.01:
+					cnt[cc] = int(cnt.get(cc, 0)) + 1
+		var bc: Vector2i = cnt.keys()[0]
+		for cc in cnt:
+			if cnt[cc] > cnt[bc]:
+				bc = cc
+		var to := (Vector2(bc) + Vector2(0.5, 0.5)) * V3Props.CELL
+		print("brush cell ", bc, " n=", cnt[bc])
+		main.captain.position = Vector3(to.x, main.ground.height_at(to.x, to.y), to.y)
+	if what == "props_flat" and f == 120:
+		# the rover's way through the brush: driven past him left to right on screen, flattening as it goes
+		var c: Vector3 = main.captain.position
+		var rgt := Vector3(0.70711, 0, -0.70711)
+		var cam := Vector3(-0.70711, 0, 0.70711)
+		var rv = main.rover
+		rv.rotation = Vector3(0, deg_to_rad(45.0), 0)
+		for i in 90:
+			var q: Vector3 = c + cam * 5.0 + rgt * (-24.0 + i * 0.6)
+			rv.position = Vector3(q.x, main.ground.height_at(q.x, q.z), q.z)
+			main.play.props.flatten_under(rv.global_transform, 3.2, 1.2)
+	if what == "props_cover" and f == 60:
+		var pr = main.play.props
+		var here := Vector2(main.captain.position.x, main.captain.position.z)
+		var best: Dictionary = {}
+		for cc in pr.grid:
+			for e in pr.grid[cc]:
+				if e["cls"] == "rock" and float(e["h"]) >= 1.4 and (best.is_empty() or (e["pos"] as Vector2).distance_to(here) < (best["pos"] as Vector2).distance_to(here)):
+					best = e
+		var spot: Vector2 = best["pos"] + Vector2(-1, 1).normalized() * (float(best["r"]) + 0.5)
+		main.captain.position = Vector3(spot.x, main.ground.height_at(spot.x, spot.y), spot.y)
+		print("status ", main.play.press("status:combat"))
+		main.captain.facing = (best["pos"] - spot).normalized()
+		main.cs.facing = main.captain.facing
+		print("cover rock ", best["id"], " at ", best["pos"])
+	if what == "props_cover" and f == 255:
+		print("stance ", main.play.stance(), " combat ", main.play.combat.stance(), " v ", main.play.combat._cap_v)
 	if what == "cave_lamp" and f == 15:
 		main.captain.facing = Vector2(-0.3, 1).normalized()
 		main.cs.facing = main.captain.facing

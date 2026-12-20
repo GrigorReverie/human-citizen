@@ -44,6 +44,7 @@ var ground: V3Ground
 var world: V3World
 var combat: V3Combat
 var cave: V3Cave
+var props: V3Props
 var black_box: V3BlackBox
 var flags := {}                  ## story flags (kesh_home ...)
 var notes: Array = []            ## the last notices
@@ -111,6 +112,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	world = V3World.new()
 	add_child(world)
 	world.setup(m, self)
+	props = V3Props.new()
+	add_child(props)
+	props.setup(m, self)
 	cave = V3Cave.new()
 	add_child(cave)
 	cave.setup(m, self)
@@ -132,6 +136,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("world", world.save_state, world.load_state)
 	save.register("combat", combat.save_state, combat.load_state)
 	save.register("cave", cave.save_state, cave.load_state)
+	save.register("props", props.save_state, props.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))

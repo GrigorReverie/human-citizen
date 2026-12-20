@@ -293,7 +293,7 @@ func evaluate(pos: Vector3, st: int, speed: float, obs: Vector3) -> Dictionary:
 	var sh: float = STANCE_H[st]
 	var to_obs := Vector2(obs.x - pos.x, obs.z - pos.z).normalized()
 	var behind := 0.0
-	for c in cover:
+	for c in _cov(Vector2(pos.x, pos.z), 7.0):
 		var rel: Vector2 = c["pos"] - Vector2(pos.x, pos.z)
 		if rel.length() > 6.0:
 			continue
@@ -305,6 +305,8 @@ func evaluate(pos: Vector3, st: int, speed: float, obs: Vector3) -> Dictionary:
 			behind = maxf(behind, clampf(float(c["h"]) / sh, 0.0, 1.0) * 0.97)
 	var k: Color = main.ground.kinds_at(pos.x, pos.z)
 	var c_in := clampf(k.r, 0.0, 1.0) * (0.75 if st > 0 else 0.45)
+	if play.props != null:
+		c_in = maxf(c_in, play.props.brush_hide(Vector2(pos.x, pos.z), st))      # crouched in a bush
 	var hide := 1.0 - (1.0 - c_in) * (1.0 - behind)
 	var sight := range_k()
 	if torch_on() and pos.distance_to(main.captain.global_position) < 0.5:
@@ -333,7 +335,10 @@ func blocked(a: Vector3, b: Vector3, th: float) -> bool:
 	var L := flat_ab.length()
 	if L < 0.5:
 		return false
-	for c in cover:
+	var line := cover.duplicate()
+	if play.props != null:
+		line.append_array(play.props.cover_along(Vector2(a.x, a.z), Vector2(b.x, b.z)))
+	for c in line:
 		var cp: Vector2 = c["pos"]
 		var ap := cp - Vector2(a.x, a.z)
 		var t := clampf(ap.dot(flat_ab) / (L * L), 0.0, 1.0)
@@ -659,7 +664,7 @@ func _fight(r: Dictionary, delta: float) -> void:
 func _cover_spot(from: Vector2, foe: Vector2) -> Variant:
 	var best: Variant = null
 	var bd := 12.0
-	for c in cover:
+	for c in _cov(from, 12.0):
 		var cp: Vector2 = c["pos"]
 		var away := (cp - foe).normalized()
 		var spot := cp + away * (float(c["r"]) + 0.6)
@@ -921,8 +926,15 @@ func stance() -> int:
 	return 0
 
 
+## the camp's own cover plus the rocks and trunks of the land round a point
+func _cov(p: Vector2, reach: float) -> Array:
+	if play.props == null:
+		return cover
+	return cover + play.props.cover_near(p, reach)
+
+
 func _near_cover(p: Vector2) -> bool:
-	for c in cover:
+	for c in _cov(p, 3.5):
 		if p.distance_to(c["pos"]) < float(c["r"]) + 1.3:
 			return true
 	return false

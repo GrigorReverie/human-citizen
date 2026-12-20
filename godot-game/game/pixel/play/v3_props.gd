@@ -1,0 +1,266 @@
+class_name V3Props
+extends Node
+## Rocks, trunks and brush as things, not just pictures (Grigor 2026-12-20: "the rocks in the desert ... should be
+## collidable and used as cover when in combat ... some simple vegetation should be collidable ... if it is something
+## the rover should be able to run over, you should be able to at least go through ... and it restores over time").
+## Reads every placed piece from PixelPieces.obs (chunk key -> [id, ground point, scale, atlas, instance index]):
+##   rock    boulders, slabs, clusters, rubble, hoodoos: stop him, the rover and everyone; cover in fights (by height)
+##   trunk   trees, saguaros, dead trees, logs, stumps, cairns: a narrow solid trunk; thin cover
+##   cactus  barrel cactus, prickly pear, yucca: he steps round them (spines), the rover drives over and flattens them
+##   brush   sage, dead shrub, grass, reeds, ferns, berry bushes, tumbleweed: he walks through; the rover flattens them,
+##           they spring back over RECOVER_H game hours; crouched in brush he is harder to see
+## Landmarks (mesa, arches, cliff band) are left to the land itself. The flatten here is a plain squash of the
+## piece's own picture (the world thread can give it a better look).
+
+const CELL := 8.0
+const RECOVER_H := 6.0              # game hours for flattened brush to stand up again
+const FLAT := 0.22                  # how low a flattened plant lies (share of its height)
+const BODY_R := 0.3                 # a person's own radius against a solid
+const SKIP_KEYS := ["scour", "walkin", "ship", "camp", "cave_out"]      # these have their own solids already
+
+## id -> [class, solid radius share of the footprint (or metres for trunks when < 0), cover height m]
+const CLASS := {
+	"boulder_a": ["rock", 0.8, 2.0], "boulder_cracked": ["rock", 0.8, 1.8], "boulder_banded": ["rock", 0.8, 1.8],
+	"rock_cleft": ["rock", 0.75, 1.9], "rock_cluster": ["rock", 0.75, 1.5], "split_rock": ["rock", 0.75, 1.7],
+	"granite_boulder": ["rock", 0.8, 1.7], "mossy_boulder": ["rock", 0.75, 1.5], "slab_stack": ["rock", 0.75, 1.3],
+	"slab_low": ["rock", 0.7, 0.7], "flat_rock": ["rock", 0.7, 0.6], "rubble_pile": ["rock", 0.6, 0.8],
+	"red_stump_rock": ["rock", 0.75, 2.4], "hoodoo": ["rock", 0.7, 4.0],
+	"spruce": ["trunk", -0.4, 3.0], "pine": ["trunk", -0.45, 3.0], "birch": ["trunk", -0.25, 3.0],
+	"acacia": ["trunk", -0.3, 2.5], "dead_tree": ["trunk", -0.25, 2.5], "saguaro": ["trunk", -0.35, 3.0],
+	"mossy_log": ["trunk", -0.7, 0.6], "shelf_stump": ["trunk", -0.4, 0.6], "cairn": ["trunk", -0.45, 1.2],
+	"barrel_cactus": ["cactus", -0.35, 0.0], "prickly_pear": ["cactus", -0.5, 0.0], "yucca": ["cactus", -0.3, 0.0],
+	"sage_bush": ["brush", 0.0, 0.0], "dead_shrub": ["brush", 0.0, 0.0], "dry_grass": ["brush", 0.0, 0.0],
+	"tumbleweed": ["brush", 0.0, 0.0], "berry_bush": ["brush", 0.0, 0.0], "fern": ["brush", 0.0, 0.0],
+	"pampas": ["brush", 0.0, 0.0], "reeds_a": ["brush", 0.0, 0.0], "reeds_b": ["brush", 0.0, 0.0],
+	"tall_grass_a": ["brush", 0.0, 0.0], "tall_grass_b": ["brush", 0.0, 0.0], "meadow_grass_a": ["brush", 0.0, 0.0],
+	"meadow_grass_b": ["brush", 0.0, 0.0], "meadow_grass_c": ["brush", 0.0, 0.0], "meadow_flowers": ["brush", 0.0, 0.0],
+	"clover": ["brush", 0.0, 0.0], "moss_mound": ["brush", 0.0, 0.0],
+}
+## brush that hides a crouched man (tall enough)
+const HIDE := {"sage_bush": 0.5, "dead_shrub": 0.35, "dry_grass": 0.3, "berry_bush": 0.55, "pampas": 0.6, "reeds_a": 0.55,
+	"reeds_b": 0.55, "tall_grass_a": 0.45, "tall_grass_b": 0.45, "fern": 0.3, "prickly_pear": 0.4, "yucca": 0.3}
+
+var main: Node3D
+var play: Node
+var grid := {}                      # Vector2i cell -> Array of entries
+var solids_n := 0
+var flat := {}                      # "id@x,z" (dm) -> game hour it was flattened
+var _seen := {}                     # chunk key -> chunk node instance id the grid was built from
+var _t := 0.0
+var _rec_t := 0.0
+var _dirty := false
+
+
+func setup(m: Node3D, p: Node) -> void:
+	main = m
+	play = p
+	name = "Props"
+	_sync()
+
+
+static func cell_of(x: float, z: float) -> Vector2i:
+	return Vector2i(floori(x / CELL), floori(z / CELL))
+
+
+func _hours() -> float:
+	return play.kit.hours() if play.kit != null else 0.0
+
+
+## (re)build the grid when chunks have come or gone
+func _sync() -> void:
+	var pcs = main.get("pieces")
+	if pcs == null:
+		return
+	var changed := false
+	for k in _seen.keys():
+		if not pcs.chunks.has(k) or not pcs.obs.has(k) or pcs.chunks[k].get_instance_id() != _seen[k]:
+			changed = true
+			break
+	if not changed:
+		for k in pcs.obs:
+			if not _seen.has(k) and not (k is String and SKIP_KEYS.has(k)):
+				changed = true
+				break
+	if not changed:
+		return
+	grid.clear()
+	_seen.clear()
+	solids_n = 0
+	for k in pcs.obs:
+		if (k is String and SKIP_KEYS.has(k)) or not pcs.chunks.has(k):
+			continue
+		var node: Node3D = pcs.chunks[k]
+		_seen[k] = node.get_instance_id()
+		var mms := {}
+		for c in node.get_children():
+			if c is MultiMeshInstance3D and c.has_meta("atlas"):
+				mms[c.get_meta("atlas")] = c
+		for o in pcs.obs[k]:
+			var id: String = o[0]
+			if not CLASS.has(id):
+				continue
+			var cl: Array = CLASS[id]
+			var p3: Vector3 = o[1]
+			var sc: float = o[2]
+			var d: Dictionary = pcs.piece(id)
+			var r: float = float(cl[1])
+			r = -r if r < 0.0 else r * float(d.get("footprint_r", 1.0)) * sc
+			if cl[0] != "rock":
+				r *= clampf(sc, 0.8, 1.2)
+			var e := {"id": id, "cls": cl[0], "pos": Vector2(p3.x, p3.z), "y": p3.y, "r": r, "h": float(cl[2]) * sc,
+				"hide": float(HIDE.get(id, 0.0)), "mmi": mms.get(o[3]), "idx": o[4], "fkey": "%s@%d,%d" % [id, roundi(p3.x * 10.0), roundi(p3.z * 10.0)]}
+			var c := cell_of(p3.x, p3.z)
+			if not grid.has(c):
+				grid[c] = []
+			grid[c].append(e)
+			if cl[0] != "brush":
+				solids_n += 1
+			if flat.has(e["fkey"]):
+				_squash(e, _flat_k(e["fkey"]))
+
+
+## entries within reach of a point (3 x 3 cells: reach up to CELL)
+func near(p: Vector2, reach := CELL) -> Array:
+	var out := []
+	var c := cell_of(p.x, p.y)
+	var n := int(ceil(reach / CELL))
+	for dx in range(-n, n + 1):
+		for dz in range(-n, n + 1):
+			var l = grid.get(c + Vector2i(dx, dz))
+			if l != null:
+				out.append_array(l)
+	return out
+
+
+## is this point inside something solid? who: "walk" (people) or "drive" (the rover: cacti go under its wheels)
+func blocks(p: Vector3, who := "walk") -> bool:
+	var p2 := Vector2(p.x, p.z)
+	var c := cell_of(p.x, p.z)
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			var l = grid.get(c + Vector2i(dx, dz))
+			if l == null:
+				continue
+			for e in l:
+				var cl: String = e["cls"]
+				if cl == "brush" or (cl == "cactus" and who == "drive"):
+					continue
+				var pad := BODY_R if who == "walk" else 1.0     # the rover asks for its nose point: half its width
+				if p2.distance_to(e["pos"]) < float(e["r"]) + pad:
+					return true
+	return false
+
+
+## cover pieces round a point, the same shape as the fight's own cover list ({pos, r, h})
+func cover_near(p: Vector2, reach: float) -> Array:
+	var out := []
+	for e in near(p, reach):
+		if float(e["h"]) > 0.0 and p.distance_to(e["pos"]) < reach + float(e["r"]):
+			out.append(e)
+	return out
+
+
+## cover pieces close to the line a -> b (for lines of sight up to the fight's sight range)
+func cover_along(a: Vector2, b: Vector2) -> Array:
+	var out := []
+	var got := {}
+	var L := a.distance_to(b)
+	var n := int(ceil(L / (CELL * 0.75))) + 1
+	for i in n + 1:
+		var q := a.lerp(b, float(i) / float(n))
+		var l = grid.get(cell_of(q.x, q.y))
+		if l == null:
+			continue
+		for e in l:
+			if float(e["h"]) > 0.0 and not got.has(e["fkey"]):
+				got[e["fkey"]] = true
+				out.append(e)
+	return out
+
+
+## how well brush hides someone crouched here (0..0.6); standing, half of it
+func brush_hide(p: Vector2, st: int) -> float:
+	var best := 0.0
+	for e in near(p, 2.0):
+		if float(e["hide"]) > 0.0 and not flat.has(e["fkey"]) and p.distance_to(e["pos"]) < 1.3:
+			best = maxf(best, float(e["hide"]))
+	return best * (1.0 if st > 0 else 0.35)
+
+
+# ------------------------------------------------------------------ the rover flattens brush and cacti
+func _flat_k(fkey: String) -> float:
+	var t: float = (_hours() - float(flat[fkey])) / RECOVER_H
+	return lerpf(FLAT, 1.0, smoothstep(0.0, 1.0, clampf(t, 0.0, 1.0)))
+
+
+func _squash(e: Dictionary, k: float) -> void:
+	var mmi: MultiMeshInstance3D = e["mmi"]
+	if mmi == null or not is_instance_valid(mmi):
+		return
+	var mm := mmi.multimesh
+	var i: int = e["idx"]
+	if i < 0 or i >= mm.instance_count:
+		return
+	if not e.has("t0"):
+		e["t0"] = mm.get_instance_transform(i)
+	var t0: Transform3D = e["t0"]
+	var b := t0.basis
+	b.y = b.y * k
+	mm.set_instance_transform(i, Transform3D(b, t0.origin))
+
+
+func flatten_under(xf: Transform3D, half_len: float, half_w: float) -> int:
+	var n := 0
+	var inv := xf.affine_inverse()
+	var p2 := Vector2(xf.origin.x, xf.origin.z)
+	for e in near(p2, half_len + 1.0):
+		var cl: String = e["cls"]
+		if cl != "brush" and cl != "cactus":
+			continue
+		var l := inv * Vector3(e["pos"].x, xf.origin.y, e["pos"].y)
+		if absf(l.x) < half_len and absf(l.z) < half_w + 0.3:
+			var was: bool = flat.has(e["fkey"]) and _flat_k(e["fkey"]) < 0.5
+			flat[e["fkey"]] = _hours()
+			_squash(e, FLAT)
+			if not was:
+				n += 1
+	return n
+
+
+func _process(delta: float) -> void:
+	if main == null:
+		return
+	_t += delta
+	if _t > 0.3:
+		_t = 0.0
+		_sync()
+	var rv = main.get("rover")
+	if rv != null and rv.get("speed") != null and absf(float(rv.speed)) > 0.6:
+		flatten_under(rv.global_transform, 3.2, 1.2)
+	_rec_t += delta
+	if _rec_t > 1.0 and not flat.is_empty():
+		_rec_t = 0.0
+		var now := _hours()
+		var done := []
+		for fk in flat:
+			if now - float(flat[fk]) >= RECOVER_H:
+				done.append(fk)
+		for fk in done:
+			flat.erase(fk)
+		# stand them back up by how long ago they were driven over
+		for c in grid:
+			for e in grid[c]:
+				if e.has("t0"):
+					_squash(e, _flat_k(e["fkey"]) if flat.has(e["fkey"]) else 1.0)
+					if not flat.has(e["fkey"]):
+						e.erase("t0")
+
+
+func save_state() -> Dictionary:
+	return {"flat": flat}
+
+
+func load_state(d) -> void:
+	if typeof(d) == TYPE_DICTIONARY and d.get("flat") is Dictionary:
+		flat = d["flat"]
+		_seen.clear()
