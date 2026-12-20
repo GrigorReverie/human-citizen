@@ -753,6 +753,8 @@ func _walk(delta: float) -> void:
 	if dir.length() > 0.01:
 		dir = dir.normalized()
 		var np := captain.position + dir * spd * delta
+		if play:
+			np = play.step(captain.position, np)
 		var k := ground.kinds_at(np.x, np.z)
 		if k.g < 0.45 and not _solid(np):        # deep water and ship hulls stop him
 			captain.position = np

@@ -35,6 +35,7 @@ var crew: V3Crew
 var kit: V3Kit
 var body: V3Body
 var wear: V3Wear
+var ground: V3Ground
 var flags := {}                  ## story flags (kesh_home ...)
 var notes: Array = []            ## the last notices
 var day := 1
@@ -89,12 +90,16 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	wear = V3Wear.new()
 	add_child(wear)
 	wear.setup(m, self)
+	ground = V3Ground.new()
+	add_child(ground)
+	ground.setup(m, self)
 	save.register("people", people.save_state, people.load_state)
 	save.register("jobs", jobs.save_state, jobs.load_state)
 	save.register("crew", crew.save_state, crew.load_state)
 	save.register("kit", kit.save_state, kit.load_state)
 	save.register("body", body.save_state, body.load_state)
 	save.register("wear", wear.save_state, wear.load_state)
+	save.register("ground", ground.save_state, ground.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
@@ -229,6 +234,7 @@ func markers() -> Array:
 			km["items"] = km["items"] + body.ship_items() + wear.ship_items()
 		out.append(km)
 	out.append_array(body.markers())
+	out.append_array(ground.markers())
 	for pr in people.near(6.0):
 		out.append({"key": "person_" + pr["id"], "pos": people.pos_of(pr) + Vector3(0, 2.0, 0), "icon": "talk",
 			"r": V3People.TALK_R, "items": people.items_for(pr) + body.trade_items(pr), "name": pr["name"], "role": pr["role"], "node": people.node_of(pr)})
@@ -246,16 +252,21 @@ func person_items(node: Node) -> Array:
 
 
 func self_items() -> Array:
-	return body.self_items() + kit.self_items() + crew.self_items()
+	return ground.self_items() + body.self_items() + kit.self_items() + crew.self_items()
 
 
 ## hooks the valley asks every frame: walking pace from the load, no running when overloaded, kneel while working
 func speed_factor() -> float:
-	return kit.speed_factor() * body.speed_factor()
+	return kit.speed_factor() * body.speed_factor() * ground.speed_factor()
 
 
 func can_run() -> bool:
-	return kit.can_run() and body.can_run()
+	return kit.can_run() and body.can_run() and ground.can_run()
+
+
+## every step on foot: where he may go (steep ground stops him, ropes let him climb)
+func step(from: Vector3, to: Vector3) -> Vector3:
+	return ground.step(from, to)
 
 
 func stance() -> int:
@@ -322,6 +333,8 @@ func press(id: String) -> String:
 	var head := id.split(":")[0]
 	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "forage", "scrap", "sample", "buy", "sell"]:
 		return body.press(id)
+	if head in ["rope_rig", "rope_take"]:
+		return ground.press(id)
 	if head in ["repair", "clean"]:
 		return wear.press(id)
 	for k in ["kit_", "find:", "tool:", "tool_stop", "look:", "chalk", "beacon"]:

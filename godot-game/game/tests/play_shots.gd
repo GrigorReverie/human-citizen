@@ -7,6 +7,7 @@ var SHOTS := [
 	["beacon_close", {"t": "20.9", "at": "-40,70", "zoom": "8", "hud": "0"}, "beacon"],
 	["pump_fix", {"t": "9.5", "at": "60,-5.4", "zoom": "16", "hud": "0"}, "pump"],
 	["camp_night", {"t": "21.6", "at": "-300,140", "zoom": "16", "hud": "0"}, "camp"],
+	["rope_climb", {"t": "16.2", "at": "534,325", "zoom": "26", "hud": "0"}, "rope"],
 	["kesh_close", {"t": "12", "at": "-20,46", "zoom": "9", "hud": "0"}, "kesh"],
 	["kesh_cave", {"t": "17.6", "at": "519,306", "zoom": "40", "hud": "0"}, "kesh"],
 ]
@@ -75,6 +76,15 @@ func _process(_d) -> bool:
 		main.play.press("camp")
 		main.play.body.rest = 0.4
 		main.play.press("rest")
+	if what == "rope" and f == 15:
+		main.captain.facing = Vector2(0, 1)
+		main.play.kit.pack.add("rope", 1)
+		main.play.press("rope_rig")
+		var cb: Basis = main.rig.camera.global_basis
+		var r := Vector2(cb.x.x, cb.x.z).normalized()
+		var u := Vector2(-cb.z.x, -cb.z.z).normalized()
+		main._stick_id = 99
+		main._stick = Vector2(Vector2(0, 1).dot(r), Vector2(0, 1).dot(u)).normalized() * 0.7
 	if what == "pump" and f == 200:
 		main.captain.facing = Vector2(0, -1)
 		main.cs.facing = main.captain.facing
