@@ -45,6 +45,7 @@ var ring_items: Array = []
 var _ring_t := 0.0
 
 # speech
+var _pinch := {}                     # two fingers on the world: {a, b, d (last distance)}
 var ring_stack: Array = []          # parent rings while a group is fanned out (BACK returns)
 var _marks_drawn: Array = []         # [key, screen pos, r] of floating icons this frame
 var _head := ""                       # a big centre line (a death, a new day)
@@ -247,6 +248,7 @@ func _watch_fingers(delta: float) -> void:
 
 ## every finger let go (app hidden, a call, a system gesture): nothing stays pressed
 func release_all() -> void:
+	_pinch = {}
 	for i in _touch.keys():
 		_up(i, _touch[i]["pos"])
 	_touch.clear()
@@ -289,6 +291,14 @@ func _down(i: int, p: Vector2) -> void:
 	if not stick_on:
 		t["role"] = "stick"
 		_start_stick(i, p)
+	elif _touch.has(_stick_finger) and float(_touch[_stick_finger]["moved"]) < V3Style.pt(18):
+		# a second finger while the first has hardly moved: a pinch (zoom in for detail), not a walk
+		var a: int = _stick_finger
+		var ta: Dictionary = _touch[a]
+		_end_stick()
+		ta["role"] = "pinch"
+		t["role"] = "pinch"
+		_pinch = {"a": a, "b": i, "d": maxf(p.distance_to(ta["pos"]), 1.0)}
 	else:
 		t["role"] = "world"
 
@@ -302,6 +312,8 @@ func _move(i: int, p: Vector2) -> void:
 	match t["role"]:
 		"stick":
 			_drag_stick(p)
+		"pinch":
+			_pinch_move()
 		"device":
 			device.touch_move(i, p)
 		"btn":
@@ -356,6 +368,12 @@ func _up(i: int, p: Vector2) -> void:
 				var b := _find(id)
 				if not b.is_empty() and p.distance_to(b["c"]) <= b["r"] + V3Style.pt(18) and not b.get("off", false):
 					_press(id)
+		"pinch":
+			# one finger up ends it; the other stays inert until it lifts (it must not start a walk)
+			var other: int = _pinch.get("b", -1) if _pinch.get("a", -1) == i else _pinch.get("a", -1)
+			if _touch.has(other):
+				_touch[other]["role"] = "held"
+			_pinch = {}
 		"mark":
 			if t["moved"] < V3Style.pt(14):
 				open_ring("m:" + String(t["mark"]))
@@ -939,3 +957,16 @@ func _draw_status(c: Control) -> void:
 		V3Style.icon(c, l[1], Vector2(r.position.x + V3Style.pt(12), r.get_center().y), 11, l[2])
 		V3Style.caps(c, Vector2(r.position.x + V3Style.pt(22), r.get_center().y + V3Style.pt(3.5)), l[0], 8.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 		y += V3Style.pt(26)
+
+
+
+# ------------------------------------------------------------------ pinch: zoom in for detail (Grigor 12-20)
+## today's view is the furthest out; the camera clamps (rig.zoom_by, f < 1 zooms in)
+func _pinch_move() -> void:
+	if _pinch.is_empty() or not _touch.has(_pinch["a"]) or not _touch.has(_pinch["b"]):
+		return
+	var nd := maxf((_touch[_pinch["a"]]["pos"] as Vector2).distance_to(_touch[_pinch["b"]]["pos"]), 1.0)
+	var f: float = float(_pinch["d"]) / nd
+	_pinch["d"] = nd
+	if main.rig != null and main.rig.has_method("zoom_by") and absf(f - 1.0) > 0.0005:
+		main.rig.zoom_by(f)

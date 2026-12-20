@@ -27,6 +27,12 @@ func touch(i: int, p: Vector2, down: bool) -> void:
 	e.pressed = down
 	Input.parse_input_event(e)
 
+func drag(i: int, p: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = win(p)
+	Input.parse_input_event(e)
+
 func tap(p: Vector2) -> void:
 	touch(7, p, true)
 	touch(7, p, false)
@@ -180,6 +186,23 @@ func _process(_d):
 		186:
 			ok(hud._head_t > 0.0 and hud._head.begins_with("You died"), "a death is a big centre line")
 			shot("12_headline")
+		188:
+			# pinch: two fingers on the world spread apart = zoom in; the stick does not walk
+			main.captain.position = Vector3(-36, main.ground.height_at(-36, 8), 8)
+			mark["zoom"] = main.rig._goal
+			mark["pp"] = main.captain.position
+			touch(11, Vector2(vs.x * 0.45, vs.y * 0.55), true)
+			touch(12, Vector2(vs.x * 0.55, vs.y * 0.55), true)
+		189:
+			drag(11, Vector2(vs.x * 0.30, vs.y * 0.55))
+			drag(12, Vector2(vs.x * 0.70, vs.y * 0.55))
+		191:
+			ok(main.rig._goal < float(mark["zoom"]) - 1.0, "pinching out zooms in (%.1f -> %.1f m)" % [mark["zoom"], main.rig._goal])
+			ok(not hud.stick_on and main.captain.position.distance_to(mark["pp"]) < 0.3, "a pinch does not walk him")
+			touch(11, Vector2(vs.x * 0.30, vs.y * 0.55), false)
+			touch(12, Vector2(vs.x * 0.70, vs.y * 0.55), false)
+		193:
+			ok(hud._pinch.is_empty() and hud._touch.is_empty(), "both fingers up ends the pinch")
 		195:
 			print("DONE fails=%d" % fails)
 			quit(1 if fails > 0 else 0)
