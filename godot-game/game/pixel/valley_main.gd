@@ -57,12 +57,14 @@ var _fire: CPUParticles3D
 var _flies: CPUParticles3D
 var _brask_script: GDScript
 var _hb := {}                        # ship id -> [Image, size]: the baked top-down outline (shadows + where he can't walk)
+var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
 var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.gd), live 3D like the flying Brask
 
 
 
 func _ready() -> void:
 	_read_opts()
+	var pre_save := PixelPlay.pre_load(opts, get_tree())   # a saved game fills at= / t= / rover_at= (pixel/play/play_save.gd)
 	_setup_input()
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
@@ -155,6 +157,9 @@ func _ready() -> void:
 		add_child(rover)
 		if opts.get("drive", "0") == "1":
 			rover.call_deferred("get_in", true)
+	play = PixelPlay.new()
+	add_child(play)
+	play.setup(self, pre_save)
 
 
 func _setup_input() -> void:
