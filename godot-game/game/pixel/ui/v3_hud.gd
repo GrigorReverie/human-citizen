@@ -1222,8 +1222,11 @@ func _pinch_move() -> void:
 	var nd := maxf((_touch[_pinch["a"]]["pos"] as Vector2).distance_to(_touch[_pinch["b"]]["pos"]), 1.0)
 	var f: float = float(_pinch["d"]) / nd
 	_pinch["d"] = nd
-	if main.rig != null and main.rig.has_method("zoom_by") and absf(f - 1.0) > 0.0005:
-		main.rig.zoom_by(f)
+	if absf(f - 1.0) > 0.0005:
+		if main.has_method("view_zoom"):
+			main.view_zoom(f)
+		elif main.rig != null and main.rig.has_method("zoom_by"):
+			main.rig.zoom_by(f)
 
 
 

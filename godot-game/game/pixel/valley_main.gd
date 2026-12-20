@@ -41,6 +41,18 @@ var _wanted := {}
 var _small_r := 0.0
 var hud: CanvasLayer                 # the V3 interface (pixel/ui/v3_hud.gd)
 var ctl: V3Controls                  # stick or tap-to-go, altitude buttons or slider (Grigor 12-20 19:59Z)
+var fly_zoom := 1.0                  # pinch in flight (Grigor 12-20 21:35Z "zoom in and out when I fly too"): x on the flight view
+const FLY_ZOOM_MIN := 0.3
+const FLY_ZOOM_MAX := 1.8                # past this the streamed land and its shadows run out at the edges
+
+
+## a pinch: on foot the camera's own zoom (today's view = furthest out); in flight a factor on the flight view,
+## both ways (in for a close look at her, out to see further)
+func view_zoom(f: float) -> void:
+	if flight.phase == "air":
+		fly_zoom = clampf(fly_zoom * f, FLY_ZOOM_MIN, FLY_ZOOM_MAX)
+	elif rig != null:
+		rig.zoom_by(f)
 var show_readout := true
 var _btn := {}
 var _stick := Vector2.ZERO
@@ -676,7 +688,7 @@ func _fly_step(delta: float) -> void:
 	# flight view: about 200 m tall at take-off (the 58 m ship about two thirds of a phone's width, eased in over ~2 s),
 	# then out with speed and height as in V2
 	var fly_view := FLY_VIEW / maxf(rig._goal, 10.0)
-	rig.boost = fly_view * (1.0 + 2.5 * spd / 120.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0)
+	rig.boost = fly_view * (1.0 + 2.5 * spd / 120.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0) * fly_zoom
 	rig.tier_boost = 1.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0
 
 
