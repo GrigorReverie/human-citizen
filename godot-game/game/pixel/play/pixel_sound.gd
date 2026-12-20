@@ -141,7 +141,7 @@ func _scan_world() -> void:
 			if dd < TOWN_HUM_R:
 				hum = maxf(hum, 1.0 - dd / TOWN_HUM_R)
 	_hum = hum * clampf(1.0 - alt / 40.0, 0.0, 1.0)
-	var dc := Vector2(c.x, c.z).distance_to(ValleyMap.CAVE)
+	var dc := Vector2(c.x, c.z).distance_to(PixelPlay.cave_mouth())
 	_cave_near = clampf(1.0 - dc / CAVE_NEAR, 0.0, 1.0)
 	var h0 := g.height_at(c.x, c.z)
 	var s := 0.0
