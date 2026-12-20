@@ -296,6 +296,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_farm(Y)
 	_wild_signs(Y)
 	_security(lamps, Y)
+	_pad_kit(lamps, Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -550,6 +551,25 @@ func _security(lamps: Array, Y: Callable) -> void:
 	put.call("sec_sandbags", c.x - 6.0, c.y + 6.0, 4.0, 0.8)
 	put.call("sec_dronedock", c.x + 6.5, c.y - 3.5, 1.3, 1.1)
 	put.call("sec_warnsign", RUINS.x - 34.0, RUINS.y + 10.0)
+
+
+## round 11 pad services (PC-rendered) round the Brask's pad, kept off her outline (x -29..29, z -19..19) and on the
+## camera side (south, west) where her hull can't hide them: cargo by the ramp, fuel and power by her flank.
+func _pad_kit(lamps: Array, Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
+		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
+		if w > 0.0:
+			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
+	put.call("pad_jack", -39.0, 9.5, 1.8, 1.1)
+	put.call("pad_netting", -37.0, 15.0)
+	put.call("pad_crane", -43.0, -6.0, 1.4, 1.4)
+	put.call("pad_beacons", -45.0, 1.0)
+	for bx in [-45.9, -44.1]:
+		lamps.append([Vector3(bx, Y.call(bx, 1.0) + 0.35, 1.2), Color(1.0, 0.68, 0.25) * 0.35, 3.0, 0.0])
+	put.call("pad_reel", 2.0, 24.0)
+	put.call("pad_gpu", 13.0, 26.0, 2.0, 1.1)
+	put.call("pad_stairs", 23.0, 22.0, 3.0, 1.0)
+	put.call("pad_toolchest", -6.0, 23.5, 0.9, 0.5)
 
 
 ## the walkable deck under (x, z): its top y, or NAN (the footbridge's arch: ends on the banks, 1 m up in the middle)

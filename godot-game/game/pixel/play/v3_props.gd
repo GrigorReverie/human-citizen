@@ -61,6 +61,7 @@ const CLASS := {
 	"farm_silo": ["rock", 1.2, 5.0], "farm_tank": ["rock", 0.85, 2.6], "farm_bales": ["rock", 0.5, 1.0],
 	"farm_compost": ["rock", 0.5, 0.9], "farm_windpump": ["trunk", -0.7, 6.0],
 	"sign_mound": ["rock", 0.8, 2.4], "sign_den": ["rock", 0.9, 1.4], "sign_carapace": ["rock", 0.6, 0.5],
+	"pad_gpu": ["rock", 0.6, 1.2], "pad_jack": ["rock", 0.6, 1.4], "pad_crane": ["trunk", -0.7, 4.0],
 	"sec_sandbags": ["rock", 0.6, 0.75], "sec_barrier": ["rock", 0.5, 0.8], "sec_watchtower": ["trunk", -0.8, 6.0],
 	"crk_skiff": ["rock", 0.45, 1.1], "crk_drift": ["trunk", -0.6, 0.5], "crk_intake": ["trunk", -0.4, 1.0],
 }
