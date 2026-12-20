@@ -37,6 +37,7 @@ var heading := PI              # world yaw (rotation.y); PI = nose towards -x (o
 var speed := 0.0
 var steer := 0.0
 var driving := false           # the captain is at the wheel
+var directional := true        # the stick points where to go (Grigor 12-20); false = up gas, sides steer
 var aboard := false            # the captain is in the rover (driving or riding)
 var auto_to = null             # Vector2: Rook drives here
 var picking := false           # next tap on the land = where Rook drives
@@ -530,7 +531,21 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	var throttle := 0.0
 	var want_steer := 0.0
-	if driving:
+	if driving and directional:
+		# Grigor 12-20: "directional as well, same as the ship": push the stick the way she should go on screen; she
+		# turns toward it and drives, easing off while the turn is big (a U-turn when he pulls straight back)
+		var st: Vector2 = main._stick
+		var mg := minf(st.length(), 1.0)
+		if mg > 0.08:
+			var cam: Camera3D = main.rig.camera
+			var r := Vector3(cam.global_basis.x.x, 0, cam.global_basis.x.z).normalized()
+			var u := Vector3(-cam.global_basis.z.x, 0, -cam.global_basis.z.z).normalized()
+			var w3 := (r * st.x + u * st.y).normalized()
+			var want_h := atan2(-w3.z, w3.x)
+			var da := angle_difference(heading, want_h)
+			want_steer = clampf(da * 1.6, -STEER_MAX, STEER_MAX)
+			throttle = mg * (0.3 + 0.7 * maxf(0.0, cos(da)))
+	elif driving:
 		var st: Vector2 = main._stick
 		throttle = st.y
 		want_steer = -st.x * STEER_MAX if absf(st.x) > 0.08 else 0.0
@@ -578,6 +593,8 @@ func _process(delta: float) -> void:
 			speed += throttle * ACC * delta
 	elif not driving and auto_to == null:
 		speed = move_toward(speed, 0.0, BRAKE * 0.7 * delta)      # nobody driving: Rook pulls up / handbrake
+	elif driving and directional:
+		speed = move_toward(speed, 0.0, BRAKE * 0.6 * delta)      # thumb off = she slows to a stop, like the ship holding
 	else:
 		speed = move_toward(speed, 0.0, (1.2 + absf(speed) * 0.12) * delta)
 	# ground: slope along the nose, water depth

@@ -37,6 +37,7 @@ func _process(_d):
 	if f == 10:
 		rv.get_in(true)
 		ok(rv.driving and not main.captain.visible, "captain at the wheel")
+		rv.directional = false         # drive physics with the old up-gas / sides-steer stick; directional = v3_controls_test
 		main._stick_id = 99
 		main._stick = Vector2(0, 1)
 		p0 = rv.position

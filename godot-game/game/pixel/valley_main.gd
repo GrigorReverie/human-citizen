@@ -579,10 +579,11 @@ func _take_off(now := false) -> void:
 		var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
 		var g := r * v.x - u * v.y
 		return Vector2(g.x, g.z)
-	# Grigor's approved ship controls (V1/V2, 12-19 "the controls really bug me"): stick UP = forward along her nose,
-	# stick DOWN = back, stick LEFT / RIGHT = turn her; UP / DOWN buttons climb and descend. Link dir=1 = the old
-	# "point where to go" stick.
-	core.directional = opts.get("dir", "0") == "1"
+	# Grigor 12-20: "for flight, it should be directional ... the way I had it in the previous" (Version 2): push the
+	# stick the way she should go on screen and she turns and flies there; CLIMB / DESCEND stay on the rocker.
+	# Link dir=0 = the nose-relative stick (up = forward, sides turn) of 12-19.
+	core.directional = opts.get("dir", "1") == "1"
+	core.P.turn = 0.5                 # V1 felt more in hand: she comes round to a new heading in about 6 s, not 12
 	# Pip's touch playtest: the v214 heavy turn (0.19 rad/s, a full circle in 33 s) felt stuck on a phone; she still
 	# swings like a big ship (slow to start and stop the turn) but comes round in about 15 s, and DOWN answers like UP
 	core.P.rel_turn = 0.42
@@ -1136,7 +1137,7 @@ func _trail_step() -> void:
 
 
 func _keys() -> void:
-	if _stick_id >= 0 or (hud != null and hud.stick_on):
+	if _stick_id >= 0 or (hud != null and hud.controls_busy()):
 		return
 	var v := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
