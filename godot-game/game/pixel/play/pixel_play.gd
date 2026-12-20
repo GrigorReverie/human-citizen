@@ -180,6 +180,8 @@ func state() -> Dictionary:
 		# aboard the ship or the rover: he comes back standing beside it
 		var t: Node3D = main.rig.target if main.rig.target != null else cap
 		cp = t.global_position + Vector3(-6, 0, 4)
+		if main._parked and kit != null:
+			cp = kit.ramp() + Vector3(-1.5, 0, 1.5)      # never inside the hull (interface thread 12-20: it trapped him)
 	d["captain"] = {"x": cp.x, "z": cp.z, "fx": cap.facing.x, "fz": cap.facing.y}
 	if main._parked:
 		d["ship"] = {"parked": true, "x": main._ship_at.x, "y": main._ship_at.y, "z": main._ship_at.z}

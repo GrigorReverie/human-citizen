@@ -106,6 +106,7 @@ func _process(delta: float) -> void:
 	_ring_t = move_toward(_ring_t, 1.0 if ring_open else 0.0, delta * 8.0)
 	_layout()
 	_holds(delta)
+	_watch_fingers(delta)
 	_rocker_to_main()
 	for b in bubbles:
 		b["t"] += delta
@@ -175,6 +176,9 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif e is InputEventScreenDrag:
 		_seen_touch = true
+		if not _touch.has(e.index):
+			# a finger we never saw land (its press was lost, or cleared as stale): treat it as landing here
+			_down(e.index, e.position)
 		_move(e.index, e.position)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
@@ -197,8 +201,42 @@ func _input(e: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+	# only the app going away lets go of every finger (not the canvas losing focus: in an embedded page on iPhone
+	# that can come and go on its own; stale fingers are cleared by _watch_fingers instead)
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		release_all()
+
+
+## the page itself counts the fingers on the glass; a finger we still hold that the page says is gone is let go
+## (a touch the phone took for its own gesture, or an end that never reached the game)
+var _js_ok := false
+var _watch_t := 0.0
+func _watch_fingers(delta: float) -> void:
+	if not OS.has_feature("web"):
+		return
+	if not _js_ok:
+		_js_ok = true
+		JavaScriptBridge.eval("(function(){if(window.hcFingers)return;var f=window.hcFingers={n:0,t:0,ids:{}};function u(e){f.n=e.touches?e.touches.length:0;f.t=Date.now();f.ids={};if(e.touches)for(var i=0;i<e.touches.length;i++)f.ids[e.touches[i].identifier]=1;}['touchstart','touchmove','touchend','touchcancel'].forEach(function(k){document.addEventListener(k,u,{capture:true,passive:true});});})()", true)
+	_watch_t -= delta
+	var held := 0
+	for i in _touch:
+		if i != MOUSE_ID:
+			held += 1
+	if held == 0 or _watch_t > 0.0:
+		return
+	_watch_t = 0.25
+	var ids = JavaScriptBridge.eval("JSON.stringify(window.hcFingers&&window.hcFingers.t>0?Object.keys(window.hcFingers.ids):null)", true)
+	if typeof(ids) != TYPE_STRING:
+		return
+	var live = JSON.parse_string(ids)
+	if typeof(live) != TYPE_ARRAY:
+		return
+	for i in _touch.keys():
+		if i == MOUSE_ID:
+			continue
+		if not (str(i) in live):
+			if (Time.get_ticks_msec() - int(_touch[i]["ms"])) > 150:
+				_up(i, _touch[i]["pos"])
 
 
 ## every finger let go (app hidden, a call, a system gesture): nothing stays pressed

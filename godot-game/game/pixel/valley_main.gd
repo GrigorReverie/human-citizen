@@ -161,6 +161,13 @@ func _ready() -> void:
 	play = PixelPlay.new()
 	add_child(play)
 	play.setup(self, pre_save)
+	call_deferred("_unstick_late")
+
+
+func _unstick_late() -> void:
+	# after the save's own deferred placing (the parked ship) has run
+	await get_tree().process_frame
+	_unstick()
 
 
 func _setup_input() -> void:
@@ -742,6 +749,7 @@ func _walk(delta: float) -> void:
 		print("DBG stick %s captain_screen %s pad_screen %s" % [str(_stick), str(sp.round()), str(p0.round())])
 	if not captain.visible:
 		return
+	_free_t = maxf(_free_t - delta, 0.0)
 	var v := _stick
 	if v.length() < 0.08:
 		v = Vector2.ZERO
@@ -754,10 +762,20 @@ func _walk(delta: float) -> void:
 	if dir.length() > 0.01:
 		dir = dir.normalized()
 		var np := captain.position + dir * spd * delta
-		if play:
+		# trapped (a save or a spawn left him inside a hull, a wall or deep water): every way out is open, so he can
+		# never stand frozen (Grigor 12-20 "I can't move my character": a saved game put him inside the Brask)
+		var trapped := _trapped(captain.position) or _free_t > 0.0
+		if play and not trapped:
+			var was := np
 			np = play.step(captain.position, np)
+			# held against ground too steep every way round (a cliff face): after a moment, let him off it
+			_steep_t = _steep_t + delta if np == captain.position and was != np else 0.0
+			if _steep_t > 1.2:
+				_steep_t = 0.0
+				if _cliff_locked(captain.position):
+					_free_t = 2.5
 		var k := ground.kinds_at(np.x, np.z)
-		if (k.g < 0.45 or (play != null and play.can_swim())) and not _solid(np):        # deep water (unless he can swim) and ship hulls stop him
+		if trapped or ((k.g < 0.45 or (play != null and play.can_swim())) and not _solid(np)):        # deep water (unless he can swim) and ship hulls stop him
 			captain.position = np
 		cs.facing = Vector2(dir.x, dir.z)
 		captain.facing = cs.facing
@@ -766,6 +784,57 @@ func _walk(delta: float) -> void:
 	cs.ground = &"wade" if kk.g > 0.06 else &""
 	cs.sink = clampf(kk.g * 2.0 - 0.1, 0.0, 1.2 if (play != null and kk.g >= 0.45) else 0.6)      # swimming: head and shoulders
 	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, play.stance() if play else 0)
+
+
+var _steep_t := 0.0
+var _free_t := 0.0
+
+
+## every direction round p is too steep up or down (only the ground rules: a rope would have freed him)
+func _cliff_locked(p: Vector3) -> bool:
+	if play == null:
+		return false
+	for k in 8:
+		var a := TAU * k / 8.0
+		var s: float = play.ground.slope_at(p, Vector2(cos(a), sin(a)))
+		if s <= V3Ground.UP_MAX and s >= -V3Ground.DOWN_MAX:
+			return false
+	return true
+
+
+## standing somewhere he could never walk into: inside a hull or wall, or in deep water he can't swim
+func _trapped(p: Vector3) -> bool:
+	if _solid(p):
+		return true
+	if ground.kinds_at(p.x, p.z).g >= 0.45:
+		return play == null or not play.ground.can_swim()
+	return false
+
+
+## at start: a captain standing where he can't be (an old save, a hull that landed on him) steps to the nearest free
+## ground, searched outward in rings
+func _unstick() -> void:
+	if not captain.visible or not _trapped(captain.position):
+		return
+	var c := captain.position
+	if _parked and Vector2(c.x - _ship_at.x, c.z - _ship_at.z).length() < 45.0:
+		var rp := _ship_at + Vector3(-31.5, 0.0, 4.5)          # out by the ramp, where he steps off her
+		rp.y = ground.height_at(rp.x, rp.z)
+		if not _trapped(rp):
+			captain.position = rp
+			print("V3: captain started inside the Brask, moved out to the ramp")
+			return
+	for ri in range(1, 90):
+		var r := ri * 1.5
+		var n := maxi(8, int(TAU * r / 1.5))
+		for k in n:
+			var a := TAU * k / n
+			var q := Vector3(c.x + cos(a) * r, 0.0, c.z + sin(a) * r)
+			q.y = ground.height_at(q.x, q.z)
+			if not _trapped(q) and not _cliff_locked(q):
+				captain.position = q
+				print("V3: captain started trapped at %s, moved to %s" % [str(c.round()), str(q.round())])
+				return
 
 
 ## a parked ship or the wreck stands here (its top-down outline, below head height)
