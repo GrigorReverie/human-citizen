@@ -34,13 +34,20 @@ func _pick(rng: RandomNumberGenerator, table: Array) -> String:
 	return table[0][0]
 
 
-const DRY_SMALL := [["dry_grass", 4.0], ["sage_bush", 2.5], ["yucca", 1.2], ["dead_shrub", 1.0], ["barrel_cactus", 0.4], ["prickly_pear", 0.5], ["tumbleweed", 0.3], ["bones", 0.05]]
-const DRY_ROCK := [["boulder_a", 1.0], ["boulder_cracked", 1.0], ["boulder_banded", 0.8], ["slab_low", 0.8], ["rock_cleft", 0.6], ["rock_cluster", 1.0], ["flat_rock", 0.7], ["split_rock", 0.6], ["rubble_pile", 0.8]]
+const DRY_SMALL := [["dry_grass", 4.0], ["sage_bush", 2.5], ["yucca", 1.2], ["dead_shrub", 1.0], ["barrel_cactus", 0.4], ["prickly_pear", 0.5], ["tumbleweed", 0.3], ["bones", 0.05], ["nat_saltbush", 1.6], ["nat_barrelcacti", 0.5], ["nat_whips", 0.5], ["nat_bones", 0.03]]
+const DRY_ROCK := [["boulder_a", 1.0], ["boulder_cracked", 1.0], ["boulder_banded", 0.8], ["slab_low", 0.8], ["rock_cleft", 0.6], ["rock_cluster", 1.0], ["flat_rock", 0.7], ["split_rock", 0.6], ["rubble_pile", 0.8], ["nat_boulders", 0.9], ["nat_slabs", 0.7]]
 const WET_SMALL := [["reeds_a", 2.2], ["reeds_b", 2.2], ["tall_grass_a", 1.6], ["tall_grass_b", 1.4], ["meadow_grass_a", 1.2], ["dry_grass", 1.5], ["pampas", 1.5], ["yucca", 0.5], ["sage_bush", 0.6], ["clover", 0.6]]
 const TREES := [["spruce", 4.5], ["pine", 3.5], ["birch", 1.6]]
 const UNDER := [["fern", 3.0], ["moss_mound", 1.5], ["berry_bush", 1.2], ["clover", 1.5], ["pine_litter", 1.5], ["shelf_stump", 0.25], ["mossy_log", 0.25]]
 const MEADOW := [["meadow_grass_a", 3.0], ["meadow_grass_b", 3.0], ["meadow_grass_c", 3.0], ["tall_grass_a", 1.2], ["tall_grass_b", 1.0], ["meadow_flowers", 1.6], ["clover", 1.5], ["fern", 1.2], ["berry_bush", 0.4], ["moss_mound", 0.4]]
 const F_ROCK := [["mossy_boulder", 1.5], ["granite_boulder", 1.0], ["slab_stack", 0.8]]
+## round 9 forest kit: a hunters' camp by the creek below the clearing and the footbridge over to it (kept clear of trees)
+const HUNT_CAMP := Vector2(1846, 193)
+const BRIDGE_X := 1833.0
+## round 10 first-wave ruins "Old Sennet" (east of the cave butte: its violet glyphs match the cave's)
+const RUINS := Vector2(575, -20)
+## walkable decks (the footbridge): {c: ground point of its middle, half: half span (m, along z), w: half width, h: arch}
+var decks: Array = []
 
 
 func _ok(x: float, z: float, clear := 0.0) -> bool:
@@ -51,6 +58,10 @@ func _ok(x: float, z: float, clear := 0.0) -> bool:
 	if clear > 0.0 and Vector2(x, z).distance_to(ValleyMap.CLEARING) < ValleyMap.CLEARING_R + clear:
 		return false
 	if Vector2(x, z).distance_to(ValleyMap.WRECK) < 34.0 + clear:
+		return false
+	if clear > 0.0 and Vector2(x, z).distance_to(RUINS) < 30.0 + clear:
+		return false
+	if clear > 0.0 and (Vector2(x, z).distance_to(HUNT_CAMP) < 9.0 + clear or Vector2(x, z).distance_to(Vector2(BRIDGE_X, ValleyMap.creek_z(BRIDGE_X))) < 8.0 + clear):
 		return false
 	if ValleyMap.BUTTE.grow(5.0 + clear).has_point(Vector2(x, z)):
 		return false
@@ -88,7 +99,7 @@ func dress(key: Vector2i, small: bool) -> void:
 			p.add(_pick(rng, DRY_ROCK if forest < 0.4 else F_ROCK), Vector3(x, y, z), rng.randf_range(0.6, 1.2), rng.randf() < 0.5)
 		elif forest < 0.3 and rng.randf() < 0.008:
 			# the odd tall one on the dry floor: a saguaro or a dead tree, landmarks of the emptiness
-			p.add("saguaro" if rng.randf() < 0.6 else "dead_tree", Vector3(x, y, z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
+			p.add(["saguaro", "saguaro", "dead_tree", "nat_dead", "nat_spike"][rng.randi() % 5], Vector3(x, y, z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
 		elif forest < 0.5 and rng.randf() < 0.05 and g.kinds_at(x, z + 14.0).g > 0.02:
 			p.add("acacia", Vector3(x, y, z), rng.randf_range(0.8, 1.1), rng.randf() < 0.5)
 	if small:
@@ -190,6 +201,15 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	p.add("rock_arch", Vector3(-260, Y.call(-260, -380), -380), 1.0)
 	p.add("hoodoo", Vector3(140, Y.call(140, -300), -300), 1.2)
 	p.add("hoodoo", Vector3(980, Y.call(980, -420), -420), 1.0, true)
+	# round 9 (rendered on Grigor's PC): "the Chimneys", three hoodoos between Halden and the cave butte; a small arch
+	# east along the north floor; a balanced rock and a dead tree out west of the pad; bones on the way to the wreck
+	for h in [[300.0, -150.0, 1.0, false], [309.0, -157.0, 0.8, true], [294.0, -161.0, 0.65, false]]:
+		p.add("nat_hoodoo", Vector3(h[0], Y.call(h[0], h[1]), h[1]), h[2], h[3])
+	p.add("nat_arch", Vector3(640, Y.call(640, -120), -120), 1.0)
+	p.add("nat_balanced", Vector3(-150, Y.call(-150, -110), -110), 1.0)
+	p.add("nat_dead", Vector3(-118, Y.call(-118, -96), -96), 1.1)
+	p.add("nat_bones", Vector3(1010, Y.call(1010, -232), -232), 1.0, true)
+	p.add("nat_dead", Vector3(1046, Y.call(1046, -214), -214), 0.95)
 	# the cliff band along the south wall: cliff chunks every ~26 m along its foot
 	var x := -500.0
 	while x < 1300.0:
@@ -220,6 +240,17 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	# the wreck and its debris trail: scraps thin far out, thicker towards the hull (Grigor's trail idea)
 	var w := ValleyMap.WRECK
 	p.add("brask_wreck", Vector3(w.x, Y.call(w.x, w.y), w.y), 1.0)
+	# round 10 crash-site kit (Grigor's PC): she came in from the west-southwest along the furrow and slid to a stop;
+	# a wing and a strut tore off early, the engine pod and a seat were thrown on ahead, the cargo pod split by her
+	# south flank, the flight recorder lies near it (Juno's salvage job), its red light still blinking at night.
+	# Spots are clear of the hull's top-down outline (brask_wreck_hb: hull spans about x -30..30, z -24..21).
+	for e in [["wreck_wing", -42.0, -15.0, false], ["wreck_strut", -36.0, -22.0, true], ["wreck_pod", 38.0, -6.0, false],
+			["wreck_seat", 20.0, -32.0, true], ["wreck_cargo", 14.0, 24.0, false], ["wreck_recorder", 4.0, 22.5, false],
+			["wreck_plates", 33.0, 12.0, true], ["wreck_plates", -34.0, 4.0, false], ["wreck_scorch", 28.0, 6.0, false]]:
+		var wx: float = w.x + float(e[1])
+		var wz: float = w.y + float(e[2])
+		p.add(e[0], Vector3(wx, Y.call(wx, wz), wz), 1.0, e[3])
+	lamps.append([Vector3(w.x + 4.0, Y.call(w.x + 4.0, w.y + 22.5) + 0.5, w.y + 22.5), Color(1.0, 0.15, 0.10) * 0.5, 3.0, 0.0])
 	lamps.append([Vector3(w.x - 6, Y.call(w.x, w.y) + 2.0, w.y + 4), Color(1.0, 0.45, 0.15) * 2.4, 18.0, 0.45])
 	var start := Vector2(260, -60)
 	var n := 70
@@ -239,6 +270,8 @@ func fixed(pieces_parked_ship: bool) -> Array:
 		var ex: float = cl.x + cos(e[1]) * e[2]
 		var ez: float = cl.y + sin(e[1]) * e[2]
 		p.add(e[0], Vector3(ex, Y.call(ex, ez), ez), e[3], rng.randf() < 0.5)
+	_forest_kit(lamps, Y)
+	_ruins(lamps, Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -246,6 +279,71 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	p.end_chunk()
 	_cave(Y)
 	return lamps
+
+
+## round 9 forest kit (rendered on Grigor's PC): an arched footbridge over the creek below the clearing, a hunters'
+## camp on the north bank (lean-to, log benches round a cold fire ring, woodpile, a stump with the axe still in it),
+## a tree stand watching the clearing from its north edge, a fairy ring of mushrooms that glow faintly at night, and
+## trail posts along the worn path up the creek (the path leads here; Grigor's world-trails idea).
+func _forest_kit(lamps: Array, Y: Callable) -> void:
+	var cz := ValleyMap.creek_z(BRIDGE_X)
+	var by := (float(Y.call(BRIDGE_X, cz - 6.2)) + float(Y.call(BRIDGE_X, cz + 6.2))) * 0.5
+	p.add("for_bridge_ns", Vector3(BRIDGE_X, by, cz), 1.0)
+	decks.append({"c": Vector3(BRIDGE_X, by, cz), "half": 6.0, "w": 0.72, "h": 1.0})
+	var hc := HUNT_CAMP
+	for e in [["for_leanto", -2.0, 2.5, false], ["for_logbench", 4.0, -1.0, false], ["for_woodpile", -6.0, -1.5, false],
+			["for_stump", 2.0, 5.5, true], ["for_shrooms", -5.5, -7.0, false]]:
+		var ex: float = hc.x + float(e[1])
+		var ez: float = hc.y + float(e[2])
+		p.add(e[0], Vector3(ex, Y.call(ex, ez), ez), 1.0, e[3])
+	solids.append(Rect2(hc.x - 3.8, hc.y + 1.3, 3.6, 2.4))     # the lean-to (woodpile, stump, stand: V3Props trunks/rocks)
+	# the tree stand on the clearing's north rim, looking south over it
+	var st := ValleyMap.CLEARING + Vector2(cos(4.4), sin(4.4)) * 44.0
+	p.add("for_stand", Vector3(st.x, Y.call(st.x, st.y), st.y), 1.0)
+	# a second mushroom ring deeper in, east of the clearing (they glow: someone might follow them at night)
+	var sh := ValleyMap.CLEARING + Vector2(58.0, -12.0)
+	p.add("for_shrooms", Vector3(sh.x, Y.call(sh.x, sh.y), sh.y), 1.1, true)
+	lamps.append([Vector3(sh.x, Y.call(sh.x, sh.y) + 0.3, sh.y), Color(0.45, 0.75, 1.0) * 0.35, 4.0, 0.0])
+	lamps.append([Vector3(hc.x - 5.5, Y.call(hc.x - 5.5, hc.y - 7.0) + 0.3, hc.y - 7.0), Color(0.45, 0.75, 1.0) * 0.3, 3.5, 0.0])
+	# trail posts every ~70 m along the worn path up the creek, on its south side
+	var pts := [Vector2(1300, 60), Vector2(1600, 90), Vector2(1840, 130)]
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var n := int(a.distance_to(b) / 70.0)
+		var side := (b - a).normalized().orthogonal() * -2.0
+		for k in n:
+			var q := a.lerp(b, (k + 1.0) / (n + 1.0)) + side
+			p.add("for_marker", Vector3(q.x, Y.call(q.x, q.y), q.y), 1.0)
+
+
+## round 10 first-wave ruins (PC-rendered): a dome shell broken open towards the camera, wall runs, a lone door with a
+## glyph on its lintel, a toppled colonnade, a glyph plate by the dome's mouth, a leaning comm pylon, a buried tank and
+## steps going down into the sand. The violet glyphs glow faintly at night (same family as Lowhollow's).
+func _ruins(lamps: Array, Y: Callable) -> void:
+	var r := RUINS
+	for e in [["ruin_dome", 0.0, -5.0, false], ["ruin_wall", -15.0, 8.0, false], ["ruin_wall", 15.0, 12.0, true],
+			["ruin_door", -9.0, -14.0, false], ["ruin_columns", 13.0, -10.0, false], ["ruin_plate", -4.0, 6.0, false],
+			["ruin_pylon", -27.0, -10.0, false], ["ruin_tank", 23.0, 2.0, true], ["ruin_stairs", 5.0, 14.0, false]]:
+		var ex: float = r.x + float(e[1])
+		var ez: float = r.y + float(e[2])
+		p.add(e[0], Vector3(ex, Y.call(ex, ez), ez), 1.0, e[3])
+	for g in [[-4.0, 6.0, 0.9], [-9.0, -14.0, 2.8]]:
+		var gx: float = r.x + g[0]
+		var gz: float = r.y + g[1]
+		lamps.append([Vector3(gx, Y.call(gx, gz) + g[2], gz + 0.4), Color(0.62, 0.42, 0.95) * 0.35, 3.5, 0.0])
+
+
+## the walkable deck under (x, z): its top y, or NAN (the footbridge's arch: ends on the banks, 1 m up in the middle)
+func deck_y(x: float, z: float) -> float:
+	for d in decks:
+		var c: Vector3 = d["c"]
+		var s := z - c.z
+		var hf: float = d["half"]
+		if absf(x - c.x) < float(d["w"]) and absf(s) < hf + 0.4:
+			var u := clampf(s / hf, -1.0, 1.0)
+			return c.y + 0.15 + float(d["h"]) * (1.0 - u * u)
+	return NAN
 
 
 ## a walk-in building: its walls (a doorway gap on the south wall for each door) and its furniture stop the captain;
@@ -494,6 +592,21 @@ func _halden(lamps: Array, Y: Callable) -> void:
 		["town_pump", 60.0, -9.0, [[0.0, 0.1, 1.0]]],
 		["town_greenhouse", 82.0, -52.0, [[-3.0, -3.0, 1.2]]],                 # round 6: food grown behind the office
 		["town_dish", 106.0, -54.0, []],                                       # round 6: the comms dish
+		# round 9 (rendered on Grigor's PC): the settlement life kit, each where people would use it
+		["town_bowser", 53.5, -6.0, []],                                       # fuel bowser parked by the pump
+		["town_barrels", 166.0, -36.0, []],                                    # fuel drums by the garage
+		["town_junk", 166.5, -44.0, []],                                       # scrap behind the garage
+		["town_gascyl", 157.0, -45.0, []],                                     # welding bottles behind the garage
+		["town_drums", 137.0, -47.5, []],                                      # cable drums by the store
+		["town_genset", 124.0, 3.8, []],                                       # the back-up generator by the power hut
+		["town_pallet", 111.5, -22.0, []],                                     # goods waiting by the stalls
+		["town_shade", 121.5, -27.0, []],                                      # a card table in the shade near the cantina
+		["town_trough", 146.0, -10.0, []],                                     # water for people and pack beasts
+		["town_sign", 39.0, -11.5, []],                         # the way to the pad, the cave, the creek
+		["town_whip", 113.5, -58.5, []],                                       # a field comms whip by the dish
+		["town_lockers", 64.0, -26.0, []],                                     # crew lockers outside the hab
+		["town_cart", 90.0, -49.0, []],                                        # a hand cart by the greenhouse
+		["town_washline", 146.5, 6.5, []],                                     # washing drying in the cabin yard
 	]
 	for b in B:
 		var id: String = b[0]
@@ -505,7 +618,7 @@ func _halden(lamps: Array, Y: Callable) -> void:
 		var ins: Dictionary = d.get("inside", {})
 		if not ins.is_empty() and p.has(str(ins["cut"])):
 			_walk_in(id, Vector3(x, Y.call(x, z), z), ins)
-		elif id != "town_shed" and id != "town_mast" and id != "town_tower":
+		elif not id in ["town_shed", "town_mast", "town_tower", "town_shade", "town_washline", "town_sign", "town_whip"]:
 			solids.append(Rect2(x - fm[0] * 0.5, z - fm[1] * 0.5, fm[0], fm[1]))
 		elif id == "town_shed":
 			# open to the south: back wall and the two side walls only
@@ -517,6 +630,8 @@ func _halden(lamps: Array, Y: Callable) -> void:
 			var lp := Vector3(x + dl[0], Y.call(x, z) + 2.4, z - dl[1] + 0.6)
 			lamps.append([lp, Color(1.0, 0.72, 0.40) * dl[2], 7.0, 0.0])
 			doors.append(Vector3(x + dl[0], Y.call(x, z), z - dl[1] + 1.4))
+	# round 9: the signpost's little lamp
+	lamps.append([Vector3(39.0, Y.call(39.0, -11.5) + 3.1, -11.3), Color(1.0, 0.74, 0.42) * 0.8, 5.0, 0.0])
 	# round 6: the greenhouse glows through its glass at night (a soft warm pool all round it)
 	lamps.append([Vector3(82.0, Y.call(82.0, -52.0) + 2.2, -52.0), Color(1.0, 0.80, 0.52) * 1.3, 10.0, 0.0])
 	# solar field: 4 tables of 3 panels

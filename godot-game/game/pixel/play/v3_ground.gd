@@ -116,6 +116,8 @@ func can_swim() -> bool:
 
 func _swim_tick(delta: float, cp: Vector3) -> void:
 	var deep: bool = main.ground.kinds_at(cp.x, cp.z).g >= 0.45
+	if deep and main.scatter != null and main.scatter.has_method("deck_y") and not is_nan(main.scatter.deck_y(cp.x, cp.z)):
+		deep = false                          # on the footbridge over the creek (world round 9)
 	if deep and not swimming:
 		play.note("You swim. Slow going in your boots.")
 	swimming = deep

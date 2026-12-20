@@ -35,10 +35,21 @@ const CLASS := {
 	"tall_grass_a": ["brush", 0.0, 0.0], "tall_grass_b": ["brush", 0.0, 0.0], "meadow_grass_a": ["brush", 0.0, 0.0],
 	"meadow_grass_b": ["brush", 0.0, 0.0], "meadow_grass_c": ["brush", 0.0, 0.0], "meadow_flowers": ["brush", 0.0, 0.0],
 	"clover": ["brush", 0.0, 0.0], "moss_mound": ["brush", 0.0, 0.0],
+	# world round 9-10 kits (PC-rendered): desert nature, wreck site, forest camp, first-wave ruins
+	"nat_hoodoo": ["rock", 0.6, 4.0], "nat_slabs": ["rock", 0.6, 1.2], "nat_boulders": ["rock", 0.7, 1.6],
+	"nat_balanced": ["rock", 0.6, 2.5], "nat_dead": ["trunk", -0.3, 2.5], "nat_spike": ["trunk", -0.3, 2.5],
+	"nat_cairn": ["trunk", -0.45, 1.2], "nat_barrelcacti": ["cactus", -0.5, 0.0], "nat_saltbush": ["brush", 0.0, 0.0],
+	"nat_whips": ["brush", 0.0, 0.0],
+	"wreck_pod": ["rock", 0.55, 2.0], "wreck_wing": ["rock", 0.4, 1.5], "wreck_cargo": ["rock", 0.55, 1.3],
+	"wreck_plates": ["rock", 0.5, 0.8], "wreck_strut": ["trunk", -0.3, 1.0],
+	"for_stump": ["trunk", -0.5, 0.6], "for_woodpile": ["rock", 0.55, 1.0], "for_stand": ["trunk", -0.45, 1.0],
+	"ruin_wall": ["rock", 0.45, 2.4], "ruin_columns": ["rock", 0.45, 1.0], "ruin_tank": ["rock", 0.55, 1.5],
+	"ruin_pylon": ["trunk", -0.6, 1.0], "ruin_plate": ["rock", 0.5, 1.0],
 }
 ## brush that hides a crouched man (tall enough)
 const HIDE := {"sage_bush": 0.5, "dead_shrub": 0.35, "dry_grass": 0.3, "berry_bush": 0.55, "pampas": 0.6, "reeds_a": 0.55,
-	"reeds_b": 0.55, "tall_grass_a": 0.45, "tall_grass_b": 0.45, "fern": 0.3, "prickly_pear": 0.4, "yucca": 0.3}
+	"reeds_b": 0.55, "tall_grass_a": 0.45, "tall_grass_b": 0.45, "fern": 0.3, "prickly_pear": 0.4, "yucca": 0.3,
+	"nat_saltbush": 0.4, "nat_whips": 0.3}
 
 var main: Node3D
 var play: Node

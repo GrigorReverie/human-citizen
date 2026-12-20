@@ -816,7 +816,8 @@ func _walk(delta: float) -> void:
 		var cw := scatter.cave_water(np.x, np.z)       # cave water deeper than 1.2 m: swim, like the creek
 		if not is_nan(cw) and cw - scatter.cave_floor_dy(np.x, np.z) > 1.2:
 			k.g = maxf(k.g, 0.5)
-		if trapped or ((k.g < 0.45 or (play != null and play.can_swim())) and not _solid(np)):        # deep water (unless he can swim) and ship hulls stop him
+		var on_deck := not is_nan(scatter.deck_y(np.x, np.z))     # the footbridge: walk over the creek
+		if trapped or ((k.g < 0.45 or on_deck or (play != null and play.can_swim())) and not _solid(np)):        # deep water (unless he can swim) and ship hulls stop him
 			captain.position = np
 		cs.facing = Vector2(dir.x, dir.z)
 		captain.facing = cs.facing
@@ -826,6 +827,11 @@ func _walk(delta: float) -> void:
 	var kk := ground.kinds_at(captain.position.x, captain.position.z)
 	cs.ground = &"wade" if kk.g > 0.06 else &""
 	cs.sink = clampf(kk.g * 2.0 - 0.1, 0.0, 1.2 if (play != null and kk.g >= 0.45) else 0.6)      # swimming: head and shoulders
+	var dk := scatter.deck_y(captain.position.x, captain.position.z)
+	if not is_nan(dk) and dk > captain.position.y - 0.3:
+		captain.position.y = maxf(captain.position.y, dk)       # on the bridge's planks: dry feet
+		cs.ground = &""
+		cs.sink = 0.0
 	var cw2 := scatter.cave_water(captain.position.x, captain.position.z)
 	if not is_nan(cw2):                             # cave water: wade, or swim with his head above it
 		var dep := cw2 - fdy
