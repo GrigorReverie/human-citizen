@@ -235,7 +235,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	var cl := ValleyMap.CLEARING
 	var fire := camp_fire()
 	p.add("camp_fire", Vector3(fire.x, Y.call(fire.x, fire.y), fire.y), 1.0)
-	lamps.append([Vector3(fire.x, Y.call(fire.x, fire.y) + 0.6, fire.y), Color(1.0, 0.55, 0.22) * 2.0, 12.0, 0.35])
+	lamps.append([Vector3(fire.x, Y.call(fire.x, fire.y) + 0.6, fire.y), Color(1.0, 0.55, 0.22) * 1.4, 11.0, 0.35])     # 12-20: was 2.0 (burnt out white at night)
 	# the clearing's own furniture: mossy boulders and a stump at its rim, a log someone sat on by the lamps
 	for e in [["mossy_boulder", 0.6, 36.0, 1.3], ["mossy_boulder", 2.2, 38.0, 1.0], ["granite_boulder", 3.9, 35.0, 1.1], ["shelf_stump", 5.0, 30.0, 1.0], ["mossy_log", 1.4, 22.0, 1.0], ["slab_stack", 4.6, 39.0, 0.9]]:
 		var ex: float = cl.x + cos(e[1]) * e[2]

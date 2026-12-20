@@ -364,7 +364,7 @@ func lamps() -> Array:
 	if camp.is_empty():
 		return []
 	var flick := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.011) * sin(Time.get_ticks_msec() * 0.0037)
-	return [[_camp_pos() + Vector3(0, 0.6, 0), Color(1.0, 0.55, 0.22) * 2.0 * flick, 11.0, 0.35]]
+	return [[_camp_pos() + Vector3(0, 0.6, 0), Color(1.0, 0.55, 0.22) * 1.4 * flick, 11.0, 0.35]]     # matched to the clearing camp fire (12-20)
 
 
 # ------------------------------------------------------------------ gathering (context actions on his own ring)
