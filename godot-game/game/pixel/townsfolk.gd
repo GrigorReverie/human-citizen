@@ -58,6 +58,8 @@ func setup(m: Node3D) -> void:
 		["walker", 0, 0, 0, 1, 7],
 		["walker", 0, 0, 0, 1, 8],
 		["loiter", 111.5, -33.0, -1, 0.4, 9],           # in the open shed, at the bench
+		["loiter", 102.6, -21.6, -0.4, 1, 3],            # round 5: the traders at their stalls (beside the counter, in view)
+		["loiter", 108.6, -21.6, -0.5, 1, 7],
 	]
 	for c in cast:
 		var p := Vector2(c[1], c[2])

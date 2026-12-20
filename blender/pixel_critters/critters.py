@@ -18,9 +18,45 @@ import sys
 
 import bpy
 import numpy as np
-import OpenEXR
 from mathutils import Euler, Matrix, Vector
-from PIL import Image
+
+# Grigor's PC runs these in its own Blender (no OpenEXR / Pillow there): EXRs are read back through Blender itself and
+# the PC run writes numpy cells that the cloud packs into PNG atlases (see pixel_town/town.py --cells / --pack-cells)
+try:
+    import OpenEXR
+except ImportError:
+    OpenEXR = None
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
+
+def script_args():
+    """Arguments after "--" when run inside blender.exe (-b --python x.py -- a b), else after the script."""
+    return sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+
+
+def use_gpu(sc):
+    """Real Blender with a graphics card (the PC): Cycles on OptiX / CUDA. Quietly stays on CPU otherwise."""
+    try:
+        pr = bpy.context.preferences.addons["cycles"].preferences
+        for kind in ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"):
+            try:
+                pr.compute_device_type = kind
+            except TypeError:
+                continue
+            pr.get_devices()
+            devs = [d for d in pr.devices if d.type == kind]
+            if devs:
+                for d in pr.devices:
+                    d.use = d.type == kind
+                sc.cycles.device = "GPU"
+                print("cycles gpu", kind, [d.name for d in devs])
+                return True
+    except Exception as e:  # noqa: BLE001
+        print("cycles gpu unavailable:", e)
+    return False
 
 PITCH = 35.0
 SS = 2                     # render at 2x, box down to the sheet
@@ -388,6 +424,14 @@ def camera(sp):
 
 
 def read_exr(path):
+    if OpenEXR is None:
+        # Blender's own reader: float pixels, rows bottom-up (OpenEXR gives them top-down)
+        img = bpy.data.images.load(path, check_existing=False)
+        w, h = img.size
+        px = np.empty(w * h * 4, np.float32)
+        img.pixels.foreach_get(px)
+        bpy.data.images.remove(img)
+        return px.reshape(h, w, 4)[::-1].copy()
     f = OpenEXR.File(path)
     ch = f.channels()
     k = "RGBA" if "RGBA" in ch else list(ch.keys())[0]

@@ -297,6 +297,13 @@ func _halden(lamps: Array, Y: Callable) -> void:
 		["town_tower", 58.0, -56.0, []],
 		["town_hab", 60.0, -33.0, [[-2.5, -4.5, 1.4]]],                        # round 4: the crew habitat west of the office
 		["town_store", 126.0, -54.0, [[-2.5, -4.5, 1.3], [3.5, -4.5, 1.2]]],    # round 4: the store behind the shed
+		# round 5 (rendered on Grigor's PC): a repair garage at the east end, two market stalls by the dome,
+		# the water tower behind the office, a rover fuel island on the road in from the pad
+		["town_garage", 157.0, -38.0, [[-1.5, -5.0, 1.4], [4.0, -5.0, 1.2]]],
+		["town_stall", 100.0, -22.5, [[0.0, -0.6, 0.9]]],
+		["town_stall", 106.0, -22.5, [[0.0, -0.6, 0.9]]],
+		["town_watertower", 70.0, -50.0, []],
+		["town_pump", 60.0, -9.0, [[0.0, 0.1, 1.0]]],
 	]
 	for b in B:
 		var id: String = b[0]
