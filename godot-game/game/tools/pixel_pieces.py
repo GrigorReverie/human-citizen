@@ -159,12 +159,99 @@ def resize(arr: np.ndarray, size, resample=Image.BOX) -> np.ndarray:
     return np.asarray(im.resize(size, resample)).astype(np.float32)
 
 
+# ---- V3 look pass (Grigor 2026-12-20: convert the Gemini pieces to the Version 3 look) ----
+# game palette hues (style guide v1): rock/sand pull toward rust + ochre, greens toward moss + meadow
+GAME_HUES = {"warm": (0.66, 0.43, 0.31), "sand": (0.84, 0.62, 0.41), "green": (0.40, 0.52, 0.23), "moss": (0.30, 0.40, 0.21)}
+V3_CONTRAST = 0.92      # Gemini shading is harder than the game's: less light/dark spread
+V3_CHROMA = 0.88        # and a touch less saturated ("colours feel forced")
+V3_INK_SOFT = 0.45      # inner ink lines: keep 55 % of their darkness (form stays, no drawn lines)
+
+
+def strip_outline(rgb, mask):
+    """No outlines (Grigor 2026-12-17): drop the dark contour round the silhouette, soften inner ink lines."""
+    lum = rgb @ np.array([0.3, 0.59, 0.11], np.float32)
+    inner = ndimage.binary_erosion(mask, iterations=4)
+    ref = ndimage.median_filter(np.where(inner, lum, np.nan_to_num(np.median(lum[inner]) if inner.any() else 128)), size=9)
+    band = mask & ~ndimage.binary_erosion(mask, iterations=4)
+    dark = band & (lum < ref * 0.78)
+    # only what touches the outside counts as outline (grow inward from the edge, up to 4 px)
+    edge = mask & ~ndimage.binary_erosion(mask, iterations=1)
+    out = ndimage.binary_propagation(edge & dark, mask=dark)
+    # thin parts (branches, posts, stems) are all "dark edge": keep them, strip only round a solid body
+    core = ndimage.binary_erosion(mask, iterations=5)
+    near_core = ndimage.binary_dilation(core, iterations=5)
+    thin = out & ~near_core
+    if thin.any() and (mask & ~dark).any():
+        # thin parts: recolour their ink with the nearest painted (non-ink) colour, a shade darker
+        _, (iy, ix) = ndimage.distance_transform_edt(~(mask & ~dark), return_indices=True)
+        rgb = rgb.copy()
+        rgb[thin] = rgb[iy[thin], ix[thin]] * 0.82
+    out &= near_core
+    mask = mask & ~out
+    # inner ink: thin lines darker than their surroundings (black top-hat), lifted toward the local colour
+    closed = np.dstack([ndimage.grey_closing(rgb[..., k], size=(5, 5)) for k in range(3)])
+    lc = closed @ np.array([0.3, 0.59, 0.11], np.float32)
+    ink = np.clip((lc - lum - 10.0) / 40.0, 0, 1) * mask
+    rgb = rgb + (closed - rgb) * (ink * V3_INK_SOFT)[..., None]
+    return rgb, mask
+
+
+def _hue(c):
+    from skimage.color import rgb2lab
+    lab = rgb2lab(np.array([[c]], np.float32))[0, 0]
+    return math.atan2(lab[2], lab[1])
+
+
+def game_grade(c, am):
+    """Gemini colours to game colours in LAB: softer contrast, less chroma, hues pulled to the game palette."""
+    from skimage.color import rgb2lab, lab2rgb
+    lab = rgb2lab(np.clip(c / 255.0, 0, 1))
+    L, A, B = lab[..., 0], lab[..., 1], lab[..., 2]
+    lm = L[am].mean() if am.any() else 50.0
+    L = lm + (L - lm) * V3_CONTRAST
+    ch = np.hypot(A, B) * V3_CHROMA
+    h = np.arctan2(B, A)
+    warm = _hue(GAME_HUES["warm"])
+    sand = _hue(GAME_HUES["sand"])
+    green = _hue(GAME_HUES["green"])
+    def pull(h, tgt, width, k):
+        d = np.angle(np.exp(1j * (tgt - h)))
+        w = np.clip(1 - np.abs(d) / width, 0, 1) * k
+        return h + d * w
+    h = pull(h, (warm + sand) / 2, 0.9, 0.5)
+    hg = pull(h, green, 0.5, 0.55)
+    h = np.where(ch > 14, hg, h)     # only clearly green pixels (dark brown branch edges must not turn green)
+    lab = np.dstack([L, ch * np.cos(h), ch * np.sin(h)])
+    return np.clip(lab2rgb(lab) * 255.0, 0, 255).astype(np.float32)
+
+
+def quantize(c, am, n):
+    """pixel-art clusters: n colours per piece (k-means in LAB), so the picture reads as placed pixels, not a blur"""
+    from scipy.cluster.vq import kmeans2
+    from skimage.color import rgb2lab, lab2rgb
+    if am.sum() < n * 4:
+        return c
+    lab = rgb2lab(np.clip(c / 255.0, 0, 1))
+    px = lab[am].astype(np.float64)
+    rng = np.random.default_rng(7)
+    cent, lab_i = kmeans2(px, n, minit="++", seed=rng)
+    out = c.copy()
+    out[am] = np.clip(lab2rgb(cent[lab_i][None])[0] * 255.0, 0, 255)
+    return out
+
+
 def build_piece(rgb, mask, spec):
     name, kind, key, val, biomes, mech, sway, foot = spec
     rgb = despill(rgb)
+    # pixels next to the key carry its green: no more green than red/blue average there (thin branches, grass)
+    near = mask & ndimage.binary_dilation(~mask, iterations=2)
+    rgb[..., 1] = np.where(near, np.minimum(rgb[..., 1], (rgb[..., 0] + rgb[..., 2]) * 0.5 + 6), rgb[..., 1])
+    rgb, mask = strip_outline(rgb, mask)
     # the anti-aliased rim is mixed with the key green: drop it (2 px on big pictures)
     er = 2 if min(mask.shape) > 120 else 1
-    mask = ndimage.binary_erosion(mask, iterations=er) | (ndimage.binary_erosion(mask, iterations=er) == 0) & False
+    # (only round solid bodies: thin branches, posts and stems keep every pixel)
+    solid = ndimage.binary_dilation(ndimage.binary_erosion(mask, iterations=4), iterations=6)
+    mask = mask & ~(solid & ~ndimage.binary_erosion(mask, iterations=er))
     h0, w0 = mask.shape
     # ground anchor: centre of the lowest solid band (the main body, not stray pebbles)
     body = ndimage.binary_erosion(mask, iterations=2) if mask.sum() > 400 else mask
@@ -179,23 +266,32 @@ def build_piece(rgb, mask, spec):
         mpp = val / w0
     else:
         mpp = val * COS_P / max(1.0, ay - rows.min())
-    tgt = 0.08 if (kind == "landmark" or val > 20) else 0.05
+    tgt = M_PER_PX      # V3: one art-pixel size for every piece (8 cm), like the game's closest zoom
     scale = mpp / tgt
     nw, nh = max(2, int(round(w0 * scale))), max(2, int(round(h0 * scale)))
     a = resize(mask, (nw, nh))
     c = resize(rgb * mask[..., None], (nw, nh))
     c = c / np.maximum(a[..., None], 1e-3)
-    am = a > 0.5
+    am = a > 0.3           # a little generous so 1-texel branches and posts survive
+    a = am.astype(np.float32)          # crisp pixel edge, no soft fringe
     # rim pixels: no green cast left from the key
     rim = am & ~ndimage.binary_erosion(am, iterations=1)
     g_lim = np.maximum(c[..., 0], c[..., 2]) * 0.98
     c[..., 1] = np.where(rim & (c[..., 1] > g_lim) & (c[..., 1] > c[..., 0] * 1.05), g_lim, c[..., 1])
+    # key green left on thin parts (branch tips) in a warm neighbourhood: back to the wood's hue
+    edge2 = am & ~ndimage.binary_erosion(am, iterations=2)
+    mr = ndimage.median_filter(np.where(am, c[..., 0], np.nan_to_num(0)), size=7)
+    mg = ndimage.median_filter(np.where(am, c[..., 1], np.nan_to_num(0)), size=7)
+    warm_nb = mr > mg * 1.1
+    c[..., 1] = np.where(edge2 & warm_nb, np.minimum(c[..., 1], c[..., 0] * 0.84), c[..., 1])
     # delight: soften the baked sun so the live light can play (keep 60% of the painted shading)
     lum = c @ np.array([0.3, 0.59, 0.11], np.float32)
     blur = ndimage.gaussian_filter(np.where(am, lum, 0), 6) / np.maximum(ndimage.gaussian_filter(am.astype(np.float32), 6), 1e-3)
     mean = lum[am].mean() if am.any() else 128
     big_shade = blur / max(mean, 1)
     c = c / np.clip(big_shade, 0.55, 1.8)[..., None] ** 0.4
+    c = game_grade(c, am)
+    c = quantize(c, am, int(np.clip(am.sum() / 160, 8, 24)))
     # pseudo height: dome from the silhouette + painted detail
     dist = ndimage.distance_transform_edt(am)
     dome = np.sqrt(np.clip(dist / max(dist.max(), 1), 0, 1))
