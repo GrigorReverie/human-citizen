@@ -204,6 +204,23 @@ func _process(_d):
 		193:
 			ok(hud._pinch.is_empty() and hud._touch.is_empty(), "both fingers up ends the pinch")
 		195:
+			# cave round 8: torch cell + breath meters only when they matter, icons for the new spots and items
+			var dp = main.play.cave.deep
+			ok(hud.cave_meters().is_empty(), "no cave meters in fresh air with a full cell")
+			dp.air = 0.4
+			dp.in_bad_air = true
+			dp.cell = 0.05
+			var cm: Array = hud.cave_meters()
+			ok(cm.size() == 2 and String(cm[0][0]).begins_with("BAD AIR") and String(cm[1][0]).begins_with("TORCH CELL"), "low breath + low cell show as chips (%s)" % str(cm.map(func(l): return l[0])))
+			dp.can_t = 100.0
+			ok(String(hud.cave_meters()[0][0]).begins_with("O2 MASK"), "the O2 mask shows its time left")
+			ok(main._icon_for("cave_tie") == "rope" and main._icon_for("cave_pack_off") == "crate" and main._icon_for("cave_cell") == "bolt", "cave spot icons")
+			ok(hud.device.ITEM_ICON.get("cell", "") == "bolt" and hud.device.ITEM_ICON.has("survey"), "new items have icons")
+			dp.air = 1.0
+			dp.in_bad_air = false
+			dp.cell = 1.0
+			dp.can_t = 0.0
+		197:
 			print("DONE fails=%d" % fails)
 			quit(1 if fails > 0 else 0)
 	return false

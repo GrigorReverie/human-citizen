@@ -975,13 +975,44 @@ func _draw_status(c: Control) -> void:
 			lines.append(["RELOADING" if fi.get("reloading", false) else "MAG %d · %d" % [int(fi.get("mag", 0)), int(fi.get("mags", 0))], "target", V3Style.TEXT])
 	if pl.cave != null and not pl.cave.signal_ok():
 		lines.append(["NO SIGNAL", "ping", V3Style.DIM_TEXT])
+	lines.append_array(cave_meters())
 	for l in lines:
 		var tw := V3Style.caps_width(l[0], 8.5, 600)
 		var r := Rect2(Vector2(x - tw - V3Style.pt(30), y), Vector2(tw + V3Style.pt(30), V3Style.pt(22)))
 		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.82), V3Style.a(l[2], 0.9), 5)
 		V3Style.icon(c, l[1], Vector2(r.position.x + V3Style.pt(12), r.get_center().y), 11, l[2])
 		V3Style.caps(c, Vector2(r.position.x + V3Style.pt(22), r.get_center().y + V3Style.pt(3.5)), l[0], 8.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+		if l.size() > 3:
+			# a thin meter along the chip's bottom edge: what is left
+			var bw := r.size.x - V3Style.pt(8)
+			var by := r.end.y - V3Style.pt(3)
+			c.draw_line(Vector2(r.position.x + V3Style.pt(4), by), Vector2(r.position.x + V3Style.pt(4) + bw, by), V3Style.a(V3Style.HAIRLINE, 0.7), maxf(1.0, V3Style.pt(1.5)))
+			c.draw_line(Vector2(r.position.x + V3Style.pt(4), by), Vector2(r.position.x + V3Style.pt(4) + bw * clampf(float(l[3]), 0.0, 1.0), by), l[2], maxf(1.0, V3Style.pt(1.5)))
 		y += V3Style.pt(26)
+
+
+## cave round 8 (gameplay): the torch cell and his breath in the foul hall, shown only when they matter.
+## [text, icon, colour, value 0..1]; the chip pulses red once it is serious
+func cave_meters() -> Array:
+	var out := []
+	var pl = main.get("play")
+	if pl == null or pl.cave == null or pl.cave.get("deep") == null:
+		return out
+	var dp = pl.cave.deep
+	var pulse := 0.65 + 0.35 * sin(Time.get_ticks_msec() * 0.008)
+	var air := float(dp.air)
+	if float(dp.can_t) > 0.0 and bool(dp.in_bad_air):
+		var s := int(ceil(float(dp.can_t)))
+		out.append(["O2 MASK %d:%02d" % [s / 60, s % 60], "oxygen", V3Style.TEAL, clampf(float(dp.can_t) / 240.0, 0.0, 1.0)])
+	elif air < 0.98 or bool(dp.in_bad_air):
+		var bad := air < 0.55
+		out.append(["BAD AIR · BREATH %d%%" % int(round(air * 100.0)) if bad else "BREATH %d%%" % int(round(air * 100.0)), "oxygen",
+			V3Style.a(V3Style.DANGER, pulse) if bad else V3Style.AMBER, air])
+	var cell := float(dp.cell)
+	if cell < 0.25:
+		out.append(["TORCH CELL FLAT" if cell <= 0.01 else "TORCH CELL %d%%" % int(round(cell * 100.0)), "bolt",
+			V3Style.a(V3Style.DANGER, pulse) if cell < 0.1 else V3Style.AMBER, cell])
+	return out
 
 
 

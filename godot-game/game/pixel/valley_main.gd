@@ -1656,6 +1656,8 @@ const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medk
 	"sleep": "rest", "fill": "water_can", "forage": "tree", "scrap": "wrench", "sample": "scan", "buy": "cargo", "sell": "cargo",
 	"scan": "scan", "scan_life": "ping", "scan_focus": "eye", "guide": "waypoint", "guide_off": "close",
 	"status": "eye", "fire_rule": "target", "aim": "target", "search": "search", "let_go": "hand", "stash": "box", "help_up": "medkit",
+	"cave_tie": "rope", "cave_look_ledge": "eye", "cave_old_rope": "rope", "cave_rope_go": "down", "cave_untie": "rope",
+	"cave_pack_off": "crate", "cave_pack_on": "crate", "cave_look_squeeze": "eye", "cave_plate": "search", "cave_cell": "bolt",
 	"cave_rig": "rope", "cave_climb": "down", "cave_rope_take": "rope", "cave_look_pit": "eye", "lamp_set": "lamp", "lamp_take": "lamp",
 	"rope_rig": "rope", "rope_take": "rope", "repair": "wrench", "clean": "water", "ship_lights": "sun",
 	"kit_open": "cargo", "kit_move": "cargo", "kit_wear": "suit", "kit_strip": "suit", "kit_set": "suit", "kit_pack": "cargo",
@@ -1713,8 +1715,8 @@ func _captain_ring() -> Array:
 	var order := []
 	for it in play.self_items():
 		var e := _ring_item(it)
-		if e["main"]:
-			top.append(e)                          # urgent (thirsty, bleeding, the away team): straight on the ring
+		if e["main"] or String(it[1]) == "cave_cell":
+			top.append(e)                          # urgent (thirsty, bleeding, the away team, a dying torch cell): straight on the ring
 			continue
 		var g := _group_of(String(it[1]))
 		if not groups.has(g):
