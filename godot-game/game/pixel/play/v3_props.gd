@@ -48,12 +48,21 @@ const CLASS := {
 	"fn_fallen": ["rock", 0.35, 1.0], "fn_erratic": ["rock", 0.6, 4.0], "fn_snag": ["trunk", -0.35, 3.0],
 	"fn_nest": ["trunk", -0.5, 3.0], "fn_rootarch": ["rock", 0.4, 1.5], "fn_ferns": ["brush", 0.0, 0.0],
 	"inf_pipeline": ["rock", 0.35, 1.0], "inf_cache": ["rock", 0.5, 1.1], "inf_weather": ["trunk", -0.3, 1.0],
+	"dsr_cholla": ["cactus", -0.35, 0.0], "dsr_agave": ["cactus", -0.6, 0.0], "dsr_ocotillo": ["trunk", -0.3, 1.0],
+	"dsr_yuccatree": ["trunk", -0.3, 2.5], "dsr_willow": ["trunk", -0.25, 3.0], "dsr_brittle": ["brush", 0.0, 0.0],
+	"dsr_marigold": ["brush", 0.0, 0.0],
+	# round 11: vehicles + cave props (the big ones also block in valley_scatter's solids)
+	"veh_truck": ["rock", 0.8, 2.2], "veh_trailer": ["rock", 0.7, 1.6], "veh_loader": ["rock", 0.7, 2.0],
+	"veh_carshell": ["rock", 0.7, 1.0], "veh_container": ["rock", 0.9, 2.6], "veh_containeropen": ["rock", 0.9, 2.6],
+	"veh_bike": ["trunk", -0.4, 0.8], "veh_quad": ["trunk", -0.5, 0.9],
+	"cav_cart": ["rock", 0.5, 1.0], "cav_rockfall": ["rock", 0.7, 1.0], "cav_stalag": ["rock", 0.5, 1.6],
+	"cav_crystals": ["rock", 0.4, 1.0], "cav_scaffold": ["trunk", -0.5, 3.0],
 	"crk_skiff": ["rock", 0.45, 1.1], "crk_drift": ["trunk", -0.6, 0.5], "crk_intake": ["trunk", -0.4, 1.0],
 }
 ## brush that hides a crouched man (tall enough)
 const HIDE := {"sage_bush": 0.5, "dead_shrub": 0.35, "dry_grass": 0.3, "berry_bush": 0.55, "pampas": 0.6, "reeds_a": 0.55,
 	"reeds_b": 0.55, "tall_grass_a": 0.45, "tall_grass_b": 0.45, "fern": 0.3, "prickly_pear": 0.4, "yucca": 0.3,
-	"nat_saltbush": 0.4, "nat_whips": 0.3, "fn_ferns": 0.7}
+	"nat_saltbush": 0.4, "nat_whips": 0.3, "fn_ferns": 0.7, "dsr_brittle": 0.45}
 
 var main: Node3D
 var play: Node

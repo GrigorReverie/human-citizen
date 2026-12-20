@@ -34,7 +34,7 @@ func _pick(rng: RandomNumberGenerator, table: Array) -> String:
 	return table[0][0]
 
 
-const DRY_SMALL := [["dry_grass", 4.0], ["sage_bush", 2.5], ["yucca", 1.2], ["dead_shrub", 1.0], ["barrel_cactus", 0.4], ["prickly_pear", 0.5], ["tumbleweed", 0.3], ["bones", 0.05], ["nat_saltbush", 1.6], ["nat_barrelcacti", 0.5], ["nat_whips", 0.5], ["nat_bones", 0.03]]
+const DRY_SMALL := [["dry_grass", 4.0], ["sage_bush", 2.5], ["yucca", 1.2], ["dead_shrub", 1.0], ["barrel_cactus", 0.4], ["prickly_pear", 0.5], ["tumbleweed", 0.3], ["bones", 0.05], ["nat_saltbush", 1.6], ["nat_barrelcacti", 0.5], ["nat_whips", 0.5], ["nat_bones", 0.03], ["dsr_brittle", 0.8], ["dsr_marigold", 0.7], ["dsr_agave", 0.5], ["dsr_cholla", 0.4], ["dsr_ocotillo", 0.3]]
 const DRY_ROCK := [["boulder_a", 1.0], ["boulder_cracked", 1.0], ["boulder_banded", 0.8], ["slab_low", 0.8], ["rock_cleft", 0.6], ["rock_cluster", 1.0], ["flat_rock", 0.7], ["split_rock", 0.6], ["rubble_pile", 0.8], ["nat_boulders", 0.9], ["nat_slabs", 0.7]]
 const WET_SMALL := [["reeds_a", 2.2], ["reeds_b", 2.2], ["tall_grass_a", 1.6], ["tall_grass_b", 1.4], ["meadow_grass_a", 1.2], ["dry_grass", 1.5], ["pampas", 1.5], ["yucca", 0.5], ["sage_bush", 0.6], ["clover", 0.6]]
 const TREES := [["spruce", 4.5], ["pine", 3.5], ["birch", 1.6]]
@@ -111,7 +111,7 @@ func dress(key: Vector2i, small: bool) -> void:
 			p.add(_pick(rng, DRY_ROCK if forest < 0.4 else F_ROCK), Vector3(x, y, z), rng.randf_range(0.6, 1.2), rng.randf() < 0.5)
 		elif forest < 0.3 and rng.randf() < 0.008:
 			# the odd tall one on the dry floor: a saguaro or a dead tree, landmarks of the emptiness
-			p.add(["saguaro", "saguaro", "dead_tree", "nat_dead", "nat_spike"][rng.randi() % 5], Vector3(x, y, z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
+			p.add(["saguaro", "saguaro", "dead_tree", "nat_dead", "nat_spike", "dsr_yuccatree", "dsr_yuccatree"][rng.randi() % 7], Vector3(x, y, z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
 		elif forest < 0.5 and rng.randf() < 0.05 and g.kinds_at(x, z + 14.0).g > 0.02:
 			p.add("acacia", Vector3(x, y, z), rng.randf_range(0.8, 1.1), rng.randf() < 0.5)
 	if small:
@@ -286,6 +286,8 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_ruins(lamps, Y)
 	_creek_kit(Y)
 	_infra(lamps, Y)
+	_vehicles(lamps, Y)
+	_cave_props(lamps, Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -384,6 +386,12 @@ func _creek_kit(Y: Callable) -> void:
 	sc.y += 0.3
 	p.add("crk_stones", sc, 1.3)
 	decks.append({"c": sc, "half": 4.4, "w": 0.6, "h": 0.0, "top": 0.32})
+	# desert willows where the creek keeps the ground damp (the one soft tree of the dry valley), dry washes on flats
+	for wx in [310.0, 470.0, 830.0, 1120.0]:
+		var wz := ValleyMap.creek_z(wx) + (-11.0 if int(wx) % 20 == 10 else 11.0)
+		p.add("dsr_willow", Vector3(wx, Y.call(wx, wz), wz), 1.0, int(wx) % 3 == 0)
+	for q in [Vector2(-90, 92), Vector2(240, 96), Vector2(640, 64), Vector2(-260, -20)]:
+		p.add("dsr_wash", Vector3(q.x, Y.call(q.x, q.y), q.y), 1.0)
 	var px := 700.0
 	var pz := ValleyMap.creek_z(px) + 2.5
 	p.add("crk_posts", Vector3(px, Y.call(px, pz), pz), 1.0)
@@ -413,6 +421,49 @@ func _infra(lamps: Array, Y: Callable) -> void:
 	put.call("inf_sensor", 1002.0, -228.0, true)
 	solids.append(Rect2(176.0 - 0.4, 14.0 - 0.4, 0.8, 0.8))       # the turbine pole
 	solids.append(Rect2(-150.0 - 0.5, -40.0 - 0.5, 1.0, 1.0))     # the relay mast
+
+
+## round 11 vehicles (PC-rendered): Halden's working yard east of the garage (flatbed truck, loader, two containers,
+## one open with a work lamp), a hover bike by the cantina, a cargo trailer by the store, the survey team's quad, and
+## a sand-buried car shell out on the flats. Big ones are solid (cover for the gameplay rules: v3_props CLASS).
+func _vehicles(lamps: Array, Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, w: float, d: float, flip := false) -> void:
+		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
+		if w > 0.0:
+			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
+	put.call("veh_truck", 168.5, -30.5, 5.4, 2.0)
+	put.call("veh_container", 174.5, -37.5, 6.0, 2.4)
+	put.call("veh_containeropen", 175.0, -47.0, 6.0, 2.4, true)
+	lamps.append([Vector3(172.6, Y.call(172.6, -45.4) + 2.0, -45.4), Color(1.0, 0.78, 0.46) * 0.7, 6.0, 0.0])
+	put.call("veh_loader", 169.5, -51.5, 2.8, 1.4, true)
+	put.call("veh_bike", 149.5, -27.0, 0.0, 0.0)
+	put.call("veh_trailer", 141.0, -57.0, 4.4, 2.0)
+	var c := RUINS + Vector2(-20.0, 18.0)
+	put.call("veh_quad", c.x + 7.5, c.y + 3.5, 0.0, 0.0, true)
+	put.call("veh_carshell", 300.0, 60.0, 3.8, 2.2)
+
+
+## round 11 cave props (PC-rendered): the south cliff grotto where the old cave was (glowing crystals and fungus,
+## stalagmites, a first-wave scaffold up the rock), a first-wave mine cart and dead lantern at the ruins, a rockfall
+## at the butte's east foot, a big creature's bones out on the flats.
+func _cave_props(lamps: Array, Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
+		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
+		if w > 0.0:
+			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
+	# the butte's sunlit south face either side of the slot (the north-facing south cliff hides its own foot)
+	var g := ValleyMap.CAVE
+	put.call("cav_scaffold", g.x + 22.0, g.y + 2.5, 3.4, 1.2)
+	put.call("cav_crystals", g.x + 11.0, g.y + 3.5, 1.2, 1.0)
+	lamps.append([Vector3(g.x + 11.0, Y.call(g.x + 11.0, g.y + 3.5) + 1.0, g.y + 3.9), Color(0.62, 0.42, 0.95) * 0.45, 4.0, 0.0])
+	put.call("cav_fungus", g.x - 13.0, g.y + 3.0)
+	lamps.append([Vector3(g.x - 13.0, Y.call(g.x - 13.0, g.y + 3.0) + 0.5, g.y + 3.4), Color(0.45, 0.95, 0.80) * 0.35, 3.0, 0.0])
+	put.call("cav_stalag", g.x - 19.0, g.y + 2.0, 1.6, 1.2)
+	put.call("cav_cart", RUINS.x + 24.0, RUINS.y - 22.0, 3.8, 1.2)
+	put.call("cav_lantern", RUINS.x + 19.0, RUINS.y - 18.0)
+	var b := ValleyMap.BUTTE
+	put.call("cav_rockfall", b.end.x + 6.0, b.position.y + 34.0, 2.8, 2.0)
+	put.call("cav_skeleton", 700.0, 40.0)
 
 
 ## the walkable deck under (x, z): its top y, or NAN (the footbridge's arch: ends on the banks, 1 m up in the middle)
