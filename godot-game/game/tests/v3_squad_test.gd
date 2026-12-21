@@ -127,44 +127,82 @@ func _process(_d):
 		258:
 			var ids0: Array = hud.squad.chips.map(func(ch): return ch[0])
 			ok(ids0.has("op:act:guard") and ids0.has("op:pg:then2") and ids0.has("op:go") and ids0.has("op:pg:form"), "V2's ORDER panel: THEN chips, More, SETTINGS, GO (%d)" % ids0.size())
+			ok(hud.squad.panel.position.y < hud.vsize().y * 0.35, "the ORDER panel sits at the TOP (y %.0f of %.0f)" % [hud.squad.panel.position.y, hud.vsize().y])
+			mark["spread"] = float(hud.squad.staged.get("spread", 1.0))
+			ok(mark["spread"] >= 0.6 and mark["spread"] <= 3.0, "two picked: the drag sets the spread too (x%.2f)" % mark["spread"])
 			snap("staged")
-			tap(48, _chip("op:act:guard"))
+			mark["at0"] = hud.squad.staged["at"]
+			mark["sp3"] = cap_sp() + Vector2(V3Style.pt(-60), V3Style.pt(150))
+			tap(54, mark["sp3"])
 		261:
+			ok(not hud.squad.staged.is_empty(), "a tap on the land with the panel up: the order stays")
+			var g = main.ctl.ground_hit(mark["sp3"])
+			ok(g != null and (hud.squad.staged["at"] as Vector3).distance_to(g) < 0.5, "... and the spot moves there")
+			ok((hud.squad.staged.get("face", Vector2.ZERO) as Vector2).length() > 0.5, "... keeping the facing")
+			mark["sp4"] = main.rig.camera.unproject_position(hud.squad.staged["at"])
+			touch(55, mark["sp4"], true)
+		263:
+			drag(55, mark["sp4"] + Vector2(V3Style.pt(-20), V3Style.pt(170)))
+		265:
+			var sp2 := float(hud.squad.staged.get("spread", 1.0))
+			ok(sp2 > float(mark["spread"]) + 0.2, "drag from the spot, further: they spread wider (x%.2f -> x%.2f)" % [mark["spread"], sp2])
+			ok((hud.squad.staged["at"] as Vector3).distance_to(main.ctl.ground_hit(mark["sp3"])) < 0.5, "... the spot stays where it was")
+			var fc: Vector2 = hud.squad.staged.get("face", Vector2.ZERO)
+			ok(fc.length() > 0.5, "... and they face the new way (%s)" % str(fc))
+			touch(55, mark["sp4"] + Vector2(V3Style.pt(-20), V3Style.pt(170)), false)
+			snap("spread")
+		267:
+			ok(not hud.squad.staged.is_empty(), "the drag ends: the panel stays up")
+			mark["gap"] = hud.squad.spacing()
+			tap(48, _chip("op:act:guard"))
+		270:
 			ok(not hud.squad.staged.is_empty() and hud.squad.staged["act"] == "guard" and not cr._then.has("Rook"), "Guard lit, nothing moves until GO")
 			tap(48, _chip("op:go"))
-		264:
+		273:
 			ok(hud.squad.staged.is_empty() and String(cr._then.get("Rook", "")) == "guard" and String(cr._then.get("Mira", "")) == "guard", "Guard: both go and will guard there")
 			ok(cr._face_to.has("Rook"), "facing the way he dragged")
+			var d := (cr._hold_at["Rook"] as Vector3).distance_to(cr._hold_at["Mira"])
+			ok(absf(d - float(mark["gap"])) < 0.35, "they stand as far apart as the drag said (%.1f m, asked %.1f m)" % [d, mark["gap"]])
 			touch(49, face("Mira"), true)
-		280:
+		290:
 			ok(not hud.squad.side.is_empty() and hud.squad.side["title"] == "Mira", "hold a face: her list beside the column (V2)")
 			snap("side")
 			var ids: Array = hud.squad.side["rows"].map(func(r): return r[0])
 			ok(ids.has("sq:crew:follow:Mira") and ids.has("sq:crew_stance:Mira:sneak") and ids.has("sq:team:Mira:B"), "follow, hold, come, to the ship, stance, teams (%s)" % str(ids))
 			touch(49, face("Mira"), false)
-		282:
+		292:
 			var r0: Rect2 = Rect2()
 			for r in hud.squad.side["rows"]:
 				if String(r[0]).begins_with("sq:crew_stance:Mira"):
 					r0 = r[2]
 			tap(50, r0.get_center())
-		284:
+		294:
 			ok(hud.squad.side.is_empty() and String(cr.stance_of.get("Mira", "")) != "relaxed", "a row of her list: done, the list closes")
 			main.ui_press("sq:crew_stance:Mira:combat")
 			ok(String(cr.stance_of.get("Mira", "")) == "combat", "stance from her list")
 			main.ui_press("sq:team:Mira:A")
 			ok(hud.squad.team("*A").has("Mira") and hud.squad.team("*A").size() == 3, "Mira into team A (A = %s)" % str(hud.squad.team("*A")))
 			tap(50, grp("*B"))
-		286:
+		296:
 			ok(cr.sel.is_empty(), "team B is empty now: nobody picked")
 			tap(51, row("form").get_center())
-		288:
+		298:
 			ok(String(cr.form) == "column", "FORM: line -> column, they re-form round him (%s)" % cr.form)
 			tap(52, row("fire").get_center())
-		290:
+		300:
 			ok(String(cb.crew_fire) == "will", "FIRE: return -> at will (%s)" % cb.crew_fire)
 			ok(main.rig._goal >= float(mark["goal"]) - 0.01, "the view only ever pulls back in TAC (%.0f -> %.0f)" % [mark["goal"], main.rig._goal])
 			snap("tac")
+			# one person picked: the drag only turns her, no spread
+			cr.press("crew_pick:none")
+			cr.press("crew_pick:Kaia")
+			var p0 := cap_sp() + Vector2(V3Style.pt(60), V3Style.pt(120))
+			ok(hud.squad.stage(p0), "Kaia alone: an order staged")
+			hud.squad.order_down(main.rig.camera.unproject_position(hud.squad.staged["at"]))
+			hud.squad.stage_drag(p0 + Vector2(V3Style.pt(150), 0))
+			ok((hud.squad.staged["face"] as Vector2).length() > 0.5 and is_equal_approx(float(hud.squad.staged["spread"]), 1.0), "one person: the drag sets where she faces, no spread")
+			hud.squad.cancel()
+			cr.press("crew_pick:none")
 			main.play.press("crew_all:follow")
 			# the fight
 			var v: Dictionary = {}

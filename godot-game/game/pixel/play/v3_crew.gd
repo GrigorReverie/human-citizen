@@ -349,10 +349,11 @@ func press(id: String) -> String:
 				else:
 					sel[a] = true
 			return ""
-		"crew_send":                       # crew_send:<x>:<z>:<fx>:<fz>:<then>
+		"crew_send":                       # crew_send:<x>:<z>:<fx>:<fz>:<then>[:<spacing m>]
 			if p.size() >= 3:
 				var fc := Vector2(float(p[3]), float(p[4])) if p.size() >= 5 else Vector2.ZERO
-				return send(Vector2(float(p[1]), float(p[2])), fc, p[5] if p.size() >= 6 else "hold")
+				var sp := clampf(float(p[6]), 0.5, 6.0) if p.size() >= 7 else 1.2
+				return send(Vector2(float(p[1]), float(p[2])), fc, p[5] if p.size() >= 6 else "hold", sp)
 		"crew_form":
 			if p.size() > 1 and p[1] in ["line", "column", "wedge", "spread"]:
 				form = p[1]
@@ -430,13 +431,14 @@ static func formation(target: Vector2, facing: Vector2, n: int, spacing := 1.2, 
 
 
 ## send the picked members to a ground spot (facing: a hold-drag's way to face), then do `then` there
-func send(target: Vector2, facing := Vector2.ZERO, then := "hold") -> String:
+## spacing: metres between them (the interface's drag length spreads or narrows the formation, Grigor 12-21)
+func send(target: Vector2, facing := Vector2.ZERO, then := "hold", spacing := 1.2) -> String:
 	var who := picked()
 	var cb = play.get("combat")
 	who = who.filter(func(n): return cb == null or not cb.crew_down.has(n))
 	if who.is_empty():
 		return ""
-	var slots := formation(target, facing, who.size(), 1.2, form)
+	var slots := formation(target, facing, who.size(), spacing, form)
 	var cap: Node3D = main.captain
 	for i in who.size():
 		var n: String = who[i]

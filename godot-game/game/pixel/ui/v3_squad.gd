@@ -24,6 +24,14 @@ extends RefCounted
 ## side list, not a ring). Hold the land + drag with someone picked = V2's ORDER panel: THEN once there (Hold, Guard,
 ## Look, Scan, Hunt, More: Watch, Cover, Ship), SETTINGS (Stance, Formation, Fire rule, Careful), GO / CANCEL;
 ## nothing moves until GO, a tap elsewhere cancels.
+## DRAG = FACE + SPREAD (Grigor 12-21 23:34Z: "select everybody or a crew member, then tap and hold and drag. If it's a
+## single one, I tell them where to face. If it's multiple, it's the formation that then spreads or narrows and faces
+## the direction I am tapping and dragging. The options ... should be at the top of the screen ... and they should
+## allow me to still do the tap and drag while the options are up"): the drag's way = their facing, its length = how
+## far apart they stand (x0.6 .. x3 of 1.2 m; one person: facing only). The ORDER panel sits at the TOP, under the
+## device button. While it is up the land belongs to the order: tap = move the spot, drag from the spot = face +
+## spread again, drag from anywhere else = a new spot there + face + spread. Faces / ALL / A / B still pick who goes.
+## Only CANCEL (or TAC off / the device) drops it.
 
 const FACE_R := 17.0                 # points
 const THEN1 := [["hold", "Hold"], ["guard", "Guard"], ["look", "Look"], ["scan", "Scan"], ["hunt", "Hunt"]]
@@ -41,7 +49,9 @@ const STANCE_NEXT := {"relaxed": "sneak", "sneak": "combat", "combat": "relaxed"
 var hud
 var faces: Array = []                # [{name, c: Vector2, r, ...squad entry}] this frame
 var all_rect := Rect2()
-var staged := {}                     # {at: Vector3, face: Vector2 (x, z), n}
+var staged := {}                     # {at: Vector3, face: Vector2 (x, z), n, spread (x of 1.2 m), sp, pg, act, stance, roe}
+const SPACING := 1.2                 # metres between them at spread x1
+const SPREAD_REF := 4.0              # metres of drag that mean spread x1 (V2 demo: drag length = spread x0.6 .. x3)
 var chips: Array = []                # [[id, icon, label, Rect2, lit, more]] of the ORDER panel
 var panel := Rect2()                 # the ORDER panel (V2 ui/order_panel.gd)
 var _heads: Array = []               # [[text, Vector2, size, colour, align width]] its titles
@@ -159,7 +169,11 @@ func layout() -> void:
 		team_row.append([it[0], it[1], Rect2(Vector2(tx, ty), Vector2(w2, pt * 26))])
 		tx += w2 + pt * 6
 	if not staged.is_empty():
-		_layout_chips()
+		if not picked_any():
+			staged = {}                      # nobody picked any more: nothing to order
+		else:
+			staged["n"] = crew().picked().size()
+			_layout_chips()
 
 
 ## V2's ORDER panel, bottom centre: the title, the page's chips, SETTINGS, then GO / CANCEL
@@ -218,13 +232,11 @@ func _layout_chips() -> void:
 		var per := maxi(1, int((x1 - x0 + gap) / (cw + gap)))
 		heights.append(ceili(float(r.size()) / per) * (ch + gap) - gap)
 	var title_h := pt * 16
-	var total: float = pt * 8 + title_h + heights[0] + pt * 8 + title_h + heights[1] + pt * 10 + heights[2] + pt * 8
-	var bottom: float = vs.y - hud.safe_bottom - pt * 30
-	if tac_r > 0.0:
-		bottom = minf(bottom, tac_c.y - tac_r - pt * 8)       # above TAC, the team row and Action's bar
-	for tr in team_row:
-		bottom = minf(bottom, (tr[2] as Rect2).position.y - pt * 8)
-	panel = Rect2(Vector2((vs.x - w) * 0.5, bottom - total), Vector2(w, total))
+	var foot_h := pt * 16
+	var total: float = pt * 8 + title_h + heights[0] + pt * 8 + title_h + heights[1] + pt * 10 + heights[2] + pt * 4 + foot_h + pt * 4
+	# at the TOP (Grigor 12-21): under the device button, so both thumbs keep the land below free for the drag
+	var top: float = hud.safe_top + pt * 56
+	panel = Rect2(Vector2((vs.x - w) * 0.5, top), Vector2(w, total))
 	var y := panel.position.y + pt * 8
 	var sel: Array = cr.picked()
 	var who: String = String(sel[0]) if sel.size() == 1 else "%d crew" % sel.size()
@@ -236,7 +248,11 @@ func _layout_chips() -> void:
 	_heads.append(["SETTINGS", Vector2(x0, y + pt * 10), 7.0, V3Style.a(V3Style.TEXT, 0.65), -1.0, HORIZONTAL_ALIGNMENT_LEFT])
 	y += title_h
 	y = _flow(sets, x0, x1, y, cw, ch, gap) + pt * 10
-	_flow(acts, x0, x1, y, pt * 74, ch, gap)
+	y = _flow(acts, x0, x1, y, pt * 74, ch, gap) + pt * 4
+	var hint := "TAP THE LAND: MOVE THE SPOT · DRAG: FACE"
+	if int(staged.get("n", 1)) > 1:
+		hint += " + SPREAD"
+	_heads.append([hint, Vector2(x0, y + pt * 11), 6.5, V3Style.a(V3Style.AMBER, 0.75), x1 - x0, HORIZONTAL_ALIGNMENT_CENTER])
 
 
 func _flow(items: Array, x0: float, x1: float, y: float, cw: float, ch: float, gap: float) -> float:
@@ -586,17 +602,47 @@ func stage(sp: Vector2) -> bool:
 	var g = hud.main.ctl.ground_hit(sp)
 	if g == null:
 		return false
-	staged = {"at": g, "face": Vector2.ZERO, "n": crew().picked().size(), "sp": sp, "pg": "then1", "act": "hold", "stance": "", "roe": ""}
+	staged = {"at": g, "face": Vector2.ZERO, "n": crew().picked().size(), "sp": sp, "pg": "then1", "act": "hold", "stance": "", "roe": "", "spread": 1.0}
 	return true
 
 
+## a finger on the land while the panel is up: from the spot = aim it again; anywhere else = a new spot if it drags
+func order_down(sp: Vector2) -> void:
+	if staged.is_empty():
+		return
+	var sc: Vector2 = hud.main.rig.camera.unproject_position(staged["at"])
+	if sp.distance_to(sc) < V3Style.pt(30):
+		staged["sp"] = sc
+		staged.erase("new")
+	else:
+		staged["sp"] = sp
+		staged["new"] = true
+
+
+## the finger lifts: a tap away from the spot moves the spot there (the facing and spread stay)
+func order_up(sp: Vector2, tap: bool) -> void:
+	if staged.is_empty():
+		return
+	if tap and staged.get("new", false):
+		var g = hud.main.ctl.ground_hit(sp)
+		if g != null:
+			staged["at"] = g
+	staged.erase("new")
+
+
+## the drag: its way = where they face, its length = how far apart they stand (several people only)
 func stage_drag(sp: Vector2) -> void:
 	if staged.is_empty():
 		return
 	var d: Vector2 = sp - staged["sp"]
 	if d.length() < V3Style.pt(14):
-		staged["face"] = Vector2.ZERO
 		return
+	if staged.get("new", false):
+		var g0 = hud.main.ctl.ground_hit(staged["sp"])
+		if g0 == null:
+			return
+		staged["at"] = g0
+		staged.erase("new")
 	var g = hud.main.ctl.ground_hit(sp)
 	if g == null:
 		return
@@ -604,6 +650,13 @@ func stage_drag(sp: Vector2) -> void:
 	var f := Vector2(g.x - a.x, g.z - a.z)
 	if f.length() > 0.3:
 		staged["face"] = f.normalized()
+		staged["len"] = f.length()
+		if int(staged.get("n", 1)) > 1:
+			staged["spread"] = clampf(f.length() / SPREAD_REF, 0.6, 3.0)
+
+
+func spacing() -> float:
+	return SPACING * float(staged.get("spread", 1.0))
 
 
 func pick_chip(id: String) -> void:
@@ -646,8 +699,9 @@ func _go() -> void:
 		pl.press("fire_rule:" + String(staged["roe"]))
 	var act := String(staged["act"])
 	var who: Array = cr.picked()
+	var gap := spacing()
 	staged = {}
-	cr.press("crew_send:%f:%f:%f:%f:%s" % [at.x, at.z, fc.x, fc.y, act])
+	cr.press("crew_send:%f:%f:%f:%f:%s:%f" % [at.x, at.z, fc.x, fc.y, act, gap])
 	if SAY.has(act) and not who.is_empty():
 		var nd: Node3D = cr.node_of(String(who[0]))
 		if nd != null:
@@ -753,17 +807,25 @@ func _draw_staged(c) -> void:
 	var fc: Vector2 = staged["face"]
 	var cr = crew()
 	var n: int = maxi(1, int(staged["n"]))
-	var spots: Array = cr.formation(Vector2(a.x, a.z), fc, n, 1.2, cr.form) if cr != null else []
+	var spots: Array = cr.formation(Vector2(a.x, a.z), fc, n, spacing(), cr.form) if cr != null else []
 	for s in spots:
 		var sp := cam.unproject_position(Vector3(s.x, hud.main.ground.height_at(s.x, s.y), s.y))
 		c.draw_circle(sp, pt * 4.5, V3Style.a(V3Style.TEXT, 0.9))
 		c.draw_arc(sp, pt * 4.5, 0, TAU, 16, V3Style.a(V3Style.SMOKE, 0.9), maxf(1.0, pt), true)
 	if fc.length() > 0.01:
-		var tip := cam.unproject_position(a + Vector3(fc.x, 0, fc.y) * 6.0)
+		# the arrow runs to the finger (its length is the spread), at least far enough to read
+		var tip := cam.unproject_position(a + Vector3(fc.x, 0, fc.y) * maxf(3.0, float(staged.get("len", 6.0))))
 		var d := (tip - sc).normalized()
 		c.draw_line(sc, tip, V3Style.AMBER, maxf(1.0, pt * 2))
 		c.draw_line(tip, tip - d.rotated(0.5) * pt * 9, V3Style.AMBER, maxf(1.0, pt * 2))
 		c.draw_line(tip, tip - d.rotated(-0.5) * pt * 9, V3Style.AMBER, maxf(1.0, pt * 2))
+		if n > 1:
+			var tag := "%.1f M APART" % spacing()
+			var tw := V3Style.caps_width(tag, 7.5, 700) + pt * 12
+			var tc := sc - d * pt * 34                       # behind the spot: never under his finger
+			var tr := Rect2(tc - Vector2(tw * 0.5, pt * 8), Vector2(tw, pt * 16))
+			V3Style.panel(c, tr, V3Style.a(V3Style.SMOKE, 0.85), V3Style.a(V3Style.AMBER, 0.8), 5)
+			V3Style.caps(c, Vector2(tr.position.x, tr.get_center().y + pt * 3), tag, 7.5, V3Style.AMBER, HORIZONTAL_ALIGNMENT_CENTER, tr.size.x, 700)
 	# the ORDER panel: over everything under it
 	if chips.is_empty():
 		return
