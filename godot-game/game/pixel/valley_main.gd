@@ -36,6 +36,7 @@ var flight_ring_on := true
 var flight_ring: Control
 var _fly_pick := {}             # his DIR / CPL picks, kept from one flight to the next
 var _pilot_t := 0.0             # s since Ines took her (a thumb already on the glass doesn't take her straight back)
+var _said_ms := -100000         # when the flight core last spoke (a toast at most every 12 s)
 var night := 0.0
 var folk: Node3D
 var _fly_focus: Node3D        # where the flying ship really is (the camera follows it; the ship picture is drawn nearer the camera)
@@ -781,8 +782,9 @@ func _fly_step(delta: float) -> void:
 	if core.said != "":
 		if core.said.begins_with("Ines: "):
 			hud.say(ship, "Ines", core.said.substr(6), 4.5)
-		else:
-			hud.toast(core.said)
+		elif Time.get_ticks_msec() - _said_ms > 12000:
+			hud.toast(core.said)              # (the ground guard says it once, not every frame it works)
+			_said_ms = Time.get_ticks_msec()
 		core.said = ""
 	_gear_and_pods(delta)
 	var gy2 := ground.height_at(core.pos.x, core.pos.y)

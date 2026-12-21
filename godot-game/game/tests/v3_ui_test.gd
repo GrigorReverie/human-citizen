@@ -48,7 +48,7 @@ func btn(id: String) -> Dictionary:
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "17", "time_run": "0", "at": "-6,40"})
+	main.set_meta("opts", {"t": "17", "time_run": "0", "at": "-6,40", "alt": "buttons"})
 	root.add_child(main)
 
 func _process(_d):
