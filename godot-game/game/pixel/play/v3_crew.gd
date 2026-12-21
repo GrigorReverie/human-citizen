@@ -28,6 +28,18 @@ var flown := {}                ## name -> true while riding along in the Brask
 var _hold_at := {}             ## name -> Vector3
 var _was_vis := true
 var _was_aboard := false
+## Version 2's squad play (scripts/people.gd send / formation / _station / _run_then + ui/order_panel.gd), round G9 12-21:
+var sel := {}                  ## name -> true: picked for the next order (none picked = everyone out)
+var form := "line"             ## line | column | wedge | spread: how they stand at a spot and walk behind him
+var careful := false           ## walk, never run
+var stance_of := {}            ## name -> relaxed | sneak | combat
+var act := {}                  ## name -> what they are doing, in words
+var _rel := {}                 ## name -> Vector2: their place kept round him (V2 "rel": he walks, the formation walks)
+var _then := {}                ## name -> what they do on arrival: hold guard look scan hunt watch cover ship
+var _face_to := {}             ## name -> Vector2 they turn to on arrival
+var _queue := {}               ## name -> [Vector3] the look-round points
+const STATION_SLACK := 0.9
+const THEN := ["hold", "guard", "look", "scan", "hunt", "watch", "cover", "ship"]
 
 
 func setup(m: Node3D, p: Node) -> void:
@@ -63,6 +75,10 @@ func order(n: String, ord: String) -> String:
 	orders[n] = ord
 	c["state"] = "order"
 	_hold_at[n] = (c["node"] as Node3D).global_position
+	_rel.erase(n)
+	_then.erase(n)
+	_queue.erase(n)
+	act[n] = {"follow": "following you", "hold": "holding position", "come": "coming to you", "ship": "going back to the ship"}.get(ord, "")
 	var line: String = {"follow": "On you, Captain.", "hold": "Holding here.", "come": "Coming.", "ship": "Back to the ship."}.get(ord, "Aye.")
 	_say(n, line)
 	return line
@@ -137,21 +153,39 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		cs.drive(delta, 0.0, 1)          # down in a fight: kneels where they fell until he helps them up
 		return
 	var goal: Vector3 = _hold_at.get(n, nd.global_position)
+	if _queue.has(n) and not (_queue[n] as Array).is_empty():
+		goal = (_queue[n] as Array)[0]
+	elif _rel.has(n) and cap.visible and ord in ["goto", "station"]:
+		var w: Vector2 = Vector2(cap.global_position.x, cap.global_position.z) + (_rel[n] as Vector2)
+		goal = Vector3(w.x, 0, w.y)
 	match ord:
 		"follow":
 			if cap.visible:
-				var f := Vector3(cap.facing.x, 0, cap.facing.y)
-				var side := Vector3(-f.z, 0, f.x)
-				goal = cap.global_position - f * 2.6 + side * float(SLOT.get(n, 0.0))
+				# V2 formations behind him: line abreast (default), column, wedge, spread
+				var f2: Vector2 = cap.facing
+				var names: Array = _out_names("follow")
+				var i := maxi(names.find(n), 0)
+				var slots: Array = formation(Vector2(cap.global_position.x, cap.global_position.z) - f2 * 2.8, f2, names.size(), 1.4, form)
+				var sp: Vector2 = slots[i] if form != "column" else Vector2(cap.global_position.x, cap.global_position.z) - f2 * (2.4 + 1.6 * i)
+				goal = Vector3(sp.x, 0, sp.y)
 		"come":
 			goal = cap.global_position if cap.visible else goal
 		"ship":
 			goal = _ramp(n)
+	# in a fight the squad works by its tactic (V3Combat.crew_goal: cover by him, attack, flank, suppress)
+	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" else null
+	if fg != null:
+		goal = fg
 	var d := Vector2(goal.x - nd.global_position.x, goal.z - nd.global_position.z)
 	var spd := 0.0
-	var stop := 1.6 if ord == "come" else 0.5
+	var stop := 1.6 if ord == "come" and fg == null else 0.5
+	if ord in ["goto", "station"] and fg == null:
+		stop = STATION_SLACK
 	if d.length() > stop:
-		spd = RUN if d.length() > 9.0 else WALK
+		var far := d.length() > (5.0 if ord in ["goto", "station"] else 9.0)
+		spd = RUN if (far or fg != null) and not careful else WALK
+		if stance_of.get(n, "relaxed") == "sneak" and not far:
+			spd = WALK * 0.7                 # low and slow, but they don't lose him (V2 _station runs when far)
 		var dir := d.normalized()
 		var moved := false
 		for turn in [0.0, 0.7, -0.7, 1.4, -1.4]:
@@ -164,7 +198,9 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 				break
 		if not moved:
 			spd = 0.0
-	elif ord == "come":
+	elif ord == "goto" and fg == null:
+		_arrive(n, c)
+	elif ord == "come" and fg == null:
 		orders[n] = "hold"
 		_hold_at[n] = nd.global_position
 		cs.facing = Vector2(cap.global_position.x - nd.global_position.x, cap.global_position.z - nd.global_position.z).normalized()
@@ -172,6 +208,16 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var stance := 0
 	if spd == 0.0 and ord == "ship" and night() and n != _watch():
 		stance = 1
+	if stance_of.get(n, "relaxed") == "sneak" or (spd == 0.0 and act.get(n, "") in ["on guard here", "watching from here", "in cover"]):
+		stance = 1
+	if spd == 0.0 and ord == "station" and _face_to.has(n) and fg == null:
+		cs.facing = _face_to[n]
+	if cb != null:
+		if fg != null and spd == 0.0:
+			stance = 1                    # down in cover
+			cb.crew_kneel[n] = true
+		else:
+			cb.crew_kneel.erase(n)
 	cs.drive(delta, spd, stance)
 
 
@@ -208,16 +254,235 @@ func markers() -> Array:
 func self_items() -> Array:
 	if members().is_empty():
 		return []
-	return [["CALL AWAY TEAM", "crew_all:come", true], ["ALL FOLLOW", "crew_all:follow", false], ["ALL HOLD", "crew_all:hold", false], ["ALL TO THE SHIP", "crew_all:ship", false]]
+	var nxt: String = {"line": "column", "column": "wedge", "wedge": "spread", "spread": "line"}[form]
+	return [["CALL AWAY TEAM", "crew_all:come", true], ["ALL FOLLOW", "crew_all:follow", false], ["ALL HOLD", "crew_all:hold", false], ["ALL TO THE SHIP", "crew_all:ship", false],
+		["FORMATION: %s" % nxt.to_upper(), "crew_form:" + nxt, false], ["CAREFUL: %s" % ("OFF" if careful else "ON"), "crew_careful:" + ("0" if careful else "1"), false]]
 
 
 func press(id: String) -> String:
 	var p := id.split(":")
+	match p[0]:
+		"crew_pick":                       # crew_pick:<name> toggles, crew_pick:all, crew_pick:none
+			var a: String = p[1] if p.size() > 1 else ""
+			if a == "none":
+				sel.clear()
+			elif a == "all":
+				for n in members():
+					sel[n] = true
+			elif members().has(a):
+				if sel.has(a):
+					sel.erase(a)
+				else:
+					sel[a] = true
+			return ""
+		"crew_send":                       # crew_send:<x>:<z>:<fx>:<fz>:<then>
+			if p.size() >= 3:
+				var fc := Vector2(float(p[3]), float(p[4])) if p.size() >= 5 else Vector2.ZERO
+				return send(Vector2(float(p[1]), float(p[2])), fc, p[5] if p.size() >= 6 else "hold")
+		"crew_form":
+			if p.size() > 1 and p[1] in ["line", "column", "wedge", "spread"]:
+				form = p[1]
+				return "Formation: %s." % form
+		"crew_careful":
+			careful = p.size() > 1 and p[1] == "1"
+			return "Careful: walk, don't run." if careful else "Move at speed."
+		"crew_stance":                     # crew_stance:<name|all>:<relaxed|sneak|combat>
+			if p.size() == 3 and p[2] in ["relaxed", "sneak", "combat"]:
+				var who: Array = picked() if p[1] == "all" else [p[1]]
+				for n in who:
+					stance_of[n] = p[2]
+				return "%s: %s." % ["Team" if p[1] == "all" else p[1], p[2]]
 	if p[0] == "crew" and p.size() == 3:
 		return order(p[2], p[1])
 	if p[0] == "crew_all" and p.size() == 2:
 		return order_all(p[1])
 	return ""
+
+
+# ------------------------------------------------------------------ Version 2's squad play (round G9, 2026-12-21)
+## Grigor 12-21: "there were some aspects from the previous version that were pretty good in terms of the squad
+## gameplay". This is V2's own logic (scripts/people.gd + ui/order_panel.gd), not a new take: pick members (or none =
+## everyone out), point at a spot (optionally the way to face), they go there in the formation and KEEP THAT PLACE
+## ROUND HIM as he walks; on arrival they do the staged order (THEN): hold, guard (sneak + kneel, watching), look
+## (walk three points round the spot, then "area checked"), scan, hunt (weapons free, close to 9 m on the nearest
+## raider), watch, cover (into the nearest cover and kneel), ship. Settings: stance per member (relaxed / sneak /
+## combat), formation (line / column / wedge / spread, also how they walk behind him on FOLLOW), careful (no running).
+## The interface draws faces, the hold-drag arc and the order panel; it calls send() / press ids below.
+
+func _out_names(ord := "") -> Array:
+	var out := []
+	for n in ["Rook", "Kaia", "Mira"]:
+		if orders.has(n) and (ord == "" or orders[n] == ord) and not flown.has(n):
+			out.append(n)
+	return out
+
+
+## who the next order is for: the picked ones, else everyone out of the rover (taking them over from it)
+func picked() -> Array:
+	var out := []
+	for n in sel:
+		if members().has(n):
+			out.append(n)
+	if out.is_empty():
+		for n in members():
+			var c: Dictionary = members()[n]
+			if not (c["state"] in ["in", "walk"]) and not flown.has(n):
+				out.append(n)
+	return out
+
+
+## V2 People.formation: where each of n people stands at a spot (facing optional: without it they gather round it)
+static func formation(target: Vector2, facing: Vector2, n: int, spacing := 1.2, fm := "line") -> Array:
+	var out := []
+	if facing.length() > 0.01:
+		var f := facing.normalized()
+		var side := Vector2(-f.y, f.x)
+		for i in n:
+			match fm:
+				"column":
+					out.append(target - f * i * spacing)
+				"wedge":
+					var k := (i + 1) / 2
+					var sgn := 1.0 if i % 2 == 1 else -1.0
+					out.append(target + side * sgn * k * spacing - f * k * spacing * 0.8)
+				"spread":
+					out.append(target + side * (i - (n - 1) * 0.5) * spacing * 1.8)
+				_:
+					out.append(target + side * (i - (n - 1) * 0.5) * spacing)
+		return out
+	for i in n:
+		out.append(target + (Vector2(cos(i * 2.4), sin(i * 2.4)) * 0.9 if i > 0 else Vector2.ZERO))
+	return out
+
+
+## send the picked members to a ground spot (facing: a hold-drag's way to face), then do `then` there
+func send(target: Vector2, facing := Vector2.ZERO, then := "hold") -> String:
+	var who := picked()
+	var cb = play.get("combat")
+	who = who.filter(func(n): return cb == null or not cb.crew_down.has(n))
+	if who.is_empty():
+		return ""
+	var slots := formation(target, facing, who.size(), 1.2, form)
+	var cap: Node3D = main.captain
+	for i in who.size():
+		var n: String = who[i]
+		var c: Dictionary = members()[n]
+		if c["state"] in ["in", "walk"]:
+			continue
+		orders[n] = "goto"
+		c["state"] = "order"
+		var t: Vector2 = slots[i]
+		_hold_at[n] = Vector3(t.x, main.ground.height_at(t.x, t.y), t.y)
+		_rel[n] = t - Vector2(cap.global_position.x, cap.global_position.z)
+		_then[n] = then if then in THEN else "hold"
+		_queue.erase(n)
+		if facing.length() > 0.01:
+			_face_to[n] = facing.normalized()
+		else:
+			_face_to.erase(n)
+		act[n] = "moving to the spot you pointed at"
+	sel.clear()
+	var line := "Moving." if who.size() == 1 else "Moving, Captain."
+	_say(who[0], line)
+	return line
+
+
+## on arrival: the staged order (V2 People._run_then)
+func _arrive(n: String, c: Dictionary) -> void:
+	if _queue.has(n) and not (_queue[n] as Array).is_empty():
+		(_queue[n] as Array).pop_front()
+		if not (_queue[n] as Array).is_empty():
+			return
+		_queue.erase(n)
+		orders[n] = "station"
+		act[n] = "area checked"
+		_say(n, "Area checked.")
+		return
+	var t: String = _then.get(n, "hold")
+	_then.erase(n)
+	orders[n] = "station"
+	var nd: Node3D = c["node"]
+	match t:
+		"hold":
+			act[n] = "keeping their place round you"
+		"guard", "watch":
+			if stance_of.get(n, "relaxed") == "relaxed":
+				stance_of[n] = "sneak"
+			act[n] = "on guard here" if t == "guard" else "watching from here"
+			_say(n, "On guard here." if t == "guard" else "Watching from here.")
+		"scan":
+			act[n] = "scanning the ground"
+			_say(n, "Scanning the area.")
+			var w = play.get("world")
+			if w != null and w.has_method("scan_from"):
+				w.scan_from(nd.global_position)
+		"look":
+			var o := nd.global_position
+			var pts := []
+			for a in [0.0, 2.1, 4.2]:
+				var q := o + Vector3(cos(a), 0, sin(a)) * 3.5
+				pts.append(Vector3(q.x, main.ground.height_at(q.x, q.z), q.z))
+			pts.append(o)
+			_queue[n] = pts
+			orders[n] = "goto"
+			act[n] = "looking round the spot"
+			_say(n, "Looking around.")
+		"hunt":
+			stance_of[n] = "combat"
+			act[n] = "clearing the area"
+			var cb = play.get("combat")
+			var best: Variant = null
+			var bd := 60.0
+			if cb != null:
+				for r in cb.alive():
+					var rp: Vector3 = (r["node"] as Node3D).position
+					var d := rp.distance_to(nd.global_position)
+					if d < bd:
+						bd = d
+						best = rp
+			if best != null and bd > 12.0:
+				var dir := Vector2(best.x - nd.global_position.x, best.z - nd.global_position.z).normalized()
+				var tp := Vector2(best.x, best.z) - dir * 9.0
+				_rel[n] = tp - Vector2(main.captain.global_position.x, main.captain.global_position.z)
+				orders[n] = "goto"
+			_say(n, "Clearing it." if best != null else "Nothing to clear. Holding.")
+		"cover":
+			if stance_of.get(n, "relaxed") == "relaxed":
+				stance_of[n] = "sneak"
+			act[n] = "in cover"
+			var cb2 = play.get("combat")
+			if cb2 != null:
+				var me := Vector2(nd.global_position.x, nd.global_position.z)
+				var sp = cb2._cover_spot(me, me + Vector2(main.captain.facing.x, main.captain.facing.y) * 20.0)
+				if sp != null:
+					_rel[n] = (sp as Vector2) - Vector2(main.captain.global_position.x, main.captain.global_position.z)
+					orders[n] = "goto"
+			_say(n, "Taking cover.")
+		"ship":
+			orders[n] = "ship"
+			_rel.erase(n)
+			act[n] = "heading back to the ship"
+			_say(n, "Heading back to the ship.")
+
+
+## who fires by their own stance (hunt / combat stance = weapons free for them)
+func weapons_free(n: String) -> bool:
+	return stance_of.get(n, "relaxed") == "combat"
+
+
+## the HUD's squad faces: [{name, role, order, act, stance, picked, down}]
+func squad() -> Array:
+	var out := []
+	var cb = play.get("combat")
+	for n in ["Rook", "Kaia", "Mira"]:
+		if not members().has(n):
+			continue
+		var c: Dictionary = members()[n]
+		var o: String = orders.get(n, "")
+		out.append({"name": n, "role": ROLE.get(n, ""), "order": o, "act": act.get(n, "with the rover" if o == "" else ""),
+			"stance": stance_of.get(n, "relaxed"), "picked": sel.has(n), "down": cb != null and cb.crew_down.has(n),
+			"in_rover": c["state"] in ["in", "walk"], "node": c["node"]})
+	return out
 
 
 func roster() -> Array:
@@ -238,6 +503,8 @@ func roster() -> Array:
 			doing = "holding position"
 		elif o == "come":
 			doing = "coming to you"
+		elif o in ["goto", "station"]:
+			doing = act.get(n, "keeping their place round you")
 		elif o == "ship":
 			doing = ("keeping the night watch" if n == _watch() else "resting by the ship") if night() else "waiting by the ship"
 		out.append({"name": n, "role": ROLE.get(n, ""), "doing": doing})
@@ -251,7 +518,8 @@ func save_state() -> Dictionary:
 	var d := {}
 	for n in members():
 		var nd: Node3D = members()[n]["node"]
-		d[n] = {"order": orders.get(n, ""), "x": nd.global_position.x, "z": nd.global_position.z}
+		var so: String = orders.get(n, "")
+		d[n] = {"order": "hold" if so in ["goto", "station"] else so, "x": nd.global_position.x, "z": nd.global_position.z}
 	return d
 
 

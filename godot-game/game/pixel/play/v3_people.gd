@@ -86,6 +86,7 @@ var told_by := {}             ## clue id -> who told him
 var log: Array = []           ## last lines heard: [name, text]
 var extra_lines := {}         ## id -> lines a job adds for a while (rumours of a lost person)
 var _rng := RandomNumberGenerator.new()
+var convo: V3Talk                ## reply choices that lead somewhere (round G8 conversations)
 var _bound := false
 var _hour_last := -1.0
 var _t := 0.0
@@ -96,6 +97,7 @@ func setup(m: Node3D, p: Node) -> void:
 	play = p
 	name = "People"
 	_rng.seed = 6211
+	convo = V3Talk.new(self)
 
 
 ## gives the townsfolk their names once the town is cast (townsfolk.gd builds its people in setup)
@@ -270,16 +272,24 @@ func items_for(pr: Dictionary) -> Array:
 	return out
 
 
+## the interface's reply chips after they answer: [[chip text, press id, his line]] (at most 4, Bye last)
+func replies(pr: Dictionary) -> Array:
+	return convo.replies(pr)
+
+
 func press(id: String) -> String:
 	var parts := id.split(":")
+	if parts.size() == 3 and parts[0] == "say" and by_id.has(parts[2]):
+		return convo.press(parts[1], by_id[parts[2]])
 	if parts.size() != 2 or not by_id.has(parts[1]):
 		return ""
 	var pr: Dictionary = by_id[parts[1]]
 	match parts[0]:
 		"talk":
+			pr["conv"] = "open"
 			return talk(pr)
 		"ask":
-			return ask_around(pr)
+			return convo.press("news", pr)
 	return ""
 
 

@@ -8,8 +8,9 @@ extends Node
 ##
 ## The board hangs by the cargo office door. Four kinds, each using the valley as it is (team: Lili play, Sam numbers,
 ## Wren words):
-##   haul    crates from Halden pad to the forest camp up the creek: the Brask parked by the pad, LOAD at her ramp
-##           (Senna's crew carries them up); land in the clearing, UNLOAD. Fragile crates crack when she sets down on
+##   haul    crates from Halden pad to the forest camp up the creek. Round G8 (12-21): the crates are real (V3Cargo):
+##           carry them up her ramp into the hold, or rack two on the rover, or hire Senna's crew (job_load, a fee);
+##           land in the clearing, carry each to the camp fire (or the camp's people unload: job_unload, a fee). Fragile crates crack when she sets down on
 ##           sloping ground (Sam: more than 1 in 10 across her length). Rush: 3 game hours.
 ##   salvage the flight recorder from the wreck past the mesa: SEARCH the wreck, HAND OVER to Juno.
 ##   find    Kesh the surveyor went to the red butte and did not come back: rumours from townsfolk, find her by
@@ -39,7 +40,7 @@ const TEMPLATES := [
 	["survey", "", "Survey scan of the mesa", 180, "ivo"],
 ]
 const TEXT := {
-	"haul": "Four crates from Halden pad to the camp in the forest clearing up the creek. Land her in the clearing.",
+	"haul": "Four crates wait by the cargo netting on Halden pad. Get them to the camp fire in the forest clearing up the creek: carry them aboard, rack them on the rover, or pay the crew.",
 	"salvage": "A hauler came down past the mesa. Its recorder is worth more to the Guild than the hull. Bring it to Juno.",
 	"find": "Kesh went out to the red butte past the end of the road two days ago and has not come back. Ask around. Bring her to Rhea.",
 	"survey": "The Guild's book wants a fresh scan of the mesa on the north rim. Stand at its foot and run the survey.",
@@ -137,6 +138,8 @@ func accept(i: int) -> String:
 	active["accepted_at"] = game_hours()
 	active["stage"] = "load" if active["kind"] == "haul" else "go"
 	active["cracked"] = 0
+	if active["kind"] == "haul":
+		play.cargo.start(4)
 	if active["kind"] == "find":
 		_start_find()
 	play.note("Job taken: %s." % active["title"])
@@ -156,6 +159,8 @@ func abandon() -> String:
 	var t: String = active["title"]
 	if active["kind"] == "find":
 		_end_find(false)
+	if active["kind"] == "haul":
+		play.cargo.clear()
 	active = {}
 	standing = maxf(0.0, standing - 3.0)
 	play.note("Job dropped: %s." % t)
@@ -188,7 +193,7 @@ func status_line() -> String:
 	var s: String = active["title"]
 	match active["kind"]:
 		"haul":
-			s += " (load at the pad)" if active["stage"] == "load" else " (crates aboard: land in the clearing)"
+			s += " (%s)" % play.cargo.progress()
 		"salvage":
 			s += " (search the wreck)" if active["stage"] == "go" else " (bring the recorder to Juno)"
 		"find":
@@ -298,11 +303,7 @@ func markers() -> Array:
 	var ramp: Vector3 = main._ship_at + Vector3(-30.0, 1.0, 3.0)
 	match active["kind"]:
 		"haul":
-			if main._parked and cp.distance_to(_ship2()) < SHIP_REACH + 10.0:
-				if active["stage"] == "load" and _ship2().distance_to(ValleyMap.PAD) < PAD_NEAR:
-					out.append({"title": "Cargo", "key": "job_load", "pos": ramp, "icon": "crate", "r": SHIP_REACH, "items": [["LOAD CRATES", "job_load", true]]})
-				elif active["stage"] == "aboard" and _ship2().distance_to(ValleyMap.CLEARING) < CAMP_NEAR:
-					out.append({"title": "Cargo", "key": "job_unload", "pos": ramp, "icon": "crate", "r": SHIP_REACH, "items": [["UNLOAD CRATES", "job_unload", true]]})
+			pass     # the crates carry their own rings (V3Cargo.markers): pick up, stow, hand over, hire hands
 		"salvage":
 			if active["stage"] == "go" and cp.distance_to(ValleyMap.WRECK) < WRECK_REACH + 6.0:
 				out.append({"title": "Wreck", "key": "job_search", "pos": Vector3(ValleyMap.WRECK.x, main.ground.height_at(ValleyMap.WRECK.x, ValleyMap.WRECK.y) + 1.5, ValleyMap.WRECK.y), "icon": "search", "r": WRECK_REACH, "items": [["SEARCH THE WRECK", "job_search", true]]})
@@ -349,15 +350,21 @@ func press(id: String) -> String:
 				ppl.say(ppl.by_id[arg], PITCH.get(arg, "I might have work."))
 			return accept_from(arg)
 		"job_load":
-			if active.get("stage", "") == "load":
-				active["stage"] = "aboard"
-				play.kit.brask.hold.add("crate", 4)
-				play.note("Senna's crew carries four crates up the ramp.")
-				return "loaded"
+			if active.get("kind", "") == "haul" and main._parked and _ship2().distance_to(ValleyMap.PAD) < PAD_NEAR:
+				var n: int = play.cargo.hire_load()
+				if n > 0:
+					credits -= V3Cargo.HIRE_LOAD
+					active["stage"] = "aboard"
+					play.note("Senna's crew carries %d crate%s up the ramp. %d cr." % [n, "" if n == 1 else "s", V3Cargo.HIRE_LOAD])
+					return "loaded"
 		"job_unload":
-			if active.get("stage", "") == "aboard":
-				play.kit.brask.hold.take("crate", 4)
-				return _pay(" The forest camp signs for four crates.")
+			if active.get("kind", "") == "haul" and main._parked and _ship2().distance_to(ValleyMap.CLEARING) < CAMP_NEAR:
+				var n2: int = play.cargo.hire_unload()
+				if n2 > 0:
+					credits -= V3Cargo.HIRE_UNLOAD
+					play.note("The camp's people carry %d crate%s down to their fire. %d cr." % [n2, "" if n2 == 1 else "s", V3Cargo.HIRE_UNLOAD])
+					return _check_haul()
+				return ""
 		"job_search":
 			if active.get("stage", "") == "go":
 				active["stage"] = "carry"
@@ -395,7 +402,11 @@ func _process(delta: float) -> void:
 	_refresh()
 	_kesh_step(delta)
 	var parked: bool = main._parked
-	if parked and not _was_parked and active.get("kind", "") == "haul" and active.get("sub", "") == "frag" and active.get("stage", "") == "aboard":
+	if active.get("kind", "") == "haul":
+		if active.get("stage", "") == "load" and play.cargo.count("stack") + play.cargo.count("ground") == 0:
+			active["stage"] = "aboard"
+		_check_haul()
+	if parked and not _was_parked and active.get("kind", "") == "haul" and active.get("sub", "") == "frag" and play.cargo.count("hold") > 0:
 		if landing_slope() > FRAGILE_SLOPE:
 			active["cracked"] = 1
 			play.note("A hard set-down on the slope. Something in the hold cracked.")
@@ -405,6 +416,13 @@ func _process(delta: float) -> void:
 		var rv = main.get("rover")
 		if rv != null and float(rv.get("_ping_t")) >= 0.0 and Vector2(rv.position.x, rv.position.z).distance_to(ValleyMap.MESA) < float(rv.ping_range()) + 40.0:
 			_pay(" The rover's ping reached the mesa: survey filed.")
+
+
+## every crate handed over at the forest camp: paid
+func _check_haul() -> String:
+	if active.get("kind", "") == "haul" and play.cargo.all_done():
+		return _pay(" The forest camp signs for all %d crates." % play.cargo.crates.size())
+	return "unloaded"
 
 
 ## how much the ground under the parked ship slopes across her length (rise over run)
