@@ -20,6 +20,7 @@ varying float local_x;
 varying float front;
 varying float stiff;
 varying vec3 qpos;
+varying float nflip;          // a mirrored picture: its normals mirror too
 varying float crushed;      // 0..1 run over (darker, flattened)          // the drawn picture point (world): VERTEX is not it, POSITION is written directly
 
 void vertex() {
@@ -28,6 +29,7 @@ void vertex() {
 	float w = length(MODEL_MATRIX[0].xyz);
 	float hp = length(MODEL_MATRIX[1].xyz);
 	float flip = sign(dot(MODEL_MATRIX[2].xyz, vec3(1.0)) + 0.0001);
+	nflip = flip;
 	front = length(MODEL_MATRIX[2].xyz) - 1.0;
 	float sway = COLOR.r;
 	stiff = 1.0 - step(0.01, sway);
@@ -82,6 +84,7 @@ void fragment() {
 	// shaders/sprite_ghost.gdshader. The hole also sat beside him: VERTEX here is not the drawn point.)
 	vec4 t = texture(nh, uv);
 	vec2 nxy = t.xy * 2.0 - 1.0;
+	nxy.x *= sign(nflip + 0.0001);
 	float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(nxy, nz, 0.0)).xyz);
 	vec3 wp = base + axr * local_x + vec3(0.0, t.b * hgt + 0.15, 0.0);

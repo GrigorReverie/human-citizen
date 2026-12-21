@@ -32,6 +32,7 @@ const SEAT_RIDER := ["rider_0", "rider_1", "rider_2", "rider_3", "rider_4", "rid
 var main: Node
 var model: Node3D
 var parts := {}
+var sprite: BraskSprite        # the pixel turns (null with link rover3d=1)
 var _rest := {}                # part -> its own basis from the glb (wheels lie on their side there)
 var heading := PI              # world yaw (rotation.y); PI = nose towards -x (off the Brask's ramp)
 var speed := 0.0
@@ -105,7 +106,18 @@ func _ready() -> void:
 	for r in parts:
 		if String(r).begins_with("rider_"):
 			parts[r].visible = false      # seat 5 = the gunner standing in the roof ring; rider_5 (seated) is never used
-	if main.opts.get("merge", "1") != "0":
+	# Grigor 12-21 04:11Z "have it all true pixel game": the rover draws as pre-rendered turns (tools/bake_ship_turns.gd
+	# kind=burro); the glb's parts stay as invisible hooks (seats, lamps, wheels for the logic). Link rover3d=1 = old.
+	if main.opts.get("rover3d", "0") != "1":
+		for n in parts:
+			parts[n].visible = false
+		sprite = BraskSprite.new()
+		sprite.name = "Turns"
+		sprite.data = "res://pixel/ships/burro_turns.json"
+		sprite.set_name = "parked"
+		sprite.pieces = main.pieces
+		add_child(sprite)
+	elif main.opts.get("merge", "1") != "0":
 		for n in parts:
 			if not String(n).begins_with("rider_"):
 				_merge_part(parts[n])
@@ -388,7 +400,7 @@ func dismount() -> void:
 func _rider(seat: int, on: bool) -> void:
 	var r: String = SEAT_RIDER[seat]
 	if parts.has(r):
-		parts[r].visible = on
+		parts[r].visible = on and sprite == null     # (pixel turns: no 3D riders; seated crew are not drawn yet)
 
 
 func _crew_step(delta: float) -> void:
@@ -651,6 +663,8 @@ func _process(delta: float) -> void:
 	# mast + turret
 	var up_ok := absf(speed) < 0.5
 	_mast = move_toward(_mast, 1.0 if up_ok else 0.0, delta * 1.2)
+	if sprite:
+		sprite.set_name = "parked" if _mast > 0.5 else "drive"
 	if parts.has("scanner"):
 		parts["scanner"].basis = Basis(Vector3(0, 0, 1), -lerpf(1.1, 0.0, _mast)) * _rest["scanner"]    # folds forward over the rack while moving
 	if parts.has("turret") and seats[5] != "":

@@ -589,9 +589,15 @@ func _make_fx() -> void:
 func _take_off(now := false) -> void:
 	if not _parked:
 		return
-	if _brask_script == null:
-		_brask_script = load(BRASK_PATH)
-	ship = _brask_script.new()
+	# Grigor 12-21 04:11Z "have it all true pixel game": she flies as pre-rendered pixel turns (BraskSprite). The old
+	# live 3D ship (245k vertices, the take-off/landing crashes on his iPhone) only with link ship3d=1.
+	if opts.get("ship3d", "0") == "1":
+		if _brask_script == null:
+			_brask_script = load(BRASK_PATH)
+		ship = _brask_script.new()
+	else:
+		ship = BraskSprite.new()
+		ship.pieces = pieces
 	ship.name = "Brask"
 	ship.solid_below = -1000.0       # no walk collision while she flies (the pixel valley walks on the picture's outline)
 	ship.merge_static = opts.get("merge", "1") != "0"   # parts that keep still draw as a few merged meshes (~300 draws down to ~10)

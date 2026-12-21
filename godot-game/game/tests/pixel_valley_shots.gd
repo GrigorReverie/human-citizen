@@ -161,6 +161,7 @@ var SHOTS := [
 	["herd_close", {"t": "18.6", "at": "-66,38", "zoom": "26"}],
 	["crows_wreck", {"t": "16", "at": "1060,-250", "zoom": "120"}],
 	["fly_low", {"t": "17", "fly": "1", "at": "-40,10"}],
+	["fly_low_3d", {"t": "17", "fly": "1", "at": "-40,10", "ship3d": "1"}],
 	["fly_low_parts", {"t": "17", "fly": "1", "at": "-40,10", "merge": "0"}],
 	["fly_dusk", {"t": "19.4", "fly": "1", "at": "-40,10", "zoom": "40"}],
 	["fly_dusk_noship", {"t": "19.4", "fly": "1", "at": "-40,10", "zoom": "40", "shiphide": "1"}],
