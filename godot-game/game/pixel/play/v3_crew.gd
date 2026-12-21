@@ -169,6 +169,9 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		_hold_at[n] = nd.global_position
 		cs.facing = Vector2(cap.global_position.x - nd.global_position.x, cap.global_position.z - nd.global_position.z).normalized()
 	nd.global_position.y = main.ground.height_at(nd.global_position.x, nd.global_position.z)
+	if main.get("trail") != null:              # Grigor 12-21: the crew leave boot prints like the captain
+		var gp := nd.global_position
+		main.trail.feet("crew_" + n, gp, gp.y, nd.visible and main._parked and main.in_ship(gp) == "")
 	var stance := 0
 	if spd == 0.0 and ord == "ship" and night() and n != _watch():
 		stance = 1
