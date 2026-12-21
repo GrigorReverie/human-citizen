@@ -182,6 +182,9 @@ func step(from: Vector3, to: Vector3) -> Vector3:
 		var pc := V3Cave.pt(pit[0], pit[1])
 		var pr := float(pit[2])
 		if t2.distance_to(pc) < pr * 0.8 and f2.distance_to(pc) >= pr * 0.8:
+			if not _running():
+				_say_once("edge", "The floor ends at the pit's lip. Not at a walk: rig a rope, or run at it if you must.", 6.0)
+				return from
 			fall(float(pit[3]), "pit", to)
 			return from
 	# a drop: a step onto a face steeper than ~58 deg (the ledge, a shelf's edge) is a fall: he goes over and lands
@@ -198,10 +201,41 @@ func step(from: Vector3, to: Vector3) -> Vector3:
 			land = q
 		land += dir * 0.25
 		var h := _fdy(f2) - _fdy(land)
+		if h >= FALL_EASY and not _running():
+			# slice polish 12-21: a phone thumb a little long walked him off the 4 m ledge while he went for the rope's
+			# ring. At a walk he stops at a sheer edge; running at it still takes him over
+			_say_once("edge", "A sheer drop, %.0f m. Not at a walk: tie a rope, or run at it if you must." % h, 6.0)
+			return from
 		if h >= DROP_MIN:
 			fall(h, "drop", Vector3(land.x, to.y, land.y))
 			return Vector3(land.x, to.y, land.y)
 	return to
+
+
+## the stick pushed to a run (the valley runs him past 0.85)
+func _running() -> bool:
+	var st = main.get("_stick")
+	return st is Vector2 and (st as Vector2).length() > 0.85
+
+
+## step() without its notes and falls (a slide along a wall never takes him into the squeeze, the pit or over a face)
+func slide_ok(from: Vector3, to: Vector3) -> bool:
+	if spec().is_empty():
+		return true
+	if _fade_t >= 0.0:
+		return false
+	var f2 := Vector2(from.x, from.z)
+	var t2 := Vector2(to.x, to.z)
+	if _in("squeeze", t2, -0.1) and not _in("squeeze", f2, -0.1) and BIG_PACKS.has(play.kit.pack.kind):
+		return false
+	# not onto the rope from above (a slide must never take him over the lip); along the floor at its foot is fine
+	if rope_drop and at_rope(t2) and absf(_fdy(t2) - _fdy(f2)) > 0.2:
+		return false
+	var pit: Array = spec().get("pit", [])
+	if not pit.is_empty() and t2.distance_to(V3Cave.pt(pit[0], pit[1])) < float(pit[2]) * 0.8:
+		return false
+	var run := t2.distance_to(f2)
+	return not (run > 0.0001 and _fdy(t2) - _fdy(f2) < -run * 1.6)
 
 
 func torch_k() -> float:
@@ -394,12 +428,11 @@ func tie_rope() -> String:
 func take_rope() -> String:
 	if not rope_drop:
 		return ""
-	if play.kit.pack.add("rope", 1) <= 0:
-		return "Your pack is full."
+	var slung := V3Cave.coil_rope(play.kit.pack)
 	rope_drop = false
 	on_rope = false
 	_draw_rope()
-	return "You haul the rope up and coil it."
+	return "You haul the rope up and sling it over your shoulder: the pack is full." if slung else "You haul the rope up and coil it."
 
 
 func old_rope() -> String:
@@ -463,9 +496,15 @@ func press(id: String) -> String:
 		"cave_untie": return take_rope()
 		"cave_old_rope": return old_rope()
 		"cave_rope_go":
+			# no snapping (Grigor 12-20): he goes to the rope and climbs it, seen, a few seconds (slice polish 12-21:
+			# it was a jump cut)
 			var cp: Vector2 = cave._cap()
-			var to := bottom_spot() if cp.distance_to(top_spot()) < cp.distance_to(bottom_spot()) else top_spot()
-			main.captain.position = Vector3(to.x, cave._floor(to.x, to.y), to.y)
+			var down := cp.distance_to(top_spot()) < cp.distance_to(bottom_spot())
+			var from := top_spot() if down else bottom_spot()
+			var to := bottom_spot() if down else top_spot()
+			var h := absf(_fdy(top_spot()) - _fdy(bottom_spot()))
+			main._auto = [{"k": "walk", "to": Vector3(from.x, cave._floor(from.x, from.y), from.y), "spd": 1.2, "max": 4.0},
+				{"k": "move", "to": Vector3(to.x, cave._floor(to.x, to.y), to.y), "dur": clampf(h / 0.7, 3.0, 8.0), "spd": 0.5, "stance": 1}]
 			return "Hand over hand on the rope, feet on the rock."
 		"cave_look_ledge": return "The scree tops out at a ledge. Below, %.0f m down, a dark hall. An iron stake in the rock with a rope end tied to it, grey and furred with age." % float(drop_info().get("h", 4.0))
 		"cave_pack_off": return pack_off()

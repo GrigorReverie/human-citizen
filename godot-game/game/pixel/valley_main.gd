@@ -977,6 +977,8 @@ func _walk(delta: float) -> void:
 		var on_deck := not is_nan(scatter.deck_y(np.x, np.z))     # the footbridge: walk over the creek
 		if trapped or ((k.g < 0.45 or on_deck or (play != null and play.can_swim())) and not _solid(np)):        # deep water (unless he can swim) and ship hulls stop him
 			captain.position = np
+		elif np != captain.position:
+			_slide(dir, spd * delta)
 		cs.facing = Vector2(dir.x, dir.z)
 		captain.facing = cs.facing
 	# a fight: his aim holds the raider he's on while he walks or stands (a sprint frees him) (gameplay G9)
@@ -1110,6 +1112,28 @@ func _unstick() -> void:
 
 
 ## a parked ship or the wreck stands here (its top-down outline, below head height)
+## walking into a wall, a rock or a hull at an angle slides him along it instead of stopping him dead (slice polish
+## 12-21, gameplay thread: in the cave's narrow passages and round the town's props a thumb that is a little off held
+## him still). Only round solid things: steep ground, drops, the pit and the squeeze still stop him (their own rules).
+var _slide_side := 1.0
+func _slide(dir: Vector3, step: float) -> void:
+	var at := captain.position
+	for a in [0.55, 1.05]:
+		for sgn in [_slide_side, -_slide_side]:
+			var d := dir.rotated(Vector3.UP, a * sgn)
+			var c := at + d * step * cos(a)
+			if _solid(c):
+				continue
+			var kc := ground.kinds_at(c.x, c.z)
+			if kc.g >= 0.45 and is_nan(scatter.deck_y(c.x, c.z)):
+				continue
+			if not scatter.cave_step_ok(at, c) or (play != null and not play.slide_ok(at, c)):
+				continue
+			captain.position = c
+			_slide_side = sgn
+			return
+
+
 func _solid(p: Vector3) -> bool:
 	if not scatter.cave_walkable(p.x, p.z):
 		return true

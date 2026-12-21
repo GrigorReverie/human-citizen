@@ -198,6 +198,18 @@ func step(from: Vector3, to: Vector3) -> Vector3:
 	return deep.step(from, to)
 
 
+## step() without its notes and falls: false wherever step() would stop him or make him fall (pixel_play.slide_ok)
+func slide_ok(from: Vector3, to: Vector3) -> bool:
+	if spec().is_empty():
+		return true
+	var t2 := Vector2(to.x, to.z)
+	if doing != "":
+		return false
+	if play.kit.pack.kind == "frame" and crawl_at(t2) and not crawl_at(Vector2(from.x, from.z)):
+		return false
+	return deep.slide_ok(from, to)
+
+
 func lamps() -> Array:
 	var out := []
 	for p in lamps_down:
@@ -283,16 +295,25 @@ func climb() -> String:
 	return "You lower yourself over the lip, hand under hand..."
 
 
+## his own rope always comes back with him (slice polish 12-21: with the pack filled by the pit's drop bag, TAKE ROPE
+## said "Your pack is full" and the rope stayed in the pit, so the ledge further in could never be done): when the
+## pack has no room it goes over his shoulder (in the pack's list, over its size). true = slung
+static func coil_rope(pk: Pack) -> bool:
+	if pk.add("rope", 1) > 0:
+		return false
+	pk.store.items["rope"] = pk.count("rope") + 1
+	return true
+
+
 func take_rope() -> String:
 	if not rigged or doing != "":
 		return ""
-	if play.kit.pack.add("rope", 1) <= 0:
-		return "Your pack is full."
+	var slung := V3Cave.coil_rope(play.kit.pack)
 	rigged = false
 	if _rope_node:
 		_rope_node.queue_free()
 		_rope_node = null
-	return "You coil the rope back into your pack."
+	return "The pack is full: you sling the coiled rope over your shoulder." if slung else "You coil the rope back into your pack."
 
 
 func _draw_rope() -> void:

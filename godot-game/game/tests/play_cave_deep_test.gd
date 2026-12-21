@@ -38,7 +38,8 @@ func _items(key: String) -> Array:
 	return []
 
 ## walk him in small steps along d through play.step (as the valley does), up to n steps
-func _walk(d: Vector2, n: int) -> void:
+func _walk(d: Vector2, n: int, run := true) -> void:
+	main._stick = Vector2(1.0, 0.0) if run else Vector2(0.5, 0.0)      # (step() reads the stick: a run goes over edges)
 	for i in n:
 		var p: Vector3 = main.captain.position
 		var to := p + Vector3(d.x, 0, d.y) * 0.07
@@ -47,6 +48,7 @@ func _walk(d: Vector2, n: int) -> void:
 			np = p
 		np.y = cv._floor(np.x, np.z)
 		main.captain.position = np
+	main._stick = Vector2.ZERO
 
 func _next() -> void:
 	stage += 1
@@ -78,6 +80,9 @@ func _process(_d) -> bool:
 				_put(lip)
 				mark["hp"] = main.play.body.hp
 				var pc := V3Cave.pt(cv.pit()[0], cv.pit()[1])
+				var nf: int = dp.falls
+				_walk((pc - lip).normalized(), 30, false)
+				ok(dp.falls == nf and main.play.body.hp == mark["hp"] and _here().distance_to(pc) > cv.pit()[2] * 0.7, "at a walk he stops at the pit's lip (slice polish)")
 				_walk((pc - lip).normalized(), 30)
 				ok(main.play.body.hp < mark["hp"], "walking into the pit: he falls and is hurt")
 				_next()
@@ -92,8 +97,10 @@ func _process(_d) -> bool:
 				_put(dp.top_spot())
 				var n0: int = dp.falls
 				mark["hp"] = main.play.body.hp
+				_walk(-dp.drop_info()["up"], 40, false)
+				ok(dp.falls == n0 and dp._fdy(_here()) > dp._fdy(dp.top_spot()) - 0.5, "at a walk he stops at the ledge's edge")
 				_walk(-dp.drop_info()["up"], 40)
-				ok(dp.falls == n0 + 1, "walking off the ledge is a fall")
+				ok(dp.falls == n0 + 1, "running off the ledge is a fall")
 				ok(dp._fdy(_here()) < dp._fdy(dp.top_spot()) - 3.0, "he lands in the hall below")
 				ok(main.play.body.hp < mark["hp"], "a 4 m fall hurts")
 				# and he can't walk back up

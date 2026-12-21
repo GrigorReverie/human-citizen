@@ -139,7 +139,13 @@ func _process(_d) -> bool:
 				var pts: Array = [_p(186, -17)]
 				for i in 8:
 					var t := float(i) / 7.0
-					pts.append(_p(lerpf(186.0, ValleyMap.CAVE.x - 11.0, t), lerpf(-17.0, ValleyMap.CAVE.y + 8.0, t)))
+					var q := _p(lerpf(186.0, ValleyMap.CAVE.x - 11.0, t), lerpf(-17.0, ValleyMap.CAVE.y + 8.0, t))
+					# a point on a cairn itself (they are solid): aim 2.5 m south of it, as a player walks past them
+					for k in 4:
+						if not (main._solid(q) or main._solid(q + Vector3(0, 0, -1.2)) or main._solid(q + Vector3(0, 0, 1.2))):
+							break
+						q.z += 2.5
+					pts.append(q)
 				pts.append(jobs.kesh["node"].global_position + Vector3(-3, 0, 2))
 				_go(pts, "to_kesh")
 				return false

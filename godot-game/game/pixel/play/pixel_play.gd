@@ -434,6 +434,19 @@ func step(from: Vector3, to: Vector3) -> Vector3:
 	return cave.step(from, p) if on("cave") else p
 
 
+## may the valley slide him along a wall to here? The same limits as step(), without its notes or falls: no steep
+## ground, no drops, not into the pit, the squeeze or the crawl he could not walk into (valley_main._slide)
+func slide_ok(from: Vector3, to: Vector3) -> bool:
+	var mv := Vector2(to.x - from.x, to.z - from.z)
+	if on("ground") and main.ground.kinds_at(from.x, from.z).g <= 0.06 and ground.rope_near(to).is_empty():
+		var s := ground.slope_at(from, mv)
+		if s > V3Ground.UP_MAX or s < -V3Ground.DOWN_MAX:
+			return false
+	if on("cave"):
+		return cave.slide_ok(from, to)
+	return true
+
+
 ## the crash monitor's account of how the last session ended ("" when there is nothing to tell)
 func crash_report() -> String:
 	if black_box == null or black_box.verdict.is_empty():

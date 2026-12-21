@@ -772,8 +772,27 @@ func cave_walkable(wx: float, wz: float) -> bool:
 			return false
 	if _shape_d(sp["slot"], lx, ly) < -0.25 or (sp.has("flare") and _shape_d(sp["flare"], lx, ly) < -0.25):
 		return true
+	var dmin := 1e9
 	for sh in sp["shapes"]:
-		if _shape_d(sh, lx, ly) < -0.25:
+		var d := _shape_d(sh, lx, ly)
+		if d < -0.25:
+			return true
+		dmin = minf(dmin, d)
+	# where a passage's end runs into a room the drawn join can be a narrow waist that the 0.25 m rule sealed off
+	# (the rope's foot was walled off from the sunken hall: gameplay 12-21 cave play-through): near a passage's end
+	# 0.12 m of clearance is enough
+	if dmin < -0.12:
+		for sh in sp["shapes"]:
+			if str(sh[0]) == "s" and (Vector2(lx - sh[1], ly - sh[2]).length() < float(sh[5]) + 1.0
+					or Vector2(lx - sh[3], ly - sh[4]).length() < float(sh[5]) + 1.0):
+				return true
+	# the squeeze is 1 m wide in the drawing, so the 0.25 m inner rule sealed both of its ends off from the chambers
+	# (gameplay 12-21 cave play-through): crawlable 0.4 m out from its line, ran on 0.8 m into the rooms at each end
+	for sq in sp.get("squeeze", []):
+		var a := Vector2(sq[1], sq[2])
+		var b := Vector2(sq[3], sq[4])
+		var ax := (b - a).normalized() * 0.8
+		if _shape_d(["s", a.x - ax.x, a.y - ax.y, b.x + ax.x, b.y + ax.y, sq[5]], lx, ly) < -0.1:
 			return true
 	return false
 
@@ -860,6 +879,13 @@ func in_cave(wx: float, wz: float, grow := 0.0) -> bool:
 		return false
 	for sh in cave["spec"]["shapes"]:
 		if _shape_d(sh, lx, ly) < grow:
+			return true
+	# the squeeze's walkable run-on into the rooms at its ends (cave_walkable) is inside too
+	for sq in cave["spec"].get("squeeze", []):
+		var a := Vector2(sq[1], sq[2])
+		var b := Vector2(sq[3], sq[4])
+		var ax := (b - a).normalized() * 0.8
+		if _shape_d(["s", a.x - ax.x, a.y - ax.y, b.x + ax.x, b.y + ax.y, sq[5]], lx, ly) < grow:
 			return true
 	return false
 
