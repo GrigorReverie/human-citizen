@@ -69,6 +69,18 @@
   recTimer = setTimeout(function(){ close(); }, 20000);
  });
  function blob(b64){ var s = atob(b64), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], {type: 'image/jpeg'}); }
+ function small(b64){
+  return new Promise(function(ok, no){
+   var im = new Image();
+   im.onload = function(){
+    var k = Math.min(1, 520 / im.width), c = document.createElement('canvas');
+    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height);
+    ok(c.toDataURL('image/jpeg', 0.72).split(',')[1]);
+   };
+   im.onerror = no; im.src = 'data:image/jpeg;base64,' + b64;
+  });
+ }
  function bb(){
   try { var B = window.hcBB; if (!B) return null;
    return {now: B.rec ? {doing: B.rec.doing, events: B.rec.events, vid: B.rec.vid, stat: B.rec.stat, peak_stat: B.rec.peak_stat} : null,
@@ -98,6 +110,10 @@
     try { var up = await caps.assets.upload(blob(shot)); row.shot = up.id; } catch (e) { row.shot_error = String(e && e.code || e); }
    }
    if (!caps.db) return false;
+   if (!row.shot && shot) {
+    // no asset store in this view (the phone app): keep a small copy of the picture in its own row
+    try { row.shot_db = 'feedback_img/' + id; await caps.db.doc(row.shot_db).set({jpg: await small(shot)}); } catch (e) { row.shot_db_error = String(e && e.code || e); }
+   }
    await caps.db.doc('feedback/' + id).set(row);
    return true;
   })().catch(function(){ return false; });

@@ -184,6 +184,10 @@ void fragment() {
 		lit = paint_light(base, n, vis) * 1.12 * cave_dim() + base * lamp_light(wp, n);
 		lit += px_rim(base, n, INV_VIEW_MATRIX[2].xyz, vis) * cave_dim();
 		lit += base * vec3(0.15, 0.16, 0.21) * wi_t.y * (1.0 - 0.8 * wi_t.z);         // in the cave: the same faint cool fill as the rock (less in the deep parts)
+		// a lit building room: the same ceiling-panel light as its walls and floor (pixel/piece_body.gdshaderinc)
+		if (wi_t.x > 0.0 && wi_t.y < 0.5 && foot.x > wi_box.x && foot.x < wi_box.z && foot.z > wi_box.y && foot.z < wi_box.w) {
+			lit += base * vec3(0.80, 0.74, 0.64) * 0.62 * (0.6 + 0.4 * max(n.y, 0.0) + 0.25 * nz) * wi_t.x;
+		}
 		// warm ground bounce on the lower body and the shadow side
 		lit += base * bounce_color.rgb * 0.30 * (1.0 - smoothstep(0.0, 1.4, h)) * clamp(sun_dir.y * 1.4, 0.0, 1.0) * (1.0 - max(n.y, 0.0)) * cave_dim();
 		// wet cloth and skin catch a little sheen from the sun
