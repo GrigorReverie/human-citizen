@@ -258,13 +258,14 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ move pictures ready before they are needed
 # (stability round 12-21) A character's move pictures load the first time anyone uses that move: 20-40 ms in one frame
-# (the colour sheet is the slow part). That landed on the first shot of a fight (raiders crouch, crew run) and on the
-# first crouch in the cave. Near the Scour camp and the cave the moves they need are loaded ahead, one picture at a
-# time, the slow ones while he stands still (or after 4 s of waiting), never in a fight. Only near those places, so
-# memory only grows where the moves will be used anyway.
-const WARM_FIGHT := ["run", "crouch", "kneel", "kneelin", "flinch"]      # (moves not in the build are skipped)
+# (the colour sheet is the slow part). That landed on the first shot of a fight (raiders crouch, crew kneel) and on the
+# first crouch in the cave. Close to the Scour camp (inside the raiders' sight and a little more) and the cave, the
+# moves they need are loaded ahead, one picture at a time, the slow ones while he stands still (or after 4 s of
+# waiting), never in a fight. Video memory is the phone's hard limit, so only there (not at the wreck 150 m off),
+# only the torch-lit set when his torch is on, and they are let go again once he walks away.
+const WARM_FIGHT := ["crouch", "kneel", "kneelin", "flinch"]      # (moves not in the build are skipped)
 const WARM_CAVE := ["crouch", "kneel", "kneelin"]
-const WARM_FIGHT_R := 260.0
+const WARM_FIGHT_R := 120.0
 const WARM_CAVE_R := 90.0
 var _warm_q: Array = []          ## picture paths still to load
 var _warm_done := {}             ## path -> the texture (held so it stays loaded)
@@ -279,20 +280,25 @@ func _warm(delta: float) -> void:
 		var cp: Vector3 = main.captain.global_position
 		var c2 := Vector2(cp.x, cp.z)
 		var want: Array = []
-		if on("combat") and c2.distance_to(V3Combat.CAMP) < WARM_FIGHT_R:
+		var dc := c2.distance_to(V3Combat.CAMP)
+		var dv := c2.distance_to(cave_mouth())
+		if on("combat") and dc < WARM_FIGHT_R:
 			want.append_array(WARM_FIGHT)
-		if on("cave") and c2.distance_to(cave_mouth()) < WARM_CAVE_R:
+		if on("cave") and dv < WARM_CAVE_R:
 			want.append_array(WARM_CAVE)
+		if dc > WARM_FIGHT_R * 1.6 and dv > WARM_CAVE_R * 1.6 and not (_warm_done.is_empty() and _warm_q.is_empty()):
+			_warm_done.clear()          # walked away: what no sprite has used goes again
+			_warm_q.clear()
 		var lit: bool = combat.torch_on() if combat != null else false
 		var sheets := CaptainSprite._packed_sheets()
 		for mv in want:
-			for m2 in ([mv + "_t", mv] if lit else [mv]):
-				if not sheets.has(m2):
-					continue
-				for k in ["n", "p", "c"]:
-					var path := CaptainSprite.DIR + "%s_8_%s.png" % [m2, k]
-					if not _warm_done.has(path) and not _warm_q.has(path) and ResourceLoader.exists(path):
-						_warm_q.append(path)
+			var m2: String = mv + "_t" if lit and sheets.has(mv + "_t") else mv
+			if not sheets.has(m2):
+				continue
+			for k in ["n", "p", "c"]:
+				var path := CaptainSprite.DIR + "%s_8_%s.png" % [m2, k]
+				if not _warm_done.has(path) and not _warm_q.has(path) and ResourceLoader.exists(path):
+					_warm_q.append(path)
 	if _warm_q.is_empty() or (on("combat") and combat.in_fight()):
 		return
 	var path: String = _warm_q[0]

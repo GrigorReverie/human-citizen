@@ -87,7 +87,7 @@ func _process(_d) -> bool:
 				var rep: String = bb.report_text({"t": 0, "up": 30, "doing": "x", "peak_stat": 140, "draws": 60}, {"title": "test"})
 				ok(rep.contains("Engine memory peak 140 MB, 60 draws"), "report tells the peak")
 				# the rocks grid: following chunk changes = a full rebuild
-				_go(Vector2(300, 120))
+				_go(V3Combat.CAMP + Vector2(-125, -80))      # the wreck, 150 m from the Scour camp
 			if k == 240:
 				var pr = main.play.props
 				var a := _grid_total(pr)
@@ -101,13 +101,17 @@ func _process(_d) -> bool:
 				while pr._more:
 					pr._sync()
 				var b := _grid_total(pr)
+				ok(main.play.warmed() == 0, "no fight moves held at the wreck (%d)" % main.play.warmed())
 				ok(a == b and sa == pr.solids_n and a > 0, "rocks grid kept in step = full rebuild (%d/%d, solids %d/%d)" % [a, b, sa, pr.solids_n])
 				# near the Scour camp, standing still: the fight moves load ahead
-				_go(V3Combat.CAMP + Vector2(-200, 0))
+				_go(V3Combat.CAMP + Vector2(-100, 0))
 			if k == 330:
 				var w: int = main.play.warmed()
 				ok(w >= 9, "fight moves loaded ahead near the camp (%d pictures)" % w)
+				_go(Vector2(-12, 38))
 				ok(main.play._warm_done.has(CaptainSprite.DIR + "crouch_8_c.png"), "crouch colour sheet ready before the fight")
+			if k == 360:
+				ok(main.play.warmed() == 0, "let go again back at the pad (%d)" % main.play.warmed())
 				DirAccess.remove_absolute(ProjectSettings.globalize_path(BlackBox.FILE))
 				_start({"at": "1170,-150", "play_off": "combat,props,sound"})
 				stage = 1
