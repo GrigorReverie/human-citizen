@@ -113,6 +113,7 @@ func _process(delta: float) -> void:
 	_ring_t = move_toward(_ring_t, 1.0 if ring_open else 0.0, delta * 8.0)
 	_layout()
 	_holds(delta)
+	_convo_tick(delta)
 	_watch_fingers(delta)
 	_rocker_to_main()
 	_drive_to_main()
@@ -146,7 +147,7 @@ func _layout() -> void:
 		if a.get("main", false) and first:
 			first = false
 			_buttons.append({"id": a["id"], "kind": "main", "c": mc, "r": main_r, "icon": a.get("icon", "more"), "label": a.get("label", ""),
-				"off": a.get("off", false)})
+				"off": a.get("off", false), "busy": a.get("busy", false)})
 			continue
 		# small ones on an arc round the main button, from its left side up and over
 		var small_r := pt * 23
@@ -292,6 +293,11 @@ func _down(i: int, p: Vector2) -> void:
 	if ring_open:
 		t["role"] = "ring"
 		return
+	var ch := _chip_hit(p)
+	if ch >= 0:
+		t["role"] = "chip"
+		t["chip"] = ch
+		return
 	var mk := _mark_hit(p)
 	if mk != "":
 		t["role"] = "mark"
@@ -424,6 +430,9 @@ func _up(i: int, p: Vector2) -> void:
 		"mark":
 			if t["moved"] < V3Style.pt(14):
 				open_ring("m:" + String(t["mark"]))
+		"chip":
+			if t["moved"] < V3Style.pt(14) and _chip_hit(p) == int(t["chip"]):
+				pick_chip(int(t["chip"]))
 		"held":
 			pass
 
@@ -658,6 +667,7 @@ func _draw_all() -> void:
 	_draw_nav(c)
 	_draw_marks(c)
 	_draw_bubbles(c)
+	_draw_convo(c)
 	_draw_status(c)
 	# buttons
 	for b in _buttons:
@@ -729,6 +739,10 @@ func _draw_main(c: Control, b: Dictionary) -> void:
 	c.draw_circle(cc + Vector2(0, V3Style.pt(2)), r + V3Style.pt(1), Color(0, 0, 0, 0.28))
 	c.draw_circle(cc, r, V3Style.a(col, 0.96 if not off else 0.75))
 	c.draw_arc(cc, r + V3Style.pt(4), 0, TAU, 48, V3Style.a(V3Style.AMBER if not off else V3Style.HAIRLINE, 0.7), maxf(1.0, V3Style.pt(1.5)), true)
+	if b.get("busy", false):
+		# boarding / climbing in: a slow turning arc round the button (tap = stop)
+		var a0 := fmod(_t * 3.2, TAU)
+		c.draw_arc(cc, r + V3Style.pt(4), a0, a0 + PI * 0.6, 24, V3Style.SMOKE, maxf(2.0, V3Style.pt(3)), true)
 	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(6)), 22, V3Style.SMOKE if not off else V3Style.DIM_TEXT)
 	V3Style.caps(c, Vector2(cc.x - r, cc.y + V3Style.pt(17)), b["label"], 9.5, V3Style.SMOKE if not off else V3Style.DIM_TEXT,
 		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 600)
@@ -1058,6 +1072,86 @@ func cave_meters() -> Array:
 			V3Style.a(V3Style.DANGER, pulse) if cell < 0.1 else V3Style.AMBER, cell])
 	return out
 
+
+
+# ------------------------------------------------------------------ conversation reply chips (Grigor 12-20 16:42Z)
+## after someone answers him: up to four small pills beside them, his possible next words; tap one = he says it.
+## They go when he walks off, after a while, or when anything else opens.
+var convo := {}                       # {who: Node3D, items: [[chip, id, line]], t}
+var _chip_rects: Array = []
+
+
+func open_convo(who: Node3D, items: Array) -> void:
+	convo = {"who": who, "items": items, "t": 0.0}
+
+
+func close_convo() -> void:
+	convo = {}
+	_chip_rects.clear()
+
+
+func pick_chip(i: int) -> void:
+	if convo.is_empty() or i < 0 or i >= (convo["items"] as Array).size():
+		return
+	var it: Array = convo["items"][i]
+	close_convo()
+	main.convo_say(String(it[1]), String(it[2]) if it.size() > 2 else "")
+
+
+func _chip_hit(p: Vector2) -> int:
+	for k in _chip_rects.size():
+		if (_chip_rects[k] as Rect2).grow(V3Style.pt(5)).has_point(p):
+			return k
+	return -1
+
+
+func _convo_tick(delta: float) -> void:
+	if convo.is_empty():
+		return
+	convo["t"] = float(convo["t"]) + delta
+	var w = convo["who"]
+	if typeof(w) != TYPE_OBJECT or not is_instance_valid(w) or not w.visible or float(convo["t"]) > 14.0 or ring_open or device.is_open() \
+			or (main.captain.visible and (w as Node3D).global_position.distance_to(main.captain.global_position) > V3People.TALK_R + 3.0):
+		close_convo()
+
+
+func _draw_convo(c: Control) -> void:
+	_chip_rects.clear()
+	if convo.is_empty() or hidden_t > 0.0:
+		return
+	var who: Node3D = convo["who"]
+	var cam: Camera3D = main.rig.camera
+	if cam.is_position_behind(who.global_position):
+		return
+	var feet := cam.unproject_position(who.global_position)
+	var al := clampf(float(convo["t"]) * 5.0, 0.0, 1.0) * clampf((14.0 - float(convo["t"])) * 1.5, 0.0, 1.0)
+	var vs := vsize()
+	var items: Array = convo["items"]
+	var hgt := V3Style.pt(24)
+	var gap := V3Style.pt(5)
+	var widths := []
+	var wmax := 0.0
+	for it in items:
+		var wv := V3Style.text_size(String(it[0]), 11, 500).x + V3Style.pt(30)
+		widths.append(wv)
+		wmax = maxf(wmax, wv)
+	# beside them, on the side with more room; the stack centred on their middle
+	var right := feet.x < vs.x * 0.55
+	var x0 := feet.x + V3Style.pt(8) if right else feet.x - V3Style.pt(8) - wmax
+	x0 = clampf(x0, V3Style.pt(8), vs.x - wmax - V3Style.pt(8))
+	var total := items.size() * hgt + (items.size() - 1) * gap
+	# just below their feet, clear of the speech bubbles over their heads
+	var y0 := clampf(feet.y + V3Style.pt(6), safe_top + V3Style.pt(60), vs.y - safe_bottom - total - V3Style.pt(150))
+	for k in items.size():
+		var it: Array = items[k]
+		var r := Rect2(Vector2(x0 if right else x0 + wmax - float(widths[k]), y0 + k * (hgt + gap)), Vector2(float(widths[k]), hgt))
+		_chip_rects.append(r)
+		var bye := String(it[1]).begins_with("bye:")
+		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.9 * al), V3Style.a(V3Style.HAIRLINE if bye else V3Style.AMBER, 0.95 * al), 12)
+		# a small speech mark: these are his words
+		var mc := Vector2(r.position.x + V3Style.pt(12), r.get_center().y)
+		c.draw_circle(mc, V3Style.pt(3), V3Style.a(V3Style.DIM_TEXT if bye else V3Style.AMBER, al))
+		V3Style.text(c, Vector2(r.position.x + V3Style.pt(21), r.get_center().y + V3Style.pt(4)), String(it[0]), 11, V3Style.a(V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
 
 
 # ------------------------------------------------------------------ tap to go, altimeter, the way-arrow (Grigor 12-20 19:59Z)

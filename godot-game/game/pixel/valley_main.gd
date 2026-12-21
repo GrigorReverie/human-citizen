@@ -1056,6 +1056,9 @@ var _auto: Array = []
 var _auto_pos = null        # where the last auto step left him: moved elsewhere by other code (a load, a test) = cancel
 
 
+var _auto_what := ""                 # what the walk-in / climb queue is doing, for the main button
+
+
 func auto_busy() -> bool:
 	return not _auto.is_empty()
 
@@ -1148,6 +1151,7 @@ func board_ship() -> void:
 	var foot := _ship_at + Vector3(-34.0, 0, 3.0)
 	var top := _ship_at + Vector3(-23.0, 0, 3.0)
 	top.y = ground.height_at(top.x, top.z) + 2.4
+	_auto_what = "Boarding"
 	_auto = _round_ship(foot)
 	_auto.append({"k": "move", "to": top, "dur": 6.5, "spd": 1.7})
 	_auto.append({"k": "call", "fn": func():
@@ -1190,6 +1194,7 @@ func board_rover(at_wheel := true) -> void:
 	var seat_p := door.lerp(sp, 0.85)
 	seat_p.y = g + 1.25
 	door.y = g
+	_auto_what = "To the wheel" if at_wheel else "Climbing in"
 	_auto = [{"k": "walk", "to": door, "max": 8.0},
 		{"k": "move", "to": step, "dur": 0.7, "stance": 1, "spd": 0.6},
 		{"k": "move", "to": seat_p, "dur": 0.6, "stance": 1, "spd": 0.5},
@@ -1213,6 +1218,7 @@ func leave_rover() -> void:
 	var step := door.lerp(sp, 0.4)
 	step.y = g + 0.7
 	captain.position = high
+	_auto_what = "Getting out"
 	_auto = [{"k": "move", "to": step, "dur": 0.6, "stance": 1, "spd": 0.5},
 		{"k": "move", "to": door, "dur": 0.6, "stance": 1, "spd": 0.6},
 		{"k": "wait", "dur": 0.25}]
@@ -1382,6 +1388,10 @@ func _near_rover() -> bool:
 ## the context buttons by the right thumb: the first with main = true is the big amber one
 func ui_actions() -> Array:
 	var out := []
+	if auto_busy() and flight.phase != "air":
+		# getting on or off takes time and is seen (no snapping): the main button says so; a tap stops it
+		return [{"id": "auto_stop", "label": _auto_what if _auto_what != "" else "Moving", "icon": "close", "main": true, "busy": true,
+			"off": _auto_what == "Getting out"}]
 	if flight.phase == "air":
 		out.append({"id": "land", "label": "Landing" if _landing else "Land", "icon": "land", "main": true, "off": _landing})
 		return out
@@ -1435,6 +1445,11 @@ func ui_press(id: String) -> void:
 				hud.toast("Walk to the Brask first")
 		"land":
 			_land()
+		"auto_stop":
+			if auto_busy() and _auto_what != "Getting out":
+				_auto.clear()
+				_auto_pos = null
+				hud.toast("Stopped")
 		"r_drive":
 			board_rover(true)
 		"r_out":
@@ -1579,6 +1594,22 @@ func ship_systems() -> Array:
 	return items
 
 
+## screen distance from a tap to the nearest person in town (talking to someone right beside him)
+func _person_px(p: Vector2) -> float:
+	var best := INF
+	if play == null or play.get("people") == null:
+		return best
+	var cam: Camera3D = rig.camera
+	for pr in play.people.people:
+		if not play.people.shown(pr):
+			continue
+		var n: Node3D = play.people.node_of(pr)
+		if n == null or not n.visible or cam.is_position_behind(n.global_position):
+			continue
+		best = minf(best, p.distance_to(cam.unproject_position(n.global_position + Vector3(0, 0.9, 0))))
+	return best
+
+
 ## a quick tap on the world: the captain thinks, a person answers
 func ui_tap(p: Vector2) -> void:
 	if rover and rover.picking:
@@ -1588,8 +1619,9 @@ func ui_tap(p: Vector2) -> void:
 			ctl.goto_screen(p)
 		return
 	var cam: Camera3D = rig.camera
-	if captain.visible and p.distance_to(cam.unproject_position(captain.global_position + Vector3(0, 0.9, 0))) < V3Style.pt(30):
-		_think()
+	var dc := p.distance_to(cam.unproject_position(captain.global_position + Vector3(0, 0.9, 0)))
+	if captain.visible and dc < V3Style.pt(30) and _person_px(p) >= dc:
+		_think()                               # him, unless someone he is standing by is closer to the finger
 		return
 	if play and captain.visible and _tap_play(p):
 		return
@@ -1759,9 +1791,81 @@ func ui_device_press(id: String) -> void:
 
 
 # ------------------------------------------------------------------ the gameplay through the interface (round 2)
+# ------------------------------------------------------------------ conversations (Grigor 12-20 16:42Z: "say something back
+## that leads to something else"). Talking to someone: the captain says his line first, they answer, then a few things he
+## can say next show as small reply chips beside them (no talk box: the project rule). The game's people may offer their
+## own replies with play.people.replies(pr) -> [[chip, press id, his line]]; until then the chips come from what that
+## person already offers (talk, ask around, their job) plus a goodbye.
+const _HIS := {"talk": ["How's things?", "Quiet day?", "What's the word in Halden?"],
+	"ask": ["Heard anything out there?", "Anything I should know about?", "Seen anything odd lately?"],
+	"job_pitch": ["Got any work for a ship?", "Need a pilot and a hold?"], "job_hand": ["Here. As promised.", "Found what you were after."],
+	"bye": ["Take care.", "See you around.", "I'll let you get on."]}
+const _CHIP := {"talk": "How's things?", "ask": "Heard anything?", "job_pitch": "Got work?", "job_hand": "Here it is", "bye": "Bye"}
+
+
+func _person_of(id: String) -> Dictionary:
+	if play == null or play.get("people") == null:
+		return {}
+	var parts := id.split(":")
+	if parts.size() < 2:
+		return {}
+	return play.people.by_id.get(parts[parts.size() - 1], {})
+
+
+## what he can say next to this person (chip, press id, his line)
+func convo_replies(pr: Dictionary, used := "") -> Array:
+	if play.people.has_method("replies"):
+		return play.people.replies(pr)
+	var out := []
+	var pid := String(pr["id"])
+	for it in play.people.items_for(pr):
+		var pid2 := String(it[1])
+		var head := pid2.split(":")[0]
+		if pid2 == used and head != "talk":
+			continue
+		out.append([_CHIP.get(head, _short(String(it[0])).capitalize()), pid2, ""])
+	out.append([_CHIP["bye"], "bye:" + pid, ""])
+	return out.slice(0, 4)
+
+
+func _his_line(id: String) -> String:
+	var head := id.split(":")[0]
+	var pool: Array = _HIS.get(head, [])
+	return pool[(Time.get_ticks_msec() / 700) % pool.size()] if not pool.is_empty() else ""
+
+
+## a reply chip (or a person tap): his line, a beat, then theirs and the next chips
+func convo_say(id: String, line := "") -> void:
+	var pr := _person_of(id)
+	if pr.is_empty():
+		_play_press(id)
+		return
+	var node: Node3D = play.people.node_of(pr)
+	var his := line if line != "" else _his_line(id)
+	if his != "":
+		hud.say(captain, "You", his, 2.4)
+	hud.close_convo()
+	if id.begins_with("bye:"):
+		return
+	var go := func():
+		if not is_instance_valid(node):
+			return
+		_play_press(id, true)
+		var more := convo_replies(pr, id)
+		if not more.is_empty():
+			hud.open_convo(node, more)
+	if his == "" or opts.get("talk_wait", "1") == "0":
+		go.call()
+	else:
+		get_tree().create_timer(0.75).timeout.connect(go)
+
+
 ## a gameplay press from a ring, a floating icon or a device row: some open a screen, the rest answer in a line
-func _play_press(id: String) -> void:
+func _play_press(id: String, said := false) -> void:
 	if play == null:
+		return
+	if not said and not _person_of(id).is_empty() and id.split(":")[0] in ["talk", "ask", "job_pitch", "job_hand"]:
+		convo_say(id)
 		return
 	if id.begins_with("kit_open:"):
 		var which := id.split(":")[1]
