@@ -7,11 +7,12 @@ class_name TrailMap
 ##   R = time a track was laid (seconds mod 256), G = how deep     -> ground.gdshader darkens pressed sand
 ##   B = time plants were run over,              A = how hard      -> piece_body.gdshaderinc lays swaying plants flat
 ## Old stamps are cleared before their time code wraps (a list of what was written, checked every few seconds).
-## The square re-centres on the captain in 32 m steps (the picture is shifted, stamps that fall off are dropped).
+## The square re-centres on the captain in 16 m steps (the picture is shifted, stamps that fall off are dropped).
 
 const SIZE := 512                 # texels
 const TEXEL := 0.25               # metres
-const STEP := 32.0                # re-centre in steps of this many metres
+const STEP := 16.0                # re-centre in steps of this many metres (the edge stays >= 48 m from him)
+const FADE := Vector2(34.0, 46.0)  # tracks fade out between these distances from him (never cut at the square's edge)
 const LIFE := 245.0               # seconds a stamp is kept (track gone by 230 s, plants back by 95 s)
 
 var img: Image
@@ -25,6 +26,7 @@ var _log: Array = []              # one per stamp: [centre x, y (texels), radius
 var _head := 0
 var stamps := 0                   # for tests
 var _tex_origin := Vector2(-64, -64)   # the origin of the picture the GPU has now (moves only when it is uploaded)
+var _at := Vector2.ZERO           # the point the square follows (the fade centre)
 var _feet: Dictionary = {}        # walker key -> [last point, metres since a print, side]
 
 
@@ -41,10 +43,12 @@ func _globals() -> void:
 	# uploaded up to 0.2 s later, so for a few frames every track was drawn 32 m out of place. The shader now gets the
 	# origin of the picture it actually has, and a re-centre uploads in the same frame.
 	RenderingServer.global_shader_parameter_set("trail_rect", Vector4(_tex_origin.x, _tex_origin.y, SIZE * TEXEL, fmod(now, 256.0)))
+	RenderingServer.global_shader_parameter_set("trail_c", Vector4(_at.x, _at.y, FADE.x, FADE.y))
 
 
 ## keep the square round this point (the captain or whatever he drives)
 func follow(p: Vector2) -> void:
+	_at = p
 	var c := origin + Vector2.ONE * SIZE * TEXEL * 0.5
 	var d := p - c
 	if absf(d.x) < STEP and absf(d.y) < STEP:

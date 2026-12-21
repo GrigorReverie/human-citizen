@@ -18,6 +18,14 @@ uniform vec3 haze_col = vec3(0.8, 0.72, 0.6);
 // there were run over, A = how hard. Ages come from trail_rect.w (now, mod 256), so nothing is faded on the CPU.
 global uniform sampler2D trail_map : filter_nearest, repeat_disable;
 global uniform vec4 trail_rect;          // x0, z0, size (m), now (s mod 256)
+global uniform vec4 trail_c;             // the point the square follows (x, z), fade from .z to .w metres round it
+
+// Grigor 12-21 "the snapping of tracks randomly": the square re-centres in steps, so tracks and flattened brush near
+// its edge were cut off along a straight line that jumped. Now they fade out smoothly round the captain instead,
+// well inside the square wherever it sits.
+float trail_fade(vec2 xz) {
+	return trail_c.w > 0.0 ? 1.0 - smoothstep(trail_c.z, trail_c.w, distance(xz, trail_c.xy)) : 1.0;
+}
 
 vec4 trail_at(vec2 xz) {
 	if (trail_rect.z <= 0.0) {
@@ -37,7 +45,7 @@ float trail_age(float enc) {
 // tyre tracks and footprints: full for two minutes, gone by four
 float trail_track(vec2 xz) {
 	vec4 t = trail_at(xz);
-	return t.g * (1.0 - smoothstep(110.0, 230.0, trail_age(t.r)));
+	return t.g * (1.0 - smoothstep(110.0, 230.0, trail_age(t.r))) * trail_fade(xz);
 }
 
 // run-over plants: flat at once, standing back up over about a minute and a half (eased: most of it near the end)
@@ -45,7 +53,7 @@ float trail_trample(vec2 xz) {
 	vec4 t = trail_at(xz);
 	float a = trail_age(t.b);
 	float back = smoothstep(20.0, 95.0, a);
-	return t.a * (1.0 - back) * step(a, 240.0);
+	return t.a * (1.0 - back) * step(a, 240.0) * trail_fade(xz);
 }
 
 float px_hash(vec2 p) {
