@@ -15,6 +15,7 @@ const CREW_NAMES := ["Rook", "Kaia", "Mira"]
 # Sam's numbers
 const VMAX := 16.7            # m/s, 60 km/h on the flat
 const VREV := 4.0
+const TOWN_V := 8.3           # m/s (30 km/h) in Halden's streets
 const ACC := 3.2              # m/s2
 const BRAKE := 7.0
 const WHEELBASE := 4.6        # front axle to the rear pair's middle
@@ -553,6 +554,7 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	var throttle := 0.0
 	var want_steer := 0.0
+	var cruise := -1.0          # driving forward: the speed the stick asks for (m/s)
 	if driving and directional:
 		# Grigor 12-20: "directional as well, same as the ship": push the stick the way she should go on screen; she
 		# turns toward it and drives, easing off while the turn is big (a U-turn when he pulls straight back)
@@ -604,6 +606,12 @@ func _process(delta: float) -> void:
 				_swing = 0.0
 				want_steer = clampf(da * 1.6, -STEER_MAX, STEER_MAX)
 				throttle = mg * (0.3 + 0.7 * maxf(0.0, cos(da)))
+				# Grigor 12-21: "sometimes it seems to be going too fast". Any push used to keep speeding her up to
+				# 60 km/h; now how far he pushes is how fast she goes (a gentle curve: half way ~18 km/h, three
+				# quarters ~36, full 60), and in Halden's streets she keeps to 30 km/h
+				cruise = VMAX * pow(mg, 1.7)
+				if ValleyMap.OUTPOST.grow(12.0).has_point(Vector2(position.x, position.z)):
+					cruise = minf(cruise, TOWN_V)
 		else:
 			backing = false
 			_unstick_t = 0.0
@@ -648,7 +656,12 @@ func _process(delta: float) -> void:
 				want_steer = STEER_MAX if _tries % 2 == 0 else -STEER_MAX
 	steer = move_toward(steer, want_steer, delta * 1.8)
 	# throttle / brake
-	if absf(throttle) > 0.05:
+	if cruise >= 0.0 and throttle > 0.05 and speed > -0.3:
+		if speed < cruise:
+			speed = minf(speed + throttle * ACC * delta, cruise)
+		else:
+			speed = move_toward(speed, cruise, BRAKE * 0.45 * delta)
+	elif absf(throttle) > 0.05:
 		if signf(throttle) != signf(speed) and absf(speed) > 0.3:
 			speed = move_toward(speed, 0.0, BRAKE * delta)
 		else:
