@@ -1,0 +1,86 @@
+# Builds Version 3 (pixel valley) as an unsigned iPhone app (.ipa) for free
+# sideloading (AltStore / Sideloadly re-sign it with a free Apple ID).
+name: iPhone app (V3, unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-9nprpb]
+    paths: ['.github/workflows/ios-pixel.yml', 'godot-game/game/export_presets.cfg']
+
+env:
+  GODOT_VER: 4.7.1
+  GODOT_TAG: 4.7.1-stable
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Newest Xcode (Godot 4.7 needs the iOS 26 SDK)
+        run: |
+          ls -d /Applications/Xcode*.app
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$x" ] || x=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$x" && xcodebuild -version
+
+      - name: Godot editor + export templates
+        run: |
+          set -e
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/$GODOT_TAG
+          curl -sSL -o godot.zip $base/Godot_v${GODOT_TAG}_macos.universal.zip
+          unzip -q godot.zip
+          curl -sSL -o tpl.tpz $base/Godot_v${GODOT_TAG}_export_templates.tpz
+          unzip -q tpl.tpz 'templates/ios.zip' 'templates/version.txt'
+          dest="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VER}.stable"
+          mkdir -p "$dest" && mv templates/* "$dest/"
+          echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> $GITHUB_ENV
+
+      - name: Import project
+        working-directory: godot-game/game
+        run: '"$GODOT" --headless --import || true'
+
+      - name: Export Xcode project
+        working-directory: godot-game/game
+        run: |
+          mkdir -p ../ios_pixel
+          "$GODOT" --headless --export-release "iOS Pixel" ../ios_pixel/HumanCitizen.ipa 2>&1 | tail -40
+          ls -la ../ios_pixel
+
+      - name: Build unsigned app
+        working-directory: godot-game/ios_pixel
+        run: |
+          set -e
+          xcodebuild -project HumanCitizen.xcodeproj -scheme HumanCitizen \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/hc.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" | tail -30
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/hc.xcarchive/Products/Applications/"*.app "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa" && zip -qry HumanCitizen-V3.ipa Payload
+          ls -la "$RUNNER_TEMP/ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HumanCitizen-V3-ipa
+          path: ${{ runner.temp }}/ipa/HumanCitizen-V3.ipa
+          retention-days: 30
+
+      - name: Publish to the ios-v3 pre-release (newest build replaces the old one)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f="$RUNNER_TEMP/ipa/HumanCitizen-V3.ipa"
+          gh release view ios-v3 >/dev/null 2>&1 || gh release create ios-v3 --prerelease \
+            --target "$GITHUB_SHA" --title "Human Citizen V3 iPhone app (unsigned)" \
+            --notes "Unsigned build for free sideloading with AltStore or Sideloadly."
+          gh release upload ios-v3 "$f" --clobber
