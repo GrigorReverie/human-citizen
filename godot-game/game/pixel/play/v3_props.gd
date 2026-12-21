@@ -77,6 +77,11 @@ const CLASS := {
 	"trl_cairn": ["rock", 0.4, 1.4], "trl_shrine": ["rock", 0.5, 1.3], "trl_cart": ["rock", 0.6, 0.9],
 	"trl_seat": ["rock", 0.5, 0.5], "trl_distpost": ["trunk", -0.15, 1.6], "trl_mirror": ["trunk", -0.1, 2.4],
 	"crk_skiff": ["rock", 0.45, 1.1], "crk_drift": ["trunk", -0.6, 0.5], "crk_intake": ["trunk", -0.4, 1.0],
+	"ck_fishrack": ["trunk", -0.12, 1.8], "ck_netpost": ["trunk", -0.12, 1.6], "ck_jar": ["rock", 0.35, 0.6],
+	"ck_washing": ["rock", 0.5, 0.5], "ck_hide": ["brush", 0.0, 0.0], "ck_weir": ["brush", 0.0, 0.0],
+	"ck_stickdam": ["brush", 0.0, 0.0],
+	"sf_blocks": ["rock", 0.6, 0.85], "sf_sled": ["rock", 0.4, 0.45], "sf_rake": ["rock", 0.45, 0.6],
+	"sf_shade": ["trunk", -0.15, 2.1], "sf_pillar": ["rock", 0.6, 2.6], "sf_survey": ["rock", 0.35, 0.5],
 }
 ## brush that hides a crouched man (tall enough)
 const HIDE := {"sage_bush": 0.5, "dead_shrub": 0.35, "dry_grass": 0.3, "berry_bush": 0.55, "pampas": 0.6, "reeds_a": 0.55,

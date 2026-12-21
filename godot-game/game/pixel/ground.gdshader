@@ -13,6 +13,9 @@ uniform sampler2D kmap : filter_linear, repeat_disable;
 uniform vec4 rect = vec4(-768.0, -768.0, 3072.0, 1536.0);   // x0, z0, width, depth (m)
 uniform vec2 hrange = vec2(-20.0, 140.0);
 uniform float sink = 0.0;            // the far ring sits a little lower so the near grid always wins
+// the far ring's coarse cells (48 m+) bridge dips like the creek channel and stood above the real ground there,
+// hiding low pieces and the captain: the far ring draws nothing where the near grid already is (x0, z0, x1, z1)
+uniform vec4 hole = vec4(1.0e6, 1.0e6, -1.0e6, -1.0e6);
 uniform float lines = 1.0;           // height lines strength (fades with zoom)
 uniform float view_m = 72.0;         // metres of screen height (detail fades out wide)
 uniform float time_k = 1.0;
@@ -51,6 +54,9 @@ vec3 lin(vec3 c) {
 
 void fragment() {
 	vec2 xz = wpos.xz;
+	if (xz.x > hole.x && xz.x < hole.z && xz.y > hole.y && xz.y < hole.w) {
+		discard;
+	}
 	vec2 kuv = (xz - rect.xy) / rect.zw;
 	vec4 k = texture(kmap, kuv);
 	// normal from the height picture (2 m steps)

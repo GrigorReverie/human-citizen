@@ -315,6 +315,8 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_geology(Y)
 	_yards(Y)
 	_trail_kit(Y)
+	_creek_life(Y)
+	_salt_flats(Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -425,6 +427,47 @@ func _creek_kit(Y: Callable) -> void:
 	var dx := 1000.0
 	var dz := ValleyMap.creek_z(dx) - 7.0
 	p.add("crk_drift", Vector3(dx, Y.call(dx, dz), dz), 1.0, true)
+
+
+## round 13e the west salt flats (PC-rendered): salt cutters work the white crust west of the pad. A drying wall of
+## cut blocks, a loaded hand sled, evaporation pans with pink brine, a raked heap with its tools, the cutters' shade,
+## pressure ridges in the crust, a wind-carved salt pillar out on its own and a first-wave survey pole further out.
+func _salt_flats(Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, flip := false, sc := 1.0) -> void:
+		if _ok(x, z, 1.0):
+			p.add(id, Vector3(x, Y.call(x, z), z), sc, flip)
+	put.call("sf_shade", -318.0, -92.0)
+	put.call("sf_blocks", -312.0, -86.0, true)
+	put.call("sf_sled", -306.0, -91.0)
+	put.call("sf_rake", -326.0, -84.0)
+	put.call("sf_pans", -334.0, -98.0)
+	put.call("sf_pans", -327.0, -104.0, true)
+	put.call("sf_blocks", -340.0, -88.0)
+	for q in [Vector3(-296, -70, 0), Vector3(-350, -120, 1), Vector3(-282, -112, 0), Vector3(-230, -140, 1), Vector3(-372, -76, 0)]:
+		put.call("sf_ridges", q.x, q.y, q.z > 0.5, 1.2)
+	put.call("sf_pillar", -268.0, -128.0)
+	put.call("sf_pillar", -392.0, -136.0, true, 0.8)
+	put.call("sf_survey", -420.0, -62.0)
+
+
+## round 13d creek life (PC-rendered): what people do at the water. Halden's washing stones on the north bank below
+## town, a fisher's corner upstream (drying rack, net post, a jar kept cool in damp sand, a reed hide for watching
+## the grazers drink), a reed raft pulled up on the bank, a stake weir at the shallows and a stick dam across a side
+## channel further east. All on the north bank (the low side, seen across the water from the camera).
+func _creek_life(Y: Callable) -> void:
+	var put := func(id: String, x: float, dc: float, flip := false) -> void:
+		var z := ValleyMap.creek_z(x) + dc
+		if _ok(x, z, 1.0):
+			p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
+	put.call("ck_washing", 112.0, -11.5)
+	put.call("ck_jar", 118.0, -13.0)
+	put.call("ck_fishrack", 372.0, -13.5)
+	put.call("ck_netpost", 379.0, -11.0, true)
+	put.call("ck_jar", 366.0, -14.5, true)
+	put.call("ck_hide", 395.0, -14.0)
+	put.call("ck_raft", 446.0, -11.5, true)
+	put.call("ck_weir", 590.0, -10.5)
+	put.call("ck_stickdam", 1250.0, -10.5, true)
 
 
 ## round 11 frontier infrastructure (PC-rendered): Halden's works reach out along the valley. A relay mast on the
