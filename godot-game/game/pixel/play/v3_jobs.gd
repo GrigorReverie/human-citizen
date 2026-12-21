@@ -287,6 +287,15 @@ func _kesh_step(delta: float) -> void:
 			var np := n.position + Vector3(step.x, 0, step.y)
 			if not main._solid(np):
 				n.position = np
+			else:
+				# round a cairn, a rock or a wall the way he slid past it (slice polish 12-21: she stood behind a
+				# cairn calling out while he walked on, 225 m)
+				for a in [0.6, -0.6, 1.1, -1.1, 1.6, -1.6]:
+					var st2 := step.rotated(a) * cos(minf(absf(a), 1.2))
+					var q := n.position + Vector3(st2.x, 0, st2.y)
+					if not main._solid(q):
+						n.position = q
+						break
 			cs.facing = d.normalized()
 		n.position.y = main.ground.height_at(n.position.x, n.position.z)
 		cs.drive(delta, spd * 0.8, 0)

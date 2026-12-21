@@ -670,11 +670,17 @@ func _take_off(now := false) -> void:
 	flight.phase = "air"
 
 
+var _land_pending := false
+
+
 func _land() -> void:
 	if _parked or _landing:
 		return
-	# she must fit where she sets down (slice polish 12-21: she landed on roofs, rocks, the butte, in the creek)
-	if play != null and core != null and opts.get("land_any", "0") != "1":
+	# she must fit where she sets down (slice polish 12-21: she landed on roofs, rocks, the butte, in the creek).
+	# Hovering, the spot is under her now; moving, she first brakes to a stop and the check runs there (_land_check)
+	_land_pending = play != null and core != null and opts.get("land_any", "0") != "1"
+	if _land_pending and core.speed() < 3.0 and core.mode == "hover" and not core.locked():
+		_land_pending = false
 		var chk: Dictionary = play.land_check(core.pos)
 		if not chk["ok"]:
 			hud.say(ship, "Ines", play.land_refusal(core.pos, chk["why"]), 5.0)
@@ -732,6 +738,12 @@ func pilot_on() -> void:
 	if play and play.get("world") != null:
 		wp = play.world.waypoint
 	core.take_pilot(true)
+	# Ines brings her over ground she can set down on, near his marker (slice polish 12-21: "Halden Flats" put her
+	# over the roofs, and LAND then said no)
+	if wp != null and play != null and not play.land_check(wp)["ok"]:
+		var q = play.land_near(wp, 120.0)
+		if q != null:
+			wp = q
 	core.dest = wp
 	core.arrived = false
 	_pilot_t = 0.0
@@ -796,6 +808,19 @@ func _fly_step(delta: float) -> void:
 			if core.mode == "flight" and not core.locked():
 				core.toggle_mode(a)
 			core.vy_goal = 0.0
+		elif _land_pending:
+			# LAND pressed on the move: she holds her height while she brakes; stopped, the spot under her is checked
+			core.vy_goal = 0.0
+			if core.speed() < 2.0:
+				_land_pending = false
+				var chk: Dictionary = play.land_check(core.pos)
+				if not chk["ok"]:
+					_landing = false
+					core.stop = false
+					core.no_turn = false
+					core.heading_goal = null
+					core.vy_goal = null
+					hud.say(ship, "Ines", play.land_refusal(core.pos, chk["why"]), 5.0)
 		else:
 			core.vy_goal = -clampf(a * 0.35, 1.2, 9.0) if absf(wrapf(core.h, -PI, PI)) < 0.05 or a > 6.0 else 0.0
 			if ship.gear > 0.02 and a < GEAR_MIN + 0.5:
@@ -1127,7 +1152,6 @@ func _unstick() -> void:
 				return
 
 
-## a parked ship or the wreck stands here (its top-down outline, below head height)
 ## walking into a wall, a rock or a hull at an angle slides him along it instead of stopping him dead (slice polish
 ## 12-21, gameplay thread: in the cave's narrow passages and round the town's props a thumb that is a little off held
 ## him still). Only round solid things: steep ground, drops, the pit and the squeeze still stop him (their own rules).
@@ -1150,6 +1174,7 @@ func _slide(dir: Vector3, step: float) -> void:
 			return
 
 
+## a parked ship or the wreck stands here (its top-down outline, below head height)
 func _solid(p: Vector3) -> bool:
 	if not scatter.cave_walkable(p.x, p.z):
 		return true

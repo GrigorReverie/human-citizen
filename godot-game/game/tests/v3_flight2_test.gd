@@ -53,7 +53,7 @@ func _initialize():
 		if a == "shot=1":
 			shot = true
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "16.5", "time_run": "0", "save": "0", "at": "-6,40", "fly": "1", "falt": "45", "alt": "stick", "move": "stick"})
+	main.set_meta("opts", {"t": "16.5", "time_run": "0", "save": "0", "at": "-6,40", "fly": "1", "falt": "45", "alt": "stick", "move": "stick", "land_any": "1"})   # land_any: where she may set down is play_fly_land_test's
 	root.add_child(main)
 
 func _process(_d):

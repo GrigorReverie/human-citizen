@@ -64,7 +64,8 @@ func _process(_d):
 		tm.now += 138.0
 		tm._sweep_t = 0.0
 	if f == 255:
-		tm.now += 6.0                 # (sweeps run every 4 s in play, so nothing gets near 256 s old)
+		tm.now += 8.0                 # (sweeps run every 4 s in play, so nothing gets near 256 s old; +8 not +6: since
+		                              # the 12-21 wall slide he walks on along the wall until f 240, so his last prints are 1 s younger)
 		tm._sweep_t = 0.0
 	if f == 262:
 		var left := 0
