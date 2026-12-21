@@ -167,7 +167,7 @@ func _ready() -> void:
 	pieces.right_axis = Basis(Vector3.UP, rig.yaw).x
 	# V3 clean look (link clean=1, Grigor 12-21 "why is the game not cleanly drawn as these examples"): crisp one-tone
 	# sun shadows (still live: they move with the sun, the ship, the people), lighter contact shade
-	var cl := 1.0 if opts.get("clean", "0") == "1" else 0.0
+	var cl := 1.0 if opts.get("clean", "1") == "1" else 0.0     # Grigor 12-21 15:13Z liked the sharp shadows: on by default (clean=0 = soft)
 	RenderingServer.global_shader_parameter_set("px_clean", Vector4(cl, cl, cl, 0.0))
 	_glow_fixed = scatter.fixed(true)
 	# link ship_at=x,z: the Brask parked somewhere else from the start (to check a landing spot in a shot)
