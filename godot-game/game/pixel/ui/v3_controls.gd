@@ -8,12 +8,18 @@ extends Node
 ##   the default since 12-21), "buttons" (the CLIMB / DESCEND rocker) or "slider" (an altimeter: drag to the height
 ##   wanted and she climbs or sinks to it and holds it there).
 ## Both are saved on the phone (user://v3_controls.cfg).
+## ON FOOT the two move modes are Version 2's (Grigor 12-21 22:53Z: "I want it to work exactly how it worked in V2 ...
+## switch between directional controls like joysticks ... or just simply tapping"), flipped by the corner switch:
+##   "tap"   = CHILL (V2's default): tap = walk there, double tap = run there, drag anywhere = steer him directly (an
+##             unseen stick), press and hold still = the action ring at that spot.
+##   "stick" = ACTION: left thumb = the walk stick, right thumb = the look stick (he turns to face it), and the
+##             bottom bar holds STANCE, ITEMS, ORDERS, PACK and MAP.
 
 const CFG := "user://v3_controls.cfg"
 const ALT_TOP := 400.0              # the valley's ceiling today (flight_core max_alt); space comes with the space phase
 
 var main: Node3D
-var move_mode := "stick"
+var move_mode := "tap"                # V2's default on foot: Chill
 var alt_mode := "stick"
 const ALT_MODES := ["stick", "slider", "buttons"]
 var goto = null                     # Vector3 on the land, or null
@@ -24,13 +30,15 @@ var _last := Vector3.ZERO
 var _arrive_t := 0.0                # the goal ring fades out after arriving
 var arrived_at := Vector3.ZERO
 var used := false                   # he has tapped somewhere (the hint goes)
+var goto_run := false               # on foot: a double tap runs there (V2); a single tap walks
+var want_run := false               # set by the HUD for the next goto_screen (it saw a double tap)
 
 
 func setup(m: Node3D) -> void:
 	main = m
 	var c := ConfigFile.new()
 	if c.load(CFG) == OK and not m.opts.has("move"):
-		move_mode = String(c.get_value("c", "move", "stick"))
+		move_mode = String(c.get_value("c", "move2", "tap"))     # "move2" since Chill became the default (12-21)
 		# "alt2" since the twin sticks came back (12-21): an old saved "buttons" was only ever the default, so it
 		# moves to the sticks; a slider he chose stays
 		var old := String(c.get_value("c", "alt", "buttons"))
@@ -41,7 +49,7 @@ func setup(m: Node3D) -> void:
 
 func _save() -> void:
 	var c := ConfigFile.new()
-	c.set_value("c", "move", move_mode)
+	c.set_value("c", "move2", move_mode)
 	c.set_value("c", "alt2", alt_mode)
 	c.save(CFG)
 
@@ -111,6 +119,8 @@ func goto_screen(sp: Vector2, lead := false) -> bool:
 		return false
 	goto = hit
 	goto_lead = lead
+	goto_run = want_run
+	want_run = false
 	used = true
 	_stuck_t = 0.0
 	_last = _at()
@@ -178,7 +188,7 @@ func pre(delta: float) -> void:
 	var mag := 0.0
 	match mv:
 		"foot":
-			mag = 1.0 if dist > 14.0 else (0.84 if dist > 1.5 else 0.5)    # far = run, near = walk, last steps slow
+			mag = (1.0 if goto_run else 0.84) if dist > 1.5 else 0.5     # V2: walk there, double tap runs; last steps slow
 		"rover":
 			mag = clampf(dist / 25.0, 0.35, 1.0)
 			main.rover.no_reverse = dist > 30.0          # a short hop back = reverse; far behind = turn round

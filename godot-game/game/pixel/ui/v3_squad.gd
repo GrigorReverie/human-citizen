@@ -18,16 +18,34 @@ extends RefCounted
 ##    it round him), FIRE (hold fire > return > at will)
 ##  - every view cone (his, the squad's, the raiders') and each member's assigned place round him (ring + letter)
 ##  - the view pulls back just enough to keep the squad on screen (up to 2 x his own zoom; leaving puts it back)
+## V2 EXACT (Grigor 12-21 22:53Z "I don't really like how the tac view works. I want it to work exactly how it worked in
+## V2"): TAC sits bottom left just above the corner switch, the squad column (ALL / A / B, then the faces) grows up
+## from it, the team row sits right of TAC. Hold a face or a group = a list of their orders beside the column (V2
+## side list, not a ring). Hold the land + drag with someone picked = V2's ORDER panel: THEN once there (Hold, Guard,
+## Look, Scan, Hunt, More: Watch, Cover, Ship), SETTINGS (Stance, Formation, Fire rule, Careful), GO / CANCEL;
+## nothing moves until GO, a tap elsewhere cancels.
 
 const FACE_R := 17.0                 # points
-const THEN := [["hold", "Hold"], ["guard", "Guard"], ["look", "Look"], ["scan", "Scan"], ["hunt", "Hunt"], ["watch", "Watch"], ["cover", "Cover"], ["ship", "Ship"]]
+const THEN1 := [["hold", "Hold"], ["guard", "Guard"], ["look", "Look"], ["scan", "Scan"], ["hunt", "Hunt"]]
+const THEN2 := [["watch", "Watch"], ["cover", "Cover"], ["ship", "Ship"]]
+const STANCES := [["relaxed", "Relaxed"], ["sneak", "Sneak"], ["combat", "Combat"]]
+const FORMS := [["line", "Line"], ["column", "Column"], ["wedge", "Wedge"], ["spread", "Spread"]]
+const ROES := [["hold", "Hold fire"], ["return", "Return"], ["will", "At will"]]
+const GL := {"hold": "close", "guard": "eye", "look": "eye", "scan": "scan", "hunt": "target", "watch": "eye", "cover": "sneak",
+	"ship": "ship", "relaxed": "relax", "sneak": "sneak", "combat": "target", "line": "crew", "column": "crew", "wedge": "crew",
+	"spread": "crew", "return": "target", "will": "fire"}
+const SAY := {"guard": "Going to hold the spot and guard it.", "watch": "Going to watch from there.", "look": "Going to look around there.",
+	"scan": "Going to scan there.", "hunt": "Going to clear that area.", "cover": "Going to take cover there.", "ship": "Going there, then back to the ship."}
 const STANCE_NEXT := {"relaxed": "sneak", "sneak": "combat", "combat": "relaxed"}
 
 var hud
 var faces: Array = []                # [{name, c: Vector2, r, ...squad entry}] this frame
 var all_rect := Rect2()
 var staged := {}                     # {at: Vector3, face: Vector2 (x, z), n}
-var chips: Array = []                # [[id, label, Rect2]] of the staged order's row
+var chips: Array = []                # [[id, icon, label, Rect2, lit, more]] of the ORDER panel
+var panel := Rect2()                 # the ORDER panel (V2 ui/order_panel.gd)
+var _heads: Array = []               # [[text, Vector2, size, colour, align width]] its titles
+var side := {}                       # the list beside the column: {title, rows [[id, label, Rect2]], rect}
 var _t := 0.0
 var tac := false                     # the TACTICAL switch
 var tac_c := Vector2.ZERO            # the TAC button this frame (r = tac_r; 0 = hidden)
@@ -87,63 +105,250 @@ func layout() -> void:
 		return
 	var pt := V3Style.unit
 	var x: float = pt * 30
-	tac_c = Vector2(x, hud.safe_top + pt * 128)       # under the device button, clear of the toasts
+	var vs: Vector2 = hud.vsize()
+	# V2: bottom left, just above the corner switch
+	var ft = hud.foot
+	var base_y: float = (ft.sw_c.y - ft.sw_r) if ft != null and ft.sw_r > 0.0 else vs.y - hud.safe_bottom - pt * 14
 	tac_r = pt * 19
+	tac_c = Vector2(x, base_y - pt * 8 - tac_r)
 	if not tac:
 		staged = {}
+		side = {}
 		return
 	_tac_view()
-	# ALL / A / B right of TAC, the team row under them
-	var gx: float = x + pt * 28
-	var gy: float = tac_c.y - pt * 13
+	# the squad column grows up from TAC: ALL / A / B, then the faces (V2 refresh_squad, portrait)
 	var sq: Array = crew().squad()
 	var keys := ["*all"]
 	if sq.size() >= 3 or not teams.is_empty():
 		keys += ["*A", "*B"]
-	for k in keys:
-		var w := pt * (40 if k == "*all" else 30)
+	var fr := pt * FACE_R
+	var y: float = tac_c.y - tac_r - pt * 12 - fr
+	for i in range(sq.size() - 1, -1, -1):
+		var f: Dictionary = (sq[i] as Dictionary).duplicate()
+		f["c"] = Vector2(x, y)
+		f["r"] = fr
+		faces.push_front(f)
+		y -= fr * 2 + pt * 22                # room for the name under each face
+	y += pt * 8
+	for i in range(keys.size() - 1, -1, -1):
+		var k: String = keys[i]
 		var mem := team(k)
 		var lit: bool = not mem.is_empty() and (crew().sel as Dictionary).size() == mem.size() and mem.all(func(n): return crew().sel.has(n))
-		groups.append([k, "ALL" if k == "*all" else k.substr(1), Rect2(Vector2(gx, gy), Vector2(w, pt * 26)), lit])
-		gx += w + pt * 6
-	var ty: float = gy + pt * 34
-	var tx: float = x + pt * 28
-	for it in _team_items():
+		groups.push_front([k, "ALL" if k == "*all" else k.substr(1), Rect2(Vector2(x - fr, y - fr), Vector2(fr * 2, fr * 2)), lit])
+		y -= fr * 2 + pt * 8
+	# the team row: right of TAC; it steps up clear of the right thumb's buttons (and Action's open row)
+	var ty: float = tac_c.y - pt * 13
+	if ft != null and ft.cat != "":
+		ty = minf(ty, ft.bar_top - pt * 6 - pt * 26)
+	var tx: float = x + tac_r + pt * 8
+	var items := _team_items()
+	var row_w := 0.0
+	for it in items:
+		row_w += V3Style.caps_width(String(it[1]), 7.5, 600) + pt * 22
+	for _k in 3:
+		var band := Rect2(Vector2(tx, ty), Vector2(row_w, pt * 26)).grow(pt * 6)
+		var hit := false
+		for b in hud._buttons:
+			if b["kind"] in ["main", "small"] and band.intersects(Rect2(b["c"] - Vector2(b["r"], b["r"]), Vector2(b["r"], b["r"]) * 2)):
+				ty = minf(ty, b["c"].y - b["r"] - pt * 8 - pt * 26)
+				hit = true
+		if not hit:
+			break
+	for it in items:
 		var w2 := V3Style.caps_width(String(it[1]), 7.5, 600) + pt * 16
 		team_row.append([it[0], it[1], Rect2(Vector2(tx, ty), Vector2(w2, pt * 26))])
 		tx += w2 + pt * 6
-	var y: float = ty + pt * 58
-	for e in sq:
-		var f: Dictionary = e.duplicate()
-		f["c"] = Vector2(x, y)
-		f["r"] = pt * FACE_R
-		faces.append(f)
-		y += pt * 50
 	if not staged.is_empty():
 		_layout_chips()
 
 
+## V2's ORDER panel, bottom centre: the title, the page's chips, SETTINGS, then GO / CANCEL
 func _layout_chips() -> void:
+	chips.clear()
+	_heads.clear()
 	var vs: Vector2 = hud.vsize()
 	var pt := V3Style.unit
-	var h := pt * 30
-	var gap := pt * 6
-	var row_w := 0.0
-	var ws := []
-	for t in THEN:
-		var w := V3Style.caps_width(t[1], 8.5, 600) + pt * 22
-		ws.append(w)
-	# two rows of four, centred above the bottom edge
-	var y0: float = vs.y - hud.safe_bottom - pt * 190
-	for row in 2:
-		row_w = 0.0
-		for k in 4:
-			row_w += float(ws[row * 4 + k]) + (gap if k > 0 else 0.0)
-		var x := vs.x * 0.5 - row_w * 0.5
-		for k in 4:
-			var i := row * 4 + k
-			chips.append(["then:" + THEN[i][0], THEN[i][1], Rect2(Vector2(x, y0 + row * (h + gap)), Vector2(ws[i], h))])
-			x += float(ws[i]) + gap
+	var w := minf(vs.x - pt * 16, pt * 460)
+	var x0 := (vs.x - w) * 0.5 + pt * 8
+	var x1 := x0 + w - pt * 16
+	var cw := pt * 50
+	var ch := pt * 40
+	var gap := pt * 5
+	var pg: String = staged.get("pg", "then1")
+	var cr = crew()
+	var page := []                                # [id, icon, label, lit, more]
+	match pg:
+		"then1":
+			for t in THEN1:
+				page.append(["op:act:" + t[0], GL[t[0]], t[1], staged["act"] == t[0], false])
+			page.append(["op:pg:then2", "more", "More", staged["act"] in ["watch", "cover", "ship"], true])
+		"then2":
+			for t in THEN2:
+				page.append(["op:act:" + t[0], GL[t[0]], t[1], staged["act"] == t[0], false])
+			page.append(["op:pg:then1", "back", "Back", false, false])
+		"stance":
+			var cur := _same_stance() if staged["stance"] == "" else String(staged["stance"])
+			for t in STANCES:
+				page.append(["op:stance:" + t[0], GL[t[0]], t[1], cur == t[0], false])
+			page.append(["op:pg:then1", "back", "Back", false, false])
+		"form":
+			for t in FORMS:
+				page.append(["op:form:" + t[0], GL[t[0]], t[1], String(cr.form) == t[0], false])
+			page.append(["op:pg:then1", "back", "Back", false, false])
+		_:
+			var cur2 := _roe() if staged["roe"] == "" else String(staged["roe"])
+			for t in ROES:
+				page.append(["op:roe:" + t[0], "close" if t[0] == "hold" else GL[t[0]], t[1], cur2 == t[0], false])
+			page.append(["op:pg:then1", "back", "Back", false, false])
+	var cs := _same_stance() if staged["stance"] == "" else String(staged["stance"])
+	var cr2 := _roe() if staged["roe"] == "" else String(staged["roe"])
+	var rn := "Fire rule"
+	for t in ROES:
+		if t[0] == cr2:
+			rn = t[1]
+	var sets := [["op:pg:stance", GL.get(cs, "relax"), cs.capitalize() if cs != "" else "Stance", pg == "stance", true],
+		["op:pg:form", "crew", String(cr.form).capitalize(), pg == "form", true],
+		["op:pg:fire", "target", rn, pg == "fire", true],
+		["op:careful", "sneak", "Careful", bool(cr.careful), false]]
+	var acts := [["op:go", "waypoint", "Go", true, false], ["op:cancel", "close", "Cancel", false, false]]
+	# lay out bottom-up so the bottom edge stays put
+	var rows := [page, sets, acts]
+	var heights := []
+	for r in rows:
+		var per := maxi(1, int((x1 - x0 + gap) / (cw + gap)))
+		heights.append(ceili(float(r.size()) / per) * (ch + gap) - gap)
+	var title_h := pt * 16
+	var total: float = pt * 8 + title_h + heights[0] + pt * 8 + title_h + heights[1] + pt * 10 + heights[2] + pt * 8
+	var bottom: float = vs.y - hud.safe_bottom - pt * 30
+	if tac_r > 0.0:
+		bottom = minf(bottom, tac_c.y - tac_r - pt * 8)       # above TAC, the team row and Action's bar
+	for tr in team_row:
+		bottom = minf(bottom, (tr[2] as Rect2).position.y - pt * 8)
+	panel = Rect2(Vector2((vs.x - w) * 0.5, bottom - total), Vector2(w, total))
+	var y := panel.position.y + pt * 8
+	var sel: Array = cr.picked()
+	var who: String = String(sel[0]) if sel.size() == 1 else "%d crew" % sel.size()
+	var title: String = {"then1": "Then, once there", "then2": "Then, once there: more", "stance": "Stance", "form": "Formation", "fire": "Fire rule"}.get(pg, "")
+	_heads.append(["ORDER · " + who.to_upper(), Vector2(x0, y + pt * 10), 8.5, V3Style.AMBER, -1.0, HORIZONTAL_ALIGNMENT_LEFT])
+	_heads.append([title.to_upper(), Vector2(x0, y + pt * 10), 7.0, V3Style.a(V3Style.TEXT, 0.65), x1 - x0, HORIZONTAL_ALIGNMENT_RIGHT])
+	y += title_h
+	y = _flow(page, x0, x1, y, cw, ch, gap) + pt * 8
+	_heads.append(["SETTINGS", Vector2(x0, y + pt * 10), 7.0, V3Style.a(V3Style.TEXT, 0.65), -1.0, HORIZONTAL_ALIGNMENT_LEFT])
+	y += title_h
+	y = _flow(sets, x0, x1, y, cw, ch, gap) + pt * 10
+	_flow(acts, x0, x1, y, pt * 74, ch, gap)
+
+
+func _flow(items: Array, x0: float, x1: float, y: float, cw: float, ch: float, gap: float) -> float:
+	var x := x0
+	for it in items:
+		if x + cw > x1 + 0.5:
+			x = x0
+			y += ch + gap
+		chips.append([it[0], it[1], it[2], Rect2(Vector2(x, y), Vector2(cw, ch)), it[3], it[4]])
+		x += cw + gap
+	return y + ch
+
+
+func _same_stance() -> String:
+	var v := ""
+	var first := true
+	for n in crew().picked():
+		var x := String(crew().stance_of.get(n, "relaxed"))
+		if first:
+			v = x
+			first = false
+		elif v != x:
+			return ""
+	return v
+
+
+func _roe() -> String:
+	var pl = hud.main.play
+	return String(pl.combat.crew_fire) if pl.get("combat") != null else ""
+
+
+# ------------------------------------------------------------------ the list beside the column (V2 side_list)
+## hold a face: their orders; hold ALL / A / B: the group's orders (V2 _face_hold / _team_hold + group_items)
+func open_side(key: String) -> void:
+	var items := []
+	var title := ""
+	if key.begins_with("*") and key != "*tac" and not key.begins_with("*tm:"):
+		var mem := team(key)
+		if mem.is_empty():
+			return
+		title = "Squad" if key == "*all" else "Team " + key.substr(1)
+		for t in [["follow", "FOLLOW"], ["hold", "HOLD"], ["fire:hold", "HOLD FIRE"], ["fire:return", "RETURN FIRE"], ["fire:will", "FIRE AT WILL"],
+				["st:sneak", "SNEAK"], ["st:combat", "COMBAT"], ["st:relaxed", "RELAXED"], ["clear", "CLEAR"]]:
+			items.append(["grp:%s:%s" % [key, t[0]], t[1]])
+	elif not key.begins_with("*"):
+		title = key
+		var st := "relaxed"
+		for f in faces:
+			if f["name"] == key:
+				st = String(f.get("stance", "relaxed"))
+		var nx: String = STANCE_NEXT.get(st, "sneak")
+		items = [["sq:crew:follow:" + key, "FOLLOW"], ["sq:crew:hold:" + key, "HOLD"], ["sq:crew:come:" + key, "COME HERE"],
+			["sq:crew:ship:" + key, "TO THE SHIP"], ["sq:crew_stance:%s:%s" % [key, nx], nx.to_upper()]]
+		var cur := fteam(key)
+		for t in [["TEAM A", "A"], ["TEAM B", "B"], ["NO TEAM", ""]]:
+			items.append(["sq:team:%s:%s" % [key, t[1]], t[0] + (" (NOW)" if cur == t[1] else "")])
+	else:
+		return
+	var pt := V3Style.unit
+	var anchor := Rect2()
+	for f in faces:
+		if f["name"] == key:
+			anchor = Rect2(f["c"] - Vector2(f["r"], f["r"]), Vector2(f["r"], f["r"]) * 2)
+	for g in groups:
+		if g[0] == key:
+			anchor = g[2]
+	var w := pt * 150
+	for it in items:
+		w = maxf(w, V3Style.caps_width(String(it[1]), 8, 600) + pt * 32)
+	var rh := pt * 30
+	var h := pt * 26 + rh * items.size()
+	var vs: Vector2 = hud.vsize()
+	var y := clampf(anchor.get_center().y - h * 0.5, hud.safe_top + pt * 60, vs.y - hud.safe_bottom - pt * 8 - h)
+	var rect := Rect2(Vector2(anchor.end.x + pt * 12, y), Vector2(w, h))
+	var rows := []
+	for k in items.size():
+		rows.append([items[k][0], items[k][1], Rect2(Vector2(rect.position.x, rect.position.y + pt * 24 + k * rh), Vector2(w, rh))])
+	side = {"title": title, "rows": rows, "rect": rect}
+
+
+func side_at(p: Vector2) -> String:
+	for r in side.get("rows", []):
+		if (r[2] as Rect2).has_point(p):
+			return String(r[0])
+	return ""
+
+
+func side_press(id: String) -> void:
+	side = {}
+	var m = hud.main
+	if id.begins_with("sq:"):
+		m.ui_press(id)
+		return
+	if not id.begins_with("grp:"):
+		return
+	var a := id.split(":")
+	var mem := team(a[1])
+	var cr = crew()
+	var pl = m.play
+	match a[2]:
+		"follow", "hold":
+			for n in mem:
+				cr.press("crew:%s:%s" % [a[2], n])
+			hud.toast("%s: %s." % ["Squad" if a[1] == "*all" else "Team " + a[1].substr(1), "with you" if a[2] == "follow" else "holding here"])
+		"fire":
+			hud.toast(pl.press("fire_rule:" + a[3]))
+		"st":
+			for n in mem:
+				cr.press("crew_stance:%s:%s" % [n, a[3]])
+			hud.toast("Sneaking." if a[3] == "sneak" else ("Weapons ready." if a[3] == "combat" else "Easy."))
+		"clear":
+			cr.press("crew_pick:none")
 
 
 # ------------------------------------------------------------------ hits
@@ -164,8 +369,10 @@ func face_at(p: Vector2) -> String:
 
 func chip_at(p: Vector2) -> String:
 	for ch in chips:
-		if (ch[2] as Rect2).grow(V3Style.pt(4)).has_point(p):
+		if (ch[3] as Rect2).grow(V3Style.pt(2)).has_point(p):
 			return String(ch[0])
+	if panel.has_point(p):
+		return "op:panel"                    # on the panel between chips: nothing, but not a cancel
 	return ""
 
 
@@ -379,7 +586,7 @@ func stage(sp: Vector2) -> bool:
 	var g = hud.main.ctl.ground_hit(sp)
 	if g == null:
 		return false
-	staged = {"at": g, "face": Vector2.ZERO, "n": crew().picked().size(), "sp": sp}
+	staged = {"at": g, "face": Vector2.ZERO, "n": crew().picked().size(), "sp": sp, "pg": "then1", "act": "hold", "stance": "", "roe": ""}
 	return true
 
 
@@ -400,13 +607,51 @@ func stage_drag(sp: Vector2) -> void:
 
 
 func pick_chip(id: String) -> void:
-	if staged.is_empty():
+	if staged.is_empty() or id == "op:panel":
 		return
-	var a: Vector3 = staged["at"]
+	var a := id.split(":")
+	var cr = crew()
+	match a[1]:
+		"act":
+			staged["act"] = a[2]
+		"pg":
+			staged["pg"] = a[2]
+		"stance":
+			staged["stance"] = a[2]
+			staged["pg"] = "then1"
+		"form":
+			cr.press("crew_form:" + a[2])          # the formation stays as he last set it (V2)
+			staged["pg"] = "then1"
+		"roe":
+			staged["roe"] = a[2]
+			staged["pg"] = "then1"
+		"careful":
+			cr.press("crew_careful:" + ("0" if cr.careful else "1"))
+		"cancel":
+			staged = {}
+		"go":
+			_go()
+
+
+## GO: the settings first, then they move (V2 order_panel._go)
+func _go() -> void:
+	var cr = crew()
+	var pl = hud.main.play
+	var at: Vector3 = staged["at"]
 	var fc: Vector2 = staged["face"]
-	var then := id.substr(5)
+	if staged["stance"] != "":
+		for n in cr.picked():
+			cr.press("crew_stance:%s:%s" % [n, staged["stance"]])
+	if staged["roe"] != "" and pl.get("combat") != null:
+		pl.press("fire_rule:" + String(staged["roe"]))
+	var act := String(staged["act"])
+	var who: Array = cr.picked()
 	staged = {}
-	crew().press("crew_send:%f:%f:%f:%f:%s" % [a.x, a.z, fc.x, fc.y, then])
+	cr.press("crew_send:%f:%f:%f:%f:%s" % [at.x, at.z, fc.x, fc.y, act])
+	if SAY.has(act) and not who.is_empty():
+		var nd: Node3D = cr.node_of(String(who[0]))
+		if nd != null:
+			hud.say(nd, String(who[0]), SAY[act], 3.0)
 
 
 func cancel() -> void:
@@ -472,6 +717,7 @@ func draw(c, delta: float) -> void:
 		V3Style.caps(c, Vector2(0, vs.y - hud.safe_bottom - pt * 150), "TAP THE LAND TO SEND · HOLD + DRAG FOR ORDERS", 7.5, V3Style.a(V3Style.AMBER, al), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 	if not staged.is_empty():
 		_draw_staged(c)
+	_draw_side(c)
 
 
 ## each member's assigned place round him (V2 sight_lines: a ring with their letter, a line from them while away)
@@ -518,17 +764,32 @@ func _draw_staged(c) -> void:
 		c.draw_line(sc, tip, V3Style.AMBER, maxf(1.0, pt * 2))
 		c.draw_line(tip, tip - d.rotated(0.5) * pt * 9, V3Style.AMBER, maxf(1.0, pt * 2))
 		c.draw_line(tip, tip - d.rotated(-0.5) * pt * 9, V3Style.AMBER, maxf(1.0, pt * 2))
-	# the order row
-	var vs: Vector2 = hud.vsize()
+	# the ORDER panel: over everything under it
 	if chips.is_empty():
 		return
-	var top: Rect2 = chips[0][2]
-	V3Style.caps(c, Vector2(0, top.position.y - pt * 10), "WHAT DO THEY DO THERE?", 8, V3Style.a(V3Style.TEXT, 0.85), HORIZONTAL_ALIGNMENT_CENTER, vs.x, 600)
-	for ch in chips:
-		var r: Rect2 = ch[2]
-		var first: bool = ch[0] == "then:hold"
-		V3Style.panel(c, r, V3Style.a(V3Style.AMBER if first else V3Style.SMOKE, 0.9), V3Style.a(V3Style.AMBER if first else V3Style.HAIRLINE, 0.95), 15)
-		V3Style.caps(c, Vector2(r.position.x, r.get_center().y + pt * 3.5), String(ch[1]), 8.5, V3Style.SMOKE if first else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
+	hud._flush(c)
+	V3Style.panel(c, panel, V3Style.a(V3Style.SMOKE, 0.92), V3Style.a(V3Style.HAIRLINE, 0.95), 10)
+	for h in _heads:
+		V3Style.caps(c, h[1], String(h[0]), float(h[2]), h[3], h[5], float(h[4]), 700 if h[3] == V3Style.AMBER else 600)
+	for chp in chips:
+		hud.foot._chip(c, chp[3], String(chp[1]), String(chp[2]).to_upper(), bool(chp[4]), bool(chp[5]))
+
+
+func _draw_side(c) -> void:
+	if side.is_empty():
+		return
+	hud._flush(c)
+	var pt := V3Style.unit
+	var r: Rect2 = side["rect"]
+	V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.92), V3Style.a(V3Style.HAIRLINE, 0.95), 8)
+	V3Style.caps(c, Vector2(r.position.x + pt * 12, r.position.y + pt * 16), String(side["title"]).to_upper(), 7.5, V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+	for row in side["rows"]:
+		var rr: Rect2 = row[2]
+		c.draw_line(Vector2(rr.position.x + pt * 10, rr.position.y), Vector2(rr.end.x - pt * 10, rr.position.y), V3Style.a(V3Style.HAIRLINE, 0.6), maxf(1.0, pt * 0.6))
+		var now := String(row[1]).ends_with("(NOW)")
+		c.draw_colored_polygon(PackedVector2Array([rr.position + Vector2(pt * 14, rr.size.y * 0.5 - pt * 3), rr.position + Vector2(pt * 17, rr.size.y * 0.5),
+			rr.position + Vector2(pt * 14, rr.size.y * 0.5 + pt * 3), rr.position + Vector2(pt * 11, rr.size.y * 0.5)]), V3Style.AMBER)
+		V3Style.caps(c, Vector2(rr.position.x + pt * 24, rr.get_center().y + pt * 3.5), String(row[1]), 8, V3Style.AMBER if now else V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 
 
 ## his target in a fight: a ring on them, their name, hits left, IN COVER / PINNED

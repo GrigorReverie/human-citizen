@@ -14,6 +14,7 @@ extends CanvasLayer
 const DevScript := preload("res://pixel/ui/v3_device.gd")
 const SquadScript := preload("res://pixel/ui/v3_squad.gd")
 const BatchScript := preload("res://pixel/ui/v3_batch.gd")
+const FootScript := preload("res://pixel/ui/v3_foot.gd")
 
 var main: Node
 var canvas: Control
@@ -69,6 +70,8 @@ var _t := 0.0
 var safe_top := 0.0
 var safe_bottom := 0.0
 var _bat                               # the canvas stand-in: shapes in one batch (pixel/ui/v3_batch.gd)
+var foot                               # V2's on-foot controls: corner switch, Chill / Action, the bar (pixel/ui/v3_foot.gd)
+var steer_hidden := false              # Chill: a drag steers him through an unseen stick (only a faint dot shows)
 var squad                              # V3 squad faces, staged orders, lock ring (pixel/ui/v3_squad.gd)
 var readout := ""
 var readout2 := ""                 # test builds: build + place under the readout (pixel/feedback.gd), for screenshots
@@ -125,6 +128,9 @@ func _process(delta: float) -> void:
 		hidden_t -= delta
 	_ring_t = move_toward(_ring_t, 1.0 if ring_open else 0.0, delta * 8.0)
 	_layout()
+	if foot == null:
+		foot = FootScript.new(self)
+	foot.layout()
 	if squad == null:
 		squad = SquadScript.new(self)
 	squad.layout()
@@ -180,6 +186,10 @@ func _layout() -> void:
 		if flying or drv:
 			ang = [PI, PI * 0.82, PI * 1.18, PI * 0.68][k % 4]
 		var dist := main_r + small_r + pt * 16
+		if foot != null and foot.action():
+			# Action: the bar runs along the bottom, so the small ones stand in a column above the main button
+			ang = PI * 1.5
+			dist = main_r + small_r + pt * 12 + k * (small_r * 2 + pt * 18)
 		_buttons.append({"id": a["id"], "kind": "small", "c": mc + Vector2(cos(ang), sin(ang)) * dist, "r": small_r,
 			"icon": a.get("icon", "more"), "label": a.get("label", ""), "off": a.get("off", false)})
 		k += 1
@@ -337,6 +347,15 @@ func _down(i: int, p: Vector2) -> void:
 	if ring_open:
 		t["role"] = "ring"
 		return
+	if squad != null and not squad.side.is_empty():
+		var sd: String = squad.side_at(p)
+		if sd != "":
+			t["role"] = "side"
+			t["side"] = sd
+			return
+		squad.side = {}                    # a tap outside closes the list (project rule); the finger is spent
+		t["role"] = "held"
+		return
 	if squad != null and not squad.staged.is_empty():
 		var sc: String = squad.chip_at(p)
 		if sc != "":
@@ -350,6 +369,11 @@ func _down(i: int, p: Vector2) -> void:
 	if fa != "":
 		t["role"] = "face"
 		t["face"] = fa
+		return
+	var fh: String = foot.hit(p) if foot != null else ""
+	if fh != "":
+		t["role"] = "foot"
+		t["foot"] = fh
 		return
 	var ch := _chip_hit(p)
 	if ch >= 0:
@@ -405,6 +429,10 @@ func _down(i: int, p: Vector2) -> void:
 	if _ctl() != null and _ctl().tap_mode() and _ctl().mover() != "" and not stick_on:
 		t["role"] = "go"                   # tap the land = go there; keep the finger down and drag = lead him
 		return
+	if foot != null and foot.action() and p.x > vsize().x * 0.5 and not foot.look_on:
+		t["role"] = "look"                 # Action: the right thumb is the look stick (V2)
+		foot.start_look(i, p)
+		return
 	if not stick_on:
 		t["role"] = "stick"
 		_start_stick(i, p)
@@ -445,8 +473,18 @@ func _move(i: int, p: Vector2) -> void:
 				_pedal_at(b, p)
 			elif not b.is_empty() and b["kind"] == "alt":
 				_alt_at(b, p)
+		"look":
+			foot.drag_look(p)
 		"go":
-			if t["moved"] > V3Style.pt(14) or float(t["t"]) > 0.25:
+			if _ctl().mover() == "foot":
+				# Chill (V2): a finger that moves is steering him directly, like the stick but unseen
+				if t["moved"] > V3Style.pt(14) and not stick_on:
+					_ctl().clear_goto()
+					t["role"] = "stick"
+					_start_stick(i, t["start"])
+					steer_hidden = true
+					_drag_stick(p)
+			elif t["moved"] > V3Style.pt(14) or float(t["t"]) > 0.25:
 				_ctl().goto_screen(p, true)
 
 
@@ -470,6 +508,9 @@ func _up(i: int, p: Vector2) -> void:
 		"face":
 			if t["moved"] < V3Style.pt(14):
 				squad.tap_face(String(t["face"]))
+		"side":
+			if t["moved"] < V3Style.pt(14) and squad.side_at(p) == String(t["side"]):
+				squad.side_press(String(t["side"]))
 		"sqchip":
 			if squad.chip_at(p) == String(t["sqchip"]):
 				squad.pick_chip(String(t["sqchip"]))
@@ -478,8 +519,22 @@ func _up(i: int, p: Vector2) -> void:
 		"world":
 			if tap:
 				_tap_world(t["start"])
-		"go":
+		"look":
+			foot.end_look()
 			if tap:
+				_tap_world(t["start"])
+		"foot":
+			if t["moved"] < V3Style.pt(14) and foot.hit(p) == String(t["foot"]):
+				foot.press(String(t["foot"]))
+		"go":
+			if tap and _ctl().mover() == "foot":
+				# Chill: a tap walks him there, a double tap runs (V2); a faint ring where it landed
+				foot.note_tap(t["start"])
+				var was = _ctl().goto
+				_tap_world(t["start"])
+				if _ctl().goto != null and _ctl().goto != was:
+					foot.ping(_ctl().goto)
+			elif tap:
 				_tap_world(t["start"])          # a person, the captain ... or else the land: go there
 			elif _ctl() != null:
 				_ctl().goto_lead = false          # let go after leading: he finishes the walk to that spot
@@ -625,6 +680,7 @@ func _drag_stick(p: Vector2) -> void:
 
 func _end_stick() -> void:
 	stick_on = false
+	steer_hidden = false
 	_stick_finger = -1
 	stick_v = Vector2.ZERO
 	if main._stick_id != 99:
@@ -729,24 +785,45 @@ func _holds(delta: float) -> void:
 	for i in _touch:
 		var t: Dictionary = _touch[i]
 		t["t"] = (Time.get_ticks_msec() - int(t["ms"])) / 1000.0
-		if t["role"] == "face" and t["t"] > 0.5 and t["moved"] < V3Style.pt(12) and not ring_open:
-			t["role"] = "held"
-			open_ring("sq:" + String(t["face"]))
+		if t["role"] == "face" and t["t"] > 0.4 and t["moved"] < V3Style.pt(12) and not ring_open:
+			# V2: hold a face or ALL / A / B = their orders as a list beside the column
+			var fk := String(t["face"])
+			if fk != "*tac" and not fk.begins_with("*tm:"):
+				t["role"] = "held"
+				squad.open_side(fk)
 			continue
-		if t["role"] == "stick" and squad != null and squad.picked_any() and t["t"] > 0.45 and t["moved"] < V3Style.pt(12) \
+		if t["role"] in ["stick", "go", "look"] and squad != null and squad.picked_any() and t["t"] > 0.4 and t["moved"] < V3Style.pt(12) \
 				and not ring_open and _target_at(t["start"]) == "":
 			# someone picked: hold on the land = a staged order there (drag = the way they face)
 			if squad.stage(t["start"]):
-				_end_stick()
+				if t["role"] == "stick":
+					_end_stick()
+				elif t["role"] == "look":
+					foot.end_look()
+				elif _ctl() != null:
+					_ctl().clear_goto()
 				t["role"] = "order"
 				continue
-		if t["role"] in ["stick", "world", "go", "hstick"] and t["t"] > 0.5 and t["moved"] < V3Style.pt(12) and not ring_open:
+		if t["role"] == "go" and t["t"] > 0.4 and t["moved"] < V3Style.pt(12) and not ring_open and _ctl() != null and _ctl().mover() == "foot":
+			# Chill (V2): press and hold still = the action ring at that spot (a person, him, the ship ... or the land)
+			var tg0 := _target_at(t["start"])
+			if tg0 == "":
+				var g = _ctl().ground_hit(t["start"])
+				if g != null:
+					tg0 = "spot:%.2f:%.2f" % [g.x, g.z]
+			t["role"] = "held"
+			if tg0 != "":
+				open_ring(tg0)
+			continue
+		if t["role"] in ["stick", "world", "go", "hstick", "look"] and t["t"] > 0.5 and t["moved"] < V3Style.pt(12) and not ring_open:
 			var tg := _target_at(t["start"])
 			if tg != "":
 				if t["role"] == "stick":
 					_end_stick()
 				if t["role"] == "hstick":
 					_end_hstick()
+				if t["role"] == "look":
+					foot.end_look()
 				if t["role"] == "go" and _ctl() != null:
 					_ctl().clear_goto()
 				t["role"] = "held"
@@ -902,6 +979,8 @@ func _draw_layers(c) -> void:
 	_draw_bubbles(c)
 	_draw_convo(c)
 	_draw_status(c)
+	if foot != null:
+		foot.draw(c)
 	if squad != null:
 		squad.draw(c, get_process_delta_time())
 	# buttons
@@ -1047,12 +1126,18 @@ func _draw_stick(c) -> void:
 	if driving():
 		_draw_steer(c, R)
 		return
+	if stick_on and steer_hidden:
+		# Chill: steering with an unseen stick, only a faint dot where the finger first landed (V2)
+		c.draw_arc(stick_o, V3Style.pt(7), 0, TAU, 20, V3Style.a(V3Style.TEXT, 0.35), maxf(1.0, V3Style.pt(1.2)), true)
+		return
+	if not stick_on and foot != null and foot.action():
+		return                               # Action: the two thumb rings are drawn with the bar (v3_foot.gd)
 	if not stick_on and _ctl() != null and _ctl().tap_mode():
 		# tap-to-go: no stick ring, just the word until he has tapped somewhere
 		if not _ctl().used and not ring_open and not device.is_open():
 			var vs0 := vsize()
 			var al0 := 0.55 + 0.25 * sin(_t * 2.4)
-			V3Style.caps(c, Vector2(0, vs0.y - safe_bottom - V3Style.pt(40)), "TAP THE LAND TO GO THERE", 8, V3Style.a(V3Style.TEXT, 0.7 * al0), HORIZONTAL_ALIGNMENT_CENTER, vs0.x)
+			V3Style.caps(c, Vector2(0, vs0.y - safe_bottom - V3Style.pt(72)), "TAP TO WALK · DOUBLE TAP TO RUN · HOLD FOR ACTIONS" if _ctl().mover() == "foot" else "TAP THE LAND TO GO THERE", 8, V3Style.a(V3Style.TEXT, 0.7 * al0), HORIZONTAL_ALIGNMENT_CENTER, vs0.x)
 		return
 	if not stick_on:
 		# until he first uses it: a quiet ring where a left thumb naturally lands, with a word
@@ -1486,8 +1571,8 @@ func _draw_alt(c, b: Dictionary) -> void:
 ## tap-to-go: a small ring on the land where he is going (fades once he is there)
 func _draw_goto(c) -> void:
 	var ct = _ctl()
-	if ct == null or ring_open or device.is_open():
-		return
+	if ct == null or ring_open or device.is_open() or ct.mover() == "foot":
+		return                               # on foot only the half-second tap ring (V2: no markers in the live view)
 	var al: float = ct.ring_alpha()
 	if al <= 0.01:
 		return
