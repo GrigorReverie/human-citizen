@@ -76,7 +76,7 @@ func doing() -> String:
 	elif cap != null:
 		parts.append("on foot at %d, %d" % [cap.global_position.x, cap.global_position.z])
 	var wi = main.get("walk_in")
-	if wi != null and wi.get("cur") != null and str(wi.cur) != "":
+	if wi != null and wi.get("cur") != null and str(wi.cur) != "" and str(wi.cur) != "-1":   # (-1 = outside)
 		parts.append("inside %s" % str(wi.cur))
 	var rig = main.get("rig")
 	if rig != null and rig.camera != null:
