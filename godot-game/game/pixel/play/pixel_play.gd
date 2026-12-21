@@ -45,6 +45,7 @@ var world: V3World
 var combat: V3Combat
 var cave: V3Cave
 var props: V3Props
+var cargo: V3Cargo
 var black_box: V3BlackBox
 var flags := {}                  ## story flags (kesh_home ...)
 var notes: Array = []            ## the last notices
@@ -100,6 +101,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	kit = V3Kit.new()
 	add_child(kit)
 	kit.setup(m, self)
+	cargo = V3Cargo.new()
+	add_child(cargo)
+	cargo.setup(m, self)
 	body = V3Body.new()
 	add_child(body)
 	body.setup(m, self)
@@ -137,6 +141,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("combat", combat.save_state, combat.load_state)
 	save.register("cave", cave.save_state, cave.load_state)
 	save.register("props", props.save_state, props.load_state)
+	save.register("cargo", cargo.save_state, cargo.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
@@ -270,6 +275,7 @@ func note(t: String) -> void:
 func markers() -> Array:
 	var out: Array = []
 	out.append_array(jobs.markers())
+	out.append_array(cargo.markers())
 	out.append_array(crew.markers())
 	for km in kit.markers():
 		if km["key"] == "kit_brask":
@@ -296,16 +302,16 @@ func person_items(node: Node) -> Array:
 
 
 func self_items() -> Array:
-	return ground.self_items() + cave.self_items() + combat.self_items() + body.self_items() + kit.self_items() + world.self_items() + crew.self_items()
+	return cargo.self_items() + ground.self_items() + cave.self_items() + combat.self_items() + body.self_items() + kit.self_items() + world.self_items() + crew.self_items()
 
 
 ## hooks the valley asks every frame: walking pace from the load, no running when overloaded, kneel while working
 func speed_factor() -> float:
-	return kit.speed_factor() * body.speed_factor() * ground.speed_factor() * combat.speed_factor() * cave.speed_factor()
+	return kit.speed_factor() * cargo.speed_factor() * body.speed_factor() * ground.speed_factor() * combat.speed_factor() * cave.speed_factor()
 
 
 func can_run() -> bool:
-	return kit.can_run() and body.can_run() and ground.can_run() and combat.can_run() and cave.can_run()
+	return kit.can_run() and cargo.can_run() and body.can_run() and ground.can_run() and combat.can_run() and cave.can_run()
 
 
 ## every step on foot: where he may go (steep ground stops him, ropes let him climb)
@@ -391,18 +397,20 @@ func press(id: String) -> String:
 			sound.muted = false
 			save_now()
 			return "Sound on."
-	if id.begins_with("talk:") or id.begins_with("ask:"):
+	if id.begins_with("talk:") or id.begins_with("ask:") or id.begins_with("say:"):
 		return people.press(id)
 	if id.begins_with("job"):
 		return jobs.press(id)
 	if id.begins_with("crew"):
 		return crew.press(id)
+	if id.begins_with("cargo_"):
+		return cargo.press(id)
 	var head := id.split(":")[0]
 	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "forage", "scrap", "sample", "buy", "sell"]:
 		return body.press(id)
 	if head in ["scan", "scan_life", "scan_focus", "guide", "guide_off"]:
 		return world.press(id)
-	if head in ["status", "fire_rule", "aim", "search", "let_go", "stash", "help_up"]:
+	if head in ["status", "fire_rule", "aim", "search", "let_go", "stash", "help_up", "cover_me", "tactic"]:
 		return combat.press(id)
 	if head.begins_with("cave_") or head in ["lamp_set", "lamp_take"]:
 		return cave.press(id)

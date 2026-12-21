@@ -856,6 +856,12 @@ func _walk(delta: float) -> void:
 			captain.position = np
 		cs.facing = Vector2(dir.x, dir.z)
 		captain.facing = cs.facing
+	# a fight: his aim holds the raider he's on while he walks or stands (a sprint frees him) (gameplay G9)
+	if play != null:
+		var fl: Vector2 = play.combat.face_lock()
+		if fl != Vector2.ZERO:
+			cs.facing = fl
+			captain.facing = fl
 	# in her hold the whole hull hides him: a stronger, cooler ghost so he is easy to find on the cream paint
 	var aboard_ship := in_ship(captain.position) == "hold"
 	if aboard_ship != _ghost_ship:
