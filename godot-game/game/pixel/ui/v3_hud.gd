@@ -31,6 +31,14 @@ var stick_p := Vector2.ZERO
 var stick_v := Vector2.ZERO
 var stick_used := false
 var _stick_finger := -1
+# Version 2's twin sticks in the air (12-21): the right thumb's height stick (up climbs / down sinks in HOVER, the
+# throttle in FLIGHT; sideways slides her), floating where the thumb lands on the right half
+var hstick_on := false
+var hstick_o := Vector2.ZERO
+var hstick_raw := Vector2.ZERO        # -1..1, y up (the thumb's own push, for the drawing)
+var hstick_v := Vector2.ZERO          # shaped (Version 2 stick curve), y up: what the flight core gets
+var _hstick_finger := -1
+var hstick_used := false
 
 # buttons laid out each frame: [{id, rect/centre, r, kind}]
 var _buttons: Array = []
@@ -165,6 +173,8 @@ func _layout() -> void:
 		var hs := minf(pt * 230, mc.y - main_r - pt * 16 - safe_top - pt * 110)
 		var rs := Rect2(Vector2(mc.x - ws * 0.5, mc.y - main_r - pt * 16 - hs), Vector2(ws, hs))
 		_buttons.append({"id": "alt", "kind": "alt", "rect": rs, "c": rs.get_center(), "r": hs * 0.5})
+	elif flying and twin_air():
+		pass                               # the right thumb's height stick floats where it lands (drawn in _draw_hstick)
 	elif flying:
 		# the climb / descend rocker, right above the main button
 		var w := pt * 52
@@ -178,12 +188,26 @@ func _layout() -> void:
 		var h2 := pt * 150
 		var r2 := Rect2(Vector2(mc.x - w2 * 0.5, mc.y - main_r - pt * 16 - h2), Vector2(w2, h2))
 		_buttons.append({"id": "pedal", "kind": "pedal", "rect": r2, "c": r2.get_center(), "r": h2 * 0.5})
+	if flying and main.has_method("flight_pills"):
+		# Version 2's HOVER / FLIGHT button between the sticks, with CPL / DEC and DIR / REL above it (hover only)
+		var pills: Array = main.flight_pills()
+		var pw := pt * 74
+		var ph := pt * 30
+		var py := vs.y - safe_bottom - pt * 20 - ph
+		for pi in pills.size():
+			var pl: Dictionary = pills[pi]
+			var w0 := pw if pi == 0 else pt * 54
+			var rr := Rect2(Vector2(vs.x * 0.5 - w0 * 0.5, py - ph), Vector2(w0, ph))
+			if pi > 0:
+				rr = Rect2(Vector2(vs.x * 0.5 + (-pt * 58 if pi == 1 else pt * 4), py - ph * 2 - pt * 10), Vector2(w0, ph))
+			_buttons.append({"id": pl["id"], "kind": "pill", "rect": rr, "c": rr.get_center(), "r": ph * 0.5,
+				"label": pl["label"], "on": pl.get("on", false), "off": pl.get("off", false)})
 
 
 func _hit(p: Vector2) -> Dictionary:
 	for b in _buttons:
-		if b["kind"] == "rocker" or b["kind"] == "pedal" or b["kind"] == "alt":
-			if (b["rect"] as Rect2).grow(V3Style.pt(6)).has_point(p):
+		if b["kind"] in ["rocker", "pedal", "alt", "pill"]:
+			if (b["rect"] as Rect2).grow(V3Style.pt(6 if b["kind"] != "pill" else 4)).has_point(p):
 				return b
 		elif p.distance_to(b["c"]) <= b["r"] + V3Style.pt(6):
 			return b
@@ -271,6 +295,7 @@ func release_all() -> void:
 		_up(i, _touch[i]["pos"])
 	_touch.clear()
 	_end_stick()
+	_end_hstick()
 	_btn_down.clear()
 	if rocker != 0.0:
 		main._up = 0.0
@@ -315,6 +340,28 @@ func _down(i: int, p: Vector2) -> void:
 		elif b["kind"] == "alt":
 			_alt_at(b, p)
 		return
+	if twin_air():
+		# twin sticks in the air: the right half holds the height stick. Two fingers that land close together while
+		# the first has hardly moved are a pinch (zoom), wherever they are; two thumbs far apart are the two sticks.
+		var close := vsize().x * 0.45
+		for other in [_stick_finger, _hstick_finger, _go_finger()]:
+			if other != -1 and _touch.has(other) and other != i and float(_touch[other]["moved"]) < V3Style.pt(18) \
+					and (_touch[other]["pos"] as Vector2).distance_to(p) < close and _touch[other]["role"] in ["stick", "hstick", "go"]:
+				if other == _stick_finger:
+					_end_stick()
+				elif other == _hstick_finger:
+					_end_hstick()
+				_touch[other]["role"] = "pinch"
+				t["role"] = "pinch"
+				_pinch = {"a": other, "b": i, "d": maxf(p.distance_to(_touch[other]["pos"]), 1.0)}
+				return
+		if p.x > vsize().x * 0.5:
+			if not hstick_on:
+				t["role"] = "hstick"
+				_start_hstick(i, p)
+			else:
+				t["role"] = "world"
+			return
 	var go := _go_finger()
 	if go != -1 and float(_touch[go]["moved"]) < V3Style.pt(18):
 		# tap-to-go: a second finger while the first has hardly moved = a pinch too
@@ -349,6 +396,8 @@ func _move(i: int, p: Vector2) -> void:
 	match t["role"]:
 		"stick":
 			_drag_stick(p)
+		"hstick":
+			_drag_hstick(p)
 		"pinch":
 			_pinch_move()
 		"device":
@@ -377,6 +426,10 @@ func _up(i: int, p: Vector2) -> void:
 	match t["role"]:
 		"stick":
 			_end_stick()
+			if tap:
+				_tap_world(t["start"])
+		"hstick":
+			_end_hstick()
 			if tap:
 				_tap_world(t["start"])
 		"world":
@@ -419,7 +472,10 @@ func _up(i: int, p: Vector2) -> void:
 				pedal = 0.0
 			else:
 				var b := _find(id)
-				if not b.is_empty() and p.distance_to(b["c"]) <= b["r"] + V3Style.pt(18) and not b.get("off", false):
+				var inside := false
+				if not b.is_empty():
+					inside = (b["rect"] as Rect2).grow(V3Style.pt(14)).has_point(p) if b["kind"] == "pill" else p.distance_to(b["c"]) <= b["r"] + V3Style.pt(18)
+				if inside and not b.get("off", false):
 					_press(id)
 		"pinch":
 			# one finger up ends it; the other stays inert until it lifts (it must not start a walk)
@@ -510,6 +566,11 @@ func _drag_stick(p: Vector2) -> void:
 	var dz := 0.1
 	var out := 0.0 if m < dz else pow((m - dz) / (1.0 - dz), 1.2)
 	stick_v = d.normalized() * out if d.length() > 0.001 else Vector2.ZERO
+	var cr = main.get("core")
+	if main.flight.phase == "air" and cr != null and String(main.opts.get("curve", "1")) != "0":
+		# Version 2's stick curve in the air (a half push gives about a fifth: small corrections are easy on a phone)
+		var raw := (d / R).limit_length(1.0)
+		stick_v = StickFeel.radial("L", raw) if (cr.mode == "hover" and cr.directional) else StickFeel.split("L", raw)
 	if driving():
 		# driving: this thumb only steers (left / right); the gas lever is the other thumb
 		var sx := clampf(d.x / R, -1.0, 1.0)
@@ -528,16 +589,110 @@ func _end_stick() -> void:
 		main._stick = Vector2.ZERO
 
 
+## the height stick (twin sticks in the air)
+func twin_air() -> bool:
+	return main.flight.phase == "air" and main.get("core") != null and _ctl() != null and _ctl().twin()
+
+
+func _start_hstick(i: int, p: Vector2) -> void:
+	hstick_on = true
+	_hstick_finger = i
+	hstick_o = p
+	hstick_raw = Vector2.ZERO
+	hstick_v = Vector2.ZERO
+
+
+func _drag_hstick(p: Vector2) -> void:
+	var R := stick_radius()
+	var d := p - hstick_o
+	if d.length() > R * 1.2:
+		hstick_o = p - d.normalized() * R * 1.2
+		d = p - hstick_o
+	hstick_raw = Vector2(d.x, -d.y) / R
+	hstick_raw = hstick_raw.limit_length(1.0)
+	if String(main.opts.get("curve", "1")) != "0":
+		hstick_v = StickFeel.split("R", hstick_raw)
+	else:
+		var dz := 0.1
+		hstick_v = Vector2(0.0 if absf(hstick_raw.x) < dz else hstick_raw.x, 0.0 if absf(hstick_raw.y) < dz else hstick_raw.y)
+	if hstick_raw.length() > 0.2:
+		hstick_used = true
+
+
+func _end_hstick() -> void:
+	hstick_on = false
+	_hstick_finger = -1
+	hstick_raw = Vector2.ZERO
+	hstick_v = Vector2.ZERO
+
+
+## tests: hold the height stick at a push (x right, y up; ZERO lets go)
+func hold_hstick(v: Vector2) -> void:
+	if v == Vector2.ZERO:
+		_end_hstick()
+		return
+	hstick_on = true
+	_hstick_finger = 97
+	hstick_raw = v.limit_length(1.0)
+	hstick_v = StickFeel.split("R", hstick_raw) if String(main.opts.get("curve", "1")) != "0" else hstick_raw
+
+
+func _draw_hstick(c: Control) -> void:
+	if not twin_air() or ring_open or device.is_open():
+		return
+	var R := stick_radius()
+	var vs := vsize()
+	var thr: bool = main.core.mode == "flight"
+	var word := "THROTTLE" if thr else "HEIGHT"
+	if not hstick_on:
+		if hstick_used:
+			return
+		# until he first uses it: a quiet capsule where a right thumb lands, with a word
+		var o := Vector2(vs.x - V3Style.pt(36) - R, vs.y * 0.62)
+		var al := 0.55 + 0.25 * sin(_t * 2.4)
+		var cap := Rect2(o - Vector2(V3Style.pt(22), R), Vector2(V3Style.pt(44), R * 2.0))
+		V3Style.panel(c, cap, Color(0.11, 0.125, 0.14, 0.22 * al), V3Style.a(V3Style.TEXT, 0.35 * al), 22)
+		V3Style.icon(c, "up", o - Vector2(0, R * 0.55), 14, V3Style.a(V3Style.TEXT, 0.5 * al))
+		V3Style.icon(c, "down", o + Vector2(0, R * 0.55), 14, V3Style.a(V3Style.TEXT, 0.5 * al))
+		V3Style.caps(c, Vector2(o.x - R, o.y + R + V3Style.pt(16)), word, 8, V3Style.a(V3Style.TEXT, 0.6 * al), HORIZONTAL_ALIGNMENT_CENTER, R * 2.0)
+		return
+	var o2 := hstick_o
+	c.draw_circle(o2, R, Color(0.11, 0.125, 0.14, 0.34))
+	c.draw_arc(o2, R, 0, TAU, 64, V3Style.a(V3Style.TEXT, 0.5), maxf(1.0, V3Style.pt(1.2)), true)
+	# the up-down line is the one that matters; the sides slide her
+	c.draw_line(o2 + Vector2(0, -R + V3Style.pt(8)), o2 + Vector2(0, R - V3Style.pt(8)), V3Style.a(V3Style.TEXT, 0.22), maxf(1.0, V3Style.pt(1)))
+	V3Style.icon(c, "up", o2 + Vector2(0, -R - V3Style.pt(12)), 12, V3Style.a(V3Style.AMBER if hstick_raw.y > 0.1 else V3Style.TEXT, 0.8))
+	V3Style.icon(c, "down", o2 + Vector2(0, R + V3Style.pt(12)), 12, V3Style.a(V3Style.AMBER if hstick_raw.y < -0.1 else V3Style.TEXT, 0.8))
+	var kp := o2 + Vector2(hstick_raw.x, -hstick_raw.y) * R
+	c.draw_circle(kp, V3Style.pt(21), V3Style.a(V3Style.TEXT, 0.42))
+	c.draw_arc(kp, V3Style.pt(21), 0, TAU, 40, V3Style.a(V3Style.TEXT, 0.85), maxf(1.0, V3Style.pt(1.2)), true)
+	V3Style.caps(c, Vector2(o2.x - R, o2.y + R + V3Style.pt(26)), word, 7.5, V3Style.a(V3Style.TEXT, 0.7), HORIZONTAL_ALIGNMENT_CENTER, R * 2.0, 600)
+
+
+func _draw_pill(c: Control, b: Dictionary) -> void:
+	var r: Rect2 = b["rect"]
+	var down := _btn_down.has(b["id"])
+	var on: bool = b.get("on", false)
+	var off: bool = b.get("off", false)
+	V3Style.panel(c, r.grow(V3Style.pt(1)), Color(0, 0, 0, 0.22), Color(0, 0, 0, 0.0001), 15)
+	var fill := V3Style.a(V3Style.AMBER, 0.92) if on else V3Style.a(V3Style.GLASS if down else V3Style.SMOKE, 0.86)
+	V3Style.panel(c, r, fill, V3Style.a(V3Style.AMBER if (down or on) else V3Style.HAIRLINE, 0.95), 15)
+	var col := V3Style.SMOKE if on else (V3Style.DIM_TEXT if off else V3Style.TEXT)
+	V3Style.caps(c, Vector2(r.position.x, r.get_center().y + V3Style.pt(3.5)), String(b["label"]), 8.5, col, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
+
+
 # ------------------------------------------------------------------ hold ring + taps on the world
 func _holds(delta: float) -> void:
 	for i in _touch:
 		var t: Dictionary = _touch[i]
 		t["t"] = (Time.get_ticks_msec() - int(t["ms"])) / 1000.0
-		if t["role"] in ["stick", "world", "go"] and t["t"] > 0.5 and t["moved"] < V3Style.pt(12) and not ring_open:
+		if t["role"] in ["stick", "world", "go", "hstick"] and t["t"] > 0.5 and t["moved"] < V3Style.pt(12) and not ring_open:
 			var tg := _target_at(t["start"])
 			if tg != "":
 				if t["role"] == "stick":
 					_end_stick()
+				if t["role"] == "hstick":
+					_end_hstick()
 				if t["role"] == "go" and _ctl() != null:
 					_ctl().clear_goto()
 				t["role"] = "held"
@@ -684,7 +839,10 @@ func _draw_all() -> void:
 				_draw_alt(c, b)
 			"pedal":
 				_draw_pedal(c, b)
+			"pill":
+				_draw_pill(c, b)
 	_draw_stick(c)
+	_draw_hstick(c)
 	if _ring_t > 0.01:
 		_draw_ring(c)
 	if _head_t > 0.0 and _head != "":
@@ -793,7 +951,7 @@ func _draw_rocker(c: Control, b: Dictionary) -> void:
 
 func _draw_stick(c: Control) -> void:
 	var R := stick_radius()
-	var flying: bool = main.flight.phase == "air" and not (main.core != null and main.core.directional)
+	var flying: bool = main.flight.phase == "air" and main.core != null and (not main.core.directional or main.core.mode == "flight")
 	if driving():
 		_draw_steer(c, R)
 		return
