@@ -105,6 +105,9 @@ func follow(center: Vector2, view_m: float) -> void:
 		var t := Transform3D(Basis.from_scale(Vector3(cell * NEAR_N, 1, cell * NEAR_N)), Vector3(s.x, 0, s.y))
 		near.transform = t
 		near_h.transform = t
+		# one near cell in from its edge: the far ring fills from there out (its own cells are bigger)
+		var hw := cell * NEAR_N * 0.5 - cell
+		far_mat.set_shader_parameter("hole", Vector4(s.x - hw, s.y - hw, s.x + hw, s.y + hw))
 	var fc := 48.0
 	while fc * FAR_N < view_m * 9.0 and fc < 256.0:
 		fc *= 2.0
