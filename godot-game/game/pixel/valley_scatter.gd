@@ -83,6 +83,11 @@ func _ok(x: float, z: float, clear := 0.0) -> bool:
 		return false
 	if ValleyMap.BUTTE.grow(5.0 + clear).has_point(Vector2(x, z)):
 		return false
+	# the cairn trail from Halden's road to the slot canyon stays open (the Find Kesh walk stopped on rocks 4 times)
+	var ca := Vector2(186.0, -17.0)
+	var cb := Vector2(ValleyMap.CAVE.x - 11.0, ValleyMap.CAVE.y + 8.0)
+	if Geometry2D.get_closest_point_to_segment(Vector2(x, z), ca, cb).distance_to(Vector2(x, z)) < 3.5 + clear:
+		return false
 	if FARM.grow(3.0 + clear).has_point(Vector2(x, z)) or MARKET.grow(3.0 + clear).has_point(Vector2(x, z)):
 		return false
 	return x > ValleyMap.X0 + 4.0 and z > ValleyMap.Z0 + 4.0 and x < ValleyMap.X0 + ValleyMap.W - 4.0 and z < ValleyMap.Z0 + ValleyMap.D - 4.0

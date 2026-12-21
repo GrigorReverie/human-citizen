@@ -68,6 +68,7 @@ func _steer() -> bool:
 		stuck_t += 1
 		if stuck_t == 12:
 			stuck_n += 1
+			print("  held up at (%.1f, %.1f)" % [_cap().x, _cap().z])
 			side_t = 36
 			stuck_t = 0
 	else:
