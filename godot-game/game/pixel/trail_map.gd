@@ -111,7 +111,10 @@ func _stamp(p: Vector2, r: float, v: float, ch: int) -> void:
 	var tc := int(t) & 255
 	var q := (p - origin) / TEXEL
 	var rr := maxf(r / TEXEL * 0.5, 0.5)
-	for xy in _cells(q, rr):
+	var cells := _cells(q, rr)
+	if cells.is_empty():          # outside the square (a far walker): nothing to write, nothing to upload
+		return
+	for xy in cells:
 		var c := img.get_pixel(xy.x, xy.y)
 		if ch == 0:
 			c.g = maxf(v, c.g if _fresh(c.r8, t) else 0.0)

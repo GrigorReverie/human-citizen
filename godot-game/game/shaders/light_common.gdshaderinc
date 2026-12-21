@@ -281,11 +281,23 @@ float hf_march(vec3 wp, vec3 n, vec2 frag) {
 	return occ;
 }
 
+// one ray, no soft rim: for points that are not the top of their cell (walls, the parked ship's sides). Speed pass
+// 12-21 (Grigor "is there a performance review?"): the walls of the parked Brask marched up to nine rays a pixel
+// (their first ray starts inside their own cell, so every one went to the penumbra path): the pad view cost twice
+// the town's. A wall's own light/dark side comes from its normal anyway; a cast shadow on it keeps a crisp edge.
+float hf_march_hard(vec3 wp, vec3 n) {
+	vec3 L = sun_dir;
+	vec3 p = wp + n * 0.12 + L * 0.4;
+	vec2 span;
+	return hf_ray(p, L, hf_rect.w, span);
+}
+
 // 1 = in sun, 0 = in shadow
 float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 	float occ = 0.0;
 	if (hf_mode > 0.5) {
 		bool done = false;
+		bool wall = false;
 		// pixel valley: the flying ship is not in the height buffer, so a live march over her pixels finds nothing
 		// but costs the most (she fills the view); her own paint shading does the work
 		if (ss_ship.w > 0.5 && wp.y > ss_z.z - 0.5 && distance(wp.xz, ss_ship.xy) < ss_ship.z) {
@@ -311,11 +323,13 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 					occ = 1.0 - tex_bspline(hf_mask, muv, float(textureSize(hf_mask, 0).x), 0);
 #endif
 					done = true;
+				} else {
+					wall = true;
 				}
 			}
 		}
 		if (!done) {
-			occ = hf_march(wp, n, frag);
+			occ = wall ? hf_march_hard(wp, n) : hf_march(wp, n, frag);
 		}
 	}
 	occ = max(occ, ss_shadow(wp, n));
