@@ -1172,11 +1172,15 @@ func _draw_cones(c: Control) -> void:
 	var pl = main.get("play")
 	if pl == null or pl.combat == null or ring_open or device.is_open():
 		return
-	if String(pl.combat.status) == "relaxed":
+	var tac: bool = squad != null and squad.tac
+	if String(pl.combat.status) == "relaxed" and not tac:
 		return
 	var cam: Camera3D = main.rig.camera
 	var w := maxf(1.0, V3Style.pt(1))
-	for cn in pl.combat.cones():
+	var all_cones: Array = pl.combat.cones()
+	if tac:
+		all_cones += squad.tac_cones()          # TAC: every view cone, his and the squad's too (V2 sight lines)
+	for cn in all_cones:
 		var at: Vector3 = cn["pos"]
 		var f: Vector2 = cn["facing"]
 		if f.length() < 0.01:
@@ -1185,6 +1189,8 @@ func _draw_cones(c: Control) -> void:
 		var half := deg_to_rad(float(cn["half"]))
 		var reach: float = cn["reach"]
 		var col: Color = {"calm": V3Style.TEXT, "warn": V3Style.AMBER, "alert": V3Style.DANGER}.get(String(cn["state"]), V3Style.TEXT)
+		if cn.get("squad", false):
+			col = V3Style.TEAL.lightened(0.35)
 		var a0 := 0.9 if cn["state"] != "calm" else 0.7
 		var nt: float = float(cn.get("notice", 0.0))
 		if cn["state"] == "calm" and nt > 0.02:
