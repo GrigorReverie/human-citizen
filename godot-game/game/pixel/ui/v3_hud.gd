@@ -133,8 +133,17 @@ func _process(delta: float) -> void:
 	_watch_fingers(delta)
 	_rocker_to_main()
 	_drive_to_main()
+	# Grigor 12-21: "text when talking to someone disappears too fast". A line said to him stays at least as long as
+	# it takes to read, and after that until he taps the screen or walks away from whoever said it (25 s at most)
+	var cap: Node3D = main.get("captain") if main else null
 	for b in bubbles:
 		b["t"] += delta
+		if b.get("hold", false) and b["t"] >= b["life"] and b["t"] < 25.0 and cap != null and typeof(b["who"]) == TYPE_OBJECT \
+				and is_instance_valid(b["who"]) and (b["who"] as Node3D).global_position.distance_to(cap.global_position) < 9.0:
+			b["t"] = b["life"] - 0.001
+			b["held"] = float(b.get("held", 0.0)) + delta
+			if float(b["held"]) > 25.0:
+				b["hold"] = false
 	bubbles = bubbles.filter(func(b): return b["t"] < b["life"] and (typeof(b["who"]) != TYPE_OBJECT or is_instance_valid(b["who"])))
 	_toast_t -= delta
 	_head_t -= delta
@@ -227,6 +236,8 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		_seen_touch = true
 		if e.pressed:
+			for b in bubbles:              # a tap lets held talk lines go (once they have been up long enough to read)
+				b["hold"] = false
 			_down(e.index, e.position)
 		else:
 			_up(e.index, e.position)
@@ -813,6 +824,9 @@ func _tap_world(p: Vector2) -> void:
 # ------------------------------------------------------------------ speech bubbles + toast
 ## someone says something: a bubble over their head (who = their Node3D; null = at the point `at`)
 func say(who: Node3D, name: String, text: String, life := 4.5, kind := "talk") -> void:
+	var words := text.split(" ", false).size()
+	life = maxf(life, 2.5 + 0.38 * words)          # time to read it (about 160 words a minute, plus a glance)
+	var hold: bool = kind == "talk" and who != null and main != null and who != main.get("captain")
 	for b in bubbles:
 		if who != null and typeof(b["who"]) == TYPE_OBJECT and is_instance_valid(b["who"]) and b["who"] == who:
 			b["name"] = name
@@ -820,9 +834,11 @@ func say(who: Node3D, name: String, text: String, life := 4.5, kind := "talk") -
 			b["t"] = 0.0
 			b["life"] = life
 			b["kind"] = kind
+			b["hold"] = hold
+			b["held"] = 0.0
 			return
 	bubbles.append({"who": who, "at": who.global_position if who else Vector3.ZERO, "name": name, "text": text, "t": 0.0,
-		"life": life, "kind": kind})
+		"life": life, "kind": kind, "hold": hold})
 	if bubbles.size() > 4:
 		bubbles.pop_front()
 

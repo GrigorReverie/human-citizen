@@ -170,12 +170,21 @@ func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
 		_cams[1].size = extent
 		_cams[1].far = z1 + 41.0
 		_cams[1].position = c + Vector3(0, -4, 0)
-	if mode == "live":
-		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
-		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, z1, march, 0.0))
 	_dirty = 2
 	_seq += 1
 	_mask_wait = 2
+	if mode == "live":
+		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
+		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, z1, march, 0.0))
+		# Grigor 12-21 (screen recordings, driving and flying): big dark shapes flickered over the land. The new square's
+		# rect went to the shaders at once, but the two passes were redrawn one per frame, so for a frame the bottom
+		# pass still held the OLD square read through the NEW rect: false shadows shaped like the land. When the
+		# square moves, both passes draw this very frame, before the main view, together with their rect.
+		top_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		bot_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_top_seq = _seq
+		_bot_seq = _seq
+		_hold = 1
 
 
 func set_mode(m: String) -> void:
@@ -218,7 +227,14 @@ func mark_added() -> void:
 	_mask_wait = 2
 
 
+var _hold := 0                     # frames to wait after a move before the still mask bakes (passes drawn in frame())
+
+
 func _process(_delta: float) -> void:
+	if _hold > 0:
+		_hold -= 1
+		RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if (mode == "live" and still_shadows and _mask_ok) else 0.0, 0.3, 0.0, 0.0))
+		return
 	# 2026-12-14 (speed round 2): a re-bake draws ONE pass per frame, top and bottom in turn, instead of both passes
 	# twice in a row (a hitch of four full caster passes every time the square moved). If something keeps changing
 	# the passes simply take turns. The still mask keeps its own rect meanwhile, so the ground does not jump.

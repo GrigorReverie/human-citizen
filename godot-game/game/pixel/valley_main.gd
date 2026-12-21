@@ -165,7 +165,17 @@ func _ready() -> void:
 	add_child(cap)
 	cap.setup(str(opts.get("fps", "")), false, self, str(opts.get("idle", "")))
 	pieces.right_axis = Basis(Vector3.UP, rig.yaw).x
+	# V3 clean look (link clean=1, Grigor 12-21 "why is the game not cleanly drawn as these examples"): crisp one-tone
+	# sun shadows (still live: they move with the sun, the ship, the people), lighter contact shade
+	var cl := 1.0 if opts.get("clean", "0") == "1" else 0.0
+	RenderingServer.global_shader_parameter_set("px_clean", Vector4(cl, cl, cl, 0.0))
 	_glow_fixed = scatter.fixed(true)
+	# link ship_at=x,z: the Brask parked somewhere else from the start (to check a landing spot in a shot)
+	if opts.has("ship_at"):
+		var sxz: PackedStringArray = str(opts["ship_at"]).split(",")
+		_ship_at = Vector3(float(sxz[0]), 0, float(sxz[1]))
+		_ship_at.y = ground.height_at(_ship_at.x, _ship_at.z)
+		_set_parked_picture_at(_ship_at)
 	# walk-in buildings (phase 2 round 4): step through a door and the room shows (link walkin=0 off)
 	if opts.get("walkin", "1") != "0":
 		walk_in = (load("res://pixel/walk_in.gd") as GDScript).new()

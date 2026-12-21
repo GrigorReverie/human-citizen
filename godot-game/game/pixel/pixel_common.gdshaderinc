@@ -157,6 +157,6 @@ float px_contact_ao(vec3 p) {
 		float h = hf_dec(texture(hf_top, (q - hf_rect.xy) / hf_rect.z).rg);
 		occ += clamp((h - p.y - 0.2) / (rad * 1.3), 0.0, 1.0);
 	}
-	return 1.0 - clamp(occ / 8.0, 0.0, 1.0) * 0.65;
+	return 1.0 - clamp(occ / 8.0, 0.0, 1.0) * 0.65 * (1.0 - 0.7 * px_clean.y);
 }
 

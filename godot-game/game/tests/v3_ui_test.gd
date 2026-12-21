@@ -81,7 +81,7 @@ func _process(_d):
 		74:
 			touch(1, cap_screen(), false)
 		76:
-			ok(hud.bubbles.size() > 0 and hud.bubbles[-1]["kind"] == "thought", "tap the captain = a thought bubble")
+			ok(hud.bubbles.any(func(bb): return bb["kind"] == "thought"), "tap the captain = a thought bubble")
 			touch(2, cap_screen(), true)
 		100:
 			ok(hud.ring_open and hud.ring_target == "captain", "hold the captain = his ring")

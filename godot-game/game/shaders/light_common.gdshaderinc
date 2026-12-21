@@ -10,6 +10,7 @@ global uniform sampler2D hf_top;
 global uniform sampler2D hf_bot;
 global uniform vec4 hf_rect;          // x0, z0 (world), size (m), steps
 global uniform float hf_mode;         // 0 off, 1 height buffer
+global uniform vec4 px_clean;         // V3 clean look (link clean=1): x crisp one-tone sun shadows, y lighter contact shade, z smaller lamp halos
 global uniform vec3 sun_dir;          // unit vector TOWARDS the sun
 global uniform vec4 sun_color;
 global uniform vec4 sky_color;     // fill from above (cool)
@@ -254,7 +255,7 @@ float hf_march(vec3 wp, vec3 n, vec2 frag) {
 		vec2 span;
 		vec2 sp2;
 		occ = hf_ray(p, L, steps, span);
-		if (span.y > 0.0) {
+		if (span.y > 0.0 && px_clean.x < 0.5) {
 			// soft rim: two side rays (the sun as a disc about 0.5 degrees across), only where the main ray met
 			// something; open ground away from the ship costs one ray as before
 			// the rim is at least about one buffer texel wide, so the texel stair never shows as a jagged edge
@@ -341,6 +342,9 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 	occ = max(occ, cap_shadow(wp, cap5));
 	occ = max(occ, cap_shadow(wp, cap6));
 	occ = max(occ, cap_shadow(wp, cap7));
+	if (px_clean.x > 0.5) {
+		occ = smoothstep(0.3, 0.7, occ);       // clean look: one crisp shadow tone, like the reference art
+	}
 	return 1.0 - occ;
 }
 

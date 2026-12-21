@@ -42,6 +42,7 @@ var _layer: CanvasLayer
 var _rect: ColorRect
 var _mat: ShaderMaterial
 var _scale_before := 1.0
+var fine := 1.0                   # link fine=2: art pixels half the size (HD pixel art, like the reference pictures)
 var smooth_pass := false          # pxp=1: the old full-screen pass with the sub-pixel glide
 var _mode_before := Viewport.SCALING_3D_MODE_BILINEAR
 
@@ -58,6 +59,7 @@ func setup(m: Node, opts: Dictionary) -> void:
 	colour = clampi(int(opts.get("col", "0")), 0, 2)
 	outline = clampi(int(opts.get("ol", "0")), 0, 2)
 	smooth_pass = str(opts.get("pxp", "0")) == "1"
+	fine = clampf(float(opts.get("fine", "1")), 0.5, 3.0)
 	if main.get("outline") != null:
 		var st = main.outline.material_override.get_shader_parameter("strength")
 		_ol_strength = float(st) if st != null else 0.75
@@ -128,7 +130,7 @@ func scale_for(px: Vector2) -> float:
 	var q = main.get("quality")
 	if q != null:
 		k = PIX_QUALITY_K[clampi(q.level, 0, 4)]
-	return clampf(ROWS[pix] * k / maxf(minf(px.x, px.y), 1.0), 0.05, 1.0)
+	return clampf(ROWS[pix] * k * fine / maxf(minf(px.x, px.y), 1.0), 0.05, 1.0)
 
 
 func _tend_auto(delta: float, cam_size: float) -> void:

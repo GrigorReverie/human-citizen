@@ -219,6 +219,19 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	p.add("mesa_butte", Vector3(ValleyMap.MESA.x, Y.call(ValleyMap.MESA.x, ValleyMap.MESA.y), ValleyMap.MESA.y), 1.0)
 	p.add("balanced_rock", Vector3(420, Y.call(420, -330), -330), 1.0)
 	p.add("rock_arch", Vector3(-260, Y.call(-260, -380), -380), 1.0)
+	# Grigor 12-21 (recording at Widow's Gate): it cast no shadow and he walked through its legs. The picture's
+	# feet stand at these ground points (its foot pixels projected through the game camera): solid legs, and
+	# shadow shapes for the legs and the span 20 m up (light passes under it)
+	var back := Vector2(0.70711, -0.70711) * 6.2     # the shapes stand just behind the picture's plane (away from the
+	var lf := Vector2(-268.6, -390.6) + back          # camera), so the rock the picture shows is not inside its own shadow
+	var rf := Vector2(-253.4, -372.2) + back
+	p.caster(Vector3(lf.x, Y.call(lf.x, lf.y), lf.y), 4.6, 21.0)
+	p.caster(Vector3(rf.x, Y.call(rf.x, rf.y), rf.y), 4.8, 22.0)
+	for k in [0.22, 0.4, 0.6, 0.78]:
+		var sp: Vector2 = lf.lerp(rf, k)
+		p.caster(Vector3(sp.x, Y.call(sp.x, sp.y) + 19.5 + 3.0 * (1.0 - k), sp.y), 4.2, 6.5)
+	for ft in [lf - back * 0.8, rf - back * 0.8]:       # the legs' feet, solid
+		solids.append(Rect2(ft.x - 3.2, ft.y - 3.2, 6.4, 6.4))
 	p.add("hoodoo", Vector3(140, Y.call(140, -300), -300), 1.2)
 	p.add("hoodoo", Vector3(980, Y.call(980, -420), -420), 1.0, true)
 	# round 9 (rendered on Grigor's PC): "the Chimneys", three hoodoos between Halden and the cave butte; a small arch
