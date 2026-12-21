@@ -466,8 +466,13 @@ func _shared(delta: float) -> void:
 	var gp := []
 	var gc := []
 	var dark := clampf(night * 1.2 + 0.08, 0.08, 1.0)
+	var shm := 0           # the nearest 3 lamps marked as shadow casters (entry [5]) trace their light on the ground
+	var shn := 0
 	for i in mini(16, lamps.size()):
 		var l: Array = lamps[i][1]
+		if shn < 3 and night > 0.25 and l.size() > 5 and l[5]:
+			shm |= 1 << i
+			shn += 1
 		gp.append(Vector4(l[0].x, l[0].y, l[0].z, l[2]))
 		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
 		gc.append(Vector4(c.r, c.g, c.b, l[3]))
@@ -490,6 +495,7 @@ func _shared(delta: float) -> void:
 		m.set_shader_parameter("glow_p", gp)
 		m.set_shader_parameter("glow_c", gc)
 		m.set_shader_parameter("glow_n", mini(16, lamps.size()))
+		m.set_shader_parameter("glow_sh", shm if opts.get("glowsh", "1") != "0" else 0)
 		m.set_shader_parameter("wind", wind)
 		m.set_shader_parameter("cloud", Vector4(_cloud_off.x, _cloud_off.y, 0.35, 0.28 * (1.0 - night)))
 		m.set_shader_parameter("pushers", push)

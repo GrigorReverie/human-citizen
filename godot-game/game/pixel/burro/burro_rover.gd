@@ -174,10 +174,13 @@ func _paint(mi: MeshInstance3D) -> void:
 func _make_lamps() -> void:
 	for side in [-1.0, 1.0]:
 		var l := Lamp.headlight()
+		# Grigor 12-21 NOTE: headlights should throw shadows like the torch: aimed flatter and further (they dipped
+		# -0.22 and lit only a pool 5-10 m ahead, where things in front threw almost no shadow)
+		l.reach = 38.0
 		l.name = "Headlight"
 		l.on = false
 		add_child(l)
-		l.transform = Transform3D(Basis.looking_at(Vector3(1.0, -0.22, 0.08 * side).normalized(), Vector3.UP), Vector3(3.3, 1.2, 0.66 * side))
+		l.transform = Transform3D(Basis.looking_at(Vector3(1.0, -0.09, 0.08 * side).normalized(), Vector3.UP), Vector3(3.3, 1.2, 0.66 * side))
 		_lamps.append(l)
 	# camp work light high on the scanner mast: an all-round warm pool
 	_camp_lamp = Lamp.new()

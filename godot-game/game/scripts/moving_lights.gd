@@ -40,7 +40,10 @@ func _auto(_dt: float) -> void:
 	var dark: bool = float(main.get("night") if main.get("night") != null else 0.0) > 0.5 or main.get("in_cave_dark") == true
 	if torch:
 		var cap = main.captain
-		torch.on = dark and not (main.get("flight") and main.flight.phase == "air") and not main.get("torch_off")
+		# not while he drives the rover: the headlights light the way (the torch stayed on, aimed wherever he last
+		# faced, often back over the tail)
+		var driving: bool = main.get("rover") != null and main.rover.get("aboard") == true
+		torch.on = dark and not (main.get("flight") and main.flight.phase == "air") and not main.get("torch_off") and not driving
 		var f: Vector2 = cap.facing if cap.get("facing") != null else Vector2(1, 0)
 		var aim := Vector3(f.x, torch_tilt, f.y).normalized()
 		torch.global_basis = Basis.looking_at(aim, Vector3.UP)
@@ -49,6 +52,32 @@ func _auto(_dt: float) -> void:
 		var low: bool = fl.phase == "air" and fl.alt < 90.0
 		for l in landing:
 			l.on = dark and (low or fl.phase == "prep")
+
+
+## the 4 poles nearest the view go to the shaders (pole0..pole3) for exact lamp-ray tests, re-picked 4 times a second
+var _pole_t := 0.0
+var _pole_last: Array = []
+
+
+func _poles(dt: float, at: Vector3, reach: float) -> void:
+	_pole_t -= dt
+	if _pole_t > 0.0 or main == null or main.get("pieces") == null:
+		return
+	_pole_t = 0.25
+	var near: Array = []
+	if used > 0 or float(main.get("night") if main.get("night") != null else 0.0) > 0.2:
+		for v in main.pieces.poles.values():
+			var d := Vector2(v.x - at.x, v.y - at.z).length()
+			if d < reach + 20.0:
+				near.append([d, v])
+		near.sort_custom(func(a, b): return a[0] < b[0])
+	var pick: Array = []
+	for i in 4:
+		pick.append(near[i][1] if i < near.size() else Vector4.ZERO)
+	if pick != _pole_last:
+		_pole_last = pick
+		for i in 4:
+			RenderingServer.global_shader_parameter_set("pole%d" % i, pick[i])
 
 
 func _process(dt: float) -> void:
@@ -80,6 +109,7 @@ func _process(dt: float) -> void:
 		RenderingServer.global_shader_parameter_set("lp%d" % i, Vector4(p.x, p.y, p.z, lamp.reach))
 		RenderingServer.global_shader_parameter_set("ld%d" % i, Vector4(dir.x, dir.y, dir.z, co))
 		RenderingServer.global_shader_parameter_set("lc%d" % i, Vector4(c.r, c.g, c.b, ci))
+	_poles(dt, at, reach)
 	if used != _last:
 		RenderingServer.global_shader_parameter_set("lamp_on", Vector4(used, 0, 0, 0))
 		_last = used

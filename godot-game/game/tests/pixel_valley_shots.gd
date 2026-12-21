@@ -19,6 +19,16 @@ var SHOTS := [
 	["wear_town_noon", {"t": "12", "at": "100,-22", "zoom": "60"}],
 	["wear_town_night", {"t": "22.1", "at": "77,-15", "zoom": "50"}],
 	["wear_town_noon_off", {"t": "12", "at": "100,-22", "zoom": "60", "wear": "0"}],
+	["note_yard_0220", {"t": "2.33", "at": "160,-27", "zoom": "30"}],
+	["note_pole_0005", {"t": "0.1", "at": "98,-18", "zoom": "30"}],
+	["note_rover_hl", {"t": "0.1", "at": "112,-16", "zoom": "30", "rover_at": "112,-16", "rover_h": "3.14159", "drive": "1"}],
+	["note_rover_hl2", {"t": "0.1", "at": "178,-30", "zoom": "30", "rover_at": "178,-30", "rover_h": "3.14159", "drive": "1"}],
+	["note_rover_pole", {"t": "0.1", "at": "137,-20", "zoom": "30", "rover_at": "137,-20", "rover_h": "3.14159", "drive": "1"}],
+	["note_road_night", {"t": "0.1", "at": "121,-17", "zoom": "24", "face": "1,-0.4"}],
+	["dbg_a", {"t": "0.1", "at": "101,-17", "zoom": "24", "face": "1,-0.4", "glowsh": "0"}],
+	["dbg_b", {"t": "0.1", "at": "101,-17", "zoom": "24", "face": "1,-0.4", "torchoff": "1"}],
+	["dbg_h1", {"t": "0.1", "at": "136,-19.1", "zoom": "40", "rover_at": "136,-19.1", "rover_h": "3.14159", "drive": "1"}],
+	["dbg_h2", {"t": "0.1", "at": "126.6,-6", "zoom": "30", "rover_at": "126.6,-6", "rover_h": "1.5708", "drive": "1"}],
 	["note_yard_0738", {"t": "7.63", "at": "170,-28", "zoom": "29"}],
 	["note_yard_2030", {"t": "20.6", "at": "170,-28", "zoom": "29"}],
 	["note_torch_0415", {"t": "4.25", "at": "494,-316", "zoom": "50"}],
@@ -252,6 +262,17 @@ func _process(_d):
 	if f == wait - 30:
 		main.set_meta("seq0", main.hf._seq)
 		main.set_meta("mb0", main.hf.mask_bakes)
+	if SHOTS[i][1].has("face") and f > 5 and f < wait:
+		var fc: PackedStringArray = str(SHOTS[i][1]["face"]).split(",")
+		main.captain.facing = Vector2(float(fc[0]), float(fc[1])).normalized()
+	if SHOTS[i][1].get("torchoff", "") == "1" and f > 5:
+		main.set("torch_off", true)
+	if f == wait - 2 and SHOTS[i][1].has("rover_at"):
+		for l in main.get_tree().get_nodes_in_group("moving_lamp"):
+			if l.on:
+				print("lamp ", l.name, " at ", l.global_position, " dir ", -l.global_basis.z)
+	if f == wait - 2 and SHOTS[i][1].has("face"):
+		print("captain at ", main.captain.global_position, " poles ", main.pieces.poles.size(), " picked ", main.lights._pole_last, " used ", main.lights.used)
 	if f == wait - 40 and SHOTS[i][1].get("shiphide", "") == "1" and main.ship:
 		main.ship.visible = false
 	if f == wait:
