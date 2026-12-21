@@ -742,8 +742,11 @@ func _merge_target(mi: MeshInstance3D) -> String:
 	return "ship"
 
 
+## Packed arrays joined directly (Grigor 12-21: the test link crashed on his iPhone while taking off: the old
+## SurfaceTool join of ~245k vertices took ~56 MB on top for a moment, each time the gear folded). Same mesh, far less
+## memory: one set of packed arrays per target and kind, vertices moved into the target's frame as they are added.
 func _merge_build() -> Array:
-	var tools := {}                     # target -> {"paint": SurfaceTool, "glass": SurfaceTool, "src": [], "idx": {}, "glass_mat": m}
+	var tools := {}                     # target -> {"paint": acc, "glass": acc, "src": [], "idx": {}, "glass_mat": m}
 	for mi in mesh_instances:
 		if not mi.is_visible_in_tree():
 			continue
@@ -755,25 +758,14 @@ func _merge_build() -> Array:
 		var d: Dictionary = tools[t]
 		var ref: Node3D = self if t == "ship" else pivots[t]
 		var xf := ref.global_transform.affine_inverse() * mi.global_transform
+		var nxf := Transform3D(xf.basis.inverse().transposed(), Vector3.ZERO)
 		for s in mi.mesh.get_surface_count():
 			var m: ShaderMaterial = mi.get_surface_override_material(s)
 			var arr := mi.mesh.surface_get_arrays(s)
-			var n: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-			var out := []
-			out.resize(Mesh.ARRAY_MAX)
-			out[Mesh.ARRAY_VERTEX] = arr[Mesh.ARRAY_VERTEX]
-			out[Mesh.ARRAY_NORMAL] = arr[Mesh.ARRAY_NORMAL]
-			out[Mesh.ARRAY_INDEX] = arr[Mesh.ARRAY_INDEX]
-			var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
-			if uv.size() != n:
-				uv.resize(n)
-				uv.fill(Vector2.ZERO)
-			out[Mesh.ARRAY_TEX_UV] = uv
-			var col: PackedColorArray = arr[Mesh.ARRAY_COLOR] if arr[Mesh.ARRAY_COLOR] != null else PackedColorArray()
-			if col.size() != n:
-				col.resize(n)
-				col.fill(Color.WHITE)
-			out[Mesh.ARRAY_COLOR] = col
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var n: int = vs.size()
+			if n == 0:
+				continue
 			var kind := "glass" if m.shader == GLASS else "paint"
 			var id := 0
 			if kind == "paint":
@@ -784,24 +776,83 @@ func _merge_build() -> Array:
 				id = d["idx"][pk]
 			elif d["glass_mat"] == null:
 				d["glass_mat"] = m
-			var uv2 := PackedVector2Array()
-			uv2.resize(n)
-			uv2.fill(Vector2(id, 0))
-			out[Mesh.ARRAY_TEX_UV2] = uv2
-			var one := ArrayMesh.new()
-			one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
 			if d[kind] == null:
-				d[kind] = SurfaceTool.new()
-			(d[kind] as SurfaceTool).append_from(one, 0, xf)
+				d[kind] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "uv2": PackedVector2Array(),
+					"c": PackedColorArray(), "i": PackedInt32Array()}
+			var a: Dictionary = d[kind]
+			# packed arrays are values: take each out, grow it, put it back
+			var av: PackedVector3Array = a["v"]
+			var an: PackedVector3Array = a["n"]
+			var auv: PackedVector2Array = a["uv"]
+			var auv2: PackedVector2Array = a["uv2"]
+			var ac: PackedColorArray = a["c"]
+			var dst: PackedInt32Array = a["i"]
+			var base: int = av.size()
+			av.append_array(xf * vs)
+			var nr = arr[Mesh.ARRAY_NORMAL]
+			if nr != null and (nr as PackedVector3Array).size() == n:
+				an.append_array(nxf * (nr as PackedVector3Array))
+			else:
+				var z := PackedVector3Array()
+				z.resize(n)
+				z.fill(Vector3.UP)
+				an.append_array(z)
+			var uv = arr[Mesh.ARRAY_TEX_UV]
+			if uv != null and (uv as PackedVector2Array).size() == n:
+				auv.append_array(uv)
+			else:
+				var z2 := PackedVector2Array()
+				z2.resize(n)
+				auv.append_array(z2)
+			var u2 := PackedVector2Array()
+			u2.resize(n)
+			u2.fill(Vector2(id, 0))
+			auv2.append_array(u2)
+			var col = arr[Mesh.ARRAY_COLOR]
+			if col != null and (col as PackedColorArray).size() == n:
+				ac.append_array(col)
+			else:
+				var zc := PackedColorArray()
+				zc.resize(n)
+				zc.fill(Color.WHITE)
+				ac.append_array(zc)
+			var ix = arr[Mesh.ARRAY_INDEX]
+			var at := dst.size()
+			if ix != null and (ix as PackedInt32Array).size() > 0:
+				var src_i: PackedInt32Array = ix
+				dst.append_array(src_i)
+				if base > 0:
+					for k in src_i.size():
+						dst[at + k] += base
+			else:
+				dst.resize(at + n)
+				for k in n:
+					dst[at + k] = base + k
+			a["v"] = av
+			a["n"] = an
+			a["uv"] = auv
+			a["uv2"] = auv2
+			a["c"] = ac
+			a["i"] = dst
 	var res := []
 	for t in tools:
 		var d: Dictionary = tools[t]
 		var mesh := ArrayMesh.new()
-		if d["paint"]:
-			(d["paint"] as SurfaceTool).commit(mesh)
-		if d["glass"]:
-			(d["glass"] as SurfaceTool).commit(mesh)
-		res.append({"frame": t, "mesh": mesh, "src": d["src"], "glass_mat": d["glass_mat"], "has_paint": d["paint"] != null})
+		for kind in ["paint", "glass"]:
+			if d[kind] == null:
+				continue
+			var a: Dictionary = d[kind]
+			var out := []
+			out.resize(Mesh.ARRAY_MAX)
+			out[Mesh.ARRAY_VERTEX] = a["v"]
+			out[Mesh.ARRAY_NORMAL] = a["n"]
+			out[Mesh.ARRAY_TEX_UV] = a["uv"]
+			out[Mesh.ARRAY_TEX_UV2] = a["uv2"]
+			out[Mesh.ARRAY_COLOR] = a["c"]
+			out[Mesh.ARRAY_INDEX] = a["i"]
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+			d[kind] = null
+		res.append({"frame": t, "mesh": mesh, "src": d["src"], "glass_mat": d["glass_mat"], "has_paint": mesh.get_surface_count() > 0 and d["src"].size() > 0})
 	return res
 
 
