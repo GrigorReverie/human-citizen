@@ -3,13 +3,16 @@ extends SceneTree
 ## they don't run; going slow they switch between moving and not moving. They should do pretty much what I do."
 ## ALL FOLLOW, then the captain walks slowly, walks, runs, sneaks and stops on the stick; the crew must keep up, run when
 ## he runs, and never stop-start while he keeps moving.
+## Grigor 12-21 23:27Z (video): "always adapt to a proper speed in animations so it doesn't flicker": the crew's
+## gait (stand / walk / run) must hold steady while he keeps one pace, and they turn smoothly, never flick round.
 ## godot --headless --fixed-fps 30 --path . -s res://tests/play_crew_pace_test.gd
 var main
 var f := 0
 var fails := 0
 var t0 := 0
 var leg := ""
-var legs := [["slow", 0.3, 12.0], ["walk", 0.7, 10.0], ["run", 1.0, 12.0], ["sneak", 0.7, 10.0], ["stop", 0.0, 4.0]]
+var legs := [["slow", 0.3, 12.0], ["walk", 0.7, 10.0], ["run", 1.0, 12.0], ["walk2", 0.7, 10.0], ["zigzag", 0.7, 10.0],
+	["stopgo", 0.7, 12.0], ["sneak", 0.7, 10.0], ["stop", 0.0, 4.0]]
 var li := -1
 var stats := {}
 
@@ -37,7 +40,8 @@ func _next() -> void:
 		main.play.press("status:sneak")
 	elif leg == "stop":
 		main.play.press("status:relaxed")
-	stats = {"stops": {}, "moving": {}, "worst_gap": 0.0, "cap_d": 0.0, "crew_d": {}, "last": {}}
+	stats = {"stops": {}, "moving": {}, "worst_gap": 0.0, "cap_d": 0.0, "crew_d": {}, "last": {}, "gait": {}, "gaits": {},
+		"face": {}, "flicks": {}}
 	print("-- %s" % leg)
 
 func _process(_d) -> bool:
@@ -58,7 +62,13 @@ func _process(_d) -> bool:
 	var r := Vector2(cam.x.x, cam.x.z).normalized()
 	var u := Vector2(-cam.z.x, -cam.z.z).normalized()
 	var w := Vector2(-1, 0.15).normalized()
-	main._stick = Vector2(w.dot(r), w.dot(u)).normalized() * float(legs[li][1])
+	var k := f - t0
+	if leg == "zigzag":
+		w = w.rotated(0.6 if (k / 30) % 2 == 0 else -0.6)      # weave left and right each second
+	var push := float(legs[li][1])
+	if leg == "stopgo" and (k / 45) % 2 == 1:
+		push = 0.0                                              # walk 1.5 s, stand 1.5 s
+	main._stick = Vector2(w.dot(r), w.dot(u)).normalized() * push
 	var cp: Vector3 = main.captain.global_position
 	var warm := f - t0 > 75                     # 2.5 s to settle into the new pace
 	for n in _names():
@@ -68,6 +78,16 @@ func _process(_d) -> bool:
 		var last: Vector3 = stats["last"].get(n, p)
 		var moved := Vector2(p.x - last.x, p.z - last.z).length()
 		stats["last"][n] = p
+		var cs: CaptainSprite = main.play.crew.members()[n]["cs"]
+		var g: String = cs.move
+		var fc: Vector2 = cs.facing
+		var lf: Vector2 = stats["face"].get(n, fc)
+		stats["face"][n] = fc
+		if warm and lf != Vector2.ZERO and fc != Vector2.ZERO and absf(lf.angle_to(fc)) > 0.45:
+			stats["flicks"][n] = int(stats["flicks"].get(n, 0)) + 1
+		if warm and stats["gait"].has(n) and stats["gait"][n] != g:
+			stats["gaits"][n] = int(stats["gaits"].get(n, 0)) + 1
+		stats["gait"][n] = g
 		if not warm:
 			continue
 		stats["worst_gap"] = maxf(stats["worst_gap"], gap)
@@ -84,8 +104,20 @@ func _process(_d) -> bool:
 		var line := []
 		for n in _names():
 			line.append("%s %.1f m/s" % [n, float(stats["crew_d"].get(n, 0.0)) / secs])
-		print("  captain %.1f m/s, crew %s, worst gap %.1f m, stops while he moved %s" % [cs, ", ".join(line), stats["worst_gap"], str(stats["stops"])])
-		if leg == "stop":
+		print("  captain %.1f m/s, crew %s, worst gap %.1f m, stops while he moved %s, gait changes %s, facing flicks %s" % [cs,
+			", ".join(line), stats["worst_gap"], str(stats["stops"]), str(stats["gaits"]), str(stats["flicks"])])
+		var flicks := 0
+		for n in stats["flicks"]:
+			flicks += int(stats["flicks"][n])
+		ok(flicks == 0, "%s: nobody snaps round (%s)" % [leg, str(stats["flicks"])])
+		var most := 0
+		for n in stats["gaits"]:
+			most = maxi(most, int(stats["gaits"][n]))
+		var allow := 9 if leg == "stopgo" else 1                 # stop-go: walk/stand each 1.5 s, no more
+		ok(most <= allow, "%s: walk/run/stand holds steady (most changes %d, allowed %d)" % [leg, most, allow])
+		if leg in ["zigzag", "stopgo"]:
+			ok(float(stats["worst_gap"]) < 9.0, "%s: the crew keep up (worst %.1f m from him)" % [leg, stats["worst_gap"]])
+		elif leg == "stop":
 			for n in _names():
 				ok(float(stats["crew_d"].get(n, 0.0)) / secs < 0.3, "%s stands when he stands" % n)
 		else:
