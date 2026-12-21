@@ -17,8 +17,9 @@ var chunks := {}                 # key -> Node3D
 var _quad: QuadMesh
 var _cone: Mesh
 var _dome: Mesh
+var _post: Mesh
 var _cur := {}                   # atlas -> Array of [Transform3D, Color, Color] while a chunk is being filled
-var _cur_sh := {"cone": [], "dome": []}
+var _cur_sh := {"cone": [], "dome": [], "post": []}
 var _cur_key: Variant = null
 var _cur_cards: Array = []       # ship height cards (top-down outline in the shadow buffer) for this chunk
 var shadows := true
@@ -26,6 +27,10 @@ var shadows := true
 ## so rocks and trunks can be solid and cover, and brush the rover drives over can be flattened in its MultiMesh
 var obs := {}                    # chunk key -> Array
 var _cur_obs: Array = []
+## thin poles (street lamp shafts): lamp rays test them exactly (MovingLights hands the nearest to the shaders as
+## pole0..pole3), since a 0.3 m pole is only 2-3 texels of the height buffer and marched rays stepped over it
+const POLES := {"town_lamp": [0.16, 6.0], "lamp_post": [0.12, 4.0]}   # id -> [radius, height] (m)
+var poles := {}                  # Vector2i (dm) -> Vector4(x, z, radius, top y)
 var right_axis := Vector3(0.70711, 0, -0.70711)   # the camera's right on the ground; the scene sets it from its camera
 
 
@@ -75,6 +80,13 @@ func _init() -> void:
 	s.rings = 5
 	s.is_hemisphere = true
 	_dome = s
+	var po := CylinderMesh.new()       # a pole's shaft / a lamp head (unit radius and height, base at its origin)
+	po.top_radius = 1.0
+	po.bottom_radius = 1.0
+	po.height = 1.0
+	po.radial_segments = 6
+	po.rings = 1
+	_post = po
 
 
 func has(id: String) -> bool:
@@ -99,7 +111,7 @@ func caster(p: Vector3, r: float, h: float) -> void:
 func begin_chunk(key: Variant) -> void:
 	_cur_key = key
 	_cur = {}
-	_cur_sh = {"cone": [], "dome": []}
+	_cur_sh = {"cone": [], "dome": [], "post": []}
 	_cur_cards = []
 	_cur_obs = []
 
@@ -134,10 +146,20 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 		_cur[at] = []
 	_cur[at].append([Transform3D(b, o), colr, custom])
 	_cur_obs.append([id, p, k, at, _cur[at].size() - 1])
-	if shadows and d.has("top"):
+	if POLES.has(id):
+		var pr: Array = POLES[id]
+		poles[Vector2i(roundi(p.x * 10.0), roundi(p.z * 10.0))] = Vector4(p.x, p.z, pr[0] * k, p.y + pr[1] * k)
+	if shadows and POLES.has(id):
+		# a street lamp's top-down picture is its arm and head, and the buffer keeps no underside for a picture, so
+		# it stood as a 1.6 m wall from the ground up: torches threw a wide broken shadow behind it. Just the thin
+		# shaft instead (a head hung in the air still shadowed the torch: the buffer kept no gap under it by the pole)
+		var pq: Array = POLES[id]
+		var ph: float = pq[1] * k
+		_cur_sh["post"].append(Transform3D(Basis.from_scale(Vector3(pq[0] * k, ph, pq[0] * k)), p + Vector3(0, ph * 0.5 - 0.05, 0)))
+	elif shadows and d.has("top"):
 		_cur_cards.append([d["top"], p, k])
 	var fr: float = float(d["footprint_r"]) * k
-	if shadows and fr > 0.05 and hgt > 0.4 and not d.has("top"):     # pictures with a top card cast their true shape
+	if shadows and fr > 0.05 and hgt > 0.4 and not d.has("top") and not POLES.has(id):     # pictures with a top card cast their true shape
 		var kind: String = d["kind"]
 		var up: bool = kind == "tree" or (kind == "plant" and hgt > 2.0) or kind == "prop" and hgt > 1.4 and fr < 0.3
 		if up:
@@ -173,13 +195,13 @@ func end_chunk() -> Node3D:
 		mi.set_meta("atlas", at)
 		node.add_child(mi)
 	if hmat != null:
-		for kind in ["cone", "dome"]:
+		for kind in ["cone", "dome", "post"]:
 			var ts: Array = _cur_sh[kind]
 			if ts.is_empty():
 				continue
 			var mm2 := MultiMesh.new()
 			mm2.transform_format = MultiMesh.TRANSFORM_3D
-			mm2.mesh = _cone if kind == "cone" else _dome
+			mm2.mesh = _cone if kind == "cone" else (_dome if kind == "dome" else _post)
 			mm2.instance_count = ts.size()
 			for i in ts.size():
 				mm2.set_instance_transform(i, ts[i])

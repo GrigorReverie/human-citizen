@@ -31,7 +31,13 @@ var _was_aboard := false
 ## Version 2's squad play (scripts/people.gd send / formation / _station / _run_then + ui/order_panel.gd), round G9 12-21:
 var sel := {}                  ## name -> true: picked for the next order (none picked = everyone out)
 var form := "line"             ## line | column | wedge | spread: how they stand at a spot and walk behind him
-var careful := false           ## walk, never run
+var careful := false           ## walk, never run (on their own moves: following him they keep his pace)
+const RUN_MAX := 5.6            ## following: a touch faster than his run (5.0) so they close a gap
+const ACCEL := 7.0              ## m/s2 speeding up, and DECEL slowing down: no snap between standing and moving
+const DECEL := 10.0
+var _mv := {}                   ## name -> current speed (m/s), eased
+var _cap_prev := Vector3.INF
+var cap_spd := 0.0              ## his ground speed, smoothed (tests read it)
 var stance_of := {}            ## name -> relaxed | sneak | combat
 var act := {}                  ## name -> what they are doing, in words
 var _rel := {}                 ## name -> Vector2: their place kept round him (V2 "rel": he walks, the formation walks)
@@ -127,6 +133,15 @@ func _process(delta: float) -> void:
 			nd.visible = true
 		flown.clear()
 	_was_vis = cap.visible
+	# his pace (Grigor 12-21: they should run when he runs and walk as slow as he walks, without stop-start)
+	var cp := cap.global_position
+	var s_now := 0.0
+	if _cap_prev != Vector3.INF and delta > 0.0 and cap.visible:
+		s_now = Vector2(cp.x - _cap_prev.x, cp.z - _cap_prev.z).length() / delta
+		if s_now > 12.0:
+			s_now = 0.0                    # a jump (respawn, set down), not a pace
+	cap_spd = lerpf(cap_spd, s_now, minf(1.0, delta * 8.0))
+	_cap_prev = cp
 	var rv = rover()
 	# he gets into the rover while they follow: they climb in too (the rover's MOUNT UP takes "order" people)
 	if rv.aboard and not _was_aboard and orders.values().has("follow"):
@@ -181,16 +196,33 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var stop := 1.6 if ord == "come" and fg == null else 0.5
 	if ord in ["goto", "station"] and fg == null:
 		stop = STATION_SLACK
-	if d.length() > stop:
-		var far := d.length() > (5.0 if ord in ["goto", "station"] else 9.0)
-		spd = RUN if (far or fg != null) and not careful else WALK
+	var cur: float = _mv.get(n, 0.0)
+	var dist := d.length()
+	var want := 0.0
+	var pace := ord in ["follow", "come"] and fg == null and cap.visible
+	if pace:
+		# keep his pace: his speed plus a catch-up for how far they are off their place, easing in as they reach it.
+		# Standing, they only set off once he has moved off a little (no shuffle on the spot); walking, they keep
+		# walking with him however slow (12-21: at a slow walk they used to step, stop, step, stop)
+		var go := dist > stop * 2.0 or (cur > 0.05 and dist > stop * 0.5) or (cap_spd > 0.15 and dist > stop)
+		if go:
+			var lim := RUN_MAX
+			if stance_of.get(n, "relaxed") == "sneak" and dist < 9.0:
+				lim = maxf(cap_spd, WALK * 0.7) + 0.4       # low and slow with him, but they don't lose him
+			want = minf(cap_spd + maxf(dist - stop * 0.5, 0.0) * 0.9, lim)
+	elif dist > stop:
+		var far := dist > (5.0 if ord in ["goto", "station"] else 9.0)
+		want = RUN if (far or fg != null) and not careful else WALK
 		if stance_of.get(n, "relaxed") == "sneak" and not far:
-			spd = WALK * 0.7                 # low and slow, but they don't lose him (V2 _station runs when far)
+			want = WALK * 0.7                # low and slow, but they don't lose him (V2 _station runs when far)
+	cur = move_toward(cur, want, (ACCEL if want > cur else DECEL) * delta)
+	if dist > 0.05 and cur > 0.01:
+		spd = cur
 		var dir := d.normalized()
 		var moved := false
 		for turn in [0.0, 0.7, -0.7, 1.4, -1.4]:
 			var dd := dir.rotated(turn)
-			var np := nd.global_position + Vector3(dd.x, 0, dd.y) * minf(spd * delta, d.length())
+			var np := nd.global_position + Vector3(dd.x, 0, dd.y) * minf(spd * delta, dist)
 			if not main._solid(np) and main.ground.kinds_at(np.x, np.z).g < 0.45:
 				nd.global_position = np
 				cs.facing = dd
@@ -198,6 +230,12 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 				break
 		if not moved:
 			spd = 0.0
+			cur = 0.0
+	else:
+		cur = 0.0
+	_mv[n] = cur
+	if spd > 0.0 or dist > stop:
+		pass
 	elif ord == "goto" and fg == null:
 		_arrive(n, c)
 	elif ord == "come" and fg == null:

@@ -7,6 +7,7 @@
 uniform vec4 glow_p[16];          // xyz position, w reach (m)
 uniform vec4 glow_c[16];          // rgb colour x power, w flicker amount
 uniform int glow_n = 0;
+uniform int glow_sh = 0;           // bit i: glow lamp i casts traced shadows on the ground (the nearest few)
 uniform vec4 wind = vec4(1.0, 0.0, 0.4, 0.0);     // xz direction, strength 0..1, gust phase
 uniform vec4 cloud = vec4(0.0, 0.0, 0.0, 0.0);    // xz drift offset (m), cover 0..1, darkness
 uniform vec4 pushers[4];          // xz position, radius (m), strength (captain, crew, ship downwash)

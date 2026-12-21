@@ -308,7 +308,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	var cl := ValleyMap.CLEARING
 	var fire := camp_fire()
 	p.add("camp_fire", Vector3(fire.x, Y.call(fire.x, fire.y), fire.y), 1.0)
-	lamps.append([Vector3(fire.x, Y.call(fire.x, fire.y) + 0.6, fire.y), Color(1.0, 0.55, 0.22) * 1.4, 11.0, 0.35])     # 12-20: was 2.0 (burnt out white at night)
+	lamps.append([Vector3(fire.x, Y.call(fire.x, fire.y) + 0.6, fire.y), Color(1.0, 0.55, 0.22) * 1.4, 11.0, 0.35, false, true])     # 12-20: was 2.0 (burnt out white at night)
 	# the clearing's own furniture: mossy boulders and a stump at its rim, a log someone sat on by the lamps
 	for e in [["mossy_boulder", 0.6, 36.0, 1.3], ["mossy_boulder", 2.2, 38.0, 1.0], ["granite_boulder", 3.9, 35.0, 1.1], ["shelf_stump", 5.0, 30.0, 1.0], ["mossy_log", 1.4, 22.0, 1.0], ["slab_stack", 4.6, 39.0, 0.9]]:
 		var ex: float = cl.x + cos(e[1]) * e[2]
@@ -565,7 +565,7 @@ func _market(lamps: Array, Y: Callable) -> void:
 	var m := MARKET.get_center()
 	put.call("mkt_lanterns", m.x, m.y + 8.5)
 	for lx in [m.x - 2.0, m.x + 2.0]:
-		lamps.append([Vector3(lx, Y.call(lx, m.y + 8.5) + 2.6, m.y + 8.7), Color(1.0, 0.74, 0.40) * 0.7, 6.0, 0.0])
+		lamps.append([Vector3(lx, Y.call(lx, m.y + 8.5) + 2.6, m.y + 8.7), Color(1.0, 0.74, 0.40) * 0.7, 6.0, 0.0, false, true])
 	put.call("mkt_awning", m.x - 3.0, m.y + 4.0)
 	solids.append(Rect2(m.x - 3.0 - 1.3, m.y + 4.0 + 0.55 - 0.3, 2.6, 0.6))     # the stall's counter
 	put.call("mkt_foodcart", m.x + 2.5, m.y + 4.5, 1.8, 0.9)
@@ -623,7 +623,7 @@ func _security(lamps: Array, Y: Callable) -> void:
 	put.call("sec_watchtower", 32.0, -46.0, 2.8, 2.8)
 	put.call("sec_fence", 174.5, -57.5, 8.2, 0.3)
 	put.call("sec_spotmast", 181.5, -43.0, 1.2, 1.2)
-	lamps.append([Vector3(181.5, Y.call(181.5, -43.0) + 6.7, -42.6), Color(1.0, 0.92, 0.75) * 1.2, 14.0, 0.0])
+	lamps.append([Vector3(181.5, Y.call(181.5, -43.0) + 6.7, -42.6), Color(1.0, 0.92, 0.75) * 1.2, 14.0, 0.0, false, true])
 	put.call("sec_barrier", 186.0, -11.5, 4.2, 0.8)
 	put.call("sec_barrier", 186.0, -20.5, 4.2, 0.8, true)
 	var c := RUINS + Vector2(-20.0, 18.0)
@@ -1002,7 +1002,7 @@ func _halden(lamps: Array, Y: Callable) -> void:
 		# door lamps: a warm pool on the step (local x east, local y north = game -z)
 		for dl in b[3]:
 			var lp := Vector3(x + dl[0], Y.call(x, z) + 2.4, z - dl[1] + 0.6)
-			lamps.append([lp, Color(1.0, 0.72, 0.40) * dl[2], 7.0, 0.0])
+			lamps.append([lp, Color(1.0, 0.72, 0.40) * dl[2], 7.0, 0.0, false, true])
 			doors.append(Vector3(x + dl[0], Y.call(x, z), z - dl[1] + 1.4))
 	# round 9: the signpost's little lamp
 	lamps.append([Vector3(39.0, Y.call(39.0, -11.5) + 3.1, -11.3), Color(1.0, 0.74, 0.42) * 0.8, 5.0, 0.0])
@@ -1017,7 +1017,7 @@ func _halden(lamps: Array, Y: Callable) -> void:
 	for lx in [44.0, 62.0, 86.0, 106.0, 126.0, 148.0]:
 		var lz := ValleyMap.ROAD_Z - 3.6
 		p.add("town_lamp", Vector3(lx, Y.call(lx, lz), lz), 1.0)
-		lamps.append([Vector3(lx, Y.call(lx, lz) + 5.8, lz + 1.0), Color(1.0, 0.78, 0.48) * 1.8, 13.0, 0.0])
+		lamps.append([Vector3(lx, Y.call(lx, lz) + 5.8, lz + 1.0), Color(1.0, 0.78, 0.48) * 1.8, 13.0, 0.0, false, true])
 
 
 ## round 11 ground dressing (PC-rendered flat pieces): cracked mud pans where the creek floods in spring, white salt

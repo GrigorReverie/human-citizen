@@ -54,6 +54,35 @@ vec3 lin(vec3 c) {
 	return pow(c, vec3(2.2));
 }
 
+// the glow lamps lighting the ground; the nearest few street lamps, floodlights and fires (bits of glow_sh) trace
+// their rays through the height buffer like the torch, so the truck, barrels and benches under a street lamp throw a
+// shadow across the ground (Grigor 12-21 NOTE "some objects don't cast shadows like the truck and the barrels or the
+// bench"). 14 steps: these lamps reach 7-18 m
+vec3 glow_light_sh(vec3 wp, vec3 n, float t) {
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 16; i++) {
+		if (i >= glow_n) {
+			break;
+		}
+		vec3 to = glow_p[i].xyz - wp;
+		float d = length(to);
+		float r = glow_p[i].w;
+		if (d < r) {
+			vec3 L = to / max(d, 0.01);
+			float fall = 1.0 / (1.0 + d * d * 9.0 / (r * r)) * (1.0 - smoothstep(r * 0.6, r, d));
+			float ndl = smoothstep(-0.2, 0.6, dot(n, L)) * 0.7 + 0.3;
+			float fl = 1.0 - glow_c[i].w * (0.5 + 0.5 * sin(t * 13.0 + float(i) * 7.1) * sin(t * 7.3 + float(i)));
+			vec3 add = glow_c[i].rgb * fall * ndl * fl;
+			if (((glow_sh >> i) & 1) == 1 && dot(add, vec3(1.0)) > 0.01) {
+				vec3 o = wp + n * 0.25 + L * 0.35;
+				add *= mix(0.12, 1.0, lamp_ray_n(o, glow_p[i].xyz - o, max(d - 0.35, 0.01), 14, 1.5));
+			}
+			sum += add;
+		}
+	}
+	return sum;
+}
+
 void fragment() {
 	vec2 xz = wpos.xz;
 	if (xz.x > hole.x && xz.x < hole.z && xz.y > hole.y && xz.y < hole.w) {
@@ -175,7 +204,7 @@ void fragment() {
 	float vis = px_sun(lp, n, FRAGCOORD.xy) * cloud_shade(xz);
 	float cao = px_contact_ao(lp);
 	vec3 o = paint_light_dir(base, n, vis, sun_dir) * cao   // the land takes the true low sun: ripples and slopes rake
-		 + base * (lamp_light(lp + n * 0.05, n) + glow_light(lp, n, TIME)) * mix(1.0, cao, 0.4);
+		 + base * (lamp_light(lp + n * 0.05, n) + glow_light_sh(lp, n, TIME)) * mix(1.0, cao, 0.4);
 	o += vec3(1.0, 0.70, 0.36) * lens * pad_lit * 1.4;
 	// water (phase 2 round 4): a creek you can see into and that mirrors its banks.
 	//  depth bands  - the bed shows through the shallows (tinted teal), deeper water darkens in a few stepped bands

@@ -10,6 +10,10 @@ global uniform sampler2D hf_top;
 global uniform sampler2D hf_bot;
 global uniform vec4 hf_rect;          // x0, z0 (world), size (m), steps
 global uniform float hf_mode;         // 0 off, 1 height buffer
+global uniform vec4 pole0;             // thin poles near the view (street lamp shafts): x, z, radius, top y; radius 0 =
+global uniform vec4 pole1;             // unused. Lamp rays test them exactly (a 0.3 m pole is only 2-3 texels of the
+global uniform vec4 pole2;             // height buffer, so the marched rays stepped over it: Grigor 12-21 NOTE "the
+global uniform vec4 pole3;             // shadow ... from the street light isn't accurate to a pole and is chopped")
 global uniform vec4 px_clean;         // V3 clean look (link clean=1): x crisp one-tone sun shadows, y lighter contact shade, z smaller lamp halos
 global uniform vec3 sun_dir;          // unit vector TOWARDS the sun
 global uniform vec4 sun_color;
@@ -350,17 +354,41 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 
 // 1 = the lamp sees this point, 0 = something in the height buffer stands between (the last metre by the lamp is
 // skipped, so a lamp fixed under a hull is not blocked by its own ship)
-float lamp_ray(vec3 p, vec3 to, float d) {
+// 1 = the segment p .. p + L t passes a pole below its top
+float pole_hit(vec3 p, vec3 L, float t, vec4 c) {
+	if (c.z <= 0.0) {
+		return 0.0;
+	}
+	vec2 dd = L.xz * t;
+	float l2 = dot(dd, dd);
+	float s = l2 > 1.0e-6 ? clamp(dot(c.xy - p.xz, dd) / l2, 0.0, 1.0) : 0.0;
+	if (distance(p.xz + dd * s, c.xy) > c.z) {
+		return 0.0;
+	}
+	return p.y + L.y * t * s < c.w ? 1.0 : 0.0;
+}
+
+// skip_r > 0: the part of the ray within skip_r metres (across the ground) of the lamp is not tested, so a lamp
+// hung on an arm is not shadowed by its own pole, nor a door lamp by its own wall
+float lamp_ray_n(vec3 p, vec3 to, float d, int steps, float skip_r) {
 	if (hf_mode < 0.5) {
 		return 1.0;
 	}
 	vec3 L = to / d;
 	float t_end = max(d - 1.2, 0.0);
+	if (skip_r > 0.0) {
+		t_end = min(t_end, max(d * (1.0 - skip_r / max(length(to.xz), 0.001)), 0.0));
+	}
+	if (pole_hit(p, L, t_end, pole0) + pole_hit(p, L, t_end, pole1) + pole_hit(p, L, t_end, pole2) + pole_hit(p, L, t_end, pole3) > 0.5) {
+		return 0.0;
+	}
 	float e0 = 0.15;
-	// Grigor 12-21 NOTE: long torch shadows "break in pieces". 16 steps spread wider and wider skipped thin blockers
-	// on long rays: 24 steadier steps
-	for (int i = 0; i < 24; i++) {
-		float e1 = t_end * pow((float(i) + 1.0) / 24.0, 1.15);
+	float fs = float(steps);
+	for (int i = 0; i < 32; i++) {
+		if (i >= steps) {
+			break;
+		}
+		float e1 = t_end * pow((float(i) + 1.0) / fs, 1.15);
 		if (e1 <= e0) {
 			continue;
 		}
@@ -373,6 +401,14 @@ float lamp_ray(vec3 p, vec3 to, float d) {
 		e0 = e1;
 	}
 	return 1.0;
+}
+
+// 1 = the lamp sees this point, 0 = something in the height buffer (or a pole) stands between (the last metre by
+// the lamp is skipped, so a lamp fixed under a hull is not blocked by its own ship).
+// Grigor 12-21 NOTE: long torch shadows "break in pieces". 16 steps spread wider and wider skipped thin blockers
+// on long rays: 24 steadier steps
+float lamp_ray(vec3 p, vec3 to, float d) {
+	return lamp_ray_n(p, to, d, 24, 0.0);
 }
 
 vec3 lamp_one(vec3 wp, vec3 n, vec4 p, vec4 d, vec4 c) {
