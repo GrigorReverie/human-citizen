@@ -29,6 +29,10 @@ var SHOTS := [
 	["dbg_b", {"t": "0.1", "at": "101,-17", "zoom": "24", "face": "1,-0.4", "torchoff": "1"}],
 	["dbg_h1", {"t": "0.1", "at": "136,-19.1", "zoom": "40", "rover_at": "136,-19.1", "rover_h": "3.14159", "drive": "1"}],
 	["dbg_h2", {"t": "0.1", "at": "126.6,-6", "zoom": "30", "rover_at": "126.6,-6", "rover_h": "1.5708", "drive": "1"}],
+	["dbg_can1", {"t": "6", "at": "139,-39", "zoom": "24", "pos": "139,-39"}],
+	["dbg_can2", {"t": "6", "at": "139,-39", "zoom": "24", "pos": "140.5,-40.5"}],
+	["dbg_w1", {"t": "22.5", "at": "139,-39", "zoom": "24", "pos": "139,-39", "nohud2": "1"}],
+	["dbg_w2", {"t": "22.5", "at": "139,-39", "zoom": "24", "pos": "139.37,-39.21", "nohud2": "1"}],
 	["note_yard_0738", {"t": "7.63", "at": "170,-28", "zoom": "29"}],
 	["note_yard_2030", {"t": "20.6", "at": "170,-28", "zoom": "29"}],
 	["note_torch_0415", {"t": "4.25", "at": "494,-316", "zoom": "50"}],
@@ -265,6 +269,9 @@ func _process(_d):
 	if SHOTS[i][1].has("face") and f > 5 and f < wait:
 		var fc: PackedStringArray = str(SHOTS[i][1]["face"]).split(",")
 		main.captain.facing = Vector2(float(fc[0]), float(fc[1])).normalized()
+	if SHOTS[i][1].has("pos") and f > 5:
+		var pc: PackedStringArray = str(SHOTS[i][1]["pos"]).split(",")
+		main.captain.global_position = Vector3(float(pc[0]), main.captain.global_position.y, float(pc[1]))
 	if SHOTS[i][1].get("torchoff", "") == "1" and f > 5:
 		main.set("torch_off", true)
 	if f == wait - 2 and SHOTS[i][1].has("rover_at"):

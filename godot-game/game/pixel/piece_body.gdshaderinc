@@ -44,7 +44,9 @@ void vertex() {
 	float up = max(vy, 0.0);
 	float k = up * up;
 	float t = TIME;
-	vec2 bend = push_bend(base.xz) * 0.9;
+	// only swaying things (grass, brush) bend away from people and the ship's downwash. Grigor 12-21 (recordings at
+	// Widow's Gate and in the cantina): stiff pictures bent too, so a whole building sheared while he walked by
+	vec2 bend = push_bend(base.xz) * 0.9 * (1.0 - stiff);
 	float sx = wind_sway(base.xz, t + COLOR.g * 6.28) * sway * 0.35;
 	// run over (trail map): a swaying plant lies down flat and leans away, then stands back up over a minute or so
 	float tr = sway > 0.01 ? trail_trample(base.xz) : 0.0;

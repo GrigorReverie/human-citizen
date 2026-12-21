@@ -130,7 +130,11 @@ func scale_for(px: Vector2) -> float:
 	var q = main.get("quality")
 	if q != null:
 		k = PIX_QUALITY_K[clampi(q.level, 0, 4)]
-	return clampf(ROWS[pix] * k * fine / maxf(minf(px.x, px.y), 1.0), 0.05, 1.0)
+	# a whole number of screen pixels per art pixel. Grigor 12-21 (recording in the cantina): "the building is
+	# warping when I'm moving". At 3.14 screen pixels per art pixel the stretch made some art pixels 3 wide and some
+	# 4, so every step of the camera re-cut the picture and lines breathed and slid
+	var per := roundf(maxf(minf(px.x, px.y), 1.0) / maxf(ROWS[pix] * k * fine, 1.0))
+	return clampf(1.0 / maxf(per, 1.0), 0.05, 1.0)
 
 
 func _tend_auto(delta: float, cam_size: float) -> void:
