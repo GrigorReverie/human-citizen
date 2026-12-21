@@ -87,7 +87,7 @@ func layout() -> void:
 		return
 	var pt := V3Style.unit
 	var x: float = pt * 30
-	tac_c = Vector2(x, hud.safe_top + pt * 112)       # under the device button, clear of the toasts
+	tac_c = Vector2(x, hud.safe_top + pt * 128)       # under the device button, clear of the toasts
 	tac_r = pt * 19
 	if not tac:
 		staged = {}
