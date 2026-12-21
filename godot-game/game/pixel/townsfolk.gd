@@ -12,6 +12,7 @@ extends Node3D
 const WAKE_R := 190.0
 const CENTER := Vector2(108, -28)
 const LOOK_R := 7.0
+const HOLD_R := 5.0               # a walker he comes this close to waits for him (slice polish 12-21)
 const WALK := 1.25
 
 ## [skin, hair, jacket, trousers, harness] as painted (display space, about as bright as the captain's own
@@ -159,6 +160,11 @@ func _walk(f: Dictionary, delta: float, near: bool) -> float:
 		if legs.is_empty():
 			f["wait"] = 2.0
 			return 0.0
+	# slice polish 12-21 (gameplay): someone he walks right up to waits for him (so a tap can reach them on the phone),
+	# and stays a moment after he steps back
+	if near and main.captain.visible and (f["p"] as Vector2).distance_to(Vector2(main.captain.global_position.x, main.captain.global_position.z)) < HOLD_R:
+		f["wait"] = 3.0
+		return 0.0
 	if near and f.get("paused", 0.0) <= 0.0 and _rng.randf() < 0.5:
 		f["paused"] = 1.0
 		f["wait"] = _rng.randf_range(1.2, 2.4)     # stop and look at the stranger
