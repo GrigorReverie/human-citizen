@@ -24,6 +24,7 @@ var _was_parked := true
 var _gust := 0.0
 var _gust_goal := 0.3
 var _gust_t := 0.0
+var baked := 0                  ## how many sounds came from files (tests)
 var _seen_feet := {}            ## CaptainSprite -> last foot_side (so a held value is one step, not many)
 
 
@@ -241,10 +242,26 @@ func _combat() -> void:
 		_shot(sh, cp)
 
 
-# ------------------------------------------------------------------ sound baking kept light (world thread 12-20: the
-# 4 ms a frame bake cost ~10 fps for the first 20 s). 1 ms a frame while he moves or flies, the full 4 ms only while
-# he stands still on foot (nothing on screen is moving fast then).
+# ------------------------------------------------------------------ the kit comes baked (stability round 12-21)
+# Making a sound from maths took up to 35 ms for one sound (a hitch you can see) and ~2.5 s in all, several times that
+# in a phone browser. tools/bake_sounds.gd bakes the same recipes into small QOA files (pixel/sound/kit/), so here they
+# are only loaded, a few per frame (under 0.5 ms each). A sound with no file (a recipe added since the bake) is still
+# made from maths, and only while he stands still on foot.
 func _build(budget_us: int) -> void:
+	var t0 := Time.get_ticks_usec()
 	var st = main.get("_stick")
 	var still: bool = main.captain.visible and not (st is Vector2 and (st as Vector2).length() > 0.08)
-	super._build(budget_us if still else mini(budget_us, 1000))
+	var cap := budget_us if still else mini(budget_us, 1000)
+	while not _queue.is_empty() and Time.get_ticks_usec() - t0 < cap:
+		var j: Array = _queue[0]
+		var path := "res://pixel/sound/kit/%s_%d.res" % [j[0], j[1]]
+		if ResourceLoader.exists(path):
+			_queue.pop_front()
+			_streams["%s:%d" % [j[0], j[1]]] = load(path)
+			baked += 1
+		elif still:
+			_queue.pop_front()
+			_streams["%s:%d" % [j[0], j[1]]] = SoundKit.build(j[0], j[1])
+		else:
+			break
+

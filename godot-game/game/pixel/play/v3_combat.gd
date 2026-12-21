@@ -141,7 +141,7 @@ func _y(x: float, z: float) -> float:
 
 # ------------------------------------------------------------------ the camp
 func _build() -> void:
-	if _built:
+	if _built or not play.on("combat"):          # play_off=combat: no camp, no raiders
 		return
 	_built = true
 	main.pieces.begin_chunk("scour")
