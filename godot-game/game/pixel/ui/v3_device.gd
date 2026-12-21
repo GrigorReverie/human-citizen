@@ -46,6 +46,10 @@ var kit_focus := ""                  # the store shown above the pack on KIT (""
 var _sel := {}                       # KIT: the item picked {store, id}
 var _scroll := {}                    # list screens: tab -> scroll offset (game px)
 var _content := {}                   # list screens: tab -> content height last drawn
+var _clip := Rect2()                 # KIT's two fields: while one is drawn, the body is that field (and _skey its scroll)
+var _skey := ""
+var _fields := {}                    # "kit_top" / "kit_bot" -> Rect2 (scroll areas, from the last draw)
+var _drag_key := {}                  # finger -> which field it scrolls
 var _list_drag := {}                 # finger -> last y while scrolling a list
 const PLACE_ICON := {"pad": "pad", "town": "town", "water": "water", "cave": "cave", "view": "eye", "wreck": "wreck", "camp": "camp", "hostile": "danger"}
 
@@ -156,7 +160,7 @@ func sheet() -> Rect2:
 	if vs.x > vs.y * 1.1:
 		var w := vs.x * 0.5
 		return Rect2(Vector2(vs.x - (w + m) * k, m + hud.safe_top), Vector2(w, vs.y - m * 2 - hud.safe_top))
-	var h := vs.y * 0.54
+	var h := vs.y * (0.74 if tab == "kit" else 0.54)       # KIT holds two fields: a taller sheet
 	return Rect2(Vector2(m, vs.y - (h + hud.safe_bottom) * k), Vector2(vs.x - m * 2, h))
 
 
@@ -176,6 +180,8 @@ func _tabbar() -> Rect2:
 
 
 func _body() -> Rect2:
+	if _clip.size.y > 0.0:
+		return _clip
 	var s := sheet()
 	var top := _header().end.y
 	return Rect2(Vector2(s.position.x + V3Style.pt(8), top), Vector2(s.size.x - V3Style.pt(16), _tabbar().position.y - top - V3Style.pt(4)))
@@ -327,7 +333,12 @@ func waypoint_line() -> String:
 # ------------------------------------------------------------------ touches (from V3Hud)
 func touch_down(i: int, p: Vector2) -> void:
 	_tap_ok[i] = p
-	if tab != "map" and _body().has_point(p):
+	if tab == "kit" and not _fields.is_empty():
+		for k in _fields:
+			if (_fields[k] as Rect2).has_point(p):
+				_list_drag[i] = p.y
+				_drag_key[i] = k
+	elif tab != "map" and _body().has_point(p):
 		_list_drag[i] = p.y
 	if tab == "map" and _map_rect().has_point(p):
 		_drag[i] = p
@@ -341,8 +352,10 @@ func touch_move(i: int, p: Vector2) -> void:
 		_tap_ok.erase(i)
 	if _list_drag.has(i):
 		if not _tap_ok.has(i):
-			var room := maxf(0.0, float(_content.get(tab, 0.0)) - _body().size.y + V3Style.pt(10))
-			_scroll[tab] = clampf(float(_scroll.get(tab, 0.0)) - (p.y - float(_list_drag[i])), 0.0, room)
+			var key := String(_drag_key.get(i, tab))
+			var bh: float = (_fields[key] as Rect2).size.y if _fields.has(key) else _body().size.y
+			var room := maxf(0.0, float(_content.get(key, 0.0)) - bh + V3Style.pt(10))
+			_scroll[key] = clampf(float(_scroll.get(key, 0.0)) - (p.y - float(_list_drag[i])), 0.0, room)
 		_list_drag[i] = p.y
 		return
 	if not _drag.has(i):
@@ -365,6 +378,7 @@ func touch_up(i: int, p: Vector2) -> void:
 	var tap := _tap_ok.has(i)
 	_tap_ok.erase(i)
 	_list_drag.erase(i)
+	_drag_key.erase(i)
 	_drag.erase(i)
 	if _drag.size() < 2:
 		_pinch = {}
@@ -724,14 +738,16 @@ func _vis(r: Rect2) -> bool:
 
 
 func _top() -> float:
-	return _body().position.y + V3Style.pt(4) - float(_scroll.get(tab, 0.0))
+	var key := _skey if _skey != "" else tab
+	return _body().position.y + V3Style.pt(4) - float(_scroll.get(key, 0.0))
 
 
 func _done(y: float) -> void:
-	_content[tab] = y - _top() + V3Style.pt(8)
+	var key := _skey if _skey != "" else tab
+	_content[key] = y - _top() + V3Style.pt(8)
 	# a hint that there is more below
 	var b := _body()
-	if _content[tab] > b.size.y + float(_scroll.get(tab, 0.0)) + V3Style.pt(4):
+	if _content[key] > b.size.y + float(_scroll.get(key, 0.0)) + V3Style.pt(4):
 		var cx := b.get_center().x
 		var yy := b.end.y - V3Style.pt(5)
 		_front.draw_polyline(PackedVector2Array([Vector2(cx - V3Style.pt(6), yy - V3Style.pt(4)), Vector2(cx, yy), Vector2(cx + V3Style.pt(6), yy - V3Style.pt(4))]), V3Style.a(V3Style.AMBER, 0.9), maxf(1.0, V3Style.pt(1.4)))
@@ -904,110 +920,225 @@ func _kit_other(inv: Dictionary) -> String:
 	return keys[0]
 
 
+## KIT, split in two (Grigor 12-21 23:16Z: "two separated top and bottom fields for what's on me and what am I looking
+## at, whether it is a cargo hold or a box"): ON YOU on top (the pack, what he wears), LOOKING AT below (the store in
+## reach: her hold, lockers, the rover's box ...). Every grid shows the store's real spaces, and an item that takes two
+## spaces spans two ("if something is taking more than one box space, it should be ... displayed").
 func _draw_kit(c: Control) -> void:
-	var b := _body()
+	_clip = Rect2()
+	_skey = ""
+	_fields = {}
+	var full := _body()
 	var pl = _play()
-	var y := _top()
 	if pl == null:
-		y = _para(c, y + V3Style.pt(10), "Starting kit: torch, water, med kit.", V3Style.DIM_TEXT)
-		_done(y)
+		_para(c, _top() + V3Style.pt(10), "Starting kit: torch, water, med kit.", V3Style.DIM_TEXT)
 		return
 	var inv: Dictionary = pl.inventory()
-	var pace := "Carrying %.1f kg · pace %d%%" % [float(inv["carried_kg"]), int(round(float(inv["speed"]) * 100.0))]
+	var other := _kit_other(inv)
+	var head := V3Style.pt(24)
+	var mid := full.position.y + full.size.y * 0.5
+	var bar_h := V3Style.pt(46) if not _sel.is_empty() and other != "" else 0.0
+	# ---- ON YOU (top field: its title stays, the rest scrolls inside the field)
+	var pk: Dictionary = inv["stores"]["pack"]
+	_clip = full
+	_field_head(c, full.position.y, "ON YOU", "%s · %d of %d spaces" % [String(inv["pack"]["name"]), int(pk["used"]), int(pk["cap"])])
+	_clip = Rect2(Vector2(full.position.x, full.position.y + head), Vector2(full.size.x, mid - full.position.y - head - V3Style.pt(6)))
+	_skey = "kit_top"
+	_fields["kit_top"] = _clip
+	var y := _top()
+	var pace := "%.1f kg · pace %d%%" % [float(inv["carried_kg"]), int(round(float(inv["speed"]) * 100.0))]
 	if not inv["can_run"]:
 		pace += " · too heavy to run"
-	y = _para(c, y, pace, V3Style.AMBER if not inv["can_run"] else V3Style.DIM_TEXT, 9.5)
-	var other := _kit_other(inv)
-	if other == "":
-		y = _para(c, y, "Nothing else in reach. Her lockers are at the Brask's ramp; the rover has a box.", V3Style.DIM_TEXT, 9.5)
-	else:
-		# the stores in reach: one at a time, chips to switch
-		var keys: Array = (inv["stores"] as Dictionary).keys().filter(func(k): return k != "pack")
-		var x := b.position.x
-		for k in keys:
-			var st: Dictionary = inv["stores"][k]
-			var tw := V3Style.caps_width(String(st["title"]), 8, 600) + V3Style.pt(18)
-			if x + tw > b.end.x:
-				x = b.position.x
-				y += V3Style.pt(30)
-			var r := Rect2(Vector2(x, y), Vector2(tw, V3Style.pt(24)))
-			if _vis(r):
-				c.draw_style_box(V3Style.box(V3Style.a(V3Style.AMBER if k == other else V3Style.GLASS, 0.9 if k == other else 0.4), V3Style.a(V3Style.HAIRLINE, 0.8), 5), r)
-				V3Style.caps(c, r.position + Vector2(V3Style.pt(9), V3Style.pt(15.5)), String(st["title"]), 8, V3Style.SMOKE if k == other else V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
-				_rows.append([r, "kitsel:" + String(k)])
-			x += tw + V3Style.pt(6)
-		y += V3Style.pt(30)
-		y = _grid(c, y, inv["stores"][other], other)
-	var pk: Dictionary = inv["stores"]["pack"]
-	y = _section(c, y, "%s · %d/%d" % [String(inv["pack"]["name"]), int(pk["used"]), int(pk["cap"])])
+	y = _para(c, y, pace, V3Style.AMBER if not inv["can_run"] else V3Style.DIM_TEXT, 9)
 	y = _grid(c, y, pk, "pack")
 	var worn: Dictionary = inv["worn"]
-	y = _section(c, y, "Wearing · " + String(inv["outfit"]))
-	for slot in worn:
-		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(38))), "suit", String(worn[slot]["name"]), String(slot).capitalize(), "p:kit_strip:" + String(slot) if not (inv["lockers"] as Dictionary).is_empty() else "")
-		y += V3Style.pt(43)
+	if (inv["lockers"] as Dictionary).is_empty():
+		y = _para(c, y, "Wearing: " + String(inv["outfit"]), V3Style.DIM_TEXT, 9)
+	else:
+		for slot in worn:
+			var rr0 := Rect2(Vector2(_clip.position.x, y), Vector2(_clip.size.x, V3Style.pt(34)))
+			if _vis(rr0):
+				_list_row(c, rr0, "suit", String(worn[slot]["name"]), String(slot).capitalize(), "p:kit_strip:" + String(slot))
+			y += V3Style.pt(38)
+	_done(y)
+	# ---- the line between the two fields
+	c.draw_line(Vector2(full.position.x - V3Style.pt(4), mid), Vector2(full.end.x + V3Style.pt(4), mid), V3Style.a(V3Style.AMBER, 0.55), maxf(1.0, V3Style.pt(1.2)))
+	# ---- LOOKING AT (bottom field)
+	_clip = full
+	_skey = ""
+	var ost: Dictionary = inv["stores"].get(other, {})
+	_field_head(c, mid + V3Style.pt(4), "LOOKING AT", "" if other == "" else "%s · %d of %d spaces" % [String(ost["title"]), int(ost["used"]), int(ost["cap"])])
+	_clip = Rect2(Vector2(full.position.x, mid + V3Style.pt(4) + head), Vector2(full.size.x, full.end.y - mid - V3Style.pt(4) - head - bar_h))
+	_skey = "kit_bot"
+	_fields["kit_bot"] = _clip
+	y = _top()
+	if other == "":
+		y = _para(c, y, "Nothing in reach. Her lockers and hold are at the Brask's ramp; the rover has a box; crates and caches open when you stand by them.", V3Style.DIM_TEXT, 9.5)
+	else:
+		var keys: Array = (inv["stores"] as Dictionary).keys().filter(func(k): return k != "pack")
+		if keys.size() > 1:
+			# more than one store in reach: chips to switch which one he looks at
+			var x := _clip.position.x
+			for k in keys:
+				var st: Dictionary = inv["stores"][k]
+				var tw := V3Style.caps_width(String(st["title"]), 8, 600) + V3Style.pt(18)
+				if x + tw > _clip.end.x:
+					x = _clip.position.x
+					y += V3Style.pt(30)
+				var r := Rect2(Vector2(x, y), Vector2(tw, V3Style.pt(24)))
+				if _vis(r):
+					c.draw_style_box(V3Style.box(V3Style.a(V3Style.AMBER if k == other else V3Style.GLASS, 0.9 if k == other else 0.4), V3Style.a(V3Style.HAIRLINE, 0.8), 5), r)
+					V3Style.caps(c, r.position + Vector2(V3Style.pt(9), V3Style.pt(15.5)), String(st["title"]), 8, V3Style.SMOKE if k == other else V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+					_rows.append([r, "kitsel:" + String(k)])
+				x += tw + V3Style.pt(6)
+			y += V3Style.pt(30)
+		y = _grid(c, y, ost, other)
 	for lk in inv["lockers"]:
 		var L: Dictionary = inv["lockers"][lk]
 		if (L["pieces"] as Array).is_empty():
 			continue
 		y = _section(c, y, String(L["title"]))
 		for pc in L["pieces"]:
-			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(38))), "suit", String(pc["name"]), "Wear", "p:kit_wear:" + String(pc["id"]))
+			var rr1 := Rect2(Vector2(_clip.position.x, y), Vector2(_clip.size.x, V3Style.pt(38)))
+			if _vis(rr1):
+				_list_row(c, rr1, "suit", String(pc["name"]), "Wear", "p:kit_wear:" + String(pc["id"]))
 			y += V3Style.pt(43)
-	_done(y + (V3Style.pt(50) if not _sel.is_empty() else 0.0))
-	# the picked item: a move bar pinned to the bottom of the screen (on top of the list)
+	_done(y)
+	_clip = Rect2()
+	_skey = ""
+	var b := full
+	# the picked item: a move bar pinned to the bottom of the sheet
 	if not _sel.is_empty() and other != "":
 		var to := other if _sel["store"] == "pack" else "pack"
 		var nm := Items.name_of(_sel["id"])
+		var sz := Items.size_of(_sel["id"])
 		var bar := Rect2(Vector2(b.position.x - V3Style.pt(4), b.end.y - V3Style.pt(46)), Vector2(b.size.x + V3Style.pt(8), V3Style.pt(46)))
 		c.draw_rect(bar, V3Style.a(V3Style.SMOKE, 0.97))
 		c.draw_line(bar.position, Vector2(bar.end.x, bar.position.y), V3Style.a(V3Style.HAIRLINE, 0.8), maxf(1.0, V3Style.pt(1)))
 		var bw := (b.size.x - V3Style.pt(6)) / 3.0
-		V3Style.caps(c, Vector2(b.position.x, bar.get_center().y + V3Style.pt(3.5)), nm, 8.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, bw, 600)
+		V3Style.caps(c, Vector2(b.position.x, bar.get_center().y - V3Style.pt(1)), nm, 8.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, bw, 600)
+		var fits: bool = _free_of(inv["stores"][to]) >= sz
+		V3Style.caps(c, Vector2(b.position.x, bar.get_center().y + V3Style.pt(11)), ("%d SPACES" % sz) if sz > 1 else "1 SPACE", 7, V3Style.AMBER if fits else V3Style.DANGER, HORIZONTAL_ALIGNMENT_LEFT, bw, 600)
 		var r1 := Rect2(Vector2(b.position.x + bw + V3Style.pt(3), bar.position.y + V3Style.pt(7)), Vector2(bw, V3Style.pt(32)))
 		var r2 := Rect2(Vector2(r1.end.x + V3Style.pt(3), r1.position.y), Vector2(bw, V3Style.pt(32)))
-		for pair in [[r1, "INTO PACK" if to == "pack" else "PUT AWAY", "kitmove:1"], [r2, "ALL OF IT", "kitmove:all"]]:
+		for pair in [[r1, ("INTO PACK" if to == "pack" else "PUT AWAY") if fits else "NO ROOM", "kitmove:1"], [r2, "ALL OF IT", "kitmove:all"]]:
 			var rr: Rect2 = pair[0]
-			c.draw_style_box(V3Style.box(V3Style.a(V3Style.AMBER, 0.95), Color(0, 0, 0, 0), 6), rr)
-			V3Style.caps(c, Vector2(rr.position.x, rr.get_center().y + V3Style.pt(4)), pair[1], 8.5, V3Style.SMOKE, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 600)
+			var off: bool = not fits
+			c.draw_style_box(V3Style.box(V3Style.a(V3Style.GLASS if off else V3Style.AMBER, 0.95), Color(0, 0, 0, 0), 6), rr)
+			V3Style.caps(c, Vector2(rr.position.x, rr.get_center().y + V3Style.pt(4)), pair[1], 8.5, V3Style.DIM_TEXT if off else V3Style.SMOKE, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 600)
 			_rows.push_front([rr, pair[2]])
 
 
-## a box as a 6-column grid of item cells (picture, count); returns the y below it
+## a field's title: the big word on the left (ON YOU / LOOKING AT), the store and its spaces on the right
+func _field_head(c: Control, y: float, word: String, info: String) -> float:
+	var b := _body()
+	if y >= b.position.y - V3Style.pt(2) and y + V3Style.pt(20) <= b.end.y:
+		V3Style.caps(c, Vector2(b.position.x + V3Style.pt(2), y + V3Style.pt(15)), word, 9.5, V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+		if info != "":
+			V3Style.caps(c, Vector2(b.position.x, y + V3Style.pt(15)), info, 8, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - V3Style.pt(2), 600)
+	return y + V3Style.pt(24)
+
+
+func _free_of(st: Dictionary) -> int:
+	return int(st.get("cap", 0)) - int(st.get("used", 0))
+
+
+## a store as its real spaces, 6 to a row: every item sits in as many spaces as it takes (a med kit spans two), the
+## spaces still free are empty outlines. Big stores (more than 48 spaces: her hold) show one tile per kind with its
+## count instead of every space, and the free spaces as a number. Returns the y below it.
 func _grid(c: Control, y: float, st: Dictionary, key: String) -> float:
 	var b := _body()
 	var cols := 6
 	var gap := V3Style.pt(5)
 	var cell := (b.size.x - gap * (cols - 1)) / cols
 	var items: Array = st["items"]
-	var rows := maxi(1, int(ceil(items.size() / float(cols))))
-	var area := Rect2(Vector2(b.position.x, y), Vector2(b.size.x, rows * (cell + gap)))
+	var cap := int(st.get("cap", 0))
+	var big := cap > 48
+	# the tiles: [id, n shown, size]
+	var tiles := []
+	for it in items:
+		var sz := Items.size_of(String(it["id"]))
+		if big:
+			tiles.append([String(it["id"]), int(it["n"]), mini(sz, cols)])
+		else:
+			for k in int(it["n"]):
+				tiles.append([String(it["id"]), 1, mini(sz, cols)])
+	# first fit, row by row; the spaces past the store's size are not drawn
+	var spaces := cap if not big else 0
+	var rows := maxi(1, int(ceil(maxf(spaces, 1) / float(cols))))
+	var occ := {}
+	var placed := []
+	for t in tiles:
+		var put := -1
+		var r0 := 0
+		while put < 0:
+			if r0 >= rows:
+				rows += 1
+			for cx in cols - int(t[2]) + 1:
+				var free := true
+				for d in int(t[2]):
+					if occ.has(r0 * cols + cx + d):
+						free = false
+						break
+				if free:
+					put = r0 * cols + cx
+					break
+			if put < 0:
+				r0 += 1
+		for d in int(t[2]):
+			occ[put + d] = true
+		placed.append([t, put])
+	var pos := func(k: int) -> Vector2: return Vector2(b.position.x + (k % cols) * (cell + gap), y + (k / cols) * (cell + gap))
+	# the free spaces (where something picked would fit: a warmer outline)
+	var sel_sz := Items.size_of(_sel["id"]) if not _sel.is_empty() and _sel["store"] != key else 0
+	var fits := sel_sz > 0 and _free_of(st) >= sel_sz
+	var shown_free := 0
 	for k in rows * cols:
-		var r := Rect2(Vector2(b.position.x + (k % cols) * (cell + gap), y + (k / cols) * (cell + gap)), Vector2(cell, cell))
+		if occ.has(k) or (not big and shown_free >= cap - int(st.get("used", 0))):
+			continue
+		if big:
+			break
+		shown_free += 1
+		var r := Rect2(pos.call(k), Vector2(cell, cell))
+		if _vis(r):
+			var col := V3Style.a(V3Style.AMBER, 0.55) if fits else V3Style.a(V3Style.HAIRLINE, 0.5)
+			c.draw_style_box(V3Style.box(V3Style.a(V3Style.GLASS, 0.18), col, 5), r)
+	for pt_ in placed:
+		var t: Array = pt_[0]
+		var k: int = pt_[1]
+		var w: float = cell * int(t[2]) + gap * (int(t[2]) - 1)
+		var r := Rect2(pos.call(k), Vector2(w, cell))
 		if not _vis(r):
 			continue
-		var has := k < items.size()
-		var picked: bool = has and not _sel.is_empty() and _sel["store"] == key and _sel["id"] == items[k]["id"]
-		c.draw_style_box(V3Style.box(V3Style.a(V3Style.GLASS, 0.45 if has else 0.18), V3Style.a(V3Style.AMBER if picked else V3Style.HAIRLINE, 1.0 if picked else 0.5), 5), r)
-		if not has:
-			continue
-		var it: Dictionary = items[k]
-		var tex := _item_art(String(it["id"]))
+		var id := String(t[0])
+		var picked: bool = not _sel.is_empty() and _sel["store"] == key and _sel["id"] == id
+		c.draw_style_box(V3Style.box(V3Style.a(V3Style.GLASS, 0.55), V3Style.a(V3Style.AMBER if picked else V3Style.HAIRLINE, 1.0 if picked else 0.7), 5), r)
+		var tex := _item_art(id)
 		if tex != null:
-			var ir := r.grow(-V3Style.pt(4))
+			var ir := Rect2(r.get_center() - Vector2(cell, cell) * 0.5, Vector2(cell, cell)).grow(-V3Style.pt(4))
 			c.draw_texture_rect(tex, ir, false)
 		else:
-			V3Style.icon(c, ITEM_ICON.get(String(it["id"]), "cargo"), r.get_center(), 18, V3Style.TEXT)
-		if int(it["n"]) > 1:
-			var ns := "%d" % int(it["n"])
+			V3Style.icon(c, ITEM_ICON.get(id, "cargo"), r.get_center(), 18, V3Style.TEXT)
+		if int(t[2]) > 1:
+			# how many spaces it takes: one small pip per space, bottom left
+			for d in int(t[2]):
+				c.draw_circle(r.position + Vector2(V3Style.pt(6) + d * V3Style.pt(6), r.size.y - V3Style.pt(6)), V3Style.pt(1.8), V3Style.a(V3Style.AMBER, 0.9))
+		if int(t[1]) > 1:
+			var ns := "%d" % int(t[1])
 			var nw := V3Style.text_size(ns, 9, 600).x
 			V3Style.text(c, Vector2(r.end.x - nw - V3Style.pt(4), r.end.y - V3Style.pt(4)), ns, 9, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
-		_rows.append([r, "kitcell:%s:%s" % [key, String(it["id"])]])
+		_rows.append([r, "kitcell:%s:%s" % [key, id]])
+	var area := Rect2(Vector2(b.position.x, y), Vector2(b.size.x, rows * (cell + gap)))
 	if _vis(Rect2(area.position, Vector2(area.size.x, minf(area.size.y, V3Style.pt(10))))):
 		_rows.append([area, "kitarea:" + key])
-	if items.is_empty() and _vis(Rect2(Vector2(b.position.x, y), Vector2(b.size.x, cell))):
-		V3Style.caps(c, Vector2(b.position.x, y + cell * 0.5 + V3Style.pt(3)), "Empty", 8, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 600)
-	return y + rows * (cell + gap) + V3Style.pt(4)
+	var yy := y + rows * (cell + gap)
+	if big:
+		yy = _para(c, yy, "%d spaces free." % _free_of(st), V3Style.DIM_TEXT, 9)
+	elif sel_sz > 0 and not fits:
+		yy = _para(c, yy, "%s takes %d spaces; %d free here." % [Items.name_of(_sel["id"]), sel_sz, _free_of(st)], V3Style.DANGER, 9)
+	elif items.is_empty() and cap == 0:
+		yy = _para(c, yy, "Nothing here.", V3Style.DIM_TEXT, 9)
+	return yy + V3Style.pt(4)
 
 
 func _kit_tap(id: String) -> void:
@@ -1046,9 +1177,13 @@ func _kit_tap(id: String) -> void:
 
 func _move(from: String, to: String, id: String, n: int) -> void:
 	var pl = _play()
+	var dest: Dictionary = pl.inventory()["stores"].get(to, {})
 	var t: String = pl.press("kit_move:%s:%s:%s:%d" % [from, to, id, n])
+	if t == "No room." and not dest.is_empty():
+		# say why: what it takes against what is free (Grigor 12-21: "2 empty spaces ... it says no more space")
+		t = "%s takes %d spaces; %s has %d free." % [Items.name_of(id), Items.size_of(id), String(dest.get("title", "it")), _free_of(dest)]
 	if t != "":
-		hud.toast(t, 2.0)
+		hud.toast(t, 2.5)
 	# keep it picked while some is left where it was
 	var left := false
 	for it in pl.inventory()["stores"].get(from, {}).get("items", []):
