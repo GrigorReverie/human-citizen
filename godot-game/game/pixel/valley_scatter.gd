@@ -314,6 +314,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_pens(Y)
 	_geology(Y)
 	_yards(Y)
+	_trail_kit(Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -1026,3 +1027,17 @@ func _yards(Y: Callable) -> void:
 	put.call("yd_swing", 150.0, 10.0)
 	put.call("yd_spools", 164.0, -8.0, Rect2(-1.2, -0.6, 2.4, 1.2))
 	put.call("yd_cooker", 66.0, -27.0)
+
+
+## round 13c what travellers leave along the worn path from the pad to the forest (trailkit.py, PC-rendered): carved
+## distance posts at its bends, waymark cairns, a wayside shrine, a handcart that broke down, a water cache, a stone
+## seat with a shade cloth, a signal mirror, an old tent ring off the path. All on its south (camera) side.
+func _trail_kit(Y: Callable) -> void:
+	for e in [["trl_distpost", 260.0, 178.0], ["trl_distpost", 520.0, 163.0], ["trl_distpost", 900.0, 153.0],
+			["trl_cairn", 400.0, 171.0], ["trl_cairn", 1100.0, 109.0], ["trl_shrine", 700.0, 163.0],
+			["trl_cart", 620.0, 168.0], ["trl_cache", 1000.0, 131.0], ["trl_seat", 1200.0, 87.0],
+			["trl_mirror", 1450.0, 80.0], ["trl_tentring", 800.0, 140.0]]:
+		var x: float = e[1]
+		var z: float = e[2]
+		if _ok(x, z, 1.0):
+			p.add(e[0], Vector3(x, Y.call(x, z), z), 1.0)
