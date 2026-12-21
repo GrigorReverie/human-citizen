@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>Human Citizen: pixel valley test</title>
+		<meta name="claude:search" content="A playable test scene of a top-down pixel art sci-fi game. Walk a small captain around a desert valley with a landing pad, a parked cargo ship, a creek, a cave, a crash site and a forest clearing, change the time of day, and fly the ship. Isometric 3/4 pixel art with dynamic light and shadows.">
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #242424;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<script>try{var __as=navigator.audioSession;if(__as){__as.type='ambient';['pointerdown','touchend','keydown'].forEach(function(e){addEventListener(e,function(){try{__as.type='ambient'}catch(x){}},true)})}}catch(e){}</script><meta name="apple-mobile-web-app-capable" content="yes"><style>body{background:#1f2023}</style>
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+<script>
+// The engine (gzipped) and the game pack are shipped as base64 text pieces; hand them to the engine as if fetched whole.
+(function(){
+  var cache = {};
+  function bytes(t){ var s = atob(t), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  async function text(u){ var r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return await r.text(); }
+  async function wasm(){
+    var bin = bytes(await text('wasm.gz.b64.txt'));
+    var ds = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return await new Response(ds).arrayBuffer();
+  }
+  async function pck(){
+    var parts = await Promise.all(['pck0.b64.txt', 'pck1.b64.txt'].map(text));
+    return await new Blob(parts.map(bytes)).arrayBuffer();
+  }
+  var of = window.fetch;
+  window.fetch = function(input, init){
+    var url = (typeof input === 'string' ? input : (input && input.url) || '').split('?')[0];
+    var name = url.endsWith('index.wasm') ? 'wasm' : url.endsWith('index.pck') ? 'pck' : '';
+    if (name) {
+      cache[name] = cache[name] || (name === 'wasm' ? wasm() : pck());
+      return cache[name].then(function(buf){
+        return new Response(buf, {status: 200, headers: {'Content-Type': name === 'wasm' ? 'application/wasm' : 'application/octet-stream', 'Content-Length': String(buf.byteLength)}});
+      });
+    }
+    return of.apply(this, arguments);
+  };
+})();
+</script>
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck": 22778044,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	<!--HCFB-->
+<!-- Test builds only (Grigor 12-21 04:41Z): a NOTE button over the game. It grabs this frame (or a 6 s film strip)
+     plus where he is from the game (pixel/feedback.gd), takes a typed or spoken note (the phone keyboard's mic) and
+     sends it: the picture as an asset, the whole report as a db row (feedback/<id>), the note to Claude. -->
+<style>
+#hcfb-btn{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:8px;z-index:20;display:none;align-items:center;gap:5px;
+ padding:6px 11px;border-radius:16px;border:1px solid rgba(240,230,210,.35);background:rgba(18,20,24,.62);color:#efe6d4;
+ font:600 11px/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#hcfb-btn.rec{border-color:#e0563f;color:#ffb3a6}
+#hcfb-sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;display:none;max-height:92vh;overflow:auto;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px);
+ background:rgba(18,20,24,.94);border-top:1px solid rgba(240,230,210,.25);color:#efe6d4;font:14px/1.35 -apple-system,system-ui,sans-serif;touch-action:auto}
+#hcfb-sheet img{display:block;max-width:100%;max-height:38vh;margin:0 auto 8px;border-radius:6px;image-rendering:pixelated}
+#hcfb-where{font-size:11px;opacity:.7;margin-bottom:8px;word-break:break-word}
+#hcfb-note{box-sizing:border-box;width:100%;min-height:84px;font-size:16px;padding:9px;border-radius:8px;border:1px solid rgba(240,230,210,.3);
+ background:rgba(0,0,0,.35);color:#fff;resize:vertical}
+#hcfb-row{display:flex;gap:8px;margin-top:10px}
+#hcfb-row button{flex:1;padding:11px 0;border-radius:9px;border:1px solid rgba(240,230,210,.3);background:rgba(255,255,255,.06);color:#efe6d4;
+ font:600 13px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em}
+#hcfb-row button.main{background:#d9a441;border-color:#d9a441;color:#1b1b1b}
+#hcfb-row button:disabled{opacity:.45}
+#hcfb-msg{font-size:12px;margin-top:8px;min-height:16px;opacity:.85}
+</style>
+<div id="hcfb-btn" role="button" aria-label="Send a note about this moment">&#9998; NOTE</div>
+<div id="hcfb-sheet" aria-live="polite">
+ <img id="hcfb-img" alt="What the game showed">
+ <div id="hcfb-where"></div>
+ <textarea id="hcfb-note" placeholder="What's wrong or what do you think? Tap the mic on the keyboard to speak."></textarea>
+ <div id="hcfb-row">
+  <button id="hcfb-rec" type="button">RECORD 6 S</button>
+  <button id="hcfb-cancel" type="button">CANCEL</button>
+  <button id="hcfb-send" type="button" class="main">SEND</button>
+ </div>
+ <div id="hcfb-msg"></div>
+</div>
+<script>
+(function(){
+ var $ = function(id){ return document.getElementById(id); };
+ var btn = $('hcfb-btn'), sheet = $('hcfb-sheet'), img = $('hcfb-img'), where = $('hcfb-where'), note = $('hcfb-note'), msg = $('hcfb-msg');
+ var shot = null, state = {}, frames = 1, busy = false, recTimer = 0;
+ var caps = {db: null, assets: null, comments: null};
+ window.hcFb = { ready: function(){ btn.style.display = 'flex'; } };
+ function useCaps(){
+  if (!window.claude || !window.claude.use) return;
+  ['db', 'assets', 'comments'].forEach(function(n){ window.claude.use(n).then(function(x){ caps[n] = x; }, function(){}); });
+ }
+ useCaps(); setTimeout(useCaps, 3000);
+ // typing in the note must not drive the game
+ ['keydown', 'keyup', 'keypress'].forEach(function(e){ sheet.addEventListener(e, function(ev){ ev.stopPropagation(); }, true); });
+ function say(t){ msg.textContent = t; }
+ function open(){ sheet.style.display = 'block'; btn.style.display = 'none'; }
+ function close(){ sheet.style.display = 'none'; btn.style.display = 'flex'; btn.classList.remove('rec'); btn.innerHTML = '&#9998; NOTE'; say(''); }
+ window.hcFbShot = function(b64, json, n){
+  shot = b64; frames = n || 1;
+  try { state = JSON.parse(json); } catch (e) { state = {}; }
+  img.src = 'data:image/jpeg;base64,' + b64;
+  where.textContent = [state.build, state.place, state.time, state.doing, frames > 1 ? frames + ' frames, 0.5 s apart' : ''].filter(Boolean).join(' · ');
+  clearTimeout(recTimer);
+  open();
+ };
+ btn.addEventListener('click', function(){
+  if (!window.hcFbCapture) return;
+  btn.innerHTML = '&#9998; &hellip;';
+  window.hcFbCapture();
+ });
+ $('hcfb-cancel').addEventListener('click', function(){ shot = null; note.value = ''; close(); });
+ $('hcfb-rec').addEventListener('click', function(){
+  if (!window.hcFbRecord) return;
+  sheet.style.display = 'none'; btn.style.display = 'flex'; btn.classList.add('rec'); btn.innerHTML = '&#9679; REC 6 S';
+  window.hcFbRecord();
+  recTimer = setTimeout(function(){ close(); }, 20000);
+ });
+ function blob(b64){ var s = atob(b64), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], {type: 'image/jpeg'}); }
+ function bb(){
+  try { var B = window.hcBB; if (!B) return null;
+   return {now: B.rec ? {doing: B.rec.doing, events: B.rec.events, vid: B.rec.vid, stat: B.rec.stat, peak_stat: B.rec.peak_stat} : null,
+           prev: B.prev ? {status: B.prev.status, doing: B.prev.doing, events: B.prev.events, t: B.prev.t} : null};
+  } catch (e) { return null; }
+ }
+ $('hcfb-send').addEventListener('click', function(){
+  if (busy) return;
+  var text = note.value.trim();
+  var id = 'r' + Date.now();
+  var head = 'Game note ' + id + ' (' + [state.build, state.place, state.time].filter(Boolean).join(', ') + ')';
+  var body = head + (frames > 1 ? ' [6 s recording]' : '') + ':\n' + (text || '(no words, see the picture)') + '\nDoing: ' + (state.doing || '?') +
+   '\n' + (state.fps || 0) + ' fps, ' + (state.draws || 0) + ' draws, video ' + (state.video_mb || 0) + ' MB, engine ' + (state.engine_mb || 0) + ' MB';
+  busy = true; $('hcfb-send').disabled = true; say('Sending...');
+  var told = Promise.resolve(false);
+  var cm = caps.comments;
+  if (cm) {
+   // straight from his tap: post the note and send it to Claude
+   told = cm.canSendToClaude().then(function(ok){
+    if (ok !== 'available') return false;
+    return cm.anchorFor(document.getElementById('canvas')).then(function(a){ return cm.sendToClaude({anchor: a, text: body.slice(0, 3900)}); }).then(function(){ return true; });
+   }).catch(function(){ return false; });
+  }
+  var stored = (async function(){
+   var row = {t: Date.now(), note: text, frames: frames, state: state, blackbox: bb(), ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio};
+   if (caps.assets && shot) {
+    try { var up = await caps.assets.upload(blob(shot)); row.shot = up.id; } catch (e) { row.shot_error = String(e && e.code || e); }
+   }
+   if (!caps.db) return false;
+   await caps.db.doc('feedback/' + id).set(row);
+   return true;
+  })().catch(function(){ return false; });
+  Promise.all([told, stored]).then(function(r){
+   busy = false; $('hcfb-send').disabled = false;
+   if (r[0] || r[1]) { note.value = ''; shot = null; say(r[0] ? 'Sent. Claude has it.' : 'Saved for the team.'); setTimeout(close, 1400); }
+   else say('Could not send from here. Take a screenshot instead: the line at the top says where you are.');
+  });
+ });
+})();
+</script>
+<!--/HCFB-->
+</body>
+</html>
+

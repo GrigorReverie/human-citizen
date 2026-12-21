@@ -85,6 +85,7 @@ var _fire: CPUParticles3D
 var _flies: CPUParticles3D
 var _brask_script: GDScript
 var _hb := {}                        # ship id -> [Image, size]: the baked top-down outline (shadows + where he can't walk)
+var feedback: FeedbackHook        # test builds: the NOTE button's picture + state (pixel/feedback.gd)
 var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
 var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.gd), live 3D like the flying Brask
 
@@ -196,6 +197,10 @@ func _ready() -> void:
 		add_child(rover)
 		if opts.get("drive", "0") == "1":
 			rover.call_deferred("get_in", true)
+	feedback = FeedbackHook.new()
+	feedback.name = "Feedback"
+	feedback.main = self
+	add_child(feedback)
 	play = PixelPlay.new()
 	add_child(play)
 	play.setup(self, pre_save)
@@ -1169,6 +1174,7 @@ func _process(delta: float) -> void:
 		hud.readout = "" if not show_readout else "%d fps · %d draws · %d drawn · %d MB · %02d:%02d" % [Engine.get_frames_per_second(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(hour), int(fmod(hour, 1.0) * 60.0)]
+		hud.readout2 = feedback.info_line() if show_readout and feedback != null and feedback.on else ""
 
 
 # ------------------------------------------------------------------ no snapping (Grigor 12-20): getting on and off things

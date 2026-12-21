@@ -1,0 +1,111 @@
+<!-- Test builds only (Grigor 12-21 04:41Z): a NOTE button over the game. It grabs this frame (or a 6 s film strip)
+     plus where he is from the game (pixel/feedback.gd), takes a typed or spoken note (the phone keyboard's mic) and
+     sends it: the picture as an asset, the whole report as a db row (feedback/<id>), the note to Claude. -->
+<style>
+#hcfb-btn{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:8px;z-index:20;display:none;align-items:center;gap:5px;
+ padding:6px 11px;border-radius:16px;border:1px solid rgba(240,230,210,.35);background:rgba(18,20,24,.62);color:#efe6d4;
+ font:600 11px/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#hcfb-btn.rec{border-color:#e0563f;color:#ffb3a6}
+#hcfb-sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;display:none;max-height:92vh;overflow:auto;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px);
+ background:rgba(18,20,24,.94);border-top:1px solid rgba(240,230,210,.25);color:#efe6d4;font:14px/1.35 -apple-system,system-ui,sans-serif;touch-action:auto}
+#hcfb-sheet img{display:block;max-width:100%;max-height:38vh;margin:0 auto 8px;border-radius:6px;image-rendering:pixelated}
+#hcfb-where{font-size:11px;opacity:.7;margin-bottom:8px;word-break:break-word}
+#hcfb-note{box-sizing:border-box;width:100%;min-height:84px;font-size:16px;padding:9px;border-radius:8px;border:1px solid rgba(240,230,210,.3);
+ background:rgba(0,0,0,.35);color:#fff;resize:vertical}
+#hcfb-row{display:flex;gap:8px;margin-top:10px}
+#hcfb-row button{flex:1;padding:11px 0;border-radius:9px;border:1px solid rgba(240,230,210,.3);background:rgba(255,255,255,.06);color:#efe6d4;
+ font:600 13px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em}
+#hcfb-row button.main{background:#d9a441;border-color:#d9a441;color:#1b1b1b}
+#hcfb-row button:disabled{opacity:.45}
+#hcfb-msg{font-size:12px;margin-top:8px;min-height:16px;opacity:.85}
+</style>
+<div id="hcfb-btn" role="button" aria-label="Send a note about this moment">&#9998; NOTE</div>
+<div id="hcfb-sheet" aria-live="polite">
+ <img id="hcfb-img" alt="What the game showed">
+ <div id="hcfb-where"></div>
+ <textarea id="hcfb-note" placeholder="What's wrong or what do you think? Tap the mic on the keyboard to speak."></textarea>
+ <div id="hcfb-row">
+  <button id="hcfb-rec" type="button">RECORD 6 S</button>
+  <button id="hcfb-cancel" type="button">CANCEL</button>
+  <button id="hcfb-send" type="button" class="main">SEND</button>
+ </div>
+ <div id="hcfb-msg"></div>
+</div>
+<script>
+(function(){
+ var $ = function(id){ return document.getElementById(id); };
+ var btn = $('hcfb-btn'), sheet = $('hcfb-sheet'), img = $('hcfb-img'), where = $('hcfb-where'), note = $('hcfb-note'), msg = $('hcfb-msg');
+ var shot = null, state = {}, frames = 1, busy = false, recTimer = 0;
+ var caps = {db: null, assets: null, comments: null};
+ window.hcFb = { ready: function(){ btn.style.display = 'flex'; } };
+ function useCaps(){
+  if (!window.claude || !window.claude.use) return;
+  ['db', 'assets', 'comments'].forEach(function(n){ window.claude.use(n).then(function(x){ caps[n] = x; }, function(){}); });
+ }
+ useCaps(); setTimeout(useCaps, 3000);
+ // typing in the note must not drive the game
+ ['keydown', 'keyup', 'keypress'].forEach(function(e){ sheet.addEventListener(e, function(ev){ ev.stopPropagation(); }, true); });
+ function say(t){ msg.textContent = t; }
+ function open(){ sheet.style.display = 'block'; btn.style.display = 'none'; }
+ function close(){ sheet.style.display = 'none'; btn.style.display = 'flex'; btn.classList.remove('rec'); btn.innerHTML = '&#9998; NOTE'; say(''); }
+ window.hcFbShot = function(b64, json, n){
+  shot = b64; frames = n || 1;
+  try { state = JSON.parse(json); } catch (e) { state = {}; }
+  img.src = 'data:image/jpeg;base64,' + b64;
+  where.textContent = [state.build, state.place, state.time, state.doing, frames > 1 ? frames + ' frames, 0.5 s apart' : ''].filter(Boolean).join(' · ');
+  clearTimeout(recTimer);
+  open();
+ };
+ btn.addEventListener('click', function(){
+  if (!window.hcFbCapture) return;
+  btn.innerHTML = '&#9998; &hellip;';
+  window.hcFbCapture();
+ });
+ $('hcfb-cancel').addEventListener('click', function(){ shot = null; note.value = ''; close(); });
+ $('hcfb-rec').addEventListener('click', function(){
+  if (!window.hcFbRecord) return;
+  sheet.style.display = 'none'; btn.style.display = 'flex'; btn.classList.add('rec'); btn.innerHTML = '&#9679; REC 6 S';
+  window.hcFbRecord();
+  recTimer = setTimeout(function(){ close(); }, 20000);
+ });
+ function blob(b64){ var s = atob(b64), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], {type: 'image/jpeg'}); }
+ function bb(){
+  try { var B = window.hcBB; if (!B) return null;
+   return {now: B.rec ? {doing: B.rec.doing, events: B.rec.events, vid: B.rec.vid, stat: B.rec.stat, peak_stat: B.rec.peak_stat} : null,
+           prev: B.prev ? {status: B.prev.status, doing: B.prev.doing, events: B.prev.events, t: B.prev.t} : null};
+  } catch (e) { return null; }
+ }
+ $('hcfb-send').addEventListener('click', function(){
+  if (busy) return;
+  var text = note.value.trim();
+  var id = 'r' + Date.now();
+  var head = 'Game note ' + id + ' (' + [state.build, state.place, state.time].filter(Boolean).join(', ') + ')';
+  var body = head + (frames > 1 ? ' [6 s recording]' : '') + ':\n' + (text || '(no words, see the picture)') + '\nDoing: ' + (state.doing || '?') +
+   '\n' + (state.fps || 0) + ' fps, ' + (state.draws || 0) + ' draws, video ' + (state.video_mb || 0) + ' MB, engine ' + (state.engine_mb || 0) + ' MB';
+  busy = true; $('hcfb-send').disabled = true; say('Sending...');
+  var told = Promise.resolve(false);
+  var cm = caps.comments;
+  if (cm) {
+   // straight from his tap: post the note and send it to Claude
+   told = cm.canSendToClaude().then(function(ok){
+    if (ok !== 'available') return false;
+    return cm.anchorFor(document.getElementById('canvas')).then(function(a){ return cm.sendToClaude({anchor: a, text: body.slice(0, 3900)}); }).then(function(){ return true; });
+   }).catch(function(){ return false; });
+  }
+  var stored = (async function(){
+   var row = {t: Date.now(), note: text, frames: frames, state: state, blackbox: bb(), ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio};
+   if (caps.assets && shot) {
+    try { var up = await caps.assets.upload(blob(shot)); row.shot = up.id; } catch (e) { row.shot_error = String(e && e.code || e); }
+   }
+   if (!caps.db) return false;
+   await caps.db.doc('feedback/' + id).set(row);
+   return true;
+  })().catch(function(){ return false; });
+  Promise.all([told, stored]).then(function(r){
+   busy = false; $('hcfb-send').disabled = false;
+   if (r[0] || r[1]) { note.value = ''; shot = null; say(r[0] ? 'Sent. Claude has it.' : 'Saved for the team.'); setTimeout(close, 1400); }
+   else say('Could not send from here. Take a screenshot instead: the line at the top says where you are.');
+  });
+ });
+})();
+</script>

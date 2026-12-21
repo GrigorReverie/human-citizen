@@ -71,6 +71,7 @@ var safe_bottom := 0.0
 var _bat                               # the canvas stand-in: shapes in one batch (pixel/ui/v3_batch.gd)
 var squad                              # V3 squad faces, staged orders, lock ring (pixel/ui/v3_squad.gd)
 var readout := ""
+var readout2 := ""                 # test builds: build + place under the readout (pixel/feedback.gd), for screenshots
 var _dpr := 1.0
 var _dpr_t := 0.0
 var _win_last := Vector2.ZERO
@@ -873,6 +874,11 @@ func _draw_layers(c) -> void:
 		var at := Vector2(vs.x * 0.5 - w * 0.5, safe_top + V3Style.pt(12))
 		V3Style.text(c, at + Vector2(0, pt), readout, 9.5, Color(0, 0, 0, 0.55))
 		V3Style.text(c, at, readout, 9.5, V3Style.a(V3Style.TEXT, 0.78))
+		if readout2 != "":
+			var w2 := V3Style.text_size(readout2, 9.5).x
+			var at2 := Vector2(vs.x * 0.5 - w2 * 0.5, at.y + fs * 1.35)
+			V3Style.text(c, at2 + Vector2(0, pt), readout2, 9.5, Color(0, 0, 0, 0.55))
+			V3Style.text(c, at2, readout2, 9.5, V3Style.a(V3Style.TEXT, 0.78))
 	_draw_cones(c)
 	_draw_goto(c)
 	_draw_nav(c)
