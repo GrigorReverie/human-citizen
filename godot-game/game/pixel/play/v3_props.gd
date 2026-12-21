@@ -81,6 +81,7 @@ const CLASS := {
 	"ck_washing": ["rock", 0.5, 0.5], "ck_hide": ["brush", 0.0, 0.0], "ck_weir": ["brush", 0.0, 0.0],
 	"ck_stickdam": ["brush", 0.0, 0.0],
 	"sf_blocks": ["rock", 0.6, 0.85], "sf_sled": ["rock", 0.4, 0.45], "sf_rake": ["rock", 0.45, 0.6],
+	"pd2_windsock": ["trunk", -0.12, 6.0], "pd2_scaffold": ["rock", 0.6, 4.0],
 	"sf_shade": ["trunk", -0.15, 2.1], "sf_pillar": ["rock", 0.6, 2.6], "sf_survey": ["rock", 0.35, 0.5],
 }
 ## brush that hides a crouched man (tall enough)

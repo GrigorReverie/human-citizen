@@ -631,6 +631,16 @@ func _pad_kit(lamps: Array, Y: Callable) -> void:
 	put.call("pad_gpu", 13.0, 26.0, 2.0, 1.1)
 	put.call("pad_stairs", 23.0, 22.0, 3.0, 1.0)
 	put.call("pad_toolchest", -6.0, 23.5, 0.9, 0.5)
+	# round 13f (PC-rendered): the second set round the pad's edge, kept off the Brask's footprint and her ramp side
+	put.call("pd2_windsock", 41.0, -41.0, 0.5, 0.5)
+	lamps.append([Vector3(41.0, Y.call(41.0, -41.0) + 6.1, -41.0), Color(1.0, 0.25, 0.15) * 0.5, 4.0, 0.0])
+	put.call("pd2_bowser", -29.0, 31.0, 6.6, 1.5)
+	put.call("pd2_water", -40.5, 27.0, 3.4, 1.3, true)
+	put.call("pd2_firecart", 30.0, 24.0, 0.8, 0.7)
+	put.call("pd2_compressor", 32.5, 29.0, 1.6, 0.9)
+	put.call("pd2_scaffold", 25.0, -25.0, 2.4, 1.4)
+	put.call("pd2_pallets", -45.0, 20.5, 2.4, 1.2)
+	put.call("pd2_drums", 41.0, 12.0, 2.2, 1.6)
 
 
 ## round 11 street furniture (PC-rendered) along Halden's road and in front of its buildings, kept off the walkers'
