@@ -74,6 +74,20 @@ func _process(_d):
 				if c2.g > 0.0 or c2.a > 0.0:
 					left += 1
 		ok(left == 0, "old stamps cleared before their time code wraps (%d left)" % left)
+		# anyone on foot (crew, townsfolk) leaves prints through feet()
+		var s0: int = tm.stamps
+		var gy: float = main.ground.height_at(-60.0, 60.0)
+		for i in 20:
+			tm.feet("t_walker", Vector3(-60.0 + i * 0.3, gy, 60.0), gy)
+		ok(tm.stamps - s0 >= 6, "a walker leaves prints every 0.75 m (%d)" % (tm.stamps - s0))
+		var s1: int = tm.stamps
+		for i in 10:
+			tm.feet("t_flyer", Vector3(-60.0 + i * 0.3, gy + 2.0, 64.0), gy)
+		ok(tm.stamps == s1, "no prints off the ground")
+		# re-centre: the picture and the origin the shader is told move together
+		tm.follow(tm.origin + Vector2(64.0 + 200.0, 64.0))
+	if f == 264:
+		ok(tm._tex_origin == tm.origin, "after a re-centre the shader's origin matches the uploaded picture")
 		print("RESULT fails=%d" % fails)
 		quit(fails)
 	return false

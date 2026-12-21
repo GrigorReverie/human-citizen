@@ -24,6 +24,8 @@ var _sweep_t := 0.0
 var _log: Array = []              # one per stamp: [centre x, y (texels), radius (texels), time written, 0 track / 1 plants]
 var _head := 0
 var stamps := 0                   # for tests
+var _tex_origin := Vector2(-64, -64)   # the origin of the picture the GPU has now (moves only when it is uploaded)
+var _feet: Dictionary = {}        # walker key -> [last point, metres since a print, side]
 
 
 func _ready() -> void:
@@ -35,7 +37,10 @@ func _ready() -> void:
 
 
 func _globals() -> void:
-	RenderingServer.global_shader_parameter_set("trail_rect", Vector4(origin.x, origin.y, SIZE * TEXEL, fmod(now, 256.0)))
+	# Grigor 12-21 "the rover tracks flicker while travelling": the square re-centred at once but the picture was
+	# uploaded up to 0.2 s later, so for a few frames every track was drawn 32 m out of place. The shader now gets the
+	# origin of the picture it actually has, and a re-centre uploads in the same frame.
+	RenderingServer.global_shader_parameter_set("trail_rect", Vector4(_tex_origin.x, _tex_origin.y, SIZE * TEXEL, fmod(now, 256.0)))
 
 
 ## keep the square round this point (the captain or whatever he drives)
@@ -60,6 +65,35 @@ func follow(p: Vector2) -> void:
 	_log = keep
 	_head = 0
 	_dirty = true
+	_upload_t = 0.0
+
+
+## boot prints for anyone on foot (crew, townsfolk): call every frame with where they stand; left, right every 0.75 m,
+## nothing while they are off the ground (on a deck, in the air), nothing across a jump
+func feet(key: String, p: Vector3, ground_y: float, on := true) -> void:
+	var f: Array = _feet.get(key, [Vector2.INF, 0.0, 1.0])
+	var q := Vector2(p.x, p.z)
+	if not on or p.y > ground_y + 0.3:
+		f[0] = Vector2.INF
+		_feet[key] = f
+		return
+	var last: Vector2 = f[0]
+	f[0] = q
+	_feet[key] = f
+	if last == Vector2.INF:
+		return
+	var d := q - last
+	if d.length() > 3.0 or d.length() < 0.001:
+		return
+	f[1] = float(f[1]) + d.length()
+	if float(f[1]) < 0.75:
+		return
+	f[1] = 0.0
+	f[2] = -float(f[2])
+	var side: Vector2 = Vector2(-d.y, d.x).normalized() * 0.13 * float(f[2])
+	if absf(p.x) > 37.0 or absf(p.z) > 37.0:     # not on the pad's concrete
+		track(q + side, 0.22, 0.5)
+	trample(q, 1.0, 0.3)
 
 
 ## a track (tyre or boot) at world point p, r metres across, depth 0..1
@@ -77,7 +111,10 @@ func _stamp(p: Vector2, r: float, v: float, ch: int) -> void:
 	var tc := int(t) & 255
 	var q := (p - origin) / TEXEL
 	var rr := maxf(r / TEXEL * 0.5, 0.5)
-	for xy in _cells(q, rr):
+	var cells := _cells(q, rr)
+	if cells.is_empty():          # outside the square (a far walker): nothing to write, nothing to upload
+		return
+	for xy in cells:
 		var c := img.get_pixel(xy.x, xy.y)
 		if ch == 0:
 			c.g = maxf(v, c.g if _fresh(c.r8, t) else 0.0)
@@ -122,6 +159,7 @@ func _process(delta: float) -> void:
 		else:
 			tex = ImageTexture.create_from_image(img)
 			RenderingServer.global_shader_parameter_set("trail_map", tex)
+		_tex_origin = origin
 	_sweep_t -= delta
 	if _sweep_t <= 0.0:
 		_sweep_t = 4.0

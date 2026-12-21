@@ -1344,7 +1344,7 @@ func _trail_step() -> void:
 	var p := captain.global_position
 	trail.follow(Vector2(p.x, p.z))
 	if not captain.visible or not _parked or (walk_in != null and walk_in.cur >= 0) \
-			or p.y > ground.height_at(p.x, p.z) + 0.3:          # climbing (rover side, ramp): no prints in the air
+			or p.y > ground.height_at(p.x, p.z) + 0.3 or in_ship(p) != "":    # climbing, ramp, hold: no prints in the air
 		_foot_last = Vector3.INF
 		return
 	if _foot_last == Vector3.INF:

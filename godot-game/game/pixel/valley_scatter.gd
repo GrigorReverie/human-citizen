@@ -266,11 +266,17 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	# Spots are clear of the hull's top-down outline (brask_wreck_hb: hull spans about x -30..30, z -24..21).
 	for e in [["wreck_wing", -42.0, -15.0, false], ["wreck_strut", -36.0, -22.0, true], ["wreck_pod", 38.0, -6.0, false],
 			["wreck_seat", 20.0, -32.0, true], ["wreck_cargo", 14.0, 24.0, false], ["wreck_recorder", 4.0, 22.5, false],
-			["wreck_plates", 33.0, 12.0, true], ["wreck_plates", -34.0, 4.0, false], ["wreck_scorch", 28.0, 6.0, false]]:
+			["wreck_plates", 33.0, 12.0, true], ["wreck_plates", -34.0, 4.0, false], ["wreck_scorch", 28.0, 6.0, false],
+			# round 13b (wreck2.py): the furrow she ploughed, the drogue chute that tore loose before it, what spilled and
+			# what people did after: the survivors' SOS on the open ground south of her, scavengers' cache
+			["wreck_furrow", -48.0, 9.0, false], ["wreck_drogue", -62.0, -4.0, false], ["wreck_loom", 34.0, -16.0, true],
+			["wreck_rations", 22.0, 30.0, false], ["wreck_canopy", 41.0, 21.0, false], ["wreck_tank", -27.0, 30.0, true],
+			["wreck_scavtarp", 46.0, -27.0, false], ["wreck_sos", 2.0, 42.0, false]]:
 		var wx: float = w.x + float(e[1])
 		var wz: float = w.y + float(e[2])
 		p.add(e[0], Vector3(wx, Y.call(wx, wz), wz), 1.0, e[3])
 	lamps.append([Vector3(w.x + 4.0, Y.call(w.x + 4.0, w.y + 22.5) + 0.5, w.y + 22.5), Color(1.0, 0.15, 0.10) * 0.5, 3.0, 0.0])
+	solids.append(Rect2(w.x + 46.0 - 1.3, w.y - 27.0 - 0.5, 2.6, 1.0))      # the scavengers' cache crates
 	lamps.append([Vector3(w.x - 6, Y.call(w.x, w.y) + 2.0, w.y + 4), Color(1.0, 0.45, 0.15) * 2.4, 18.0, 0.45])
 	var start := Vector2(260, -60)
 	var n := 70

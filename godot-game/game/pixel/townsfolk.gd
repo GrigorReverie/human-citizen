@@ -144,6 +144,8 @@ func _process(delta: float) -> void:
 		cs.drive(delta, speed, stance)
 		var q: Vector2 = f["p"]
 		f["node"].position = Vector3(q.x, main.ground.height_at(q.x, q.y), q.y)
+		if speed > 0.1 and main.get("trail") != null:           # townsfolk leave prints too (walkers wear paths)
+			main.trail.feet("folk_" + str(f["node"].get_instance_id()), f["node"].position, f["node"].position.y, f["node"].visible)
 
 
 func _walk(f: Dictionary, delta: float, near: bool) -> float:
