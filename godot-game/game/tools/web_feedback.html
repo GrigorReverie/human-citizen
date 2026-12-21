@@ -105,7 +105,7 @@
    }).catch(function(){ return false; });
   }
   var stored = (async function(){
-   var row = {t: Date.now(), note: text, frames: frames, state: state, blackbox: bb(), ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio};
+   var row = {t: Date.now(), note: text, frames: frames, state: state, blackbox: bb(), ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, shot_len: shot ? shot.length : 0, caps: Object.keys(caps).filter(function(k){ return !!caps[k]; }).join(',')};
    if (caps.assets && shot) {
     try { var up = await caps.assets.upload(blob(shot)); row.shot = up.id; } catch (e) { row.shot_error = String(e && e.code || e); }
    }
