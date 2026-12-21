@@ -63,6 +63,7 @@ func _build_mask() -> void:
 	soft_vp = SubViewport.new()
 	soft_vp.size = Vector2i(px, px)
 	soft_vp.transparent_bg = false
+	soft_vp.disable_3d = true          # (lean 12-21: it only softens the mask picture, 2D: no 3D buffers)
 	soft_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(soft_vp)
 	mask_vp = SubViewport.new()
