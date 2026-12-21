@@ -93,6 +93,17 @@ void fragment() {
 		vec3 tc = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
 		wp += tc * (front * (1.0 - smoothstep(0.0, 1.0, abs(local_x) / max(front * 1.6, 0.1)) * 0.5) + 0.6);
 	}
+#ifndef CUT
+	else if (stiff > 0.5 && hgt > 3.0) {
+		// a big solid picture (the parked Brask, rocks, the arch): its pixels lie far in front of and behind the
+		// picture's plane. Lit at the plane, a whole screen column shared one point, so shadows ran down the hull in
+		// straight light and dark bands (Grigor 12-21 recording: "white shadows on the ship"). The camera is
+		// orthographic: the pixel's true point is where its view ray reaches its baked height.
+		vec3 fwd0 = -normalize(INV_VIEW_MATRIX[2].xyz);
+		float hy0 = base.y + t.b * hgt;
+		wp = qpos + fwd0 * ((hy0 - qpos.y) / fwd0.y) + vec3(0.0, 0.15, 0.0);
+	}
+#endif
 #ifdef CUT
 	// a cutaway room: every pixel knows its height, and the camera is orthographic, so the pixel's true point is where
 	// its view ray reaches that height. Its depth goes to the depth buffer: people walk between the tables, behind
@@ -123,9 +134,21 @@ void fragment() {
 		bool indoor = tp.x > wi_box.x + 0.3 && tp.x < wi_box.z - 0.3 && tp.z > wi_box.y + 0.3 && tp.z < wi_box.w - 0.3;
 		float vis = indoor ? 0.0 : px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 #else
-		float vis = px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+		float vis;
+		if (front <= 0.01 && stiff > 0.5 && hgt > 3.0) {
+			// big solid pictures (the parked Brask, rocks, the arch) carry their own shading baked in, like the
+			// references: marched pixel by pixel against their own top-down heights, the low sun split the pods and
+			// hull into pale and dark blots (Grigor 12-21 "white shadows on the ship"). The whole picture takes one
+			// light: in the open, or in the shade of something taller (a mesa, a cliff at dusk).
+			vis = px_sun(base + vec3(0.0, hgt + 1.0, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(base.xz);
+		} else {
+			vis = px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+		}
 #endif
-		o = paint_light(albedo, n, vis) * cave_dim() + albedo * (lamp_light(wp, n) + glow_light(wp, n, TIME));
+		// lamps never burn a picture white (a lamp right by a pixel's true point blew out to a white spot)
+		vec3 lamps = lamp_light(wp, n) + glow_light(wp, n, TIME);
+		lamps = lamps / (1.0 + 0.6 * max(max(lamps.r, lamps.g), lamps.b));
+		o = paint_light(albedo, n, vis) * cave_dim() + albedo * lamps;
 		// bounce light: sunlit ground throws warm light back up onto walls and undersides, strongest near the ground
 		float low = 1.0 - smoothstep(0.0, 5.0, t.b * hgt);
 		float sun_up = clamp(sun_dir.y * 1.4, 0.0, 1.0);

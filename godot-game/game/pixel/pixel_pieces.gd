@@ -89,6 +89,13 @@ func materials() -> Array:
 	return mats.values()
 
 
+## an extra shadow shape for a picture whose own footprint can't describe it (the arch: two legs and a span in the
+## air): a dome of radius r and height h standing at p (p.y may be up in the air: the buffer keeps its underside)
+func caster(p: Vector3, r: float, h: float) -> void:
+	if shadows:
+		_cur_sh["dome"].append(Transform3D(Basis.from_scale(Vector3(r, h, r)), p - Vector3(0, 0.05, 0)))
+
+
 func begin_chunk(key: Variant) -> void:
 	_cur_key = key
 	_cur = {}
