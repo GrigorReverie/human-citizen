@@ -12,6 +12,7 @@ extends CanvasLayer
 ## Touches AND real mouse clicks both work (some browsers hand over only one of them).
 
 const DevScript := preload("res://pixel/ui/v3_device.gd")
+const SquadScript := preload("res://pixel/ui/v3_squad.gd")
 
 var main: Node
 var canvas: Control
@@ -66,6 +67,7 @@ var _toast_t := 0.0
 var _t := 0.0
 var safe_top := 0.0
 var safe_bottom := 0.0
+var squad                              # V3 squad faces, staged orders, lock ring (pixel/ui/v3_squad.gd)
 var readout := ""
 var _dpr := 1.0
 var _dpr_t := 0.0
@@ -120,6 +122,9 @@ func _process(delta: float) -> void:
 		hidden_t -= delta
 	_ring_t = move_toward(_ring_t, 1.0 if ring_open else 0.0, delta * 8.0)
 	_layout()
+	if squad == null:
+		squad = SquadScript.new(self)
+	squad.layout()
 	_holds(delta)
 	_convo_tick(delta)
 	_watch_fingers(delta)
@@ -318,6 +323,20 @@ func _down(i: int, p: Vector2) -> void:
 	if ring_open:
 		t["role"] = "ring"
 		return
+	if squad != null and not squad.staged.is_empty():
+		var sc: String = squad.chip_at(p)
+		if sc != "":
+			t["role"] = "sqchip"
+			t["sqchip"] = sc
+			return
+		squad.cancel()                     # a tap anywhere else cancels the staged order
+		t["role"] = "held"
+		return
+	var fa: String = squad.face_at(p) if squad != null else ""
+	if fa != "":
+		t["role"] = "face"
+		t["face"] = fa
+		return
 	var ch := _chip_hit(p)
 	if ch >= 0:
 		t["role"] = "chip"
@@ -398,6 +417,8 @@ func _move(i: int, p: Vector2) -> void:
 			_drag_stick(p)
 		"hstick":
 			_drag_hstick(p)
+		"order":
+			squad.stage_drag(p)
 		"pinch":
 			_pinch_move()
 		"device":
@@ -432,6 +453,14 @@ func _up(i: int, p: Vector2) -> void:
 			_end_hstick()
 			if tap:
 				_tap_world(t["start"])
+		"face":
+			if t["moved"] < V3Style.pt(14):
+				squad.tap_face(String(t["face"]))
+		"sqchip":
+			if squad.chip_at(p) == String(t["sqchip"]):
+				squad.pick_chip(String(t["sqchip"]))
+		"order":
+			pass                               # the order row is up: a chip sends them, a tap elsewhere cancels
 		"world":
 			if tap:
 				_tap_world(t["start"])
@@ -686,6 +715,17 @@ func _holds(delta: float) -> void:
 	for i in _touch:
 		var t: Dictionary = _touch[i]
 		t["t"] = (Time.get_ticks_msec() - int(t["ms"])) / 1000.0
+		if t["role"] == "face" and t["t"] > 0.5 and t["moved"] < V3Style.pt(12) and not ring_open:
+			t["role"] = "held"
+			open_ring("sq:" + String(t["face"]))
+			continue
+		if t["role"] == "stick" and squad != null and squad.picked_any() and t["t"] > 0.45 and t["moved"] < V3Style.pt(12) \
+				and not ring_open and _target_at(t["start"]) == "":
+			# someone picked: hold on the land = a staged order there (drag = the way they face)
+			if squad.stage(t["start"]):
+				_end_stick()
+				t["role"] = "order"
+				continue
 		if t["role"] in ["stick", "world", "go", "hstick"] and t["t"] > 0.5 and t["moved"] < V3Style.pt(12) and not ring_open:
 			var tg := _target_at(t["start"])
 			if tg != "":
@@ -824,6 +864,8 @@ func _draw_all() -> void:
 	_draw_bubbles(c)
 	_draw_convo(c)
 	_draw_status(c)
+	if squad != null:
+		squad.draw(c, get_process_delta_time())
 	# buttons
 	for b in _buttons:
 		match b["kind"]:
@@ -1186,9 +1228,16 @@ func _draw_status(c: Control) -> void:
 	if pl.combat != null and String(pl.combat.status) != "relaxed":
 		var st := String(pl.combat.status)
 		lines.append([st.to_upper(), "sneak" if st == "sneak" else "target", V3Style.TEAL if st == "sneak" else V3Style.DANGER])
-		var fi: Dictionary = pl.combat.fight()
-		if st == "combat" and bool(fi.get("gun", false)):
-			lines.append(["RELOADING" if fi.get("reloading", false) else "MAG %d · %d" % [int(fi.get("mag", 0)), int(fi.get("mags", 0))], "target", V3Style.TEXT])
+		if pl.combat.has_method("gun"):
+			# the gun readout (gameplay G9): rounds / magazine size · spare magazines
+			var g: Dictionary = pl.combat.gun()
+			if bool(g.get("has", false)) and (st == "combat" or pl.combat.in_fight()):
+				var txt := "RELOADING" if g.get("reloading", false) else "MAG %d/%d · %d" % [int(g.get("mag", 0)), int(g.get("max", 0)), int(g.get("spare", 0))]
+				lines.append([txt, "target", V3Style.AMBER if int(g.get("mag", 0)) <= 3 else V3Style.TEXT, float(g.get("mag", 0)) / maxf(1.0, float(g.get("max", 1)))])
+		else:
+			var fi: Dictionary = pl.combat.fight()
+			if st == "combat" and bool(fi.get("gun", false)):
+				lines.append(["RELOADING" if fi.get("reloading", false) else "MAG %d · %d" % [int(fi.get("mag", 0)), int(fi.get("mags", 0))], "target", V3Style.TEXT])
 	if pl.cave != null and not pl.cave.signal_ok():
 		lines.append(["NO SIGNAL", "ping", V3Style.DIM_TEXT])
 	lines.append_array(cave_meters())
