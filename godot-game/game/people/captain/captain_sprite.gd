@@ -460,10 +460,12 @@ func show_frame() -> void:
 	var d3 := Vector3(facing.x, 0, facing.y)
 	var row := posmod(roundi(atan2(-d3.dot(right), -d3.dot(fwd)) / (PI / 4.0)), 8)
 	var tex: Array = _tex[mv]
-	var tw := float(tex[0].get_width())
-	var thh := float(tex[0].get_height())
 	var cw := float(sh["cw"])
 	var ch := float(sh["ch"])
+	# sheet size in the sheet's own pixels (n frames across, 8 headings down), not the texture's: the colour sheets
+	# are stored at half size since 12-21 (lean: a quarter of the video memory), like the normal and part sheets
+	var tw := cw * float(sh["n"])
+	var thh := ch * 8.0
 	var fr := Vector4(f * cw / tw, row * ch / thh, cw / tw, ch / thh)
 	var foot := global_position
 	var off := cam_basis.x * ((cw * 0.5 - float(sh["ax"])) / PXM) + cam_basis.y * ((float(sh["ay"]) - ch * 0.5) / PXM)
