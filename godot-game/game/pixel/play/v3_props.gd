@@ -94,6 +94,9 @@ var grid := {}                      # Vector2i cell -> Array of entries
 var solids_n := 0
 var flat := {}                      # "id@x,z" (dm) -> game hour it was flattened
 var _seen := {}                     # chunk key -> chunk node instance id the grid was built from
+var _by_chunk := {}                 # chunk key -> its entries in the grid
+var _more := false                  # chunks still waiting to be read in
+var _bent: Array = []               # entries pressed down by the rover, standing back up
 var _t := 0.0
 var _rec_t := 0.0
 var _dirty := false
@@ -103,7 +106,8 @@ func setup(m: Node3D, p: Node) -> void:
 	main = m
 	play = p
 	name = "Props"
-	_sync()
+	if play.on("props"):
+		_sync()
 
 
 static func cell_of(x: float, z: float) -> Vector2i:
@@ -114,57 +118,77 @@ func _hours() -> float:
 	return play.kit.hours() if play.kit != null else 0.0
 
 
-## (re)build the grid when chunks have come or gone
+## keep the grid in step with the chunks: only a chunk that came, went or was rebuilt is read again (stability round
+## 12-21: rebuilding the whole grid on every chunk change took up to 9 ms in one frame)
 func _sync() -> void:
 	var pcs = main.get("pieces")
 	if pcs == null:
 		return
-	var changed := false
 	for k in _seen.keys():
 		if not pcs.chunks.has(k) or not pcs.obs.has(k) or pcs.chunks[k].get_instance_id() != _seen[k]:
-			changed = true
-			break
-	if not changed:
-		for k in pcs.obs:
-			if not _seen.has(k) and not (k is String and SKIP_KEYS.has(k)):
-				changed = true
-				break
-	if not changed:
-		return
-	grid.clear()
-	_seen.clear()
-	solids_n = 0
+			_drop(k)
+	_more = false
 	for k in pcs.obs:
-		if (k is String and SKIP_KEYS.has(k)) or not pcs.chunks.has(k):
+		if not _seen.has(k) and not (k is String and SKIP_KEYS.has(k)) and pcs.chunks.has(k):
+			if _more:
+				return                  # one chunk a frame (a big one is ~5 ms): the next comes next frame
+			_add(pcs, k)
+			_more = true
+	_more = false
+
+
+func _drop(k) -> void:
+	_seen.erase(k)
+	var cells := {}
+	for e in _by_chunk.get(k, []):
+		cells[e["cell"]] = true
+		if e["cls"] != "brush":
+			solids_n -= 1
+	_by_chunk.erase(k)
+	if not _bent.is_empty():
+		_bent = _bent.filter(func(e): return not (typeof(e["k"]) == typeof(k) and e["k"] == k))
+	for c in cells:
+		var l: Array = grid.get(c, [])
+		for i in range(l.size() - 1, -1, -1):
+			if typeof(l[i]["k"]) == typeof(k) and l[i]["k"] == k:       # keys are Strings or Vector2i
+				l.remove_at(i)
+		if l.is_empty():
+			grid.erase(c)
+
+
+func _add(pcs, k) -> void:
+	var node: Node3D = pcs.chunks[k]
+	_seen[k] = node.get_instance_id()
+	var mms := {}
+	for c in node.get_children():
+		if c is MultiMeshInstance3D and c.has_meta("atlas"):
+			mms[c.get_meta("atlas")] = c
+	var mine: Array = []
+	for o in pcs.obs[k]:
+		var id: String = o[0]
+		if not CLASS.has(id):
 			continue
-		var node: Node3D = pcs.chunks[k]
-		_seen[k] = node.get_instance_id()
-		var mms := {}
-		for c in node.get_children():
-			if c is MultiMeshInstance3D and c.has_meta("atlas"):
-				mms[c.get_meta("atlas")] = c
-		for o in pcs.obs[k]:
-			var id: String = o[0]
-			if not CLASS.has(id):
-				continue
-			var cl: Array = CLASS[id]
-			var p3: Vector3 = o[1]
-			var sc: float = o[2]
-			var d: Dictionary = pcs.piece(id)
-			var r: float = float(cl[1])
-			r = -r if r < 0.0 else r * float(d.get("footprint_r", 1.0)) * sc
-			if cl[0] != "rock":
-				r *= clampf(sc, 0.8, 1.2)
-			var e := {"id": id, "cls": cl[0], "pos": Vector2(p3.x, p3.z), "y": p3.y, "r": r, "h": float(cl[2]) * sc,
-				"hide": float(HIDE.get(id, 0.0)), "mmi": mms.get(o[3]), "idx": o[4], "fkey": "%s@%d,%d" % [id, roundi(p3.x * 10.0), roundi(p3.z * 10.0)]}
-			var c := cell_of(p3.x, p3.z)
-			if not grid.has(c):
-				grid[c] = []
-			grid[c].append(e)
-			if cl[0] != "brush":
-				solids_n += 1
-			if flat.has(e["fkey"]):
-				_squash(e, _flat_k(e["fkey"]))
+		var cl: Array = CLASS[id]
+		var p3: Vector3 = o[1]
+		var sc: float = o[2]
+		var d: Dictionary = pcs.piece(id)
+		var r: float = float(cl[1])
+		r = -r if r < 0.0 else r * float(d.get("footprint_r", 1.0)) * sc
+		if cl[0] != "rock":
+			r *= clampf(sc, 0.8, 1.2)
+		var c := cell_of(p3.x, p3.z)
+		var e := {"id": id, "cls": cl[0], "pos": Vector2(p3.x, p3.z), "y": p3.y, "r": r, "h": float(cl[2]) * sc,
+			"hide": float(HIDE.get(id, 0.0)), "mmi": mms.get(o[3]), "idx": o[4], "fkey": "%s@%d,%d" % [id, roundi(p3.x * 10.0), roundi(p3.z * 10.0)],
+			"k": k, "cell": c}
+		if not grid.has(c):
+			grid[c] = []
+		grid[c].append(e)
+		mine.append(e)
+		if cl[0] != "brush":
+			solids_n += 1
+		if flat.has(e["fkey"]):
+			_squash(e, _flat_k(e["fkey"]))
+	_by_chunk[k] = mine
 
 
 ## entries within reach of a point (3 x 3 cells: reach up to CELL)
@@ -251,6 +275,7 @@ func _squash(e: Dictionary, k: float) -> void:
 		return
 	if not e.has("t0"):
 		e["t0"] = mm.get_instance_transform(i)
+		_bent.append(e)
 	var t0: Transform3D = e["t0"]
 	var b := t0.basis
 	b.y = b.y * k
@@ -279,7 +304,7 @@ func _process(delta: float) -> void:
 	if main == null:
 		return
 	_t += delta
-	if _t > 0.3:
+	if _t > 0.3 or _more:
 		_t = 0.0
 		_sync()
 	var rv = main.get("rover")
@@ -296,12 +321,12 @@ func _process(delta: float) -> void:
 		for fk in done:
 			flat.erase(fk)
 		# stand them back up by how long ago they were driven over
-		for c in grid:
-			for e in grid[c]:
-				if e.has("t0"):
-					_squash(e, _flat_k(e["fkey"]) if flat.has(e["fkey"]) else 1.0)
-					if not flat.has(e["fkey"]):
-						e.erase("t0")
+		for i in range(_bent.size() - 1, -1, -1):       # only the ones that are bent (not the whole grid)
+			var e: Dictionary = _bent[i]
+			_squash(e, _flat_k(e["fkey"]) if flat.has(e["fkey"]) else 1.0)
+			if not flat.has(e["fkey"]):
+				e.erase("t0")
+				_bent.remove_at(i)
 
 
 func save_state() -> Dictionary:
@@ -311,4 +336,8 @@ func save_state() -> Dictionary:
 func load_state(d) -> void:
 	if typeof(d) == TYPE_DICTIONARY and d.get("flat") is Dictionary:
 		flat = d["flat"]
+		grid.clear()
 		_seen.clear()
+		_by_chunk.clear()
+		_bent.clear()
+		solids_n = 0

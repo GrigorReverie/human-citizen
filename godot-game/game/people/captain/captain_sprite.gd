@@ -77,7 +77,7 @@ var _kick := 0.0                # extra camera lurch while a dizzy stumble plays
 
 
 func _ready() -> void:
-	_sheet = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sprites.json"))
+	_sheet = _packed_sheets()
 	_mat = ShaderMaterial.new()
 	_mat.shader = SPRITE
 	_mat.set_shader_parameter("coat", coat.tex)
@@ -99,6 +99,21 @@ func _ready() -> void:
 	add_child(_ghost)
 	_learn()
 	show_frame()
+
+
+## the moves in sprites.json whose pictures are really in this build (stability round 12-21: the Version 3 phone pack
+## carries only idle/walk/run/wade/sand/kneel/crouch, and a missing move such as flinch or slip tried to load and drew
+## nothing); read once, shared by every sprite
+static var _packed: Dictionary = {}
+
+
+static func _packed_sheets() -> Dictionary:
+	if _packed.is_empty():
+		var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sprites.json"))
+		for mv in all:
+			if ResourceLoader.exists(DIR + "%s_8_c.png" % mv):
+				_packed[mv] = all[mv]
+	return _packed
 
 
 func has_move(mv: String) -> bool:

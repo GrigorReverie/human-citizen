@@ -57,6 +57,11 @@ var _last_hour := -1.0
 var _photo_time_run := true
 var _vis_cb                      ## the page-hidden callback (kept alive)
 var _pending := {}               ## what the save says, applied once the valley stands
+## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
+## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
+## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat"]
+var off := {}
 
 
 ## called by valley_main right after reading its link options: may fill at= / t= / rover_at= from the save
@@ -72,6 +77,7 @@ static func cliff_foot() -> Vector2:
 
 
 static func pre_load(opts: Dictionary, tree: SceneTree) -> PlaySave:
+	V3BlackBox.early(opts)              # the crash monitor's first record, before the heavy loading starts
 	var s := PlaySave.new()
 	var in_test: bool = tree != null and tree.get_script() != null
 	s.pre_load(opts, in_test)
@@ -81,6 +87,13 @@ static func pre_load(opts: Dictionary, tree: SceneTree) -> PlaySave:
 func setup(m: Node3D, pre: PlaySave = null) -> void:
 	main = m
 	name = "Play"
+	var o = m.get("opts")
+	for w in str(o.get("play_off", "") if o is Dictionary else "").split(",", false):
+		if w == "all":
+			for n in SYSTEMS:
+				off[n] = true
+		elif w in SYSTEMS:
+			off[w] = true
 	if pre != null:
 		save = pre
 	continued = not save.loaded.is_empty()
@@ -130,6 +143,8 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	add_child(black_box)
 	var bo = m.get("opts")
 	black_box.setup(m, bo if bo is Dictionary else {})
+	for n in off:
+		_sleep(get(n))
 	save.register("people", people.save_state, people.load_state)
 	save.register("jobs", jobs.save_state, jobs.load_state)
 	save.register("crew", crew.save_state, crew.load_state)
@@ -145,7 +160,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
-	sound.muted = bool(_pending.get("muted", false))
+	sound.muted = bool(_pending.get("muted", false)) or off.has("sound")
 	_last_hour = float(main.hour)
 	if save.on and OS.has_feature("web"):
 		_vis_cb = JavaScriptBridge.create_callback(_on_page_hidden)
@@ -238,6 +253,63 @@ func _process(delta: float) -> void:
 			save_now()
 		_was_parked = parked
 	_keys()
+	_warm(delta)
+
+
+# ------------------------------------------------------------------ move pictures ready before they are needed
+# (stability round 12-21) A character's move pictures load the first time anyone uses that move: 20-40 ms in one frame
+# (the colour sheet is the slow part). That landed on the first shot of a fight (raiders crouch, crew run) and on the
+# first crouch in the cave. Near the Scour camp and the cave the moves they need are loaded ahead, one picture at a
+# time, the slow ones while he stands still (or after 4 s of waiting), never in a fight. Only near those places, so
+# memory only grows where the moves will be used anyway.
+const WARM_FIGHT := ["run", "crouch", "kneel", "kneelin", "flinch"]      # (moves not in the build are skipped)
+const WARM_CAVE := ["crouch", "kneel", "kneelin"]
+const WARM_FIGHT_R := 260.0
+const WARM_CAVE_R := 90.0
+var _warm_q: Array = []          ## picture paths still to load
+var _warm_done := {}             ## path -> the texture (held so it stays loaded)
+var _warm_t := 0.0
+var _warm_wait := 0.0
+
+
+func _warm(delta: float) -> void:
+	_warm_t -= delta
+	if _warm_t <= 0.0:
+		_warm_t = 0.5
+		var cp: Vector3 = main.captain.global_position
+		var c2 := Vector2(cp.x, cp.z)
+		var want: Array = []
+		if on("combat") and c2.distance_to(V3Combat.CAMP) < WARM_FIGHT_R:
+			want.append_array(WARM_FIGHT)
+		if on("cave") and c2.distance_to(cave_mouth()) < WARM_CAVE_R:
+			want.append_array(WARM_CAVE)
+		var lit: bool = combat.torch_on() if combat != null else false
+		var sheets := CaptainSprite._packed_sheets()
+		for mv in want:
+			for m2 in ([mv + "_t", mv] if lit else [mv]):
+				if not sheets.has(m2):
+					continue
+				for k in ["n", "p", "c"]:
+					var path := CaptainSprite.DIR + "%s_8_%s.png" % [m2, k]
+					if not _warm_done.has(path) and not _warm_q.has(path) and ResourceLoader.exists(path):
+						_warm_q.append(path)
+	if _warm_q.is_empty() or (on("combat") and combat.in_fight()):
+		return
+	var path: String = _warm_q[0]
+	if path.ends_with("_c.png"):
+		var st = main.get("_stick")
+		var still: bool = not (st is Vector2 and (st as Vector2).length() > 0.08)
+		_warm_wait += delta
+		if not still and _warm_wait < 4.0:
+			return
+	_warm_wait = 0.0
+	_warm_q.pop_front()
+	_warm_done[path] = load(path)
+
+
+## how many move pictures were loaded ahead (tests)
+func warmed() -> int:
+	return _warm_done.size()
 
 
 var _kp := {}
@@ -271,23 +343,45 @@ func note(t: String) -> void:
 	noted.emit(t)
 
 
+## is this system running? (play_off= switches)
+func on(n: String) -> bool:
+	return not off.has(n)
+
+
+func _sleep(nd: Node) -> void:
+	if nd == null:
+		return
+	nd.set_process(false)
+	nd.set_physics_process(false)
+	for c in nd.get_children():
+		_sleep(c)
+
+
 ## floating icons near the captain, nearest first (people, jobs, crew)
 func markers() -> Array:
 	var out: Array = []
-	out.append_array(jobs.markers())
-	out.append_array(cargo.markers())
-	out.append_array(crew.markers())
-	for km in kit.markers():
-		if km["key"] == "kit_brask":
-			km["items"] = km["items"] + body.ship_items() + wear.ship_items()
-		out.append(km)
-	out.append_array(body.markers())
-	out.append_array(ground.markers())
-	out.append_array(cave.markers())
-	out.append_array(combat.markers())
-	for pr in people.near(6.0):
+	if on("jobs"):
+		out.append_array(jobs.markers())
+	if on("cargo"):
+		out.append_array(cargo.markers())
+	if on("crew"):
+		out.append_array(crew.markers())
+	if on("kit"):
+		for km in kit.markers():
+			if km["key"] == "kit_brask":
+				km["items"] = km["items"] + (body.ship_items() if on("body") else []) + (wear.ship_items() if on("wear") else [])
+			out.append(km)
+	if on("body"):
+		out.append_array(body.markers())
+	if on("ground"):
+		out.append_array(ground.markers())
+	if on("cave"):
+		out.append_array(cave.markers())
+	if on("combat"):
+		out.append_array(combat.markers())
+	for pr in (people.near(6.0) if on("people") else []):
 		out.append({"key": "person_" + pr["id"], "pos": people.pos_of(pr) + Vector3(0, 2.0, 0), "icon": "talk",
-			"r": V3People.TALK_R, "items": people.items_for(pr) + body.trade_items(pr), "name": pr["name"], "role": pr["role"], "node": people.node_of(pr)})
+			"r": V3People.TALK_R, "items": people.items_for(pr) + (body.trade_items(pr) if on("body") else []), "name": pr["name"], "role": pr["role"], "node": people.node_of(pr)})
 	var cp: Vector3 = main.captain.global_position
 	out.sort_custom(func(a, b): return (a["pos"] as Vector3).distance_to(cp) < (b["pos"] as Vector3).distance_to(cp))
 	return out
@@ -302,21 +396,36 @@ func person_items(node: Node) -> Array:
 
 
 func self_items() -> Array:
-	return cargo.self_items() + ground.self_items() + cave.self_items() + combat.self_items() + body.self_items() + kit.self_items() + world.self_items() + crew.self_items()
+	var out: Array = []
+	for n in ["cargo", "ground", "cave", "combat", "body", "kit", "world", "crew"]:
+		if on(n):
+			out.append_array(get(n).self_items())
+	return out
 
 
 ## hooks the valley asks every frame: walking pace from the load, no running when overloaded, kneel while working
+const _PACE := ["kit", "cargo", "body", "ground", "combat", "cave"]
+
+
 func speed_factor() -> float:
-	return kit.speed_factor() * cargo.speed_factor() * body.speed_factor() * ground.speed_factor() * combat.speed_factor() * cave.speed_factor()
+	var k := 1.0
+	for n in _PACE:
+		if on(n):
+			k *= get(n).speed_factor()
+	return k
 
 
 func can_run() -> bool:
-	return kit.can_run() and cargo.can_run() and body.can_run() and ground.can_run() and combat.can_run() and cave.can_run()
+	for n in _PACE:
+		if on(n) and not get(n).can_run():
+			return false
+	return true
 
 
 ## every step on foot: where he may go (steep ground stops him, ropes let him climb)
 func step(from: Vector3, to: Vector3) -> Vector3:
-	return cave.step(from, ground.step(from, to))
+	var p := ground.step(from, to) if on("ground") else to
+	return cave.step(from, p) if on("cave") else p
 
 
 ## the crash monitor's account of how the last session ended ("" when there is nothing to tell)
@@ -328,24 +437,32 @@ func crash_report() -> String:
 
 ## the parked Brask's nav lights + ramp glow (valley_main._shared asks)
 func ship_lights() -> bool:
-	return wear.lights()
+	return wear.lights() if on("wear") else true
 
 
 ## deep water: may he swim into it? (a heavy pack keeps him out)
 func can_swim() -> bool:
-	if ground.can_swim():
+	if not on("ground") or ground.can_swim():
 		return true
 	ground.swim_block_note()
 	return false
 
 
 func stance() -> int:
-	return maxi(maxi(maxi(kit.stance(), body.stance()), combat.stance()), cave.stance())
+	var st := 0
+	for n in ["kit", "body", "combat", "cave"]:
+		if on(n):
+			st = maxi(st, get(n).stance())
+	return st
 
 
 ## extra small lights for the glow pass (beacons)
 func lamps() -> Array:
-	return kit.lamps() + body.lamps() + combat.lamps() + cave.lamps()
+	var out: Array = []
+	for n in ["kit", "body", "combat", "cave"]:
+		if on(n):
+			out.append_array(get(n).lamps())
+	return out
 
 
 ## body numbers for the device (water, food, rest, health, canteen, temp, injury, effects [[name, warn]], camp)
