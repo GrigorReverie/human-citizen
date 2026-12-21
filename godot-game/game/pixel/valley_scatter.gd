@@ -316,6 +316,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_yards(Y)
 	_trail_kit(Y)
 	_creek_life(Y)
+	_salt_flats(Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
@@ -426,6 +427,27 @@ func _creek_kit(Y: Callable) -> void:
 	var dx := 1000.0
 	var dz := ValleyMap.creek_z(dx) - 7.0
 	p.add("crk_drift", Vector3(dx, Y.call(dx, dz), dz), 1.0, true)
+
+
+## round 13e the west salt flats (PC-rendered): salt cutters work the white crust west of the pad. A drying wall of
+## cut blocks, a loaded hand sled, evaporation pans with pink brine, a raked heap with its tools, the cutters' shade,
+## pressure ridges in the crust, a wind-carved salt pillar out on its own and a first-wave survey pole further out.
+func _salt_flats(Y: Callable) -> void:
+	var put := func(id: String, x: float, z: float, flip := false, sc := 1.0) -> void:
+		if _ok(x, z, 1.0):
+			p.add(id, Vector3(x, Y.call(x, z), z), sc, flip)
+	put.call("sf_shade", -318.0, -92.0)
+	put.call("sf_blocks", -312.0, -86.0, true)
+	put.call("sf_sled", -306.0, -91.0)
+	put.call("sf_rake", -326.0, -84.0)
+	put.call("sf_pans", -334.0, -98.0)
+	put.call("sf_pans", -327.0, -104.0, true)
+	put.call("sf_blocks", -340.0, -88.0)
+	for q in [Vector3(-296, -70, 0), Vector3(-350, -120, 1), Vector3(-282, -112, 0), Vector3(-230, -140, 1), Vector3(-372, -76, 0)]:
+		put.call("sf_ridges", q.x, q.y, q.z > 0.5, 1.2)
+	put.call("sf_pillar", -268.0, -128.0)
+	put.call("sf_pillar", -392.0, -136.0, true, 0.8)
+	put.call("sf_survey", -420.0, -62.0)
 
 
 ## round 13d creek life (PC-rendered): what people do at the water. Halden's washing stones on the north bank below
