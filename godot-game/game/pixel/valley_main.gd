@@ -170,6 +170,12 @@ func _ready() -> void:
 	var cl := 1.0 if opts.get("clean", "1") == "1" else 0.0     # Grigor 12-21 15:13Z liked the sharp shadows: on by default (clean=0 = soft)
 	RenderingServer.global_shader_parameter_set("px_clean", Vector4(cl, cl, cl, 0.0))
 	_glow_fixed = scatter.fixed(true)
+	# Halden's worn ground: ruts down the road, foot paths from the doors (link wear=0 off)
+	if opts.get("wear", "1") != "0":
+		var tw: Dictionary = (load("res://pixel/town_wear.gd") as GDScript).build(scatter.doors, ValleyMap.ROAD_Z, ValleyMap.OUTPOST)
+		for m in [ground.mat, ground.far_mat]:
+			m.set_shader_parameter("wear", tw["tex"])
+			m.set_shader_parameter("wear_rect", tw["rect"])
 	# link ship_at=x,z: the Brask parked somewhere else from the start (to check a landing spot in a shot)
 	if opts.has("ship_at"):
 		var sxz: PackedStringArray = str(opts["ship_at"]).split(",")

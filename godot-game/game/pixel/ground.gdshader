@@ -20,6 +20,8 @@ uniform float lines = 1.0;           // height lines strength (fades with zoom)
 uniform float view_m = 72.0;         // metres of screen height (detail fades out wide)
 uniform float time_k = 1.0;
 uniform vec3 meadow = vec3(1900.0, 140.0, 42.0);   // the forest clearing: x, z, radius
+uniform sampler2D wear : filter_linear, repeat_disable;   // Halden's worn ground (TownWear): R pressed ruts, G packed paths
+uniform vec4 wear_rect = vec4(0.0, 0.0, 0.0, 0.0);
 uniform float pad_lit = 0.0;         // pad edge lights on (dusk to dawn)
 
 varying vec3 wpos;
@@ -110,6 +112,15 @@ void fragment() {
 	}
 	// worn path
 	c = mix(c, c * vec3(1.05, 0.99, 0.92) + vec3(0.03, 0.025, 0.01), k.a * 0.8);
+	// Halden: tyre ruts and the foot paths from every door (Grigor 12-21: "it hasn't been walked or driven on")
+	vec2 wear_v = vec2(0.0);
+	if (wear_rect.z > 0.0) {
+		vec2 wu = (xz - wear_rect.xy) / wear_rect.zw;
+		if (wu.x > 0.0 && wu.y > 0.0 && wu.x < 1.0 && wu.y < 1.0) {
+			wear_v = texture(wear, wu).rg;
+		}
+	}
+	c = mix(c, c * vec3(0.84, 0.79, 0.74), wear_v.g * 0.85);      // packed earth: darker, browner, dust swept off
 	// pad: a square of pale concrete tiles (fits the 58 m Brask), a dotted landing circle, sand drifting over the edges
 	float pd = length(xz);
 	float sq = max(abs(xz.x), abs(xz.y));
@@ -147,6 +158,7 @@ void fragment() {
 	vec3 base = c;
 	// tracks (tyres, boots): pressed sand reads darker and a little cooler; faint on rock, gone in water
 	float trk = trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - smoothstep(0.02, 0.2, k.g));
+	trk = max(trk, wear_v.r * 1.1 * (1.0 - smoothstep(0.02, 0.2, k.g)));
 	if (trk > 0.0) {
 		base *= 1.0 - trk * vec3(0.30, 0.32, 0.30);
 	}
@@ -155,6 +167,7 @@ void fragment() {
 	if (mk > 0.0) {
 		sandk *= 1.0 - mk;
 	}
+	sandk *= 1.0 - max(wear_v.g, wear_v.r);        // packed ground has no wind ripples
 	vec2 rdir = vec2(0.36, 0.93);
 	float rph = dot(xz, rdir) * 1.15 + b1 * 7.0 + b2 * 11.0;
 	n = normalize(n - vec3(rdir.x, 0.0, rdir.y) * cos(rph) * 0.20 * sandk);
