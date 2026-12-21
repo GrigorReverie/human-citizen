@@ -49,7 +49,11 @@ const BRIDGE_X := 1833.0
 const FOREST_MARKS := [["fn_fallen", 1700.0, 70.0, 7.0, false], ["fn_spring", 1980.0, 95.0, 3.0, false],
 	["fn_snag", 1760.0, 165.0, 2.0, false], ["fn_erratic", 1620.0, 30.0, 4.5, false], ["fn_burrow", 1950.0, 190.0, 2.5, true],
 	["fn_nest", 2010.0, 160.0, 2.0, false], ["fn_rootarch", 1480.0, 120.0, 4.0, false], ["fn_ferns", 1870.0, 178.0, 2.0, false],
-	["fn_ferns", 1992.0, 122.0, 2.0, true]]
+	["fn_ferns", 1992.0, 122.0, 2.0, true],
+	# round 13a working woods (woods.py): a logging site, a hunter's blind, a hollow trunk, signs of game
+	["wd_logpile", 1420.0, 40.0, 4.0, false], ["wd_sawhorse", 1428.0, 48.0, 2.0, false], ["wd_moss", 1520.0, 20.0, 3.0, false],
+	["wd_blind", 1560.0, 60.0, 3.0, false], ["wd_stump", 1660.0, 120.0, 2.0, false], ["wd_antlers", 1730.0, 110.0, 1.5, true],
+	["wd_hollow", 1814.0, 52.0, 3.0, false], ["wd_bramble", 2060.0, 130.0, 2.0, false]]
 ## round 10 first-wave ruins "Old Sennet" (east of the cave butte: its violet glyphs match the cave's)
 const MARKET := Rect2(37, -36, 14, 13)   # the traders' square west of the hab (round 11)
 const FARM := Rect2(76, 8, 48, 24)     # Halden's dry farm south of the road (round 11)

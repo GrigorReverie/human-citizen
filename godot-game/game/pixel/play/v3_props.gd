@@ -71,6 +71,8 @@ const CLASS := {
 	"pen_trough": ["rock", 0.5, 0.6], "pen_feedrack": ["rock", 0.6, 1.5], "pen_railstack": ["rock", 0.5, 0.6],
 	"geo_mushroom": ["rock", 0.5, 3.0], "geo_split": ["rock", 0.7, 1.9], "geo_tafoni": ["rock", 0.7, 2.0],
 	"geo_petrlog": ["rock", 0.25, 0.9], "geo_geode": ["rock", 0.5, 0.8],
+	"wd_logpile": ["rock", 0.45, 1.1], "wd_stump": ["trunk", -0.6, 0.65], "wd_hollow": ["trunk", -0.8, 4.0],
+	"wd_sawhorse": ["rock", 0.35, 1.0], "wd_blind": ["brush", 0.0, 0.0], "wd_bramble": ["brush", 0.0, 0.0],
 	"crk_skiff": ["rock", 0.45, 1.1], "crk_drift": ["trunk", -0.6, 0.5], "crk_intake": ["trunk", -0.4, 1.0],
 }
 ## brush that hides a crouched man (tall enough)
