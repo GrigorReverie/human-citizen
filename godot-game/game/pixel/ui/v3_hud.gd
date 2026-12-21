@@ -362,9 +362,12 @@ func _down(i: int, p: Vector2) -> void:
 			t["role"] = "sqchip"
 			t["sqchip"] = sc
 			return
-		squad.cancel()                     # a tap anywhere else cancels the staged order
-		t["role"] = "held"
-		return
+		# Grigor 12-21: the land stays live while the panel is up (tap = move the spot, drag = face + spread);
+		# faces / groups, the corner switch and the buttons still work; only CANCEL drops the order
+		if squad.face_at(p) == "" and (foot == null or foot.hit(p) == "") and _hit(p).is_empty():
+			t["role"] = "order"
+			squad.order_down(p)
+			return
 	var fa: String = squad.face_at(p) if squad != null else ""
 	if fa != "":
 		t["role"] = "face"
@@ -515,7 +518,7 @@ func _up(i: int, p: Vector2) -> void:
 			if squad.chip_at(p) == String(t["sqchip"]):
 				squad.pick_chip(String(t["sqchip"]))
 		"order":
-			pass                               # the order row is up: a chip sends them, a tap elsewhere cancels
+			squad.order_up(p, tap)             # the panel stays up: GO sends them, CANCEL drops it
 		"world":
 			if tap:
 				_tap_world(t["start"])
@@ -1022,7 +1025,10 @@ func _draw_layers(c) -> void:
 		var maxw := vs.x - V3Style.pt(60)
 		var tsz := f.get_multiline_string_size(_toast, HORIZONTAL_ALIGNMENT_CENTER, maxw - V3Style.pt(24), fs)
 		var tw := minf(tsz.x + V3Style.pt(28), maxw)
-		var r := Rect2(Vector2(vs.x * 0.5 - tw * 0.5, safe_top + V3Style.pt(58)), Vector2(tw, tsz.y + V3Style.pt(16)))
+		var ty := safe_top + V3Style.pt(58)
+		if squad != null and not squad.staged.is_empty() and squad.panel.size.y > 0.0:
+			ty = squad.panel.end.y + V3Style.pt(8)          # the ORDER panel owns the top: toasts go under it
+		var r := Rect2(Vector2(vs.x * 0.5 - tw * 0.5, ty), Vector2(tw, tsz.y + V3Style.pt(16)))
 		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.88 * al), V3Style.a(V3Style.HAIRLINE, al), 6)
 		c.draw_multiline_string(f, Vector2(r.position.x + V3Style.pt(12), r.position.y + V3Style.pt(8) + fs * 0.95), _toast, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - V3Style.pt(24), fs, -1, V3Style.a(V3Style.TEXT, al))
 
