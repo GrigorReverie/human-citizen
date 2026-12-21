@@ -25,6 +25,20 @@ const CAVE := Vector2(430, -50)
 const CAVE_OLD := Vector2(520, 392)      # the south cliff band where the cave used to be (the rope climb is there)
 const BUTTE := Rect2(410, -98.5, 47, 49)        # round 8: grown north + east for the deep cave
 const MESA := Vector2(760, -430)
+## Grigor 12-21 NOTE: "north should be up on the map and how I'm seeing up on the world". The fixed corner camera
+## looks along world (+x, -z): that is the game's north (screen up), on the wrist map, the compass and in directions.
+const NORTH_DEG := 45.0                       # world bearing (from -z, clockwise towards +x) the game calls north
+const NORTH := Vector2(0.70711, -0.70711)     # world xz of north (screen up)
+const EAST := Vector2(0.70711, 0.70711)       # world xz of east (screen right)
+
+
+## compass bearing of a world xz direction: 0 = north (screen up), 90 = east (screen right)
+static func bearing(d: Vector2) -> float:
+	return fposmod(rad_to_deg(atan2(d.dot(EAST), d.dot(NORTH))), 360.0)
+
+
+static func dir_word(d: Vector2) -> String:
+	return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int(round(bearing(d) / 45.0)) % 8]
 const WRECK := Vector2(1080, -260)
 const POOL := Vector2(-560, 250)
 ## Halden's outpost (phase 2): east of the pad along the road, the same plan as version 2 (halden.gd _outpost)

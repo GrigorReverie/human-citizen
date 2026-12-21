@@ -960,6 +960,15 @@ func _draw_device_btn(c, b: Dictionary) -> void:
 	# something new on the device: a small amber dot
 	if device.has_news() and not device.is_open():
 		c.draw_circle(r.position + Vector2(r.size.x - V3Style.pt(4), V3Style.pt(4)), V3Style.pt(3.5), V3Style.AMBER)
+	# north (Grigor 12-21 NOTE "I need a way to tell where north is"): the game's north is screen up, on the map too.
+	# A small N with an up tick beside the device button says so.
+	var nx := r.end.x + V3Style.pt(9)
+	var ny := r.position.y + V3Style.pt(4)
+	var tick := PackedVector2Array([Vector2(nx - V3Style.pt(3.5), ny + V3Style.pt(4)), Vector2(nx, ny), Vector2(nx + V3Style.pt(3.5), ny + V3Style.pt(4))])
+	c.draw_polyline(tick, Color(0, 0, 0, 0.5), maxf(2.0, V3Style.pt(2.6)))
+	c.draw_polyline(tick, V3Style.a(V3Style.TEXT, 0.85), maxf(1.0, V3Style.pt(1.3)))
+	V3Style.caps(c, Vector2(nx - V3Style.pt(6), ny + V3Style.pt(15)), "N", 8, Color(0, 0, 0, 0.55), HORIZONTAL_ALIGNMENT_CENTER, V3Style.pt(12), 600)
+	V3Style.caps(c, Vector2(nx - V3Style.pt(6), ny + V3Style.pt(14)), "N", 8, V3Style.a(V3Style.TEXT, 0.9), HORIZONTAL_ALIGNMENT_CENTER, V3Style.pt(12), 600)
 	# the waypoint, if set: distance under the device button (the live view stays clean)
 	var wd: String = device.waypoint_line()
 	if wd != "":
@@ -1524,6 +1533,10 @@ func _focus_at() -> Vector3:
 
 
 func _draw_nav(c) -> void:
+	# Grigor 12-21 NOTE: "the indication and the 2 arrows and the distance are too intrusive": the distance under
+	# the device button stays; the world arrows only with link nav=1
+	if str(main.opts.get("nav", "0")) != "1":
+		return
 	if ring_open or device.is_open() or hidden_t > 0.0:
 		return
 	var d = nav_dir()

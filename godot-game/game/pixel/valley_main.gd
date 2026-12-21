@@ -673,6 +673,13 @@ func _take_off(now := false) -> void:
 func _land() -> void:
 	if _parked or _landing:
 		return
+	# Grigor 12-21 NOTE "I landed pretty much on the [balanced rock] and I shouldn't be able to": she only sets down
+	# where her whole footprint is open ground
+	if core != null and opts.get("land_any", "0") != "1":
+		var bad := land_blocked(core.pos)
+		if bad != "":
+			hud.toast("Can't set down here: %s. Find open ground." % bad)
+			return
 	if core and core.pilot:
 		pilot_off(false)
 	_gear_up = false
@@ -683,6 +690,37 @@ func _land() -> void:
 	core.heading_goal = 0.0
 	core.no_turn = true
 	core.stop = true
+
+
+## what stops the Brask setting down at xz (her hull outline, nose east: x -30..30, z -24..21), or "" if it is open
+func land_blocked(at: Vector2) -> String:
+	if at.length() < ValleyMap.PAD_R * 0.5:
+		return ""                     # the pad is made for her
+	if ValleyMap.BUTTE.grow(4.0).intersects(Rect2(at.x - 30.0, at.y - 24.0, 60.0, 45.0)) or at.distance_to(ValleyMap.MESA) < 75.0:
+		return "rock under her"
+	var gy := ground.height_at(at.x, at.y)
+	var lo := gy
+	var hi := gy
+	for ix in range(-6, 7):
+		for iz in range(-5, 5):
+			var p := Vector3(at.x + ix * 5.0, 0.0, at.y + iz * 5.0)
+			p.y = ground.height_at(p.x, p.z)
+			lo = minf(lo, p.y)
+			hi = maxf(hi, p.y)
+			for r in scatter.solids:
+				if r.has_point(Vector2(p.x, p.z)):
+					return "something in the way"
+			if play != null and play.props != null:
+				# her belly clears small stones and her gear straddles them: only big rocks and machines stop her
+				for e in play.props.near(Vector2(p.x, p.z), 8.0):
+					if e["cls"] != "brush" and e["cls"] != "cactus" and (float(e["h"]) >= 2.0 or float(e["r"]) >= 2.5) \
+							and Vector2(p.x, p.z).distance_to(e["pos"]) < float(e["r"]) + 1.0:
+						return "rocks under her"
+			if not scatter.cave_walkable(p.x, p.z):
+				return "rock under her"
+	if hi - lo > 6.0:
+		return "too steep"
+	return ""
 
 
 ## Version 2's gear and pods: AUTO = gear up above 30 m, down below (and for landing); the gear only moves above 4 m.
@@ -748,8 +786,11 @@ func pilot_off(by_stick: bool) -> void:
 
 
 func _set_parked_picture(on: bool) -> void:
-	# the parked ship picture lives in the fixed chunk: rebuild it with or without the ship
+	# the parked ship picture lives in the fixed chunk (on the pad) or its own "ship" chunk (landed anywhere else):
+	# rebuild without it. Grigor 12-21 NOTE: "I took off and it left a copy of my ship on the ground" (the "ship"
+	# chunk of a landing away from the pad was never dropped)
 	pieces.drop_chunk("fixed")
+	pieces.drop_chunk("ship")
 	_glow_fixed = scatter.fixed(on)
 
 

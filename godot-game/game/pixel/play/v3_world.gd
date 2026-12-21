@@ -81,8 +81,7 @@ func _alt() -> float:
 
 
 static func dir_word(d: Vector2) -> String:
-	var a := fposmod(rad_to_deg(atan2(d.x, -d.y)), 360.0)
-	return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int(round(a / 45.0)) % 8]
+	return ValleyMap.dir_word(d)          # north = screen up (world thread 12-21, ValleyMap.NORTH)
 
 
 static func dist_word(d: float) -> String:
@@ -243,7 +242,7 @@ func radar(rng := 300.0) -> Array:
 	var add := func(pos: Vector2, nm: String, kind: String) -> void:
 		var d := pos - c
 		if d.length() <= rng:
-			out.append({"name": nm, "kind": kind, "dist": d.length(), "bearing": fposmod(rad_to_deg(atan2(d.x, -d.y)), 360.0), "pos": pos})
+			out.append({"name": nm, "kind": kind, "dist": d.length(), "bearing": ValleyMap.bearing(d), "pos": pos})
 	for pr in play.people.people:
 		if play.people.shown(pr):
 			var p3: Vector3 = play.people.pos_of(pr)

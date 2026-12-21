@@ -357,8 +357,10 @@ float lamp_ray(vec3 p, vec3 to, float d) {
 	vec3 L = to / d;
 	float t_end = max(d - 1.2, 0.0);
 	float e0 = 0.15;
-	for (int i = 0; i < 16; i++) {
-		float e1 = t_end * pow((float(i) + 1.0) / 16.0, 1.4);
+	// Grigor 12-21 NOTE: long torch shadows "break in pieces". 16 steps spread wider and wider skipped thin blockers
+	// on long rays: 24 steadier steps
+	for (int i = 0; i < 24; i++) {
+		float e1 = t_end * pow((float(i) + 1.0) / 24.0, 1.15);
 		if (e1 <= e0) {
 			continue;
 		}

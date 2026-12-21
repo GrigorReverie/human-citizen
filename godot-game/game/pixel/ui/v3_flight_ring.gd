@@ -140,7 +140,8 @@ func _draw() -> void:
 	var P := V3Style.TEAL.lightened(0.45)
 	var Y := V3Style.AMBER
 	var lw := maxf(1.0, V3Style.pt(0.9))
-	var hdg := posmod(90.0 - rad_to_deg(core.h), 360.0)
+	var hdg := posmod(90.0 - rad_to_deg(core.h) - ValleyMap.NORTH_DEG, 360.0)     # 0 = the game's north (screen up)
+	var NO := ValleyMap.NORTH_DEG
 	# --- compass ring (horizontal, fixed)
 	var prev := Vector2.ZERO
 	for i in 73:
@@ -154,22 +155,22 @@ func _draw() -> void:
 		prev = s
 	var pts := PackedVector2Array()
 	for k in 31:
-		var b := deg_to_rad(hdg - 15.0 + k)
+		var b := deg_to_rad(hdg - 15.0 + k + NO)
 		pts.append(_scr(c + Vector3(sin(b), 0, -cos(b)) * R))
 	_poly(pts, Color(0.05, 0.05, 0.06, 0.4 * a), lw * 4.2)
 	_poly(pts, V3Style.a(T, 0.9 * a), lw * 2.0)
 	var tk := ceilf((hdg - 15.0) / 5.0) * 5.0
 	while tk <= hdg + 15.0:
-		var b := deg_to_rad(tk)
+		var b := deg_to_rad(tk + NO)
 		var d := Vector3(sin(b), 0, -cos(b))
 		var big := posmod(tk, 15.0) < 0.5
 		_seg(_scr(c + d * R), _scr(c + d * (R * (1.0 - (0.07 if big else 0.04)))), V3Style.a(T, 0.8 * a), lw * 1.5)
 		tk += 5.0
 	for l in [["N", 0.0], ["E", 90.0], ["S", 180.0], ["W", 270.0]]:
-		var b := deg_to_rad(l[1])
+		var b := deg_to_rad(l[1] + NO)
 		var p := c + Vector3(sin(b), 0, -cos(b)) * R * 1.09
 		_label(_scr(p), l[0], T, (0.75 if _front(p, c) else 0.4) * a, 8.5)
-	var hb := deg_to_rad(hdg)
+	var hb := deg_to_rad(hdg + NO)
 	_label(_scr(c + Vector3(sin(hb), 0, -cos(hb)) * R * 1.16), "%03d" % roundi(hdg), T, a, 10)
 	# --- pitch ring: upright, through the nose
 	var n3 := Vector3(cos(core.h), 0, -sin(core.h))
