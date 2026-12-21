@@ -673,6 +673,12 @@ func _take_off(now := false) -> void:
 func _land() -> void:
 	if _parked or _landing:
 		return
+	# she must fit where she sets down (slice polish 12-21: she landed on roofs, rocks, the butte, in the creek)
+	if play != null and core != null and opts.get("land_any", "0") != "1":
+		var chk: Dictionary = play.land_check(core.pos)
+		if not chk["ok"]:
+			hud.say(ship, "Ines", play.land_refusal(core.pos, chk["why"]), 5.0)
+			return
 	if core and core.pilot:
 		pilot_off(false)
 	_gear_up = false

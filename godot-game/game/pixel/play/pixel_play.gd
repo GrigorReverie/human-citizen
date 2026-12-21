@@ -447,6 +447,120 @@ func slide_ok(from: Vector3, to: Vector3) -> bool:
 	return true
 
 
+## ------------------------------------------------------------------ where the Brask may set down
+## Slice polish 12-21 (flying play-through): LAND set her down anywhere: on Halden's roofs, in the rocks, across the
+## creek, half into the butte, and the parked picture (drawn on flat ground) clipped through it all and the captain
+## walked down her ramp into rock. The quality bar: the 58 m Brask must fit where she lands. land_check(at) tests her
+## whole top-down outline (she always lands nose east) for buildings, rock, rocks and trees, water, the rover and
+## uneven ground; land_near(at) finds the nearest open ground for Ines to point him at.
+const LAND_STEP := 2.5
+const LAND_UNEVEN := 2.6           ## most height difference under her outline (m): ~3 deg over her 50 m, the gear takes it
+var _land_pts: Array = []          ## her outline every LAND_STEP m: [local offset (x east, y = world z), clearance m]
+
+func _land_outline() -> Array:
+	if not _land_pts.is_empty():
+		return _land_pts
+	var top: Dictionary = main.pieces.piece("brask_landed").get("top", {})
+	if top.is_empty():
+		for x in range(-24, 27, 3):
+			for z in range(-8, 11, 3):
+				_land_pts.append([Vector2(x, z), 0.0])
+		return _land_pts
+	var img: Image = (load(top["img"]) as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	var sz := Vector2(top["size"][0], top["size"][1])
+	var x := -sz.x * 0.5
+	while x <= sz.x * 0.5:
+		var z := -sz.y * 0.5
+		while z <= sz.y * 0.5:
+			var u := clampi(int((x / sz.x + 0.5) * img.get_width()), 0, img.get_width() - 1)
+			var v := clampi(int((z / sz.y + 0.5) * img.get_height()), 0, img.get_height() - 1)
+			var c := img.get_pixel(u, v)
+			if c.a > 0.5:
+				_land_pts.append([Vector2(x, z), c.g * 24.0])     # g = the underside's height (as valley _solid reads it)
+			z += LAND_STEP
+		x += LAND_STEP
+	return _land_pts
+
+
+## {ok, why}: may she set down with her middle here? Rocks and stumps only matter under her belly, gear and ramp;
+## trees, hoodoos and anything taller than the gap under her wings matter anywhere under her
+func land_check(at: Vector2) -> Dictionary:
+	var lo := 1e9
+	var hi := -1e9
+	var rv = main.get("rover")
+	var pts := _land_outline().duplicate()
+	pts.append([Vector2(-34.0, 3.0), 0.0])          # the ramp's foot: where he walks down
+	for e in pts:
+		var p: Vector2 = at + (e[0] as Vector2)
+		var clear: float = e[1]
+		var p3 := Vector3(p.x, 0.0, p.y)
+		if not main.scatter.cave_walkable(p.x, p.y):
+			return {"ok": false, "why": "rock"}
+		for r in main.scatter.solids:
+			if (r as Rect2).has_point(p):
+				return {"ok": false, "why": "buildings"}
+		if props != null and on("props"):
+			for pr in props.near(p, LAND_STEP):
+				if pr["cls"] == "brush" or p.distance_to(pr["pos"]) > float(pr["r"]) + LAND_STEP * 0.5:
+					continue
+				if float(pr["h"]) > clear - 0.3:
+					return {"ok": false, "why": "trees" if pr["cls"] == "trunk" and float(pr["h"]) >= 2.5 else "rocks"}
+		if main.ground.kinds_at(p.x, p.y).g > 0.08:
+			return {"ok": false, "why": "water"}
+		if rv != null and rv.visible and not rv._checking and rv.blocks(p3):
+			return {"ok": false, "why": "rover"}
+		var h: float = main.ground.height_at(p.x, p.y)
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	if hi - lo > LAND_UNEVEN:
+		return {"ok": false, "why": "uneven"}
+	return {"ok": true, "why": ""}
+
+
+## the nearest place she fits, searched in rings out to `reach` m (null if none)
+func land_near(at: Vector2, reach := 160.0):
+	var r := 12.0
+	while r <= reach:
+		var n := maxi(8, int(TAU * r / 12.0))
+		for i in n:
+			var q := at + Vector2(r, 0).rotated(TAU * i / n)
+			# a spot with room round it, so holding her within a few metres of it still fits
+			if land_check(q)["ok"] and land_check(q + Vector2(4, 0))["ok"] and land_check(q - Vector2(4, 0))["ok"] \
+					and land_check(q + Vector2(0, 4))["ok"] and land_check(q - Vector2(0, 4))["ok"]:
+				return q
+		r += 12.0
+	return null
+
+
+const LAND_WHY := {"rock": "the rock's too close", "buildings": "there are buildings under us", "rocks": "there are rocks under her belly", "trees": "there are trees under us",
+	"water": "that's water under us", "rover": "the rover's under us", "uneven": "the ground's too uneven for the gear"}
+
+## the line Ines says when LAND is refused here
+func land_refusal(at: Vector2, why: String) -> String:
+	var t := "Not here, captain: %s." % LAND_WHY.get(why, "she won't fit")
+	var q = land_near(at)
+	if q == null:
+		return t + " Nowhere close fits her. Find open flat ground."
+	var d: Vector2 = q - at
+	# directions as he sees them on screen (camera-up is about north-east)
+	var cam: Basis = main.rig.camera.global_basis
+	var r := Vector2(cam.x.x, cam.x.z).normalized()
+	var u := Vector2(-cam.z.x, -cam.z.z).normalized()
+	var sx := d.dot(r)
+	var sy := d.dot(u)
+	var way := ""
+	if absf(sy) > absf(sx) * 0.5:
+		way = "up" if sy > 0.0 else "down"
+	if absf(sx) > absf(sy) * 0.5:
+		way += ("_" if way != "" else "") + ("right" if sx > 0.0 else "left")
+	var words := {"up": "up the screen", "down": "down the screen", "left": "to the left", "right": "to the right",
+		"up_left": "up and to the left", "up_right": "up and to the right", "down_left": "down and to the left",
+		"down_right": "down and to the right"}
+	return t + " There's open ground about %d m %s." % [roundi(d.length() / 5.0) * 5, words.get(way, "near")]
+
+
 ## the crash monitor's account of how the last session ended ("" when there is nothing to tell)
 func crash_report() -> String:
 	if black_box == null or black_box.verdict.is_empty():
