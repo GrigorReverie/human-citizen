@@ -57,7 +57,8 @@ func _process(_d):
 		main._stick = Vector2.ZERO
 		var dh := angle_difference(mark["h"], c.h)
 		# seen from above (y up), clockwise = heading angle going down with this rotation convention
-		ok(dh < -0.2, "stick right turns her right / clockwise (%.2f rad)" % dh)
+		# (12-21: Version 2's heavy turn again, 0.19 rad/s nose-relative with a slow start: about 0.16 rad in these 2 s)
+		ok(dh < -0.1, "stick right turns her right / clockwise (%.2f rad)" % dh)
 		mark["pos"] = c.pos
 	if f == 600:
 		mark["pos"] = c.pos

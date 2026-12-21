@@ -4,8 +4,9 @@ extends Node
 ## - MOVE MODE: "stick" (directional: push the way to go) or "tap" (tap the land = go there, as in Version 2; a finger
 ##   kept down and dragged leads him along). Works the same on foot, in the rover and in the Brask: a tap sets a goal
 ##   and the goal drives the same stick the thumb would, so every rule (slopes, water, solids, flight) still holds.
-## - ALTITUDE MODE: "buttons" (the CLIMB / DESCEND rocker) or "slider" (an altimeter: drag to the height wanted and she
-##   climbs or sinks to it and holds it there).
+## - ALTITUDE MODE: "stick" (Version 2's twin sticks: the right thumb is the height stick, the throttle in FLIGHT;
+##   the default since 12-21), "buttons" (the CLIMB / DESCEND rocker) or "slider" (an altimeter: drag to the height
+##   wanted and she climbs or sinks to it and holds it there).
 ## Both are saved on the phone (user://v3_controls.cfg).
 
 const CFG := "user://v3_controls.cfg"
@@ -13,7 +14,8 @@ const ALT_TOP := 400.0              # the valley's ceiling today (flight_core ma
 
 var main: Node3D
 var move_mode := "stick"
-var alt_mode := "buttons"
+var alt_mode := "stick"
+const ALT_MODES := ["stick", "slider", "buttons"]
 var goto = null                     # Vector3 on the land, or null
 var goto_lead := false              # a finger is leading him (drag): keep walking toward it, never "arrive" early
 var alt_set = null                  # float m above ground (slider mode), or null = hold what she has
@@ -29,7 +31,10 @@ func setup(m: Node3D) -> void:
 	var c := ConfigFile.new()
 	if c.load(CFG) == OK and not m.opts.has("move"):
 		move_mode = String(c.get_value("c", "move", "stick"))
-		alt_mode = String(c.get_value("c", "alt", "buttons"))
+		# "alt2" since the twin sticks came back (12-21): an old saved "buttons" was only ever the default, so it
+		# moves to the sticks; a slider he chose stays
+		var old := String(c.get_value("c", "alt", "buttons"))
+		alt_mode = String(c.get_value("c", "alt2", "slider" if old == "slider" else "stick"))
 	move_mode = String(m.opts.get("move", move_mode))
 	alt_mode = String(m.opts.get("alt", alt_mode))
 
@@ -37,7 +42,7 @@ func setup(m: Node3D) -> void:
 func _save() -> void:
 	var c := ConfigFile.new()
 	c.set_value("c", "move", move_mode)
-	c.set_value("c", "alt", alt_mode)
+	c.set_value("c", "alt2", alt_mode)
 	c.save(CFG)
 
 
@@ -60,6 +65,20 @@ func set_alt_mode(m: String) -> void:
 
 func slider() -> bool:
 	return alt_mode == "slider"
+
+
+## the right thumb holds a height stick (Version 2's twin sticks)
+func twin() -> bool:
+	return alt_mode == "stick"
+
+
+func next_alt_mode() -> String:
+	var i := ALT_MODES.find(alt_mode)
+	return ALT_MODES[(i + 1) % ALT_MODES.size()]
+
+
+static func alt_label(m: String) -> String:
+	return {"stick": "Height stick", "slider": "Height slider", "buttons": "Up/down buttons"}.get(m, m)
 
 
 # ------------------------------------------------------------------ tap to go

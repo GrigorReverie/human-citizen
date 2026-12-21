@@ -66,8 +66,15 @@ func _process(_d):
 				root.get_texture().get_image().save_png("/tmp/talk_1.png")
 			ok(not hud.convo.is_empty(), "they answer, and reply chips show beside them")
 			var labels: Array = hud.convo.get("items", []).map(func(it): return it[0])
-			ok(labels.has("Bye") and labels.size() >= 2, "his next words: %s" % str(labels))
-			mark["ask"] = labels.find("Heard anything?")
+			# (12-21: the gameplay thread's own replies, play.people.replies(pr): "Bye." last, say:<step>:<id> chips)
+			ok((labels.has("Bye") or labels.has("Bye.")) and labels.size() >= 2, "his next words: %s" % str(labels))
+			var items: Array = hud.convo.get("items", [])
+			mark["ask"] = -1
+			for k in items.size():
+				if String(items[k][1]).begins_with("say:") or String(items[k][1]).begins_with("ask:"):
+					mark["ask"] = k
+					mark["line"] = String(items[k][2])
+					break
 			mark["n"] = main.play.people.log.size()
 		158:
 			stand_by()
@@ -76,7 +83,7 @@ func _process(_d):
 				tap(52, (hud._chip_rects[int(mark["ask"])] as Rect2).get_center())
 		164:
 			var yours2: Array = hud.bubbles.filter(func(b): return b["name"] == "You")
-			ok(yours2.any(func(b): return String(b["text"]) in main._HIS["ask"]), "tapping a chip: he says it")
+			ok(yours2.any(func(b): return String(b["text"]) == String(mark.get("line", "")) or String(b["text"]) in main._HIS["ask"]), "tapping a chip: he says it (%s)" % mark.get("line", ""))
 		194:
 			if OS.get_cmdline_user_args().has("shot"):
 				root.get_texture().get_image().save_png("/tmp/talk_2.png")

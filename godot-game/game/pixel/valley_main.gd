@@ -27,6 +27,16 @@ var critters: Critters
 var ship_anchor: Node3D              # where the parked ship stands (MovingLights reads main.ship)
 var flight := FlightState.new()
 var core: FlightCore
+# Version 2's flight pieces (12-21): gear, the flight ring, Ines at the controls
+const GEAR_TIME := 7.0          # s, end to end (bay doors open, legs fold in, doors close)
+const GEAR_MIN := 4.0           # m: the gear only moves above this; with the gear not down she holds here
+const ALIGN_ALT := 30.0         # m: gear down below, up above (AUTO)
+var _gear_up := false
+var flight_ring_on := true
+var flight_ring: Control
+var _fly_pick := {}             # his DIR / CPL picks, kept from one flight to the next
+var _pilot_t := 0.0             # s since Ines took her (a thumb already on the glass doesn't take her straight back)
+var _said_ms := -100000         # when the flight core last spoke (a toast at most every 12 s)
 var night := 0.0
 var folk: Node3D
 var _fly_focus: Node3D        # where the flying ship really is (the camera follows it; the ship picture is drawn nearer the camera)
@@ -596,18 +606,23 @@ func _take_off(now := false) -> void:
 	# Grigor 12-20: "for flight, it should be directional ... the way I had it in the previous" (Version 2): push the
 	# stick the way she should go on screen and she turns and flies there; CLIMB / DESCEND stay on the rocker.
 	# Link dir=0 = the nose-relative stick (up = forward, sides turn) of 12-19.
-	core.directional = opts.get("dir", "1") == "1"
-	core.P.turn = 0.5                 # V1 felt more in hand: she comes round to a new heading in about 6 s, not 12
-	# Pip's touch playtest: the v214 heavy turn (0.19 rad/s, a full circle in 33 s) felt stuck on a phone; she still
-	# swings like a big ship (slow to start and stop the turn) but comes round in about 15 s, and DOWN answers like UP
-	core.P.rel_turn = 0.42
-	core.P.yaw_damp = 1.3
-	core.P.climb_down = 5.5
-	# the real 'inverted' feel: the v214 lift engines took ~1 s to spool, so pressing DOWN while climbing kept her going
-	# UP for almost 2 s (and the reverse). Now she answers UP / DOWN within about half a second.
+	core.directional = bool(_fly_pick.get("dir", opts.get("dir", "1") == "1"))
+	core.coupled = bool(_fly_pick.get("cpl", true))     # (not set_coupled: that would pin the height to the pad)
+	# Grigor 12-21 02:13Z: the Version 2 flying "was pretty good". The turn numbers are V2's again (turn 0.27 rad/s
+	# directional, 0.19 nose-relative, yaw_damp 0.6, descend 4 m/s): a heavy ship that swings round slowly. The
+	# 12-19 lift fix stays (it was the real cause of his "up/down inverted": the V2 lift engines took ~1 s to spool, so
+	# DOWN kept her climbing for almost 2 s): spool 0.3, v_gain 3.5, min_lift -0.8. Link tune=v3 = the 12-20 numbers.
+	if opts.get("tune", "v2") == "v3":
+		core.P.turn = 0.5
+		core.P.rel_turn = 0.42
+		core.P.yaw_damp = 1.3
+		core.P.climb_down = 5.5
 	core.P.spool = 0.3
 	core.P.v_gain = 3.5
 	core.P.min_lift = -0.8
+	ship.tilt = 1.0                   # she lifts off on her pods pointing down (hover); they follow the flight model
+	ship.set_tilt_goal(1.0)
+	_gear_up = false
 	core.pos = Vector2(_ship_at.x, _ship_at.z)
 	core.y = _ship_at.y
 	core.h = 0.0
@@ -637,6 +652,9 @@ func _take_off(now := false) -> void:
 func _land() -> void:
 	if _parked or _landing:
 		return
+	if core and core.pilot:
+		pilot_off(false)
+	_gear_up = false
 	if ctl:
 		ctl.alt_set = null
 		ctl.clear_goto()
@@ -644,6 +662,68 @@ func _land() -> void:
 	core.heading_goal = 0.0
 	core.no_turn = true
 	core.stop = true
+
+
+## Version 2's gear and pods: AUTO = gear up above 30 m, down below (and for landing); the gear only moves above 4 m.
+## The pods follow the flight model (down in hover, tipping forward with speed, swung aft in FLIGHT).
+func _gear_and_pods(dt: float) -> void:
+	if ship == null or core == null:
+		return
+	if not _landing:
+		_gear_up = flight.alt >= ALIGN_ALT or (_gear_up and flight.alt >= GEAR_MIN)
+	var goal := 1.0 if _gear_up else 0.0
+	if opts.get("gear", "1") == "0":
+		goal = 0.0
+	if goal > ship.gear and flight.alt < GEAR_MIN - 0.01:
+		goal = ship.gear
+	ship.gear = move_toward(ship.gear, goal, dt / GEAR_TIME)
+	ship.set_tilt_goal(core.pods())
+
+
+## the HOVER / FLIGHT button between the sticks, CPL / DEC and DIR / REL above it in hover (Version 2)
+func flight_pills() -> Array:
+	if core == null or _landing:
+		return []
+	var out := []
+	var lab := "HOVER"
+	if core.locked():
+		lab = "TO FLIGHT" if core.ho_dir > 0 else "TO HOVER"
+	elif core.mode == "flight":
+		lab = "FLIGHT"
+	out.append({"id": "f_mode", "label": lab, "on": core.mode == "flight" or core.locked(), "off": core.locked()})
+	if core.mode == "hover" and not core.locked():
+		out.append({"id": "f_cpl", "label": "CPL" if core.coupled else "DEC", "on": not core.coupled})
+		out.append({"id": "f_dir", "label": "DIR" if core.directional else "REL", "on": not core.directional})
+	return out
+
+
+## Ines takes the controls (Version 2: she flew when he stood up). She flies to his waypoint, or holds course.
+func pilot_on() -> void:
+	if core == null or core.pilot:
+		return
+	var wp = null
+	if play and play.get("world") != null:
+		wp = play.world.waypoint
+	core.take_pilot(true)
+	core.dest = wp
+	core.arrived = false
+	_pilot_t = 0.0
+	if ctl:
+		ctl.clear_goto()
+		ctl.alt_set = null
+	if wp != null:
+		var nm: String = play.world.waypoint_name if play.world.waypoint_name != "" else "the marker"
+		hud.say(ship, "Ines", "I have her, captain. Taking us to %s." % nm, 4.5)
+	else:
+		hud.say(ship, "Ines", "I have her, captain. Holding this heading.", 4.5)
+
+
+func pilot_off(by_stick: bool) -> void:
+	if core == null or not core.pilot:
+		return
+	core.take_pilot(false)
+	core.dest = null
+	hud.say(ship, "Ines", "Your ship, captain." if by_stick else "She's yours.", 3.0)
 
 
 func _set_parked_picture(on: bool) -> void:
@@ -655,14 +735,28 @@ func _set_parked_picture(on: bool) -> void:
 func _fly_step(delta: float) -> void:
 	if ship == null:
 		return
+	# the twin sticks (Version 2): left = where she goes, right = height (HOVER) or throttle (FLIGHT), sideways slides
+	var r := Vector2.ZERO
+	var r_held := false
+	if hud and hud.hstick_on:
+		r = hud.hstick_v
+		r_held = true
+	if absf(_up) > 0.01:
+		r.y = _up
+		r_held = true
+	# Ines has her until he takes the stick again
+	if core.pilot:
+		_pilot_t += delta
+		if _pilot_t > 0.4 and (_stick.length() > 0.12 or r.length() > 0.12):
+			pilot_off(true)
 	core.L = _stick
-	core.R = Vector2(0, _up)
+	core.R = r
 	# lift-off climbs on its own to 12 m, then UP / DOWN are his (or at once, if he presses one)
-	if not _landing and core.vy_goal != null and (flight.alt > 12.0 or absf(_up) > 0.01):
+	if not _landing and core.vy_goal != null and (flight.alt > 12.0 or absf(r.y) > 0.01):
 		core.vy_goal = null
-	core.R_held = absf(_up) > 0.01
-	if ctl and absf(_up) > 0.01:
-		ctl.alt_set = null                     # the buttons / keys take over from a set height
+	core.R_held = r_held
+	if ctl and absf(r.y) > 0.01:
+		ctl.alt_set = null                     # the buttons / keys / height stick take over from a set height
 	var hold_alt = ctl.fly_goal() if ctl and not _landing else null
 	if hold_alt != null:
 		core.vy_goal = hold_alt
@@ -670,11 +764,29 @@ func _fly_step(delta: float) -> void:
 	if _landing:
 		var gy := ground.height_at(core.pos.x, core.pos.y)
 		var a := core.y - gy
-		core.vy_goal = -clampf(a * 0.35, 1.2, 9.0) if absf(wrapf(core.h, -PI, PI)) < 0.05 or a > 6.0 else 0.0
+		if core.mode == "flight" or core.locked():
+			# LAND in FLIGHT: she hands back to hover first (pods swing down), then comes down
+			if core.mode == "flight" and not core.locked():
+				core.toggle_mode(a)
+			core.vy_goal = 0.0
+		else:
+			core.vy_goal = -clampf(a * 0.35, 1.2, 9.0) if absf(wrapf(core.h, -PI, PI)) < 0.05 or a > 6.0 else 0.0
+			if ship.gear > 0.02 and a < GEAR_MIN + 0.5:
+				core.vy_goal = maxf(float(core.vy_goal), (GEAR_MIN - a) * 0.8)    # holds at 4 m until the gear is down
 		if a < 0.25:
 			_touch_down(gy)
 			return
+	if core.pilot and core.dest != null and core.mode == "flight" and not core.locked() and core.thr <= 0.01 and core.speed() < FlightCore.V_HOVER:
+		core.toggle_mode(flight.alt)              # she slows into a hover over the marker
 	core.step(delta)
+	if core.said != "":
+		if core.said.begins_with("Ines: "):
+			hud.say(ship, "Ines", core.said.substr(6), 4.5)
+		elif Time.get_ticks_msec() - _said_ms > 12000:
+			hud.toast(core.said)              # (the ground guard says it once, not every frame it works)
+			_said_ms = Time.get_ticks_msec()
+		core.said = ""
+	_gear_and_pods(delta)
 	var gy2 := ground.height_at(core.pos.x, core.pos.y)
 	flight.alt = core.y - gy2
 	var true_at := Vector3(core.pos.x, core.y - 1.0, core.pos.y)
@@ -1296,6 +1408,13 @@ func _make_hud() -> void:
 	hud.name = "V3Hud"
 	add_child(hud)
 	hud.setup(self)
+	flight_ring = (load("res://pixel/ui/v3_flight_ring.gd") as GDScript).new()
+	flight_ring.name = "FlightRing"
+	flight_ring.main = self
+	hud.add_child(flight_ring)
+	hud.move_child(flight_ring, 0)            # under the buttons and sticks
+	if opts.get("ring", "1") == "0":
+		flight_ring_on = false
 	if opts.get("hud", "1") == "0":
 		hud.visible = false
 	if opts.has("tab"):
@@ -1451,6 +1570,29 @@ func ui_press(id: String) -> void:
 				hud.toast("Walk to the Brask first")
 		"land":
 			_land()
+		"f_mode":
+			if core:
+				var msg := core.toggle_mode(flight.alt)
+				if msg != "":
+					hud.toast(msg)
+				elif core.ho_dir > 0:
+					hud.toast("FLIGHT: pods swinging aft. Left stick pitches and turns, right stick is the throttle.")
+				else:
+					hud.toast("HOVER: pods swinging down.")
+		"f_cpl":
+			if core:
+				core.set_coupled(not core.coupled)
+				_fly_pick["cpl"] = core.coupled
+				hud.toast("COUPLED: she holds height and stops when you let go." if core.coupled else "DECOUPLED: she keeps her drift and climb until you push against them.")
+		"f_dir":
+			if core:
+				core.directional = not core.directional
+				_fly_pick["dir"] = core.directional
+				hud.toast("DIRECTIONAL: push where she should go on screen." if core.directional else "RELATIVE: up = forward, sides turn her.")
+		"ines_fly":
+			pilot_on()
+		"ines_off":
+			pilot_off(false)
 		"auto_stop":
 			if auto_busy() and _auto_what != "Getting out":
 				_auto.clear()
@@ -1505,8 +1647,10 @@ func ui_press(id: String) -> void:
 		"ship_hold":
 			_play_press("kit_open:brask_hold")
 		"alt_mode":
-			ctl.set_alt_mode("buttons" if ctl.slider() else "slider")
-			hud.toast("Height: slider. Drag it to the height you want." if ctl.slider() else "Height: climb / descend buttons")
+			ctl.set_alt_mode(ctl.next_alt_mode())
+			hud.toast({"stick": "Height: the right thumb's stick (up climbs, in FLIGHT it is the throttle)",
+				"slider": "Height: slider. Drag it to the height you want.",
+				"buttons": "Height: climb / descend buttons"}[ctl.alt_mode])
 		"move_mode":
 			ctl.set_move_mode("stick" if ctl.tap_mode() else "tap")
 			hud.toast("Tap the land to go there" if ctl.tap_mode() else "Stick: push the way to go")
@@ -1581,13 +1725,17 @@ func ship_systems() -> Array:
 	var items := []
 	if air:
 		items.append({"id": "land", "label": "Landing" if _landing else "Land", "icon": "land", "main": true})
+		if core and core.pilot:
+			items.append({"id": "ines_off", "label": "Take the stick", "icon": "fly"})
+		elif not _landing:
+			items.append({"id": "ines_fly", "label": "Ines flies", "icon": "crew"})
 	elif _near_ship():
 		items.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
 	items.append({"id": "ship_lights", "label": "Lights off" if lit else "Lights on", "icon": "sun"})
 	items.append({"id": "ship_scan", "label": "Scan", "icon": "scan"})
 	items.append({"id": "ship_status", "label": "Status", "icon": "ship"})
 	if air:
-		items.append({"id": "alt_mode", "label": "Up/down" if ctl.slider() else "Height slider", "icon": "up"})
+		items.append({"id": "alt_mode", "label": _short(V3Controls.alt_label(ctl.next_alt_mode())), "icon": "up"})
 	else:
 		if _near_ship():
 			items.append({"id": "ship_hold", "label": "Hold", "icon": "cargo"})
@@ -1759,7 +1907,8 @@ func ui_test_rows() -> Array:
 		{"id": "t_photo", "label": "Photo, hide all 6 s", "value": "", "icon": "camera"},
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
 		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
-		{"id": "c_alt", "label": "Flying height", "value": "Slider" if ctl.slider() else "Buttons", "icon": "up"}]
+		{"id": "c_alt", "label": "Flying height", "value": {"stick": "Height stick", "slider": "Slider", "buttons": "Buttons"}[ctl.alt_mode], "icon": "up"},
+		{"id": "c_ring", "label": "Flight ring", "value": "On" if flight_ring_on else "Off", "icon": "ship"}]
 
 
 func ui_device_press(id: String) -> void:
@@ -1793,6 +1942,8 @@ func ui_device_press(id: String) -> void:
 			ui_press("move_mode")
 		"c_alt":
 			ui_press("alt_mode")
+		"c_ring":
+			flight_ring_on = not flight_ring_on
 
 
 
