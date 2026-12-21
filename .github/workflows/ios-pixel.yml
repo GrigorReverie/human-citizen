@@ -12,6 +12,9 @@ env:
   GODOT_VER: 4.7.1
   GODOT_TAG: 4.7.1-stable
 
+permissions:
+  contents: write
+
 jobs:
   ios:
     runs-on: macos-26
@@ -71,3 +74,13 @@ jobs:
           name: HumanCitizen-V3-ipa
           path: ${{ runner.temp }}/ipa/HumanCitizen-V3.ipa
           retention-days: 30
+
+      - name: Publish to the ios-v3 pre-release (newest build replaces the old one)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f="$RUNNER_TEMP/ipa/HumanCitizen-V3.ipa"
+          gh release view ios-v3 >/dev/null 2>&1 || gh release create ios-v3 --prerelease \
+            --target "$GITHUB_SHA" --title "Human Citizen V3 iPhone app (unsigned)" \
+            --notes "Unsigned build for free sideloading with AltStore or Sideloadly."
+          gh release upload ios-v3 "$f" --clobber
