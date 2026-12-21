@@ -42,6 +42,18 @@ func face(n: String) -> Vector2:
 			return fc["c"]
 	return Vector2(-100, -100)
 
+func grp(k: String) -> Vector2:
+	for g in hud.squad.groups:
+		if g[0] == k:
+			return (g[2] as Rect2).get_center()
+	return Vector2(-100, -100)
+
+func row(k: String) -> Rect2:
+	for t in hud.squad.team_row:
+		if t[0] == k:
+			return t[2]
+	return Rect2()
+
 func snap(n: String) -> void:
 	if OS.get_cmdline_user_args().has("shot"):
 		root.get_texture().get_image().save_png("/tmp/squad_%s.png" % n)
@@ -66,16 +78,24 @@ func _process(_d):
 		30:
 			ok(hud.squad != null, "squad faces ready")
 			main.play.press("crew_all:come")
+		200:
+			ok(hud.squad.tac_r > 0.0 and hud.squad.faces.is_empty(), "team out: the TAC button shows, no faces until TAC is on")
+			mark["goal"] = main.rig._goal
+			tap(39, hud.squad.tac_c)
+		202:
+			ok(hud.squad.tac, "tap TAC: tactical view on")
 		220:
 			ok(hud.squad.faces.size() == 3, "three squad faces down the left edge (%d)" % hud.squad.faces.size())
+			ok(hud.squad.groups.size() == 3 and hud.squad.team_row.size() == 4, "ALL / A / B and MODE, FOLLOW, FORM, FIRE")
+			ok(hud.squad.tac_cones().size() >= 2, "his and the squad's view cones (%d)" % hud.squad.tac_cones().size())
 			snap("faces")
 			tap(40, face("Rook"))
 		222:
 			ok(cr.sel.has("Rook") and cr.sel.size() == 1, "tap a face: picked")
-			tap(41, hud.squad.all_rect.get_center())
+			tap(41, grp("*all"))
 		224:
 			ok(cr.sel.size() == 3, "ALL picks the whole team")
-			tap(42, hud.squad.all_rect.get_center())
+			tap(42, grp("*all"))
 		226:
 			ok(cr.sel.is_empty(), "ALL again lets them go")
 			tap(43, face("Kaia"))
@@ -119,6 +139,19 @@ func _process(_d):
 			main.ui_press("sq:crew_stance:Mira:combat")
 		284:
 			ok(String(cr.stance_of.get("Mira", "")) == "combat", "stance from her ring")
+			main.ui_press("sq:team:Mira:A")
+			ok(hud.squad.team("*A").has("Mira") and hud.squad.team("*A").size() == 3, "Mira into team A (A = %s)" % str(hud.squad.team("*A")))
+			tap(50, grp("*B"))
+		286:
+			ok(cr.sel.is_empty(), "team B is empty now: nobody picked")
+			tap(51, row("form").get_center())
+		288:
+			ok(String(cr.form) == "column", "FORM: line -> column, they re-form round him (%s)" % cr.form)
+			tap(52, row("fire").get_center())
+		290:
+			ok(String(cb.crew_fire) == "will", "FIRE: return -> at will (%s)" % cb.crew_fire)
+			ok(main.rig._goal >= float(mark["goal"]) - 0.01, "the view only ever pulls back in TAC (%.0f -> %.0f)" % [mark["goal"], main.rig._goal])
+			snap("tac")
 			main.play.press("crew_all:follow")
 			# the fight
 			var v: Dictionary = {}
@@ -144,6 +177,9 @@ func _process(_d):
 			ok(not cb.target().is_empty(), "his aim is locked: the lock ring has a target (%s)" % cb.target().get("name", "-"))
 			ok(bool(cb.gun().get("has", false)), "gun readout has a gun")
 			snap("fight")
+			tap(53, hud.squad.tac_c)
+		522:
+			ok(not hud.squad.tac and hud.squad.faces.is_empty(), "TAC off: the faces go, orders stay")
 			print("DONE fails=%d" % fails)
 			quit(1 if fails > 0 else 0)
 	return false

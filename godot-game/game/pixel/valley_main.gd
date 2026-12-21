@@ -1574,6 +1574,10 @@ func ui_press(id: String) -> void:
 	if id.begins_with("p:"):
 		_play_press(id.substr(2))
 		return
+	if id.begins_with("sq:team:") and hud.squad != null:
+		var tp := id.split(":")
+		hud.squad.set_team(tp[2], tp[3] if tp.size() > 3 else "")
+		return
 	if id.begins_with("sq:") and play and play.get("crew") != null:
 		var line: String = play.crew.press(id.substr(3))
 		if line != "" and id.begins_with("sq:crew_stance"):
