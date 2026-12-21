@@ -547,7 +547,7 @@ func _draw_front() -> void:
 			c.draw_rect(Rect2(Vector2(r.get_center().x - V3Style.pt(14), r.end.y + V3Style.pt(1)), Vector2(V3Style.pt(28), maxf(1.0, V3Style.pt(2)))), V3Style.AMBER)
 
 
-func _diamond(c: CanvasItem, p: Vector2, r: float, col: Color, filled := true) -> void:
+func _diamond(c, p: Vector2, r: float, col: Color, filled := true) -> void:
 	var pts := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
 	if filled:
 		c.draw_colored_polygon(pts, col)
