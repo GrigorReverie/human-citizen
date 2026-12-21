@@ -28,7 +28,9 @@ const SHIP_REACH := 34.0        ## captain this close to the parked ship's middl
 const WRECK_REACH := 18.0
 const MESA_REACH := 70.0
 const FRAGILE_SLOPE := 0.1
-var KESH_AT := PixelPlay.cave_mouth() + Vector2(6, 24)      # round 7: the valley is south of the butte now
+const HAND_R := 9.0             ## Kesh this close to Rhea for the hand-over
+const LAG_CALL := 14.0          ## Kesh this far behind calls after him
+var KESH_AT := PixelPlay.cave_mouth() + Vector2(5, 5)       # by the slot, against the butte out of the wind (slice polish 12-21; was 24 m out in open sand)
 
 ## [kind, sub, title, pay, giver]
 const TEMPLATES := [
@@ -88,9 +90,11 @@ func _refresh(force := false) -> void:
 	_slot = slot
 	_rng.seed = 9100 + slot * 31
 	offers.clear()
-	# always one haul, then two of the rest
+	# the slice's job first (Grigor 12-21: one finished slice = Halden, the Brask, one job, the cave): Find Kesh is on
+	# the board until she is home; then always one haul, and the rest
 	var hauls := [0, 1, 2]
-	var pick: Array = [hauls[_rng.randi() % 3]]
+	var pick: Array = [] if play.flags.get("kesh_home", false) or active.get("kind", "") == "find" else [4]
+	pick.append(hauls[_rng.randi() % 3])
 	var rest := [3, 4, 5]
 	for j in range(rest.size() - 1, 0, -1):
 		var r := _rng.randi() % (j + 1)
@@ -100,7 +104,7 @@ func _refresh(force := false) -> void:
 	for i in rest:
 		if pick.size() >= 3:
 			break
-		if i == 4 and (play.flags.get("kesh_home", false)):
+		if i == 4:
 			continue
 		pick.append(i)
 	for i in pick:
@@ -272,7 +276,13 @@ func _kesh_step(delta: float) -> void:
 		var d := Vector2(goal.x - n.position.x, goal.z - n.position.z)
 		var spd := 0.0
 		if d.length() > 0.6:
-			spd = 3.4 if d.length() > 7.0 else 1.6
+			# a hurt leg: she walks slow beside him, hobbles faster to catch up, but a running captain leaves her
+			# behind, and she calls after him (slice polish 12-21: she fell 48 m back and he was paid anyway)
+			spd = 4.0 if d.length() > 7.0 else 1.6
+			kesh["call_cd"] = float(kesh.get("call_cd", 0.0)) - delta
+			if d.length() > LAG_CALL and float(kesh["call_cd"]) <= 0.0:
+				kesh["call_cd"] = 15.0
+				_kesh_say(["Captain! Slow down, my leg!", "Wait for me!", "Not so fast, Captain!"][randi() % 3])
 			var step := d.normalized() * minf(spd * delta, d.length())
 			var np := n.position + Vector3(step.x, 0, step.y)
 			if not main._solid(np):
@@ -330,8 +340,9 @@ func items_for_person(pr: Dictionary) -> Array:
 	elif active["giver"] == id:
 		if active["kind"] == "salvage" and active["stage"] == "carry":
 			out.append(["HAND OVER", "job_hand:" + id, true])
-		elif active["kind"] == "find" and not kesh.is_empty() and kesh["state"] == "follow":
-			out.append(["KESH IS HERE", "job_hand:" + id, true])
+		elif active["kind"] == "find" and not kesh.is_empty() and kesh["state"] == "follow" \
+				and (kesh["node"] as Node3D).global_position.distance_to(play.people.pos_of(pr)) < HAND_R:
+			out.append(["KESH IS HERE", "job_hand:" + id, true])      # only once she is really there with him
 	return out
 
 
