@@ -13,6 +13,7 @@ extends CanvasLayer
 
 const DevScript := preload("res://pixel/ui/v3_device.gd")
 const SquadScript := preload("res://pixel/ui/v3_squad.gd")
+const BatchScript := preload("res://pixel/ui/v3_batch.gd")
 
 var main: Node
 var canvas: Control
@@ -67,6 +68,7 @@ var _toast_t := 0.0
 var _t := 0.0
 var safe_top := 0.0
 var safe_bottom := 0.0
+var _bat                               # the canvas stand-in: shapes in one batch (pixel/ui/v3_batch.gd)
 var squad                              # V3 squad faces, staged orders, lock ring (pixel/ui/v3_squad.gd)
 var readout := ""
 var _dpr := 1.0
@@ -666,7 +668,7 @@ func hold_hstick(v: Vector2) -> void:
 	hstick_v = StickFeel.split("R", hstick_raw) if String(main.opts.get("curve", "1")) != "0" else hstick_raw
 
 
-func _draw_hstick(c: Control) -> void:
+func _draw_hstick(c) -> void:
 	if not twin_air() or ring_open or device.is_open():
 		return
 	var R := stick_radius()
@@ -698,7 +700,7 @@ func _draw_hstick(c: Control) -> void:
 	V3Style.caps(c, Vector2(o2.x - R, o2.y + R + V3Style.pt(26)), word, 7.5, V3Style.a(V3Style.TEXT, 0.7), HORIZONTAL_ALIGNMENT_CENTER, R * 2.0, 600)
 
 
-func _draw_pill(c: Control, b: Dictionary) -> void:
+func _draw_pill(c, b: Dictionary) -> void:
 	var r: Rect2 = b["rect"]
 	var down := _btn_down.has(b["id"])
 	var on: bool = b.get("on", false)
@@ -845,7 +847,21 @@ func toast(t: String, life := 3.0) -> void:
 
 # ------------------------------------------------------------------ drawing
 func _draw_all() -> void:
-	var c := canvas
+	if _bat == null:
+		_bat = BatchScript.new(canvas)
+	if String(main.opts.get("batch", "1")) == "0":
+		_bat = canvas                        # link batch=0: straight onto the canvas (to compare)
+	_draw_layers(_bat)
+	if _bat.has_method("flush"):
+		_bat.flush()
+
+
+func _flush(c) -> void:
+	if c.has_method("flush"):
+		c.flush()
+
+
+func _draw_layers(c) -> void:
 	var vs := vsize()
 	var pt := V3Style.unit
 	if hidden_t > 0.0:
@@ -886,7 +902,9 @@ func _draw_all() -> void:
 	_draw_stick(c)
 	_draw_hstick(c)
 	if _ring_t > 0.01:
+		_flush(c)                            # the ring covers what is under it
 		_draw_ring(c)
+	_flush(c)
 	if _head_t > 0.0 and _head != "":
 		var ha := clampf(_head_t * 2.0, 0.0, 1.0) * clampf((4.5 - _head_t) * 4.0 + 0.2, 0.0, 1.0)
 		var hw := vs.x - V3Style.pt(60)
@@ -895,6 +913,7 @@ func _draw_all() -> void:
 		var f := V3Style.font(500, 100.0, 0.0)
 		var fs := int(round(V3Style.pt(17)))
 		c.draw_multiline_string(f, Vector2(hr.position.x, hr.position.y + fs * 1.4), _head, HORIZONTAL_ALIGNMENT_CENTER, hw, fs, 3, V3Style.a(V3Style.TEXT, ha))
+	_flush(c)
 	if _toast_t > 0.0 and _toast != "":
 		var al := clampf(_toast_t * 3.0, 0.0, 1.0)
 		var f := V3Style.font(400, 100.0, 0.0)
@@ -907,7 +926,7 @@ func _draw_all() -> void:
 		c.draw_multiline_string(f, Vector2(r.position.x + V3Style.pt(12), r.position.y + V3Style.pt(8) + fs * 0.95), _toast, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - V3Style.pt(24), fs, -1, V3Style.a(V3Style.TEXT, al))
 
 
-func _draw_device_btn(c: Control, b: Dictionary) -> void:
+func _draw_device_btn(c, b: Dictionary) -> void:
 	var r := Rect2(b["c"] - Vector2(b["r"], b["r"]), Vector2(b["r"], b["r"]) * 2.0)
 	var down: bool = _btn_down.has("device") or device.is_open()
 	V3Style.panel(c, r, V3Style.a(V3Style.GLASS if down else V3Style.SMOKE, 0.82), V3Style.a(V3Style.HAIRLINE, 0.95), 7)
@@ -928,7 +947,7 @@ func _draw_device_btn(c: Control, b: Dictionary) -> void:
 		V3Style.caps(c, Vector2(dp.x + V3Style.pt(8), r.end.y + V3Style.pt(13)), wd, 8.5, V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 
 
-func _draw_main(c: Control, b: Dictionary) -> void:
+func _draw_main(c, b: Dictionary) -> void:
 	var down := _btn_down.has(b["id"])
 	var off: bool = b.get("off", false)
 	var col := V3Style.AMBER_DOWN if down else V3Style.AMBER
@@ -948,7 +967,7 @@ func _draw_main(c: Control, b: Dictionary) -> void:
 		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 600)
 
 
-func _draw_small(c: Control, b: Dictionary) -> void:
+func _draw_small(c, b: Dictionary) -> void:
 	var down := _btn_down.has(b["id"])
 	var off: bool = b.get("off", false)
 	var cc: Vector2 = b["c"]
@@ -962,7 +981,7 @@ func _draw_small(c: Control, b: Dictionary) -> void:
 		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + V3Style.pt(20), 600)
 
 
-func _draw_rocker(c: Control, b: Dictionary) -> void:
+func _draw_rocker(c, b: Dictionary) -> void:
 	var r: Rect2 = b["rect"]
 	var half := r.size.y * 0.5
 	var top := Rect2(r.position, Vector2(r.size.x, half))
@@ -991,7 +1010,7 @@ func _draw_rocker(c: Control, b: Dictionary) -> void:
 	V3Style.caps(c, Vector2(ax - lw, ay + V3Style.pt(12)), "M ALT", 7.5, V3Style.DIM_TEXT)
 
 
-func _draw_stick(c: Control) -> void:
+func _draw_stick(c) -> void:
 	var R := stick_radius()
 	var flying: bool = main.flight.phase == "air" and main.core != null and (not main.core.directional or main.core.mode == "flight")
 	if driving():
@@ -1037,7 +1056,7 @@ func _draw_stick(c: Control) -> void:
 	c.draw_arc(kp, V3Style.pt(21), 0, TAU, 40, V3Style.a(V3Style.TEXT, 0.85), maxf(1.0, V3Style.pt(1.2)), true)
 
 
-func _draw_ring(c: Control) -> void:
+func _draw_ring(c) -> void:
 	var al := _ring_t
 	var vs := vsize()
 	c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.02, 0.02, 0.03, 0.28 * al))
@@ -1061,7 +1080,7 @@ func _draw_ring(c: Control) -> void:
 		V3Style.caps(c, Vector2(p.x - lw * 0.5, p.y + V3Style.pt(13)), lb, 7, V3Style.a(V3Style.SMOKE if amber else V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_CENTER, lw, 600)
 
 
-func _draw_bubbles(c: Control) -> void:
+func _draw_bubbles(c) -> void:
 	var placed: Array[Rect2] = []
 	for b in bubbles:
 		var wv = b["who"]
@@ -1126,7 +1145,7 @@ func _mark_hit(p: Vector2) -> String:
 	return ""
 
 
-func _draw_marks(c: Control) -> void:
+func _draw_marks(c) -> void:
 	_marks_drawn.clear()
 	if not main.has_method("ui_markers") or ring_open:
 		return
@@ -1168,7 +1187,7 @@ func _mark_icon(n: String) -> String:
 # ------------------------------------------------------------------ sneak / combat: thin sight cones (Grigor's V2 rule)
 ## each watcher's field of view as a very thin outline on the ground, fading with distance as their sight does;
 ## shown only when he is sneaking or fighting
-func _draw_cones(c: Control) -> void:
+func _draw_cones(c) -> void:
 	var pl = main.get("play")
 	if pl == null or pl.combat == null or ring_open or device.is_open():
 		return
@@ -1223,7 +1242,7 @@ func _draw_cones(c: Control) -> void:
 
 
 ## top right: his stance when it isn't relaxed, the gun's magazine in a fight, and no signal under rock
-func _draw_status(c: Control) -> void:
+func _draw_status(c) -> void:
 	var pl = main.get("play")
 	if pl == null or device.is_open():
 		return
@@ -1328,7 +1347,7 @@ func _convo_tick(delta: float) -> void:
 		close_convo()
 
 
-func _draw_convo(c: Control) -> void:
+func _draw_convo(c) -> void:
 	_chip_rects.clear()
 	if convo.is_empty() or hidden_t > 0.0:
 		return
@@ -1392,7 +1411,7 @@ func set_alt(m: float) -> void:
 	_ctl().alt_set = m
 
 
-func _draw_alt(c: Control, b: Dictionary) -> void:
+func _draw_alt(c, b: Dictionary) -> void:
 	var r: Rect2 = b["rect"]
 	var ct = _ctl()
 	var inner := r.grow_individual(0, -V3Style.pt(14), 0, -V3Style.pt(14))
@@ -1434,7 +1453,7 @@ func _draw_alt(c: Control, b: Dictionary) -> void:
 
 
 ## tap-to-go: a small ring on the land where he is going (fades once he is there)
-func _draw_goto(c: Control) -> void:
+func _draw_goto(c) -> void:
 	var ct = _ctl()
 	if ct == null or ring_open or device.is_open():
 		return
@@ -1482,7 +1501,7 @@ func _focus_at() -> Vector3:
 	return main.captain.global_position
 
 
-func _draw_nav(c: Control) -> void:
+func _draw_nav(c) -> void:
 	if ring_open or device.is_open() or hidden_t > 0.0:
 		return
 	var d = nav_dir()
@@ -1570,7 +1589,7 @@ func _drive_to_main() -> void:
 		main._stick = Vector2(stick_v.x if stick_on else 0.0, pedal if _btn_down.has("pedal") else 0.0)
 
 
-func _draw_pedal(c: Control, b: Dictionary) -> void:
+func _draw_pedal(c, b: Dictionary) -> void:
 	var r: Rect2 = b["rect"]
 	V3Style.panel(c, r.grow(V3Style.pt(1)), Color(0, 0, 0, 0.22), Color(0, 0, 0, 0.0001), 26)
 	V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.86), V3Style.a(V3Style.HAIRLINE, 0.95), 26)
@@ -1600,7 +1619,7 @@ func _draw_pedal(c: Control, b: Dictionary) -> void:
 
 
 ## driving: the left thumb's stick is a steering bar (left / right only)
-func _draw_steer(c: Control, R: float) -> void:
+func _draw_steer(c, R: float) -> void:
 	var vs := vsize()
 	var o := stick_o if stick_on else Vector2(V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R * 0.5)
 	var al := 1.0 if stick_on else 0.55

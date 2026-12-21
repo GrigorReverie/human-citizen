@@ -48,7 +48,7 @@ static func font(weight := 500, wide := 110.0, track := 0.0) -> Font:
 
 
 ## caps label: size in points, tracking about 12 % of the size (as on the sheet)
-static func caps(ci: CanvasItem, at: Vector2, s: String, size_pt: float, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT,
+static func caps(ci, at: Vector2, s: String, size_pt: float, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT,
 		width := -1.0, weight := 500) -> void:
 	var fs := int(round(pt(size_pt)))
 	var f := font(weight, 112.0, fs * 0.12)
@@ -60,7 +60,7 @@ static func caps_width(s: String, size_pt: float, weight := 500) -> float:
 	return font(weight, 112.0, fs * 0.12).get_string_size(s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
 
-static func text(ci: CanvasItem, at: Vector2, s: String, size_pt: float, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT,
+static func text(ci, at: Vector2, s: String, size_pt: float, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT,
 		width := -1.0, weight := 400) -> void:
 	var fs := int(round(pt(size_pt)))
 	ci.draw_string(font(weight, 100.0, 0.0), at, s, align, width, fs, col)
@@ -86,7 +86,7 @@ static func box(fill: Color, line: Color, radius_pt := 6.0, line_w := 1.0) -> St
 	return sb
 
 
-static func panel(ci: CanvasItem, r: Rect2, fill := Color(0, 0, 0, 0), line := Color(0, 0, 0, 0), radius_pt := 6.0) -> void:
+static func panel(ci, r: Rect2, fill := Color(0, 0, 0, 0), line := Color(0, 0, 0, 0), radius_pt := 6.0) -> void:
 	if fill.a <= 0.0:
 		fill = a(SMOKE, 0.86)
 	if line.a <= 0.0:
@@ -178,6 +178,30 @@ const ICONS := {
 static func icon_tex(name: String) -> Texture2D:
 	if _icons.has(name):
 		return _icons[name]
+	var t := ImageTexture.create_from_image(_icon_img(name))
+	_icons[name] = t
+	return t
+
+
+## every icon in one picture (phone budget, 12-21): icons drawn from it batch together instead of a draw each
+static var _atlas: ImageTexture
+static var _cell := {}
+static func _atlas_cell(name: String) -> Rect2:
+	if _atlas == null:
+		var names: Array = ICONS.keys()
+		var cols := 16
+		var rows := int(ceil(names.size() / float(cols))) + 1
+		var img := Image.create(cols * 16, rows * 16, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+		for k in names.size():
+			var at := Vector2i((k % cols) * 16, (k / cols) * 16)
+			img.blit_rect(_icon_img(String(names[k])), Rect2i(0, 0, 15, 15), at)
+			_cell[String(names[k])] = Rect2(at, Vector2(15, 15))
+		_atlas = ImageTexture.create_from_image(img)
+	return _cell.get(name, _cell.get("more", Rect2(0, 0, 15, 15)))
+
+
+static func _icon_img(name: String) -> Image:
 	var img := Image.create(15, 15, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var on := Color(1, 1, 1, 1)
@@ -205,9 +229,7 @@ static func icon_tex(name: String) -> Texture2D:
 					for x in range(int(s[1]), int(s[1]) + int(s[3])):
 						if x >= 0 and y >= 0 and x < 15 and y < 15:
 							img.set_pixel(x, y, on)
-	var t := ImageTexture.create_from_image(img)
-	_icons[name] = t
-	return t
+	return img
 
 
 static func _line(img: Image, p0: Vector2, p1: Vector2, col: Color) -> void:
@@ -235,11 +257,12 @@ static func _line(img: Image, p0: Vector2, p1: Vector2, col: Color) -> void:
 
 
 ## draw an icon centred at c, about size_pt points tall, snapped to whole screen pixels per icon pixel (crisp)
-static func icon(ci: CanvasItem, name: String, c: Vector2, size_pt: float, col: Color) -> void:
+static func icon(ci, name: String, c: Vector2, size_pt: float, col: Color) -> void:
 	var want := pt(size_pt) * phys / 15.0                 # screen pixels per icon pixel
 	var px := maxf(1.0, round(want)) / maxf(phys, 0.001)   # back in game px
 	var s := px * 15.0
 	var tl := c - Vector2(s, s) * 0.5
 	if phys > 0.0:
 		tl = (tl * phys).round() / phys
-	ci.draw_texture_rect(icon_tex(name), Rect2(tl, Vector2(s, s)), false, col)
+	var cell := _atlas_cell(name)
+	ci.draw_texture_rect_region(_atlas, Rect2(tl, Vector2(s, s)), cell, col)

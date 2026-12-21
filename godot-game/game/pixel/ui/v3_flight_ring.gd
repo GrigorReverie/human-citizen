@@ -15,6 +15,13 @@ const MIN_RING_PT := 84.0          # smallest ring radius on screen (points): ti
 
 var main: Node3D
 var alpha := 0.0
+# Phone budget (12-21 stability round): every line of the ring goes into ONE triangle array (one draw), the labels
+# after it (one font); antialiased draw_line calls were ~35 draws and ~5500 canvas objects a frame
+var _tp := PackedVector2Array()
+var _tc := PackedColorArray()
+var _ti := PackedInt32Array()
+var _labels: Array = []              # [pos, text, colour, alpha, size] drawn after the lines
+var _pad_key := Vector4(INF, 0, 0, 0)  # the ground pad is rebuilt only when it moved
 var _ground: MeshInstance3D
 var _im: ImmediateMesh
 
@@ -49,10 +56,42 @@ func _on() -> bool:
 func _process(delta: float) -> void:
 	alpha = move_toward(alpha, 1.0 if _on() else 0.0, delta * 2.5)
 	visible = alpha > 0.01
-	_im.clear_surfaces()
 	if visible and main.get("core") != null and main.get("ship") != null:
 		_ground_marks()
-	queue_redraw()
+	elif _pad_key.x != INF:
+		_im.clear_surfaces()
+		_pad_key = Vector4(INF, 0, 0, 0)
+	if visible:
+		queue_redraw()
+
+
+# ------------------------------------------------------------------ one batch of lines
+func _seg(a: Vector2, b: Vector2, col: Color, w := 1.0) -> void:
+	var d := b - a
+	if d.length_squared() < 0.0001 or col.a <= 0.003:
+		return
+	var n := Vector2(-d.y, d.x).normalized() * (w * 0.5)
+	var i := _tp.size()
+	_tp.append_array([a + n, b + n, b - n, a - n])
+	_tc.append_array([col, col, col, col])
+	_ti.append_array([i, i + 1, i + 2, i, i + 2, i + 3])
+
+
+func _poly(pts: PackedVector2Array, col: Color, w := 1.0) -> void:
+	for k in pts.size() - 1:
+		_seg(pts[k], pts[k + 1], col, w)
+
+
+func _disc(c: Vector2, r: float, col: Color) -> void:
+	var i := _tp.size()
+	_tp.append(c)
+	_tc.append(col)
+	for k in 13:
+		var a := TAU * k / 12.0
+		_tp.append(c + Vector2(cos(a), sin(a)) * r)
+		_tc.append(col)
+	for k in 12:
+		_ti.append_array([i, i + 1 + k, i + 2 + k])
 
 
 func _cam() -> Camera3D:
@@ -89,6 +128,10 @@ func centre() -> Vector3:
 func _draw() -> void:
 	if not visible or main.get("core") == null:
 		return
+	_tp.clear()
+	_tc.clear()
+	_ti.clear()
+	_labels.clear()
 	var core: FlightCore = main.core
 	var R := ring_r()
 	var c := centre()
@@ -106,21 +149,21 @@ func _draw() -> void:
 		var s := _scr(p)
 		var fr := _front(p, c)
 		if i > 0:
-			draw_line(prev, s, Color(0.05, 0.05, 0.06, (0.2 if fr else 0.09) * a), lw * 2.6, true)
-			draw_line(prev, s, V3Style.a(T, (0.4 if fr else 0.18) * a), lw, true)
+			_seg(prev, s, Color(0.05, 0.05, 0.06, (0.2 if fr else 0.09) * a), lw * 2.6)
+			_seg(prev, s, V3Style.a(T, (0.4 if fr else 0.18) * a), lw)
 		prev = s
 	var pts := PackedVector2Array()
 	for k in 31:
 		var b := deg_to_rad(hdg - 15.0 + k)
 		pts.append(_scr(c + Vector3(sin(b), 0, -cos(b)) * R))
-	draw_polyline(pts, Color(0.05, 0.05, 0.06, 0.4 * a), lw * 4.2, true)
-	draw_polyline(pts, V3Style.a(T, 0.9 * a), lw * 2.0, true)
+	_poly(pts, Color(0.05, 0.05, 0.06, 0.4 * a), lw * 4.2)
+	_poly(pts, V3Style.a(T, 0.9 * a), lw * 2.0)
 	var tk := ceilf((hdg - 15.0) / 5.0) * 5.0
 	while tk <= hdg + 15.0:
 		var b := deg_to_rad(tk)
 		var d := Vector3(sin(b), 0, -cos(b))
 		var big := posmod(tk, 15.0) < 0.5
-		draw_line(_scr(c + d * R), _scr(c + d * (R * (1.0 - (0.07 if big else 0.04)))), V3Style.a(T, 0.8 * a), lw * 1.5, true)
+		_seg(_scr(c + d * R), _scr(c + d * (R * (1.0 - (0.07 if big else 0.04)))), V3Style.a(T, 0.8 * a), lw * 1.5)
 		tk += 5.0
 	for l in [["N", 0.0], ["E", 90.0], ["S", 180.0], ["W", 270.0]]:
 		var b := deg_to_rad(l[1])
@@ -137,22 +180,22 @@ func _draw() -> void:
 		var p := c + (n3 * cos(t) + Vector3.UP * sin(t)) * pr
 		var s := _scr(p)
 		if i > 0:
-			draw_line(prev, s, Color(0.05, 0.05, 0.06, (0.18 if _front(p, c) else 0.07) * a), lw * 2.6, true)
-			draw_line(prev, s, V3Style.a(P, (0.38 if _front(p, c) else 0.16) * a), lw, true)
+			_seg(prev, s, Color(0.05, 0.05, 0.06, (0.18 if _front(p, c) else 0.07) * a), lw * 2.6)
+			_seg(prev, s, V3Style.a(P, (0.38 if _front(p, c) else 0.16) * a), lw)
 		prev = s
 	var pd := rad_to_deg(core.pitch)
 	pts = PackedVector2Array()
 	for k in 31:
 		var t := deg_to_rad(pd - 15.0 + k)
 		pts.append(_scr(c + (n3 * cos(t) + Vector3.UP * sin(t)) * pr))
-	draw_polyline(pts, Color(0.05, 0.05, 0.06, 0.4 * a), lw * 4.2, true)
-	draw_polyline(pts, V3Style.a(P, 0.9 * a), lw * 2.0, true)
+	_poly(pts, Color(0.05, 0.05, 0.06, 0.4 * a), lw * 4.2)
+	_poly(pts, V3Style.a(P, 0.9 * a), lw * 2.0)
 	tk = ceilf((pd - 15.0) / 5.0) * 5.0
 	while tk <= pd + 15.0:
 		var t := deg_to_rad(tk)
 		var d := n3 * cos(t) + Vector3.UP * sin(t)
 		var big := absf(tk) < 0.5
-		draw_line(_scr(c + d * pr), _scr(c + d * pr * (0.88 if big else 0.94)), V3Style.a(P, 0.85 * a), lw * (2.0 if big else 1.2), true)
+		_seg(_scr(c + d * pr), _scr(c + d * pr * (0.88 if big else 0.94)), V3Style.a(P, 0.85 * a), lw * (2.0 if big else 1.2))
 		tk += 5.0
 	var tp := deg_to_rad(pd)
 	_label(_scr(c + (n3 * cos(tp) + Vector3.UP * sin(tp)) * pr * 0.66), "%+d°" % roundi(pd), P, a, 9.5)
@@ -163,8 +206,8 @@ func _draw() -> void:
 		var sp := PackedVector2Array()
 		for p in path:
 			sp.append(_scr(p))
-		draw_polyline(sp, V3Style.a(Y, 0.9 * a), lw * 2.0, true)
-		draw_circle(sp[sp.size() - 1], V3Style.pt(2.6), V3Style.a(Y, 0.9 * a))
+		_poly(sp, V3Style.a(Y, 0.9 * a), lw * 2.0)
+		_disc(sp[sp.size() - 1], V3Style.pt(2.6), V3Style.a(Y, 0.9 * a))
 	# --- height lower left of the ring, speed lower right
 	var cs := _scr(c)
 	var ex := 0.0
@@ -191,6 +234,10 @@ func _draw() -> void:
 	else:
 		sub = "HOVER · " + ("CPL" if core.coupled else "DEC")
 	_stack(sl, [["%d m/s" % roundi(core.ground_speed()), T, a, 12.5], [sub, Y if (core.locked() or core.pilot) else T, a * 0.85, 9.5]])
+	if not _ti.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _ti, _tp, _tc)
+	for lb in _labels:
+		_label_now(lb[0], lb[1], lb[2], lb[3], lb[4])
 
 
 ## lines one under another, kept on screen as one block, clear of the top bar and the sticks
@@ -209,15 +256,19 @@ func _label(p: Vector2, t: String, col: Color, a: float, sz: float) -> void:
 	_label_at(Vector2(p.x, clampf(p.y, V3Style.pt(110), vs.y - V3Style.pt(190))), t, col, a, sz)
 
 
-## a label with its centre at p (x kept on screen)
+## a label with its centre at p (x kept on screen): drawn after the line batch
 func _label_at(p: Vector2, t: String, col: Color, a: float, sz: float) -> void:
+	_labels.append([p, t, col, a, sz])
+
+
+func _label_now(p: Vector2, t: String, col: Color, a: float, sz: float) -> void:
 	var f := V3Style.font(500, 100.0, 0.0)
 	var fs := int(round(V3Style.pt(sz)))
 	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var vs := _vs()
 	var q := p + Vector2(-w * 0.5, fs * 0.35)
 	q.x = clampf(q.x, V3Style.pt(8), vs.x - w - V3Style.pt(8))
-	draw_string_outline(f, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(V3Style.pt(2.5))), Color(0.05, 0.05, 0.06, 0.55 * a))
+	draw_string(f, q + Vector2(0, maxf(1.0, V3Style.pt(1))), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.05, 0.05, 0.06, 0.6 * a))
 	draw_string(f, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, V3Style.a(col, a))
 
 
@@ -239,6 +290,9 @@ func _path(core: FlightCore, start: Vector3, secs: float, n: int) -> Array:
 func _ground_marks() -> void:
 	var core: FlightCore = main.core
 	if core.mode != "hover" or core.ho_dir > 0:
+		if _pad_key.x != INF:
+			_im.clear_surfaces()
+			_pad_key = Vector4(INF, 0, 0, 0)
 		return
 	var R := ring_r()
 	var col := V3Style.a(V3Style.AMBER, 0.55 * alpha)
@@ -248,6 +302,12 @@ func _ground_marks() -> void:
 	var off := core.vel / maxf(spd, 0.001) * (R * 0.25) * clampf(spd / 20.0, 0.0, 1.0) if spd > 0.05 else Vector2.ZERO
 	var c := core.pos + off
 	var pr := maxf(R * 0.18, hw * 4.0)
+	var key := Vector4(c.x, c.y, snappedf(alpha, 0.1), spd)
+	if _pad_key.x != INF and Vector2(key.x, key.y).distance_to(Vector2(_pad_key.x, _pad_key.y)) < 0.3 and key.z == _pad_key.z \
+			and (spd < 0.8) == (_pad_key.w < 0.8) and absf(spd - _pad_key.w) < 1.5:
+		return
+	_pad_key = key
+	_im.clear_surfaces()
 	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in 41:
 		var b := TAU * i / 40.0

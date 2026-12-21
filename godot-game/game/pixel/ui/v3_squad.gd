@@ -414,7 +414,7 @@ func cancel() -> void:
 
 
 # ------------------------------------------------------------------ drawing
-func draw(c: Control, delta: float) -> void:
+func draw(c, delta: float) -> void:
 	_t += delta
 	_draw_lock(c)
 	var pt := V3Style.unit
@@ -475,7 +475,7 @@ func draw(c: Control, delta: float) -> void:
 
 
 ## each member's assigned place round him (V2 sight_lines: a ring with their letter, a line from them while away)
-func _draw_spots(c: Control) -> void:
+func _draw_spots(c) -> void:
 	var cr = crew()
 	var m = hud.main
 	var cam: Camera3D = m.rig.camera
@@ -497,7 +497,7 @@ func _draw_spots(c: Control) -> void:
 			c.draw_line(cam.unproject_position(nd.global_position + Vector3(0, 0.1, 0)), sp, V3Style.a(V3Style.AMBER, 0.35), maxf(1.0, pt * 0.8), true)
 
 
-func _draw_staged(c: Control) -> void:
+func _draw_staged(c) -> void:
 	var pt := V3Style.unit
 	var a: Vector3 = staged["at"]
 	var cam: Camera3D = hud.main.rig.camera
@@ -532,7 +532,7 @@ func _draw_staged(c: Control) -> void:
 
 
 ## his target in a fight: a ring on them, their name, hits left, IN COVER / PINNED
-func _draw_lock(c: Control) -> void:
+func _draw_lock(c) -> void:
 	var cb = combat()
 	if cb == null or not cb.has_method("target"):
 		return
