@@ -9,6 +9,7 @@ uniform sampler2D k_tex : filter_nearest;
 uniform sampler2D seen_tex : filter_linear;
 uniform vec4 land = vec4(-768.0, -768.0, 3072.0, 1536.0);   // the pictures' world rect: x0, z0, w, d
 uniform vec4 view = vec4(-400.0, -300.0, 800.0, 600.0);      // the world rect shown in this control: x0, z0, w, d
+uniform vec4 axes = vec4(1.0, 0.0, 0.0, -1.0);              // world xz of the map's right (xy) and up (zw)
 uniform vec2 hrange = vec2(-20.0, 140.0);
 uniform vec2 size_px = vec2(300.0, 300.0);                  // control size in game px
 uniform float px = 2.0;                                      // map pixel in game px
@@ -36,7 +37,9 @@ float h_at(vec2 w) {
 void fragment() {
 	// snap to the map's pixel grid
 	vec2 p = (floor(UV * size_px / px) + 0.5) * px / size_px;
-	vec2 w = view.xy + p * view.zw;
+	// turned so the game's north (screen up in the world view) is up on the map
+	vec2 q = (p - 0.5) * view.zw;
+	vec2 w = view.xy + 0.5 * view.zw + axes.xy * q.x - axes.zw * q.y;
 	vec2 lu = (w - land.xy) / land.zw;
 	if (lu.x < 0.0 || lu.y < 0.0 || lu.x > 1.0 || lu.y > 1.0) {
 		COLOR = vec4(0.07, 0.08, 0.09, 1.0);

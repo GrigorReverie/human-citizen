@@ -97,9 +97,19 @@ func _on_capture(_args: Array) -> void:
 
 
 func _capture() -> void:
-	await RenderingServer.frame_post_draw
-	var img := get_viewport().get_texture().get_image()
-	var buf := img.save_jpg_to_buffer(0.9)
+	# 12-21: most of his phone notes came without a picture (an empty grab). Read it as plain RGB, and try again on
+	# the next frames if the grab or the JPEG comes back empty.
+	var buf := PackedByteArray()
+	for attempt in 4:
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		if img == null or img.is_empty():
+			continue
+		img.convert(Image.FORMAT_RGB8)
+		buf = img.save_jpg_to_buffer(0.9)
+		if buf.size() > 1000:
+			break
+		buf = img.save_png_to_buffer() if attempt == 3 else PackedByteArray()
 	_w.hcFbShot(Marshalls.raw_to_base64(buf), JSON.stringify(state()), 1)
 
 

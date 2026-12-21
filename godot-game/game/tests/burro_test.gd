@@ -38,6 +38,7 @@ func _process(_d):
 		rv.get_in(true)
 		ok(rv.driving and not main.captain.visible, "captain at the wheel")
 		rv.directional = false         # drive physics with the old up-gas / sides-steer stick; directional = v3_controls_test
+		rv.position.z += 6.0           # a lane south of the pad crates and the fuel bowser (solid since 12-21)
 		main._stick_id = 99
 		main._stick = Vector2(0, 1)
 		p0 = rv.position
@@ -73,6 +74,11 @@ func _process(_d):
 		rv.drive_to(Vector2(rv.position.x, rv.position.z) + Vector2(rv.position.x, rv.position.z).normalized().rotated(0.5) * 40.0)
 		p0 = rv.position
 	if f == 1150:
+		if rv.position.distance_to(p0) <= 25.0:
+			print("  stopped at ", rv.position, " from ", p0)
+			for e in main.play.props.near(Vector2(rv.position.x, rv.position.z), 10.0):
+				if e["cls"] != "brush":
+					print("    near ", e["id"], " ", e["pos"], " r ", e["r"])
 		ok(rv.auto_to == null and rv.position.distance_to(p0) > 25.0, "Rook drove there (%.1f m)" % rv.position.distance_to(p0))
 	if f == 1250:
 		ok(rv._mast > 0.95, "mast up when stopped")

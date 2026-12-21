@@ -726,6 +726,12 @@ func _process(delta: float) -> void:
 	_mast = move_toward(_mast, 1.0 if up_ok else 0.0, delta * 1.2)
 	if sprite:
 		sprite.set_name = "parked" if _mast > 0.5 else "drive"
+		# Grigor 12-21 NOTE "when I drive uphill with the 2D rover the front seems to dig into the ground": the
+		# picture stands on a flat card through its middle, so rising land in front covered its nose. The camera is
+		# orthographic: drawn 3 m nearer along the view it looks the same and the slope no longer cuts it.
+		var cam: Camera3D = main.rig.camera if main and main.get("rig") else null
+		if cam:
+			sprite.global_position = global_position + cam.global_basis.z * 3.0
 	if parts.has("scanner"):
 		parts["scanner"].basis = Basis(Vector3(0, 0, 1), -lerpf(1.1, 0.0, _mast)) * _rest["scanner"]    # folds forward over the rack while moving
 	if parts.has("turret") and seats[5] != "":

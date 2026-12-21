@@ -127,7 +127,7 @@ func _process(_d):
 			ok(core.speed() > 25.0, "she flies on the throttle (%.0f m/s)" % core.speed())
 			snap("flight")
 			# Ines takes her to Halden
-			main.play.world.waypoint = Vector2(108, -30)
+			main.play.world.waypoint = Vector2(70, 90)        # open ground south of Halden (she won't set down on the town itself)
 			main.play.world.waypoint_name = "Halden Flats"
 			var ids: Array = main.ship_systems().map(func(it): return it["id"])
 			ok(ids.has("ines_fly"), "ship ring offers Ines flies (%s)" % str(ids))

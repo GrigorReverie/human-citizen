@@ -454,7 +454,6 @@ func slide_ok(from: Vector3, to: Vector3) -> bool:
 ## whole top-down outline (she always lands nose east) for buildings, rock, rocks and trees, water, the rover and
 ## uneven ground; land_near(at) finds the nearest open ground for Ines to point him at.
 const LAND_STEP := 2.5
-const LAND_UNEVEN := 2.6           ## most height difference under her outline (m): ~3 deg over her 50 m, the gear takes it
 var _land_pts: Array = []          ## her outline every LAND_STEP m: [local offset (x east, y = world z), clearance m]
 
 func _land_outline() -> Array:
@@ -484,38 +483,22 @@ func _land_outline() -> Array:
 	return _land_pts
 
 
-## {ok, why}: may she set down with her middle here? Rocks and stumps only matter under her belly, gear and ramp;
-## trees, hoodoos and anything taller than the gap under her wings matter anywhere under her
+## {ok, why}: may she set down with her middle here? The rule is the valley's land_blocked() (rocks big enough to
+## matter, buildings, the butte and mesa, steep ground; the pad always); this adds water and the rover under her
 func land_check(at: Vector2) -> Dictionary:
-	var lo := 1e9
-	var hi := -1e9
+	if main.has_method("land_blocked"):
+		var bad: String = main.land_blocked(at)
+		if bad != "":
+			return {"ok": false, "why": bad}
 	var rv = main.get("rover")
 	var pts := _land_outline().duplicate()
 	pts.append([Vector2(-34.0, 3.0), 0.0])          # the ramp's foot: where he walks down
 	for e in pts:
 		var p: Vector2 = at + (e[0] as Vector2)
-		var clear: float = e[1]
-		var p3 := Vector3(p.x, 0.0, p.y)
-		if not main.scatter.cave_walkable(p.x, p.y):
-			return {"ok": false, "why": "rock"}
-		for r in main.scatter.solids:
-			if (r as Rect2).has_point(p):
-				return {"ok": false, "why": "buildings"}
-		if props != null and on("props"):
-			for pr in props.near(p, LAND_STEP):
-				if pr["cls"] == "brush" or p.distance_to(pr["pos"]) > float(pr["r"]) + LAND_STEP * 0.5:
-					continue
-				if float(pr["h"]) > clear - 0.3:
-					return {"ok": false, "why": "trees" if pr["cls"] == "trunk" and float(pr["h"]) >= 2.5 else "rocks"}
 		if main.ground.kinds_at(p.x, p.y).g > 0.08:
 			return {"ok": false, "why": "water"}
-		if rv != null and rv.visible and not rv._checking and rv.blocks(p3):
+		if rv != null and rv.visible and not rv._checking and rv.blocks(Vector3(p.x, 0.0, p.y)):
 			return {"ok": false, "why": "rover"}
-		var h: float = main.ground.height_at(p.x, p.y)
-		lo = minf(lo, h)
-		hi = maxf(hi, h)
-	if hi - lo > LAND_UNEVEN:
-		return {"ok": false, "why": "uneven"}
 	return {"ok": true, "why": ""}
 
 
@@ -535,11 +518,13 @@ func land_near(at: Vector2, reach := 160.0):
 
 
 const LAND_WHY := {"rock": "the rock's too close", "buildings": "there are buildings under us", "rocks": "there are rocks under her belly", "trees": "there are trees under us",
-	"water": "that's water under us", "rover": "the rover's under us", "uneven": "the ground's too uneven for the gear"}
+	"water": "that's water under us", "rover": "the rover's under us", "uneven": "the ground's too uneven for the gear",
+	"something in the way": "there's something in the way under us", "rocks under her": "there are big rocks under her",
+	"rock under her": "that's the rock face under her", "too steep": "the ground's too steep for the gear"}
 
 ## the line Ines says when LAND is refused here
 func land_refusal(at: Vector2, why: String) -> String:
-	var t := "Not here, captain: %s." % LAND_WHY.get(why, "she won't fit")
+	var t := "Not here, captain: %s." % LAND_WHY.get(why, why if why != "" else "she won't fit")
 	var q = land_near(at)
 	if q == null:
 		return t + " Nowhere close fits her. Find open flat ground."

@@ -83,6 +83,14 @@ const CLASS := {
 	"sf_blocks": ["rock", 0.6, 0.85], "sf_sled": ["rock", 0.4, 0.45], "sf_rake": ["rock", 0.45, 0.6],
 	"pd2_windsock": ["trunk", -0.12, 6.0], "pd2_scaffold": ["rock", 0.6, 4.0],
 	"sf_shade": ["trunk", -0.15, 2.1], "sf_pillar": ["rock", 0.6, 2.6], "sf_survey": ["rock", 0.35, 0.5],
+	# world thread 12-21 (Grigor NOTE "the rocks I'm standing next to I can walk through... medium cover"): the big
+	# rocks and the sturdy yard / pad gear are solid too
+	"cliff_chunk": ["rock", 0.75, 4.0], "balanced_rock": ["rock", 0.7, 4.0], "geo_ventifacts": ["rock", 0.7, 1.2],
+	"town_crates": ["rock", 0.6, 1.2], "town_drums": ["rock", 0.6, 1.0],
+	"town_barrels": ["rock", 0.6, 1.0], "town_tank": ["rock", 0.8, 3.0], "town_bowser": ["rock", 0.6, 1.6],
+	"town_genset": ["rock", 0.7, 1.2], "town_junk": ["rock", 0.55, 1.0], "pd2_drums": ["rock", 0.6, 1.0],
+	"pd2_pallets": ["rock", 0.6, 1.0], "pd2_bowser": ["rock", 0.6, 1.6], "yd_barrels": ["rock", 0.6, 1.0],
+	"yd_woodpile": ["rock", 0.55, 1.0],
 }
 ## brush that hides a crouched man (tall enough)
 const HIDE := {"sage_bush": 0.5, "dead_shrub": 0.35, "dry_grass": 0.3, "berry_bush": 0.55, "pampas": 0.6, "reeds_a": 0.55,

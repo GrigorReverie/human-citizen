@@ -243,6 +243,7 @@ func _process(delta: float) -> void:
 		var aspect := mr.size.y / maxf(mr.size.x, 1.0)
 		var v := Vector4(centre.x - span * 0.5, centre.y - span * aspect * 0.5, span, span * aspect)
 		_mat.set_shader_parameter("view", v)
+		_mat.set_shader_parameter("axes", Vector4(ValleyMap.EAST.x, ValleyMap.EAST.y, ValleyMap.NORTH.x, ValleyMap.NORTH.y))
 		_mat.set_shader_parameter("size_px", mr.size)
 		var px := maxf(1.0, round(V3Style.pt(1.5) * V3Style.phys)) / maxf(V3Style.phys, 0.001)
 		_mat.set_shader_parameter("px", px)
@@ -309,8 +310,7 @@ func scan() -> void:
 
 
 static func _dir_word(d: Vector2) -> String:
-	var a := fposmod(rad_to_deg(atan2(d.x, -d.y)), 360.0)          # 0 = north (-z), 90 = east
-	return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int(round(a / 45.0)) % 8]
+	return ValleyMap.dir_word(d)          # north = screen up (ValleyMap.NORTH)
 
 
 func waypoint_line() -> String:
@@ -413,12 +413,14 @@ func wheel(p: Vector2, dir: float) -> bool:
 func _w2m(w: Vector2) -> Vector2:
 	var mr := _map_rect()
 	var s := mr.size.x / span
-	return mr.get_center() + (w - centre) * s
+	var d := w - centre                   # north (screen up in the world view) is up on the map too
+	return mr.get_center() + Vector2(d.dot(ValleyMap.EAST), -d.dot(ValleyMap.NORTH)) * s
 
 
 func _m2w(m: Vector2) -> Vector2:
 	var mr := _map_rect()
-	return centre + (m - mr.get_center()) * span / mr.size.x
+	var q := (m - mr.get_center()) * span / mr.size.x
+	return centre + ValleyMap.EAST * q.x - ValleyMap.NORTH * q.y
 
 
 func _map_tap(p: Vector2) -> void:
@@ -642,6 +644,7 @@ func _draw_map(c: Control) -> void:
 	if f.length() < 0.01:
 		f = Vector2(0, 1)
 	f = f.normalized()
+	f = Vector2(f.dot(ValleyMap.EAST), -f.dot(ValleyMap.NORTH))        # world facing -> the map (north up)
 	var side := Vector2(-f.y, f.x)
 	var L := V3Style.pt(9)
 	var tri := PackedVector2Array([you + f * L, you - f * L * 0.6 + side * L * 0.7, you - f * L * 0.25, you - f * L * 0.6 - side * L * 0.7])

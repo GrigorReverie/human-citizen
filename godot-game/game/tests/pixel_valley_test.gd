@@ -55,6 +55,22 @@ func _process(_d):
 		print("landed after %d frames at %s" % [f - t0, str(main._ship_at)])
 		ok(Vector2(main._ship_at.x, main._ship_at.z).length() > 20.0, "flew off the pad before landing")
 		phase = "done"
+	if phase == "landing" and not main._landing and not main._parked and main.core != null:
+		# refused where she stopped (12-21: LAND on the move brakes first, then checks; this run stops over Halden's
+		# north edge): fly to the open ground Ines names and land there
+		if not has_meta("q"):
+			set_meta("q", main.play.land_near(main.core.pos))
+		var q = get_meta("q")
+		if q != null:
+			var d: Vector2 = q - main.core.pos
+			var cam: Basis = main.rig.camera.global_basis
+			var r := Vector2(cam.x.x, cam.x.z).normalized()
+			var u := Vector2(-cam.z.x, -cam.z.z).normalized()
+			var aim: Vector2 = d.normalized() * clampf(d.length() / 120.0, 0.0, 1.0) - main.core.vel / 60.0 * (1.0 - clampf(d.length() / 120.0, 0.0, 1.0))
+			main._stick = Vector2(aim.dot(r), aim.dot(u)).limit_length(1.0) if aim.length() > 0.05 else Vector2.ZERO
+			if d.length() < 6.0 and main.core.speed() < 2.0:
+				main._stick = Vector2.ZERO
+				main._land()
 	if phase == "landing" and f > t0 + 1800:
 		ok(false, "lands within 60 s (alt %.1f)" % main.flight.alt)
 		phase = "done"
