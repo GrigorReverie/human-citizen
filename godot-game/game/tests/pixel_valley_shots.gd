@@ -34,6 +34,8 @@ var SHOTS := [
 	["walkin_hab", {"t": "13", "at": "59,-30.5", "zoom": "30"}],
 	["walkin_store", {"t": "10", "at": "126,-52", "zoom": "30"}],
 	["walkin_conthome", {"t": "21", "at": "135,-1.4", "zoom": "24"}],
+	["walkin_garage_dawn", {"t": "5.97", "at": "157,-36", "zoom": "24"}],
+	["walkin_garage_noon", {"t": "12", "at": "157,-36", "zoom": "24"}],
 	["walkin_garage", {"t": "14", "at": "156,-37", "zoom": "30"}],
 	["ghost_cabin", {"t": "7.5", "at": "153,-8.5", "zoom": "50"}],
 	["ghost_cabin_close", {"t": "15", "at": "153,-8.5", "zoom": "20"}],

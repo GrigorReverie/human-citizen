@@ -133,6 +133,14 @@ void fragment() {
 		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff) * cave_dim();
 #ifdef CUT
 		o += albedo * vec3(0.12, 0.135, 0.18) * wi_t.y * (1.0 - 0.8 * wi_t.z);      // in the cave: a faint cool fill, so the rock still reads past the lamps (deep parts: almost none, wi_t.z)
+		// Grigor 12-21 (NOTE from Halden at dawn): "the interior of the buildings seem dark even when there is lighting
+		// in there. Like there isn't ceiling light". Rooms get the even light of their ceiling panels, whatever the
+		// hour: strongest on floors and tops, a little less by the walls; the wall lamps stay as warm pools on top.
+		if (indoor && wi_t.y < 0.5) {
+			float edge = min(min(tp.x - wi_box.x, wi_box.z - tp.x), min(tp.z - wi_box.y, wi_box.w - tp.z));
+			float k = (0.72 + 0.28 * smoothstep(0.3, 2.5, edge)) * (0.55 + 0.45 * max(n.y, 0.0));
+			o += albedo * vec3(0.80, 0.74, 0.64) * 0.62 * k * wi_t.x;
+		}
 #endif
 	}
 	// windows, door lamps and signs (baked glow mask = 1 - nh alpha): warm light from inside, on as dusk falls
