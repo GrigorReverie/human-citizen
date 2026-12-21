@@ -90,7 +90,7 @@ func _process(_d):
 			196:
 				drag(32, Vector2(vs.x * 0.5, vs.y * 0.62) + Vector2(V3Style.pt(70), 0))
 			240:
-				ok(main.ctl.goto_lead and main.captain.position.distance_to(mark["p"]) > 2.0, "a dragged finger leads him (%.1f m)" % main.captain.position.distance_to(mark["p"]))
+				ok(hud.steer_hidden and main.captain.position.distance_to(mark["p"]) > 2.0, "on foot a dragged finger steers him (V2 Chill) (%.1f m)" % main.captain.position.distance_to(mark["p"]))
 				touch(32, Vector2(vs.x * 0.5, vs.y * 0.62) + Vector2(V3Style.pt(70), 0), false)
 			242:
 				ok(not main.ctl.goto_lead, "lifting the finger lets him finish the walk")

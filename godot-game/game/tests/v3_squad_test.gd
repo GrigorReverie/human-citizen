@@ -58,6 +58,13 @@ func snap(n: String) -> void:
 	if OS.get_cmdline_user_args().has("shot"):
 		root.get_texture().get_image().save_png("/tmp/squad_%s.png" % n)
 
+func _chip(id: String) -> Vector2:
+	for ch in hud.squad.chips:
+		if ch[0] == id:
+			return (ch[3] as Rect2).get_center()
+	return Vector2(-99, -99)
+
+
 func cap_sp() -> Vector2:
 	return main.rig.camera.unproject_position(main.captain.global_position + Vector3(0, 0.9, 0))
 
@@ -118,27 +125,33 @@ func _process(_d):
 			ok((hud.squad.staged.get("face", Vector2.ZERO) as Vector2).length() > 0.5, "drag: the way they will face")
 			touch(47, mark["sp2"] + Vector2(V3Style.pt(60), 0), false)
 		258:
-			ok(hud.squad.chips.size() == 8, "the order row: Hold Guard Look Scan Hunt Watch Cover Ship")
+			var ids0: Array = hud.squad.chips.map(func(ch): return ch[0])
+			ok(ids0.has("op:act:guard") and ids0.has("op:pg:then2") and ids0.has("op:go") and ids0.has("op:pg:form"), "V2's ORDER panel: THEN chips, More, SETTINGS, GO (%d)" % ids0.size())
 			snap("staged")
-			var g: Rect2 = Rect2()
-			for ch in hud.squad.chips:
-				if ch[0] == "then:guard":
-					g = ch[2]
-			tap(48, g.get_center())
-		260:
+			tap(48, _chip("op:act:guard"))
+		261:
+			ok(not hud.squad.staged.is_empty() and hud.squad.staged["act"] == "guard" and not cr._then.has("Rook"), "Guard lit, nothing moves until GO")
+			tap(48, _chip("op:go"))
+		264:
 			ok(hud.squad.staged.is_empty() and String(cr._then.get("Rook", "")) == "guard" and String(cr._then.get("Mira", "")) == "guard", "Guard: both go and will guard there")
 			ok(cr._face_to.has("Rook"), "facing the way he dragged")
 			touch(49, face("Mira"), true)
 		280:
-			ok(hud.ring_open and hud.ring_target == "sq:Mira", "hold a face: her ring")
-			var ids: Array = hud.ring_items.map(func(it): return it["id"])
-			ok(ids.has("sq:crew:follow:Mira") and ids.has("sq:crew_stance:Mira:sneak"), "follow, hold, come, to the ship, stance (%s)" % str(ids))
+			ok(not hud.squad.side.is_empty() and hud.squad.side["title"] == "Mira", "hold a face: her list beside the column (V2)")
+			snap("side")
+			var ids: Array = hud.squad.side["rows"].map(func(r): return r[0])
+			ok(ids.has("sq:crew:follow:Mira") and ids.has("sq:crew_stance:Mira:sneak") and ids.has("sq:team:Mira:B"), "follow, hold, come, to the ship, stance, teams (%s)" % str(ids))
 			touch(49, face("Mira"), false)
 		282:
-			hud.close_ring()
-			main.ui_press("sq:crew_stance:Mira:combat")
+			var r0: Rect2 = Rect2()
+			for r in hud.squad.side["rows"]:
+				if String(r[0]).begins_with("sq:crew_stance:Mira"):
+					r0 = r[2]
+			tap(50, r0.get_center())
 		284:
-			ok(String(cr.stance_of.get("Mira", "")) == "combat", "stance from her ring")
+			ok(hud.squad.side.is_empty() and String(cr.stance_of.get("Mira", "")) != "relaxed", "a row of her list: done, the list closes")
+			main.ui_press("sq:crew_stance:Mira:combat")
+			ok(String(cr.stance_of.get("Mira", "")) == "combat", "stance from her list")
 			main.ui_press("sq:team:Mira:A")
 			ok(hud.squad.team("*A").has("Mira") and hud.squad.team("*A").size() == 3, "Mira into team A (A = %s)" % str(hud.squad.team("*A")))
 			tap(50, grp("*B"))

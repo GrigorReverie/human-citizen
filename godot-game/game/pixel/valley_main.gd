@@ -69,6 +69,7 @@ var _stick := Vector2.ZERO
 var _stick_id := -1
 var _stick_o := Vector2.ZERO
 var _up := 0.0
+var stance_pick := 0                    # his own stance from Action's STANCE row (V2): 0 stand, 1 crouch
 var _parked := true
 var _ship_at := Vector3.ZERO
 var _landing := false
@@ -1029,8 +1030,8 @@ func _walk(delta: float) -> void:
 	var v := _stick
 	if v.length() < 0.08:
 		v = Vector2.ZERO
-	var run := v.length() > 0.85 and (play == null or play.can_run())
-	var spd := (5.0 if run else 1.9) * minf(v.length() / 0.85, 1.0) * (play.speed_factor() if play else 1.0)
+	var run := v.length() > 0.85 and (play == null or play.can_run()) and stance_pick == 0
+	var spd := (5.0 if run else 1.9) * minf(v.length() / 0.85, 1.0) * (play.speed_factor() if play else 1.0) * (0.55 if stance_pick > 0 else 1.0)
 	var r := Vector3(rig.camera.global_basis.x.x, 0, rig.camera.global_basis.x.z).normalized()
 	var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
 	# stick up (v.y > 0, a drag up the screen) walks him UP the screen (Grigor 12-19: it walked him down)
@@ -1069,6 +1070,12 @@ func _walk(delta: float) -> void:
 		if fl != Vector2.ZERO:
 			cs.facing = fl
 			captain.facing = fl
+	# Action (V2): the right thumb's look stick turns him to face where it points, walking or standing
+	if hud != null and hud.foot != null:
+		var ld: Vector2 = hud.foot.look_dir()
+		if ld != Vector2.ZERO:
+			cs.facing = ld
+			captain.facing = ld
 	# in her hold the whole hull hides him: a stronger, cooler ghost so he is easy to find on the cream paint
 	var aboard_ship := in_ship(captain.position) == "hold"
 	if aboard_ship != _ghost_ship:
@@ -1092,7 +1099,7 @@ func _walk(delta: float) -> void:
 		captain.position.y = gy + maxf(fdy, cw2 - 1.2)
 		cs.ground = &"wade"
 		cs.sink = clampf(minf(dep, 1.2), 0.0, 1.2)
-	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, play.stance() if play else 0)
+	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, maxi(play.stance() if play else 0, stance_pick))
 
 
 var _steep_t := 0.0
@@ -1689,6 +1696,9 @@ func _rover_extras(aboard: bool) -> Array:
 
 
 func ui_press(id: String) -> void:
+	if id.begins_with("spot:"):
+		_spot_press(id)
+		return
 	if id.begins_with("p:"):
 		_play_press(id.substr(2))
 		return
@@ -1817,6 +1827,9 @@ func target_at(id: String) -> Vector3:
 		var nd: Node3D = play.crew.node_of(id.substr(3))
 		if nd != null:
 			return nd.global_position
+	if id.begins_with("spot:"):
+		var sp := _spot(id)
+		return Vector3(sp.x, ground.height_at(sp.x, sp.y), sp.y)
 	match id:
 		"ship":
 			return _fly_focus.global_position if flight.phase == "air" and _fly_focus != null else _ship_at + Vector3(0, 4, 0)
@@ -1834,7 +1847,80 @@ func target_name(id: String) -> String:
 		if nm == "" and not (m.get("items", []) as Array).is_empty():
 			nm = String(m["items"][0][0]).capitalize()
 		return nm
+	if id.begins_with("spot:"):
+		return "Here"
 	return {"captain": "You", "ship": "Brask", "rover": "Burro"}.get(id, id)
+
+
+## "spot:<x>:<z>" (and "spot:<verb>:<x>:<z>") -> the land point
+func _spot(id: String) -> Vector2:
+	var a := id.split(":")
+	return Vector2(float(a[a.size() - 2]), float(a[a.size() - 1]))
+
+
+## Chill's hold-still ring on the land (V2 hud.ring_items): squad picked = their orders there; else walk, run, sneak
+## there, or look that way
+func _spot_items(target: String) -> Array:
+	var sp := _spot(target)
+	var xz := "%.2f:%.2f" % [sp.x, sp.y]
+	if hud.squad != null and hud.squad.picked_any():
+		return [{"id": "spot:sq_go:" + xz, "label": "Go here", "icon": "waypoint", "main": true},
+			{"id": "spot:sq_cover:" + xz, "label": "Cover here", "icon": "sneak"},
+			{"id": "spot:sq_scan:" + xz, "label": "Scan here", "icon": "scan"},
+			{"id": "spot:sq_face:" + xz, "label": "Face here", "icon": "eye"},
+			{"id": "spot:sq_back:" + xz, "label": "Come back", "icon": "back"},
+			{"id": "spot:sq_clear:" + xz, "label": "Clear", "icon": "close"}]
+	return [{"id": "spot:walk:" + xz, "label": "Walk here", "icon": "waypoint", "main": true},
+		{"id": "spot:run:" + xz, "label": "Run here", "icon": "up"},
+		{"id": "spot:sneak:" + xz, "label": "Sneak here", "icon": "sneak"},
+		{"id": "spot:look:" + xz, "label": "Look", "icon": "eye"}]
+
+
+func _spot_press(id: String) -> void:
+	var verb := id.split(":")[1]
+	var sp := _spot(id)
+	var cr = play.crew if play and play.get("crew") != null else null
+	match verb:
+		"walk", "run", "sneak":
+			if verb == "sneak" and play:
+				play.press("status:sneak")
+			ctl.want_run = verb == "run"
+			ctl.goto = Vector3(sp.x, ground.height_at(sp.x, sp.y), sp.y)
+			ctl.goto_lead = false
+			ctl.goto_run = verb == "run"
+			ctl.want_run = false
+			ctl.used = true
+			hud.foot.ping(ctl.goto)
+		"look":
+			var d := sp - _cap2()
+			ctl.clear_goto()
+			if d.length() > 0.2:
+				cs.facing = d.normalized()
+				captain.facing = cs.facing
+		"sq_go", "sq_cover", "sq_scan":
+			if cr:
+				cr.press("crew_send:%f:%f:0:0:%s" % [sp.x, sp.y, {"sq_go": "hold", "sq_cover": "cover", "sq_scan": "scan"}[verb]])
+		"sq_face":
+			if cr:
+				# they stay where they are (their middle) and turn to face the spot
+				var mid := Vector2.ZERO
+				var nn := 0
+				for n in cr.picked():
+					var nd: Node3D = cr.node_of(n)
+					if nd != null:
+						mid += Vector2(nd.global_position.x, nd.global_position.z)
+						nn += 1
+				if nn > 0:
+					mid /= nn
+					var f := (sp - mid).normalized()
+					cr.press("crew_send:%f:%f:%f:%f:hold" % [mid.x, mid.y, f.x, f.y])
+		"sq_back":
+			if cr:
+				for n in cr.picked():
+					cr.press("crew:follow:" + n)
+		"sq_clear":
+			if cr:
+				cr.press("crew_pick:none")
 
 
 func ring_items(target: String) -> Array:
@@ -1846,6 +1932,8 @@ func ring_items(target: String) -> Array:
 		return out
 	if target.begins_with("sq:") and hud.squad != null:
 		return hud.squad.ring_for(target.substr(3))
+	if target.begins_with("spot:"):
+		return _spot_items(target)
 	match target:
 		"captain":
 			return _captain_ring()
