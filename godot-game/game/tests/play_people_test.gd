@@ -78,8 +78,7 @@ func _process(_d) -> bool:
 				# to the ship's ramp
 				_put(main._ship_at.x - 28.0, main._ship_at.z + 4.0)
 			if k == 32:
-				var l := _mk("job_load")
-				ok(not l.is_empty(), "LOAD CRATES at the parked Brask by the pad")
+				ok(main.play.cargo.count("stack") == 4, "four crates by the pad's cargo netting (round G8: real crates; HIRE HANDS loads them)")
 				main.play.press("job_load")
 				ok(main.play.jobs.active["stage"] == "aboard", "crates aboard")
 				main._take_off(true)
@@ -93,8 +92,7 @@ func _process(_d) -> bool:
 				mark["landed"] = k
 			if mark.has("landed") and k == int(mark["landed"]) + 10:
 				ok(Vector2(main._ship_at.x, main._ship_at.z).distance_to(ValleyMap.CLEARING) < V3Jobs.CAMP_NEAR, "landed in the forest clearing")
-				var u := _mk("job_unload")
-				ok(not u.is_empty(), "UNLOAD CRATES in the clearing")
+				ok(main.play.cargo.count("hold") == 4, "four crates in her hold in the clearing (the camp's hands unload them)")
 				main.play.press("job_unload")
 				ok(main.play.jobs.active.is_empty() and main.play.jobs.credits > int(mark["credits"]), "paid (%d -> %d cr)" % [mark["credits"], main.play.jobs.credits])
 				ok(float(_person("senna")["tie"]) > 10.0, "the giver's tie grows (%.1f)" % float(_person("senna")["tie"]))

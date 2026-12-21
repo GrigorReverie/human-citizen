@@ -24,6 +24,11 @@ const CAVE_SHOTS := [
 	["cave_lamp", {"t": "14", "at": "429,-63.5", "zoom": "22", "hud": "0"}, "cave_lamp"],
 	["cave_pit", {"t": "14", "at": "418.4,-79.8", "zoom": "20", "hud": "0"}, "cave_pit"],
 	["cave_crawl", {"t": "14", "at": "437.4,-61.2", "zoom": "20", "hud": "0"}, "cave_crawl"],
+	["fight_flank", {"t": "16.8", "at": "0,0", "zoom": "22", "hud": "0"}, "fight"],
+	["squad_guard", {"t": "17.6", "at": "-30,44", "zoom": "18", "hud": "0"}, "squad"],
+	["cargo_pad", {"t": "17.4", "at": "-37.2,22.4", "zoom": "16", "hud": "0"}, "cargo_pad"],
+	["cargo_rover", {"t": "17.4", "at": "-13.6,36.6", "zoom": "18", "hud": "0"}, "cargo_rover"],
+	["cargo_camp", {"t": "18.2", "at": "1900.5,158.5", "zoom": "16", "hud": "0"}, "cargo_camp"],
 	["camp_night", {"t": "21.6", "at": "-300,140", "zoom": "16", "hud": "0"}, "camp"],
 	["camp_dusk", {"t": "19.2", "at": "-300,140", "zoom": "18", "hud": "0"}, "camp"],
 ]
@@ -208,6 +213,50 @@ func _process(_d) -> bool:
 		main.cs.facing = main.captain.facing
 		main.play.kit.pack.add("rope", 1)
 		main.play.press("cave_rig")
+	if what == "fight" and f == 12:
+		var cbt = main.play.combat
+		var vn: Node3D = cbt.raiders[0]["node"]
+		var at := Vector2(vn.position.x, vn.position.z) + Vector2(-9, 4)
+		main.captain.position = Vector3(at.x, main.ground.height_at(at.x, at.y), at.y)
+		var cr = main.play.crew
+		cr.order_all("follow")
+		var j := 0
+		for n in ["Rook", "Kaia", "Mira"]:
+			var q := at + Vector2(-3, -2 + j * 2)
+			cr.node_of(n).global_position = Vector3(q.x, main.ground.height_at(q.x, q.y), q.y)
+			j += 1
+		cbt.raiders[0]["last"] = main.captain.position
+		cbt._alert(cbt.raiders[0])
+	if what == "fight" and f == 120:
+		main.play.press("tactic:flank")
+	if what == "squad" and f == 15:
+		var cr2 = main.play.crew
+		cr2.order_all("follow")
+		var c2 := Vector2(main.captain.position.x, main.captain.position.z)
+		var j2 := 0
+		for n in ["Rook", "Kaia", "Mira"]:
+			var q2 := c2 + Vector2(5 + j2 * 0.4, -3 + j2 * 1.3)
+			cr2.node_of(n).global_position = Vector3(q2.x, main.ground.height_at(q2.x, q2.y), q2.y)
+			j2 += 1
+		main.play.press("crew_form:wedge")
+		main.play.press("crew_send:%f:%f:0.7:-0.7:guard" % [c2.x + 7.0, c2.y - 3.0])
+		main.captain.facing = Vector2(0.7, -0.7)
+		main.cs.facing = main.captain.facing
+	if what.begins_with("cargo_") and f == 15:
+		var jb = main.play.jobs
+		jb.offers.append({"id": "s", "kind": "haul", "sub": "std", "title": "Crates to the forest camp", "pay": 420, "giver": "senna", "text": ""})
+		jb.accept(jb.offers.size() - 1)
+		var cg = main.play.cargo
+		main.captain.facing = Vector2(0.8, -0.6).normalized() if what != "cargo_camp" else Vector2(-0.9, -0.4).normalized()
+		main.cs.facing = main.captain.facing
+		if what == "cargo_rover":
+			cg.crates[0]["s"] = "rover"
+			cg.crates[1]["s"] = "rover"
+		if what == "cargo_camp":
+			for j in 3:
+				cg._deliver(j, true)
+		cg.crates[3]["s"] = "hand"
+		cg._redraw()
 	if what == "cave_crawl" and f == 15:
 		main.captain.facing = Vector2(1, 1).normalized()
 		main.cs.facing = main.captain.facing
