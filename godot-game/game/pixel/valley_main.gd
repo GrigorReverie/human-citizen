@@ -1524,6 +1524,18 @@ func ui_actions() -> Array:
 		out.append({"id": "r_out", "label": "Get out", "icon": "exit", "main": true})
 		out.append_array(_rover_extras(true))
 		return out
+	if play and play.get("combat") != null and captain.visible and play.combat.in_fight():
+		# a fight (Grigor 12-21 "I got shot, but I can't shoot back"): his gun fires by itself at the locked raider;
+		# the thumb gets TAKE COVER and the squad's tactics (V2's tactics board, one tap each)
+		for it in play.combat.self_items():
+			var pid := String(it[1])
+			if pid == "cover_me" or pid.begins_with("tactic:"):
+				var lb := String(it[0]).replace("SQUAD: ", "").capitalize()
+				out.append({"id": "p:" + pid, "label": lb, "icon": "target" if pid.begins_with("tactic") else _icon_for(pid), "main": pid == "cover_me"})
+		if not out.is_empty():
+			if not out[0].get("main", false):
+				out[0]["main"] = true
+			return out
 	var ns := _near_ship()
 	var nr := _near_rover()
 	var ship_first: bool = ns and (not nr or _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) - 25.0 < _cap2().distance_to(Vector2(rover.position.x, rover.position.z)))
@@ -1561,6 +1573,11 @@ func _rover_extras(aboard: bool) -> Array:
 func ui_press(id: String) -> void:
 	if id.begins_with("p:"):
 		_play_press(id.substr(2))
+		return
+	if id.begins_with("sq:") and play and play.get("crew") != null:
+		var line: String = play.crew.press(id.substr(3))
+		if line != "" and id.begins_with("sq:crew_stance"):
+			hud.toast(line)
 		return
 	match id:
 		"fly":
@@ -1674,6 +1691,10 @@ func target_at(id: String) -> Vector3:
 	if id.begins_with("m:"):
 		var m := _marker(id.substr(2))
 		return (m["pos"] as Vector3) - Vector3(0, 1.0, 0) if not m.is_empty() else captain.global_position
+	if id.begins_with("sq:") and play and play.get("crew") != null:
+		var nd: Node3D = play.crew.node_of(id.substr(3))
+		if nd != null:
+			return nd.global_position
 	match id:
 		"ship":
 			return _fly_focus.global_position if flight.phase == "air" and _fly_focus != null else _ship_at + Vector3(0, 4, 0)
@@ -1701,6 +1722,8 @@ func ring_items(target: String) -> Array:
 		for it in m.get("items", []):
 			out.append(_ring_item(it))
 		return out
+	if target.begins_with("sq:") and hud.squad != null:
+		return hud.squad.ring_for(target.substr(3))
 	match target:
 		"captain":
 			return _captain_ring()
@@ -1779,6 +1802,8 @@ func ui_tap(p: Vector2) -> void:
 		return
 	if play and captain.visible and _tap_play(p):
 		return
+	if hud.squad != null and hud.squad.send_tap(p):
+		return                                 # someone picked: the tap sends them there
 	var best: Node3D = null
 	var bd: float = V3Style.pt(28)
 	var who := ""
@@ -2117,18 +2142,20 @@ func _icon_for(id: String, label := "") -> String:
 ## which group of the captain's ring an entry joins (crowded rings fold, Grigor's V2 rule: radial, icons, groups fan out)
 func _group_of(id: String) -> String:
 	var head := id.split(":")[0]
-	if head in ["status", "fire_rule"]:
+	if head in ["status"]:
 		return "Mode"
 	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "forage", "scrap", "sample"]:
 		return "Body"
 	if head in ["scan_life", "scan_focus", "scan"]:
 		return "Scan"
-	if head in ["crew", "crew_all"]:
+	if head in ["crew", "crew_all", "crew_form", "crew_careful"]:
 		return "Crew"
+	if head in ["tactic", "fire_rule"]:
+		return "Squad"
 	return "Kit"
 
 
-const _GROUP_ICON := {"Mode": "eye", "Body": "health", "Scan": "scan", "Crew": "crew", "Kit": "cargo"}
+const _GROUP_ICON := {"Mode": "eye", "Body": "health", "Scan": "scan", "Crew": "crew", "Kit": "cargo", "Squad": "target"}
 
 
 func _captain_ring() -> Array:

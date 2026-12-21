@@ -1,0 +1,149 @@
+extends SceneTree
+## V2's squad play on the V3 screen (12-21): faces, pick by tap, ALL, tap the land = send, hold + drag = staged order
+## with the THEN chips, hold a face = their ring; in a fight: TAKE COVER + tactics on the thumb, lock ring, gun readout.
+## Real touches through the HUD.
+## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --fixed-fps 30 --path . -s res://tests/v3_squad_test.gd [-- shot]
+var main
+var hud
+var f := 0
+var fails := 0
+var mark := {}
+var cr
+var cb
+
+func ok(c: bool, what: String) -> void:
+	print(("PASS " if c else "FAIL ") + what)
+	if not c:
+		fails += 1
+
+func win(p: Vector2) -> Vector2:
+	return root.get_final_transform() * p
+
+func touch(i: int, p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = win(p)
+	e.pressed = down
+	Input.parse_input_event(e)
+
+func drag(i: int, p: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = i
+	e.position = win(p)
+	Input.parse_input_event(e)
+
+func tap(i: int, p: Vector2) -> void:
+	touch(i, p, true)
+	touch(i, p, false)
+
+func face(n: String) -> Vector2:
+	for fc in hud.squad.faces:
+		if fc["name"] == n:
+			return fc["c"]
+	return Vector2(-100, -100)
+
+func snap(n: String) -> void:
+	if OS.get_cmdline_user_args().has("shot"):
+		root.get_texture().get_image().save_png("/tmp/squad_%s.png" % n)
+
+func cap_sp() -> Vector2:
+	return main.rig.camera.unproject_position(main.captain.global_position + Vector3(0, 0.9, 0))
+
+func _initialize():
+	main = load("res://pixel/pixel_valley.tscn").instantiate()
+	main.set_meta("opts", {"save": "0", "time_run": "0", "t": "11", "at": "-24,40", "move": "stick"})
+	root.add_child(main)
+
+func _process(_d):
+	f += 1
+	if hud == null and main.get("hud"):
+		hud = main.hud
+	if hud == null or main.get("play") == null:
+		return false
+	cr = main.play.crew
+	cb = main.play.combat
+	match f:
+		30:
+			ok(hud.squad != null, "squad faces ready")
+			main.play.press("crew_all:come")
+		220:
+			ok(hud.squad.faces.size() == 3, "three squad faces down the left edge (%d)" % hud.squad.faces.size())
+			snap("faces")
+			tap(40, face("Rook"))
+		222:
+			ok(cr.sel.has("Rook") and cr.sel.size() == 1, "tap a face: picked")
+			tap(41, hud.squad.all_rect.get_center())
+		224:
+			ok(cr.sel.size() == 3, "ALL picks the whole team")
+			tap(42, hud.squad.all_rect.get_center())
+		226:
+			ok(cr.sel.is_empty(), "ALL again lets them go")
+			tap(43, face("Kaia"))
+		228:
+			# a tap on the land with Kaia picked: she goes there
+			mark["sp"] = cap_sp() + Vector2(V3Style.pt(-70), V3Style.pt(90))
+			tap(44, mark["sp"])
+		230:
+			ok(String(cr.orders.get("Kaia", "")) == "goto" and cr.sel.is_empty(), "tap the land: she is sent (%s)" % cr.orders.get("Kaia", ""))
+			tap(45, face("Rook"))
+			tap(46, face("Mira"))
+		232:
+			ok(cr.sel.size() == 2, "Rook and Mira picked")
+			mark["sp2"] = cap_sp() + Vector2(V3Style.pt(80), V3Style.pt(60))
+			touch(47, mark["sp2"], true)
+		252:
+			ok(not hud.squad.staged.is_empty(), "hold on the land: an order is staged there")
+			drag(47, mark["sp2"] + Vector2(V3Style.pt(60), 0))
+		256:
+			ok((hud.squad.staged.get("face", Vector2.ZERO) as Vector2).length() > 0.5, "drag: the way they will face")
+			touch(47, mark["sp2"] + Vector2(V3Style.pt(60), 0), false)
+		258:
+			ok(hud.squad.chips.size() == 8, "the order row: Hold Guard Look Scan Hunt Watch Cover Ship")
+			snap("staged")
+			var g: Rect2 = Rect2()
+			for ch in hud.squad.chips:
+				if ch[0] == "then:guard":
+					g = ch[2]
+			tap(48, g.get_center())
+		260:
+			ok(hud.squad.staged.is_empty() and String(cr._then.get("Rook", "")) == "guard" and String(cr._then.get("Mira", "")) == "guard", "Guard: both go and will guard there")
+			ok(cr._face_to.has("Rook"), "facing the way he dragged")
+			touch(49, face("Mira"), true)
+		280:
+			ok(hud.ring_open and hud.ring_target == "sq:Mira", "hold a face: her ring")
+			var ids: Array = hud.ring_items.map(func(it): return it["id"])
+			ok(ids.has("sq:crew:follow:Mira") and ids.has("sq:crew_stance:Mira:sneak"), "follow, hold, come, to the ship, stance (%s)" % str(ids))
+			touch(49, face("Mira"), false)
+		282:
+			hud.close_ring()
+			main.ui_press("sq:crew_stance:Mira:combat")
+		284:
+			ok(String(cr.stance_of.get("Mira", "")) == "combat", "stance from her ring")
+			main.play.press("crew_all:follow")
+			# the fight
+			var v: Dictionary = {}
+			for r in cb.raiders:
+				if r["id"] == "vess":
+					v = r
+			var vp: Vector3 = (v["node"] as Node3D).position
+			var at := Vector2(vp.x, vp.z) + Vector2(-8, 3)
+			main.captain.position = Vector3(at.x, main.ground.height_at(at.x, at.y), at.y)
+			var i := 0
+			for n in ["Rook", "Kaia", "Mira"]:
+				var p := at + Vector2(-3, -2 + i * 2)
+				cr.node_of(n).global_position = Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)
+				i += 1
+			v["last"] = main.captain.position
+			cb._alert(v)
+		520:
+			ok(cb.in_fight(), "in a fight")
+			var acts: Array = main.ui_actions()
+			var ids2: Array = acts.map(func(a): return a["id"])
+			ok(acts.size() > 0 and acts[0].get("main", false) and (ids2.has("p:cover_me") or String(acts[0]["id"]).begins_with("p:tactic")), "the thumb: TAKE COVER first (%s)" % str(ids2))
+			ok(ids2.any(func(x): return String(x).begins_with("p:tactic:")), "and the squad's tactics round it")
+			ok(not cb.target().is_empty(), "his aim is locked: the lock ring has a target (%s)" % cb.target().get("name", "-"))
+			ok(bool(cb.gun().get("has", false)), "gun readout has a gun")
+			snap("fight")
+			print("DONE fails=%d" % fails)
+			quit(1 if fails > 0 else 0)
+	return false
