@@ -74,6 +74,11 @@ var _ui_t := 0.0
 var _say_t := 0.0
 var _checking := false
 var _back_t := 0.0             # Rook backing up to turn round something
+var _unstick_t := 0.0          # directional: nosed into something, she backs off (or pulls off) turning toward the stick
+var _unstick_dir := 0.0
+var _unstick_side := 0.0       # which way she turns while backing off and pulling round (+1 = heading up)
+var _back_run := 0.0           # directional: metres backed since she started backing
+var _swing := 0.0              # directional: backed far enough, she swings her nose round this way (+1 / -1)
 var _tries := 0
 var camp := false               # parked camp: work light on, mast up, crew kneel round the rover, ping reaches twice as far
 var _camp_lamp: Lamp
@@ -560,17 +565,45 @@ func _process(delta: float) -> void:
 			# Grigor 12-20 21:32Z: push the opposite way to her nose and she backs up (tail first, wheels turned
 			# the other way) instead of swinging round; once backing, she keeps backing until he pushes ahead again
 			var start_back := absf(da) > 2.1 and speed < 3.0 and not no_reverse
-			if (backing and absf(da) > PI * 0.5 and not no_reverse) or start_back:
+			if _unstick_t > 0.0:
+				# slice polish 12-21 (rover play-through): nosed into the Brask's hull or a rock she used to sit there
+				# for good (every push forward was stopped again, and she cannot turn without rolling). Now she backs
+				# off (or pulls off, if her tail hit) a few metres turning toward the stick, then drives on
+				# two beats: 1.2 s off the thing turning one way, then 1.2 s the other way on the same lock, so she comes
+				# round it instead of straight back into it
+				_unstick_t -= delta
+				var first := _unstick_t > 1.2
+				var dirn := _unstick_dir if first else -_unstick_dir
+				throttle = dirn * 0.6
+				want_steer = _unstick_side * STEER_MAX * signf(dirn)
+				backing = false
+				_swing = 0.0
+				_back_run = 0.0
+			elif (backing and absf(da) > PI * 0.5 and not no_reverse) or start_back:
+				if not backing:
+					_back_run = 0.0
+					_swing = 0.0
 				backing = true
+				_back_run += absf(speed) * delta
 				var db := angle_difference(heading + PI, want_h)
-				want_steer = clampf(-db * 1.6, -STEER_MAX, STEER_MAX)
-				throttle = -mg * (0.3 + 0.7 * maxf(0.0, cos(db)))
+				if _back_run > 8.0:
+					# backing a short way is a nudge (Grigor 12-20: push against her nose and she backs up); held
+					# on past 8 m he wants to go that way: she swings her nose round in reverse, a three-point turn
+					if _swing == 0.0:
+						_swing = signf(da) if absf(da) > 0.05 else 1.0
+					want_steer = -_swing * STEER_MAX
+					throttle = -mg * 0.7
+				else:
+					want_steer = clampf(-db * 1.6, -STEER_MAX, STEER_MAX)
+					throttle = -mg * (0.3 + 0.7 * maxf(0.0, cos(db)))
 			else:
 				backing = false
+				_swing = 0.0
 				want_steer = clampf(da * 1.6, -STEER_MAX, STEER_MAX)
 				throttle = mg * (0.3 + 0.7 * maxf(0.0, cos(da)))
 		else:
 			backing = false
+			_unstick_t = 0.0
 	elif driving:
 		var st: Vector2 = main._stick
 		throttle = st.y
@@ -620,7 +653,9 @@ func _process(delta: float) -> void:
 	elif not driving and auto_to == null:
 		speed = move_toward(speed, 0.0, BRAKE * 0.7 * delta)      # nobody driving: Rook pulls up / handbrake
 	elif driving and directional:
-		speed = move_toward(speed, 0.0, BRAKE * 0.6 * delta)      # thumb off = she slows to a stop, like the ship holding
+		# thumb off = she slows to a stop, like the ship holding (slice polish 12-21: was BRAKE x0.6, a 33 m coast
+		# from full speed, so she rolled on past the cave slot he let go at; now ~20 m)
+		speed = move_toward(speed, 0.0, BRAKE * 0.9 * delta)
 	else:
 		speed = move_toward(speed, 0.0, (1.2 + absf(speed) * 0.12) * delta)
 	# ground: slope along the nose, water depth
@@ -635,11 +670,37 @@ func _process(delta: float) -> void:
 	if depth > 0.15:
 		vmax = minf(vmax, 4.5)                            # fording
 	speed = clampf(speed, -VREV, vmax)
+	if driving and directional and speed > 0.0:
+		# how far the stick is pushed is how fast she goes (slice polish 12-21: a light push used to wind her up to
+		# full speed in the end, so there was no creeping up to a door or the slot on a phone)
+		var cap_v := VMAX * clampf(minf(main._stick.length(), 1.0), 0.25, 1.0)
+		if speed > cap_v:
+			speed = move_toward(speed, cap_v, BRAKE * 0.6 * delta)
 	# what's ahead: deep water, too steep, the parked ship or the wreck stop it
 	var ahead := position + fwd3 * signf(speed) * 4.2 + fwd3 * speed * delta
 	var ka: Color = main.ground.kinds_at(ahead.x, ahead.z)
 	var steep: float = (main.ground.height_at(ahead.x, ahead.z) - main.ground.height_at(position.x, position.z)) / 4.2
 	if absf(speed) > 0.01 and (ka.g * 2.0 > WADE_MAX or steep > CLIMB_MAX or _hits(ahead)):
+		if driving and directional and _unstick_t <= 1.2:
+			if _unstick_t <= 0.0:
+				_unstick_dir = -signf(speed)
+				# turn toward his stick; dead ahead, toward whichever side is open
+				var sd := 0.0
+				var st2: Vector2 = main._stick
+				if st2.length() > 0.08:
+					var cam: Camera3D = main.rig.camera
+					var w3 := (Vector3(cam.global_basis.x.x, 0, cam.global_basis.x.z).normalized() * st2.x
+							+ Vector3(-cam.global_basis.z.x, 0, -cam.global_basis.z.z).normalized() * st2.y)
+					sd = angle_difference(heading, atan2(-w3.z, w3.x))
+				if absf(sd) > 0.3 and absf(sd) < 2.8:
+					_unstick_side = signf(sd)
+				else:
+					_unstick_side = 1.0 if _free(heading + 0.6) or not _free(heading - 0.6) else -1.0
+			else:
+				_unstick_side = -_unstick_side    # the pull-round hit too: next time the other way
+			_unstick_t = 2.4
+		elif driving and directional:
+			_unstick_t = 0.0                  # boxed in both ways: stop, his stick picks again
 		speed = 0.0
 		if auto_to != null:
 			_tries += 1
