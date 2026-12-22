@@ -42,6 +42,10 @@ static func stencil_of(key: String, title: String) -> String:
 	return title.to_upper()
 
 
+static func clear() -> void:
+	_cache.clear()
+
+
 static func tex(look: String, px: int) -> ImageTexture:
 	var k := "%s:%d" % [look, px]
 	if _cache.has(k):
