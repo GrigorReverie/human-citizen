@@ -43,6 +43,7 @@ var wear: V3Wear
 var ground: V3Ground
 var world: V3World
 var combat: V3Combat
+var roles: V3Roles             ## the crew's roles: who patches him up, reads tracks, carries the hurt (12-21)
 var cave: V3Cave
 var props: V3Props
 var cargo: V3Cargo
@@ -60,7 +61,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles"]
 var off := {}
 
 
@@ -138,6 +139,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	combat = V3Combat.new()
 	add_child(combat)
 	combat.setup(m, self)
+	roles = V3Roles.new()
+	add_child(roles)
+	roles.setup(m, self)
 	black_box = V3BlackBox.new()
 	black_box.play = self
 	add_child(black_box)
@@ -157,6 +161,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("cave", cave.save_state, cave.load_state)
 	save.register("props", props.save_state, props.load_state)
 	save.register("cargo", cargo.save_state, cargo.load_state)
+	save.register("roles", roles.save_state, roles.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
@@ -403,7 +408,7 @@ func person_items(node: Node) -> Array:
 
 func self_items() -> Array:
 	var out: Array = []
-	for n in ["cargo", "ground", "cave", "combat", "body", "kit", "world", "crew"]:
+	for n in ["cargo", "ground", "cave", "combat", "body", "kit", "world", "crew", "roles"]:
 		if on(n):
 			out.append_array(get(n).self_items())
 	return out
@@ -529,7 +534,11 @@ func land_refusal(at: Vector2, why: String) -> String:
 	if q == null:
 		return t + " Nowhere close fits her. Find open flat ground."
 	var d: Vector2 = q - at
-	# directions as he sees them on screen (camera-up is about north-east)
+	return t + " There's open ground about %d m %s." % [roundi(d.length() / 5.0) * 5, screen_way(d)]
+
+
+## a ground direction in words as he sees it on screen (camera-up is about north-east): "up and to the left"
+func screen_way(d: Vector2) -> String:
 	var cam: Basis = main.rig.camera.global_basis
 	var r := Vector2(cam.x.x, cam.x.z).normalized()
 	var u := Vector2(-cam.z.x, -cam.z.z).normalized()
@@ -543,7 +552,7 @@ func land_refusal(at: Vector2, why: String) -> String:
 	var words := {"up": "up the screen", "down": "down the screen", "left": "to the left", "right": "to the right",
 		"up_left": "up and to the left", "up_right": "up and to the right", "down_left": "down and to the left",
 		"down_right": "down and to the right"}
-	return t + " There's open ground about %d m %s." % [roundi(d.length() / 5.0) * 5, words.get(way, "near")]
+	return words.get(way, "near")
 
 
 ## the crash monitor's account of how the last session ended ("" when there is nothing to tell)
@@ -642,6 +651,8 @@ func press(id: String) -> String:
 		return crew.press(id)
 	if id.begins_with("cargo_"):
 		return cargo.press(id)
+	if id.begins_with("role_"):
+		return roles.press(id)
 	var head := id.split(":")[0]
 	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "forage", "scrap", "sample", "buy", "sell"]:
 		return body.press(id)

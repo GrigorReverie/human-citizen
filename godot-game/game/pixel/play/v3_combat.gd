@@ -654,7 +654,7 @@ func _fight(r: Dictionary, delta: float) -> void:
 		if pd < bd and in_view(n.position, fwd, cn.global_position, RANGE * k) and not blocked(eye, cn.global_position, STANCE_H[1] if crew_kneel.has(nm) else 1.8):
 			best = nm
 			bd = pd
-			chance = HIT_RAIDER
+			chance = HIT_RAIDER * (play.roles.hit_k(nm) if play.get("roles") != null else 1.0)     # Rook, Kaia: military
 	if best == null:
 		return
 	if float(supp.get(r["id"], 0.0)) > 0.0 and _rng.randf() < 0.7:
@@ -891,14 +891,15 @@ func _crew_fire(delta: float) -> void:
 				into_cover = bl
 		if tgt.is_empty():
 			continue
-		crew_shot_t["cd_" + nm] = COSTS * (0.55 if tactic == "suppress" else 0.9)
+		var rl = play.get("roles")
+		crew_shot_t["cd_" + nm] = COSTS * (0.55 if tactic == "suppress" else 0.9) * (rl.fire_k(nm) if rl != null else 1.0)
 		var tn: Node3D = tgt["node"]
 		var ccs = play.crew.members()[nm].get("cs")
 		if ccs != null:
 			ccs.facing = Vector2(tn.position.x - cn.global_position.x, tn.position.z - cn.global_position.z).normalized()
 		# cover only helps against fire from the front: from the side (a flank) it is open ground
 		var covered := _stance_of(tgt) == 1 and not _flanked(tgt, cn.global_position)
-		var hit := not into_cover and _rng.randf() < HIT_RAIDER * (0.6 if covered else 1.0) * (0.5 if tactic == "suppress" else 1.0)
+		var hit: bool = not into_cover and _rng.randf() < HIT_RAIDER * (0.6 if covered else 1.0) * (0.5 if tactic == "suppress" else 1.0) * (rl.aim_k(nm) if rl != null else 1.0)
 		supp[tgt["id"]] = maxf(float(supp.get(tgt["id"], 0.0)), 3.0 if tactic == "suppress" else 0.6)
 		_shot(eye, tn.position + Vector3(0, 1.0, 0), hit, false)
 		if hit:
@@ -910,6 +911,8 @@ func _crew_goes_down(nm: String) -> void:
 	play.crew.orders[nm] = "hold"
 	play.crew._hold_at[nm] = play.crew.node_of(nm).global_position
 	play.crew._say(nm, "I'm down... Captain!")
+	if play.get("roles") != null:
+		play.roles.on_crew_down(nm)
 
 
 func _crew_down_tick() -> void:

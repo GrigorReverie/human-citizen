@@ -150,6 +150,8 @@ func _ready() -> void:
 	cs = CaptainSprite.new()
 	captain.add_child(cs)
 	cs.camera = rig.camera
+	if opts.has("outfit"):      # link outfit=suit|armour|hazmat: wear it from the start (checks; the kit sets it in play)
+		cs.set_meta("outfit", String(opts["outfit"]))
 	# Grigor 12-20 (iPhone): a ghost of him through whatever hides him, no see-through hole; strong enough to find on
 	# warm roofs and sand (cool white, a little more than V2's 0.2)
 	cs._gmat.set_shader_parameter("ghost", Color(0.86, 0.93, 1.0))
@@ -1607,7 +1609,16 @@ func _torch() -> void:
 	# held low and nearly level: the beam rakes along the ground instead of making a pool at his feet
 	var f: Vector2 = captain.facing
 	lights.torch_tilt = -0.15
-	var aim := Vector3(f.x, -0.15, f.y).normalized()
+	t.cone_deg = 30.0
+	t.core = 0.2
+	# Grigor 12-21 NOTE in Lowhollow: the lamp didn't show the path or himself. Underground the level beam only lit
+	# far walls: point it at the floor ahead in a wider cone, and let a little of it spill back onto him.
+	if in_cave_dark:
+		lights.torch_tilt = -0.36
+		t.cone_deg = 40.0
+		t.core = 0.32
+	_cave_spill(t)
+	var aim := Vector3(f.x, lights.torch_tilt, f.y).normalized()
 	if _beam:
 		_beam.visible = t.on and captain.visible and wf < 0.5
 		if _beam.visible:
@@ -1622,11 +1633,34 @@ func _torch() -> void:
 			_beam.global_transform = Transform3D(Basis(x * L, y * L, z * L), from + aim * L * 0.5)
 
 
+var _spill: Lamp = null
+
+
+## underground only: the torch's own spill (walls and his hands bounce it back) keeps him and the floor round him seen
+func _cave_spill(t: Lamp) -> void:
+	if _spill == null:
+		_spill = Lamp.new()
+		_spill.name = "CaveSpill"
+		_spill.cone_deg = 180.0
+		_spill.core = 0.4
+		_spill.reach = 8.0
+		_spill.color = Color(1.0, 0.88, 0.72)
+		_spill.shadows = false
+		add_child(_spill)
+	_spill.on = in_cave_dark and t.on and captain.visible
+	if _spill.on:
+		_spill.power = 0.7 * clampf(t.power / 1.6, 0.0, 1.0)
+		var f: Vector2 = captain.facing
+		_spill.global_transform = Transform3D(Basis.looking_at(Vector3(0, -1, 0.001), Vector3.FORWARD),
+			captain.global_position + Vector3(f.x * 0.6, 2.2, f.y * 0.6))
+
+
 # ------------------------------------------------------------------ what the V3 interface asks the valley
 ## (pixel/ui/v3_hud.gd + v3_device.gd). Other threads feed new actions, rows and lines through these.
 var torch_off := false              # the captain switched his torch off (ring TORCH); MovingLights reads it
 var _said := []                     # last thoughts, so he does not repeat himself
-const CREW_FULL := {"Rook": ["Rook Osei", "Driver"], "Kaia": ["Kaia Lund", "Scanner"], "Mira": ["Mira Castell", "Gunner"]}
+const CREW_FULL := {"Rook": ["Rook Osei", "Driver"], "Kaia": ["Kaia Lund", "Scanner"], "Mira": ["Mira Castell", "Gunner"],
+	"Odile": ["Odile Marr", "Loadmaster"], "Sefu": ["Sefu Achterberg", "Medic"]}
 
 
 func _cap2() -> Vector2:
@@ -2054,7 +2088,9 @@ func ui_tap(p: Vector2) -> void:
 func _crew_line(n: String, node: Node3D) -> void:
 	var lines := {"Rook": ["Burro's fuelled. Say the word.", "I can get us anywhere a wheel can go.", "Mind the soft sand, Captain."],
 		"Kaia": ["Scanner's warm. Point me somewhere.", "Mast's good to six hundred metres.", "Something metal out north-east. Big."],
-		"Mira": ["Quiet out here. I don't trust quiet.", "I've got your back, Captain.", "Eyes on the ridge."]}
+		"Mira": ["Air's clean here. I checked twice.", "Don't touch the blue lichen, Captain.", "Quiet out here. I don't trust quiet."],
+		"Odile": ["Rope's coiled and ready if you need it.", "I can carry more than you think.", "Load's tied down. Nothing's shifting."],
+		"Sefu": ["How's the ankle, Captain?", "Drink something. You look dry.", "Med bag's full. Let's keep it that way."]}
 	var l: Array = lines.get(n, ["Captain."])
 	hud.say(node, CREW_FULL.get(n, [n])[0], l[(Time.get_ticks_msec() / 3000) % l.size()], 4.0)
 

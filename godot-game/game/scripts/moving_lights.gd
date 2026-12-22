@@ -106,7 +106,7 @@ func _process(dt: float) -> void:
 		var c := lamp.color * lamp.power
 		var co := -1.0 if lamp.cone_deg >= 179.0 else cos(deg_to_rad(lamp.cone_deg))
 		var ci := 1.0 if lamp.cone_deg >= 179.0 else cos(deg_to_rad(lamp.cone_deg * lamp.core))
-		RenderingServer.global_shader_parameter_set("lp%d" % i, Vector4(p.x, p.y, p.z, lamp.reach))
+		RenderingServer.global_shader_parameter_set("lp%d" % i, Vector4(p.x, p.y, p.z, lamp.reach if lamp.shadows else -lamp.reach))
 		RenderingServer.global_shader_parameter_set("ld%d" % i, Vector4(dir.x, dir.y, dir.z, co))
 		RenderingServer.global_shader_parameter_set("lc%d" % i, Vector4(c.r, c.g, c.b, ci))
 	_poles(dt, at, reach)

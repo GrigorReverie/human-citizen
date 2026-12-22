@@ -238,10 +238,11 @@ func _process(delta: float) -> void:
 		play.note("Out under the sky. Signal back.")
 	if doing != "":
 		_do_t += delta
-		if doing == "rig" and _do_t >= RIG_S:
+		if doing == "rig" and _do_t >= RIG_S * (play.roles.rig_k() if play.get("roles") != null else 1.0):
 			doing = ""
 			rigged = true
-			play.kit.pack.take("rope", 1)
+			if play.get("roles") == null or play.roles.rope_by.get("pit", "") == "":
+				play.kit.pack.take("rope", 1)
 			_draw_rope()
 			play.note("The rope is tied off round a knob of rock and hangs into the pit.")
 		elif doing == "climb":
@@ -275,9 +276,14 @@ func _bottom() -> void:
 func rig() -> String:
 	if rigged:
 		return "The rope is already rigged."
-	if play.kit.pack.count("rope") <= 0:
+	var odile: bool = play.get("roles") != null and play.roles.odile_near()
+	if play.kit.pack.count("rope") <= 0 and not odile:
 		return "A pit, %.1f m sheer. Not without a rope." % PIT_DEPTH
 	doing = "rig"
+	if odile:
+		# Odile rigs it with him: half the time, and her own line when he has none (12-21 crew roles)
+		play.roles.rope_by["pit"] = "Odile" if play.kit.pack.count("rope") <= 0 else ""
+		play.crew._say("Odile", "Here, let me. I'll tie it off." if play.roles.rope_by["pit"] == "" else "Use my line. I'll tie it off.")
 	_do_t = 0.0
 	_do_at = _cap()
 	return "You tie the rope off at the lip..."
@@ -308,6 +314,13 @@ static func coil_rope(pk: Pack) -> bool:
 func take_rope() -> String:
 	if not rigged or doing != "":
 		return ""
+	if play.get("roles") != null and play.roles.rope_by.get("pit", "") != "":
+		play.roles.rope_by.erase("pit")
+		rigged = false
+		if _rope_node:
+			_rope_node.queue_free()
+			_rope_node = null
+		return "Odile coils her line and slings it back on her shoulder."
 	var slung := V3Cave.coil_rope(play.kit.pack)
 	rigged = false
 	if _rope_node:

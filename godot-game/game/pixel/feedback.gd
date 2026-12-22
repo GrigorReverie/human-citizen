@@ -133,6 +133,11 @@ func _grab_frame() -> void:
 	if _rec_t < 0.0:
 		return
 	var img := get_viewport().get_texture().get_image()
+	# 12-21: his 6 s recording arrived with no picture: an empty grab (as the single shots had) spoilt the strip.
+	# Skip an empty frame and take the next one instead.
+	if img == null or img.is_empty():
+		_rec_t = 0.0
+		return
 	img.convert(Image.FORMAT_RGB8)
 	var s := img.get_size()
 	var w := maxi(int(s.x / 3.0), 1)
@@ -148,4 +153,6 @@ func _grab_frame() -> void:
 		strip.blit_rect(_rec[i], Rect2i(0, 0, w, h), Vector2i((i % 4) * w, (i / 4) * h))
 	_rec = []
 	var buf := strip.save_jpg_to_buffer(0.85)
+	if buf.size() < 1000:
+		buf = strip.save_png_to_buffer()
 	_w.hcFbShot(Marshalls.raw_to_base64(buf), JSON.stringify(state()), REC_FRAMES)

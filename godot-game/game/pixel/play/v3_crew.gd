@@ -14,9 +14,9 @@ extends Node
 ## out beside him when he lands (seamless: nobody is left behind or teleported).
 ## Life: one of them keeps a night watch (stands); the others rest. What each is doing, in words, is on roster().
 
-const ROLE := {"Rook": "Driver-mechanic", "Kaia": "Surveyor", "Mira": "Field specialist"}
-const ABOARD := [["Ines Varga", "Pilot"], ["Tomas Brell", "Engineer"], ["Odile Marr", "Loadmaster"], ["Sefu Achterberg", "Medic"]]
-const SLOT := {"Rook": -1.6, "Kaia": 0.0, "Mira": 1.6}
+const ROLE := {"Rook": "Driver-mechanic", "Kaia": "Surveyor", "Mira": "Field specialist", "Odile": "Loadmaster", "Sefu": "Medic"}
+const ABOARD := [["Ines Varga", "Pilot"], ["Tomas Brell", "Engineer"]]     # 12-21: the rest are the away team
+const SLOT := {"Rook": -1.6, "Kaia": 0.0, "Mira": 1.6, "Odile": -3.2, "Sefu": 3.2}
 const ORDER_R := 4.0
 const WALK := 1.9
 const RUN := 4.6
@@ -38,6 +38,9 @@ const DECEL := 10.0
 var _mv := {}                   ## name -> current speed (m/s), eased
 var _cap_prev := Vector3.INF
 var cap_spd := 0.0              ## his ground speed, smoothed (tests read it)
+var _cap_v := Vector2.ZERO      ## his ground velocity, smoothed: following, they match it plus a pull toward their place
+var _form_f := Vector2.ZERO     ## the way the formation faces: turns after him, not in one snap with every flick of the stick
+const TURN_RATE := 9.0          ## rad/s a crew member turns to face where they walk
 var stance_of := {}            ## name -> relaxed | sneak | combat
 var act := {}                  ## name -> what they are doing, in words
 var _rel := {}                 ## name -> Vector2: their place kept round him (V2 "rel": he walks, the formation walks)
@@ -135,13 +138,20 @@ func _process(delta: float) -> void:
 	_was_vis = cap.visible
 	# his pace (Grigor 12-21: they should run when he runs and walk as slow as he walks, without stop-start)
 	var cp := cap.global_position
-	var s_now := 0.0
+	var v_now := Vector2.ZERO
 	if _cap_prev != Vector3.INF and delta > 0.0 and cap.visible:
-		s_now = Vector2(cp.x - _cap_prev.x, cp.z - _cap_prev.z).length() / delta
-		if s_now > 12.0:
-			s_now = 0.0                    # a jump (respawn, set down), not a pace
-	cap_spd = lerpf(cap_spd, s_now, minf(1.0, delta * 8.0))
+		v_now = Vector2(cp.x - _cap_prev.x, cp.z - _cap_prev.z) / delta
+		if v_now.length() > 12.0:
+			v_now = Vector2.ZERO           # a jump (respawn, set down), not a pace
+	cap_spd = lerpf(cap_spd, v_now.length(), minf(1.0, delta * 8.0))
+	_cap_v = _cap_v.lerp(v_now, minf(1.0, delta * 8.0))
 	_cap_prev = cp
+	var cf: Vector2 = cap.facing
+	if _form_f == Vector2.ZERO:
+		_form_f = cf
+	elif cap_spd > 0.3:
+		var a := _form_f.angle_to(cf)
+		_form_f = cf if absf(a) <= 1.5 * delta else _form_f.rotated(signf(a) * 1.5 * delta)
 	var rv = rover()
 	# he gets into the rover while they follow: they climb in too (the rover's MOUNT UP takes "order" people)
 	if rv.aboard and not _was_aboard and orders.values().has("follow"):
@@ -177,7 +187,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		"follow":
 			if cap.visible:
 				# V2 formations behind him: line abreast (default), column, wedge, spread
-				var f2: Vector2 = cap.facing
+				var f2: Vector2 = _form_f if _form_f != Vector2.ZERO else cap.facing
 				var names: Array = _out_names("follow")
 				var i := maxi(names.find(n), 0)
 				var slots: Array = formation(Vector2(cap.global_position.x, cap.global_position.z) - f2 * 2.8, f2, names.size(), 1.4, form)
@@ -191,9 +201,17 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" else null
 	if fg != null:
 		goal = fg
+	# a role job of their own (patching him up, reviving someone, carrying the hurt, fetching the rover) comes first
+	var rl = play.get("roles")
+	var rg: Variant = rl.goal(n) if rl != null and play.on("roles") else null
+	if rg != null:
+		goal = rg
+		fg = rg
 	var d := Vector2(goal.x - nd.global_position.x, goal.z - nd.global_position.z)
 	var spd := 0.0
 	var stop := 1.6 if ord == "come" and fg == null else 0.5
+	if rg != null:
+		stop = 0.9
 	if ord in ["goto", "station"] and fg == null:
 		stop = STATION_SLACK
 	var cur: float = _mv.get(n, 0.0)
@@ -204,15 +222,30 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		# keep his pace: his speed plus a catch-up for how far they are off their place, easing in as they reach it.
 		# Standing, they only set off once he has moved off a little (no shuffle on the spot); walking, they keep
 		# walking with him however slow (12-21: at a slow walk they used to step, stop, step, stop)
-		var go := dist > stop * 2.0 or (cur > 0.05 and dist > stop * 0.5) or (cap_spd > 0.15 and dist > stop)
+		var with_him := cap_spd > 0.15 and (cur > 0.05 or dist > stop)
+		var go := with_him or dist > stop * 2.0 or (cur > 0.05 and dist > stop * 0.5)
 		if go:
 			var lim := RUN_MAX
 			if stance_of.get(n, "relaxed") == "sneak" and dist < 9.0:
 				lim = maxf(cap_spd, WALK * 0.7) + 0.4       # low and slow with him, but they don't lose him
-			want = minf(cap_spd + maxf(dist - stop * 0.5, 0.0) * 0.9, lim)
+			if with_him:
+				# walk WITH him: his velocity plus a pull toward their place, so near their place they walk his way
+				# at his speed instead of stopping, turning on the spot and setting off again
+				var pull := d.normalized() * maxf(dist - stop * 0.5, 0.0) * 0.9 if dist > 0.01 else Vector2.ZERO
+				var vv := _cap_v + pull
+				want = minf(vv.length(), lim)
+				if vv.length() > 0.01:
+					d = vv.normalized() * maxf(dist, 1.0)
+					dist = d.length()
+			else:
+				want = minf(cap_spd + maxf(dist - stop * 0.5, 0.0) * 0.9, lim)
+			if cap_spd < 2.2 and dist < 5.0:
+				want = minf(want, 2.3)          # he walks: they close up at a brisk walk, not a run-walk-run shuffle
 	elif dist > stop:
 		var far := dist > (5.0 if ord in ["goto", "station"] else 9.0)
 		want = RUN if (far or fg != null) and not careful else WALK
+		if rg != null and rl.pace_limit(n) > 0.0:
+			want = minf(want, rl.pace_limit(n))      # someone over her shoulders: a heavy walk
 		if stance_of.get(n, "relaxed") == "sneak" and not far:
 			want = WALK * 0.7                # low and slow, but they don't lose him (V2 _station runs when far)
 	cur = move_toward(cur, want, (ACCEL if want > cur else DECEL) * delta)
@@ -225,7 +258,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			var np := nd.global_position + Vector3(dd.x, 0, dd.y) * minf(spd * delta, dist)
 			if not main._solid(np) and main.ground.kinds_at(np.x, np.z).g < 0.45:
 				nd.global_position = np
-				cs.facing = dd
+				cs.facing = _turn(cs.facing, dd, delta)
 				moved = true
 				break
 		if not moved:
@@ -234,7 +267,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	else:
 		cur = 0.0
 	_mv[n] = cur
-	if spd > 0.0 or dist > stop:
+	if spd > 0.0 or dist > stop or rg != null:
 		pass
 	elif ord == "goto" and fg == null:
 		_arrive(n, c)
@@ -253,18 +286,30 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		stance = 1
 	if spd == 0.0 and ord == "station" and _face_to.has(n) and fg == null:
 		cs.facing = _face_to[n]
-	if cb != null:
+	if rg != null and rl.kneeling(n):
+		stance = 1                        # down on one knee at the work
+	if cb != null and rg == null:
 		if fg != null and spd == 0.0:
 			stance = 1                    # down in cover
 			cb.crew_kneel[n] = true
 		else:
 			cb.crew_kneel.erase(n)
+	cs.steady_gait = true
 	cs.drive(delta, spd, stance)
+
+
+## turn from one facing toward another at TURN_RATE (a walk round a rock or a slot shuffle no longer flicks them about)
+static func _turn(from: Vector2, to: Vector2, delta: float) -> Vector2:
+	if from == Vector2.ZERO:
+		return to
+	var a := from.angle_to(to)
+	var stepa := TURN_RATE * delta
+	return to if absf(a) <= stepa else from.rotated(signf(a) * stepa)
 
 
 ## who keeps the night watch (the first one at the ship)
 func _watch() -> String:
-	for n in ["Mira", "Rook", "Kaia"]:
+	for n in ["Odile", "Mira", "Sefu", "Rook", "Kaia"]:
 		if orders.get(n, "") == "ship":
 			return n
 	return ""
@@ -287,6 +332,9 @@ func markers() -> Array:
 		var items := [["FOLLOW ME", "crew:follow:" + n, o != "follow"], ["HOLD HERE", "crew:hold:" + n, false], ["BACK TO THE SHIP", "crew:ship:" + n, false]]
 		if o != "":
 			items.append(["AS YOU WERE", "crew::" + n, false])
+		var rl = play.get("roles")
+		if rl != null and play.on("roles"):
+			items = rl.items_for(n) + items
 		out.append({"key": "crew_" + n, "pos": nd.global_position + Vector3(0, 2.0, 0), "icon": "person", "r": ORDER_R, "items": items, "node": nd, "name": n})
 	return out
 
@@ -353,7 +401,7 @@ func press(id: String) -> String:
 
 func _out_names(ord := "") -> Array:
 	var out := []
-	for n in ["Rook", "Kaia", "Mira"]:
+	for n in members():
 		if orders.has(n) and (ord == "" or orders[n] == ord) and not flown.has(n):
 			out.append(n)
 	return out
@@ -517,7 +565,7 @@ func weapons_free(n: String) -> bool:
 func squad() -> Array:
 	var out := []
 	var cb = play.get("combat")
-	for n in ["Rook", "Kaia", "Mira"]:
+	for n in members():                  # the rover's order: Rook, Kaia, Mira, Odile, Sefu
 		if not members().has(n):
 			continue
 		var c: Dictionary = members()[n]
@@ -550,10 +598,21 @@ func roster() -> Array:
 			doing = act.get(n, "keeping their place round you")
 		elif o == "ship":
 			doing = ("keeping the night watch" if n == _watch() else "resting by the ship") if night() else "waiting by the ship"
-		out.append({"name": n, "role": ROLE.get(n, ""), "doing": doing})
+		out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": doing}, n))
 	for a in ABOARD:
-		out.append({"name": a[0], "role": a[1], "doing": "aboard the Brask"})
+		out.append(_with_role({"name": a[0], "role": a[1], "doing": "aboard the Brask"}, a[0].split(" ")[0]))
 	return out
+
+
+## the roles card: full name, what their role does, their backup role and its item, military (V3Roles.info)
+func _with_role(e: Dictionary, n: String) -> Dictionary:
+	var rl = play.get("roles")
+	if rl != null:
+		var i: Dictionary = rl.info(n)
+		for k in i:
+			if k != "name":
+				e[k] = i[k]
+	return e
 
 
 # ------------------------------------------------------------------ the save

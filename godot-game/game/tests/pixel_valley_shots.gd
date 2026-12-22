@@ -19,6 +19,19 @@ var SHOTS := [
 	["wear_town_noon", {"t": "12", "at": "100,-22", "zoom": "60"}],
 	["wear_town_night", {"t": "22.1", "at": "77,-15", "zoom": "50"}],
 	["wear_town_noon_off", {"t": "12", "at": "100,-22", "zoom": "60", "wear": "0"}],
+	["note_rocks_drive", {"t": "17.1", "at": "439,-337", "zoom": "50", "rover_at": "439,-337", "rover_h": "0.6", "drive": "1"}],
+	["note_rocks_foot", {"t": "17.1", "at": "439,-337", "zoom": "50"}],
+	["note_uphill_hl", {"t": "4.5", "at": "224,-262", "zoom": "52", "rover_at": "224,-262", "rover_h": "0.6", "drive": "1"}],
+	["note_cave_lamp", {"t": "23.2", "at": "442,-78", "zoom": "16"}],
+	["note_up_a", {"t": "4.5", "at": "249,-282", "zoom": "40", "rover_at": "249,-282", "rover_h": "1.5708", "drive": "1"}],
+	["note_up_b", {"t": "4.5", "at": "249,-282", "zoom": "40", "rover_at": "249,-282", "rover_h": "4.7124", "drive": "1"}],
+	["note_cave_off", {"t": "23.2", "at": "442,-78", "zoom": "16", "torchoff": "1"}],
+	["note_cave_s", {"t": "23.2", "at": "442,-78", "zoom": "16", "face": "0,1"}],
+	["outfit_armour", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "armour", "face": "-0.8,1"}],
+	["outfit_hazmat", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "hazmat", "face": "-0.8,1"}],
+	["outfit_none", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "clothes", "face": "-0.8,1"}],
+	["outfit_suit", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "suit", "face": "-0.8,1"}],
+	["note_cave_w", {"t": "23.2", "at": "442,-78", "zoom": "16", "face": "-1,0"}],
 	["note_yard_0220", {"t": "2.33", "at": "160,-27", "zoom": "30"}],
 	["note_pole_0005", {"t": "0.1", "at": "98,-18", "zoom": "30"}],
 	["note_rover_hl", {"t": "0.1", "at": "112,-16", "zoom": "30", "rover_at": "112,-16", "rover_h": "3.14159", "drive": "1"}],
@@ -269,15 +282,21 @@ func _process(_d):
 	if SHOTS[i][1].has("face") and f > 5 and f < wait:
 		var fc: PackedStringArray = str(SHOTS[i][1]["face"]).split(",")
 		main.captain.facing = Vector2(float(fc[0]), float(fc[1])).normalized()
+		if main.get("cs") != null:
+			main.cs.facing = main.captain.facing
 	if SHOTS[i][1].has("pos") and f > 5:
 		var pc: PackedStringArray = str(SHOTS[i][1]["pos"]).split(",")
 		main.captain.global_position = Vector3(float(pc[0]), main.captain.global_position.y, float(pc[1]))
+	if SHOTS[i][1].has("outfit") and f > 3 and main.get("cs") != null:
+		main.cs.set_meta("outfit", SHOTS[i][1]["outfit"])
 	if SHOTS[i][1].get("torchoff", "") == "1" and f > 5:
 		main.set("torch_off", true)
 	if f == wait - 2 and SHOTS[i][1].has("rover_at"):
 		for l in main.get_tree().get_nodes_in_group("moving_lamp"):
 			if l.on:
 				print("lamp ", l.name, " at ", l.global_position, " dir ", -l.global_basis.z)
+	if f == wait - 2 and SHOTS[i][1].has("outfit"):
+		print("outfit sheet ", main.cs._name_of(main.cs.move), " facing ", main.cs.facing, " move ", main.cs.move, " frame ", main.cs._mat.get_shader_parameter("frame"), " tex ", main.cs._mat.get_shader_parameter("col").get_size(), " ", main.cs._mat.get_shader_parameter("col").resource_path)
 	if f == wait - 2 and SHOTS[i][1].has("face"):
 		print("captain at ", main.captain.global_position, " poles ", main.pieces.poles.size(), " picked ", main.lights._pole_last, " used ", main.lights.used)
 	if f == wait - 40 and SHOTS[i][1].get("shiphide", "") == "1" and main.ship:

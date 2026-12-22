@@ -63,7 +63,7 @@ func _process(_d) -> bool:
 				main.play.press("crew_all:come")
 			if k == 200:
 				var sq: Array = cr.squad()
-				ok(sq.size() == 3, "three faces for the HUD")
+				ok(sq.size() == 5, "five faces for the HUD")
 				var all_out := true
 				for n in ["Rook", "Kaia", "Mira"]:
 					all_out = all_out and cr.orders.has(n)

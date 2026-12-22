@@ -10,7 +10,7 @@ class_name BurroRover
 
 const PAINT := preload("res://shaders/paint.gdshader")
 const GLB := "res://pixel/burro/burro.glb"
-const CREW_NAMES := ["Rook", "Kaia", "Mira"]
+const CREW_NAMES := ["Rook", "Kaia", "Mira", "Odile", "Sefu"]     # the away team (12-21: 5, Odile + Sefu joined)
 
 # Sam's numbers
 const VMAX := 16.7            # m/s, 60 km/h on the flat
@@ -182,7 +182,10 @@ func _make_lamps() -> void:
 		l.reach = 38.0
 		l.name = "Headlight"
 		l.on = false
-		add_child(l)
+		# Grigor 12-21 NOTE (driving uphill at night): the lights went out on slopes. They hung off the rover's root,
+		# which never pitches, so climbing a hill the lamps sank into the slope ahead (every ray blocked) and going
+		# down they shone flat over the falling land. They ride the body now: pitch and roll with it.
+		model.add_child(l)
 		l.transform = Transform3D(Basis.looking_at(Vector3(1.0, -0.09, 0.08 * side).normalized(), Vector3.UP), Vector3(3.3, 1.2, 0.66 * side))
 		_lamps.append(l)
 	# camp work light high on the scanner mast: an all-round warm pool
@@ -340,7 +343,7 @@ func _particles(n: int, life: float, col: Color, s0: float, s1: float) -> CPUPar
 
 # ------------------------------------------------------------------ the squad (Wren: Rook Osei drives, Kaia Lund and Mira Castell ride)
 func _make_crew() -> void:
-	var spots := [Vector3(-1.0, 0, -3.2), Vector3(1.5, 0, -3.6), Vector3(-3.0, 0, -3.4)]
+	var spots := [Vector3(-1.0, 0, -3.2), Vector3(1.5, 0, -3.6), Vector3(-3.0, 0, -3.4), Vector3(-4.6, 0, -2.6), Vector3(3.0, 0, -3.0)]
 	for i in CREW_NAMES.size():
 		var n: String = CREW_NAMES[i]
 		var node := Node3D.new()
@@ -373,7 +376,7 @@ func _door(seat: int) -> Vector3:
 ## only: these names (the interface's Command: picked crew + tap the rover, Grigor 12-22); empty = everyone out
 func mount_up(only: Array = []) -> void:
 	camp = false
-	var pref := {"Rook": [1, 0], "Kaia": [2, 3, 4], "Mira": [5, 4, 3]}
+	var pref := {"Rook": [1, 0], "Kaia": [2, 3, 4], "Mira": [5, 4, 3], "Odile": [4, 3, 2], "Sefu": [3, 4, 2]}
 	if not aboard:
 		pref["Rook"] = [0, 1]
 	for n in crew:
@@ -1008,7 +1011,7 @@ func set_camp(on: bool) -> void:
 		auto_to = null
 		camp = true
 		# kneel spots round the rear, by the crate rack and the work light
-		var spots := [Vector3(-4.4, 0, -1.6), Vector3(-4.8, 0, 0.9), Vector3(-2.6, 0, 2.6)]
+		var spots := [Vector3(-4.4, 0, -1.6), Vector3(-4.8, 0, 0.9), Vector3(-2.6, 0, 2.6), Vector3(-0.4, 0, 2.8), Vector3(-2.4, 0, -2.9)]
 		var i := 0
 		for n in crew:
 			var g := to_global(spots[i])

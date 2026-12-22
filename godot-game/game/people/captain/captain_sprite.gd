@@ -67,6 +67,9 @@ var _ghost: MeshInstance3D
 var _mat: ShaderMaterial
 var _gmat: ShaderMaterial
 var _was_low := false
+var steady_gait := false        # crew/townsfolk: hold a gait (stand/walk/run) through small speed wobbles, no flicker
+var _gait := 0                  # steady_gait: 0 standing, 1 walking, 2 running
+var _gait_t := 0.0              # steady_gait: seconds in the current gait
 var _learned := false
 var _slip_cool := 3.0
 var _dizzy_cool := 4.0
@@ -123,7 +126,54 @@ func has_move(mv: String) -> bool:
 func _name_of(mv: String) -> String:
 	if not _sheet.has(mv):
 		mv = "walk" if STRIDE.has(mv) and mv != "crouch" else "idle"      # a move not packed yet
+	var o := _outfit_now()
+	if o != "":
+		# a suit's own sheets (people/captain/<outfit>/): a move it has no sheet for plays its walk or idle, so the
+		# suit never flips back to his clothes for a moment
+		var k := o + "/" + mv
+		if _sheet.has(k):
+			return k
+		return o + "/" + ("walk" if STRIDE.has(mv) and mv != "crouch" and mv != "kneel" else "idle")
 	return mv + "_t" if torch and _sheet.has(mv + "_t") else mv
+
+
+## what he (or a crewmate, by its "outfit" meta) has on that has its own sheets: "" = clothes
+const OUTFITS := ["suit", "armour", "hazmat"]
+var outfit := ""
+
+
+func _outfit_now() -> String:
+	var o := outfit
+	if has_meta("outfit"):
+		o = String(get_meta("outfit"))
+		if o == "clothes":
+			o = ""
+	if o == "" or not OUTFITS.has(o):
+		return ""
+	if not OutfitPack.available(o) or not _outfit_packed(o):
+		return ""
+	return o
+
+
+static var _outfits_read := {}
+
+
+## read people/captain/<outfit>/sprites.json once into the shared sheet table as "<outfit>/<move>" (only moves whose
+## pictures are in this build)
+static func _outfit_packed(o: String) -> bool:
+	if _outfits_read.has(o):
+		return _outfits_read[o]
+	var ok := false
+	var path := DIR + o + "/sprites.json"
+	if FileAccess.file_exists(path):
+		var all = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if all is Dictionary:
+			for mv in all:
+				if ResourceLoader.exists(DIR + o + "/%s_8_c.png" % mv):
+					_packed[o + "/" + mv] = all[mv]
+					ok = ok or mv == "idle"
+	_outfits_read[o] = ok
+	return ok
 
 
 func _load(mv: String) -> void:
@@ -290,8 +340,26 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 	if low and not _was_low and speed < 0.15:
 		play_once("kneelin")
 	_was_low = low
-	if speed > (0.06 if stance == 2 else 0.15):
-		play(_walk_move(stance, speed))
+	var pick := speed
+	var moving := speed > (0.06 if stance == 2 else 0.15)
+	if steady_gait:
+		# two thresholds and a short hold: someone keeping pace at about the walk/run line (or barely moving)
+		# stays in one gait instead of flicking between run and walk, or walk and stand, every few frames
+		_gait_t += delta
+		var g := 0
+		if _gait == 0:
+			g = 1 if speed > 0.15 else 0
+		else:
+			g = 1 if speed > 0.04 else 0
+		if g == 1:
+			g = 2 if speed > (1.9 if _gait == 2 else 2.6) else 1
+		if g != _gait and (_gait_t >= 0.3 or g == 0 and speed < 0.01):
+			_gait = g
+			_gait_t = 0.0
+		moving = _gait > 0
+		pick = 3.0 if _gait == 2 else minf(speed, 2.0)
+	if moving:
+		play(_walk_move(stance, pick))
 	else:
 		play(_idle_move(stance))
 	# ice: hurrying or turning hard on it can take his feet away

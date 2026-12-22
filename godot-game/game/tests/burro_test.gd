@@ -65,7 +65,7 @@ func _process(_d):
 		ok(rv.blocks(rv.position + Vector3(0, 0.5, 0)), "parked rover is solid to walk into")
 		rv.mount_up()
 	if f == 520:
-		ok(rv.crew_aboard() == 3, "squad mounted up (%d aboard)" % rv.crew_aboard())
+		ok(rv.crew_aboard() == 5, "squad mounted up (%d aboard)" % rv.crew_aboard())
 		rv.get_in(true)
 		ok(rv.seats[0] == "captain" and rv.seats.has("Rook"), "captain drives, Rook rides (%s)" % str(rv.seats))
 		rv.rook_drives()
@@ -97,7 +97,7 @@ func _process(_d):
 			var c: Dictionary = rv.crew[n]
 			if c["state"] == "camp" and c["node"].global_position.distance_to(c["camp_at"]) < 0.4:
 				settled += 1
-		ok(settled == 3, "crew settled round the camp (%d)" % settled)
+		ok(settled == 5, "crew settled round the camp (%d)" % settled)
 		var base: Color = rv._tyre_mats[0].get_meta("base")
 		rv._effects(0.016, Color(0.8, 0, 0, 0), 0.5)
 		var wetc: Color = rv._tyre_mats[0].get_shader_parameter("albedo")
