@@ -61,7 +61,7 @@ func _initialize():
 		if a.begins_with("shots="):
 			shots = a.substr(6)
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "17", "time_run": "0", "at": "-36,8", "save": "0"})
+	main.set_meta("opts", {"t": "17", "time_run": "0", "at": "-36,8", "save": "0", "move": "tap"})
 	root.add_child(main)
 
 func _process(_d):

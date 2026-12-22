@@ -25,6 +25,9 @@ var look_o := Vector2.ZERO
 var look_p := Vector2.ZERO
 var look_v := Vector2.ZERO               # screen (x right, y down), 0..1
 var _look_finger := -1
+# Solo aim (Grigor 12-22, "Foxhole feel"): the look stick is the aim; held steady the cone tightens and the shot is truer
+var aim_steady := 0.0                    # 0 just moved .. 1 steady (1.2 s)
+var _last_look := Vector2.ZERO
 # the tap ring (Chill)
 var _ping := {}                          # {at: Vector3, t}
 const PING_S := 0.5
@@ -70,6 +73,7 @@ func action() -> bool:
 
 
 func layout() -> void:
+	_aim_tick()
 	bar.clear()
 	row.clear()
 	sw_r = 0.0
@@ -293,6 +297,53 @@ func end_look() -> void:
 	look_v = Vector2.ZERO
 
 
+## Solo aim: how steady the look stick is held decides play.combat's cone and how true the shot is
+func _aim_tick() -> void:
+	var dt: float = hud.get_process_delta_time() / maxf(Engine.time_scale, 0.01)
+	var ld := look_dir()
+	if ld == Vector2.ZERO:
+		aim_steady = 0.0
+	elif _last_look != Vector2.ZERO and absf(ld.angle_to(_last_look)) > deg_to_rad(25.0) * dt:
+		aim_steady = maxf(0.0, aim_steady - dt * 3.0)
+	else:
+		aim_steady = minf(1.0, aim_steady + dt / 1.2)
+	_last_look = ld
+	var pl = main().get("play")
+	var cb = pl.combat if pl != null and pl.get("combat") != null else null
+	if cb == null:
+		return
+	if ld != Vector2.ZERO:
+		cb.aim_half = lerpf(16.0, 4.0, aim_steady)
+		cb.aim_k = lerpf(0.7, 1.4, aim_steady)
+	else:
+		cb.aim_half = cb.CONE_HALF
+		cb.aim_k = 1.0
+
+
+## the aim wedge from him the way he faces (only while the look stick aims and the gun is out)
+func _draw_aim(c) -> void:
+	var pl = main().get("play")
+	var cb = pl.combat if pl != null and pl.get("combat") != null else null
+	if cb == null or look_dir() == Vector2.ZERO or not cb.gun_ready():
+		return
+	var m = main()
+	var pt := V3Style.unit
+	var cam: Camera3D = m.rig.camera
+	var o: Vector3 = m.captain.global_position + Vector3(0, 1.2, 0)
+	var f: Vector2 = m.cs.facing if m.get("cs") != null else m.captain.facing
+	var reach: float = cb.RANGE * maxf(cb.range_k(), 0.85)
+	var h := deg_to_rad(float(cb.aim_half))
+	var a := cam.unproject_position(o)
+	var l := f.rotated(-h) * reach
+	var r := f.rotated(h) * reach
+	var bl := cam.unproject_position(o + Vector3(l.x, 0, l.y))
+	var br := cam.unproject_position(o + Vector3(r.x, 0, r.y))
+	var al := 0.12 + 0.16 * aim_steady
+	c.draw_colored_polygon(PackedVector2Array([a, bl, br]), V3Style.a(V3Style.AMBER, al))
+	c.draw_line(a, bl, V3Style.a(V3Style.AMBER, 0.5 + 0.4 * aim_steady), maxf(1.0, pt))
+	c.draw_line(a, br, V3Style.a(V3Style.AMBER, 0.5 + 0.4 * aim_steady), maxf(1.0, pt))
+
+
 ## the way he should face (world x, z), or ZERO: the look stick pushed past a quarter (V2 look_active)
 func look_dir() -> Vector2:
 	if not look_on or look_v.length() < 0.25:
@@ -337,7 +388,8 @@ func draw(c) -> void:
 		c.draw_circle(sw_c + Vector2(2.5, -2.5) * pt, pt * 4, V3Style.AMBER)
 	if tap:
 		return
-	# Action: the thumb rings, the look stick, the bar and its row
+	# Action: the aim, the thumb rings, the look stick, the bar and its row
+	_draw_aim(c)
 	var R: float = hud.stick_radius()
 	var line := V3Style.a(V3Style.TEXT, 0.22)
 	var fl := bar_top - pt * 70

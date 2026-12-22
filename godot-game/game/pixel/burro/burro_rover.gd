@@ -28,6 +28,8 @@ const WHEELS := {"wheel_FL": Vector2(2.30, -1.12), "wheel_FR": Vector2(2.30, 1.1
 	"wheel_ML": Vector2(-1.45, -1.12), "wheel_MR": Vector2(-1.45, 1.12),
 	"wheel_RL": Vector2(-2.87, -1.12), "wheel_RR": Vector2(-2.87, 1.12)}
 # seats: rider node per seat (0 driver, 1 scanner, 2..4 rear, 5 gunner who stands in the ring)
+const SEAT_DROP := 1.1          # seated crew drawn this far above the 3D rider hook (the hull card hides anything lower)
+const FWD_Z := false            # the rover's nose: local +x (its doors run along x)
 const SEAT_RIDER := ["rider_0", "rider_1", "rider_2", "rider_3", "rider_4", "rider_gunner"]
 
 var main: Node
@@ -368,16 +370,19 @@ func _door(seat: int) -> Vector3:
 	return to_global(Vector3(x, 0, z))
 
 
-func mount_up() -> void:
+## only: these names (the interface's Command: picked crew + tap the rover, Grigor 12-22); empty = everyone out
+func mount_up(only: Array = []) -> void:
 	camp = false
 	var pref := {"Rook": [1, 0], "Kaia": [2, 3, 4], "Mira": [5, 4, 3]}
 	if not aboard:
 		pref["Rook"] = [0, 1]
 	for n in crew:
+		if not only.is_empty() and not only.has(n):
+			continue
 		var c: Dictionary = crew[n]
 		if c["state"] != "out" and c["state"] != "camp" and c["state"] != "order":   # "order": V3Crew (pixel/play) had them
 			continue
-		var s := _seat_free(pref[n])
+		var s := _seat_free(pref.get(n, [2, 3, 4, 1, 5]))
 		if s < 0:
 			continue
 		seats[s] = n
@@ -425,7 +430,7 @@ func _crew_step(delta: float) -> void:
 			var d := Vector2(goal.x - node.global_position.x, goal.z - node.global_position.z)
 			if d.length() < 0.5:
 				c["state"] = "in"
-				node.visible = false
+				node.visible = sprite != null       # pixel turns: they sit in it, drawn (Grigor 12-22 "show them in it")
 				_rider(c["seat"], true)
 			else:
 				var dir := d.normalized()
@@ -446,9 +451,17 @@ func _crew_step(delta: float) -> void:
 				node.global_position.y = main.ground.height_at(node.global_position.x, node.global_position.z)
 				cs.drive(delta, 0.0, 1)
 				continue
-		if c["state"] != "in":
-			node.global_position.y = main.ground.height_at(node.global_position.x, node.global_position.z)
-			cs.drive(delta, spd, 0)
+		if c["state"] == "in":
+			# seated (pixel turns): at their seat, low (crouched), facing the way the rover points
+			if sprite != null and parts.has(SEAT_RIDER[c["seat"]]):
+				node.visible = true
+				node.global_position = (parts[SEAT_RIDER[c["seat"]]] as Node3D).global_position + Vector3(0, SEAT_DROP if c["seat"] != 5 else 0.3, 0)
+				var fw := -global_basis.z if FWD_Z else global_basis.x
+				cs.facing = Vector2(fw.x, fw.z).normalized()
+				cs.drive(delta, 0.0, 0 if c["seat"] == 5 else 1)
+			continue
+		node.global_position.y = main.ground.height_at(node.global_position.x, node.global_position.z)
+		cs.drive(delta, spd, 0)
 
 
 func crew_aboard() -> int:

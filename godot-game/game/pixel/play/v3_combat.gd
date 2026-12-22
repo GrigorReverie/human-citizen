@@ -117,6 +117,8 @@ var crew_kneel := {}                ## name -> true while a crew member kneels i
 var _crew_spot := {}                ## name -> [Vector3 goal, clock when picked]
 var _tgt_t := 0.0
 var _popup := 0.0                   ## he rose out of cover to fire: seen standing a moment
+var aim_half := CONE_HALF           ## the interface's aim (Solo, Grigor 12-22): held steady the cone tightens to 4 deg
+var aim_k := 1.0                    ## ... and the shot is truer (x0.7 just moved .. x1.4 steady)
 
 
 func setup(m: Node3D, p: Node) -> void:
@@ -763,7 +765,7 @@ func _auto_fire() -> void:
 		if flat.length() < 0.5 or not aimable(r):
 			continue
 		var ang := absf(rad_to_deg(cap.facing.angle_to(flat))) - (5.0 if r["id"] == target_id else 0.0)
-		if ang <= CONE_HALF and ang < ba:
+		if ang <= aim_half and ang < ba:
 			ba = ang
 			best = r
 	if best.is_empty():
@@ -782,7 +784,7 @@ func _auto_fire() -> void:
 		_popup = 0.7                        # up over the cover for the shot
 	var moving := _cap_v > 0.3
 	var in_cover := _stance_of(best) == 1
-	var hit := _rng.randf() < CAP_HIT * (0.6 if moving else 1.0) * (0.6 if in_cover else 1.0)
+	var hit := _rng.randf() < CAP_HIT * aim_k * (0.6 if moving else 1.0) * (0.6 if in_cover else 1.0)
 	var bn: Node3D = best["node"]
 	_shot(cap.global_position + Vector3(0, 1.3, 0) + Vector3(cap.facing.x, 0, cap.facing.y) * 0.4, bn.position + Vector3(0, 1.0, 0), hit, false)
 	best["last"] = cap.global_position
