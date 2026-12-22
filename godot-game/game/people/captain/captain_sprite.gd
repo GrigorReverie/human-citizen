@@ -138,7 +138,9 @@ func _name_of(mv: String) -> String:
 
 
 ## what he (or a crewmate, by its "outfit" meta) has on that has its own sheets: "" = clothes
-const OUTFITS := ["suit", "armour", "hazmat"]
+## Grigor 12-22 22:10Z, three steps per suit: "<suit>_helm" = the helmet over his clothes, "<suit>_top" = torso and
+## helmet over his cargo pants and boots, "<suit>" = the whole suit (V3Kit.sprite_outfit picks one from what he wears)
+const OUTFITS := ["suit", "armour", "hazmat", "suit_top", "armour_top", "hazmat_top", "suit_helm", "armour_helm", "hazmat_helm"]
 var outfit := ""
 
 
