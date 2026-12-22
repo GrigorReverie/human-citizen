@@ -1143,7 +1143,7 @@ func _draw_stick(c) -> void:
 		return                               # Action: the two thumb rings are drawn with the bar (v3_foot.gd)
 	if not stick_on and _ctl() != null and _ctl().tap_mode():
 		# tap-to-go: no stick ring, just the word until he has tapped somewhere
-		if not _ctl().used and not ring_open and not device.is_open() and not (squad != null and squad.cmd):
+		if not _ctl().used and not ring_open and not device.is_open() and not (squad != null and squad.cmd) and not main.get("aboard_parked"):
 			var vs0 := vsize()
 			var al0 := 0.55 + 0.25 * sin(_t * 2.4)
 			V3Style.caps(c, Vector2(0, vs0.y - safe_bottom - V3Style.pt(72)), "TAP TO WALK · DOUBLE TAP TO RUN · HOLD FOR ACTIONS" if _ctl().mover() == "foot" else "TAP THE LAND TO GO THERE", 8, V3Style.a(V3Style.TEXT, 0.7 * al0), HORIZONTAL_ALIGNMENT_CENTER, vs0.x)
