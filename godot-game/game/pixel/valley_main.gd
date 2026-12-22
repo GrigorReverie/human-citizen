@@ -150,6 +150,8 @@ func _ready() -> void:
 	cs = CaptainSprite.new()
 	captain.add_child(cs)
 	cs.camera = rig.camera
+	if opts.has("outfit"):      # link outfit=suit|armour|hazmat: wear it from the start (checks; the kit sets it in play)
+		cs.set_meta("outfit", String(opts["outfit"]))
 	# Grigor 12-20 (iPhone): a ghost of him through whatever hides him, no see-through hole; strong enough to find on
 	# warm roofs and sand (cool white, a little more than V2's 0.2)
 	cs._gmat.set_shader_parameter("ghost", Color(0.86, 0.93, 1.0))

@@ -126,7 +126,54 @@ func has_move(mv: String) -> bool:
 func _name_of(mv: String) -> String:
 	if not _sheet.has(mv):
 		mv = "walk" if STRIDE.has(mv) and mv != "crouch" else "idle"      # a move not packed yet
+	var o := _outfit_now()
+	if o != "":
+		# a suit's own sheets (people/captain/<outfit>/): a move it has no sheet for plays its walk or idle, so the
+		# suit never flips back to his clothes for a moment
+		var k := o + "/" + mv
+		if _sheet.has(k):
+			return k
+		return o + "/" + ("walk" if STRIDE.has(mv) and mv != "crouch" and mv != "kneel" else "idle")
 	return mv + "_t" if torch and _sheet.has(mv + "_t") else mv
+
+
+## what he (or a crewmate, by its "outfit" meta) has on that has its own sheets: "" = clothes
+const OUTFITS := ["suit", "armour", "hazmat"]
+var outfit := ""
+
+
+func _outfit_now() -> String:
+	var o := outfit
+	if has_meta("outfit"):
+		o = String(get_meta("outfit"))
+		if o == "clothes":
+			o = ""
+	if o == "" or not OUTFITS.has(o):
+		return ""
+	if not OutfitPack.available(o) or not _outfit_packed(o):
+		return ""
+	return o
+
+
+static var _outfits_read := {}
+
+
+## read people/captain/<outfit>/sprites.json once into the shared sheet table as "<outfit>/<move>" (only moves whose
+## pictures are in this build)
+static func _outfit_packed(o: String) -> bool:
+	if _outfits_read.has(o):
+		return _outfits_read[o]
+	var ok := false
+	var path := DIR + o + "/sprites.json"
+	if FileAccess.file_exists(path):
+		var all = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if all is Dictionary:
+			for mv in all:
+				if ResourceLoader.exists(DIR + o + "/%s_8_c.png" % mv):
+					_packed[o + "/" + mv] = all[mv]
+					ok = ok or mv == "idle"
+	_outfits_read[o] = ok
+	return ok
 
 
 func _load(mv: String) -> void:

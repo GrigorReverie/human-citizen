@@ -442,10 +442,29 @@ func lamps() -> Array:
 
 
 # ------------------------------------------------------------------ per frame
+## the sprite set his torso calls for: spacesuit, armour (the grey combat suit), hazmat, or "" (clothes)
+func sprite_outfit() -> String:
+	if gear == null or not gear.worn.has("top"):
+		return ""
+	match Gear.family(gear.worn["top"]):
+		"ps":
+			return "suit"
+		"ar":
+			return "armour"
+		"em":
+			return "hazmat"
+	return ""
+
+
 func _process(delta: float) -> void:
 	if main == null or play.people == null:
 		return
 	_blink += delta
+	# Grigor 12-21: what he puts on shows on him (the outfit sheets people/captain/<outfit>/, picked by the torso)
+	if main.cs:
+		var o := sprite_outfit()
+		if main.cs.outfit != o:
+			main.cs.outfit = o
 	if _chalk_mat:
 		# chalk is not a light: at night it reads faintly blue-grey, as the ground does
 		var nt: float = clampf(float(main.get("night")), 0.0, 1.0)
