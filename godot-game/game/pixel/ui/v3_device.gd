@@ -801,7 +801,7 @@ func _draw_crew(c: Control) -> void:
 		y += _row_h() + V3Style.pt(5)
 	y = _section(c, y, "Aboard the Brask")
 	for r in pl.crew.roster():
-		if String(r["doing"]) != "aboard the Brask" or String(r["name"]) in ["Rook", "Kaia", "Mira"]:
+		if String(r["doing"]) != "aboard the Brask" or String(r["name"]) in V3Roles.AWAY:
 			continue
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), "person", r["name"], "", "", V3Style.TEXT, r["role"])
 		y += V3Style.pt(45)

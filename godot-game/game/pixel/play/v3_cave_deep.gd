@@ -418,6 +418,13 @@ func tie_rope() -> String:
 	if rope_drop:
 		return ""
 	if play.kit.pack.count("rope") <= 0:
+		if play.get("roles") != null and play.roles.odile_near():
+			# Odile's line (12-21 crew roles): she ties it to the stake for him
+			play.roles.rope_by["ledge"] = "Odile"
+			rope_drop = true
+			_draw_rope()
+			play.crew._say("Odile", "That old end won't hold a cat. Use my line.")
+			return "Odile ties her rope to the old stake and drops the coil over the edge. It hangs to the floor of the hall."
 		return "Only the old rope end on the stake, and it crumbles when you touch it. You need a rope of your own."
 	play.kit.pack.take("rope", 1)
 	rope_drop = true
@@ -428,6 +435,12 @@ func tie_rope() -> String:
 func take_rope() -> String:
 	if not rope_drop:
 		return ""
+	if play.get("roles") != null and play.roles.rope_by.get("ledge", "") != "":
+		play.roles.rope_by.erase("ledge")
+		rope_drop = false
+		on_rope = false
+		_draw_rope()
+		return "Odile hauls her line up and coils it."
 	var slung := V3Cave.coil_rope(play.kit.pack)
 	rope_drop = false
 	on_rope = false

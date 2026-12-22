@@ -85,7 +85,7 @@ func _process(_d):
 		202:
 			ok(hud.squad.tac, "tap TAC: tactical view on")
 		220:
-			ok(hud.squad.faces.size() == 3, "three squad faces down the left edge (%d)" % hud.squad.faces.size())
+			ok(hud.squad.faces.size() == 5, "five squad faces down the left edge (%d)" % hud.squad.faces.size())
 			ok(hud.squad.groups.size() == 3 and hud.squad.team_row.size() == 4, "ALL / A / B and MODE, FOLLOW, FORM, FIRE")
 			ok(hud.squad.tac_cones().size() >= 2, "his and the squad's view cones (%d)" % hud.squad.tac_cones().size())
 			snap("faces")
@@ -94,7 +94,7 @@ func _process(_d):
 			ok(cr.sel.has("Rook") and cr.sel.size() == 1, "tap a face: picked")
 			tap(41, grp("*all"))
 		224:
-			ok(cr.sel.size() == 3, "ALL picks the whole team")
+			ok(cr.sel.size() == 5, "ALL picks the whole team")
 			tap(42, grp("*all"))
 		226:
 			ok(cr.sel.is_empty(), "ALL again lets them go")
@@ -139,8 +139,9 @@ func _process(_d):
 			main.ui_press("sq:crew_stance:Mira:combat")
 		284:
 			ok(String(cr.stance_of.get("Mira", "")) == "combat", "stance from her ring")
-			main.ui_press("sq:team:Mira:A")
-			ok(hud.squad.team("*A").has("Mira") and hud.squad.team("*A").size() == 3, "Mira into team A (A = %s)" % str(hud.squad.team("*A")))
+			main.ui_press("sq:team:Odile:A")
+			main.ui_press("sq:team:Sefu:A")
+			ok(hud.squad.team("*A").has("Sefu") and hud.squad.team("*A").size() == 5, "Odile and Sefu into team A (A = %s)" % str(hud.squad.team("*A")))
 			tap(50, grp("*B"))
 		286:
 			ok(cr.sel.is_empty(), "team B is empty now: nobody picked")

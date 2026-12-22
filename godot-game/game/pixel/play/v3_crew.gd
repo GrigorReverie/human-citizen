@@ -14,9 +14,9 @@ extends Node
 ## out beside him when he lands (seamless: nobody is left behind or teleported).
 ## Life: one of them keeps a night watch (stands); the others rest. What each is doing, in words, is on roster().
 
-const ROLE := {"Rook": "Driver-mechanic", "Kaia": "Surveyor", "Mira": "Field specialist"}
-const ABOARD := [["Ines Varga", "Pilot"], ["Tomas Brell", "Engineer"], ["Odile Marr", "Loadmaster"], ["Sefu Achterberg", "Medic"]]
-const SLOT := {"Rook": -1.6, "Kaia": 0.0, "Mira": 1.6}
+const ROLE := {"Rook": "Driver-mechanic", "Kaia": "Surveyor", "Mira": "Field specialist", "Odile": "Loadmaster", "Sefu": "Medic"}
+const ABOARD := [["Ines Varga", "Pilot"], ["Tomas Brell", "Engineer"]]     # 12-21: the rest are the away team
+const SLOT := {"Rook": -1.6, "Kaia": 0.0, "Mira": 1.6, "Odile": -3.2, "Sefu": 3.2}
 const ORDER_R := 4.0
 const WALK := 1.9
 const RUN := 4.6
@@ -201,9 +201,17 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" else null
 	if fg != null:
 		goal = fg
+	# a role job of their own (patching him up, reviving someone, carrying the hurt, fetching the rover) comes first
+	var rl = play.get("roles")
+	var rg: Variant = rl.goal(n) if rl != null and play.on("roles") else null
+	if rg != null:
+		goal = rg
+		fg = rg
 	var d := Vector2(goal.x - nd.global_position.x, goal.z - nd.global_position.z)
 	var spd := 0.0
 	var stop := 1.6 if ord == "come" and fg == null else 0.5
+	if rg != null:
+		stop = 0.9
 	if ord in ["goto", "station"] and fg == null:
 		stop = STATION_SLACK
 	var cur: float = _mv.get(n, 0.0)
@@ -236,6 +244,8 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	elif dist > stop:
 		var far := dist > (5.0 if ord in ["goto", "station"] else 9.0)
 		want = RUN if (far or fg != null) and not careful else WALK
+		if rg != null and rl.pace_limit(n) > 0.0:
+			want = minf(want, rl.pace_limit(n))      # someone over her shoulders: a heavy walk
 		if stance_of.get(n, "relaxed") == "sneak" and not far:
 			want = WALK * 0.7                # low and slow, but they don't lose him (V2 _station runs when far)
 	cur = move_toward(cur, want, (ACCEL if want > cur else DECEL) * delta)
@@ -257,7 +267,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	else:
 		cur = 0.0
 	_mv[n] = cur
-	if spd > 0.0 or dist > stop:
+	if spd > 0.0 or dist > stop or rg != null:
 		pass
 	elif ord == "goto" and fg == null:
 		_arrive(n, c)
@@ -276,7 +286,9 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		stance = 1
 	if spd == 0.0 and ord == "station" and _face_to.has(n) and fg == null:
 		cs.facing = _face_to[n]
-	if cb != null:
+	if rg != null and rl.kneeling(n):
+		stance = 1                        # down on one knee at the work
+	if cb != null and rg == null:
 		if fg != null and spd == 0.0:
 			stance = 1                    # down in cover
 			cb.crew_kneel[n] = true
@@ -297,7 +309,7 @@ static func _turn(from: Vector2, to: Vector2, delta: float) -> Vector2:
 
 ## who keeps the night watch (the first one at the ship)
 func _watch() -> String:
-	for n in ["Mira", "Rook", "Kaia"]:
+	for n in ["Odile", "Mira", "Sefu", "Rook", "Kaia"]:
 		if orders.get(n, "") == "ship":
 			return n
 	return ""
@@ -320,6 +332,9 @@ func markers() -> Array:
 		var items := [["FOLLOW ME", "crew:follow:" + n, o != "follow"], ["HOLD HERE", "crew:hold:" + n, false], ["BACK TO THE SHIP", "crew:ship:" + n, false]]
 		if o != "":
 			items.append(["AS YOU WERE", "crew::" + n, false])
+		var rl = play.get("roles")
+		if rl != null and play.on("roles"):
+			items = rl.items_for(n) + items
 		out.append({"key": "crew_" + n, "pos": nd.global_position + Vector3(0, 2.0, 0), "icon": "person", "r": ORDER_R, "items": items, "node": nd, "name": n})
 	return out
 
@@ -385,7 +400,7 @@ func press(id: String) -> String:
 
 func _out_names(ord := "") -> Array:
 	var out := []
-	for n in ["Rook", "Kaia", "Mira"]:
+	for n in members():
 		if orders.has(n) and (ord == "" or orders[n] == ord) and not flown.has(n):
 			out.append(n)
 	return out
@@ -548,7 +563,7 @@ func weapons_free(n: String) -> bool:
 func squad() -> Array:
 	var out := []
 	var cb = play.get("combat")
-	for n in ["Rook", "Kaia", "Mira"]:
+	for n in members():                  # the rover's order: Rook, Kaia, Mira, Odile, Sefu
 		if not members().has(n):
 			continue
 		var c: Dictionary = members()[n]
@@ -581,10 +596,21 @@ func roster() -> Array:
 			doing = act.get(n, "keeping their place round you")
 		elif o == "ship":
 			doing = ("keeping the night watch" if n == _watch() else "resting by the ship") if night() else "waiting by the ship"
-		out.append({"name": n, "role": ROLE.get(n, ""), "doing": doing})
+		out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": doing}, n))
 	for a in ABOARD:
-		out.append({"name": a[0], "role": a[1], "doing": "aboard the Brask"})
+		out.append(_with_role({"name": a[0], "role": a[1], "doing": "aboard the Brask"}, a[0].split(" ")[0]))
 	return out
+
+
+## the roles card: full name, what their role does, their backup role and its item, military (V3Roles.info)
+func _with_role(e: Dictionary, n: String) -> Dictionary:
+	var rl = play.get("roles")
+	if rl != null:
+		var i: Dictionary = rl.info(n)
+		for k in i:
+			if k != "name":
+				e[k] = i[k]
+	return e
 
 
 # ------------------------------------------------------------------ the save

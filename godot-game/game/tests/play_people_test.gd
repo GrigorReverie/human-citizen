@@ -150,7 +150,7 @@ func _process(_d) -> bool:
 				var rn: Node3D = main.play.crew.node_of("Rook")
 				ok(rn.global_position.distance_to(main.captain.global_position) < 6.0, "Rook follows (%.1f m behind)" % rn.global_position.distance_to(main.captain.global_position))
 				main.play.press("crew_all:come")
-				ok(main.play.crew.orders.size() == 3, "call away team: all three come")
+				ok(main.play.crew.orders.size() == 5, "call away team: all five come")
 				ok(main.play.crew.roster().size() == 7, "roster lists the whole crew")
 			if k == 300:
 				var all_near := true
@@ -173,7 +173,7 @@ func _process(_d) -> bool:
 				ok(absf(float(_person("senna")["tie"]) - float(mark["tie"])) < 0.5, "ties kept in the save (%.1f)" % float(_person("senna")["tie"]))
 				ok(main.play.jobs.credits == int(mark["credits"]), "credits kept")
 				ok(main.play.flags.get("kesh_home", false), "story flag kept")
-				ok(main.play.crew.orders.size() == 3, "crew orders kept")
+				ok(main.play.crew.orders.size() == 5, "crew orders kept")
 				main.play.save.wipe()
 				print("play_people_test: %d failed" % fails)
 				quit(1 if fails > 0 else 0)

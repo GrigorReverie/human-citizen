@@ -1613,7 +1613,8 @@ func _torch() -> void:
 ## (pixel/ui/v3_hud.gd + v3_device.gd). Other threads feed new actions, rows and lines through these.
 var torch_off := false              # the captain switched his torch off (ring TORCH); MovingLights reads it
 var _said := []                     # last thoughts, so he does not repeat himself
-const CREW_FULL := {"Rook": ["Rook Osei", "Driver"], "Kaia": ["Kaia Lund", "Scanner"], "Mira": ["Mira Castell", "Gunner"]}
+const CREW_FULL := {"Rook": ["Rook Osei", "Driver"], "Kaia": ["Kaia Lund", "Scanner"], "Mira": ["Mira Castell", "Gunner"],
+	"Odile": ["Odile Marr", "Loadmaster"], "Sefu": ["Sefu Achterberg", "Medic"]}
 
 
 func _cap2() -> Vector2:
@@ -1965,7 +1966,9 @@ func ui_tap(p: Vector2) -> void:
 func _crew_line(n: String, node: Node3D) -> void:
 	var lines := {"Rook": ["Burro's fuelled. Say the word.", "I can get us anywhere a wheel can go.", "Mind the soft sand, Captain."],
 		"Kaia": ["Scanner's warm. Point me somewhere.", "Mast's good to six hundred metres.", "Something metal out north-east. Big."],
-		"Mira": ["Quiet out here. I don't trust quiet.", "I've got your back, Captain.", "Eyes on the ridge."]}
+		"Mira": ["Air's clean here. I checked twice.", "Don't touch the blue lichen, Captain.", "Quiet out here. I don't trust quiet."],
+		"Odile": ["Rope's coiled and ready if you need it.", "I can carry more than you think.", "Load's tied down. Nothing's shifting."],
+		"Sefu": ["How's the ankle, Captain?", "Drink something. You look dry.", "Med bag's full. Let's keep it that way."]}
 	var l: Array = lines.get(n, ["Captain."])
 	hud.say(node, CREW_FULL.get(n, [n])[0], l[(Time.get_ticks_msec() / 3000) % l.size()], 4.0)
 
