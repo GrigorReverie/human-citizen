@@ -46,10 +46,13 @@ void vertex() {
 	float t = TIME;
 	// only swaying things (grass, brush) bend away from people and the ship's downwash. Grigor 12-21 (recordings at
 	// Widow's Gate and in the cantina): stiff pictures bent too, so a whole building sheared while he walked by
-	vec2 bend = push_bend(base.xz) * 0.9 * (1.0 - stiff);
+	// Grigor 12-22: "when I walk and bump against tall trees, they move" - only plants up to about head height give
+	// way to people, the rover and the downwash; trees just sway in the wind
+	float small = 1.0 - smoothstep(1.6, 3.0, hgt);
+	vec2 bend = push_bend(base.xz) * 0.9 * (1.0 - stiff) * small;
 	float sx = wind_sway(base.xz, t + COLOR.g * 6.28) * sway * 0.35;
 	// run over (trail map): a swaying plant lies down flat and leans away, then stands back up over a minute or so
-	float tr = sway > 0.01 ? trail_trample(base.xz) : 0.0;
+	float tr = sway > 0.01 ? trail_trample(base.xz) * small : 0.0;
 	crushed = tr;
 	vy *= 1.0 - 0.72 * tr;
 	vec3 wv = base + R * (VERTEX.x * w * (1.0 + 0.35 * tr)) + U * (vy * hp);
