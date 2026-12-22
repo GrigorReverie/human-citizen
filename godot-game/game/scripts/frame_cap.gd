@@ -95,6 +95,9 @@ func _tend_idle(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# real time: a slowed world (squad Command, Engine.time_scale 0.25) must not slow the picture with it. Scaled
+	# delta drew one frame in four there (Grigor 12-22 22:55Z: "activating the squad commanding mode, the fps drop")
+	delta /= maxf(Engine.time_scale, 0.01)
 	_last_draw_t += delta
 	_acc += delta
 	_tend_idle(delta)
