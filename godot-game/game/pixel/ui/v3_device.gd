@@ -146,6 +146,15 @@ func open(which := "") -> void:
 
 func close() -> void:
 	_open = false
+	_free_kit_art()
+
+
+## KIT's pictures (the insides, him, item art) live only while KIT is up: made on first draw, dropped on close or
+## on leaving the tab (phone video memory budget)
+func _free_kit_art() -> void:
+	V3Interiors.clear()
+	_him_cache.clear()
+	_art.clear()
 
 
 func has_news() -> bool:
@@ -392,6 +401,8 @@ func touch_up(i: int, p: Vector2) -> void:
 			if t[0] == "scan":
 				scan()
 			else:
+				if tab == "kit" and t[0] != "kit":
+					_free_kit_art()
 				tab = t[0]
 				_sel = {}
 			return
