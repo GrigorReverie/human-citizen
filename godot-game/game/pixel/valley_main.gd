@@ -32,6 +32,13 @@ const GEAR_TIME := 7.0          # s, end to end (bay doors open, legs fold in, d
 const GEAR_MIN := 4.0           # m: the gear only moves above this; with the gear not down she holds here
 const ALIGN_ALT := 30.0         # m: gear down below, up above (AUTO)
 var _gear_up := false
+# Grigor 12-22 23:00Z: "I want to say we take off, gear up and so on ... Like it was in V1". STEPS (default): aboard,
+# he calls each step himself: ENGINES ON, LIFT OFF, GEAR UP / GEAR DOWN, LAND, then GET OUT. Nothing automatic:
+# landing with the gear up is his call (Ines warns; the belly scrapes). Link steps=0 = the old automatic flow (tests).
+var steps := true
+var aboard_parked := false      # he is in the Brask on the ground (steps): the step bar shows
+var engines_on := false
+var _gear_nag := false
 var flight_ring_on := true
 var flight_ring: Control
 var _fly_pick := {}             # his DIR / CPL picks, kept from one flight to the next
@@ -279,6 +286,8 @@ func _read_opts() -> void:
 			opts[kv[0]] = kv[1].uri_decode()
 	if has_meta("opts"):
 		opts.merge(get_meta("opts"), true)
+	# flight steps by hand (default); scripted test runs keep the old automatic flow unless they ask for steps=1
+	steps = opts.get("steps", "0" if get_tree().get_script() != null else "1") == "1"
 
 
 func _fit() -> void:
@@ -663,6 +672,7 @@ func _take_off(now := false) -> void:
 	ship.tilt = 1.0                   # she lifts off on her pods pointing down (hover); they follow the flight model
 	ship.set_tilt_goal(1.0)
 	_gear_up = false
+	_gear_nag = false
 	core.pos = Vector2(_ship_at.x, _ship_at.z)
 	core.y = _ship_at.y
 	core.h = 0.0
@@ -707,7 +717,10 @@ func _land() -> void:
 			return
 	if core and core.pilot:
 		pilot_off(false)
-	_gear_up = false
+	if steps and _gear_up:
+		hud.say(ship, "Ines", "Captain, the gear's still up!", 4.0)
+	elif not steps:
+		_gear_up = false
 	if ctl:
 		ctl.alt_set = null
 		ctl.clear_goto()
@@ -753,8 +766,11 @@ func land_blocked(at: Vector2) -> String:
 func _gear_and_pods(dt: float) -> void:
 	if ship == null or core == null:
 		return
-	if not _landing:
+	if not _landing and not steps:
 		_gear_up = flight.alt >= ALIGN_ALT or (_gear_up and flight.alt >= GEAR_MIN)
+	if steps and not _gear_up and not _gear_nag and core.speed() > 45.0:
+		_gear_nag = true
+		hud.say(ship, "Ines", "Gear's still down, Captain. She's dragging her legs.", 4.0)
 	var goal := 1.0 if _gear_up else 0.0
 	if opts.get("gear", "1") == "0":
 		goal = 0.0
@@ -847,6 +863,7 @@ func _fly_step(delta: float) -> void:
 	# lift-off climbs on its own to 12 m, then UP / DOWN are his (or at once, if he presses one)
 	if not _landing and core.vy_goal != null and (flight.alt > 12.0 or absf(r.y) > 0.01):
 		core.vy_goal = null
+		core.hold_y = NAN                       # hold where the climb ends (a stale hold from the pad pulled her back down)
 	core.R_held = r_held
 	if ctl and absf(r.y) > 0.01:
 		ctl.alt_set = null                     # the buttons / keys / height stick take over from a set height
@@ -877,7 +894,7 @@ func _fly_step(delta: float) -> void:
 					hud.say(ship, "Ines", play.land_refusal(core.pos, chk["why"]), 5.0)
 		else:
 			core.vy_goal = -clampf(a * 0.35, 1.2, 9.0) if absf(wrapf(core.h, -PI, PI)) < 0.05 or a > 6.0 else 0.0
-			if ship.gear > 0.02 and a < GEAR_MIN + 0.5:
+			if ship.gear > 0.02 and a < GEAR_MIN + 0.5 and not (steps and _gear_up):
 				core.vy_goal = maxf(float(core.vy_goal), (GEAR_MIN - a) * 0.8)    # holds at 4 m until the gear is down
 		if a < 0.25:
 			_touch_down(gy)
@@ -991,6 +1008,7 @@ func _shadow_card() -> void:
 
 
 func _touch_down(gy: float) -> void:
+	var belly: bool = steps and ship.gear > 0.5
 	_ship_at = Vector3(core.pos.x, gy, core.pos.y)
 	lights.landing.clear()           # its landing lights go with it
 	ship.queue_free()
@@ -1012,12 +1030,24 @@ func _touch_down(gy: float) -> void:
 		_rover_hold = null
 	captain.position = _ship_at + Vector3(-34, 0, 3)
 	captain.position.y = ground.height_at(captain.position.x, captain.position.z)
+	rig.boost = 1.0
+	rig.tier_boost = 1.0
+	_gear_up = false
+	if belly and play != null and play.get("wear") != null:
+		play.wear.bump("hull", 0.12)
+		play.wear.bump("engines", 0.04)
+		play.note("Belly landing: the gear was up. Hull plating scraped.")
+		hud.toast("BELLY LANDING: the gear was up. Hull scraped.", 3.5)
+	if steps:
+		# he stays in his seat: LIFT OFF again, or GET OUT (the ramp comes down)
+		aboard_parked = true
+		engines_on = true
+		rig.target = captain
+		return
 	captain.visible = true
 	cs.visible = true
 	rig.target = captain
 	_ramp_down()
-	rig.boost = 1.0
-	rig.tier_boost = 1.0
 
 
 func _set_parked_picture_at(p: Vector3) -> void:
@@ -1410,12 +1440,65 @@ func board_ship() -> void:
 	_auto_what = "Boarding"
 	_auto = _round_ship(foot)
 	_auto.append({"k": "move", "to": top, "dur": 6.5, "spd": 1.7})
+	if steps:
+		_auto.append({"k": "call", "fn": func():
+			captain.visible = false
+			cs.visible = false
+			aboard_parked = true
+			engines_on = false
+			hud_say("Aboard. Engines cold.")})
+		return
 	_auto.append({"k": "call", "fn": func():
 		captain.visible = false
 		cs.visible = false
 		hud_say("Engines spooling up")})
 	_auto.append({"k": "wait", "dur": 1.6})
 	_auto.append({"k": "call", "fn": func(): _take_off()})
+
+
+## STEPS: the engines spool (a moment), then she is ready to lift
+func engines(on: bool) -> void:
+	if not aboard_parked or auto_busy():
+		return
+	if not on:
+		engines_on = false
+		hud_say("Engines off.")
+		return
+	_auto_what = "Spooling up"
+	_auto = [{"k": "wait", "dur": 1.6}, {"k": "call", "fn": func():
+		engines_on = true
+		hud_say("Engines hot. Ready to lift.")}]
+
+
+func lift_off() -> void:
+	if not aboard_parked or not engines_on or auto_busy():
+		return
+	aboard_parked = false
+	_take_off()
+
+
+## STEPS: out of her: engines off, the ramp comes down and he walks down it
+func get_out() -> void:
+	if not aboard_parked or auto_busy():
+		return
+	aboard_parked = false
+	engines_on = false
+	captain.position = _ship_at + Vector3(-34, 0, 3)
+	captain.position.y = ground.height_at(captain.position.x, captain.position.z)
+	captain.visible = true
+	cs.visible = true
+	rig.target = captain
+	_ramp_down()
+
+
+func gear_toggle() -> void:
+	if ship == null or core == null or _landing and not _gear_up:
+		return
+	if flight.alt < GEAR_MIN:
+		hud.toast("Climb above %d m first: the legs need room to fold." % int(GEAR_MIN))
+		return
+	_gear_up = not _gear_up
+	hud.say(ship, "Ines", "Gear coming up." if _gear_up else "Gear coming down.", 2.5)
 
 
 ## after landing: the ramp comes down and he walks down it (from halfway up, so he is soon on the ground)
@@ -1689,6 +1772,18 @@ func ui_actions() -> Array:
 			"off": _auto_what == "Getting out"}]
 	if flight.phase == "air":
 		out.append({"id": "land", "label": "Landing" if _landing else "Land", "icon": "land", "main": true, "off": _landing})
+		if steps and ship != null:
+			var moving: bool = ship.gear > 0.01 and ship.gear < 0.99
+			out.append({"id": "step_gear", "label": ("Gear moving" if moving else ("Gear down" if _gear_up else "Gear up")), "icon": "down" if _gear_up else "up",
+				"off": moving or flight.alt < GEAR_MIN})
+		return out
+	if aboard_parked:
+		if engines_on:
+			out.append({"id": "step_lift", "label": "Lift off", "icon": "fly", "main": true})
+			out.append({"id": "step_engines_off", "label": "Engines off", "icon": "close"})
+		else:
+			out.append({"id": "step_engines", "label": "Spool up", "icon": "bolt", "main": true})
+		out.append({"id": "step_out", "label": "Get out", "icon": "exit"})
 		return out
 	if rover and rover.aboard:
 		out.append({"id": "r_out", "label": "Get out", "icon": "exit", "main": true})
@@ -1717,6 +1812,69 @@ func ui_actions() -> Array:
 	if ns and not ship_first:
 		out.append({"id": "fly", "label": "Fly", "icon": "fly"})
 	return out
+
+
+## hold the rover (Grigor 12-22 23:00Z "when I tap hold on it to see option for it. Come up with fun stuff"): drive,
+## all aboard, its box, lights, the horn, the roof rack (cargo jobs), Rook checks her over, a scan from the roof mast
+func _rover_ring() -> Array:
+	var items := []
+	if _near_rover() and not rover.aboard:
+		items.append({"id": "r_drive", "label": "Drive", "icon": "drive", "main": true})
+	for it in _rover_extras(rover.aboard):
+		if it["id"] == "r_squad":
+			it["label"] = "All out" if rover.crew_aboard() > 0 else "All aboard"
+		if it["id"] != "r_scan":
+			items.append(it)
+	if play and play.kit.rover_near():
+		items.append({"id": "r_box", "label": "Rover box", "icon": "cargo"})
+	if play and play.get("cargo") != null:
+		for m in play.cargo.markers():
+			if m.get("key", "") == "cargo_rover":
+				for it in m["items"]:
+					items.append({"id": "p:" + String(it[1]), "label": _short(String(it[0]).capitalize()), "icon": "crate"})
+	items.append({"id": "r_lights", "label": "Lights: auto" if rover.lights_on else "Lights on", "icon": "sun"})
+	items.append({"id": "r_horn", "label": "Horn", "icon": "ping"})
+	if rover._mast > 0.95 and not rover.aboard or rover.seats[1] != "" or rover.camp:
+		items.append({"id": "r_scan", "label": "Roof scan", "icon": "scan", "off": rover._mast < 0.95})
+	if play and play.get("roles") != null and play.roles.can_check_rover():
+		items.append({"id": "r_check", "label": "Rook: check her", "icon": "wrench"})
+	return items
+
+
+## the horn: animals near bolt, the crew have something to say about it
+func _horn() -> void:
+	if rover == null:
+		return
+	var rp := Vector2(rover.position.x, rover.position.z)
+	rover._say("Burro: BAA-MP BAA-MP!")
+	var n := 0
+	if critters != null:
+		for a in critters.animals:
+			var ap: Vector3 = a["pos"]
+			if a["state"] != "flee" and Vector2(ap.x, ap.z).distance_to(rp) < 90.0:
+				critters._bolt(a, rp)
+				n += 1
+	if play and play.get("crew") != null and _once_horn():
+		var who := ""
+		for nm in ["Kaia", "Rook", "Odile", "Mira", "Sefu"]:
+			var nd: Node3D = play.crew.node_of(nm)
+			if nd != null and nd.visible and Vector2(nd.global_position.x, nd.global_position.z).distance_to(rp) < 40.0:
+				who = nm
+				break
+		if who != "":
+			play.crew._say(who, {"Kaia": "So much for sneaking.", "Rook": "She's got a voice on her, hasn't she.", "Odile": "Subtle, Captain.",
+				"Mira": "Every animal in the valley heard that.", "Sefu": "My ears, Captain."}[who])
+	if n > 0 and play:
+		play.note("The horn sent %d animal%s running." % [n, "" if n == 1 else "s"])
+
+
+var _horn_t := -100.0
+func _once_horn() -> bool:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _horn_t < 20.0:
+		return false
+	_horn_t = now
+	return true
 
 
 func _rover_extras(aboard: bool) -> Array:
@@ -1764,6 +1922,29 @@ func ui_press(id: String) -> void:
 				hud.toast("Walk to the Brask first")
 		"land":
 			_land()
+		"step_engines":
+			engines(true)
+		"step_engines_off":
+			engines(false)
+		"step_lift":
+			lift_off()
+		"step_out":
+			get_out()
+		"step_gear":
+			gear_toggle()
+		"r_box":
+			hud.device.open("kit")
+			hud.device.kit_focus = "rover"
+		"r_lights":
+			rover.lights_on = not rover.lights_on
+			hud.toast("Rover lights on" if rover.lights_on else "Rover lights on auto")
+		"r_horn":
+			_horn()
+		"r_check":
+			if play and play.get("roles") != null:
+				var t: String = play.roles.press("role_check_rover")
+				if t != "":
+					hud.toast(t)
 		"f_mode":
 			if core:
 				var msg := core.toggle_mode(flight.alt)
@@ -1980,11 +2161,7 @@ func ring_items(target: String) -> Array:
 		"ship":
 			return ship_systems()
 		"rover":
-			var items2 := _rover_extras(false)
-			if _near_rover():
-				items2.push_front({"id": "r_drive", "label": "Drive", "icon": "drive", "main": true})
-			items2.append({"id": "crew", "label": "Crew", "icon": "crew"})
-			return items2
+			return _rover_ring()
 	return []
 
 

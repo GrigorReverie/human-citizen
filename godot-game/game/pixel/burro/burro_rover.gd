@@ -55,6 +55,7 @@ var _body_y := 0.0
 var _pitch := 0.0
 var _roll := 0.0
 var _vy := 0.0
+var lights_on := false         # his ring: headlights + mast work light on, whatever the hour (false = auto)
 var _mast := 0.0               # 0 stowed .. 1 up
 var _turret := 0.0
 var _ping_t := -1.0
@@ -841,7 +842,7 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 	var spd := absf(speed)
 	var night: float = main.get("night") if main.get("night") != null else 0.0
 	for l in _lamps:
-		l.on = night > 0.45 and (aboard or seats[0] != "")
+		l.on = lights_on or night > 0.45 and (aboard or seats[0] != "")
 	for m in _lamp_mats:
 		m.set_shader_parameter("emission", 0.2 + 2.5 * night)
 	var wet := depth > 0.08
@@ -858,7 +859,7 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 		if m.get_shader_parameter("paint_zone") == 1.0:
 			m.set_shader_parameter("grime", 0.2 + 0.35 * _wet * _mud)
 	_drip.emitting = not wet and _wet > 0.35 and _mud < 0.6
-	_camp_lamp.on = camp and night > 0.3
+	_camp_lamp.on = camp and night > 0.3 or lights_on and absf(speed) < 0.5   # forced on: the mast work light too
 	for pe in [_dust, _splash, _drip]:      # idle emitters cost a draw each: hide once their last puff has gone
 		if pe.emitting:
 			pe.visible = true

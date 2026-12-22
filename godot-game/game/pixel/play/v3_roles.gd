@@ -265,6 +265,8 @@ func goal(n: String) -> Variant:
 			return _rover_door(n)
 		"scout":
 			return t["at"] if t.get("stage", "") == "go" else main.captain.global_position
+		"check":
+			return _rover_door(n)
 	return null
 
 
@@ -336,6 +338,14 @@ func _run(n: String, delta: float) -> void:
 			_carry(n, t, delta)
 		"rover":
 			_rover(n, t, delta)
+		"check":
+			var door = _rover_door(n)
+			if door != null and _near(n, door, 1.8):
+				t["t"] = float(t["t"]) + delta
+			if float(t["t"]) > 4.0:
+				_say(n, _rover_report())
+				task.erase(n)
+				play.crew.orders[n] = "follow"
 		"scout":
 			t["t"] = float(t["t"]) + delta
 			if t["stage"] == "go" and (_near(n, t["at"], 3.0) or float(t["t"]) > SCOUT_S):
@@ -620,6 +630,8 @@ func press(id: String) -> String:
 			return scout()
 		"role_survey":
 			return survey()
+		"role_check_rover":
+			return check_rover()
 	return ""
 
 
@@ -706,6 +718,37 @@ func check_air() -> String:
 			line += " Cold. Keep moving, or get by a fire."
 	_say("Mira", line)
 	return ""
+
+
+## Rook walks over to the rover, kneels at her wheels a moment and says how she is
+func can_check_rover() -> bool:
+	var rv = play.crew.rover()
+	return rv != null and not rv.aboard and not rv.driving and not task.has("Rook") and play.crew.members().has("Rook") \
+		and play.crew.members()["Rook"]["state"] in ["order", "out"] and _dist("Rook") < 80.0 and not _down("Rook")
+
+
+func check_rover() -> String:
+	if not can_check_rover() or not _ready_for("Rook"):
+		return "Rook isn't out here."
+	task["Rook"] = {"kind": "check", "who": "rover", "t": 0.0}
+	_say("Rook", "I'll give her a once-over.")
+	return ""
+
+
+func _rover_report() -> String:
+	var rv = play.crew.rover()
+	var bits := []
+	var mud: float = float(rv.get("_mud")) if rv.get("_mud") != null else 0.0
+	var wet: float = float(rv.get("_wet")) if rv.get("_wet") != null else 0.0
+	bits.append("Tyres and axles are good.")
+	if wet > 0.3 and mud > 0.3:
+		bits.append("Caked in creek mud, but it won't slow her.")
+	var box: Items.Store = play.kit.rover_box
+	bits.append("Box %d of %d full." % [box.used(), box.cap])
+	var cg = play.get("cargo")
+	if cg != null and cg.count("rover") > 0:
+		bits.append("%d crate%s strapped on the rack." % [cg.count("rover"), "" if cg.count("rover") == 1 else "s"])
+	return "She's sound. " + " ".join(bits)
 
 
 ## Kaia goes on ahead the way he faces, has a look round, reports, comes back
