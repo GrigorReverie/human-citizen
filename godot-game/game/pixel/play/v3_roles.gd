@@ -1,0 +1,586 @@
+extends Node
+class_name V3Roles
+## The Brask's crew of seven and what each of them is for (Grigor 12-21 23:21-23:26Z): every one has a PRIMARY role
+## at full strength and a SECONDARY role as a backup at about half strength, shown by one item they carry tabbed in
+## that department's colour (lose the item, lose the backup). The away team is Odile and Mira (the general hands, who
+## keep their ship jobs), Sefu (medic), Rook (driver-mechanic) and Kaia (surveyor); Ines and Tomas stay with the Brask.
+## Rook and Kaia are military specialists, Sefu is a trained combat medic.
+##
+## Slice abilities (the Halden job + Lowhollow): the team decided small things happen on their own and big ones wait
+## for his order.
+##   ON THEIR OWN  Sefu (or Mira, first aid at half strength) sees to his wounds and sprains when he stands still, and
+##                 gets downed crew back up (Sefu under fire too: combat medic; he also steadies the others, so a man
+##                 going down doesn't shake their aim). Kaia reads tracks (Kesh's prints on the find job), spots Scour
+##                 ground before they see him, and calls the way on in the cave. Odile rigs a rope with him at the pit
+##                 or the ledge, in half the time, with her own line if he has none.
+##   ON HIS ORDER  Odile carries a downed crewmate back to the Brask (her ring: CARRY <NAME> TO THE SHIP). Rook brings
+##                 the rover to him, under fire if need be (his ring, or the captain's own ring in a fight).
+##   MILITARY      Rook and Kaia shoot straighter and quicker and are harder to hit (they use the ground).
+## Outfits by situation (sprites: world thread): outfit_of(name) -> "clothes" | "suit" | "hazmat".
+
+const ROSTER := {
+	"Ines": {"full": "Ines Varga", "role": "Pilot", "skill": "pilot", "dept": "Flight",
+		"does": "Flies the Brask, flies her to your marker, picks safe landing spots, reads the weather.",
+		"backup": "Navigator", "backup_skill": "navigator", "backup_does": "Plots routes, keeps the charts, reads the ship's scan.",
+		"item": "map case", "away": false, "field": "orbital mechanics"},
+	"Tomas": {"full": "Tomas Brell", "role": "Engineer", "skill": "engineer", "dept": "Engineering",
+		"does": "Keeps the burners, pods, power and hull running and fixes ship wear.",
+		"backup": "Mechanic", "backup_skill": "mechanic", "backup_does": "Repairs the rover and small machines when Rook is out.",
+		"item": "driving gloves", "away": false, "field": "plasma and power"},
+	"Odile": {"full": "Odile Marr", "role": "Loadmaster", "skill": "loadmaster", "dept": "Cargo",
+		"does": "Loads and unloads cargo, works the ramp and tie-downs, carries heavy loads, rigs ropes in the field.",
+		"backup": "Relief pilot", "backup_skill": "pilot", "backup_does": "Flies the Brask if Ines is down or off watch.",
+		"item": "flight helmet", "away": true, "field": "materials"},
+	"Mira": {"full": "Mira Castell", "role": "Field specialist", "skill": "field", "dept": "Expedition",
+		"does": "Checks suits and air, reads hazards like bad air and spores, knows what's safe to touch or eat.",
+		"backup": "First aid", "backup_skill": "medic", "backup_does": "Patches wounds and sprains when Sefu is busy or down.",
+		"item": "med pouch", "away": true, "field": "chemistry and ecology"},
+	"Sefu": {"full": "Sefu Achterberg", "role": "Medic", "skill": "medic", "dept": "Medical", "combat_medic": true,
+		"does": "Treats injuries, revives downed crew (under fire too: combat medic), keeps the med stores.",
+		"backup": "Field scientist", "backup_skill": "field", "backup_does": "Takes samples and identifies life and finds.",
+		"item": "sample satchel", "away": true, "field": "physiology"},
+	"Rook": {"full": "Rook Osei", "role": "Driver-mechanic", "skill": "mechanic", "dept": "Expedition", "military": true,
+		"does": "Drives the rover (under fire too) and fixes it, the landing gear and field machines.",
+		"backup": "Engineer's helper", "backup_skill": "engineer", "backup_does": "A second pair of hands on ship repairs.",
+		"item": "tool roll", "away": true, "field": "control maths"},
+	"Kaia": {"full": "Kaia Lund", "role": "Surveyor", "skill": "surveyor", "dept": "Expedition", "military": true,
+		"does": "Scans and maps the ground, finds minerals and ruins, reaches further with the scanner.",
+		"backup": "Scout", "backup_skill": "scout", "backup_does": "Goes ahead, reads tracks, finds a way through rough ground and caves.",
+		"item": "binoculars", "away": true, "field": "geophysics"},
+}
+const AWAY := ["Odile", "Mira", "Sefu", "Rook", "Kaia"]
+const SHIP := ["Ines", "Tomas"]
+## department tab colours (V2 crew design), for the backup items and the interface
+const DEPT := {"Flight": Color(0.42, 0.52, 0.66), "Engineering": Color(0.66, 0.36, 0.24), "Cargo": Color(0.78, 0.6, 0.24),
+	"Medical": Color(0.24, 0.6, 0.58), "Expedition": Color(0.5, 0.56, 0.3)}
+## the department each backup item's tab shows (its secondary role's department)
+const BACKUP_DEPT := {"Ines": "Expedition", "Tomas": "Expedition", "Odile": "Flight", "Mira": "Medical", "Sefu": "Expedition",
+	"Rook": "Engineering", "Kaia": "Expedition"}
+
+const TREAT_S := 5.0          # Sefu patching him up; first aid (half strength) takes twice as long and does half
+const REVIVE_S := 4.0
+const TREAT_R := 25.0         # a medic this close comes over on their own
+const TOUCH := 1.4
+const CARRY_SPEED := 1.4
+const SCOUT_CAMP_R := 80.0    # Kaia reads Scour ground this far out (half strength: half as far)
+const SHAKEN_S := 6.0
+
+var main: Node3D
+var play: Node
+var has_item := {}            ## name -> false once the backup item is lost (absent = carried)
+var task := {}                ## name -> {kind: treat|revive|carry|rover, who, t, stage}
+var shaken := {}              ## name -> seconds their aim is shaken (a crewmate went down, no Sefu to steady them)
+var outfit := {}              ## name -> clothes | suit | hazmat
+var said := {}                ## line key -> game clock it was said (once-only lines and cooldowns)
+var _clock := 0.0
+var _look_t := 0.0
+var _still_t := 0.0
+var rope_by := {}             ## "pit" | "ledge" -> "Odile" when her line hangs there
+signal outfit_changed(n: String, o: String)
+
+
+func setup(m: Node3D, p: Node) -> void:
+	main = m
+	play = p
+	name = "Roles"
+
+
+# ------------------------------------------------------------------ who does what
+func info(n: String) -> Dictionary:
+	var r: Dictionary = ROSTER.get(n, {})
+	if r.is_empty():
+		return {}
+	return {"name": n, "full": r["full"], "role": r["role"], "does": r["does"], "backup": r["backup"],
+		"backup_does": r["backup_does"], "item": r["item"], "has_item": has_item.get(n, true), "dept": r["dept"],
+		"tab": DEPT[BACKUP_DEPT[n]], "colour": DEPT[r["dept"]], "away": r["away"], "military": r.get("military", false),
+		"combat_medic": r.get("combat_medic", false), "field": r["field"], "outfit": outfit_of(n)}
+
+
+func role_of(n: String) -> String:
+	return ROSTER.get(n, {}).get("role", "")
+
+
+## how good they are at a skill: 1 their primary, 0.5 their backup (while they carry its item), else 0.
+## Rook and Kaia are military: they read ground and tracks like scouts.
+func skill(n: String, sk: String) -> float:
+	var r: Dictionary = ROSTER.get(n, {})
+	if r.is_empty():
+		return 0.0
+	if r["skill"] == sk:
+		return 1.0
+	if sk == "scout" and r.get("military", false):
+		return 1.0 if n == "Kaia" else 0.5
+	if r["backup_skill"] == sk and has_item.get(n, true):
+		return 0.5
+	return 0.0
+
+
+func military(n: String) -> bool:
+	return ROSTER.get(n, {}).get("military", false)
+
+
+## out with him (on an order, on foot, not down, not busy with a task of their own unless it is this one)
+func _free(n: String) -> bool:
+	if play.crew == null or not play.crew.orders.has(n):
+		return false
+	var c: Dictionary = play.crew.members().get(n, {})
+	if c.is_empty() or c["state"] != "order" or not (c["node"] as Node3D).visible or play.crew.flown.has(n):
+		return false
+	return not _down(n)
+
+
+func _down(n: String) -> bool:
+	return play.combat != null and play.combat.crew_down.has(n)
+
+
+func _dist(n: String) -> float:
+	var nd: Node3D = play.crew.node_of(n)
+	return INF if nd == null else Vector2(nd.global_position.x, nd.global_position.z).distance_to(_cap2())
+
+
+func _cap2() -> Vector2:
+	var p: Vector3 = main.captain.global_position
+	return Vector2(p.x, p.z)
+
+
+## the best one out there for a skill, within reach of him: [name, strength] or ["", 0]
+func best(sk: String, reach := TREAT_R, busy_ok := false) -> Array:
+	var bn := ""
+	var bs := 0.0
+	for n in AWAY:
+		var s := skill(n, sk)
+		if s <= bs or not _free(n) or _dist(n) > reach or (task.has(n) and not busy_ok):
+			continue
+		bn = n
+		bs = s
+	return [bn, bs]
+
+
+func _say(n: String, t: String) -> void:
+	play.crew._say(n, t)
+
+
+func _once(key: String, cool := 1e9) -> bool:
+	if _clock - float(said.get(key, -1e9)) < cool:
+		return false
+	said[key] = _clock
+	return true
+
+
+## where something lies as he sees it on screen ("up and to the left")
+func way(d: Vector2) -> String:
+	return play.screen_way(d)
+
+
+# ------------------------------------------------------------------ the frame
+func _process(delta: float) -> void:
+	if play == null or play.crew == null:
+		return
+	delta = minf(delta, 0.1)
+	_clock += delta
+	for n in task.keys():
+		_run(n, delta)
+	for n in shaken.keys():
+		shaken[n] = float(shaken[n]) - delta
+		if float(shaken[n]) <= 0.0:
+			shaken.erase(n)
+	_still_t = _still_t + delta if play.crew.cap_spd < 0.3 else 0.0
+	_look_t -= delta
+	if _look_t > 0.0:
+		return
+	_look_t = 0.4
+	_outfits()
+	if not main.captain.visible or (play.body != null and play.body.dead):
+		return
+	_medic_look()
+	_scout_look()
+
+
+# ------------------------------------------------------------------ the medic (small: on their own)
+func _hurt() -> bool:
+	var b = play.body
+	return b != null and (b.wound > 0.02 or b.injury in [&"leg", &"arm", &"bleed"])
+
+
+func _medic_look() -> void:
+	var fight: bool = play.combat != null and play.combat.in_fight()
+	# downed crew first: Sefu goes under fire (combat medic); first aid waits for the shooting to stop
+	if play.combat != null:
+		for dn in play.combat.crew_down:
+			if _task_on(dn):
+				continue
+			var m := ["", 0.0]
+			for n in AWAY:
+				if n == dn or not _free(n) or task.has(n) or _dist(n) > 60.0:
+					continue
+				var s := skill(n, "medic")
+				if s <= 0.0 or (fight and not ROSTER[n].get("combat_medic", false)):
+					continue
+				if s > float(m[1]):
+					m = [n, s]
+			if m[0] != "":
+				task[m[0]] = {"kind": "revive", "who": dn, "t": 0.0, "k": m[1]}
+				_say(m[0], "Hang on, %s, I'm coming!" % dn if fight else "I've got you, %s." % dn)
+	if not _hurt() or _task_on("captain"):
+		return
+	var b2 := best("medic")
+	if b2[0] == "":
+		return
+	if fight and not ROSTER[b2[0]].get("combat_medic", false):
+		return
+	if not _once("treat_" + b2[0], 20.0):
+		return
+	task[b2[0]] = {"kind": "treat", "who": "captain", "t": 0.0, "k": b2[1]}
+	var what: String = {&"leg": "that ankle", &"arm": "that arm", &"bleed": "that bleeding"}.get(play.body.injury, "those cuts")
+	_say(b2[0], ("Stand still a moment, Captain. Let me see %s." if b2[1] >= 1.0 else "I'm no Sefu, but let me look at %s.") % what)
+
+
+func _task_on(who: String) -> bool:
+	for n in task:
+		if task[n].get("who", "") == who:
+			return true
+	return false
+
+
+## a role task's goal for the crew step (null: their own order). V3Crew asks every frame.
+func goal(n: String) -> Variant:
+	var t: Dictionary = task.get(n, {})
+	if t.is_empty():
+		return null
+	match t["kind"]:
+		"treat":
+			return main.captain.global_position
+		"revive":
+			var nd: Node3D = play.crew.node_of(t["who"])
+			return nd.global_position if nd != null else null
+		"carry":
+			if t.get("stage", "") == "carry":
+				return play.crew._ramp(t["who"])
+			var nd2: Node3D = play.crew.node_of(t["who"])
+			return nd2.global_position if nd2 != null else null
+		"rover":
+			return _rover_door(n)
+	return null
+
+
+## the speed limit a task puts on them (carrying someone: a heavy walk), 0 = none
+func pace_limit(n: String) -> float:
+	var t: Dictionary = task.get(n, {})
+	return CARRY_SPEED if t.get("kind", "") == "carry" and t.get("stage", "") == "carry" else 0.0
+
+
+## kneeling at work (treating, reviving, lifting)
+func kneeling(n: String) -> bool:
+	var t: Dictionary = task.get(n, {})
+	return not t.is_empty() and float(t.get("t", 0.0)) > 0.0 and t.get("stage", "") != "carry"
+
+
+func _near(n: String, p: Vector3, r := TOUCH) -> bool:
+	var nd: Node3D = play.crew.node_of(n)
+	return nd != null and Vector2(nd.global_position.x - p.x, nd.global_position.z - p.z).length() <= r
+
+
+func _run(n: String, delta: float) -> void:
+	var t: Dictionary = task[n]
+	if _down(n) or (not play.crew.orders.has(n) and t.get("stage", "") != "drive"):
+		_drop(n)
+		return
+	var k := float(t.get("k", 1.0))
+	match t["kind"]:
+		"treat":
+			if not _hurt():
+				_drop(n)
+				return
+			# he has to stand still for it; walking off, they keep after him and pick up where they left off
+			if _near(n, main.captain.global_position, TOUCH + 0.4) and play.crew.cap_spd < 0.3:
+				t["t"] = float(t["t"]) + delta
+				var nd: Node3D = play.crew.node_of(n)
+				var cs: CaptainSprite = play.crew.members()[n]["cs"]
+				cs.facing = (_cap2() - Vector2(nd.global_position.x, nd.global_position.z)).normalized()
+			if float(t["t"]) >= TREAT_S / k:
+				var b = play.body
+				if k >= 1.0:
+					b.wound = 0.0
+					b.injury = &""
+					b.hp = minf(1.0, b.hp + 0.2)
+					_say(n, "There. Strapped and clean. Go easy on it for a while.")
+				else:
+					b.wound *= 0.5
+					if b.injury in [&"leg", &"arm", &"bleed"]:
+						b.injury = &""
+					b.hp = minf(1.0, b.hp + 0.1)
+					_say(n, "That'll hold. Sefu should look at it properly.")
+				play.note("%s patched you up." % n)
+				_drop(n)
+		"revive":
+			var dn: String = t["who"]
+			if not _down(dn):
+				_drop(n)
+				return
+			var dnd: Node3D = play.crew.node_of(dn)
+			if dnd != null and _near(n, dnd.global_position):
+				t["t"] = float(t["t"]) + delta
+			if float(t["t"]) >= REVIVE_S / k:
+				play.combat.crew_down.erase(dn)
+				play.combat.crew_hits[dn] = 0
+				play.crew.orders[dn] = "follow"
+				_say(n, "You're all right. Up you get.")
+				_say(dn, "Thanks. I'm with you.")
+				_drop(n)
+		"carry":
+			_carry(n, t, delta)
+		"rover":
+			_rover(n, t, delta)
+
+
+func _drop(n: String) -> void:
+	var t: Dictionary = task.get(n, {})
+	if t.get("kind", "") == "carry" and t.get("stage", "") == "carry":
+		var dnd: Node3D = play.crew.node_of(t["who"])
+		if dnd != null:
+			dnd.visible = true                    # set down where she stands
+	task.erase(n)
+	var cs = play.crew.members().get(n, {}).get("cs")
+	if cs != null:
+		cs.set_meta("carrying", "")
+
+
+# ------------------------------------------------------------------ Odile (her rope: small; carrying: on his order)
+## Odile is with him at a rope job: half the time, and her own line if he has none
+func odile_near() -> bool:
+	return _free("Odile") and _dist("Odile") < 10.0 and not task.has("Odile")
+
+
+func rig_k() -> float:
+	return 0.5 if odile_near() else 1.0
+
+
+func carry(dn: String) -> String:
+	if not _down(dn):
+		return ""
+	if not _free("Odile"):
+		return "Odile isn't out here to carry anyone."
+	task["Odile"] = {"kind": "carry", "who": dn, "t": 0.0, "stage": "go"}
+	_say("Odile", "I've got %s. Taking them to the ship." % dn)
+	return ""
+
+
+func _carry(n: String, t: Dictionary, delta: float) -> void:
+	var dn: String = t["who"]
+	var dnd: Node3D = play.crew.node_of(dn)
+	if dnd == null or not _down(dn):
+		_drop(n)
+		return
+	var cs: CaptainSprite = play.crew.members()[n]["cs"]
+	if t["stage"] == "go":
+		if _near(n, dnd.global_position):
+			t["t"] = float(t["t"]) + delta
+			if float(t["t"]) >= 2.5:
+				t["stage"] = "carry"
+				t["t"] = 0.0
+				dnd.visible = false               # over her shoulders (the carry sprite: world thread)
+				cs.set_meta("carrying", dn)
+	else:
+		var nd: Node3D = play.crew.node_of(n)
+		dnd.global_position = nd.global_position
+		if _near(n, play.crew._ramp(dn), 2.0):
+			dnd.global_position = play.crew._ramp(dn)
+			dnd.visible = true
+			cs.set_meta("carrying", "")
+			play.combat.crew_down.erase(dn)
+			play.combat.crew_hits[dn] = 0
+			play.crew.orders[dn] = "ship"
+			task.erase(n)
+			play.crew.orders[n] = "come"
+			_say(n, "%s is aboard and resting. Coming back to you." % dn)
+			play.note("Odile got %s back to the Brask." % dn)
+
+
+# ------------------------------------------------------------------ Rook brings the rover (on his order)
+func can_fetch_rover() -> bool:
+	var rv = play.crew.rover()
+	if rv == null or rv.aboard or rv.driving or not _free("Rook") or task.has("Rook"):
+		return false
+	return Vector2(rv.position.x, rv.position.z).distance_to(_cap2()) > 15.0
+
+
+func fetch_rover() -> String:
+	if not can_fetch_rover():
+		return "" if _free("Rook") else "Rook isn't out here to drive. You'll have to fetch it yourself."
+	task["Rook"] = {"kind": "rover", "who": "rover", "t": 0.0, "stage": "go"}
+	_say("Rook", "On it. Bringing the rover round!" if play.combat != null and play.combat.in_fight() else "I'll bring the rover.")
+	return ""
+
+
+## the front door on his side of the rover (the far one means walking round the body)
+func _rover_door(n: String) -> Variant:
+	var rv = play.crew.rover()
+	var nd: Node3D = play.crew.node_of(n)
+	if rv == null or nd == null:
+		return null
+	var a: Vector3 = rv._door(0)
+	var b: Vector3 = rv._door(1)
+	return a if nd.global_position.distance_to(a) <= nd.global_position.distance_to(b) else b
+
+
+func _rover(n: String, t: Dictionary, _delta: float) -> void:
+	var rv = play.crew.rover()
+	if rv == null or rv.aboard:
+		_drop(n)
+		return
+	var c: Dictionary = play.crew.members()[n]
+	if t["stage"] == "go":
+		var door = _rover_door(n)
+		if door != null and _near(n, door, 1.6):
+			# in at the wheel, then straight to him
+			t["stage"] = "drive"
+			c["state"] = "in"
+			c["seat"] = 0
+			rv.seats[0] = n
+			(c["node"] as Node3D).visible = false
+			play.crew.orders.erase(n)
+			rv.drive_to(_cap2() + (Vector2(rv.position.x, rv.position.z) - _cap2()).normalized() * 6.0)
+	elif t["stage"] == "drive":
+		if rv.auto_to == null:
+			task.erase(n)
+			_say(n, "Rover's here, Captain. Get in!")
+
+
+# ------------------------------------------------------------------ Kaia (small: on her own)
+func _scout_look() -> void:
+	var s := best("scout", 30.0)
+	if s[0] == "":
+		return
+	var n: String = s[0]
+	var k: float = s[1]
+	var cp := _cap2()
+	# Scour ground before they see him
+	var cb = play.combat
+	if cb != null and not cb.cleared and not cb.in_fight():
+		var dc := cp.distance_to(V3Combat.CAMP)
+		if dc > SCOUT_CAMP_R * 2.5:
+			said.erase("scour_ground")
+		elif dc < SCOUT_CAMP_R * k and _once("scour_ground"):
+			_say(n, "Hold up, Captain. Fresh boot prints, and a lookout spot on that rise. Scour ground, about %d m %s." % [roundi(dc / 10.0) * 10, way(V3Combat.CAMP - cp)])
+			play.note("%s spotted the Scour camp ahead." % n)
+	# Kesh's prints on the find job
+	var j = play.jobs
+	if j != null and not j.kesh.is_empty() and j.kesh.get("state", "") == "lost":
+		var kp: Vector3 = (j.kesh["node"] as Node3D).global_position
+		var dk := cp.distance_to(Vector2(kp.x, kp.z))
+		if dk < 160.0 * k and dk > 50.0 and _once("kesh_tracks"):
+			_say(n, "Small boot prints here, a day old, one foot dragging. Kesh, I'd say. They go %s." % way(Vector2(kp.x, kp.z) - cp))
+		elif dk <= 50.0 and dk > 12.0 and _once("kesh_close"):
+			_say(n, "She sat down here a while. She's close now, %s." % way(Vector2(kp.x, kp.z) - cp))
+	# the way on in Lowhollow: when he stops to look about, she reads the draught
+	var cv = play.cave
+	if cv != null and cv.inside and _still_t > 4.0 and _once("cave_way", 60.0):
+		var to := _cave_goal()
+		if to != Vector2.INF and to.distance_to(cp) > 6.0:
+			_say(n, "Feel that draught? It comes from %s. The way on is that way, about %d m." % [way(to - cp), roundi(to.distance_to(cp) / 5.0) * 5]
+				if not to.is_equal_approx(PixelPlay.cave_mouth()) else "We've seen the deep end. The way out is %s, about %d m." % [way(to - cp), roundi(to.distance_to(cp) / 5.0) * 5])
+
+
+## where the way on leads in the cave: the survey camp until he has found it, then back out
+func _cave_goal() -> Vector2:
+	var spec: Dictionary = play.cave.spec() if play.cave.has_method("spec") else {}
+	if spec.is_empty():
+		return Vector2.INF
+	var cp: Array = spec.get("camp", [])
+	if cp.size() >= 2 and not play.kit.taken.has("cave_camp"):
+		return V3Cave.pt(float(cp[0]), float(cp[1]))
+	return PixelPlay.cave_mouth()
+
+
+# ------------------------------------------------------------------ in a fight (V3Combat asks)
+## a crewmate went down: the others are shaken unless Sefu is up and close to steady them
+func on_crew_down(dn: String) -> void:
+	var steady: bool = _free("Sefu") and dn != "Sefu" and _dist("Sefu") < 40.0
+	if steady:
+		_say("Sefu", "Steady! Keep firing, I've got %s." % dn)
+		return
+	for n in AWAY:
+		if n != dn and _free(n) and not military(n):
+			shaken[n] = SHAKEN_S
+
+
+## their aim (x hit chance) and how quick they shoot (x the time between shots)
+func aim_k(n: String) -> float:
+	return (1.35 if military(n) else 1.0) * (0.7 if shaken.has(n) else 1.0)
+
+
+func fire_k(n: String) -> float:
+	return (0.8 if military(n) else 1.0) * (1.6 if shaken.has(n) else 1.0)
+
+
+## x the raiders' chance to hit them (military use the ground)
+func hit_k(n: String) -> float:
+	return 0.75 if military(n) else 1.0
+
+
+# ------------------------------------------------------------------ outfits (sprites: world thread)
+func outfit_of(n: String) -> String:
+	return outfit.get(n, "clothes")
+
+
+func _outfits() -> void:
+	var deep = play.cave.get("deep") if play.cave != null else null
+	var bad: bool = deep != null and deep.in_bad_air
+	var cp := _cap2()
+	for n in AWAY:
+		var nd: Node3D = play.crew.node_of(n)
+		if nd == null:
+			continue
+		var p := Vector2(nd.global_position.x, nd.global_position.z)
+		var o := "clothes"
+		if bad and p.distance_to(cp) < 30.0:
+			o = "suit"                           # the foul air in the deep hall: sealed suits on their own air
+		elif p.distance_to(ValleyMap.WRECK) < 45.0:
+			o = "hazmat"                         # the wreck's leaking fuel and coolant
+		if outfit.get(n, "clothes") != o:
+			outfit[n] = o
+			var cs = play.crew.members()[n].get("cs")
+			if cs != null:
+				cs.set_meta("outfit", o)
+			outfit_changed.emit(n, o)
+
+
+# ------------------------------------------------------------------ rings
+## extra hold-ring items on a crew member's own ring
+func items_for(n: String) -> Array:
+	var out := []
+	if n == "Odile" and play.combat != null:
+		for dn in play.combat.crew_down:
+			if dn != "Odile" and not _task_on(dn):
+				out.append(["CARRY %s TO THE SHIP" % dn.to_upper(), "role_carry:" + dn, true])
+	if n == "Rook" and can_fetch_rover():
+		out.append(["BRING THE ROVER", "role_rover", true])
+	return out
+
+
+## on the captain's own ring: in a fight, Rook can be called for the rover without walking over to him
+func self_items() -> Array:
+	if play.combat != null and play.combat.in_fight() and can_fetch_rover():
+		return [["ROOK: BRING THE ROVER", "role_rover", true]]
+	return []
+
+
+func press(id: String) -> String:
+	var p := id.split(":")
+	match p[0]:
+		"role_carry":
+			return carry(p[1]) if p.size() > 1 else ""
+		"role_rover":
+			return fetch_rover()
+	return ""
+
+
+# ------------------------------------------------------------------ the save
+func save_state() -> Dictionary:
+	return {"items": has_item.duplicate(), "rope_by": rope_by.duplicate()}
+
+
+func load_state(d) -> void:
+	if typeof(d) == TYPE_DICTIONARY:
+		has_item = d.get("items", {})
+		rope_by = d.get("rope_by", {})
