@@ -19,6 +19,7 @@ extends Node3D
 const SPRITE := preload("res://shaders/sprite.gdshader")
 const GHOST := preload("res://shaders/sprite_ghost.gdshader")
 const UNDER := preload("res://shaders/sprite_under.gdshader")
+const SHADOW := preload("res://shaders/sprite_shadow.gdshader")
 const DIR := "res://people/captain/"
 const PXM := 80.0
 ## The move tables and the picking live in the shared animation library (mechanics/anim/move_book.gd), so the
@@ -77,6 +78,15 @@ var _dizzy_amt := 0.0           # 0..1, eases in and out with the dizzy state (c
 var _sway_t := 0.0
 var _umat: ShaderMaterial        # the under-water pass (next_pass of _mat)
 var _kick := 0.0                # extra camera lurch while a dizzy stumble plays
+## real shadows for everyone (Grigor 12-22 NOTE): the shown frame laid on the ground away from the light. The valley
+## sets the light each frame: the sun (towards it) and how strong its shadows are, and the lamps for the night
+static var sun := Vector3(0.5, 0.6, 0.3)
+static var sun_k := 0.85
+static var lamps: Array = []          # [position, reach m, power] (the glow lamps near the view)
+static var ground_at: Callable         # (x, z) -> ground height, for shadows across slopes
+var shadow_on := true
+var _shadow: MeshInstance3D
+var _smat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -100,6 +110,13 @@ func _ready() -> void:
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.top_level = true
 	add_child(_ghost)
+	_smat = ShaderMaterial.new()
+	_smat.shader = SHADOW
+	_shadow = MeshInstance3D.new()
+	_shadow.material_override = _smat
+	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shadow.top_level = true
+	add_child(_shadow)
 	_learn()
 	show_frame()
 
@@ -544,6 +561,7 @@ func show_frame() -> void:
 		mi.global_transform = Transform3D(cam_basis, foot + off)
 		mi.visible = shown
 	_ghost.visible = shown and ghost_on
+	_place_shadow(mv, sh, tex[0], fr, foot, cam_basis)
 	_mat.set_shader_parameter("col", tex[0])
 	_mat.set_shader_parameter("nrm", tex[1])
 	_mat.set_shader_parameter("prt", tex[2])
@@ -577,3 +595,57 @@ func show_frame() -> void:
 	_gmat.set_shader_parameter("sink", sink)
 	_gmat.set_shader_parameter("frame", fr)
 	_gmat.set_shader_parameter("push", push)   # same as the sprite, or in deep snow (push up to 2+ m) his own body reads as "in front"
+
+
+## the shadow card: the frame's picture height run out along the light over the ground (a standing picture seen from
+## the camera's 35 degrees is cos(35) of the person's real height), tilted to the ground at its tip
+func _place_shadow(mv: String, sh: Dictionary, col: Texture2D, fr: Vector4, foot: Vector3, cam_basis: Basis) -> void:
+	if _shadow == null:
+		return
+	var L := sun
+	var k := sun_k
+	var sunlit := 1.0
+	if k < 0.05 or L.y < 0.06 or indoor:
+		# no sun on them: the brightest lamp near their feet casts it (fading out towards the lamp's reach)
+		var best := 0.0
+		for l in lamps:
+			var lp: Vector3 = l[0]
+			var dd := Vector2(lp.x - foot.x, lp.z - foot.z).length()
+			var reach: float = l[1]
+			if dd < 0.6 or dd > reach:
+				continue
+			var st: float = float(l[2]) * pow(1.0 - dd / reach, 2.0)
+			if st > best:
+				best = st
+				L = (lp - foot).normalized()
+		k = clampf(best * 0.9, 0.0, 0.7)
+		sunlit = 0.0
+	if not shown or not shadow_on or k < 0.03:
+		_shadow.visible = false
+		return
+	var right := Vector3(cam_basis.x.x, 0.0, cam_basis.x.z).normalized()
+	var cos_e := maxf(cam_basis.y.y, 0.3)
+	var ly := maxf(L.y, 0.12)
+	var run := Vector3(-L.x, 0.0, -L.z) / ly / cos_e          # ground run per metre of picture height
+	var rl := run.length()
+	if rl > 3.2:
+		run *= 3.2 / rl
+	var cw := float(sh["cw"]) / PXM
+	var ch := float(sh["ch"]) / PXM
+	var cx := cw * 0.5 - float(sh["ax"]) / PXM
+	var cy := float(sh["ay"]) / PXM - ch * 0.5
+	var tip := foot + run * float(sh["ay"]) / PXM
+	if ground_at.is_valid():
+		var gy: float = ground_at.call(tip.x, tip.z)
+		if absf(gy - foot.y) < 3.0:
+			run.y = (gy - foot.y) / maxf(float(sh["ay"]) / PXM, 0.1)
+	var b := Basis(right, run, Vector3.UP)
+	_shadow.mesh = _quads[mv]
+	_shadow.global_transform = Transform3D(b, foot + right * cx + run * cy + Vector3(0.0, 0.04, 0.0))
+	_shadow.visible = true
+	_smat.set_shader_parameter("col", col)
+	_smat.set_shader_parameter("frame", fr)
+	_smat.set_shader_parameter("k", k)
+	_smat.set_shader_parameter("sunlit", sunlit)
+	_smat.set_shader_parameter("fade_len", clampf(1.6 / maxf(rl, 0.01), 0.0, 1.0))
+

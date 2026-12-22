@@ -63,7 +63,7 @@ func setup(m: Node3D) -> void:
 		["loiter", 108.6, -21.6, -0.5, 1, 7],
 	]
 	# the V1 FEEL switch's livelier market (Grigor 12-22): shoppers at the stalls, people crossing the street; only
-	# shown and moved while the switch is on (main.v1_on), or with link busy=1
+	# (the switch is gone, Grigor 12-22 22:56Z "not really doing it for me"): shown only with link busy=1
 	_busy = str(main.get("opts").get("busy", "0")) == "1"
 	for c in cast:
 		var p := Vector2(c[1], c[2])
@@ -159,7 +159,7 @@ func _process(delta: float) -> void:
 		if f.has("bld"):
 			f["node"].visible = wi != null and wi.is_inside(int(f["bld"]))
 	var cap_on: bool = main.captain.visible
-	var extras: bool = _busy or bool(main.get("v1_on"))
+	var extras: bool = _busy
 	for f in folk:
 		if f.has("extra"):
 			f["node"].visible = extras

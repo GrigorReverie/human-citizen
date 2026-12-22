@@ -146,7 +146,7 @@ try { if ((window.devicePixelRatio || 1) > 2 && !/[?&]dpr=3/.test(location.searc
 </script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck": 27595796,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck": 27606900,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -271,12 +271,7 @@ const engine = new Engine(GODOT_CONFIG);
 #hcfb-row button.main{background:#d9a441;border-color:#d9a441;color:#1b1b1b}
 #hcfb-row button:disabled{opacity:.45}
 #hcfb-msg{font-size:12px;margin-top:8px;min-height:16px;opacity:.85}
-#hcv1-btn{position:fixed;top:calc(env(safe-area-inset-top) + 44px);right:8px;z-index:20;display:none;align-items:center;
- padding:6px 11px;border-radius:16px;border:1px solid rgba(240,230,210,.35);background:rgba(18,20,24,.62);color:#efe6d4;
- font:600 11px/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-#hcv1-btn.on{background:#d9a441;border-color:#d9a441;color:#1b1b1b}
 </style>
-<div id="hcv1-btn" role="button" aria-label="Switch the V1 feel look on or off">V1 FEEL: OFF</div>
 <div id="hcfb-btn" role="button" aria-label="Send a note about this moment">&#9998; NOTE</div>
 <div id="hcfb-sheet" aria-live="polite">
  <img id="hcfb-img" alt="What the game showed">
@@ -295,12 +290,7 @@ const engine = new Engine(GODOT_CONFIG);
  var btn = $('hcfb-btn'), sheet = $('hcfb-sheet'), img = $('hcfb-img'), where = $('hcfb-where'), note = $('hcfb-note'), msg = $('hcfb-msg');
  var shot = null, state = {}, frames = 1, busy = false, recTimer = 0;
  var caps = {db: null, assets: null, comments: null};
- window.hcFb = { ready: function(){ btn.style.display = 'flex'; v1.style.display = 'flex'; } };
- // V1 FEEL switch (Grigor 12-22): the game reads window.hcV1 a few times a second; the fps line says "V1 feel" when on
- var v1 = document.getElementById('hcv1-btn');
- function v1show(){ var on = !!window.hcV1; v1.textContent = on ? 'V1 FEEL: ON' : 'V1 FEEL: OFF'; v1.classList.toggle('on', on); }
- v1.addEventListener('click', function(e){ e.preventDefault(); window.hcV1 = !window.hcV1; v1show(); });
- setInterval(v1show, 1000);
+ window.hcFb = { ready: function(){ btn.style.display = 'flex'; } };
  function useCaps(){
   if (!window.claude || !window.claude.use) return;
   ['db', 'assets', 'comments'].forEach(function(n){ window.claude.use(n).then(function(x){ caps[n] = x; }, function(){}); });

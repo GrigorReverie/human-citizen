@@ -46,10 +46,13 @@ void vertex() {
 	float t = TIME;
 	// only swaying things (grass, brush) bend away from people and the ship's downwash. Grigor 12-21 (recordings at
 	// Widow's Gate and in the cantina): stiff pictures bent too, so a whole building sheared while he walked by
-	vec2 bend = push_bend(base.xz) * 0.9 * (1.0 - stiff);
+	// Grigor 12-22: "when I walk and bump against tall trees, they move" - only plants up to about head height give
+	// way to people, the rover and the downwash; trees just sway in the wind
+	float small = 1.0 - smoothstep(1.6, 3.0, hgt);
+	vec2 bend = push_bend(base.xz) * 0.9 * (1.0 - stiff) * small;
 	float sx = wind_sway(base.xz, t + COLOR.g * 6.28) * sway * 0.35;
 	// run over (trail map): a swaying plant lies down flat and leans away, then stands back up over a minute or so
-	float tr = sway > 0.01 ? trail_trample(base.xz) : 0.0;
+	float tr = sway > 0.01 ? trail_trample(base.xz) * small : 0.0;
 	crushed = tr;
 	vy *= 1.0 - 0.72 * tr;
 	vec3 wv = base + R * (VERTEX.x * w * (1.0 + 0.35 * tr)) + U * (vy * hp);
@@ -89,6 +92,13 @@ void fragment() {
 	nxy.x *= sign(nflip + 0.0001);
 	float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(nxy, nz, 0.0)).xyz);
+	// swaying plants are thin blades whose baked normals point every way, many straight down at the roots: lit by
+	// them, the lower half of every grass tuft went black (Grigor 12-22 NOTE in the clearing). Foliage takes a soft
+	// normal: mostly up and towards the camera, a little of its own for texture
+	if (stiff < 0.5) {
+		vec3 tcam = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
+		n = normalize(mix(n, normalize(vec3(0.0, 1.0, 0.0) + tcam * 0.45), 0.7));
+	}
 	vec3 wp = base + axr * local_x + vec3(0.0, t.b * hgt + 0.15, 0.0);
 	if (front > 0.01) {
 		// a building: its visible walls and roof edge stand out towards the camera (ground direction of the view)
@@ -142,7 +152,14 @@ void fragment() {
 			// references: marched pixel by pixel against their own top-down heights, the low sun split the pods and
 			// hull into pale and dark blots (Grigor 12-21 "white shadows on the ship"). The whole picture takes one
 			// light: in the open, or in the shade of something taller (a mesa, a cliff at dusk).
-			vis = px_sun(base + vec3(0.0, hgt + 1.0, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(base.xz);
+			// Grigor 12-22 flight video ("flickering"): the flying Brask flashed between lit and shaded over the forest.
+			// Her one sample point sat high above the trees but read the ground's still shade mask (the dappled
+			// shadows under the canopy), so she took every tree shadow she passed over. A point well above everything
+			// under it is in the sun (only the clouds shade it).
+			vec3 sp = base + vec3(0.0, hgt + 1.0, 0.0);
+			vec2 suv = (sp.xz - hf_rect.xy) / hf_rect.z;
+			bool high = hf_mode > 0.5 && suv.x > 0.0 && suv.y > 0.0 && suv.x < 1.0 && suv.y < 1.0 && sp.y > hf_receiver(suv, sp.xz) + 4.0;
+			vis = (high ? 1.0 : px_sun(sp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy)) * cloud_shade(base.xz);
 		} else {
 			vis = px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 		}

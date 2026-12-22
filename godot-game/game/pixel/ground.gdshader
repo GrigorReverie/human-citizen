@@ -50,6 +50,13 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * vp;
 }
 
+// a hash that holds its randomness on phone GPUs for the meadow's fine cells (no sin of big numbers)
+float gr_hash(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
 vec3 lin(vec3 c) {
 	return pow(c, vec3(2.2));
 }
@@ -125,19 +132,83 @@ void fragment() {
 	moss *= 1.0 + (s1 - 0.5) * 0.12 * detail;
 	moss = mix(moss, vec3(0.52, 0.52, 0.30), step(0.975, s1) * detail);
 	c = mix(c, moss, smoothstep(0.25, 0.75, k.r));
-	// the clearing: a meadow of short grass, blades as light and dark flecks, flowers here and there
+	// the clearing (Grigor 12-22 NOTE: "the grass seems repetitive and not really showing grass details"): a meadow
+	// drawn the way pixel artists draw grass, in screen columns one art pixel wide: blades as short upright strokes,
+	// lit at the tip and dark at the root, so the field reads as grass and not as noise. Over that: long-grass and
+	// short-grass patches, lush and dry swathes, clumps that stand up with a shadow at their foot, a few bare scuffs,
+	// clover, and flowers that grow in clusters of one colour. The 0.25 m world stipple is gone here (it drew a grid
+	// of diamonds under the 45-degree camera).
 	float md = length(xz - meadow.xy);
 	float mk = smoothstep(meadow.z + 12.0, meadow.z - 14.0, md + (b1 - 0.5) * 16.0);
 	if (mk > 0.0) {
-		vec3 gr = mix(vec3(0.40, 0.52, 0.23), vec3(0.50, 0.60, 0.27), b1);
-		gr = mix(gr, vec3(0.34, 0.45, 0.21), smoothstep(0.5, 0.8, b2) * 0.6);
-		float bl = px_hash(q + 5.0);
-		gr = mix(gr, gr * 1.22, step(0.72, bl) * detail);
-		gr = mix(gr, gr * 0.78, step(bl, 0.18) * detail);
-		float fl = px_hash(floor(xz * 4.0) + 31.0);
-		gr = mix(gr, vec3(0.92, 0.86, 0.55), step(0.994, fl) * detail);
-		gr = mix(gr, vec3(0.80, 0.55, 0.75), step(0.9965, px_hash(floor(xz * 4.0) + 63.0)) * detail);
-		c = mix(c, gr, mk);
+		vec2 mq = xz - meadow.xy;                 // small numbers: the hashes hold on phone GPUs
+		vec2 sr = normalize(INV_VIEW_MATRIX[0].xz);
+		vec2 su = -normalize(INV_VIEW_MATRIX[2].xz);      // screen up, on the ground
+		vec2 sv = vec2(dot(mq, sr), dot(mq, su));
+		float edge_t = smoothstep(meadow.z - 16.0, meadow.z + 4.0, md);      // long grass towards the trees
+		float lush = smoothstep(0.3, 0.75, px_noise(mq / 7.0 + 11.0 + b1 * 1.5));
+		float dry = smoothstep(0.55, 0.85, px_noise(mq / 12.0 + 41.0 + b2)) * (1.0 - edge_t * 0.6);
+		float tall = clamp(smoothstep(0.5, 0.78, px_noise(mq / 5.0 + 23.0 + b2 * 2.0)) + edge_t, 0.0, 1.0);
+		float bare = smoothstep(0.8, 0.9, px_noise(mq / 3.2 + 71.0)) * (1.0 - tall) * (1.0 - edge_t);
+		vec3 gr = mix(vec3(0.43, 0.56, 0.24), vec3(0.32, 0.48, 0.19), lush);
+		gr = mix(gr, vec3(0.58, 0.58, 0.31), dry * 0.7);
+		gr = mix(gr, gr * vec3(0.90, 0.94, 0.88), tall * 0.5);      // long grass holds more shade
+		// blades: columns one art pixel wide; each column is a run of strokes, short ones or long ones by patch
+		float colw = 0.06;
+		float ci = floor(sv.x / colw);
+		float long_col = step(gr_hash(vec2(ci, 7.0)), tall * 0.85);
+		float bl_len = mix(0.13, 0.30, long_col);
+		float vv = sv.y / bl_len + gr_hash(vec2(ci, 3.0)) * 5.0;
+		float seg = floor(vv);
+		float ft = fract(vv);                              // 0 at the root (screen down), 1 at the tip
+		float hb = gr_hash(vec2(ci, seg));
+		float is_blade = step(0.22 + 0.25 * bare, hb);
+		float tone = mix(0.80, 1.16, smoothstep(0.15, 0.95, ft));
+		tone = mix(0.84, tone, is_blade);
+		tone *= 0.97 + 0.06 * gr_hash(vec2(ci, seg + 91.0));
+		vec3 gpx = gr * mix(1.0, tone, detail);
+		// a blade here and there that has gone straw or stays bright young green
+		float odd = gr_hash(vec2(ci, seg + 17.0));
+		gpx = mix(gpx, mix(gr, vec3(0.70, 0.66, 0.40), 0.6) * (0.85 + 0.2 * ft), step(0.985 - dry * 0.05, odd) * is_blade * detail);
+		gpx = mix(gpx, vec3(0.55, 0.70, 0.30) * (0.85 + 0.25 * ft), step(odd, 0.03 + lush * 0.03) * is_blade * detail);
+		// clumps: tufts that stand up out of the sward (lighter, longer) with a shadow at their foot
+		vec2 cc = sv / vec2(0.9, 0.75);
+		vec2 cid = floor(cc);
+		vec2 cf = fract(cc) - 0.5;
+		vec2 jit = vec2(gr_hash(cid + 5.0), gr_hash(cid + 9.0)) - 0.5;
+		float cr = mix(0.16, 0.34, gr_hash(cid + 13.0)) * (0.6 + 0.6 * tall);
+		vec2 dq = (cf - jit * 0.5) * vec2(0.9, 0.75);
+		float has = step(gr_hash(cid + 21.0), 0.25 + 0.55 * tall) * (1.0 - bare);
+		// each column of the clump is a blade of its own height: a spiky top, not an oval
+		float xr = dq.x / cr;
+		float top = cr * (0.35 + 0.75 * gr_hash(vec2(ci, cid.y * 7.0 + cid.x))) * max(0.0, 1.0 - xr * xr);
+		float body = step(abs(xr), 1.0) * step(-cr * 0.45, dq.y) * step(dq.y, top);
+		float foot = step(abs(xr), 1.1) * step(-cr * 0.8, dq.y) * step(dq.y, -cr * 0.45) * (1.0 - body);
+		float up_t = clamp((dq.y + cr * 0.45) / max(top + cr * 0.45, 0.01), 0.0, 1.0);
+		float alt = 0.93 + 0.1 * step(0.5, fract(ci * 0.5));       // neighbouring blades a shade apart
+		gpx = mix(gpx, gpx * 0.76, foot * has * detail);
+		gpx = mix(gpx, gr * mix(0.82, 1.26, up_t) * alt, body * has * detail);
+		// bare scuffs: dry loam with a few stalks
+		vec3 loam = vec3(0.47, 0.39, 0.27) * (0.92 + 0.12 * gr_hash(floor(sv / 0.06)));
+		gpx = mix(gpx, loam, bare * (1.0 - is_blade * 0.6) * detail);
+		// clover in the lush, damp parts: little round leaves a shade bluer, a light pixel on each
+		vec2 kc = floor(sv / vec2(0.06, 0.07));
+		float clv = smoothstep(0.62, 0.8, px_noise(mq / 2.6 + 131.0)) * lush * (1.0 - tall);
+		float kh = gr_hash(kc + 41.0);
+		gpx = mix(gpx, vec3(0.34, 0.50, 0.24) * (0.9 + 0.2 * step(0.85, kh)), step(kh, clv * 0.7) * detail);
+		// flowers in clusters, one colour to a cluster (white, yellow, violet, pink), a dark pixel of stem under each
+		float fm = smoothstep(0.6, 0.8, px_noise(mq / 4.5 + 91.0));
+		vec2 fcell = vec2(0.24, 0.22);
+		vec2 fcid = floor(sv / fcell);
+		vec2 foff = vec2(gr_hash(fcid + 71.0), gr_hash(fcid + 77.0)) * (fcell - vec2(0.07, 0.12));
+		vec2 fl_ = sv - fcid * fcell - foff;          // 0..: the flower's own little box
+		float fh = gr_hash(fcid + 57.0);
+		float fon = step(fh, fm * 0.5) * step(0.0, fl_.x) * step(fl_.x, 0.06) * step(0.0, fl_.y);
+		float hue = gr_hash(floor(mq / 6.0) + 3.0);
+		vec3 fcol = hue < 0.3 ? vec3(0.95, 0.94, 0.86) : (hue < 0.6 ? vec3(0.97, 0.82, 0.30) : (hue < 0.85 ? vec3(0.70, 0.52, 0.86) : vec3(0.93, 0.60, 0.70)));
+		gpx = mix(gpx, gpx * 0.6, fon * step(fl_.y, 0.06) * detail);
+		gpx = mix(gpx, fcol * (0.9 + 0.15 * gr_hash(fcid + 3.0)), fon * step(0.06, fl_.y) * step(fl_.y, 0.12) * detail);
+		c = mix(c, gpx, mk);
 	}
 	// worn path
 	c = mix(c, c * vec3(1.05, 0.99, 0.92) + vec3(0.03, 0.025, 0.01), k.a * 0.8);

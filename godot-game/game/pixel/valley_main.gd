@@ -122,6 +122,7 @@ func _ready() -> void:
 	add_child(ground)
 	ground.overlay = _ship_floor
 	ground.setup("res://pixel/valley/valley_h.png", "res://pixel/valley/valley_k.png", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D), Vector2(ValleyMap.H0, ValleyMap.H1))
+	CaptainSprite.ground_at = func(x: float, z: float) -> float: return ground.height_at(x, z)
 	pieces = PixelPieces.new()
 	pieces.name = "Pieces"
 	pieces.hmat = hf.material
@@ -169,8 +170,6 @@ func _ready() -> void:
 	pixel = PixelLook.new()
 	add_child(pixel)
 	pixel.setup(self, opts)
-	if opts.get("v1look", "0") == "2":      # the still's full-screen version (look tests only)
-		_v1look()
 	# speed round 1 (12-19): phones draw at most 30 frames a second, and 20 while nothing moves (link fps=, idle=)
 	var cap := FrameCap.new()
 	cap.name = "FrameCap"
@@ -206,8 +205,6 @@ func _ready() -> void:
 		folk.name = "Townsfolk"
 		add_child(folk)
 		folk.setup(self)
-	if opts.get("v1look", "0") == "1":
-		set_v1.call_deferred(true)
 	_pieces_mats = pieces.materials() + ground.materials()
 	hour = float(opts.get("t", "19.2"))
 	time_run = opts.get("time_run", "1") != "0"
@@ -411,6 +408,11 @@ func _day(delta: float) -> void:
 	var k := _key(hour)
 	_sun = d
 	RenderingServer.global_shader_parameter_set("sun_dir", d)
+	CaptainSprite.sun = d
+	CaptainSprite.sun_k = 0.3 if e < -0.02 else 0.85 * clampf(e * 6.0 + 0.2, 0.0, 1.0)     # faint moon shadows at night
+	if opts.get("pshadow", "1") == "0":
+		CaptainSprite.sun_k = 0.0
+		CaptainSprite.lamps = []
 	RenderingServer.global_shader_parameter_set("sun_color", k[1])
 	RenderingServer.global_shader_parameter_set("sky_color", k[2])
 	RenderingServer.global_shader_parameter_set("shade_color", k[3])
@@ -516,7 +518,15 @@ func _shared(delta: float) -> void:
 		m.set_shader_parameter("cloud", Vector4(_cloud_off.x, _cloud_off.y, 0.35, 0.28 * (1.0 - night)))
 		m.set_shader_parameter("pushers", push)
 		m.set_shader_parameter("night", night)
-	RenderingServer.global_shader_parameter_set("cap0", Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, 0.3) if captain.visible else Vector4.ZERO)
+	# people's shadows are their own pictures now (CaptainSprite._place_shadow, Grigor 12-22 NOTE); the captain's old
+	# capsule is off (link capsule=1 brings it back)
+	RenderingServer.global_shader_parameter_set("cap0", Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, 0.3) if captain.visible and opts.get("capsule", "0") == "1" else Vector4.ZERO)
+	var sl := []
+	for i in mini(16, lamps.size()):
+		var l: Array = lamps[i][1]
+		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
+		sl.append([l[0], float(l[2]), (c.r + c.g + c.b) / 3.0])
+	CaptainSprite.lamps = sl if opts.get("pshadow", "1") != "0" else []
 
 
 func _make_fx() -> void:
@@ -1303,7 +1313,6 @@ func _solid(p: Vector3) -> bool:
 
 
 func _process(delta: float) -> void:
-	_v1_tick(delta)
 	_keys()
 	if ctl:
 		ctl.pre(delta)
@@ -1327,7 +1336,7 @@ func _process(delta: float) -> void:
 	_flies.emitting = night > 0.6 and wet_near
 	_flies.visible = night > 0.5
 	if hud:
-		hud.readout = "" if not show_readout else ("V1 feel · " if v1_on else "") + "%d fps · %d draws · %d drawn · %d MB · %02d:%02d" % [Engine.get_frames_per_second(),
+		hud.readout = "" if not show_readout else "%d fps · %d draws · %d drawn · %d MB · %02d:%02d" % [Engine.get_frames_per_second(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(hour), int(fmod(hour, 1.0) * 60.0)]
 		hud.readout2 = feedback.info_line() if show_readout and feedback != null and feedback.on else ""
@@ -2651,84 +2660,4 @@ func _tap_play(p: Vector2) -> bool:
 			return true
 	_play_press(best)
 	return true
-
-
-## look test (Grigor 12-22 06:54Z, the "middle way"): V1's colours, thin ink edges, dust in the air over today's pixel
-## art, one screen pass (shaders/v1_feel.gdshader). Link v1look=1; ink= grade= dust= 0..1 tune the parts.
-var _v1_mat: ShaderMaterial
-func _v1look() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "V1Feel"
-	layer.layer = 0
-	var r := ColorRect.new()
-	r.set_anchors_preset(Control.PRESET_FULL_RECT)
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_v1_mat = ShaderMaterial.new()
-	_v1_mat.shader = load("res://shaders/v1_feel.gdshader")
-	for k in ["ink", "grade", "dust"]:
-		if opts.has(k):
-			_v1_mat.set_shader_parameter(k if k != "grade" else "grade_k", float(opts[k]))
-	r.material = _v1_mat
-	layer.add_child(r)
-	add_child(layer)
-	var t := Timer.new()
-	t.wait_time = 0.1
-	t.autostart = true
-	t.timeout.connect(func():
-		var ls: Vector2 = pixel.low_size() if pixel.pix != 0 else Vector2(get_viewport().size)
-		_v1_mat.set_shader_parameter("low_size", ls)
-		var cam: Camera3D = rig.camera
-		var texel: float = cam.size / ls.y
-		_v1_mat.set_shader_parameter("drift", Vector2(cam.global_position.dot(cam.global_basis.x), -cam.global_position.dot(cam.global_basis.y)) / texel))
-	add_child(t)
-
-
-## V1 FEEL switch (Grigor 12-22 07:02Z, "Yes, try it on my phone"): the light pass at art-pixel size (shaders/
-## v1_feel_3d.gdshader on a quad on the camera) + a busier market. Off by default; link v1look=1 starts with it on;
-## the test page's V1 FEEL button flips window.hcV1. The fps line says which look is on.
-var v1_on := false
-var _v1q: MeshInstance3D
-var _v1_poll := 0.0
-func set_v1(on: bool) -> void:
-	if _v1q == null:
-		_v1q = MeshInstance3D.new()
-		_v1q.name = "V1Feel"
-		var q := QuadMesh.new()
-		q.size = Vector2(2, 2)
-		_v1q.mesh = q
-		_v1q.custom_aabb = AABB(Vector3(-1e5, -1e5, -1e5), Vector3(2e5, 2e5, 2e5))
-		_v1q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/v1_feel_3d.gdshader")
-		m.render_priority = 127
-		for k in ["ink", "grade", "dust"]:
-			if opts.has(k):
-				m.set_shader_parameter(k if k != "grade" else "grade_k", float(opts[k]))
-		_v1q.material_override = m
-		rig.camera.add_child(_v1q)
-		_v1q.position = Vector3(0, 0, -1)
-	v1_on = on
-	_v1q.visible = on
-	if folk and folk.has_method("show_extras"):
-		folk.show_extras(on)
-
-
-func _v1_tick(delta: float) -> void:
-	if _v1q != null and v1_on:
-		var cam: Camera3D = rig.camera
-		var ls: Vector2 = pixel.low_size() if pixel.pix != 0 else Vector2(get_viewport().size)
-		var texel: float = cam.size / maxf(ls.y, 1.0)
-		(_v1q.material_override as ShaderMaterial).set_shader_parameter("drift",
-			Vector2(cam.global_position.dot(cam.global_basis.x), -cam.global_position.dot(cam.global_basis.y)) / texel)
-	if not OS.has_feature("web"):
-		return
-	_v1_poll -= delta
-	if _v1_poll > 0.0:
-		return
-	_v1_poll = 0.4
-	var w = JavaScriptBridge.eval("window.hcV1 === undefined ? -1 : (window.hcV1 ? 1 : 0)", true)
-	if w == null or int(w) < 0:
-		JavaScriptBridge.eval("window.hcV1 = %s;" % ("true" if v1_on else "false"), true)
-	elif (int(w) == 1) != v1_on:
-		set_v1(int(w) == 1)
 
