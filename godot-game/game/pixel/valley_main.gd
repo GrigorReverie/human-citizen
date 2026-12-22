@@ -115,6 +115,7 @@ func _ready() -> void:
 	add_child(ground)
 	ground.overlay = _ship_floor
 	ground.setup("res://pixel/valley/valley_h.png", "res://pixel/valley/valley_k.png", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D), Vector2(ValleyMap.H0, ValleyMap.H1))
+	CaptainSprite.ground_at = func(x: float, z: float) -> float: return ground.height_at(x, z)
 	pieces = PixelPieces.new()
 	pieces.name = "Pieces"
 	pieces.hmat = hf.material
@@ -398,6 +399,11 @@ func _day(delta: float) -> void:
 	var k := _key(hour)
 	_sun = d
 	RenderingServer.global_shader_parameter_set("sun_dir", d)
+	CaptainSprite.sun = d
+	CaptainSprite.sun_k = 0.3 if e < -0.02 else 0.85 * clampf(e * 6.0 + 0.2, 0.0, 1.0)     # faint moon shadows at night
+	if opts.get("pshadow", "1") == "0":
+		CaptainSprite.sun_k = 0.0
+		CaptainSprite.lamps = []
 	RenderingServer.global_shader_parameter_set("sun_color", k[1])
 	RenderingServer.global_shader_parameter_set("sky_color", k[2])
 	RenderingServer.global_shader_parameter_set("shade_color", k[3])
@@ -503,7 +509,15 @@ func _shared(delta: float) -> void:
 		m.set_shader_parameter("cloud", Vector4(_cloud_off.x, _cloud_off.y, 0.35, 0.28 * (1.0 - night)))
 		m.set_shader_parameter("pushers", push)
 		m.set_shader_parameter("night", night)
-	RenderingServer.global_shader_parameter_set("cap0", Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, 0.3) if captain.visible else Vector4.ZERO)
+	# people's shadows are their own pictures now (CaptainSprite._place_shadow, Grigor 12-22 NOTE); the captain's old
+	# capsule is off (link capsule=1 brings it back)
+	RenderingServer.global_shader_parameter_set("cap0", Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, 0.3) if captain.visible and opts.get("capsule", "0") == "1" else Vector4.ZERO)
+	var sl := []
+	for i in mini(16, lamps.size()):
+		var l: Array = lamps[i][1]
+		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
+		sl.append([l[0], float(l[2]), (c.r + c.g + c.b) / 3.0])
+	CaptainSprite.lamps = sl if opts.get("pshadow", "1") != "0" else []
 
 
 func _make_fx() -> void:
