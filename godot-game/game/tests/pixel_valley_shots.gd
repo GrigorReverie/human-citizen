@@ -27,6 +27,8 @@ var SHOTS := [
 	["note_up_b", {"t": "4.5", "at": "249,-282", "zoom": "40", "rover_at": "249,-282", "rover_h": "4.7124", "drive": "1"}],
 	["note_cave_off", {"t": "23.2", "at": "442,-78", "zoom": "16", "torchoff": "1"}],
 	["note_cave_s", {"t": "23.2", "at": "442,-78", "zoom": "16", "face": "0,1"}],
+	["ill_px", {"t": "15", "at": "104,-19", "zoom": "30", "face": "0.6,1"}],
+	["ill_full", {"t": "15", "at": "104,-19", "zoom": "30", "face": "0.6,1", "pix": "0"}],
 	["outfit_armour", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "armour", "face": "-0.8,1"}],
 	["outfit_hazmat", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "hazmat", "face": "-0.8,1"}],
 	["outfit_none", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "clothes", "face": "-0.8,1"}],
@@ -287,6 +289,9 @@ func _process(_d):
 	if SHOTS[i][1].has("pos") and f > 5:
 		var pc: PackedStringArray = str(SHOTS[i][1]["pos"]).split(",")
 		main.captain.global_position = Vector3(float(pc[0]), main.captain.global_position.y, float(pc[1]))
+	if SHOTS[i][1].get("pix", "") == "0":      # full resolution: hold the scale against the quality governor
+		root.scaling_3d_scale = 1.0
+		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	if SHOTS[i][1].has("outfit") and f > 3 and main.get("cs") != null:
 		main.cs.set_meta("outfit", SHOTS[i][1]["outfit"])
 	if SHOTS[i][1].get("torchoff", "") == "1" and f > 5:
