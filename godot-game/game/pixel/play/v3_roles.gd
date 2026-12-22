@@ -76,6 +76,9 @@ var _clock := 0.0
 var _look_t := 0.0
 var _still_t := 0.0
 var rope_by := {}             ## "pit" | "ledge" -> "Odile" when her line hangs there
+var odile_load := Items.Store.new("Odile's pack", 12)   ## what Odile carries for him (TAKE SOME WEIGHT)
+const SCOUT_AHEAD := 30.0     # Kaia goes this far ahead, looks, reports, comes back
+const SCOUT_S := 30.0         # gives up and reports from where she is after this long
 signal outfit_changed(n: String, o: String)
 
 
@@ -260,6 +263,8 @@ func goal(n: String) -> Variant:
 			return nd2.global_position if nd2 != null else null
 		"rover":
 			return _rover_door(n)
+		"scout":
+			return t["at"] if t.get("stage", "") == "go" else main.captain.global_position
 	return null
 
 
@@ -331,6 +336,15 @@ func _run(n: String, delta: float) -> void:
 			_carry(n, t, delta)
 		"rover":
 			_rover(n, t, delta)
+		"scout":
+			t["t"] = float(t["t"]) + delta
+			if t["stage"] == "go" and (_near(n, t["at"], 3.0) or float(t["t"]) > SCOUT_S):
+				t["stage"] = "look"
+				t["t"] = 0.0
+			elif t["stage"] == "look" and float(t["t"]) > 2.5:
+				_say(n, _scout_report(n))
+				task.erase(n)
+				play.crew.orders[n] = "follow"
 
 
 func _drop(n: String) -> void:
@@ -546,13 +560,33 @@ func _outfits() -> void:
 
 
 # ------------------------------------------------------------------ rings
-## extra hold-ring items on a crew member's own ring
+## a crew member's own orders, by what they are good at (Grigor 12-22 20:57Z: "give them orders specific to their
+## skills"): on their ring in the live view and on their row in the device's crew page. [label, press id, main]
 func items_for(n: String) -> Array:
 	var out := []
+	var fight: bool = play.combat != null and play.combat.in_fight()
+	# medics: Sefu (full), Mira (first aid, while she has her med pouch)
+	if skill(n, "medic") > 0.0:
+		if _hurt() and not _task_on("captain"):
+			out.append(["PATCH ME UP", "role_treat:" + n, true])
+		if play.combat != null:
+			for dn in play.combat.crew_down:
+				if dn != n and not _task_on(dn) and (not fight or ROSTER[n].get("combat_medic", false)):
+					out.append(["HELP %s" % dn.to_upper(), "role_revive:%s:%s" % [n, dn], true])
 	if n == "Odile" and play.combat != null:
 		for dn in play.combat.crew_down:
 			if dn != "Odile" and not _task_on(dn):
 				out.append(["CARRY %s TO THE SHIP" % dn.to_upper(), "role_carry:" + dn, true])
+	if n == "Odile" and not fight:
+		if odile_load.used() < odile_load.cap and play.kit.pack.store.used() > 0:
+			out.append(["TAKE SOME WEIGHT", "role_load", false])
+		if odile_load.used() > 0:
+			out.append(["GIVE IT BACK", "role_unload", false])
+	if n == "Mira":
+		out.append(["CHECK THE AIR", "role_air", false])
+	if n == "Kaia" and not fight:
+		out.append(["SCOUT AHEAD", "role_scout", true])
+		out.append(["SURVEY THAT WAY", "role_survey", false])
 	if n == "Rook" and can_fetch_rover():
 		out.append(["BRING THE ROVER", "role_rover", true])
 	return out
@@ -572,15 +606,182 @@ func press(id: String) -> String:
 			return carry(p[1]) if p.size() > 1 else ""
 		"role_rover":
 			return fetch_rover()
+		"role_treat":
+			return treat_me(p[1]) if p.size() > 1 else ""
+		"role_revive":
+			return revive(p[1], p[2]) if p.size() > 2 else ""
+		"role_load":
+			return take_load()
+		"role_unload":
+			return give_back()
+		"role_air":
+			return check_air()
+		"role_scout":
+			return scout()
+		"role_survey":
+			return survey()
+	return ""
+
+
+## put them on an order if they stand about (a task needs them on one)
+func _ready_for(n: String) -> bool:
+	var c: Dictionary = play.crew.members().get(n, {})
+	if c.is_empty() or _down(n) or c["state"] == "in" or c["state"] == "walk" or play.crew.flown.has(n):
+		return false
+	if not play.crew.orders.has(n):
+		play.crew.orders[n] = "follow"
+		c["state"] = "order"
+	return (c["node"] as Node3D).visible
+
+
+func treat_me(n: String) -> String:
+	if not _hurt():
+		_say(n, "You look fine to me, Captain.")
+		return ""
+	if not _ready_for(n):
+		return "%s can't get to you." % n
+	_drop(n)
+	var k := skill(n, "medic")
+	task[n] = {"kind": "treat", "who": "captain", "t": 0.0, "k": k}
+	_say(n, "Stand still, Captain. I'm coming to you." if k >= 1.0 else "I'll do what I can. Stand still.")
+	return ""
+
+
+func revive(n: String, dn: String) -> String:
+	if not _down(dn) or not _ready_for(n):
+		return ""
+	_drop(n)
+	task[n] = {"kind": "revive", "who": dn, "t": 0.0, "k": skill(n, "medic")}
+	_say(n, "Going to %s!" % dn)
+	return ""
+
+
+## Odile takes the heaviest things off him until her pack is full (she has a field pack of her own)
+func take_load() -> String:
+	if not _free("Odile") or _dist("Odile") > 12.0:
+		return "Odile needs to be with you to take anything."
+	var his: Items.Store = play.kit.pack.store
+	var on: Dictionary = play.kit._equipped_counts()
+	# he keeps what he needs at hand: water, the med kit, his gun and its magazines
+	var ids := his.items.keys().filter(func(id): return his.count(id) > int(on.get(id, 0)) and not id in ["water", "medkit", "sidearm", "ammo"])
+	ids.sort_custom(func(a, b): return Items.kg_of(a) * Items.size_of(a) > Items.kg_of(b) * Items.size_of(b))
+	var kg := 0.0
+	for id in ids:
+		var n: int = his.count(id) - int(on.get(id, 0))
+		var k := Items.move(his, odile_load, id, n)
+		kg += k * Items.kg_of(id)
+	if kg <= 0.0:
+		return "Her pack is full."
+	_say("Odile", "Give it here. I've got %.1f kg of yours." % kg)
+	return ""
+
+
+func give_back() -> String:
+	if not _free("Odile") or _dist("Odile") > 12.0:
+		return "Odile is too far off."
+	var back := 0
+	for e in odile_load.list():
+		back += Items.move(odile_load, play.kit.pack.store, e[0], e[1])
+	_say("Odile", "Here you go." if odile_load.used() == 0 else "Your pack's full. I'll hang on to the rest.")
+	return ""
+
+
+## Mira reads the air: bad air in the deep hall, wreck fumes, heat or cold
+func check_air() -> String:
+	if not _free("Mira") or _dist("Mira") > 40.0:
+		return "Mira isn't close enough to read the air."
+	var cp := _cap2()
+	var dp = play.cave.get("deep") if play.cave != null else null
+	var line := ""
+	if dp != null and (dp.in_bad_air or float(dp.air) < 0.95):
+		line = "Bad air, Captain. Stale, no oxygen in it. Out, or on a can, now."
+	elif cp.distance_to(ValleyMap.WRECK) < 70.0:
+		line = "Fumes off that wreck. Hazmat on before we get any closer."
+	else:
+		var t: float = play.body.temp() if play.body != null else 20.0
+		line = "Air's clean. %d °C." % roundi(t)
+		if t > 34.0:
+			line += " Hot. Drink before you're thirsty."
+		elif t < 4.0:
+			line += " Cold. Keep moving, or get by a fire."
+	_say("Mira", line)
+	return ""
+
+
+## Kaia goes on ahead the way he faces, has a look round, reports, comes back
+func scout() -> String:
+	if not _ready_for("Kaia"):
+		return "Kaia isn't out here."
+	_drop("Kaia")
+	var f: Vector2 = main.captain.facing
+	if f.length() < 0.1:
+		f = Vector2(0, -1)
+	var at2 := _cap2() + f.normalized() * SCOUT_AHEAD
+	var at := Vector3(at2.x, main.captain.global_position.y, at2.y)
+	task["Kaia"] = {"kind": "scout", "who": "ahead", "t": 0.0, "stage": "go", "at": at}
+	_say("Kaia", "Going ahead. Wait for my word.")
+	return ""
+
+
+func _scout_report(n: String) -> String:
+	var nd: Node3D = play.crew.node_of(n)
+	var here := Vector2(nd.global_position.x, nd.global_position.z) if nd != null else _cap2()
+	var cb = play.combat
+	if cb != null and not cb.cleared and here.distance_to(V3Combat.CAMP) < 220.0:
+		return "Scour ground, %d m %s. Lookouts on the rise. Go quiet." % [roundi(here.distance_to(V3Combat.CAMP) / 10.0) * 10, way(V3Combat.CAMP - _cap2())]
+	var w = play.world
+	if w != null:
+		var best_d := 260.0
+		var best_n := ""
+		var best_p := Vector2.ZERO
+		for id in w.PLACES:
+			var pp: Vector2 = w.PLACES[id]["at"]
+			var d := here.distance_to(pp)
+			if d < best_d:
+				best_d = d
+				best_n = String(w.PLACES[id]["name"])
+				best_p = pp
+		if best_n != "":
+			return "Clear ahead. %s is %d m %s." % [best_n, roundi(best_d / 10.0) * 10, way(best_p - _cap2())]
+	return "Clear ahead. Nothing moving, good footing."
+
+
+## Kaia's own scanner: the long narrow scan the way he faces, half again as far as his hand scanner, no scanner needed
+func survey() -> String:
+	if not _free("Kaia") or _dist("Kaia") > 40.0:
+		return "Kaia isn't close enough."
+	var w = play.world
+	if w == null:
+		return ""
+	if not w._signal():
+		_say("Kaia", "No signal under the rock.")
+		return ""
+	var here := _cap2()
+	var face: Vector2 = main.captain.facing
+	var found := []
+	for id in w.PLACES:
+		var pl: Dictionary = w.PLACES[id]
+		var d: Vector2 = pl["at"] - here
+		if d.length() < V3World.SCAN_R * 2.4 and absf(face.angle_to(d)) < V3World.FOCUS * 1.5:
+			w.pings.append({"pos": pl["at"], "t": w.hours(), "name": pl["name"]})
+			if not w.known.has(id):
+				w.known[id] = w.hours()
+			found.append("%s, %s" % [pl["name"], w.dist_word(d.length())])
+	_say("Kaia", ("Survey that way: " + "; ".join(found) + ".") if not found.is_empty() else "Nothing worth a mark that way.")
 	return ""
 
 
 # ------------------------------------------------------------------ the save
 func save_state() -> Dictionary:
-	return {"items": has_item.duplicate(), "rope_by": rope_by.duplicate()}
+	return {"items": has_item.duplicate(), "rope_by": rope_by.duplicate(), "load": odile_load.items.duplicate()}
 
 
 func load_state(d) -> void:
 	if typeof(d) == TYPE_DICTIONARY:
 		has_item = d.get("items", {})
 		rope_by = d.get("rope_by", {})
+		odile_load.items = {}
+		var ld = d.get("load", {})
+		if ld is Dictionary:
+			for id in ld:
+				odile_load.items[id] = int(ld[id])

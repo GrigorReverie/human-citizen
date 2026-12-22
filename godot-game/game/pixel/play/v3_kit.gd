@@ -141,6 +141,9 @@ func store(key: String) -> Items.Store:
 			return brask.locker
 		"rover_box":
 			return rover_box
+		"odile":
+			var rl = play.get("roles")
+			return rl.odile_load if rl != null else null
 	return null
 
 
@@ -150,6 +153,9 @@ func reachable() -> Array:
 		out.append_array(["brask_supplies", "brask_locker", "brask_hold"])
 	if rover_near():
 		out.append("rover_box")
+	var rl = play.get("roles")
+	if rl != null and play.on("roles") and rl._free("Odile") and rl._dist("Odile") < 8.0:
+		out.append("odile")                   # she carries some of his load: her pack opens like any store
 	return out
 
 
@@ -618,6 +624,34 @@ func equip_item(id: String, slot := "") -> String:
 	return "%s: %s." % [String(BODY_SLOTS[slot][0]), Items.name_of(id)]
 
 
+## suits go on in three steps: helmet, torso (gloves with it), legs (boots with it). Grigor 12-22 22:10Z.
+const WITH := {"top": "gloves", "legs": "boots"}
+
+
+func _with_piece(id: String, on: bool) -> void:
+	if not Gear.PIECES.has(id):
+		return
+	var slot: String = Gear.PIECES[id][1]
+	if not WITH.has(slot):
+		return
+	var fam := id.split("_")[0]
+	var mate := "%s_%s" % [fam, WITH[slot]]
+	if on:
+		if Gear.PIECES.has(mate):
+			gear.wear(mate)
+		elif gear.worn.has(WITH[slot]) and String(gear.worn[WITH[slot]]).split("_")[0] != "cl":
+			gear.strip(WITH[slot])          # a suit's gloves/boots come off with a set that has none
+	elif gear.worn.get(WITH[slot], "") == mate:
+		gear.strip(WITH[slot])
+
+
+## an empty top, legs or boots slot after taking a suit piece off: his own clothes go back on (never bare)
+func _back_to_clothes() -> void:
+	for slot in ["top", "legs", "boots"]:
+		if not gear.worn.has(slot):
+			gear.wear("cl_" + slot)
+
+
 ## change packs: what hangs on him is not part of the load that has to fit the new pack
 func swap_pack(k: String) -> bool:
 	var on := _equipped_counts()
@@ -688,11 +722,19 @@ func press(id: String) -> String:
 		"kit_wear":
 			if not brask_near():
 				return "Your suits hang in the Brask."
-			return ("Wearing: " + gear.outfit_line()) if gear.wear(a[1]) else "Not in the lockers."
+			if not gear.wear(a[1]):
+				return "Not in the lockers."
+			_with_piece(a[1], true)
+			return "Wearing: " + gear.outfit_line()
 		"kit_strip":
 			if not brask_near():
 				return "Take it off aboard."
-			return "Stowed." if gear.strip(a[1]) else ""
+			var was: String = gear.worn.get(a[1], "")
+			if not gear.strip(a[1]):
+				return ""
+			_with_piece(was, false)
+			_back_to_clothes()
+			return "Stowed."
 		"kit_set":
 			if not brask_near():
 				return "Your suits hang in the Brask."

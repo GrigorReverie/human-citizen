@@ -15,7 +15,7 @@ static var _px := 3
 ## which inside a store is drawn as
 static func look_of(key: String) -> String:
 	match key:
-		"pack":
+		"pack", "odile":
 			return "canvas"
 		"brask_hold":
 			return "deck"
@@ -39,6 +39,8 @@ static func stencil_of(key: String, title: String) -> String:
 			return "CREW LOCKER"
 		"rover_box":
 			return "BURRO · STOWAGE"
+		"odile":
+			return "O. MARR · CARGO"
 	return title.to_upper()
 
 

@@ -2152,7 +2152,7 @@ func ui_crew() -> Array:
 		return out
 	for n in rover.CREW_NAMES:
 		var st: String = rover.crew[n]["state"]
-		var where: String = {"in": "In the rover", "camp": "At camp", "walk": "Walking", "out": "On foot"}.get(st, st)
+		var where: String = {"in": "In the rover", "camp": "At camp", "walk": "Walking", "out": "On foot", "order": "With you"}.get(st, st)
 		var node: Node3D = rover.crew[n]["node"]
 		var d := int(Vector2(node.global_position.x, node.global_position.z).distance_to(_cap2()))
 		out.append({"name": CREW_FULL[n][0], "sub": CREW_FULL[n][1] + " · " + where, "value": "%d m" % d, "id": "radio_" + n, "icon": "you"})
@@ -2374,6 +2374,9 @@ func _icon_for(id: String, label := "") -> String:
 	if head == "crew" or head == "crew_all":
 		var o := id.split(":")[1] if id.split(":").size() > 1 else ""
 		return {"follow": "you", "hold": "hand", "ship": "ship", "come": "crew"}.get(o, "crew")
+	if head.begins_with("role_"):
+		return {"role_treat": "health", "role_revive": "health", "role_carry": "crew", "role_load": "cargo", "role_unload": "cargo",
+			"role_air": "oxygen", "role_scout": "eye", "role_survey": "scan", "role_rover": "rover"}.get(head, "crew")
 	if head.begins_with("job"):
 		if "load" in head:
 			return "crate"

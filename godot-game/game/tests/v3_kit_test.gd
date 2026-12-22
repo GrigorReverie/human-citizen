@@ -89,7 +89,7 @@ func _process(_d):
 			hud.device._kit_tap("kitsel:me")
 		64:
 			ok(hud.device._kit_other(main.play.inventory()) == "", "ME chip shows just him")
-			ok(rows_with("kitworn:").size() == 6 and rows_with("kitslot:").size() == 4, "6 worn + 4 carry slots (%d, %d)" % [rows_with("kitworn:").size(), rows_with("kitslot:").size()])
+			ok(rows_with("kitworn:").size() == 4 and rows_with("kitslot:").size() == 4, "4 worn + 4 carry slots (%d, %d)" % [rows_with("kitworn:").size(), rows_with("kitslot:").size()])
 			var slot_x: float = (rows_with("kitslot:")[0][0] as Rect2).position.x
 			var pack_x: float = (rows_with("kitcell:pack:")[0][0] as Rect2).position.x
 			ok(slot_x < pack_x, "him on the left, pack on the right")

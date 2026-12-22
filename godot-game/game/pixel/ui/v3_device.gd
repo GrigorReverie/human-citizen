@@ -502,8 +502,19 @@ func _row(id: String) -> void:
 			or id.begins_with("kitslot:") or id.begins_with("kitworn:") or id.begins_with("kitbar:"):
 		_kit_tap(id)
 		return
+	if id.begins_with("crewrow:") or id.begins_with("crewsay:"):
+		_crew_tap(id)
+		return
+	if id.begins_with("u:"):
+		main.ui_press(id.substr(2))
+		return
+	if id.begins_with("sq:"):
+		main.ui_press(id)
+		return
 	if id.begins_with("p:"):
 		main.ui_press(id)
+		if id.begins_with("p:role_") or id.begins_with("p:crew:"):
+			_say_last()
 		return
 	if main.has_method("ui_device_press"):
 		main.ui_device_press(id)
@@ -820,13 +831,20 @@ func _draw_crew(c: Control) -> void:
 	var crew: Array = main.ui_crew() if main.has_method("ui_crew") else []
 	if crew.is_empty():
 		y = _para(c, y, "No crew with you.", V3Style.DIM_TEXT)
-	for m in crew:
-		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(44))), m.get("icon", "you"), m["name"], m.get("value", ""), m.get("id", ""), V3Style.TEAL, m.get("sub", ""))
-		y += V3Style.pt(50)
 	var pl = _play()
-	if pl == null:
-		_done(y)
-		return
+	# tap a crewmate: their orders open under them, by radio (Grigor 12-22 20:57Z: "when I select crew, I should be able
+	# to give them orders from there"): the plain orders as chips, then what their skills let them do
+	for m in crew:
+		var n := String(m.get("id", "")).trim_prefix("radio_")
+		var open := n == crew_open
+		var sub := String(m.get("sub", ""))
+		if pl != null and pl.get("roles") != null and pl.roles.role_of(n) != "":
+			var bits := sub.split(" · ")
+			sub = pl.roles.role_of(n) + (" · " + bits[-1] if bits.size() > 1 else "")
+		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(44))), m.get("icon", "you"), m["name"], m.get("value", ""), "crewrow:" + n, V3Style.AMBER if open else V3Style.TEAL, sub)
+		y += V3Style.pt(50)
+		if open and pl != null:
+			y = _crew_orders(c, y, n, pl)
 	y = _section(c, y, "Crew orders")
 	for it in pl.crew.self_items():
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, _row_h())), main._icon_for(String(it[1])), String(it[0]), "", "p:" + String(it[1]))
@@ -835,8 +853,11 @@ func _draw_crew(c: Control) -> void:
 	for r in pl.crew.roster():
 		if String(r["doing"]) != "aboard the Brask" or String(r["name"]) in V3Roles.AWAY:
 			continue
-		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), "person", r["name"], "", "", V3Style.TEXT, r["role"])
+		var an := String(r["name"])
+		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), "person", an, "", "crewrow:" + an, V3Style.AMBER if an == crew_open else V3Style.TEXT, r["role"])
 		y += V3Style.pt(45)
+		if an == crew_open:
+			y = _crew_orders(c, y, an, pl)
 	y = _section(c, y, "Brask")
 	var near: bool = pl.kit.brask_near()
 	for part in pl.ship_report():
@@ -851,6 +872,66 @@ func _draw_crew(c: Control) -> void:
 	else:
 		y = _para(c, y, "Repairs and cleaning at her ramp.", V3Style.DIM_TEXT, 9.5)
 	_done(y)
+
+
+var crew_open := ""                  # CREW: whose orders are open under their row
+
+
+## one crewmate's orders under their row: chips for the plain orders (away team), rows for their own skills
+func _crew_orders(c: Control, y: float, n: String, pl) -> float:
+	var b := _body()
+	var x := b.position.x + V3Style.pt(14)
+	var chips := []
+	if n in V3Roles.AWAY:
+		var o: String = String(pl.crew.orders.get(n, ""))
+		chips = [["FOLLOW", "p:crew:follow:" + n, o == "follow"], ["HOLD", "p:crew:hold:" + n, o == "hold"],
+			["COME", "p:crew:come:" + n, o == "come"], ["TO SHIP", "p:crew:ship:" + n, o == "ship"]]
+		if hud.squad != null:
+			var nx: String = hud.squad.STANCES[(hud.squad.STANCES.find(String(pl.crew.stance_of.get(n, "relaxed"))) + 1) % 3]
+			chips.append([nx.to_upper(), "sq:crew_stance:%s:%s" % [n, nx], false])
+	elif n == "Ines" and main.flight.phase == "air":
+		chips = [["INES FLIES", "u:ines_fly", false], ["MY STICK", "u:ines_off", false]]
+	elif n == "Tomas":
+		chips = [["SHIP REPORT", "crewsay:Tomas", false]]
+	for ch in chips:
+		var tw := V3Style.caps_width(String(ch[0]), 8, 600) + V3Style.pt(18)
+		if x + tw > b.end.x:
+			x = b.position.x + V3Style.pt(14)
+			y += V3Style.pt(30)
+		var r := Rect2(Vector2(x, y), Vector2(tw, V3Style.pt(26)))
+		if _vis(r):
+			c.draw_style_box(V3Style.box(V3Style.a(V3Style.AMBER if ch[2] else V3Style.GLASS, 0.9 if ch[2] else 0.5), V3Style.a(V3Style.HAIRLINE, 0.8), 5), r)
+			V3Style.caps(c, r.position + Vector2(V3Style.pt(9), V3Style.pt(16.5)), String(ch[0]), 8, V3Style.SMOKE if ch[2] else V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+			_rows.append([r, String(ch[1])])
+		x += tw + V3Style.pt(6)
+	if not chips.is_empty():
+		y += V3Style.pt(32)
+	var info: Dictionary = pl.roles.info(n) if pl.get("roles") != null else {}
+	var acts: Array = pl.roles.items_for(n) if pl.get("roles") != null and n in V3Roles.AWAY else []
+	for it in acts:
+		var rr := Rect2(Vector2(b.position.x + V3Style.pt(14), y), Vector2(b.size.x - V3Style.pt(14), V3Style.pt(36)))
+		if _vis(rr):
+			_list_row(c, rr, "crew", String(it[0]).capitalize(), "", "p:" + String(it[1]), V3Style.AMBER if it[2] else V3Style.TEXT)
+		y += V3Style.pt(41)
+	if not info.is_empty():
+		y = _para(c, y, "%s: %s" % [String(info["role"]), String(info["does"])], V3Style.DIM_TEXT, 9, V3Style.pt(14))
+	return y + V3Style.pt(4)
+
+
+func _crew_tap(id: String) -> void:
+	if id.begins_with("crewrow:"):
+		var n := id.trim_prefix("crewrow:")
+		crew_open = "" if crew_open == n else n
+		return
+	if id.begins_with("crewsay:"):
+		var pl = _play()
+		var worst := {}
+		for part in pl.ship_report():
+			if worst.is_empty() or float(part.get("value", 1.0)) < float(worst.get("value", 1.0)):
+				worst = part
+		var t := "All good down here, Captain." if worst.is_empty() or float(worst.get("value", 1.0)) > 0.8 else \
+			"The %s is at %d%%. I'd see to it at the ramp." % [String(worst.get("name", "ship")).to_lower(), roundi(float(worst.get("value", 1.0)) * 100.0)]
+		hud.toast("Tomas: " + t, 3.5)
 
 
 # ------------------------------------------------------------------ JOBS: the job held, the board, clues, places, field guide
@@ -970,7 +1051,7 @@ func _draw_kit(c: Control) -> void:
 		var x := area.position.x
 		var chips := [["me", "ME"]]
 		for k in keys:
-			chips.append([k, {"brask_supplies": "SUPPLIES", "brask_locker": "LOCKER", "brask_hold": "HOLD", "rover_box": "ROVER BOX"}.get(k, String(inv["stores"][k]["title"]))])
+			chips.append([k, {"brask_supplies": "SUPPLIES", "brask_locker": "LOCKER", "brask_hold": "HOLD", "rover_box": "ROVER BOX", "odile": "ODILE"}.get(k, String(inv["stores"][k]["title"]))])
 		for ch in chips:
 			var on: bool = (ch[0] == "me" and other == "") or ch[0] == other
 			var tw := V3Style.caps_width(String(ch[1]), 8, 600) + V3Style.pt(18)
@@ -1016,8 +1097,9 @@ func _draw_kit_me(c: Control, inv: Dictionary, area: Rect2) -> void:
 	_pack_panel(c, inv, pr, 4, false, "kit_me")
 
 
-const GEAR_L := ["helmet", "top", "gloves"]
-const GEAR_R := ["armour", "legs", "boots"]
+## suits go on in three steps (Grigor 12-22 22:10Z): helmet, torso, legs. Gloves come with the torso, boots with the legs.
+const GEAR_L := ["helmet", "top", "legs"]
+const GEAR_R := ["", "armour", ""]
 const CARRY := ["hand", "belt1", "belt2", "sling"]
 
 
@@ -1050,6 +1132,8 @@ func _draw_him(c: Control, inv: Dictionary, r: Rect2) -> void:
 		var list: Array = GEAR_L if side == 0 else GEAR_R
 		for i in 3:
 			var sl: String = list[i]
+			if sl == "":
+				continue
 			var sr := Rect2(Vector2(x if side == 0 else r.end.x - s, y + i * (s + g)), Vector2(s, s))
 			_gear_slot(c, sr, sl, worn.get(sl, {}))
 			_rows.append([sr, "kitworn:" + sl])
@@ -1142,7 +1226,7 @@ func _gear_slot(c: Control, r: Rect2, slot: String, e: Dictionary) -> void:
 		var set_ := String(e["id"]).split("_")[0]
 		var col: Color = {"cl": V3Style.TEXT, "ps": V3Style.TEAL, "em": V3Style.AMBER, "ar": V3Style.DIM_TEXT}.get(set_, V3Style.TEXT)
 		V3Style.icon(c, "suit", r.get_center() - Vector2(0, V3Style.pt(4)), 13, col)
-		var word := String(e["name"]).split(" ")[0]
+		var word := String(e["name"]).split(" ")[0] if set_ == "cl" else String({"helmet": "HELM", "top": "TORSO", "legs": "LEGS", "armour": "PLATE"}.get(slot, slot))
 		V3Style.caps(c, Vector2(r.position.x, r.end.y - V3Style.pt(4)), word, 5.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
 	else:
 		V3Style.caps(c, Vector2(r.position.x, r.get_center().y + V3Style.pt(2.5)), slot.to_upper(), 5.5, V3Style.a(V3Style.DIM_TEXT, 0.7), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
@@ -1189,6 +1273,8 @@ func _draw_kit_store(c: Control, inv: Dictionary, area: Rect2, other: String) ->
 				continue
 			y = _section(c, y, String(L["title"]))
 			for pc in L["pieces"]:
+				if String(pc.get("slot", "")) in ["gloves", "boots"]:
+					continue                            # they come on with the torso / the legs
 				var rr1 := Rect2(Vector2(_clip.position.x, y), Vector2(_clip.size.x, V3Style.pt(34)))
 				if _vis(rr1):
 					_list_row(c, rr1, "suit", String(pc["name"]), "Wear", "p:kit_wear:" + String(pc["id"]))
@@ -1476,6 +1562,15 @@ func _grab(pl, from: String, id: String, slot: String) -> void:
 		return
 	_say(pl.press("kit_equip:%s%s" % [id, (":" + slot) if slot != "" else ""]))
 	_sel = {}
+
+
+## a crewmate answered an order over the radio: show their words as a toast (the bubble is out in the world)
+func _say_last() -> void:
+	var pl = _play()
+	var ppl = pl.get("people") if pl != null else null
+	if ppl != null and not ppl.log.is_empty():
+		var e: Array = ppl.log[-1]
+		hud.toast("%s: %s" % [String(e[0]), String(e[1])], 3.5)
 
 
 func _say(t: String) -> void:
