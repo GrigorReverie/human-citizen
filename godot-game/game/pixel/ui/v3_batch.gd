@@ -136,6 +136,18 @@ func draw_colored_polygon(points: PackedVector2Array, color: Color, _uvs := Pack
 		_i.append(i + t)
 
 
+## a polygon with a colour per point (fades)
+func draw_polygon(points: PackedVector2Array, colors: PackedColorArray, _uvs := PackedVector2Array(), _tex: Texture2D = null) -> void:
+	if points.size() < 3 or colors.size() != points.size():
+		return
+	var tri := Geometry2D.triangulate_polygon(points)
+	var i := _p.size()
+	_p.append_array(points)
+	_c.append_array(colors)
+	for t in tri:
+		_i.append(i + t)
+
+
 ## a rounded panel (StyleBoxFlat as V3Style.box makes it): fill + border as shapes
 func draw_style_box(sb: StyleBox, rect: Rect2) -> void:
 	var f := sb as StyleBoxFlat

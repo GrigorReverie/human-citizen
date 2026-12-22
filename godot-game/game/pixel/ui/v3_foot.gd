@@ -338,10 +338,13 @@ func _draw_aim(c) -> void:
 	var r := f.rotated(h) * reach
 	var bl := cam.unproject_position(o + Vector3(l.x, 0, l.y))
 	var br := cam.unproject_position(o + Vector3(r.x, 0, r.y))
-	var al := 0.12 + 0.16 * aim_steady
-	c.draw_colored_polygon(PackedVector2Array([a, bl, br]), V3Style.a(V3Style.AMBER, al))
-	c.draw_line(a, bl, V3Style.a(V3Style.AMBER, 0.5 + 0.4 * aim_steady), maxf(1.0, pt))
-	c.draw_line(a, br, V3Style.a(V3Style.AMBER, 0.5 + 0.4 * aim_steady), maxf(1.0, pt))
+	# a light wedge that fades out toward its reach (Grigor 12-22: the aim cone hid too much)
+	var al := 0.06 + 0.08 * aim_steady
+	var far := Color(V3Style.AMBER, 0.0)
+	c.draw_polygon(PackedVector2Array([a, bl, br]), PackedColorArray([V3Style.a(V3Style.AMBER, al), far, far]))
+	var la := 0.3 + 0.3 * aim_steady
+	for e in [bl, br]:
+		c.draw_polyline_colors(PackedVector2Array([a, a.lerp(e, 0.6)]), PackedColorArray([V3Style.a(V3Style.AMBER, la), V3Style.a(V3Style.AMBER, 0.0)]), maxf(1.0, pt), true)
 
 
 ## the way he should face (world x, z), or ZERO: the look stick pushed past a quarter (V2 look_active)

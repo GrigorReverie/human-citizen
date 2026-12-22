@@ -1287,6 +1287,10 @@ func _draw_marks(c) -> void:
 		if d > reach * 2.2 or cam.is_position_behind(pos):
 			continue
 		var near := d <= reach + 0.3
+		if String(m["key"]).begins_with("crew_"):
+			# crew wear no icon over their heads (Grigor 12-22): the person is the button, tap them
+			_marks_drawn.append([m["key"], cam.unproject_position(pos - Vector3(0, 1.1, 0)), r, near])
+			continue
 		var sp := cam.unproject_position(pos)
 		for q in placed:
 			if q.distance_to(sp) < r * 2.2:
@@ -1336,6 +1340,8 @@ func _draw_cones(c) -> void:
 		if cn.get("squad", false):
 			col = V3Style.TEAL.lightened(0.35)
 		var a0 := 0.9 if cn["state"] != "calm" else 0.7
+		if cn.get("squad", false) or cn.get("mine", false):
+			a0 = 0.35                            # ours are only a hint (Grigor 12-22: cones too strong)
 		var nt: float = float(cn.get("notice", 0.0))
 		if cn["state"] == "calm" and nt > 0.02:
 			col = col.lerp(V3Style.AMBER, clampf(nt, 0.0, 1.0))      # warming toward him: the outline turns amber
