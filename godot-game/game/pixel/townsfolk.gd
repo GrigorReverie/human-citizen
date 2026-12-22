@@ -62,18 +62,22 @@ func setup(m: Node3D) -> void:
 		["loiter", 102.6, -21.6, -0.4, 1, 3],            # round 5: the traders at their stalls (beside the counter, in view)
 		["loiter", 108.6, -21.6, -0.5, 1, 7],
 	]
-	if str(main.get("opts").get("busy", "0")) == "1":
-		# look test: a livelier market (shoppers at the stalls, people crossing the street)
+	# the V1 FEEL switch's livelier market (Grigor 12-22): shoppers at the stalls, people crossing the street; only
+	# shown and moved while the switch is on (main.v1_on), or with link busy=1
+	_busy = str(main.get("opts").get("busy", "0")) == "1"
+	if true:
 		cast += [
-			["loiter", 101.2, -19.4, 0.2, -1, 2], ["loiter", 103.4, -19.2, -0.3, -1, 5], ["loiter", 107.4, -19.5, 0.1, -1, 8],
-			["loiter", 109.6, -19.0, -0.6, -1, 4], ["loiter", 112.2, -21.0, -1, 0.1, 6], ["loiter", 98.0, -20.0, 1, 0.3, 9],
-			["walker", 0, 0, 0, 1, 1], ["walker", 0, 0, 0, 1, 2], ["walker", 0, 0, 0, 1, 4], ["walker", 0, 0, 0, 1, 9],
+			["loiter", 101.2, -19.4, 0.2, -1, 2, 1], ["loiter", 103.4, -19.2, -0.3, -1, 5, 1], ["loiter", 107.4, -19.5, 0.1, -1, 8, 1],
+			["loiter", 109.6, -19.0, -0.6, -1, 4, 1], ["loiter", 112.2, -21.0, -1, 0.1, 6, 1], ["loiter", 98.0, -20.0, 1, 0.3, 9, 1],
+			["walker", 0, 0, 0, 1, 1, 1], ["walker", 0, 0, 0, 1, 2, 1], ["walker", 0, 0, 0, 1, 4, 1], ["walker", 0, 0, 0, 1, 9, 1],
 		]
 	for c in cast:
 		var p := Vector2(c[1], c[2])
 		if c[0] == "walker":
 			p = _spots[_rng.randi() % _spots.size()]
 		_add(c[0], p, Vector2(c[3], c[4]).normalized(), LOOKS[c[5]])
+		if c.size() > 6:
+			folk[-1]["extra"] = true
 	# round 4: people inside the walk-in buildings (seen only when the captain walks in): the barkeep and drinkers
 	# in the cantina, the clerk at the office counter, someone at the hab's mess table, a settler at home
 	var li := 0
@@ -88,6 +92,15 @@ func setup(m: Node3D) -> void:
 			_add("inside", Vector2(at.x + float(sp[1]), at.z - float(sp[2])), face, LOOKS[(li * 3 + 1) % LOOKS.size()])
 			folk[-1]["bld"] = bi
 			li += 1
+
+
+var _busy := false
+
+
+func show_extras(on: bool) -> void:
+	for f in folk:
+		if f.has("extra"):
+			f["node"].visible = on and awake
 
 
 func _add(role: String, p: Vector2, face: Vector2, look: Array) -> void:
@@ -131,7 +144,13 @@ func _process(delta: float) -> void:
 		if f.has("bld"):
 			f["node"].visible = wi != null and wi.is_inside(int(f["bld"]))
 	var cap_on: bool = main.captain.visible
+	var extras: bool = _busy or bool(main.get("v1_on"))
 	for f in folk:
+		if f.has("extra"):
+			f["node"].visible = extras
+			f["cs"].process_mode = Node.PROCESS_MODE_INHERIT if extras else Node.PROCESS_MODE_DISABLED
+			if not extras:
+				continue
 		var cs: CaptainSprite = f["cs"]
 		var p: Vector2 = f["p"]
 		var near := cap_on and p.distance_to(cp) < LOOK_R

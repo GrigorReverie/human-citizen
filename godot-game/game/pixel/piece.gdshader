@@ -6,5 +6,5 @@
 // z = flip (-1 mirrors). INSTANCE_CUSTOM = atlas rect (u0, v0, du, dv). COLOR: r sway, g phase, b anchor height (0..1
 // of the picture), a real height / 64 m.
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_prepass_alpha;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 #include "res://pixel/piece_body.gdshaderinc"

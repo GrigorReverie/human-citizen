@@ -181,5 +181,4 @@ void fragment() {
 	o *= 1.0 - 0.94 * wi_t.y;           // in the cave: the world outside is dark
 #endif
 	ALBEDO = px_grade(o, far);
-	ALPHA = 1.0;
 }
