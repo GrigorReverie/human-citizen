@@ -121,6 +121,7 @@ func vsize() -> Vector2:
 
 # ------------------------------------------------------------------ per frame
 func _process(delta: float) -> void:
+	delta /= maxf(Engine.time_scale, 0.01)   # the HUD keeps real time (Command slows the world, not the screen)
 	_t += delta
 	_dpr_t -= delta
 	_measure()
@@ -157,6 +158,11 @@ func _process(delta: float) -> void:
 
 
 ## the buttons on screen this frame (positions in game px)
+func _exit_tree() -> void:
+	if not is_equal_approx(Engine.time_scale, 1.0):
+		Engine.time_scale = 1.0            # Command's slow clock never outlives the HUD
+
+
 func _layout() -> void:
 	_buttons.clear()
 	if hidden_t > 0.0:
@@ -165,7 +171,7 @@ func _layout() -> void:
 	var pt := V3Style.unit
 	# the wrist device button (top left)
 	_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
-	if ring_open or device.is_open():
+	if ring_open or device.is_open() or (squad != null and squad.cmd):
 		return
 	var acts: Array = main.ui_actions() if main.has_method("ui_actions") else []
 	var main_r := pt * 33
@@ -347,31 +353,26 @@ func _down(i: int, p: Vector2) -> void:
 	if ring_open:
 		t["role"] = "ring"
 		return
-	if squad != null and not squad.side.is_empty():
-		var sd: String = squad.side_at(p)
-		if sd != "":
-			t["role"] = "side"
-			t["side"] = sd
+	if squad != null and squad.cmd:
+		# COMMAND (Grigor 12-22): the screen is the squad's; only the device button keeps its own job
+		var u: String = squad.ui_at(p)
+		if u != "":
+			t["role"] = "cmdui"
+			t["cmdui"] = u
 			return
-		squad.side = {}                    # a tap outside closes the list (project rule); the finger is spent
-		t["role"] = "held"
-		return
-	if squad != null and not squad.staged.is_empty():
-		var sc: String = squad.chip_at(p)
-		if sc != "":
-			t["role"] = "sqchip"
-			t["sqchip"] = sc
+		if _hit(p).is_empty():
+			for other in _touch:
+				var to: Dictionary = _touch[other]
+				if other != i and to["role"] == "cmd" and float(to["moved"]) < V3Style.pt(18):
+					to["role"] = "pinch"
+					t["role"] = "pinch"
+					squad.cancel()
+					_pinch = {"a": other, "b": i, "d": maxf(p.distance_to(to["pos"]), 1.0)}
+					return
+			t["role"] = "cmd"
 			return
-		# Grigor 12-21: the land stays live while the panel is up (tap = move the spot, drag = face + spread);
-		# faces / groups, the corner switch and the buttons still work; only CANCEL drops the order
-		if squad.face_at(p) == "" and (foot == null or foot.hit(p) == "") and _hit(p).is_empty():
-			t["role"] = "order"
-			squad.order_down(p)
-			return
-	var fa: String = squad.face_at(p) if squad != null else ""
-	if fa != "":
-		t["role"] = "face"
-		t["face"] = fa
+	if squad != null and squad.button_at(p):
+		t["role"] = "sqbtn"                # tap = COMMAND, hold = the shouts
 		return
 	var fh: String = foot.hit(p) if foot != null else ""
 	if fh != "":
@@ -462,8 +463,12 @@ func _move(i: int, p: Vector2) -> void:
 			_drag_stick(p)
 		"hstick":
 			_drag_hstick(p)
-		"order":
+		"cmd":
+			if squad.staged.is_empty() and t["moved"] > V3Style.pt(12):
+				squad.stage(t["start"])
 			squad.stage_drag(p)
+		"shout":
+			squad.shout_hover(p)
 		"pinch":
 			_pinch_move()
 		"device":
@@ -508,17 +513,19 @@ func _up(i: int, p: Vector2) -> void:
 			_end_hstick()
 			if tap:
 				_tap_world(t["start"])
-		"face":
-			if t["moved"] < V3Style.pt(14):
-				squad.tap_face(String(t["face"]))
-		"side":
-			if t["moved"] < V3Style.pt(14) and squad.side_at(p) == String(t["side"]):
-				squad.side_press(String(t["side"]))
-		"sqchip":
-			if squad.chip_at(p) == String(t["sqchip"]):
-				squad.pick_chip(String(t["sqchip"]))
-		"order":
-			squad.order_up(p, tap)             # the panel stays up: GO sends them, CANCEL drops it
+		"sqbtn":
+			if t["moved"] < V3Style.pt(14) and squad.button_at(p):
+				squad.set_cmd(true)
+		"shout":
+			squad.shout_release(p)
+		"cmdui":
+			if t["moved"] < V3Style.pt(14) and squad.ui_at(p) == String(t["cmdui"]):
+				squad.ui_press(String(t["cmdui"]))
+		"cmd":
+			if not squad.staged.is_empty():
+				squad.send_staged()
+			elif tap:
+				squad.cmd_tap(t["start"])
 		"world":
 			if tap:
 				_tap_world(t["start"])
@@ -788,25 +795,21 @@ func _holds(delta: float) -> void:
 	for i in _touch:
 		var t: Dictionary = _touch[i]
 		t["t"] = (Time.get_ticks_msec() - int(t["ms"])) / 1000.0
-		if t["role"] == "face" and t["t"] > 0.4 and t["moved"] < V3Style.pt(12) and not ring_open:
-			# V2: hold a face or ALL / A / B = their orders as a list beside the column
-			var fk := String(t["face"])
-			if fk != "*tac" and not fk.begins_with("*tm:"):
-				t["role"] = "held"
-				squad.open_side(fk)
+		if t["role"] == "sqbtn" and t["t"] > 0.3 and t["moved"] < V3Style.pt(12):
+			t["role"] = "shout"                # hold SQUAD: the four shouts fan out
+			squad.shout_open()
 			continue
-		if t["role"] in ["stick", "go", "look"] and squad != null and squad.picked_any() and t["t"] > 0.4 and t["moved"] < V3Style.pt(12) \
-				and not ring_open and _target_at(t["start"]) == "":
-			# someone picked: hold on the land = a staged order there (drag = the way they face)
-			if squad.stage(t["start"]):
-				if t["role"] == "stick":
-					_end_stick()
-				elif t["role"] == "look":
-					foot.end_look()
-				elif _ctl() != null:
-					_ctl().clear_goto()
-				t["role"] = "order"
-				continue
+		if t["role"] == "cmdui" and t["t"] > 0.45 and t["moved"] < V3Style.pt(12):
+			t["role"] = "held"
+			squad.ui_hold(String(t["cmdui"]))
+			continue
+		if t["role"] == "cmd" and t["t"] > 0.4 and t["moved"] < V3Style.pt(12) and squad.staged.is_empty() and not ring_open:
+			# Command: hold still on the land = the extras ring there for the picked ones
+			t["role"] = "held"
+			var gc = _ctl().ground_hit(t["start"]) if _ctl() != null else null
+			if gc != null and squad.picked_any():
+				open_ring("spot:%.2f:%.2f" % [gc.x, gc.z])
+			continue
 		if t["role"] == "go" and t["t"] > 0.4 and t["moved"] < V3Style.pt(12) and not ring_open and _ctl() != null and _ctl().mover() == "foot":
 			# Chill (V2): press and hold still = the action ring at that spot (a person, him, the ship ... or the land)
 			var tg0 := _target_at(t["start"])
@@ -982,7 +985,7 @@ func _draw_layers(c) -> void:
 	_draw_bubbles(c)
 	_draw_convo(c)
 	_draw_status(c)
-	if foot != null:
+	if foot != null and not (squad != null and squad.cmd):
 		foot.draw(c)
 	if squad != null:
 		squad.draw(c, get_process_delta_time())
@@ -1026,8 +1029,8 @@ func _draw_layers(c) -> void:
 		var tsz := f.get_multiline_string_size(_toast, HORIZONTAL_ALIGNMENT_CENTER, maxw - V3Style.pt(24), fs)
 		var tw := minf(tsz.x + V3Style.pt(28), maxw)
 		var ty := safe_top + V3Style.pt(58)
-		if squad != null and not squad.staged.is_empty() and squad.panel.size.y > 0.0:
-			ty = squad.panel.end.y + V3Style.pt(8)          # the ORDER panel owns the top: toasts go under it
+		if squad != null and squad.cmd and not squad.cards.is_empty():
+			ty = (squad.cards[0][1] as Rect2).position.y - V3Style.pt(96)   # Command: above its chips, clear of the top
 		var r := Rect2(Vector2(vs.x * 0.5 - tw * 0.5, ty), Vector2(tw, tsz.y + V3Style.pt(16)))
 		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.88 * al), V3Style.a(V3Style.HAIRLINE, al), 6)
 		c.draw_multiline_string(f, Vector2(r.position.x + V3Style.pt(12), r.position.y + V3Style.pt(8) + fs * 0.95), _toast, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - V3Style.pt(24), fs, -1, V3Style.a(V3Style.TEXT, al))
@@ -1140,7 +1143,7 @@ func _draw_stick(c) -> void:
 		return                               # Action: the two thumb rings are drawn with the bar (v3_foot.gd)
 	if not stick_on and _ctl() != null and _ctl().tap_mode():
 		# tap-to-go: no stick ring, just the word until he has tapped somewhere
-		if not _ctl().used and not ring_open and not device.is_open():
+		if not _ctl().used and not ring_open and not device.is_open() and not (squad != null and squad.cmd):
 			var vs0 := vsize()
 			var al0 := 0.55 + 0.25 * sin(_t * 2.4)
 			V3Style.caps(c, Vector2(0, vs0.y - safe_bottom - V3Style.pt(72)), "TAP TO WALK · DOUBLE TAP TO RUN · HOLD FOR ACTIONS" if _ctl().mover() == "foot" else "TAP THE LAND TO GO THERE", 8, V3Style.a(V3Style.TEXT, 0.7 * al0), HORIZONTAL_ALIGNMENT_CENTER, vs0.x)
@@ -1313,7 +1316,7 @@ func _draw_cones(c) -> void:
 	var pl = main.get("play")
 	if pl == null or pl.combat == null or ring_open or device.is_open():
 		return
-	var tac: bool = squad != null and squad.tac
+	var tac: bool = squad != null and squad.cmd
 	if String(pl.combat.status) == "relaxed" and not tac:
 		return
 	var cam: Camera3D = main.rig.camera
@@ -1371,6 +1374,8 @@ func _draw_status(c) -> void:
 	var vs := vsize()
 	var x := vs.x - V3Style.pt(12)
 	var y := safe_top + V3Style.pt(30)
+	if squad != null and squad.cmd:
+		y = safe_top + V3Style.pt(44)          # under Command's BACK
 	var lines := []
 	if pl.combat != null and String(pl.combat.status) != "relaxed":
 		var st := String(pl.combat.status)

@@ -1904,12 +1904,7 @@ func _spot_items(target: String) -> Array:
 	var sp := _spot(target)
 	var xz := "%.2f:%.2f" % [sp.x, sp.y]
 	if hud.squad != null and hud.squad.picked_any():
-		return [{"id": "spot:sq_go:" + xz, "label": "Go here", "icon": "waypoint", "main": true},
-			{"id": "spot:sq_cover:" + xz, "label": "Cover here", "icon": "sneak"},
-			{"id": "spot:sq_scan:" + xz, "label": "Scan here", "icon": "scan"},
-			{"id": "spot:sq_face:" + xz, "label": "Face here", "icon": "eye"},
-			{"id": "spot:sq_back:" + xz, "label": "Come back", "icon": "back"},
-			{"id": "spot:sq_clear:" + xz, "label": "Clear", "icon": "close"}]
+		return hud.squad.spot_items(xz)              # Command: the extras for the picked ones there
 	return [{"id": "spot:walk:" + xz, "label": "Walk here", "icon": "waypoint", "main": true},
 		{"id": "spot:run:" + xz, "label": "Run here", "icon": "up"},
 		{"id": "spot:sneak:" + xz, "label": "Sneak here", "icon": "sneak"},
@@ -1937,9 +1932,9 @@ func _spot_press(id: String) -> void:
 			if d.length() > 0.2:
 				cs.facing = d.normalized()
 				captain.facing = cs.facing
-		"sq_go", "sq_cover", "sq_scan":
-			if cr:
-				cr.press("crew_send:%f:%f:0:0:%s" % [sp.x, sp.y, {"sq_go": "hold", "sq_cover": "cover", "sq_scan": "scan"}[verb]])
+		"sq_go", "sq_hold", "sq_guard", "sq_look", "sq_scan", "sq_hunt", "sq_cover", "sq_watch", "sq_ship":
+			if cr and hud.squad != null:
+				hud.squad.cmd_send(sp, Vector2.ZERO, "hold" if verb == "sq_go" else verb.substr(3))
 		"sq_face":
 			if cr:
 				# they stay where they are (their middle) and turn to face the spot
