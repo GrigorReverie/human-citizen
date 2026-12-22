@@ -413,8 +413,9 @@ float lamp_ray(vec3 p, vec3 to, float d) {
 
 vec3 lamp_one(vec3 wp, vec3 n, vec4 p, vec4 d, vec4 c) {
 	vec3 to = p.xyz - wp;
+	float R = abs(p.w);           // a negative range = a shadowless fill lamp (the cave spill)
 	float dist = length(to);
-	if (dist > p.w || dist < 0.01) {
+	if (dist > R || dist < 0.01) {
 		return vec3(0.0);
 	}
 	vec3 L = to / dist;
@@ -425,12 +426,12 @@ vec3 lamp_one(vec3 wp, vec3 n, vec4 p, vec4 d, vec4 c) {
 	cone *= cone;      // a spot's edge eases in (V3 12-20: the torch pool had a hard near arc on the ground)
 	// falloff 1 / (1 + d^2 / k) with k from the range (17 m -> 30, the cave lamp), faded to nothing at the range;
 	// the first metre is held back so the pool next to the lamp does not burn out
-	float fall = 1.0 / (1.0 + max(dist * dist, 1.0) * 9.6 / (p.w * p.w)) * (1.0 - smoothstep(p.w * 0.7, p.w, dist));
+	float fall = 1.0 / (1.0 + max(dist * dist, 1.0) * 9.6 / (R * R)) * (1.0 - smoothstep(R * 0.7, R, dist));
 	float ndl = smoothstep(-0.1, 0.5, dot(n, L)) * 0.8 + 0.2;
 	// the ray leaves a little off the surface (towards the lamp and out along the normal) so a lit face does not
 	// shadow itself in its own column of the buffer
 	vec3 o = wp + n * 0.25 + L * 0.35;
-	return c.rgb * cone * fall * ndl * lamp_ray(o, p.xyz - o, max(dist - 0.35, 0.01));
+	return c.rgb * cone * fall * ndl * (p.w < 0.0 ? 1.0 : lamp_ray(o, p.xyz - o, max(dist - 0.35, 0.01)));
 }
 
 // extra light from the moving lamps (add albedo x this after paint_light)

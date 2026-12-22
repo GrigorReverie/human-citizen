@@ -11,6 +11,7 @@ class_name Lamp
 @export_range(0.1, 1.0) var core := 0.51           # inner, full-light part of the cone as a share of the edge angle
 @export var color := Color(1.0, 0.92, 0.78)        # warm white
 @export var power := 0.9
+@export var shadows := true                       # false = a soft fill that throws no shadows (cheap)
 
 
 func _ready() -> void:

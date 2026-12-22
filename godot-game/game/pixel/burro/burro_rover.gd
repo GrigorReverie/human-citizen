@@ -180,7 +180,10 @@ func _make_lamps() -> void:
 		l.reach = 38.0
 		l.name = "Headlight"
 		l.on = false
-		add_child(l)
+		# Grigor 12-21 NOTE (driving uphill at night): the lights went out on slopes. They hung off the rover's root,
+		# which never pitches, so climbing a hill the lamps sank into the slope ahead (every ray blocked) and going
+		# down they shone flat over the falling land. They ride the body now: pitch and roll with it.
+		model.add_child(l)
 		l.transform = Transform3D(Basis.looking_at(Vector3(1.0, -0.09, 0.08 * side).normalized(), Vector3.UP), Vector3(3.3, 1.2, 0.66 * side))
 		_lamps.append(l)
 	# camp work light high on the scanner mast: an all-round warm pool

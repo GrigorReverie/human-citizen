@@ -1607,7 +1607,16 @@ func _torch() -> void:
 	# held low and nearly level: the beam rakes along the ground instead of making a pool at his feet
 	var f: Vector2 = captain.facing
 	lights.torch_tilt = -0.15
-	var aim := Vector3(f.x, -0.15, f.y).normalized()
+	t.cone_deg = 30.0
+	t.core = 0.2
+	# Grigor 12-21 NOTE in Lowhollow: the lamp didn't show the path or himself. Underground the level beam only lit
+	# far walls: point it at the floor ahead in a wider cone, and let a little of it spill back onto him.
+	if in_cave_dark:
+		lights.torch_tilt = -0.36
+		t.cone_deg = 40.0
+		t.core = 0.32
+	_cave_spill(t)
+	var aim := Vector3(f.x, lights.torch_tilt, f.y).normalized()
 	if _beam:
 		_beam.visible = t.on and captain.visible and wf < 0.5
 		if _beam.visible:
@@ -1620,6 +1629,28 @@ func _torch() -> void:
 				x = Vector3.RIGHT
 			var z := x.cross(y).normalized()
 			_beam.global_transform = Transform3D(Basis(x * L, y * L, z * L), from + aim * L * 0.5)
+
+
+var _spill: Lamp = null
+
+
+## underground only: the torch's own spill (walls and his hands bounce it back) keeps him and the floor round him seen
+func _cave_spill(t: Lamp) -> void:
+	if _spill == null:
+		_spill = Lamp.new()
+		_spill.name = "CaveSpill"
+		_spill.cone_deg = 180.0
+		_spill.core = 0.4
+		_spill.reach = 8.0
+		_spill.color = Color(1.0, 0.88, 0.72)
+		_spill.shadows = false
+		add_child(_spill)
+	_spill.on = in_cave_dark and t.on and captain.visible
+	if _spill.on:
+		_spill.power = 0.7 * clampf(t.power / 1.6, 0.0, 1.0)
+		var f: Vector2 = captain.facing
+		_spill.global_transform = Transform3D(Basis.looking_at(Vector3(0, -1, 0.001), Vector3.FORWARD),
+			captain.global_position + Vector3(f.x * 0.6, 2.2, f.y * 0.6))
 
 
 # ------------------------------------------------------------------ what the V3 interface asks the valley
