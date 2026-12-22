@@ -90,7 +90,7 @@ func _process(_d):
 			ok(sq.cards.size() == mark["n"] + 1 and sq.chips.size() == 4, "cards ALL + %d, chips STANCE FIRE FORM BACK" % mark["n"])
 			ok(hud._buttons.size() == 1, "the thumb buttons step aside (only the device button)")
 		220:
-			ok(main.rig._goal > float(mark["goal"]) * 1.4, "the view lifts (%.0f -> %.0f)" % [mark["goal"], main.rig._goal])
+			ok(main.rig._goal > float(mark["goal"]) * 1.2, "the view lifts (%.0f -> %.0f)" % [mark["goal"], main.rig._goal])
 			snap("command")
 			tap(41, card("Rook"))
 		223:

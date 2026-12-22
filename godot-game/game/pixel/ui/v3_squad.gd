@@ -210,7 +210,7 @@ func _view() -> void:
 			continue
 		var sp := cam.unproject_position(nd.global_position + Vector3(0, 0.9, 0)) - vs * 0.5
 		k = maxf(k, maxf(absf(sp.x) / hw, absf(sp.y) / hh))
-	var goal := clampf(rig.size * maxf(k, 0.05), _base * 1.5, _base * 2.0)
+	var goal := clampf(rig.size * maxf(k, 0.05), _base * 1.25, _base * 1.5)   # lift capped at x1.5: a wider view costs phone fps
 	_applied = goal
 	rig._goal = goal
 
@@ -786,13 +786,15 @@ func _draw_cmd_ui(c) -> void:
 	var pt := V3Style.unit
 	var cr = crew()
 	hud._flush(c)
+	# shapes first (one batch), then every word: mixing them broke the batch into a draw call per card part
+	var txt := []
 	V3Style.panel(c, title_r, V3Style.a(V3Style.SMOKE, 0.9), V3Style.a(V3Style.AMBER, 0.95), 14)
-	V3Style.caps(c, Vector2(title_r.position.x, title_r.get_center().y + pt * 3.5), "COMMAND · TIME ×¼", 8.5, V3Style.AMBER, HORIZONTAL_ALIGNMENT_CENTER, title_r.size.x, 700)
+	_q(txt, "caps", c, Vector2(title_r.position.x, title_r.get_center().y + pt * 3.5), "COMMAND · TIME ×¼", 8.5, V3Style.AMBER, HORIZONTAL_ALIGNMENT_CENTER, title_r.size.x, 700)
 	for ch in chips:
 		var r: Rect2 = ch[2]
 		var back := String(ch[0]) == "back"
 		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.88), V3Style.a(V3Style.HAIRLINE, 0.95), 14 if back else 6)
-		V3Style.caps(c, Vector2(r.position.x, r.get_center().y + pt * 3), String(ch[1]), 7.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 650)
+		_q(txt, "caps", c, Vector2(r.position.x, r.get_center().y + pt * 3), String(ch[1]), 7.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 650)
 	var sq := {}
 	for e in cr.squad():
 		sq[String(e["name"])] = e
@@ -803,8 +805,8 @@ func _draw_cmd_ui(c) -> void:
 			var al := _all_label()
 			var lit_all: bool = cr.sel.size() > 0 and al != "ALL" or (cr.sel.size() > 0 and cr.sel.size() == team("*all").size())
 			V3Style.panel(c, r, V3Style.a(V3Style.AMBER if lit_all else V3Style.SMOKE, 0.9), V3Style.a(V3Style.AMBER if lit_all else V3Style.HAIRLINE, 0.95), 8)
-			V3Style.caps(c, Vector2(r.position.x, r.get_center().y + pt * 1), al, 9 if al == "ALL" else 7.5, V3Style.SMOKE if lit_all else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750)
-			V3Style.caps(c, Vector2(r.position.x, r.end.y - pt * 9), "TAP: ALL · A · B", 5.5, V3Style.a(V3Style.SMOKE if lit_all else V3Style.TEXT, 0.75), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
+			_q(txt, "caps", c, Vector2(r.position.x, r.get_center().y + pt * 1), al, 9 if al == "ALL" else 7.5, V3Style.SMOKE if lit_all else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750)
+			_q(txt, "caps", c, Vector2(r.position.x, r.end.y - pt * 9), "TAP: ALL · A · B", 5.5, V3Style.a(V3Style.SMOKE if lit_all else V3Style.TEXT, 0.75), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
 			continue
 		var e: Dictionary = sq.get(k, {})
 		var lit: bool = cr.sel.has(k)
@@ -816,12 +818,12 @@ func _draw_cmd_ui(c) -> void:
 		c.draw_circle(cc, pt * 12, V3Style.a(V3Style.SMOKE if lit else V3Style.GLASS, 0.95))
 		var ini := k.substr(0, 1)
 		var w := V3Style.text_size(ini, 13, 700).x
-		V3Style.text(c, cc + Vector2(-w * 0.5, pt * 4.5), ini, 13, V3Style.AMBER if lit else V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+		_q(txt, "text", c, cc + Vector2(-w * 0.5, pt * 4.5), ini, 13, V3Style.AMBER if lit else V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
 		var ft := fteam(k)
 		if ft != "":
-			V3Style.caps(c, Vector2(r.end.x - pt * 13, r.position.y + pt * 13), ft, 7, V3Style.SMOKE if lit else V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, -1, 750)
-		V3Style.caps(c, Vector2(r.position.x + pt * 6, r.position.y + pt * 45), k, 7, col, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - pt * 8, 700)
-		V3Style.caps(c, Vector2(r.position.x + pt * 6, r.position.y + pt * 55), "DOWN" if down else String(e.get("stance", "relaxed")), 5.5, V3Style.DANGER if down else col, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - pt * 8, 600)
+			_q(txt, "caps", c, Vector2(r.end.x - pt * 13, r.position.y + pt * 13), ft, 7, V3Style.SMOKE if lit else V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, -1, 750)
+		_q(txt, "caps", c, Vector2(r.position.x + pt * 6, r.position.y + pt * 45), k, 7, col, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - pt * 8, 700)
+		_q(txt, "caps", c, Vector2(r.position.x + pt * 6, r.position.y + pt * 55), "DOWN" if down else String(e.get("stance", "relaxed")), 5.5, V3Style.DANGER if down else col, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - pt * 8, 600)
 		# health bar (hits left of four)
 		var cb = combat()
 		var hp := 1.0
@@ -830,6 +832,18 @@ func _draw_cmd_ui(c) -> void:
 		var bar := Rect2(Vector2(r.position.x + pt * 6, r.end.y - pt * 10), Vector2(r.size.x - pt * 12, pt * 4))
 		c.draw_rect(bar, Color(0, 0, 0, 0.35))
 		c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * hp, bar.size.y)), _health(k))
+	# words grouped by size and weight: each font size/weight has its own glyph sheet, so switching breaks the batch
+	txt.sort_custom(func(a, b): return a[0] < b[0])
+	for t in txt:
+		var a: Array = t[2]
+		if t[1] == "caps":
+			V3Style.caps(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7])
+		else:
+			V3Style.text(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7])
+
+
+func _q(txt: Array, kind: String, c, at: Vector2, s: String, size: float, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0, weight := 500) -> void:
+	txt.append([size * 10000.0 + weight + (0.5 if kind == "caps" else 0.0), kind, [c, at, s, size, col, align, w, weight]])
 
 
 func _draw_staged(c) -> void:
