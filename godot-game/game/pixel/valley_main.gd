@@ -105,6 +105,8 @@ func _ready() -> void:
 	we.environment = _env
 	add_child(we)
 	hf = HeightField.new()
+	if opts.get("hfold", "0") == "1":
+		hf.z0 = -1.0
 	hf.name = "HeightField"
 	hf.min_top = 140.0
 	add_child(hf)

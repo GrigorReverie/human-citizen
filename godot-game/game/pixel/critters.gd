@@ -10,6 +10,7 @@ extends Node3D
 ## and gliding in turns.
 
 const SHADER := preload("res://pixel/piece.gdshader")
+const SHADOW := preload("res://pixel/critter_shadow.gdshader")
 const SPECIES := ["grazer", "bird"]
 const SCARE_WALK := 15.0        # m: the captain this close sets a herd off
 const SCARE_SHIP := 75.0        # m: the ship this close and under 60 m up
@@ -49,6 +50,20 @@ func setup(valley: Node, herd_spots: Array, wreck: Vector2, n_birds := 6) -> voi
 		mi.extra_cull_margin = 4000.0         # instances move every frame; never culled as a whole
 		add_child(mi)
 		sheets[s] = {"meta": meta, "mm": mm, "mat": mat, "W": float(col.get_width()), "H": float(col.get_height())}
+		if s == "grazer":
+			# their shadows: the same instances drawn again, laid on the ground away from the sun
+			var smat := ShaderMaterial.new()
+			smat.shader = SHADOW
+			smat.set_shader_parameter("col", col)
+			var si := MultiMeshInstance3D.new()
+			si.name = "GrazerShadows"
+			si.multimesh = mm
+			si.material_override = smat
+			si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			si.extra_cull_margin = 4000.0
+			add_child(si)
+			sheets[s]["smat"] = smat
+			sheets[s]["si"] = si
 	# herds: [Vector2 centre, count]
 	for hs in herd_spots:
 		var hi := herds.size()
@@ -216,18 +231,10 @@ func _draw(delta: float) -> void:
 		mm.set_instance_transform(i, Transform3D(b, a["pos"]))
 		mm.set_instance_color(i, colr)
 		mm.set_instance_custom_data(i, _cell(g, mv, a["frame"], _row(a["face"])))
-	# shadows: the 7 grazers nearest the view centre take the spare person capsules
-	var fc: Vector3 = main.rig.global_position if main.rig else Vector3.ZERO
-	var near := []
-	for i in animals.size():
-		near.append([fc.distance_squared_to(animals[i]["pos"]), i])
-	near.sort_custom(func(x, y): return x[0] < y[0])
-	for k in 7:
-		var v := Vector4.ZERO
-		if k < near.size() and near[k][0] < 200.0 * 200.0:
-			var ap: Vector3 = animals[near[k][1]]["pos"]
-			v = Vector4(ap.x, ap.y, ap.z, 13.0 + 0.42)       # 1.3 m tall, 0.42 m round (w >= 1: dm + radius)
-		RenderingServer.global_shader_parameter_set("cap%d" % (k + 1), v)
+	# shadows: their own frames on the ground (pixel/critter_shadow.gdshader), as strong as people's
+	var kk: float = CaptainSprite.sun_k if CaptainSprite.sun.y > 0.06 else 0.0
+	g["smat"].set_shader_parameter("k", kk)
+	g["si"].visible = kk > 0.03
 	var bs: Dictionary = sheets["bird"]
 	var bmeta: Dictionary = bs["meta"]
 	var bw := float(bmeta["cw"]) * float(bmeta["m_per_px"])

@@ -639,6 +639,14 @@ func _place_shadow(mv: String, sh: Dictionary, col: Texture2D, fr: Vector4, foot
 		var gy: float = ground_at.call(tip.x, tip.z)
 		if absf(gy - foot.y) < 3.0:
 			run.y = (gy - foot.y) / maxf(float(sh["ay"]) / PXM, 0.1)
+	# the picture's width lies across the light (a side light would otherwise squash it to a line)
+	var side := right
+	if rl > 0.05:
+		var perp := Vector3(-run.z, 0.0, run.x).normalized()
+		if perp.dot(right) < 0.0:
+			perp = -perp
+		side = right.lerp(perp, clampf((rl - 0.05) / 0.3, 0.0, 1.0)).normalized()
+	right = side
 	var b := Basis(right, run, Vector3.UP)
 	_shadow.mesh = _quads[mv]
 	_shadow.global_transform = Transform3D(b, foot + right * cx + run * cy + Vector3(0.0, 0.04, 0.0))
