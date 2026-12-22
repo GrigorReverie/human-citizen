@@ -85,18 +85,19 @@ func _process(_d):
 		203:
 			ok(sq.cmd, "tap SQUAD: Command")
 			ok(is_equal_approx(Engine.time_scale, 0.25), "time runs at a quarter (%.2f)" % Engine.time_scale)
-			ok(cr.sel.size() == 3, "the whole squad picked (%d)" % cr.sel.size())
-			ok(sq.cards.size() == 4 and sq.chips.size() == 4, "cards ALL + 3, chips STANCE FIRE FORM BACK")
+			mark["n"] = sq.team("*all").size()
+			ok(cr.sel.size() == mark["n"] and mark["n"] >= 3, "the whole squad picked (%d)" % cr.sel.size())
+			ok(sq.cards.size() == mark["n"] + 1 and sq.chips.size() == 4, "cards ALL + %d, chips STANCE FIRE FORM BACK" % mark["n"])
 			ok(hud._buttons.size() == 1, "the thumb buttons step aside (only the device button)")
 		220:
 			ok(main.rig._goal > float(mark["goal"]) * 1.4, "the view lifts (%.0f -> %.0f)" % [mark["goal"], main.rig._goal])
 			snap("command")
 			tap(41, card("Rook"))
 		223:
-			ok(cr.sel.size() == 2 and not cr.sel.has("Rook"), "tap Rook's card: unpicked")
+			ok(cr.sel.size() == mark["n"] - 1 and not cr.sel.has("Rook"), "tap Rook's card: unpicked")
 			tap(42, card("*all"))
 		226:
-			ok(cr.sel.size() == 3, "ALL: everyone")
+			ok(cr.sel.size() == mark["n"], "ALL: everyone")
 			tap(43, card("*all"))
 		229:
 			ok(cr.sel.size() == sq.team("*A").size() and sq._all_label() == "TEAM A", "ALL again: team A (%s)" % str(cr.sel.keys()))
@@ -105,12 +106,12 @@ func _process(_d):
 			ok(sq._all_label() == "TEAM B", "again: team B")
 			tap(45, card("*all"))
 		235:
-			ok(cr.sel.size() == 3, "again: everyone")
+			ok(cr.sel.size() == mark["n"], "again: everyone")
 			mark["p1"] = cap_sp() + Vector2(V3Style.pt(-60), V3Style.pt(80))
 			tap(46, mark["p1"])
 		238:
 			ok(String(cr.orders.get("Kaia", "")) == "goto", "tap the land: they go (%s)" % cr.orders.get("Kaia", ""))
-			ok(cr.sel.size() == 3, "... and stay picked")
+			ok(cr.sel.size() == mark["n"], "... and stay picked")
 			mark["p2"] = cap_sp() + Vector2(V3Style.pt(70), V3Style.pt(40))
 			touch(47, mark["p2"], true)
 		240:
