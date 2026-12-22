@@ -62,6 +62,13 @@ func setup(m: Node3D) -> void:
 		["loiter", 102.6, -21.6, -0.4, 1, 3],            # round 5: the traders at their stalls (beside the counter, in view)
 		["loiter", 108.6, -21.6, -0.5, 1, 7],
 	]
+	if str(main.get("opts").get("busy", "0")) == "1":
+		# look test: a livelier market (shoppers at the stalls, people crossing the street)
+		cast += [
+			["loiter", 101.2, -19.4, 0.2, -1, 2], ["loiter", 103.4, -19.2, -0.3, -1, 5], ["loiter", 107.4, -19.5, 0.1, -1, 8],
+			["loiter", 109.6, -19.0, -0.6, -1, 4], ["loiter", 112.2, -21.0, -1, 0.1, 6], ["loiter", 98.0, -20.0, 1, 0.3, 9],
+			["walker", 0, 0, 0, 1, 1], ["walker", 0, 0, 0, 1, 2], ["walker", 0, 0, 0, 1, 4], ["walker", 0, 0, 0, 1, 9],
+		]
 	for c in cast:
 		var p := Vector2(c[1], c[2])
 		if c[0] == "walker":

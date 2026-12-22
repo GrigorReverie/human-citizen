@@ -162,6 +162,8 @@ func _ready() -> void:
 	pixel = PixelLook.new()
 	add_child(pixel)
 	pixel.setup(self, opts)
+	if opts.get("v1look", "0") == "1":
+		_v1look()
 	# speed round 1 (12-19): phones draw at most 30 frames a second, and 20 while nothing moves (link fps=, idle=)
 	var cap := FrameCap.new()
 	cap.name = "FrameCap"
@@ -2466,3 +2468,34 @@ func _tap_play(p: Vector2) -> bool:
 			return true
 	_play_press(best)
 	return true
+
+
+## look test (Grigor 12-22 06:54Z, the "middle way"): V1's colours, thin ink edges, dust in the air over today's pixel
+## art, one screen pass (shaders/v1_feel.gdshader). Link v1look=1; ink= grade= dust= 0..1 tune the parts.
+var _v1_mat: ShaderMaterial
+func _v1look() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "V1Feel"
+	layer.layer = 0
+	var r := ColorRect.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_v1_mat = ShaderMaterial.new()
+	_v1_mat.shader = load("res://shaders/v1_feel.gdshader")
+	for k in ["ink", "grade", "dust"]:
+		if opts.has(k):
+			_v1_mat.set_shader_parameter(k if k != "grade" else "grade_k", float(opts[k]))
+	r.material = _v1_mat
+	layer.add_child(r)
+	add_child(layer)
+	var t := Timer.new()
+	t.wait_time = 0.1
+	t.autostart = true
+	t.timeout.connect(func():
+		var ls: Vector2 = pixel.low_size() if pixel.pix != 0 else Vector2(get_viewport().size)
+		_v1_mat.set_shader_parameter("low_size", ls)
+		var cam: Camera3D = rig.camera
+		var texel: float = cam.size / ls.y
+		_v1_mat.set_shader_parameter("drift", Vector2(cam.global_position.dot(cam.global_basis.x), -cam.global_position.dot(cam.global_basis.y)) / texel))
+	add_child(t)
+
