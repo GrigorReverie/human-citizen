@@ -543,13 +543,109 @@ func self_items() -> Array:
 func _store_view(key: String) -> Dictionary:
 	var s := store(key)
 	var items := []
+	var on := _equipped_counts() if key == "pack" else {}
+	var used := s.used()
 	for e in s.list():
-		items.append({"id": e[0], "name": Items.name_of(e[0]), "n": e[1], "kind": Items.kind_of(e[0]), "kg": Items.kg_of(e[0])})
-	return {"key": key, "title": s.title, "cap": s.cap, "used": s.used(), "kg": s.kg(), "items": items}
+		var n: int = int(e[1]) - int(on.get(e[0], 0))   # the pack shows what is IN it, not what hangs on him
+		if n > 0:
+			items.append({"id": e[0], "name": Items.name_of(e[0]), "n": n, "kind": Items.kind_of(e[0]), "kg": Items.kg_of(e[0])})
+	var cap := s.cap
+	if key == "pack":
+		cap -= _equip_size()
+		used -= _equip_size()
+	return {"key": key, "title": s.title, "cap": cap, "used": used, "kg": s.kg(), "items": items}
+
+
+# ------------------------------------------------------------------ on him (Grigor 12-22: "the character on one side with
+# whatever is equipped ... I can equip whatever is on one side to the other and vice versa")
+## Body slots for items: in his hand, two belt pouches, a sling across the back. An item on him stays in pack.store (so
+## every count() / take() in the game still finds it: the sidearm, the lamp, the med kit) but takes none of the pack's
+## spaces: the store's capacity grows by what hangs on him.
+const BODY_SLOTS := {"hand": ["Hand", 1], "belt1": ["Belt", 1], "belt2": ["Belt", 1], "sling": ["Sling", 2]}
+var equip := {}                     # slot -> item id
+
+
+func _equipped_counts() -> Dictionary:
+	var out := {}
+	for sl in equip:
+		out[equip[sl]] = int(out.get(equip[sl], 0)) + 1
+	return out
+
+
+func _equip_size() -> int:
+	var n := 0
+	for sl in equip:
+		n += Items.size_of(String(equip[sl]))
+	return n
+
+
+func _recap() -> void:
+	pack.store.cap = int(Pack.PACKS[pack.kind][1]) + _equip_size()
+
+
+## used or moved away: whatever is no longer there comes off its slot
+func check_equip() -> void:
+	var have := {}
+	for sl in equip.keys():
+		var id := String(equip[sl])
+		have[id] = int(have.get(id, 0)) + 1
+		if have[id] > pack.store.count(id):
+			equip.erase(sl)
+	_recap()
+
+
+func equip_item(id: String, slot := "") -> String:
+	check_equip()
+	if pack.store.count(id) <= int(_equipped_counts().get(id, 0)):
+		return "Not in your pack."
+	var sz := Items.size_of(id)
+	if slot == "":
+		var order := ["hand", "belt1", "belt2", "sling"] if Items.kind_of(id) == "tool" else ["belt1", "belt2", "sling", "hand"]
+		for sl in order:
+			if not equip.has(sl) and int(BODY_SLOTS[sl][1]) >= sz:
+				slot = sl
+				break
+	if slot == "" or not BODY_SLOTS.has(slot):
+		return "No free slot on you for the %s." % Items.name_of(id).to_lower()
+	if int(BODY_SLOTS[slot][1]) < sz:
+		return "Too big for the %s." % String(BODY_SLOTS[slot][0]).to_lower()
+	if equip.has(slot):
+		var r := unequip(slot)
+		if equip.has(slot):
+			return r
+	equip[slot] = id
+	_recap()
+	return "%s: %s." % [String(BODY_SLOTS[slot][0]), Items.name_of(id)]
+
+
+## change packs: what hangs on him is not part of the load that has to fit the new pack
+func swap_pack(k: String) -> bool:
+	var on := _equipped_counts()
+	for id in on:
+		pack.store.take(id, on[id])
+	pack.store.cap = int(Pack.PACKS[pack.kind][1])
+	var ok := pack.set_kind(k)
+	_recap()
+	for id in on:
+		pack.store.add(id, on[id])
+	return ok
+
+
+func unequip(slot: String) -> String:
+	if not equip.has(slot):
+		return ""
+	var id := String(equip[slot])
+	var room := int(Pack.PACKS[pack.kind][1]) - (pack.store.used() - _equip_size())
+	if room < Items.size_of(id):
+		return "No room in the pack for the %s." % Items.name_of(id).to_lower()
+	equip.erase(slot)
+	_recap()
+	return "%s into the pack." % Items.name_of(id)
 
 
 ## everything the inventory screen needs: the pack, the stores in reach, what he wears and what hangs in the lockers
 func inventory() -> Dictionary:
+	check_equip()
 	var stores := {}
 	for k in reachable():
 		stores[k] = _store_view(k)
@@ -563,7 +659,11 @@ func inventory() -> Dictionary:
 			for id in gear.lockers[k]:
 				l.append({"id": id, "name": Gear.PIECES[id][0], "slot": Gear.PIECES[id][1]})
 			lockers[k] = {"title": Gear.LOCKERS[k][0], "pieces": l}
-	return {"pack": {"kind": pack.kind, "name": Pack.PACKS[pack.kind][0], "kg": pack.kg()}, "stores": stores,
+	var on := {}
+	for sl in BODY_SLOTS:
+		on[sl] = {"title": BODY_SLOTS[sl][0], "size": BODY_SLOTS[sl][1], "id": String(equip.get(sl, "")),
+			"name": Items.name_of(String(equip[sl])) if equip.has(sl) else ""}
+	return {"pack": {"kind": pack.kind, "name": Pack.PACKS[pack.kind][0], "kg": pack.kg()}, "stores": stores, "on": on,
 		"worn": worn, "lockers": lockers, "sealed": gear.sealed(), "outfit": gear.outfit_line(),
 		"carried_kg": carried_kg(), "speed": speed_factor(), "can_run": can_run(), "chalk_left": chalk_left,
 		"working": working, "ring": work_ring()}
@@ -579,7 +679,11 @@ func press(id: String) -> String:
 			var r := reachable()
 			if not r.has(a[1]) or not r.has(a[2]):
 				return "Out of reach."
-			var k := Items.move(store(a[1]), store(a[2]), a[3], int(a[4]))
+			var nm := int(a[4])
+			if a[1] == "pack":                  # what hangs on him moves only once it is back in the pack
+				nm = mini(nm, pack.store.count(a[3]) - int(_equipped_counts().get(a[3], 0)))
+			var k := Items.move(store(a[1]), store(a[2]), a[3], nm) if nm > 0 else 0
+			check_equip()
 			return "Moved %d %s." % [k, Items.name_of(a[3])] if k > 0 else "No room."
 		"kit_wear":
 			if not brask_near():
@@ -597,7 +701,12 @@ func press(id: String) -> String:
 		"kit_pack":
 			if not brask_near():
 				return "Spare packs are aboard."
-			return ("Now carrying the " + Pack.PACKS[a[1]][0]) if pack.set_kind(a[1]) else "It will not all fit."
+			var ok := swap_pack(a[1])
+			return ("Now carrying the " + Pack.PACKS[a[1]][0]) if ok else "It will not all fit."
+		"kit_equip":                            # kit_equip:<item>[:<slot>]
+			return equip_item(a[1], a[2] if a.size() > 2 else "")
+		"kit_unequip":                          # kit_unequip:<slot>
+			return unequip(a[1])
 		"kit_open":
 			return ""                          # the interface opens its screen; nothing to change here
 		"find":
@@ -629,12 +738,14 @@ func save_state() -> Dictionary:
 	return {"pack_kind": pack.kind, "pack": pack.store.items.duplicate(), "supplies": brask.supplies.items.duplicate(),
 		"hold": brask.hold.items.duplicate(), "locker": brask.locker.items.duplicate(), "rover": rover_box.items.duplicate(),
 		"worn": gear.worn.duplicate(), "lockers": gear.lockers.duplicate(true), "suit_air": gear.suit_air,
-		"taken": taken.duplicate(), "remain": remain.duplicate(true), "opened": opened.duplicate(), "fixed": fixed_at.duplicate(), "chalk_left": chalk_left, "marks": ms}
+		"equip": equip.duplicate(), "taken": taken.duplicate(), "remain": remain.duplicate(true), "opened": opened.duplicate(), "fixed": fixed_at.duplicate(), "chalk_left": chalk_left, "marks": ms}
 
 
 func load_state(d) -> void:
 	if not (d is Dictionary):
 		return
+	if d.get("pack") is Dictionary:
+		pack.store.items = {}                  # refilled below: the old load must not stop the pack kind loading
 	pack.set_kind(String(d.get("pack_kind", pack.kind)))
 	var fill := func(s: Items.Store, src) -> void:
 		if src is Dictionary:
@@ -646,6 +757,8 @@ func load_state(d) -> void:
 	fill.call(brask.hold, d.get("hold"))
 	fill.call(brask.locker, d.get("locker"))
 	fill.call(rover_box, d.get("rover"))
+	equip = (d["equip"] as Dictionary).duplicate() if d.get("equip") is Dictionary else {}
+	check_equip()
 	if d.get("worn") is Dictionary:
 		gear.worn = d["worn"].duplicate()
 	if d.get("lockers") is Dictionary:
