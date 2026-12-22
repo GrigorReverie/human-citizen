@@ -35,6 +35,7 @@ var SHOTS := [
 	["mid_lite", {"t": "15", "at": "104,-19", "zoom": "30", "face": "0.6,1", "v1look": "1"}],
 	["mid_busy", {"t": "15", "at": "104,-19", "zoom": "30", "face": "0.6,1", "busy": "1"}],
 	["walkin_v1", {"t": "15", "at": "139,-37", "zoom": "30", "v1look": "1"}],
+	["mem_h", {"t": "6", "at": "157,-36", "zoom": "24"}],
 	["outfit_armour", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "armour", "face": "-0.8,1"}],
 	["outfit_hazmat", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "hazmat", "face": "-0.8,1"}],
 	["outfit_none", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "clothes", "face": "-0.8,1"}],

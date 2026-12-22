@@ -35,6 +35,14 @@ func _process(_d):
 	var pk = kit.store("pack")
 	match f:
 		30:
+			# Grigor 12-22 22:10Z: three steps per suit (helmet / torso + helmet / whole suit)
+			var lo = V3Kit.look_of
+			ok(lo.call({"top": "cl_top", "legs": "cl_legs"}) == "", "clothes = no suit look")
+			ok(lo.call({"top": "cl_top", "legs": "cl_legs", "helmet": "ps_helmet"}) == "suit_helm", "suit helmet over clothes")
+			ok(lo.call({"top": "ps_top", "legs": "cl_legs", "gloves": "ps_gloves"}) == "suit_top", "suit torso over cargo pants")
+			ok(lo.call({"top": "ps_top", "legs": "ps_legs", "helmet": "ps_helmet"}) == "suit", "whole suit")
+			ok(lo.call({"top": "cl_top", "legs": "cl_legs", "armour": "ar_plate"}) == "armour_top", "cuirass = armour torso")
+			ok(lo.call({"top": "em_top", "legs": "em_legs"}) == "hazmat" and lo.call({"helmet": "em_helmet"}) == "hazmat_helm", "hazmat steps")
 			var rp: Vector3 = kit.ramp()
 			main.captain.position = Vector3(rp.x, main.captain.position.y, rp.z)
 		40:

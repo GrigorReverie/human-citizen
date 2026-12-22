@@ -449,16 +449,30 @@ func lamps() -> Array:
 
 # ------------------------------------------------------------------ per frame
 ## the sprite set his torso calls for: spacesuit, armour (the grey combat suit), hazmat, or "" (clothes)
+## the captain's look from what he wears (Grigor 12-22 22:10Z: three steps per suit): torso and legs of one suit =
+## the whole suit; a suit torso (or the plate cuirass) without its legs = "<suit>_top" (its helmet comes with it);
+## only a suit helmet = "<suit>_helm" over his clothes. Gloves go with the torso, boots with the legs.
+const LOOK_OF := {"ps": "suit", "ar": "armour", "em": "hazmat"}
+
+
 func sprite_outfit() -> String:
-	if gear == null or not gear.worn.has("top"):
+	if gear == null:
 		return ""
-	match Gear.family(gear.worn["top"]):
-		"ps":
-			return "suit"
-		"ar":
-			return "armour"
-		"em":
-			return "hazmat"
+	return look_of(gear.worn)
+
+
+static func look_of(worn: Dictionary) -> String:
+	var fam := func(slot: String) -> String:
+		return Gear.family(worn[slot]) if worn.has(slot) and worn[slot] != null and String(worn[slot]) != "" else ""
+	var t: String = fam.call("top")
+	if not LOOK_OF.has(t) and fam.call("armour") == "ar":
+		t = "ar"
+	var l: String = fam.call("legs")
+	var h: String = fam.call("helmet")
+	if LOOK_OF.has(t):
+		return LOOK_OF[t] if l == t else LOOK_OF[t] + "_top"
+	if LOOK_OF.has(h):
+		return LOOK_OF[h] + "_helm"
 	return ""
 
 
