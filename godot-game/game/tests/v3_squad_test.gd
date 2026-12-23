@@ -100,18 +100,20 @@ func _process(_d):
 			ok(cr.sel.size() == mark["n"], "ALL: everyone")
 			tap(43, card("*all"))
 		229:
-			ok(cr.sel.size() == sq.team("*A").size() and sq._all_label() == "TEAM A", "ALL again: team A (%s)" % str(cr.sel.keys()))
-			tap(44, card("*all"))
-		232:
-			ok(sq._all_label() == "TEAM B", "again: team B")
+			ok(cr.sel.is_empty(), "ALL again: nobody (%s)" % str(cr.sel.keys()))
+			sq.ui_hold("card:*all")
+			ok(cr.sel.size() == sq.team("*A").size() and sq._all_label() == "TEAM A", "hold ALL: team A (%s)" % str(cr.sel.keys()))
+			sq.ui_hold("card:*all")
+			ok(sq._all_label() == "TEAM B", "hold again: team B")
 			tap(45, card("*all"))
 		235:
-			ok(cr.sel.size() == mark["n"], "again: everyone")
+			ok(cr.sel.size() == mark["n"], "ALL from a mix: everyone")
 			mark["p1"] = cap_sp() + Vector2(V3Style.pt(-60), V3Style.pt(80))
 			tap(46, mark["p1"])
 		238:
 			ok(String(cr.orders.get("Kaia", "")) == "goto", "tap the land: they go (%s)" % cr.orders.get("Kaia", ""))
-			ok(cr.sel.size() == mark["n"], "... and stay picked")
+			ok(cr.sel.is_empty(), "... and the pick is used up")
+			tap(50, card("*all"))
 			mark["p2"] = cap_sp() + Vector2(V3Style.pt(70), V3Style.pt(40))
 			touch(47, mark["p2"], true)
 		240:
@@ -127,6 +129,8 @@ func _process(_d):
 			ok(sq.staged.is_empty() and cr._face_to.has("Rook"), "let go: they go, facing the drag's way")
 			var d := (cr._hold_at["Rook"] as Vector3).distance_to(cr._hold_at["Kaia"])
 			ok(mark["gap"] > 1.3 and d > 1.0, "spread by the drag (%.1f m asked, Rook-Kaia %.1f m)" % [mark["gap"], d])
+			ok(cr.sel.is_empty(), "... pick used up")
+			cr.press("crew_pick:all")
 			mark["p3"] = cap_sp() + Vector2(V3Style.pt(-40), V3Style.pt(-60))
 			touch(48, mark["p3"], true)
 		262:
@@ -145,8 +149,13 @@ func _process(_d):
 			tap(50, chip("form"))
 		271:
 			ok(String(cr.form) != mark["form"], "FORM chip: %s -> %s" % [mark["form"], cr.form])
+			cr.press("crew_pick:none")
+			cr.press("crew_pick:Rook")
+		273:
+			snap("one")
+			ok(sq.one_picked() == "Rook" and sq.detail_r.size.x > 0.0, "one face picked: the details strip shows")
 			tap(51, chip("stance"))
-		274:
+		276:
 			ok(String(cr.stance_of.get("Rook", "relaxed")) == "sneak", "STANCE chip: picked ones to sneak")
 			mark["team"] = sq.fteam("Mira")
 			touch(52, card("Mira"), true)
@@ -210,6 +219,8 @@ func _process(_d):
 			tap(57, sp(vn.global_position + Vector3(0, 0.9, 0)))
 		733:
 			ok(cb.target_id == "ruk" and cb.tactic == "attack", "tap a raider: his aim locks, the squad attacks (%s, %s)" % [cb.target_id, cb.tactic])
+			ok(cr.sel.is_empty(), "... and the pick is used up")
+			cr.press("crew_pick:all")
 			if not sq.covers.is_empty():
 				tap(58, sp(sq.covers[0]))
 		736:

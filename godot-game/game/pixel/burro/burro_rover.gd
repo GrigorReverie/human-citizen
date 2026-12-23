@@ -640,10 +640,13 @@ func _process(delta: float) -> void:
 		var here := Vector2(position.x, position.z)
 		while _path.size() > 1 and here.distance_to(_path[0]) < 6.0:
 			_path.pop_front()
+			if long_trip:
+				_tries = 0                     # a leg done: a later snag gets his full set of tries again
 		var to: Vector2 = _path[0] if _path.size() > 0 else auto_to
 		var d := to - here
 		if here.distance_to(auto_to) < 5.0:
 			auto_to = null
+			long_trip = false
 			_tries = 0
 			_back_t = 0.0
 			_say("Rook: Here we are.")
@@ -737,7 +740,10 @@ func _process(delta: float) -> void:
 		speed = 0.0
 		if auto_to != null:
 			_tries += 1
-			if _tries > 8:
+			if long_trip and _tries == 4:
+				_path = _plan_long(Vector2(position.x, position.z), auto_to)
+				_back_t = 2.5
+			elif _tries > 8:
 				auto_to = null
 				_tries = 0
 				_say("Rook: Can't get through there.")
@@ -1242,12 +1248,175 @@ func drive_to(goal: Vector2) -> void:
 	auto_to = goal
 	_tries = 0
 	_back_t = 0.0
-	_path = _plan(Vector2(position.x, position.z), goal)
+	var here := Vector2(position.x, position.z)
+	long_trip = here.distance_to(goal) > LONG_TRIP
+	_path = _plan_long(here, goal) if long_trip else _plan(here, goal)
 	if _path.is_empty():
 		auto_to = null
+		long_trip = false
 		_say("Rook: No way through to there.")
+	elif long_trip:
+		_say("Rook: Long haul. I'll keep to open ground.")
 	else:
 		_say("Rook: On our way.")
+
+
+## a long trip (Grigor 12-22: "Rook drives to the spot I mark on the map, for the long voyages, on good paths, not
+## tight ones"): a coarse A* over the valley on a 12 m grid. A cell is shut by deep water, a slope over 70% of what
+## she climbs, or anything solid in it; cells next to shut ones cost three times as much, so he keeps to open ground
+## and wide gaps. The way is then pulled straight where the line between two points stays on open cells.
+const LONG_TRIP := 250.0
+const LC := 12.0
+var long_trip := false
+
+func _plan_long(a: Vector2, b: Vector2) -> Array:
+	var lo := Vector2(maxf(minf(a.x, b.x) - 200.0, ValleyMap.X0), maxf(minf(a.y, b.y) - 200.0, ValleyMap.Z0))
+	var hi := Vector2(minf(maxf(a.x, b.x) + 200.0, ValleyMap.X0 + ValleyMap.W), minf(maxf(a.y, b.y) + 200.0, ValleyMap.Z0 + ValleyMap.D))
+	var nx := int((hi.x - lo.x) / LC) + 1
+	var nz := int((hi.y - lo.y) / LC) + 1
+	var shut := PackedByteArray()
+	shut.resize(nx * nz)
+	shut.fill(2)                                  # 2 = not looked at yet, 1 = shut, 0 = open
+	var hts := PackedFloat32Array()
+	hts.resize(nx * nz)
+	var at := func(i: int) -> Vector2: return lo + Vector2(i % nx + 0.5, i / nx + 0.5) * LC
+	var cell := func(p: Vector2) -> int: return clampi(int((p.y - lo.y) / LC), 0, nz - 1) * nx + clampi(int((p.x - lo.x) / LC), 0, nx - 1)
+	var is_shut := func(i: int) -> bool:
+		if shut[i] == 2:
+			var c: Vector2 = at.call(i)
+			var bad := false
+			var h0: float = main.ground.height_at(c.x, c.y)
+			hts[i] = h0
+			for o in [Vector2.ZERO, Vector2(4.5, 0), Vector2(-4.5, 0), Vector2(0, 4.5), Vector2(0, -4.5)]:
+				var q: Vector2 = c + o
+				var k: Color = main.ground.kinds_at(q.x, q.y)
+				var hq: float = main.ground.height_at(q.x, q.y)
+				if k.g * 2.0 > WADE_MAX * 0.8 or absf(hq - h0) / 4.5 > CLIMB_MAX * 0.7 or _hits(Vector3(q.x, hq + 0.5, q.y)):
+					bad = true
+					break
+			shut[i] = 1 if bad else 0
+		return shut[i] == 1
+	var s: int = cell.call(a)
+	var g: int = cell.call(b)
+	var cost := {s: 0.0}
+	var came := {}
+	var heap := [[0.0, s]]                          # a binary heap of [f, cell]
+	var done := {}
+	var steps := 0
+	while not heap.is_empty() and steps < 40000:
+		steps += 1
+		var top: Array = _heap_pop(heap)
+		var c: int = top[1]
+		if done.has(c):
+			continue
+		done[c] = true
+		if c == g:
+			var out := [b]
+			while came.has(c):
+				c = came[c]
+				out.push_front(at.call(c))
+			out.pop_front()
+			return _smooth(out, a, is_shut, cell)
+		var cx := c % nx
+		var cz := c / nx
+		var hc: float = hts[c] if shut[c] != 2 else main.ground.height_at(at.call(c).x, at.call(c).y)
+		for dz in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				if dx == 0 and dz == 0:
+					continue
+				var mx: int = cx + dx
+				var mz: int = cz + dz
+				if mx < 0 or mz < 0 or mx >= nx or mz >= nz:
+					continue
+				var n: int = mz * nx + mx
+				if done.has(n) or (n != g and is_shut.call(n)):
+					continue
+				var step := 1.414 if dx != 0 and dz != 0 else 1.0
+				if absf(hts[n] - hc) / (LC * step) > CLIMB_MAX * 0.7:
+					continue
+				# tight ground: a shut cell beside this one
+				var tight := 0.0
+				for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var ox: int = mx + o.x
+					var oz: int = mz + o.y
+					if ox >= 0 and oz >= 0 and ox < nx and oz < nz and is_shut.call(oz * nx + ox):
+						tight = 2.0
+						break
+				var nc: float = cost[c] + step * (1.0 + tight)
+				if not cost.has(n) or nc < cost[n]:
+					cost[n] = nc
+					came[n] = c
+					var gx := g % nx - mx
+					var gz := g / nx - mz
+					_heap_push(heap, [nc + sqrt(float(gx * gx + gz * gz)), n])
+	return []
+
+
+## drop the points that a straight drive between their neighbours makes needless (only over open cells)
+func _smooth(pts: Array, from: Vector2, is_shut: Callable, cell: Callable) -> Array:
+	var out := []
+	var cur := from
+	var i := 0
+	while i < pts.size():
+		var j := pts.size() - 1
+		while j > i:
+			if _clear_line(cur, pts[j], is_shut, cell):
+				break
+			j -= 1
+		out.append(pts[j])
+		cur = pts[j]
+		i = j + 1
+	return out
+
+
+func _clear_line(a: Vector2, b: Vector2, is_shut: Callable, cell: Callable) -> bool:
+	var n := int(a.distance_to(b) / (LC * 0.5)) + 1
+	for k in range(1, n + 1):
+		var p := a.lerp(b, float(k) / n)
+		var c: int = cell.call(p)
+		if is_shut.call(c):
+			return false
+		for o in [Vector2(LC, 0), Vector2(-LC, 0), Vector2(0, LC), Vector2(0, -LC)]:
+			if is_shut.call(cell.call(p + o)):
+				return false              # keeps the wide berth along the straightened line too
+	return true
+
+
+func _heap_push(h: Array, e: Array) -> void:
+	h.append(e)
+	var i := h.size() - 1
+	while i > 0:
+		var p := (i - 1) / 2
+		if h[p][0] <= h[i][0]:
+			break
+		var t = h[p]
+		h[p] = h[i]
+		h[i] = t
+		i = p
+
+
+func _heap_pop(h: Array) -> Array:
+	var top: Array = h[0]
+	var last: Array = h.pop_back()
+	if h.is_empty():
+		return top
+	h[0] = last
+	var i := 0
+	while true:
+		var l := i * 2 + 1
+		var r := l + 1
+		var m := i
+		if l < h.size() and h[l][0] < h[m][0]:
+			m = l
+		if r < h.size() and h[r][0] < h[m][0]:
+			m = r
+		if m == i:
+			break
+		var t = h[m]
+		h[m] = h[i]
+		h[i] = t
+		i = m
+	return top
 
 
 func _passable(p: Vector2) -> bool:

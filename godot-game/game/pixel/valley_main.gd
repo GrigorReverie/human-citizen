@@ -1827,6 +1827,15 @@ func ui_actions() -> Array:
 
 ## hold the rover (Grigor 12-22 23:00Z "when I tap hold on it to see option for it. Come up with fun stuff"): drive,
 ## all aboard, its box, lights, the horn, the roof rack (cargo jobs), Rook checks her over, a scan from the roof mast
+## the marker he set on the map (the device's, or a place's Guide me), or null
+func map_marker():
+	if play and play.get("world") != null and play.world.waypoint != null:
+		return play.world.waypoint
+	if hud and hud.get("device") != null and hud.device.waypoint != null:
+		return hud.device.waypoint
+	return null
+
+
 func _rover_ring() -> Array:
 	var items := []
 	if _near_rover() and not rover.aboard:
@@ -1902,6 +1911,8 @@ func _rover_extras(aboard: bool) -> Array:
 		out.append({"id": "r_wheel", "label": "Wheel", "icon": "drive"})
 	if aboard and rover.crew["Rook"]["state"] == "in" and not rover.picking:
 		out.append({"id": "r_rook", "label": "Rook: go" if rover.seats[0] == "Rook" else "Rook drives", "icon": "waypoint"})
+		if map_marker() != null:
+			out.append({"id": "r_rook_wp", "label": "Rook: to marker", "icon": "map"})
 	if rover.seats[1] != "" or rover.camp:
 		out.append({"id": "r_scan", "label": "Scan", "icon": "ping", "off": rover._mast < 0.95})
 	if absf(rover.speed) < 0.5:
@@ -1997,6 +2008,12 @@ func ui_press(id: String) -> void:
 			rover.rook_drives()
 			if rover.picking:
 				hud.toast("Tap the land where Rook should drive")
+		"r_rook_wp":
+			var wp = map_marker()
+			if wp != null:
+				rover.rook_drives()
+				rover.picking = false
+				rover.drive_to(wp)
 		"r_wheel":
 			rover.take_wheel()
 		"r_scan":
