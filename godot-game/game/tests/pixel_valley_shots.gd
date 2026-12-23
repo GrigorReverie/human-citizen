@@ -242,6 +242,8 @@ var SHOTS := [
 	["helm_armour", {"t": "15", "at": "-16,31.6", "zoom": "8", "pos": "-16,31.6", "outfit": "armour_helm"}],
 	["helm_hazmat", {"t": "15", "at": "-16,31.6", "zoom": "8", "pos": "-16,31.6", "outfit": "hazmat_helm"}],
 	["top_armour", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "armour_top", "face": "-0.8,1"}],
+	["top_suit", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "suit_top", "face": "-0.8,1"}],
+	["top_hazmat", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "hazmat_top", "face": "-0.8,1"}],
 	["crew_pad", {"t": "15", "at": "-16,31.6", "zoom": "11", "pos": "-16,31.6"}],
 	["crew_pad_dusk", {"t": "18.6", "at": "-16,31.6", "zoom": "11", "pos": "-16,31.6"}],
 	["rover_sun", {"t": "16.5", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
