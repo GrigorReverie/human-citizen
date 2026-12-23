@@ -297,6 +297,8 @@ var SHOTS := [
 	["arch_old_16.5", {"t": "16.5", "at": "-266,-372", "zoom": "55", "pos": "-266,-372", "under": "0", "archdome": "1"}],
 	["arch_new_9", {"t": "9", "at": "-266,-372", "zoom": "55", "pos": "-266,-372", "hfdump": "1"}],
 	["arch_old_9", {"t": "9", "at": "-266,-372", "zoom": "55", "pos": "-266,-372", "under": "0", "archdome": "1"}],
+	["stall1", {"t": "16.8", "at": "62,119", "zoom": "16", "pos": "61,121", "props": "mkt_stall_fruit@62,118;mkt_shade_seats@68,113;mkt_stall_tools@56,124", "under": "1"}],
+	["stall0", {"t": "16.8", "at": "62,119", "zoom": "16", "pos": "61,121", "props": "mkt_stall_fruit@62,118;mkt_shade_seats@68,113;mkt_stall_tools@56,124", "under": "0"}],
 	["rover_sun", {"t": "16.5", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["rover_sun2", {"t": "10", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["fly_low", {"t": "17", "fly": "1", "at": "-40,10"}],

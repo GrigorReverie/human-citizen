@@ -223,7 +223,8 @@ float hf_block(vec3 q, float y0, float y1, float bias) {
 		return -1.0;
 	}
 	ivec2 ts = textureSize(hf_top, 0);
-	vec2 tr = texelFetch(hf_top, clamp(ivec2(uv * vec2(ts)), ivec2(0), ts - 1), 0).rg;
+	ivec2 tpx = clamp(ivec2(uv * vec2(ts)), ivec2(0), ts - 1);
+	vec2 tr = texelFetch(hf_top, tpx, 0).rg;
 	if (tr.r + tr.g <= 0.0) {
 		return 0.0;
 	}
@@ -232,8 +233,10 @@ float hf_block(vec3 q, float y0, float y1, float bias) {
 		return 0.5;              // passed over something: a side ray may still clip it
 	}
 	ivec2 bs = textureSize(hf_bot, 0);
-	// the bottom pass looks up, so its image is upside down in z
-	vec2 bt = texelFetch(hf_bot, clamp(ivec2(vec2(uv.x, 1.0 - uv.y) * vec2(bs)), ivec2(0), bs - 1), 0).rg;
+	// the bottom pass looks up, so its image is upside down in z: the exact mirrored texel of the top one (12-23: a
+	// rounded 1 - uv picked the neighbour row at cell edges, which punched holes in awning shadows once they had an
+	// underside)
+	vec2 bt = texelFetch(hf_bot, clamp(ivec2(tpx.x, bs.y - 1 - tpx.y), ivec2(0), bs - 1), 0).rg;
 	float bot = (bt.r + bt.g > 0.0) ? hf_dec(bt) : -1.0;
 	return y1 > bot - 0.05 ? 1.0 : 0.5;
 }
