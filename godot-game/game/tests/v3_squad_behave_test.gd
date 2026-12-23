@@ -116,7 +116,7 @@ func _process(_d):
 			main.play.press("role_do:Rook:town_pump")
 			ok(main.play.roles.doing("town_pump"), "Rook takes the job")
 		1800:
-			ok(main.play.kit.fixed_at.has("town_pump"), "Rook fixed the pump")
+			ok(main.play.kit.fixed_at.has("town_pump"), "Rook fixed the pump (task %s, Rook at %s, goal %s)" % [main.play.roles.task.get("Rook", {}), cr.node_of("Rook").global_position, main.play.roles.goal("Rook")])
 			print("DONE fails=%d" % fails)
 			quit(1 if fails > 0 else 0)
 	return false

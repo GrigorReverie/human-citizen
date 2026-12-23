@@ -122,7 +122,16 @@ func order_all(ord: String) -> String:
 	return {"follow": "Team, on me.", "hold": "Team, hold.", "come": "Away team, to me.", "ship": "Team, back to the ship."}.get(ord, "")
 
 
-var quiet := false              ## a shout: one of them answers for all (V3Squad._answer), the rest keep quiet
+var quiet := false
+## Grigor 12-23 19:05Z: "they all follow the same path and they all bunch up ... I don't want them to be able to bunch
+## up together in any other case as well. Like they go on top of each other basically."
+const PERSONAL := 1.0          ## m: two of them never stand closer (him included); goals that close are moved apart
+var _goals_now := {}           ## name -> goal this frame (later ones keep clear of earlier ones)
+var _look_sec := {}
+## Grigor 12-23 19:18Z: following while relaxed "a little bit more natural ... less like them really trying to be in that
+## formation all the time. Formation is good for sneaking or combat ... when relaxed it should be a little more free."
+const LOOSE_R := 1.8           ## m: how far a relaxed follower drifts from their formation slot
+var _loose := {}               ## name -> {off: Vector2 now, want: Vector2, t: s till a new drift}            ## name -> [centre Vector2, angle, radius]: their own part of a searched area              ## a shout: one of them answers for all (V3Squad._answer), the rest keep quiet
 
 func _say(n: String, t: String) -> void:
 	if quiet:
@@ -196,6 +205,7 @@ func _process(delta: float) -> void:
 	if rv.aboard and not _was_aboard and orders.values().has("follow"):
 		rv.mount_up()
 	_was_aboard = rv.aboard
+	_goals_now.clear()
 	for n in orders.keys():
 		var c: Dictionary = members()[n]
 		if c["state"] != "order":
@@ -231,6 +241,10 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 				var i := maxi(names.find(n), 0)
 				var slots: Array = formation(Vector2(cap.global_position.x, cap.global_position.z) - f2 * 2.8, f2, names.size(), 1.4, form)
 				var sp: Vector2 = slots[i] if form != "column" else Vector2(cap.global_position.x, cap.global_position.z) - f2 * (2.4 + 1.6 * i)
+				if _relaxed(n):
+					sp += _drift(n, f2, delta)
+				else:
+					_loose.erase(n)
 				goal = Vector3(sp.x, 0, sp.y)
 		"come":
 			goal = cap.global_position if cap.visible else goal
@@ -253,6 +267,10 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	if rg != null:
 		goal = rg
 		fg = rg
+	if rg == null:
+		goal = _own_spot(n, goal)          # a job spot (the pump, a hurt man) stays put: the others make room
+	else:
+		_goals_now[n] = Vector2(goal.x, goal.z)
 	var meant := _open_near(goal)
 	goal = _unstick(n, nd, goal, delta)
 	var detour := goal.distance_to(meant) > 0.3      # on the way round: reaching this point is not arriving
@@ -263,6 +281,8 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		stop = 0.9
 	if ord in ["goto", "station"] and fg == null:
 		stop = STATION_SLACK
+	if ord == "follow" and fg == null and _loose.has(n):
+		stop = 1.4                       # relaxed: near enough is fine, no shuffling to the exact spot
 	var cur: float = _mv.get(n, 0.0)
 	var dist := d.length()
 	var want := 0.0
@@ -309,9 +329,10 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		spd = cur
 		var dir := d.normalized()
 		var moved := false
+		var sep := _apart(n, nd.global_position) if rg == null else Vector2.ZERO   # on a job: the others make room
 		for turn in [0.0, 0.7, -0.7, 1.4, -1.4]:
 			var dd := dir.rotated(turn)
-			var np := nd.global_position + Vector3(dd.x, 0, dd.y) * minf(spd * delta, dist)
+			var np := nd.global_position + Vector3(dd.x, 0, dd.y) * minf(spd * delta, dist) + Vector3(sep.x, 0, sep.y) * delta
 			if _open(np):
 				nd.global_position = np
 				cs.facing = _turn(cs.facing, dd, delta)
@@ -322,6 +343,12 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			cur = 0.0
 	else:
 		cur = 0.0
+		var sep2 := _apart(n, nd.global_position) if rg == null else Vector2.ZERO
+		if sep2.length() > 0.05:
+			# standing on someone: step off them (a slow shuffle, not a shove)
+			var np2 := nd.global_position + Vector3(sep2.x, 0, sep2.y) * delta
+			if _open(np2):
+				nd.global_position = np2
 	_mv[n] = cur
 	if spd > 0.0 or dist > stop or rg != null or detour:
 		pass
@@ -354,6 +381,76 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		cs.facing = cb.crew_face(n)       # just fired: still on target, walking or not
 	cs.steady_gait = true
 	cs.drive(delta, spd, stance)
+
+
+## relaxed and no fight about: the loose way of following
+func _relaxed(n: String) -> bool:
+	var cb = play.get("combat")
+	if cb != null and (cb.in_fight() or String(cb.status) != "relaxed"):
+		return false
+	return stance_of.get(n, "relaxed") == "relaxed" and not careful
+
+
+## each their own slow drift round their slot: a new aim every 3-8 s, eased toward at a stroll, a little more to the
+## sides and back than ahead (they hang back, look about, fall in beside someone)
+func _drift(n: String, f2: Vector2, delta: float) -> Vector2:
+	var l: Dictionary = _loose.get(n, {})
+	if l.is_empty():
+		l = {"off": Vector2.ZERO, "want": Vector2.ZERO, "t": 0.0}
+		_loose[n] = l
+	l["t"] = float(l["t"]) - delta
+	if float(l["t"]) <= 0.0:
+		var side := f2.orthogonal()
+		l["want"] = side * randf_range(-LOOSE_R, LOOSE_R) - f2 * randf_range(-0.4, LOOSE_R)
+		l["t"] = randf_range(3.0, 8.0)
+	l["off"] = (l["off"] as Vector2).move_toward(l["want"], 0.35 * delta)
+	return l["off"]
+
+
+## keep their goal clear of the ones already placed this frame and of him: a slot that lands on someone moves
+## to the side, so no two ever aim for the same patch of ground
+func _own_spot(n: String, goal: Vector3) -> Vector3:
+	var cp: Vector3 = main.captain.global_position
+	var g := Vector2(goal.x, goal.z)
+	var taken: Array = _goals_now.values()
+	if main.captain.visible:
+		taken.append(Vector2(cp.x, cp.z))
+	for k in 6:
+		var clash := Vector2.INF
+		for q in taken:
+			if g.distance_to(q) < PERSONAL:
+				clash = q
+				break
+		if clash == Vector2.INF:
+			break
+		var away := g - clash
+		if away.length() < 0.05:
+			away = Vector2.from_angle(float(hash(n) % 628) / 100.0)
+		g = clash + away.normalized() * (PERSONAL + 0.15)
+	_goals_now[n] = g
+	return Vector3(g.x, goal.y, g.y)
+
+
+## a push away from anyone within PERSONAL (m/s, strongest when right on top of them)
+func _apart(n: String, p: Vector3) -> Vector2:
+	var push := Vector2.ZERO
+	var others := []
+	for m2 in orders.keys():
+		if m2 != n:
+			var o: Node3D = node_of(m2)
+			if o != null and o.visible:
+				others.append(o.global_position)
+	if main.captain.visible:
+		others.append(main.captain.global_position)
+	for o in others:
+		var v := Vector2(p.x - o.x, p.z - o.z)
+		var d := v.length()
+		if d < PERSONAL:
+			if d < 0.02:
+				v = Vector2.from_angle(float(hash(n) % 628) / 100.0)
+				d = 0.02
+			push += v / d * (PERSONAL - d) * 2.4
+	return push
 
 
 ## clear ground to stand on: not inside a building, rock or deep water
@@ -722,6 +819,18 @@ func send(target: Vector2, facing := Vector2.ZERO, then := "hold", spacing := 1.
 	if then == "scan" and who.size() > 1:
 		return _send_scan(who, target, spacing)
 	var slots := formation(target, facing, who.size(), spacing, form)
+	if then == "look" and who.size() > 1:
+		# a search: each takes their own slice of the area round the spot, by their own way in
+		var sr := maxf(4.0, spacing * 3.5)
+		var from := Vector2(main.captain.global_position.x, main.captain.global_position.z) - target
+		var a0 := from.angle() if from.length() > 0.5 else 0.0
+		for i in who.size():
+			var a := a0 + TAU * (i + 0.5) / who.size()
+			slots[i] = target + Vector2.from_angle(a) * sr
+			_look_sec[who[i]] = [target, a, sr, TAU / who.size()]
+	else:
+		for n0 in who:
+			_look_sec.erase(n0)
 	var cap: Node3D = main.captain
 	_grp_n += 1
 	for i in who.size():
@@ -848,9 +957,21 @@ func _arrive(n: String, c: Dictionary) -> void:
 		"look":
 			var o := nd.global_position
 			var pts := []
-			for a in [0.0, 2.1, 4.2]:
-				var q := o + Vector3(cos(a), 0, sin(a)) * 3.5
-				pts.append(Vector3(q.x, main.ground.height_at(q.x, q.z), q.z))
+			if _look_sec.has(n):
+				# their own slice: out to its far edge, across it, back in near the middle, then their spot
+				var sec: Array = _look_sec[n]
+				var tc: Vector2 = sec[0]
+				var a: float = sec[1]
+				var r: float = sec[2]
+				var wdt: float = minf(float(sec[3]) * 0.35, 0.9)
+				for e in [[a - wdt, r * 1.8], [a + wdt, r * 1.8], [a + wdt * 0.5, r * 0.6], [a - wdt * 0.5, r * 1.1]]:
+					var q2: Vector2 = tc + Vector2.from_angle(float(e[0])) * float(e[1])
+					pts.append(_open_near(Vector3(q2.x, main.ground.height_at(q2.x, q2.y), q2.y)))
+				_look_sec.erase(n)
+			else:
+				for a in [0.0, 2.1, 4.2]:
+					var q := o + Vector3(cos(a), 0, sin(a)) * 3.5
+					pts.append(Vector3(q.x, main.ground.height_at(q.x, q.z), q.z))
 			pts.append(o)
 			_queue[n] = pts
 			orders[n] = "goto"

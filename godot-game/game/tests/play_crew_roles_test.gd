@@ -151,7 +151,7 @@ func _process(_d) -> bool:
 	if stage == "rover":
 		if (f - t0) % 150 == 0 and OS.get_cmdline_user_args().has("dbg"):
 			var rn: Node3D = pl.crew.node_of("Rook")
-			print("  dbg rook %s door %s order %s state %s vis %s goal %s" % [rn.global_position, main.rover._door(0), pl.crew.orders.get("Rook", ""), main.rover.crew["Rook"]["state"], rn.visible, pl.roles.goal("Rook")])
+			print("  dbg rook %s rv %s auto %s cap %s spd %s" % [rn.global_position, main.rover.position, main.rover.auto_to, main.captain.position, main.rover.get("speed")])
 		if f - t0 == 15:
 			ok(pl.roles.items_for("Rook").size() > 0, "Rook's ring: BRING THE ROVER")
 			pl.press("role_rover")

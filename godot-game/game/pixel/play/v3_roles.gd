@@ -458,27 +458,70 @@ func _rover_door(n: String) -> Variant:
 	return a if nd.global_position.distance_to(a) <= nd.global_position.distance_to(b) else b
 
 
-func _rover(n: String, t: Dictionary, _delta: float) -> void:
+func _rover(n: String, t: Dictionary, delta: float) -> void:
 	var rv = play.crew.rover()
 	if rv == null or rv.aboard:
 		_drop(n)
 		return
 	var c: Dictionary = play.crew.members()[n]
+	t["t"] = float(t.get("t", 0.0)) + delta
 	if t["stage"] == "go":
 		var door = _rover_door(n)
-		if door != null and _near(n, door, 1.6):
-			# in at the wheel, then straight to him
+		var nd: Node3D = play.crew.node_of(n)
+		var by_her: bool = nd != null and nd.global_position.distance_to(rv.global_position) < 3.2
+		t["by"] = float(t.get("by", 0.0)) + delta if by_her else 0.0
+		if door != null and (_near(n, door, 1.6) or float(t["by"]) > 2.5):
+			# in at the wheel (a door he can't reach exactly is fine once he's at her side), then to him
 			t["stage"] = "drive"
+			t["tries"] = 0
 			c["state"] = "in"
 			c["seat"] = 0
 			rv.seats[0] = n
 			(c["node"] as Node3D).visible = false
 			play.crew.orders.erase(n)
-			rv.drive_to(_cap2() + (Vector2(rv.position.x, rv.position.z) - _cap2()).normalized() * 6.0)
+			_rover_to_him(rv)
 	elif t["stage"] == "drive":
+		t["dt"] = float(t.get("dt", 0.0)) + delta
+		if rv.auto_to != null and float(t["dt"]) > 25.0 and int(t["tries"]) < 4:
+			# going round in circles (a spot she can't settle on): pick again from where she is now
+			t["tries"] = int(t["tries"]) + 1
+			t["dt"] = 0.0
+			_rover_to_him(rv, int(t["tries"]))
+			return
 		if rv.auto_to == null:
+			var d := Vector2(rv.position.x, rv.position.z).distance_to(_cap2())
+			if d > 12.0 and int(t["tries"]) < 4:
+				# Grigor 12-23 19:05Z: "bring it over close to me so I can see him, not just run to it": not there yet, again
+				t["tries"] = int(t["tries"]) + 1
+				t["dt"] = 0.0
+				_rover_to_him(rv, int(t["tries"]))
+				return
 			task.erase(n)
 			_say(n, "Rover's here, Captain. Get in!")
+
+
+## a spot about 6 m from him, on open ground he can see: on her side of him first, then round him till one is clear
+func _rover_to_him(rv, turn := 0) -> void:
+	var cp := _cap2()
+	var side := (Vector2(rv.position.x, rv.position.z) - cp)
+	var a0 := (side.angle() if side.length() > 0.5 else 0.0) + turn * 0.9
+	var spot := cp + Vector2.from_angle(a0) * 6.0
+	if not main._solid(Vector3(spot.x, main.ground.height_at(spot.x, spot.y), spot.y)):
+		rv.drive_to(spot)                  # her side of him, straight in (the plain way works best for her steering)
+		return
+	for k in 12:
+		var a := a0 + (0.5 * ((k + 1) / 2) * (1 if k % 2 == 0 else -1))
+		var q := cp + Vector2.from_angle(a) * 6.0
+		var ok := true
+		for dq in [Vector2.ZERO, Vector2(1.6, 0), Vector2(-1.6, 0), Vector2(0, 1.6), Vector2(0, -1.6)]:
+			var p3 := Vector3(q.x + dq.x, main.ground.height_at(q.x + dq.x, q.y + dq.y), q.y + dq.y)
+			if main._solid(p3) or main.ground.kinds_at(p3.x, p3.z).g > 0.3:
+				ok = false
+				break
+		if ok:
+			spot = q
+			break
+	rv.drive_to(spot)
 
 
 # ------------------------------------------------------------------ Kaia (small: on her own)
