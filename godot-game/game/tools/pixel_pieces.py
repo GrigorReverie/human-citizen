@@ -23,6 +23,10 @@ from PIL import Image
 from scipy import ndimage
 
 M_PER_PX = 0.08          # target art density: 8 cm per texel (closest zoom shows ~8.5 cm per art pixel)
+# finer density for town pieces: market stalls like the town kit's buildings (6 cm), hand-sized clutter finer still
+# so a 0.8 m crate keeps its painted detail (at 8 cm it was a 10-pixel blob)
+SHEET_MPP = {"sprites-market-30.jpg": 0.035, "sprites-market-stalls-12.jpg": 0.06}
+_mpp = [M_PER_PX]
 COS_P = math.cos(math.radians(35.0))   # a vertical metre shows this tall on screen (camera 35 deg down)
 
 # name, kind, size key ("h" = real height in m, "w" = real width in m), value, biomes, mechanics, sway, footprint r (m)
@@ -86,6 +90,54 @@ SHEETS = {
         ("balanced_rock", "landmark", "h", 18.0, ["desert"], ["view"], 0.0, 7.0),
         ("cliff_chunk", "landmark", "w", 28.0, ["desert", "canyon"], ["cover", "climb"], 0.0, 11.0),
         ("crater", "ground", "w", 60.0, ["desert", "moon"], ["dip"], 0.0, 0.0),
+    ]),
+    # Halden market clutter (Grigor's Gemini sheet 2026-12-23, prompt 1 of the market set): real sizes
+    "sprites-market-30.jpg": (5, 6, [
+        ("mkt_crate_fruit", "prop", "w", 0.8, ["town", "market"], ["search", "trade"], 0.0, 0.35),
+        ("mkt_crate_greens", "prop", "w", 0.8, ["town", "market"], ["search", "trade"], 0.0, 0.35),
+        ("mkt_crate_roots", "prop", "w", 0.8, ["town", "market"], ["search", "trade"], 0.0, 0.35),
+        ("mkt_sack_grain", "prop", "h", 0.75, ["town", "market"], ["search", "trade"], 0.0, 0.3),
+        ("mkt_sack_spice", "prop", "h", 0.7, ["town", "market"], ["search", "trade"], 0.0, 0.3),
+        ("mkt_sacks_stack", "prop", "w", 1.1, ["town", "market"], ["cover_low", "trade"], 0.0, 0.5),
+        ("mkt_spice_tray", "prop", "w", 0.9, ["town", "market"], ["trade"], 0.0, 0.0),
+        ("mkt_bread_basket", "prop", "w", 0.65, ["town", "market"], ["trade", "food"], 0.0, 0.0),
+        ("mkt_meat_rack", "prop", "h", 1.6, ["town", "market"], ["trade", "food"], 0.0, 0.3),
+        ("mkt_fish_tray", "prop", "w", 0.9, ["town", "market"], ["trade", "food"], 0.0, 0.0),
+        ("mkt_jars", "prop", "w", 1.0, ["town", "market"], ["trade", "break"], 0.0, 0.45),
+        ("mkt_water_jug", "prop", "h", 0.9, ["town", "market"], ["trade", "water"], 0.0, 0.25),
+        ("mkt_water_drum", "prop", "h", 0.9, ["town", "market"], ["water", "cover_low"], 0.0, 0.3),
+        ("mkt_cloth_stack", "prop", "w", 0.7, ["town", "market"], ["trade"], 0.0, 0.0),
+        ("mkt_rugs", "prop", "w", 1.5, ["town", "market"], ["trade"], 0.0, 0.0),
+        ("mkt_toolbox", "prop", "w", 0.6, ["town", "market"], ["search", "trade"], 0.0, 0.0),
+        ("mkt_parts_tray", "prop", "w", 0.8, ["town", "market"], ["salvage", "trade"], 0.0, 0.0),
+        ("mkt_cable_coil", "prop", "w", 0.9, ["town", "market"], ["salvage", "trade"], 0.0, 0.0),
+        ("mkt_batteries", "prop", "w", 0.8, ["town", "market"], ["salvage", "trade"], 0.0, 0.3),
+        ("mkt_generator", "prop", "w", 0.8, ["town", "market"], ["power", "trade"], 0.0, 0.35),
+        ("mkt_radio", "prop", "w", 0.55, ["town", "market"], ["trade", "listen"], 0.0, 0.0),
+        ("mkt_helmets_box", "prop", "w", 0.8, ["town", "market"], ["search", "trade"], 0.0, 0.35),
+        ("mkt_boots", "prop", "w", 0.8, ["town", "market"], ["trade"], 0.0, 0.0),
+        ("mkt_stool", "prop", "h", 0.5, ["town", "market"], ["sit"], 0.0, 0.2),
+        ("mkt_bench", "prop", "w", 1.6, ["town", "market"], ["sit"], 0.0, 0.3),
+        ("mkt_table_cups", "prop", "h", 0.8, ["town", "market"], ["sit", "food"], 0.0, 0.4),
+        ("mkt_pot_burner", "prop", "h", 0.75, ["town", "market"], ["cook", "food"], 0.0, 0.3),
+        ("mkt_hand_cart", "prop", "w", 1.5, ["town", "market"], ["push", "cover_low"], 0.0, 0.5),
+        ("mkt_potted_plant", "plant", "h", 0.8, ["town", "market"], ["sway"], 0.15, 0.25),
+        ("mkt_work_lamp", "prop", "h", 1.6, ["town", "market"], ["light"], 0.0, 0.2),
+    ]),
+    # Halden market stalls (Grigor's Gemini sheet 2026-12-23, prompt 2): 2-4 m wide, solid where placed
+    "sprites-market-stalls-12.jpg": (3, 4, [
+        ("mkt_stall_fruit", "prop", "w", 3.4, ["town", "market"], ["trade", "food", "cover"], 0.0, 1.3),
+        ("mkt_stall_spice", "prop", "w", 3.4, ["town", "market"], ["trade", "food", "cover"], 0.0, 1.3),
+        ("mkt_stall_food", "prop", "w", 3.4, ["town", "market"], ["trade", "food", "cook", "cover"], 0.0, 1.3),
+        ("mkt_stall_water", "prop", "w", 3.6, ["town", "market"], ["trade", "water", "cover"], 0.0, 1.4),
+        ("mkt_stall_tools", "prop", "w", 3.2, ["town", "market"], ["trade", "salvage", "cover"], 0.0, 1.3),
+        ("mkt_stall_clothes", "prop", "w", 3.2, ["town", "market"], ["trade", "cover"], 0.0, 1.3),
+        ("mkt_stall_repair", "prop", "w", 3.2, ["town", "market"], ["trade", "repair", "cover"], 0.0, 1.3),
+        ("mkt_stall_rugs", "prop", "w", 3.2, ["town", "market"], ["trade", "cover"], 0.0, 1.3),
+        ("mkt_stall_bare", "prop", "w", 3.0, ["town", "market"], ["sit", "cover_low"], 0.0, 1.2),
+        ("mkt_stall_butcher", "prop", "w", 3.0, ["town", "market"], ["trade", "food", "cover"], 0.0, 1.2),
+        ("mkt_shade_seats", "prop", "w", 3.8, ["town", "market"], ["sit", "shade"], 0.0, 1.0),
+        ("mkt_pallets_tarp", "prop", "w", 3.0, ["town", "market"], ["cover", "search"], 0.0, 1.3),
     ]),
 }
 
@@ -266,7 +318,7 @@ def build_piece(rgb, mask, spec):
         mpp = val / w0
     else:
         mpp = val * COS_P / max(1.0, ay - rows.min())
-    tgt = M_PER_PX      # V3: one art-pixel size for every piece (8 cm), like the game's closest zoom
+    tgt = _mpp[0]       # V3: 8 cm for the land's pieces, finer for town pieces (SHEET_MPP)
     scale = mpp / tgt
     nw, nh = max(2, int(round(w0 * scale))), max(2, int(round(h0 * scale)))
     a = resize(mask, (nw, nh))
@@ -351,22 +403,28 @@ def pack(items, width=2048):
 def main():
     src, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
-    groups = {"desert": [], "forest": []}
+    groups = {"desert": [], "forest": [], "market": []}
     for fname, (rows, cols, specs) in SHEETS.items():
+        if not os.path.exists(os.path.join(src, fname)):
+            print("no sheet", fname)
+            continue
         sheet = np.asarray(Image.open(os.path.join(src, fname)).convert("RGB")).astype(np.float32)
         cells = cut(sheet, rows, cols)
+        _mpp[0] = SHEET_MPP.get(fname, M_PER_PX)
         for i, spec in enumerate(specs):
             if cells[i] is None:
                 print("missing", spec[0])
                 continue
             col, nrm, meta = build_piece(cells[i][0], cells[i][1], spec)
             meta["source"] = "gemini:%s#%d" % (fname, i)
-            g = "forest" if fname.startswith("sprites-forest") else "desert"
+            g = "forest" if fname.startswith("sprites-forest") else ("market" if fname.startswith("sprites-market") else "desert")
             groups[g].append((col, nrm, spec[0], meta))
             print("%-16s %4dx%-4d %5.1f m tall" % (spec[0], col.shape[1], col.shape[0], meta["height_m"]))
     lib = {"version": 1, "m_per_px": M_PER_PX, "atlases": {}, "pieces": {},
            "BACKLOG": "heights/normals estimated from pictures; Blender pieces bring real passes (art-backlog.md)"}
     for g, items in groups.items():
+        if not items:
+            continue
         pos, h = pack(items)
         A = np.zeros((h, 2048, 4), np.uint8)
         N = np.zeros((h, 2048, 4), np.uint8)

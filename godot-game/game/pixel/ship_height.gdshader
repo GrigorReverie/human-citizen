@@ -9,6 +9,7 @@ uniform sampler2D hb : filter_nearest, repeat_disable;
 uniform float y0 = 0.0;
 uniform float range = 24.0;
 uniform float out_srgb = 0.0;
+uniform float flip_xz = 0.0;     // a mirrored piece picture: its card mirrored across the camera's depth line (valley camera: x = -z)
 global uniform vec4 hf_z;
 
 vec3 to_lin(vec3 c) {
@@ -19,7 +20,7 @@ void fragment() {
 	if (INV_VIEW_MATRIX[2].y < 0.5) {
 		discard;
 	}
-	vec4 t = texture(hb, UV);
+	vec4 t = texture(hb, flip_xz > 0.5 ? vec2(1.0) - UV.yx : UV);
 	if (t.a < 0.5) {
 		discard;
 	}
