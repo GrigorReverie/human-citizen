@@ -16,7 +16,15 @@ static func path_of(o: String) -> String:
 
 
 static func available(o: String) -> bool:
-	if ResourceLoader.exists("res://people/captain/%s/idle_8_c.png" % o):
+	return fetch(o, "res://people/captain/%s/idle_8_c.png" % o)
+
+
+## any small picture pack (a look, or a weapon in someone's hands): true once its pictures (probe = one of them) are here
+static func fetch(o: String, probe: String) -> bool:
+	if _state.get(o, "") == "here":
+		return true
+	if ResourceLoader.exists(probe):
+		_state[o] = "here"
 		return true
 	if not OS.has_feature("web"):
 		return false
@@ -25,7 +33,7 @@ static func available(o: String) -> bool:
 		_start(o)
 	elif st == "loading":
 		_poll(o)
-	return _state.get(o, "") == "ok" and ResourceLoader.exists("res://people/captain/%s/idle_8_c.png" % o)
+	return _state.get(o, "") == "ok" and ResourceLoader.exists(probe)
 
 
 static func busy() -> bool:

@@ -338,6 +338,8 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			cb.crew_kneel[n] = true
 		else:
 			cb.crew_kneel.erase(n)
+	if cb != null and rg == null and cb.crew_face(n) != Vector2.ZERO:
+		cs.facing = cb.crew_face(n)       # just fired: still on target, walking or not
 	cs.steady_gait = true
 	cs.drive(delta, spd, stance)
 

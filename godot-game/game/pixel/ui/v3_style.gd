@@ -161,6 +161,8 @@ const ICONS := {
 	"lamp": [["L", Vector2(5, 1), Vector2(9, 1)], ["L", Vector2(4, 3), Vector2(10, 3), Vector2(10, 11), Vector2(4, 11), Vector2(4, 3)], ["R", 6, 5, 2, 4], ["L", Vector2(3, 13), Vector2(11, 13)]],
 	"eye": [["L", Vector2(0, 7), Vector2(4, 3), Vector2(10, 3), Vector2(14, 7), Vector2(10, 11), Vector2(4, 11), Vector2(0, 7)], ["D", 7, 7, 1.8]],
 	"sneak": [["L", Vector2(0, 7), Vector2(4, 4), Vector2(10, 4), Vector2(14, 7)], ["L", Vector2(2, 9), Vector2(4, 10)], ["L", Vector2(7, 10), Vector2(7, 12)], ["L", Vector2(12, 9), Vector2(10, 10)]],
+	"pistol": [["L", Vector2(1, 3), Vector2(13, 3), Vector2(13, 6), Vector2(9, 6), Vector2(8, 9), Vector2(6, 9), Vector2(5, 13), Vector2(1, 13), Vector2(3, 6), Vector2(1, 6), Vector2(1, 3)], ["L", Vector2(9, 3), Vector2(9, 2), Vector2(12, 2)]],
+	"mag": [["L", Vector2(4, 3), Vector2(10, 3), Vector2(12, 13), Vector2(6, 13), Vector2(4, 3)], ["L", Vector2(5, 2), Vector2(9, 2)], ["L", Vector2(7, 6), Vector2(9, 6)]],
 	"target": [["C", 7, 7, 5.0], ["L", Vector2(7, 0), Vector2(7, 4)], ["L", Vector2(7, 10), Vector2(7, 14)], ["L", Vector2(0, 7), Vector2(4, 7)], ["L", Vector2(10, 7), Vector2(14, 7)], ["D", 7, 7, 0.8]],
 	"relax": [["C", 7, 7, 6.2], ["D", 5, 5, 0.8], ["D", 9, 5, 0.8], ["L", Vector2(4, 9), Vector2(6, 11), Vector2(8, 11), Vector2(10, 9)]],
 	"journal": [["L", Vector2(2, 1), Vector2(12, 1), Vector2(12, 13), Vector2(2, 13), Vector2(2, 1)], ["L", Vector2(4, 1), Vector2(4, 13)], ["R", 6, 4, 4, 1], ["R", 6, 7, 4, 1]],

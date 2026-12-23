@@ -38,7 +38,7 @@ const BAR := [["stance", "sneak", "STANCE", true], ["items", "box", "ITEMS", tru
 const SHORT := {"lamp": "LAMP", "scanner": "SCANNER", "medkit": "MEDKIT", "o2can": "O2", "meal": "RATION", "water": "WATER",
 	"multitool": "TOOL", "sidearm": "SIDEARM", "pry": "PRY BAR", "sealant": "SEALANT", "canteen": "CANTEEN"}
 const ITEM_ICON := {"medkit": "medkit", "water": "drink", "canteen": "drink", "meal": "eat", "ration": "eat", "forage": "eat",
-	"scanner": "scan", "lamp": "lamp", "sidearm": "target", "rope": "rope", "chalk": "chalk", "beacon": "beacon", "o2can": "oxygen",
+	"scanner": "scan", "lamp": "lamp", "sidearm": "pistol", "ammo": "mag", "rope": "rope", "chalk": "chalk", "beacon": "beacon", "o2can": "oxygen",
 	"multitool": "wrench", "pry": "wrench"}
 const ITEM_PRESS := {"medkit": "heal", "water": "drink", "canteen": "drink", "meal": "eat", "ration": "eat", "forage": "eat",
 	"scanner": "scan"}
