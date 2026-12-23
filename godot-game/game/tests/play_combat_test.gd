@@ -90,14 +90,14 @@ func _process(_d) -> bool:
 				_put(_rp("cobb") + Vector2(-11, 0))
 				_face("cobb")
 				mark["mag"] = cb.mag
-			if k > 18 and k < 30:
+			if k > 18 and k < 38:                  # he draws first (0.45 s), then fires
 				_face("cobb")
-			if k == 30:
+			if k == 38:
 				ok(cb.mag < mark["mag"], "he fires by himself with a raider in his 20 degree cone (%d -> %d)" % [mark["mag"], cb.mag])
 				ok(cb.fought and _r("cobb")["state"] in ["alert", "yield"], "and the camp is in a fight")
 				ok(cb.raiders.filter(func(r): return r["state"] in ["alert", "yield"]).size() >= 3, "a shout carries round the camp")
 				mark["hostile_shots"] = 0
-			if k > 30 and k < 140:
+			if k > 38 and k < 140:
 				_face("cobb")
 				for s in cb.shots:
 					if s["hostile"] and not s.has("counted"):

@@ -630,7 +630,7 @@ func _fight(r: Dictionary, delta: float) -> void:
 	var to := Vector2(foe.x - n.position.x, foe.z - n.position.z)
 	if to.length() > 0.3 and float(r["spd"]) == 0.0:
 		cs.facing = to.normalized()
-	if float(r["fire_cd"]) > 0.0:
+	if float(r["fire_cd"]) > 0.0 or cs.gun_busy():
 		return
 	# pick a target: the captain or a crew member in view, line clear
 	var k := range_k()
@@ -799,10 +799,12 @@ func _barrel(cs: CaptainSprite, up := false) -> Vector3:
 		return cs.muzzle()
 	var walking: bool = cs.move in [WeaponBook.move(cs.weapon, "walk"), WeaponBook.move(cs.weapon, "run"), WeaponBook.move(cs.weapon, "crouch")]
 	if up and not walking:
-		return cs.muzzle(WeaponBook.move(cs.weapon, "aim"))
-	if cs.move in [WeaponBook.move(cs.weapon, "aim"), WeaponBook.move(cs.weapon, "walk_aim"), WeaponBook.move(cs.weapon, "kneel")]:
+		return cs.muzzle(WeaponBook.move(cs.weapon, "aim"), true)
+	if cs.move == WeaponBook.move(cs.weapon, "walk_aim"):
 		return cs.muzzle()
-	return cs.muzzle(WeaponBook.move(cs.weapon, "walk_aim" if walking else "aim"))
+	if cs.move == WeaponBook.move(cs.weapon, "kneel"):
+		return cs.muzzle(cs.move, true)
+	return cs.muzzle(WeaponBook.move(cs.weapon, "walk_aim" if walking else "aim"), true)
 
 
 # ------------------------------------------------------------------ his gun
@@ -825,7 +827,7 @@ func aimable(r: Dictionary) -> bool:
 
 
 func _auto_fire() -> void:
-	if not gun_ready() or _cap_cd > 0.0 or _reload > 0.0:
+	if not gun_ready() or _cap_cd > 0.0 or _reload > 0.0 or main.cs.gun_busy():
 		return
 	var cap: Node3D = main.captain
 	var best: Dictionary = {}
@@ -947,6 +949,9 @@ func _crew_fire(delta: float) -> void:
 		if not free and crew_fire == "return" and _clock - float(crew_shot_t.get(nm, -99.0)) > 8.0 and _clock - float(crew_shot_t.get("_cap", -99.0)) > 8.0:
 			continue
 		var cn: Node3D = play.crew.node_of(nm)
+		var gcs = play.crew.members()[nm].get("cs")
+		if gcs is CaptainSprite and gcs.gun_busy():
+			continue
 		var eye := cn.global_position + Vector3(0, 1.4, 0)
 		var tgt: Dictionary = {}
 		var bd := RANGE * range_k()

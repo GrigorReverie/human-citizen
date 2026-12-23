@@ -286,13 +286,19 @@ func gun_out() -> bool:
 	return _gun_out
 
 
+## still drawing (or not drawn yet): nobody shoots before the weapon is up
+func gun_busy() -> bool:
+	return weapon != "" and drawn and (_once == "g_draw" or not _gun_out and gun_fetch())
+
+
 ## a shot leaves: the kick (the sound, light and streak are V3Combat's)
 func gun_fire() -> void:
 	_kick_t = WeaponBook.KICK_S
 
 
-## where the barrel ends right now (or would, in another weapon move), exactly where the picture shows it
-func muzzle(mv := "") -> Vector3:
+## where the barrel ends right now (or would, in another weapon move), exactly where the picture shows it; shot = in the
+## picture of the kick, the one on screen while the flash burns
+func muzzle(mv := "", shot := false) -> Vector3:
 	var at := _once if _once != "" else move
 	if mv == "" and at.begins_with("g_"):
 		mv = at
@@ -300,7 +306,7 @@ func muzzle(mv := "") -> Vector3:
 	if k == "" or not (_sheet[k] as Dictionary).has("muzzle"):
 		return global_position + Vector3(facing.x * 0.4, 1.3, facing.y * 0.4)
 	var ms: Array = _sheet[k]["muzzle"]
-	var m: Array = ms[clampi(int(_t), 0, ms.size() - 1) if mv == at else mini(1, ms.size() - 1)]
+	var m: Array = ms[clampi(int(_t), 0, ms.size() - 1) if mv == at and not shot else mini(1, ms.size() - 1)]
 	var fw := _drawn_facing()
 	return global_position + Vector3(-fw.z, 0.0, fw.x) * float(m[0]) + fw * float(m[1]) + Vector3(0.0, float(m[2]) - sink, 0.0)
 

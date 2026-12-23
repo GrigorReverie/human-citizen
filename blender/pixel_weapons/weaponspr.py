@@ -35,6 +35,9 @@ else:
     src = open('/tmp/outfit/outspr.py').read(); exec(src[:src.index('# ---------------- spr.py')])
     BULK = 0.0 if LOOK.endswith('_helm') or LOOK.endswith('_top') else {'suit': 0.035, 'armour': 0.04, 'hazmat': 0.065}[LOOK]
     TONE = 'black' if LOOK.startswith('armour') else 'coyote' if LOOK.startswith('hazmat') else 'brown'
+    # the hazmat hood's clear film is not drawn in the game, so its brow lamp would hang in the air in front of him
+    for n in ('lamp', 'lamp_body'):
+        if LOOK.startswith('hazmat') and n in bpy.data.objects: bpy.data.objects[n].hide_render = True
     # the plates, stripes and labels cut from the suit were left standing in the air (they hung round the helmet when he
     # knelt): fixed to the chest in the pose they were cut in
     s.frame_set(json.loads(s['anim_ranges'])['idle']['start'] + 6); bpy.context.view_layer.update()
@@ -47,6 +50,7 @@ else:
 import gunrig
 s = bpy.context.scene
 rng = json.loads(s['anim_ranges']); PLAN = {'idle': [6 + 5*(1 - math.cos(2*math.pi*i/12)) for i in range(7)], 'walk': [i*2.5 for i in range(12)], 'run': [i*2.5 for i in range(8)],
+    'jump': [7 + i*1.25 for i in range(22)], 'press': [i*35/21 for i in range(22)],
     'kneelin': [i*11/7 for i in range(8)], 'kneel': [i*2.5 for i in range(5)], 'crouch': [i*2.5 for i in range(12)]}
 PLAN.update(json.loads(s.get('spr_plan', '{}'))); FPSM = json.loads(s.get('spr_fps', '{}')); RESM = json.loads(s.get('spr_res', '{}'))
 FPSM = {k: v for k, v in FPSM.items()}
@@ -81,7 +85,7 @@ def place(az):
     return dict(R=list(m.col[0]), U=list(m.col[1]), D=list(m.col[2]), T=list(cam.location))
 PRE = dict(g='', h='h_', b='b_')
 res_out = {(PRE[md] + m): [int(v[0]*CS), int(v[1]*CS)] for md in 'ghb' for m, v in RESM.items()}
-FPSM = {**dict(idle=8, walk=12, run=12, kneelin=16, kneel=5, crouch=12), **FPSM}
+FPSM = {**dict(idle=8, walk=12, run=12, kneelin=16, kneel=5, crouch=12, jump=12, press=12), **FPSM}
 fps_out = {(PRE[md] + m): v for md in 'ghb' for m, v in FPSM.items()}
 VIEWS = []
 def setup_views():
