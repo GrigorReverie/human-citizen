@@ -969,6 +969,7 @@ func _crew_fire(delta: float) -> void:
 		var ccs = play.crew.members()[nm].get("cs")
 		if ccs != null:
 			ccs.facing = Vector2(tn.position.x - cn.global_position.x, tn.position.z - cn.global_position.z).normalized()
+			_crew_face[nm] = [ccs.facing, _clock + 0.6]
 		# cover only helps against fire from the front: from the side (a flank) it is open ground
 		var covered := _stance_of(tgt) == 1 and not _flanked(tgt, cn.global_position)
 		var hit: bool = not into_cover and _rng.randf() < HIT_RAIDER * (0.6 if covered else 1.0) * (0.5 if tactic == "suppress" else 1.0) * (rl.aim_k(nm) if rl != null else 1.0)
@@ -978,6 +979,12 @@ func _crew_fire(delta: float) -> void:
 			ccs.gun_fire()
 		if hit:
 			_hit_raider(tgt)
+
+
+var _crew_face := {}                ## name -> [the way to their target, until when they keep facing it]
+func crew_face(nm: String) -> Vector2:
+	var cf: Array = _crew_face.get(nm, [Vector2.ZERO, 0.0])
+	return cf[0] if _clock < float(cf[1]) and not crew_down.has(nm) else Vector2.ZERO
 
 
 func _crew_goes_down(nm: String) -> void:

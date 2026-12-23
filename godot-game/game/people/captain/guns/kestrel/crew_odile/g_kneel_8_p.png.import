@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bvo5tv1uco7vy"
+path="res://.godot/imported/g_kneel_8_p.png-7794ae7911d21cb92c1b0b9babcb1915.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/guns/kestrel/crew_odile/g_kneel_8_p.png"
+dest_files=["res://.godot/imported/g_kneel_8_p.png-7794ae7911d21cb92c1b0b9babcb1915.ctex"]
 
 [params]
 

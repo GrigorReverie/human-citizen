@@ -67,6 +67,7 @@ var _tex := {}
 var _quads := {}
 var _used := {}            # squad only: when each loaded move was last shown (unused ones are let go, phone memory)
 var _sweep := 0.0
+var _now := 0.0               # this sprite's own clock (game seconds)
 var _sprite: MeshInstance3D
 var _ghost: MeshInstance3D
 var _mat: ShaderMaterial
@@ -141,6 +142,10 @@ func _ready() -> void:
 	add_child(_shadow)
 	_learn()
 	show_frame()
+
+
+func _process(delta: float) -> void:
+	_now += delta
 
 
 ## the moves in sprites.json whose pictures are really in this build (stability round 12-21: the Version 3 phone pack
@@ -341,7 +346,7 @@ func _drive_gun(delta: float, speed: float, stance: int) -> bool:
 	if not _gun_out:
 		_gun_out = true
 		_once = ""
-		_warm = ["ready", "aim", "walk_aim", "walk", "kneel", "reload"]
+		_warm = [] if has_meta("crew") else ["ready", "aim", "walk_aim"]
 		if not moving and stance == 0:
 			play_once("g_draw")
 	_stance = stance
@@ -390,7 +395,7 @@ func _show_holster(mv: String, f: int, row: int, cam_basis: Basis) -> void:
 	if not _sheet.has(k) or int(_sheet[k]["n"]) != int(_sheet[mv]["n"]) or not (_tex.has(k) or ResourceLoader.exists(DIR + k + "_8_c.png")):
 		return
 	_load(k)
-	_used[k] = Time.get_ticks_msec() * 0.001
+	_used[k] = _now
 	var sh: Dictionary = _sheet[k]
 	var n := float(sh["n"])
 	var pxm := float(sh.get("pxm", PXM))
@@ -417,20 +422,24 @@ func _load(mv: String) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(float(_sheet[mv]["cw"]), float(_sheet[mv]["ch"])) / float(_sheet[mv].get("pxm", PXM))
 	_quads[mv] = q
+	_used[mv] = _now
 
 
 ## squad sheets are let go 20 s after they were last shown (each person has their own look now: seven full sets would
-## not fit the phone's video memory; idle stays)
+## not fit the phone's video memory; idle stays). With a weapon out, everyone's normal moves go after 3 s and weapon
+## moves after 8: the weapon's pictures take the place of the others instead of adding to them
 func _let_go(mv: String) -> void:
-	var now := Time.get_ticks_msec() * 0.001
+	var now := _now
 	_used[mv] = now
-	if now - _sweep < 4.0:
+	if now - _sweep < (1.0 if _gun_out else 4.0):
 		return
 	_sweep = now
 	for k in _tex.keys():
-		if not has_meta("crew") and not String(k).begins_with("guns/"):
+		var gun := String(k).begins_with("guns/")
+		if not has_meta("crew") and not gun and not _gun_out:
 			continue                     # the captain's own sheets stay; his weapon ones go once it is away
-		if k != mv and not String(k).ends_with("idle") and now - float(_used.get(k, 0.0)) > 20.0:
+		var keep := 8.0 if gun else 3.0 if _gun_out else 20.0
+		if k != mv and not String(k).ends_with("/idle") and k != "idle" and now - float(_used.get(k, 0.0)) > keep:
 			_tex.erase(k)
 			_quads.erase(k)
 			_used.erase(k)
