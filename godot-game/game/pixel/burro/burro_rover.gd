@@ -68,6 +68,9 @@ var _track_i := 0
 var _track_d := 0.0
 var _track_age: PackedFloat32Array
 var _blob: MeshInstance3D
+var _sun_sh: MeshInstance3D       # the body's sun shadow (rover_shadow.gdshader)
+var _sun_im: ImmediateMesh
+var _sun_mat: ShaderMaterial
 var _lamps: Array = []
 var _lamp_mats: Array = []
 var _mats: Array = []
@@ -216,6 +219,16 @@ func _make_fx() -> void:
 	bm.albedo_color = Color(0.05, 0.04, 0.06, 0.55)
 	_blob.material_override = bm
 	add_child(_blob)
+	_sun_im = ImmediateMesh.new()
+	_sun_mat = ShaderMaterial.new()
+	_sun_mat.shader = preload("res://pixel/burro/rover_shadow.gdshader")
+	_sun_sh = MeshInstance3D.new()
+	_sun_sh.mesh = _sun_im
+	_sun_sh.material_override = _sun_mat
+	_sun_sh.top_level = true
+	_sun_sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sun_sh.extra_cull_margin = 16.0
+	add_child(_sun_sh)
 	# dust / sand / mud kicked up behind the rear pair
 	_dust = _particles(48, 1.6, Color(0.55, 0.44, 0.32, 0.55), 0.9, 2.4)
 	_dust.position = Vector3(-3.4, 0.5, 0)
@@ -855,6 +868,53 @@ func _place(delta: float) -> void:
 	# contact shadow lies on the land under the body
 	_blob.global_position = Vector3(position.x, gy + 0.05, position.z)
 	_blob.global_basis = Basis(Vector3.UP, heading)
+	_sun_shadow()
+
+
+## the sun shadow: the body's footprint and the same box top swept along the sun, as one hull on the land
+const BODY_X := Vector2(-3.4, 2.95)     # tail .. nose (local x)
+const BODY_HW := 1.25                   # half width
+const BODY_H := 1.9                     # roof height the shadow comes from (the open cage casts little)
+func _sun_shadow() -> void:
+	if _sun_sh == null:
+		return
+	var L: Vector3 = CaptainSprite.sun
+	var k: float = CaptainSprite.sun_k
+	if L.y < 0.06 or k < 0.03 or main == null:
+		_sun_sh.visible = false
+		return
+	var run := Vector2(-L.x, -L.z) / maxf(L.y, 0.12) * BODY_H
+	if run.length() > 14.0:
+		run = run.normalized() * 14.0
+	var b := Basis(Vector3.UP, heading)
+	var pts := PackedVector2Array()
+	for cx in [BODY_X.x, BODY_X.y]:
+		for cz in [-BODY_HW, BODY_HW]:
+			var w := b * Vector3(cx, 0.0, cz)
+			var g := Vector2(position.x + w.x, position.z + w.z)
+			pts.append(g)
+			pts.append(g + run)
+	var hull := Geometry2D.convex_hull(pts)
+	if hull.size() < 4:
+		_sun_sh.visible = false
+		return
+	var c := Vector2.ZERO
+	for i in hull.size() - 1:
+		c += hull[i]
+	c /= float(hull.size() - 1)
+	var cy: float = main.ground.height_at(c.x, c.y) + 0.06
+	_sun_im.clear_surfaces()
+	_sun_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in hull.size() - 1:
+		var a := hull[i]
+		var e := hull[i + 1]
+		_sun_im.surface_add_vertex(Vector3(c.x, cy, c.y))
+		_sun_im.surface_add_vertex(Vector3(a.x, main.ground.height_at(a.x, a.y) + 0.06, a.y))
+		_sun_im.surface_add_vertex(Vector3(e.x, main.ground.height_at(e.x, e.y) + 0.06, e.y))
+	_sun_im.surface_end()
+	_sun_sh.global_transform = Transform3D.IDENTITY
+	_sun_sh.visible = true
+	_sun_mat.set_shader_parameter("k", k)
 
 
 func _effects(delta: float, k: Color, depth: float) -> void:
