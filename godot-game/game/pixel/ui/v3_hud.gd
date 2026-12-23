@@ -13,6 +13,7 @@ extends CanvasLayer
 
 const DevScript := preload("res://pixel/ui/v3_device.gd")
 const SquadScript := preload("res://pixel/ui/v3_squad.gd")
+const HoldsScript := preload("res://pixel/ui/v3_holds.gd")
 const BatchScript := preload("res://pixel/ui/v3_batch.gd")
 const FootScript := preload("res://pixel/ui/v3_foot.gd")
 
@@ -72,6 +73,7 @@ var safe_bottom := 0.0
 var _bat                               # the canvas stand-in: shapes in one batch (pixel/ui/v3_batch.gd)
 var foot                               # V2's on-foot controls: corner switch, Chill / Action, the bar (pixel/ui/v3_foot.gd)
 var steer_hidden := false              # Chill: a drag steers him through an unseen stick (only a faint dot shows)
+var holds                              # ITEMS / MODE hold buttons + the main button's hold (pixel/ui/v3_holds.gd)
 var squad                              # V3 squad faces, staged orders, lock ring (pixel/ui/v3_squad.gd)
 var readout := ""
 var readout2 := ""                 # test builds: build + place under the readout (pixel/feedback.gd), for screenshots
@@ -135,6 +137,9 @@ func _process(delta: float) -> void:
 	if squad == null:
 		squad = SquadScript.new(self)
 	squad.layout()
+	if holds == null:
+		holds = HoldsScript.new(self)
+	holds.layout()
 	_holds(delta)
 	_convo_tick(delta)
 	_watch_fingers(delta)
@@ -383,6 +388,11 @@ func _down(i: int, p: Vector2) -> void:
 	if squad != null and squad.button_at(p):
 		t["role"] = "sqbtn"                # tap = COMMAND, hold = the shouts
 		return
+	var hb: String = holds.hit(p) if holds != null else ""
+	if hb != "":
+		t["role"] = "hbtn"                 # tap = the quick thing, hold / flick = its choices
+		t["hold"] = hb
+		return
 	var fh: String = foot.hit(p) if foot != null else ""
 	if fh != "":
 		t["role"] = "foot"
@@ -478,6 +488,13 @@ func _move(i: int, p: Vector2) -> void:
 			squad.stage_drag(p)
 		"shout":
 			squad.shout_hover(p)
+		"hbtn":
+			if t["moved"] > V3Style.pt(holds.FLICK):
+				t["role"] = "hfan"             # a flick: open and pick by the way the finger went
+				holds.open(String(t["hold"]))
+				holds.hover(p)
+		"hfan":
+			holds.hover(p)
 		"pinch":
 			_pinch_move()
 		"device":
@@ -527,6 +544,12 @@ func _up(i: int, p: Vector2) -> void:
 				squad.set_cmd(true)
 		"shout":
 			squad.shout_release(p)
+		"hbtn":
+			if t["moved"] < V3Style.pt(14):
+				holds.tap(String(t["hold"]))
+		"hfan":
+			if holds.fan_id != "":
+				holds.release(p)
 		"cmdui":
 			if t["moved"] < V3Style.pt(14) and squad.ui_at(p) == String(t["cmdui"]):
 				squad.ui_press(String(t["cmdui"]))
@@ -805,6 +828,18 @@ func _holds(delta: float) -> void:
 	for i in _touch:
 		var t: Dictionary = _touch[i]
 		t["t"] = (Time.get_ticks_msec() - int(t["ms"])) / 1000.0
+		if t["role"] == "hbtn" and t["t"] > 0.3 and t["moved"] < V3Style.pt(12):
+			t["role"] = "hfan"
+			holds.open(String(t["hold"]))
+			continue
+		if t["role"] == "btn" and t["t"] > 0.4 and t["moved"] < V3Style.pt(12) and holds != null and holds.shown():
+			var mb := _find(String(t["btn"]))
+			if not mb.is_empty() and mb["kind"] == "main":
+				# hold the main button: the rest he can do right here fans out round it (Grigor 12-23)
+				_btn_down.erase(String(t["btn"]))
+				t["role"] = "hfan"
+				holds.open("act", mb["c"])
+				continue
 		if t["role"] == "sqbtn" and t["t"] > 0.3 and t["moved"] < V3Style.pt(12):
 			t["role"] = "shout"                # hold SQUAD: the four shouts fan out
 			squad.shout_open()
@@ -999,6 +1034,8 @@ func _draw_layers(c) -> void:
 		foot.draw(c)
 	if squad != null:
 		squad.draw(c, get_process_delta_time())
+	if holds != null:
+		holds.draw(c)
 	# buttons
 	for b in _buttons:
 		match b["kind"]:
