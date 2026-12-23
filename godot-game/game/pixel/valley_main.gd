@@ -1989,7 +1989,7 @@ func _rover_extras(aboard: bool) -> Array:
 	if aboard and rover.crew["Rook"]["state"] == "in" and not rover.picking:
 		out.append({"id": "r_rook", "label": "Rook: go" if rover.seats[0] == "Rook" else "Rook drives", "icon": "waypoint"})
 		if map_marker() != null:
-			out.append({"id": "r_rook_wp", "label": "Rook: to marker", "icon": "map"})
+			out.append({"id": "r_rook_wp", "label": "Rook: marker", "icon": "map"})
 	if rover.seats[1] != "" or rover.camp:
 		out.append({"id": "r_scan", "label": "Scan", "icon": "ping", "off": rover._mast < 0.95})
 	if absf(rover.speed) < 0.5:

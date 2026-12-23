@@ -52,6 +52,8 @@ func layout() -> void:
 	for b in hud._buttons:
 		if b["kind"] in ["main", "small"]:
 			sy = minf(sy, (b["c"] as Vector2).y - float(b["r"]) - pt * 14 - pt * 25)
+		elif b["kind"] in ["pedal", "rocker", "alt"] and (b["rect"] as Rect2).end.x > vs.x - pt * 64:
+			sy = minf(sy, (b["rect"] as Rect2).position.y - pt * 14 - pt * 25)
 	sy = maxf(sy, hud.safe_top + pt * 140)
 	var x: float = vs.x - pt * 14 - pt * 25
 	var step := pt * 64

@@ -128,6 +128,8 @@ func layout() -> void:
 		for b in hud._buttons:
 			if b["kind"] in ["main", "small"]:
 				y = minf(y, (b["c"] as Vector2).y - float(b["r"]) - pt * 14 - btn_r)
+			elif b["kind"] in ["pedal", "rocker", "alt"] and (b["rect"] as Rect2).end.x > vs.x - pt * 14 - btn_r * 2.0:
+				y = minf(y, (b["rect"] as Rect2).position.y - pt * 14 - btn_r)
 		btn_c = Vector2(vs.x - pt * 14 - btn_r, maxf(y, hud.safe_top + pt * 140))
 		return
 	_view()

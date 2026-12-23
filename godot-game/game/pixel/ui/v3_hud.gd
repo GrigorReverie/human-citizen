@@ -140,6 +140,7 @@ func _process(delta: float) -> void:
 	if holds == null:
 		holds = HoldsScript.new(self)
 	holds.layout()
+	_settle()
 	_holds(delta)
 	_convo_tick(delta)
 	_watch_fingers(delta)
@@ -249,6 +250,103 @@ func _layout() -> void:
 				rr = Rect2(Vector2(vs.x * 0.5 + (-pt * 58 if pi == 1 else pt * 4), py - ph * 2 - pt * 10), Vector2(w0, ph))
 			_buttons.append({"id": pl["id"], "kind": "pill", "rect": rr, "c": rr.get_center(), "r": ph * 0.5,
 				"label": pl["label"], "on": pl.get("on", false), "off": pl.get("off", false)})
+
+
+# ------------------------------------------------------------------ nothing on top of anything
+## Grigor 12-23 23:07Z (driving the rover: the lever sat on ROOK: TO MARKER, DISMOUNT on SCAN): "The interface overlaps
+## each other. Make sure it doesn't for this and other menus." Every fixed control and readout claims its space first;
+## then each small button keeps its own spot if it is free, else takes the nearest free spot round the main button.
+func footprints(with_small := true) -> Array:
+	var pt := V3Style.unit
+	var out := []
+	for b in _buttons:
+		match String(b["kind"]):
+			"small":
+				if with_small:
+					out.append([String(b["id"]), small_print(b)])
+			"pedal", "rocker", "alt":
+				var r: Rect2 = b["rect"]
+				out.append([String(b["id"]), r])
+				# the speed / height number to its left
+				out.append([String(b["id"]) + "_read", Rect2(Vector2(r.position.x - pt * 50, r.get_center().y - pt * 14), Vector2(pt * 46, pt * 32))])
+			"pill":
+				out.append([String(b["id"]), b["rect"]])
+			_:
+				var rr: float = b["r"]
+				out.append([String(b["id"]), Rect2(b["c"] - Vector2(rr, rr), Vector2(rr, rr) * 2.0)])
+	if squad != null and squad.btn_r > 0.0:
+		out.append(["squad", Rect2(squad.btn_c - Vector2(squad.btn_r, squad.btn_r), Vector2(squad.btn_r, squad.btn_r) * 2.0)])
+	if holds != null:
+		for hb in holds.btns:
+			var hr: float = hb["r"]
+			out.append(["hold_" + String(hb["id"]), Rect2(hb["c"] - Vector2(hr, hr), Vector2(hr, hr) * 2.0)])   # words inside
+	if foot != null:
+		if foot.sw_r > 0.0:
+			out.append(["switch", Rect2(foot.sw_c - Vector2(foot.sw_r, foot.sw_r), Vector2(foot.sw_r, foot.sw_r) * 2.0)])
+		for k in foot.bar:
+			out.append(["bar_" + String(k[0]), k[3]])
+		for k in foot.row:
+			out.append(["row_" + String(k[0]), k[3]])
+	return out
+
+
+## a small button and its caption underneath
+func small_print(b: Dictionary) -> Rect2:
+	var pt := V3Style.unit
+	var r: float = b["r"]
+	var lw := minf(V3Style.caps_width(String(b.get("label", "")), 7.5), r * 2.0 + pt * 20)
+	var hw := maxf(r, lw * 0.5 + pt * 2)
+	var cc: Vector2 = b["c"]
+	return Rect2(Vector2(cc.x - hw, cc.y - r), Vector2(hw * 2.0, r + pt * 24))
+
+
+func _settle() -> void:
+	var smalls := _buttons.filter(func(b): return b["kind"] == "small")
+	if smalls.is_empty():
+		return
+	var pt := V3Style.unit
+	var vs := vsize()
+	var mc := Vector2.ZERO
+	var mr := pt * 33
+	for b in _buttons:
+		if b["kind"] == "main":
+			mc = b["c"]
+			mr = b["r"]
+	if mc == Vector2.ZERO:
+		mc = Vector2(vs.x - pt * 55, vs.y - safe_bottom - pt * 55)
+	var taken := []
+	for f in footprints(false):
+		taken.append((f[1] as Rect2).grow(pt * 3))
+	var screen := Rect2(Vector2(pt * 4, safe_top + pt * 56), Vector2(vs.x - pt * 8, vs.y - safe_bottom - safe_top - pt * 56))
+	for b in smalls:
+		var want: Vector2 = b["c"]
+		var spot := want
+		if not _free(small_print(b), taken, screen):
+			var best := INF
+			var r: float = b["r"]
+			for ring in 8:
+				var d := mr + r + pt * 14 + ring * pt * 22
+				for i in 25:
+					var a := PI * 0.5 + PI * float(i) / 24.0          # the left half round the main button, bottom to top
+					var c := mc + Vector2(cos(a), sin(a)) * d
+					var cost := c.distance_to(want)
+					if cost >= best:
+						continue
+					b["c"] = c
+					if _free(small_print(b), taken, screen):
+						best = cost
+						spot = c
+		b["c"] = spot
+		taken.append(small_print(b).grow(pt * 3))
+
+
+func _free(r: Rect2, taken: Array, screen: Rect2) -> bool:
+	if not screen.encloses(r):
+		return false
+	for t in taken:
+		if (t as Rect2).intersects(r):
+			return false
+	return true
 
 
 func _hit(p: Vector2) -> Dictionary:
