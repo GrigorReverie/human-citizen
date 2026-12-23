@@ -56,7 +56,12 @@ var _grp_n := 0
 const COMMS_R := 60.0
 const WANDER_AFTER := 12.0       ## s he stands about (and no new squad order) before they drift off on their own
 var _still_t := 0.0
-var _wander := {}               ## name -> {p: Vector3, t: seconds left there}
+var _wander := {}
+## Grigor 12-23 15:36Z: "squad mates got stuck ... find a way to unstuck themselves. If stuck over a long period
+## of time, then they should teleport a short distance where they can resume doing what they wanted to do"
+var _stk := {}                  ## name -> {p: last check spot, w: s since check, t: s stuck, det: detour point, dt: s left}
+const STUCK_DETOUR := 1.0       ## s with no headway before they look for a way round
+const STUCK_HOP := 8.0          ## s stuck before a short hop to clear ground toward where they were going               ## name -> {p: Vector3, t: seconds left there}
 var _rel_a := {}
 var _trail_p := Vector2.INF
 var _then := {}                ## name -> what they do on arrival: hold guard look scan hunt watch cover ship
@@ -117,7 +122,11 @@ func order_all(ord: String) -> String:
 	return {"follow": "Team, on me.", "hold": "Team, hold.", "come": "Away team, to me.", "ship": "Team, back to the ship."}.get(ord, "")
 
 
+var quiet := false              ## a shout: one of them answers for all (V3Squad._answer), the rest keep quiet
+
 func _say(n: String, t: String) -> void:
+	if quiet:
+		return
 	var ppl = play.get("people")
 	if ppl != null:
 		ppl.log.append([n, t])
@@ -244,6 +253,9 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	if rg != null:
 		goal = rg
 		fg = rg
+	var meant := _open_near(goal)
+	goal = _unstick(n, nd, goal, delta)
+	var detour := goal.distance_to(meant) > 0.3      # on the way round: reaching this point is not arriving
 	var d := Vector2(goal.x - nd.global_position.x, goal.z - nd.global_position.z)
 	var spd := 0.0
 	var stop := 1.6 if ord == "come" and fg == null else 0.5
@@ -300,7 +312,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		for turn in [0.0, 0.7, -0.7, 1.4, -1.4]:
 			var dd := dir.rotated(turn)
 			var np := nd.global_position + Vector3(dd.x, 0, dd.y) * minf(spd * delta, dist)
-			if not main._solid(np) and main.ground.kinds_at(np.x, np.z).g < 0.45:
+			if _open(np):
 				nd.global_position = np
 				cs.facing = _turn(cs.facing, dd, delta)
 				moved = true
@@ -311,7 +323,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	else:
 		cur = 0.0
 	_mv[n] = cur
-	if spd > 0.0 or dist > stop or rg != null:
+	if spd > 0.0 or dist > stop or rg != null or detour:
 		pass
 	elif ord == "goto" and fg == null:
 		_arrive(n, c)
@@ -340,6 +352,181 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			cb.crew_kneel.erase(n)
 	cs.steady_gait = true
 	cs.drive(delta, spd, stance)
+
+
+## clear ground to stand on: not inside a building, rock or deep water
+func _open(q: Vector3) -> bool:
+	return not main._solid(q) and main.ground.kinds_at(q.x, q.z).g < 0.45
+
+
+## the nearest open spot to q (q itself when open): a slot that lands in a wall moves out of it
+func _open_near(q: Vector3, far := 5.0) -> Vector3:
+	if _open(q):
+		return q
+	var r := 0.8
+	while r <= far:
+		for k in 12:
+			var a := TAU * k / 12.0
+			var c := Vector3(q.x + cos(a) * r, q.y, q.z + sin(a) * r)
+			if _open(c):
+				return c
+		r += 0.8
+	return q
+
+
+## a straight walk from a to b crosses nothing (checked every half metre)
+func _clear_walk(a: Vector3, b: Vector3) -> bool:
+	var v := Vector2(b.x - a.x, b.z - a.z)
+	var steps := maxi(1, int(v.length() / 0.5))
+	for i in range(1, steps + 1):
+		var t := float(i) / steps
+		if not _open(Vector3(a.x + v.x * t, a.y, a.z + v.y * t)):
+			return false
+	return true
+
+
+## no headway toward their goal: first a way round (the open spot nearby that gets them closest), and if they
+## are still stuck after STUCK_HOP seconds, a short hop to open ground on the way so they carry on with the order
+func _unstick(n: String, nd: Node3D, goal: Vector3, delta: float) -> Vector3:
+	var p := nd.global_position
+	goal = _open_near(goal)
+	var s: Dictionary = _stk.get(n, {})
+	if s.is_empty():
+		s = {"p": p, "w": 0.0, "t": 0.0}
+		_stk[n] = s
+	var gd := Vector2(goal.x - p.x, goal.z - p.z).length()
+	s["w"] = float(s["w"]) + delta
+	if float(s["w"]) >= 0.5:
+		var lp: Vector3 = s["p"]
+		var prog := Vector2(p.x - lp.x, p.z - lp.z).length()
+		if gd > 2.5 and prog < 0.2 * float(s["w"]) / 0.5:
+			s["t"] = float(s["t"]) + float(s["w"])
+		elif prog > 0.5:
+			s["t"] = maxf(0.0, float(s["t"]) - float(s["w"]) * 2.0)
+		if gd <= 2.5:
+			s["t"] = 0.0
+			s.erase("det")
+		s["p"] = p
+		s["w"] = 0.0
+	if float(s["t"]) >= STUCK_HOP:
+		var hop := _hop_spot(p, goal)
+		if hop != Vector3.INF:
+			nd.global_position = Vector3(hop.x, main.ground.height_at(hop.x, hop.z), hop.z)
+		s["t"] = 0.0
+		s["p"] = nd.global_position
+		s.erase("det")
+		return goal
+	if s.has("det"):
+		var dp: Vector3 = s["det"]
+		s["dt"] = float(s["dt"]) - delta
+		if Vector2(dp.x - p.x, dp.z - p.z).length() < 0.6 and not (s.get("path", []) as Array).is_empty():
+			s["det"] = (s["path"] as Array).pop_front()
+			s["dt"] = 4.0
+			return s["det"]
+		if float(s["dt"]) <= 0.0 or Vector2(dp.x - p.x, dp.z - p.z).length() < 0.6:
+			s.erase("det")
+			s.erase("path")
+		else:
+			return dp
+	if float(s["t"]) >= STUCK_DETOUR and not s.has("det"):
+		var path := _route(p, goal)
+		if path.size() > 0:
+			s["path"] = path
+			s["det"] = path.pop_front()
+			s["dt"] = 4.0
+			s["t"] = float(s["t"]) * 0.5        # give the way round a chance before counting on to the hop
+			return s["det"]
+	return goal
+
+
+## a way round on a 1 m grid (A*, at most ROUTE_R m out from them): the corners where the line turns, or [] when
+## no way is found close by (then the hop takes over)
+const ROUTE_R := 22.0
+func _route(a: Vector3, b: Vector3) -> Array:
+	var o := Vector2(minf(a.x, b.x), minf(a.z, b.z)) - Vector2(8, 8)
+	var size := (Vector2(maxf(a.x, b.x), maxf(a.z, b.z)) + Vector2(8, 8) - o).ceil()
+	size = size.min(Vector2(ROUTE_R * 2, ROUTE_R * 2))
+	var w := int(size.x)
+	var h := int(size.y)
+	var y := a.y
+	var cell := func(c: Vector2i) -> Vector3: return Vector3(o.x + c.x + 0.5, y, o.y + c.y + 0.5)
+	var s0 := Vector2i(clampi(int(a.x - o.x), 0, w - 1), clampi(int(a.z - o.y), 0, h - 1))
+	var s1 := Vector2i(clampi(int(b.x - o.x), 0, w - 1), clampi(int(b.z - o.y), 0, h - 1))
+	var shut := {}
+	var g := {s0: 0.0}
+	var from := {}
+	var open := [[Vector2(s0).distance_to(Vector2(s1)), s0]]
+	var seen := 0
+	var nb := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+	var end := Vector2i(-1, -1)
+	while not open.is_empty() and seen < 2500:
+		var bi := 0
+		for i in open.size():
+			if float(open[i][0]) < float(open[bi][0]):
+				bi = i
+		var cur: Vector2i = open[bi][1]
+		open.remove_at(bi)
+		if shut.has(cur):
+			continue
+		shut[cur] = true
+		seen += 1
+		if cur == s1 or Vector2(cur).distance_to(Vector2(s1)) < 1.5:
+			end = cur
+			break
+		for dv in nb:
+			var nx: Vector2i = cur + dv
+			if nx.x < 0 or nx.y < 0 or nx.x >= w or nx.y >= h or shut.has(nx):
+				continue
+			var cn: Vector3 = cell.call(nx)
+			if not _open(cn):
+				shut[nx] = true
+				continue
+			var cc: Vector3 = cell.call(cur)
+			if not _open(cc.lerp(cn, 0.5)) or not _open(cc.lerp(cn, 0.25)) or not _open(cc.lerp(cn, 0.75)):
+				continue                       # a thin wall between two open cells
+			if dv.x != 0 and dv.y != 0 and (not _open(cell.call(Vector2i(cur.x + dv.x, cur.y))) or not _open(cell.call(Vector2i(cur.x, cur.y + dv.y)))):
+				continue                       # no cutting a wall corner
+			var ng: float = float(g[cur]) + (1.414 if dv.x != 0 and dv.y != 0 else 1.0)
+			if ng < float(g.get(nx, INF)):
+				g[nx] = ng
+				from[nx] = cur
+				open.append([ng + Vector2(nx).distance_to(Vector2(s1)), nx])
+	if end.x < 0:
+		return []
+	var pts := []
+	var c := end
+	while c != s0:
+		pts.push_front(cell.call(c))
+		c = from[c]
+	pts.append(b)
+	# keep only the corners: from each point, skip ahead to the furthest one in plain sight
+	var out := []
+	var at := a
+	var i := 0
+	while i < pts.size():
+		var j := pts.size() - 1
+		while j > i and not _clear_walk(at, pts[j]):
+			j -= 1
+		out.append(pts[j])
+		at = pts[j]
+		i = j + 1
+	return out
+
+
+## a short hop (2-6 m) onto open ground toward the goal; INF when nothing near is open
+func _hop_spot(p: Vector3, goal: Vector3) -> Vector3:
+	var v := Vector2(goal.x - p.x, goal.z - p.z)
+	var gd := v.length()
+	if gd < 6.0 and _open(goal):
+		return goal
+	var dir := v / gd if gd > 0.01 else Vector2(1, 0)
+	for r in [3.0, 4.5, 6.0, 2.0]:
+		for turn in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6]:
+			var dd: Vector2 = dir.rotated(turn) * r
+			var q := Vector3(p.x + dd.x, p.y, p.z + dd.y)
+			if _open(q) and _open(q + Vector3(0.5, 0, 0)) and _open(q + Vector3(-0.5, 0, 0)) and _open(q + Vector3(0, 0, 0.5)) and _open(q + Vector3(0, 0, -0.5)):
+				return q
+	return Vector3.INF
 
 
 ## turn from one facing toward another at TURN_RATE (a walk round a rock or a slot shuffle no longer flicks them about)

@@ -185,11 +185,12 @@ func _process(_d):
 			ok(sq.shout, "hold SQUAD: the shouts fan out")
 			drag(55, sq._shout_spots()[1])
 		537:
-			ok(sq.shout_pick == "hold", "slide onto HOLD HERE")
+			# by the rover the second shout is GUARD IT (shouts fit the moment, 12-23); out in the open it's WAIT HERE
+			ok(sq.shout_pick == sq.SHOUTS[1][0] and sq.shout_pick in ["hold", "guard"], "slide onto the second shout (%s)" % sq.shout_pick)
 			snap("shout")
 			touch(55, sq._shout_spots()[1], false)
 		539:
-			ok(not sq.shout and String(cr.orders.get("Rook", "")) == "hold", "let go: the squad holds (%s)" % cr.orders.get("Rook", ""))
+			ok(not sq.shout and String(cr.orders.get("Rook", "")) in ["hold", "goto", "station"], "let go: the squad stays / guards (%s)" % cr.orders.get("Rook", ""))
 			# the fight
 			main.play.press("crew_all:follow")
 			var v: Dictionary = {}
