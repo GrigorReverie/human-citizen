@@ -267,6 +267,8 @@ func goal(n: String) -> Variant:
 			return t["at"] if t.get("stage", "") == "go" else main.captain.global_position
 		"check":
 			return _rover_door(n)
+		"do":
+			return t["at"]
 	return null
 
 
@@ -344,6 +346,15 @@ func _run(n: String, delta: float) -> void:
 				t["t"] = float(t["t"]) + delta
 			if float(t["t"]) > 4.0:
 				_say(n, _rover_report())
+				task.erase(n)
+				play.crew.orders[n] = "follow"
+		"do":
+			if _near(n, t["at"], 1.6):
+				t["t"] = float(t["t"]) + delta
+			if float(t["t"]) >= float(t["need"]):
+				var sp: Dictionary = play.kit.job_spot(t["id"])
+				play.kit.complete(t["id"], n)
+				_say(n, "Done: %s." % String(sp.get("title", "that")).to_lower())
 				task.erase(n)
 				play.crew.orders[n] = "follow"
 		"scout":
@@ -632,6 +643,51 @@ func press(id: String) -> String:
 			return survey()
 		"role_check_rover":
 			return check_rover()
+		"role_do":
+			return do_job(p[1], p[2]) if p.size() > 2 else ""
+	return ""
+
+
+# ------------------------------------------------------------------ hand a tool job to the one who knows it
+## job -> who does it [name, how well]: their trade first, then a backup (half speed). Rook carries the tool roll.
+const JOB_CREW := {"bolt": [["Rook", 1.0], ["Odile", 0.5]], "fuse": [["Rook", 1.0]], "seal": [["Rook", 1.0]],
+	"mend": [["Rook", 1.0], ["Mira", 0.5]], "pry": [["Odile", 1.0], ["Rook", 0.5]], "lift": [["Odile", 1.0], ["Rook", 0.5]],
+	"cut": [["Rook", 0.5], ["Mira", 0.5]], "scan": [["Kaia", 1.0], ["Sefu", 0.5]]}
+const COMMS_R := 60.0
+
+func who_can(job: String) -> String:
+	for e in JOB_CREW.get(job, []):
+		var n: String = e[0]
+		if n == "Rook" and not has_item.get("Rook", true) and float(e[1]) >= 1.0:
+			continue                          # no tool roll, no tools
+		var c: Dictionary = play.crew.members().get(n, {})
+		if c.is_empty() or _down(n) or c["state"] in ["in", "walk"] or play.crew.flown.has(n) or not task.get(n, {}).is_empty():
+			continue
+		var nd: Node3D = c["node"]
+		if nd.visible and nd.global_position.distance_to(main.captain.global_position) < COMMS_R:
+			return n
+	return ""
+
+
+func doing(id: String) -> bool:
+	for n in task:
+		if task[n].get("kind", "") == "do" and task[n].get("id", "") == id:
+			return true
+	return false
+
+
+func do_job(n: String, id: String) -> String:
+	var sp: Dictionary = play.kit.job_spot(id)
+	if sp.is_empty() or not _ready_for(n):
+		return ""
+	var k := 1.0
+	for e in JOB_CREW.get(String(sp["job"]), []):
+		if e[0] == n:
+			k = float(e[1])
+	var at: Vector2 = sp["pos"]
+	task[n] = {"kind": "do", "id": id, "at": Vector3(at.x, main.ground.height_at(at.x, at.y), at.y), "t": 0.0, "k": k,
+		"need": float(ToolJobs.JOBS[sp["job"]][2]) * 1.4 / k}
+	_say(n, "On it, Captain." if k >= 1.0 else "Not my trade, but I'll manage.")
 	return ""
 
 

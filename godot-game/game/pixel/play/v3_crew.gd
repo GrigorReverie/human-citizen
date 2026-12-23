@@ -47,6 +47,16 @@ var _rel := {}                 ## name -> Vector2: their place kept round him (V
 ## Grigor 12-23: the places round him turn with the way he walks, after a few steps, not with every flick.
 ## _rel_h = the way he travels, read every 4 m walked and eased round at 1.2 rad/s; _rel_a = its angle when placed.
 var _rel_h := Vector2.ZERO
+## Grigor 12-23: a squad move he gives (drag: where, facing, spread) holds in a fight too, and they move as one block
+var _own := {}                  ## name -> true: on his own move order (the fight's tactic waits till he sets one)
+var _grp := {}                  ## name -> group id of the move they were sent on together
+var _grp_far := {}              ## group id -> the furthest member's distance last frame (the block's pace)
+var _grp_n := 0
+## idle (he stands about): each wanders on their own, never beyond comms of him
+const COMMS_R := 60.0
+const WANDER_AFTER := 12.0       ## s he stands about (and no new squad order) before they drift off on their own
+var _still_t := 0.0
+var _wander := {}               ## name -> {p: Vector3, t: seconds left there}
 var _rel_a := {}
 var _trail_p := Vector2.INF
 var _then := {}                ## name -> what they do on arrival: hold guard look scan hunt watch cover ship
@@ -82,6 +92,9 @@ func order(n: String, ord: String) -> String:
 		return ""
 	if c["state"] == "in" or c["state"] == "walk":
 		return "%s is in the rover." % n
+	_own.erase(n)
+	_grp.erase(n)
+	_still_t = 0.0
 	if ord == "":
 		orders.erase(n)
 		c["state"] = "out"
@@ -152,6 +165,17 @@ func _process(delta: float) -> void:
 	_cap_v = _cap_v.lerp(v_now, minf(1.0, delta * 8.0))
 	_cap_prev = cp
 	_travel(Vector2(cp.x, cp.z), delta)
+	_still_t = _still_t + delta if cap_spd < 0.15 else 0.0
+	if _still_t == 0.0:
+		_wander.clear()
+	var far_now := {}
+	for nm in _grp:
+		var nd0: Node3D = node_of(nm)
+		if nd0 != null and orders.get(nm, "") == "goto":
+			var g0: Vector3 = _hold_at.get(nm, nd0.global_position)
+			var dd0 := Vector2(g0.x - nd0.global_position.x, g0.z - nd0.global_position.z).length()
+			far_now[_grp[nm]] = maxf(float(far_now.get(_grp[nm], 0.0)), dd0)
+	_grp_far = far_now
 	var cf: Vector2 = cap.facing
 	if _form_f == Vector2.ZERO:
 		_form_f = cf
@@ -204,7 +228,14 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		"ship":
 			goal = _ramp(n)
 	# in a fight the squad works by its tactic (V3Combat.crew_goal: cover by him, attack, flank, suppress)
-	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" else null
+	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" and not (_own.has(n) and ord in ["goto", "station"]) else null
+	# idle wander: he has stood about a while, no fight, no job, following or holding plainly
+	var idle: bool = fg == null and _still_t > WANDER_AFTER and (ord == "follow" or ord == "station" and not _own.has(n)) and _then.get(n, "hold") == "hold" \
+		and not act.get(n, "") in ["on guard here", "watching from here", "in cover", "covering the scan"] and (cb == null or not cb.in_fight())
+	if idle:
+		goal = _wander_goal(n, nd, goal, delta)
+	elif _wander.has(n):
+		_wander.erase(n)
 	if fg != null:
 		goal = fg
 	# a role job of their own (patching him up, reviving someone, carrying the hurt, fetching the rover) comes first
@@ -223,7 +254,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var cur: float = _mv.get(n, 0.0)
 	var dist := d.length()
 	var want := 0.0
-	var pace := ord in ["follow", "come"] and fg == null and cap.visible
+	var pace: bool = ord in ["follow", "come"] and fg == null and cap.visible and not idle
 	if pace:
 		# keep his pace: his speed plus a catch-up for how far they are off their place, easing in as they reach it.
 		# Standing, they only set off once he has moved off a little (no shuffle on the spot); walking, they keep
@@ -250,8 +281,15 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	elif dist > stop:
 		var far := dist > (5.0 if ord in ["goto", "station"] else 9.0)
 		want = RUN if (far or fg != null) and not careful else WALK
+		if ord == "goto" and _grp.has(n) and fg == null:
+			# the block: nobody runs ahead of the one with furthest to go, so the shape holds on the way
+			var gf: float = float(_grp_far.get(_grp[n], dist))
+			if gf > 0.5:
+				want *= clampf(dist / gf, 0.4, 1.0)
 		if rg != null and rl.pace_limit(n) > 0.0:
 			want = minf(want, rl.pace_limit(n))      # someone over her shoulders: a heavy walk
+		if idle:
+			want = WALK * 0.55                # an amble
 		if stance_of.get(n, "relaxed") == "sneak" and not far:
 			want = WALK * 0.7                # low and slow, but they don't lose him (V2 _station runs when far)
 	cur = move_toward(cur, want, (ACCEL if want > cur else DECEL) * delta)
@@ -376,6 +414,7 @@ func press(id: String) -> String:
 				var sp := clampf(float(p[6]), 0.5, 6.0) if p.size() >= 7 else 1.2
 				return send(Vector2(float(p[1]), float(p[2])), fc, p[5] if p.size() >= 6 else "hold", sp)
 		"crew_form":
+			_still_t = 0.0
 			if p.size() > 1 and p[1] in ["line", "column", "wedge", "spread"]:
 				form = p[1]
 				return "Formation: %s." % form
@@ -485,13 +524,17 @@ static func formation(target: Vector2, facing: Vector2, n: int, spacing := 1.2, 
 ## send the picked members to a ground spot (facing: a hold-drag's way to face), then do `then` there
 ## spacing: metres between them (the interface's drag length spreads or narrows the formation, Grigor 12-21)
 func send(target: Vector2, facing := Vector2.ZERO, then := "hold", spacing := 1.2) -> String:
+	_still_t = 0.0
 	var who := picked()
 	var cb = play.get("combat")
 	who = who.filter(func(n): return cb == null or not cb.crew_down.has(n))
 	if who.is_empty():
 		return ""
+	if then == "scan" and who.size() > 1:
+		return _send_scan(who, target, spacing)
 	var slots := formation(target, facing, who.size(), spacing, form)
 	var cap: Node3D = main.captain
+	_grp_n += 1
 	for i in who.size():
 		var n: String = who[i]
 		var c: Dictionary = members()[n]
@@ -504,6 +547,11 @@ func send(target: Vector2, facing := Vector2.ZERO, then := "hold", spacing := 1.
 		set_rel(n, t - Vector2(cap.global_position.x, cap.global_position.z))
 		_then[n] = then if then in THEN else "hold"
 		_queue.erase(n)
+		_own[n] = true
+		if who.size() > 1:
+			_grp[n] = _grp_n
+		else:
+			_grp.erase(n)
 		if facing.length() > 0.01:
 			_face_to[n] = facing.normalized()
 		else:
@@ -513,6 +561,70 @@ func send(target: Vector2, facing := Vector2.ZERO, then := "hold", spacing := 1.
 	var line := "Moving." if who.size() == 1 else "Moving, Captain."
 	_say(who[0], line)
 	return line
+
+
+## Grigor 12-23: "a scan at a location: the one best suited scans, the rest spread out and cover her"
+func _send_scan(who: Array, target: Vector2, spacing: float) -> String:
+	var rl = play.get("roles")
+	var best: String = who[0]
+	var bs := -1.0
+	for n in who:
+		var sk: float = rl.skill(n, "surveyor") + rl.skill(n, "field") * 0.4 if rl != null else (1.0 if n == "Kaia" else 0.0)
+		if sk > bs:
+			bs = sk
+			best = n
+	var cap: Node3D = main.captain
+	var others: Array = who.filter(func(q): return q != best)
+	var r := maxf(5.0, spacing * 3.0)
+	_grp_n += 1
+	var place := func(n: String, t: Vector2, th: String, face: Vector2) -> void:
+		orders[n] = "goto"
+		members()[n]["state"] = "order"
+		_hold_at[n] = Vector3(t.x, main.ground.height_at(t.x, t.y), t.y)
+		set_rel(n, t - Vector2(cap.global_position.x, cap.global_position.z))
+		_then[n] = th
+		_queue.erase(n)
+		_own[n] = true
+		_grp[n] = _grp_n
+		if face.length() > 0.01:
+			_face_to[n] = face
+		else:
+			_face_to.erase(n)
+	place.call(best, target, "scan", Vector2.ZERO)
+	act[best] = "going to scan"
+	var from := (Vector2(cap.global_position.x, cap.global_position.z) - target).normalized()
+	if from.length() < 0.1:
+		from = Vector2(0, 1)
+	for i in others.size():
+		var a := TAU * (i + 0.5) / others.size()
+		var out := from.rotated(a)
+		place.call(others[i], target + out * r, "guard", out)
+		act[others[i]] = "covering the scan"
+	sel.clear()
+	_say(best, "I'll scan it. Cover me.")
+	return "I'll scan it. Cover me."
+
+
+## an idle spot of their own: near where they'd stand, a fresh one every 8-16 s, never past comms of him
+func _wander_goal(n: String, nd: Node3D, base: Vector3, delta: float) -> Vector3:
+	var w: Dictionary = _wander.get(n, {})
+	if not w.is_empty():
+		w["t"] = float(w["t"]) - delta
+		if float(w["t"]) > 0.0:
+			return w["p"]
+	var cp: Vector3 = main.captain.global_position
+	var home := Vector2(base.x, base.z)
+	var p := home
+	for k in 6:
+		var a := randf() * TAU
+		var q := home + Vector2(cos(a), sin(a)) * randf_range(2.0, 7.0)
+		var q3 := Vector3(q.x, main.ground.height_at(q.x, q.y), q.y)
+		if Vector2(q.x - cp.x, q.y - cp.z).length() < COMMS_R - 5.0 and not main._solid(q3) and main.ground.kinds_at(q.x, q.y).g < 0.3:
+			p = q
+			break
+	var out := Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)
+	_wander[n] = {"p": out, "t": randf_range(8.0, 16.0)}
+	return out
 
 
 ## on arrival: the staged order (V2 People._run_then)

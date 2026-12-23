@@ -264,6 +264,11 @@ func _finish_work() -> void:
 		_done_cb = Callable()
 		cb.call()
 		return
+	complete(id)
+
+
+## a fix or a find is done (by him, or by a crew member he handed it to)
+func complete(id: String, by := "") -> void:
 	if FIXES.has(id):
 		var f: Dictionary = FIXES[id]
 		fixed_at[id] = hours()
@@ -272,7 +277,7 @@ func _finish_work() -> void:
 		play.note("%s +%d cr" % [f["done"], int(f["pay"])])
 		var pr = play.people.by_id.get(f["who"])
 		if pr != null and play.people.shown(pr) and play.people.pos_of(pr).distance_to(main.captain.global_position) < 30.0:
-			play.people.say(pr, "Thank you, Captain. That has been bothering me for days.")
+			play.people.say(pr, "Thank you, Captain. That has been bothering me for days." if by == "" else "Thank you. Tell %s it runs fine now." % by)
 	elif FINDS.has(id):
 		play.note(_take_find(id))
 
@@ -531,13 +536,18 @@ func markers() -> Array:
 			var plain: bool = f["needs"] == "" or opened.has(id) or remain.has(id)
 			var label: String = "SEARCH" if plain else ToolJobs.JOBS[f["needs"]][0].to_upper()
 			var press_id: String = ("find:" + id) if plain else ("tool:" + id)
+			var fitems := [[label, press_id, true]]
+			if not plain:
+				fitems.append_array(_hand_off(String(f["needs"]), id))
 			out.append({"key": "find_" + id, "pos": y.call(f["pos"], 1.2), "icon": "search", "r": FIND_R,
-				"items": [[label, press_id, true]], "title": f["title"]})
+				"items": fitems, "title": f["title"]})
 	for id in FIXES:
 		var f: Dictionary = FIXES[id]
 		if cp.distance_to(f["pos"]) < FIND_R and fix_broken(id):
 			var j: String = f["job"]
-			var items := [[ToolJobs.JOBS[j][0].to_upper(), "tool:" + id, true], ["LOOK", "look:" + id, false]]
+			var items := [[ToolJobs.JOBS[j][0].to_upper(), "tool:" + id, true]]
+			items.append_array(_hand_off(j, id))
+			items.append(["LOOK", "look:" + id, false])
 			if working == id:
 				items = [["STOP", "tool_stop", true]]
 			out.append({"key": "fix_" + id, "pos": y.call(f["pos"], 1.6), "icon": "wrench", "r": FIND_R, "items": items,
@@ -547,6 +557,27 @@ func markers() -> Array:
 			out.append({"title": "Beacon", "key": "beacon_%d" % int(m["uid"]), "pos": y.call(m["pos"], 0.9), "icon": "beacon", "r": 3.0,
 				"items": [["TAKE THE BEACON", "beacon_take:%d" % int(m["uid"]), true]]})
 	return out
+
+
+## Grigor 12-23: "some of these can be done by a crew member with the knowledge, skill and tool": the one who can
+## (V3Roles.who_can) gets a "<name>: do it" entry beside his own
+func _hand_off(job: String, id: String) -> Array:
+	var rl = play.get("roles")
+	if rl == null or not play.on("roles") or rl.doing(id):
+		return []
+	var n: String = rl.who_can(job)
+	if n == "":
+		return []
+	return [["%s: DO IT" % n.to_upper(), "role_do:%s:%s" % [n, id], false]]
+
+
+## where a fix or find is, and its job (for a crew member sent to it)
+func job_spot(id: String) -> Dictionary:
+	if FIXES.has(id):
+		return {"pos": FIXES[id]["pos"], "job": FIXES[id]["job"], "title": FIXES[id]["title"]}
+	if FINDS.has(id):
+		return {"pos": FINDS[id]["pos"], "job": FINDS[id]["needs"], "title": FINDS[id]["title"]}
+	return {}
 
 
 ## entries for the captain's own ring
