@@ -403,12 +403,13 @@ func _show_holster(mv: String, f: int, row: int, cam_basis: Basis) -> void:
 	if d == "":
 		return
 	var k := d + "h_" + mv.get_file().trim_suffix("_t")
-	if not _sheet.has(k) or int(_sheet[k]["n"]) != int(_sheet[mv]["n"]) or not (_tex.has(k) or ResourceLoader.exists(DIR + k + "_8_c.png")):
+	if not _sheet.has(k) or not (_tex.has(k) or ResourceLoader.exists(DIR + k + "_8_c.png")):
 		return
 	_load(k)
 	_used[k] = _now
 	var sh: Dictionary = _sheet[k]
 	var n := float(sh["n"])
+	f = clampi(int(f * n / float(_sheet[mv]["n"])), 0, int(n) - 1)      # a layer drawn with fewer frames follows along
 	var pxm := float(sh.get("pxm", PXM))
 	_hol.mesh = _quads[k]
 	# the cells are cut down to the holster itself: "at" = where each one sits in the person's own cell
