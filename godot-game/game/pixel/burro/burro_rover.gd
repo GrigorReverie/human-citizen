@@ -460,10 +460,22 @@ func _crew_step(delta: float) -> void:
 			# seated (pixel turns): at their seat, low (crouched), facing the way the rover points
 			if sprite != null and parts.has(SEAT_RIDER[c["seat"]]):
 				node.visible = true
-				node.global_position = (parts[SEAT_RIDER[c["seat"]]] as Node3D).global_position + Vector3(0, SEAT_DROP if c["seat"] != 5 else 0.3, 0)
+				# Grigor 12-22 NOTE ("not sitting accurately ... not a sitting body position. The gunner ... isn't
+				# either"): the squad's own seated pose (thighs level, hands on knees) and the gunner braced on the
+				# grips; a look without them sits low (kneel) as before. The seated picture's anchor is the ground
+				# under the hips, ~0.28 m further below the hips than the crouch's
+				var gun: bool = c["seat"] == 5
+				var mv := "gun" if gun else "sit"
+				var own := cs.has_held(mv)
+				var lift := 0.3 if gun else (SEAT_DROP - 0.28 if own else SEAT_DROP)
+				node.global_position = (parts[SEAT_RIDER[c["seat"]]] as Node3D).global_position + Vector3(0, lift, 0)
 				var fw := -global_basis.z if FWD_Z else global_basis.x
 				cs.facing = Vector2(fw.x, fw.z).normalized()
-				cs.drive(delta, 0.0, 0 if c["seat"] == 5 else 1)
+				if own or not gun:
+					cs.play(mv)
+					cs.advance(delta, 0.0)
+				else:
+					cs.drive(delta, 0.0, 0)
 			continue
 		node.global_position.y = main.ground.height_at(node.global_position.x, node.global_position.z)
 		cs.drive(delta, spd, 0)

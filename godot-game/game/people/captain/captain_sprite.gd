@@ -141,6 +141,11 @@ func has_move(mv: String) -> bool:
 
 
 func _name_of(mv: String) -> String:
+	var o0 := _outfit_now()
+	if o0 != "" and _sheet.has(o0 + "/" + mv):
+		return o0 + "/" + mv          # a look's own move (the squad's seated and gunner poses)
+	if mv in HELD and not _sheet.has(mv):
+		mv = "kneel"                  # no seated picture for this look: low in the seat
 	if not _sheet.has(mv):
 		mv = "walk" if STRIDE.has(mv) and mv != "crouch" else "idle"      # a move not packed yet
 	var o := _outfit_now()
@@ -231,8 +236,18 @@ func _learn() -> void:
 
 
 ## switch the looping move; moving moves keep their place in the stride
+## held poses only some looks have (the squad's, Grigor 12-22 NOTE in the rover)
+const HELD := ["sit", "gun"]
+
+
+## this look has its own picture for a held pose
+func has_held(mv: String) -> bool:
+	var o := _outfit_now()
+	return o != "" and _sheet.has(o + "/" + mv)
+
+
 func play(mv: String) -> void:
-	if not _sheet.has(mv):
+	if not _sheet.has(mv) and not mv in HELD:
 		mv = ("crouch" if mv == "crawl" else "walk") if STRIDE.has(mv) else ("kneel" if mv == "prone" else "idle")
 	if _once != "" or mv == move:
 		return
