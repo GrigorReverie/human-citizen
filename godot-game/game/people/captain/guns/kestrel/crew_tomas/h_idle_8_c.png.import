@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://xnyptyh7pmuf"
+path="res://.godot/imported/h_idle_8_c.png-a5f0b6acb25c865662a97c3af668d4a9.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/guns/kestrel/crew_tomas/h_idle_8_c.png"
+dest_files=["res://.godot/imported/h_idle_8_c.png-a5f0b6acb25c865662a97c3af668d4a9.ctex"]
 
 [params]
 

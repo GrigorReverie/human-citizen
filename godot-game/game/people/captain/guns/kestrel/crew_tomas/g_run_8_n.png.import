@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://djttg6vvlhl4n"
+path="res://.godot/imported/g_run_8_n.png-d7d719026ce0d8b1e5494204d8fc89fc.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/guns/kestrel/crew_tomas/g_run_8_n.png"
+dest_files=["res://.godot/imported/g_run_8_n.png-d7d719026ce0d8b1e5494204d8fc89fc.ctex"]
 
 [params]
 
