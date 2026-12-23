@@ -158,6 +158,7 @@ func _name_of(mv: String) -> String:
 ## Grigor 12-22 22:10Z, three steps per suit: "<suit>_helm" = the helmet over his clothes, "<suit>_top" = torso and
 ## helmet over his cargo pants and boots, "<suit>" = the whole suit (V3Kit.sprite_outfit picks one from what he wears)
 const OUTFITS := ["suit", "armour", "hazmat", "suit_top", "armour_top", "hazmat_top", "suit_helm", "armour_helm", "hazmat_helm"]
+const CREW_LOOKS := ["crew_ines", "crew_tomas", "crew_odile", "crew_mira", "crew_sefu", "crew_rook", "crew_kaia"]
 var outfit := ""
 
 
@@ -167,6 +168,13 @@ func _outfit_now() -> String:
 		o = String(get_meta("outfit"))
 		if o == "clothes":
 			o = ""
+	if o == "" and has_meta("crew"):
+		# the squad's own looks (Grigor 12-22 23:42Z: "too similar ... more detailed and interesting"): their work
+		# clothes are their own sheets, people/captain/crew_<name>/; suits stay the shared ones
+		var c := "crew_" + String(get_meta("crew")).to_lower()
+		if CREW_LOOKS.has(c) and OutfitPack.available(c) and _outfit_packed(c):
+			return c
+		return ""
 	if o == "" or not OUTFITS.has(o):
 		return ""
 	if not OutfitPack.available(o) or not _outfit_packed(o):
@@ -203,7 +211,7 @@ func _load(mv: String) -> void:
 		p = load(DIR + "%s_8_p.png" % mv)
 	_tex[mv] = [load(DIR + "%s_8_c.png" % mv), load(DIR + "%s_8_n.png" % mv), p]
 	var q := QuadMesh.new()
-	q.size = Vector2(float(_sheet[mv]["cw"]), float(_sheet[mv]["ch"])) / PXM
+	q.size = Vector2(float(_sheet[mv]["cw"]), float(_sheet[mv]["ch"])) / float(_sheet[mv].get("pxm", PXM))
 	_quads[mv] = q
 
 
@@ -555,7 +563,8 @@ func show_frame() -> void:
 	var thh := ch * 8.0
 	var fr := Vector4(f * cw / tw, row * ch / thh, cw / tw, ch / thh)
 	var foot := global_position
-	var off := cam_basis.x * ((cw * 0.5 - float(sh["ax"])) / PXM) + cam_basis.y * ((float(sh["ay"]) - ch * 0.5) / PXM)
+	var pxm := float(sh.get("pxm", PXM))      # the squad's own sheets are drawn at a lower density
+	var off := cam_basis.x * ((cw * 0.5 - float(sh["ax"])) / pxm) + cam_basis.y * ((float(sh["ay"]) - ch * 0.5) / pxm)
 	for mi in [_sprite, _ghost]:
 		mi.mesh = _quads[mv]
 		mi.global_transform = Transform3D(cam_basis, foot + off)
@@ -630,15 +639,16 @@ func _place_shadow(mv: String, sh: Dictionary, col: Texture2D, fr: Vector4, foot
 	var rl := run.length()
 	if rl > 3.2:
 		run *= 3.2 / rl
-	var cw := float(sh["cw"]) / PXM
-	var ch := float(sh["ch"]) / PXM
-	var cx := cw * 0.5 - float(sh["ax"]) / PXM
-	var cy := float(sh["ay"]) / PXM - ch * 0.5
-	var tip := foot + run * float(sh["ay"]) / PXM
+	var pxm := float(sh.get("pxm", PXM))
+	var cw := float(sh["cw"]) / pxm
+	var ch := float(sh["ch"]) / pxm
+	var cx := cw * 0.5 - float(sh["ax"]) / pxm
+	var cy := float(sh["ay"]) / pxm - ch * 0.5
+	var tip := foot + run * float(sh["ay"]) / pxm
 	if ground_at.is_valid():
 		var gy: float = ground_at.call(tip.x, tip.z)
 		if absf(gy - foot.y) < 3.0:
-			run.y = (gy - foot.y) / maxf(float(sh["ay"]) / PXM, 0.1)
+			run.y = (gy - foot.y) / maxf(float(sh["ay"]) / pxm, 0.1)
 	# the picture's width lies across the light (a side light would otherwise squash it to a line)
 	var side := right
 	if rl > 0.05:

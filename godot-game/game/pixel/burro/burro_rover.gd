@@ -352,6 +352,7 @@ func _make_crew() -> void:
 		node.top_level = true
 		add_child(node)
 		var cs := CaptainSprite.new()
+		cs.set_meta("crew", n)
 		node.add_child(cs)
 		cs.camera = main.rig.camera
 		var p := to_global(spots[i])
