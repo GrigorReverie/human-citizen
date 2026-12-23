@@ -2622,13 +2622,20 @@ const _GROUP_ICON := {"Mode": "eye", "Body": "health", "Scan": "scan", "Crew": "
 
 
 func _captain_ring() -> Array:
-	var top := [{"id": "think", "label": "Think", "icon": "talk"}, {"id": "torch", "label": "Torch " + ("on" if torch_off else "off"), "icon": "torch"},
-		{"id": "map", "label": "Map", "icon": "map"}]
+	# Grigor 12-23: only what the screen doesn't already offer. Map and pack are on the device button, the squad's
+	# orders on the SQUAD button, photo is the faint camera top right
+	var top := [{"id": "think", "label": "Think", "icon": "talk"}, {"id": "torch", "label": "Torch " + ("on" if torch_off else "off"), "icon": "torch"}]
+	var squad_btn: bool = hud.squad != null and hud.squad.shown()
 	if play == null:
 		return top + [{"id": "crew", "label": "Crew", "icon": "crew"}, {"id": "cargo", "label": "Cargo", "icon": "cargo"}, {"id": "photo", "label": "Photo", "icon": "camera"}]
 	var groups := {}
 	var order := []
 	for it in play.self_items():
+		var sid := String(it[1])
+		if sid.begins_with("kit_open:") or sid.begins_with("photo"):
+			continue                               # the device's KIT tab / the camera button
+		if squad_btn and (sid.begins_with("crew_all:") and sid != "crew_all:come" or sid.split(":")[0] in ["crew_form", "crew_careful", "fire_rule", "tactic"]):
+			continue                               # the SQUAD button: shouts on a hold, Command on a tap
 		var e := _ring_item(it)
 		if e["main"] or String(it[1]) == "cave_cell":
 			top.append(e)                          # urgent (thirsty, bleeding, the away team, a dying torch cell): straight on the ring
@@ -2644,7 +2651,6 @@ func _captain_ring() -> Array:
 			top.append(items[0])
 		else:
 			top.append({"id": "grp", "label": g, "icon": _GROUP_ICON.get(g, "more"), "group": items})
-	top.append({"id": "photo", "label": "Photo", "icon": "camera"})
 	return top
 
 

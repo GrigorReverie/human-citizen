@@ -44,6 +44,11 @@ const TURN_RATE := 9.0          ## rad/s a crew member turns to face where they 
 var stance_of := {}            ## name -> relaxed | sneak | combat
 var act := {}                  ## name -> what they are doing, in words
 var _rel := {}                 ## name -> Vector2: their place kept round him (V2 "rel": he walks, the formation walks)
+## Grigor 12-23: the places round him turn with the way he walks, after a few steps, not with every flick.
+## _rel_h = the way he travels, read every 4 m walked and eased round at 1.2 rad/s; _rel_a = its angle when placed.
+var _rel_h := Vector2.ZERO
+var _rel_a := {}
+var _trail_p := Vector2.INF
 var _then := {}                ## name -> what they do on arrival: hold guard look scan hunt watch cover ship
 var _face_to := {}             ## name -> Vector2 they turn to on arrival
 var _queue := {}               ## name -> [Vector3] the look-round points
@@ -146,6 +151,7 @@ func _process(delta: float) -> void:
 	cap_spd = lerpf(cap_spd, v_now.length(), minf(1.0, delta * 8.0))
 	_cap_v = _cap_v.lerp(v_now, minf(1.0, delta * 8.0))
 	_cap_prev = cp
+	_travel(Vector2(cp.x, cp.z), delta)
 	var cf: Vector2 = cap.facing
 	if _form_f == Vector2.ZERO:
 		_form_f = cf
@@ -181,7 +187,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	if _queue.has(n) and not (_queue[n] as Array).is_empty():
 		goal = (_queue[n] as Array)[0]
 	elif _rel.has(n) and cap.visible and ord in ["goto", "station"]:
-		var w: Vector2 = Vector2(cap.global_position.x, cap.global_position.z) + (_rel[n] as Vector2)
+		var w: Vector2 = Vector2(cap.global_position.x, cap.global_position.z) + rel_now(n)
 		goal = Vector3(w.x, 0, w.y)
 	match ord:
 		"follow":
@@ -422,6 +428,37 @@ func picked() -> Array:
 
 
 ## V2 People.formation: where each of n people stands at a spot (facing optional: without it they gather round it)
+## the way he travels (for places kept round him): a new reading every 4 m he walks, eased toward
+func _travel(p: Vector2, delta: float) -> void:
+	if _trail_p == Vector2.INF or p.distance_to(_trail_p) > 30.0:
+		_trail_p = p                     # first frame, or a jump (respawn, set down)
+		return
+	if _rel_h == Vector2.ZERO:
+		_rel_h = main.captain.facing if main.captain.facing.length() > 0.1 else Vector2(0, 1)
+	if p.distance_to(_trail_p) >= 4.0:
+		var want := (p - _trail_p).normalized()
+		_trail_p = p
+		_rel_want = want
+	if _rel_want != Vector2.ZERO and cap_spd > 0.3:
+		var a := _rel_h.angle_to(_rel_want)
+		_rel_h = _rel_want if absf(a) <= 1.2 * delta else _rel_h.rotated(signf(a) * 1.2 * delta)
+
+var _rel_want := Vector2.ZERO
+
+
+func set_rel(n: String, off: Vector2) -> void:
+	_rel[n] = off
+	_rel_a[n] = _rel_h.angle() if _rel_h != Vector2.ZERO else 0.0
+
+
+## their place round him now: the offset given, turned as far as his way of travel has turned since
+func rel_now(n: String) -> Vector2:
+	var off: Vector2 = _rel.get(n, Vector2.ZERO)
+	if _rel_h == Vector2.ZERO or not _rel_a.has(n):
+		return off
+	return off.rotated(_rel_h.angle() - float(_rel_a[n]))
+
+
 static func formation(target: Vector2, facing: Vector2, n: int, spacing := 1.2, fm := "line") -> Array:
 	var out := []
 	if facing.length() > 0.01:
@@ -464,7 +501,7 @@ func send(target: Vector2, facing := Vector2.ZERO, then := "hold", spacing := 1.
 		c["state"] = "order"
 		var t: Vector2 = slots[i]
 		_hold_at[n] = Vector3(t.x, main.ground.height_at(t.x, t.y), t.y)
-		_rel[n] = t - Vector2(cap.global_position.x, cap.global_position.z)
+		set_rel(n, t - Vector2(cap.global_position.x, cap.global_position.z))
 		_then[n] = then if then in THEN else "hold"
 		_queue.erase(n)
 		if facing.length() > 0.01:
@@ -534,7 +571,7 @@ func _arrive(n: String, c: Dictionary) -> void:
 			if best != null and bd > 12.0:
 				var dir := Vector2(best.x - nd.global_position.x, best.z - nd.global_position.z).normalized()
 				var tp := Vector2(best.x, best.z) - dir * 9.0
-				_rel[n] = tp - Vector2(main.captain.global_position.x, main.captain.global_position.z)
+				set_rel(n, tp - Vector2(main.captain.global_position.x, main.captain.global_position.z))
 				orders[n] = "goto"
 			_say(n, "Clearing it." if best != null else "Nothing to clear. Holding.")
 		"cover":
@@ -546,7 +583,7 @@ func _arrive(n: String, c: Dictionary) -> void:
 				var me := Vector2(nd.global_position.x, nd.global_position.z)
 				var sp = cb2._cover_spot(me, me + Vector2(main.captain.facing.x, main.captain.facing.y) * 20.0)
 				if sp != null:
-					_rel[n] = (sp as Vector2) - Vector2(main.captain.global_position.x, main.captain.global_position.z)
+					set_rel(n, (sp as Vector2) - Vector2(main.captain.global_position.x, main.captain.global_position.z))
 					orders[n] = "goto"
 			_say(n, "Taking cover.")
 		"ship":

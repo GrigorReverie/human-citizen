@@ -173,6 +173,8 @@ func _layout() -> void:
 	_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
 	if ring_open or device.is_open() or (squad != null and squad.cmd):
 		return
+	# photo: a faint camera top right, one tap hides the HUD for the picture (Grigor 12-23: not behind a menu)
+	_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 26), "r": pt * 15, "icon": "camera"})
 	var acts: Array = main.ui_actions() if main.has_method("ui_actions") else []
 	var main_r := pt * 33
 	var mc := Vector2(vs.x - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
@@ -1002,6 +1004,10 @@ func _draw_layers(c) -> void:
 		match b["kind"]:
 			"square":
 				_draw_device_btn(c, b)
+			"ghost":
+				var dn: bool = _btn_down.has(b["id"])
+				V3Style.icon(c, b["icon"], b["c"] + Vector2(0, V3Style.pt(1)), 15, Color(0, 0, 0, 0.18))
+				V3Style.icon(c, b["icon"], b["c"], 15, V3Style.a(V3Style.TEXT, 0.75 if dn else 0.32))
 			"main":
 				_draw_main(c, b)
 			"small":
@@ -1394,7 +1400,7 @@ func _draw_status(c) -> void:
 		return
 	var vs := vsize()
 	var x := vs.x - V3Style.pt(12)
-	var y := safe_top + V3Style.pt(30)
+	var y := safe_top + V3Style.pt(48)          # under the faint photo camera
 	var lines := []
 	if pl.combat != null and String(pl.combat.status) != "relaxed":
 		var st := String(pl.combat.status)
