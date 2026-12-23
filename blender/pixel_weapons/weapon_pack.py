@@ -1,0 +1,66 @@
+# Paint, pack and install one look's weapon sheets: people/captain/guns/<weapon>/<look>/
+#   g_<move>_8_c/_n(/_p).png  the person with the weapon in hand      h_<move>_8_c/_n.png  the holster layer
+#   sprites.json              cells as the other sheets, plus "muzzle": [[right, ahead, up, dir right, ahead, up] per frame]
+#   python -I weapon_pack.py <render dir> <look> <weapon> [g|h]
+# The painter is the captain's own (sprpack.py from the shared library); only the ink lines come from the depth pass.
+import sys, os, json, glob, shutil
+import numpy as np
+from PIL import Image
+SD, LOOK, WEAPON = sys.argv[1:4]
+SRC = os.environ.get('SPRPACK', '/tmp/cap/sprpack.py')
+G = f'/home/user/human-citizen/godot-game/game/people/captain/guns/{WEAPON}/{LOOK}'
+PK = f'/tmp/gunpk/{WEAPON}_{LOOK}'; shutil.rmtree(PK, ignore_errors=True); os.makedirs(PK); os.makedirs(G, exist_ok=True)
+import re
+moves = sorted({re.sub(r'_\d\d_\d\d\.exr$', '', os.path.basename(f)) for f in glob.glob(SD + '/*.exr')})
+if len(sys.argv) > 4 and sys.argv[4] != 'gh': moves = [m for m in moves if m.startswith(sys.argv[4] + '_')]
+sys.argv = ['x', '--', SD, PK, '+'.join(moves)]
+src = open(SRC).read().replace('os.path.dirname(os.path.abspath(__file__))', "'/tmp/cap'")
+src = src.replace("e = read(fn); c, al = paint(e)", "e = read(fn); e['fs'] = ink(e, Rm[2]); c, al = paint(e)")
+def ink(d, D, step=.016):
+    """outer edge + depth steps, softened to the width Freestyle drew them"""
+    a = np.clip(d['a'], 0, 1); cov = a > .5
+    z = np.where(cov, (d['p'] / np.maximum(a, 1e-3)[..., None]) @ D, -9.)
+    e = np.zeros(a.shape)
+    for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        bend = np.abs(np.roll(z, (-dy, -dx), (0, 1)) + np.roll(z, (dy, dx), (0, 1)) - 2*z)
+        both = cov & np.roll(cov, (-dy, -dx), (0, 1))
+        e = np.maximum(e, np.where(both & (bend > step), 1. if dy*dx == 0 else .7, 0))
+    e = np.maximum(e, (cov ^ (blur(cov.astype(float), .8) > .75))*1.)
+    if a.shape[0] > 350:
+        e = np.maximum(e, np.roll(e, 1, 1)*.55); e = np.maximum(e, np.roll(e, 1, 0)*.55)
+        return np.clip(blur(e, .6)*1.5, 0, 1)
+    return np.clip(blur(e, .6)*1.05, 0, 1)
+import io, contextlib
+with contextlib.redirect_stdout(io.StringIO()): exec(compile(src, 'sprpack', 'exec'))
+IMP = open('/tmp/cap/install.py').read().split("IMP = '''")[1].split("'''")[0]
+def half(a, w=None):
+    H, W = a.shape[:2]; H2, W2 = (H + 1)//2, (W + 1)//2
+    a = np.pad(a, ((0, H2*2 - H), (0, W2*2 - W), (0, 0)), mode='edge').astype(np.float32)
+    return a.reshape(H2, 2, W2, 2, -1)
+man = json.load(open(PK + '/sprites.json')); muz = {}
+for f in glob.glob(SD + '/muzzle_*.json'): muz.update(json.load(open(f)))
+crew = LOOK.startswith('crew_')
+old = json.load(open(G + '/sprites.json')) if os.path.exists(G + '/sprites.json') else {}
+for mv in moves:
+    c = half(np.asarray(Image.open(f'{PK}/{mv}_8_c.png'))); a = c[..., 3:4]/255
+    a2 = a.mean((1, 3)); rgb = (c[..., :3]*a).mean((1, 3))/np.maximum(a2, 1e-4)
+    out = dict(c=Image.fromarray(np.concatenate([np.clip(rgb, 0, 255), np.clip(a2*255, 0, 255)], -1).astype(np.uint8), 'RGBA'))
+    n = Image.fromarray(np.clip(np.round(half(np.asarray(Image.open(f'{PK}/{mv}_8_n.png'))).mean((1, 3))), 0, 255).astype(np.uint8), 'RGB')
+    if crew: n = n.resize(((n.width + 1)//2, (n.height + 1)//2), Image.BILINEAR)            # phone memory, as their other sheets
+    out['n'] = n
+    if os.path.exists(f'{PK}/{mv}_8_p.png') and mv.startswith('g_'):
+        p = np.ascontiguousarray(np.asarray(Image.open(f'{PK}/{mv}_8_p.png'))[::2, ::2]).copy(); p[..., 0] = (p[..., 0].astype(np.int32) + 128) % 256
+        out['p'] = Image.fromarray(p, 'RGB')
+    for k, im in out.items():
+        f = f'{mv}_8_{k}.png'; im.save(f'{G}/{f}', optimize=True)
+        t = IMP.replace('res://people/captain/{f}', f'res://people/captain/guns/{WEAPON}/{LOOK}/{f}').format(f=f, mode=1 if k == 'c' else 0, q=0.8 if k == 'c' else 0.7, fab='true' if k == 'c' else 'false')
+        imp = f'{G}/{f}.import'
+        if os.path.exists(imp):
+            for line in open(imp).read().splitlines():
+                if line.startswith('uid='): t = t.replace('type="CompressedTexture2D"\n', 'type="CompressedTexture2D"\n' + line + '\n')
+        open(imp, 'w').write(t)
+    e = man[mv]
+    if mv.startswith('g_'): e['muzzle'] = [muz[f'{mv}:{i}'] for i in range(e['n']) if f'{mv}:{i}' in muz]
+    old[mv] = e
+json.dump(old, open(G + '/sprites.json', 'w'), separators=(',', ':'))
+print('INSTALLED', LOOK, len(moves), 'sheets', round(sum(os.path.getsize(f) for f in glob.glob(G + '/*.png'))/1e6, 2), 'MB', flush=True)
