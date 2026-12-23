@@ -922,7 +922,7 @@ func _place_shadow(mv: String, sh: Dictionary, col: Texture2D, fr: Vector4, foot
 			perp = -perp
 		side = right.lerp(perp, clampf((rl - 0.05) / 0.3, 0.0, 1.0)).normalized()
 	right = side
-	if pp_on and sunlit > 0.5:
+	if pp_on and sunlit > 0.5 and is_visible_in_tree():      # (Grigor 12-23 NOTE: a shadow and no npc = someone hidden indoors still offered his outline)
 		pp_cands.append([get_instance_id(), foot, col, fr, sh, k])
 		if pp_slot.has(get_instance_id()):
 			_shadow.visible = false

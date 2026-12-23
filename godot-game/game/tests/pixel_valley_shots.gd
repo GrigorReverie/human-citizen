@@ -315,6 +315,9 @@ var SHOTS := [
 	["small_sh", {"t": "16.0", "at": "86,-24", "zoom": "18", "pos": "84,-18"}],
 	["small_desert", {"t": "16.0", "at": "-60,90", "zoom": "18", "pos": "-60,90"}],
 	["gun_aim", {"t": "15", "at": "-16,31.6", "zoom": "9", "pos": "-16,31.6", "gun": "aim"}],
+	["n_ghostsh", {"t": "1.15", "at": "70,-24", "zoom": "26", "pos": "70,-24"}],
+	["n_ghostsh2", {"t": "1.15", "at": "70,-24", "zoom": "26", "pos": "70,-24", "ppsh": "0"}],
+	["n_ghostsh3", {"t": "1.15", "at": "70,-24", "zoom": "26", "pos": "70,-24", "folk": "0"}],
 	["rover_sun", {"t": "16.5", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["rover_sun2", {"t": "10", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["fly_low", {"t": "17", "fly": "1", "at": "-40,10"}],
@@ -418,6 +421,16 @@ func _process(_d):
 				var q := end + Vector2(-9.0 + tt * 9.0 + w * 1.4, 7.0 * (1.0 - tt) + sin(tt * 3.0) * 1.5 + w * 0.6 - 0.8)
 				var gy: float = main.ground.height_at(q.x, q.y)
 				main.trail.feet("shot_w%d" % w, Vector3(q.x, gy, q.y), gy)
+	if f == wait - 1 and SHOTS[i][0] == "n_ghostsh":
+		var st := [main]
+		while st.size() > 0:
+			var nd: Node = st.pop_back()
+			for ch in nd.get_children():
+				st.append(ch)
+			if nd is CaptainSprite and nd.is_inside_tree():
+				var gp: Vector3 = nd.global_position
+				if Vector2(gp.x - 70, gp.z + 24).length() < 14.0:
+					print("CS ", nd.get_path(), " at ", gp, " vis ", nd.is_visible_in_tree(), " shown ", nd.shown, " spr ", nd._sprite.visible, " sh ", nd._shadow.visible, " meta ", nd.get_meta_list(), " indoor ", nd.indoor)
 	if f == wait - 1 and SHOTS[i][1].has("steps"):
 		var np := 0
 		for y in range(0, main.trail.SIZE):
