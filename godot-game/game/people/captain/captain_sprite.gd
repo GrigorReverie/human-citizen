@@ -63,6 +63,8 @@ var _stance := 0
 var _sheet := {}
 var _tex := {}
 var _quads := {}
+var _used := {}            # squad only: when each loaded move was last shown (unused ones are let go, phone memory)
+var _sweep := 0.0
 var _sprite: MeshInstance3D
 var _ghost: MeshInstance3D
 var _mat: ShaderMaterial
@@ -218,6 +220,21 @@ func _load(mv: String) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(float(_sheet[mv]["cw"]), float(_sheet[mv]["ch"])) / float(_sheet[mv].get("pxm", PXM))
 	_quads[mv] = q
+
+
+## squad sheets are let go 20 s after they were last shown (each person has their own look now: seven full sets would
+## not fit the phone's video memory; idle stays)
+func _let_go(mv: String) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	_used[mv] = now
+	if now - _sweep < 4.0:
+		return
+	_sweep = now
+	for k in _tex.keys():
+		if k != mv and not String(k).ends_with("idle") and now - float(_used.get(k, 0.0)) > 20.0:
+			_tex.erase(k)
+			_quads.erase(k)
+			_used.erase(k)
 
 
 ## wound centres: where each body part sits, from the front-facing idle frame's part picture
@@ -550,6 +567,8 @@ func wear(delta: float, ctx: Dictionary) -> void:
 func show_frame() -> void:
 	var mv := _name_of(_once if _once != "" else move)
 	_load(mv)
+	if has_meta("crew"):
+		_let_go(mv)
 	var sh: Dictionary = _sheet[mv]
 	var n := int(sh["n"])
 	var f := int(_t)
