@@ -230,6 +230,18 @@ func end_chunk() -> Node3D:
 			card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			card.position = cd[1] + Vector3(0, 22.0, 0)
 			node.add_child(card)
+			if under_on and _has_under(String(top["img"])):
+				# the underside (G): its own card under everything, seen only by the buffer's bottom pass (which keeps
+				# the lowest surface per cell), so light passes under an arch's span or an awning
+				var um := cm.duplicate() as ShaderMaterial
+				um.set_shader_parameter("bottom", 1.0)
+				var ucard := MeshInstance3D.new()
+				ucard.mesh = pl
+				ucard.layers = 2
+				ucard.material_override = um
+				ucard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				ucard.position = Vector3(cd[1].x, -3.4, cd[1].z)
+				node.add_child(ucard)
 	add_child(node)
 	if _cur_key != null:
 		chunks[_cur_key] = node
@@ -238,6 +250,33 @@ func end_chunk() -> Node3D:
 	_cur = {}
 	_cur_key = null
 	return node
+
+
+var _under := {}
+var under_on := true                # link under=0: no underside cards (the shadows before 12-23)
+
+
+## does this top card carry an underside (G > 0 anywhere)? read once per picture
+func _has_under(path: String) -> bool:
+	if not _under.has(path):
+		var tex: Texture2D = load(path)
+		var img := tex.get_image() if tex else null
+		var any := false
+		if img:
+			if img.is_compressed():
+				img.decompress()
+			var w := img.get_width()
+			var h := img.get_height()
+			for y in range(0, h, 2):
+				for x in range(0, w, 2):
+					var c := img.get_pixel(x, y)
+					if c.a > 0.5 and c.g > 0.012:
+						any = true
+						break
+				if any:
+					break
+		_under[path] = any
+	return _under[path]
 
 
 func drop_chunk(key: Variant) -> void:

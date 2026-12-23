@@ -201,6 +201,78 @@ bounce_color={
 "type": "color",
 "value": Color(0.55, 0.45, 0.36, 1)
 }
+pp_tex={
+"type": "sampler2D",
+"value": ""
+}
+pp0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp_side={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 cap0={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

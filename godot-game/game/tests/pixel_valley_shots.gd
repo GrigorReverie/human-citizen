@@ -247,6 +247,56 @@ var SHOTS := [
 	["top_hazmat", {"t": "16.5", "at": "-14,44", "zoom": "6", "outfit": "hazmat_top", "face": "-0.8,1"}],
 	["crew_pad", {"t": "15", "at": "-16,31.6", "zoom": "11", "pos": "-16,31.6"}],
 	["crew_pad_dusk", {"t": "18.6", "at": "-16,31.6", "zoom": "11", "pos": "-16,31.6"}],
+	["ppw_8", {"t": "16.5", "at": "160,-27", "zoom": "30", "pos": "160,-27"}],
+	["ppw_10", {"t": "8.5", "at": "160,-27", "zoom": "30", "pos": "160,-27", "pdoors": "1"}],
+	["ppw_16", {"t": "8.5", "at": "158,-31.2", "zoom": "11", "pos": "158,-31.2", "face": "158,-20", "pdoors": "1"}],
+	["ppw_18", {"t": "8.5", "at": "158,-31.2", "zoom": "11", "pos": "158,-31.2", "face": "158,-20", "ppsh": "0"}],
+	["ppa1", {"t": "8.5", "at": "151,-32.6", "zoom": "11", "pos": "151,-32.6", "face": "151,-20", "ppsh": "1", "pdoors": "1"}],
+	["ppa0", {"t": "8.5", "at": "151,-32.6", "zoom": "11", "pos": "151,-32.6", "face": "151,-20", "ppsh": "0", "pdoors": "1"}],
+	["ppb1", {"t": "10.5", "at": "151,-32.6", "zoom": "11", "pos": "151,-32.6", "face": "151,-20", "ppsh": "1", "pdoors": "1"}],
+	["ppb0", {"t": "10.5", "at": "151,-32.6", "zoom": "11", "pos": "151,-32.6", "face": "151,-20", "ppsh": "0", "pdoors": "1"}],
+	["ppc1", {"t": "14", "at": "151,-32.6", "zoom": "11", "pos": "151,-32.6", "face": "151,-20", "ppsh": "1", "pdoors": "1"}],
+	["ppc0", {"t": "14", "at": "151,-32.6", "zoom": "11", "pos": "151,-32.6", "face": "151,-20", "ppsh": "0", "pdoors": "1"}],
+	["ppd", {"t": "17", "at": "149,-30.5", "zoom": "14", "pos": "149,-30.5", "face": "140,-20", "pdoors": "1"}],
+	["ppe", {"t": "17", "at": "146,-29", "zoom": "14", "pos": "146,-29", "face": "140,-20", "pdoors": "1"}],
+	["ppf", {"t": "17", "at": "163,-30.5", "zoom": "14", "pos": "163,-30.5", "face": "140,-20", "pdoors": "1"}],
+	["ppg1", {"t": "17", "at": "150.2,-31.0", "zoom": "10", "pos": "150.2,-31.0", "face": "140,-20", "ppsh": "1"}],
+	["ppg0", {"t": "17", "at": "150.2,-31.0", "zoom": "10", "pos": "150.2,-31.0", "face": "140,-20", "ppsh": "0"}],
+	["pph1", {"t": "17", "at": "150.8,-31.3", "zoom": "10", "pos": "150.8,-31.3", "face": "140,-20", "ppsh": "1"}],
+	["pph0", {"t": "17", "at": "150.8,-31.3", "zoom": "10", "pos": "150.8,-31.3", "face": "140,-20", "ppsh": "0"}],
+	["ppi1", {"t": "17.3", "at": "153,-32.1", "zoom": "10", "pos": "153,-32.1", "face": "150,-20", "ppsh": "1"}],
+	["ppi0", {"t": "17.3", "at": "153,-32.1", "zoom": "10", "pos": "153,-32.1", "face": "150,-20", "ppsh": "0"}],
+	["ppj1", {"t": "17.3", "at": "158.5,-31.9", "zoom": "10", "pos": "158.5,-31.9", "face": "150,-20", "ppsh": "1"}],
+	["ppj0", {"t": "17.3", "at": "158.5,-31.9", "zoom": "10", "pos": "158.5,-31.9", "face": "150,-20", "ppsh": "0"}],
+	["ppk1", {"t": "17.6", "at": "155.2,-31.2", "zoom": "7", "pos": "155.2,-31.2", "face": "150,-20", "ppsh": "1"}],
+	["ppk0", {"t": "17.6", "at": "155.2,-31.2", "zoom": "7", "pos": "155.2,-31.2", "face": "150,-20", "ppsh": "0"}],
+	["ppl1", {"t": "17.6", "at": "155.2,-30.6", "zoom": "7", "pos": "155.2,-30.6", "face": "150,-20", "ppsh": "1"}],
+	["ppl0", {"t": "17.6", "at": "155.2,-30.6", "zoom": "7", "pos": "155.2,-30.6", "face": "150,-20", "ppsh": "0"}],
+	["ppm1", {"t": "17.6", "at": "156.8,-31.0", "zoom": "7", "pos": "156.8,-31.0", "face": "150,-20", "ppsh": "1"}],
+	["ppm0", {"t": "17.6", "at": "156.8,-31.0", "zoom": "7", "pos": "156.8,-31.0", "face": "150,-20", "ppsh": "0"}],
+	["ppn1", {"t": "17.6", "at": "157.4,-31.3", "zoom": "7", "pos": "157.4,-31.3", "face": "150,-20", "ppsh": "1"}],
+	["ppn0", {"t": "17.6", "at": "157.4,-31.3", "zoom": "7", "pos": "157.4,-31.3", "face": "150,-20", "ppsh": "0"}],
+	["ppo1", {"t": "17.6", "at": "157.7,-31.6", "zoom": "7", "pos": "157.7,-31.6", "face": "150,-20", "ppsh": "1"}],
+	["ppo0", {"t": "17.6", "at": "157.7,-31.6", "zoom": "7", "pos": "157.7,-31.6", "face": "150,-20", "ppsh": "0"}],
+	["ppq1", {"t": "17.6", "at": "157.3,-31.9", "zoom": "7", "pos": "157.3,-31.9", "face": "150,-20", "ppsh": "1"}],
+	["ppq0", {"t": "17.6", "at": "157.3,-31.9", "zoom": "7", "pos": "157.3,-31.9", "face": "150,-20", "ppsh": "0"}],
+	["ppr1", {"t": "18.0", "at": "156.6,-30.4", "zoom": "8", "pos": "156.6,-30.4", "face": "150,-20", "ppsh": "1"}],
+	["ppr0", {"t": "18.0", "at": "156.6,-30.4", "zoom": "8", "pos": "156.6,-30.4", "face": "150,-20", "ppsh": "0"}],
+	["pps1", {"t": "18.2", "at": "156.2,-29.8", "zoom": "8", "pos": "156.2,-29.8", "face": "150,-20", "ppsh": "1"}],
+	["pps0", {"t": "18.2", "at": "156.2,-29.8", "zoom": "8", "pos": "156.2,-29.8", "face": "150,-20", "ppsh": "0"}],
+	["ppwide", {"t": "17.6", "at": "174,-39", "zoom": "16", "pos": "171.8,-38.2", "face": "160,-30"}],
+	["ppt1", {"t": "18.2", "at": "169.5,-37.2", "zoom": "9", "pos": "169.5,-37.2", "face": "160,-30", "ppsh": "1"}],
+	["ppt0", {"t": "18.2", "at": "169.5,-37.2", "zoom": "9", "pos": "169.5,-37.2", "face": "160,-30", "ppsh": "0"}],
+	["ppu1", {"t": "18.0", "at": "170.2,-37.6", "zoom": "9", "pos": "170.2,-37.6", "face": "160,-30", "ppsh": "1"}],
+	["ppu0", {"t": "18.0", "at": "170.2,-37.6", "zoom": "9", "pos": "170.2,-37.6", "face": "160,-30", "ppsh": "0"}],
+	["ppv1", {"t": "17.8", "at": "61,118", "zoom": "10", "pos": "59.6,120.0", "face": "50,130", "ppsh": "1", "props": "town_shed@62,118"}],
+	["ppv0", {"t": "17.8", "at": "61,118", "zoom": "10", "pos": "59.6,120.0", "face": "50,130", "ppsh": "0", "props": "town_shed@62,118"}],
+	["ppw1", {"t": "17.8", "at": "61,118", "zoom": "10", "pos": "59.4,120.2", "face": "50,130", "ppsh": "1", "props": "veh_container@62,118"}],
+	["ppw0", {"t": "17.8", "at": "61,118", "zoom": "10", "pos": "59.4,120.2", "face": "50,130", "ppsh": "0", "props": "veh_container@62,118"}],
+	["arch_new_16.5", {"t": "16.5", "at": "-266,-372", "zoom": "55", "pos": "-266,-372"}],
+	["arch_old_16.5", {"t": "16.5", "at": "-266,-372", "zoom": "55", "pos": "-266,-372", "under": "0", "archdome": "1"}],
+	["arch_new_9", {"t": "9", "at": "-266,-372", "zoom": "55", "pos": "-266,-372", "hfdump": "1"}],
+	["arch_old_9", {"t": "9", "at": "-266,-372", "zoom": "55", "pos": "-266,-372", "under": "0", "archdome": "1"}],
 	["rover_sun", {"t": "16.5", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["rover_sun2", {"t": "10", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["fly_low", {"t": "17", "fly": "1", "at": "-40,10"}],
@@ -340,6 +390,19 @@ func _process(_d):
 		print("captain at ", main.captain.global_position, " poles ", main.pieces.poles.size(), " picked ", main.lights._pole_last, " used ", main.lights.used)
 	if f == wait - 40 and SHOTS[i][1].get("shiphide", "") == "1" and main.ship:
 		main.ship.visible = false
+	if f == 20 and SHOTS[i][1].has("pdoors"):
+		var at: Vector2 = Vector2(float(SHOTS[i][1]["pos"].split(",")[0]), float(SHOTS[i][1]["pos"].split(",")[1]))
+		for dd in main.scatter.doors:
+			if Vector2(dd.x, dd.z).distance_to(at) < 25.0:
+				print("door ", dd)
+		print("sun ", CaptainSprite.sun)
+	if f == wait - 1 and SHOTS[i][1].has("hfdump"):
+		main.hf.top_vp.get_texture().get_image().save_png("/tmp/pp/hf_top.png")
+		main.hf.bot_vp.get_texture().get_image().save_png("/tmp/pp/hf_bot.png")
+		print("hf rect ", main.hf.origin, " ", main.hf.extent, " z ", main.hf.z0, " ", main.hf.z1)
+	if f == wait - 1 and main.get("pshadows") and SHOTS[i][1].has("pdoors"):
+		main.pshadows.vp.get_texture().get_image().save_png("/tmp/pp/pptex.png")
+		print("pp0 ", RenderingServer.global_shader_parameter_get("pp0"), " pq0 ", RenderingServer.global_shader_parameter_get("pq0"), " side ", RenderingServer.global_shader_parameter_get("pp_side"), " slots ", CaptainSprite.pp_slot.size())
 	if f == wait:
 		var img := root.get_viewport().get_texture().get_image()
 		img.save_png("%s/%s.png" % [out, SHOTS[i][0]])

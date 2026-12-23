@@ -9,7 +9,9 @@ uniform sampler2D hb : filter_nearest, repeat_disable;
 uniform float y0 = 0.0;
 uniform float range = 24.0;
 uniform float out_srgb = 0.0;
-uniform float flip_xz = 0.0;     // a mirrored piece picture: its card mirrored across the camera's depth line (valley camera: x = -z)
+uniform float flip_xz = 0.0;
+uniform float bottom = 0.0;    // 1 = this card is the picture's UNDERSIDE (G = underside height / range): drawn in the BOTTOM pass only,
+                               // where G > 0 (an arch's span, an awning): light passes under it. G = 0 = solid to the ground.     // a mirrored piece picture: its card mirrored across the camera's depth line (valley camera: x = -z)
 global uniform vec4 hf_z;
 
 vec3 to_lin(vec3 c) {
@@ -17,14 +19,22 @@ vec3 to_lin(vec3 c) {
 }
 
 void fragment() {
-	if (INV_VIEW_MATRIX[2].y < 0.5) {
+	bool up_pass = INV_VIEW_MATRIX[2].y < 0.5;
+	if (up_pass != (bottom > 0.5)) {
 		discard;
 	}
-	vec4 t = texture(hb, flip_xz > 0.5 ? vec2(1.0) - UV.yx : UV);
+	vec2 uv = UV;      // (the card's texels stay put in the world whichever side it is seen from)
+	vec4 t = texture(hb, flip_xz > 0.5 ? vec2(1.0) - uv.yx : uv);
 	if (t.a < 0.5) {
 		discard;
 	}
 	float h = y0 + t.r * range;
+	if (bottom > 0.5) {
+		if (t.g < 0.012) {
+			discard;
+		}
+		h = y0 + t.g * range;
+	}
 	float v = clamp((h - hf_z.x) / (hf_z.y - hf_z.x), 0.0, 1.0) * 65535.0;
 	v = max(v, 1.0);
 	float hi = floor(v / 256.0);

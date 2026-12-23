@@ -93,6 +93,7 @@ var in_cave_dark := false        # round 7: inside the walk-in cave (MovingLight
 var _fire: CPUParticles3D
 var _flies: CPUParticles3D
 var _brask_script: GDScript
+var pshadows: Node
 var _hb := {}                        # ship id -> [Image, size]: the baked top-down outline (shadows + where he can't walk)
 var feedback: FeedbackHook        # test builds: the NOTE button's picture + state (pixel/feedback.gd)
 var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
@@ -118,6 +119,12 @@ func _ready() -> void:
 	hf.name = "HeightField"
 	hf.min_top = 140.0
 	add_child(hf)
+	# people's shadows that bend over what they cross (link ppsh=0 = the flat ground cards only)
+	pshadows = load("res://people/shadows/people_shadows.gd").new()
+	pshadows.name = "PeopleShadows"
+	pshadows.on = opts.get("ppsh", "1") != "0"
+	CaptainSprite.pp_on = pshadows.on
+	add_child(pshadows)
 	if opts.get("shadows", "1") == "0":
 		hf.set_mode("off")
 	ground = PixelGround.new()
@@ -132,6 +139,8 @@ func _ready() -> void:
 	add_child(pieces)
 	scatter = ValleyScatter.new(ground, pieces)
 	scatter.old_market = str(opts.get("mkt", "1")) == "0"     # link ?mkt=0: the Blender market from before 12-23
+	scatter.arch_domes = opts.get("archdome", "0") == "1"
+	pieces.under_on = opts.get("under", "1") != "0"
 	# the captain: the 8-direction lit sprite set, his feet on the land
 	captain = (load("res://pixel/captain_spot.gd") as GDScript).new()
 	captain.name = "Captain"
@@ -185,6 +194,19 @@ func _ready() -> void:
 	var cl := 1.0 if opts.get("clean", "1") == "1" else 0.0     # Grigor 12-21 15:13Z liked the sharp shadows: on by default (clean=0 = soft)
 	RenderingServer.global_shader_parameter_set("px_clean", Vector4(cl, cl, cl, 0.0))
 	_glow_fixed = scatter.fixed(true)
+	# test stills: link props=id@x,z[@k[@f]];... sets library pieces down on the ground (shadow examples)
+	if opts.has("props"):
+		pieces.begin_chunk("demo")
+		for spec in str(opts["props"]).split(";"):
+			var bits := spec.split("@")
+			if bits.size() < 2:
+				continue
+			var xz := bits[1].split(",")
+			var px := float(xz[0])
+			var pz := float(xz[1])
+			pieces.add(bits[0], Vector3(px, ground.height_at(px, pz), pz), float(bits[2]) if bits.size() > 2 else 1.0, bits.size() > 3 and bits[3] == "f")
+		pieces.end_chunk()
+		hf.mark_dirty()
 	# Halden's worn ground: ruts down the road, foot paths from the doors (link wear=0 off)
 	if opts.get("wear", "1") != "0":
 		var tw: Dictionary = (load("res://pixel/town_wear.gd") as GDScript).build(scatter.doors, ValleyMap.ROAD_Z, ValleyMap.OUTPOST)
@@ -540,6 +562,9 @@ func _shared(delta: float) -> void:
 		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
 		sl.append([l[0], float(l[2]), (c.r + c.g + c.b) / 3.0])
 	CaptainSprite.lamps = sl if opts.get("pshadow", "1") != "0" else []
+	if pshadows:
+		pshadows.camera = rig.camera
+		pshadows.focus = captain.global_position
 
 
 func _make_fx() -> void:

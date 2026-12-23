@@ -138,6 +138,16 @@ float px_sun(vec3 wp, vec3 n, vec2 frag) {
 	return mix(1.0, sun_visibility(wp, n, frag), smoothstep(0.0, 0.05, e));
 }
 
+// the same without the people's shadows (see sun_vis_core)
+float px_sun_np(vec3 wp, vec3 n, vec2 frag) {
+	vec2 uv = (wp.xz - hf_rect.xy) / hf_rect.z;
+	float e = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y));
+	if (e <= 0.0) {
+		return 1.0;
+	}
+	return mix(1.0, sun_vis_core(wp, n, frag, 0.0), smoothstep(0.0, 0.05, e));
+}
+
 
 // Contact darkening (light beauty, Grigor's lighting study "soft contact shadows under ship & rocks"): ground next to
 // anything standing in the height buffer gets less sky light, the way real ambient occlusion pools at wall feet,

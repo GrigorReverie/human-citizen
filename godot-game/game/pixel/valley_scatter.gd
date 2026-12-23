@@ -13,6 +13,7 @@ var map: ValleyMap
 ## walls you cannot walk through (outpost buildings): Rect2 in x, z
 var solids: Array[Rect2] = []
 var old_market := false      # link ?mkt=0 brings back the Blender market (compare with Grigor's Gemini one)
+var arch_domes := false             # link archdome=1: the arch's old hand-placed shadow domes
 var doors: Array[Vector3] = []     # Halden: the step in front of each door (townsfolk walk to them)
 ## walk-in buildings: {id, cut, p (ground point), spec (the piece's "inside"), rect (outer walls, world xz)}
 var inside: Array = []
@@ -231,11 +232,14 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	var back := Vector2(0.70711, -0.70711) * 6.2     # the shapes stand just behind the picture's plane (away from the
 	var lf := Vector2(-268.6, -390.6) + back          # camera), so the rock the picture shows is not inside its own shadow
 	var rf := Vector2(-253.4, -372.2) + back
-	p.caster(Vector3(lf.x, Y.call(lf.x, lf.y), lf.y), 4.6, 21.0)
-	p.caster(Vector3(rf.x, Y.call(rf.x, rf.y), rf.y), 4.8, 22.0)
-	for k in [0.22, 0.4, 0.6, 0.78]:
-		var sp: Vector2 = lf.lerp(rf, k)
-		p.caster(Vector3(sp.x, Y.call(sp.x, sp.y) + 19.5 + 3.0 * (1.0 - k), sp.y), 4.2, 6.5)
+	# 12-23: the arch's own top card now carries its underside (G), so its shadow has the opening under the span; the
+	# hand-placed domes stay only for the old picture (link archdome=1)
+	if p.piece("rock_arch").get("top", {}).is_empty() or arch_domes:
+		p.caster(Vector3(lf.x, Y.call(lf.x, lf.y), lf.y), 4.6, 21.0)
+		p.caster(Vector3(rf.x, Y.call(rf.x, rf.y), rf.y), 4.8, 22.0)
+		for k in [0.22, 0.4, 0.6, 0.78]:
+			var sp: Vector2 = lf.lerp(rf, k)
+			p.caster(Vector3(sp.x, Y.call(sp.x, sp.y) + 19.5 + 3.0 * (1.0 - k), sp.y), 4.2, 6.5)
 	for ft in [lf - back * 0.8, rf - back * 0.8]:       # the legs' feet, solid
 		solids.append(Rect2(ft.x - 3.2, ft.y - 3.2, 6.4, 6.4))
 	p.add("hoodoo", Vector3(140, Y.call(140, -300), -300), 1.2)

@@ -28,6 +28,30 @@ global uniform vec4 cap4;
 global uniform vec4 cap5;
 global uniform vec4 cap6;
 global uniform vec4 cap7;
+// PEOPLE'S SHADOWS THAT BEND (Grigor 12-23: "a person's shadow is going flat in the floor but then goes up a wall if it
+// crosses on top of it"). The nearest people (PeopleShadows, up to 8) stand as their own shown picture in a vertical
+// plane facing the sun; every lit point (ground, walls, crates, the rover, other people) sends its sun ray to that
+// plane and reads the picture there, so a shadow lies on the ground, climbs the wall it meets, lands on a crate.
+// pp_tex = their frames side by side (8 slots); ppN = foot x y z, 1 = in use; pqN = foot column / width, foot row /
+// height, frame width (m), frame height (picture m); pp_side = the plane's across axis x z, cos of the camera's tilt.
+global uniform sampler2D pp_tex;
+global uniform vec4 pp0;
+global uniform vec4 pp1;
+global uniform vec4 pp2;
+global uniform vec4 pp3;
+global uniform vec4 pp4;
+global uniform vec4 pp5;
+global uniform vec4 pp6;
+global uniform vec4 pp7;
+global uniform vec4 pq0;
+global uniform vec4 pq1;
+global uniform vec4 pq2;
+global uniform vec4 pq3;
+global uniform vec4 pq4;
+global uniform vec4 pq5;
+global uniform vec4 pq6;
+global uniform vec4 pq7;
+global uniform vec4 pp_side;
 global uniform vec4 hf_z;             // z0, z1 of the height buffer (metres), march cap (m), unused
 // Still shadows (performance round 1, 2026-12-13): when nothing big has moved, height_field.gd bakes the march once
 // per ground cell into hf_mask (sun visibility of the highest surface in each cell). Any point that IS that surface
@@ -114,6 +138,55 @@ float cap_shadow(vec3 p, vec4 c) {
 	}
 	float dist = ray_seg(p, sun_dir, a, b);
 	return 1.0 - smoothstep(r * 0.75, r * 1.25, dist);
+}
+
+// 1 = this point is in person a's shadow (see pp_tex above)
+float pp_one(vec3 p, vec4 a, vec4 b, float slot) {
+	if (a.w <= 0.0) {
+		return 0.0;
+	}
+	vec2 d = p.xz - a.xz;
+	float sl = length(sun_dir.xz);
+	if (sl < 0.02) {
+		return 0.0;
+	}
+	vec2 lh = sun_dir.xz / sl;
+	float reach = 2.3 / max(sun_dir.y, 0.15) + 1.0;
+	if (dot(d, d) > reach * reach || dot(d, lh) > 0.5) {
+		return 0.0;
+	}
+	if (dot(d, d) < 0.12 && p.y > a.y + 0.05) {
+		return 0.0;     // on the person themselves
+	}
+	float t = -dot(d, lh) / sl;      // the sun ray from p meets the plane through the feet
+	if (t <= 0.0) {
+		return 0.0;
+	}
+	vec3 q = p + sun_dir * t;
+	float u = dot(q.xz - a.xz, pp_side.xy);
+	float v = (q.y - a.y) * pp_side.z;
+	vec2 f = vec2(b.x + u / b.z, b.y - v / b.w);
+	if (f.x < 0.0 || f.x > 1.0 || f.y < 0.0 || f.y > 1.0) {
+		return 0.0;
+	}
+	ivec2 ps = textureSize(pp_tex, 0);
+	ivec2 pi = clamp(ivec2(vec2((slot + f.x) / 8.0, f.y) * vec2(ps)), ivec2(0), ps - 1);
+	return step(0.5, texelFetch(pp_tex, pi, 0).a);
+}
+
+float pp_shadow(vec3 p) {
+	if (pp_side.w < 0.5) {
+		return 0.0;
+	}
+	float o = pp_one(p, pp0, pq0, 0.0);
+	o = max(o, pp_one(p, pp1, pq1, 1.0));
+	o = max(o, pp_one(p, pp2, pq2, 2.0));
+	o = max(o, pp_one(p, pp3, pq3, 3.0));
+	o = max(o, pp_one(p, pp4, pq4, 4.0));
+	o = max(o, pp_one(p, pp5, pq5, 5.0));
+	o = max(o, pp_one(p, pp6, pq6, 6.0));
+	o = max(o, pp_one(p, pp7, pq7, 7.0));
+	return o;
 }
 
 float hf_ground_y(vec2 xz) {
@@ -297,8 +370,9 @@ float hf_march_hard(vec3 wp, vec3 n) {
 	return hf_ray(p, L, hf_rect.w, span);
 }
 
-// 1 = in sun, 0 = in shadow
-float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
+// 1 = in sun, 0 = in shadow. people = 0 leaves out the people's shadows (a building's light point stands out in front
+// of its walls, so they are read at the wall's true point instead: piece_body)
+float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 	float occ = 0.0;
 	if (hf_mode > 0.5) {
 		bool done = false;
@@ -346,10 +420,17 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 	occ = max(occ, cap_shadow(wp, cap5));
 	occ = max(occ, cap_shadow(wp, cap6));
 	occ = max(occ, cap_shadow(wp, cap7));
+	if (people > 0.5) {
+		occ = max(occ, pp_shadow(wp));
+	}
 	if (px_clean.x > 0.5) {
 		occ = smoothstep(0.3, 0.7, occ);       // clean look: one crisp shadow tone, like the reference art
 	}
 	return 1.0 - occ;
+}
+
+float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
+	return sun_vis_core(wp, n, frag, 1.0);
 }
 
 // 1 = the lamp sees this point, 0 = something in the height buffer stands between (the last metre by the lamp is
