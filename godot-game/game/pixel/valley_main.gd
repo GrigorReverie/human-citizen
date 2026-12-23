@@ -312,9 +312,18 @@ func _stream() -> void:
 	var c := Vector2(rig.camera.global_position.x, rig.camera.global_position.z)
 	var f: Node3D = rig.target
 	var fc := Vector2(f.global_position.x, f.global_position.z)
+	# Grigor 12-23 (flying film: "the trees seem to load further away in a weird way"): the world round the view was
+	# centred under the ship, but high up the camera looks past her: the middle of the screen is the ground the view
+	# ray hits, ~altitude / tan(35 deg) further on, so the top of the screen showed a straight edge where the trees
+	# stopped. Centre everything on the ground at the middle of the screen.
+	var cf: Vector3 = -rig.camera.global_basis.z
+	var gy0: float = ground.height_at(fc.x, fc.y)
+	if cf.y < -0.05 and rig.camera.global_position.y > gy0 + 1.0:
+		var hit: Vector3 = rig.camera.global_position + cf * ((rig.camera.global_position.y - gy0) / -cf.y)
+		fc = Vector2(hit.x, hit.z)
 	var view: float = rig.camera.size
 	ground.follow(fc, view)
-	var reach := clampf(view * 1.25, 110.0, 900.0)
+	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	var small := view < 150.0
 	var want := {}
 	var r := int(ceil(reach / ValleyScatter.CH)) + 1
