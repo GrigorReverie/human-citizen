@@ -28,6 +28,10 @@ const WHEELS := {"wheel_FL": Vector2(2.30, -1.12), "wheel_FR": Vector2(2.30, 1.1
 	"wheel_ML": Vector2(-1.45, -1.12), "wheel_MR": Vector2(-1.45, 1.12),
 	"wheel_RL": Vector2(-2.87, -1.12), "wheel_RR": Vector2(-2.87, 1.12)}
 # seats: rider node per seat (0 driver, 1 scanner, 2..4 rear, 5 gunner who stands in the ring)
+const SEAT_LIFT := -0.45          # own seated pose: picture anchor (feet) below the rider hook (hips)
+const SEAT_LIFT_GUN := -0.6
+const SEAT_HULL := 0.75         # how much of a seated picture (from its anchor up) the hull side hides
+const SEAT_HULL_GUN := 0.9
 const SEAT_DROP := 1.1          # seated crew drawn this far above the 3D rider hook (the hull card hides anything lower)
 const FWD_Z := false            # the rover's nose: local +x (its doors run along x)
 const SEAT_RIDER := ["rider_0", "rider_1", "rider_2", "rider_3", "rider_4", "rider_gunner"]
@@ -443,6 +447,10 @@ func _crew_step(delta: float) -> void:
 		var node: Node3D = c["node"]
 		var cs: CaptainSprite = c["cs"]
 		var spd := 0.0
+		if c["state"] != "in" and cs.push != 0.7:      # stepped out: drawn and cast like everyone on foot again
+			cs.push = 0.7
+			cs.sink = 0.0
+			cs.shadow_on = true
 		if c["state"] == "walk":
 			var goal := _door(c["seat"])
 			var d := Vector2(goal.x - node.global_position.x, goal.z - node.global_position.z)
@@ -480,8 +488,16 @@ func _crew_step(delta: float) -> void:
 				var gun: bool = c["seat"] == 5
 				var mv := "gun" if gun else "sit"
 				var own := cs.has_held(mv)
-				var lift := 0.3 if gun else (SEAT_DROP - 0.28 if own else SEAT_DROP)
+				# Grigor 12-23 NOTE "the squad still doesn't seem to be sitting in the correct spots": they were lifted
+				# 0.8-1.1 m above their seats so the rover's picture (one card, drawn 3 m nearer the camera) would not
+				# hide them. Now they sit at their true seat and are drawn just in front of that card (orthographic
+				# camera: same spot on screen), with the part the hull would hide cut off at the hull's side height.
+				var lift := SEAT_LIFT_GUN if gun else (SEAT_LIFT if own else SEAT_DROP)
 				node.global_position = (parts[SEAT_RIDER[c["seat"]]] as Node3D).global_position + Vector3(0, lift, 0)
+				if own:
+					cs.push = 3.0 + 0.7
+					cs.sink = SEAT_HULL_GUN if gun else SEAT_HULL
+					cs.shadow_on = false        # the rover's own shadow covers them
 				var fw := -global_basis.z if FWD_Z else global_basis.x
 				cs.facing = Vector2(fw.x, fw.z).normalized()
 				if own or not gun:
