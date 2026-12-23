@@ -184,6 +184,68 @@ def underside(am, cols, ay, m_up, d, hs):
     return np.minimum(low, hs)
 
 
+def tree_card(col, d):
+    """Trees and tall plants: a crown on a trunk. The crown is round in plan (as wide as the picture's crown), its
+    see-through gaps kept (each plan point looks up the picture pixel at mid-crown height), so the shadow is dappled;
+    G = the crown's underside (its lowest pixel in each picture column above the trunk) and the trunk stays solid."""
+    am = col[..., 3] > 128
+    h_px, w_px = am.shape
+    mpp = float(d["m_per_px"])
+    ax, ay = d["anchor"]
+    rng = max(float(d["height_m"]) * 1.05, 0.5)
+    sp, cp = math.sin(PITCH), math.cos(PITCH)
+    rows = np.where(am.any(1))[0]
+    if len(rows) < 4:
+        return None, 0, rng
+    widths = np.array([am[r].sum() for r in range(h_px)], np.float32)
+    lowband = rows[rows > rows.min() + (rows.max() - rows.min()) * 0.7]
+    trunk_w = max(np.percentile(widths[lowband], 30) if len(lowband) else 2.0, 1.0)
+    crown_rows = rows[widths[rows] > max(trunk_w * 2.5, 4)]
+    if len(crown_rows) == 0:
+        crown_rows = rows
+    cr_top, cr_bot = crown_rows.min(), crown_rows.max()
+    ccols = np.where(am[cr_top:cr_bot + 1].any(0))[0]
+    R = max((ccols.max() - ccols.min() + 1) * mpp * 0.5, 0.3)
+    uc = ((ccols.max() + ccols.min() + 1) * 0.5 - ax) * mpp
+    z_of = lambda row: max((ay - row) * mpp / cp, 0.0)
+    z_mid = z_of((cr_top + cr_bot) * 0.5)
+    # per picture column: crown top and underside
+    top_u = np.zeros(w_px, np.float32)
+    low_u = np.zeros(w_px, np.float32)
+    for x in range(w_px):
+        ys = np.where(am[cr_top:cr_bot + 1, x])[0]
+        if len(ys):
+            top_u[x] = z_of(cr_top + ys.min())
+            low_u[x] = z_of(cr_top + ys.max())
+    top_u = ndimage.maximum_filter1d(top_u, 3)
+    n = int(math.ceil((2 * (R + abs(uc)) + 2.0) / TOP_MPP / 4.0)) * 4
+    c = (np.arange(n) + 0.5 - n / 2) * TOP_MPP
+    X, Z = np.meshgrid(c, c)
+    U = X * RIGHT[0] + Z * RIGHT[1]
+    V = X * FWD[0] + Z * FWD[1]
+    du = U - uc
+    inside = du * du + V * V <= R * R
+    px = np.clip(np.round(ax + U / mpp - 0.5).astype(int), 0, w_px - 1)
+    py = np.clip(np.round(ay - (z_mid * cp + V * sp) / mpp).astype(int), 0, h_px - 1)
+    dam = ndimage.binary_dilation(am, iterations=1)
+    cov = inside & dam[py, px]
+    # rounded crown: the top falls off towards the rim
+    f = np.sqrt(np.clip(1.0 - (du * du + V * V) / (R * R), 0, 1))
+    H = np.where(cov, low_u[px] + (top_u[px] - low_u[px]) * (0.35 + 0.65 * f), 0.0)
+    L = np.where(cov, low_u[px] + (top_u[px] - low_u[px]) * 0.15 * (1 - f), 0.0)
+    # the trunk: solid from the ground to the crown
+    tr = max(trunk_w * mpp * 0.5, 0.12)
+    trunk = (U * U + V * V) <= tr * tr
+    H = np.where(trunk, np.maximum(H, z_of(cr_bot) + 0.3), H)
+    L = np.where(trunk, 0.0, L)
+    cov = cov | trunk
+    img = np.zeros((n, n, 4), np.uint8)
+    img[..., 0] = np.clip(H / rng * 255.0, 0, 255).astype(np.uint8)
+    img[..., 1] = np.clip(np.minimum(L, H) / rng * 255.0, 0, 255).astype(np.uint8)
+    img[..., 3] = np.where(cov & (H > 0.05), 255, 0).astype(np.uint8)
+    return img, n, rng
+
+
 def top_card(col, d):
     """straight-down heights from the picture's outline: each picture column (along the camera's right) stands as a
     ridge as tall as its skyline, as deep as its ground contact shows (at least the footprint), rounded for rocks,
@@ -252,6 +314,12 @@ def main():
     src, out = sys.argv[1], sys.argv[2]
     lib = json.load(open(os.path.join(src, "pieces.json")))
     os.makedirs(os.path.join(out, "top"), exist_ok=True)
+    # hybrid pieces (blender/pixel_town/hybrid.py): a Blender proxy shape under the Gemini paint gives their normals,
+    # height and shadow card; HYBRID=0 builds without them (before/after stills)
+    hyb_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hybrid")
+    hyb = {}
+    if os.environ.get("HYBRID", "1") != "0" and os.path.exists(os.path.join(hyb_dir, "cards.json")):
+        hyb = json.load(open(os.path.join(hyb_dir, "cards.json")))
     for at, a in lib["atlases"].items():
         col = np.asarray(Image.open(os.path.join(src, os.path.basename(a["col"]))).convert("RGBA")).copy()
         nh = np.asarray(Image.open(os.path.join(src, os.path.basename(a["nh"]))).convert("RGBA")).copy()
@@ -265,8 +333,16 @@ def main():
             bx1, by1 = min(x + w + 4, col.shape[1]), min(y + h + 4, col.shape[0])
             col[by0:by1, bx0:bx1] = match_colour(col[by0:by1, bx0:bx1], d)
             nh[by0:by1, bx0:bx1] = steepen(nh[by0:by1, bx0:bx1])
-            if d["kind"] in ("rock", "landmark", "prop", "debris") and float(d["height_m"]) > 0.3:
-                img, n, rng = top_card(col[y:y + h, x:x + w], d)
+            if name in hyb:
+                nh[y:y + h, x:x + w] = np.asarray(Image.open(os.path.join(hyb_dir, name + "_nh.png")).convert("RGBA"))
+                shutil.copy(os.path.join(hyb_dir, name + "_hb.png"), os.path.join(out, "top", name + "_hb.png"))
+                hc = hyb[name]
+                d["top"] = {"img": "res://pixel/atlas/top/%s_hb.png" % name, "range": hc["range"], "size": hc["size"]}
+                d["hybrid"] = "blender proxy (blender/pixel_town/hybrid.py)"
+            elif (d["kind"] in ("rock", "landmark", "prop", "debris") and float(d["height_m"]) > 0.3) or \
+                    (d["kind"] in ("tree", "plant") and float(d["height_m"]) > 2.0):
+                tree = d["kind"] == "tree" or (d["kind"] == "plant" and float(d["height_m"]) > 2.0 and name != "saguaro")
+                img, n, rng = (tree_card if tree else top_card)(col[y:y + h, x:x + w], d)
                 if img is not None:
                     Image.fromarray(img).save(os.path.join(out, "top", name + "_hb.png"))
                     d["top"] = {"img": "res://pixel/atlas/top/%s_hb.png" % name, "range": round(rng, 2),

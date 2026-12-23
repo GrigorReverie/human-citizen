@@ -210,7 +210,15 @@
     975,
     20,
     25
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/pampas_hb.png",
+    "range": 2.24,
+    "size": [
+     3.84,
+     3.84
+    ]
+   }
   },
   "barrel_cactus": {
    "kind": "plant",
@@ -278,7 +286,15 @@
     631,
     48,
     83
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/saguaro_hb.png",
+    "range": 7.42,
+    "size": [
+     7.04,
+     7.04
+    ]
+   }
   },
   "prickly_pear": {
    "kind": "plant",
@@ -348,7 +364,15 @@
     631,
     64,
     73
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/dead_tree_hb.png",
+    "range": 6.85,
+    "size": [
+     8.0,
+     8.0
+    ]
+   }
   },
   "acacia": {
    "kind": "tree",
@@ -385,7 +409,15 @@
     631,
     93,
     77
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/acacia_hb.png",
+    "range": 6.97,
+    "size": [
+     9.6,
+     9.6
+    ]
+   }
   },
   "hoodoo": {
    "kind": "rock",
@@ -1168,10 +1200,11 @@
     "img": "res://pixel/atlas/top/rock_arch_hb.png",
     "range": 30.75,
     "size": [
-     46.4,
-     46.4
+     44.160000000000004,
+     44.160000000000004
     ]
-   }
+   },
+   "hybrid": "blender proxy (blender/pixel_town/hybrid.py)"
   },
   "overhang_cave": {
    "kind": "landmark",
@@ -1554,7 +1587,15 @@
     4,
     181,
     234
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/spruce_hb.png",
+    "range": 21.5,
+    "size": [
+     16.64,
+     16.64
+    ]
+   }
   },
   "pine": {
    "kind": "tree",
@@ -1591,7 +1632,15 @@
     4,
     186,
     261
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/pine_hb.png",
+    "range": 23.82,
+    "size": [
+     16.64,
+     16.64
+    ]
+   }
   },
   "birch": {
    "kind": "tree",
@@ -1628,7 +1677,15 @@
     4,
     110,
     182
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/birch_hb.png",
+    "range": 17.14,
+    "size": [
+     10.56,
+     10.56
+    ]
+   }
   },
   "shelf_stump": {
    "kind": "prop",
@@ -3514,10 +3571,11 @@
     "img": "res://pixel/atlas/top/mkt_stall_fruit_hb.png",
     "range": 4.22,
     "size": [
-     7.04,
-     7.04
+     5.76,
+     5.76
     ]
-   }
+   },
+   "hybrid": "blender proxy (blender/pixel_town/hybrid.py)"
   },
   "mkt_stall_spice": {
    "kind": "prop",
