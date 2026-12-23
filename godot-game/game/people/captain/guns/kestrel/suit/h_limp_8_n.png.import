@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bpmvmdhe5rs35"
+path="res://.godot/imported/h_limp_8_n.png-0de10d90b170245171ad6dbd6a5fdc09.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/guns/kestrel/suit/h_limp_8_n.png"
+dest_files=["res://.godot/imported/h_limp_8_n.png-0de10d90b170245171ad6dbd6a5fdc09.ctex"]
 
 [params]
 

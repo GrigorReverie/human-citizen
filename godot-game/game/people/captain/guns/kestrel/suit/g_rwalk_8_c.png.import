@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://drq0p7kd8qqlj"
+path="res://.godot/imported/g_rwalk_8_c.png-f9daa8b14ddfe485e132a4c289f45bec.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/guns/kestrel/suit/g_rwalk_8_c.png"
+dest_files=["res://.godot/imported/g_rwalk_8_c.png-f9daa8b14ddfe485e132a4c289f45bec.ctex"]
 
 [params]
 

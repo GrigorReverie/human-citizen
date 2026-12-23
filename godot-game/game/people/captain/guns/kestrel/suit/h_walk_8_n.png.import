@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bexlinfjx1v3f"
+path="res://.godot/imported/h_walk_8_n.png-7105f8ae9c2dae54c7fca9c8f512d36d.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/guns/kestrel/suit/h_walk_8_n.png"
+dest_files=["res://.godot/imported/h_walk_8_n.png-7105f8ae9c2dae54c7fca9c8f512d36d.ctex"]
 
 [params]
 

@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://exuk3wkp73fr"
+path="res://.godot/imported/g_crouch_8_n.png-07f87bfbf6f50c31dc2546538cbd0aa2.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/guns/kestrel/suit/g_crouch_8_n.png"
+dest_files=["res://.godot/imported/g_crouch_8_n.png-07f87bfbf6f50c31dc2546538cbd0aa2.ctex"]
 
 [params]
 

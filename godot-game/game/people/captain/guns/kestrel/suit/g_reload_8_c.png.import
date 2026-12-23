@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ithd57yap73k"
+path="res://.godot/imported/g_reload_8_c.png-b6615152b19567dde4b8648e0ada127e.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/guns/kestrel/suit/g_reload_8_c.png"
+dest_files=["res://.godot/imported/g_reload_8_c.png-b6615152b19567dde4b8648e0ada127e.ctex"]
 
 [params]
 
