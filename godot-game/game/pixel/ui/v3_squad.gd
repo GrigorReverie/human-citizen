@@ -11,7 +11,7 @@ extends RefCounted
 ##    one and let go. The whole squad, no menu, no pause.
 ##  - COMMAND: tap SQUAD = the view lifts, time runs at a quarter (Engine.time_scale), the squad is picked, the
 ##    captain holds his spot. Unit cards along the bottom (tap = pick / unpick, ALL cycles all > team A > team B,
-##    hold a card = move them to the other fire team), STANCE / FIRE / FORM chips above them, BACK top right.
+##    hold a card = move them to the other fire team), STANCE / FIRE / FORM chips above them, DONE at their right end.
 ##    Orders by what is tapped: the land = move there; a raider = attack; a cover marker (teal, by rocks) = take cover
 ##    there; a squad member = pick / unpick. Hold still on the land = the extras ring there (Guard, Look, Scan, Hunt,
 ##    Watch, Cover, Ship); drag on the land = there, facing the drag's way, spread by its length (one person: facing
@@ -38,7 +38,7 @@ var btn_r := 0.0
 var shout := false                   # the shout fan is open
 var shout_pick := ""
 var cards: Array = []                # [[key "*all" | name, Rect2]]
-var chips: Array = []                # [[id, label, Rect2]] STANCE / FIRE / FORM / BACK
+var chips: Array = []                # [[id, label, Rect2]] STANCE / FIRE / FORM / DONE
 var title_r := Rect2()
 var detail_r := Rect2()              # the one picked member's details (empty: none or several picked)
 var staged := {}                     # a drag order on the land: {at: Vector3, face: Vector2 (x, z), n, spread, sp, len}
@@ -117,9 +117,8 @@ func layout() -> void:
 		btn_c = Vector2(vs.x - pt * 14 - btn_r, maxf(y, hud.safe_top + pt * 140))
 		return
 	_view()
-	# the title and BACK, top
+	# the title, top
 	title_r = Rect2(Vector2(vs.x * 0.5 - pt * 96, hud.safe_top + pt * 8), Vector2(pt * 172, pt * 28))
-	chips.append(["back", "BACK", Rect2(Vector2(vs.x - pt * 12 - pt * 64, hud.safe_top + pt * 8), Vector2(pt * 64, pt * 28))])
 	# the faces, bottom: a small round face each, its rim = health, a corner mark = stance (Grigor 12-22: cards too big)
 	var sq: Array = crew().squad()
 	var keys := ["*all"]
@@ -145,6 +144,10 @@ func layout() -> void:
 		var w := V3Style.caps_width(String(it[1]), 7.5, 600) + pt * 22
 		chips.append([it[0], it[1], Rect2(Vector2(cx, top - pt * 28), Vector2(w, pt * 28))])
 		cx += w + pt * 6
+	# DONE: bottom right, under the right thumb (Grigor 12-23: BACK up top was too far to reach quickly)
+	var dw := maxf(pt * 72, vs.x - pt * 12 - cx)
+	dw = minf(dw, pt * 96)
+	chips.append(["back", "DONE", Rect2(Vector2(vs.x - pt * 12 - dw, top - pt * 34), Vector2(dw, pt * 34))])
 	_cov_t -= hud.get_process_delta_time() / maxf(Engine.time_scale, 0.01)
 	if _cov_t <= 0.0:
 		_cov_t = 0.5
@@ -827,8 +830,8 @@ func _draw_cmd_ui(c) -> void:
 	for ch in chips:
 		var r: Rect2 = ch[2]
 		var back := String(ch[0]) == "back"
-		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.88), V3Style.a(V3Style.HAIRLINE, 0.95), 14 if back else 6)
-		_q(txt, "caps", c, Vector2(r.position.x, r.get_center().y + pt * 3), String(ch[1]), 7.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 650)
+		V3Style.panel(c, r, V3Style.a(V3Style.AMBER if back else V3Style.SMOKE, 0.92 if back else 0.88), V3Style.a(V3Style.AMBER if back else V3Style.HAIRLINE, 0.95), 17 if back else 6)
+		_q(txt, "caps", c, Vector2(r.position.x, r.get_center().y + pt * 3), String(ch[1]), 8.5 if back else 7.5, V3Style.SMOKE if back else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750 if back else 650)
 	var sq := {}
 	for e in cr.squad():
 		sq[String(e["name"])] = e
