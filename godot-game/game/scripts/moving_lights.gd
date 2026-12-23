@@ -103,7 +103,7 @@ func _poles(dt: float, at: Vector3, reach: float) -> void:
 		return
 	_pole_t = 0.25
 	var near: Array = []
-	if used > 0 or float(main.get("night") if main.get("night") != null else 0.0) > 0.2:
+	if true:      # (12-23: by day too, the sun's shadow of each pole is drawn from them: light_common pole_sun)
 		for v in main.pieces.poles.values():
 			var d := Vector2(v.x - at.x, v.y - at.z).length()
 			if d < reach + 20.0:

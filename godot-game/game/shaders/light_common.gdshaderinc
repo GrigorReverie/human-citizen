@@ -385,6 +385,27 @@ float hf_march_hard(vec3 wp, vec3 n) {
 
 // 1 = in sun, 0 = in shadow. people = 0 leaves out the people's shadows (a building's light point stands out in front
 // of its walls, so they are read at the wall's true point instead: piece_body)
+// Grigor 12-23 ("shadows even for the small things"): a street lamp's shaft is two or three texels of the height
+// buffer, so the sun's march stepped over it and the lamp cast nothing. The 4 poles nearest the view (pole0..3, the
+// ones lamp rays already test) cast their sun shadow exactly: a thin, straight band from the foot, ending at the top
+float pole_sun(vec3 p, vec4 c) {
+	if (c.z <= 0.0) {
+		return 0.0;
+	}
+	vec2 lx = sun_dir.xz;
+	float l2 = dot(lx, lx);
+	if (l2 < 1.0e-5) {
+		return 0.0;
+	}
+	float s = dot(c.xy - p.xz, lx) / l2;
+	if (s < 0.0) {
+		return 0.0;
+	}
+	float y = p.y + sun_dir.y * s;
+	float d = distance(p.xz + lx * s, c.xy);
+	return (1.0 - smoothstep(c.z * 0.6, c.z * 1.25, d)) * (1.0 - smoothstep(c.w - 0.12, c.w + 0.08, y));
+}
+
 float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 	float occ = 0.0;
 	if (hf_mode > 0.5) {
@@ -436,6 +457,7 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 	if (people > 0.5) {
 		occ = max(occ, pp_shadow(wp));
 	}
+	occ = max(occ, max(max(pole_sun(wp, pole0), pole_sun(wp, pole1)), max(pole_sun(wp, pole2), pole_sun(wp, pole3))));
 	if (px_clean.x > 0.5) {
 		occ = smoothstep(0.3, 0.7, occ);       // clean look: one crisp shadow tone, like the reference art
 	}
