@@ -14,7 +14,7 @@ M=idle+walk+run+kneelin+kneel+crouch
 one captain $G,h:$M+limp a
 for c in rook kaia sefu odile mira; do one crew_$c $GC,h:idle+walk+run+crouch+kneel a; done
 for s in armour suit hazmat; do one $s $G,b:$M+limp,h:$M+limp a; done
-one captain h:jump+press+snow+mud+ice+sand+wade+cold_walk+cold_idle+wind_walk+wind_idle+rain_walk+dust_walk+hail_walk+heat_idle+flinch+tired_walk+pant_idle+arm_walk+arm_idle+dizzy_walk+dizzy_idle+headache_idle+bleed_walk+bleed_idle+nausea_idle b
+one captain h:sand+wade+flinch+tired_walk+pant_idle+arm_walk+arm_idle+dizzy_walk+dizzy_idle+headache_idle+bleed_walk+bleed_idle+nausea_idle b
 for c in ines tomas; do one crew_$c $GC,h:idle+walk+run+crouch+kneel a; done
 for s in suit_top armour_top hazmat_top; do one $s $G,b:$M+limp,h:$M+limp a; done
 one hazmat_helm $G,b:$M+limp,h:$M+limp a
