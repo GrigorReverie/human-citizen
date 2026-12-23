@@ -416,20 +416,43 @@ const KEYS := [
 ]
 
 
+## Grigor 12-23 NOTE ("the transition between different times of the day should be more gradual visually too"):
+## the keys used to ease in and out one by one (smoothstep: the colours stood still at every key, then rushed to the
+## next one); now one smooth curve runs through all of them (Hermite, slopes from the neighbours), no stops.
 func _key(h: float) -> Array:
 	var t := fmod(h, 24.0)
 	if t < KEYS[0][0]:
 		t += 24.0
-	for i in KEYS.size() - 1:
+	var n := KEYS.size()
+	for i in n - 1:
 		var a: Array = KEYS[i]
 		var b: Array = KEYS[i + 1]
 		if t >= a[0] and t <= b[0]:
-			var k := smoothstep(0.0, 1.0, (t - a[0]) / (b[0] - a[0]))
+			var span: float = float(b[0]) - float(a[0])
+			var u: float = (t - float(a[0])) / span
+			var u2 := u * u
+			var u3 := u2 * u
+			var h00 := 2.0 * u3 - 3.0 * u2 + 1.0
+			var h10 := u3 - 2.0 * u2 + u
+			var h01 := -2.0 * u3 + 3.0 * u2
+			var h11 := u3 - u2
 			var out := [t]
 			for j in range(1, a.size()):
-				out.append(lerp(a[j], b[j], k))
+				var ma: Variant = _slope(i, j) * span
+				var mb: Variant = _slope(i + 1, j) * span
+				var v: Variant = a[j] * h00 + ma * h10 + b[j] * h01 + mb * h11
+				if v is Color:
+					var c: Color = v
+					v = Color(maxf(c.r, 0.0), maxf(c.g, 0.0), maxf(c.b, 0.0), c.a)
+				out.append(v)
 			return out
 	return KEYS[0]
+
+
+func _slope(i: int, j: int) -> Variant:
+	if i <= 0 or i >= KEYS.size() - 1:
+		return KEYS[i][j] * 0.0
+	return (KEYS[i + 1][j] - KEYS[i - 1][j]) * (1.0 / (float(KEYS[i + 1][0]) - float(KEYS[i - 1][0])))
 
 
 func _day(delta: float) -> void:
@@ -445,15 +468,21 @@ func _day(delta: float) -> void:
 	ground.mat.set_shader_parameter("pad_lit", night)
 	ground.far_mat.set_shader_parameter("pad_lit", night)
 	var k := _key(hour)
+	# Grigor 12-23 NOTE (06:08, "more gradual"): at 05:55 and 20:05 the light swapped from the moon to the sun in one
+	# frame: every shadow jumped round and the low sun was at full strength straight away. Now the direct light fades
+	# out into a shadowless twilight before the swap and fades back in after it (dawn/dusk: the sky carries the light).
+	var w := smoothstep(-0.02, 0.28, e) if e >= -0.02 else smoothstep(-0.02, -0.15, e)
 	_sun = d
 	RenderingServer.global_shader_parameter_set("sun_dir", d)
 	CaptainSprite.sun = d
-	CaptainSprite.sun_k = 0.3 if e < -0.02 else 0.85 * clampf(e * 6.0 + 0.2, 0.0, 1.0)     # faint moon shadows at night
+	CaptainSprite.sun_k = (0.3 if e < -0.02 else 0.85 * clampf(e * 6.0 + 0.2, 0.0, 1.0)) * w     # faint moon shadows at night
 	if opts.get("pshadow", "1") == "0":
 		CaptainSprite.sun_k = 0.0
 		CaptainSprite.lamps = []
-	RenderingServer.global_shader_parameter_set("sun_color", k[1])
-	RenderingServer.global_shader_parameter_set("sky_color", k[2])
+	# before the swap the direct light is the MOON's (it was taking the dawn's orange: orange light from the moon side)
+	var direct: Color = (k[1] if e >= -0.02 else KEYS[0][1]) * w
+	RenderingServer.global_shader_parameter_set("sun_color", direct)
+	RenderingServer.global_shader_parameter_set("sky_color", k[2] + k[1] * ((1.0 - w) * 0.45 * clampf(e * 8.0 + 1.6, 0.0, 1.0)))
 	RenderingServer.global_shader_parameter_set("shade_color", k[3])
 	RenderingServer.global_shader_parameter_set("bounce_color", k[4])
 	_env.background_color = k[7]

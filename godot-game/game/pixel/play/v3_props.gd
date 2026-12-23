@@ -91,6 +91,8 @@ const CLASS := {
 	"town_genset": ["rock", 0.7, 1.2], "town_junk": ["rock", 0.55, 1.0], "pd2_drums": ["rock", 0.6, 1.0],
 	"pd2_pallets": ["rock", 0.6, 1.0], "pd2_bowser": ["rock", 0.6, 1.6], "yd_barrels": ["rock", 0.6, 1.0],
 	"yd_woodpile": ["rock", 0.55, 1.0],
+	# 12-23 farm cover (Grigor NOTE "more cover points")
+	"farm_hydro": ["rock", 0.6, 0.9],
 }
 ## brush that hides a crouched man (tall enough)
 const HIDE := {"sage_bush": 0.5, "dead_shrub": 0.35, "dry_grass": 0.3, "berry_bush": 0.55, "pampas": 0.6, "reeds_a": 0.55,

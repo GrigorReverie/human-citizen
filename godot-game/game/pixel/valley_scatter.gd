@@ -628,6 +628,21 @@ func _farm(Y: Callable) -> void:
 	put.call("farm_bales", 116.0, 27.0, 4.4, 0.6)
 	put.call("farm_scare", 108.5, 28.5)
 	put.call("farm_scare", 84.0, 11.0)
+	# Grigor 12-23 NOTE at the farm's south corner ("I feel like there should be more cover points"): farm things a
+	# man can crouch behind, set where a farm would leave them: bales by the rows, a hay trailer and pallets along the
+	# south track, crates and barrels by the tank and silo, a log pile at the west end, a rail stack by the pump and a
+	# sandbag line on the corner facing the open flats (raiders come from there)
+	put.call("farm_bales", 96.0, 30.8, 4.0, 0.8)
+	put.call("farm_bales", 86.5, 21.8, 4.0, 0.8)
+	put.call("farm_bales", 123.0, 30.0, 4.0, 0.8)
+	put.call("veh_trailer", 104.0, 31.6, 3.8, 1.7)
+	put.call("pd2_pallets", 113.5, 31.2, 2.8, 2.0)
+	put.call("town_crates", 106.5, 21.8, 4.4, 1.0)
+	put.call("yd_barrels", 121.8, 19.5, 2.0, 1.3)
+	put.call("pen_railstack", 115.6, 17.6, 1.1, 3.4, true)
+	put.call("wd_logpile", 78.0, 30.2, 4.0, 1.7)
+	put.call("trl_cart", 119.5, 35.6, 2.6, 1.7)
+	put.call("sec_sandbags", 127.5, 33.5, 3.8, 1.0)
 
 
 ## round 11 animal signs (PC-rendered): what the valley's animals leave, for trackers and the scanner: a dust wallow
