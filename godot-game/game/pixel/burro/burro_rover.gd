@@ -55,6 +55,7 @@ var _body_y := 0.0
 var _pitch := 0.0
 var _roll := 0.0
 var _vy := 0.0
+var lights_on := false         # his ring: headlights + mast work light on, whatever the hour (false = auto)
 var _mast := 0.0               # 0 stowed .. 1 up
 var _turret := 0.0
 var _ping_t := -1.0
@@ -67,6 +68,9 @@ var _track_i := 0
 var _track_d := 0.0
 var _track_age: PackedFloat32Array
 var _blob: MeshInstance3D
+var _sun_sh: MeshInstance3D       # the body's sun shadow (rover_shadow.gdshader)
+var _sun_im: ImmediateMesh
+var _sun_mat: ShaderMaterial
 var _lamps: Array = []
 var _lamp_mats: Array = []
 var _mats: Array = []
@@ -215,6 +219,16 @@ func _make_fx() -> void:
 	bm.albedo_color = Color(0.05, 0.04, 0.06, 0.55)
 	_blob.material_override = bm
 	add_child(_blob)
+	_sun_im = ImmediateMesh.new()
+	_sun_mat = ShaderMaterial.new()
+	_sun_mat.shader = preload("res://pixel/burro/rover_shadow.gdshader")
+	_sun_sh = MeshInstance3D.new()
+	_sun_sh.mesh = _sun_im
+	_sun_sh.material_override = _sun_mat
+	_sun_sh.top_level = true
+	_sun_sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sun_sh.extra_cull_margin = 16.0
+	add_child(_sun_sh)
 	# dust / sand / mud kicked up behind the rear pair
 	_dust = _particles(48, 1.6, Color(0.55, 0.44, 0.32, 0.55), 0.9, 2.4)
 	_dust.position = Vector3(-3.4, 0.5, 0)
@@ -351,6 +365,7 @@ func _make_crew() -> void:
 		node.top_level = true
 		add_child(node)
 		var cs := CaptainSprite.new()
+		cs.set_meta("crew", n)
 		node.add_child(cs)
 		cs.camera = main.rig.camera
 		var p := to_global(spots[i])
@@ -458,10 +473,22 @@ func _crew_step(delta: float) -> void:
 			# seated (pixel turns): at their seat, low (crouched), facing the way the rover points
 			if sprite != null and parts.has(SEAT_RIDER[c["seat"]]):
 				node.visible = true
-				node.global_position = (parts[SEAT_RIDER[c["seat"]]] as Node3D).global_position + Vector3(0, SEAT_DROP if c["seat"] != 5 else 0.3, 0)
+				# Grigor 12-22 NOTE ("not sitting accurately ... not a sitting body position. The gunner ... isn't
+				# either"): the squad's own seated pose (thighs level, hands on knees) and the gunner braced on the
+				# grips; a look without them sits low (kneel) as before. The seated picture's anchor is the ground
+				# under the hips, ~0.28 m further below the hips than the crouch's
+				var gun: bool = c["seat"] == 5
+				var mv := "gun" if gun else "sit"
+				var own := cs.has_held(mv)
+				var lift := 0.3 if gun else (SEAT_DROP - 0.28 if own else SEAT_DROP)
+				node.global_position = (parts[SEAT_RIDER[c["seat"]]] as Node3D).global_position + Vector3(0, lift, 0)
 				var fw := -global_basis.z if FWD_Z else global_basis.x
 				cs.facing = Vector2(fw.x, fw.z).normalized()
-				cs.drive(delta, 0.0, 0 if c["seat"] == 5 else 1)
+				if own or not gun:
+					cs.play(mv)
+					cs.advance(delta, 0.0)
+				else:
+					cs.drive(delta, 0.0, 0)
 			continue
 		node.global_position.y = main.ground.height_at(node.global_position.x, node.global_position.z)
 		cs.drive(delta, spd, 0)
@@ -639,10 +666,13 @@ func _process(delta: float) -> void:
 		var here := Vector2(position.x, position.z)
 		while _path.size() > 1 and here.distance_to(_path[0]) < 6.0:
 			_path.pop_front()
+			if long_trip:
+				_tries = 0                     # a leg done: a later snag gets his full set of tries again
 		var to: Vector2 = _path[0] if _path.size() > 0 else auto_to
 		var d := to - here
 		if here.distance_to(auto_to) < 5.0:
 			auto_to = null
+			long_trip = false
 			_tries = 0
 			_back_t = 0.0
 			_say("Rook: Here we are.")
@@ -736,7 +766,10 @@ func _process(delta: float) -> void:
 		speed = 0.0
 		if auto_to != null:
 			_tries += 1
-			if _tries > 8:
+			if long_trip and _tries == 4:
+				_path = _plan_long(Vector2(position.x, position.z), auto_to)
+				_back_t = 2.5
+			elif _tries > 8:
 				auto_to = null
 				_tries = 0
 				_say("Rook: Can't get through there.")
@@ -835,13 +868,60 @@ func _place(delta: float) -> void:
 	# contact shadow lies on the land under the body
 	_blob.global_position = Vector3(position.x, gy + 0.05, position.z)
 	_blob.global_basis = Basis(Vector3.UP, heading)
+	_sun_shadow()
+
+
+## the sun shadow: the body's footprint and the same box top swept along the sun, as one hull on the land
+const BODY_X := Vector2(-3.4, 2.95)     # tail .. nose (local x)
+const BODY_HW := 1.25                   # half width
+const BODY_H := 1.9                     # roof height the shadow comes from (the open cage casts little)
+func _sun_shadow() -> void:
+	if _sun_sh == null:
+		return
+	var L: Vector3 = CaptainSprite.sun
+	var k: float = CaptainSprite.sun_k
+	if L.y < 0.06 or k < 0.03 or main == null:
+		_sun_sh.visible = false
+		return
+	var run := Vector2(-L.x, -L.z) / maxf(L.y, 0.12) * BODY_H
+	if run.length() > 14.0:
+		run = run.normalized() * 14.0
+	var b := Basis(Vector3.UP, heading)
+	var pts := PackedVector2Array()
+	for cx in [BODY_X.x, BODY_X.y]:
+		for cz in [-BODY_HW, BODY_HW]:
+			var w := b * Vector3(cx, 0.0, cz)
+			var g := Vector2(position.x + w.x, position.z + w.z)
+			pts.append(g)
+			pts.append(g + run)
+	var hull := Geometry2D.convex_hull(pts)
+	if hull.size() < 4:
+		_sun_sh.visible = false
+		return
+	var c := Vector2.ZERO
+	for i in hull.size() - 1:
+		c += hull[i]
+	c /= float(hull.size() - 1)
+	var cy: float = main.ground.height_at(c.x, c.y) + 0.06
+	_sun_im.clear_surfaces()
+	_sun_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in hull.size() - 1:
+		var a := hull[i]
+		var e := hull[i + 1]
+		_sun_im.surface_add_vertex(Vector3(c.x, cy, c.y))
+		_sun_im.surface_add_vertex(Vector3(a.x, main.ground.height_at(a.x, a.y) + 0.06, a.y))
+		_sun_im.surface_add_vertex(Vector3(e.x, main.ground.height_at(e.x, e.y) + 0.06, e.y))
+	_sun_im.surface_end()
+	_sun_sh.global_transform = Transform3D.IDENTITY
+	_sun_sh.visible = true
+	_sun_mat.set_shader_parameter("k", k)
 
 
 func _effects(delta: float, k: Color, depth: float) -> void:
 	var spd := absf(speed)
 	var night: float = main.get("night") if main.get("night") != null else 0.0
 	for l in _lamps:
-		l.on = night > 0.45 and (aboard or seats[0] != "")
+		l.on = lights_on or night > 0.45 and (aboard or seats[0] != "")
 	for m in _lamp_mats:
 		m.set_shader_parameter("emission", 0.2 + 2.5 * night)
 	var wet := depth > 0.08
@@ -858,7 +938,7 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 		if m.get_shader_parameter("paint_zone") == 1.0:
 			m.set_shader_parameter("grime", 0.2 + 0.35 * _wet * _mud)
 	_drip.emitting = not wet and _wet > 0.35 and _mud < 0.6
-	_camp_lamp.on = camp and night > 0.3
+	_camp_lamp.on = camp and night > 0.3 or lights_on and absf(speed) < 0.5   # forced on: the mast work light too
 	for pe in [_dust, _splash, _drip]:      # idle emitters cost a draw each: hide once their last puff has gone
 		if pe.emitting:
 			pe.visible = true
@@ -1241,12 +1321,175 @@ func drive_to(goal: Vector2) -> void:
 	auto_to = goal
 	_tries = 0
 	_back_t = 0.0
-	_path = _plan(Vector2(position.x, position.z), goal)
+	var here := Vector2(position.x, position.z)
+	long_trip = here.distance_to(goal) > LONG_TRIP
+	_path = _plan_long(here, goal) if long_trip else _plan(here, goal)
 	if _path.is_empty():
 		auto_to = null
+		long_trip = false
 		_say("Rook: No way through to there.")
+	elif long_trip:
+		_say("Rook: Long haul. I'll keep to open ground.")
 	else:
 		_say("Rook: On our way.")
+
+
+## a long trip (Grigor 12-22: "Rook drives to the spot I mark on the map, for the long voyages, on good paths, not
+## tight ones"): a coarse A* over the valley on a 12 m grid. A cell is shut by deep water, a slope over 70% of what
+## she climbs, or anything solid in it; cells next to shut ones cost three times as much, so he keeps to open ground
+## and wide gaps. The way is then pulled straight where the line between two points stays on open cells.
+const LONG_TRIP := 250.0
+const LC := 12.0
+var long_trip := false
+
+func _plan_long(a: Vector2, b: Vector2) -> Array:
+	var lo := Vector2(maxf(minf(a.x, b.x) - 200.0, ValleyMap.X0), maxf(minf(a.y, b.y) - 200.0, ValleyMap.Z0))
+	var hi := Vector2(minf(maxf(a.x, b.x) + 200.0, ValleyMap.X0 + ValleyMap.W), minf(maxf(a.y, b.y) + 200.0, ValleyMap.Z0 + ValleyMap.D))
+	var nx := int((hi.x - lo.x) / LC) + 1
+	var nz := int((hi.y - lo.y) / LC) + 1
+	var shut := PackedByteArray()
+	shut.resize(nx * nz)
+	shut.fill(2)                                  # 2 = not looked at yet, 1 = shut, 0 = open
+	var hts := PackedFloat32Array()
+	hts.resize(nx * nz)
+	var at := func(i: int) -> Vector2: return lo + Vector2(i % nx + 0.5, i / nx + 0.5) * LC
+	var cell := func(p: Vector2) -> int: return clampi(int((p.y - lo.y) / LC), 0, nz - 1) * nx + clampi(int((p.x - lo.x) / LC), 0, nx - 1)
+	var is_shut := func(i: int) -> bool:
+		if shut[i] == 2:
+			var c: Vector2 = at.call(i)
+			var bad := false
+			var h0: float = main.ground.height_at(c.x, c.y)
+			hts[i] = h0
+			for o in [Vector2.ZERO, Vector2(4.5, 0), Vector2(-4.5, 0), Vector2(0, 4.5), Vector2(0, -4.5)]:
+				var q: Vector2 = c + o
+				var k: Color = main.ground.kinds_at(q.x, q.y)
+				var hq: float = main.ground.height_at(q.x, q.y)
+				if k.g * 2.0 > WADE_MAX * 0.8 or absf(hq - h0) / 4.5 > CLIMB_MAX * 0.7 or _hits(Vector3(q.x, hq + 0.5, q.y)):
+					bad = true
+					break
+			shut[i] = 1 if bad else 0
+		return shut[i] == 1
+	var s: int = cell.call(a)
+	var g: int = cell.call(b)
+	var cost := {s: 0.0}
+	var came := {}
+	var heap := [[0.0, s]]                          # a binary heap of [f, cell]
+	var done := {}
+	var steps := 0
+	while not heap.is_empty() and steps < 40000:
+		steps += 1
+		var top: Array = _heap_pop(heap)
+		var c: int = top[1]
+		if done.has(c):
+			continue
+		done[c] = true
+		if c == g:
+			var out := [b]
+			while came.has(c):
+				c = came[c]
+				out.push_front(at.call(c))
+			out.pop_front()
+			return _smooth(out, a, is_shut, cell)
+		var cx := c % nx
+		var cz := c / nx
+		var hc: float = hts[c] if shut[c] != 2 else main.ground.height_at(at.call(c).x, at.call(c).y)
+		for dz in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				if dx == 0 and dz == 0:
+					continue
+				var mx: int = cx + dx
+				var mz: int = cz + dz
+				if mx < 0 or mz < 0 or mx >= nx or mz >= nz:
+					continue
+				var n: int = mz * nx + mx
+				if done.has(n) or (n != g and is_shut.call(n)):
+					continue
+				var step := 1.414 if dx != 0 and dz != 0 else 1.0
+				if absf(hts[n] - hc) / (LC * step) > CLIMB_MAX * 0.7:
+					continue
+				# tight ground: a shut cell beside this one
+				var tight := 0.0
+				for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var ox: int = mx + o.x
+					var oz: int = mz + o.y
+					if ox >= 0 and oz >= 0 and ox < nx and oz < nz and is_shut.call(oz * nx + ox):
+						tight = 2.0
+						break
+				var nc: float = cost[c] + step * (1.0 + tight)
+				if not cost.has(n) or nc < cost[n]:
+					cost[n] = nc
+					came[n] = c
+					var gx := g % nx - mx
+					var gz := g / nx - mz
+					_heap_push(heap, [nc + sqrt(float(gx * gx + gz * gz)), n])
+	return []
+
+
+## drop the points that a straight drive between their neighbours makes needless (only over open cells)
+func _smooth(pts: Array, from: Vector2, is_shut: Callable, cell: Callable) -> Array:
+	var out := []
+	var cur := from
+	var i := 0
+	while i < pts.size():
+		var j := pts.size() - 1
+		while j > i:
+			if _clear_line(cur, pts[j], is_shut, cell):
+				break
+			j -= 1
+		out.append(pts[j])
+		cur = pts[j]
+		i = j + 1
+	return out
+
+
+func _clear_line(a: Vector2, b: Vector2, is_shut: Callable, cell: Callable) -> bool:
+	var n := int(a.distance_to(b) / (LC * 0.5)) + 1
+	for k in range(1, n + 1):
+		var p := a.lerp(b, float(k) / n)
+		var c: int = cell.call(p)
+		if is_shut.call(c):
+			return false
+		for o in [Vector2(LC, 0), Vector2(-LC, 0), Vector2(0, LC), Vector2(0, -LC)]:
+			if is_shut.call(cell.call(p + o)):
+				return false              # keeps the wide berth along the straightened line too
+	return true
+
+
+func _heap_push(h: Array, e: Array) -> void:
+	h.append(e)
+	var i := h.size() - 1
+	while i > 0:
+		var p := (i - 1) / 2
+		if h[p][0] <= h[i][0]:
+			break
+		var t = h[p]
+		h[p] = h[i]
+		h[i] = t
+		i = p
+
+
+func _heap_pop(h: Array) -> Array:
+	var top: Array = h[0]
+	var last: Array = h.pop_back()
+	if h.is_empty():
+		return top
+	h[0] = last
+	var i := 0
+	while true:
+		var l := i * 2 + 1
+		var r := l + 1
+		var m := i
+		if l < h.size() and h[l][0] < h[m][0]:
+			m = l
+		if r < h.size() and h[r][0] < h[m][0]:
+			m = r
+		if m == i:
+			break
+		var t = h[m]
+		h[m] = h[i]
+		h[i] = t
+		i = m
+	return top
 
 
 func _passable(p: Vector2) -> bool:

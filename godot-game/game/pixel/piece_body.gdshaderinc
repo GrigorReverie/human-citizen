@@ -46,10 +46,13 @@ void vertex() {
 	float t = TIME;
 	// only swaying things (grass, brush) bend away from people and the ship's downwash. Grigor 12-21 (recordings at
 	// Widow's Gate and in the cantina): stiff pictures bent too, so a whole building sheared while he walked by
-	vec2 bend = push_bend(base.xz) * 0.9 * (1.0 - stiff);
+	// Grigor 12-22: "when I walk and bump against tall trees, they move" - only plants up to about head height give
+	// way to people, the rover and the downwash; trees just sway in the wind
+	float small = 1.0 - smoothstep(1.6, 3.0, hgt);
+	vec2 bend = push_bend(base.xz) * 0.9 * (1.0 - stiff) * small;
 	float sx = wind_sway(base.xz, t + COLOR.g * 6.28) * sway * 0.35;
 	// run over (trail map): a swaying plant lies down flat and leans away, then stands back up over a minute or so
-	float tr = sway > 0.01 ? trail_trample(base.xz) : 0.0;
+	float tr = sway > 0.01 ? trail_trample(base.xz) * small : 0.0;
 	crushed = tr;
 	vy *= 1.0 - 0.72 * tr;
 	vec3 wv = base + R * (VERTEX.x * w * (1.0 + 0.35 * tr)) + U * (vy * hp);
@@ -97,13 +100,20 @@ void fragment() {
 		n = normalize(mix(n, normalize(vec3(0.0, 1.0, 0.0) + tcam * 0.45), 0.7));
 	}
 	vec3 wp = base + axr * local_x + vec3(0.0, t.b * hgt + 0.15, 0.0);
-	if (front > 0.01) {
+	// shadow audit 12-22: low town props (solar panels, stall awnings, sheds) stood their light point out in front of
+	// themselves on the ground, where the neighbours' and their own shadows now fall: dark blocks on them. Only
+	// buildings taller than 4 m do that now; low props take their true point (below)
+	bool stand_out = front > 0.01 && hgt > 4.0;
+	if (stand_out) {
 		// a building: its visible walls and roof edge stand out towards the camera (ground direction of the view)
 		vec3 tc = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
 		wp += tc * (front * (1.0 - smoothstep(0.0, 1.0, abs(local_x) / max(front * 1.6, 0.1)) * 0.5) + 0.6);
 	}
 #ifndef CUT
-	else if (stiff > 0.5 && hgt > 3.0) {
+	else if (stiff > 0.5 && hgt > 0.5) {
+		// shadow audit 12-22: once low props cast shadows again (height range fix), small solid pictures (solar
+		// panels, stall awnings, the shed) lit at their plane shaded whole screen columns with their own shadow.
+		// They take their true point too.
 		// a big solid picture (the parked Brask, rocks, the arch): its pixels lie far in front of and behind the
 		// picture's plane. Lit at the plane, a whole screen column shared one point, so shadows ran down the hull in
 		// straight light and dark bands (Grigor 12-21 recording: "white shadows on the ship"). The camera is
@@ -158,7 +168,17 @@ void fragment() {
 			bool high = hf_mode > 0.5 && suv.x > 0.0 && suv.y > 0.0 && suv.x < 1.0 && suv.y < 1.0 && sp.y > hf_receiver(suv, sp.xz) + 4.0;
 			vis = (high ? 1.0 : px_sun(sp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy)) * cloud_shade(base.xz);
 		} else {
-			vis = px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+			vec3 lp = wp + vec3(0.0, sbias, 0.0);
+			vec2 luv = (lp.xz - hf_rect.xy) / hf_rect.z;
+			// shadow audit 12-22: a solid prop's pixel standing well above the buffer's top surface under it (a
+			// solar panel's edge over the ground beside it) read the ground's still shade mask there, i.e. its own
+			// shadow, in blocks. Such points march for real.
+			if (stiff > 0.5 && !stand_out && hgt > 0.5 && hf_mode > 0.5 && luv.x > 0.02 && luv.y > 0.02 && luv.x < 0.98 && luv.y < 0.98
+					&& lp.y > hf_receiver(luv, lp.xz) + 0.9) {
+				vis = (1.0 - max(hf_march_hard(lp, vec3(0.0, 1.0, 0.0)), ss_shadow(lp, vec3(0.0, 1.0, 0.0)))) * cloud_shade(wp.xz);
+			} else {
+				vis = px_sun(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+			}
 		}
 #endif
 		// lamps never burn a picture white (a lamp right by a pixel's true point blew out to a white spot)

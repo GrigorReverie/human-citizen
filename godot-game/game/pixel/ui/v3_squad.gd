@@ -40,6 +40,7 @@ var shout_pick := ""
 var cards: Array = []                # [[key "*all" | name, Rect2]]
 var chips: Array = []                # [[id, label, Rect2]] STANCE / FIRE / FORM / BACK
 var title_r := Rect2()
+var detail_r := Rect2()              # the one picked member's details (empty: none or several picked)
 var staged := {}                     # a drag order on the land: {at: Vector3, face: Vector2 (x, z), n, spread, sp, len}
 var covers: Array = []               # [Vector3] cover markers in Command
 var _cov_t := 0.0
@@ -80,6 +81,14 @@ func shown() -> bool:
 
 
 ## someone picked for the next order (only in Command)
+## the name when exactly one is picked, else ""
+func one_picked() -> String:
+	var cr = crew()
+	if cr == null or cr.sel.size() != 1:
+		return ""
+	return String(cr.sel.keys()[0])
+
+
 func picked_any() -> bool:
 	return cmd and crew() != null and not (crew().sel as Dictionary).is_empty()
 
@@ -111,25 +120,30 @@ func layout() -> void:
 	# the title and BACK, top
 	title_r = Rect2(Vector2(vs.x * 0.5 - pt * 96, hud.safe_top + pt * 8), Vector2(pt * 172, pt * 28))
 	chips.append(["back", "BACK", Rect2(Vector2(vs.x - pt * 12 - pt * 64, hud.safe_top + pt * 8), Vector2(pt * 64, pt * 28))])
-	# the unit cards, bottom
+	# the faces, bottom: a small round face each, its rim = health, a corner mark = stance (Grigor 12-22: cards too big)
 	var sq: Array = crew().squad()
 	var keys := ["*all"]
 	for e in sq:
 		keys.append(String(e["name"]))
-	var gap := pt * 6
-	var cw := minf(pt * 86, (vs.x - pt * 24 - gap * (keys.size() - 1)) / keys.size())
-	var ch := pt * 74
-	var y0: float = vs.y - hud.safe_bottom - pt * 30 - ch
-	var x := (vs.x - (cw * keys.size() + gap * (keys.size() - 1))) * 0.5
+	var gap := pt * 10
+	var d := minf(pt * 46, (vs.x - pt * 24 - gap * (keys.size() - 1)) / keys.size())
+	var y0: float = vs.y - hud.safe_bottom - pt * 30 - d
+	var x := (vs.x - (d * keys.size() + gap * (keys.size() - 1))) * 0.5
 	for k in keys:
-		cards.append([k, Rect2(Vector2(x, y0), Vector2(cw, ch))])
-		x += cw + gap
-	# STANCE / FIRE / FORM above the cards
+		cards.append([k, Rect2(Vector2(x, y0), Vector2(d, d))])
+		x += d + gap
+	# one picked: their details, a strip above the faces (only then)
+	detail_r = Rect2()
+	var top := y0 - pt * 10
+	if one_picked() != "":
+		detail_r = Rect2(Vector2(pt * 12, top - pt * 40), Vector2(vs.x - pt * 24, pt * 40))
+		top = detail_r.position.y - pt * 6
+	# STANCE / FIRE / FORM above
 	var items := [["stance", _stance_label()], ["fire", ROE_NAME.get(_roe(), "FIRE")], ["form", String(crew().form).to_upper()]]
 	var cx := pt * 12
 	for it in items:
 		var w := V3Style.caps_width(String(it[1]), 7.5, 600) + pt * 22
-		chips.append([it[0], it[1], Rect2(Vector2(cx, y0 - pt * 8 - pt * 28), Vector2(w, pt * 28))])
+		chips.append([it[0], it[1], Rect2(Vector2(cx, top - pt * 28), Vector2(w, pt * 28))])
 		cx += w + pt * 6
 	_cov_t -= hud.get_process_delta_time() / maxf(Engine.time_scale, 0.01)
 	if _cov_t <= 0.0:
@@ -223,8 +237,10 @@ func button_at(p: Vector2) -> bool:
 ## Command's own buttons: "card:<key>", "chip:<id>", "title" or ""
 func ui_at(p: Vector2) -> String:
 	for c in cards:
-		if (c[1] as Rect2).grow(V3Style.pt(2)).has_point(p):
+		if (c[1] as Rect2).grow(V3Style.pt(5)).has_point(p):
 			return "card:" + String(c[0])
+	if detail_r.has_point(p):
+		return "title"
 	for c in chips:
 		if (c[2] as Rect2).grow(V3Style.pt(3)).has_point(p):
 			return "chip:" + String(c[0])
@@ -260,35 +276,44 @@ func ui_press(id: String) -> void:
 			hud.toast(cr.press("crew_form:" + nm))
 
 
-## hold a card: that member moves to the other fire team
+## hold a card: that member moves to the other fire team; hold ALL: team A, then team B
 func ui_hold(id: String) -> void:
-	if not id.begins_with("card:") or id == "card:*all":
+	if id == "card:*all":
+		_cycle_teams()
+		return
+	if not id.begins_with("card:"):
 		return
 	var n := id.substr(5)
 	set_team(n, "B" if fteam(n) == "A" else "A")
 
 
-## ALL: everyone > team A > team B > everyone
+## ALL: everyone, and again: nobody (Grigor 12-22)
 func _cycle_all() -> void:
 	var cr = crew()
+	var all := team("*all")
 	var now := (cr.sel as Dictionary).keys()
-	var seq := ["*all", "*A", "*B"]
-	var at := -1
-	for i in seq.size():
-		var mem := team(seq[i])
-		if not mem.is_empty() and mem.size() == now.size() and mem.all(func(q): return now.has(q)):
-			at = i
-			break
-	var nx := "*all"
-	for j in range(1, 4):
-		var cand: String = seq[(at + j) % 3] if at >= 0 else "*all"
-		if not team(cand).is_empty():
-			nx = cand
-			break
+	var full: bool = not all.is_empty() and now.size() == all.size() and all.all(func(q): return now.has(q))
+	cr.press("crew_pick:none")
+	if full:
+		hud.toast("Nobody picked.")
+		return
+	for q in all:
+		cr.press("crew_pick:" + q)
+	hud.toast("Whole squad picked.")
+
+
+## hold ALL: team A > team B > team A
+func _cycle_teams() -> void:
+	var cr = crew()
+	var nx := "*B" if _all_label() == "TEAM A" else "*A"
+	if team(nx).is_empty():
+		nx = "*A" if nx == "*B" else "*B"
+	if team(nx).is_empty():
+		return
 	cr.press("crew_pick:none")
 	for q in team(nx):
 		cr.press("crew_pick:" + q)
-	hud.toast({"*all": "Whole squad picked.", "*A": "Team A picked.", "*B": "Team B picked."}[nx])
+	hud.toast({"*A": "Team A picked.", "*B": "Team B picked."}[nx])
 
 
 ## the label on the ALL card: what is picked now
@@ -381,17 +406,15 @@ func do_shout(id: String) -> String:
 
 
 # ------------------------------------------------------------------ COMMAND orders
-## send the picked ones; the pick stays (Call to Arms), unlike Solo's sends
+## send the picked ones; the order uses the pick up (Grigor 12-22: pick, tap, done: nobody stays picked)
 func cmd_send(at: Vector2, face := Vector2.ZERO, then := "hold", gap := SPACING) -> String:
 	var cr = crew()
 	if not picked_any():
-		hud.toast("Pick someone first: tap a card.")
+		hud.toast("Pick someone first: tap a face.")
 		return ""
-	var keep: Array = (cr.sel as Dictionary).keys()
 	var who: Array = cr.picked()
 	var line: String = cr.press("crew_send:%f:%f:%f:%f:%s:%f" % [at.x, at.y, face.x, face.y, then, gap])
-	for n in keep:
-		cr.sel[n] = true
+	cr.sel = {}
 	if line == "":
 		hud.toast("They can't go: no one out to send.")
 	elif SAY.has(then) and not who.is_empty():
@@ -458,7 +481,7 @@ func board() -> void:
 	var cr = crew()
 	var rv = hud.main.get("rover")
 	if not picked_any() or rv == null:
-		hud.toast("Pick someone first: tap a card.")
+		hud.toast("Pick someone first: tap a face.")
 		return
 	var who: Array = cr.picked()
 	for n in who:
@@ -497,6 +520,7 @@ func attack(id: String) -> void:
 	if cb.in_fight():
 		cb.press("aim:" + id)
 		var line: String = cb.set_tactic("attack")
+		crew().sel = {}
 		hud.toast(line if line != "" else "Attack %s." % r["name"])
 		return
 	var cr = crew()
@@ -653,7 +677,7 @@ func tac_cones() -> Array:
 		return out
 	var m = hud.main
 	if m.get("cs") != null and m.captain.visible:
-		out.append({"pos": m.captain.global_position, "facing": m.cs.facing, "half": 55.0, "reach": 28.0, "state": "calm", "mine": true})
+		out.append({"pos": m.captain.global_position, "facing": m.cs.facing, "half": 55.0, "reach": 16.0, "state": "calm", "mine": true})
 	var rv = m.get("rover")
 	for e in crew().squad():
 		var n := String(e["name"])
@@ -663,7 +687,7 @@ func tac_cones() -> Array:
 		var nd: Node3D = e.get("node")
 		if cs2 == null or nd == null or not nd.visible:
 			continue
-		out.append({"pos": nd.global_position, "facing": cs2.facing, "half": 55.0, "reach": 28.0, "state": "calm", "squad": true})
+		out.append({"pos": nd.global_position, "facing": cs2.facing, "half": 55.0, "reach": 14.0, "state": "calm", "squad": true})
 	return out
 
 
@@ -693,6 +717,16 @@ func _health(n: String) -> Color:
 	if cb.crew_down.has(n):
 		return V3Style.DANGER
 	return V3Style.AMBER if int(cb.crew_hits.get(n, 0)) > 0 else V3Style.TEAL
+
+
+## health left 0..1 (hits left of four)
+func _hp(n: String, down := false) -> float:
+	var cb = combat()
+	if down:
+		return 0.0
+	if cb == null:
+		return 1.0
+	return clampf(1.0 - float(cb.crew_hits.get(n, 0)) / 4.0, 0.0, 1.0)
 
 
 func draw(c, delta: float) -> void:
@@ -801,37 +835,67 @@ func _draw_cmd_ui(c) -> void:
 	for cd in cards:
 		var k := String(cd[0])
 		var r: Rect2 = cd[1]
+		var cc := r.get_center()
+		var rad := r.size.x * 0.5
 		if k == "*all":
 			var al := _all_label()
-			var lit_all: bool = cr.sel.size() > 0 and al != "ALL" or (cr.sel.size() > 0 and cr.sel.size() == team("*all").size())
-			V3Style.panel(c, r, V3Style.a(V3Style.AMBER if lit_all else V3Style.SMOKE, 0.9), V3Style.a(V3Style.AMBER if lit_all else V3Style.HAIRLINE, 0.95), 8)
-			_q(txt, "caps", c, Vector2(r.position.x, r.get_center().y + pt * 1), al, 9 if al == "ALL" else 7.5, V3Style.SMOKE if lit_all else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750)
-			_q(txt, "caps", c, Vector2(r.position.x, r.end.y - pt * 9), "TAP: ALL · A · B", 5.5, V3Style.a(V3Style.SMOKE if lit_all else V3Style.TEXT, 0.75), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
+			var lit_all: bool = cr.sel.size() > 0 and (al != "ALL" or cr.sel.size() == team("*all").size())
+			c.draw_circle(cc + Vector2(0, pt * 1.5), rad + pt, Color(0, 0, 0, 0.25))
+			c.draw_circle(cc, rad, V3Style.a(V3Style.AMBER if lit_all else V3Style.SMOKE, 0.9))
+			c.draw_arc(cc, rad, 0, TAU, 40, V3Style.a(V3Style.AMBER if lit_all else V3Style.HAIRLINE, 0.95), maxf(1.0, pt * 1.3), true)
+			var lab: String = {"ALL": "ALL", "TEAM A": "A", "TEAM B": "B"}.get(al, "ALL")
+			_q(txt, "caps", c, Vector2(r.position.x, cc.y + pt * 3), lab, 8.5, V3Style.SMOKE if lit_all else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750)
 			continue
 		var e: Dictionary = sq.get(k, {})
 		var lit: bool = cr.sel.has(k)
 		var down: bool = bool(e.get("down", false))
 		var dim: bool = bool(e.get("in_rover", false))
-		V3Style.panel(c, r, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.92 if lit else (0.6 if dim else 0.88)), V3Style.a(V3Style.AMBER if lit else V3Style.HAIRLINE, 0.95), 8)
-		var col := V3Style.SMOKE if lit else V3Style.a(V3Style.TEXT, 0.5 if dim else 1.0)
-		var cc := Vector2(r.position.x + pt * 17, r.position.y + pt * 19)
-		c.draw_circle(cc, pt * 12, V3Style.a(V3Style.SMOKE if lit else V3Style.GLASS, 0.95))
-		var ini := k.substr(0, 1)
-		var w := V3Style.text_size(ini, 13, 700).x
-		_q(txt, "text", c, cc + Vector2(-w * 0.5, pt * 4.5), ini, 13, V3Style.AMBER if lit else V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+		var hp := _hp(k, down)
+		var hc := _health(k)
+		c.draw_circle(cc + Vector2(0, pt * 1.5), rad + pt * 2, Color(0, 0, 0, 0.25))
+		c.draw_circle(cc, rad - pt * 3, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.92 if lit else (0.55 if dim else 0.86)))
+		# the rim: health left, as an arc from the top (full = whole ring); what was lost is a dark track
+		c.draw_arc(cc, rad - pt * 1.2, 0, TAU, 40, Color(0, 0, 0, 0.45), pt * 2.6, true)
+		if hp > 0.0:
+			c.draw_arc(cc, rad - pt * 1.2, -PI * 0.5, -PI * 0.5 + TAU * hp, 40, V3Style.a(hc, 0.4 if dim else 1.0), pt * 2.6, true)
+		if down:
+			var q := rad * 0.45
+			c.draw_line(cc + Vector2(-q, -q), cc + Vector2(q, q), V3Style.DANGER, pt * 2.2)
+			c.draw_line(cc + Vector2(q, -q), cc + Vector2(-q, q), V3Style.DANGER, pt * 2.2)
+		else:
+			var ini := k.substr(0, 1)
+			var w := V3Style.text_size(ini, 13, 700).x
+			_q(txt, "text", c, cc + Vector2(-w * 0.5, pt * 4.5), ini, 13, V3Style.SMOKE if lit else V3Style.a(V3Style.TEXT, 0.5 if dim else 1.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+		# stance: a small badge low right (none when relaxed)
+		var st := String(e.get("stance", "relaxed"))
+		if st != "relaxed" and not down:
+			var bc := cc + Vector2(rad * 0.72, rad * 0.72)
+			c.draw_circle(bc, pt * 7, V3Style.a(V3Style.SMOKE, 0.95))
+			V3Style.icon(c, "sneak" if st == "sneak" else "target", bc, 9, V3Style.TEAL if st == "sneak" else V3Style.DANGER)
 		var ft := fteam(k)
 		if ft != "":
-			_q(txt, "caps", c, Vector2(r.end.x - pt * 13, r.position.y + pt * 13), ft, 7, V3Style.SMOKE if lit else V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, -1, 750)
-		_q(txt, "caps", c, Vector2(r.position.x + pt * 6, r.position.y + pt * 45), k, 7, col, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - pt * 8, 700)
-		_q(txt, "caps", c, Vector2(r.position.x + pt * 6, r.position.y + pt * 55), "DOWN" if down else String(e.get("stance", "relaxed")), 5.5, V3Style.DANGER if down else col, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - pt * 8, 600)
-		# health bar (hits left of four)
-		var cb = combat()
-		var hp := 1.0
-		if cb != null:
-			hp = 0.0 if down else clampf(1.0 - float(cb.crew_hits.get(k, 0)) / 4.0, 0.0, 1.0)
-		var bar := Rect2(Vector2(r.position.x + pt * 6, r.end.y - pt * 10), Vector2(r.size.x - pt * 12, pt * 4))
-		c.draw_rect(bar, Color(0, 0, 0, 0.35))
-		c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * hp, bar.size.y)), _health(k))
+			_q(txt, "caps", c, Vector2(cc.x + rad * 0.55, r.position.y + pt * 4), ft, 6, V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, -1, 750)
+	# one picked: the details
+	var one := one_picked()
+	if one != "" and detail_r.size.x > 0.0:
+		var e1: Dictionary = sq.get(one, {})
+		var r1 := detail_r
+		V3Style.panel(c, r1, V3Style.a(V3Style.SMOKE, 0.9), V3Style.a(V3Style.AMBER, 0.9), 8)
+		var pl = hud.main.get("play")
+		var role := String(e1.get("role", ""))
+		if pl != null and pl.get("roles") != null:
+			role = String(pl.roles.role_of(one))
+		var down1: bool = bool(e1.get("down", false))
+		_q(txt, "caps", c, r1.position + Vector2(pt * 10, pt * 16), one + ("  ·  " + role if role != "" else ""), 7.5, V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, r1.size.x - pt * 20, 700)
+		var hits := _hp(one, down1)
+		var hw := "DOWN" if down1 else ("UNHURT" if hits >= 0.99 else "HURT %d/4" % roundi(hits * 4.0))
+		var doing := String(e1.get("act", ""))
+		if doing == "":
+			doing = String(e1.get("order", ""))
+		var line2 := "%s  ·  %s" % [hw, String(e1.get("stance", "relaxed")).to_upper()]
+		if doing != "":
+			line2 += "  ·  " + doing.to_upper()
+		_q(txt, "caps", c, r1.position + Vector2(pt * 10, pt * 31), line2, 6, V3Style.DANGER if down1 else V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, r1.size.x - pt * 20, 600)
 	# words grouped by size and weight: each font size/weight has its own glyph sheet, so switching breaks the batch
 	txt.sort_custom(func(a, b): return a[0] < b[0])
 	for t in txt:

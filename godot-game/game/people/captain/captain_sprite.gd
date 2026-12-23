@@ -19,6 +19,7 @@ extends Node3D
 const SPRITE := preload("res://shaders/sprite.gdshader")
 const GHOST := preload("res://shaders/sprite_ghost.gdshader")
 const UNDER := preload("res://shaders/sprite_under.gdshader")
+const SHADOW := preload("res://shaders/sprite_shadow.gdshader")
 const DIR := "res://people/captain/"
 const PXM := 80.0
 ## The move tables and the picking live in the shared animation library (mechanics/anim/move_book.gd), so the
@@ -62,6 +63,8 @@ var _stance := 0
 var _sheet := {}
 var _tex := {}
 var _quads := {}
+var _used := {}            # squad only: when each loaded move was last shown (unused ones are let go, phone memory)
+var _sweep := 0.0
 var _sprite: MeshInstance3D
 var _ghost: MeshInstance3D
 var _mat: ShaderMaterial
@@ -77,6 +80,15 @@ var _dizzy_amt := 0.0           # 0..1, eases in and out with the dizzy state (c
 var _sway_t := 0.0
 var _umat: ShaderMaterial        # the under-water pass (next_pass of _mat)
 var _kick := 0.0                # extra camera lurch while a dizzy stumble plays
+## real shadows for everyone (Grigor 12-22 NOTE): the shown frame laid on the ground away from the light. The valley
+## sets the light each frame: the sun (towards it) and how strong its shadows are, and the lamps for the night
+static var sun := Vector3(0.5, 0.6, 0.3)
+static var sun_k := 0.85
+static var lamps: Array = []          # [position, reach m, power] (the glow lamps near the view)
+static var ground_at: Callable         # (x, z) -> ground height, for shadows across slopes
+var shadow_on := true
+var _shadow: MeshInstance3D
+var _smat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -100,6 +112,13 @@ func _ready() -> void:
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.top_level = true
 	add_child(_ghost)
+	_smat = ShaderMaterial.new()
+	_smat.shader = SHADOW
+	_shadow = MeshInstance3D.new()
+	_shadow.material_override = _smat
+	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shadow.top_level = true
+	add_child(_shadow)
 	_learn()
 	show_frame()
 
@@ -124,6 +143,11 @@ func has_move(mv: String) -> bool:
 
 
 func _name_of(mv: String) -> String:
+	var o0 := _outfit_now()
+	if o0 != "" and _sheet.has(o0 + "/" + mv):
+		return o0 + "/" + mv          # a look's own move (the squad's seated and gunner poses)
+	if mv in HELD and not _sheet.has(mv):
+		mv = "kneel"                  # no seated picture for this look: low in the seat
 	if not _sheet.has(mv):
 		mv = "walk" if STRIDE.has(mv) and mv != "crouch" else "idle"      # a move not packed yet
 	var o := _outfit_now()
@@ -141,6 +165,7 @@ func _name_of(mv: String) -> String:
 ## Grigor 12-22 22:10Z, three steps per suit: "<suit>_helm" = the helmet over his clothes, "<suit>_top" = torso and
 ## helmet over his cargo pants and boots, "<suit>" = the whole suit (V3Kit.sprite_outfit picks one from what he wears)
 const OUTFITS := ["suit", "armour", "hazmat", "suit_top", "armour_top", "hazmat_top", "suit_helm", "armour_helm", "hazmat_helm"]
+const CREW_LOOKS := ["crew_ines", "crew_tomas", "crew_odile", "crew_mira", "crew_sefu", "crew_rook", "crew_kaia"]
 var outfit := ""
 
 
@@ -150,6 +175,13 @@ func _outfit_now() -> String:
 		o = String(get_meta("outfit"))
 		if o == "clothes":
 			o = ""
+	if o == "" and has_meta("crew"):
+		# the squad's own looks (Grigor 12-22 23:42Z: "too similar ... more detailed and interesting"): their work
+		# clothes are their own sheets, people/captain/crew_<name>/; suits stay the shared ones
+		var c := "crew_" + String(get_meta("crew")).to_lower()
+		if CREW_LOOKS.has(c) and OutfitPack.available(c) and _outfit_packed(c):
+			return c
+		return ""
 	if o == "" or not OUTFITS.has(o):
 		return ""
 	if not OutfitPack.available(o) or not _outfit_packed(o):
@@ -186,8 +218,23 @@ func _load(mv: String) -> void:
 		p = load(DIR + "%s_8_p.png" % mv)
 	_tex[mv] = [load(DIR + "%s_8_c.png" % mv), load(DIR + "%s_8_n.png" % mv), p]
 	var q := QuadMesh.new()
-	q.size = Vector2(float(_sheet[mv]["cw"]), float(_sheet[mv]["ch"])) / PXM
+	q.size = Vector2(float(_sheet[mv]["cw"]), float(_sheet[mv]["ch"])) / float(_sheet[mv].get("pxm", PXM))
 	_quads[mv] = q
+
+
+## squad sheets are let go 20 s after they were last shown (each person has their own look now: seven full sets would
+## not fit the phone's video memory; idle stays)
+func _let_go(mv: String) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	_used[mv] = now
+	if now - _sweep < 4.0:
+		return
+	_sweep = now
+	for k in _tex.keys():
+		if k != mv and not String(k).ends_with("idle") and now - float(_used.get(k, 0.0)) > 20.0:
+			_tex.erase(k)
+			_quads.erase(k)
+			_used.erase(k)
 
 
 ## wound centres: where each body part sits, from the front-facing idle frame's part picture
@@ -206,8 +253,18 @@ func _learn() -> void:
 
 
 ## switch the looping move; moving moves keep their place in the stride
+## held poses only some looks have (the squad's, Grigor 12-22 NOTE in the rover)
+const HELD := ["sit", "gun"]
+
+
+## this look has its own picture for a held pose
+func has_held(mv: String) -> bool:
+	var o := _outfit_now()
+	return o != "" and _sheet.has(o + "/" + mv)
+
+
 func play(mv: String) -> void:
-	if not _sheet.has(mv):
+	if not _sheet.has(mv) and not mv in HELD:
 		mv = ("crouch" if mv == "crawl" else "walk") if STRIDE.has(mv) else ("kneel" if mv == "prone" else "idle")
 	if _once != "" or mv == move:
 		return
@@ -510,6 +567,8 @@ func wear(delta: float, ctx: Dictionary) -> void:
 func show_frame() -> void:
 	var mv := _name_of(_once if _once != "" else move)
 	_load(mv)
+	if has_meta("crew"):
+		_let_go(mv)
 	var sh: Dictionary = _sheet[mv]
 	var n := int(sh["n"])
 	var f := int(_t)
@@ -538,12 +597,14 @@ func show_frame() -> void:
 	var thh := ch * 8.0
 	var fr := Vector4(f * cw / tw, row * ch / thh, cw / tw, ch / thh)
 	var foot := global_position
-	var off := cam_basis.x * ((cw * 0.5 - float(sh["ax"])) / PXM) + cam_basis.y * ((float(sh["ay"]) - ch * 0.5) / PXM)
+	var pxm := float(sh.get("pxm", PXM))      # the squad's own sheets are drawn at a lower density
+	var off := cam_basis.x * ((cw * 0.5 - float(sh["ax"])) / pxm) + cam_basis.y * ((float(sh["ay"]) - ch * 0.5) / pxm)
 	for mi in [_sprite, _ghost]:
 		mi.mesh = _quads[mv]
 		mi.global_transform = Transform3D(cam_basis, foot + off)
 		mi.visible = shown
 	_ghost.visible = shown and ghost_on
+	_place_shadow(mv, sh, tex[0], fr, foot, cam_basis)
 	_mat.set_shader_parameter("col", tex[0])
 	_mat.set_shader_parameter("nrm", tex[1])
 	_mat.set_shader_parameter("prt", tex[2])
@@ -577,3 +638,66 @@ func show_frame() -> void:
 	_gmat.set_shader_parameter("sink", sink)
 	_gmat.set_shader_parameter("frame", fr)
 	_gmat.set_shader_parameter("push", push)   # same as the sprite, or in deep snow (push up to 2+ m) his own body reads as "in front"
+
+
+## the shadow card: the frame's picture height run out along the light over the ground (a standing picture seen from
+## the camera's 35 degrees is cos(35) of the person's real height), tilted to the ground at its tip
+func _place_shadow(mv: String, sh: Dictionary, col: Texture2D, fr: Vector4, foot: Vector3, cam_basis: Basis) -> void:
+	if _shadow == null:
+		return
+	var L := sun
+	var k := sun_k
+	var sunlit := 1.0
+	if k < 0.05 or L.y < 0.06 or indoor:
+		# no sun on them: the brightest lamp near their feet casts it (fading out towards the lamp's reach)
+		var best := 0.0
+		for l in lamps:
+			var lp: Vector3 = l[0]
+			var dd := Vector2(lp.x - foot.x, lp.z - foot.z).length()
+			var reach: float = l[1]
+			if dd < 0.6 or dd > reach:
+				continue
+			var st: float = float(l[2]) * pow(1.0 - dd / reach, 2.0)
+			if st > best:
+				best = st
+				L = (lp - foot).normalized()
+		k = clampf(best * 0.9, 0.0, 0.7)
+		sunlit = 0.0
+	if not shown or not shadow_on or k < 0.03:
+		_shadow.visible = false
+		return
+	var right := Vector3(cam_basis.x.x, 0.0, cam_basis.x.z).normalized()
+	var cos_e := maxf(cam_basis.y.y, 0.3)
+	var ly := maxf(L.y, 0.12)
+	var run := Vector3(-L.x, 0.0, -L.z) / ly / cos_e          # ground run per metre of picture height
+	var rl := run.length()
+	if rl > 3.2:
+		run *= 3.2 / rl
+	var pxm := float(sh.get("pxm", PXM))
+	var cw := float(sh["cw"]) / pxm
+	var ch := float(sh["ch"]) / pxm
+	var cx := cw * 0.5 - float(sh["ax"]) / pxm
+	var cy := float(sh["ay"]) / pxm - ch * 0.5
+	var tip := foot + run * float(sh["ay"]) / pxm
+	if ground_at.is_valid():
+		var gy: float = ground_at.call(tip.x, tip.z)
+		if absf(gy - foot.y) < 3.0:
+			run.y = (gy - foot.y) / maxf(float(sh["ay"]) / pxm, 0.1)
+	# the picture's width lies across the light (a side light would otherwise squash it to a line)
+	var side := right
+	if rl > 0.05:
+		var perp := Vector3(-run.z, 0.0, run.x).normalized()
+		if perp.dot(right) < 0.0:
+			perp = -perp
+		side = right.lerp(perp, clampf((rl - 0.05) / 0.3, 0.0, 1.0)).normalized()
+	right = side
+	var b := Basis(right, run, Vector3.UP)
+	_shadow.mesh = _quads[mv]
+	_shadow.global_transform = Transform3D(b, foot + right * cx + run * cy + Vector3(0.0, 0.04, 0.0))
+	_shadow.visible = true
+	_smat.set_shader_parameter("col", col)
+	_smat.set_shader_parameter("frame", fr)
+	_smat.set_shader_parameter("k", k)
+	_smat.set_shader_parameter("sunlit", sunlit)
+	_smat.set_shader_parameter("fade_len", clampf(1.6 / maxf(rl, 0.01), 0.0, 1.0))
+

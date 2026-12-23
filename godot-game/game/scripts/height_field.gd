@@ -27,6 +27,11 @@ var _top_seq := 0                  # the change each pass last drew
 var _bot_seq := 0
 var _last_top := false
 var z1 := 39.0                     # top of the height range (grows when the ship flies high)
+## bottom of the height range. Shadow audit 12-22: the height passes go through an sRGB round trip that crushes
+## small high bytes (3>0, 8>1, 13>8), so with the range starting at -1 m everything near the ground was stored 1.5-3 m
+## too low and most props cast no shadow (94 of 129 kinds in Halden). Starting 40 m down keeps the high byte large.
+## Link hfold=1 brings back -1.
+var z0 := -40.0
 var march := 80.0                 # longest shadow ray (m)
 var _cams: Array[Camera3D] = []
 ## still shadows (performance round 1): baked once the buffer and the sun hold still, live march while they move
@@ -175,7 +180,7 @@ func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
 	_mask_wait = 2
 	if mode == "live":
 		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
-		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, z1, march, 0.0))
+		RenderingServer.global_shader_parameter_set("hf_z", Vector4(z0, z1, march, 0.0))
 		# Grigor 12-21 (screen recordings, driving and flying): big dark shapes flickered over the land. The new square's
 		# rect went to the shaders at once, but the two passes were redrawn one per frame, so for a frame the bottom
 		# pass still held the OLD square read through the NEW rect: false shadows shaped like the land. When the
@@ -203,7 +208,7 @@ func set_mode(m: String) -> void:
 		RenderingServer.global_shader_parameter_set("hf_top", top_vp.get_texture())
 		RenderingServer.global_shader_parameter_set("hf_bot", bot_vp.get_texture())
 		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
-		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, z1, march, 0.0))
+		RenderingServer.global_shader_parameter_set("hf_z", Vector4(z0, z1, march, 0.0))
 		mark_dirty()
 
 

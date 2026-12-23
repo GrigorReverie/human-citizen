@@ -7,7 +7,7 @@
    "nh": "res://pixel/atlas/desert_nh.png",
    "size": [
     2048,
-    1024
+    1008
    ]
   },
   "forest": {
@@ -15,7 +15,7 @@
    "nh": "res://pixel/atlas/forest_nh.png",
    "size": [
     2048,
-    512
+    272
    ]
   }
  },
@@ -51,8 +51,8 @@
    "source": "gemini:sprites-mixed-20.png#0",
    "atlas": "desert",
    "rect": [
-    39,
-    960,
+    224,
+    975,
     18,
     14
    ]
@@ -88,8 +88,8 @@
    "source": "gemini:sprites-mixed-20.png#1",
    "atlas": "desert",
    "rect": [
-    1,
-    960,
+    169,
+    975,
     14,
     17
    ]
@@ -125,8 +125,8 @@
    "source": "gemini:sprites-mixed-20.png#2",
    "atlas": "desert",
    "rect": [
-    1997,
-    622,
+    72,
+    975,
     15,
     19
    ]
@@ -161,8 +161,8 @@
    "source": "gemini:sprites-mixed-20.png#3",
    "atlas": "desert",
    "rect": [
-    17,
-    960,
+    141,
+    975,
     20,
     17
    ]
@@ -198,8 +198,8 @@
    "source": "gemini:sprites-mixed-20.png#4",
    "atlas": "desert",
    "rect": [
-    1901,
-    622,
+    4,
+    975,
     20,
     25
    ]
@@ -231,8 +231,8 @@
    "source": "gemini:sprites-mixed-20.png#5",
    "atlas": "desert",
    "rect": [
-    86,
-    960,
+    250,
+    975,
     12,
     12
    ]
@@ -266,8 +266,8 @@
    "source": "gemini:sprites-mixed-20.png#6",
    "atlas": "desert",
    "rect": [
-    1192,
-    622,
+    1219,
+    631,
     48,
     83
    ]
@@ -299,8 +299,8 @@
    "source": "gemini:sprites-mixed-20.png#7",
    "atlas": "desert",
    "rect": [
-    2027,
-    622,
+    114,
+    975,
     19,
     18
    ]
@@ -336,8 +336,8 @@
    "source": "gemini:sprites-mixed-20.png#8",
    "atlas": "desert",
    "rect": [
-    1337,
-    622,
+    1376,
+    631,
     64,
     73
    ]
@@ -373,8 +373,8 @@
    "source": "gemini:sprites-mixed-20.png#9",
    "atlas": "desert",
    "rect": [
-    1242,
-    622,
+    1275,
+    631,
     93,
     77
    ]
@@ -410,8 +410,8 @@
    "source": "gemini:sprites-mixed-20.png#10",
    "atlas": "desert",
    "rect": [
-    1119,
-    622,
+    1140,
+    631,
     71,
     96
    ]
@@ -446,8 +446,8 @@
    "source": "gemini:sprites-mixed-20.png#11",
    "atlas": "desert",
    "rect": [
-    1403,
-    622,
+    1448,
+    631,
     56,
     47
    ]
@@ -482,8 +482,8 @@
    "source": "gemini:sprites-mixed-20.png#12",
    "atlas": "desert",
    "rect": [
-    1859,
-    622,
+    1958,
+    631,
     40,
     26
    ]
@@ -518,8 +518,8 @@
    "source": "gemini:sprites-mixed-20.png#13",
    "atlas": "desert",
    "rect": [
-    1807,
-    622,
+    1900,
+    631,
     50,
     29
    ]
@@ -555,8 +555,8 @@
    "source": "gemini:sprites-mixed-20.png#14",
    "atlas": "desert",
    "rect": [
-    1612,
-    622,
+    1734,
+    631,
     42,
     36
    ]
@@ -591,8 +591,8 @@
    "source": "gemini:sprites-mixed-20.png#15",
    "atlas": "desert",
    "rect": [
-    59,
-    960,
+    191,
+    975,
     25,
     14
    ]
@@ -628,8 +628,8 @@
    "source": "gemini:sprites-mixed-20.png#16",
    "atlas": "desert",
    "rect": [
-    1963,
-    622,
+    32,
+    975,
     32,
     22
    ]
@@ -665,8 +665,8 @@
    "source": "gemini:sprites-mixed-20.png#17",
    "atlas": "desert",
    "rect": [
-    1923,
-    622,
+    2006,
+    631,
     38,
     25
    ]
@@ -700,8 +700,8 @@
    "source": "gemini:sprites-mixed-20.png#18",
    "atlas": "desert",
    "rect": [
-    100,
-    960,
+    270,
+    975,
     10,
     10
    ]
@@ -735,8 +735,8 @@
    "source": "gemini:sprites-mixed-20.png#19",
    "atlas": "desert",
    "rect": [
-    2014,
-    622,
+    95,
+    975,
     11,
     19
    ]
@@ -770,8 +770,8 @@
    "source": "gemini:sprites-boulders-1.png#0",
    "atlas": "desert",
    "rect": [
-    1461,
-    622,
+    1512,
+    631,
     50,
     43
    ]
@@ -805,8 +805,8 @@
    "source": "gemini:sprites-boulders-1.png#1",
    "atlas": "desert",
    "rect": [
-    1703,
-    622,
+    1784,
+    631,
     45,
     35
    ]
@@ -841,8 +841,8 @@
    "source": "gemini:sprites-boulders-1.png#2",
    "atlas": "desert",
    "rect": [
-    1656,
-    622,
+    1681,
+    631,
     45,
     36
    ]
@@ -877,8 +877,8 @@
    "source": "gemini:sprites-boulders-1.png#3",
    "atlas": "desert",
    "rect": [
-    1750,
-    622,
+    1837,
+    631,
     55,
     32
    ]
@@ -914,8 +914,8 @@
    "source": "gemini:sprites-boulders-1.png#4",
    "atlas": "desert",
    "rect": [
-    1565,
-    622,
+    1628,
+    631,
     45,
     38
    ]
@@ -949,8 +949,8 @@
    "source": "gemini:sprites-boulders-1.png#5",
    "atlas": "desert",
    "rect": [
-    1513,
-    622,
+    1570,
+    631,
     50,
     39
    ]
@@ -986,8 +986,8 @@
    "source": "gemini:sprites-landmarks-6.png#0",
    "atlas": "desert",
    "rect": [
-    1,
-    1,
+    4,
+    4,
     725,
     619
    ]
@@ -1023,8 +1023,8 @@
    "source": "gemini:sprites-landmarks-6.png#1",
    "atlas": "desert",
    "rect": [
-    1,
-    622,
+    4,
+    631,
     525,
     336
    ]
@@ -1060,8 +1060,8 @@
    "source": "gemini:sprites-landmarks-6.png#2",
    "atlas": "desert",
    "rect": [
-    1480,
-    1,
+    1495,
+    4,
     500,
     392
    ]
@@ -1095,8 +1095,8 @@
    "source": "gemini:sprites-landmarks-6.png#3",
    "atlas": "desert",
    "rect": [
-    880,
-    622,
+    895,
+    631,
     237,
     202
    ]
@@ -1132,8 +1132,8 @@
    "source": "gemini:sprites-landmarks-6.png#4",
    "atlas": "desert",
    "rect": [
-    528,
-    622,
+    537,
+    631,
     350,
     296
    ]
@@ -1168,8 +1168,8 @@
    "source": "gemini:sprites-landmarks-6.png#5",
    "atlas": "desert",
    "rect": [
-    728,
-    1,
+    737,
+    4,
     750,
     436
    ]
@@ -1204,8 +1204,8 @@
    "source": "gemini:sprites-forest-20.png#0",
    "atlas": "forest",
    "rect": [
-    1061,
-    1,
+    1200,
+    4,
     16,
     11
    ]
@@ -1237,8 +1237,8 @@
    "source": "gemini:sprites-forest-20.png#1",
    "atlas": "forest",
    "rect": [
-    989,
-    1,
+    1082,
+    4,
     25,
     13
    ]
@@ -1274,8 +1274,8 @@
    "source": "gemini:sprites-forest-20.png#2",
    "atlas": "forest",
    "rect": [
-    1016,
-    1,
+    1115,
+    4,
     20,
     13
    ]
@@ -1309,8 +1309,8 @@
    "source": "gemini:sprites-forest-20.png#3",
    "atlas": "forest",
    "rect": [
-    1038,
-    1,
+    1143,
+    4,
     21,
     12
    ]
@@ -1344,8 +1344,8 @@
    "source": "gemini:sprites-forest-20.png#4",
    "atlas": "forest",
    "rect": [
-    1079,
-    1,
+    1172,
+    4,
     20,
     11
    ]
@@ -1382,8 +1382,8 @@
    "source": "gemini:sprites-forest-20.png#5",
    "atlas": "forest",
    "rect": [
-    189,
-    1,
+    198,
+    4,
     181,
     234
    ]
@@ -1419,8 +1419,8 @@
    "source": "gemini:sprites-forest-20.png#6",
    "atlas": "forest",
    "rect": [
-    1,
-    1,
+    4,
+    4,
     186,
     261
    ]
@@ -1456,8 +1456,8 @@
    "source": "gemini:sprites-forest-20.png#7",
    "atlas": "forest",
    "rect": [
-    372,
-    1,
+    387,
+    4,
     110,
     182
    ]
@@ -1492,8 +1492,8 @@
    "source": "gemini:sprites-forest-20.png#8",
    "atlas": "forest",
    "rect": [
-    951,
-    1,
+    1032,
+    4,
     18,
     17
    ]
@@ -1528,8 +1528,8 @@
    "source": "gemini:sprites-forest-20.png#9",
    "atlas": "forest",
    "rect": [
-    568,
-    1,
+    601,
+    4,
     62,
     44
    ]
@@ -1564,8 +1564,8 @@
    "source": "gemini:sprites-forest-20.png#10",
    "atlas": "forest",
    "rect": [
-    632,
-    1,
+    671,
+    4,
     40,
     35
    ]
@@ -1600,8 +1600,8 @@
    "source": "gemini:sprites-forest-20.png#11",
    "atlas": "forest",
    "rect": [
-    768,
-    1,
+    825,
+    4,
     53,
     31
    ]
@@ -1637,8 +1637,8 @@
    "source": "gemini:sprites-forest-20.png#12",
    "atlas": "forest",
    "rect": [
-    674,
-    1,
+    719,
+    4,
     52,
     34
    ]
@@ -1671,8 +1671,8 @@
    "source": "gemini:sprites-forest-20.png#13",
    "atlas": "forest",
    "rect": [
-    875,
-    1,
+    944,
+    4,
     50,
     26
    ]
@@ -1704,8 +1704,8 @@
    "source": "gemini:sprites-forest-20.png#14",
    "atlas": "forest",
    "rect": [
-    823,
-    1,
+    886,
+    4,
     50,
     28
    ]
@@ -1740,8 +1740,8 @@
    "source": "gemini:sprites-forest-20.png#15",
    "atlas": "forest",
    "rect": [
-    545,
-    1,
+    572,
+    4,
     21,
     47
    ]
@@ -1776,8 +1776,8 @@
    "source": "gemini:sprites-forest-20.png#16",
    "atlas": "forest",
    "rect": [
-    728,
-    1,
+    779,
+    4,
     38,
     32
    ]
@@ -1811,8 +1811,8 @@
    "source": "gemini:sprites-forest-20.png#17",
    "atlas": "forest",
    "rect": [
-    927,
-    1,
+    1002,
+    4,
     22,
     20
    ]
@@ -1848,8 +1848,8 @@
    "source": "gemini:sprites-forest-20.png#18",
    "atlas": "forest",
    "rect": [
-    484,
-    1,
+    505,
+    4,
     59,
     58
    ]
@@ -1885,8 +1885,8 @@
    "source": "gemini:sprites-forest-20.png#19",
    "atlas": "forest",
    "rect": [
-    971,
-    1,
+    1058,
+    4,
     16,
     17
    ]

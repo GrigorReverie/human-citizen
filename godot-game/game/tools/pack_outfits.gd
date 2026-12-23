@@ -7,7 +7,7 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.substr(4)
-	for o in CaptainSprite.OUTFITS:
+	for o in CaptainSprite.OUTFITS + CaptainSprite.CREW_LOOKS:
 		var dir := "res://people/captain/%s/" % o
 		var d := DirAccess.open(dir)
 		if d == null:

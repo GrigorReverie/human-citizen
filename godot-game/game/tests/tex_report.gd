@@ -11,7 +11,7 @@ func _initialize():
 		if a.begins_with("opts="):
 			for kv in a.substr(5).split(","):
 				var p := kv.split(":")
-				o[p[0]] = p[1]
+				o[p[0]] = p[1].replace(";", ",")
 	if o.get("x_atlas", "") == "0":
 		root.positional_shadow_atlas_size = 0
 		RenderingServer.directional_shadow_atlas_set_size(256, false)
