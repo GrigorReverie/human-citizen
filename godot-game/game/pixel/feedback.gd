@@ -4,8 +4,8 @@ class_name FeedbackHook
 ## comments directly there so I don't have to close the game each time ... I don't even know how I'd go about screen
 ## recording to show you visual glitches."
 ## The test page (index.html, test builds only) draws a small NOTE button over the game. Tapping it asks the game
-## (window.hcFbCapture) for a picture of this very frame plus where he is and what he is doing; RECORD asks for 12
-## frames over 6 s as one film strip (window.hcFbRecord). The page then takes his note (typed or spoken with the
+## (window.hcFbCapture) for a picture of this very frame plus where he is and what he is doing; RECORD films until STOP
+## (window.hcFbRecord / hcFbStop) as one film strip of up to 16 frames. The page then takes his note (typed or spoken with the
 ## phone keyboard's mic), stores picture + state + note for the team and sends the note to Claude.
 ## The live game has no such page hooks, so nothing here runs there (and the info line stays off).
 
@@ -16,8 +16,9 @@ const PLACES := [
 	["the salt flats", Vector2(-340, -100), 120.0], ["the Chimneys", Vector2(300, -150), 50.0],
 	["the creek pool", Vector2(250, 226), 80.0],
 ]
-const REC_FRAMES := 12
-const REC_EVERY := 0.5
+const REC_FRAMES := 16             # frames kept in the strip (4 x 4); a long recording keeps every other one and slows
+const REC_EVERY := 0.5             # (12-23: a recording runs until he taps STOP, at most REC_MAX s)
+const REC_MAX := 120.0
 
 var main: Node
 var on := false                    # the page offers notes (test builds only)
@@ -26,6 +27,9 @@ var _w: JavaScriptObject
 var _cbs: Array = []               # keep the callbacks alive
 var _rec: Array = []               # film strip frames while recording
 var _rec_t := -1.0
+var _rec_every := REC_EVERY
+var _rec_len := 0.0
+var _rec_stop := false
 
 
 func _ready() -> void:
@@ -39,9 +43,11 @@ func _ready() -> void:
 	_w = JavaScriptBridge.get_interface("window")
 	var a := JavaScriptBridge.create_callback(_on_capture)
 	var b := JavaScriptBridge.create_callback(_on_record)
-	_cbs = [a, b]
+	var c := JavaScriptBridge.create_callback(_on_stop)
+	_cbs = [a, b, c]
 	_w.hcFbCapture = a
 	_w.hcFbRecord = b
+	_w.hcFbStop = c
 	JavaScriptBridge.eval("window.hcFb.ready && window.hcFb.ready()", true)
 
 
@@ -113,18 +119,33 @@ func _capture() -> void:
 	_w.hcFbShot(Marshalls.raw_to_base64(buf), JSON.stringify(state()), 1)
 
 
+## Grigor 12-23 ("it stops only when I stop it recording"): a recording runs until the page's STOP (hcFbStop), not
+## 6 s. The strip keeps 16 frames spread evenly over the whole take: when it is full every other frame goes and the
+## gap doubles (memory stays ~7 MB however long he talks).
 func _on_record(_args: Array) -> void:
 	_rec = []
 	_rec_t = 0.0
+	_rec_every = REC_EVERY
+	_rec_len = 0.0
+	_rec_stop = false
+
+
+func _on_stop(_args: Array) -> void:
+	if _rec_t >= 0.0:
+		_rec_stop = true
+		_rec_t = 0.0
 
 
 func _process(delta: float) -> void:
 	if _rec_t < 0.0:
 		return
+	_rec_len += delta
+	if _rec_len > REC_MAX:
+		_rec_stop = true
 	_rec_t -= delta
 	if _rec_t > 0.0:
 		return
-	_rec_t = REC_EVERY
+	_rec_t = _rec_every
 	_grab_frame()
 
 
@@ -136,23 +157,38 @@ func _grab_frame() -> void:
 	# 12-21: his 6 s recording arrived with no picture: an empty grab (as the single shots had) spoilt the strip.
 	# Skip an empty frame and take the next one instead.
 	if img == null or img.is_empty():
-		_rec_t = 0.0
-		return
-	img.convert(Image.FORMAT_RGB8)
-	var s := img.get_size()
-	var w := maxi(int(s.x / 3.0), 1)
-	var h := maxi(int(s.y / 3.0), 1)
-	img.resize(w, h, Image.INTERPOLATE_NEAREST)
-	_rec.append(img)
-	if _rec.size() < REC_FRAMES:
+		if not _rec_stop or _rec.is_empty():
+			_rec_t = 0.0
+			return
+	else:
+		img.convert(Image.FORMAT_RGB8)
+		var s0 := img.get_size()
+		img.resize(maxi(int(s0.x / 3.0), 1), maxi(int(s0.y / 3.0), 1), Image.INTERPOLATE_NEAREST)
+		if _rec.size() >= REC_FRAMES:
+			var kept: Array = []
+			for i in range(0, _rec.size(), 2):
+				kept.append(_rec[i])
+			_rec = kept
+			_rec_every *= 2.0
+			_rec_t = _rec_every
+		_rec.append(img)
+	if not _rec_stop:
 		return
 	_rec_t = -1.0
-	# one film strip: 4 across, 3 down, read left to right, top to bottom
-	var strip := Image.create(w * 4, h * 3, false, Image.FORMAT_RGB8)
-	for i in _rec.size():
-		strip.blit_rect(_rec[i], Rect2i(0, 0, w, h), Vector2i((i % 4) * w, (i / 4) * h))
+	_rec_stop = false
+	var n := _rec.size()
+	var w: int = _rec[0].get_width()
+	var h: int = _rec[0].get_height()
+	var cols := 4
+	var rows := int(ceil(n / 4.0))
+	# one film strip: 4 across, read left to right, top to bottom
+	var strip := Image.create(w * cols, h * rows, false, Image.FORMAT_RGB8)
+	for i in n:
+		strip.blit_rect(_rec[i], Rect2i(0, 0, w, h), Vector2i((i % cols) * w, (i / cols) * h))
 	_rec = []
 	var buf := strip.save_jpg_to_buffer(0.85)
 	if buf.size() < 1000:
 		buf = strip.save_png_to_buffer()
-	_w.hcFbShot(Marshalls.raw_to_base64(buf), JSON.stringify(state()), REC_FRAMES)
+	var st := state()
+	st["rec_s"] = snappedf(_rec_len, 0.1)
+	_w.hcFbShot(Marshalls.raw_to_base64(buf), JSON.stringify(st), n)
