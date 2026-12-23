@@ -34,8 +34,10 @@ func _pick(rng: RandomNumberGenerator, table: Array) -> String:
 	return table[0][0]
 
 
-const DRY_SMALL := [["dry_grass", 4.0], ["sage_bush", 2.5], ["yucca", 1.2], ["dead_shrub", 1.0], ["barrel_cactus", 0.4], ["prickly_pear", 0.5], ["tumbleweed", 0.3], ["bones", 0.05], ["nat_saltbush", 1.6], ["nat_barrelcacti", 0.5], ["nat_whips", 0.5], ["nat_bones", 0.03], ["dsr_brittle", 0.8], ["dsr_marigold", 0.7], ["dsr_agave", 0.5], ["dsr_cholla", 0.4], ["dsr_ocotillo", 0.3]]
-const DRY_ROCK := [["boulder_a", 1.0], ["boulder_cracked", 1.0], ["boulder_banded", 0.8], ["slab_low", 0.8], ["rock_cleft", 0.6], ["rock_cluster", 1.0], ["flat_rock", 0.7], ["split_rock", 0.6], ["rubble_pile", 0.8], ["nat_boulders", 0.9], ["nat_slabs", 0.7]]
+## Grigor 2026-12-23 (card: "game-made pieces only"): the desert floor uses only the game's own Blender pieces; the
+## Gemini sheets stay as drawing references for new Blender pieces (painted pictures did not sit with lit shapes)
+const DRY_SMALL := [["nat_saltbush", 3.0], ["dsr_brittle", 2.4], ["dsr_marigold", 1.4], ["nat_whips", 0.6], ["nat_barrelcacti", 0.6], ["dsr_agave", 0.6], ["dsr_cholla", 0.5], ["dsr_ocotillo", 0.3], ["nat_bones", 0.04]]
+const DRY_ROCK := [["nat_boulders", 1.2], ["nat_slabs", 0.9], ["geo_split", 0.6], ["geo_tafoni", 0.5], ["cny_fallslab", 0.35], ["cny_talusfan", 0.35]]
 const WET_SMALL := [["reeds_a", 2.2], ["reeds_b", 2.2], ["tall_grass_a", 1.6], ["tall_grass_b", 1.4], ["meadow_grass_a", 1.2], ["dry_grass", 1.5], ["pampas", 1.5], ["yucca", 0.5], ["sage_bush", 0.6], ["clover", 0.6]]
 const TREES := [["spruce", 4.5], ["pine", 3.5], ["birch", 1.6]]
 const UNDER := [["fern", 3.0], ["moss_mound", 1.5], ["berry_bush", 1.2], ["clover", 1.5], ["pine_litter", 1.5], ["shelf_stump", 0.25], ["mossy_log", 0.25]]
@@ -123,10 +125,10 @@ func dress(key: Vector2i, small: bool) -> void:
 		elif rng.randf() < 0.02:
 			p.add(_pick(rng, DRY_ROCK if forest < 0.4 else F_ROCK), Vector3(x, y, z), rng.randf_range(0.6, 1.2), rng.randf() < 0.5)
 		elif forest < 0.3 and rng.randf() < 0.008:
-			# the odd tall one on the dry floor: a saguaro or a dead tree, landmarks of the emptiness
-			p.add(["saguaro", "saguaro", "dead_tree", "nat_dead", "nat_spike", "dsr_yuccatree", "dsr_yuccatree"][rng.randi() % 7], Vector3(x, y, z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
+			# the odd tall one on the dry floor: a yucca tree or a dead tree, landmarks of the emptiness
+			p.add(["nat_dead", "nat_spike", "dsr_yuccatree", "dsr_yuccatree", "dsr_ocotillo"][rng.randi() % 5], Vector3(x, y, z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
 		elif forest < 0.5 and rng.randf() < 0.05 and g.kinds_at(x, z + 14.0).g > 0.02:
-			p.add("acacia", Vector3(x, y, z), rng.randf_range(0.8, 1.1), rng.randf() < 0.5)
+			p.add("dsr_willow", Vector3(x, y, z), rng.randf_range(0.8, 1.1), rng.randf() < 0.5)
 	if small:
 		var smalls := 900
 		for i in smalls:
@@ -237,7 +239,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 		p.caster(Vector3(sp.x, Y.call(sp.x, sp.y) + 19.5 + 3.0 * (1.0 - k), sp.y), 4.2, 6.5)
 	for ft in [lf - back * 0.8, rf - back * 0.8]:       # the legs' feet, solid
 		solids.append(Rect2(ft.x - 3.2, ft.y - 3.2, 6.4, 6.4))
-	p.add("hoodoo", Vector3(140, Y.call(140, -300), -300), 1.2)
+	p.add("nat_hoodoo", Vector3(140, Y.call(140, -300), -300), 1.5)
 	p.add("hoodoo", Vector3(980, Y.call(980, -420), -420), 1.0, true)
 	# round 9 (rendered on Grigor's PC): "the Chimneys", three hoodoos between Halden and the cave butte; a small arch
 	# east along the north floor; a balanced rock and a dead tree out west of the pad; bones on the way to the wreck
@@ -259,7 +261,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 		var t := float(i) / 7.0
 		var cx := lerpf(186.0, ValleyMap.CAVE.x - 11.0, t) + rng.randf_range(-3, 3)
 		var czz := lerpf(-17.0, ValleyMap.CAVE.y + 8.0, t) + rng.randf_range(-3, 3)
-		p.add("cairn", Vector3(cx, Y.call(cx, czz), czz), rng.randf_range(0.85, 1.1))
+		p.add("nat_cairn", Vector3(cx, Y.call(cx, czz), czz), rng.randf_range(1.05, 1.3))
 	# the parked Brask on the pad (a flat picture while nobody flies her)
 	if pieces_parked_ship:
 		p.add("brask_landed", Vector3(0, Y.call(0, 0), 0), 1.0)
