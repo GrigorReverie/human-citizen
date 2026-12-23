@@ -389,7 +389,7 @@ void fragment() {
 	if (bp.x + bp.y > 0.0) {
 		float dry = (1.0 - wet) * (1.0 - b_grass);
 		// the floor of the print: pressed sand a shade darker (a damp bank much darker, pressed blades darker still)
-		base *= 1.0 - bp.x * (vec3(0.20, 0.21, 0.18) * dry + vec3(0.30, 0.30, 0.28) * wet + vec3(0.22, 0.18, 0.20) * b_grass * (1.0 - wet));
+		base *= 1.0 - bp.x * (vec3(0.20, 0.21, 0.18) * dry + vec3(0.30, 0.30, 0.28) * wet + vec3(0.40, 0.34, 0.36) * b_grass * (1.0 - wet));
 		// the ground it pushed aside: loose dry sand paler, nothing in grass
 		base *= 1.0 + bp.y * 0.05 * dry * (1.0 - b_grass);
 		// and the print is real relief: its walls take the sun (one wall lit, the other in shade)

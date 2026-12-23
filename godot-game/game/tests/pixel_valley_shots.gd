@@ -310,6 +310,8 @@ var SHOTS := [
 	["sand0", {"t": "8.2", "at": "30,52", "zoom": "12", "pos": "30,52", "steps": "1", "sand": "0"}],
 	["sandw1", {"t": "8.2", "at": "30,52", "zoom": "30", "pos": "30,52", "steps": "1"}],
 	["sandw0", {"t": "8.2", "at": "30,52", "zoom": "30", "pos": "30,52", "steps": "1", "sand": "0"}],
+	["sand_grass", {"t": "9", "at": "1895,140", "zoom": "12", "pos": "1895,140", "steps": "1"}],
+	["sand_bank", {"t": "9", "at": "1826,214", "zoom": "12", "pos": "1826,214", "steps": "1"}],
 	["rover_sun", {"t": "16.5", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["rover_sun2", {"t": "10", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["fly_low", {"t": "17", "fly": "1", "at": "-40,10"}],
@@ -413,6 +415,13 @@ func _process(_d):
 				var q := end + Vector2(-9.0 + tt * 9.0 + w * 1.4, 7.0 * (1.0 - tt) + sin(tt * 3.0) * 1.5 + w * 0.6 - 0.8)
 				var gy: float = main.ground.height_at(q.x, q.y)
 				main.trail.feet("shot_w%d" % w, Vector3(q.x, gy, q.y), gy)
+	if f == wait - 1 and SHOTS[i][1].has("steps"):
+		var np := 0
+		for y in range(0, main.trail.SIZE):
+			for x in range(0, main.trail.SIZE):
+				if main.trail.pimg.get_pixel(x, y).a > 0.0:
+					np += 1
+		print("prints in the map ", np, " origin ", main.trail.origin, " stamps ", main.trail.stamps)
 	if f == 20 and SHOTS[i][1].has("pdoors"):
 		var at: Vector2 = Vector2(float(SHOTS[i][1]["pos"].split(",")[0]), float(SHOTS[i][1]["pos"].split(",")[1]))
 		for dd in main.scatter.doors:
