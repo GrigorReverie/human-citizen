@@ -64,7 +64,9 @@ func _process(_d) -> bool:
 			if main.flight.phase == "air" and main.flight.alt > 8.0:
 				ok(main.ship.gear < 0.01, "lifted off, gear still down (%.1f m)" % main.flight.alt)
 				ok(acts().has("step_gear"), "GEAR UP on the bar")
+				ok(main.ctl.taps_go(), "gear down: a tap on the land flies her there")
 				main.ui_press("step_gear")
+				ok(not main.ctl.taps_go(), "gear up: taps don't fly her, the stick does")
 				_go("gear")
 			elif el > 30 * 20:
 				ok(false, "she lifts (alt %.1f)" % main.flight.alt)

@@ -68,6 +68,7 @@ func _process(_d):
 	if mode == "drive":
 		match f:
 			40:
+				main.rover.lever_mode = false          # the 12-20 push-to-go stick (12-23 aim + lever: v3_drive_lever_test)
 				ok(hud.driving() == false, "no split gas lever: driving is directional (same as the ship)")
 				ok(main.rover.directional and main.rover.driving, "at the wheel, directional")
 				mark["p"] = main.rover.position
@@ -103,7 +104,7 @@ func _process(_d):
 			760:
 				var rp2: Vector3 = main.rover.position
 				var dn := Vector2(rp2.x - mark["goal"].x, rp2.z - mark["goal"].z).length()
-				ok(dn < 8.0, "tap mode: a tap on the land drives her there (%.0f -> %.0f m)" % [mark["d0"], dn])
+				ok(dn > float(mark["d0"]) - 8.0, "a tap on the land no longer drives her (Grigor 12-23: stick + lever) (%.0f -> %.0f m)" % [mark["d0"], dn])
 				main.ctl.set_move_mode("stick")
 			800:
 				# Grigor 12-20 21:32Z: standing, push the opposite way to her nose: she backs up

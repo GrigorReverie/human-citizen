@@ -18,6 +18,7 @@ uniform vec3 haze_col = vec3(0.8, 0.72, 0.6);
 // the captain (pixel/trail_map.gd). R = when a track was laid (seconds, mod 256), G = how deep; B = when the plants
 // there were run over, A = how hard. Ages come from trail_rect.w (now, mod 256), so nothing is faded on the CPU.
 global uniform sampler2D trail_map : filter_nearest, repeat_disable;
+global uniform sampler2D trail_prints : filter_nearest, repeat_disable;   // boot prints (TrailMap.pimg)
 global uniform vec4 trail_rect;          // x0, z0, size (m), now (s mod 256)
 global uniform vec4 trail_c;             // the point the square follows (x, z), fade from .z to .w metres round it
 
@@ -55,6 +56,96 @@ float trail_trample(vec2 xz) {
 	float a = trail_age(t.b);
 	float back = smoothstep(20.0, 95.0, a);
 	return t.a * (1.0 - back) * step(a, 240.0) * trail_fade(xz);
+}
+
+// one ellipse of the sole: its metric (1 on the edge) and that metric's slope
+vec3 boot_ell(vec2 l, vec2 c, vec2 r) {
+	vec2 q = (l - c) / r;
+	float m = max(length(q), 1e-4);
+	return vec3(m, q / (r * m));
+}
+
+// Boot prints (Grigor 12-23: "less simple and with more effect, since pixel dot doesn't do it for me"; and "consider
+// this level of detail for other materials characters walk on"). Every pressed texel of the trail map can hold one
+// print (TrailMap.boot): a sole 0.30 m by 0.11 m (heel and forefoot, a waist between), pressed in, with the ground it
+// pushed aside raised round it and, in loose ground, kicked out past the toe. Any surface can call this and say how
+// its material takes a print:
+//   soft  0.1 crisp (mud, wet bank, snow later) .. 0.5 soft (dry sand slumps in)
+// returns x = how far pressed in (0..1, the walls and floor of the print), y = pushed-up and kicked-out ground (0..1),
+//         zw = the slope of the print's surface (pressed in = down, rim = up) in world x, z per metre of depth 1.
+// own = 1 when this texel holds a print (so the old dark texel is not drawn under it).
+vec4 trail_prints_at(vec2 xz, float soft, out float own) {
+	own = 0.0;
+	vec4 o = vec4(0.0);
+	if (trail_rect.z <= 0.0) {
+		return o;
+	}
+	ivec2 sz = textureSize(trail_map, 0);
+	float tx = trail_rect.z / float(sz.x);
+	vec2 t = (xz - trail_rect.xy) / tx;
+	ivec2 c0 = ivec2(floor(t));
+	if (c0.x < 1 || c0.y < 1 || c0.x >= sz.x - 1 || c0.y >= sz.y - 1) {
+		return o;
+	}
+	float fade = trail_fade(xz);
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			ivec2 c = c0 + ivec2(i, j);
+			vec4 P = texelFetch(trail_prints, c, 0);
+			if (P.a <= 0.0) {
+				continue;
+			}
+			vec4 T = texelFetch(trail_map, c, 0);
+			float st = min(T.g * 1.8, 1.0) * (1.0 - smoothstep(110.0, 230.0, trail_age(T.r))) * fade;
+			if (st <= 0.0) {
+				continue;
+			}
+			if (i == 0 && j == 0) {
+				own = 1.0;
+			}
+			float a = P.b * 6.2831853;
+			vec2 fw = vec2(cos(a), sin(a));
+			float side = P.a > 0.75 ? 1.0 : -1.0;
+			vec2 rt = vec2(-fw.y, fw.x) * side;      // the sole's outer side (a left and a right boot are mirrored)
+			vec2 d = xz - (trail_rect.xy + (vec2(c) + P.rg) * tx);
+			vec2 l = vec2(dot(d, fw), dot(d, rt));
+			if (dot(l, l) > 0.16) {
+				continue;
+			}
+			// heel and forefoot (the forefoot a little to the outside, like a real sole)
+			vec3 h = boot_ell(l, vec2(-0.085, 0.0), vec2(0.058, 0.044));
+			vec3 f = boot_ell(l, vec2(0.045, 0.008), vec2(0.098, 0.054));
+			vec3 m = h.x < f.x ? h : f;
+			// pressed in: full inside, the wall slumps over soft..crisp
+			float w0 = 1.0 - soft;
+			float w1 = 1.0 + soft * 0.35;
+			float e = clamp((m.x - w0) / (w1 - w0), 0.0, 1.0);
+			float pin = 1.0 - e * e * (3.0 - 2.0 * e);
+			float dpin = -6.0 * e * (1.0 - e) / (w1 - w0);
+			// pushed up round it (most at the sides and past the toe, where the foot shoved the ground)
+			float r0 = 1.0;
+			float r1 = 1.35 + soft * 0.5;
+			float u = clamp((m.x - r0) / (r1 - r0), 0.0, 1.0);
+			float rim = sin(u * 3.14159) * step(0.0, m.x - r0);
+			float drim = cos(u * 3.14159) * 3.14159 / (r1 - r0) * step(0.0, m.x - r0) * step(m.x, r1);
+			float toe = 0.3 + 0.7 * smoothstep(-0.05, 0.14, l.x);
+			rim *= toe;
+			drim *= toe;
+			vec2 gl = m.yz * (-dpin + drim * 0.45);    // slope in the sole's frame (height = -pin + 0.45 rim)
+			vec2 gw = fw * gl.x + rt * gl.y;
+			o.x = max(o.x, pin * st);
+			// loose ground kicked out past the toe: a spray of grains, more the softer the ground
+			float k = 0.0;
+			if (l.x > 0.12 && l.x < 0.32 && abs(l.y) < 0.03 + (l.x - 0.12) * 0.45) {
+				vec2 g = floor(xz / 0.06);
+				float hh = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
+				k = step(hh, soft * 0.9 * (1.0 - smoothstep(0.14, 0.32, l.x))) * 0.8;
+			}
+			o.y = max(o.y, max(rim, k) * st);
+			o.zw += gw * st;
+		}
+	}
+	return o;
 }
 
 float px_hash(vec2 p) {
@@ -136,6 +227,16 @@ float px_sun(vec3 wp, vec3 n, vec2 frag) {
 		return 1.0;
 	}
 	return mix(1.0, sun_visibility(wp, n, frag), smoothstep(0.0, 0.05, e));
+}
+
+// the same without the people's shadows (see sun_vis_core)
+float px_sun_np(vec3 wp, vec3 n, vec2 frag) {
+	vec2 uv = (wp.xz - hf_rect.xy) / hf_rect.z;
+	float e = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y));
+	if (e <= 0.0) {
+		return 1.0;
+	}
+	return mix(1.0, sun_vis_core(wp, n, frag, 0.0), smoothstep(0.0, 0.05, e));
 }
 
 

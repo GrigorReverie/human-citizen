@@ -173,6 +173,8 @@ func _layout() -> void:
 	_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
 	if ring_open or device.is_open() or (squad != null and squad.cmd):
 		return
+	# photo: a faint camera top right, one tap hides the HUD for the picture (Grigor 12-23: not behind a menu)
+	_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 26), "r": pt * 15, "icon": "camera"})
 	var acts: Array = main.ui_actions() if main.has_method("ui_actions") else []
 	var main_r := pt * 33
 	var mc := Vector2(vs.x - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
@@ -221,7 +223,7 @@ func _layout() -> void:
 		var h := pt * 132
 		var r := Rect2(Vector2(mc.x - w * 0.5, mc.y - main_r - pt * 16 - h), Vector2(w, h))
 		_buttons.append({"id": "rocker", "kind": "rocker", "rect": r, "c": r.get_center(), "r": h * 0.5})
-	elif drv:
+	elif drv or lever_drive():
 		# the gas lever, right above the main button: push up = gas, pull down = brake / reverse (Grigor 12-20:
 		# "one for gas and stop, like forward and back, and another for just turning")
 		var w2 := pt * 56
@@ -437,7 +439,7 @@ func _down(i: int, p: Vector2) -> void:
 		t["role"] = "pinch"
 		_pinch = {"a": go, "b": i, "d": maxf(p.distance_to(_touch[go]["pos"]), 1.0)}
 		return
-	if _ctl() != null and _ctl().tap_mode() and _ctl().mover() != "" and not stick_on:
+	if _ctl() != null and _ctl().taps_go() and _ctl().mover() not in ["", "air"] and not stick_on:
 		t["role"] = "go"                   # tap the land = go there; keep the finger down and drag = lead him
 		return
 	if foot != null and foot.action() and p.x > vsize().x * 0.5 and not foot.look_on:
@@ -584,7 +586,8 @@ func _up(i: int, p: Vector2) -> void:
 			elif id == "alt":
 				pass
 			elif id == "pedal":
-				pedal = 0.0
+				if not lever_drive():
+					pedal = 0.0                # the split lever springs back; the aim lever stays put
 			else:
 				var b := _find(id)
 				var inside := false
@@ -1001,6 +1004,10 @@ func _draw_layers(c) -> void:
 		match b["kind"]:
 			"square":
 				_draw_device_btn(c, b)
+			"ghost":
+				var dn: bool = _btn_down.has(b["id"])
+				V3Style.icon(c, b["icon"], b["c"] + Vector2(0, V3Style.pt(1)), 15, Color(0, 0, 0, 0.18))
+				V3Style.icon(c, b["icon"], b["c"], 15, V3Style.a(V3Style.TEXT, 0.75 if dn else 0.32))
 			"main":
 				_draw_main(c, b)
 			"small":
@@ -1037,7 +1044,11 @@ func _draw_layers(c) -> void:
 		var tw := minf(tsz.x + V3Style.pt(28), maxw)
 		var ty := safe_top + V3Style.pt(58)
 		if squad != null and squad.cmd and not squad.cards.is_empty():
-			ty = (squad.cards[0][1] as Rect2).position.y - V3Style.pt(96)   # Command: above its chips, clear of the top
+			# Command: above its chips and DONE, clear of the top
+			var top: float = (squad.cards[0][1] as Rect2).position.y
+			for ch in squad.chips:
+				top = minf(top, (ch[2] as Rect2).position.y)
+			ty = top - tsz.y - V3Style.pt(16) - V3Style.pt(10)
 		var r := Rect2(Vector2(vs.x * 0.5 - tw * 0.5, ty), Vector2(tw, tsz.y + V3Style.pt(16)))
 		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.88 * al), V3Style.a(V3Style.HAIRLINE, al), 6)
 		c.draw_multiline_string(f, Vector2(r.position.x + V3Style.pt(12), r.position.y + V3Style.pt(8) + fs * 0.95), _toast, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - V3Style.pt(24), fs, -1, V3Style.a(V3Style.TEXT, al))
@@ -1148,7 +1159,7 @@ func _draw_stick(c) -> void:
 		return
 	if not stick_on and foot != null and foot.action():
 		return                               # Action: the two thumb rings are drawn with the bar (v3_foot.gd)
-	if not stick_on and _ctl() != null and _ctl().tap_mode():
+	if not stick_on and _ctl() != null and _ctl().taps_go() and _ctl().mover() != "air":
 		# tap-to-go: no stick ring, just the word until he has tapped somewhere
 		if not _ctl().used and not ring_open and not device.is_open() and not (squad != null and squad.cmd) and not main.get("aboard_parked"):
 			var vs0 := vsize()
@@ -1389,9 +1400,7 @@ func _draw_status(c) -> void:
 		return
 	var vs := vsize()
 	var x := vs.x - V3Style.pt(12)
-	var y := safe_top + V3Style.pt(30)
-	if squad != null and squad.cmd:
-		y = safe_top + V3Style.pt(44)          # under Command's BACK
+	var y := safe_top + V3Style.pt(48)          # under the faint photo camera
 	var lines := []
 	if pl.combat != null and String(pl.combat.status) != "relaxed":
 		var st := String(pl.combat.status)
@@ -1709,6 +1718,12 @@ func driving() -> bool:
 	return _driving_split()
 
 
+## Grigor 12-23: the left stick aims her, the right lever (stays where he leaves it) is forward / stop / back
+func lever_drive() -> bool:
+	var rv = main.get("rover")
+	return rv != null and bool(rv.aboard) and bool(rv.driving) and bool(rv.directional) and bool(rv.get("lever_mode"))
+
+
 func _driving_split() -> bool:
 	var rv = main.get("rover")
 	return rv != null and bool(rv.aboard) and bool(rv.driving) and not bool(rv.directional)
@@ -1727,6 +1742,9 @@ func _pedal_at(b: Dictionary, p: Vector2) -> void:
 
 
 func _drive_to_main() -> void:
+	if lever_drive():
+		main.rover.lever = pedal
+		return
 	if not driving():
 		pedal = 0.0
 		_btn_down.erase("pedal")
@@ -1749,7 +1767,9 @@ func _draw_pedal(c, b: Dictionary) -> void:
 		c.draw_rect(fr, V3Style.a(V3Style.AMBER if pedal > 0.0 else V3Style.DANGER, 0.85))
 	c.draw_line(Vector2(r.position.x + V3Style.pt(8), cy), Vector2(r.end.x - V3Style.pt(8), cy), V3Style.a(V3Style.HAIRLINE, 0.9), maxf(1.0, V3Style.pt(1)))
 	V3Style.icon(c, "up", Vector2(r.get_center().x, r.position.y + V3Style.pt(18)), 16, V3Style.TEXT)
-	V3Style.caps(c, Vector2(r.position.x, r.position.y + V3Style.pt(38)), "GAS", 7, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
+	if lever_drive():
+		V3Style.caps(c, Vector2(r.position.x, cy - V3Style.pt(5)), "STOP", 6, V3Style.a(V3Style.DIM_TEXT, 0.9 if absf(pedal) < 0.01 else 0.45), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
+	V3Style.caps(c, Vector2(r.position.x, r.position.y + V3Style.pt(38)), "FWD" if lever_drive() else "GAS", 7, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
 	V3Style.icon(c, "down", Vector2(r.get_center().x, r.end.y - V3Style.pt(18)), 16, V3Style.TEXT)
 	V3Style.caps(c, Vector2(r.position.x, r.end.y - V3Style.pt(30)), "BACK", 7, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
 	# the speed beside it, the one number a driver needs

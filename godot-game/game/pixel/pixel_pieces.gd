@@ -157,7 +157,7 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 		var ph: float = pq[1] * k
 		_cur_sh["post"].append(Transform3D(Basis.from_scale(Vector3(pq[0] * k, ph, pq[0] * k)), p + Vector3(0, ph * 0.5 - 0.05, 0)))
 	elif shadows and d.has("top"):
-		_cur_cards.append([d["top"], p, k])
+		_cur_cards.append([d["top"], p, k, flip])
 	var fr: float = float(d["footprint_r"]) * k
 	if shadows and fr > 0.05 and hgt > 0.4 and not d.has("top") and not POLES.has(id):     # pictures with a top card cast their true shape
 		var kind: String = d["kind"]
@@ -221,6 +221,8 @@ func end_chunk() -> Node3D:
 			cm.set_shader_parameter("hb", load(top["img"]))
 			cm.set_shader_parameter("y0", cd[1].y)
 			cm.set_shader_parameter("range", float(top["range"]) * cd[2])
+			# a mirrored picture (flip) is mirrored across the camera's depth line: on the card that swaps x and z
+			cm.set_shader_parameter("flip_xz", 1.0 if cd.size() > 3 and cd[3] else 0.0)
 			var card := MeshInstance3D.new()
 			card.mesh = pl
 			card.layers = 2
@@ -228,6 +230,18 @@ func end_chunk() -> Node3D:
 			card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			card.position = cd[1] + Vector3(0, 22.0, 0)
 			node.add_child(card)
+			if under_on and _has_under(String(top["img"])):
+				# the underside (G): its own card under everything, seen only by the buffer's bottom pass (which keeps
+				# the lowest surface per cell), so light passes under an arch's span or an awning
+				var um := cm.duplicate() as ShaderMaterial
+				um.set_shader_parameter("bottom", 1.0)
+				var ucard := MeshInstance3D.new()
+				ucard.mesh = pl
+				ucard.layers = 2
+				ucard.material_override = um
+				ucard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				ucard.position = Vector3(cd[1].x, -3.4, cd[1].z)
+				node.add_child(ucard)
 	add_child(node)
 	if _cur_key != null:
 		chunks[_cur_key] = node
@@ -236,6 +250,33 @@ func end_chunk() -> Node3D:
 	_cur = {}
 	_cur_key = null
 	return node
+
+
+var _under := {}
+var under_on := true                # link under=0: no underside cards (the shadows before 12-23)
+
+
+## does this top card carry an underside (G > 0 anywhere)? read once per picture
+func _has_under(path: String) -> bool:
+	if not _under.has(path):
+		var tex: Texture2D = load(path)
+		var img := tex.get_image() if tex else null
+		var any := false
+		if img:
+			if img.is_compressed():
+				img.decompress()
+			var w := img.get_width()
+			var h := img.get_height()
+			for y in range(0, h, 2):
+				for x in range(0, w, 2):
+					var c := img.get_pixel(x, y)
+					if c.a > 0.5 and c.g > 0.012:
+						any = true
+						break
+				if any:
+					break
+		_under[path] = any
+	return _under[path]
 
 
 func drop_chunk(key: Variant) -> void:

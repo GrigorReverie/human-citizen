@@ -100,6 +100,11 @@ static var sun_k := 0.85
 static var lamps: Array = []          # [position, reach m, power] (the glow lamps near the view)
 static var ground_at: Callable         # (x, z) -> ground height, for shadows across slopes
 var shadow_on := true
+## people's shadows that bend over what they cross (PeopleShadows): sunlit people offer their frame each frame, the
+## nearest 8 get a slot and their flat ground card is hidden (the lit surfaces draw their shadow instead)
+static var pp_cands: Array = []
+static var pp_slot := {}               # instance id -> slot this frame
+static var pp_on := true
 var _shadow: MeshInstance3D
 var _smat: ShaderMaterial
 
@@ -912,6 +917,11 @@ func _place_shadow(mv: String, sh: Dictionary, col: Texture2D, fr: Vector4, foot
 			perp = -perp
 		side = right.lerp(perp, clampf((rl - 0.05) / 0.3, 0.0, 1.0)).normalized()
 	right = side
+	if pp_on and sunlit > 0.5:
+		pp_cands.append([get_instance_id(), foot, col, fr, sh, k])
+		if pp_slot.has(get_instance_id()):
+			_shadow.visible = false
+			return
 	var b := Basis(right, run, Vector3.UP)
 	_shadow.mesh = _quads[mv]
 	_shadow.global_transform = Transform3D(b, foot + right * cx + run * cy + Vector3(0.0, 0.04, 0.0))

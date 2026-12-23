@@ -17,6 +17,14 @@
     2048,
     272
    ]
+  },
+  "market": {
+   "col": "res://pixel/atlas/market_col.png",
+   "nh": "res://pixel/atlas/market_nh.png",
+   "size": [
+    2048,
+    128
+   ]
   }
  },
  "pieces": {
@@ -202,7 +210,15 @@
     975,
     20,
     25
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/pampas_hb.png",
+    "range": 2.24,
+    "size": [
+     3.84,
+     3.84
+    ]
+   }
   },
   "barrel_cactus": {
    "kind": "plant",
@@ -270,7 +286,15 @@
     631,
     48,
     83
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/saguaro_hb.png",
+    "range": 7.42,
+    "size": [
+     7.04,
+     7.04
+    ]
+   }
   },
   "prickly_pear": {
    "kind": "plant",
@@ -340,7 +364,15 @@
     631,
     64,
     73
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/dead_tree_hb.png",
+    "range": 6.85,
+    "size": [
+     8.0,
+     8.0
+    ]
+   }
   },
   "acacia": {
    "kind": "tree",
@@ -377,7 +409,15 @@
     631,
     93,
     77
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/acacia_hb.png",
+    "range": 6.97,
+    "size": [
+     9.6,
+     9.6
+    ]
+   }
   },
   "hoodoo": {
    "kind": "rock",
@@ -414,7 +454,15 @@
     631,
     71,
     96
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/hoodoo_hb.png",
+    "range": 8.49,
+    "size": [
+     9.6,
+     9.6
+    ]
+   }
   },
   "red_stump_rock": {
    "kind": "rock",
@@ -450,7 +498,15 @@
     631,
     56,
     47
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/red_stump_rock_hb.png",
+    "range": 4.15,
+    "size": [
+     8.64,
+     8.64
+    ]
+   }
   },
   "rubble_pile": {
    "kind": "rock",
@@ -486,7 +542,15 @@
     631,
     40,
     26
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/rubble_pile_hb.png",
+    "range": 2.32,
+    "size": [
+     6.72,
+     6.72
+    ]
+   }
   },
   "flat_rock": {
    "kind": "rock",
@@ -522,7 +586,15 @@
     631,
     50,
     29
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/flat_rock_hb.png",
+    "range": 2.55,
+    "size": [
+     8.0,
+     8.0
+    ]
+   }
   },
   "split_rock": {
    "kind": "rock",
@@ -559,7 +631,15 @@
     631,
     42,
     36
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/split_rock_hb.png",
+    "range": 3.27,
+    "size": [
+     7.04,
+     7.04
+    ]
+   }
   },
   "bones": {
    "kind": "debris",
@@ -595,7 +675,15 @@
     975,
     25,
     14
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/bones_hb.png",
+    "range": 1.3,
+    "size": [
+     5.12,
+     5.12
+    ]
+   }
   },
   "scrap_sheet": {
    "kind": "debris",
@@ -632,7 +720,15 @@
     975,
     32,
     22
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/scrap_sheet_hb.png",
+    "range": 1.86,
+    "size": [
+     5.76,
+     5.76
+    ]
+   }
   },
   "rusty_pipe": {
    "kind": "debris",
@@ -669,7 +765,15 @@
     631,
     38,
     25
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/rusty_pipe_hb.png",
+    "range": 2.15,
+    "size": [
+     7.04,
+     7.04
+    ]
+   }
   },
   "tumbleweed": {
    "kind": "plant",
@@ -739,7 +843,15 @@
     975,
     11,
     19
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/wood_marker_hb.png",
+    "range": 1.68,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
   },
   "boulder_a": {
    "kind": "rock",
@@ -774,7 +886,15 @@
     631,
     50,
     43
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/boulder_a_hb.png",
+    "range": 3.98,
+    "size": [
+     8.0,
+     8.0
+    ]
+   }
   },
   "boulder_cracked": {
    "kind": "rock",
@@ -809,7 +929,15 @@
     631,
     45,
     35
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/boulder_cracked_hb.png",
+    "range": 3.19,
+    "size": [
+     7.36,
+     7.36
+    ]
+   }
   },
   "boulder_banded": {
    "kind": "rock",
@@ -845,7 +973,15 @@
     631,
     45,
     36
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/boulder_banded_hb.png",
+    "range": 3.27,
+    "size": [
+     7.36,
+     7.36
+    ]
+   }
   },
   "slab_low": {
    "kind": "rock",
@@ -881,7 +1017,15 @@
     631,
     55,
     32
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/slab_low_hb.png",
+    "range": 2.9,
+    "size": [
+     8.64,
+     8.64
+    ]
+   }
   },
   "rock_cleft": {
    "kind": "rock",
@@ -918,7 +1062,15 @@
     631,
     45,
     38
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/rock_cleft_hb.png",
+    "range": 3.51,
+    "size": [
+     7.36,
+     7.36
+    ]
+   }
   },
   "rock_cluster": {
    "kind": "rock",
@@ -953,7 +1105,15 @@
     631,
     50,
     39
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/rock_cluster_hb.png",
+    "range": 3.59,
+    "size": [
+     7.68,
+     7.68
+    ]
+   }
   },
   "mesa_butte": {
    "kind": "landmark",
@@ -990,7 +1150,15 @@
     4,
     725,
     619
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mesa_butte_hb.png",
+    "range": 58.16,
+    "size": [
+     61.120000000000005,
+     61.120000000000005
+    ]
+   }
   },
   "rock_arch": {
    "kind": "landmark",
@@ -1027,7 +1195,16 @@
     631,
     525,
     336
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/rock_arch_hb.png",
+    "range": 30.75,
+    "size": [
+     44.160000000000004,
+     44.160000000000004
+    ]
+   },
+   "hybrid": "blender proxy (blender/pixel_town/hybrid.py)"
   },
   "overhang_cave": {
    "kind": "landmark",
@@ -1064,7 +1241,15 @@
     4,
     500,
     392
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/overhang_cave_hb.png",
+    "range": 36.39,
+    "size": [
+     44.800000000000004,
+     44.800000000000004
+    ]
+   }
   },
   "balanced_rock": {
    "kind": "landmark",
@@ -1099,7 +1284,15 @@
     631,
     237,
     202
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/balanced_rock_hb.png",
+    "range": 19.03,
+    "size": [
+     22.080000000000002,
+     22.080000000000002
+    ]
+   }
   },
   "cliff_chunk": {
    "kind": "landmark",
@@ -1136,7 +1329,15 @@
     631,
     350,
     296
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/cliff_chunk_hb.png",
+    "range": 27.33,
+    "size": [
+     35.84,
+     35.84
+    ]
+   }
   },
   "crater": {
    "kind": "ground",
@@ -1386,7 +1587,15 @@
     4,
     181,
     234
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/spruce_hb.png",
+    "range": 21.5,
+    "size": [
+     16.64,
+     16.64
+    ]
+   }
   },
   "pine": {
    "kind": "tree",
@@ -1423,7 +1632,15 @@
     4,
     186,
     261
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/pine_hb.png",
+    "range": 23.82,
+    "size": [
+     16.64,
+     16.64
+    ]
+   }
   },
   "birch": {
    "kind": "tree",
@@ -1460,7 +1677,15 @@
     4,
     110,
     182
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/birch_hb.png",
+    "range": 17.14,
+    "size": [
+     10.56,
+     10.56
+    ]
+   }
   },
   "shelf_stump": {
    "kind": "prop",
@@ -1496,7 +1721,15 @@
     4,
     18,
     17
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/shelf_stump_hb.png",
+    "range": 1.54,
+    "size": [
+     3.84,
+     3.84
+    ]
+   }
   },
   "mossy_log": {
    "kind": "prop",
@@ -1532,7 +1765,15 @@
     4,
     62,
     44
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mossy_log_hb.png",
+    "range": 3.87,
+    "size": [
+     9.28,
+     9.28
+    ]
+   }
   },
   "granite_boulder": {
    "kind": "rock",
@@ -1568,7 +1809,15 @@
     4,
     40,
     35
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/granite_boulder_hb.png",
+    "range": 2.98,
+    "size": [
+     6.72,
+     6.72
+    ]
+   }
   },
   "mossy_boulder": {
    "kind": "rock",
@@ -1604,7 +1853,15 @@
     4,
     53,
     31
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mossy_boulder_hb.png",
+    "range": 2.79,
+    "size": [
+     8.32,
+     8.32
+    ]
+   }
   },
   "slab_stack": {
    "kind": "rock",
@@ -1641,7 +1898,15 @@
     4,
     52,
     34
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/slab_stack_hb.png",
+    "range": 2.96,
+    "size": [
+     8.0,
+     8.0
+    ]
+   }
   },
   "gravel_patch": {
    "kind": "ground",
@@ -1744,7 +2009,15 @@
     4,
     21,
     47
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/lamp_post_hb.png",
+    "range": 4.27,
+    "size": [
+     4.48,
+     4.48
+    ]
+   }
   },
   "fence": {
    "kind": "prop",
@@ -1780,7 +2053,15 @@
     4,
     38,
     32
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/fence_hb.png",
+    "range": 2.9,
+    "size": [
+     6.4,
+     6.4
+    ]
+   }
   },
   "cairn": {
    "kind": "prop",
@@ -1815,7 +2096,15 @@
     4,
     22,
     20
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/cairn_hb.png",
+    "range": 1.69,
+    "size": [
+     4.48,
+     4.48
+    ]
+   }
   },
   "ruined_arch": {
    "kind": "landmark",
@@ -1852,7 +2141,15 @@
     4,
     59,
     58
-   ]
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/ruined_arch_hb.png",
+    "range": 5.33,
+    "size": [
+     8.0,
+     8.0
+    ]
+   }
   },
   "crate": {
    "kind": "prop",
@@ -1889,8 +2186,1900 @@
     4,
     16,
     17
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/crate_hb.png",
+    "range": 1.42,
+    "size": [
+     3.84,
+     3.84
+    ]
+   }
+  },
+  "mkt_crate_fruit": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "search",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.81,
+    0.9
+   ],
+   "height_m": 0.75,
+   "footprint_r": 0.35,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    9.8,
+    18.6
+   ],
+   "source": "gemini:sprites-market-30.jpg#0",
+   "atlas": "market",
+   "rect": [
+    1541,
+    1,
+    23,
+    21
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_crate_fruit_hb.png",
+    "range": 0.79,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_crate_greens": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "search",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.81,
+    0.9
+   ],
+   "height_m": 0.78,
+   "footprint_r": 0.35,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    9.8,
+    19.3
+   ],
+   "source": "gemini:sprites-market-30.jpg#1",
+   "atlas": "market",
+   "rect": [
+    1566,
+    1,
+    23,
+    21
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_crate_greens_hb.png",
+    "range": 0.82,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_crate_roots": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "search",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.81,
+    0.9
+   ],
+   "height_m": 0.77,
+   "footprint_r": 0.35,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    9.8,
+    19.1
+   ],
+   "source": "gemini:sprites-market-30.jpg#2",
+   "atlas": "market",
+   "rect": [
+    1591,
+    1,
+    23,
+    21
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_crate_roots_hb.png",
+    "range": 0.81,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_sack_grain": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "search",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.67,
+    0.85
+   ],
+   "height_m": 0.79,
+   "footprint_r": 0.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    9.6,
+    18.6
+   ],
+   "source": "gemini:sprites-market-30.jpg#3",
+   "atlas": "market",
+   "rect": [
+    1669,
+    1,
+    19,
+    20
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_sack_grain_hb.png",
+    "range": 0.83,
+    "size": [
+     2.88,
+     2.88
+    ]
+   }
+  },
+  "mkt_sack_spice": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "search",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.63,
+    0.81
+   ],
+   "height_m": 0.7,
+   "footprint_r": 0.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    9.0,
+    17.3
+   ],
+   "source": "gemini:sprites-market-30.jpg#4",
+   "atlas": "market",
+   "rect": [
+    1706,
+    1,
+    18,
+    19
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_sack_spice_hb.png",
+    "range": 0.73,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_sacks_stack": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "cover_low",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.09,
+    1.2
+   ],
+   "height_m": 1.05,
+   "footprint_r": 0.5,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    12.7,
+    25.6
+   ],
+   "source": "gemini:sprites-market-30.jpg#5",
+   "atlas": "market",
+   "rect": [
+    1354,
+    1,
+    31,
+    28
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_sacks_stack_hb.png",
+    "range": 1.1,
+    "size": [
+     3.84,
+     3.84
+    ]
+   }
+  },
+  "mkt_spice_tray": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.91,
+    0.68
+   ],
+   "height_m": 0.58,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    9.9,
+    14.6
+   ],
+   "source": "gemini:sprites-market-30.jpg#6",
+   "atlas": "market",
+   "rect": [
+    1845,
+    1,
+    26,
+    16
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_spice_tray_hb.png",
+    "range": 0.61,
+    "size": [
+     3.52,
+     3.52
+    ]
+   }
+  },
+  "mkt_bread_basket": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "food"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.67,
+    0.68
+   ],
+   "height_m": 0.61,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    9.2,
+    14.2
+   ],
+   "source": "gemini:sprites-market-30.jpg#7",
+   "atlas": "market",
+   "rect": [
+    1873,
+    1,
+    19,
+    16
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_bread_basket_hb.png",
+    "range": 0.64,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_meat_rack": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "food"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.3,
+    1.84
+   ],
+   "height_m": 1.62,
+   "footprint_r": 0.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    6.6,
+    38.9
+   ],
+   "source": "gemini:sprites-market-30.jpg#8",
+   "atlas": "market",
+   "rect": [
+    1150,
+    1,
+    37,
+    43
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_meat_rack_hb.png",
+    "range": 1.7,
+    "size": [
+     4.16,
+     4.16
+    ]
+   }
+  },
+  "mkt_fish_tray": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "food"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.91,
+    0.77
+   ],
+   "height_m": 0.68,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    10.6,
+    15.9
+   ],
+   "source": "gemini:sprites-market-30.jpg#9",
+   "atlas": "market",
+   "rect": [
+    1770,
+    1,
+    26,
+    18
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_fish_tray_hb.png",
+    "range": 0.71,
+    "size": [
+     3.52,
+     3.52
+    ]
+   }
+  },
+  "mkt_jars": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "break"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.02,
+    1.2
+   ],
+   "height_m": 1.05,
+   "footprint_r": 0.45,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    14.5,
+    25.6
+   ],
+   "source": "gemini:sprites-market-30.jpg#10",
+   "atlas": "market",
+   "rect": [
+    1387,
+    1,
+    29,
+    28
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_jars_hb.png",
+    "range": 1.1,
+    "size": [
+     3.52,
+     3.52
+    ]
+   }
+  },
+  "mkt_water_jug": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "water"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.6,
+    1.03
+   ],
+   "height_m": 0.94,
+   "footprint_r": 0.25,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    8.2,
+    22.1
+   ],
+   "source": "gemini:sprites-market-30.jpg#11",
+   "atlas": "market",
+   "rect": [
+    1418,
+    1,
+    17,
+    24
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_water_jug_hb.png",
+    "range": 0.99,
+    "size": [
+     2.88,
+     2.88
+    ]
+   }
+  },
+  "mkt_water_drum": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "water",
+    "cover_low"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.53,
+    1.03
+   ],
+   "height_m": 0.94,
+   "footprint_r": 0.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    7.6,
+    22.1
+   ],
+   "source": "gemini:sprites-market-30.jpg#12",
+   "atlas": "market",
+   "rect": [
+    1437,
+    1,
+    15,
+    24
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_water_drum_hb.png",
+    "range": 0.99,
+    "size": [
+     2.88,
+     2.88
+    ]
+   }
+  },
+  "mkt_cloth_stack": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.7,
+    0.77
+   ],
+   "height_m": 0.7,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    8.7,
+    16.5
+   ],
+   "source": "gemini:sprites-market-30.jpg#13",
+   "atlas": "market",
+   "rect": [
+    1798,
+    1,
+    20,
+    18
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_cloth_stack_hb.png",
+    "range": 0.73,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_rugs": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.51,
+    1.5
+   ],
+   "height_m": 1.31,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    17.7,
+    31.6
+   ],
+   "source": "gemini:sprites-market-30.jpg#14",
+   "atlas": "market",
+   "rect": [
+    1309,
+    1,
+    43,
+    35
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_rugs_hb.png",
+    "range": 1.38,
+    "size": [
+     4.48,
+     4.48
+    ]
+   }
+  },
+  "mkt_toolbox": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "search",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.6,
+    0.81
+   ],
+   "height_m": 0.68,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    7.0,
+    16.9
+   ],
+   "source": "gemini:sprites-market-30.jpg#15",
+   "atlas": "market",
+   "rect": [
+    1726,
+    1,
+    17,
+    19
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_toolbox_hb.png",
+    "range": 0.71,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_parts_tray": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "salvage",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.81,
+    0.77
+   ],
+   "height_m": 0.7,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    9.3,
+    16.3
+   ],
+   "source": "gemini:sprites-market-30.jpg#16",
+   "atlas": "market",
+   "rect": [
+    1820,
+    1,
+    23,
+    18
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_parts_tray_hb.png",
+    "range": 0.73,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_cable_coil": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "salvage",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.91,
+    0.9
+   ],
+   "height_m": 0.74,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    12.8,
+    18.4
+   ],
+   "source": "gemini:sprites-market-30.jpg#17",
+   "atlas": "market",
+   "rect": [
+    1616,
+    1,
+    26,
+    21
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_cable_coil_hb.png",
+    "range": 0.78,
+    "size": [
+     3.52,
+     3.52
+    ]
+   }
+  },
+  "mkt_batteries": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "salvage",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.81,
+    0.9
+   ],
+   "height_m": 0.77,
+   "footprint_r": 0.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    10.0,
+    19.0
+   ],
+   "source": "gemini:sprites-market-30.jpg#18",
+   "atlas": "market",
+   "rect": [
+    1644,
+    1,
+    23,
+    21
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_batteries_hb.png",
+    "range": 0.81,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_generator": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "power",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.81,
+    1.03
+   ],
+   "height_m": 0.9,
+   "footprint_r": 0.35,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    11.0,
+    22.0
+   ],
+   "source": "gemini:sprites-market-30.jpg#19",
+   "atlas": "market",
+   "rect": [
+    1454,
+    1,
+    23,
+    24
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_generator_hb.png",
+    "range": 0.95,
+    "size": [
+     3.52,
+     3.52
+    ]
+   }
+  },
+  "mkt_radio": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "listen"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.56,
+    0.6
+   ],
+   "height_m": 0.51,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    6.8,
+    12.9
+   ],
+   "source": "gemini:sprites-market-30.jpg#20",
+   "atlas": "market",
+   "rect": [
+    1894,
+    1,
+    16,
+    14
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_radio_hb.png",
+    "range": 0.54,
+    "size": [
+     2.88,
+     2.88
+    ]
+   }
+  },
+  "mkt_helmets_box": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "search",
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.81,
+    0.94
+   ],
+   "height_m": 0.79,
+   "footprint_r": 0.35,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    9.8,
+    19.6
+   ],
+   "source": "gemini:sprites-market-30.jpg#21",
+   "atlas": "market",
+   "rect": [
+    1479,
+    1,
+    23,
+    22
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_helmets_box_hb.png",
+    "range": 0.83,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_boots": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.81,
+    0.81
+   ],
+   "height_m": 0.69,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    12.8,
+    17.2
+   ],
+   "source": "gemini:sprites-market-30.jpg#22",
+   "atlas": "market",
+   "rect": [
+    1745,
+    1,
+    23,
+    19
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_boots_hb.png",
+    "range": 0.72,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_stool": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "sit"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.42,
+    0.6
+   ],
+   "height_m": 0.48,
+   "footprint_r": 0.2,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    4.9,
+    12.3
+   ],
+   "source": "gemini:sprites-market-30.jpg#23",
+   "atlas": "market",
+   "rect": [
+    1912,
+    1,
+    12,
+    14
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_stool_hb.png",
+    "range": 0.5,
+    "size": [
+     2.88,
+     2.88
+    ]
+   }
+  },
+  "mkt_bench": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "sit"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.61,
+    1.62
+   ],
+   "height_m": 1.38,
+   "footprint_r": 0.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    13.4,
+    34.2
+   ],
+   "source": "gemini:sprites-market-30.jpg#24",
+   "atlas": "market",
+   "rect": [
+    1261,
+    1,
+    46,
+    38
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_bench_hb.png",
+    "range": 1.45,
+    "size": [
+     4.48,
+     4.48
+    ]
+   }
+  },
+  "mkt_table_cups": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "sit",
+    "food"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.67,
+    0.94
+   ],
+   "height_m": 0.81,
+   "footprint_r": 0.4,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    9.6,
+    20.0
+   ],
+   "source": "gemini:sprites-market-30.jpg#25",
+   "atlas": "market",
+   "rect": [
+    1504,
+    1,
+    19,
+    22
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_table_cups_hb.png",
+    "range": 0.85,
+    "size": [
+     3.2,
+     3.2
+    ]
+   }
+  },
+  "mkt_pot_burner": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "cook",
+    "food"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.49,
+    0.85
+   ],
+   "height_m": 0.79,
+   "footprint_r": 0.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    7.1,
+    18.5
+   ],
+   "source": "gemini:sprites-market-30.jpg#26",
+   "atlas": "market",
+   "rect": [
+    1690,
+    1,
+    14,
+    20
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_pot_burner_hb.png",
+    "range": 0.83,
+    "size": [
+     2.88,
+     2.88
+    ]
+   }
+  },
+  "mkt_hand_cart": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "push",
+    "cover_low"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.51,
+    1.71
+   ],
+   "height_m": 1.49,
+   "footprint_r": 0.5,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    21.4,
+    35.9
+   ],
+   "source": "gemini:sprites-market-30.jpg#27",
+   "atlas": "market",
+   "rect": [
+    1216,
+    1,
+    43,
+    40
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_hand_cart_hb.png",
+    "range": 1.56,
+    "size": [
+     4.48,
+     4.48
+    ]
+   }
+  },
+  "mkt_potted_plant": {
+   "kind": "plant",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.15,
+   "size_m": [
+    0.49,
+    0.94
+   ],
+   "height_m": 0.8,
+   "footprint_r": 0.25,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    6.8,
+    19.8
+   ],
+   "source": "gemini:sprites-market-30.jpg#28",
+   "atlas": "market",
+   "rect": [
+    1525,
+    1,
+    14,
+    22
    ]
+  },
+  "mkt_work_lamp": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "light"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.88,
+    1.84
+   ],
+   "height_m": 1.64,
+   "footprint_r": 0.2,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    10.8,
+    39.5
+   ],
+   "source": "gemini:sprites-market-30.jpg#29",
+   "atlas": "market",
+   "rect": [
+    1189,
+    1,
+    25,
+    43
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_work_lamp_hb.png",
+    "range": 1.72,
+    "size": [
+     3.52,
+     3.52
+    ]
+   }
+  },
+  "mkt_stall_fruit": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "food",
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.4,
+    4.4
+   ],
+   "height_m": 4.02,
+   "footprint_r": 1.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    34.6,
+    96.0
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#0",
+   "atlas": "market",
+   "rect": [
+    316,
+    1,
+    97,
+    103
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_stall_fruit_hb.png",
+    "range": 4.22,
+    "size": [
+     5.76,
+     5.76
+    ]
+   },
+   "hybrid": "blender proxy (blender/pixel_town/hybrid.py)"
+  },
+  "mkt_stall_spice": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "food",
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.4,
+    4.57
+   ],
+   "height_m": 4.24,
+   "footprint_r": 1.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    45.5,
+    100.2
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#1",
+   "atlas": "market",
+   "rect": [
+    217,
+    1,
+    97,
+    107
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_stall_spice_hb.png",
+    "range": 4.45,
+    "size": [
+     7.04,
+     7.04
+    ]
+   }
+  },
+  "mkt_stall_food": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "food",
+    "cook",
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.4,
+    4.14
+   ],
+   "height_m": 3.77,
+   "footprint_r": 1.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    45.5,
+    90.2
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#2",
+   "atlas": "market",
+   "rect": [
+    689,
+    1,
+    97,
+    97
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_stall_food_hb.png",
+    "range": 3.96,
+    "size": [
+     7.04,
+     7.04
+    ]
+   }
+  },
+  "mkt_stall_water": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "water",
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.61,
+    4.61
+   ],
+   "height_m": 4.25,
+   "footprint_r": 1.4,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    45.0,
+    101.4
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#3",
+   "atlas": "market",
+   "rect": [
+    112,
+    1,
+    103,
+    108
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_stall_water_hb.png",
+    "range": 4.46,
+    "size": [
+     7.36,
+     7.36
+    ]
+   }
+  },
+  "mkt_stall_tools": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "salvage",
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.19,
+    4.19
+   ],
+   "height_m": 3.81,
+   "footprint_r": 1.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    36.9,
+    91.2
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#4",
+   "atlas": "market",
+   "rect": [
+    508,
+    1,
+    91,
+    98
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_stall_tools_hb.png",
+    "range": 4.0,
+    "size": [
+     6.72,
+     6.72
+    ]
+   }
+  },
+  "mkt_stall_clothes": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.19,
+    4.4
+   ],
+   "height_m": 4.1,
+   "footprint_r": 1.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    33.6,
+    97.0
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#5",
+   "atlas": "market",
+   "rect": [
+    415,
+    1,
+    91,
+    103
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_stall_clothes_hb.png",
+    "range": 4.3,
+    "size": [
+     6.72,
+     6.72
+    ]
+   }
+  },
+  "mkt_stall_repair": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "repair",
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.19,
+    4.06
+   ],
+   "height_m": 3.67,
+   "footprint_r": 1.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    30.1,
+    87.9
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#6",
+   "atlas": "market",
+   "rect": [
+    788,
+    1,
+    91,
+    95
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_stall_repair_hb.png",
+    "range": 3.85,
+    "size": [
+     6.72,
+     6.72
+    ]
+   }
+  },
+  "mkt_stall_rugs": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.19,
+    4.06
+   ],
+   "height_m": 3.74,
+   "footprint_r": 1.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    44.0,
+    88.6
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#7",
+   "atlas": "market",
+   "rect": [
+    881,
+    1,
+    91,
+    95
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_stall_rugs_hb.png",
+    "range": 3.93,
+    "size": [
+     6.72,
+     6.72
+    ]
+   }
+  },
+  "mkt_stall_bare": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "sit",
+    "cover_low"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.01,
+    4.19
+   ],
+   "height_m": 3.81,
+   "footprint_r": 1.2,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    36.5,
+    91.2
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#8",
+   "atlas": "market",
+   "rect": [
+    601,
+    1,
+    86,
+    98
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_stall_bare_hb.png",
+    "range": 4.0,
+    "size": [
+     6.4,
+     6.4
+    ]
+   }
+  },
+  "mkt_stall_butcher": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "trade",
+    "food",
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.01,
+    3.97
+   ],
+   "height_m": 3.62,
+   "footprint_r": 1.2,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    44.9,
+    86.6
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#9",
+   "atlas": "market",
+   "rect": [
+    974,
+    1,
+    86,
+    93
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_stall_butcher_hb.png",
+    "range": 3.8,
+    "size": [
+     6.4,
+     6.4
+    ]
+   }
+  },
+  "mkt_shade_seats": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "sit",
+    "shade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.82,
+    5.04
+   ],
+   "height_m": 4.63,
+   "footprint_r": 1.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    54.3,
+    110.3
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#10",
+   "atlas": "market",
+   "rect": [
+    1,
+    1,
+    109,
+    118
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_shade_seats_hb.png",
+    "range": 4.86,
+    "size": [
+     7.68,
+     7.68
+    ]
+   }
+  },
+  "mkt_pallets_tarp": {
+   "kind": "prop",
+   "biomes": [
+    "town",
+    "market"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "cover",
+    "search"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.01,
+    3.42
+   ],
+   "height_m": 3.1,
+   "footprint_r": 1.3,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "anchor": [
+    46.2,
+    74.5
+   ],
+   "source": "gemini:sprites-market-stalls-12.jpg#11",
+   "atlas": "market",
+   "rect": [
+    1062,
+    1,
+    86,
+    80
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/mkt_pallets_tarp_hb.png",
+    "range": 3.26,
+    "size": [
+     6.4,
+     6.4
+    ]
+   }
   }
  },
- "BACKLOG": "heights/normals estimated from pictures; Blender pieces bring real passes (art-backlog.md)"
+ "BACKLOG": "heights/normals estimated from pictures; Blender pieces bring real passes (art-backlog.md)",
+ "MATCHED": "tools/match_gemini.py: light, colour and shadow cards matched to the game's pieces (2026-12-23)"
 }
