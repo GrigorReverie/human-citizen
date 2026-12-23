@@ -6,6 +6,7 @@ var SHOTS := [
 	["parked_3d", {"t": "19.0", "at": "-11,37", "zoom": "30", "rover3d": "1"}, ""],
 	["parked_nomerge", {"t": "19.0", "at": "-11,37", "zoom": "30", "merge": "0"}, ""],
 	["squad_aboard", {"t": "16.5", "at": "-11,37", "zoom": "24"}, "mount"],
+	["squad_close", {"t": "15", "at": "-11,37", "zoom": "13"}, "mount"],
 	["drive_day", {"t": "11", "drive": "1", "zoom": "40"}, "drive"],
 	["drive_night", {"t": "21.6", "drive": "1", "zoom": "36"}, "drive"],
 	["creek_ford", {"t": "9.5", "drive": "1", "rover_at": "300,222", "rover_h": "-1.5708", "zoom": "34"}, "ford"],
