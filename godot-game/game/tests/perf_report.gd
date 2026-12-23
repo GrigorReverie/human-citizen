@@ -5,7 +5,7 @@ extends SceneTree
 var main
 var f := 0
 var spots := [["pad", Vector2(-12, 38)], ["halden", Vector2(100, -20)], ["forest", Vector2(1880, 150)],
-	["wreck", Vector2(1060, -230)], ["creek", Vector2(140, 250)]]
+	["wreck", Vector2(1060, -230)], ["creek", Vector2(140, 250)], ["farm", Vector2(119, 32)]]
 var si := 0
 var t0 := 0
 var frames := 0

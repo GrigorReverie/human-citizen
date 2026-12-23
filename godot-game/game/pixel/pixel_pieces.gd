@@ -18,6 +18,10 @@ var _quad: QuadMesh
 var _cone: Mesh
 var _dome: Mesh
 var _post: Mesh
+var _split := 0.0
+var _cells: Array = []            # split chunks: [node, centre (x, z), atlas or "", card material or null, card picture]
+var _atlas_on := {}               # atlas -> its pictures are loaded
+var _atlas_idle := {}             # atlas -> seconds nothing near has used it
 var _cur := {}                   # atlas -> Array of [Transform3D, Color, Color] while a chunk is being filled
 var _cur_sh := {"cone": [], "dome": [], "post": []}
 var _cur_key: Variant = null
@@ -60,9 +64,7 @@ func _init() -> void:
 	for a in lib["atlases"]:
 		var m := ShaderMaterial.new()
 		m.shader = SHADER_CUT if str(a).ends_with("_cut") else SHADER
-		m.set_shader_parameter("col", load(lib["atlases"][a]["col"]))
-		m.set_shader_parameter("nh", load(lib["atlases"][a]["nh"]))
-		mats[a] = m
+		mats[a] = m          # (its pictures are loaded when a batch first uses them: _need)
 	_quad = QuadMesh.new()
 	_quad.size = Vector2(1, 1)
 	_quad.center_offset = Vector3(0, 0.5, 0)
@@ -108,8 +110,12 @@ func caster(p: Vector3, r: float, h: float) -> void:
 		_cur_sh["dome"].append(Transform3D(Basis.from_scale(Vector3(r, h, r)), p - Vector3(0, 0.05, 0)))
 
 
-func begin_chunk(key: Variant) -> void:
+## split_m > 0: the chunk's pieces are grouped by ground cell (split_m metres) into their own batches and cards, which
+## stream() shows and hides by distance (the valley-wide "fixed" chunk: its far landmarks no longer hold their
+## pictures in video memory everywhere)
+func begin_chunk(key: Variant, split_m := 0.0) -> void:
 	_cur_key = key
+	_split = split_m
 	_cur = {}
 	_cur_sh = {"cone": [], "dome": [], "post": []}
 	_cur_cards = []
@@ -142,10 +148,13 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 	var custom := Color(float(r[0]) / sz[0], float(r[1]) / sz[1], float(r[2]) / sz[0], float(r[3]) / sz[1])
 	var hgt: float = float(d["height_m"]) * k
 	var colr := Color(float(d["sway"]) * sway_k, randf(), anchor, clampf(hgt / 64.0, 0.0, 1.0))
-	if not _cur.has(at):
-		_cur[at] = []
-	_cur[at].append([Transform3D(b, o), colr, custom])
-	_cur_obs.append([id, p, k, at, _cur[at].size() - 1])
+	var ak := at
+	if _split > 0.0:
+		ak = "%s|%d,%d" % [at, floori(p.x / _split), floori(p.z / _split)]
+	if not _cur.has(ak):
+		_cur[ak] = []
+	_cur[ak].append([Transform3D(b, o), colr, custom])
+	_cur_obs.append([id, p, k, ak, _cur[ak].size() - 1])
 	if POLES.has(id):
 		var pr: Array = POLES[id]
 		poles[Vector2i(roundi(p.x * 10.0), roundi(p.z * 10.0))] = Vector4(p.x, p.z, pr[0] * k, p.y + pr[1] * k)
@@ -187,13 +196,19 @@ func end_chunk() -> Node3D:
 			mm.set_instance_transform(i, list[i][0])
 			mm.set_instance_color(i, list[i][1])
 			mm.set_instance_custom_data(i, list[i][2])
+		var real: String = String(at).get_slice("|", 0)
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
-		mi.material_override = mats[at]
+		mi.material_override = mats[real]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 40.0
 		mi.set_meta("atlas", at)
+		mi.set_meta("real_atlas", real)
 		node.add_child(mi)
+		_need(real)
+		if String(at).contains("|"):
+			var cs: PackedStringArray = String(at).get_slice("|", 1).split(",")
+			_cells.append([mi, (Vector2(float(cs[0]), float(cs[1])) + Vector2(0.5, 0.5)) * _split, real, null, ""])
 	if hmat != null:
 		for kind in ["cone", "dome", "post"]:
 			var ts: Array = _cur_sh[kind]
@@ -219,6 +234,8 @@ func end_chunk() -> Node3D:
 			var cm := ShaderMaterial.new()
 			cm.shader = SHIP_HEIGHT
 			cm.set_shader_parameter("hb", load(top["img"]))
+			if _split > 0.0:
+				_cells.append([null, Vector2(cd[1].x, cd[1].z), "", cm, String(top["img"])])
 			cm.set_shader_parameter("y0", cd[1].y)
 			cm.set_shader_parameter("range", float(top["range"]) * cd[2])
 			# a mirrored picture (flip) is mirrored across the camera's depth line: on the card that swaps x and z
@@ -235,6 +252,8 @@ func end_chunk() -> Node3D:
 				# the lowest surface per cell), so light passes under an arch's span or an awning
 				var um := cm.duplicate() as ShaderMaterial
 				um.set_shader_parameter("bottom", 1.0)
+				if _split > 0.0:
+					_cells.append([null, Vector2(cd[1].x, cd[1].z), "", um, String(top["img"])])
 				var ucard := MeshInstance3D.new()
 				ucard.mesh = pl
 				ucard.layers = 2
@@ -248,6 +267,7 @@ func end_chunk() -> Node3D:
 		obs[_cur_key] = _cur_obs
 	_cur_obs = []
 	_cur = {}
+	_split = 0.0
 	_cur_key = null
 	return node
 
@@ -277,6 +297,63 @@ func _has_under(path: String) -> bool:
 					break
 		_under[path] = any
 	return _under[path]
+
+
+## an atlas's pictures, loaded the first time something uses them (and again after stream() let them go)
+func _need(a: String) -> void:
+	_atlas_idle[a] = 0.0
+	if _atlas_on.get(a, false) or not mats.has(a) or not lib["atlases"].has(a):
+		return
+	var m: ShaderMaterial = mats[a]
+	m.set_shader_parameter("col", load(lib["atlases"][a]["col"]))
+	m.set_shader_parameter("nh", load(lib["atlases"][a]["nh"]))
+	_atlas_on[a] = true
+
+
+## Grigor 12-23 (video memory 255-260 MB at Halden and the farm, budget 256): every atlas and every landmark's shadow
+## card used to stay in video memory wherever he was, the forest's and the wreck's 1 km away included. Now the split
+## chunk's cells show within reach (+ a margin), cards far away let their picture go, and an atlas nothing near has
+## used for 8 s lets its pictures go too (loaded again, ahead of time, when he comes back within reach + 250 m).
+var _stream_t := 0.0
+func stream(focus: Vector2, reach: float, dt: float) -> void:
+	_stream_t += dt
+	if _stream_t < 0.25:
+		return
+	dt = _stream_t
+	_stream_t = 0.0
+	var near_atlas := {}
+	for e in _cells:
+		var d: float = (e[1] as Vector2).distance_to(focus)
+		if e[0] != null:
+			var mi: MultiMeshInstance3D = e[0]
+			if not is_instance_valid(mi):
+				continue
+			mi.visible = d < reach + 160.0
+			if d < reach + 250.0:
+				near_atlas[e[2]] = true
+		elif e[3] != null:
+			var cm: ShaderMaterial = e[3]
+			var want: bool = d < reach + 200.0
+			var has: bool = cm.get_shader_parameter("hb") != null
+			if want and not has:
+				cm.set_shader_parameter("hb", load(String(e[4])))
+			elif not want and has and d > reach + 300.0:
+				cm.set_shader_parameter("hb", null)
+	for k in chunks:
+		for c in chunks[k].get_children():
+			if c is MultiMeshInstance3D and c.has_meta("real_atlas") and not String(c.get_meta("atlas")).contains("|"):
+				near_atlas[c.get_meta("real_atlas")] = true
+	for a in near_atlas:
+		_need(a)
+	for a in _atlas_on.keys():
+		if not _atlas_on[a] or near_atlas.has(a):
+			continue
+		_atlas_idle[a] = float(_atlas_idle.get(a, 0.0)) + dt
+		if _atlas_idle[a] > 8.0:
+			var m: ShaderMaterial = mats[a]
+			m.set_shader_parameter("col", null)
+			m.set_shader_parameter("nh", null)
+			_atlas_on[a] = false
 
 
 func drop_chunk(key: Variant) -> void:

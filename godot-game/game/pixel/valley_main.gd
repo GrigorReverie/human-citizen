@@ -350,6 +350,7 @@ func _stream() -> void:
 	var view: float = rig.camera.size
 	ground.follow(fc, view)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
+	pieces.stream(fc, reach, get_process_delta_time())
 	var small := view < 150.0
 	var want := {}
 	var r := int(ceil(reach / ValleyScatter.CH)) + 1

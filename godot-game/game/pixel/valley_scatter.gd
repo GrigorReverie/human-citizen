@@ -220,7 +220,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	var lamps := []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
-	p.begin_chunk("fixed")
+	p.begin_chunk("fixed", 200.0)      # (12-23: grouped by 200 m cell, streamed by distance: video memory)
 	var Y := func(x: float, z: float) -> float: return g.height_at(x, z)
 	# landmarks on the rims (Wren: the mesa is "the Anvil", the arch "Widow's Gate")
 	p.add("mesa_butte", Vector3(ValleyMap.MESA.x, Y.call(ValleyMap.MESA.x, ValleyMap.MESA.y), ValleyMap.MESA.y), 1.0)

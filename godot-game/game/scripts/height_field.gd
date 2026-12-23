@@ -102,10 +102,12 @@ func _build_mask() -> void:
 	RenderingServer.global_shader_parameter_set("hf_mask", soft_vp.get_texture())
 
 
-## the sun moved: the still shadows must be baked again (live march until then)
+## the sun moved: the still shadows must be baked again. Grigor 12-23 (video, "some sort of flickering"): every ~2 s,
+## as the sun crept on, the mask was dropped for the bake's two frames and the live march drew them instead (on the
+## phone a coarser march: shadows thinned and came back, a blink). The old mask is only 0.01 of sun away, so it stays
+## in use until the new one is drawn (the bake renders before the main view in its frame).
 func sun_changed() -> void:
 	_mask_wait = 2
-	_mask_ok = false
 
 
 func _pass(top: bool) -> SubViewport:
