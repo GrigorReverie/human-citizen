@@ -554,8 +554,8 @@ func _cave_props(lamps: Array, Y: Callable) -> void:
 	put.call("cav_skeleton", 700.0, 40.0)
 
 
-## round 11 market (PC-rendered): a traders' square north of the road between the pad and town (shade stall, food
-## cart, grill, water drums, a tarped stack under a lantern string, laundry behind), a notice board by the office.
+## round 11 market: a traders' square north of the road between the pad and town, a lantern string over its mouth,
+## laundry behind, a notice board by the office; stalls and clutter from Grigor's Gemini market sheets (12-23)
 func _market(lamps: Array, Y: Callable) -> void:
 	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
 		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
@@ -566,13 +566,30 @@ func _market(lamps: Array, Y: Callable) -> void:
 	put.call("mkt_lanterns", m.x, m.y + 8.5)
 	for lx in [m.x - 2.0, m.x + 2.0]:
 		lamps.append([Vector3(lx, Y.call(lx, m.y + 8.5) + 2.6, m.y + 8.7), Color(1.0, 0.74, 0.40) * 0.7, 6.0, 0.0, false, true])
-	put.call("mkt_awning", m.x - 3.0, m.y + 4.0)
-	solids.append(Rect2(m.x - 3.0 - 1.3, m.y + 4.0 + 0.55 - 0.3, 2.6, 0.6))     # the stall's counter
-	put.call("mkt_foodcart", m.x + 2.5, m.y + 4.5, 1.8, 0.9)
-	put.call("mkt_grill", m.x - 1.0, m.y - 1.5, 0.9, 0.7)
-	lamps.append([Vector3(m.x - 1.0, Y.call(m.x - 1.0, m.y - 1.5) + 1.1, m.y - 1.2), Color(1.0, 0.50, 0.20) * 0.55, 4.0, 0.0])
-	put.call("mkt_barrels", m.x + 5.0, m.y - 1.0, 2.6, 1.0)
-	put.call("mkt_tarpstack", m.x - 5.5, m.y - 2.0, 2.4, 1.4)
+	# Grigor 12-23: the market's stalls and clutter are his Gemini sheets (matched to the game's light). Two rows of
+	# stalls face south across a 2.5 m aisle that opens onto the road; clutter sits in front of the stall that sells it
+	var row_a := m.y - 3.6
+	var row_b := m.y + 3.4
+	for st in [["mkt_stall_fruit", -4.9, false], ["mkt_stall_spice", -1.5, false], ["mkt_stall_food", 2.0, false], ["mkt_stall_water", 5.4, true]]:
+		put.call(st[0], m.x + st[1], row_a, 3.0, 2.0, st[2])
+	lamps.append([Vector3(m.x + 2.0, Y.call(m.x + 2.0, row_a) + 1.1, row_a + 0.6), Color(1.0, 0.50, 0.20) * 0.55, 4.0, 0.0])
+	for st in [["mkt_shade_seats", -4.6, false], ["mkt_stall_tools", 1.4, true], ["mkt_stall_repair", 4.9, false]]:
+		put.call(st[0], m.x + st[1], row_b, 3.0, 2.0, st[2])
+	# clutter at the stall fronts (the aisle side) and along the aisle
+	var front := row_a + 1.6
+	for c in [["mkt_crate_fruit", -5.8, 0.0], ["mkt_crate_greens", -5.0, 0.15], ["mkt_crate_roots", -4.1, 0.0],
+			["mkt_sack_spice", -2.2, 0.1], ["mkt_sack_grain", -1.5, -0.05], ["mkt_spice_tray", -0.7, 0.1],
+			["mkt_bread_basket", 1.2, 0.15], ["mkt_pot_burner", 2.9, 0.1], ["mkt_jars", 4.4, 0.1], ["mkt_water_jug", 6.3, 0.2],
+			["mkt_water_drum", 6.9, -0.4]]:
+		put.call(c[0], m.x + c[1], front + c[2], 0.6, 0.5)
+	for c in [["mkt_table_cups", -4.4, -1.6], ["mkt_stool", -5.3, -1.5], ["mkt_stool", -3.6, -1.4], ["mkt_bench", -6.4, -0.2],
+			["mkt_toolbox", 0.4, -1.5], ["mkt_parts_tray", 1.3, -1.6], ["mkt_cable_coil", 2.3, -1.5], ["mkt_batteries", 3.9, -1.6],
+			["mkt_radio", 4.8, -1.5], ["mkt_generator", 6.0, -1.4], ["mkt_work_lamp", 6.8, -1.2]]:
+		put.call(c[0], m.x + c[1], row_b + c[2], 0.5, 0.4)
+	put.call("mkt_hand_cart", m.x - 7.6, m.y - 0.3, 1.5, 0.8)
+	put.call("mkt_potted_plant", m.x + 7.4, row_b + 1.2)
+	put.call("mkt_sacks_stack", m.x - 7.4, row_a + 0.4, 1.0, 0.8)
+	put.call("mkt_pallets_tarp", m.x - 5.0, m.y - 7.8, 2.8, 2.4)
 	put.call("mkt_laundry", m.x + 3.0, m.y - 8.0)
 	put.call("mkt_notice", 82.0, -21.5, 1.8, 0.3)
 

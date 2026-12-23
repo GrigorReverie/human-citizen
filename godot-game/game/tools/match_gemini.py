@@ -68,10 +68,10 @@ def match_colour(col, d):
     w = ndimage.gaussian_filter(am.astype(np.float32), 6)
     blur = ndimage.gaussian_filter(np.where(am, lum, 0), 6) / np.maximum(w, 1e-3)
     big = np.clip(blur / max(lum[am].mean(), 1.0), 0.6, 1.7)
-    rgb = rgb / big[..., None] ** DELIGHT
+    rgb = rgb / big[..., None] ** (DELIGHT * 0.5 if d["atlas"] == "market" else DELIGHT)
     lab = rgb2lab(np.clip(rgb / 255.0, 0, 1))
     d["_mean"] = lab[am].mean(0)
-    g = group(d["_name"], d)
+    g = None if d["atlas"] == "market" else group(d["_name"], d)     # market pieces keep their own colours
     if g is not None:
         tgt, k = g
         m = lab[am].mean(0)
@@ -98,7 +98,7 @@ def steepen(nh):
 def top_card(col, d):
     """straight-down heights from the picture's outline: each picture column (along the camera's right) stands as a
     ridge as tall as its skyline, as deep as its ground contact shows (at least the footprint), rounded for rocks,
-    sheer for landmarks. R = height / range, A = coverage, rows north at the top, columns east (game axes)."""
+    sheer for landmarks. R = top height / range, G = underside height / range (0 = solid to the ground), A = coverage, rows north at the top, columns east (game axes)."""
     am = col[..., 3] > 128
     h_px, w_px = am.shape
     mpp = float(d["m_per_px"])
@@ -116,7 +116,7 @@ def top_card(col, d):
     min_dep = max(foot * 0.55, width * (0.17 if kind == "landmark" else 0.38))
     uc = ((cols.max() + cols.min() + 1) * 0.5 - ax) * mpp
     hw = width * 0.5
-    us, hs, ds, cs = [], [], [], []
+    us, hs, ds, cs, lows = [], [], [], [], []
     for x in cols:
         ys = np.where(am[:, x])[0]
         u = (x + 0.5 - ax) * mpp
@@ -127,11 +127,20 @@ def top_card(col, d):
         cen = -near + dep                               # the body runs back from its front contact
         far = cen + dep
         hh = (top - far * sp) / cp if kind == "landmark" else (top - max(cen, 0.0) * sp) / cp
+        # the underside: if the column is see-through just above its ground contact (under an awning, a span,
+        # between legs), the lowest picture part above that gap; G of the card, for a two-layer height buffer
+        low = 0.0
+        col_m = am[ys.min():ys.max() + 1, x]
+        holes = np.where(~col_m)[0]
+        if len(holes) and holes.max() > len(col_m) * 0.5:
+            first_gap_top = ys.min() + holes.min()
+            low = max((ay - first_gap_top) * mpp / cp, 0.0) if (ys.max() - (ys.min() + holes.max())) < 6 else 0.0
         us.append(u)
         hs.append(min(max(hh, 0.0), float(d["height_m"])))
+        lows.append(min(low, hs[-1]))
         ds.append(dep)
         cs.append(cen)
-    us, hs, ds, cs = np.array(us), np.array(hs), np.array(ds), np.array(cs)
+    us, hs, ds, cs, lows = np.array(us), np.array(hs), np.array(ds), np.array(cs), np.array(lows)
     hs = ndimage.uniform_filter1d(hs, 3)
     ds = ndimage.uniform_filter1d(ds, 5)
     cs = ndimage.uniform_filter1d(cs, 5)
@@ -148,9 +157,11 @@ def top_card(col, d):
     inside = (np.abs(V - Cn) < D) & (U >= us.min()) & (U <= us.max())
     f = np.clip(1.0 - ((V - Cn) / np.maximum(D, 1e-3)) ** 2, 0, 1)
     H = H * f ** (0.08 if kind == "landmark" else 0.45)
+    L = np.minimum(np.interp(U, us[order], lows[order], left=0, right=0), H)
     cov = inside & (H > 0.05)
     img = np.zeros((n, n, 4), np.uint8)
     img[..., 0] = np.clip(H / rng * 255.0, 0, 255).astype(np.uint8)
+    img[..., 1] = np.clip(L / rng * 255.0, 0, 255).astype(np.uint8)
     img[..., 3] = np.where(cov, 255, 0).astype(np.uint8)
     return img, n, rng
 

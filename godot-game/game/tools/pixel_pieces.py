@@ -27,6 +27,10 @@ M_PER_PX = 0.08          # target art density: 8 cm per texel (closest zoom show
 # so a 0.8 m crate keeps its painted detail (at 8 cm it was a 10-pixel blob)
 SHEET_MPP = {"sprites-market-30.jpg": 0.035, "sprites-market-stalls-12.jpg": 0.06}
 _mpp = [M_PER_PX]
+# sheets that keep their own colours (Grigor 12-23 on the market: keep more of the stalls' colour): no hue pull to the
+# land palette, full chroma, more colours per piece
+SHEET_OWN_COLOUR = {"sprites-market-30.jpg", "sprites-market-stalls-12.jpg"}
+_own = [False]
 COS_P = math.cos(math.radians(35.0))   # a vertical metre shows this tall on screen (camera 35 deg down)
 
 # name, kind, size key ("h" = real height in m, "w" = real width in m), value, biomes, mechanics, sway, footprint r (m)
@@ -342,8 +346,14 @@ def build_piece(rgb, mask, spec):
     mean = lum[am].mean() if am.any() else 128
     big_shade = blur / max(mean, 1)
     c = c / np.clip(big_shade, 0.55, 1.8)[..., None] ** 0.4
-    c = game_grade(c, am)
-    c = quantize(c, am, int(np.clip(am.sum() / 160, 8, 24)))
+    if _own[0]:
+        lum0 = c @ np.array([0.3, 0.59, 0.11], np.float32)
+        lm0 = lum0[am].mean() if am.any() else 128.0
+        c = lm0 + (c - lm0) * 0.95                   # a touch softer, its own hues and chroma
+        c = quantize(c, am, int(np.clip(am.sum() / 90, 12, 32)))
+    else:
+        c = game_grade(c, am)
+        c = quantize(c, am, int(np.clip(am.sum() / 160, 8, 24)))
     # pseudo height: dome from the silhouette + painted detail
     dist = ndimage.distance_transform_edt(am)
     dome = np.sqrt(np.clip(dist / max(dist.max(), 1), 0, 1))
@@ -411,6 +421,7 @@ def main():
         sheet = np.asarray(Image.open(os.path.join(src, fname)).convert("RGB")).astype(np.float32)
         cells = cut(sheet, rows, cols)
         _mpp[0] = SHEET_MPP.get(fname, M_PER_PX)
+        _own[0] = fname in SHEET_OWN_COLOUR
         for i, spec in enumerate(specs):
             if cells[i] is None:
                 print("missing", spec[0])
