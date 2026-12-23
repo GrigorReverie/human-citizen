@@ -24,9 +24,23 @@ const STANCES := ["relaxed", "sneak", "combat"]
 const FORMS := ["line", "column", "wedge", "spread"]
 const ROES := ["hold", "return", "will"]
 const ROE_NAME := {"hold": "HOLD FIRE", "return": "RETURN FIRE", "will": "AT WILL"}
-const SHOUTS := [["onme", "ON ME", "On me!"], ["hold", "HOLD HERE", "Hold here!"], ["target", "MY TARGET", "On my target!"],
-	["cover", "TAKE COVER", "Take cover!"]]
+## Grigor 12-23 15:42Z: shouts that fit the moment; each keeps its own direction so a flick finds it without looking.
+## [id, chip, his words]. Slot = place round the button: 0 regroup on him, 1 stay put / cover, 2 the special job, 3 the extra.
+const SHOUT_SETS := {
+	"explore": [["onme", "ON ME", "On me!"], ["hold", "WAIT HERE", "Wait here."], ["scan", "SCAN HERE", "Kaia, scan here."], ["spread", "SPREAD OUT", "Spread out!"]],
+	"fight": [["fallback", "FALL BACK", "Fall back!"], ["cover", "TAKE COVER", "Take cover!"], ["target", "MY TARGET", "On my target!"], ["coverme", "COVER ME", "Cover me!"]],
+	"ride": [["onme", "ON ME", "On me!"], ["guard", "GUARD IT", "Guard her."], ["mount", "MOUNT UP", "Mount up!"], ["load", "LOAD UP", "Load up!"]],
+	"hurt": [["fallback", "FALL BACK", "Fall back!"], ["cover", "COVER US", "Cover us!"], ["medic", "MEDIC", "Medic!"], ["coverme", "COVER ME", "Cover me!"]],
+}
+var SHOUTS: Array = SHOUT_SETS["explore"]
 const SHOUT_ANG := [172.0, 203.0, 235.0, 268.0]   # degrees round the button (screen: 180 = left, 270 = up)
+const FLICK := 26.0                  # points of drag from the button that read as a flick toward a shout
+## the crew answer: [line, hand signal] (signals: wave = come on, palm = stop, point, fist = got it, down = get low)
+const ANSWERS := {"onme": ["Coming.", "wave"], "hold": ["Holding.", "palm"], "scan": ["On it. Cover me.", "point"],
+	"spread": ["Spreading out.", "fist"], "fallback": ["Falling back!", "wave"], "cover": ["Getting low!", "down"],
+	"target": ["Got him.", "point"], "coverme": ["Covering you, go!", "fist"], "guard": ["We'll watch her.", "palm"],
+	"mount": ["Mounting up.", "fist"], "load": ["Loading.", "fist"], "medic": ["Coming to you!", "wave"]}
+var signals := []                    # [{node, kind, t}] hand signals drawn over a crew member's head
 const SHOUT_R := 125.0               # points
 const SAY := {"guard": "Going to hold the spot and guard it.", "watch": "Going to watch from there.", "look": "Going to look around there.",
 	"scan": "Going to scan there.", "hunt": "Going to clear that area.", "cover": "Going to take cover there.", "ship": "Going there, then back to the ship."}
@@ -334,6 +348,7 @@ func _all_label() -> String:
 func shout_open() -> void:
 	shout = true
 	shout_pick = ""
+	SHOUTS = SHOUT_SETS[moment()]
 	if Input.has_method("vibrate_handheld"):
 		Input.vibrate_handheld(15)
 
@@ -346,8 +361,36 @@ func _shout_spots() -> Array:
 	return out
 
 
+## what's going on decides the four shouts: someone hurt > a fight > by the rover or the Brask > exploring
+func moment() -> String:
+	var cb = combat()
+	var rl = hud.main.play.get("roles")
+	var down: bool = cb != null and not (cb.crew_down as Dictionary).is_empty()
+	if down or (rl != null and rl._hurt() and (cb == null or cb.in_fight() or hud.main.play.body.wound > 0.25)):
+		return "hurt"
+	if cb != null and cb.in_fight():
+		return "fight"
+	var m = hud.main
+	var cp: Vector3 = m.captain.global_position
+	if m.rover != null and not m.rover.aboard and m.rover.global_position.distance_to(cp) < 12.0:
+		return "ride"
+	return "explore"
+
+
 func shout_hover(p: Vector2) -> void:
 	shout_pick = ""
+	var v := p - btn_c
+	if v.length() > V3Style.pt(FLICK):
+		# a flick: the way the finger went picks the shout, however far it went
+		var ang := fposmod(rad_to_deg(v.angle()), 360.0)
+		var best := 999.0
+		for i in SHOUTS.size():
+			var da := absf(fposmod(ang - SHOUT_ANG[i] + 180.0, 360.0) - 180.0)
+			if da < best and da < 26.0:
+				best = da
+				shout_pick = SHOUTS[i][0]
+		if shout_pick != "":
+			return
 	var spots := _shout_spots()
 	var bd := V3Style.pt(48)
 	for i in spots.size():
@@ -371,12 +414,83 @@ func do_shout(id: String) -> String:
 	var pl = hud.main.play
 	var m = hud.main
 	var words := ""
-	for s in SHOUTS:
-		if s[0] == id:
-			words = s[2]
+	for st in SHOUT_SETS.values():
+		for s in st:
+			if s[0] == id:
+				words = s[2]
 	var fight: bool = cb != null and cb.in_fight()
 	var line := ""
+	var cp: Vector3 = m.captain.global_position
+	cr.quiet = true
+	line = _shout_do(id, cr, cb, pl, m, fight, cp)
+	cr.quiet = false
+	if line == "" and not id in ["onme", "hold", "cover", "fallback", "medic"]:
+		return ""
+	hud.say(m.captain, "", words, 2.2)
+	_answer(id, _who)
+	return line
+
+
+var _who := ""
+func _shout_do(id: String, cr, cb, pl, m, fight: bool, cp: Vector3) -> String:
+	var line := ""
+	var who := ""
 	match id:
+		"fallback":
+			if cb != null:
+				cb.set_tactic("")
+			line = pl.press("crew_all:come")
+		"scan":
+			cr.sel = {}
+			for e in cr.squad():
+				if not bool(e.get("down", false)) and not bool(e.get("in_rover", false)):
+					cr.sel[String(e["name"])] = true
+			if cr.sel.is_empty():
+				hud.toast("No one out to send.")
+				return ""
+			line = cr.send(Vector2(cp.x, cp.z) + m.captain.facing * 2.0, Vector2.ZERO, "scan", 1.2)
+			for n in cr.act:
+				if cr.act[n] == "going to scan":
+					who = n
+		"spread":
+			cr.sel = {}
+			for e in cr.squad():
+				if not bool(e.get("down", false)) and not bool(e.get("in_rover", false)):
+					cr.sel[String(e["name"])] = true
+			var f2: Vector2 = m.captain.facing
+			line = cr.send(Vector2(cp.x, cp.z) + f2 * 3.0, f2, "watch", 3.6)
+			cr.sel = {}
+		"coverme":
+			line = cb.set_tactic("suppress") if cb != null and fight else pl.press("crew_all:hold")
+		"guard":
+			var rp: Vector3 = m.rover.global_position
+			cr.sel = {}
+			for e in cr.squad():
+				if not bool(e.get("down", false)) and not bool(e.get("in_rover", false)):
+					cr.sel[String(e["name"])] = true
+			line = cr.send(Vector2(rp.x, rp.z), Vector2(cp.x - rp.x, cp.z - rp.z).normalized() * -1.0, "guard", 3.0)
+			cr.sel = {}
+		"mount":
+			m.rover.mount_up()
+			line = "Mount up."
+			who = "Rook"
+		"load":
+			var rl = pl.get("roles")
+			line = rl.press("role_load") if rl != null else ""
+			if line == "":
+				line = "Nothing to load."
+			who = "Odile"
+		"medic":
+			var rl = pl.get("roles")
+			var med := "Sefu" if rl.skill("Sefu", "medic") > 0.9 and cr.orders.has("Sefu") else "Mira"
+			who = med
+			var dn := ""
+			if cb != null:
+				for q in cb.crew_down:
+					if q != med:
+						dn = q
+						break
+			line = rl.press("role_revive:%s:%s" % [med, dn]) if dn != "" else rl.press("role_treat:" + med)
 		"onme":
 			line = pl.press("crew_all:follow")
 			if fight:
@@ -404,8 +518,42 @@ func do_shout(id: String) -> String:
 					cr.send(Vector2(nd.global_position.x, nd.global_position.z), Vector2.ZERO, "cover")
 				cr.sel = {}
 				line = "Taking cover."
-	hud.say(m.captain, "", words, 2.2)
+	_who = who
 	return line
+
+
+## the crew answer him: one of them (the one it's for, else the nearest) says a short line and gives a hand signal
+func _answer(id: String, who := "") -> void:
+	var cr = crew()
+	var cp: Vector3 = hud.main.captain.global_position
+	if who == "" or cr.node_of(who) == null or not cr.node_of(who).visible:
+		who = ""
+		var bd := INF
+		for e in cr.squad():
+			var nd: Node3D = e.get("node")
+			if nd == null or not nd.visible or bool(e.get("down", false)) or bool(e.get("in_rover", false)):
+				continue
+			var d := nd.global_position.distance_to(cp)
+			if d < bd and d < 60.0:
+				bd = d
+				who = String(e["name"])
+	if who == "" or not ANSWERS.has(id):
+		return
+	var nd: Node3D = cr.node_of(who)
+	var a: Array = ANSWERS[id]
+	signals = signals.filter(func(sg): return sg["node"] != nd)
+	signals.append({"node": nd, "kind": a[1], "t": 1.6})
+	var line: String = a[0]
+	get_tree_safe_timer(0.45, func(): hud.say(nd, who, line, 2.4))
+
+
+## a short delay with no node of our own (the crew answer a beat after his shout)
+func get_tree_safe_timer(s: float, f: Callable) -> void:
+	var tr: SceneTree = hud.get_tree()
+	if tr == null:
+		f.call()
+		return
+	tr.create_timer(s, true, false, true).timeout.connect(f)
 
 
 # ------------------------------------------------------------------ COMMAND orders
@@ -739,6 +887,7 @@ func draw(c, delta: float) -> void:
 		_draw_button(c)
 	if shout:
 		_draw_shout(c)
+	_draw_signals(c, delta / maxf(Engine.time_scale, 0.01))
 	if not cmd:
 		return
 	_draw_cmd_world(c)
@@ -760,6 +909,53 @@ func _draw_button(c) -> void:
 		if bool(sq[i].get("in_rover", false)):
 			col = V3Style.a(V3Style.TEXT, 0.4)
 		c.draw_circle(btn_c + Vector2((i - (sq.size() - 1) * 0.5) * pt * 8, pt * 9), pt * 2.6, col)
+
+
+## hand signals: a small hand drawn just over the head, a quick pop then a fade (no text, reads at a glance)
+func _draw_signals(c, dt: float) -> void:
+	if signals.is_empty():
+		return
+	var cam: Camera3D = hud.main.rig.camera
+	var pt := V3Style.unit
+	var keep := []
+	for sg in signals:
+		sg["t"] = float(sg["t"]) - dt
+		var nd: Node3D = sg["node"]
+		if float(sg["t"]) <= 0.0 or nd == null or not is_instance_valid(nd) or not nd.visible:
+			continue
+		keep.append(sg)
+		var age := 1.6 - float(sg["t"])
+		var al := clampf(float(sg["t"]) / 0.4, 0.0, 1.0)
+		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - age / 0.18)
+		var sp := cam.unproject_position(nd.global_position + Vector3(0, 2.35, 0))
+		var r := pt * 6.5 * pop
+		c.draw_circle(sp, r + pt * 1.5, V3Style.a(V3Style.SMOKE, 0.78 * al))
+		var col := V3Style.a(V3Style.AMBER, al)
+		var w := maxf(1.0, pt * 1.3)
+		match String(sg["kind"]):
+			"palm":           # flat hand up: stop / hold
+				c.draw_rect(Rect2(sp + Vector2(-r * 0.38, -r * 0.15), Vector2(r * 0.76, r * 0.7)), col, false, w)
+				for k in 4:
+					var x := -r * 0.3 + k * r * 0.2
+					c.draw_line(sp + Vector2(x, -r * 0.15), sp + Vector2(x, -r * 0.62), col, w)
+			"fist":           # raised fist: got it
+				c.draw_rect(Rect2(sp + Vector2(-r * 0.38, -r * 0.45), Vector2(r * 0.76, r * 0.6)), col, false, w)
+				c.draw_line(sp + Vector2(0, r * 0.15), sp + Vector2(0, r * 0.62), col, w)
+			"point":          # pointing: there
+				c.draw_line(sp + Vector2(-r * 0.55, r * 0.2), sp + Vector2(r * 0.6, -r * 0.2), col, w)
+				c.draw_line(sp + Vector2(r * 0.6, -r * 0.2), sp + Vector2(r * 0.25, -r * 0.45), col, w)
+				c.draw_line(sp + Vector2(r * 0.6, -r * 0.2), sp + Vector2(r * 0.35, r * 0.12), col, w)
+			"down":           # palm pressed down: get low
+				c.draw_line(sp + Vector2(-r * 0.55, -r * 0.1), sp + Vector2(r * 0.55, -r * 0.1), col, w)
+				c.draw_line(sp + Vector2(0, -r * 0.1), sp + Vector2(0, r * 0.55), col, w)
+				c.draw_line(sp + Vector2(-r * 0.25, r * 0.3), sp + Vector2(0, r * 0.55), col, w)
+				c.draw_line(sp + Vector2(r * 0.25, r * 0.3), sp + Vector2(0, r * 0.55), col, w)
+			_:                # wave: come on (an arc of the arm)
+				var sw := sin(age * 14.0) * 0.5
+				c.draw_arc(sp + Vector2(0, r * 0.45), r * 0.75, -PI * 0.5 - 0.7 + sw, -PI * 0.5 + 0.7 + sw, 10, col, w, true)
+				var tip := sp + Vector2(0, r * 0.45) + Vector2.from_angle(-PI * 0.5 + sw) * r * 0.75
+				c.draw_circle(tip, r * 0.18, col)
+	signals = keep
 
 
 func _draw_shout(c) -> void:
