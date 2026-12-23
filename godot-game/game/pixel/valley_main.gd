@@ -207,6 +207,9 @@ func _ready() -> void:
 			pieces.add(bits[0], Vector3(px, ground.height_at(px, pz), pz), float(bits[2]) if bits.size() > 2 else 1.0, bits.size() > 3 and bits[3] == "f")
 		pieces.end_chunk()
 		hf.mark_dirty()
+	if opts.get("sand", "1") == "0":            # 12-23 sand detail + boot prints off (the before still)
+		for m in [ground.mat, ground.far_mat]:
+			m.set_shader_parameter("sand_v2", 0.0)
 	# Halden's worn ground: ruts down the road, foot paths from the doors (link wear=0 off)
 	if opts.get("wear", "1") != "0":
 		var tw: Dictionary = (load("res://pixel/town_wear.gd") as GDScript).build(scatter.doors, ValleyMap.ROAD_Z, ValleyMap.OUTPOST)
@@ -1644,9 +1647,8 @@ func _trail_step() -> void:
 		return
 	_foot_d = 0.0
 	_foot_side = -_foot_side
-	var side := Vector2(-d.y, d.x).normalized() * 0.13 * _foot_side
 	if absf(p.x) > 37.0 or absf(p.z) > 37.0:     # not on the pad's concrete
-		trail.track(Vector2(p.x, p.z) + side, 0.22, 0.55)
+		trail.boot(Vector2(p.x, p.z), d, _foot_side, 0.55)
 	trail.trample(Vector2(p.x, p.z), 1.1, 0.35)
 
 

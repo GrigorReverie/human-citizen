@@ -305,6 +305,11 @@ var SHOTS := [
 	["crew_pad_np", {"t": "15", "at": "-16,31.6", "zoom": "11", "pos": "-16,31.6", "ppsh": "0"}],
 	["crew_night", {"t": "22.5", "at": "-16,31.6", "zoom": "24", "pos": "-16,31.6"}],
 	["bridge_walk", {"t": "9", "at": "1833,206", "zoom": "14", "pos": "1833,206"}],
+	["n_forest", {"t": "7.55", "at": "1845,191", "zoom": "50", "pos": "1845,191"}],
+	["sand1", {"t": "8.2", "at": "30,52", "zoom": "12", "pos": "30,52", "steps": "1"}],
+	["sand0", {"t": "8.2", "at": "30,52", "zoom": "12", "pos": "30,52", "steps": "1", "sand": "0"}],
+	["sandw1", {"t": "8.2", "at": "30,52", "zoom": "30", "pos": "30,52", "steps": "1"}],
+	["sandw0", {"t": "8.2", "at": "30,52", "zoom": "30", "pos": "30,52", "steps": "1", "sand": "0"}],
 	["rover_sun", {"t": "16.5", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["rover_sun2", {"t": "10", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["fly_low", {"t": "17", "fly": "1", "at": "-40,10"}],
@@ -398,6 +403,16 @@ func _process(_d):
 		print("captain at ", main.captain.global_position, " poles ", main.pieces.poles.size(), " picked ", main.lights._pole_last, " used ", main.lights.used)
 	if f == wait - 40 and SHOTS[i][1].get("shiphide", "") == "1" and main.ship:
 		main.ship.visible = false
+	if f == 30 and SHOTS[i][1].has("steps"):      # boot prints: the captain and one of the crew walked up to here
+		var pc2: PackedStringArray = str(SHOTS[i][1]["pos"]).split(",")
+		var end := Vector2(float(pc2[0]), float(pc2[1]))
+		for w in 2:
+			var last := Vector2.INF
+			for k in 120:
+				var tt := float(k) / 119.0
+				var q := end + Vector2(-9.0 + tt * 9.0 + w * 1.4, 7.0 * (1.0 - tt) + sin(tt * 3.0) * 1.5 + w * 0.6 - 0.8)
+				var gy: float = main.ground.height_at(q.x, q.y)
+				main.trail.feet("shot_w%d" % w, Vector3(q.x, gy, q.y), gy)
 	if f == 20 and SHOTS[i][1].has("pdoors"):
 		var at: Vector2 = Vector2(float(SHOTS[i][1]["pos"].split(",")[0]), float(SHOTS[i][1]["pos"].split(",")[1]))
 		for dd in main.scatter.doors:

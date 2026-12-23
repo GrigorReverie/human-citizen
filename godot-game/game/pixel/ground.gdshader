@@ -23,6 +23,7 @@ uniform vec3 meadow = vec3(1900.0, 140.0, 42.0);   // the forest clearing: x, z,
 uniform sampler2D wear : filter_linear, repeat_disable;   // Halden's worn ground (TownWear): R pressed ruts, G packed paths
 uniform vec4 wear_rect = vec4(0.0, 0.0, 0.0, 0.0);
 uniform float pad_lit = 0.0;         // pad edge lights on (dusk to dawn)
+uniform float sand_v2 = 1.0;         // 12-23 sand detail + boot prints (link sand=0: the old flat sand and dots)
 
 varying vec3 wpos;
 varying float far;
@@ -90,6 +91,109 @@ vec3 glow_light_sh(vec3 wp, vec3 n, float t) {
 	return sum;
 }
 
+// Grigor 12-23: "give the desert the same logical treatment as what you did for the grass? Something that makes it
+// less flat and uniform". Sand drawn the way a pixel artist draws a desert floor, all world-pinned (the camera snaps
+// to the art pixel grid, so nothing shimmers), all real size:
+//   patches  - fresh wind-laid sand (paler, smooth), lag gravel (a darker skin of packed pebbles where the wind took the
+//              fines), and crusted hollows (greyer, cracked into plates)
+//   ripples  - small wind ripples a third of a metre apart: a lit crest line and a shaded lee, broken into fields that
+//              bend with the wind and die out on gravel and crust
+//   pebbles  - stones 4 to 18 cm, each with a lit top and its own shadow at its foot, a few colours of rock, thick on
+//              the gravel, scattered everywhere else; now and then a bigger stone, a dry twig or a tuft's dead stalks
+// out grav / crust: how much of each patch is here (prints and ripples use them)
+vec3 sand_detail(vec3 sand, vec2 xz, float b1, float b2, float detail, vec2 sr, vec2 su, float pxm, out float grav, out float crust) {
+	vec2 wq = xz - floor(xz / 512.0) * 512.0;       // small numbers: the hashes hold on phone GPUs
+	vec2 sv = vec2(dot(wq, sr), dot(wq, su));
+	grav = smoothstep(0.60, 0.80, px_noise(xz / 6.5 + 37.0 + b2 * 1.3));
+	float drift = smoothstep(0.42, 0.68, px_noise(xz / 8.0 + 53.0)) * (1.0 - grav);
+	crust = smoothstep(0.68, 0.84, px_noise(xz / 11.0 + 97.0 - b1)) * (1.0 - grav) * (1.0 - drift);
+	sand = mix(sand, sand * vec3(1.04, 1.03, 1.01) + vec3(0.02, 0.018, 0.012), drift * 0.7 * detail);
+	sand = mix(sand, sand * vec3(0.88, 0.83, 0.80), grav * 0.6 * detail);
+	sand = mix(sand, sand * vec3(0.90, 0.89, 0.88) + vec3(0.0, 0.004, 0.01), crust * 0.75 * detail);
+	// fine grain: one art pixel a shade either way (screen-aligned cells, so no diamond grid)
+	float gh = gr_hash(floor(sv / vec2(0.06, 0.1)));
+	sand *= 1.0 + (gh - 0.5) * 0.045 * detail;
+	// small wind ripples
+	vec2 wd = vec2(0.36, 0.93);
+	float rw = dot(xz, wd) / 0.34 + px_noise(xz / 1.9 + 5.0) * 2.4 + b1 * 3.0;
+	float rf = fract(rw);
+	float ramp = (1.0 - grav) * (1.0 - crust) * (0.3 + 0.7 * drift) * smoothstep(0.32, 0.6, px_noise(xz / 3.2 + 7.0 + b2));
+	float crest = step(rf, 0.15);
+	float lee = step(0.15, rf) * step(rf, 0.40);
+	sand *= 1.0 + (crest * 0.075 - lee * 0.065) * ramp * detail;
+	// crust plates: cracks where two cells of a jittered grid meet
+	if (crust > 0.05) {
+		vec2 cq = wq / 0.42;
+		vec2 ci = floor(cq);
+		float d1 = 9.0;
+		float d2 = 9.0;
+		for (int j = -1; j <= 1; j++) {
+			for (int i = -1; i <= 1; i++) {
+				vec2 cc = ci + vec2(float(i), float(j));
+				vec2 pp = cc + vec2(gr_hash(cc + 1.0), gr_hash(cc + 2.0));
+				float dd = length(cq - pp);
+				if (dd < d1) { d2 = d1; d1 = dd; } else if (dd < d2) { d2 = dd; }
+			}
+		}
+		float crack = 1.0 - smoothstep(0.035, 0.09, d2 - d1);
+		sand = mix(sand, sand * 0.80, crack * crust * detail);
+		sand = mix(sand, sand * 1.04, (1.0 - crack) * smoothstep(0.1, 0.25, d2 - d1) * crust * 0.5 * detail);  // plate tops catch light
+	}
+	// pebbles: one chance in each 0.22 m cell, drawn in screen-aligned metres (round in the world, squashed by the view)
+	vec2 pcs = vec2(0.22, 0.22);
+	vec2 pc = floor(sv / pcs);
+	float ph = gr_hash(pc + 3.0);
+	float dens = 0.035 + grav * 0.32 + crust * 0.03;
+	float r = mix(0.025, 0.07, gr_hash(pc + 11.0) * gr_hash(pc + 12.0)) * (1.0 + grav * 0.3);
+	// stones smaller than an art pixel are left out when the view is wide (they turned to speckle noise)
+	float pv = smoothstep(0.9, 1.6, 2.0 * r / pxm);
+	if (ph < dens * detail * pv) {
+		vec2 cen = (pc + 0.25 + vec2(gr_hash(pc + 5.0), gr_hash(pc + 8.0)) * 0.5) * pcs;
+		vec2 dq = sv - cen;
+		vec2 er = vec2(r * mix(0.8, 1.35, gr_hash(pc + 15.0)), r * 0.8);
+		float body = step(length(dq / er), 1.0);
+		float shad = step(length((dq + vec2(-0.25 * r, 0.75 * r)) / (er * vec2(1.25, 1.0))), 1.0) * (1.0 - body);
+		float hue = gr_hash(pc + 13.0);
+		vec3 pebc = hue < 0.35 ? vec3(0.56, 0.37, 0.26) : (hue < 0.6 ? vec3(0.74, 0.62, 0.50) : (hue < 0.85 ? vec3(0.50, 0.44, 0.40) : vec3(0.91, 0.83, 0.68)));
+		pebc *= 0.92 + 0.12 * gr_hash(pc + 17.0);
+		float top = step(0.35 * er.y, dq.y + 0.15 * dq.x);
+		pebc *= mix(0.86, 1.12, top);
+		sand = mix(sand, sand * 0.74, shad * detail);
+		sand = mix(sand, pebc, body * detail);
+	}
+	// now and then: a bigger stone, or a dry twig
+	vec2 bcs = vec2(1.1, 1.1);
+	vec2 bc = floor(sv / bcs);
+	float bh = gr_hash(bc + 31.0);
+	if (bh < 0.06 + grav * 0.08) {
+		vec2 cen = (bc + 0.3 + vec2(gr_hash(bc + 33.0), gr_hash(bc + 35.0)) * 0.4) * bcs;
+		vec2 dq = sv - cen;
+		if (bh < 0.035 + grav * 0.06) {
+			float r = mix(0.09, 0.17, gr_hash(bc + 37.0));
+			vec2 er = vec2(r * mix(1.0, 1.5, gr_hash(bc + 39.0)), r * 0.75);
+			float body = step(length(dq / er), 1.0);
+			float shad = step(length((dq + vec2(-0.3 * r, 0.6 * r)) / (er * vec2(1.3, 1.05))), 1.0) * (1.0 - body);
+			float hue = gr_hash(bc + 41.0);
+			vec3 stc = hue < 0.5 ? vec3(0.62, 0.44, 0.33) : vec3(0.55, 0.50, 0.46);
+			float top = smoothstep(-0.2, 0.6, (dq.y + 0.2 * dq.x) / er.y);
+			stc *= mix(0.80, 1.16, top);
+			stc *= 0.96 + 0.08 * gr_hash(floor(sv / 0.06) + 3.0);      // a little texture on its face
+			sand = mix(sand, sand * 0.7, shad * detail);
+			sand = mix(sand, stc, body * detail);
+		} else {
+			// a twig: a thin dark line, a pale lit edge along its top
+			float a = gr_hash(bc + 43.0) * 3.14159;
+			vec2 tdir = vec2(cos(a), sin(a) * 0.6);
+			float along = dot(dq, normalize(tdir));
+			float acr = dot(dq, vec2(-normalize(tdir).y, normalize(tdir).x));
+			float tw = step(abs(along), 0.16) * step(abs(acr), 0.018);
+			sand = mix(sand, sand * 0.78, step(abs(along), 0.17) * step(abs(acr + 0.035), 0.02) * detail);
+			sand = mix(sand, vec3(0.50, 0.40, 0.30), tw * detail);
+		}
+	}
+	return sand;
+}
+
 void fragment() {
 	vec2 xz = wpos.xz;
 	if (xz.x > hole.x && xz.x < hole.z && xz.y > hole.y && xz.y < hole.w) {
@@ -118,8 +222,13 @@ void fragment() {
 	sand *= 1.0 + (smoothstep(0.55, 0.95, rip) * 0.045 - smoothstep(-0.2, -0.75, rip) * 0.035) * detail;
 	sand *= 1.0 + (s1 - 0.5) * 0.05 * detail + (s2 - 0.5) * 0.03;
 	// sparse grit and pale grains
-	sand = mix(sand, vec3(0.70, 0.50, 0.34), step(0.988, s1) * detail);
-	sand = mix(sand, vec3(0.94, 0.80, 0.60), step(0.992, px_hash(q + 17.0)) * detail);
+	sand = mix(sand, vec3(0.70, 0.50, 0.34), step(0.988, s1) * detail * (1.0 - sand_v2));
+	sand = mix(sand, vec3(0.94, 0.80, 0.60), step(0.992, px_hash(q + 17.0)) * detail * (1.0 - sand_v2));
+	float s_grav = 0.0;
+	float s_crust = 0.0;
+	if (sand_v2 > 0.5 && detail > 0.0) {
+		sand = sand_detail(sand, xz, b1, b2, detail, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz), max(length(dFdx(xz)), 0.01), s_grav, s_crust);
+	}
 	vec3 c = sand;
 	// rock and steep ground: banded cliff rock
 	float rk = max(k.b, smoothstep(0.35, 0.6, slope));
@@ -257,10 +366,34 @@ void fragment() {
 	c = mix(c, c * vec3(0.62, 0.6, 0.6), wet * 0.7);
 	vec3 base = c;
 	// tracks (tyres, boots): pressed sand reads darker and a little cooler; faint on rock, gone in water
-	float trk = trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - smoothstep(0.02, 0.2, k.g));
-	trk = max(trk, wear_v.r * 1.1 * (1.0 - smoothstep(0.02, 0.2, k.g)));
+	float in_water = smoothstep(0.02, 0.2, k.g);
+	// boot prints (12-23): how the ground takes them: dry sand slumps soft, packed paths and crust hold an edge,
+	// the wet bank keeps a crisp dark print, grass is pressed flat (no rim), rock barely shows one
+	float own = 0.0;
+	vec4 bp = vec4(0.0);
+	float b_grass = smoothstep(0.25, 0.75, k.r);
+	if (mk > 0.0) {
+		b_grass = max(b_grass, mk);
+	}
+	if (sand_v2 > 0.5) {
+		float soft = mix(0.4, 0.22, max(max(wear_v.g, s_crust), s_grav));
+		soft = mix(soft, 0.12, wet);
+		soft = mix(soft, 0.35, b_grass);
+		bp = trail_prints_at(xz, soft, own) * (1.0 - rk * 0.8) * (1.0 - in_water);
+	}
+	float trk = trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - in_water) * (1.0 - own);
+	trk = max(trk, wear_v.r * 1.1 * (1.0 - in_water));
 	if (trk > 0.0) {
 		base *= 1.0 - trk * vec3(0.30, 0.32, 0.30);
+	}
+	if (bp.x + bp.y > 0.0) {
+		float dry = (1.0 - wet) * (1.0 - b_grass);
+		// the floor of the print: pressed sand a shade darker (a damp bank much darker, pressed blades darker still)
+		base *= 1.0 - bp.x * (vec3(0.20, 0.21, 0.18) * dry + vec3(0.30, 0.30, 0.28) * wet + vec3(0.22, 0.18, 0.20) * b_grass * (1.0 - wet));
+		// the ground it pushed aside: loose dry sand paler, nothing in grass
+		base *= 1.0 + bp.y * 0.05 * dry * (1.0 - b_grass);
+		// and the print is real relief: its walls take the sun (one wall lit, the other in shade)
+		n = normalize(n - vec3(bp.z, 0.0, bp.w) * 0.017 * (1.0 - b_grass * 0.6));
 	}
 	// V3 drama: the wind ripples are real relief, so a low sun rakes them into light and shadow lines (sand only)
 	float sandk = (1.0 - rk) * (1.0 - smoothstep(0.25, 0.75, k.r)) * smoothstep(31.0, 35.0, sq) * (1.0 - wet) * detail;
