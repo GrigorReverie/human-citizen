@@ -25,7 +25,7 @@ from scipy import ndimage
 M_PER_PX = 0.08          # target art density: 8 cm per texel (closest zoom shows ~8.5 cm per art pixel)
 # finer density for town pieces: market stalls like the town kit's buildings (6 cm), hand-sized clutter finer still
 # so a 0.8 m crate keeps its painted detail (at 8 cm it was a 10-pixel blob)
-SHEET_MPP = {"sprites-market-30.jpg": 0.035, "sprites-market-stalls-12.jpg": 0.06}
+SHEET_MPP = {"sprites-market-30.jpg": 0.035, "sprites-market-stalls-12.jpg": 0.035}
 _mpp = [M_PER_PX]
 # sheets that keep their own colours (Grigor 12-23 on the market: keep more of the stalls' colour): no hue pull to the
 # land palette, full chroma, more colours per piece
@@ -302,7 +302,8 @@ def build_piece(rgb, mask, spec):
     # pixels next to the key carry its green: no more green than red/blue average there (thin branches, grass)
     near = mask & ndimage.binary_dilation(~mask, iterations=2)
     rgb[..., 1] = np.where(near, np.minimum(rgb[..., 1], (rgb[..., 0] + rgb[..., 2]) * 0.5 + 6), rgb[..., 1])
-    rgb, mask = strip_outline(rgb, mask)
+    if not _own[0]:              # market sheets: the ink IS the posts, frames and shelves; keep it
+        rgb, mask = strip_outline(rgb, mask)
     # the anti-aliased rim is mixed with the key green: drop it (2 px on big pictures)
     er = 2 if min(mask.shape) > 120 else 1
     # (only round solid bodies: thin branches, posts and stems keep every pixel)
@@ -328,6 +329,8 @@ def build_piece(rgb, mask, spec):
     a = resize(mask, (nw, nh))
     c = resize(rgb * mask[..., None], (nw, nh))
     c = c / np.maximum(a[..., None], 1e-3)
+    if _own[0]:                  # keep the drawing crisp after the shrink (planks, tools, fruit)
+        c = c + (c - ndimage.gaussian_filter(c, (0.9, 0.9, 0))) * 0.7
     am = a > 0.3           # a little generous so 1-texel branches and posts survive
     a = am.astype(np.float32)          # crisp pixel edge, no soft fringe
     # rim pixels: no green cast left from the key

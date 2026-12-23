@@ -44,6 +44,7 @@ func _process(_d):
 				var id: String = ids[j]
 				if not p.has(id):
 					print("missing ", id)
+					continue
 				var q: Vector3 = c + r * ((j - (ids.size() - 1) * 0.5) * gap) + u * ((rows.size() - 1 - ri) * rgap + 4.0)
 				p.add(id, Vector3(q.x, main.ground.height_at(q.x, q.z), q.z), 1.0)
 		var n := p.end_chunk()
