@@ -3,10 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c36pobecp65ei"
+path="res://.godot/imported/kneel_8_c.png-b7ad24154087ab140f2ca8b09c6c9dc7.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/suit_top/kneel_8_c.png"
+dest_files=["res://.godot/imported/kneel_8_c.png-b7ad24154087ab140f2ca8b09c6c9dc7.ctex"]
 
 [params]
 

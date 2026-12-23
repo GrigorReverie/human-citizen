@@ -3,10 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmdf1td0hrgtl"
+path="res://.godot/imported/kneelin_8_n.png-3a132af79082a0b7b89a4cc6fd8bfe9d.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/suit_top/kneelin_8_n.png"
+dest_files=["res://.godot/imported/kneelin_8_n.png-3a132af79082a0b7b89a4cc6fd8bfe9d.ctex"]
 
 [params]
 

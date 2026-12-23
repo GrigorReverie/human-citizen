@@ -3,10 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwhexek8jsuo4"
+path="res://.godot/imported/idle_8_c.png-7ee2a125f68cfd6f83471541fae2e7f4.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/suit_top/idle_8_c.png"
+dest_files=["res://.godot/imported/idle_8_c.png-7ee2a125f68cfd6f83471541fae2e7f4.ctex"]
 
 [params]
 

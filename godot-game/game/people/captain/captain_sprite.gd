@@ -411,8 +411,12 @@ func _show_holster(mv: String, f: int, row: int, cam_basis: Basis) -> void:
 	var n := float(sh["n"])
 	var pxm := float(sh.get("pxm", PXM))
 	_hol.mesh = _quads[k]
-	_hol.global_transform = Transform3D(cam_basis, global_position + cam_basis.x * ((float(sh["cw"]) * 0.5 - float(sh["ax"])) / pxm)
-			+ cam_basis.y * ((float(sh["ay"]) - float(sh["ch"]) * 0.5) / pxm))
+	# the cells are cut down to the holster itself: "at" = where each one sits in the person's own cell
+	var at: Array = sh.get("at", [])
+	var ai := (row * int(sh["n"]) + f) * 2
+	var o := Vector2(float(at[ai]), float(at[ai + 1])) if ai + 1 < at.size() else Vector2.ZERO
+	_hol.global_transform = Transform3D(cam_basis, global_position + cam_basis.x * ((o.x + float(sh["cw"]) * 0.5 - float(sh["ax"])) / pxm)
+			+ cam_basis.y * ((float(sh["ay"]) - o.y - float(sh["ch"]) * 0.5) / pxm))
 	_hol.visible = true
 	_hmat.set_shader_parameter("col", _tex[k][0])
 	_hmat.set_shader_parameter("nrm", _tex[k][1])

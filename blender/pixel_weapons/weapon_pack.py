@@ -79,5 +79,9 @@ for mv in moves:
     if G == BASE: base[nm] = e
     else: old[mv] = e
 json.dump(old, open(GUNS + '/sprites.json', 'w'), separators=(',', ':'))
+if any(m.startswith('h_') for m in moves):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from tighten import tighten
+    tighten(GUNS)
 if any(m.startswith('b_') for m in moves): json.dump(base, open(BASE + '/sprites.json', 'w'), indent=1)
 print('INSTALLED', LOOK, len(moves), 'sheets', round(sum(os.path.getsize(f) for f in glob.glob(GUNS + '/*.png'))/1e6, 2), 'MB', flush=True)
