@@ -16,7 +16,15 @@ static func path_of(o: String) -> String:
 
 
 static func available(o: String) -> bool:
-	if ResourceLoader.exists("res://people/captain/%s/idle_8_c.png" % o):
+	return fetch(o, "res://people/captain/%s/idle_8_c.png" % o)
+
+
+## any small picture pack (a look, or a weapon in someone's hands): true once its pictures (probe = one of them) are here
+static func fetch(o: String, probe: String) -> bool:
+	if _state.get(o, "") == "here":
+		return true
+	if ResourceLoader.exists(probe):
+		_state[o] = "here"
 		return true
 	if not OS.has_feature("web"):
 		return false
@@ -25,7 +33,9 @@ static func available(o: String) -> bool:
 		_start(o)
 	elif st == "loading":
 		_poll(o)
-	return _state.get(o, "") == "ok" and ResourceLoader.exists("res://people/captain/%s/idle_8_c.png" % o)
+	elif st == "fail" and Time.get_ticks_msec() - int(_asked_at.get(o, 0)) > 30000:
+		_start(o)            # a failed fetch (a bad moment on mobile data) is asked again half a minute later
+	return _state.get(o, "") == "ok" and ResourceLoader.exists(probe)
 
 
 static func busy() -> bool:
@@ -51,5 +61,8 @@ static func _poll(o: String) -> void:
 	var r = JavaScriptBridge.eval("window.hcOutfit_" + o, true)
 	if r is String and r == "ok":
 		_state[o] = "ok" if ProjectSettings.load_resource_pack(path_of(o), false) else "fail"
-	elif (r is String and r == "fail") or Time.get_ticks_msec() - int(_asked_at[o]) > 60000:
+	elif (r is String and r == "fail") or Time.get_ticks_msec() - int(_asked_at[o]) > 240000:
+		# (12-23: 60 s was too short on a slow phone or a busy start, several packs come at once; the page's fetch kept
+		# going and finished, but the game had already given up on it, so the look never showed)
 		_state[o] = "fail"
+		_asked_at[o] = Time.get_ticks_msec()
