@@ -157,7 +157,7 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 		var ph: float = pq[1] * k
 		_cur_sh["post"].append(Transform3D(Basis.from_scale(Vector3(pq[0] * k, ph, pq[0] * k)), p + Vector3(0, ph * 0.5 - 0.05, 0)))
 	elif shadows and d.has("top"):
-		_cur_cards.append([d["top"], p, k])
+		_cur_cards.append([d["top"], p, k, flip])
 	var fr: float = float(d["footprint_r"]) * k
 	if shadows and fr > 0.05 and hgt > 0.4 and not d.has("top") and not POLES.has(id):     # pictures with a top card cast their true shape
 		var kind: String = d["kind"]
@@ -221,6 +221,8 @@ func end_chunk() -> Node3D:
 			cm.set_shader_parameter("hb", load(top["img"]))
 			cm.set_shader_parameter("y0", cd[1].y)
 			cm.set_shader_parameter("range", float(top["range"]) * cd[2])
+			# a mirrored picture (flip) is mirrored across the camera's depth line: on the card that swaps x and z
+			cm.set_shader_parameter("flip_xz", 1.0 if cd.size() > 3 and cd[3] else 0.0)
 			var card := MeshInstance3D.new()
 			card.mesh = pl
 			card.layers = 2
