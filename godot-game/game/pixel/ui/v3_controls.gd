@@ -58,6 +58,17 @@ func tap_mode() -> bool:
 	return move_mode == "tap"
 
 
+## does a tap on the land send what he moves there, now? (Grigor 12-23) On foot: his Chill pick. Driving: never (the
+## left stick aims, the right lever drives). Flying: the stick always; a tap flies her there only with the gear down.
+func taps_go() -> bool:
+	match mover():
+		"air":
+			return not bool(main.get("_gear_up"))
+		"rover":
+			return false
+	return tap_mode()
+
+
 func set_move_mode(m: String) -> void:
 	move_mode = m
 	if m != "tap":

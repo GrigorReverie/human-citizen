@@ -1510,6 +1510,8 @@ func gear_toggle() -> void:
 		hud.toast("Climb above %d m first: the legs need room to fold." % int(GEAR_MIN))
 		return
 	_gear_up = not _gear_up
+	if _gear_up and ctl:
+		ctl.clear_goto()                  # tap-to-fly is a gear-down thing (Grigor 12-23): the stick has her now
 	hud.say(ship, "Ines", "Gear coming up." if _gear_up else "Gear coming down.", 2.5)
 
 
@@ -2248,8 +2250,8 @@ func ui_tap(p: Vector2) -> void:
 	if rover and rover.picking:
 		return
 	if flight.phase == "air":
-		if ctl and ctl.tap_mode():
-			ctl.goto_screen(p)
+		if ctl and ctl.taps_go():
+			ctl.goto_screen(p)          # gear down only (Grigor 12-23); gear up, the stick flies her
 		return
 	var cam: Camera3D = rig.camera
 	var dc := p.distance_to(cam.unproject_position(captain.global_position + Vector3(0, 0.9, 0)))
@@ -2284,7 +2286,7 @@ func ui_tap(p: Vector2) -> void:
 				best = node2
 				who = ""
 	if best == null:
-		if ctl and ctl.tap_mode():
+		if ctl and ctl.taps_go():
 			ctl.goto_screen(p)
 		return
 	if who != "":

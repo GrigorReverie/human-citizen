@@ -46,6 +46,12 @@ var speed := 0.0
 var steer := 0.0
 var driving := false           # the captain is at the wheel
 var directional := true        # the stick points where to go (Grigor 12-20); false = up gas, sides steer
+## Grigor 12-23: "directional aim on the left and a slider for forward, stop and back on the right". The left stick
+## only aims (where her nose should point); the right lever sets the pace and stays where he leaves it: up forward,
+## middle stop, down back. false = the 12-20 directional stick (how far he pushes = how fast).
+var lever_mode := true
+var lever := 0.0               # -1 back .. 0 stop .. 1 forward (the HUD's lever)
+var _aim_h = null              # the heading the left stick last asked for (null: drive straight)
 var backing := false           # directional: pushed against her nose, she is reversing
 var no_reverse := false        # tap-to-go far behind her: turn round instead of backing all the way
 var aboard := false            # the captain is in the rover (driving or riding)
@@ -614,7 +620,32 @@ func _process(delta: float) -> void:
 	var throttle := 0.0
 	var want_steer := 0.0
 	var cruise := -1.0          # driving forward: the speed the stick asks for (m/s)
-	if driving and directional:
+	if driving and directional and lever_mode:
+		var st: Vector2 = main._stick
+		if st.length() > 0.15:
+			var cam: Camera3D = main.rig.camera
+			var r := Vector3(cam.global_basis.x.x, 0, cam.global_basis.x.z).normalized()
+			var u := Vector3(-cam.global_basis.z.x, 0, -cam.global_basis.z.z).normalized()
+			var w3 := (r * st.x + u * st.y).normalized()
+			_aim_h = atan2(-w3.z, w3.x)
+		else:
+			_aim_h = null                  # thumb off the aim: wheels straight
+		backing = lever < -0.05
+		if lever > 0.05:
+			var da: float = angle_difference(heading, _aim_h) if _aim_h != null else 0.0
+			want_steer = clampf(da * 1.6, -STEER_MAX, STEER_MAX)
+			throttle = 1.0
+			cruise = VMAX * pow(lever, 1.7) * (0.45 + 0.55 * maxf(0.0, cos(da)))     # eases off through a hard turn
+			if ValleyMap.OUTPOST.grow(12.0).has_point(Vector2(position.x, position.z)):
+				cruise = minf(cruise, TOWN_V)
+		elif backing:
+			# backing: the stick says where her TAIL should go
+			var db: float = angle_difference(heading + PI, _aim_h) if _aim_h != null else 0.0
+			want_steer = clampf(-db * 1.6, -STEER_MAX, STEER_MAX)
+			throttle = lever * 0.8
+		else:
+			throttle = 0.0
+	elif driving and directional:
 		# Grigor 12-20: "directional as well, same as the ship": push the stick the way she should go on screen; she
 		# turns toward it and drives, easing off while the turn is big (a U-turn when he pulls straight back)
 		var st: Vector2 = main._stick
@@ -748,7 +779,7 @@ func _process(delta: float) -> void:
 	if depth > 0.15:
 		vmax = minf(vmax, 4.5)                            # fording
 	speed = clampf(speed, -VREV, vmax)
-	if driving and directional and speed > 0.0:
+	if driving and directional and not lever_mode and speed > 0.0:
 		# how far the stick is pushed is how fast she goes (slice polish 12-21: a light push used to wind her up to
 		# full speed in the end, so there was no creeping up to a door or the slot on a phone)
 		var cap_v := VMAX * clampf(minf(main._stick.length(), 1.0), 0.25, 1.0)
@@ -759,7 +790,7 @@ func _process(delta: float) -> void:
 	var ka: Color = main.ground.kinds_at(ahead.x, ahead.z)
 	var steep: float = (main.ground.height_at(ahead.x, ahead.z) - main.ground.height_at(position.x, position.z)) / 4.2
 	if absf(speed) > 0.01 and (ka.g * 2.0 > WADE_MAX or steep > CLIMB_MAX or _hits(ahead)):
-		if driving and directional and _unstick_t <= 1.2:
+		if driving and directional and not lever_mode and _unstick_t <= 1.2:
 			if _unstick_t <= 0.0:
 				_unstick_dir = -signf(speed)
 				# turn toward his stick; dead ahead, toward whichever side is open
