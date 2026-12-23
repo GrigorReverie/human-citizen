@@ -1,0 +1,303 @@
+extends RefCounted
+## Hold buttons like SQUAD (Grigor 12-23 15:44Z/16:11Z: "items, actions, and mode between combat, relax, sneak ...
+## for items, basically the inventory system in a quick action format: drink, eat, flashlight, heal").
+## ITEMS and MODE are round buttons on the right edge above SQUAD; the main action button gets a hold too.
+## Tap = the quick thing (ITEMS: the last item used again; MODE: relaxed <-> sneak; ACTION: its own action).
+## Hold = up to five choices fan out; slide or flick onto one and let go. Each choice keeps its place, so the
+## thumb learns it.
+
+var hud
+var btns: Array = []                 # [{id, c, r, label, sub}]
+var fan_id := ""                     # the open fan: "" | items | mode | act
+var fan: Array = []                  # [[id, label, angle deg]]
+var fan_c := Vector2.ZERO
+var pick := ""
+var last_item := ""                  # ITEMS tap uses this again
+const FLICK := 26.0                  # points of drag that read as a flick toward a choice
+const R_FAN := 116.0                 # points from the button to the choices
+## items: [press id, chip, item ids that count for it, home angle]. TORCH is always there (his helmet lamp).
+const ITEM_SLOTS := [["drink", "DRINK", ["water", "canteen"], 150.0], ["eat", "EAT", ["meal", "ration", "forage"], 178.0],
+	["torch", "TORCH", [], 206.0], ["heal", "HEAL", ["medkit"], 234.0], ["chalk", "CHALK", ["chalk"], 262.0],
+	["scan", "SCAN", ["scanner"], 262.0]]
+const MODES := [["relaxed", "RELAXED", 172.0], ["sneak", "SNEAK", 203.0], ["combat", "COMBAT", 235.0], ["crouch", "CROUCH", 268.0]]
+const ACT_ANG := [180.0, 206.0, 233.0, 260.0]
+
+
+func _init(h) -> void:
+	hud = h
+
+
+func main():
+	return hud.main
+
+
+func shown() -> bool:
+	var f = hud.foot
+	return f != null and f.on_foot() and not hud.device.is_open() and not hud.ring_open and hud.hidden_t <= 0.0 \
+		and not (hud.squad != null and hud.squad.cmd) and main().get("play") != null
+
+
+# ------------------------------------------------------------------ layout
+func layout() -> void:
+	btns.clear()
+	if not shown():
+		if fan_id != "":
+			close()
+		return
+	var pt := V3Style.unit
+	var vs: Vector2 = hud.vsize()
+	var r := pt * 22
+	# stack above where SQUAD sits (SQUAD's own spot even when no crew is out)
+	var sy: float = vs.y * 0.56
+	for b in hud._buttons:
+		if b["kind"] in ["main", "small"]:
+			sy = minf(sy, (b["c"] as Vector2).y - float(b["r"]) - pt * 14 - pt * 25)
+	sy = maxf(sy, hud.safe_top + pt * 140)
+	var x: float = vs.x - pt * 14 - pt * 25
+	var step := pt * 64
+	var top: float = hud.safe_top + pt * 70 + r
+	var my := maxf(sy - step, top + step)
+	var iy := my - step
+	btns.append({"id": "mode", "c": Vector2(x, my), "r": r, "label": "MODE", "sub": _mode_now().to_upper()})
+	btns.append({"id": "items", "c": Vector2(x, iy), "r": r, "label": "ITEMS", "sub": _item_label(last_item)})
+
+
+func hit(p: Vector2) -> String:
+	for b in btns:
+		if p.distance_to(b["c"]) <= float(b["r"]) + V3Style.pt(6):
+			return String(b["id"])
+	return ""
+
+
+func _btn(id: String) -> Dictionary:
+	for b in btns:
+		if b["id"] == id:
+			return b
+	return {}
+
+
+# ------------------------------------------------------------------ what each holds
+func _mode_now() -> String:
+	var m = main()
+	if int(m.get("stance_pick")) == 1:
+		return "crouch"
+	var cb = m.play.get("combat")
+	return String(cb.status) if cb != null else "relaxed"
+
+
+func _pack_counts() -> Dictionary:
+	var out := {}
+	for e in hud.foot._pack_items():
+		out[String(e["id"])] = int(out.get(String(e["id"]), 0)) + int(e.get("n", 1))
+	return out
+
+
+## [id, label] of what he carries for that slot (count included), or [] when none
+func _item_slot(slot: Array, have: Dictionary) -> Array:
+	if slot[0] == "torch":
+		return ["torch", "TORCH " + ("ON" if main().get("torch_off") else "OFF")]
+	var n := 0
+	for k in slot[2]:
+		n += int(have.get(k, 0))
+	if n <= 0:
+		return []
+	return [slot[0], String(slot[1]) + (" x%d" % n if n > 1 else "")]
+
+
+func _item_label(id: String) -> String:
+	for s in ITEM_SLOTS:
+		if s[0] == id:
+			return String(s[1])
+	return ""
+
+
+func _fan_for(id: String) -> Array:
+	var out := []
+	match id:
+		"items":
+			var have := _pack_counts()
+			var used := {}
+			for s in ITEM_SLOTS:
+				var it := _item_slot(s, have)
+				if it.is_empty() or used.has(float(s[3])):
+					continue
+				used[float(s[3])] = true
+				out.append([it[0], it[1], float(s[3])])
+		"mode":
+			var now := _mode_now()
+			for md in MODES:
+				var lb: String = md[1]
+				if md[0] == "crouch" and now == "crouch":
+					lb = "STAND"
+				out.append([md[0], lb, md[2]])
+		"act":
+			var k := 0
+			for a in _acts_here():
+				if k >= ACT_ANG.size():
+					break
+				out.append([a["id"], String(a["label"]).to_upper(), ACT_ANG[k]])
+				k += 1
+	return out
+
+
+## the rest he can do right where he stands, leaving out what already has a button on screen (Grigor 12-23: no
+## doubles): the nearest thing's ring, and the rover's or the Brask's when he's by them
+func _acts_here() -> Array:
+	var m = main()
+	var out := []
+	var seen := {}
+	for b in hud._buttons:
+		seen[String(b["id"])] = true
+	var src := []
+	var cp: Vector3 = m.captain.global_position
+	var best := {}
+	var bd := INF
+	for mk in m.ui_markers():
+		if String(mk["key"]).begins_with("crew_"):
+			continue
+		var pos: Vector3 = mk["pos"]
+		var d := Vector2(pos.x - cp.x, pos.z - cp.z).length()
+		if d <= float(mk.get("r", 4.0)) + 0.3 and d < bd:
+			bd = d
+			best = mk
+	if not best.is_empty():
+		src.append_array(m.ring_items("m:" + String(best["key"])))
+	if m.has_method("_near_rover") and m._near_rover():
+		src.append_array(m.ring_items("rover"))
+	if m.has_method("_near_ship") and m._near_ship():
+		src.append_array(m.ring_items("ship"))
+	for it in src:
+		var id := String(it["id"])
+		if seen.has(id) or it.get("off", false):
+			continue
+		seen[id] = true
+		out.append(it)
+	return out
+
+
+# ------------------------------------------------------------------ touch
+## a tap: the quick thing
+func tap(id: String) -> void:
+	match id:
+		"items":
+			if last_item == "":
+				open("items")              # nothing used yet: show the choices instead
+				return
+			_use(last_item)
+		"mode":
+			_mode("sneak" if _mode_now() == "relaxed" else "relaxed")
+
+
+func open(id: String, at := Vector2.INF) -> void:
+	fan_id = id
+	pick = ""
+	fan = _fan_for(id)
+	if at != Vector2.INF:
+		fan_c = at
+	else:
+		var b := _btn(id)
+		fan_c = b.get("c", fan_c)
+	if fan.is_empty():
+		hud.toast("Nothing to use." if id == "items" else "Nothing else to do here.")
+		fan_id = ""
+		return
+	if Input.has_method("vibrate_handheld"):
+		Input.vibrate_handheld(15)
+
+
+func close() -> void:
+	fan_id = ""
+	fan = []
+	pick = ""
+
+
+func _spot(e: Array) -> Vector2:
+	var a := deg_to_rad(float(e[2]))
+	return fan_c + Vector2(cos(a), sin(a)) * V3Style.pt(R_FAN)
+
+
+func hover(p: Vector2) -> void:
+	pick = ""
+	var v := p - fan_c
+	if v.length() > V3Style.pt(FLICK):
+		var ang := fposmod(rad_to_deg(v.angle()), 360.0)
+		var best := 999.0
+		for e in fan:
+			var da := absf(fposmod(ang - float(e[2]) + 180.0, 360.0) - 180.0)
+			if da < best and da < 14.0:
+				best = da
+				pick = String(e[0])
+		if pick != "":
+			return
+	var bd := V3Style.pt(46)
+	for e in fan:
+		var d: float = p.distance_to(_spot(e))
+		if d < bd:
+			bd = d
+			pick = String(e[0])
+
+
+func release(p: Vector2) -> void:
+	hover(p)
+	var id := fan_id
+	var got := pick
+	close()
+	if got == "":
+		return
+	match id:
+		"items":
+			_use(got)
+		"mode":
+			_mode(got)
+		"act":
+			main().ui_press(got)
+
+
+func _use(id: String) -> void:
+	var m = main()
+	last_item = id
+	match id:
+		"torch":
+			m.ui_press("torch")
+		_:
+			m.ui_press("p:" + id)
+
+
+func _mode(id: String) -> void:
+	var m = main()
+	if id == "crouch":
+		m.stance_pick = 0 if int(m.stance_pick) == 1 else 1
+		hud.toast("Crouched: slower, harder to see and to hit." if m.stance_pick == 1 else "Standing.")
+		return
+	m.stance_pick = 0
+	var line: String = m.play.press("status:" + id)
+	hud.toast(line if line != "" else id.capitalize())
+
+
+# ------------------------------------------------------------------ draw
+func draw(c) -> void:
+	var pt := V3Style.unit
+	for b in btns:
+		var lit: bool = fan_id == b["id"]
+		var bc: Vector2 = b["c"]
+		var r: float = b["r"]
+		c.draw_circle(bc + Vector2(0, pt * 1.5), r + pt, Color(0, 0, 0, 0.25))
+		c.draw_circle(bc, r, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.92 if lit else 0.86))
+		c.draw_arc(bc, r, 0, TAU, 40, V3Style.a(V3Style.AMBER, 0.95), maxf(1.0, pt * 1.4), true)
+		var sub: String = b.get("sub", "")
+		V3Style.caps(c, Vector2(bc.x - r, bc.y - pt * (3.0 if sub != "" else 0.0) + pt * 2.5), String(b["label"]), 7.0,
+			V3Style.SMOKE if lit else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r * 2, 700)
+		if sub != "":
+			V3Style.caps(c, Vector2(bc.x - r, bc.y + pt * 9), sub, 5.5, V3Style.a(V3Style.SMOKE if lit else V3Style.DIM_TEXT, 0.95),
+				HORIZONTAL_ALIGNMENT_CENTER, r * 2, 600)
+	if fan_id == "":
+		return
+	hud._flush(c)
+	for e in fan:
+		var lit: bool = pick == e[0]
+		var sp := _spot(e)
+		var w := V3Style.caps_width(String(e[1]), 8, 700) + pt * 24
+		var rr := Rect2(sp - Vector2(w * 0.5, pt * 14), Vector2(w, pt * 28))
+		V3Style.panel(c, rr, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.94), V3Style.a(V3Style.AMBER, 0.95), 14)
+		V3Style.caps(c, Vector2(rr.position.x, rr.get_center().y + pt * 3), String(e[1]), 8, V3Style.SMOKE if lit else V3Style.TEXT,
+			HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 700)

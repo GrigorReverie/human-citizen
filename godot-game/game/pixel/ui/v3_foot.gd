@@ -33,8 +33,8 @@ var _ping := {}                          # {at: Vector3, t}
 const PING_S := 0.5
 var _last_tap := [Vector2(-999, -999), 0]
 
-const BAR := [["stance", "sneak", "STANCE", true], ["items", "box", "ITEMS", true], ["orders", "crew", "ORDERS", true],
-	["pack", "cargo", "PACK", false], ["map", "map", "MAP", false]]
+## STANCE and ITEMS moved to the MODE / ITEMS hold buttons on the right edge (Grigor 12-23)
+const BAR := [["orders", "crew", "ORDERS", true], ["pack", "cargo", "PACK", false], ["map", "map", "MAP", false]]
 const SHORT := {"lamp": "LAMP", "scanner": "SCANNER", "medkit": "MEDKIT", "o2can": "O2", "meal": "RATION", "water": "WATER",
 	"multitool": "TOOL", "sidearm": "SIDEARM", "pry": "PRY BAR", "sealant": "SEALANT", "canteen": "CANTEEN"}
 const ITEM_ICON := {"medkit": "medkit", "water": "drink", "canteen": "drink", "meal": "eat", "ration": "eat", "forage": "eat",
@@ -96,7 +96,7 @@ func layout() -> void:
 	var x1: float = vs.x - pt * 22 - pt * 66 - pt * 10
 	var gap := pt * 5
 	var h := pt * 40
-	var w := minf(pt * 54, (x1 - x0 - gap * 4.0) / 5.0)
+	var w := minf(pt * 54, (x1 - x0 - gap * 4.0) / 5.0)       # same size as before: three chips, room to spare
 	var y: float = sw_c.y + sw_r - h
 	for i in BAR.size():
 		var k: Array = BAR[i]

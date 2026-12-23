@@ -119,15 +119,16 @@ func _process(_d):
 			tap(6, hud.foot.sw_c)
 		114:
 			ok(not ctl.tap_mode() and hud.foot.action(), "the switch: Action")
-			ok(hud.foot.bar.size() == 5, "the bar: stance, items, orders, pack, map")
-			tap(7, bar("stance"))
+			ok(hud.foot.bar.size() == 3, "the bar: orders, pack, map (stance + items moved to the hold buttons)")
+			hud.holds.open("mode")
 		116:
-			ok(hud.foot.cat == "stance" and hud.foot.row.size() == 5, "STANCE opens its row (%d)" % hud.foot.row.size())
+			ok(hud.holds.fan.size() == 4, "MODE hold: relaxed, sneak, combat, crouch (%d)" % hud.holds.fan.size())
 			snap("action_stance")
-			tap(8, rowc("pose:1"))
+			hud.holds.release(hud.holds._spot(hud.holds.fan[3]))
 		118:
 			ok(main.stance_pick == 1 and main.play.stance() >= 1, "CROUCH: he crouches")
-			tap(9, rowc("pose:0"))
+			hud.holds.open("mode")
+			hud.holds.release(hud.holds._spot(hud.holds.fan[3]))
 		120:
 			ok(main.stance_pick == 0, "STAND")
 			# the right thumb looks: push it left and he faces screen-left
