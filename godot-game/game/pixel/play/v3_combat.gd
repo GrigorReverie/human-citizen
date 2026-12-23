@@ -767,6 +767,10 @@ func _arm(delta: float) -> void:
 	cs.weapon = SIDEARM if has_gun() else ""
 	cs.drawn = gun_ready()
 	cs.aiming = cs.drawn and (target_id != "" or _cap_cd > 0.0)
+	if str(main.opts.get("gun", "")) == "aim":     # link gun=aim: drawn and aimed (web pack check)
+		cs.weapon = SIDEARM
+		cs.drawn = true
+		cs.aiming = true
 	cs.reload_k = 1.0 - _reload / RELOAD_S if _reload > 0.0 else -1.0
 	_near_t -= delta
 	var fetch := _near_t <= 0.0
