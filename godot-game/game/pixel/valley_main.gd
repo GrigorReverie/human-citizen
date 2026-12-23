@@ -51,6 +51,7 @@ var ship_grow := 1.0
 const FLY_VIEW := 200.0         # m of view height at take-off (on foot it is ~50)
 var hour := 19.2
 var time_run := true
+const RUN_V := 4.0                # his run, m/s (Grigor 12-23 NOTE "running seems too fast": was 5.0)
 var opts := {}
 var _glow_fixed: Array = []
 var _env: Environment
@@ -1085,7 +1086,7 @@ func _walk(delta: float) -> void:
 	if v.length() < 0.08:
 		v = Vector2.ZERO
 	var run := v.length() > 0.85 and (play == null or play.can_run()) and stance_pick == 0
-	var spd := (5.0 if run else 1.9) * minf(v.length() / 0.85, 1.0) * (play.speed_factor() if play else 1.0) * (0.55 if stance_pick > 0 else 1.0)
+	var spd := (RUN_V if run else 1.9) * minf(v.length() / 0.85, 1.0) * (play.speed_factor() if play else 1.0) * (0.55 if stance_pick > 0 else 1.0)
 	var r := Vector3(rig.camera.global_basis.x.x, 0, rig.camera.global_basis.x.z).normalized()
 	var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
 	# stick up (v.y > 0, a drag up the screen) walks him UP the screen (Grigor 12-19: it walked him down)
