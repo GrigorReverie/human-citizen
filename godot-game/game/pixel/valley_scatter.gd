@@ -12,6 +12,7 @@ var p: PixelPieces
 var map: ValleyMap
 ## walls you cannot walk through (outpost buildings): Rect2 in x, z
 var solids: Array[Rect2] = []
+var old_market := false      # link ?mkt=0 brings back the Blender market (compare with Grigor's Gemini one)
 var doors: Array[Vector3] = []     # Halden: the step in front of each door (townsfolk walk to them)
 ## walk-in buildings: {id, cut, p (ground point), spec (the piece's "inside"), rect (outer walls, world xz)}
 var inside: Array = []
@@ -566,6 +567,17 @@ func _market(lamps: Array, Y: Callable) -> void:
 	put.call("mkt_lanterns", m.x, m.y + 8.5)
 	for lx in [m.x - 2.0, m.x + 2.0]:
 		lamps.append([Vector3(lx, Y.call(lx, m.y + 8.5) + 2.6, m.y + 8.7), Color(1.0, 0.74, 0.40) * 0.7, 6.0, 0.0, false, true])
+	if old_market:
+		put.call("mkt_awning", m.x - 3.0, m.y + 4.0)
+		solids.append(Rect2(m.x - 3.0 - 1.3, m.y + 4.0 + 0.55 - 0.3, 2.6, 0.6))
+		put.call("mkt_foodcart", m.x + 2.5, m.y + 4.5, 1.8, 0.9)
+		put.call("mkt_grill", m.x - 1.0, m.y - 1.5, 0.9, 0.7)
+		lamps.append([Vector3(m.x - 1.0, Y.call(m.x - 1.0, m.y - 1.5) + 1.1, m.y - 1.2), Color(1.0, 0.50, 0.20) * 0.55, 4.0, 0.0])
+		put.call("mkt_barrels", m.x + 5.0, m.y - 1.0, 2.6, 1.0)
+		put.call("mkt_tarpstack", m.x - 5.5, m.y - 2.0, 2.4, 1.4)
+		put.call("mkt_laundry", m.x + 3.0, m.y - 8.0)
+		put.call("mkt_notice", 82.0, -21.5, 1.8, 0.3)
+		return
 	# Grigor 12-23: the market's stalls and clutter are his Gemini sheets (matched to the game's light). Two rows of
 	# stalls face south across a 2.5 m aisle that opens onto the road; clutter sits in front of the stall that sells it
 	var row_a := m.y - 3.6

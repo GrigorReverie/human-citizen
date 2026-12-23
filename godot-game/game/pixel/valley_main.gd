@@ -130,6 +130,7 @@ func _ready() -> void:
 	pieces.hmat = hf.material
 	add_child(pieces)
 	scatter = ValleyScatter.new(ground, pieces)
+	scatter.old_market = str(opts.get("mkt", "1")) == "0"     # link ?mkt=0: the Blender market from before 12-23
 	# the captain: the 8-direction lit sprite set, his feet on the land
 	captain = (load("res://pixel/captain_spot.gd") as GDScript).new()
 	captain.name = "Captain"

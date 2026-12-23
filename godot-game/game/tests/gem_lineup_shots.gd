@@ -12,6 +12,7 @@ var f := 0
 var wait := 90
 var gap := 6.5
 var rgap := 10.0
+var extra := {}
 
 func _initialize():
 	for a in OS.get_cmdline_user_args():
@@ -22,12 +23,13 @@ func _initialize():
 		if a.begins_with("rows="): rows = Array(a.substr(5).split("|"))
 		if a.begins_with("gap="): gap = float(a.substr(4))
 		if a.begins_with("rgap="): rgap = float(a.substr(5))
+		if a.begins_with("mkt="): extra["mkt"] = a.substr(4)
 		if a.begins_with("at="):
 			var p := a.substr(3).split(",")
 			at = Vector2(float(p[0]), float(p[1]))
 	DirAccess.make_dir_recursive_absolute(out)
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": t, "at": "%f,%f" % [at.x, at.y], "zoom": zoom, "time_run": "0", "hud": "0"})
+	main.set_meta("opts", {"t": t, "at": "%f,%f" % [at.x, at.y], "zoom": zoom, "time_run": "0", "hud": "0"}.merged(extra, true))
 	root.add_child(main)
 
 func _process(_d):
