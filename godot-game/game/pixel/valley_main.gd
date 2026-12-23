@@ -1183,6 +1183,13 @@ func _walk(delta: float) -> void:
 		captain.position.y = maxf(captain.position.y, dk)       # on the bridge's planks: dry feet
 		cs.ground = &""
 		cs.sink = 0.0
+		# Grigor 12-23 NOTE ("walking on the bridge but the ghosting appears as if I was under it"): the bridge picture's
+		# depth is its card plane, so on the far half of the deck he was "behind" it. On the planks he is drawn in front.
+		cs.push = 5.0
+		cs.ghost_on = false
+	elif cs.push == 5.0:
+		cs.push = 0.7
+		cs.ghost_on = true
 	var cw2 := scatter.cave_water(captain.position.x, captain.position.z)
 	if not is_nan(cw2):                             # cave water: wade, or swim with his head above it
 		var dep := cw2 - fdy

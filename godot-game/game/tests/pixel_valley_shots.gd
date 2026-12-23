@@ -303,6 +303,8 @@ var SHOTS := [
 	["n_bldg", {"t": "17.83", "at": "113,-30", "zoom": "24", "pos": "113,-30"}],
 	["n_rack", {"t": "16.1", "at": "86,-21", "zoom": "14", "pos": "86,-21"}],
 	["crew_pad_np", {"t": "15", "at": "-16,31.6", "zoom": "11", "pos": "-16,31.6", "ppsh": "0"}],
+	["crew_night", {"t": "22.5", "at": "-16,31.6", "zoom": "24", "pos": "-16,31.6"}],
+	["bridge_walk", {"t": "9", "at": "1833,206", "zoom": "14", "pos": "1833,206"}],
 	["rover_sun", {"t": "16.5", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["rover_sun2", {"t": "10", "at": "-12,38", "zoom": "18", "pos": "-12,38"}],
 	["fly_low", {"t": "17", "fly": "1", "at": "-40,10"}],
@@ -402,6 +404,11 @@ func _process(_d):
 			if Vector2(dd.x, dd.z).distance_to(at) < 25.0:
 				print("door ", dd)
 		print("sun ", CaptainSprite.sun)
+	if f == wait - 1 and SHOTS[i][0] == "crew_night":
+		var on := 0
+		for l in main.lights.crew_torch.values():
+			on += 1 if l.on else 0
+		print("lamps used ", main.lights.used, " crew torches on ", on, " of ", main.lights.crew_torch.size(), " mine ", main.lights.torch.on)
 	if f == wait - 1 and SHOTS[i][1].has("hfdump"):
 		main.hf.top_vp.get_texture().get_image().save_png("/tmp/pp/hf_top.png")
 		main.hf.bot_vp.get_texture().get_image().save_png("/tmp/pp/hf_bot.png")

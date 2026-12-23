@@ -722,7 +722,7 @@ func deck_y(x: float, z: float) -> float:
 		var c: Vector3 = d["c"]
 		var s := z - c.z
 		var hf: float = d["half"]
-		if absf(x - c.x) < float(d["w"]) and absf(s) < hf + 0.4:
+		if absf(x - c.x) < float(d["w"]) + 0.25 and absf(s) < hf + 0.4:      # (+0.25: the planks drawn are a little wider; Grigor 12-23 was on them at 1 m off centre)
 			var u := clampf(s / hf, -1.0, 1.0)
 			return c.y + float(d.get("top", 0.15)) + float(d["h"]) * (1.0 - u * u)
 	return NAN
