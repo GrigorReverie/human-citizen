@@ -1168,10 +1168,11 @@
     "img": "res://pixel/atlas/top/rock_arch_hb.png",
     "range": 30.75,
     "size": [
-     46.4,
-     46.4
+     44.160000000000004,
+     44.160000000000004
     ]
-   }
+   },
+   "hybrid": "blender proxy (blender/pixel_town/hybrid.py)"
   },
   "overhang_cave": {
    "kind": "landmark",
@@ -3514,10 +3515,11 @@
     "img": "res://pixel/atlas/top/mkt_stall_fruit_hb.png",
     "range": 4.22,
     "size": [
-     7.04,
-     7.04
+     5.76,
+     5.76
     ]
-   }
+   },
+   "hybrid": "blender proxy (blender/pixel_town/hybrid.py)"
   },
   "mkt_stall_spice": {
    "kind": "prop",

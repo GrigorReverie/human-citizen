@@ -252,6 +252,12 @@ def main():
     src, out = sys.argv[1], sys.argv[2]
     lib = json.load(open(os.path.join(src, "pieces.json")))
     os.makedirs(os.path.join(out, "top"), exist_ok=True)
+    # hybrid pieces (blender/pixel_town/hybrid.py): a Blender proxy shape under the Gemini paint gives their normals,
+    # height and shadow card; HYBRID=0 builds without them (before/after stills)
+    hyb_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hybrid")
+    hyb = {}
+    if os.environ.get("HYBRID", "1") != "0" and os.path.exists(os.path.join(hyb_dir, "cards.json")):
+        hyb = json.load(open(os.path.join(hyb_dir, "cards.json")))
     for at, a in lib["atlases"].items():
         col = np.asarray(Image.open(os.path.join(src, os.path.basename(a["col"]))).convert("RGBA")).copy()
         nh = np.asarray(Image.open(os.path.join(src, os.path.basename(a["nh"]))).convert("RGBA")).copy()
@@ -265,7 +271,13 @@ def main():
             bx1, by1 = min(x + w + 4, col.shape[1]), min(y + h + 4, col.shape[0])
             col[by0:by1, bx0:bx1] = match_colour(col[by0:by1, bx0:bx1], d)
             nh[by0:by1, bx0:bx1] = steepen(nh[by0:by1, bx0:bx1])
-            if d["kind"] in ("rock", "landmark", "prop", "debris") and float(d["height_m"]) > 0.3:
+            if name in hyb:
+                nh[y:y + h, x:x + w] = np.asarray(Image.open(os.path.join(hyb_dir, name + "_nh.png")).convert("RGBA"))
+                shutil.copy(os.path.join(hyb_dir, name + "_hb.png"), os.path.join(out, "top", name + "_hb.png"))
+                hc = hyb[name]
+                d["top"] = {"img": "res://pixel/atlas/top/%s_hb.png" % name, "range": hc["range"], "size": hc["size"]}
+                d["hybrid"] = "blender proxy (blender/pixel_town/hybrid.py)"
+            elif d["kind"] in ("rock", "landmark", "prop", "debris") and float(d["height_m"]) > 0.3:
                 img, n, rng = top_card(col[y:y + h, x:x + w], d)
                 if img is not None:
                     Image.fromarray(img).save(os.path.join(out, "top", name + "_hb.png"))
