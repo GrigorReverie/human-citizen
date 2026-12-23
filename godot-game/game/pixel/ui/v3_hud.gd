@@ -189,9 +189,16 @@ func _layout() -> void:
 		# small ones on an arc round the main button, from its left side up and over
 		var small_r := pt * 23
 		var ang: float = [PI, PI * 1.25, PI * 1.5, PI * 0.82][k % 4]
-		if flying or drv:
+		if drv:
 			ang = [PI, PI * 0.82, PI * 1.18, PI * 0.68][k % 4]
+		elif flying:
+			# up-left first: straight left sits on the HOVER / CPL pills in the middle (polish 12-22)
+			ang = [PI * 1.2, PI * 0.86, PI * 1.02, PI * 0.7][k % 4]
 		var dist := main_r + small_r + pt * 16
+		if flying and twin_air():
+			# in the air the middle holds the HOVER / CPL pills: the steps stand in a column over the main button
+			ang = PI * 1.5
+			dist = main_r + small_r + pt * 14 + k * (small_r * 2 + pt * 20)
 		if foot != null and foot.action():
 			# Action: the bar runs along the bottom, so the small ones stand in a column above the main button
 			ang = PI * 1.5
@@ -1146,7 +1153,8 @@ func _draw_stick(c) -> void:
 		if not _ctl().used and not ring_open and not device.is_open() and not (squad != null and squad.cmd) and not main.get("aboard_parked"):
 			var vs0 := vsize()
 			var al0 := 0.55 + 0.25 * sin(_t * 2.4)
-			V3Style.caps(c, Vector2(0, vs0.y - safe_bottom - V3Style.pt(72)), "TAP TO WALK · DOUBLE TAP TO RUN · HOLD FOR ACTIONS" if _ctl().mover() == "foot" else "TAP THE LAND TO GO THERE", 8, V3Style.a(V3Style.TEXT, 0.7 * al0), HORIZONTAL_ALIGNMENT_CENTER, vs0.x)
+			var hy := V3Style.pt(150) if main.flight.phase == "air" else V3Style.pt(72)     # above the flight pills
+			V3Style.caps(c, Vector2(0, vs0.y - safe_bottom - hy), "TAP TO WALK · DOUBLE TAP TO RUN · HOLD FOR ACTIONS" if _ctl().mover() == "foot" else "TAP THE LAND TO GO THERE", 8, V3Style.a(V3Style.TEXT, 0.7 * al0), HORIZONTAL_ALIGNMENT_CENTER, vs0.x)
 		return
 	if not stick_on:
 		# until he first uses it: a quiet ring where a left thumb naturally lands, with a word
@@ -1206,6 +1214,8 @@ func _draw_ring(c) -> void:
 
 
 func _draw_bubbles(c) -> void:
+	if ring_open:
+		return                             # talk sat on the ring's buttons (polish 12-22); it is back when the ring shuts
 	var placed: Array[Rect2] = []
 	for b in bubbles:
 		var wv = b["who"]
