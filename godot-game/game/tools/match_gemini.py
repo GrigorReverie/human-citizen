@@ -95,6 +95,95 @@ def steepen(nh):
     return out
 
 
+def underside(am, cols, ay, m_up, d, hs):
+    """G per picture column: how high the piece's underside is above the ground there (0 = solid down to the ground).
+    The ground line under each column is the lower envelope of the columns that touch the ground (the legs), so a
+    span that hangs between legs gets an underside across its whole width, and see-through gaps low in a column
+    (under a table, between shelf legs) count too. Stalls and shades: the picture draws the awning solid, so every
+    column but the poles gets an underside just below the roof. Then cleaned across neighbouring columns (no
+    one-column streaks)."""
+    nc = len(cols)
+    if d["kind"] in ("rock", "debris") or d.get("_name", "") == "mossy_log":
+        return np.zeros(nc, np.float32)       # boulders, piles and lying junk sit on the ground
+    # stray pebbles and rubble crumbs round the base are not legs: judge the main body only
+    lab, nl = ndimage.label(am)
+    if nl > 1:
+        sizes = ndimage.sum(am, lab, range(1, nl + 1))
+        am = np.isin(lab, 1 + np.where(sizes >= max(sizes.max() * 0.03, 12))[0])
+    keep = am[:, cols].any(0)
+    if not keep.all():
+        out = np.zeros(nc, np.float32)
+        out[keep] = underside(am, cols[keep], ay, m_up, dict(d, kind="_body"), hs[keep])
+        return out
+    bot = np.array([np.where(am[:, x])[0].max() for x in cols], np.float32)
+    topy = np.array([np.where(am[:, x])[0].min() for x in cols], np.float32)
+    # the ground line: a column hangs only where picture columns on BOTH sides reach lower (legs either side of a
+    # span); its ground is the higher of those two lowest bottoms, so ragged rubble and rounded rocks stay solid
+    W = max(3, int(nc * 0.35))
+    lmax = np.array([bot[max(0, i - W):i + 1].max() for i in range(nc)])
+    rmax = np.array([bot[i:i + W + 1].max() for i in range(nc)])
+    ground = np.maximum(np.minimum(lmax, rmax), bot)
+    min_gap = max(5.0, (bot.max() - topy.min()) * 0.06)
+    low = np.zeros(nc, np.float32)
+    for i, x in enumerate(cols):
+        # the column from its skyline down to its ground row; the longest see-through run in it, if it is long and
+        # low enough (rubble or a crate below it may still stand in it), is the opening under the piece
+        g = int(ground[i])
+        t0 = int(topy[i])
+        colm = np.zeros(g - t0 + 1, bool)
+        sub = am[t0:min(g + 1, am.shape[0]), x]
+        colm[:len(sub)] = sub
+        free = ~colm
+        best, bs, run, rs = 0, 0, 0, 0
+        for j, f in enumerate(free):
+            if f:
+                if run == 0:
+                    rs = j
+                run += 1
+                if run > best:
+                    best, bs = run, rs
+            else:
+                run = 0
+        ch = len(colm)
+        if best >= min_gap and bs > ch * 0.12 and (ch - (bs + best)) < ch * 0.25:
+            low[i] = (g - (t0 + bs)) * m_up
+    pid = d.get("_name", "")
+    stall = pid.startswith("mkt_stall") or pid in ("mkt_shade_seats", "mkt_pallets_tarp", "mkt_awning")
+    poles = np.zeros(nc, bool)
+    if stall:
+        roof = 1.8
+        for i, x in enumerate(cols):
+            ys = np.where(am[:, x])[0]
+            hmax = (ground[i] - ys.min()) * m_up
+            if hmax < roof + 0.15:
+                continue
+            # a pole: picture solid from roof height down to near the ground in this column
+            r0 = int(ground[i] - roof / m_up)
+            run = am[r0:int(ground[i] - 0.3 / m_up), x]
+            if run.size and run.mean() > 0.92:
+                poles[i] = True
+            else:
+                low[i] = max(low[i], min(roof, hs[i] * 0.85))
+        # a pole is a few columns at most; a wider solid run is goods stacked under the roof: the roof still covers it
+        lab, nlab = ndimage.label(poles)
+        maxw = max(2, int(round(0.22 / float(d["m_per_px"]))))
+        for li in range(1, nlab + 1):
+            run = lab == li
+            if run.sum() > maxw:
+                poles[run] = False
+                low[run] = np.minimum(1.8, hs[run] * 0.85)
+    openm = low > 0.05
+    k = max(3, int(nc * 0.12)) | 1
+    filled = ndimage.binary_closing(np.pad(openm, k), np.ones(k, bool))[k:-k] | openm
+    if openm.sum() >= 2:
+        idx = np.where(openm)[0]
+        low = np.where(filled, np.interp(np.arange(nc), idx, low[idx]), 0.0)
+    low = ndimage.median_filter(low, 5, mode="nearest")
+    low = np.where(filled & (low < 0.05), ndimage.maximum_filter1d(low, 5), low)
+    low[poles] = 0.0
+    return np.minimum(low, hs)
+
+
 def top_card(col, d):
     """straight-down heights from the picture's outline: each picture column (along the camera's right) stands as a
     ridge as tall as its skyline, as deep as its ground contact shows (at least the footprint), rounded for rocks,
@@ -127,20 +216,13 @@ def top_card(col, d):
         cen = -near + dep                               # the body runs back from its front contact
         far = cen + dep
         hh = (top - far * sp) / cp if kind == "landmark" else (top - max(cen, 0.0) * sp) / cp
-        # the underside: if the column is see-through just above its ground contact (under an awning, a span,
-        # between legs), the lowest picture part above that gap; G of the card, for a two-layer height buffer
-        low = 0.0
-        col_m = am[ys.min():ys.max() + 1, x]
-        holes = np.where(~col_m)[0]
-        if len(holes) and holes.max() > len(col_m) * 0.5:
-            first_gap_top = ys.min() + holes.min()
-            low = max((ay - first_gap_top) * mpp / cp, 0.0) if (ys.max() - (ys.min() + holes.max())) < 6 else 0.0
         us.append(u)
         hs.append(min(max(hh, 0.0), float(d["height_m"])))
-        lows.append(min(low, hs[-1]))
+        lows.append(0.0)
         ds.append(dep)
         cs.append(cen)
     us, hs, ds, cs, lows = np.array(us), np.array(hs), np.array(ds), np.array(cs), np.array(lows)
+    lows = underside(am, cols, ay, mpp / cp, d, hs)
     hs = ndimage.uniform_filter1d(hs, 3)
     ds = ndimage.uniform_filter1d(ds, 5)
     cs = ndimage.uniform_filter1d(cs, 5)
