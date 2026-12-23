@@ -8,6 +8,11 @@ class_name TrailMap
 ##   B = time plants were run over,              A = how hard      -> piece_body.gdshaderinc lays swaying plants flat
 ## Old stamps are cleared before their time code wraps (a list of what was written, checked every few seconds).
 ## The square re-centres on the captain in 16 m steps (the picture is shifted, stamps that fall off are dropped).
+## Grigor 12-23 ("make the footprints less simple and with more effect, since pixel dot doesn't do it for me"): a boot
+## print is no longer a dark texel. A second picture of the same square (pimg) says, for a texel holding a print, where
+## in the texel the print sits (R, G), its heading (B) and which foot (A: 0.5 left, 1 right); its age and depth stay in
+## the first picture. pixel_common trail_prints_at() draws a boot sole pressed in with a pushed-up rim, and each ground
+## material says how it shows (soft in dry sand, crisp in mud, pressed blades in grass).
 
 const SIZE := 512                 # texels
 const TEXEL := 0.25               # metres
@@ -17,6 +22,8 @@ const LIFE := 245.0               # seconds a stamp is kept (track gone by 230 s
 
 var img: Image
 var tex: ImageTexture
+var pimg: Image                   # boot prints: R, G where in the texel, B heading (0..1 = 0..360 deg), A foot
+var ptex: ImageTexture
 var origin := Vector2(-64, -64)   # world x, z of texel 0,0
 var now := 0.0
 var _dirty := false
@@ -35,6 +42,10 @@ func _ready() -> void:
 	img.fill(Color(0, 0, 0, 0))
 	tex = ImageTexture.create_from_image(img)
 	RenderingServer.global_shader_parameter_set("trail_map", tex)
+	pimg = Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	pimg.fill(Color(0, 0, 0, 0))
+	ptex = ImageTexture.create_from_image(pimg)
+	RenderingServer.global_shader_parameter_set("trail_prints", ptex)
 	_globals()
 
 
@@ -58,6 +69,10 @@ func follow(p: Vector2) -> void:
 	n.fill(Color(0, 0, 0, 0))
 	n.blit_rect(img, Rect2i(sh, Vector2i(SIZE, SIZE)), Vector2i.ZERO)
 	img = n
+	var pn := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	pn.fill(Color(0, 0, 0, 0))
+	pn.blit_rect(pimg, Rect2i(sh, Vector2i(SIZE, SIZE)), Vector2i.ZERO)
+	pimg = pn
 	origin += Vector2(sh) * TEXEL
 	var keep: Array = []
 	for i in range(_head, _log.size()):
@@ -94,10 +109,22 @@ func feet(key: String, p: Vector3, ground_y: float, on := true) -> void:
 		return
 	f[1] = 0.0
 	f[2] = -float(f[2])
-	var side: Vector2 = Vector2(-d.y, d.x).normalized() * 0.13 * float(f[2])
 	if absf(p.x) > 37.0 or absf(p.z) > 37.0:     # not on the pad's concrete
-		track(q + side, 0.22, 0.5)
+		boot(q, d, float(f[2]), 0.5)
 	trample(q, 1.0, 0.3)
+
+
+## one boot print: q where the walker is, d the way they walk, foot -1 left / 1 right (set 0.13 m to that side)
+func boot(q: Vector2, d: Vector2, foot: float, depth: float) -> void:
+	var dn := d.normalized()
+	var at := q + Vector2(-dn.y, dn.x) * 0.13 * foot
+	_stamp(at, 0.1, depth, 0)                     # (one texel: its age and depth)
+	var c := ((at - origin) / TEXEL)
+	var xy := Vector2i(c.floor())
+	if xy.x < 0 or xy.y < 0 or xy.x >= SIZE or xy.y >= SIZE:
+		return
+	var ang := fposmod(atan2(dn.y, dn.x), TAU) / TAU
+	pimg.set_pixel(xy.x, xy.y, Color(c.x - xy.x, c.y - xy.y, ang, 0.5 if foot < 0.0 else 1.0))
 
 
 ## a track (tyre or boot) at world point p, r metres across, depth 0..1
@@ -123,6 +150,8 @@ func _stamp(p: Vector2, r: float, v: float, ch: int) -> void:
 		if ch == 0:
 			c.g = maxf(v, c.g if _fresh(c.r8, t) else 0.0)
 			c.r = tc / 255.0
+			if pimg.get_pixel(xy.x, xy.y).a > 0.0:     # a tyre or a new print over an old print: the old one is gone
+				pimg.set_pixel(xy.x, xy.y, Color(0, 0, 0, 0))
 		else:
 			c.a = maxf(v, c.a if _fresh(c.b8, t) else 0.0)
 			c.b = tc / 255.0
@@ -160,6 +189,7 @@ func _process(delta: float) -> void:
 		_dirty = false
 		if tex.get_width() == SIZE:
 			tex.update(img)
+			ptex.update(pimg)
 		else:
 			tex = ImageTexture.create_from_image(img)
 			RenderingServer.global_shader_parameter_set("trail_map", tex)
@@ -184,6 +214,7 @@ func _sweep() -> void:
 			if fmod(t - code + 512.0, 256.0) > LIFE - 10.0:      # not pressed again since
 				if e[4] == 0:
 					c.g = 0.0
+					pimg.set_pixel(xy.x, xy.y, Color(0, 0, 0, 0))
 				else:
 					c.a = 0.0
 				img.set_pixel(xy.x, xy.y, c)

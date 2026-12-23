@@ -93,6 +93,7 @@ var in_cave_dark := false        # round 7: inside the walk-in cave (MovingLight
 var _fire: CPUParticles3D
 var _flies: CPUParticles3D
 var _brask_script: GDScript
+var pshadows: Node
 var _hb := {}                        # ship id -> [Image, size]: the baked top-down outline (shadows + where he can't walk)
 var feedback: FeedbackHook        # test builds: the NOTE button's picture + state (pixel/feedback.gd)
 var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
@@ -118,6 +119,12 @@ func _ready() -> void:
 	hf.name = "HeightField"
 	hf.min_top = 140.0
 	add_child(hf)
+	# people's shadows that bend over what they cross (link ppsh=0 = the flat ground cards only)
+	pshadows = load("res://people/shadows/people_shadows.gd").new()
+	pshadows.name = "PeopleShadows"
+	pshadows.on = opts.get("ppsh", "1") != "0"
+	CaptainSprite.pp_on = pshadows.on
+	add_child(pshadows)
 	if opts.get("shadows", "1") == "0":
 		hf.set_mode("off")
 	ground = PixelGround.new()
@@ -131,6 +138,9 @@ func _ready() -> void:
 	pieces.hmat = hf.material
 	add_child(pieces)
 	scatter = ValleyScatter.new(ground, pieces)
+	scatter.old_market = str(opts.get("mkt", "1")) == "0"     # link ?mkt=0: the Blender market from before 12-23
+	scatter.arch_domes = opts.get("archdome", "0") == "1"
+	pieces.under_on = opts.get("under", "1") != "0"
 	# the captain: the 8-direction lit sprite set, his feet on the land
 	captain = (load("res://pixel/captain_spot.gd") as GDScript).new()
 	captain.name = "Captain"
@@ -184,6 +194,22 @@ func _ready() -> void:
 	var cl := 1.0 if opts.get("clean", "1") == "1" else 0.0     # Grigor 12-21 15:13Z liked the sharp shadows: on by default (clean=0 = soft)
 	RenderingServer.global_shader_parameter_set("px_clean", Vector4(cl, cl, cl, 0.0))
 	_glow_fixed = scatter.fixed(true)
+	# test stills: link props=id@x,z[@k[@f]];... sets library pieces down on the ground (shadow examples)
+	if opts.has("props"):
+		pieces.begin_chunk("demo")
+		for spec in str(opts["props"]).split(";"):
+			var bits := spec.split("@")
+			if bits.size() < 2:
+				continue
+			var xz := bits[1].split(",")
+			var px := float(xz[0])
+			var pz := float(xz[1])
+			pieces.add(bits[0], Vector3(px, ground.height_at(px, pz), pz), float(bits[2]) if bits.size() > 2 else 1.0, bits.size() > 3 and bits[3] == "f")
+		pieces.end_chunk()
+		hf.mark_dirty()
+	if opts.get("sand", "1") == "0":            # 12-23 sand detail + boot prints off (the before still)
+		for m in [ground.mat, ground.far_mat]:
+			m.set_shader_parameter("sand_v2", 0.0)
 	# Halden's worn ground: ruts down the road, foot paths from the doors (link wear=0 off)
 	if opts.get("wear", "1") != "0":
 		var tw: Dictionary = (load("res://pixel/town_wear.gd") as GDScript).build(scatter.doors, ValleyMap.ROAD_Z, ValleyMap.OUTPOST)
@@ -312,9 +338,18 @@ func _stream() -> void:
 	var c := Vector2(rig.camera.global_position.x, rig.camera.global_position.z)
 	var f: Node3D = rig.target
 	var fc := Vector2(f.global_position.x, f.global_position.z)
+	# Grigor 12-23 (flying film: "the trees seem to load further away in a weird way"): the world round the view was
+	# centred under the ship, but high up the camera looks past her: the middle of the screen is the ground the view
+	# ray hits, ~altitude / tan(35 deg) further on, so the top of the screen showed a straight edge where the trees
+	# stopped. Centre everything on the ground at the middle of the screen.
+	var cf: Vector3 = -rig.camera.global_basis.z
+	var gy0: float = ground.height_at(fc.x, fc.y)
+	if cf.y < -0.05 and rig.camera.global_position.y > gy0 + 1.0:
+		var hit: Vector3 = rig.camera.global_position + cf * ((rig.camera.global_position.y - gy0) / -cf.y)
+		fc = Vector2(hit.x, hit.z)
 	var view: float = rig.camera.size
 	ground.follow(fc, view)
-	var reach := clampf(view * 1.25, 110.0, 900.0)
+	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	var small := view < 150.0
 	var want := {}
 	var r := int(ceil(reach / ValleyScatter.CH)) + 1
@@ -530,6 +565,9 @@ func _shared(delta: float) -> void:
 		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
 		sl.append([l[0], float(l[2]), (c.r + c.g + c.b) / 3.0])
 	CaptainSprite.lamps = sl if opts.get("pshadow", "1") != "0" else []
+	if pshadows:
+		pshadows.camera = rig.camera
+		pshadows.focus = captain.global_position
 
 
 func _make_fx() -> void:
@@ -1148,6 +1186,13 @@ func _walk(delta: float) -> void:
 		captain.position.y = maxf(captain.position.y, dk)       # on the bridge's planks: dry feet
 		cs.ground = &""
 		cs.sink = 0.0
+		# Grigor 12-23 NOTE ("walking on the bridge but the ghosting appears as if I was under it"): the bridge picture's
+		# depth is its card plane, so on the far half of the deck he was "behind" it. On the planks he is drawn in front.
+		cs.push = 5.0
+		cs.ghost_on = false
+	elif cs.push == 5.0:
+		cs.push = 0.7
+		cs.ghost_on = true
 	var cw2 := scatter.cave_water(captain.position.x, captain.position.z)
 	if not is_nan(cw2):                             # cave water: wade, or swim with his head above it
 		var dep := cw2 - fdy
@@ -1602,9 +1647,8 @@ func _trail_step() -> void:
 		return
 	_foot_d = 0.0
 	_foot_side = -_foot_side
-	var side := Vector2(-d.y, d.x).normalized() * 0.13 * _foot_side
 	if absf(p.x) > 37.0 or absf(p.z) > 37.0:     # not on the pad's concrete
-		trail.track(Vector2(p.x, p.z) + side, 0.22, 0.55)
+		trail.boot(Vector2(p.x, p.z), d, _foot_side, 0.55)
 	trail.trample(Vector2(p.x, p.z), 1.1, 0.35)
 
 

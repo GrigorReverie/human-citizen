@@ -104,6 +104,26 @@ void fragment() {
 	// themselves on the ground, where the neighbours' and their own shadows now fall: dark blocks on them. Only
 	// buildings taller than 4 m do that now; low props take their true point (below)
 	bool stand_out = front > 0.01 && hgt > 4.0;
+	// the pixel's true point (orthographic view ray to its baked height): where a person's shadow lands on a wall
+	vec3 fwd_t = -normalize(INV_VIEW_MATRIX[2].xyz);
+	// (the baked height is a little noisy pixel to pixel: its neighbours that agree with it smooth it, so the shadow's
+	// edge on a wall stays clean instead of speckled)
+	vec2 nts = 1.0 / vec2(textureSize(nh, 0));
+	float hb = t.b;
+	float hs = t.b;
+	float hn = 1.0;
+	for (int k = 0; k < 8; k++) {
+		float r = k < 4 ? 1.0 : 2.0;
+		int kk = k % 4;
+		vec2 o = vec2(kk == 0 ? r : (kk == 1 ? -r : 0.0), kk == 2 ? r : (kk == 3 ? -r : 0.0)) * nts;
+		float b2 = texture(nh, uv + o).b;
+		if (abs(b2 - hb) < 0.04) {
+			hs += b2;
+			hn += 1.0;
+		}
+	}
+	hb = hs / hn;
+	vec3 wp_true = qpos + fwd_t * ((base.y + hb * hgt - qpos.y) / fwd_t.y);
 	if (stand_out) {
 		// a building: its visible walls and roof edge stand out towards the camera (ground direction of the view)
 		vec3 tc = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
@@ -176,6 +196,18 @@ void fragment() {
 			if (stiff > 0.5 && !stand_out && hgt > 0.5 && hf_mode > 0.5 && luv.x > 0.02 && luv.y > 0.02 && luv.x < 0.98 && luv.y < 0.98
 					&& lp.y > hf_receiver(luv, lp.xz) + 0.9) {
 				vis = (1.0 - max(hf_march_hard(lp, vec3(0.0, 1.0, 0.0)), ss_shadow(lp, vec3(0.0, 1.0, 0.0)))) * cloud_shade(wp.xz);
+			} else if (stand_out) {
+				// Grigor 12-23 NOTE ("weird shadow casting on the building"): a building's light point stood out in front of
+				// it, the same for a whole screen column, so neighbours' shadows fell on its walls in vertical bands. Its
+				// walls now take their true point, stepped out along the wall's own normal (and up) so the march clears
+				// the building's own cell. People's shadows are read there too; a wall facing the sun loses more light
+				// than the ground does, so their share is eased to read as the same shadow.
+				vec3 nw = normalize(vec3(n.x, 0.0, n.z) + vec3(0.0, 0.001, 0.0));
+				vec3 tlp = wp_true + nw * (0.45 + hf_rect.z / float(textureSize(hf_top, 0).x) * 1.5) + vec3(0.0, sbias * 0.5, 0.0);
+				float v_true = px_sun_np(tlp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+				// roofs (normal up) keep the old point: their true point is the top of their own cell
+				float v_old = px_sun_np(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+				vis = mix(v_true, v_old, smoothstep(0.55, 0.85, n.y)) * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
 			} else {
 				vis = px_sun(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 			}

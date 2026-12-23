@@ -47,11 +47,49 @@ func _auto(_dt: float) -> void:
 		var f: Vector2 = cap.facing if cap.get("facing") != null else Vector2(1, 0)
 		var aim := Vector3(f.x, torch_tilt, f.y).normalized()
 		torch.global_basis = Basis.looking_at(aim, Vector3.UP)
+	_crew_torches()
 	if landing.size() > 0 and main.get("flight"):
 		var fl = main.flight
 		var low: bool = fl.phase == "air" and fl.alt < 90.0
 		for l in landing:
 			l.on = dark and (low or fl.phase == "prep")
+
+
+## Grigor 12-23 NOTE: "Squad mates should have flashlights too that are on if mine is on and off if mine is off".
+## Each crew member out of the rover carries one, aimed where they face (no cast shadows of their own: the nearest
+## lamps share the shaders' 4 places, and the captain's keeps his shadows).
+var crew_torch := {}             # name -> Lamp
+
+
+func _crew_torches() -> void:
+	var rv = main.get("rover")
+	if rv == null or rv.get("crew") == null:
+		return
+	var mine: bool = torch != null and torch.on
+	for n in rv.crew:
+		var c: Dictionary = rv.crew[n]
+		var nd: Node3D = c.get("node")
+		if nd == null:
+			continue
+		var l: Lamp = crew_torch.get(n)
+		if l == null or not is_instance_valid(l):
+			l = Lamp.flashlight()
+			l.name = "CrewTorch"
+			l.reach = 22.0
+			l.cone_deg = 30.0
+			l.core = 0.2
+			l.power = 1.1
+			l.color = Color(1.0, 0.92, 0.78)
+			l.shadows = false
+			l.on = false
+			nd.add_child(l)
+			l.position = Vector3(0, 1.3, 0)
+			crew_torch[n] = l
+		l.on = mine and nd.visible and c.get("state", "") != "in"
+		if l.on:
+			var cs = c.get("cs", nd)
+			var f: Vector2 = cs.facing if cs != null and cs.get("facing") != null else Vector2(1, 0)
+			l.global_basis = Basis.looking_at(Vector3(f.x, torch_tilt, f.y).normalized(), Vector3.UP)
 
 
 ## the 4 poles nearest the view go to the shaders (pole0..pole3) for exact lamp-ray tests, re-picked 4 times a second
@@ -65,7 +103,7 @@ func _poles(dt: float, at: Vector3, reach: float) -> void:
 		return
 	_pole_t = 0.25
 	var near: Array = []
-	if used > 0 or float(main.get("night") if main.get("night") != null else 0.0) > 0.2:
+	if true:      # (12-23: by day too, the sun's shadow of each pole is drawn from them: light_common pole_sun)
 		for v in main.pieces.poles.values():
 			var d := Vector2(v.x - at.x, v.y - at.z).length()
 			if d < reach + 20.0:

@@ -12,6 +12,8 @@ var p: PixelPieces
 var map: ValleyMap
 ## walls you cannot walk through (outpost buildings): Rect2 in x, z
 var solids: Array[Rect2] = []
+var old_market := false      # link ?mkt=0 brings back the Blender market (compare with Grigor's Gemini one)
+var arch_domes := false             # link archdome=1: the arch's old hand-placed shadow domes
 var doors: Array[Vector3] = []     # Halden: the step in front of each door (townsfolk walk to them)
 ## walk-in buildings: {id, cut, p (ground point), spec (the piece's "inside"), rect (outer walls, world xz)}
 var inside: Array = []
@@ -34,10 +36,8 @@ func _pick(rng: RandomNumberGenerator, table: Array) -> String:
 	return table[0][0]
 
 
-## Grigor 2026-12-23 (card: "game-made pieces only"): the desert floor uses only the game's own Blender pieces; the
-## Gemini sheets stay as drawing references for new Blender pieces (painted pictures did not sit with lit shapes)
-const DRY_SMALL := [["nat_saltbush", 3.0], ["dsr_brittle", 2.4], ["dsr_marigold", 1.4], ["nat_whips", 0.6], ["nat_barrelcacti", 0.6], ["dsr_agave", 0.6], ["dsr_cholla", 0.5], ["dsr_ocotillo", 0.3], ["nat_bones", 0.04]]
-const DRY_ROCK := [["nat_boulders", 1.2], ["nat_slabs", 0.9], ["geo_split", 0.6], ["geo_tafoni", 0.5], ["cny_fallslab", 0.35], ["cny_talusfan", 0.35]]
+const DRY_SMALL := [["dry_grass", 4.0], ["sage_bush", 2.5], ["yucca", 1.2], ["dead_shrub", 1.0], ["barrel_cactus", 0.4], ["prickly_pear", 0.5], ["tumbleweed", 0.3], ["bones", 0.05], ["nat_saltbush", 1.6], ["nat_barrelcacti", 0.5], ["nat_whips", 0.5], ["nat_bones", 0.03], ["dsr_brittle", 0.8], ["dsr_marigold", 0.7], ["dsr_agave", 0.5], ["dsr_cholla", 0.4], ["dsr_ocotillo", 0.3]]
+const DRY_ROCK := [["boulder_a", 1.0], ["boulder_cracked", 1.0], ["boulder_banded", 0.8], ["slab_low", 0.8], ["rock_cleft", 0.6], ["rock_cluster", 1.0], ["flat_rock", 0.7], ["split_rock", 0.6], ["rubble_pile", 0.8], ["nat_boulders", 0.9], ["nat_slabs", 0.7]]
 const WET_SMALL := [["reeds_a", 2.2], ["reeds_b", 2.2], ["tall_grass_a", 1.6], ["tall_grass_b", 1.4], ["meadow_grass_a", 1.2], ["dry_grass", 1.5], ["pampas", 1.5], ["yucca", 0.5], ["sage_bush", 0.6], ["clover", 0.6]]
 const TREES := [["spruce", 4.5], ["pine", 3.5], ["birch", 1.6]]
 const UNDER := [["fern", 3.0], ["moss_mound", 1.5], ["berry_bush", 1.2], ["clover", 1.5], ["pine_litter", 1.5], ["shelf_stump", 0.25], ["mossy_log", 0.25]]
@@ -125,10 +125,10 @@ func dress(key: Vector2i, small: bool) -> void:
 		elif rng.randf() < 0.02:
 			p.add(_pick(rng, DRY_ROCK if forest < 0.4 else F_ROCK), Vector3(x, y, z), rng.randf_range(0.6, 1.2), rng.randf() < 0.5)
 		elif forest < 0.3 and rng.randf() < 0.008:
-			# the odd tall one on the dry floor: a yucca tree or a dead tree, landmarks of the emptiness
-			p.add(["nat_dead", "nat_spike", "dsr_yuccatree", "dsr_yuccatree", "dsr_ocotillo"][rng.randi() % 5], Vector3(x, y, z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
+			# the odd tall one on the dry floor: a saguaro or a dead tree, landmarks of the emptiness
+			p.add(["saguaro", "saguaro", "dead_tree", "nat_dead", "nat_spike", "dsr_yuccatree", "dsr_yuccatree"][rng.randi() % 7], Vector3(x, y, z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
 		elif forest < 0.5 and rng.randf() < 0.05 and g.kinds_at(x, z + 14.0).g > 0.02:
-			p.add("dsr_willow", Vector3(x, y, z), rng.randf_range(0.8, 1.1), rng.randf() < 0.5)
+			p.add("acacia", Vector3(x, y, z), rng.randf_range(0.8, 1.1), rng.randf() < 0.5)
 	if small:
 		var smalls := 900
 		for i in smalls:
@@ -232,14 +232,17 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	var back := Vector2(0.70711, -0.70711) * 6.2     # the shapes stand just behind the picture's plane (away from the
 	var lf := Vector2(-268.6, -390.6) + back          # camera), so the rock the picture shows is not inside its own shadow
 	var rf := Vector2(-253.4, -372.2) + back
-	p.caster(Vector3(lf.x, Y.call(lf.x, lf.y), lf.y), 4.6, 21.0)
-	p.caster(Vector3(rf.x, Y.call(rf.x, rf.y), rf.y), 4.8, 22.0)
-	for k in [0.22, 0.4, 0.6, 0.78]:
-		var sp: Vector2 = lf.lerp(rf, k)
-		p.caster(Vector3(sp.x, Y.call(sp.x, sp.y) + 19.5 + 3.0 * (1.0 - k), sp.y), 4.2, 6.5)
+	# 12-23: the arch's own top card now carries its underside (G), so its shadow has the opening under the span; the
+	# hand-placed domes stay only for the old picture (link archdome=1)
+	if p.piece("rock_arch").get("top", {}).is_empty() or arch_domes:
+		p.caster(Vector3(lf.x, Y.call(lf.x, lf.y), lf.y), 4.6, 21.0)
+		p.caster(Vector3(rf.x, Y.call(rf.x, rf.y), rf.y), 4.8, 22.0)
+		for k in [0.22, 0.4, 0.6, 0.78]:
+			var sp: Vector2 = lf.lerp(rf, k)
+			p.caster(Vector3(sp.x, Y.call(sp.x, sp.y) + 19.5 + 3.0 * (1.0 - k), sp.y), 4.2, 6.5)
 	for ft in [lf - back * 0.8, rf - back * 0.8]:       # the legs' feet, solid
 		solids.append(Rect2(ft.x - 3.2, ft.y - 3.2, 6.4, 6.4))
-	p.add("nat_hoodoo", Vector3(140, Y.call(140, -300), -300), 1.5)
+	p.add("hoodoo", Vector3(140, Y.call(140, -300), -300), 1.2)
 	p.add("hoodoo", Vector3(980, Y.call(980, -420), -420), 1.0, true)
 	# round 9 (rendered on Grigor's PC): "the Chimneys", three hoodoos between Halden and the cave butte; a small arch
 	# east along the north floor; a balanced rock and a dead tree out west of the pad; bones on the way to the wreck
@@ -261,7 +264,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 		var t := float(i) / 7.0
 		var cx := lerpf(186.0, ValleyMap.CAVE.x - 11.0, t) + rng.randf_range(-3, 3)
 		var czz := lerpf(-17.0, ValleyMap.CAVE.y + 8.0, t) + rng.randf_range(-3, 3)
-		p.add("nat_cairn", Vector3(cx, Y.call(cx, czz), czz), rng.randf_range(1.05, 1.3))
+		p.add("cairn", Vector3(cx, Y.call(cx, czz), czz), rng.randf_range(0.85, 1.1))
 	# the parked Brask on the pad (a flat picture while nobody flies her)
 	if pieces_parked_ship:
 		p.add("brask_landed", Vector3(0, Y.call(0, 0), 0), 1.0)
@@ -556,8 +559,8 @@ func _cave_props(lamps: Array, Y: Callable) -> void:
 	put.call("cav_skeleton", 700.0, 40.0)
 
 
-## round 11 market (PC-rendered): a traders' square north of the road between the pad and town (shade stall, food
-## cart, grill, water drums, a tarped stack under a lantern string, laundry behind), a notice board by the office.
+## round 11 market: a traders' square north of the road between the pad and town, a lantern string over its mouth,
+## laundry behind, a notice board by the office; stalls and clutter from Grigor's Gemini market sheets (12-23)
 func _market(lamps: Array, Y: Callable) -> void:
 	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
 		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
@@ -568,13 +571,41 @@ func _market(lamps: Array, Y: Callable) -> void:
 	put.call("mkt_lanterns", m.x, m.y + 8.5)
 	for lx in [m.x - 2.0, m.x + 2.0]:
 		lamps.append([Vector3(lx, Y.call(lx, m.y + 8.5) + 2.6, m.y + 8.7), Color(1.0, 0.74, 0.40) * 0.7, 6.0, 0.0, false, true])
-	put.call("mkt_awning", m.x - 3.0, m.y + 4.0)
-	solids.append(Rect2(m.x - 3.0 - 1.3, m.y + 4.0 + 0.55 - 0.3, 2.6, 0.6))     # the stall's counter
-	put.call("mkt_foodcart", m.x + 2.5, m.y + 4.5, 1.8, 0.9)
-	put.call("mkt_grill", m.x - 1.0, m.y - 1.5, 0.9, 0.7)
-	lamps.append([Vector3(m.x - 1.0, Y.call(m.x - 1.0, m.y - 1.5) + 1.1, m.y - 1.2), Color(1.0, 0.50, 0.20) * 0.55, 4.0, 0.0])
-	put.call("mkt_barrels", m.x + 5.0, m.y - 1.0, 2.6, 1.0)
-	put.call("mkt_tarpstack", m.x - 5.5, m.y - 2.0, 2.4, 1.4)
+	if old_market:
+		put.call("mkt_awning", m.x - 3.0, m.y + 4.0)
+		solids.append(Rect2(m.x - 3.0 - 1.3, m.y + 4.0 + 0.55 - 0.3, 2.6, 0.6))
+		put.call("mkt_foodcart", m.x + 2.5, m.y + 4.5, 1.8, 0.9)
+		put.call("mkt_grill", m.x - 1.0, m.y - 1.5, 0.9, 0.7)
+		lamps.append([Vector3(m.x - 1.0, Y.call(m.x - 1.0, m.y - 1.5) + 1.1, m.y - 1.2), Color(1.0, 0.50, 0.20) * 0.55, 4.0, 0.0])
+		put.call("mkt_barrels", m.x + 5.0, m.y - 1.0, 2.6, 1.0)
+		put.call("mkt_tarpstack", m.x - 5.5, m.y - 2.0, 2.4, 1.4)
+		put.call("mkt_laundry", m.x + 3.0, m.y - 8.0)
+		put.call("mkt_notice", 82.0, -21.5, 1.8, 0.3)
+		return
+	# Grigor 12-23: the market's stalls and clutter are his Gemini sheets (matched to the game's light). Two rows of
+	# stalls face south across a 2.5 m aisle that opens onto the road; clutter sits in front of the stall that sells it
+	var row_a := m.y - 3.6
+	var row_b := m.y + 3.4
+	for st in [["mkt_stall_fruit", -4.9, false], ["mkt_stall_spice", -1.5, false], ["mkt_stall_food", 2.0, false], ["mkt_stall_water", 5.4, true]]:
+		put.call(st[0], m.x + st[1], row_a, 3.0, 2.0, st[2])
+	lamps.append([Vector3(m.x + 2.0, Y.call(m.x + 2.0, row_a) + 1.1, row_a + 0.6), Color(1.0, 0.50, 0.20) * 0.55, 4.0, 0.0])
+	for st in [["mkt_shade_seats", -4.6, false], ["mkt_stall_tools", 1.4, true], ["mkt_stall_repair", 4.9, false]]:
+		put.call(st[0], m.x + st[1], row_b, 3.0, 2.0, st[2])
+	# clutter at the stall fronts (the aisle side) and along the aisle
+	var front := row_a + 1.6
+	for c in [["mkt_crate_fruit", -5.8, 0.0], ["mkt_crate_greens", -5.0, 0.15], ["mkt_crate_roots", -4.1, 0.0],
+			["mkt_sack_spice", -2.2, 0.1], ["mkt_sack_grain", -1.5, -0.05], ["mkt_spice_tray", -0.7, 0.1],
+			["mkt_bread_basket", 1.2, 0.15], ["mkt_pot_burner", 2.9, 0.1], ["mkt_jars", 4.4, 0.1], ["mkt_water_jug", 6.3, 0.2],
+			["mkt_water_drum", 6.9, -0.4]]:
+		put.call(c[0], m.x + c[1], front + c[2], 0.6, 0.5)
+	for c in [["mkt_table_cups", -4.4, -1.6], ["mkt_stool", -5.3, -1.5], ["mkt_stool", -3.6, -1.4], ["mkt_bench", -6.4, -0.2],
+			["mkt_toolbox", 0.4, -1.5], ["mkt_parts_tray", 1.3, -1.6], ["mkt_cable_coil", 2.3, -1.5], ["mkt_batteries", 3.9, -1.6],
+			["mkt_radio", 4.8, -1.5], ["mkt_generator", 6.0, -1.4], ["mkt_work_lamp", 6.8, -1.2]]:
+		put.call(c[0], m.x + c[1], row_b + c[2], 0.5, 0.4)
+	put.call("mkt_hand_cart", m.x - 7.6, m.y - 0.3, 1.5, 0.8)
+	put.call("mkt_potted_plant", m.x + 7.4, row_b + 1.2)
+	put.call("mkt_sacks_stack", m.x - 7.4, row_a + 0.4, 1.0, 0.8)
+	put.call("mkt_pallets_tarp", m.x - 5.0, m.y - 7.8, 2.8, 2.4)
 	put.call("mkt_laundry", m.x + 3.0, m.y - 8.0)
 	put.call("mkt_notice", 82.0, -21.5, 1.8, 0.3)
 
@@ -680,7 +711,8 @@ func _street(lamps: Array, Y: Callable) -> void:
 	put.call("st_bins", 128.0, -28.5, 1.2, 0.6)
 	put.call("st_planter", 80.0, -20.0, 1.2, 1.2)
 	put.call("st_planter", 118.0, -20.0, 1.2, 1.2)
-	put.call("st_bikes", 89.0, -26.0, 2.4, 1.0)
+	# Grigor 12-23 NOTE: the bicycle rack goes ("there are no bicycles in my game, only small ATVs and larger"): a parked quad
+	put.call("veh_quad", 89.0, -26.0, 1.2, 0.9)
 	put.call("st_tyres", 163.5, -26.0, 1.0, 1.0)
 
 
@@ -690,7 +722,7 @@ func deck_y(x: float, z: float) -> float:
 		var c: Vector3 = d["c"]
 		var s := z - c.z
 		var hf: float = d["half"]
-		if absf(x - c.x) < float(d["w"]) and absf(s) < hf + 0.4:
+		if absf(x - c.x) < float(d["w"]) + 0.25 and absf(s) < hf + 0.4:      # (+0.25: the planks drawn are a little wider; Grigor 12-23 was on them at 1 m off centre)
 			var u := clampf(s / hf, -1.0, 1.0)
 			return c.y + float(d.get("top", 0.15)) + float(d["h"]) * (1.0 - u * u)
 	return NAN
