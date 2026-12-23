@@ -3,6 +3,7 @@
 # look = captain | suit | armour | hazmat (+ _top / _helm) | crew_<name>
 # g = the whole person with the weapon in hand; h = only the holster with the weapon in it, cut by the body in front of
 # it: a small layer the game lays over any of the person's normal moves, so nothing else has to be drawn again.
+# b = the look's plain moves with no weapon at all (for a look whose own sheets need drawing again).
 # The ink lines are not drawn here: weapon_pack.py makes them from the depth pass (same look as Freestyle, 5x faster).
 # Frames are shared out over <parts> processes; each frame is posed once and drawn from its eight sides (fast).
 import sys, os, json, math, time
@@ -34,6 +35,15 @@ else:
     src = open('/tmp/outfit/outspr.py').read(); exec(src[:src.index('# ---------------- spr.py')])
     BULK = 0.0 if LOOK.endswith('_helm') or LOOK.endswith('_top') else {'suit': 0.035, 'armour': 0.04, 'hazmat': 0.065}[LOOK]
     TONE = 'black' if LOOK.startswith('armour') else 'coyote' if LOOK.startswith('hazmat') else 'brown'
+    # the plates, stripes and labels cut from the suit were left standing in the air (they hung round the helmet when he
+    # knelt): fixed to the chest in the pose they were cut in
+    s.frame_set(json.loads(s['anim_ranges'])['idle']['start'] + 6); bpy.context.view_layer.update()
+    for o in [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE') and o.parent is None and not o.hide_render and not any(m.type == 'ARMATURE' for m in o.modifiers)]:
+        if any(c.name in ('G_ground', 'G_console') for c in o.users_collection) or o.name in ('ground', 'floor', 'plane'): continue
+        z = sum((o.matrix_world @ Vector(c)).z for c in o.bound_box)/8
+        bone = 'head' if z > 1.58 else 'spine02' if z > 1.12 else 'spine03'
+        mw = o.matrix_world.copy(); o.parent = rig; o.parent_type = 'BONE'; o.parent_bone = bone; bpy.context.view_layer.update(); o.matrix_world = mw
+        print('FIXED TO', bone, o.name, round(z, 2))
 import gunrig
 s = bpy.context.scene
 rng = json.loads(s['anim_ranges']); PLAN = {'idle': [6 + 5*(1 - math.cos(2*math.pi*i/12)) for i in range(7)], 'walk': [i*2.5 for i in range(12)], 'run': [i*2.5 for i in range(8)],
@@ -69,8 +79,10 @@ def place(az):
     cam.location = Vector((0, 0, ZC)) - fwd*20; cam.rotation_euler = fwd.to_track_quat('-Z', 'Y').to_euler()
     bpy.context.view_layer.update(); m = cam.matrix_world.to_3x3()
     return dict(R=list(m.col[0]), U=list(m.col[1]), D=list(m.col[2]), T=list(cam.location))
-res_out = {('h_' + m if md == 'h' else m): [int(v[0]*CS), int(v[1]*CS)] for md in 'gh' for m, v in RESM.items()}
-fps_out = {('h_' + m if md == 'h' else m): v for md in 'gh' for m, v in FPSM.items()}
+PRE = dict(g='', h='h_', b='b_')
+res_out = {(PRE[md] + m): [int(v[0]*CS), int(v[1]*CS)] for md in 'ghb' for m, v in RESM.items()}
+FPSM = {**dict(idle=8, walk=12, run=12, kneelin=16, kneel=5, crouch=12), **FPSM}
+fps_out = {(PRE[md] + m): v for md in 'ghb' for m, v in FPSM.items()}
 VIEWS = []
 def setup_views():
     # the eight sides in one render call: the scene is worked out once for all of them
@@ -90,11 +102,14 @@ for MODE, MOVES in WORK:
         if k % PARTS != PART: continue
         w, h = RESM.get(mv, [304, 416]); s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = int(w*CS), int(h*CS), 100; cam.data.ortho_scale = 2.6*h/416
         G.show(mv, i); f = rng[mv]['start'] + t; s.frame_set(int(math.floor(f)), subframe=f - math.floor(f)); bpy.context.view_layer.update()
+        for o in G.hol: o.hide_render = False
+        if MODE == 'b':
+            for o in mine: o.hide_render = True
         if MODE == 'g':
             p = G.muzzle(); q = G.h['root'].matrix_world.to_3x3() @ Vector((1, 0, 0)); q.normalize()
             muz['%s:%d' % (mv, i)] = [round(-p.x, 3), round(-p.y, 3), round(p.z + 0.024, 3), round(-q.x, 2), round(-q.y, 2), round(q.z, 2)]      # his right, ahead, up + the barrel's direction
         t0 = time.time()
-        pre = os.path.join(OUT, '%s%s_' % ('h_' if MODE == 'h' else '', mv)); todo = [d for d in range(0, 16, 2) if not os.path.exists(pre + '%02d_%02d.exr' % (d, i))]
+        pre = os.path.join(OUT, '%s%s_' % (PRE[MODE], mv)); todo = [d for d in range(0, 16, 2) if not os.path.exists(pre + '%02d_%02d.exr' % (d, i))]
         if todo:
             tmp = os.path.join(OUT, 'tmp_%d' % PART); s.render.filepath = tmp; bpy.ops.render.render(write_still=True)
             for d in range(0, 16, 2): os.replace('%s_%02d.exr' % (tmp, d), pre + '%02d_%02d.exr' % (d, i))

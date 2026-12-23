@@ -1,6 +1,6 @@
 extends SceneTree
 ## Stills of the weapon in the game: holster, draw, ready, on target with the flash, walking, reload, kneel, and a fight.
-## xvfb-run -a godot --rendering-driver opengl3 --resolution 786x786 --fixed-fps 30 --path . -s res://tests/weapon_shots.gd -- out=/tmp/gs [outfit=suit] [set=solo|fight]
+## xvfb-run -a godot --rendering-driver opengl3 --resolution 786x786 --fixed-fps 30 --path . -s res://tests/weapon_shots.gd -- out=/tmp/gs [outfit=suit] [set=solo|fight|film]
 var out := "/tmp/gs"
 var which := "solo"
 var outfit := ""
@@ -52,7 +52,57 @@ func _process(_d) -> bool:
 		return false
 	main.play.body.hp = 1.0
 	main.play.body.dead = false
-	return _solo() if which == "solo" else _fight()
+	if which == "film" and f % 2 == 0 and f >= 40:
+		_snap("film_%03d" % (f / 2))
+	return _solo() if which == "solo" else _film() if which == "film" else _fight()
+
+
+## one walk through every move, for a moving preview: walk, stop, draw, ready, shoot, walk aiming, reload, kneel, put away
+func _film() -> bool:
+	var cam: Basis = main.rig.camera.global_basis
+	var rt := Vector2(cam.x.x, cam.x.z).normalized()
+	if f == 30:
+		main.captain.facing = rt
+		cs.facing = rt
+		for o in cb.raiders:
+			o["state"] = "yield"
+			o["wait"] = 999.0
+		r = cb.raiders[0]
+	if f >= 116 and f < 330:
+		var a: float = {0: 0.0, 1: 0.55}[int(f >= 180)]
+		var p := Vector2(main.captain.position.x, main.captain.position.z) + rt.rotated(a) * 9.0
+		r["node"].position = Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)
+		r["state"] = "alert"
+		r["hp"] = 99
+		r["fire_cd"] = 9999.0
+		r["cover"] = null
+		r["cover_t"] = 9.0
+		r["last"] = main.captain.global_position
+		cb._gave_up_said = true
+		cb.fought = true
+	match f:
+		32:
+			main._stick_id = 99
+			main._stick = Vector2(0.55, 0.0)
+		70:
+			main._stick = Vector2.ZERO
+		80:
+			main.play.press("status:combat")
+		180:
+			main._stick = Vector2(0.4, 0.12)
+		240:
+			main._stick = Vector2.ZERO
+			cb.mag = 0
+			cb._cap_cd = 0.0
+		292:
+			main.stance_pick = 1
+		330:
+			r["state"] = "yield"
+			main.stance_pick = 0
+			main.play.press("status:relaxed")
+		372:
+			quit()
+	return false
 
 
 func _solo() -> bool:
