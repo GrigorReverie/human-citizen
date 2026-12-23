@@ -1,14 +1,14 @@
 extends Node
 ## Grigor 12-23: "a person's shadow is going flat in the floor but then goes up a wall if it crosses on top of it".
 ## Each frame the sunlit people offer their shown frame (CaptainSprite.pp_cands); the nearest 8 to the view's focus
-## are drawn side by side into one small picture (pp_tex, 8 slots of 32 x 72 px) and their feet and frame sizes go to
+## are drawn side by side into one small picture (pp_tex, 8 slots of 64 x 144 px) and their feet and frame sizes go to
 ## the shaders (ppN / pqN). Every lit surface then finds their shadow by sending its sun ray to the person's plane
 ## (light_common pp_shadow): flat on the ground, up a wall, over a crate or the rover, onto another person.
 ## People past the 8 keep their flat ground card.
 
 const SLOTS := 8
-const SW := 32
-const SH := 72
+const SW := 64
+const SH := 144
 
 var vp: SubViewport
 var spr: Array[Sprite2D] = []
@@ -23,7 +23,7 @@ func _ready() -> void:
 	vp.size = Vector2i(SW * SLOTS, SH)
 	vp.transparent_bg = true
 	vp.disable_3d = true
-	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR      # the half-size sheets drawn up smooth
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
 	for i in SLOTS:

@@ -169,9 +169,19 @@ float pp_one(vec3 p, vec4 a, vec4 b, float slot) {
 	if (f.x < 0.0 || f.x > 1.0 || f.y < 0.0 || f.y > 1.0) {
 		return 0.0;
 	}
+	// a smooth read of the outline (four texels blended, then a narrow edge): clean contours where the shadow is
+	// stretched over a wall, no pixel stairs
 	ivec2 ps = textureSize(pp_tex, 0);
-	ivec2 pi = clamp(ivec2(vec2((slot + f.x) / 8.0, f.y) * vec2(ps)), ivec2(0), ps - 1);
-	return step(0.5, texelFetch(pp_tex, pi, 0).a);
+	vec2 tp = vec2((slot + f.x) / 8.0, f.y) * vec2(ps) - 0.5;
+	ivec2 i0 = ivec2(floor(tp));
+	vec2 fr = tp - floor(tp);
+	ivec2 hi = ps - 1;
+	float a00 = texelFetch(pp_tex, clamp(i0, ivec2(0), hi), 0).a;
+	float a10 = texelFetch(pp_tex, clamp(i0 + ivec2(1, 0), ivec2(0), hi), 0).a;
+	float a01 = texelFetch(pp_tex, clamp(i0 + ivec2(0, 1), ivec2(0), hi), 0).a;
+	float a11 = texelFetch(pp_tex, clamp(i0 + ivec2(1, 1), ivec2(0), hi), 0).a;
+	float al = mix(mix(a00, a10, fr.x), mix(a01, a11, fr.x), fr.y);
+	return smoothstep(0.38, 0.62, al);
 }
 
 float pp_shadow(vec3 p) {

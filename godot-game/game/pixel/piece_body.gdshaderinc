@@ -112,8 +112,10 @@ void fragment() {
 	float hb = t.b;
 	float hs = t.b;
 	float hn = 1.0;
-	for (int k = 0; k < 4; k++) {
-		vec2 o = vec2(k == 0 ? 1.0 : (k == 1 ? -1.0 : 0.0), k == 2 ? 1.0 : (k == 3 ? -1.0 : 0.0)) * nts;
+	for (int k = 0; k < 8; k++) {
+		float r = k < 4 ? 1.0 : 2.0;
+		int kk = k % 4;
+		vec2 o = vec2(kk == 0 ? r : (kk == 1 ? -r : 0.0), kk == 2 ? r : (kk == 3 ? -r : 0.0)) * nts;
 		float b2 = texture(nh, uv + o).b;
 		if (abs(b2 - hb) < 0.04) {
 			hs += b2;
@@ -195,8 +197,9 @@ void fragment() {
 					&& lp.y > hf_receiver(luv, lp.xz) + 0.9) {
 				vis = (1.0 - max(hf_march_hard(lp, vec3(0.0, 1.0, 0.0)), ss_shadow(lp, vec3(0.0, 1.0, 0.0)))) * cloud_shade(wp.xz);
 			} else if (stand_out) {
-				// people's shadows at the wall's true point (Grigor 12-23: a shadow goes up the wall it meets)
-				vis = px_sun_np(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * (1.0 - pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
+				// people's shadows at the wall's true point (Grigor 12-23: a shadow goes up the wall it meets); a wall
+				// facing the sun loses more light than the ground does, so its share is eased to read as the same shadow
+				vis = px_sun_np(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
 			} else {
 				vis = px_sun(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 			}
