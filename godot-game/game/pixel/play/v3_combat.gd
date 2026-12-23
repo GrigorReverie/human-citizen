@@ -417,6 +417,7 @@ func _process(delta: float) -> void:
 		if _flash[i][1] <= 0.0:
 			_flash.remove_at(i)
 	_draw_shots()
+	_arm(delta)
 	var body = play.get("body")
 	var dead: bool = body != null and body.dead
 	if dead and not _was_dead:
@@ -665,7 +666,8 @@ func _fight(r: Dictionary, delta: float) -> void:
 	_draw_on_fire()
 	var tpos: Vector3 = (cap.global_position if best is Node3D else (play.crew.node_of(best) as Node3D).global_position) + Vector3(0, 1.0, 0)
 	var hit := _rng.randf() < chance
-	_shot(eye, tpos, hit, true)
+	_shot(_barrel(cs, float(r["spd"]) == 0.0), tpos, hit, true)
+	cs.gun_fire()
 	if best is Node3D:
 		crew_shot_t["_cap"] = _clock
 		if hit:
@@ -704,7 +706,7 @@ func _shot(a: Vector3, b: Vector3, hit: bool, hostile: bool) -> void:
 		var side := Vector3(b.z - a.z, 0, a.x - b.x).normalized()
 		miss = b + side * _rng.randf_range(-1.4, 1.4) + (b - a).normalized() * _rng.randf_range(1.0, 4.0)
 		miss.y = _y(miss.x, miss.z) + 0.1
-	shots.append({"a": a, "b": miss, "t": 0.16, "hit": hit, "hostile": hostile})
+	shots.append({"a": a, "b": miss, "t": 0.16, "hit": hit, "hostile": hostile, "seed": randf()})
 	_flash.append([a, 0.07])
 
 
@@ -731,7 +733,76 @@ func _draw_shots() -> void:
 		for v in [[p0 - side, c0], [p0 + side, c0], [p1 + side, col], [p0 - side, c0], [p1 + side, col], [p1 - side, col]]:
 			_im.surface_set_color(v[1])
 			_im.surface_add_vertex(v[0])
+		if float(s["t"]) > 0.16 - FLASH_S:
+			_draw_flash(a, (b - a).normalized(), cam, float(s["seed"]), col)
 	_im.surface_end()
+
+
+const FLASH_S := 0.075
+## the muzzle flash: a hot tongue out of the barrel and two short side jets, a different length every shot
+func _draw_flash(a: Vector3, dir: Vector3, cam: Vector3, sd: float, col: Color) -> void:
+	var len := float(WeaponBook.KINDS[SIDEARM]["flash"]) * (0.8 + 0.4 * sd)
+	var o := a + cam * (0.75 if dir.dot(cam) > -0.35 else 0.0)          # in front of the picture, unless he shoots away from us
+	var up := dir.cross(cam).normalized()
+	var flat := up.cross(cam).normalized()                              # the barrel's line as the camera sees it
+	if flat.dot(dir) < 0.0:
+		flat = -flat
+	var fore := clampf(1.0 - absf(dir.dot(cam)), 0.45, 1.0)
+	var hot := Color(1.0, 0.98, 0.86, 1.0)
+	var edge := Color(col.r, col.g * 0.8, col.b * 0.45, 0.85)
+	for t in [[flat * len * fore, up * 0.12, edge], [(flat * 0.5 + up).normalized() * len * 0.45, flat * 0.075, edge],
+			[(flat * 0.5 - up).normalized() * len * 0.45, flat * 0.075, edge], [flat * len * 0.6 * fore, up * 0.075, hot]]:
+		for v in [[o - t[1], t[2]], [o + t[1], t[2]], [o + t[0], t[2]]]:
+			_im.surface_set_color(v[1])
+			_im.surface_add_vertex(v[0])
+
+
+# ------------------------------------------------------------------ weapons in people's hands and holsters
+const SIDEARM := "kestrel"           ## what the crew and the Scour carry today (WeaponBook)
+var _near_t := 0.0
+
+## who carries what, who has it out: CaptainSprite draws the holster, the draw, the hold, the kick and the reload
+func _arm(delta: float) -> void:
+	var cs: CaptainSprite = main.cs
+	cs.weapon = SIDEARM if has_gun() else ""
+	cs.drawn = gun_ready()
+	cs.aiming = cs.drawn and (target_id != "" or _cap_cd > 0.0)
+	cs.reload_k = 1.0 - _reload / RELOAD_S if _reload > 0.0 else -1.0
+	_near_t -= delta
+	var fetch := _near_t <= 0.0
+	if fetch:
+		_near_t = 1.0
+		if status != "relaxed" or _clock > 8.0:
+			cs.gun_fetch()                       # on the phone: fetched before he needs it
+	var fight := in_fight()
+	for nm in play.crew.members():
+		var ccs = play.crew.members()[nm].get("cs")
+		if not (ccs is CaptainSprite):
+			continue
+		var down := crew_down.has(nm)
+		ccs.weapon = SIDEARM
+		ccs.drawn = not down and (fight or play.crew.weapons_free(nm) and status == "combat")
+		ccs.aiming = fight and not down
+		if fetch and (fight or status == "combat" or _cap2().distance_to(CAMP) < AWAKE_R):
+			ccs.gun_fetch()
+	for r in raiders:
+		var rs: CaptainSprite = r["cs"]
+		var st: String = r["state"]
+		rs.weapon = SIDEARM if st in ["calm", "warn", "alert"] else ""      # giving up: it is on the ground
+		rs.drawn = st in ["warn", "alert"]
+		rs.aiming = st == "alert"
+
+
+## where a shot leaves: the end of the barrel in the picture. up = he rises over his cover for it
+func _barrel(cs: CaptainSprite, up := false) -> Vector3:
+	if not cs.gun_out():
+		return cs.muzzle()
+	var walking: bool = cs.move in [WeaponBook.move(cs.weapon, "walk"), WeaponBook.move(cs.weapon, "run"), WeaponBook.move(cs.weapon, "crouch")]
+	if up and not walking:
+		return cs.muzzle(WeaponBook.move(cs.weapon, "aim"))
+	if cs.move in [WeaponBook.move(cs.weapon, "aim"), WeaponBook.move(cs.weapon, "walk_aim"), WeaponBook.move(cs.weapon, "kneel")]:
+		return cs.muzzle()
+	return cs.muzzle(WeaponBook.move(cs.weapon, "walk_aim" if walking else "aim"))
 
 
 # ------------------------------------------------------------------ his gun
@@ -786,7 +857,8 @@ func _auto_fire() -> void:
 	var in_cover := _stance_of(best) == 1
 	var hit := _rng.randf() < CAP_HIT * aim_k * (0.6 if moving else 1.0) * (0.6 if in_cover else 1.0)
 	var bn: Node3D = best["node"]
-	_shot(cap.global_position + Vector3(0, 1.3, 0) + Vector3(cap.facing.x, 0, cap.facing.y) * 0.4, bn.position + Vector3(0, 1.0, 0), hit, false)
+	_shot(_barrel(main.cs, _popup >= 0.7), bn.position + Vector3(0, 1.0, 0), hit, false)
+	main.cs.gun_fire()
 	best["last"] = cap.global_position
 	supp[best["id"]] = maxf(float(supp.get(best["id"], 0.0)), 0.8)
 	_alert(best)
@@ -901,7 +973,9 @@ func _crew_fire(delta: float) -> void:
 		var covered := _stance_of(tgt) == 1 and not _flanked(tgt, cn.global_position)
 		var hit: bool = not into_cover and _rng.randf() < HIT_RAIDER * (0.6 if covered else 1.0) * (0.5 if tactic == "suppress" else 1.0) * (rl.aim_k(nm) if rl != null else 1.0)
 		supp[tgt["id"]] = maxf(float(supp.get(tgt["id"], 0.0)), 3.0 if tactic == "suppress" else 0.6)
-		_shot(eye, tn.position + Vector3(0, 1.0, 0), hit, false)
+		_shot(_barrel(ccs) if ccs is CaptainSprite else eye, tn.position + Vector3(0, 1.0, 0), hit, false)
+		if ccs is CaptainSprite:
+			ccs.gun_fire()
 		if hit:
 			_hit_raider(tgt)
 

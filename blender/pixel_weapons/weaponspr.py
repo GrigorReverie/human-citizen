@@ -10,7 +10,7 @@ HERE = '/home/user/human-citizen/blender/pixel_weapons'
 sys.path[:0] = [HERE]
 LOOK, KIND, OUT, WORK, PART, PARTS = sys.argv[1:7]; PART = int(PART); PARTS = int(PARTS)
 WORK = [(w[0], w[2:].split('+')) for w in WORK.split(',')]
-SPP = int(sys.argv[7]) if len(sys.argv) > 7 else 16
+SPP = int(sys.argv[7]) if len(sys.argv) > 7 else 8
 BL = '/tmp/out/man_gun.blend'
 os.makedirs(OUT, exist_ok=True)
 import bpy
@@ -52,7 +52,7 @@ for o in bpy.data.objects:
 def layer_only():
     for o in bpy.data.objects:
         if o.type in ('MESH', 'CURVE') and o not in mine: o.is_holdout = True
-s.render.engine = 'CYCLES'; s.cycles.samples = SPP; s.cycles.use_denoising = False; s.cycles.max_bounces = 2; s.render.film_transparent = True
+s.render.engine = 'CYCLES'; s.cycles.samples = SPP; s.cycles.use_denoising = False; s.cycles.max_bounces = 0; s.cycles.use_adaptive_sampling = False; [setattr(o, 'hide_render', True) for o in bpy.data.objects if o.type == 'LIGHT']; s.render.film_transparent = True
 s.render.use_persistent_data = True; s.render.threads_mode = 'FIXED'; s.render.threads = max(1, 4//PARTS) if PARTS < 4 else 1
 vl = s.view_layers[0]
 vl.use_pass_combined = True; vl.use_pass_diffuse_color = True; vl.use_pass_normal = True; vl.use_pass_position = True; vl.use_pass_ambient_occlusion = True; vl.use_pass_z = False
@@ -71,6 +71,17 @@ def place(az):
     return dict(R=list(m.col[0]), U=list(m.col[1]), D=list(m.col[2]), T=list(cam.location))
 res_out = {('h_' + m if md == 'h' else m): [int(v[0]*CS), int(v[1]*CS)] for md in 'gh' for m, v in RESM.items()}
 fps_out = {('h_' + m if md == 'h' else m): v for md in 'gh' for m, v in FPSM.items()}
+VIEWS = []
+def setup_views():
+    # the eight sides in one render call: the scene is worked out once for all of them
+    s.render.use_multiview = True; s.render.views_format = 'MULTIVIEW'; st.views_format = 'INDIVIDUAL'
+    for v in s.render.views: v.use = False
+    for d in range(0, 16, 2):
+        info[str(d)] = place(d*22.5)
+        c = bpy.data.objects.new('dcam_%02d' % d, cam.data); s.collection.objects.link(c); c.matrix_world = cam.matrix_world.copy()
+        v = s.render.views.new('d%02d' % d); v.camera_suffix = '_%02d' % d; v.file_suffix = '_%02d' % d; v.use = True
+    s.camera = bpy.data.objects['dcam_00']
+setup_views()
 k = -1
 for MODE, MOVES in WORK:
     if MODE == 'h': layer_only()
@@ -83,11 +94,10 @@ for MODE, MOVES in WORK:
             p = G.muzzle(); q = G.h['root'].matrix_world.to_3x3() @ Vector((1, 0, 0)); q.normalize()
             muz['%s:%d' % (mv, i)] = [round(-p.x, 3), round(-p.y, 3), round(p.z + 0.024, 3), round(-q.x, 2), round(-q.y, 2), round(q.z, 2)]      # his right, ahead, up + the barrel's direction
         t0 = time.time()
-        for d in range(0, 16, 2):
-            info[str(d)] = place(d*22.5)
-            fn = os.path.join(OUT, '%s%s_%02d_%02d.exr' % ('h_' if MODE == 'h' else '', mv, d, i))
-            if os.path.exists(fn) and os.path.getsize(fn) > 1000: continue
-            s.render.filepath = fn; bpy.ops.render.render(write_still=True)
+        pre = os.path.join(OUT, '%s%s_' % ('h_' if MODE == 'h' else '', mv)); todo = [d for d in range(0, 16, 2) if not os.path.exists(pre + '%02d_%02d.exr' % (d, i))]
+        if todo:
+            tmp = os.path.join(OUT, 'tmp_%d' % PART); s.render.filepath = tmp; bpy.ops.render.render(write_still=True)
+            for d in range(0, 16, 2): os.replace('%s_%02d.exr' % (tmp, d), pre + '%02d_%02d.exr' % (d, i))
         print('RENDERED', MODE, mv, i, round(time.time() - t0, 1), flush=True)
 json.dump(dict(cams=info, ortho=2.6, res=[int(304*CS), int(416*CS)], zc=ZC, fps=fps_out, res_by_move=res_out), open(os.path.join(OUT, 'spr_info_%d.json' % PART), 'w'))
 if muz: json.dump(muz, open(os.path.join(OUT, 'muzzle_%d.json' % PART), 'w'))

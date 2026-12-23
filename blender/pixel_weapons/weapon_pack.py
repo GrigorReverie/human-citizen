@@ -39,14 +39,13 @@ def half(a, w=None):
     return a.reshape(H2, 2, W2, 2, -1)
 man = json.load(open(PK + '/sprites.json')); muz = {}
 for f in glob.glob(SD + '/muzzle_*.json'): muz.update(json.load(open(f)))
-crew = LOOK.startswith('crew_')
 old = json.load(open(G + '/sprites.json')) if os.path.exists(G + '/sprites.json') else {}
 for mv in moves:
     c = half(np.asarray(Image.open(f'{PK}/{mv}_8_c.png'))); a = c[..., 3:4]/255
     a2 = a.mean((1, 3)); rgb = (c[..., :3]*a).mean((1, 3))/np.maximum(a2, 1e-4)
     out = dict(c=Image.fromarray(np.concatenate([np.clip(rgb, 0, 255), np.clip(a2*255, 0, 255)], -1).astype(np.uint8), 'RGBA'))
     n = Image.fromarray(np.clip(np.round(half(np.asarray(Image.open(f'{PK}/{mv}_8_n.png'))).mean((1, 3))), 0, 255).astype(np.uint8), 'RGB')
-    if crew: n = n.resize(((n.width + 1)//2, (n.height + 1)//2), Image.BILINEAR)            # phone memory, as their other sheets
+    n = n.resize(((n.width + 1)//2, (n.height + 1)//2), Image.BILINEAR)                     # phone memory: a quarter, the light reads the same
     out['n'] = n
     if os.path.exists(f'{PK}/{mv}_8_p.png') and mv.startswith('g_'):
         p = np.ascontiguousarray(np.asarray(Image.open(f'{PK}/{mv}_8_p.png'))[::2, ::2]).copy(); p[..., 0] = (p[..., 0].astype(np.int32) + 128) % 256
