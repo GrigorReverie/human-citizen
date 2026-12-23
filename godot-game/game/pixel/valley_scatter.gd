@@ -711,7 +711,8 @@ func _street(lamps: Array, Y: Callable) -> void:
 	put.call("st_bins", 128.0, -28.5, 1.2, 0.6)
 	put.call("st_planter", 80.0, -20.0, 1.2, 1.2)
 	put.call("st_planter", 118.0, -20.0, 1.2, 1.2)
-	put.call("st_bikes", 89.0, -26.0, 2.4, 1.0)
+	# Grigor 12-23 NOTE: the bicycle rack goes ("there are no bicycles in my game, only small ATVs and larger"): a parked quad
+	put.call("veh_quad", 89.0, -26.0, 1.2, 0.9)
 	put.call("st_tyres", 163.5, -26.0, 1.0, 1.0)
 
 

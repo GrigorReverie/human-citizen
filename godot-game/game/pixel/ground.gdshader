@@ -273,9 +273,15 @@ void fragment() {
 	n = normalize(n - vec3(rdir.x, 0.0, rdir.y) * cos(rph) * 0.20 * sandk);
 	vec3 lp = wpos + vec3(0.0, sink, 0.0);      // the far ring is drawn a little low: light it at the land's real height
 	float vis = px_sun(lp, n, FRAGCOORD.xy) * cloud_shade(xz);
+	// Grigor 12-23 NOTE (dunes at dawn "way too harsh and has too much contrast"): a low sun comes through a thick,
+	// bright sky, so long shadows on the land are filled in more than midday ones
+	float low_fill = 0.5 * (1.0 - smoothstep(0.12, 0.5, sun_dir.y));
+	vis = mix(vis, 1.0, low_fill);
 	float cao = px_contact_ao(lp);
 	vec3 o = paint_light_dir(base, n, vis, sun_dir) * cao   // the land takes the true low sun: ripples and slopes rake
 		 + base * (lamp_light(lp + n * 0.05, n) + glow_light_sh(lp, n, TIME)) * mix(1.0, cao, 0.4);
+	// (and the slopes turned from a low sun are filled in the same way: dune backs no longer go near black)
+	o = mix(o, paint_light_dir(base, normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.7)), vis, normalize(sun_dir + vec3(0.0, 0.35, 0.0))) * cao, low_fill);
 	o += vec3(1.0, 0.70, 0.36) * lens * pad_lit * 1.4;
 	// water (phase 2 round 4): a creek you can see into and that mirrors its banks.
 	//  depth bands  - the bed shows through the shallows (tinted teal), deeper water darkens in a few stepped bands

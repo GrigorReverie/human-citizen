@@ -197,9 +197,17 @@ void fragment() {
 					&& lp.y > hf_receiver(luv, lp.xz) + 0.9) {
 				vis = (1.0 - max(hf_march_hard(lp, vec3(0.0, 1.0, 0.0)), ss_shadow(lp, vec3(0.0, 1.0, 0.0)))) * cloud_shade(wp.xz);
 			} else if (stand_out) {
-				// people's shadows at the wall's true point (Grigor 12-23: a shadow goes up the wall it meets); a wall
-				// facing the sun loses more light than the ground does, so its share is eased to read as the same shadow
-				vis = px_sun_np(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
+				// Grigor 12-23 NOTE ("weird shadow casting on the building"): a building's light point stood out in front of
+				// it, the same for a whole screen column, so neighbours' shadows fell on its walls in vertical bands. Its
+				// walls now take their true point, stepped out along the wall's own normal (and up) so the march clears
+				// the building's own cell. People's shadows are read there too; a wall facing the sun loses more light
+				// than the ground does, so their share is eased to read as the same shadow.
+				vec3 nw = normalize(vec3(n.x, 0.0, n.z) + vec3(0.0, 0.001, 0.0));
+				vec3 tlp = wp_true + nw * (0.45 + hf_rect.z / float(textureSize(hf_top, 0).x) * 1.5) + vec3(0.0, sbias * 0.5, 0.0);
+				float v_true = px_sun_np(tlp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+				// roofs (normal up) keep the old point: their true point is the top of their own cell
+				float v_old = px_sun_np(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+				vis = mix(v_true, v_old, smoothstep(0.55, 0.85, n.y)) * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
 			} else {
 				vis = px_sun(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 			}
