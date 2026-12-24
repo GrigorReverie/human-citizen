@@ -1322,6 +1322,8 @@ func _draw_main(c, b: Dictionary) -> void:
 		var a0 := fmod(_t * 3.2, TAU)
 		c.draw_arc(cc, r + V3Style.pt(4), a0, a0 + PI * 0.6, 24, V3Style.SMOKE, maxf(2.0, V3Style.pt(3)), true)
 	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(6)), 22, V3Style.SMOKE if not off else V3Style.DIM_TEXT)
+	if not off and not down and holds != null and holds.main_has_more():
+		V3Style.hold_mark(c, cc, r)
 	V3Style.caps(c, Vector2(cc.x - r, cc.y + V3Style.pt(17)), b["label"], 9.5, V3Style.SMOKE if not off else V3Style.DIM_TEXT,
 		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 600)
 

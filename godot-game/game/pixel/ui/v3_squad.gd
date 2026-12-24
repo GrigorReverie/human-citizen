@@ -1137,8 +1137,10 @@ func _draw_button(c) -> void:
 	var lit := shout
 	c.draw_circle(btn_c + Vector2(0, pt * 1.5), btn_r + pt, Color(0, 0, 0, 0.25))
 	c.draw_circle(btn_c, btn_r, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.92 if lit else 0.86))
-	c.draw_arc(btn_c, btn_r, 0, TAU, 40, V3Style.a(V3Style.AMBER, 0.95), maxf(1.0, pt * 1.4), true)
-	V3Style.caps(c, Vector2(btn_c.x - btn_r, btn_c.y - pt * 1), "SQUAD", 6.5, V3Style.SMOKE if lit else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, btn_r * 2, 700)
+	c.draw_arc(btn_c, btn_r, 0, TAU, 40, V3Style.a(V3Style.AMBER if lit else V3Style.HAIRLINE, 0.95), maxf(1.0, pt * 1.4), true)
+	V3Style.caps_fit(c, Vector2(btn_c.x - btn_r + pt * 3, btn_c.y + pt * 1.5), "SQUAD", 10, V3Style.SMOKE if lit else V3Style.TEXT, btn_r * 2 - pt * 6, 700)
+	if not lit:
+		V3Style.hold_mark(c, btn_c, btn_r)
 	var sq: Array = crew().squad()
 	for i in sq.size():
 		var col := _health(String(sq[i]["name"]))
