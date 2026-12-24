@@ -92,8 +92,9 @@ static func caps_fit(ci, at: Vector2, s: String, size_pt: float, col: Color, wid
 	var fs := int(round(pt(size_of(size_pt))))
 	for v in [[112.0, fs * 0.12], [112.0, 0.0], [100.0, 0.0], [88.0, 0.0]]:
 		var f := font(weight, v[0], v[1])
-		if f.get_string_size(s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= width or v[0] == 88.0:
-			ci.draw_string(f, at, s.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, width, fs, col)
+		var w: float = f.get_string_size(s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if w <= width or v[0] == 88.0:
+			ci.draw_string(f, at + Vector2((width - w) * 0.5, 0), s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 			return
 
 

@@ -85,6 +85,16 @@ var _win_last := Vector2.ZERO
 func setup(m: Node) -> void:
 	main = m
 	layer = 8
+	_lit_dim = ColorRect.new()
+	_lit_dim.name = "LitDim"
+	_lit_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_lit_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = LIT_SHADER
+	_lit_dim.material = sm
+	_lit_dim.visible = false
+	add_child(_lit_dim)
 	canvas = Control.new()
 	canvas.name = "V3Canvas"
 	canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1515,10 +1525,103 @@ func _mark_hit(p: Vector2) -> String:
 	return ""
 
 
+## SCAN lights up what you can use (design system 12-24, "what can I use?" B): for LIT_S seconds every usable thing in
+## view shows its icon and name, and the rest of the world dims round them; then the quiet marks come back.
+const LIT_S := 4.0
+const LIT_MAX := 16
+const LIT_SHADER := """
+shader_type canvas_item;
+uniform vec4 holes[16];
+uniform int n = 0;
+uniform vec2 size = vec2(400.0, 800.0);
+uniform float amt = 0.0;
+void fragment() {
+	vec2 p = UV * size;
+	float keep = 0.0;
+	for (int i = 0; i < 16; i++) {
+		if (i >= n) break;
+		vec2 d = (p - holes[i].xy) / holes[i].zw;
+		keep = max(keep, 1.0 - smoothstep(0.75, 1.0, length(d)));
+	}
+	COLOR = vec4(0.055, 0.067, 0.078, 0.62 * amt * (1.0 - keep));
+}
+"""
+var lit_t := -100.0
+var _lit_dim: ColorRect
+
+
+func light_up() -> void:
+	lit_t = _t
+
+
+func lit_amount() -> float:
+	var e := _t - lit_t
+	if e < 0.0 or e > LIT_S:
+		return 0.0
+	return minf(1.0, minf(e / 0.25, (LIT_S - e) / 0.6))
+
+
+func _draw_lit(c) -> bool:
+	var amt := lit_amount()
+	if _lit_dim != null:
+		_lit_dim.visible = amt > 0.0
+	if amt <= 0.0:
+		return false
+	var cam: Camera3D = main.rig.camera
+	var vs := vsize()
+	var holes: Array[Vector4] = []
+	var pt := V3Style.unit
+	for m in main.ui_markers():
+		if holes.size() >= LIT_MAX:
+			break
+		var key := String(m["key"])
+		if key.begins_with("crew_"):
+			continue
+		var pos: Vector3 = m["pos"]
+		if cam.is_position_behind(pos):
+			continue
+		var sp := cam.unproject_position(pos)
+		if not Rect2(Vector2.ZERO, vs).grow(pt * 20).has_point(sp):
+			continue
+		var foot := cam.unproject_position(pos - Vector3(0, 1.0, 0))
+		var hgt := maxf(pt * 30, absf(foot.y - sp.y) * 1.4)
+		holes.append(Vector4(sp.x, (sp.y + foot.y) * 0.5, hgt * 1.3, hgt * 1.1))
+		var nm := String(m.get("name", m.get("title", "")))
+		if nm == "":
+			var its: Array = m.get("items", [])
+			nm = String(its[0].get("label", "")) if not its.is_empty() and its[0] is Dictionary else ""
+		var ic := _mark_icon(String(m.get("icon", "more")))
+		var top := sp - Vector2(0, pt * 6)
+		for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			V3Style.icon(c, ic, top + o * maxf(1.0, pt * 0.9), 14, V3Style.a(V3Style.SMOKE, 0.9 * amt))
+		V3Style.icon(c, ic, top, 14, V3Style.a(V3Style.TEXT, amt))
+		if nm != "":
+			var w := V3Style.caps_width(nm, 12, 600)
+			var at := Vector2(top.x - w * 0.5, top.y + pt * 20)
+			for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+				V3Style.caps(c, at + o * maxf(1.0, pt), nm, 12, V3Style.a(V3Style.SMOKE, 0.9 * amt), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+			V3Style.caps(c, at, nm, 12, V3Style.a(V3Style.TEXT, amt), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+	if _lit_dim != null:
+		var sm := _lit_dim.material as ShaderMaterial
+		var arr := []
+		for hv in holes:
+			arr.append(hv)
+		while arr.size() < LIT_MAX:
+			arr.append(Vector4(-999, -999, 1, 1))
+		sm.set_shader_parameter("holes", arr)
+		sm.set_shader_parameter("n", holes.size())
+		sm.set_shader_parameter("size", vs)
+		sm.set_shader_parameter("amt", amt)
+	return true
+
+
 func _draw_marks(c) -> void:
 	_marks_drawn.clear()
 	if not main.has_method("ui_markers") or ring_open:
+		if _lit_dim != null:
+			_lit_dim.visible = false
 		return
+	var lit := _draw_lit(c)
 	var cam: Camera3D = main.rig.camera
 	var cp: Vector3 = main.captain.global_position
 	var r := V3Style.pt(13)
@@ -1541,6 +1644,9 @@ func _draw_marks(c) -> void:
 			if q.distance_to(sp) < r * 2.2:
 				sp.x = q.x + r * 2.4
 		placed.append(sp)
+		if lit:
+			_marks_drawn.append([m["key"], sp, r, near])       # lit: its name is up already, keep it tappable
+			continue
 		var al := 1.0 if near else clampf(1.0 - (d - reach) / (reach * 1.2), 0.25, 0.6)
 		if not near and mark_style != "badge":
 			# Grigor 12-24 05:30Z: "the icons for searching stuff are a little bit too intrusive". Out of reach the

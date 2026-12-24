@@ -305,6 +305,8 @@ func scan() -> void:
 	if gp != null and gp.world != null:
 		if not signal_ok():
 			_scan_t = -10.0
+		if hud.has_method("light_up") and signal_ok():
+			hud.light_up()
 		var t: String = gp.press("scan")
 		if t != "":
 			gp.note(t)

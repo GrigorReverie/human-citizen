@@ -2728,6 +2728,8 @@ func convo_say(id: String, line := "") -> void:
 func _play_press(id: String, said := false) -> void:
 	if play == null:
 		return
+	if id == "scan" and hud != null and flight.phase == "ground":
+		hud.light_up()
 	if not said and not _person_of(id).is_empty() and id.split(":")[0] in ["talk", "ask", "job_pitch", "job_hand"]:
 		convo_say(id)
 		return
