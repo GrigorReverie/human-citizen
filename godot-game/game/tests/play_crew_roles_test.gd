@@ -247,10 +247,10 @@ func _process(_d) -> bool:
 			_move_all(Vector2(kp.x, kp.z) + Vector2(0, 100))
 			_put("Kaia", _cap2() + Vector2(-2, 1))
 			heard = pl.people.log.size()
-		if f - t0 > 12 and _lines("Kaia").size() > 0:
+		if f - t0 > 12 and _lines("Kaia").any(func(l): return "boot prints" in l):
 			var ls := _lines("Kaia")
 			print("  KAIA: %s" % " / ".join(ls))
-			ok("boot prints" in ls[0], "Kaia reads Kesh's prints and says which way")
+			ok(ls.any(func(l): return "boot prints" in l), "Kaia reads Kesh's prints and says which way")
 			print("DONE fails=%d" % fails)
 			quit(1 if fails > 0 else 0)
 		elif f - t0 > 30 * 6:

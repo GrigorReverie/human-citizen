@@ -286,7 +286,7 @@ func goal(n: String) -> Variant:
 			return t["at"] if t.get("stage", "") == "go" else main.captain.global_position
 		"check":
 			return _rover_door(n)
-		"do":
+		"do", "dress":
 			return t["at"]
 	return null
 
@@ -355,6 +355,10 @@ func _run(n: String, delta: float) -> void:
 				_say(n, "You're all right. Up you get.")
 				_say(dn, "Thanks. I'm with you.")
 				_drop(n)
+		"dress":
+			t["t"] = float(t["t"]) + delta
+			if float(t["t"]) >= SUIT_STEP * 3.0 + 0.3:
+				task.erase(n)
 		"patch":
 			var pn: String = t["who"]
 			if int(play.combat.crew_hits.get(pn, 0)) <= 0 or _down(pn):
@@ -649,6 +653,14 @@ func _outfits() -> void:
 		if outfit.get(n, "clothes") != o:
 			outfit[n] = o                         # what protects them changes now; the picture follows in steps
 			outfit_changed.emit(n, o)
+			# Grigor NOTE 12-24 04:49Z: "I want them to tell me why and stop and dress up. Not just snap into a new
+			# outfit". They stop where they are (down on one knee) for the three steps, and one of them says why.
+			var fight: bool = play.combat != null and play.combat.in_fight()
+			if not fight and _free(n) and not task.has(n):
+				task[n] = {"kind": "dress", "t": 0.0, "at": nd.global_position}
+			if _once("dress_" + o, 30.0):
+				_say(n, {"hazmat": "Fuel and coolant in the air. Suits on.", "suit": "Bad air down here. Sealing up.",
+					"clothes": "Air's clean. Suits off."}.get(o, "Changing."))
 		_suit_steps(n, String(outfit.get(n, "clothes")))
 
 
