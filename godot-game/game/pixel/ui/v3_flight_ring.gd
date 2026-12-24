@@ -20,6 +20,7 @@ var alpha := 0.0
 var _tp := PackedVector2Array()
 var _tc := PackedColorArray()
 var _ti := PackedInt32Array()
+var _cards: Array = []              # faint smoke cards behind the height and speed blocks
 var _labels: Array = []              # [pos, text, colour, alpha, size] drawn after the lines
 var _pad_key := Vector4(INF, 0, 0, 0)  # the ground pad is rebuilt only when it moved
 var _ground: MeshInstance3D
@@ -132,6 +133,7 @@ func _draw() -> void:
 	_tc.clear()
 	_ti.clear()
 	_labels.clear()
+	_cards.clear()
 	var core: FlightCore = main.core
 	var R := ring_r()
 	var c := centre()
@@ -171,7 +173,7 @@ func _draw() -> void:
 		var p := c + Vector3(sin(b), 0, -cos(b)) * R * 1.09
 		_label(_scr(p), l[0], T, (0.75 if _front(p, c) else 0.4) * a, 8.5)
 	var hb := deg_to_rad(hdg + NO)
-	_label(_scr(c + Vector3(sin(hb), 0, -cos(hb)) * R * 1.16), "%03d" % roundi(hdg), T, a, 10)
+	_label(_scr(c + Vector3(sin(hb), 0, -cos(hb)) * R * 1.16), "%03d" % roundi(hdg), T, a, 10, 1)
 	# --- pitch ring: upright, through the nose
 	var n3 := Vector3(cos(core.h), 0, -sin(core.h))
 	var pr := R * 0.82
@@ -237,7 +239,25 @@ func _draw() -> void:
 	_stack(sl, [["%d m/s" % roundi(core.ground_speed()), T, a, 20.0], [sub, Y if (core.locked() or core.pilot) else T, a * 0.85, 9.5]])
 	if not _ti.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _ti, _tp, _tc)
+	# Grigor's recording 12-24: the heading number sat on the height, and the speed over the ship's shadow. The height
+	# and speed blocks get a faint smoke card and always win; a ring label that would touch one is left out.
+	var keep: Array[Rect2] = []
 	for lb in _labels:
+		if int(lb[5]) == 2:
+			keep.append(_label_rect(lb).grow(V3Style.pt(3)))
+	for g in _cards:
+		var cr: Rect2 = g
+		draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.55 * alpha), Color(0, 0, 0, 0), 6), cr)
+	for lb in _labels:
+		if int(lb[5]) < 2:
+			var r := _label_rect(lb)
+			var hit := false
+			for k in keep:
+				if k.intersects(r):
+					hit = true
+					break
+			if hit:
+				continue
 		_label_now(lb[0], lb[1], lb[2], lb[3], lb[4])
 
 
@@ -247,19 +267,37 @@ func _stack(p: Vector2, lines: Array) -> void:
 	var gap := V3Style.pt(20)
 	var total := gap * (lines.size() - 1)
 	var y := clampf(p.y, V3Style.pt(110), vs.y - V3Style.pt(190) - total)
+	var card := Rect2()
 	for ln in lines:
-		_label_at(Vector2(p.x, y), String(ln[0]), ln[1], float(ln[2]), float(ln[3]))
+		if String(ln[0]) == "":
+			continue
+		_label_at(Vector2(p.x, y), String(ln[0]), ln[1], float(ln[2]), float(ln[3]), 2)
+		var r := _label_rect(_labels[-1]).grow_individual(V3Style.pt(6), V3Style.pt(2), V3Style.pt(6), V3Style.pt(2))
+		card = r if card.size == Vector2.ZERO else card.merge(r)
 		y += gap
+	if card.size != Vector2.ZERO:
+		_cards.append(card)
 
 
-func _label(p: Vector2, t: String, col: Color, a: float, sz: float) -> void:
+func _label(p: Vector2, t: String, col: Color, a: float, sz: float, prio := 0) -> void:
 	var vs := _vs()
-	_label_at(Vector2(p.x, clampf(p.y, V3Style.pt(110), vs.y - V3Style.pt(190))), t, col, a, sz)
+	_label_at(Vector2(p.x, clampf(p.y, V3Style.pt(110), vs.y - V3Style.pt(190))), t, col, a, sz, prio)
 
 
 ## a label with its centre at p (x kept on screen): drawn after the line batch
-func _label_at(p: Vector2, t: String, col: Color, a: float, sz: float) -> void:
-	_labels.append([p, t, col, a, sz])
+func _label_at(p: Vector2, t: String, col: Color, a: float, sz: float, prio := 0) -> void:
+	_labels.append([p, t, col, a, sz, prio])
+
+
+## where _label_now will draw a label (same sums)
+func _label_rect(lb: Array) -> Rect2:
+	var f := V3Style.font(500, 100.0, 0.0)
+	var fs := int(round(V3Style.pt(V3Style.size_of(float(lb[4])))))
+	var w := f.get_string_size(String(lb[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var vs := _vs()
+	var p: Vector2 = lb[0]
+	var x := clampf(p.x - w * 0.5, V3Style.pt(8), vs.x - w - V3Style.pt(8))
+	return Rect2(Vector2(x, p.y + fs * 0.35 - fs * 0.8), Vector2(w, fs))
 
 
 func _label_now(p: Vector2, t: String, col: Color, a: float, sz: float) -> void:

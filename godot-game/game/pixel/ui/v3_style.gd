@@ -117,10 +117,10 @@ static func caps(ci, at: Vector2, s: String, size_pt: float, col: Color, align :
 ## caps that must fit a width (a round button): open tracking first goes, then the letters narrow; never smaller type
 static func caps_fit(ci, at: Vector2, s: String, size_pt: float, col: Color, width: float, weight := 600) -> void:
 	var fs := int(round(pt(size_of(size_pt))))
-	for v in [[112.0, fs * 0.12], [112.0, 0.0], [100.0, 0.0], [88.0, 0.0]]:
+	for v in [[112.0, fs * 0.12], [112.0, 0.0], [100.0, 0.0], [88.0, 0.0], [75.0, 0.0], [62.0, 0.0]]:
 		var f := font(weight, v[0], v[1])
 		var w: float = f.get_string_size(s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		if w <= width or v[0] == 88.0:
+		if w <= width or v[0] == 62.0:
 			ci.draw_string(f, at + Vector2((width - w) * 0.5, 0), s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 			return
 
