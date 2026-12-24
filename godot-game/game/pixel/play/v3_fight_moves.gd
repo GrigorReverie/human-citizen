@@ -100,7 +100,7 @@ func _busy(nm: String) -> bool:
 # ------------------------------------------------------------------ a place to fight from
 ## the best spot round `want` to fight `foe` from. taken = where others are or are going; keep = [centre, radius] they may
 ## not leave; off = the spot they are leaving (a bound goes somewhere else). {at, hard, cov}
-func spot(me: Vector2, foe: Vector2, foe_st: int, want: Vector2, taken: Array, keep: Array, off: Variant = null, lane: Variant = null) -> Dictionary:
+func spot(me: Vector2, foe: Vector2, foe_st: int, want: Vector2, taken: Array, keep: Array, off: Variant = null, lane: Variant = null, back := false) -> Dictionary:
 	var c := []
 	for e in cb._cov(want, 9.0):
 		var h := float(e["h"])
@@ -125,7 +125,10 @@ func spot(me: Vector2, foe: Vector2, foe_st: int, want: Vector2, taken: Array, k
 		var at: Vector2 = e[0]
 		var s: float = at.distance_to(want) + at.distance_to(me) * 0.12 + (0.0 if e[1] else 7.0)
 		var df := at.distance_to(foe)
-		s += maxf(0.0, df - far) * 2.0 + maxf(0.0, 5.5 - df) * 3.0
+		if back:                                      # the medic: well away from all of them, whether there is a shot or not
+			s += maxf(0.0, 13.0 - _near_foe(at)) * 3.0
+		else:
+			s += maxf(0.0, df - far) * 2.0 + maxf(0.0, 5.5 - df) * 3.0
 		s += maxf(0.0, at.distance_to(keep[0]) - float(keep[1])) * 3.0
 		for q in taken:
 			var d := at.distance_to(q)
@@ -143,14 +146,16 @@ func spot(me: Vector2, foe: Vector2, foe_st: int, want: Vector2, taken: Array, k
 	# the costly checks (can they stand there, is the line clear) only on the best few
 	var best := {}
 	var bs := 1e9
-	for i in mini(9, c.size()):
-		var e: Array = c[i]
-		if float(e[3]) >= bs:
+	var tried := 0
+	for e in c:
+		if float(e[3]) >= bs or tried >= 9:
 			break
 		var at: Vector2 = e[0]
 		if not _open(at):
 			continue
-		var s := float(e[3]) + (9.0 if cb.blocked(_v3(at) + Vector3(0, 1.5, 0), _v3(foe), cb.STANCE_H[foe_st]) else 0.0)
+		tried += 1
+		var clear: bool = not cb.blocked(_v3(at) + Vector3(0, 1.5, 0), _v3(foe), cb.STANCE_H[foe_st])
+		var s := float(e[3]) + (9.0 if clear == back else 0.0)      # the medic is better off out of their sight
 		if s < bs:
 			bs = s
 			best = {"at": at, "hard": e[1], "cov": e[2]}
@@ -319,7 +324,7 @@ func goal(nm: String) -> Variant:
 		var at: Vector2 = m["at"]
 		# he has moved on: they keep up with him
 		var lost: bool = not held(nm) and at.distance_to(cap) > LEASH + (3.0 if m["role"] != "back" else -6.0)
-		if m["role"] == "back" and cb._clock - float(m["t"]) > 1.5 and (_near_foe(at) < 9.0 or cb._clock - float(m["t"]) > 9.0):
+		if m["role"] == "back" and cb._clock - float(m["t"]) > 1.5 and (_near_foe(at) < 11.0 or cb._clock - float(m["t"]) > 9.0):
 			lost = true
 		if m["role"] != "back" and cb._clock - float(m["t"]) > 1.5 and _near_foe(at) < 4.5:
 			lost = true                                  # one of them has come right up: not beside each other at one crate
@@ -348,8 +353,8 @@ func goal(nm: String) -> Variant:
 		keep = [want, 4.0]
 	elif medic(nm):
 		role = "back"
-		want = cap + axis.rotated(-side * 0.5) * (6.0 if _near_foe(cap) > 9.0 else 10.0)
-		keep = [cap, 12.0]
+		want = cap + axis.rotated(-side * 0.5) * (7.0 if _near_foe(cap) > 12.0 else 11.0)
+		keep = [cap, 14.0]
 	else:
 		var k: int = 0 if (_pairs[0] as Array).has(nm) else 1
 		var i: int = maxi(0, (_pairs[k] as Array).find(nm))
@@ -373,7 +378,7 @@ func goal(nm: String) -> Variant:
 					want = foe + axis.rotated(-side * ([0.35, 0.75, 0.15][bounds / 2 % 3] + 0.35 * i) + j) * R
 		if want.distance_to(cap) > LEASH and cb.tactic != "flank":
 			want = cap + (want - cap).limit_length(LEASH - 1.0)
-	var s := spot(me, foe, fst, want, _taken(nm), keep, m.get("leave", null), cap if role != "back" else null)
+	var s := spot(me, foe, fst, want, _taken(nm), keep, m.get("leave", null), cap if role != "back" else null, role == "back")
 	m["at"] = s["at"]
 	m["hard"] = s["hard"]
 	m["cov"] = s["cov"]
