@@ -155,6 +155,8 @@ func layout() -> void:
 		top = detail_r.position.y - pt * 6
 	# STANCE / FIRE / FORM above
 	var items := [["stance", _stance_label()], ["fire", ROE_NAME.get(_roe(), "FIRE")], ["form", String(crew().form).to_upper()]]
+	if one_picked() != "":
+		items.append(["team", "TEAM " + (fteam(one_picked()) if fteam(one_picked()) != "" else "-")])   # tap: A <-> B
 	var cx := pt * 12
 	for it in items:
 		var w := V3Style.caps_width(String(it[1]), 7.5, 600) + pt * 22
@@ -290,20 +292,27 @@ func ui_press(id: String) -> void:
 		"chip:fire":
 			var nf: String = ROES[(ROES.find(_roe()) + 1) % 3]
 			hud.toast(pl.press("fire_rule:" + nf))
+		"chip:team":
+			var who := one_picked()
+			if who != "":
+				set_team(who, "B" if fteam(who) == "A" else "A")
+				hud.toast("%s: team %s." % [who, fteam(who)])
 		"chip:form":
 			var nm: String = FORMS[(FORMS.find(String(cr.form)) + 1) % 4]
 			hud.toast(cr.press("crew_form:" + nm))
 
 
-## hold a card: that member moves to the other fire team; hold ALL: team A, then team B
+## hold a card: that member's own orders; hold ALL: team A, then team B
 func ui_hold(id: String) -> void:
 	if id == "card:*all":
 		_cycle_teams()
 		return
 	if not id.begins_with("card:"):
 		return
+	# Grigor NOTE 12-24 04:27Z: "the squad-mate specific orders should be usable through the squad command menu too,
+	# when holding a member's card": hold a face = their own ring (role jobs first). Teams moved to a TEAM chip.
 	var n := id.substr(5)
-	set_team(n, "B" if fteam(n) == "A" else "A")
+	hud.open_ring("sq:" + n)
 
 
 ## ALL: everyone, and again: nobody (Grigor 12-22)
@@ -850,7 +859,12 @@ func ring_for(n: String) -> Array:
 	if c == null:
 		return []
 	var nx: String = STANCES[(STANCES.find(String(c.stance_of.get(n, "relaxed"))) + 1) % 3]
-	return [{"id": "sq:crew:follow:" + n, "label": "Follow", "icon": "crew", "main": true},
+	var out := []
+	var pl = hud.main.play
+	if pl != null and pl.get("roles") != null and n in V3Roles.AWAY:
+		for it in pl.roles.items_for(n):     # their own jobs: PATCH ME UP, SCOUT AHEAD, BRING THE ROVER ...
+			out.append({"id": "p:" + String(it[1]), "label": String(it[0]).capitalize(), "icon": "crew", "main": out.is_empty() and bool(it[2])})
+	return out + [{"id": "sq:crew:follow:" + n, "label": "Follow", "icon": "crew", "main": out.is_empty()},
 		{"id": "sq:crew:hold:" + n, "label": "Hold", "icon": "close"},
 		{"id": "sq:crew:come:" + n, "label": "Come", "icon": "waypoint"},
 		{"id": "sq:crew:ship:" + n, "label": "To the ship", "icon": "ship"},
