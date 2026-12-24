@@ -34,9 +34,19 @@ var goto_run := false               # on foot: a double tap runs there (V2); a s
 var want_run := false               # set by the HUD for the next goto_screen (it saw a double tap)
 
 
+var big_text := false               # settings (design system 12-24): text x1.3
+var blue_crew := false              # settings: the crew colour blue 7cc4ff instead of teal
+
+
 func setup(m: Node3D) -> void:
 	main = m
 	var c := ConfigFile.new()
+	if c.load(CFG) == OK:
+		big_text = bool(c.get_value("c", "big_text", false))
+		blue_crew = bool(c.get_value("c", "blue_crew", false))
+	big_text = String(m.opts.get("bigtext", "1" if big_text else "0")) == "1"
+	blue_crew = String(m.opts.get("bluecrew", "1" if blue_crew else "0")) == "1"
+	V3Style.set_options(big_text, blue_crew)
 	if c.load(CFG) == OK and not m.opts.has("move"):
 		move_mode = String(c.get_value("c", "move2", "tap"))     # "move2" since Chill became the default (12-21)
 		# "alt2" since the twin sticks came back (12-21): an old saved "buttons" was only ever the default, so it
@@ -51,7 +61,18 @@ func _save() -> void:
 	var c := ConfigFile.new()
 	c.set_value("c", "move2", move_mode)
 	c.set_value("c", "alt2", alt_mode)
+	c.set_value("c", "big_text", big_text)
+	c.set_value("c", "blue_crew", blue_crew)
 	c.save(CFG)
+
+
+func toggle_option(which: String) -> void:
+	if which == "big_text":
+		big_text = not big_text
+	elif which == "blue_crew":
+		blue_crew = not blue_crew
+	V3Style.set_options(big_text, blue_crew)
+	_save()
 
 
 func tap_mode() -> bool:

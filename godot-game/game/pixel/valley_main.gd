@@ -2615,7 +2615,9 @@ func ui_test_rows() -> Array:
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
 		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
 		{"id": "c_alt", "label": "Flying height", "value": {"stick": "Height stick", "slider": "Slider", "buttons": "Buttons"}[ctl.alt_mode], "icon": "up"},
-		{"id": "c_ring", "label": "Flight ring", "value": "On" if flight_ring_on else "Off", "icon": "ship"}]
+		{"id": "c_ring", "label": "Flight ring", "value": "On" if flight_ring_on else "Off", "icon": "ship"},
+		{"id": "c_bigtext", "label": "Bigger text", "value": "On" if ctl.big_text else "Off", "icon": "settings"},
+		{"id": "c_bluecrew", "label": "Crew colour", "value": "Blue" if ctl.blue_crew else "Teal", "icon": "crew"}]
 
 
 func ui_device_press(id: String) -> void:
@@ -2651,6 +2653,10 @@ func ui_device_press(id: String) -> void:
 			ui_press("alt_mode")
 		"c_ring":
 			flight_ring_on = not flight_ring_on
+		"c_bigtext":
+			ctl.toggle_option("big_text")
+		"c_bluecrew":
+			ctl.toggle_option("blue_crew")
 
 
 
