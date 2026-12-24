@@ -22,6 +22,7 @@ var SHOTS := [
 	["note_rocks_drive", {"t": "17.1", "at": "439,-337", "zoom": "50", "rover_at": "439,-337", "rover_h": "0.6", "drive": "1"}],
 	["note_rocks_foot", {"t": "17.1", "at": "439,-337", "zoom": "50"}],
 	["note_uphill_hl", {"t": "4.5", "at": "224,-262", "zoom": "52", "rover_at": "224,-262", "rover_h": "0.6", "drive": "1"}],
+	["cave_out_day", {"t": "15", "at": "425,-40", "zoom": "60"}],
 	["note_cave_lamp", {"t": "23.2", "at": "442,-78", "zoom": "16"}],
 	["note_up_a", {"t": "4.5", "at": "249,-282", "zoom": "40", "rover_at": "249,-282", "rover_h": "1.5708", "drive": "1"}],
 	["note_up_b", {"t": "4.5", "at": "249,-282", "zoom": "40", "rover_at": "249,-282", "rover_h": "4.7124", "drive": "1"}],

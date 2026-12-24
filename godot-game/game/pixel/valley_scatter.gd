@@ -817,7 +817,9 @@ func _cave(Y: Callable) -> void:
 	var ins: Dictionary = d.get("inside", {})
 	var cb := ValleyMap.BUTTE
 	var at := Vector3(cb.get_center().x, Y.call(ValleyMap.CAVE.x, ValleyMap.CAVE.y), cb.get_center().y)
-	p.begin_chunk("cave_out")
+	# (12-24: split by 200 m cell like the fixed pieces, so its picture is only held near the butte; it has its own
+	# small atlas, "cave", out of the town one: tools/split_atlas.py)
+	p.begin_chunk("cave_out", 200.0)
 	p.add("town_cave", at, 1.0)
 	p.end_chunk()
 	if ins.is_empty() or not p.has(str(ins["cut"])):
