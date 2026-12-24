@@ -213,6 +213,9 @@ func _ready() -> void:
 	if opts.get("sand", "1") == "0":            # 12-23 sand detail + boot prints off (the before still)
 		for m in [ground.mat, ground.far_mat]:
 			m.set_shader_parameter("sand_v2", 0.0)
+	if opts.get("ruts", "1") == "0":            # 12-24 rut relief, tread, zoomed-out prints off (the before still)
+		for m in [ground.mat, ground.far_mat]:
+			m.set_shader_parameter("ruts", 0.0)
 	# Halden's worn ground: ruts down the road, foot paths from the doors (link wear=0 off)
 	if opts.get("wear", "1") != "0":
 		var tw: Dictionary = (load("res://pixel/town_wear.gd") as GDScript).build(scatter.doors, ValleyMap.ROAD_Z, ValleyMap.OUTPOST)

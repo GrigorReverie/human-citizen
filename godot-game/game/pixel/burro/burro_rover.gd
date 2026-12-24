@@ -254,6 +254,14 @@ func _make_fx() -> void:
 	_dust.gravity = Vector3(0, 0.25, 0)
 	_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	_dust.emission_box_extents = Vector3(0.6, 0.2, 1.3)
+	if main.opts.get("dustpx", "1") != "0":
+		# Grigor 12-24 ("a bit too 3D", not the pixel art): hard-edged two-tone clumps that thin by dither
+		# (pixel/burro/dust_px.gdshader); link dustpx=0 = the old soft puffs
+		var dm := ShaderMaterial.new()
+		dm.shader = load("res://pixel/burro/dust_px.gdshader")
+		_dust.material_override = dm
+		_dust.amount = 30
+		_dust.lifetime = 1.4
 	add_child(_dust)
 	_splash = _particles(90, 0.9, Color(0.85, 0.92, 0.95, 0.9), 0.5, 1.3)
 	_splash.position = Vector3(0.0, 0.4, 0)
@@ -1017,9 +1025,9 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 			pe.set_meta("off_t", ot)
 			if ot > pe.lifetime + 0.2:
 				pe.visible = false
-	_dust.emitting = spd > 2.0 and not wet
+	_dust.emitting = (spd > 2.0 or has_meta("dust_test")) and not wet
 	if _dust.emitting:
-		_dust.initial_velocity_max = 1.5 + spd * 0.3
+		_dust.initial_velocity_max = 1.5 + maxf(spd, 8.0 if has_meta("dust_test") else 0.0) * 0.3
 		# colour by the ground: dry wash tan, forest soil dark, rock grey
 		var c := Color(0.62, 0.5, 0.36, 0.55).lerp(Color(0.3, 0.24, 0.17, 0.5), k.r).lerp(Color(0.5, 0.5, 0.48, 0.45), k.b * 0.7)
 		_dust.color = c
@@ -1038,7 +1046,10 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 			for side in [-1.12, 1.12]:
 				for fwd in [-1.45, 1.45]:
 					var pw := position + bt * Vector3(fwd, 0, side)
-					tm.track(Vector2(pw.x, pw.z), 0.42, 0.9 if not wet else 0.5)
+					if main.opts.get("ruts", "1") != "0":
+						tm.tyre(Vector2(pw.x, pw.z), Vector2(bt.x.x, bt.x.z), 0.42, 0.9 if not wet else 0.5)
+					else:
+						tm.track(Vector2(pw.x, pw.z), 0.42, 0.9 if not wet else 0.5)
 			tm.trample(Vector2(position.x, position.z), 3.0, 1.0)
 	elif _track_d > 0.55 and not wet:
 		_track_d = 0.0
