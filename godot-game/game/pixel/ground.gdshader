@@ -11,6 +11,7 @@ render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 uniform sampler2D hmap : filter_nearest, repeat_disable;
 uniform sampler2D kmap : filter_linear, repeat_disable;
 uniform vec4 rect = vec4(-768.0, -768.0, 3072.0, 1536.0);   // x0, z0, width, depth (m)
+uniform float far_canopy = 1.0;     // 12-24: the canopy past the height buffer's square, from the forest map (link farcano=0 = off)
 uniform vec2 hrange = vec2(-20.0, 140.0);
 uniform float sink = 0.0;            // the far ring sits a little lower so the near grid always wins
 // the far ring's coarse cells (48 m+) bridge dips like the creek channel and stood above the real ground there,
@@ -577,6 +578,50 @@ void fragment() {
 			vec3 crown = mix(shade_t, sun_t, lit) * cave_dim();
 			crown += leaf * lamp_light(cp, cn) * 0.6;
 			o = mix(o, crown, fk * px_lod.x);
+		}
+		// Grigor 12-24 flight video: past the height buffer's square there were no crowns (and the tree pictures give
+		// way to the canopy up there), so the forest showed as a diamond of trees round the ship on bare green ground.
+		// Out there the canopy is drawn from the forest map alone: one crown per 4.6 m cell where the map says forest,
+		// lit on its sun side, in the same two tones and greens (no cast shadows that far out; the gaps are shade).
+		vec3 q = wpos + bk * (11.0 / bk.y);
+		vec2 quv = (q.xz - hf_rect.xy) / hf_rect.z;
+		float edge = min(min(quv.x, quv.y), min(1.0 - quv.x, 1.0 - quv.y));
+		float out_k = (1.0 - smoothstep(0.0, 0.05, edge)) * (fk > 0.0 ? 0.0 : 1.0) * far_canopy;
+		float fq = out_k > 0.0 ? smoothstep(0.45, 0.62, texture(kmap, (q.xz - rect.xy) / rect.zw).r) : 0.0;
+		if (fq > 0.0) {
+			vec2 g = q.xz / 4.6;
+			vec2 gid = floor(g);
+			float best = 9.0;
+			vec2 bv = vec2(0.0);
+			vec2 bid = gid;
+			for (int j = -1; j <= 1; j++) {
+				for (int i = -1; i <= 1; i++) {
+					vec2 id = gid + vec2(float(i), float(j));
+					vec2 c = id + 0.5 + (vec2(px_hash(id), px_hash(id + 17.3)) - 0.5) * 0.7;
+					float r = 0.42 + 0.2 * px_hash(id + 5.1);
+					vec2 dv = (g - c) / r;
+					float dd = px_hash(id + 9.7) < 0.72 ? dot(dv, dv) : 9.0;      // some cells open (clearings)
+					if (dd < best) {
+						best = dd;
+						bv = dv;
+						bid = id;
+					}
+				}
+			}
+			vec3 gap = o * 0.72;
+			vec3 res = gap;
+			if (best < 1.0) {
+				vec3 cn2 = normalize(vec3(bv.x, sqrt(1.0 - best) * 1.1, bv.y));
+				float lit2 = smoothstep(0.05, 0.3, dot(cn2, sun_dir)) * smoothstep(-0.05, 0.2, sun_dir.y);
+				float tv = px_hash(bid * 0.7 + 3.0);
+				vec3 leaf = mix(vec3(0.14, 0.20, 0.12), vec3(0.24, 0.29, 0.15), tv);
+				leaf = mix(leaf, vec3(0.30, 0.33, 0.20), step(0.86, tv) * 0.7);
+				leaf *= 0.94 + 0.12 * px_hash(floor(q.xz * 1.6));
+				vec3 shade_t = leaf * 0.5 * (shade_color.rgb * 0.6 + sky_color.rgb * 0.5);
+				vec3 sun_t = leaf * (sun_color.rgb * 0.88 + sky_color.rgb * 0.22);
+				res = mix(shade_t, sun_t, lit2) * cave_dim();
+			}
+			o = mix(o, res, fq * out_k * px_lod.x);
 		}
 	}
 	// height lines: thin every 10 m, darker every 50 m, fading as the view widens

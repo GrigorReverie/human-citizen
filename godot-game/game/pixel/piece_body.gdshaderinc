@@ -8,6 +8,7 @@ uniform float night = 0.0;
 uniform float tree_true = 0.0;       // this atlas's trees take their light at their crown's true point (link tlight=0 = old)
 uniform float lod_tree = 0.0;        // this atlas's tall swaying pictures (forest trees) give way to the canopy from the air
 // a piece set down inside the walk-in cave (its rockfall): shown only while the cave's cutaway is in, lit like the cave
+uniform float fade_k = 1.0;         // 12-24: how much of this picture shows, in an ordered dither (the Brask's landing swap)
 uniform float inside = 0.0;         // (its own copy of the material: instance uniforms ran out of slots, 4096)
 // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
 // walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
@@ -20,6 +21,7 @@ varying vec4 rect;
 varying vec3 base;
 varying vec3 axr;
 varying float hgt;
+varying float psize;          // the picture's larger side (m)
 varying float far;
 varying float local_x;
 varying float front;
@@ -33,6 +35,7 @@ void vertex() {
 	base = MODEL_MATRIX[3].xyz;
 	float w = length(MODEL_MATRIX[0].xyz);
 	float hp = length(MODEL_MATRIX[1].xyz);
+	psize = max(hp, length(MODEL_MATRIX[0].xyz));
 	float flip = sign(dot(MODEL_MATRIX[2].xyz, vec3(1.0)) + 0.0001);
 	nflip = flip;
 	front = length(MODEL_MATRIX[2].xyz) - 1.0;
@@ -87,6 +90,12 @@ void fragment() {
 	}
 	const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 	float bayer = BAYER[(int(FRAGCOORD.y) % 4) * 4 + int(FRAGCOORD.x) % 4] / 16.0 + 0.03;
+	if (px_lod.z > 0.0 && psize < px_lod.z * 3.0) {
+		discard;                              // about three art pixels or less (most of a picture is clear round it): it would only blink as the view moves
+	}
+	if (fade_k < 0.999 && bayer >= fade_k) {
+		discard;                              // dithered in or out (the Brask's flying picture hands over to the landed one)
+	}
 	if (lod_tree > 0.5 && px_lod.x > 0.0 && stiff < 0.5 && hgt > 4.0 && bayer < px_lod.x) {
 		discard;                              // crossing over to the canopy
 	}

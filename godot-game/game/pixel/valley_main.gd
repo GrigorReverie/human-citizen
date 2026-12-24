@@ -216,6 +216,9 @@ func _ready() -> void:
 	if opts.get("ruts", "1") == "0":            # 12-24 rut relief, tread, zoomed-out prints off (the before still)
 		for m in [ground.mat, ground.far_mat]:
 			m.set_shader_parameter("ruts", 0.0)
+	if opts.get("farcano", "1") == "0":         # 12-24 canopy past the height buffer's square off (the before still)
+		for m in [ground.mat, ground.far_mat]:
+			m.set_shader_parameter("far_canopy", 0.0)
 	# Halden's worn ground: ruts down the road, foot paths from the doors (link wear=0 off)
 	if opts.get("wear", "1") != "0":
 		var tw: Dictionary = (load("res://pixel/town_wear.gd") as GDScript).build(scatter.doors, ValleyMap.ROAD_Z, ValleyMap.OUTPOST)
@@ -358,7 +361,10 @@ func _stream() -> void:
 	BraskSprite.focus = fc
 	# forest level of detail (Grigor 12-24): the wider the view (high flight), the more the forest is one canopy
 	var cano := smoothstep(float(opts.get("cano0", "85")), float(opts.get("cano1", "125")), view) if opts.get("canopy", "1") != "0" else 0.0
-	RenderingServer.global_shader_parameter_set("px_lod", Vector4(cano, view, 0.0, 0.0))
+	# z = metres per art pixel: pictures of about 3 art pixels or less are left out (12-24 flight video: from the air the small
+	# rocks and tufts were single pixels that blinked on and off as the view slid over them)
+	var art_m := view / maxf(pixel.low_size().y, 1.0) if pixel != null and pixel.pix != 0 else 0.0
+	RenderingServer.global_shader_parameter_set("px_lod", Vector4(cano, view, art_m if opts.get("specks", "1") != "0" else 0.0, 0.0))
 	for fa in ["forest", "trees"]:
 		if pieces.mats.has(fa):
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("lod_tree", 1.0)
@@ -367,7 +373,14 @@ func _stream() -> void:
 	ground.follow(fc, view)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	pieces.stream(fc, reach, get_process_delta_time())
-	var small := view < 150.0
+	# (12-24 flight video: the zoom follows the speed, so the view kept crossing 150 m and every chunk was rebuilt with
+	# or without its small clutter, over and over: specks popping on the sand and frames lost. A band now: the clutter
+	# goes past 160 m and comes back under 140 m)
+	if _small_on and view > 160.0:
+		_small_on = false
+	elif not _small_on and view < 140.0:
+		_small_on = true
+	var small := _small_on
 	var want := {}
 	var r := int(ceil(reach / ValleyScatter.CH)) + 1
 	var kc := Vector2i(floori(fc.x / ValleyScatter.CH), floori(fc.y / ValleyScatter.CH))
@@ -1111,7 +1124,17 @@ func _touch_down(gy: float) -> void:
 	var belly: bool = steps and ship.gear > 0.5
 	_ship_at = Vector3(core.pos.x, gy, core.pos.y)
 	lights.landing.clear()           # its landing lights go with it
-	ship.queue_free()
+	# Grigor 12-24 flight video: the ship jumped to its finer landed picture in one frame. The flying picture now stays
+	# a moment over the landed one and dithers away while the landed one dithers in (_handover)
+	_hand_done()
+	if ship is BraskSprite and opts.get("handover", "1") != "0":
+		_hand = ship
+		_hand_t = 0.0
+		ship.set_process(false)
+		if pieces.mats.has("brask_landed"):
+			(pieces.mats["brask_landed"] as ShaderMaterial).set_shader_parameter("fade_k", 0.001)
+	else:
+		ship.queue_free()
 	ship = null
 	core = null
 	_shadow_card()
@@ -1148,6 +1171,33 @@ func _touch_down(gy: float) -> void:
 	cs.visible = true
 	rig.target = captain
 	_ramp_down()
+
+
+var _small_on := true
+var _hand: Node3D = null
+var _hand_t := 0.0
+const HAND_S := 0.5
+
+
+func _handover(delta: float) -> void:
+	if _hand == null:
+		return
+	_hand_t += delta
+	var k := clampf(_hand_t / HAND_S, 0.0, 1.0)
+	if is_instance_valid(_hand) and _hand.get("_mat") is ShaderMaterial:
+		(_hand.get("_mat") as ShaderMaterial).set_shader_parameter("fade_k", 1.0 - k)
+	if pieces.mats.has("brask_landed"):
+		(pieces.mats["brask_landed"] as ShaderMaterial).set_shader_parameter("fade_k", maxf(k, 0.001))
+	if k >= 1.0:
+		_hand_done()
+
+
+func _hand_done() -> void:
+	if _hand != null and is_instance_valid(_hand):
+		_hand.queue_free()
+	_hand = null
+	if pieces != null and pieces.mats.has("brask_landed"):
+		(pieces.mats["brask_landed"] as ShaderMaterial).set_shader_parameter("fade_k", 1.0)
 
 
 func _set_parked_picture_at(p: Vector3) -> void:
@@ -1412,6 +1462,7 @@ func _solid(p: Vector3) -> bool:
 
 
 func _process(delta: float) -> void:
+	_handover(delta)
 	_keys()
 	_ramp_tick(delta)
 	_rook_wp_tick()
