@@ -92,6 +92,54 @@ lc3={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+lp4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 hf_mask_rect={
 "type": "vec4",
 "value": Vector4(-56, -56, 112, 0)

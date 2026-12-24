@@ -127,6 +127,8 @@ func _process(_d) -> bool:
 				var v := _r("vess")
 				v["last"] = main.captain.position
 				cb._alert(v)
+			if k < 420:
+				_r("cobb")["hp"] = V3Combat.RAIDER_HP          # one of them lasts until the squad gets its orders (it can win sooner)
 			if k == 240:
 				ok(cb.status == "combat", "they shot at him: the gun came out by itself")
 				ok(cb.target_id != "", "his aim locked on (%s)" % cb.target_id)

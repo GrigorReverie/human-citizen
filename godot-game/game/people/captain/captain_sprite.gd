@@ -236,6 +236,31 @@ func _outfit_now() -> String:
 	return o
 
 
+## the hurt moves (limp, bad arm, bleeding, dizzy, tired, headache, sick) ride in a pack of their own on the phone
+## (12-24: ~5.5 MB of the 30 MB game pack). It is fetched in the background a little after the start, and at once when
+## he gets hurt; until it is here a hurt move plays his plain walk or idle. Desktop / tests read them from res://.
+const HURT := ["limp", "arm_walk", "arm_idle", "bleed_walk", "bleed_idle", "dizzy_walk", "dizzy_idle", "dizzy_stumble",
+		"dizzy_touch", "tired_walk", "pant_idle", "headache_idle", "nausea_idle"]
+const HURT_AFTER_MS := 30000
+static var _hurt_in := false
+static var _hurt_next := 0
+
+
+static func _hurt_check(urgent: bool) -> void:
+	var now := Time.get_ticks_msec()
+	if _hurt_in or now < _hurt_next or (not urgent and now < HURT_AFTER_MS):
+		return
+	_hurt_next = now + 1000
+	if not OutfitPack.fetch("captain_hurt", DIR + "dizzy_walk_8_c.png"):
+		return
+	_hurt_in = true
+	var all = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sprites.json"))
+	if all is Dictionary:
+		for mv in HURT:
+			if all.has(mv) and ResourceLoader.exists(DIR + "%s_8_c.png" % mv):
+				_packed[mv] = all[mv]
+
+
 static var _outfits_read := {}
 
 
@@ -621,6 +646,8 @@ func _idle_move(stance: int) -> String:
 
 ## pick the move from speed, stance, ground, weather and health, and advance it
 func drive(delta: float, speed: float, stance := 0) -> void:
+	if not _hurt_in:
+		_hurt_check(health != &"")
 	if cave_move != "" and _drive_cave(delta, speed, stance):
 		return
 	if _down or _once == "faint" or _once == "getup" or _slide != &"" or _once in HOLD_ONCE:
