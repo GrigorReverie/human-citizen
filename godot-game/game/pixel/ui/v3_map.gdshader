@@ -64,9 +64,31 @@ void fragment() {
 		float gate = smoothstep(0.004, 0.02, slope);
 		col = mix(col, vec3(0.36, 0.38, 0.40), c10 * 0.55 * gate);
 		col = mix(col, vec3(0.58, 0.60, 0.61), c50 * 0.75 * gate);
-		// water: teal, deeper = stronger
+		// design system 12-24: finer 2.5 m lines only when zoomed in (a map pixel under ~1.5 m)
+		float fine = 1.0 - smoothstep(1.0, 1.6, m_per_px * px);
+		if (fine > 0.0) {
+			float c25 = 1.0 - smoothstep(0.0, band * 0.8, abs(mod(h + 1.25, 2.5) - 1.25));
+			col = mix(col, vec3(0.30, 0.32, 0.34), c25 * 0.35 * gate * fine);
+		}
+		// rock pictures: bare rock gets a scatter of small stones (lit side + shadow), so rock reads as rock
+		float rock = smoothstep(0.35, 0.7, k.b);
+		if (rock > 0.0) {
+			vec2 cell = floor(w / max(e * 1.6, 2.5));
+			float r1 = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+			if (r1 > 0.72) {
+				col = mix(col, vec3(0.42, 0.42, 0.40) * (0.7 + 0.5 * shade), rock * 0.8);
+			} else if (r1 > 0.62) {
+				col = mix(col, col * 0.55, rock * 0.8);
+			}
+		}
+		// water: fill 346896 with a lighter edge 6eacde (design system 12-24)
 		float wet = smoothstep(0.03, 0.12, k.g);
-		col = mix(col, vec3(0.231, 0.604, 0.561) * (0.8 + 0.3 * k.g), wet);
+		float wn = smoothstep(0.03, 0.12, texture(k_tex, (w + vec2(e * 1.5, 0.0) - land.xy) / land.zw).g)
+			* smoothstep(0.03, 0.12, texture(k_tex, (w - vec2(e * 1.5, 0.0) - land.xy) / land.zw).g)
+			* smoothstep(0.03, 0.12, texture(k_tex, (w + vec2(0.0, e * 1.5) - land.xy) / land.zw).g)
+			* smoothstep(0.03, 0.12, texture(k_tex, (w - vec2(0.0, e * 1.5) - land.xy) / land.zw).g);
+		vec3 wcol = mix(vec3(0.431, 0.675, 0.871), vec3(0.204, 0.408, 0.588), step(0.5, wn));
+		col = mix(col, wcol, wet);
 		// fog of war: land he has not seen stays dark, a faint relief only
 		float s = texture(seen_tex, lu).r;
 		float seen = mix(1.0, smoothstep(0.15, 0.6, s), fog);
