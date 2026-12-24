@@ -132,6 +132,45 @@ func track(p: Vector2, r: float, depth: float) -> void:
 	_stamp(p, r, depth, 0)
 
 
+## a tyre's rut at world point p heading d (Grigor 12-24: tracks "more dynamic, like the footprints"): the rut is
+## stamped as before and its texels keep the heading (prints image A = 0.15), so the ground draws tread across it
+## and its walls and pushed-up rims as relief
+func tyre(p: Vector2, d: Vector2, r: float, depth: float) -> void:
+	_stamp(p, r, depth, 0)
+	var ang := fposmod(atan2(d.y, d.x), TAU) / TAU
+	var q := (p - origin) / TEXEL
+	for xy in _cells(q, maxf(r / TEXEL * 0.5, 0.5)):
+		pimg.set_pixel(xy.x, xy.y, Color(0.5, 0.5, ang, 0.15))
+
+
+## an animal walking (Grigor 12-24: "animals should leave footprints"): a small cloven print every stride,
+## left and right in turn (prints image A = 0.3)
+func hooves(key: String, p: Vector3, stride := 0.55) -> void:
+	var f: Array = _feet.get(key, [Vector2.INF, 0.0, 1.0])
+	var q := Vector2(p.x, p.z)
+	var last: Vector2 = f[0]
+	f[0] = q
+	_feet[key] = f
+	if last == Vector2.INF:
+		return
+	var d := q - last
+	if d.length() > 3.0 or d.length() < 0.001:
+		return
+	f[1] = float(f[1]) + d.length()
+	if float(f[1]) < stride:
+		return
+	f[1] = 0.0
+	f[2] = -float(f[2])
+	var dn := d.normalized()
+	var at := q + Vector2(-dn.y, dn.x) * 0.1 * float(f[2])
+	_stamp(at, 0.1, 0.45, 0)
+	var c := ((at - origin) / TEXEL)
+	var xy := Vector2i(c.floor())
+	if xy.x < 0 or xy.y < 0 or xy.x >= SIZE or xy.y >= SIZE:
+		return
+	pimg.set_pixel(xy.x, xy.y, Color(c.x - xy.x, c.y - xy.y, fposmod(atan2(dn.y, dn.x), TAU) / TAU, 0.3))
+
+
 ## plants run over round world point p (radius r metres), how hard 0..1
 func trample(p: Vector2, r: float, hard: float) -> void:
 	_stamp(p, r, hard, 1)

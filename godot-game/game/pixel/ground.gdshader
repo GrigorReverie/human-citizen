@@ -24,6 +24,7 @@ uniform sampler2D wear : filter_linear, repeat_disable;   // Halden's worn groun
 uniform vec4 wear_rect = vec4(0.0, 0.0, 0.0, 0.0);
 uniform float pad_lit = 0.0;         // pad edge lights on (dusk to dawn)
 uniform float sand_v2 = 1.0;         // 12-23 sand detail + boot prints (link sand=0: the old flat sand and dots)
+uniform float ruts = 1.0;            // 12-24 tyre ruts as relief + tread, prints readable zoomed out (link ruts=0 = old)
 
 varying vec3 wpos;
 varying float far;
@@ -381,7 +382,26 @@ void fragment() {
 		soft = mix(soft, 0.35, b_grass);
 		bp = trail_prints_at(xz, soft, own) * (1.0 - rk * 0.8) * (1.0 - in_water);
 	}
-	float trk = trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - in_water) * (1.0 - own);
+	// Grigor 12-24 ("footprints hard to see zoomed out"): zoomed out, the pressed texel under each print darkens too,
+	// so a walked line still reads when a print is smaller than an art pixel
+	float zf = smoothstep(48.0, 95.0, px_lod.y) * ruts;
+	float trk = trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - in_water) * (1.0 - own * (1.0 - zf * 0.75));
+	if (ruts > 0.5 && sand_v2 > 0.5 && trail_fade(xz) > 0.0) {
+		// tyre ruts as relief (Grigor 12-24: tracks "more dynamic, like the footprints"): pressed in with walls that take
+		// the sun, the ground they pushed aside raised and paler along both sides, and the tread's lugs across them
+		float e = 0.22;
+		float tx0 = trail_track(xz - vec2(e, 0.0));
+		float tx1 = trail_track(xz + vec2(e, 0.0));
+		float tz0 = trail_track(xz - vec2(0.0, e));
+		float tz1 = trail_track(xz + vec2(0.0, e));
+		vec2 g = vec2(tx1 - tx0, tz1 - tz0) / (2.0 * e) * (1.0 - rk * 0.8) * (1.0 - in_water);
+		float dry_r = (1.0 - wet) * (1.0 - b_grass);
+		n = normalize(n + vec3(g.x, 0.0, g.y) * 0.07 * (1.0 - b_grass * 0.6));
+		float rim_r = clamp(length(g) * 0.3, 0.0, 1.0) * (1.0 - smoothstep(0.04, 0.3, trk));
+		base *= 1.0 + rim_r * 0.08 * dry_r;
+		float tread = tyre_tread(xz) * trk * (1.0 - zf);
+		base *= 1.0 - tread * 0.16 * (0.4 + 0.6 * dry_r);
+	}
 	trk = max(trk, wear_v.r * 1.1 * (1.0 - in_water));
 	if (trk > 0.0) {
 		base *= 1.0 - trk * vec3(0.30, 0.32, 0.30);
