@@ -97,6 +97,7 @@ var _unstick_side := 0.0       # which way she turns while backing off and pulli
 var _back_run := 0.0           # directional: metres backed since she started backing
 var _swing := 0.0              # directional: backed far enough, she swings her nose round this way (+1 / -1)
 var _tries := 0
+var bumps := 0                   # Rook's drives: times the nose met something and she stopped dead (tests count them)
 var camp := false               # parked camp: work light on, mast up, crew kneel round the rover, ping reaches twice as far
 var _camp_lamp: Lamp
 var _wet := 0.0                 # 0..1, tyres wet / muddy after the creek; dries over ~90 s
@@ -726,27 +727,37 @@ func _process(delta: float) -> void:
 		else:
 			var fwd := Vector2(cos(heading), -sin(heading))
 			var ang := fwd.angle_to(d.normalized())
-			want_steer = clampf(-ang * 1.6, -STEER_MAX, STEER_MAX)
-			throttle = clampf(d.length() / 25.0, 0.25, 0.8) * (0.55 if absf(ang) > 0.8 else 1.0)
-			# look ahead: if the straight line is blocked (ship, wreck, deep water, cliff), steer for the freer side
-			if _back_t <= 0.0 and not _free(heading):
-				var picked := false
-				for a in [0.6, 1.2, 1.8]:
-					var l := _free(heading + a)
-					var r := _free(heading - a)
-					if l or r:
-						var side := 1.0 if (l and (not r or ang > 0.0)) else -1.0
-						want_steer = -side * STEER_MAX
-						throttle = 0.45
-						picked = true
-						break
-				if not picked:
-					_back_t = 2.5
-			if _back_t > 0.0 or absf(ang) > 2.4:
-				# backing up with the wheels the other way: a three-point turn
+			# Grigor NOTE 12-24 03:55Z: "pro and very good at avoiding obstacles and not hit them". He looks ahead
+			# along a fan of headings across her full width, takes the clearest one nearest where he's going, steers
+			# for it early and only drives as fast as he can stop in the clear road he sees.
+			_look_t -= delta
+			if _look_t <= 0.0:
+				_look_t = 0.12
+				_pick = _best_way(atan2(-d.y, d.x), d.length())
+			var aim: float = angle_difference(heading, float(_pick[0]))
+			var clear: float = minf(float(_pick[1]), float(_pick[2]))   # where she's going now and where he's turning to
+			if _back_t > 0.0:
+				# a three-point turn: reverse with the wheels the other way, so the nose swings round toward the way on
 				_back_t -= delta
 				throttle = -0.6
-				want_steer = STEER_MAX if _tries % 2 == 0 else -STEER_MAX
+				cruise = -1.0
+				want_steer = -_back_side * STEER_MAX
+				if float(_pick[3]) < 1.5 or (absf(aim) < 0.35 and float(_pick[2]) > 6.0):
+					_back_t = 0.0                # room behind used up, or she's pointing the right way: forward again
+			elif absf(speed) < 2.5 and ((absf(aim) > 1.15 and float(_pick[2]) < 10.0) or float(_pick[2]) < 3.5) and float(_pick[3]) > 2.0:
+				_back_t = 2.2                    # too tight to swing round going forward: back and fill
+				_back_side = signf(aim) if absf(aim) > 0.05 else 1.0
+				throttle = 0.0
+				speed = move_toward(speed, 0.0, BRAKE * delta)
+			else:
+				want_steer = clampf(aim * 1.8, -STEER_MAX, STEER_MAX)
+				var v_ok := sqrt(2.0 * BRAKE * 0.5 * maxf(clear - 4.5, 0.0))      # he can stop before it
+				# tight turns slow: the sharper the turn ahead, the slower
+				cruise = clampf(minf(v_ok, VMAX * lerpf(1.0, 0.3, clampf(absf(aim) / 1.2, 0.0, 1.0))), 2.0, VMAX * 0.9)
+				cruise = minf(cruise, maxf(d.length() * 0.6, 3.0))
+				throttle = 0.8 if speed < cruise else 0.0
+				if speed > cruise + 0.5:
+					speed = move_toward(speed, cruise, BRAKE * delta)
 	steer = move_toward(steer, want_steer, delta * 1.8)
 	# throttle / brake
 	if cruise >= 0.0 and throttle > 0.05 and speed > -0.3:
@@ -810,9 +821,11 @@ func _process(delta: float) -> void:
 			_unstick_t = 2.4
 		elif driving and directional:
 			_unstick_t = 0.0                  # boxed in both ways: stop, his stick picks again
+		if auto_to != null and absf(speed) > 0.5:
+			bumps += 1
 		speed = 0.0
-		if auto_to != null:
-			_tries += 1
+		if auto_to != null and _back_t <= 0.0:
+			_tries += 1                       # one try per snag (it used to count every frame she sat against it)
 			if long_trip and _tries == 4:
 				_path = _plan_long(Vector2(position.x, position.z), auto_to)
 				_back_t = 2.5
@@ -820,8 +833,12 @@ func _process(delta: float) -> void:
 				auto_to = null
 				_tries = 0
 				_say("Rook: Can't get through there.")
-			elif speed >= 0.0 or _back_t <= 0.0:
-				_back_t = 2.5 if _back_t <= 0.0 else 0.0
+			else:
+				_back_t = 2.5
+				if not long_trip and _tries % 3 == 0:
+					var np := _plan(Vector2(position.x, position.z), auto_to)
+					if not np.is_empty():
+						_path = np            # a fresh look at the way from where she's got to
 	heading += speed * tan(steer) / WHEELBASE * delta
 	position += fwd3 * speed * delta
 	if camp and absf(speed) > 0.5:
@@ -1351,6 +1368,47 @@ func _hits(p: Vector3) -> bool:
 	return h
 
 
+## Rook's eyes: how far along heading h she rolls before any part of her (nose and both front corners, with a hand's
+## breadth to spare) meets something solid, deep water or a slope too steep
+var _look_t := 0.0
+var _pick := [0.0, 99.0, 99.0, 99.0]   # heading picked, clear along it, clear dead ahead, clear behind
+var _back_side := 1.0
+func _clear(h: float, reach: float, from := 3.0) -> float:
+	var f := Vector3(cos(h), 0, -sin(h))
+	var sd := Vector3(-f.z, 0, f.x)
+	var y0: float = main.ground.height_at(position.x, position.z)
+	var dd := from
+	while dd <= reach:
+		for o in [0.0, 1.45, -1.45]:
+			var p: Vector3 = position + f * dd + sd * o
+			var k: Color = main.ground.kinds_at(p.x, p.z)
+			if k.g * 2.0 > WADE_MAX or _hits(Vector3(p.x, main.ground.height_at(p.x, p.z) + 0.5, p.z)) \
+					or (main.ground.height_at(p.x, p.z) - y0) / dd > CLIMB_MAX:
+				return dd - from
+		dd += 2.5
+	return reach
+
+
+## the heading to take: as clear as can be, as near the wanted way as can be, not too far from where she points
+func _best_way(want: float, togo: float) -> Array:
+	var reach := clampf(absf(speed) * 2.2 + 10.0, 12.0, 30.0)
+	var best := [want, 0.0]
+	var top := -INF
+	for o in [0.0, 0.22, -0.22, 0.45, -0.45, 0.7, -0.7, 1.0, -1.0, 1.35, -1.35]:
+		var h: float = want + o
+		var c := _clear(h, reach)
+		var full := minf(reach, togo + 2.0)
+		var score: float = minf(c, full) / full * 2.0 - absf(o) * 0.55 - absf(angle_difference(heading, h)) * 0.25
+		if c >= full:
+			score += 0.6
+		if score > top:
+			top = score
+			best = [h, c]
+	best.append(_clear(heading, reach))
+	best.append(_clear(heading + PI, 8.0, 3.6))
+	return best
+
+
 ## is the way along this heading clear for the next ~15 m (for Rook)
 func _free(h: float) -> bool:
 	var f := Vector3(cos(h), 0, -sin(h))
@@ -1595,6 +1653,16 @@ func _plan(a: Vector2, b: Vector2) -> Array:
 					ok[n] = _passable(at.call(n))
 				if not ok[n] and n != g:
 					continue
+				if dx != 0 and dz != 0:
+					# no cutting a corner through a thin wall: both cells beside the diagonal must be open too
+					var skip := false
+					for side in [c + Vector2i(dx, 0), c + Vector2i(0, dz)]:
+						if not ok.has(side):
+							ok[side] = _passable(at.call(side))
+						if not ok[side]:
+							skip = true
+					if skip:
+						continue
 				var step := C * (1.414 if dx != 0 and dz != 0 else 1.0)
 				var dh: float = absf(main.ground.height_at(at.call(n).x, at.call(n).y) - hc)
 				if dh / step > CLIMB_MAX:
