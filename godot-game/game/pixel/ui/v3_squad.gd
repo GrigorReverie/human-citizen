@@ -238,7 +238,7 @@ func layout() -> void:
 	var items := [["stance", _stance_label()], ["fire", ROE_NAME.get(_roe(), "FIRE")], ["form", String(crew().form).to_upper()]]
 	if one_picked() != "":
 		items.append(["team", "TEAM " + (fteam(one_picked()) if fteam(one_picked()) != "" else "-")])   # tap: A <-> B
-	if ResourceLoader.exists(PLAN_PATH):
+	if ResourceLoader.exists(PLAN_PATH) and _plan_ready():
 		items.append(["plan", "PLAN"])         # the top-down plan map (Grigor 12-24 05:48Z "Go, beside squad command")
 	var cx := pt * 12
 	for it in items:
@@ -388,14 +388,14 @@ func button_at(p: Vector2) -> bool:
 
 ## Command's own buttons: "card:<key>", "chip:<id>", "title" or ""
 func ui_at(p: Vector2) -> String:
-	for c in cards:
-		if (c[1] as Rect2).grow(V3Style.pt(5)).has_point(p):
-			return "card:" + String(c[0])
+	var ck := V3Style.pick(cards.map(func(c): return c[1]), p)
+	if ck >= 0:
+		return "card:" + String(cards[ck][0])
 	if detail_r.has_point(p):
 		return "title"
-	for c in chips:
-		if (c[2] as Rect2).grow(V3Style.pt(3)).has_point(p):
-			return "chip:" + String(c[0])
+	var hk := V3Style.pick(chips.map(func(c): return c[2]), p)
+	if hk >= 0:
+		return "chip:" + String(chips[hk][0])
 	if title_r.has_point(p):
 		return "title"
 	return ""
@@ -1330,7 +1330,7 @@ func _draw_cmd_ui(c) -> void:
 		if st != "relaxed" and not down:
 			var bc := cc + Vector2(rad * 0.72, rad * 0.72)
 			c.draw_circle(bc, pt * 7, V3Style.a(V3Style.SMOKE, 0.95))
-			V3Style.icon(c, "sneak" if st == "sneak" else "target", bc, 9, V3Style.TEAL if st == "sneak" else V3Style.DANGER)
+			V3Style.icon(c, "sneak" if st == "sneak" else "combat", bc, 9, V3Style.TEAL if st == "sneak" else V3Style.DANGER)
 		var ft := fteam(k)
 		if ft != "":
 			_q(txt, "caps", c, Vector2(cc.x + rad * 0.55, r.position.y + pt * 4), ft, 6, V3Style.AMBER, HORIZONTAL_ALIGNMENT_LEFT, -1, 750)
@@ -1433,3 +1433,17 @@ func _draw_lock(c) -> void:
 	var hp := clampi(int(tg.get("hp", 0)), 0, 6)
 	for i in hp:
 		c.draw_circle(sp + Vector2((i - (hp - 1) * 0.5) * pt * 7, r + pt * 8), pt * 2.2, V3Style.DANGER)
+
+
+## the plan map's EXECUTE hands the plan to the squad's fight rules (combat's "plan"): until the game has them, no PLAN
+## chip (a plan that runs and does nothing is worse than none). Link plan=1 shows it anyway.
+func _plan_ready() -> bool:
+	var m = hud.main
+	if m == null:
+		return false
+	var o = m.get("opts")
+	if o is Dictionary and String(o.get("plan", "")) == "1":
+		return true
+	var pl = m.get("play")
+	var cb = pl.get("combat") if pl != null else null
+	return cb != null and "plan" in cb

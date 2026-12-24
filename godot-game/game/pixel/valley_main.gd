@@ -1978,7 +1978,7 @@ func ui_actions() -> Array:
 			var pid := String(it[1])
 			if pid == "cover_me" or pid.begins_with("tactic:"):
 				var lb := String(it[0]).replace("SQUAD: ", "").capitalize()
-				out.append({"id": "p:" + pid, "label": lb, "icon": "target" if pid.begins_with("tactic") else _icon_for(pid), "main": pid == "cover_me"})
+				out.append({"id": "p:" + pid, "label": lb, "icon": "combat" if pid.begins_with("tactic") else _icon_for(pid), "main": pid == "cover_me"})
 		if not out.is_empty():
 			if not out[0].get("main", false):
 				out[0]["main"] = true
@@ -2734,6 +2734,8 @@ func convo_say(id: String, line := "") -> void:
 func _play_press(id: String, said := false) -> void:
 	if play == null:
 		return
+	if id == "scan" and hud != null and flight.phase == "ground":
+		hud.light_up()
 	if not said and not _person_of(id).is_empty() and id.split(":")[0] in ["talk", "ask", "job_pitch", "job_hand"]:
 		convo_say(id)
 		return
@@ -2793,11 +2795,11 @@ func _short(lb: String) -> String:
 const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medkit", "camp": "camp", "camp_strike": "camp",
 	"sleep": "rest", "fill": "water_can", "forage": "tree", "scrap": "wrench", "sample": "scan", "buy": "cargo", "sell": "cargo",
 	"scan": "scan", "scan_life": "ping", "scan_focus": "eye", "guide": "waypoint", "guide_off": "close",
-	"status": "eye", "fire_rule": "target", "aim": "target", "search": "search", "let_go": "hand", "stash": "box", "help_up": "medkit",
+	"status": "eye", "fire_rule": "firerule", "aim": "target", "search": "search", "let_go": "hand", "stash": "box", "help_up": "medkit",
 	"cave_tie": "rope", "cave_look_ledge": "eye", "cave_old_rope": "rope", "cave_rope_go": "down", "cave_untie": "rope",
 	"cave_pack_off": "crate", "cave_pack_on": "crate", "cave_look_squeeze": "eye", "cave_plate": "search", "cave_cell": "bolt",
 	"cave_rig": "rope", "cave_climb": "down", "cave_rope_take": "rope", "cave_look_pit": "eye", "lamp_set": "lamp", "lamp_take": "lamp",
-	"rope_rig": "rope", "rope_take": "rope", "repair": "wrench", "clean": "water", "ship_lights": "sun",
+	"rope_rig": "rope", "rope_take": "rope", "repair": "wrench", "clean": "clean", "ship_lights": "sun",
 	"kit_open": "cargo", "kit_move": "cargo", "kit_wear": "suit", "kit_strip": "suit", "kit_set": "suit", "kit_pack": "cargo",
 	"find": "search", "tool": "wrench", "tool_stop": "close", "look": "eye", "chalk": "chalk", "beacon": "beacon", "beacon_take": "beacon",
 	"talk": "talk", "ask": "more", "crew": "crew", "crew_all": "crew"}
@@ -2806,7 +2808,7 @@ const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medk
 func _icon_for(id: String, label := "") -> String:
 	var head := id.split(":")[0]
 	if head == "status" and id.length() > 7:
-		return {"relaxed": "relax", "sneak": "sneak", "combat": "target"}.get(id.substr(7), "eye")
+		return {"relaxed": "relax", "sneak": "sneak", "combat": "combat"}.get(id.substr(7), "eye")
 	if head == "crew" or head == "crew_all":
 		var o := id.split(":")[1] if id.split(":").size() > 1 else ""
 		return {"follow": "you", "hold": "hand", "ship": "ship", "come": "crew"}.get(o, "crew")
@@ -2846,7 +2848,7 @@ func _group_of(id: String) -> String:
 	return "Kit"
 
 
-const _GROUP_ICON := {"Mode": "eye", "Body": "health", "Scan": "scan", "Crew": "crew", "Kit": "cargo", "Squad": "target"}
+const _GROUP_ICON := {"Mode": "eye", "Body": "health", "Scan": "scan", "Crew": "crew", "Kit": "cargo", "Squad": "combat"}
 
 
 func _captain_ring() -> Array:
