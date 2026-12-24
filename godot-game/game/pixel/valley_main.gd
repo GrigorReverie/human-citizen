@@ -133,6 +133,7 @@ func _ready() -> void:
 	ground.overlay = _ship_floor
 	ground.setup("res://pixel/valley/valley_h.png", "res://pixel/valley/valley_k.png", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D), Vector2(ValleyMap.H0, ValleyMap.H1))
 	CaptainSprite.ground_at = func(x: float, z: float) -> float: return ground.height_at(x, z)
+	PixelPieces.tree_art = opts.get("trees", "r")
 	pieces = PixelPieces.new()
 	pieces.name = "Pieces"
 	pieces.hmat = hf.material
@@ -212,6 +213,9 @@ func _ready() -> void:
 	if opts.get("sand", "1") == "0":            # 12-23 sand detail + boot prints off (the before still)
 		for m in [ground.mat, ground.far_mat]:
 			m.set_shader_parameter("sand_v2", 0.0)
+	if opts.get("ruts", "1") == "0":            # 12-24 rut relief, tread, zoomed-out prints off (the before still)
+		for m in [ground.mat, ground.far_mat]:
+			m.set_shader_parameter("ruts", 0.0)
 	# Halden's worn ground: ruts down the road, foot paths from the doors (link wear=0 off)
 	if opts.get("wear", "1") != "0":
 		var tw: Dictionary = (load("res://pixel/town_wear.gd") as GDScript).build(scatter.doors, ValleyMap.ROAD_Z, ValleyMap.OUTPOST)
@@ -355,8 +359,10 @@ func _stream() -> void:
 	# forest level of detail (Grigor 12-24): the wider the view (high flight), the more the forest is one canopy
 	var cano := smoothstep(float(opts.get("cano0", "85")), float(opts.get("cano1", "125")), view) if opts.get("canopy", "1") != "0" else 0.0
 	RenderingServer.global_shader_parameter_set("px_lod", Vector4(cano, view, 0.0, 0.0))
-	if pieces.mats.has("forest"):
-		(pieces.mats["forest"] as ShaderMaterial).set_shader_parameter("lod_tree", 1.0)
+	for fa in ["forest", "trees"]:
+		if pieces.mats.has(fa):
+			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("lod_tree", 1.0)
+			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("tree_true", 0.0 if opts.get("tlight", "1") == "0" else 1.0)
 	RenderingServer.global_shader_parameter_set("px_focus", Vector4(fc.x, ground.height_at(fc.x, fc.y), fc.y, float(opts.get("fread", "1"))))
 	ground.follow(fc, view)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)

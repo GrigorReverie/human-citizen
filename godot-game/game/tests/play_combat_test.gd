@@ -106,7 +106,7 @@ func _process(_d) -> bool:
 			if k == 140:
 				ok(mark["hostile_shots"] >= 1, "they shoot back (%d shots)" % mark["hostile_shots"])
 				ok(_r("cobb")["cover"] != null or _r("cobb")["state"] == "yield", "Cobb goes for cover")
-				# three hits and one yields; with half out, the rest give up
+				# three hits and one yields; with three out, the last gives up
 				var v: Dictionary = _r("vess")
 				for i in 3:
 					if v["state"] != "yield":
@@ -115,9 +115,14 @@ func _process(_d) -> bool:
 				for i in 3:
 					if c["state"] != "yield":
 						cb._hit_raider(c)
+				ok(cb.alive().size() == 2 or c["state"] != "yield", "two out of four: the others fight on")
+				var ru: Dictionary = _r("ruk")
+				for i in 3:
+					if ru["state"] != "yield":
+						cb._hit_raider(ru)
 			if k == 142:
 				ok(_r("vess")["state"] == "yield", "three hits: Vess yields")
-				ok(cb.alive().is_empty(), "half out: the rest give up")
+				ok(cb.alive().is_empty(), "three of four out: the last gives up")
 				main.play.press("status:relaxed")
 				main.play.body.hp = 1.0
 				var t: Dictionary = _r("tarn")

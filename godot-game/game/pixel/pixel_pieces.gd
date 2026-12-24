@@ -37,6 +37,7 @@ var _cur_obs: Array = []
 ## pole0..pole3), since a 0.3 m pole is only 2-3 texels of the height buffer and marched rays stepped over it
 const POLES := {"town_lamp": [0.16, 6.0], "lamp_post": [0.12, 4.0]}   # id -> [radius, height] (m)
 var poles := {}                  # Vector2i (dm) -> Vector4(x, z, radius, top y)
+static var tree_art := "r"       # "gem" = the Gemini forest trees (link trees=gem), set before PixelPieces.new()
 var right_axis := Vector3(0.70711, 0, -0.70711)   # the camera's right on the ground; the scene sets it from its camera
 
 
@@ -49,6 +50,14 @@ func _init() -> void:
 			lib["pieces"][id] = bl["pieces"][id]
 		for at in bl["atlases"]:
 			lib["atlases"][at] = bl["atlases"][at]
+	# forest trees rendered in Blender (blender/pixel_trees/trees.py) over the Gemini spruce / pine / birch
+	# (Grigor 12-24: "hard to read ... maybe because the trees are images and not renders"); link trees=gem = old
+	if tree_art != "gem" and FileAccess.file_exists("res://pixel/atlas/trees_pieces.json"):
+		var tr: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/atlas/trees_pieces.json"))
+		for id in tr["pieces"]:
+			lib["pieces"][id] = tr["pieces"][id]
+		for at in tr["atlases"]:
+			lib["atlases"][at] = tr["atlases"][at]
 	# town and outpost buildings (blender/pixel_town/town.py): own atlas, AO baked in, window glow in nh alpha
 	if FileAccess.file_exists("res://pixel/town/town_pieces.json"):
 		var tw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/town/town_pieces.json"))

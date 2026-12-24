@@ -164,6 +164,10 @@ func _think(delta: float) -> void:
 					if not _ok_spot(np) and _ok_spot(p):
 						np = p + Vector2(f.y, -f.x) * sp * delta    # step round the pad / creek
 					a["pos"] = Vector3(np.x, _h(np), np.y)
+					# Grigor 12-24 ("animals should leave footprints"): cloven prints in the trail map
+					var tmap = main.get("trail")
+					if tmap != null and main.opts.get("ruts", "1") != "0":
+						tmap.hooves("an_%d" % animals.find(a), a["pos"], 0.55 if a["state"] == "walk" else 1.4)
 
 
 func _bolt(a: Dictionary, from: Vector2) -> void:

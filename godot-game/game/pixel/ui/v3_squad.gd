@@ -238,7 +238,7 @@ func layout() -> void:
 	var items := [["stance", _stance_label()], ["fire", ROE_NAME.get(_roe(), "FIRE")], ["form", String(crew().form).to_upper()]]
 	if one_picked() != "":
 		items.append(["team", "TEAM " + (fteam(one_picked()) if fteam(one_picked()) != "" else "-")])   # tap: A <-> B
-	if ResourceLoader.exists(PLAN_PATH):
+	if ResourceLoader.exists(PLAN_PATH) and _plan_ready():
 		items.append(["plan", "PLAN"])         # the top-down plan map (Grigor 12-24 05:48Z "Go, beside squad command")
 	var cx := pt * 12
 	for it in items:
@@ -875,8 +875,11 @@ func _find_covers() -> void:
 	var fc0: Vector2 = m.cs.facing if m.get("cs") != null else Vector2(0, -1)
 	var foe: Vector2 = cap + fc0 * 30.0
 	var bd := 120.0
+	var foes: Array[Vector2] = []
 	for r in cb.alive():
 		var n: Node3D = r["node"]
+		if n.visible:
+			foes.append(Vector2(n.position.x, n.position.z))
 		var d := Vector2(n.position.x, n.position.z).distance_to(cap)
 		if d < bd:
 			bd = d
@@ -889,6 +892,8 @@ func _find_covers() -> void:
 		if cp.distance_to(cap) > 34.0:
 			continue
 		var spot: Vector2 = cp + (cp - foe).normalized() * (float(c["r"]) + 0.6)
+		if foes.any(func(q): return q.distance_to(spot) < 2.5):
+			continue                                 # one of them is behind it: a tap there means him, not his crate
 		found.append([spot.distance_to(cap), spot])
 	found.sort_custom(func(a, b): return a[0] < b[0])
 	for f in found.slice(0, 8):
@@ -1428,3 +1433,17 @@ func _draw_lock(c) -> void:
 	var hp := clampi(int(tg.get("hp", 0)), 0, 6)
 	for i in hp:
 		c.draw_circle(sp + Vector2((i - (hp - 1) * 0.5) * pt * 7, r + pt * 8), pt * 2.2, V3Style.DANGER)
+
+
+## the plan map's EXECUTE hands the plan to the squad's fight rules (combat's "plan"): until the game has them, no PLAN
+## chip (a plan that runs and does nothing is worse than none). Link plan=1 shows it anyway.
+func _plan_ready() -> bool:
+	var m = hud.main
+	if m == null:
+		return false
+	var o = m.get("opts")
+	if o is Dictionary and String(o.get("plan", "")) == "1":
+		return true
+	var pl = m.get("play")
+	var cb = pl.get("combat") if pl != null else null
+	return cb != null and "plan" in cb

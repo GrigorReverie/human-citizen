@@ -5,9 +5,11 @@ uniform sampler2D col : filter_linear_mipmap, repeat_disable;
 uniform sampler2D nh : filter_linear_mipmap, repeat_disable;
 uniform float lit = 1.0;
 uniform float night = 0.0;
+uniform float tree_true = 0.0;       // this atlas's trees take their light at their crown's true point (link tlight=0 = old)
 uniform float lod_tree = 0.0;        // this atlas's tall swaying pictures (forest trees) give way to the canopy from the air
 // a piece set down inside the walk-in cave (its rockfall): shown only while the cave's cutaway is in, lit like the cave
-instance uniform float inside = 0.0;         // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
+uniform float inside = 0.0;         // (its own copy of the material: instance uniforms ran out of slots, 4096)
+// 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
 // walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
 // its cutaway picture has replaced it (x, 0..1). The swap is an ordered dither, so the pixel look holds.
 #ifndef DEPTH_K
@@ -150,6 +152,14 @@ void fragment() {
 		wp += tc * (front * (1.0 - smoothstep(0.0, 1.0, abs(local_x) / max(front * 1.6, 0.1)) * 0.5) + 0.6);
 	}
 #ifndef CUT
+	else if (tree_true > 0.5 && stiff < 0.5 && hgt > 4.0) {
+		// Grigor 12-24 forest ("hard to tell apart", "white lines going up and down"): a tree lit at its picture's plane
+		// shared one point per screen column, half of them inside its own crown in the shadow buffer: the crown came
+		// out in lit and dark vertical stripes. Its pixels take their true point on the crown's surface (view ray to
+		// the baked height), stepped out along the surface so the crown's own cell doesn't shade it: the side facing
+		// the sun is lit, the far side in its own shade, one big shape each
+		wp = wp_true + n * 0.8 + vec3(0.0, 0.1, 0.0);
+	}
 	else if (stiff > 0.5 && hgt > 0.5) {
 		// shadow audit 12-22: once low props cast shadows again (height range fix), small solid pictures (solar
 		// panels, stall awnings, the shed) lit at their plane shaded whole screen columns with their own shadow.

@@ -9,7 +9,7 @@ extends RefCounted
 ## Taste (Grigor 12-23, on the Kestrel): "modern but not too out there".
 
 const KINDS := {
-	"kestrel": {"name": "Kestrel sidearm", "item": "sidearm", "set": "pistol", "flash": 0.75, "tracer": 0.05},
+	"kestrel": {"name": "Kestrel sidearm", "item": "sidearm", "set": "pistol", "flash": 1.35, "tracer": 0.05},
 }
 
 ## what the body does with it. fall = what to show when a look has no picture of that move
@@ -22,7 +22,7 @@ const SETS := {
 const FALL := {"g_rwalk": "g_walk", "g_kreload": "g_kneel", "g_draw": "g_ready", "g_ready": "g_fire"}
 ## without any weapon pictures (not fetched yet): the normal move
 const PLAIN := {"g_walk": "walk", "g_rwalk": "walk", "g_run": "run", "g_crouch": "crouch", "g_kneel": "kneel", "g_kreload": "kneel"}
-const KICK_S := 0.2              ## the kick: frames 1..3 of the aim and kneel moves
+const KICK_S := 0.24             ## the kick: frames 1..3 of the aim and kneel moves
 
 
 static func has(kind: String) -> bool:
