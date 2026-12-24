@@ -34,6 +34,22 @@ var goto_run := false               # on foot: a double tap runs there (V2); a s
 var want_run := false               # set by the HUD for the next goto_screen (it saw a double tap)
 
 
+## the bottom hint (TAP TO WALK ...) shows for HINT_S seconds in all, then never again (Grigor NOTE 12-24 15:07Z:
+## "The hint at the bottom should disappear and not appear after a while"); saved, link hint=1 brings it back
+const HINT_S := 14.0
+var hint_t := 0.0
+var hint_done := false
+
+
+func hint_seen(dt: float) -> void:
+	if hint_done:
+		return
+	hint_t += dt
+	if hint_t >= HINT_S:
+		hint_done = true
+		_save()
+
+
 var big_text := false               # settings (design system 12-24): text x1.3
 var blue_crew := false              # settings: the crew colour blue 7cc4ff instead of teal
 
@@ -44,6 +60,9 @@ func setup(m: Node3D) -> void:
 	if c.load(CFG) == OK:
 		big_text = bool(c.get_value("c", "big_text", false))
 		blue_crew = bool(c.get_value("c", "blue_crew", false))
+		hint_done = bool(c.get_value("c", "hint_done", false))
+	if String(m.opts.get("hint", "0")) == "1":
+		hint_done = false
 	big_text = String(m.opts.get("bigtext", "1" if big_text else "0")) == "1"
 	blue_crew = String(m.opts.get("bluecrew", "1" if blue_crew else "0")) == "1"
 	V3Style.set_options(big_text, blue_crew)
@@ -63,6 +82,7 @@ func _save() -> void:
 	c.set_value("c", "alt2", alt_mode)
 	c.set_value("c", "big_text", big_text)
 	c.set_value("c", "blue_crew", blue_crew)
+	c.set_value("c", "hint_done", hint_done)
 	c.save(CFG)
 
 

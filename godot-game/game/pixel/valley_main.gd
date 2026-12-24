@@ -2304,7 +2304,7 @@ func ui_press(id: String) -> void:
 		"cargo":
 			hud.device.open("kit")
 		"photo":
-			hud.hidden_t = 6.0
+			hud.photo_on()
 		"think":
 			_think()
 		"time":
@@ -2668,7 +2668,7 @@ func ui_test_rows() -> Array:
 		rows.append({"id": "p_save", "label": "Save now", "value": "", "icon": "cargo"})
 		rows.append({"id": "p_new", "label": "New game", "value": "", "icon": "back"})
 	return rows + [{"id": "t_time", "label": "Time of day", "value": "%02d:%02d" % [int(hour), int(fmod(hour, 1.0) * 60.0)], "icon": "sun"},
-		{"id": "t_photo", "label": "Photo, hide all 6 s", "value": "", "icon": "camera"},
+		{"id": "t_photo", "label": "Photo (tap top right to come back)", "value": "", "icon": "camera"},
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
 		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
 		{"id": "c_alt", "label": "Flying height", "value": {"stick": "Height stick", "slider": "Slider", "buttons": "Buttons"}[ctl.alt_mode], "icon": "up"},
@@ -2701,7 +2701,7 @@ func ui_device_press(id: String) -> void:
 			_next_time()
 		"t_photo":
 			hud.device.close()
-			hud.hidden_t = 6.0
+			hud.photo_on()
 		"t_readout":
 			show_readout = not show_readout
 		"c_move":

@@ -436,14 +436,30 @@ func _near_debris() -> bool:
 	return p.distance_to(DEBRIS_A.lerp(b, t)) < 22.0 and t > 0.3
 
 
+func near_water(r := 3.0) -> bool:
+	var p := _cap2()
+	if main.ground.kinds_at(p.x, p.y).g > 0.06:
+		return true
+	for i in 8:
+		var q := p + Vector2.from_angle(TAU * i / 8.0) * r
+		if main.ground.kinds_at(q.x, q.y).g > 0.06:
+			return true
+	return false
+
+
 func gather_options() -> Array:
 	var out := []
 	if not on_foot() or indoors():
 		return out
 	var p := _cap2()
 	var k: Color = main.ground.kinds_at(p.x, p.y)
-	if k.g > 0.06 and canteen < canteen_max():
-		out.append(["FILL WATER %d/%d" % [canteen, canteen_max()], "fill", true])
+	# Grigor NOTE 12-24 15:08Z "I'm at the river, I don't see an action to gather water": it hid while the canteen was
+	# full, and showed only standing in the water. Now on the bank too (3 m), and full = drink here.
+	if near_water():
+		if canteen < canteen_max():
+			out.append(["FILL WATER %d/%d" % [canteen, canteen_max()], "fill", true])
+		else:
+			out.append(["DRINK HERE", "fill", water < 0.9])
 	if k.r > 0.5 and _cell_ready("forage", 24.0):
 		out.append(["FORAGE ROOTS", "forage", false])
 	if _near_debris() and _cell_ready("scrap", 48.0):
@@ -456,6 +472,9 @@ func gather_options() -> Array:
 func gather(kind: String) -> String:
 	match kind:
 		"fill":
+			if canteen >= canteen_max():
+				water = minf(1.0, water + 0.25)
+				return "You drink from the creek. Cold, and good."
 			canteen = canteen_max()
 			water = minf(1.0, water + 0.15)
 			var fl: int = play.kit.pack.count("flask")
