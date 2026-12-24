@@ -1788,7 +1788,7 @@ func _make_hud() -> void:
 	hud.name = "V3Hud"
 	add_child(hud)
 	hud.setup(self)
-	hud.mark_style = String(opts.get("marks", "glint"))     # link marks=glint|tick|badge (the look is Grigor's pick)
+	hud.mark_style = String(opts.get("marks", "tick"))     # link marks=glint|tick|badge (the look is Grigor's pick)
 	flight_ring = (load("res://pixel/ui/v3_flight_ring.gd") as GDScript).new()
 	flight_ring.name = "FlightRing"
 	flight_ring.main = self
@@ -1982,7 +1982,29 @@ func ui_actions() -> Array:
 		out.append_array(_rover_extras(false))
 	if ns and not ship_first:
 		out.append({"id": "fly", "label": "Fly", "icon": "fly"})
+	# what the land gives right here (Grigor 12-24 05:27Z, refill at the river, forage): a button on the spot, so he
+	# doesn't have to know it's in his own ring
+	var bd = play.get("body") if play else null
+	if bd != null and captain.visible and not auto_busy():
+		for it in bd.gather_options():
+			if String(it[1]) in ["fill", "forage"]:
+				out.append({"id": "p:" + String(it[1]), "label": _short_cap(String(it[0])), "icon": "water" if it[1] == "fill" and V3Style.ICONS.has("water") else ("leaf" if V3Style.ICONS.has("leaf") else "more"), "main": out.is_empty()})
+	# by the wreck's leaking fuel and coolant (where the crew pull theirs on): his packed hazmat suit, one tap
+	var kt = play.get("kit") if play else null
+	if kt != null and captain.visible and _cap2().distance_to(ValleyMap.WRECK) < 55.0 and not kt.haz_wearing() \
+			and kt.pack.count("hazpack") > 0 and Gear.family(String(kt.gear.worn.get("top", "cl_top"))) != "em":
+		out.append({"id": "p:haz", "label": "Hazmat on", "icon": "oxygen" if V3Style.ICONS.has("oxygen") else "more", "main": out.is_empty()})
+		if not _haz_told:
+			_haz_told = true
+			hud.toast("Fuel and coolant in the air here. Your packed hazmat suit: HAZMAT ON, or in ITEMS.", 5.0)
 	return out
+
+
+var _haz_told := false
+
+
+func _short_cap(t: String) -> String:
+	return t.substr(0, 1) + t.substr(1).to_lower()
 
 
 ## hold the rover (Grigor 12-22 23:00Z "when I tap hold on it to see option for it. Come up with fun stuff"): drive,

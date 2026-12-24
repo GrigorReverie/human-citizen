@@ -1543,7 +1543,8 @@ func _draw_marks(c) -> void:
 			# in reach: just the small icon with a soft shadow, no disc (it reads, it doesn't shout)
 			var ic2 := _mark_icon(String(m.get("icon", "more")))
 			var bob := sin(Time.get_ticks_msec() / 600.0) * V3Style.pt(0.8)
-			V3Style.icon(c, ic2, sp + Vector2(V3Style.pt(0.8), V3Style.pt(1.2) + bob), 10, Color(0, 0, 0, 0.45))
+			for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:   # 1 px smoke edge: reads on orange sand too
+				V3Style.icon(c, ic2, sp + o * maxf(1.0, V3Style.pt(0.75)) + Vector2(0, bob), 10, V3Style.a(V3Style.SMOKE, 0.9))
 			V3Style.icon(c, ic2, sp + Vector2(0, bob), 10, V3Style.a(V3Style.AMBER, 0.95))
 			var prog2: float = float(m.get("ring", 0.0))
 			if prog2 > 0.001:
@@ -1563,7 +1564,7 @@ func _draw_marks(c) -> void:
 
 ## the out-of-reach look of a thing to use: "glint" (a small twinkle on it, now and then), "tick" (a short amber dash
 ## on the ground under it), or "badge" (the old round icon, always). Link marks=glint|tick|badge.
-var mark_style := "glint"
+var mark_style := "tick"              # Grigor 12-24 06:20Z picked C: small icon + ground tick
 
 
 func _quiet_mark(c, sp: Vector2, foot: Vector2, al: float, key: String) -> void:
@@ -1572,7 +1573,7 @@ func _quiet_mark(c, sp: Vector2, foot: Vector2, al: float, key: String) -> void:
 	match mark_style:
 		"tick":
 			var w := pt * 7
-			c.draw_line(foot + Vector2(-w, 0), foot + Vector2(w, 0), Color(0, 0, 0, 0.35 * al), maxf(1.0, pt * 3.0))
+			c.draw_line(foot + Vector2(-w - pt, 0), foot + Vector2(w + pt, 0), V3Style.a(V3Style.SMOKE, 0.85 * al), maxf(1.0, pt * 3.4))
 			c.draw_line(foot + Vector2(-w, 0), foot + Vector2(w, 0), V3Style.a(col, 0.85 * al), maxf(1.0, pt * 1.6))
 		_:
 			# a glint: each thing twinkles on its own beat (every ~2.4 s, 0.5 s long), a faint spark the rest of the time

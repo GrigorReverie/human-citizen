@@ -18,7 +18,7 @@ const R_FAN := 116.0                 # points from the button to the choices
 ## items: [press id, chip, item ids that count for it, home angle]. TORCH is always there (his helmet lamp).
 const ITEM_SLOTS := [["drink", "DRINK", ["water", "canteen"], 150.0], ["eat", "EAT", ["meal", "ration", "forage"], 178.0],
 	["torch", "TORCH", [], 206.0], ["heal", "HEAL", ["medkit"], 234.0], ["chalk", "CHALK", ["chalk"], 262.0],
-	["scan", "SCAN", ["scanner"], 262.0]]
+	["scan", "SCAN", ["scanner"], 262.0], ["haz", "HAZMAT", ["hazpack"], 124.0]]
 const MODES := [["relaxed", "RELAXED", 172.0], ["sneak", "SNEAK", 203.0], ["combat", "COMBAT", 235.0], ["crouch", "CROUCH", 268.0]]
 const ACT_ANG := [180.0, 206.0, 233.0, 260.0]
 
@@ -29,6 +29,11 @@ func _init(h) -> void:
 
 func main():
 	return hud.main
+
+
+func _kit():
+	var pl = hud.main.get("play")
+	return pl.get("kit") if pl != null else null
 
 
 func shown() -> bool:
@@ -98,6 +103,8 @@ func _pack_counts() -> Dictionary:
 func _item_slot(slot: Array, have: Dictionary) -> Array:
 	if slot[0] == "torch":
 		return ["torch", "TORCH " + ("ON" if main().get("torch_off") else "OFF")]
+	if slot[0] == "haz" and _kit() != null and _kit().haz_wearing():
+		return ["haz", "SUIT OFF"]                 # wearing the packed suit: the same place packs it away
 	var n := 0
 	for k in slot[2]:
 		n += int(have.get(k, 0))
@@ -261,6 +268,11 @@ func _use(id: String) -> void:
 	match id:
 		"torch":
 			m.ui_press("torch")
+		"haz":
+			if _kit() != null:
+				var said: String = _kit().haz_toggle()
+				if said != "":
+					hud.toast(said)
 		_:
 			m.ui_press("p:" + id)
 
