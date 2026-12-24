@@ -23,7 +23,8 @@ func _process(d):
 	f += 1
 	var now := Time.get_ticks_usec()
 	if f > 60 and main.ship:
-		main.core.pos += Vector2(0.3, -0.85) * 27.0 * minf(d, 0.1)
+		if str(main.opts.get("move", "1")) == "1":
+			main.core.pos += Vector2(0.3, -0.85) * 27.0 * minf(d, 0.1)
 		var rs := RenderingServer
 		draws.append(rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		ms.append((now - _t) / 1000.0)
@@ -39,7 +40,7 @@ func _process(d):
 		var tot := 0.0
 		for v in ms:
 			tot += v
-		print("ship at %s, hf moves %d" % [main.ship.global_position, main.hf._seq])
+		print("ship at %s, hf moves %d, view %.0f m" % [main.ship.global_position, main.hf._seq, main.rig.camera.size])
 		print("FLY draws max %d, frames over 1000: %d of %d; frame ms mean %.1f p90 %.1f" % [mx, big, draws.size(), tot / ms.size(), ms[int(ms.size() * 0.9)]])
 		quit(0)
 	return false
