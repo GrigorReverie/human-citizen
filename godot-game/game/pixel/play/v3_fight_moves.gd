@@ -99,8 +99,8 @@ func _busy(nm: String) -> bool:
 
 # ------------------------------------------------------------------ a place to fight from
 ## the best spot round `want` to fight `foe` from. taken = where others are or are going; keep = [centre, radius] they may
-## not leave; off = the spot they are leaving (a bound goes somewhere else). {at, hard, cov}
-func spot(me: Vector2, foe: Vector2, foe_st: int, want: Vector2, taken: Array, keep: Array, off: Variant = null, lane: Variant = null, back := false) -> Dictionary:
+## not leave; off = the spot they are leaving (a bound goes somewhere else); wide = at least so far round (rad) from the captain's line. {at, hard, cov}
+func spot(me: Vector2, foe: Vector2, foe_st: int, want: Vector2, taken: Array, keep: Array, off: Variant = null, lane: Variant = null, back := false, wide := 0.0) -> Dictionary:
 	var c := []
 	for e in cb._cov(want, 9.0):
 		var h := float(e["h"])
@@ -136,6 +136,8 @@ func spot(me: Vector2, foe: Vector2, foe_st: int, want: Vector2, taken: Array, k
 				s += 30.0 + (SPACE - d) * 10.0
 		if off != null and at.distance_to(off) < 3.0:
 			s += 6.0
+		if wide > 0.0 and lane != null:               # going round means round: good cover nearly in front of them won't do
+			s += maxf(0.0, wide - absf(((lane as Vector2) - foe).angle_to(at - foe))) * 14.0
 		if lane != null:                              # not between the captain and what he shoots at
 			var ab: Vector2 = foe - (lane as Vector2)
 			var t: float = (at - lane).dot(ab) / maxf(ab.length_squared(), 0.01)
@@ -378,7 +380,8 @@ func goal(nm: String) -> Variant:
 					want = foe + axis.rotated(-side * ([0.35, 0.75, 0.15][bounds / 2 % 3] + 0.35 * i) + j) * R
 		if want.distance_to(cap) > LEASH and cb.tactic != "flank":
 			want = cap + (want - cap).limit_length(LEASH - 1.0)
-	var s := spot(me, foe, fst, want, _taken(nm), keep, m.get("leave", null), cap if role != "back" else null, role == "back")
+	var wide := 0.0 if role != "flank" else 1.05 if cb.tactic == "flank" else 0.75
+	var s := spot(me, foe, fst, want, _taken(nm), keep, m.get("leave", null), cap if role != "back" else null, role == "back", wide)
 	m["at"] = s["at"]
 	m["hard"] = s["hard"]
 	m["cov"] = s["cov"]
