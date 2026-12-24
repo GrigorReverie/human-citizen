@@ -602,6 +602,76 @@ func _diamond(c, p: Vector2, r: float, col: Color, filled := true) -> void:
 		c.draw_polyline(pts, col, maxf(1.0, V3Style.pt(1.6)))
 
 
+## an easy way from a to b for the map's dotted route: A* on a coarse grid round the straight line, cost = length plus
+## steepness (from the ground's height) plus blocked ground (main._solid); cached until either end moves 8 m
+var _way_key := Vector4(INF, 0, 0, 0)
+var _way: Array = []
+
+
+func _easy_way(a: Vector2, b: Vector2) -> Array:
+	var key := Vector4(roundf(a.x / 8.0), roundf(a.y / 8.0), roundf(b.x / 8.0), roundf(b.y / 8.0))
+	if key == _way_key:
+		return _way
+	_way_key = key
+	_way = [a, b]
+	var g = main.get("ground")
+	if g == null or a.distance_to(b) < 12.0:
+		return _way
+	var dist := a.distance_to(b)
+	var cell := clampf(dist / 22.0, 4.0, 40.0)
+	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * dist * 0.35
+	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * dist * 0.35
+	var nx := mini(int((hi.x - lo.x) / cell) + 1, 40)
+	var nz := mini(int((hi.y - lo.y) / cell) + 1, 40)
+	var hts := PackedFloat32Array()
+	hts.resize(nx * nz)
+	var bad := PackedByteArray()
+	bad.resize(nx * nz)
+	for j in nz:
+		for i in nx:
+			var w := lo + Vector2(i, j) * cell
+			var hh: float = g.height_at(w.x, w.y)
+			hts[j * nx + i] = hh
+			bad[j * nx + i] = 1 if main.has_method("_solid") and main._solid(Vector3(w.x, hh + 0.5, w.y)) else 0
+	var s := Vector2i(clampi(int(round((a.x - lo.x) / cell)), 0, nx - 1), clampi(int(round((a.y - lo.y) / cell)), 0, nz - 1))
+	var t := Vector2i(clampi(int(round((b.x - lo.x) / cell)), 0, nx - 1), clampi(int(round((b.y - lo.y) / cell)), 0, nz - 1))
+	var cost := {s: 0.0}
+	var came := {}
+	var open := [[0.0, s]]
+	var steps := 0
+	while not open.is_empty() and steps < 4000:
+		steps += 1
+		var bi := 0
+		for k in open.size():
+			if open[k][0] < open[bi][0]:
+				bi = k
+		var cur: Vector2i = open[bi][1]
+		open.remove_at(bi)
+		if cur == t:
+			break
+		for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			var nb: Vector2i = cur + dv
+			if nb.x < 0 or nb.y < 0 or nb.x >= nx or nb.y >= nz:
+				continue
+			var len := cell * (1.4142 if dv.x != 0 and dv.y != 0 else 1.0)
+			var climb := absf(hts[nb.y * nx + nb.x] - hts[cur.y * nx + cur.x]) / len
+			var c2: float = cost[cur] + len * (1.0 + climb * climb * 40.0) + (len * 30.0 if bad[nb.y * nx + nb.x] == 1 and nb != t else 0.0)
+			if not cost.has(nb) or c2 < cost[nb]:
+				cost[nb] = c2
+				came[nb] = cur
+				open.append([c2 + Vector2(nb - t).length() * cell, nb])
+	if not came.has(t):
+		return _way
+	var pts := [b]
+	var q: Vector2i = came[t]
+	while q != s:
+		pts.push_front(lo + Vector2(q) * cell)
+		q = came[q]
+	pts.push_front(a)
+	_way = pts
+	return _way
+
+
 func _draw_map(c: Control) -> void:
 	var mr := _map_rect()
 	c.draw_style_box(V3Style.box(Color(0, 0, 0, 0), V3Style.a(V3Style.HAIRLINE, 0.8), 4), mr)
@@ -618,12 +688,14 @@ func _draw_map(c: Control) -> void:
 		var mp := _w2m(pl["at"])
 		if not mr.grow(-V3Style.pt(6)).has_point(mp):
 			continue
-		c.draw_circle(mp, V3Style.pt(11), V3Style.a(V3Style.SMOKE, 0.8))
-		c.draw_arc(mp, V3Style.pt(11), 0, TAU, 24, V3Style.a(V3Style.HAIRLINE, 0.9), maxf(1.0, V3Style.pt(1)), true)
-		V3Style.icon(c, pl["icon"], mp, 13, V3Style.TEXT)
+		# design system 12-24: bare white pins, a smoke edge instead of a disc
+		var e1 := maxf(1.0, V3Style.pt(1))
+		for o in [Vector2(e1, 0), Vector2(-e1, 0), Vector2(0, e1), Vector2(0, -e1)]:
+			V3Style.icon(c, pl["icon"], mp + o, 14, V3Style.a(V3Style.SMOKE, 0.9))
+		V3Style.icon(c, pl["icon"], mp, 14, V3Style.TEXT)
 		if span < 2200.0:
 			var nm: String = pl["name"]
-			var lw := V3Style.caps_width(nm, 7.5, 600)
+			var lw := V3Style.caps_width(nm, 12, 600)
 			var lr := Rect2(mp + Vector2(V3Style.pt(14), -V3Style.pt(7)), Vector2(lw + V3Style.pt(8), V3Style.pt(14)))
 			if lr.end.x > mr.end.x - V3Style.pt(48):
 				lr.position.x = mp.x - V3Style.pt(14) - lr.size.x
@@ -639,8 +711,10 @@ func _draw_map(c: Control) -> void:
 						clash = true
 			if not clash:
 				taken.append(lr)
-				c.draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.72), Color(0, 0, 0, 0), 3), lr)
-				V3Style.caps(c, lr.position + Vector2(V3Style.pt(4), V3Style.pt(10.5)), nm, 7.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+				var at := lr.position + Vector2(V3Style.pt(4), V3Style.pt(11))
+				for o in [Vector2(e1, 0), Vector2(-e1, 0), Vector2(0, e1), Vector2(0, -e1)]:
+					V3Style.caps(c, at + o, nm, 12, V3Style.a(V3Style.SMOKE, 0.9), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+				V3Style.caps(c, at, nm, 12, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 	# the rover and the parked ship
 	if main.rover and is_instance_valid(main.rover):
 		var rp := _w2m(Vector2(main.rover.global_position.x, main.rover.global_position.z))
@@ -689,12 +763,22 @@ func _draw_map(c: Control) -> void:
 	var you := _w2m(_you())
 	if waypoint != null:
 		var wp := _w2m(waypoint)
-		var d := wp - you
-		var n := int(d.length() / V3Style.pt(7))
-		for k in range(1, n):
-			var q := you + d * (float(k) / n)
-			if mr.has_point(q):
-				c.draw_rect(Rect2(q - Vector2.ONE * V3Style.pt(1.2), Vector2.ONE * V3Style.pt(2.4)), V3Style.AMBER)
+		# the way there bends round rock and steep ground (design system 12-24): dots along an easy-slope route
+		var way: Array = _easy_way(_you(), waypoint)
+		var acc := 0.0
+		var step := V3Style.pt(7)
+		for k in range(1, way.size()):
+			var a0 := _w2m(way[k - 1])
+			var a1 := _w2m(way[k])
+			var seg := a1 - a0
+			var sl := seg.length()
+			var t := step - acc
+			while t < sl:
+				var q := a0 + seg * (t / sl)
+				if mr.has_point(q) and q.distance_to(wp) > V3Style.pt(8):
+					c.draw_rect(Rect2(q - Vector2.ONE * V3Style.pt(1.2), Vector2.ONE * V3Style.pt(2.4)), V3Style.AMBER)
+				t += step
+			acc = sl - (t - step)
 		if mr.has_point(wp):
 			_diamond(c, wp, V3Style.pt(8), V3Style.AMBER, false)
 			c.draw_circle(wp, V3Style.pt(1.8), V3Style.AMBER)
@@ -712,10 +796,20 @@ func _draw_map(c: Control) -> void:
 	tri2.append(tri[0])
 	c.draw_polyline(tri2, V3Style.SMOKE, maxf(1.0, V3Style.pt(1)))
 	# compass + scale bar (as on the sheet)
-	var cp := Vector2(mr.end.x - V3Style.pt(24), mr.position.y + V3Style.pt(22))
-	V3Style.caps(c, cp + Vector2(-V3Style.pt(10), -V3Style.pt(6)), "N", 8, V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, V3Style.pt(20), 600)
-	c.draw_line(cp + Vector2(0, -V3Style.pt(3)), cp + Vector2(0, V3Style.pt(12)), V3Style.TEXT, maxf(1.0, V3Style.pt(1)))
-	c.draw_line(cp + Vector2(-V3Style.pt(7), V3Style.pt(5)), cp + Vector2(V3Style.pt(7), V3Style.pt(5)), V3Style.TEXT, maxf(1.0, V3Style.pt(1)))
+	# full compass (design system 12-24): a ring, N E S W, a pointer to north
+	var cp := Vector2(mr.end.x - V3Style.pt(84), mr.position.y + V3Style.pt(34))
+	var cr := V3Style.pt(17)
+	c.draw_circle(cp, cr + V3Style.pt(9), V3Style.a(V3Style.SMOKE, 0.7))
+	c.draw_arc(cp, cr, 0, TAU, 40, V3Style.a(V3Style.HAIRLINE, 1.0), maxf(1.0, V3Style.pt(1)), true)
+	for i in 8:
+		var an := TAU * i / 8.0
+		var dv := Vector2(sin(an), -cos(an))
+		c.draw_line(cp + dv * (cr - V3Style.pt(3 if i % 2 == 1 else 5)), cp + dv * cr, V3Style.TEXT, maxf(1.0, V3Style.pt(1)))
+	c.draw_colored_polygon(PackedVector2Array([cp + Vector2(0, -cr + V3Style.pt(5)), cp + Vector2(V3Style.pt(3), 0), cp + Vector2(-V3Style.pt(3), 0)]), V3Style.TEXT)
+	c.draw_colored_polygon(PackedVector2Array([cp + Vector2(0, cr - V3Style.pt(5)), cp + Vector2(V3Style.pt(3), 0), cp + Vector2(-V3Style.pt(3), 0)]), V3Style.a(V3Style.HAIRLINE, 1.0))
+	for l in [["N", Vector2(0, -1)], ["E", Vector2(1, 0)], ["S", Vector2(0, 1)], ["W", Vector2(-1, 0)]]:
+		var lp: Vector2 = cp + (l[1] as Vector2) * (cr + V3Style.pt(6))
+		V3Style.caps(c, lp + Vector2(-V3Style.pt(10), V3Style.pt(3.5)), l[0], 10, V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, V3Style.pt(20), 700)
 	var m_per := span / mr.size.x
 	var want := V3Style.pt(70) * m_per
 	var nice := 50.0
