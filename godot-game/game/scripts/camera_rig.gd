@@ -40,6 +40,8 @@ const LOOK_FRAC := 0.5           # a finger look reaches half a screen (the land
 var look := Vector3.ZERO
 var look_held := false           # fingers still down: don't glide back yet
 var fight_lean := Vector3.ZERO
+var fight_wide := 1.0            # the fight view may widen a little (enemies on both sides); the pixel size stays as it is
+var _wide := 1.0
 var lean_on := false            # V3 (valley) turns it on; the older scenes keep the view on him
 var _vel := Vector3.ZERO         # his smoothed ground velocity
 var _last := Vector3.INF
@@ -114,6 +116,7 @@ func tier_size() -> float:
 
 func snap() -> void:
 	size = _goal
+	_wide = 1.0
 	_off = Vector3.ZERO
 	look = Vector3.ZERO
 	_vel = Vector3.ZERO
@@ -140,7 +143,8 @@ func _process(delta: float) -> void:
 	size = lerpf(size, _goal, minf(1.0, delta * 6.0))
 	_boost = lerpf(_boost, boost, minf(1.0, delta * 0.8))
 	_tier_boost = lerpf(_tier_boost, tier_boost, minf(1.0, delta * 0.8))
-	camera.size = lerpf(size * _boost, view_size, view_mix)
+	_wide = lerpf(_wide, fight_wide, minf(1.0, delta * 1.6))
+	camera.size = lerpf(size * _boost * _wide, view_size, view_mix)
 	_lean_tick(delta)
 	if target:
 		_focus = _focus.lerp(target.global_position + focus_offset + _off, minf(1.0, delta * 5.0))

@@ -151,6 +151,18 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_now += delta
+	_jolt_t = maxf(0.0, _jolt_t - delta)
+
+
+## a round hits: the body rocks the way it went and comes back up (Grigor 12-24: a hit has to show)
+const JOLT_S := 0.55
+var _jolt_t := 0.0
+var _jolt := 0.0
+func jolt(dir: Vector2) -> void:
+	var x := _cam_basis().x
+	var side := Vector2(x.x, x.z).normalized().dot(dir.normalized()) if dir.length() > 0.01 else 1.0
+	_jolt = -signf(side if absf(side) > 0.05 else 1.0) * lerpf(0.2, 0.36, absf(side))
+	_jolt_t = JOLT_S
 
 
 ## the moves in sprites.json whose pictures are really in this build (stability round 12-21: the Version 3 phone pack
@@ -829,6 +841,11 @@ func show_frame() -> void:
 	var foot := global_position
 	var pxm := float(sh.get("pxm", PXM))      # the squad's own sheets are drawn at a lower density
 	var off := cam_basis.x * ((cw * 0.5 - float(sh["ax"])) / pxm) + cam_basis.y * ((float(sh["ay"]) - ch * 0.5) / pxm)
+	if _jolt_t > 0.0:                        # tipped about the feet, fast over and slower back
+		var jk := 1.0 - _jolt_t / JOLT_S
+		var tip := _jolt * (smoothstep(0.0, 0.18, jk) - smoothstep(0.3, 1.0, jk))
+		cam_basis = cam_basis.rotated(cam_basis.z.normalized(), tip)
+		off = cam_basis.x * ((cw * 0.5 - float(sh["ax"])) / pxm) + cam_basis.y * ((float(sh["ay"]) - ch * 0.5) / pxm)
 	for mi in [_sprite, _ghost]:
 		mi.mesh = _quads[mv]
 		mi.global_transform = Transform3D(cam_basis, foot + off)

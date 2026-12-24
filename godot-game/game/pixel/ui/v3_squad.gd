@@ -875,8 +875,11 @@ func _find_covers() -> void:
 	var fc0: Vector2 = m.cs.facing if m.get("cs") != null else Vector2(0, -1)
 	var foe: Vector2 = cap + fc0 * 30.0
 	var bd := 120.0
+	var foes: Array[Vector2] = []
 	for r in cb.alive():
 		var n: Node3D = r["node"]
+		if n.visible:
+			foes.append(Vector2(n.position.x, n.position.z))
 		var d := Vector2(n.position.x, n.position.z).distance_to(cap)
 		if d < bd:
 			bd = d
@@ -889,6 +892,8 @@ func _find_covers() -> void:
 		if cp.distance_to(cap) > 34.0:
 			continue
 		var spot: Vector2 = cp + (cp - foe).normalized() * (float(c["r"]) + 0.6)
+		if foes.any(func(q): return q.distance_to(spot) < 2.5):
+			continue                                 # one of them is behind it: a tap there means him, not his crate
 		found.append([spot.distance_to(cap), spot])
 	found.sort_custom(func(a, b): return a[0] < b[0])
 	for f in found.slice(0, 8):
