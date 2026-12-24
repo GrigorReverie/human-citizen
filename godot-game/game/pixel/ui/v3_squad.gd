@@ -1164,7 +1164,7 @@ func _draw_cmd_world(c) -> void:
 	# "shield" = the old filled shield. Link cover=edge|dot|shield.
 	if cover_style == "":
 		var o = m.get("opts")
-		cover_style = String(o.get("cover", "edge")) if o is Dictionary else "edge"
+		cover_style = String(o.get("cover", "dot")) if o is Dictionary else "dot"   # Grigor 12-24 06:20Z picked C: one small dot
 	for cv in covers:
 		var s := cam.unproject_position(cv)
 		if cover_style == "edge":
@@ -1176,7 +1176,7 @@ func _draw_cmd_world(c) -> void:
 			c.draw_line(s + Vector2(w, 0), s + Vector2(w, -pt * 3), V3Style.a(V3Style.TEAL, 0.9 * pulse), maxf(1.0, pt * 1.4))
 			continue
 		if cover_style == "dot":
-			c.draw_circle(s, pt * 3.2, Color(0, 0, 0, 0.3))
+			c.draw_circle(s, pt * 3.3, V3Style.a(V3Style.SMOKE, 0.9))     # smoke edge: reads on sand as well as grass
 			c.draw_circle(s, pt * 2.4, V3Style.a(V3Style.TEAL, 0.9))
 			continue
 		var r := pt * 7

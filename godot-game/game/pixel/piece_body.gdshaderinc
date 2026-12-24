@@ -5,6 +5,7 @@ uniform sampler2D col : filter_linear_mipmap, repeat_disable;
 uniform sampler2D nh : filter_linear_mipmap, repeat_disable;
 uniform float lit = 1.0;
 uniform float night = 0.0;
+uniform float lod_tree = 0.0;        // this atlas's tall swaying pictures (forest trees) give way to the canopy from the air
 // a piece set down inside the walk-in cave (its rockfall): shown only while the cave's cutaway is in, lit like the cave
 instance uniform float inside = 0.0;         // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
 // walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
@@ -63,6 +64,9 @@ void vertex() {
 	// below the anchor (front pebbles, roots) the picture comes towards the camera so the ground never cuts it
 	wv += B * (max(-vy, 0.0) * hp * 1.43 + 0.25);
 	local_x = VERTEX.x * w;
+	if (lod_tree > 0.5 && px_lod.x > 0.995 && sway > 0.01 && hgt > 4.0) {
+		wv = vec3(0.0, -1.0e5, 0.0);          // all canopy: the tree is not drawn at all (no pixels to light)
+	}
 #ifdef GHOST
 	wv += B * ghost_push;          // the ghost card stands in front of the picture's own pixels (it never ghosts itself)
 #endif
@@ -81,6 +85,9 @@ void fragment() {
 	}
 	const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 	float bayer = BAYER[(int(FRAGCOORD.y) % 4) * 4 + int(FRAGCOORD.x) % 4] / 16.0 + 0.03;
+	if (lod_tree > 0.5 && px_lod.x > 0.0 && stiff < 0.5 && hgt > 4.0 && bayer < px_lod.x) {
+		discard;                              // crossing over to the canopy
+	}
 #ifdef GHOST
 	ALBEDO = ghost_col.rgb;
 	ALPHA = ghost_a;

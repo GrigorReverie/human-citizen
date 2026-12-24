@@ -509,6 +509,56 @@ void fragment() {
 		float foam = (1.0 - smoothstep(0.0, 0.018, abs(wd - lap))) * step(0.35, px_hash(floor(xz * 4.0)));
 		o = mix(o, mix(skyr, vec3(0.92, 0.90, 0.84), 0.6) * max(mix(0.45, 1.0, vis) * max(sun_dir.y + 0.3, 0.2), 0.25), foam * 0.7 * detail);
 	}
+	// Grigor 12-24 (flight over the forest: lag, "hard to tell apart ... the pixels just mix up together"; then "levels
+	// of detail ... in flight a smarter and less intense way to show a good looking forest"): seen from the air the
+	// trees are drawn here, as one canopy, from their own top-down heights in the height buffer (real places, real
+	// crown shapes, and their real shadows between them), each crown in two big tones, lit and shaded, instead of
+	// thousands of tiny pictures. The view ray is walked back up from the ground through the crowns.
+	if (px_lod.x > 0.0 && hf_mode > 0.5) {
+		vec3 bk = normalize(INV_VIEW_MATRIX[2].xyz);       // towards the camera
+		ivec2 hts = textureSize(hf_top, 0);
+		float cell = hf_rect.z / float(hts.x);
+		vec3 cp = vec3(0.0);
+		float ch = -1.0;
+		for (int i = 0; i < 9; i++) {
+			float up = 26.0 - float(i) * 2.9;
+			vec3 p = wpos + bk * (up / bk.y);
+			vec2 uv = (p.xz - hf_rect.xy) / hf_rect.z;
+			if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) {
+				continue;
+			}
+			vec2 tr = texelFetch(hf_top, ivec2(uv * vec2(hts)), 0).rg;
+			float top = tr.r + tr.g > 0.0 ? hf_dec(tr) : -100.0;
+			if (top >= p.y) {
+				cp = vec3(p.x, top, p.z);
+				ch = top - height(p.xz);
+				break;
+			}
+		}
+		vec2 kc = (cp.xz - rect.xy) / rect.zw;
+		float fk = ch > 3.5 ? smoothstep(0.3, 0.45, texture(kmap, kc).r) : 0.0;
+		if (fk > 0.0) {
+			vec2 uvc = (cp.xz - hf_rect.xy) / hf_rect.z;
+			ivec2 ti = ivec2(uvc * vec2(hts));
+			float hl = hf_dec(texelFetch(hf_top, clamp(ti - ivec2(2, 0), ivec2(0), hts - 1), 0).rg);
+			float hr = hf_dec(texelFetch(hf_top, clamp(ti + ivec2(2, 0), ivec2(0), hts - 1), 0).rg);
+			float hd = hf_dec(texelFetch(hf_top, clamp(ti - ivec2(0, 2), ivec2(0), hts - 1), 0).rg);
+			float hu = hf_dec(texelFetch(hf_top, clamp(ti + ivec2(0, 2), ivec2(0), hts - 1), 0).rg);
+			vec3 cn = normalize(vec3(clamp(hl - hr, -8.0, 8.0), 4.0 * cell * 1.2, clamp(hd - hu, -8.0, 8.0)));
+			float cv = px_sun(cp + vec3(0.0, 0.4, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+			float lit = smoothstep(0.05, 0.3, dot(cn, sun_dir)) * cv;
+			// each crown its own green (the block of buffer cells it stands in), spruce dark, birch and pine lighter
+			float tv = px_hash(floor(cp.xz / 3.2)) ;
+			vec3 leaf = mix(vec3(0.14, 0.20, 0.12), vec3(0.24, 0.29, 0.15), tv);
+			leaf = mix(leaf, vec3(0.30, 0.33, 0.20), step(0.86, tv) * 0.7);
+			leaf *= 0.94 + 0.12 * px_hash(floor(cp.xz * 1.6));     // a little needle texture, at most one art pixel
+			vec3 shade_t = leaf * 0.5 * (shade_color.rgb * 0.6 + sky_color.rgb * 0.5);
+			vec3 sun_t = leaf * (sun_color.rgb * 0.88 + sky_color.rgb * 0.22);
+			vec3 crown = mix(shade_t, sun_t, lit) * cave_dim();
+			crown += leaf * lamp_light(cp, cn) * 0.6;
+			o = mix(o, crown, fk * px_lod.x);
+		}
+	}
 	// height lines: thin every 10 m, darker every 50 m, fading as the view widens
 	float lk = lines * (1.0 - smoothstep(110.0, 320.0, view_m)) * (1.0 - smoothstep(0.02, 0.3, k.g));
 	// flat ground has no contour to draw (a level floor at exactly 10 m would otherwise be all line)

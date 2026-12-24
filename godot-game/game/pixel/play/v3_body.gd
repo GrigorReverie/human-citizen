@@ -8,11 +8,18 @@ extends Node
 ## Real-time rates are Sam's from Version 2: water ~40 min from full in the heat, food ~2 h, rest drains walking.
 
 const CANTEEN_MAX := 3
+## Grigor 12-24 05:27Z: "When I am at the river, I should be able to refill with water. Add new flasks or something
+## like that." Each water flask he carries holds two more drinks; FILL WATER at the creek fills the canteen and them.
+const FLASK_DRINKS := 2
+
+
+func canteen_max() -> int:
+	return CANTEEN_MAX + FLASK_DRINKS * (play.kit.pack.count("flask") if play != null and play.get("kit") != null and play.kit != null else 0)
 const CAMP_MIN_FROM_TOWN := 120.0       # no camping inside Halden
 const CELL := 24.0                      # gathering spots: one per 24 m square, each comes back after a while
 const DEBRIS_A := Vector2(260, -60)
 # same price list as Version 2's shop (copied, not read from ShipWear: that script types T20Ship, which preloads the T-20 meshes)
-const PRICES := {"meal": 6, "water": 3, "patch": 18, "coil": 60, "seal": 12, "filter": 25, "ammo": 15, "chalk": 2, "medkit": 30, "o2can": 22, "cell": 8}
+const PRICES := {"meal": 6, "water": 3, "flask": 10, "patch": 18, "coil": 60, "seal": 12, "filter": 25, "ammo": 15, "chalk": 2, "medkit": 30, "o2can": 22, "cell": 8}
 const SELLS := {"scrap": ["kofi", 8], "sample": ["ivo", 20], "survey": ["ivo", 450]}
 
 signal died(cause: String)
@@ -102,8 +109,8 @@ func _process(delta: float) -> void:
 	else:
 		rest = clampf(rest - delta * (0.6 + work) / 3600.0, 0.0, 1.0)
 	# the galley tap: standing at the Brask's ramp (or flying her) tops the canteen up
-	if canteen < CANTEEN_MAX and play.kit.brask_near():
-		canteen = CANTEEN_MAX
+	if canteen < canteen_max() and play.kit.brask_near():
+		canteen = canteen_max()
 		play.note("Canteen filled at the Brask's galley tap.")
 	_life(delta)
 	_injury_tick()
@@ -435,10 +442,10 @@ func gather_options() -> Array:
 		return out
 	var p := _cap2()
 	var k: Color = main.ground.kinds_at(p.x, p.y)
-	if k.g > 0.06 and canteen < CANTEEN_MAX:
-		out.append(["FILL CANTEEN", "fill", true])
+	if k.g > 0.06 and canteen < canteen_max():
+		out.append(["FILL WATER %d/%d" % [canteen, canteen_max()], "fill", true])
 	if k.r > 0.5 and _cell_ready("forage", 24.0):
-		out.append(["FORAGE", "forage", false])
+		out.append(["FORAGE ROOTS", "forage", false])
 	if _near_debris() and _cell_ready("scrap", 48.0):
 		out.append(["GATHER SCRAP", "scrap", false])
 	if k.b > 0.5 and _cell_ready("sample", 72.0):
@@ -449,9 +456,11 @@ func gather_options() -> Array:
 func gather(kind: String) -> String:
 	match kind:
 		"fill":
-			canteen = CANTEEN_MAX
+			canteen = canteen_max()
 			water = minf(1.0, water + 0.15)
-			return "Canteen filled at the creek. You drink deep while you're here."
+			var fl: int = play.kit.pack.count("flask")
+			return ("Canteen and %s filled at the creek (%d drinks). You drink deep while you're here." % ["flask" if fl == 1 else "%d flasks" % fl, canteen]) if fl > 0 \
+				else "Canteen filled at the creek (%d drinks). You drink deep while you're here." % canteen
 		"forage":
 			if not _cell_ready("forage", 24.0):
 				return "Picked clean."
@@ -486,7 +495,7 @@ func trade_items(pr: Dictionary) -> Array:
 	var out := []
 	var id: String = pr.get("id", "")
 	if pr.get("role", "") == "Trader":
-		for it in ["meal", "water", "medkit", "chalk", "cell", "patch", "seal", "filter", "coil", "o2can"]:
+		for it in ["meal", "water", "flask", "medkit", "chalk", "cell", "patch", "seal", "filter", "coil", "o2can"]:
 			out.append(["BUY %s · %d cr" % [Items.name_of(it).to_upper(), int(PRICES[it])], "buy:%s:%s" % [it, id], false])
 	for it in SELLS:
 		if SELLS[it][0] == id and play.kit.pack.count(it) > 0:
@@ -556,7 +565,7 @@ func ship_items() -> Array:
 
 
 func status() -> Dictionary:
-	return {"water": water, "food": food, "rest": rest, "health": health(), "canteen": canteen, "canteen_max": CANTEEN_MAX,
+	return {"water": water, "food": food, "rest": rest, "health": health(), "canteen": canteen, "canteen_max": canteen_max(),
 		"temp": air_temp, "injury": String(injury), "effects": effects(), "resting": resting, "camp": not camp.is_empty(),
 		"deaths": deaths}
 
