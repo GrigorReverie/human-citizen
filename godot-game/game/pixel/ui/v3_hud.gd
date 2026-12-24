@@ -1141,6 +1141,36 @@ func said_recently(t: String) -> bool:
 	return false
 
 
+## design system 12-24: the game's own "no" (no signal, nothing to use, nothing to do) is said by the nearest crew member
+## who is out with him, in their words, or thought by the captain when he's alone. Returns who said it ("" = him).
+const VOICE_R := 22.0
+
+
+var _sig_was := true
+
+
+func voice(crew_line: String, own_thought: String) -> String:
+	var pl = main.get("play")
+	var cr = pl.get("crew") if pl != null else null
+	var cp: Vector3 = main.captain.global_position
+	if cr != null:
+		var best := ""
+		var bd := VOICE_R
+		for n in cr.members():
+			var nd: Node3D = cr.node_of(n)
+			if nd == null or not nd.is_visible_in_tree():
+				continue
+			var d := nd.global_position.distance_to(cp)
+			if d < bd:
+				bd = d
+				best = n
+		if best != "" and not bool(cr.get("quiet")):
+			say(cr.node_of(best), best, crew_line, 3.5)
+			return best
+	say(main.captain, "", own_thought, 3.0, "thought")
+	return ""
+
+
 func toast(t: String, life := 3.0) -> void:
 	var lt := maxf(life, read_time(t))
 	for e in _toasts:
@@ -1799,7 +1829,12 @@ func _draw_status(c) -> void:
 			var fi: Dictionary = pl.combat.fight()
 			if st == "combat" and bool(fi.get("gun", false)):
 				lines.append(["RELOADING" if fi.get("reloading", false) else "MAG %d · %d" % [int(fi.get("mag", 0)), int(fi.get("mags", 0))], "mag", V3Style.TEXT])
-	if pl.cave != null and not pl.cave.signal_ok():
+	var sig_ok: bool = pl.cave == null or pl.cave.signal_ok()
+	if sig_ok != _sig_was:
+		_sig_was = sig_ok
+		if not sig_ok:
+			voice("Lost the signal. Too much rock.", "No signal down here.")
+	if not sig_ok and String(main.opts.get("sigline", "0")) == "1":     # said by the crew now; link sigline=1 keeps the old line
 		lines.append(["NO SIGNAL", "ping", V3Style.DIM_TEXT])
 	lines.append_array(cave_meters())
 	for l in lines:
