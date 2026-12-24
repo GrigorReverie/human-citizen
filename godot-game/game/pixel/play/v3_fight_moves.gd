@@ -15,7 +15,7 @@ extends RefCounted
 ## THE SCOUR do the same one at a time: shift every few seconds, push up when nobody shoots at them, fall back when hit,
 ## look for new cover when someone gets round their side.
 
-const SPACE := 2.4               ## m between two people's spots
+const SPACE := 3.0               ## m between two people's spots
 const LEASH := 17.0              ## m from the captain (nobody fights a fight of their own)
 const RUN_S := 7.0               ## a bound that takes longer than this counts as done
 const FIRE_S := Vector2(2.2, 3.6)  ## s both pairs shoot between two bounds

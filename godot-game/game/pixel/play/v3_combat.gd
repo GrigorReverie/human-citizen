@@ -493,6 +493,20 @@ func _fight_view(delta: float) -> void:
 			rig.fight_wide = 1.0
 		return
 	_view_off = 0.0
+	# then his own people who are in it, as far as there is room left without losing an enemy
+	var spare := maxf(0.0, 2.0 * (half * WIDEST - EDGE) - (hi - lo))
+	var cl := lo
+	var ch := hi
+	for nm in _crew_out():
+		if foe_of(nm) != "" and not moves.medic(nm):
+			var cd: float = (Vector2(play.crew.node_of(nm).global_position.x, play.crew.node_of(nm).global_position.z) - _cap2()).dot(across)
+			cl = minf(cl, cd)
+			ch = maxf(ch, cd)
+	var ask := (lo - cl) + (ch - hi)
+	if ask > 0.01:
+		var k := minf(1.0, spare / ask)
+		lo -= (lo - cl) * k
+		hi += (ch - hi) * k
 	var need := (hi - lo) * 0.5 + EDGE
 	var wide := clampf(need / maxf(half, 0.1), 1.0, WIDEST)
 	var mid := (lo + hi) * 0.5
@@ -1038,8 +1052,8 @@ func crew_may_fire(nm: String) -> bool:
 			return _clock - float(crew_shot_t.get(nm, -99.0)) < 8.0
 		if act != "cover":
 			return true
-	if moves.medic(nm) and not play.crew.weapons_free(nm):      # self-defence only
-		return _clock - float(crew_shot_t.get(nm, -99.0)) < 5.0 or moves._near_foe(Vector2(play.crew.node_of(nm).global_position.x, play.crew.node_of(nm).global_position.z)) < 8.0
+	if moves.medic(nm):              # only when one of them is right on top of the medic, whatever mode the squad is in
+		return moves._near_foe(Vector2(play.crew.node_of(nm).global_position.x, play.crew.node_of(nm).global_position.z)) < 6.0
 	if tactic != "" or play.crew.weapons_free(nm):
 		return true
 	if crew_fire == "hold":
