@@ -655,6 +655,21 @@ func _draw_map(c: Control) -> void:
 			var pp := _w2m(e["pos"])
 			if mr.has_point(pp):
 				c.draw_arc(pp, V3Style.pt(15), 0, TAU, 24, V3Style.a(V3Style.TEAL, 0.8 * (1.0 - age / 2.0)), maxf(1.0, V3Style.pt(1)), true)
+		# rough marks from rover scans: a dashed ring round roughly where, with Kaia's word for it
+		var rgh = w.get("rough")
+		if rgh is Dictionary:
+			for k in rgh:
+				var e: Dictionary = rgh[k]
+				var cpm := _w2m(e["pos"])
+				var rr: float = (_w2m(e["pos"] + Vector2(float(e["r"]), 0)) - cpm).length()
+				if not mr.grow(rr).has_point(cpm):
+					continue
+				for q in 16:
+					if q % 2 == 0:
+						var a0 := TAU * q / 16.0
+						c.draw_arc(cpm, rr, a0, a0 + TAU / 16.0, 4, V3Style.a(V3Style.AMBER, 0.7), maxf(1.0, V3Style.pt(1.2)), true)
+				if mr.has_point(cpm):
+					V3Style.caps(c, cpm + Vector2(-V3Style.pt(40), V3Style.pt(3)), String(e["name"]).to_upper(), 7, V3Style.a(V3Style.AMBER, 0.85), HORIZONTAL_ALIGNMENT_CENTER, V3Style.pt(80), 600)
 		if signal_ok():
 			for r in w.radar(900.0):
 				if r["kind"] != "crew":
@@ -1153,7 +1168,7 @@ func _draw_him(c: Control, inv: Dictionary, r: Rect2) -> void:
 	# his body, under him
 	var pl = _play()
 	var st: Dictionary = pl.body_status() if pl != null and pl.has_method("body_status") else {}
-	var bars := [["health", "HEALTH", st.get("health", 1.0), V3Style.DANGER], ["drink", "WATER", st.get("water", 1.0), V3Style.TEAL],
+	var bars := [["health", "HEALTH", st.get("health", 1.0), _health_col(float(st.get("health", 1.0)))], ["drink", "WATER", st.get("water", 1.0), V3Style.TEAL],
 		["eat", "FOOD", st.get("food", 1.0), V3Style.AMBER], ["rest", "REST", st.get("rest", 1.0), V3Style.TEXT]]
 	for e in bars:
 		var br := Rect2(Vector2(x, y), Vector2(w, V3Style.pt(18)))
@@ -1607,7 +1622,7 @@ func _draw_you(c: Control) -> void:
 	var pl = _play()
 	if pl != null:
 		var st: Dictionary = pl.body_status()
-		var bars := [["health", "Health", st.get("health", 1.0), V3Style.DANGER], ["drink", "Water", st.get("water", 1.0), V3Style.TEAL],
+		var bars := [["health", "Health", st.get("health", 1.0), _health_col(float(st.get("health", 1.0)))], ["drink", "Water", st.get("water", 1.0), V3Style.TEAL],
 			["eat", "Food", st.get("food", 1.0), V3Style.AMBER], ["rest", "Rest", st.get("rest", 1.0), V3Style.TEXT]]
 		for e in bars:
 			_bar(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), e[0], e[1], float(e[2]), e[3])
@@ -1629,7 +1644,7 @@ func _draw_you(c: Control) -> void:
 				y += _row_h() + V3Style.pt(5)
 	else:
 		var v: Dictionary = main.ui_vitals() if main.has_method("ui_vitals") else {"health": 1.0, "oxygen": 1.0}
-		_bar(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), "health", "Health", v.get("health", 1.0), V3Style.DANGER)
+		_bar(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), "health", "Health", v.get("health", 1.0), _health_col(float(v.get("health", 1.0))))
 		y += V3Style.pt(40)
 	y = _section(c, y + V3Style.pt(4), "Settings and test")
 	var rows: Array = main.ui_test_rows() if main.has_method("ui_test_rows") else []
@@ -1637,3 +1652,11 @@ func _draw_you(c: Control) -> void:
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(36))), it.get("icon", "more"), it["label"], it.get("value", ""), it.get("id", ""))
 		y += V3Style.pt(41)
 	_done(y)
+
+
+## Grigor 12-24 06:37Z picked "Teal when fine, red when low": his health bar matches the squad's rings, red is trouble
+const HEALTH_LOW := 0.35
+
+
+static func _health_col(v: float) -> Color:
+	return V3Style.TEAL if v > HEALTH_LOW else V3Style.DANGER

@@ -18,7 +18,7 @@ const R_FAN := 116.0                 # points from the button to the choices
 ## items: [press id, chip, item ids that count for it, home angle]. TORCH is always there (his helmet lamp).
 const ITEM_SLOTS := [["drink", "DRINK", ["water", "canteen"], 150.0], ["eat", "EAT", ["meal", "ration", "forage"], 178.0],
 	["torch", "TORCH", [], 206.0], ["heal", "HEAL", ["medkit"], 234.0], ["chalk", "CHALK", ["chalk"], 262.0],
-	["scan", "SCAN", ["scanner"], 262.0]]
+	["scan", "SCAN", ["scanner"], 262.0], ["haz", "HAZMAT", ["hazpack"], 124.0]]
 const MODES := [["relaxed", "RELAXED", 172.0], ["sneak", "SNEAK", 203.0], ["combat", "COMBAT", 235.0], ["crouch", "CROUCH", 268.0]]
 const ACT_ANG := [180.0, 206.0, 233.0, 260.0]
 
@@ -29,6 +29,24 @@ func _init(h) -> void:
 
 func main():
 	return hud.main
+
+
+func _kit():
+	var pl = hud.main.get("play")
+	return pl.get("kit") if pl != null else null
+
+
+## the main button carries the hold mark only while holding it would open something (checked 4 times a second)
+var _more_t := 0.0
+var _more := false
+
+
+func main_has_more() -> bool:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _more_t > 0.25:
+		_more_t = now
+		_more = shown() and not _acts_here().is_empty()
+	return _more
 
 
 func shown() -> bool:
@@ -60,8 +78,9 @@ func layout() -> void:
 	var top: float = hud.safe_top + pt * 70 + r
 	var my := maxf(sy - step, top + step)
 	var iy := my - step
-	btns.append({"id": "mode", "c": Vector2(x, my), "r": r, "label": "MODE", "sub": _mode_now().to_upper()})
-	btns.append({"id": "items", "c": Vector2(x, iy), "r": r, "label": "ITEMS", "sub": _item_label(last_item)})
+	# design system: no small sub-lines (nothing under 10 pt): MODE shows the mode itself, ITEMS just its name
+	btns.append({"id": "mode", "c": Vector2(x, my), "r": r, "label": _mode_now().to_upper(), "sub": ""})
+	btns.append({"id": "items", "c": Vector2(x, iy), "r": r, "label": "ITEMS", "sub": ""})
 
 
 func hit(p: Vector2) -> String:
@@ -98,6 +117,8 @@ func _pack_counts() -> Dictionary:
 func _item_slot(slot: Array, have: Dictionary) -> Array:
 	if slot[0] == "torch":
 		return ["torch", "TORCH " + ("ON" if main().get("torch_off") else "OFF")]
+	if slot[0] == "haz" and _kit() != null and _kit().haz_wearing():
+		return ["haz", "SUIT OFF"]                 # wearing the packed suit: the same place packs it away
 	var n := 0
 	for k in slot[2]:
 		n += int(have.get(k, 0))
@@ -261,6 +282,11 @@ func _use(id: String) -> void:
 	match id:
 		"torch":
 			m.ui_press("torch")
+		"haz":
+			if _kit() != null:
+				var said: String = _kit().haz_toggle()
+				if said != "":
+					hud.toast(said)
 		_:
 			m.ui_press("p:" + id)
 
@@ -285,13 +311,10 @@ func draw(c) -> void:
 		var r: float = b["r"]
 		c.draw_circle(bc + Vector2(0, pt * 1.5), r + pt, Color(0, 0, 0, 0.25))
 		c.draw_circle(bc, r, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.92 if lit else 0.86))
-		c.draw_arc(bc, r, 0, TAU, 40, V3Style.a(V3Style.AMBER, 0.95), maxf(1.0, pt * 1.4), true)
-		var sub: String = b.get("sub", "")
-		V3Style.caps(c, Vector2(bc.x - r, bc.y - pt * (3.0 if sub != "" else 0.0) + pt * 2.5), String(b["label"]), 7.0,
-			V3Style.SMOKE if lit else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r * 2, 700)
-		if sub != "":
-			V3Style.caps(c, Vector2(bc.x - r, bc.y + pt * 9), sub, 5.5, V3Style.a(V3Style.SMOKE if lit else V3Style.DIM_TEXT, 0.95),
-				HORIZONTAL_ALIGNMENT_CENTER, r * 2, 600)
+		c.draw_arc(bc, r, 0, TAU, 40, V3Style.a(V3Style.AMBER if lit else V3Style.HAIRLINE, 0.95), maxf(1.0, pt * 1.4), true)   # one amber thing: no amber rims
+		V3Style.caps_fit(c, Vector2(bc.x - r + pt * 3, bc.y + pt * 3.5), String(b["label"]), 10, V3Style.SMOKE if lit else V3Style.TEXT, r * 2 - pt * 6, 700)
+		if not lit:
+			V3Style.hold_mark(c, bc, r)
 	if fan_id == "":
 		return
 	hud._flush(c)

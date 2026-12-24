@@ -666,7 +666,7 @@ func press(id: String) -> String:
 		return ground.press(id)
 	if head in ["repair", "clean", "ship_lights"]:
 		return wear.press(id)
-	for k in ["kit_", "find:", "tool:", "tool_stop", "look:", "chalk", "beacon"]:
+	for k in ["kit_", "haz", "find:", "tool:", "tool_stop", "look:", "chalk", "beacon"]:
 		if id.begins_with(k):
 			return kit.press(id)
 	return ""

@@ -63,7 +63,7 @@ func setup(m: Node3D, p: Node) -> void:
 	main = m
 	play = p
 	pack = Pack.new("field")
-	for e in [["water", 1], ["meal", 1], ["lamp", 1], ["chalk", 3], ["multitool", 1], ["sidearm", 1], ["ammo", 2], ["beacon", 1], ["cell", 1]]:
+	for e in [["water", 1], ["meal", 1], ["lamp", 1], ["chalk", 3], ["multitool", 1], ["sidearm", 1], ["ammo", 2], ["beacon", 1], ["cell", 1], ["hazpack", 1]]:
 		pack.add(e[0], e[1])
 	_start_sf = pack.speed_factor()
 	brask = ShipState.new()
@@ -513,6 +513,62 @@ func _process(delta: float) -> void:
 			_trim()
 
 
+# ------------------------------------------------------------------ the packed hazmat suit
+## Grigor 12-24 05:31Z: "Maybe that could be a small packable item to carry at all times, so that it can be quickly
+## pulled up in case of an emergency, in the same way the squad mates were able to pull up theirs." One space in the
+## pack (1.6 kg). Putting it on takes a short moment and goes on in steps like the crew's (hood, torso, legs), never
+## a snap; his clothes stay under it and come back when he packs it away again.
+const HAZ_STEP := 0.9
+var haz_under := {}              ## worn top / legs / helmet under the packed suit (empty = not wearing it)
+
+
+func haz_wearing() -> bool:
+	return not haz_under.is_empty()
+
+
+func haz_toggle() -> String:
+	if main.auto_busy():
+		return ""
+	if haz_wearing():
+		main._auto_what = "Packing the hazmat suit"
+		main._auto = [{"k": "wait", "dur": HAZ_STEP}, {"k": "call", "fn": func(): _haz_piece("legs", false)},
+			{"k": "wait", "dur": HAZ_STEP}, {"k": "call", "fn": func(): _haz_piece("top", false)},
+			{"k": "wait", "dur": HAZ_STEP}, {"k": "call", "fn": func(): _haz_piece("helmet", false); _haz_done(false)}]
+		return "Packing the suit away."
+	if Gear.family(String(gear.worn.get("top", "cl_top"))) == "em" and gear.worn.get("top", "") != "":
+		return "Already in a hazmat suit."
+	if pack.count("hazpack") <= 0:
+		return "No packed suit on you. There are spares in the Brask's suit locker."
+	pack.take("hazpack", 1)
+	haz_under = {"top": gear.worn.get("top", ""), "legs": gear.worn.get("legs", ""), "helmet": gear.worn.get("helmet", "")}
+	main._auto_what = "Pulling on the hazmat suit"
+	main._auto = [{"k": "wait", "dur": HAZ_STEP * 0.6}, {"k": "call", "fn": func(): _haz_piece("helmet", true)},
+		{"k": "wait", "dur": HAZ_STEP}, {"k": "call", "fn": func(): _haz_piece("top", true)},
+		{"k": "wait", "dur": HAZ_STEP}, {"k": "call", "fn": func(): _haz_piece("legs", true); _haz_done(true)}]
+	return "Pulling the hazmat suit on."
+
+
+func _haz_piece(slot: String, on: bool) -> void:
+	if on:
+		gear.worn[slot] = "em_" + slot
+	else:
+		var was: String = String(haz_under.get(slot, ""))
+		if was == "":
+			gear.worn.erase(slot)
+		else:
+			gear.worn[slot] = was
+
+
+func _haz_done(on: bool) -> void:
+	if on:
+		gear.suit_air = maxf(gear.suit_air, 1.0)
+		main.hud_say("Hazmat suit sealed.")
+	else:
+		haz_under = {}
+		pack.add("hazpack", 1)
+		main.hud_say("Suit packed away.")
+
+
 # ------------------------------------------------------------------ for the interface
 func markers() -> Array:
 	var out := []
@@ -765,6 +821,8 @@ func press(id: String) -> String:
 			check_equip()
 			return "Moved %d %s." % [k, Items.name_of(a[3])] if k > 0 else "No room."
 		"kit_wear":
+			if haz_wearing():
+				return "Pack the hazmat suit away first."
 			if not brask_near():
 				return "Your suits hang in the Brask."
 			if not gear.wear(a[1]):
@@ -772,6 +830,8 @@ func press(id: String) -> String:
 			_with_piece(a[1], true)
 			return "Wearing: " + gear.outfit_line()
 		"kit_strip":
+			if haz_wearing():
+				return "Pack the hazmat suit away first."
 			if not brask_near():
 				return "Take it off aboard."
 			var was: String = gear.worn.get(a[1], "")
@@ -781,6 +841,8 @@ func press(id: String) -> String:
 			_back_to_clothes()
 			return "Stowed."
 		"kit_set":
+			if haz_wearing():
+				return "Pack the hazmat suit away first."
 			if not brask_near():
 				return "Your suits hang in the Brask."
 			var n := gear.wear_set(a[1])
@@ -796,6 +858,8 @@ func press(id: String) -> String:
 			return unequip(a[1])
 		"kit_open":
 			return ""                          # the interface opens its screen; nothing to change here
+		"haz":
+			return haz_toggle()
 		"find":
 			if FINDS.has(a[1]) and find_ready(a[1]):
 				return _take_find(a[1])
@@ -825,7 +889,8 @@ func save_state() -> Dictionary:
 	return {"pack_kind": pack.kind, "pack": pack.store.items.duplicate(), "supplies": brask.supplies.items.duplicate(),
 		"hold": brask.hold.items.duplicate(), "locker": brask.locker.items.duplicate(), "rover": rover_box.items.duplicate(),
 		"worn": gear.worn.duplicate(), "lockers": gear.lockers.duplicate(true), "suit_air": gear.suit_air,
-		"equip": equip.duplicate(), "taken": taken.duplicate(), "remain": remain.duplicate(true), "opened": opened.duplicate(), "fixed": fixed_at.duplicate(), "chalk_left": chalk_left, "marks": ms}
+		"equip": equip.duplicate(), "taken": taken.duplicate(), "remain": remain.duplicate(true), "opened": opened.duplicate(), "fixed": fixed_at.duplicate(), "chalk_left": chalk_left, "marks": ms,
+		"haz_v": 1, "haz_under": haz_under.duplicate()}
 
 
 func load_state(d) -> void:
@@ -852,6 +917,9 @@ func load_state(d) -> void:
 		for k in d["lockers"]:
 			gear.lockers[k] = Array(d["lockers"][k])
 	gear.suit_air = float(d.get("suit_air", 1.0))
+	haz_under = (d["haz_under"] as Dictionary).duplicate() if d.get("haz_under") is Dictionary else {}
+	if not d.has("haz_v") and pack.count("hazpack") == 0 and haz_under.is_empty():
+		pack.add("hazpack", 1)               # saves from before the packed suit: everyone carries one now
 	taken = (d.get("taken", {}) as Dictionary).duplicate()
 	fixed_at = (d.get("fixed", {}) as Dictionary).duplicate()
 	remain = {}
