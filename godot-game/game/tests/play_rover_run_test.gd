@@ -1,5 +1,5 @@
 extends SceneTree
-## Version 3 slice: the rover run played on the stick the way he would (no teleports): from a new game get in the
+## Version 3 slice: the rover run played on the aim stick and lever the way he would (no teleports): from a new game get in the
 ## Burro at the wheel, drive out of Halden along the road to the butte, pull up by the cave slot, get out; take Find
 ## Kesh, FOLLOW ME, get back in with her, drive her home to Rhea, get out, hand her over.
 ## Prints each leg's time and every place the rover is held up (speed gone while the stick is pushed).
@@ -16,6 +16,7 @@ var legs := {}
 var held: Array = []
 var held_t := 0
 var side_t := 0
+var _side_w := Vector2.RIGHT
 var worst_tilt := 0.0
 
 func ok(c: bool, what: String) -> void:
@@ -43,10 +44,23 @@ func _secs() -> float:
 func _rv2() -> Vector2:
 	return Vector2(rv.position.x, rv.position.z)
 
+## 12-23 controls (900d8f0): the left stick only aims her and the right lever (it stays where he leaves it) is
+## forward / stop / back. This run used to push the stick alone, the 12-20 push-to-go drive, so she never left the pad.
+## Now it plays both thumbs: aim at the next point, lever up as far as the stick push; thumbs off = lever to STOP
+func _lever(v: float) -> void:
+	if main.hud != null and main.hud.has_method("lever_drive") and main.hud.lever_drive():
+		main.hud.pedal = v
+	elif rv != null:
+		rv.lever = v
+
+func _thumbs_off() -> void:
+	main._stick = Vector2.ZERO
+	_lever(0.0)
+
 ## push the stick toward the next path point (directional driving: she turns to it); step aside when held up
 func _drive() -> bool:
 	if path.is_empty():
-		main._stick = Vector2.ZERO
+		_thumbs_off()
 		return true
 	var to: Vector2 = path[0]
 	var d := to - _rv2()
@@ -56,18 +70,40 @@ func _drive() -> bool:
 	var w := d.normalized()
 	if side_t > 0:
 		side_t -= 1
-		w = w.rotated(1.2 if held.size() % 2 == 1 else -1.2)
+		w = _side_w
 	var cam: Basis = main.rig.camera.global_basis
 	var r := Vector2(cam.x.x, cam.x.z).normalized()
 	var u := Vector2(-cam.z.x, -cam.z.z).normalized()
 	var mg := 1.0 if d.length() > 25.0 else clampf(d.length() / 25.0, 0.35, 1.0)
 	main._stick = Vector2(w.dot(r), w.dot(u)).normalized() * mg
+	if side_t > 80:
+		main._stick = Vector2.ZERO           # backing off: thumb off the aim, wheels straight
+	# held up with the lever drive, he pulls the lever back for a second (she backs off), then pushes it up again
+	# while aiming to the side (the lever is his: she no longer backs off by herself, 900d8f0)
+	_lever(-0.6 if side_t > 80 else (0.6 if side_t > 0 else mg))
 	if absf(rv.speed) < 0.4:
 		held_t += 1
 		if held_t == 30:
 			held.append(_rv2().round())
 			print("  held up at %s (heading %.2f, steer %.2f)" % [str(_rv2().round()), rv.heading, rv.steer])
-			side_t = 45
+			if OS.get_environment("RV_DBG") != "":
+				var fw := Vector3(cos(rv.heading), 0, -sin(rv.heading))
+				var ah: Vector3 = rv.position + fw * 4.2
+				rv._checking = true
+				var why := "props" if main.play.props.blocks(ah, "drive") else ""
+				rv._checking = false
+				print("    ahead %s y %.2f solid %s %s cave %s" % [str(ah), rv.position.y, main._solid(ah), why, main.scatter.cave_walkable(ah.x, ah.z)])
+			# like a player: back off 1.3 s, then 2.7 s aimed at the most open way that still heads roughly onward
+			var base := atan2(-d.y, d.x)
+			var best := 0.6
+			var best_c := -1.0
+			for o in [0.6, -0.6, 1.1, -1.1, 1.6, -1.6]:
+				var c: float = rv._clear(base + o, 14.0)
+				if c > best_c + 0.5:
+					best_c = c
+					best = o
+			_side_w = Vector2(cos(base + best), -sin(base + best))
+			side_t = 120
 			held_t = 0
 	else:
 		held_t = 0
@@ -99,8 +135,9 @@ func _process(_d) -> bool:
 			legs["get in"] = _secs()
 			ok(rv.driving and not main.auto_busy(), "at the wheel (%.0f s)" % _secs())
 			_shot("01_wheel")
-			# out of Halden by the road, then across the flats to the butte; pull up south of the slot
-			path = [Vector2(30, 28), Vector2(42, -15), Vector2(110, -15.5), Vector2(175, -16), Vector2(300, -30), mouth + Vector2(0, 12)]
+			# out of Halden by the road, then across the flats to the butte; pull up south of the slot (first wide of the
+			# pad's ground power unit at 13,26: the straight line from her parking spot ran into it)
+			path = [Vector2(8, 19), Vector2(30, 28), Vector2(42, -15), Vector2(110, -15.5), Vector2(175, -16), Vector2(300, -30), mouth + Vector2(0, 12)]
 			held.clear()
 			stage = "out"
 			t_stage = f
@@ -113,7 +150,7 @@ func _process(_d) -> bool:
 			ok(_rv2().distance_to(mouth + Vector2(0, 12)) < 8.0, "drove to the butte (%.0f s, %.0f m off, held up %d times)" % [_secs(), _rv2().distance_to(mouth + Vector2(0, 12)), held.size()])
 			ok(held.size() <= 2, "the drive mostly flows (held up at %s)" % str(held))
 			ok(worst_tilt < 0.6, "she stays upright (worst tilt %.0f deg)" % rad_to_deg(worst_tilt))
-			main._stick = Vector2.ZERO
+			_thumbs_off()
 			stage = "stop"
 			t_stage = f
 		"stop":
@@ -159,7 +196,7 @@ func _process(_d) -> bool:
 				var w := d.normalized()
 				main._stick = Vector2(w.dot(r), w.dot(u)).normalized() * 0.7
 				return false
-			main._stick = Vector2.ZERO
+			_thumbs_off()
 			ok(d.length() <= 2.5, "walked over to Kesh (%.0f s)" % _secs())
 			print("  NOTE: %s" % pl.press("job_follow"))
 			_shot("05_kesh")
@@ -185,7 +222,7 @@ func _process(_d) -> bool:
 				return false
 			legs["butte -> Rhea"] = _secs()
 			ok(path.is_empty(), "drove her back to Rhea (%.0f s, held up %d times at %s)" % [_secs(), held.size(), str(held)])
-			main._stick = Vector2.ZERO
+			_thumbs_off()
 			stage = "stop2"
 			t_stage = f
 		"stop2":
@@ -216,7 +253,7 @@ func _process(_d) -> bool:
 				var w := d.normalized()
 				main._stick = Vector2(w.dot(r), w.dot(u)).normalized() * 0.6
 				return false
-			main._stick = Vector2.ZERO
+			_thumbs_off()
 			var items: Array = main.play.person_items(pl.people.node_of(rh))
 			var hid := ""
 			for it in items:

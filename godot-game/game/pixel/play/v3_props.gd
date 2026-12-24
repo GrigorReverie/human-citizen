@@ -277,9 +277,10 @@ func _flat_k(fkey: String) -> float:
 
 
 func _squash(e: Dictionary, k: float) -> void:
-	var mmi: MultiMeshInstance3D = e["mmi"]
-	if mmi == null or not is_instance_valid(mmi):
-		return
+	var mo = e["mmi"]
+	if mo == null or not is_instance_valid(mo):
+		return                         # (its chunk was let go: a typed var errored on the freed picture)
+	var mmi: MultiMeshInstance3D = mo
 	var mm := mmi.multimesh
 	var i: int = e["idx"]
 	if i < 0 or i >= mm.instance_count:
