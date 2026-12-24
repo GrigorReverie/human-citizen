@@ -1377,8 +1377,12 @@ func _grid_place(st: Dictionary, cols: int) -> Array:
 		if big:
 			tiles.append([String(it["id"]), int(it["n"]), mini(sz, cols)])
 		else:
-			for k in int(it["n"]):
-				tiles.append([String(it["id"]), 1, mini(sz, cols)])
+			# one tile per stack: small things (chalk, cells...) share a space, the count on it
+			var left := int(it["n"])
+			var per := Items.stack_of(String(it["id"]))
+			while left > 0:
+				tiles.append([String(it["id"]), mini(left, per), mini(sz, cols)])
+				left -= per
 	var spaces := cap if not big else 0
 	var rows := maxi(1, int(ceil(maxf(spaces, 1) / float(cols))))
 	var occ := {}
