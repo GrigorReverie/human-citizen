@@ -60,7 +60,7 @@ func cap_sp() -> Vector2:
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"save": "0", "time_run": "0", "t": "11", "at": "-24,40", "move": "stick"})
+	main.set_meta("opts", {"save": "0", "time_run": "0", "t": "11", "at": "-24,40", "move": "stick", "plan": "1"})
 	root.add_child(main)
 
 func _process(_d):

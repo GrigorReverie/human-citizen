@@ -58,6 +58,18 @@ var SHOTS := [
 	["fr_c", {"t": "9.5", "at": "1390,-358", "rover_at": "1390,-358", "rover_h": "0.6", "drive": "1"}],
 	["fr_b0", {"t": "9.3", "at": "1355,-335", "rover_at": "1355,-335", "rover_h": "0.6", "drive": "1", "rghost": "0", "fread": "0", "fspace": "0"}],
 	["wreck_bump", {"t": "5.58", "at": "1065,-246", "view": "43"}],
+	["fr_a_gem", {"t": "9.38", "at": "1372,-346", "rover_at": "1372,-346", "rover_h": "0.6", "drive": "1", "trees": "gem", "tlight": "0"}],
+	["fr_walk", {"t": "9.38", "at": "1372,-346"}],
+	["fr_walk_gem", {"t": "9.38", "at": "1372,-346", "trees": "gem"}],
+	["fr_a_nf", {"t": "9.38", "at": "1372,-346", "rover_at": "1372,-346", "rover_h": "0.6", "drive": "1", "fread": "0"}],
+	["air_fr_mid", {"t": "12.3", "at": "1800,-200", "ship_at": "1800,-200", "fly": "1", "falt": "22"}],
+	["air_fr_mid_gem", {"t": "12.3", "at": "1800,-200", "ship_at": "1800,-200", "fly": "1", "falt": "22", "trees": "gem", "tlight": "0"}],
+	["dust_new", {"t": "10.5", "at": "160,-60", "zoom": "24", "rover_at": "120,-60", "rover_h": "0.0", "rgo": "220,-60", "pos": "158,-54"}],
+	["dust_old", {"t": "10.5", "at": "160,-60", "zoom": "24", "rover_at": "120,-60", "rover_h": "0.0", "rgo": "220,-60", "pos": "158,-54", "dustpx": "0", "ruts": "0"}],
+	["ruts_new", {"t": "10.5", "at": "150,-58", "zoom": "22", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1"}],
+	["ruts_old", {"t": "10.5", "at": "150,-58", "zoom": "22", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "dustpx": "0", "ruts": "0"}],
+	["ruts_far", {"t": "10.5", "at": "150,-58", "zoom": "80", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1"}],
+	["ruts_far_old", {"t": "10.5", "at": "150,-58", "zoom": "80", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "dustpx": "0", "ruts": "0"}],
 	["fr_a0", {"t": "9.38", "at": "1372,-346", "rover_at": "1372,-346", "rover_h": "0.6", "drive": "1", "rghost": "0", "fread": "0", "fspace": "0"}],
 	["air_fr1", {"t": "12.3", "at": "1800,-200", "ship_at": "1800,-200", "fly": "1", "falt": "45"}],
 	["air_fr0", {"t": "12.3", "at": "1800,-200", "ship_at": "1800,-200", "fly": "1", "falt": "45", "canopy": "0", "fspace": "0", "fread": "0"}],
@@ -435,6 +447,35 @@ func _process(_d):
 		main.cs.set_meta("outfit", SHOTS[i][1]["outfit"])
 	if SHOTS[i][1].get("torchoff", "") == "1" and f > 5:
 		main.set("torch_off", true)
+	if f == 8 and SHOTS[i][1].has("rtrail") and main.rover:    # dust + ruts stills: dust kicked up, ruts laid behind her
+		main.rover.set_meta("dust_test", true)
+		var rp: Vector3 = main.rover.position
+		var hd: float = main.rover.heading
+		var bt := Basis(Vector3.UP, hd)
+		var fw := bt * Vector3(1, 0, 0)
+		var newr: bool = SHOTS[i][1].get("ruts", "1") != "0"
+		for k in 120:
+			var c := rp - fw * (3.0 + k * 0.18) + bt * Vector3(0, 0, sin(k * 0.04) * 1.2)
+			for side in [-1.12, 1.12]:
+				for fwd in [-1.45, 1.45]:
+					var pw := c + bt * Vector3(fwd, 0, side)
+					if newr:
+						main.trail.tyre(Vector2(pw.x, pw.z), Vector2(fw.x, fw.z), 0.42, 0.9)
+					else:
+						main.trail.track(Vector2(pw.x, pw.z), 0.42, 0.9)
+		# a grazer walked across, and the captain
+		var a0 := Vector2(rp.x - 10.0, rp.z + 9.0)
+		for k in 60:
+			var q := a0 + Vector2(k * 0.3, -k * 0.05)
+			var gy: float = main.ground.height_at(q.x, q.y)
+			if newr:
+				main.trail.hooves("shot_an", Vector3(q.x, gy, q.y))
+			main.trail.feet("shot_cap", Vector3(q.x + 1.0, gy, q.y + 3.0), gy)
+	if f > 8 and SHOTS[i][1].has("rtrail") and main.rover:
+		main.rover.position = main.rover.position     # (parked: the dust kicks up from the meta)
+	if f == 12 and SHOTS[i][1].has("rgo") and main.rover:     # rover driven a stretch first (dust, ruts behind her)
+		var gg: PackedStringArray = str(SHOTS[i][1]["rgo"]).split(",")
+		main.rover.drive_to(Vector2(float(gg[0]), float(gg[1])))
 	if f == wait - 2 and SHOTS[i][1].has("rover_at"):
 		for l in main.get_tree().get_nodes_in_group("moving_lamp"):
 			if l.on:

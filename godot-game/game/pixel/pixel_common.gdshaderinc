@@ -60,6 +60,30 @@ float trail_trample(vec2 xz) {
 	return t.a * (1.0 - back) * step(a, 240.0) * trail_fade(xz);
 }
 
+// a tyre rut's tread (Grigor 12-24 "more dynamic tracks like the footprints"): chevron lugs pressed across the rut,
+// along the heading its texel keeps (TrailMap.tyre). 1 = a lug's groove, 0 between (or not a rut texel)
+float tyre_tread(vec2 xz) {
+	if (trail_rect.z <= 0.0) {
+		return 0.0;
+	}
+	ivec2 sz = textureSize(trail_prints, 0);
+	vec2 t = (xz - trail_rect.xy) / (trail_rect.z / float(sz.x));
+	ivec2 c = ivec2(floor(t));
+	if (c.x < 0 || c.y < 0 || c.x >= sz.x || c.y >= sz.y) {
+		return 0.0;
+	}
+	vec4 P = texelFetch(trail_prints, c, 0);
+	if (P.a <= 0.05 || P.a > 0.2) {
+		return 0.0;
+	}
+	float a = P.b * 6.2831853;
+	vec2 fw = vec2(cos(a), sin(a));
+	float s = dot(xz, fw);
+	float u = dot(xz, vec2(-fw.y, fw.x));
+	float ch = fract(s / 0.34 + abs(fract(u / 0.42) - 0.5) * 0.9);
+	return step(ch, 0.42);
+}
+
 // one ellipse of the sole: its metric (1 on the edge) and that metric's slope
 vec3 boot_ell(vec2 l, vec2 c, vec2 r) {
 	vec2 q = (l - c) / r;
@@ -94,7 +118,7 @@ vec4 trail_prints_at(vec2 xz, float soft, out float own) {
 		for (int i = -1; i <= 1; i++) {
 			ivec2 c = c0 + ivec2(i, j);
 			vec4 P = texelFetch(trail_prints, c, 0);
-			if (P.a <= 0.0) {
+			if (P.a <= 0.2) {          // empty, or a tyre rut's texel (its tread is drawn by tyre_tread)
 				continue;
 			}
 			vec4 T = texelFetch(trail_map, c, 0);
@@ -114,10 +138,17 @@ vec4 trail_prints_at(vec2 xz, float soft, out float own) {
 			if (dot(l, l) > 0.16) {
 				continue;
 			}
-			// heel and forefoot (the forefoot a little to the outside, like a real sole)
-			vec3 h = boot_ell(l, vec2(-0.085, 0.0), vec2(0.058, 0.044));
-			vec3 f = boot_ell(l, vec2(0.045, 0.008), vec2(0.098, 0.054));
-			vec3 m = h.x < f.x ? h : f;
+			vec3 m;
+			if (P.a < 0.4) {
+				// an animal's cloven hoof: two small halves side by side
+				vec3 h = boot_ell(vec2(l.x, abs(l.y)), vec2(0.0, 0.019), vec2(0.040, 0.016));
+				m = h;
+			} else {
+				// heel and forefoot (the forefoot a little to the outside, like a real sole)
+				vec3 h = boot_ell(l, vec2(-0.085, 0.0), vec2(0.058, 0.044));
+				vec3 f = boot_ell(l, vec2(0.045, 0.008), vec2(0.098, 0.054));
+				m = h.x < f.x ? h : f;
+			}
 			// pressed in: full inside, the wall slumps over soft..crisp
 			float w0 = 1.0 - soft;
 			float w1 = 1.0 + soft * 0.35;

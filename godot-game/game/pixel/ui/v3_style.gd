@@ -27,6 +27,17 @@ const SIZES := [10.0, 12.0, 14.0, 20.0]
 static var snap_sizes := true
 
 
+## corners: three only, 6 (cards, chips' insides), 14 (sheets, big panels) and round (pills, buttons)
+static func corner_of(r_pt: float) -> float:
+	if not snap_sizes:
+		return r_pt
+	if r_pt <= 9.0:
+		return 6.0
+	if r_pt <= 16.0:
+		return 14.0
+	return 400.0
+
+
 static func size_of(size_pt: float) -> float:
 	if not snap_sizes:
 		return size_pt
@@ -81,8 +92,9 @@ static func caps_fit(ci, at: Vector2, s: String, size_pt: float, col: Color, wid
 	var fs := int(round(pt(size_of(size_pt))))
 	for v in [[112.0, fs * 0.12], [112.0, 0.0], [100.0, 0.0], [88.0, 0.0]]:
 		var f := font(weight, v[0], v[1])
-		if f.get_string_size(s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= width or v[0] == 88.0:
-			ci.draw_string(f, at, s.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, width, fs, col)
+		var w: float = f.get_string_size(s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if w <= width or v[0] == 88.0:
+			ci.draw_string(f, at + Vector2((width - w) * 0.5, 0), s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 			return
 
 
@@ -97,6 +109,33 @@ static func hold_mark(ci, c: Vector2, r: float) -> void:
 		var ww: float = w + pt(1.4) if pass_i == 0 else w
 		ci.draw_line(o, o + Vector2(k, 0), col, ww, true)
 		ci.draw_line(o, o + Vector2(0, k), col, ww, true)
+
+
+## design system: every touch area is at least 44 x 44 pt, whatever the drawn size (the drawn shape stays as it is)
+const TOUCH_MIN := 44.0
+
+
+static func touch(r: Rect2, min_pt := TOUCH_MIN) -> Rect2:
+	var m := pt(min_pt)
+	var gx := maxf(0.0, (m - r.size.x) * 0.5)
+	var gy := maxf(0.0, (m - r.size.y) * 0.5)
+	return r.grow_individual(gx, gy, gx, gy)
+
+
+## which of these rects a finger at p means: the touch areas can overlap once grown, so the nearest drawn rect wins
+static func pick(rects: Array, p: Vector2) -> int:
+	var best := -1
+	var bd := INF
+	for k in rects.size():
+		var r: Rect2 = rects[k]
+		if not touch(r).has_point(p):
+			continue
+		var q := Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.y, r.position.y, r.end.y))
+		var d := q.distance_to(p)
+		if d < bd:
+			bd = d
+			best = k
+	return best
 
 
 static func caps_width(s: String, size_pt: float, weight := 500) -> float:
@@ -124,7 +163,7 @@ static func box(fill: Color, line: Color, radius_pt := 6.0, line_w := 1.0) -> St
 	sb.bg_color = fill
 	sb.border_color = line
 	sb.set_border_width_all(maxi(1, int(round(pt(line_w)))) if line.a > 0.0 else 0)
-	sb.set_corner_radius_all(int(round(pt(radius_pt))))
+	sb.set_corner_radius_all(int(round(pt(corner_of(radius_pt)))))
 	sb.anti_aliasing = true
 	_boxes[key] = sb
 	return sb
@@ -132,7 +171,7 @@ static func box(fill: Color, line: Color, radius_pt := 6.0, line_w := 1.0) -> St
 
 static func panel(ci, r: Rect2, fill := Color(0, 0, 0, 0), line := Color(0, 0, 0, 0), radius_pt := 6.0) -> void:
 	if fill.a <= 0.0:
-		fill = a(SMOKE, 0.86)
+		fill = a(SMOKE, GLASS_OVER)
 	if line.a <= 0.0:
 		line = a(HAIRLINE, 0.9)
 	ci.draw_style_box(box(fill, line, radius_pt), r)
@@ -142,6 +181,14 @@ static func panel(ci, r: Rect2, fill := Color(0, 0, 0, 0), line := Color(0, 0, 0
 ## each icon: a list of strokes on a 15 x 15 grid. ["L", pts...] polyline, ["C", cx, cy, r] ring, ["D", cx, cy, r] dot,
 ## ["R", x, y, w, h] filled block
 const ICONS := {
+	"settings": [["L", Vector2(1, 3), Vector2(13, 3)], ["L", Vector2(1, 7), Vector2(13, 7)], ["L", Vector2(1, 11), Vector2(13, 11)], ["R", 8, 2, 3, 3], ["R", 3, 6, 3, 3], ["R", 9, 10, 3, 3]],
+	"fuel": [["L", Vector2(3, 4), Vector2(11, 4), Vector2(11, 14), Vector2(3, 14), Vector2(3, 4)], ["L", Vector2(8, 3), Vector2(8, 1), Vector2(4, 1), Vector2(4, 3)], ["L", Vector2(11, 3), Vector2(13, 1)], ["L", Vector2(5, 7), Vector2(9, 12)], ["L", Vector2(9, 7), Vector2(5, 12)]],
+	"weather": [["L", Vector2(3, 8), Vector2(1, 7), Vector2(1, 5), Vector2(3, 4), Vector2(5, 1), Vector2(8, 1), Vector2(10, 4), Vector2(13, 5), Vector2(13, 7), Vector2(11, 8), Vector2(3, 8)], ["L", Vector2(3, 11), Vector2(2, 13)], ["L", Vector2(7, 11), Vector2(6, 13)], ["L", Vector2(11, 11), Vector2(10, 13)]],
+	"peak": [["L", Vector2(0, 13), Vector2(5, 3), Vector2(8, 8), Vector2(10, 5), Vector2(14, 13), Vector2(0, 13)], ["L", Vector2(3, 7), Vector2(5, 9), Vector2(7, 7)]],
+	"clean": [["L", Vector2(7, 1), Vector2(11, 7), Vector2(11, 10), Vector2(9, 13), Vector2(5, 13), Vector2(3, 10), Vector2(3, 7), Vector2(7, 1)], ["L", Vector2(5, 9), Vector2(6, 11)]],
+	"temp": [["L", Vector2(5, 9), Vector2(5, 2), Vector2(6, 1), Vector2(8, 1), Vector2(9, 2), Vector2(9, 9)], ["C", 7, 11, 3.0], ["R", 6, 10, 3, 3], ["R", 7, 5, 1, 5]],
+	"combat": [["L", Vector2(1, 1), Vector2(13, 13)], ["L", Vector2(13, 1), Vector2(1, 13)], ["L", Vector2(1, 4), Vector2(4, 1)], ["L", Vector2(10, 1), Vector2(13, 4)], ["L", Vector2(9, 12), Vector2(12, 9)], ["L", Vector2(2, 9), Vector2(5, 12)]],
+	"firerule": [["C", 7, 7, 6.0], ["D", 4, 7, 1.0], ["D", 7, 7, 1.0], ["D", 10, 7, 1.0]],
 	"scan": [["L", Vector2(1, 4), Vector2(1, 1), Vector2(4, 1)], ["L", Vector2(10, 1), Vector2(13, 1), Vector2(13, 4)],
 			["L", Vector2(1, 10), Vector2(1, 13), Vector2(4, 13)], ["L", Vector2(10, 13), Vector2(13, 13), Vector2(13, 10)],
 			["L", Vector2(7, 4), Vector2(7, 10)], ["L", Vector2(4, 7), Vector2(10, 7)]],

@@ -840,9 +840,13 @@ func _cave(Y: Callable) -> void:
 			var wz: float = o.z - f[1]
 			p.add("cav_rockfall", Vector3(wx, o.y + cave_floor_dy(wx, wz), wz), f[2], true)
 	var n: Node3D = p.end_chunk()
+	# its own copy of the atlas material (an instance uniform per piece batch ran the renderer out of slots)
+	p._need(str(p.piece("cav_rockfall")["atlas"]))
 	for c in n.get_children():
-		if c is MultiMeshInstance3D:
-			(c as MultiMeshInstance3D).set_instance_shader_parameter("inside", 1.0)
+		if c is MultiMeshInstance3D and (c as MultiMeshInstance3D).material_override is ShaderMaterial:
+			var mm := ((c as MultiMeshInstance3D).material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			mm.set_shader_parameter("inside", 1.0)
+			(c as MultiMeshInstance3D).material_override = mm
 
 
 ## the cave's own walk test (local metres from the slot mouth, y north): on its floor, or outside the butte

@@ -67,7 +67,7 @@ func tidy_screen(what: String) -> void:
 func _initialize():
 	Input.use_accumulated_input = false      # a test sends a whole drag in one frame
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"save": "0", "time_run": "0", "t": "11", "at": "1165,-130", "move": "stick"})
+	main.set_meta("opts", {"save": "0", "time_run": "0", "t": "11", "at": "1165,-130", "move": "stick", "plan": "1"})
 	root.add_child(main)
 
 func _process(_d):
