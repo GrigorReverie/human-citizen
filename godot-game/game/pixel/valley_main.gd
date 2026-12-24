@@ -1499,8 +1499,8 @@ func _process(delta: float) -> void:
 	if hud:
 		# 12-24 (his flight video, 21-24 fps over the forest): "game N ms" is the time the game's own code takes each
 		# frame, so a phone recording shows whether the phone waits on the code or on the drawing
-		hud.readout = "" if not show_readout else "%d fps · game %d ms · %d draws · %d drawn · %d MB · %02d:%02d" % [Engine.get_frames_per_second(), roundi(float(_clock_b.get("ms"))) if _clock_b != null else 0,
-		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		hud.readout = "" if not show_readout else "%d fps · game %d ms · %d draws · %d MB · %02d:%02d" % [Engine.get_frames_per_second(), roundi(float(_clock_b.get("ms"))) if _clock_b != null else 0,
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(hour), int(fmod(hour, 1.0) * 60.0)]
 		hud.readout2 = feedback.info_line() if show_readout and feedback != null and feedback.on else ""
 
