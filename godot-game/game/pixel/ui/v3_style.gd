@@ -28,7 +28,15 @@ static func set_dark(on: bool) -> void:
 	HAIRLINE = DARK_HAIRLINE if on else DAY_HAIRLINE
 const AMBER := Color("f4ac3c")
 const AMBER_DOWN := Color("b77a24")
-const TEAL := Color("3b9a8f")
+static var TEAL := Color("3b9a8f")
+const DAY_TEAL := Color("3b9a8f")
+const BLUE_CREW := Color("7cc4ff")      # settings: blue crew colour (easier to tell from green-brown ground)
+static var text_scale := 1.0            # settings: bigger text = 1.3
+
+
+static func set_options(big_text: bool, blue_crew: bool) -> void:
+	text_scale = 1.3 if big_text else 1.0
+	TEAL = BLUE_CREW if blue_crew else DAY_TEAL
 const DANGER := Color("d9534f")
 const DIM_TEXT := Color("a9aaa8")
 ## design system v3 (Grigor "Go, all seven", 12-24 06:53Z): lighter teal and red for words and thin lines on glass
@@ -54,6 +62,10 @@ static func corner_of(r_pt: float) -> float:
 
 
 static func size_of(size_pt: float) -> float:
+	return _snap_size(size_pt) * text_scale
+
+
+static func _snap_size(size_pt: float) -> float:
 	if not snap_sizes:
 		return size_pt
 	if size_pt >= 17.0:

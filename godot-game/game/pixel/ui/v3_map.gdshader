@@ -83,12 +83,14 @@ void fragment() {
 		}
 		// water: fill 346896 with a lighter edge 6eacde (design system 12-24)
 		float wet = smoothstep(0.03, 0.12, k.g);
-		float wn = smoothstep(0.03, 0.12, texture(k_tex, (w + vec2(e * 1.5, 0.0) - land.xy) / land.zw).g)
-			* smoothstep(0.03, 0.12, texture(k_tex, (w - vec2(e * 1.5, 0.0) - land.xy) / land.zw).g)
-			* smoothstep(0.03, 0.12, texture(k_tex, (w + vec2(0.0, e * 1.5) - land.xy) / land.zw).g)
-			* smoothstep(0.03, 0.12, texture(k_tex, (w - vec2(0.0, e * 1.5) - land.xy) / land.zw).g);
-		vec3 wcol = mix(vec3(0.431, 0.675, 0.871), vec3(0.204, 0.408, 0.588), step(0.5, wn));
-		col = mix(col, wcol, wet);
+		if (wet > 0.0) {
+			float wn = smoothstep(0.03, 0.12, texture(k_tex, (w + vec2(e * 1.5, 0.0) - land.xy) / land.zw).g)
+				* smoothstep(0.03, 0.12, texture(k_tex, (w - vec2(e * 1.5, 0.0) - land.xy) / land.zw).g)
+				* smoothstep(0.03, 0.12, texture(k_tex, (w + vec2(0.0, e * 1.5) - land.xy) / land.zw).g)
+				* smoothstep(0.03, 0.12, texture(k_tex, (w - vec2(0.0, e * 1.5) - land.xy) / land.zw).g);
+			vec3 wcol = mix(vec3(0.431, 0.675, 0.871), vec3(0.204, 0.408, 0.588), step(0.5, wn));
+			col = mix(col, wcol, wet);
+		}
 		// fog of war: land he has not seen stays dark, a faint relief only
 		float s = texture(seen_tex, lu).r;
 		float seen = mix(1.0, smoothstep(0.15, 0.6, s), fog);
