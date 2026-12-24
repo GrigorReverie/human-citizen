@@ -588,6 +588,9 @@ func _raider(r: Dictionary, delta: float) -> void:
 		if not spy.is_empty():
 			rate = float(spy["rate"])
 			cp = spy["at"]
+			if float(r["notice"]) + rate * delta >= 1.0 and r["state"] in ["calm", "warn"]:
+				r["last"] = cp
+				_alert(r)                       # armed people closing in on the camp: no warning for those
 	if rate > 0.02:
 		r["notice"] = minf(1.3, float(r["notice"]) + rate * delta)
 		r["last"] = cp
@@ -886,6 +889,11 @@ func aimable(r: Dictionary) -> bool:
 func _auto_fire() -> void:
 	if not gun_ready() or _cap_cd > 0.0 or _reload > 0.0 or main.cs.gun_busy():
 		return
+	if mag <= 0:                            # empty: he changes it straight away, not when the next one shows up
+		if play.kit.pack.take("ammo", 1) > 0:
+			_reload = RELOAD_S
+			play.note("Reloading.")
+			return
 	var cap: Node3D = main.captain
 	var best: Dictionary = {}
 	var ba := 1e9
@@ -901,12 +909,8 @@ func _auto_fire() -> void:
 	if best.is_empty():
 		return
 	if mag <= 0:
-		if play.kit.pack.take("ammo", 1) > 0:
-			_reload = RELOAD_S
-			play.note("Reloading.")
-		else:
-			_cap_cd = 2.0
-			play.note("Out of ammo.")
+		_cap_cd = 2.0
+		play.note("Out of ammo.")
 		return
 	mag -= 1
 	_cap_cd = CAP_CD
@@ -1083,9 +1087,28 @@ func foe_of(nm: String) -> String:
 	return moves.foe_of(nm)
 
 
-## a raider notices someone the plan has sent out: weaker than the captain, hardly at all when they are low or in cover
+## a raider notices someone the plan has sent out. The plan map shows these same rules (Grigor 12-24: "how would sneaking
+## work ... what stuff on the map obstructs field of view and provide cover"): inside their 110 degree view, upright people
+## are noticed within 34 m, crouched ones within 16 m (x the night), cover and land in between hide them, brush hides the
+## crouched; behind their back they hear someone running within 12 m and someone crouched within 3 m. About 0.9 s.
+const SPOT_UP := 34.0
+const SPOT_LOW := 16.0
+const HEAR_RUN := 12.0
+const HEAR_LOW := 3.0
 func _plan_noticed(r: Dictionary) -> Dictionary:
+	# looked up four times a second per raider, held in between
+	if _clock - float(r.get("spy_t", -9.0)) < 0.25:
+		return r["spy"]
+	r["spy_t"] = _clock + _rng.randf_range(0.0, 0.04)
+	r["spy"] = _plan_spot(r)
+	return r["spy"]
+
+
+func _plan_spot(r: Dictionary) -> Dictionary:
 	var n: Node3D = r["node"]
+	var eyes = plan.get("sight")                 # the plan map's own check, so the map and the fight agree
+	if not (eyes is Object and eyes.has_method("sees")):
+		eyes = null
 	var best := {}
 	for nm in _crew_out():
 		if not plan_has(nm):
@@ -1093,22 +1116,41 @@ func _plan_noticed(r: Dictionary) -> Dictionary:
 		var cn: Node3D = play.crew.node_of(nm)
 		var to := Vector2(cn.global_position.x - n.position.x, cn.global_position.z - n.position.z)
 		var d := to.length()
-		var st := 1 if crew_kneel.has(nm) or crew_pace(nm) == "low" else 0
-		var c := evaluate(cn.global_position, st, float(play.crew._mv.get(nm, 0.0)), n.position)
-		var far: float = SIGHT * range_k()
-		if d > far or d < 0.1 or _fwd(r).dot(to / d) < 0.5 or blocked(n.position + Vector3(0, 1.6, 0), cn.global_position, STANCE_H[st]):
+		var st := 1 if crew_kneel.has(nm) or crew_pace(nm) == "sneak" else 0
+		if eyes != null:
+			if d < float(best.get("d", 1e9)) and eyes.sees(r["id"], Vector2(n.position.x, n.position.z), _fwd(r), Vector2(cn.global_position.x, cn.global_position.z), st == 1):
+				best = {"rate": 1.1, "at": cn.global_position, "d": d}
 			continue
-		var k: float = float(c["seen"]) * (1.0 - d / far) * 1.8 * 0.6
-		if k > 0.05 and k > float(best.get("rate", 0.0)):
-			best = {"rate": k, "at": cn.global_position}
+		var far: float = (SPOT_LOW if st == 1 else SPOT_UP) * range_k()
+		var got: bool = d < (HEAR_LOW if st == 1 else HEAR_RUN if float(play.crew._mv.get(nm, 0.0)) > 2.6 else HEAR_LOW * 2.0)
+		if not got and in_view(n.position, _fwd(r), cn.global_position, far) and not blocked(n.position + Vector3(0, 1.6, 0), cn.global_position, STANCE_H[st]):
+			got = st == 0 or d < 4.0 or play.props == null or play.props.brush_hide(Vector2(cn.global_position.x, cn.global_position.z), 1) < 0.25
+		if got and d < float(best.get("d", 1e9)):
+			best = {"rate": 1.1, "at": cn.global_position, "d": d}
 	return best
 
 
-## how they cover ground: run | walk | low (V3Crew._step asks)
+## how they cover ground: run | walk | sneak (V3Crew._step asks)
 func crew_pace(nm: String) -> String:
 	if plan != null and plan.has_method("pace") and plan.goal(nm) != null:
-		return String(plan.pace(nm))
+		var p := String(plan.pace(nm))
+		return "sneak" if p == "low" else p
 	return "run"
+
+
+## on their way through the plan and shot at: down, a few rounds back, then on along the drawn way
+const DUCK_S := 1.7
+const DUCK_AGAIN := 4.0
+var _duck := {}                     ## name -> [where, until, not again before]
+func _ducks(nm: String) -> Variant:
+	var d: Array = _duck.get(nm, [Vector3.ZERO, -1.0, -1.0])
+	if _clock < float(d[1]):
+		return d[0]
+	if _clock > float(d[2]) and _clock - float(crew_shot_t.get(nm, -99.0)) < 0.5 and plan_act(nm) != "rush":
+		var at: Vector3 = play.crew.node_of(nm).global_position
+		_duck[nm] = [at, _clock + DUCK_S, _clock + DUCK_S + DUCK_AGAIN]
+		return at
+	return null
 
 
 ## up for a burst, or down between them (V3Crew._step asks once they stand still)
@@ -1513,7 +1555,8 @@ func crew_goal(nm: String) -> Variant:
 	if plan != null:
 		var g: Variant = plan.goal(nm)
 		if g != null:
-			return g
+			var dk: Variant = _ducks(nm)
+			return dk if dk != null else g
 		var act := plan_act(nm)
 		if act != "":
 			return moves.plan_goal(nm, act, plan_target(nm))

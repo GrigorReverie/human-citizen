@@ -20,6 +20,7 @@ const SLOT := {"Rook": -1.6, "Kaia": 0.0, "Mira": 1.6, "Odile": -3.2, "Sefu": 3.
 const ORDER_R := 4.0
 const WALK := 1.9
 const RUN := 4.6
+const SNEAK := 2.1              ## crouched, on their way through a plan
 
 var main: Node3D
 var play: Node
@@ -407,8 +408,8 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			var pc: String = cb.crew_pace(n)
 			if cur < 0.1 and dist < 1.4 or pc == "walk":
 				want = WALK                  # a step or two: no dash
-			elif pc == "low":
-				want = WALK * 0.7
+			elif pc == "sneak":
+				want = SNEAK
 		if ord == "goto" and _grp.has(n) and fg == null:
 			# the block: nobody runs ahead of the one with furthest to go, so the shape holds on the way
 			var gf: float = float(_grp_far.get(_grp[n], dist))
@@ -475,7 +476,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			cb.crew_kneel[n] = true
 		else:
 			cb.crew_kneel.erase(n)
-			if fg != null and cb.crew_pace(n) == "low":
+			if fg != null and cb.crew_pace(n) == "sneak":
 				stance = 1
 	if cb != null and rg == null and spd < 2.4:      # weapon and body stay on the one they fight; flat out they face where they run
 		var ff: Vector2 = cb.crew_face(n)

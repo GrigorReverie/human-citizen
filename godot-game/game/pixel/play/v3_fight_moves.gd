@@ -701,7 +701,7 @@ func raider(r: Dictionary, delta: float) -> void:
 		taken.append(cb._cap2())
 		for nm in cb._crew_out():
 			taken.append(_p2(_node(nm)))
-		var s := spot(me, foe, 1, want, taken, [cb.CAMP, 42.0], null if first else me)
+		var s := spot(me, foe, 1, want, taken, [cb.CAMP, 42.0] if me.distance_to(cb.CAMP) < 42.0 else [me, 14.0], null if first else me)
 		r["spot"] = s["at"]
 		r["cov"] = s["cov"]
 		r["cover"] = s["at"] if s["hard"] else null
