@@ -19,6 +19,8 @@ var _cone: Mesh
 var _dome: Mesh
 var _post: Mesh
 var _split := 0.0
+const CARD_UP := 22.0              # height cards stand this far above their picture's ground point (y0 = origin - this)
+var _card_pl: PlaneMesh = null
 var _cells: Array = []            # split chunks: [node, centre (x, z), atlas or "", card material or null, card picture]
 var _atlas_on := {}               # atlas -> its pictures are loaded
 var _atlas_idle := {}             # atlas -> seconds nothing near has used it
@@ -227,39 +229,79 @@ func end_chunk() -> Node3D:
 			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.add_child(sh)
 	if hmat != null:
+		# Grigor 12-24 flight film (lag, 13,000-28,000 draws in a third of the frames over the forest): every tree's
+		# top-down height card was its own MeshInstance, and the height buffer redraws them all each time its square
+		# moves (all the time in flight). Cards of one picture now share one MultiMesh per chunk cell: one draw each.
+		var groups := {}
 		for cd in _cur_cards:
 			var top: Dictionary = cd[0]
-			var pl := PlaneMesh.new()
-			pl.size = Vector2(top["size"][0], top["size"][1]) * cd[2]
+			var p3: Vector3 = cd[1]
+			var gk := String(top["img"])
+			if _split > 0.0:
+				gk += "|%d,%d" % [floori(p3.x / _split), floori(p3.z / _split)]
+			if not groups.has(gk):
+				groups[gk] = []
+			(groups[gk] as Array).append(cd)
+		for gk in groups:
+			var list: Array = groups[gk]
+			var top0: Dictionary = list[0][0]
+			var img := String(top0["img"])
+			var centre := Vector2.ZERO
+			for cd in list:
+				centre += Vector2(cd[1].x, cd[1].z)
+			centre /= float(list.size())
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = _card_plane()
+			mm.instance_count = list.size()
+			var any_under := false
+			for i2 in list.size():
+				var cd: Array = list[i2]
+				var top: Dictionary = cd[0]
+				var sz := Vector2(top["size"][0], top["size"][1]) * float(cd[2])
+				mm.set_instance_transform(i2, Transform3D(Basis.from_scale(Vector3(sz.x, 1.0, sz.y)), cd[1] + Vector3(0, CARD_UP, 0)))
+				# a mirrored picture (flip) is mirrored across the camera's depth line: on the card that swaps x and z
+				mm.set_instance_custom_data(i2, Color(float(top["range"]) * float(cd[2]), 1.0 if cd.size() > 3 and cd[3] else 0.0, 0.0, 0.0))
 			var cm := ShaderMaterial.new()
 			cm.shader = SHIP_HEIGHT
-			cm.set_shader_parameter("hb", load(top["img"]))
+			cm.set_shader_parameter("hb", load(img))
+			cm.set_shader_parameter("inst", 1.0)
 			if _split > 0.0:
-				_cells.append([null, Vector2(cd[1].x, cd[1].z), "", cm, String(top["img"])])
-			cm.set_shader_parameter("y0", cd[1].y)
-			cm.set_shader_parameter("range", float(top["range"]) * cd[2])
-			# a mirrored picture (flip) is mirrored across the camera's depth line: on the card that swaps x and z
-			cm.set_shader_parameter("flip_xz", 1.0 if cd.size() > 3 and cd[3] else 0.0)
-			var card := MeshInstance3D.new()
-			card.mesh = pl
+				_cells.append([null, centre, "", cm, img])
+			var card := MultiMeshInstance3D.new()
+			card.multimesh = mm
 			card.layers = 2
 			card.material_override = cm
 			card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			card.position = cd[1] + Vector3(0, 22.0, 0)
+			card.extra_cull_margin = 40.0
 			node.add_child(card)
-			if under_on and _has_under(String(top["img"])):
-				# the underside (G): its own card under everything, seen only by the buffer's bottom pass (which keeps
+			if under_on and _has_under(img):
+				# the underside (G): its own cards under everything, seen only by the buffer's bottom pass (which keeps
 				# the lowest surface per cell), so light passes under an arch's span or an awning
 				var um := cm.duplicate() as ShaderMaterial
 				um.set_shader_parameter("bottom", 1.0)
 				if _split > 0.0:
-					_cells.append([null, Vector2(cd[1].x, cd[1].z), "", um, String(top["img"])])
-				var ucard := MeshInstance3D.new()
-				ucard.mesh = pl
+					_cells.append([null, centre, "", um, img])
+				var mmu := MultiMesh.new()
+				mmu.transform_format = MultiMesh.TRANSFORM_3D
+				mmu.use_custom_data = true
+				mmu.mesh = mm.mesh
+				mmu.instance_count = list.size()
+				for i2 in list.size():
+					var t := mm.get_instance_transform(i2)
+					t.origin.y = -3.4
+					mmu.set_instance_transform(i2, t)
+					var cc := mm.get_instance_custom_data(i2)
+					cc.b = list[i2][1].y            # the underside card sits at -3.4: its picture's ground height rides here
+					cc.a = 1.0
+					mmu.set_instance_custom_data(i2, cc)
+				var ucard := MultiMeshInstance3D.new()
+				ucard.multimesh = mmu
 				ucard.layers = 2
 				ucard.material_override = um
 				ucard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				ucard.position = Vector3(cd[1].x, -3.4, cd[1].z)
+				ucard.extra_cull_margin = 40.0
 				node.add_child(ucard)
 	add_child(node)
 	if _cur_key != null:
@@ -354,6 +396,13 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 			m.set_shader_parameter("col", null)
 			m.set_shader_parameter("nh", null)
 			_atlas_on[a] = false
+
+
+func _card_plane() -> PlaneMesh:
+	if _card_pl == null:
+		_card_pl = PlaneMesh.new()
+		_card_pl.size = Vector2(1, 1)
+	return _card_pl
 
 
 func drop_chunk(key: Variant) -> void:

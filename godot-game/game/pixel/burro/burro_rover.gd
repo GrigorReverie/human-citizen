@@ -141,6 +141,7 @@ func _ready() -> void:
 			sprite.hd_data = "res://pixel/ships/burro_turns_hd.json"      # close-up set (12-24 NOTE)
 			sprite.hd_pack = "rover_hd"
 		sprite.set_name = "parked"
+		sprite.ghost = main.opts.get("rghost", "1") != "0"      # link rghost=0 = no ghost when trees hide it
 		sprite.pieces = main.pieces
 		add_child(sprite)
 	elif main.opts.get("merge", "1") != "0":

@@ -14,6 +14,17 @@ uniform float bottom = 0.0;    // 1 = this card is the picture's UNDERSIDE (G = 
                                // where G > 0 (an arch's span, an awning): light passes under it. G = 0 = solid to the ground.     // a mirrored piece picture: its card mirrored across the camera's depth line (valley camera: x = -z)
 global uniform vec4 hf_z;
 
+uniform float inst = 0.0;      // 1 = cards batched in a MultiMesh (pixel_pieces 12-24): y0 = the instance's origin - 22 m
+                               // (or custom .b for an underside card), range = custom .r, flip = custom .g
+varying vec3 ci;
+
+void vertex() {
+	ci = vec3(y0, range, flip_xz);
+	if (inst > 0.5) {
+		ci = vec3(INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.b : MODEL_MATRIX[3].y - 22.0, INSTANCE_CUSTOM.r, INSTANCE_CUSTOM.g);
+	}
+}
+
 vec3 to_lin(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
@@ -24,16 +35,16 @@ void fragment() {
 		discard;
 	}
 	vec2 uv = UV;      // (the card's texels stay put in the world whichever side it is seen from)
-	vec4 t = texture(hb, flip_xz > 0.5 ? vec2(1.0) - uv.yx : uv);
+	vec4 t = texture(hb, ci.z > 0.5 ? vec2(1.0) - uv.yx : uv);
 	if (t.a < 0.5) {
 		discard;
 	}
-	float h = y0 + t.r * range;
+	float h = ci.x + t.r * ci.y;
 	if (bottom > 0.5) {
 		if (t.g < 0.012) {
 			discard;
 		}
-		h = y0 + t.g * range;
+		h = ci.x + t.g * ci.y;
 	}
 	float v = clamp((h - hf_z.x) / (hf_z.y - hf_z.x), 0.0, 1.0) * 65535.0;
 	v = max(v, 1.0);
