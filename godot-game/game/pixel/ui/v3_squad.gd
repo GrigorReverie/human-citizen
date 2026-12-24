@@ -61,6 +61,7 @@ var chips: Array = []                # [[id, label, Rect2]] STANCE / FIRE / FORM
 var title_r := Rect2()
 var detail_r := Rect2()              # the one picked member's details (empty: none or several picked)
 var staged := {}                     # a drag order on the land: {at: Vector3, face: Vector2 (x, z), n, spread, sp, len}
+var cover_style := ""                 # "" = read the link's cover= once (default edge)
 var covers: Array = []               # [Vector3] cover markers in Command
 var _cov_t := 0.0
 var _t := 0.0
@@ -209,6 +210,8 @@ func layout() -> void:
 			elif b["kind"] in ["pedal", "rocker", "alt"] and (b["rect"] as Rect2).end.x > vs.x - pt * 14 - btn_r * 2.0:
 				y = minf(y, (b["rect"] as Rect2).position.y - pt * 14 - btn_r)
 		btn_c = Vector2(vs.x - pt * 14 - btn_r, maxf(y, hud.safe_top + pt * 140))
+		phase_r = pt * 22 if phase_next() > 0 else 0.0
+		phase_c = btn_c - Vector2(btn_r + pt * 12 + phase_r, 0)
 		return
 	_view()
 	# the title, top
@@ -328,6 +331,57 @@ func _view() -> void:
 
 
 # ------------------------------------------------------------------ hits
+# ------------------------------------------------------------------ the plan's next phase (live view)
+## Grigor 12-24 06:01Z: a plan runs "in phases ... it waits for my signal for phase 2". While a plan from the plan map
+## runs and a phase is left: one round button beside SQUAD naming it (PHASE 2). Quiet while this phase still moves,
+## amber once everyone is in place; he may press it early. The plan map's own thread owns V3Plan; this only reads it.
+var phase_c := Vector2.ZERO
+var phase_r := 0.0
+
+
+func _plan_run():
+	var pn = hud.main.get_node_or_null("V3Plan")
+	if pn == null:
+		return null
+	var r = pn.get("run")
+	return r if r != null and r.has_method("next_phase") else null
+
+
+func phase_next() -> int:
+	var r = _plan_run()
+	return int(r.next_phase()) if r != null and not cmd else 0
+
+
+func phase_at(p: Vector2) -> bool:
+	return phase_r > 0.0 and p.distance_to(phase_c) <= phase_r + V3Style.pt(8)
+
+
+func phase_press() -> void:
+	var r = _plan_run()
+	if r != null and int(r.next_phase()) > 0:
+		r.next()
+		if Input.has_method("vibrate_handheld"):
+			Input.vibrate_handheld(20)
+
+
+func _draw_phase(c) -> void:
+	if phase_r <= 0.0:
+		return
+	var r = _plan_run()
+	var n := phase_next()
+	if r == null or n <= 0:
+		return
+	var pt := V3Style.unit
+	var ready: bool = bool(r.phase_done())
+	var pulse := 0.85 + 0.15 * sin(_t * 4.0) if ready else 1.0
+	c.draw_circle(phase_c + Vector2(0, pt * 1.5), phase_r + pt, Color(0, 0, 0, 0.25))
+	c.draw_circle(phase_c, phase_r, V3Style.a(V3Style.AMBER if ready else V3Style.SMOKE, (0.92 if ready else 0.8) * pulse))
+	c.draw_arc(phase_c, phase_r, 0, TAU, 40, V3Style.a(V3Style.AMBER if ready else V3Style.HAIRLINE, 0.95), maxf(1.0, pt * 1.4), true)
+	var tc := V3Style.SMOKE if ready else V3Style.TEXT
+	V3Style.caps(c, Vector2(phase_c.x - phase_r, phase_c.y - pt * 3), "PHASE", 6.5, tc, HORIZONTAL_ALIGNMENT_CENTER, phase_r * 2, 700)
+	V3Style.caps(c, Vector2(phase_c.x - phase_r, phase_c.y + pt * 9), str(n), 9, tc, HORIZONTAL_ALIGNMENT_CENTER, phase_r * 2, 700)
+
+
 func button_at(p: Vector2) -> bool:
 	return btn_r > 0.0 and p.distance_to(btn_c) <= btn_r + V3Style.pt(8)
 
@@ -1060,6 +1114,7 @@ func draw(c, delta: float) -> void:
 	_draw_lock(c)
 	if btn_r > 0.0:
 		_draw_button(c)
+	_draw_phase(c)
 	if shout:
 		_draw_shout(c)
 	_draw_signals(c, delta / maxf(Engine.time_scale, 0.01))
@@ -1158,9 +1213,26 @@ func _draw_cmd_world(c) -> void:
 			continue
 		var sp := cam.unproject_position(nd.global_position)
 		_ellipse(c, sp, pt * 10, pt * 5, V3Style.AMBER, pt * 1.6)
-	# cover markers: teal shields
+	# cover markers (Grigor 12-24 05:30Z: "the blue icons that appear when taking cover are a little bit too intrusive"):
+	# "edge" = a short teal line on the ground at the cover's foot, like light on its edge; "dot" = one small teal dot;
+	# "shield" = the old filled shield. Link cover=edge|dot|shield.
+	if cover_style == "":
+		var o = m.get("opts")
+		cover_style = String(o.get("cover", "dot")) if o is Dictionary else "dot"   # Grigor 12-24 06:20Z picked C: one small dot
 	for cv in covers:
 		var s := cam.unproject_position(cv)
+		if cover_style == "edge":
+			var w := pt * 9
+			var pulse := 0.7 + 0.3 * sin(_t * 2.2 + cv.x)
+			c.draw_line(s + Vector2(-w, 0), s + Vector2(w, 0), Color(0, 0, 0, 0.3), maxf(1.0, pt * 3.2))
+			c.draw_line(s + Vector2(-w, 0), s + Vector2(w, 0), V3Style.a(V3Style.TEAL, 0.9 * pulse), maxf(1.0, pt * 1.6))
+			c.draw_line(s + Vector2(-w, 0), s + Vector2(-w, -pt * 3), V3Style.a(V3Style.TEAL, 0.9 * pulse), maxf(1.0, pt * 1.4))
+			c.draw_line(s + Vector2(w, 0), s + Vector2(w, -pt * 3), V3Style.a(V3Style.TEAL, 0.9 * pulse), maxf(1.0, pt * 1.4))
+			continue
+		if cover_style == "dot":
+			c.draw_circle(s, pt * 3.3, V3Style.a(V3Style.SMOKE, 0.9))     # smoke edge: reads on sand as well as grass
+			c.draw_circle(s, pt * 2.4, V3Style.a(V3Style.TEAL, 0.9))
+			continue
 		var r := pt * 7
 		var pts := PackedVector2Array([s + Vector2(0, -r), s + Vector2(r * 0.9, -r * 0.5), s + Vector2(r * 0.8, r * 0.5), s + Vector2(0, r),
 			s + Vector2(-r * 0.8, r * 0.5), s + Vector2(-r * 0.9, -r * 0.5), s + Vector2(0, -r)])

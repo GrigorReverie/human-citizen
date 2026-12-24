@@ -616,11 +616,48 @@ func _outfits() -> void:
 		elif p.distance_to(ValleyMap.WRECK) < 45.0:
 			o = "hazmat"                         # the wreck's leaking fuel and coolant
 		if outfit.get(n, "clothes") != o:
-			outfit[n] = o
-			var cs = play.crew.members()[n].get("cs")
-			if cs != null:
-				cs.set_meta("outfit", o)
+			outfit[n] = o                         # what protects them changes now; the picture follows in steps
 			outfit_changed.emit(n, o)
+		_suit_steps(n, String(outfit.get(n, "clothes")))
+
+
+## Grigor dislikes snapping (12-24 04:49Z, the crew "snapping into hazmat suits"): a suit goes on in three steps a
+## moment apart, hood or helmet first, then the torso, then the legs (the three looks every suit has), and comes off
+## the same way back. They keep walking while they do it, like pulling a shell on over their clothes.
+const SUIT_STEP := 0.9
+var _shown := {}                 ## name -> the look on them now
+var _step_at := {}               ## name -> ms when the next step may come
+
+
+func _suit_steps(n: String, want: String) -> void:
+	var cur: String = _shown.get(n, "clothes")
+	if cur == want:
+		return
+	var now := Time.get_ticks_msec()
+	if now < int(_step_at.get(n, 0)):
+		return
+	var nx := V3Roles.next_look(cur, want)
+	_shown[n] = nx
+	_step_at[n] = now + int(SUIT_STEP * 1000.0)
+	var cs = play.crew.members()[n].get("cs")
+	if cs != null:
+		cs.set_meta("outfit", nx)
+
+
+## one step from the look cur toward want ("clothes", or a suit: "hazmat", "suit", "armour")
+static func next_look(cur: String, want: String) -> String:
+	var base := cur.trim_suffix("_helm").trim_suffix("_top")
+	if cur == "clothes" or cur == "":
+		return want + "_helm" if want != "clothes" else "clothes"
+	if base != want:                     # taking this one off first (or all the way to clothes)
+		if cur.ends_with("_helm"):
+			return "clothes"
+		if cur.ends_with("_top"):
+			return base + "_helm"
+		return base + "_top"
+	if cur.ends_with("_helm"):
+		return want + "_top"
+	return want
 
 
 # ------------------------------------------------------------------ rings
