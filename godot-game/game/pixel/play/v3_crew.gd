@@ -368,7 +368,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var spd := 0.0
 	var stop := 1.6 if ord == "come" and fg == null else 0.5
 	if rg != null:
-		stop = 0.9
+		stop = 1.15
 	if ord in ["goto", "station"] and fg == null:
 		stop = STATION_SLACK
 	if ord == "follow" and fg == null and _loose.has(n):
@@ -420,6 +420,8 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			want = WALK * 0.55                # an amble
 		if stance_of.get(n, "relaxed") == "sneak" and not far:
 			want = WALK * 0.7                # low and slow, but they don't lose him (V2 _station runs when far)
+	if fg != null and want > 0.0:
+		want = minf(want, sqrt(2.0 * DECEL * maxf(dist - stop * (1.0 if rg != null else 0.6), 0.02)))      # brake in time: nobody runs past their spot or into someone
 	cur = move_toward(cur, want, (ACCEL if want > cur else DECEL) * delta)
 	if dist > 0.05 and cur > 0.01:
 		spd = cur

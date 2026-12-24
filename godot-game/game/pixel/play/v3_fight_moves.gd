@@ -5,7 +5,9 @@ extends RefCounted
 ##
 ## THE SQUAD works in two pairs (the military two first). One pair RUNS to its next spot while the other SHOOTS, then
 ## they swap: the first pair works its way round the side, the second shifts from cover to cover in front, beside the
-## captain. Sefu (medic) stays low behind the captain and only shoots what comes close. A spot is behind low cover or at
+## captain. Sefu (medic) ALWAYS stays back (Grigor 12-24: "it stays back and does not go into combat to save anybody or
+## kill anybody unless I tell them so"): low, in cover behind the captain, further back when the Scour come close, shooting
+## only in self-defence. A squad-wide order doesn't change that; an order to Sefu alone, or a place in the plan, does. A spot is behind low cover or at
 ## the corner of high cover, with a clear line to the enemy, at least SPACE from everyone else and never in the captain's
 ## own line of fire. In cover they are down on a knee and rise for each burst, so it shows who is shooting.
 ## Orders: ON ME (default) as above; ATTACK both pairs bound closer; FLANK one pair to each side; SUPPRESS nobody runs,
@@ -121,7 +123,7 @@ func spot(me: Vector2, foe: Vector2, foe_st: int, want: Vector2, taken: Array, k
 	var far := reach() * 0.95
 	for e in c:
 		var at: Vector2 = e[0]
-		var s: float = at.distance_to(want) + at.distance_to(me) * 0.12 + (0.0 if e[1] else 4.5)
+		var s: float = at.distance_to(want) + at.distance_to(me) * 0.12 + (0.0 if e[1] else 7.0)
 		var df := at.distance_to(foe)
 		s += maxf(0.0, df - far) * 2.0 + maxf(0.0, 5.5 - df) * 3.0
 		s += maxf(0.0, at.distance_to(keep[0]) - float(keep[1])) * 3.0
@@ -133,7 +135,7 @@ func spot(me: Vector2, foe: Vector2, foe_st: int, want: Vector2, taken: Array, k
 			s += 6.0
 		if lane != null:                              # not between the captain and what he shoots at
 			var ab: Vector2 = foe - (lane as Vector2)
-			var t := (at - lane).dot(ab) / maxf(ab.length_squared(), 0.01)
+			var t: float = (at - lane).dot(ab) / maxf(ab.length_squared(), 0.01)
 			if t > 0.0 and t < 1.0 and (at - lane).distance_to(ab * t) < 1.3:
 				s += 9.0
 		e.append(s)
@@ -317,8 +319,11 @@ func goal(nm: String) -> Variant:
 		var at: Vector2 = m["at"]
 		# he has moved on: they keep up with him
 		var lost: bool = not held(nm) and at.distance_to(cap) > LEASH + (3.0 if m["role"] != "back" else -6.0)
-		if m["role"] == "back" and cb._clock - float(m["t"]) > 9.0:
+		if m["role"] == "back" and cb._clock - float(m["t"]) > 1.5 and (_near_foe(at) < 9.0 or cb._clock - float(m["t"]) > 9.0):
 			lost = true
+		if m["role"] != "back" and cb._clock - float(m["t"]) > 1.5 and _near_foe(at) < 4.5:
+			lost = true                                  # one of them has come right up: not beside each other at one crate
+			m["leave"] = at
 		if not lost or cb._clock - float(m["t"]) < 1.0:
 			var run := me.distance_to(at) > 0.75
 			if run and cb._clock - float(m["t"]) > RUN_S + 2.0:
@@ -343,8 +348,8 @@ func goal(nm: String) -> Variant:
 		keep = [want, 4.0]
 	elif medic(nm):
 		role = "back"
-		want = cap + axis.rotated(-side * 0.5) * 6.0
-		keep = [cap, 9.0]
+		want = cap + axis.rotated(-side * 0.5) * (6.0 if _near_foe(cap) > 9.0 else 10.0)
+		keep = [cap, 12.0]
 	else:
 		var k: int = 0 if (_pairs[0] as Array).has(nm) else 1
 		var i: int = maxi(0, (_pairs[k] as Array).find(nm))
@@ -391,6 +396,8 @@ func plan_goal(nm: String, act: String, target: String) -> Variant:
 		m["cov"] = Vector2.INF
 		m["role"] = "plan"
 		m["t"] = -99.0
+	if m["at"] == null:
+		m["at"] = me
 	if r.is_empty():
 		return _v3(m["at"])
 	var foe := _p2(r["node"])
@@ -449,6 +456,14 @@ func _look(nm: String, m: Dictionary) -> void:
 	m["clear"] = clear
 
 
+func _near_foe(p: Vector2) -> float:
+	var bd := 99.0
+	for r in cb.alive():
+		if r["state"] == "alert":
+			bd = minf(bd, _p2(r["node"]).distance_to(p))
+	return bd
+
+
 ## the way they face: at the enemy they are fighting, always, except flat out running (then where they run)
 func face(nm: String) -> Vector2:
 	var m: Dictionary = men.get(nm, {})
@@ -485,6 +500,12 @@ func shoot(delta: float) -> void:
 		if running:
 			m["left"] = 0
 			continue
+		# nothing to shoot at from here for a while: a few steps to where there is
+		m["blind"] = 0.0 if bool(m.get("clear", false)) else float(m.get("blind", 0.0)) + delta
+		if float(m["blind"]) > 3.0 and m["at"] != null and m["role"] in ["base", "flank", "push"]:
+			m["blind"] = 0.0
+			m["leave"] = m["at"]
+			m["at"] = null
 		var pin: bool = cb.tactic == "suppress" or cb.plan_act(nm) == "pin"
 		if int(m["left"]) > 0:
 			m["gap"] = float(m["gap"]) - delta
@@ -652,7 +673,7 @@ func raider(r: Dictionary, delta: float) -> void:
 	var clear: bool = not m.is_empty() and bool(m["clear"])
 	r["blind"] = 0.0 if clear else float(r.get("blind", 0.0)) + delta
 	var first: bool = not r.has("spot")
-	var back: bool = r.get("back", false)
+	var back: bool = r.get("back", false) or me.distance_to(foe) < 4.5 and cb._clock - float(r.get("go_t", -9.0)) > 1.5
 	var sided: bool = r.get("cover", null) != null and r.has("cov") and not shields(me, r["cov"], foe) and me.distance_to(foe) < reach()
 	r["sided"] = float(r.get("sided", 0.0)) + delta if sided else 0.0
 	var others := 0
@@ -694,7 +715,7 @@ func raider(r: Dictionary, delta: float) -> void:
 		r["sided"] = 0.0
 		r["back"] = false
 	var d: Vector2 = (r["spot"] as Vector2) - me
-	var run := d.length() > 0.5 and cb._clock - float(r["go_t"]) < 6.0
+	var run: bool = d.length() > 0.5 and cb._clock - float(r["go_t"]) < 6.0
 	if run:
 		r["spd"] = 4.3
 		run = cb._move(r, d.normalized(), 4.3, delta)

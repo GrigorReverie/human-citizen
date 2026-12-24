@@ -59,6 +59,7 @@ const BACKUP_DEPT := {"Ines": "Expedition", "Tomas": "Expedition", "Odile": "Fli
 
 const TREAT_S := 5.0          # Sefu patching him up; first aid (half strength) takes twice as long and does half
 const REVIVE_S := 4.0
+const REACH_FIGHT := 4.0       # in a fight a medic only helps who is this close, unless ordered (m)
 const TREAT_R := 25.0         # a medic this close comes over on their own
 const TOUCH := 1.4
 const CARRY_SPEED := 1.4
@@ -207,7 +208,8 @@ func _hurt() -> bool:
 
 func _medic_look() -> void:
 	var fight: bool = play.combat != null and play.combat.in_fight()
-	# downed crew first: Sefu goes under fire (combat medic); first aid waits for the shooting to stop
+	# downed crew first. In a fight nobody goes on their own: Sefu stays back and says who is down (Grigor 12-24: "does not
+	# go into combat to save anybody ... unless I tell them so"); whoever is within reach of Sefu is still patched up
 	if play.combat != null:
 		for dn in play.combat.crew_down:
 			if _task_on(dn):
@@ -219,6 +221,10 @@ func _medic_look() -> void:
 				var s := skill(n, "medic")
 				if s <= 0.0 or (fight and not ROSTER[n].get("combat_medic", false)):
 					continue
+				if fight and play.crew.node_of(n).global_position.distance_to(play.crew.node_of(dn).global_position) > REACH_FIGHT:
+					if _once("down_" + dn, 25.0):
+						_say(n, "%s's down! Say the word and I'll go." % dn)
+					continue
 				if s > float(m[1]):
 					m = [n, s]
 			if m[0] != "":
@@ -229,8 +235,8 @@ func _medic_look() -> void:
 	var b2 := best("medic")
 	if b2[0] == "":
 		return
-	if fight and not ROSTER[b2[0]].get("combat_medic", false):
-		return
+	if fight and (not ROSTER[b2[0]].get("combat_medic", false) or _dist(b2[0]) > REACH_FIGHT):
+		return                                     # in a fight he comes to Sefu, or tells Sefu to come
 	if not _once("treat_" + b2[0], 20.0):
 		return
 	task[b2[0]] = {"kind": "treat", "who": "captain", "t": 0.0, "k": b2[1]}

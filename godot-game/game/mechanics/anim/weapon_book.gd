@@ -9,7 +9,7 @@ extends RefCounted
 ## Taste (Grigor 12-23, on the Kestrel): "modern but not too out there".
 
 const KINDS := {
-	"kestrel": {"name": "Kestrel sidearm", "item": "sidearm", "set": "pistol", "flash": 1.15, "tracer": 0.05},
+	"kestrel": {"name": "Kestrel sidearm", "item": "sidearm", "set": "pistol", "flash": 1.35, "tracer": 0.05},
 }
 
 ## what the body does with it. fall = what to show when a look has no picture of that move

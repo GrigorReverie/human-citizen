@@ -55,7 +55,7 @@ func _ground_colour(p: Vector3) -> Color:
 	var k: Color = main.ground.kinds_at(p.x, p.z)
 	if k.g > 0.06:
 		return Color(0.80, 0.88, 0.92)
-	return Color(0.84, 0.72, 0.54).lerp(Color(0.46, 0.41, 0.31), clampf(k.r, 0.0, 1.0)).lerp(Color(0.68, 0.62, 0.55), clampf(k.b, 0.0, 1.0) * 0.6)
+	return Color(0.97, 0.70, 0.40).lerp(Color(0.40, 0.33, 0.20), clampf(k.r, 0.0, 1.0)).lerp(Color(0.72, 0.58, 0.44), clampf(k.b, 0.0, 1.0) * 0.6)
 
 
 func _puff(p: Vector3, v: Vector3, r0: float, r1: float, life: float, c: Color) -> void:
@@ -69,7 +69,7 @@ func _bit(p: Vector3, v: Vector3, life: float, c: Color, w: float) -> void:
 
 
 func fired(a: Vector3, dir: Vector3) -> void:
-	var c := _day(Color(0.86, 0.84, 0.80, 0.42))
+	var c := _day(Color(0.80, 0.70, 0.60, 0.5))
 	for i in 2:
 		_puff(a + dir * (0.15 + 0.25 * i), dir * (1.1 - 0.4 * i) + Vector3(0, 0.35, 0), 0.07, 0.3 + 0.08 * i, 0.5 + 0.15 * i, c)
 
@@ -88,8 +88,8 @@ func landed(p: Vector3, dir: Vector3, what: String) -> void:
 	for i in (6 if g else 4):
 		var up := _rng.randf_range(0.8, 2.6) if g else _rng.randf_range(0.2, 1.0)
 		var v := _spread(0.6) + Vector3(0, up, 0) + (dir * 0.8 if g else back * _rng.randf_range(0.5, 1.4))
-		_puff(p + Vector3(0, 0.05, 0), v, 0.10, _rng.randf_range(0.34, 0.58) if g else _rng.randf_range(0.24, 0.4), _rng.randf_range(0.5, 0.85),
-			Color(c.r, c.g, c.b, 0.75))
+		_puff(p + Vector3(0, 0.05, 0), v, 0.10, _rng.randf_range(0.45, 0.8) if g else _rng.randf_range(0.3, 0.55), _rng.randf_range(0.55, 0.95),
+			Color(c.r, c.g, c.b, 0.9))
 	var dark := Color(c.r * 0.55, c.g * 0.52, c.b * 0.5, 1.0)
 	for i in (5 if g else 7):
 		_bit(p, _spread(1.6) + back * _rng.randf_range(0.4, 2.4) + Vector3(0, _rng.randf_range(1.4, 3.6), 0), _rng.randf_range(0.35, 0.6), dark, 0.055)
@@ -138,7 +138,7 @@ func frame(delta: float, shots: Array, trails: Array, flash_len: float) -> void:
 		_quad(o - x - y, o + x - y, o + x + y, o - x + y, c, c)
 	for s in trails:
 		var k := clampf(float(s["fade"]) / TRAIL_S, 0.0, 1.0)
-		_streak(s["a"], s["b"], cam, HALF * 0.55, Color(1.0, 0.88, 0.66, 0.05 * k), Color(1.0, 0.88, 0.66, 0.34 * k))
+		_streak(s["a"], s["b"], cam, HALF * 0.55, Color(0.98, 0.94, 0.88, 0.08 * k), Color(0.98, 0.94, 0.88, 0.4 * k))
 	for s in shots:
 		var a: Vector3 = s["a"]
 		var b: Vector3 = s["b"]
@@ -147,11 +147,12 @@ func frame(delta: float, shots: Array, trails: Array, flash_len: float) -> void:
 		var dir := (b - a) / L
 		var p1 := a + dir * L * done
 		var p0 := a + dir * maxf(0.0, L * done - TAIL)
-		var col := Color(1.0, 0.90, 0.52, 1.0) if not s["hostile"] else Color(1.0, 0.56, 0.30, 1.0)
+		# on pale sand at noon a pale streak is lost: a white-hot core in a deep amber (his side) or red (theirs) glow
+		var col := Color(1.0, 0.58, 0.08, 1.0) if not s["hostile"] else Color(0.98, 0.20, 0.10, 1.0)
 		if done > 0.02:
 			_streak(a, p0, cam, HALF * 0.55, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.32))
-			_streak(p0, p1, cam, HALF * 1.9, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.42))
-			_streak(p0.lerp(p1, 0.35), p1, cam, HALF, Color(col.r, col.g, col.b, 0.2), Color(1.0, 0.98, 0.86, 1.0))
+			_streak(p0, p1, cam, HALF * 1.9, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.85))
+			_streak(p0.lerp(p1, 0.35), p1, cam, HALF, Color(col.r, col.g, col.b, 0.3), Color(1.0, 0.99, 0.90, 1.0))
 		if float(s["fly"]) - float(s["t"]) < FLASH_S:
 			_flash(a, dir, cam, float(s["seed"]), col, flash_len)
 	_im.surface_end()
@@ -202,8 +203,8 @@ func _flash(a: Vector3, dir: Vector3, cam: Vector3, sd: float, col: Color, size:
 		flat = -flat
 	var fore := clampf(1.0 - absf(dir.dot(cam)), 0.45, 1.0)
 	var hot := Color(1.0, 0.98, 0.86, 1.0)
-	var edge := Color(col.r, col.g * 0.85, col.b * 0.55, 0.9)
-	_blob(o + flat * len * 0.18 * fore, len * 0.42, Color(1.0, 0.72, 0.34, 0.5), Basis(flat, up, cam))
+	var edge := Color(1.0, 0.50, 0.08, 0.95)
+	_blob(o + flat * len * 0.18 * fore, len * 0.5, Color(1.0, 0.62, 0.16, 0.6), Basis(flat, up, cam))
 	for t in [[flat * len * fore, up * 0.15, edge], [(flat * 0.5 + up).normalized() * len * 0.45, flat * 0.09, edge],
 			[(flat * 0.5 - up).normalized() * len * 0.45, flat * 0.09, edge], [flat * len * 0.62 * fore, up * 0.10, hot]]:
 		_v(o - t[1], t[2])

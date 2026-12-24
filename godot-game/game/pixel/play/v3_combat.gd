@@ -20,7 +20,7 @@ extends Node
 ## 0.5 to hit (x0.6 moving, x0.6 when they're in cover); needs the Kestrel sidearm in his pack, 12 rounds a
 ## magazine, a new magazine from the pack takes 1.5 s. Standing still in COMBAT next to cover he crouches behind it.
 ## Three hits and a raider YIELDS (kneels, drops the gun: no death animations in this look, and Lili wanted them to
-## give up); when half have yielded the rest give up too. SEARCH a yielded raider (ammo, credits) or LET THEM GO; they
+## give up); when more than half have yielded the rest give up too. SEARCH a yielded raider (ammo, credits) or LET THEM GO; they
 ## walk off north-east. With the camp empty, SEARCH THE CAMP once (med kit, ammo, scrap, credits) and Halden hears of
 ## it (standing +6). A new crew moves in three days later.
 ## Crew (V3Crew followers) fire by their FIRE RULE: hold fire / return fire (default) / fire at will; four hits put one
@@ -43,8 +43,8 @@ const RANGE := 16.0
 const SIGHT := 75.0
 const VIEW_HALF := 55.0
 const HIT_CAPTAIN := 0.38
-const HIT_RAIDER := 0.22            ## a crew member's chance per round (they fire bursts since 12-24)
-const HIT_CREW_BY := 0.26           ## a raider's chance per round against a crew member
+const HIT_RAIDER := 0.10            ## a crew member's chance per round (they fire bursts since 12-24)
+const HIT_CREW_BY := 0.22           ## a raider's chance per round against a crew member
 const SEE_CREW := 45.0              ## m at which the squad makes out a raider with a clear line (sees())
 const CAP_HIT := 0.5
 const CONE_HALF := 10.0
@@ -425,6 +425,7 @@ func _process(delta: float) -> void:
 	if fx != null:
 		fx.frame(delta, shots, trails, float(WeaponBook.KINDS[SIDEARM]["flash"]))
 	_arm(delta)
+	_fight_view(delta)
 	var body = play.get("body")
 	var dead: bool = body != null and body.dead
 	if dead and not _was_dead:
@@ -449,6 +450,61 @@ func _process(delta: float) -> void:
 		moves.shoot(delta)
 		_morale()
 	_crew_down_tick()
+
+
+# ------------------------------------------------------------------ the fight view
+## Grigor 12-24: "When the phone is on vertical, it's hard to see to the side where the enemy is." In a fight the view leans
+## so he and the ones shooting at them are both on screen, as far as it takes and no further (sideways the screen is wide:
+## it barely moves), and widens a little when they are on both sides. No arrows. His own two-finger look always wins.
+const EDGE := 3.2                   ## m kept free between a person and the screen's edge
+const WIDEST := 1.3                 ## x the normal view at most
+var _view_t := 0.0
+var _view_off := 0.0                ## s since the last enemy worth looking at
+
+func _fight_view(delta: float) -> void:
+	var rig = main.rig
+	_view_t -= delta
+	if _view_t > 0.0:
+		return
+	_view_t = 0.2
+	var on: bool = status == "combat" and main.captain.visible and not play.body.dead and rig.target == main.captain and in_fight()
+	var x: Vector3 = rig.camera.global_basis.x
+	var across := Vector2(x.x, x.z).normalized()
+	var ahead := Vector2(across.y, -across.x)                     # up the screen, on the ground
+	var vp: Vector2 = main.get_viewport().get_visible_rect().size
+	var half: float = rig.size * vp.x / maxf(vp.y, 1.0) * 0.5
+	var lo := 0.0
+	var hi := 0.0
+	var up := 0.0
+	var n := 0
+	if on:
+		for r in alive():
+			var d: Vector2 = Vector2((r["node"] as Node3D).position.x, (r["node"] as Node3D).position.z) - _cap2()
+			if r["state"] != "alert" or d.length() > RANGE * 1.6:
+				continue
+			lo = minf(lo, d.dot(across))
+			hi = maxf(hi, d.dot(across))
+			up += d.dot(ahead)
+			n += 1
+	if n == 0:
+		_view_off += 0.2
+		if _view_off > 1.6:
+			rig.fight_lean = Vector3.ZERO
+			rig.fight_wide = 1.0
+		return
+	_view_off = 0.0
+	var need := (hi - lo) * 0.5 + EDGE
+	var wide := clampf(need / maxf(half, 0.1), 1.0, WIDEST)
+	var mid := (lo + hi) * 0.5
+	var room := maxf(half * wide - EDGE, 0.0)
+	mid = clampf(mid, -room, room)                                # he never leaves the screen
+	mid *= clampf(maxf(-lo, hi) * 1.5 / maxf(half, 0.1), 0.0, 1.0)
+	var go := across * mid + ahead * clampf(up / n * 0.35, -5.0, 5.0)
+	var was := Vector2(rig.fight_lean.x, rig.fight_lean.z)
+	if was.distance_to(go) > 1.0 or was == Vector2.ZERO:          # small shifts of theirs don't move the picture
+		rig.fight_lean = Vector3(go.x, 0.0, go.y) if go.length() > 0.02 else Vector3(0.02, 0.0, 0.0)
+	if absf(rig.fight_wide - wide) > 0.04:
+		rig.fight_wide = wide
 
 
 func _reset_after_death() -> void:
@@ -644,11 +700,17 @@ func raider_shot(r: Dictionary, m: Dictionary) -> void:
 	var nm: String = m["who"]
 	crew_shot_t[nm] = _clock
 	var hit := _rng.randf() < float(m["k"])
+	if nm == "_cap" and hit:              # a burst never lands twice on him: he gets a moment to move
+		hit = _clock - _cap_hit_t > MERCY
+		if hit:
+			_cap_hit_t = _clock
 	var s := _shot(_barrel(cs, float(r["spd"]) == 0.0), node, hit, true, moves.men.get(nm, {}).get("cov", Vector2.INF) if crew_kneel.has(nm) else Vector2.INF)
 	s["who"] = nm
 	cs.gun_fire()
 
 
+const MERCY := 1.5                  ## s after a hit on him in which nothing else hits him
+var _cap_hit_t := -99.0
 func _cap_hit(dir: Vector3) -> void:
 	if play.body.dead:
 		return
@@ -852,7 +914,7 @@ func _auto_fire() -> void:
 		_popup = 0.7                        # up over the cover for the shot
 	var moving := _cap_v > 0.3
 	var in_cover := _stance_of(best) == 1
-	var hit := _rng.randf() < CAP_HIT * aim_k * (0.6 if moving else 1.0) * (0.6 if in_cover else 1.0)
+	var hit := _rng.randf() < CAP_HIT * aim_k * (0.6 if moving else 1.0) * _hard_to_hit(best, in_cover)
 	var bn: Node3D = best["node"]
 	var s := _shot(_barrel(main.cs, _popup >= 0.7), bn, hit, false, best["cov"] if in_cover and best.has("cov") else Vector2.INF)
 	s["who"] = best["id"]
@@ -860,6 +922,11 @@ func _auto_fire() -> void:
 	s["from"] = cap.global_position
 	s["pin"] = 0.8
 	main.cs.gun_fire()
+
+
+## x the chance to hit a raider: down behind cover, or running for the next one
+func _hard_to_hit(r: Dictionary, covered: bool) -> float:
+	return 0.45 if covered else 0.65 if bool(r.get("running", false)) else 1.0
 
 
 ## hit: rocked back a step the way the round went, out of the fight for a moment, then away to other cover
@@ -886,7 +953,8 @@ func _yield(r: Dictionary) -> void:
 	_say(r, "yield", true)
 
 
-## when half have given up, the rest do too (Lili: fights end, they don't drag)
+## when more than half have given up, the rest do too (Lili: fights end, they don't drag; 12-24: half was over in 10 s,
+## before anyone had moved twice)
 func _morale() -> void:
 	if raiders.is_empty() or not fought:
 		return
@@ -894,7 +962,7 @@ func _morale() -> void:
 	for r in raiders:
 		if not (r["state"] in ["calm", "warn", "alert"]):
 			out += 1
-	if out * 2 >= raiders.size() and not _gave_up_said:
+	if out * 2 > raiders.size() and not _gave_up_said:
 		var left := alive()
 		if left.is_empty():
 			return
@@ -944,7 +1012,7 @@ func crew_shot(nm: String, r: Dictionary, pin: bool, into_cover: bool) -> void:
 	# cover only helps against fire from the front: from the side (a flank) it is open ground
 	var side := _flanked(r, cn.global_position)
 	var covered := _stance_of(r) == 1 and not side
-	var hit: bool = not into_cover and _rng.randf() < HIT_RAIDER * (0.6 if covered else 1.0) * (1.4 if side else 1.0) * (0.5 if pin else 1.0) * (rl.aim_k(nm) if rl != null else 1.0)
+	var hit: bool = not into_cover and _rng.randf() < HIT_RAIDER * _hard_to_hit(r, covered) * (1.4 if side else 1.0) * (0.5 if pin else 1.0) * (rl.aim_k(nm) if rl != null else 1.0)
 	if cs is CaptainSprite:
 		cs.facing = (Vector2(tn.position.x, tn.position.z) - me).normalized()
 	var s := _shot(_barrel(cs, not moves.low(nm)) if cs is CaptainSprite else cn.global_position + Vector3(0, 1.4, 0), tn, hit, false, r["cov"] if covered and r.has("cov") else Vector2.INF)
@@ -966,6 +1034,8 @@ func crew_may_fire(nm: String) -> bool:
 			return _clock - float(crew_shot_t.get(nm, -99.0)) < 8.0
 		if act != "cover":
 			return true
+	if moves.medic(nm) and not play.crew.weapons_free(nm):      # self-defence only
+		return _clock - float(crew_shot_t.get(nm, -99.0)) < 5.0 or moves._near_foe(Vector2(play.crew.node_of(nm).global_position.x, play.crew.node_of(nm).global_position.z)) < 8.0
 	if tactic != "" or play.crew.weapons_free(nm):
 		return true
 	if crew_fire == "hold":
