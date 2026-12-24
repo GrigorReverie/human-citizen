@@ -110,8 +110,10 @@ func order(n: String, ord: String) -> String:
 	_rel.erase(n)
 	_then.erase(n)
 	_queue.erase(n)
-	act[n] = {"follow": "following you", "hold": "holding position", "come": "coming to you", "ship": "going back to the ship"}.get(ord, "")
-	var line: String = {"follow": "On you, Captain.", "hold": "Holding here.", "come": "Coming.", "ship": "Back to the ship."}.get(ord, "Aye.")
+	if ord != "ship":
+		_boarding.erase(n)
+	act[n] = {"follow": "following you", "hold": "holding position", "come": "coming to you", "ship": "going aboard"}.get(ord, "")
+	var line: String = {"follow": "On you, Captain.", "hold": "Holding here.", "come": "Coming.", "ship": "Going aboard."}.get(ord, "Aye.")
 	_say(n, line)
 	return line
 
@@ -133,9 +135,39 @@ var _look_sec := {}
 const LOOSE_R := 1.8           ## m: how far a relaxed follower drifts from their formation slot
 var _loose := {}               ## name -> {off: Vector2 now, want: Vector2, t: s till a new drift}            ## name -> [centre Vector2, angle, radius]: their own part of a searched area              ## a shout: one of them answers for all (V3Squad._answer), the rest keep quiet
 
+## Grigor 12-24 05:30Z: "when I give orders to the squad, all of them reply the same exact thing. It should be a little
+## bit different, or not all of them should say something". So: lines come in a few wordings, and in any short spell
+## at most two of them speak, never the same words twice; the rest just do it (their act still reads on the crew page).
+const CHORUS_S := 2.5          ## s (real time): one spell of replies
+const CHORUS_MAX := 2          ## voices in a spell
+const VARY := {
+	"On you, Captain.": ["On you, Captain.", "Right behind you.", "With you.", "Moving.", "Copy, following."],
+	"Holding here.": ["Holding here.", "Holding.", "Staying put.", "Copy, holding.", "Got it, I'll wait."],
+	"Coming.": ["Coming.", "On my way.", "Coming to you.", "Be right there."],
+	"Going aboard.": ["Going aboard.", "Heading in.", "Boarding.", "Up the ramp."],
+	"Area checked.": ["Area checked.", "Clear here.", "Nothing over here.", "My side's clear."],
+	"Taking cover.": ["Taking cover.", "Getting down!", "In cover.", "Down!"],
+	"Looking around.": ["Looking around.", "Checking it out.", "Having a look."],
+	"Heading back to the ship.": ["Heading back to the ship.", "Back to the Brask.", "Going back."],
+	"Coming down.": ["Coming down.", "Out we go.", "Down the ramp."],
+}
+var _chorus_t := -100000
+var _chorus := []              ## words said in this spell
+
+
 func _say(n: String, t: String) -> void:
 	if quiet:
 		return
+	var now := Time.get_ticks_msec()
+	if now - _chorus_t > int(CHORUS_S * 1000.0):
+		_chorus_t = now
+		_chorus = []
+	if VARY.has(t):                            # only the stock replies to orders: a job's own news always speaks
+		var opts: Array = (VARY[t] as Array).filter(func(w): return not _chorus.has(w))
+		if opts.is_empty() or _chorus.size() >= CHORUS_MAX:
+			return
+		t = String(opts[(n.hash() + _chorus.size() + int(now / 997)) % opts.size()])
+		_chorus.append(t)
 	var ppl = play.get("people")
 	if ppl != null:
 		ppl.log.append([n, t])
@@ -145,6 +177,60 @@ func _say(n: String, t: String) -> void:
 func night() -> bool:
 	var h: float = main.hour
 	return h >= 22.0 or h < 6.0
+
+
+## walking aboard: to the foot of the ramp, up it, to their place in the hold; there they're aboard (hidden)
+var _boarding := {}
+func _board_goal(n: String, nd: Node3D) -> Vector3:
+	if not main._parked:
+		return nd.global_position
+	var sl := float(SLOT.get(n, 0.0))
+	var foot: Vector3 = main._ship_at + Vector3(-35.0, 0, 3.6 + sl * 0.35)
+	var place: Vector3 = main._ship_at + Vector3(-18.0 + sl, 0, 1.5 + absf(sl) * 0.6)
+	var here := Vector2(nd.global_position.x, nd.global_position.z)
+	var st := int(_boarding.get(n, 0))
+	if st == 0 and (here.distance_to(Vector2(foot.x, foot.z)) < 1.8 or main.in_ship(nd.global_position) != ""):
+		st = 1
+	if st == 1 and not bool(main.get("ramp_open") if main.get("ramp_open") != null else true):
+		st = 0                         # the ramp's up: wait at its foot
+	_boarding[n] = st
+	if st == 1 and here.distance_to(Vector2(place.x, place.z)) < 1.4:
+		flown[n] = true                # in her hold: aboard
+		nd.visible = false
+		act[n] = "aboard the Brask"
+		_boarding.erase(n)
+		return nd.global_position
+	var g: Vector3 = place if st == 1 else foot
+	g.y = main.ground.height_at(g.x, g.z)
+	return g
+
+
+## everyone aboard steps out: from the hold, down the ramp, to him
+func disembark() -> String:
+	if flown.is_empty() or not main._parked:
+		return ""
+	var k := 0
+	for n in flown.keys():
+		var nd := node_of(n)
+		var p: Vector3 = main._ship_at + Vector3(-20.0 + k * 1.3, 0, 2.0 + (k % 2) * 1.4)
+		nd.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
+		nd.visible = true
+		order(n, "follow")
+		k += 1
+	flown.clear()
+	return "Coming down."
+
+
+## who is outside her, not on the way in (he's about to lift)
+func left_outside() -> Array:
+	var out := []
+	for n in orders.keys():
+		if flown.has(n):
+			continue
+		if orders[n] in ["follow", "ship"] and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
+			continue
+		out.append(n)
+	return out
 
 
 func _ramp(n: String) -> Vector3:
@@ -159,18 +245,18 @@ func _process(delta: float) -> void:
 		return
 	var cap: Node3D = main.captain
 	# he boards the Brask: followers near her ride along; he steps off: they step off with him
-	if _was_vis and not cap.visible and not main._parked:
+	# Grigor 12-24 05:23Z: BOARD / DISEMBARK by walking the ramp, nobody left behind. He goes aboard: those following
+	# walk up the ramp after him. She lifts: anyone still on the way in (following, or sent aboard) comes along.
+	if _was_vis and not cap.visible and main._parked and bool(main.get("aboard_parked")):
 		for n in orders.keys():
 			if orders[n] == "follow" and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
+				order(n, "ship")
+	if not main._parked:
+		for n in orders.keys():
+			if orders[n] in ["follow", "ship"] and not flown.has(n) and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
 				flown[n] = true
 				node_of(n).visible = false
-	if not _was_vis and cap.visible:
-		for n in flown.keys():
-			var nd := node_of(n)
-			var p := cap.global_position + Vector3(-1.5, 0, float(SLOT.get(n, 0.0)) * 1.2 + 1.5)
-			nd.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
-			nd.visible = true
-		flown.clear()
+				act[n] = "aboard the Brask"
 	_was_vis = cap.visible
 	# his pace (Grigor 12-21: they should run when he runs and walk as slow as he walks, without stop-start)
 	var cp := cap.global_position
@@ -249,7 +335,9 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		"come":
 			goal = cap.global_position if cap.visible else goal
 		"ship":
-			goal = _ramp(n)
+			goal = _board_goal(n, nd)
+			if flown.has(n):
+				return
 	# in a fight the squad works by its tactic (V3Combat.crew_goal: cover by him, attack, flank, suppress)
 	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" and not (_own.has(n) and ord in ["goto", "station"]) else null
 	# idle wander: he has stood about a while, no fight, no job, following or holding plainly

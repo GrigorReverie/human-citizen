@@ -19,6 +19,7 @@ extends RefCounted
 
 const SPACING := 1.2                 # metres between them at spread x1
 const SPREAD_REF := 4.0              # metres of drag that mean spread x1 (drag length = spread x0.6 .. x3)
+const PLAN_PATH := "res://pixel/ui/v3_plan.gd"   # the plan map's own thread builds it; the chip shows once it's there
 const TIME_K := 0.25                 # Command's clock (his pick)
 const STANCES := ["relaxed", "sneak", "combat"]
 const FORMS := ["line", "column", "wedge", "spread"]
@@ -31,6 +32,9 @@ const SHOUT_SETS := {
 	"fight": [["fallback", "FALL BACK", "Fall back!"], ["cover", "TAKE COVER", "Take cover!"], ["target", "MY TARGET", "On my target!"], ["coverme", "COVER ME", "Cover me!"]],
 	"ride": [["onme", "ON ME", "On me!"], ["guard", "GUARD IT", "Guard her."], ["mount", "MOUNT UP", "Mount up!"], ["load", "LOAD UP", "Load up!"]],
 	"hurt": [["fallback", "FALL BACK", "Fall back!"], ["cover", "COVER US", "Cover us!"], ["medic", "MEDIC", "Medic!"], ["coverme", "COVER ME", "Cover me!"]],
+	# by the parked Brask (Grigor 12-24 05:23Z): walk them aboard up the ramp, or bring them down it
+	"ship": [["onme", "ON ME", "On me!"], ["hold", "WAIT HERE", "Wait here."], ["board", "BOARD", "All aboard!"], ["spread", "SPREAD OUT", "Spread out!"]],
+	"shipin": [["onme", "ON ME", "On me!"], ["hold", "STAY ABOARD", "Stay aboard."], ["disembark", "DISEMBARK", "Everyone out!"], ["spread", "SPREAD OUT", "Spread out!"]],
 }
 var SHOUTS: Array = SHOUT_SETS["explore"]
 const SHOUT_ANG := [172.0, 203.0, 235.0, 268.0]   # degrees round the button (screen: 180 = left, 270 = up)
@@ -39,7 +43,8 @@ const FLICK := 26.0                  # points of drag from the button that read 
 const ANSWERS := {"onme": ["Coming.", "wave"], "hold": ["Holding.", "palm"], "scan": ["On it. Cover me.", "point"],
 	"spread": ["Spreading out.", "fist"], "fallback": ["Falling back!", "wave"], "cover": ["Getting low!", "down"],
 	"target": ["Got him.", "point"], "coverme": ["Covering you, go!", "fist"], "guard": ["We'll watch her.", "palm"],
-	"mount": ["Mounting up.", "fist"], "load": ["Loading.", "fist"], "medic": ["Coming to you!", "wave"]}
+	"mount": ["Mounting up.", "fist"], "load": ["Loading.", "fist"], "medic": ["Coming to you!", "wave"],
+	"board": ["Going aboard.", "fist"], "disembark": ["Coming down.", "wave"]}
 var signals := []                    # [{node, kind, t}] hand signals drawn over a crew member's head
 const SHOUT_R := 125.0               # points
 const SAY := {"guard": "Going to hold the spot and guard it.", "watch": "Going to watch from there.", "look": "Going to look around there.",
@@ -104,7 +109,80 @@ func one_picked() -> String:
 
 
 func picked_any() -> bool:
+	if live_pick != "":
+		return true
 	return cmd and crew() != null and not (crew().sel as Dictionary).is_empty()
+
+
+# ------------------------------------------------------------------ one mate, in the live view
+## Grigor 12-24 05:33Z: "When I'm not in combat mode, when I'm not in squad command mode, I should still be able to
+## select my squad mates and tell them to go somewhere that I tap, but not as a whole squad, just as an individual ...
+## clicking on them and then tapping next to me ... and tap and hold so that they can take an action."
+## Team (Tim, Lili, Pip): tap a mate = they turn and answer ("Captain?") and are picked, one at a time; a small ring
+## at their feet says who. Then: tap the land = they go there (he stays put); tap him or right by him = they come to
+## him; hold a spot = their ring there (Move, Guard, Look ... plus their own skills). Tap them again = talk to them and
+## let go. Tap another mate = pick that one instead. The pick lets go by itself after LIVE_HOLD s of nothing.
+const LIVE_HOLD := 8.0
+const LIVE_HI := ["Captain?", "Yes, Captain?", "Go ahead.", "Listening.", "What do you need?"]
+var live_pick := ""
+var _live_t := 0.0
+
+
+func live_tap_member(n: String, nd: Node3D) -> bool:
+	if cmd:
+		return false
+	if live_pick == n:
+		live_pick = ""                         # again: a word with them, and let go
+		return false
+	live_pick = n
+	_live_t = LIVE_HOLD
+	var cr = crew()
+	if cr != null and cr.members().has(n) and nd != null:
+		var cs = cr.members()[n].get("cs")
+		var cp: Vector3 = hud.main.captain.global_position
+		if cs != null and cs.get("facing") != null:
+			cs.facing = Vector2(cp.x - nd.global_position.x, cp.z - nd.global_position.z).normalized()
+		hud.say(nd, n, LIVE_HI[(n.hash() + Time.get_ticks_msec() / 1500) % LIVE_HI.size()], 2.0)
+	return true
+
+
+func live_let_go() -> void:
+	live_pick = ""
+
+
+## the one picked mate goes to xz (then = what they do there); returns their line
+func live_send(at: Vector2, then := "hold") -> String:
+	var cr = crew()
+	var n := live_pick
+	if cr == null or n == "":
+		return ""
+	live_pick = ""
+	var old: Dictionary = cr.sel
+	cr.sel = {n: true}
+	var line: String = cr.press("crew_send:%f:%f:%f:%f:%s:%f" % [at.x, at.y, 0.0, 0.0, then, SPACING])
+	cr.sel = old if cmd else {}
+	var nd: Node3D = cr.node_of(n)
+	if nd != null:
+		hud.say(nd, n, String(SAY.get(then, ["On my way.", "Moving.", "Going.", "Copy."][n.hash() % 4])), 2.4)
+	return line
+
+
+func live_come() -> void:
+	var cr = crew()
+	var n := live_pick
+	live_pick = ""
+	if cr != null and n != "":
+		cr.order(n, "come")
+
+
+func _live_tick(delta: float) -> void:
+	if live_pick == "":
+		return
+	var cr = crew()
+	var nd: Node3D = cr.node_of(live_pick) if cr != null else null
+	_live_t -= delta / maxf(Engine.time_scale, 0.01)
+	if cmd or _live_t <= 0.0 or nd == null or not nd.visible or not hud.main.captain.visible:
+		live_pick = ""
 
 
 # ------------------------------------------------------------------ layout
@@ -157,6 +235,8 @@ func layout() -> void:
 	var items := [["stance", _stance_label()], ["fire", ROE_NAME.get(_roe(), "FIRE")], ["form", String(crew().form).to_upper()]]
 	if one_picked() != "":
 		items.append(["team", "TEAM " + (fteam(one_picked()) if fteam(one_picked()) != "" else "-")])   # tap: A <-> B
+	if ResourceLoader.exists(PLAN_PATH):
+		items.append(["plan", "PLAN"])         # the top-down plan map (Grigor 12-24 05:48Z "Go, beside squad command")
 	var cx := pt * 12
 	for it in items:
 		var w := V3Style.caps_width(String(it[1]), 7.5, 600) + pt * 22
@@ -294,6 +374,10 @@ func ui_press(id: String) -> void:
 			if who != "":
 				set_team(who, "B" if fteam(who) == "A" else "A")
 				hud.toast("%s: team %s." % [who, fteam(who)])
+		"chip:plan":
+			if ResourceLoader.exists(PLAN_PATH):
+				var pc = load(PLAN_PATH)
+				pc.of(hud.main).open()
 		"chip:form":
 			var nm: String = FORMS[(FORMS.find(String(cr.form)) + 1) % 4]
 			hud.toast(cr.press("crew_form:" + nm))
@@ -382,6 +466,8 @@ func moment() -> String:
 	var cp: Vector3 = m.captain.global_position
 	if m.rover != null and not m.rover.aboard and m.rover.global_position.distance_to(cp) < 12.0:
 		return "ride"
+	if m._parked and Vector2(cp.x - m._ship_at.x + 34.0, cp.z - m._ship_at.z - 3.0).length() < 25.0:   # by her ramp
+		return "shipin" if not (crew().flown as Dictionary).is_empty() else "ship"
 	return "explore"
 
 
@@ -499,7 +585,28 @@ func _shout_do(id: String, cr, cb, pl, m, fight: bool, cp: Vector3) -> String:
 						dn = q
 						break
 			line = rl.press("role_revive:%s:%s" % [med, dn]) if dn != "" else rl.press("role_treat:" + med)
+		"board":
+			for e in cr.squad():
+				var bn := String(e["name"])
+				if not bool(e.get("down", false)) and not bool(e.get("in_rover", false)) and not cr.flown.has(bn):
+					cr.order(bn, "ship")
+					if who == "":
+						who = bn
+			if m.has_method("ramp_toggle") and not m.ramp_open:
+				m.ramp_toggle(true)
+			line = "All aboard." if who != "" else ""
+			if line == "":
+				hud.toast("Everyone's aboard already.")
+				return ""
+		"disembark":
+			if m.has_method("ramp_toggle") and not m.ramp_open:
+				m.ramp_toggle(true)
+			var names: Array = (cr.flown as Dictionary).keys()
+			line = cr.disembark()
+			who = String(names[0]) if not names.is_empty() else ""
 		"onme":
+			if not (cr.flown as Dictionary).is_empty() and m._parked:
+				cr.disembark()                    # aboard: ON ME brings them down the ramp to him
 			line = pl.press("crew_all:follow")
 			if fight:
 				cb.set_tactic("")
@@ -780,6 +887,12 @@ func cancel() -> void:
 
 ## valley's land ring with someone picked (Command): the extras there
 func spot_items(xz: String) -> Array:
+	var own := []
+	_live_t = maxf(_live_t, LIVE_HOLD + 10.0)      # the ring is up: don't let go under his finger
+	var pl = hud.main.play
+	if live_pick != "" and pl != null and pl.get("roles") != null and live_pick in V3Roles.AWAY:
+		for it in pl.roles.items_for(live_pick):     # their own skills (PATCH ME UP, SCOUT AHEAD ...)
+			own.append({"id": "p:" + String(it[1]), "label": _short_l(String(it[0]).capitalize()), "icon": "crew"})
 	return [{"id": "spot:sq_hold:" + xz, "label": "Move here", "icon": "waypoint", "main": true},
 		{"id": "spot:sq_guard:" + xz, "label": "Guard", "icon": "eye"},
 		{"id": "spot:sq_look:" + xz, "label": "Look around", "icon": "search"},
@@ -787,7 +900,11 @@ func spot_items(xz: String) -> Array:
 		{"id": "spot:sq_hunt:" + xz, "label": "Hunt", "icon": "target"},
 		{"id": "spot:sq_cover:" + xz, "label": "Cover", "icon": "sneak"},
 		{"id": "spot:sq_watch:" + xz, "label": "Watch", "icon": "eye"},
-		{"id": "spot:sq_ship:" + xz, "label": "Then ship", "icon": "ship"}]
+		{"id": "spot:sq_ship:" + xz, "label": "Then ship", "icon": "ship"}] + own
+
+
+func _short_l(t: String) -> String:
+	return t if t.length() <= 14 else t.substr(0, 13) + "."
 
 
 # ------------------------------------------------------------------ fire teams
@@ -868,12 +985,55 @@ func ring_for(n: String) -> Array:
 		{"id": "sq:crew_stance:%s:%s" % [n, nx], "label": nx.capitalize(), "icon": "eye"}]
 
 
-## kept for valley_main's tap path: Solo never has a pick, Command routes its own taps
-func send_tap(_sp: Vector2) -> bool:
-	return false
+## valley_main's tap path: with one mate picked in the live view, a tap on the land sends them (he stays put), a tap on
+## him or right by him calls them over. A tap on a person goes on to the valley (pick another / talk).
+func send_tap(sp: Vector2) -> bool:
+	if cmd or live_pick == "":
+		return false
+	var m = hud.main
+	var cam: Camera3D = m.rig.camera
+	var cr = crew()
+	var dc := sp.distance_to(cam.unproject_position(m.captain.global_position + Vector3(0, 0.9, 0)))
+	for e in cr.squad():
+		var nd: Node3D = e.get("node")
+		if nd == null or not nd.visible:
+			continue
+		var d := sp.distance_to(cam.unproject_position(nd.global_position + Vector3(0, 0.9, 0)))
+		if d < V3Style.pt(28) and d < dc:
+			return false                         # on a mate (nearer than him): the valley picks / talks
+	if dc < V3Style.pt(34):
+		live_come()
+		return true
+	var g = m.ctl.ground_hit(sp) if m.get("ctl") != null else null
+	if g == null:
+		return false
+	if Vector2(g.x - m.captain.global_position.x, g.z - m.captain.global_position.z).length() < 2.5:
+		live_come()                              # "tapping next to me or a space around me so that they come by"
+	else:
+		live_send(Vector2(g.x, g.z))
+	hud.foot.ping(g)
+	return true
 
 
 # ------------------------------------------------------------------ drawing
+## the live pick: a thin teal ring at their feet (squashed for the 3/4 view), fading out as the pick runs out
+func _draw_live(c) -> void:
+	if live_pick == "" or cmd:
+		return
+	var nd: Node3D = crew().node_of(live_pick)
+	if nd == null:
+		return
+	var cam: Camera3D = hud.main.rig.camera
+	var fp := cam.unproject_position(nd.global_position)
+	var r := V3Style.pt(11)
+	var a := clampf(_live_t / 1.5, 0.25, 1.0) * (0.75 + 0.25 * sin(_t * 5.0))
+	var col := Color(V3Style.TEAL, 0.85 * a)
+	var pts := PackedVector2Array()
+	for i in 25:
+		var t := TAU * i / 24.0
+		pts.append(fp + Vector2(cos(t) * r, sin(t) * r * 0.5))
+	c.draw_polyline(pts, col, V3Style.pt(1.5), true)
+
 func _health(n: String) -> Color:
 	var cb = combat()
 	if cb == null:
@@ -895,6 +1055,8 @@ func _hp(n: String, down := false) -> float:
 
 func draw(c, delta: float) -> void:
 	_t += delta / maxf(Engine.time_scale, 0.01)
+	_live_tick(delta)
+	_draw_live(c)
 	_draw_lock(c)
 	if btn_r > 0.0:
 		_draw_button(c)
