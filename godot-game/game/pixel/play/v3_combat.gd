@@ -25,6 +25,8 @@ extends Node
 ## it (standing +6). A new crew moves in three days later.
 ## Crew (V3Crew followers) fire by their FIRE RULE: hold fire / return fire (default) / fire at will; four hits put one
 ## down (kneels, stops following) until he HELPS THEM UP.
+## Since 12-24 the squad fights in two pairs, one runs while the other shoots, and the Scour shift about too: see
+## v3_fight_moves.gd. A round takes its time to get there and counts when it lands (v3_shot_fx.gd).
 ## Factions: Halden Flats (jobs.standing) and the Scour (hostile).
 ##
 ## Interface hooks: status ("relaxed" | "sneak" | "combat", press status:<name>), cones() for the thin view cones,
@@ -32,13 +34,18 @@ extends Node
 
 signal fight_started
 
+const Moves := preload("res://pixel/play/v3_fight_moves.gd")      # who runs, who covers, who shoots (both sides)
+const ShotFx := preload("res://pixel/play/v3_shot_fx.gd")         # flash, rounds, dust and chips
+
 const CAMP := Vector2(1185, -150)
 const LEAVE_TO := Vector2(1420, -430)
 const RANGE := 16.0
 const SIGHT := 75.0
 const VIEW_HALF := 55.0
 const HIT_CAPTAIN := 0.38
-const HIT_RAIDER := 0.40            ## a crew member's chance
+const HIT_RAIDER := 0.22            ## a crew member's chance per round (they fire bursts since 12-24)
+const HIT_CREW_BY := 0.26           ## a raider's chance per round against a crew member
+const SEE_CREW := 45.0              ## m at which the squad makes out a raider with a clear line (sees())
 const CAP_HIT := 0.5
 const CONE_HALF := 10.0
 const COSTS := 1.4
@@ -88,7 +95,13 @@ var play: Node
 var status := "relaxed"             ## relaxed | sneak | combat
 var mag := MAG
 var raiders: Array = []             ## {id, name, job, seat, node, cs, hp, state, notice, last, fire_cd, cover, up_t, goal, beat_i, wait, said_t, unseen, searched}
-var shots: Array = []               ## [{a, b, t, hit, hostile}] (tracers; PixelSound hears them)
+var shots: Array = []               ## [{a, b, t (s till it lands), fly (s in all), hit, hostile}] (PixelSound hears them)
+var trails: Array = []              ## [{a, b, fade}]: the line a round leaves for a moment
+var moves                           ## V3 fight moves: spots, pairs, bursts, call-outs
+var fx                              ## the shot effects
+## the plan map's running plan (or null). Asked per person: goal(n) -> Vector3/null, act(n) -> "" | cover | pin | rush |
+## watch, target(n) -> raider id or "", and if it has them pace(n) -> run | walk | low, may_fire(n) -> bool
+var plan = null
 var cover: Array = []               ## [{pos: Vector2, r, h}]
 var crew_fire := "return"
 var crew_hits := {}                 ## name -> hits taken
@@ -104,8 +117,6 @@ var _clock := 0.0
 var _cap_cd := 0.0
 var _reload := 0.0
 var _flash := []                    ## [[pos, t]]
-var _line: MeshInstance3D
-var _im: ImmediateMesh
 var _gave_up_said := false
 var _was_dead := false
 var _rng := RandomNumberGenerator.new()
@@ -114,7 +125,6 @@ var target_id := ""                 ## the raider his aim is locked on
 var tactic := ""                    ## the away team's fight order: "" (cover by him) | attack | flank | suppress
 var supp := {}                      ## raider id -> seconds they keep their heads down
 var crew_kneel := {}                ## name -> true while a crew member kneels in cover
-var _crew_spot := {}                ## name -> [Vector3 goal, clock when picked]
 var _tgt_t := 0.0
 var _popup := 0.0                   ## he rose out of cover to fire: seen standing a moment
 var aim_half := CONE_HALF           ## the interface's aim (Solo, Grigor 12-22): held steady the cone tightens to 4 deg
@@ -126,6 +136,7 @@ func setup(m: Node3D, p: Node) -> void:
 	play = p
 	name = "Combat"
 	_rng.seed = 7203
+	moves = Moves.new(self)
 	call_deferred("_build")
 
 
@@ -151,24 +162,13 @@ func _build() -> void:
 	for pr in CAMP_PROPS:
 		var at := CAMP + Vector2(pr[1], pr[2])
 		main.pieces.add(pr[0], Vector3(at.x, _y(at.x, at.y), at.y), pr[3], pr[4])
-		cover.append({"pos": at, "r": float(pr[5]), "h": float(pr[6])})
+		cover.append({"pos": at, "r": float(pr[5]), "h": float(pr[6]), "id": pr[0]})
 		var r: float = float(pr[5]) * 0.8
 		main.scatter.solids.append(Rect2(at.x - r, at.y - r * 0.6, r * 2.0, r * 1.2))
 	main.pieces.end_chunk()
-	_im = ImmediateMesh.new()
-	_line = MeshInstance3D.new()
-	_line.mesh = _im
-	_line.top_level = true
-	_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mt := StandardMaterial3D.new()
-	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mt.vertex_color_use_as_albedo = true
-	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mt.render_priority = 100
-	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mt.no_depth_test = false
-	_line.material_override = mt
-	add_child(_line)
+	fx = ShotFx.new()
+	add_child(fx)
+	fx.setup(main)
 	_fire_fx()
 	if cleared and hours() - cleared_h > BACK_AFTER_H:
 		cleared = false
@@ -408,15 +408,22 @@ func _process(delta: float) -> void:
 		if _reload <= 0.0:
 			mag = MAG
 			play.note("Fresh magazine.")
+	for i in range(trails.size() - 1, -1, -1):
+		trails[i]["fade"] -= delta
+		if trails[i]["fade"] <= 0.0:
+			trails.remove_at(i)
 	for i in range(shots.size() - 1, -1, -1):
-		shots[i]["t"] -= delta
-		if shots[i]["t"] <= 0.0:
+		var s: Dictionary = shots[i]
+		s["t"] -= delta
+		if s["t"] <= 0.0:
 			shots.remove_at(i)
+			_lands(s)
 	for i in range(_flash.size() - 1, -1, -1):
 		_flash[i][1] -= delta
 		if _flash[i][1] <= 0.0:
 			_flash.remove_at(i)
-	_draw_shots()
+	if fx != null:
+		fx.frame(delta, shots, trails, float(WeaponBook.KINDS[SIDEARM]["flash"]))
 	_arm(delta)
 	var body = play.get("body")
 	var dead: bool = body != null and body.dead
@@ -438,7 +445,8 @@ func _process(delta: float) -> void:
 			_raider(r, delta)
 	if near:
 		_auto_fire()
-		_crew_fire(delta)
+		moves.frame(delta)
+		moves.shoot(delta)
 		_morale()
 	_crew_down_tick()
 
@@ -450,16 +458,21 @@ func _reset_after_death() -> void:
 			r["notice"] = 0.0
 			r["cover"] = null
 			r["hp"] = RAIDER_HP
+			r.erase("spot")
 	fought = false
 	shots.clear()
+	trails.clear()
 
 
 func _say(r: Dictionary, key: String, force := false) -> void:
 	if not force and _clock - float(r["said_t"]) < 5.0:
 		return
-	r["said_t"] = _clock
 	var ls: Array = LINES[key]
-	var t: String = ls[_rng.randi() % ls.size()]
+	r_line(r, ls[_rng.randi() % ls.size()])
+
+
+func r_line(r: Dictionary, t: String) -> void:
+	r["said_t"] = _clock
 	var ppl = play.get("people")
 	if ppl != null:
 		ppl.log.append([r["name"], t])
@@ -514,6 +527,11 @@ func _raider(r: Dictionary, delta: float) -> void:
 			seen_now = true
 		if status == "combat" and dist < 25.0 and seen_now:
 			rate += 0.8                     # a drawn gun is noticed fast
+	if rate < 0.02 and plan != null:
+		var spy := _plan_noticed(r)
+		if not spy.is_empty():
+			rate = float(spy["rate"])
+			cp = spy["at"]
 	if rate > 0.02:
 		r["notice"] = minf(1.3, float(r["notice"]) + rate * delta)
 		r["last"] = cp
@@ -610,80 +628,76 @@ func _alert(r: Dictionary) -> void:
 			o["unseen"] = 0.0
 
 
-## alert: into cover from him (re-picked every 1.5 s), pop up to fire (Version 2's hostile turn)
+## alert: shift from cover to cover and shoot bursts at whoever is nearest (V3 fight moves)
 func _fight(r: Dictionary, delta: float) -> void:
-	var n: Node3D = r["node"]
+	moves.raider(r, delta)
+
+
+## one round from a raider at m (Moves.mark: who, node, k = chance)
+func raider_shot(r: Dictionary, m: Dictionary) -> void:
 	var cs: CaptainSprite = r["cs"]
-	var p2 := Vector2(n.position.x, n.position.z)
-	var foe: Vector3 = r["last"]
-	r["cover_t"] = float(r.get("cover_t", 0.0)) - delta
-	if float(r["cover_t"]) <= 0.0:
-		r["cover_t"] = 1.5
-		r["cover"] = _cover_spot(p2, Vector2(foe.x, foe.z))
-	r["spd"] = 0.0
-	if r["cover"] != null:
-		var cv: Vector2 = r["cover"]
-		var d := cv - p2
-		if d.length() > 0.5:
-			r["spd"] = 4.0
-			_move(r, d.normalized(), 4.0, delta)
-	var to := Vector2(foe.x - n.position.x, foe.z - n.position.z)
-	if to.length() > 0.3 and float(r["spd"]) == 0.0:
-		cs.facing = to.normalized()
-	if float(r["fire_cd"]) > 0.0 or cs.gun_busy():
+	var node: Node3D = m["node"]
+	if not is_instance_valid(node):
 		return
-	# pick a target: the captain or a crew member in view, line clear
-	var k := range_k()
-	var eye := n.position + Vector3(0, 1.5, 0)
-	var fwd := cs.facing
-	var best: Variant = null
-	var bd := 1e9
-	var chance := HIT_CAPTAIN
-	var cap: Node3D = main.captain
-	if cap.visible and not play.body.dead:
-		var c := evaluate(cap.global_position, captain_stance(), _cap_v, n.position)
-		var reach := RANGE * k * (0.4 + 0.6 * float(c["seen"]))
-		if torch_on():
-			reach = maxf(reach, RANGE * 0.9)
-		if in_view(n.position, fwd, cap.global_position, reach) and not blocked(eye, cap.global_position, STANCE_H[captain_stance()]):
-			best = cap
-			bd = Vector2(cap.global_position.x - n.position.x, cap.global_position.z - n.position.z).length()
-			chance = HIT_CAPTAIN * clampf(float(c["seen"]), 0.15, 1.0)
-	for nm in _crew_out():
-		var cn: Node3D = play.crew.node_of(nm)
-		var pd := Vector2(cn.global_position.x - n.position.x, cn.global_position.z - n.position.z).length()
-		if pd < bd and in_view(n.position, fwd, cn.global_position, RANGE * k) and not blocked(eye, cn.global_position, STANCE_H[1] if crew_kneel.has(nm) else 1.8):
-			best = nm
-			bd = pd
-			chance = HIT_RAIDER * (play.roles.hit_k(nm) if play.get("roles") != null else 1.0)     # Rook, Kaia: military
-	if best == null:
-		return
-	if float(supp.get(r["id"], 0.0)) > 0.0 and _rng.randf() < 0.7:
-		r["fire_cd"] = 0.8                 # suppressed: heads down, most shots never come
-		return
-	r["fire_cd"] = COSTS + _rng.randf_range(-0.2, 0.3)
-	r["up_t"] = 0.6
 	_draw_on_fire()
-	var tpos: Vector3 = (cap.global_position if best is Node3D else (play.crew.node_of(best) as Node3D).global_position) + Vector3(0, 1.0, 0)
-	var hit := _rng.randf() < chance
-	_shot(_barrel(cs, float(r["spd"]) == 0.0), tpos, hit, true)
+	r["fired_t"] = _clock
+	var nm: String = m["who"]
+	crew_shot_t[nm] = _clock
+	var hit := _rng.randf() < float(m["k"])
+	var s := _shot(_barrel(cs, float(r["spd"]) == 0.0), node, hit, true, moves.men.get(nm, {}).get("cov", Vector2.INF) if crew_kneel.has(nm) else Vector2.INF)
+	s["who"] = nm
 	cs.gun_fire()
-	if best is Node3D:
-		crew_shot_t["_cap"] = _clock
-		if hit:
-			play.body.damage(0.3, "shot by the Scour", &"bleed")
-			if main.cs.has_move("flinch"):
-				main.cs.flinch()
-			play.note("You're hit.")
+
+
+func _cap_hit(dir: Vector3) -> void:
+	if play.body.dead:
+		return
+	play.body.damage(0.3, "shot by the Scour", &"bleed")
+	main.cs.jolt(Vector2(dir.x, dir.z))
+	if main.cs.has_move("flinch"):
+		main.cs.flinch()
+	play.note("You're hit.")
+
+
+func _crew_hit(nm: String, dir: Vector3) -> void:
+	if crew_down.has(nm):
+		return
+	var cs = play.crew.members()[nm].get("cs")
+	if cs is CaptainSprite:
+		cs.jolt(Vector2(dir.x, dir.z))
+		cs.flinch()
+	crew_hits[nm] = int(crew_hits.get(nm, 0)) + 1
+	if int(crew_hits[nm]) >= CREW_HP:
+		_crew_goes_down(nm)
 	else:
-		var nm: String = best
-		crew_shot_t[nm] = _clock
-		if hit:
-			crew_hits[nm] = int(crew_hits.get(nm, 0)) + 1
-			if int(crew_hits[nm]) >= CREW_HP:
-				_crew_goes_down(nm)
-			else:
-				play.crew._say(nm, "I'm hit!")
+		play.crew._say(nm, "I'm hit!")
+
+
+## a round gets there: what it does is decided when it leaves, it counts when it lands
+func _lands(s: Dictionary) -> void:
+	var a: Vector3 = s["a"]
+	var b: Vector3 = s["b"]
+	var dir := (b - a).normalized()
+	trails.append({"a": a, "b": b, "fade": ShotFx.TRAIL_S})
+	if fx != null:
+		fx.landed(b, dir, s["what"])
+	if s["hostile"]:
+		if s["hit"] and s["who"] == "_cap":
+			_cap_hit(dir)
+		elif s["hit"]:
+			_crew_hit(s["who"], dir)
+		return
+	var r := _raider_by(s["who"])
+	if r.is_empty() or not (r["state"] in ["calm", "warn", "alert"]):
+		return
+	supp[r["id"]] = maxf(float(supp.get(r["id"], 0.0)), float(s["pin"]))
+	r["last"] = s["from"]
+	r["hurt_by"] = s["by"]
+	_alert(r)
+	if s["hit"]:
+		_hit_raider(r, dir)
+		if s["by"] != "_cap":
+			moves.hit_call(s["by"])
 
 
 func _cover_spot(from: Vector2, foe: Vector2) -> Variant:
@@ -700,61 +714,38 @@ func _cover_spot(from: Vector2, foe: Vector2) -> Variant:
 	return best
 
 
-func _shot(a: Vector3, b: Vector3, hit: bool, hostile: bool) -> void:
-	var miss := b
+## a round leaves a for the person at `node`. A miss goes past them into the ground, or into the cover they are behind
+func _shot(a: Vector3, node: Node3D, hit: bool, hostile: bool, cov := Vector2.INF) -> Dictionary:
+	var b := node.global_position + Vector3(0, 1.0, 0)
+	var what := "body"
 	if not hit:
-		var side := Vector3(b.z - a.z, 0, a.x - b.x).normalized()
-		miss = b + side * _rng.randf_range(-1.4, 1.4) + (b - a).normalized() * _rng.randf_range(1.0, 4.0)
-		miss.y = _y(miss.x, miss.z) + 0.1
-	shots.append({"a": a, "b": miss, "t": 0.16, "hit": hit, "hostile": hostile, "seed": randf()})
-	_flash.append([a, 0.07])
+		what = "ground"
+		var flat := Vector2(b.x - a.x, b.z - a.z)
+		if cov != Vector2.INF and _rng.randf() < 0.6 and Moves.shields(Vector2(b.x, b.z), cov, Vector2(a.x, a.z)):
+			var e := _cover_at(cov)
+			var face: Vector2 = cov - flat.normalized() * float(e.get("r", 0.6)) * 0.8 + flat.normalized().orthogonal() * _rng.randf_range(-0.4, 0.4)
+			b = Vector3(face.x, _y(face.x, face.y) + _rng.randf_range(0.35, maxf(0.5, float(e.get("h", 1.0)) * 0.8)), face.y)
+			what = {"crates": "wood", "logs": "wood", "trees": "wood", "sheets": "metal", "barrels": "metal", "tank": "metal", "wreck": "metal"}.get(
+				moves._word(String(e.get("fkey", e.get("id", "")))), "rock")
+		else:
+			var past := flat.normalized()
+			var q := Vector2(b.x, b.z) + past.orthogonal() * _rng.randf_range(0.4, 1.4) * (1.0 if _rng.randf() < 0.5 else -1.0) + past * _rng.randf_range(0.6, 4.0)
+			b = Vector3(q.x, _y(q.x, q.y) + 0.05, q.y)
+	var fly: float = ShotFx.fly_time(a, b)
+	var s := {"a": a, "b": b, "t": fly, "fly": fly, "hit": hit, "hostile": hostile, "seed": randf(), "what": what, "who": "", "by": "", "pin": 0.0,
+		"from": Vector3.ZERO}
+	shots.append(s)
+	_flash.append([a, 0.1])
+	if fx != null:
+		fx.fired(a, (b - a).normalized())
+	return s
 
 
-func _draw_shots() -> void:
-	if _im == null:
-		return
-	_im.clear_surfaces()
-	if shots.is_empty():
-		return
-	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cam: Vector3 = main.rig.camera.global_basis.z
-	for s in shots:
-		var a: Vector3 = s["a"]
-		var b: Vector3 = s["b"]
-		var k := clampf(float(s["t"]) / 0.16, 0.0, 1.0)
-		var col := Color(1.0, 0.92, 0.62, 1.0) if not s["hostile"] else Color(1.0, 0.66, 0.42, 1.0)
-		# a short bright streak running from the muzzle to where it lands, a hand's width wide
-		var t1 := 1.0 - k
-		var t0 := maxf(0.0, t1 - 0.45)
-		var p0 := a.lerp(b, t0)
-		var p1 := a.lerp(b, minf(1.0, t1 + 0.15))
-		var side := (p1 - p0).cross(cam).normalized() * 0.05
-		var c0 := Color(col.r, col.g, col.b, 0.0)
-		for v in [[p0 - side, c0], [p0 + side, c0], [p1 + side, col], [p0 - side, c0], [p1 + side, col], [p1 - side, col]]:
-			_im.surface_set_color(v[1])
-			_im.surface_add_vertex(v[0])
-		if float(s["t"]) > 0.16 - FLASH_S:
-			_draw_flash(a, (b - a).normalized(), cam, float(s["seed"]), col)
-	_im.surface_end()
-
-
-const FLASH_S := 0.075
-## the muzzle flash: a hot tongue out of the barrel and two short side jets, a different length every shot
-func _draw_flash(a: Vector3, dir: Vector3, cam: Vector3, sd: float, col: Color) -> void:
-	var len := float(WeaponBook.KINDS[SIDEARM]["flash"]) * (0.8 + 0.4 * sd)
-	var o := a + cam * (0.75 if dir.dot(cam) > -0.35 else 0.0)          # in front of the picture, unless he shoots away from us
-	var up := dir.cross(cam).normalized()
-	var flat := up.cross(cam).normalized()                              # the barrel's line as the camera sees it
-	if flat.dot(dir) < 0.0:
-		flat = -flat
-	var fore := clampf(1.0 - absf(dir.dot(cam)), 0.45, 1.0)
-	var hot := Color(1.0, 0.98, 0.86, 1.0)
-	var edge := Color(col.r, col.g * 0.8, col.b * 0.45, 0.85)
-	for t in [[flat * len * fore, up * 0.12, edge], [(flat * 0.5 + up).normalized() * len * 0.45, flat * 0.075, edge],
-			[(flat * 0.5 - up).normalized() * len * 0.45, flat * 0.075, edge], [flat * len * 0.6 * fore, up * 0.075, hot]]:
-		for v in [[o - t[1], t[2]], [o + t[1], t[2]], [o + t[0], t[2]]]:
-			_im.surface_set_color(v[1])
-			_im.surface_add_vertex(v[0])
+func _cover_at(p: Vector2) -> Dictionary:
+	for e in _cov(p, 1.5):
+		if (e["pos"] as Vector2).distance_to(p) < 0.05:
+			return e
+	return {}
 
 
 # ------------------------------------------------------------------ weapons in people's hands and holsters
@@ -863,18 +854,23 @@ func _auto_fire() -> void:
 	var in_cover := _stance_of(best) == 1
 	var hit := _rng.randf() < CAP_HIT * aim_k * (0.6 if moving else 1.0) * (0.6 if in_cover else 1.0)
 	var bn: Node3D = best["node"]
-	_shot(_barrel(main.cs, _popup >= 0.7), bn.position + Vector3(0, 1.0, 0), hit, false)
+	var s := _shot(_barrel(main.cs, _popup >= 0.7), bn, hit, false, best["cov"] if in_cover and best.has("cov") else Vector2.INF)
+	s["who"] = best["id"]
+	s["by"] = "_cap"
+	s["from"] = cap.global_position
+	s["pin"] = 0.8
 	main.cs.gun_fire()
-	best["last"] = cap.global_position
-	supp[best["id"]] = maxf(float(supp.get(best["id"], 0.0)), 0.8)
-	_alert(best)
-	if hit:
-		_hit_raider(best)
 
 
-func _hit_raider(r: Dictionary) -> void:
+## hit: rocked back a step the way the round went, out of the fight for a moment, then away to other cover
+func _hit_raider(r: Dictionary, dir := Vector3.ZERO) -> void:
 	r["hp"] = int(r["hp"]) - 1
 	var cs: CaptainSprite = r["cs"]
+	r["stag"] = 0.75
+	r["stag_v"] = Vector2(dir.x, dir.z).normalized()
+	r["left"] = 0
+	r["back"] = true
+	cs.jolt(Vector2(dir.x, dir.z))
 	if cs.has_move("flinch"):
 		cs.flinch()
 	if int(r["hp"]) <= 0:
@@ -938,62 +934,121 @@ func _crew_out() -> Array:
 	return out
 
 
-func _crew_fire(delta: float) -> void:
-	var hs := alive().filter(func(r): return r["state"] == "alert")
-	if hs.is_empty():
-		return
+## one round from a crew member at raider r. pin = loose fire to keep heads down, into_cover = no clear line, on purpose
+func crew_shot(nm: String, r: Dictionary, pin: bool, into_cover: bool) -> void:
+	var cn: Node3D = play.crew.node_of(nm)
+	var tn: Node3D = r["node"]
+	var cs = play.crew.members()[nm].get("cs")
+	var rl = play.get("roles")
+	var me := Vector2(cn.global_position.x, cn.global_position.z)
+	# cover only helps against fire from the front: from the side (a flank) it is open ground
+	var side := _flanked(r, cn.global_position)
+	var covered := _stance_of(r) == 1 and not side
+	var hit: bool = not into_cover and _rng.randf() < HIT_RAIDER * (0.6 if covered else 1.0) * (1.4 if side else 1.0) * (0.5 if pin else 1.0) * (rl.aim_k(nm) if rl != null else 1.0)
+	if cs is CaptainSprite:
+		cs.facing = (Vector2(tn.position.x, tn.position.z) - me).normalized()
+	var s := _shot(_barrel(cs, not moves.low(nm)) if cs is CaptainSprite else cn.global_position + Vector3(0, 1.4, 0), tn, hit, false, r["cov"] if covered and r.has("cov") else Vector2.INF)
+	s["who"] = r["id"]
+	s["by"] = nm
+	s["from"] = cn.global_position
+	s["pin"] = 3.0 if pin else 0.9
+	if cs is CaptainSprite:
+		cs.gun_fire()
+
+
+## may they shoot now: their fire rule. RETURN FIRE = once the Scour have shot at any of us (the last 20 s)
+func crew_may_fire(nm: String) -> bool:
+	var act := plan_act(nm)
+	if act != "":
+		if plan.has_method("may_fire") and not plan.may_fire(nm):
+			return false
+		if act == "watch":
+			return _clock - float(crew_shot_t.get(nm, -99.0)) < 8.0
+		if act != "cover":
+			return true
+	if tactic != "" or play.crew.weapons_free(nm):
+		return true
+	if crew_fire == "hold":
+		return false
+	if crew_fire == "will":
+		return true
+	for k in crew_shot_t:
+		if _clock - float(crew_shot_t[k]) < 20.0:
+			return true
+	return false
+
+
+# ------------------------------------------------------------------ the plan map's people
+func plan_has(nm: String) -> bool:
+	return plan != null and (plan.goal(nm) != null or String(plan.act(nm)) != "")
+
+
+func plan_act(nm: String) -> String:
+	return String(plan.act(nm)) if plan != null else ""
+
+
+func plan_target(nm: String) -> String:
+	return String(plan.target(nm)) if plan != null else ""
+
+
+## who in the squad makes out this raider right now ("_cap" = the captain): a clear line, 45 m by day
+func sees(id: String) -> Array:
+	var r := _raider_by(id)
+	var out := []
+	if r.is_empty() or r["state"] == "gone":
+		return out
+	var n: Node3D = r["node"]
+	var far := SEE_CREW * range_k()
+	if main.captain.visible and main.captain.global_position.distance_to(n.position) < far and not blocked(main.captain.global_position + Vector3(0, 1.6, 0), n.position, STANCE_H[_stance_of(r)]):
+		out.append("_cap")
 	for nm in _crew_out():
-		var free: bool = tactic != "" or play.crew.weapons_free(nm)     # a fight order or a HUNT / combat stance
-		if crew_fire == "hold" and not free:
-			continue
-		var cd: float = float(crew_shot_t.get("cd_" + nm, 0.0)) - delta
-		crew_shot_t["cd_" + nm] = cd
-		if cd > 0.0:
-			continue
-		if not free and crew_fire == "return" and _clock - float(crew_shot_t.get(nm, -99.0)) > 8.0 and _clock - float(crew_shot_t.get("_cap", -99.0)) > 8.0:
+		var cn: Node3D = play.crew.node_of(nm)
+		if cn.global_position.distance_to(n.position) < far and not blocked(cn.global_position + Vector3(0, 1.6, 0), n.position, STANCE_H[_stance_of(r)]):
+			out.append(nm)
+	return out
+
+
+## the raider this crew member is fighting ("" = nobody)
+func foe_of(nm: String) -> String:
+	return moves.foe_of(nm)
+
+
+## a raider notices someone the plan has sent out: weaker than the captain, hardly at all when they are low or in cover
+func _plan_noticed(r: Dictionary) -> Dictionary:
+	var n: Node3D = r["node"]
+	var best := {}
+	for nm in _crew_out():
+		if not plan_has(nm):
 			continue
 		var cn: Node3D = play.crew.node_of(nm)
-		var gcs = play.crew.members()[nm].get("cs")
-		if gcs is CaptainSprite and gcs.gun_busy():
+		var to := Vector2(cn.global_position.x - n.position.x, cn.global_position.z - n.position.z)
+		var d := to.length()
+		var st := 1 if crew_kneel.has(nm) or crew_pace(nm) == "low" else 0
+		var c := evaluate(cn.global_position, st, float(play.crew._mv.get(nm, 0.0)), n.position)
+		var far: float = SIGHT * range_k()
+		if d > far or d < 0.1 or _fwd(r).dot(to / d) < 0.5 or blocked(n.position + Vector3(0, 1.6, 0), cn.global_position, STANCE_H[st]):
 			continue
-		var eye := cn.global_position + Vector3(0, 1.4, 0)
-		var tgt: Dictionary = {}
-		var bd := RANGE * range_k()
-		var into_cover := false
-		for r in hs:
-			var rn: Node3D = r["node"]
-			var d := Vector2(rn.position.x - cn.global_position.x, rn.position.z - cn.global_position.z).length()
-			if d >= bd:
-				continue
-			var bl := blocked(eye, rn.position, STANCE_H[_stance_of(r)])
-			if not bl or tactic == "suppress":       # suppressing fire goes into their cover on purpose
-				bd = d
-				tgt = r
-				into_cover = bl
-		if tgt.is_empty():
-			continue
-		var rl = play.get("roles")
-		crew_shot_t["cd_" + nm] = COSTS * (0.55 if tactic == "suppress" else 0.9) * (rl.fire_k(nm) if rl != null else 1.0)
-		var tn: Node3D = tgt["node"]
-		var ccs = play.crew.members()[nm].get("cs")
-		if ccs != null:
-			ccs.facing = Vector2(tn.position.x - cn.global_position.x, tn.position.z - cn.global_position.z).normalized()
-			_crew_face[nm] = [ccs.facing, _clock + 0.6]
-		# cover only helps against fire from the front: from the side (a flank) it is open ground
-		var covered := _stance_of(tgt) == 1 and not _flanked(tgt, cn.global_position)
-		var hit: bool = not into_cover and _rng.randf() < HIT_RAIDER * (0.6 if covered else 1.0) * (0.5 if tactic == "suppress" else 1.0) * (rl.aim_k(nm) if rl != null else 1.0)
-		supp[tgt["id"]] = maxf(float(supp.get(tgt["id"], 0.0)), 3.0 if tactic == "suppress" else 0.6)
-		_shot(_barrel(ccs) if ccs is CaptainSprite else eye, tn.position + Vector3(0, 1.0, 0), hit, false)
-		if ccs is CaptainSprite:
-			ccs.gun_fire()
-		if hit:
-			_hit_raider(tgt)
+		var k: float = float(c["seen"]) * (1.0 - d / far) * 1.8 * 0.6
+		if k > 0.05 and k > float(best.get("rate", 0.0)):
+			best = {"rate": k, "at": cn.global_position}
+	return best
 
 
-var _crew_face := {}                ## name -> [the way to their target, until when they keep facing it]
+## how they cover ground: run | walk | low (V3Crew._step asks)
+func crew_pace(nm: String) -> String:
+	if plan != null and plan.has_method("pace") and plan.goal(nm) != null:
+		return String(plan.pace(nm))
+	return "run"
+
+
+## up for a burst, or down between them (V3Crew._step asks once they stand still)
+func crew_low(nm: String) -> bool:
+	return moves.low(nm)
+
+
+## the way to the enemy they are fighting (Vector2.ZERO: nobody). They keep facing it the whole fight.
 func crew_face(nm: String) -> Vector2:
-	var cf: Array = _crew_face.get(nm, [Vector2.ZERO, 0.0])
-	return cf[0] if _clock < float(cf[1]) and not crew_down.has(nm) else Vector2.ZERO
+	return Vector2.ZERO if crew_down.has(nm) else moves.face(nm)
 
 
 func _crew_goes_down(nm: String) -> void:
@@ -1076,8 +1131,11 @@ func lamps() -> Array:
 	if not cleared:
 		var flick := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.010 + 1.3) * sin(Time.get_ticks_msec() * 0.0041)
 		out.append([Vector3(CAMP.x, _y(CAMP.x, CAMP.y) + 0.6, CAMP.y), Color(1.0, 0.52, 0.2) * 1.4 * flick, 11.0, 0.35])
+	var lit := 0
 	for f in _flash:
-		out.append([(f[0] as Vector3), Color(1.0, 0.8, 0.5) * 0.9, 3.0, 0.0])
+		if lit < 3:                                   # the phone's lamp list is short: the newest three
+			lit += 1
+			out.append([(f[0] as Vector3), Color(1.0, 0.78, 0.46) * 1.9, 5.0, 0.0])
 	return out
 
 
@@ -1247,8 +1305,16 @@ func in_fight() -> bool:
 	if not fought or cleared:
 		return false
 	for r in alive():
-		if r["state"] == "alert" and Vector2((r["node"] as Node3D).position.x, (r["node"] as Node3D).position.z).distance_to(_cap2()) < 60.0:
+		if r["state"] != "alert":
+			continue
+		var p := Vector2((r["node"] as Node3D).position.x, (r["node"] as Node3D).position.z)
+		if p.distance_to(_cap2()) < 60.0:
 			return true
+		if plan != null:                     # he stays back and watches: it is still his fight
+			for nm in _crew_out():
+				var q: Vector3 = play.crew.node_of(nm).global_position
+				if p.distance_to(Vector2(q.x, q.z)) < 40.0:
+					return true
 	return false
 
 
@@ -1347,7 +1413,7 @@ func set_tactic(t: String) -> String:
 	if not (t in ["", "attack", "flank", "suppress"]):
 		return ""
 	tactic = t
-	_crew_spot.clear()
+	moves.reset()
 	var out := _crew_out()
 	if out.is_empty():
 		return ""
@@ -1359,55 +1425,32 @@ func set_tactic(t: String) -> String:
 	return line
 
 
-## raider at r seen from p: is p off to the side of their cover (more than 60 degrees from the way they face it)?
+## raider at r seen from p: is p round the side of what they hide behind (or, in the open, of the way they face)?
 func _flanked(r: Dictionary, p: Vector3) -> bool:
 	var n: Node3D = r["node"]
-	var face: Vector2 = (r["cs"] as CaptainSprite).facing
-	var to := Vector2(p.x - n.position.x, p.z - n.position.z)
-	return to.length() > 0.5 and absf(rad_to_deg(face.angle_to(to))) > 60.0
+	var me := Vector2(n.position.x, n.position.z)
+	if r["cover"] != null and r.get("cov", Vector2.INF) != Vector2.INF:
+		return not Moves.shields(me, r["cov"], Vector2(p.x, p.z))
+	var to := Vector2(p.x, p.z) - me
+	return to.length() > 0.5 and absf(rad_to_deg((r["cs"] as CaptainSprite).facing.angle_to(to))) > 60.0
 
 
-## where a crew member goes in a fight (null: their own order). Re-picked every 2 s.
+## where a crew member goes now (null: their own order): their place in the plan, else in the fight
 func crew_goal(nm: String) -> Variant:
-	if not in_fight() or crew_down.has(nm):
+	if crew_down.has(nm):
 		crew_kneel.erase(nm)
 		return null
-	var nd: Node3D = play.crew.node_of(nm)
-	if nd == null:
+	if plan != null:
+		var g: Variant = plan.goal(nm)
+		if g != null:
+			return g
+		var act := plan_act(nm)
+		if act != "":
+			return moves.plan_goal(nm, act, plan_target(nm))
+	if not in_fight():
+		crew_kneel.erase(nm)
 		return null
-	var have: Array = _crew_spot.get(nm, [])
-	if not have.is_empty() and _clock - float(have[1]) < 2.0:
-		return have[0]
-	var me := Vector2(nd.global_position.x, nd.global_position.z)
-	# the raider the squad works on: his target, else the nearest alert one
-	var foe: Variant = null
-	var t := _raider_by(target_id)
-	if t.is_empty():
-		var bd := 1e9
-		for r in alive():
-			if r["state"] == "alert":
-				var p := Vector2((r["node"] as Node3D).position.x, (r["node"] as Node3D).position.z)
-				if p.distance_to(me) < bd:
-					bd = p.distance_to(me)
-					t = r
-	if t.is_empty():
-		return null
-	foe = Vector2((t["node"] as Node3D).position.x, (t["node"] as Node3D).position.z)
-	var at: Vector2 = me
-	match tactic:
-		"attack":
-			at = foe + (me - foe).normalized() * 12.0
-		"flank":
-			var side := 1.0 if float(play.crew.SLOT.get(nm, 0.0)) >= 0.0 else -1.0
-			var axis: Vector2 = (_cap2() - foe).normalized()
-			at = foe + axis.rotated(side * PI * 0.5) * 13.0
-		_:
-			at = _cap2() + (me - _cap2()).limit_length(5.0) if tactic == "" else me
-	var sp = _cover_spot(at, foe)
-	var goal := at if sp == null or (sp as Vector2).distance_to(at) > 7.0 else (sp as Vector2)
-	var g3 := Vector3(goal.x, _y(goal.x, goal.y), goal.y)
-	_crew_spot[nm] = [g3, _clock]
-	return g3
+	return moves.goal(nm)
 
 
 # ------------------------------------------------------------------ the save

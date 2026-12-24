@@ -312,6 +312,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		nd.global_position.y = main.ground.height_at(nd.global_position.x, nd.global_position.z)
 		cs.drive(delta, 0.0, 1)          # down in a fight: kneels where they fell until he helps them up
 		return
+	var was_face: Vector2 = cs.facing
 	var goal: Vector3 = _hold_at.get(n, nd.global_position)
 	if _queue.has(n) and not (_queue[n] as Array).is_empty():
 		goal = (_queue[n] as Array)[0]
@@ -355,7 +356,8 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	if rg != null:
 		goal = rg
 		fg = rg
-	if rg == null:
+	var planned: bool = rg == null and cb != null and cb.plan_has(n)      # the plan map placed them: exactly there
+	if rg == null and not planned:
 		goal = _own_spot(n, goal)          # a job spot (the pump, a hurt man) stays put: the others make room
 	else:
 		_goals_now[n] = Vector2(goal.x, goal.z)
@@ -401,6 +403,12 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	elif dist > stop:
 		var far := dist > (5.0 if ord in ["goto", "station"] else 9.0)
 		want = RUN if (far or fg != null) and not careful else WALK
+		if fg != null and rg == null:
+			var pc: String = cb.crew_pace(n)
+			if cur < 0.1 and dist < 1.4 or pc == "walk":
+				want = WALK                  # a step or two: no dash
+			elif pc == "low":
+				want = WALK * 0.7
 		if ord == "goto" and _grp.has(n) and fg == null:
 			# the block: nobody runs ahead of the one with furthest to go, so the shape holds on the way
 			var gf: float = float(_grp_far.get(_grp[n], dist))
@@ -460,13 +468,17 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	if rg != null and rl.kneeling(n):
 		stance = 1                        # down on one knee at the work
 	if cb != null and rg == null:
-		if fg != null and spd == 0.0:
-			stance = 1                    # down in cover
+		if fg != null and spd == 0.0 and cb.crew_low(n):
+			stance = 1                    # down in cover (up again for each burst)
 			cb.crew_kneel[n] = true
 		else:
 			cb.crew_kneel.erase(n)
-	if cb != null and rg == null and cb.crew_face(n) != Vector2.ZERO:
-		cs.facing = cb.crew_face(n)       # just fired: still on target, walking or not
+			if fg != null and cb.crew_pace(n) == "low":
+				stance = 1
+	if cb != null and rg == null and spd < 2.4:      # weapon and body stay on the one they fight; flat out they face where they run
+		var ff: Vector2 = cb.crew_face(n)
+		if ff != Vector2.ZERO:
+			cs.facing = _turn(was_face, ff, delta)
 	cs.steady_gait = true
 	cs.drive(delta, spd, stance)
 
