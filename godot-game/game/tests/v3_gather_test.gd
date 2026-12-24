@@ -42,7 +42,7 @@ func _process(_d) -> bool:
 		ok(acts().get("p:fill", "") == "Fill water 0/5", "a flask: two more drinks (%s)" % acts().get("p:fill", ""))
 		main.ui_press("p:fill")
 		ok(main.play.body.canteen == 5, "filled: canteen and flask (%d)" % main.play.body.canteen)
-		ok(not acts().has("p:fill"), "full: the button goes")
+		ok(acts().get("p:fill", "") == "Drink here", "full: the button lets him drink from the creek (Grigor NOTE 12-24 15:08Z)")
 	if f == 60:
 		print("DONE fails=%d" % fails)
 		quit(1 if fails > 0 else 0)

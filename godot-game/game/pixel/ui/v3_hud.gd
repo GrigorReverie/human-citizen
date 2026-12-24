@@ -20,7 +20,18 @@ const FootScript := preload("res://pixel/ui/v3_foot.gd")
 var main: Node
 var canvas: Control
 var device: Control
-var hidden_t := 0.0                  # PHOTO: everything hidden for a few seconds
+var hidden_t := 0.0                  # PHOTO: everything hidden (PHOTO_HOLD = until a tap in the top right corner)
+## Grigor NOTE 12-24 15:07Z: photo mode "should stay activated until I tap around the top right corner of the screen"
+const PHOTO_HOLD := 1.0e9
+const PHOTO_CORNER := 90.0            # pt from the top right corner that bring the interface back
+
+
+func photo_on() -> void:
+	hidden_t = PHOTO_HOLD
+
+
+func photo_off() -> void:
+	hidden_t = 0.0
 
 # fingers: index -> {role, start, pos, t, moved, ...}
 var _touch := {}
@@ -137,7 +148,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_dpr_t -= delta
 	_measure()
-	if hidden_t > 0.0:
+	if hidden_t > 0.0 and hidden_t < PHOTO_HOLD:
 		hidden_t -= delta
 	_ring_t = move_toward(_ring_t, 1.0 if ring_open else 0.0, delta * 8.0)
 	_layout()
@@ -190,7 +201,8 @@ func _layout() -> void:
 	if ring_open or device.is_open() or (squad != null and squad.cmd):
 		return
 	# photo: a faint camera top right, one tap hides the HUD for the picture (Grigor 12-23: not behind a menu)
-	_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 26), "r": pt * 15, "icon": "camera"})
+	# under the test page's NOTE button (Grigor NOTE 12-24 15:07Z: "hidden by the notes button. Move it down a bit")
+	_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 66), "r": pt * 15, "icon": "camera"})
 	var acts: Array = main.ui_actions() if main.has_method("ui_actions") else []
 	var main_r := pt * 33
 	var mc := Vector2(vs.x - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
@@ -467,6 +479,13 @@ func _down(i: int, p: Vector2) -> void:
 		_up(i, _touch[i]["pos"])
 	var t := {"role": "", "start": p, "pos": p, "t": 0.0, "moved": 0.0, "ms": Time.get_ticks_msec()}
 	_touch[i] = t
+	if hidden_t >= PHOTO_HOLD:
+		# photo mode: the picture is his; only the top right corner brings the interface back, every other touch is
+		# swallowed (so framing taps don't walk him off)
+		t["role"] = "photo"
+		if p.x > vsize().x - V3Style.pt(PHOTO_CORNER) and p.y < safe_top + V3Style.pt(PHOTO_CORNER):
+			photo_off()
+		return
 	for ti in _toasts.size():
 		if float(_toasts[ti][1]) > 0.15 and (_toasts[ti][2] as Rect2).grow(V3Style.pt(4)).has_point(p):
 			t["role"] = "toast"            # a tap on a message lets it go
@@ -1454,19 +1473,22 @@ func _draw_stick(c) -> void:
 		return                               # Action: the two thumb rings are drawn with the bar (v3_foot.gd)
 	if not stick_on and _ctl() != null and _ctl().taps_go() and _ctl().mover() != "air":
 		# tap-to-go: no stick ring, just the word until he has tapped somewhere
-		if not _ctl().used and not ring_open and not device.is_open() and not (squad != null and squad.cmd) and not main.get("aboard_parked"):
+		if not _ctl().used and not _ctl().hint_done and not ring_open and not device.is_open() and not (squad != null and squad.cmd) and not main.get("aboard_parked"):
 			var vs0 := vsize()
-			var al0 := 0.55 + 0.25 * sin(_t * 2.4)
+			_ctl().hint_seen(get_process_delta_time())
+			var al0 := (0.55 + 0.25 * sin(_t * 2.4)) * clampf((_ctl().HINT_S - _ctl().hint_t) / 2.0, 0.0, 1.0)
 			var hy := V3Style.pt(150) if main.flight.phase == "air" else V3Style.pt(72)     # above the flight pills
 			V3Style.caps(c, Vector2(0, vs0.y - safe_bottom - hy), "TAP TO WALK · DOUBLE TAP TO RUN · HOLD FOR ACTIONS" if _ctl().mover() == "foot" else "TAP THE LAND TO GO THERE", 8, V3Style.a(V3Style.TEXT, 0.7 * al0), HORIZONTAL_ALIGNMENT_CENTER, vs0.x)
 		return
 	if not stick_on:
 		# until he first uses it: a quiet ring where a left thumb naturally lands, with a word
-		if stick_used or ring_open or device.is_open():
+		if stick_used or ring_open or device.is_open() or (_ctl() != null and _ctl().hint_done):
 			return
 		var vs := vsize()
 		var o := Vector2(V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R)
-		var al := 0.55 + 0.25 * sin(_t * 2.4)
+		if _ctl() != null:
+			_ctl().hint_seen(get_process_delta_time())
+		var al := (0.55 + 0.25 * sin(_t * 2.4)) * (clampf((_ctl().HINT_S - _ctl().hint_t) / 2.0, 0.0, 1.0) if _ctl() != null else 1.0)
 		c.draw_circle(o, R, Color(0.11, 0.125, 0.14, 0.22 * al))
 		c.draw_arc(o, R, 0, TAU, 64, V3Style.a(V3Style.TEXT, 0.35 * al), maxf(1.0, V3Style.pt(1)), true)
 		c.draw_circle(o, V3Style.pt(17), V3Style.a(V3Style.TEXT, 0.16 * al))
@@ -1835,7 +1857,7 @@ func _draw_status(c) -> void:
 		return
 	var vs := vsize()
 	var x := vs.x - V3Style.pt(12)
-	var y := safe_top + V3Style.pt(48)          # under the faint photo camera
+	var y := safe_top + V3Style.pt(90)          # under the faint photo camera
 	var lines := []
 	if pl.combat != null and String(pl.combat.status) != "relaxed":
 		var st := String(pl.combat.status)
