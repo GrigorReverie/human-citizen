@@ -40,6 +40,11 @@ static func fly_time(a: Vector3, b: Vector3) -> float:
 	return clampf(a.distance_to(b) / SPEED, 0.08, 0.5)
 
 
+## anything still going on or left on screen
+func busy() -> bool:
+	return _drawn or not (_puffs.is_empty() and _bits.is_empty())
+
+
 func clear() -> void:
 	_puffs.clear()
 	_bits.clear()

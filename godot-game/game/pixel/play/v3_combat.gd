@@ -386,12 +386,55 @@ func _stance_of(r: Dictionary) -> int:
 
 
 # ------------------------------------------------------------------ the frame
+## Far from the camp with nothing going on it rests: four looks a second are plenty, and a flight over the forest gets the
+## time back (12-24). Anything near or in the air wakes it in the same frame.
+const NAP_R := AWAKE_R + 100.0
+const NAP_S := 0.25
+var _nap := 0.0                     ## s slept since the last look
+
 func _process(delta: float) -> void:
 	if main == null or not _built:
 		return
-	_clock += delta
+	if _quiet():
+		_nap += delta
+		if _nap >= NAP_S:
+			var d := _nap
+			_nap = 0.0
+			_frame(d, d)
+		return
+	var slept := _nap + delta
+	_nap = 0.0
+	_frame(delta, slept)
+
+
+func _quiet() -> bool:
+	if plan != null or _reload > 0.0 or _cap_cd > 0.0 or _popup > 0.0 or not (shots.is_empty() and trails.is_empty() and _flash.is_empty() and supp.is_empty()):
+		return false
+	var cap: Node3D = main.captain
+	if cap.visible and (status == "combat" or _off_camp(cap) < NAP_R):
+		return false
+	var eye: Node3D = main.rig.target                 # in the ship or the rover: what the view follows
+	if eye != null and _off_camp(eye) < NAP_R:
+		return false
+	if fx != null and fx.busy():
+		return false
+	if fought:                                        # (before the first shot, nobody at the camp moves when he is this far off)
+		for r in raiders:
+			if r["state"] == "warn" or r["state"] == "alert":
+				return false
+	return true
+
+
+func _off_camp(n: Node3D) -> float:
+	var p := n.global_position
+	return Vector2(p.x - CAMP.x, p.z - CAMP.y).length()
+
+
+## delta: how far things move on; since: how long ago the last look was (longer on waking up)
+func _frame(delta: float, since: float) -> void:
+	_clock += since
 	var cp: Vector3 = main.captain.global_position
-	_cap_v = Vector2(cp.x - _cap_last.x, cp.z - _cap_last.z).length() / maxf(delta, 0.001)
+	_cap_v = Vector2(cp.x - _cap_last.x, cp.z - _cap_last.z).length() / maxf(since, 0.001)
 	_cap_last = cp
 	_cap_cd = maxf(0.0, _cap_cd - delta)
 	_popup = maxf(0.0, _popup - delta)
