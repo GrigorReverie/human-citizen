@@ -76,7 +76,7 @@ global uniform sampler2D ss_b;
 // Moving lights (shadow tier 3 for lamps): the nearest few lamps that move (flashlight, landing lights, headlights),
 // picked each frame by MovingLights (scripts/moving_lights.gd). Each lamp traces the same height buffer as the sun,
 // but only inside its own beam, so it costs nothing where it does not shine. Still lamps get baked with the world.
-global uniform vec4 lamp_on;          // x number of lamps in use (0..4)
+global uniform vec4 lamp_on;          // x number of lamps in use (0..8; 4..7 never trace shadows)
 global uniform vec4 lp0;              // lamp position (world), range (m)
 global uniform vec4 lp1;
 global uniform vec4 lp2;
@@ -89,6 +89,20 @@ global uniform vec4 lc0;              // colour x power, w: cos of the inner edg
 global uniform vec4 lc1;
 global uniform vec4 lc2;
 global uniform vec4 lc3;
+// 12-24 (Grigor NOTE "not all my crew has their flashlight visible"): 4 more places for lamps that cast no shadow
+// (the squad's flashlights, or a lamp past the shadow budget), so every torch on screen lights
+global uniform vec4 lp4;
+global uniform vec4 lp5;
+global uniform vec4 lp6;
+global uniform vec4 lp7;
+global uniform vec4 ld4;
+global uniform vec4 ld5;
+global uniform vec4 ld6;
+global uniform vec4 ld7;
+global uniform vec4 lc4;
+global uniform vec4 lc5;
+global uniform vec4 lc6;
+global uniform vec4 lc7;
 
 
 float hf_dec(vec2 rg) {
@@ -564,6 +578,18 @@ vec3 lamp_light(vec3 wp, vec3 n) {
 	}
 	if (lamp_on.x > 3.5) {
 		sum += lamp_one(wp, n, lp3, ld3, lc3);
+	}
+	if (lamp_on.x > 4.5) {
+		sum += lamp_one(wp, n, lp4, ld4, lc4);
+		if (lamp_on.x > 5.5) {
+			sum += lamp_one(wp, n, lp5, ld5, lc5);
+		}
+		if (lamp_on.x > 6.5) {
+			sum += lamp_one(wp, n, lp6, ld6, lc6);
+		}
+		if (lamp_on.x > 7.5) {
+			sum += lamp_one(wp, n, lp7, ld7, lc7);
+		}
 	}
 	return sum;
 }
