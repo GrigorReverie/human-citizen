@@ -1789,8 +1789,6 @@ func _make_hud() -> void:
 	add_child(hud)
 	hud.setup(self)
 	hud.mark_style = String(opts.get("marks", "glint"))     # link marks=glint|tick|badge (the look is Grigor's pick)
-	if hud.squad != null:
-		hud.squad.cover_style = String(opts.get("cover", "edge"))   # link cover=edge|dot|shield
 	flight_ring = (load("res://pixel/ui/v3_flight_ring.gd") as GDScript).new()
 	flight_ring.name = "FlightRing"
 	flight_ring.main = self

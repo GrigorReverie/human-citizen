@@ -1539,6 +1539,17 @@ func _draw_marks(c) -> void:
 			_quiet_mark(c, sp, cam.unproject_position(pos - Vector3(0, 1.0, 0)), al, String(m["key"]))
 			_marks_drawn.append([m["key"], sp, r, near])
 			continue
+		if mark_style != "badge":
+			# in reach: just the small icon with a soft shadow, no disc (it reads, it doesn't shout)
+			var ic2 := _mark_icon(String(m.get("icon", "more")))
+			var bob := sin(Time.get_ticks_msec() / 600.0) * V3Style.pt(0.8)
+			V3Style.icon(c, ic2, sp + Vector2(V3Style.pt(0.8), V3Style.pt(1.2) + bob), 10, Color(0, 0, 0, 0.45))
+			V3Style.icon(c, ic2, sp + Vector2(0, bob), 10, V3Style.a(V3Style.AMBER, 0.95))
+			var prog2: float = float(m.get("ring", 0.0))
+			if prog2 > 0.001:
+				c.draw_arc(sp, V3Style.pt(9), -PI * 0.5, -PI * 0.5 + TAU * clampf(prog2, 0.0, 1.0), 40, V3Style.AMBER, maxf(1.0, V3Style.pt(1.6)), true)
+			_marks_drawn.append([m["key"], sp, r, near])
+			continue
 		c.draw_circle(sp + Vector2(0, V3Style.pt(1.5)), r + V3Style.pt(1), Color(0, 0, 0, 0.3 * al))
 		c.draw_circle(sp, r, V3Style.a(V3Style.SMOKE, 0.86 * al))
 		c.draw_arc(sp, r, 0, TAU, 32, V3Style.a(V3Style.AMBER if near else V3Style.HAIRLINE, al), maxf(1.0, V3Style.pt(1.2)), true)

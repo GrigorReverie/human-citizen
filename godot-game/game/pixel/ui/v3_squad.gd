@@ -61,7 +61,7 @@ var chips: Array = []                # [[id, label, Rect2]] STANCE / FIRE / FORM
 var title_r := Rect2()
 var detail_r := Rect2()              # the one picked member's details (empty: none or several picked)
 var staged := {}                     # a drag order on the land: {at: Vector3, face: Vector2 (x, z), n, spread, sp, len}
-var cover_style := "edge"
+var cover_style := ""                 # "" = read the link's cover= once (default edge)
 var covers: Array = []               # [Vector3] cover markers in Command
 var _cov_t := 0.0
 var _t := 0.0
@@ -1162,6 +1162,9 @@ func _draw_cmd_world(c) -> void:
 	# cover markers (Grigor 12-24 05:30Z: "the blue icons that appear when taking cover are a little bit too intrusive"):
 	# "edge" = a short teal line on the ground at the cover's foot, like light on its edge; "dot" = one small teal dot;
 	# "shield" = the old filled shield. Link cover=edge|dot|shield.
+	if cover_style == "":
+		var o = m.get("opts")
+		cover_style = String(o.get("cover", "edge")) if o is Dictionary else "edge"
 	for cv in covers:
 		var s := cam.unproject_position(cv)
 		if cover_style == "edge":
