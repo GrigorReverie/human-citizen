@@ -1,0 +1,265 @@
+class_name V3PlanPreview
+extends RefCounted
+## THE PREVIEW of a plan (Grigor 12-24 06:00Z: "make it a preview of what they think is going to happen. We can just kind
+## of game it out"). A small fight on paper, played on the plan map (pixel/ui/v3_plan.gd). Nothing in the real game
+## moves for it.
+##  - It is the crew's best guess: only raiders somebody has seen are in it, so the real fight can still surprise him.
+##  - No dice: each shot takes its average off, so the same plan always plays the same and a change shows what it did.
+##  - It uses the real fight's numbers (V3Combat: range, chances, health) and its real cover and sight lines.
+##  - It stops after each phase and waits for next(), like the real thing.
+##  - The medic stays back unless he drew a way (Grigor 12-24 06:03Z).
+
+const RUN := 4.6                     # m/s (V3Crew.RUN)
+const RAIDER_RUN := 4.0
+const PIN_REACH := 1.2               # x range: firing into their cover from further off
+const STEP := 0.05
+const LOOKS := 0.3                   # s between looks who sees whom
+const TOO_LONG := 45.0               # s after the last signal: it won't be settled like this
+
+var run: V3PlanRun
+var cb
+var crew := {}                       # name -> {pos, face, hp (0..1), legs, act, tgt, cd, moved}
+var foes := {}                       # id -> {pos, face, hp, state, cd, supp, cover, name}
+var shots: Array = []                # [{a, b, t, hostile, hit}]
+var phase := 0
+var last := 0
+var over := 0                        # 1 = they give up, -1 = the squad is down
+var ended := false
+var _t := 0.0
+var _left := 0.0
+var _since := 0.0
+var _rest := 0.0
+var _look := 0.0
+var _sees := {}                      # "name|id" -> a clear line between them
+var _reach := 16.0
+
+
+func _init(r: V3PlanRun) -> void:
+	run = r
+	cb = r.combat()
+	_reach = cb.RANGE * cb.range_k()
+	last = r.used() - 1
+	var steps := r.steps()
+	for n in r.people():
+		crew[n] = {"pos": r.from(n, 0), "face": Vector2(0, -1), "hp": 1.0 - float(cb.crew_hits.get(n, 0)) / cb.CREW_HP,
+			"legs": steps.get(n, []), "act": "cover", "tgt": "", "cd": 0.3 + 0.17 * crew.size(), "moved": false}
+	for id in r.foes():
+		var f: Dictionary = r.spotted[id]
+		foes[id] = {"pos": f["pos"], "face": f["face"], "hp": float(f["hp"]) / cb.RAIDER_HP, "state": f["state"], "cd": 0.8 + 0.3 * foes.size(),
+			"supp": 0.0, "cover": null, "name": f["name"]}
+
+
+func next_phase() -> int:
+	return phase + 2 if phase < last and over == 0 else 0
+
+
+func next() -> void:
+	if next_phase() > 0:
+		phase += 1
+		_since = 0.0
+
+
+func up(n: String) -> bool:
+	return float(crew[n]["hp"]) > 0.001
+
+
+func on_way(n: String) -> bool:
+	var l: Array = crew[n]["legs"]
+	return not l.is_empty() and int(l[0]["k"]) <= phase
+
+
+func phase_done() -> bool:
+	return not crew.keys().any(func(n): return up(n) and on_way(n))
+
+
+func standing() -> Array:
+	return foes.keys().filter(func(id): return foes[id]["state"] != "yield")
+
+
+func hot() -> bool:
+	return foes.values().any(func(f): return f["state"] == "alert")
+
+
+## how it went, in a few words
+func verdict() -> String:
+	var down := crew.keys().filter(func(n): return not up(n)).size()
+	var hurt := crew.keys().filter(func(n): return up(n) and float(crew[n]["hp"]) < 0.65).size()
+	var left := standing().size()
+	var t := "CAMP TAKEN" if left == 0 else ("%d LEFT" % left if down + hurt > 0 else "%d RAIDER%s LEFT" % [left, "S" if left > 1 else ""])
+	if down > 0:
+		return t + " · %d DOWN" % down
+	return t + " · %d HURT" % hurt if hurt > 0 else t
+
+
+func step(delta: float) -> void:
+	for s in shots:
+		s["t"] += delta
+	shots = shots.filter(func(s): return s["t"] < 0.4)
+	if ended:
+		return
+	_left += delta
+	while _left >= STEP and not ended:       # always the same steps, whatever the phone's frame rate
+		_left -= STEP
+		_step(STEP)
+
+
+func _step(d: float) -> void:
+	_t += d
+	_since += d
+	_look -= d
+	if _look <= 0.0:
+		_look = LOOKS
+		_who_sees()
+	for n in crew:
+		if up(n):
+			_member(n, crew[n], d)
+	for id in foes:
+		_raider(id, foes[id], d)
+	var left := standing()
+	if left.is_empty() and not foes.is_empty():
+		over = 1
+	elif not crew.keys().any(func(n): return up(n)):
+		over = -1
+	_rest = _rest + d if phase == last and phase_done() and not hot() else 0.0
+	if over != 0 or _rest > 2.0 or phase == last and _since > TOO_LONG:
+		ended = true
+
+
+func _who_sees() -> void:
+	_sees = {}
+	for n in crew:
+		for id in foes:
+			var a: Vector2 = crew[n]["pos"]
+			var b: Vector2 = foes[id]["pos"]
+			_sees[n + "|" + id] = a.distance_to(b) < V3PlanRun.SEE and not cb.blocked(run._v3(a) + Vector3(0, 1.4, 0), run._v3(b), 1.8)
+
+
+func _go(u: Dictionary, to: Vector2, v: float) -> bool:
+	var d: Vector2 = to - u["pos"]
+	if d.length() > 0.05:
+		u["face"] = d.normalized()
+	if d.length() <= v:
+		u["pos"] = to
+		return true
+	u["pos"] += d.normalized() * v
+	return false
+
+
+func _covered(p: Vector2, shooter: Vector2) -> bool:
+	for c in cb._cov(p, 3.0):
+		var cp: Vector2 = c["pos"]
+		if p.distance_to(cp) < float(c["r"]) + 1.5 and (cp - p).dot(shooter - p) > 0.0:
+			return true
+	return false
+
+
+func _member(n: String, u: Dictionary, d: float) -> void:
+	u["cd"] -= d
+	var walking := on_way(n)
+	if walking:
+		u["moved"] = true
+		var leg: Dictionary = u["legs"][0]
+		u["act"] = leg["act"]
+		u["tgt"] = leg["tgt"]
+		if _go(u, leg["pts"][leg["i"]], RUN * d):
+			leg["i"] += 1
+			if leg["i"] >= (leg["pts"] as Array).size():
+				(u["legs"] as Array).pop_front()
+	if n == V3PlanRun.MEDIC and not u["moved"]:
+		return                                   # stays back
+	# who to fire at: the one he picked, else the nearest in a clear line
+	var best := ""
+	var bd := INF
+	for id in standing():
+		if _sees.get(n + "|" + id, false):
+			var q: float = (u["pos"] as Vector2).distance_to(foes[id]["pos"])
+			if id == u["tgt"]:
+				q = 0.0
+			if q < bd:
+				bd = q
+				best = id
+	if best == "":
+		if not walking and u["act"] == "rush" and hot():
+			for id in standing():                    # lost sight of them: on toward the last one
+				_go(u, foes[id]["pos"], RUN * 0.6 * d)
+				break
+		return
+	var f: Dictionary = foes[best]
+	var far: float = (u["pos"] as Vector2).distance_to(f["pos"])
+	if not walking and u["act"] == "rush" and far > 6.0:
+		_go(u, f["pos"], RUN * d)
+	var pin: bool = u["act"] == "pin"
+	if u["cd"] > 0.0 or u["act"] == "watch" or far > _reach * (PIN_REACH if pin else 1.0):
+		return
+	if not hot() and (walking or not (u["act"] in ["pin", "rush"])):
+		return                                   # nobody gives the trap away on the way in
+	var rl = run.play.get("roles")
+	var p: float = cb.HIT_RAIDER * (rl.aim_k(n) if rl != null else 1.0) * (0.5 if walking else 1.0) * (0.5 if pin else 1.0)
+	if _covered(f["pos"], u["pos"]):
+		p *= 0.6
+	f["supp"] = maxf(f["supp"], 3.0 if pin else 0.6)
+	u["cd"] = cb.COSTS * (0.55 if pin else 0.9) * (rl.fire_k(n) if rl != null else 1.0)
+	_fire(u, f, p / cb.RAIDER_HP, false)
+	if f["hp"] <= 0.001:
+		f["state"] = "yield"
+	for o in foes.values():
+		_alarm(o)
+
+
+func _alarm(f: Dictionary) -> void:
+	if not (f["state"] in ["calm", "warn"]):
+		return
+	f["state"] = "alert"
+	f["cd"] = 1.0
+	var near := Vector2.INF
+	for n in crew:
+		if up(n) and (f["pos"] as Vector2).distance_to(crew[n]["pos"]) < (f["pos"] as Vector2).distance_to(near):
+			near = crew[n]["pos"]
+	var sp = cb._cover_spot(f["pos"], near)
+	if sp != null and not foes.values().any(func(o): return o["cover"] != null and (o["cover"] as Vector2).distance_to(sp) < 1.5):
+		f["cover"] = sp
+
+
+func _raider(id: String, f: Dictionary, d: float) -> void:
+	f["supp"] = maxf(0.0, float(f["supp"]) - d)
+	if f["state"] == "yield":
+		return
+	if f["state"] != "alert":
+		for n in crew:
+			var u: Dictionary = crew[n]
+			var notice := 7.0 if u["act"] == "watch" else (13.0 if u["act"] == "rush" else 9.0)
+			if up(n) and (u["pos"] as Vector2).distance_to(f["pos"]) < notice and _sees.get(n + "|" + id, false):
+				for o in foes.values():
+					_alarm(o)
+				return
+		return
+	if f["cover"] != null and not _go(f, f["cover"], RAIDER_RUN * d):
+		return
+	f["cd"] -= d
+	if f["cd"] > 0.0:
+		return
+	var best := ""
+	var bd := _reach
+	for n in crew:
+		var q: float = (crew[n]["pos"] as Vector2).distance_to(f["pos"])
+		if up(n) and q < bd and _sees.get(n + "|" + id, false):
+			bd = q
+			best = n
+	if best == "":
+		return
+	var rl = run.play.get("roles")
+	var u: Dictionary = crew[best]
+	var p: float = cb.HIT_RAIDER * (rl.hit_k(best) if rl != null else 1.0) * (0.3 if f["supp"] > 0.0 else 1.0)
+	if _covered(u["pos"], f["pos"]) and not on_way(best):
+		p *= 0.6
+	f["cd"] = cb.COSTS
+	_fire(f, u, p / cb.CREW_HP, true)
+
+
+func _fire(a: Dictionary, b: Dictionary, dmg: float, hostile: bool) -> void:
+	var hp: float = b["hp"]
+	b["hp"] = maxf(0.0, hp - dmg)
+	var hit := ceili(hp * 4.0 - 0.001) != ceili(b["hp"] * 4.0 - 0.001)
+	var miss := Vector2.ZERO if hit else Vector2(sin(_t * 37.0), cos(_t * 53.0)) * 0.9
+	a["face"] = ((b["pos"] as Vector2) - a["pos"]).normalized()
+	shots.append({"a": a["pos"], "b": b["pos"] + miss, "t": 0.0, "hostile": hostile, "hit": hit})
