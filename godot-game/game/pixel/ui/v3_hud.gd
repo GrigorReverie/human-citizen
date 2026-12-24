@@ -205,7 +205,7 @@ func _layout() -> void:
 				"off": a.get("off", false), "busy": a.get("busy", false)})
 			continue
 		# small ones on an arc round the main button, from its left side up and over
-		var small_r := pt * 23
+		var small_r := pt * 25       # design system: small buttons r 25 (labels fit inside)
 		var ang: float = [PI, PI * 1.25, PI * 1.5, PI * 0.82][k % 4]
 		if drv:
 			ang = [PI, PI * 0.82, PI * 1.18, PI * 0.68][k % 4]
@@ -1387,12 +1387,28 @@ func _draw_small(c, b: Dictionary) -> void:
 	c.draw_circle(cc, r, V3Style.a(V3Style.GLASS if down else V3Style.SMOKE, 0.86))
 	c.draw_arc(cc, r, 0, TAU, 40, V3Style.a(V3Style.AMBER if down else V3Style.HAIRLINE, 0.95), maxf(1.0, V3Style.pt(1)), true)
 	var ic := V3Style.DIM_TEXT if off else (V3Style.AMBER if down else V3Style.TEXT)
-	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(4)), 16, V3Style.a(ic, 0.5 if off else 1.0))
+	var two := String(b["label"]).get_slice(": ", String(b["label"]).get_slice_count(": ") - 1).contains(" ")
+	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(9 if two else 6)), 16, V3Style.a(ic, 0.5 if off else 1.0))
 	var lb := String(b["label"])
 	if lb.contains(": "):
 		lb = lb.get_slice(": ", 1)               # "SQUAD: SUPPRESS" -> "SUPPRESS": the group shows round it already
-	V3Style.caps_fit(c, Vector2(cc.x - r - V3Style.pt(4), cc.y + V3Style.pt(14)), lb, 10, V3Style.a(ic, 0.5 if off else 0.95),
-		r * 2.0 + V3Style.pt(8), 600)
+	# inside the ring (Grigor's recording 12-24: GEAR UP, RAMP DOWN, ENGINES OFF spilled out): the chord at the label's
+	# height is the room; caps_fit narrows the letters (never smaller type) until it fits
+	var lc := V3Style.a(ic, 0.5 if off else 0.95)
+	var ly := V3Style.pt(11)
+	var room := 2.0 * sqrt(maxf(r * r - ly * ly, 0.0)) - V3Style.pt(4)
+	var words := lb.split(" ", false)
+	if words.size() >= 2 and V3Style.font(600, 88.0, 0.0).get_string_size(lb.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1,
+			int(round(V3Style.pt(V3Style.size_of(10))))).x > room:
+		# too long for one line even a little narrowed: two short lines (RAMP / DOWN) beat squeezed letters
+		var l1 := V3Style.pt(8)
+		var l2 := V3Style.pt(18)
+		var room1 := 2.0 * sqrt(maxf(r * r - l1 * l1, 0.0)) - V3Style.pt(4)
+		var room2 := 2.0 * sqrt(maxf(r * r - l2 * l2, 0.0)) - V3Style.pt(4)
+		V3Style.caps_fit(c, Vector2(cc.x - room1 * 0.5, cc.y + l1), words[0], 10, lc, room1, 600)
+		V3Style.caps_fit(c, Vector2(cc.x - room2 * 0.5, cc.y + l2), " ".join(words.slice(1)), 10, lc, room2, 600)
+	else:
+		V3Style.caps_fit(c, Vector2(cc.x - room * 0.5, cc.y + ly), lb, 10, lc, room, 600)
 
 
 func _draw_rocker(c, b: Dictionary) -> void:
