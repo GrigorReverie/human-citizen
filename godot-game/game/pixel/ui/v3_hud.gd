@@ -488,7 +488,7 @@ func _down(i: int, p: Vector2) -> void:
 					to["role"] = "pinch"
 					t["role"] = "pinch"
 					squad.cancel()
-					_pinch = {"a": other, "b": i, "d": maxf(p.distance_to(to["pos"]), 1.0)}
+					_pinch = {"a": other, "b": i, "d": maxf(p.distance_to(to["pos"]), 1.0), "d0": maxf(p.distance_to(to["pos"]), 1.0)}
 					return
 			t["role"] = "cmd"
 			return
@@ -540,7 +540,7 @@ func _down(i: int, p: Vector2) -> void:
 					_end_hstick()
 				_touch[other]["role"] = "pinch"
 				t["role"] = "pinch"
-				_pinch = {"a": other, "b": i, "d": maxf(p.distance_to(_touch[other]["pos"]), 1.0)}
+				_pinch = {"a": other, "b": i, "d": maxf(p.distance_to(_touch[other]["pos"]), 1.0), "d0": maxf(p.distance_to(_touch[other]["pos"]), 1.0)}
 				return
 		if p.x > vsize().x * 0.5:
 			if not hstick_on:
@@ -554,11 +554,21 @@ func _down(i: int, p: Vector2) -> void:
 		# tap-to-go: a second finger while the first has hardly moved = a pinch too
 		_touch[go]["role"] = "pinch"
 		t["role"] = "pinch"
-		_pinch = {"a": go, "b": i, "d": maxf(p.distance_to(_touch[go]["pos"]), 1.0)}
+		_pinch = {"a": go, "b": i, "d": maxf(p.distance_to(_touch[go]["pos"]), 1.0), "d0": maxf(p.distance_to(_touch[go]["pos"]), 1.0)}
 		return
 	if _ctl() != null and _ctl().taps_go() and _ctl().mover() not in ["", "air"] and not stick_on:
 		t["role"] = "go"                   # tap the land = go there; keep the finger down and drag = lead him
 		return
+	# Action: a second finger close to a look thumb that has hardly moved = a pinch / two-finger look too
+	for other in _touch:
+		var to2: Dictionary = _touch[other]
+		if other != i and to2["role"] == "look" and float(to2["moved"]) < V3Style.pt(18) and (to2["pos"] as Vector2).distance_to(p) < vsize().x * 0.45:
+			if foot != null and foot.has_method("end_look"):
+				foot.end_look()
+			to2["role"] = "pinch"
+			t["role"] = "pinch"
+			_pinch = {"a": other, "b": i, "d": maxf(p.distance_to(to2["pos"]), 1.0), "d0": maxf(p.distance_to(to2["pos"]), 1.0)}
+			return
 	if foot != null and foot.action() and p.x > vsize().x * 0.5 and not foot.look_on:
 		t["role"] = "look"                 # Action: the right thumb is the look stick (V2)
 		foot.start_look(i, p)
@@ -573,7 +583,7 @@ func _down(i: int, p: Vector2) -> void:
 		_end_stick()
 		ta["role"] = "pinch"
 		t["role"] = "pinch"
-		_pinch = {"a": a, "b": i, "d": maxf(p.distance_to(ta["pos"]), 1.0)}
+		_pinch = {"a": a, "b": i, "d": maxf(p.distance_to(ta["pos"]), 1.0), "d0": maxf(p.distance_to(ta["pos"]), 1.0)}
 	else:
 		t["role"] = "world"
 
@@ -727,6 +737,13 @@ func _up(i: int, p: Vector2) -> void:
 					_press(id)
 		"pinch":
 			# one finger up ends it; the other stays inert until it lifts (it must not start a walk)
+			var rg = main.get("rig")
+			if rg != null and rg.get("look_held") != null:
+				rg.look_held = false
+				# a quick two-finger tap (no drag, no pinch): the view comes home to him at once
+				var quick: bool = Time.get_ticks_msec() - int(_pinch.get("ms0", t["ms"])) < 350 and float(_pinch.get("go", 0.0)) < V3Style.pt(10)
+				if quick and Time.get_ticks_msec() - int(t["ms"]) < 400 and absf(float(_pinch.get("d", 1.0)) - float(_pinch.get("d0", _pinch.get("d", 1.0)))) < V3Style.pt(16):
+					rg.look_home()
 			var other: int = _pinch.get("b", -1) if _pinch.get("a", -1) == i else _pinch.get("a", -1)
 			if _touch.has(other):
 				_touch[other]["role"] = "held"
@@ -1515,6 +1532,13 @@ func _draw_marks(c) -> void:
 				sp.x = q.x + r * 2.4
 		placed.append(sp)
 		var al := 1.0 if near else clampf(1.0 - (d - reach) / (reach * 1.2), 0.25, 0.6)
+		if not near and mark_style != "badge":
+			# Grigor 12-24 05:30Z: "the icons for searching stuff are a little bit too intrusive". Out of reach the
+			# thing only catches the light (glint) or carries a small mark on the ground (tick); the badge with its
+			# icon comes up once he's close enough to use it.
+			_quiet_mark(c, sp, cam.unproject_position(pos - Vector3(0, 1.0, 0)), al, String(m["key"]))
+			_marks_drawn.append([m["key"], sp, r, near])
+			continue
 		c.draw_circle(sp + Vector2(0, V3Style.pt(1.5)), r + V3Style.pt(1), Color(0, 0, 0, 0.3 * al))
 		c.draw_circle(sp, r, V3Style.a(V3Style.SMOKE, 0.86 * al))
 		c.draw_arc(sp, r, 0, TAU, 32, V3Style.a(V3Style.AMBER if near else V3Style.HAIRLINE, al), maxf(1.0, V3Style.pt(1.2)), true)
@@ -1524,6 +1548,31 @@ func _draw_marks(c) -> void:
 		if prog > 0.001:
 			c.draw_arc(sp, r + V3Style.pt(3.5), -PI * 0.5, -PI * 0.5 + TAU * clampf(prog, 0.0, 1.0), 40, V3Style.AMBER, maxf(1.0, V3Style.pt(2)), true)
 		_marks_drawn.append([m["key"], sp, r, near])
+
+
+## the out-of-reach look of a thing to use: "glint" (a small twinkle on it, now and then), "tick" (a short amber dash
+## on the ground under it), or "badge" (the old round icon, always). Link marks=glint|tick|badge.
+var mark_style := "glint"
+
+
+func _quiet_mark(c, sp: Vector2, foot: Vector2, al: float, key: String) -> void:
+	var pt := V3Style.pt(1)
+	var col := V3Style.AMBER
+	match mark_style:
+		"tick":
+			var w := pt * 7
+			c.draw_line(foot + Vector2(-w, 0), foot + Vector2(w, 0), Color(0, 0, 0, 0.35 * al), maxf(1.0, pt * 3.0))
+			c.draw_line(foot + Vector2(-w, 0), foot + Vector2(w, 0), V3Style.a(col, 0.85 * al), maxf(1.0, pt * 1.6))
+		_:
+			# a glint: each thing twinkles on its own beat (every ~2.4 s, 0.5 s long), a faint spark the rest of the time
+			var ph := fmod(Time.get_ticks_msec() / 1000.0 + float(key.hash() % 997) / 997.0 * 2.4, 2.4) / 0.5
+			var k := sin(clampf(ph, 0.0, 1.0) * PI) if ph < 1.0 else 0.0
+			var len := pt * (2.0 + 5.0 * k)
+			var a := (0.35 + 0.65 * k) * maxf(al, 0.5)
+			var wc := Color(1.0, 0.95, 0.8, a)
+			c.draw_line(sp + Vector2(-len, 0), sp + Vector2(len, 0), wc, maxf(1.0, pt * 1.2))
+			c.draw_line(sp + Vector2(0, -len), sp + Vector2(0, len), wc, maxf(1.0, pt * 1.2))
+			c.draw_circle(sp, pt * 1.3, Color(1.0, 0.9, 0.6, minf(1.0, a + 0.2)))
 
 
 ## the gameplay's icon names on the interface's pixel icons
@@ -1898,15 +1947,45 @@ func _draw_nav(c) -> void:
 func _pinch_move() -> void:
 	if _pinch.is_empty() or not _touch.has(_pinch["a"]) or not _touch.has(_pinch["b"]):
 		return
-	var nd := maxf((_touch[_pinch["a"]]["pos"] as Vector2).distance_to(_touch[_pinch["b"]]["pos"]), 1.0)
+	var pa: Vector2 = _touch[_pinch["a"]]["pos"]
+	var pb: Vector2 = _touch[_pinch["b"]]["pos"]
+	var nd := maxf(pa.distance_to(pb), 1.0)
 	var f: float = float(_pinch["d"]) / nd
 	_pinch["d"] = nd
+	# both fingers moving together: drag the view to look ahead (Grigor 12-24 05:45Z), with the pinch in one move
+	var mid := (pa + pb) * 0.5
+	if not _pinch.has("m"):
+		_pinch["m"] = mid
+		_pinch["ms0"] = Time.get_ticks_msec()
+		_pinch["go"] = 0.0
+	var dm: Vector2 = mid - (_pinch["m"] as Vector2)
+	_pinch["m"] = mid
+	_pinch["go"] = float(_pinch["go"]) + dm.length()
+	var rg = main.get("rig")
+	if rg != null and rg.has_method("look_by") and dm.length() > 0.0 and float(_pinch["go"]) > V3Style.pt(10):
+		rg.look_held = true
+		var cam: Camera3D = rg.camera
+		var w0 = _ground_at(cam, mid - dm)
+		var w1 = _ground_at(cam, mid)
+		if w0 != null and w1 != null:
+			rg.look_by(w0 - w1)
 	if absf(f - 1.0) > 0.0005:
 		if main.has_method("view_zoom"):
 			main.view_zoom(f)
 		elif main.rig != null and main.rig.has_method("zoom_by"):
 			main.rig.zoom_by(f)
 
+
+
+## where a screen point meets the flat ground through his feet (good enough for dragging the view)
+func _ground_at(cam: Camera3D, sp: Vector2):
+	var o := cam.project_ray_origin(sp)
+	var dir := cam.project_ray_normal(sp)
+	var gy: float = main.captain.global_position.y if main.get("captain") != null else 0.0
+	if absf(dir.y) < 0.001:
+		return null
+	var k := (gy - o.y) / dir.y
+	return o + dir * k
 
 
 # ------------------------------------------------------------------ driving: steer with one thumb, gas lever with the other

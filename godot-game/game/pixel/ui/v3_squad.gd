@@ -61,6 +61,7 @@ var chips: Array = []                # [[id, label, Rect2]] STANCE / FIRE / FORM
 var title_r := Rect2()
 var detail_r := Rect2()              # the one picked member's details (empty: none or several picked)
 var staged := {}                     # a drag order on the land: {at: Vector3, face: Vector2 (x, z), n, spread, sp, len}
+var cover_style := "edge"
 var covers: Array = []               # [Vector3] cover markers in Command
 var _cov_t := 0.0
 var _t := 0.0
@@ -1158,9 +1159,23 @@ func _draw_cmd_world(c) -> void:
 			continue
 		var sp := cam.unproject_position(nd.global_position)
 		_ellipse(c, sp, pt * 10, pt * 5, V3Style.AMBER, pt * 1.6)
-	# cover markers: teal shields
+	# cover markers (Grigor 12-24 05:30Z: "the blue icons that appear when taking cover are a little bit too intrusive"):
+	# "edge" = a short teal line on the ground at the cover's foot, like light on its edge; "dot" = one small teal dot;
+	# "shield" = the old filled shield. Link cover=edge|dot|shield.
 	for cv in covers:
 		var s := cam.unproject_position(cv)
+		if cover_style == "edge":
+			var w := pt * 9
+			var pulse := 0.7 + 0.3 * sin(_t * 2.2 + cv.x)
+			c.draw_line(s + Vector2(-w, 0), s + Vector2(w, 0), Color(0, 0, 0, 0.3), maxf(1.0, pt * 3.2))
+			c.draw_line(s + Vector2(-w, 0), s + Vector2(w, 0), V3Style.a(V3Style.TEAL, 0.9 * pulse), maxf(1.0, pt * 1.6))
+			c.draw_line(s + Vector2(-w, 0), s + Vector2(-w, -pt * 3), V3Style.a(V3Style.TEAL, 0.9 * pulse), maxf(1.0, pt * 1.4))
+			c.draw_line(s + Vector2(w, 0), s + Vector2(w, -pt * 3), V3Style.a(V3Style.TEAL, 0.9 * pulse), maxf(1.0, pt * 1.4))
+			continue
+		if cover_style == "dot":
+			c.draw_circle(s, pt * 3.2, Color(0, 0, 0, 0.3))
+			c.draw_circle(s, pt * 2.4, V3Style.a(V3Style.TEAL, 0.9))
+			continue
 		var r := pt * 7
 		var pts := PackedVector2Array([s + Vector2(0, -r), s + Vector2(r * 0.9, -r * 0.5), s + Vector2(r * 0.8, r * 0.5), s + Vector2(0, r),
 			s + Vector2(-r * 0.8, r * 0.5), s + Vector2(-r * 0.9, -r * 0.5), s + Vector2(0, -r)])
