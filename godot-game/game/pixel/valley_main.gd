@@ -349,6 +349,7 @@ func _stream() -> void:
 		fc = Vector2(hit.x, hit.z)
 	var view: float = rig.camera.size
 	BraskSprite.view_m = view
+	BraskSprite.focus = fc
 	ground.follow(fc, view)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	pieces.stream(fc, reach, get_process_delta_time())

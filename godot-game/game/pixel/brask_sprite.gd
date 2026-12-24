@@ -30,6 +30,7 @@ var set_name := ""                # the set to draw ("" = hover / cruise by the 
 ## over 40 m) and lets go of its pictures again further out. On the phone it rides in its own small pack (hd_pack),
 ## fetched the first time he zooms in, so the game pack stays under 30 MB.
 static var view_m := 60.0
+static var focus := Vector2(1e9, 1e9)       # the camera's ground point (valley_main): only a rover near it goes close-up
 var hd_data := ""
 var hd_pack := ""
 var _hd := false
@@ -98,7 +99,8 @@ func _use(d: String) -> void:
 func _process(delta: float) -> void:
 	tilt = move_toward(tilt, tilt_goal, delta / 2.0)
 	if hd_data != "" and visible:
-		var want := view_m < (40.0 if _hd else 34.0)
+		var gp := Vector2(global_position.x, global_position.z)
+		var want := view_m < (40.0 if _hd else 34.0) and gp.distance_to(focus) < view_m * 1.3 + 12.0
 		if want and not _hd:
 			var probe := hd_data.get_basename() + "_col.png"
 			if hd_pack == "" or OutfitPack.fetch(hd_pack, probe):
