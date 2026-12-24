@@ -1348,7 +1348,7 @@ func _draw_rocker(c, b: Dictionary) -> void:
 	var top := Rect2(r.position, Vector2(r.size.x, half))
 	var bot := Rect2(r.position + Vector2(0, half), Vector2(r.size.x, half))
 	V3Style.panel(c, r.grow(V3Style.pt(1)), Color(0, 0, 0, 0.22), Color(0, 0, 0, 0.0001), 26)
-	V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.86), V3Style.a(V3Style.HAIRLINE, 0.95), 26)
+	V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, V3Style.GLASS_OVER), V3Style.a(V3Style.HAIRLINE, 0.95), 26)
 	if rocker > 0.0:
 		c.draw_style_box(V3Style.box(V3Style.a(V3Style.AMBER, 0.9), Color(0, 0, 0, 0), 26), top.grow_individual(-V3Style.pt(3), -V3Style.pt(3), -V3Style.pt(3), -V3Style.pt(1)))
 	elif rocker < 0.0:
@@ -1672,17 +1672,17 @@ func _draw_status(c) -> void:
 	var lines := []
 	if pl.combat != null and String(pl.combat.status) != "relaxed":
 		var st := String(pl.combat.status)
-		lines.append([st.to_upper(), "sneak" if st == "sneak" else "target", V3Style.TEAL if st == "sneak" else V3Style.DANGER])
+		lines.append([st.to_upper(), "sneak" if st == "sneak" else "combat", V3Style.TEAL if st == "sneak" else V3Style.DANGER])
 		if pl.combat.has_method("gun"):
 			# the gun readout (gameplay G9): rounds / magazine size · spare magazines
 			var g: Dictionary = pl.combat.gun()
 			if bool(g.get("has", false)) and (st == "combat" or pl.combat.in_fight()):
 				var txt := "RELOADING" if g.get("reloading", false) else "MAG %d/%d · %d" % [int(g.get("mag", 0)), int(g.get("max", 0)), int(g.get("spare", 0))]
-				lines.append([txt, "target", V3Style.AMBER if int(g.get("mag", 0)) <= 3 else V3Style.TEXT, float(g.get("mag", 0)) / maxf(1.0, float(g.get("max", 1)))])
+				lines.append([txt, "mag", V3Style.AMBER if int(g.get("mag", 0)) <= 3 else V3Style.TEXT, float(g.get("mag", 0)) / maxf(1.0, float(g.get("max", 1)))])
 		else:
 			var fi: Dictionary = pl.combat.fight()
 			if st == "combat" and bool(fi.get("gun", false)):
-				lines.append(["RELOADING" if fi.get("reloading", false) else "MAG %d · %d" % [int(fi.get("mag", 0)), int(fi.get("mags", 0))], "target", V3Style.TEXT])
+				lines.append(["RELOADING" if fi.get("reloading", false) else "MAG %d · %d" % [int(fi.get("mag", 0)), int(fi.get("mags", 0))], "mag", V3Style.TEXT])
 	if pl.cave != null and not pl.cave.signal_ok():
 		lines.append(["NO SIGNAL", "ping", V3Style.DIM_TEXT])
 	lines.append_array(cave_meters())
@@ -1751,10 +1751,7 @@ func pick_chip(i: int) -> void:
 
 
 func _chip_hit(p: Vector2) -> int:
-	for k in _chip_rects.size():
-		if (_chip_rects[k] as Rect2).grow(V3Style.pt(5)).has_point(p):
-			return k
-	return -1
+	return V3Style.pick(_chip_rects, p)
 
 
 func _convo_tick(delta: float) -> void:
@@ -1837,7 +1834,7 @@ func _draw_alt(c, b: Dictionary) -> void:
 	var inner := r.grow_individual(0, -V3Style.pt(14), 0, -V3Style.pt(14))
 	var held := _btn_down.has("alt")
 	V3Style.panel(c, r.grow(V3Style.pt(1)), Color(0, 0, 0, 0.22), Color(0, 0, 0, 0.0001), 22)
-	V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.86), V3Style.a(V3Style.AMBER if held else V3Style.HAIRLINE, 0.95), 22)
+	V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, V3Style.GLASS_OVER), V3Style.a(V3Style.AMBER if held else V3Style.HAIRLINE, 0.95), 22)
 	var cx := r.position.x + r.size.x * 0.64
 	var w := maxf(1.0, V3Style.pt(1))
 	c.draw_line(Vector2(cx, inner.position.y), Vector2(cx, inner.end.y), V3Style.a(V3Style.HAIRLINE, 0.9), w)
@@ -2055,7 +2052,7 @@ func _drive_to_main() -> void:
 func _draw_pedal(c, b: Dictionary) -> void:
 	var r: Rect2 = b["rect"]
 	V3Style.panel(c, r.grow(V3Style.pt(1)), Color(0, 0, 0, 0.22), Color(0, 0, 0, 0.0001), 26)
-	V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.86), V3Style.a(V3Style.HAIRLINE, 0.95), 26)
+	V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, V3Style.GLASS_OVER), V3Style.a(V3Style.HAIRLINE, 0.95), 26)
 	var cy := r.get_center().y
 	var half := r.size.y * 0.5 - V3Style.pt(10)
 	# the fill from the middle toward the finger: amber gas, red-ish brake

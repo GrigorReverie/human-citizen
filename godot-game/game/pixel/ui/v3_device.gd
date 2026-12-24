@@ -393,11 +393,13 @@ func touch_up(i: int, p: Vector2) -> void:
 		_pinch = {}
 	if not tap:
 		return
-	if _header_close().grow(V3Style.pt(6)).has_point(p):
+	if V3Style.touch(_header_close()).has_point(p):
 		close()
 		return
-	for t in _tabs():
-		if (t[3] as Rect2).has_point(p):
+	var tabs := _tabs()
+	var tk := V3Style.pick(tabs.map(func(t): return t[3]), p)
+	for t in ([tabs[tk]] if tk >= 0 else []):
+		if true:
 			if t[0] == "scan":
 				scan()
 			else:
@@ -407,8 +409,10 @@ func touch_up(i: int, p: Vector2) -> void:
 				_sel = {}
 			return
 	if tab == "map":
-		for b in _map_buttons():
-			if (b[1] as Rect2).grow(V3Style.pt(4)).has_point(p):
+		var mbs := _map_buttons()
+		var mk := V3Style.pick(mbs.map(func(b): return b[1]), p)
+		for b in ([mbs[mk]] if mk >= 0 else []):
+			if true:
 				match String(b[0]):
 					"plus":
 						span = clampf(span / 1.6, 150.0, 3200.0)
@@ -422,8 +426,9 @@ func touch_up(i: int, p: Vector2) -> void:
 		if _map_rect().has_point(p):
 			_map_tap(p)
 		return
-	for r in _rows:
-		if (r[0] as Rect2).has_point(p):
+	var rk := V3Style.pick(_rows.map(func(r): return r[0]), p)
+	for r in ([_rows[rk]] if rk >= 0 else []):
+		if true:
 			_row(String(r[1]))
 			return
 

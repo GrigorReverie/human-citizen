@@ -124,7 +124,7 @@ func _row_items() -> Array:
 	match cat:
 		"stance":
 			var st := String(pl.combat.status) if pl != null and pl.get("combat") != null else "relaxed"
-			for k in [["relaxed", "relax", "RELAXED"], ["sneak", "sneak", "SNEAK"], ["combat", "target", "COMBAT"]]:
+			for k in [["relaxed", "relax", "RELAXED"], ["sneak", "sneak", "SNEAK"], ["combat", "combat", "COMBAT"]]:
 				out.append(["st:" + k[0], k[1], k[2], st == k[0]])
 			var sp := int(m.get("stance_pick")) if m.get("stance_pick") != null else 0
 			out.append(["pose:0", "person", "STAND", sp == 0])
@@ -155,12 +155,12 @@ func _pack_items() -> Array:
 func hit(p: Vector2) -> String:
 	if sw_r > 0.0 and p.distance_to(sw_c) <= sw_r + V3Style.pt(6):
 		return "sw"
-	for b in bar:
-		if (b[3] as Rect2).grow(V3Style.pt(2)).has_point(p):
-			return "bar:" + String(b[0])
-	for r in row:
-		if (r[3] as Rect2).grow(V3Style.pt(2)).has_point(p):
-			return "row:" + String(r[0])
+	var bk := V3Style.pick(bar.map(func(b): return b[3]), p)
+	if bk >= 0:
+		return "bar:" + String(bar[bk][0])
+	var rk := V3Style.pick(row.map(func(r): return r[3]), p)
+	if rk >= 0:
+		return "row:" + String(row[rk][0])
 	return ""
 
 
