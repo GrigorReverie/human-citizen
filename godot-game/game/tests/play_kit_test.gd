@@ -144,6 +144,7 @@ func _process(_d) -> bool:
 				# the wreck hatch: pry it with the bar from the ship
 				kit.pack.add("pry", 1)
 				kit.pack.take("cell", kit.pack.count("cell"))     # the spare torch cell (cave round 8) out: same room as before
+				kit.pack.add("water", 3)                          # chalk + magazines stack now (12-24): 3 spaces freed, filled again
 				_put(kit.FINDS["wreck_hatch"]["pos"] + Vector2(1.0, 0.0))
 			if k == 247:
 				var r: String = main.play.press("tool:wreck_hatch")

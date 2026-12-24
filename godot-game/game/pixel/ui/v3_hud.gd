@@ -158,7 +158,7 @@ func _process(delta: float) -> void:
 			if float(b["held"]) > 25.0:
 				b["hold"] = false
 	bubbles = bubbles.filter(func(b): return b["t"] < b["life"] and (typeof(b["who"]) != TYPE_OBJECT or is_instance_valid(b["who"])))
-	_toast_t -= delta
+	_toast_tick(delta)
 	_head_t -= delta
 	canvas.queue_redraw()
 
@@ -455,6 +455,15 @@ func _down(i: int, p: Vector2) -> void:
 		_up(i, _touch[i]["pos"])
 	var t := {"role": "", "start": p, "pos": p, "t": 0.0, "moved": 0.0, "ms": Time.get_ticks_msec()}
 	_touch[i] = t
+	for ti in _toasts.size():
+		if float(_toasts[ti][1]) > 0.15 and (_toasts[ti][2] as Rect2).grow(V3Style.pt(4)).has_point(p):
+			t["role"] = "toast"            # a tap on a message lets it go
+			dismiss_toast(ti)
+			return
+	if _head_t > 0.15 and _head != "" and absf(p.y - (vsize().y * 0.40 + V3Style.pt(32))) < V3Style.pt(42):
+		t["role"] = "toast"
+		_head_t = minf(_head_t, 0.15)
+		return
 	if device.is_open():
 		if device.contains(p):
 			t["role"] = "device"
@@ -1072,7 +1081,21 @@ func say(who: Node3D, name: String, text: String, life := 4.5, kind := "talk") -
 ## a big line in the middle of the screen (a death, a new day): it matters more than a toast
 func headline(t: String, life := 4.5) -> void:
 	_head = t
-	_head_t = life
+	_head_t = maxf(life, read_time(t) + 1.0)
+	_head_life = _head_t
+
+
+## Grigor NOTE 12-24 04:18Z (in the cave): "I didn't have time to read the message ... I need time to read them. Maybe
+## a way to dismiss them by tapping them would work better." Every message stays as long as it takes to read slowly
+## (a word every 0.4 s, 3 s at least, on top of what the caller asked), a newer one waits its turn instead of wiping
+## it, and a tap on it lets it go.
+static func read_time(t: String) -> float:
+	return 3.0 + t.split(" ", false).size() * 0.4
+
+
+var _toasts: Array = []                 # [text, seconds left, rect] newest last; up to 3 at once, none wipes another
+var _toast_r := Rect2()                 # the newest one's box
+var _head_life := 4.5
 
 
 ## did someone just say this in a bubble? (so the same words aren't toasted too)
@@ -1084,8 +1107,41 @@ func said_recently(t: String) -> bool:
 
 
 func toast(t: String, life := 3.0) -> void:
-	_toast = t
-	_toast_t = life
+	var lt := maxf(life, read_time(t))
+	for e in _toasts:
+		if e[0] == t:
+			e[1] = maxf(float(e[1]), lt)     # the same words again: keep it up, don't flash it
+			_toasts.erase(e)
+			_toasts.append(e)
+			_toast_sync()
+			return
+	_toasts.append([t, lt, Rect2()])
+	if _toasts.size() > 3:
+		_toasts.pop_front()
+	_toast_sync()
+
+
+func _toast_sync() -> void:
+	if _toasts.is_empty():
+		_toast_t = 0.0
+		return
+	_toast = _toasts[-1][0]
+	_toast_t = _toasts[-1][1]
+
+
+func _toast_tick(delta: float) -> void:
+	for e in _toasts:
+		e[1] = float(e[1]) - delta
+	_toasts = _toasts.filter(func(e): return float(e[1]) > 0.0)
+	_toast_sync()
+
+
+## a tap on a message: gone
+func dismiss_toast(i := -1) -> void:
+	if _toasts.is_empty():
+		return
+	_toasts[i][1] = minf(float(_toasts[i][1]), 0.15)
+	_toast_sync()
 
 
 # ------------------------------------------------------------------ drawing
@@ -1162,7 +1218,7 @@ func _draw_layers(c) -> void:
 		_draw_ring(c)
 	_flush(c)
 	if _head_t > 0.0 and _head != "":
-		var ha := clampf(_head_t * 2.0, 0.0, 1.0) * clampf((4.5 - _head_t) * 4.0 + 0.2, 0.0, 1.0)
+		var ha := clampf(_head_t * 2.0, 0.0, 1.0) * clampf((_head_life - _head_t) * 4.0 + 0.2, 0.0, 1.0)
 		var hw := vs.x - V3Style.pt(60)
 		var hr := Rect2(Vector2(V3Style.pt(30), vs.y * 0.40), Vector2(hw, V3Style.pt(64)))
 		c.draw_rect(Rect2(Vector2(0, hr.position.y - V3Style.pt(10)), Vector2(vs.x, hr.size.y + V3Style.pt(20))), Color(0.02, 0.02, 0.03, 0.55 * ha))
@@ -1170,23 +1226,29 @@ func _draw_layers(c) -> void:
 		var fs := int(round(V3Style.pt(17)))
 		c.draw_multiline_string(f, Vector2(hr.position.x, hr.position.y + fs * 1.4), _head, HORIZONTAL_ALIGNMENT_CENTER, hw, fs, 3, V3Style.a(V3Style.TEXT, ha))
 	_flush(c)
-	if _toast_t > 0.0 and _toast != "":
-		var al := clampf(_toast_t * 3.0, 0.0, 1.0)
+	var ty := safe_top + V3Style.pt(58)
+	if squad != null and squad.cmd and not squad.cards.is_empty():
+		var top: float = (squad.cards[0][1] as Rect2).position.y
+		for ch in squad.chips:
+			top = minf(top, (ch[2] as Rect2).position.y)
+		ty = top - V3Style.pt(26)
+	var up: bool = squad != null and squad.cmd and not squad.cards.is_empty()   # Command: they stack upward over its chips
+	for ti in range(_toasts.size() - 1, -1, -1):          # newest at the top, older ones below it
+		var e: Array = _toasts[ti]
+		var al := clampf(float(e[1]) * 3.0, 0.0, 1.0)
 		var f := V3Style.font(400, 100.0, 0.0)
 		var fs := int(round(V3Style.pt(12)))
 		var maxw := vs.x - V3Style.pt(60)
-		var tsz := f.get_multiline_string_size(_toast, HORIZONTAL_ALIGNMENT_CENTER, maxw - V3Style.pt(24), fs)
+		var tsz := f.get_multiline_string_size(String(e[0]), HORIZONTAL_ALIGNMENT_CENTER, maxw - V3Style.pt(24), fs)
 		var tw := minf(tsz.x + V3Style.pt(28), maxw)
-		var ty := safe_top + V3Style.pt(58)
-		if squad != null and squad.cmd and not squad.cards.is_empty():
-			# Command: above its chips and DONE, clear of the top
-			var top: float = (squad.cards[0][1] as Rect2).position.y
-			for ch in squad.chips:
-				top = minf(top, (ch[2] as Rect2).position.y)
-			ty = top - tsz.y - V3Style.pt(16) - V3Style.pt(10)
-		var r := Rect2(Vector2(vs.x * 0.5 - tw * 0.5, ty), Vector2(tw, tsz.y + V3Style.pt(16)))
+		var h := tsz.y + V3Style.pt(16)
+		var r := Rect2(Vector2(vs.x * 0.5 - tw * 0.5, ty - (h if up else 0.0)), Vector2(tw, h))
+		e[2] = r
+		if ti == _toasts.size() - 1:
+			_toast_r = r
 		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.88 * al), V3Style.a(V3Style.HAIRLINE, al), 6)
-		c.draw_multiline_string(f, Vector2(r.position.x + V3Style.pt(12), r.position.y + V3Style.pt(8) + fs * 0.95), _toast, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - V3Style.pt(24), fs, -1, V3Style.a(V3Style.TEXT, al))
+		c.draw_multiline_string(f, Vector2(r.position.x + V3Style.pt(12), r.position.y + V3Style.pt(8) + fs * 0.95), String(e[0]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - V3Style.pt(24), fs, -1, V3Style.a(V3Style.TEXT, al))
+		ty += (-(h + V3Style.pt(6)) if up else h + V3Style.pt(6))
 
 
 func _draw_device_btn(c, b: Dictionary) -> void:

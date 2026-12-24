@@ -41,6 +41,20 @@ const KG := {"meal": 0.4, "water": 1.0, "medkit": 0.6, "o2can": 2.2, "rope": 2.5
 	"chalk": 0.1, "beacon": 0.3, "wrench": 0.9, "driver": 0.3, "sealant": 0.7, "pry": 1.1, "multitool": 0.5, "scrap": 3.0, "forage": 0.3, "cell": 0.2, "survey": 3.0}
 
 
+## small things share a space (Grigor NOTE 12-24 04:22Z: "chalk and other small items should be stackable"):
+## id -> how many fit in one stack
+const STACK := {"chalk": 10, "cell": 6, "ammo": 3, "forage": 5, "seal": 3, "patch": 2, "beacon": 2}
+
+
+static func stack_of(id: String) -> int:
+	return int(STACK.get(id, 1))
+
+
+## spaces n of this item take (stacks round up)
+static func spaces_for(id: String, n: int) -> int:
+	return int(ceil(float(n) / float(stack_of(id)))) * size_of(id)
+
+
 static func kg_of(id: String) -> float:
 	return float(KG.get(id, 0.4 * size_of(id)))
 
@@ -72,7 +86,7 @@ class Store extends RefCounted:
 	func used() -> int:
 		var n := 0
 		for id in items:
-			n += Items.size_of(id) * int(items[id])
+			n += Items.spaces_for(id, int(items[id]))
 		return n
 
 	func count(id: String) -> int:
@@ -84,7 +98,9 @@ class Store extends RefCounted:
 	func room_for(id: String) -> int:
 		if not accepts(id):
 			return 0
-		return maxi(0, (cap - used()) / Items.size_of(id))
+		var st := Items.stack_of(id)
+		var top_up := (st - count(id) % st) % st      # the stack already started still has room
+		return maxi(0, (cap - used()) / Items.size_of(id) * st + top_up)
 
 	func add(id: String, n := 1) -> int:
 		var k := mini(n, room_for(id))
