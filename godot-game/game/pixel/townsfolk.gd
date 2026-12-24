@@ -223,8 +223,19 @@ func _walk(f: Dictionary, delta: float, near: bool) -> float:
 			f["wait"] = _rng.randf_range(3.0, 11.0)
 			f["face"] = Vector2(0, 1).rotated(_rng.randf_range(-1.2, 1.2))
 		return WALK
-	f["p"] = p + to.normalized() * step
-	f["face"] = to.normalized()
+	# the parked rover is solid (Grigor 12-24): they step round it, along its side, instead of through it
+	var dir := to.normalized()
+	var rv = main.get("rover")
+	if rv != null and rv.visible and not rv._checking and rv.has_method("blocks"):
+		var y: float = main.ground.height_at(p.x, p.y)
+		for turn in [0.0, 0.8, -0.8, 1.5, -1.5]:
+			var dd := dir.rotated(turn)
+			var np := p + dd * step
+			if not rv.blocks(Vector3(np.x, y, np.y)):
+				dir = dd
+				break
+	f["p"] = p + dir * step
+	f["face"] = dir
 	return WALK
 
 

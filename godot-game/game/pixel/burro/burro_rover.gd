@@ -924,6 +924,7 @@ func _place(delta: float) -> void:
 ## the sun shadow: the body's footprint and the same box top swept along the sun, as one hull on the land
 const BODY_X := Vector2(-3.4, 2.95)     # tail .. nose (local x)
 const BODY_HW := 1.25                   # half width
+const PERSON_R := 0.35                  # a person's half width (blocks(): people walk round the hull, not into it)
 const BODY_H := 1.9                     # roof height the shadow comes from (the open cage casts little)
 func _sun_shadow() -> void:
 	if _sun_sh == null:
@@ -1343,8 +1344,11 @@ func _ui(delta: float) -> void:
 func blocks(p: Vector3) -> bool:
 	if _checking:
 		return false
+	# Grigor 12-24 NOTE: "The rover should be a solid object ... no one can go through it and has to walk around it".
+	# People are tested as points, so the box was the bare hull and half of a body still went into it: the hull now,
+	# plus a person's half width all round
 	var l := global_transform.affine_inverse() * p
-	return absf(l.x) < 3.4 and absf(l.z) < 1.15 and p.y < position.y + 2.5
+	return l.x > BODY_X.x - PERSON_R and l.x < BODY_X.y + PERSON_R and absf(l.z) < BODY_HW + PERSON_R and p.y < position.y + 2.5
 
 
 func _hits(p: Vector3) -> bool:
