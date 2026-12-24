@@ -1393,6 +1393,7 @@ func _solid(p: Vector3) -> bool:
 
 func _process(delta: float) -> void:
 	_keys()
+	_rook_wp_tick()
 	if ctl:
 		ctl.pre(delta)
 	if _parked:
@@ -1988,14 +1989,37 @@ func _rover_extras(aboard: bool) -> Array:
 	if aboard and not rover.driving:
 		out.append({"id": "r_wheel", "label": "Wheel", "icon": "drive"})
 	if aboard and rover.crew["Rook"]["state"] == "in" and not rover.picking:
-		out.append({"id": "r_rook", "label": "Rook: go" if rover.seats[0] == "Rook" else "Rook drives", "icon": "waypoint"})
-		if map_marker() != null:
-			out.append({"id": "r_rook_wp", "label": "Rook: marker", "icon": "map"})
+		# one button (Grigor NOTE 12-24 03:54Z): Rook drives to his waypoint; none yet = the map opens to place one
+		out.append({"id": "r_rook", "label": ("Rook: go" if rover.seats[0] == "Rook" else "Rook drives") if map_marker() == null else "Rook: marker",
+			"icon": "waypoint" if map_marker() == null else "map"})
 	if rover.seats[1] != "" or rover.camp:
 		out.append({"id": "r_scan", "label": "Scan", "icon": "ping", "off": rover._mast < 0.95})
 	if absf(rover.speed) < 0.5:
 		out.append({"id": "r_camp", "label": "Break camp" if rover.camp else "Camp", "icon": "camp"})
 	return out
+
+
+## Rook at the wheel follows his waypoint: set or moved on the map, he heads there (a tap on the land still works too)
+var rook_to_wp := false
+var _rook_wp_last = null
+func _rook_go(wp) -> void:
+	_rook_wp_last = wp
+	rover.picking = false
+	rover.drive_to(wp)
+	rover._say("Rook: On our way to your marker, Captain.")
+
+
+func _rook_wp_tick() -> void:
+	if not rook_to_wp:
+		return
+	if rover == null or not rover.aboard or rover.seats[0] != "Rook":
+		rook_to_wp = false
+		return
+	var wp = map_marker()
+	if wp != null and (_rook_wp_last == null or (wp as Vector2).distance_to(_rook_wp_last) > 1.0):
+		_rook_go(wp)
+		if hud.device.is_open():
+			hud.device.close()           # back to the road: he sees them set off
 
 
 func ui_press(id: String) -> void:
@@ -2082,16 +2106,19 @@ func ui_press(id: String) -> void:
 				rover.dismount()
 			else:
 				rover.mount_up()
-		"r_rook":
+		"r_rook", "r_rook_wp":
+			# Grigor NOTE 12-24 03:54Z: "When I tell Rook to drive, he should automatically start driving to my waypoint.
+			# If I don't have one, I should be able to place one on the chart in mobiGlas and he should start driving there."
 			rover.rook_drives()
-			if rover.picking:
-				hud.toast("Tap the land where Rook should drive")
-		"r_rook_wp":
-			var wp = map_marker()
-			if wp != null:
-				rover.rook_drives()
-				rover.picking = false
-				rover.drive_to(wp)
+			if rover.seats[0] != "Rook":
+				return
+			rook_to_wp = true
+			_rook_wp_last = null
+			if map_marker() != null:
+				_rook_go(map_marker())
+			else:
+				hud.device.open("map")
+				hud.toast("Mark the spot on the map: Rook drives there (or tap the land)")
 		"r_wheel":
 			rover.take_wheel()
 		"r_scan":
