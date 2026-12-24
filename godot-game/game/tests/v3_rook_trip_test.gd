@@ -41,10 +41,14 @@ func _process(_d):
 		var ids := []
 		for it in main.ring_items("rover"):
 			ids.append(it["id"])
-		ok(ids.has("r_rook_wp"), "marker set: the ring has Rook: to marker (%s)" % str(ids))
+		var lab := ""
+		for it in main.ring_items("rover"):
+			if it["id"] == "r_rook":
+				lab = String(it.get("label", ""))
+		ok(lab == "Rook: marker", "marker set: Rook's button reads ROOK: MARKER (%s)" % str(ids))
 		start = Vector2(rv.position.x, rv.position.z)
 		var t := Time.get_ticks_msec()
-		main.ui_press("r_rook_wp")
+		main.ui_press("r_rook")
 		t0 = Time.get_ticks_msec() - t
 		ok(rv.seats[0] == "Rook" and rv.auto_to != null and rv.long_trip, "Rook takes the wheel for the long haul")
 		ok(rv._path.size() >= 1, "a way planned (%d legs, %d ms)" % [rv._path.size(), t0])
