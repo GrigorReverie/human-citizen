@@ -86,7 +86,8 @@ func _process(_d):
 			ok(sq.cmd, "tap SQUAD: Command")
 			ok(is_equal_approx(Engine.time_scale, 0.25), "time runs at a quarter (%.2f)" % Engine.time_scale)
 			mark["n"] = sq.team("*all").size()
-			ok(cr.sel.size() == mark["n"] and mark["n"] >= 3, "the whole squad picked (%d)" % cr.sel.size())
+			ok(cr.sel.is_empty() and mark["n"] >= 3, "opens with nobody picked (Grigor 12-24) (%d)" % cr.sel.size())
+			sq.ui_press("card:*all")
 			ok(sq.cards.size() == mark["n"] + 1 and sq.chips.size() == 4, "cards ALL + %d, chips STANCE FIRE FORM BACK" % mark["n"])
 			ok(hud._buttons.size() == 1, "the thumb buttons step aside (only the device button)")
 		220:

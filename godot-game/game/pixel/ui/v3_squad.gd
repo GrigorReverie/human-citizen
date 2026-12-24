@@ -210,12 +210,9 @@ func set_cmd(on: bool) -> void:
 		hud._end_stick()
 		if hud.foot != null:
 			hud.foot.end_look()
-		cr.press("crew_pick:none")
-		for e in cr.squad():
-			if not bool(e.get("down", false)) and not bool(e.get("in_rover", false)):
-				cr.press("crew_pick:" + String(e["name"]))
+		cr.press("crew_pick:none")             # Grigor 12-24 05:26Z: nobody picked when it opens; ALL picks everyone
 		_cov_t = 0.0
-		hud.toast("Command: time slowed. Tap the land, a raider or cover to order.")
+		hud.toast("Command: time slowed. Tap faces (ALL for everyone), then the land, a raider or cover.")
 	else:
 		Engine.time_scale = 1.0
 		if is_equal_approx(rig._goal, _applied):
@@ -572,7 +569,7 @@ func get_tree_safe_timer(s: float, f: Callable) -> void:
 func cmd_send(at: Vector2, face := Vector2.ZERO, then := "hold", gap := SPACING) -> String:
 	var cr = crew()
 	if not picked_any():
-		hud.toast("Pick someone first: tap a face.")
+		hud.toast("Pick someone first: tap a face, or ALL.")
 		return ""
 	var who: Array = cr.picked()
 	var line: String = cr.press("crew_send:%f:%f:%f:%f:%s:%f" % [at.x, at.y, face.x, face.y, then, gap])
