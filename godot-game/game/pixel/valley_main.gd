@@ -348,6 +348,8 @@ func _stream() -> void:
 		var hit: Vector3 = rig.camera.global_position + cf * ((rig.camera.global_position.y - gy0) / -cf.y)
 		fc = Vector2(hit.x, hit.z)
 	var view: float = rig.camera.size
+	BraskSprite.view_m = view
+	BraskSprite.focus = fc
 	ground.follow(fc, view)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	pieces.stream(fc, reach, get_process_delta_time())
@@ -1779,6 +1781,15 @@ func _torch() -> void:
 	in_cave_dark = walk_in != null and walk_in.cave_fade() > 0.2      # the torch comes on in the cave, day or night
 	t.power = 1.6 * (1.0 - 0.75 * wf)
 	t.reach = 30.0 - 22.0 * wf
+	# Grigor 12-24 NOTE in the cave butte ("The light is not casting in the ground in the cave so I can barely see
+	# where I'm going"): the cave counts as a walk-in room, so the torch was turned down to a quarter like in a lit
+	# room. Underground it is the only light: full power, and it reaches down the passage
+	# ... and its light was blocked: its rays march through the height buffer, and in the cave that holds the butte's
+	# top (the roof over him), so every floor point was "behind rock". Underground the torch casts no buffer shadows.
+	t.shadows = not in_cave_dark
+	if in_cave_dark:
+		t.power = 2.2
+		t.reach = 18.0
 	if play != null and play.cave != null:
 		var ck: float = play.cave.torch_k()          # the torch's cell running down (pixel/play/v3_cave_deep.gd)
 		t.power *= ck
@@ -1826,7 +1837,7 @@ func _cave_spill(t: Lamp) -> void:
 		add_child(_spill)
 	_spill.on = in_cave_dark and t.on and captain.visible
 	if _spill.on:
-		_spill.power = 0.7 * clampf(t.power / 1.6, 0.0, 1.0)
+		_spill.power = 0.95 * clampf(t.power / 1.6, 0.0, 1.0)
 		var f: Vector2 = captain.facing
 		_spill.global_transform = Transform3D(Basis.looking_at(Vector3(0, -1, 0.001), Vector3.FORWARD),
 			captain.global_position + Vector3(f.x * 0.6, 2.2, f.y * 0.6))

@@ -816,6 +816,21 @@ func _cave(Y: Callable) -> void:
 	cave = {"id": "town_cave", "cut": str(ins["cut"]), "p": at, "o": o, "spec": ins, "cave": true,
 		"rect": Rect2(cb.position.x, cb.position.y, cb.size.x, cb.size.y)}
 	inside.append(cave)
+	# Grigor 12-24 NOTE at the end of the side passage off the first hall ("It looks like I should be able to keep
+	# going but I don't think there is a path there"): the drawing's passage just stops in the dark. A rockfall now
+	# fills its end (seen only from inside the cave) and he stops in front of it.
+	var fall := [[9.9, 8.6, 0.72]]
+	cave["blocks_x"] = [[9.6, 8.9, 0.75]]
+	p.begin_chunk("cave_in")
+	for f in fall:
+		if f[2] > 0.0:
+			var wx: float = o.x + f[0]
+			var wz: float = o.z - f[1]
+			p.add("cav_rockfall", Vector3(wx, o.y + cave_floor_dy(wx, wz), wz), f[2], true)
+	var n: Node3D = p.end_chunk()
+	for c in n.get_children():
+		if c is MultiMeshInstance3D:
+			(c as MultiMeshInstance3D).set_instance_shader_parameter("inside", 1.0)
 
 
 ## the cave's own walk test (local metres from the slot mouth, y north): on its floor, or outside the butte
@@ -831,6 +846,9 @@ func cave_walkable(wx: float, wz: float) -> bool:
 		return true                       # off the butte: the valley floor
 	for b in sp["blocks_c"]:
 		if Vector2(lx, ly).distance_to(Vector2(b[1], b[2])) < float(b[3]) + 0.2:
+			return false
+	for b in cave.get("blocks_x", []):
+		if Vector2(lx, ly).distance_to(Vector2(b[0], b[1])) < float(b[2]) + 0.2:
 			return false
 	# the pit is no block since round 8 (the gameplay lets him fall in); until it says so (cave["falls"]) keep him out
 	if sp.has("pit") and not cave.get("falls", false):

@@ -4,7 +4,9 @@
 uniform sampler2D col : filter_linear_mipmap, repeat_disable;
 uniform sampler2D nh : filter_linear_mipmap, repeat_disable;
 uniform float lit = 1.0;
-uniform float night = 0.0;         // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
+uniform float night = 0.0;
+// a piece set down inside the walk-in cave (its rockfall): shown only while the cave's cutaway is in, lit like the cave
+instance uniform float inside = 0.0;         // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
 // walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
 // its cutaway picture has replaced it (x, 0..1). The swap is an ordered dither, so the pixel look holds.
 #ifndef DEPTH_K
@@ -81,7 +83,11 @@ void fragment() {
 		discard;
 	}
 #else
-	if (wi_t.x > 0.0 && base.x > wi_box.x && base.x < wi_box.z && base.z > wi_box.y && base.z < wi_box.w && bayer < wi_t.x) {
+	if (inside > 0.5) {
+		if (bayer >= wi_t.y) {
+			discard;
+		}
+	} else if (wi_t.x > 0.0 && base.x > wi_box.x && base.x < wi_box.z && base.z > wi_box.y && base.z < wi_box.w && bayer < wi_t.x) {
 		discard;
 	}
 #endif
@@ -244,7 +250,11 @@ void fragment() {
 #endif
 	}
 #ifndef CUT
-	o *= 1.0 - 0.94 * wi_t.y;           // in the cave: the world outside is dark
+	if (inside > 0.5) {
+		o += albedo * vec3(0.12, 0.135, 0.18) * wi_t.y * (1.0 - 0.8 * wi_t.z);      // the cave's faint cool fill (as CUT)
+	} else {
+		o *= 1.0 - 0.94 * wi_t.y;           // in the cave: the world outside is dark
+	}
 #endif
 	ALBEDO = px_grade(o, far);
 }

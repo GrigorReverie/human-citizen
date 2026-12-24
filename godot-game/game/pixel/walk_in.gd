@@ -13,6 +13,8 @@ var cur := -1               # index into main.scatter.inside of the building who
 var fade := 0.0
 var deep := 0.0               # 0..1 how deep in the cave's dark parts he is (round 8: the fill light fades, torch only)
 var _goal0 := -1.0
+var _goal_set := -1.0          # the camera goal this set last (a different one = he pinched)
+var _pinch_k := 1.0
 
 
 func setup(m: Node3D) -> void:
@@ -115,13 +117,24 @@ func _process(delta: float) -> void:
 	deep = move_toward(deep, dg, delta / 1.5)
 	_set_globals()
 	# the camera comes in a little while inside (the outdoor zoom comes back on the way out)
+	# Grigor 12-24 NOTE in the cave: "I should be able to zoom in and out when I'm in the cave same as when I'm
+	# outside". The pull-in was set every frame, so a pinch was undone at once; a pinch inside now scales it.
 	if main.rig and main._parked and fade > 0.0:
+		var rg = main.rig
 		if _goal0 < 0.0:
-			_goal0 = main.rig._goal
-		main.rig._goal = lerpf(_goal0, _goal0 * ZOOM_IN, fade)
+			_goal0 = rg._goal
+			_pinch_k = 1.0
+		elif _goal_set > 0.0 and absf(rg._goal - _goal_set) > 0.01:
+			_pinch_k *= rg._goal / _goal_set
+		var base := lerpf(_goal0, _goal0 * ZOOM_IN, fade)
+		var g := clampf(base * _pinch_k, rg.zoom_min, rg.zoom_max)
+		_pinch_k = g / base
+		rg._goal = g
+		_goal_set = g
 	elif _goal0 > 0.0:
 		main.rig._goal = _goal0
 		_goal0 = -1.0
+		_goal_set = -1.0
 
 
 ## the cave's still air: slow pale mist lying low on the floor, drifting through the torch and the fungus light

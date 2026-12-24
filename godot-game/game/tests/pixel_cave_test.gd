@@ -16,6 +16,8 @@ func ok(c: bool, what: String) -> void:
 func w(lx: float, ly: float) -> Vector3:
 	return Vector3(ValleyMap.CAVE.x + lx, 0, ValleyMap.CAVE.y - ly)
 
+var g_in := 0.0
+
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	var s := w(-2.0, 3.0)
@@ -101,10 +103,20 @@ func _process(_d):
 				cyan = true
 		ok(cyan, "the glow is coloured (cyan fungus)")
 		ok(wi.room_fade() == 0.0, "the torch is not held low like in a lit room")
+		ok(main._solid(w(9.6, 8.9)) and not main._solid(w(7.0, 11.5)), "the rockfall closes the side passage's end (12-24)")
+		ok(not main.lights.torch.shadows, "underground the torch casts no buffer shadows (the roof blocked its light)")
+		g_in = main.rig._goal
+		main._stick = Vector2.ZERO                     # stand still for the pinch
+		main.view_zoom(0.6)                            # pinch in, inside the cave (Grigor 12-24)
+	if f == 185:
+		ok(main.rig._goal < g_in * 0.7, "a pinch zooms in inside the cave (%.1f -> %.1f)" % [g_in, main.rig._goal])
+		main.view_zoom(1.0 / 0.6)
+	if f == 200:
+		ok(absf(main.rig._goal - g_in) < 1.0, "and back out (%.1f)" % main.rig._goal)
 		main._stick = stick_for(Vector2(0, 1))      # back out: south down the tunnel
-	if f == 240:
+	if f == 270:
 		main._stick = stick_for(Vector2(-1, 1))     # then south-west down the slot
-	if f == 380:
+	if f == 410:
 		var p2: Vector3 = main.captain.global_position
 		ok(ValleyMap.CAVE.y - p2.z < 5.0, "walked back out (%.1f m)" % (ValleyMap.CAVE.y - p2.z))
 		ok(wi.cur == -1 and wi.fade == 0.0, "the cutaway swapped back to the butte")
