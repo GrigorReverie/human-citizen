@@ -93,6 +93,8 @@ func _process(_d) -> bool:
 				_go("end")
 		"out":
 			if el == 2:
+				ok(main._ramp_move > 0.0, "GET OUT after flying: the ramp comes down first")
+			if el == 125:
 				ok(main.captain.visible and not main.aboard_parked, "GET OUT: down the ramp")
 			if el == 30 * 6:
 				# the rover's ring

@@ -548,7 +548,8 @@ func _shared(delta: float) -> void:
 		var s := _ship_at
 		for o in [Vector3(20, 9, 13), Vector3(20, 9, -13), Vector3(-16, 9, 13), Vector3(-16, 9, -13)]:
 			lamps.append([at.distance_to(s + o), [s + o, Color(1.0, 0.12, 0.08) * 1.4 * night, 7.0, 0.0]])
-		lamps.append([at.distance_to(s), [s + Vector3(-27, 1.5, 3), Color(1.0, 0.7, 0.35) * 2.2 * maxf(night, 0.15), 14.0, 0.02]])
+		if ramp_open:
+			lamps.append([at.distance_to(s), [s + Vector3(-27, 1.5, 3), Color(1.0, 0.7, 0.35) * 2.2 * maxf(night, 0.15), 14.0, 0.02]])
 	if play:
 		for l in play.lamps():
 			lamps.append([at.distance_to(l[0]), l])
@@ -715,6 +716,8 @@ func _make_fx() -> void:
 
 # ------------------------------------------------------------------ the Brask: a picture parked, live 3D in the air
 func _take_off(now := false) -> void:
+	ramp_open = false
+	_ramp_move = 0.0
 	if not _parked:
 		return
 	# Grigor 12-21 04:11Z "have it all true pixel game": she flies as pre-rendered pixel turns (BraskSprite). The old
@@ -1371,6 +1374,8 @@ func _solid(p: Vector3) -> bool:
 	if _parked:
 		spots.append(["brask_landed", _ship_at])
 	for sp in spots:
+		if sp[0] == "brask_landed" and in_ship(p) == "ramp" and not ramp_open:
+			return true                   # the ramp's up: her stern is shut
 		if sp[0] == "brask_landed" and in_ship(p) != "":
 			if _ramp_edge(p):
 				return true               # the ramp's raised side edges: a drop, not a slope to drive up
@@ -1396,6 +1401,7 @@ func _solid(p: Vector3) -> bool:
 
 func _process(delta: float) -> void:
 	_keys()
+	_ramp_tick(delta)
 	_rook_wp_tick()
 	if ctl:
 		ctl.pre(delta)
@@ -1522,9 +1528,44 @@ func _round_ship(to: Vector3) -> Array:
 	return out
 
 
+# ------------------------------------------------------------------ the ramp (Grigor 12-24 05:23Z: "the same way I have a
+# button to start the engines and then take off, I want a button to raise and lower the ramp")
+const RAMP_TIME := 3.0
+var ramp_open := true
+var _ramp_move := 0.0                  # seconds left while it moves
+var _lift_warned := false
+
+
+func ramp_toggle(open = null) -> void:
+	if not _parked or _ramp_move > 0.0:
+		return
+	var want: bool = (not ramp_open) if open == null else bool(open)
+	if want == ramp_open:
+		return
+	_ramp_move = RAMP_TIME
+	if not want:
+		ramp_open = false               # going up: shut at once (nobody steps on); coming down: open once it's down
+	hud_say("Ramp coming down." if want else "Ramp coming up.")
+	_ramp_want = want
+
+
+var _ramp_want := true
+func _ramp_tick(delta: float) -> void:
+	if _ramp_move <= 0.0:
+		return
+	_ramp_move -= delta
+	if _ramp_move <= 0.0:
+		ramp_open = _ramp_want
+
+
 ## the Brask: walk to her ramp, up it into the hold, a moment while she spools up, then lift
 func board_ship() -> void:
 	if not _parked or not captain.visible or auto_busy():
+		return
+	if not ramp_open:
+		ramp_toggle(true)               # she lowers it for him; he walks up once it's down
+		_auto_what = "Ramp coming down"
+		_auto = [{"k": "wait", "dur": RAMP_TIME + 0.1}, {"k": "call", "fn": func(): _auto.clear(); board_ship()}]
 		return
 	var foot := _ship_at + Vector3(-34.0, 0, 3.0)
 	var top := _ship_at + Vector3(-23.0, 0, 3.0)
@@ -1563,15 +1604,39 @@ func engines(on: bool) -> void:
 
 
 func lift_off() -> void:
-	if not aboard_parked or not engines_on or auto_busy():
+	if not aboard_parked or not engines_on or auto_busy() or _ramp_move > 0.0:
 		return
+	# nobody left behind: the crew say who's still out there (press LIFT OFF again to go anyway)
+	var cr = play.crew if play != null and play.get("crew") != null else null
+	var outside: Array = cr.left_outside() if cr != null else []
+	if not outside.is_empty() and not _lift_warned:
+		_lift_warned = true
+		hud.toast("Ines: %s still outside, Captain. Lift off again to leave without them." % _names(outside), 5.0)
+		return
+	_lift_warned = false
 	aboard_parked = false
+	if ramp_open:
+		ramp_toggle(false)               # up before she lifts
+		_auto_what = "Ramp coming up"
+		_auto = [{"k": "wait", "dur": RAMP_TIME + 0.1}, {"k": "call", "fn": func(): _take_off()}]
+		return
 	_take_off()
+
+
+func _names(a: Array) -> String:
+	if a.size() == 1:
+		return "%s is" % a[0]
+	return "%s and %s are" % [", ".join(a.slice(0, a.size() - 1)), a[-1]]
 
 
 ## STEPS: out of her: engines off, the ramp comes down and he walks down it
 func get_out() -> void:
-	if not aboard_parked or auto_busy():
+	if not aboard_parked or auto_busy() or _ramp_move > 0.0:
+		return
+	if not ramp_open:
+		ramp_toggle(true)                # the ramp comes down first, then he walks down it
+		_auto_what = "Ramp coming down"
+		_auto = [{"k": "wait", "dur": RAMP_TIME + 0.1}, {"k": "call", "fn": func(): _auto.clear(); get_out()}]
 		return
 	aboard_parked = false
 	engines_on = false
@@ -1885,6 +1950,8 @@ func ui_actions() -> Array:
 			out.append({"id": "step_engines_off", "label": "Engines off", "icon": "close"})
 		else:
 			out.append({"id": "step_engines", "label": "Spool up", "icon": "bolt", "main": true})
+		out.append({"id": "step_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else ("Ramp up" if ramp_open else "Ramp down"),
+			"icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
 		out.append({"id": "step_out", "label": "Get out", "icon": "exit"})
 		return out
 	if rover and rover.aboard:
@@ -2070,6 +2137,8 @@ func ui_press(id: String) -> void:
 			lift_off()
 		"step_out":
 			get_out()
+		"step_ramp", "ship_ramp":
+			ramp_toggle()
 		"step_gear":
 			gear_toggle()
 		"r_box":
@@ -2269,7 +2338,9 @@ func _spot_press(id: String) -> void:
 				cs.facing = d.normalized()
 				captain.facing = cs.facing
 		"sq_go", "sq_hold", "sq_guard", "sq_look", "sq_scan", "sq_hunt", "sq_cover", "sq_watch", "sq_ship":
-			if cr and hud.squad != null:
+			if cr and hud.squad != null and hud.squad.live_pick != "" and not hud.squad.cmd:
+				hud.squad.live_send(sp, "hold" if verb == "sq_go" else verb.substr(3))
+			elif cr and hud.squad != null:
 				hud.squad.cmd_send(sp, Vector2.ZERO, "hold" if verb == "sq_go" else verb.substr(3))
 		"sq_face":
 			if cr:
@@ -2331,6 +2402,7 @@ func ship_systems() -> Array:
 			items.append({"id": "ines_fly", "label": "Ines flies", "icon": "crew"})
 	elif _near_ship():
 		items.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
+		items.append({"id": "ship_ramp", "label": "Ramp up" if ramp_open else "Ramp down", "icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
 	items.append({"id": "ship_lights", "label": "Lights off" if lit else "Lights on", "icon": "sun"})
 	items.append({"id": "ship_scan", "label": "Scan", "icon": "scan"})
 	items.append({"id": "ship_status", "label": "Status", "icon": "ship"})
@@ -2374,13 +2446,13 @@ func ui_tap(p: Vector2) -> void:
 		return
 	var cam: Camera3D = rig.camera
 	var dc := p.distance_to(cam.unproject_position(captain.global_position + Vector3(0, 0.9, 0)))
+	if hud.squad != null and hud.squad.send_tap(p):
+		return                                 # one mate picked: the tap sends or calls them
 	if captain.visible and dc < V3Style.pt(30) and _person_px(p) >= dc:
 		_think()                               # him, unless someone he is standing by is closer to the finger
 		return
 	if play and captain.visible and _tap_play(p):
 		return
-	if hud.squad != null and hud.squad.send_tap(p):
-		return                                 # someone picked: the tap sends them there
 	var best: Node3D = null
 	var bd: float = V3Style.pt(28)
 	var who := ""
@@ -2409,6 +2481,8 @@ func ui_tap(p: Vector2) -> void:
 			ctl.goto_screen(p)
 		return
 	if who != "":
+		if hud.squad != null and hud.squad.live_tap_member(who, best):
+			return                               # picked: tap the land to send them, him to call them, hold for more
 		_crew_line(who, best)
 	else:
 		var lines := ["Pad fees went up again.", "You off the Brask? Good-looking ship.", "Cantina's open till the generator quits.",
