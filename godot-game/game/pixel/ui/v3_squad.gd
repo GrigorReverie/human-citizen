@@ -28,7 +28,7 @@ const ROE_NAME := {"hold": "HOLD FIRE", "return": "RETURN FIRE", "will": "AT WIL
 ## Grigor 12-23 15:42Z: shouts that fit the moment; each keeps its own direction so a flick finds it without looking.
 ## [id, chip, his words]. Slot = place round the button: 0 regroup on him, 1 stay put / cover, 2 the special job, 3 the extra.
 const SHOUT_SETS := {
-	"explore": [["onme", "ON ME", "On me!"], ["hold", "WAIT HERE", "Wait here."], ["scan", "SCAN HERE", "Kaia, scan here."], ["spread", "SPREAD OUT", "Spread out!"]],
+	"explore": [["onme", "ON ME", "On me!"], ["hold", "WAIT HERE", "Wait here."], ["scan", "SCAN HERE", "Kaia, scan here."], ["onguard", "ON GUARD", "On guard!"]],
 	"fight": [["fallback", "FALL BACK", "Fall back!"], ["cover", "TAKE COVER", "Take cover!"], ["target", "MY TARGET", "On my target!"], ["coverme", "COVER ME", "Cover me!"]],
 	"ride": [["onme", "ON ME", "On me!"], ["guard", "GUARD IT", "Guard her."], ["mount", "MOUNT UP", "Mount up!"], ["load", "LOAD UP", "Load up!"]],
 	"hurt": [["fallback", "FALL BACK", "Fall back!"], ["cover", "COVER US", "Cover us!"], ["medic", "MEDIC", "Medic!"], ["coverme", "COVER ME", "Cover me!"]],
@@ -44,7 +44,7 @@ const ANSWERS := {"onme": ["Coming.", "wave"], "hold": ["Holding.", "palm"], "sc
 	"spread": ["Spreading out.", "fist"], "fallback": ["Falling back!", "wave"], "cover": ["Getting low!", "down"],
 	"target": ["Got him.", "point"], "coverme": ["Covering you, go!", "fist"], "guard": ["We'll watch her.", "palm"],
 	"mount": ["Mounting up.", "fist"], "load": ["Loading.", "fist"], "medic": ["Coming to you!", "wave"],
-	"board": ["Going aboard.", "fist"], "disembark": ["Coming down.", "wave"]}
+	"board": ["Going aboard.", "fist"], "onguard": ["Eyes out.", "palm"], "disembark": ["Coming down.", "wave"]}
 var signals := []                    # [{node, kind, t}] hand signals drawn over a crew member's head
 const SHOUT_R := 125.0               # points
 const SAY := {"guard": "Going to hold the spot and guard it.", "watch": "Going to watch from there.", "look": "Going to look around there.",
@@ -661,9 +661,15 @@ func _shout_do(id: String, cr, cb, pl, m, fight: bool, cp: Vector3) -> String:
 		"onme":
 			if not (cr.flown as Dictionary).is_empty() and m._parked:
 				cr.disembark()                    # aboard: ON ME brings them down the ramp to him
+			# Grigor NOTE 12-24 04:54Z: ON ME = they fall in behind him in a column, in his footsteps
+			cr.form = "column"
+			cr.trail = true
 			line = pl.press("crew_all:follow")
 			if fight:
 				cb.set_tactic("")
+		"onguard":
+			# ... and ON GUARD = a ring round him, each facing out, Sefu at his back
+			line = pl.press("crew_all:ring")
 		"hold":
 			line = pl.press("crew_all:hold")
 		"target":

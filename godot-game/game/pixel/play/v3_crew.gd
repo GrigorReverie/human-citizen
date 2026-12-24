@@ -112,8 +112,8 @@ func order(n: String, ord: String) -> String:
 	_queue.erase(n)
 	if ord != "ship":
 		_boarding.erase(n)
-	act[n] = {"follow": "following you", "hold": "holding position", "come": "coming to you", "ship": "going aboard"}.get(ord, "")
-	var line: String = {"follow": "On you, Captain.", "hold": "Holding here.", "come": "Coming.", "ship": "Going aboard."}.get(ord, "Aye.")
+	act[n] = {"follow": "following you", "hold": "holding position", "come": "coming to you", "ship": "going aboard", "ring": "on guard round you"}.get(ord, "")
+	var line: String = {"follow": "On you, Captain.", "hold": "Holding here.", "come": "Coming.", "ship": "Going aboard.", "ring": "On guard."}.get(ord, "Aye.")
 	_say(n, line)
 	return line
 
@@ -121,7 +121,7 @@ func order(n: String, ord: String) -> String:
 func order_all(ord: String) -> String:
 	for n in members():
 		order(n, ord)
-	return {"follow": "Team, on me.", "hold": "Team, hold.", "come": "Away team, to me.", "ship": "Team, back to the ship."}.get(ord, "")
+	return {"follow": "Team, on me.", "hold": "Team, hold.", "come": "Away team, to me.", "ship": "Team, back to the ship.", "ring": "Team, on guard."}.get(ord, "")
 
 
 var quiet := false
@@ -150,6 +150,7 @@ const VARY := {
 	"Looking around.": ["Looking around.", "Checking it out.", "Having a look."],
 	"Heading back to the ship.": ["Heading back to the ship.", "Back to the Brask.", "Going back."],
 	"Coming down.": ["Coming down.", "Out we go.", "Down the ramp."],
+	"On guard.": ["On guard.", "Watching my side.", "Eyes out.", "Got your back."],
 }
 var _chorus_t := -100000
 var _chorus := []              ## words said in this spell
@@ -172,6 +173,74 @@ func _say(n: String, t: String) -> void:
 	if ppl != null:
 		ppl.log.append([n, t])
 		ppl.said.emit(node_of(n), n, t)
+
+
+## Grigor NOTE 12-24 04:47Z: the squad matches his mode. When he switches RELAXED / SNEAK / COMBAT they all take it
+## up; a stance he then gives one of them himself stays until his next switch.
+var _mode_was := ""
+
+## ON ME's column walks his own trail (Grigor NOTE 12-24 04:54Z: "in my footsteps"): a crumb every 0.7 m he walks
+var trail := false
+var _crumbs: Array = []          ## [Vector2], newest first
+const CRUMB := 0.7
+const RING_R := 2.6              ## ON GUARD: metres out from him
+
+
+func _crumb_tick() -> void:
+	var cp := Vector2(main.captain.global_position.x, main.captain.global_position.z)
+	if _crumbs.is_empty() or cp.distance_to(_crumbs[0]) >= CRUMB:
+		if not _crumbs.is_empty() and cp.distance_to(_crumbs[0]) > 12.0:
+			_crumbs.clear()              # a jump (boarding, a load): start a fresh trail
+		_crumbs.push_front(cp)
+		if _crumbs.size() > 40:
+			_crumbs.pop_back()
+
+
+## the point on his trail this far behind him (straight back if the trail is short)
+func trail_point(back: float, f2: Vector2) -> Vector2:
+	var cp := Vector2(main.captain.global_position.x, main.captain.global_position.z)
+	var left := back
+	var prev := cp
+	for q in _crumbs:
+		var d := prev.distance_to(q)
+		if d >= left and d > 0.001:
+			return prev.lerp(q, left / d)
+		left -= d
+		prev = q
+	return prev - f2 * left
+
+
+## ON GUARD: their place in the ring round him, Sefu at his back, the rest spread evenly
+func ring_spot(n: String) -> Vector2:
+	var cp := Vector2(main.captain.global_position.x, main.captain.global_position.z)
+	var f2: Vector2 = main.captain.facing if main.captain.get("facing") != null else Vector2(0, -1)
+	if f2.length() < 0.01:
+		f2 = Vector2(0, -1)
+	var names: Array = _out_names("ring")
+	var others: Array = names.filter(func(x): return x != "Sefu")
+	var back := f2.angle() + PI
+	if n == "Sefu" and names.has("Sefu"):
+		return cp + Vector2.from_angle(back) * RING_R
+	var k := others.find(n)
+	var cnt := maxi(others.size(), 1)
+	var gap := TAU / float(cnt + (1 if names.has("Sefu") else 0))
+	var a := back + gap * float(k + (1 if names.has("Sefu") else 0)) if names.has("Sefu") else f2.angle() + gap * float(k)
+	return cp + Vector2.from_angle(a) * RING_R
+
+
+func _match_mode() -> void:
+	var cb = play.get("combat")
+	if cb == null:
+		return
+	var st := String(cb.status)
+	if st == _mode_was:
+		return
+	var first := _mode_was == ""
+	_mode_was = st
+	if first or not (st in ["relaxed", "sneak", "combat"]):
+		return
+	for n in members():
+		stance_of[n] = st
 
 
 func night() -> bool:
@@ -244,6 +313,9 @@ func _process(delta: float) -> void:
 	if main == null or rover() == null:
 		return
 	var cap: Node3D = main.captain
+	_match_mode()
+	if cap.visible:
+		_crumb_tick()
 	# he boards the Brask: followers near her ride along; he steps off: they step off with him
 	# Grigor 12-24 05:23Z: BOARD / DISEMBARK by walking the ramp, nobody left behind. He goes aboard: those following
 	# walk up the ramp after him. She lifts: anyone still on the way in (following, or sent aboard) comes along.
@@ -326,14 +398,20 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 				var names: Array = _out_names("follow")
 				var i := maxi(names.find(n), 0)
 				var slots: Array = formation(Vector2(cap.global_position.x, cap.global_position.z) - f2 * 2.8, f2, names.size(), 1.4, form)
-				var sp: Vector2 = slots[i] if form != "column" else Vector2(cap.global_position.x, cap.global_position.z) - f2 * (2.4 + 1.6 * i)
-				if _relaxed(n):
+				var sp: Vector2 = slots[i] if form != "column" else (trail_point(2.2 + 1.5 * i, f2) if trail else Vector2(cap.global_position.x, cap.global_position.z) - f2 * (2.4 + 1.6 * i))
+				if _relaxed(n) and not (trail and form == "column"):     # in his footsteps: no wandering off the trail
 					sp += _drift(n, f2, delta)
 				else:
 					_loose.erase(n)
 				goal = Vector3(sp.x, 0, sp.y)
 		"come":
 			goal = cap.global_position if cap.visible else goal
+		"ring":
+			if cap.visible:
+				var rs := ring_spot(n)
+				goal = Vector3(rs.x, 0, rs.y)
+				if nd.global_position.distance_to(Vector3(rs.x, nd.global_position.y, rs.y)) < 0.6:
+					_face_to[n] = (rs - Vector2(cap.global_position.x, cap.global_position.z)).normalized()   # facing out
 		"ship":
 			goal = _board_goal(n, nd)
 			if flown.has(n):
@@ -455,7 +533,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		stance = 1
 	if stance_of.get(n, "relaxed") == "sneak" or (spd == 0.0 and act.get(n, "") in ["on guard here", "watching from here", "in cover"]):
 		stance = 1
-	if spd == 0.0 and ord == "station" and _face_to.has(n) and fg == null:
+	if spd == 0.0 and ord in ["station", "ring"] and _face_to.has(n) and fg == null:
 		cs.facing = _face_to[n]
 	if rg != null and rl.kneeling(n):
 		stance = 1                        # down on one knee at the work
@@ -791,6 +869,7 @@ func press(id: String) -> String:
 			_still_t = 0.0
 			if p.size() > 1 and p[1] in ["line", "column", "wedge", "spread"]:
 				form = p[1]
+				trail = false
 				return "Formation: %s." % form
 		"crew_careful":
 			careful = p.size() > 1 and p[1] == "1"

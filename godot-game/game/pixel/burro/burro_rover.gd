@@ -1206,15 +1206,28 @@ func _ping_step(delta: float) -> void:
 		_report()
 
 
-## what the ping found within 160 m: the crew says it (clues, not markers)
+func _world():
+	var m = get_parent()
+	while m != null and m.get("play") == null:
+		m = m.get_parent()
+	var pl = m.play if m != null else null
+	return pl.get("world") if pl != null else null
+
+
+## what the ping found within 160 m: the crew says it (clues in the live view; a rough mark on the map)
 func _report() -> void:
 	var p := Vector2(position.x, position.z)
 	var found := []
 	var far := 2.0 if camp else 1.0
+	var w = _world()
 	if p.distance_to(ValleyMap.WRECK) < 400.0 * far:
 		found.append("metal, a lot of it, north-east")
+		if w != null:
+			w.rough_mark("wreck", ValleyMap.WRECK, "Metal?")
 	if p.distance_to(ValleyMap.CAVE) < 400.0 * far:
 		found.append("a hollow under the south cliffs")
+		if w != null:
+			w.rough_mark("cave", ValleyMap.CAVE, "Hollow?")
 	if absf(position.z - ValleyMap.creek_z(position.x)) < ping_range():
 		found.append("running water close by")
 	if found.is_empty():

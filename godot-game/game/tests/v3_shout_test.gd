@@ -42,9 +42,9 @@ func _process(_d):
 		200:
 			ok(sq.moment() == "explore", "exploring (%s)" % sq.moment())
 			sq.shout_open()
-			ok(ids() == ["onme", "hold", "scan", "spread"], "explore shouts: %s" % str(ids()))
+			ok(ids() == ["onme", "hold", "scan", "onguard"], "explore shouts: %s" % str(ids()))
 			sq.shout = false
-			ok(flick(172) == "onme" and flick(200) == "hold" and flick(240) == "scan" and flick(265) == "spread", "a short flick picks by direction")
+			ok(flick(172) == "onme" and flick(200) == "hold" and flick(240) == "scan" and flick(265) == "onguard", "a short flick picks by direction")
 			ok(flick(90) == "", "a flick the wrong way picks nothing")
 			sq.shout_open()
 			sq.shout_release(sq.btn_c + Vector2.from_angle(deg_to_rad(235)) * V3Style.pt(34))
