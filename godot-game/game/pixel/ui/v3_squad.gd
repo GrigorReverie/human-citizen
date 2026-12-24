@@ -1210,7 +1210,8 @@ func _draw_shout(c) -> void:
 		var lit: bool = shout_pick == s[0]
 		var w := V3Style.caps_width(String(s[1]), 8, 700) + pt * 24
 		var r := Rect2(spots[i] - Vector2(w * 0.5, pt * 14), Vector2(w, pt * 28))
-		V3Style.panel(c, r, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.94), V3Style.a(V3Style.AMBER, 0.95), 14)
+		r.position.x = clampf(r.position.x, pt * 4, hud.vsize().x - w - pt * 4)       # never cut at the screen edge
+		V3Style.panel(c, r, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.94), V3Style.a(V3Style.AMBER if lit else V3Style.HAIRLINE, 0.95), 14)
 		V3Style.caps(c, Vector2(r.position.x, r.get_center().y + pt * 3), String(s[1]), 8, V3Style.SMOKE if lit else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 700)
 
 

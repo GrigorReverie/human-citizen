@@ -1374,8 +1374,8 @@ func _draw_main(c, b: Dictionary) -> void:
 	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(6)), 22, (V3Style.DARK_MAIN if dk else V3Style.SMOKE) if not off else V3Style.DIM_TEXT)
 	if not off and not down and holds != null and holds.main_has_more():
 		V3Style.hold_mark(c, cc, r)
-	V3Style.caps(c, Vector2(cc.x - r, cc.y + V3Style.pt(17)), b["label"], 9.5, (V3Style.DARK_MAIN if dk else V3Style.SMOKE) if not off else V3Style.DIM_TEXT,
-		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 600)
+	V3Style.caps_fit(c, Vector2(cc.x - r + V3Style.pt(4), cc.y + V3Style.pt(17)), String(b["label"]), 10, (V3Style.DARK_MAIN if dk else V3Style.SMOKE) if not off else V3Style.DIM_TEXT,
+		r * 2.0 - V3Style.pt(8), 700)
 
 
 func _draw_small(c, b: Dictionary) -> void:
@@ -1388,8 +1388,11 @@ func _draw_small(c, b: Dictionary) -> void:
 	c.draw_arc(cc, r, 0, TAU, 40, V3Style.a(V3Style.AMBER if down else V3Style.HAIRLINE, 0.95), maxf(1.0, V3Style.pt(1)), true)
 	var ic := V3Style.DIM_TEXT if off else (V3Style.AMBER if down else V3Style.TEXT)
 	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(4)), 16, V3Style.a(ic, 0.5 if off else 1.0))
-	V3Style.caps(c, Vector2(cc.x - r - V3Style.pt(10), cc.y + V3Style.pt(13)), b["label"], 7.5, V3Style.a(ic, 0.5 if off else 0.95),
-		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0 + V3Style.pt(20), 600)
+	var lb := String(b["label"])
+	if lb.contains(": "):
+		lb = lb.get_slice(": ", 1)               # "SQUAD: SUPPRESS" -> "SUPPRESS": the group shows round it already
+	V3Style.caps_fit(c, Vector2(cc.x - r - V3Style.pt(4), cc.y + V3Style.pt(14)), lb, 10, V3Style.a(ic, 0.5 if off else 0.95),
+		r * 2.0 + V3Style.pt(8), 600)
 
 
 func _draw_rocker(c, b: Dictionary) -> void:
@@ -1514,14 +1517,16 @@ func _draw_bubbles(c) -> void:
 		if cam.is_position_behind(at):
 			continue
 		var head := cam.unproject_position(at + Vector3(0, 2.2, 0))
+		if not Rect2(Vector2.ZERO, vsize()).grow(-V3Style.pt(4)).has_point(head):
+			continue                       # the speaker is off screen: no bubble pinned to a corner over the buttons
 		var al := clampf(b["t"] * 6.0, 0.0, 1.0) * clampf((b["life"] - b["t"]) * 2.5, 0.0, 1.0)
 		var maxw := V3Style.pt(190)
-		var fs := int(round(V3Style.pt(11.5)))
+		var fs := int(round(V3Style.pt(V3Style.size_of(12))))
 		var f := V3Style.font(400, 100.0, 0.0)
 		var tsz := f.get_multiline_string_size(b["text"], HORIZONTAL_ALIGNMENT_LEFT, maxw - V3Style.pt(20), fs)
 		var nw: float = V3Style.caps_width(b["name"], 7.5) if b["name"] != "" else 0.0
 		var w: float = maxf(tsz.x, nw) + V3Style.pt(20)
-		var h: float = tsz.y + V3Style.pt(14) + (V3Style.pt(12) if b["name"] != "" else 0.0)
+		var h: float = tsz.y + V3Style.pt(14) + (V3Style.pt(13) if b["name"] != "" else 0.0)
 		var r := Rect2(Vector2(head.x - w * 0.5, head.y - h - V3Style.pt(10)), Vector2(w, h))
 		var vs := vsize()
 		r.position.x = clampf(r.position.x, V3Style.pt(8), vs.x - w - V3Style.pt(8))
@@ -1546,8 +1551,8 @@ func _draw_bubbles(c) -> void:
 			c.draw_line(tri[1] + Vector2(0, 1), tri[2], line, maxf(1.0, V3Style.pt(1)))
 		var y := r.position.y + V3Style.pt(7)
 		if b["name"] != "":
-			V3Style.caps(c, Vector2(r.position.x + V3Style.pt(10), y + V3Style.pt(8)), b["name"], 7.5, V3Style.a(V3Style.TEAL if thought else V3Style.AMBER, al), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
-			y += V3Style.pt(12)
+			V3Style.caps(c, Vector2(r.position.x + V3Style.pt(10), y + V3Style.pt(8)), b["name"], 7.5, V3Style.a(V3Style.TEAL_LINE, al), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)   # names teal: amber is only for what you press
+			y += V3Style.pt(13)
 		c.draw_multiline_string(f, Vector2(r.position.x + V3Style.pt(10), y + fs * 0.95), b["text"], HORIZONTAL_ALIGNMENT_LEFT,
 			maxw - V3Style.pt(20), fs, -1, V3Style.a(V3Style.TEXT, al))
 

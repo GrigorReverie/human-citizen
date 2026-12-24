@@ -326,6 +326,7 @@ func draw(c) -> void:
 		var sp := _spot(e)
 		var w := V3Style.caps_width(String(e[1]), 8, 700) + pt * 24
 		var rr := Rect2(sp - Vector2(w * 0.5, pt * 14), Vector2(w, pt * 28))
-		V3Style.panel(c, rr, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.94), V3Style.a(V3Style.AMBER, 0.95), 14)
+		rr.position.x = clampf(rr.position.x, pt * 4, hud.vsize().x - w - pt * 4)
+		V3Style.panel(c, rr, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.94), V3Style.a(V3Style.AMBER if lit else V3Style.HAIRLINE, 0.95), 14)
 		V3Style.caps(c, Vector2(rr.position.x, rr.get_center().y + pt * 3), String(e[1]), 8, V3Style.SMOKE if lit else V3Style.TEXT,
 			HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 700)
