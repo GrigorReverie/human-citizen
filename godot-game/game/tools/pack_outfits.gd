@@ -39,6 +39,8 @@ func _init() -> void:
 		for o in ["captain"] + CaptainSprite.OUTFITS + CaptainSprite.CREW_LOOKS:
 			var name := "gun_%s_%s" % [kind, o]
 			_pack(name, "res://people/captain/" + WeaponBook.dir(kind, o), out, func(f: String): return f.begins_with("g_"))
+	# the captain's hurt moves (12-24): fetched a little after the start, or when he gets hurt
+	_pack("captain_hurt", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.HURT)
 	# the rover's close-up turns (12-24): only fetched when he zooms in on it
 	_pack("rover_hd", "res://pixel/ships/", out, func(f: String): return f.begins_with("burro_turns_hd_"))
 	quit()
