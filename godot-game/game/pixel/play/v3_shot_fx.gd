@@ -47,8 +47,9 @@ func clear() -> void:
 
 ## how light it is on something without a lamp of its own
 func _day(c: Color) -> Color:
-	var k := lerpf(1.0, 0.3, clampf(float(main.night), 0.0, 1.0))
-	return Color(c.r * k, c.g * k, c.b * lerpf(1.0, 0.42, clampf(float(main.night), 0.0, 1.0)), c.a)
+	var n := clampf(float(main.night), 0.0, 1.0)
+	var k := lerpf(1.0, 0.44, n)
+	return Color(c.r * k, c.g * k, c.b * lerpf(1.0, 0.52, n), c.a * lerpf(1.0, 0.6, n))
 
 
 func _ground_colour(p: Vector3) -> Color:
@@ -136,9 +137,12 @@ func frame(delta: float, shots: Array, trails: Array, flash_len: float) -> void:
 		var x := cb.x * w
 		var y := cb.y * w
 		_quad(o - x - y, o + x - y, o + x + y, o - x + y, c, c)
+	# by day everything pale or amber drowns in the sand: rounds get a dark casing and leave a dark line; at night a pale one
+	var day := 1.0 - clampf(float(main.night), 0.0, 1.0)
+	var line := Color(0.98, 0.94, 0.88).lerp(Color(0.34, 0.22, 0.14), day)
 	for s in trails:
 		var k := clampf(float(s["fade"]) / TRAIL_S, 0.0, 1.0)
-		_streak(s["a"], s["b"], cam, HALF * 0.55, Color(0.98, 0.94, 0.88, 0.08 * k), Color(0.98, 0.94, 0.88, 0.4 * k))
+		_streak(s["a"], s["b"], cam, HALF * 0.55, Color(line.r, line.g, line.b, 0.08 * k), Color(line.r, line.g, line.b, 0.45 * k))
 	for s in shots:
 		var a: Vector3 = s["a"]
 		var b: Vector3 = s["b"]
@@ -148,10 +152,15 @@ func frame(delta: float, shots: Array, trails: Array, flash_len: float) -> void:
 		var p1 := a + dir * L * done
 		var p0 := a + dir * maxf(0.0, L * done - TAIL)
 		# on pale sand at noon a pale streak is lost: a white-hot core in a deep amber (his side) or red (theirs) glow
-		var col := Color(1.0, 0.58, 0.08, 1.0) if not s["hostile"] else Color(0.98, 0.20, 0.10, 1.0)
+		var col := Color(1.0, lerpf(0.58, 0.46, day), lerpf(0.08, 0.02, day), 1.0) if not s["hostile"] else Color(0.98, 0.20, 0.10, 1.0)
 		if done > 0.02:
 			_streak(a, p0, cam, HALF * 0.55, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.32))
+			if day > 0.05:
+				var cs := Color(0.36, 0.12, 0.03, 0.7 * day)
+				_streak(p0.lerp(p1, 0.15), p1, cam, HALF * 2.6, Color(cs.r, cs.g, cs.b, 0.0), cs)
+				_tip(p1, dir, cam, HALF * 2.6, 0.42, cs)
 			_streak(p0, p1, cam, HALF * 1.9, Color(col.r, col.g, col.b, 0.0), Color(col.r, col.g, col.b, 0.85))
+			_tip(p1, dir, cam, HALF * 1.9, 0.28, col)
 			_streak(p0.lerp(p1, 0.35), p1, cam, HALF, Color(col.r, col.g, col.b, 0.3), Color(1.0, 0.99, 0.90, 1.0))
 		if float(s["fly"]) - float(s["t"]) < FLASH_S:
 			_flash(a, dir, cam, float(s["seed"]), col, flash_len)
@@ -178,6 +187,17 @@ func _streak(p0: Vector3, p1: Vector3, cam: Vector3, w: float, c0: Color, c1: Co
 		return
 	side = side.normalized() * w
 	_quad(p0 - side, p0 + side, p1 + side, p1 - side, c0, c1)
+
+
+## the round's pointed end
+func _tip(p: Vector3, dir: Vector3, cam: Vector3, w: float, len: float, c: Color) -> void:
+	var side := dir.cross(cam)
+	if side.length_squared() < 0.00001:
+		return
+	side = side.normalized() * w
+	_v(p - side, c)
+	_v(p + side, c)
+	_v(p + dir * len, c)
 
 
 ## a soft round puff: solid in the middle, gone at the rim
