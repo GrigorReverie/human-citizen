@@ -38,11 +38,13 @@ func _process(_d):
 		ok(main.map_marker() == null, "no marker yet: no trip item")
 		main.play.world.waypoint = goal
 		main.play.world.waypoint_name = "the marker"
+		# at the wheel Rook's button sits by his thumb (hold-button rule: the ring leaves out what is on screen)
+		var all: Array = main.ring_items("rover") + main.ui_actions()
 		var ids := []
-		for it in main.ring_items("rover"):
+		for it in all:
 			ids.append(it["id"])
 		var lab := ""
-		for it in main.ring_items("rover"):
+		for it in all:
 			if it["id"] == "r_rook":
 				lab = String(it.get("label", ""))
 		ok(lab == "Rook: marker", "marker set: Rook's button reads ROOK: MARKER (%s)" % str(ids))

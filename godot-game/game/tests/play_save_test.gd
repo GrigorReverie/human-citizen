@@ -68,7 +68,8 @@ func _process(_d) -> bool:
 				main._take_off(true)
 			if k == 40:
 				ok(not main._parked and main.core != null, "flying")
-				main.core.pos = Vector2(300, 120)
+				mark["spot"] = Vector2(300, 120)
+				main.core.pos = mark["spot"]
 				main.core.h = 1.0
 				mark["fy"] = main.core.y
 				ok(main.play.save_now(), "saved in flight")
@@ -78,13 +79,29 @@ func _process(_d) -> bool:
 			if k == 10:
 				ok(not main._parked and main.core != null, "continues in the air")
 				if main.core != null:
-					ok(main.core.pos.distance_to(Vector2(300, 120)) < 3.0, "same spot in the air (%s)" % str(main.core.pos))
+					ok(main.core.pos.distance_to(mark["spot"]) < 3.0, "same spot in the air (%s)" % str(main.core.pos))
 					ok(absf(main.core.y - mark["fy"]) < 3.0, "same height")
+			if k == 60 and main.core != null:
+				# a clear spot out in the valley, looked for once the land round her is in (the world grows: rocks
+				# came to 300,120 on 12-24)
+				for ring in 12:
+					var found := false
+					for i in 12:
+						var q: Vector2 = mark["spot"] + Vector2.from_angle(TAU * i / 12.0) * ring * 15.0
+						if main.land_blocked(q) == "":
+							main.core.pos = q
+							mark["spot"] = q
+							found = true
+							break
+					if found:
+						break
+				print("  landing at %s" % str(mark["spot"]))
+			if k == 90:
 				main._land()
-			if main._parked and k > 12 and not mark.has("landed"):
+			if main._parked and k > 92 and not mark.has("landed"):
 				mark["landed"] = k
 				mark["ship"] = main._ship_at
-				ok(Vector2(main._ship_at.x, main._ship_at.z).distance_to(Vector2(300, 120)) < 40.0, "landed out in the valley")
+				ok(Vector2(main._ship_at.x, main._ship_at.z).distance_to(mark["spot"]) < 40.0, "landed out in the valley")
 			if mark.has("landed") and k == int(mark["landed"]) + 200:
 				ok(main.play.sound.heard.has("cool"), "hull cooling ticks after landing")
 				main.play.save_now()

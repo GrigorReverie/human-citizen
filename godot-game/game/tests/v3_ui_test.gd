@@ -117,9 +117,9 @@ func _process(_d):
 			touch(6, mr2.get_center() + Vector2(mr2.size.x * 0.2, mr2.size.y * 0.2), false)
 		132:
 			ok(hud.device.waypoint != null, "tap the map = waypoint (%s)" % hud.device.waypoint_line())
-			touch(7, Vector2(vs.x * 0.5, vs.y * 0.08), true)
+			touch(7, Vector2(vs.x * 0.3, vs.y * 0.3), true)       # clear of the messages up top (a tap there lets a message go)
 		134:
-			touch(7, Vector2(vs.x * 0.5, vs.y * 0.08), false)
+			touch(7, Vector2(vs.x * 0.3, vs.y * 0.3), false)
 		150:
 			ok(not hud.device.is_open(), "tap outside closes the device")
 			touch(8, btn("fly")["c"], true)

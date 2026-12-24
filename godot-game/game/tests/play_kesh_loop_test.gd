@@ -105,7 +105,7 @@ func _process(_d) -> bool:
 			main._stick_id = 99
 			print("START captain at %s, ship at %s, hour %.1f" % [str(_cap().round()), str(main._ship_at.round()), main.hour])
 			_shot("01_start")
-			_go([_p(30, 10), _p(jobs.BOARD.x - 2.0, jobs.BOARD.y + 2.0)], "to_board")
+			_go([_p(30, 10), _p(jobs.BOARD.x - 1.2, jobs.BOARD.y + 1.2)], "to_board")      # the walk stops 1.2 m short of its point: aim well inside the 4 m reach
 		"to_board":
 			if _steer() or _secs() > 120:
 				legs["pad -> board"] = _secs()
