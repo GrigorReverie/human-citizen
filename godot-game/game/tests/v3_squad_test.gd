@@ -86,7 +86,8 @@ func _process(_d):
 			ok(sq.cmd, "tap SQUAD: Command")
 			ok(is_equal_approx(Engine.time_scale, 0.25), "time runs at a quarter (%.2f)" % Engine.time_scale)
 			mark["n"] = sq.team("*all").size()
-			ok(cr.sel.size() == mark["n"] and mark["n"] >= 3, "the whole squad picked (%d)" % cr.sel.size())
+			ok(cr.sel.is_empty() and mark["n"] >= 3, "opens with nobody picked (Grigor 12-24) (%d)" % cr.sel.size())
+			sq.ui_press("card:*all")
 			ok(sq.cards.size() == mark["n"] + 1 and sq.chips.size() == 4, "cards ALL + %d, chips STANCE FIRE FORM BACK" % mark["n"])
 			ok(hud._buttons.size() == 1, "the thumb buttons step aside (only the device button)")
 		220:
@@ -159,37 +160,46 @@ func _process(_d):
 			ok(String(cr.stance_of.get("Rook", "relaxed")) == "sneak", "STANCE chip: picked ones to sneak")
 			mark["team"] = sq.fteam("Mira")
 			touch(52, card("Mira"), true)
-		292:
+		296:
 			touch(52, card("Mira"), false)
-			ok(sq.fteam("Mira") != mark["team"], "hold Mira's card: other fire team (%s -> %s)" % [mark["team"], sq.fteam("Mira")])
+			var rids: Array = hud.ring_items.map(func(it): return String(it["id"]))
+			ok(hud.ring_open and hud.ring_target == "sq:Mira" and rids.has("p:role_air"), "hold Mira's card: her own orders (%s)" % str(rids))
+			hud.close_ring()
+			cr.press("crew_pick:none")
+			cr.press("crew_pick:Mira")
+		299:
+			ok(chip("team").x > 0.0, "one picked: a TEAM chip")
+			tap(53, chip("team"))
+		302:
+			ok(sq.fteam("Mira") != mark["team"], "TEAM chip: Mira to the other fire team (%s -> %s)" % [mark["team"], sq.fteam("Mira")])
 			# the rover: Kaia alone, tap the Burro
 			cr.press("crew_pick:none")
 			cr.press("crew_pick:Kaia")
 			var rv = main.rover
 			tap(53, sp(rv.global_position + Vector3(0, 1.0, 0)))
-		295:
+		305:
 			ok(String(main.rover.crew["Kaia"]["state"]) in ["walk", "in"], "Kaia picked + tap the Burro: she walks to it (%s)" % main.rover.crew["Kaia"]["state"])
 			ok(String(main.rover.crew["Rook"]["state"]) != "walk", "... only her")
 			tap(54, chip("back"))
-		298:
+		308:
 			ok(not sq.cmd and is_equal_approx(Engine.time_scale, 1.0), "BACK: Solo, time normal")
 			ok(cr.sel.is_empty(), "... nobody picked")
-		520:
+		530:
 			ok(String(main.rover.crew["Kaia"]["state"]) == "in", "Kaia climbed in (%s)" % main.rover.crew["Kaia"]["state"])
 			ok((main.rover.crew["Kaia"]["node"] as Node3D).visible, "... and shows in her seat")
 			snap("rover")
 			# SHOUT: hold SQUAD, slide onto HOLD HERE
 			main.play.press("crew_all:follow")
 			touch(55, sq.btn_c, true)
-		535:
+		545:
 			ok(sq.shout, "hold SQUAD: the shouts fan out")
 			drag(55, sq._shout_spots()[1])
-		537:
+		547:
 			# by the rover the second shout is GUARD IT (shouts fit the moment, 12-23); out in the open it's WAIT HERE
 			ok(sq.shout_pick == sq.SHOUTS[1][0] and sq.shout_pick in ["hold", "guard"], "slide onto the second shout (%s)" % sq.shout_pick)
 			snap("shout")
 			touch(55, sq._shout_spots()[1], false)
-		539:
+		549:
 			ok(not sq.shout and String(cr.orders.get("Rook", "")) in ["hold", "goto", "station"], "let go: the squad stays / guards (%s)" % cr.orders.get("Rook", ""))
 			# the fight
 			main.play.press("crew_all:follow")
@@ -207,41 +217,41 @@ func _process(_d):
 				i += 1
 			v["last"] = main.captain.position
 			cb._alert(v)
-		700:
+		710:
 			ok(cb.in_fight(), "in a fight")
 			main.play.press("status:combat")
 			tap(56, sq.btn_c)
-		704:
+		714:
 			ok(sq.cmd, "Command in the fight")
-		730:
+		740:
 			ok(sq.covers.size() > 0, "cover markers by the rocks (%d)" % sq.covers.size())
 			snap("command_fight")
 			var vn: Node3D = cb._raider_by("ruk")["node"]
 			tap(57, sp(vn.global_position + Vector3(0, 0.9, 0)))
-		733:
+		743:
 			ok(cb.target_id == "ruk" and cb.tactic == "attack", "tap a raider: his aim locks, the squad attacks (%s, %s)" % [cb.target_id, cb.tactic])
 			ok(cr.sel.is_empty(), "... and the pick is used up")
 			cr.press("crew_pick:all")
 			if not sq.covers.is_empty():
 				tap(58, sp(sq.covers[0]))
-		736:
+		746:
 			ok(String(cr._then.get("Rook", "")) == "cover" or String(cr._then.get("Mira", "")) == "cover", "tap a cover marker: they take cover there")
 			tap(59, chip("back"))
-		739:
+		749:
 			ok(not sq.cmd, "back to Solo")
 			# Solo aim: the right thumb in Action
 			mark["aim"] = Vector2(hud.vsize().x * 0.72, hud.vsize().y * 0.55)
 			touch(60, mark["aim"], true)
-		741:
+		751:
 			drag(60, mark["aim"] + Vector2(V3Style.pt(30), V3Style.pt(-40)))
-		744:
+		754:
 			mark["half0"] = float(cb.aim_half)
-		790:
+		800:
 			ok(hud.foot.aim_steady > 0.9 and float(cb.aim_half) < 6.0, "held steady: the cone tightens (%.1f -> %.1f deg)" % [mark["half0"], cb.aim_half])
 			ok(float(cb.aim_k) > 1.2, "... and the shot is truer (x%.2f)" % cb.aim_k)
 			snap("aim")
 			touch(60, mark["aim"] + Vector2(V3Style.pt(30), V3Style.pt(-40)), false)
-		793:
+		803:
 			ok(is_equal_approx(float(cb.aim_half), cb.CONE_HALF), "let go: the cone is back to normal")
 			print("DONE fails=%d" % fails)
 			quit(1 if fails > 0 else 0)

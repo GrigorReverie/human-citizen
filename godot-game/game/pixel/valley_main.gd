@@ -1949,6 +1949,10 @@ func _rover_ring() -> Array:
 		items.append({"id": "r_scan", "label": "Roof scan", "icon": "scan", "off": rover._mast < 0.95})
 	if play and play.get("roles") != null and play.roles.can_check_rover():
 		items.append({"id": "r_check", "label": "Rook: check her", "icon": "wrench"})
+	if rover.aboard:
+		# at the wheel the buttons by his thumb already have some of these: the ring holds the rest (hold-button rule)
+		var shown := ui_actions().map(func(a): return String(a["id"]))
+		items = items.filter(func(it): return not shown.has(String(it["id"])))
 	return items
 
 
@@ -2185,7 +2189,8 @@ func ui_targets() -> Array:
 		out.append({"id": "ship", "at": _ship_at + Vector3(0, 4, 0), "r": 70.0})
 	elif flight.phase == "air" and _fly_focus != null:
 		out.append({"id": "ship", "at": _fly_focus.global_position, "r": 60.0})
-	if rover and not rover.aboard:
+	if rover and (not rover.aboard or flight.phase == "ground"):
+		# aboard too (Grigor NOTE 12-24: "I can't tap and hold to get rover options" while driving): hold her = her ring
 		out.append({"id": "rover", "at": rover.global_position + Vector3(0, 1, 0), "r": 42.0})
 	return out
 
