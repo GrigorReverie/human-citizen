@@ -228,12 +228,15 @@ void fragment() {
 	sand = mix(sand, vec3(0.94, 0.80, 0.60), step(0.992, px_hash(q + 17.0)) * detail * (1.0 - sand_v2));
 	float s_grav = 0.0;
 	float s_crust = 0.0;
-	if (sand_v2 > 0.5 && detail > 0.0) {
+	float rk = max(k.b, smoothstep(0.35, 0.6, slope));
+	// 12-24 speed over the forest: the sand's fine detail is only worked out where some sand shows (not under
+	// moss or rock, which cover it fully)
+	float sand_w = (1.0 - rk) * (1.0 - smoothstep(0.25, 0.75, k.r));
+	if (sand_v2 > 0.5 && detail > 0.0 && sand_w > 0.004) {
 		sand = sand_detail(sand, xz, b1, b2, detail, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz), max(length(dFdx(xz)), 0.01), s_grav, s_crust);
 	}
 	vec3 c = sand;
 	// rock and steep ground: banded cliff rock
-	float rk = max(k.b, smoothstep(0.35, 0.6, slope));
 	vec3 rockc = mix(vec3(0.66, 0.43, 0.31), vec3(0.78, 0.56, 0.39), step(0.5, fract(wpos.y / 3.2 + b1 * 0.4)));
 	rockc *= 0.92 + 0.14 * s2;
 	c = mix(c, rockc, rk);

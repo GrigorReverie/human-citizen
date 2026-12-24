@@ -262,6 +262,14 @@ func _ready() -> void:
 		add_child(rover)
 		if opts.get("drive", "0") == "1":
 			rover.call_deferred("get_in", true)
+	for i in 2:
+		var ck: Node = load("res://pixel/frame_clock.gd").new()
+		ck.first = i == 0
+		ck.process_priority = -100000 if i == 0 else 100000
+		ck.name = "ClockA" if i == 0 else "ClockB"
+		add_child(ck)
+		if i == 1:
+			_clock_b = ck
 	feedback = FeedbackHook.new()
 	feedback.name = "Feedback"
 	feedback.main = self
@@ -1174,6 +1182,7 @@ func _touch_down(gy: float) -> void:
 
 
 var _small_on := true
+var _clock_b: Node
 var _hand: Node3D = null
 var _hand_t := 0.0
 const HAND_S := 0.5
@@ -1488,7 +1497,9 @@ func _process(delta: float) -> void:
 	_flies.emitting = night > 0.6 and wet_near
 	_flies.visible = night > 0.5
 	if hud:
-		hud.readout = "" if not show_readout else "%d fps · %d draws · %d drawn · %d MB · %02d:%02d" % [Engine.get_frames_per_second(),
+		# 12-24 (his flight video, 21-24 fps over the forest): "game N ms" is the time the game's own code takes each
+		# frame, so a phone recording shows whether the phone waits on the code or on the drawing
+		hud.readout = "" if not show_readout else "%d fps · game %d ms · %d draws · %d drawn · %d MB · %02d:%02d" % [Engine.get_frames_per_second(), roundi(float(_clock_b.get("ms"))) if _clock_b != null else 0,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(hour), int(fmod(hour, 1.0) * 60.0)]
 		hud.readout2 = feedback.info_line() if show_readout and feedback != null and feedback.on else ""

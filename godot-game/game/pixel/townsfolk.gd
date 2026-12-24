@@ -146,7 +146,10 @@ func _process(delta: float) -> void:
 	var cp := Vector2(main.captain.global_position.x, main.captain.global_position.z)
 	var focus := cp
 	if not main.captain.visible:
-		focus = Vector2(main.rig.global_position.x, main.rig.global_position.z)
+		# 12-24 speed in flight: the rig node itself stays put, so the town stayed awake (its folk walking unseen)
+		# however far he flew; what the camera follows is rig.target (the ship in flight, the rover when driving)
+		var tg: Node3D = main.rig.target if main.rig.target != null else main.rig
+		focus = Vector2(tg.global_position.x, tg.global_position.z)
 	var want := focus.distance_to(CENTER) < WAKE_R
 	if want != awake:
 		awake = want

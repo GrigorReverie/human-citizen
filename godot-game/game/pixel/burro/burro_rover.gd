@@ -628,7 +628,18 @@ func rook_drives() -> void:
 
 
 # ------------------------------------------------------------------ driving
+var _far_t := 0.0
 func _process(delta: float) -> void:
+	# 12-24 speed in flight: parked, nobody at the wheel or walking to her, and far from what the camera follows, she
+	# only needs a look four times a second (her full update cost about 1 ms a frame while he flew over the forest)
+	var tg = main.rig.target if main != null and main.get("rig") != null else null
+	if tg != null and not driving and not aboard and auto_to == null and absf(speed) < 0.01 and _ping_t < 0.0 \
+			and Vector2(tg.global_position.x - position.x, tg.global_position.z - position.z).length() > 350.0 and not _crew_moving():
+		_far_t += delta
+		if _far_t < 0.25:
+			return
+		delta = _far_t
+		_far_t = 0.0
 	delta = minf(delta, 0.05)
 	var throttle := 0.0
 	var want_steer := 0.0
@@ -1706,3 +1717,10 @@ func _plan(a: Vector2, b: Vector2) -> Array:
 					if not open.has(n):
 						open.append(n)
 	return []
+
+
+func _crew_moving() -> bool:
+	for k in crew:
+		if str(crew[k].get("state", "")) == "walk":
+			return true
+	return false
