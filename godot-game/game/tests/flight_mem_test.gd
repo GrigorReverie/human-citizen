@@ -17,7 +17,7 @@ func _initialize():
 		if a.begins_with("opts="):
 			for kv in a.substr(5).split(","):
 				var p := kv.split(":")
-				o[p[0]] = p[1]
+				o[p[0]] = p[1].replace(";", ",")
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", o)
 	root.add_child(main)
