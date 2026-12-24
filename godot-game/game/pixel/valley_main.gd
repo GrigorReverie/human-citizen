@@ -163,6 +163,7 @@ func _ready() -> void:
 	# Grigor 12-20: pinch in for detail; this view (50 m of screen height) is the furthest out on foot
 	rig.zoom_max = rig._goal
 	rig.zoom_min = 14.0
+	rig.lean_on = opts.get("lean", "1") != "0"     # link lean=0: the view stays centred on him
 	if opts.has("zoom"):
 		rig._goal = float(opts["zoom"])
 		rig.size = rig._goal
@@ -1787,6 +1788,7 @@ func _make_hud() -> void:
 	hud.name = "V3Hud"
 	add_child(hud)
 	hud.setup(self)
+	hud.mark_style = String(opts.get("marks", "glint"))     # link marks=glint|tick|badge (the look is Grigor's pick)
 	flight_ring = (load("res://pixel/ui/v3_flight_ring.gd") as GDScript).new()
 	flight_ring.name = "FlightRing"
 	flight_ring.main = self
