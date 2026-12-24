@@ -39,6 +39,8 @@ var _js: Dictionary
 var _mm: MultiMesh
 var _mmi: MultiMeshInstance3D
 var _mat: ShaderMaterial
+var ghost := false                 # a faint silhouette shows where something hides it (the rover in the forest, 12-24)
+var _gmat: ShaderMaterial
 var _size := Vector2(2048, 2048)
 var frame := ""                   # "hover 7 flip" (tests)
 
@@ -66,6 +68,18 @@ func _ready() -> void:
 	_mmi.top_level = true
 	_mmi.extra_cull_margin = 80.0
 	add_child(_mmi)
+	if ghost:
+		_gmat = ShaderMaterial.new()
+		_gmat.shader = preload("res://pixel/piece_ghost.gdshader")
+		_gmat.render_priority = 107        # after the leaf cards, like the captain's ghost
+		_gmat.set_shader_parameter("col", _mat.get_shader_parameter("col"))
+		var g := MultiMeshInstance3D.new()
+		g.multimesh = _mm
+		g.material_override = _gmat
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.top_level = true
+		g.extra_cull_margin = 80.0
+		add_child(g)
 	_draw()
 
 
@@ -94,6 +108,8 @@ func _use(d: String) -> void:
 	_size = Vector2(_js["size"][0], _js["size"][1])
 	_mat.set_shader_parameter("col", load(base + "_col.png"))
 	_mat.set_shader_parameter("nh", load(base + "_nh.png"))
+	if _gmat:
+		_gmat.set_shader_parameter("col", _mat.get_shader_parameter("col"))
 
 
 func _process(delta: float) -> void:

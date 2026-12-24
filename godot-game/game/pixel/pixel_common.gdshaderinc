@@ -20,6 +20,7 @@ uniform vec3 haze_col = vec3(0.8, 0.72, 0.6);
 global uniform sampler2D trail_map : filter_nearest, repeat_disable;
 global uniform sampler2D trail_prints : filter_nearest, repeat_disable;   // boot prints (TrailMap.pimg)
 global uniform vec4 trail_rect;          // x0, z0, size (m), now (s mod 256)
+global uniform vec4 px_focus;           // the view's focus on the ground (x, y, z) and w = tree read-apart strength (0 off)
 global uniform vec4 trail_c;             // the point the square follows (x, z), fade from .z to .w metres round it
 
 // Grigor 12-21 "the snapping of tracks randomly": the square re-centres in steps, so tracks and flattened brush near

@@ -12,6 +12,7 @@ var p: PixelPieces
 var map: ValleyMap
 ## walls you cannot walk through (outpost buildings): Rect2 in x, z
 var solids: Array[Rect2] = []
+var tree_gap := 4.0          # metres each forest tree keeps clear of the next (12-24 readability; link fspace=0 = old)
 var old_market := false      # link ?mkt=0 brings back the Blender market (compare with Grigor's Gemini one)
 var arch_domes := false             # link archdome=1: the arch's old hand-placed shadow domes
 var doors: Array[Vector3] = []     # Halden: the step in front of each door (townsfolk walk to them)
@@ -104,6 +105,7 @@ func dress(key: Vector2i, small: bool) -> void:
 	p.begin_chunk(key)
 	# big things first (trees, rocks), then the small ones
 	var tries := 260
+	var trees_here: Array = []
 	for i in tries:
 		var x := x0 + rng.randf() * CH
 		var z := z0 + rng.randf() * CH
@@ -115,6 +117,16 @@ func dress(key: Vector2i, small: bool) -> void:
 		var n := g.normal_at(x, z)
 		var slope := 1.0 - n.y
 		if forest > 0.45 and rng.randf() < forest * 0.95:
+			# Grigor 12-24 forest drive ("hard to tell apart ... the pixels just mix up together"): trees dropped at
+			# random clumped into crowns over crowns. Each keeps a little room of its own now (link fspace=0 = old)
+			var crowd := false
+			for q in trees_here:
+				if (q as Vector2).distance_squared_to(Vector2(x, z)) < tree_gap * tree_gap:
+					crowd = true
+					break
+			if crowd:
+				continue
+			trees_here.append(Vector2(x, z))
 			var id := _pick(rng, TREES)
 			if k.g > 0.0 or (g.kinds_at(x, z + 8.0).g > 0.02):
 				id = "birch"

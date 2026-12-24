@@ -139,6 +139,7 @@ func _ready() -> void:
 	add_child(pieces)
 	scatter = ValleyScatter.new(ground, pieces)
 	scatter.old_market = str(opts.get("mkt", "1")) == "0"     # link ?mkt=0: the Blender market from before 12-23
+	scatter.tree_gap = float(opts.get("fspace", "4.0"))         # 12-24: forest trees keep room apart (0 = the old crowding)
 	scatter.arch_domes = opts.get("archdome", "0") == "1"
 	pieces.under_on = opts.get("under", "1") != "0"
 	# the captain: the 8-direction lit sprite set, his feet on the land
@@ -350,6 +351,7 @@ func _stream() -> void:
 	var view: float = rig.camera.size
 	BraskSprite.view_m = view
 	BraskSprite.focus = fc
+	RenderingServer.global_shader_parameter_set("px_focus", Vector4(fc.x, ground.height_at(fc.x, fc.y), fc.y, float(opts.get("fread", "1"))))
 	ground.follow(fc, view)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	pieces.stream(fc, reach, get_process_delta_time())

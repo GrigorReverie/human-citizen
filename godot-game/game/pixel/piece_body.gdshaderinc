@@ -63,6 +63,9 @@ void vertex() {
 	// below the anchor (front pebbles, roots) the picture comes towards the camera so the ground never cuts it
 	wv += B * (max(-vy, 0.0) * hp * 1.43 + 0.25);
 	local_x = VERTEX.x * w;
+#ifdef GHOST
+	wv += B * ghost_push;          // the ghost card stands in front of the picture's own pixels (it never ghosts itself)
+#endif
 	qpos = wv;
 	vec4 vp = VIEW_MATRIX * vec4(wv, 1.0);
 	far = clamp((-vp.z - 40.0) / 900.0, 0.0, 1.0);
@@ -78,6 +81,10 @@ void fragment() {
 	}
 	const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 	float bayer = BAYER[(int(FRAGCOORD.y) % 4) * 4 + int(FRAGCOORD.x) % 4] / 16.0 + 0.03;
+#ifdef GHOST
+	ALBEDO = ghost_col.rgb;
+	ALPHA = ghost_a;
+#else
 #ifdef CUT
 	if (bayer >= wi_t.x) {
 		discard;
@@ -256,5 +263,20 @@ void fragment() {
 		o *= 1.0 - 0.94 * wi_t.y;           // in the cave: the world outside is dark
 	}
 #endif
+#ifndef CUT
+	// Grigor 12-24 forest drive: "the trees are hard to read, hard to tell apart and the pixels just mix up together".
+	// Tall pictures (trees) now read apart: each tree its own tone, the ones in front of the view's focus a step
+	// darker (a foreground layer) and those behind it a touch hazier, so overlapping crowns separate into layers.
+	if (px_focus.w > 0.0 && hgt > 4.0 && inside < 0.5) {
+		float tv = px_hash(floor(base.xz * 2.0 + 0.5));
+		o *= 1.0 + (tv - 0.5) * 0.28 * px_focus.w;
+		o.rg *= 1.0 + (px_hash(floor(base.zx * 2.0) + 7.0) - 0.5) * vec2(0.08, -0.06) * px_focus.w;
+		vec3 Bv = normalize(INV_VIEW_MATRIX[2].xyz);
+		float dd = dot((base - px_focus.xyz).xz, normalize(Bv.xz));      // + = between the focus and the camera
+		o *= 1.0 - 0.22 * px_focus.w * smoothstep(1.5, 9.0, dd);
+		o = mix(o, o * 0.7 + sky_color.rgb * 0.3, 0.32 * px_focus.w * smoothstep(1.0, 16.0, -dd));
+	}
+#endif
 	ALBEDO = px_grade(o, far);
+#endif
 }
