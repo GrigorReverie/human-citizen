@@ -50,7 +50,7 @@ func btn(id: String) -> Vector2:
 
 func snap(n: String) -> void:
 	if OS.get_cmdline_user_args().has("shot"):
-		root.get_texture().get_image().save_png("/tmp/plan_%s.png" % n)
+		root.get_texture().get_image().save_png("/tmp/plan_%s%s.png" % [n, "" if pm.upright() else "_side"])
 
 ## every button whole on the screen, none over another
 func tidy_screen(what: String) -> void:
@@ -97,6 +97,7 @@ func _process(_d):
 			tidy_screen("empty sheet")
 			snap("open")
 			tap(btn("big"))
+			_sight()
 		76:
 			ok(pm.is_open and not pm.run.running, "EXECUTE with nothing drawn does nothing")
 			var a: Vector2 = pm.dots["Kaia"]
@@ -226,6 +227,69 @@ func _process(_d):
 	elif mark.has("live"):
 		return _watch_live()
 	return false
+
+## what the raiders see, and what hides from them
+func _sight() -> void:
+	var r := pm.run
+	var s := r.sight
+	var id: String = r.foes().filter(func(i): return s.calm(r.spotted[i]))[0]
+	var o: Vector2 = r.spotted[id]["pos"]
+	var had := s.solids
+	var bushes := s.bushes
+	s.solids = []
+	s.bushes = []
+	var at: Vector2 = r.combat().CAMP
+	ok(s.sees("t", at, Vector2(1, 0), at + Vector2(10, 0), true), "crouched 10 m in front of him: noticed")
+	ok(not s.sees("t", at, Vector2(1, 0), at + Vector2(22, 0), true), "crouched at 22 m: not noticed")
+	ok(not s.sees("t", at, Vector2(1, 0), at + Vector2(-8, 0), true), "crouched behind his back: not noticed")
+	ok(s.sees("t", at, Vector2(1, 0), at + Vector2(-8, 0), false), "running behind his back: heard")
+	s.solids = [{"pos": at + Vector2(7, 0), "r": 1.2, "h": 1.3, "kind": "rock"}]
+	s._fans = {}
+	ok(not s.sees("t", at, Vector2(1, 0), at + Vector2(9, 0), true), "crouched behind a low rock: hidden")
+	ok(s.sees("t", at, Vector2(1, 0), at + Vector2(14, 0), false), "upright behind a low rock: seen")
+	s.solids[0]["h"] = 2.2
+	s._fans = {}
+	ok(not s.sees("t", at, Vector2(1, 0), at + Vector2(14, 0), false), "upright behind a tall one: hidden")
+	s.solids = []
+	s.bushes = [at + Vector2(10, 0)]
+	s._fans = {}
+	ok(not s.sees("t", at, Vector2(1, 0), at + Vector2(10, 0), true), "crouched in brush: hidden")
+	s.solids = had
+	s.bushes = bushes
+	s._fans = {}
+	print("INFO %d solids, %d bushes on the map" % [had.size(), bushes.size()])
+	# a way straight at them is red, gets them spotted, and the sheet is clean again afterwards
+	r.order(["Mira"], 0, [r.from("Mira", 0).lerp(o, 0.5), o + (r.from("Mira", 0) - o).normalized() * 5.0], "cover")
+	ok(true in pm._in_view("Mira", r.leg_of("Mira", 0)), "a way straight at them turns red")
+	var q := V3PlanPreview.new(r)
+	while not q.ended and q._t < 60.0:
+		q.step(0.05)
+	ok(q.caught.get("who", "") == "Mira", "the preview says who gets spotted (%s)" % str(q.caught))
+	r.undo()
+	# the ready plans stay unseen for as long as he waits with his signal
+	for idea in ["round", "push"]:
+		r.pitch(idea)
+		var t := 0.0
+		q = V3PlanPreview.new(r)
+		while q.caught.is_empty() and q._t < 90.0 and not q.ended:
+			q.step(0.05)
+			t += 0.05
+		ok(q.caught.is_empty(), "%s: nobody noticed while they wait 90 s (%s)" % [idea, str(q.caught) + " %.0f" % t])
+		var ends := []
+		for wait in [0, 8, 16, 24, 32, 40]:
+			q = V3PlanPreview.new(r)
+			while not q.phase_done():
+				q.step(0.05)
+			for k in wait * 20:
+				q.step(0.05)
+			q.next()
+			while not q.ended:
+				q.step(0.05)
+			ends.append(q.verdict())
+		print("INFO %s, signal after 0 to 40 s: %s" % [idea, str(ends)])
+		r.undo()
+	pm._place(true)
+
 
 func _watch_preview() -> void:
 	var p: V3PlanPreview = pm.preview

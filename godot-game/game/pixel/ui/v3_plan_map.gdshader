@@ -14,6 +14,11 @@ uniform vec2 hrange = vec2(-20.0, 140.0);
 uniform vec2 size_px = vec2(300.0, 300.0);
 uniform float px = 2.0;                                      // map pixel in game px
 uniform vec2 steps = vec2(1.0, 5.0);                         // metres between thin and bold contours
+uniform sampler2D views : filter_nearest;                     // two rows per calm raider: upright, crouched (V3PlanSight.fan)
+uniform vec4 foe[8];                                         // x, z, way he looks (angle), 1 = draw his view
+uniform vec2 view_reach = vec2(34.0, 16.0);
+uniform float view_half = 0.96;
+const float VIEW_MAX = 40.0;
 uniform vec4 eye[8];                                         // x, z, reach (0 = none), unused
 const float SIGHT_MAX = 128.0;
 
@@ -76,6 +81,29 @@ void fragment() {
 			float far = texelFetch(sight, ivec2(a, i), 0).r * SIGHT_MAX;
 			seen = max(seen, 1.0 - smoothstep(far - 0.5, far + 0.5, r));
 		}
-		COLOR = vec4(mix(vec3(0.035, 0.042, 0.05) + col * 0.34, col, seen), 1.0);
+		col = mix(vec3(0.035, 0.042, 0.05) + col * 0.5, col, seen);
+		// where the raiders would notice someone upright (pale) and someone crouched (strong)
+		bool up = false;
+		bool low = false;
+		int fan = textureSize(views, 0).x;
+		for (int i = 0; i < 8; i++) {
+			vec2 d = w - foe[i].xy;
+			float r = length(d);
+			if (foe[i].w < 0.5 || r > view_reach.x) {
+				continue;
+			}
+			float a = fract((atan(d.y, d.x) - foe[i].z) / 6.2831853 + 0.5) - 0.5;
+			a = a * 6.2831853 / view_half * 0.5 + 0.5;
+			if (a <= 0.0 || a >= 1.0) {
+				continue;
+			}
+			int ray = int(a * float(fan));
+			vec3 v = texelFetch(views, ivec2(ray, i * 2), 0).rgb * VIEW_MAX;
+			up = up || r < v.x || r > v.y && r < v.z;
+			v = texelFetch(views, ivec2(ray, i * 2 + 1), 0).rgb * VIEW_MAX;
+			low = low || r < v.x || r > v.y && r < v.z;
+		}
+		col = mix(col, vec3(0.88, 0.33, 0.30), low ? 0.44 : (up ? 0.19 : 0.0));
+		COLOR = vec4(col, 1.0);
 	}
 }

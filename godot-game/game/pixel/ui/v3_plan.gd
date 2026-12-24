@@ -30,6 +30,10 @@ const PALE := Color("6fc7bb")        # the squad's lines: the brand teal, lighte
 const SMALL := 10.0                  # the smallest lettering (design system: readable in the sun)
 const PLAY_SPEED := 1.6              # the preview runs a little faster than life
 const FIGHTERS := ["Rook", "Kaia", "Mira", "Odile"]      # ALL: everyone but the medic
+const TALL_C := Color("b4bac0")      # cover that hides an upright man, cover that hides who crouches, brush
+const LOW_C := Color("3c4349")
+const EDGE_C := Color("a9b0b6")
+const BUSH_C := Color(0.45, 0.54, 0.41, 0.75)
 const FOE := Color("ff8078")         # danger on dark: thin lines and words
 
 static var _drawn_once := false      # he has drawn a way before: no more showing how
@@ -61,7 +65,12 @@ var _sight_tex: ImageTexture
 var _eye_n := 0
 var _eye_t := 0.0
 var _gather_t := 0.0
-var _solids: Array = []              # [{pos, r, tall, pts: PackedVector2Array (world), kind}]
+var _told_caught := false
+var _views: Image
+var _views_tex: ImageTexture
+var _views_of := ""                  # whose views the picture holds
+var _red := {}                       # name -> {of, seen: [bool per point]}: where their way is in view
+var _solids: Array = []              # V3PlanSight.solids
 var _solids_at := Vector2.INF
 var _bat
 var _t := 0.0
@@ -106,6 +115,9 @@ func _ready() -> void:
 	_sight = Image.create(RAYS, 8, false, Image.FORMAT_L8)
 	_sight_tex = ImageTexture.create_from_image(_sight)
 	_mat.set_shader_parameter("sight", _sight_tex)
+	_views = Image.create(V3PlanSight.RAYS, 16, false, Image.FORMAT_RGB8)
+	_views_tex = ImageTexture.create_from_image(_views)
+	_mat.set_shader_parameter("views", _views_tex)
 	_map.material = _mat
 	add_child(_map)
 	canvas = Control.new()
@@ -158,10 +170,12 @@ func open() -> bool:
 	_place(true)
 	_solids_at = Vector2.INF
 	fit()
+	_find_solids(true)
 	for i in 8:
 		_see(i)
 	Engine.time_scale = SLOW
-	tell("Drag from someone to draw their way", 4.5)
+	_show_views()
+	tell("Red is what they see. Draw your way round it" if not run.foes().is_empty() else "Drag from someone to draw their way", 5.0)
 	return true
 
 
@@ -445,6 +459,31 @@ func _down(i: int, p: Vector2) -> void:
 			_grab_way(p)
 
 
+## nobody picked: what is it he touches?
+func _about(p: Vector2) -> String:
+	if p.distance_to(w2s(run.you())) < V3Style.pt(24):
+		return "That's you."
+	var at := {}
+	for id in run.foes():
+		at[id] = w2s(run.spotted[id]["pos"])
+	var id := _nearest(p, at, 24.0)
+	if id != "":
+		var f: Dictionary = run.spotted[id]
+		return f["name"] + (" walks the dotted round" if not f["round"].is_empty() else (" was last seen here" if not f["seen"] else " stays round here"))
+	var w := s2w(p)
+	for b in _solids:
+		if w.distance_to(b["pos"]) < float(b["r"]) + V3Style.pt(6) / ppm:
+			return "Tall: hides anyone behind it" if b["h"] >= V3PlanSight.TALL else ("Low: hides you only when crouched" if b["h"] >= V3PlanSight.HIDES else "Too low to hide behind")
+	if run.sight.bushes.any(func(b): return w.distance_to(b) < 1.5):
+		return "Bushes hide you while crouched"
+	var fs := _lookers()
+	if run.sight.seen(fs, w, true):
+		return "Bright red: they see you even crouched"
+	if run.sight.seen(fs, w, false):
+		return "Pale red: they see you only upright"
+	return "Drag from someone to draw their way"
+
+
 func _move(i: int, p: Vector2) -> void:
 	if not _touch.has(i):
 		return
@@ -476,10 +515,17 @@ func _move(i: int, p: Vector2) -> void:
 			if who != "" and not sel.has(who):
 				sel = {who: true}
 			drag["line"] = [s2w(drag["s"])]
+			drag["red"] = [false]
 		else:
 			drag["mode"] = "pan"
 	if drag["mode"] == "bend":
-		run.bend(drag["way"], cur, drag["was"], drag["g"], s2w(p) - s2w(drag["s"]))
+		var by := s2w(p) - s2w(drag["s"])
+		var was: Array = drag["was"]
+		if drag["g"] == was.size() - 1:                # the end goes behind cover it comes near to
+			var b = run.sight.cover_at(was[-1] + by, run.TUCK)
+			if b != null:
+				by = run.sight.behind(b) - was[-1]
+		run.bend(drag["way"], cur, was, drag["g"], by)
 		return
 	if drag["mode"] == "pan":
 		var q: Vector2 = (p - (drag["s"] as Vector2)) / ppm
@@ -488,6 +534,7 @@ func _move(i: int, p: Vector2) -> void:
 	var w := s2w(p)
 	if w.distance_to(drag["line"][-1]) > 0.6:
 		(drag["line"] as Array).append(w)
+		(drag["red"] as Array).append(run.sight.seen(_lookers(), w, true))
 
 
 func _up(i: int, p: Vector2) -> void:
@@ -517,7 +564,7 @@ func _up(i: int, p: Vector2) -> void:
 				line.append(s2w(p))
 			if line.size() > 1:
 				_drawn_once = true
-				_ordered(run.order(sel.keys(), cur, line.slice(1)), line[-1])
+				_ordered(run.order(sel.keys(), cur, line.slice(1), "cover", "", true, true), line[-1])
 
 
 ## taken away by the phone: nothing was meant by it
@@ -643,7 +690,7 @@ func _tap(d: Dictionary) -> void:
 			line.append(mid.lerp(w, (k + 1) / 8.0))
 		_ordered(run.order(sel.keys(), cur, line), w)
 		return
-	tell("That's you." if p.distance_to(w2s(run.you())) < V3Style.pt(24) else "Drag from someone to draw their way")
+	tell(_about(p), 3.0)
 
 
 func press(id: String) -> void:
@@ -712,6 +759,7 @@ func press(id: String) -> void:
 		"play":
 			_plain()
 			preview = V3PlanPreview.new(run)
+			_told_caught = false
 			fit(true)
 			tell("This is how they think it goes")
 		"big":
@@ -797,6 +845,9 @@ func _process(delta: float) -> void:
 		preview.step(minf(delta, 0.1) * PLAY_SPEED)
 		for n in preview.crew:
 			shown[n] = preview.crew[n]["pos"]
+		if not preview.caught.is_empty() and not _told_caught:
+			_told_caught = true
+			tell("%s spots %s" % [preview.foes[preview.caught["id"]]["name"], preview.caught["who"]], 3.0)
 		if preview.ended and not was:
 			tell("That's their best guess. A real fight can surprise" if preview.over >= 0 else "They wouldn't make it like this", 4.2)
 	else:
@@ -821,6 +872,7 @@ func _process(delta: float) -> void:
 		ppm = lerpf(ppm, _cam_to["ppm"], k)
 		if absf(ppm - float(_cam_to["ppm"])) < 0.01:
 			_cam_to = {}
+	_show_views()
 	_spread()
 	_layout()
 	var px := maxf(1.0, round(V3Style.pt(1.5) * V3Style.phys)) / maxf(V3Style.phys, 0.001)
@@ -861,7 +913,7 @@ func _see(k: int) -> void:
 			top = maxf(top, (h - y0) / s)
 			s += 7.0
 	for b in _solids:
-		if not b["tall"]:
+		if b["h"] < V3PlanSight.TALL:
 			continue
 		var d: Vector2 = b["pos"] - o
 		var L := d.length()
@@ -872,7 +924,7 @@ func _see(k: int) -> void:
 		var a0 := d.angle()
 		for i in range(floori((a0 - half) / TAU * RAYS), ceili((a0 + half) / TAU * RAYS) + 1):
 			var u := posmod(i, RAYS)
-			var hit := _ray(o, Vector2.from_angle(TAU * (u + 0.5) / RAYS), b)
+			var hit: float = V3PlanSight.ray(o, Vector2.from_angle(TAU * (u + 0.5) / RAYS), b)
 			if hit > 0.0 and hit < far[u]:
 				far[u] = hit
 	for i in RAYS:
@@ -880,56 +932,56 @@ func _see(k: int) -> void:
 	_sight_tex.update(_sight)
 
 
-## metres along a ray till it is well into this thing (its own near side stays lit), 0 = it misses
-func _ray(o: Vector2, dir: Vector2, b: Dictionary) -> float:
-	var d: Vector2 = b["pos"] - o
-	if b["kind"] != "wall":
-		var along := d.dot(dir)
-		var off := absf(d.cross(dir))
-		return along + float(b["r"]) * 0.5 if along > 0.0 and off < float(b["r"]) * 0.85 else 0.0
-	var rc: Rect2 = b["rect"]
-	var t0 := 0.0
-	var t1 := INF
-	for ax in 2:
-		if absf(dir[ax]) < 0.0001:
-			if o[ax] < rc.position[ax] or o[ax] > rc.end[ax]:
-				return 0.0
-			continue
-		var a := (rc.position[ax] - o[ax]) / dir[ax]
-		var c := (rc.end[ax] - o[ax]) / dir[ax]
-		t0 = maxf(t0, minf(a, c))
-		t1 = minf(t1, maxf(a, c))
-	return (t0 + t1) * 0.5 if t1 > t0 else 0.0
-
-
-## the rocks, trunks, crates and walls round here, as shapes to draw and to see past
-func _find_solids() -> void:
+## the rocks, trunks, crates and walls round here
+func _find_solids(again := false) -> void:
 	_solids_at = centre
-	_solids = []
-	var reach := 95.0
-	var cb = run.combat()
-	if cb != null and centre.distance_to(cb.CAMP) < reach + 20.0:
-		for c in cb.cover:
-			_solid_round(c["pos"], c["r"], c["h"], "box")
-	if main.play.props != null:
-		for e in main.play.props.near(centre, reach):
-			if e["cls"] in ["rock", "trunk"] and centre.distance_to(e["pos"]) < reach:
-				_solid_round(e["pos"], e["r"], e["h"], e["cls"])
-	for r in main.scatter.solids:
-		var rc: Rect2 = r
-		if centre.distance_to(rc.get_center()) < reach:
-			_solids.append({"pos": rc.get_center(), "r": rc.size.length() * 0.5, "tall": true, "kind": "wall", "rect": rc,
-				"pts": PackedVector2Array([rc.position, Vector2(rc.end.x, rc.position.y), rc.end, Vector2(rc.position.x, rc.end.y)])})
+	run.sight.find(centre, again)
+	_solids = run.sight.solids
 
 
-func _solid_round(p: Vector2, r: float, h: float, kind: String) -> void:
-	var pts := PackedVector2Array()
-	var n := {"rock": 7, "trunk": 6, "box": 4}[kind] as int
-	var a0 := fposmod(p.x * 1.7 + p.y * 0.9, TAU)
-	for i in n:
-		var k := 1.0 if kind != "rock" else 0.86 + 0.22 * sin(i * 2.4 + p.y)
-		pts.append(p + Vector2.from_angle((PI * 0.25 if kind == "box" else a0) + TAU * i / n) * maxf(r, 0.35) * k)
-	_solids.append({"pos": p, "r": r, "tall": h >= 1.7, "kind": kind, "pts": pts})
+## the raiders whose view counts now: while he draws, only till the phase the shooting starts in
+func _lookers() -> Dictionary:
+	if preview != null:
+		return preview.foes
+	return run.spotted if cur <= run.quiet_to() else {}
+
+
+## their views as rows for the map's shader (only when one of them moved)
+func _show_views() -> void:
+	var fs := _lookers()
+	var ids := fs.keys().filter(func(id): return run.sight.calm(fs[id])).slice(0, 8)
+	var rows := PackedVector4Array()
+	var of := ""
+	for i in 8:
+		if i >= ids.size():
+			rows.append(Vector4.ZERO)
+			continue
+		var f: Dictionary = fs[ids[i]]
+		rows.append(Vector4(f["pos"].x, f["pos"].y, (f["face"] as Vector2).angle(), 1.0))
+		of += "%s %.0f %.0f %.2f|" % [ids[i], f["pos"].x * 2.0, f["pos"].y * 2.0, rows[i].z]
+	_mat.set_shader_parameter("foe", rows)
+	if of == _views_of:
+		return
+	_views_of = of
+	_mat.set_shader_parameter("view_reach", Vector2(run.sight.reach(false), run.sight.reach(true)))
+	_mat.set_shader_parameter("view_half", deg_to_rad(run.combat().VIEW_HALF))
+	for i in ids.size():
+		var f: Dictionary = fs[ids[i]]
+		for low in 2:
+			var fan: PackedVector3Array = run.sight.fan(ids[i], f["pos"], f["face"], low == 1)
+			for k in fan.size():
+				_views.set_pixel(k, i * 2 + low, Color(fan[k].x / 40.0, fan[k].y / 40.0, fan[k].z / 40.0))
+	_views_tex.update(_views)
+
+
+## for each point of their way in this phase: would a raider notice them there?
+func _in_view(n: String, leg: Dictionary) -> Array:
+	var pts: Array = leg["pts"]
+	var of := "%s%d%s%s%s" % [leg["act"], pts.size(), pts[0], pts[-1], pts[pts.size() / 2]] + _views_of
+	if not _red.has(n) or _red[n]["of"] != of:
+		var fs := _lookers()
+		_red[n] = {"of": of, "seen": pts.map(func(p): return run.sight.seen(fs, p, leg["act"] != "rush"))}
+	return _red[n]["seen"]
 
 
 # ------------------------------------------------------------------ drawing
@@ -938,18 +990,31 @@ func _draw() -> void:
 		return
 	var c = _bat
 	var pt := V3Style.unit
+	var all := Rect2(Vector2.ZERO, vsize()).grow(pt * 10)
+	for b in run.sight.bushes:
+		var s := w2s(b)
+		if all.has_point(s):
+			for k in 3:
+				c.draw_circle(s + Vector2.from_angle(k * 2.1 + b.x) * 0.55 * ppm, 0.8 * ppm, BUSH_C)
 	for b in _solids:
 		var poly := PackedVector2Array()
 		for q in b["pts"]:
 			poly.append(w2s(q))
-		c.draw_colored_polygon(poly, Color("8b9197") if b["tall"] else Color("666d74"))
+		# tall = solid and light, hides anybody. Low = dark with a light edge, hides who crouches. Lower still: only a trace.
+		var h: float = b["h"]
+		c.draw_colored_polygon(poly, TALL_C if h >= V3PlanSight.TALL else (LOW_C if h >= V3PlanSight.HIDES else V3Style.a(LOW_C, 0.5)))
 		poly.append(poly[0])
-		c.draw_polyline(poly, V3Style.a(V3Style.SMOKE, 0.9), pt * 1.3)
+		c.draw_polyline(poly, V3Style.a(V3Style.SMOKE, 0.9) if h >= V3PlanSight.TALL else V3Style.a(EDGE_C, 1.0 if h >= V3PlanSight.HIDES else 0.25), pt * 1.3)
 	_draw_ship(c)
+	_draw_round(c)
 	_draw_ways(c)
 	if drag.get("mode", "") == "way":
 		_draw_line(c, drag["line"], V3Style.AMBER, false)
 		c.draw_circle(w2s(drag["line"][-1]), pt * 5, V3Style.AMBER)
+		_draw_red(c, drag["line"], drag["red"])
+		_draw_cover(c, drag["line"][-1])
+	elif drag.get("mode", "") == "bend" and drag["g"] == drag["was"].size() - 1:
+		_draw_cover(c, run.from(drag["way"], cur + 1))
 	elif not _drawn_once and preview == null and run.ways.is_empty() and drag.is_empty() and sel.is_empty():
 		_draw_how(c)
 	c.flush()
@@ -964,6 +1029,8 @@ func _draw() -> void:
 		var k: float = q["t"] / 0.9
 		c.draw_arc(w2s(q["pos"]), (8.0 + k * 70.0) * ppm, 0, TAU, 40, V3Style.a(V3Style.AMBER, (1.0 - k) * 0.9), pt * 2)
 	c.flush()
+	if preview != null and not preview.caught.is_empty():
+		_draw_eye(c, w2s(preview.caught["pos"]))
 	_draw_you(c)
 	for n in run.crew().members():
 		_draw_member(c, n)
@@ -1019,6 +1086,50 @@ func _draw_line(c, pts: Array, col: Color, dotted: bool, start := Vector2.INF) -
 		left -= L
 
 
+## the stretch of a way where a raider would notice them, and an eye where it begins
+func _draw_red(c, pts: Array, seen: Array, start := Vector2.INF) -> void:
+	var pt := V3Style.unit
+	var first := seen.find(true)
+	if first < 0:
+		return
+	for i in range(1, mini(pts.size(), seen.size())):
+		if seen[i]:
+			c.draw_line(start if i == 1 and start != Vector2.INF else w2s(pts[i - 1]), w2s(pts[i]), FOE, pt * 4)
+	_draw_eye(c, w2s(pts[first]))
+
+
+func _draw_eye(c, s: Vector2) -> void:
+	var pt := V3Style.unit
+	s.y -= pt * 22
+	c.draw_circle(s, pt * 9.5, V3Style.SMOKE)
+	c.draw_arc(s, pt * 9.5, 0, TAU, 24, FOE, pt * 1.6)
+	_glyph(c, "watch", s, 11, FOE)
+
+
+## the sentry walks this round
+func _draw_round(c) -> void:
+	var fs := _lookers()
+	for id in fs:
+		var f: Dictionary = fs[id]
+		if not f["round"].is_empty() and run.sight.calm(f):
+			var pts: Array = f["round"].map(func(q): return q["pos"])
+			_draw_line(c, pts + [pts[0]], V3Style.a(FOE, 0.8), true)
+
+
+## things to crouch behind near the finger: a bracket on the side they can't see, amber = letting go here tucks in there
+func _draw_cover(c, p: Vector2) -> void:
+	if run.foes().is_empty():
+		return
+	var pick = run.sight.cover_at(p, run.TUCK)
+	for b in _solids:
+		if float(b["h"]) < 1.1 or b["kind"] == "wall" or float(b["r"]) < 0.5 or p.distance_to(b["pos"]) > 9.0 + float(b["r"]):
+			continue
+		var s := w2s(b["pos"])
+		var way := (w2s(run.sight.behind(b)) - s).angle()
+		var on := is_same(b, pick)
+		c.draw_arc(s, (float(b["r"]) + 0.7) * ppm, way - 0.95, way + 0.95, 14, V3Style.AMBER if on else PALE, V3Style.unit * (4.0 if on else 2.6))
+
+
 ## this phase bright, the ones before and after it faint with their number
 func _draw_ways(c) -> void:
 	var pt := V3Style.unit
@@ -1038,6 +1149,8 @@ func _draw_ways(c) -> void:
 			var al := 1.0 if k == now else (0.34 if k < now else 0.26)
 			var col := V3Style.a(V3Style.AMBER if k == now and sel.has(n) else PALE, al)
 			_draw_line(c, pts, col, k > now, dots[n] if k == now and dots.has(n) else Vector2.INF)
+			if k == now and preview == null and not _lookers().is_empty():
+				_draw_red(c, pts, _in_view(n, leg), dots.get(n, Vector2.INF))
 			if here and k != now:
 				continue
 			var e: Vector2 = mark_at(n) if k == now and preview == null else (dots.get(n, w2s(tail)) + Vector2(18, -18) * pt if here else w2s(tail))
@@ -1145,9 +1258,11 @@ func _draw_foe(c, f: Dictionary, down: bool) -> void:
 		ring_of.call(pt * 9.5, V3Style.a(FOE, 0.75), true)
 		return
 	var fc: Vector2 = f["face"]
-	if fc.length() > 0.1:
+	if fc.length() > 0.1 and f["state"] == "alert":
 		var way := (w2s(f["pos"] + fc) - s).normalized()
 		c.draw_colored_polygon(PackedVector2Array([s, s + way.rotated(-0.45) * pt * 22, s + way * pt * 24, s + way.rotated(0.45) * pt * 22]), V3Style.a(FOE, 0.22))
+	if float(f.get("eye", 0.0)) > 0.02 and f["state"] != "alert":
+		c.draw_arc(s, pt * 15, -PI * 0.5, -PI * 0.5 + TAU * float(f["eye"]), 24, V3Style.AMBER, pt * 3)      # getting sure of somebody
 	c.draw_colored_polygon(_mark(s, pt * 12), V3Style.SMOKE)
 	if down:                                                   # heads down
 		ring_of.call(pt * 9, FOE, false)
@@ -1200,8 +1315,9 @@ func _draw_member(c, n: String) -> void:
 	if up and face.length() > 0.1:
 		var way := Vector2(face.dot(ValleyMap.EAST), -face.dot(ValleyMap.NORTH)).normalized()
 		c.draw_colored_polygon(PackedVector2Array([s + way * pt * 19, s + way.rotated(0.42) * pt * 12, s + way.rotated(-0.42) * pt * 12]), V3Style.AMBER if lit else PALE)
-	c.draw_circle(s, pt * 13, V3Style.AMBER if lit else V3Style.SMOKE)
-	_rim(c, s, pt * 13, _hp(n))
+	var r := pt * (10.0 if preview != null and preview.crew.has(n) and preview.crew[n]["low"] else 13.0)      # crouched
+	c.draw_circle(s, r, V3Style.AMBER if lit else V3Style.SMOKE)
+	_rim(c, s, r, _hp(n))
 	_word(c, s, n.substr(0, 1), 12.5, V3Style.SMOKE if lit else (V3Style.TEXT if up else FOE))
 
 

@@ -24,6 +24,7 @@ const STEP := 1.4                    # m between the points of a way
 const APART := 3.2                   # m between people sent together
 const SEE := 75.0                    # m the squad sees by day (V3Combat.SIGHT, the raiders' own)
 const SEE_SCOUT := 90.0              # Kaia, the scout
+const TUCK := 2.2                    # m: a way that ends this near to cover ends behind it
 const NEAR := 1.2                    # m: a point of the way counts as reached
 
 var main: Node3D
@@ -33,6 +34,7 @@ var ways := {}                       # name -> [leg or null per phase], leg = {r
 var phases := 1
 var home := {}                       # name -> Vector2 where they stand as the plan starts
 # the run
+var sight: V3PlanSight               # what the raiders see, and what hides from them
 var running := false
 var phase := 0
 var _count := 0                      # phases in the plan that runs
@@ -41,8 +43,9 @@ var _acts := {}                      # name -> what they do where they stand now
 var _tgts := {}                      # name -> raider id he picked for them
 var _in := {}                        # name -> the hold spot this plan gave them (another one = he ordered them himself)
 var _aim := {}                       # name -> Vector3 the point to walk to now
+var _low := {}                       # name -> true: a raider would see them upright
 var _quiet := 0.0                    # s since the last phase was done and nobody shot
-var spotted := {}                    # raider id -> {pos: Vector2, face: Vector2, seen: bool, name, state, hp}
+var spotted := {}                    # raider id -> {pos: Vector2, face: Vector2, seen: bool, name, state, hp, round, beat}
 var hold_still := false              # the map is open: he plans on the raiders as they were then, till a fight starts
 var _undo: Array = []
 var _t := 0.0
@@ -51,6 +54,7 @@ var _t := 0.0
 func setup(m: Node3D) -> void:
 	main = m
 	play = m.play
+	sight = V3PlanSight.new(self)
 	name = "PlanRun"
 
 
@@ -176,7 +180,8 @@ func _beside(raw: Array, i: int, n: int) -> Array:
 
 
 ## a way for these people in phase k (an empty line = a job where they stand). Returns the new legs.
-func order(names: Array, k: int, line: Array, act_id := "cover", tgt := "", keep_undo := true) -> Array:
+## tuck: a line that ends beside something to crouch behind ends behind it.
+func order(names: Array, k: int, line: Array, act_id := "cover", tgt := "", keep_undo := true, tuck := false) -> Array:
 	var up := people()
 	var who := names.filter(func(n): return n in up)
 	if who.is_empty():
@@ -184,6 +189,7 @@ func order(names: Array, k: int, line: Array, act_id := "cover", tgt := "", keep
 	if keep_undo:
 		remember()
 	var made := []
+	var taken := []
 	for i in who.size():
 		var n: String = who[i]
 		if not ways.has(n):
@@ -191,6 +197,11 @@ func order(names: Array, k: int, line: Array, act_id := "cover", tgt := "", keep
 		while ways[n].size() <= k:
 			ways[n].append(null)
 		var leg := {"raw": _beside(line, i, who.size()), "pts": [], "act": act_id, "tgt": tgt}
+		if tuck and not (leg["raw"] as Array).is_empty():
+			var b = sight.cover_at(leg["raw"][-1], TUCK, taken)
+			if b != null:
+				taken.append(b)
+				leg["raw"][-1] = sight.behind(b)
 		ways[n][k] = leg
 		made.append(leg)
 		_rebuild_one(n)
@@ -322,6 +333,16 @@ func wipe() -> void:
 	home = {}
 	_undo.clear()
 	changed.emit()
+
+
+## the first phase with shooting in it: till then the raiders know nothing and look where they look
+func quiet_to() -> int:
+	for k in phases:
+		for n in ways:
+			var l = leg_of(n, k)
+			if l != null and l["act"] in ["pin", "rush"]:
+				return k
+	return PHASES
 
 
 # ------------------------------------------------------------------ running it
@@ -471,6 +492,13 @@ func target(n: String) -> String:
 	return String(_legs[n][0]["tgt"]) if _on_way(n) else String(_tgts.get(n, ""))
 
 
+## how they go: crouched where a calm raider would see an upright man, else at a jog. RUSH never crouches.
+func pace(n: String) -> String:
+	if fighting() or act(n) == "rush":
+		return "run"
+	return "sneak" if _low.get(n, false) else "walk"
+
+
 ## nobody gives the trap away on the way in: the first shots come from whoever is in place to pin or rush
 func may_fire(n: String) -> bool:
 	return fighting() or not _on_way(n) and act(n) in ["pin", "rush"]
@@ -487,6 +515,8 @@ func _process(delta: float) -> void:
 		_look()
 		if running:
 			_check()
+			for n in _in:
+				_low[n] = sight.seen(spotted, at(n), false)
 	if not running:
 		return
 	for n in _legs.keys():
@@ -571,16 +601,32 @@ func _look() -> void:
 				seen = true
 				break
 		if seen:
-			var cs = null
 			for r in cb.raiders:
 				if r["id"] == id:
-					cs = r["cs"]
-			spotted[id] = {"pos": p, "face": cs.facing if cs != null else Vector2.ZERO, "seen": true, "name": h["name"], "state": h["state"], "hp": h["hp"]}
+					spotted[id] = {"pos": p, "face": r["cs"].facing, "seen": true, "name": h["name"], "state": h["state"], "hp": h["hp"],
+						"round": _round(int(r["beat_i"])) if r["job"] == "beat" else [], "beat": int(r["beat_i"])}
 		elif spotted.has(id):
 			spotted[id]["seen"] = false
 	for id in spotted.keys():
 		if not live.has(id):
 			spotted.erase(id)
+
+
+## the sentry's round (V3Combat._post) in short steps, with the way he looks at each, from post i on
+func _round(i: int) -> Array:
+	var out := []
+	for k in 5:
+		var a := _post(i + k)
+		var b := _post(i + k + 1)
+		var face := (b - a).normalized()
+		for j in 4:
+			out.append({"pos": a.lerp(b, j / 4.0), "face": face})
+		out.append({"pos": b, "face": face})              # where he stands a while, still looking the way he came
+	return out
+
+
+func _post(i: int) -> Vector2:
+	return combat().CAMP + Vector2.from_angle(i * TAU / 5.0 + 0.3) * 15.0
 
 
 ## the raiders to plan against (seen now or earlier, still up)
@@ -626,25 +672,23 @@ func pitch(id: String) -> void:
 				# the scout takes the side she is nearer to, Rook the opposite one, the others stay in front
 				movers.erase("Kaia")
 				side = -1.0 if back.angle_to(from("Kaia", 0) - c) > 0.0 else 1.0
-				_go_to("Kaia", 0, [_arc(c, back, -side * 0.55, far * 0.85), _arc(c, back, -side * 1.35, 30.0)], c, false, "watch")
+				_go_to("Kaia", 0, [_arc(c, back, -side * 0.55, far * 0.9), _arc(c, back, -side * 1.3, 31.0)], c, true, "watch")
 			for i in movers.size():
 				var n: String = movers[i]
 				if i == 0:
-					_go_to(n, 0, [_arc(c, back, side * 0.6, far * 0.9), _arc(c, back, side * 1.2, 28.0), _arc(c, back, side * 1.6, 21.0)], c, true, "cover")
+					_go_to(n, 0, [_arc(c, back, side * 0.6, far * 0.95), _arc(c, back, side * 1.15, 31.0), _arc(c, back, side * 1.5, 27.0)], c, true, "cover")
 					_go_to(n, 1, [_arc(c, back, side * 1.6, 8.0)], c, false, "rush")
 				else:
-					_go_to(n, 0, [_arc(c, back, side * (0.45 - 0.9 * (i - 1)), 17.0)], c, true, "cover")
-					order([n], 1, [], "pin", "", false)
+					var a := side * (0.45 - 0.9 * (i - 1))
+					_go_to(n, 0, [_arc(c, back, a, 27.0)], c, true, "cover")
+					_go_to(n, 1, [_arc(c, back, a, 15.0)], c, true, "pin")
 		"push":
 			for i in movers.size():
 				var n: String = movers[i]
-				if i == 0 or i == 3:
-					_go_to(n, 0, [_arc(c, back, 0.6 if i == 0 else -0.6, 17.0)], c, true, "cover")
-					order([n], 1, [], "pin", "", false)
-				else:
-					var a := (i - 1.5) * 0.4
-					_go_to(n, 0, [_arc(c, back, a, 21.0)], c, true, "cover")
-					_go_to(n, 1, [_arc(c, back, a, 8.0)], c, false, "rush")
+				var pins := i == 0 or i == 3
+				var a := (0.6 if i == 0 else -0.6) if pins else (i - 1.5) * 0.4
+				_go_to(n, 0, [_arc(c, back, a, 27.0)], c, true, "cover")
+				_go_to(n, 1, [_arc(c, back, a, 15.0 if pins else 8.0)], c, pins, "pin" if pins else "rush")
 	changed.emit()
 
 
@@ -652,11 +696,16 @@ func _arc(c: Vector2, back: Vector2, a: float, r: float) -> Vector2:
 	return c + back.rotated(a) * r
 
 
-## a way through these points; hide: it ends behind the nearest cover from the raiders
+## a way through these points; hide: it ends out of the raiders' sight, best behind something
 func _go_to(n: String, k: int, pts: Array, foe: Vector2, hide: bool, act_id: String) -> void:
-	if hide:
+	if hide and k == 0:
+		var round_ := []
+		for f in foes():
+			round_ += spotted[f]["round"]
+		pts[-1] = sight.hide_near(pts[-1], (pts[-1] - foe).normalized(), round_, ways.keys().filter(func(q): return q != n).map(func(q): return from(q, k + 1)))
+	elif hide:
 		var sp = combat()._cover_spot(pts[-1], foe)
-		if sp != null and (sp as Vector2).distance_to(pts[-1]) < 6.0 and (sp as Vector2).distance_to(foe) > (pts[-1] as Vector2).distance_to(foe) - 1.5 and not ways.keys().any(func(q): return q != n and from(q, k + 1).distance_to(sp) < 2.0):
+		if sp != null and (sp as Vector2).distance_to(pts[-1]) < 6.0 and (sp as Vector2).distance_to(foe) < 17.0 and not ways.keys().any(func(q): return q != n and from(q, k + 1).distance_to(sp) < 2.0):
 			pts[-1] = sp
 	order([n], k, _curve([from(n, k)] + pts), act_id, "", false)
 

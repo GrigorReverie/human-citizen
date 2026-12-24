@@ -6,10 +6,15 @@ extends RefCounted
 ##  - It is the crew's best guess: only raiders somebody has seen are in it, so the real fight can still surprise him.
 ##  - No dice: each shot takes its average off, so the same plan always plays the same and a change shows what it did.
 ##  - It uses the real fight's numbers (V3Combat: range, chances, health) and its real cover and sight lines.
+##  - Sneaking works by V3PlanSight: they crouch where they could be seen, the sentry walks his round meanwhile.
 ##  - It stops after each phase and waits for next(), like the real thing.
 ##  - The medic stays back unless he drew a way (Grigor 12-24 06:03Z).
 
 const RUN := 4.6                     # m/s (V3Crew.RUN)
+const SNEAK := 2.1
+const NOTICE := 0.9                  # s in view till a raider is sure
+const SENTRY := 1.5                  # m/s on his round, and s he stands at each post
+const SENTRY_WAIT := 6.5
 const RAIDER_RUN := 4.0
 const PIN_REACH := 1.2               # x range: firing into their cover from further off
 const STEP := 0.05
@@ -23,6 +28,7 @@ var foes := {}                       # id -> {pos, face, hp, state, cd, supp, co
 var shots: Array = []                # [{a, b, t, hostile, hit}]
 var phase := 0
 var last := 0
+var caught := {}                     # {id, who, pos}: who gave the plan away, and where
 var over := 0                        # 1 = they give up, -1 = the squad is down
 var ended := false
 var _t := 0.0
@@ -42,11 +48,11 @@ func _init(r: V3PlanRun) -> void:
 	var steps := r.steps()
 	for n in r.people():
 		crew[n] = {"pos": r.from(n, 0), "face": Vector2(0, -1), "hp": 1.0 - float(cb.crew_hits.get(n, 0)) / cb.CREW_HP,
-			"legs": steps.get(n, []), "act": "cover", "tgt": "", "cd": 0.3 + 0.17 * crew.size(), "moved": false}
+			"legs": steps.get(n, []), "act": "cover", "tgt": "", "cd": 0.3 + 0.17 * crew.size(), "moved": false, "low": false}
 	for id in r.foes():
 		var f: Dictionary = r.spotted[id]
 		foes[id] = {"pos": f["pos"], "face": f["face"], "hp": float(f["hp"]) / cb.RAIDER_HP, "state": f["state"], "cd": 0.8 + 0.3 * foes.size(),
-			"supp": 0.0, "cover": null, "name": f["name"]}
+			"supp": 0.0, "cover": null, "name": f["name"], "eye": 0.0, "round": f["round"], "beat": f["beat"], "wait": SENTRY_WAIT}
 
 
 func next_phase() -> int:
@@ -156,12 +162,13 @@ func _covered(p: Vector2, shooter: Vector2) -> bool:
 func _member(n: String, u: Dictionary, d: float) -> void:
 	u["cd"] -= d
 	var walking := on_way(n)
+	u["low"] = run.sight.seen(foes, u["pos"], false)
 	if walking:
 		u["moved"] = true
 		var leg: Dictionary = u["legs"][0]
 		u["act"] = leg["act"]
 		u["tgt"] = leg["tgt"]
-		if _go(u, leg["pts"][leg["i"]], RUN * d):
+		if _go(u, leg["pts"][leg["i"]], (SNEAK if u["low"] and u["act"] != "rush" else RUN) * d):
 			leg["i"] += 1
 			if leg["i"] >= (leg["pts"] as Array).size():
 				(u["legs"] as Array).pop_front()
@@ -220,18 +227,36 @@ func _alarm(f: Dictionary) -> void:
 		f["cover"] = sp
 
 
+## at his post or on his round till he is sure of somebody
+func _calm(id: String, f: Dictionary, d: float) -> void:
+	if not f["round"].is_empty():
+		var to := run._post(f["beat"])
+		if (f["pos"] as Vector2).distance_to(to) > 0.05:
+			_go(f, to, SENTRY * d)
+		else:
+			f["wait"] -= d
+			if f["wait"] <= 0.0:
+				f["wait"] = SENTRY_WAIT
+				f["beat"] += 1
+	var who := ""
+	for n in crew:
+		var u: Dictionary = crew[n]
+		if up(n) and run.sight.sees(id, f["pos"], f["face"], u["pos"], u["act"] != "rush" or not u["moved"]):
+			who = n
+			break
+	f["eye"] = clampf(float(f["eye"]) + (d / NOTICE if who != "" else -d * 0.4), 0.0, 1.0)
+	if f["eye"] >= 1.0:
+		caught = {"id": id, "who": who, "pos": crew[who]["pos"]}
+		for o in foes.values():
+			_alarm(o)
+
+
 func _raider(id: String, f: Dictionary, d: float) -> void:
 	f["supp"] = maxf(0.0, float(f["supp"]) - d)
 	if f["state"] == "yield":
 		return
 	if f["state"] != "alert":
-		for n in crew:
-			var u: Dictionary = crew[n]
-			var notice := 7.0 if u["act"] == "watch" else (13.0 if u["act"] == "rush" else 9.0)
-			if up(n) and (u["pos"] as Vector2).distance_to(f["pos"]) < notice and _sees.get(n + "|" + id, false):
-				for o in foes.values():
-					_alarm(o)
-				return
+		_calm(id, f, d)
 		return
 	if f["cover"] != null and not _go(f, f["cover"], RAIDER_RUN * d):
 		return
