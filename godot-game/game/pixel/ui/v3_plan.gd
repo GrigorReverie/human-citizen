@@ -27,9 +27,10 @@ const TAP := 9.0                     # points a finger may wander and still be a
 const MOUSE_ID := -7777
 const ACT_NAME := {"cover": "COVER", "pin": "PIN", "rush": "RUSH", "watch": "WATCH"}
 const PALE := Color("6fc7bb")        # the squad's lines: the brand teal, lighter to read on the dark land
+const SMALL := 10.0                  # the smallest lettering (design system: readable in the sun)
 const PLAY_SPEED := 1.6              # the preview runs a little faster than life
 const FIGHTERS := ["Rook", "Kaia", "Mira", "Odile"]      # ALL: everyone but the medic
-const FOE := Color("e0605b")
+const FOE := Color("ff8078")         # danger on dark: thin lines and words
 
 static var _drawn_once := false      # he has drawn a way before: no more showing how
 
@@ -341,7 +342,7 @@ func _layout() -> void:
 		var ids := run.ideas()
 		ids.reverse()
 		for i in ids:
-			var w := V3Style.caps_width(i["label"], 8.5, 650) + pt * 48
+			var w := V3Style.caps_width(i["label"], SMALL, 650) + pt * 44
 			_add("idea:" + String(i["id"]), Rect2(end - w, py, w, pt * 44), i["label"])
 			buttons[-1]["who"] = i["who"]
 			end -= w + pt * 7
@@ -1119,18 +1120,19 @@ func _draw_shots(c) -> void:
 		c.draw_line(w2s(a.lerp(b, 0.12)), w2s(b), V3Style.a(FOE if s["hostile"] else Color("ffe2a6"), 0.85), V3Style.pt(1.8))
 
 
-func _diamond(at: Vector2, r: float) -> PackedVector2Array:
-	return PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)])
+## raiders are triangles, on this map as on the wrist map (design system: colour = whose, shape = what)
+func _mark(at: Vector2, r: float) -> PackedVector2Array:
+	return PackedVector2Array([at + Vector2(0, -r * 1.05), at + Vector2(r, r * 0.75), at + Vector2(-r, r * 0.75)])
 
 
 func _draw_foe(c, f: Dictionary, down: bool) -> void:
 	var pt := V3Style.unit
 	var s := w2s(f["pos"])
 	var ring_of := func(r: float, col: Color, dash: bool) -> void:
-		var d := _diamond(s, r)
-		for i in 4:
+		var d := _mark(s, r)
+		for i in 3:
 			var a := d[i]
-			var b := d[(i + 1) % 4]
+			var b := d[(i + 1) % 3]
 			if dash:
 				c.draw_line(a.lerp(b, 0.08), a.lerp(b, 0.38), col, pt * 1.6)
 				c.draw_line(a.lerp(b, 0.62), a.lerp(b, 0.92), col, pt * 1.6)
@@ -1146,12 +1148,12 @@ func _draw_foe(c, f: Dictionary, down: bool) -> void:
 	if fc.length() > 0.1:
 		var way := (w2s(f["pos"] + fc) - s).normalized()
 		c.draw_colored_polygon(PackedVector2Array([s, s + way.rotated(-0.45) * pt * 22, s + way * pt * 24, s + way.rotated(0.45) * pt * 22]), V3Style.a(FOE, 0.22))
-	c.draw_colored_polygon(_diamond(s, pt * 10), V3Style.SMOKE)
+	c.draw_colored_polygon(_mark(s, pt * 12), V3Style.SMOKE)
 	if down:                                                   # heads down
 		ring_of.call(pt * 9, FOE, false)
 		c.draw_polyline(PackedVector2Array([s + Vector2(-3.6, -1.6) * pt, s + Vector2(0, 2) * pt, s + Vector2(3.6, -1.6) * pt]), V3Style.TEXT, pt * 1.8)
 	else:
-		c.draw_colored_polygon(_diamond(s, pt * 8.6), FOE)
+		c.draw_colored_polygon(_mark(s, pt * 9.6), FOE)
 
 
 func _draw_you(c) -> void:
@@ -1225,11 +1227,11 @@ func _draw_ui(c) -> void:
 	var col := PALE
 	if preview != null:
 		word = preview.verdict() if preview.ended else "PREVIEW · PHASE %d" % (preview.phase + 1)
-	var tw := V3Style.caps_width(word, 8.5, 700) + pt * 28
+	var tw := V3Style.caps_width(word, SMALL, 700) + pt * 28
 	var tr := Rect2(vs.x * 0.5 - tw * 0.5, _top() + pt * 8, tw, pt * 28)
 	if word != "":
 		V3Style.panel(c, tr, V3Style.a(V3Style.SMOKE, 0.92), V3Style.a(col, 0.95), 14)
-		V3Style.caps(c, Vector2(tr.position.x, tr.get_center().y + pt * 3.2), word, 8.5, col, HORIZONTAL_ALIGNMENT_CENTER, tw, 700)
+		V3Style.caps(c, Vector2(tr.position.x, tr.get_center().y + pt * 3.2), word, SMALL, col, HORIZONTAL_ALIGNMENT_CENTER, tw, 700)
 	if _line_t > 0.0 and ring.is_empty():
 		var lw := minf(V3Style.text_size(_line, 13, 500).x + pt * 26, vs.x - pt * 24)
 		var lr := Rect2(vs.x * 0.5 - lw * 0.5, _top() + pt * 52, lw, pt * 34)
@@ -1258,7 +1260,7 @@ func _draw_button(c, b: Dictionary) -> void:
 			c.draw_circle(cc, rad, V3Style.AMBER if lit else V3Style.SMOKE)
 			if arg == "*":
 				c.draw_arc(cc, rad - pt, 0, TAU, 36, V3Style.AMBER if lit else V3Style.HAIRLINE, pt * 2)
-				V3Style.caps(c, Vector2(r.position.x, cc.y + pt * 3), "ALL", 8.5, V3Style.SMOKE if lit else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750)
+				V3Style.caps(c, Vector2(r.position.x, cc.y + pt * 3), "ALL", SMALL, V3Style.SMOKE if lit else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750)
 			else:
 				_rim(c, cc, rad - pt * 1.3, _hp(arg))
 				_word(c, cc, b["label"], 14, V3Style.SMOKE if lit else V3Style.TEXT)
@@ -1275,13 +1277,13 @@ func _draw_button(c, b: Dictionary) -> void:
 			var words := String(b["label"]).split(" ")
 			for i in words.size():
 				var y := cc.y + pt * (3.4 + (i - (words.size() - 1) * 0.5) * 14.0)
-				V3Style.caps(c, Vector2(r.position.x, y), words[i], 9.0, ink, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750)
+				V3Style.caps(c, Vector2(r.position.x, y), words[i], SMALL, ink, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750)
 		"act":
 			c.draw_circle(cc, rad, V3Style.a(V3Style.GLASS if down else V3Style.SMOKE, 0.95))
 			var ink := Color("ff9a94") if arg == "delete" else V3Style.TEXT
 			c.draw_arc(cc, rad, 0, TAU, 40, FOE if arg == "delete" else V3Style.HAIRLINE, pt * 1.3)
 			_glyph(c, arg, cc - Vector2(0, pt * 7), 21, ink)
-			V3Style.caps(c, Vector2(r.position.x, cc.y + pt * 17), b["label"], 7.5, ink, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 650)
+			V3Style.caps(c, Vector2(r.position.x, cc.y + pt * 17), b["label"], SMALL, ink, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 650)
 		_:
 			var hot := id == "live" and in_danger()
 			var ink := V3Style.TEXT
@@ -1315,4 +1317,4 @@ func _draw_button(c, b: Dictionary) -> void:
 				var tri := r.position + Vector2(pt * 14, r.size.y * 0.5)
 				c.draw_colored_polygon(PackedVector2Array([tri + Vector2(0, -6) * pt, tri + Vector2(9, 0) * pt, tri + Vector2(0, 6) * pt]), PALE)
 				x += pt * 22
-			V3Style.caps(c, Vector2(x, cc.y + pt * 3.2), b["label"], 11.0 if kind == "add" or kind == "phase" and b["label"].length() == 1 else 8.5, ink, HORIZONTAL_ALIGNMENT_CENTER, r.end.x - x - (pt * 6 if kind in ["idea", "play"] else 0.0), 650)
+			V3Style.caps(c, Vector2(x, cc.y + pt * 3.2), b["label"], 11.0 if kind == "add" or kind == "phase" and b["label"].length() == 1 else SMALL, ink, HORIZONTAL_ALIGNMENT_CENTER, r.end.x - x - (pt * 6 if kind in ["idea", "play"] else 0.0), 650)
