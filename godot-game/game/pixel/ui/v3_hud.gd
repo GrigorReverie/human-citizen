@@ -1322,6 +1322,8 @@ func _draw_main(c, b: Dictionary) -> void:
 		var a0 := fmod(_t * 3.2, TAU)
 		c.draw_arc(cc, r + V3Style.pt(4), a0, a0 + PI * 0.6, 24, V3Style.SMOKE, maxf(2.0, V3Style.pt(3)), true)
 	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(6)), 22, V3Style.SMOKE if not off else V3Style.DIM_TEXT)
+	if not off and not down and holds != null and holds.main_has_more():
+		V3Style.hold_mark(c, cc, r)
 	V3Style.caps(c, Vector2(cc.x - r, cc.y + V3Style.pt(17)), b["label"], 9.5, V3Style.SMOKE if not off else V3Style.DIM_TEXT,
 		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 600)
 
@@ -1644,19 +1646,19 @@ func _draw_cones(c) -> void:
 				var t := k / 6.0
 				pts.append(cam.unproject_position(g.call(base + half * sgn, reach * t)))
 				cols.append(V3Style.a(col, a0 * (1.0 - t * 0.85)))
+			# Grigor NOTE 12-24 04:42Z: cones "can't be seen on ground of the same colour". A smoke edge on both sides
+			# of the line (not just a drop below) keeps it apart from any ground, light sand or green grass alike.
 			var dark := PackedColorArray()
 			for q in cols:
-				dark.append(Color(0.05, 0.04, 0.04, q.a * 0.45))
-			var sh := pts.duplicate()
-			for qi in sh.size():
-				sh[qi] += Vector2(0, w)
-			c.draw_polyline_colors(sh, dark, w, true)              # a dark hairline under it, so it reads on bright sand
-			c.draw_polyline_colors(pts, cols, w, true)
+				dark.append(V3Style.a(V3Style.SMOKE, minf(1.0, q.a * 0.95)))
+			c.draw_polyline_colors(pts, dark, w * 3.0, true)
+			c.draw_polyline_colors(pts, cols, w * 1.3, true)
 		# the far rim, faintest
 		var rim := PackedVector2Array()
 		for k in 13:
 			rim.append(cam.unproject_position(g.call(base - half + 2.0 * half * k / 12.0, reach)))
-		c.draw_polyline(rim, V3Style.a(col, a0 * 0.22), w, true)
+		c.draw_polyline(rim, V3Style.a(V3Style.SMOKE, a0 * 0.3), w * 2.6, true)
+		c.draw_polyline(rim, V3Style.a(col, a0 * 0.3), w, true)
 
 
 ## top right: his stance when it isn't relaxed, the gun's magazine in a fight, and no signal under rock

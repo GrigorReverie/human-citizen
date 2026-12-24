@@ -16,6 +16,27 @@ const AMBER_DOWN := Color("b77a24")
 const TEAL := Color("3b9a8f")
 const DANGER := Color("d9534f")
 const DIM_TEXT := Color("a9aaa8")
+## design system v3 (Grigor "Go, all seven", 12-24 06:53Z): lighter teal and red for words and thin lines on glass
+const TEAL_LINE := Color("6fc7bb")
+const DANGER_LINE := Color("ff8078")
+## glass over the world / a full sheet
+const GLASS_OVER := 0.88
+const GLASS_SHEET := 0.97
+## lettering: four sizes only, nothing under 10 pt ("readable in the sun")
+const SIZES := [10.0, 12.0, 14.0, 20.0]
+static var snap_sizes := true
+
+
+static func size_of(size_pt: float) -> float:
+	if not snap_sizes:
+		return size_pt
+	if size_pt >= 17.0:
+		return 20.0
+	if size_pt >= 13.0:
+		return 14.0
+	if size_pt >= 11.0:
+		return 12.0
+	return 10.0
 
 static var _fonts := {}
 static var _icons := {}
@@ -50,24 +71,47 @@ static func font(weight := 500, wide := 110.0, track := 0.0) -> Font:
 ## caps label: size in points, tracking about 12 % of the size (as on the sheet)
 static func caps(ci, at: Vector2, s: String, size_pt: float, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT,
 		width := -1.0, weight := 500) -> void:
-	var fs := int(round(pt(size_pt)))
+	var fs := int(round(pt(size_of(size_pt))))
 	var f := font(weight, 112.0, fs * 0.12)
 	ci.draw_string(f, at, s.to_upper(), align, width, fs, col)
 
 
+## caps that must fit a width (a round button): open tracking first goes, then the letters narrow; never smaller type
+static func caps_fit(ci, at: Vector2, s: String, size_pt: float, col: Color, width: float, weight := 600) -> void:
+	var fs := int(round(pt(size_of(size_pt))))
+	for v in [[112.0, fs * 0.12], [112.0, 0.0], [100.0, 0.0], [88.0, 0.0]]:
+		var f := font(weight, v[0], v[1])
+		if f.get_string_size(s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= width or v[0] == 88.0:
+			ci.draw_string(f, at, s.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, width, fs, col)
+			return
+
+
+## Grigor 12-24 06:50Z picked "a small mark on the button": a button with choices behind a hold carries a tiny corner
+## bracket, top left (the side its choices open), in the text colour with a smoke edge, never amber
+static func hold_mark(ci, c: Vector2, r: float) -> void:
+	var k := pt(4.0)
+	var o := c + Vector2(-r, -r) * 0.62
+	var w := maxf(1.0, pt(1.3))
+	for pass_i in 2:
+		var col: Color = a(SMOKE, 0.9) if pass_i == 0 else TEXT
+		var ww: float = w + pt(1.4) if pass_i == 0 else w
+		ci.draw_line(o, o + Vector2(k, 0), col, ww, true)
+		ci.draw_line(o, o + Vector2(0, k), col, ww, true)
+
+
 static func caps_width(s: String, size_pt: float, weight := 500) -> float:
-	var fs := int(round(pt(size_pt)))
+	var fs := int(round(pt(size_of(size_pt))))
 	return font(weight, 112.0, fs * 0.12).get_string_size(s.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
 
 static func text(ci, at: Vector2, s: String, size_pt: float, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT,
 		width := -1.0, weight := 400) -> void:
-	var fs := int(round(pt(size_pt)))
+	var fs := int(round(pt(size_of(size_pt))))
 	ci.draw_string(font(weight, 100.0, 0.0), at, s, align, width, fs, col)
 
 
 static func text_size(s: String, size_pt: float, weight := 400) -> Vector2:
-	var fs := int(round(pt(size_pt)))
+	var fs := int(round(pt(size_of(size_pt))))
 	return font(weight, 100.0, 0.0).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 
 
