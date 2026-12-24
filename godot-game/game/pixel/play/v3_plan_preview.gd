@@ -16,10 +16,19 @@ const NOTICE := 0.9                  # s in view till a raider is sure
 const SENTRY := 1.5                  # m/s on his round, and s he stands at each post
 const SENTRY_WAIT := 6.5
 const RAIDER_RUN := 4.0
-const PIN_REACH := 1.2               # x range: firing into their cover from further off
+const PIN_REACH := 1.15              # x range: firing into their cover from further off
+# shooting goes in bursts as in the live fight (v3_fight_moves.gd): rounds, s between them, s between two bursts
+const ROUNDS := {"pin": 4, "": 2}
+const GAP := 0.34
+const REST := {"pin": 1.6, "": 2.3}
+const DUCK := 1.2                    # s a raider with rounds coming in waits longer
+const BEHIND := 0.45                 # x chance to hit a raider in cover, a crew member in cover or on the run
+const CREW_BEHIND := 0.55
+const ANGLE := 9.0
+const ASIDE := 1.4                   # x chance from the side of his cover
 const STEP := 0.05
 const LOOKS := 0.3                   # s between looks who sees whom
-const TOO_LONG := 45.0               # s after the last signal: it won't be settled like this
+const TOO_LONG := 70.0               # s after the last signal: it won't be settled like this
 
 var run: V3PlanRun
 var cb
@@ -48,11 +57,11 @@ func _init(r: V3PlanRun) -> void:
 	var steps := r.steps()
 	for n in r.people():
 		crew[n] = {"pos": r.from(n, 0), "face": Vector2(0, -1), "hp": 1.0 - float(cb.crew_hits.get(n, 0)) / cb.CREW_HP,
-			"legs": steps.get(n, []), "act": "cover", "tgt": "", "cd": 0.3 + 0.17 * crew.size(), "moved": false, "low": false}
+			"legs": steps.get(n, []), "act": "cover", "tgt": "", "cd": 0.3 + 0.17 * crew.size(), "moved": false, "low": false, "left": 0}
 	for id in r.foes():
 		var f: Dictionary = r.spotted[id]
 		foes[id] = {"pos": f["pos"], "face": f["face"], "hp": float(f["hp"]) / cb.RAIDER_HP, "state": f["state"], "cd": 0.8 + 0.3 * foes.size(),
-			"supp": 0.0, "cover": null, "name": f["name"], "eye": 0.0, "round": f["round"], "beat": f["beat"], "wait": SENTRY_WAIT}
+			"supp": 0.0, "cover": null, "name": f["name"], "eye": 0.0, "round": f["round"], "beat": f["beat"], "wait": SENTRY_WAIT, "left": 0, "ducked": false}
 
 
 func next_phase() -> int:
@@ -122,7 +131,9 @@ func _step(d: float) -> void:
 	for id in foes:
 		_raider(id, foes[id], d)
 	var left := standing()
-	if left.is_empty() and not foes.is_empty():
+	if (foes.size() - left.size()) * 2 > foes.size():      # more than half are out: the rest give up
+		for f in foes.values():
+			f["state"] = "yield"
 		over = 1
 	elif not crew.keys().any(func(n): return up(n)):
 		over = -1
@@ -202,10 +213,10 @@ func _member(n: String, u: Dictionary, d: float) -> void:
 		return                                   # nobody gives the trap away on the way in
 	var rl = run.play.get("roles")
 	var p: float = cb.HIT_RAIDER * (rl.aim_k(n) if rl != null else 1.0) * (0.5 if walking else 1.0) * (0.5 if pin else 1.0)
-	if _covered(f["pos"], u["pos"]):
-		p *= 0.6
-	f["supp"] = maxf(f["supp"], 3.0 if pin else 0.6)
-	u["cd"] = cb.COSTS * (0.55 if pin else 0.9) * (rl.fire_k(n) if rl != null else 1.0)
+	# whoever rushed picks a corner with an angle on him (v3_fight_moves.plan_goal)
+	p *= BEHIND if _covered(f["pos"], u["pos"]) and not (u["act"] == "rush" and far < ANGLE) else (ASIDE if f["cover"] != null else 1.0)
+	f["supp"] = maxf(f["supp"], 3.0 if pin else 0.9)
+	_burst(u, "pin" if pin else "", rl.fire_k(n) if rl != null else 1.0)
 	_fire(u, f, p / cb.RAIDER_HP, false)
 	if f["hp"] <= 0.001:
 		f["state"] = "yield"
@@ -274,11 +285,24 @@ func _raider(id: String, f: Dictionary, d: float) -> void:
 		return
 	var rl = run.play.get("roles")
 	var u: Dictionary = crew[best]
-	var p: float = cb.HIT_RAIDER * (rl.hit_k(best) if rl != null else 1.0) * (0.3 if f["supp"] > 0.0 else 1.0)
-	if _covered(u["pos"], f["pos"]) and not on_way(best):
-		p *= 0.6
-	f["cd"] = cb.COSTS
+	if int(f["left"]) == 0 and f["supp"] > 0.0 and not f["ducked"]:
+		f["ducked"] = true
+		f["cd"] = DUCK
+		return
+	f["ducked"] = false
+	var p: float = cb.HIT_CREW_BY * (rl.hit_k(best) if rl != null else 1.0)
+	if on_way(best) or u["act"] == "rush" or _covered(u["pos"], f["pos"]):
+		p *= CREW_BEHIND
+	_burst(f, "", cb.COSTS * 2.0 / REST[""])
 	_fire(f, u, p / cb.CREW_HP, true)
+
+
+## one round is off: the next one of this burst, or a rest
+func _burst(u: Dictionary, kind: String, slow: float) -> void:
+	if int(u["left"]) == 0:
+		u["left"] = ROUNDS[kind]
+	u["left"] -= 1
+	u["cd"] = GAP if u["left"] > 0 else REST[kind] * slow
 
 
 func _fire(a: Dictionary, b: Dictionary, dmg: float, hostile: bool) -> void:

@@ -1141,6 +1141,36 @@ func said_recently(t: String) -> bool:
 	return false
 
 
+## design system 12-24: the game's own "no" (no signal, nothing to use, nothing to do) is said by the nearest crew member
+## who is out with him, in their words, or thought by the captain when he's alone. Returns who said it ("" = him).
+const VOICE_R := 22.0
+
+
+var _sig_was := true
+
+
+func voice(crew_line: String, own_thought: String) -> String:
+	var pl = main.get("play")
+	var cr = pl.get("crew") if pl != null else null
+	var cp: Vector3 = main.captain.global_position
+	if cr != null:
+		var best := ""
+		var bd := VOICE_R
+		for n in cr.members():
+			var nd: Node3D = cr.node_of(n)
+			if nd == null or not nd.is_visible_in_tree():
+				continue
+			var d := nd.global_position.distance_to(cp)
+			if d < bd:
+				bd = d
+				best = n
+		if best != "" and not bool(cr.get("quiet")):
+			say(cr.node_of(best), best, crew_line, 3.5)
+			return best
+	say(main.captain, "", own_thought, 3.0, "thought")
+	return ""
+
+
 func toast(t: String, life := 3.0) -> void:
 	var lt := maxf(life, read_time(t))
 	for e in _toasts:
@@ -1181,6 +1211,10 @@ func dismiss_toast(i := -1) -> void:
 
 # ------------------------------------------------------------------ drawing
 func _draw_all() -> void:
+	# night (22-06) and inside the cave: softer words and hairlines, the main button as an outline (link dark=0 off)
+	var h: float = float(main.get("hour")) if main.get("hour") != null else 12.0
+	var want_dark := (bool(main.get("in_cave_dark")) or h >= 21.5 or h < 5.5) and String(main.opts.get("dark", "1")) != "0"
+	V3Style.set_dark(want_dark)
 	if _bat == null:
 		_bat = BatchScript.new(canvas)
 	if String(main.opts.get("batch", "1")) == "0":
@@ -1324,17 +1358,23 @@ func _draw_main(c, b: Dictionary) -> void:
 		col = V3Style.GLASS
 	var cc: Vector2 = b["c"]
 	var r: float = b["r"]
+	var dk := V3Style.dark and not off
 	c.draw_circle(cc + Vector2(0, V3Style.pt(2)), r + V3Style.pt(1), Color(0, 0, 0, 0.28))
-	c.draw_circle(cc, r, V3Style.a(col, 0.96 if not off else 0.75))
-	c.draw_arc(cc, r + V3Style.pt(4), 0, TAU, 48, V3Style.a(V3Style.AMBER if not off else V3Style.HAIRLINE, 0.7), maxf(1.0, V3Style.pt(1.5)), true)
+	if dk:
+		# night / cave: an outline on smoke instead of a bright amber disc
+		c.draw_circle(cc, r, V3Style.a(V3Style.SMOKE if not down else V3Style.GLASS, V3Style.GLASS_OVER))
+		c.draw_arc(cc, r - V3Style.pt(1), 0, TAU, 48, V3Style.DARK_MAIN, maxf(1.5, V3Style.pt(2)), true)
+	else:
+		c.draw_circle(cc, r, V3Style.a(col, 0.96 if not off else 0.75))
+		c.draw_arc(cc, r + V3Style.pt(4), 0, TAU, 48, V3Style.a(V3Style.AMBER if not off else V3Style.HAIRLINE, 0.7), maxf(1.0, V3Style.pt(1.5)), true)
 	if b.get("busy", false):
 		# boarding / climbing in: a slow turning arc round the button (tap = stop)
 		var a0 := fmod(_t * 3.2, TAU)
 		c.draw_arc(cc, r + V3Style.pt(4), a0, a0 + PI * 0.6, 24, V3Style.SMOKE, maxf(2.0, V3Style.pt(3)), true)
-	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(6)), 22, V3Style.SMOKE if not off else V3Style.DIM_TEXT)
+	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(6)), 22, (V3Style.DARK_MAIN if dk else V3Style.SMOKE) if not off else V3Style.DIM_TEXT)
 	if not off and not down and holds != null and holds.main_has_more():
 		V3Style.hold_mark(c, cc, r)
-	V3Style.caps(c, Vector2(cc.x - r, cc.y + V3Style.pt(17)), b["label"], 9.5, V3Style.SMOKE if not off else V3Style.DIM_TEXT,
+	V3Style.caps(c, Vector2(cc.x - r, cc.y + V3Style.pt(17)), b["label"], 9.5, (V3Style.DARK_MAIN if dk else V3Style.SMOKE) if not off else V3Style.DIM_TEXT,
 		HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 600)
 
 
@@ -1789,7 +1829,12 @@ func _draw_status(c) -> void:
 			var fi: Dictionary = pl.combat.fight()
 			if st == "combat" and bool(fi.get("gun", false)):
 				lines.append(["RELOADING" if fi.get("reloading", false) else "MAG %d · %d" % [int(fi.get("mag", 0)), int(fi.get("mags", 0))], "mag", V3Style.TEXT])
-	if pl.cave != null and not pl.cave.signal_ok():
+	var sig_ok: bool = pl.cave == null or pl.cave.signal_ok()
+	if sig_ok != _sig_was:
+		_sig_was = sig_ok
+		if not sig_ok:
+			voice("Lost the signal. Too much rock.", "No signal down here.")
+	if not sig_ok and String(main.opts.get("sigline", "0")) == "1":     # said by the crew now; link sigline=1 keeps the old line
 		lines.append(["NO SIGNAL", "ping", V3Style.DIM_TEXT])
 	lines.append_array(cave_meters())
 	for l in lines:
@@ -2179,10 +2224,14 @@ func _draw_pedal(c, b: Dictionary) -> void:
 	var s := "%d" % kmh
 	var ax := r.position.x - V3Style.pt(8)
 	var w := V3Style.text_size(s, 20, 500).x
-	V3Style.text(c, Vector2(ax - w, cy + V3Style.pt(1)), s, 20, Color(0, 0, 0, 0.5), HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+	var e := maxf(1.0, V3Style.pt(1))
+	for o in [Vector2(e, 0), Vector2(-e, 0), Vector2(0, e), Vector2(0, -e)]:      # smoke edge: reads on sand
+		V3Style.text(c, Vector2(ax - w, cy) + o, s, 20, V3Style.a(V3Style.SMOKE, 0.8), HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
 	V3Style.text(c, Vector2(ax - w, cy), s, 20, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
-	var lw := V3Style.caps_width("KM/H", 7.5)
-	V3Style.caps(c, Vector2(ax - lw, cy + V3Style.pt(12)), "KM/H", 7.5, V3Style.DIM_TEXT)
+	var lw := V3Style.caps_width("KM/H", 10)
+	for o in [Vector2(e, 0), Vector2(-e, 0), Vector2(0, e), Vector2(0, -e)]:
+		V3Style.caps(c, Vector2(ax - lw, cy + V3Style.pt(14)) + o, "KM/H", 10, V3Style.a(V3Style.SMOKE, 0.8))
+	V3Style.caps(c, Vector2(ax - lw, cy + V3Style.pt(14)), "KM/H", 10, V3Style.TEXT)
 
 
 

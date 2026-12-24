@@ -673,6 +673,7 @@ func pitch(id: String) -> void:
 				movers.erase("Kaia")
 				side = -1.0 if back.angle_to(from("Kaia", 0) - c) > 0.0 else 1.0
 				_go_to("Kaia", 0, [_arc(c, back, -side * 0.55, far * 0.9), _arc(c, back, -side * 1.3, 31.0)], c, true, "watch")
+				_go_to("Kaia", 1, [_arc(c, back, -side * 1.3, 15.0)], c, true, "pin")
 			for i in movers.size():
 				var n: String = movers[i]
 				if i == 0:

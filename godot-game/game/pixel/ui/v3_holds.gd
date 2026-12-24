@@ -221,7 +221,10 @@ func open(id: String, at := Vector2.INF) -> void:
 		var b := _btn(id)
 		fan_c = b.get("c", fan_c)
 	if fan.is_empty():
-		hud.toast("Nothing to use." if id == "items" else "Nothing else to do here.")
+		if id == "items":
+			hud.voice("Pack's got nothing for that, Captain.", "Nothing in the pack I can use.")
+		else:
+			hud.voice("Nothing else here, Captain.", "Nothing else to do here.")
 		fan_id = ""
 		return
 	if Input.has_method("vibrate_handheld"):
