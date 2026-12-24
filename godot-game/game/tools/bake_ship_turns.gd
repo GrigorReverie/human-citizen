@@ -52,6 +52,9 @@ func _initialize() -> void:
 		if not " ".join(OS.get_cmdline_user_args()).contains("mpp="):
 			MPP = 0.06
 		SETS = [["parked", 1.0, 0.0], ["drive", 0.0, 0.0]]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			OUT = a.substr(4)           # (12-23: burro_turns_hd, mpp=0.03, --resolution 400x320: the close-up set)
 	RenderingServer.global_shader_parameter_set("hf_mode", 0.0)
 	RenderingServer.global_shader_parameter_set("sun_dir", Vector3(0, 1, 0))
 	RenderingServer.global_shader_parameter_set("sun_color", Color(0, 0, 0))

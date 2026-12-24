@@ -136,6 +136,9 @@ func _ready() -> void:
 		sprite = BraskSprite.new()
 		sprite.name = "Turns"
 		sprite.data = "res://pixel/ships/burro_turns.json"
+		if main.opts.get("roverhd", "1") != "0":      # link roverhd=0 = the old single set
+			sprite.hd_data = "res://pixel/ships/burro_turns_hd.json"      # close-up set (12-24 NOTE)
+			sprite.hd_pack = "rover_hd"
 		sprite.set_name = "parked"
 		sprite.pieces = main.pieces
 		add_child(sprite)

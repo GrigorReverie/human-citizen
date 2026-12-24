@@ -39,6 +39,8 @@ func _init() -> void:
 		for o in ["captain"] + CaptainSprite.OUTFITS + CaptainSprite.CREW_LOOKS:
 			var name := "gun_%s_%s" % [kind, o]
 			_pack(name, "res://people/captain/" + WeaponBook.dir(kind, o), out, func(f: String): return f.begins_with("g_"))
+	# the rover's close-up turns (12-24): only fetched when he zooms in on it
+	_pack("rover_hd", "res://pixel/ships/", out, func(f: String): return f.begins_with("burro_turns_hd_"))
 	quit()
 
 

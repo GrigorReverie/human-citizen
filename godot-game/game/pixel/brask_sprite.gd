@@ -25,6 +25,14 @@ var merged_on := true            # always one draw (tests read it)
 var pieces: PixelPieces           # set by the valley before add_child (its material list gets "night" etc.)
 var data := DATA                  # another baked set (the Burro rover: res://pixel/ships/burro_turns.json)
 var set_name := ""                # the set to draw ("" = hover / cruise by the gear)
+## Grigor 12-24 NOTE ("When I zoom in, the rover visual quality is lost and becomes too pixelated"): a close-up set
+## at twice the detail (hd_data, baked at mpp 0.03) is used while the camera is in close (view under 34 m, back off
+## over 40 m) and lets go of its pictures again further out. On the phone it rides in its own small pack (hd_pack),
+## fetched the first time he zooms in, so the game pack stays under 30 MB.
+static var view_m := 60.0
+var hd_data := ""
+var hd_pack := ""
+var _hd := false
 
 var _js: Dictionary
 var _mm: MultiMesh
@@ -35,13 +43,10 @@ var frame := ""                   # "hover 7 flip" (tests)
 
 
 func _ready() -> void:
-	_js = JSON.parse_string(FileAccess.get_file_as_string(data))
 	var base := data.get_basename()
-	_size = Vector2(_js["size"][0], _js["size"][1])
 	_mat = ShaderMaterial.new()
 	_mat.shader = preload("res://pixel/piece.gdshader")
-	_mat.set_shader_parameter("col", load(base + "_col.png"))
-	_mat.set_shader_parameter("nh", load(base + "_nh.png"))
+	_use(data)
 	if pieces:
 		pieces.mats[base.get_file()] = _mat         # night, lit ... follow the other pictures
 	var q := QuadMesh.new()
@@ -82,8 +87,26 @@ func set_exterior(v: bool) -> void:
 	visible = v
 
 
+func _use(d: String) -> void:
+	var base := d.get_basename()
+	_js = JSON.parse_string(FileAccess.get_file_as_string(d))
+	_size = Vector2(_js["size"][0], _js["size"][1])
+	_mat.set_shader_parameter("col", load(base + "_col.png"))
+	_mat.set_shader_parameter("nh", load(base + "_nh.png"))
+
+
 func _process(delta: float) -> void:
 	tilt = move_toward(tilt, tilt_goal, delta / 2.0)
+	if hd_data != "" and visible:
+		var want := view_m < (40.0 if _hd else 34.0)
+		if want and not _hd:
+			var probe := hd_data.get_basename() + "_col.png"
+			if hd_pack == "" or OutfitPack.fetch(hd_pack, probe):
+				_use(hd_data)
+				_hd = true
+		elif not want and _hd:
+			_use(data)
+			_hd = false
 	_draw()
 
 
