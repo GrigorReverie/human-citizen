@@ -210,6 +210,8 @@ func layout() -> void:
 			elif b["kind"] in ["pedal", "rocker", "alt"] and (b["rect"] as Rect2).end.x > vs.x - pt * 14 - btn_r * 2.0:
 				y = minf(y, (b["rect"] as Rect2).position.y - pt * 14 - btn_r)
 		btn_c = Vector2(vs.x - pt * 14 - btn_r, maxf(y, hud.safe_top + pt * 140))
+		phase_r = pt * 22 if phase_next() > 0 else 0.0
+		phase_c = btn_c - Vector2(btn_r + pt * 12 + phase_r, 0)
 		return
 	_view()
 	# the title, top
@@ -329,6 +331,57 @@ func _view() -> void:
 
 
 # ------------------------------------------------------------------ hits
+# ------------------------------------------------------------------ the plan's next phase (live view)
+## Grigor 12-24 06:01Z: a plan runs "in phases ... it waits for my signal for phase 2". While a plan from the plan map
+## runs and a phase is left: one round button beside SQUAD naming it (PHASE 2). Quiet while this phase still moves,
+## amber once everyone is in place; he may press it early. The plan map's own thread owns V3Plan; this only reads it.
+var phase_c := Vector2.ZERO
+var phase_r := 0.0
+
+
+func _plan_run():
+	var pn = hud.main.get_node_or_null("V3Plan")
+	if pn == null:
+		return null
+	var r = pn.get("run")
+	return r if r != null and r.has_method("next_phase") else null
+
+
+func phase_next() -> int:
+	var r = _plan_run()
+	return int(r.next_phase()) if r != null and not cmd else 0
+
+
+func phase_at(p: Vector2) -> bool:
+	return phase_r > 0.0 and p.distance_to(phase_c) <= phase_r + V3Style.pt(8)
+
+
+func phase_press() -> void:
+	var r = _plan_run()
+	if r != null and int(r.next_phase()) > 0:
+		r.next()
+		if Input.has_method("vibrate_handheld"):
+			Input.vibrate_handheld(20)
+
+
+func _draw_phase(c) -> void:
+	if phase_r <= 0.0:
+		return
+	var r = _plan_run()
+	var n := phase_next()
+	if r == null or n <= 0:
+		return
+	var pt := V3Style.unit
+	var ready: bool = bool(r.phase_done())
+	var pulse := 0.85 + 0.15 * sin(_t * 4.0) if ready else 1.0
+	c.draw_circle(phase_c + Vector2(0, pt * 1.5), phase_r + pt, Color(0, 0, 0, 0.25))
+	c.draw_circle(phase_c, phase_r, V3Style.a(V3Style.AMBER if ready else V3Style.SMOKE, (0.92 if ready else 0.8) * pulse))
+	c.draw_arc(phase_c, phase_r, 0, TAU, 40, V3Style.a(V3Style.AMBER if ready else V3Style.HAIRLINE, 0.95), maxf(1.0, pt * 1.4), true)
+	var tc := V3Style.SMOKE if ready else V3Style.TEXT
+	V3Style.caps(c, Vector2(phase_c.x - phase_r, phase_c.y - pt * 3), "PHASE", 6.5, tc, HORIZONTAL_ALIGNMENT_CENTER, phase_r * 2, 700)
+	V3Style.caps(c, Vector2(phase_c.x - phase_r, phase_c.y + pt * 9), str(n), 9, tc, HORIZONTAL_ALIGNMENT_CENTER, phase_r * 2, 700)
+
+
 func button_at(p: Vector2) -> bool:
 	return btn_r > 0.0 and p.distance_to(btn_c) <= btn_r + V3Style.pt(8)
 
@@ -1061,6 +1114,7 @@ func draw(c, delta: float) -> void:
 	_draw_lock(c)
 	if btn_r > 0.0:
 		_draw_button(c)
+	_draw_phase(c)
 	if shout:
 		_draw_shout(c)
 	_draw_signals(c, delta / maxf(Engine.time_scale, 0.01))

@@ -276,6 +276,8 @@ func footprints(with_small := true) -> Array:
 				out.append([String(b["id"]), Rect2(b["c"] - Vector2(rr, rr), Vector2(rr, rr) * 2.0)])
 	if squad != null and squad.btn_r > 0.0:
 		out.append(["squad", Rect2(squad.btn_c - Vector2(squad.btn_r, squad.btn_r), Vector2(squad.btn_r, squad.btn_r) * 2.0)])
+	if squad != null and squad.phase_r > 0.0:
+		out.append(["phase", Rect2(squad.phase_c - Vector2(squad.phase_r, squad.phase_r), Vector2(squad.phase_r, squad.phase_r) * 2.0)])
 	if holds != null:
 		for hb in holds.btns:
 			var hr: float = hb["r"]
@@ -492,6 +494,9 @@ func _down(i: int, p: Vector2) -> void:
 					return
 			t["role"] = "cmd"
 			return
+	if squad != null and squad.phase_at(p):
+		t["role"] = "phase"                # the plan's next phase
+		return
 	if squad != null and squad.button_at(p):
 		t["role"] = "sqbtn"                # tap = COMMAND, hold = the shouts
 		return
@@ -659,6 +664,9 @@ func _up(i: int, p: Vector2) -> void:
 		"sqbtn":
 			if t["moved"] < V3Style.pt(14) and squad.button_at(p):
 				squad.set_cmd(true)
+		"phase":
+			if t["moved"] < V3Style.pt(14) and squad.phase_at(p):
+				squad.phase_press()
 		"shout":
 			squad.shout_release(p)
 		"hbtn":
