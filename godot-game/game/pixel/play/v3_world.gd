@@ -52,6 +52,18 @@ var pings: Array = []                 # {pos: Vector2, t, name}
 var waypoint = null                   # Vector2 or null
 var waypoint_name := ""
 var last_scan := {}
+## Grigor NOTE 12-24 04:58Z: a rover scan that reports something leaves a rough mark at the spot, on the map only (the
+## live view stays clean): a dashed ring round roughly where it is, with what Kaia called it. It goes once the place
+## itself is found. id -> {pos: Vector2 (off-centre on purpose), r: m, name}
+var rough := {}
+
+
+func rough_mark(id: String, at: Vector2, name: String) -> void:
+	if known.has(id) or rough.has(id):
+		return
+	var h := absi(hash(id))
+	var off := Vector2(float(h % 97) / 97.0 - 0.5, float((h / 97) % 89) / 89.0 - 0.5) * 120.0
+	rough[id] = {"pos": at + off, "r": 110.0, "name": name}
 var _rover_pinging := false
 var _t := 0.0
 
@@ -90,6 +102,7 @@ static func dist_word(d: float) -> String:
 
 # ------------------------------------------------------------------ places
 func find(id: String, how := "") -> bool:
+	rough.erase(id)
 	if known.has(id) or not PLACES.has(id):
 		return false
 	known[id] = hours()
@@ -397,7 +410,10 @@ func press(id: String) -> String:
 
 func save_state() -> Dictionary:
 	var packed := seen.compress(FileAccess.COMPRESSION_DEFLATE)
-	return {"known": known.duplicate(), "guide": guide.duplicate(), "seen": Marshalls.raw_to_base64(packed), "seen_n": seen.size(),
+	var rs := {}
+	for k in rough:
+		rs[k] = [rough[k]["pos"].x, rough[k]["pos"].y, rough[k]["r"], rough[k]["name"]]
+	return {"rough": rs, "known": known.duplicate(), "guide": guide.duplicate(), "seen": Marshalls.raw_to_base64(packed), "seen_n": seen.size(),
 		"wp": [waypoint.x, waypoint.y, waypoint_name] if waypoint != null else []}
 
 
@@ -405,6 +421,13 @@ func load_state(d) -> void:
 	if not (d is Dictionary):
 		return
 	known = (d.get("known", known) as Dictionary).duplicate()
+	rough = {}
+	var rg = d.get("rough", {})
+	if rg is Dictionary:
+		for k in rg:
+			var e = rg[k]
+			if e is Array and e.size() >= 4:
+				rough[k] = {"pos": Vector2(float(e[0]), float(e[1])), "r": float(e[2]), "name": String(e[3])}
 	guide = (d.get("guide", {}) as Dictionary).duplicate()
 	var s: String = d.get("seen", "")
 	if s != "":

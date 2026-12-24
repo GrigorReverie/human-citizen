@@ -86,7 +86,7 @@ func _process(_d):
 			touch(3, btn("mode"), false)
 		64:
 			ok(String(main.play.combat.status) == "sneak", "tap MODE: sneak")
-			ok(h._btn("mode")["sub"] == "SNEAK", "... the button says so")
+			ok(h._btn("mode")["label"] == "SNEAK", "... the button says so")
 			touch(3, btn("mode"), true)
 			touch(3, btn("mode"), false)
 		66:

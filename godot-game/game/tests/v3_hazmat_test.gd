@@ -62,6 +62,8 @@ func _process(_d) -> bool:
 				for n in cr.members():
 					var nd: Node3D = cr.node_of(n)
 					nd.global_position = main.captain.global_position + Vector3(1.5, 0, 1.5)
+			if el == 15:
+				ok(main.play.roles.task.get("Rook", {}).get("kind", "") == "dress", "Rook stops to dress (%s)" % str(main.play.roles.task.get("Rook", {})))
 			var cs = main.play.crew.members().get("Rook", {}).get("cs")
 			if cs != null and cs.has_meta("outfit"):
 				var o := String(cs.get_meta("outfit"))

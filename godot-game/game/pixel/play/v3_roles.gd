@@ -224,6 +224,23 @@ func _medic_look() -> void:
 			if m[0] != "":
 				task[m[0]] = {"kind": "revive", "who": dn, "t": 0.0, "k": m[1]}
 				_say(m[0], "Hang on, %s, I'm coming!" % dn if fight else "I've got you, %s." % dn)
+	# Grigor NOTE 12-24 04:47Z: the medic can heal himself. Once the shooting stops, whoever took hits (still on their
+	# feet) gets patched: Sefu sees to the others, and to himself when it's him (first aid, Mira, if he's busy).
+	if not fight and play.combat != null:
+		for hn in AWAY:
+			if int(play.combat.crew_hits.get(hn, 0)) <= 0 or _down(hn) or _task_on(hn) or play.crew.node_of(hn) == null:
+				continue
+			var med := ["", 0.0]
+			for n2 in AWAY:
+				if not _free(n2) or task.has(n2) or _dist(n2) > 60.0:
+					continue
+				var s2 := skill(n2, "medic")
+				if s2 > float(med[1]):
+					med = [n2, s2]
+			if med[0] == "" or not _once("patch_" + hn, 15.0):
+				continue
+			task[med[0]] = {"kind": "patch", "who": hn, "t": 0.0, "k": med[1]}
+			_say(med[0], "Hold still, %s. Let me see that." % hn if med[0] != hn else "Give me a second. Patching myself up.")
 	if not _hurt() or _task_on("captain"):
 		return
 	var b2 := best("medic")
@@ -253,7 +270,9 @@ func goal(n: String) -> Variant:
 	match t["kind"]:
 		"treat":
 			return main.captain.global_position
-		"revive":
+		"revive", "patch":
+			if t["who"] == n:
+				return (play.crew.node_of(n) as Node3D).global_position    # his own: right where he stands
 			var nd: Node3D = play.crew.node_of(t["who"])
 			return nd.global_position if nd != null else null
 		"carry":
@@ -267,7 +286,7 @@ func goal(n: String) -> Variant:
 			return t["at"] if t.get("stage", "") == "go" else main.captain.global_position
 		"check":
 			return _rover_door(n)
-		"do":
+		"do", "dress":
 			return t["at"]
 	return null
 
@@ -335,6 +354,22 @@ func _run(n: String, delta: float) -> void:
 				play.crew.orders[dn] = "follow"
 				_say(n, "You're all right. Up you get.")
 				_say(dn, "Thanks. I'm with you.")
+				_drop(n)
+		"dress":
+			t["t"] = float(t["t"]) + delta
+			if float(t["t"]) >= SUIT_STEP * 3.0 + 0.3:
+				task.erase(n)
+		"patch":
+			var pn: String = t["who"]
+			if int(play.combat.crew_hits.get(pn, 0)) <= 0 or _down(pn):
+				_drop(n)
+				return
+			var pnd: Node3D = play.crew.node_of(pn)
+			if pn == n or (pnd != null and _near(n, pnd.global_position)):
+				t["t"] = float(t["t"]) + delta
+			if float(t["t"]) >= TREAT_S / k:
+				play.combat.crew_hits[pn] = maxi(0, int(play.combat.crew_hits[pn]) - (4 if k >= 1.0 else 2))
+				_say(n, "There. You'll do." if pn != n else "That'll hold.")
 				_drop(n)
 		"carry":
 			_carry(n, t, delta)
@@ -618,6 +653,14 @@ func _outfits() -> void:
 		if outfit.get(n, "clothes") != o:
 			outfit[n] = o                         # what protects them changes now; the picture follows in steps
 			outfit_changed.emit(n, o)
+			# Grigor NOTE 12-24 04:49Z: "I want them to tell me why and stop and dress up. Not just snap into a new
+			# outfit". They stop where they are (down on one knee) for the three steps, and one of them says why.
+			var fight: bool = play.combat != null and play.combat.in_fight()
+			if not fight and _free(n) and not task.has(n):
+				task[n] = {"kind": "dress", "t": 0.0, "at": nd.global_position}
+			if _once("dress_" + o, 30.0):
+				_say(n, {"hazmat": "Fuel and coolant in the air. Suits on.", "suit": "Bad air down here. Sealing up.",
+					"clothes": "Air's clean. Suits off."}.get(o, "Changing."))
 		_suit_steps(n, String(outfit.get(n, "clothes")))
 
 
