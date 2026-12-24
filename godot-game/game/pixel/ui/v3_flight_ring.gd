@@ -221,7 +221,7 @@ func _draw() -> void:
 	var alt := core.y - float(core.ground.call(core.pos.x, core.pos.y))
 	var hl := cs + Vector2(-ex * 0.78, ey * 0.78 + V3Style.pt(14))
 	var sl := cs + Vector2(ex * 0.78, ey * 0.78 + V3Style.pt(14))
-	var left := [["%d m" % roundi(maxf(alt, 0.0)), T, a, 12.5]]
+	var left := [["%d m" % roundi(maxf(alt, 0.0)), T, a, 20.0]]
 	if absf(core.vy) >= 0.5:
 		left.append([("↑ %.1f" if core.vy > 0.0 else "↓ %.1f") % absf(core.vy), T, a * 0.8, 9.5])
 	_stack(hl, left)
@@ -234,7 +234,7 @@ func _draw() -> void:
 		sub = "THR %d%%" % roundi(core.thr * 100.0)
 	else:
 		sub = "HOVER · " + ("CPL" if core.coupled else "DEC")
-	_stack(sl, [["%d m/s" % roundi(core.ground_speed()), T, a, 12.5], [sub, Y if (core.locked() or core.pilot) else T, a * 0.85, 9.5]])
+	_stack(sl, [["%d m/s" % roundi(core.ground_speed()), T, a, 20.0], [sub, Y if (core.locked() or core.pilot) else T, a * 0.85, 9.5]])
 	if not _ti.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _ti, _tp, _tc)
 	for lb in _labels:
@@ -244,7 +244,7 @@ func _draw() -> void:
 ## lines one under another, kept on screen as one block, clear of the top bar and the sticks
 func _stack(p: Vector2, lines: Array) -> void:
 	var vs := _vs()
-	var gap := V3Style.pt(16)
+	var gap := V3Style.pt(20)
 	var total := gap * (lines.size() - 1)
 	var y := clampf(p.y, V3Style.pt(110), vs.y - V3Style.pt(190) - total)
 	for ln in lines:
@@ -264,12 +264,15 @@ func _label_at(p: Vector2, t: String, col: Color, a: float, sz: float) -> void:
 
 func _label_now(p: Vector2, t: String, col: Color, a: float, sz: float) -> void:
 	var f := V3Style.font(500, 100.0, 0.0)
-	var fs := int(round(V3Style.pt(sz)))
+	var fs := int(round(V3Style.pt(V3Style.size_of(sz))))
 	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var vs := _vs()
 	var q := p + Vector2(-w * 0.5, fs * 0.35)
 	q.x = clampf(q.x, V3Style.pt(8), vs.x - w - V3Style.pt(8))
-	draw_string(f, q + Vector2(0, maxf(1.0, V3Style.pt(1))), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.05, 0.05, 0.06, 0.6 * a))
+	# design system: a smoke edge all round so the numbers read on bright sand too
+	var e := maxf(1.0, V3Style.pt(1))
+	for o in [Vector2(e, 0), Vector2(-e, 0), Vector2(0, e), Vector2(0, -e)]:
+		draw_string(f, q + o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, V3Style.a(V3Style.SMOKE, 0.8 * a))
 	draw_string(f, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, V3Style.a(col, a))
 
 

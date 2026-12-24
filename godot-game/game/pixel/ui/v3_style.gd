@@ -9,8 +9,23 @@ extends RefCounted
 
 const SMOKE := Color("1c2024")
 const GLASS := Color("343a41")
-const HAIRLINE := Color("5c636b")
-const TEXT := Color("ece9e3")
+## words and hairlines go softer at night and in caves (design system 12-24): bright white glares on a dark screen
+static var HAIRLINE := Color("5c636b")
+static var TEXT := Color("ece9e3")
+const DAY_TEXT := Color("ece9e3")
+const DAY_HAIRLINE := Color("5c636b")
+const DARK_TEXT := Color("b9ad98")
+const DARK_HAIRLINE := Color("4a4a48")
+const DARK_MAIN := Color("c98f3a")      # the main button at night: an outline in this on smoke, not an amber fill
+static var dark := false
+
+
+static func set_dark(on: bool) -> void:
+	if on == dark:
+		return
+	dark = on
+	TEXT = DARK_TEXT if on else DAY_TEXT
+	HAIRLINE = DARK_HAIRLINE if on else DAY_HAIRLINE
 const AMBER := Color("f4ac3c")
 const AMBER_DOWN := Color("b77a24")
 const TEAL := Color("3b9a8f")
