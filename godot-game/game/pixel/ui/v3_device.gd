@@ -736,6 +736,39 @@ func _draw_map(c: Control) -> void:
 			var pp := _w2m(e["pos"])
 			if mr.has_point(pp):
 				c.draw_arc(pp, V3Style.pt(15), 0, TAU, 24, V3Style.a(V3Style.TEAL, 0.8 * (1.0 - age / 2.0)), maxf(1.0, V3Style.pt(1)), true)
+		# Kaia's beacon scans (Grigor NOTE 12-25 15:53Z): the scanned circle and what it found, for about 5 minutes,
+		# fading out over the last 30 s
+		var nowms := Time.get_ticks_msec()
+		var sc = w.get("scans")
+		if sc is Array:
+			for e in sc:
+				var left := (int(e["until"]) - nowms) / 1000.0
+				if left <= 0.0:
+					continue
+				var cpm := _w2m(e["pos"])
+				var rr: float = (_w2m(e["pos"] + Vector2(float(e["r"]), 0)) - cpm).length()
+				if mr.grow(rr).has_point(cpm):
+					c.draw_arc(cpm, rr, 0, TAU, 48, V3Style.a(V3Style.TEAL, 0.35 * clampf(left / 30.0, 0.0, 1.0)), maxf(1.0, V3Style.pt(1)), true)
+					if mr.has_point(cpm):
+						V3Style.icon(c, "beacon", cpm, 11, V3Style.a(V3Style.TEAL, clampf(left / 30.0, 0.0, 1.0)))
+		if w.has_method("live_finds"):
+			var shown: Array = []
+			for e in w.live_finds():
+				var fp := _w2m(e["pos"])
+				if not mr.has_point(fp) or shown.any(func(q): return q.distance_to(fp) < V3Style.pt(10)):
+					continue
+				shown.append(fp)
+				var al := clampf((int(e["until"]) - nowms) / 30000.0, 0.0, 1.0)
+				var ic := String(e["icon"])
+				for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+					V3Style.icon(c, ic, fp + o * maxf(1.0, V3Style.pt(0.9)), 11, V3Style.a(V3Style.SMOKE, 0.9 * al))
+				V3Style.icon(c, ic, fp, 11, V3Style.a(V3Style.TEXT, al))
+				if span / maxf(mr.size.x, 1.0) < 3.0:
+					var nm := String(e["name"]).to_upper()
+					var at := fp + Vector2(V3Style.pt(9), V3Style.pt(3))
+					for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+						V3Style.caps(c, at + o, nm, 10, V3Style.a(V3Style.SMOKE, 0.9 * al), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+					V3Style.caps(c, at, nm, 10, V3Style.a(V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 		# rough marks from rover scans: a dashed ring round roughly where, with Kaia's word for it
 		var rgh = w.get("rough")
 		if rgh is Dictionary:

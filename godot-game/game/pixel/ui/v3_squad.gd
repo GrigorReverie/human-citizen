@@ -1031,7 +1031,7 @@ func tac_cones() -> Array:
 		return out
 	var m = hud.main
 	if m.get("cs") != null and m.captain.visible:
-		out.append({"pos": m.captain.global_position, "facing": m.cs.facing, "half": 55.0, "reach": 16.0, "state": "calm", "mine": true})
+		out.append({"pos": m.captain.global_position, "facing": m.cs.facing, "half": 55.0, "reach": combat().fire_range(), "state": "calm", "mine": true})
 	var rv = m.get("rover")
 	for e in crew().squad():
 		var n := String(e["name"])
@@ -1041,7 +1041,7 @@ func tac_cones() -> Array:
 		var nd: Node3D = e.get("node")
 		if cs2 == null or nd == null or not nd.visible:
 			continue
-		out.append({"pos": nd.global_position, "facing": cs2.facing, "half": 55.0, "reach": 14.0, "state": "calm", "squad": true})
+		out.append({"pos": nd.global_position, "facing": cs2.facing, "half": 55.0, "reach": combat().fire_range(), "state": "calm", "squad": true})
 	return out
 
 

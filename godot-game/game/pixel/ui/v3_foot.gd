@@ -331,7 +331,7 @@ func _draw_aim(c) -> void:
 	var cam: Camera3D = m.rig.camera
 	var o: Vector3 = m.captain.global_position + Vector3(0, 1.2, 0)
 	var f: Vector2 = m.cs.facing if m.get("cs") != null else m.captain.facing
-	var reach: float = cb.RANGE * maxf(cb.range_k(), 0.85)
+	var reach: float = maxf(cb.fire_range(), cb.RANGE * 0.85)
 	var h := deg_to_rad(float(cb.aim_half))
 	var a := cam.unproject_position(o)
 	var l := f.rotated(-h) * reach

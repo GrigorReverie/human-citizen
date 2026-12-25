@@ -79,6 +79,7 @@ var _still_t := 0.0
 var rope_by := {}             ## "pit" | "ledge" -> "Odile" when her line hangs there
 var odile_load := Items.Store.new("Odile's pack", 12)   ## what Odile carries for him (TAKE SOME WEIGHT)
 const SCOUT_AHEAD := 30.0     # Kaia goes this far ahead, looks, reports, comes back
+const SCOUT_EYE := 3.0        # m: she finds herself a spot to look over the low things
 const SCOUT_S := 30.0         # gives up and reports from where she is after this long
 signal outfit_changed(n: String, o: String)
 
@@ -951,10 +952,37 @@ func scout() -> String:
 	return ""
 
 
+## what the scout makes out from where she stands (Grigor 12-25: scouts see further and in more detail than he does and
+## spot most of them; one behind cover stays unseen, and she doesn't know what she missed)
+func _scout_count(nd: Node3D, cb) -> String:
+	if nd == null:
+		return ""
+	var up := 0
+	var seen := 0
+	var mid := Vector2.ZERO
+	for r in cb.alive():
+		var n: Node3D = r["node"]
+		if nd.global_position.distance_to(n.position) > V3Combat.SEE_SCOUT * cb.range_k() or cb.blocked(nd.global_position + Vector3(0, SCOUT_EYE, 0), n.position, V3Combat.STANCE_H[cb._stance_of(r)]):
+			continue
+		seen += 1
+		mid += Vector2(n.position.x, n.position.z)
+		up += 1 if cb._stance_of(r) == 0 else 0
+	if seen == 0:
+		return ""
+	mid /= seen
+	var num: String = ["", "One", "Two", "Three", "Four", "Five", "Six"][mini(seen, 6)]
+	var how := " None of them on their feet." if up == 0 else (" All on their feet." if up == seen and seen > 1 else (" %d on their feet." % up if seen > 1 else ""))
+	return "I make out %s Scour, %d m %s of you.%s Could be more behind cover." % [num.to_lower(), maxi(5, roundi(mid.distance_to(_cap2()) / 5.0) * 5), way(mid - _cap2()), how]
+
+
 func _scout_report(n: String) -> String:
 	var nd: Node3D = play.crew.node_of(n)
 	var here := Vector2(nd.global_position.x, nd.global_position.z) if nd != null else _cap2()
 	var cb = play.combat
+	if cb != null and not cb.cleared:
+		var said_of := _scout_count(nd, cb)
+		if said_of != "":
+			return said_of
 	if cb != null and not cb.cleared and here.distance_to(V3Combat.CAMP) < 220.0:
 		return "Scour ground, %d m %s. Lookouts on the rise. Go quiet." % [roundi(here.distance_to(V3Combat.CAMP) / 10.0) * 10, way(V3Combat.CAMP - _cap2())]
 	var w = play.world

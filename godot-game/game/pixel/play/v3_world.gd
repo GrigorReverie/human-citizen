@@ -190,6 +190,109 @@ func scan() -> Dictionary:
 	return last_scan
 
 
+## Kaia's beacon scan (Grigor NOTE 12-25 15:53Z): "put a beacon, then the beacon has the scan ping and then Kaia reports
+## back anything that seems worth checking. The scan also reveals resources and things that can be of use on the chart
+## for about 5 mins". Looks round the beacon for water, roots, scrap, usable things (crates, finds, fixes), people with
+## guns and places; each goes on the chart as a small mark for FIND_S seconds. Returns {lines: [words], n: count}.
+const BEACON_R := 120.0
+const FIND_S := 300.0
+var finds: Array = []                 # {pos: Vector2, name, icon, until (ms)}
+var scans: Array = []                 # {pos: Vector2, r, until (ms)}: the scanned circle, faint on the chart
+
+func scan_from(at3: Vector3) -> Dictionary:
+	var at := Vector2(at3.x, at3.z)
+	if not _signal():
+		return {"lines": [], "n": 0, "text": V3Cave.NO_SIGNAL}
+	_mark_seen(at, BEACON_R)
+	var until := Time.get_ticks_msec() + int(FIND_S * 1000.0)
+	finds = finds.filter(func(e): return int(e["until"]) > Time.get_ticks_msec() and (e["pos"] as Vector2).distance_to(at) > BEACON_R)
+	scans = scans.filter(func(e): return int(e["until"]) > Time.get_ticks_msec())
+	scans.append({"pos": at, "r": BEACON_R, "until": until})
+	var got := []                         # [pos, name, icon, worth (lower first)]
+	# the land: nearest water, a patch of roots, scrap from the old crash
+	var water = null
+	var roots = null
+	var step := 8.0
+	var x := -BEACON_R
+	while x <= BEACON_R:
+		var z := -BEACON_R
+		while z <= BEACON_R:
+			var q := at + Vector2(x, z)
+			if q.distance_to(at) <= BEACON_R:
+				var k: Color = main.ground.kinds_at(q.x, q.y)
+				if k.g > 0.06 and (water == null or q.distance_to(at) < (water as Vector2).distance_to(at)):
+					water = q
+				elif k.r > 0.5 and q.distance_to(at) > 10.0 and (roots == null or q.distance_to(at) < (roots as Vector2).distance_to(at)):
+					roots = q
+			z += step
+		x += step
+	if water != null:
+		got.append([water, "water", "water", 2])
+	if roots != null:
+		got.append([roots, "roots to dig", "eat", 3])
+	var deb_a := Vector2(260, -60)
+	var deb_b := ValleyMap.WRECK - Vector2(48, 14)
+	var tt := clampf((at - deb_a).dot(deb_b - deb_a) / (deb_b - deb_a).length_squared(), 0.3, 1.0)
+	var dq := deb_a.lerp(deb_b, tt)
+	if dq.distance_to(at) < BEACON_R:
+		got.append([dq, "scrap", "bolt", 3])
+	# usable things: what wears a mark (crates, finds, fixes, the job's things), not people or crew
+	for m in play.markers():
+		var key := String(m["key"])
+		if key.begins_with("crew_") or key.begins_with("person_") or key.begins_with("kit_brask"):
+			continue
+		var mp: Vector3 = m["pos"]
+		var m2 := Vector2(mp.x, mp.z)
+		if m2.distance_to(at) > BEACON_R:
+			continue
+		var nm := String(m.get("name", m.get("title", "")))
+		if nm == "":
+			var its: Array = m.get("items", [])
+			nm = String(its[0][0] if its[0] is Array else its[0].get("label", "")) if not its.is_empty() else "something"
+		got.append([m2, nm.to_lower(), String(m.get("icon", "more")), 1])
+	# animals (food, later): the nearest few
+	var crt = main.get("critters")
+	if crt != null:
+		var na := 0
+		var first = null
+		for a in crt.animals:
+			var ap: Vector3 = a["pos"]
+			if Vector2(ap.x, ap.z).distance_to(at) < BEACON_R:
+				na += 1
+				if first == null or Vector2(ap.x, ap.z).distance_to(at) < (first as Vector2).distance_to(at):
+					first = Vector2(ap.x, ap.z)
+		if first != null:
+			got.append([first, "animals" if na > 1 else "an animal", "eye", 2])
+	# people with guns
+	if play.get("combat") != null:
+		for h in play.combat.hostiles():
+			var hn: Node3D = h.get("node")
+			if hn == null:
+				continue
+			var hp := Vector2(hn.global_position.x, hn.global_position.z)
+			if hp.distance_to(at) < BEACON_R * 1.5:
+				got.append([hp, "people with guns", "combat", 0])
+	# places further out (a rough idea only: unknown places become rough rings)
+	for id in PLACES:
+		var pp: Dictionary = PLACES[id]
+		if (pp["at"] as Vector2).distance_to(at) < BEACON_R * 3.0 and not known.has(id):
+			rough_mark(id, pp["at"], String(pp["name"]) + "?")
+			got.append([pp["at"], "something out %s" % dir_word(pp["at"] - at), "more", 4])
+	got.sort_custom(func(a, b): return int(a[3]) < int(b[3]) or int(a[3]) == int(b[3]) and (a[0] as Vector2).distance_to(at) < (b[0] as Vector2).distance_to(at))
+	var lines := []
+	for g in got:
+		var gp: Vector2 = g[0]
+		finds.append({"pos": gp, "name": String(g[1]), "icon": String(g[2]), "until": until})
+		var d := gp.distance_to(at)
+		lines.append(String(g[1]) if d < 8.0 else "%s, %s %s" % [g[1], dist_word(d), dir_word(gp - at)])
+	return {"lines": lines, "n": got.size()}
+
+
+func live_finds() -> Array:
+	var now := Time.get_ticks_msec()
+	return finds.filter(func(e): return int(e["until"]) > now)
+
+
 ## the hand scanner (in the pack): life signs round him, or a long narrow surface scan the way he faces
 func scan_life() -> Dictionary:
 	if not _signal():

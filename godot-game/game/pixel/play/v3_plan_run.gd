@@ -22,9 +22,10 @@ const MEDIC := "Sefu"
 const PHASES := 4                    # as many as the phone's row holds
 const STEP := 1.4                    # m between the points of a way
 const APART := 3.2                   # m between people sent together
-const SEE := 75.0                    # m the squad sees by day (V3Combat.SIGHT, the raiders' own)
-const SEE_SCOUT := 90.0              # Kaia, the scout
+const SEE := V3Combat.SEE_CREW      # m he and the squad see by day
+const SEE_SCOUT := V3Combat.SEE_SCOUT             # Kaia, the scout
 const TUCK := 2.2                    # m: a way that ends this near to cover ends behind it
+const PIN_AT := 11.0                 # m: where the ready plans put those who keep heads down (inside V3Combat.RANGE)
 const NEAR := 1.2                    # m: a point of the way counts as reached
 
 var main: Node3D
@@ -673,7 +674,7 @@ func pitch(id: String) -> void:
 				movers.erase("Kaia")
 				side = -1.0 if back.angle_to(from("Kaia", 0) - c) > 0.0 else 1.0
 				_go_to("Kaia", 0, [_arc(c, back, -side * 0.55, far * 0.9), _arc(c, back, -side * 1.3, 31.0)], c, true, "watch")
-				_go_to("Kaia", 1, [_arc(c, back, -side * 1.3, 15.0)], c, true, "pin")
+				_go_to("Kaia", 1, [_arc(c, back, -side * 1.3, PIN_AT)], c, true, "pin")
 			for i in movers.size():
 				var n: String = movers[i]
 				if i == 0:
@@ -682,14 +683,14 @@ func pitch(id: String) -> void:
 				else:
 					var a := side * (0.45 - 0.9 * (i - 1))
 					_go_to(n, 0, [_arc(c, back, a, 27.0)], c, true, "cover")
-					_go_to(n, 1, [_arc(c, back, a, 15.0)], c, true, "pin")
+					_go_to(n, 1, [_arc(c, back, a, PIN_AT)], c, true, "pin")
 		"push":
 			for i in movers.size():
 				var n: String = movers[i]
 				var pins := i == 0 or i == 3
 				var a := (0.6 if i == 0 else -0.6) if pins else (i - 1.5) * 0.4
 				_go_to(n, 0, [_arc(c, back, a, 27.0)], c, true, "cover")
-				_go_to(n, 1, [_arc(c, back, a, 15.0 if pins else 8.0)], c, pins, "pin" if pins else "rush")
+				_go_to(n, 1, [_arc(c, back, a, PIN_AT if pins else 8.0)], c, pins, "pin" if pins else "rush")
 	changed.emit()
 
 

@@ -72,6 +72,7 @@ var _ping_t := -1.0
 var _ping: MeshInstance3D
 var _ping_mat: ShaderMaterial
 var _dust: CPUParticles3D
+var _grit: CPUParticles3D        # specks look: clods and pebbles off the tyres (null otherwise)
 var _splash: CPUParticles3D
 var _tracks: MultiMeshInstance3D
 var _track_i := 0
@@ -261,8 +262,8 @@ func _make_fx() -> void:
 		var sm := ShaderMaterial.new()
 		sm.shader = load("res://pixel/burro/dust_specks.gdshader")
 		_dust.material_override = sm
-		_dust.amount = 320
-		_dust.lifetime = 3.0
+		_dust.amount = 220
+		_dust.lifetime = 1.6
 		_dust.position = Vector3(-2.6, 0.2, 0)
 		_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 		_dust.emission_points = PackedVector3Array([Vector3(0, 0, -1.12), Vector3(0, 0, 1.12), Vector3(-0.2, 0.1, -1.0), Vector3(-0.2, 0.1, 1.0)])
@@ -270,12 +271,37 @@ func _make_fx() -> void:
 		_dust.spread = 38.0
 		_dust.initial_velocity_min = 0.8
 		_dust.initial_velocity_max = 3.2
-		_dust.damping_min = 1.2
-		_dust.damping_max = 2.4
-		_dust.gravity = Vector3(0, -0.15, 0)
+		_dust.damping_min = 1.6
+		_dust.damping_max = 3.0
+		_dust.gravity = Vector3(0, -1.6, 0)      # (12-25 15:38Z: they hung in the air: they settle now)
 		_dust.scale_amount_curve = null
 		_dust.set_meta("specks", true)
-		sm.set_shader_parameter("life", 3.0)
+		sm.set_shader_parameter("life", 1.6)
+		# clods and pebbles flung off the tyres (Grigor 12-25 15:38Z "2D shapes of small things behind the tires"): a
+		# short arc each, then they drop; same shader with grit = 1
+		_grit = CPUParticles3D.new()
+		_grit.amount = 48
+		_grit.lifetime = 0.75
+		_grit.emitting = false
+		_grit.local_coords = false
+		var gq := QuadMesh.new()
+		gq.size = Vector2(1, 1)
+		_grit.mesh = gq
+		var gm := ShaderMaterial.new()
+		gm.shader = sm.shader
+		gm.set_shader_parameter("grit", 1.0)
+		gm.set_shader_parameter("life", 0.75)
+		_grit.material_override = gm
+		_grit.position = Vector3(-2.3, 0.15, 0)
+		_grit.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+		_grit.emission_points = PackedVector3Array([Vector3(0, 0, -1.12), Vector3(0, 0, 1.12)])
+		_grit.direction = Vector3(-1, 1.4, 0)
+		_grit.spread = 30.0
+		_grit.initial_velocity_min = 2.0
+		_grit.initial_velocity_max = 4.5
+		_grit.gravity = Vector3(0, -9.8, 0)
+		_grit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_grit)
 	elif main.opts.get("dustpx", "1") != "0":
 		# Grigor 12-24 ("a bit too 3D", not the pixel art): hard-edged two-tone clumps that thin by dither
 		# (pixel/burro/dust_px.gdshader); link dustpx=0 = the old soft puffs
@@ -1059,11 +1085,18 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 			if ot > pe.lifetime + 0.2:
 				pe.visible = false
 	_dust.emitting = (spd > 2.0 or has_meta("dust_test")) and not wet
+	if _grit != null:
+		_grit.emitting = (spd > 3.5 or has_meta("dust_test")) and not wet
+		_grit.visible = _dust.visible
+		if _grit.emitting:
+			_grit.initial_velocity_max = 2.5 + maxf(spd, 8.0 if has_meta("dust_test") else 0.0) * 0.25
 	if _dust.emitting:
 		_dust.initial_velocity_max = 1.5 + maxf(spd, 8.0 if has_meta("dust_test") else 0.0) * 0.3
 		# colour by the ground: dry wash tan, forest soil dark, rock grey
 		var c := Color(0.62, 0.5, 0.36, 0.55).lerp(Color(0.3, 0.24, 0.17, 0.5), k.r).lerp(Color(0.5, 0.5, 0.48, 0.45), k.b * 0.7)
 		_dust.color = c
+		if _grit != null:
+			_grit.color = Color(c.r, c.g, c.b, 1.0)
 	_splash.emitting = wet and spd > 0.8
 	# tracks: two lines (left and right wheels) every 0.55 m
 	_track_d += spd * delta

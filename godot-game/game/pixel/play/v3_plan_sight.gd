@@ -9,8 +9,8 @@ extends RefCounted
 ##  - Nobody has to be told to sneak: they crouch where an upright man would be seen, and RUSH never crouches.
 ## A view is a fan of RAYS rays; each holds where the first dead ground starts, where it ends, and where the view ends.
 
-const NEAR := 16.0
-const FAR := 34.0
+const NEAR := V3Combat.SIGHT_LOW
+const FAR := V3Combat.SIGHT
 const LOW := 3.0
 const LOUD := 12.0
 const RAYS := 64
