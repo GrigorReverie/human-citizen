@@ -38,7 +38,7 @@ func _process(_d):
 		rv.get_in(true)
 		ok(rv.driving and not main.captain.visible, "captain at the wheel")
 		rv.directional = false         # drive physics with the old up-gas / sides-steer stick; directional = v3_controls_test
-		rv.position.z += 6.0           # a lane south of the pad crates and the fuel bowser (solid since 12-21)
+		rv.position.z += 6.0          # a lane south of the pad crates, the fuel bowser (solid since 12-21) and the water tank (12-25)
 		main._stick_id = 99
 		main._stick = Vector2(0, 1)
 		p0 = rv.position
@@ -46,7 +46,7 @@ func _process(_d):
 		ok(rv.position.distance_to(p0) > 10.0, "drives forward (%.1f m, %.1f m/s)" % [rv.position.distance_to(p0), rv.speed])
 		ok(grounded() < 0.35, "wheels on the land while driving (worst %.2f m)" % grounded())
 		ok(rv._dust.emitting, "dust kicks up")
-		main._stick = Vector2(0.8, 0.6)
+		main._stick = Vector2(-0.8, 0.6)      # 12-25: loops south into open ground (the pad's water tank and crates are solid now)
 	if f == 160:
 		ok(absf(wrapf(rv.heading - PI, -PI, PI)) > 0.3, "steers (heading %.2f)" % rv.heading)
 		if main.get("trail") != null:

@@ -49,6 +49,15 @@ func _ready() -> void:
 	var base := data.get_basename()
 	_mat = ShaderMaterial.new()
 	_mat.shader = preload("res://pixel/piece.gdshader")
+	# 12-25: lit by a live march, not the still shade mask (it blinked in and out of its own old shadow); link mover=0 = old
+	var mv := 1.0
+	var up := get_parent()
+	while up != null:
+		if up.get("opts") is Dictionary:
+			mv = 0.0 if str(up.opts.get("mover", "1")) == "0" else 1.0
+			break
+		up = up.get_parent()
+	_mat.set_shader_parameter("mover", mv)
 	_use(data)
 	if pieces:
 		pieces.mats[base.get_file()] = _mat         # night, lit ... follow the other pictures

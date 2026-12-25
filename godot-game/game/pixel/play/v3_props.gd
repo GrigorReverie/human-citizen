@@ -94,6 +94,20 @@ const CLASS := {
 	# 12-23 farm cover (Grigor NOTE "more cover points")
 	"farm_hydro": ["rock", 0.6, 0.9],
 }
+## Grigor 12-25 NOTE ("this fallen tree and the camp item and others of similar category should be colideable and
+## usable as cover ... figured out by you"): every placed thing the list above leaves out is sorted by what its own
+## data says it is (kind, uses, real height): ground marks, crossings and walkways stay walkable; low things stop
+## people but not the rover; the rest are solid, and cover where they stand half a metre or more. Their solid shape
+## is their TRUE outline from the baked top-down height picture (the same one their shadow uses), cut into small
+## round pieces, so a long fallen trunk is solid along its whole length and you can crouch anywhere behind it.
+const LONG := ["mossy_log", "fn_fallen", "geo_petrlog", "crk_drift", "wd_logpile", "for_woodpile", "wreck_wing",
+	"inf_pipeline", "pen_railstack", "fn_rootarch", "ruin_wall", "wreck_plates", "sf_sled", "sec_sandbags", "sec_barrier"]
+const WALKABLE := ["ground", "walk", "crossing", "walk_under", "trail"]
+const NO_BODY_KINDS := ["building", "landmark", "ship", "ground", "tree", "plant"]
+const PART := 0.7                   # metres between the round pieces a true outline is cut into
+const LOW_H := 0.35                 # lower than this, a thing is a ground mark you step over
+const SMALL_H := 0.65               # lower than this (and small), the rover rolls over it; people step round
+
 ## brush that hides a crouched man (tall enough)
 const HIDE := {"sage_bush": 0.5, "dead_shrub": 0.35, "dry_grass": 0.3, "berry_bush": 0.55, "pampas": 0.6, "reeds_a": 0.55,
 	"reeds_b": 0.55, "tall_grass_a": 0.45, "tall_grass_b": 0.45, "fern": 0.3, "prickly_pear": 0.4, "yucca": 0.3,
@@ -111,6 +125,7 @@ var _bent: Array = []               # entries pressed down by the rover, standin
 var _t := 0.0
 var _rec_t := 0.0
 var _dirty := false
+var _parts := {}                    # "id|flip" -> [[Vector2 offset, r, h], ...] at scale 1 (true outline pieces)
 
 
 func setup(m: Node3D, p: Node) -> void:
@@ -177,12 +192,14 @@ func _add(pcs, k) -> void:
 	var mine: Array = []
 	for o in pcs.obs[k]:
 		var id: String = o[0]
+		var d: Dictionary = pcs.piece(id)
+		var p3: Vector3 = o[1]
+		var sc: float = o[2]
+		if (not CLASS.has(id) or LONG.has(id)) and _add_body(id, d, p3, sc, mms.get(o[3]), int(o[4]), k, mine):
+			continue
 		if not CLASS.has(id):
 			continue
 		var cl: Array = CLASS[id]
-		var p3: Vector3 = o[1]
-		var sc: float = o[2]
-		var d: Dictionary = pcs.piece(id)
 		var r: float = float(cl[1])
 		r = -r if r < 0.0 else r * float(d.get("footprint_r", 1.0)) * sc
 		if cl[0] != "rock":
@@ -200,6 +217,98 @@ func _add(pcs, k) -> void:
 		if flat.has(e["fkey"]):
 			_squash(e, _flat_k(e["fkey"]))
 	_by_chunk[k] = mine
+
+
+## what a thing not in CLASS is, from its own data: "" (decor / walkable), "small" or "rock"
+static func body_class(d: Dictionary) -> String:
+	var kind: String = str(d.get("kind", ""))
+	if kind in NO_BODY_KINDS or d.is_empty():
+		return ""
+	for m in d.get("mechanics", []):
+		if str(m) in WALKABLE:
+			return ""
+	var h := _real_h(d)
+	if h < LOW_H:
+		return ""
+	var fm: Array = d.get("footprint_m", [])
+	var big := maxf(float(fm[0]), float(fm[1])) if fm.size() == 2 else float(d.get("footprint_r", 0.5)) * 2.0
+	if h < SMALL_H and big < 1.4:
+		return "small"
+	return "rock"
+
+
+static func _real_h(d: Dictionary) -> float:
+	return float(d.get("real_height_m", d.get("height_m", 0.0)))
+
+
+func _add_body(id: String, d: Dictionary, p3: Vector3, sc: float, mmi, idx: int, k, mine: Array) -> bool:
+	var cls := "rock" if LONG.has(id) else body_class(d)
+	if cls == "":
+		return LONG.has(id) == false and not CLASS.has(id)
+	var flip := false
+	if mmi != null and is_instance_valid(mmi) and idx >= 0 and idx < (mmi as MultiMeshInstance3D).multimesh.instance_count:
+		flip = (mmi as MultiMeshInstance3D).multimesh.get_instance_transform(idx).basis.z.z < 0.0
+	var parts: Array = _outline(id, d, flip)
+	if parts.is_empty():
+		if LONG.has(id):
+			return false                   # no outline picture: the plain round solid from CLASS
+		var r0 := float(d.get("footprint_r", 0.4)) * sc
+		parts = [[Vector2.ZERO, r0 / maxf(sc, 0.01), _real_h(d)]]
+	var real := (float(CLASS[id][2]) if CLASS.has(id) else _real_h(d)) * sc      # cover no higher than the thing really is
+	for i in parts.size():
+		var pt: Array = parts[i]
+		var off: Vector2 = pt[0] * sc
+		var pos := Vector2(p3.x, p3.z) + off
+		var h := minf(float(pt[2]) * sc, real if real > 0.0 else 99.0)
+		var c := cell_of(pos.x, pos.y)
+		var e := {"id": id, "cls": cls, "pos": pos, "y": p3.y, "r": float(pt[1]) * sc, "h": h if (h >= 0.5 and cls == "rock") else 0.0,
+			"hide": 0.0, "mmi": null, "idx": -1, "fkey": "%s@%d,%d#%d" % [id, roundi(p3.x * 10.0), roundi(p3.z * 10.0), i],
+			"k": k, "cell": c, "body": true}
+		if not grid.has(c):
+			grid[c] = []
+		grid[c].append(e)
+		mine.append(e)
+		solids_n += 1
+	return true
+
+
+## a thing's true outline from its baked top-down height picture (R top / range, G underside / range, A covered),
+## cut into round pieces PART m apart: where it stands LOW_H or more and you can't walk under it (underside < 0.9 m)
+func _outline(id: String, d: Dictionary, flip: bool) -> Array:
+	var key := "%s|%d" % [id, 1 if flip else 0]
+	if _parts.has(key):
+		return _parts[key]
+	var out := []
+	var top: Dictionary = d.get("top", {})
+	if not top.is_empty() and ResourceLoader.exists(str(top["img"])):
+		var tex: Texture2D = load(str(top["img"]))
+		var img: Image = tex.get_image() if tex != null else null
+		if img != null and img.is_compressed():
+			img.decompress()
+		if img != null and not img.is_empty():
+			var sz := Vector2(float(top["size"][0]), float(top["size"][1]))
+			var rng := float(top.get("range", 24.0))
+			var w := img.get_width()
+			var hh := img.get_height()
+			var nx := maxi(1, int(ceil(sz.x / PART)))
+			var nz := maxi(1, int(ceil(sz.y / PART)))
+			var sub := 3
+			for ix in nx:
+				for iz in nz:
+					var best := 0.0
+					for a in sub:
+						for b in sub:
+							var u := (float(ix) + (float(a) + 0.5) / sub) / nx
+							var v := (float(iz) + (float(b) + 0.5) / sub) / nz
+							var uv := Vector2(1.0 - v, 1.0 - u) if flip else Vector2(u, v)
+							var px := img.get_pixel(clampi(int(uv.x * w), 0, w - 1), clampi(int(uv.y * hh), 0, hh - 1))
+							if px.a > 0.5 and px.r * rng >= LOW_H and px.g * rng < 0.9:
+								best = maxf(best, px.r * rng)
+					if best > 0.0:
+						var off := Vector2((float(ix) + 0.5) / nx - 0.5, (float(iz) + 0.5) / nz - 0.5) * sz
+						out.append([off, PART * 0.62, best])
+	_parts[key] = out
+	return out
 
 
 ## entries within reach of a point (3 x 3 cells: reach up to CELL)
@@ -226,7 +335,7 @@ func blocks(p: Vector3, who := "walk") -> bool:
 				continue
 			for e in l:
 				var cl: String = e["cls"]
-				if cl == "brush" or (cl == "cactus" and who == "drive"):
+				if cl == "brush" or ((cl == "cactus" or cl == "small") and who == "drive"):
 					continue
 				var pad := BODY_R if who == "walk" else 1.0     # the rover asks for its nose point: half its width
 				if p2.distance_to(e["pos"]) < float(e["r"]) + pad:

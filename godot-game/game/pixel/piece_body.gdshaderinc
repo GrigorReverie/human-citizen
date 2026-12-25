@@ -9,6 +9,7 @@ uniform float tree_true = 0.0;       // this atlas's trees take their light at t
 uniform float lod_tree = 0.0;        // this atlas's tall swaying pictures (forest trees) give way to the canopy from the air
 // a piece set down inside the walk-in cave (its rockfall): shown only while the cave's cutaway is in, lit like the cave
 uniform float fade_k = 1.0;         // 12-24: how much of this picture shows, in an ordered dither (the Brask's landing swap)
+uniform float mover = 0.0;          // 12-25: a moving sprite (rover, flying Brask): its light comes from a live march, never the still mask
 uniform float inside = 0.0;         // (its own copy of the material: instance uniforms ran out of slots, 4096)
 // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
 // walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
@@ -213,7 +214,23 @@ void fragment() {
 		float vis = indoor ? 0.0 : px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 #else
 		float vis;
-		if (front <= 0.01 && stiff > 0.5 && hgt > 3.0) {
+		if (mover > 0.5) {
+			// Grigor 12-25 video: the driving rover (and the flying Brask) blinked between a darker and a brighter
+			// shade. Their one light point read the still shade mask, which is redrawn every couple of seconds and
+			// still holds their own shadow (and own height) from where they were: in and out of their own old shadow.
+			// A moving sprite marches live instead, from just above its own top, at three points across it, so a real
+			// tree or rock shadow comes over it gradually as it drives in, and its own old shadow can't touch it.
+			vec3 L2 = normalize(vec3(-sun_dir.z, 0.0, sun_dir.x) + vec3(0.0001, 0.0, 0.0));
+			float occ3 = 0.0;
+			for (int si = -1; si <= 1; si++) {
+				vec3 sp = base + vec3(0.0, min(hgt, 14.0) * 0.8 + 0.6, 0.0) + L2 * float(si) * clamp(psize * 0.3, 0.8, 6.0);
+				vec2 suv = (sp.xz - hf_rect.xy) / hf_rect.z;
+				if (hf_mode > 0.5 && suv.x > 0.01 && suv.y > 0.01 && suv.x < 0.99 && suv.y < 0.99) {
+					occ3 += max(hf_march_hard(sp, vec3(0.0, 1.0, 0.0)), ss_shadow(sp, vec3(0.0, 1.0, 0.0)));
+				}
+			}
+			vis = (1.0 - occ3 / 3.0) * cloud_shade(base.xz);
+		} else if (front <= 0.01 && stiff > 0.5 && hgt > 3.0) {
 			// big solid pictures (the parked Brask, rocks, the arch) carry their own shading baked in, like the
 			// references: marched pixel by pixel against their own top-down heights, the low sun split the pods and
 			// hull into pale and dark blots (Grigor 12-21 "white shadows on the ship"). The whole picture takes one
