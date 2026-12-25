@@ -106,7 +106,7 @@ const WALKABLE := ["ground", "walk", "crossing", "walk_under", "trail"]
 const NO_BODY_KINDS := ["building", "landmark", "ship", "ground", "tree", "plant"]
 const PART := 0.7                   # metres between the round pieces a true outline is cut into
 const LOW_H := 0.35                 # lower than this, a thing is a ground mark you step over
-const SMALL_H := 0.65               # lower than this (and small), the rover rolls over it; people step round
+const SMALL_H := 0.65               # lower than this, the rover rolls over it; people step round
 
 ## brush that hides a crouched man (tall enough)
 const HIDE := {"sage_bush": 0.5, "dead_shrub": 0.35, "dry_grass": 0.3, "berry_bush": 0.55, "pampas": 0.6, "reeds_a": 0.55,
@@ -232,8 +232,8 @@ static func body_class(d: Dictionary) -> String:
 		return ""
 	var fm: Array = d.get("footprint_m", [])
 	var big := maxf(float(fm[0]), float(fm[1])) if fm.size() == 2 else float(d.get("footprint_r", 0.5)) * 2.0
-	if h < SMALL_H and big < 1.4:
-		return "small"
+	if h < SMALL_H:
+		return "small"                      # knee-high or lower (a cargo net, a stool, a stove): the rover rolls over it
 	return "rock"
 
 

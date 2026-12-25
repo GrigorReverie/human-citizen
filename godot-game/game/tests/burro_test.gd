@@ -57,6 +57,12 @@ func _process(_d):
 	if f == 220:
 		main._stick = Vector2.ZERO
 		main._stick_id = -1
+	if f == 258:
+		# the loop ran south of the lane (mirror of the old one): put her back where the old loop stopped, near the
+		# pad, so the crew's walk to her and Rook's drive are the same as before
+		rv.position.z = 2.0 * p0.z - rv.position.z
+		rv.position.y = main.ground.height_at(rv.position.x, rv.position.z)
+		rv.heading = -rv.heading
 	if f == 260:
 		ok(absf(rv.speed) < 0.6, "brakes to a stop (%.2f)" % rv.speed)
 		rv.get_out()
@@ -77,7 +83,7 @@ func _process(_d):
 		if rv.position.distance_to(p0) <= 25.0:
 			print("  stopped at ", rv.position, " from ", p0)
 			for e in main.play.props.near(Vector2(rv.position.x, rv.position.z), 10.0):
-				if e["cls"] != "brush":
+				if e["cls"] != "brush" and e["pos"].distance_to(Vector2(rv.position.x, rv.position.z)) < 7.0:
 					print("    near ", e["id"], " ", e["pos"], " r ", e["r"])
 		ok(rv.auto_to == null and rv.position.distance_to(p0) > 25.0, "Rook drove there (%.1f m)" % rv.position.distance_to(p0))
 	if f == 1250:
