@@ -21,6 +21,15 @@ uniform float view_half = 0.96;
 const float VIEW_MAX = 40.0;
 uniform vec4 eye[8];                                         // x, z, reach (0 = none), unused
 const float SIGHT_MAX = 128.0;
+uniform sampler2D shut : filter_linear;                      // where nobody can walk (V3PlanWalk)
+uniform vec4 shut_rect = vec4(0.0, 0.0, 1.0, 1.0);           // its world rect: x0, z0, w, d
+uniform vec4 home = vec4(0.0);                                // the parked Brask: x, z, half her length and width (0 = not here)
+uniform float hatch = 6.0;                                   // map pixels from one stroke to the next
+
+float shut_at(vec2 w) {
+	vec2 u = (w - shut_rect.xy) / shut_rect.zw;
+	return u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0 ? 0.0 : texture(shut, u).r;
+}
 
 float h_at(vec2 w) {
 	vec2 ts = vec2(textureSize(h_tex, 0));
@@ -104,6 +113,16 @@ void fragment() {
 			low = low || r < v.x || r > v.y && r < v.z;
 		}
 		col = mix(col, vec3(0.88, 0.33, 0.30), low ? 0.44 : (up ? 0.19 : 0.0));
+		// nobody can walk here: dark, hatched, with a hard edge. Neutral grey, so it is neither theirs (red) nor cover (teal)
+		if (shut_at(w) > 0.5) {
+			float m = m_per_px * px;
+			bool edge = shut_at(w + vec2(m, 0.0)) <= 0.5 || shut_at(w - vec2(m, 0.0)) <= 0.5 || shut_at(w + vec2(0.0, m)) <= 0.5 || shut_at(w - vec2(0.0, m)) <= 0.5;
+			float s = mod((dot(w, axes.xy) - dot(w, axes.zw)) / m, hatch);
+			col = edge ? vec3(0.66, 0.68, 0.70) : (s < 1.5 ? vec3(0.50, 0.52, 0.54) : vec3(0.10, 0.11, 0.125));
+			if (abs(w.x - home.x) < home.z && abs(w.y - home.y) < home.w) {
+				col = edge ? vec3(0.31, 0.72, 0.67) : (s < 1.5 ? vec3(0.22, 0.48, 0.45) : vec3(0.09, 0.17, 0.165));     // his own ship: teal
+			}
+		}
 		COLOR = vec4(col, 1.0);
 	}
 }
