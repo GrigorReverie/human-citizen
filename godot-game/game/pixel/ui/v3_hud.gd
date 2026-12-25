@@ -787,7 +787,8 @@ func _up(i: int, p: Vector2) -> void:
 			_pinch = {}
 		"mark":
 			if t["moved"] < V3Style.pt(14):
-				open_ring("m:" + String(t["mark"]))
+				if not _crew_mark_tap(String(t["mark"])):
+					open_ring("m:" + String(t["mark"]))
 		"chip":
 			if t["moved"] < V3Style.pt(14) and _chip_hit(p) == int(t["chip"]):
 				pick_chip(int(t["chip"]))
@@ -1008,6 +1009,11 @@ func _holds(delta: float) -> void:
 		if t["role"] == "cmdui" and t["t"] > 0.45 and t["moved"] < V3Style.pt(12):
 			t["role"] = "held"
 			squad.ui_hold(String(t["cmdui"]))
+			continue
+		if t["role"] == "mark" and String(t["mark"]).begins_with("crew_") and t["t"] > 0.4 and t["moved"] < V3Style.pt(12) and not ring_open:
+			# a crew member: tap picks them to move them (like Rook), hold = their options (Grigor NOTE 12-25 07:28Z)
+			t["role"] = "held"
+			open_ring("m:" + String(t["mark"]))
 			continue
 		if t["role"] == "cmd" and t["t"] > 0.4 and t["moved"] < V3Style.pt(12) and squad.staged.is_empty() and not ring_open:
 			# Command: hold still on the land = the extras ring there for the picked ones
@@ -1599,6 +1605,25 @@ func _draw_bubbles(c) -> void:
 ## every usable thing near him wears a small icon (same size for all); faint while out of reach, lit in reach;
 ## a tap opens its ring. People, crates, the job board, finds, fixes, ropes, lamps, raiders who gave up ...
 const MARK_MAX := 6
+## tapping a crew member's mark outside Command picks them, the same as tapping Rook: tap the land to send them, him
+## to call them, tap them again for a word (Grigor NOTE 12-25 07:28Z "I should be able to do the same for each member.
+## I should only see the options when I long press")
+func _crew_mark_tap(key: String) -> bool:
+	if not key.begins_with("crew_") or squad == null or squad.cmd:
+		return false
+	var n := key.substr(5)
+	var nd: Node3D = null
+	for m in main.ui_markers():
+		if String(m["key"]) == key:
+			nd = m.get("node")
+			break
+	if nd == null:
+		return false
+	if not squad.live_tap_member(n, nd) and main.has_method("_crew_line"):
+		main._crew_line(n, nd)
+	return true
+
+
 func _mark_hit(p: Vector2) -> String:
 	if ring_open or device.is_open():
 		return ""
