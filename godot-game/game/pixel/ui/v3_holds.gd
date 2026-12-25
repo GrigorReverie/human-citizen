@@ -203,10 +203,10 @@ func _acts_here() -> Array:
 func tap(id: String) -> void:
 	match id:
 		"items":
-			if last_item == "":
-				open("items")              # nothing used yet: show the choices instead
-				return
-			_use(last_item)
+			# Grigor NOTE 12-25 19:58Z: "When I tap items button, I should open my own inventory". The quick items
+			# stay on the hold (and the flick).
+			hud.device.kit_focus = "me"
+			hud.device.open("kit")
 		"mode":
 			_mode("sneak" if _mode_now() == "relaxed" else "relaxed")
 

@@ -286,6 +286,7 @@ func _roe() -> String:
 
 # ------------------------------------------------------------------ COMMAND on / off
 func set_cmd(on: bool) -> void:
+	menu = {}
 	if on == cmd:
 		return
 	var rig = hud.main.rig
@@ -401,6 +402,9 @@ func button_at(p: Vector2) -> bool:
 
 ## Command's own buttons: "card:<key>", "chip:<id>", "title" or ""
 func ui_at(p: Vector2) -> String:
+	if not menu.is_empty():
+		var mi := V3Style.pick(menu["rects"], p)
+		return "opt:%d" % mi if mi >= 0 else "menu_close"      # open list: a tap elsewhere only closes it
 	var ck := V3Style.pick(cards.map(func(c): return c[1]), p)
 	if ck >= 0:
 		return "card:" + String(cards[ck][0])
@@ -423,6 +427,19 @@ func ui_press(id: String) -> void:
 			_cycle_all()
 		else:
 			cr.press("crew_pick:" + k)
+		return
+	if id == "menu_close":
+		menu = {}
+		return
+	if id.begins_with("opt:"):
+		var oi := int(id.substr(4))
+		var m := menu
+		menu = {}
+		if oi >= 0 and oi < (m["opts"] as Array).size():
+			_menu_apply(String(m["chip"]), String(m["opts"][oi][1]))
+		return
+	if id in ["chip:stance", "chip:fire", "chip:form", "chip:team"]:
+		_menu_open(id)
 		return
 	match id:
 		"chip:back":
@@ -450,10 +467,104 @@ func ui_press(id: String) -> void:
 			hud.toast(cr.press("crew_form:" + nm))
 
 
-## hold a card: that member's own orders; hold ALL: team A, then team B
+## the chips' lists (Grigor NOTE 12-25 19:48Z: "when I tap it, it collapses up and I can chose the options. I don't
+## like that cycling of things"): tap a chip = its choices stack up above it, the current one lit; tap one to pick it,
+## anywhere else to close. Holding ALL lists ALL / TEAM A / TEAM B the same way.
+var menu := {}                   ## {chip, opts: [[label, value, current]], rects: [Rect2], from: Rect2}
+
+func _menu_open(id: String) -> void:
+	var cr = crew()
+	var opts := []
+	match id:
+		"chip:stance":
+			var cur := _stance_label().to_lower()
+			for v in STANCES:
+				opts.append([{"relaxed": "RELAX"}.get(v, v.to_upper()), v, v == cur])
+		"chip:fire":
+			for v in ROES:
+				opts.append([ROE_NAME[v], v, v == _roe()])
+		"chip:form":
+			for v in FORMS:
+				opts.append([v.to_upper(), v, v == String(cr.form)])
+		"chip:team":
+			var who := one_picked()
+			if who == "":
+				return
+			for v in ["A", "B"]:
+				opts.append(["TEAM " + v, v, fteam(who) == v])
+		"card:*all":
+			var al := _all_label()
+			for v in ["ALL", "TEAM A", "TEAM B"]:
+				opts.append([v, v, v == al and cr.sel.size() > 0])
+	var from := Rect2()
+	for ch in chips:
+		if "chip:" + String(ch[0]) == id:
+			from = ch[2]
+	for cd in cards:
+		if "card:" + String(cd[0]) == id:
+			from = cd[1]
+	if from.size == Vector2.ZERO:
+		return
+	var pt := V3Style.unit
+	var w := from.size.x
+	for o in opts:
+		w = maxf(w, V3Style.caps_width(String(o[0]), 7.5, 650) + pt * 26)
+	var h := pt * 34
+	var vs: Vector2 = hud.vsize()
+	var x := clampf(from.position.x, pt * 8, vs.x - pt * 8 - w)
+	var rects := []
+	var y := from.position.y - pt * 6
+	for i in opts.size():
+		y -= h
+		rects.append(Rect2(Vector2(x, y), Vector2(w, h)))
+		y -= pt * 4
+	menu = {"chip": id, "opts": opts, "rects": rects, "from": from}
+	for ti in hud._toasts.size():              # nothing lies over the list while it is open: they fade out
+		hud.dismiss_toast(ti)
+
+
+func _menu_apply(id: String, v: String) -> void:
+	var cr = crew()
+	var pl = hud.main.play
+	match id:
+		"chip:stance":
+			for n in cr.picked():
+				cr.press("crew_stance:%s:%s" % [n, v])
+			hud.toast("%s: %s." % ["Squad" if cr.picked().size() != 1 else String(cr.picked()[0]), v])
+		"chip:fire":
+			hud.toast(pl.press("fire_rule:" + v))
+		"chip:form":
+			hud.toast(cr.press("crew_form:" + v))
+		"chip:team":
+			var who := one_picked()
+			if who != "":
+				set_team(who, v)
+				hud.toast("%s: team %s." % [who, v])
+		"card:*all":
+			var key: String = {"ALL": "*all", "TEAM A": "*A", "TEAM B": "*B"}[v]
+			cr.press("crew_pick:none")
+			for n in team(key):
+				cr.press("crew_pick:" + String(n))
+
+
+func _draw_menu(c) -> void:
+	if menu.is_empty():
+		return
+	var pt := V3Style.unit
+	var from: Rect2 = menu["from"]
+	V3Style.panel(c, from, Color(0, 0, 0, 0), V3Style.a(V3Style.AMBER, 0.95), 6)       # the chip it came from
+	for i in (menu["opts"] as Array).size():
+		var r: Rect2 = menu["rects"][i]
+		var o: Array = menu["opts"][i]
+		var cur: bool = o[2]
+		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, V3Style.GLASS_SHEET), V3Style.a(V3Style.AMBER if cur else V3Style.HAIRLINE, 0.95), 6)
+		V3Style.caps(c, Vector2(r.position.x, r.get_center().y + pt * 3), String(o[0]), 7.5, V3Style.AMBER if cur else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 700 if cur else 650)
+
+
+## hold a card: that member's own orders; hold ALL: pick everyone, team A or team B from a list
 func ui_hold(id: String) -> void:
 	if id == "card:*all":
-		_cycle_teams()
+		_menu_open(id)
 		return
 	if not id.begins_with("card:"):
 		return
@@ -1050,7 +1161,6 @@ func ring_for(n: String) -> Array:
 	var c = crew()
 	if c == null:
 		return []
-	var nx: String = STANCES[(STANCES.find(String(c.stance_of.get(n, "relaxed"))) + 1) % 3]
 	var out := []
 	var pl = hud.main.play
 	if pl != null and pl.get("roles") != null and n in V3Roles.AWAY:
@@ -1060,7 +1170,7 @@ func ring_for(n: String) -> Array:
 		{"id": "sq:crew:hold:" + n, "label": "Hold", "icon": "close"},
 		{"id": "sq:crew:come:" + n, "label": "Come", "icon": "waypoint"},
 		{"id": "sq:crew:ship:" + n, "label": "To the ship", "icon": "ship"},
-		{"id": "sq:crew_stance:%s:%s" % [n, nx], "label": nx.capitalize(), "icon": "eye"}]
+		] + STANCES.filter(func(v): return v != String(c.stance_of.get(n, "relaxed"))).map(func(v): return {"id": "sq:crew_stance:%s:%s" % [n, v], "label": {"relaxed": "Relax"}.get(v, v.capitalize()), "icon": {"relaxed": "relax", "sneak": "sneak", "combat": "combat"}[v]})
 
 
 ## valley_main's tap path: with one mate picked in the live view, a tap on the land sends them (he stays put), a tap on
@@ -1148,6 +1258,8 @@ func draw(c, delta: float) -> void:
 	if not staged.is_empty():
 		_draw_staged(c)
 	_draw_cmd_ui(c)
+	hud._flush(c)
+	_draw_menu(c)
 
 
 func _draw_button(c) -> void:

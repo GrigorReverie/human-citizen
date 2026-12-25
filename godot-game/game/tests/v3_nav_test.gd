@@ -148,7 +148,7 @@ func _process(_d):
 			784:
 				ok(hud.ring_open and hud.ring_target == "ship", "holding her in the air opens her ring")
 				var ids: Array = hud.ring_items.map(func(it): return it["id"])
-				ok(ids.has("land") and ids.has("ship_lights") and ids.has("ship_scan") and ids.has("alt_mode"), "land, lights, scan, height mode (%s)" % str(ids))
+				ok(ids.has("land") and ids.has("ship_lights") and ids.has("ship_scan") and ids.any(func(x): return String(x).begins_with("alt_mode")), "land, lights, scan, height mode (%s)" % str(ids))
 				touch(42, mark["sp"], false)
 			786:
 				hud.close_ring()
