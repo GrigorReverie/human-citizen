@@ -47,6 +47,12 @@ func find(at: Vector2, solids: Array) -> void:
 	_own = PackedByteArray()
 	_own.resize(N * N)
 	for b in solids:
+		if b["kind"] == "thing":
+			if b["first"]:
+				for e in b["parts"]:
+					_mark(e)
+					_known.append(e["pos"])
+			continue
 		_mark(b)
 		if b["kind"] != "wall":
 			_known.append(b["pos"])
@@ -131,7 +137,7 @@ func _hatch(c: Vector2i) -> void:
 
 ## the map draws this thing itself: no hatching on top of it
 func _mark(b: Dictionary) -> void:
-	var rc: Rect2 = (b["rect"] as Rect2).grow(0.8) if b["kind"] == "wall" else Rect2(b["pos"], Vector2.ZERO).grow(float(b["r"]) + 1.0)
+	var rc: Rect2 = (b["rect"] as Rect2).grow(0.8) if b.get("kind", "") == "wall" else Rect2(b["pos"], Vector2.ZERO).grow(float(b["r"]) + 1.0)
 	var a := Vector2i(((rc.position - origin) / CELL).floor()).clampi(0, N - 1)
 	var e := Vector2i(((rc.end - origin) / CELL).floor()).clampi(0, N - 1)
 	for j in range(a.y, e.y + 1):

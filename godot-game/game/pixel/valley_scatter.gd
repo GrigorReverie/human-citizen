@@ -12,6 +12,9 @@ var p: PixelPieces
 var map: ValleyMap
 ## walls you cannot walk through (outpost buildings): Rect2 in x, z
 var solids: Array[Rect2] = []
+var thin := 1.0             # Grigor 12-25 "does it need to be that thick?": groves and glades instead of one wall (link fthin=0 = old)
+var trees_n := 0            # forest trees placed (for before/after counts)
+var _grove: FastNoiseLite = null
 var tree_gap := 4.0          # metres each forest tree keeps clear of the next (12-24 readability; link fspace=0 = old)
 var old_market := false      # link ?mkt=0 brings back the Blender market (compare with Grigor's Gemini one)
 var arch_domes := false             # link archdome=1: the arch's old hand-placed shadow domes
@@ -96,6 +99,39 @@ func _ok(x: float, z: float, clear := 0.0) -> bool:
 	return x > ValleyMap.X0 + 4.0 and z > ValleyMap.Z0 + 4.0 and x < ValleyMap.X0 + ValleyMap.W - 4.0 and z < ValleyMap.Z0 + ValleyMap.D - 4.0
 
 
+## Grigor 12-25: thinner forest. Trees stand in groves with open glades between them (a slow world noise, ~60 m
+## across), the deep inside thins more than the edge, and the edge facing the dry valley stays full so the forest
+## still reads as a forest from outside. Same seed per place: the same groves every visit.
+func _grove_keeps(x: float, z: float, forest: float, rng: RandomNumberGenerator) -> bool:
+	var edge := 1.0 - smoothstep(0.55, 0.8, forest)     # 1 at the forest's edge, 0 deep inside
+	var keep := grove_at(x, z)                          # glades where the noise is low
+	keep = lerpf(keep, 1.0, edge * 0.6)                 # the edge stays mostly full
+	keep *= lerpf(0.72, 1.0, edge)                      # inside a grove, a few gaps between crowns
+	return rng.randf() < lerpf(1.0, keep, thin)
+
+
+## 0 in a glade, 1 in a grove (the slow noise only; the far canopy in ground.gdshader reads it from grove_map())
+func grove_at(x: float, z: float) -> float:
+	if _grove == null:
+		_grove = FastNoiseLite.new()
+		_grove.seed = 4711
+		_grove.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		_grove.frequency = 1.0 / 70.0
+		_grove.fractal_octaves = 2
+	return smoothstep(-0.28, -0.02, _grove.get_noise_2d(x, z))
+
+
+## the groves over the whole valley, 16 m a texel (192 x 96, R8): the far canopy past the height buffer opens the same glades
+func grove_map() -> ImageTexture:
+	var w := int(ValleyMap.W / 16.0)
+	var d := int(ValleyMap.D / 16.0)
+	var img := Image.create(w, d, false, Image.FORMAT_R8)
+	for j in d:
+		for i in w:
+			img.set_pixel(i, j, Color(grove_at(ValleyMap.X0 + (i + 0.5) * 16.0, ValleyMap.Z0 + (j + 0.5) * 16.0), 0, 0))
+	return ImageTexture.create_from_image(img)
+
+
 ## dresses one chunk; small = also the tiny clutter (only when zoomed in enough to see it)
 func dress(key: Vector2i, small: bool) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -126,7 +162,10 @@ func dress(key: Vector2i, small: bool) -> void:
 					break
 			if crowd:
 				continue
+			if thin > 0.0 and not _grove_keeps(x, z, forest, rng):
+				continue
 			trees_here.append(Vector2(x, z))
+			trees_n += 1
 			var id := _pick(rng, TREES)
 			if k.g > 0.0 or (g.kinds_at(x, z + 8.0).g > 0.02):
 				id = "birch"

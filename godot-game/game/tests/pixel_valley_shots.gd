@@ -289,6 +289,14 @@ var SHOTS := [
 	["herd_creek", {"t": "9.5", "at": "196,190", "zoom": "40"}],
 	["herd_close", {"t": "18.6", "at": "-66,38", "zoom": "26"}],
 	["crows_wreck", {"t": "16", "at": "1060,-250", "zoom": "120"}],
+	["thin_foot_a", {"t": "15", "at": "1880,160", "zoom": "40", "fthin": "0"}],
+	["thin_foot_b", {"t": "15", "at": "1880,160", "zoom": "40"}],
+	["thin_foot2_a", {"t": "10", "at": "1760,40", "zoom": "40", "fthin": "0"}],
+	["thin_foot2_b", {"t": "10", "at": "1760,40", "zoom": "40"}],
+	["thin_air_a", {"t": "15", "fly": "1", "at": "1880,150", "ship_at": "1880,150", "falt": "130", "fthin": "0"}],
+	["thin_air_b", {"t": "15", "fly": "1", "at": "1880,150", "ship_at": "1880,150", "falt": "130"}],
+	["thin_low_a", {"t": "15", "fly": "1", "at": "1880,150", "ship_at": "1880,150", "falt": "45", "fthin": "0"}],
+	["thin_low_b", {"t": "15", "fly": "1", "at": "1880,150", "ship_at": "1880,150", "falt": "45"}],
 	["fly_forest130", {"t": "15", "fly": "1", "at": "1900,150", "ship_at": "1900,150", "falt": "130"}],
 	["fly_forest0", {"t": "15", "fly": "1", "at": "1830,200", "ship_at": "1830,200", "falt": "28", "zoom": "60"}],
 	["fly_forest1", {"t": "15", "fly": "1", "at": "1833,202", "ship_at": "1833,202", "falt": "28", "zoom": "60"}],
@@ -568,6 +576,7 @@ func _process(_d):
 			rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
 			rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0,
 			rs.get_rendering_info(rs.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0, root.get_tree().get_node_count()])
+		stats.append("   forest trees placed %d" % [main.scatter.trees_n])
 		if main.ship:
 			stats.append("   ship merged %s" % [main.ship.merged_on])
 		stats.append("   hf changes in 30 frames %d, mask bakes %d, ext %.0f px %d" % [main.hf._seq - main.get_meta("seq0"), main.hf.mask_bakes - main.get_meta("mb0"), main.hf.extent, main.hf.px])

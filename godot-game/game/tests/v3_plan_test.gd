@@ -243,27 +243,27 @@ func _sight() -> void:
 	var s := r.sight
 	var id: String = r.foes().filter(func(i): return s.calm(r.spotted[i]))[0]
 	var o: Vector2 = r.spotted[id]["pos"]
-	var had := s.solids
+	var had := s.blocks
 	var bushes := s.bushes
-	s.solids = []
+	s.blocks = []
 	s.bushes = []
 	var at: Vector2 = r.combat().CAMP
 	ok(s.sees("t", at, Vector2(1, 0), at + Vector2(10, 0), true), "crouched 10 m in front of him: noticed")
 	ok(not s.sees("t", at, Vector2(1, 0), at + Vector2(22, 0), true), "crouched at 22 m: not noticed")
 	ok(not s.sees("t", at, Vector2(1, 0), at + Vector2(-8, 0), true), "crouched behind his back: not noticed")
 	ok(s.sees("t", at, Vector2(1, 0), at + Vector2(-8, 0), false), "running behind his back: heard")
-	s.solids = [{"pos": at + Vector2(7, 0), "r": 1.2, "h": 1.3, "kind": "rock"}]
+	s.blocks = [{"pos": at + Vector2(7, 0), "r": 1.2, "h": 1.3, "kind": "rock"}]
 	s._fans = {}
 	ok(not s.sees("t", at, Vector2(1, 0), at + Vector2(9, 0), true), "crouched behind a low rock: hidden")
 	ok(s.sees("t", at, Vector2(1, 0), at + Vector2(14, 0), false), "upright behind a low rock: seen")
-	s.solids[0]["h"] = 2.2
+	s.blocks[0]["h"] = 2.2
 	s._fans = {}
 	ok(not s.sees("t", at, Vector2(1, 0), at + Vector2(14, 0), false), "upright behind a tall one: hidden")
-	s.solids = []
+	s.blocks = []
 	s.bushes = [at + Vector2(10, 0)]
 	s._fans = {}
 	ok(not s.sees("t", at, Vector2(1, 0), at + Vector2(10, 0), true), "crouched in brush: hidden")
-	s.solids = had
+	s.blocks = had
 	s.bushes = bushes
 	s._fans = {}
 	print("INFO %d solids, %d bushes on the map" % [had.size(), bushes.size()])

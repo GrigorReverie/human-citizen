@@ -11,6 +11,8 @@ render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 uniform sampler2D hmap : filter_nearest, repeat_disable;
 uniform sampler2D kmap : filter_linear, repeat_disable;
 uniform vec4 rect = vec4(-768.0, -768.0, 3072.0, 1536.0);   // x0, z0, width, depth (m)
+uniform sampler2D grove_map : filter_linear, repeat_disable;   // 12-25: 1 grove, 0 glade (valley_scatter.grove_map)
+uniform float grove_thin = 0.0;       // 0 = no glades in the far canopy (link fthin=0)
 uniform float far_canopy = 1.0;     // 12-24: the canopy past the height buffer's square, from the forest map (link farcano=0 = off)
 uniform vec2 hrange = vec2(-20.0, 140.0);
 uniform float sink = 0.0;            // the far ring sits a little lower so the near grid always wins
@@ -590,7 +592,15 @@ void fragment() {
 		vec2 quv = (q.xz - hf_rect.xy) / hf_rect.z;
 		float edge = min(min(quv.x, quv.y), min(1.0 - quv.x, 1.0 - quv.y));
 		float out_k = (1.0 - smoothstep(0.0, 0.05, edge)) * (fk > 0.0 ? 0.0 : 1.0) * far_canopy;
-		float fq = out_k > 0.0 ? smoothstep(0.45, 0.62, texture(kmap, (q.xz - rect.xy) / rect.zw).r) : 0.0;
+		float fr = out_k > 0.0 ? texture(kmap, (q.xz - rect.xy) / rect.zw).r : 0.0;
+		float fq = smoothstep(0.45, 0.62, fr);
+		float gk = 1.0;
+		if (fq > 0.0 && grove_thin > 0.0) {
+			// the same groves and glades the trees were placed by (valley_scatter._grove_keeps)
+			float fe = 1.0 - smoothstep(0.55, 0.8, fr);
+			float gv = texture(grove_map, (q.xz - rect.xy) / rect.zw).r;
+			gk = mix(1.0, mix(gv, 1.0, fe * 0.6) * mix(0.72, 1.0, fe), grove_thin);
+		}
 		if (fq > 0.0) {
 			vec2 g = q.xz / 4.6;
 			vec2 gid = floor(g);
@@ -603,7 +613,7 @@ void fragment() {
 					vec2 c = id + 0.5 + (vec2(px_hash(id), px_hash(id + 17.3)) - 0.5) * 0.7;
 					float r = 0.42 + 0.2 * px_hash(id + 5.1);
 					vec2 dv = (g - c) / r;
-					float dd = px_hash(id + 9.7) < 0.72 ? dot(dv, dv) : 9.0;      // some cells open (clearings)
+					float dd = px_hash(id + 9.7) < 0.72 * gk ? dot(dv, dv) : 9.0;      // some cells open (clearings)
 					if (dd < best) {
 						best = dd;
 						bv = dv;
