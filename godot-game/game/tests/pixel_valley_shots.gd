@@ -74,6 +74,8 @@ var SHOTS := [
 	["air_fr_mid_gem", {"t": "12.3", "at": "1800,-200", "ship_at": "1800,-200", "fly": "1", "falt": "22", "trees": "gem", "tlight": "0"}],
 	["dust_new", {"t": "10.5", "at": "160,-60", "zoom": "24", "rover_at": "120,-60", "rover_h": "0.0", "rgo": "220,-60", "pos": "158,-54"}],
 	["dkgo_specks", {"t": "10.5", "at": "300,-40", "zoom": "40", "rover_at": "300,-40", "rover_h": "0.0", "rgo": "420,-40", "rfollow": "1", "pos": "296,-34"}],
+	["dkgo_night", {"t": "22.7", "at": "300,-40", "zoom": "55", "rover_at": "300,-40", "rover_h": "0.0", "rgo": "420,-40", "rfollow": "1", "pos": "296,-34"}],
+	["dkgo_day55", {"t": "10.5", "at": "300,-40", "zoom": "55", "rover_at": "300,-40", "rover_h": "0.0", "rgo": "420,-40", "rfollow": "1", "pos": "296,-34"}],
 	["dkgo_clump", {"t": "10.5", "at": "300,-40", "zoom": "40", "rover_at": "300,-40", "rover_h": "0.0", "rgo": "420,-40", "rfollow": "1", "pos": "296,-34", "dust": "clump"}],
 	["dk24_specks", {"t": "10.5", "at": "150,-58", "zoom": "24", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1"}],
 	["dk24_clump", {"t": "10.5", "at": "150,-58", "zoom": "24", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "dust": "clump"}],
