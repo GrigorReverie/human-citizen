@@ -310,7 +310,9 @@ void fragment() {
 	// Grigor 12-24 forest drive: "the trees are hard to read, hard to tell apart and the pixels just mix up together".
 	// Tall pictures (trees) now read apart: each tree its own tone, the ones in front of the view's focus a step
 	// darker (a foreground layer) and those behind it a touch hazier, so overlapping crowns separate into layers.
-	if (px_focus.w > 0.0 && hgt > 4.0 && inside < 0.5) {
+	// (never on a moving sprite: Grigor 12-25 video + "Yes it did a little", the rover and the flying Brask flickered
+	// darker/brighter and pink/green: their tone was hashed from where they stood, a new tone every half metre)
+	if (px_focus.w > 0.0 && hgt > 4.0 && inside < 0.5 && mover < 0.5) {
 		float tv = px_hash(floor(base.xz * 2.0 + 0.5));
 		o *= 1.0 + (tv - 0.5) * 0.28 * px_focus.w;
 		o.rg *= 1.0 + (px_hash(floor(base.zx * 2.0) + 7.0) - 0.5) * vec2(0.08, -0.06) * px_focus.w;
