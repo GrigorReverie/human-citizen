@@ -61,6 +61,10 @@ var hud: CanvasLayer                 # the V3 interface (pixel/ui/v3_hud.gd)
 var ctl: V3Controls                  # stick or tap-to-go, altitude buttons or slider (Grigor 12-20 19:59Z)
 var fly_zoom := 1.0                  # pinch in flight (Grigor 12-20 21:35Z "zoom in and out when I fly too"): x on the flight view
 const FLY_ZOOM_MIN := 0.3
+const FLY_TOP := 230.0                     # m/s, FLIGHT top speed (Grigor 12-25 23:37Z; was 140)
+const FLY_CEIL := 1200.0                   # m over the ground in FLIGHT (was 400 for both)
+const HOVER_CEIL := 400.0
+const EDGE_M := 260.0                      # the soft turn-back starts this far inside the valley's edge
 const FLY_ZOOM_MAX := 1.8                # past this the streamed land and its shadows run out at the edges
 
 
@@ -796,6 +800,13 @@ func _take_off(now := false) -> void:
 	core.P.spool = 0.3
 	core.P.v_gain = 3.5
 	core.P.min_lift = -0.8
+	# Grigor 12-25 23:37Z: "in flying mode it should be faster and be able to go higher". FLIGHT only (HOVER as it was):
+	# top 140 -> 230 m/s with a long build-up (~30 s to the top), wider turns at speed, the same early braking; the
+	# ceiling is FLY_CEIL in FLIGHT, HOVER_CEIL in HOVER. Link fast=0 = the old numbers.
+	if opts.get("fast", "1") == "1":
+		core.P.flight_top = FLY_TOP
+		core.P.flight_acc = 5.6
+		core.P.turn_hi = 0.34
 	ship.tilt = 1.0                   # she lifts off on her pods pointing down (hover); they follow the flight model
 	ship.set_tilt_goal(1.0)
 	_gear_up = false
@@ -1042,7 +1053,8 @@ func _fly_step(delta: float) -> void:
 			return
 	if core.pilot and core.dest != null and core.mode == "flight" and not core.locked() and core.thr <= 0.01 and core.speed() < FlightCore.V_HOVER:
 		core.toggle_mode(flight.alt)              # she slows into a hover over the marker
-	core.step(delta)
+	_edge_guard()
+	core.step(delta, 0.0, _ceiling())
 	if core.said != "":
 		if core.said.begins_with("Ines: "):
 			hud.say(ship, "Ines", core.said.substr(6), 4.5)
@@ -1070,8 +1082,56 @@ func _fly_step(delta: float) -> void:
 	# flight view: about 200 m tall at take-off (the 58 m ship about two thirds of a phone's width, eased in over ~2 s),
 	# then out with speed and height as in V2
 	var fly_view := FLY_VIEW / maxf(rig._goal, 10.0)
-	rig.boost = fly_view * (1.0 + 2.5 * spd / 120.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0) * fly_zoom
-	rig.tier_boost = 1.0 + 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0
+	# (12-25 faster + higher: the speed part stops growing at the old top speed and above 400 m the view widens only a
+	# little more, so the land streamed round her and the phone's load stay about what they were at 400 m)
+	var hi_k := 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0 + 2.0 * clampf(flight.alt - 400.0, 0.0, 800.0) / 800.0
+	rig.boost = fly_view * (1.0 + 2.5 * minf(spd, 140.0) / 120.0 + hi_k) * fly_zoom
+	rig.tier_boost = 1.0 + hi_k
+
+
+func _ceiling() -> float:
+	if opts.get("fast", "1") != "1":
+		return HOVER_CEIL
+	return FLY_CEIL if core.mode == "flight" else HOVER_CEIL
+
+
+## the valley's edge (Grigor 12-25: faster flight must not hit it hard): inside EDGE_M of the charted land and still
+## heading out, she swings back toward the middle on her own, the way a heavy ship turns: wide, and said once. Ines
+## or the pilot's own stick pointing back in ends it.
+var _edge_on := false
+func _edge_guard() -> void:
+	var lo := Vector2(ValleyMap.X0, ValleyMap.Z0) + Vector2(EDGE_M, EDGE_M)
+	var hi := Vector2(ValleyMap.X0 + ValleyMap.W, ValleyMap.Z0 + ValleyMap.D) - Vector2(EDGE_M, EDGE_M)
+	var p: Vector2 = core.pos
+	var out := Vector2(-1.0 if p.x < lo.x else 1.0 if p.x > hi.x else 0.0, -1.0 if p.y < lo.y else 1.0 if p.y > hi.y else 0.0)
+	var v: Vector2 = core.vel
+	# the margin grows with speed: at 230 m/s she needs room to slow and swing round
+	var m := clampf(v.length() * 4.0, EDGE_M, 900.0)
+	var mz := minf(m, ValleyMap.D * 0.5 - 120.0)
+	lo = Vector2(ValleyMap.X0, ValleyMap.Z0) + Vector2(m, mz)
+	hi = Vector2(ValleyMap.X0 + ValleyMap.W, ValleyMap.Z0 + ValleyMap.D) - Vector2(m, mz)
+	out = Vector2(-1.0 if p.x < lo.x else 1.0 if p.x > hi.x else 0.0, -1.0 if p.y < lo.y else 1.0 if p.y > hi.y else 0.0)
+	var heading_out := out != Vector2.ZERO and v.length() > 8.0 and v.normalized().dot(out.normalized()) > -0.2
+	if heading_out:
+		var c := Vector2(ValleyMap.X0 + ValleyMap.W * 0.5, ValleyMap.Z0 + ValleyMap.D * 0.5)
+		var to_c := c - p
+		core.heading_goal = atan2(-to_c.y, to_c.x)
+		core.heading_rate = 0.32                # a firmer swing than the line-up's
+		if core.mode == "flight":
+			# off the throttle (slower is a tighter turn); close in, the engines go quiet altogether
+			var room := minf(minf(p.x - ValleyMap.X0, ValleyMap.X0 + ValleyMap.W - p.x), minf(p.y - ValleyMap.Z0, ValleyMap.Z0 + ValleyMap.D - p.y))
+			core.thr = minf(core.thr, 0.35 if room > mz * 0.5 else 0.0)
+		if not _edge_on:
+			_edge_on = true
+			hud.toast("Edge of the charted land. Bringing her round.", 3.0)
+	elif _edge_on:
+		_edge_on = false
+		core.heading_goal = null
+		core.heading_rate = 0.17
+	# past the edge itself (a hard push in): the land ends, so does the way on
+	if p.x < ValleyMap.X0 + 40.0 or p.x > ValleyMap.X0 + ValleyMap.W - 40.0 or p.y < ValleyMap.Z0 + 40.0 or p.y > ValleyMap.Z0 + ValleyMap.D - 40.0:
+		core.pos = p.clamp(Vector2(ValleyMap.X0 + 40.0, ValleyMap.Z0 + 40.0), Vector2(ValleyMap.X0 + ValleyMap.W - 40.0, ValleyMap.Z0 + ValleyMap.D - 40.0))
+		core.vel *= 0.96
 
 
 var _sun := Vector3(0, 1, 0)

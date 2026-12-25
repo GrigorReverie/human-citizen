@@ -16,7 +16,7 @@ extends Node
 ##             bottom bar holds STANCE, ITEMS, ORDERS, PACK and MAP.
 
 const CFG := "user://v3_controls.cfg"
-const ALT_TOP := 400.0              # the valley's ceiling today (flight_core max_alt); space comes with the space phase
+const ALT_TOP := 1200.0             # the valley's FLIGHT ceiling (valley_main FLY_CEIL, 12-25); space comes with the space phase
 
 var main: Node3D
 var move_mode := "tap"                # V2's default on foot: Chill
