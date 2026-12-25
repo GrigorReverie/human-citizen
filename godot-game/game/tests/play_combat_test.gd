@@ -56,6 +56,17 @@ func _process(_d) -> bool:
 				ok(main.play.world.PLACES.has("scour") and main.pieces.chunks.has("scour"), "the camp is a place and is drawn")
 				ok(main.play.journal()["factions"].size() == 2, "factions: Halden and the Scour")
 				ok(main.play.black_box != null and not main.play.black_box.is_processing(), "crash monitor there, off in test runs")
+				# where their day sends them: ground a person can stand on (12-25: the hauler stood on a wreck piece)
+				var shut := []
+				for r in cb.raiders:
+					var was: int = r["beat_i"]
+					for i in 5:
+						r["beat_i"] = i
+						var pp: Vector2 = cb._post(r)
+						if main._solid(Vector3(pp.x, main.ground.height_at(pp.x, pp.y), pp.y)):
+							shut.append([r["id"], r["job"], i, pp])
+					r["beat_i"] = was
+				ok(shut.is_empty(), "every raider's day posts are open ground %s" % str(shut))
 				# being seen: stance and cover
 				var obs := Vector3(cb.CAMP.x, 0, cb.CAMP.y) + Vector3(0, 0, 0)
 				var c0: Vector2 = cb.cover[3]["pos"]          # a crate east of the fire

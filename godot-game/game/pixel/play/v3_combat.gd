@@ -231,7 +231,7 @@ func _post(r: Dictionary) -> Vector2:
 			return CAMP + Vector2(cos(a), sin(a)) * 15.0
 		"haul":
 			if not _night():
-				return ValleyMap.WRECK + Vector2(14, 10) if int(r["beat_i"]) % 2 == 0 else CAMP + Vector2(3, -1)
+				return ValleyMap.WRECK + Vector2(14, 14) if int(r["beat_i"]) % 2 == 0 else CAMP + Vector2(3, -1)      # open ground by the loose wreck pieces
 	return _seat(r)
 
 
