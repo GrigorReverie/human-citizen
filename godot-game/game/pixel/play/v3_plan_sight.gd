@@ -25,6 +25,8 @@ var run: V3PlanRun
 var solids: Array = []                # [{pos, r, h, kind, pts: PackedVector2Array (world), rect?}]
 var bushes: Array = []                # [Vector2]
 var _at := Vector2.INF
+var _covers: Array = []               # covers(), and what it was worked out for
+var _covers_of := ""
 var _fans := {}                       # who|stance -> {pos, face, fan}
 
 
@@ -45,6 +47,7 @@ func find(at: Vector2, again := false) -> void:
 	solids = []
 	bushes = []
 	_fans = {}
+	_covers_of = ""
 	var reach := 95.0
 	var cb = run.combat()
 	if cb != null and at.distance_to(cb.CAMP) < reach + 20.0:
@@ -204,12 +207,36 @@ func behind(b: Dictionary) -> Vector2:
 	return b["pos"] + ((b["pos"] as Vector2) - foe).normalized() * (float(b["r"]) + 0.7)
 
 
+## can someone crouch behind this? (walls count as walls, not as cover to go to)
+static func usable(b: Dictionary) -> bool:
+	return float(b["h"]) >= 1.1 and b["kind"] != "wall" and float(b["r"]) >= 0.5
+
+
+## all the cover round here with room to stand behind it: [{b, way}], way = towards the side the raiders can't see
+## (zero while nobody knows of any raider: then every side is as good). Worked out again only when a raider moved.
+func covers() -> Array:
+	var of := str(_at)
+	for id in run.foes():
+		of += "%s%s" % [id, (run.spotted[id]["pos"] as Vector2).round()]
+	if of != _covers_of:
+		_covers_of = of
+		_covers = []
+		for b in solids:
+			if not usable(b):
+				continue
+			var spot := behind(b)
+			var way: Vector2 = (spot - (b["pos"] as Vector2)).normalized()
+			if way == Vector2.ZERO or run.crew()._open(run._v3(spot)):
+				_covers.append({"b": b, "way": way})
+	return _covers
+
+
 ## something to crouch behind, its edge within `far` of a point; null = none
 func cover_at(p: Vector2, far: float, taken := []) -> Variant:
 	var best = null
 	for b in solids:
 		var d := p.distance_to(b["pos"]) - float(b["r"])
-		if d < far and float(b["h"]) >= 1.1 and b["kind"] != "wall" and float(b["r"]) >= 0.5 and not b in taken:
+		if d < far and usable(b) and not b in taken:
 			far = d
 			best = b
 	return best
@@ -222,7 +249,7 @@ func hide_near(p: Vector2, out: Vector2, round_: Array, not_near: Array) -> Vect
 	var bw := INF
 	var spots := []
 	for b in solids:
-		if float(b["h"]) >= 1.1 and b["kind"] != "wall" and float(b["r"]) >= 0.5 and p.distance_to(b["pos"]) < 11.0:
+		if usable(b) and p.distance_to(b["pos"]) < 11.0:
 			spots.append(behind(b))
 	spots += bushes.filter(func(b): return p.distance_to(b) < 8.0)
 	var open_from := spots.size()
