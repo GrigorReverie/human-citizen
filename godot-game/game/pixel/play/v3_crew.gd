@@ -310,6 +310,84 @@ func _ramp(n: String) -> Vector3:
 
 
 # ------------------------------------------------------------------ the frame
+## Kaia's beacon scan (Grigor NOTE 12-25 15:53Z): kneel and plant the beacon, it pings, she reports what is worth
+## checking (over the radio when he is far), the finds go on the chart for 5 min, then she packs the beacon up again
+## (Grigor 12-24: crew leave nothing in the world). World thread draws the beacon and ping: main.scan_beacon(pos) ->
+## Node3D, main.scan_ping(pos, r), main.scan_beacon_lift(node).
+var _scan_job := {}              ## name -> {t, stage kneel|ping|report|pack, pos, order, beacon}
+var last_scan_report := ""
+const SCAN_KNEEL := 2.0
+const SCAN_PING := 4.0
+const SCAN_PACK := 8.0
+
+func _scan_tick(delta: float) -> void:
+	for n in _scan_job.keys():
+		var j: Dictionary = _scan_job[n]
+		var nd: Node3D = node_of(n)
+		if nd == null or orders.get(n, "") != j["order"] or nd.global_position.distance_to(j["pos"]) > 6.0:
+			_scan_lift(n)                # sent elsewhere: she takes the beacon with her
+			_scan_job.erase(n)
+			continue
+		j["t"] = float(j["t"]) + delta
+		match String(j["stage"]):
+			"kneel":
+				if j["t"] >= SCAN_KNEEL:
+					if main.has_method("scan_beacon"):
+						j["beacon"] = main.scan_beacon(j["pos"])
+					act[n] = "scanning from the beacon"
+					j["stage"] = "ping"
+					j["t"] = 0.0
+			"ping":
+				if j["t"] >= 0.5 and not j.has("pinged"):
+					j["pinged"] = true
+					var w0 = play.get("world")
+					if main.has_method("scan_ping"):
+						main.scan_ping(j["pos"], float(w0.BEACON_R) if w0 != null else 120.0)
+				if j["t"] >= 0.5 + SCAN_PING:
+					_scan_report(n, j["pos"])
+					j["stage"] = "pack"
+					j["t"] = 0.0
+			"pack":
+				if j["t"] >= SCAN_PACK:
+					_scan_lift(n)
+					act[n] = "holding by the scan spot"
+					_say(n, "Beacon's packed.")
+					_scan_job.erase(n)
+
+
+func _scan_lift(n: String) -> void:
+	var j: Dictionary = _scan_job.get(n, {})
+	var b = j.get("beacon")
+	if b != null and is_instance_valid(b):
+		if main.has_method("scan_beacon_lift"):
+			main.scan_beacon_lift(b)
+		else:
+			b.queue_free()
+	j["beacon"] = null
+
+
+func _scan_report(n: String, pos: Vector3) -> void:
+	var w = play.get("world")
+	var r: Dictionary = w.scan_from(pos) if w != null and w.has_method("scan_from") else {"lines": []}
+	var lines: Array = r.get("lines", [])
+	var t := ""
+	if r.has("text"):
+		t = String(r["text"])
+	elif lines.is_empty():
+		t = "Ping's back. Nothing worth the walk out here."
+	else:
+		t = "Ping's back. Worth a look: " + "; ".join(lines.slice(0, 3)) + "."
+		if lines.size() > 3:
+			t += " %d more on your map." % (lines.size() - 3)
+		else:
+			t += " It's on your map."
+	last_scan_report = t
+	_say(n, t)
+	var cp: Vector3 = main.captain.global_position
+	if node_of(n).global_position.distance_to(cp) > 20.0 and main.get("hud") != null:
+		main.hud.toast(String(n).to_upper() + ": " + t, 6.0)     # far off: he hears it on the radio
+
+
 func _process(delta: float) -> void:
 	if main == null or rover() == null:
 		return
@@ -317,6 +395,8 @@ func _process(delta: float) -> void:
 	_match_mode()
 	if cap.visible:
 		_crumb_tick()
+	if not _scan_job.is_empty():
+		_scan_tick(delta)
 	# he boards the Brask: followers near her ride along; he steps off: they step off with him
 	# Grigor 12-24 05:23Z: BOARD / DISEMBARK by walking the ramp, nobody left behind. He goes aboard: those following
 	# walk up the ramp after him. She lifts: anyone still on the way in (following, or sent aboard) comes along.
@@ -1131,11 +1211,9 @@ func _arrive(n: String, c: Dictionary) -> void:
 			act[n] = "on guard here" if t == "guard" else "watching from here"
 			_say(n, "On guard here." if t == "guard" else "Watching from here.")
 		"scan":
-			act[n] = "scanning the ground"
-			_say(n, "Scanning the area.")
-			var w = play.get("world")
-			if w != null and w.has_method("scan_from"):
-				w.scan_from(nd.global_position)
+			act[n] = "planting the beacon"
+			_say(n, "Setting the beacon.")
+			_scan_job[n] = {"t": 0.0, "stage": "kneel", "pos": nd.global_position, "order": orders.get(n, ""), "beacon": null}
 		"look":
 			var o := nd.global_position
 			var pts := []
