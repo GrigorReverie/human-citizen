@@ -100,6 +100,15 @@ func _process(_d):
 			_sight()
 		76:
 			ok(pm.is_open and not pm.run.running, "EXECUTE with nothing drawn does nothing")
+			var cv: Array = pm.run.sight.covers()
+			ok(cv.size() >= 4, "cover is marked before anything is drawn (%d places)" % cv.size())
+			ok(cv.all(func(e): return cr._open(pm.run._v3(pm.run.sight.behind(e["b"])))), "each mark has room to stand behind it")
+			ok(pm.run.sight.solids.filter(func(b): return V3PlanSight.usable(b) and b["pos"].distance_to(main.play.combat.CAMP) < 14.0).size() > 0, "the camp's crates count")
+			var t0 := Time.get_ticks_usec()
+			for i in 100:
+				pm.run.sight.covers()
+			print("INFO cover marks cost %.3f ms a frame" % ((Time.get_ticks_usec() - t0) / 100000.0))
+			snap("covers")
 			var a: Vector2 = pm.dots["Kaia"]
 			mark["to"] = pm.w2s(main.play.combat.CAMP + ValleyMap.EAST * -16.0)
 			draw([a, a.lerp(mark["to"], 0.5) + Vector2(-40, 0), mark["to"]])

@@ -197,7 +197,7 @@ func order(names: Array, k: int, line: Array, act_id := "cover", tgt := "", keep
 		while ways[n].size() <= k:
 			ways[n].append(null)
 		var leg := {"raw": _beside(line, i, who.size()), "pts": [], "act": act_id, "tgt": tgt}
-		if tuck and not (leg["raw"] as Array).is_empty():
+		if tuck and not (leg["raw"] as Array).is_empty() and not foes().is_empty():      # no raiders known: no side is "behind"
 			var b = sight.cover_at(leg["raw"][-1], TUCK, taken)
 			if b != null:
 				taken.append(b)

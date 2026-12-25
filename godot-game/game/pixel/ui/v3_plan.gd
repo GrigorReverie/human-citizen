@@ -34,6 +34,7 @@ const TALL_C := Color("b4bac0")      # cover that hides an upright man, cover th
 const LOW_C := Color("3c4349")
 const EDGE_C := Color("a9b0b6")
 const BUSH_C := Color(0.45, 0.54, 0.41, 0.75)
+const COVER_FAINT := 0.65            # the cover marks while he draws elsewhere
 const FOE := Color("ff8078")         # danger on dark: thin lines and words
 
 static var _drawn_once := false      # he has drawn a way before: no more showing how
@@ -1007,6 +1008,8 @@ func _draw() -> void:
 		c.draw_polyline(poly, V3Style.a(V3Style.SMOKE, 0.9) if h >= V3PlanSight.TALL else V3Style.a(EDGE_C, 1.0 if h >= V3PlanSight.HIDES else 0.25), pt * 1.3)
 	_draw_ship(c)
 	_draw_round(c)
+	if preview == null:
+		_draw_covers(c)
 	_draw_ways(c)
 	if drag.get("mode", "") == "way":
 		_draw_line(c, drag["line"], V3Style.AMBER, false)
@@ -1116,13 +1119,32 @@ func _draw_round(c) -> void:
 			_draw_line(c, pts + [pts[0]], V3Style.a(FOE, 0.8), true)
 
 
+## all the cover there is, faintly (Grigor 12-25: "a faint indicator of what is available for cover"): a thin bracket on
+## the side the raiders can't see, a thin ring while no raiders are known. Never smaller than can be seen on a phone.
+func _draw_covers(c) -> void:
+	var pt := V3Style.unit
+	var all := Rect2(Vector2.ZERO, vsize()).grow(pt * 10)
+	for e in run.sight.covers():
+		var b: Dictionary = e["b"]
+		var s := w2s(b["pos"])
+		if not all.has_point(s):
+			continue
+		var r := maxf((float(b["r"]) + 0.7) * ppm, pt * 6)
+		if e["way"] == Vector2.ZERO:
+			c.draw_arc(s, r, 0, TAU, 20, V3Style.a(PALE, COVER_FAINT), pt * 1.4)
+			continue
+		var way := (w2s((b["pos"] as Vector2) + e["way"]) - s).angle()
+		c.draw_arc(s, r, way - 1.0, way + 1.0, 10, V3Style.a(V3Style.SMOKE, COVER_FAINT), pt * 4)      # reads on the red too
+		c.draw_arc(s, r, way - 0.95, way + 0.95, 10, V3Style.a(PALE, COVER_FAINT), pt * 2)
+
+
 ## things to crouch behind near the finger: a bracket on the side they can't see, amber = letting go here tucks in there
 func _draw_cover(c, p: Vector2) -> void:
 	if run.foes().is_empty():
 		return
 	var pick = run.sight.cover_at(p, run.TUCK)
 	for b in _solids:
-		if float(b["h"]) < 1.1 or b["kind"] == "wall" or float(b["r"]) < 0.5 or p.distance_to(b["pos"]) > 9.0 + float(b["r"]):
+		if not V3PlanSight.usable(b) or p.distance_to(b["pos"]) > 9.0 + float(b["r"]):
 			continue
 		var s := w2s(b["pos"])
 		var way := (w2s(run.sight.behind(b)) - s).angle()
