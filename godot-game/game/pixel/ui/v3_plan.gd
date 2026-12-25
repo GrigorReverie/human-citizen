@@ -28,12 +28,16 @@ const MOUSE_ID := -7777
 const ACT_NAME := {"cover": "COVER", "pin": "PIN", "rush": "RUSH", "watch": "WATCH"}
 const PALE := Color("6fc7bb")        # the squad's lines: the brand teal, lighter to read on the dark land
 const SMALL := 10.0                  # the smallest lettering (design system: readable in the sun)
+const WALK_FIRST := 12000            # us: looking for what blocks the way when the map opens, and each frame after
+const WALK_STEP := 3500
 const PLAY_SPEED := 1.6              # the preview runs a little faster than life
 const FIGHTERS := ["Rook", "Kaia", "Mira", "Odile"]      # ALL: everyone but the medic
 const TALL_C := Color("b4bac0")      # cover that hides an upright man, cover that hides who crouches, brush
 const LOW_C := Color("3c4349")
+const BLOCK_C := Color("23282d")
 const EDGE_C := Color("a9b0b6")
 const BUSH_C := Color(0.45, 0.54, 0.41, 0.75)
+const SHUT_C := Color("e6e2dc")      # no way through
 const COVER_FAINT := 0.65            # the cover marks while he draws elsewhere
 const FOE := Color("ff8078")         # danger on dark: thin lines and words
 
@@ -73,6 +77,7 @@ var _views_of := ""                  # whose views the picture holds
 var _red := {}                       # name -> {of, seen: [bool per point]}: where their way is in view
 var _solids: Array = []              # V3PlanSight.solids
 var _solids_at := Vector2.INF
+var walk: V3PlanWalk                 # where nobody can walk
 var _bat
 var _t := 0.0
 var _line := ""                      # the one line of text at the top
@@ -119,6 +124,8 @@ func _ready() -> void:
 	_views = Image.create(V3PlanSight.RAYS, 16, false, Image.FORMAT_RGB8)
 	_views_tex = ImageTexture.create_from_image(_views)
 	_mat.set_shader_parameter("views", _views_tex)
+	walk = V3PlanWalk.new(run)
+	_mat.set_shader_parameter("shut", walk.tex)
 	_map.material = _mat
 	add_child(_map)
 	canvas = Control.new()
@@ -642,6 +649,8 @@ func _grab_way(p: Vector2) -> void:
 func _ordered(made: Array, at: Vector2) -> void:
 	if not made.is_empty():
 		ring = {"at": at, "legs": made}
+		if made.any(func(l): return l.get("stuck", false)):
+			tell("No way through there. They stop in front of it", 3.5)
 
 
 func shut_ring() -> void:
@@ -873,6 +882,7 @@ func _process(delta: float) -> void:
 		ppm = lerpf(ppm, _cam_to["ppm"], k)
 		if absf(ppm - float(_cam_to["ppm"])) < 0.01:
 			_cam_to = {}
+	walk.step(WALK_STEP)
 	_show_views()
 	_spread()
 	_layout()
@@ -938,6 +948,11 @@ func _find_solids(again := false) -> void:
 	_solids_at = centre
 	run.sight.find(centre, again)
 	_solids = run.sight.solids
+	walk.find(centre, _solids)
+	walk.step(WALK_FIRST)
+	var side := V3PlanWalk.N * V3PlanWalk.CELL
+	_mat.set_shader_parameter("home", Vector4(main._ship_at.x, main._ship_at.z, 32.0, 19.0) if main._parked else Vector4.ZERO)
+	_mat.set_shader_parameter("shut_rect", Vector4(walk.origin.x, walk.origin.y, side, side))
 
 
 ## the raiders whose view counts now: while he draws, only till the phase the shooting starts in
@@ -1001,11 +1016,12 @@ func _draw() -> void:
 		var poly := PackedVector2Array()
 		for q in b["pts"]:
 			poly.append(w2s(q))
-		# tall = solid and light, hides anybody. Low = dark with a light edge, hides who crouches. Lower still: only a trace.
+		# tall = solid and light, hides anybody. Low = dark with a light edge, hides who crouches. Lower still: hides nobody, but they
+		# have to go round it, so it stays easy to see.
 		var h: float = b["h"]
-		c.draw_colored_polygon(poly, TALL_C if h >= V3PlanSight.TALL else (LOW_C if h >= V3PlanSight.HIDES else V3Style.a(LOW_C, 0.5)))
+		c.draw_colored_polygon(poly, TALL_C if h >= V3PlanSight.TALL else (LOW_C if h >= V3PlanSight.HIDES else BLOCK_C))
 		poly.append(poly[0])
-		c.draw_polyline(poly, V3Style.a(V3Style.SMOKE, 0.9) if h >= V3PlanSight.TALL else V3Style.a(EDGE_C, 1.0 if h >= V3PlanSight.HIDES else 0.25), pt * 1.3)
+		c.draw_polyline(poly, V3Style.a(V3Style.SMOKE, 0.9) if h >= V3PlanSight.TALL else V3Style.a(EDGE_C, 1.0 if h >= V3PlanSight.HIDES else 0.6), pt * 1.3)
 	_draw_ship(c)
 	_draw_round(c)
 	if preview == null:
@@ -1042,13 +1058,10 @@ func _draw() -> void:
 	c.flush()
 
 
-## the parked Brask and the rover, from above, so he knows where home is
+## the rover, from above (the parked Brask is in the map's picture: her real hull, in teal)
 func _draw_ship(c) -> void:
 	if main.rover != null and is_instance_valid(main.rover) and main.rover.visible:
 		_oblong(c, main.rover.global_position, main.rover.global_basis.x, 5.2, 2.4)
-	if main._parked and run.you().distance_to(Vector2(main._ship_at.x, main._ship_at.z)) < 160.0:
-		_oblong(c, main._ship_at, Vector3(1, 0, 0), 50.0, 12.0)
-		_oblong(c, main._ship_at, Vector3(0, 0, 1), 34.0, 8.0)
 
 
 func _oblong(c, at: Vector3, way: Vector3, long: float, wide: float) -> void:
@@ -1107,6 +1120,14 @@ func _draw_eye(c, s: Vector2) -> void:
 	c.draw_circle(s, pt * 9.5, V3Style.SMOKE)
 	c.draw_arc(s, pt * 9.5, 0, TAU, 24, FOE, pt * 1.6)
 	_glyph(c, "watch", s, 11, FOE)
+
+
+## no way through: they stop in front of it
+func _draw_shut(c, s: Vector2) -> void:
+	var pt := V3Style.unit
+	c.draw_circle(s, pt * 9.5, V3Style.SMOKE)
+	c.draw_arc(s, pt * 9.5, 0, TAU, 24, SHUT_C, pt * 2)
+	c.draw_line(s - Vector2(5, 5) * pt, s + Vector2(5, 5) * pt, SHUT_C, pt * 2)
 
 
 ## the sentry walks this round
@@ -1179,6 +1200,8 @@ func _draw_ways(c) -> void:
 			var r := pt * (10.0 if here else 11.5)
 			c.draw_circle(e, r, V3Style.a(V3Style.SMOKE, minf(1.0, al * 2.0)))
 			c.draw_arc(e, r, 0, TAU, 28, col, pt * 1.6)
+			if leg.get("stuck", false) and k == now and preview == null:
+				_draw_shut(c, e + (w2s(leg["raw"][-1]) - e).normalized() * pt * 24)
 			if k == now:
 				_glyph(c, leg["act"], e, 13, col)
 			else:

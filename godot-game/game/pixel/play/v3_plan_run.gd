@@ -42,6 +42,7 @@ var _count := 0                      # phases in the plan that runs
 var _legs := {}                      # name -> [{k, pts, i, act, tgt}] still to walk
 var _acts := {}                      # name -> what they do where they stand now
 var _tgts := {}                      # name -> raider id he picked for them
+var _stuck := false                  # tidy() found no way to the end of the line
 var _posts := {}                     # name -> Vector2 the spot they hold now
 var _in := {}                        # name -> the hold spot this plan gave them (another one = he ordered them himself)
 var _aim := {}                       # name -> Vector3 the point to walk to now
@@ -134,6 +135,11 @@ func gather() -> void:
 
 # ------------------------------------------------------------------ drawing a way
 ## a drawn line as a walk: points about STEP apart, none inside a rock or wall, a way round where the line crossed one
+## can someone stand here? The one answer the map and the walking share (V3Crew._open)
+func open_at(p: Vector2) -> bool:
+	return crew()._open(_v3(p))
+
+
 func tidy(raw: Array) -> Array:
 	var cr = crew()
 	if raw.is_empty():
@@ -165,7 +171,7 @@ func tidy(raw: Array) -> Array:
 		for w in way:
 			out.append(Vector2(w.x, w.z))
 		if way.is_empty() and fin:
-			out.append(p)                        # no way found: they try (V3Crew walks round what it meets)
+			_stuck = true                        # no way there: it ends where they can still get to
 	return out
 
 
@@ -226,7 +232,9 @@ func _rebuild_one(n: String) -> void:
 		if l.get("a", Vector2.INF) == a:
 			continue                             # nothing before it moved
 		l["a"] = a
+		_stuck = false
 		l["pts"] = tidy([a] + l["raw"]) if not (l["raw"] as Array).is_empty() else [a]
+		l["stuck"] = _stuck and not (l["raw"] as Array).is_empty()
 
 
 ## a tap on a raider: they close to 12 m on their own side of them and go for that one
