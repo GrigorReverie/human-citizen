@@ -821,6 +821,7 @@ func _take_off(now := false) -> void:
 
 
 var _land_pending := false
+var _pad_snap := false
 
 
 func _land() -> void:
@@ -849,6 +850,12 @@ func _land() -> void:
 	core.heading_goal = 0.0
 	core.no_turn = true
 	core.stop = true
+	# Grigor 12-25 NOTE: "When landing and there is a pad within 10 meters of where the ship is going to land, let the
+	# ship adjust and land right in the middle of the pad". She slides over to the pad's centre before she comes down
+	# (link padsnap=0 = off)
+	_pad_snap = opts.get("padsnap", "1") != "0" and core.pos.distance_to(ValleyMap.PAD) <= 12.0 and core.pos.distance_to(ValleyMap.PAD) > 0.3
+	if _pad_snap:
+		hud.say(ship, "Ines", "Pad's right here, lining her up on it.", 3.5)
 
 
 ## what stops the Brask setting down at xz (her hull outline, nose east: x -30..30, z -24..21), or "" if it is open
@@ -1015,6 +1022,13 @@ func _fly_step(delta: float) -> void:
 					hud.say(ship, "Ines", play.land_refusal(core.pos, chk["why"]), 5.0)
 		else:
 			core.vy_goal = -clampf(a * 0.35, 1.2, 9.0) if absf(wrapf(core.h, -PI, PI)) < 0.05 or a > 6.0 else 0.0
+			if _pad_snap:
+				var to_pad: Vector2 = ValleyMap.PAD - core.pos
+				core.hold_pos = ValleyMap.PAD          # her station-keeping flies her over the middle
+				if to_pad.length() < 0.05 and core.vel.length() < 0.2:
+					core.pos = ValleyMap.PAD
+				if to_pad.length() > 0.4 and a < 12.0:
+					core.vy_goal = 0.0            # she holds above the pad's edge till she's over the middle
 			if ship.gear > 0.02 and a < GEAR_MIN + 0.5 and not (steps and _gear_up):
 				core.vy_goal = maxf(float(core.vy_goal), (GEAR_MIN - a) * 0.8)    # holds at 4 m until the gear is down
 		if a < 0.25:
@@ -1148,6 +1162,7 @@ func _touch_down(gy: float) -> void:
 	_shadow_card()
 	_parked = true
 	_landing = false
+	_pad_snap = false
 	flight.phase = "ground"
 	flight.alt = 0.0
 	# the picture is drawn at the pad's own anchor; move the anchor with the ship
