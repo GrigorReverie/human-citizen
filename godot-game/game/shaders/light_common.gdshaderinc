@@ -10,6 +10,11 @@ global uniform sampler2D hf_top;
 global uniform sampler2D hf_bot;
 global uniform vec4 hf_rect;          // x0, z0 (world), size (m), steps
 global uniform float hf_mode;         // 0 off, 1 height buffer
+global uniform vec4 pole0;             // thin poles near the view (street lamp shafts): x, z, radius, top y; radius 0 =
+global uniform vec4 pole1;             // unused. Lamp rays test them exactly (a 0.3 m pole is only 2-3 texels of the
+global uniform vec4 pole2;             // height buffer, so the marched rays stepped over it: Grigor 12-21 NOTE "the
+global uniform vec4 pole3;             // shadow ... from the street light isn't accurate to a pole and is chopped")
+global uniform vec4 px_clean;         // V3 clean look (link clean=1): x crisp one-tone sun shadows, y lighter contact shade, z smaller lamp halos
 global uniform vec3 sun_dir;          // unit vector TOWARDS the sun
 global uniform vec4 sun_color;
 global uniform vec4 sky_color;     // fill from above (cool)
@@ -23,6 +28,30 @@ global uniform vec4 cap4;
 global uniform vec4 cap5;
 global uniform vec4 cap6;
 global uniform vec4 cap7;
+// PEOPLE'S SHADOWS THAT BEND (Grigor 12-23: "a person's shadow is going flat in the floor but then goes up a wall if it
+// crosses on top of it"). The nearest people (PeopleShadows, up to 8) stand as their own shown picture in a vertical
+// plane facing the sun; every lit point (ground, walls, crates, the rover, other people) sends its sun ray to that
+// plane and reads the picture there, so a shadow lies on the ground, climbs the wall it meets, lands on a crate.
+// pp_tex = their frames side by side (8 slots); ppN = foot x y z, 1 = in use; pqN = foot column / width, foot row /
+// height, frame width (m), frame height (picture m); pp_side = the plane's across axis x z, cos of the camera's tilt.
+global uniform sampler2D pp_tex;
+global uniform vec4 pp0;
+global uniform vec4 pp1;
+global uniform vec4 pp2;
+global uniform vec4 pp3;
+global uniform vec4 pp4;
+global uniform vec4 pp5;
+global uniform vec4 pp6;
+global uniform vec4 pp7;
+global uniform vec4 pq0;
+global uniform vec4 pq1;
+global uniform vec4 pq2;
+global uniform vec4 pq3;
+global uniform vec4 pq4;
+global uniform vec4 pq5;
+global uniform vec4 pq6;
+global uniform vec4 pq7;
+global uniform vec4 pp_side;
 global uniform vec4 hf_z;             // z0, z1 of the height buffer (metres), march cap (m), unused
 // Still shadows (performance round 1, 2026-12-13): when nothing big has moved, height_field.gd bakes the march once
 // per ground cell into hf_mask (sun visibility of the highest surface in each cell). Any point that IS that surface
@@ -40,13 +69,14 @@ global uniform vec4 ss_c;             // map centre (world), size (m)
 global uniform vec4 ss_r;             // map right axis, level a size (texels)
 global uniform vec4 ss_u;             // map up axis, level b size (texels)
 global uniform vec4 ss_z;             // L0 height range y0, y1; ship bottom, top (m)
+global uniform vec4 ss_ship;          // pixel valley: flying ship x, z, radius (m), 1 = its own pixels skip the live march
 global uniform sampler2D ss_l0;
 global uniform sampler2D ss_a;
 global uniform sampler2D ss_b;
 // Moving lights (shadow tier 3 for lamps): the nearest few lamps that move (flashlight, landing lights, headlights),
 // picked each frame by MovingLights (scripts/moving_lights.gd). Each lamp traces the same height buffer as the sun,
 // but only inside its own beam, so it costs nothing where it does not shine. Still lamps get baked with the world.
-global uniform vec4 lamp_on;          // x number of lamps in use (0..4)
+global uniform vec4 lamp_on;          // x number of lamps in use (0..8; 4..7 never trace shadows)
 global uniform vec4 lp0;              // lamp position (world), range (m)
 global uniform vec4 lp1;
 global uniform vec4 lp2;
@@ -59,6 +89,20 @@ global uniform vec4 lc0;              // colour x power, w: cos of the inner edg
 global uniform vec4 lc1;
 global uniform vec4 lc2;
 global uniform vec4 lc3;
+// 12-24 (Grigor NOTE "not all my crew has their flashlight visible"): 4 more places for lamps that cast no shadow
+// (the squad's flashlights, or a lamp past the shadow budget), so every torch on screen lights
+global uniform vec4 lp4;
+global uniform vec4 lp5;
+global uniform vec4 lp6;
+global uniform vec4 lp7;
+global uniform vec4 ld4;
+global uniform vec4 ld5;
+global uniform vec4 ld6;
+global uniform vec4 ld7;
+global uniform vec4 lc4;
+global uniform vec4 lc5;
+global uniform vec4 lc6;
+global uniform vec4 lc7;
 
 
 float hf_dec(vec2 rg) {
@@ -110,6 +154,65 @@ float cap_shadow(vec3 p, vec4 c) {
 	return 1.0 - smoothstep(r * 0.75, r * 1.25, dist);
 }
 
+// 1 = this point is in person a's shadow (see pp_tex above)
+float pp_one(vec3 p, vec4 a, vec4 b, float slot) {
+	if (a.w <= 0.0) {
+		return 0.0;
+	}
+	vec2 d = p.xz - a.xz;
+	float sl = length(sun_dir.xz);
+	if (sl < 0.02) {
+		return 0.0;
+	}
+	vec2 lh = sun_dir.xz / sl;
+	float reach = 2.3 / max(sun_dir.y, 0.15) + 1.0;
+	if (dot(d, d) > reach * reach || dot(d, lh) > 0.5) {
+		return 0.0;
+	}
+	if (dot(d, d) < 0.12 && p.y > a.y + 0.05) {
+		return 0.0;     // on the person themselves
+	}
+	float t = -dot(d, lh) / sl;      // the sun ray from p meets the plane through the feet
+	if (t <= 0.0) {
+		return 0.0;
+	}
+	vec3 q = p + sun_dir * t;
+	float u = dot(q.xz - a.xz, pp_side.xy);
+	float v = (q.y - a.y) * pp_side.z;
+	vec2 f = vec2(b.x + u / b.z, b.y - v / b.w);
+	if (f.x < 0.0 || f.x > 1.0 || f.y < 0.0 || f.y > 1.0) {
+		return 0.0;
+	}
+	// a smooth read of the outline (four texels blended, then a narrow edge): clean contours where the shadow is
+	// stretched over a wall, no pixel stairs
+	ivec2 ps = textureSize(pp_tex, 0);
+	vec2 tp = vec2((slot + f.x) / 8.0, f.y) * vec2(ps) - 0.5;
+	ivec2 i0 = ivec2(floor(tp));
+	vec2 fr = tp - floor(tp);
+	ivec2 hi = ps - 1;
+	float a00 = texelFetch(pp_tex, clamp(i0, ivec2(0), hi), 0).a;
+	float a10 = texelFetch(pp_tex, clamp(i0 + ivec2(1, 0), ivec2(0), hi), 0).a;
+	float a01 = texelFetch(pp_tex, clamp(i0 + ivec2(0, 1), ivec2(0), hi), 0).a;
+	float a11 = texelFetch(pp_tex, clamp(i0 + ivec2(1, 1), ivec2(0), hi), 0).a;
+	float al = mix(mix(a00, a10, fr.x), mix(a01, a11, fr.x), fr.y);
+	return smoothstep(0.38, 0.62, al);
+}
+
+float pp_shadow(vec3 p) {
+	if (pp_side.w < 0.5) {
+		return 0.0;
+	}
+	float o = pp_one(p, pp0, pq0, 0.0);
+	o = max(o, pp_one(p, pp1, pq1, 1.0));
+	o = max(o, pp_one(p, pp2, pq2, 2.0));
+	o = max(o, pp_one(p, pp3, pq3, 3.0));
+	o = max(o, pp_one(p, pp4, pq4, 4.0));
+	o = max(o, pp_one(p, pp5, pq5, 5.0));
+	o = max(o, pp_one(p, pp6, pq6, 6.0));
+	o = max(o, pp_one(p, pp7, pq7, 7.0));
+	return o;
+}
+
 float hf_ground_y(vec2 xz) {
 	if (hf_ground_rect.w < 0.5) {
 		return 0.0;
@@ -134,7 +237,8 @@ float hf_block(vec3 q, float y0, float y1, float bias) {
 		return -1.0;
 	}
 	ivec2 ts = textureSize(hf_top, 0);
-	vec2 tr = texelFetch(hf_top, clamp(ivec2(uv * vec2(ts)), ivec2(0), ts - 1), 0).rg;
+	ivec2 tpx = clamp(ivec2(uv * vec2(ts)), ivec2(0), ts - 1);
+	vec2 tr = texelFetch(hf_top, tpx, 0).rg;
 	if (tr.r + tr.g <= 0.0) {
 		return 0.0;
 	}
@@ -143,8 +247,10 @@ float hf_block(vec3 q, float y0, float y1, float bias) {
 		return 0.5;              // passed over something: a side ray may still clip it
 	}
 	ivec2 bs = textureSize(hf_bot, 0);
-	// the bottom pass looks up, so its image is upside down in z
-	vec2 bt = texelFetch(hf_bot, clamp(ivec2(vec2(uv.x, 1.0 - uv.y) * vec2(bs)), ivec2(0), bs - 1), 0).rg;
+	// the bottom pass looks up, so its image is upside down in z: the exact mirrored texel of the top one (12-23: a
+	// rounded 1 - uv picked the neighbour row at cell edges, which punched holes in awning shadows once they had an
+	// underside)
+	vec2 bt = texelFetch(hf_bot, clamp(ivec2(tpx.x, bs.y - 1 - tpx.y), ivec2(0), bs - 1), 0).rg;
 	float bot = (bt.r + bt.g > 0.0) ? hf_dec(bt) : -1.0;
 	return y1 > bot - 0.05 ? 1.0 : 0.5;
 }
@@ -253,18 +359,25 @@ float hf_march(vec3 wp, vec3 n, vec2 frag) {
 		vec2 span;
 		vec2 sp2;
 		occ = hf_ray(p, L, steps, span);
-		if (span.y > 0.0) {
+		if (span.y > 0.0 && px_clean.x < 0.5) {
 			// soft rim: two side rays (the sun as a disc about 0.5 degrees across), only where the main ray met
 			// something; open ground away from the ship costs one ray as before
 			// the rim is at least about one buffer texel wide, so the texel stair never shows as a jagged edge
-			float ang = max(0.0045, 1.1 * (hf_rect.z / float(textureSize(hf_top, 0).x)) / max(span.x, 1.5));
+			// V3 (round 3): a wider light source, about 3 degrees (a soft desert sun through haze): the penumbra grows
+			// with the distance to the blocker, so contact shadows stay crisp and long shadows go soft at their tips
+			float ang = max(0.026, 1.1 * (hf_rect.z / float(textureSize(hf_top, 0).x)) / max(span.x, 1.5));
 			float s1 = hf_ray(p, normalize(L + (side + up) * ang), steps, sp2);
 			float s2 = hf_ray(p, normalize(L - (side + up) * ang), steps, sp2);
 			if (s1 != s2 || s1 != occ) {
-				// right on the edge: two more rays across the other diagonal, so the rim has five even steps
+				// in the penumbra: the other diagonal, then an inner ring at half the angle, nine even steps
 				float s3 = hf_ray(p, normalize(L + (side - up) * ang), steps, sp2);
 				float s4 = hf_ray(p, normalize(L - (side - up) * ang), steps, sp2);
-				occ = smoothstep(0.0, 1.0, occ * 0.2 + (s1 + s2 + s3 + s4) * 0.2);
+				float h = ang * 0.5;
+				float s5 = hf_ray(p, normalize(L + side * h), steps, sp2);
+				float s6 = hf_ray(p, normalize(L - side * h), steps, sp2);
+				float s7 = hf_ray(p, normalize(L + up * h), steps, sp2);
+				float s8 = hf_ray(p, normalize(L - up * h), steps, sp2);
+				occ = smoothstep(0.0, 1.0, (occ + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8) / 9.0);
 			} else {
 				occ = smoothstep(0.0, 1.0, occ * 0.5 + (s1 + s2) * 0.25);
 			}
@@ -273,11 +386,50 @@ float hf_march(vec3 wp, vec3 n, vec2 frag) {
 	return occ;
 }
 
-// 1 = in sun, 0 = in shadow
-float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
+// one ray, no soft rim: for points that are not the top of their cell (walls, the parked ship's sides). Speed pass
+// 12-21 (Grigor "is there a performance review?"): the walls of the parked Brask marched up to nine rays a pixel
+// (their first ray starts inside their own cell, so every one went to the penumbra path): the pad view cost twice
+// the town's. A wall's own light/dark side comes from its normal anyway; a cast shadow on it keeps a crisp edge.
+float hf_march_hard(vec3 wp, vec3 n) {
+	vec3 L = sun_dir;
+	vec3 p = wp + n * 0.12 + L * 0.4;
+	vec2 span;
+	return hf_ray(p, L, hf_rect.w, span);
+}
+
+// 1 = in sun, 0 = in shadow. people = 0 leaves out the people's shadows (a building's light point stands out in front
+// of its walls, so they are read at the wall's true point instead: piece_body)
+// Grigor 12-23 ("shadows even for the small things"): a street lamp's shaft is two or three texels of the height
+// buffer, so the sun's march stepped over it and the lamp cast nothing. The 4 poles nearest the view (pole0..3, the
+// ones lamp rays already test) cast their sun shadow exactly: a thin, straight band from the foot, ending at the top
+float pole_sun(vec3 p, vec4 c) {
+	if (c.z <= 0.0) {
+		return 0.0;
+	}
+	vec2 lx = sun_dir.xz;
+	float l2 = dot(lx, lx);
+	if (l2 < 1.0e-5) {
+		return 0.0;
+	}
+	float s = dot(c.xy - p.xz, lx) / l2;
+	if (s < 0.0) {
+		return 0.0;
+	}
+	float y = p.y + sun_dir.y * s;
+	float d = distance(p.xz + lx * s, c.xy);
+	return (1.0 - smoothstep(c.z * 0.6, c.z * 1.25, d)) * (1.0 - smoothstep(c.w - 0.12, c.w + 0.08, y));
+}
+
+float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 	float occ = 0.0;
 	if (hf_mode > 0.5) {
 		bool done = false;
+		bool wall = false;
+		// pixel valley: the flying ship is not in the height buffer, so a live march over her pixels finds nothing
+		// but costs the most (she fills the view); her own paint shading does the work
+		if (ss_ship.w > 0.5 && wp.y > ss_z.z - 0.5 && distance(wp.xz, ss_ship.xy) < ss_ship.z) {
+			done = true;
+		}
 		if (hf_mask_on.x > 0.5) {
 			vec2 uv = (wp.xz - hf_rect.xy) / hf_rect.z;
 			vec2 muv = (wp.xz - hf_mask_rect.xy) / hf_mask_rect.z;
@@ -298,11 +450,13 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 					occ = 1.0 - tex_bspline(hf_mask, muv, float(textureSize(hf_mask, 0).x), 0);
 #endif
 					done = true;
+				} else {
+					wall = true;
 				}
 			}
 		}
 		if (!done) {
-			occ = hf_march(wp, n, frag);
+			occ = wall ? hf_march_hard(wp, n) : hf_march(wp, n, frag);
 		}
 	}
 	occ = max(occ, ss_shadow(wp, n));
@@ -314,20 +468,57 @@ float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
 	occ = max(occ, cap_shadow(wp, cap5));
 	occ = max(occ, cap_shadow(wp, cap6));
 	occ = max(occ, cap_shadow(wp, cap7));
+	if (people > 0.5) {
+		occ = max(occ, pp_shadow(wp));
+	}
+	occ = max(occ, max(max(pole_sun(wp, pole0), pole_sun(wp, pole1)), max(pole_sun(wp, pole2), pole_sun(wp, pole3))));
+	if (px_clean.x > 0.5) {
+		occ = smoothstep(0.3, 0.7, occ);       // clean look: one crisp shadow tone, like the reference art
+	}
 	return 1.0 - occ;
+}
+
+float sun_visibility(vec3 wp, vec3 n, vec2 frag) {
+	return sun_vis_core(wp, n, frag, 1.0);
 }
 
 // 1 = the lamp sees this point, 0 = something in the height buffer stands between (the last metre by the lamp is
 // skipped, so a lamp fixed under a hull is not blocked by its own ship)
-float lamp_ray(vec3 p, vec3 to, float d) {
+// 1 = the segment p .. p + L t passes a pole below its top
+float pole_hit(vec3 p, vec3 L, float t, vec4 c) {
+	if (c.z <= 0.0) {
+		return 0.0;
+	}
+	vec2 dd = L.xz * t;
+	float l2 = dot(dd, dd);
+	float s = l2 > 1.0e-6 ? clamp(dot(c.xy - p.xz, dd) / l2, 0.0, 1.0) : 0.0;
+	if (distance(p.xz + dd * s, c.xy) > c.z) {
+		return 0.0;
+	}
+	return p.y + L.y * t * s < c.w ? 1.0 : 0.0;
+}
+
+// skip_r > 0: the part of the ray within skip_r metres (across the ground) of the lamp is not tested, so a lamp
+// hung on an arm is not shadowed by its own pole, nor a door lamp by its own wall
+float lamp_ray_n(vec3 p, vec3 to, float d, int steps, float skip_r) {
 	if (hf_mode < 0.5) {
 		return 1.0;
 	}
 	vec3 L = to / d;
 	float t_end = max(d - 1.2, 0.0);
+	if (skip_r > 0.0) {
+		t_end = min(t_end, max(d * (1.0 - skip_r / max(length(to.xz), 0.001)), 0.0));
+	}
+	if (pole_hit(p, L, t_end, pole0) + pole_hit(p, L, t_end, pole1) + pole_hit(p, L, t_end, pole2) + pole_hit(p, L, t_end, pole3) > 0.5) {
+		return 0.0;
+	}
 	float e0 = 0.15;
-	for (int i = 0; i < 16; i++) {
-		float e1 = t_end * pow((float(i) + 1.0) / 16.0, 1.4);
+	float fs = float(steps);
+	for (int i = 0; i < 32; i++) {
+		if (i >= steps) {
+			break;
+		}
+		float e1 = t_end * pow((float(i) + 1.0) / fs, 1.15);
 		if (e1 <= e0) {
 			continue;
 		}
@@ -342,10 +533,19 @@ float lamp_ray(vec3 p, vec3 to, float d) {
 	return 1.0;
 }
 
+// 1 = the lamp sees this point, 0 = something in the height buffer (or a pole) stands between (the last metre by
+// the lamp is skipped, so a lamp fixed under a hull is not blocked by its own ship).
+// Grigor 12-21 NOTE: long torch shadows "break in pieces". 16 steps spread wider and wider skipped thin blockers
+// on long rays: 24 steadier steps
+float lamp_ray(vec3 p, vec3 to, float d) {
+	return lamp_ray_n(p, to, d, 24, 0.0);
+}
+
 vec3 lamp_one(vec3 wp, vec3 n, vec4 p, vec4 d, vec4 c) {
 	vec3 to = p.xyz - wp;
+	float R = abs(p.w);           // a negative range = a shadowless fill lamp (the cave spill)
 	float dist = length(to);
-	if (dist > p.w || dist < 0.01) {
+	if (dist > R || dist < 0.01) {
 		return vec3(0.0);
 	}
 	vec3 L = to / dist;
@@ -353,14 +553,15 @@ vec3 lamp_one(vec3 wp, vec3 n, vec4 p, vec4 d, vec4 c) {
 	if (cone <= 0.0) {
 		return vec3(0.0);
 	}
+	cone *= cone;      // a spot's edge eases in (V3 12-20: the torch pool had a hard near arc on the ground)
 	// falloff 1 / (1 + d^2 / k) with k from the range (17 m -> 30, the cave lamp), faded to nothing at the range;
 	// the first metre is held back so the pool next to the lamp does not burn out
-	float fall = 1.0 / (1.0 + max(dist * dist, 1.0) * 9.6 / (p.w * p.w)) * (1.0 - smoothstep(p.w * 0.7, p.w, dist));
+	float fall = 1.0 / (1.0 + max(dist * dist, 1.0) * 9.6 / (R * R)) * (1.0 - smoothstep(R * 0.7, R, dist));
 	float ndl = smoothstep(-0.1, 0.5, dot(n, L)) * 0.8 + 0.2;
 	// the ray leaves a little off the surface (towards the lamp and out along the normal) so a lit face does not
 	// shadow itself in its own column of the buffer
 	vec3 o = wp + n * 0.25 + L * 0.35;
-	return c.rgb * cone * fall * ndl * lamp_ray(o, p.xyz - o, max(dist - 0.35, 0.01));
+	return c.rgb * cone * fall * ndl * (p.w < 0.0 ? 1.0 : lamp_ray(o, p.xyz - o, max(dist - 0.35, 0.01)));
 }
 
 // extra light from the moving lamps (add albedo x this after paint_light)
@@ -378,21 +579,64 @@ vec3 lamp_light(vec3 wp, vec3 n) {
 	if (lamp_on.x > 3.5) {
 		sum += lamp_one(wp, n, lp3, ld3, lc3);
 	}
+	if (lamp_on.x > 4.5) {
+		sum += lamp_one(wp, n, lp4, ld4, lc4);
+		if (lamp_on.x > 5.5) {
+			sum += lamp_one(wp, n, lp5, ld5, lc5);
+		}
+		if (lamp_on.x > 6.5) {
+			sum += lamp_one(wp, n, lp6, ld6, lc6);
+		}
+		if (lamp_on.x > 7.5) {
+			sum += lamp_one(wp, n, lp7, ld7, lc7);
+		}
+	}
 	return sum;
 }
 
-const vec3 CAST_SHADOW = vec3(0.56, 0.57, 0.68);   // sunlit colour x this inside a cast shadow (about 40% opacity, cool)
+const vec3 CAST_SHADOW = vec3(0.40, 0.44, 0.66);   // sunlit colour x this inside a cast shadow (V3 drama: deep and cool, about 60%)
+
+// V3 walk-in rooms and the cave (pixel/walk_in.gd): the room's box, the swap fade (x) and the cave's darkness (y)
+global uniform vec4 wi_box;
+global uniform vec4 wi_t;
+
+// in the cave the sun and sky stop reaching: what is left is the lamps, the torch and the glow of the rock
+float cave_dim() {
+	return 1.0 - 0.9 * wi_t.y;
+}
+
+// rim light (V3 drama): edges that turn away from the camera catch the sun as a warm sliver, strongest when the sun is
+// behind the subject (low sun: morning, golden hour). v = towards the camera. vis = sun visibility at that point.
+vec3 px_rim(vec3 albedo, vec3 n, vec3 v, float vis) {
+	float edge = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.2);
+	float facing = clamp(dot(n, sun_dir) + 0.15, 0.0, 1.0);
+	vec2 sf = normalize(sun_dir.xz + vec2(1e-4));
+	vec2 vf = normalize(v.xz + vec2(1e-4));
+	float back = 0.45 + 0.55 * smoothstep(-0.2, 0.7, -dot(sf, vf));
+	float low = 1.0 - smoothstep(0.35, 0.95, sun_dir.y);
+	return (albedo * 0.6 + vec3(0.25)) * sun_color.rgb * vec3(1.0, 0.86, 0.66) * edge * facing * back * (0.55 + 0.75 * low) * vis * 0.9;
+}
 
 // painted light: soft two-band sun, cool sky fill, warm bounce from below
-vec3 paint_light(vec3 albedo, vec3 n, float vis) {
-	float ndl = dot(n, sun_dir);
-	float lit = smoothstep(-0.02, 0.22, ndl);
-	float band = mix(0.78, 1.0, smoothstep(0.30, 0.62, ndl));
+// V3 drama (2D trick): shadows are cast by the true low sun (long), but surfaces are shaded by a key light a little
+// higher up, so roofs and hull tops stay lit in the morning and evening instead of going flat dark
+vec3 key_dir() {
+	return normalize(sun_dir + vec3(0.0, 0.45, 0.0));
+}
+
+vec3 paint_light_dir(vec3 albedo, vec3 n, float vis, vec3 ld) {
+	float ndl = dot(n, ld);
+	float lit = smoothstep(-0.04, 0.14, ndl);
+	float band = mix(0.74, 1.0, smoothstep(0.12, 0.45, ndl));   // V3 drama: a low sun still lights roofs and hull tops
 	vec3 direct = sun_color.rgb * lit * band;
 	float up = n.y * 0.5 + 0.5;
-	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, up) * 0.62;
+	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, up) * 0.54;
 	// the side turned away from the sun leans violet (painted shadow colour)
-	amb = mix(amb, shade_color.rgb, (1.0 - lit) * 0.35);
+	amb = mix(amb, shade_color.rgb, (1.0 - lit) * 0.5);
 	// a cast shadow is one even, see-through cool layer over the sunlit colour (no extra shading inside it)
 	return albedo * (direct + amb) * mix(vec3(1.0), CAST_SHADOW, (1.0 - vis) * lit);
+}
+
+vec3 paint_light(vec3 albedo, vec3 n, float vis) {
+	return paint_light_dir(albedo, n, vis, key_dir());
 }

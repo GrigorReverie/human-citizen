@@ -1,0 +1,151 @@
+{
+ "version": 1,
+ "m_per_px": 0.08,
+ "atlases": {
+  "trees": {
+   "col": "res://pixel/atlas/trees_col.png",
+   "nh": "res://pixel/atlas/trees_nh.png",
+   "size": [
+    512,
+    256
+   ]
+  }
+ },
+ "pieces": {
+  "spruce": {
+   "kind": "tree",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade",
+    "sway"
+   ],
+   "sway": 0.1,
+   "size_m": [
+    8.24,
+    17.28
+   ],
+   "height_m": 19.5,
+   "footprint_r": 0.8,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    52.0,
+    202.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_trees/trees.py",
+   "atlas": "trees",
+   "rect": [
+    2,
+    2,
+    103,
+    216
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/spruce_r_hb.png",
+    "range": 20.48,
+    "size": [
+     16.64,
+     16.64
+    ]
+   }
+  },
+  "pine": {
+   "kind": "tree",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade",
+    "sway"
+   ],
+   "sway": 0.12,
+   "size_m": [
+    7.68,
+    19.12
+   ],
+   "height_m": 21.5,
+   "footprint_r": 0.8,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    49.0,
+    235.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_trees/trees.py",
+   "atlas": "trees",
+   "rect": [
+    109,
+    2,
+    96,
+    239
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/pine_r_hb.png",
+    "range": 22.57,
+    "size": [
+     16.64,
+     16.64
+    ]
+   }
+  },
+  "birch": {
+   "kind": "tree",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade",
+    "sway"
+   ],
+   "sway": 0.18,
+   "size_m": [
+    6.16,
+    13.36
+   ],
+   "height_m": 15.5,
+   "footprint_r": 0.5,
+   "tint_slots": [
+    "biome"
+   ],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    38.0,
+    164.0
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_trees/trees.py",
+   "atlas": "trees",
+   "rect": [
+    209,
+    2,
+    77,
+    167
+   ],
+   "top": {
+    "img": "res://pixel/atlas/top/birch_r_hb.png",
+    "range": 16.28,
+    "size": [
+     16.64,
+     16.64
+    ]
+   }
+  }
+ }
+}

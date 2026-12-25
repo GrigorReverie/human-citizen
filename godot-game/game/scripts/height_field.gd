@@ -27,6 +27,11 @@ var _top_seq := 0                  # the change each pass last drew
 var _bot_seq := 0
 var _last_top := false
 var z1 := 39.0                     # top of the height range (grows when the ship flies high)
+## bottom of the height range. Shadow audit 12-22: the height passes go through an sRGB round trip that crushes
+## small high bytes (3>0, 8>1, 13>8), so with the range starting at -1 m everything near the ground was stored 1.5-3 m
+## too low and most props cast no shadow (94 of 129 kinds in Halden). Starting 40 m down keeps the high byte large.
+## Link hfold=1 brings back -1.
+var z0 := -40.0
 var march := 80.0                 # longest shadow ray (m)
 var _cams: Array[Camera3D] = []
 ## still shadows (performance round 1): baked once the buffer and the sun hold still, live march while they move
@@ -63,6 +68,7 @@ func _build_mask() -> void:
 	soft_vp = SubViewport.new()
 	soft_vp.size = Vector2i(px, px)
 	soft_vp.transparent_bg = false
+	soft_vp.disable_3d = true          # (lean 12-21: it only softens the mask picture, 2D: no 3D buffers)
 	soft_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(soft_vp)
 	mask_vp = SubViewport.new()
@@ -96,10 +102,12 @@ func _build_mask() -> void:
 	RenderingServer.global_shader_parameter_set("hf_mask", soft_vp.get_texture())
 
 
-## the sun moved: the still shadows must be baked again (live march until then)
+## the sun moved: the still shadows must be baked again. Grigor 12-23 (video, "some sort of flickering"): every ~2 s,
+## as the sun crept on, the mask was dropped for the bake's two frames and the live march drew them instead (on the
+## phone a coarser march: shadows thinned and came back, a blink). The old mask is only 0.01 of sun away, so it stays
+## in use until the new one is drawn (the bake renders before the main view in its frame).
 func sun_changed() -> void:
 	_mask_wait = 2
-	_mask_ok = false
 
 
 func _pass(top: bool) -> SubViewport:
@@ -169,12 +177,21 @@ func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
 		_cams[1].size = extent
 		_cams[1].far = z1 + 41.0
 		_cams[1].position = c + Vector3(0, -4, 0)
-	if mode == "live":
-		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
-		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, z1, march, 0.0))
 	_dirty = 2
 	_seq += 1
 	_mask_wait = 2
+	if mode == "live":
+		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
+		RenderingServer.global_shader_parameter_set("hf_z", Vector4(z0, z1, march, 0.0))
+		# Grigor 12-21 (screen recordings, driving and flying): big dark shapes flickered over the land. The new square's
+		# rect went to the shaders at once, but the two passes were redrawn one per frame, so for a frame the bottom
+		# pass still held the OLD square read through the NEW rect: false shadows shaped like the land. When the
+		# square moves, both passes draw this very frame, before the main view, together with their rect.
+		top_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		bot_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_top_seq = _seq
+		_bot_seq = _seq
+		_hold = 1
 
 
 func set_mode(m: String) -> void:
@@ -193,7 +210,7 @@ func set_mode(m: String) -> void:
 		RenderingServer.global_shader_parameter_set("hf_top", top_vp.get_texture())
 		RenderingServer.global_shader_parameter_set("hf_bot", bot_vp.get_texture())
 		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
-		RenderingServer.global_shader_parameter_set("hf_z", Vector4(-1.0, z1, march, 0.0))
+		RenderingServer.global_shader_parameter_set("hf_z", Vector4(z0, z1, march, 0.0))
 		mark_dirty()
 
 
@@ -209,7 +226,22 @@ func mark_dirty() -> void:
 	_mask_ok = false
 
 
+## something new appeared at the edge of the square (streamed scenery): redraw the passes and bake the still shadows
+## again, but keep the old still shadows until the new ones are ready (no live march over the whole view meanwhile)
+func mark_added() -> void:
+	_dirty = 2
+	_seq += 1
+	_mask_wait = 2
+
+
+var _hold := 0                     # frames to wait after a move before the still mask bakes (passes drawn in frame())
+
+
 func _process(_delta: float) -> void:
+	if _hold > 0:
+		_hold -= 1
+		RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if (mode == "live" and still_shadows and _mask_ok) else 0.0, 0.3, 0.0, 0.0))
+		return
 	# 2026-12-14 (speed round 2): a re-bake draws ONE pass per frame, top and bottom in turn, instead of both passes
 	# twice in a row (a hitch of four full caster passes every time the square moved). If something keeps changing
 	# the passes simply take turns. The still mask keeps its own rect meanwhile, so the ground does not jump.

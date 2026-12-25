@@ -24,6 +24,70 @@ var tier_k := 1.0                # main sets it per view (the chair view's norma
 var _tier_boost := 1.0
 var view_mix := 0.0              # a place can take the view over (0..1): the cave zooms in as he walks in
 var view_size := 15.0           # metres of screen height while it does (pinch still works)
+var zoom_min := ZOOM_MIN         # a scene can narrow the zoom range (V3: today's view is the furthest out)
+var zoom_max := ZOOM_MAX
+
+# ------------------------------------------------------------------ where the view sits round him (one place, one order)
+## Grigor 12-24 05:45Z: look ahead "instead of always it being right in the middle of the screen", and 05:46Z "I like the
+## little screen lean ahead based on where I'm going". The view's offset from him is picked here, first that applies:
+##   1. look   - his two-finger drag (HUD sets it); glides back once he moves again, two-finger tap snaps it home
+##   2. fight_lean - the combat thread's fight view (set it from v3_combat; ZERO = none)
+##   3. travel lean - a little ahead of where he's going, from his own smoothed velocity (foot, rover, flight)
+## All three are world offsets on the ground plane (y ignored). The view eases between them: no jumps, no jitter.
+const LEAN_FRAC := 0.14          # travel lean at full speed: this share of the screen height
+const LEAN_V := 3.5              # m/s for a full lean on foot (faster things lean the same share, not further)
+const LOOK_FRAC := 0.5           # a finger look reaches half a screen (the land streams round him: keep it near)
+var look := Vector3.ZERO
+var look_held := false           # fingers still down: don't glide back yet
+var fight_lean := Vector3.ZERO
+var fight_wide := 1.0            # the fight view may widen a little (enemies on both sides); the pixel size stays as it is
+var _wide := 1.0
+var lean_on := false            # V3 (valley) turns it on; the older scenes keep the view on him
+var _vel := Vector3.ZERO         # his smoothed ground velocity
+var _last := Vector3.INF
+var _off := Vector3.ZERO         # the offset in use (eased)
+
+
+func view_offset() -> Vector3:
+	if look != Vector3.ZERO:
+		return look
+	if fight_lean != Vector3.ZERO:
+		return fight_lean
+	if not lean_on:
+		return Vector3.ZERO
+	var sp := _vel.length()
+	if sp < 0.3:
+		return Vector3.ZERO
+	return _vel / sp * (size * _boost * LEAN_FRAC * clampf(sp / LEAN_V, 0.0, 1.0))
+
+
+## two fingers dragged the land by this much (world metres)
+func look_by(d: Vector3) -> void:
+	d.y = 0.0
+	look = (look + d).limit_length(size * _boost * LOOK_FRAC)
+	_off = look                  # the fingers move it directly
+
+
+func look_home() -> void:
+	look = Vector3.ZERO
+
+
+func _lean_tick(delta: float) -> void:
+	if target == null:
+		return
+	var p := target.global_position
+	if _last != Vector3.INF and delta > 0.0:
+		var v := (p - _last) / delta
+		v.y = 0.0
+		if v.length() > 400.0:   # a teleport (boarding, a load): not a velocity
+			v = _vel
+		_vel = _vel.lerp(v, minf(1.0, delta * 1.6))   # ~0.6 s: turning swings the lean round, it doesn't jerk
+	_last = p
+	if look != Vector3.ZERO and not look_held and _vel.length() > 0.6:
+		look = look.lerp(Vector3.ZERO, minf(1.0, delta * 1.4))
+		if look.length() < 0.2:
+			look = Vector3.ZERO
+	_off = _off.lerp(view_offset(), minf(1.0, delta * (6.0 if look != Vector3.ZERO and look_held else 1.8)))
 
 
 func _ready() -> void:
@@ -40,9 +104,9 @@ func _ready() -> void:
 
 
 func zoom_by(factor: float) -> void:
-	_goal = clampf(_goal * factor, ZOOM_MIN, ZOOM_MAX)
+	_goal = clampf(_goal * factor, zoom_min, zoom_max)
 	if view_mix > 0.5:
-		view_size = clampf(view_size * factor, ZOOM_MIN, 48.0)
+		view_size = clampf(view_size * factor, zoom_min, 48.0)
 
 
 ## metres of screen height that decide the pixel size: the zoom and the height, without the widening for speed
@@ -52,6 +116,11 @@ func tier_size() -> float:
 
 func snap() -> void:
 	size = _goal
+	_wide = 1.0
+	_off = Vector3.ZERO
+	look = Vector3.ZERO
+	_vel = Vector3.ZERO
+	_last = Vector3.INF
 	if target:
 		_focus = target.global_position + focus_offset
 
@@ -74,9 +143,11 @@ func _process(delta: float) -> void:
 	size = lerpf(size, _goal, minf(1.0, delta * 6.0))
 	_boost = lerpf(_boost, boost, minf(1.0, delta * 0.8))
 	_tier_boost = lerpf(_tier_boost, tier_boost, minf(1.0, delta * 0.8))
-	camera.size = lerpf(size * _boost, view_size, view_mix)
+	_wide = lerpf(_wide, fight_wide, minf(1.0, delta * 1.6))
+	camera.size = lerpf(size * _boost * _wide, view_size, view_mix)
+	_lean_tick(delta)
 	if target:
-		_focus = _focus.lerp(target.global_position + focus_offset, minf(1.0, delta * 5.0))
+		_focus = _focus.lerp(target.global_position + focus_offset + _off, minf(1.0, delta * 5.0))
 	var pitch := deg_to_rad(PITCH_DEG)
 	var back := Vector3(0, sin(pitch), cos(pitch)).rotated(Vector3.UP, yaw)
 	# a wide view reaches ground that is nearer the camera than the focus: at 35 deg the bottom of the screen is 0.72 x size closer
