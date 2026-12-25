@@ -636,7 +636,7 @@ func _raider(r: Dictionary, delta: float) -> void:
 			n.visible = false
 			_check_cleared()
 			return
-		_move(r, d.normalized(), 1.7, delta)
+		_move(r, d.normalized(), 1.7, delta, LEAVE_TO)
 		cs.drive(delta, 1.7, 0)
 		return
 	# --- noticing him (Version 2's Watcher): only the captain on foot, never the ship or the rover
@@ -705,7 +705,7 @@ func _raider(r: Dictionary, delta: float) -> void:
 			var d := goal - p2
 			if d.length() > 0.6:
 				speed = 1.5
-				_move(r, d.normalized(), speed, delta)
+				_move(r, d.normalized(), speed, delta, goal)
 			else:
 				r["wait"] = float(r["wait"]) - delta
 				if r["job"] == "sit":
@@ -732,8 +732,14 @@ func _raider(r: Dictionary, delta: float) -> void:
 	cs.drive(delta, speed, stance)
 
 
-func _move(r: Dictionary, dir: Vector2, spd: float, delta: float) -> bool:
+func _move(r: Dictionary, dir: Vector2, spd: float, delta: float, to := Vector2.INF) -> bool:
 	var n: Node3D = r["node"]
+	if to != Vector2.INF and Vector2(n.position.x, n.position.z).distance_to(to) > 1.5:
+		# the shared way-finder (pixel/play/v3_walk.gd, Grigor 12-25 20:18Z): round rocks and walls, planned ahead
+		var aim: Vector3 = main.walker().steer("raider_" + str(r.get("id", n.get_instance_id())), n.position, Vector3(to.x, n.position.y, to.y), delta)
+		var ad := Vector2(aim.x - n.position.x, aim.z - n.position.z)
+		if ad.length() > 0.05:
+			dir = ad.normalized()
 	for turn in [0.0, 0.6, -0.6, 1.2, -1.2]:
 		var dd := dir.rotated(turn)
 		var np := n.position + Vector3(dd.x, 0, dd.y) * spd * delta

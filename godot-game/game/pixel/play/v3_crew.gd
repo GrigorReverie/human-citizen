@@ -521,6 +521,10 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	else:
 		_goals_now[n] = Vector2(goal.x, goal.z)
 	var meant := _open_near(goal)
+	# plan the way round ahead (Grigor 12-25 20:18Z "path finding needs to be better"): a rock or a wall between them
+	# and the goal gets a route before they walk into it; _unstick stays for what still goes wrong
+	if Vector2(meant.x - nd.global_position.x, meant.z - nd.global_position.z).length() > 1.5:
+		goal = main.walker().steer("crew_" + n, nd.global_position, meant, delta)
 	goal = _unstick(n, nd, goal, delta)
 	var detour := goal.distance_to(meant) > 0.3      # on the way round: reaching this point is not arriving
 	var d := Vector2(goal.x - nd.global_position.x, goal.z - nd.global_position.z)
@@ -716,7 +720,7 @@ func _apart(n: String, p: Vector3) -> Vector2:
 
 ## clear ground to stand on: not inside a building, rock or deep water
 func _open(q: Vector3) -> bool:
-	return not main._solid(q) and main.ground.kinds_at(q.x, q.z).g < 0.45
+	return main.walk_open(q)                   # the one shared answer (pixel/play/v3_walk.gd)
 
 
 ## the nearest open spot to q (q itself when open): a slot that lands in a wall moves out of it
@@ -736,13 +740,7 @@ func _open_near(q: Vector3, far := 5.0) -> Vector3:
 
 ## a straight walk from a to b crosses nothing (checked every half metre)
 func _clear_walk(a: Vector3, b: Vector3) -> bool:
-	var v := Vector2(b.x - a.x, b.z - a.z)
-	var steps := maxi(1, int(v.length() / 0.5))
-	for i in range(1, steps + 1):
-		var t := float(i) / steps
-		if not _open(Vector3(a.x + v.x * t, a.y, a.z + v.y * t)):
-			return false
-	return true
+	return main.walker().clear(a, b)
 
 
 ## no headway toward their goal: first a way round (the open spot nearby that gets them closest), and if they
@@ -801,76 +799,8 @@ func _unstick(n: String, nd: Node3D, goal: Vector3, delta: float) -> Vector3:
 
 ## a way round on a 1 m grid (A*, at most ROUTE_R m out from them): the corners where the line turns, or [] when
 ## no way is found close by (then the hop takes over)
-const ROUTE_R := 22.0
 func _route(a: Vector3, b: Vector3) -> Array:
-	var o := Vector2(minf(a.x, b.x), minf(a.z, b.z)) - Vector2(8, 8)
-	var size := (Vector2(maxf(a.x, b.x), maxf(a.z, b.z)) + Vector2(8, 8) - o).ceil()
-	size = size.min(Vector2(ROUTE_R * 2, ROUTE_R * 2))
-	var w := int(size.x)
-	var h := int(size.y)
-	var y := a.y
-	var cell := func(c: Vector2i) -> Vector3: return Vector3(o.x + c.x + 0.5, y, o.y + c.y + 0.5)
-	var s0 := Vector2i(clampi(int(a.x - o.x), 0, w - 1), clampi(int(a.z - o.y), 0, h - 1))
-	var s1 := Vector2i(clampi(int(b.x - o.x), 0, w - 1), clampi(int(b.z - o.y), 0, h - 1))
-	var shut := {}
-	var g := {s0: 0.0}
-	var from := {}
-	var open := [[Vector2(s0).distance_to(Vector2(s1)), s0]]
-	var seen := 0
-	var nb := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
-	var end := Vector2i(-1, -1)
-	while not open.is_empty() and seen < 2500:
-		var bi := 0
-		for i in open.size():
-			if float(open[i][0]) < float(open[bi][0]):
-				bi = i
-		var cur: Vector2i = open[bi][1]
-		open.remove_at(bi)
-		if shut.has(cur):
-			continue
-		shut[cur] = true
-		seen += 1
-		if cur == s1 or Vector2(cur).distance_to(Vector2(s1)) < 1.5:
-			end = cur
-			break
-		for dv in nb:
-			var nx: Vector2i = cur + dv
-			if nx.x < 0 or nx.y < 0 or nx.x >= w or nx.y >= h or shut.has(nx):
-				continue
-			var cn: Vector3 = cell.call(nx)
-			if not _open(cn):
-				shut[nx] = true
-				continue
-			var cc: Vector3 = cell.call(cur)
-			if not _open(cc.lerp(cn, 0.5)) or not _open(cc.lerp(cn, 0.25)) or not _open(cc.lerp(cn, 0.75)):
-				continue                       # a thin wall between two open cells
-			if dv.x != 0 and dv.y != 0 and (not _open(cell.call(Vector2i(cur.x + dv.x, cur.y))) or not _open(cell.call(Vector2i(cur.x, cur.y + dv.y)))):
-				continue                       # no cutting a wall corner
-			var ng: float = float(g[cur]) + (1.414 if dv.x != 0 and dv.y != 0 else 1.0)
-			if ng < float(g.get(nx, INF)):
-				g[nx] = ng
-				from[nx] = cur
-				open.append([ng + Vector2(nx).distance_to(Vector2(s1)), nx])
-	if end.x < 0:
-		return []
-	var pts := []
-	var c := end
-	while c != s0:
-		pts.push_front(cell.call(c))
-		c = from[c]
-	pts.append(b)
-	# keep only the corners: from each point, skip ahead to the furthest one in plain sight
-	var out := []
-	var at := a
-	var i := 0
-	while i < pts.size():
-		var j := pts.size() - 1
-		while j > i and not _clear_walk(at, pts[j]):
-			j -= 1
-		out.append(pts[j])
-		at = pts[j]
-		i = j + 1
-	return out
+	return main.walk_route(a, b)
 
 
 ## a short hop (2-6 m) onto open ground toward the goal; INF when nothing near is open

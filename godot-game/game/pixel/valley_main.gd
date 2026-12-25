@@ -1458,6 +1458,23 @@ func scan_beacon_lift(node: Node) -> void:
 		node.lift()
 
 
+## everyone who walks finds their way with one helper (pixel/play/v3_walk.gd, Grigor 12-25 20:18Z): the squad, the
+## raiders, the town's people, and the plan map's shading all ask walk_open
+var _walker = null
+func walker():
+	if _walker == null:
+		_walker = (load("res://pixel/play/v3_walk.gd") as GDScript).new(self)
+	return _walker
+
+
+func walk_open(p: Vector3) -> bool:
+	return walker().open(p)
+
+
+func walk_route(a: Vector3, b: Vector3) -> Array:
+	return walker().route(a, b)
+
+
 func _solid(p: Vector3) -> bool:
 	if not scatter.cave_walkable(p.x, p.z):
 		return true

@@ -726,7 +726,7 @@ func raider(r: Dictionary, delta: float) -> void:
 	var run: bool = d.length() > 0.5 and cb._clock - float(r["go_t"]) < 6.0
 	if run:
 		r["spd"] = 4.3
-		run = cb._move(r, d.normalized(), 4.3, delta)
+		run = cb._move(r, d.normalized(), 4.3, delta, r["spot"])
 	r["running"] = run
 	if run:
 		r["left"] = 0
