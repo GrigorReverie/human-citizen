@@ -16,6 +16,23 @@ const TEX := 2.0
 const PAD := Vector2(0, 0)
 const PAD_R := 46.0
 const PAD_Y := 0.0
+## every landing pad: centre + half of its concrete square (m). LAND anywhere over the square (or within 10 m of its
+## kerb) and she centres herself on it (Grigor 12-25). A new pad only needs a line here.
+const PADS := [{"c": Vector2(0, 0), "half": 32.0}]
+const PAD_MARGIN := 10.0
+
+
+## the centre of the pad she is over (or within PAD_MARGIN of), nearest first; null when there is none
+static func pad_under(p: Vector2):
+	var best = null
+	var bd := INF
+	for pd in PADS:
+		var c: Vector2 = pd["c"]
+		var sq := maxf(absf(p.x - c.x), absf(p.y - c.y))
+		if sq <= float(pd["half"]) + PAD_MARGIN and p.distance_to(c) < bd:
+			bd = p.distance_to(c)
+			best = c
+	return best
 const CLEARING := Vector2(1900, 140)
 const CLEARING_R := 42.0          # room for the 58 m Brask to set down, trees close round it
 ## V3 round 7: the cave is in a sandstone butte on the north valley floor, its slot canyon and mouth facing the camera

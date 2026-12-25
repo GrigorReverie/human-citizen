@@ -827,7 +827,9 @@ func _take_off(now := false) -> void:
 
 
 var _land_pending := false
+const PAD_CLEAR := 12.0         # m: she slides over to a pad's middle no lower than this
 var _pad_snap := false
+var _pad_at := Vector2.ZERO      # the pad centre she lines up on
 
 
 func _land() -> void:
@@ -837,6 +839,8 @@ func _land() -> void:
 	# the creek): land_blocked() below is the rule, play.land_check adds water + the rover, Ines says where open ground is.
 	# Hovering, the spot is under her now; moving, she first brakes to a stop and the check runs there (_land_check)
 	_land_pending = play != null and core != null and opts.get("land_any", "0") != "1"
+	if _land_pending and _pad_target() != null:
+		_land_pending = false             # over a pad: the pad is made for her, she lines up on its middle
 	if _land_pending and core.speed() < 3.0 and core.mode == "hover" and not core.locked():
 		_land_pending = false
 		var chk: Dictionary = play.land_check(core.pos)
@@ -857,11 +861,22 @@ func _land() -> void:
 	core.no_turn = true
 	core.stop = true
 	# Grigor 12-25 NOTE: "When landing and there is a pad within 10 meters of where the ship is going to land, let the
-	# ship adjust and land right in the middle of the pad". She slides over to the pad's centre before she comes down
+	# ship adjust and land right in the middle of the pad", and 23:22Z: tap the pad, she flies there, LAND, and "if the
+	# position is within the square of the pad, it finds the center of the pad and lands in the center". Anywhere over
+	# the square or within 10 m of its kerb: she climbs clear of the pad gear, slides over the middle, then comes down
 	# (link padsnap=0 = off)
-	_pad_snap = opts.get("padsnap", "1") != "0" and core.pos.distance_to(ValleyMap.PAD) <= 12.0 and core.pos.distance_to(ValleyMap.PAD) > 0.3
+	var pt = _pad_target()
+	_pad_snap = pt != null and core.pos.distance_to(pt) > 0.3
+	if pt != null:
+		_pad_at = pt
 	if _pad_snap:
 		hud.say(ship, "Ines", "Pad's right here, lining her up on it.", 3.5)
+
+
+func _pad_target():
+	if opts.get("padsnap", "1") == "0" or core == null:
+		return null
+	return ValleyMap.pad_under(core.pos)
 
 
 ## what stops the Brask setting down at xz (her hull outline, nose east: x -30..30, z -24..21), or "" if it is open
@@ -1029,12 +1044,13 @@ func _fly_step(delta: float) -> void:
 		else:
 			core.vy_goal = -clampf(a * 0.35, 1.2, 9.0) if absf(wrapf(core.h, -PI, PI)) < 0.05 or a > 6.0 else 0.0
 			if _pad_snap:
-				var to_pad: Vector2 = ValleyMap.PAD - core.pos
-				core.hold_pos = ValleyMap.PAD          # her station-keeping flies her over the middle
+				var to_pad: Vector2 = _pad_at - core.pos
+				core.hold_pos = _pad_at              # her station-keeping flies her over the middle
 				if to_pad.length() < 0.05 and core.vel.length() < 0.2:
-					core.pos = ValleyMap.PAD
-				if to_pad.length() > 0.4 and a < 12.0:
-					core.vy_goal = 0.0            # she holds above the pad's edge till she's over the middle
+					core.pos = _pad_at
+				if to_pad.length() > 0.4:
+					# above the pad gear (windsock, scaffold, crane: none taller than 6.2 m) till she's over the middle
+					core.vy_goal = 0.0 if a >= PAD_CLEAR else (PAD_CLEAR - a) * 0.8
 			if ship.gear > 0.02 and a < GEAR_MIN + 0.5 and not (steps and _gear_up):
 				core.vy_goal = maxf(float(core.vy_goal), (GEAR_MIN - a) * 0.8)    # holds at 4 m until the gear is down
 		if a < 0.25:
