@@ -1036,8 +1036,10 @@ func _crew_orders(c: Control, y: float, n: String, pl) -> float:
 		chips = [["FOLLOW", "p:crew:follow:" + n, o == "follow"], ["HOLD", "p:crew:hold:" + n, o == "hold"],
 			["COME", "p:crew:come:" + n, o == "come"], ["TO SHIP", "p:crew:ship:" + n, o == "ship"]]
 		if hud.squad != null:
-			var nx: String = hud.squad.STANCES[(hud.squad.STANCES.find(String(pl.crew.stance_of.get(n, "relaxed"))) + 1) % 3]
-			chips.append([nx.to_upper(), "sq:crew_stance:%s:%s" % [n, nx], false])
+			# every stance as its own chip, the current one lit (Grigor NOTE 12-25 19:48Z: no cycling)
+			var cur := String(pl.crew.stance_of.get(n, "relaxed"))
+			for v in hud.squad.STANCES:
+				chips.append([{"relaxed": "RELAX"}.get(v, v.to_upper()), "sq:crew_stance:%s:%s" % [n, v], v == cur])
 	elif n == "Ines" and main.flight.phase == "air":
 		chips = [["INES FLIES", "u:ines_fly", false], ["MY STICK", "u:ines_off", false]]
 	elif n == "Tomas":

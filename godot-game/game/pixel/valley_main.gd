@@ -2363,8 +2363,8 @@ func ui_press(id: String) -> void:
 			hud.device.open("crew")
 		"ship_hold":
 			_play_press("kit_open:brask_hold")
-		"alt_mode":
-			ctl.set_alt_mode(ctl.next_alt_mode())
+		"alt_mode", "alt_mode:stick", "alt_mode:slider", "alt_mode:buttons":
+			ctl.set_alt_mode(id.substr(9) if id.begins_with("alt_mode:") else ctl.next_alt_mode())
 			hud.toast({"stick": "Height: the right thumb's stick (up climbs, in FLIGHT it is the throttle)",
 				"slider": "Height: slider. Drag it to the height you want.",
 				"buttons": "Height: climb / descend buttons"}[ctl.alt_mode])
@@ -2531,7 +2531,9 @@ func ship_systems() -> Array:
 	items.append({"id": "ship_scan", "label": "Scan", "icon": "scan"})
 	items.append({"id": "ship_status", "label": "Status", "icon": "ship"})
 	if air:
-		items.append({"id": "alt_mode", "label": _short(V3Controls.alt_label(ctl.next_alt_mode())), "icon": "up"})
+		for am in V3Controls.ALT_MODES:            # the other height modes, each its own choice (no cycling, 12-25)
+			if am != ctl.alt_mode:
+				items.append({"id": "alt_mode:" + am, "label": _short(V3Controls.alt_label(am)), "icon": "up"})
 	else:
 		if _near_ship():
 			items.append({"id": "ship_hold", "label": "Hold", "icon": "cargo"})
@@ -2705,17 +2707,38 @@ func ui_test_rows() -> Array:
 		rows.append({"id": "p_sound", "label": "Sound", "value": "Off" if st.get("muted", false) else "On", "icon": "bolt"})
 		rows.append({"id": "p_save", "label": "Save now", "value": "", "icon": "cargo"})
 		rows.append({"id": "p_new", "label": "New game", "value": "", "icon": "back"})
-	return rows + [{"id": "t_time", "label": "Time of day", "value": "%02d:%02d" % [int(hour), int(fmod(hour, 1.0) * 60.0)], "icon": "sun"},
-		{"id": "t_photo", "label": "Photo (tap top right to come back)", "value": "", "icon": "camera"},
+	rows.append({"id": "t_time", "label": "Time of day", "value": "%02d:%02d" % [int(hour), int(fmod(hour, 1.0) * 60.0)], "icon": "sun"})
+	if _you_open == "t_time":                  # rows with several values open their choices below (Grigor 12-25: no cycling)
+		for st in TIME_STOPS:
+			rows.append({"id": "t_time=%s" % st[1], "label": "      " + String(st[0]), "value": "%02d:%02d" % [int(st[1]), int(fmod(st[1], 1.0) * 60.0)], "icon": ""})
+	rows += [{"id": "t_photo", "label": "Photo (tap top right to come back)", "value": "", "icon": "camera"},
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
 		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
-		{"id": "c_alt", "label": "Flying height", "value": {"stick": "Height stick", "slider": "Slider", "buttons": "Buttons"}[ctl.alt_mode], "icon": "up"},
-		{"id": "c_ring", "label": "Flight ring", "value": "On" if flight_ring_on else "Off", "icon": "ship"},
+		{"id": "c_alt", "label": "Flying height", "value": ALT_NAME[ctl.alt_mode], "icon": "up"}]
+	if _you_open == "c_alt":
+		for am in V3Controls.ALT_MODES:
+			rows.append({"id": "c_alt=" + am, "label": "      " + String(ALT_NAME[am]), "value": "On" if am == ctl.alt_mode else "", "icon": ""})
+	return rows + [{"id": "c_ring", "label": "Flight ring", "value": "On" if flight_ring_on else "Off", "icon": "ship"},
 		{"id": "c_bigtext", "label": "Bigger text", "value": "On" if ctl.big_text else "Off", "icon": "settings"},
 		{"id": "c_bluecrew", "label": "Crew colour", "value": "Blue" if ctl.blue_crew else "Teal", "icon": "crew"}]
 
 
+var _you_open := ""
+const ALT_NAME := {"stick": "Height stick", "slider": "Slider", "buttons": "Buttons"}
+const TIME_STOPS := [["Morning", 6.4], ["Noon", 12.5], ["Afternoon", 17.6], ["Dusk", 19.2], ["Night", 22.0]]
+
 func ui_device_press(id: String) -> void:
+	if id.begins_with("t_time="):
+		hour = float(id.substr(7))
+		_you_open = ""
+		return
+	if id.begins_with("c_alt="):
+		ui_press("alt_mode:" + id.substr(6))
+		_you_open = ""
+		return
+	if id in ["t_time", "c_alt"]:
+		_you_open = "" if _you_open == id else id
+		return
 	if id.begins_with("radio_"):
 		var n := id.trim_prefix("radio_")
 		if rover and rover.crew.has(n):

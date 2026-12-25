@@ -46,6 +46,21 @@ func card(k: String) -> Vector2:
 			return (c[1] as Rect2).get_center()
 	return Vector2(-99, -99)
 
+## tap a chip: its list stacks up above it; tap the choice whose value is v ("" = the first that isn't current)
+func choose(i: int, k: String, v := "") -> void:
+	hud._down(i, chip(k))
+	hud._up(i, chip(k))
+	var m: Dictionary = hud.squad.menu
+	ok(not m.is_empty() and (m["rects"][0] as Rect2).position.y < chip(k).y, "%s chip: its choices open above it" % k.to_upper())
+	if m.is_empty():
+		return
+	for j in (m["opts"] as Array).size():
+		var o: Array = m["opts"][j]
+		if (v == "" and not o[2]) or String(o[1]) == v:
+			hud._down(i, (m["rects"][j] as Rect2).get_center())
+			hud._up(i, (m["rects"][j] as Rect2).get_center())
+			return
+
 func chip(k: String) -> Vector2:
 	for c in hud.squad.chips:
 		if c[0] == k:
@@ -103,9 +118,11 @@ func _process(_d):
 		229:
 			ok(cr.sel.is_empty(), "ALL again: nobody (%s)" % str(cr.sel.keys()))
 			sq.ui_hold("card:*all")
-			ok(cr.sel.size() == sq.team("*A").size() and sq._all_label() == "TEAM A", "hold ALL: team A (%s)" % str(cr.sel.keys()))
+			sq.ui_press("opt:1")
+			ok(cr.sel.size() == sq.team("*A").size() and sq._all_label() == "TEAM A", "hold ALL, pick TEAM A (%s)" % str(cr.sel.keys()))
 			sq.ui_hold("card:*all")
-			ok(sq._all_label() == "TEAM B", "hold again: team B")
+			sq.ui_press("opt:2")
+			ok(sq._all_label() == "TEAM B", "hold again, pick TEAM B")
 			tap(45, card("*all"))
 		235:
 			ok(cr.sel.size() == mark["n"], "ALL from a mix: everyone")
@@ -143,11 +160,11 @@ func _process(_d):
 			hud.close_ring()
 			ok(String(cr._then.get("Mira", "")) == "guard", "Guard from the ring (%s)" % cr._then.get("Mira", ""))
 			mark["fire"] = String(cb.crew_fire)
-			tap(49, chip("fire"))
+			choose(49, "fire")
 		268:
 			ok(String(cb.crew_fire) != mark["fire"], "FIRE chip: %s -> %s" % [mark["fire"], cb.crew_fire])
 			mark["form"] = String(cr.form)
-			tap(50, chip("form"))
+			choose(50, "form")
 		271:
 			ok(String(cr.form) != mark["form"], "FORM chip: %s -> %s" % [mark["form"], cr.form])
 			cr.press("crew_pick:none")
@@ -155,7 +172,7 @@ func _process(_d):
 		273:
 			snap("one")
 			ok(sq.one_picked() == "Rook" and sq.detail_r.size.x > 0.0, "one face picked: the details strip shows")
-			tap(51, chip("stance"))
+			choose(51, "stance", "sneak")
 		276:
 			ok(String(cr.stance_of.get("Rook", "relaxed")) == "sneak", "STANCE chip: picked ones to sneak")
 			mark["team"] = sq.fteam("Mira")
@@ -169,7 +186,7 @@ func _process(_d):
 			cr.press("crew_pick:Mira")
 		299:
 			ok(chip("team").x > 0.0, "one picked: a TEAM chip")
-			tap(53, chip("team"))
+			choose(53, "team")
 		302:
 			ok(sq.fteam("Mira") != mark["team"], "TEAM chip: Mira to the other fire team (%s -> %s)" % [mark["team"], sq.fteam("Mira")])
 			# the rover: Kaia alone, tap the Burro

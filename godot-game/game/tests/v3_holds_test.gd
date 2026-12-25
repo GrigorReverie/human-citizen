@@ -81,10 +81,12 @@ func _process(_d):
 			touch(2, btn("items"), true)
 			touch(2, btn("items"), false)
 		62:
-			ok(main.torch_off == mark["torch"], "tap ITEMS: the last item again (torch back)")
+			ok(hud.device.is_open() and hud.device.tab == "kit" and hud.device.kit_focus == "me", "tap ITEMS: his own inventory opens")
+			hud.device.close()
+		63:
 			touch(3, btn("mode"), true)
 			touch(3, btn("mode"), false)
-		64:
+		65:
 			ok(String(main.play.combat.status) == "sneak", "tap MODE: sneak")
 			ok(h._btn("mode")["label"] == "SNEAK", "... the button says so")
 			touch(3, btn("mode"), true)
