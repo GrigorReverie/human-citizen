@@ -16,7 +16,7 @@ extends RefCounted
 ## look for new cover when someone gets round their side.
 
 const SPACE := 3.0               ## m between two people's spots
-const LEASH := 17.0              ## m from the captain (nobody fights a fight of their own)
+const LEASH := 15.0              ## m from the captain (nobody fights a fight of their own)
 const RUN_S := 7.0               ## a bound that takes longer than this counts as done
 const FIRE_S := Vector2(2.2, 3.6)  ## s both pairs shoot between two bounds
 const BURST_GAP := 0.34          ## s between the shots of a burst
@@ -72,7 +72,7 @@ func _node(nm: String) -> Node3D:
 
 
 func reach() -> float:
-	return cb.RANGE * cb.range_k()
+	return cb.fire_range()
 
 
 func _man(nm: String) -> Dictionary:
@@ -137,7 +137,7 @@ func spot(me: Vector2, foe: Vector2, foe_st: int, want: Vector2, taken: Array, k
 		if off != null and at.distance_to(off) < 3.0:
 			s += 6.0
 		if wide > 0.0 and lane != null:               # going round means round: good cover nearly in front of them won't do
-			s += maxf(0.0, wide - absf(((lane as Vector2) - foe).angle_to(at - foe))) * 14.0
+			s += maxf(0.0, wide - absf(((lane as Vector2) - foe).angle_to(at - foe))) * 24.0
 		if lane != null:                              # not between the captain and what he shoots at
 			var ab: Vector2 = foe - (lane as Vector2)
 			var t: float = (at - lane).dot(ab) / maxf(ab.length_squared(), 0.01)
@@ -694,10 +694,10 @@ func raider(r: Dictionary, delta: float) -> void:
 		var ang: float = cb._rng.randf_range(0.3, 0.95) * (1.0 if cb._rng.randf() < 0.5 else -1.0)
 		var dist := clampf(reach() * 0.78, 6.5, 12.5)
 		if back:
-			dist = minf(me.distance_to(foe) + 4.0, 17.0)
+			dist = minf(me.distance_to(foe) + 4.0, 13.0)
 			ang *= 0.6
 		elif first:
-			dist = clampf(me.distance_to(foe), 7.0, 14.0)
+			dist = clampf(me.distance_to(foe), 7.0, 11.0)
 			ang = 0.0
 		elif not cb.supp.has(r["id"]) and float(r["sided"]) <= 0.0:
 			dist *= 0.86                                      # nobody keeps their head down: they push up

@@ -7,16 +7,16 @@ extends Node
 ## the camp, Cobb walks the sentry beat, Tarn hauls salvage from the wreck by day, Ruk keeps the fire. They sit round
 ## the fire at night (looking in, so a quiet captain can get close), and only ever react to him on foot.
 ##
-## Being seen (Version 2's Watcher + Cover): a 120 degree view, 75 m by day, shorter at night unless his torch is on;
+## Being seen (Version 2's Watcher + Cover): a 110 degree view, 28 m by day (14 m when he crouches), shorter at night unless his torch is on;
 ## standing / kneeling are seen x1.0 / x0.62; cover between him and them (the camp's crates, sheets and rubble, the
-## lie of the land, trees) hides him; noise from running reaches 16 m. Notice builds while he is seen and fades when not.
+## lie of the land, trees) hides him; noise from running reaches 12 m. Notice builds while he is seen and fades when not.
 ## When they have noticed him:
 ##   - gun away (RELAXED or SNEAK) and no shots fired yet: a WARNING ("That's close enough, spacer."); closer than
 ##     10 m, staying, or drawing on them turns it into a fight; walking off (32 m) ends it
 ##   - COMBAT, or once shooting has started: they take cover behind the nearest crate and fire (Version 2: inside their
-##     view and 16 m x night x how well they see him, every 1.4 s, 0.38 x seen to hit, cover blocks the line)
+##     view and 12 m x night x how well they see him, every 1.4 s, 0.38 x seen to hit, cover blocks the line)
 ## His gun (Grigor 12-15: "the character shoots automatically when I aim within a 20 degree cone at an enemy"): in
-## COMBAT he fires by himself at the nearest raider inside a 20 degree cone of where he faces, 16 m, every 0.9 s,
+## COMBAT he fires by himself at the nearest raider inside a 20 degree cone of where he faces, 12 m, every 0.9 s,
 ## 0.5 to hit (x0.6 moving, x0.6 when they're in cover); needs the Kestrel sidearm in his pack, 12 rounds a
 ## magazine, a new magazine from the pack takes 1.5 s. Standing still in COMBAT next to cover he crouches behind it.
 ## Three hits and a raider YIELDS (kneels, drops the gun: no death animations in this look, and Lili wanted them to
@@ -39,13 +39,21 @@ const ShotFx := preload("res://pixel/play/v3_shot_fx.gd")         # flash, round
 
 const CAMP := Vector2(1185, -150)
 const LEAVE_TO := Vector2(1420, -430)
-const RANGE := 16.0
-const SIGHT := 75.0
+## The distances of a fight, all in one place (Grigor 12-25: "The distance for field of view and engaging on combat is a bit
+## too far"). Shots reach what an upright phone shows beside him; the raiders' eyes reach about two screens' width.
+const RANGE := 12.0                 ## m anyone shoots at (was 16)
+const RANGE_NIGHT := 0.72           ## the dark shortens it no further than this
+const SIGHT := 28.0                 ## m a raider makes out someone upright by day (was 75)
+const SIGHT_LOW := 14.0             ## ... someone crouched
+const SIGHT_FLAT := 9.0             ## ... someone lying down
+const EARS := 12.0                  ## m a run is heard
+const DRAWN_R := 18.0               ## m a drawn gun is noticed at once
 const VIEW_HALF := 55.0
 const HIT_CAPTAIN := 0.38
 const HIT_RAIDER := 0.10            ## a crew member's chance per round (they fire bursts since 12-24)
 const HIT_CREW_BY := 0.22           ## a raider's chance per round against a crew member
-const SEE_CREW := 45.0              ## m at which the squad makes out a raider with a clear line (sees())
+const SEE_CREW := 45.0              ## m at which he and the squad make out a raider with a clear line (sees())
+const SEE_SCOUT := 90.0             ## the scout sees much further (Grigor 12-25, a scout spotting most of them: "That's how I want it")
 const CAP_HIT := 0.5
 const CONE_HALF := 10.0
 const COSTS := 1.4
@@ -58,8 +66,8 @@ const BACK_AFTER_H := 72.0
 const STANCE_H := [1.8, 1.1, 0.45]
 const STANCE_SEEN := [1.0, 0.62, 0.36]
 const STANCE_NOISE := [1.0, 0.45, 0.2]
-const WARN_R := 10.0
-const WARN_END := 32.0
+const WARN_R := 8.0
+const WARN_END := 26.0
 const AWAKE_R := 320.0
 ## Wren: who they are, what they do, how they look (skin, hair, jacket, pants, harness)
 const CREW := [
@@ -283,6 +291,16 @@ func range_k() -> float:
 	return 1.0 - 0.45 * float(main.night)
 
 
+## m anyone shoots at right now
+func fire_range() -> float:
+	return RANGE * maxf(range_k(), RANGE_NIGHT)
+
+
+## m a raider's eyes reach by day for someone in this stance
+func sight_for(st: int) -> float:
+	return [SIGHT, SIGHT_LOW, SIGHT_FLAT][clampi(st, 0, 2)]
+
+
 func torch_on() -> bool:
 	var l = main.get("lights")
 	if l == null or l.torch == null:
@@ -499,6 +517,7 @@ func _frame(delta: float, since: float) -> void:
 ## Grigor 12-24: "When the phone is on vertical, it's hard to see to the side where the enemy is." In a fight the view leans
 ## so he and the ones shooting at them are both on screen, as far as it takes and no further (sideways the screen is wide:
 ## it barely moves), and widens a little when they are on both sides. No arrows. His own two-finger look always wins.
+const VIEW_R := 24.0                ## m: an enemy further off than this does not pull the view
 const EDGE := 3.2                   ## m kept free between a person and the screen's edge
 const WIDEST := 1.3                 ## x the normal view at most
 var _view_t := 0.0
@@ -523,7 +542,7 @@ func _fight_view(delta: float) -> void:
 	if on:
 		for r in alive():
 			var d: Vector2 = Vector2((r["node"] as Node3D).position.x, (r["node"] as Node3D).position.z) - _cap2()
-			if r["state"] != "alert" or d.length() > RANGE * 1.6:
+			if r["state"] != "alert" or d.length() > VIEW_R:
 				continue
 			lo = minf(lo, d.dot(across))
 			hi = maxf(hi, d.dot(across))
@@ -629,16 +648,16 @@ func _raider(r: Dictionary, delta: float) -> void:
 	var seen_now := false
 	if cap.visible and not (play.get("body") != null and play.body.dead):
 		var c := evaluate(cp, captain_stance(), _cap_v, n.position)
-		var range_now: float = SIGHT * float(c["sight"]) * (1.15 if torch_on() and main.night > 0.3 else 1.0)
+		var range_now: float = sight_for(captain_stance()) * float(c["sight"]) * (1.15 if torch_on() and main.night > 0.3 else 1.0)
 		if fwd.dot(to.normalized()) > 0.5 and dist < range_now and not blocked(n.position + Vector3(0, 1.6, 0), cp, STANCE_H[captain_stance()]):
 			var sig: float = float(c["seen"]) * (1.0 - dist / range_now)
 			if sig > 0.06:
 				rate += sig * 1.8
 				seen_now = true
-		if dist < float(c["noise"]) * 16.0:
+		if dist < float(c["noise"]) * EARS:
 			rate += 0.6
 			seen_now = true
-		if status == "combat" and dist < 25.0 and seen_now:
+		if status == "combat" and dist < DRAWN_R and seen_now:
 			rate += 0.8                     # a drawn gun is noticed fast
 	if rate < 0.02 and plan != null:
 		var spy := _plan_noticed(r)
@@ -671,7 +690,7 @@ func _raider(r: Dictionary, delta: float) -> void:
 			r["state"] = "calm"
 			r["notice"] = 0.4
 			_say(r, "calm", true)
-		elif float(r["warned"]) > 7.0 and dist < 18.0:
+		elif float(r["warned"]) > 7.0 and dist < 16.0:
 			r["warned"] = -6.0
 			_say(r, "warn2", true)
 	elif st == "alert" and float(r["unseen"]) > 40.0:
@@ -938,7 +957,7 @@ func aimable(r: Dictionary) -> bool:
 		return false
 	var cap: Node3D = main.captain
 	var n: Node3D = r["node"]
-	var reach := RANGE * (maxf(range_k(), 0.85) if torch_on() else range_k())
+	var reach := maxf(fire_range(), RANGE * 0.85 if torch_on() else 0.0)
 	return in_view(cap.global_position, cap.facing, n.position, reach) \
 		and not blocked(cap.global_position + Vector3(0, 1.4 if captain_stance() == 0 or status == "combat" else 0.9, 0), n.position, STANCE_H[_stance_of(r)])
 
@@ -1130,11 +1149,12 @@ func sees(id: String) -> Array:
 		return out
 	var n: Node3D = r["node"]
 	var far := SEE_CREW * range_k()
+	var scout := SEE_SCOUT * range_k()
 	if main.captain.visible and main.captain.global_position.distance_to(n.position) < far and not blocked(main.captain.global_position + Vector3(0, 1.6, 0), n.position, STANCE_H[_stance_of(r)]):
 		out.append("_cap")
 	for nm in _crew_out():
 		var cn: Node3D = play.crew.node_of(nm)
-		if cn.global_position.distance_to(n.position) < far and not blocked(cn.global_position + Vector3(0, 1.6, 0), n.position, STANCE_H[_stance_of(r)]):
+		if cn.global_position.distance_to(n.position) < (scout if nm == "Kaia" else far) and not blocked(cn.global_position + Vector3(0, 1.6, 0), n.position, STANCE_H[_stance_of(r)]):
 			out.append(nm)
 	return out
 
@@ -1146,10 +1166,10 @@ func foe_of(nm: String) -> String:
 
 ## a raider notices someone the plan has sent out. The plan map shows these same rules (Grigor 12-24: "how would sneaking
 ## work ... what stuff on the map obstructs field of view and provide cover"): inside their 110 degree view, upright people
-## are noticed within 34 m, crouched ones within 16 m (x the night), cover and land in between hide them, brush hides the
+## are noticed within 28 m, crouched ones within 14 m (x the night), cover and land in between hide them, brush hides the
 ## crouched; behind their back they hear someone running within 12 m and someone crouched within 3 m. About 0.9 s.
-const SPOT_UP := 34.0
-const SPOT_LOW := 16.0
+const SPOT_UP := SIGHT
+const SPOT_LOW := SIGHT_LOW
 const HEAR_RUN := 12.0
 const HEAR_LOW := 3.0
 func _plan_noticed(r: Dictionary) -> Dictionary:
@@ -1189,7 +1209,7 @@ func _plan_spot(r: Dictionary) -> Dictionary:
 
 ## how they cover ground: run | walk | sneak (V3Crew._step asks)
 func crew_pace(nm: String) -> String:
-	if plan != null and plan.has_method("pace") and plan.goal(nm) != null:
+	if plan != null and plan.has_method("pace") and plan_has(nm):      # (also for the last steps to their cover)
 		var p := String(plan.pace(nm))
 		return "sneak" if p == "low" else p
 	return "run"
@@ -1314,8 +1334,8 @@ func cones() -> Array:
 	for r in raiders:
 		if not (r["state"] in ["calm", "warn", "alert"]) or not (r["node"] as Node3D).visible:
 			continue
-		out.append({"pos": (r["node"] as Node3D).position, "facing": _fwd(r), "half": VIEW_HALF, "reach": SIGHT * range_k(),
-			"fire": RANGE * range_k(), "state": r["state"], "notice": clampf(float(r["notice"]), 0.0, 1.0)})
+		out.append({"pos": (r["node"] as Node3D).position, "facing": _fwd(r), "half": VIEW_HALF, "reach": sight_for(captain_stance()) * range_k(),      # (they shorten when he goes low: what he sees is what counts)
+			"fire": fire_range(), "state": r["state"], "notice": clampf(float(r["notice"]), 0.0, 1.0)})
 	return out
 
 
@@ -1477,7 +1497,7 @@ func in_fight() -> bool:
 		if r["state"] != "alert":
 			continue
 		var p := Vector2((r["node"] as Node3D).position.x, (r["node"] as Node3D).position.z)
-		if p.distance_to(_cap2()) < 60.0:
+		if p.distance_to(_cap2()) < 45.0:
 			return true
 		if plan != null:                     # he stays back and watches: it is still his fight
 			for nm in _crew_out():
@@ -1511,7 +1531,7 @@ func _pick_target() -> void:
 		target_id = ""
 		return
 	var cur := _raider_by(target_id)
-	var reach := RANGE * maxf(range_k(), 0.7) * 1.3
+	var reach := fire_range() * 1.3
 	if not cur.is_empty() and cur["state"] in ["calm", "warn", "alert"]:
 		var cn: Node3D = cur["node"]
 		if Vector2(cn.position.x, cn.position.z).distance_to(_cap2()) < reach:

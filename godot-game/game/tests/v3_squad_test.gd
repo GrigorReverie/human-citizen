@@ -226,7 +226,12 @@ func _process(_d):
 		740:
 			ok(sq.covers.size() > 0, "cover markers by the rocks (%d)" % sq.covers.size())
 			snap("command_fight")
-			var vn: Node3D = cb._raider_by("ruk")["node"]
+			var rk: Dictionary = cb._raider_by("ruk")      # the fight may have had him give up or off screen by now: stand him up in view
+			rk["state"] = "alert"
+			rk["hp"] = 3
+			var vn: Node3D = rk["node"]
+			var by: Vector3 = main.captain.position + Vector3(4.5, 0, -3.5)
+			vn.position = Vector3(by.x, main.ground.height_at(by.x, by.z), by.z)
 			tap(57, sp(vn.global_position + Vector3(0, 0.9, 0)))
 		743:
 			ok(cb.target_id == "ruk" and cb.tactic == "attack", "tap a raider: his aim locks, the squad attacks (%s, %s)" % [cb.target_id, cb.tactic])

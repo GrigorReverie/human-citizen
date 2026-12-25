@@ -46,13 +46,13 @@ var _since := 0.0
 var _rest := 0.0
 var _look := 0.0
 var _sees := {}                      # "name|id" -> a clear line between them
-var _reach := 16.0
+var _reach := 12.0
 
 
 func _init(r: V3PlanRun) -> void:
 	run = r
 	cb = r.combat()
-	_reach = cb.RANGE * cb.range_k()
+	_reach = cb.fire_range()
 	last = r.used() - 1
 	var steps := r.steps()
 	for n in r.people():
