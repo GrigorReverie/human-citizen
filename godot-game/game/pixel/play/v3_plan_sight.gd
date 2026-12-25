@@ -25,6 +25,8 @@ var run: V3PlanRun
 var solids: Array = []                # [{pos, r, h, kind, pts: PackedVector2Array (world), rect?}]
 var bushes: Array = []                # [Vector2]
 var _at := Vector2.INF
+var blocks: Array = []                # what stops a look: the solids, with each log or wood pile as its round pieces
+var _shapes := {}                     # a thing -> its outline
 var _covers: Array = []               # covers(), and what it was worked out for
 var _covers_of := ""
 var _fans := {}                       # who|stance -> {pos, face, fan}
@@ -45,6 +47,7 @@ func find(at: Vector2, again := false) -> void:
 		return
 	_at = at
 	solids = []
+	blocks = []
 	bushes = []
 	_fans = {}
 	_covers_of = ""
@@ -54,9 +57,16 @@ func find(at: Vector2, again := false) -> void:
 		for c in cb.cover:
 			_round(c["pos"], c["r"], c["h"], "box")
 	var props = run.play.props
+	var things := {}                                 # logs, wood piles, camp gear: many round pieces each (v3_props.gd)
 	if props != null:
 		for e in props.near(at, reach):
 			if at.distance_to(e["pos"]) > reach:
+				continue
+			if e.get("body", false):
+				var key: String = (e["fkey"] as String).get_slice("#", 0)
+				if not things.has(key):
+					things[key] = []
+				things[key].append(e)
 				continue
 			if e["cls"] in ["rock", "trunk"]:
 				_round(e["pos"], e["r"], e["h"], e["cls"])
@@ -67,6 +77,85 @@ func find(at: Vector2, again := false) -> void:
 		if at.distance_to(rc.get_center()) < reach:
 			solids.append({"pos": rc.get_center(), "r": rc.size.length() * 0.5, "h": 9.0, "kind": "wall", "rect": rc,
 				"pts": PackedVector2Array([rc.position, Vector2(rc.end.x, rc.position.y), rc.end, Vector2(rc.position.x, rc.end.y)])})
+	blocks = solids.duplicate()
+	for key in things:
+		_thing(key, things[key])
+
+
+## one thing made of round pieces: drawn, searched and hidden behind as a whole, looked past piece by piece
+func _thing(key: String, es: Array) -> void:
+	var box := Rect2(es[0]["pos"], Vector2.ZERO)
+	var h := 0.0
+	for e in es:
+		box = box.expand(e["pos"])
+		h = maxf(h, e["h"])
+		blocks.append({"pos": e["pos"], "r": e["r"], "h": e["h"], "kind": "part"})
+	var mid := box.get_center()
+	if solids.any(func(b): return b["kind"] == "wall" and (b["rect"] as Rect2).has_point(mid)):
+		return                                         # the map shows it already, as that wall or building
+	var r := 0.0
+	for e in es:
+		r = maxf(r, mid.distance_to(e["pos"]) + float(e["r"]))
+	key += "#%d" % es.size()
+	if not _shapes.has(key):
+		_shapes[key] = outline(es)
+	for pts in _shapes[key]:
+		solids.append({"pos": mid, "r": r, "h": h, "kind": "thing", "pts": pts, "parts": es, "first": pts == _shapes[key][0]})
+
+
+## the outline(s) of round pieces: the simple shape round all of them, or their true edge when that would cover open ground
+static func outline(es: Array) -> Array:
+	var all := PackedVector2Array()
+	var union: Array = []
+	for e in es:
+		var o := PackedVector2Array()
+		for i in 8:
+			o.append((e["pos"] as Vector2) + Vector2.from_angle(TAU * (i + 0.5) / 8) * maxf(float(e["r"]) * 1.12, 0.35))
+		all.append_array(o)
+		# joined with every shape so far that it touches
+		var rest: Array = []
+		for u in union:
+			var m := Geometry2D.merge_polygons(o, u).filter(func(q): return not Geometry2D.is_polygon_clockwise(q))
+			if m.size() == 1:
+				o = m[0]
+			else:
+				rest.append(u)
+		union = rest + [o]
+	var hull := Geometry2D.convex_hull(all)
+	hull.remove_at(hull.size() - 1)                  # it repeats the first point
+	var area := 0.0
+	for u in union:
+		area += _area(u)
+	return [hull] if _area(hull) < area * 1.35 else union
+
+
+static func _area(p: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in p.size():
+		a += p[i].cross(p[(i + 1) % p.size()])
+	return absf(a) * 0.5
+
+
+## metres from a point to the edge of this thing (below zero = in it)
+static func gap(b: Dictionary, p: Vector2) -> float:
+	var d := p.distance_to(b["pos"]) - float(b["r"])
+	if b["kind"] == "thing" and d < 12.0:
+		d = INF
+		for e in b["parts"]:
+			d = minf(d, p.distance_to(e["pos"]) - float(e["r"]))
+	return d
+
+
+## metres from its middle to its edge this way
+static func edge(b: Dictionary, way: Vector2) -> float:
+	if b["kind"] != "thing" or way == Vector2.ZERO:
+		return b["r"]
+	var out := 0.0
+	for e in b["parts"]:
+		var d: Vector2 = e["pos"] - b["pos"]
+		if absf(d.cross(way)) < float(e["r"]) + 0.4:
+			out = maxf(out, d.dot(way) + float(e["r"]))
+	return out
 
 
 func _round(p: Vector2, r: float, h: float, kind: String) -> void:
@@ -135,7 +224,7 @@ func fan(who: String, pos: Vector2, face: Vector2, low: bool) -> PackedVector3Ar
 			rise = maxf(rise, h / s)
 			s += 3.0
 		out.append(Vector3(end, end, end))
-	for b in solids:
+	for b in blocks:
 		var d: Vector2 = b["pos"] - pos
 		var L := d.length()
 		var r: float = b["r"]
@@ -204,12 +293,13 @@ func behind(b: Dictionary) -> Vector2:
 			foe = q
 	if foe == Vector2.INF:
 		return b["pos"]
-	return b["pos"] + ((b["pos"] as Vector2) - foe).normalized() * (float(b["r"]) + 0.7)
+	var way := ((b["pos"] as Vector2) - foe).normalized()
+	return b["pos"] + way * (edge(b, way) + 0.7)
 
 
 ## can someone crouch behind this? (walls count as walls, not as cover to go to)
 static func usable(b: Dictionary) -> bool:
-	return float(b["h"]) >= 1.1 and b["kind"] != "wall" and float(b["r"]) >= 0.5
+	return float(b["h"]) >= 1.1 and b["kind"] != "wall" and float(b["r"]) >= 0.5 and b.get("first", true)
 
 
 ## all the cover round here with room to stand behind it: [{b, way}], way = towards the side the raiders can't see
@@ -235,7 +325,7 @@ func covers() -> Array:
 func cover_at(p: Vector2, far: float, taken := []) -> Variant:
 	var best = null
 	for b in solids:
-		var d := p.distance_to(b["pos"]) - float(b["r"])
+		var d := gap(b, p)
 		if d < far and usable(b) and not b in taken:
 			far = d
 			best = b
