@@ -36,7 +36,6 @@ func _process(_d: float) -> bool:
 		print("pad_snap fails=%d" % fails)
 		quit(1 if fails else 0)
 	if stage == 1 and (f - t0) % 90 == 0:
-		print("ST landing=%s pending=%s pos=%s y=%.1f gy=%.1f mode=%s gear=%.2f snap=%s" % [main._landing, main._land_pending, main.core.pos, main.core.y, main.ground.height_at(main.core.pos.x, main.core.pos.y), main.core.mode, main.ship.gear, main._pad_snap])
 	if f - t0 > 900 and stage == 1:
 		ok(false, "landed in time")
 		quit(1)

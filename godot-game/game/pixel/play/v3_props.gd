@@ -116,6 +116,7 @@ const HIDE := {"sage_bush": 0.5, "dead_shrub": 0.35, "dry_grass": 0.3, "berry_bu
 var main: Node3D
 var play: Node
 var grid := {}                      # Vector2i cell -> Array of entries
+var pgrid := {}                     # Vector2i cell -> true-outline pieces (kept apart so blocks() never walks them one by one)
 var solids_n := 0
 var flat := {}                      # "id@x,z" (dm) -> game hour it was flattened
 var _seen := {}                     # chunk key -> chunk node instance id the grid was built from
@@ -125,6 +126,8 @@ var _bent: Array = []               # entries pressed down by the rover, standin
 var _t := 0.0
 var _rec_t := 0.0
 var _dirty := false
+var bgrid := {}                     # Vector2i cell -> true-outline groups touching it (blocks() reads one per thing, then its pieces)
+var _groups := {}                   # chunk key -> [[cells], group]
 var _parts := {}                    # "id|flip" -> [[Vector2 offset, r, h], ...] at scale 1 (true outline pieces)
 
 
@@ -174,12 +177,20 @@ func _drop(k) -> void:
 	if not _bent.is_empty():
 		_bent = _bent.filter(func(e): return not (typeof(e["k"]) == typeof(k) and e["k"] == k))
 	for c in cells:
-		var l: Array = grid.get(c, [])
-		for i in range(l.size() - 1, -1, -1):
-			if typeof(l[i]["k"]) == typeof(k) and l[i]["k"] == k:       # keys are Strings or Vector2i
-				l.remove_at(i)
-		if l.is_empty():
-			grid.erase(c)
+		for gd in [grid, pgrid]:
+			var l: Array = gd.get(c, [])
+			for i in range(l.size() - 1, -1, -1):
+				if typeof(l[i]["k"]) == typeof(k) and l[i]["k"] == k:       # keys are Strings or Vector2i
+					l.remove_at(i)
+			if l.is_empty():
+				gd.erase(c)
+	for gc in _groups.get(k, []):
+		for c in gc[0]:
+			var bl: Array = bgrid.get(c, [])
+			bl.erase(gc[1])
+			if bl.is_empty():
+				bgrid.erase(c)
+	_groups.erase(k)
 
 
 func _add(pcs, k) -> void:
@@ -255,6 +266,8 @@ func _add_body(id: String, d: Dictionary, p3: Vector3, sc: float, mmi, idx: int,
 		var r0 := float(d.get("footprint_r", 0.4)) * sc
 		parts = [[Vector2.ZERO, r0 / maxf(sc, 0.01), _real_h(d)]]
 	var real := (float(CLASS[id][2]) if CLASS.has(id) else _real_h(d)) * sc      # cover no higher than the thing really is
+	var packed := PackedVector3Array()
+	var reach := 0.0
 	for i in parts.size():
 		var pt: Array = parts[i]
 		var off: Vector2 = pt[0] * sc
@@ -264,11 +277,29 @@ func _add_body(id: String, d: Dictionary, p3: Vector3, sc: float, mmi, idx: int,
 		var e := {"id": id, "cls": cls, "pos": pos, "y": p3.y, "r": float(pt[1]) * sc, "h": h if (h >= 0.5 and cls == "rock") else 0.0,
 			"hide": 0.0, "mmi": null, "idx": -1, "fkey": "%s@%d,%d#%d" % [id, roundi(p3.x * 10.0), roundi(p3.z * 10.0), i],
 			"k": k, "cell": c, "body": true}
-		if not grid.has(c):
-			grid[c] = []
-		grid[c].append(e)
+		if not pgrid.has(c):
+			pgrid[c] = []
+		pgrid[c].append(e)
 		mine.append(e)
 		solids_n += 1
+		packed.append(Vector3(pos.x, pos.y, float(e["r"])))
+		reach = maxf(reach, off.length() + float(e["r"]))
+	# one group per thing for blocks(): a bounding circle, then its pieces only when a point is inside it
+	var g := {"pos": Vector2(p3.x, p3.z), "r": reach, "cls": cls, "parts": packed}
+	var pad := reach + 1.2
+	var c0 := cell_of(p3.x - pad, p3.z - pad)
+	var c1 := cell_of(p3.x + pad, p3.z + pad)
+	var cells := []
+	for cx in range(c0.x, c1.x + 1):
+		for cz in range(c0.y, c1.y + 1):
+			var cc := Vector2i(cx, cz)
+			if not bgrid.has(cc):
+				bgrid[cc] = []
+			bgrid[cc].append(g)
+			cells.append(cc)
+	if not _groups.has(k):
+		_groups[k] = []
+	_groups[k].append([cells, g])
 	return true
 
 
@@ -321,6 +352,9 @@ func near(p: Vector2, reach := CELL) -> Array:
 			var l = grid.get(c + Vector2i(dx, dz))
 			if l != null:
 				out.append_array(l)
+			var lp = pgrid.get(c + Vector2i(dx, dz))
+			if lp != null:
+				out.append_array(lp)
 	return out
 
 
@@ -335,10 +369,21 @@ func blocks(p: Vector3, who := "walk") -> bool:
 				continue
 			for e in l:
 				var cl: String = e["cls"]
-				if cl == "brush" or ((cl == "cactus" or cl == "small") and who == "drive"):
+				if cl == "brush" or (cl == "cactus" and who == "drive"):
 					continue
 				var pad := BODY_R if who == "walk" else 1.0     # the rover asks for its nose point: half its width
 				if p2.distance_to(e["pos"]) < float(e["r"]) + pad:
+					return true
+	var bl = bgrid.get(c)
+	if bl != null:
+		var pad2 := BODY_R if who == "walk" else 1.0
+		for g in bl:
+			if g["cls"] == "small" and who == "drive":
+				continue
+			if p2.distance_to(g["pos"]) > float(g["r"]) + pad2:
+				continue
+			for q in (g["parts"] as PackedVector3Array):
+				if p2.distance_to(Vector2(q.x, q.y)) < q.z + pad2:
 					return true
 	return false
 
@@ -360,13 +405,14 @@ func cover_along(a: Vector2, b: Vector2) -> Array:
 	var n := int(ceil(L / (CELL * 0.75))) + 1
 	for i in n + 1:
 		var q := a.lerp(b, float(i) / float(n))
-		var l = grid.get(cell_of(q.x, q.y))
-		if l == null:
-			continue
-		for e in l:
-			if float(e["h"]) > 0.0 and not got.has(e["fkey"]):
-				got[e["fkey"]] = true
-				out.append(e)
+		for gd in [grid, pgrid]:
+			var l = gd.get(cell_of(q.x, q.y))
+			if l == null:
+				continue
+			for e in l:
+				if float(e["h"]) > 0.0 and not got.has(e["fkey"]):
+					got[e["fkey"]] = true
+					out.append(e)
 	return out
 
 
@@ -458,6 +504,9 @@ func load_state(d) -> void:
 	if typeof(d) == TYPE_DICTIONARY and d.get("flat") is Dictionary:
 		flat = d["flat"]
 		grid.clear()
+		pgrid.clear()
+		bgrid.clear()
+		_groups.clear()
 		_seen.clear()
 		_by_chunk.clear()
 		_bent.clear()

@@ -23,8 +23,8 @@ func _process(_d: float) -> bool:
 		return false
 	var pr = main.play.props
 	var by := {}
-	for c in pr.grid:
-		for e in pr.grid[c]:
+	for c in pr.pgrid:
+		for e in pr.pgrid[c]:
 			if e.has("body"):
 				if not by.has(e["id"]):
 					by[e["id"]] = []
@@ -63,8 +63,8 @@ func _process(_d: float) -> bool:
 		ok(pr.cover_near(e0["pos"], 2.0).size() > 0, "the log counts as cover")
 	var chair: Array = by.get("cmp_chair", []) + by.get("cmp_stove", [])
 	var smalls := 0
-	for c in pr.grid:
-		for e in pr.grid[c]:
+	for c in pr.pgrid:
+		for e in pr.pgrid[c]:
 			if e["cls"] == "small":
 				smalls += 1
 				var alone := true
@@ -80,8 +80,8 @@ func _process(_d: float) -> bool:
 	print("  pieces per mossy log %.1f" % per)
 	ok(logs.is_empty() or logs.all(func(e): return e["h"] <= 0.6 * 1.3), "a log's cover is no higher than the log")
 	var fire_free := true
-	for c in pr.grid:
-		for e in pr.grid[c]:
+	for c in pr.pgrid:
+		for e in pr.pgrid[c]:
 			if e["id"] in ["gnd_firering", "gnd_mud", "gnd_pebbles", "for_bridge_ns", "crk_jetty", "pine_litter", "wreck_sos"]:
 				fire_free = false
 	ok(fire_free, "ground marks, bridges and jetties stay walkable")
