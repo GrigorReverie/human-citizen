@@ -480,7 +480,7 @@ func _about(p: Vector2) -> String:
 		return f["name"] + (" walks the dotted round" if not f["round"].is_empty() else (" was last seen here" if not f["seen"] else " stays round here"))
 	var w := s2w(p)
 	for b in _solids:
-		if w.distance_to(b["pos"]) < float(b["r"]) + V3Style.pt(6) / ppm:
+		if V3PlanSight.gap(b, w) < V3Style.pt(6) / ppm:
 			return "Tall: hides anyone behind it" if b["h"] >= V3PlanSight.TALL else ("Low: hides you only when crouched" if b["h"] >= V3PlanSight.HIDES else "Too low to hide behind")
 	if run.sight.bushes.any(func(b): return w.distance_to(b) < 1.5):
 		return "Bushes hide you while crouched"
@@ -923,7 +923,7 @@ func _see(k: int) -> void:
 				break
 			top = maxf(top, (h - y0) / s)
 			s += 7.0
-	for b in _solids:
+	for b in run.sight.blocks:
 		if b["h"] < V3PlanSight.TALL:
 			continue
 		var d: Vector2 = b["pos"] - o
@@ -1150,8 +1150,16 @@ func _draw_covers(c) -> void:
 		var s := w2s(b["pos"])
 		if not all.has_point(s):
 			continue
-		var r := maxf((float(b["r"]) + 0.7) * ppm, pt * 6)
+		var r := maxf((V3PlanSight.edge(b, e["way"]) + 0.7) * ppm, pt * 6)
 		if e["way"] == Vector2.ZERO:
+			if b["kind"] == "thing":
+				for g in Geometry2D.offset_polygon(b["pts"], 0.7, Geometry2D.JOIN_ROUND):
+					var ring := PackedVector2Array()
+					for q in g:
+						ring.append(w2s(q))
+					ring.append(ring[0])
+					c.draw_polyline(ring, V3Style.a(PALE, COVER_FAINT), pt * 1.4)
+				continue
 			c.draw_arc(s, r, 0, TAU, 20, V3Style.a(PALE, COVER_FAINT), pt * 1.4)
 			continue
 		var way := (w2s((b["pos"] as Vector2) + e["way"]) - s).angle()
@@ -1165,12 +1173,13 @@ func _draw_cover(c, p: Vector2) -> void:
 		return
 	var pick = run.sight.cover_at(p, run.TUCK)
 	for b in _solids:
-		if not V3PlanSight.usable(b) or p.distance_to(b["pos"]) > 9.0 + float(b["r"]):
+		if not V3PlanSight.usable(b) or V3PlanSight.gap(b, p) > 9.0:
 			continue
 		var s := w2s(b["pos"])
-		var way := (w2s(run.sight.behind(b)) - s).angle()
+		var to: Vector2 = run.sight.behind(b)
+		var way := (w2s(to) - s).angle()
 		var on := is_same(b, pick)
-		c.draw_arc(s, (float(b["r"]) + 0.7) * ppm, way - 0.95, way + 0.95, 14, V3Style.AMBER if on else PALE, V3Style.unit * (4.0 if on else 2.6))
+		c.draw_arc(s, to.distance_to(b["pos"]) * ppm, way - 0.95, way + 0.95, 14, V3Style.AMBER if on else PALE, V3Style.unit * (4.0 if on else 2.6))
 
 
 ## this phase bright, the ones before and after it faint with their number

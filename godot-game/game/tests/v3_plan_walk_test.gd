@@ -1,6 +1,6 @@
 extends SceneTree
 ## The plan map shows everything nobody can walk through (Grigor 12-25 20:18Z: "in plan, I should be able to see anything
-## that the squad members won't be able to go around"), and it says the same as their feet do (V3Crew._open).
+## that the squad members won't be able to go around"), and it says the same as their feet do (main.walk_open).
 ## godot --headless --fixed-fps 30 --path . -s res://tests/v3_plan_walk_test.gd      AT=1080,-225 for another place
 var main
 var pm: V3Plan
@@ -57,6 +57,14 @@ func _process(_d) -> bool:
 		if w._is[i] == 2 and w._pic[i] == 0 and w._own[i] == 0:
 			bare += 1
 	ok(bare == 0, "every shut cell can be seen (%d not)" % bare)
+	# a log or a wood pile is many round pieces to their feet and one shape on the map, with all its pieces in it
+	var things := pm.run.sight.solids.filter(func(b): return b["kind"] == "thing")
+	var out := 0
+	for b in things:
+		for e in b["parts"]:
+			if not things.any(func(t): return is_same(t["parts"], b["parts"]) and Geometry2D.is_point_in_polygon(e["pos"], t["pts"])):
+				out += 1
+	ok(out == 0, "%d things of many pieces, each drawn whole (%d pieces outside)" % [things.size(), out])
 	if OS.get_environment("AT") == "":
 		ok(w._pic[_cell(w, ValleyMap.WRECK)] == 255, "the wreck is hatched")
 		pm.run.order(["Kaia"], 0, [pm.run.from("Kaia", 0).lerp(ValleyMap.WRECK, 0.5), ValleyMap.WRECK], "cover")
