@@ -73,6 +73,12 @@ var SHOTS := [
 	["air_fr_mid", {"t": "12.3", "at": "1800,-200", "ship_at": "1800,-200", "fly": "1", "falt": "22"}],
 	["air_fr_mid_gem", {"t": "12.3", "at": "1800,-200", "ship_at": "1800,-200", "fly": "1", "falt": "22", "trees": "gem", "tlight": "0"}],
 	["dust_new", {"t": "10.5", "at": "160,-60", "zoom": "24", "rover_at": "120,-60", "rover_h": "0.0", "rgo": "220,-60", "pos": "158,-54"}],
+	["dkgo_specks", {"t": "10.5", "at": "300,-40", "zoom": "40", "rover_at": "300,-40", "rover_h": "0.0", "rgo": "420,-40", "rfollow": "1", "pos": "296,-34"}],
+	["dkgo_clump", {"t": "10.5", "at": "300,-40", "zoom": "40", "rover_at": "300,-40", "rover_h": "0.0", "rgo": "420,-40", "rfollow": "1", "pos": "296,-34", "dust": "clump"}],
+	["dk24_specks", {"t": "10.5", "at": "150,-58", "zoom": "24", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1"}],
+	["dk24_clump", {"t": "10.5", "at": "150,-58", "zoom": "24", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "dust": "clump"}],
+	["dk55_specks", {"t": "10.5", "at": "150,-58", "zoom": "55", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1"}],
+	["dk55_clump", {"t": "10.5", "at": "150,-58", "zoom": "55", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "dust": "clump"}],
 	["dust_old", {"t": "10.5", "at": "160,-60", "zoom": "24", "rover_at": "120,-60", "rover_h": "0.0", "rgo": "220,-60", "pos": "158,-54", "dustpx": "0", "ruts": "0"}],
 	["ruts_new", {"t": "10.5", "at": "150,-58", "zoom": "22", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1"}],
 	["ruts_old", {"t": "10.5", "at": "150,-58", "zoom": "22", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "dustpx": "0", "ruts": "0"}],
@@ -484,6 +490,8 @@ func _process(_d):
 	if f == 12 and SHOTS[i][1].has("rgo") and main.rover:     # rover driven a stretch first (dust, ruts behind her)
 		var gg: PackedStringArray = str(SHOTS[i][1]["rgo"]).split(",")
 		main.rover.drive_to(Vector2(float(gg[0]), float(gg[1])))
+		if SHOTS[i][1].has("rfollow"):
+			main.rig.target = main.rover          # the camera rides along (dust stills while she drives)
 	if f == wait - 2 and SHOTS[i][1].has("rover_at"):
 		for l in main.get_tree().get_nodes_in_group("moving_lamp"):
 			if l.on:

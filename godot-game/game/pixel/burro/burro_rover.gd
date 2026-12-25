@@ -254,7 +254,29 @@ func _make_fx() -> void:
 	_dust.gravity = Vector3(0, 0.25, 0)
 	_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	_dust.emission_box_extents = Vector3(0.6, 0.2, 1.3)
-	if main.opts.get("dustpx", "1") != "0":
+	if main.opts.get("dustpx", "1") != "0" and main.opts.get("dust", "specks") == "specks":
+		# Grigor 12-25 NOTE ("speckles of pixels ... lifting behind the tires and floating in the air and drift with the
+		# wind"; the clumps were "big blobs"): fine grains one or two art pixels across, kicked off both rear tyres, then
+		# floating downwind (pixel/burro/dust_specks.gdshader). Link dust=clump = the 12-24 clumps, dustpx=0 = soft puffs
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://pixel/burro/dust_specks.gdshader")
+		_dust.material_override = sm
+		_dust.amount = 320
+		_dust.lifetime = 3.0
+		_dust.position = Vector3(-2.6, 0.2, 0)
+		_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+		_dust.emission_points = PackedVector3Array([Vector3(0, 0, -1.12), Vector3(0, 0, 1.12), Vector3(-0.2, 0.1, -1.0), Vector3(-0.2, 0.1, 1.0)])
+		_dust.direction = Vector3(-1, 1.1, 0)
+		_dust.spread = 38.0
+		_dust.initial_velocity_min = 0.8
+		_dust.initial_velocity_max = 3.2
+		_dust.damping_min = 1.2
+		_dust.damping_max = 2.4
+		_dust.gravity = Vector3(0, -0.15, 0)
+		_dust.scale_amount_curve = null
+		_dust.set_meta("specks", true)
+		sm.set_shader_parameter("life", 3.0)
+	elif main.opts.get("dustpx", "1") != "0":
 		# Grigor 12-24 ("a bit too 3D", not the pixel art): hard-edged two-tone clumps that thin by dither
 		# (pixel/burro/dust_px.gdshader); link dustpx=0 = the old soft puffs
 		var dm := ShaderMaterial.new()
