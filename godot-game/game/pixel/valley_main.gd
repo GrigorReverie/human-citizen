@@ -1431,6 +1431,33 @@ func _slide(dir: Vector3, step: float) -> void:
 
 
 ## a parked ship or the wreck stands here (its top-down outline, below head height)
+# ------------------------------------------------------------------ Kaia's scan beacon (Grigor 12-25 15:53Z NOTE)
+## plant a beacon at pos (on the ground there); it unfolds over 0.6 s. The squad order (v3_crew.gd) calls these three.
+func scan_beacon(pos: Vector3) -> Node3D:
+	var b: Node3D = load("res://pixel/fx/scan_beacon.gd").new()
+	b.name = "ScanBeacon"
+	add_child(b)
+	b.global_position = Vector3(pos.x, ground.height_at(pos.x, pos.z), pos.z)
+	return b
+
+
+## the scan ring from the beacon nearest pos (about 4 s, out to r metres)
+func scan_ping(pos: Vector3, r: float) -> void:
+	var best: Node3D = null
+	for c in get_children():
+		if c.name.begins_with("ScanBeacon") and c.has_method("ping") and (best == null or c.global_position.distance_to(pos) < best.global_position.distance_to(pos)):
+			best = c
+	if best == null:
+		best = scan_beacon(pos)
+	best.ping(r, 4.0)
+
+
+## she picks it up: it folds away and is gone (nothing stays in the world)
+func scan_beacon_lift(node: Node) -> void:
+	if node != null and is_instance_valid(node) and node.has_method("lift"):
+		node.lift()
+
+
 func _solid(p: Vector3) -> bool:
 	if not scatter.cave_walkable(p.x, p.z):
 		return true
