@@ -240,13 +240,26 @@ func layout() -> void:
 		items.append(["team", "TEAM " + (fteam(one_picked()) if fteam(one_picked()) != "" else "-")])   # tap: A <-> B
 	if ResourceLoader.exists(PLAN_PATH) and _plan_ready():
 		items.append(["plan", "PLAN"])         # the top-down plan map (Grigor 12-24 05:48Z "Go, beside squad command")
+	# chips left to right; a chip that would run into DONE goes up a row (Grigor NOTE 12-25 07:19Z: "The plan button
+	# is obstructed by the done button")
 	var cx := pt * 12
+	var row_y := top - pt * 28
+	var limit := vs.x - pt * 12 - pt * 72 - pt * 8          # DONE's smallest width and a gap
+	var first_row_end := cx
 	for it in items:
 		var w := V3Style.caps_width(String(it[1]), 7.5, 600) + pt * 22
-		chips.append([it[0], it[1], Rect2(Vector2(cx, top - pt * 28), Vector2(w, pt * 28))])
+		if cx + w > limit and cx > pt * 12:
+			if row_y == top - pt * 28:
+				first_row_end = cx
+			cx = pt * 12
+			row_y -= pt * 34
+			limit = vs.x - pt * 12
+		chips.append([it[0], it[1], Rect2(Vector2(cx, row_y), Vector2(w, pt * 28))])
 		cx += w + pt * 6
+		if row_y == top - pt * 28:
+			first_row_end = cx
 	# DONE: bottom right, under the right thumb (Grigor 12-23: BACK up top was too far to reach quickly)
-	var dw := maxf(pt * 72, vs.x - pt * 12 - cx)
+	var dw := maxf(pt * 72, vs.x - pt * 12 - first_row_end)
 	dw = minf(dw, pt * 96)
 	chips.append(["back", "DONE", Rect2(Vector2(vs.x - pt * 12 - dw, top - pt * 34), Vector2(dw, pt * 34))])
 	_cov_t -= hud.get_process_delta_time() / maxf(Engine.time_scale, 0.01)
