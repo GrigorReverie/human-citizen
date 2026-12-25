@@ -135,7 +135,7 @@ func gather() -> void:
 
 # ------------------------------------------------------------------ drawing a way
 ## a drawn line as a walk: points about STEP apart, none inside a rock or wall, a way round where the line crossed one
-## can someone stand here? The one answer the map and the walking share (V3Crew._open)
+## can someone stand here? The one answer the map and the walking share (main.walk_open, v3_walk.gd)
 func open_at(p: Vector2) -> bool:
 	return crew()._open(_v3(p))
 

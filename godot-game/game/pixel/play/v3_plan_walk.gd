@@ -1,7 +1,7 @@
 class_name V3PlanWalk
 extends RefCounted
 ## WHERE NOBODY CAN WALK, for the plan map (Grigor 12-25 20:18Z: "in plan, I should be able to see anything that the squad
-## members won't be able to go around"). It has no rules of its own: every answer is V3Crew._open, the same one their
+## members won't be able to go around"). It has no rules of its own: every answer is main.walk_open (v3_walk.gd), the same one their
 ## walking uses, so the map and their feet agree and whatever starts to block them shows here by itself.
 ##
 ## Asking for every half metre of the view would take a phone seconds, so it looks where things are first: at each thing
