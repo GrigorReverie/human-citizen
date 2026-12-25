@@ -226,8 +226,15 @@ func _walk(f: Dictionary, delta: float, near: bool) -> float:
 			f["wait"] = _rng.randf_range(3.0, 11.0)
 			f["face"] = Vector2(0, 1).rotated(_rng.randf_range(-1.2, 1.2))
 		return WALK
-	# the parked rover is solid (Grigor 12-24): they step round it, along its side, instead of through it
+	# the shared way-finder (pixel/play/v3_walk.gd, Grigor 12-25 20:18Z "path finding for npc"): round stalls, crates,
+	# rocks and walls, planned ahead; the side-step below still handles the rover
 	var dir := to.normalized()
+	if main.has_method("walker") and to.length() > 1.5:
+		var y0: float = main.ground.height_at(p.x, p.y)
+		var aim: Vector3 = main.walker().steer("folk_" + str(f["node"].get_instance_id()), Vector3(p.x, y0, p.y), Vector3(goal.x, y0, goal.y), delta)
+		var ad := Vector2(aim.x - p.x, aim.z - p.y)
+		if ad.length() > 0.05:
+			dir = ad.normalized()
 	var rv = main.get("rover")
 	if rv != null and rv.visible and not rv._checking and rv.has_method("blocks"):
 		var y: float = main.ground.height_at(p.x, p.y)

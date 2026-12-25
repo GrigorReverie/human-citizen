@@ -486,6 +486,10 @@ func _down(i: int, p: Vector2) -> void:
 		if p.x > vsize().x - V3Style.pt(PHOTO_CORNER) and p.y < safe_top + V3Style.pt(PHOTO_CORNER):
 			photo_off()
 		return
+	if squad != null and squad.cmd and not squad.menu.is_empty():
+		t["role"] = "cmdui"                # an open chip list takes the next tap: a choice, or anywhere closes it
+		t["cmdui"] = squad.ui_at(p)
+		return
 	for ti in _toasts.size():
 		if float(_toasts[ti][1]) > 0.15 and (_toasts[ti][2] as Rect2).grow(V3Style.pt(4)).has_point(p):
 			t["role"] = "toast"            # a tap on a message lets it go
