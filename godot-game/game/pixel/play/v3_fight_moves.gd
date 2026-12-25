@@ -391,28 +391,42 @@ func goal(nm: String) -> Variant:
 	return _v3(s["at"])
 
 
-## a place from the plan map: "cover" = the nearest cover to where they stand, the rest stay put unless they rush
+## a place from the plan map: they hold the spot the plan gave them, whatever goes on (Grigor 12-25: "holding their spot at
+## the assigned spot for the phase and wait there"). Only RUSH in the last phase goes on, and only when there has been
+## nobody to shoot at from there for a while.
 func plan_goal(nm: String, act: String, target: String) -> Variant:
 	var nd := _node(nm)
 	var me := _p2(nd)
 	var m := _man(nm)
 	var r: Dictionary = _plan_foe(me, target)
-	if m.get("act", "") != act:
+	var post: Variant = cb.plan.post(nm) if cb.plan.has_method("post") else null
+	if m.get("act", "") != act or m.get("post") != post:      # another phase, another spot: never back to the last one
 		m["act"] = act
-		m["at"] = me
+		m["post"] = post
+		m["at"] = post if post != null else me
 		m["hard"] = false
-		m["cov"] = Vector2.INF
+		m["cov"] = Vector2.INF                    # what they stand behind there, if anything: it takes some of the fire
+		var near := 1.2
+		for e in cb._cov(m["at"], 5.0):
+			var gap: float = (e["pos"] as Vector2).distance_to(m["at"]) - float(e["r"])
+			if float(e["h"]) >= 0.8 and gap < near:
+				near = gap
+				m["hard"] = true
+				m["cov"] = e["pos"]
 		m["role"] = "plan"
-		m["t"] = -99.0
+		m["t"] = cb._clock
+		m["idle"] = cb._clock
 	if m["at"] == null:
-		m["at"] = me
+		m["at"] = post if post != null else me
 	if r.is_empty():
+		m["run"] = me.distance_to(m["at"]) > 0.75
 		return _v3(m["at"])
 	var foe := _p2(r["node"])
-	if act == "cover" and float(m["t"]) < 0.0 or act == "rush" and cb._clock - float(m["t"]) > (2.5 if not m["run"] else RUN_S):
-		var want := me
-		if act == "rush":
-			want = foe + (me - foe).normalized() * clampf(maxf(me.distance_to(foe) - 6.0, reach() * 0.5), 6.0, 40.0)
+	if m["run"] or bool(m.get("clear", false)) and m["foe"] != "":
+		m["idle"] = cb._clock                     # on the way, or with someone to shoot at
+	if cb.plan.has_method("presses_on") and cb.plan.presses_on(nm) and cb._clock - float(m["idle"]) > 2.5:
+		m["idle"] = cb._clock
+		var want := foe + (me - foe).normalized() * clampf(maxf(me.distance_to(foe) - 6.0, reach() * 0.5), 6.0, 40.0)
 		var s := spot(me, foe, cb._stance_of(r), want, _taken(nm), [want, 7.0])
 		m["at"] = s["at"]
 		m["hard"] = s["hard"]

@@ -207,8 +207,15 @@ func _hurt() -> bool:
 	return b != null and (b.wound > 0.02 or b.injury in [&"leg", &"arm", &"bleed"])
 
 
+## the plan map has them on a spot: they don't leave it for a job of their own (Grigor 12-25: "holding their spot ... and
+## wait there for next phase"); a job he gives them himself still goes
+func _posted(n: String) -> bool:
+	return play.combat != null and play.combat.plan_has(n)
+
+
 func _medic_look() -> void:
-	var fight: bool = play.combat != null and play.combat.in_fight()
+	# while a plan runs, waiting for his signal counts as a fight: nobody walks across the camp to patch a scratch
+	var fight: bool = play.combat != null and (play.combat.in_fight() or play.combat.plan != null)
 	# downed crew first. In a fight nobody goes on their own: Sefu stays back and says who is down (Grigor 12-24: "does not
 	# go into combat to save anybody ... unless I tell them so"); whoever is within reach of Sefu is still patched up
 	if play.combat != null:
@@ -217,7 +224,7 @@ func _medic_look() -> void:
 				continue
 			var m := ["", 0.0]
 			for n in AWAY:
-				if n == dn or not _free(n) or task.has(n) or _dist(n) > 60.0:
+				if n == dn or not _free(n) or task.has(n) or _posted(n) or _dist(n) > 60.0:
 					continue
 				var s := skill(n, "medic")
 				if s <= 0.0 or (fight and not ROSTER[n].get("combat_medic", false)):
@@ -251,7 +258,7 @@ func _medic_look() -> void:
 	if not _hurt() or _task_on("captain"):
 		return
 	var b2 := best("medic")
-	if b2[0] == "":
+	if b2[0] == "" or _posted(b2[0]):
 		return
 	if fight and (not ROSTER[b2[0]].get("combat_medic", false) or _dist(b2[0]) > REACH_FIGHT):
 		return                                     # in a fight he comes to Sefu, or tells Sefu to come

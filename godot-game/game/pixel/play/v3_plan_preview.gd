@@ -19,8 +19,10 @@ const RAIDER_RUN := 4.0
 const PIN_REACH := 1.15              # x range: firing into their cover from further off
 # shooting goes in bursts as in the live fight (v3_fight_moves.gd): rounds, s between them, s between two bursts
 const ROUNDS := {"pin": 4, "": 2}
+const IDLE := 2.5                    # s a rusher has nobody to shoot at before going on
 const GAP := 0.34
 const REST := {"pin": 1.6, "": 2.3}
+const SHIFT := 6.5                   # s till a raider changes place
 const DUCK := 1.2                    # s a raider with rounds coming in waits longer
 const BEHIND := 0.45                 # x chance to hit a raider in cover, a crew member in cover or on the run
 const CREW_BEHIND := 0.55
@@ -57,11 +59,12 @@ func _init(r: V3PlanRun) -> void:
 	var steps := r.steps()
 	for n in r.people():
 		crew[n] = {"pos": r.from(n, 0), "face": Vector2(0, -1), "hp": 1.0 - float(cb.crew_hits.get(n, 0)) / cb.CREW_HP,
-			"legs": steps.get(n, []), "act": "cover", "tgt": "", "cd": 0.3 + 0.17 * crew.size(), "moved": false, "low": false, "left": 0}
+			"legs": steps.get(n, []), "act": "cover", "tgt": "", "cd": 0.3 + 0.17 * crew.size(), "moved": false, "low": false, "left": 0, "idle": 0.0}
 	for id in r.foes():
 		var f: Dictionary = r.spotted[id]
 		foes[id] = {"pos": f["pos"], "face": f["face"], "hp": float(f["hp"]) / cb.RAIDER_HP, "state": f["state"], "cd": 0.8 + 0.3 * foes.size(),
-			"supp": 0.0, "cover": null, "name": f["name"], "eye": 0.0, "round": f["round"], "beat": f["beat"], "wait": SENTRY_WAIT, "left": 0, "ducked": false}
+			"supp": 0.0, "cover": null, "name": f["name"], "eye": 0.0, "round": f["round"], "beat": f["beat"], "wait": SENTRY_WAIT, "left": 0, "ducked": false,
+			"go": null, "next": INF, "turn": 1.0}
 
 
 func next_phase() -> int:
@@ -196,16 +199,22 @@ func _member(n: String, u: Dictionary, d: float) -> void:
 			if q < bd:
 				bd = q
 				best = id
+	# everyone holds the spot they were sent to. RUSH in the last phase is there to end it: with nobody to shoot at from
+	# there for a while, on toward the nearest one (v3_plan_run.presses_on)
+	var idle: bool = best == "" or bd > _reach
+	u["idle"] = float(u["idle"]) + d if idle and not walking else 0.0
+	if u["act"] == "rush" and phase == last and hot() and float(u["idle"]) > IDLE:
+		var near := best
+		if near == "":
+			for id in standing():
+				if near == "" or (foes[id]["pos"] as Vector2).distance_to(u["pos"]) < (foes[near]["pos"] as Vector2).distance_to(u["pos"]):
+					near = id
+		if near != "":
+			_go(u, foes[near]["pos"], RUN * d)
 	if best == "":
-		if not walking and u["act"] == "rush" and hot():
-			for id in standing():                    # lost sight of them: on toward the last one
-				_go(u, foes[id]["pos"], RUN * 0.6 * d)
-				break
 		return
 	var f: Dictionary = foes[best]
 	var far: float = (u["pos"] as Vector2).distance_to(f["pos"])
-	if not walking and u["act"] == "rush" and far > 6.0:
-		_go(u, f["pos"], RUN * d)
 	var pin: bool = u["act"] == "pin"
 	if u["cd"] > 0.0 or u["act"] == "watch" or far > _reach * (PIN_REACH if pin else 1.0):
 		return
@@ -236,6 +245,31 @@ func _alarm(f: Dictionary) -> void:
 	var sp = cb._cover_spot(f["pos"], near)
 	if sp != null and not foes.values().any(func(o): return o["cover"] != null and (o["cover"] as Vector2).distance_to(sp) < 1.5):
 		f["cover"] = sp
+		f["go"] = sp
+	f["next"] = _t + SHIFT * (0.7 + 0.3 * foes.values().find(f))
+
+
+## they don't sit still under fire: every few seconds one of them changes place, as in the live fight (v3_fight_moves.raider),
+## to one side and then the other so that the same plan always plays the same
+func _shift(f: Dictionary) -> void:
+	f["next"] = _t + SHIFT
+	f["turn"] = -f["turn"]
+	var near := Vector2.INF
+	var taken := []
+	for n in crew:
+		if up(n):
+			taken.append(crew[n]["pos"])
+			if (f["pos"] as Vector2).distance_to(crew[n]["pos"]) < (f["pos"] as Vector2).distance_to(near):
+				near = crew[n]["pos"]
+	if near == Vector2.INF:
+		return
+	for o in foes.values():
+		if not is_same(o, f):
+			taken.append(o["go"] if o["go"] != null else o["pos"])
+	var want := near + ((f["pos"] as Vector2) - near).normalized().rotated(0.62 * f["turn"]) * clampf(_reach * 0.78, 6.5, 12.5)
+	var s: Dictionary = cb.moves.spot(f["pos"], near, 1, want, taken, [cb.CAMP, 42.0], f["pos"])
+	f["go"] = s["at"]
+	f["cover"] = s["at"] if s["hard"] else null
 
 
 ## at his post or on his round till he is sure of somebody
@@ -269,8 +303,12 @@ func _raider(id: String, f: Dictionary, d: float) -> void:
 	if f["state"] != "alert":
 		_calm(id, f, d)
 		return
-	if f["cover"] != null and not _go(f, f["cover"], RAIDER_RUN * d):
-		return
+	if _t > float(f["next"]) and not foes.values().any(func(o): return o != f and o["go"] != null):
+		_shift(f)
+	if f["go"] != null:
+		if not _go(f, f["go"], RAIDER_RUN * d):
+			return
+		f["go"] = null
 	f["cd"] -= d
 	if f["cd"] > 0.0:
 		return
@@ -291,7 +329,7 @@ func _raider(id: String, f: Dictionary, d: float) -> void:
 		return
 	f["ducked"] = false
 	var p: float = cb.HIT_CREW_BY * (rl.hit_k(best) if rl != null else 1.0)
-	if on_way(best) or u["act"] == "rush" or _covered(u["pos"], f["pos"]):
+	if on_way(best) or _covered(u["pos"], f["pos"]):
 		p *= CREW_BEHIND
 	_burst(f, "", cb.COSTS * 2.0 / REST[""])
 	_fire(f, u, p / cb.CREW_HP, true)

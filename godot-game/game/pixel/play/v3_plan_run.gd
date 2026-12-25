@@ -42,6 +42,7 @@ var _count := 0                      # phases in the plan that runs
 var _legs := {}                      # name -> [{k, pts, i, act, tgt}] still to walk
 var _acts := {}                      # name -> what they do where they stand now
 var _tgts := {}                      # name -> raider id he picked for them
+var _posts := {}                     # name -> Vector2 the spot they hold now
 var _in := {}                        # name -> the hold spot this plan gave them (another one = he ordered them himself)
 var _aim := {}                       # name -> Vector3 the point to walk to now
 var _low := {}                       # name -> true: a raider would see them upright
@@ -380,6 +381,7 @@ func execute() -> bool:
 	_count = used()
 	_acts = {}
 	_tgts = {}
+	_posts = {}
 	_quiet = 0.0
 	for n in up:
 		if n == MEDIC and not _legs.has(n):
@@ -387,6 +389,7 @@ func execute() -> bool:
 		if not _legs.has(n):
 			_legs[n] = []
 		_acts[n] = "cover"
+		_posts[n] = at(n)
 		_enlist(n)
 	combat().set("plan", self)
 	wipe()                                       # the map is a clean sheet for the next plan
@@ -464,6 +467,7 @@ func _drop() -> void:
 	_legs = {}
 	_acts = {}
 	_tgts = {}
+	_posts = {}
 	_in = {}
 	_aim = {}
 	phase = 0
@@ -479,6 +483,17 @@ func _say_one(t: String) -> void:
 # ------------------------------------------------------------------ what V3Combat asks, every frame, while it runs
 func goal(n: String) -> Variant:
 	return _aim.get(n) if running else null
+
+
+## the spot this phase gave them: they stay on it till his next signal (Grigor 12-25: "holding their spot at the
+## assigned spot for the phase and wait there for next phase")
+func post(n: String) -> Variant:
+	return _posts.get(n) if running else null
+
+
+## RUSH in the last phase is there to end it: with nobody left to shoot at from their spot, they go on after them
+func presses_on(n: String) -> bool:
+	return act(n) == "rush" and next_phase() == 0 and fighting()
 
 
 func act(n: String) -> String:
@@ -544,6 +559,7 @@ func _walk(n: String) -> void:
 		l.pop_front()
 		_acts[n] = leg["act"]
 		_tgts[n] = leg["tgt"]
+		_posts[n] = pts[-1]
 		_enlist(n)                               # holds here from now on
 		changed.emit()
 		return
@@ -563,7 +579,7 @@ func _check() -> void:
 	for n in _in.keys():
 		var own: bool = String(cr.orders.get(n, "")) != "hold" or (cr._hold_at.get(n, Vector3.ZERO) as Vector3) != (_in[n] as Vector3)
 		if own or not (n in up):
-			for d in [_in, _legs, _acts, _tgts, _aim]:
+			for d in [_in, _legs, _acts, _tgts, _aim, _posts]:
 				d.erase(n)
 			changed.emit()
 	if _in.is_empty():
@@ -679,7 +695,7 @@ func pitch(id: String) -> void:
 				var n: String = movers[i]
 				if i == 0:
 					_go_to(n, 0, [_arc(c, back, side * 0.6, far * 0.95), _arc(c, back, side * 1.15, 31.0), _arc(c, back, side * 1.5, 27.0)], c, true, "cover")
-					_go_to(n, 1, [_arc(c, back, side * 1.6, 8.0)], c, false, "rush")
+					_go_to(n, 1, [_arc(c, back, side * 1.6, 8.0)], c, true, "rush")
 				else:
 					var a := side * (0.45 - 0.9 * (i - 1))
 					_go_to(n, 0, [_arc(c, back, a, 27.0)], c, true, "cover")
@@ -690,7 +706,7 @@ func pitch(id: String) -> void:
 				var pins := i == 0 or i == 3
 				var a := (0.6 if i == 0 else -0.6) if pins else (i - 1.5) * 0.4
 				_go_to(n, 0, [_arc(c, back, a, 27.0)], c, true, "cover")
-				_go_to(n, 1, [_arc(c, back, a, PIN_AT if pins else 8.0)], c, pins, "pin" if pins else "rush")
+				_go_to(n, 1, [_arc(c, back, a, PIN_AT if pins else 8.0)], c, true, "pin" if pins else "rush")
 	changed.emit()
 
 
