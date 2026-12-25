@@ -535,7 +535,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	if ord in ["goto", "station"] and fg == null:
 		stop = STATION_SLACK
 	if ord == "follow" and fg == null and _loose.has(n):
-		stop = 1.4                       # relaxed: near enough is fine, no shuffling to the exact spot
+		stop = 0.9                       # relaxed: near enough is fine, no shuffling to the exact spot; their drift (up to 1.8 m) still moves them
 	var cur: float = _mv.get(n, 0.0)
 	var dist := d.length()
 	var want := 0.0
@@ -575,8 +575,11 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		if ord == "goto" and _grp.has(n) and fg == null:
 			# the block: nobody runs ahead of the one with furthest to go, so the shape holds on the way
 			var gf: float = float(_grp_far.get(_grp[n], dist))
+			# measured to their final spot like gf (not to a corner on the way round, which read as "nearly there" and
+			# held the one with furthest to go to a crawl)
+			var dm := Vector2(meant.x - nd.global_position.x, meant.z - nd.global_position.z).length()
 			if gf > 0.5:
-				want *= clampf(dist / gf, 0.4, 1.0)
+				want *= clampf(dm / gf, 0.4, 1.0)
 		if rg != null and rl.pace_limit(n) > 0.0:
 			want = minf(want, rl.pace_limit(n))      # someone over her shoulders: a heavy walk
 		if idle:

@@ -13,7 +13,7 @@ extends RefCounted
 var main: Node3D
 const ROUTE_R := 22.0            ## a route looks this far out at most (metres)
 const ROUTE_SEEN := 2500         ## cells looked at before giving up
-const ROUTES_PER_FRAME := 2
+const ROUTES_PER_FRAME := 1          ## a route can cost ~20 ms with the outline props: one a frame keeps spikes small
 const RECHECK := 0.25            ## s between straight-line checks per walker
 const REPLAN_GOAL := 1.5         ## m the goal may move before the route is planned again
 const STRAY := 3.0               ## m off the next corner's line before the route is planned again
