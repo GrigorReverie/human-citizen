@@ -772,6 +772,8 @@ func _take_off(now := false) -> void:
 	else:
 		ship = BraskSprite.new()
 		ship.pieces = pieces
+		if opts.get("lean", "1") != "0":       # her lean shows (12-25 "the 3D and the inertia"); link lean=0 = level only
+			ship.lean_data = BraskSprite.LEAN_DATA
 	ship.name = "Brask"
 	ship.solid_below = -1000.0       # no walk collision while she flies (the pixel valley walks on the picture's outline)
 	ship.merge_static = opts.get("merge", "1") != "0"   # parts that keep still draw as a few merged meshes (~300 draws down to ~10)
