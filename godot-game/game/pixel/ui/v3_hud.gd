@@ -71,6 +71,8 @@ var _ring_t := 0.0
 # speech
 var _pinch := {}                     # two fingers on the world: {a, b, d (last distance)}
 var ring_stack: Array = []          # parent rings while a group is fanned out (BACK returns)
+const MARK_ICON := 13.0               # in-reach mark icon, pt (12-26 NOTE "a bit small": was 10)
+var _mark_in := {}                    # key -> when it came into reach (the short pop)
 var _marks_drawn: Array = []         # [key, screen pos, r] of floating icons this frame
 var _head := ""                       # a big centre line (a death, a new day)
 var _head_t := 0.0
@@ -131,6 +133,8 @@ func _measure() -> void:
 		_win_last = win
 		_dpr = maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
 	var dpr := _dpr
+	if main.get("opts") is Dictionary and main.opts.has("dpr"):
+		dpr = float(main.opts["dpr"])               # tests: a phone's pixel ratio on the desktop (stills at phone size)
 	var css_w := win.x / dpr                       # phone points across
 	V3Style.unit = vs.x / maxf(css_w, 1.0)          # game px per point
 	V3Style.phys = win.x / maxf(vs.x, 1.0)          # screen px per game px
@@ -1759,7 +1763,9 @@ func _draw_marks(c) -> void:
 		if lit:
 			_marks_drawn.append([m["key"], sp, r, near])       # lit: its name is up already, keep it tappable
 			continue
-		var al := 1.0 if near else clampf(1.0 - (d - reach) / (reach * 1.2), 0.25, 0.6)
+		var al := 1.0 if near else clampf(1.0 - (d - reach) / (reach * 1.2), 0.45, 0.8)    # (12-26: was 0.25..0.6, too faint)
+		if not near:
+			_mark_in.erase(String(m["key"]))
 		if not near and mark_style != "badge":
 			# Grigor 12-24 05:30Z: "the icons for searching stuff are a little bit too intrusive". Out of reach the
 			# thing only catches the light (glint) or carries a small mark on the ground (tick); the badge with its
@@ -1769,14 +1775,30 @@ func _draw_marks(c) -> void:
 			continue
 		if mark_style != "badge":
 			# in reach: just the small icon with a soft shadow, no disc (it reads, it doesn't shout)
+			# Grigor NOTE 12-26 04:43Z (Halden, 22:00): "a bit small and hard to notice in certain light and background
+			# color". Still no disc with a rim, but: 13 pt (was 10), a soft dark pad behind it that parts it from any
+			# ground (sand, grass, stone), a warm glow at night, and a short pop the moment it comes into reach.
 			var ic2 := _mark_icon(String(m.get("icon", "more")))
+			var key2 := String(m["key"])
+			if not _mark_in.has(key2):
+				_mark_in[key2] = _t
+			var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - (_t - float(_mark_in[key2])) / 0.45)
 			var bob := sin(Time.get_ticks_msec() / 600.0) * V3Style.pt(0.8)
+			var at2 := sp + Vector2(0, bob)
+			var isz := MARK_ICON * pop
+			var pad := V3Style.pt(MARK_ICON * 0.82) * pop
+			c.draw_circle(at2, pad + V3Style.pt(2.5), V3Style.a(V3Style.SMOKE, 0.16))
+			c.draw_circle(at2, pad, V3Style.a(V3Style.SMOKE, 0.42))
+			if V3Style.dark:
+				# at night the dark pad melts into the dark ground: a faint warm glow and a thin warm ring take over
+				c.draw_circle(at2, pad + V3Style.pt(5), V3Style.a(V3Style.AMBER, 0.13 + 0.05 * sin(_t * 2.2)))
+				c.draw_arc(at2, pad + V3Style.pt(1), 0, TAU, 32, V3Style.a(V3Style.AMBER, 0.45), maxf(1.0, V3Style.pt(1)), true)
 			for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:   # 1 px smoke edge: reads on orange sand too
-				V3Style.icon(c, ic2, sp + o * maxf(1.0, V3Style.pt(0.75)) + Vector2(0, bob), 10, V3Style.a(V3Style.SMOKE, 0.9))
-			V3Style.icon(c, ic2, sp + Vector2(0, bob), 10, V3Style.a(V3Style.AMBER, 0.95))
+				V3Style.icon(c, ic2, at2 + o * maxf(1.0, V3Style.pt(0.75)), isz, V3Style.a(V3Style.SMOKE, 0.9))
+			V3Style.icon(c, ic2, at2, isz, V3Style.a(V3Style.AMBER, 1.0))
 			var prog2: float = float(m.get("ring", 0.0))
 			if prog2 > 0.001:
-				c.draw_arc(sp, V3Style.pt(9), -PI * 0.5, -PI * 0.5 + TAU * clampf(prog2, 0.0, 1.0), 40, V3Style.AMBER, maxf(1.0, V3Style.pt(1.6)), true)
+				c.draw_arc(sp, pad + V3Style.pt(2), -PI * 0.5, -PI * 0.5 + TAU * clampf(prog2, 0.0, 1.0), 40, V3Style.AMBER, maxf(1.0, V3Style.pt(1.6)), true)
 			_marks_drawn.append([m["key"], sp, r, near])
 			continue
 		c.draw_circle(sp + Vector2(0, V3Style.pt(1.5)), r + V3Style.pt(1), Color(0, 0, 0, 0.3 * al))
@@ -1800,9 +1822,9 @@ func _quiet_mark(c, sp: Vector2, foot: Vector2, al: float, key: String) -> void:
 	var col := V3Style.AMBER
 	match mark_style:
 		"tick":
-			var w := pt * 7
-			c.draw_line(foot + Vector2(-w - pt, 0), foot + Vector2(w + pt, 0), V3Style.a(V3Style.SMOKE, 0.85 * al), maxf(1.0, pt * 3.4))
-			c.draw_line(foot + Vector2(-w, 0), foot + Vector2(w, 0), V3Style.a(col, 0.85 * al), maxf(1.0, pt * 1.6))
+			var w := pt * 8
+			c.draw_line(foot + Vector2(-w - pt, 0), foot + Vector2(w + pt, 0), V3Style.a(V3Style.SMOKE, 0.85 * al), maxf(1.0, pt * 3.8))
+			c.draw_line(foot + Vector2(-w, 0), foot + Vector2(w, 0), V3Style.a(col, minf(1.0, (1.1 if V3Style.dark else 0.9) * al)), maxf(1.0, pt * 2.0))
 		_:
 			# a glint: each thing twinkles on its own beat (every ~2.4 s, 0.5 s long), a faint spark the rest of the time
 			var ph := fmod(Time.get_ticks_msec() / 1000.0 + float(key.hash() % 997) / 997.0 * 2.4, 2.4) / 0.5
