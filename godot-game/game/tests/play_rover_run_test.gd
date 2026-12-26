@@ -30,7 +30,7 @@ func _initialize():
 			shots = a.substr(6)
 			DirAccess.make_dir_recursive_absolute(shots)
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"save": "0", "t": "9.5"})
+	main.set_meta("opts", {"save": "0", "t": "9.5", "lever": "1"})
 	root.add_child(main)
 
 func _shot(n: String) -> void:
