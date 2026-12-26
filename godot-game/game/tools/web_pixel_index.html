@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>Human Citizen: pixel valley test</title>
+		<meta name="claude:search" content="A playable test scene of a top-down pixel art sci-fi game. Walk a small captain around a desert valley with a landing pad, a parked cargo ship, a creek, a cave, a crash site and a forest clearing, change the time of day, and fly the ship. Isometric 3/4 pixel art with dynamic light and shadows.">
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #242424;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<script>try{var __as=navigator.audioSession;if(__as){__as.type='ambient';['pointerdown','touchend','keydown'].forEach(function(e){addEventListener(e,function(){try{__as.type='ambient'}catch(x){}},true)})}}catch(e){}</script><meta name="apple-mobile-web-app-capable" content="yes"><style>body{background:#1f2023}</style>
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+<script>
+// The engine (gzipped) and the game pack are shipped as base64 text pieces; hand them to the engine as if fetched whole.
+(function(){
+  var cache = {};
+  function bytes(t){ var s = atob(t), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  async function text(u){ var r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return await r.text(); }
+  async function wasm(){
+    var bin = bytes(await text('wasm.gz.b64.txt'));
+    var ds = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return await new Response(ds).arrayBuffer();
+  }
+  async function pck(){
+    var parts = await Promise.all(['pck0.b64.txt', 'pck1.b64.txt'].map(text));
+    return await new Blob(parts.map(bytes)).arrayBuffer();
+  }
+  var of = window.fetch;
+  window.fetch = function(input, init){
+    var url = (typeof input === 'string' ? input : (input && input.url) || '').split('?')[0];
+    var name = url.endsWith('index.wasm') ? 'wasm' : url.endsWith('index.pck') ? 'pck' : '';
+    if (name) {
+      cache[name] = cache[name] || (name === 'wasm' ? wasm() : pck());
+      return cache[name].then(function(buf){
+        return new Response(buf, {status: 200, headers: {'Content-Type': name === 'wasm' ? 'application/wasm' : 'application/octet-stream', 'Content-Length': String(buf.byteLength)}});
+      });
+    }
+    return of.apply(this, arguments);
+  };
+})();
+</script>
+		<script>
+// Lean (12-21): the world is drawn at ~250 art pixels down the screen whatever the screen, so a 3x phone canvas only
+// costs memory and fill (1179x2556 = 24 MB of buffers). Cap it at 2x (link dpr=3 keeps the phone's own).
+try { if ((window.devicePixelRatio || 1) > 2 && !/[?&]dpr=3/.test(location.search)) Object.defineProperty(window, 'devicePixelRatio', {get: function(){ return 2; }, configurable: true}); } catch (e) {}
+</script>
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck": 25255004,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	<!--HCFB-->
+<!-- Test builds only (Grigor 12-21 04:41Z): a NOTE button over the game. It grabs this frame (or a film strip until STOP)
+     plus where he is from the game (pixel/feedback.gd), takes a typed or spoken note (the phone keyboard's mic) and
+     sends it: the picture as an asset, the whole report as a db row (feedback/<id>), the note to Claude.
+     12-23 (Grigor: "When I make a note and I record, I want to record a voice ... seeing what is being typed ... it
+     stops only when I stop it recording"): RECORD films until he taps STOP while the note box stays open and in view
+     at the top (the keyboard's mic keeps typing into it, live); the sheet rides above the keyboard; a TALK button
+     types his words live where the page itself may listen (dictation / speech capabilities: Chrome, Safari tab).
+     The Claude phone app lets a page use no microphone: there the keyboard's own mic is the way, and the page says so. -->
+<style>
+#hcfb-btn{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:8px;z-index:20;display:none;align-items:center;gap:5px;
+ padding:6px 11px;border-radius:16px;border:1px solid rgba(240,230,210,.35);background:rgba(18,20,24,.62);color:#efe6d4;
+ font:600 11px/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#hcfb-btn.rec{border-color:#e0563f;color:#ffb3a6}
+#hcfb-sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;display:none;max-height:92vh;overflow:auto;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px);
+ background:rgba(18,20,24,.94);border-top:1px solid rgba(240,230,210,.25);color:#efe6d4;font:14px/1.35 -apple-system,system-ui,sans-serif;touch-action:auto}
+#hcfb-sheet img{display:block;max-width:100%;max-height:38vh;margin:0 auto 8px;border-radius:6px;image-rendering:pixelated}
+#hcfb-where{font-size:11px;opacity:.7;margin-bottom:8px;word-break:break-word}
+#hcfb-note{box-sizing:border-box;width:100%;min-height:84px;font-size:16px;padding:9px;border-radius:8px;border:1px solid rgba(240,230,210,.3);
+ background:rgba(0,0,0,.35);color:#fff;resize:vertical}
+#hcfb-row{display:flex;gap:8px;margin-top:10px}
+#hcfb-row button{flex:1;padding:11px 0;border-radius:9px;border:1px solid rgba(240,230,210,.3);background:rgba(255,255,255,.06);color:#efe6d4;
+ font:600 13px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em}
+#hcfb-row button.main{background:#d9a441;border-color:#d9a441;color:#1b1b1b}
+#hcfb-row button:disabled{opacity:.45}
+#hcfb-msg{font-size:12px;margin-top:8px;min-height:16px;opacity:.85}
+#hcfb-live{font-size:14px;min-height:0;color:#ffd98a;opacity:.85;margin-top:4px;font-style:italic}
+#hcfb-row button.on{background:#e0563f;border-color:#e0563f;color:#fff}
+#hcfb-sheet.rec{top:calc(env(safe-area-inset-top) + 40px);bottom:auto;max-height:46vh;border-top:0;border-bottom:1px solid rgba(240,230,210,.25);background:rgba(18,20,24,.80)}
+#hcfb-sheet.rec img,#hcfb-sheet.rec #hcfb-where,#hcfb-sheet.rec #hcfb-cancel,#hcfb-sheet.rec #hcfb-send{display:none}
+#hcfb-sheet.kb img{max-height:16vh}
+</style>
+<div id="hcfb-btn" role="button" aria-label="Send a note about this moment">&#9998; NOTE</div>
+<div id="hcfb-sheet" aria-live="polite">
+ <img id="hcfb-img" alt="What the game showed">
+ <div id="hcfb-where"></div>
+ <textarea id="hcfb-note" placeholder="What's wrong or what do you think? Speak with the mic on your keyboard: it types here as you talk."></textarea>
+ <div id="hcfb-live"></div>
+ <div id="hcfb-row">
+  <button id="hcfb-talk" type="button" style="display:none">TALK</button>
+  <button id="hcfb-rec" type="button">RECORD</button>
+  <button id="hcfb-cancel" type="button">CANCEL</button>
+  <button id="hcfb-send" type="button" class="main">SEND</button>
+ </div>
+ <div id="hcfb-msg"></div>
+</div>
+<script>
+(function(){
+ var $ = function(id){ return document.getElementById(id); };
+ var btn = $('hcfb-btn'), sheet = $('hcfb-sheet'), img = $('hcfb-img'), where = $('hcfb-where'), note = $('hcfb-note'), msg = $('hcfb-msg');
+ var shot = null, state = {}, frames = 1, busy = false, recTimer = 0, recTick = 0, recOn = false, recT0 = 0;
+ var recBtn = $('hcfb-rec'), talkBtn = $('hcfb-talk'), live = $('hcfb-live');
+ var caps = {db: null, assets: null, comments: null};
+ window.hcFb = { ready: function(){ btn.style.display = 'flex'; } };
+ function useCaps(){
+  if (!window.claude || !window.claude.use) return;
+  ['db', 'assets', 'comments'].forEach(function(n){ window.claude.use(n).then(function(x){ caps[n] = x; }, function(){}); });
+ }
+ useCaps(); setTimeout(useCaps, 3000);
+ // typing in the note must not drive the game
+ ['keydown', 'keyup', 'keypress'].forEach(function(e){ sheet.addEventListener(e, function(ev){ ev.stopPropagation(); }, true); });
+ function say(t){ msg.textContent = t; }
+ function open(){ sheet.style.display = 'block'; btn.style.display = 'none'; }
+ function close(){ talkStop(); sheet.style.display = 'none'; sheet.classList.remove('rec'); btn.style.display = 'flex'; btn.classList.remove('rec'); btn.innerHTML = '&#9998; NOTE'; say(''); }
+ // the sheet rides above the phone's keyboard, so what he says (or types) stays in view
+ function lift(){
+  var v = window.visualViewport; if (!v) return;
+  var kb = Math.max(0, window.innerHeight - v.height - v.offsetTop);
+  sheet.style.bottom = sheet.classList.contains('rec') ? '' : kb + 'px';
+  sheet.classList.toggle('kb', kb > 80);
+ }
+ if (window.visualViewport) { visualViewport.addEventListener('resize', lift); visualViewport.addEventListener('scroll', lift); }
+ // buttons that must not take the focus off the note box (that would end the keyboard's dictation)
+ function keepFocus(el, fn){
+  var last = 0;
+  var go = function(){ if (Date.now() - last < 450) return; last = Date.now(); fn(); };
+  el.addEventListener('touchstart', function(ev){ ev.preventDefault(); go(); }, {passive: false});
+  el.addEventListener('mousedown', function(ev){ ev.preventDefault(); });
+  el.addEventListener('click', go);
+ }
+ window.hcFbShot = function(b64, json, n){
+  shot = b64; frames = n || 1;
+  try { state = JSON.parse(json); } catch (e) { state = {}; }
+  img.src = 'data:image/jpeg;base64,' + b64;
+  where.textContent = [state.build, state.place, state.time, state.doing, frames > 1 ? frames + ' frames over ' + Math.round(state.rec_s || frames * 0.5) + ' s' : ''].filter(Boolean).join(' · ');
+  clearTimeout(recTimer); clearInterval(recTick); recOn = false;
+  sheet.classList.remove('rec'); recBtn.classList.remove('on'); recBtn.textContent = 'RECORD';
+  btn.classList.remove('rec'); say('');
+  open();
+ };
+ btn.addEventListener('click', function(){
+  if (recOn) { recStop(); return; }
+  if (!window.hcFbCapture) return;
+  btn.innerHTML = '&#9998; &hellip;';
+  window.hcFbCapture();
+ });
+ $('hcfb-cancel').addEventListener('click', function(){ shot = null; note.value = ''; close(); });
+ // RECORD films the game until STOP (at most 2 minutes); the note box stays open at the top so he can talk meanwhile
+ function recToggle(){
+  if (!recOn) {
+   if (!window.hcFbRecord) return;
+   recOn = true; recT0 = Date.now();
+   sheet.classList.add('rec'); sheet.style.bottom = ''; recBtn.classList.add('on'); recBtn.textContent = 'STOP';
+   btn.style.display = 'flex'; btn.classList.add('rec');
+   var tick = function(){ var t = Math.round((Date.now() - recT0) / 1000); btn.innerHTML = '&#9679; REC ' + Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); };
+   tick(); recTick = setInterval(tick, 500);
+   say('Filming the game. Keep talking: your words go in the box. Tap STOP when done.');
+   window.hcFbRecord();
+   recTimer = setTimeout(recStop, 125000);
+  } else recStop();
+ }
+ function recStop(){
+  if (!recOn) return;
+  clearTimeout(recTimer); clearInterval(recTick);
+  recBtn.textContent = '...'; say('Putting the film together...');
+  if (window.hcFbStop) window.hcFbStop();
+  recTimer = setTimeout(function(){ recOn = false; sheet.classList.remove('rec'); recBtn.classList.remove('on'); recBtn.textContent = 'RECORD'; say(''); }, 15000);
+ }
+ keepFocus(recBtn, recToggle);
+ // TALK: the page listens itself where it may (Claude dictation in Chrome / the desktop app, the browser's speech
+ // recognition in a Safari or Chrome tab), live words in yellow, settled words into the box, until he taps it again
+ var dict = null, rec = null, talking = false;
+ function addText(t){ t = String(t || ''); if (!t) return; if (!note.value) t = t.replace(/^\s+/, ''); else if (!/^\s/.test(t) && !/\s$/.test(note.value)) t = ' ' + t; note.value += t; note.scrollTop = note.scrollHeight; }
+ function talkUi(on){ talking = on; talkBtn.classList.toggle('on', on); talkBtn.textContent = on ? 'STOP TALK' : 'TALK'; if (!on) live.textContent = ''; }
+ function noTalk(){ talkUi(false); talkBtn.style.display = 'none'; say('Voice here: tap the box, then the mic on your keyboard. It types as you talk and runs until you tap it again.'); }
+ function talkStop(){ if (!talking) return; talking = false; try { if (dict) dict.stop(); } catch (e) {} try { if (rec) rec.stop(); } catch (e) {} talkUi(false); }
+ var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+ if (SR) talkBtn.style.display = '';
+ if (window.claude && window.claude.use) {
+  window.claude.use('dictation').then(function(d){
+   if (!d) return;
+   dict = d; talkBtn.style.display = '';
+   d.onPartial(function(e){ live.textContent = e.text || ''; });
+   d.onFinal(function(e){ live.textContent = ''; addText(e.text); });
+   d.onState(function(e){ if (e.state === 'idle') { talkUi(false); if (e.reason === 'unavailable' || e.reason === 'not_granted') { dict = null; if (!SR) noTalk(); } } });
+  }, function(){});
+ }
+ function srStart(){
+  rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || 'en-US';
+  rec.onresult = function(ev){
+   var part = '';
+   for (var i = ev.resultIndex; i < ev.results.length; i++) { var r = ev.results[i]; if (r.isFinal) addText(r[0].transcript); else part += r[0].transcript; }
+   live.textContent = part;
+  };
+  rec.onerror = function(ev){ if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'audio-capture') { talking = false; rec = null; noTalk(); } };
+  // the browser stops by itself after a pause: start again until he taps STOP TALK
+  rec.onend = function(){ if (talking && rec) { try { rec.start(); } catch (e) { talkUi(false); } } else talkUi(false); };
+  rec.start();
+ }
+ keepFocus(talkBtn, function(){
+  if (talking) { talkStop(); return; }
+  if (dict) { talkUi(true); dict.start().catch(function(e){ talkUi(false); if (e && (e.code === 'unavailable' || e.code === 'not_granted')) { dict = null; if (SR) { talkUi(true); try { srStart(); } catch (x) { noTalk(); } } else noTalk(); } }); return; }
+  if (SR) { talkUi(true); try { srStart(); } catch (x) { noTalk(); } return; }
+  noTalk();
+ });
+ function blob(b64){ var s = atob(b64), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], {type: 'image/jpeg'}); }
+ function small(b64){
+  return new Promise(function(ok, no){
+   var im = new Image();
+   im.onload = function(){
+    var k = Math.min(1, 520 / im.width), c = document.createElement('canvas');
+    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height);
+    ok(c.toDataURL('image/jpeg', 0.72).split(',')[1]);
+   };
+   im.onerror = no; im.src = 'data:image/jpeg;base64,' + b64;
+  });
+ }
+ function bb(){
+  try { var B = window.hcBB; if (!B) return null;
+   return {now: B.rec ? {doing: B.rec.doing, events: B.rec.events, vid: B.rec.vid, stat: B.rec.stat, peak_stat: B.rec.peak_stat} : null,
+           prev: B.prev ? {status: B.prev.status, doing: B.prev.doing, events: B.prev.events, t: B.prev.t} : null};
+  } catch (e) { return null; }
+ }
+ $('hcfb-send').addEventListener('click', function(){
+  if (busy) return;
+  talkStop();
+  var text = note.value.trim();
+  var id = 'r' + Date.now();
+  var head = 'Game note ' + id + ' (' + [state.build, state.place, state.time].filter(Boolean).join(', ') + ')';
+  var body = head + (frames > 1 ? ' [' + (state.rec_s ? Math.round(state.rec_s) + ' s' : frames + ' frame') + ' recording]' : '') + ':\n' + (text || '(no words, see the picture)') + '\nDoing: ' + (state.doing || '?') +
+   '\n' + (state.fps || 0) + ' fps, ' + (state.draws || 0) + ' draws, video ' + (state.video_mb || 0) + ' MB, engine ' + (state.engine_mb || 0) + ' MB';
+  busy = true; $('hcfb-send').disabled = true; say('Sending...');
+  var told = Promise.resolve(false);
+  var cm = caps.comments;
+  if (cm) {
+   // straight from his tap: post the note and send it to Claude
+   told = cm.canSendToClaude().then(function(ok){
+    if (ok !== 'available') return false;
+    return cm.anchorFor(document.getElementById('canvas')).then(function(a){ return cm.sendToClaude({anchor: a, text: body.slice(0, 3900)}); }).then(function(){ return true; });
+   }).catch(function(){ return false; });
+  }
+  var stored = (async function(){
+   var row = {t: Date.now(), note: text, frames: frames, state: state, blackbox: bb(), ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, shot_len: shot ? shot.length : 0, caps: Object.keys(caps).filter(function(k){ return !!caps[k]; }).join(',')};
+   if (caps.assets && shot) {
+    try { var up = await caps.assets.upload(blob(shot)); row.shot = up.id; } catch (e) { row.shot_error = String(e && e.code || e); }
+   }
+   if (!caps.db) return false;
+   if (!row.shot && shot) {
+    // no asset store in this view (the phone app): keep a small copy of the picture in its own row
+    try { row.shot_db = 'feedback_img/' + id; await caps.db.doc(row.shot_db).set({jpg: await small(shot)}); } catch (e) { row.shot_db_error = String(e && e.code || e); }
+   }
+   await caps.db.doc('feedback/' + id).set(row);
+   return true;
+  })().catch(function(){ return false; });
+  Promise.all([told, stored]).then(function(r){
+   busy = false; $('hcfb-send').disabled = false;
+   if (r[0] || r[1]) { note.value = ''; shot = null; say(r[0] ? 'Sent. Claude has it.' : 'Saved for the team.'); setTimeout(close, 1400); }
+   else say('Could not send from here. Take a screenshot instead: the line at the top says where you are.');
+  });
+ });
+})();
+</script>
+
+<!--/HCFB-->
+</body>
+</html>
+

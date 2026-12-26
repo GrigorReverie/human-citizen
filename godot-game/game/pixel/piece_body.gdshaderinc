@@ -1,0 +1,335 @@
+#include "res://shaders/light_common.gdshaderinc"
+#include "res://pixel/pixel_common.gdshaderinc"
+
+uniform sampler2D col : filter_linear_mipmap, repeat_disable;
+uniform sampler2D nh : filter_linear_mipmap, repeat_disable;
+uniform float lit = 1.0;
+uniform float night = 0.0;
+uniform float tree_true = 0.0;       // this atlas's trees take their light at their crown's true point (link tlight=0 = old)
+uniform float lod_tree = 0.0;        // this atlas's tall swaying pictures (forest trees) give way to the canopy from the air
+// a piece set down inside the walk-in cave (its rockfall): shown only while the cave's cutaway is in, lit like the cave
+uniform float fade_k = 1.0;         // 12-24: how much of this picture shows, in an ordered dither (the Brask's landing swap)
+uniform float mover = 0.0;          // 12-25: a moving sprite (rover, flying Brask): its light comes from a live march, never the still mask
+uniform float inside = 0.0;         // (its own copy of the material: instance uniforms ran out of slots, 4096)
+// 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
+// walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
+// its cutaway picture has replaced it (x, 0..1). The swap is an ordered dither, so the pixel look holds.
+#ifndef DEPTH_K
+#define DEPTH_K 0.5
+#endif
+
+varying vec4 rect;
+varying vec3 base;
+varying vec3 axr;
+varying float hgt;
+varying float psize;          // the picture's larger side (m)
+varying float far;
+varying float local_x;
+varying float front;
+varying float stiff;
+varying vec3 qpos;
+varying float nflip;          // a mirrored picture: its normals mirror too
+varying float edge_k;       // 12-25: 1 inside the height buffer's square, 0 at its edge (tree pictures hand over to the far canopy)
+varying float crushed;      // 0..1 run over (darker, flattened)          // the drawn picture point (world): VERTEX is not it, POSITION is written directly
+
+void vertex() {
+	rect = INSTANCE_CUSTOM;
+	base = MODEL_MATRIX[3].xyz;
+	float w = length(MODEL_MATRIX[0].xyz);
+	float hp = length(MODEL_MATRIX[1].xyz);
+	psize = max(hp, length(MODEL_MATRIX[0].xyz));
+	float flip = sign(dot(MODEL_MATRIX[2].xyz, vec3(1.0)) + 0.0001);
+	nflip = flip;
+	front = length(MODEL_MATRIX[2].xyz) - 1.0;
+	float sway = COLOR.r;
+	stiff = 1.0 - step(0.01, sway);
+	float anchor = COLOR.b;
+	hgt = COLOR.a * 64.0;
+	vec3 R = normalize(INV_VIEW_MATRIX[0].xyz);
+	vec3 U = normalize(INV_VIEW_MATRIX[1].xyz);
+	vec3 B = normalize(INV_VIEW_MATRIX[2].xyz);
+	axr = normalize(vec3(R.x, 0.0, R.z));
+	// VERTEX: unit quad x -0.5..0.5, y 0..1 (bottom of the picture = 0)
+	float vy = VERTEX.y - anchor;          // picture units above the anchor
+	float up = max(vy, 0.0);
+	float k = up * up;
+	float t = TIME;
+	// only swaying things (grass, brush) bend away from people and the ship's downwash. Grigor 12-21 (recordings at
+	// Widow's Gate and in the cantina): stiff pictures bent too, so a whole building sheared while he walked by
+	// Grigor 12-22: "when I walk and bump against tall trees, they move" - only plants up to about head height give
+	// way to people, the rover and the downwash; trees just sway in the wind
+	float small = 1.0 - smoothstep(1.6, 3.0, hgt);
+	vec2 bend = push_bend(base.xz) * 0.9 * (1.0 - stiff) * small;
+	float sx = wind_sway(base.xz, t + COLOR.g * 6.28) * sway * 0.35;
+	// run over (trail map): a swaying plant lies down flat and leans away, then stands back up over a minute or so
+	float tr = sway > 0.01 ? trail_trample(base.xz) * small : 0.0;
+	crushed = tr;
+	vy *= 1.0 - 0.72 * tr;
+	vec3 wv = base + R * (VERTEX.x * w * (1.0 + 0.35 * tr)) + U * (vy * hp);
+	wv += (axr * (sx + dot(bend, axr.xz))) * k * hp * 0.25;
+	wv.y -= length(bend) * k * hp * 0.12;
+	// below the anchor (front pebbles, roots) the picture comes towards the camera so the ground never cuts it
+	wv += B * (max(-vy, 0.0) * hp * 1.43 + 0.25);
+	local_x = VERTEX.x * w;
+	edge_k = 1.0;
+	if (lod_tree > 0.5 && px_lod.w > 0.0 && hgt > 4.0) {
+		// past the dressed ground (px_lod.w m round the focus) the far canopy stands in for the forest: a tree gives way
+		// to it over the outer quarter, so trees never pop in as their ground is dressed, nor end along a hard line
+		float dd0 = distance(base.xz, px_focus.xz);
+		edge_k = 1.0 - smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, dd0);
+	}
+	if (lod_tree > 0.5 && (px_lod.x > 0.995 || edge_k < 0.01) && sway > 0.01 && hgt > 4.0) {
+		wv = vec3(0.0, -1.0e5, 0.0);          // all canopy: the tree is not drawn at all (no pixels to light)
+	}
+#ifdef GHOST
+	wv += B * ghost_push;          // the ghost card stands in front of the picture's own pixels (it never ghosts itself)
+#endif
+	qpos = wv;
+	vec4 vp = VIEW_MATRIX * vec4(wv, 1.0);
+	far = clamp((-vp.z - 40.0) / 900.0, 0.0, 1.0);
+	POSITION = PROJECTION_MATRIX * vp;
+	UV = vec2(flip < 0.0 ? 1.0 - UV.x : UV.x, UV.y);
+}
+
+void fragment() {
+	vec2 uv = rect.xy + UV * rect.zw;
+	vec4 c = texture(col, uv);
+	if (c.a < 0.5) {
+		discard;
+	}
+	const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+	float bayer = BAYER[(int(FRAGCOORD.y) % 4) * 4 + int(FRAGCOORD.x) % 4] / 16.0 + 0.03;
+	if (px_lod.z > 0.0 && psize < px_lod.z * 3.0) {
+		discard;                              // about three art pixels or less (most of a picture is clear round it): it would only blink as the view moves
+	}
+	if (fade_k < 0.999 && bayer >= fade_k) {
+		discard;                              // dithered in or out (the Brask's flying picture hands over to the landed one)
+	}
+	if (lod_tree > 0.5 && stiff < 0.5 && hgt > 4.0 && (bayer < px_lod.x || bayer >= edge_k)) {
+		discard;                              // crossing over to the canopy (by the view's width, or at the buffer's edge)
+	}
+#ifdef GHOST
+	ALBEDO = ghost_col.rgb;
+	ALPHA = ghost_a;
+#else
+#ifdef CUT
+	if (bayer >= wi_t.x) {
+		discard;
+	}
+#else
+	if (inside > 0.5) {
+		if (bayer >= wi_t.y) {
+			discard;
+		}
+	} else if (wi_t.x > 0.0 && base.x > wi_box.x && base.x < wi_box.z && base.z > wi_box.y && base.z < wi_box.w && bayer < wi_t.x) {
+		discard;
+	}
+#endif
+	// (Grigor 12-20: no see-through hole round the captain any more; a ghost of him shows through instead, see
+	// shaders/sprite_ghost.gdshader. The hole also sat beside him: VERTEX here is not the drawn point.)
+	vec4 t = texture(nh, uv);
+	vec2 nxy = t.xy * 2.0 - 1.0;
+	nxy.x *= sign(nflip + 0.0001);
+	float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(nxy, nz, 0.0)).xyz);
+	// swaying plants are thin blades whose baked normals point every way, many straight down at the roots: lit by
+	// them, the lower half of every grass tuft went black (Grigor 12-22 NOTE in the clearing). Foliage takes a soft
+	// normal: mostly up and towards the camera, a little of its own for texture
+	if (stiff < 0.5) {
+		vec3 tcam = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
+		n = normalize(mix(n, normalize(vec3(0.0, 1.0, 0.0) + tcam * 0.45), 0.7));
+	}
+	vec3 wp = base + axr * local_x + vec3(0.0, t.b * hgt + 0.15, 0.0);
+	// shadow audit 12-22: low town props (solar panels, stall awnings, sheds) stood their light point out in front of
+	// themselves on the ground, where the neighbours' and their own shadows now fall: dark blocks on them. Only
+	// buildings taller than 4 m do that now; low props take their true point (below)
+	bool stand_out = front > 0.01 && hgt > 4.0;
+	// the pixel's true point (orthographic view ray to its baked height): where a person's shadow lands on a wall
+	vec3 fwd_t = -normalize(INV_VIEW_MATRIX[2].xyz);
+	// (the baked height is a little noisy pixel to pixel: its neighbours that agree with it smooth it, so the shadow's
+	// edge on a wall stays clean instead of speckled)
+	vec2 nts = 1.0 / vec2(textureSize(nh, 0));
+	float hb = t.b;
+	float hs = t.b;
+	float hn = 1.0;
+	for (int k = 0; k < 8; k++) {
+		float r = k < 4 ? 1.0 : 2.0;
+		int kk = k % 4;
+		vec2 o = vec2(kk == 0 ? r : (kk == 1 ? -r : 0.0), kk == 2 ? r : (kk == 3 ? -r : 0.0)) * nts;
+		float b2 = texture(nh, uv + o).b;
+		if (abs(b2 - hb) < 0.04) {
+			hs += b2;
+			hn += 1.0;
+		}
+	}
+	hb = hs / hn;
+	vec3 wp_true = qpos + fwd_t * ((base.y + hb * hgt - qpos.y) / fwd_t.y);
+	if (stand_out) {
+		// a building: its visible walls and roof edge stand out towards the camera (ground direction of the view)
+		vec3 tc = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
+		wp += tc * (front * (1.0 - smoothstep(0.0, 1.0, abs(local_x) / max(front * 1.6, 0.1)) * 0.5) + 0.6);
+	}
+#ifndef CUT
+	else if (tree_true > 0.5 && stiff < 0.5 && hgt > 4.0) {
+		// Grigor 12-24 forest ("hard to tell apart", "white lines going up and down"): a tree lit at its picture's plane
+		// shared one point per screen column, half of them inside its own crown in the shadow buffer: the crown came
+		// out in lit and dark vertical stripes. Its pixels take their true point on the crown's surface (view ray to
+		// the baked height), stepped out along the surface so the crown's own cell doesn't shade it: the side facing
+		// the sun is lit, the far side in its own shade, one big shape each
+		wp = wp_true + n * 0.8 + vec3(0.0, 0.1, 0.0);
+	}
+	else if (stiff > 0.5 && hgt > 0.5) {
+		// shadow audit 12-22: once low props cast shadows again (height range fix), small solid pictures (solar
+		// panels, stall awnings, the shed) lit at their plane shaded whole screen columns with their own shadow.
+		// They take their true point too.
+		// a big solid picture (the parked Brask, rocks, the arch): its pixels lie far in front of and behind the
+		// picture's plane. Lit at the plane, a whole screen column shared one point, so shadows ran down the hull in
+		// straight light and dark bands (Grigor 12-21 recording: "white shadows on the ship"). The camera is
+		// orthographic: the pixel's true point is where its view ray reaches its baked height.
+		vec3 fwd0 = -normalize(INV_VIEW_MATRIX[2].xyz);
+		float hy0 = base.y + t.b * hgt;
+		wp = qpos + fwd0 * ((hy0 - qpos.y) / fwd0.y) + vec3(0.0, 0.15, 0.0);
+	}
+#endif
+#ifdef CUT
+	// a cutaway room: every pixel knows its height, and the camera is orthographic, so the pixel's true point is where
+	// its view ray reaches that height. Its depth goes to the depth buffer: people walk between the tables, behind
+	// the bar and the low front walls, and the lamps light the floor where it really is.
+	vec3 ro = qpos;
+	vec3 fwd = -normalize(INV_VIEW_MATRIX[2].xyz);
+	float hy = base.y + t.b * hgt;
+	vec3 tp = ro + fwd * ((hy - ro.y) / fwd.y);
+	// moved from the picture's own depth by the true point's offset in clip space (so the depth range and direction
+	// of the renderer stay its own business)
+	vec4 cl = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(tp, 1.0));
+	vec4 cq = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(qpos, 1.0));
+	DEPTH = clamp(FRAGCOORD.z + (cl.z / cl.w - cq.z / cq.w) * DEPTH_K, 0.0, 1.0);
+	wp = tp + vec3(0.0, 0.08, 0.0);
+#endif
+	vec3 albedo = c.rgb * (1.0 - 0.22 * crushed);      // run-over plants: bruised, a little darker
+	vec3 o = albedo;
+	if (lit > 0.5) {
+		// V3 drama: a low sun marches long and flat, so a picture's own small height error would shade its own roof;
+		// read the light a little above the surface (more the lower the sun)
+#ifdef CUT
+		float sbias = 0.05;
+#else
+		float sbias = 0.35 + 1.1 * (1.0 - smoothstep(0.25, 0.7, sun_dir.y));
+#endif
+#ifdef CUT
+		// under the (cut away) roof it is shade: the room is lit by its own lamps, the stove and the doorway
+		bool indoor = tp.x > wi_box.x + 0.3 && tp.x < wi_box.z - 0.3 && tp.z > wi_box.y + 0.3 && tp.z < wi_box.w - 0.3;
+		float vis = indoor ? 0.0 : px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+#else
+		float vis;
+		if (mover > 0.5) {
+			// Grigor 12-25 video: the driving rover (and the flying Brask) blinked between a darker and a brighter
+			// shade. Their one light point read the still shade mask, which is redrawn every couple of seconds and
+			// still holds their own shadow (and own height) from where they were: in and out of their own old shadow.
+			// A moving sprite marches live instead, from just above its own top, at three points across it, so a real
+			// tree or rock shadow comes over it gradually as it drives in, and its own old shadow can't touch it.
+			vec3 L2 = normalize(vec3(-sun_dir.z, 0.0, sun_dir.x) + vec3(0.0001, 0.0, 0.0));
+			float occ3 = 0.0;
+			for (int si = -1; si <= 1; si++) {
+				vec3 sp = base + vec3(0.0, min(hgt, 14.0) * 0.8 + 0.6, 0.0) + L2 * float(si) * clamp(psize * 0.3, 0.8, 6.0);
+				vec2 suv = (sp.xz - hf_rect.xy) / hf_rect.z;
+				if (hf_mode > 0.5 && suv.x > 0.01 && suv.y > 0.01 && suv.x < 0.99 && suv.y < 0.99) {
+					occ3 += max(hf_march_hard(sp, vec3(0.0, 1.0, 0.0)), ss_shadow(sp, vec3(0.0, 1.0, 0.0)));
+				}
+			}
+			vis = (1.0 - occ3 / 3.0) * cloud_shade(base.xz);
+		} else if (front <= 0.01 && stiff > 0.5 && hgt > 3.0) {
+			// big solid pictures (the parked Brask, rocks, the arch) carry their own shading baked in, like the
+			// references: marched pixel by pixel against their own top-down heights, the low sun split the pods and
+			// hull into pale and dark blots (Grigor 12-21 "white shadows on the ship"). The whole picture takes one
+			// light: in the open, or in the shade of something taller (a mesa, a cliff at dusk).
+			// Grigor 12-22 flight video ("flickering"): the flying Brask flashed between lit and shaded over the forest.
+			// Her one sample point sat high above the trees but read the ground's still shade mask (the dappled
+			// shadows under the canopy), so she took every tree shadow she passed over. A point well above everything
+			// under it is in the sun (only the clouds shade it).
+			vec3 sp = base + vec3(0.0, hgt + 1.0, 0.0);
+			vec2 suv = (sp.xz - hf_rect.xy) / hf_rect.z;
+			bool high = hf_mode > 0.5 && suv.x > 0.0 && suv.y > 0.0 && suv.x < 1.0 && suv.y < 1.0 && sp.y > hf_receiver(suv, sp.xz) + 4.0;
+			vis = (high ? 1.0 : px_sun(sp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy)) * cloud_shade(base.xz);
+		} else {
+			vec3 lp = wp + vec3(0.0, sbias, 0.0);
+			vec2 luv = (lp.xz - hf_rect.xy) / hf_rect.z;
+			// shadow audit 12-22: a solid prop's pixel standing well above the buffer's top surface under it (a
+			// solar panel's edge over the ground beside it) read the ground's still shade mask there, i.e. its own
+			// shadow, in blocks. Such points march for real.
+			if (stiff > 0.5 && !stand_out && hgt > 0.5 && hf_mode > 0.5 && luv.x > 0.02 && luv.y > 0.02 && luv.x < 0.98 && luv.y < 0.98
+					&& lp.y > hf_receiver(luv, lp.xz) + 0.9) {
+				vis = (1.0 - max(hf_march_hard(lp, vec3(0.0, 1.0, 0.0)), ss_shadow(lp, vec3(0.0, 1.0, 0.0)))) * cloud_shade(wp.xz);
+			} else if (stand_out) {
+				// Grigor 12-23 NOTE ("weird shadow casting on the building"): a building's light point stood out in front of
+				// it, the same for a whole screen column, so neighbours' shadows fell on its walls in vertical bands. Its
+				// walls now take their true point, stepped out along the wall's own normal (and up) so the march clears
+				// the building's own cell. People's shadows are read there too; a wall facing the sun loses more light
+				// than the ground does, so their share is eased to read as the same shadow.
+				vec3 nw = normalize(vec3(n.x, 0.0, n.z) + vec3(0.0, 0.001, 0.0));
+				vec3 tlp = wp_true + nw * (0.45 + hf_rect.z / float(textureSize(hf_top, 0).x) * 1.5) + vec3(0.0, sbias * 0.5, 0.0);
+				float v_true = px_sun_np(tlp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+				// roofs (normal up) keep the old point: their true point is the top of their own cell
+				float v_old = px_sun_np(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+				vis = mix(v_true, v_old, smoothstep(0.55, 0.85, n.y)) * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
+			} else {
+				vis = px_sun(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+			}
+		}
+#endif
+		// lamps never burn a picture white (a lamp right by a pixel's true point blew out to a white spot)
+		vec3 lamps = lamp_light(wp, n) + glow_light(wp, n, TIME);
+		lamps = lamps / (1.0 + 0.6 * max(max(lamps.r, lamps.g), lamps.b));
+		o = paint_light(albedo, n, vis) * cave_dim() + albedo * lamps;
+		// bounce light: sunlit ground throws warm light back up onto walls and undersides, strongest near the ground
+		float low = 1.0 - smoothstep(0.0, 5.0, t.b * hgt);
+		float sun_up = clamp(sun_dir.y * 1.4, 0.0, 1.0);
+		o += albedo * sun_color.rgb * vec3(1.0, 0.80, 0.58) * 0.26 * (1.0 - max(n.y, 0.0)) * (0.35 + 0.65 * low) * sun_up * stiff * cave_dim();
+		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff) * cave_dim();
+#ifdef CUT
+		o += albedo * vec3(0.12, 0.135, 0.18) * wi_t.y * (1.0 - 0.8 * wi_t.z);      // in the cave: a faint cool fill, so the rock still reads past the lamps (deep parts: almost none, wi_t.z)
+		// Grigor 12-21 (NOTE from Halden at dawn): "the interior of the buildings seem dark even when there is lighting
+		// in there. Like there isn't ceiling light". Rooms get the even light of their ceiling panels, whatever the
+		// hour: strongest on floors and tops, a little less by the walls; the wall lamps stay as warm pools on top.
+		if (indoor && wi_t.y < 0.5) {
+			float edge = min(min(tp.x - wi_box.x, wi_box.z - tp.x), min(tp.z - wi_box.y, wi_box.w - tp.z));
+			float k = (0.72 + 0.28 * smoothstep(0.3, 2.5, edge)) * (0.55 + 0.45 * max(n.y, 0.0));
+			o += albedo * vec3(0.80, 0.74, 0.64) * 0.62 * k * wi_t.x;
+		}
+#endif
+	}
+	// windows, door lamps and signs (baked glow mask = 1 - nh alpha): warm light from inside, on as dusk falls
+	float gm = (1.0 - t.a) * step(0.9, c.a);       // never on a sprite's filtered edge (bright rims at night)
+	if (gm > 0.01) {
+#ifdef CUT
+		o = mix(o, albedo * 1.3 + vec3(1.0, 0.74, 0.42) * 0.25, gm);       // indoor lamps, screens, cave fungus: always on, in their own colour
+#else
+		o = mix(o, albedo * 0.35 + vec3(1.0, 0.74, 0.42) * 1.15, gm * smoothstep(0.15, 0.6, night));
+#endif
+	}
+#ifndef CUT
+	if (inside > 0.5) {
+		o += albedo * vec3(0.12, 0.135, 0.18) * wi_t.y * (1.0 - 0.8 * wi_t.z);      // the cave's faint cool fill (as CUT)
+	} else {
+		o *= 1.0 - 0.94 * wi_t.y;           // in the cave: the world outside is dark
+	}
+#endif
+#ifndef CUT
+	// Grigor 12-24 forest drive: "the trees are hard to read, hard to tell apart and the pixels just mix up together".
+	// Tall pictures (trees) now read apart: each tree its own tone, the ones in front of the view's focus a step
+	// darker (a foreground layer) and those behind it a touch hazier, so overlapping crowns separate into layers.
+	// (never on a moving sprite: Grigor 12-25 video + "Yes it did a little", the rover and the flying Brask flickered
+	// darker/brighter and pink/green: their tone was hashed from where they stood, a new tone every half metre)
+	if (px_focus.w > 0.0 && hgt > 4.0 && inside < 0.5 && mover < 0.5) {
+		float tv = px_hash(floor(base.xz * 2.0 + 0.5));
+		o *= 1.0 + (tv - 0.5) * 0.28 * px_focus.w;
+		o.rg *= 1.0 + (px_hash(floor(base.zx * 2.0) + 7.0) - 0.5) * vec2(0.08, -0.06) * px_focus.w;
+		vec3 Bv = normalize(INV_VIEW_MATRIX[2].xyz);
+		float dd = dot((base - px_focus.xyz).xz, normalize(Bv.xz));      // + = between the focus and the camera
+		o *= 1.0 - 0.22 * px_focus.w * smoothstep(1.5, 9.0, dd);
+		o = mix(o, o * 0.7 + sky_color.rgb * 0.3, 0.32 * px_focus.w * smoothstep(1.0, 16.0, -dd));
+	}
+#endif
+	ALBEDO = px_grade(o, far);
+#endif
+}

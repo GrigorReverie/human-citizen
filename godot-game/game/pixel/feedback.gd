@@ -1,0 +1,194 @@
+extends Node
+class_name FeedbackHook
+## Grigor 12-21 04:41Z: "put some text at the top that would help with when I take a screenshot ... a way to add
+## comments directly there so I don't have to close the game each time ... I don't even know how I'd go about screen
+## recording to show you visual glitches."
+## The test page (index.html, test builds only) draws a small NOTE button over the game. Tapping it asks the game
+## (window.hcFbCapture) for a picture of this very frame plus where he is and what he is doing; RECORD films until STOP
+## (window.hcFbRecord / hcFbStop) as one film strip of up to 16 frames. The page then takes his note (typed or spoken with the
+## phone keyboard's mic), stores picture + state + note for the team and sends the note to Claude.
+## The live game has no such page hooks, so nothing here runs there (and the info line stays off).
+
+const PLACES := [
+	["the pad", Vector2(0, 0), 60.0], ["Halden", Vector2(110, -20), 90.0], ["the market", Vector2(44, -30), 20.0],
+	["the farm", Vector2(100, 20), 30.0], ["the cave butte", Vector2(430, -50), 60.0], ["the ruins", Vector2(575, -20), 50.0],
+	["the wreck", Vector2(1080, -260), 120.0], ["the forest clearing", Vector2(1900, 140), 120.0],
+	["the salt flats", Vector2(-340, -100), 120.0], ["the Chimneys", Vector2(300, -150), 50.0],
+	["the creek pool", Vector2(250, 226), 80.0],
+]
+const REC_FRAMES := 16             # frames kept in the strip (4 x 4); a long recording keeps every other one and slows
+const REC_EVERY := 0.5             # (12-23: a recording runs until he taps STOP, at most REC_MAX s)
+const REC_MAX := 120.0
+
+var main: Node
+var on := false                    # the page offers notes (test builds only)
+var build := "dev"
+var _w: JavaScriptObject
+var _cbs: Array = []               # keep the callbacks alive
+var _rec: Array = []               # film strip frames while recording
+var _rec_t := -1.0
+var _rec_every := REC_EVERY
+var _rec_len := 0.0
+var _rec_stop := false
+
+
+func _ready() -> void:
+	if FileAccess.file_exists("res://pixel/build.txt"):
+		build = FileAccess.get_file_as_string("res://pixel/build.txt").strip_edges()
+	if not OS.has_feature("web"):
+		return
+	if not bool(JavaScriptBridge.eval("!!window.hcFb", true)):
+		return
+	on = true
+	_w = JavaScriptBridge.get_interface("window")
+	var a := JavaScriptBridge.create_callback(_on_capture)
+	var b := JavaScriptBridge.create_callback(_on_record)
+	var c := JavaScriptBridge.create_callback(_on_stop)
+	_cbs = [a, b, c]
+	_w.hcFbCapture = a
+	_w.hcFbRecord = b
+	_w.hcFbStop = c
+	JavaScriptBridge.eval("window.hcFb.ready && window.hcFb.ready()", true)
+
+
+## the one line above the fps readout in test builds: build and place, so a plain screenshot says where it was taken
+func info_line() -> String:
+	return "%s · %s" % [build, place()]
+
+
+func place() -> String:
+	var p := _at()
+	var best := "the open valley"
+	var bd := INF
+	for e in PLACES:
+		var d: float = Vector2(p.x, p.z).distance_to(e[1])
+		if d < e[2] and d < bd:
+			bd = d
+			best = e[0]
+	return "%s (%d, %d)" % [best, p.x, p.z]
+
+
+func _at() -> Vector3:
+	var rig = main.get("rig") if main else null
+	if rig != null and rig.get("target") != null:
+		return rig.target.global_position
+	return Vector3.ZERO
+
+
+func state() -> Dictionary:
+	var d := {"build": build, "place": place(), "engine": Engine.get_version_info().get("string", "")}
+	d["fps"] = Engine.get_frames_per_second()
+	d["draws"] = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	d["video_mb"] = int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
+	d["engine_mb"] = int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)
+	d["engine_peak_mb"] = int(Performance.get_monitor(Performance.MEMORY_STATIC_MAX) / 1048576.0)
+	if main:
+		var h: float = float(main.get("hour"))
+		d["time"] = "%02d:%02d" % [int(h), int(fmod(h, 1.0) * 60.0)]
+		var play = main.get("play")
+		if play != null and play.get("black_box") != null:
+			d["doing"] = play.black_box.doing()
+		var rig = main.get("rig")
+		if rig != null and rig.camera != null:
+			d["view_m"] = int(rig.camera.size)
+		var opts = main.get("opts")
+		if opts is Dictionary and not opts.is_empty():
+			d["link_options"] = opts
+	d["screen"] = [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]
+	return d
+
+
+func _on_capture(_args: Array) -> void:
+	_capture.call_deferred()
+
+
+func _capture() -> void:
+	# 12-21: most of his phone notes came without a picture (an empty grab). Read it as plain RGB, and try again on
+	# the next frames if the grab or the JPEG comes back empty.
+	var buf := PackedByteArray()
+	for attempt in 4:
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		if img == null or img.is_empty():
+			continue
+		img.convert(Image.FORMAT_RGB8)
+		buf = img.save_jpg_to_buffer(0.9)
+		if buf.size() > 1000:
+			break
+		buf = img.save_png_to_buffer() if attempt == 3 else PackedByteArray()
+	_w.hcFbShot(Marshalls.raw_to_base64(buf), JSON.stringify(state()), 1)
+
+
+## Grigor 12-23 ("it stops only when I stop it recording"): a recording runs until the page's STOP (hcFbStop), not
+## 6 s. The strip keeps 16 frames spread evenly over the whole take: when it is full every other frame goes and the
+## gap doubles (memory stays ~7 MB however long he talks).
+func _on_record(_args: Array) -> void:
+	_rec = []
+	_rec_t = 0.0
+	_rec_every = REC_EVERY
+	_rec_len = 0.0
+	_rec_stop = false
+
+
+func _on_stop(_args: Array) -> void:
+	if _rec_t >= 0.0:
+		_rec_stop = true
+		_rec_t = 0.0
+
+
+func _process(delta: float) -> void:
+	if _rec_t < 0.0:
+		return
+	_rec_len += delta
+	if _rec_len > REC_MAX:
+		_rec_stop = true
+	_rec_t -= delta
+	if _rec_t > 0.0:
+		return
+	_rec_t = _rec_every
+	_grab_frame()
+
+
+func _grab_frame() -> void:
+	await RenderingServer.frame_post_draw
+	if _rec_t < 0.0:
+		return
+	var img := get_viewport().get_texture().get_image()
+	# 12-21: his 6 s recording arrived with no picture: an empty grab (as the single shots had) spoilt the strip.
+	# Skip an empty frame and take the next one instead.
+	if img == null or img.is_empty():
+		if not _rec_stop or _rec.is_empty():
+			_rec_t = 0.0
+			return
+	else:
+		img.convert(Image.FORMAT_RGB8)
+		var s0 := img.get_size()
+		img.resize(maxi(int(s0.x / 3.0), 1), maxi(int(s0.y / 3.0), 1), Image.INTERPOLATE_NEAREST)
+		if _rec.size() >= REC_FRAMES:
+			var kept: Array = []
+			for i in range(0, _rec.size(), 2):
+				kept.append(_rec[i])
+			_rec = kept
+			_rec_every *= 2.0
+			_rec_t = _rec_every
+		_rec.append(img)
+	if not _rec_stop:
+		return
+	_rec_t = -1.0
+	_rec_stop = false
+	var n := _rec.size()
+	var w: int = _rec[0].get_width()
+	var h: int = _rec[0].get_height()
+	var cols := 4
+	var rows := int(ceil(n / 4.0))
+	# one film strip: 4 across, read left to right, top to bottom
+	var strip := Image.create(w * cols, h * rows, false, Image.FORMAT_RGB8)
+	for i in n:
+		strip.blit_rect(_rec[i], Rect2i(0, 0, w, h), Vector2i((i % cols) * w, (i / cols) * h))
+	_rec = []
+	var buf := strip.save_jpg_to_buffer(0.85)
+	if buf.size() < 1000:
+		buf = strip.save_png_to_buffer()
+	var st := state()
+	st["rec_s"] = snappedf(_rec_len, 0.1)
+	_w.hcFbShot(Marshalls.raw_to_base64(buf), JSON.stringify(st), n)

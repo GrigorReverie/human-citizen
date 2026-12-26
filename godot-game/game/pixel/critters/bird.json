@@ -1,0 +1,24 @@
+{
+ "species": "bird",
+ "cw": 36,
+ "ch": 30,
+ "m_per_px": 0.05,
+ "anchor_px": 15,
+ "hgt": 1.0,
+ "rows": "captain: row = round(atan2(-d.right, -d.fwd) / 45 deg) mod 8",
+ "moves": {
+  "flap": [
+   0,
+   6,
+   10,
+   "loop"
+  ],
+  "glide": [
+   6,
+   2,
+   2,
+   "pingpong"
+  ]
+ },
+ "source": "blender 5.3.1 (cloud bpy): blender/pixel_critters/critters.py"
+}
