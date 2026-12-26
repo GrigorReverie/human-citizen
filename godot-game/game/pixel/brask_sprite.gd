@@ -9,6 +9,14 @@ extends Node3D
 ## (gear, tilt, set_tilt_goal, merged_on ...), so the flight code does not care which one flies.
 
 const DATA := "res://pixel/ships/brask_fly.json"
+## Grigor 12-25 23:40Z, what he misses most from V1's flying: "The 3D and the inertia the most". She now shows her
+## lean (FlightCore pitch / roll, read off her own basis): nose down when she pushes off, nose up when she brakes, the
+## bank of a turn or a slide. Leaning pictures (tools/bake_ship_turns.gd set=lean) ride in their own atlas, loaded
+## with this flying picture (made at lift-off, freed when she parks), so the pad and a walk in town never pay for it.
+## Hysteresis: a lean shows past half of the baked angle and goes under 35 %.
+const LEAN_DATA := "res://pixel/ships/brask_lean.json"
+const LEAN_IN := 0.5
+const LEAN_OUT := 0.35
 
 var gear := 0.0
 var tilt := 1.0
@@ -34,6 +42,14 @@ static var focus := Vector2(1e9, 1e9)       # the camera's ground point (valley_
 var hd_data := ""
 var hd_pack := ""
 var _hd := false
+var lean_data := ""               # set by the valley (link lean=0 leaves it empty)
+var lean := ""                    # the lean shown now: "" / "nd" / "nu" / "bank" (tests)
+var _ljs: Dictionary              # the lean atlas while loaded
+var _lcol: Texture2D
+var _lnh: Texture2D
+var _base_col: Texture2D
+var _base_nh: Texture2D
+var _on_lean := false             # which atlas the material holds
 
 var _js: Dictionary
 var _mm: MultiMesh
@@ -115,8 +131,11 @@ func _use(d: String) -> void:
 	var base := d.get_basename()
 	_js = JSON.parse_string(FileAccess.get_file_as_string(d))
 	_size = Vector2(_js["size"][0], _js["size"][1])
-	_mat.set_shader_parameter("col", load(base + "_col.png"))
-	_mat.set_shader_parameter("nh", load(base + "_nh.png"))
+	_base_col = load(base + "_col.png")
+	_base_nh = load(base + "_nh.png")
+	_mat.set_shader_parameter("col", _base_col)
+	_mat.set_shader_parameter("nh", _base_nh)
+	_on_lean = false
 	if _gmat:
 		_gmat.set_shader_parameter("col", _mat.get_shader_parameter("col"))
 
@@ -134,7 +153,46 @@ func _process(delta: float) -> void:
 		elif not want and _hd:
 			_use(data)
 			_hd = false
+	if lean_data != "" and _ljs.is_empty():
+		var lb := lean_data.get_basename()
+		_ljs = JSON.parse_string(FileAccess.get_file_as_string(lean_data))
+		_lcol = load(lb + "_col.png")
+		_lnh = load(lb + "_nh.png")
 	_draw()
+
+
+## her pitch (+ nose up) and roll (+ right side down) as the valley turned her (rotation y = h, local Z, local X)
+func _attitude() -> Vector2:
+	var b := global_basis.orthonormalized()
+	var p := asin(clampf(b.x.y, -1.0, 1.0))
+	var cp := maxf(cos(p), 0.2)
+	var r := asin(clampf(-b.z.y / cp, -1.0, 1.0))
+	return Vector2(p, r)
+
+
+## which lean to show, with hysteresis; "" = level
+func _lean_pick(mode: String) -> String:
+	if _ljs.is_empty():
+		return ""
+	var la: Dictionary = _ljs.get("lean", {})
+	if not la.has(mode + "_nd") or not la.has(mode + "_bank"):
+		return ""
+	var at := _attitude()
+	var kp := absf(at.x) / deg_to_rad(absf(float(la[mode + "_nd"][0])))
+	var kr := absf(at.y) / deg_to_rad(absf(float(la[mode + "_bank"][1])))
+	var cur := lean
+	var cur_k := kr if cur == "bank" else (kp if cur != "" else 0.0)
+	if cur != "" and cur_k >= LEAN_OUT:
+		var other := kp if cur == "bank" else kr
+		if other < cur_k + 0.3:
+			if cur != "bank":
+				cur = "nu" if at.x > 0.0 else "nd"
+			return cur
+	if maxf(kp, kr) < LEAN_IN:
+		return ""
+	if kr >= kp:
+		return "bank"
+	return "nu" if at.x > 0.0 else "nd"
 
 
 ## which picture: the heading seen from the fixed corner camera, mirrored for the far half
@@ -150,19 +208,49 @@ func _pick() -> Array:
 		flip = true
 	var i := clampi(roundi((h - 45.0) / step), 0, 16)
 	var s := set_name if set_name != "" else ("cruise" if gear > 0.5 else "hover")
-	return [s, i, flip]
+	if set_name == "" and lean_data != "":
+		lean = _lean_pick(s)
+		if lean != "":
+			var ls: float = _ljs["step"]
+			var h0 := fposmod(rad_to_deg(atan2(-f.x, -f.z)), 360.0)
+			if lean == "bank":
+				# all the way round for a right bank; a left bank is the right bank seen from the mirrored side
+				var hb := h0
+				var fl := false
+				if _attitude().y < 0.0:
+					hb = fposmod(90.0 - h0, 360.0)
+					fl = true
+				var n: int = _ljs["sets"][s + "_bank"].size()
+				return [s + "_bank", posmod(roundi((hb - 45.0) / ls), n), fl, true]
+			var hl := h0
+			var fl2 := false
+			if not (hl >= 45.0 - ls * 0.5 and hl < 225.0 + ls * 0.5):
+				hl = fposmod(90.0 - hl, 360.0)
+				fl2 = true
+			var n2: int = _ljs["sets"][s + "_" + lean].size()
+			return [s + "_" + lean, clampi(roundi((hl - 45.0) / ls), 0, n2 - 1), fl2, true]
+	return [s, i, flip, false]
 
 
 func _draw() -> void:
 	if _mm == null:
 		return
 	var pk := _pick()
-	var fr: Dictionary = _js["sets"][pk[0]][pk[1]]
+	var on_l: bool = pk[3]
+	if on_l != _on_lean:
+		_mat.set_shader_parameter("col", _lcol if on_l else _base_col)
+		_mat.set_shader_parameter("nh", _lnh if on_l else _base_nh)
+		if _gmat:
+			_gmat.set_shader_parameter("col", _lcol if on_l else _base_col)
+		_on_lean = on_l
+	var js: Dictionary = _ljs if on_l else _js
+	var sz := Vector2(js["size"][0], js["size"][1])
+	var fr: Dictionary = js["sets"][pk[0]][pk[1]]
 	var flip: bool = pk[2]
 	frame = "%s %d%s" % [pk[0], pk[1], " flip" if flip else ""]
 	var r: Array = fr["rect"]
 	var k: float = absf(global_transform.basis.get_scale().x)
-	var mpp: float = float(_js["mpp"]) * k
+	var mpp: float = float(js["mpp"]) * k
 	var w: float = r[2] * mpp
 	var hp: float = r[3] * mpp
 	var anc: Array = fr["anchor"]
@@ -173,6 +261,6 @@ func _draw() -> void:
 	var o := p - ra * ax
 	var b := Basis(Vector3(w, 0, 0), Vector3(0, hp, 0), Vector3(0, 0, -1.0 if flip else 1.0))
 	_mm.set_instance_transform(0, Transform3D(b, o))
-	var top: float = float(_js["top_m"]) * k
+	var top: float = float(js["top_m"]) * k
 	_mm.set_instance_color(0, Color(0.0, 0.5, anchor, clampf(top / 64.0, 0.0, 1.0)))
-	_mm.set_instance_custom_data(0, Color(float(r[0]) / _size.x, float(r[1]) / _size.y, float(r[2]) / _size.x, float(r[3]) / _size.y))
+	_mm.set_instance_custom_data(0, Color(float(r[0]) / sz.x, float(r[1]) / sz.y, float(r[2]) / sz.x, float(r[3]) / sz.y))

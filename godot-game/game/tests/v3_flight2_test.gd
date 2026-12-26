@@ -69,7 +69,7 @@ func _process(_d):
 			ok(core != null and main.flight.phase == "air", "in the air")
 			ok(is_equal_approx(core.P.turn, 0.27) and is_equal_approx(core.P.rel_turn, 0.19) and is_equal_approx(core.P.yaw_damp, 0.6) and is_equal_approx(core.P.climb_down, 4.0),
 				"Version 2 turn numbers (turn %.2f rel %.2f damp %.1f down %.1f)" % [core.P.turn, core.P.rel_turn, core.P.yaw_damp, core.P.climb_down])
-			ok(is_equal_approx(core.P.spool, 0.3) and core.P.v_gain > 3.0, "the up/down fix stays (spool %.1f)" % core.P.spool)
+			ok(core.P.spool <= 0.5 and core.P.v_gain >= 2.6, "the up/down fix stays, with V1's weight (spool %.1f)" % core.P.spool)
 			ok(main.ctl.twin() and btn("rocker").is_empty() and btn("alt").is_empty(), "twin sticks: no rocker, no slider")
 			ok(not btn("f_mode").is_empty() and not btn("f_cpl").is_empty() and not btn("f_dir").is_empty(), "HOVER, CPL and DIR buttons between the sticks")
 			ok(String(btn("f_mode").get("label", "")) == "HOVER", "the mode button reads HOVER")
@@ -89,8 +89,9 @@ func _process(_d):
 			ok(core.vy > 2.5 and core.y > float(mark["y"]) + 2.0, "height stick up: she climbs (%.1f m/s, +%.1f m)" % [core.vy, core.y - float(mark["y"])])
 			snap("hstick")
 			drag(31, mark["o"] + Vector2(0, V3Style.pt(55)))           # straight down
-		147:
-			ok(core.vy < 0.5, "and pulled down she stops climbing within a second (%.1f m/s): not inverted" % core.vy)
+		153:
+			# 12-25 V1 weight (spool 0.5): she answers in ~1.1 s (V1 took 1.7 s = his 12-19 "inverted"; 12-19 fix 0.8 s)
+			ok(core.vy < 0.5, "and pulled down she stops climbing within 1.1 s (%.1f m/s): not inverted" % core.vy)
 		170:
 			ok(core.vy < -1.5, "then sinks (%.1f m/s)" % core.vy)
 			touch(31, Vector2.ZERO, false)

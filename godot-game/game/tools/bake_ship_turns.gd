@@ -23,6 +23,14 @@ const STEP := 11.25
 const NRM := "shader_type spatial;\nrender_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;\nvec3 to_lin(vec3 c){return mix(c/12.92,pow((c+0.055)/1.055,vec3(2.4)),step(0.04045,c));}\nvoid fragment(){vec3 n=FRONT_FACING?NORMAL:-NORMAL;ALBEDO=to_lin(n*0.5+0.5);}"
 const HGT := "shader_type spatial;\nrender_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;\nuniform float y0=-8.0;\nuniform float range=32.0;\nvarying float h;\nvec3 to_lin(vec3 c){return mix(c/12.92,pow((c+0.055)/1.055,vec3(2.4)),step(0.04045,c));}\nvoid vertex(){h=(MODEL_MATRIX*vec4(VERTEX,1.0)).y;}\nvoid fragment(){float v=clamp((h-y0)/range,0.0,1.0);ALBEDO=to_lin(vec3(v));}"
 var SETS := [["hover", 0.0, 1.0], ["cruise", 1.0, 0.12]]     # name, gear, pod tilt (burro: name, mast up, -)
+## Grigor 12-25 23:40Z ("The 3D and the inertia the most" from V1's flying): -- set=lean bakes the Brask LEANING, so
+## the push, the brakes and the bank of a turn show (FlightCore pitch / roll) without live 3D. Own atlas brask_lean
+## (loaded only while she flies, so the pad and town never pay for it), 22.5 deg heading steps, MPP 0.36.
+## Entries: name, gear, pod tilt, pitch deg (+ nose up), roll deg (+ right side down). Bank sets go all the way round
+## (16 headings): a left bank is the right bank mirrored from the other side. Nose sets: 9 headings, mirrored as usual.
+var LEAN := false
+var STEP_L := 22.5
+var heads := []
 var _burro_parts := {}
 
 var holder: Node3D
@@ -52,6 +60,13 @@ func _initialize() -> void:
 		if not " ".join(OS.get_cmdline_user_args()).contains("mpp="):
 			MPP = 0.06
 		SETS = [["parked", 1.0, 0.0], ["drive", 0.0, 0.0]]
+	if " ".join(OS.get_cmdline_user_args()).contains("set=lean") and KIND == "brask":
+		LEAN = true
+		OUT = "brask_lean"
+		if not " ".join(OS.get_cmdline_user_args()).contains("mpp="):
+			MPP = 0.36
+		SETS = [["hover_nd", 0.0, 1.0, -12.0, 0.0], ["hover_nu", 0.0, 1.0, 12.0, 0.0], ["hover_bank", 0.0, 1.0, 0.0, 15.0],
+			["cruise_nd", 1.0, 0.12, -15.0, 0.0], ["cruise_nu", 1.0, 0.12, 15.0, 0.0], ["cruise_bank", 1.0, 0.12, 0.0, 20.0]]
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			OUT = a.substr(4)           # (12-23: burro_turns_hd, mpp=0.03, --resolution 400x320: the close-up set)
@@ -134,6 +149,14 @@ func _process(_d: float) -> bool:
 
 func _pose_set() -> void:
 	var s: Array = SETS[si]
+	heads = []
+	if LEAN:
+		var n := 16 if float(s[4]) != 0.0 else 9
+		for i in n:
+			heads.append(45.0 + i * STEP_L)
+	else:
+		for i in N:
+			heads.append(45.0 + i * STEP)
 	if KIND == "burro":
 		if _burro_parts.has("scanner"):      # parked: mast up; driving: folded forward over the rack (as burro_rover)
 			var sc: Array = _burro_parts["scanner"]
@@ -145,10 +168,21 @@ func _pose_set() -> void:
 	ship.gear = float(s[1])
 	ship.tilt_goal = float(s[2])
 	ship.tilt = float(s[2])
+	if LEAN:
+		_turn()
 
 
 func _heading() -> float:
-	return deg_to_rad(45.0 + k * STEP)
+	return deg_to_rad(heads[k])
+
+
+## the heading, then the lean the way the valley turns her (valley_main: rotation y = h, local Z = pitch, local X = roll)
+func _turn() -> void:
+	ship.rotation = Vector3(0, _heading(), 0)
+	if LEAN:
+		var s: Array = SETS[si]
+		ship.rotate_object_local(Vector3(0, 0, 1), deg_to_rad(float(s[3])))
+		ship.rotate_object_local(Vector3(1, 0, 0), deg_to_rad(float(s[4])))
 
 
 func _capture() -> void:
@@ -170,7 +204,7 @@ func _capture() -> void:
 		_keep()
 		pass_i = 0
 		k += 1
-		if k >= N:
+		if k >= heads.size():
 			k = 0
 			si += 1
 			if si >= SETS.size():
@@ -178,10 +212,9 @@ func _capture() -> void:
 				quit()
 				return
 			_pose_set()
-			ship.rotation = Vector3(0, _heading(), 0)
 			wait = step + 40
 			return
-		ship.rotation = Vector3(0, _heading(), 0)
+		_turn()
 		wait = step + 4
 
 
@@ -221,7 +254,7 @@ func _keep() -> void:
 			var n := nrm.get_pixel(x0 + i, y0 + j)
 			nh.set_pixel(i, j, Color(n.r, n.g, hgt.get_pixel(x0 + i, y0 + j).r, 1.0 if on else 0.0))
 	# the ship's own origin (world 0,0,0) sits in the middle of the orthographic picture
-	frames[SETS[si][0]].append({"h": 45.0 + k * STEP, "col": c, "nh": nh, "anchor": [w * 0.5 - x0, h * 0.5 - y0]})
+	frames[SETS[si][0]].append({"h": heads[k], "col": c, "nh": nh, "anchor": [w * 0.5 - x0, h * 0.5 - y0]})
 	print("%s %d %s" % [SETS[si][0], k, r])
 
 
@@ -249,7 +282,12 @@ func _write() -> void:
 	H = int(ceil(H / 64.0) * 64)
 	var ac := Image.create(W, H, false, Image.FORMAT_RGBA8)
 	var an := Image.create(W, H, false, Image.FORMAT_RGBA8)
-	var js := {"mpp": MPP, "top_m": RANGE, "y0_m": Y0, "pitch": PITCH, "yaw": YAW, "step": STEP, "size": [W, H], "sets": {}}
+	var js := {"mpp": MPP, "top_m": RANGE, "y0_m": Y0, "pitch": PITCH, "yaw": YAW, "step": STEP_L if LEAN else STEP, "size": [W, H], "sets": {}}
+	if LEAN:
+		var lean := {}
+		for s in SETS:
+			lean[s[0]] = [s[3], s[4]]
+		js["lean"] = lean
 	for e in all:
 		var r: Array = e[1]["rect"]
 		ac.blit_rect(e[1]["col"], Rect2i(0, 0, r[2], r[3]), Vector2i(r[0], r[1]))
