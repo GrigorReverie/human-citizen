@@ -2255,15 +2255,14 @@ func ui_actions() -> Array:
 	if play and play.get("combat") != null and captain.visible and play.combat.in_fight():
 		# a fight (Grigor 12-21 "I got shot, but I can't shoot back"): his gun fires by itself at the locked raider;
 		# the thumb gets TAKE COVER and the squad's tactics (V2's tactics board, one tap each)
+		# Grigor 12-26 (combat tidy, layout A picked): the squad's tactics moved into SQUAD's hold (ATTACK / FLANK /
+		# SUPPRESS); the thumb keeps TAKE COVER alone, and holding it brings his own fight moves (RELOAD)
+		var in_cover := true
 		for it in play.combat.self_items():
-			var pid := String(it[1])
-			if pid == "cover_me" or pid.begins_with("tactic:"):
-				var lb := String(it[0]).replace("SQUAD: ", "").capitalize()
-				out.append({"id": "p:" + pid, "label": lb, "icon": "combat" if pid.begins_with("tactic") else _icon_for(pid), "main": pid == "cover_me"})
-		if not out.is_empty():
-			if not out[0].get("main", false):
-				out[0]["main"] = true
-			return out
+			if String(it[1]) == "cover_me":
+				in_cover = false
+		out.append({"id": "p:cover_me", "label": "In cover" if in_cover else "Take cover", "icon": "down", "main": true, "off": in_cover})
+		return out
 	var ns := _near_ship()
 	var nr := _near_rover()
 	var ship_first: bool = ns and (not nr or _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) - 25.0 < _cap2().distance_to(Vector2(rover.position.x, rover.position.z)))

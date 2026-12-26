@@ -29,7 +29,8 @@ const ROE_NAME := {"hold": "HOLD FIRE", "return": "RETURN FIRE", "will": "AT WIL
 ## [id, chip, his words]. Slot = place round the button: 0 regroup on him, 1 stay put / cover, 2 the special job, 3 the extra.
 const SHOUT_SETS := {
 	"explore": [["onme", "ON ME", "On me!"], ["hold", "WAIT HERE", "Wait here."], ["scan", "SCAN HERE", "Kaia, scan here."], ["onguard", "ON GUARD", "On guard!"]],
-	"fight": [["fallback", "FALL BACK", "Fall back!"], ["cover", "TAKE COVER", "Take cover!"], ["target", "MY TARGET", "On my target!"], ["coverme", "COVER ME", "Cover me!"]],
+	# Grigor 12-26 combat tidy (layout A): the fight's tactics live here now, not as separate buttons
+	"fight": [["fallback", "FALL BACK", "Fall back!"], ["cover", "TAKE COVER", "Take cover!"], ["target", "ATTACK", "On my target!"], ["flank", "FLANK", "Flank them!"], ["suppress", "SUPPRESS", "Suppress!"]],
 	"ride": [["onme", "ON ME", "On me!"], ["guard", "GUARD IT", "Guard her."], ["mount", "MOUNT UP", "Mount up!"], ["load", "LOAD UP", "Load up!"]],
 	"hurt": [["fallback", "FALL BACK", "Fall back!"], ["cover", "COVER US", "Cover us!"], ["medic", "MEDIC", "Medic!"], ["coverme", "COVER ME", "Cover me!"]],
 	# by the parked Brask (Grigor 12-24 05:23Z): walk them aboard up the ramp, or bring them down it
@@ -38,13 +39,15 @@ const SHOUT_SETS := {
 }
 var SHOUTS: Array = SHOUT_SETS["explore"]
 const SHOUT_ANG := [172.0, 203.0, 235.0, 268.0]   # degrees round the button (screen: 180 = left, 270 = up)
+const SHOUT_ANG5 := [165.0, 190.0, 216.0, 243.0, 272.0]   # five shouts (the fight), on a wider ring (SHOUT_R5)
+const SHOUT_R5 := 160.0
 const FLICK := 26.0                  # points of drag from the button that read as a flick toward a shout
 ## the crew answer: [line, hand signal] (signals: wave = come on, palm = stop, point, fist = got it, down = get low)
 const ANSWERS := {"onme": ["Coming.", "wave"], "hold": ["Holding.", "palm"], "scan": ["On it. Cover me.", "point"],
 	"spread": ["Spreading out.", "fist"], "fallback": ["Falling back!", "wave"], "cover": ["Getting low!", "down"],
 	"target": ["Got him.", "point"], "coverme": ["Covering you, go!", "fist"], "guard": ["We'll watch her.", "palm"],
 	"mount": ["Mounting up.", "fist"], "load": ["Loading.", "fist"], "medic": ["Coming to you!", "wave"],
-	"board": ["Going aboard.", "fist"], "onguard": ["Eyes out.", "palm"], "disembark": ["Coming down.", "wave"]}
+	"board": ["Going aboard.", "fist"], "flank": ["Going wide.", "point"], "suppress": ["Heads down!", "fist"], "onguard": ["Eyes out.", "palm"], "disembark": ["Coming down.", "wave"]}
 var signals := []                    # [{node, kind, t}] hand signals drawn over a crew member's head
 const SHOUT_R := 125.0               # points
 const SAY := {"guard": "Going to hold the spot and guard it.", "watch": "Going to watch from there.", "look": "Going to look around there.",
@@ -216,52 +219,42 @@ func layout() -> void:
 	_view()
 	# the title, top
 	title_r = Rect2(Vector2(vs.x * 0.5 - pt * 96, hud.safe_top + pt * 8), Vector2(pt * 172, pt * 28))
-	# the faces, bottom: a small round face each, its rim = health, a corner mark = stance (Grigor 12-22: cards too big)
+	# RAILS (Grigor 12-26 picked layout A of the combat tidy mock-up): the faces down the left edge, the squad's own
+	# settings as teal icon buttons down the right edge, ORDERS and DONE under the right thumb; the middle stays clear
+	# for tapping the land, raiders and cover
 	var sq: Array = crew().squad()
 	var keys := ["*all"]
 	for e in sq:
 		keys.append(String(e["name"]))
-	var gap := pt * 10
-	var d := minf(pt * 46, (vs.x - pt * 24 - gap * (keys.size() - 1)) / keys.size())
-	var y0: float = vs.y - hud.safe_bottom - pt * 30 - d
-	var x := (vs.x - (d * keys.size() + gap * (keys.size() - 1))) * 0.5
-	for k in keys:
-		cards.append([k, Rect2(Vector2(x, y0), Vector2(d, d))])
-		x += d + gap
-	# one picked: their details, a strip above the faces (only then)
-	detail_r = Rect2()
-	var top := y0 - pt * 10
+	var d := pt * 44
+	var gap := pt * 12
+	var items := [["stance", ""], ["fire", ""], ["form", ""]]
 	if one_picked() != "":
-		detail_r = Rect2(Vector2(pt * 12, top - pt * 40), Vector2(vs.x - pt * 24, pt * 40))
-		top = detail_r.position.y - pt * 6
-	# STANCE / FIRE / FORM above
-	var items := [["stance", _stance_label()], ["fire", ROE_NAME.get(_roe(), "FIRE")], ["form", String(crew().form).to_upper()]]
-	if one_picked() != "":
-		items.append(["team", "TEAM " + (fteam(one_picked()) if fteam(one_picked()) != "" else "-")])   # tap: A <-> B
+		items.append(["team", fteam(one_picked()) if fteam(one_picked()) != "" else "-"])   # tap: A or B
 	if ResourceLoader.exists(PLAN_PATH) and _plan_ready():
-		items.append(["plan", "PLAN"])         # the top-down plan map (Grigor 12-24 05:48Z "Go, beside squad command")
-	# chips left to right; a chip that would run into DONE goes up a row (Grigor NOTE 12-25 07:19Z: "The plan button
-	# is obstructed by the done button")
-	var cx := pt * 12
-	var row_y := top - pt * 28
-	var limit := vs.x - pt * 12 - pt * 72 - pt * 8          # DONE's smallest width and a gap
-	var first_row_end := cx
-	for it in items:
-		var w := V3Style.caps_width(String(it[1]), 7.5, 600) + pt * 22
-		if cx + w > limit and cx > pt * 12:
-			if row_y == top - pt * 28:
-				first_row_end = cx
-			cx = pt * 12
-			row_y -= pt * 34
-			limit = vs.x - pt * 12
-		chips.append([it[0], it[1], Rect2(Vector2(cx, row_y), Vector2(w, pt * 28))])
-		cx += w + pt * 6
-		if row_y == top - pt * 28:
-			first_row_end = cx
-	# DONE: bottom right, under the right thumb (Grigor 12-23: BACK up top was too far to reach quickly)
-	var dw := maxf(pt * 72, vs.x - pt * 12 - first_row_end)
-	dw = minf(dw, pt * 96)
-	chips.append(["back", "DONE", Rect2(Vector2(vs.x - pt * 12 - dw, top - pt * 34), Vector2(dw, pt * 34))])
+		items.append(["plan", ""])         # the top-down plan map (Grigor 12-24 05:48Z "Go, beside squad command")
+	var done_r := pt * 40
+	var done_c := Vector2(vs.x - pt * 14 - done_r, vs.y - hud.safe_bottom - pt * 18 - done_r)
+	var ord_r := pt * 30
+	var ord_c := Vector2(done_c.x - done_r - pt * 14 - ord_r, done_c.y + done_r - ord_r)
+	var rows: int = maxi(keys.size(), items.size())
+	var top_min: float = title_r.end.y + pt * 60          # room for the details strip and a toast
+	var bot_max: float = done_c.y - done_r - pt * 20
+	var step := minf(d + gap, (bot_max - top_min) / maxf(rows, 1))
+	d = minf(d, step - pt * 6)
+	var y0 := clampf((top_min + bot_max) * 0.5 - step * rows * 0.5, top_min, bot_max - step * rows)
+	for i in keys.size():
+		cards.append([keys[i], Rect2(Vector2(pt * 12, y0 + i * step), Vector2(d, d))])
+	var rw := pt * 46
+	for i in items.size():
+		chips.append([items[i][0], items[i][1], Rect2(Vector2(vs.x - pt * 12 - rw, y0 + i * step), Vector2(rw, minf(rw, step - pt * 6)))])
+	# one picked: their details, a strip under the title (only then)
+	detail_r = Rect2()
+	if one_picked() != "":
+		detail_r = Rect2(Vector2(pt * 12, title_r.end.y + pt * 8), Vector2(vs.x - pt * 24, pt * 40))
+	chips.append(["orders", "ORDERS", Rect2(ord_c - Vector2(ord_r, ord_r), Vector2(ord_r, ord_r) * 2.0)])
+	# DONE: where his main button sits (Grigor 12-23: BACK up top was too far to reach quickly)
+	chips.append(["back", "DONE", Rect2(done_c - Vector2(done_r, done_r), Vector2(done_r, done_r) * 2.0)])
 	_cov_t -= hud.get_process_delta_time() / maxf(Engine.time_scale, 0.01)
 	if _cov_t <= 0.0:
 		_cov_t = 0.5
@@ -438,7 +431,7 @@ func ui_press(id: String) -> void:
 		if oi >= 0 and oi < (m["opts"] as Array).size():
 			_menu_apply(String(m["chip"]), String(m["opts"][oi][1]))
 		return
-	if id in ["chip:stance", "chip:fire", "chip:form", "chip:team"]:
+	if id in ["chip:stance", "chip:fire", "chip:form", "chip:team", "chip:orders"]:
 		_menu_open(id)
 		return
 	match id:
@@ -479,13 +472,16 @@ func _menu_open(id: String) -> void:
 		"chip:stance":
 			var cur := _stance_label().to_lower()
 			for v in STANCES:
-				opts.append([{"relaxed": "RELAX"}.get(v, v.to_upper()), v, v == cur])
+				opts.append([{"relaxed": "RELAX"}.get(v, v.to_upper()), v, v == cur, "st:" + v])
 		"chip:fire":
 			for v in ROES:
-				opts.append([ROE_NAME[v], v, v == _roe()])
+				opts.append([ROE_NAME[v], v, v == _roe(), "fire:" + v])
 		"chip:form":
 			for v in FORMS:
-				opts.append([v.to_upper(), v, v == String(cr.form)])
+				opts.append([v.to_upper(), v, v == String(cr.form), "form:" + v])
+		"chip:orders":
+			for sh in SHOUT_SETS[moment()]:
+				opts.append([sh[1], sh[0], false])
 		"chip:team":
 			var who := one_picked()
 			if who == "":
@@ -506,18 +502,26 @@ func _menu_open(id: String) -> void:
 	if from.size == Vector2.ZERO:
 		return
 	var pt := V3Style.unit
-	var w := from.size.x
-	for o in opts:
-		w = maxf(w, V3Style.caps_width(String(o[0]), 7.5, 650) + pt * 26)
-	var h := pt * 34
 	var vs: Vector2 = hud.vsize()
-	var x := clampf(from.position.x, pt * 8, vs.x - pt * 8 - w)
+	var side: bool = id in ["chip:stance", "chip:fire", "chip:form", "chip:team", "chip:plan"]   # right rail: opens to its left
+	var w := pt * 60 if side else from.size.x
+	for o in opts:
+		w = maxf(w, V3Style.caps_width(String(o[0]), 7.5, 650) + pt * (52 if o.size() > 3 else 26))
+	var h := pt * 40 if side else pt * 34
 	var rects := []
-	var y := from.position.y - pt * 6
-	for i in opts.size():
-		y -= h
-		rects.append(Rect2(Vector2(x, y), Vector2(w, h)))
-		y -= pt * 4
+	if side:
+		var x := from.position.x - pt * 8 - w
+		var y := clampf(from.position.y, title_r.end.y + pt * 8, vs.y - hud.safe_bottom - pt * 8 - opts.size() * (h + pt * 4))
+		for i in opts.size():
+			rects.append(Rect2(Vector2(x, y), Vector2(w, h)))
+			y += h + pt * 4
+	else:
+		var x := clampf(from.get_center().x - w * 0.5, pt * 8, vs.x - pt * 8 - w)
+		var y := from.position.y - pt * 6
+		for i in opts.size():
+			y -= h
+			rects.append(Rect2(Vector2(x, y), Vector2(w, h)))
+			y -= pt * 4
 	menu = {"chip": id, "opts": opts, "rects": rects, "from": from}
 	for ti in hud._toasts.size():              # nothing lies over the list while it is open: they fade out
 		hud.dismiss_toast(ti)
@@ -540,6 +544,9 @@ func _menu_apply(id: String, v: String) -> void:
 			if who != "":
 				set_team(who, v)
 				hud.toast("%s: team %s." % [who, v])
+		"chip:orders":
+			SHOUTS = SHOUT_SETS[moment()]
+			do_shout(v)
 		"card:*all":
 			var key: String = {"ALL": "*all", "TEAM A": "*A", "TEAM B": "*B"}[v]
 			cr.press("crew_pick:none")
@@ -552,18 +559,49 @@ func _draw_menu(c) -> void:
 		return
 	var pt := V3Style.unit
 	var from: Rect2 = menu["from"]
-	V3Style.panel(c, from, Color(0, 0, 0, 0), V3Style.a(V3Style.AMBER, 0.95), 6)       # the chip it came from
+	hud._flush(c)
+	if String(menu["chip"]) == "chip:orders":
+		c.draw_arc(from.get_center(), from.size.x * 0.5, 0, TAU, 40, V3Style.a(V3Style.AMBER, 0.95), maxf(1.0, pt * 1.5), true)
+	else:
+		c.draw_rect(from.grow(pt * 1.5), V3Style.a(V3Style.AMBER, 0.95), false, maxf(1.0, pt * 1.5))   # the chip it came from (outline: panel() fills a clear colour with smoke)
 	for i in (menu["opts"] as Array).size():
 		var r: Rect2 = menu["rects"][i]
 		var o: Array = menu["opts"][i]
 		var cur: bool = o[2]
-		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, V3Style.GLASS_SHEET), V3Style.a(V3Style.AMBER if cur else V3Style.HAIRLINE, 0.95), 6)
-		V3Style.caps(c, Vector2(r.position.x, r.get_center().y + pt * 3), String(o[0]), 7.5, V3Style.AMBER if cur else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 700 if cur else 650)
+		var col: Color = V3Style.TEAL if cur else V3Style.TEXT
+		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, V3Style.GLASS_SHEET), V3Style.a(V3Style.TEAL if cur else V3Style.HAIRLINE, 0.95), 6)
+		if o.size() > 3:
+			_glyph(c, String(o[3]), r.position + Vector2(pt * 20, r.size.y * 0.5), 14, col)
+			V3Style.caps(c, Vector2(r.position.x + pt * 38, r.get_center().y + pt * 3), String(o[0]), 7.5, col, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - pt * 44, 700 if cur else 650)
+		else:
+			V3Style.caps(c, Vector2(r.position.x, r.get_center().y + pt * 3), String(o[0]), 7.5, col, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 700 if cur else 650)
+
+
+## the squad's settings as pictures (Grigor 12-26: "formation should just display what type of formation it is"):
+## "st:<stance>", "fire:<rule>", "form:<shape>" (the shape drawn as dots), "plan"
+func _glyph(c, g: String, at: Vector2, size: float, col: Color) -> void:
+	var pt := V3Style.unit
+	var k := g.get_slice(":", 1)
+	if g.begins_with("st:"):
+		V3Style.icon(c, {"relaxed": "relax", "sneak": "sneak", "combat": "combat"}.get(k, "relax"), at, size, col)
+	elif g.begins_with("fire:"):
+		V3Style.icon(c, "target" if k == "will" else "firerule", at, size, col)
+		if k == "hold":
+			var q := pt * size * 0.45
+			c.draw_line(at + Vector2(-q, q), at + Vector2(q, -q), col, maxf(1.0, pt * 1.6))
+	elif g.begins_with("form:"):
+		var u := pt * size / 14.0
+		var pts: Array = {"line": [[-6, 0], [-3, 0], [0, 0], [3, 0], [6, 0]], "column": [[0, -6], [0, -2], [0, 2], [0, 6]],
+			"wedge": [[0, -4], [-3, 0], [3, 0], [-6, 4], [6, 4]], "spread": [[-6, -5], [5, -6], [0, 0], [-5, 5], [6, 5]]}.get(k, [])
+		for p in pts:
+			c.draw_circle(at + Vector2(p[0], p[1]) * u, maxf(1.0, u * 1.25), col)
+	elif g == "plan":
+		V3Style.icon(c, "map", at, size, col)
 
 
 ## hold a card: that member's own orders; hold ALL: pick everyone, team A or team B from a list
 func ui_hold(id: String) -> void:
-	if id == "card:*all":
+	if id == "card:*all" or id == "chip:orders":
 		_menu_open(id)
 		return
 	if not id.begins_with("card:"):
@@ -623,11 +661,15 @@ func shout_open() -> void:
 		Input.vibrate_handheld(15)
 
 
+func _ang(i: int) -> float:
+	return SHOUT_ANG5[i] if SHOUTS.size() >= 5 else SHOUT_ANG[i]
+
+
 func _shout_spots() -> Array:
 	var out := []
 	for i in SHOUTS.size():
-		var a := deg_to_rad(SHOUT_ANG[i])
-		out.append(btn_c + Vector2(cos(a), sin(a)) * V3Style.pt(SHOUT_R))
+		var a := deg_to_rad(_ang(i))
+		out.append(btn_c + Vector2(cos(a), sin(a)) * V3Style.pt(SHOUT_R5 if SHOUTS.size() >= 5 else SHOUT_R))
 	return out
 
 
@@ -657,7 +699,7 @@ func shout_hover(p: Vector2) -> void:
 		var ang := fposmod(rad_to_deg(v.angle()), 360.0)
 		var best := 999.0
 		for i in SHOUTS.size():
-			var da := absf(fposmod(ang - SHOUT_ANG[i] + 180.0, 360.0) - 180.0)
+			var da := absf(fposmod(ang - _ang(i) + 180.0, 360.0) - 180.0)
 			if da < best and da < 26.0:
 				best = da
 				shout_pick = SHOUTS[i][0]
@@ -805,6 +847,10 @@ func _shout_do(id: String, cr, cb, pl, m, fight: bool, cp: Vector3) -> String:
 				hud.toast("No target in sight.")
 				return ""
 			line = cb.set_tactic("attack")
+		"flank", "suppress":
+			if cb == null or not fight:
+				return ""
+			line = cb.set_tactic(id)
 		"cover":
 			if fight:
 				line = cb.set_tactic("")
@@ -1411,9 +1457,40 @@ func _draw_cmd_ui(c) -> void:
 	_q(txt, "caps", c, Vector2(title_r.position.x, title_r.get_center().y + pt * 3.5), "COMMAND · TIME ×¼", 8.5, V3Style.AMBER, HORIZONTAL_ALIGNMENT_CENTER, title_r.size.x, 700)
 	for ch in chips:
 		var r: Rect2 = ch[2]
-		var back := String(ch[0]) == "back"
-		V3Style.panel(c, r, V3Style.a(V3Style.AMBER if back else V3Style.SMOKE, 0.92 if back else 0.88), V3Style.a(V3Style.AMBER if back else V3Style.HAIRLINE, 0.95), 17 if back else 6)
-		_q(txt, "caps", c, Vector2(r.position.x, r.get_center().y + pt * 3), String(ch[1]), 8.5 if back else 7.5, V3Style.SMOKE if back else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750 if back else 650)
+		var id := String(ch[0])
+		var cc := r.get_center()
+		if id == "back" or id == "orders":
+			var back := id == "back"
+			var rr := r.size.x * 0.5
+			c.draw_circle(cc + Vector2(0, pt * 1.5), rr + pt, Color(0, 0, 0, 0.25))
+			c.draw_circle(cc, rr, V3Style.a(V3Style.AMBER if back else V3Style.SMOKE, 0.95 if back else 0.9))
+			c.draw_arc(cc, rr, 0, TAU, 48, V3Style.a(V3Style.AMBER if back else V3Style.HAIRLINE, 0.95), maxf(1.0, pt * 1.3), true)
+			_q(txt, "caps", c, Vector2(r.position.x, cc.y + pt * 3.5), String(ch[1]), 8.5 if back else 7.5, V3Style.SMOKE if back else V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750 if back else 700)
+			if not back:
+				V3Style.hold_mark(c, cc, rr)          # ORDERS holds a list too
+			continue
+		# the right rail: teal = the squad's own (Grigor 12-26: no "THEY" word, it's obviously theirs)
+		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.9), V3Style.a(V3Style.TEAL, 0.95), 8)
+	hud._flush(c)                      # the rail's plates down first: their pictures go on top
+	for ch in chips:
+		var r: Rect2 = ch[2]
+		var id := String(ch[0])
+		var cc := r.get_center()
+		match id:
+			"stance":
+				var sl := _stance_label().to_lower()
+				_glyph(c, "st:" + (sl if sl in STANCES else "combat"), cc, 16, V3Style.TEAL)
+				if sl == "mixed":
+					_q(txt, "caps", c, Vector2(r.position.x, r.end.y - pt * 4), "MIXED", 5.5, V3Style.TEAL, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 700)
+			"fire":
+				_glyph(c, "fire:" + _roe(), cc, 16, V3Style.TEAL)
+			"form":
+				_glyph(c, "form:" + String(cr.form), cc, 16, V3Style.TEAL)
+			"plan":
+				_glyph(c, "plan", cc - Vector2(0, pt * 4), 14, V3Style.TEAL)
+				_q(txt, "caps", c, Vector2(r.position.x, r.end.y - pt * 6), "PLAN", 6, V3Style.TEAL, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 700)
+			"team":
+				_q(txt, "caps", c, Vector2(r.position.x, cc.y + pt * 4), "TEAM " + String(ch[1]), 7, V3Style.TEAL, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 750)
 	var sq := {}
 	for e in cr.squad():
 		sq[String(e["name"])] = e

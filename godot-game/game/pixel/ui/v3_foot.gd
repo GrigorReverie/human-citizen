@@ -34,7 +34,8 @@ const PING_S := 0.5
 var _last_tap := [Vector2(-999, -999), 0]
 
 ## STANCE and ITEMS moved to the MODE / ITEMS hold buttons on the right edge (Grigor 12-23)
-const BAR := [["orders", "crew", "ORDERS", true], ["pack", "cargo", "PACK", false], ["map", "map", "MAP", false]]
+## ORDERS left the bar (Grigor 12-26 combat tidy: squad orders live in SQUAD only; its word was cut to "ORDE")
+const BAR := [["pack", "cargo", "PACK", false], ["map", "map", "MAP", false]]
 const SHORT := {"lamp": "LAMP", "scanner": "SCANNER", "medkit": "MEDKIT", "o2can": "O2", "meal": "RATION", "water": "WATER",
 	"multitool": "TOOL", "sidearm": "SIDEARM", "pry": "PRY BAR", "sealant": "SEALANT", "canteen": "CANTEEN"}
 const ITEM_ICON := {"medkit": "medkit", "water": "drink", "canteen": "drink", "meal": "eat", "ration": "eat", "forage": "eat",

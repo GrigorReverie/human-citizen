@@ -119,7 +119,7 @@ func _process(_d):
 			tap(6, hud.foot.sw_c)
 		114:
 			ok(not ctl.tap_mode() and hud.foot.action(), "the switch: Action")
-			ok(hud.foot.bar.size() == 3, "the bar: orders, pack, map (stance + items moved to the hold buttons)")
+			ok(hud.foot.bar.size() == 2, "the bar: pack, map (orders live in SQUAD since the 12-26 combat tidy)")
 			hud.holds.open("mode")
 		116:
 			ok(hud.holds.fan.size() == 4, "MODE hold: relaxed, sneak, combat, crouch (%d)" % hud.holds.fan.size())
@@ -151,9 +151,9 @@ func _process(_d):
 			ok(hud.device.is_open() and hud.device.tab == "map", "MAP opens the device map")
 			hud.device.close()
 		131:
-			tap(12, bar("orders"))
+			pass
 		133:
-			ok(hud.foot.row.size() == 4, "ORDERS: follow, hold, attack, retreat")
+			ok(bar("orders") == Vector2(-99, -99), "no ORDERS in the bar")
 			tap(13, hud.foot.sw_c)
 		135:
 			ok(ctl.tap_mode() and hud.foot.bar.is_empty(), "the switch again: Chill, no bar")

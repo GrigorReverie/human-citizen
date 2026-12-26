@@ -1340,18 +1340,17 @@ func _draw_layers(c) -> void:
 		c.draw_multiline_string(f, Vector2(hr.position.x, hr.position.y + fs * 1.4), _head, HORIZONTAL_ALIGNMENT_CENTER, hw, fs, 3, V3Style.a(V3Style.TEXT, ha))
 	_flush(c)
 	var ty := safe_top + V3Style.pt(58)
-	if squad != null and squad.cmd and not squad.cards.is_empty():
-		var top: float = (squad.cards[0][1] as Rect2).position.y
-		for ch in squad.chips:
-			top = minf(top, (ch[2] as Rect2).position.y)
-		ty = top - V3Style.pt(26)
-	var up: bool = squad != null and squad.cmd and not squad.cards.is_empty()   # Command: they stack upward over its chips
+	var rails: bool = squad != null and squad.cmd and not squad.cards.is_empty()
+	if rails:
+		# Command's rails (12-26): toasts drop from under the title, between the faces and the squad's buttons
+		ty = maxf(squad.title_r.end.y, squad.detail_r.end.y) + V3Style.pt(8)
+	var up := false
 	for ti in range(_toasts.size() - 1, -1, -1):          # newest at the top, older ones below it
 		var e: Array = _toasts[ti]
 		var al := clampf(float(e[1]) * 3.0, 0.0, 1.0)
 		var f := V3Style.font(400, 100.0, 0.0)
 		var fs := int(round(V3Style.pt(12)))
-		var maxw := vs.x - V3Style.pt(60)
+		var maxw := vs.x - V3Style.pt(136 if rails else 60)
 		var tsz := f.get_multiline_string_size(String(e[0]), HORIZONTAL_ALIGNMENT_CENTER, maxw - V3Style.pt(24), fs)
 		var tw := minf(tsz.x + V3Style.pt(28), maxw)
 		var h := tsz.y + V3Style.pt(16)

@@ -103,7 +103,7 @@ func _process(_d):
 			mark["n"] = sq.team("*all").size()
 			ok(cr.sel.is_empty() and mark["n"] >= 3, "opens with nobody picked (Grigor 12-24) (%d)" % cr.sel.size())
 			sq.ui_press("card:*all")
-			ok(sq.cards.size() == mark["n"] + 1 and sq.chips.size() == 5, "cards ALL + %d, chips STANCE FIRE FORM PLAN BACK" % mark["n"])
+			ok(sq.cards.size() == mark["n"] + 1 and sq.chips.size() == 6, "cards ALL + %d, chips STANCE FIRE FORM PLAN ORDERS DONE (rails 12-26)" % mark["n"])
 			ok(hud._buttons.size() == 1, "the thumb buttons step aside (only the device button)")
 		220:
 			ok(main.rig._goal > float(mark["goal"]) * 1.2, "the view lifts (%.0f -> %.0f)" % [mark["goal"], main.rig._goal])

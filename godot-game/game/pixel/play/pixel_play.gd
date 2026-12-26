@@ -658,7 +658,7 @@ func press(id: String) -> String:
 		return body.press(id)
 	if head in ["scan", "scan_life", "scan_focus", "guide", "guide_off"]:
 		return world.press(id)
-	if head in ["status", "fire_rule", "aim", "search", "let_go", "stash", "help_up", "cover_me", "tactic"]:
+	if head in ["status", "fire_rule", "aim", "search", "let_go", "stash", "help_up", "cover_me", "tactic", "reload"]:
 		return combat.press(id)
 	if head.begins_with("cave_") or head in ["lamp_set", "lamp_take"]:
 		return cave.press(id)

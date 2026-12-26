@@ -69,11 +69,9 @@ func _process(_d):
 				tap(6, hud.foot.sw_c)
 			if el == 70:
 				check("on foot action")
-				if hud.foot.bar.size() > 0:
-					tap(7, (hud.foot.bar[0][3] as Rect2).get_center())
+				pass                               # the bar has no rows to open since ORDERS left it (12-26)
 			if el == 80:
-				check("on foot action, a bar row open")
-				tap(7, (hud.foot.bar[0][3] as Rect2).get_center())
+				check("on foot action, again")
 				tap(6, hud.foot.sw_c)
 				var rv = main.rover
 				rv.position = main.captain.position + Vector3(3, 0, 3)

@@ -172,6 +172,10 @@ func _acts_here() -> Array:
 	for b in hud._buttons:
 		seen[String(b["id"])] = true
 	var src := []
+	var cb = m.play.get("combat") if m.get("play") != null else null
+	if cb != null and cb.in_fight() and cb.has_gun():
+		# his own fight moves first (Grigor 12-26 combat tidy: hold TAKE COVER)
+		src.append({"id": "p:reload", "label": "Reload", "icon": "mag", "off": not cb.can_reload()})
 	var cp: Vector3 = m.captain.global_position
 	var best := {}
 	var bd := INF

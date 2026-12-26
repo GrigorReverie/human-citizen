@@ -1474,6 +1474,7 @@ func press(id: String) -> String:
 				return {"hold": "Crew: hold fire.", "return": "Crew: return fire.", "will": "Crew: fire at will."}[arg]
 		"aim": return aim(arg)
 		"cover_me": return take_cover()
+		"reload": return reload()
 		"tactic": return set_tactic(arg)
 		"search": return search(arg)
 		"let_go": return let_go()
@@ -1602,6 +1603,19 @@ func take_cover() -> String:
 	var to := Vector3(sp.x, _y(sp.x, sp.y), sp.y)
 	main._auto = [{"k": "walk", "to": to, "spd": 4.6, "max": 6.0}]
 	return "Into cover."
+
+
+## RELOAD by hand (Grigor's combat tidy 12-26: hold TAKE COVER = his own fight moves): a fresh magazine now
+func can_reload() -> bool:
+	return has_gun() and _reload <= 0.0 and mag < MAG and play.kit.pack.count("ammo") > 0
+
+
+func reload() -> String:
+	if not can_reload():
+		return "Magazine's full." if mag >= MAG else "No spare magazines."
+	play.kit.pack.take("ammo", 1)
+	_reload = RELOAD_S
+	return "Reloading."
 
 
 func set_tactic(t: String) -> String:
