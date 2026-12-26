@@ -24,6 +24,8 @@ func _initialize():
 func snap(n: String) -> void:
 	if shots:
 		root.get_texture().get_image().save_png("/tmp/lean_%s.png" % n)
+		var sp2: Vector2 = main.rig.camera.unproject_position(main.ship.global_position)
+		print("SHIP %s %d %d" % [n, sp2.x, sp2.y])
 func _process(_d) -> bool:
 	f += 1
 	if f < 60 or main.core == null:
