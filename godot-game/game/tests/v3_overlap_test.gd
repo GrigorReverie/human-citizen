@@ -90,7 +90,7 @@ func _process(_d):
 				main.play.world.waypoint = Vector2(200, 40)
 			if el == 400:
 				ok(main.rover.crew_aboard() >= 3, "the crew aboard (%d)" % main.rover.crew_aboard())
-				ok(hud.lever_drive(), "at the wheel")
+				ok(main.rover.driving, "at the wheel")      # (12-26: the directional stick again, no lever)
 				check("driving the rover with the crew")
 				main.ui_press("r_out")
 				_go("ship")

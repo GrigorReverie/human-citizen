@@ -1087,6 +1087,13 @@ func open_ring(target: String) -> void:
 	var vs := vsize()
 	var R := _ring_r()
 	ring_at.x = clampf(ring_at.x, R + V3Style.pt(30), vs.x - R - V3Style.pt(30))
+	# room for the words of the buttons at its sides (12-26 NOTE: words must read whole): if both sides can't fit on
+	# this screen, the ring stands in the middle (its title still names the thing)
+	var side := 0.0
+	for it in ring_items:
+		side = maxf(side, minf(V3Style.caps_width(String(it.get("label", "")), 8, 650) + V3Style.pt(14), _rlm()))
+	var mx := R + V3Style.pt(30) + side
+	ring_at.x = vs.x * 0.5 if mx * 2.0 > vs.x else clampf(ring_at.x, mx, vs.x - mx)
 	ring_at.y = clampf(ring_at.y, R + V3Style.pt(70), vs.y - R - V3Style.pt(40))
 	if Input.has_method("vibrate_handheld"):
 		Input.vibrate_handheld(15)
@@ -1115,6 +1122,10 @@ func _ring_hit(p: Vector2) -> Dictionary:
 	var spots := _ring_spots()
 	for k in spots.size():
 		if p.distance_to(spots[k]) < V3Style.pt(28):
+			return ring_items[k]
+	for k in spots.size():                 # its words are part of the button too
+		var lb := String(ring_items[k].get("label", ""))
+		if lb != "" and ring_label_rect(spots[k], V3Style.pt(24), lb).grow(V3Style.pt(3)).has_point(p):
 			return ring_items[k]
 	return {}
 
@@ -1546,11 +1557,45 @@ func _draw_ring(c) -> void:
 		c.draw_circle(p + Vector2(0, V3Style.pt(1.5)), r + V3Style.pt(1), Color(0, 0, 0, 0.3 * al))
 		c.draw_circle(p, r, V3Style.a(V3Style.AMBER if amber else V3Style.SMOKE, 0.94 * al))
 		c.draw_arc(p, r, 0, TAU, 40, V3Style.a(V3Style.AMBER if amber else V3Style.HAIRLINE, al), maxf(1.0, V3Style.pt(1)), true)
-		V3Style.icon(c, it.get("icon", "more"), p - Vector2(0, V3Style.pt(4)), 16, V3Style.a(V3Style.SMOKE if amber else V3Style.TEXT, al))
+		V3Style.icon(c, it.get("icon", "more"), p, 16, V3Style.a(V3Style.SMOKE if amber else V3Style.TEXT, al))
+		# Grigor NOTE 12-26 05:04Z (the wreck hatch ring): "The full text isn't readable for the options". The words sat
+		# across the lower half of the button and spilled past its edge (dark letters off the amber disc, lost on the
+		# ground). Now the button carries only its icon and the words get their own small dark plate just outside it,
+		# on the side away from the ring's middle (above for the top half, below for the rest), kept on screen.
 		var lb := String(it.get("label", ""))
-		var lw := maxf(r * 2 + V3Style.pt(24), V3Style.caps_width(lb, 7, 600) + V3Style.pt(4))
-		V3Style.caps(c, Vector2(p.x - lw * 0.5 + V3Style.pt(0.5), p.y + V3Style.pt(14)), lb, 7, Color(0, 0, 0, 0.6 * al), HORIZONTAL_ALIGNMENT_CENTER, lw, 600)
-		V3Style.caps(c, Vector2(p.x - lw * 0.5, p.y + V3Style.pt(13)), lb, 7, V3Style.a(V3Style.SMOKE if amber else V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_CENTER, lw, 600)
+		if lb != "":
+			var lr := ring_label_rect(p, r, lb)
+			V3Style.panel(c, lr, V3Style.a(V3Style.SMOKE, 0.9 * al), V3Style.a(V3Style.AMBER if amber else V3Style.HAIRLINE, 0.8 * al), 8)
+			var tw := V3Style.caps_width(lb, 8, 650)
+			if tw + V3Style.pt(14) <= lr.size.x + 0.5:
+				V3Style.caps(c, Vector2(lr.position.x, lr.get_center().y + V3Style.pt(3)), lb, 8, V3Style.a(V3Style.AMBER if amber else V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_CENTER, lr.size.x, 650)
+			else:                          # a long one narrows its letters to fit, never smaller type, never cut
+				V3Style.caps_fit(c, Vector2(lr.position.x + V3Style.pt(6), lr.get_center().y + V3Style.pt(3)), lb, 8, V3Style.a(V3Style.AMBER if amber else V3Style.TEXT, al), lr.size.x - V3Style.pt(12), 650)
+
+
+## the widest a ring button's words may be (longer ones narrow their letters)
+func _rlm() -> float:
+	return V3Style.pt(110)
+
+
+## where a ring button's words go: a plate just outside the button, away from the ring's middle, on screen
+func ring_label_rect(p: Vector2, r: float, lb: String) -> Rect2:
+	var w := minf(V3Style.caps_width(lb, 8, 650) + V3Style.pt(14), _rlm())
+	var h := V3Style.pt(17)
+	var gap := V3Style.pt(3)
+	var vs := vsize()
+	var d := (p - ring_at).normalized() if p.distance_to(ring_at) > 1.0 else Vector2(0, 1)
+	if absf(d.x) > 0.6:
+		# a button at the ring's side: its words beside it, outward (if the screen edge allows, else under it)
+		var room := (vs.x - V3Style.pt(4)) - (p.x + r + gap) if d.x > 0.0 else (p.x - r - gap) - V3Style.pt(4)
+		if room >= V3Style.pt(60):
+			var ww := minf(w, room)               # a tight edge narrows the letters (caps_fit), never cuts them
+			var sx := p.x + r + gap if d.x > 0.0 else p.x - r - gap - ww
+			return Rect2(sx, p.y - h * 0.5, ww, h)
+	var up := d.y < 0.0
+	var y := p.y - r - gap - h if up else p.y + r + gap
+	var x := clampf(p.x - w * 0.5, V3Style.pt(4), vs.x - w - V3Style.pt(4))
+	return Rect2(x, y, w, h)
 
 
 func _draw_bubbles(c) -> void:
