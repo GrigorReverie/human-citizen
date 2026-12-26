@@ -269,9 +269,9 @@ func _ready() -> void:
 			var rx: PackedStringArray = str(opts["rover_at"]).split(",")
 			ra = Vector2(float(rx[0]), float(rx[1]))
 		rover.setup(self, ra, float(opts.get("rover_h", str(PI))))
-		# Grigor NOTE 12-26 04:46Z: "The directional drive without the throttle was better for the rover driving": the
-		# 12-20 directional stick is back (push where to go, how far = how fast). Link drive=lever = the 12-23 lever.
-		rover.lever_mode = str(opts.get("drive", "stick")) == "lever"
+		# Grigor 12-26 game note: "The directional drive without the throttle was better for the rover driving":
+		# back to the 12-20 directional stick (how far he pushes = how fast); link lever=1 = the 12-23 aim + lever
+		rover.lever_mode = opts.get("lever", "0") == "1"
 		add_child(rover)
 		if opts.get("drive", "0") == "1":
 			rover.call_deferred("get_in", true)

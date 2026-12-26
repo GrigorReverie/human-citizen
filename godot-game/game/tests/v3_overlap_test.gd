@@ -47,7 +47,7 @@ func check(what: String) -> void:
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"save": "0", "t": "23", "time_run": "0", "at": "68,10", "move": "tap", "steps": "1"})
+	main.set_meta("opts", {"save": "0", "t": "23", "time_run": "0", "at": "68,10", "move": "tap", "steps": "1", "lever": "1"})
 	root.add_child(main)
 
 func _go(s: String) -> void:

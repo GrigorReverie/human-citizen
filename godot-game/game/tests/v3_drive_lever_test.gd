@@ -46,7 +46,7 @@ func snap(n: String) -> void:
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"save": "0", "t": "11", "time_run": "0", "at": "-12,38", "move": "tap", "drive": "lever"})
+	main.set_meta("opts", {"save": "0", "t": "11", "time_run": "0", "at": "-12,38", "move": "tap", "lever": "1"})
 	root.add_child(main)
 
 func _process(_d):
