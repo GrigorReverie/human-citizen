@@ -1177,6 +1177,44 @@ var ss_strength := 0.0          # the flying ship's shadow map strength (0 = off
 ## The flying ship's shadow (round 3 fix, Grigor: "losing fps"): the ship's baked top-down outline, blurred twice on
 ## the CPU at start, read by the ground like the old game's ship-shadow map (ss_*), placed under the ship along the
 ## sun each frame. No height-buffer redraw and no live shadow march while flying = the still shadows keep working.
+## Grigor 12-26 ("a little less reduction ... more as a general oval shape and more blurred in the edges"): the
+## shadow levels used higher up ease from her true outline into an oval of the same area with wide soft edges.
+## Levels: 128 outline, 64 outline, 32 = half outline / half oval, 16 = oval (wider soft edge).
+func _oval_levels(cv: Image, sx: float, sz: float) -> Array:
+	var n := cv.get_width()
+	var m_px := _ss_size / float(n)
+	var area := 0.0
+	for y in n:
+		for x in n:
+			area += cv.get_pixel(x, y).b
+	area *= m_px * m_px
+	var a := sqrt(area * sx / (PI * sz))          # semi-axis along her picture's u (m)
+	var b := a * sz / sx
+	var out := []
+	var sizes := [128, 64, 32, 16]
+	var mixk := [0.0, 0.0, 0.5, 1.0]
+	var soft := [0.0, 0.0, 0.35, 0.6]
+	for li in sizes.size():
+		var w: int = sizes[li]
+		if w > n:
+			continue
+		var im := cv.duplicate() as Image
+		im.resize(w, w, Image.INTERPOLATE_BILINEAR)
+		if mixk[li] > 0.0:
+			var c := (w - 1) * 0.5
+			var pm := _ss_size / float(w)
+			for y in w:
+				for x in w:
+					var u := (x - c) * pm / a
+					var v := (y - c) * pm / b
+					var r := sqrt(u * u + v * v)
+					var o := 1.0 - smoothstep(1.0 - soft[li], 1.0 + soft[li], r)
+					var t := im.get_pixel(x, y).b
+					im.set_pixel(x, y, Color(0, 0, lerpf(t, o, mixk[li]), 1))
+		out.append(ImageTexture.create_from_image(im))
+	return out
+
+
 func _shadow_card() -> void:
 	if not _ss_ready:
 		_ss_ready = true
@@ -1216,6 +1254,7 @@ func _shadow_card() -> void:
 		RenderingServer.global_shader_parameter_set("ss_b", lv[mini(2, lv.size() - 1)])
 		set_meta("ss_sizes", [lv[0].get_width(), lv[mini(2, lv.size() - 1)].get_width()])
 		set_meta("ss_lv", lv)
+		set_meta("ss_lv_oval", _oval_levels(cv, sx, sz))
 	if ship == null or not has_meta("ss_sizes"):
 		RenderingServer.global_shader_parameter_set("ss_on", Vector4.ZERO)
 		RenderingServer.global_shader_parameter_set("ss_ship", Vector4.ZERO)
@@ -1243,7 +1282,7 @@ func _shadow_card() -> void:
 		# Grigor 12-26 card "Try it": her shadow stays crisp by the ground, then softens and fades as she climbs
 		# (she now goes to 1,200 m). Walks down the blur levels 128 -> 64 -> 32 -> 16 px (about 0.6 -> 5 m a texel)
 		# by height, two at a time, so the change is smooth; strength eases from full to a faint hint up high.
-		var lv: Array = get_meta("ss_lv", [])
+		var lv: Array = get_meta("ss_lv_oval", []) if opts.get("shoval", "1") != "0" else get_meta("ss_lv", [])
 		var stops := [0.0, 20.0, 60.0, 160.0]
 		var i := 0
 		while i < mini(lv.size(), stops.size()) - 2 and alt > stops[i + 1]:
@@ -1254,9 +1293,9 @@ func _shadow_card() -> void:
 		RenderingServer.global_shader_parameter_set("ss_b", lv[j])
 		RenderingServer.global_shader_parameter_set("ss_r", Vector4(hx.x, hx.y, hx.z, (lv[i] as Texture2D).get_width()))
 		RenderingServer.global_shader_parameter_set("ss_u", Vector4(-hz.x, -hz.y, -hz.z, (lv[j] as Texture2D).get_width()))
-		strength = lerpf(1.0, 0.15, pow(clampf((alt - 8.0) / 400.0, 0.0, 1.0), 0.75))
+		strength = lerpf(1.0, 0.55, pow(clampf((alt - 8.0) / 700.0, 0.0, 1.0), 0.8))
 	ss_strength = strength
-	RenderingServer.global_shader_parameter_set("ss_ship", Vector4(ship.global_position.x, ship.global_position.z, 50.0 * ship_grow, 1.0))
+	RenderingServer.global_shader_parameter_set("ss_ship", Vector4(ship.global_position.x, ship.global_position.z, 50.0 * ship_grow, 2.0 + smoothstep(12.0, 120.0, alt) if opts.get("shfade", "1") != "0" else 1.0))
 	RenderingServer.global_shader_parameter_set("ss_on", Vector4(strength, blend, 0.25, 1.0))
 
 

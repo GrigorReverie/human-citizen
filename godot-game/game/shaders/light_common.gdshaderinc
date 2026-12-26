@@ -459,7 +459,12 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 			occ = wall ? hf_march_hard(wp, n) : hf_march(wp, n, frag);
 		}
 	}
-	occ = max(occ, ss_shadow(wp, n));
+	// Grigor 12-26: up high her shadow is a soft oval; ss_ship.w 2 = add it after the clean look's crisp step so its
+	// blurred edge and lighter strength survive (link shfade=0 = old, crisped with the rest)
+	float ssv = ss_shadow(wp, n);
+	if (ss_ship.w < 1.5) {
+		occ = max(occ, ssv);
+	}
 	occ = max(occ, cap_shadow(wp, cap0));
 	occ = max(occ, cap_shadow(wp, cap1));
 	occ = max(occ, cap_shadow(wp, cap2));
@@ -474,6 +479,12 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 	occ = max(occ, max(max(pole_sun(wp, pole0), pole_sun(wp, pole1)), max(pole_sun(wp, pole2), pole_sun(wp, pole3))));
 	if (px_clean.x > 0.5) {
 		occ = smoothstep(0.3, 0.7, occ);       // clean look: one crisp shadow tone, like the reference art
+	}
+	if (ss_ship.w > 1.5) {
+		// near the ground her shadow keeps the crisp edge; it blurs as she climbs (ss_ship.w - 2 = 0 .. 1)
+		float s0 = max(ss_on.x, 0.001);
+		float crisp = smoothstep(0.3, 0.7, ssv / s0) * s0;
+		occ = max(occ, mix(crisp, ssv, clamp(ss_ship.w - 2.0, 0.0, 1.0)));
 	}
 	return 1.0 - occ;
 }
