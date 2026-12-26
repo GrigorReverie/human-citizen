@@ -802,6 +802,16 @@ func _take_off(now := false) -> void:
 	core.P.spool = 0.3
 	core.P.v_gain = 3.5
 	core.P.min_lift = -0.8
+	# Grigor 12-25 23:39-23:40Z: "I liked the feeling and controls of flying in v1", "The 3D and the inertia the most".
+	# V3's flight model, sticks and modes ARE Version 1's (v227: left = go that way, right = height + slide, FLIGHT right
+	# = throttle, left = turn + nose). What V3 changed was the lift engines' weight (12-19 fix above). V1 weight back,
+	# as far as his 12-19 "not inverted" line allows: spool 0.5 s, v_gain 2.6, min_lift -0.45. Measured on the core: DOWN
+	# after a full climb sinks after 0.97 s (V1 1.7 s = his "inverted" feel, today 0.7 s); let go and she settles 3.7 m
+	# on. Link v1=0 = today's numbers.
+	if opts.get("v1", "1") == "1":
+		core.P.spool = 0.5
+		core.P.v_gain = 2.6
+		core.P.min_lift = -0.45
 	# Grigor 12-25 23:37Z: "in flying mode it should be faster and be able to go higher". FLIGHT only (HOVER as it was):
 	# top 140 -> 230 m/s with a long build-up (~30 s to the top), wider turns at speed, the same early braking; the
 	# ceiling is FLY_CEIL in FLIGHT, HOVER_CEIL in HOVER. Link fast=0 = the old numbers.
