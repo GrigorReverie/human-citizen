@@ -53,7 +53,9 @@ func _process(_d):
 		ok(main.captain.visible, "captain steps off")
 		ok(main.ss_strength == 0.0, "ship shadow map off when parked")
 		print("landed after %d frames at %s" % [f - t0, str(main._ship_at)])
-		ok(Vector2(main._ship_at.x, main._ship_at.z).length() > 20.0, "flew off the pad before landing")
+		# (12-25: LAND over the pad's square, or within 10 m of it, centres her on the pad: either is right)
+		var dl := Vector2(main._ship_at.x, main._ship_at.z).length()
+		ok(dl > 20.0 or dl < 0.6, "landed off the pad, or centred on it when LAND was pressed over it (%.1f m)" % dl)
 		phase = "done"
 	if phase == "landing" and not main._landing and not main._parked and main.core != null:
 		# refused where she stopped (12-21: LAND on the move brakes first, then checks; this run stops over Halden's

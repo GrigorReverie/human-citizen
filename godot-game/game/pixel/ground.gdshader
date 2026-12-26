@@ -582,7 +582,10 @@ void fragment() {
 			vec3 sun_t = leaf * (sun_color.rgb * 0.88 + sky_color.rgb * 0.22);
 			vec3 crown = mix(shade_t, sun_t, lit) * cave_dim();
 			crown += leaf * lamp_light(cp, cn) * 0.6;
-			o = mix(o, crown, fk * px_lod.x);
+			// 12-25: near the buffer's edge the real crowns hand over to the far canopy (a soft band, not a diamond), and
+			// from high up the far canopy takes over everywhere (below)
+			float ce = min(min(uvc.x, uvc.y), min(1.0 - uvc.x, 1.0 - uvc.y));
+			o = mix(o, crown, fk * px_lod.x * (px_lod.w > 0.0 ? smoothstep(0.0, 0.12, ce) * (1.0 - smoothstep(700.0, 1000.0, px_lod.y)) : 1.0));
 		}
 		// Grigor 12-24 flight video: past the height buffer's square there were no crowns (and the tree pictures give
 		// way to the canopy up there), so the forest showed as a diamond of trees round the ship on bare green ground.
@@ -591,9 +594,17 @@ void fragment() {
 		vec3 q = wpos + bk * (11.0 / bk.y);
 		vec2 quv = (q.xz - hf_rect.xy) / hf_rect.z;
 		float edge = min(min(quv.x, quv.y), min(1.0 - quv.x, 1.0 - quv.y));
-		float out_k = (1.0 - smoothstep(0.0, 0.05, edge)) * (fk > 0.0 ? 0.0 : 1.0) * far_canopy;
-		float fr = out_k > 0.0 ? texture(kmap, (q.xz - rect.xy) / rect.zw).r : 0.0;
-		float fq = smoothstep(0.45, 0.62, fr);
+		// 12-25: over the same band round the focus as the tree pictures give way (px_lod.w = the dressed reach), in
+		// full past it
+		// and past the buffer's square when the forest is drawn as canopy anyway, over a soft band; and everywhere from
+		// high up (view 700..1000 m, ~250 m up and more): trees can't be dressed as fast as she flies up there
+		float out_k = px_lod.w > 0.0 ? max(max(smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, distance(q.xz, px_focus.xz)),
+				(1.0 - smoothstep(0.0, 0.12, edge)) * px_lod.x), smoothstep(700.0, 1000.0, px_lod.y)) * far_canopy
+				: (1.0 - smoothstep(0.0, 0.05, edge)) * (fk > 0.0 ? 0.0 : 1.0) * far_canopy * px_lod.x;
+		vec4 kq = out_k > 0.0 ? texture(kmap, (q.xz - rect.xy) / rect.zw) : vec4(0.0);
+		float fr = kq.r;
+		// (no crowns on wet ground by the creek: no trees are placed there either, so none vanish as he comes near)
+		float fq = smoothstep(0.45, 0.62, fr) * (px_lod.w > 0.0 ? 1.0 - smoothstep(0.02, 0.05, kq.g) : 1.0);
 		float gk = 1.0;
 		if (fq > 0.0 && grove_thin > 0.0) {
 			// the same groves and glades the trees were placed by (valley_scatter._grove_keeps)
@@ -634,7 +645,7 @@ void fragment() {
 				vec3 sun_t = leaf * (sun_color.rgb * 0.88 + sky_color.rgb * 0.22);
 				res = mix(shade_t, sun_t, lit2) * cave_dim();
 			}
-			o = mix(o, res, fq * out_k * px_lod.x);
+			o = mix(o, res, fq * out_k);
 		}
 	}
 	// height lines: thin every 10 m, darker every 50 m, fading as the view widens

@@ -378,7 +378,13 @@ func _stream() -> void:
 	# z = metres per art pixel: pictures of about 3 art pixels or less are left out (12-24 flight video: from the air the small
 	# rocks and tufts were single pixels that blinked on and off as the view slid over them)
 	var art_m := view / maxf(pixel.low_size().y, 1.0) if pixel != null and pixel.pix != 0 else 0.0
-	RenderingServer.global_shader_parameter_set("px_lod", Vector4(cano, view, art_m if opts.get("specks", "1") != "0" else 0.0, 0.0))
+	# w = how far round the view's focus the scenery is dressed (reach, below): the tree pictures give way to the far
+	# canopy over its outer quarter and the canopy takes over past it (Grigor 12-25 23:30Z "the way the forest was being
+	# loaded when I get closer is a bit jumping from one type to another": chunks of trees popped in at the edge of the
+	# dressed ground, over bare forest floor). Link fband=0 = the old hard edge.
+	var reach0 := clampf(view * 1.4, 110.0, 900.0)
+	RenderingServer.global_shader_parameter_set("px_lod", Vector4(cano, view, art_m if opts.get("specks", "1") != "0" else 0.0,
+			reach0 if opts.get("fband", "1") != "0" else 0.0))
 	for fa in ["forest", "trees"]:
 		if pieces.mats.has(fa):
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("lod_tree", 1.0)

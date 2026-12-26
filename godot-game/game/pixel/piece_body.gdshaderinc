@@ -29,6 +29,7 @@ varying float front;
 varying float stiff;
 varying vec3 qpos;
 varying float nflip;          // a mirrored picture: its normals mirror too
+varying float edge_k;       // 12-25: 1 inside the height buffer's square, 0 at its edge (tree pictures hand over to the far canopy)
 varying float crushed;      // 0..1 run over (darker, flattened)          // the drawn picture point (world): VERTEX is not it, POSITION is written directly
 
 void vertex() {
@@ -70,7 +71,14 @@ void vertex() {
 	// below the anchor (front pebbles, roots) the picture comes towards the camera so the ground never cuts it
 	wv += B * (max(-vy, 0.0) * hp * 1.43 + 0.25);
 	local_x = VERTEX.x * w;
-	if (lod_tree > 0.5 && px_lod.x > 0.995 && sway > 0.01 && hgt > 4.0) {
+	edge_k = 1.0;
+	if (lod_tree > 0.5 && px_lod.w > 0.0 && hgt > 4.0) {
+		// past the dressed ground (px_lod.w m round the focus) the far canopy stands in for the forest: a tree gives way
+		// to it over the outer quarter, so trees never pop in as their ground is dressed, nor end along a hard line
+		float dd0 = distance(base.xz, px_focus.xz);
+		edge_k = 1.0 - smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, dd0);
+	}
+	if (lod_tree > 0.5 && (px_lod.x > 0.995 || edge_k < 0.01) && sway > 0.01 && hgt > 4.0) {
 		wv = vec3(0.0, -1.0e5, 0.0);          // all canopy: the tree is not drawn at all (no pixels to light)
 	}
 #ifdef GHOST
@@ -97,8 +105,8 @@ void fragment() {
 	if (fade_k < 0.999 && bayer >= fade_k) {
 		discard;                              // dithered in or out (the Brask's flying picture hands over to the landed one)
 	}
-	if (lod_tree > 0.5 && px_lod.x > 0.0 && stiff < 0.5 && hgt > 4.0 && bayer < px_lod.x) {
-		discard;                              // crossing over to the canopy
+	if (lod_tree > 0.5 && stiff < 0.5 && hgt > 4.0 && (bayer < px_lod.x || bayer >= edge_k)) {
+		discard;                              // crossing over to the canopy (by the view's width, or at the buffer's edge)
 	}
 #ifdef GHOST
 	ALBEDO = ghost_col.rgb;
