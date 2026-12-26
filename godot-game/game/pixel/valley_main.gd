@@ -1215,6 +1215,7 @@ func _shadow_card() -> void:
 		RenderingServer.global_shader_parameter_set("ss_a", lv[0])
 		RenderingServer.global_shader_parameter_set("ss_b", lv[mini(2, lv.size() - 1)])
 		set_meta("ss_sizes", [lv[0].get_width(), lv[mini(2, lv.size() - 1)].get_width()])
+		set_meta("ss_lv", lv)
 	if ship == null or not has_meta("ss_sizes"):
 		RenderingServer.global_shader_parameter_set("ss_on", Vector4.ZERO)
 		RenderingServer.global_shader_parameter_set("ss_ship", Vector4.ZERO)
@@ -1237,9 +1238,26 @@ func _shadow_card() -> void:
 	RenderingServer.global_shader_parameter_set("ss_u", Vector4(-hz.x, -hz.y, -hz.z, sizes[1]))
 	RenderingServer.global_shader_parameter_set("ss_z", Vector4(0.0, 1.0, base, base + 24.0))
 	var strength := lerpf(1.0, 0.55, clampf(alt / 300.0, 0.0, 1.0))
+	var blend := clampf(alt / 120.0, 0.0, 1.0)
+	if opts.get("shfade", "1") != "0":
+		# Grigor 12-26 card "Try it": her shadow stays crisp by the ground, then softens and fades as she climbs
+		# (she now goes to 1,200 m). Walks down the blur levels 128 -> 64 -> 32 -> 16 px (about 0.6 -> 5 m a texel)
+		# by height, two at a time, so the change is smooth; strength eases from full to a faint hint up high.
+		var lv: Array = get_meta("ss_lv", [])
+		var stops := [0.0, 20.0, 60.0, 160.0]
+		var i := 0
+		while i < mini(lv.size(), stops.size()) - 2 and alt > stops[i + 1]:
+			i += 1
+		var j := mini(i + 1, lv.size() - 1)
+		blend = clampf((alt - stops[i]) / (stops[mini(i + 1, stops.size() - 1)] - stops[i]), 0.0, 1.0) if j > i else 0.0
+		RenderingServer.global_shader_parameter_set("ss_a", lv[i])
+		RenderingServer.global_shader_parameter_set("ss_b", lv[j])
+		RenderingServer.global_shader_parameter_set("ss_r", Vector4(hx.x, hx.y, hx.z, (lv[i] as Texture2D).get_width()))
+		RenderingServer.global_shader_parameter_set("ss_u", Vector4(-hz.x, -hz.y, -hz.z, (lv[j] as Texture2D).get_width()))
+		strength = lerpf(1.0, 0.15, pow(clampf((alt - 8.0) / 400.0, 0.0, 1.0), 0.75))
 	ss_strength = strength
 	RenderingServer.global_shader_parameter_set("ss_ship", Vector4(ship.global_position.x, ship.global_position.z, 50.0 * ship_grow, 1.0))
-	RenderingServer.global_shader_parameter_set("ss_on", Vector4(strength, clampf(alt / 120.0, 0.0, 1.0), 0.25, 1.0))
+	RenderingServer.global_shader_parameter_set("ss_on", Vector4(strength, blend, 0.25, 1.0))
 
 
 func _touch_down(gy: float) -> void:
