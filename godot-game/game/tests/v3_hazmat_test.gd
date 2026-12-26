@@ -22,6 +22,10 @@ func _go(s: String) -> void:
 	stage = s
 	t0 = f
 
+func _rook() -> String:
+	var cs = main.play.crew.members().get("Rook", {}).get("cs")
+	return String(cs.get_meta("outfit")) if cs != null and cs.has_meta("outfit") else ""
+
 func kit():
 	return main.play.kit
 
@@ -30,6 +34,9 @@ func _process(_d) -> bool:
 	if f < 40:
 		return false
 	var el := f - t0
+	var ro := _rook()
+	if ro != "" and not looks.has("R:" + ro):
+		looks.append("R:" + ro)          # (12-26: the crew now dress with him, from the moment he does)
 	match stage:
 		"start":
 			ok(kit().pack.count("hazpack") == 1, "he carries a packed hazmat suit from the start")
@@ -71,12 +78,26 @@ func _process(_d) -> bool:
 					looks.append("R:" + o)
 			if el == 120:
 				ok(looks.has("R:hazmat_helm") and looks.has("R:hazmat_top") and looks.has("R:hazmat"), "Rook: hood, torso, then the whole suit (%s)" % str(looks))
+				_go("away")
+		"away":
+			# Grigor NOTE 12-26 04:57Z: the team keeps his suit on, away from the wreck too, until he changes back
+			if el == 1:
+				var a := Vector2(-60, 40)
+				main.captain.position = Vector3(a.x, main.ground.height_at(a.x, a.y), a.y)
+				var cr2 = main.play.crew
+				for n in cr2.members():
+					cr2.node_of(n).global_position = main.captain.global_position + Vector3(1.5, 0, 1.5)
+				main.rig.snap()
+			if el == 90:
+				ok(_rook() == "hazmat" and main.play.roles.outfit_of("Rook") == "hazmat", "away from the wreck, Rook keeps the suit he picked (%s)" % _rook())
 				main.play.press("haz")
 				_go("off")
 		"off":
 			if el == 120:
 				ok(not kit().haz_wearing() and kit().pack.count("hazpack") == 1, "packed away again")
 				ok(String(kit().gear.worn.get("top", "")) == "cl_top", "his jacket is back on")
+			if el == 200:
+				ok(main.play.roles.outfit_of("Rook") == "clothes" and _rook() == "clothes", "he's back in his clothes: so is the team (%s)" % _rook())
 				_go("end")
 		"end":
 			print("DONE fails=%d" % fails)

@@ -654,13 +654,24 @@ func _outfits() -> void:
 	var deep = play.cave.get("deep") if play.cave != null else null
 	var bad: bool = deep != null and deep.in_bad_air
 	var cp := _cap2()
+	# Grigor NOTE 12-26 04:57Z: "I want the team to match my suit choice and stay with it until I change to my regular
+	# clothing". Once any piece of a suit is on him, the away team wears that suit too, wherever they go; back in his
+	# clothes, they follow the air again (sealed suits in bad air, hazmat by the wreck). Bad air still seals them up if
+	# what he picked doesn't seal (armour).
+	var mine := ""
+	if play.kit != null and play.kit.has_method("sprite_outfit"):
+		mine = String(play.kit.sprite_outfit()).trim_suffix("_helm").trim_suffix("_top")
 	for n in AWAY:
 		var nd: Node3D = play.crew.node_of(n)
 		if nd == null:
 			continue
 		var p := Vector2(nd.global_position.x, nd.global_position.z)
 		var o := "clothes"
-		if bad and p.distance_to(cp) < 30.0:
+		if mine != "":
+			o = mine                             # his pick, until he's back in his clothes
+			if bad and p.distance_to(cp) < 30.0 and not (mine in ["suit", "hazmat"]):
+				o = "suit"
+		elif bad and p.distance_to(cp) < 30.0:
 			o = "suit"                           # the foul air in the deep hall: sealed suits on their own air
 		elif p.distance_to(ValleyMap.WRECK) < 45.0:
 			o = "hazmat"                         # the wreck's leaking fuel and coolant
@@ -673,8 +684,12 @@ func _outfits() -> void:
 			if not fight and _free(n) and not task.has(n):
 				task[n] = {"kind": "dress", "t": 0.0, "at": nd.global_position}
 			if _once("dress_" + o, 30.0):
-				_say(n, {"hazmat": "Fuel and coolant in the air. Suits on.", "suit": "Bad air down here. Sealing up.",
-					"clothes": "Air's clean. Suits off."}.get(o, "Changing."))
+				if mine != "" and o == mine:
+					_say(n, {"armour": "Armour on, like you, captain.", "hazmat": "Hazmat on, same as you.",
+						"suit": "Suiting up with you, captain."}.get(o, "Matching you, captain."))
+				else:
+					_say(n, {"hazmat": "Fuel and coolant in the air. Suits on.", "suit": "Bad air down here. Sealing up.",
+						"clothes": "Air's clean. Suits off."}.get(o, "Changing."))
 		_suit_steps(n, String(outfit.get(n, "clothes")))
 
 
