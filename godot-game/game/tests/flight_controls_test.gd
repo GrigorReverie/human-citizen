@@ -38,7 +38,8 @@ func _process(_d):
 		press("down", true)
 	if f == 220:
 		press("down", false)
-		ok(c.y < mark["y"] - 6.0, "DOWN descends (%.1f m)" % (c.y - mark["y"]))
+		# 12-25 V1 lift weight (spool 0.5): she takes ~1 s to start down, so 3 s of DOWN gives ~4.4 m (6.5 with link v1=0)
+		ok(c.y < mark["y"] - 3.5, "DOWN descends (%.1f m)" % (c.y - mark["y"]))
 	if f == 280:
 		mark["y"] = c.y
 	if f == 340:
