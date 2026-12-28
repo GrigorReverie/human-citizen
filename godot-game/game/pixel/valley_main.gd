@@ -101,6 +101,7 @@ var pshadows: Node
 var _hb := {}                        # ship id -> [Image, size]: the baked top-down outline (shadows + where he can't walk)
 var feedback: FeedbackHook        # test builds: the NOTE button's picture + state (pixel/feedback.gd)
 var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
+var storm: V3Storm                    # the sandstorm (pixel/play/v3_storm.gd, 12-28; link wx=0 never)
 var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.gd), live 3D like the flying Brask
 
 
@@ -290,6 +291,9 @@ func _ready() -> void:
 	play = PixelPlay.new()
 	add_child(play)
 	play.setup(self, pre_save)
+	storm = V3Storm.new()
+	add_child(storm)
+	storm.setup(self)
 	call_deferred("_unstick_late")
 
 
@@ -537,6 +541,10 @@ func _day(delta: float) -> void:
 		CaptainSprite.lamps = []
 	# before the swap the direct light is the MOON's (it was taking the dawn's orange: orange light from the moon side)
 	var direct: Color = (k[1] if e >= -0.02 else KEYS[0][1]) * w
+	if storm != null and storm.on:                # the dust takes the sun: weaker light, fainter shadows
+		var sd: float = 1.0 - 0.6 * storm.gloom()
+		direct *= sd
+		CaptainSprite.sun_k *= sd
 	RenderingServer.global_shader_parameter_set("sun_color", direct)
 	RenderingServer.global_shader_parameter_set("sky_color", k[2] + k[1] * ((1.0 - w) * 0.45 * clampf(e * 8.0 + 1.6, 0.0, 1.0)))
 	RenderingServer.global_shader_parameter_set("shade_color", k[3])
@@ -608,7 +616,8 @@ func _shared(delta: float) -> void:
 	lamps.sort_custom(func(a, b): return a[0] < b[0])
 	var gp := []
 	var gc := []
-	var dark := clampf(night * 1.2 + 0.08, 0.08, 1.0)
+	var lit := maxf(night, 0.9 * storm.gloom()) if storm != null else night      # Halden puts its lamps on in a sandstorm
+	var dark := clampf(lit * 1.2 + 0.08, 0.08, 1.0)
 	var shm := 0           # the nearest 3 lamps marked as shadow casters (entry [5]) trace their light on the ground
 	var shn := 0
 	for i in mini(16, lamps.size()):
@@ -620,11 +629,14 @@ func _shared(delta: float) -> void:
 		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
 		gc.append(Vector4(c.r, c.g, c.b, l[3]))
 	_halos(gp, gc)
+	(_halo.material_override as ShaderMaterial).render_priority = 111 if storm != null and storm.on else 0   # glows through the dust
 	while gp.size() < 16:
 		gp.append(Vector4.ZERO)
 		gc.append(Vector4.ZERO)
 	_cloud_off += Vector2(-3.0, 1.2) * delta
 	var wind := Vector4(1, 0, 0.35 + 0.15 * sin(Time.get_ticks_msec() * 0.0002), 0)
+	if storm != null:
+		wind.z = maxf(wind.z, 1.15 * storm.wind_here())
 	var push := []
 	push.append(Vector4(captain.global_position.x, captain.global_position.z, 1.6, 0.6))
 	if ship and not _parked:
@@ -642,7 +654,7 @@ func _shared(delta: float) -> void:
 		m.set_shader_parameter("wind", wind)
 		m.set_shader_parameter("cloud", Vector4(_cloud_off.x, _cloud_off.y, 0.35, 0.28 * (1.0 - night)))
 		m.set_shader_parameter("pushers", push)
-		m.set_shader_parameter("night", night)
+		m.set_shader_parameter("night", lit)
 	# people's shadows are their own pictures now (CaptainSprite._place_shadow, Grigor 12-22 NOTE); the captain's old
 	# capsule is off (link capsule=1 brings it back)
 	RenderingServer.global_shader_parameter_set("cap0", Vector4(captain.global_position.x, captain.global_position.y, captain.global_position.z, 0.3) if captain.visible and opts.get("capsule", "0") == "1" else Vector4.ZERO)
@@ -1091,6 +1103,8 @@ func _fly_step(delta: float) -> void:
 	if core.pilot and core.dest != null and core.mode == "flight" and not core.locked() and core.thr <= 0.01 and core.speed() < FlightCore.V_HOVER:
 		core.toggle_mode(flight.alt)              # she slows into a hover over the marker
 	_edge_guard()
+	if storm != null and not _landing:            # low down in a sandstorm she gets shoved about
+		core.vel += storm.gust(core.pos, flight.alt, delta)
 	core.step(delta, 0.0, _ceiling())
 	if core.said != "":
 		if core.said.begins_with("Ines: "):
@@ -1112,7 +1126,7 @@ func _fly_step(delta: float) -> void:
 	ship.position = true_at
 	ship.rotation = Vector3(0, core.h, 0)
 	ship.rotate_object_local(Vector3(0, 0, 1), core.pitch)
-	ship.rotate_object_local(Vector3(1, 0, 0), core.roll)
+	ship.rotate_object_local(Vector3(1, 0, 0), core.roll + (storm.rock(core.pos, flight.alt) if storm != null else 0.0))
 	ship.scale = Vector3.ONE * ship_grow
 	_shadow_card()
 	var spd := core.speed()
@@ -2840,6 +2854,8 @@ func _think() -> void:
 		pool.append("Early light. Best hour on this rock.")
 	if hour > 17.5 and hour < 20.0:
 		pool.append("Long shadows. The wash looks deeper than it is.")
+	if storm != null and storm.here() > 0.3:
+		pool = ["Can't see my own boots.", "Tastes like the whole valley.", "Walls first. Then the walk."]
 	pool.append_array(["Quiet out here. I like quiet.", "Wind's turning. Dust by evening.", "Long way from anywhere. Good."])
 	var pick := ""
 	for l in pool:
@@ -2902,6 +2918,12 @@ func ui_test_rows() -> Array:
 	if _you_open == "t_time":                  # rows with several values open their choices below (Grigor 12-25: no cycling)
 		for st in TIME_STOPS:
 			rows.append({"id": "t_time=%s" % st[1], "label": "      " + String(st[0]), "value": "%02d:%02d" % [int(st[1]), int(fmod(st[1], 1.0) * 60.0)], "icon": ""})
+	if storm != null:
+		rows.append({"id": "t_storm", "label": "Sandstorm", "value": V3Storm.LEVEL[storm.level]["name"] if storm.on else "Clear", "icon": "weather"})
+		if _you_open == "t_storm":
+			for i in 3:
+				rows.append({"id": "t_storm=%d" % i, "label": "      " + String(V3Storm.LEVEL[i]["name"]), "value": "Usual" if i == 1 else "Rare" if i == 2 else "", "icon": ""})
+			rows.append({"id": "t_storm=off", "label": "      Clear it", "value": "", "icon": ""})
 	rows += [{"id": "t_photo", "label": "Photo (tap top right to come back)", "value": "", "icon": "camera"},
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
 		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
@@ -2927,7 +2949,14 @@ func ui_device_press(id: String) -> void:
 		ui_press("alt_mode:" + id.substr(6))
 		_you_open = ""
 		return
-	if id in ["t_time", "c_alt"]:
+	if id.begins_with("t_storm="):
+		if id.ends_with("off"):
+			storm.stop()
+		else:
+			storm.start(int(id.substr(8)), 150.0)      # a bit nearer than a real one: about 20 s
+		_you_open = ""
+		return
+	if id in ["t_time", "c_alt", "t_storm"]:
 		_you_open = "" if _you_open == id else id
 		return
 	if id.begins_with("radio_"):

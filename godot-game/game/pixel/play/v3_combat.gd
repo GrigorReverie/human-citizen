@@ -288,7 +288,9 @@ func _fire_fx() -> void:
 
 # ------------------------------------------------------------------ being seen (Version 2's Cover.evaluate)
 func range_k() -> float:
-	return 1.0 - 0.45 * float(main.night)
+	var k := 1.0 - 0.45 * float(main.night)
+	var stm = main.get("storm")
+	return k * stm.sight_k() if stm != null else k      # a sandstorm: nobody sees far, either side
 
 
 ## m anyone shoots at right now

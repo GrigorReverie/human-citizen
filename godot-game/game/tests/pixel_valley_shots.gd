@@ -2,6 +2,18 @@ extends SceneTree
 ## Pixel valley stills: several places and hours, one scene each.
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --path . -s res://tests/pixel_valley_shots.gd -- out=/tmp/pv only=pad_dusk
 var SHOTS := [
+	["st_close", {"t": "15.5", "at": "92,-4", "storm": "1", "stormt": "80", "zoom": "16"}],
+	["st_close_c", {"t": "15.5", "at": "92,-4", "zoom": "16"}],
+	["st_wall", {"t": "15.5", "at": "104,-10", "storm": "1", "stormt": "31"}],
+	["st_heavy", {"t": "15.5", "at": "104,-10", "storm": "1", "stormt": "80"}],
+	["st_light", {"t": "15.5", "at": "104,-10", "storm": "0", "stormt": "80"}],
+	["st_black", {"t": "15.5", "at": "104,-10", "storm": "2", "stormt": "80"}],
+	["st_night", {"t": "22.5", "at": "104,-10", "storm": "1", "stormt": "80"}],
+	["st_clear", {"t": "15.5", "at": "104,-10"}],
+	["st_in", {"t": "15.5", "at": "140,-34.5", "storm": "1", "stormt": "80"}],
+	["st_fly", {"t": "15.5", "at": "20,20", "storm": "1", "stormt": "31", "fly": "1", "falt": "45"}],
+	["st_fly_hi", {"t": "15.5", "at": "20,20", "storm": "1", "stormt": "60", "fly": "1", "falt": "250"}],
+	["st_after", {"t": "15.5", "at": "104,-10", "storm": "1", "stormt": "215"}],
 	["gem_pad", {"t": "16.5", "at": "-24,46", "zoom": "70"}],
 	["gem_rocks", {"t": "16.5", "at": "-26,58", "zoom": "18"}],
 	["gem_arch", {"t": "16.5", "at": "-258,-372", "zoom": "55"}],

@@ -177,11 +177,14 @@ func _weather(dt: float) -> void:
 	var c := ear()
 	var alt: float = c.y - main.ground.height_at(c.x, c.z)
 	var wind := clampf(_gust + _ridge * 0.25 + clampf(alt / 300.0, 0.0, 0.35), 0.0, 1.0)
+	var stm = main.get("storm")
+	if stm != null and stm.on:
+		wind = maxf(wind, stm.wind_here() * (0.82 + 0.35 * _gust))      # the sandstorm roars, gust by gust
 	var indoor := inside_room(c)
-	var shelter := 0.12 if indoor else 1.0
+	var shelter := (0.12 if stm == null or not stm.on else 0.3) if indoor else 1.0
 	_beds["wind"]["t"] = (0.07 + 0.93 * wind * wind) * shelter
 	_beds["wind"]["pitch"] = 0.85 + 0.32 * wind
-	_beds["moan"]["t"] = _ridge * wind * (0.0 if indoor else 1.0)
+	_beds["moan"]["t"] = maxf(_ridge * wind, stm.wind_here() * 0.55 if stm != null else 0.0) * (0.0 if indoor else 1.0)
 	_beds["moan"]["pitch"] = 0.9 + 0.2 * wind
 	_beds["rain"]["t"] = 0.0
 	_beds["rain_hull"]["t"] = 0.0

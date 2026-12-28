@@ -173,7 +173,10 @@ func _process(delta: float) -> void:
 		var p: Vector2 = f["p"]
 		var near := cap_on and p.distance_to(cp) < LOOK_R
 		var speed := 0.0
-		match f["role"]:
+		var hiding: bool = not f.has("bld") and _shelter(f, delta)
+		if hiding:
+			speed = float(f["sh_v"])
+		match "storm" if hiding else String(f["role"]):
 			"walker":
 				speed = _walk(f, delta, near)
 			"loiter", "kneel", "inside":
@@ -182,15 +185,92 @@ func _process(delta: float) -> void:
 					f["shift"] = _rng.randf_range(5.0, 14.0)
 					f["face"] = f["home_face"].rotated(_rng.randf_range(-0.9, 0.9))
 		var face: Vector2 = f["face"]
-		if near and speed < 0.1:
+		if near and speed < 0.1 and not hiding:
 			face = (cp - f["p"]).normalized()
 		cs.facing = cs.facing.slerp(face, clampf(delta * 6.0, 0.0, 1.0)) if cs.facing.length() > 0.5 else face
-		var stance := 1 if f["role"] == "kneel" else 0
+		var stance := 1 if f["role"] == "kneel" and not hiding else 0
 		cs.drive(delta, speed, stance)
 		var q: Vector2 = f["p"]
 		f["node"].position = Vector3(q.x, main.ground.height_at(q.x, q.y), q.y)
 		if speed > 0.1 and main.get("trail") != null:           # townsfolk leave prints too (walkers wear paths)
 			main.trail.feet("folk_" + str(f["node"].get_instance_id()), f["node"].position, f["node"].position.y, f["node"].visible)
+
+
+# ------------------------------------------------------------------ the sandstorm (12-28): everyone out of doors hurries to
+# the nearest door and goes in before the wall arrives; when it has thinned out they come back one by one and walk back
+# to where they were
+const HURRY := 2.3
+
+
+func _shelter(f: Dictionary, delta: float) -> bool:
+	var stm = main.get("storm")
+	if stm == null:
+		return false
+	var p: Vector2 = f["p"]
+	var want: bool = stm.indoors_now(p.y)
+	if not f.has("sh"):
+		if not want:
+			return false
+		f["sh"] = "go"
+		f["sh_back"] = p
+		f["sh_t"] = _rng.randf_range(0.0, 3.5)       # they don't all start at once
+		var best: Vector3 = main.scatter.doors[0]
+		for d in main.scatter.doors:
+			if Vector2(d.x, d.z).distance_to(p) < Vector2(best.x, best.z).distance_to(p):
+				best = d
+		f["sh_door"] = Vector2(best.x, best.z)
+	f["sh_v"] = 0.0
+	f["sh_t"] = float(f["sh_t"]) - delta
+	match f["sh"]:
+		"go":
+			if not want:
+				f["sh"] = "back"
+			elif float(f["sh_t"]) <= 0.0:
+				if _go(f, f["sh_door"], HURRY, delta) or float(f["sh_t"]) < -40.0:
+					f["sh"] = "in"
+					f["node"].visible = false
+		"in":
+			f["node"].visible = false
+			if not want:
+				f["sh"] = "out"
+				f["sh_t"] = _rng.randf_range(1.0, 14.0)
+		"out":
+			if want:
+				f["sh"] = "in"
+			elif float(f["sh_t"]) <= 0.0:
+				f["node"].visible = true
+				f["sh"] = "back"
+				f["sh_t"] = 0.0
+		"back":
+			if want:
+				f["sh"] = "go"
+				f["sh_t"] = 0.0
+			elif _go(f, f["sh_back"], WALK, delta) or float(f["sh_t"]) < -60.0:
+				f.erase("sh")
+				f["legs"] = []
+				f["wait"] = _rng.randf_range(1.0, 5.0)
+				f["face"] = f["home_face"]
+				return false
+	return true
+
+
+## walk straight at a point, round what is in the way; true once there
+func _go(f: Dictionary, goal: Vector2, v: float, delta: float) -> bool:
+	var p: Vector2 = f["p"]
+	var to := goal - p
+	if to.length() <= maxf(v * delta, 0.25):
+		return true
+	var dir := to.normalized()
+	if main.has_method("walker") and to.length() > 1.5:
+		var y0: float = main.ground.height_at(p.x, p.y)
+		var aim: Vector3 = main.walker().steer("folk_" + str(f["node"].get_instance_id()), Vector3(p.x, y0, p.y), Vector3(goal.x, y0, goal.y), delta)
+		var ad := Vector2(aim.x - p.x, aim.z - p.y)
+		if ad.length() > 0.05:
+			dir = ad.normalized()
+	f["p"] = p + dir * v * delta
+	f["face"] = dir
+	f["sh_v"] = v
+	return false
 
 
 func _walk(f: Dictionary, delta: float, near: bool) -> float:
