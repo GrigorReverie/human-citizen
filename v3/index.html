@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<title>Human Citizen V3</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="index.icon.png">
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Citizen V3">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#16140f">
+<script>try{var __as=navigator.audioSession;if(__as){__as.type='ambient';['pointerdown','touchend','keydown'].forEach(function(e){addEventListener(e,function(){try{__as.type='ambient'}catch(x){}},true)})}}catch(e){}
+// the world is drawn at ~250 art pixels down the screen whatever the screen: a 3x canvas only costs memory (dpr=3 keeps it)
+try{if((window.devicePixelRatio||1)>2&&!/[?&]dpr=3/.test(location.search))Object.defineProperty(window,'devicePixelRatio',{get:function(){return 2},configurable:true})}catch(e){}</script>
+<style>
+html,body,#canvas{margin:0;padding:0;border:0}
+body{color:#efe6d4;background:#16140f;overflow:hidden;touch-action:none}
+#canvas{display:block}#canvas:focus{outline:none}
+#hcv3-gate{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;box-sizing:border-box;text-align:center;background:#16140f;font:16px/1.45 -apple-system,system-ui,sans-serif}
+#hcv3-gate img{width:84px;height:84px;border-radius:19px}
+#hcv3-title{font-size:21px;font-weight:650}
+#hcv3-text{max-width:320px;opacity:.85;font-variant-numeric:tabular-nums}
+#hcv3-steps{display:none;text-align:left;margin:4px 0;padding:14px 18px 14px 36px;border:1px solid rgba(240,230,210,.25);border-radius:12px;line-height:1.9}
+#hcv3-steps svg{width:17px;height:17px;vertical-align:-3px}
+#hcv3-bar{display:none;width:min(260px,70vw);height:5px;border-radius:3px;background:rgba(240,230,210,.16);overflow:hidden}
+#hcv3-fill{height:100%;width:0;background:#d9a441}
+#hcv3-b1{display:none;margin-top:8px;padding:13px 20px;border-radius:9px;border:1px solid rgba(240,230,210,.3);background:rgba(255,255,255,.06);color:#efe6d4;font:600 13px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em}
+#hcv3-toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:19;width:max-content;max-width:78vw;padding:9px 14px;border-radius:12px;background:rgba(18,20,24,.82);border:1px solid rgba(240,230,210,.25);font:13px/1.35 -apple-system,system-ui,sans-serif;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none}
+#hcv3-toast.on{opacity:1}
+#hcfb-btn[data-n]:not([data-n=""])::after{content:attr(data-n);min-width:9px;padding:3px 4px;margin:-3px -5px -3px 2px;border-radius:9px;background:#d9a441;color:#1b1b1b;text-align:center;letter-spacing:0}
+#hcv3-out{display:none;margin-top:12px;padding-top:10px;border-top:1px solid rgba(240,230,210,.2)}
+#hcfb-sheet.rec #hcv3-out{display:none!important}
+#hcv3-count{font-size:12px;opacity:.85;margin-bottom:8px}
+#hcv3-row{display:flex;gap:8px}
+#hcv3-row button{flex:1;padding:11px 0;border-radius:9px;border:1px solid rgba(240,230,210,.3);background:rgba(255,255,255,.06);color:#efe6d4;font:600 12px/1 -apple-system,system-ui,sans-serif;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<canvas id="canvas">Your browser does not support the canvas tag.</canvas>
+<div id="hcv3-gate">
+ <img src="index.apple-touch-icon.png" alt="">
+ <div id="hcv3-title">Human Citizen V3</div>
+ <div id="hcv3-text">Opening...</div>
+ <ol id="hcv3-steps">
+  <li>Tap Share <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg> in Safari</li>
+  <li>Tap Add to Home Screen</li>
+  <li>Open it from the new icon</li>
+ </ol>
+ <div id="hcv3-bar"><div id="hcv3-fill"></div></div>
+ <button id="hcv3-b1" type="button"></button>
+</div>
+<div id="hcv3-toast" role="status"></div>
+<script>// Version 3 offline loader. version.json lists the game as small content-named pieces (p/<hash>.bin); this keeps them on
+// the phone and hands them to the engine. A launch plays the complete saved copy at once, with or without a network. A
+// newer version is fetched quietly after the game has started (only the pieces that changed) and plays on the next launch.
+// The list of what is saved lives in the same cache as the pieces, so the two can never disagree.
+(function () {
+  const PIECES = 'hcv3-pieces', READY = new URL('ready.json', location.href.split(/[?#]/)[0]).href;
+  const at = (n) => new URL('p/' + n, READY).href;
+  const realFetch = window.fetch.bind(window);
+  const $ = (id) => document.getElementById(id);
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const mb = (b) => Math.max(1, Math.round(b / 1e6)) + ' MB';
+  const L = window.hcOffline = { log: [], saved: false };
+  const track = (k, v) => { L[k] = v; L.log.push(k); };
+  const names = (m) => [...new Set([].concat(m.js.parts, m.wasm.parts, m.pck.parts, ...Object.values(m.packs).map((p) => p.parts)))];
+
+  function toast(t, ms) { const n = $('hcv3-toast'); n.textContent = t; n.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => n.classList.remove('on'), ms || 5000); }
+  function screen(title, text, share) { $('hcv3-gate').style.display = 'flex'; $('hcv3-title').textContent = title; $('hcv3-text').textContent = text; $('hcv3-steps').style.display = share ? 'block' : 'none'; }
+  function bar(f) { $('hcv3-bar').style.display = f == null ? 'none' : 'block'; if (f != null) $('hcv3-fill').style.width = Math.round(100 * f) + '%'; }
+  function button(id, text, fn) { const b = $(id); b.style.display = fn ? 'block' : 'none'; b.textContent = text || ''; b.onclick = fn || null; }
+
+  async function latest() {
+    const r = await realFetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('version.json ' + r.status);
+    return r.json();
+  }
+  async function missing(m, cache) {
+    const have = new Set((await cache.keys()).map((k) => k.url));
+    return names(m).filter((n) => !have.has(at(n)));
+  }
+  async function download(m, cache, onBytes) {
+    const todo = await missing(m, cache), all = todo.reduce((s, n) => s + m.sizes[n], 0);
+    let i = 0, got = 0, failed = null;
+    if (onBytes) onBytes(0, all);
+    async function worker() {
+      while (i < todo.length && !failed) {
+        const n = todo[i++];
+        for (let tries = 0; ; tries++) {
+          try {
+            const r = await realFetch(at(n), { cache: 'no-store' });
+            if (!r.ok) throw new Error('download ' + r.status);
+            const b = await r.arrayBuffer();
+            if (b.byteLength !== m.sizes[n]) throw new Error('download cut short');
+            await cache.put(at(n), new Response(b, { headers: { 'Content-Type': 'application/octet-stream' } }));
+            got += b.byteLength; if (onBytes) onBytes(got, all);
+            break;
+          } catch (e) { if (e.name === 'QuotaExceededError' || tries >= 3 || failed) { failed = failed || e; throw e; } await wait(700 * (tries + 1)); }
+        }
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    if ((await missing(m, cache)).length) throw new Error('some pieces are missing');
+    return got;
+  }
+  const keep = (m, cache) => cache.put(READY, new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }));
+  async function prune(cache, ms) {
+    const ok = new Set([READY].concat(...ms.map((m) => names(m).map(at))));
+    for (const k of await cache.keys()) if (!ok.has(k.url)) await cache.delete(k);
+  }
+
+  // The page must be in the care of its own worker before anything big is fetched (Version 2's worker covers the whole
+  // site and would keep a second copy); with it in place the page itself also opens without a network.
+  async function shell() {
+    if (!('serviceWorker' in navigator)) return false;
+    const mine = () => { const c = navigator.serviceWorker.controller; return !!c && c.scriptURL === new URL('sw.js', READY).href; };
+    try { await navigator.serviceWorker.register('sw.js'); } catch (e) { return mine(); }
+    for (let i = 0; i < 100 && !mine(); i++) await wait(100);
+    return mine();
+  }
+
+  function gate() {   // iPhone / iPad in a browser tab: the home screen app is the copy that stays, so save it there
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+    if (!ios || app) return Promise.resolve();
+    return new Promise((ok) => {
+      screen('Human Citizen V3', 'Put it on your home screen, then open it from there once while you are online.', true);
+      button('hcv3-b1', 'PLAY IN THIS TAB INSTEAD', () => { button('hcv3-b1'); ok(); });
+    });
+  }
+
+  async function choose() {
+    const cache = await caches.open(PIECES);
+    const r = await cache.match(READY), saved = r ? await r.json() : null;
+    if (saved && !(await missing(saved, cache)).length) { L.shell = await Promise.race([shell(), wait(2500).then(() => false)]); track('from', 'phone'); return { m: saved, cache, fresh: false }; }
+    await gate();
+    for (;;) {
+      let m = null;
+      button('hcv3-b1');
+      screen('Human Citizen V3', 'Getting ready...');
+      try {
+        L.shell = await shell();
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then((p) => track('persist', p), () => {});
+        m = await latest();
+        const t = await download(m, cache, (g, all) => { screen('Saving the game on this phone', mb(g) + ' of ' + mb(all) + '. Only once: keep this open until it starts.'); bar(all ? g / all : 1); });
+        await keep(m, cache);
+        track('from', 'download'); L.bytes = t;
+        return { m, cache, fresh: true };
+      } catch (e) {
+        track('error', String(e && e.message || e)); bar(null);
+        const full = e && e.name === 'QuotaExceededError';
+        screen(full ? 'Not enough space' : 'The download stopped',
+          full ? 'The game needs about ' + (m ? mb(m.total) : '80 MB') + ' free on this phone. Free some space, then try again.'
+            : 'It needs a connection this first time. What is already saved stays, so it carries on from there.');
+        await new Promise((ok) => button('hcv3-b1', 'TRY AGAIN', ok));
+      }
+    }
+  }
+
+  async function update({ m, cache, fresh }) {
+    await wait(6000);   // the game starts first
+    let next = m;
+    if (!fresh) {
+      try { next = await latest(); } catch (e) { track('update', 'offline'); return; }
+      if (next.version !== m.version) {
+        await download(next, cache);
+        await keep(next, cache);
+        track('update', next.version);
+        toast('A newer version is saved. It plays the next time you open the game.', 7000);
+      } else track('update', 'none');
+    }
+    await prune(cache, [m, next]);
+  }
+
+  function stream(cache, parts) {
+    let i = 0;
+    return new ReadableStream({
+      async pull(ctl) {
+        if (i >= parts.length) { ctl.close(); return; }
+        const r = await cache.match(at(parts[i++]));
+        if (!r) { ctl.error(new Error('A saved piece of the game is missing. Open it again with a connection.')); return; }
+        ctl.enqueue(new Uint8Array(await r.arrayBuffer()));
+      },
+    });
+  }
+  let game = null;
+  window.fetch = async function (input, init) {
+    const url = (typeof input === 'string' ? input : input.url).split('?')[0], n = url.split('/').pop();
+    if (!game) return realFetch(input, init);
+    const { m, cache } = game;
+    if (n === 'index.wasm') return new Response(stream(cache, m.wasm.parts).pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } });
+    if (n === 'index.pck') return new Response(stream(cache, m.pck.parts), { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(m.pck.size) } });
+    const pack = /^(outfit_.+)\.b64\.txt$/.exec(n);   // the game asks for its clothes and weapon packs as base64 text
+    if (pack && m.packs[pack[1]]) {
+      const blob = await new Response(stream(cache, m.packs[pack[1]].parts)).blob();
+      const t = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(',') + 1)); f.onerror = no; f.readAsDataURL(blob); });
+      return new Response(t, { headers: { 'Content-Type': 'text/plain' } });
+    }
+    return realFetch(input, init);
+  };
+
+  window.hcBoot = async function () {
+    if (!('caches' in window) || !window.DecompressionStream) { screen('This browser is too old', 'The offline game needs iOS 16.4 or newer.'); return; }
+    game = await choose();
+    const { m, cache, fresh } = game;
+    L.version = m.version; L.build = m.build;
+    const js = await new Response(stream(cache, m.js.parts)).blob();   // the engine script always belongs to the saved engine
+    await new Promise((ok, no) => { const s = document.createElement('script'); s.src = URL.createObjectURL(new Blob([js], { type: 'text/javascript' })); s.onload = ok; s.onerror = no; document.body.appendChild(s); });
+    screen('Human Citizen V3', 'Starting...'); bar(null); button('hcv3-b1');
+    const cfg = { args: [], canvasResizePolicy: 2, emscriptenPoolSize: 8, ensureCrossOriginIsolationHeaders: false, executable: 'index', experimentalVK: false,
+      fileSizes: { 'index.pck': m.pck.size, 'index.wasm': m.wasm.size }, focusCanvas: true, gdextensionLibs: [], godotPoolSize: 4 };
+    window.engine = new Engine(cfg);   // the game's own scripts look for "engine"
+    const lacks = Engine.getMissingFeatures({ threads: false });
+    if (lacks.length) { screen('The game cannot run here', lacks.join(', ')); return; }
+    await window.engine.startGame({ onProgress: (a, b) => { if (b > 0) bar(Math.min(1, a / b)); } });
+    $('hcv3-gate').style.display = 'none';
+    L.saved = !!L.shell && !(await missing(m, cache)).length;
+    track('started', true);
+    if (!L.saved) toast('Playing, but this browser could not save it for offline use.', 7000);
+    else if (fresh) toast('Saved on this phone. You can play without a connection now.', 7000);
+    else if (!navigator.onLine) toast('Offline: playing the saved copy.', 3500);
+    update(game).catch((e) => track('update', 'failed: ' + e.message));
+  };
+})();
+</script>
+<!--HCFB-->
+<!-- Test builds only (Grigor 12-21 04:41Z): a NOTE button over the game. It grabs this frame (or a film strip until STOP)
+     plus where he is from the game (pixel/feedback.gd), takes a typed or spoken note (the phone keyboard's mic) and
+     sends it: the picture as an asset, the whole report as a db row (feedback/<id>), the note to Claude.
+     12-23 (Grigor: "When I make a note and I record, I want to record a voice ... seeing what is being typed ... it
+     stops only when I stop it recording"): RECORD films until he taps STOP while the note box stays open and in view
+     at the top (the keyboard's mic keeps typing into it, live); the sheet rides above the keyboard; a TALK button
+     types his words live where the page itself may listen (dictation / speech capabilities: Chrome, Safari tab).
+     The Claude phone app lets a page use no microphone: there the keyboard's own mic is the way, and the page says so. -->
+<style>
+#hcfb-btn{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:8px;z-index:20;display:none;align-items:center;gap:5px;
+ padding:6px 11px;border-radius:16px;border:1px solid rgba(240,230,210,.35);background:rgba(18,20,24,.62);color:#efe6d4;
+ font:600 11px/1 -apple-system,system-ui,sans-serif;letter-spacing:.08em;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#hcfb-btn.rec{border-color:#e0563f;color:#ffb3a6}
+#hcfb-sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;display:none;max-height:92vh;overflow:auto;padding:12px 12px calc(env(safe-area-inset-bottom) + 12px);
+ background:rgba(18,20,24,.94);border-top:1px solid rgba(240,230,210,.25);color:#efe6d4;font:14px/1.35 -apple-system,system-ui,sans-serif;touch-action:auto}
+#hcfb-sheet img{display:block;max-width:100%;max-height:38vh;margin:0 auto 8px;border-radius:6px;image-rendering:pixelated}
+#hcfb-where{font-size:11px;opacity:.7;margin-bottom:8px;word-break:break-word}
+#hcfb-note{box-sizing:border-box;width:100%;min-height:84px;font-size:16px;padding:9px;border-radius:8px;border:1px solid rgba(240,230,210,.3);
+ background:rgba(0,0,0,.35);color:#fff;resize:vertical}
+#hcfb-row{display:flex;gap:8px;margin-top:10px}
+#hcfb-row button{flex:1;padding:11px 0;border-radius:9px;border:1px solid rgba(240,230,210,.3);background:rgba(255,255,255,.06);color:#efe6d4;
+ font:600 13px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em}
+#hcfb-row button.main{background:#d9a441;border-color:#d9a441;color:#1b1b1b}
+#hcfb-row button:disabled{opacity:.45}
+#hcfb-msg{font-size:12px;margin-top:8px;min-height:16px;opacity:.85}
+#hcfb-live{font-size:14px;min-height:0;color:#ffd98a;opacity:.85;margin-top:4px;font-style:italic}
+#hcfb-row button.on{background:#e0563f;border-color:#e0563f;color:#fff}
+#hcfb-sheet.rec{top:calc(env(safe-area-inset-top) + 40px);bottom:auto;max-height:46vh;border-top:0;border-bottom:1px solid rgba(240,230,210,.25);background:rgba(18,20,24,.80)}
+#hcfb-sheet.rec img,#hcfb-sheet.rec #hcfb-where,#hcfb-sheet.rec #hcfb-cancel,#hcfb-sheet.rec #hcfb-send{display:none}
+#hcfb-sheet.kb img{max-height:16vh}
+</style>
+<div id="hcfb-btn" role="button" aria-label="Send a note about this moment">&#9998; NOTE</div>
+<div id="hcfb-sheet" aria-live="polite">
+ <img id="hcfb-img" alt="What the game showed">
+ <div id="hcfb-where"></div>
+ <textarea id="hcfb-note" placeholder="What's wrong or what do you think? Speak with the mic on your keyboard: it types here as you talk."></textarea>
+ <div id="hcfb-live"></div>
+ <div id="hcfb-row">
+  <button id="hcfb-talk" type="button" style="display:none">TALK</button>
+  <button id="hcfb-rec" type="button">RECORD</button>
+  <button id="hcfb-cancel" type="button">CANCEL</button>
+  <button id="hcfb-send" type="button" class="main">SEND</button>
+ </div>
+ <div id="hcfb-msg"></div>
+</div>
+<script>
+(function(){
+ var $ = function(id){ return document.getElementById(id); };
+ var btn = $('hcfb-btn'), sheet = $('hcfb-sheet'), img = $('hcfb-img'), where = $('hcfb-where'), note = $('hcfb-note'), msg = $('hcfb-msg');
+ var shot = null, state = {}, frames = 1, busy = false, recTimer = 0, recTick = 0, recOn = false, recT0 = 0;
+ var recBtn = $('hcfb-rec'), talkBtn = $('hcfb-talk'), live = $('hcfb-live');
+ var caps = {db: null, assets: null, comments: null};
+ window.hcFb = { ready: function(){ btn.style.display = 'flex'; } };
+ function useCaps(){
+  if (!window.claude || !window.claude.use) return;
+  ['db', 'assets', 'comments'].forEach(function(n){ window.claude.use(n).then(function(x){ caps[n] = x; }, function(){}); });
+ }
+ useCaps(); setTimeout(useCaps, 3000);
+ // typing in the note must not drive the game
+ ['keydown', 'keyup', 'keypress'].forEach(function(e){ sheet.addEventListener(e, function(ev){ ev.stopPropagation(); }, true); });
+ function say(t){ msg.textContent = t; }
+ function open(){ sheet.style.display = 'block'; btn.style.display = 'none'; }
+ function close(){ talkStop(); sheet.style.display = 'none'; sheet.classList.remove('rec'); btn.style.display = 'flex'; btn.classList.remove('rec'); btn.innerHTML = '&#9998; NOTE'; say(''); }
+ // the sheet rides above the phone's keyboard, so what he says (or types) stays in view
+ function lift(){
+  var v = window.visualViewport; if (!v) return;
+  var kb = Math.max(0, window.innerHeight - v.height - v.offsetTop);
+  sheet.style.bottom = sheet.classList.contains('rec') ? '' : kb + 'px';
+  sheet.classList.toggle('kb', kb > 80);
+ }
+ if (window.visualViewport) { visualViewport.addEventListener('resize', lift); visualViewport.addEventListener('scroll', lift); }
+ // buttons that must not take the focus off the note box (that would end the keyboard's dictation)
+ function keepFocus(el, fn){
+  var last = 0;
+  var go = function(){ if (Date.now() - last < 450) return; last = Date.now(); fn(); };
+  el.addEventListener('touchstart', function(ev){ ev.preventDefault(); go(); }, {passive: false});
+  el.addEventListener('mousedown', function(ev){ ev.preventDefault(); });
+  el.addEventListener('click', go);
+ }
+ window.hcFbShot = function(b64, json, n){
+  shot = b64; frames = n || 1;
+  try { state = JSON.parse(json); } catch (e) { state = {}; }
+  img.src = 'data:image/jpeg;base64,' + b64;
+  where.textContent = [state.build, state.place, state.time, state.doing, frames > 1 ? frames + ' frames over ' + Math.round(state.rec_s || frames * 0.5) + ' s' : ''].filter(Boolean).join(' · ');
+  clearTimeout(recTimer); clearInterval(recTick); recOn = false;
+  sheet.classList.remove('rec'); recBtn.classList.remove('on'); recBtn.textContent = 'RECORD';
+  btn.classList.remove('rec'); say('');
+  open();
+ };
+ btn.addEventListener('click', function(){
+  if (recOn) { recStop(); return; }
+  if (!window.hcFbCapture) return;
+  btn.innerHTML = '&#9998; &hellip;';
+  window.hcFbCapture();
+ });
+ $('hcfb-cancel').addEventListener('click', function(){ shot = null; note.value = ''; close(); });
+ // RECORD films the game until STOP (at most 2 minutes); the note box stays open at the top so he can talk meanwhile
+ function recToggle(){
+  if (!recOn) {
+   if (!window.hcFbRecord) return;
+   recOn = true; recT0 = Date.now();
+   sheet.classList.add('rec'); sheet.style.bottom = ''; recBtn.classList.add('on'); recBtn.textContent = 'STOP';
+   btn.style.display = 'flex'; btn.classList.add('rec');
+   var tick = function(){ var t = Math.round((Date.now() - recT0) / 1000); btn.innerHTML = '&#9679; REC ' + Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); };
+   tick(); recTick = setInterval(tick, 500);
+   say('Filming the game. Keep talking: your words go in the box. Tap STOP when done.');
+   window.hcFbRecord();
+   recTimer = setTimeout(recStop, 125000);
+  } else recStop();
+ }
+ function recStop(){
+  if (!recOn) return;
+  clearTimeout(recTimer); clearInterval(recTick);
+  recBtn.textContent = '...'; say('Putting the film together...');
+  if (window.hcFbStop) window.hcFbStop();
+  recTimer = setTimeout(function(){ recOn = false; sheet.classList.remove('rec'); recBtn.classList.remove('on'); recBtn.textContent = 'RECORD'; say(''); }, 15000);
+ }
+ keepFocus(recBtn, recToggle);
+ // TALK: the page listens itself where it may (Claude dictation in Chrome / the desktop app, the browser's speech
+ // recognition in a Safari or Chrome tab), live words in yellow, settled words into the box, until he taps it again
+ var dict = null, rec = null, talking = false;
+ function addText(t){ t = String(t || ''); if (!t) return; if (!note.value) t = t.replace(/^\s+/, ''); else if (!/^\s/.test(t) && !/\s$/.test(note.value)) t = ' ' + t; note.value += t; note.scrollTop = note.scrollHeight; }
+ function talkUi(on){ talking = on; talkBtn.classList.toggle('on', on); talkBtn.textContent = on ? 'STOP TALK' : 'TALK'; if (!on) live.textContent = ''; }
+ function noTalk(){ talkUi(false); talkBtn.style.display = 'none'; say('Voice here: tap the box, then the mic on your keyboard. It types as you talk and runs until you tap it again.'); }
+ function talkStop(){ if (!talking) return; talking = false; try { if (dict) dict.stop(); } catch (e) {} try { if (rec) rec.stop(); } catch (e) {} talkUi(false); }
+ var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+ if (SR) talkBtn.style.display = '';
+ if (window.claude && window.claude.use) {
+  window.claude.use('dictation').then(function(d){
+   if (!d) return;
+   dict = d; talkBtn.style.display = '';
+   d.onPartial(function(e){ live.textContent = e.text || ''; });
+   d.onFinal(function(e){ live.textContent = ''; addText(e.text); });
+   d.onState(function(e){ if (e.state === 'idle') { talkUi(false); if (e.reason === 'unavailable' || e.reason === 'not_granted') { dict = null; if (!SR) noTalk(); } } });
+  }, function(){});
+ }
+ function srStart(){
+  rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || 'en-US';
+  rec.onresult = function(ev){
+   var part = '';
+   for (var i = ev.resultIndex; i < ev.results.length; i++) { var r = ev.results[i]; if (r.isFinal) addText(r[0].transcript); else part += r[0].transcript; }
+   live.textContent = part;
+  };
+  rec.onerror = function(ev){ if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'audio-capture') { talking = false; rec = null; noTalk(); } };
+  // the browser stops by itself after a pause: start again until he taps STOP TALK
+  rec.onend = function(){ if (talking && rec) { try { rec.start(); } catch (e) { talkUi(false); } } else talkUi(false); };
+  rec.start();
+ }
+ keepFocus(talkBtn, function(){
+  if (talking) { talkStop(); return; }
+  if (dict) { talkUi(true); dict.start().catch(function(e){ talkUi(false); if (e && (e.code === 'unavailable' || e.code === 'not_granted')) { dict = null; if (SR) { talkUi(true); try { srStart(); } catch (x) { noTalk(); } } else noTalk(); } }); return; }
+  if (SR) { talkUi(true); try { srStart(); } catch (x) { noTalk(); } return; }
+  noTalk();
+ });
+ function blob(b64){ var s = atob(b64), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], {type: 'image/jpeg'}); }
+ function small(b64){
+  return new Promise(function(ok, no){
+   var im = new Image();
+   im.onload = function(){
+    var k = Math.min(1, 520 / im.width), c = document.createElement('canvas');
+    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    var g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height);
+    ok(c.toDataURL('image/jpeg', 0.72).split(',')[1]);
+   };
+   im.onerror = no; im.src = 'data:image/jpeg;base64,' + b64;
+  });
+ }
+ function bb(){
+  try { var B = window.hcBB; if (!B) return null;
+   return {now: B.rec ? {doing: B.rec.doing, events: B.rec.events, vid: B.rec.vid, stat: B.rec.stat, peak_stat: B.rec.peak_stat} : null,
+           prev: B.prev ? {status: B.prev.status, doing: B.prev.doing, events: B.prev.events, t: B.prev.t} : null};
+  } catch (e) { return null; }
+ }
+ $('hcfb-send').addEventListener('click', function(){
+  if (busy) return;
+  talkStop();
+  var text = note.value.trim();
+  var id = 'r' + Date.now();
+  var head = 'Game note ' + id + ' (' + [state.build, state.place, state.time].filter(Boolean).join(', ') + ')';
+  var body = head + (frames > 1 ? ' [' + (state.rec_s ? Math.round(state.rec_s) + ' s' : frames + ' frame') + ' recording]' : '') + ':\n' + (text || '(no words, see the picture)') + '\nDoing: ' + (state.doing || '?') +
+   '\n' + (state.fps || 0) + ' fps, ' + (state.draws || 0) + ' draws, video ' + (state.video_mb || 0) + ' MB, engine ' + (state.engine_mb || 0) + ' MB';
+  busy = true; $('hcfb-send').disabled = true; say('Sending...');
+  var told = Promise.resolve(false);
+  var cm = caps.comments;
+  if (cm) {
+   // straight from his tap: post the note and send it to Claude
+   told = cm.canSendToClaude().then(function(ok){
+    if (ok !== 'available') return false;
+    return cm.anchorFor(document.getElementById('canvas')).then(function(a){ return cm.sendToClaude({anchor: a, text: body.slice(0, 3900)}); }).then(function(){ return true; });
+   }).catch(function(){ return false; });
+  }
+  var stored = (async function(){
+   var row = {t: Date.now(), note: text, frames: frames, state: state, blackbox: bb(), ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, shot_len: shot ? shot.length : 0, caps: Object.keys(caps).filter(function(k){ return !!caps[k]; }).join(',')};
+   if (caps.assets && shot) {
+    try { var up = await caps.assets.upload(blob(shot)); row.shot = up.id; } catch (e) { row.shot_error = String(e && e.code || e); }
+   }
+   if (!caps.db) return false;
+   if (!row.shot && shot) {
+    // no asset store in this view (the phone app): keep a small copy of the picture in its own row
+    try { row.shot_db = 'feedback_img/' + id; await caps.db.doc(row.shot_db).set({jpg: await small(shot)}); } catch (e) { row.shot_db_error = String(e && e.code || e); }
+   }
+   await caps.db.doc('feedback/' + id).set(row);
+   return true;
+  })().catch(function(){ return false; });
+  Promise.all([told, stored]).then(function(r){
+   busy = false; $('hcfb-send').disabled = false;
+   if (r[0] || r[1]) { note.value = ''; shot = null; say(r[0] ? 'Sent. Claude has it.' : 'Saved for the team.'); setTimeout(close, 1400); }
+   else say('Could not send from here. Take a screenshot instead: the line at the top says where you are.');
+  });
+ });
+})();
+</script>
+
+<!--/HCFB-->
+<script>// NOTE in the offline copy: this page has no line to Claude, so SAVE keeps the note, its picture and where he was on the
+// phone. The note sheet then offers to send everything saved, through the phone's own share sheet, once he is online.
+// Works on top of the test link's note block (tools/web_feedback.html), which is used unchanged.
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const btn = $('hcfb-btn'), sheet = $('hcfb-sheet'), note = $('hcfb-note'), msg = $('hcfb-msg'), save = $('hcfb-send');
+  if (!btn || !window.hcFbShot) return;
+  let shot = null, state = {}, frames = 1, rows = [], files = [];
+  const db = new Promise((ok, no) => { const r = indexedDB.open('hcv3-notes', 1); r.onupgradeneeded = () => r.result.createObjectStore('notes', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  const run = async (mode, fn) => { const d = await db; return new Promise((ok, no) => { const t = d.transaction('notes', mode), q = fn(t.objectStore('notes')); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }); };
+
+  const box = document.createElement('div'); box.id = 'hcv3-out';
+  box.innerHTML = '<div id="hcv3-count"></div><div id="hcv3-row"><button id="hcv3-share" type="button">SEND SAVED</button><button id="hcv3-copy" type="button">COPY WORDS</button><button id="hcv3-del" type="button">DELETE</button></div>';
+  sheet.appendChild(box);
+  save.textContent = 'SAVE';
+
+  const words = (r) => 'Game note ' + r.id + ' (' + [r.state.build, r.state.place, r.state.time].filter(Boolean).join(', ') + ')\n' + (r.note || '(no words, see the picture)') +
+    '\nDoing: ' + (r.state.doing || '?') + ' · ' + (r.state.fps || 0) + ' fps, ' + (r.state.draws || 0) + ' draws, video ' + (r.state.video_mb || 0) + ' MB';
+  const all = () => 'Notes from Human Citizen V3, played offline:\n\n' + rows.map(words).join('\n\n');
+
+  async function card(b64, r) {   // picture with the words under it, so a note survives apps that drop the text
+    const im = new Image(); im.src = 'data:image/jpeg;base64,' + b64; await im.decode();
+    const w = Math.min(1000, Math.max(640, im.width)), h = Math.round(im.height * w / im.width), c = document.createElement('canvas'), g = c.getContext('2d');
+    const font = '24px -apple-system,system-ui,sans-serif', lines = []; g.font = font;
+    for (const p of words(r).split('\n')) { let l = ''; for (const x of p.split(' ')) { if (l && g.measureText(l + ' ' + x).width > w - 32) { lines.push(l); l = x; } else l = l ? l + ' ' + x : x; } lines.push(l); }
+    c.width = w; c.height = h + 24 + lines.length * 32;
+    g.fillStyle = '#121418'; g.fillRect(0, 0, w, c.height); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, w, h);
+    g.font = font; g.fillStyle = '#efe6d4'; lines.forEach((l, i) => g.fillText(l, 16, h + 36 + i * 32));
+    return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+  }
+  async function refresh() {
+    rows = (await run('readonly', (s) => s.getAll())) || [];
+    files = rows.filter((r) => r.card).map((r) => new File([r.card], r.id + '.jpg', { type: 'image/jpeg' }));   // ready before the tap: sharing must start straight from it
+    btn.dataset.n = rows.length || '';
+    box.style.display = rows.length ? 'block' : 'none';
+    $('hcv3-count').textContent = rows.length + (rows.length === 1 ? ' note' : ' notes') + ' saved on this phone' + (navigator.onLine ? '. Send them to your Claude project.' : '. Send when you are back online.');
+    $('hcv3-share').style.display = navigator.share ? '' : 'none';
+    disarm();
+  }
+  const own = window.hcFbShot;
+  window.hcFbShot = function (b64, json, n) { shot = b64; frames = n || 1; try { state = JSON.parse(json); } catch (e) { state = {}; } own(b64, json, n); refresh().catch(() => {}); };
+
+  let busy = false;
+  save.addEventListener('click', async (ev) => {   // capture phase: runs instead of the test link's own SEND
+    ev.stopImmediatePropagation(); ev.preventDefault();
+    if (busy) return; busy = true;
+    try {
+      const r = { id: 'r' + Date.now(), t: Date.now(), note: note.value.trim(), frames, state };
+      if (shot) try { r.card = await card(shot, r); } catch (e) { r.card_error = String(e); }
+      await run('readwrite', (s) => s.put(r));
+      await refresh();
+      msg.textContent = 'Saved on this phone.';
+      setTimeout(() => $('hcfb-cancel').click(), 1200);
+    } catch (e) { msg.textContent = 'Could not save it: the phone may be out of space. Your words are still in the box.'; }
+    busy = false;
+  }, true);
+
+  let armed = 0;
+  function disarm() { clearTimeout(armed); armed = 0; $('hcv3-del').textContent = 'DELETE'; }
+  $('hcv3-share').addEventListener('click', async () => {
+    const d = { title: 'Human Citizen V3 notes', text: all() };
+    if (files.length && navigator.canShare && navigator.canShare({ files })) d.files = files;
+    try { await navigator.share(d); msg.textContent = 'Shared. Tap DELETE once you see them there.'; } catch (e) { if (e.name !== 'AbortError') msg.textContent = 'Sharing did not work here. Use COPY WORDS.'; }
+  });
+  $('hcv3-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(all()); msg.textContent = 'Copied. Paste it to Claude.'; } catch (e) { msg.textContent = 'Could not copy here.'; } });
+  $('hcv3-del').addEventListener('click', async () => {   // two taps, so a slip never loses his notes
+    if (!armed) { $('hcv3-del').textContent = 'DELETE ALL ' + rows.length + '?'; armed = setTimeout(disarm, 4000); return; }
+    await run('readwrite', (s) => s.clear()); await refresh(); msg.textContent = 'Deleted from this phone.';
+  });
+  refresh().catch(() => {});
+})();
+</script>
+<script>hcBoot().catch(function(e){console.error(e);document.getElementById('hcv3-gate').style.display='flex';document.getElementById('hcv3-title').textContent='The game did not start';document.getElementById('hcv3-text').textContent=String(e&&e.message||e);});</script>
+</body>
+</html>
