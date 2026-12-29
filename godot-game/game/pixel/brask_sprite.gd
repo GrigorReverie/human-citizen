@@ -207,7 +207,11 @@ func _pick() -> Array:
 		h = fposmod(90.0 - h, 360.0)
 		flip = true
 	var i := clampi(roundi((h - 45.0) / step), 0, 16)
-	var s := set_name if set_name != "" else ("cruise" if gear > 0.5 else "hover")
+	var s := set_name
+	if s == "":
+		s = "cruise" if gear > 0.5 else "hover"
+		if _js["sets"].has("lift"):        # the Mule: legs and pods are drawn apart (hover, lift, swing, cruise)
+			s = "hover" if gear <= 0.5 else ("lift" if tilt > 0.7 else ("swing" if tilt > 0.3 else "cruise"))
 	if set_name == "" and lean_data != "":
 		lean = _lean_pick(s)
 		if lean != "":

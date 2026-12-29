@@ -314,6 +314,8 @@ func _shelter(f: Dictionary, delta: float) -> bool:
 ## walk straight at a point, round what is in the way; true once there
 func _go(f: Dictionary, goal: Vector2, v: float, delta: float) -> bool:
 	var p: Vector2 = f["p"]
+	if main.play != null and main.play.on("surface"):
+		v = main.play.surface.slowed(Vector3(p.x, 0, p.y), v)           # the wind, mud and water slow them as they slow him
 	var to := goal - p
 	if to.length() <= maxf(v * delta, 0.25):
 		return true

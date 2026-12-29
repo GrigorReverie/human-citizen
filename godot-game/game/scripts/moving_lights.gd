@@ -26,13 +26,14 @@ func _make_lamps() -> void:
 		main.captain.add_child(torch)
 		torch.position = Vector3(0, 1.3, 0)
 	if landing.is_empty() and main.get("ship"):
+		var la: Vector3 = main.sk.lamp_at if main.get("sk") != null else Vector3(13.0, 2.6, 2.4)
 		for side in [-1.0, 1.0]:
 			var l := Lamp.landing_light()
 			l.name = "LandingLight"
 			l.on = false
 			main.ship.add_child(l)
 			# under the nose, pointing down and a little ahead (the ship's nose is its +x)
-			l.transform = Transform3D(Basis.looking_at(Vector3(0.45, -1.0, 0.12 * side).normalized(), Vector3.RIGHT), Vector3(13.0, 2.6, 2.4 * side))
+			l.transform = Transform3D(Basis.looking_at(Vector3(0.45, -1.0, 0.12 * side).normalized(), Vector3.RIGHT), Vector3(la.x, la.y, la.z * side))
 			landing.append(l)
 
 
@@ -44,7 +45,7 @@ func _auto(_dt: float) -> void:
 		# not while he drives the rover: the headlights light the way (the torch stayed on, aimed wherever he last
 		# faced, often back over the tail)
 		var driving: bool = main.get("rover") != null and main.rover.get("aboard") == true
-		torch.on = dark and not (main.get("flight") and main.flight.phase == "air") and not main.get("torch_off") and not driving
+		torch.on = dark and not (main.get("flight") and main.flight.phase == "air") and not main.get("torch_off") and not driving and not _by_camp_fire()
 		var f: Vector2 = cap.facing if cap.get("facing") != null else Vector2(1, 0)
 		var aim := Vector3(f.x, torch_tilt, f.y).normalized()
 		torch.global_basis = Basis.looking_at(aim, Vector3.UP)
@@ -170,3 +171,9 @@ func _process(dt: float) -> void:
 	if used != _last:
 		RenderingServer.global_shader_parameter_set("lamp_on", Vector4(used, 0, 0, 0))
 		_last = used
+
+
+## Version 3: by a lit camp fire he lowers his torch (its beam on firelit sand burned out to white), and saves its cell
+func _by_camp_fire() -> bool:
+	var pl = main.get("play")
+	return pl != null and pl.get("camp") != null and pl.camp.torch_rest()

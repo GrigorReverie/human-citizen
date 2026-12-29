@@ -1,0 +1,319 @@
+class_name WideLand
+extends Node
+## The land round the valley in play (Grow the map, 12-29): how much of it is charted (his pick, kept on the phone),
+## its edge for boots, rover and ship, what grows in its chunks, and the places standing out there. Everything is made
+## from pieces the game already has (Grigor's reuse rule); nothing here holds memory until he is near it.
+## Links: land=3|6|12|24 (km), wide=0 (no land outside the valley: the old smeared edge).
+
+const CFG := "user://v3_land.cfg"
+const ROVER_V := 11.0                  # m/s she really makes over open ground (measured in the playtest)
+const FLY_V := 190.0
+const INSET := 40.0                    # he stops this far inside the charted land's edge
+
+var main: Node3D
+var size_id := WideMap.DEFAULT
+var rect := WideMap.rect(WideMap.DEFAULT)
+var on := true
+var _said := -100.0
+var _up := {}                         # places standing now
+
+
+func setup(m: Node3D) -> void:
+	main = m
+	name = "WideLand"
+	on = main.ground.wide_on
+	var keep: bool = main.opts.get("save", "1") != "0"
+	if keep and not main.opts.has("land"):
+		var c := ConfigFile.new()
+		if c.load(CFG) == OK:
+			size_id = String(c.get_value("land", "size", size_id))
+	size_id = String(main.opts.get("land", size_id))
+	if not WideMap.SIZES.has(size_id):
+		size_id = WideMap.DEFAULT
+	if not on:
+		size_id = "3"
+	rect = WideMap.rect(size_id)
+
+
+static func label(id: String) -> String:
+	return String(WideMap.SIZES[id][0])
+
+
+## his pick from YOU. Says no while he stands outside the smaller size (nothing ever moves him).
+func pick(id: String) -> String:
+	if not WideMap.SIZES.has(id) or not on:
+		return ""
+	var r := WideMap.rect(id)
+	for p in _who():
+		if not r.grow(-INSET - 10.0).has_point(p):
+			return "Someone is further out than %s. Come back in first." % label(id)
+	size_id = id
+	rect = r
+	if main.opts.get("save", "1") != "0":
+		var c := ConfigFile.new()
+		c.set_value("land", "size", id)
+		c.save(CFG)
+	return "Charted land: %s across" % label(id)
+
+
+## where he, the ship and the rover are: a smaller size must hold them all
+func _who() -> Array:
+	var out := [Vector2(main.rig.target.global_position.x, main.rig.target.global_position.z), Vector2(main._ship_at.x, main._ship_at.z)]
+	if main.rover != null and is_instance_valid(main.rover):
+		out.append(Vector2(main.rover.global_position.x, main.rover.global_position.z))
+	return out
+
+
+## boots and wheels stop at the edge of the charted land (V3's _solid asks; the route finders too, so it says nothing)
+func past_edge(p: Vector3) -> bool:
+	return not rect.grow(-INSET).has_point(Vector2(p.x, p.z))
+
+
+## said when he comes up against it, now and then
+func _say_edge(at: Vector2) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if main.ship != null or main.hud == null or now - _said < 20.0 or rect.grow(-INSET - 5.0).has_point(at):
+		return
+	_said = now
+	main.hud.toast("Edge of the charted land.", 3.0)
+
+
+## the highest ground round the view: the shadow buffer must reach over it (the valley alone stays at its 140 m)
+## (looked up again only when the view has moved on a bit)
+var _top_at := Vector2(INF, INF)
+var _top := 140.0
+func shadow_top(c: Vector2, ext: float) -> float:
+	if c.distance_squared_to(_top_at) > 24.0 * 24.0:
+		_top_at = c
+		_top = _high(c, ext)
+	return _top
+
+
+func _high(c: Vector2, ext: float) -> float:
+	if not on or WideMap.outside(c.x, c.y) <= 0.0 and WideMap.in_valley(c.x - ext * 0.5, c.y - ext * 0.5) and WideMap.in_valley(c.x + ext * 0.5, c.y + ext * 0.5):
+		return 140.0
+	var top := 0.0
+	for j in 5:
+		for i in 5:
+			top = maxf(top, main.ground.height_at(c.x + (i / 4.0 - 0.5) * ext, c.y + (j / 4.0 - 0.5) * ext))
+	return maxf(140.0, ceilf((top + 45.0) / 40.0) * 40.0)
+
+
+## the shadow buffer's self-shade slack out here: more than half a cell's climb on a steep slope
+func slack(c: Vector2, ext: float) -> float:
+	if not on or WideMap.in_valley(c.x, c.y):
+		return 0.0
+	return 0.75 * ext / (512.0 if ext >= 320.0 else 1024.0)
+
+
+func region(at: Vector2) -> String:
+	if WideMap.in_valley(at.x, at.y):
+		return ""
+	var k: Color = main.ground.kinds_at(at.x, at.y)
+	var t: float = main.ground.tint_at(at.x, at.y)
+	if t > 0.4:
+		return "The Pale Flats"
+	if t < -0.4:
+		return "The Red Steps"
+	if k.r > 0.35:
+		return "Tarrow Forest"
+	if at.x > 3600.0 and at.y < -2600.0:
+		return "The Shoulder"
+	if at.y < -2700.0 and at.x < 2600.0:
+		return "The Dune Sea"
+	return "The Open Dry"
+
+
+## the name of where he is, for the device: a place close by, or the region
+func place_name(c: Vector2) -> String:
+	if not on:
+		return ""
+	for id in WideMap.PLACES:
+		if c.distance_to(WideMap.PLACES[id]["at"]) < float(WideMap.PLACES[id]["r"]) * 1.6:
+			return WideMap.PLACES[id]["name"]
+	return region(c)
+
+
+## the hull in the dunes stops him like the valley's wreck does (valley_main._solid)
+func dune_wreck() -> Vector3:
+	var c: Vector2 = WideMap.PLACES["w_dunewreck"]["at"]
+	return Vector3(c.x, 0.0, c.y)
+
+
+## about how long the long way across takes, for the size picker: by rover, and flying
+func crossing(id: String) -> String:
+	var m := WideMap.rect(id).size.x
+	return "Rover %d min, ship %s" % [maxi(1, roundi(m / ROVER_V / 60.0)), "%d s" % (roundi(m / FLY_V / 5.0) * 5) if m / FLY_V < 90.0 else "%d min" % roundi(m / FLY_V / 60.0)]
+
+
+# ------------------------------------------------------------------ what grows out there
+const SALT_S := [["gnd_salt", 3.0], ["sf_ridges", 0.5], ["nat_bones", 0.12], ["dead_shrub", 0.3]]
+const DUNE_S := [["dry_grass", 4.0], ["tumbleweed", 0.8], ["dead_shrub", 0.8], ["nat_saltbush", 0.8], ["gnd_pebbles", 0.25], ["nat_bones", 0.08]]
+const RED_S := [["dry_grass", 2.0], ["dead_shrub", 1.4], ["nat_whips", 1.2], ["dsr_ocotillo", 1.0], ["prickly_pear", 0.8], ["nat_barrelcacti", 0.8], ["dsr_agave", 0.8], ["gnd_pebbles", 0.5]]
+const RED_R := [["boulder_banded", 1.2], ["red_stump_rock", 1.4], ["rock_cleft", 1.0], ["rubble_pile", 1.2], ["split_rock", 0.8], ["geo_mushroom", 0.4], ["nat_hoodoo", 0.35], ["cny_fallslab", 0.4]]
+const RED_WALL := [["cliff_chunk", 1.0], ["red_stump_rock", 2.0], ["cny_talusfan", 1.0], ["rubble_pile", 1.6]]
+const HIGH_R := [["granite_boulder", 1.6], ["slab_stack", 1.2], ["nat_slabs", 1.0], ["nat_boulders", 1.0], ["boulder_a", 0.8]]
+const LONE := ["saguaro", "saguaro", "dead_tree", "nat_dead", "nat_spike", "dsr_yuccatree", "dsr_yuccatree"]
+
+
+func _clear(x: float, z: float, room: float) -> bool:
+	for id in WideMap.PLACES:
+		var e: Dictionary = WideMap.PLACES[id]
+		if (e["at"] as Vector2).distance_squared_to(Vector2(x, z)) < (float(e["r"]) * 0.8 + room) * (float(e["r"]) * 0.8 + room):
+			return false
+	return true
+
+
+## one 128 m chunk outside the valley (ValleyScatter.dress hands it over): the same seeds, counts and tree spacing as
+## the valley's own, with each region's plants and stones
+func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
+	var g: PixelGround = s.g
+	var p: PixelPieces = s.p
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i(key.x, key.y, 77))
+	var x0 := key.x * ValleyScatter.CH
+	var z0 := key.y * ValleyScatter.CH
+	var mid := Vector2(x0 + 64.0, z0 + 64.0)
+	var t: float = g.tint_at(mid.x, mid.y)
+	var where := region(mid)
+	var dune := where == "The Dune Sea"
+	var high := where == "The Shoulder"
+	p.begin_chunk(key)
+	var trees: Array = []
+	for i in 260:
+		var x := x0 + rng.randf() * ValleyScatter.CH
+		var z := z0 + rng.randf() * ValleyScatter.CH
+		var k := g.kinds_at(x, z)
+		if k.g > 0.03 or not _clear(x, z, 6.0):
+			continue
+		if k.r > 0.45 and rng.randf() < k.r * 0.95:
+			var crowd := false
+			for q in trees:
+				if (q as Vector2).distance_squared_to(Vector2(x, z)) < s.tree_gap * s.tree_gap:
+					crowd = true
+					break
+			if crowd or (s.thin > 0.0 and not s._grove_keeps(x, z, k.r, rng)):
+				continue
+			trees.append(Vector2(x, z))
+			s.trees_n += 1
+			var id := s._pick(rng, ValleyScatter.TREES)
+			if g.kinds_at(x, z + 8.0).g > 0.02:
+				id = "birch"
+			p.add(id, Vector3(x, g.height_at(x, z), z), rng.randf_range(0.8, 1.2), rng.randf() < 0.5)
+			continue
+		var roll := rng.randf()
+		if t > 0.5 or roll > 0.16:                    # (nothing stands on the salt; most tries place nothing)
+			continue
+		var slope := 1.0 - g.normal_at(x, z).y
+		var rocks: Array = RED_R if t < -0.4 else HIGH_R if high else ValleyScatter.F_ROCK if k.r > 0.4 else ValleyScatter.DRY_ROCK
+		if slope > 0.16 or k.b > 0.3:
+			if t < -0.4 and slope > 0.2:
+				rocks = RED_WALL
+			if roll < 0.12:
+				p.add(s._pick(rng, rocks), Vector3(x, g.height_at(x, z), z), rng.randf_range(0.7, 1.3), rng.randf() < 0.5)
+		elif roll < (0.004 if dune else 0.02):
+			p.add(s._pick(rng, rocks), Vector3(x, g.height_at(x, z), z), rng.randf_range(0.6, 1.2), rng.randf() < 0.5)
+		elif not dune and not high and k.r < 0.3 and roll < 0.028:
+			p.add(LONE[rng.randi() % LONE.size()], Vector3(x, g.height_at(x, z), z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
+	if small:
+		var table: Array = SALT_S if t > 0.4 else RED_S if t < -0.4 else DUNE_S if dune else ValleyScatter.DRY_SMALL
+		var near_wet := false
+		for j in 7:
+			for i in 7:
+				near_wet = near_wet or g.kinds_at(x0 + i * 21.0, z0 + j * 21.0).g > 0.02
+		var dens := 0.02 if t > 0.4 else 0.03 if dune else 0.05 if high else 0.08
+		for i in 900:
+			var x := x0 + rng.randf() * ValleyScatter.CH
+			var z := z0 + rng.randf() * ValleyScatter.CH
+			var roll := rng.randf()
+			if roll > 0.75:
+				continue
+			var k := g.kinds_at(x, z)
+			if k.g > 0.05 or k.b > 0.3 or not _clear(x, z, -4.0):
+				continue
+			var at := Vector3(x, 0.0, z)
+			if k.r > 0.4:
+				if roll < 0.55 * k.r:
+					at.y = g.height_at(x, z)
+					p.add(s._pick(rng, ValleyScatter.UNDER), at, rng.randf_range(0.75, 1.25), rng.randf() < 0.5)
+			elif roll < dens:
+				at.y = g.height_at(x, z)
+				p.add(s._pick(rng, table), at, rng.randf_range(0.7, 1.2), rng.randf() < 0.5)
+			elif near_wet:
+				# a lake's shore: reeds and long grass where the water is a few steps off
+				if maxf(g.kinds_at(x + 9.0, z).g, maxf(g.kinds_at(x - 9.0, z).g, maxf(g.kinds_at(x, z + 9.0).g, g.kinds_at(x, z - 9.0).g))) > 0.03:
+					at.y = g.height_at(x, z)
+					p.add(s._pick(rng, ValleyScatter.WET_SMALL), at, rng.randf_range(0.7, 1.2), rng.randf() < 0.5)
+	p.end_chunk()
+
+
+# ------------------------------------------------------------------ the places
+## each place: pieces [id, dx east, dz south, flip, scale] round its middle (the camera looks from the south-west),
+## and its lamps [dx, dz, height, reach, power]
+const BUILD := {
+	"w_tarn": {"p": [["for_leanto", 6, 4], ["for_woodpile", 12, 2], ["camp_fire", 4, 10], ["ck_fishrack", -10, 6], ["for_logbench", 8, 13], ["trl_distpost", 20, 16]], "shore": [Vector2(-0.6, 0.8), [["crk_jetty", 0, 0], ["crk_skiff", 11, 5, true], ["ck_netpost", -7, -4]]], "l": [[4, 10, 0.8, 11, 1.5]]},
+	"w_mill": {"p": [["town_cabin", 0, -14], ["town_watertower", 18, -16], ["wd_logpile", -14, 2], ["wd_logpile", -9, 6, true], ["wd_sawhorse", -4, 4], ["wd_stump", 3, 9], ["town_shed", -20, -12], ["veh_loader", 10, 4], ["for_woodpile", 15, -4], ["town_genset", 12, -10], ["town_lamp", 6, -4], ["pd2_windsock", 30, 16], ["yd_woodpile", -2, -4], ["pad_beacons", 24, 24], ["trl_distpost", -26, 20]], "l": [[6, -3, 5.6, 13, 1.7], [0, -7, 2.4, 7, 1.1]]},
+	"w_longwater": {"p": [["for_stand", 18, 2], ["cmp_tent", -8, 6], ["cmp_stove", -4, 8], ["for_marker", 0, 16], ["ck_hide", -18, -6]], "shore": [Vector2(0, -1), [["crk_jetty", 0, -1], ["crk_skiff", 12, -2], ["ck_raft", -14, -3], ["ck_netpost", 7, 4]]], "l": [[-4, 8, 0.6, 7, 1.0]]},
+	"w_giant": {"p": [["fn_fallen", 0, 0, false, 1.6], ["fn_rootarch", 12, -8, false, 1.4], ["fn_ferns", -9, 5], ["fn_ferns", 7, 8, true], ["for_shrooms", -4, 6], ["fn_nest", 15, 6], ["wd_hollow", -16, -8, false, 1.3]], "l": []},
+	"w_shoulder": {"p": [["inf_relay", 0, -4, false, 1.4], ["town_mast", 9, -10], ["inf_turbine", -14, -10], ["inf_turbine", -22, -4, true], ["town_hab", 14, 6], ["town_genset", 4, 6], ["town_tank", -6, 8], ["inf_weather", -10, 2], ["town_lamp", 6, 12], ["pd2_windsock", -26, 16], ["veh_quad", 0, 14], ["trl_cairn", 28, 18], ["inf_sensor", 18, -14]], "l": [[6, 13, 5.6, 13, 1.7], [14, 13, 2.4, 7, 1.1]]},
+	"w_dunewreck": {"p": [["brask_wreck", 0, 0], ["wreck_wing", 32, 20], ["wreck_cargo", -34, 16], ["wreck_pod", 24, 32, true], ["wreck_tank", -22, 28], ["wreck_plates", -38, -4], ["wreck_furrow", 44, 4], ["wreck_strut", 38, -10], ["wreck_sos", -10, 42]], "l": []},
+	"w_ring": {"p": [["rel_ring", 0, -6, false, 2.2], ["rel_ring", 16, 8, true, 1.8], ["rel_hatch", -10, 6], ["rel_condenser", 6, 12], ["ruin_plate", -16, -2], ["rel_graves", 20, -10], ["gnd_paving", -4, 14], ["gnd_paving", 9, 2, true], ["ruin_columns", -22, -12]], "l": []},
+	"w_dunecamp": {"p": [["cmp_tent", -4, -2], ["cmp_tent", 5, -5, true], ["cmp_tarp", 11, 1], ["cmp_stove", 1, 4], ["cmp_chair", 3, 6], ["cmp_solar", -9, 5], ["cmp_case", -6, 2], ["cmp_lantern", 0, 2], ["veh_truck", 16, 10], ["veh_bike", -14, 8, true], ["pd2_water", -12, -6], ["trl_distpost", 22, 18]], "l": [[1, 3, 0.7, 9, 1.4]]},
+	"w_saltworks": {"p": [["sf_pans", -10, 8], ["sf_pans", -4, 13, true], ["sf_pans", 3, 9], ["sf_blocks", 12, 6], ["sf_blocks", 16, 9, true], ["sf_rake", 0, 16], ["sf_shade", 9, 14], ["sf_sled", 20, 2], ["veh_container", -8, -10], ["veh_containeropen", 0, -12, true], ["town_power", 14, -14], ["town_watertower", -20, -10], ["town_store", 30, -14], ["town_lamp", 8, -4], ["sf_survey", -28, 14], ["veh_trailer", 22, 12], ["pd2_windsock", -34, 26], ["pad_beacons", 34, 28]], "l": [[8, -3, 5.6, 13, 1.7], [30, -7, 2.4, 7, 1.1]]},
+	"w_pylons": {"p": [["ruin_pylon", 0, 0, false, 1.6], ["ruin_pylon", 24, -10, true, 1.5], ["rel_pylon", -24, 10, false, 1.6], ["rel_mast", 10, 12, false, 1.3], ["inf_pipeline", -10, -6], ["inf_stakes", 14, 4], ["rel_marker", -4, 16]], "l": []},
+	"w_geode": {"p": [["geo_geode", 0, 0, false, 2.0], ["geo_geode", 9, 6, true, 1.5], ["geo_geode", -8, 7, false, 1.3], ["cav_crystals", 4, -6, false, 2.4], ["cav_crystals", -10, -4, true, 2.0], ["cav_crystals", 14, -2, false, 1.6], ["geo_split", -16, 4, false, 1.5], ["geo_mushroom", 18, 10, false, 1.3], ["sf_pillar", -4, -14, false, 1.4]], "l": [[4, -5, 1.0, 8, 0.7, "cold"], [-10, -3, 1.0, 7, 0.6, "cold"]]},
+	"w_gate": {"p": [["rock_arch", 0, 0, false, 1.0], ["hoodoo", 34, -12, false, 1.3], ["hoodoo", -36, 6, true, 1.1], ["cairn", -10, 26], ["cairn", 12, 30], ["cny_panel", 26, 14], ["gnd_firering", -4, 32]], "l": []},
+	"w_steps": {"p": [["sec_watchtower", 0, -6, false, 1.2], ["cmp_tent", -10, 2], ["cmp_tarp", 9, 4], ["inf_cache", 5, 8], ["cmp_stove", -5, 7], ["veh_quad", -16, 9, true], ["inf_weather", 13, -8], ["pd2_windsock", 28, 18], ["pad_beacons", -26, 26], ["cny_ladder", 30, -14], ["trl_mirror", 6, -12]], "l": [[-5, 6, 0.7, 9, 1.3], [0, -6, 7.0, 13, 1.4]]},
+	"w_oldtown": {"p": [["ruin_dome", 0, -8, false, 1.6], ["ruin_wall", 18, -4, false, 1.2], ["ruin_wall", -18, -2, true, 1.2], ["ruin_columns", 8, 10, false, 1.3], ["ruin_stairs", -8, 8, false, 1.2], ["ruin_door", 24, 12, false, 1.2], ["ruin_tank", -28, 12], ["ruin_pylon", 32, -14, false, 1.4], ["gnd_paving", 0, 4], ["gnd_paving", 4, 16, true], ["gnd_paving", -12, 18], ["rel_graves", -34, -10], ["ruined_arch", 14, 22, false, 1.4]], "l": []},
+	"w_far": {"p": [["rel_mast", 0, 0, false, 1.5], ["cmp_beacon", 5, 5, false, 1.6], ["inf_sensor", -6, 4], ["rel_marker", 10, -4], ["trl_cairn", -12, 10], ["trl_seat", 4, 12], ["wreck_seat", -14, -6]], "l": [[5, 5, 3.0, 12, 1.4]]},
+}
+
+
+## the lamps of every place, for the main list of fixed glow lamps (the nearest few light the ground)
+func lamps() -> Array:
+	var out := []
+	if not on:
+		return out
+	for id in BUILD:
+		var c: Vector2 = WideMap.PLACES[id]["at"]
+		for l in BUILD[id]["l"]:
+			var col: Color = Color(0.45, 0.80, 1.0) if l.size() > 5 else Color(1.0, 0.72, 0.42)
+			out.append([Vector3(c.x + l[0], main.ground.height_at(c.x + l[0], c.y + l[1]) + float(l[2]), c.y + l[1]), col * float(l[4]), float(l[3]), 0.25 if float(l[2]) < 1.5 and l.size() <= 5 else 0.0])
+	return out
+
+
+## places come up as he nears (before they could be in view) and go again behind him
+func stream(focus: Vector2, reach: float) -> void:
+	_say_edge(Vector2(main.rig.target.global_position.x, main.rig.target.global_position.z))
+	if not on:
+		return
+	for id in BUILD:
+		var d: float = (WideMap.PLACES[id]["at"] as Vector2).distance_to(focus)
+		if not _up.has(id) and d < reach + 190.0:
+			_stand(id)
+		elif _up.has(id) and d > reach + 420.0:
+			main.pieces.drop_chunk(_up[id])
+			_up.erase(id)
+
+
+func _stand(id: String) -> void:
+	var c: Vector2 = WideMap.PLACES[id]["at"]
+	var key := "wide_" + id
+	main.pieces.begin_chunk(key)
+	for e in BUILD[id]["p"]:
+		if not main.pieces.has(e[0]):
+			continue
+		var x: float = c.x + e[1]
+		var z: float = c.y + e[2]
+		main.pieces.add(e[0], Vector3(x, main.ground.height_at(x, z), z), float(e[4]) if e.size() > 4 else 1.0, e.size() > 3 and e[3])
+	if BUILD[id].has("shore"):                 # what belongs at the water's edge, the nearest one that way
+		var dir: Vector2 = BUILD[id]["shore"][0]
+		var s := 0.0
+		while s < 200.0 and main.ground.kinds_at(c.x + dir.x * s, c.y + dir.y * s).g < 0.05:
+			s += 1.0
+		for e in BUILD[id]["shore"][1]:
+			var q := c + dir * s + Vector2(e[1], e[2])
+			main.pieces.add(e[0], Vector3(q.x, main.ground.height_at(q.x, q.y), q.y), 1.0, e.size() > 3 and e[3])
+	main.pieces.end_chunk()
+	_up[id] = key
+	main._hf_added = true

@@ -46,7 +46,7 @@ const INDOOR := {
 	"town_conthome": [["yara", "Yara", "Settler"]],
 	"town_garage": [["kofi", "Kofi", "Mechanic"]],
 }
-const SPARE := [["ansel", "Ansel", "Settler"], ["miri", "Miri", "Settler"], ["toby", "Toby", "Depot hand"], ["lena", "Lena", "Prospector"]]
+const SPARE := [["ansel", "Ansel", "Settler"], ["miri", "Miri", "Settler"], ["niko", "Niko", "Depot hand"], ["lena", "Lena", "Prospector"]]
 
 ## Version 2's small talk by role (Wren), plus Sennet Wash lines
 const SMALL := {
@@ -70,7 +70,7 @@ const COLD := ["Not now.", "I have nothing for you.", "Keep walking."]
 const CLUES := [
 	{"id": "wreck", "place": "wreck", "who": ["Prospector", "Mechanic", "Drifter"], "text": "A hauler came down past the mesa, north-east. Follow the junk it shed. The crows know where."},
 	{"id": "cave", "place": "cave", "who": ["Prospector", "Settler", "Bartender"], "text": "There's a slot canyon in the red butte north of the flats, past the end of Halden's road. A line of cairns leads to it. Cold air comes out of it at dawn."},
-	{"id": "clearing", "place": "clearing", "who": ["Cargo hand", "Pad crew", "Drifter"], "text": "Follow the creek up east until the air turns cold. The trees open into a clearing big enough for your ship."},
+	{"id": "clearing", "place": "clearing", "who": ["Cargo hand", "Pad crew", "Drifter"], "text": "Follow the creek up, north-east, until the air turns cold. The trees open into a clearing big enough for your ship."},
 	{"id": "pool", "place": "pool", "who": ["Settler", "Watch guard", "Depot hand"], "text": "The creek ends in a seep pool out west. Grazers drink there at dusk."},
 	{"id": "scour", "place": "scour", "who": ["Watch guard", "Bartender", "Trader"], "text": "There's a Scour crew camped east of the crashed hauler, stripping it. They shoot at lights. Go quiet, or don't go."},
 	{"id": "survey3", "place": "cave", "who": ["Clerk", "Bartender", "Settler"], "text": "Before Halden there was a survey party. Went into Lowhollow with a case of instruments and never came out. Past the scree, they say. Take spare cells, and an air can."},
@@ -265,6 +265,8 @@ func town_deed(giver_id: String, delta := 10.0) -> void:
 
 func items_for(pr: Dictionary) -> Array:
 	var id: String = pr["id"]
+	if play.ideas != null and play.ideas.of_person(id) != "":        # something is wrong: that comes first (V3Ideas)
+		return [["WHAT'S WRONG?", "idea:" + play.ideas.of_person(id), true]]
 	var out := [["TALK", "talk:" + id, true], ["ASK AROUND", "ask:" + id, false]]
 	var jobs = play.get("jobs")
 	if jobs != null:
@@ -308,7 +310,7 @@ func _process(delta: float) -> void:
 		var f: Dictionary = pr["folk"]
 		if f.has("bld"):
 			continue
-		var goes_home: bool = night and pr["role"] != "Watch guard"
+		var goes_home: bool = night and pr["role"] != "Watch guard" and not f.has("stay")
 		pr["home"] = goes_home
 		if goes_home:
 			(f["node"] as Node3D).visible = false

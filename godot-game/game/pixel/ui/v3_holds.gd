@@ -16,7 +16,7 @@ var last_item := ""                  # ITEMS tap uses this again
 const FLICK := 26.0                  # points of drag that read as a flick toward a choice
 const R_FAN := 116.0                 # points from the button to the choices
 ## items: [press id, chip, item ids that count for it, home angle]. TORCH is always there (his helmet lamp).
-const ITEM_SLOTS := [["drink", "DRINK", ["water", "canteen"], 150.0], ["eat", "EAT", ["meal", "ration", "forage"], 178.0],
+const ITEM_SLOTS := [["drink", "DRINK", ["water", "canteen"], 150.0], ["eat", "EAT", ["stew", "meal", "ration", "forage"], 178.0],
 	["torch", "TORCH", [], 206.0], ["heal", "HEAL", ["medkit"], 234.0], ["chalk", "CHALK", ["chalk"], 262.0],
 	["scan", "SCAN", ["scanner"], 262.0], ["haz", "HAZMAT", ["hazpack"], 124.0]]
 const MODES := [["relaxed", "RELAXED", 172.0], ["sneak", "SNEAK", 203.0], ["combat", "COMBAT", 235.0], ["crouch", "CROUCH", 268.0]]
@@ -51,7 +51,7 @@ func main_has_more() -> bool:
 
 func shown() -> bool:
 	var f = hud.foot
-	return f != null and f.on_foot() and not hud.device.is_open() and not hud.ring_open and hud.hidden_t <= 0.0 \
+	return f != null and f.on_foot() and not hud.device.is_open() and not hud.ring_open and not hud.talking() and hud.hidden_t <= 0.0 \
 		and not (hud.squad != null and hud.squad.cmd) and main().get("play") != null
 
 
@@ -79,8 +79,10 @@ func layout() -> void:
 	var my := maxf(sy - step, top + step)
 	var iy := my - step
 	# design system: no small sub-lines (nothing under 10 pt): MODE shows the mode itself, ITEMS just its name
-	btns.append({"id": "mode", "c": Vector2(x, my), "r": r, "label": {"relaxed": "RELAX"}.get(_mode_now(), _mode_now().to_upper()), "sub": ""})
-	btns.append({"id": "items", "c": Vector2(x, iy), "r": r, "label": "ITEMS", "sub": ""})
+	if hud.got("mode"):
+		btns.append({"id": "mode", "c": Vector2(x, my), "r": r, "label": {"relaxed": "RELAX"}.get(_mode_now(), _mode_now().to_upper()), "sub": ""})
+	if hud.got("items"):
+		btns.append({"id": "items", "c": Vector2(x, iy), "r": r, "label": "ITEMS", "sub": ""})
 
 
 func hit(p: Vector2) -> String:

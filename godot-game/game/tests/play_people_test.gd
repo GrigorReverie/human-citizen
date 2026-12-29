@@ -108,7 +108,7 @@ func _process(_d) -> bool:
 		2:
 			if k == 4:
 				var km := _mk("job_kesh")
-				ok(not km.is_empty() and km["items"][0][1] == "job_follow", "FOLLOW ME on Kesh")
+				ok(not km.is_empty() and km["items"].any(func(i): return i[1] == "job_follow"), "COME WITH ME on Kesh")
 				main.play.press("job_follow")
 				ok(main.play.jobs.kesh["state"] == "follow", "Kesh follows")
 				main._stick_id = 99
@@ -130,7 +130,7 @@ func _process(_d) -> bool:
 						has = true
 				ok(has, "Rhea: KESH IS HERE")
 				main.play.press("job_hand:rhea")
-				ok(main.play.flags.get("kesh_home", false) and main.play.jobs.kesh.is_empty(), "Kesh home, job paid")
+				ok(main.play.flags.get("kesh_home", false) and main.play.jobs.kesh["state"] == "town", "Kesh safe with Rhea, job paid")
 				# crew: Rook by the rover
 				var rn: Node3D = main.play.crew.node_of("Rook")
 				ok(rn != null, "Rook is out with the rover")
