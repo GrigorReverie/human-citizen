@@ -299,7 +299,7 @@ def k_cook(b):
     top = (0, 0, 1.38)
     for k in range(3):
         a = k / 3 * 6.283 + 0.35
-        b.line((math.cos(a) * 0.72, math.sin(a) * 0.72, 0), top, 0.028, g, segs=5)
+        b.line((math.cos(a) * 0.72, math.sin(a) * 0.72, 0), top, 0.042, g, segs=5)
     b.line(top, (0, 0, 0.95), 0.014, b.m("alloy", ALLOY), segs=3)
     b.cyl((0, 0, 0.68), 0.21, 0.30, b.m("pot", (0.36, 0.36, 0.37)), segs=16)
     b.cyl((0, 0, 0.835), 0.225, 0.04, b.m("alloy", ALLOY), segs=16)
@@ -322,8 +322,8 @@ def k_stool(b):
 def k_lantern(b):
     """A camp lantern hung from a crook, 1.7 m."""
     g = b.m("graph", GRAPH)
-    b.line((0, 0, 0), (0, 0, 1.72), 0.034, g, segs=6)
-    b.line((0, 0, 1.72), (-0.16, -0.16, 1.84), 0.028, g, segs=5)
+    b.line((0, 0, 0), (0, 0, 1.72), 0.052, g, segs=6)
+    b.line((0, 0, 1.72), (-0.16, -0.16, 1.84), 0.04, g, segs=5)
     b.line((-0.16, -0.16, 1.84), (-0.26, -0.26, 1.74), 0.022, g, segs=4)
     x = y = -0.26
     b.cyl((x, y, 1.68), 0.10, 0.05, g, segs=10)
@@ -331,7 +331,7 @@ def k_lantern(b):
     b.cyl((x, y, 1.42), 0.10, 0.05, g, segs=10)
     for k in range(3):
         a = k / 3 * 6.283 + 0.5
-        b.line((0, 0, 0.3), (math.cos(a) * 0.24, math.sin(a) * 0.24, 0), 0.024, g, segs=4)
+        b.line((0, 0, 0.3), (math.cos(a) * 0.24, math.sin(a) * 0.24, 0), 0.036, g, segs=4)
     return 1.9, 0.25
 
 
