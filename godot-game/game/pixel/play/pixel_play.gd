@@ -121,7 +121,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	body = V3Body.new()
 	add_child(body)
 	body.setup(m, self)
-	wear = V3Wear.new()
+	wear = V3Wear.new() if m.sk.systems.is_empty() else V3ShipSys.new()
 	add_child(wear)
 	wear.setup(m, self)
 	ground = V3Ground.new()
@@ -377,6 +377,8 @@ func markers() -> Array:
 		out.append_array(cargo.markers())
 	if on("crew"):
 		out.append_array(crew.markers())
+	if on("wear") and wear.has_method("markers"):
+		out.append_array(wear.markers())           # her systems, each on its own spot
 	if on("kit"):
 		for km in kit.markers():
 			if km["key"] == "kit_brask":
@@ -672,7 +674,7 @@ func press(id: String) -> String:
 		return cave.press(id)
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
-	if head in ["repair", "clean", "ship_lights"]:
+	if head in ["repair", "clean", "ship_lights", "sys"]:
 		return wear.press(id)
 	for k in ["kit_", "haz", "find:", "tool:", "tool_stop", "look:", "chalk", "beacon"]:
 		if id.begins_with(k):

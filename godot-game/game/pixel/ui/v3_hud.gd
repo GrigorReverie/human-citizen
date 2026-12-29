@@ -806,7 +806,13 @@ func _up(i: int, p: Vector2) -> void:
 			_pinch = {}
 		"mark":
 			if t["moved"] < V3Style.pt(14):
-				if not _crew_mark_tap(String(t["mark"])):
+				var mkk := String(t["mark"])
+				var w = main.play.wear if main.get("play") != null else null
+				if mkk.begins_with("sys_") and w != null and not w.near(mkk.substr(4)):
+					var says: String = w.go(mkk.substr(4))         # one of her systems across the room: he walks over to it
+					if says != "":
+						toast(says)
+				elif not _crew_mark_tap(mkk):
 					open_ring("m:" + String(t["mark"]))
 		"chip":
 			if t["moved"] < V3Style.pt(14) and _chip_hit(p) == int(t["chip"]):
@@ -1803,12 +1809,12 @@ func _draw_marks(c) -> void:
 	var r := V3Style.pt(13)
 	var placed: Array[Vector2] = []
 	for m in main.ui_markers():
-		if _marks_drawn.size() >= MARK_MAX:
-			break
+		if _marks_drawn.size() >= MARK_MAX and not m.has("tone"):
+			continue
 		var pos: Vector3 = m["pos"]
 		var reach: float = float(m.get("r", 4.0))
 		var d := Vector2(pos.x - cp.x, pos.z - cp.z).length()
-		if d > reach * 2.2 or cam.is_position_behind(pos):
+		if d > reach * 2.2 and not m.has("tone") or cam.is_position_behind(pos):
 			continue
 		var near := d <= reach + 0.3
 		if String(m["key"]).begins_with("crew_"):
@@ -1820,6 +1826,10 @@ func _draw_marks(c) -> void:
 			if q.distance_to(sp) < r * 2.2:
 				sp.x = q.x + r * 2.4
 		placed.append(sp)
+		if m.has("tone"):
+			V3ShipMarks.draw(c, m, sp, near)
+			_marks_drawn.append([m["key"], sp, r, true])
+			continue
 		if lit:
 			_marks_drawn.append([m["key"], sp, r, near])       # lit: its name is up already, keep it tappable
 			continue
