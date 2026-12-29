@@ -164,7 +164,7 @@ func zone(lx: float, lz: float) -> String:
 	for r in rooms:
 		if (r as Rect2).has_point(Vector2(lx, lz)):
 			return "cabin"
-	if lx >= ramp_x.x and lx < ramp_x.y and lz >= ramp_z.x and lz <= ramp_z.y:
+	if lx >= ramp_x.x - 0.4 and lx < ramp_x.y and lz >= ramp_z.x and lz <= ramp_z.y:
 		return "ramp"
 	return ""
 
@@ -175,7 +175,7 @@ func floor_at(lx: float, lz: float) -> float:
 		"hold", "cabin":
 			return floor_y
 		"ramp":
-			return floor_y * (lx - ramp_x.x) / (ramp_x.y - ramp_x.x)
+			return maxf(floor_y * (lx - ramp_x.x) / (ramp_x.y - ramp_x.x), 0.0)
 	return NAN
 
 

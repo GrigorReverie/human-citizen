@@ -22,7 +22,7 @@ func touch(i: int, p: Vector2, down: bool) -> void:
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"save": "0", "t": "11", "time_run": "0", "at": "-12,38", "move": "tap"})
+	main.set_meta("opts", {"save": "0", "t": "11", "time_run": "0", "at": "-12,38", "move": "tap", "ship": "brask"})
 	root.add_child(main)
 
 func _process(_d):

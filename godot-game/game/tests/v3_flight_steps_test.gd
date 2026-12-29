@@ -24,7 +24,7 @@ func acts() -> Array:
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"save": "0", "time_run": "0", "t": "11", "steps": "1", "move": "tap", "at": "-30,6"})
+	main.set_meta("opts", {"save": "0", "time_run": "0", "t": "11", "steps": "1", "move": "tap", "at": "-15,3"})
 	root.add_child(main)
 
 func _go(s: String) -> void:
@@ -41,7 +41,7 @@ func _process(_d) -> bool:
 	match stage:
 		"board":
 			if el == 1:
-				ok(acts().has("fly"), "by the Brask: FLY")
+				ok(acts().has("fly"), "by the ship: FLY")
 				main.ui_press("fly")
 			elif main.aboard_parked:
 				ok(main.flight.phase != "air" and not main.captain.visible, "aboard, still on the ground: nothing automatic")
@@ -94,9 +94,9 @@ func _process(_d) -> bool:
 		"out":
 			if el == 2:
 				ok(main._ramp_move > 0.0, "GET OUT after flying: the ramp comes down first")
-			if el == 125:
+			if el == 420:
 				ok(main.captain.visible and not main.aboard_parked, "GET OUT: down the ramp")
-			if el == 30 * 6:
+			if el == 30 * 16:
 				# the rover's ring
 				var rv = main.rover
 				rv.dismount()
@@ -105,7 +105,7 @@ func _process(_d) -> bool:
 				rv.position = cp + Vector3(5, 0, 0)
 				rv.position.y = main.ground.height_at(rv.position.x, rv.position.z)
 				main.play.crew.node_of("Rook").global_position = cp + Vector3(2, 0, 2)
-			if el == 30 * 6 + 10:
+			if el == 30 * 16 + 10:
 				var ids: Array = main.ring_items("rover").map(func(i): return String(i["id"]))
 				for want in ["r_drive", "r_box", "r_lights", "r_horn", "r_scan", "r_check"]:
 					ok(ids.has(want), "rover ring has %s" % want)
@@ -115,10 +115,10 @@ func _process(_d) -> bool:
 				main.ui_press("r_check")
 				ok(main.play.roles.task.get("Rook", {}).get("kind", "") == "check", "Rook goes to check her")
 				hud.open_ring("rover")
-			if el == 30 * 6 + 22:
+			if el == 30 * 16 + 22:
 				snap("rover_ring")
 				hud.close_ring() if hud.has_method("close_ring") else null
-			if main.play.roles.task.get("Rook", {}).is_empty() and el > 30 * 6 + 30:
+			if main.play.roles.task.get("Rook", {}).is_empty() and el > 30 * 16 + 30:
 				var said: Array = main.play.people.log.filter(func(e): return e[0] == "Rook")
 				ok(not said.is_empty() and String(said[-1][1]).begins_with("She's sound"), "Rook reports: %s" % (said[-1][1] if not said.is_empty() else "-"))
 				_go("end")

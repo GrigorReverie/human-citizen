@@ -32,7 +32,7 @@ static func look_of(key: String) -> String:
 static func stencil_of(key: String, title: String) -> String:
 	match key:
 		"brask_supplies":
-			return "BRASK · SUPPLIES"
+			return "SHIP · SUPPLIES"
 		"brask_hold":
 			return "CARGO HOLD"
 		"brask_locker":

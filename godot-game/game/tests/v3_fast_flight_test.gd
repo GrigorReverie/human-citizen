@@ -51,7 +51,7 @@ func _process(d) -> bool:
 		if OS.get_cmdline_user_args().has("shot"):
 			root.get_texture().get_image().save_png("/tmp/fast_b.png")
 		ok(top > 200.0, "FLIGHT tops out faster (%.0f m/s, was 140)" % top)
-		ok(t_top < 0.0 or t_top > 18.0, "a long build-up, a big ship (%.0f s to the top)" % t_top)
+		ok(t_top < 0.0 or t_top > (18.0 if main.sk.id == "brask" else 12.0), "a long build-up, no jolt (%.0f s to the top)" % t_top)
 		ok(main.FLY_CEIL == 1200.0, "FLIGHT ceiling %d m" % main.FLY_CEIL)
 		ok(turned, "near the edge she swung back on her own")
 		var x0: float = ValleyMap.X0

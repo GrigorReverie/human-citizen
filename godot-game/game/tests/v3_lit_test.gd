@@ -15,7 +15,7 @@ func _process(_d) -> bool:
 	f += 1
 	var hud = main.hud
 	if f == 30:
-		var sa: Vector3 = main._ship_at + Vector3(-36, 0, 3)
+		var sa: Vector3 = main._ship_at + main.sk.foot + Vector3(-2, 0, 0)
 		main.captain.global_position = Vector3(sa.x, main.ground.height_at(sa.x, sa.z), sa.z)
 	if f == 34:
 		for m in main.play.markers():

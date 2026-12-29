@@ -61,7 +61,7 @@ func _initialize():
 		if a.begins_with("shots="):
 			shots = a.substr(6)
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "17", "time_run": "0", "at": "-36,8", "save": "0", "move": "tap"})
+	main.set_meta("opts", {"t": "17", "time_run": "0", "at": "-13,4", "save": "0", "move": "tap"})
 	root.add_child(main)
 
 func _process(_d):
@@ -188,7 +188,7 @@ func _process(_d):
 			shot("12_headline")
 		188:
 			# pinch: two fingers on the world spread apart = zoom in; the stick does not walk
-			main.captain.position = Vector3(-36, main.ground.height_at(-36, 8), 8)
+			main.captain.position = Vector3(-13, main.ground.height_at(-13, 4), 4)
 			mark["zoom"] = main.rig._goal
 			mark["pp"] = main.captain.position
 			touch(11, Vector2(vs.x * 0.45, vs.y * 0.55), true)
