@@ -1467,7 +1467,7 @@ func _pose_tick(delta: float) -> void:
 	if not _parked or _pose == "":
 		return
 	var want_open: bool = _ramp_want if _ramp_move > 0.0 else ramp_open
-	_shut_k = move_toward(_shut_k, 0.0 if want_open and _pods_k <= 0.0 else 1.0, delta / RAMP_TIME)
+	_shut_k = move_toward(_shut_k, 0.0 if want_open and _pods_k <= 0.0 else 1.0, delta / _ramp_s)
 	if _shut_k >= 1.0:
 		_pods_k = move_toward(_pods_k, _pods_goal, delta / PODS_S)
 	var p := sk.pose(_shut_k, _pods_k)
@@ -1967,6 +1967,7 @@ func _round_ship(to: Vector3) -> Array:
 const RAMP_TIME := 3.0
 var ramp_open := true
 var _ramp_move := 0.0                  # seconds left while it moves
+var _ramp_s := RAMP_TIME
 var _lift_warned := false
 
 
@@ -1976,7 +1977,8 @@ func ramp_toggle(open = null) -> void:
 	var want: bool = (not ramp_open) if open == null else bool(open)
 	if want == ramp_open:
 		return
-	_ramp_move = RAMP_TIME + (_pods_k * PODS_S if want else 0.0)      # the pods swing level first
+	_ramp_s = RAMP_TIME * (play.wear.ramp_slow() if play and play.wear and play.wear.has_method("ramp_slow") and steps else 1.0)      # a worn ramp motor crawls
+	_ramp_move = _ramp_s + (_pods_k * PODS_S if want else 0.0)      # the pods swing level first
 	if not want:
 		ramp_open = false               # going up: shut at once (nobody steps on); coming down: open once it's down
 	hud_say("Ramp coming down." if want else "Ramp coming up.")
@@ -2040,6 +2042,48 @@ func _to_seat() -> Array:
 	st.y = ground.height_at(st.x, st.z) + (sk.seat as Vector3).y
 	out.append({"k": "move", "to": st, "dur": 0.8, "spd": 0.6, "stance": 1})
 	return out
+
+
+## her systems' marks (V3ShipSys.go): the way to a spot in or beside her, down her middle and round the furniture. [] = he
+## can't get there from here (the ramp is up)
+func walk_to_spot(at: Vector3, outside: bool) -> Array:
+	var inside := in_ship(captain.position) in ["hold", "cabin"]
+	var out := []
+	var here := captain.position - _ship_at
+	if outside:
+		if inside:
+			return []
+		for w in walk_route(captain.position, _ship_at + at):
+			out.append({"k": "walk", "to": w, "spd": 2.6, "max": 8.0})
+		return out
+	if not inside:
+		if not ramp_open or _ramp_move > 0.0 or not _near_ship():
+			return []
+		if in_ship(captain.position) != "ramp":
+			out = _round_ship(_ship_at + sk.foot)
+		var top := _ship_at + sk.ramp_top
+		top.y = ground.height_at(top.x, top.z) + (sk.floor_y if sk.id == "brask" else 0.0)
+		out.append({"k": "move", "to": top, "dur": sk.ramp_s, "spd": 1.7})
+		here = sk.ramp_top
+	var mid := func(x: float) -> Vector3: return Vector3(x, 0, -0.68 if x > 2.0 else 0.0)      # her aisle: the middle, past the seats on their far side
+	var pts := []
+	if Vector2(here.x - at.x, here.z - at.z).length() > 1.2:
+		pts.append(mid.call(here.x))
+		for x in ([1.6, 2.05] if at.x > here.x else [2.05, 1.6]):          # the step round the second seat
+			if (x - here.x) * (x - at.x) < 0.0:
+				pts.append(mid.call(x))
+		pts.append(mid.call(at.x))
+	pts.append(at)
+	for p in pts:
+		out.append({"k": "walk", "to": _ship_at + p, "spd": 2.3})
+	return out
+
+
+func walk_steps(st: Array, what: String) -> void:
+	if auto_busy():
+		return
+	_auto_what = what
+	_auto = st
 
 
 ## STEPS: up out of the seat, and he is free to walk about inside her
@@ -2927,9 +2971,15 @@ func ship_systems() -> Array:
 	elif _near_ship():
 		items.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
 		items.append({"id": "ship_ramp", "label": "Ramp up" if ramp_open else "Ramp down", "icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
+	var has_sys: bool = play != null and play.wear != null and play.wear.has_method("entries")
+	if has_sys:
+		if air:
+			items.append_array(play.wear.air_items())        # something gave way: send someone to stop it
+		items.append({"id": "p:sys:list", "label": "Systems", "icon": "wrench"})
 	items.append({"id": "ship_lights", "label": "Lights off" if lit else "Lights on", "icon": "sun"})
 	items.append({"id": "ship_scan", "label": "Scan", "icon": "scan"})
-	items.append({"id": "ship_status", "label": "Status", "icon": "ship"})
+	if not has_sys:
+		items.append({"id": "ship_status", "label": "Status", "icon": "ship"})
 	if air:
 		for am in V3Controls.ALT_MODES:            # the other height modes, each its own choice (no cycling, 12-25)
 			if am != ctl.alt_mode:
@@ -2939,7 +2989,7 @@ func ship_systems() -> Array:
 			items.append({"id": "ship_hold", "label": "Hold", "icon": "cargo"})
 			if play and play.wear:
 				for it in play.wear.ship_items():
-					if String(it[1]) != "ship_lights":
+					if not String(it[1]) in ["ship_lights", "sys:list"]:
 						items.append({"id": "p:" + String(it[1]), "label": _short(String(it[0])), "icon": _icon_for(String(it[1]))})
 		items.append({"id": "look_ship", "label": "Look", "icon": "eye"})
 	items.append({"id": "move_mode", "label": "Use stick" if ctl.tap_mode() else "Tap to go", "icon": "waypoint"})
@@ -3424,6 +3474,10 @@ func _icon_for(id: String, label := "") -> String:
 		if "talk" in head:
 			return "talk"
 		return "journal"
+	if head == "sys":
+		var k := id.split(":")[1]
+		return {"look": "eye", "serv": "settings", "refuel": "fuel", "list": "wrench", "ramp": "up" if ramp_open else "down", "sit": "fly",
+			"eat": "eat", "drink": "drink", "stop": "hand"}.get(k, "wrench")
 	if head == "kit_open" and id.ends_with("gear"):
 		return "suit"
 	return _ICON_BY.get(head, "more")

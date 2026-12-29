@@ -19,7 +19,7 @@ const CAMP_MIN_FROM_TOWN := 120.0       # no camping inside Halden
 const CELL := 24.0                      # gathering spots: one per 24 m square, each comes back after a while
 const DEBRIS_A := Vector2(260, -60)
 # same price list as Version 2's shop (copied, not read from ShipWear: that script types T20Ship, which preloads the T-20 meshes)
-const PRICES := {"meal": 6, "water": 3, "flask": 10, "patch": 18, "coil": 60, "seal": 12, "filter": 25, "ammo": 15, "chalk": 2, "medkit": 30, "o2can": 22, "cell": 8}
+const PRICES := {"meal": 6, "water": 3, "flask": 10, "patch": 18, "coil": 60, "seal": 12, "filter": 25, "battery": 45, "coolant": 15, "clamp": 12, "fuse": 10, "ammo": 15, "chalk": 2, "medkit": 30, "o2can": 22, "cell": 8}
 const SELLS := {"scrap": ["kofi", 8], "sample": ["ivo", 20], "survey": ["ivo", 450], "tablet": ["ivo", 600]}
 
 signal died(cause: String)
@@ -535,7 +535,7 @@ func trade_items(pr: Dictionary) -> Array:
 	var out := []
 	var id: String = pr.get("id", "")
 	if pr.get("role", "") == "Trader":
-		for it in ["meal", "water", "flask", "medkit", "chalk", "cell", "patch", "seal", "filter", "coil", "o2can"]:
+		for it in ["meal", "water", "flask", "medkit", "chalk", "cell", "patch", "seal", "filter", "coil", "battery", "coolant", "clamp", "fuse", "o2can"]:
 			out.append(["BUY %s · %d cr" % [Items.name_of(it).to_upper(), price(it)], "buy:%s:%s" % [it, id], false])
 	for it in SELLS:
 		if SELLS[it][0] == id and play.kit.pack.count(it) > 0:
