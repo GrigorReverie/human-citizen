@@ -224,6 +224,7 @@ func _plan_run() -> void:
 		main.play.press("job_lift")
 		while str(steps[1][1]) != "aboard":
 			steps.pop_front()
+		steps.push_front(["path", "the ship", [main.play.kit.ramp() + Vector3(-4, 0, 3)]])
 
 func _kesh_marker() -> Dictionary:
 	for m in main.play.markers():
