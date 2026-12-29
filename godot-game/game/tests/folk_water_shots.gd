@@ -8,6 +8,8 @@ var SHOTS := [
 	["swim", {"at": "-560,215", "zoom": "15", "t": "15"}, Vector2(0, 1), 26.0, ["swim", "tread"]],
 	["mud", {"at": "1068,166.6", "zoom": "15", "t": "15"}, Vector2(1, 0.12), 3.0, ["mud"]],
 	["storm", {"at": "104,-10", "zoom": "15", "t": "15", "storm": "1", "stormt": "80"}, Vector2(1, 0), 4.0, ["dust_walk", "wind_idle"]],
+	["life", {"at": "104,-10", "zoom": "13", "t": "15"}, Vector2(0, 0), 3.0, ["wave", "drink", "carry", "rest"]],
+	["hurt", {"at": "104,-10", "zoom": "13", "t": "15"}, Vector2(0, 0), 3.0, ["limp", "down", "talk", "point"]],
 	["cold", {"at": "1064,166.6", "zoom": "15", "t": "6.6"}, Vector2(0, 0), 3.0, ["cold_idle"]],
 ]
 const OFF := [Vector2(-1.7, 0.2), Vector2(1.7, -0.3), Vector2(-0.9, -1.9), Vector2(1.0, -2.0)]
@@ -81,6 +83,16 @@ func _process(d: float) -> bool:
 		x["node"].position = Vector3(q.x, main.ground.height_at(q.x, q.y), q.y)
 		x["cs"].facing = dir if dir != Vector2.ZERO else Vector2(-1, 1).normalized()
 		main.folk._blown(x)
+		if s[0] in ["life", "hurt"]:                 # shown on purpose, not by the game's own rules: one move each
+			var mv0: String = s[4][k]
+			CaptainSprite._folk_moves(x["cs"].get_meta("folk"))
+			x["cs"].facing = Vector2(0.75, 1) if k % 2 == 0 else Vector2(1, 0.2)
+			x["cs"]._once = ""                         # the fourth was getting down on one knee when the scene began
+			x["cs"].play(mv0)
+			if mv0 in ["wave", "drink", "talk", "point"]:
+				x["cs"]._t = 4.0
+			x["cs"].advance(d, 1.0 if mv0 in ["carry", "limp"] else 0.0)
+			continue
 		x["cs"].drive(d, was.distance_to(q) / maxf(d, 0.001), 0)
 	if f == last:
 		root.get_texture().get_image().save_png("%s/%s.png" % [out, s[0]])

@@ -851,15 +851,11 @@ func _up(i: int, p: Vector2) -> void:
 			if tap:
 				_stack_tap(p)
 		"mark":
-			if t["moved"] < V3Style.pt(14) and String(t["mark"]).begins_with("stack:"):
-				open_stack_marks(String(t["mark"]))
-			elif t["moved"] < V3Style.pt(14):
-				if String(t["mark"]).begins_with("idea_"):            # one thing to do there: straight to it, no ring (V3Ideas)
-					main._play_press("idea:" + String(t["mark"]).substr(5))
-				elif _ship_mark_tap(String(t["mark"])):
-					pass
-				elif not _crew_mark_tap(String(t["mark"])):
-					open_ring("m:" + String(t["mark"]))
+			if t["moved"] < V3Style.pt(14):
+				if String(t["mark"]).begins_with("stack:"):
+					open_stack_marks(String(t["mark"]))
+				else:
+					_mark_open(String(t["mark"]))
 		"talk":
 			if t["moved"] < V3Style.pt(14):
 				talk.tap(p)
@@ -1956,13 +1952,22 @@ func _draw_marks(c) -> void:
 func _fold_marks(c, cam: Camera3D, cp: Vector3, r: float) -> Dictionary:
 	var groups: Array = []                 # [centre, [markers]]
 	var lim := V3Style.pt(STACK_PT)
+	var ship := _ship_crowd(cam, lim)
+	if not ship.is_empty():
+		groups.append(ship)
 	for m in main.ui_markers():
 		var key := String(m["key"])
+		if m.has("tone") and not ship.is_empty():
+			continue
 		if key.begins_with("crew_") or key.begins_with("person_"):
 			continue                       # crew and townsfolk are tapped on their bodies, never folded
 		var pos: Vector3 = m["pos"]
 		var reach: float = float(m.get("r", 4.0))
-		if Vector2(pos.x - cp.x, pos.z - cp.z).length() > reach + 0.3 or cam.is_position_behind(pos):
+		# the ship's own marks are full size all over the room he is in (the other rooms' are only dots): those fold
+		# wherever he stands in it
+		if m.has("tone") and bool(m.get("small", false)) or cam.is_position_behind(pos):
+			continue
+		if not m.has("tone") and Vector2(pos.x - cp.x, pos.z - cp.z).length() > reach + 0.3:
 			continue
 		var sp := cam.unproject_position(pos)
 		var joined := false
@@ -1988,6 +1993,26 @@ func _fold_marks(c, cam: Camera3D, cp: Vector3, r: float) -> Dictionary:
 	return out
 
 
+## seen from far off, the marks of the room he is in crowd each other (their names more than their discs): then the whole
+## room is one mark, over the ship's top edge there, clear of him. [] while they all have room.
+func _ship_crowd(cam: Camera3D, lim: float) -> Array:
+	var ms: Array = main.ui_markers().filter(func(m): return m.has("tone") and not bool(m.get("small", false)) and not cam.is_position_behind(m["pos"]))
+	var at := ms.map(func(m): return cam.unproject_position(m["pos"]))
+	var tight := false
+	for i in at.size():
+		for j in i:
+			if (at[i] as Vector2).distance_to(at[j]) < lim:
+				tight = true
+	if not tight:
+		return []
+	var mid := Vector2.ZERO
+	var top := INF
+	for q in at:
+		mid += q / at.size()
+		top = minf(top, q.y)
+	return [Vector2(mid.x, top - V3Style.pt(22)), ms]
+
+
 ## the stack mark: the dark pad of a mark in reach, a second disc peeking out behind it (more than one), and the count
 func _draw_stack_mark(c, at: Vector2, n: int, ms: Array) -> void:
 	var pt := V3Style.pt(1)
@@ -1999,7 +2024,8 @@ func _draw_stack_mark(c, at: Vector2, n: int, ms: Array) -> void:
 		var tn := String(m.get("tone", ""))
 		if tn == "bad" or (tn == "worn" and worst != "bad"):
 			worst = tn
-	var rim := V3Style.AMBER if worst == "" else _tone_col(worst)
+	var ship: bool = ms.all(func(m): return m.has("tone"))
+	var rim := _tone_col(worst) if worst != "" else (V3Style.TEAL_LINE if ship else V3Style.AMBER)
 	var back := at + Vector2(pt * 5, -pt * 4)
 	c.draw_circle(back, pad, V3Style.a(V3Style.SMOKE, 0.55))
 	c.draw_arc(back, pad, 0, TAU, 28, V3Style.a(rim, 0.55), maxf(1.0, pt), true)
@@ -2010,6 +2036,10 @@ func _draw_stack_mark(c, at: Vector2, n: int, ms: Array) -> void:
 	var s := str(n)
 	var fs := V3Style.text_size(s, 14, 700)
 	V3Style.text(c, at + Vector2(-fs.x * 0.5, fs.y * 0.32), s, 14, rim, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+	if ship:                               # the ship's marks all carry a name: so does the one they fold into
+		var pr := V3ShipMarks.plate("SYSTEMS", at, false)
+		c.draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.82), Color(0, 0, 0, 0), 3), pr)
+		V3Style.caps(c, Vector2(pr.position.x, pr.end.y - V3Style.pt(3.2)), "SYSTEMS", 10, V3Style.a(V3Style.TEXT, 1.0), HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 650)
 
 
 func _tone_col(tone: String) -> Color:
@@ -2024,7 +2054,7 @@ func open_stack_marks(k: String) -> void:
 	var rows := []
 	for m in ms:
 		rows.append(stack_entry(m))
-	open_stack("Things here", rows)
+	open_stack("On the " + main.sk.title if ms.all(func(m): return m.has("tone")) else "Things here", rows)
 
 
 ## a marker as a list row: its name (label > tag > name > the ring's title), icon, tone and state line
@@ -2100,9 +2130,15 @@ func _stack_tap(p: Vector2) -> void:
 	if e.has("id"):
 		main.ui_press(String(e["id"]))
 	elif String(e.get("key", "")) != "":
-		var k := String(e["key"])
-		if not (k.begins_with("crew_") and _crew_mark_tap(k)):
-			open_ring("m:" + k)
+		_mark_open(String(e["key"]))
+
+
+## what a tap on a mark does, on the land or as a row of the list
+func _mark_open(k: String) -> void:
+	if k.begins_with("idea_"):                      # one thing to do there: straight to it, no ring (V3Ideas)
+		main._play_press("idea:" + k.substr(5))
+	elif not _ship_mark_tap(k) and not _crew_mark_tap(k):
+		open_ring("m:" + k)
 
 
 func _draw_stack(c) -> void:
