@@ -71,8 +71,8 @@ func _process(_d) -> bool:
 				if cs is CaptainSprite:
 					cs.facing = main.cs.facing
 					cs.drive(1.0 / 30.0, 1.4 if walk else 0.0)
-	var go: bool = f > 160 and (s[1] != "pour" or main.storm.rain_node.squall() > 0.8 or f > 900)
-	RenderingServer.render_loop_enabled = f < 4 or f > 110
+	var go: bool = f > (160 if walk else 460) and (s[1] != "pour" or main.storm.rain_node.squall() > 0.8 or f > 900)
+	RenderingServer.render_loop_enabled = f < 4 or f > (110 if walk else 400)
 	if go:
 		root.get_texture().get_image().save_png("%s/%s.png" % [out, s[0]])
 		var l := []
