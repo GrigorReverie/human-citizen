@@ -309,7 +309,11 @@ func _unstick_late() -> void:
 func _wire_play() -> void:
 	if play == null or hud == null:
 		return
-	play.said.connect(func(who, nm, text): hud.say(who, nm, text, clampf(2.5 + text.length() * 0.045, 3.0, 7.0)))
+	play.said.connect(func(who, nm, text):
+		if who != null and who == _hearing:
+			_heard = text                 # the one he is talking to: their words belong to the window
+			return
+		hud.say(who, nm, text, clampf(2.5 + text.length() * 0.045, 3.0, 7.0)))
 	play.noted.connect(_on_note)
 	var cr: String = play.crash_report() if play.has_method("crash_report") else ""
 	if cr != "":
@@ -318,6 +322,8 @@ func _wire_play() -> void:
 
 
 func _on_note(t: String) -> void:
+	if hud.talking() and (t.begins_with("Paid ") or t.begins_with("Job taken")):
+		return                            # the window says so itself
 	if t.begins_with("You died") or t.begins_with("You wake") or t.begins_with("Day "):
 		hud.headline(t)
 	else:
@@ -3033,7 +3039,14 @@ func _person_of(id: String) -> Dictionary:
 ## what he can say next to this person (chip, press id, his line)
 func convo_replies(pr: Dictionary, used := "") -> Array:
 	if play.people.has_method("replies"):
-		return play.people.replies(pr)
+		var rep: Array = play.people.replies(pr)
+		if play.jobs != null and not rep.any(func(r): return String(r[1]).begins_with("job_hand")):
+			for it in play.jobs.items_for_person(pr):
+				if String(it[1]).begins_with("job_hand"):       # what they are waiting for comes first
+					rep.push_front(["Here it is", String(it[1]), _HIS["job_hand"][0]])
+					if rep.size() > 4:
+						rep.remove_at(3)
+		return rep
 	var out := []
 	var pid := String(pr["id"])
 	for it in play.people.items_for(pr):
@@ -3052,30 +3065,58 @@ func _his_line(id: String) -> String:
 	return pool[(Time.get_ticks_msec() / 700) % pool.size()] if not pool.is_empty() else ""
 
 
-## a reply chip (or a person tap): his line, a beat, then theirs and the next chips
+var _hearing: Node3D = null      # who answers him right now: V3People's said() goes to the window, not a bubble
+var _heard := ""
+
+
+## a reply in the conversation window (or a person tapped): what he says, what they answer, what he can say next.
+## People with something at stake come from play.story; everyone else from V3People / V3Talk.
 func convo_say(id: String, line := "") -> void:
 	var pr := _person_of(id)
+	if pr.is_empty() and hud.talking():
+		pr = play.people.by_id.get(String(hud.talk.who.get("id", "")), {})
 	if pr.is_empty():
 		_play_press(id)
 		return
-	var node: Node3D = play.people.node_of(pr)
-	var his := line if line != "" else _his_line(id)
-	if his != "":
-		hud.say(captain, "You", his, 2.4)
-	hud.close_convo()
-	if id.begins_with("bye:"):
+	var head := id.split(":")[0]
+	if head == "bye":
+		hud.close_convo()
 		return
-	var go := func():
-		if not is_instance_valid(node):
-			return
-		_play_press(id, true)
-		var more := convo_replies(pr, id)
-		if not more.is_empty():
-			hud.open_convo(node, more)
-	if his == "" or opts.get("talk_wait", "1") == "0":
-		go.call()
-	else:
-		get_tree().create_timer(0.75).timeout.connect(go)
+	if not hud.talking() and play.on("ideas") and play.ideas.of_person(pr["id"]) != "":      # something is wrong: that first
+		play.press("idea:" + play.ideas.of_person(pr["id"]))
+		return
+	var node: Node3D = play.people.node_of(pr)
+	var fresh: bool = not hud.talking()
+	var info := {"id": pr["id"], "name": pr["name"], "role": pr["role"], "kind": "foe" if pr.get("group", "") == "Scour" else "town"}
+	var to := node.global_position - captain.global_position
+	if fresh and Vector2(to.x, to.z).length() > 0.1:
+		captain.facing = Vector2(to.x, to.z).normalized()
+	var view := {}
+	var story = play.get("story")
+	if story != null and play.on("story"):
+		if head == "tale":
+			view = story.press(id, pr)
+			if view.is_empty():
+				hud.close_convo()
+				return
+		elif fresh and head in ["talk", "job_pitch", "job_hand"]:
+			view = story.opening(pr)
+	if not view.is_empty():
+		hud.open_convo(node, view["items"], view["line"], info, {"you": view["you"], "chips": view["chips"]})
+		return
+	var his := line if line != "" else _his_line(id)
+	_hearing = node
+	_heard = ""
+	var had: int = play.jobs.credits
+	_play_press(id, true)
+	_hearing = null
+	if _heard == "":
+		hud.close_convo()                 # nothing said back (a press that opened something else)
+		return
+	var chips := []
+	if play.jobs.credits != had:
+		chips.append(["%+d credits" % (play.jobs.credits - had), play.jobs.credits < had])
+	hud.open_convo(node, convo_replies(pr, id), _heard, info, {"you": ["You", his, false], "chips": chips})
 
 
 ## a gameplay press from a ring, a floating icon or a device row: some open a screen, the rest answer in a line
@@ -3093,7 +3134,7 @@ func _play_press(id: String, said := false) -> void:
 		hud.device.open("kit")
 		return
 	var r: String = play.press(id)
-	if r != "" and not hud.said_recently(r):       # a line someone already spoke in a bubble isn't toasted again
+	if r != "" and r != _heard and not (_hearing != null and _heard != "") and not hud.said_recently(r):       # a line someone already spoke in a bubble isn't toasted again
 		play.note(r)
 
 

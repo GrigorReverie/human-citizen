@@ -38,23 +38,17 @@ func _process(_d) -> bool:
 			I.choose("go:huddle")
 			var got: Array = I.here()
 			print("here: ", got)
-			for k in pl.crew.orders.keys():
-				pl.crew.orders[k] = "rover"
-				var c: Dictionary = pl.crew.members()[k]
-				(c["node"] as Node3D).visible = false
 			ok(I.here().is_empty() and I.view()["rows"][0][0] == "gather", "nobody out: he can call them")
 			ok(not I.start("door", ["Rook"]), "nobody can do a plan from inside the rover")
 			I.choose("gather")
-			for k in pl.crew.orders.keys():
-				(pl.crew.members()[k]["node"] as Node3D).visible = true
-				pl.crew.node_of(k).global_position = main.captain.global_position + Vector3(2, 0, 2)
+			main.rover.position = Vector3(main.captain.global_position.x + 10, main.rover.position.y, main.captain.global_position.z)
 			main.rover.dismount()
 			for k in V3IdeasWords.ORDER:
 				pl.crew.order(k, "follow")
 			t0 = f
 			n = 1
 		1:
-			if f - t0 > 60:
+			if f - t0 > 150:
 				pl.press("idea_test:pump")
 				pl.press("idea:pump")
 				I._go("huddle")
@@ -63,7 +57,10 @@ func _process(_d) -> bool:
 				ok(I.here().size() == 5, "all five are out again: %s" % [I.here()])
 				ok(not I.view()["rows"].any(func(r): return r[0] == "do") and I.view()["text"].contains("don't have"), "not enough credits: %s" % I.view()["text"])
 				pl.jobs.credits = 1000
-				ok(I.start("pump", ["Odile"]), "Odile goes")
+				if not I.start("pump", ["Odile"]):
+					print("FAIL Odile goes DONE fails=%d" % (fails + 1))
+					quit()
+					return true
 				var paid: int = 1000 - int(pl.jobs.credits)
 				var d = JSON.parse_string(JSON.stringify(I.save_state()))
 				ok(d["st"]["pump"]["state"] == "open" and int(d["back"]) == paid and paid > 0, "saved in the middle: open again and %d credits back" % paid)

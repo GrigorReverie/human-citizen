@@ -79,7 +79,7 @@ func layout() -> void:
 	row.clear()
 	sw_r = 0.0
 	bar_top = hud.vsize().y
-	if not on_foot() or hud.device.is_open() or hud.hidden_t > 0.0:
+	if not on_foot() or hud.device.is_open() or hud.hidden_t > 0.0 or hud.talking():
 		if look_on:
 			end_look()
 		return

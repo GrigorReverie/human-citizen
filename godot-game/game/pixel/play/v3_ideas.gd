@@ -33,7 +33,7 @@ const WALK_MAX := 40.0         ## s: whoever still isn't at the spot by then wor
 const PRICE_DAYS := 3
 const STORE := Vector2(126, -54)
 const AT := {
-	"door": {"spot": Vector2(126.5, -47.0), "from": Vector2(127.2, -45.6), "work": [Vector2(122.6, -48.2), Vector2(125.2, -48.2)], "face": Vector2(0, -1), "vent": Vector2(134.6, -54.5), "out": Vector2(129.5, -48.0)},
+	"door": {"spot": Vector2(126.5, -47.0), "from": Vector2(127.2, -45.6), "work": [Vector2(122.6, -48.8), Vector2(125.2, -48.8)], "face": Vector2(0, -1), "vent": Vector2(134.6, -54.5), "out": Vector2(129.5, -48.0)},
 	"pump": {"spot": Vector2(71.0, -46.0), "from": Vector2(73.4, -44.8), "work": [Vector2(69.2, -46.2), Vector2(71.4, -46.0)], "face": Vector2(0, -1)},
 }
 const WELL := Vector2(84.5, -43.5)
@@ -61,6 +61,7 @@ var _free_t := {}                ## townsperson id -> s till they go on with the
 var _walls: Array = []
 var _drawn := {}
 var _load := {}
+var window: V3IdeasWindow
 
 
 func setup(m: Node3D, p: Node) -> void:
@@ -329,6 +330,10 @@ func plan(id: String, who: Array) -> Dictionary:
 func talk(id: String) -> void:
 	if not _state(id) in ["call", "open"]:
 		return
+	if window == null:
+		window = V3IdeasWindow.new(main, self)
+	if main.hud.talk == null:
+		main.hud.talk = V3TalkWindow.new(main.hud)
 	open = id
 	sel = []
 	step = "huddle" if _state(id) == "open" else "talk:start"
