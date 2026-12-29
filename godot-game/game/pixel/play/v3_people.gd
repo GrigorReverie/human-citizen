@@ -46,7 +46,7 @@ const INDOOR := {
 	"town_conthome": [["yara", "Yara", "Settler"]],
 	"town_garage": [["kofi", "Kofi", "Mechanic"]],
 }
-const SPARE := [["ansel", "Ansel", "Settler"], ["miri", "Miri", "Settler"], ["toby", "Toby", "Depot hand"], ["lena", "Lena", "Prospector"]]
+const SPARE := [["ansel", "Ansel", "Settler"], ["miri", "Miri", "Settler"], ["niko", "Niko", "Depot hand"], ["lena", "Lena", "Prospector"]]
 
 ## Version 2's small talk by role (Wren), plus Sennet Wash lines
 const SMALL := {
@@ -265,6 +265,8 @@ func town_deed(giver_id: String, delta := 10.0) -> void:
 
 func items_for(pr: Dictionary) -> Array:
 	var id: String = pr["id"]
+	if play.ideas != null and play.ideas.of_person(id) != "":        # something is wrong: that comes first (V3Ideas)
+		return [["WHAT'S WRONG?", "idea:" + play.ideas.of_person(id), true]]
 	var out := [["TALK", "talk:" + id, true], ["ASK AROUND", "ask:" + id, false]]
 	var jobs = play.get("jobs")
 	if jobs != null:
@@ -308,7 +310,7 @@ func _process(delta: float) -> void:
 		var f: Dictionary = pr["folk"]
 		if f.has("bld"):
 			continue
-		var goes_home: bool = night and pr["role"] != "Watch guard"
+		var goes_home: bool = night and pr["role"] != "Watch guard" and not f.has("stay")
 		pr["home"] = goes_home
 		if goes_home:
 			(f["node"] as Node3D).visible = false

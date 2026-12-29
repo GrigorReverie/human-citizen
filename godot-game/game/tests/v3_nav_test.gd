@@ -107,7 +107,7 @@ func _process(_d):
 			248:
 				ok(hud.nav_dir() == null, "and hides once he is there")
 				# hold the parked Brask: her systems
-				var sp2 := sp(main._ship_at + Vector3(0, 4, 0))
+				var sp2 := sp(main._ship_at + Vector3(0, main.sk.mid, 0))
 				touch(33, sp2, true)
 			272:
 				ok(hud.ring_open and hud.ring_target == "ship", "holding the Brask opens her ring")
@@ -175,4 +175,4 @@ func _process(_d):
 	return false
 
 func sp2_last() -> Vector2:
-	return sp(main._ship_at + Vector3(0, 4, 0))
+	return sp(main._ship_at + Vector3(0, main.sk.mid, 0))

@@ -16,7 +16,7 @@ func ok(c: bool, s: String) -> void:
 		fails += 1
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	var o := {"save": "0", "time_run": "0", "t": "11", "fly": "1", "falt": "60", "move": "stick", "dir": "0"}
+	var o := {"save": "0", "time_run": "0", "t": "11", "fly": "1", "falt": "60", "move": "stick", "dir": "0", "ship_at": "0,-350", "at": "0,-350"}   # room for her turn before the valley's edge
 	if off:
 		o["lean"] = "0"
 	main.set_meta("opts", o)
@@ -64,7 +64,7 @@ func _process(_d) -> bool:
 			print("  %s  frame %s  pitch %.2f roll %.2f" % [k, sp.frame, core.pitch, core.roll])
 			snap(k.replace(":", "_"))
 	if t % 30 == 0:
-		print("  t%d %s p %.2f r %.2f att %s spd %.0f mode %s" % [t, phase, core.pitch, core.roll, sp._attitude(), core.speed(), core.mode])
+		print("  t%d %s p %.2f r %.2f att %s spd %.0f mode %s at %s" % [t, phase, core.pitch, core.roll, sp._attitude(), core.speed(), core.mode, core.pos.round()])
 	if t == 70 and shots:
 		snap("push_t70")
 	if t == 580 and shots:

@@ -102,7 +102,7 @@ func _process(_d) -> bool:
 		"walk":
 			# a few steps toward her ramp until FLY shows on the main button
 			if not main._near_ship() and _secs() < 20:
-				var d := Vector2(main._ship_at.x - 34.0 - main.captain.position.x, main._ship_at.z + 3.0 - main.captain.position.z)
+				var d := Vector2(main._ship_at.x + main.sk.foot.x - main.captain.position.x, main._ship_at.z + main.sk.foot.z - main.captain.position.z)
 				var cam: Basis = main.rig.camera.global_basis
 				var r := Vector2(cam.x.x, cam.x.z).normalized()
 				var u := Vector2(-cam.z.x, -cam.z.z).normalized()

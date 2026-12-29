@@ -72,6 +72,11 @@ func _init() -> void:
 			var d: Dictionary = ships[id]
 			lib["pieces"][id] = d
 			lib["atlases"][id] = {"col": "res://pixel/ships/%s_col.png" % id, "nh": "res://pixel/ships/%s_nh.png" % id, "size": [d["rect"][2], d["rect"][3]]}
+	# the Mule (blender/pixel_ships/mule.py): her parked poses and her cutaway
+	if FileAccess.file_exists("res://pixel/ships/mule_pieces.json"):
+		var mu: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/mule_pieces.json"))
+		lib["pieces"].merge(mu["pieces"], true)
+		lib["atlases"].merge(mu["atlases"], true)
 	for a in lib["atlases"]:
 		var m := ShaderMaterial.new()
 		m.shader = SHADER_CUT if str(a).ends_with("_cut") else SHADER
@@ -100,6 +105,31 @@ func _init() -> void:
 	po.radial_segments = 6
 	po.rings = 1
 	_post = po
+
+
+## more pieces while the game runs (a small art pack that came later): their look follows a piece batch already here
+func add_lib(path: String) -> void:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (d is Dictionary):
+		return
+	for id in d["pieces"]:
+		lib["pieces"][id] = d["pieces"][id]
+	for a in d["atlases"]:
+		if mats.has(a):
+			continue
+		lib["atlases"][a] = d["atlases"][a]
+		var m := ShaderMaterial.new()
+		m.shader = SHADER
+		var like: ShaderMaterial = null
+		for o in mats.values():
+			if o.shader == SHADER:
+				like = o
+				break
+		if like != null:
+			for u in SHADER.get_shader_uniform_list():
+				if not (u["name"] in ["col", "nh"]):
+					m.set_shader_parameter(u["name"], like.get_shader_parameter(u["name"]))
+		mats[a] = m
 
 
 func has(id: String) -> bool:

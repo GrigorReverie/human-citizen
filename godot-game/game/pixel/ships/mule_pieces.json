@@ -1,0 +1,465 @@
+{
+ "version": 1,
+ "atlases": {
+  "mule_parked": {
+   "col": "res://pixel/ships/mule_parked_col.png",
+   "nh": "res://pixel/ships/mule_parked_nh.png",
+   "size": [
+    1024,
+    328
+   ]
+  },
+  "mule_cut": {
+   "col": "res://pixel/ships/mule_cut_col.png",
+   "nh": "res://pixel/ships/mule_cut_nh.png",
+   "size": [
+    256,
+    328
+   ]
+  }
+ },
+ "pieces": {
+  "mule_landed": {
+   "kind": "ship",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [
+    "board",
+    "cover"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 6.5,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    145.0,
+    93.0
+   ],
+   "rect": [
+    0,
+    0,
+    247,
+    173
+   ],
+   "atlas": "mule_parked",
+   "source": "blender 5.3.1: blender/pixel_ships/mule.py",
+   "top": {
+    "img": "res://pixel/ships/mule_landed_hb.png",
+    "range": 24.0,
+    "size": [
+     22.080000000000002,
+     22.080000000000002
+    ]
+   }
+  },
+  "mule_ramp1": {
+   "kind": "ship",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [
+    "board",
+    "cover"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 6.5,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    145.0,
+    93.0
+   ],
+   "rect": [
+    729,
+    0,
+    247,
+    151
+   ],
+   "atlas": "mule_parked",
+   "source": "blender 5.3.1: blender/pixel_ships/mule.py",
+   "top": {
+    "img": "res://pixel/ships/mule_landed_hb.png",
+    "range": 24.0,
+    "size": [
+     22.080000000000002,
+     22.080000000000002
+    ]
+   }
+  },
+  "mule_ramp2": {
+   "kind": "ship",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [
+    "board",
+    "cover"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 6.5,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    145.0,
+    93.0
+   ],
+   "rect": [
+    0,
+    175,
+    247,
+    151
+   ],
+   "atlas": "mule_parked",
+   "source": "blender 5.3.1: blender/pixel_ships/mule.py",
+   "top": {
+    "img": "res://pixel/ships/mule_landed_hb.png",
+    "range": 24.0,
+    "size": [
+     22.080000000000002,
+     22.080000000000002
+    ]
+   }
+  },
+  "mule_shut": {
+   "kind": "ship",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [
+    "board",
+    "cover"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 6.5,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    145.0,
+    93.0
+   ],
+   "rect": [
+    249,
+    175,
+    247,
+    151
+   ],
+   "atlas": "mule_parked",
+   "source": "blender 5.3.1: blender/pixel_ships/mule.py",
+   "top": {
+    "img": "res://pixel/ships/mule_landed_hb.png",
+    "range": 24.0,
+    "size": [
+     22.080000000000002,
+     22.080000000000002
+    ]
+   }
+  },
+  "mule_pods1": {
+   "kind": "ship",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [
+    "board",
+    "cover"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 6.5,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    140.0,
+    93.0
+   ],
+   "rect": [
+    249,
+    0,
+    242,
+    161
+   ],
+   "atlas": "mule_parked",
+   "source": "blender 5.3.1: blender/pixel_ships/mule.py",
+   "top": {
+    "img": "res://pixel/ships/mule_landed_hb.png",
+    "range": 24.0,
+    "size": [
+     22.080000000000002,
+     22.080000000000002
+    ]
+   }
+  },
+  "mule_pods2": {
+   "kind": "ship",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [
+    "board",
+    "cover"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 6.5,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    132.0,
+    93.0
+   ],
+   "rect": [
+    493,
+    0,
+    234,
+    160
+   ],
+   "atlas": "mule_parked",
+   "source": "blender 5.3.1: blender/pixel_ships/mule.py",
+   "top": {
+    "img": "res://pixel/ships/mule_landed_hb.png",
+    "range": 24.0,
+    "size": [
+     22.080000000000002,
+     22.080000000000002
+    ]
+   }
+  },
+  "mule_landed_cut": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [
+    "interior"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 6.5,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    145.0,
+    93.0
+   ],
+   "rect": [
+    0,
+    0,
+    247,
+    173
+   ],
+   "atlas": "mule_cut",
+   "source": "blender 5.3.1: blender/pixel_ships/mule.py",
+   "cut_of": "mule_landed"
+  },
+  "mule_shut_cut": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [
+    "interior"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 6.5,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    145.0,
+    93.0
+   ],
+   "rect": [
+    0,
+    175,
+    247,
+    151
+   ],
+   "atlas": "mule_cut",
+   "source": "blender 5.3.1: blender/pixel_ships/mule.py",
+   "cut_of": "mule_landed"
+  }
+ },
+ "inside": {
+  "floor": 1.4,
+  "blocks": [
+   [
+    -6.5,
+    1.32,
+    -3.05,
+    1.9
+   ],
+   [
+    -2.75,
+    1.12,
+    -1.72,
+    1.9
+   ],
+   [
+    -6.35,
+    -1.9,
+    -4.37,
+    -0.86
+   ],
+   [
+    -4.28,
+    -1.9,
+    -3.58,
+    -1.02
+   ],
+   [
+    -2.95,
+    -1.9,
+    -1.72,
+    -1.12
+   ],
+   [
+    -1.5,
+    0.98,
+    0.92,
+    1.9
+   ],
+   [
+    1.0,
+    1.1,
+    1.6,
+    1.9
+   ],
+   [
+    -1.5,
+    -1.9,
+    0.57,
+    -1.15
+   ],
+   [
+    0.85,
+    -1.45,
+    1.25,
+    -1.05
+   ],
+   [
+    3.47,
+    -0.42,
+    4.29,
+    0.42
+   ],
+   [
+    2.07,
+    -0.42,
+    2.8899999999999997,
+    0.42
+   ],
+   [
+    4.5,
+    -1.2,
+    5.6,
+    1.2
+   ],
+   [
+    1.9,
+    0.98,
+    4.6,
+    1.9
+   ]
+  ],
+  "lamps": [
+   [
+    -5.4,
+    0.2,
+    3.3,
+    0.85,
+    0.8,
+    0.92,
+    1.0
+   ],
+   [
+    -3.0,
+    0.2,
+    3.3,
+    0.75,
+    0.8,
+    0.92,
+    1.0
+   ],
+   [
+    -0.2,
+    0.3,
+    3.2,
+    0.95,
+    1.0,
+    0.8,
+    0.56
+   ],
+   [
+    4.2,
+    0.0,
+    2.6,
+    0.75,
+    0.55,
+    0.88,
+    1.0
+   ]
+  ],
+  "cut": "mule_landed_cut"
+ }
+}

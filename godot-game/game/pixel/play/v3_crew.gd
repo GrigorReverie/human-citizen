@@ -25,7 +25,7 @@ const SNEAK := 2.1              ## crouched, on their way through a plan
 var main: Node3D
 var play: Node
 var orders := {}               ## name -> "follow" | "hold" | "come" | "ship" (absent = the rover's own)
-var flown := {}                ## name -> true while riding along in the Brask
+var flown := {}                ## name -> true while riding along in the ship
 var _hold_at := {}             ## name -> Vector3
 var _was_vis := true
 var _was_aboard := false
@@ -202,7 +202,7 @@ const VARY := {
 	"Area checked.": ["Area checked.", "Clear here.", "Nothing over here.", "My side's clear."],
 	"Taking cover.": ["Taking cover.", "Getting down!", "In cover.", "Down!"],
 	"Looking around.": ["Looking around.", "Checking it out.", "Having a look."],
-	"Heading back to the ship.": ["Heading back to the ship.", "Back to the Brask.", "Going back."],
+	"Heading back to the ship.": ["Heading back to the ship.", "Back to the ship.", "Going back."],
 	"Coming down.": ["Coming down.", "Out we go.", "Down the ramp."],
 	"On guard.": ["On guard.", "Watching my side.", "Eyes out.", "Got your back."],
 }
@@ -308,10 +308,12 @@ func _board_goal(n: String, nd: Node3D) -> Vector3:
 	if not main._parked:
 		return nd.global_position
 	var sl := float(SLOT.get(n, 0.0))
-	var foot: Vector3 = main._ship_at + Vector3(-35.0, 0, 3.6 + sl * 0.35)
-	var place: Vector3 = main._ship_at + Vector3(-18.0 + sl, 0, 1.5 + absf(sl) * 0.6)
+	var foot: Vector3 = main._ship_at + main.sk.crew_foot + Vector3(0, 0, sl * (0.35 if main.sk.id == "brask" else 0.2))
+	var place: Vector3 = main._ship_at + _hold_spot(n)
 	var here := Vector2(nd.global_position.x, nd.global_position.z)
 	var st := int(_boarding.get(n, 0))
+	if main.sk.id != "brask":
+		return _file_aboard(n, nd, st, foot, place)
 	if st == 0 and (here.distance_to(Vector2(foot.x, foot.z)) < 1.8 or main.in_ship(nd.global_position) != ""):
 		st = 1
 	if st == 1 and not bool(main.get("ramp_open") if main.get("ramp_open") != null else true):
@@ -320,12 +322,66 @@ func _board_goal(n: String, nd: Node3D) -> Vector3:
 	if st == 1 and here.distance_to(Vector2(place.x, place.z)) < 1.4:
 		flown[n] = true                # in her hold: aboard
 		nd.visible = false
-		act[n] = "aboard the Brask"
+		act[n] = "aboard the ship"
 		_boarding.erase(n)
 		return nd.global_position
 	var g: Vector3 = place if st == 1 else foot
 	g.y = main.ground.height_at(g.x, g.z)
 	return g
+
+
+## a small ship's ramp is one person wide: they gather at its foot, step up to the middle of it one at a time, walk
+## up in file and on to a jump seat. 0 = to the foot, 1 = lining up, 2 = on the ramp, 3 = to the seat
+func _file_aboard(n: String, nd: Node3D, st: int, foot: Vector3, place: Vector3) -> Vector3:
+	var here := Vector2(nd.global_position.x, nd.global_position.z)
+	var zn: String = main.in_ship(nd.global_position)
+	var line: Vector3 = main._ship_at + main.sk.crew_foot
+	var top: Vector3 = main._ship_at + main.sk.ramp_top + Vector3(0.5, 0, 0)
+	if not main.ramp_open:
+		st = 3 if zn in ["hold", "cabin"] else 0      # the ramp's up: wait at its foot
+	elif zn in ["hold", "cabin"]:
+		st = 3
+	elif zn == "ramp":
+		st = maxi(st, 2)
+	elif st == 0 and here.distance_to(Vector2(line.x, line.z)) < 2.4 and not _boarding.values().has(1):
+		st = 1
+	elif st == 1 and here.distance_to(Vector2(line.x, line.z)) < 0.6:
+		st = 2
+	_boarding[n] = st
+	if st == 3 and here.distance_to(Vector2(place.x, place.z)) < 0.6:
+		flown[n] = true
+		nd.visible = false
+		act[n] = "aboard the ship"
+		_boarding.erase(n)
+		return nd.global_position
+	var g: Vector3 = [foot, line, top, place][st]
+	g.y = main.ground.height_at(g.x, g.z)
+	return g
+
+
+## aboard a small ship on the ground with her roof off: they are there to see, on the jump seats along the far wall
+func _ride(n: String, c: Dictionary, delta: float) -> void:
+	if main.sk.id == "brask":
+		return
+	var nd: Node3D = c["node"]
+	nd.visible = main._parked and main.walk_in != null and main.walk_in.is_inside("ship")
+	if not nd.visible:
+		return
+	var at: Vector3 = _hold_spot(n)
+	var sit: bool = at.z < -0.9
+	var p: Vector3 = main._ship_at + at + Vector3(0, 0, -0.32 if sit else 0.0)
+	nd.global_position = Vector3(p.x, main._ship_at.y + main.sk.floor_y + (0.25 if sit else 0.0), p.z)
+	c["cs"].facing = Vector2(0, 1) if sit else Vector2(0, -1)
+	c["cs"].drive(delta, 0.0, 1 if sit else 0)
+
+
+## their place in the hold: the Brask's row on the floor, or a jump seat (sk.crew_at)
+func _hold_spot(n: String) -> Vector3:
+	var at: Array = main.sk.crew_at
+	if at.is_empty():
+		var sl := float(SLOT.get(n, 0.0))
+		return Vector3(-18.0 + sl, 0, 1.5 + absf(sl) * 0.6)
+	return at[maxi(SLOT.keys().find(n), 0) % at.size()]
 
 
 ## everyone aboard steps out: from the hold, down the ramp, to him
@@ -335,7 +391,7 @@ func disembark() -> String:
 	var k := 0
 	for n in flown.keys():
 		var nd := node_of(n)
-		var p: Vector3 = main._ship_at + Vector3(-20.0 + k * 1.3, 0, 2.0 + (k % 2) * 1.4)
+		var p: Vector3 = main._ship_at + (Vector3(-20.0 + k * 1.3, 0, 2.0 + (k % 2) * 1.4) if main.sk.id == "brask" else _hold_spot(n))
 		nd.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
 		nd.visible = true
 		order(n, "follow")
@@ -350,7 +406,7 @@ func left_outside() -> Array:
 	for n in orders.keys():
 		if flown.has(n):
 			continue
-		if orders[n] in ["follow", "ship"] and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
+		if orders[n] in ["follow", "keep", "ship"] and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
 			continue
 		out.append(n)
 	if play.get("jobs") != null and play.jobs.kesh_outside():
@@ -359,7 +415,7 @@ func left_outside() -> Array:
 
 
 func _ramp(n: String) -> Vector3:
-	var p: Vector3 = main._ship_at + Vector3(-31.0, 0, 3.0 + float(SLOT.get(n, 0.0)) * 1.4)
+	var p: Vector3 = main._ship_at + main.sk.foot + Vector3(-1.0 if main.sk.id != "brask" else 3.0, 0, float(SLOT.get(n, 0.0)) * 1.4)
 	p.y = main.ground.height_at(p.x, p.z)
 	return p
 
@@ -457,14 +513,14 @@ func _process(delta: float) -> void:
 	# walk up the ramp after him. She lifts: anyone still on the way in (following, or sent aboard) comes along.
 	if _was_vis and not cap.visible and main._parked and bool(main.get("aboard_parked")):
 		for n in orders.keys():
-			if orders[n] == "follow" and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
+			if orders[n] in ["follow", "keep"] and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
 				order(n, "ship")
 	if not main._parked:
 		for n in orders.keys():
-			if orders[n] in ["follow", "ship"] and not flown.has(n) and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
+			if orders[n] in ["follow", "keep", "ship"] and not flown.has(n) and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
 				flown[n] = true
 				node_of(n).visible = false
-				act[n] = "aboard the Brask"
+				act[n] = "aboard the ship"
 	_was_vis = cap.visible
 	# his pace (Grigor 12-21: they should run when he runs and walk as slow as he walks, without stop-start)
 	var cp := cap.global_position
@@ -506,6 +562,7 @@ func _process(delta: float) -> void:
 			orders.erase(n)          # the rover took them back (mount up, camp)
 			continue
 		if flown.has(n):
+			_ride(n, c, delta)
 			continue
 		_step(n, c, delta)
 
@@ -572,20 +629,22 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		goal = rg
 		fg = rg
 	var planned: bool = rg == null and cb != null and cb.plan_has(n)      # the plan map placed them: exactly there
-	if rg == null and not planned:
+	var filing: bool = ord == "ship" and rg == null and fg == null and main.sk.id != "brask" and int(_boarding.get(n, 0)) > 0
+	if rg == null and not planned and not filing:
 		goal = _own_spot(n, goal)          # a job spot (the pump, a hurt man) stays put: the others make room
 	else:
 		_goals_now[n] = Vector2(goal.x, goal.z)
-	var meant := _open_near(goal)
+	var meant := _open_near(goal) if not filing else goal
 	# plan the way round ahead (Grigor 12-25 20:18Z "path finding needs to be better"): a rock or a wall between them
 	# and the goal gets a route before they walk into it; _unstick stays for what still goes wrong
-	if Vector2(meant.x - nd.global_position.x, meant.z - nd.global_position.z).length() > 1.5:
+	if not filing and Vector2(meant.x - nd.global_position.x, meant.z - nd.global_position.z).length() > 1.5:
 		goal = main.walker().steer("crew_" + n, nd.global_position, meant, delta)
-	goal = _unstick(n, nd, goal, delta)
+	if not filing:
+		goal = _unstick(n, nd, goal, delta)
 	var detour := goal.distance_to(meant) > 0.3      # on the way round: reaching this point is not arriving
 	var d := Vector2(goal.x - nd.global_position.x, goal.z - nd.global_position.z)
 	var spd := 0.0
-	var stop := 1.6 if ord == "come" and fg == null else 0.5
+	var stop := 1.6 if ord == "come" and fg == null else (0.3 if filing else 0.5)
 	if rg != null:
 		stop = 1.15
 	if ord in ["goto", "station"] and fg == null:
@@ -651,7 +710,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		spd = cur
 		var dir := d.normalized()
 		var moved := false
-		var sep := _apart(n, nd.global_position) if rg == null else Vector2.ZERO   # on a job: the others make room
+		var sep := _apart(n, nd.global_position) if rg == null and not filing else Vector2.ZERO   # on a job: the others make room
 		for turn in [0.0, 0.7, -0.7, 1.4, -1.4]:
 			var dd := dir.rotated(turn)
 			var np := nd.global_position + Vector3(dd.x, 0, dd.y) * minf(spd * delta, dist) + Vector3(sep.x, 0, sep.y) * delta
@@ -1302,7 +1361,7 @@ func roster() -> Array:
 		elif c["state"] == "camp":
 			doing = "at the rover's camp"
 		elif flown.has(n):
-			doing = "aboard the Brask"
+			doing = "aboard the ship"
 		elif o == "follow":
 			doing = "following you"
 		elif o == "hold":
@@ -1315,7 +1374,7 @@ func roster() -> Array:
 			doing = ("keeping the night watch" if n == _watch() else "resting by the ship") if night() else "waiting by the ship"
 		out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": doing}, n))
 	for a in ABOARD:
-		out.append(_with_role({"name": a[0], "role": a[1], "doing": "aboard the Brask"}, a[0].split(" ")[0]))
+		out.append(_with_role({"name": a[0], "role": a[1], "doing": "aboard the ship"}, a[0].split(" ")[0]))
 	return out
 
 

@@ -950,7 +950,7 @@ func _find_solids(again := false) -> void:
 	walk.find(centre, _solids)
 	walk.step(WALK_FIRST)
 	var side := V3PlanWalk.N * V3PlanWalk.CELL
-	_mat.set_shader_parameter("home", Vector4(main._ship_at.x, main._ship_at.z, 32.0, 19.0) if main._parked else Vector4.ZERO)
+	_mat.set_shader_parameter("home", Vector4(main._ship_at.x, main._ship_at.z, main.sk.plan.x, main.sk.plan.y) if main._parked else Vector4.ZERO)
 	_mat.set_shader_parameter("shut_rect", Vector4(walk.origin.x, walk.origin.y, side, side))
 
 

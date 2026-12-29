@@ -9,12 +9,13 @@ self.addEventListener('install', e => {
   self.skipWaiting();
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== 'hc-pieces').map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== 'hc-pieces' && !k.startsWith('hcv3-')).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (new URL(req.url).pathname.startsWith(new URL('./v3/', self.location).pathname)) return;   // Version 3 has its own worker and caches
   e.respondWith(caches.open(CACHE).then(async c => {
     const key = req.mode === 'navigate' ? new Request(new URL(req.url).pathname) : req;
     const net = fetch(req, { cache: 'no-cache' }).then(r => { if (r && r.ok) e.waitUntil(c.put(key, r.clone())); return r; });

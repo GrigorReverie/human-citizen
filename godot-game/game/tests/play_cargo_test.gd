@@ -37,7 +37,7 @@ func _has(items: Array, id: String) -> bool:
 	return false
 
 func _hold_spot() -> Vector2:
-	return Vector2(main._ship_at.x - 20.0, main._ship_at.z - 2.0)
+	return Vector2(main._ship_at.x + main.sk.hold.get_center().x, main._ship_at.z + 0.2)
 
 func _next() -> void:
 	stage += 1

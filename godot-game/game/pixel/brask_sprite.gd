@@ -15,7 +15,6 @@ const DATA := "res://pixel/ships/brask_fly.json"
 ## with this flying picture (made at lift-off, freed when she parks), so the pad and a walk in town never pay for it.
 ## Hysteresis: a lean shows past half of the baked angle and goes under 35 %.
 const LEAN_DATA := "res://pixel/ships/brask_lean.json"
-const LEAN_PACK := "brask_lean"
 const LEAN_IN := 0.5
 const LEAN_OUT := 0.35
 
@@ -154,10 +153,8 @@ func _process(delta: float) -> void:
 		elif not want and _hd:
 			_use(data)
 			_hd = false
-	var lb := lean_data.get_basename()
-	# (12-29: on the phone the leaning pictures come in a small pack of their own, asked for in the background soon after
-	# the start (valley_main _packs_ahead); until it is here she flies level)
-	if lean_data != "" and _ljs.is_empty() and OutfitPack.fetch(LEAN_PACK, lb + "_col.png"):
+	if lean_data != "" and _ljs.is_empty():
+		var lb := lean_data.get_basename()
 		_ljs = JSON.parse_string(FileAccess.get_file_as_string(lean_data))
 		_lcol = load(lb + "_col.png")
 		_lnh = load(lb + "_nh.png")
@@ -210,7 +207,11 @@ func _pick() -> Array:
 		h = fposmod(90.0 - h, 360.0)
 		flip = true
 	var i := clampi(roundi((h - 45.0) / step), 0, 16)
-	var s := set_name if set_name != "" else ("cruise" if gear > 0.5 else "hover")
+	var s := set_name
+	if s == "":
+		s = "cruise" if gear > 0.5 else "hover"
+		if _js["sets"].has("lift"):        # the Mule: legs and pods are drawn apart (hover, lift, swing, cruise)
+			s = "hover" if gear <= 0.5 else ("lift" if tilt > 0.7 else ("swing" if tilt > 0.3 else "cruise"))
 	if set_name == "" and lean_data != "":
 		lean = _lean_pick(s)
 		if lean != "":

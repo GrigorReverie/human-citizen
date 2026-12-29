@@ -330,7 +330,7 @@ func scan_life() -> Dictionary:
 	if not _signal():
 		return {"text": V3Cave.NO_SIGNAL}
 	if play.kit.pack.count("scanner") <= 0:
-		return {"text": "Needs the hand scanner. It is in the Brask's gear locker."}
+		return {"text": "Needs the hand scanner. It is in the ship's gear locker."}
 	var here := _here()
 	var animals := 0
 	var people := 0
@@ -358,7 +358,7 @@ func scan_focus() -> Dictionary:
 	if not _signal():
 		return {"text": V3Cave.NO_SIGNAL}
 	if play.kit.pack.count("scanner") <= 0:
-		return {"text": "Needs the hand scanner. It is in the Brask's gear locker."}
+		return {"text": "Needs the hand scanner. It is in the ship's gear locker."}
 	var here := _here()
 	var face: Vector2 = main.captain.facing
 	var found := []
@@ -404,7 +404,7 @@ func radar(rng := 300.0) -> Array:
 		for h in cr.herds:
 			add.call(h["centre"], "Shalebuck herd", "animal")
 	if main._parked:
-		add.call(Vector2(main._ship_at.x, main._ship_at.z), "Brask", "ship")
+		add.call(Vector2(main._ship_at.x, main._ship_at.z), main.sk.title, "ship")
 	var r = main.get("rover")
 	if r != null and not r.aboard:
 		add.call(Vector2(r.global_position.x, r.global_position.z), "Rover", "rover")
