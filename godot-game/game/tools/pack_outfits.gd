@@ -49,6 +49,16 @@ func _init() -> void:
 	_pack("captain_water", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.WATER)
 	for o in CaptainSprite.CREW_LOOKS:
 		_pack("water_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in WATER)
+	# townsfolk clothing (12-29): one pack per wardrobe, all its looks together
+	for home in FolkLooks.WARDROBE:
+		var name: String = FolkLooks.WARDROBE[home]["pack"]
+		var pk := PCKPacker.new()
+		pk.pck_start(out.path_join("outfit_%s.pck" % name))
+		var n := 0
+		for o in FolkLooks.of_home(home):
+			n += _add(pk, "res://people/captain/%s/" % o, func(_f: String): return true)
+		pk.flush()
+		print("OUTFITS PACKED " if n > 0 else "OUTFITS MISSING ", name, " ", n)
 	# the rover's close-up turns (12-24): only fetched when he zooms in on it
 	_pack("rover_hd", "res://pixel/ships/", out, func(f: String): return f.begins_with("burro_turns_hd_"))
 	quit()

@@ -6,6 +6,8 @@ extends Node3D
 ##             buildings north of the road open south onto it, so every leg is a straight N-S or E-W line)
 ##   loiter  - stands at a spot (cantina step, store front, under a road lamp), shifting and turning now and then
 ##   kneel   - a mechanic down on one knee at a machine
+## Clothes (12-29): each person has a home (HOME = this planet) and wears that home's own clothing, FolkLooks; the
+## recoloured body below is what they wear until the clothing pack has arrived, or with link folkwear=0.
 ## Everyone turns to look at the captain when he comes close, and walkers pause as he passes.
 ## Only made while the captain is within WAKE_R of the town; beyond it they sleep (hidden, no processing).
 
@@ -14,6 +16,14 @@ const CENTER := Vector2(108, -28)
 const LOOK_R := 7.0
 const HOLD_R := 5.0               # a walker he comes this close to waits for him (slice polish 12-21)
 const WALK := 1.25
+const HOME := "tessaly"
+## who wears what, by name (V3People gives the names, in the order they are cast here): neighbours never match
+const WEAR := {
+	"nadia": "a4", "halvar": "b1", "senna": "c2", "juno": "c3", "rhea": "c4", "wenna": "b4", "petr": "c1", "ama": "a2",
+	"lio": "a3", "doran": "a1", "teodor": "d1", "saba": "d2",
+	"marlo": "a3", "bex": "d2", "oren": "c1", "cass": "c4", "ivo": "d1", "tamsin": "a2", "gus": "b1", "yara": "a4",
+	"kofi": "a1", "ansel": "c1", "miri": "c2", "toby": "b1", "lena": "b4",
+}
 
 ## [skin, hair, jacket, trousers, harness] as painted (display space, about as bright as the captain's own
 ## clothes); alpha = how much replaces his.
@@ -34,12 +44,18 @@ var main: Node3D
 var folk: Array = []        # {node, cs, p: Vector2, role, legs: Array[Vector2], wait, face: Vector2, spot, look_t}
 var awake := false
 var _rng := RandomNumberGenerator.new()
+var _rng_wear := RandomNumberGenerator.new()      # its own dice, so the clothes never change where anyone walks
+var _worn := {}
+var _out_n := 0
+var _in_n := {}
+var _spare_n := 0
 var _spots: Array[Vector2] = []     # walkable stops: door steps north of the road + road points
 
 
 func setup(m: Node3D) -> void:
 	main = m
 	_rng.seed = 2207
+	_rng_wear.seed = 1229
 	var road_z: float = ValleyMap.ROAD_Z
 	for d in main.scatter.doors:
 		if d.z < road_z and _clear_south(d, road_z):   # north of the road, nothing in the way down to it
@@ -85,7 +101,7 @@ func setup(m: Node3D) -> void:
 				continue
 			var a := deg_to_rad(float(sp[3]))
 			var face := Vector2(cos(a), -sin(a))          # local y north = world -z
-			_add("inside", Vector2(at.x + float(sp[1]), at.z - float(sp[2])), face, LOOKS[(li * 3 + 1) % LOOKS.size()])
+			_add("inside", Vector2(at.x + float(sp[1]), at.z - float(sp[2])), face, LOOKS[(li * 3 + 1) % LOOKS.size()], b["id"])
 			folk[-1]["bld"] = bi
 			li += 1
 
@@ -118,7 +134,21 @@ func _make_extras() -> void:
 		folk[-1]["extra"] = true
 
 
-func _add(role: String, p: Vector2, face: Vector2, look: Array) -> void:
+## the name V3People will give whoever is made next ("" = nobody in particular)
+func _name_of(role: String, bld: String) -> String:
+	if role != "inside":
+		_out_n += 1
+		return V3People.OUTDOOR[_out_n - 1][0] if _out_n <= V3People.OUTDOOR.size() else ""
+	var k := int(_in_n.get(bld, 0))
+	_in_n[bld] = k + 1
+	var here: Array = V3People.INDOOR.get(bld, [])
+	if k < here.size():
+		return here[k][0]
+	_spare_n += 1
+	return V3People.SPARE[(_spare_n - 1) % V3People.SPARE.size()][0]
+
+
+func _add(role: String, p: Vector2, face: Vector2, look: Array, bld := "") -> void:
 	var n := Node3D.new()
 	n.name = "Folk%d" % folk.size()
 	add_child(n)
@@ -133,6 +163,11 @@ func _add(role: String, p: Vector2, face: Vector2, look: Array) -> void:
 		# a touch of per-person variety so two people in the same colours never read as twins
 		var v := _rng.randf_range(0.9, 1.1)
 		mat.set_shader_parameter(names[i], Vector4(c.r * v, c.g * v, c.b * v, c.a))
+	if str(main.get("opts").get("folkwear", "1")) != "0":
+		var who := _name_of(role, bld)
+		var w: String = FolkLooks.id(HOME, WEAR[who]) if WEAR.has(who) else FolkLooks.pick(HOME, _rng_wear, _worn)
+		_worn[w] = int(_worn.get(w, 0)) + 1
+		cs.set_meta("folk", w)
 	cs.facing = face
 	n.position = Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)
 	folk.append({"node": n, "cs": cs, "p": p, "role": role, "legs": [], "wait": _rng.randf_range(0.5, 6.0),

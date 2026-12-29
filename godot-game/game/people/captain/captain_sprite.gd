@@ -238,11 +238,35 @@ func _outfit_now() -> String:
 		if CREW_LOOKS.has(c) and OutfitPack.available(c) and _outfit_packed(c):
 			return c
 		return ""
+	if o == "" and has_meta("folk"):
+		# townsfolk in their own world's clothes (FolkLooks), one pack per wardrobe; until it is here: the recoloured body
+		var w := String(get_meta("folk"))
+		return w if _folk_here(w) else ""
 	if o == "" or not OUTFITS.has(o):
 		return ""
 	if not OutfitPack.available(o) or not _outfit_packed(o):
 		return ""
 	return o
+
+
+## is this look's pack here? asked by thirty people several times a frame, so the browser is only asked four times a second
+static var _folk_in := {}
+static var _folk_next := {}
+
+
+static func _folk_here(w: String) -> bool:
+	if _folk_in.has(w):
+		return _folk_in[w]
+	var pk := FolkLooks.pack_of(w)
+	var now := Time.get_ticks_msec()
+	if pk == "" or now < int(_folk_next.get(pk, 0)):
+		return false
+	if not OutfitPack.fetch(pk, DIR + w + "/idle_8_c.png"):
+		if OutfitPack.state(pk) != "ok":          # (here, but without this one look: the others need not wait)
+			_folk_next[pk] = now + 250
+		return false
+	_folk_in[w] = _outfit_packed(w)
+	return _folk_in[w]
 
 
 ## the hurt moves (limp, bad arm, bleeding, dizzy, tired, headache, sick) ride in a pack of their own on the phone
@@ -523,7 +547,7 @@ func _let_go(mv: String) -> void:
 	_sweep = now
 	for k in _tex.keys():
 		var gun := String(k).begins_with("guns/")
-		if not has_meta("crew") and not gun and not _gun_out and not k in WATER:
+		if not has_meta("crew") and not has_meta("folk") and not gun and not _gun_out and not k in WATER:
 			continue                     # the captain's own sheets stay; his weapon and water ones go once it is over
 		var keep := 8.0 if gun else 3.0 if _gun_out else 20.0
 		if k != mv and not String(k).ends_with("/idle") and k != "idle" and now - float(_used.get(k, 0.0)) > keep:
