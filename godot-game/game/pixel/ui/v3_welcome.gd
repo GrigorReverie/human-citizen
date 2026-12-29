@@ -76,6 +76,7 @@ var _body := Rect2()
 var _sheet_t := 0.0
 var _seen_touch := false
 var _walked := 0.0
+var _hid := false                 # the buttons are away because of the start screen
 var _ran := 0.0
 var _last := Vector3.INF
 var _run_t := 0.0
@@ -209,6 +210,7 @@ func _title() -> void:
 	_pic.visible = true
 	_pic_a = 1.0
 	hud.visible = false
+	_hid = true
 	_time_was = main.time_run
 	main.time_run = false
 	_save_was = main.play.save.on
@@ -348,7 +350,8 @@ func _process(delta: float) -> void:
 			_sweep(delta)
 			_pic.queue_redraw()
 		_:
-			if not hud.visible and main.play != null and not main.play.photo:
+			if _hid and main.play != null and not main.play.photo:     # only what this screen hid: the plan map and link hud=0 hide it too
+				_hid = false
 				hud.visible = true
 			if sheet == "":
 				_story(delta)
@@ -898,7 +901,7 @@ func _draw_tip() -> void:
 		if at != Vector2.ZERO:
 			var k := fmod(age, 1.2) / 1.2
 			c.draw_arc(at, r + pt * (2 + 12 * k), 0, TAU, 40, V3Style.a(V3Style.DAY_TEXT, 0.8 * (1.0 - k)), maxf(1.0, pt * 1.6), true)
-	if _tip == "" or hud.device.is_open() or hud.ring_open or hud.hidden_t > 0.0 or not hud.visible:
+	if _tip == "" or hud.device.is_open() or hud.ring_open or hud.hidden_t > 0.0 or not hud.visible or hud.talking():
 		return
 	var tw := V3Style.text_size(_tip, 14, 500).x
 	var h := pt * 44

@@ -50,6 +50,7 @@ var camp: V3Camp                      ## camps, the charging station, cooking (1
 var cave: V3Cave
 var props: V3Props
 var cargo: V3Cargo
+var surface: V3Surface         ## water, mud, wet and cold for everyone (12-29)
 var black_box: V3BlackBox
 var flags := {}                  ## story flags (kesh_home ...)
 var notes: Array = []            ## the last notices
@@ -64,7 +65,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "camp"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "camp", "surface"]
 var off := {}
 
 
@@ -124,7 +125,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	body = V3Body.new()
 	add_child(body)
 	body.setup(m, self)
-	wear = V3Wear.new()
+	wear = V3Wear.new() if m.sk.systems.is_empty() else V3ShipSys.new()
 	add_child(wear)
 	wear.setup(m, self)
 	ground = V3Ground.new()
@@ -154,6 +155,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	camp = V3Camp.new()
 	add_child(camp)
 	camp.setup(m, self)
+	surface = V3Surface.new()
+	add_child(surface)
+	surface.setup(m, self)
 	black_box = V3BlackBox.new()
 	black_box.play = self
 	add_child(black_box)
@@ -173,6 +177,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("cave", cave.save_state, cave.load_state)
 	save.register("props", props.save_state, props.load_state)
 	save.register("cargo", cargo.save_state, cargo.load_state)
+	save.register("surface", surface.save_state, surface.load_state)
 	save.register("roles", roles.save_state, roles.load_state)
 	save.register("story", story.save_state, story.load_state)
 	save.register("ideas", ideas.save_state, ideas.load_state)
@@ -392,6 +397,8 @@ func markers() -> Array:
 		out.append_array(cargo.markers())
 	if on("crew"):
 		out.append_array(crew.markers())
+	if on("wear") and wear.has_method("markers"):
+		out.append_array(wear.markers())           # her systems, each on its own spot
 	if on("kit"):
 		for km in kit.markers():
 			if km["key"] == "kit_brask":
@@ -434,7 +441,7 @@ func self_items() -> Array:
 
 
 ## hooks the valley asks every frame: walking pace from the load, no running when overloaded, kneel while working
-const _PACE := ["kit", "cargo", "body", "ground", "combat", "cave"]
+const _PACE := ["kit", "cargo", "body", "ground", "combat", "cave", "surface"]
 
 
 func speed_factor() -> float:
@@ -695,7 +702,7 @@ func press(id: String) -> String:
 		return cave.press(id)
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
-	if head in ["repair", "clean", "ship_lights"]:
+	if head in ["repair", "clean", "ship_lights", "sys"]:
 		return wear.press(id)
 	for k in ["kit_", "haz", "find:", "tool:", "tool_stop", "look:", "chalk", "beacon"]:
 		if id.begins_with(k):

@@ -5,9 +5,7 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
-uniform sampler2D hmap : filter_nearest, repeat_disable;     // the valley's height picture (ground.gdshader)
-uniform vec4 rect = vec4(-768.0, -768.0, 3072.0, 1536.0);
-uniform vec2 hrange = vec2(-20.0, 140.0);
+#include "res://pixel/land.gdshaderinc"
 global uniform sampler2D hf_top;
 global uniform vec4 hf_rect;
 global uniform vec4 hf_z;
@@ -38,17 +36,8 @@ float n3(vec3 p) {
 	return clamp(((nz(p.xy + p.z * vec2(0.23, 0.31)) + nz(p.zy + p.x * vec2(0.27, -0.19) + 0.4) + nz(p.xz + p.y * 0.2 + 0.7)) / 3.0 - 0.5) * 1.7 + 0.5, 0.0, 1.0);
 }
 
-float h_at(ivec2 p) {
-	ivec2 s = textureSize(hmap, 0);
-	vec4 c = texelFetch(hmap, clamp(p, ivec2(0), s - 1), 0);
-	return hrange.x + (c.r * 255.0 * 256.0 + c.g * 255.0) / 65535.0 * (hrange.y - hrange.x);
-}
-
 float land(vec2 xz) {
-	vec2 t = (xz - rect.xy) / rect.zw * vec2(textureSize(hmap, 0)) - 0.5;
-	ivec2 i = ivec2(floor(t));
-	vec2 f = t - floor(t);
-	return mix(mix(h_at(i), h_at(i + ivec2(1, 0)), f.x), mix(h_at(i + ivec2(0, 1)), h_at(i + ivec2(1, 1)), f.x), f.y);
+	return land_h(xz);              // the valley, or the wide land round it (pixel/land.gdshaderinc)
 }
 
 // something tall just upwind: the ground behind it lies in its lee

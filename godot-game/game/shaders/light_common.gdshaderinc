@@ -271,7 +271,7 @@ float hf_ray(vec3 p, vec3 L, float steps, out vec2 span) {
 		// steps bunch up near the surface (contact shadows stay crisp)
 		float e1 = t_end * pow((float(i) + 1.0) / steps, 1.6);
 		vec3 q = p + L * (0.5 * (e0 + e1));
-		float r = hf_block(q, p.y + L.y * e0, p.y + L.y * e1, 0.12 + 0.02 * e0);
+		float r = hf_block(q, p.y + L.y * e0, p.y + L.y * e1, 0.12 + 0.02 * e0 + hf_z.w);
 		if (r < -0.5) {
 			return 0.0;
 		}

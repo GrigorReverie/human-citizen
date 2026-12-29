@@ -63,6 +63,32 @@ const OUTPOST := Rect2(52, -66, 112, 74)
 const OUTPOST_Y := 1.0
 const ROAD_Z := -15.5
 
+## mud 0..1 on the low banks (12-29): slow water drops its silt on the inside of the creek's bends and round the seep
+## pool, so there it lies 1 to 4.5 m wide, with dry bank between. pixel/ground.gdshader (mud_k) draws the same shape:
+## change both. soaked = how wet rain has left the land (0..1): wider and more of it
+static func mud(x: float, z: float, soaked := 0.0) -> float:
+	var out := 0.0
+	var dz := z - creek_z(x)
+	if creek_on(x) and absf(dz) < 18.0:
+		var sd := signf(dz)
+		var bend := -(0.2035 * sin(x / 340.0 + 0.6) + sin(x / 97.0 + 2.0))
+		var patch := 0.55 * sd * bend + 0.5 * sin(x * 0.061 + 1.7 + sd * 2.0) + 0.35 * sin(x * 0.143 + sd)
+		out = _mud_band(absf(dz) - 7.5 - 2.0 * sin(x * 0.03), patch, soaked)
+	var px := x - POOL.x
+	var pz := z - POOL.y
+	var r := sqrt(px * px + pz * pz)
+	if r < 56.0:
+		var a := atan2(pz, px)
+		out = maxf(out, _mud_band(r - 46.0, 0.3 + 0.6 * sin(a * 3.0 + 1.0) + 0.3 * sin(a * 7.0), soaked))
+	return out
+
+
+static func _mud_band(e: float, patch: float, soaked: float) -> float:
+	var k := smoothstep(0.15, 0.55, patch + soaked * 0.5)
+	var w := lerpf(1.2, 4.5, k) + soaked
+	return k * (1.0 - smoothstep(w - 0.5, w + 1.0, e)) * smoothstep(-3.5, -2.0, e)
+
+
 var _n1 := FastNoiseLite.new()
 var _n2 := FastNoiseLite.new()
 
@@ -199,6 +225,56 @@ func bake(path_h: String, path_k: String) -> void:
 			ik.set_pixel(i, j, Color(forest_k(x, z), clampf(water(x, z) / 2.0, 0.0, 1.0), rock(x, z), path_k(x, z)))
 	ih.save_png(path_h)
 	ik.save_png(path_k)
+
+
+## The heights as they travel in the game's download (valley_h.bin): each texel holds only how far it is off the plane
+## through its three neighbours, which packs far smaller than the heights' own two bytes. Nothing is lost: unpack() gives
+## back every bit of valley_h.png (tools/pack_valley.gd writes it and checks that).
+static func pack(img: Image, path: String) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var src := img.duplicate() as Image
+	src.convert(Image.FORMAT_RG8)
+	var b := src.get_data()
+	var o := PackedByteArray()
+	o.resize(w * h * 3)
+	for j in h:
+		for i in w:
+			var at := func(a: int, c: int) -> int: return 0 if a < 0 or c < 0 else b[(c * w + a) * 2] * 256 + b[(c * w + a) * 2 + 1]
+			var r: int = (at.call(i, j) - at.call(i - 1, j) - at.call(i, j - 1) + at.call(i - 1, j - 1)) & 65535
+			if r > 32767:
+				r -= 65536
+			var z := r * 2 if r >= 0 else -r * 2 - 1
+			var k := (j * w + i) * 3
+			o[k] = z >> 8
+			o[k + 1] = z & 255
+	Image.create_from_data(w, h, false, Image.FORMAT_RGB8, o).save_webp(path + ".webp")
+	DirAccess.rename_absolute(path + ".webp", path)
+
+
+static func unpack(path: String) -> Image:
+	var d := Image.new()
+	d.load_webp_from_buffer(FileAccess.get_file_as_bytes(path))
+	d.convert(Image.FORMAT_RG8)
+	var w := d.get_width()
+	var h := d.get_height()
+	var b := d.get_data()
+	var row := PackedInt32Array()
+	row.resize(w)
+	var k := 0
+	for j in h:
+		var left := 0
+		var upleft := 0
+		for i in w:
+			var z := b[k] * 256 + b[k + 1]
+			var up := row[i]
+			left = ((z >> 1 if z & 1 == 0 else -((z + 1) >> 1)) + up + left - upleft) & 65535
+			upleft = up
+			row[i] = left
+			b[k] = left >> 8
+			b[k + 1] = left & 255
+			k += 2
+	return Image.create_from_data(w, h, false, Image.FORMAT_RG8, b)
 
 
 ## worn path: pad to creek, along the creek to the forest (people walk it)
