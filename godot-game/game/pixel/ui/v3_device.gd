@@ -1782,8 +1782,16 @@ func _draw_you(c: Control) -> void:
 		var v: Dictionary = main.ui_vitals() if main.has_method("ui_vitals") else {"health": 1.0, "oxygen": 1.0}
 		_bar(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), "health", "Health", v.get("health", 1.0), _health_col(float(v.get("health", 1.0))))
 		y += V3Style.pt(40)
-	y = _section(c, y + V3Style.pt(4), "Settings and test")
+	# 12-29: what a player sets is in SETTINGS; the test switches keep their own fold below it
+	y = _section(c, y + V3Style.pt(4), "Settings and help")
 	var rows: Array = main.ui_test_rows() if main.has_method("ui_test_rows") else []
+	if main.get("welcome") != null:
+		var fold: bool = main._you_open in ["w_test", "t_time", "t_storm"]
+		var tests := rows.filter(func(r): return not (String(r["id"]).begins_with("c_") or r["id"] in ["p_sound", "p_new"]))
+		rows = [{"id": "w_settings", "label": "Settings", "icon": "settings"}, {"id": "w_help", "label": "Ask the crew", "icon": "talk"},
+			{"id": "w_test", "label": "Test switches", "value": "Hide" if fold else "Show", "icon": "wrench"}]
+		if fold:
+			rows += tests
 	for it in rows:
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(36))), it.get("icon", "more"), it["label"], it.get("value", ""), it.get("id", ""))
 		y += V3Style.pt(41)
