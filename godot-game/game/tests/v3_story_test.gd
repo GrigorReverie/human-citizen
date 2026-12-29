@@ -189,6 +189,7 @@ func _process(_d):
 			ok(hud.talk.line.begins_with("Juno came past") and String(hud.talk.rows[0][2]) == "You did right by Juno", "Rhea heard about Juno: a new reply (%s)" % hud.talk.rows[0][1])
 			main.convo_say("tale:0:rhea")
 			ok(main.play.jobs.active.get("kind", "") == "find" and main.play.kit.pack.count("rope") + main.play.kit.rover_box.count("rope") >= 1, "she lends the rope and the job is his")
+			ok(main.play.jobs.heard, "the job knows where Kesh went")
 			hud.close_convo()
 			main.play.jobs.kesh["state"] = "follow"
 			(main.play.jobs.kesh["node"] as Node3D).global_position = main.play.people.pos_of(pr("rhea"))
