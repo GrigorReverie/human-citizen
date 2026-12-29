@@ -2,8 +2,9 @@ extends SceneTree
 ## Stills of the earlier versions' moves in Version 3 (12-29), captain and NPCs alike.
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 786x900 --fixed-fps 30 --path . -s res://tests/v3_moves_shots.gd -- out=/tmp/mv/shots only=talk
 var NAMES := ["talk", "hill", "hill_down", "down", "limp", "gestures", "rest", "carry", "rope", "crawl"]
+var face := Vector2(1, 0.2)
 const OPT := {"talk": {"at": "-70,70", "zoom": "9"}, "gestures": {"at": "-70,70", "zoom": "9"}, "hill": {"zoom": "11"}, "hill_down": {"zoom": "11"}, "down": {"at": "-70,70", "zoom": "9"},
-		"limp": {"dbg": "1", "at": "-70,70", "zoom": "9"}, "rest": {"at": "-70,70", "zoom": "9"}, "carry": {"at": "-70,70", "zoom": "9"}, "rope": {"zoom": "13"}, "crawl": {"zoom": "9"}}
+		"limp": {"time_run": "1", "at": "-70,70", "zoom": "9"}, "rest": {"at": "-70,70", "zoom": "9"}, "carry": {"at": "-70,70", "zoom": "9"}, "rope": {"zoom": "13"}, "crawl": {"zoom": "9"}}
 var out := "/tmp/mv/shots"
 var i := 0
 var f := 0
@@ -17,6 +18,8 @@ func _initialize() -> void:
 			out = a.substr(4)
 		if a.begins_with("only="):
 			NAMES = Array(a.substr(5).split(","))
+		if a.begins_with("ang="):
+			face = Vector2.from_angle(deg_to_rad(float(a.substr(4))))
 	DirAccess.make_dir_recursive_absolute(out)
 	_next()
 
@@ -181,7 +184,7 @@ func _process(_d) -> bool:
 					c2.set_meta("carrying", "x")
 					play.crew._hold_at["Odile"] = at(main.captain.position + Vector3(9, 0, 1.0))
 				if f > 30:
-					go(Vector2(1, 0.2), 0.5)
+					go(face, 0.5)
 				end = 60
 			"rope":
 				if f == 8:
