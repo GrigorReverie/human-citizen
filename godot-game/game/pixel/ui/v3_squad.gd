@@ -27,14 +27,16 @@ const ROES := ["hold", "return", "will"]
 const ROE_NAME := {"hold": "HOLD FIRE", "return": "RETURN FIRE", "will": "AT WILL"}
 ## Grigor 12-23 15:42Z: shouts that fit the moment; each keeps its own direction so a flick finds it without looking.
 ## [id, chip, his words]. Slot = place round the button: 0 regroup on him, 1 stay put / cover, 2 the special job, 3 the extra.
+## Grigor NOTE 12-26: "I want to always have the option to say to my squad mates to hold position and resume
+## following": every set starts ON ME (slot 0) and HOLD (slot 1).
 const SHOUT_SETS := {
-	"explore": [["onme", "ON ME", "On me!"], ["hold", "WAIT HERE", "Wait here."], ["scan", "SCAN HERE", "Kaia, scan here."], ["onguard", "ON GUARD", "On guard!"]],
+	"explore": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold here."], ["scan", "SCAN HERE", "Kaia, scan here."], ["onguard", "ON GUARD", "On guard!"]],
 	# Grigor 12-26 combat tidy (layout A): the fight's tactics live here now, not as separate buttons
-	"fight": [["fallback", "FALL BACK", "Fall back!"], ["cover", "TAKE COVER", "Take cover!"], ["target", "ATTACK", "On my target!"], ["flank", "FLANK", "Flank them!"], ["suppress", "SUPPRESS", "Suppress!"]],
-	"ride": [["onme", "ON ME", "On me!"], ["guard", "GUARD IT", "Guard her."], ["mount", "MOUNT UP", "Mount up!"], ["load", "LOAD UP", "Load up!"]],
-	"hurt": [["fallback", "FALL BACK", "Fall back!"], ["cover", "COVER US", "Cover us!"], ["medic", "MEDIC", "Medic!"], ["coverme", "COVER ME", "Cover me!"]],
+	"fight": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold there!"], ["target", "ATTACK", "On my target!"], ["flank", "FLANK", "Flank them!"], ["suppress", "SUPPRESS", "Suppress!"]],
+	"ride": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold here."], ["mount", "MOUNT UP", "Mount up!"], ["load", "LOAD UP", "Load up!"], ["guard", "GUARD IT", "Guard her."]],
+	"hurt": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold there!"], ["medic", "MEDIC", "Medic!"], ["cover", "COVER US", "Cover us!"]],
 	# by the parked Brask (Grigor 12-24 05:23Z): walk them aboard up the ramp, or bring them down it
-	"ship": [["onme", "ON ME", "On me!"], ["hold", "WAIT HERE", "Wait here."], ["board", "BOARD", "All aboard!"], ["spread", "SPREAD OUT", "Spread out!"]],
+	"ship": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold here."], ["board", "BOARD", "All aboard!"], ["spread", "SPREAD OUT", "Spread out!"]],
 	"shipin": [["onme", "ON ME", "On me!"], ["hold", "STAY ABOARD", "Stay aboard."], ["disembark", "DISEMBARK", "Everyone out!"], ["spread", "SPREAD OUT", "Spread out!"]],
 }
 var SHOUTS: Array = SHOUT_SETS["explore"]
@@ -825,6 +827,14 @@ func _shout_do(id: String, cr, cb, pl, m, fight: bool, cp: Vector3) -> String:
 			line = cr.disembark()
 			who = String(names[0]) if not names.is_empty() else ""
 		"onme":
+			# Grigor NOTE 12-26: the first ON ME after he placed them = they keep their place round him at his pace;
+			# ON ME again (nobody placed) = back into formation behind him
+			var kept: Array = cr.on_me_keep() if cr.has_method("on_me_keep") else []
+			if not kept.is_empty():
+				if fight:
+					cb.set_tactic("")
+				_who = String(kept[0])
+				return "Keeping our spots round you."
 			if not (cr.flown as Dictionary).is_empty() and m._parked:
 				cr.disembark()                    # aboard: ON ME brings them down the ramp to him
 			# Grigor NOTE 12-24 04:54Z: ON ME = they fall in behind him in a column, in his footsteps
