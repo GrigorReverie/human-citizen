@@ -25,7 +25,7 @@ const SNEAK := 2.1              ## crouched, on their way through a plan
 var main: Node3D
 var play: Node
 var orders := {}               ## name -> "follow" | "hold" | "come" | "ship" (absent = the rover's own)
-var flown := {}                ## name -> true while riding along in the Brask
+var flown := {}                ## name -> true while riding along in the ship
 var _hold_at := {}             ## name -> Vector3
 var _was_vis := true
 var _was_aboard := false
@@ -149,7 +149,7 @@ const VARY := {
 	"Area checked.": ["Area checked.", "Clear here.", "Nothing over here.", "My side's clear."],
 	"Taking cover.": ["Taking cover.", "Getting down!", "In cover.", "Down!"],
 	"Looking around.": ["Looking around.", "Checking it out.", "Having a look."],
-	"Heading back to the ship.": ["Heading back to the ship.", "Back to the Brask.", "Going back."],
+	"Heading back to the ship.": ["Heading back to the ship.", "Back to the ship.", "Going back."],
 	"Coming down.": ["Coming down.", "Out we go.", "Down the ramp."],
 	"On guard.": ["On guard.", "Watching my side.", "Eyes out.", "Got your back."],
 }
@@ -255,8 +255,8 @@ func _board_goal(n: String, nd: Node3D) -> Vector3:
 	if not main._parked:
 		return nd.global_position
 	var sl := float(SLOT.get(n, 0.0))
-	var foot: Vector3 = main._ship_at + Vector3(-35.0, 0, 3.6 + sl * 0.35)
-	var place: Vector3 = main._ship_at + Vector3(-18.0 + sl, 0, 1.5 + absf(sl) * 0.6)
+	var foot: Vector3 = main._ship_at + main.sk.crew_foot + Vector3(0, 0, sl * (0.35 if main.sk.id == "brask" else 0.2))
+	var place: Vector3 = main._ship_at + _hold_spot(n)
 	var here := Vector2(nd.global_position.x, nd.global_position.z)
 	var st := int(_boarding.get(n, 0))
 	if st == 0 and (here.distance_to(Vector2(foot.x, foot.z)) < 1.8 or main.in_ship(nd.global_position) != ""):
@@ -267,12 +267,21 @@ func _board_goal(n: String, nd: Node3D) -> Vector3:
 	if st == 1 and here.distance_to(Vector2(place.x, place.z)) < 1.4:
 		flown[n] = true                # in her hold: aboard
 		nd.visible = false
-		act[n] = "aboard the Brask"
+		act[n] = "aboard the ship"
 		_boarding.erase(n)
 		return nd.global_position
 	var g: Vector3 = place if st == 1 else foot
 	g.y = main.ground.height_at(g.x, g.z)
 	return g
+
+
+## their place in the hold: the Brask's row on the floor, or a jump seat (sk.crew_at)
+func _hold_spot(n: String) -> Vector3:
+	var at: Array = main.sk.crew_at
+	if at.is_empty():
+		var sl := float(SLOT.get(n, 0.0))
+		return Vector3(-18.0 + sl, 0, 1.5 + absf(sl) * 0.6)
+	return at[maxi(SLOT.keys().find(n), 0) % at.size()]
 
 
 ## everyone aboard steps out: from the hold, down the ramp, to him
@@ -282,7 +291,7 @@ func disembark() -> String:
 	var k := 0
 	for n in flown.keys():
 		var nd := node_of(n)
-		var p: Vector3 = main._ship_at + Vector3(-20.0 + k * 1.3, 0, 2.0 + (k % 2) * 1.4)
+		var p: Vector3 = main._ship_at + (Vector3(-20.0 + k * 1.3, 0, 2.0 + (k % 2) * 1.4) if main.sk.id == "brask" else _hold_spot(n))
 		nd.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
 		nd.visible = true
 		order(n, "follow")
@@ -304,7 +313,7 @@ func left_outside() -> Array:
 
 
 func _ramp(n: String) -> Vector3:
-	var p: Vector3 = main._ship_at + Vector3(-31.0, 0, 3.0 + float(SLOT.get(n, 0.0)) * 1.4)
+	var p: Vector3 = main._ship_at + main.sk.foot + Vector3(-1.0 if main.sk.id != "brask" else 3.0, 0, float(SLOT.get(n, 0.0)) * 1.4)
 	p.y = main.ground.height_at(p.x, p.z)
 	return p
 
@@ -409,7 +418,7 @@ func _process(delta: float) -> void:
 			if orders[n] in ["follow", "ship"] and not flown.has(n) and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
 				flown[n] = true
 				node_of(n).visible = false
-				act[n] = "aboard the Brask"
+				act[n] = "aboard the ship"
 	_was_vis = cap.visible
 	# his pace (Grigor 12-21: they should run when he runs and walk as slow as he walks, without stop-start)
 	var cp := cap.global_position
@@ -1239,7 +1248,7 @@ func roster() -> Array:
 		elif c["state"] == "camp":
 			doing = "at the rover's camp"
 		elif flown.has(n):
-			doing = "aboard the Brask"
+			doing = "aboard the ship"
 		elif o == "follow":
 			doing = "following you"
 		elif o == "hold":
@@ -1252,7 +1261,7 @@ func roster() -> Array:
 			doing = ("keeping the night watch" if n == _watch() else "resting by the ship") if night() else "waiting by the ship"
 		out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": doing}, n))
 	for a in ABOARD:
-		out.append(_with_role({"name": a[0], "role": a[1], "doing": "aboard the Brask"}, a[0].split(" ")[0]))
+		out.append(_with_role({"name": a[0], "role": a[1], "doing": "aboard the ship"}, a[0].split(" ")[0]))
 	return out
 
 

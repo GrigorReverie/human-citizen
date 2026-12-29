@@ -72,6 +72,11 @@ func _init() -> void:
 			var d: Dictionary = ships[id]
 			lib["pieces"][id] = d
 			lib["atlases"][id] = {"col": "res://pixel/ships/%s_col.png" % id, "nh": "res://pixel/ships/%s_nh.png" % id, "size": [d["rect"][2], d["rect"][3]]}
+	# the Mule (blender/pixel_ships/mule.py): her parked poses and her cutaway
+	if FileAccess.file_exists("res://pixel/ships/mule_pieces.json"):
+		var mu: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/mule_pieces.json"))
+		lib["pieces"].merge(mu["pieces"], true)
+		lib["atlases"].merge(mu["atlases"], true)
 	for a in lib["atlases"]:
 		var m := ShaderMaterial.new()
 		m.shader = SHADER_CUT if str(a).ends_with("_cut") else SHADER

@@ -48,7 +48,7 @@ var night := 0.0
 var folk: Node3D
 var _fly_focus: Node3D        # where the flying ship really is (the camera follows it; the ship picture is drawn nearer the camera)
 var ship_grow := 1.0
-const FLY_VIEW := 200.0         # m of view height at take-off (on foot it is ~50)
+var sk: ShipKind = null         # the ship he flies: all her numbers (pixel/ship_kind.gd; link ship=brask = the Brask)
 var hour := 19.2
 var time_run := true
 const RUN_V := 4.0                # his run, m/s (Grigor 12-23 NOTE "running seems too fast": was 5.0)
@@ -108,6 +108,10 @@ var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.
 
 func _ready() -> void:
 	_read_opts()
+	sk = ShipKind.by_id(str(opts.get("ship", "mule")))
+	if not sk.here():                # her pictures ride in their own small pack on the phone: the Mule until they're here
+		_sk_wait = sk
+		sk = ShipKind.mule()
 	var pre_save := PixelPlay.pre_load(opts, get_tree())   # a saved game fills at= / t= / rover_at= (pixel/play/play_save.gd)
 	_setup_input()
 	_env = Environment.new()
@@ -203,7 +207,8 @@ func _ready() -> void:
 	# sun shadows (still live: they move with the sun, the ship, the people), lighter contact shade
 	var cl := 1.0 if opts.get("clean", "1") == "1" else 0.0     # Grigor 12-21 15:13Z liked the sharp shadows: on by default (clean=0 = soft)
 	RenderingServer.global_shader_parameter_set("px_clean", Vector4(cl, cl, cl, 0.0))
-	_glow_fixed = scatter.fixed(true)
+	_glow_fixed = scatter.fixed(false)
+	_set_parked_picture_at(_ship_at)
 	# test stills: link props=id@x,z[@k[@f]];... sets library pieces down on the ground (shadow examples)
 	if opts.has("props"):
 		pieces.begin_chunk("demo")
@@ -607,10 +612,10 @@ func _shared(delta: float) -> void:
 	# the parked ship: red nav lights at the pod tips, the open ramp glowing warm
 	if _parked and (play == null or play.ship_lights()):
 		var s := _ship_at
-		for o in [Vector3(20, 9, 13), Vector3(20, 9, -13), Vector3(-16, 9, 13), Vector3(-16, 9, -13)]:
-			lamps.append([at.distance_to(s + o), [s + o, Color(1.0, 0.12, 0.08) * 1.4 * night, 7.0, 0.0]])
+		for o in sk.nav:
+			lamps.append([at.distance_to(s + o[0]), [s + o[0], (Color(1.0, 0.12, 0.08) if o[1] else Color(0.10, 1.0, 0.25)) * 1.4 * night, 7.0 if sk.id == "brask" else 3.0, 0.0]])
 		if ramp_open:
-			lamps.append([at.distance_to(s), [s + Vector3(-27, 1.5, 3), Color(1.0, 0.7, 0.35) * 2.2 * maxf(night, 0.15), 14.0, 0.02]])
+			lamps.append([at.distance_to(s), [s + sk.ramp_glow, Color(1.0, 0.7, 0.35) * 2.2 * maxf(night, 0.15), sk.glow_r, 0.02]])
 	if play:
 		for l in play.lamps():
 			lamps.append([at.distance_to(l[0]), l])
@@ -794,13 +799,15 @@ func _take_off(now := false) -> void:
 	else:
 		ship = BraskSprite.new()
 		ship.pieces = pieces
+		ship.data = sk.fly
 		if opts.get("lean", "1") != "0":       # her lean shows (12-25 "the 3D and the inertia"); link lean=0 = level only
-			ship.lean_data = BraskSprite.LEAN_DATA
-	ship.name = "Brask"
+			ship.lean_data = sk.lean
+	ship.name = sk.title
 	ship.solid_below = -1000.0       # no walk collision while she flies (the pixel valley walks on the picture's outline)
 	ship.merge_static = opts.get("merge", "1") != "0"   # parts that keep still draw as a few merged meshes (~300 draws down to ~10)
 	add_child(ship)
 	core = FlightCore.new()
+	core.P = sk.profile()
 	core.ground = func(x: float, z: float) -> float: return ground.height_at(x, z)
 	core.s2g = func(v: Vector2) -> Vector2:
 		var r := Vector3(rig.camera.global_basis.x.x, 0, rig.camera.global_basis.x.z).normalized()
@@ -839,8 +846,12 @@ func _take_off(now := false) -> void:
 	# ceiling is FLY_CEIL in FLIGHT, HOVER_CEIL in HOVER. Link fast=0 = the old numbers.
 	if opts.get("fast", "1") == "1":
 		core.P.flight_top = FLY_TOP
-		core.P.flight_acc = 5.6
-		core.P.turn_hi = 0.34
+		core.P.flight_acc = 5.6 if sk.id == "brask" else 8.5
+		core.P.turn_hi = 0.34 if sk.id == "brask" else 0.5
+	if sk.id != "brask":                  # a small ship answers sooner (V1's Mule), still with a little weight in the lift
+		core.P.spool = 0.35
+		core.P.v_gain = 3.0
+		core.P.min_lift = -0.6
 	ship.tilt = 1.0                   # she lifts off on her pods pointing down (hover); they follow the flight model
 	ship.set_tilt_goal(1.0)
 	_gear_up = false
@@ -849,14 +860,17 @@ func _take_off(now := false) -> void:
 	core.y = _ship_at.y
 	core.h = 0.0
 	core.vy_goal = 6.0
-	if rover != null and not rover.aboard and in_ship(rover.position) == "hold":
+	if rover != null and not rover.aboard and sk.rover_fits and in_ship(rover.position) == "hold":
 		_rover_hold = [rover.position - _ship_at, rover.heading]     # she carries it: gone with her, back on landing
 		rover.visible = false
 		rover.process_mode = Node.PROCESS_MODE_DISABLED
 		rover.position = Vector3(0, -500, 0)
 	_parked = false
 	_landing = false
-	_set_parked_picture(false)
+	_stand_up()
+	pieces.drop_chunk("ship")        # Grigor 12-21 NOTE: "I took off and it left a copy of my ship on the ground"
+	_pose = ""
+	hf.mark_dirty()
 	captain.visible = false
 	cs.visible = false
 	if _fly_focus == null:
@@ -924,18 +938,19 @@ func _pad_target():
 	return ValleyMap.pad_under(core.pos)
 
 
-## what stops the Brask setting down at xz (her hull outline, nose east: x -30..30, z -24..21), or "" if it is open
+## what stops her setting down at xz (her hull outline, nose east: sk.half), or "" if it is open
 func land_blocked(at: Vector2) -> String:
 	if at.length() < ValleyMap.PAD_R * 0.5:
 		return ""                     # the pad is made for her
-	if ValleyMap.BUTTE.grow(4.0).intersects(Rect2(at.x - 30.0, at.y - 24.0, 60.0, 45.0)) or at.distance_to(ValleyMap.MESA) < 75.0:
+	var hr := Rect2(sk.half.position + at, sk.half.size)
+	if ValleyMap.BUTTE.grow(4.0).intersects(hr) or at.distance_to(ValleyMap.MESA) < 45.0 + sk.half.size.x * 0.5:
 		return "rock under her"
 	var gy := ground.height_at(at.x, at.y)
 	var lo := gy
 	var hi := gy
-	for ix in range(-6, 7):
-		for iz in range(-5, 5):
-			var p := Vector3(at.x + ix * 5.0, 0.0, at.y + iz * 5.0)
+	for ix in int(hr.size.x / sk.step) + 1:
+		for iz in int(hr.size.y / sk.step) + 1:
+			var p := Vector3(hr.position.x + ix * sk.step, 0.0, hr.position.y + iz * sk.step)
 			p.y = ground.height_at(p.x, p.z)
 			lo = minf(lo, p.y)
 			hi = maxf(hi, p.y)
@@ -945,12 +960,12 @@ func land_blocked(at: Vector2) -> String:
 			if play != null and play.props != null:
 				# her belly clears small stones and her gear straddles them: only big rocks and machines stop her
 				for e in play.props.near(Vector2(p.x, p.z), 8.0):
-					if e["cls"] != "brush" and e["cls"] != "cactus" and (float(e["h"]) >= 2.0 or float(e["r"]) >= 2.5) \
+					if e["cls"] != "brush" and e["cls"] != "cactus" and (float(e["h"]) >= sk.rock_h or float(e["r"]) >= sk.rock_r) \
 							and Vector2(p.x, p.z).distance_to(e["pos"]) < float(e["r"]) + 1.0:
 						return "rocks under her"
 			if not scatter.cave_walkable(p.x, p.z):
 				return "rock under her"
-	if hi - lo > 6.0:
+	if hi - lo > sk.rise:
 		return "too steep"
 	return ""
 
@@ -1024,15 +1039,6 @@ func pilot_off(by_stick: bool) -> void:
 	core.take_pilot(false)
 	core.dest = null
 	hud.say(ship, "Ines", "Your ship, captain." if by_stick else "She's yours.", 3.0)
-
-
-func _set_parked_picture(on: bool) -> void:
-	# the parked ship picture lives in the fixed chunk (on the pad) or its own "ship" chunk (landed anywhere else):
-	# rebuild without it. Grigor 12-21 NOTE: "I took off and it left a copy of my ship on the ground" (the "ship"
-	# chunk of a landing away from the pad was never dropped)
-	pieces.drop_chunk("fixed")
-	pieces.drop_chunk("ship")
-	_glow_fixed = scatter.fixed(on)
 
 
 func _fly_step(delta: float) -> void:
@@ -1117,7 +1123,7 @@ func _fly_step(delta: float) -> void:
 	_gear_and_pods(delta)
 	var gy2 := ground.height_at(core.pos.x, core.pos.y)
 	flight.alt = core.y - gy2
-	var true_at := Vector3(core.pos.x, core.y - 1.0, core.pos.y)
+	var true_at := Vector3(core.pos.x, core.y + sk.fly_dy, core.pos.y)
 	_fly_focus.position = true_at
 	# Grigor 12-19 23:54Z: the ship must stay modest on screen so he can see around; the view widens as he climbs (the
 	# V2 zoom-with-altitude). Going up reads from the land shrinking below and her shadow drifting away from her.
@@ -1133,11 +1139,11 @@ func _fly_step(delta: float) -> void:
 	var spd := core.speed()
 	# flight view: about 200 m tall at take-off (the 58 m ship about two thirds of a phone's width, eased in over ~2 s),
 	# then out with speed and height as in V2
-	var fly_view := FLY_VIEW / maxf(rig._goal, 10.0)
+	var fly_view := sk.view / maxf(rig._goal, 10.0)
 	# (12-25 faster + higher: the speed part stops growing at the old top speed and above 400 m the view widens only a
 	# little more, so the land streamed round her and the phone's load stay about what they were at 400 m)
 	var hi_k := 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0 + 2.0 * clampf(flight.alt - 400.0, 0.0, 800.0) / 800.0
-	rig.boost = fly_view * (1.0 + 2.5 * minf(spd, 140.0) / 120.0 + hi_k) * fly_zoom
+	rig.boost = fly_view * (1.0 + sk.speed_view * minf(spd, 140.0) / 120.0 + hi_k) * fly_zoom
 	rig.tier_boost = 1.0 + hi_k
 
 
@@ -1236,7 +1242,7 @@ func _oval_levels(cv: Image, sx: float, sz: float) -> Array:
 func _shadow_card() -> void:
 	if not _ss_ready:
 		_ss_ready = true
-		var top: Dictionary = pieces.piece("brask_landed").get("top", {})
+		var top: Dictionary = pieces.piece(sk.pic).get("top", {})
 		if top.is_empty():
 			return
 		var hb: Image = (load(top["img"]) as Texture2D).get_image()
@@ -1245,7 +1251,7 @@ func _shadow_card() -> void:
 		hb.convert(Image.FORMAT_RGBA8)
 		var sx: float = top["size"][0]
 		var sz: float = top["size"][1]
-		_ss_size = maxf(sx, sz) + 24.0                     # room for the blur
+		_ss_size = maxf(sx, sz) + sk.shadow_pad                     # room for the blur
 		var ppm := float(hb.get_width()) / sx
 		var n := int(nearest_po2(int(_ss_size * ppm)))
 		var cv := Image.create(n, n, false, Image.FORMAT_RGBA8)
@@ -1279,12 +1285,12 @@ func _shadow_card() -> void:
 		ss_strength = 0.0
 		return
 	var sizes: Array = get_meta("ss_sizes")
-	var sp: Vector3 = _fly_focus.global_position + Vector3(0, 1.0, 0) if _fly_focus else ship.global_position
-	var base := sp.y - 1.0
+	var sp: Vector3 = _fly_focus.global_position if _fly_focus else ship.global_position
+	var base := sp.y                          # (her picture's origin; for the Brask 1 m under her gear, as it always was)
 	var gy := ground.height_at(sp.x, sp.z)
 	var L := _sun
 	L.y = maxf(L.y, 0.2)
-	var mid := base + 6.0
+	var mid := base + sk.shadow_mid
 	var c := sp - L * ((mid - gy) / L.y)
 	c.y = gy
 	var hx := Vector3(cos(core.h), 0, -sin(core.h))      # the card's local x (its picture's u)
@@ -1293,7 +1299,7 @@ func _shadow_card() -> void:
 	RenderingServer.global_shader_parameter_set("ss_c", Vector4(c.x, c.y, c.z, _ss_size))
 	RenderingServer.global_shader_parameter_set("ss_r", Vector4(hx.x, hx.y, hx.z, sizes[0]))
 	RenderingServer.global_shader_parameter_set("ss_u", Vector4(-hz.x, -hz.y, -hz.z, sizes[1]))
-	RenderingServer.global_shader_parameter_set("ss_z", Vector4(0.0, 1.0, base, base + 24.0))
+	RenderingServer.global_shader_parameter_set("ss_z", Vector4(0.0, 1.0, base, base + sk.shadow_top))
 	var strength := lerpf(1.0, 0.55, clampf(alt / 300.0, 0.0, 1.0))
 	var blend := clampf(alt / 120.0, 0.0, 1.0)
 	if opts.get("shfade", "1") != "0":
@@ -1313,7 +1319,7 @@ func _shadow_card() -> void:
 		RenderingServer.global_shader_parameter_set("ss_u", Vector4(-hz.x, -hz.y, -hz.z, (lv[j] as Texture2D).get_width()))
 		strength = lerpf(1.0, 0.55, pow(clampf((alt - 8.0) / 700.0, 0.0, 1.0), 0.8))
 	ss_strength = strength
-	RenderingServer.global_shader_parameter_set("ss_ship", Vector4(ship.global_position.x, ship.global_position.z, 50.0 * ship_grow, 2.0 + smoothstep(12.0, 120.0, alt) if opts.get("shfade", "1") != "0" else 1.0))
+	RenderingServer.global_shader_parameter_set("ss_ship", Vector4(ship.global_position.x, ship.global_position.z, sk.shadow_r * ship_grow, 2.0 + smoothstep(12.0, 120.0, alt) if opts.get("shfade", "1") != "0" else 1.0))
 	RenderingServer.global_shader_parameter_set("ss_on", Vector4(strength, blend, 0.25, 1.0))
 
 
@@ -1328,8 +1334,8 @@ func _touch_down(gy: float) -> void:
 		_hand = ship
 		_hand_t = 0.0
 		ship.set_process(false)
-		if pieces.mats.has("brask_landed"):
-			(pieces.mats["brask_landed"] as ShaderMaterial).set_shader_parameter("fade_k", 0.001)
+		if pieces.mats.has(sk.pic_atlas):
+			(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 0.001 if sk.id == "brask" else 1.0)
 	else:
 		ship.queue_free()
 	ship = null
@@ -1340,7 +1346,14 @@ func _touch_down(gy: float) -> void:
 	_pad_snap = false
 	flight.phase = "ground"
 	flight.alt = 0.0
-	# the picture is drawn at the pad's own anchor; move the anchor with the ship
+	_shut_k = 1.0                    # down with the ramp shut and the pods still pointing down; then they swing level
+	_pods_k = 1.0
+	_pods_goal = 0.0
+	if not steps:
+		_shut_k = 0.0
+		_pods_k = 0.0
+		if sk.id != "brask":
+			ramp_open = true
 	_set_parked_picture_at(_ship_at)
 	if _rover_hold != null and rover != null:
 		rover.position = _ship_at + _rover_hold[0]
@@ -1349,7 +1362,7 @@ func _touch_down(gy: float) -> void:
 		rover.visible = true
 		rover.process_mode = Node.PROCESS_MODE_INHERIT
 		_rover_hold = null
-	captain.position = _ship_at + Vector3(-34, 0, 3)
+	captain.position = _ship_at + sk.foot
 	captain.position.y = ground.height_at(captain.position.x, captain.position.z)
 	rig.boost = 1.0
 	rig.tier_boost = 1.0
@@ -1363,6 +1376,7 @@ func _touch_down(gy: float) -> void:
 		# he stays in his seat: LIFT OFF again, or GET OUT (the ramp comes down)
 		aboard_parked = true
 		engines_on = true
+		_sit()
 		rig.target = captain
 		return
 	captain.visible = true
@@ -1385,8 +1399,8 @@ func _handover(delta: float) -> void:
 	var k := clampf(_hand_t / HAND_S, 0.0, 1.0)
 	if is_instance_valid(_hand) and _hand.get("_mat") is ShaderMaterial:
 		(_hand.get("_mat") as ShaderMaterial).set_shader_parameter("fade_k", 1.0 - k)
-	if pieces.mats.has("brask_landed"):
-		(pieces.mats["brask_landed"] as ShaderMaterial).set_shader_parameter("fade_k", maxf(k, 0.001))
+	if pieces.mats.has(sk.pic_atlas):
+		(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", maxf(k, 0.001) if sk.id == "brask" else 1.0)      # (the Mule's two pictures line up: hers stands whole under the one that goes)
 	if k >= 1.0:
 		_hand_done()
 
@@ -1395,18 +1409,126 @@ func _hand_done() -> void:
 	if _hand != null and is_instance_valid(_hand):
 		_hand.queue_free()
 	_hand = null
-	if pieces != null and pieces.mats.has("brask_landed"):
-		(pieces.mats["brask_landed"] as ShaderMaterial).set_shader_parameter("fade_k", 1.0)
+	if pieces != null and pieces.mats.has(sk.pic_atlas):
+		(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 1.0)
 
 
+## her parked picture stands in its own chunk wherever she is (it was built into the pad's fixed chunk before, and every
+## take-off and landing rebuilt all of that)
 func _set_parked_picture_at(p: Vector3) -> void:
-	pieces.drop_chunk("fixed")
-	_glow_fixed = scatter.fixed(false)
+	_pose = sk.pose(_shut_k, _pods_k)
 	pieces.drop_chunk("ship")
 	pieces.begin_chunk("ship")
-	pieces.add("brask_landed", p, 1.0)
+	pieces.add(_pose, p, 1.0)
 	pieces.end_chunk()
 	hf.mark_dirty()
+	_place_room()
+
+
+# --- the parts that move while she stands: the ramp folds up and down, the pods swing (a few drawn steps each)
+const PODS_S := 1.4
+var _pose := ""
+var _sk_wait: ShipKind = null        # another ship asked for (link ship=brask), her pictures still on the way
+var _shut_k := 0.0                   # 0 ramp down .. 1 shut
+var _pods_k := 0.0                   # 0 pods level .. 1 pointing down
+var _pods_goal := 0.0
+
+
+func _pose_tick(delta: float) -> void:
+	if _sk_wait != null and _parked and captain.visible and _auto.is_empty() and in_ship(captain.position) == "" and _sk_wait.here():
+		sk = _sk_wait
+		_sk_wait = null
+		_ss_ready = false
+		scatter.inside.erase(_room)
+		_room = {}
+		_set_parked_picture_at(_ship_at)
+		_unstick()
+	if not _parked or _pose == "":
+		return
+	var want_open: bool = _ramp_want if _ramp_move > 0.0 else ramp_open
+	_shut_k = move_toward(_shut_k, 0.0 if want_open and _pods_k <= 0.0 else 1.0, delta / RAMP_TIME)
+	if _shut_k >= 1.0:
+		_pods_k = move_toward(_pods_k, _pods_goal, delta / PODS_S)
+	var p := sk.pose(_shut_k, _pods_k)
+	if p == _pose:
+		return
+	_pose = p
+	pieces.drop_chunk("ship")
+	pieces.begin_chunk("ship")
+	pieces.add(p, _ship_at, 1.0)
+	pieces.end_chunk()
+
+
+# --- her room (pixel/walk_in.gd shows it): the roof and near wall lift off while he is inside
+var _room := {}
+
+
+func _place_room() -> void:
+	if sk.cut == "" or scatter == null:
+		return
+	if _room.is_empty():
+		_room = {"id": "ship", "ship": true, "spec": {"lamps": sk.lamps}, "zoom": sk.room_zoom}
+	_room["cut"] = sk.cut
+	_room["p"] = _ship_at
+	var o := Vector2(_ship_at.x, _ship_at.z)
+	_room["rect"] = Rect2(sk.room.position + o, sk.room.size)
+	_room["enter"] = Rect2(sk.enter.position + o, sk.enter.size)
+	if not scatter.inside.has(_room):
+		scatter.inside.append(_room)
+
+
+## is her room on show? While he is in it; seated, only once her ramp and pods have stopped (they move on the outside)
+func ship_room_on(cp: Vector2) -> bool:
+	if not _parked or _room.is_empty():
+		return false
+	if aboard_parked:
+		return _ramp_move <= 0.0 and _pods_k <= 0.0 and _pods_goal <= 0.0
+	return (_room["enter"] as Rect2).has_point(cp) and _pods_k <= 0.0
+
+
+## which cutaway: with the ramp down or shut
+func ship_cut() -> String:
+	return sk.cut_shut if _shut_k > 0.5 and sk.cut_shut != "" else sk.cut
+
+
+# --- in his seat: the parked ship shows him at the controls. The game counts him as aboard (captain.visible false),
+# so his picture moves over to a spot of its own
+var _seat: Node3D = null
+
+
+func _sit() -> void:
+	captain.visible = false
+	if sk.seat == null:
+		cs.visible = false
+		return
+	var at: Vector3 = _ship_at + (sk.seat as Vector3)
+	captain.position = Vector3(at.x, _ship_at.y + sk.floor_y, at.z)
+	if _seat == null:
+		_seat = Node3D.new()
+		_seat.name = "PilotSeat"
+		add_child(_seat)
+	_seat.position = Vector3(at.x, _ship_at.y + sk.floor_y + (sk.seat as Vector3).y, at.z)
+	if cs.get_parent() == captain:
+		captain.remove_child(cs)
+		_seat.add_child(cs)
+	cs.facing = Vector2(1, 0)
+	captain.facing = cs.facing
+	_seat_tick(0.0)
+
+
+func _stand_up() -> void:
+	if _seat != null and cs.get_parent() == _seat:
+		_seat.remove_child(cs)
+		captain.add_child(cs)
+	cs.visible = captain.visible
+
+
+func _seat_tick(delta: float) -> void:
+	if _seat == null or cs.get_parent() != _seat:
+		return
+	cs.visible = aboard_parked and walk_in != null and walk_in.is_inside("ship")
+	if cs.visible:
+		cs.drive(delta, 0.0, 1)
 
 
 # ------------------------------------------------------------------ walking
@@ -1468,7 +1590,7 @@ func _walk(delta: float) -> void:
 			cs.facing = ld
 			captain.facing = ld
 	# in her hold the whole hull hides him: a stronger, cooler ghost so he is easy to find on the cream paint
-	var aboard_ship := in_ship(captain.position) == "hold"
+	var aboard_ship := sk.cut == "" and in_ship(captain.position) == "hold"
 	if aboard_ship != _ghost_ship:
 		_ghost_ship = aboard_ship
 		cs._gmat.set_shader_parameter("ghost", Color(0.50, 0.74, 1.0) if aboard_ship else Color(0.86, 0.93, 1.0))
@@ -1528,48 +1650,24 @@ func _trapped(p: Vector3) -> bool:
 # ------------------------------------------------------------------ the parked Brask's ramp + hold (Grigor 12-20:
 # "I can't seem to go up the ramp or get the rover inside"). She always lands nose east, so these are plain boxes
 # round her (ship-local x east, z south). The ramp in her picture comes down off her stern on the starboard half.
-const SHIP_FLOOR := 2.4                     # the hold floor over the pad
-const RAMP_X := Vector2(-32.3, -27.0)       # foot .. hinge
-const RAMP_Z := Vector2(0.5, 7.5)
-const HOLD := Rect2(-27.0, -5.0, 21.0, 12.0)   # x -27 .. -6, z -5 .. 7 (the cargo hold, stern to the power room)
 var _ghost_ship := false
 var _rover_hold = null                      # [local offset, heading] while the rover rides in the hold
 
 
-## "ramp", "hold" or "" for a ground point round the parked ship
+## "ramp", "hold", "cabin" or "" for a ground point round the parked ship
 func in_ship(p: Vector3) -> String:
-	if not _parked:
-		return ""
-	var lx := p.x - _ship_at.x
-	var lz := p.z - _ship_at.z
-	if HOLD.has_point(Vector2(lx, lz)):
-		return "hold"
-	if lx >= RAMP_X.x and lx < RAMP_X.y and lz >= RAMP_Z.x and lz <= RAMP_Z.y:
-		return "ramp"
-	return ""
+	return sk.zone(p.x - _ship_at.x, p.z - _ship_at.z) if _parked else ""
 
 
 ## on the ramp's side edge where it stands more than 0.6 m off the ground (wheels and feet go up its middle)
 func _ramp_edge(p: Vector3) -> bool:
-	if in_ship(p) != "ramp":
-		return false
-	var lz := p.z - _ship_at.z
-	var up := SHIP_FLOOR * (p.x - _ship_at.x - RAMP_X.x) / (RAMP_X.y - RAMP_X.x)
-	return up > 0.6 and (lz - RAMP_Z.x < 0.7 or RAMP_Z.y - lz < 0.7)
+	return _parked and sk.ramp_edge(p.x - _ship_at.x, p.z - _ship_at.z)
 
 
 ## the ramp + hold floor height at (x, z), or NAN (PixelGround.overlay: the captain, the rover and every step rule
 ## walk on it like ground)
 func _ship_floor(x: float, z: float) -> float:
-	if not _parked:
-		return NAN
-	var lx := x - _ship_at.x
-	var lz := z - _ship_at.z
-	if HOLD.has_point(Vector2(lx, lz)):
-		return _ship_at.y + SHIP_FLOOR
-	if lx >= RAMP_X.x and lx < RAMP_X.y and lz >= RAMP_Z.x and lz <= RAMP_Z.y:
-		return _ship_at.y + SHIP_FLOOR * (lx - RAMP_X.x) / (RAMP_X.y - RAMP_X.x)
-	return NAN
+	return _ship_at.y + sk.floor_at(x - _ship_at.x, z - _ship_at.z) if _parked else NAN
 
 
 ## at start: a captain standing where he can't be (an old save, a hull that landed on him) steps to the nearest free
@@ -1578,12 +1676,12 @@ func _unstick() -> void:
 	if not captain.visible or not _trapped(captain.position):
 		return
 	var c := captain.position
-	if _parked and Vector2(c.x - _ship_at.x, c.z - _ship_at.z).length() < 45.0:
-		var rp := _ship_at + Vector3(-31.5, 0.0, 4.5)          # out by the ramp, where he steps off her
+	if _parked and Vector2(c.x - _ship_at.x, c.z - _ship_at.z).length() < sk.near + 5.0:
+		var rp := _ship_at + (sk.foot if sk.id != "brask" else Vector3(-31.5, 0.0, 4.5))          # out by the ramp, where he steps off her
 		rp.y = ground.height_at(rp.x, rp.z)
 		if not _trapped(rp):
 			captain.position = rp
-			print("V3: captain started inside the Brask, moved out to the ramp")
+			print("V3: captain started inside the ship, moved out to the ramp")
 			return
 	for ri in range(1, 90):
 		var r := ri * 1.5
@@ -1677,11 +1775,16 @@ func _solid(p: Vector3) -> bool:
 		return true                       # rocks, trunks and cacti (pixel/play/v3_props.gd)
 	var spots := [["brask_wreck", Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y)]]
 	if _parked:
-		spots.append(["brask_landed", _ship_at])
+		spots.append([sk.pic, _ship_at])
 	for sp in spots:
-		if sp[0] == "brask_landed" and in_ship(p) == "ramp" and not ramp_open:
+		var zn := in_ship(p) if sp[0] == sk.pic else ""
+		if zn == "ramp" and not ramp_open:
 			return true                   # the ramp's up: her stern is shut
-		if sp[0] == "brask_landed" and in_ship(p) != "":
+		if zn != "" and not sk.rover_fits and rover != null and rover._checking:
+			return true                   # the Burro is wider than this hold
+		if zn != "":
+			if sk.blocked(p.x - _ship_at.x, p.z - _ship_at.z):
+				return true               # her furniture and door frames
 			if _ramp_edge(p):
 				return true               # the ramp's raised side edges: a drop, not a slope to drive up
 			continue                      # up her ramp and in the hold: the hold's own walls are the hull round it
@@ -1708,6 +1811,8 @@ func _process(delta: float) -> void:
 	_handover(delta)
 	_keys()
 	_ramp_tick(delta)
+	_pose_tick(delta)
+	_seat_tick(delta)
 	_rook_wp_tick()
 	if ctl:
 		ctl.pre(delta)
@@ -1828,10 +1933,10 @@ func _auto_step(delta: float) -> void:
 func _round_ship(to: Vector3) -> Array:
 	var out: Array = []
 	var c := captain.position - _ship_at
-	if c.x > -31.0:                         # not on the ramp side: go round her nose or tail first
+	if c.x > -sk.round.x:                   # not on the ramp side: go round her nose or tail first
 		var side := 1.0 if c.z >= 0.0 else -1.0
-		out.append({"k": "walk", "to": _ship_at + Vector3(c.x, 0, 34.0 * side)})
-		out.append({"k": "walk", "to": _ship_at + Vector3(-36.0, 0, 30.0 * side)})
+		out.append({"k": "walk", "to": _ship_at + Vector3(c.x, 0, maxf(sk.round.z, absf(c.z) if sk.id != "brask" else 0.0) * side)})
+		out.append({"k": "walk", "to": _ship_at + Vector3(-sk.round.y, 0, (sk.round.z if sk.id != "brask" else 30.0) * side)})
 	out.append({"k": "walk", "to": to})
 	return out
 
@@ -1850,7 +1955,7 @@ func ramp_toggle(open = null) -> void:
 	var want: bool = (not ramp_open) if open == null else bool(open)
 	if want == ramp_open:
 		return
-	_ramp_move = RAMP_TIME
+	_ramp_move = RAMP_TIME + (_pods_k * PODS_S if want else 0.0)      # the pods swing level first
 	if not want:
 		ramp_open = false               # going up: shut at once (nobody steps on); coming down: open once it's down
 	hud_say("Ramp coming down." if want else "Ramp coming up.")
@@ -1873,19 +1978,23 @@ func board_ship() -> void:
 	if not ramp_open:
 		ramp_toggle(true)               # she lowers it for him; he walks up once it's down
 		_auto_what = "Ramp coming down"
-		_auto = [{"k": "wait", "dur": RAMP_TIME + 0.1}, {"k": "call", "fn": func(): _auto.clear(); board_ship()}]
+		_auto = [{"k": "wait", "dur": _ramp_move + 0.1}, {"k": "call", "fn": func(): _auto.clear(); board_ship()}]
 		return
-	var foot := _ship_at + Vector3(-34.0, 0, 3.0)
-	var top := _ship_at + Vector3(-23.0, 0, 3.0)
-	top.y = ground.height_at(top.x, top.z) + 2.4
 	_auto_what = "Boarding"
-	_auto = _round_ship(foot)
-	_auto.append({"k": "move", "to": top, "dur": 6.5, "spd": 1.7})
+	if in_ship(captain.position) in ["hold", "cabin"]:
+		_auto = []                      # he is already inside: on to the seat
+	else:
+		var top := _ship_at + sk.ramp_top
+		top.y = ground.height_at(top.x, top.z)
+		if sk.id == "brask":
+			top.y += sk.floor_y
+		_auto = _round_ship(_ship_at + sk.foot) if in_ship(captain.position) != "ramp" else []
+		_auto.append({"k": "move", "to": top, "dur": sk.ramp_s, "spd": 1.7})
+	_auto.append_array(_to_seat())
 	if steps:
 		_auto.append({"k": "call", "fn": func():
-			captain.visible = false
-			cs.visible = false
 			aboard_parked = true
+			_sit()
 			engines_on = false
 			hud_say("Aboard. Engines cold.")})
 		return
@@ -1895,6 +2004,42 @@ func board_ship() -> void:
 		hud_say("Engines spooling up")})
 	_auto.append({"k": "wait", "dur": 1.6})
 	_auto.append({"k": "call", "fn": func(): _take_off()})
+
+
+## from wherever he stands inside, through her rooms to the pilot's seat (and the same way back out)
+func _to_seat() -> Array:
+	var out := []
+	if sk.seat == null:
+		return out
+	var lx := captain.position.x - _ship_at.x if in_ship(captain.position) in ["hold", "cabin"] else -99.0
+	for w in sk.way:
+		if (w as Vector3).x > lx + 0.1:
+			out.append({"k": "walk", "to": _ship_at + (w as Vector3), "spd": 2.3})
+	var st: Vector3 = _ship_at + (sk.seat as Vector3)
+	st.y = ground.height_at(st.x, st.z) + (sk.seat as Vector3).y
+	out.append({"k": "move", "to": st, "dur": 0.8, "spd": 0.6, "stance": 1})
+	return out
+
+
+## STEPS: up out of the seat, and he is free to walk about inside her
+func stand_up() -> void:
+	if not aboard_parked or sk.seat == null or auto_busy() or _ramp_move > 0.0:
+		return
+	aboard_parked = false
+	engines_on = false
+	_leave_seat()
+	_auto_what = "Getting up"
+
+
+func _leave_seat() -> void:
+	var at: Vector3 = _ship_at + (sk.seat as Vector3)
+	captain.visible = true
+	_stand_up()
+	captain.position = Vector3(at.x, _ship_at.y + sk.floor_y + (sk.seat as Vector3).y, at.z)
+	rig.target = captain
+	var by: Vector3 = _ship_at + (sk.way[-1] as Vector3)
+	by.y = _ship_at.y + sk.floor_y
+	_auto = [{"k": "move", "to": by, "dur": 0.8, "spd": 0.6}]
 
 
 ## STEPS: the engines spool (a moment), then she is ready to lift
@@ -1926,9 +2071,21 @@ func lift_off() -> void:
 	if ramp_open:
 		ramp_toggle(false)               # up before she lifts
 		_auto_what = "Ramp coming up"
-		_auto = [{"k": "wait", "dur": RAMP_TIME + 0.1}, {"k": "call", "fn": func(): _take_off()}]
+		_auto = [{"k": "wait", "dur": _ramp_move + 0.1}]
+	if sk.pod_pics.is_empty():
+		if _auto.is_empty():
+			_take_off()
+		else:
+			_auto.append({"k": "call", "fn": func(): _take_off()})
 		return
-	_take_off()
+	# her pods swing down, then she lifts on them
+	if _auto.is_empty():
+		_auto_what = "Pods down"
+	_auto.append({"k": "call", "fn": func():
+		_auto_what = "Pods down"
+		_pods_goal = 1.0})
+	_auto.append({"k": "wait", "dur": PODS_S + 0.1})
+	_auto.append({"k": "call", "fn": func(): _take_off()})
 
 
 func _names(a: Array) -> String:
@@ -1944,11 +2101,20 @@ func get_out() -> void:
 	if not ramp_open:
 		ramp_toggle(true)                # the ramp comes down first, then he walks down it
 		_auto_what = "Ramp coming down"
-		_auto = [{"k": "wait", "dur": RAMP_TIME + 0.1}, {"k": "call", "fn": func(): _auto.clear(); get_out()}]
+		_auto = [{"k": "wait", "dur": _ramp_move + 0.1}, {"k": "call", "fn": func(): _auto.clear(); get_out()}]
 		return
 	aboard_parked = false
 	engines_on = false
-	captain.position = _ship_at + Vector3(-34, 0, 3)
+	if sk.seat != null:
+		# out of the seat, back through her rooms and down the ramp
+		_leave_seat()
+		_auto_what = "Getting out"
+		for i in range(sk.way.size() - 2, -1, -1):
+			_auto.append({"k": "walk", "to": _ship_at + (sk.way[i] as Vector3), "spd": 2.3})
+		_auto.append({"k": "walk", "to": _ship_at + sk.ramp_top, "spd": 2.3})
+		_auto.append({"k": "walk", "to": _ship_at + sk.foot, "spd": 1.9})
+		return
+	captain.position = _ship_at + sk.foot
 	captain.position.y = ground.height_at(captain.position.x, captain.position.z)
 	captain.visible = true
 	cs.visible = true
@@ -1970,8 +2136,9 @@ func gear_toggle() -> void:
 
 ## after landing: the ramp comes down and he walks down it (from halfway up, so he is soon on the ground)
 func _ramp_down() -> void:
-	var mid := _ship_at + Vector3(-27.0, 0, 3.0)
-	mid.y = ground.height_at(mid.x, mid.z) + 1.3
+	_stand_up()
+	var mid := _ship_at + Vector3(sk.ramp_x.y, 0, sk.foot.z)
+	mid.y = ground.height_at(mid.x, mid.z) + (1.3 if sk.id == "brask" else 0.0)
 	var foot := captain.position
 	captain.position = mid
 	_auto = [{"k": "move", "to": foot, "dur": 4.0, "spd": 1.7}]
@@ -2232,7 +2399,7 @@ func _cap2() -> Vector2:
 
 
 func _near_ship() -> bool:
-	return _parked and captain.visible and _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) < 40.0
+	return _parked and captain.visible and _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) < sk.near
 
 
 func _near_rover() -> bool:
@@ -2261,6 +2428,8 @@ func ui_actions() -> Array:
 			out.append({"id": "step_engines", "label": "Spool up", "icon": "bolt", "main": true})
 		out.append({"id": "step_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else ("Ramp up" if ramp_open else "Ramp down"),
 			"icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
+		if sk.seat != null:
+			out.append({"id": "step_stand", "label": "Stand up", "icon": "up"})
 		out.append({"id": "step_out", "label": "Get out", "icon": "exit"})
 		return out
 	if rover and rover.aboard:
@@ -2280,7 +2449,7 @@ func ui_actions() -> Array:
 		return out
 	var ns := _near_ship()
 	var nr := _near_rover()
-	var ship_first: bool = ns and (not nr or _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) - 25.0 < _cap2().distance_to(Vector2(rover.position.x, rover.position.z)))
+	var ship_first: bool = ns and (not nr or _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) - sk.near * 0.62 < _cap2().distance_to(Vector2(rover.position.x, rover.position.z)))
 	if ns and ship_first:
 		out.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
 	if nr:
@@ -2453,10 +2622,10 @@ func ui_press(id: String) -> void:
 		return
 	match id:
 		"fly":
-			if _near_ship() or flight.phase == "ground" and _parked and _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) < 40.0:
+			if _near_ship() or flight.phase == "ground" and _parked and _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) < sk.near:
 				board_ship()
 			else:
-				hud.toast("Walk to the Brask first")
+				hud.toast("Walk to the ship first")
 		"land":
 			_land()
 		"step_engines":
@@ -2465,6 +2634,8 @@ func ui_press(id: String) -> void:
 			engines(false)
 		"step_lift":
 			lift_off()
+		"step_stand":
+			stand_up()
 		"step_out":
 			get_out()
 		"step_ramp", "ship_ramp":
@@ -2554,7 +2725,7 @@ func ui_press(id: String) -> void:
 		"time":
 			_next_time()
 		"look_ship":
-			hud.say(captain, "", "Fifty-eight metres of tired Brask. She'll fly.", 4.0, "thought")
+			hud.say(captain, "", sk.look, 4.0, "thought")
 		"ship_lights":
 			if play:
 				_play_press("ship_lights")
@@ -2585,7 +2756,7 @@ func ui_targets() -> Array:
 	if flight.phase == "ground" and captain.visible:
 		out.append({"id": "captain", "at": captain.global_position + Vector3(0, 0.9, 0), "r": 36.0})
 	if _parked and flight.phase == "ground":
-		out.append({"id": "ship", "at": _ship_at + Vector3(0, 4, 0), "r": 70.0})
+		out.append({"id": "ship", "at": _ship_at + Vector3(0, sk.mid, 0), "r": sk.tap_r})
 	elif flight.phase == "air" and _fly_focus != null:
 		out.append({"id": "ship", "at": _fly_focus.global_position, "r": 60.0})
 	if rover and (not rover.aboard or flight.phase == "ground"):
@@ -2607,7 +2778,7 @@ func target_at(id: String) -> Vector3:
 		return Vector3(sp.x, ground.height_at(sp.x, sp.y), sp.y)
 	match id:
 		"ship":
-			return _fly_focus.global_position if flight.phase == "air" and _fly_focus != null else _ship_at + Vector3(0, 4, 0)
+			return _fly_focus.global_position if flight.phase == "air" and _fly_focus != null else _ship_at + Vector3(0, sk.mid, 0)
 		"rover":
 			return rover.global_position if rover else captain.global_position
 	return captain.global_position
@@ -2618,13 +2789,13 @@ func target_name(id: String) -> String:
 		var m := _marker(id.substr(2))
 		var nm := String(m.get("title", m.get("name", "")))
 		if nm == "":
-			nm = {"kit_brask": "Brask", "kit_rover": "Burro", "job_board": "Job board", "camp": "Camp", "cave_pit": "The pit", "scour_stash": "Scour camp"}.get(String(m.get("key", "")), "")
+			nm = {"kit_brask": sk.title, "kit_rover": "Burro", "job_board": "Job board", "camp": "Camp", "cave_pit": "The pit", "scour_stash": "Scour camp"}.get(String(m.get("key", "")), "")
 		if nm == "" and not (m.get("items", []) as Array).is_empty():
 			nm = String(m["items"][0][0]).capitalize()
 		return nm
 	if id.begins_with("spot:"):
 		return "Here"
-	return {"captain": "You", "ship": "Brask", "rover": "Burro"}.get(id, id)
+	return {"captain": "You", "ship": sk.title, "rover": "Burro"}.get(id, id)
 
 
 ## "spot:<x>:<z>" (and "spot:<verb>:<x>:<z>") -> the land point
@@ -2817,7 +2988,7 @@ func ui_tap(p: Vector2) -> void:
 			return                               # picked: tap the land to send them, him to call them, hold for more
 		_crew_line(who, best)
 	else:
-		var lines := ["Pad fees went up again.", "You off the Brask? Good-looking ship.", "Cantina's open till the generator quits.",
+		var lines := ["Pad fees went up again.", "You off the %s? Good-looking ship." % sk.title, "Cantina's open till the generator quits.",
 			"Don't camp in the wash after rain.", "Haulers don't come through like they used to.", "Water's sweet up by the forest.",
 			"Seen the crows over the north rim? Something's dead out there."]
 		hud.say(best, "", lines[(int(best.get_instance_id()) + Time.get_ticks_msec() / 4000) % lines.size()], 4.0)

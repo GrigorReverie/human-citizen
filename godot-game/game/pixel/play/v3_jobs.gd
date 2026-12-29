@@ -319,7 +319,7 @@ func markers() -> Array:
 	if active.is_empty() or not main.captain.visible:
 		return out
 	var cp := _cap2()
-	var ramp: Vector3 = main._ship_at + Vector3(-30.0, 1.0, 3.0)
+	var ramp: Vector3 = main._ship_at + main.sk.store
 	match active["kind"]:
 		"haul":
 			pass     # the crates carry their own rings (V3Cargo.markers): pick up, stow, hand over, hire hands

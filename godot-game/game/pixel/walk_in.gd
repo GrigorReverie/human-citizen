@@ -56,6 +56,10 @@ func lamps() -> Array:
 		return []
 	var out := []
 	var at: Vector3 = c["p"]
+	if c.has("ship"):                    # her own light strips: cool in the hold, warm in the cabin
+		for l in c["spec"]["lamps"]:
+			out.append([Vector3(at.x + float(l[0]), at.y + float(l[2]), at.z - float(l[1])), Color(l[4], l[5], l[6]) * 0.9 * float(l[3]) * fade, 5.0, 0.0, true])
+		return out
 	if c.has("cave"):
 		# the cave's own glow (fungus, crystals): coloured, soft, from the layout's origin at the slot mouth
 		var o: Vector3 = c["o"]
@@ -76,7 +80,7 @@ func _process(delta: float) -> void:
 		return
 	var list: Array = main.scatter.inside
 	var want := -1
-	if main.captain.visible and main._parked:
+	if (main.captain.visible or main.aboard_parked) and main._parked:
 		var cp := Vector2(main.captain.global_position.x, main.captain.global_position.z)
 		for i in list.size():
 			if _in(list[i], cp, -0.1):
@@ -85,6 +89,8 @@ func _process(delta: float) -> void:
 		# stay inside while on the threshold (no flicker in the doorway)
 		if want < 0 and cur >= 0 and cur < list.size() and _in(list[cur], cp, 0.5):
 			want = cur
+	if cur >= 0 and cur < list.size() and list[cur].has("ship") and want == cur and _cut_on != "" and _cut_on != main.ship_cut():
+		_show_cut(list[cur])                    # her ramp has folded: the cutaway with it up (or down)
 	if want != cur:
 		fade = maxf(fade - delta / FADE, 0.0)
 		if fade < 1.0:
@@ -94,14 +100,7 @@ func _process(delta: float) -> void:
 			var was_cave := not current().is_empty() and current().has("cave")
 			cur = want
 			if cur >= 0:
-				var b: Dictionary = list[cur]
-				var sh: bool = main.pieces.shadows
-				# the cave casts its cut walls into the height buffer (the torch throws wall shadows); rooms do not
-				main.pieces.shadows = b.has("cave")
-				main.pieces.begin_chunk("walkin")
-				main.pieces.add(b["cut"], b["p"], 1.0)
-				main.pieces.end_chunk()
-				main.pieces.shadows = sh
+				_show_cut(list[cur])
 			if was_cave or (cur >= 0 and list[cur].has("cave")):
 				main.hf.mark_dirty()
 			_mist(cur >= 0 and list[cur].has("cave"))
@@ -126,7 +125,7 @@ func _process(delta: float) -> void:
 			_pinch_k = 1.0
 		elif _goal_set > 0.0 and absf(rg._goal - _goal_set) > 0.01:
 			_pinch_k *= rg._goal / _goal_set
-		var base := lerpf(_goal0, _goal0 * ZOOM_IN, fade)
+		var base := lerpf(_goal0, _goal0 * float(current().get("zoom", ZOOM_IN)), fade)
 		var g := clampf(base * _pinch_k, rg.zoom_min, rg.zoom_max)
 		_pinch_k = g / base
 		rg._goal = g
@@ -135,6 +134,21 @@ func _process(delta: float) -> void:
 		main.rig._goal = _goal0
 		_goal0 = -1.0
 		_goal_set = -1.0
+
+
+var _cut_on := ""             # the cutaway piece on show
+
+
+func _show_cut(b: Dictionary) -> void:
+	_cut_on = main.ship_cut() if b.has("ship") else str(b["cut"])
+	var sh: bool = main.pieces.shadows
+	# the cave casts its cut walls into the height buffer (the torch throws wall shadows); rooms do not
+	main.pieces.shadows = b.has("cave")
+	main.pieces.drop_chunk("walkin")
+	main.pieces.begin_chunk("walkin")
+	main.pieces.add(_cut_on, b["p"], 1.0)
+	main.pieces.end_chunk()
+	main.pieces.shadows = sh
 
 
 ## the cave's still air: slow pale mist lying low on the floor, drifting through the torch and the fungus light
@@ -217,6 +231,8 @@ func _outside_shown(on: bool) -> void:
 
 ## is the point inside this building's room (grown by g metres)? Round rooms (the dome) test their radius.
 func _in(b: Dictionary, cp: Vector2, g: float) -> bool:
+	if b.has("ship"):
+		return main.ship_room_on(cp)
 	if b.has("cave"):
 		return main.scatter.in_cave(cp.x, cp.y, g)
 	if b.has("round"):

@@ -20,7 +20,7 @@ class_name V3Roles
 
 const ROSTER := {
 	"Ines": {"full": "Ines Varga", "role": "Pilot", "skill": "pilot", "dept": "Flight",
-		"does": "Flies the Brask, flies her to your marker, picks safe landing spots, reads the weather.",
+		"does": "Flies the ship, flies her to your marker, picks safe landing spots, reads the weather.",
 		"backup": "Navigator", "backup_skill": "navigator", "backup_does": "Plots routes, keeps the charts, reads the ship's scan.",
 		"item": "map case", "away": false, "field": "orbital mechanics"},
 	"Tomas": {"full": "Tomas Brell", "role": "Engineer", "skill": "engineer", "dept": "Engineering",
@@ -29,7 +29,7 @@ const ROSTER := {
 		"item": "driving gloves", "away": false, "field": "plasma and power"},
 	"Odile": {"full": "Odile Marr", "role": "Loadmaster", "skill": "loadmaster", "dept": "Cargo",
 		"does": "Loads and unloads cargo, works the ramp and tie-downs, carries heavy loads, rigs ropes in the field.",
-		"backup": "Relief pilot", "backup_skill": "pilot", "backup_does": "Flies the Brask if Ines is down or off watch.",
+		"backup": "Relief pilot", "backup_skill": "pilot", "backup_does": "Flies the ship if Ines is down or off watch.",
 		"item": "flight helmet", "away": true, "field": "materials"},
 	"Mira": {"full": "Mira Castell", "role": "Field specialist", "skill": "field", "dept": "Expedition",
 		"does": "Checks suits and air, reads hazards like bad air and spores, knows what's safe to touch or eat.",
@@ -477,7 +477,7 @@ func _carry(n: String, t: Dictionary, delta: float) -> void:
 			task.erase(n)
 			play.crew.orders[n] = "come"
 			_say(n, "%s is aboard and resting. Coming back to you." % dn)
-			play.note("Odile got %s back to the Brask." % dn)
+			play.note("Odile got %s back to the ship." % dn)
 
 
 # ------------------------------------------------------------------ Rook brings the rover (on his order)
