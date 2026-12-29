@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/swim_8_c.png-0a1895e5bff23d1808fa9f3c8406cb48
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
