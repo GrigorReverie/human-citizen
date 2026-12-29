@@ -101,6 +101,9 @@ func _process(_d):
 		return finish()
 	match seq:
 		0:
+			if mini(root.size.x, root.size.y) < 1000:
+				ok(false, "this window is too small for the touches: run it at 1179x2556 (or 2556x1179) with dpr=3")
+				return finish()
 			snap("title"); go(1, 100)
 		1:
 			ok(w.phase == "title" and not hud.visible, "the start screen is up and the buttons are away")
@@ -168,19 +171,20 @@ func _process(_d):
 		13:
 			tap(sp(w._rhea().global_position + Vector3(0, 0.9, 0))); go(14, 60)
 		14:
-			ok(not hud.convo.is_empty(), "Rhea talks"); snap("talk")
+			ok(hud.talking(), "Rhea talks"); snap("talk")
 			go(15, 5)
 		15:
 			var pick := -1
-			var items: Array = hud.convo.get("items", [])
-			for i in items.size():
-				if String(items[i][1]).contains("work") or String(items[i][1]).contains("job") or String(items[i][1]).contains("take") or String(items[i][1]).contains("deal"):
+			var said: Array = hud.talk.rows.map(func(e): return String(e[1]))
+			for i in said.size():
+				if ["We'll go", "I'll take it", "work"].any(func(k): return said[i].contains(k)):
 					pick = i
 					break
 			if main.play.jobs.active.is_empty():
-				if pick >= 0 and guard % 60 == 1:
-					print("chip ", items.map(func(e): return e[0]))
-					tap(hud._chip_rects[pick].get_center())
+				hud.talk.t = 1000.0               # the whole line is up
+				if pick >= 0 and guard % 60 == 5:
+					print("says ", said[pick])
+					tap(hud.talk.row_rects()[pick].get_center())
 			else:
 				ok(main.play.jobs.active["kind"] == "find", "the Kesh job is his"); go(16, 60)
 		16:
@@ -263,6 +267,10 @@ func _process(_d):
 	return false
 
 func finish() -> bool:
+	if w.phase == "off" and seq in [31, 43]:
+		hud.visible = false
+		w._process(0.03)
+		ok(not hud.visible, "whoever else hides the buttons keeps them hidden (plan map, link hud=0)")
 	print("RESULT %d failed, video %d MB, static %d MB" % [fails, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, OS.get_static_memory_peak_usage() / 1048576])
 	quit(1 if fails else 0)
 	return true

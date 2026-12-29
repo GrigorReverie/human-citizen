@@ -11,7 +11,7 @@ const TILES := [["walk", "Tap to walk", "Left thumb to walk"], ["run", "Tap twic
 ## strip: x, y, frame w, h, frames, foot x, foot y
 const CAP := {"idle": [0, 164, 12, 27, 7, 6, 24], "walk": [86, 164, 20, 28, 12, 10, 23], "run": [328, 164, 22, 28, 8, 11, 23]}
 const RHEA := [506, 164, 12, 27, 7, 6, 24]
-const SHIP := Rect2(0, 200, 182, 129)
+const SHIP := Rect2(0, 200, 111, 105)        # the Mule
 const W := 200.0                   # the views' own size; everything below is in these pixels
 const H := 160.0
 
@@ -105,9 +105,9 @@ func draw(c: CanvasItem, r: Rect2, id: String, main) -> void:
 				var up := 14.0 * smoothstep(0.2, 0.9, u)
 				var sh := PackedVector2Array()
 				for i in 24:
-					sh.append(r.position + (Vector2(88, 92) + Vector2(cos(TAU * i / 24.0) * 50.0, sin(TAU * i / 24.0) * 20.0)) * k)
+					sh.append(r.position + (Vector2(88, 92) + Vector2(cos(TAU * i / 24.0) * 40.0, sin(TAU * i / 24.0) * 17.0)) * k)
 				c.draw_colored_polygon(sh, Color(0.35, 0.16, 0.12, 0.34 - 0.008 * up))
-				c.draw_texture_rect_region(_tex, Rect2(r.position + Vector2(18, 30 - up) * k, SHIP.size * 0.7 * k), SHIP)
+				c.draw_texture_rect_region(_tex, Rect2(r.position + (Vector2(88, 74 - up) - SHIP.size * 0.5) * k, SHIP.size * k), SHIP)
 			var bp := r.position + Vector2(168, 128) * k
 			c.draw_circle(bp, pt * 18, V3Style.AMBER_DOWN if u < 0.2 else V3Style.AMBER)
 			V3Style.caps_fit(c, Vector2(bp.x - pt * 17, bp.y + V3Style.pt(V3Style.size_of(10)) * 0.36), id, 10, V3Style.SMOKE, pt * 34, 700)

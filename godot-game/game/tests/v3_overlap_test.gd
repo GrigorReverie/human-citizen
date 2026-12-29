@@ -95,9 +95,10 @@ func _process(_d):
 		"ship":
 			if el == 120:
 				ok(not main.rover.aboard, "out of the rover")
-				main.captain.position = Vector3(-30, main.ground.height_at(-30, 6), 6)
+				var rp: Vector3 = main.play.kit.ramp()      # whichever ship is on the pad
+				main.captain.position = Vector3(rp.x, main.ground.height_at(rp.x, rp.z + 3.0), rp.z + 3.0)
 			if el == 180:
-				check("on foot by the Brask")
+				check("on foot by the ship")
 				if main.ui_actions().any(func(a): return a["id"] == "fly"):
 					main.ui_press("fly")
 			if main.get("aboard_parked") and el > 190 and not main.engines_on and stage == "ship":
@@ -105,7 +106,7 @@ func _process(_d):
 				main.ui_press("step_engines")
 				_go("spool")
 			elif el > 30 * 45:
-				ok(false, "boarded the Brask")
+				ok(false, "boarded the ship")
 				_go("end")
 		"spool":
 			if main.engines_on and el > 5:

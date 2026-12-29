@@ -103,11 +103,15 @@ var shadow_on := true
 ## people's shadows that bend over what they cross (PeopleShadows): sunlit people offer their frame each frame, the
 ## nearest 8 get a slot and their flat ground card is hidden (the lit surfaces draw their shadow instead)
 static var pp_cands: Array = []
+static var walkers := {}               # who walks right now: instance id -> [where, m/s, ms] (valley_main.picture_moving)
 static var pp_slot := {}               # instance id -> slot this frame
 static var pp_on := true
 ## what the ground and the water do to whoever is drawn (V3Surface, 12-29): asked by drive() for every person, so the
 ## squad, townsfolk and raiders wade, sink, get wet and shiver by the captain's own rules. null = no such rules (V2)
 static var surface: Object = null
+## what the wind does to whoever this is (V3Storm.brace): the sandstorm and the gusts of a downpour bend everybody alike
+static var storm: Object = null
+static var storm_near := false         # a sandstorm or a downpour: fetch the squad's own leaning walks
 static var water_near := false         # someone is close to water or cold: fetch the extra moves now
 var _soak := Vector4.ZERO               # everyone but the captain: wet up to x m, how wet, muddy up to z m, how muddy
 var _rain := 0.0                         # and how rained on, from the head down
@@ -205,6 +209,8 @@ func _name_of(mv: String) -> String:
 	var o0 := _outfit_now()
 	if o0 != "" and _sheet.has(o0 + "/" + mv):
 		return o0 + "/" + mv          # a look's own move (the squad's seated and gunner poses)
+	if o0 != "" and LIKE.has(mv) and _sheet.has(o0 + "/" + String(LIKE[mv])):
+		return o0 + "/" + String(LIKE[mv])          # leaning into the wind, drawn with or without the arm over the face
 	if mv in HELD and not _sheet.has(mv):
 		mv = "kneel"                  # no seated picture for this look: low in the seat
 	if not _sheet.has(mv):
@@ -218,6 +224,9 @@ func _name_of(mv: String) -> String:
 			return k
 		return o + "/" + ("walk" if STRIDE.has(mv) and mv != "crouch" and mv != "kneel" else "idle")
 	return mv + "_t" if torch and _sheet.has(mv + "_t") else mv
+
+
+const LIKE := {"wind_walk": "dust_walk", "dust_walk": "wind_walk"}
 
 
 ## what he (or a crewmate, by its "outfit" meta) has on that has its own sheets: "" = clothes
@@ -277,7 +286,9 @@ static func _hurt_check(urgent: bool) -> void:
 ## and one for each of the squad. Fetched when anyone comes near water or gets cold; until then they walk and stand
 const WATER := ["mud", "swim", "tread", "cold_walk", "cold_idle"]
 ## the walk in the rain (head down, collar up) is one more small pack, fetched when the first rain comes
-const RAIN := ["rain_walk"]
+const RAIN := ["rain_walk", "wind_walk"]
+## the squad's own storm and rain walks (12-29), a pack each: fetched with the first storm or rain
+const STORM := ["dust_walk", "wind_idle", "rain_walk"]
 static var rain_near := false
 static var _water_in := {}               # pack -> true once its moves are in the sheet table
 static var _water_next := {}
@@ -296,6 +307,25 @@ static func _rain_check() -> void:
 		for mv in RAIN:
 			if all.has(mv):
 				_packed[mv] = all[mv]
+
+
+static func _storm_check(o: String) -> void:
+	var now := Time.get_ticks_msec()
+	var key := "storm_" + o
+	if _water_in.has(key) or now < int(_water_next.get(key, 0)):
+		return
+	_water_next[key] = now + 1000
+	var at := DIR + o + "/"
+	if not OutfitPack.fetch(key, at + "dust_walk_8_c.png"):
+		if not OS.has_feature("web"):
+			_water_in[key] = true               # not drawn for this look: don't ask again
+		return
+	_water_in[key] = true
+	var all = JSON.parse_string(FileAccess.get_file_as_string(at + "sprites.json"))
+	if all is Dictionary:
+		for mv in STORM:
+			if all.has(mv) and ResourceLoader.exists(at + "%s_8_c.png" % mv):
+				_packed[o + "/" + mv] = all[mv]
 
 
 static func _water_check(o: String) -> void:
@@ -708,8 +738,18 @@ func soak_line(line: float, wet: float, dirt_h: float, dirt: float, rain := 0.0)
 
 ## pick the move from speed, stance, ground, weather and health, and advance it
 func drive(delta: float, speed: float, stance := 0) -> void:
+	if speed > 0.4 and shown and is_inside_tree():
+		walkers[get_instance_id()] = [global_position, speed, Time.get_ticks_msec()]
+	elif not walkers.is_empty():
+		walkers.erase(get_instance_id())
 	if not _hurt_in:
 		_hurt_check(health != &"")
+	if storm != null:
+		storm.brace(self, delta)
+		if (storm_near or rain_near) and has_meta("crew"):
+			var lk2 := _outfit_now()
+			if lk2.begins_with("crew_"):
+				_storm_check(lk2)
 	if surface != null:
 		if rain_near:
 			_rain_check()

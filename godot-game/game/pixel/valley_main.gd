@@ -101,8 +101,10 @@ var pshadows: Node
 var _hb := {}                        # ship id -> [Image, size]: the baked top-down outline (shadows + where he can't walk)
 var feedback: FeedbackHook        # test builds: the NOTE button's picture + state (pixel/feedback.gd)
 var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
+var frame_cap: FrameCap
 var storm: V3Storm                    # the sandstorm (pixel/play/v3_storm.gd, 12-28; link wx=0 never)
 var welcome: V3Welcome                # the start screen, the first minutes, settings and help (pixel/ui/v3_welcome.gd, 12-29)
+var land: WideLand                   # the land round the valley and how much of it is charted (pixel/wide/wide_land.gd)
 var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.gd), live 3D like the flying Brask
 
 
@@ -133,6 +135,7 @@ func _ready() -> void:
 		hf.z0 = -1.0
 	hf.name = "HeightField"
 	hf.min_top = 140.0
+	hf.slices = clampi(int(opts.get("bake", "4")), 1, 16)      # 12-29 speed: the still-shadow bake over 4 frames (bake=1 = one go)
 	hf.crossfade = opts.get("sunfade", "1") != "0"      # Grigor 12-29: shadows fade between the sun's steps
 	add_child(hf)
 	# people's shadows that bend over what they cross (link ppsh=0 = the flat ground cards only)
@@ -147,6 +150,7 @@ func _ready() -> void:
 	ground.name = "Ground"
 	add_child(ground)
 	ground.overlay = _ship_floor
+	ground.wide_on = opts.get("wide", "1") != "0"    # the land round the valley (pixel/wide/)
 	ground.setup("res://pixel/valley/valley_h.png", "res://pixel/valley/valley_k.png", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D), Vector2(ValleyMap.H0, ValleyMap.H1))
 	CaptainSprite.ground_at = func(x: float, z: float) -> float: return ground.height_at(x, z)
 	PixelPieces.tree_art = opts.get("trees", "r")
@@ -158,6 +162,10 @@ func _ready() -> void:
 	scatter.old_market = str(opts.get("mkt", "1")) == "0"     # link ?mkt=0: the Blender market from before 12-23
 	scatter.thin = float(opts.get("fthin", "1"))                # 12-25: groves and glades (0 = the 12-24 thickness)
 	scatter.tree_gap = float(opts.get("fspace", "4.0"))         # 12-24: forest trees keep room apart (0 = the old crowding)
+	land = WideLand.new()
+	add_child(land)
+	land.setup(self)
+	scatter.land = land
 	scatter.arch_domes = opts.get("archdome", "0") == "1"
 	pieces.under_on = opts.get("under", "1") != "0"
 	# the captain: the 8-direction lit sprite set, his feet on the land
@@ -207,13 +215,14 @@ func _ready() -> void:
 	var cap := FrameCap.new()
 	cap.name = "FrameCap"
 	add_child(cap)
+	frame_cap = cap
 	cap.setup(str(opts.get("fps", "")), false, self, str(opts.get("idle", "")))
 	pieces.right_axis = Basis(Vector3.UP, rig.yaw).x
 	# V3 clean look (link clean=1, Grigor 12-21 "why is the game not cleanly drawn as these examples"): crisp one-tone
 	# sun shadows (still live: they move with the sun, the ship, the people), lighter contact shade
 	var cl := 1.0 if opts.get("clean", "1") == "1" else 0.0     # Grigor 12-21 15:13Z liked the sharp shadows: on by default (clean=0 = soft)
 	RenderingServer.global_shader_parameter_set("px_clean", Vector4(cl, cl, cl, 0.0))
-	_glow_fixed = scatter.fixed(false)
+	_glow_fixed = scatter.fixed(false) + land.lamps()
 	_set_parked_picture_at(_ship_at)
 	# test stills: link props=id@x,z[@k[@f]];... sets library pieces down on the ground (shadow examples)
 	if opts.has("props"):
@@ -421,10 +430,13 @@ func _stream() -> void:
 		if pieces.mats.has(fa):
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("lod_tree", 1.0)
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("tree_true", 0.0 if opts.get("tlight", "1") == "0" else 1.0)
+	if pieces.mats.has("town"):
+		(pieces.mats["town"] as ShaderMaterial).set_shader_parameter("true_depth", 0.0 if opts.get("tdepth", "1") == "0" else 1.0)
 	RenderingServer.global_shader_parameter_set("px_focus", Vector4(fc.x, ground.height_at(fc.x, fc.y), fc.y, float(opts.get("fread", "1"))))
 	ground.follow(fc, view)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	pieces.stream(fc, reach, get_process_delta_time())
+	land.stream(fc, reach)
 	# (12-24 flight video: the zoom follows the speed, so the view kept crossing 150 m and every chunk was rebuilt with
 	# or without its small clutter, over and over: specks popping on the sand and frames lost. A band now: the clutter
 	# goes past 160 m and comes back under 140 m)
@@ -475,10 +487,11 @@ func _stream() -> void:
 	if want_ext > _hf_ext or want_ext < _hf_ext * 0.7:
 		_hf_ext = minf(ceilf(want_ext / 64.0) * 64.0, 640.0)
 	var ext := _hf_ext
-	var top := 140.0                                  # the flying ship is not in the buffer (its own shadow map)
+	var top: float = land.shadow_top(fc, ext)         # 140 over the valley; the flying ship is not in the buffer (its own shadow map)
 	# the square moves in 8 m steps, not every texel: each move redraws the buffer and drops the still-shadow bake
 	# for a few frames (a costly live march that also looks a touch different = the shadows "tripping" as you walk)
 	var step := 8.0 if ship == null else 24.0
+	hf.slack = land.slack(fc, ext)
 	hf.frame((fc / step).round() * step, ext + step, top, 90.0)
 
 
@@ -1177,26 +1190,24 @@ func _ceiling() -> float:
 ## or the pilot's own stick pointing back in ends it.
 var _edge_on := false
 func _edge_guard() -> void:
-	var lo := Vector2(ValleyMap.X0, ValleyMap.Z0) + Vector2(EDGE_M, EDGE_M)
-	var hi := Vector2(ValleyMap.X0 + ValleyMap.W, ValleyMap.Z0 + ValleyMap.D) - Vector2(EDGE_M, EDGE_M)
+	var lr: Rect2 = land.rect                  # the charted land (Grow the map 12-29: 3, 6, 12 or 24 km)
 	var p: Vector2 = core.pos
-	var out := Vector2(-1.0 if p.x < lo.x else 1.0 if p.x > hi.x else 0.0, -1.0 if p.y < lo.y else 1.0 if p.y > hi.y else 0.0)
 	var v: Vector2 = core.vel
 	# the margin grows with speed: at 230 m/s she needs room to slow and swing round
 	var m := clampf(v.length() * 4.0, EDGE_M, 900.0)
-	var mz := minf(m, ValleyMap.D * 0.5 - 120.0)
-	lo = Vector2(ValleyMap.X0, ValleyMap.Z0) + Vector2(m, mz)
-	hi = Vector2(ValleyMap.X0 + ValleyMap.W, ValleyMap.Z0 + ValleyMap.D) - Vector2(m, mz)
-	out = Vector2(-1.0 if p.x < lo.x else 1.0 if p.x > hi.x else 0.0, -1.0 if p.y < lo.y else 1.0 if p.y > hi.y else 0.0)
+	var mz := minf(m, lr.size.y * 0.5 - 120.0)
+	var lo := lr.position + Vector2(m, mz)
+	var hi := lr.end - Vector2(m, mz)
+	var out := Vector2(-1.0 if p.x < lo.x else 1.0 if p.x > hi.x else 0.0, -1.0 if p.y < lo.y else 1.0 if p.y > hi.y else 0.0)
 	var heading_out := out != Vector2.ZERO and v.length() > 8.0 and v.normalized().dot(out.normalized()) > -0.2
 	if heading_out:
-		var c := Vector2(ValleyMap.X0 + ValleyMap.W * 0.5, ValleyMap.Z0 + ValleyMap.D * 0.5)
+		var c := lr.get_center()
 		var to_c := c - p
 		core.heading_goal = atan2(-to_c.y, to_c.x)
 		core.heading_rate = 0.32                # a firmer swing than the line-up's
 		if core.mode == "flight":
 			# off the throttle (slower is a tighter turn); close in, the engines go quiet altogether
-			var room := minf(minf(p.x - ValleyMap.X0, ValleyMap.X0 + ValleyMap.W - p.x), minf(p.y - ValleyMap.Z0, ValleyMap.Z0 + ValleyMap.D - p.y))
+			var room := minf(minf(p.x - lr.position.x, lr.end.x - p.x), minf(p.y - lr.position.y, lr.end.y - p.y))
 			core.thr = minf(core.thr, 0.35 if room > mz * 0.5 else 0.0)
 		if not _edge_on:
 			_edge_on = true
@@ -1206,8 +1217,8 @@ func _edge_guard() -> void:
 		core.heading_goal = null
 		core.heading_rate = 0.17
 	# past the edge itself (a hard push in): the land ends, so does the way on
-	if p.x < ValleyMap.X0 + 40.0 or p.x > ValleyMap.X0 + ValleyMap.W - 40.0 or p.y < ValleyMap.Z0 + 40.0 or p.y > ValleyMap.Z0 + ValleyMap.D - 40.0:
-		core.pos = p.clamp(Vector2(ValleyMap.X0 + 40.0, ValleyMap.Z0 + 40.0), Vector2(ValleyMap.X0 + ValleyMap.W - 40.0, ValleyMap.Z0 + ValleyMap.D - 40.0))
+	if not lr.grow(-40.0).has_point(p):
+		core.pos = p.clamp(lr.position + Vector2(40.0, 40.0), lr.end - Vector2(40.0, 40.0))
 		core.vel *= 0.96
 
 
@@ -1465,7 +1476,7 @@ func _pose_tick(delta: float) -> void:
 	if not _parked or _pose == "":
 		return
 	var want_open: bool = _ramp_want if _ramp_move > 0.0 else ramp_open
-	_shut_k = move_toward(_shut_k, 0.0 if want_open and _pods_k <= 0.0 else 1.0, delta / RAMP_TIME)
+	_shut_k = move_toward(_shut_k, 0.0 if want_open and _pods_k <= 0.0 else 1.0, delta / _ramp_s)
 	if _shut_k >= 1.0:
 		_pods_k = move_toward(_pods_k, _pods_goal, delta / PODS_S)
 	var p := sk.pose(_shut_k, _pods_k)
@@ -1780,6 +1791,8 @@ func walk_route(a: Vector3, b: Vector3) -> Array:
 
 
 func _solid(p: Vector3) -> bool:
+	if land.past_edge(p):
+		return true
 	if not scatter.cave_walkable(p.x, p.z):
 		return true
 	for r in scatter.solids:
@@ -1789,7 +1802,7 @@ func _solid(p: Vector3) -> bool:
 		return true
 	if play != null and play.props != null and play.props.blocks(p, "drive" if (rover != null and rover._checking) else "walk"):
 		return true                       # rocks, trunks and cacti (pixel/play/v3_props.gd)
-	var spots := [["brask_wreck", Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y)]]
+	var spots := [["brask_wreck", Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y)], ["brask_wreck", land.dune_wreck()]]
 	if _parked:
 		spots.append([sk.pic, _ship_at])
 	for sp in spots:
@@ -1823,6 +1836,53 @@ func _solid(p: Vector3) -> bool:
 	return false
 
 
+## 12-29: does something on screen move fast enough that 20 pictures a second would show (over 12 art pixels a second)?
+## Then the resting rate (FrameCap) stays off: his squad or townsfolk walking by, the creek running, a sandstorm.
+var _pm_t := 0
+var _pm := false
+
+
+func picture_moving() -> bool:
+	var now := Time.get_ticks_msec()
+	if now - _pm_t < 300:
+		return _pm
+	_pm_t = now
+	_pm = false
+	if opts.get("rest", "") == "old" or rig == null or rig.camera == null:
+		return false
+	if storm != null and storm.on:
+		_pm = true
+		return true
+	var cam: Camera3D = rig.camera
+	var art := cam.size / maxf(pixel.low_size().y, 1.0) if pixel != null else 0.2
+	for id in CaptainSprite.walkers.keys():          # [where, m/s, when]
+		var w: Array = CaptainSprite.walkers[id]
+		if now - int(w[2]) > 5000:
+			CaptainSprite.walkers.erase(id)
+		elif now - int(w[2]) < 400 and float(w[1]) > art * 12.0 and cam.is_position_in_frustum(w[0]):
+			_pm = true
+			return true
+	# water: a few points across the ground on screen
+	var f := -cam.global_basis.z
+	if f.y > -0.05:
+		return false
+	var gy: float = ground.height_at(rig.target.global_position.x, rig.target.global_position.z)
+	var half := Vector2(cam.size * low_aspect(), cam.size) * 0.5
+	for j in 5:
+		for i in 3:
+			var o := cam.global_position + cam.global_basis.x * half.x * (i - 1) * 0.8 + cam.global_basis.y * half.y * (j - 2) * 0.45
+			var p := o + f * ((o.y - gy) / -f.y)
+			if ground.kinds_at(p.x, p.z).g > 0.03:
+				_pm = true
+				return true
+	return false
+
+
+func low_aspect() -> float:
+	var s := get_viewport().get_visible_rect().size
+	return s.x / maxf(s.y, 1.0)
+
+
 func _process(delta: float) -> void:
 	_handover(delta)
 	_keys()
@@ -1854,7 +1914,7 @@ func _process(delta: float) -> void:
 	if hud:
 		# 12-24 (his flight video, 21-24 fps over the forest): "game N ms" is the time the game's own code takes each
 		# frame, so a phone recording shows whether the phone waits on the code or on the drawing
-		hud.readout = "" if not show_readout else "%d fps · game %d ms · %d draws · %d MB · %02d:%02d" % [Engine.get_frames_per_second(), roundi(float(_clock_b.get("ms"))) if _clock_b != null else 0,
+		hud.readout = "" if not show_readout else "%d fps%s · game %d ms · %d draws · %d MB · %02d:%02d" % [Engine.get_frames_per_second(), " resting" if FrameCap.idle else (" · slowest %d ms" % roundi(frame_cap.worst_ms()) if FrameCap.cap_fps > 0.0 else ""), roundi(float(_clock_b.get("ms"))) if _clock_b != null else 0,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(hour), int(fmod(hour, 1.0) * 60.0)]
 		hud.readout2 = feedback.info_line() if show_readout and feedback != null and feedback.on else ""
@@ -1962,6 +2022,7 @@ func _round_ship(to: Vector3) -> Array:
 const RAMP_TIME := 3.0
 var ramp_open := true
 var _ramp_move := 0.0                  # seconds left while it moves
+var _ramp_s := RAMP_TIME
 var _lift_warned := false
 
 
@@ -1971,7 +2032,8 @@ func ramp_toggle(open = null) -> void:
 	var want: bool = (not ramp_open) if open == null else bool(open)
 	if want == ramp_open:
 		return
-	_ramp_move = RAMP_TIME + (_pods_k * PODS_S if want else 0.0)      # the pods swing level first
+	_ramp_s = RAMP_TIME * (play.wear.ramp_slow() if play and play.wear and play.wear.has_method("ramp_slow") and steps else 1.0)      # a worn ramp motor crawls
+	_ramp_move = _ramp_s + (_pods_k * PODS_S if want else 0.0)      # the pods swing level first
 	if not want:
 		ramp_open = false               # going up: shut at once (nobody steps on); coming down: open once it's down
 	hud_say("Ramp coming down." if want else "Ramp coming up.")
@@ -2035,6 +2097,48 @@ func _to_seat() -> Array:
 	st.y = ground.height_at(st.x, st.z) + (sk.seat as Vector3).y
 	out.append({"k": "move", "to": st, "dur": 0.8, "spd": 0.6, "stance": 1})
 	return out
+
+
+## her systems' marks (V3ShipSys.go): the way to a spot in or beside her, down her middle and round the furniture. [] = he
+## can't get there from here (the ramp is up)
+func walk_to_spot(at: Vector3, outside: bool) -> Array:
+	var inside := in_ship(captain.position) in ["hold", "cabin"]
+	var out := []
+	var here := captain.position - _ship_at
+	if outside:
+		if inside:
+			return []
+		for w in walk_route(captain.position, _ship_at + at):
+			out.append({"k": "walk", "to": w, "spd": 2.6, "max": 8.0})
+		return out
+	if not inside:
+		if not ramp_open or _ramp_move > 0.0 or not _near_ship():
+			return []
+		if in_ship(captain.position) != "ramp":
+			out = _round_ship(_ship_at + sk.foot)
+		var top := _ship_at + sk.ramp_top
+		top.y = ground.height_at(top.x, top.z) + (sk.floor_y if sk.id == "brask" else 0.0)
+		out.append({"k": "move", "to": top, "dur": sk.ramp_s, "spd": 1.7})
+		here = sk.ramp_top
+	var mid := func(x: float) -> Vector3: return Vector3(x, 0, -0.68 if x > 2.0 else 0.0)      # her aisle: the middle, past the seats on their far side
+	var pts := []
+	if Vector2(here.x - at.x, here.z - at.z).length() > 1.2:
+		pts.append(mid.call(here.x))
+		for x in ([1.6, 2.05] if at.x > here.x else [2.05, 1.6]):          # the step round the second seat
+			if (x - here.x) * (x - at.x) < 0.0:
+				pts.append(mid.call(x))
+		pts.append(mid.call(at.x))
+	pts.append(at)
+	for p in pts:
+		out.append({"k": "walk", "to": _ship_at + p, "spd": 2.3})
+	return out
+
+
+func walk_steps(st: Array, what: String) -> void:
+	if auto_busy():
+		return
+	_auto_what = what
+	_auto = st
 
 
 ## STEPS: up out of the seat, and he is free to walk about inside her
@@ -2923,9 +3027,15 @@ func ship_systems() -> Array:
 	elif _near_ship():
 		items.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
 		items.append({"id": "ship_ramp", "label": "Ramp up" if ramp_open else "Ramp down", "icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
+	var has_sys: bool = play != null and play.wear != null and play.wear.has_method("entries")
+	if has_sys:
+		if air:
+			items.append_array(play.wear.air_items())        # something gave way: send someone to stop it
+		items.append({"id": "p:sys:list", "label": "Systems", "icon": "wrench"})
 	items.append({"id": "ship_lights", "label": "Lights off" if lit else "Lights on", "icon": "sun"})
 	items.append({"id": "ship_scan", "label": "Scan", "icon": "scan"})
-	items.append({"id": "ship_status", "label": "Status", "icon": "ship"})
+	if not has_sys:
+		items.append({"id": "ship_status", "label": "Status", "icon": "ship"})
 	if air:
 		for am in V3Controls.ALT_MODES:            # the other height modes, each its own choice (no cycling, 12-25)
 			if am != ctl.alt_mode:
@@ -2935,7 +3045,7 @@ func ship_systems() -> Array:
 			items.append({"id": "ship_hold", "label": "Hold", "icon": "cargo"})
 			if play and play.wear:
 				for it in play.wear.ship_items():
-					if String(it[1]) != "ship_lights":
+					if not String(it[1]) in ["ship_lights", "sys:list"]:
 						items.append({"id": "p:" + String(it[1]), "label": _short(String(it[0])), "icon": _icon_for(String(it[1]))})
 		items.append({"id": "look_ship", "label": "Look", "icon": "eye"})
 	items.append({"id": "move_mode", "label": "Use stick" if ctl.tap_mode() else "Tap to go", "icon": "waypoint"})
@@ -3070,9 +3180,10 @@ func place_name() -> String:
 		return "Halden Flats"
 	if c.distance_to(ValleyMap.PAD) < 60.0:
 		return "Sennet Pad"
-	if c.x > 1300.0:
+	if c.x > 1300.0 and WideMap.in_valley(c.x, c.y):
 		return "Sennet Forest"
-	return "Sennet Wash"
+	var far_n: String = land.place_name(c)
+	return far_n if far_n != "" else "Sennet Wash"
 
 
 func ui_crew() -> Array:
@@ -3130,6 +3241,11 @@ func ui_test_rows() -> Array:
 			for k in V3Story.START:
 				rows.append({"id": "t_skill=" + k, "label": "      " + pl.story.label_of(k), "value": "%d of %d" % [pl.story.lvl[k], V3Story.LEVEL_MAX], "icon": ""})
 		rows.append({"id": "t_talks", "label": "Try the talks: recorder in hand", "value": "", "icon": "talk"})
+	if land != null and land.on:
+		rows.append({"id": "t_land", "label": "Map size", "value": WideLand.label(land.size_id), "icon": "map"})
+		if _you_open == "t_land":
+			for sz in WideMap.SIZES:
+				rows.append({"id": "t_land=" + sz, "label": "      " + WideLand.label(sz) + (", on" if sz == land.size_id else ""), "value": land.crossing(sz), "icon": ""})
 	rows += [{"id": "t_photo", "label": "Photo (tap top right to come back)", "value": "", "icon": "camera"},
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
 		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
@@ -3159,6 +3275,10 @@ func ui_device_press(id: String) -> void:
 		storm.ask(id.substr(8))
 		_you_open = "w_test"
 		return
+	if id.begins_with("t_land="):
+		hud.toast(land.pick(id.substr(7)), 3.5)
+		_you_open = "w_test"
+		return
 	if id.begins_with("t_idea="):
 		play.note(play.press("idea_test:" + id.substr(7)))
 		_you_open = "w_test"
@@ -3170,7 +3290,7 @@ func ui_device_press(id: String) -> void:
 	if id == "t_talks":
 		hud.toast(play.story.try_out(), 5.0)
 		return
-	if id in ["t_time", "c_alt", "t_storm", "t_idea", "t_skills"]:
+	if id in ["t_time", "c_alt", "t_storm", "t_idea", "t_skills", "t_land"]:
 		_you_open = "w_test" if _you_open == id else id
 		return
 	if id.begins_with("radio_"):
@@ -3420,6 +3540,10 @@ func _icon_for(id: String, label := "") -> String:
 		if "talk" in head:
 			return "talk"
 		return "journal"
+	if head == "sys":
+		var k := id.split(":")[1]
+		return {"look": "eye", "serv": "settings", "refuel": "fuel", "list": "wrench", "ramp": "up" if ramp_open else "down", "sit": "fly",
+			"eat": "eat", "drink": "drink", "stop": "hand"}.get(k, "wrench")
 	if head == "kit_open" and id.ends_with("gear"):
 		return "suit"
 	return _ICON_BY.get(head, "more")

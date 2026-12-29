@@ -175,6 +175,7 @@ func _process(_d) -> bool:
 				ok(str(main.play.body.effects()).contains("Shivering"), "it says so on his YOU page")
 				ok(main.play.notes.has("You are shivering. Get dry, find a fire or get inside."), "and once in words")
 				main.play.body.camp = {"x": 1066.0, "z": 150.0}
+				main.play.camp.restore()                 # a lit camp fire two metres away
 			if k == 480 + 660:
 				ok(float(me()["cold"]) < 0.1 and main.cs.weather != &"cold", "a fire warms him (%.2f)" % float(me()["cold"]))
 				main.play.body.camp = {}

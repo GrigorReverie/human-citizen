@@ -35,6 +35,11 @@ var stamps := 0                   # for tests
 var _tex_origin := Vector2(-64, -64)   # the origin of the picture the GPU has now (moves only when it is uploaded)
 var _at := Vector2.ZERO           # the point the square follows (the fade centre)
 var _feet: Dictionary = {}        # walker key -> [last point, metres since a print, side]
+## 12-29 speed: which 2 m tiles of the square hold any track or print (one texel each, a margin included). Most ground
+## holds none, and there the shaders ask this once instead of reading the two pictures ~23 times a pixel (same look)
+const TILE := 8
+var any: Image
+var any_tex: ImageTexture
 
 
 func _ready() -> void:
@@ -46,7 +51,27 @@ func _ready() -> void:
 	pimg.fill(Color(0, 0, 0, 0))
 	ptex = ImageTexture.create_from_image(pimg)
 	RenderingServer.global_shader_parameter_set("trail_prints", ptex)
+	any = Image.create_empty(SIZE / TILE, SIZE / TILE, false, Image.FORMAT_R8)
+	any_tex = ImageTexture.create_from_image(any)
+	RenderingServer.global_shader_parameter_set("trail_any", any_tex)
 	_globals()
+
+
+## mark the tiles a track stamp (texels) reaches: its brush, plus what the shader reads round a point (a print's
+## neighbour texel and its 0.4 m reach, a rut's slope 0.22 m)
+func _mark(x: float, y: float, r: float) -> void:
+	var m := r + 3.0
+	for j in range(maxi(floori((y - m) / TILE), 0), mini(floori((y + m) / TILE), SIZE / TILE - 1) + 1):
+		for i in range(maxi(floori((x - m) / TILE), 0), mini(floori((x + m) / TILE), SIZE / TILE - 1) + 1):
+			any.set_pixel(i, j, Color(1, 0, 0))
+
+
+func _remark() -> void:
+	any.fill(Color(0, 0, 0))
+	for i in range(_head, _log.size()):
+		var e: Array = _log[i]
+		if e[4] == 0:
+			_mark(e[0], e[1], e[2])
 
 
 func _globals() -> void:
@@ -83,6 +108,7 @@ func follow(p: Vector2) -> void:
 			keep.append([x, y, e[2], e[3], e[4]])
 	_log = keep
 	_head = 0
+	_remark()
 	_dirty = true
 	_upload_t = 0.0
 
@@ -196,6 +222,8 @@ func _stamp(p: Vector2, r: float, v: float, ch: int) -> void:
 			c.b = tc / 255.0
 		img.set_pixel(xy.x, xy.y, c)
 	_log.append([q.x, q.y, rr, now, ch])
+	if ch == 0:
+		_mark(q.x, q.y, rr)
 	stamps += 1
 	_dirty = true
 
@@ -229,6 +257,7 @@ func _process(delta: float) -> void:
 		if tex.get_width() == SIZE:
 			tex.update(img)
 			ptex.update(pimg)
+			any_tex.update(any)
 		else:
 			tex = ImageTexture.create_from_image(img)
 			RenderingServer.global_shader_parameter_set("trail_map", tex)
@@ -262,4 +291,5 @@ func _sweep() -> void:
 		_log = _log.slice(_head)
 		_head = 0
 	if changed:
+		_remark()
 		_dirty = true

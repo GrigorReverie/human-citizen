@@ -24,7 +24,7 @@ func _init() -> void:
 		for f in d.get_files():
 			if f == "sprites.json":
 				pk.add_file(dir + f, ProjectSettings.globalize_path(dir + f)); n += 1
-			elif f.ends_with(".png.import") and not f.get_slice("_8_", 0) in WATER:
+			elif f.ends_with(".png.import") and not f.get_slice("_8_", 0) in WATER + CaptainSprite.STORM:
 				var cf := ConfigFile.new()
 				cf.load(dir + f)
 				var ctex := String(cf.get_value("remap", "path", ""))
@@ -50,6 +50,9 @@ func _init() -> void:
 	_pack("captain_rain", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.RAIN)
 	for o in CaptainSprite.CREW_LOOKS:
 		_pack("water_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in WATER)
+	# leaning into a sandstorm and hunched in the rain: each of the squad
+	for o in CaptainSprite.CREW_LOOKS:
+		_pack("storm_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.STORM)
 	# the rover's close-up turns (12-24): only fetched when he zooms in on it
 	_pack("rover_hd", "res://pixel/ships/", out, func(f: String): return f.begins_with("burro_turns_hd_"))
 	# the Brask, while the Mule stands in for her (12-29): parked, flying and leaning pictures; her wreck stays in the game
