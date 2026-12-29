@@ -107,7 +107,7 @@ func _vs() -> Vector2:
 func ring_r() -> float:
 	var vs := _vs()
 	var w_m: float = _cam().size * vs.x / maxf(vs.y, 1.0)
-	var r := clampf(w_m * 0.4, 10.0, SHIP_R)
+	var r := clampf(w_m * 0.4, 8.0, SHIP_R if main.sk.id == "brask" else 15.0)
 	var px_per_m: float = vs.y / maxf(_cam().size, 0.01)
 	return maxf(r, minf(V3Style.pt(MIN_RING_PT) / px_per_m, w_m * 0.4))
 
@@ -123,7 +123,7 @@ func _front(p: Vector3, c: Vector3) -> bool:
 
 func centre() -> Vector3:
 	var core: FlightCore = main.core
-	return Vector3(core.pos.x, core.y - 1.0, core.pos.y) + PIVOT
+	return Vector3(core.pos.x, core.y - 1.0, core.pos.y) + (PIVOT if main.sk.id == "brask" else Vector3(0, 3.6, 0))
 
 
 func _draw() -> void:

@@ -96,7 +96,7 @@ func _process(delta: float) -> void:
 	if play.kit.working != "":
 		work = 0.5
 	water = clampf(water - delta * (1.0 + heat * 0.8 + work * 0.9) / 2400.0, 0.0, 1.0)
-	food = clampf(food - delta * (1.0 + work * 0.5) / 7200.0, 0.0, 1.0)
+	food = clampf(food - delta * (1.0 + work * 0.5) / 7200.0 * (_v3().hunger_k() if _v3() != null else 1.0), 0.0, 1.0)
 	wound = maxf(0.0, wound - delta * 0.01)
 	if resting and (work > 0.0 or not on_foot() or rest >= 1.0):
 		resting = false
@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 	# the galley tap: standing at the Brask's ramp (or flying her) tops the canteen up
 	if canteen < canteen_max() and play.kit.brask_near():
 		canteen = canteen_max()
-		play.note("Canteen filled at the Brask's galley tap.")
+		play.note("Canteen filled at the ship's galley tap.")
 	_life(delta)
 	_injury_tick()
 
@@ -200,6 +200,8 @@ func effects() -> Array:
 		out.append(["Tired", true])
 	if hp < 0.35:
 		out.append(["Weak", true])
+	if _v3() != null and _v3().well_fed():
+		out.append(["Well fed", false])
 	if air_temp >= 30.0:
 		out.append(["Hot", false])
 	elif air_temp <= 13.0:
@@ -254,7 +256,7 @@ func respawn() -> void:
 	hp = 0.6
 	dead = false
 	main.hour = fmod(main.hour + 6.0, 24.0)
-	play.note("You wake in your bunk aboard the Brask. It is %s." % play.clock_text())
+	play.note("You wake in your bunk aboard the ship. It is %s." % play.clock_text())
 	play.save_now()
 
 
@@ -267,10 +269,13 @@ func drink() -> String:
 	if play.kit.pack.take("water", 1) > 0:
 		water = minf(1.0, water + 0.4)
 		return "Drank a water bottle."
-	return "Nothing to drink. Fill the canteen at the creek or the Brask's tap."
+	return "Nothing to drink. Fill the canteen at the creek or the ship's tap."
 
 
 func eat() -> String:
+	if play.kit.pack.take("stew", 1) > 0:
+		food = minf(1.0, food + 0.5)
+		return "Ate a packed bowl from the camp fire. Still good."
 	if play.kit.pack.take("meal", 1) > 0:
 		food = minf(1.0, food + 0.4)
 		return "Ate a ration pack."
@@ -292,7 +297,7 @@ func heal() -> String:
 	if wound < 0.02 and injury in [&"", &"tired"]:
 		return "Nothing to patch up."
 	if play.kit.pack.take("medkit", 1) <= 0:
-		return "No med kit in your pack. There is one in the Brask's gear locker."
+		return "No med kit in your pack. There is one in the ship's gear locker."
 	wound = 0.0
 	if injury in [&"leg", &"arm", &"bleed"]:
 		injury = &""
@@ -307,7 +312,9 @@ func stance() -> int:
 
 # ------------------------------------------------------------------ camp
 func can_camp() -> bool:
-	if not on_foot() or indoors() or not camp.is_empty():
+	if not on_foot() or indoors() or not camp.is_empty() and (_v3() == null or _camp_pos().distance_to(main.captain.global_position) < 150.0):
+		return false                           # one camp at a time; one left far behind is given up for the new one
+	if _v3() != null and _v3().phase in ["look", "down"]:
 		return false
 	var p := _cap2()
 	var town: Rect2 = ValleyMap.OUTPOST.grow(CAMP_MIN_FROM_TOWN)
@@ -317,6 +324,11 @@ func can_camp() -> bool:
 	return k.g < 0.05
 
 
+## the camp itself (kit, crew at work, cooking, power) is V3Camp now; `camp` here stays the word that there is one
+func _v3():
+	return play.camp if play != null and play.get("camp") != null and play.on("camp") else null
+
+
 ## the camp kit round the fire: [piece, x, z] from the fire (camera side is south-west: the kit stands north-east)
 const CAMP_KIT := [["cmp_tent", 2.6, -2.6], ["cmp_lantern", -1.0, -2.2], ["cmp_chair", 1.6, 0.4], ["cmp_case", 3.4, -0.4]]
 
@@ -324,6 +336,8 @@ const CAMP_KIT := [["cmp_tent", 2.6, -2.6], ["cmp_lantern", -1.0, -2.2], ["cmp_c
 func pitch_camp() -> String:
 	if not can_camp():
 		return "Not here." if camp.is_empty() else "You already have a camp."
+	if _v3() != null:
+		return _v3().pitch()
 	var p: Vector2 = _cap2() + main.captain.facing * 2.6
 	camp = {"x": p.x, "z": p.y, "t": hours(), "s": 1.0}
 	# the kit goes to whichever side keeps the tent clear of where he stands
@@ -337,6 +351,8 @@ func pitch_camp() -> String:
 func strike_camp() -> String:
 	if camp.is_empty():
 		return ""
+	if _v3() != null:
+		return _v3().strike()
 	camp = {}
 	main.pieces.drop_chunk("camp")
 	_tent_solid(false)
@@ -344,6 +360,9 @@ func strike_camp() -> String:
 
 
 func _show_camp() -> void:
+	if _v3() != null:
+		_v3().restore()
+		return
 	main.pieces.drop_chunk("camp")
 	if camp.is_empty():
 		return
@@ -388,6 +407,8 @@ func _camp_pos() -> Vector3:
 
 
 func _by_fire() -> bool:
+	if _v3() != null and not _v3().lit():
+		return false
 	return not camp.is_empty() and on_foot() and _camp_pos().distance_to(main.captain.global_position) < 5.0
 
 
@@ -409,7 +430,7 @@ func sleep() -> String:
 
 
 func lamps() -> Array:
-	if camp.is_empty():
+	if camp.is_empty() or _v3() != null:
 		return []
 	var flick := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.011) * sin(Time.get_ticks_msec() * 0.0037)
 	var out := [[_camp_pos() + Vector3(0, 0.6, 0), Color(1.0, 0.55, 0.22) * 1.4 * flick, 11.0, 0.35]]     # matched to the clearing camp fire (12-20)
@@ -457,7 +478,7 @@ func gather_options() -> Array:
 	var k: Color = main.ground.kinds_at(p.x, p.y)
 	# Grigor NOTE 12-24 15:08Z "I'm at the river, I don't see an action to gather water": it hid while the canteen was
 	# full, and showed only standing in the water. Now on the bank too (3 m), and full = drink here.
-	if near_water():
+	if near_water() or (play.ideas != null and play.ideas.well_near(p)):
 		if canteen < canteen_max():
 			out.append(["FILL WATER %d/%d" % [canteen, canteen_max()], "fill", true])
 		else:
@@ -476,12 +497,12 @@ func gather(kind: String) -> String:
 		"fill":
 			if canteen >= canteen_max():
 				water = minf(1.0, water + 0.25)
-				return "You drink from the creek. Cold, and good."
+				return "You drink from the %s. Cold, and good." % ("creek" if near_water() else "well")
 			canteen = canteen_max()
 			water = minf(1.0, water + 0.15)
 			var fl: int = play.kit.pack.count("flask")
-			return ("Canteen and %s filled at the creek (%d drinks). You drink deep while you're here." % ["flask" if fl == 1 else "%d flasks" % fl, canteen]) if fl > 0 \
-				else "Canteen filled at the creek (%d drinks). You drink deep while you're here." % canteen
+			return ("Canteen and %s filled at the %s (%d drinks). You drink deep while you're here." % ["flask" if fl == 1 else "%d flasks" % fl, "creek" if near_water() else "well", canteen]) if fl > 0 \
+				else "Canteen filled at the %s (%d drinks). You drink deep while you're here." % ["creek" if near_water() else "well", canteen]
 		"forage":
 			if not _cell_ready("forage", 24.0):
 				return "Picked clean."
@@ -517,24 +538,29 @@ func trade_items(pr: Dictionary) -> Array:
 	var id: String = pr.get("id", "")
 	if pr.get("role", "") == "Trader":
 		for it in ["meal", "water", "flask", "medkit", "chalk", "cell", "patch", "seal", "filter", "coil", "o2can"]:
-			out.append(["BUY %s · %d cr" % [Items.name_of(it).to_upper(), int(PRICES[it])], "buy:%s:%s" % [it, id], false])
+			out.append(["BUY %s · %d cr" % [Items.name_of(it).to_upper(), price(it)], "buy:%s:%s" % [it, id], false])
 	for it in SELLS:
 		if SELLS[it][0] == id and play.kit.pack.count(it) > 0:
 			out.append(["SELL %d %s · %d cr" % [play.kit.pack.count(it), Items.name_of(it).to_upper(), int(SELLS[it][1]) * play.kit.pack.count(it)], "sell:%s:%s" % [it, id], true])
 	return out
 
 
+## what it costs him today: Halden's traders remember what his crew did (V3Ideas.price_k)
+func price(it: String) -> int:
+	return int(round(float(PRICES[it]) * (play.ideas.price_k() if play.ideas != null else 1.0)))
+
+
 func buy(it: String) -> String:
 	if not PRICES.has(it):
 		return "Not sold here."
-	var cost := int(PRICES[it])
+	var cost := price(it)
 	if play.jobs.credits < cost:
 		return "Not enough credits (%d needed, you have %d)." % [cost, play.jobs.credits]
 	if play.kit.pack.add(it, 1) <= 0:
 		if play.kit.brask.supplies.add(it, 1) <= 0:
 			return "No room in your pack or aboard."
 		play.jobs.credits -= cost
-		return "Bought %s for %d cr. Your pack is full, so it goes to the Brask's shelf." % [Items.name_of(it), cost]
+		return "Bought %s for %d cr. Your pack is full, so it goes to the ship's shelf." % [Items.name_of(it), cost]
 	play.jobs.credits -= cost
 	return "Bought %s for %d cr (%d left)." % [Items.name_of(it), cost, play.jobs.credits]
 
@@ -559,7 +585,7 @@ func self_items() -> Array:
 	out.append_array(gather_options())
 	if canteen > 0 or play.kit.pack.count("water") > 0:
 		out.append(["DRINK", "drink", water < 0.35])
-	if play.kit.pack.count("meal") > 0 or play.kit.pack.count("forage") > 0:
+	if play.kit.pack.count("meal") > 0 or play.kit.pack.count("forage") > 0 or play.kit.pack.count("stew") > 0:
 		out.append(["EAT", "eat", food < 0.3])
 	if wound > 0.02 or injury in [&"leg", &"arm", &"bleed"]:
 		out.append(["USE MED KIT", "heal", true])
@@ -571,7 +597,7 @@ func self_items() -> Array:
 
 
 func markers() -> Array:
-	if camp.is_empty() or not on_foot():
+	if camp.is_empty() or not on_foot() or _v3() != null:
 		return []
 	var cp := _camp_pos()
 	if cp.distance_to(main.captain.global_position) > 6.0:

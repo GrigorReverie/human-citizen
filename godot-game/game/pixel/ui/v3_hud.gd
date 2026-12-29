@@ -89,6 +89,7 @@ var foot                               # V2's on-foot controls: corner switch, C
 var steer_hidden := false              # Chill: a drag steers him through an unseen stick (only a faint dot shows)
 var holds                              # ITEMS / MODE hold buttons + the main button's hold (pixel/ui/v3_holds.gd)
 var squad                              # V3 squad faces, staged orders, lock ring (pixel/ui/v3_squad.gd)
+var talk: V3TalkWindow             # the conversation window (pixel/ui/v3_talk_window.gd)
 var readout := ""
 var readout2 := ""                 # test builds: build + place under the readout (pixel/feedback.gd), for screenshots
 var _dpr := 1.0
@@ -156,6 +157,8 @@ func _process(delta: float) -> void:
 	if hidden_t > 0.0 and hidden_t < PHOTO_HOLD:
 		hidden_t -= delta
 	_ring_t = move_toward(_ring_t, 1.0 if ring_open else 0.0, delta * 8.0)
+	if talk == null:
+		talk = V3TalkWindow.new(self)
 	_layout()
 	if foot == null:
 		foot = FootScript.new(self)
@@ -189,6 +192,12 @@ func _process(delta: float) -> void:
 	canvas.queue_redraw()
 
 
+## first minutes (pixel/ui/v3_welcome.gd): a new player's buttons come one at a time, when they are first useful
+func got(id: String) -> bool:
+	var w = main.get("welcome") if main else null
+	return w == null or w.got(id)
+
+
 ## the buttons on screen this frame (positions in game px)
 func _exit_tree() -> void:
 	if not is_equal_approx(Engine.time_scale, 1.0):
@@ -202,13 +211,17 @@ func _layout() -> void:
 	var vs := vsize()
 	var pt := V3Style.unit
 	# the wrist device button (top left)
-	_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
-	if ring_open or device.is_open() or (squad != null and squad.cmd):
-		return
+	if got("device"):
+		_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
+	if ring_open or device.is_open() or (squad != null and squad.cmd) or talking():
+		return                             # (a conversation: only the wrist device keeps its corner)
 	# photo: a faint camera top right, one tap hides the HUD for the picture (Grigor 12-23: not behind a menu)
 	# under the test page's NOTE button (Grigor NOTE 12-24 15:07Z: "hidden by the notes button. Move it down a bit")
-	_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 66), "r": pt * 15, "icon": "camera"})
+	if got("extras"):
+		_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 66), "r": pt * 15, "icon": "camera"})
 	var acts: Array = main.ui_actions() if main.has_method("ui_actions") else []
+	if not got("ride"):
+		acts = acts.filter(func(a): return not a["id"] in ["fly", "r_drive"])
 	var main_r := pt * 33
 	var mc := Vector2(vs.x - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
 	var first := true
@@ -286,6 +299,8 @@ func _layout() -> void:
 func footprints(with_small := true) -> Array:
 	var pt := V3Style.unit
 	var out := []
+	if talking():
+		out.append(["talk", talk.rect()])
 	for b in _buttons:
 		match String(b["kind"]):
 			"small":
@@ -514,6 +529,12 @@ func _down(i: int, p: Vector2) -> void:
 		t["role"] = "toast"
 		_head_t = minf(_head_t, 0.15)
 		return
+	if talking() and not device.is_open():
+		var db := _hit(p)
+		if db.is_empty():
+			t["role"] = "talk"             # a row, the rest of the line, or outside = he takes his leave
+			talk.down(p)
+			return
 	if device.is_open():
 		if device.contains(p):
 			t["role"] = "device"
@@ -557,11 +578,6 @@ func _down(i: int, p: Vector2) -> void:
 	if fh != "":
 		t["role"] = "foot"
 		t["foot"] = fh
-		return
-	var ch := _chip_hit(p)
-	if ch >= 0:
-		t["role"] = "chip"
-		t["chip"] = ch
 		return
 	var mk := _mark_hit(p)
 	if mk != "":
@@ -806,11 +822,15 @@ func _up(i: int, p: Vector2) -> void:
 			_pinch = {}
 		"mark":
 			if t["moved"] < V3Style.pt(14):
-				if not _crew_mark_tap(String(t["mark"])):
+				if String(t["mark"]).begins_with("idea_"):            # one thing to do there: straight to it, no ring (V3Ideas)
+					main._play_press("idea:" + String(t["mark"]).substr(5))
+				elif not _crew_mark_tap(String(t["mark"])):
 					open_ring("m:" + String(t["mark"]))
-		"chip":
-			if t["moved"] < V3Style.pt(14) and _chip_hit(p) == int(t["chip"]):
-				pick_chip(int(t["chip"]))
+		"talk":
+			if t["moved"] < V3Style.pt(14):
+				talk.tap(p)
+			else:
+				talk.down(Vector2(-9999, -9999))
 		"held":
 			pass
 
@@ -1306,13 +1326,13 @@ func _draw_layers(c) -> void:
 			var at2 := Vector2(vs.x * 0.5 - w2 * 0.5, at.y + fs * 1.35)
 			V3Style.text(c, at2 + Vector2(0, pt), readout2, 9.5, Color(0, 0, 0, 0.55))
 			V3Style.text(c, at2, readout2, 9.5, V3Style.a(V3Style.TEXT, 0.78))
-	_draw_cones(c)
-	_draw_goto(c)
-	_draw_nav(c)
-	_draw_marks(c)
-	_draw_bubbles(c)
-	_draw_convo(c)
-	_draw_status(c)
+	if not talking():
+		_draw_cones(c)
+		_draw_goto(c)
+		_draw_nav(c)
+		_draw_marks(c)
+		_draw_bubbles(c)                   # while someone talks to him the window holds the words
+		_draw_status(c)
 	if foot != null and not (squad != null and squad.cmd):
 		foot.draw(c)
 	if squad != null:
@@ -1340,11 +1360,15 @@ func _draw_layers(c) -> void:
 				_draw_pedal(c, b)
 			"pill":
 				_draw_pill(c, b)
-	_draw_stick(c)
-	_draw_hstick(c)
+	if not talking():
+		_draw_stick(c)
+		_draw_hstick(c)
 	if _ring_t > 0.01:
 		_flush(c)                            # the ring covers what is under it
 		_draw_ring(c)
+	if talking():
+		_flush(c)
+		talk.draw(c)
 	_flush(c)
 	if _head_t > 0.0 and _head != "":
 		var ha := clampf(_head_t * 2.0, 0.0, 1.0) * clampf((_head_life - _head_t) * 4.0 + 0.2, 0.0, 1.0)
@@ -2031,81 +2055,52 @@ func cave_meters() -> Array:
 
 
 
-# ------------------------------------------------------------------ conversation reply chips (Grigor 12-20 16:42Z)
-## after someone answers him: up to four small pills beside them, his possible next words; tap one = he says it.
-## They go when he walks off, after a while, or when anything else opens.
-var convo := {}                       # {who: Node3D, items: [[chip, id, line]], t}
-var _chip_rects: Array = []
+# ------------------------------------------------------------------ conversations (the window: v3_talk_window.gd)
+var convo := {}                       # {who: Node3D, items: [[short, press id, his line, tag, crew]]}: the town's own talk
 
 
-func open_convo(who: Node3D, items: Array) -> void:
-	convo = {"who": who, "items": items, "t": 0.0}
+func talking() -> bool:
+	return talk != null and talk.is_open()
+
+
+## someone answered him: their line and what he can say next. info {id, name, role, kind}, more = the window's opts
+func open_convo(who: Node3D, items: Array, line := "", info := {}, more := {}) -> void:
+	convo = {"who": who, "items": items}
+	bubbles = bubbles.filter(func(b): return typeof(b["who"]) != TYPE_OBJECT or b["who"] != who)     # the window has their words now
+	if talk == null:
+		talk = V3TalkWindow.new(self)
+	var w: Dictionary = info.duplicate()
+	w["node"] = who
+	var rows := []
+	for it in items:
+		var words := String(it[2]) if it.size() > 2 and String(it[2]) != "" else String(it[0])
+		rows.append([String(it[1]), words, String(it[3]) if it.size() > 3 else "", it.size() > 4 and bool(it[4]), String(it[1]).begins_with("bye:")])
+	var o: Dictionary = more.duplicate()
+	o["pick"] = func(id: String, words: String): main.convo_say(id, words)
+	talk.open(w, line, rows, o)
 
 
 func close_convo() -> void:
 	convo = {}
-	_chip_rects.clear()
+	if talk != null:
+		talk.close()
 
 
-func pick_chip(i: int) -> void:
-	if convo.is_empty() or i < 0 or i >= (convo["items"] as Array).size():
-		return
-	var it: Array = convo["items"][i]
-	close_convo()
-	main.convo_say(String(it[1]), String(it[2]) if it.size() > 2 else "")
-
-
-func _chip_hit(p: Vector2) -> int:
-	return V3Style.pick(_chip_rects, p)
-
-
+## the window goes when he walks off, a fight starts, or a ring or the wrist device opens
 func _convo_tick(delta: float) -> void:
-	if convo.is_empty():
+	if talk == null:
 		return
-	convo["t"] = float(convo["t"]) + delta
-	var w = convo["who"]
-	if typeof(w) != TYPE_OBJECT or not is_instance_valid(w) or not w.visible or float(convo["t"]) > 14.0 or ring_open or device.is_open() \
-			or (main.captain.visible and (w as Node3D).global_position.distance_to(main.captain.global_position) > V3People.TALK_R + 3.0):
-		close_convo()
-
-
-func _draw_convo(c) -> void:
-	_chip_rects.clear()
-	if convo.is_empty() or hidden_t > 0.0:
-		return
-	var who: Node3D = convo["who"]
-	var cam: Camera3D = main.rig.camera
-	if cam.is_position_behind(who.global_position):
-		return
-	var feet := cam.unproject_position(who.global_position)
-	var al := clampf(float(convo["t"]) * 5.0, 0.0, 1.0) * clampf((14.0 - float(convo["t"])) * 1.5, 0.0, 1.0)
-	var vs := vsize()
-	var items: Array = convo["items"]
-	var hgt := V3Style.pt(24)
-	var gap := V3Style.pt(5)
-	var widths := []
-	var wmax := 0.0
-	for it in items:
-		var wv := V3Style.text_size(String(it[0]), 11, 500).x + V3Style.pt(30)
-		widths.append(wv)
-		wmax = maxf(wmax, wv)
-	# beside them, on the side with more room; the stack centred on their middle
-	var right := feet.x < vs.x * 0.55
-	var x0 := feet.x + V3Style.pt(8) if right else feet.x - V3Style.pt(8) - wmax
-	x0 = clampf(x0, V3Style.pt(8), vs.x - wmax - V3Style.pt(8))
-	var total := items.size() * hgt + (items.size() - 1) * gap
-	# just below their feet, clear of the speech bubbles over their heads
-	var y0 := clampf(feet.y + V3Style.pt(6), safe_top + V3Style.pt(60), vs.y - safe_bottom - total - V3Style.pt(150))
-	for k in items.size():
-		var it: Array = items[k]
-		var r := Rect2(Vector2(x0 if right else x0 + wmax - float(widths[k]), y0 + k * (hgt + gap)), Vector2(float(widths[k]), hgt))
-		_chip_rects.append(r)
-		var bye := String(it[1]).begins_with("bye:")
-		V3Style.panel(c, r, V3Style.a(V3Style.SMOKE, 0.9 * al), V3Style.a(V3Style.HAIRLINE if bye else V3Style.AMBER, 0.95 * al), 12)
-		# a small speech mark: these are his words
-		var mc := Vector2(r.position.x + V3Style.pt(12), r.get_center().y)
-		c.draw_circle(mc, V3Style.pt(3), V3Style.a(V3Style.DIM_TEXT if bye else V3Style.AMBER, al))
-		V3Style.text(c, Vector2(r.position.x + V3Style.pt(21), r.get_center().y + V3Style.pt(4)), String(it[0]), 11, V3Style.a(V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+	if talk.is_open():
+		talk.tick(delta)
+		var w = talk.who.get("node")
+		var pl = main.get("play")
+		var gone: bool = typeof(w) == TYPE_OBJECT and w != null and (not is_instance_valid(w) or not (w as Node3D).is_visible_in_tree())
+		var far: bool = not gone and typeof(w) == TYPE_OBJECT and w != null and main.captain.visible \
+			and (w as Node3D).global_position.distance_to(main.captain.global_position) > V3People.TALK_R + 3.0
+		if gone or far or ring_open or device.is_open() or (squad != null and squad.cmd) \
+				or (pl != null and pl.combat != null and pl.combat.in_fight()):
+			close_convo()
+	talk.view(main.rig, main.get("captain"), delta)
 
 
 # ------------------------------------------------------------------ tap to go, altimeter, the way-arrow (Grigor 12-20 19:59Z)

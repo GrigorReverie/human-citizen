@@ -1,0 +1,90 @@
+extends SceneTree
+## Stills of the V3 camps. xvfb-run -a godot --rendering-driver opengl3 --resolution 786x1704 --fixed-fps 60 --path .
+##   -s res://tests/camp_shots.gd -- out=/tmp/cs only=up_a,set_day
+## --fixed-fps 60 and render_loop_enabled off while waiting: no GPU here, so only the last frames before a shot are drawn
+const SHOTS := {
+	"up_a": [{"t": "16.8", "at": "-306,142", "zoom": "26"}, "rover", 900],
+	"up_b": [{"t": "16.8", "at": "-306,142", "zoom": "26"}, "rover", 1500],
+	"set_day": [{"t": "17.2", "at": "-306,142", "zoom": "30"}, "rover", 700],
+	"set_night": [{"t": "21.6", "at": "-306,142", "zoom": "30"}, "rover", 700],
+	"foot_up": [{"t": "18.6", "at": "-300,140", "zoom": "15"}, "foot", 560],
+	"foot_cook": [{"t": "20.6", "at": "-300,140", "zoom": "19"}, "cook", 1300],
+	"hud_station": [{"t": "15.0", "at": "-306,142", "zoom": "17", "hud": "1"}, "station", 700],
+	"night_notorch": [{"t": "21.6", "at": "-306,142", "zoom": "24"}, "rover", 700],
+	"forest": [{"t": "17.8", "at": "1860,215", "zoom": "30"}, "rover", 700],
+}
+var out := "/tmp/cs"
+var names: Array = SHOTS.keys()
+var i := 0
+var f := 0
+var main
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			out = a.substr(4)
+		if a.begins_with("only="):
+			names = Array(a.substr(5).split(","))
+	DirAccess.make_dir_recursive_absolute(out)
+	_next()
+
+func _next() -> void:
+	if main != null:
+		main.queue_free()
+	if i >= names.size():
+		quit()
+		return
+	seed(7)
+	RenderingServer.render_loop_enabled = false
+	main = load("res://pixel/pixel_valley.tscn").instantiate()
+	var o: Dictionary = SHOTS[names[i]][0].duplicate()
+	if not o.has("hud"):
+		o["hud"] = "0"
+	main.set_meta("opts", o)
+	root.add_child(main)
+	f = 0
+
+func _process(_d) -> bool:
+	f += 1
+	if main == null or i >= names.size():
+		return false
+	var s: Array = SHOTS[names[i]]
+	var kind: String = s[1]
+	var cp = main.play.camp
+	if f == 10:
+		main.time_run = true
+		main.hour = float(s[0]["t"]) - float(s[2]) / 60.0 / 45.0
+		var c := Vector2(main.captain.position.x, main.captain.position.z)
+		if kind in ["rover", "station"]:
+			var r = main.rover
+			var at: Vector2 = c + Vector2(6, -9)
+			r.position = Vector3(at.x, main.ground.height_at(at.x, at.y), at.y)
+			for n in r.crew:
+				r.crew[n]["node"].global_position = main.captain.position + Vector3(randf_range(-4, 4), 0, 2 + randf_range(-2, 2))
+			main.torch_off = names[i] == "night_notorch"
+			cp.quick = int(s[2]) == 700        # the standing camp: no need to wait for the crew
+			r.set_camp(true)
+			cp.quick = false
+		else:
+			main.captain.facing = Vector2(1, -0.4).normalized()
+			main.play.press("camp")
+	if f == s[2] - 320:
+		if kind == "cook":
+			main.play.kit.pack.add("forage", 3)
+			main.play.press("camp_cook")
+		if kind in ["rover", "station"] and cp.fire != Vector2.ZERO:
+			var q: Vector2 = cp.fire + cp._scr(Vector2(0.2, -2.6))
+			if kind == "station" and cp.has("bank"):
+				q = cp.things["bank"]["at"] + cp._scr(Vector2(0, -1.9))
+				main.play.cave.deep.cell = 0.3
+			main.captain.position = main.play.camp._g(q)
+			main.captain.facing = cp._scr(Vector2(0, 1))
+			main.cs.facing = main.captain.facing
+	if f == s[2] - (60 if kind == "station" else 8):
+		RenderingServer.render_loop_enabled = true
+	if f == s[2]:
+		root.get_texture().get_image().save_png(out + "/" + names[i] + ".png")
+		print("SHOT ", names[i], " phase ", cp.phase, " rover fits ", cp.things.size())
+		i += 1
+		_next()
+	return false

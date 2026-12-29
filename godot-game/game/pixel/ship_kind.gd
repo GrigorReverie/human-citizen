@@ -1,0 +1,202 @@
+class_name ShipKind
+extends RefCounted
+## Which ship he flies, and every number the valley, the crew and the gameplay need about her (Grigor 12-29: "Let's put
+## the brisk aside for now. I have a small ship ... the mule"). main.sk holds the one in use: the Mule by default, link
+## ship=brask = the Brask with the numbers she always had. A new ship = one more function here and her pictures.
+## All spots are ship-local: x east (she always lands nose east), y up from the ground under her, z south.
+
+var id := "mule"
+var title := "Mule"
+var look := ""                       # what he thinks when he looks at her
+# --- pictures
+var pic := "mule_landed"             # parked, ramp down
+var pic_atlas := "mule_parked"
+var ramp_pics: Array = []            # ramp shut from this share on: [k, picture]
+var pod_pics: Array = []             # pods down from this share on (only with the ramp shut)
+var fly := ""
+var lean := ""
+var fly_dy := 0.0                    # the flying picture's origin against her gear's ground contact
+# --- size
+var half := Rect2(-11, -7.2, 19.5, 14.4)   # what must be clear to land (x, z)
+var step := 2.5                      # how finely the ground under her is looked at
+var rock_h := 1.0                    # rocks over this height, or this radius, stop her
+var rock_r := 1.5
+var rise := 1.8                      # most the ground may differ under her
+var mid := 2.0                       # height of her middle (rings, bubbles)
+var tap_r := 48.0
+var near := 18.0                     # m from her middle: FLY is offered
+var view := 74.0                     # flight view at take-off, m of screen height
+var speed_view := 1.7                # how much more she sees with speed
+var plan := Vector2(9.0, 6.6)        # the plan map's box round her (half length, half width)
+var shadow_pad := 9.0                # room for the blur round her shadow outline
+var shadow_r := 16.0                 # her shadow never falls on her own picture within this
+var shadow_mid := 2.6
+var shadow_top := 10.0
+var lamp_at := Vector3(5.2, 1.3, 0.9)      # landing lights (z mirrored)
+# --- the way in
+var floor_y := 1.4
+var ramp_x := Vector2(-10.2, -7.0)   # foot .. hinge
+var ramp_z := Vector2(-1.5, 1.5)
+var ramp_side := 0.22                # the raised edge you can't step over
+var hold := Rect2(-7.0, -1.68, 5.38, 3.36)
+var rooms: Array = []                # further rooms you can walk (Rect2)
+var blocks: Array = []               # furniture and walls inside (Rect2)
+var foot := Vector3(-11.3, 0, 0)     # where you step on and off the ramp
+var ramp_top := Vector3(-6.6, 0, 0)
+var ramp_s := 2.2                    # seconds up the ramp
+var way: Array = []                  # from the ramp's top to the pilot's seat
+var seat = null                      # Vector3 (y over her floor): he sits there in sight; null = he is hidden aboard
+var rover_fits := false
+var store := Vector3(-11.0, 1.0, 0)  # the ramp-foot spot jobs, stores and passengers use
+var round := Vector3(12.0, 14.0, 9.5)     # walking round her: tail x, tail corner x, side z
+var crew_at: Array = []              # where the squad waits in the hold
+var crew_foot := Vector3(-11.6, 0, 0)
+# --- her room, seen when he is inside
+var cut := ""
+var cut_shut := ""
+var room := Rect2()                  # her cutaway's walls
+var enter := Rect2()                 # stepping in here opens it up
+var room_zoom := 0.6
+var lamps: Array = []
+# --- lights
+var nav: Array = []                  # [spot, red (true) or green]
+var ramp_glow := Vector3(-6.8, 1.6, 0)
+var glow_r := 6.0
+
+
+static func by_id(n: String) -> ShipKind:
+	return brask() if n == "brask" else mule()
+
+
+static func mule() -> ShipKind:
+	var s := ShipKind.new()
+	s.look = "Seventeen metres of borrowed Aurel. She'll fly rings round anything on this pad."
+	s.ramp_pics = [[0.15, "mule_ramp1"], [0.5, "mule_ramp2"], [0.85, "mule_shut"]]
+	s.pod_pics = [[0.2, "mule_pods1"], [0.7, "mule_pods2"]]
+	s.fly = "res://pixel/ships/mule_fly.json"
+	s.lean = "res://pixel/ships/mule_lean.json"
+	s.rooms = [Rect2(-1.62, -1.68, 3.34, 3.36), Rect2(1.72, -1.2, 1.6, 2.4), Rect2(3.32, -0.95, 1.1, 1.9)]
+	s.way = [Vector3(-1.7, 0, 0), Vector3(1.55, 0, 0), Vector3(1.95, 0, -0.6), Vector3(3.3, 0, -0.68)]
+	s.seat = Vector3(3.82, 0.30, 0)
+	s.crew_at = [Vector3(-6.2, 0, -0.95), Vector3(-5.25, 0, -0.95), Vector3(-4.3, 0, -0.95), Vector3(-3.35, 0, -0.95), Vector3(-3.2, 0, 0.55), Vector3(0.0, 0, 0.35), Vector3(-2.4, 0, -0.2)]
+	var ins: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/mule_pieces.json"))["inside"]
+	for b in ins["blocks"]:           # local y north there
+		s.blocks.append(Rect2(b[0], -float(b[3]), float(b[2]) - float(b[0]), float(b[3]) - float(b[1])).grow(0.08))
+	for x in [-1.62, 1.72]:           # the two door frames
+		s.blocks.append(Rect2(x - 0.12, -2.2, 0.24, 1.65))
+		s.blocks.append(Rect2(x - 0.12, 0.55, 0.24, 1.65))
+	s.lamps = ins["lamps"]
+	s.cut = "mule_landed_cut"
+	s.cut_shut = "mule_shut_cut"
+	s.room = Rect2(-7.3, -2.2, 13.4, 4.4)
+	s.enter = Rect2(-8.6, -1.7, 14.0, 3.4)
+	s.nav = [[Vector3(-3.15, 2.1, -5.45), true], [Vector3(-3.15, 2.1, 5.45), false], [Vector3(-8.4, 6.4, 1.6), true]]
+	return s
+
+
+static func brask() -> ShipKind:
+	var s := ShipKind.new()
+	s.id = "brask"
+	s.title = "Brask"
+	s.look = "Fifty-eight metres of tired Brask. She'll fly."
+	s.pic = "brask_landed"
+	s.pic_atlas = "brask_landed"
+	s.fly = "res://pixel/ships/brask_fly.json"
+	s.lean = "res://pixel/ships/brask_lean.json"
+	s.fly_dy = -1.0
+	s.half = Rect2(-30, -24, 60, 45)
+	s.step = 5.0
+	s.rock_h = 2.0
+	s.rock_r = 2.5
+	s.rise = 6.0
+	s.mid = 4.0
+	s.tap_r = 70.0
+	s.near = 40.0
+	s.view = 200.0
+	s.speed_view = 2.5
+	s.plan = Vector2(32.0, 19.0)
+	s.shadow_pad = 24.0
+	s.shadow_r = 50.0
+	s.shadow_mid = 6.0
+	s.shadow_top = 24.0
+	s.lamp_at = Vector3(13.0, 2.6, 2.4)
+	s.floor_y = 2.4
+	s.ramp_x = Vector2(-32.3, -27.0)
+	s.ramp_z = Vector2(0.5, 7.5)
+	s.ramp_side = 0.7
+	s.hold = Rect2(-27.0, -5.0, 21.0, 12.0)
+	s.foot = Vector3(-34.0, 0, 3.0)
+	s.ramp_top = Vector3(-23.0, 0, 3.0)
+	s.ramp_s = 6.5
+	s.rover_fits = true
+	s.store = Vector3(-30.0, 1.0, 3.0)
+	s.round = Vector3(31.0, 36.0, 34.0)
+	s.crew_foot = Vector3(-35.0, 0, 3.6)
+	s.nav = [[Vector3(20, 9, 13), true], [Vector3(20, 9, -13), true], [Vector3(-16, 9, 13), true], [Vector3(-16, 9, -13), true]]
+	s.ramp_glow = Vector3(-27, 1.5, 3)
+	s.glow_r = 14.0
+	return s
+
+
+## are her pictures loaded? The Brask's (all but her wreck) are a pack of their own on the phone (outfit_ship_brask,
+## tools/pack_outfits.gd): the game pack is at its 30 MB limit and she stands aside for now
+func here() -> bool:
+	return id != "brask" or OutfitPack.fetch("ship_brask", "res://pixel/ships/brask_landed_col.png")
+
+
+## the picture for how far the ramp is shut and the pods are down (0..1 each)
+func pose(shut: float, pods: float) -> String:
+	var p := pic
+	for e in ramp_pics:
+		if shut >= float(e[0]):
+			p = e[1]
+	if shut >= 0.99:
+		for e in pod_pics:
+			if pods >= float(e[0]):
+				p = e[1]
+	return p
+
+
+## "ramp", "hold", "cabin" or "" for a ship-local point
+func zone(lx: float, lz: float) -> String:
+	if hold.has_point(Vector2(lx, lz)):
+		return "hold"
+	for r in rooms:
+		if (r as Rect2).has_point(Vector2(lx, lz)):
+			return "cabin"
+	if lx >= ramp_x.x - 0.4 and lx < ramp_x.y and lz >= ramp_z.x and lz <= ramp_z.y:
+		return "ramp"
+	return ""
+
+
+## her ramp and floor height over the ground under her, or NAN
+func floor_at(lx: float, lz: float) -> float:
+	match zone(lx, lz):
+		"hold", "cabin":
+			return floor_y
+		"ramp":
+			return maxf(floor_y * (lx - ramp_x.x) / (ramp_x.y - ramp_x.x), 0.0)
+	return NAN
+
+
+func ramp_edge(lx: float, lz: float) -> bool:
+	if zone(lx, lz) != "ramp":
+		return false
+	return floor_at(lx, lz) > 0.6 and (lz - ramp_z.x < ramp_side or ramp_z.y - lz < ramp_side)
+
+
+func blocked(lx: float, lz: float) -> bool:
+	for r in blocks:
+		if (r as Rect2).has_point(Vector2(lx, lz)):
+			return true
+	return false
+
+
+## how she handles
+func profile() -> FlightCore.Profile:
+	if id == "brask":
+		return FlightCore.brask()
+	var p := FlightCore.light(title)
+	p.hover_top = 55.0
+	p.invert = true                   # the same nose stick he has flown V3 with
+	return p

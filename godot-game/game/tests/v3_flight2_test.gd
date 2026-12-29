@@ -67,8 +67,8 @@ func _process(_d):
 	match f:
 		40:
 			ok(core != null and main.flight.phase == "air", "in the air")
-			ok(is_equal_approx(core.P.turn, 0.27) and is_equal_approx(core.P.rel_turn, 0.19) and is_equal_approx(core.P.yaw_damp, 0.6) and is_equal_approx(core.P.climb_down, 4.0),
-				"Version 2 turn numbers (turn %.2f rel %.2f damp %.1f down %.1f)" % [core.P.turn, core.P.rel_turn, core.P.yaw_damp, core.P.climb_down])
+			ok(main.sk.id != "brask" and is_equal_approx(core.P.turn, 0.9) or is_equal_approx(core.P.turn, 0.27) and is_equal_approx(core.P.rel_turn, 0.19) and is_equal_approx(core.P.yaw_damp, 0.6) and is_equal_approx(core.P.climb_down, 4.0),
+				"Version 2 turn numbers for the Brask, Version 1 Mule numbers for her (turn %.2f rel %.2f damp %.1f down %.1f)" % [core.P.turn, core.P.rel_turn, core.P.yaw_damp, core.P.climb_down])
 			ok(core.P.spool <= 0.5 and core.P.v_gain >= 2.6, "the up/down fix stays, with V1's weight (spool %.1f)" % core.P.spool)
 			ok(main.ctl.twin() and btn("rocker").is_empty() and btn("alt").is_empty(), "twin sticks: no rocker, no slider")
 			ok(not btn("f_mode").is_empty() and not btn("f_cpl").is_empty() and not btn("f_dir").is_empty(), "HOVER, CPL and DIR buttons between the sticks")
