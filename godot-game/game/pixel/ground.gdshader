@@ -266,6 +266,13 @@ void fragment() {
 	// 12-24 speed over the forest: the sand's fine detail is only worked out where some sand shows (not under
 	// moss or rock, which cover it fully)
 	float sand_w = (1.0 - rk) * (1.0 - smoothstep(0.25, 0.75, k.r));
+	// 12-29: nor under mud, nor on the river bed where the water over it is too deep to see it: that pays for the mud
+	float mudk = 0.0;
+	if (mud_on > 0.5 && (abs(crk) < 17.0 || length(xz - vec2(-560.0, 250.0)) < 56.0)) {
+		mudk = mud_k(xz) * (1.0 - rk) * (1.0 - smoothstep(0.35, 0.6, k.g));
+		sand_w *= 1.0 - step(0.55, mudk);
+	}
+	sand_w *= 1.0 - step(0.30, k.g);
 	if (sand_v2 > 0.5 && detail > 0.0 && sand_w > 0.004) {
 		sand = sand_detail(sand, xz, b1, b2, detail, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz), max(length(dFdx(xz)), 0.01), s_grav, s_crust);
 	}
@@ -405,10 +412,8 @@ void fragment() {
 	c = mix(c, c * vec3(0.62, 0.6, 0.6), wet * 0.7);
 	// mud (Grigor 12-29: "near bodies of water there should be muddy sections"): dark silt in stepped tones, wet and shiny
 	// by the water, stiffening to a paler cracked skin at its dry edge; small clods; prints go deep in it and hold water
-	float mudk = 0.0;
 	float mud_wet = 0.0;
-	if (mud_on > 0.5 && (abs(crk) < 17.0 || length(xz - vec2(-560.0, 250.0)) < 56.0)) {
-		mudk = mud_k(xz) * (1.0 - rk) * (1.0 - smoothstep(0.35, 0.6, k.g));
+	if (mudk > 0.0) {
 		if (mudk > 0.02) {
 			float m1 = px_noise(xz / 0.9 + 3.0);
 			float m2 = px_noise(xz / 0.34 + 21.0);
