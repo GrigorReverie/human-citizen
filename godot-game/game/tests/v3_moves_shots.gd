@@ -3,7 +3,7 @@ extends SceneTree
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 786x900 --fixed-fps 30 --path . -s res://tests/v3_moves_shots.gd -- out=/tmp/mv/shots only=talk
 var NAMES := ["talk", "hill", "hill_down", "down", "limp", "gestures", "rest", "carry", "rope", "crawl"]
 const OPT := {"talk": {"at": "-70,70", "zoom": "9"}, "gestures": {"at": "-70,70", "zoom": "9"}, "hill": {"zoom": "11"}, "hill_down": {"zoom": "11"}, "down": {"at": "-70,70", "zoom": "9"},
-		"limp": {"at": "-70,70", "zoom": "9"}, "rest": {"at": "-70,70", "zoom": "9"}, "carry": {"at": "-70,70", "zoom": "9"}, "rope": {"zoom": "13"}, "crawl": {"zoom": "9"}}
+		"limp": {"dbg": "1", "at": "-70,70", "zoom": "9"}, "rest": {"at": "-70,70", "zoom": "9"}, "carry": {"at": "-70,70", "zoom": "9"}, "rope": {"zoom": "13"}, "crawl": {"zoom": "9"}}
 var out := "/tmp/mv/shots"
 var i := 0
 var f := 0
@@ -205,7 +205,7 @@ func _process(_d) -> bool:
 	if f >= end:
 		var img := root.get_texture().get_image()
 		img.save_png(out + "/" + n + ".png")
-		print("SHOT ", n, " me=", main.cs._once, "/", main.cs.move, " slope ", main.cs.slope)
+		print("SHOT ", n, " health=", main.cs.health, " inj=", main.play.body.injury, " spd=", main.captain.velocity.length() if "velocity" in main.captain else -1.0, " pack=", main.cs.has_move("limp"), " me=", main.cs._once, "/", main.cs.move, " slope ", main.cs.slope)
 		i += 1
 		_next()
 	return false

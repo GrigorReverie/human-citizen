@@ -185,7 +185,7 @@ func tumble(cs: CaptainSprite, belly := false) -> void:
 	if not cs.draws(mv) or (s["down"] as Vector2) == Vector2.ZERO:
 		cs.slip()
 		return
-	cs.facing = s["down"] * (-1.0 if belly else 1.0)       # on his belly facing up the hill, on his back facing down
+	cs.facing = lie(cs, s, s["down"] * (-1.0 if belly else 1.0), 52.0)       # on his belly facing up the hill, on his back facing down
 	cs.slope_event(StringName(mv))
 	s["slide"] = 0.0
 	s["slip"] = 14.0
@@ -278,12 +278,28 @@ func _floored(cs: CaptainSprite, s: Dictionary, kind: String, delta: float) -> b
 			if bool(s["sit"]):
 				_stand(s)
 			cs.slope = &""
+			cs.facing = lie(cs, s, cs.facing, 85.0)
 			cs.faint()
 		return cs._down
 	if cs._down:
 		cs.get_up()
 		return true
 	return cs.is_down()
+
+
+## someone lying straight towards or away from the camera reads as standing with their arms out: they lie across the picture instead
+func lie(cs: CaptainSprite, s: Dictionary, v: Vector2, deg: float) -> Vector2:
+	if main.rig == null or v.length() < 0.01:
+		return v
+	var cb: Basis = main.rig.camera.global_basis
+	var fw := Vector2(-cb.z.x, -cb.z.z).normalized()
+	var ax := fw if v.dot(fw) > 0.0 else -fw
+	var a := rad_to_deg(ax.angle_to(v))
+	if absf(a) >= deg:
+		return v.normalized()
+	if not cs.is_down():
+		s["lie"] = 1.0 if a > 4.0 else -1.0 if a < -4.0 else (1.0 if rng.randf() < 0.5 else -1.0)
+	return ax.rotated(deg_to_rad(deg) * float(s.get("lie", 1.0)))
 
 
 func _slide(cs: CaptainSprite, s: Dictionary, delta: float) -> void:
@@ -293,7 +309,7 @@ func _slide(cs: CaptainSprite, s: Dictionary, delta: float) -> void:
 	var g := _grad(p)
 	var t: float = s["slide"]
 	if t > 0.5:                                    # (the feet go first; then the slope takes him)
-		var stop: bool = g.length() < tan(deg_to_rad(22.0)) or t > 2.4
+		var stop: bool = g.length() < tan(deg_to_rad(16.0)) or t > 2.4
 		if not stop:
 			var d := -g.normalized()
 			var np := p + Vector3(d.x, 0.0, d.y) * SLIDE_V * delta
@@ -302,7 +318,7 @@ func _slide(cs: CaptainSprite, s: Dictionary, delta: float) -> void:
 				stop = true
 			else:
 				nd.global_position = np
-				cs.facing = -d if cs._slide == &"fwd" else d
+				cs.facing = lie(cs, s, -d if cs._slide == &"fwd" else d, 52.0)
 		if stop:
 			cs.slope_get_up(cs._slide)
 
