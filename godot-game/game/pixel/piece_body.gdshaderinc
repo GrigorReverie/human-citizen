@@ -98,8 +98,7 @@ void fragment() {
 	if (c.a < 0.5) {
 		discard;
 	}
-	const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-	float bayer = BAYER[(int(FRAGCOORD.y) % 4) * 4 + int(FRAGCOORD.x) % 4] / 16.0 + 0.03;
+	float bayer = px_bayer(FRAGCOORD.xy) + 0.03;
 	if (px_lod.z > 0.0 && psize < px_lod.z * 3.0) {
 		discard;                              // about three art pixels or less (most of a picture is clear round it): it would only blink as the view moves
 	}
@@ -153,7 +152,9 @@ void fragment() {
 	float hb = t.b;
 	float hs = t.b;
 	float hn = 1.0;
-	for (int k = 0; k < 8; k++) {
+	// (12-29 speed: only the pictures that use the true point below read the eight neighbours)
+	bool need_true = stand_out || (tree_true > 0.5 && stiff < 0.5 && hgt > 4.0);
+	for (int k = 0; need_true && k < 8; k++) {
 		float r = k < 4 ? 1.0 : 2.0;
 		int kk = k % 4;
 		vec2 o = vec2(kk == 0 ? r : (kk == 1 ? -r : 0.0), kk == 2 ? r : (kk == 3 ? -r : 0.0)) * nts;

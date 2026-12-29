@@ -19,6 +19,7 @@ uniform vec3 haze_col = vec3(0.8, 0.72, 0.6);
 // there were run over, A = how hard. Ages come from trail_rect.w (now, mod 256), so nothing is faded on the CPU.
 global uniform sampler2D trail_map : filter_nearest, repeat_disable;
 global uniform sampler2D trail_prints : filter_nearest, repeat_disable;   // boot prints (TrailMap.pimg)
+global uniform sampler2D trail_any : filter_nearest, repeat_disable;      // 1 = this 2 m tile holds a track or print (TrailMap.any)
 global uniform vec4 trail_rect;          // x0, z0, size (m), now (s mod 256)
 global uniform vec4 px_lod;             // forest level of detail (12-24): x = canopy (0 trees drawn as pictures .. 1 the forest drawn from above as one canopy)
 global uniform vec4 px_focus;           // the view's focus on the ground (x, y, z) and w = tree read-apart strength (0 off)
@@ -40,6 +41,26 @@ vec4 trail_at(vec2 xz) {
 		return vec4(0.0);
 	}
 	return texture(trail_map, uv);
+}
+
+// 12-29 speed: is there any track or print near this point at all? (one read; most ground has none)
+bool trail_near(vec2 xz) {
+	if (trail_rect.z <= 0.0) {
+		return false;
+	}
+	vec2 uv = (xz - trail_rect.xy) / trail_rect.z;
+	if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) {
+		return false;
+	}
+	return texture(trail_any, uv).r > 0.5;
+}
+
+// a 4 x 4 ordered dither, 0 .. 15/16 (the usual Bayer square, worked out from the pixel's bits: no table to index)
+float px_bayer(vec2 frag) {
+	int x = int(frag.x) & 3;
+	int y = int(frag.y) & 3;
+	int e = x ^ y;
+	return float(((e & 1) << 3) | ((y & 1) << 2) | (e & 2) | (y >> 1)) / 16.0;
 }
 
 float trail_age(float enc) {

@@ -103,6 +103,7 @@ var shadow_on := true
 ## people's shadows that bend over what they cross (PeopleShadows): sunlit people offer their frame each frame, the
 ## nearest 8 get a slot and their flat ground card is hidden (the lit surfaces draw their shadow instead)
 static var pp_cands: Array = []
+static var walkers := {}               # who walks right now: instance id -> [where, m/s, ms] (valley_main.picture_moving)
 static var pp_slot := {}               # instance id -> slot this frame
 static var pp_on := true
 ## what the ground and the water do to whoever is drawn (V3Surface, 12-29): asked by drive() for every person, so the
@@ -734,6 +735,10 @@ func soak_line(line: float, wet: float, dirt_h: float, dirt: float, rain := 0.0)
 
 ## pick the move from speed, stance, ground, weather and health, and advance it
 func drive(delta: float, speed: float, stance := 0) -> void:
+	if speed > 0.4 and shown and is_inside_tree():
+		walkers[get_instance_id()] = [global_position, speed, Time.get_ticks_msec()]
+	elif not walkers.is_empty():
+		walkers.erase(get_instance_id())
 	if not _hurt_in:
 		_hurt_check(health != &"")
 	if storm != null:
