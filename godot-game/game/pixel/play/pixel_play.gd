@@ -43,6 +43,7 @@ var wear: V3Wear
 var ground: V3Ground
 var world: V3World
 var combat: V3Combat
+var story: V3Story             ## conversations with something at stake, the captain's traits and skills (12-29)
 var roles: V3Roles             ## the crew's roles: who patches him up, reads tracks, carries the hurt (12-21)
 var cave: V3Cave
 var props: V3Props
@@ -61,7 +62,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story"]
 var off := {}
 
 
@@ -142,6 +143,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	roles = V3Roles.new()
 	add_child(roles)
 	roles.setup(m, self)
+	story = V3Story.new()
+	add_child(story)
+	story.setup(m, self)
 	black_box = V3BlackBox.new()
 	black_box.play = self
 	add_child(black_box)
@@ -162,6 +166,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("props", props.save_state, props.load_state)
 	save.register("cargo", cargo.save_state, cargo.load_state)
 	save.register("roles", roles.save_state, roles.load_state)
+	save.register("story", story.save_state, story.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))

@@ -31,6 +31,25 @@ func sp(at: Vector3) -> Vector2:
 func person_screen() -> Vector2:
 	return sp(main.play.people.node_of(pr).global_position + Vector3(0, 0.9, 0))
 
+func shot(n: String) -> void:
+	if OS.get_cmdline_user_args().has("shot"):
+		root.get_texture().get_image().save_png("/tmp/w/%s.png" % n)
+
+func fits() -> bool:
+	var b: Rect2 = hud.talk.rect()
+	if not Rect2(Vector2.ZERO, hud.vsize()).encloses(b):
+		return false
+	return hud.talk.row_rects().all(func(r): return b.encloses(r) and r.size.y >= V3Style.pt(43.9))
+
+func speakers_clear() -> bool:
+	for n in [main.captain, main.play.people.node_of(pr)]:
+		for h in [0.0, 1.9]:
+			var q := sp(n.global_position + Vector3(0, h, 0))
+			if hud.talk.rect().has_point(q) or not Rect2(Vector2.ZERO, hud.vsize()).has_point(q):
+				print("  at ", q, " sheet ", hud.talk.rect())
+				return false
+	return true
+
 func stand_by() -> void:
 	# keep the captain beside them (folk walk their rounds)
 	var n: Node3D = main.play.people.node_of(pr)
@@ -58,49 +77,54 @@ func _process(_d):
 		124:
 			stand_by()
 			tap(51, person_screen())
-		126:
-			var yours: Array = hud.bubbles.filter(func(b): return b["name"] == "You")
-			ok(not yours.is_empty(), "a tap on them: the captain speaks first (%s)" % (yours[0]["text"] if not yours.is_empty() else "-"))
+		132:
+			ok(hud.talking(), "a tap on them opens the conversation window")
+			ok(hud.talk.line != "", "they answer in it (%s)" % hud.talk.line)
+			ok(hud.bubbles.filter(func(b): return typeof(b["who"]) == TYPE_OBJECT and b["who"] == main.play.people.node_of(pr)).is_empty(), "no bubble says it twice")
+			ok(hud._find("photo").is_empty() and hud.holds.btns.is_empty(), "the other buttons step aside")
+			stand_by()
+		134:
+			tap(54, Vector2(hud.vsize().x * 0.5, hud.safe_top + V3Style.pt(200)))
+			mark["was_typing"] = hud.talk.typing()
+		136:
+			ok(hud.talking(), "a tap while they speak shows the rest of the line, it doesn't leave (typing %s)" % mark["was_typing"])
+			hud.talk.t = 1000.0
 		156:
-			if OS.get_cmdline_user_args().has("shot"):
-				root.get_texture().get_image().save_png("/tmp/talk_1.png")
-			ok(not hud.convo.is_empty(), "they answer, and reply chips show beside them")
-			var labels: Array = hud.convo.get("items", []).map(func(it): return it[0])
-			# (12-21: the gameplay thread's own replies, play.people.replies(pr): "Bye." last, say:<step>:<id> chips)
-			ok((labels.has("Bye") or labels.has("Bye.")) and labels.size() >= 2, "his next words: %s" % str(labels))
-			var items: Array = hud.convo.get("items", [])
+			shot("talk_1")
+			var labels: Array = hud.talk.rows.map(func(r): return r[1])
+			ok(labels.size() >= 2 and hud.talk.leave_row() == labels.size() - 1, "his next words, leaving last: %s" % str(labels))
+			ok(fits(), "every word is inside the sheet, the sheet inside the screen %s" % hud.talk.rect())
+			ok(speakers_clear(), "the two of them stand clear above it")
+			ok(hud.footprints().any(func(fp): return fp[0] == "talk"), "the window claims its space")
 			mark["ask"] = -1
-			for k in items.size():
-				if String(items[k][1]).begins_with("say:") or String(items[k][1]).begins_with("ask:"):
+			for k in hud.talk.rows.size():
+				if String(hud.talk.rows[k][0]).begins_with("say:") or String(hud.talk.rows[k][0]).begins_with("ask:"):
 					mark["ask"] = k
-					mark["line"] = String(items[k][2])
+					mark["line"] = String(hud.talk.rows[k][1])
 					break
 			mark["n"] = main.play.people.log.size()
-		158:
 			stand_by()
 		160:
-			if int(mark["ask"]) >= 0 and hud._chip_rects.size() > int(mark["ask"]):
-				tap(52, (hud._chip_rects[int(mark["ask"])] as Rect2).get_center())
-		164:
-			var yours2: Array = hud.bubbles.filter(func(b): return b["name"] == "You")
-			ok(yours2.any(func(b): return String(b["text"]) == String(mark.get("line", "")) or String(b["text"]) in main._HIS["ask"]), "tapping a chip: he says it (%s)" % mark.get("line", ""))
-		194:
-			if OS.get_cmdline_user_args().has("shot"):
-				root.get_texture().get_image().save_png("/tmp/talk_2.png")
+			if int(mark["ask"]) >= 0:
+				tap(52, (hud.talk.row_rects()[int(mark["ask"])] as Rect2).get_center())
+		166:
+			ok(hud.talk.opts.get("you", ["", ""])[1] == mark.get("line", ""), "tapping a reply: he says it (%s)" % mark.get("line", ""))
 			ok(main.play.people.log.size() > int(mark["n"]), "and they answer that (%s)" % str(main.play.people.log[-1]))
-			ok(not hud.convo.is_empty(), "the talk goes on: new chips")
+			hud.talk.t = 1000.0
 			stand_by()
-		196:
-			var k: int = hud.convo["items"].map(func(it): return it[0]).find("Bye")
-			tap(53, (hud._chip_rects[k] as Rect2).get_center())
-		200:
-			ok(hud.convo.is_empty(), "Bye ends it")
-			# chips go when he walks off
+		190:
+			shot("talk_2")
+			ok(hud.talking(), "the talk goes on")
+			tap(53, Vector2(hud.vsize().x * 0.5, hud.safe_top + V3Style.pt(200)))
+		194:
+			ok(not hud.talking(), "a tap outside takes his leave")
+		198:
 			stand_by()
-			hud.open_convo(main.play.people.node_of(pr), main.convo_replies(pr))
+			hud.open_convo(main.play.people.node_of(pr), main.convo_replies(pr), "Hm?", pr)
 			main.captain.position += Vector3(12, 0, 0)
-		204:
-			ok(hud.convo.is_empty(), "walking away ends it")
+		202:
+			ok(not hud.talking(), "walking away ends it")
+			ok(hud.convo.is_empty() and main.rig.look == Vector3.ZERO, "and the view goes back to him")
 			# boarding: the main button says what is happening, a tap stops it
 			main.captain.position = main.rover.position + Vector3(9, 0, 3)
 			main.board_rover(true)
