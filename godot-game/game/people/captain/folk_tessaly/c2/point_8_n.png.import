@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c0anjkuybpaf7"
+path="res://.godot/imported/point_8_n.png-94f5e91f9c770fe95dee3349b0fe94dd.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/c2/point_8_n.png"
+dest_files=["res://.godot/imported/point_8_n.png-94f5e91f9c770fe95dee3349b0fe94dd.ctex"]
 
 [params]
 

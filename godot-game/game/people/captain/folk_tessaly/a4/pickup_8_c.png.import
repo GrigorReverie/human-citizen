@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://msnqatrfevp6"
+path="res://.godot/imported/pickup_8_c.png-72fec2be26e67c2a74f5da92e6f9e435.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/a4/pickup_8_c.png"
+dest_files=["res://.godot/imported/pickup_8_c.png-72fec2be26e67c2a74f5da92e6f9e435.ctex"]
 
 [params]
 

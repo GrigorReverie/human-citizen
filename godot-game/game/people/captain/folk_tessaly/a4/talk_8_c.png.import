@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cxyy26i0sa4b6"
+path="res://.godot/imported/talk_8_c.png-de7a783c40a15192c9e4b942c0a1ea1a.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/a4/talk_8_c.png"
+dest_files=["res://.godot/imported/talk_8_c.png-de7a783c40a15192c9e4b942c0a1ea1a.ctex"]
 
 [params]
 

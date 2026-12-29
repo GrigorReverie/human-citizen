@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://btsdgnfgwsrrb"
+path="res://.godot/imported/rest_8_c.png-2bb80d15d8cf67d8095f22d1d608e1be.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/a4/rest_8_c.png"
+dest_files=["res://.godot/imported/rest_8_c.png-2bb80d15d8cf67d8095f22d1d608e1be.ctex"]
 
 [params]
 

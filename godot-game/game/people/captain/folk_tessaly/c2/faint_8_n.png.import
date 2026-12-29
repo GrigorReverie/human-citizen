@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d0y7jvommo6t5"
+path="res://.godot/imported/faint_8_n.png-b4fb39c1f9290f478624d7f80ba2c406.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/c2/faint_8_n.png"
+dest_files=["res://.godot/imported/faint_8_n.png-b4fb39c1f9290f478624d7f80ba2c406.ctex"]
 
 [params]
 
