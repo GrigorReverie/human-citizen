@@ -68,8 +68,9 @@ func _process(_d) -> bool:
 				var pack = main.play.kit.pack
 				var had: int = pack.count("lamp")
 				ok(had >= 1, "the start kit has a hand lamp")
+				var lit0: int = cv.lamps().size()          # (the daylight at the mouth counts too)
 				main.play.press("lamp_set")
-				ok(pack.count("lamp") == had - 1 and cv.lamps_down.size() == 1 and cv.lamps().size() == 1, "SET DOWN LAMP: on the ground, lit")
+				ok(pack.count("lamp") == had - 1 and cv.lamps_down.size() == 1 and cv.lamps().size() == lit0 + 1, "SET DOWN LAMP: on the ground, lit")
 				ok(main.play.lamps().size() >= 1 and _keys().has("lamp_0"), "the lamp lights the glow pass and has a TAKE icon")
 				main.play.press("lamp_take:0")
 				ok(pack.count("lamp") == had and cv.lamps_down.is_empty(), "TAKE LAMP: back in the pack")

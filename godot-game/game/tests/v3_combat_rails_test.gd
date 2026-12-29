@@ -76,7 +76,7 @@ func _process(_d) -> bool:
 		ok(not ("orders" in bar_ids), "no ORDERS in the bottom bar")
 		ok(hud.squad.moment() == "fight", "SQUAD's hold is the fight set")
 		var ids: Array = hud.squad.SHOUT_SETS["fight"].map(func(s): return s[0])
-		ok(ids == ["fallback", "cover", "target", "flank", "suppress"], "fight shouts: FALL BACK, TAKE COVER, ATTACK, FLANK, SUPPRESS")
+		ok(ids == ["onme", "hold", "target", "flank", "suppress"], "fight shouts: ON ME, HOLD, ATTACK, FLANK, SUPPRESS")
 		_shot("1_live")
 		hud.squad.shout_open()
 	if f == 80:
