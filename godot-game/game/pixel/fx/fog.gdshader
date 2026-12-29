@@ -4,7 +4,6 @@ shader_type spatial;
 render_mode blend_premul_alpha;
 #include "res://pixel/fx/storm_common.gdshaderinc"
 
-uniform sampler2D kmap : filter_linear, repeat_disable;
 uniform vec3 him = vec3(0.0);
 uniform float see = 15.0;
 uniform float view_m = 50.0;
@@ -26,7 +25,7 @@ void fragment() {
 	float al = allowed(p) * amt;
 	float g = land(p.xz);
 	float h0 = max(p.y - g, 0.0);
-	float fk = textureLod(kmap, (p.xz - rect.xy) / rect.zw, 0.0).r;
+	float fk = land_k(p.xz).r;
 	float near = 1.0 - smoothstep(20.0, 90.0, abs(p.z - creek_z(p.x)));
 	float thick = max(near, fk);
 	float up = smoothstep(14.0, 34.0, g - 0.018 * max(p.x, 0.0));       // the valley's sides stand clear of it

@@ -595,6 +595,53 @@ def bulkhead(b, x, prof_air, cut):
     bx(b, x - 0.14, x - 0.10, 0.63, 0.69, DECK + 0.9, DECK + 1.9, cy, glow=True)
 
 
+def machines(b, yw):
+    """her systems you can put a hand on (Grigor 12-29 "add functions to the ship"): each one looks like what it is and
+    sits where ShipKind.systems has its mark. Ramp jack, cooler, pod drives, batteries, fuel hatch in the hold."""
+    zf = DECK
+    dk, dk2, st = b.m("trim", DARK), b.m("trim2", DARK2), b.m("steel", STEEL)
+    yl = paint(b, "yellowm", (0.84, 0.66, 0.22), wear=0.35)
+    gr = paint(b, "greenm", (0.34, 0.50, 0.42), wear=0.35)
+    cop = b.m("copper", (0.72, 0.42, 0.24))
+    # ramp jack: a yellow gearbox by the hinge with its screw and motor
+    rbox(b, -6.93, -6.56, 1.30, 1.78, zf, zf + 0.62, yl, 0.05)
+    b.cyl((-6.74, 1.52, zf + 0.76), 0.13, 0.30, dk, segs=12)
+    b.line((-6.74, 1.56, zf + 0.9), (-6.74, 1.66, zf + 1.75), 0.05, st)
+    for i in range(5):
+        b.cyl((-6.74, 1.575 + i * 0.018, zf + 1.02 + i * 0.15), 0.065, 0.04, dk2, segs=8)
+    b.blocks.append([-6.95, 1.28, -6.5, 1.9])
+    # cooler: a finned box on the wall over the first two seats, its fan, two copper pipes along the wall
+    rbox(b, -5.95, -4.95, 1.36, 1.80, 2.88, 3.37, paint(b, "coolm", (0.60, 0.68, 0.72), wear=0.3), 0.04)
+    for i in range(4):
+        bx(b, -5.32, -4.99, 1.33, 1.37, 2.94 + i * 0.105, 2.99 + i * 0.105, dk)
+    b.cyl((-5.64, 1.345, 3.125), 0.21, 0.05, dk, segs=18, axis="Y")
+    b.cyl((-5.64, 1.315, 3.125), 0.06, 0.03, st, segs=10, axis="Y")
+    for k in range(4):
+        a = k * math.pi / 2 + 0.5
+        b.line((-5.64, 1.31, 3.125), (-5.64 + 0.17 * math.cos(a), 1.31, 3.125 + 0.17 * math.sin(a)), 0.035, st)
+    for z in (3.02, 3.14):
+        b.line((-4.96, yw(z) - 0.07, z), (-4.0, yw(z) - 0.07, z), 0.03, cop)
+    # pod drives: the green gearbox at the wing root with its yellow wheel and a hand crank
+    rbox(b, -4.02, -3.18, 1.36, 1.80, 2.84, 3.37, gr, 0.06)
+    b.cyl((-3.62, 1.33, 3.10), 0.21, 0.07, yl, segs=16, axis="Y")
+    b.cyl((-3.62, 1.28, 3.10), 0.08, 0.05, dk, segs=10, axis="Y")
+    b.line((-3.62, 1.25, 3.10), (-3.45, 1.25, 3.22), 0.035, st)
+    b.line((-3.45, 1.26, 3.22), (-3.45, 1.16, 3.22), 0.035, dk)
+    # batteries: two cells in a rack beside the crates, fat leads to the power plant
+    rbox(b, -4.25, -3.34, -1.74, -1.10, zf, zf + 0.16, dk, 0.03)
+    for x in (-4.03, -3.56):
+        rbox(b, x - 0.19, x + 0.19, -1.68, -1.16, zf + 0.16, zf + 0.62, b.m("battc", (0.20, 0.36, 0.40)), 0.04)
+        bx(b, x - 0.195, x + 0.195, -1.55, -1.42, zf + 0.30, zf + 0.625, yl)
+        bx(b, x - 0.12, x + 0.12, -1.30, -1.22, zf + 0.62, zf + 0.64, b.m("cyl", CYAN), glow=True)
+    b.line((-4.03, -1.6, zf + 0.66), (-3.56, -1.6, zf + 0.66), 0.03, b.m("lead", (0.62, 0.16, 0.12)))
+    b.line((-3.4, -1.5, zf + 0.5), (-2.95, -1.45, zf + 0.45), 0.035, b.m("lead", (0.62, 0.16, 0.12)))
+    # fuel tank: under the floor, its round hatch with a filler neck and a gauge
+    b.cyl((-4.75, 0.25, zf + 0.012), 0.36, 0.024, dk2, segs=24)
+    b.cyl((-4.75, 0.25, zf + 0.022), 0.29, 0.024, yl, segs=24)
+    b.cyl((-4.75, 0.25, zf + 0.030), 0.20, 0.026, dk, segs=20)
+    b.cyl((-4.75, 0.25, zf + 0.036), 0.09, 0.030, st, segs=12)
+
+
 def interior(b, cut):
     fl = paint(b, "floor", FLOOR, wear=0.25)
     fl2 = b.m("floor2", tuple(c * 0.80 for c in FLOOR))
@@ -653,13 +700,14 @@ def interior(b, cut):
         bx(b, x + 0.02, x + 0.07, 1.07, 1.12, zf + 0.85, zf + 1.05, cy, glow=True)
     B.append([-2.75, 1.12, -1.72, 1.9])
     # near side: strapped cargo (low, so nothing hides him), the power cell and its lead
-    for x0, w, d, h, col in ((-6.35, 0.95, 0.86, 0.72, (0.46, 0.50, 0.54)), (-5.32, 0.95, 0.86, 0.72, (0.60, 0.50, 0.34)), (-4.28, 0.7, 0.70, 0.50, (0.36, 0.44, 0.40))):
+    for x0, w, d, h, col in ((-6.35, 0.95, 0.86, 0.72, (0.46, 0.50, 0.54)), (-5.32, 0.95, 0.86, 0.72, (0.60, 0.50, 0.34))):
         m = paint(b, "crate%s" % str(col), col, wear=0.3)
         rbox(b, x0, x0 + w, -1.74, -1.74 + d, zf, zf + h, m, 0.05)
         bx(b, x0 + w * 0.42, x0 + w * 0.58, -1.76, -1.73 + d, zf + 0.02, zf + h + 0.02, dk)
         bx(b, x0 - 0.01, x0 + 0.02, -1.74 + d * 0.3, -1.74 + d * 0.7, zf + h * 0.45, zf + h * 0.62, wl)
     bx(b, -5.95, -5.6, -1.5, -1.2, zf + 0.72, zf + 0.92, b.m("orange", ORANGE))
-    B += [[-6.35, -1.9, -4.37, -0.86], [-4.28, -1.9, -3.58, -1.02]]
+    B += [[-6.35, -1.9, -4.37, -0.86], [-4.28, -1.9, -3.30, -1.02]]
+    machines(b, yw)
     rbox(b, -2.95, -1.72, -1.76, -1.12, zf, zf + 0.80, wl2, 0.05)
     b.cyl((-2.55, -1.42, zf + 0.86), 0.20, 0.14, dk, segs=14)
     bx(b, -2.12, -1.86, -1.55, -1.25, zf + 0.80, zf + 0.84, scr, glow=True)
@@ -692,9 +740,15 @@ def interior(b, cut):
     bx(b, 0.35, 0.70, 1.77, 1.80, zf + 1.52, zf + 1.78, b.m("photo", (0.70, 0.50, 0.34)))
     b.line((-1.4, yw(3.3) - 0.05, 3.32), (1.55, yw(3.3) - 0.05, 3.32), 0.045, b.m("warm", (1.0, 0.86, 0.62)))
     b.glow.append(bpy.context.object)
-    # tall locker in the corner past the bunk
-    rbox(b, 1.00, 1.60, 1.12, 1.80, zf, zf + 1.85, wl2, 0.04)
-    bx(b, 1.28, 1.32, 1.10, 1.13, zf + 0.1, zf + 1.75, dk)
+    # life support in the corner past the bunk: two filter drums behind a grille, an air duct up, its lamp
+    rbox(b, 1.00, 1.60, 1.12, 1.80, zf, zf + 1.85, paint(b, "lifes", (0.52, 0.60, 0.58), wear=0.3), 0.04)
+    bx(b, 1.06, 1.54, 1.09, 1.12, zf + 0.95, zf + 1.65, dk)
+    for i in range(6):
+        bx(b, 1.09, 1.51, 1.07, 1.10, zf + 1.00 + i * 0.11, zf + 1.05 + i * 0.11, st)
+    for x in (1.18, 1.43):
+        b.cyl((x, 1.06, zf + 0.42), 0.12, 0.56, b.m("drum", (0.88, 0.87, 0.82)), segs=12)
+        b.cyl((x, 1.06, zf + 0.72), 0.125, 0.05, b.m("drumcap", (0.22, 0.52, 0.62)), segs=12)
+    b.line((1.3, 1.5, zf + 1.8), (1.3, 1.5, zf + 2.1), 0.10, wl2)
     B.append([1.0, 1.1, 1.6, 1.9])
     # galley: counter with a dispenser, hob, sink, a bottle; a fold-out stool
     rbox(b, -1.42, 0.55, -1.78, -1.18, zf, zf + 0.86, wl, 0.04)

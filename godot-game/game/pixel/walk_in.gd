@@ -57,8 +57,11 @@ func lamps() -> Array:
 	var out := []
 	var at: Vector3 = c["p"]
 	if c.has("ship"):                    # her own light strips: cool in the hold, warm in the cabin
+		var k := 1.0
+		if main.play != null and main.play.wear != null and main.play.wear.has_method("lamp_k"):
+			k = main.play.wear.lamp_k()          # a tired or tripped power plant shows here first
 		for l in c["spec"]["lamps"]:
-			out.append([Vector3(at.x + float(l[0]), at.y + float(l[2]), at.z - float(l[1])), Color(l[4], l[5], l[6]) * 0.9 * float(l[3]) * fade, 5.0, 0.0, true])
+			out.append([Vector3(at.x + float(l[0]), at.y + float(l[2]), at.z - float(l[1])), Color(l[4], l[5], l[6]) * 0.9 * float(l[3]) * fade * k, 5.0, 0.0, true])
 		return out
 	if c.has("cave"):
 		# the cave's own glow (fungus, crystals): coloured, soft, from the layout's origin at the slot mouth

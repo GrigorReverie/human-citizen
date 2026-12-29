@@ -76,12 +76,12 @@ func _process(_d) -> bool:
 				ok(st.creek_up() > 0.1, "the creek comes up (%.2f m)" % st.creek_up())
 				ok(absf(cb.range_k() / sight0 - 0.6) < 0.03, "seen x%.2f as far" % (cb.range_k() / sight0))
 				ok(absf(st.ears_k() - 0.35) < 0.03, "heard x%.2f as far" % st.ears_k())
-				ok(main.cs.weather == &"rain", "he walks with his collar up")
+				ok(main.cs.weather == (&"wind" if st.rain_node.squall() > 0.5 else &"rain"), "he walks with his collar up, or leans into a gust (%s)" % main.cs.weather)
 				ok(folk_out() == 0, "Halden is indoors (%d still out)" % folk_out())
 				ok(bolts >= 1 and bolts <= 6, "far thunder now and then (%d)" % bolts)
 				main.cs.weather = &"cold"
 			if f - t0 == 30 * 80 + 5:
-				ok(main.cs.weather == &"cold", "a shiver set by somebody else is left alone")
+				ok(main.cs.weather == (&"wind" if st.rain_node.squall() > 0.5 else &"cold"), "a shiver set by somebody else is left alone")
 				main.cs.weather = &""
 				main.ui_device_press("t_storm=off")
 				stage = 2

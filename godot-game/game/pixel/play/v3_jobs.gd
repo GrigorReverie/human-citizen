@@ -557,6 +557,8 @@ func _kesh_step(delta: float) -> void:
 			# a hurt leg: she walks slow beside him, hobbles faster to catch up, but a running captain leaves her
 			# behind, and she calls after him
 			spd = 4.0 if dl > 7.0 else 1.6
+			if play.on("surface"):
+				spd = play.surface.slowed(n.position, spd)
 			if dl > LAG_CALL and _call_cd <= 0.0:
 				_call_cd = 15.0
 				_kesh_say(["Captain! Slow down, my leg!", "Wait for me!", "Not so fast, Captain!"][randi() % 3])

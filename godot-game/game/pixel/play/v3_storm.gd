@@ -58,6 +58,7 @@ func setup(m: Node3D) -> void:
 	rain_node = V3Rain.new()
 	add_child(rain_node)
 	rain_node.setup(main)
+	CaptainSprite.storm = self
 	rain_node.thunder.connect(func(d): thunder.emit(d))
 	if o.has("storm"):
 		start(int(o["storm"]))
@@ -273,6 +274,11 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	rain_node.tick(delta)
+	_blown_t -= delta
+	if _blown_t <= 0.0:
+		_blown_t = 0.5
+		_blown.clear()
+		CaptainSprite.storm_near = CaptainSprite.storm_near or on or rain_node.on and rain_node.kind == "pour"
 	if not on:
 		if laid > 0.0:
 			laid = maxf(0.0, laid - delta / 90.0)
@@ -295,16 +301,11 @@ func _process(delta: float) -> void:
 	if d > 0.6:
 		laid = minf(1.0, laid + delta / 40.0)
 	var sheltered := inside()
-	# he leans into it, eyes shut to slits (his own weather moves; suits keep their plain walk)
-	if main.cs != null:
-		main.cs.weather = &"dust" if d > 0.45 and not sheltered and _lee < 0.6 else &""
 	if main.trail != null:
 		main.trail.now += delta * 1.4 * d          # tracks fill in about twice as fast
 	_talk(delta, d, sheltered)
 	if t > _end + CLEAR_S + 5.0:
 		_over()
-		if main.cs != null:
-			main.cs.weather = &""
 	_draw()
 
 
@@ -340,7 +341,7 @@ func _talk(delta: float, d: float, sheltered: bool) -> void:
 	if _grit > 14.0 and not _said.has("grit"):
 		_said["grit"] = true
 		_think("Sand everywhere. A wall would help.")
-	if _said.has("grit") and _lee > 0.6 and not _said.has("lee"):
+	if _said.has("grit") and _lee > 0.8 and not _said.has("lee"):
 		_said["lee"] = true
 		_think("Better. The wall takes the wind.")
 	if sheltered and d > 0.5 and not _said.has("in") and not main.in_cave_dark:
@@ -361,11 +362,71 @@ func _think(line: String) -> void:
 
 ## something solid just upwind of him (walls, the ship, big rocks): 0..1
 func lee_at(p: Vector3) -> float:
+	if not main.has_method("_solid"):
+		return 0.0
 	for i in 4:
 		var q := p + Vector3(0, 0, -1.5 - 1.6 * i)
-		if main.has_method("_solid") and main._solid(q):
+		if main._solid(q):
 			return 1.0 - 0.15 * i
 	return 0.0
+
+
+# ------------------------------------------------------------------ what the wind does to a body
+## Grigor 12-29: "whatever happens to my character should be able to happen to other NPCs as well". ONE rule for the
+## captain, the squad, townsfolk, raiders, Kesh and anyone added later: CaptainSprite.drive() asks brace() for whoever
+## it draws, and everybody's pace on the ground (V3Surface.pace) is multiplied by pace() here. They lean into the dust
+## with an arm over the face and stand with their back to it; behind a wall, under a roof or in the ship they stand
+## easy. The gusts of a downpour (V3Rain.squall) do the same, a little.
+const DRAG := [0.10, 0.26, 0.38]        # share of their speed the light, heavy and blackout kind take
+const DRAG_RAIN := 0.14
+var _blown := {}                         # metre of ground -> how hard it blows there (kept half a second)
+var _blown_t := 0.0
+var _braced := {}                        # CaptainSprite instance id -> [seconds to the next look, what was set]
+
+
+## how hard the wind takes somebody standing at p, 0..1: 0 in a room, the ship, the cave or close behind a wall
+func blown(p: Vector3) -> float:
+	var sq: float = rain_node.squall()
+	if not on and sq <= 0.0:
+		return 0.0
+	var k: float = dust_at(p.x, p.z) if on else sq
+	if k <= 0.02:
+		return 0.0
+	var key := Vector2i(floori(p.x), floori(p.z))
+	if not _blown.has(key):
+		_blown[key] = 0.0 if rain_node.roofed(p) else 1.0 - smoothstep(0.65, 0.95, lee_at(p))
+	return k * float(_blown[key])
+
+
+## the share of their speed it leaves them
+func pace(p: Vector3) -> float:
+	var b := blown(p)
+	return 1.0 if b <= 0.0 else 1.0 - b * (float(DRAG[level]) if on else DRAG_RAIN)
+
+
+## one person, from CaptainSprite.drive: looked at three times a second; only ever clears what was set here
+func brace(cs: CaptainSprite, delta: float) -> void:
+	var id := cs.get_instance_id()
+	if not _braced.has(id):
+		if not on and rain_node.squall() <= 0.0:
+			return
+		_braced[id] = [randf() * 0.3, &""]
+		cs.tree_exiting.connect(func(): _braced.erase(id), CONNECT_ONE_SHOT)
+	var b: Array = _braced[id]
+	b[0] = float(b[0]) - delta
+	if float(b[0]) > 0.0:
+		return
+	b[0] = 0.33
+	var mine: bool = b[1] != &"" and cs.weather == b[1]
+	var k := 0.0 if cs.indoor or cs.cave_move != "" else blown(cs.global_position)
+	var want := &""
+	if k > (0.3 if mine else 0.45):
+		want = &"dust" if on else &"wind"
+	if want != &"":
+		cs.weather = want
+	elif mine:
+		cs.weather = &""
+	b[1] = want
 
 
 # ------------------------------------------------------------------ flying low in it
@@ -452,3 +513,8 @@ func _draw() -> void:
 	d.set_shader_parameter("see", see)
 	d.set_shader_parameter("clear_k", _clear)
 	d.set_shader_parameter("view_m", main.rig.camera.size)
+
+
+func _exit_tree() -> void:
+	if CaptainSprite.storm == self:
+		CaptainSprite.storm = null

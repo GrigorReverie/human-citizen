@@ -103,8 +103,8 @@ var feedback: FeedbackHook        # test builds: the NOTE button's picture + sta
 var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
 var frame_cap: FrameCap
 var storm: V3Storm                    # the sandstorm (pixel/play/v3_storm.gd, 12-28; link wx=0 never)
-var land: WideLand                   # the land round the valley and how much of it is charted (pixel/wide/wide_land.gd)
 var welcome: V3Welcome                # the start screen, the first minutes, settings and help (pixel/ui/v3_welcome.gd, 12-29)
+var land: WideLand                   # the land round the valley and how much of it is charted (pixel/wide/wide_land.gd)
 var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.gd), live 3D like the flying Brask
 
 
@@ -430,6 +430,8 @@ func _stream() -> void:
 		if pieces.mats.has(fa):
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("lod_tree", 1.0)
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("tree_true", 0.0 if opts.get("tlight", "1") == "0" else 1.0)
+	if pieces.mats.has("town"):
+		(pieces.mats["town"] as ShaderMaterial).set_shader_parameter("true_depth", 0.0 if opts.get("tdepth", "1") == "0" else 1.0)
 	RenderingServer.global_shader_parameter_set("px_focus", Vector4(fc.x, ground.height_at(fc.x, fc.y), fc.y, float(opts.get("fread", "1"))))
 	ground.follow(fc, view)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
@@ -1474,7 +1476,7 @@ func _pose_tick(delta: float) -> void:
 	if not _parked or _pose == "":
 		return
 	var want_open: bool = _ramp_want if _ramp_move > 0.0 else ramp_open
-	_shut_k = move_toward(_shut_k, 0.0 if want_open and _pods_k <= 0.0 else 1.0, delta / RAMP_TIME)
+	_shut_k = move_toward(_shut_k, 0.0 if want_open and _pods_k <= 0.0 else 1.0, delta / _ramp_s)
 	if _shut_k >= 1.0:
 		_pods_k = move_toward(_pods_k, _pods_goal, delta / PODS_S)
 	var p := sk.pose(_shut_k, _pods_k)
@@ -1597,9 +1599,9 @@ func _walk(delta: float) -> void:
 		var k := ground.kinds_at(np.x, np.z)
 		var cw := scatter.cave_water(np.x, np.z)       # cave water deeper than 1.2 m: swim, like the creek
 		if not is_nan(cw) and cw - scatter.cave_floor_dy(np.x, np.z) > 1.2:
-			k.g = maxf(k.g, 0.5)
+			k.g = maxf(k.g, V3Surface.DEEP_G)
 		var on_deck := not is_nan(scatter.deck_y(np.x, np.z))     # the footbridge: walk over the creek
-		if trapped or ((k.g < 0.45 or on_deck or (play != null and play.can_swim())) and not _solid(np)):        # deep water (unless he can swim) and ship hulls stop him
+		if trapped or ((k.g < V3Surface.DEEP_G or on_deck or (play != null and play.can_swim())) and not _solid(np)):        # deep water (unless he can swim) and ship hulls stop him
 			captain.position = np
 		elif np != captain.position:
 			_slide(dir, spd * delta)
@@ -1623,17 +1625,20 @@ func _walk(delta: float) -> void:
 		_ghost_ship = aboard_ship
 		cs._gmat.set_shader_parameter("ghost", Color(0.50, 0.74, 1.0) if aboard_ship else Color(0.86, 0.93, 1.0))
 		cs._gmat.set_shader_parameter("strength", 0.72 if aboard_ship else 0.42)
+	# the current takes him a little: a swimmer goes with it, a wader leans on it (V3Surface)
+	if play != null and play.on("surface"):
+		var fl2: Vector2 = play.surface.drift(captain.position, dir.length() > 0.01)
+		if fl2 != Vector2.ZERO:
+			var fp := captain.position + Vector3(fl2.x, 0.0, fl2.y) * delta
+			if not _solid(fp):
+				captain.position = fp
 	var gy := ground.height_at(captain.position.x, captain.position.z)
 	var fdy := scatter.cave_floor_dy(captain.position.x, captain.position.z)
-	captain.position.y = gy + fdy
-	var kk := ground.kinds_at(captain.position.x, captain.position.z)
-	cs.ground = &"wade" if kk.g > 0.06 else &""
-	cs.sink = clampf(kk.g * 2.0 - 0.1, 0.0, 1.2 if (play != null and kk.g >= 0.45) else 0.6)      # swimming: head and shoulders
+	captain.position.y = gy + fdy             # (in water he stands on its bed; how deep he is drawn in it, wading, swimming
+	#                                            and mud are V3Surface's, asked by cs.drive for everyone alike)
 	var dk := scatter.deck_y(captain.position.x, captain.position.z)
 	if not is_nan(dk) and dk > captain.position.y - 0.3:
 		captain.position.y = maxf(captain.position.y, dk)       # on the bridge's planks: dry feet
-		cs.ground = &""
-		cs.sink = 0.0
 		# Grigor 12-23 NOTE ("walking on the bridge but the ghosting appears as if I was under it"): the bridge picture's
 		# depth is its card plane, so on the far half of the deck he was "behind" it. On the planks he is drawn in front.
 		cs.push = 5.0
@@ -1641,12 +1646,6 @@ func _walk(delta: float) -> void:
 	elif cs.push == 5.0:
 		cs.push = 0.7
 		cs.ghost_on = true
-	var cw2 := scatter.cave_water(captain.position.x, captain.position.z)
-	if not is_nan(cw2):                             # cave water: wade, or swim with his head above it
-		var dep := cw2 - fdy
-		captain.position.y = gy + maxf(fdy, cw2 - 1.2)
-		cs.ground = &"wade"
-		cs.sink = clampf(minf(dep, 1.2), 0.0, 1.2)
 	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, maxi(play.stance() if play else 0, stance_pick))
 
 
@@ -1670,7 +1669,7 @@ func _cliff_locked(p: Vector3) -> bool:
 func _trapped(p: Vector3) -> bool:
 	if _solid(p):
 		return true
-	if ground.kinds_at(p.x, p.z).g >= 0.45:
+	if ground.kinds_at(p.x, p.z).g >= V3Surface.DEEP_G:
 		return play == null or not play.ground.can_swim()
 	return false
 
@@ -1737,7 +1736,7 @@ func _slide(dir: Vector3, step: float) -> void:
 			if _solid(c):
 				continue
 			var kc := ground.kinds_at(c.x, c.z)
-			if kc.g >= 0.45 and is_nan(scatter.deck_y(c.x, c.z)):
+			if kc.g >= V3Surface.DEEP_G and is_nan(scatter.deck_y(c.x, c.z)):
 				continue
 			if not scatter.cave_step_ok(at, c) or (play != null and not play.slide_ok(at, c)):
 				continue
@@ -2023,6 +2022,7 @@ func _round_ship(to: Vector3) -> Array:
 const RAMP_TIME := 3.0
 var ramp_open := true
 var _ramp_move := 0.0                  # seconds left while it moves
+var _ramp_s := RAMP_TIME
 var _lift_warned := false
 
 
@@ -2032,7 +2032,8 @@ func ramp_toggle(open = null) -> void:
 	var want: bool = (not ramp_open) if open == null else bool(open)
 	if want == ramp_open:
 		return
-	_ramp_move = RAMP_TIME + (_pods_k * PODS_S if want else 0.0)      # the pods swing level first
+	_ramp_s = RAMP_TIME * (play.wear.ramp_slow() if play and play.wear and play.wear.has_method("ramp_slow") and steps else 1.0)      # a worn ramp motor crawls
+	_ramp_move = _ramp_s + (_pods_k * PODS_S if want else 0.0)      # the pods swing level first
 	if not want:
 		ramp_open = false               # going up: shut at once (nobody steps on); coming down: open once it's down
 	hud_say("Ramp coming down." if want else "Ramp coming up.")
@@ -2096,6 +2097,48 @@ func _to_seat() -> Array:
 	st.y = ground.height_at(st.x, st.z) + (sk.seat as Vector3).y
 	out.append({"k": "move", "to": st, "dur": 0.8, "spd": 0.6, "stance": 1})
 	return out
+
+
+## her systems' marks (V3ShipSys.go): the way to a spot in or beside her, down her middle and round the furniture. [] = he
+## can't get there from here (the ramp is up)
+func walk_to_spot(at: Vector3, outside: bool) -> Array:
+	var inside := in_ship(captain.position) in ["hold", "cabin"]
+	var out := []
+	var here := captain.position - _ship_at
+	if outside:
+		if inside:
+			return []
+		for w in walk_route(captain.position, _ship_at + at):
+			out.append({"k": "walk", "to": w, "spd": 2.6, "max": 8.0})
+		return out
+	if not inside:
+		if not ramp_open or _ramp_move > 0.0 or not _near_ship():
+			return []
+		if in_ship(captain.position) != "ramp":
+			out = _round_ship(_ship_at + sk.foot)
+		var top := _ship_at + sk.ramp_top
+		top.y = ground.height_at(top.x, top.z) + (sk.floor_y if sk.id == "brask" else 0.0)
+		out.append({"k": "move", "to": top, "dur": sk.ramp_s, "spd": 1.7})
+		here = sk.ramp_top
+	var mid := func(x: float) -> Vector3: return Vector3(x, 0, -0.68 if x > 2.0 else 0.0)      # her aisle: the middle, past the seats on their far side
+	var pts := []
+	if Vector2(here.x - at.x, here.z - at.z).length() > 1.2:
+		pts.append(mid.call(here.x))
+		for x in ([1.6, 2.05] if at.x > here.x else [2.05, 1.6]):          # the step round the second seat
+			if (x - here.x) * (x - at.x) < 0.0:
+				pts.append(mid.call(x))
+		pts.append(mid.call(at.x))
+	pts.append(at)
+	for p in pts:
+		out.append({"k": "walk", "to": _ship_at + p, "spd": 2.3})
+	return out
+
+
+func walk_steps(st: Array, what: String) -> void:
+	if auto_busy():
+		return
+	_auto_what = what
+	_auto = st
 
 
 ## STEPS: up out of the seat, and he is free to walk about inside her
@@ -2300,7 +2343,8 @@ func _trail_step() -> void:
 	_foot_d = 0.0
 	_foot_side = -_foot_side
 	if absf(p.x) > 37.0 or absf(p.z) > 37.0:     # not on the pad's concrete
-		trail.boot(Vector2(p.x, p.z), d, _foot_side, 0.55)
+		var bog: float = play.surface.mud_at(p.x, p.z) if play != null else 0.0
+		trail.boot(Vector2(p.x, p.z), d, _foot_side, lerpf(0.55, 1.0, bog))         # deep in mud
 	trail.trample(Vector2(p.x, p.z), 1.1, 0.35)
 
 
@@ -2983,9 +3027,15 @@ func ship_systems() -> Array:
 	elif _near_ship():
 		items.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
 		items.append({"id": "ship_ramp", "label": "Ramp up" if ramp_open else "Ramp down", "icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
+	var has_sys: bool = play != null and play.wear != null and play.wear.has_method("entries")
+	if has_sys:
+		if air:
+			items.append_array(play.wear.air_items())        # something gave way: send someone to stop it
+		items.append({"id": "p:sys:list", "label": "Systems", "icon": "wrench"})
 	items.append({"id": "ship_lights", "label": "Lights off" if lit else "Lights on", "icon": "sun"})
 	items.append({"id": "ship_scan", "label": "Scan", "icon": "scan"})
-	items.append({"id": "ship_status", "label": "Status", "icon": "ship"})
+	if not has_sys:
+		items.append({"id": "ship_status", "label": "Status", "icon": "ship"})
 	if air:
 		for am in V3Controls.ALT_MODES:            # the other height modes, each its own choice (no cycling, 12-25)
 			if am != ctl.alt_mode:
@@ -2995,7 +3045,7 @@ func ship_systems() -> Array:
 			items.append({"id": "ship_hold", "label": "Hold", "icon": "cargo"})
 			if play and play.wear:
 				for it in play.wear.ship_items():
-					if String(it[1]) != "ship_lights":
+					if not String(it[1]) in ["ship_lights", "sys:list"]:
 						items.append({"id": "p:" + String(it[1]), "label": _short(String(it[0])), "icon": _icon_for(String(it[1]))})
 		items.append({"id": "look_ship", "label": "Look", "icon": "eye"})
 	items.append({"id": "move_mode", "label": "Use stick" if ctl.tap_mode() else "Tap to go", "icon": "waypoint"})
@@ -3180,11 +3230,6 @@ func ui_test_rows() -> Array:
 			for w in [["rain", "Rain", ""], ["pour", "Downpour", "Thunder"], ["fog", "Fog", ""], ["0", "Light sandstorm", ""], ["1", "Heavy sandstorm", "Usual"], ["2", "Blackout sandstorm", "Rare"]]:
 				rows.append({"id": "t_storm=" + w[0], "label": "      " + w[1], "value": w[2], "icon": ""})
 			rows.append({"id": "t_storm=off", "label": "      Clear it", "value": "", "icon": ""})
-	if land != null and land.on:
-		rows.append({"id": "t_land", "label": "Map size", "value": WideLand.label(land.size_id), "icon": "map"})
-		if _you_open == "t_land":
-			for sz in WideMap.SIZES:
-				rows.append({"id": "t_land=" + sz, "label": "      " + WideLand.label(sz) + (", on" if sz == land.size_id else ""), "value": land.crossing(sz), "icon": ""})
 	if pl != null and pl.on("ideas"):
 		rows.append({"id": "t_idea", "label": "Crew problem", "value": "", "icon": "crew"})
 		if _you_open == "t_idea":
@@ -3196,6 +3241,11 @@ func ui_test_rows() -> Array:
 			for k in V3Story.START:
 				rows.append({"id": "t_skill=" + k, "label": "      " + pl.story.label_of(k), "value": "%d of %d" % [pl.story.lvl[k], V3Story.LEVEL_MAX], "icon": ""})
 		rows.append({"id": "t_talks", "label": "Try the talks: recorder in hand", "value": "", "icon": "talk"})
+	if land != null and land.on:
+		rows.append({"id": "t_land", "label": "Map size", "value": WideLand.label(land.size_id), "icon": "map"})
+		if _you_open == "t_land":
+			for sz in WideMap.SIZES:
+				rows.append({"id": "t_land=" + sz, "label": "      " + WideLand.label(sz) + (", on" if sz == land.size_id else ""), "value": land.crossing(sz), "icon": ""})
 	rows += [{"id": "t_photo", "label": "Photo (tap top right to come back)", "value": "", "icon": "camera"},
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
 		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
@@ -3490,6 +3540,10 @@ func _icon_for(id: String, label := "") -> String:
 		if "talk" in head:
 			return "talk"
 		return "journal"
+	if head == "sys":
+		var k := id.split(":")[1]
+		return {"look": "eye", "serv": "settings", "refuel": "fuel", "list": "wrench", "ramp": "up" if ramp_open else "down", "sit": "fly",
+			"eat": "eat", "drink": "drink", "stop": "hand"}.get(k, "wrench")
 	if head == "kit_open" and id.ends_with("gear"):
 		return "suit"
 	return _ICON_BY.get(head, "more")

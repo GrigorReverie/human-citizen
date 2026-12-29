@@ -90,8 +90,6 @@ func _say(t: String) -> void:
 
 
 func speed_factor() -> float:
-	if swimming:
-		return 0.45
 	if on_rope:
 		return 0.35
 	if slope_ahead > SCRAMBLE:
@@ -106,7 +104,7 @@ func can_run() -> bool:
 
 
 # ------------------------------------------------------------------ swimming (round G7: Version 2 let him swim deep water)
-## deep water (the creek's middle, the seep pool) is swimmable with a light enough load: slow, no running, tiring,
+## deep water (over 1.2 m: the seep pool, the cave's pools; the creek can be waded) is swimmable with a light enough load: slow, no running, tiring,
 ## a head and shoulders above the surface (harder to see); a heavy pack keeps him to the bank
 const SWIM_KG := 14.0
 var swimming := false
@@ -117,9 +115,7 @@ func can_swim() -> bool:
 
 
 func _swim_tick(delta: float, cp: Vector3) -> void:
-	var deep: bool = main.ground.kinds_at(cp.x, cp.z).g >= 0.45
-	if deep and main.scatter != null and main.scatter.has_method("deck_y") and not is_nan(main.scatter.deck_y(cp.x, cp.z)):
-		deep = false                          # on the footbridge over the creek (world round 9)
+	var deep: bool = play.on("surface") and bool(play.surface.of(main.cs)["swim"])      # chest deep (V3Surface: river, pool, cave)
 	if deep and not swimming:
 		play.note("You swim. Slow going in your boots.")
 	swimming = deep
