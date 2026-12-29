@@ -515,11 +515,19 @@ func land_near(at: Vector2, reach := 160.0):
 		for i in n:
 			var q := at + Vector2(r, 0).rotated(TAU * i / n)
 			# a spot with room round it, so holding her within a few metres of it still fits
-			if land_check(q)["ok"] and land_check(q + Vector2(4, 0))["ok"] and land_check(q - Vector2(4, 0))["ok"] \
-					and land_check(q + Vector2(0, 4))["ok"] and land_check(q - Vector2(0, 4))["ok"]:
+			if _roomy(q):
 				return q
 		r += 12.0
 	return null
+
+
+func _roomy(q: Vector2) -> bool:
+	if not land_check(q)["ok"]:
+		return false
+	for i in 8:
+		if not land_check(q + Vector2(6, 0).rotated(TAU * i / 8.0))["ok"]:
+			return false
+	return true
 
 
 const LAND_WHY := {"rock": "the rock's too close", "buildings": "there are buildings under us", "rocks": "there are rocks under her belly", "trees": "there are trees under us",

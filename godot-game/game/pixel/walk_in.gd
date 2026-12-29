@@ -146,7 +146,8 @@ func _show_cut(b: Dictionary) -> void:
 	main.pieces.shadows = b.has("cave")
 	main.pieces.drop_chunk("walkin")
 	main.pieces.begin_chunk("walkin")
-	main.pieces.add(_cut_on, b["p"], 1.0)
+	# (cave round 9: its cutaway is drawn standing 2 m up, so its sunken floors have heights: set down as much lower)
+	main.pieces.add(_cut_on, b["p"] + Vector3(0, float(b["spec"].get("cut_dy", 0.0)) if b.has("spec") else 0.0, 0), 1.0)
 	main.pieces.end_chunk()
 	main.pieces.shadows = sh
 
