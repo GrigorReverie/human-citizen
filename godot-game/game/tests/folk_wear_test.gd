@@ -73,6 +73,20 @@ func run() -> void:
 	check("everyone wears what goes with their name", right == tf.folk.size(), "%d of %d" % [right, tf.folk.size()])
 	check("nobody stands beside their twin", clash == 0, str(clash))
 	check("they are people-sized", not tall.is_empty() and tall.min() > 1.4 and tall.max() < 2.3, "%s" % [tall])
+	# --- what happens to him happens to them (Grigor 12-29)
+	var one: CaptainSprite = tf.folk[5]["cs"]
+	CaptainSprite.water_near = true
+	one.ground = &"wade"
+	var own := []
+	for i in 3:
+		await process_frame
+	for w in FolkLooks.of_home("tessaly"):
+		CaptainSprite._folk_here(w)
+		CaptainSprite._folk_moves(w)
+		for mv in ["run", "wade", "swim", "tread", "mud", "cold_walk", "cold_idle", "dust_walk", "wind_idle", "rain_walk"]:
+			if not CaptainSprite._packed.has(w + "/" + mv):
+				own.append(w.get_file() + " " + mv)
+	check("they wade, swim, sink in mud, shiver and lean into dust and rain in their own clothes", own.is_empty(), str(own))
 	check("the captain keeps his own clothes", main.cs._outfit_now() == "")
 	print("folk wear: %d passed, %d failed; video %.1f MB" % [ok, bad, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	quit(1 if bad else 0)

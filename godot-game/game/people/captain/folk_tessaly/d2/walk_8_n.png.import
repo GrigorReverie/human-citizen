@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dyoghgpq07skg"
+path="res://.godot/imported/walk_8_n.png-3fdb708834a7e9d66c4c7af5c01c8593.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/d2/walk_8_n.png"
+dest_files=["res://.godot/imported/walk_8_n.png-3fdb708834a7e9d66c4c7af5c01c8593.ctex"]
 
 [params]
 

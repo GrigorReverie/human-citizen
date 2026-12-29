@@ -269,6 +269,28 @@ static func _folk_here(w: String) -> bool:
 	return _folk_in[w]
 
 
+## what else townsfolk do in their own clothes (Grigor 12-29: whatever happens to him happens to them too): wade, swim,
+## sink in mud, shiver, lean into wind and rain, run. One more small pack per look, fetched when any of it comes near
+static func _folk_moves(w: String) -> void:
+	var pk := FolkLooks.moves_pack(w)
+	var now := Time.get_ticks_msec()
+	if _water_in.has(w) or now < int(_folk_next.get(pk, 0)):
+		return
+	var at := DIR + w + "/"
+	if not OutfitPack.fetch(pk, at + "wade_8_c.png"):
+		if not OS.has_feature("web"):
+			_water_in[w] = true
+		elif OutfitPack.state(pk) != "ok":
+			_folk_next[pk] = now + 1000
+		return
+	_water_in[w] = true
+	var all = JSON.parse_string(FileAccess.get_file_as_string(at + "sprites.json"))
+	if all is Dictionary:
+		for mv in all:
+			if ResourceLoader.exists(at + "%s_8_c.png" % mv):
+				_packed[w + "/" + mv] = all[mv]
+
+
 ## the hurt moves (limp, bad arm, bleeding, dizzy, tired, headache, sick) ride in a pack of their own on the phone
 ## (12-24: ~5.5 MB of the 30 MB game pack). It is fetched in the background a little after the start, and at once when
 ## he gets hurt; until it is here a hurt move plays his plain walk or idle. Desktop / tests read them from res://.
@@ -602,7 +624,7 @@ func has_held(mv: String) -> bool:
 
 
 func play(mv: String) -> void:
-	if not _sheet.has(mv) and not mv in HELD and not mv.begins_with("g_"):
+	if not has_move(mv) and not mv in HELD and not mv.begins_with("g_"):
 		mv = ("crouch" if mv == "crawl" else "walk") if STRIDE.has(mv) else ("kneel" if mv == "prone" else "idle")
 	if _once != "" or mv == move:
 		return
@@ -615,7 +637,7 @@ func play(mv: String) -> void:
 ## play a move once (jump, press, kneelin, crawlin, slip, flinch, faint, getup), then go back to the loop;
 ## backwards = play it in reverse (crawlin backwards = from prone back up to standing)
 func play_once(mv: String, backwards := false) -> void:
-	if _once == mv or not _sheet.has(mv) and not mv.begins_with("g_"):
+	if _once == mv or not has_move(mv) and not mv.begins_with("g_"):
 		return
 	_once = mv
 	_rev = backwards
@@ -735,6 +757,8 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 	if surface != null:
 		if rain_near:
 			_rain_check()
+		if (water_near or rain_near or weather != &"") and has_meta("folk") and _folk_in.get(String(get_meta("folk")), false):
+			_folk_moves(String(get_meta("folk")))
 		if water_near:
 			_water_check("")
 			if has_meta("crew"):

@@ -13,7 +13,7 @@ stat = bpy.data.collections.new('STAT'); s.collection.children.link(stat)
 def freeze(o, name=None):
     """evaluated copy in world space, no modifiers"""
     me = bpy.data.meshes.new_from_object(o.evaluated_get(DG()), depsgraph=DG()); me.transform(o.evaluated_get(DG()).matrix_world)
-    n = bpy.data.objects.new(name or o.name + '_st', me); stat.objects.link(n); return n
+    n = bpy.data.objects.new(name or o.name + '_st', me); n['src'] = o.name; stat.objects.link(n); return n
 class P:            # one person being dressed
     pass
 def start(sex, scale=1.0, skin='medium', hair=None, hairc=(0.1, 0.08, 0.07), parts=(), cols=None):
@@ -250,7 +250,7 @@ for w in WHO:
     for o in bpy.data.objects:
         if o.name in stat.objects and o not in p.vis: o.hide_render = True
     mark(p)
-    if os.environ.get('SPR'): exec(open(HERE + '/spr2.py').read()); continue
+    if os.environ.get('SPR'): exec(open(HERE + '/' + os.environ.get('SPRPY', 'spr3.py')).read()); continue
     if os.environ.get('MOVED'):
         bind(p); relink(p); mv, fr = os.environ['MOVED'].split(':'); s.frame_set(rng[mv]['start'] + int(fr))
     for az in AZL:

@@ -1,14 +1,15 @@
 # pack one dressed person's passes into people/captain/folk_<home>/<k>/: python3 install_folk.py a1 [moves]
 import sys, os, json, subprocess
-HERE = os.path.dirname(os.path.abspath(__file__)); GAME = os.path.join(HERE, '../../godot-game/game')
 import numpy as np
 from PIL import Image
 k = sys.argv[1]; moves = sys.argv[2] if len(sys.argv) > 2 else 'idle+walk'; home = os.environ.get('HOME_', 'tessaly')
-sd = f'{HERE}/spr/{k}'
+import glob
+HERE = os.path.dirname(os.path.abspath(__file__)); sd = f'{HERE}/spr/{k}'
 pk = f'/tmp/sprpk/{k}'; sh = f'/tmp/sprsh/{k}'
-name = f'folk_{home}/{k}'; G = f'{GAME}/people/captain/{name}'
+os.environ['INFO'] = moves.split('+')[0]
+name = f'folk_{home}/{k}'; G = f'{HERE}/../../godot-game/game/people/captain/{name}'
 os.makedirs(G, exist_ok=True)
-subprocess.run(['python3', '/tmp/cap/sprpack.py', '--', sd, pk, moves], check=True, stdout=subprocess.DEVNULL)
+subprocess.run(['python3', HERE + '/sprpack2.py', '--', sd, pk, moves], check=True, stdout=subprocess.DEVNULL)
 subprocess.run(['python3', '/tmp/cap/shrink.py', pk, sh, moves], check=True, stdout=subprocess.DEVNULL)
 IMP = open('/tmp/cap/install.py').read().split("IMP = '''")[1].split("'''")[0]
 man = json.load(open(pk + '/sprites.json')); old = G + '/sprites.json'; out = json.load(open(old)) if os.path.exists(old) else {}

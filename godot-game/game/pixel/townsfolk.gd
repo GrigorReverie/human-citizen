@@ -22,7 +22,7 @@ const WEAR := {
 	"nadia": "a4", "halvar": "b1", "senna": "c2", "juno": "c3", "rhea": "c4", "wenna": "b4", "petr": "c1", "ama": "a2",
 	"lio": "a3", "doran": "a1", "teodor": "d1", "saba": "d2",
 	"marlo": "a3", "bex": "d2", "oren": "c1", "cass": "c4", "ivo": "d1", "tamsin": "a2", "gus": "b1", "yara": "a4",
-	"kofi": "a1", "ansel": "c1", "miri": "c2", "toby": "b1", "lena": "b4",
+	"kofi": "a1", "ansel": "c1", "miri": "c2", "toby": "b1", "niko": "a1", "lena": "b4",
 }
 
 ## [skin, hair, jacket, trousers, harness] as painted (display space, about as bright as the captain's own
@@ -148,6 +148,12 @@ func _name_of(role: String, bld: String) -> String:
 	return V3People.SPARE[(_spare_n - 1) % V3People.SPARE.size()][0]
 
 
+## put someone in the clothes that go with a name (people a story adds later: V3Ideas' Toby)
+func wear(f: Dictionary, who: String) -> void:
+	if WEAR.has(who) and str(main.get("opts").get("folkwear", "1")) != "0":
+		f["cs"].set_meta("folk", FolkLooks.id(HOME, WEAR[who]))
+
+
 func _add(role: String, p: Vector2, face: Vector2, look: Array, bld := "") -> void:
 	var n := Node3D.new()
 	n.name = "Folk%d" % folk.size()
@@ -223,6 +229,7 @@ func _process(delta: float) -> void:
 		if near and speed < 0.1 and not hiding:
 			face = (cp - f["p"]).normalized()
 		cs.facing = cs.facing.slerp(face, clampf(delta * 6.0, 0.0, 1.0)) if cs.facing.length() > 0.5 else face
+		_blown(f)
 		var stance := 1 if f["role"] == "kneel" and not hiding else 0
 		cs.drive(delta, speed, stance)
 		var q: Vector2 = f["p"]
@@ -235,6 +242,21 @@ func _process(delta: float) -> void:
 # the nearest door and goes in before the wall arrives; when it has thinned out they come back one by one and walk back
 # to where they were
 const HURRY := 2.3
+
+
+## caught out in it, they lean into the wind and shield their faces just as he does (Grigor 12-29: "whatever happens to my
+## character should be able to happen to other NPCs as well")
+func _blown(f: Dictionary) -> void:
+	var stm = main.get("storm")
+	if stm == null or not stm.has_method("dust_at"):
+		return
+	var cs: CaptainSprite = f["cs"]
+	var at: Vector3 = f["node"].position
+	var d: float = 0.0 if f.has("bld") or not stm.on else stm.dust_at(at.x, at.z)
+	if d > 0.45 and cs.weather == &"" and stm.lee_at(at) < 0.6:
+		cs.weather = &"dust"
+	elif cs.weather == &"dust" and d < 0.4:
+		cs.weather = &""
 
 
 func _shelter(f: Dictionary, delta: float) -> bool:
@@ -261,7 +283,7 @@ func _shelter(f: Dictionary, delta: float) -> bool:
 			if not want:
 				f["sh"] = "back"
 			elif float(f["sh_t"]) <= 0.0:
-				if _go(f, f["sh_door"], HURRY, delta) or float(f["sh_t"]) < -40.0:
+				if _go(f, f["sh_door"], 1.5 if f["cs"].weather == &"dust" else HURRY, delta) or float(f["sh_t"]) < -40.0:
 					f["sh"] = "in"
 					f["node"].visible = false
 		"in":

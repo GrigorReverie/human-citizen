@@ -22,13 +22,13 @@ def bind(p):
     kd = kdtree.KDTree(len(sv))
     for v in sv: kd.insert(v.co, v.index)
     kd.balance()
-    armb = [i for n, i in ix.items() if n.startswith(('wrist', 'metacarpal', 'finger', 'lowerarm', 'upperarm'))]; noarm = W0[:, armb].sum(1) < .3
+    armb = [i for n, i in ix.items() if n.startswith(('wrist', 'metacarpal', 'finger', 'lowerarm', 'upperarm'))]; noarm = (W0[:, armb].sum(1) < .02) & (W0.sum(1) > .5)
     kl = kdtree.KDTree(len(sv))             # legs and skirts never borrow from a hand hanging beside them
     for v in sv:
         if noarm[v.index]: kl.insert(v.co, v.index)
     kl.balance(); hand = [i for n, i in ix.items() if n.startswith(('wrist', 'metacarpal', 'finger'))]
     fing = {i: ix['lowerarm02' + bones[i][-2:]] for i in hand}
-    LOWER = ('trs', 'shn', 'apr', 'tail', 'sash')
+    LOWER = ('trs', 'trh', 'shn', 'apr', 'tail', 'sash')
     # legs that a skirt hides are taken away, so they can never show through it
     from mathutils.bvhtree import BVHTree
     outer = [o for o in p.vis if o.name.startswith(('tun', 'coat', 'und', 'qlt', 'apr'))]
@@ -53,6 +53,15 @@ def bind(p):
             if any(t.ray_cast(s, d, .30)[0] and t.ray_cast(s - Vector((0, 0, .09)), d, .34)[0] for t in cov): hid.add(v)
         dead = [f for f in bm.faces if all(v in hid for v in f.verts)]; print('HIDE', o.name, len(dead), len(bm.faces))
         bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(o.data); bm.free()
+    def own(o):                             # skin, hair and boots keep the weights they were made with (a hand resting on a thigh stays a hand)
+        src = bpy.data.objects.get(o.get('src', '')); nm = [g.name for g in src.vertex_groups] if src else []
+        if not any(x in ix for x in nm): return None
+        W = np.zeros((len(o.data.vertices), len(bones)), np.float32)
+        for v in o.data.vertices:
+            for g in v.groups:
+                if g.group < len(nm) and nm[g.group] in ix: W[v.index, ix[nm[g.group]]] += g.weight
+        t = W.sum(1, keepdims=True); print('OWN', o.name, int((t[:, 0] < .01).sum()), len(t))
+        return W / t if t.min() > .01 else None
     p.solid.name = 'woman_solid'; p.solid.hide_render = True
     for o in list(p.vis) + [p.solid]:
         if o.type != 'MESH': continue
@@ -61,15 +70,30 @@ def bind(p):
         rigid = o.get('rigid', not any(m.type == 'SOLIDIFY' for m in o.modifiers) and not o.name.startswith(('man', 'woman')))
         body = o.name.startswith(('man', 'woman'))
         if o.get('bone'): W = np.zeros((n, len(bones)), np.float32); W[:, ix[o['bone']]] = 1
+        elif body and own(o) is not None: W = own(o)
         else:
             pts = [Vector(co.mean(0))] if rigid else [Vector(c) for c in co]
             W = np.stack([sum(W0[i] / max(d, 1e-3) for _, i, d in (kl if o.name.startswith(LOWER) else kd).find_n(q, 1 if body else 4)) for q in pts])
             if not body:                    # clothes never follow fingers
                 for h, f in fing.items(): W[:, f] += W[:, h]; W[:, h] = 0
+            if not body and not rigid and o.name.startswith(('tun', 'coat', 'und', 'qlt')):
+                # below the elbows a sleeve and a skirt are separate pieces of the mesh: only sleeves follow the arms
+                from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+                E0 = np.empty(len(o.data.edges) * 2, np.int32); o.data.edges.foreach_get('vertices', E0); E0 = E0.reshape(-1, 2)
+                lo = co[:, 2] < J(p, 'pelvis.L').z + .10; E0 = E0[lo[E0].all(1)]
+                nc, lab = connected_components(coo_matrix((np.ones(len(E0)), (E0[:, 0], E0[:, 1])), shape=(n, n)), directed=False)
+                ad = np.array([armd(p, Vector(c)) if l else 9 for c, l in zip(co, lo)])
+                for c in np.unique(lab[lo]):
+                    q = np.nonzero((lab == c) & lo)[0]
+                    if len(q) > 60 and np.percentile(ad[q], 80) > .10:
+                        for i in q: W[i] = sum(W0[j] / max(d, 1e-3) for _, j, d in kl.find_n(pts[i], 4)); W[i, armb] = 0
+                        print('SKIRT', o.name, len(q))
+            if o.name.startswith(('trsL', 'trsR')):   # each trouser leg belongs to its own leg
+                oth = [i for nm, i in ix.items() if nm.endswith('.' + ('R' if o.name[3] == 'L' else 'L'))]; W1 = W.copy(); W1[:, oth] = 0; k_ = W1.sum(1) > .05 * W.sum(1); W[k_] = W1[k_]
             W /= W.sum(1, keepdims=True)
             if rigid: W = np.repeat(W, n, 0)
             elif not body:
-                cx = J(p, 'spine04').x; low = co[:, 2] < J(p, 'pelvis.L').z - .02; trs = o.name.startswith(('trs', 'shn'))
+                cx = J(p, 'spine04').x; low = co[:, 2] < J(p, 'pelvis.L').z - .02; trs = o.name.startswith(('trs', 'trh', 'shn'))
                 if not trs:                 # skirts, coats and tails: hips on top, both thighs sharing the hem, a little shin
                     zt = J(p, 'pelvis.L').z - .02; far = np.array([armd(p, Vector(c)) for c in co]) > .09; far |= o.name.startswith(('tun', 'coat', 'und', 'qlt', 'apr', 'tail'))
                     for i in np.nonzero(low & far)[0]:

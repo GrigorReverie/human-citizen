@@ -19,6 +19,8 @@ const WARDROBE := {
 	},
 }
 const ROOT := "folk_"
+## the moves in the first pack; everything else each look does is in its own moves_pack
+const BASE := ["idle", "walk", "kneel"]
 
 
 ## the look's folder under people/captain/
@@ -35,6 +37,10 @@ static func pack_of(o: String) -> String:
 		return ""
 	var w: Dictionary = WARDROBE.get(o.get_slice("/", 0).trim_prefix(ROOT), {})
 	return String(w["pack"]) if not w.is_empty() and w["looks"].has(o.get_slice("/", 1)) else ""
+
+
+static func moves_pack(o: String) -> String:
+	return o.replace("/", "_") + "_moves"
 
 
 ## everything the people of this home wear ([] = no wardrobe drawn yet)

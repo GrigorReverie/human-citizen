@@ -57,9 +57,12 @@ func _init() -> void:
 		pk.pck_start(out.path_join("outfit_%s.pck" % name))
 		var n := 0
 		for o in FolkLooks.of_home(home):
-			n += _add(pk, "res://people/captain/%s/" % o, func(_f: String): return true)
+			n += _add(pk, "res://people/captain/%s/" % o, func(f: String): return f == "sprites.json" or f.get_slice("_8_", 0) in FolkLooks.BASE)
 		pk.flush()
 		print("OUTFITS PACKED " if n > 0 else "OUTFITS MISSING ", name, " ", n)
+		# and what each does in water, mud, cold, wind and rain: fetched when any of that comes near
+		for o in FolkLooks.of_home(home):
+			_pack(FolkLooks.moves_pack(o), "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and not f.get_slice("_8_", 0) in FolkLooks.BASE)
 	# the rover's close-up turns (12-24): only fetched when he zooms in on it
 	_pack("rover_hd", "res://pixel/ships/", out, func(f: String): return f.begins_with("burro_turns_hd_"))
 	quit()

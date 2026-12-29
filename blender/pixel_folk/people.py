@@ -15,7 +15,7 @@ def a4():
     p = base('w', .97, 'brown'); trousers(p, SMOKE, .105); shins(p, CLAY); tunic(p, TEAL, .52, 1.6); sash(p, OAT, .08, 0); cowl(p, MADDER, .21); kerchief(p, OAT); veil(p, OAT); carrier(p); return p
 # B: padded
 def b1():
-    p = base('m', (1.05, 1.05, 1.0), 'fair', False, (.4, .22, .1), True); trousers(p, SMOKE, .12); shins(p, UMBER); tunic(p, OAT, .90, 1.0, 'full', belt=False, name='und', slack=0); quilt(p, RUST, (.36, .17, .09), .74); widehat(p, UMBER, OAT); flask(p, 1); return p
+    p = base('m', (1.05, 1.05, 1.0), 'fair', False, (.4, .22, .1), True); trousers(p, SMOKE, .12); shins(p, UMBER); tunic(p, OAT, .90, 1.0, 'full', belt=False, name='und', slack=0); quilt(p, INDIGO, (.10, .12, .19), .74); widehat(p, UMBER, OAT); flask(p, 1); return p
 def b2():
     p = base('w', 1.0, 'deep', True, (.05, .04, .04)); trousers(p, UMBER, .10); quilt(p, TEAL, (.09, .19, .20), .40, sleeve='full', flare=1.7); sash(p, OCHRE, .08, .22, -1); bun(p, (.05, .04, .04)); return p
 def b3():

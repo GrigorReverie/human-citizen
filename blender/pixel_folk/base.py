@@ -8,7 +8,7 @@ from mathutils import Vector, Matrix, kdtree
 argv = sys.argv[sys.argv.index('--') + 1:]
 outdir = argv[0]; only = argv[1].split(',') if len(argv) > 1 and argv[1] else None
 os.makedirs(outdir, exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=HERE + '/ref/man_r8.blend')
+bpy.ops.wm.open_mainfile(filepath=HERE + '/ref/' + os.environ.get('BASEB', 'man_r8w.blend'))
 s = bpy.context.scene
 for c in bpy.data.collections:
     if c.name.startswith('L'): c.hide_render = False
