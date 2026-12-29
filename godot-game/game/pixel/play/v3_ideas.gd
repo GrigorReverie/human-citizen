@@ -56,6 +56,7 @@ var toby_rest := 0               ## the day Toby is on both feet again
 var _clock := 0.0
 var _look := 0.0
 var _call_t := {}
+var _gather_t := 0.0             ## s he is still calling them over: out of the rover first, then on him
 var _held := {}                  ## townsperson id -> their role before they were asked to wait there
 var _free_t := {}                ## townsperson id -> s till they go on with their day
 var _walls: Array = []
@@ -117,12 +118,25 @@ func _process(delta: float) -> void:
 	if AT.has(want) and _state(want) == "" and not flags.has("linked"):
 		flags["linked"] = true
 		begin(want, true)
+	if _gather_t > 0.0:
+		_gather()
 	for id in AT:
 		_tick(id)
 	_tell()
 	_toby_tick()
 	if open != "" and (not main.captain.visible or play.combat.in_fight() or _cap2().distance_to(AT[open]["spot"]) > 22.0):
 		close()
+
+
+## "Crew, to me.": whoever sits in the rover steps out, and each comes to him as soon as they are on their feet
+func _gather() -> void:
+	_gather_t -= 0.3
+	var m: Dictionary = play.crew.members()
+	if m.values().any(func(c): return c["state"] in ["in", "walk"]):
+		main.rover.dismount()
+	for n in V3IdeasWords.ORDER:
+		if m.has(n) and m[n]["state"] in ["out", "order"] and play.crew.orders.get(n, "") != "follow":
+			play.crew.order(n, "follow")
 
 
 func _quiet() -> bool:
@@ -211,7 +225,7 @@ func _release(id: String) -> void:
 
 func _toby() -> Dictionary:
 	if toby.is_empty():
-		main.folk._add("loiter", TOBY, Vector2(0, 1), main.folk.LOOKS[6])
+		main.folk._add("loiter", TOBY, Vector2(0, 1), main.folk.LOOKS[0])
 		toby = main.folk.folk[-1]
 		toby["who"] = "toby"
 		var pr := {"id": "toby", "name": "Toby", "role": "Depot hand", "group": "Locals", "folk": toby, "tie": 0.0, "met": false,
@@ -386,7 +400,7 @@ func choose(rid: String) -> void:
 		sel = [sel[0], rid.substr(5)]
 		changed.emit()
 	elif rid == "gather":
-		play.crew.order_all("follow")
+		_gather_t = 12.0
 		close()
 	elif rid == "do":
 		start(open, sel.duplicate())
@@ -429,7 +443,7 @@ func view() -> Dictionary:
 		else:
 			rows2.append(["do", "Do it.", _span(int(p["min"])) + (", %d credits" % cr if cr > 0 else "")])
 	if p.has("not") and _here(p["not"][0]):
-		rows2.append(["with:" + p["not"][0], "\"%s\"" % p["not"][1], "Take %s too" % p["not"][0]])
+		rows2.append(["with:" + p["not"][0], "%s: %s" % [p["not"][0], p["not"][1]], "Take both"])
 	rows2.append(leave)
 	return v.merged({"text": text, "rows": rows2, "faces": faces})
 

@@ -42,12 +42,13 @@ func _process(_d) -> bool:
 			ok(not I.start("door", ["Rook"]), "nobody can do a plan from inside the rover")
 			I.choose("gather")
 			main.rover.position = Vector3(main.captain.global_position.x + 10, main.rover.position.y, main.captain.global_position.z)
-			main.rover.dismount()
-			for k in V3IdeasWords.ORDER:
-				pl.crew.order(k, "follow")
 			t0 = f
 			n = 1
 		1:
+			if f - t0 == 60:      # (they stood by the Brask, 170 m off, and are on their way: the rest of the walk is skipped)
+				for k in V3IdeasWords.ORDER:
+					ok(pl.crew.orders.get(k, "") == "follow", "%s is coming" % k)
+					pl.crew.node_of(k).global_position = main.captain.global_position + Vector3(2, 0, 2)
 			if f - t0 > 150:
 				pl.press("idea_test:pump")
 				pl.press("idea:pump")

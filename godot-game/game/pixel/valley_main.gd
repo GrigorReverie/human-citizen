@@ -2936,6 +2936,12 @@ func ui_test_rows() -> Array:
 		if _you_open == "t_idea":
 			rows.append({"id": "t_idea=door", "label": "      Depot door", "value": "", "icon": ""})
 			rows.append({"id": "t_idea=pump", "label": "      Water pump", "value": "", "icon": ""})
+	if pl != null and pl.get("story") != null:
+		rows.append({"id": "t_skills", "label": "Your traits and skills", "value": "", "icon": "you"})
+		if _you_open == "t_skills":
+			for k in V3Story.START:
+				rows.append({"id": "t_skill=" + k, "label": "      " + pl.story.label_of(k), "value": "%d of %d" % [pl.story.lvl[k], V3Story.LEVEL_MAX], "icon": ""})
+		rows.append({"id": "t_talks", "label": "Try the talks: recorder in hand", "value": "", "icon": "talk"})
 	rows += [{"id": "t_photo", "label": "Photo (tap top right to come back)", "value": "", "icon": "camera"},
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
 		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
@@ -2972,7 +2978,14 @@ func ui_device_press(id: String) -> void:
 		play.note(play.press("idea_test:" + id.substr(7)))
 		_you_open = ""
 		return
-	if id in ["t_time", "c_alt", "t_storm", "t_idea"]:
+	if id.begins_with("t_skill="):              # a tap = one better, from the best back to the least
+		var sk := id.substr(8)
+		play.story.lvl[sk] = int(play.story.lvl[sk]) % V3Story.LEVEL_MAX + 1
+		return
+	if id == "t_talks":
+		hud.toast(play.story.try_out(), 5.0)
+		return
+	if id in ["t_time", "c_alt", "t_storm", "t_idea", "t_skills"]:
 		_you_open = "" if _you_open == id else id
 		return
 	if id.begins_with("radio_"):

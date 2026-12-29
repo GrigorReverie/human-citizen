@@ -89,7 +89,7 @@ func _draw(c, r: Rect2) -> void:
 		fr.position = (fr.position * ph).round() / ph
 		var a := al * (1.0 if e["here"] else 0.3)
 		c.draw_rect(fr, V3Style.a(V3Style.HAIRLINE if e["on"] else V3Style.GLASS, al))
-		var fc := V3TalkWindow.face_of(String(e["name"]).to_lower())
+		var fc := V3TalkWindow.face_of(String(e["name"]).to_lower(), "crew")
 		if not fc.is_empty():
 			c.draw_texture_rect_region(fc["tex"], fr, fc["src"], Color(1, 1, 1, a))
 		c.draw_rect(fr, V3Style.a(V3Style.TEAL_LINE if e["on"] else V3Style.HAIRLINE, al), false, pt * (2.0 if e["on"] else 1.0))

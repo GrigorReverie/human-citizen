@@ -27,7 +27,9 @@ const PAD := 14.0
 const GAP := 4.0
 const FACE := 76.0
 const CREW_FACES := ["kaia", "rook", "mira", "odile", "sefu", "ama", "toby", "wenna"]      # v3_faces_crew.png, 40 x 40 each
-const TOWN_FACES := ["juno", "rhea", "ruk", "marlo"]                                       # v3_faces_town.png, 84 x 84 each
+## v3_faces_town.png, 84 x 84 each, 8 in a row (made by tools/v3_faces/folk.py; run it again when their clothes change)
+const TOWN_FACES := ["juno", "rhea", "ruk", "marlo", "nadia", "halvar", "senna", "wenna", "petr", "ama", "lio", "doran", "teodor", "saba",
+	"bex", "oren", "cass", "ivo", "tamsin", "gus", "yara", "kofi", "ansel", "miri", "toby", "lena", "niko"]
 const SPEAK_CPS := 95.0
 
 var hud
@@ -204,7 +206,7 @@ func _measure(vs: Vector2, wide: bool, say_pt: float) -> void:
 		_lay["top"] = Rect2(Vector2(pad, y), Vector2(w - pad * 2.0, top_h))
 		y += top_h + pt * 8
 	# the portrait: whole screen pixels per art pixel, so it stays crisp
-	var fc := face_of(String(who.get("id", "")))
+	var fc := face_of(String(who.get("id", "")), String(who.get("kind", "town")))
 	var tx := pad
 	var fsz := 0.0
 	if not fc.is_empty():
@@ -284,14 +286,15 @@ static func _load_tex(n: String) -> Texture2D:
 	return _tex[n]
 
 
-## {tex, src} of someone's portrait, {} for people who have none yet
-static func face_of(id: String) -> Dictionary:
-	var k := TOWN_FACES.find(id)
+## {tex, src} of someone's portrait, {} for people who have none yet. The extra townsfolk are "ansel4", "miri9" ...:
+## the number is dropped. A crew member and a townsperson can share a name, so the kind picks the picture.
+static func face_of(id: String, kind := "town") -> Dictionary:
+	var k := CREW_FACES.find(id.to_lower())
+	if kind == "crew":
+		return {"tex": _load_tex("v3_faces_crew"), "src": Rect2(k * 40, 0, 40, 40)} if k >= 0 and _load_tex("v3_faces_crew") != null else {}
+	k = TOWN_FACES.find(id.rstrip("0123456789"))
 	if k >= 0 and _load_tex("v3_faces_town") != null:
-		return {"tex": _load_tex("v3_faces_town"), "src": Rect2(k * 84 + 2, 2, 80, 80)}
-	k = CREW_FACES.find(id)
-	if k >= 0 and _load_tex("v3_faces_crew") != null:
-		return {"tex": _load_tex("v3_faces_crew"), "src": Rect2(k * 40, 0, 40, 40)}
+		return {"tex": _load_tex("v3_faces_town"), "src": Rect2((k % 8) * 84 + 2, (k / 8) * 84 + 2, 80, 80)}
 	return {}
 
 
@@ -309,7 +312,7 @@ func draw(c) -> void:
 		var fr := Rect2((_lay["face"] as Rect2).position + o, (_lay["face"] as Rect2).size)
 		var ph := maxf(V3Style.phys, 0.01)
 		fr.position = (fr.position * ph).round() / ph
-		var fc := face_of(String(who.get("id", "")))
+		var fc := face_of(String(who.get("id", "")), String(who.get("kind", "town")))
 		c.draw_rect(fr, V3Style.a(V3Style.GLASS, al))
 		c.draw_texture_rect_region(fc["tex"], fr, fc["src"], Color(1, 1, 1, al))
 		c.draw_rect(fr, V3Style.a(V3Style.HAIRLINE, al), false, maxf(1.0, pt))
@@ -394,7 +397,7 @@ func view(rig, captain: Node3D, delta: float) -> void:
 		_viewing = true
 		_look_was = Vector3.ZERO
 		if _mix <= 0.0:
-			rig.view_size = minf(VIEW_M, rig.size)
+			rig.view_size = minf(VIEW_M if hud.vsize().y > hud.vsize().x else VIEW_M * 0.75, rig.size)
 	_mix = minf(1.0, _mix + delta * 2.2)
 	rig.view_mix = smoothstep(0.0, 1.0, _mix)
 	var vs: Vector2 = hud.vsize()

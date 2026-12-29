@@ -638,6 +638,29 @@ func _process(delta: float) -> void:
 	cs.drive(delta, 0.0, 0)
 
 
+## the settings' test row: nobody remembers a thing, and Juno's recorder is in his pack (Ruk turns up for it too)
+func try_out() -> String:
+	var j = play.jobs
+	if not j.active.is_empty() and j.active.get("kind", "") != "salvage":
+		return "Finish or drop your job first."
+	f = {}
+	mem = []
+	at = {}
+	_hailed = false
+	play.flags.erase("kesh_home")
+	for id in ["juno", "rhea", "ruk", "marlo"]:
+		if play.people.by_id.has(id):
+			play.people.by_id[id]["tie"] = 0.0
+	j.active = {}
+	j._refresh(true)
+	for i in range(j.offers.size() - 1, -1, -1):
+		if j.offers[i]["kind"] == "salvage":
+			j.offers.remove_at(i)
+	j.active = {"id": "try", "kind": "salvage", "sub": "", "title": "Flight recorder from the wreck", "pay": 260, "giver": "juno",
+		"text": V3Jobs.TEXT["salvage"], "accepted_at": j.game_hours(), "stage": "carry", "cracked": 0}
+	return "The recorder is in your pack. Juno is by the power unit, and somebody in a red scarf is asking for you."
+
+
 # ------------------------------------------------------------------ the save
 func save_state() -> Dictionary:
 	if not ruk.is_empty():
