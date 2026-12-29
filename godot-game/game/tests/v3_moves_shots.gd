@@ -1,10 +1,10 @@
 extends SceneTree
 ## Stills of the earlier versions' moves in Version 3 (12-29), captain and NPCs alike.
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 786x900 --fixed-fps 30 --path . -s res://tests/v3_moves_shots.gd -- out=/tmp/mv/shots only=talk
-var NAMES := ["talk", "hill", "hill_down", "down", "limp", "gestures", "rest", "carry", "rope", "crawl"]
+var NAMES := ["talk", "hill", "hill_down", "down", "limp", "gestures", "rest", "carry", "rope", "crawl", "town"]
 var face := Vector2(1, 0.2)
 const OPT := {"talk": {"at": "-70,70", "zoom": "9"}, "gestures": {"at": "-70,70", "zoom": "9"}, "hill": {"zoom": "11"}, "hill_down": {"zoom": "11"}, "down": {"at": "-70,70", "zoom": "9"},
-		"limp": {"time_run": "1", "at": "-70,70", "zoom": "9"}, "rest": {"at": "-70,70", "zoom": "9"}, "carry": {"at": "-70,70", "zoom": "9"}, "rope": {"zoom": "13"}, "crawl": {"zoom": "9"}}
+		"limp": {"time_run": "1", "at": "-70,70", "zoom": "9"}, "rest": {"at": "-70,70", "zoom": "9"}, "carry": {"at": "-70,70", "zoom": "9"}, "rope": {"zoom": "13"}, "crawl": {"zoom": "9"}, "town": {"at": "24,8", "zoom": "10"}}
 var out := "/tmp/mv/shots"
 var i := 0
 var f := 0
@@ -199,6 +199,24 @@ func _process(_d) -> bool:
 				if mark.has("rig"):
 					go(Vector2(0, 1))
 				end = int(mark.get("rig", 500)) + 150
+			"town":
+				if f == 60:
+					var near := []
+					for q in root.find_children("*", "Node3D", true, false):
+						if q is CaptainSprite and q.has_meta("folk") and q.draws("talk"):
+							near.append(q)
+					near.sort_custom(func(a, b): return a.global_position.distance_to(main.captain.position) < b.global_position.distance_to(main.captain.position))
+					print("FOLK ", near.size(), " ", near.slice(0, 6).map(func(q): return [q.get_meta("folk"), q.global_position.round(), q.shown]))
+					if not near.is_empty():
+						main.captain.position = at(near[0].global_position + Vector3(1.0, 0, 1.3))
+						main.cs.facing = Vector2(-1, -0.7)
+						mark["n"] = near.slice(0, 6)
+				if f > 60 and mark.has("n"):
+					for q in mark["n"]:
+						mv.of(q)["talk"] = 3.0
+				if f == 78 and mark.has("n"):
+					mv.once(mark["n"][0], "wave")
+				end = 104
 			"crawl":
 				if f == 8:
 					var c3: Array = play.cave.crawl()

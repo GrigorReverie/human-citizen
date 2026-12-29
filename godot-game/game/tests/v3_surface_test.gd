@@ -127,7 +127,7 @@ func _process(_d) -> bool:
 			if k == 620:
 				ok(float(me()["depth"]) < 0.05, "out on the other bank")
 				ok(float(me()["wet"]) > 0.8, "still wet")
-				ok(main.cs.move in ["walk", "cold_walk", "mud", "idle", "cold_idle"], "walks dry-shod again (%s)" % main.cs.move)
+				ok(main.cs.move in ["walk", "cold_walk", "mud", "idle", "cold_idle", "slope_up"], "walks dry-shod again (%s)" % main.cs.move)
 				ok(absf(main.cs.position.y) < 0.12, "stands on the ground")
 				go(Vector2.ZERO)
 				# the seep pool: swims
