@@ -243,6 +243,8 @@ func _process(_d) -> bool:
 		return false
 	rv = main.rover
 	if f == 20:
+		if shots != "":
+			RenderingServer.render_loop_enabled = false
 		o = main.scatter.cave["o"]
 		main._stick_id = 99
 		_plan_run()
@@ -310,6 +312,12 @@ func _process(_d) -> bool:
 				_next()
 		"fly":
 			_fly(s[1], secs)
+		"shot":                     # only the last frames before a still are drawn (needs --fixed-fps): the run is 16 minutes long
+			RenderingServer.render_loop_enabled = shots != ""
+			if shots == "" or f - t_step > 20:
+				_shot(s[1])
+				RenderingServer.render_loop_enabled = shots == "" and DisplayServer.get_name() != "headless"
+				_next()
 		"end":
 			print("--- LEGS")
 			for l in legs:
@@ -341,8 +349,6 @@ func _fly(to: Vector2, secs: float) -> void:
 				main.pilot_on()
 				set_meta("fly", "cross")
 		"cross":
-			if int(secs) == 40 and shots != "":
-				_shot("j6_air_%d" % int(to.x))
 			if core.arrived or Vector2(core.pos).distance_to(to) < 40.0 and core.speed() < 1.0:
 				main.ui_press("land")
 				if main._landing or main._land_pending:

@@ -440,7 +440,9 @@ func _limp(goal: Vector2, spd: float, delta: float) -> void:
 	var d := goal - Vector2(n.position.x, n.position.z)
 	if d.length() < 0.05:
 		return
-	if d.length() < float(kesh.get("near", INF)) - 0.4 or d.length() > float(kesh.get("near", INF)) + 12.0:
+	if d.length() < float(kesh.get("near", INF)) - 0.4 or goal.distance_to(kesh.get("near_g", Vector2.INF)) > 2.0:
+		# nearer, or he has walked on (keeping pace behind him is not being stuck)
+		kesh["near_g"] = goal
 		kesh["near"] = d.length()
 		kesh["near_t"] = 0.0
 		if not float(kesh.get("round_t", 0.0)) > 0.0:
@@ -525,7 +527,7 @@ func _kesh_step(delta: float) -> void:
 			elif not kesh.get("left", false):
 				_left()
 	elif active.get("kind", "") == "lift" and here.distance_to(ValleyScatter.camp_fire()) < HOME_R:
-		var seat := ValleyScatter.camp_fire() + Vector2(1.5, 1.5)
+		var seat := _seat(here)
 		if here.distance_to(seat) < 0.8:
 			_at_fire()
 			return
@@ -579,9 +581,27 @@ func _ride(delta: float) -> void:
 		_ride_n += 1
 
 
+## an open spot by her fire on the side she comes from (logs and crates stand round it), not where he stands; kept once found
+func _seat(from: Vector2) -> Vector2:
+	if kesh.has("seat"):
+		return kesh["seat"]
+	var fire := ValleyScatter.camp_fire()
+	var best := fire + Vector2(0, -3.0)
+	var bd := INF
+	for r in [2.2, 3.0]:
+		for i in 12:
+			var q: Vector2 = fire + Vector2(0, -r).rotated(TAU * i / 12.0)
+			var d: float = q.distance_to(Vector2(from.x, fire.y - 5.0)) + float(r) * 4.0
+			if d < bd and _open_at(q) and _open_at(q + (q - fire).normalized()) and q.distance_to(_cap2()) > 1.4:
+				bd = d
+				best = q
+	kesh["seat"] = best
+	return best
+
+
 func _at_fire() -> void:
 	kesh["state"] = "fire"
-	(kesh["cs"] as CaptainSprite).facing = Vector2(-1, -1).normalized()
+	(kesh["cs"] as CaptainSprite).facing = (ValleyScatter.camp_fire() - Vector2(kesh["node"].position.x, kesh["node"].position.z)).normalized()
 	_kesh_say("Somebody kept it in. Thank you, Captain. If you're ever cold out here, you know where I am.")
 	_pay()
 	run["home"] = true
