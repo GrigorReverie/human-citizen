@@ -541,12 +541,14 @@ func _day(delta: float) -> void:
 		CaptainSprite.lamps = []
 	# before the swap the direct light is the MOON's (it was taking the dawn's orange: orange light from the moon side)
 	var direct: Color = (k[1] if e >= -0.02 else KEYS[0][1]) * w
-	if storm != null and storm.on:                # the dust takes the sun: weaker light, fainter shadows
-		var sd: float = 1.0 - 0.6 * storm.gloom()
+	var shut: float = storm.shade() if storm != null else 0.0
+	if shut > 0.0:                                # dust, rain clouds or fog take the sun: weaker light, fainter shadows
+		var sd: float = 1.0 - shut
 		direct *= sd
 		CaptainSprite.sun_k *= sd
 	RenderingServer.global_shader_parameter_set("sun_color", direct)
-	RenderingServer.global_shader_parameter_set("sky_color", k[2] + k[1] * ((1.0 - w) * 0.45 * clampf(e * 8.0 + 1.6, 0.0, 1.0)))
+	# (a closed sky spreads part of what it takes from the sun: grey, not dark)
+	RenderingServer.global_shader_parameter_set("sky_color", (k[2] + k[1] * ((1.0 - w) * 0.45 * clampf(e * 8.0 + 1.6, 0.0, 1.0))) * (1.0 + 0.55 * (storm.rain_node.shade() if storm != null else 0.0)))
 	RenderingServer.global_shader_parameter_set("shade_color", k[3])
 	RenderingServer.global_shader_parameter_set("bounce_color", k[4])
 	_env.background_color = k[7]
@@ -629,10 +631,12 @@ func _shared(delta: float) -> void:
 		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
 		gc.append(Vector4(c.r, c.g, c.b, l[3]))
 	_halos(gp, gc)
-	(_halo.material_override as ShaderMaterial).render_priority = 111 if storm != null and storm.on else 0   # glows through the dust
+	(_halo.material_override as ShaderMaterial).render_priority = 111 if storm != null and storm.hazy() else 0   # glows through dust, rain and fog
 	while gp.size() < 16:
 		gp.append(Vector4.ZERO)
 		gc.append(Vector4.ZERO)
+	if storm != null:
+		storm.rain_node.lamps(gp, gc, mini(16, lamps.size()))
 	_cloud_off += Vector2(-3.0, 1.2) * delta
 	var wind := Vector4(1, 0, 0.35 + 0.15 * sin(Time.get_ticks_msec() * 0.0002), 0)
 	if storm != null:
@@ -2856,6 +2860,10 @@ func _think() -> void:
 		pool.append("Long shadows. The wash looks deeper than it is.")
 	if storm != null and storm.here() > 0.3:
 		pool = ["Can't see my own boots.", "Tastes like the whole valley.", "Walls first. Then the walk."]
+	elif storm != null and storm.rain() > 0.3:
+		pool = ["The valley smells of iron when it's wet.", "Every track we made, gone by morning.", "Somebody will be glad of this water."]
+	elif storm != null and storm.fog() > 0.5:
+		pool = ["Listen first. Then walk.", "The creek's still there. I can hear it.", "Roofs floating on milk."]
 	pool.append_array(["Quiet out here. I like quiet.", "Wind's turning. Dust by evening.", "Long way from anywhere. Good."])
 	var pick := ""
 	for l in pool:
@@ -2919,10 +2927,10 @@ func ui_test_rows() -> Array:
 		for st in TIME_STOPS:
 			rows.append({"id": "t_time=%s" % st[1], "label": "      " + String(st[0]), "value": "%02d:%02d" % [int(st[1]), int(fmod(st[1], 1.0) * 60.0)], "icon": ""})
 	if storm != null:
-		rows.append({"id": "t_storm", "label": "Sandstorm", "value": V3Storm.LEVEL[storm.level]["name"] if storm.on else "Clear", "icon": "weather"})
+		rows.append({"id": "t_storm", "label": "Weather", "value": storm.now_name(), "icon": "weather"})
 		if _you_open == "t_storm":
-			for i in 3:
-				rows.append({"id": "t_storm=%d" % i, "label": "      " + String(V3Storm.LEVEL[i]["name"]), "value": "Usual" if i == 1 else "Rare" if i == 2 else "", "icon": ""})
+			for w in [["rain", "Rain", ""], ["pour", "Downpour", "Thunder"], ["fog", "Fog", ""], ["0", "Light sandstorm", ""], ["1", "Heavy sandstorm", "Usual"], ["2", "Blackout sandstorm", "Rare"]]:
+				rows.append({"id": "t_storm=" + w[0], "label": "      " + w[1], "value": w[2], "icon": ""})
 			rows.append({"id": "t_storm=off", "label": "      Clear it", "value": "", "icon": ""})
 	rows += [{"id": "t_photo", "label": "Photo (tap top right to come back)", "value": "", "icon": "camera"},
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
@@ -2950,10 +2958,7 @@ func ui_device_press(id: String) -> void:
 		_you_open = ""
 		return
 	if id.begins_with("t_storm="):
-		if id.ends_with("off"):
-			storm.stop()
-		else:
-			storm.start(int(id.substr(8)), 150.0)      # a bit nearer than a real one: about 20 s
+		storm.ask(id.substr(8))
 		_you_open = ""
 		return
 	if id in ["t_time", "c_alt", "t_storm"]:
