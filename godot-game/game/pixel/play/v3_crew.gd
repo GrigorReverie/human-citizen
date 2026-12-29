@@ -553,7 +553,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 				return
 	# in a fight the squad works by its tactic (V3Combat.crew_goal: cover by him, attack, flank, suppress)
 	# HOLD (Grigor NOTE 12-26, always on offer) means hold in a fight too: they fight from where they stand
-	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" and ord != "hold" and not (_own.has(n) and ord in ["goto", "station"]) else null
+	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" and (ord != "hold" or cb.plan_has(n)) and not (_own.has(n) and ord in ["goto", "station"]) else null
 	# idle wander: he has stood about a while, no fight, no job, following or holding plainly
 	var idle: bool = fg == null and _still_t > WANDER_AFTER and (ord == "follow" or ord == "station" and not _own.has(n)) and _then.get(n, "hold") == "hold" \
 		and not act.get(n, "") in ["on guard here", "watching from here", "in cover", "covering the scan"] and (cb == null or not cb.in_fight())
