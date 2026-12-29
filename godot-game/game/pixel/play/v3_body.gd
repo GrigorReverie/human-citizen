@@ -44,6 +44,10 @@ var _fade: ColorRect
 var _layer: CanvasLayer
 
 
+## a real injury, to be patched up; the rest (tired, dizzy, headache, sick) only shows in how he stands and walks
+const HURTS := [&"leg", &"arm", &"bleed"]
+
+
 func setup(m: Node3D, p: Node) -> void:
 	main = m
 	play = p
@@ -144,8 +148,8 @@ func _life(dt: float) -> void:
 func _injury_tick() -> void:
 	# tiredness shows in his walk; a real injury wins over it
 	var want: StringName = injury
-	if injury == &"" or injury == &"tired":
-		want = &"tired" if rest < 0.2 else &""
+	if not injury in HURTS:
+		want = &"dizzy" if hp < 0.22 or water < 0.03 else &"tired" if rest < 0.2 else &"headache" if water < 0.12 else &"sick" if food < 0.03 else &""
 	injury = want
 	if main.cs and main.cs.health != injury:
 		main.cs.health = injury
@@ -230,6 +234,8 @@ func die(why: String) -> void:
 		_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_layer.add_child(_fade)
 	var tw := create_tween()
+	if play.on("moves") and main.cs != null and main.cs.draws("faint") and main.captain.visible:
+		tw.tween_interval(1.6)               # he goes down first
 	tw.tween_property(_fade, "color:a", 1.0, 0.7)
 	tw.tween_callback(respawn)
 	tw.tween_interval(0.8)
@@ -289,7 +295,7 @@ func start_rest() -> String:
 
 
 func heal() -> String:
-	if wound < 0.02 and injury in [&"", &"tired"]:
+	if wound < 0.02 and not injury in HURTS:
 		return "Nothing to patch up."
 	if play.kit.pack.take("medkit", 1) <= 0:
 		return "No med kit in your pack. There is one in the Brask's gear locker."
@@ -587,7 +593,7 @@ func ship_items() -> Array:
 
 func status() -> Dictionary:
 	return {"water": water, "food": food, "rest": rest, "health": health(), "canteen": canteen, "canteen_max": canteen_max(),
-		"temp": air_temp, "injury": String(injury), "effects": effects(), "resting": resting, "camp": not camp.is_empty(),
+		"temp": air_temp, "injury": String(injury) if injury in HURTS else "", "effects": effects(), "resting": resting, "camp": not camp.is_empty(),
 		"deaths": deaths}
 
 

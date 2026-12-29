@@ -531,6 +531,8 @@ func dismount() -> void:
 		d.y = main.ground.height_at(d.x, d.z)
 		c["node"].global_position = d
 		c["node"].visible = true
+		if CaptainSprite.moves != null:
+			CaptainSprite.moves.hop(c["cs"])          # down off the step
 	if got_out.is_empty():
 		return
 	var pc = main.get("play")

@@ -108,6 +108,10 @@ static var pp_on := true
 ## what the ground and the water do to whoever is drawn (V3Surface, 12-29): asked by drive() for every person, so the
 ## squad, townsfolk and raiders wade, sink, get wet and shiver by the captain's own rules. null = no such rules (V2)
 static var surface: Object = null
+## and every other move they share (V3Moves, 12-29): falls, slopes, ropes, wounds, talking, hands busy. null = none (V2)
+static var moves: Object = null
+var act := ""                            # what they do standing (or kneeling) there instead of just standing: "talk", "work", "rest", "pant_idle"
+var load_up := false                     # a crate or someone in their arms: carry / carry_idle
 static var water_near := false         # someone is close to water or cold: fetch the extra moves now
 var _soak := Vector4.ZERO               # everyone but the captain: wet up to x m, how wet, muddy up to z m, how muddy
 var _rain := 0.0                         # and how rained on, from the head down
@@ -191,6 +195,15 @@ func has_move(mv: String) -> bool:
 		return true
 	var o := _outfit_now()
 	return o != "" and _sheet.has(o + "/" + mv)          # his own look has it before the shared set does
+
+
+## there are pictures of THIS person doing it (their own look's, or the captain's for those who wear his body). The moves
+## are picked by this (MoveBook), so a look without a move plays the nearest one it has
+func draws(mv: String) -> bool:
+	if mv.begins_with("g_"):
+		return true
+	var o := _outfit_now()
+	return _sheet.has(mv if o == "" else o + "/" + mv)
 
 
 func _name_of(mv: String) -> String:
@@ -293,6 +306,72 @@ static func _rain_check() -> void:
 		for mv in RAIN:
 			if all.has(mv):
 				_packed[mv] = all[mv]
+
+
+## the earlier versions' other moves (12-29), in small packs by what they are for: fetched when V3Moves says they are
+## likely soon (want_pack), one after the other. Each of the squad has all of theirs in one pack (moves_crew_<name>)
+const PACKS := {
+	"falls": ["faint", "down", "getup", "slip", "slope_slip", "teeter"],
+	"slides": ["fall_fwd", "slide_fwd", "getup_fwd", "fall_back", "slide_back", "getup_back"],
+	"slopes": ["slope_up", "slope_down"],
+	"climb": ["rope", "rig", "squeeze", "crawl", "crawlin", "prone", "hop_down"],
+	"acts": ["talk", "wave", "point", "pickup", "drink", "med", "press", "work", "rest", "carry", "carry_idle", "heat_idle"]}
+## a crew look's own later moves (its first pack has idle, walk, run, crouch, kneel and the seated poses)
+const CREW_EXTRA := ["limp", "arm_walk", "arm_idle", "pant_idle", "faint", "down", "getup", "slip", "flinch", "fall_fwd", "slide_fwd", "getup_fwd", "fall_back",
+		"slide_back", "getup_back", "slope_up", "slope_down", "teeter", "rope", "squeeze", "crawl", "hop_down",
+		"talk", "wave", "point", "pickup", "drink", "work", "rest", "carry", "carry_idle", "heat_idle"]
+## one gesture and back; walking off ends it
+const SOFT := ["wave", "point", "pickup", "drink", "med", "press", "talk", "heat_idle", "rig"]
+const EXTRA_AFTER_MS := 12000
+static var want_pack := {}
+static var _extra_in := {}
+static var _extra_next := 0
+
+
+static func is_extra(mv: String) -> bool:
+	for k in PACKS:
+		if mv in PACKS[k]:
+			return true
+	return false
+
+
+func _extra_check() -> void:
+	var now := Time.get_ticks_msec()
+	if now < _extra_next:
+		return
+	_extra_next = now + 250
+	if OS.has_feature("web") and (now < EXTRA_AFTER_MS or OutfitPack.busy() and _extra_in.size() > 0 and not _extra_in.values().has(false)):
+		return
+	for k in want_pack:
+		if _extra_in.get(k, false):
+			continue
+		_extra_in[k] = _extra_take("captain_" + k, "", PACKS[k])
+		if not _extra_in[k]:
+			return                       # one at a time
+	if has_meta("crew"):
+		var o := _outfit_now()
+		if o.begins_with("crew_") and not _extra_in.get(o, false):
+			_extra_in[o] = _extra_take("moves_" + o, o + "/", CREW_EXTRA)
+
+
+## the pack's moves into the sheet table; true once they are there (or there are none in this build)
+static func _extra_take(pack: String, dir: String, list: Array) -> bool:
+	var all = JSON.parse_string(FileAccess.get_file_as_string(DIR + dir + "sprites.json"))
+	if not (all is Dictionary):
+		return true
+	var probe := ""
+	for mv in list:
+		if all.has(mv):
+			probe = mv
+			break
+	if probe == "":
+		return true
+	if not OutfitPack.fetch(pack, DIR + dir + probe + "_8_c.png"):
+		return not OS.has_feature("web")
+	for mv in list:
+		if all.has(mv) and ResourceLoader.exists(DIR + dir + "%s_8_c.png" % mv):
+			_packed[dir + mv] = all[mv]
+	return true
 
 
 static func _water_check(o: String) -> void:
@@ -541,7 +620,7 @@ func _let_go(mv: String) -> void:
 	_sweep = now
 	for k in _tex.keys():
 		var gun := String(k).begins_with("guns/")
-		if not has_meta("crew") and not gun and not _gun_out and not k in WATER and not k in RAIN:
+		if not has_meta("crew") and not gun and not _gun_out and not k in WATER and not k in RAIN and not is_extra(k):
 			continue                     # the captain's own sheets stay; his weapon and water ones go once it is over
 		var keep := 8.0 if gun else 3.0 if _gun_out else 20.0
 		if k != mv and not String(k).ends_with("/idle") and k != "idle" and now - float(_used.get(k, 0.0)) > keep:
@@ -577,7 +656,7 @@ func has_held(mv: String) -> bool:
 
 
 func play(mv: String) -> void:
-	if not _sheet.has(mv) and not mv in HELD and not mv.begins_with("g_"):
+	if not has_move(mv) and not mv in HELD and not mv.begins_with("g_"):
 		mv = ("crouch" if mv == "crawl" else "walk") if STRIDE.has(mv) else ("kneel" if mv == "prone" else "idle")
 	if _once != "" or mv == move:
 		return
@@ -590,7 +669,7 @@ func play(mv: String) -> void:
 ## play a move once (jump, press, kneelin, crawlin, slip, flinch, faint, getup), then go back to the loop;
 ## backwards = play it in reverse (crawlin backwards = from prone back up to standing)
 func play_once(mv: String, backwards := false) -> void:
-	if _once == mv or not _sheet.has(mv) and not mv.begins_with("g_"):
+	if _once == mv or not draws(mv):
 		return
 	_once = mv
 	_rev = backwards
@@ -616,7 +695,7 @@ func slope_event(ev: StringName) -> void:
 	match ev:
 		&"slip_up":
 			if _once == "":
-				play_once(MoveBook.resolve("slope_slip", has_move))
+				play_once(MoveBook.resolve("slope_slip", draws))
 		&"slip_down":
 			if _once == "":
 				play_once("slip")
@@ -624,8 +703,8 @@ func slope_event(ev: StringName) -> void:
 			var k := &"fwd" if ev == &"fall_fwd" else &"back"
 			_slide = k
 			_once = ""
-			play_once(MoveBook.resolve(MoveBook.SLIDES[k][0], has_move))
-			move = MoveBook.resolve(MoveBook.SLIDES[k][1], has_move)
+			play_once(MoveBook.resolve(MoveBook.SLIDES[k][0], draws))
+			move = MoveBook.resolve(MoveBook.SLIDES[k][1], draws)
 
 
 func slope_get_up(kind: StringName) -> void:
@@ -633,7 +712,7 @@ func slope_get_up(kind: StringName) -> void:
 		return
 	_slide = &""
 	_once = ""
-	play_once(MoveBook.resolve(MoveBook.SLIDES[kind][2], has_move))
+	play_once(MoveBook.resolve(MoveBook.SLIDES[kind][2], draws))
 	move = "idle"
 
 
@@ -689,11 +768,11 @@ func _state(stance: int, speed: float) -> Dictionary:
 
 
 func _walk_move(stance: int, speed: float) -> String:
-	return MoveBook.walk_move(_state(stance, speed), has_move)
+	return MoveBook.walk_move(_state(stance, speed), draws)
 
 
 func _idle_move(stance: int) -> String:
-	return MoveBook.idle_move(_state(stance, 0.0), has_move)
+	return MoveBook.idle_move(_state(stance, 0.0), draws)
 
 
 ## for everyone but the captain (his coat keeps each splash where it landed): wet up to line (m), muddy up to dirt_h,
@@ -707,6 +786,11 @@ func soak_line(line: float, wet: float, dirt_h: float, dirt: float, rain := 0.0)
 func drive(delta: float, speed: float, stance := 0) -> void:
 	if not _hurt_in:
 		_hurt_check(health != &"")
+	_extra_check()
+	if moves != null:
+		if _once in SOFT and speed > 0.4:
+			_once = ""                   # walking off ends a gesture
+		stance = moves.feel(self, delta, speed, stance)
 	if surface != null:
 		if rain_near:
 			_rain_check()
@@ -742,7 +826,12 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 	if steady_gait:
 		moving = _gait > 0
 	if moving:
-		play(_walk_move(stance, pick))
+		var wm := _walk_move(stance, pick)
+		play("carry" if load_up and wm in ["walk", "run", "sand"] and draws("carry") else wm)
+	elif act != "" and stance != 2 and ground != &"swim" and draws(act):
+		play(act)
+	elif load_up and stance == 0 and ground != &"swim" and draws("carry_idle"):
+		play("carry_idle")
 	else:
 		play(_idle_move(stance))
 	# ice: hurrying or turning hard on it can take his feet away

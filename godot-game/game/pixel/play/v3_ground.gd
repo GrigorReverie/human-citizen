@@ -148,6 +148,8 @@ func _process(delta: float) -> void:
 	if moving and not on_rope and slope_ahead < -SLIP_FROM and _slip_t <= 0.0:
 		_slip_t = 1.0
 		if randf() < 0.06:
+			if play.on("moves"):
+				play.moves.tumble(main.cs)
 			play.body.damage(0.06, "a fall", &"leg")
 			play.note("Your foot goes on the loose scree. You turn your ankle.")
 
