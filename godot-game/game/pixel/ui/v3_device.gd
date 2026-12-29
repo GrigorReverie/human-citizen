@@ -998,16 +998,16 @@ func _draw_crew(c: Control) -> void:
 	for it in pl.crew.self_items():
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, _row_h())), main._icon_for(String(it[1])), String(it[0]), "", "p:" + String(it[1]))
 		y += _row_h() + V3Style.pt(5)
-	y = _section(c, y, "Aboard the Brask")
+	y = _section(c, y, "Aboard the ship")
 	for r in pl.crew.roster():
-		if String(r["doing"]) != "aboard the Brask" or String(r["name"]) in V3Roles.AWAY:
+		if String(r["doing"]) != "aboard the ship" or String(r["name"]) in V3Roles.AWAY:
 			continue
 		var an := String(r["name"])
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), "person", an, "", "crewrow:" + an, V3Style.AMBER if an == crew_open else V3Style.TEXT, r["role"])
 		y += V3Style.pt(45)
 		if an == crew_open:
 			y = _crew_orders(c, y, an, pl)
-	y = _section(c, y, "Brask")
+	y = _section(c, y, main.sk.title)
 	var near: bool = pl.kit.brask_near()
 	for part in pl.ship_report():
 		var v: float = float(part.get("value", 1.0))
@@ -1683,7 +1683,7 @@ func _kit_tap(id: String) -> void:
 			elif not (inv["lockers"] as Dictionary).is_empty():
 				_say(pl.press("kit_strip:" + a[1]))
 			else:
-				hud.toast("%s. Change at the lockers aboard the Brask." % String(w["name"]), 2.5)
+				hud.toast("%s. Change at the lockers aboard the ship." % String(w["name"]), 2.5)
 		"kitbar":
 			if _sel.is_empty():
 				return

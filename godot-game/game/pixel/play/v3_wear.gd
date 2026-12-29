@@ -113,7 +113,7 @@ func repair(part := "") -> String:
 	if float(state.parts[part]) >= 0.9 and float(dirt[part]) < 0.5:
 		return "%s is %s. Nothing to fix." % [PARTS[part][0], word(eff(part))]
 	if not play.kit.brask_near():
-		return "Repairs are done at the Brask."
+		return "Repairs are done at the ship."
 	var spare: String = PARTS[part][1]
 	if play.kit.pack.count(spare) <= 0 and state.supplies.count(spare) <= 0:
 		return "No %s in your pack or on her shelf. The traders in Halden sell them." % Items.name_of(spare)

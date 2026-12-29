@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 	# the galley tap: standing at the Brask's ramp (or flying her) tops the canteen up
 	if canteen < canteen_max() and play.kit.brask_near():
 		canteen = canteen_max()
-		play.note("Canteen filled at the Brask's galley tap.")
+		play.note("Canteen filled at the ship's galley tap.")
 	_life(delta)
 	_injury_tick()
 
@@ -252,7 +252,7 @@ func respawn() -> void:
 	hp = 0.6
 	dead = false
 	main.hour = fmod(main.hour + 6.0, 24.0)
-	play.note("You wake in your bunk aboard the Brask. It is %s." % play.clock_text())
+	play.note("You wake in your bunk aboard the ship. It is %s." % play.clock_text())
 	play.save_now()
 
 
@@ -265,7 +265,7 @@ func drink() -> String:
 	if play.kit.pack.take("water", 1) > 0:
 		water = minf(1.0, water + 0.4)
 		return "Drank a water bottle."
-	return "Nothing to drink. Fill the canteen at the creek or the Brask's tap."
+	return "Nothing to drink. Fill the canteen at the creek or the ship's tap."
 
 
 func eat() -> String:
@@ -290,7 +290,7 @@ func heal() -> String:
 	if wound < 0.02 and injury in [&"", &"tired"]:
 		return "Nothing to patch up."
 	if play.kit.pack.take("medkit", 1) <= 0:
-		return "No med kit in your pack. There is one in the Brask's gear locker."
+		return "No med kit in your pack. There is one in the ship's gear locker."
 	wound = 0.0
 	if injury in [&"leg", &"arm", &"bleed"]:
 		injury = &""
@@ -532,7 +532,7 @@ func buy(it: String) -> String:
 		if play.kit.brask.supplies.add(it, 1) <= 0:
 			return "No room in your pack or aboard."
 		play.jobs.credits -= cost
-		return "Bought %s for %d cr. Your pack is full, so it goes to the Brask's shelf." % [Items.name_of(it), cost]
+		return "Bought %s for %d cr. Your pack is full, so it goes to the ship's shelf." % [Items.name_of(it), cost]
 	play.jobs.credits -= cost
 	return "Bought %s for %d cr (%d left)." % [Items.name_of(it), cost, play.jobs.credits]
 

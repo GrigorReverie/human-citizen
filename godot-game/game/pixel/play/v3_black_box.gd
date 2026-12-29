@@ -70,7 +70,7 @@ func doing() -> String:
 	if bool(main.get("_parked")) == false and main.get("core") != null:
 		var fl = main.get("flight")
 		var alt: float = float(fl.alt) if fl != null and fl.get("alt") != null else 0.0
-		parts.append("flying the Brask, %d m up" % alt)
+		parts.append("flying the %s, %d m up" % [main.sk.title, alt])
 	elif rv != null and bool(rv.get("aboard")):
 		parts.append("driving the Burro")
 	elif cap != null:

@@ -17,7 +17,7 @@ func _initialize():
 		if a.begins_with("out="):
 			out = a.substr(4)
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "11", "time_run": "0", "at": "-40,4", "zoom": "40", "hud": "0", "folk": "0", "save": "0"})
+	main.set_meta("opts", {"t": "11", "time_run": "0", "at": "-40,4", "zoom": "40", "hud": "0", "folk": "0", "save": "0", "ship": "brask"})
 	root.add_child(main)
 
 func shot(n: String) -> void:
@@ -55,7 +55,7 @@ func _process(_d):
 		main._stick = Vector2.ZERO
 		var c: Vector3 = main.captain.position
 		ok(c.x - s.x > -24.0, "walked up the ramp into the hold (x %.1f)" % (c.x - s.x))
-		ok(absf(c.y - (s.y + main.SHIP_FLOOR)) < 0.15, "standing on the hold floor (y %.2f)" % (c.y - s.y))
+		ok(absf(c.y - (s.y + main.sk.floor_y)) < 0.15, "standing on the hold floor (y %.2f)" % (c.y - s.y))
 		shot("hold_inside")
 		main._stick = stick_for(Vector3(0, 0, -1))
 	if f == 480:
@@ -89,7 +89,7 @@ func _process(_d):
 	if f == 1100:
 		var p: Vector3 = rv.position
 		ok(main.in_ship(p) == "hold", "the rover drove up into the hold (x %.1f)" % (p.x - s.x))
-		ok(absf(p.y - (s.y + main.SHIP_FLOOR)) < 0.3, "on the hold floor (y %.2f)" % (p.y - s.y))
+		ok(absf(p.y - (s.y + main.sk.floor_y)) < 0.3, "on the hold floor (y %.2f)" % (p.y - s.y))
 		shot("hold_rover_in")
 		main._stick_id = -1
 		rv.get_out()

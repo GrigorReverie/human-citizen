@@ -464,7 +464,7 @@ var _land_pts: Array = []          ## her outline every LAND_STEP m: [local offs
 func _land_outline() -> Array:
 	if not _land_pts.is_empty():
 		return _land_pts
-	var top: Dictionary = main.pieces.piece("brask_landed").get("top", {})
+	var top: Dictionary = main.pieces.piece(main.sk.pic).get("top", {})
 	if top.is_empty():
 		for x in range(-24, 27, 3):
 			for z in range(-8, 11, 3):
@@ -497,7 +497,7 @@ func land_check(at: Vector2) -> Dictionary:
 			return {"ok": false, "why": bad}
 	var rv = main.get("rover")
 	var pts := _land_outline().duplicate()
-	pts.append([Vector2(-34.0, 3.0), 0.0])          # the ramp's foot: where he walks down
+	pts.append([Vector2(main.sk.foot.x, main.sk.foot.z), 0.0])          # the ramp's foot: where he walks down
 	for e in pts:
 		var p: Vector2 = at + (e[0] as Vector2)
 		if main.ground.kinds_at(p.x, p.y).g > 0.08:
@@ -515,11 +515,19 @@ func land_near(at: Vector2, reach := 160.0):
 		for i in n:
 			var q := at + Vector2(r, 0).rotated(TAU * i / n)
 			# a spot with room round it, so holding her within a few metres of it still fits
-			if land_check(q)["ok"] and land_check(q + Vector2(4, 0))["ok"] and land_check(q - Vector2(4, 0))["ok"] \
-					and land_check(q + Vector2(0, 4))["ok"] and land_check(q - Vector2(0, 4))["ok"]:
+			if _roomy(q):
 				return q
 		r += 12.0
 	return null
+
+
+func _roomy(q: Vector2) -> bool:
+	if not land_check(q)["ok"]:
+		return false
+	for i in 8:
+		if not land_check(q + Vector2(6, 0).rotated(TAU * i / 8.0))["ok"]:
+			return false
+	return true
 
 
 const LAND_WHY := {"rock": "the rock's too close", "buildings": "there are buildings under us", "rocks": "there are rocks under her belly", "trees": "there are trees under us",

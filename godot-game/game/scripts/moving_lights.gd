@@ -26,13 +26,14 @@ func _make_lamps() -> void:
 		main.captain.add_child(torch)
 		torch.position = Vector3(0, 1.3, 0)
 	if landing.is_empty() and main.get("ship"):
+		var la: Vector3 = main.sk.lamp_at if main.get("sk") != null else Vector3(13.0, 2.6, 2.4)
 		for side in [-1.0, 1.0]:
 			var l := Lamp.landing_light()
 			l.name = "LandingLight"
 			l.on = false
 			main.ship.add_child(l)
 			# under the nose, pointing down and a little ahead (the ship's nose is its +x)
-			l.transform = Transform3D(Basis.looking_at(Vector3(0.45, -1.0, 0.12 * side).normalized(), Vector3.RIGHT), Vector3(13.0, 2.6, 2.4 * side))
+			l.transform = Transform3D(Basis.looking_at(Vector3(0.45, -1.0, 0.12 * side).normalized(), Vector3.RIGHT), Vector3(la.x, la.y, la.z * side))
 			landing.append(l)
 
 
