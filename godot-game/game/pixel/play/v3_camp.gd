@@ -761,8 +761,11 @@ func _go(n: String, w: Dictionary, to: Vector2, speed: float, delta: float) -> b
 	var cs = c["cs"]
 	var p := nd.global_position
 	var left := Vector2(to.x - p.x, to.y - p.z)
-	if left.length() < 0.25:
+	# somebody standing by the very spot keeps them off it: a pace short will do
+	w["near"] = float(w.get("near", 0.0)) + delta if left.length() < 0.9 else 0.0
+	if left.length() < 0.25 or w["near"] > 2.0 and not w.has("home"):
 		w["mv"] = 0.0
+		w["near"] = 0.0
 		return true
 	var goal: Vector3 = main.walker().steer("camp_" + n, p, _g(to), delta) if left.length() > 1.2 else _g(to)
 	goal = play.crew._unstick(n, nd, goal, delta) if left.length() > 2.5 else goal
@@ -773,13 +776,20 @@ func _go(n: String, w: Dictionary, to: Vector2, speed: float, delta: float) -> b
 	var sep := _apart(n, Vector2(p.x, p.z))
 	d = _round(n, Vector2(p.x, p.z), d)
 	var spd: float = w["mv"]
-	for turn in [0.0, 0.7, -0.7, 1.4, -1.4]:
+	var moved := false
+	for turn in [0.0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2]:
 		var dd := d.normalized().rotated(turn)
 		var np := p + Vector3(dd.x, 0, dd.y) * minf(spd * delta, maxf(d.length(), 0.01)) + Vector3(sep.x, 0, sep.y) * delta
-		if main.walk_open(np) or left.length() < 0.8:
+		if (main.walk_open(np) or left.length() < 0.8) and (float(w.get("jam", 0.0)) > 3.0 or _room(n, p, np)):
 			p = np
 			cs.facing = V3Crew._turn(cs.facing, dd, delta)
+			moved = true
 			break
+	# nowhere to step without walking into somebody: wait for them to pass (not for ever)
+	w["jam"] = maxf(float(w.get("jam", 0.0)) - delta * 2.0, 0.0) if moved else float(w.get("jam", 0.0)) + delta
+	if not moved:
+		spd = 0.0
+		w["mv"] = 0.0
 	_foot(n, nd, cs, p)
 	cs.steady_gait = true
 	cs.drive(delta, spd, 0)
@@ -808,6 +818,20 @@ func _round(n: String, p: Vector2, d: Vector2) -> Vector2:
 		if along > 0.0 and along < 2.2 and absf(off) < 1.15 and v.length() < d.length() + 0.6:
 			return d.rotated((-1.0 if off >= 0.0 else 1.0) * lerpf(1.1, 0.35, along / 2.2))
 	return d
+
+
+## a step may not take them closer than an arm's length to somebody
+func _room(n: String, from: Vector3, to: Vector3) -> bool:
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	for m in rv().crew.keys() + [""]:
+		if m == n or m == "" and not main.captain.visible or m != "" and rv().crew[m]["state"] == "in":
+			continue
+		var q := _pos(m)
+		var d := b.distance_to(q)
+		if d < 0.9 and d < a.distance_to(q) - 0.0001:
+			return false
+	return true
 
 
 func _apart(n: String, p: Vector2) -> Vector2:
