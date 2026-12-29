@@ -382,7 +382,8 @@ void fragment() {
 	if (mk > 0.0) {
 		b_grass = max(b_grass, mk);
 	}
-	if (sand_v2 > 0.5) {
+	bool tracked = trail_near(xz);
+	if (sand_v2 > 0.5 && tracked) {
 		float soft = mix(0.4, 0.22, max(max(wear_v.g, s_crust), s_grav));
 		soft = mix(soft, 0.12, wet);
 		soft = mix(soft, 0.35, b_grass);
@@ -391,8 +392,8 @@ void fragment() {
 	// Grigor 12-24 ("footprints hard to see zoomed out"): zoomed out, the pressed texel under each print darkens too,
 	// so a walked line still reads when a print is smaller than an art pixel
 	float zf = smoothstep(48.0, 95.0, px_lod.y) * ruts;
-	float trk = trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - in_water) * (1.0 - own * (1.0 - zf * 0.75));
-	if (ruts > 0.5 && sand_v2 > 0.5 && trail_fade(xz) > 0.0) {
+	float trk = !tracked ? 0.0 : trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - in_water) * (1.0 - own * (1.0 - zf * 0.75));
+	if (tracked && ruts > 0.5 && sand_v2 > 0.5 && trail_fade(xz) > 0.0) {
 		// tyre ruts as relief (Grigor 12-24: tracks "more dynamic, like the footprints"): pressed in with walls that take
 		// the sun, the ground they pushed aside raised and paler along both sides, and the tread's lugs across them
 		float e = 0.22;
@@ -436,11 +437,15 @@ void fragment() {
 	// bright sky, so long shadows on the land are filled in more than midday ones
 	float low_fill = 0.5 * (1.0 - smoothstep(0.12, 0.5, sun_dir.y));
 	vis = mix(vis, 1.0, low_fill);
+	// 12-29 speed: under deep water the creek's own colour covers the bed fully, so the bed's light is not worked out
+	vec3 o = vec3(0.0);
+	if (k.g * 2.0 < 0.16) {
 	float cao = px_contact_ao(lp);
-	vec3 o = paint_light_dir(base, n, vis, sun_dir) * cao   // the land takes the true low sun: ripples and slopes rake
+	o = paint_light_dir(base, n, vis, sun_dir) * cao   // the land takes the true low sun: ripples and slopes rake
 		 + base * (lamp_light(lp + n * 0.05, n) + glow_light_sh(lp, n, TIME)) * mix(1.0, cao, 0.4);
 	// (and the slopes turned from a low sun are filled in the same way: dune backs no longer go near black)
-	o = mix(o, paint_light_dir(base, normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.7)), vis, normalize(sun_dir + vec3(0.0, 0.35, 0.0))) * cao, low_fill);
+	if (low_fill > 0.0) o = mix(o, paint_light_dir(base, normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.7)), vis, normalize(sun_dir + vec3(0.0, 0.35, 0.0))) * cao, low_fill);
+	}
 	o += vec3(1.0, 0.70, 0.36) * lens * pad_lit * 1.4;
 	// water (phase 2 round 4): a creek you can see into and that mirrors its banks.
 	//  depth bands  - the bed shows through the shallows (tinted teal), deeper water darkens in a few stepped bands
@@ -468,8 +473,7 @@ void fragment() {
 		vec3 wn = normalize(vec3(fl.x * slope2.x - fl.y * slope2.y, 1.0, fl.y * slope2.x + fl.x * slope2.y));
 		// depth: stepped bands with an ordered dither between them
 		float depth = clamp((wd - 0.04) / 0.9, 0.0, 1.0);
-		const float BY[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-		float by = BY[(int(FRAGCOORD.y) % 4) * 4 + int(FRAGCOORD.x) % 4] / 16.0;
+		float by = px_bayer(FRAGCOORD.xy);
 		float band = floor(depth * 4.0 + by * 0.85) / 4.0;
 		vec3 bed = base * vec3(0.78, 0.92, 0.94);
 		// caustics: a moving light net on the sunny bed, strongest in the shallows
@@ -489,19 +493,22 @@ void fragment() {
 		float tt = 0.6;
 		for (int i = 0; i < 14; i++) {
 			vec3 q = o0 + R * tt;
-			float land = height(q.xz);
-			float top = land;
+			float top = -1000.0;          // (the buffer holds the land too: the height picture is only read where it is empty)
 			if (hf_mode > 0.5) {
 				vec2 uv = (q.xz - hf_rect.xy) / hf_rect.z;
 				if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
 					vec2 tr = texture(hf_top, uv).rg;
 					if (tr.r + tr.g > 0.0) {
-						top = max(top, hf_dec(tr));
+						top = hf_dec(tr);
 					}
 				}
 			}
+			if (top < -999.0) {
+				top = height(q.xz);
+			}
 			if (top > q.y) {
 				hit = 1.0;
+				float land = height(q.xz);
 				hit_obj = step(land + 0.5, top);
 				hit_d = tt;
 				break;

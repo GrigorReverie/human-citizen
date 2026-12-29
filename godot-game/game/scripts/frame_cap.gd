@@ -87,6 +87,10 @@ func _tend_idle(delta: float) -> void:
 	var fl = main.get("flight")
 	if fl != null and fl.get("phase") != null and not (str(fl.phase) in ["parked", "ground"]):
 		moving = true
+	# 12-29 (Grigor's play notes read 19-20 fps at the river and the wreck: he was standing still, so this rate was on,
+	# while his squad walked past and the creek ran): Version 3 says when something on screen moves fast enough to show it
+	if not moving and main.has_method("picture_moving") and main.picture_moving():
+		moving = true
 	if moving:
 		_wake()
 		return
@@ -94,7 +98,48 @@ func _tend_idle(delta: float) -> void:
 	idle = _calm > IDLE_AFTER
 
 
+## 12-29: what the phone really does while the full rate is on: the longest gap between two frames and the share of
+## late ones (over 1.5 frames) in the last ~5 s. Resting frames and the second after them don't count.
+var _gaps := PackedFloat32Array()
+var _gap_i := 0
+var _gap_t := 0
+var _awake := 0.0
+
+
+func _watch() -> void:
+	var now := Time.get_ticks_usec()
+	var ms := (now - _gap_t) / 1000.0
+	_gap_t = now
+	if idle or ms > 1000.0:               # (over a second = the page was in the background)
+		_awake = 0.0
+		return
+	_awake += ms / 1000.0
+	if _awake < 1.0:
+		return
+	if _gaps.size() < 150:
+		_gaps.append(ms)
+	else:
+		_gaps[_gap_i] = ms
+		_gap_i = (_gap_i + 1) % 150
+
+
+func worst_ms() -> float:
+	var w := 0.0
+	for g in _gaps:
+		w = maxf(w, g)
+	return w
+
+
+func late_share() -> float:
+	var n := 0
+	for g in _gaps:
+		if g > 1500.0 / maxf(cap_fps, 1.0):
+			n += 1
+	return float(n) / maxf(_gaps.size(), 1.0)
+
+
 func _process(delta: float) -> void:
+	_watch()
 	# real time: a slowed world (squad Command, Engine.time_scale 0.25) must not slow the picture with it. Scaled
 	# delta drew one frame in four there (Grigor 12-22 22:55Z: "activating the squad commanding mode, the fps drop")
 	delta /= maxf(Engine.time_scale, 0.01)

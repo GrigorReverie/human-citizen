@@ -101,6 +101,7 @@ var pshadows: Node
 var _hb := {}                        # ship id -> [Image, size]: the baked top-down outline (shadows + where he can't walk)
 var feedback: FeedbackHook        # test builds: the NOTE button's picture + state (pixel/feedback.gd)
 var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
+var frame_cap: FrameCap
 var storm: V3Storm                    # the sandstorm (pixel/play/v3_storm.gd, 12-28; link wx=0 never)
 var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.gd), live 3D like the flying Brask
 
@@ -123,6 +124,7 @@ func _ready() -> void:
 		hf.z0 = -1.0
 	hf.name = "HeightField"
 	hf.min_top = 140.0
+	hf.slices = clampi(int(opts.get("bake", "4")), 1, 16)      # 12-29 speed: the still-shadow bake over 4 frames (bake=1 = one go)
 	hf.crossfade = opts.get("sunfade", "1") != "0"      # Grigor 12-29: shadows fade between the sun's steps
 	add_child(hf)
 	# people's shadows that bend over what they cross (link ppsh=0 = the flat ground cards only)
@@ -197,6 +199,7 @@ func _ready() -> void:
 	var cap := FrameCap.new()
 	cap.name = "FrameCap"
 	add_child(cap)
+	frame_cap = cap
 	cap.setup(str(opts.get("fps", "")), false, self, str(opts.get("idle", "")))
 	pieces.right_axis = Basis(Vector3.UP, rig.yaw).x
 	# V3 clean look (link clean=1, Grigor 12-21 "why is the game not cleanly drawn as these examples"): crisp one-tone
@@ -1704,8 +1707,69 @@ func _solid(p: Vector3) -> bool:
 	return false
 
 
+## 12-29: does something on screen move fast enough that 20 pictures a second would show (over 12 art pixels a second)?
+## Then the resting rate (FrameCap) stays off: his squad or townsfolk walking by, the creek running, a sandstorm.
+var _pm_t := 0
+var _pm := false
+
+
+func picture_moving() -> bool:
+	var now := Time.get_ticks_msec()
+	if now - _pm_t < 300:
+		return _pm
+	_pm_t = now
+	_pm = false
+	if opts.get("rest", "") == "old" or rig == null or rig.camera == null:
+		return false
+	if storm != null and storm.on:
+		_pm = true
+		return true
+	var cam: Camera3D = rig.camera
+	var art := cam.size / maxf(pixel.low_size().y, 1.0) if pixel != null else 0.2
+	for id in CaptainSprite.walkers.keys():          # [where, m/s, when]
+		var w: Array = CaptainSprite.walkers[id]
+		if now - int(w[2]) > 5000:
+			CaptainSprite.walkers.erase(id)
+		elif now - int(w[2]) < 400 and float(w[1]) > art * 12.0 and cam.is_position_in_frustum(w[0]):
+			_pm = true
+			return true
+	# water: a few points across the ground on screen
+	var f := -cam.global_basis.z
+	if f.y > -0.05:
+		return false
+	var gy: float = ground.height_at(rig.target.global_position.x, rig.target.global_position.z)
+	var half := Vector2(cam.size * low_aspect(), cam.size) * 0.5
+	for j in 5:
+		for i in 3:
+			var o := cam.global_position + cam.global_basis.x * half.x * (i - 1) * 0.8 + cam.global_basis.y * half.y * (j - 2) * 0.45
+			var p := o + f * ((o.y - gy) / -f.y)
+			if ground.kinds_at(p.x, p.z).g > 0.03:
+				_pm = true
+				return true
+	return false
+
+
+func low_aspect() -> float:
+	var s := get_viewport().get_visible_rect().size
+	return s.x / maxf(s.y, 1.0)
+
+
+## picture packs worth having before they are needed: the flying Brask's leaning pictures, 15 s after the start (well
+## before a first take-off on foot from the pad; asked for again every second until they are in)
+var _lean_t := 15.0
+
+
+func _packs_ahead(delta: float) -> void:
+	if _lean_t < 0.0:
+		return
+	_lean_t -= delta
+	if _lean_t <= 0.0:
+		_lean_t = -1.0 if opts.get("lean", "1") == "0" or OutfitPack.fetch(BraskSprite.LEAN_PACK, BraskSprite.LEAN_DATA.get_basename() + "_col.png") else 1.0
+
+
 func _process(delta: float) -> void:
 	_handover(delta)
+	_packs_ahead(delta)
 	_keys()
 	_ramp_tick(delta)
 	_rook_wp_tick()
@@ -1733,7 +1797,7 @@ func _process(delta: float) -> void:
 	if hud:
 		# 12-24 (his flight video, 21-24 fps over the forest): "game N ms" is the time the game's own code takes each
 		# frame, so a phone recording shows whether the phone waits on the code or on the drawing
-		hud.readout = "" if not show_readout else "%d fps · game %d ms · %d draws · %d MB · %02d:%02d" % [Engine.get_frames_per_second(), roundi(float(_clock_b.get("ms"))) if _clock_b != null else 0,
+		hud.readout = "" if not show_readout else "%d fps%s · game %d ms · %d draws · %d MB · %02d:%02d" % [Engine.get_frames_per_second(), " resting" if FrameCap.idle else (" · slowest %d ms" % roundi(frame_cap.worst_ms()) if FrameCap.cap_fps > 0.0 else ""), roundi(float(_clock_b.get("ms"))) if _clock_b != null else 0,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, int(hour), int(fmod(hour, 1.0) * 60.0)]
 		hud.readout2 = feedback.info_line() if show_readout and feedback != null and feedback.on else ""

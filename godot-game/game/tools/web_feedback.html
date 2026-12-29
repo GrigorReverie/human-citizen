@@ -178,7 +178,7 @@
   var id = 'r' + Date.now();
   var head = 'Game note ' + id + ' (' + [state.build, state.place, state.time].filter(Boolean).join(', ') + ')';
   var body = head + (frames > 1 ? ' [' + (state.rec_s ? Math.round(state.rec_s) + ' s' : frames + ' frame') + ' recording]' : '') + ':\n' + (text || '(no words, see the picture)') + '\nDoing: ' + (state.doing || '?') +
-   '\n' + (state.fps || 0) + ' fps, ' + (state.draws || 0) + ' draws, video ' + (state.video_mb || 0) + ' MB, engine ' + (state.engine_mb || 0) + ' MB';
+   '\n' + (state.fps || 0) + ' fps' + (state.resting ? ' (resting)' : state.slowest_ms ? ', slowest ' + state.slowest_ms + ' ms' : '') + ', ' + (state.draws || 0) + ' draws, video ' + (state.video_mb || 0) + ' MB, engine ' + (state.engine_mb || 0) + ' MB';
   busy = true; $('hcfb-send').disabled = true; say('Sending...');
   var told = Promise.resolve(false);
   var cm = caps.comments;

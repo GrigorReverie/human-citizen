@@ -38,7 +38,15 @@ var _cams: Array[Camera3D] = []
 var still_shadows := true
 var mask_vp: SubViewport
 var soft_vp: SubViewport           # the mask softened once per bake (round 17); the mask viewport sits inside it
-var _mask_wait := 2                 # 2 = needs a bake, 1 = bake drawn this frame, 0 = valid
+var _mask_wait := 2                 # 2 = needs a bake, 3 = being drawn slice by slice, 1 = finished this frame, 0 = valid
+## 12-29 speed: one bake cost as much as four whole pictures, all in one frame, every 8 m of driving and every ~2 s of
+## sun: a hitch each time. It is drawn in SLICES frames now, the old mask staying in use until the last slice is in
+## (link bake=1 = in one go as before; without an old mask it is always one go)
+var slices := 4
+var _slice := 0
+var _slab: ColorRect
+var _far_vp: SubViewport
+var _blk_vp: SubViewport
 var mask_bakes := 0
 ## round 17: a mask stays usable while the square only MOVES (it keeps its own rect, hf_mask_rect), so following
 ## the camera never flips the ground between baked and live shadows; it is dropped only when something in it moved
@@ -84,24 +92,24 @@ func _build_mask() -> void:
 	mask_vp = SubViewport.new()
 	mask_vp.size = Vector2i(px, px)
 	mask_vp.transparent_bg = false
-	mask_vp.msaa_3d = Viewport.MSAA_DISABLED
+	mask_vp.disable_3d = true
+	mask_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER     # each slice keeps the ones before it
 	mask_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	mask_vp.positional_shadow_atlas_size = 0
-	mask_vp.own_world_3d = true
 	soft_vp.add_child(mask_vp)     # drawn before soft_vp each bake
-	var cam := Camera3D.new()
-	cam.cull_mask = 4
-	cam.current = true
-	mask_vp.add_child(cam)
-	var q := MeshInstance3D.new()
-	q.mesh = QuadMesh.new()
-	q.layers = 4
-	q.extra_cull_margin = 16384.0
+	# 12-29 speed: the tallest thing ahead of each block of cells, two tiny pictures drawn at the start of a bake (nested,
+	# so they are drawn before the mask)
+	_far_vp = _small_vp(preload("res://shaders/shadow_far.gdshader"))
+	_blk_vp = _small_vp(preload("res://shaders/shadow_blocks.gdshader"))
+	mask_vp.add_child(_far_vp)
+	_far_vp.add_child(_blk_vp)
+	(_far_vp.get_child(0) as ColorRect).material.set_shader_parameter("blocks", _blk_vp.get_texture())
+	_slab = ColorRect.new()
+	_slab.size = Vector2(px, px)
 	var m := ShaderMaterial.new()
 	m.shader = SHADOW_MASK
-	q.material_override = m
-	q.position = Vector3(0, 0, -2)
-	cam.add_child(q)
+	m.set_shader_parameter("far_top", _far_vp.get_texture())
+	_slab.material = m
+	mask_vp.add_child(_slab)
 	var r := ColorRect.new()
 	r.size = Vector2(px, px)
 	var sm := ShaderMaterial.new()
@@ -124,11 +132,27 @@ func _build_mask() -> void:
 	RenderingServer.global_shader_parameter_set("hf_mask_prev", hold_vp.get_texture())
 
 
+func _small_vp(sh: Shader) -> SubViewport:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(64, 64)
+	vp.transparent_bg = false
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var r := ColorRect.new()
+	r.size = Vector2(64, 64)
+	r.material = ShaderMaterial.new()
+	(r.material as ShaderMaterial).shader = sh
+	vp.add_child(r)
+	return vp
+
+
 ## the sun moved: the still shadows must be baked again. Grigor 12-23 (video, "some sort of flickering"): every ~2 s,
 ## as the sun crept on, the mask was dropped for the bake's two frames and the live march drew them instead (on the
 ## phone a coarser march: shadows thinned and came back, a blink). The old mask is only 0.01 of sun away, so it stays
 ## in use until the new one is drawn (the bake renders before the main view in its frame).
 func sun_changed() -> void:
+	if _mask_wait == 3:
+		return                         # a bake is being drawn right now, with this very sun
 	if _mask_wait != 2:
 		_sun_only = true
 	_mask_wait = 2
@@ -267,7 +291,7 @@ var _hold := 0                     # frames to wait after a move before the stil
 func _process(_delta: float) -> void:
 	if _hold > 0:
 		_hold -= 1
-		RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if (mode == "live" and still_shadows and _mask_ok) else 0.0, 0.3, 0.0, 0.0))
+		RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if (mode == "live" and still_shadows and _mask_ok) else 0.0, 0.3, _old_k(), 0.0))
 		return
 	# 2026-12-14 (speed round 2): a re-bake draws ONE pass per frame, top and bottom in turn, instead of both passes
 	# twice in a row (a hitch of four full caster passes every time the square moved). If something keeps changing
@@ -295,23 +319,25 @@ func _process(_delta: float) -> void:
 			hold_vp.render_target_update_mode = SubViewport.UPDATE_ONCE     # keep the mask in use
 			_copy = 1
 		elif _mask_wait == 2:
-			_fade = 0.0 if _copy == 1 else 1.0
-			_copy = 0
-			_sun_only = false
-			mask_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-			soft_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-			_mask_wait = 1
-			mask_bakes += 1
-			# the bake draws this frame, before the main view: its rect goes with it
-			RenderingServer.global_shader_parameter_set("hf_mask_rect", Vector4(origin.x, origin.y, extent, 0.0))
+			if not _sun_only:
+				_copy = 0                  # the square moved or changed since the copy: no fade (one rect serves both)
+			_slice = 0
+			_mask_wait = 3
+			_blk_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			_far_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		elif _mask_wait == 1:
 			_mask_wait = 0
 			_mask_ok = true
+		if _mask_wait == 3:
+			_bake_slice()
 		valid = _mask_wait == 0
 	if mode == "live" and still_shadows and _mask_ok:
 		valid = true
-	var old_k := 0.0 if _fade >= 1.0 else 1.0 - smoothstep(0.0, 1.0, _fade)
-	RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if valid else 0.0, 0.3, old_k, 0.0))
+	RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if valid else 0.0, 0.3, _old_k(), 0.0))
+
+
+func _old_k() -> float:
+	return 0.0 if _fade >= 1.0 else 1.0 - smoothstep(0.0, 1.0, _fade)
 
 
 ## Adds a height copy of a mesh instance (props, people) to the buffer.
@@ -334,3 +360,27 @@ func _set_px(n: int) -> void:
 		if c is Control:
 			c.size = Vector2(px, px)
 	_fade = 1.0
+	_copy = 0
+	_mask_ok = false                   # the resized pictures are empty: march live until the bake (one go) is in
+
+
+## the next slice of the bake; with the last one the softened mask, its square and the sun's cross-fade change over
+## together (all drawn before the main view of this frame)
+func _bake_slice() -> void:
+	var n := slices if _mask_ok else 1
+	var a := px * _slice / n
+	var b := px * (_slice + 1) / n
+	_slab.position = Vector2(0, a)
+	_slab.size = Vector2(px, b - a)
+	_slab.material.set_shader_parameter("slice", Vector2(float(a) / px, float(b) / px))
+	mask_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_slice += 1
+	if _slice < n:
+		return
+	soft_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_fade = 0.0 if _copy == 1 else 1.0
+	_copy = 0
+	_sun_only = false
+	_mask_wait = 1
+	mask_bakes += 1
+	RenderingServer.global_shader_parameter_set("hf_mask_rect", Vector4(origin.x, origin.y, extent, 0.0))
