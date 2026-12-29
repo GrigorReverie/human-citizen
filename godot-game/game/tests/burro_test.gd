@@ -98,7 +98,7 @@ func _process(_d):
 		rv.set_camp(true)
 		main.play.camp.finish_now()        # the crew's half minute of work is v3_camp_test's
 		ok(rv.camp and rv.ping_range() > 300.0, "camp set, ping reaches twice as far")
-	if f == 1560:
+	if f == 1620:                          # (Rook stops further off now: the walk round her to the seats is longer)
 		var settled := 0
 		for n in rv.crew:
 			var c: Dictionary = rv.crew[n]

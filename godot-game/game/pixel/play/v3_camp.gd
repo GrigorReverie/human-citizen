@@ -774,19 +774,38 @@ func _go(n: String, w: Dictionary, to: Vector2, speed: float, delta: float) -> b
 	var want := speed * clampf(left.length() / 0.8, 0.35, 1.0) * (1.7 if left.length() > 14.0 else 1.0)
 	w["mv"] = move_toward(float(w.get("mv", 0.0)), want, delta * 5.0)
 	var sep := _apart(n, Vector2(p.x, p.z))
-	d = _round(n, Vector2(p.x, p.z), d)
+	# getting nowhere (counted by ground covered, so shuffling back and forth on one spot counts too)
+	var from: Vector3 = w.get("ja", Vector3.INF)
+	if from == Vector3.INF or Vector2(p.x - from.x, p.z - from.z).length() > 0.4:
+		w["ja"] = p
+		w["jam"] = 0.0
+	else:
+		w["jam"] = float(w.get("jam", 0.0)) + delta
+	# most of a second of that: they squeeze past, shoulder to shoulder, for a second and a half (waiting for them to pass, or
+	# bearing off round them, is what held them there)
+	w["sq"] = 1.5 if float(w["jam"]) > 0.6 else maxf(0.0, float(w.get("sq", 0.0)) - delta)
+	var squeeze: bool = w["sq"] > 0.0
+	if squeeze:
+		sep = Vector2.ZERO
+	else:
+		d = _round(n, Vector2(p.x, p.z), d)
 	var spd: float = w["mv"]
 	var moved := false
-	for turn in [0.0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2]:
+	# round something solid they keep to the side they began on (turning back each step, Kaia stood in the fire ring)
+	var side: float = w.get("side", 1.0)
+	# the push away from a neighbour may not hold them against a wall (Sefu, between the captain and the rover's flank)
+	if sep != Vector2.ZERO and not main.walk_open(p + Vector3(sep.x, 0, sep.y) * maxf(delta, 0.05)):
+		sep = Vector2.ZERO
+	for turn in [0.0, 0.7 * side, 1.4 * side, -0.7 * side, -1.4 * side, 2.2 * side, -2.2 * side]:
 		var dd := d.normalized().rotated(turn)
 		var np := p + Vector3(dd.x, 0, dd.y) * minf(spd * delta, maxf(d.length(), 0.01)) + Vector3(sep.x, 0, sep.y) * delta
-		if (main.walk_open(np) or left.length() < 0.8) and (float(w.get("jam", 0.0)) > 3.0 or _room(n, p, np)):
+		if (main.walk_open(np) or left.length() < 0.8) and (squeeze or _room(n, p, np)):
 			p = np
 			cs.facing = V3Crew._turn(cs.facing, dd, delta)
 			moved = true
+			if turn != 0.0:
+				w["side"] = signf(turn)
 			break
-	# nowhere to step without walking into somebody: wait for them to pass (not for ever)
-	w["jam"] = maxf(float(w.get("jam", 0.0)) - delta * 2.0, 0.0) if moved else float(w.get("jam", 0.0)) + delta
 	if not moved:
 		spd = 0.0
 		w["mv"] = 0.0

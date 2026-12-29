@@ -514,6 +514,7 @@ func dismount() -> void:
 	# just that one squad mate." Only the riders (and anyone climbing in) step out; the rest keep doing what they do.
 	var outside := 0
 	var got_out := []
+	var riders := 0
 	for n in crew:
 		if not (crew[n]["state"] in ["in", "walk"]):
 			outside += 1
@@ -522,6 +523,8 @@ func dismount() -> void:
 		if not (c["state"] in ["in", "walk"]):
 			continue
 		got_out.append(n)
+		if c["state"] == "in":
+			riders += 1
 		if c["state"] == "walk":
 			if c["seat"] >= 0:
 				seats[c["seat"]] = ""
@@ -542,7 +545,7 @@ func dismount() -> void:
 		return
 	var pc = main.get("play")
 	var cr = pc.get("crew") if pc != null else null
-	if outside == 0 and cr != null and cr.has_method("ring_rover"):
+	if outside == 0 and riders == got_out.size() and cr != null and cr.has_method("ring_rover"):
 		cr.ring_rover(got_out, global_position, heading)    # the whole squad out: a ring round her, about 10 m
 		_say("Everyone out. Ring round the Burro.")
 	else:
@@ -840,6 +843,9 @@ func _process(delta: float) -> void:
 			_path.pop_front()
 			if long_trip and LC <= LC_FINE:
 				_tries = 0                     # a leg done: a later snag gets his full set of tries again
+		if _look_t <= delta:                   # (as often as he looks ahead)
+			while _went_past(here):
+				_path.pop_front()
 		if long_trip and LC > LC_FINE and here.distance_to(_mend_at) > 60.0 and main.ground.kinds_at(here.x, here.y).r > WOOD:
 			_mend_way(here)                    # in the trees on a long haul: pick the way through as they come into view
 		var to: Vector2 = _path[0] if _path.size() > 0 else auto_to
@@ -1605,6 +1611,23 @@ func _best_way(want: float, togo: float) -> Array:
 	best.append(_clear(heading, reach))
 	best.append(_clear(heading + PI, 8.0, 3.6))
 	return best
+
+
+## has she gone past the next point of the way without touching it? Setting off with the goal behind her she swings
+## round in a wide arc and comes back to the line further on: she must not circle for a point that is behind her by then
+## (12-29: she went round and round on the pad and ran out of time). True only when the point after it is in the open.
+func _went_past(here: Vector2) -> bool:
+	if _path.size() < 2:
+		return false
+	var a: Vector2 = _path[0]
+	var b: Vector2 = _path[1]
+	if (here - a).dot(b - a) <= 0.0 or here.distance_to(a) > 20.0:
+		return false
+	var n := int(ceil(minf(here.distance_to(b), 40.0) / 3.0))
+	for i in range(1, n + 1):
+		if not _passable(here.lerp(b, float(i) / n)):
+			return false
+	return true
 
 
 ## is the way along this heading clear for the next ~15 m (for Rook)
