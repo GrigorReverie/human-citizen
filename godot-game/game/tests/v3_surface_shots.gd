@@ -10,6 +10,7 @@ var SHOTS := [
 	["swim", {"at": "-560,215", "zoom": "13", "t": "15"}, Vector2(0, 1), 24.0, false],
 	["swim_squad", {"at": "-560,215", "zoom": "22", "t": "15"}, Vector2(0, 1), 26.0, true],
 	["wet_out", {"at": "1060,174", "zoom": "11", "t": "15"}, Vector2(-0.1, -1), 6.0, false],
+	["cold_squad", {"at": "1064,162", "zoom": "13", "t": "6.6"}, Vector2(0, 0), 3.0, true],
 	["cold", {"at": "1064,166.6", "zoom": "11", "t": "6.6"}, Vector2(0, 0), 3.0, false],
 	["rover_mud", {"at": "1066.5,164.3", "zoom": "14", "t": "15"}, Vector2(1, 0.12), 3.9, false],
 	["cave_pool", {"at": "441,-88.9", "zoom": "13", "t": "14"}, Vector2(0, 0), 1.0, false],
@@ -95,6 +96,9 @@ func _process(_d) -> bool:
 		rv._effects(1.0 / 30.0, main.ground.kinds_at(rv.position.x, rv.position.z), 0.0)
 		if f % 30 == 0:
 			print("grit em ", rv._grit.emitting, " vis ", rv._grit.visible, " bog ", rv._in_mud, " wet ", rv._wet, " z ", rv.position, " gp ", rv._grit.global_position, " amt ", rv._grit.amount)
+	if s[0] == "cold_squad" and f >= 20:
+		for id in main.play.surface.st:
+			main.play.surface.st[id]["cold"] = 0.9
 	if s[0] == "cold" and f == 20:
 		main.play.surface._new(main.cs)
 		main.play.surface.st[main.cs.get_instance_id()]["cold"] = 0.9

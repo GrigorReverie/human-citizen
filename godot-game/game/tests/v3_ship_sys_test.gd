@@ -144,8 +144,10 @@ func _process(_d) -> bool:
 		7:
 			if el < 5:
 				return false
-			ok(main.hud.device.is_open() or (main.hud.has_method("open_stack") and main.hud.get("stack_open") == true), "SYSTEMS opens the list")
-			main.hud.device.close()
+			ok(main.hud.stack_open and main.hud.stack_rows.size() == w.sys.size(), "SYSTEMS opens the list in the middle, all ten on it (%d)" % main.hud.stack_rows.size())
+			ok(main.hud._stack_max_scroll() > 0.0, "the list scrolls")
+			ok(w.tone(String(main.hud.stack_rows[0]["key"]).substr(4)) != "fine", "worst first")
+			main.hud.close_stack()
 			main.captain.position = main._ship_at + Vector3(-1.0, 0, 5.0)
 			next()
 		8:

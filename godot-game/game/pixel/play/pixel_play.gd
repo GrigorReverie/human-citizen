@@ -51,6 +51,7 @@ var cave: V3Cave
 var props: V3Props
 var cargo: V3Cargo
 var surface: V3Surface         ## water, mud, wet and cold for everyone (12-29)
+var moves: V3Moves                    # the earlier versions' moves, one set of rules for everyone
 var black_box: V3BlackBox
 var flags := {}                  ## story flags (kesh_home ...)
 var notes: Array = []            ## the last notices
@@ -65,7 +66,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "camp", "surface"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "camp", "surface", "moves"]
 var off := {}
 
 
@@ -158,6 +159,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	surface = V3Surface.new()
 	add_child(surface)
 	surface.setup(m, self)
+	moves = V3Moves.new()
+	add_child(moves)
+	moves.setup(m, self)
 	black_box = V3BlackBox.new()
 	black_box.play = self
 	add_child(black_box)
@@ -656,6 +660,13 @@ func journal() -> Dictionary:
 
 # ------------------------------------------------------------------ for the interface
 func press(id: String) -> String:
+	var t := _press(id)
+	if moves != null and on("moves"):
+		moves.pressed(id, t)              # his hands do it too
+	return t
+
+
+func _press(id: String) -> String:
 	match id:
 		"save":
 			return "Saved." if save_now() else "Saving is off for this link."

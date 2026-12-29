@@ -84,6 +84,8 @@ func read(part: String) -> String:
 	if faults.has(part):
 		return String(FAULTS[part][0]).to_lower()
 	var w := word(eff(part))
+	if w == "worn" and tone(part) == "fine":       # a teal mark never says "worn"
+		w = "fine"
 	if (float(state.parts.get("computer", 1.0)) >= 0.35 and not faults.has("computer")) or play.kit.pack.count("scanner") > 0:
 		w += " %d%%" % int(round(eff(part) * 100.0))
 	return w

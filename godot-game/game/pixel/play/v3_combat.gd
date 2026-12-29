@@ -623,6 +623,10 @@ func _raider(r: Dictionary, delta: float) -> void:
 	r["up_t"] = maxf(0.0, float(r["up_t"]) - delta)
 	var speed := 0.0
 	var stance := 0
+	if play.on("moves") and play.moves.holds(cs):
+		n.position.y = _y(n.position.x, n.position.z)
+		cs.drive(delta, 0.0, 0)          # knocked down, or sliding: up again first
+		return
 	if st == "yield":
 		cs.drive(delta, 0.0, 1)
 		var dcap := p2.distance_to(_cap2())
@@ -639,7 +643,7 @@ func _raider(r: Dictionary, delta: float) -> void:
 			_check_cleared()
 			return
 		_move(r, d.normalized(), 1.7, delta, LEAVE_TO)
-		cs.drive(delta, play.surface.slowed(n.position, 1.7) if play.on("surface") else 1.7, 0)
+		cs.drive(delta, _pace(r, 1.7), 0)
 		return
 	# --- noticing him (Version 2's Watcher): only the captain on foot, never the ship or the rover
 	var cp: Vector3 = cap.global_position
@@ -739,14 +743,21 @@ func _raider(r: Dictionary, delta: float) -> void:
 	if play.on("surface"):
 		n.position = play.surface.swept(n.position, speed > 0.05, delta)        # the current takes them too
 	n.position.y = _y(n.position.x, n.position.z)
-	cs.drive(delta, play.surface.slowed(n.position, speed) if play.on("surface") else speed, stance)
+	cs.drive(delta, _pace(r, speed), stance)
+
+
+## what water, mud, a bank or a wound leaves of a raider's speed (the captain's own rules)
+func _pace(r: Dictionary, v: float) -> float:
+	if play.on("surface"):
+		v = play.surface.slowed((r["node"] as Node3D).position, v)
+	return play.moves.slowed(r["cs"], v) if play.on("moves") else v
 
 
 func _move(r: Dictionary, dir: Vector2, spd: float, delta: float, to := Vector2.INF) -> bool:
 	var n: Node3D = r["node"]
 	var swims := false
+	spd = _pace(r, spd)
 	if play.on("surface"):
-		spd = play.surface.slowed(n.position, spd)       # water and mud slow them too
 		# after him into deep water while they are on to him, and out of it again wherever they are
 		swims = swimming(r["cs"]) or r["state"] == "alert" and play.surface.swam_t < 20.0
 	main.walker().swim = swims
@@ -835,6 +846,8 @@ func _crew_hit(nm: String, dir: Vector3) -> void:
 	if cs is CaptainSprite:
 		cs.jolt(Vector2(dir.x, dir.z))
 		cs.flinch()
+		if play.on("moves"):
+			play.moves.hit(cs)            # they limp or hold the arm until someone patches it, as he does
 	crew_hits[nm] = int(crew_hits.get(nm, 0)) + 1
 	if int(crew_hits[nm]) >= CREW_HP:
 		_crew_goes_down(nm)
@@ -1048,8 +1061,12 @@ func _hit_raider(r: Dictionary, dir := Vector3.ZERO) -> void:
 	cs.jolt(Vector2(dir.x, dir.z))
 	if cs.has_move("flinch"):
 		cs.flinch()
+	if play.on("moves"):
+		play.moves.hit(cs)
 	if int(r["hp"]) <= 0:
 		_yield(r)
+		if play.on("moves"):
+			play.moves.knock(cs, 2.2)      # the last one puts them on their back; they get up onto their knees
 	elif _rng.randf() < 0.5:
 		_say(r, "hit")
 
