@@ -227,6 +227,56 @@ func bake(path_h: String, path_k: String) -> void:
 	ik.save_png(path_k)
 
 
+## The heights as they travel in the game's download (valley_h.bin): each texel holds only how far it is off the plane
+## through its three neighbours, which packs far smaller than the heights' own two bytes. Nothing is lost: unpack() gives
+## back every bit of valley_h.png (tools/pack_valley.gd writes it and checks that).
+static func pack(img: Image, path: String) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var src := img.duplicate() as Image
+	src.convert(Image.FORMAT_RG8)
+	var b := src.get_data()
+	var o := PackedByteArray()
+	o.resize(w * h * 3)
+	for j in h:
+		for i in w:
+			var at := func(a: int, c: int) -> int: return 0 if a < 0 or c < 0 else b[(c * w + a) * 2] * 256 + b[(c * w + a) * 2 + 1]
+			var r: int = (at.call(i, j) - at.call(i - 1, j) - at.call(i, j - 1) + at.call(i - 1, j - 1)) & 65535
+			if r > 32767:
+				r -= 65536
+			var z := r * 2 if r >= 0 else -r * 2 - 1
+			var k := (j * w + i) * 3
+			o[k] = z >> 8
+			o[k + 1] = z & 255
+	Image.create_from_data(w, h, false, Image.FORMAT_RGB8, o).save_webp(path + ".webp")
+	DirAccess.rename_absolute(path + ".webp", path)
+
+
+static func unpack(path: String) -> Image:
+	var d := Image.new()
+	d.load_webp_from_buffer(FileAccess.get_file_as_bytes(path))
+	d.convert(Image.FORMAT_RG8)
+	var w := d.get_width()
+	var h := d.get_height()
+	var b := d.get_data()
+	var row := PackedInt32Array()
+	row.resize(w)
+	var k := 0
+	for j in h:
+		var left := 0
+		var upleft := 0
+		for i in w:
+			var z := b[k] * 256 + b[k + 1]
+			var up := row[i]
+			left = ((z >> 1 if z & 1 == 0 else -((z + 1) >> 1)) + up + left - upleft) & 65535
+			upleft = up
+			row[i] = left
+			b[k] = left >> 8
+			b[k + 1] = left & 255
+			k += 2
+	return Image.create_from_data(w, h, false, Image.FORMAT_RG8, b)
+
+
 ## worn path: pad to creek, along the creek to the forest (people walk it)
 func path_k(x: float, z: float) -> float:
 	var p := Vector2(x, z)

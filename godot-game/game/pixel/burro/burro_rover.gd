@@ -829,8 +829,10 @@ func _process(delta: float) -> void:
 		var here := Vector2(position.x, position.z)
 		while _path.size() > 1 and here.distance_to(_path[0]) < 6.0:
 			_path.pop_front()
-			if long_trip:
+			if long_trip and LC <= LC_FINE:
 				_tries = 0                     # a leg done: a later snag gets his full set of tries again
+		if long_trip and LC > LC_FINE and here.distance_to(_mend_at) > 60.0 and main.ground.kinds_at(here.x, here.y).r > WOOD:
+			_mend_way(here)                    # in the trees on a long haul: pick the way through as they come into view
 		var to: Vector2 = _path[0] if _path.size() > 0 else auto_to
 		var d := to - here
 		if here.distance_to(auto_to) < 5.0:
@@ -940,6 +942,12 @@ func _process(delta: float) -> void:
 			bumps += 1
 		speed = 0.0
 		if auto_to != null and _back_t <= 0.0:
+			var sp := Vector2(position.x, position.z)
+			if long_trip and LC > LC_FINE:
+				if sp.distance_to(_snag_at) > 60.0:
+					_tries = 0                 # legs are hundreds of metres out there: a new place is a new snag
+				_snag_at = sp
+				_mend_way(sp)
 			_tries += 1                       # one try per snag (it used to count every frame she sat against it)
 			if long_trip and _tries == 4:
 				_path = _plan_long(Vector2(position.x, position.z), auto_to)
@@ -1608,12 +1616,48 @@ func drive_to(goal: Vector2) -> void:
 ## she climbs, or anything solid in it; cells next to shut ones cost three times as much, so he keeps to open ground
 ## and wide gaps. The way is then pulled straight where the line between two points stays on open cells.
 const LONG_TRIP := 250.0
-const LC := 12.0
+const LC_FINE := 12.0
+const WOOD := 0.45                       # forest thicker than this has trees standing in it
+var LC := LC_FINE                        # the grid's step now: coarser on a trip right across the wide land (Grow the map)
 var long_trip := false
 
+var _mend_at := Vector2(INF, INF)
+var _snag_at := Vector2(INF, INF)
+
+## a long haul's way is planned on a coarse grid, from the land alone (trees and rocks kilometres off aren't standing
+## yet): the next stretch of it, about 90 m, planned again on the fine 4 m grid round what stands there
+func _mend_way(here: Vector2) -> void:
+	_mend_at = here
+	var left := 90.0
+	var from := here
+	var i := 0
+	var t := here
+	while i < _path.size():
+		var leg := from.distance_to(_path[i])
+		if leg >= left:
+			t = from.lerp(_path[i], left / leg)
+			break
+		left -= leg
+		from = _path[i]
+		t = from
+		i += 1
+	for k in 6:                                   # somewhere she can stand
+		if i >= _path.size() or _passable(t):
+			break
+		t = t.move_toward(_path[i], 7.0)
+	if here.distance_to(t) < 8.0:
+		return
+	var fine := _plan(here, t)
+	if not fine.is_empty():
+		_path = fine + _path.slice(i)
+
+
 func _plan_long(a: Vector2, b: Vector2) -> Array:
-	var lo := Vector2(maxf(minf(a.x, b.x) - 200.0, ValleyMap.X0), maxf(minf(a.y, b.y) - 200.0, ValleyMap.Z0))
-	var hi := Vector2(minf(maxf(a.x, b.x) + 200.0, ValleyMap.X0 + ValleyMap.W), minf(maxf(a.y, b.y) + 200.0, ValleyMap.Z0 + ValleyMap.D))
+	LC = clampf(a.distance_to(b) / 100.0, LC_FINE, 90.0)
+	var keen := 1.0 if LC <= LC_FINE else 1.7              # on a long haul any good way will do, found fast
+	var room := maxf(200.0, a.distance_to(b) * 0.25)      # how far out of the way he may look for a way round
+	var lo := Vector2(maxf(minf(a.x, b.x) - room, main.land.rect.position.x), maxf(minf(a.y, b.y) - room, main.land.rect.position.y))
+	var hi := Vector2(minf(maxf(a.x, b.x) + room, main.land.rect.end.x), minf(maxf(a.y, b.y) + room, main.land.rect.end.y))
 	var nx := int((hi.x - lo.x) / LC) + 1
 	var nz := int((hi.y - lo.y) / LC) + 1
 	var shut := PackedByteArray()
@@ -1684,13 +1728,15 @@ func _plan_long(a: Vector2, b: Vector2) -> Array:
 					if ox >= 0 and oz >= 0 and ox < nx and oz < nz and is_shut.call(oz * nx + ox):
 						tight = 2.0
 						break
+				if LC > LC_FINE and main.ground.kinds_at(at.call(n).x, at.call(n).y).r > WOOD:
+					tight += 5.0                  # round a forest rather than through it, where that isn't far
 				var nc: float = cost[c] + step * (1.0 + tight)
 				if not cost.has(n) or nc < cost[n]:
 					cost[n] = nc
 					came[n] = c
 					var gx := g % nx - mx
 					var gz := g / nx - mz
-					_heap_push(heap, [nc + sqrt(float(gx * gx + gz * gz)), n])
+					_heap_push(heap, [nc + keen * sqrt(float(gx * gx + gz * gz)), n])
 	return []
 
 
@@ -1718,6 +1764,8 @@ func _clear_line(a: Vector2, b: Vector2, is_shut: Callable, cell: Callable) -> b
 		var c: int = cell.call(p)
 		if is_shut.call(c):
 			return false
+		if LC > LC_FINE and main.ground.kinds_at(p.x, p.y).r > WOOD:
+			return false                      # the way round a forest isn't straightened back through it
 		for o in [Vector2(LC, 0), Vector2(-LC, 0), Vector2(0, LC), Vector2(0, -LC)]:
 			if is_shut.call(cell.call(p + o)):
 				return false              # keeps the wide berth along the straightened line too

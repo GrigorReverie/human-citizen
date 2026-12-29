@@ -102,6 +102,7 @@ var _hb := {}                        # ship id -> [Image, size]: the baked top-d
 var feedback: FeedbackHook        # test builds: the NOTE button's picture + state (pixel/feedback.gd)
 var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
 var storm: V3Storm                    # the sandstorm (pixel/play/v3_storm.gd, 12-28; link wx=0 never)
+var land: WideLand                   # the land round the valley and how much of it is charted (pixel/wide/wide_land.gd)
 var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.gd), live 3D like the flying Brask
 
 
@@ -137,6 +138,7 @@ func _ready() -> void:
 	ground.name = "Ground"
 	add_child(ground)
 	ground.overlay = _ship_floor
+	ground.wide_on = opts.get("wide", "1") != "0"    # the land round the valley (pixel/wide/)
 	ground.setup("res://pixel/valley/valley_h.png", "res://pixel/valley/valley_k.png", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D), Vector2(ValleyMap.H0, ValleyMap.H1))
 	CaptainSprite.ground_at = func(x: float, z: float) -> float: return ground.height_at(x, z)
 	PixelPieces.tree_art = opts.get("trees", "r")
@@ -148,6 +150,10 @@ func _ready() -> void:
 	scatter.old_market = str(opts.get("mkt", "1")) == "0"     # link ?mkt=0: the Blender market from before 12-23
 	scatter.thin = float(opts.get("fthin", "1"))                # 12-25: groves and glades (0 = the 12-24 thickness)
 	scatter.tree_gap = float(opts.get("fspace", "4.0"))         # 12-24: forest trees keep room apart (0 = the old crowding)
+	land = WideLand.new()
+	add_child(land)
+	land.setup(self)
+	scatter.land = land
 	scatter.arch_domes = opts.get("archdome", "0") == "1"
 	pieces.under_on = opts.get("under", "1") != "0"
 	# the captain: the 8-direction lit sprite set, his feet on the land
@@ -203,7 +209,7 @@ func _ready() -> void:
 	# sun shadows (still live: they move with the sun, the ship, the people), lighter contact shade
 	var cl := 1.0 if opts.get("clean", "1") == "1" else 0.0     # Grigor 12-21 15:13Z liked the sharp shadows: on by default (clean=0 = soft)
 	RenderingServer.global_shader_parameter_set("px_clean", Vector4(cl, cl, cl, 0.0))
-	_glow_fixed = scatter.fixed(true)
+	_glow_fixed = scatter.fixed(true) + land.lamps()
 	# test stills: link props=id@x,z[@k[@f]];... sets library pieces down on the ground (shadow examples)
 	if opts.has("props"):
 		pieces.begin_chunk("demo")
@@ -405,6 +411,7 @@ func _stream() -> void:
 	ground.follow(fc, view)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	pieces.stream(fc, reach, get_process_delta_time())
+	land.stream(fc, reach)
 	# (12-24 flight video: the zoom follows the speed, so the view kept crossing 150 m and every chunk was rebuilt with
 	# or without its small clutter, over and over: specks popping on the sand and frames lost. A band now: the clutter
 	# goes past 160 m and comes back under 140 m)
@@ -455,10 +462,11 @@ func _stream() -> void:
 	if want_ext > _hf_ext or want_ext < _hf_ext * 0.7:
 		_hf_ext = minf(ceilf(want_ext / 64.0) * 64.0, 640.0)
 	var ext := _hf_ext
-	var top := 140.0                                  # the flying ship is not in the buffer (its own shadow map)
+	var top: float = land.shadow_top(fc, ext)         # 140 over the valley; the flying ship is not in the buffer (its own shadow map)
 	# the square moves in 8 m steps, not every texel: each move redraws the buffer and drops the still-shadow bake
 	# for a few frames (a costly live march that also looks a touch different = the shadows "tripping" as you walk)
 	var step := 8.0 if ship == null else 24.0
+	hf.slack = land.slack(fc, ext)
 	hf.frame((fc / step).round() * step, ext + step, top, 90.0)
 
 
@@ -1036,7 +1044,7 @@ func _set_parked_picture(on: bool) -> void:
 	# chunk of a landing away from the pad was never dropped)
 	pieces.drop_chunk("fixed")
 	pieces.drop_chunk("ship")
-	_glow_fixed = scatter.fixed(on)
+	_glow_fixed = scatter.fixed(on) + land.lamps()
 
 
 func _fly_step(delta: float) -> void:
@@ -1156,26 +1164,24 @@ func _ceiling() -> float:
 ## or the pilot's own stick pointing back in ends it.
 var _edge_on := false
 func _edge_guard() -> void:
-	var lo := Vector2(ValleyMap.X0, ValleyMap.Z0) + Vector2(EDGE_M, EDGE_M)
-	var hi := Vector2(ValleyMap.X0 + ValleyMap.W, ValleyMap.Z0 + ValleyMap.D) - Vector2(EDGE_M, EDGE_M)
+	var lr: Rect2 = land.rect                  # the charted land (Grow the map 12-29: 3, 6, 12 or 24 km)
 	var p: Vector2 = core.pos
-	var out := Vector2(-1.0 if p.x < lo.x else 1.0 if p.x > hi.x else 0.0, -1.0 if p.y < lo.y else 1.0 if p.y > hi.y else 0.0)
 	var v: Vector2 = core.vel
 	# the margin grows with speed: at 230 m/s she needs room to slow and swing round
 	var m := clampf(v.length() * 4.0, EDGE_M, 900.0)
-	var mz := minf(m, ValleyMap.D * 0.5 - 120.0)
-	lo = Vector2(ValleyMap.X0, ValleyMap.Z0) + Vector2(m, mz)
-	hi = Vector2(ValleyMap.X0 + ValleyMap.W, ValleyMap.Z0 + ValleyMap.D) - Vector2(m, mz)
-	out = Vector2(-1.0 if p.x < lo.x else 1.0 if p.x > hi.x else 0.0, -1.0 if p.y < lo.y else 1.0 if p.y > hi.y else 0.0)
+	var mz := minf(m, lr.size.y * 0.5 - 120.0)
+	var lo := lr.position + Vector2(m, mz)
+	var hi := lr.end - Vector2(m, mz)
+	var out := Vector2(-1.0 if p.x < lo.x else 1.0 if p.x > hi.x else 0.0, -1.0 if p.y < lo.y else 1.0 if p.y > hi.y else 0.0)
 	var heading_out := out != Vector2.ZERO and v.length() > 8.0 and v.normalized().dot(out.normalized()) > -0.2
 	if heading_out:
-		var c := Vector2(ValleyMap.X0 + ValleyMap.W * 0.5, ValleyMap.Z0 + ValleyMap.D * 0.5)
+		var c := lr.get_center()
 		var to_c := c - p
 		core.heading_goal = atan2(-to_c.y, to_c.x)
 		core.heading_rate = 0.32                # a firmer swing than the line-up's
 		if core.mode == "flight":
 			# off the throttle (slower is a tighter turn); close in, the engines go quiet altogether
-			var room := minf(minf(p.x - ValleyMap.X0, ValleyMap.X0 + ValleyMap.W - p.x), minf(p.y - ValleyMap.Z0, ValleyMap.Z0 + ValleyMap.D - p.y))
+			var room := minf(minf(p.x - lr.position.x, lr.end.x - p.x), minf(p.y - lr.position.y, lr.end.y - p.y))
 			core.thr = minf(core.thr, 0.35 if room > mz * 0.5 else 0.0)
 		if not _edge_on:
 			_edge_on = true
@@ -1185,8 +1191,8 @@ func _edge_guard() -> void:
 		core.heading_goal = null
 		core.heading_rate = 0.17
 	# past the edge itself (a hard push in): the land ends, so does the way on
-	if p.x < ValleyMap.X0 + 40.0 or p.x > ValleyMap.X0 + ValleyMap.W - 40.0 or p.y < ValleyMap.Z0 + 40.0 or p.y > ValleyMap.Z0 + ValleyMap.D - 40.0:
-		core.pos = p.clamp(Vector2(ValleyMap.X0 + 40.0, ValleyMap.Z0 + 40.0), Vector2(ValleyMap.X0 + ValleyMap.W - 40.0, ValleyMap.Z0 + ValleyMap.D - 40.0))
+	if not lr.grow(-40.0).has_point(p):
+		core.pos = p.clamp(lr.position + Vector2(40.0, 40.0), lr.end - Vector2(40.0, 40.0))
 		core.vel *= 0.96
 
 
@@ -1405,7 +1411,7 @@ func _hand_done() -> void:
 
 func _set_parked_picture_at(p: Vector3) -> void:
 	pieces.drop_chunk("fixed")
-	_glow_fixed = scatter.fixed(false)
+	_glow_fixed = scatter.fixed(false) + land.lamps()
 	pieces.drop_chunk("ship")
 	pieces.begin_chunk("ship")
 	pieces.add("brask_landed", p, 1.0)
@@ -1667,6 +1673,8 @@ func walk_route(a: Vector3, b: Vector3) -> Array:
 
 
 func _solid(p: Vector3) -> bool:
+	if land.past_edge(p):
+		return true
 	if not scatter.cave_walkable(p.x, p.z):
 		return true
 	for r in scatter.solids:
@@ -1676,7 +1684,7 @@ func _solid(p: Vector3) -> bool:
 		return true
 	if play != null and play.props != null and play.props.blocks(p, "drive" if (rover != null and rover._checking) else "walk"):
 		return true                       # rocks, trunks and cacti (pixel/play/v3_props.gd)
-	var spots := [["brask_wreck", Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y)]]
+	var spots := [["brask_wreck", Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y)], ["brask_wreck", land.dune_wreck()]]
 	if _parked:
 		spots.append(["brask_landed", _ship_at])
 	for sp in spots:
@@ -2884,9 +2892,10 @@ func place_name() -> String:
 		return "Halden Flats"
 	if c.distance_to(ValleyMap.PAD) < 60.0:
 		return "Sennet Pad"
-	if c.x > 1300.0:
+	if c.x > 1300.0 and WideMap.in_valley(c.x, c.y):
 		return "Sennet Forest"
-	return "Sennet Wash"
+	var far_n: String = land.place_name(c)
+	return far_n if far_n != "" else "Sennet Wash"
 
 
 func ui_crew() -> Array:
@@ -2933,6 +2942,11 @@ func ui_test_rows() -> Array:
 			for w in [["rain", "Rain", ""], ["pour", "Downpour", "Thunder"], ["fog", "Fog", ""], ["0", "Light sandstorm", ""], ["1", "Heavy sandstorm", "Usual"], ["2", "Blackout sandstorm", "Rare"]]:
 				rows.append({"id": "t_storm=" + w[0], "label": "      " + w[1], "value": w[2], "icon": ""})
 			rows.append({"id": "t_storm=off", "label": "      Clear it", "value": "", "icon": ""})
+	if land != null and land.on:
+		rows.append({"id": "t_land", "label": "Map size", "value": WideLand.label(land.size_id), "icon": "map"})
+		if _you_open == "t_land":
+			for sz in WideMap.SIZES:
+				rows.append({"id": "t_land=" + sz, "label": "      " + WideLand.label(sz) + (", on" if sz == land.size_id else ""), "value": land.crossing(sz), "icon": ""})
 	rows += [{"id": "t_photo", "label": "Photo (tap top right to come back)", "value": "", "icon": "camera"},
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
 		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
@@ -2962,7 +2976,11 @@ func ui_device_press(id: String) -> void:
 		storm.ask(id.substr(8))
 		_you_open = ""
 		return
-	if id in ["t_time", "c_alt", "t_storm"]:
+	if id.begins_with("t_land="):
+		hud.toast(land.pick(id.substr(7)), 3.5)
+		_you_open = ""
+		return
+	if id in ["t_time", "c_alt", "t_storm", "t_land"]:
 		_you_open = "" if _you_open == id else id
 		return
 	if id.begins_with("radio_"):

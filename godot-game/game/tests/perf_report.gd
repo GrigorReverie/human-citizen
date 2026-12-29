@@ -16,7 +16,7 @@ var bakes0 := 0
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	var o := {"t": "16.5", "time_run": "0", "at": "-12,38", "zoom": "", "hud": "0"}
+	var o := {"t": "16.5", "time_run": "0", "at": "-12,38", "hud": "0"}
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("opt="):
 			var kv := a.substr(4).split(":")
@@ -26,6 +26,9 @@ func _initialize():
 			for sp in spots:
 				if a.substr(5).split(",").has(sp[0]):
 					keep.append(sp)
+			for id in a.substr(5).split(","):      # and the places out on the wide land
+				if WideMap.PLACES.has(id):
+					keep.append([id, WideMap.PLACES[id]["at"] + Vector2(3, 12)])
 			spots = keep
 	main.set_meta("opts", o)
 	root.add_child(main)

@@ -463,8 +463,7 @@ func _make() -> void:
 		m.render_priority = 109 + i            # over everything drawn, his ghost (107) too
 		m.set_shader_parameter("noise_tex", NOISE)
 		m.set_shader_parameter("hmap", g.mat.get_shader_parameter("hmap"))
-		m.set_shader_parameter("rect", g.rect)
-		m.set_shader_parameter("hrange", g.hrange)
+		m.set_shader_parameter("wide_on", 1.0 if g.wide_on else 0.0)
 		m.set_shader_parameter("east", EAST)
 		n.material_override = m
 		n.extra_cull_margin = 16384.0
