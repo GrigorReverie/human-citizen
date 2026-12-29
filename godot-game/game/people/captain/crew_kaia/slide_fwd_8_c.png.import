@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c1peu1jmapwxb"
+path="res://.godot/imported/slide_fwd_8_c.png-bd009494d1e12a157f1b79b375a0cb65.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/crew_kaia/slide_fwd_8_c.png"
+dest_files=["res://.godot/imported/slide_fwd_8_c.png-bd009494d1e12a157f1b79b375a0cb65.ctex"]
 
 [params]
 

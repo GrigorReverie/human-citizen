@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bc45enr7kf74p"
+path="res://.godot/imported/getup_fwd_8_c.png-47d821a0cbf1a802cc7b947d8cc7330e.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/crew_ines/getup_fwd_8_c.png"
+dest_files=["res://.godot/imported/getup_fwd_8_c.png-47d821a0cbf1a802cc7b947d8cc7330e.ctex"]
 
 [params]
 

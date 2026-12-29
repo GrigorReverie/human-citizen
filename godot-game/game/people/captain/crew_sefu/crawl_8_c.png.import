@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://5usxypfgb2ty"
+path="res://.godot/imported/crawl_8_c.png-c270747f31c8f67461ae749b84825b6c.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/crew_sefu/crawl_8_c.png"
+dest_files=["res://.godot/imported/crawl_8_c.png-c270747f31c8f67461ae749b84825b6c.ctex"]
 
 [params]
 

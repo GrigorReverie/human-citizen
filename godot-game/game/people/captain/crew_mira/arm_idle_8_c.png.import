@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d2eve1s6hi8kp"
+path="res://.godot/imported/arm_idle_8_c.png-5410fd66c0596dc8f875957ba4f31d13.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/crew_mira/arm_idle_8_c.png"
+dest_files=["res://.godot/imported/arm_idle_8_c.png-5410fd66c0596dc8f875957ba4f31d13.ctex"]
 
 [params]
 

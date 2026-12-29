@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://qscvmwb8g8qv"
+path="res://.godot/imported/work_8_c.png-3bb87f84aed69e2f137a06353b5c4fd7.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/crew_mira/work_8_c.png"
+dest_files=["res://.godot/imported/work_8_c.png-3bb87f84aed69e2f137a06353b5c4fd7.ctex"]
 
 [params]
 

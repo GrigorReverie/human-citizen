@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://qrrgvy3i3cah"
+path="res://.godot/imported/rope_8_n.png-8a2a1e599ea766c27a5bd9a099f01495.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/crew_ines/rope_8_n.png"
+dest_files=["res://.godot/imported/rope_8_n.png-8a2a1e599ea766c27a5bd9a099f01495.ctex"]
 
 [params]
 

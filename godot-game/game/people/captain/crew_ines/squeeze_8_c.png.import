@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bknoomannk62s"
+path="res://.godot/imported/squeeze_8_c.png-27100f0b1e82003b6f40c154f13aa7c4.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/crew_ines/squeeze_8_c.png"
+dest_files=["res://.godot/imported/squeeze_8_c.png-27100f0b1e82003b6f40c154f13aa7c4.ctex"]
 
 [params]
 

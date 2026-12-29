@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://07dqtoew813f"
+path="res://.godot/imported/hop_down_8_c.png-2282448954e45643ac4f52f041f6c041.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/crew_sefu/hop_down_8_c.png"
+dest_files=["res://.godot/imported/hop_down_8_c.png-2282448954e45643ac4f52f041f6c041.ctex"]
 
 [params]
 

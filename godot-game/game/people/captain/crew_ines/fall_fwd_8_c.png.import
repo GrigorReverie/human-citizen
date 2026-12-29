@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cuoawfys7t68e"
+path="res://.godot/imported/fall_fwd_8_c.png-07f39c3bd04e71d6c2abf1124ea75969.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/crew_ines/fall_fwd_8_c.png"
+dest_files=["res://.godot/imported/fall_fwd_8_c.png-07f39c3bd04e71d6c2abf1124ea75969.ctex"]
 
 [params]
 
