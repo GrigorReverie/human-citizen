@@ -179,7 +179,7 @@ func of(cs: Object) -> Dictionary:
 
 func _new(cs: CaptainSprite) -> Dictionary:
 	var s := {"depth": 0.0, "mud": 0.0, "wet": 0.0, "line": 0.0, "cold": 0.0, "swim": false, "dirt": 0.0, "dirt_h": 0.0,
-			"next": randf() * 0.3, "dt": 0.0, "rain": 0.0, "step": 0.0, "ring": 0.0, "dip": 0.0, "shiver": false, "on": false}
+			"next": randf() * 0.3, "dt": 0.0, "rain": 0.0, "step": 0.0, "ring": 0.0, "dip": 0.0, "shiver": false, "set": false, "on": false}
 	st[cs.get_instance_id()] = s
 	cs.tree_exiting.connect(func(): st.erase(cs.get_instance_id()), CONNECT_ONE_SHOT)
 	return s
@@ -263,8 +263,11 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 		cs.weather = &""
 	if shiver and (cs.weather == &"" or cs.weather == &"rain"):
 		cs.weather = &"cold"
-	elif not shiver and cs.weather == &"cold":
-		cs.weather = &""
+		s["set"] = true
+	elif not shiver and bool(s["set"]):          # (only what was set here is cleared)
+		if cs.weather == &"cold":
+			cs.weather = &""
+		s["set"] = false
 	s["on"] = d > 0.0 or m > 0.0 or dip > 0.001 or float(s["wet"]) > 0.02 or float(s["dirt"]) > 0.02 or float(s["cold"]) > 0.02
 	if d > 0.04 or m > MUD_ON:
 		_stir(s, p, dt, speed, d, m, swim)
@@ -327,11 +330,16 @@ func _chill(s: Dictionary, dt: float, p: Vector3, room: bool, tight: bool, cs: C
 	s["cold"] = clampf(c + rate * dt, 0.0, 1.0)
 
 
-## a burning camp fire close by
+## a burning camp fire close by: his own camp's (V3Camp.heat_at where there is one) or the one in the forest clearing
 func warm_spot(p: Vector3) -> bool:
-	if play == null or play.body == null or play.body.camp.is_empty():
+	if play == null:
 		return false
-	return play.body._camp_pos().distance_to(p) < 5.0
+	if Vector2(p.x, p.z).distance_to(ValleyScatter.camp_fire()) < 5.0:
+		return true
+	var c = play.get("camp")
+	if c != null and c.has_method("heat_at"):
+		return float(c.heat_at(p)) > 0.2
+	return play.body != null and not play.body.camp.is_empty() and play.body._camp_pos().distance_to(p) < 5.0
 
 
 # ------------------------------------------------------------------ rings, splashes, clods
