@@ -2925,6 +2925,11 @@ func ui_test_rows() -> Array:
 			for i in 3:
 				rows.append({"id": "t_storm=%d" % i, "label": "      " + String(V3Storm.LEVEL[i]["name"]), "value": "Usual" if i == 1 else "Rare" if i == 2 else "", "icon": ""})
 			rows.append({"id": "t_storm=off", "label": "      Clear it", "value": "", "icon": ""})
+	if pl != null and pl.on("ideas"):
+		rows.append({"id": "t_idea", "label": "Crew problem", "value": "", "icon": "crew"})
+		if _you_open == "t_idea":
+			rows.append({"id": "t_idea=door", "label": "      Depot door", "value": "", "icon": ""})
+			rows.append({"id": "t_idea=pump", "label": "      Water pump", "value": "", "icon": ""})
 	rows += [{"id": "t_photo", "label": "Photo (tap top right to come back)", "value": "", "icon": "camera"},
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
 		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
@@ -2957,7 +2962,11 @@ func ui_device_press(id: String) -> void:
 			storm.start(int(id.substr(8)), 150.0)      # a bit nearer than a real one: about 20 s
 		_you_open = ""
 		return
-	if id in ["t_time", "c_alt", "t_storm"]:
+	if id.begins_with("t_idea="):
+		play.note(play.press("idea_test:" + id.substr(7)))
+		_you_open = ""
+		return
+	if id in ["t_time", "c_alt", "t_storm", "t_idea"]:
 		_you_open = "" if _you_open == id else id
 		return
 	if id.begins_with("radio_"):

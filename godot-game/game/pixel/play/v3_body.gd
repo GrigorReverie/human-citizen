@@ -455,7 +455,7 @@ func gather_options() -> Array:
 	var k: Color = main.ground.kinds_at(p.x, p.y)
 	# Grigor NOTE 12-24 15:08Z "I'm at the river, I don't see an action to gather water": it hid while the canteen was
 	# full, and showed only standing in the water. Now on the bank too (3 m), and full = drink here.
-	if near_water():
+	if near_water() or (play.ideas != null and play.ideas.well_near(p)):
 		if canteen < canteen_max():
 			out.append(["FILL WATER %d/%d" % [canteen, canteen_max()], "fill", true])
 		else:
@@ -474,12 +474,12 @@ func gather(kind: String) -> String:
 		"fill":
 			if canteen >= canteen_max():
 				water = minf(1.0, water + 0.25)
-				return "You drink from the creek. Cold, and good."
+				return "You drink from the %s. Cold, and good." % ("creek" if near_water() else "well")
 			canteen = canteen_max()
 			water = minf(1.0, water + 0.15)
 			var fl: int = play.kit.pack.count("flask")
-			return ("Canteen and %s filled at the creek (%d drinks). You drink deep while you're here." % ["flask" if fl == 1 else "%d flasks" % fl, canteen]) if fl > 0 \
-				else "Canteen filled at the creek (%d drinks). You drink deep while you're here." % canteen
+			return ("Canteen and %s filled at the %s (%d drinks). You drink deep while you're here." % ["flask" if fl == 1 else "%d flasks" % fl, "creek" if near_water() else "well", canteen]) if fl > 0 \
+				else "Canteen filled at the %s (%d drinks). You drink deep while you're here." % ["creek" if near_water() else "well", canteen]
 		"forage":
 			if not _cell_ready("forage", 24.0):
 				return "Picked clean."
@@ -515,17 +515,22 @@ func trade_items(pr: Dictionary) -> Array:
 	var id: String = pr.get("id", "")
 	if pr.get("role", "") == "Trader":
 		for it in ["meal", "water", "flask", "medkit", "chalk", "cell", "patch", "seal", "filter", "coil", "o2can"]:
-			out.append(["BUY %s · %d cr" % [Items.name_of(it).to_upper(), int(PRICES[it])], "buy:%s:%s" % [it, id], false])
+			out.append(["BUY %s · %d cr" % [Items.name_of(it).to_upper(), price(it)], "buy:%s:%s" % [it, id], false])
 	for it in SELLS:
 		if SELLS[it][0] == id and play.kit.pack.count(it) > 0:
 			out.append(["SELL %d %s · %d cr" % [play.kit.pack.count(it), Items.name_of(it).to_upper(), int(SELLS[it][1]) * play.kit.pack.count(it)], "sell:%s:%s" % [it, id], true])
 	return out
 
 
+## what it costs him today: Halden's traders remember what his crew did (V3Ideas.price_k)
+func price(it: String) -> int:
+	return int(round(float(PRICES[it]) * (play.ideas.price_k() if play.ideas != null else 1.0)))
+
+
 func buy(it: String) -> String:
 	if not PRICES.has(it):
 		return "Not sold here."
-	var cost := int(PRICES[it])
+	var cost := price(it)
 	if play.jobs.credits < cost:
 		return "Not enough credits (%d needed, you have %d)." % [cost, play.jobs.credits]
 	if play.kit.pack.add(it, 1) <= 0:

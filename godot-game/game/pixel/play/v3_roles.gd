@@ -300,7 +300,7 @@ func goal(n: String) -> Variant:
 			return t["at"] if t.get("stage", "") == "go" else main.captain.global_position
 		"check":
 			return _rover_door(n)
-		"do", "dress":
+		"do", "dress", "idea":
 			return t["at"]
 	return null
 
@@ -736,7 +736,7 @@ static func next_look(cur: String, want: String) -> String:
 ## a crew member's own orders, by what they are good at (Grigor 12-22 20:57Z: "give them orders specific to their
 ## skills"): on their ring in the live view and on their row in the device's crew page. [label, press id, main]
 func items_for(n: String) -> Array:
-	var out := []
+	var out: Array = play.ideas.crew_items(n) if play.ideas != null and play.on("ideas") else []
 	var fight: bool = play.combat != null and play.combat.in_fight()
 	# medics: Sefu (full), Mira (first aid, while she has her med pouch)
 	if skill(n, "medic") > 0.0:

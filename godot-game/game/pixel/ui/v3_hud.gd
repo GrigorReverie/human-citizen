@@ -795,7 +795,9 @@ func _up(i: int, p: Vector2) -> void:
 			_pinch = {}
 		"mark":
 			if t["moved"] < V3Style.pt(14):
-				if not _crew_mark_tap(String(t["mark"])):
+				if String(t["mark"]).begins_with("idea_"):            # one thing to do there: straight to it, no ring (V3Ideas)
+					main._play_press("idea:" + String(t["mark"]).substr(5))
+				elif not _crew_mark_tap(String(t["mark"])):
 					open_ring("m:" + String(t["mark"]))
 		"chip":
 			if t["moved"] < V3Style.pt(14) and _chip_hit(p) == int(t["chip"]):
