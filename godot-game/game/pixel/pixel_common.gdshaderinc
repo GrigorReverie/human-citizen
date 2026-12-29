@@ -182,6 +182,7 @@ vec4 trail_prints_at(vec2 xz, float soft, out float own) {
 }
 
 float px_hash(vec2 p) {
+	p -= floor(p / 4096.0 + 0.5) * 4096.0;      // (12-29: kilometres out the sine's number grew past what a phone holds and the speckle broke up)
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 

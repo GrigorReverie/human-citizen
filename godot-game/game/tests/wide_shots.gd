@@ -1,0 +1,26 @@
+extends "res://tests/pixel_valley_shots.gd"
+## Stills of the land round the valley (pixel/wide/): its places and regions, the valley's old edges, from the air.
+## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --path . -s res://tests/wide_shots.gd -- out=/tmp/w only=w_mill nohud
+
+func _initialize():
+	SHOTS = [
+		["edge_w", {"t": "16.5", "at": "-768,60"}], ["edge_n", {"t": "16.5", "at": "300,-768"}],
+		["edge_s", {"t": "16.5", "at": "300,768"}], ["edge_e", {"t": "16.5", "at": "2304,100"}],
+		["pad", {"t": "16.5", "at": "-14,44"}],
+		["r_dune", {"t": "17.5", "at": "-2200,-4300"}], ["r_salt", {"t": "16.5", "at": "-6800,3000"}],
+		["r_red", {"t": "16.5", "at": "1700,5000"}], ["r_high", {"t": "16.5", "at": "6200,-4800"}],
+		["r_dry", {"t": "16.5", "at": "-1700,1500"}], ["r_forest", {"t": "16.5", "at": "3900,-900"}]]
+	for h in [60, 300, 900]:
+		for r in [["salt", "-6200,2600"], ["red", "2000,4600"], ["dune", "-1500,-4000"], ["lake", "4900,-1100"], ["high", "6800,-5000"], ["west", "-768,0"], ["east", "2304,0"]]:
+			SHOTS.append(["a%d_%s" % [h, r[0]], {"t": "16.5", "at": r[1], "ship_at": r[1], "fly": "1", "falt": str(h)}])
+	for id in WideMap.PLACES:
+		var c: Vector2 = WideMap.PLACES[id]["at"]
+		for t in [["", "16.5"], ["_n", "21.5"]]:
+			SHOTS.append([id + t[0], {"t": t[1], "at": "%f,%f" % [c.x - 8.0, c.y + 14.0], "zoom": "60"}])
+	super()
+
+
+## frames are only drawn just before the picture (quicker here, where there is no graphics card); needs --fixed-fps 60
+func _process(d):
+	RenderingServer.render_loop_enabled = f < 3 or f > wait - 25
+	return super(d)
