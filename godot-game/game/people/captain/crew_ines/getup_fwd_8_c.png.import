@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/getup_fwd_8_c.png-47d821a0cbf1a802cc7b947d8cc
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
