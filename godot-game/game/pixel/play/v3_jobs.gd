@@ -558,11 +558,13 @@ func _kesh_step(delta: float) -> void:
 			# behind, and she calls after him
 			spd = 4.0 if dl > 7.0 else 1.6
 			if play.on("surface"):
-				spd = play.surface.slowed(n.position, spd)
+				spd = play.surface.slowed(n.position, spd)       # mud and water slow her too
 			if dl > LAG_CALL and _call_cd <= 0.0:
 				_call_cd = 15.0
 				_kesh_say(["Captain! Slow down, my leg!", "Wait for me!", "Not so fast, Captain!"][randi() % 3])
 			_limp(goal, spd, delta)
+	if play.on("surface"):
+		n.position = play.surface.swept(n.position, spd > 0.05, delta)
 	n.position.y = main.ground.height_at(n.position.x, n.position.z)
 	cs.drive(delta, spd * 0.8, 1 if kesh.has("left") else 0)
 

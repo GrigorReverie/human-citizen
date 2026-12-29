@@ -1571,7 +1571,7 @@ func _walk(delta: float) -> void:
 		return
 	_free_t = maxf(_free_t - delta, 0.0)
 	var v := _stick
-	if v.length() < 0.08:
+	if v.length() < 0.08 or play != null and play.on("moves") and play.moves.holds(cs):      # down, sliding or getting up
 		v = Vector2.ZERO
 	var run := v.length() > 0.85 and (play == null or play.can_run()) and stance_pick == 0
 	var spd := (RUN_V if run else 1.9) * minf(v.length() / 0.85, 1.0) * (play.speed_factor() if play else 1.0) * (0.55 if stance_pick > 0 else 1.0)

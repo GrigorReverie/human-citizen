@@ -24,7 +24,7 @@ func _init() -> void:
 		for f in d.get_files():
 			if f == "sprites.json":
 				pk.add_file(dir + f, ProjectSettings.globalize_path(dir + f)); n += 1
-			elif f.ends_with(".png.import") and not f.get_slice("_8_", 0) in WATER + CaptainSprite.STORM:
+			elif f.ends_with(".png.import") and not f.get_slice("_8_", 0) in WATER + CaptainSprite.STORM and not (o in CaptainSprite.CREW_LOOKS and f.get_slice("_8_", 0) in CaptainSprite.CREW_EXTRA):
 				var cf := ConfigFile.new()
 				cf.load(dir + f)
 				var ctex := String(cf.get_value("remap", "path", ""))
@@ -50,6 +50,25 @@ func _init() -> void:
 	_pack("captain_rain", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.RAIN)
 	for o in CaptainSprite.CREW_LOOKS:
 		_pack("water_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in WATER)
+	# the earlier versions' other moves (12-29, V3Moves): the captain's by what they are for, each of the squad's in one
+	for k in CaptainSprite.PACKS:
+		var list: Array = CaptainSprite.PACKS[k]
+		_pack("captain_" + k, "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in list)
+	for o in CaptainSprite.CREW_LOOKS:
+		_pack("moves_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.CREW_EXTRA)
+	# townsfolk clothing (12-29): one pack per wardrobe, all its looks together
+	for home in FolkLooks.WARDROBE:
+		var name: String = FolkLooks.WARDROBE[home]["pack"]
+		var pk := PCKPacker.new()
+		pk.pck_start(out.path_join("outfit_%s.pck" % name))
+		var n := 0
+		for o in FolkLooks.of_home(home):
+			n += _add(pk, "res://people/captain/%s/" % o, func(f: String): return f == "sprites.json" or f.get_slice("_8_", 0) in FolkLooks.BASE)
+		pk.flush()
+		print("OUTFITS PACKED " if n > 0 else "OUTFITS MISSING ", name, " ", n)
+		# and what each does in water, mud, cold, wind and rain: fetched when any of that comes near
+		for o in FolkLooks.of_home(home):
+			_pack(FolkLooks.moves_pack(o), "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and not f.get_slice("_8_", 0) in FolkLooks.BASE)
 	# leaning into a sandstorm and hunched in the rain: each of the squad
 	for o in CaptainSprite.CREW_LOOKS:
 		_pack("storm_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.STORM)

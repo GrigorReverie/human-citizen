@@ -157,6 +157,11 @@ func _process(_d):
 			788:
 				ok(not btn("rocker").is_empty(), "the rocker is back")
 				main.ui_press("move_mode")
+				# tap-to-fly is a gear-down thing (Grigor 12-23 rule): with the flight steps on, as in the game, he
+				# lowers the legs first (with steps off they go up on their own above 30 m and taps never fly her)
+				main.steps = true
+				if main._gear_up:
+					main.gear_toggle()
 				var fp: Vector3 = main._fly_focus.global_position
 				mark["goal"] = Vector3(fp.x + 120, 0, fp.z + 40)
 				mark["goal"].y = main.ground.height_at(mark["goal"].x, mark["goal"].z)

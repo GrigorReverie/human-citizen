@@ -32,6 +32,7 @@ var main: Node3D
 var play: Node
 var crates: Array = []                ## [{s: stack/ground/hand/hold/rover/done, x, z, slot}]
 var _hand: Node3D = null
+var _in_arms := false
 var _rack: Array = []                 ## two chunk nodes for the rover's rack
 var _solids: Array = []
 var _dirty := true
@@ -416,8 +417,18 @@ func _place_moving(rv) -> void:
 	# up on his head (Pip: held at the chest it hid behind him whenever he walked away from the camera; up here it
 	# reads from every side, and clear of his head so the see-through outline never shows through it)
 	_hand.visible = carrying() and main.captain.visible
+	if main.cs != null and _hand.visible != _in_arms:
+		_in_arms = _hand.visible
+		main.cs._gmat.set_shader_parameter("slack", 2.4 if _in_arms else 0.08)      # the crate in his own arms draws no ghost of him
 	if _hand.visible:
 		_hand.position = _cap() + Vector3(-0.707, 0, 0.707) * 0.05 + Vector3(0, SHOULDER, 0)
+		var cs: CaptainSprite = main.cs
+		if cs != null and cs.draws("carry") and cs.load_up:
+			# (12-29) his arms are drawn round it now (V3Moves): held at the belly, in front of him; hidden behind him only when
+			# he walks away, where his arms still show it
+			var f := cs.facing.normalized()
+			var near: Vector3 = main.rig.camera.global_basis.z * (1.6 if f.dot(Vector2(-0.707, 0.707)) > -0.3 else -0.3)
+			_hand.position = _cap() + Vector3(f.x, 0.0, f.y) * 0.42 + near + Vector3(0, 0.78, 0)
 	var on := count("rover")
 	var show_rack: bool = rv != null and rv.visible and main.in_ship(rv.position) != "hold"
 	for j in _rack.size():

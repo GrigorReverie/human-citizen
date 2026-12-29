@@ -579,7 +579,12 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var cb = play.get("combat")
 	if cb != null and cb.crew_down.has(n):
 		nd.global_position.y = main.ground.height_at(nd.global_position.x, nd.global_position.z)
-		cs.drive(delta, 0.0, 1)          # down in a fight: kneels where they fell until he helps them up
+		cs.drive(delta, 0.0, 0 if cs.draws("down") and play.on("moves") else 1)      # down in a fight: they lie where they fell until he helps them up
+		return
+	if play.on("moves") and play.moves.holds(cs):
+		nd.global_position.y = main.ground.height_at(nd.global_position.x, nd.global_position.z)
+		_mv[n] = 0.0
+		cs.drive(delta, 0.0, 0)          # getting up, or sliding down a bank
 		return
 	var was_face: Vector2 = cs.facing
 	var goal: Vector3 = _hold_at.get(n, nd.global_position)
@@ -616,7 +621,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 				return
 	# in a fight the squad works by its tactic (V3Combat.crew_goal: cover by him, attack, flank, suppress)
 	# HOLD (Grigor NOTE 12-26, always on offer) means hold in a fight too: they fight from where they stand
-	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" and ord != "hold" and not (_own.has(n) and ord in ["goto", "station"]) else null
+	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" and (ord != "hold" or cb.plan_has(n)) and not (_own.has(n) and ord in ["goto", "station"]) else null
 	# idle wander: he has stood about a while, no fight, no job, following or holding plainly
 	var idle: bool = fg == null and _still_t > WANDER_AFTER and (ord == "follow" or ord == "station" and not _own.has(n)) and _then.get(n, "hold") == "hold" \
 		and not act.get(n, "") in ["on guard here", "watching from here", "in cover", "covering the scan"] and (cb == null or not cb.in_fight())
@@ -657,6 +662,9 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		stop = 0.9
 	if ord == "follow" and fg == null and _loose.has(n):
 		stop = 0.9                       # relaxed: near enough is fine, no shuffling to the exact spot; their drift (up to 1.8 m) still moves them
+	if detour and not pace_ord(ord, fg):
+		stop = 0.3                       # a corner on the way round must be reached, not "near enough" (a route cut short at
+		                                 # ROUTE_R ended a metre off them and they stood there for good: Odile's carry, 12-29)
 	var cur: float = _mv.get(n, 0.0)
 	var dist := d.length()
 	var want := 0.0
@@ -711,6 +719,8 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		want = minf(want, sqrt(2.0 * DECEL * maxf(dist - stop * (1.0 if rg != null else 0.6), 0.02)))      # brake in time: nobody runs past their spot or into someone
 	if play.on("surface"):
 		want = play.surface.slowed(nd.global_position, want)      # water and mud slow them as they slow him
+	if play.on("moves"):
+		want = play.moves.slowed(cs, want)                        # so do a bad leg and a steep bank
 	cur = move_toward(cur, want, (ACCEL if want > cur else DECEL) * delta)
 	if dist > 0.05 and cur > 0.01:
 		spd = cur
@@ -866,6 +876,11 @@ func _open_near(q: Vector3, far := 5.0) -> Vector3:
 				return c
 		r += 0.8
 	return q
+
+
+## following him at his pace (their stop distance is their own then)
+func pace_ord(ord: String, fg) -> bool:
+	return ord in ["follow", "come", "keep"] and fg == null
 
 
 ## a straight walk from a to b crosses nothing (checked every half metre)
