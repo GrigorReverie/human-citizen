@@ -126,6 +126,9 @@ func _ready() -> void:
 	_mat.set_shader_parameter("coat", coat.tex)
 	_umat = ShaderMaterial.new()
 	_umat.shader = UNDER
+	if surface != null:              # Version 3's river and pool are bluer than the pond these colours came from
+		_umat.set_shader_parameter("shallow", Vector3(0.20, 0.36, 0.45))
+		_umat.set_shader_parameter("deep", Vector3(0.09, 0.22, 0.35))
 	_mat.next_pass = _umat
 	_gmat = ShaderMaterial.new()
 	_gmat.shader = GHOST

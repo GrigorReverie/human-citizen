@@ -11,7 +11,7 @@ var SHOTS := [
 	["swim_squad", {"at": "-560,215", "zoom": "22", "t": "15"}, Vector2(0, 1), 26.0, true],
 	["wet_out", {"at": "1060,174", "zoom": "11", "t": "15"}, Vector2(-0.1, -1), 6.0, false],
 	["cold", {"at": "1064,166.6", "zoom": "11", "t": "6.6"}, Vector2(0, 0), 3.0, false],
-	["rover_mud", {"at": "1068,162.5", "zoom": "14", "t": "15"}, Vector2(1, 0.12), 3.8, false],
+	["rover_mud", {"at": "1062,162.5", "zoom": "14", "t": "15"}, Vector2(1, 0.12), 3.9, false],
 	["cave_pool", {"at": "441,-88.9", "zoom": "13", "t": "14"}, Vector2(0, 0), 1.0, false],
 ]
 var out := "/tmp/ws"
@@ -64,6 +64,8 @@ func _process(_d) -> bool:
 	var s: Array = SHOTS[i]
 	# frames nobody sees are not drawn (needs --fixed-fps): the last 12 before the picture are, for the height buffer
 	RenderingServer.render_loop_enabled = f < 4 or f > int(float(s[3]) * 30.0) - 2 or s[0] == "rover_mud" and f > 70
+	for ui in main.find_children("*", "CanvasLayer", true, false):
+		ui.offset = Vector2(5000, 0)            # (its own code shows it again: out of the picture instead)
 	if f == 6 and s[4]:
 		var k := 0
 		for n in main.play.crew.members():
