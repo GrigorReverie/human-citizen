@@ -2,6 +2,22 @@ extends SceneTree
 ## Pixel valley stills: several places and hours, one scene each.
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --path . -s res://tests/pixel_valley_shots.gd -- out=/tmp/pv only=pad_dusk
 var SHOTS := [
+	["rn_town", {"t": "15.5", "at": "104,-10", "rain": "0", "raint": "80"}],
+	["rn_clear", {"t": "15.5", "at": "104,-10"}],
+	["rn_pour", {"t": "15.5", "at": "104,-10", "rain": "1", "raint": "110"}],
+	["rn_night", {"t": "22.5", "at": "104,-10", "rain": "1", "raint": "100"}],
+	["rn_close", {"t": "15.5", "at": "92,-4", "rain": "1", "raint": "90", "zoom": "16"}],
+	["rn_creek", {"t": "15.5", "at": "260,238", "rain": "1", "raint": "125"}],
+	["rn_creek_c", {"t": "15.5", "at": "260,238"}],
+	["rn_forest", {"t": "15.5", "at": "1840,170", "rain": "0", "raint": "100"}],
+	["rn_in", {"t": "15.5", "at": "140,-34.5", "rain": "1", "raint": "80"}],
+	["rn_after", {"t": "17.5", "at": "104,-10", "rain": "0", "raint": "260"}],
+	["rn_fly", {"t": "15.5", "at": "20,20", "rain": "1", "raint": "90", "fly": "1", "falt": "60"}],
+	["fg_town", {"t": "7.2", "at": "104,-10", "fog": "1", "raint": "70"}],
+	["fg_creek", {"t": "7.2", "at": "260,232", "fog": "1", "raint": "70"}],
+	["fg_forest", {"t": "9", "at": "1840,170", "fog": "1", "raint": "70"}],
+	["fg_night", {"t": "22.5", "at": "104,-10", "fog": "1", "raint": "70"}],
+	["fg_fly", {"t": "7.2", "at": "400,120", "ship_at": "400,120", "fog": "1", "raint": "70", "fly": "1", "falt": "200"}],
 	["st_close", {"t": "15.5", "at": "92,-4", "storm": "1", "stormt": "80", "zoom": "16"}],
 	["st_close_c", {"t": "15.5", "at": "92,-4", "zoom": "16"}],
 	["st_wall", {"t": "15.5", "at": "104,-10", "storm": "1", "stormt": "31"}],
@@ -487,6 +503,8 @@ func _process(_d):
 	if main == null:
 		return false
 	f += 1
+	# only the first frames and the last ones before the picture are drawn (needs --fixed-fps 30; the hf bakes need a few)
+	RenderingServer.render_loop_enabled = f < 6 or f > wait - 24
 	if f == wait - 30:
 		main.set_meta("seq0", main.hf._seq)
 		main.set_meta("mb0", main.hf.mask_bakes)

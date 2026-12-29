@@ -21,7 +21,7 @@ func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", {"save": "0", "t": "9.5", "steps": "1", "move": "stick"})
 	if OS.get_cmdline_user_args().has("part=2"):
-		main.get_meta("opts")["at"] = "-14,4"
+		main.get_meta("opts")["at"] = "-38,10"
 	root.add_child(main)
 
 func _c2() -> Vector2:
@@ -194,7 +194,7 @@ func _plan_run() -> void:
 			main.play.press("job_lift")
 			ok(j.active.get("kind", "") == "lift" and main.play.world.known.has("clearing"), "the lift is a job, the clearing is on the map")
 			print("  JOURNAL: %s" % j.status_line())],
-		["path", "the ship", [_v(30, 10), _v(8, 22), _v(-14, 18), _v(main._ship_at.x + main.sk.foot.x - 2.0, main._ship_at.z + main.sk.foot.z)], 8.0],
+		["path", "the ship", [_v(30, 10), _v(8, 22), _v(-30, 20), main.play.kit.ramp() + Vector3(-4, 0, 3)], 8.0],
 		["do", func(): main.ui_press("fly")],
 		["until", "aboard", func(): return main.aboard_parked, 40.0],
 		["until", "Kesh up the ramp", func(): return j.kesh["state"] == "aboard", 60.0],
@@ -224,6 +224,7 @@ func _plan_run() -> void:
 		main.play.press("job_lift")
 		while str(steps[1][1]) != "aboard":
 			steps.pop_front()
+		steps.push_front(["path", "the ship", [main.play.kit.ramp() + Vector3(-4, 0, 3)]])
 
 func _kesh_marker() -> Dictionary:
 	for m in main.play.markers():
@@ -268,7 +269,7 @@ func _process(_d) -> bool:
 			if secs < 0.05:
 				path = s[2].duplicate()
 				if path.back() == Vector3.INF:       # where the ship stands now
-					path = [_v(main._ship_at.x + main.sk.foot.x - 2.0, main._ship_at.z + main.sk.foot.z)]
+					path = [main.play.kit.ramp() + Vector3(-4, 0, 3)]
 				held.clear()
 			if _steer() or secs > 150.0:
 				main._stick = Vector2.ZERO

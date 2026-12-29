@@ -102,6 +102,7 @@ var _hb := {}                        # ship id -> [Image, size]: the baked top-d
 var feedback: FeedbackHook        # test builds: the NOTE button's picture + state (pixel/feedback.gd)
 var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
 var storm: V3Storm                    # the sandstorm (pixel/play/v3_storm.gd, 12-28; link wx=0 never)
+var welcome: V3Welcome                # the start screen, the first minutes, settings and help (pixel/ui/v3_welcome.gd, 12-29)
 var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.gd), live 3D like the flying Brask
 
 
@@ -113,6 +114,11 @@ func _ready() -> void:
 		_sk_wait = sk
 		sk = ShipKind.mule()
 	var pre_save := PixelPlay.pre_load(opts, get_tree())   # a saved game fills at= / t= / rover_at= (pixel/play/play_save.gd)
+	var asked := opts.duplicate()
+	if not pre_save.loaded.is_empty():
+		for k in PlaySave.PLACING:
+			asked.erase(k)                 # the save's own places, not a photo link's
+	var fresh := V3Welcome.pre(opts, pre_save, get_tree())  # a new game: morning on the pad, the crew beside him
 	_setup_input()
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
@@ -300,6 +306,9 @@ func _ready() -> void:
 	storm = V3Storm.new()
 	add_child(storm)
 	storm.setup(self)
+	welcome = V3Welcome.new()             # start screen, first minutes, settings, help: last, so it hears touches first
+	add_child(welcome)
+	welcome.setup(self, fresh, get_tree(), asked)
 	call_deferred("_unstick_late")
 
 
@@ -314,7 +323,11 @@ func _unstick_late() -> void:
 func _wire_play() -> void:
 	if play == null or hud == null:
 		return
-	play.said.connect(func(who, nm, text): hud.say(who, nm, text, clampf(2.5 + text.length() * 0.045, 3.0, 7.0)))
+	play.said.connect(func(who, nm, text):
+		if who != null and who == _hearing:
+			_heard = text                 # the one he is talking to: their words belong to the window
+			return
+		hud.say(who, nm, text, clampf(2.5 + text.length() * 0.045, 3.0, 7.0)))
 	play.noted.connect(_on_note)
 	var cr: String = play.crash_report() if play.has_method("crash_report") else ""
 	if cr != "":
@@ -323,6 +336,8 @@ func _wire_play() -> void:
 
 
 func _on_note(t: String) -> void:
+	if hud.talking() and (t.begins_with("Paid ") or t.begins_with("Job taken")):
+		return                            # the window says so itself
 	if t.begins_with("You died") or t.begins_with("You wake") or t.begins_with("Day "):
 		hud.headline(t)
 	else:
@@ -547,12 +562,14 @@ func _day(delta: float) -> void:
 		CaptainSprite.lamps = []
 	# before the swap the direct light is the MOON's (it was taking the dawn's orange: orange light from the moon side)
 	var direct: Color = (k[1] if e >= -0.02 else KEYS[0][1]) * w
-	if storm != null and storm.on:                # the dust takes the sun: weaker light, fainter shadows
-		var sd: float = 1.0 - 0.6 * storm.gloom()
+	var shut: float = storm.shade() if storm != null else 0.0
+	if shut > 0.0:                                # dust, rain clouds or fog take the sun: weaker light, fainter shadows
+		var sd: float = 1.0 - shut
 		direct *= sd
 		CaptainSprite.sun_k *= sd
 	RenderingServer.global_shader_parameter_set("sun_color", direct)
-	RenderingServer.global_shader_parameter_set("sky_color", k[2] + k[1] * ((1.0 - w) * 0.45 * clampf(e * 8.0 + 1.6, 0.0, 1.0)))
+	# (a closed sky spreads part of what it takes from the sun: grey, not dark)
+	RenderingServer.global_shader_parameter_set("sky_color", (k[2] + k[1] * ((1.0 - w) * 0.45 * clampf(e * 8.0 + 1.6, 0.0, 1.0))) * (1.0 + 0.55 * (storm.rain_node.shade() if storm != null else 0.0)))
 	RenderingServer.global_shader_parameter_set("shade_color", k[3])
 	RenderingServer.global_shader_parameter_set("bounce_color", k[4])
 	_env.background_color = k[7]
@@ -635,10 +652,12 @@ func _shared(delta: float) -> void:
 		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
 		gc.append(Vector4(c.r, c.g, c.b, l[3]))
 	_halos(gp, gc)
-	(_halo.material_override as ShaderMaterial).render_priority = 111 if storm != null and storm.on else 0   # glows through the dust
+	(_halo.material_override as ShaderMaterial).render_priority = 111 if storm != null and storm.hazy() else 0   # glows through dust, rain and fog
 	while gp.size() < 16:
 		gp.append(Vector4.ZERO)
 		gc.append(Vector4.ZERO)
+	if storm != null:
+		storm.rain_node.lamps(gp, gc, mini(16, lamps.size()))
 	_cloud_off += Vector2(-3.0, 1.2) * delta
 	var wind := Vector4(1, 0, 0.35 + 0.15 * sin(Time.get_ticks_msec() * 0.0002), 0)
 	if storm != null:
@@ -2623,7 +2642,7 @@ func _rover_extras(aboard: bool) -> Array:
 	if rover.seats[1] != "" or rover.camp:
 		out.append({"id": "r_scan", "label": "Scan", "icon": "ping", "off": rover._mast < 0.95})
 	if absf(rover.speed) < 0.5:
-		out.append({"id": "r_camp", "label": "Break camp" if rover.camp else "Camp", "icon": "camp"})
+		out.append({"id": "r_camp", "label": "Break camp" if rover.camp else "Set up camp", "icon": "camp"})
 	return out
 
 
@@ -3080,6 +3099,10 @@ func _think() -> void:
 		pool.append("Long shadows. The wash looks deeper than it is.")
 	if storm != null and storm.here() > 0.3:
 		pool = ["Can't see my own boots.", "Tastes like the whole valley.", "Walls first. Then the walk."]
+	elif storm != null and storm.rain() > 0.3:
+		pool = ["The valley smells of iron when it's wet.", "Every track we made, gone by morning.", "Somebody will be glad of this water."]
+	elif storm != null and storm.fog() > 0.5:
+		pool = ["Listen first. Then walk.", "The creek's still there. I can hear it.", "Roofs floating on milk."]
 	pool.append_array(["Quiet out here. I like quiet.", "Wind's turning. Dust by evening.", "Long way from anywhere. Good."])
 	var pick := ""
 	for l in pool:
@@ -3143,11 +3166,22 @@ func ui_test_rows() -> Array:
 		for st in TIME_STOPS:
 			rows.append({"id": "t_time=%s" % st[1], "label": "      " + String(st[0]), "value": "%02d:%02d" % [int(st[1]), int(fmod(st[1], 1.0) * 60.0)], "icon": ""})
 	if storm != null:
-		rows.append({"id": "t_storm", "label": "Sandstorm", "value": V3Storm.LEVEL[storm.level]["name"] if storm.on else "Clear", "icon": "weather"})
+		rows.append({"id": "t_storm", "label": "Weather", "value": storm.now_name(), "icon": "weather"})
 		if _you_open == "t_storm":
-			for i in 3:
-				rows.append({"id": "t_storm=%d" % i, "label": "      " + String(V3Storm.LEVEL[i]["name"]), "value": "Usual" if i == 1 else "Rare" if i == 2 else "", "icon": ""})
+			for w in [["rain", "Rain", ""], ["pour", "Downpour", "Thunder"], ["fog", "Fog", ""], ["0", "Light sandstorm", ""], ["1", "Heavy sandstorm", "Usual"], ["2", "Blackout sandstorm", "Rare"]]:
+				rows.append({"id": "t_storm=" + w[0], "label": "      " + w[1], "value": w[2], "icon": ""})
 			rows.append({"id": "t_storm=off", "label": "      Clear it", "value": "", "icon": ""})
+	if pl != null and pl.on("ideas"):
+		rows.append({"id": "t_idea", "label": "Crew problem", "value": "", "icon": "crew"})
+		if _you_open == "t_idea":
+			rows.append({"id": "t_idea=door", "label": "      Depot door", "value": "", "icon": ""})
+			rows.append({"id": "t_idea=pump", "label": "      Water pump", "value": "", "icon": ""})
+	if pl != null and pl.get("story") != null:
+		rows.append({"id": "t_skills", "label": "Your traits and skills", "value": "", "icon": "you"})
+		if _you_open == "t_skills":
+			for k in V3Story.START:
+				rows.append({"id": "t_skill=" + k, "label": "      " + pl.story.label_of(k), "value": "%d of %d" % [pl.story.lvl[k], V3Story.LEVEL_MAX], "icon": ""})
+		rows.append({"id": "t_talks", "label": "Try the talks: recorder in hand", "value": "", "icon": "talk"})
 	rows += [{"id": "t_photo", "label": "Photo (tap top right to come back)", "value": "", "icon": "camera"},
 		{"id": "t_readout", "label": "Speed readout", "value": "On" if show_readout else "Off", "icon": "bolt"},
 		{"id": "c_move", "label": "Moving", "value": "Tap to go" if ctl.tap_mode() else "Stick", "icon": "waypoint"},
@@ -3167,21 +3201,29 @@ const TIME_STOPS := [["Morning", 6.4], ["Noon", 12.5], ["Afternoon", 17.6], ["Du
 func ui_device_press(id: String) -> void:
 	if id.begins_with("t_time="):
 		hour = float(id.substr(7))
-		_you_open = ""
+		_you_open = "w_test"
 		return
 	if id.begins_with("c_alt="):
 		ui_press("alt_mode:" + id.substr(6))
-		_you_open = ""
+		_you_open = "w_test"
 		return
 	if id.begins_with("t_storm="):
-		if id.ends_with("off"):
-			storm.stop()
-		else:
-			storm.start(int(id.substr(8)), 150.0)      # a bit nearer than a real one: about 20 s
-		_you_open = ""
+		storm.ask(id.substr(8))
+		_you_open = "w_test"
 		return
-	if id in ["t_time", "c_alt", "t_storm"]:
-		_you_open = "" if _you_open == id else id
+	if id.begins_with("t_idea="):
+		play.note(play.press("idea_test:" + id.substr(7)))
+		_you_open = "w_test"
+		return
+	if id.begins_with("t_skill="):              # a tap = one better, from the best back to the least
+		var sk := id.substr(8)
+		play.story.lvl[sk] = int(play.story.lvl[sk]) % V3Story.LEVEL_MAX + 1
+		return
+	if id == "t_talks":
+		hud.toast(play.story.try_out(), 5.0)
+		return
+	if id in ["t_time", "c_alt", "t_storm", "t_idea", "t_skills"]:
+		_you_open = "w_test" if _you_open == id else id
 		return
 	if id.begins_with("radio_"):
 		var n := id.trim_prefix("radio_")
@@ -3192,6 +3234,12 @@ func ui_device_press(id: String) -> void:
 		return
 	var pl = get("play")
 	match id:
+		"w_settings":
+			welcome.open("settings")
+		"w_help":
+			welcome.open("help")
+		"w_test":
+			_you_open = "" if _you_open == "w_test" else "w_test"
 		"p_sound":
 			if pl:
 				pl.press("unmute" if pl.status().get("muted", false) else "mute")
@@ -3247,7 +3295,14 @@ func _person_of(id: String) -> Dictionary:
 ## what he can say next to this person (chip, press id, his line)
 func convo_replies(pr: Dictionary, used := "") -> Array:
 	if play.people.has_method("replies"):
-		return play.people.replies(pr)
+		var rep: Array = play.people.replies(pr)
+		if play.jobs != null and not rep.any(func(r): return String(r[1]).begins_with("job_hand")):
+			for it in play.jobs.items_for_person(pr):
+				if String(it[1]).begins_with("job_hand"):       # what they are waiting for comes first
+					rep.push_front(["Here it is", String(it[1]), _HIS["job_hand"][0]])
+					if rep.size() > 4:
+						rep.remove_at(3)
+		return rep
 	var out := []
 	var pid := String(pr["id"])
 	for it in play.people.items_for(pr):
@@ -3266,30 +3321,58 @@ func _his_line(id: String) -> String:
 	return pool[(Time.get_ticks_msec() / 700) % pool.size()] if not pool.is_empty() else ""
 
 
-## a reply chip (or a person tap): his line, a beat, then theirs and the next chips
+var _hearing: Node3D = null      # who answers him right now: V3People's said() goes to the window, not a bubble
+var _heard := ""
+
+
+## a reply in the conversation window (or a person tapped): what he says, what they answer, what he can say next.
+## People with something at stake come from play.story; everyone else from V3People / V3Talk.
 func convo_say(id: String, line := "") -> void:
 	var pr := _person_of(id)
+	if pr.is_empty() and hud.talking():
+		pr = play.people.by_id.get(String(hud.talk.who.get("id", "")), {})
 	if pr.is_empty():
 		_play_press(id)
 		return
-	var node: Node3D = play.people.node_of(pr)
-	var his := line if line != "" else _his_line(id)
-	if his != "":
-		hud.say(captain, "You", his, 2.4)
-	hud.close_convo()
-	if id.begins_with("bye:"):
+	var head := id.split(":")[0]
+	if head == "bye":
+		hud.close_convo()
 		return
-	var go := func():
-		if not is_instance_valid(node):
-			return
-		_play_press(id, true)
-		var more := convo_replies(pr, id)
-		if not more.is_empty():
-			hud.open_convo(node, more)
-	if his == "" or opts.get("talk_wait", "1") == "0":
-		go.call()
-	else:
-		get_tree().create_timer(0.75).timeout.connect(go)
+	if not hud.talking() and play.on("ideas") and play.ideas.of_person(pr["id"]) != "":      # something is wrong: that first
+		play.press("idea:" + play.ideas.of_person(pr["id"]))
+		return
+	var node: Node3D = play.people.node_of(pr)
+	var fresh: bool = not hud.talking()
+	var info := {"id": pr["id"], "name": pr["name"], "role": pr["role"], "kind": "foe" if pr.get("group", "") == "Scour" else "town"}
+	var to := node.global_position - captain.global_position
+	if fresh and Vector2(to.x, to.z).length() > 0.1:
+		captain.facing = Vector2(to.x, to.z).normalized()
+	var view := {}
+	var story = play.get("story")
+	if story != null and play.on("story"):
+		if head == "tale":
+			view = story.press(id, pr)
+			if view.is_empty():
+				hud.close_convo()
+				return
+		elif fresh and head in ["talk", "job_pitch", "job_hand"]:
+			view = story.opening(pr)
+	if not view.is_empty():
+		hud.open_convo(node, view["items"], view["line"], info, {"you": view["you"], "chips": view["chips"]})
+		return
+	var his := line if line != "" else _his_line(id)
+	_hearing = node
+	_heard = ""
+	var had: int = play.jobs.credits
+	_play_press(id, true)
+	_hearing = null
+	if _heard == "":
+		hud.close_convo()                 # nothing said back (a press that opened something else)
+		return
+	var chips := []
+	if play.jobs.credits != had:
+		chips.append(["%+d credits" % (play.jobs.credits - had), play.jobs.credits < had])
+	hud.open_convo(node, convo_replies(pr, id), _heard, info, {"you": ["You", his, false], "chips": chips})
 
 
 ## a gameplay press from a ring, a floating icon or a device row: some open a screen, the rest answer in a line
@@ -3307,7 +3390,7 @@ func _play_press(id: String, said := false) -> void:
 		hud.device.open("kit")
 		return
 	var r: String = play.press(id)
-	if r != "" and not hud.said_recently(r):       # a line someone already spoke in a bubble isn't toasted again
+	if r != "" and r != _heard and not (_hearing != null and _heard != "") and not hud.said_recently(r):       # a line someone already spoke in a bubble isn't toasted again
 		play.note(r)
 
 
@@ -3354,7 +3437,7 @@ func _short(lb: String) -> String:
 	return t.capitalize() if t == t.to_upper() else t
 
 
-const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medkit", "camp": "camp", "camp_strike": "camp",
+const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medkit", "camp": "camp", "camp_strike": "camp", "camp_go": "camp", "camp_cook": "fire", "camp_charge": "bolt",
 	"sleep": "rest", "fill": "water_can", "forage": "tree", "scrap": "wrench", "sample": "scan", "buy": "cargo", "sell": "cargo",
 	"scan": "scan", "scan_life": "ping", "scan_focus": "eye", "guide": "waypoint", "guide_off": "close",
 	"status": "eye", "fire_rule": "firerule", "aim": "target", "search": "search", "let_go": "hand", "stash": "box", "help_up": "medkit",
@@ -3403,7 +3486,7 @@ func _group_of(id: String) -> String:
 	var head := id.split(":")[0]
 	if head in ["status"]:
 		return "Mode"
-	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "forage", "scrap", "sample"]:
+	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "camp_go", "camp_cook", "camp_charge", "sleep", "fill", "forage", "scrap", "sample"]:
 		return "Body"
 	if head in ["scan_life", "scan_focus", "scan"]:
 		return "Scan"

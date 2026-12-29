@@ -226,7 +226,7 @@ func lamps() -> Array:
 	var out := []
 	for p in lamps_down:
 		# in the cave it is never dimmed by daylight outside (the same flag as the cave's own glow)
-		out.append([_y(p, 0.35), LAMP_COL * 1.3, LAMP_R, 0.0, main.scatter.in_cave(p.x, p.y, 1.0)])
+		out.append([_y(p, 0.35), LAMP_COL * 1.3 * (play.camp.lamp_k() if play.get("camp") != null else 1.0), LAMP_R, 0.0, main.scatter.in_cave(p.x, p.y, 1.0)])
 	if marks != null and not spec().is_empty():
 		out.append_array(marks.lamps())
 		out.append_array(life.lamps())
