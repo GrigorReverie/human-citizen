@@ -409,6 +409,8 @@ func left_outside() -> Array:
 		if orders[n] in ["follow", "keep", "ship"] and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
 			continue
 		out.append(n)
+	if play.get("jobs") != null and play.jobs.kesh_outside():
+		out.append("Kesh")               # his passenger counts too (12-29)
 	return out
 
 

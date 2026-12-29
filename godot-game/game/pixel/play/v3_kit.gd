@@ -201,6 +201,11 @@ func _take_find(id: String) -> String:
 	for it in src:
 		var n: int = src[it]
 		var k := pack.add(it, n)
+		if it == "survey" and k < n:
+			# a job hangs on this one: with a full pack (the pit's finds fill it) he slings the case over his shoulder,
+			# the way his rope comes back with him (V3Cave.coil_rope)
+			pack.store.items[it] = pack.count(it) + n - k
+			k = n
 		if k > 0:
 			got.append("%d %s" % [k, Items.name_of(it)])
 		if k < n:
@@ -577,7 +582,8 @@ func markers() -> Array:
 	if not main.captain.visible:
 		return out
 	var cp := _cap2()
-	var y := func(p: Vector2, h: float) -> Vector3: return Vector3(p.x, main.ground.height_at(p.x, p.y) + h, p.y)
+	var y := func(p: Vector2, h: float) -> Vector3:      # on the floor he stands on: the sunken hall lies under the ground's height
+		return play.cave._y(p, h) if play.get("cave") != null and play.cave.inside else Vector3(p.x, main.ground.height_at(p.x, p.y) + h, p.y)
 	if brask_near():
 		var rp := ramp()
 		out.append({"title": main.sk.title + " stores", "key": "kit_brask", "pos": rp + Vector3(0, 1.6, 0), "icon": "crate", "r": RAMP_REACH,

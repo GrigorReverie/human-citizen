@@ -154,6 +154,9 @@ func replies(pr: Dictionary) -> Array:
 			out.append(["What's new?", "say:news:" + id, "Anything new round here?"])
 			out.append(["How are you?", "say:self:" + id, "How are you keeping?"])
 			out.append(_deal_chip(pr))
+	var jobs = people.play.get("jobs")
+	if jobs != null:
+		out = jobs.talk_chips(pr) + out      # what he has to say about the job he holds comes first
 	out = out.slice(0, 3)
 	out.append(bye)
 	return out
