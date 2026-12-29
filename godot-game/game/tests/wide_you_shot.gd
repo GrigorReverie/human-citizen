@@ -12,6 +12,9 @@ func _process(_d):
 		main.hud.device.toggle()
 		main.hud.device.tab = "you"
 		main.ui_device_press("t_land")
+	if f == 20:                                 # scrolled down to the row
+		main.hud.device._scroll["you"] = 900.0
+		main.hud.device.queue_redraw()
 	if f == 45:
 		root.get_texture().get_image().save_png("/tmp/you.png")
 		quit()

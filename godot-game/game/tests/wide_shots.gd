@@ -13,10 +13,12 @@ func _initialize():
 	for h in [60, 300, 900]:
 		for r in [["salt", "-6200,2600"], ["red", "2000,4600"], ["dune", "-1500,-4000"], ["lake", "4900,-1100"], ["high", "6800,-5000"], ["west", "-768,0"], ["east", "2304,0"]]:
 			SHOTS.append(["a%d_%s" % [h, r[0]], {"t": "16.5", "at": r[1], "ship_at": r[1], "fly": "1", "falt": str(h)}])
+	SHOTS.append(["track", {"t": "16.5", "at": "1720,-878", "zoom": "60", "rover_at": "1700,-880", "rover_h": "0.0", "drive": "1"}])
+	SHOTS.append(["track_air", {"t": "16.5", "at": "1800,-900", "ship_at": "1800,-900", "fly": "1", "falt": "160"}])
 	for id in WideMap.PLACES:
 		var c: Vector2 = WideMap.PLACES[id]["at"]
 		for t in [["", "16.5"], ["_n", "21.5"]]:
-			SHOTS.append([id + t[0], {"t": t[1], "at": "%f,%f" % ([c.x - 8.0, c.y + 14.0] if not id in ["w_tarn", "w_longwater"] else [c.x - 22.0, c.y + 28.0] if id == "w_tarn" else [c.x, c.y - 28.0]), "zoom": "60"}])
+			SHOTS.append([id + t[0], {"t": t[1], "at": "%f,%f" % ([c.x - 8.0, c.y + 14.0] if not id in ["w_tarn", "w_longwater"] else [c.x - 22.0, c.y + 28.0] if id == "w_tarn" else [c.x - 14.0, c.y - 62.0]), "zoom": "60"}])
 	super()
 
 
