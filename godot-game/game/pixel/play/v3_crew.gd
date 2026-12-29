@@ -406,7 +406,7 @@ func left_outside() -> Array:
 	for n in orders.keys():
 		if flown.has(n):
 			continue
-		if orders[n] in ["follow", "ship"] and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
+		if orders[n] in ["follow", "keep", "ship"] and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
 			continue
 		out.append(n)
 	return out
@@ -511,11 +511,11 @@ func _process(delta: float) -> void:
 	# walk up the ramp after him. She lifts: anyone still on the way in (following, or sent aboard) comes along.
 	if _was_vis and not cap.visible and main._parked and bool(main.get("aboard_parked")):
 		for n in orders.keys():
-			if orders[n] == "follow" and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
+			if orders[n] in ["follow", "keep"] and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
 				order(n, "ship")
 	if not main._parked:
 		for n in orders.keys():
-			if orders[n] in ["follow", "ship"] and not flown.has(n) and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
+			if orders[n] in ["follow", "keep", "ship"] and not flown.has(n) and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
 				flown[n] = true
 				node_of(n).visible = false
 				act[n] = "aboard the ship"
