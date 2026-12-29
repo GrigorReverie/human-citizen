@@ -18,3 +18,6 @@ Wardrobes: a = wrapped layers, b = padded vest and wide hat, c = sailcloth. b2 a
 Traps: arms must be left out of the cloth collider or skirts snag on hands; the pose must be held (action unlinked) while
 the cloth runs; legs hidden by a skirt are deleted before binding, or knees show through while walking; ochre and tan
 clothes vanish on Halden's sand.
+
+`python3 slim.py <look folder> ...` last: half the space on the phone (48 colours a sheet). Not `tools/slim_moves.py`, which
+is for the captain and the squad; use one or the other on a folder.
