@@ -289,7 +289,12 @@ func _rumours(on: bool) -> void:
 		play.world.rough.erase("kesh")
 
 
-func _end_find() -> void:
+## the search is over. found: she is safe with Rhea and stays in the world (V3Story's scene ends the job this way too);
+## otherwise the job was dropped and she goes with it
+func _end_find(found := false) -> void:
+	if found:
+		_kesh_safe()
+		return
 	_rumours(false)
 	if not kesh.is_empty():
 		(kesh["node"] as Node3D).queue_free()
@@ -783,7 +788,7 @@ func press(id: String) -> String:
 			if active["kind"] == "find":
 				if ppl != null and ppl.by_id.has(arg):
 					ppl.say(ppl.by_id[arg], "Kesh! Two days, you stubborn... Sit down. The Watch owes you, Captain.")
-				_kesh_safe()
+				_end_find(true)
 			elif ppl != null and ppl.by_id.has(arg):
 				ppl.say(ppl.by_id[arg], "That's it. That's the one. Here, for your trouble.")
 			return _pay()
