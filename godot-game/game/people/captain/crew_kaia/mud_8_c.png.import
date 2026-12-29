@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/mud_8_c.png-98aab28ca125323a2bff2ccb93bdf5b9.
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
