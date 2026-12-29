@@ -151,7 +151,14 @@ func gloom() -> float:
 
 
 func wind() -> float:
-	return over * {"rain": 0.35, "pour": 0.6, "fog": 0.0}[kind]
+	return over * {"rain": 0.35, "pour": 0.6, "fog": 0.0}[kind] + 0.3 * squall()
+
+
+## the hard gusts of a downpour, 0..1: a few seconds of driving rain about every quarter minute (V3Storm.brace)
+func squall() -> float:
+	if not on or kind != "pour" or over < 0.5:
+		return 0.0
+	return smoothstep(0.35, 0.8, sin(_clock * 0.42) + 0.35 * sin(_clock * 0.17 + 1.0)) * rain()
 
 
 # ------------------------------------------------------------------ running
@@ -265,8 +272,7 @@ func _quad(nm: String, path: String, prio: int) -> MeshInstance3D:
 	m.set_shader_parameter("noise_tex", V3Storm.NOISE)
 	for k in ["hmap", "kmap"]:
 		m.set_shader_parameter(k, g.mat.get_shader_parameter(k))
-	m.set_shader_parameter("rect", g.rect)
-	m.set_shader_parameter("hrange", g.hrange)
+	m.set_shader_parameter("wide_on", 1.0 if g.wide_on else 0.0)
 	m.set_shader_parameter("east", Vector2(1.0e6, 1.1e6))       # rain and fog reach the forest too
 	n.material_override = m
 	n.extra_cull_margin = 16384.0
@@ -310,6 +316,7 @@ func _draw() -> void:
 				var m: ShaderMaterial = n.material_override
 				m.set_shader_parameter("st", _clock)
 				m.set_shader_parameter("rain", rain())
+				m.set_shader_parameter("squall", squall())
 				m.set_shader_parameter("soak", soak)
 				m.set_shader_parameter("creek_up", creek * CREEK)
 				m.set_shader_parameter("over", over if kind != "fog" else 0.0)

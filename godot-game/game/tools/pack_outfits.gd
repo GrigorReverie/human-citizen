@@ -2,6 +2,10 @@ extends SceneTree
 ## godot --headless --path . -s res://tools/pack_outfits.gd -- out=/path/dir
 ## Packs each look's sheets (imported textures + their .import remaps + sprites.json) into <dir>/outfit_<look>.pck
 ## for OutfitPack: one small pack per look, fetched only when someone wears it.
+## swimming, wading, mud and shivering go in packs of their own (12-29): fetched when anyone comes near water
+const WATER := CaptainSprite.WATER + ["wade"]
+
+
 func _init() -> void:
 	var out := "/tmp"
 	for a in OS.get_cmdline_user_args():
@@ -20,7 +24,7 @@ func _init() -> void:
 		for f in d.get_files():
 			if f == "sprites.json":
 				pk.add_file(dir + f, ProjectSettings.globalize_path(dir + f)); n += 1
-			elif f.ends_with(".png.import"):
+			elif f.ends_with(".png.import") and not f.get_slice("_8_", 0) in WATER + CaptainSprite.STORM:
 				var cf := ConfigFile.new()
 				cf.load(dir + f)
 				var ctex := String(cf.get_value("remap", "path", ""))
@@ -41,6 +45,14 @@ func _init() -> void:
 			_pack(name, "res://people/captain/" + WeaponBook.dir(kind, o), out, func(f: String): return f.begins_with("g_"))
 	# the captain's hurt moves (12-24): fetched a little after the start, or when he gets hurt
 	_pack("captain_hurt", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.HURT)
+	# swimming, mud and shivering: the captain's body (townsfolk and raiders too), and each of the squad
+	_pack("captain_water", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.WATER)
+	_pack("captain_rain", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.RAIN)
+	for o in CaptainSprite.CREW_LOOKS:
+		_pack("water_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in WATER)
+	# leaning into a sandstorm and hunched in the rain: each of the squad
+	for o in CaptainSprite.CREW_LOOKS:
+		_pack("storm_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.STORM)
 	# the rover's close-up turns (12-24): only fetched when he zooms in on it
 	_pack("rover_hd", "res://pixel/ships/", out, func(f: String): return f.begins_with("burro_turns_hd_"))
 	# the Brask, while the Mule stands in for her (12-29): parked, flying and leaning pictures; her wreck stays in the game

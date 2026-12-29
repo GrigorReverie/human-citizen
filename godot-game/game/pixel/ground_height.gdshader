@@ -3,25 +3,13 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 
-uniform sampler2D hmap : filter_nearest, repeat_disable;
-uniform vec4 rect = vec4(-768.0, -768.0, 3072.0, 1536.0);
-uniform vec2 hrange = vec2(-20.0, 140.0);
+#include "res://pixel/land.gdshaderinc"
 uniform float out_srgb = 0.0;
 global uniform vec4 hf_z;
 varying float h;
 
-float h_at(ivec2 p) {
-	ivec2 s = textureSize(hmap, 0);
-	vec4 c = texelFetch(hmap, clamp(p, ivec2(0), s - 1), 0);
-	return hrange.x + (c.r * 255.0 * 256.0 + c.g * 255.0) / 65535.0 * (hrange.y - hrange.x);
-}
-
 float height(vec2 xz) {
-	vec2 s = vec2(textureSize(hmap, 0));
-	vec2 t = (xz - rect.xy) / rect.zw * s - 0.5;
-	ivec2 i = ivec2(floor(t));
-	vec2 f = t - floor(t);
-	return mix(mix(h_at(i), h_at(i + ivec2(1, 0)), f.x), mix(h_at(i + ivec2(0, 1)), h_at(i + ivec2(1, 1)), f.x), f.y);
+	return land_h(xz);              // the valley, or the wide land round it (land.gdshaderinc)
 }
 
 void vertex() {

@@ -564,7 +564,11 @@ func _process(delta: float) -> void:
 		if flown.has(n):
 			_ride(n, c, delta)
 			continue
+		# they swim where he swims (12-29): in after him, and out again wherever they are; else deep water is walked round
+		var sf = play.get("surface") if play.on("surface") else null
+		main.walker().swim = sf != null and (sf.swam_t < 20.0 or bool(sf.of(c["cs"])["swim"]))
 		_step(n, c, delta)
+		main.walker().swim = false
 
 
 func _step(n: String, c: Dictionary, delta: float) -> void:
@@ -705,6 +709,8 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			want = WALK * 0.7                # low and slow, but they don't lose him (V2 _station runs when far)
 	if fg != null and want > 0.0:
 		want = minf(want, sqrt(2.0 * DECEL * maxf(dist - stop * (1.0 if rg != null else 0.6), 0.02)))      # brake in time: nobody runs past their spot or into someone
+	if play.on("surface"):
+		want = play.surface.slowed(nd.global_position, want)      # water and mud slow them as they slow him
 	cur = move_toward(cur, want, (ACCEL if want > cur else DECEL) * delta)
 	if dist > 0.05 and cur > 0.01:
 		spd = cur
@@ -731,6 +737,10 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			if _open(np2):
 				nd.global_position = np2
 	_mv[n] = cur
+	if play.on("surface"):
+		var fl: Vector2 = play.surface.drift(nd.global_position, spd > 0.05)
+		if fl != Vector2.ZERO and _open(nd.global_position + Vector3(fl.x, 0, fl.y) * delta):
+			nd.global_position += Vector3(fl.x, 0, fl.y) * delta          # the current takes them too
 	if spd > 0.0 or dist > stop or rg != null or detour:
 		pass
 	elif ord == "goto" and fg == null:

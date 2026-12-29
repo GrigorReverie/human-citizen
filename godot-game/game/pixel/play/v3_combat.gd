@@ -639,7 +639,7 @@ func _raider(r: Dictionary, delta: float) -> void:
 			_check_cleared()
 			return
 		_move(r, d.normalized(), 1.7, delta, LEAVE_TO)
-		cs.drive(delta, 1.7, 0)
+		cs.drive(delta, play.surface.slowed(n.position, 1.7) if play.on("surface") else 1.7, 0)
 		return
 	# --- noticing him (Version 2's Watcher): only the captain on foot, never the ship or the rover
 	var cp: Vector3 = cap.global_position
@@ -737,11 +737,13 @@ func _raider(r: Dictionary, delta: float) -> void:
 			speed = float(r.get("spd", 0.0))
 			stance = _stance_of(r)
 	n.position.y = _y(n.position.x, n.position.z)
-	cs.drive(delta, speed, stance)
+	cs.drive(delta, play.surface.slowed(n.position, speed) if play.on("surface") else speed, stance)
 
 
 func _move(r: Dictionary, dir: Vector2, spd: float, delta: float, to := Vector2.INF) -> bool:
 	var n: Node3D = r["node"]
+	if play.on("surface"):
+		spd = play.surface.slowed(n.position, spd)       # water and mud slow them too
 	if to != Vector2.INF and Vector2(n.position.x, n.position.z).distance_to(to) > 1.5:
 		# the shared way-finder (pixel/play/v3_walk.gd, Grigor 12-25 20:18Z): round rocks and walls, planned ahead
 		var aim: Vector3 = main.walker().steer("raider_" + str(r.get("id", n.get_instance_id())), n.position, Vector3(to.x, n.position.y, to.y), delta)

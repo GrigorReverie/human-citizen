@@ -206,6 +206,8 @@ func effects() -> Array:
 		out.append(["Hot", false])
 	elif air_temp <= 13.0:
 		out.append(["Cold", false])
+	if play.on("surface"):
+		out.append_array(play.surface.effects())
 	return out
 
 

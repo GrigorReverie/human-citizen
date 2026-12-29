@@ -7,14 +7,11 @@ shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://pixel/pixel_common.gdshaderinc"
+#include "res://pixel/land.gdshaderinc"
 
-uniform sampler2D hmap : filter_nearest, repeat_disable;
-uniform sampler2D kmap : filter_linear, repeat_disable;
-uniform vec4 rect = vec4(-768.0, -768.0, 3072.0, 1536.0);   // x0, z0, width, depth (m)
 uniform sampler2D grove_map : filter_linear, repeat_disable;   // 12-25: 1 grove, 0 glade (valley_scatter.grove_map)
 uniform float grove_thin = 0.0;       // 0 = no glades in the far canopy (link fthin=0)
 uniform float far_canopy = 1.0;     // 12-24: the canopy past the height buffer's square, from the forest map (link farcano=0 = off)
-uniform vec2 hrange = vec2(-20.0, 140.0);
 uniform float sink = 0.0;            // the far ring sits a little lower so the near grid always wins
 // the far ring's coarse cells (48 m+) bridge dips like the creek channel and stood above the real ground there,
 // hiding low pieces and the captain: the far ring draws nothing where the near grid already is (x0, z0, x1, z1)
@@ -29,21 +26,18 @@ uniform float pad_lit = 0.0;         // pad edge lights on (dusk to dawn)
 uniform float sand_v2 = 1.0;         // 12-23 sand detail + boot prints (link sand=0: the old flat sand and dots)
 uniform float ruts = 1.0;            // 12-24 tyre ruts as relief + tread, prints readable zoomed out (link ruts=0 = old)
 
+// 12-29 mud and rings (V3Surface): how wet rain has left the land; the newest rings on the water (x, z, age s, strength)
+uniform float mud_soak = 0.0;
+uniform float mud_on = 1.0;          // link mud=0: the dry banks as they were
+uniform vec4 ring_p[8];
+uniform int ring_n = 0;
+
 varying vec3 wpos;
 varying float far;
-
-float h_at(ivec2 p) {
-	ivec2 s = textureSize(hmap, 0);
-	vec4 c = texelFetch(hmap, clamp(p, ivec2(0), s - 1), 0);
-	return hrange.x + (c.r * 255.0 * 256.0 + c.g * 255.0) / 65535.0 * (hrange.y - hrange.x);
-}
+varying float crk;                    // metres north (-) or south (+) of the creek's line; far off it past its ends
 
 float height(vec2 xz) {
-	vec2 s = vec2(textureSize(hmap, 0));
-	vec2 t = (xz - rect.xy) / rect.zw * s - 0.5;
-	ivec2 i = ivec2(floor(t));
-	vec2 f = t - floor(t);
-	return mix(mix(h_at(i), h_at(i + ivec2(1, 0)), f.x), mix(h_at(i + ivec2(0, 1)), h_at(i + ivec2(1, 1)), f.x), f.y);
+	return land_h(xz);              // the valley, or the wide land round it (land.gdshaderinc)
 }
 
 void vertex() {
@@ -52,10 +46,35 @@ void vertex() {
 	wpos = w;
 	vec4 vp = VIEW_MATRIX * vec4(w, 1.0);
 	far = clamp((-vp.z - 40.0) / 900.0, 0.0, 1.0);
+	crk = w.x > -590.0 && w.x < 2900.0 ? w.z - 205.0 - 70.0 * sin(w.x / 340.0 + 0.6) - 28.0 * sin(w.x / 97.0 + 2.0) : 999.0;
 	// in the walk-in cave the valley's ground is only the dark behind the picture: pushed back in depth (the view is
 	// flat-on, nothing moves), so the cave's sunken floors and pools, which lie below it, are not covered by it
 	vp.z -= 6.0 * smoothstep(0.3, 0.9, wi_t.y);
 	POSITION = PROJECTION_MATRIX * vp;
+}
+
+// mud on the low banks, 0..1: the same shape as ValleyMap.mud (change both)
+float mud_band(float e, float patch_k) {
+	float m = smoothstep(0.15, 0.55, patch_k + mud_soak * 0.5);
+	float w = mix(1.2, 4.5, m) + mud_soak;
+	return m * (1.0 - smoothstep(w - 0.5, w + 1.0, e)) * smoothstep(-3.5, -2.0, e);
+}
+
+float mud_k(vec2 xz) {
+	float o = 0.0;
+	if (abs(crk) < 17.0) {
+		float sd = sign(crk);
+		float bend = -(0.2035 * sin(xz.x / 340.0 + 0.6) + sin(xz.x / 97.0 + 2.0));
+		float pk = 0.55 * sd * bend + 0.5 * sin(xz.x * 0.061 + 1.7 + sd * 2.0) + 0.35 * sin(xz.x * 0.143 + sd);
+		o = mud_band(abs(crk) - 7.5 - 2.0 * sin(xz.x * 0.03) + (px_noise(xz / 1.3) - 0.5) * 1.1, pk);
+	}
+	vec2 pl = xz - vec2(-560.0, 250.0);
+	float r = length(pl);
+	if (r < 56.0) {
+		float a = atan(pl.y, pl.x);
+		o = max(o, mud_band(r - 46.0 + (px_noise(xz / 1.3) - 0.5) * 1.1, 0.3 + 0.6 * sin(a * 3.0 + 1.0) + 0.3 * sin(a * 7.0)));
+	}
+	return o;
 }
 
 // a hash that holds its randomness on phone GPUs for the meadow's fine cells (no sin of big numbers)
@@ -206,13 +225,8 @@ void fragment() {
 	if (xz.x > hole.x && xz.x < hole.z && xz.y > hole.y && xz.y < hole.w) {
 		discard;
 	}
-	vec2 kuv = (xz - rect.xy) / rect.zw;
-	vec4 k = texture(kmap, kuv);
-	// normal from the height picture (2 m steps)
-	float e = 2.0;
-	float hx = height(xz + vec2(e, 0.0)) - height(xz - vec2(e, 0.0));
-	float hz = height(xz + vec2(0.0, e)) - height(xz - vec2(0.0, e));
-	vec3 n = normalize(vec3(-hx, 2.0 * e, -hz));
+	vec4 k = land_k(xz);
+	vec3 n = land_n(xz);
 	float slope = 1.0 - n.y;
 	// world-pinned stipple at 0.25 m and 1 m (pixel art speckle), soft blotches at 9 m and 40 m
 	vec2 q = floor(xz * 4.0);
@@ -237,13 +251,36 @@ void fragment() {
 	// 12-24 speed over the forest: the sand's fine detail is only worked out where some sand shows (not under
 	// moss or rock, which cover it fully)
 	float sand_w = (1.0 - rk) * (1.0 - smoothstep(0.25, 0.75, k.r));
+	// 12-29: nor under mud, nor on the river bed where the water over it is too deep to see it: that pays for the mud
+	float mudk = 0.0;
+	if (mud_on > 0.5 && (abs(crk) < 17.0 || length(xz - vec2(-560.0, 250.0)) < 56.0)) {
+		mudk = mud_k(xz) * (1.0 - rk) * (1.0 - smoothstep(0.35, 0.6, k.g));
+		sand_w *= 1.0 - step(0.55, mudk);
+	}
+	sand_w *= 1.0 - step(0.30, k.g);
 	if (sand_v2 > 0.5 && detail > 0.0 && sand_w > 0.004) {
 		sand = sand_detail(sand, xz, b1, b2, detail, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz), max(length(dFdx(xz)), 0.01), s_grav, s_crust);
 	}
+	// far country has its own ground: white salt, red canyon sand (land.gdshaderinc)
+	float tint = land_tint(xz);
+	if (tint != 0.0) {
+		sand = mix(sand, mix(vec3(0.88, 0.85, 0.78), sand * vec3(0.98, 1.10, 1.32), 0.35), max(tint, 0.0) * 0.9);
+		sand = mix(sand, sand * vec3(0.90, 0.66, 0.56), max(-tint, 0.0));
+	}
+	// high country is bare grey stone and grit
+	float high = smoothstep(150.0, 235.0, wpos.y + (b1 - 0.5) * 50.0) * land_wide(xz);
+	sand = mix(sand, vec3(dot(sand, vec3(0.34))) * vec3(0.98, 0.95, 0.90), high * 0.8);
 	vec3 c = sand;
 	// rock and steep ground: banded cliff rock
-	vec3 rockc = mix(vec3(0.66, 0.43, 0.31), vec3(0.78, 0.56, 0.39), step(0.5, fract(wpos.y / 3.2 + b1 * 0.4)));
+	// (bands finer than a few art pixels, on long far slopes, turned into swimming stripes: there they melt together.
+	// The wide land's gentle slopes get broad, broken beds instead of a line every 3 m)
+	float band_h = mix(3.2, 11.0, land_wide(xz));
+	float band = step(0.5, fract(wpos.y / band_h + b1 * mix(0.4, 0.8, land_wide(xz))));
+	band = mix(band, 0.5, smoothstep(0.12, 0.3, fwidth(wpos.y) / band_h));
+	vec3 rockc = mix(vec3(0.66, 0.43, 0.31), vec3(0.78, 0.56, 0.39), band);
 	rockc *= 0.92 + 0.14 * s2;
+	rockc = mix(rockc, rockc * vec3(0.92, 0.70, 0.60), max(-tint, 0.0));
+	rockc = mix(rockc, vec3(dot(rockc, vec3(0.36))) * vec3(0.97, 0.96, 0.95), high * 0.85);
 	c = mix(c, rockc, rk);
 	// forest floor: moss, needles, dark loam
 	vec3 moss = mix(vec3(0.30, 0.40, 0.21), vec3(0.40, 0.50, 0.26), b1);
@@ -374,6 +411,43 @@ void fragment() {
 	// wet ground darkens near water
 	float wet = smoothstep(0.0, 0.08, k.g);
 	c = mix(c, c * vec3(0.62, 0.6, 0.6), wet * 0.7);
+	// mud (Grigor 12-29: "near bodies of water there should be muddy sections"): dark silt in stepped tones, wet and shiny
+	// by the water, stiffening to a paler cracked skin at its dry edge; small clods; prints go deep in it and hold water
+	float mud_wet = 0.0;
+	if (mudk > 0.0) {
+		if (mudk > 0.02) {
+			float m1 = px_noise(xz / 0.9 + 3.0);
+			float m2 = px_noise(xz / 0.34 + 21.0);
+			float body_m = step(0.34, mudk + (m2 - 0.5) * 0.25);            // a hard, ragged edge
+			mud_wet = smoothstep(0.45, 0.85, mudk + (m1 - 0.5) * 0.3);
+			vec3 mc = mix(vec3(0.47, 0.35, 0.25), vec3(0.29, 0.205, 0.145), floor(mud_wet * 3.0 + m2 * 0.9) / 3.0);
+			mc = mix(mc, mc * vec3(0.82, 0.90, 0.82), smoothstep(0.25, 0.75, k.r) * 0.7);      // forest mud: blacker, greener
+			// clods: one chance in each cell, a lit top and its own shadow at the foot (screen-aligned, like the pebbles)
+			vec2 wq = xz - floor(xz / 512.0) * 512.0;
+			vec2 sv = vec2(dot(wq, normalize(INV_VIEW_MATRIX[0].xz)), dot(wq, -normalize(INV_VIEW_MATRIX[2].xz)));
+			vec2 pc = floor(sv / 0.30);
+			float ph = gr_hash(pc + 3.0);
+			if (ph < (0.20 + 0.22 * m1) * detail) {
+				float cr = mix(0.035, 0.10, gr_hash(pc + 11.0) * gr_hash(pc + 12.0));
+				vec2 dq = sv - (pc + 0.3 + vec2(gr_hash(pc + 5.0), gr_hash(pc + 8.0)) * 0.4) * 0.30;
+				vec2 er = vec2(cr * mix(1.0, 1.7, gr_hash(pc + 15.0)), cr * 0.75);
+				float bd = step(length(dq / er), 1.0);
+				float sh = step(length((dq + vec2(-0.2 * cr, 0.6 * cr)) / (er * 1.15)), 1.0) * (1.0 - bd);
+				mc *= 1.0 - sh * 0.30;
+				mc *= 1.0 + bd * mix(-0.06, 0.34, step(0.1 * er.y, dq.y));
+			}
+			// the dry edge cracks into plates
+			vec2 cq = xz / 0.55;
+			float ck = min(abs(fract(cq.x + px_noise(cq) * 1.6) - 0.5), abs(fract(cq.y + px_noise(cq + 9.0) * 1.6) - 0.5));
+			mc *= 1.0 - (1.0 - step(0.06, ck)) * (1.0 - mud_wet) * 0.28 * detail;
+			c = mix(c, mc, body_m * 0.94);
+			mudk *= body_m;
+			mud_wet *= body_m;
+			wet = max(wet, mudk);
+		} else {
+			mudk = 0.0;
+		}
+	}
 	vec3 base = c;
 	// tracks (tyres, boots): pressed sand reads darker and a little cooler; faint on rock, gone in water
 	float in_water = smoothstep(0.02, 0.2, k.g);
@@ -405,15 +479,15 @@ void fragment() {
 		float tz1 = trail_track(xz + vec2(0.0, e));
 		vec2 g = vec2(tx1 - tx0, tz1 - tz0) / (2.0 * e) * (1.0 - rk * 0.8) * (1.0 - in_water);
 		float dry_r = (1.0 - wet) * (1.0 - b_grass);
-		n = normalize(n + vec3(g.x, 0.0, g.y) * 0.07 * (1.0 - b_grass * 0.6));
+		n = normalize(n + vec3(g.x, 0.0, g.y) * 0.07 * (1.0 - b_grass * 0.6) * (1.0 + mudk * 1.5));
 		float rim_r = clamp(length(g) * 0.3, 0.0, 1.0) * (1.0 - smoothstep(0.04, 0.3, trk));
-		base *= 1.0 + rim_r * 0.08 * dry_r;
+		base *= 1.0 + rim_r * (0.08 * dry_r + 0.30 * mudk);      // mud squeezed up along the rut
 		float tread = tyre_tread(xz) * trk * (1.0 - zf);
 		base *= 1.0 - tread * 0.16 * (0.4 + 0.6 * dry_r);
 	}
 	trk = max(trk, wear_v.r * 1.1 * (1.0 - in_water));
 	if (trk > 0.0) {
-		base *= 1.0 - trk * vec3(0.30, 0.32, 0.30);
+		base *= 1.0 - trk * vec3(0.30, 0.32, 0.30) * (1.0 + mudk * 0.7);
 	}
 	if (bp.x + bp.y > 0.0) {
 		float dry = (1.0 - wet) * (1.0 - b_grass);
@@ -422,7 +496,11 @@ void fragment() {
 		// the ground it pushed aside: loose dry sand paler, nothing in grass
 		base *= 1.0 + bp.y * 0.05 * dry * (1.0 - b_grass);
 		// and the print is real relief: its walls take the sun (one wall lit, the other in shade)
-		n = normalize(n - vec3(bp.z, 0.0, bp.w) * 0.017 * (1.0 - b_grass * 0.6));
+		n = normalize(n - vec3(bp.z, 0.0, bp.w) * 0.017 * (1.0 - b_grass * 0.6) * (1.0 + mudk * 1.6));
+		if (mudk > 0.0) {
+			base *= 1.0 - bp.x * 0.22 * mudk;
+			base *= 1.0 + bp.y * 0.24 * mudk;                 // the ridge squeezed up round the boot
+		}
 	}
 	// V3 drama: the wind ripples are real relief, so a low sun rakes them into light and shadow lines (sand only)
 	float sandk = (1.0 - rk) * (1.0 - smoothstep(0.25, 0.75, k.r)) * smoothstep(31.0, 35.0, sq) * (1.0 - wet) * detail;
@@ -445,6 +523,17 @@ void fragment() {
 	// (and the slopes turned from a low sun are filled in the same way: dune backs no longer go near black)
 	o = mix(o, paint_light_dir(base, normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.7)), vis, normalize(sun_dir + vec3(0.0, 0.35, 0.0))) * cao, low_fill);
 	o += vec3(1.0, 0.70, 0.36) * lens * pad_lit * 1.4;
+	// wet mud shines: flat patches of sky in it, and water standing in the prints
+	if (mud_wet > 0.0) {
+		// small puddles: a dark wet rim, brown water, a stepped patch of sky in the middle
+		float pn = px_noise(xz / 0.75 + 71.0) * 0.7 + px_noise(xz / 0.28 + 11.0) * 0.3;
+		float pd2 = smoothstep(0.60, 0.72, pn) * step(0.5, mud_wet);
+		float prt = smoothstep(0.55, 0.8, bp.x) * mud_wet;
+		o *= 1.0 - 0.22 * step(0.04, pd2) * (1.0 - step(0.3, pd2));
+		vec3 skm = mix(sky_color.rgb, sun_color.rgb, 0.35) * vec3(0.66, 0.64, 0.58);
+		float shine = max(step(0.3, pd2) * 0.30 + step(0.75, pd2) * 0.26, prt * 0.34) * (0.55 + 0.45 * vis);
+		o = mix(o, skm, shine);
+	}
 	// water (phase 2 round 4): a creek you can see into and that mirrors its banks.
 	//  depth bands  - the bed shows through the shallows (tinted teal), deeper water darkens in a few stepped bands
 	//                 with dithered edges, like painted pixel water
@@ -492,12 +581,15 @@ void fragment() {
 		float tt = 0.6;
 		for (int i = 0; i < 14; i++) {
 			vec3 q = o0 + R * tt;
-			float land = height(q.xz);
+			float land = land_h_quick(q.xz);
 			float top = land;
 			if (hf_mode > 0.5) {
 				vec2 uv = (q.xz - hf_rect.xy) / hf_rect.z;
 				if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
-					vec2 tr = texture(hf_top, uv).rg;
+					// (a texel, never a blend: the height sits in two bytes, and blending them at the square's edge drew a
+					// dark line across the lake)
+					ivec2 mts = textureSize(hf_top, 0);
+					vec2 tr = texelFetch(hf_top, clamp(ivec2(uv * vec2(mts)), ivec2(0), mts - 1), 0).rg;
 					if (tr.r + tr.g > 0.0) {
 						top = max(top, hf_dec(tr));
 					}
@@ -527,6 +619,22 @@ void fragment() {
 		float sg = pow(max(0.0, dot(r, sun_dir)), 10.0) * vis;
 		float gl = step(0.955, px_hash(floor(xz * 5.0) + floor(t * 7.0) * 13.1));
 		wc += sun_color.rgb * sg * gl * 1.6 + sun_color.rgb * pow(max(0.0, dot(r, sun_dir)), 60.0) * vis * 0.6;
+		// rings where someone wades or swims: short broken arcs that spread, ride down with the current and go
+		for (int i = 0; i < 8; i++) {
+			if (i >= ring_n) break;
+			vec4 rg = ring_p[i];
+			vec2 rq = xz - rg.xy - fl * rg.z * 0.35 * step(k.g * 2.0, 1.0);
+			float rd = length(rq);
+			float rr = 0.28 + rg.z * 0.62;
+			if (abs(rd - rr) < 0.16) {
+				float an = atan(rq.y, rq.x) * 2.55;
+				float seg = px_hash(vec2(floor(an) + 7.0, floor(rg.x * 3.0) + floor(rg.y * 5.0)));
+				float keep = step(0.18 + rg.z * 0.28, seg * (0.55 + 0.45 * rg.w)) * step(0.14, fract(an)) * step(fract(an), 0.86);
+				rr += (seg - 0.5) * 0.10;
+				wc = mix(wc, skyr * 1.12 + vec3(0.07), step(abs(rd - rr), 0.035) * keep * 0.55);
+				wc *= 1.0 - step(abs(rd - rr + 0.075), 0.035) * keep * 0.20;
+			}
+		}
 		for (int i = 0; i < 16; i++) {
 			if (i >= glow_n) break;
 			vec3 tl = glow_p[i].xyz - wpos;
@@ -566,12 +674,11 @@ void fragment() {
 			float top = tr.r + tr.g > 0.0 ? hf_dec(tr) : -100.0;
 			if (top >= p.y) {
 				cp = vec3(p.x, top, p.z);
-				ch = top - height(p.xz);
+				ch = top - land_h_quick(p.xz);
 				break;
 			}
 		}
-		vec2 kc = (cp.xz - rect.xy) / rect.zw;
-		float fk = ch > 3.5 ? smoothstep(0.3, 0.45, texture(kmap, kc).r) : 0.0;
+		float fk = ch > 3.5 ? smoothstep(0.3, 0.45, land_k(cp.xz).r) : 0.0;
 		if (fk > 0.0) {
 			vec2 uvc = (cp.xz - hf_rect.xy) / hf_rect.z;
 			ivec2 ti = ivec2(uvc * vec2(hts));
@@ -610,7 +717,7 @@ void fragment() {
 		float out_k = px_lod.w > 0.0 ? max(max(smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, distance(q.xz, px_focus.xz)),
 				(1.0 - smoothstep(0.0, 0.12, edge)) * px_lod.x), smoothstep(700.0, 1000.0, px_lod.y)) * far_canopy
 				: (1.0 - smoothstep(0.0, 0.05, edge)) * (fk > 0.0 ? 0.0 : 1.0) * far_canopy * px_lod.x;
-		vec4 kq = out_k > 0.0 ? texture(kmap, (q.xz - rect.xy) / rect.zw) : vec4(0.0);
+		vec4 kq = out_k > 0.0 ? land_k(q.xz) : vec4(0.0);
 		float fr = kq.r;
 		// (no crowns on wet ground by the creek: no trees are placed there either, so none vanish as he comes near)
 		float fq = smoothstep(0.45, 0.62, fr) * (px_lod.w > 0.0 ? 1.0 - smoothstep(0.02, 0.05, kq.g) : 1.0);
@@ -618,7 +725,7 @@ void fragment() {
 		if (fq > 0.0 && grove_thin > 0.0) {
 			// the same groves and glades the trees were placed by (valley_scatter._grove_keeps)
 			float fe = 1.0 - smoothstep(0.55, 0.8, fr);
-			float gv = texture(grove_map, (q.xz - rect.xy) / rect.zw).r;
+			float gv = texture(grove_map, land_grove_uv(q.xz)).r;
 			gk = mix(1.0, mix(gv, 1.0, fe * 0.6) * mix(0.72, 1.0, fe), grove_thin);
 		}
 		if (fq > 0.0) {

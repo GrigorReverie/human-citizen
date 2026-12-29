@@ -7,6 +7,7 @@ render_mode blend_premul_alpha;
 uniform vec4 glow_p[16];
 uniform vec4 glow_c[16];
 uniform int glow_n = 0;
+uniform float squall = 0.0;               // a gust drives a fourth sheet of streaks in from the side
 
 float h21(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -43,7 +44,7 @@ void fragment() {
 	float al = allowed(p);
 	float h0 = max(p.y - land(p.xz), 0.0);
 	float ground = step(h0, 0.22) * al;
-	vec4 k = textureLod(kmap, (p.xz - rect.xy) / rect.zw, 0.0);
+	vec4 k = land_k(p.xz);
 	vec3 c = vec3(0.0);
 	float a = 0.0;
 	float close = 1.0 - smoothstep(70.0, 130.0, view_m);      // rings and splashes are too small from high up
@@ -120,9 +121,12 @@ void fragment() {
 		float haze = (0.05 + 0.10 * rain) * rain * al;
 		over_(c, a, vec3(0.60, 0.66, 0.72) * day_k, haze);
 		vec2 g = floor((pv.xy - (VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy) / px + 0.5);
-		for (int i = 0; i < 3; i++) {
-			float fi = float(i);
-			float lean = 0.13 + 0.03 * fi;
+		for (int i = 0; i < 4; i++) {
+			if (i == 3 && squall < 0.02) {
+				break;
+			}
+			float fi = i == 3 ? 1.5 : float(i);
+			float lean = i == 3 ? 0.62 : 0.13 + 0.03 * fi;
 			float w = 5.0 + 3.0 * fi;
 			float xx = g.x + floor(g.y * -lean);
 			float lane = floor(xx / w);
@@ -132,7 +136,7 @@ void fragment() {
 			float yy = g.y + st * (300.0 + 90.0 * fi + 60.0 * r1) + r1 * 977.0;
 			float n = floor(yy / per);
 			float r2 = h21(vec2(lane + 0.5, n + fi * 31.0));
-			float hit = step(mod(yy, per), len) * step(abs(mod(xx, w) - floor(r2 * w)), 0.4) * step(r2 * 1.02, rain * (0.95 - 0.2 * fi) + 0.05);
+			float hit = step(mod(yy, per), len) * step(abs(mod(xx, w) - floor(r2 * w)), 0.4) * step(r2 * 1.02, i == 3 ? squall * 0.9 : rain * (0.95 - 0.2 * fi) + 0.05);
 			over_(c, a, mix(vec3(0.74, 0.80, 0.87), vec3(0.88, 0.92, 0.96), fi * 0.5) * max(day_k, vec3(0.42)), hit * (0.20 + 0.10 * fi) * al);
 		}
 	}
