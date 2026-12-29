@@ -143,7 +143,8 @@ FOLK = [  # id, picture, in the order of V3TalkWindow.TOWN_FACES
  ('ama', w(ama, flip=True)), ('lio', w(lio, flip=True)), ('doran', w(doran)), ('teodor', w(teodor)), ('saba', w(saba, flip=True)),
  ('bex', w(saba)), ('oren', w(petr)), ('cass', w(rhea, flip=True)), ('ivo', w(teodor, flip=True)), ('tamsin', w(ama)),
  ('gus', w(halvar, flip=True)), ('yara', w(nadia)), ('kofi', w(doran, flip=True)), ('ansel', w(petr, sk='brown', ha='brown')),
- ('miri', w(senna, flip=True)), ('toby', w(halvar, b='m')), ('lena', w(wenna, flip=True))]
+ ('miri', w(senna, flip=True)), ('toby', w(halvar, b='m')), ('lena', w(wenna, flip=True)),
+ ('niko', w(doran, sk='light', ha='redbrown'))]
 COLS = 8
 if __name__ == '__main__':
     P = Image.new('RGB', (R * COLS, R * ((len(FOLK) + COLS - 1) // COLS)))

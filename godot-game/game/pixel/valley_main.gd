@@ -3112,6 +3112,11 @@ func ui_test_rows() -> Array:
 			for w in [["rain", "Rain", ""], ["pour", "Downpour", "Thunder"], ["fog", "Fog", ""], ["0", "Light sandstorm", ""], ["1", "Heavy sandstorm", "Usual"], ["2", "Blackout sandstorm", "Rare"]]:
 				rows.append({"id": "t_storm=" + w[0], "label": "      " + w[1], "value": w[2], "icon": ""})
 			rows.append({"id": "t_storm=off", "label": "      Clear it", "value": "", "icon": ""})
+	if pl != null and pl.on("ideas"):
+		rows.append({"id": "t_idea", "label": "Crew problem", "value": "", "icon": "crew"})
+		if _you_open == "t_idea":
+			rows.append({"id": "t_idea=door", "label": "      Depot door", "value": "", "icon": ""})
+			rows.append({"id": "t_idea=pump", "label": "      Water pump", "value": "", "icon": ""})
 	if pl != null and pl.get("story") != null:
 		rows.append({"id": "t_skills", "label": "Your traits and skills", "value": "", "icon": "you"})
 		if _you_open == "t_skills":
@@ -3147,6 +3152,10 @@ func ui_device_press(id: String) -> void:
 		storm.ask(id.substr(8))
 		_you_open = ""
 		return
+	if id.begins_with("t_idea="):
+		play.note(play.press("idea_test:" + id.substr(7)))
+		_you_open = ""
+		return
 	if id.begins_with("t_skill="):              # a tap = one better, from the best back to the least
 		var sk := id.substr(8)
 		play.story.lvl[sk] = int(play.story.lvl[sk]) % V3Story.LEVEL_MAX + 1
@@ -3154,7 +3163,7 @@ func ui_device_press(id: String) -> void:
 	if id == "t_talks":
 		hud.toast(play.story.try_out(), 5.0)
 		return
-	if id in ["t_time", "c_alt", "t_storm", "t_skills"]:
+	if id in ["t_time", "c_alt", "t_storm", "t_idea", "t_skills"]:
 		_you_open = "" if _you_open == id else id
 		return
 	if id.begins_with("radio_"):
@@ -3263,6 +3272,9 @@ func convo_say(id: String, line := "") -> void:
 	var head := id.split(":")[0]
 	if head == "bye":
 		hud.close_convo()
+		return
+	if not hud.talking() and play.on("ideas") and play.ideas.of_person(pr["id"]) != "":      # something is wrong: that first
+		play.press("idea:" + play.ideas.of_person(pr["id"]))
 		return
 	var node: Node3D = play.people.node_of(pr)
 	var fresh: bool = not hud.talking()

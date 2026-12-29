@@ -45,6 +45,7 @@ var world: V3World
 var combat: V3Combat
 var story: V3Story             ## conversations with something at stake, the captain's traits and skills (12-29)
 var roles: V3Roles             ## the crew's roles: who patches him up, reads tracks, carries the hurt (12-21)
+var ideas: V3Ideas             ## problems in town and the crew's plans for them (12-29)
 var cave: V3Cave
 var props: V3Props
 var cargo: V3Cargo
@@ -62,7 +63,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas"]
 var off := {}
 
 
@@ -146,6 +147,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	story = V3Story.new()
 	add_child(story)
 	story.setup(m, self)
+	ideas = V3Ideas.new()
+	add_child(ideas)
+	ideas.setup(m, self)
 	black_box = V3BlackBox.new()
 	black_box.play = self
 	add_child(black_box)
@@ -167,6 +171,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("cargo", cargo.save_state, cargo.load_state)
 	save.register("roles", roles.save_state, roles.load_state)
 	save.register("story", story.save_state, story.load_state)
+	save.register("ideas", ideas.save_state, ideas.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
@@ -395,6 +400,8 @@ func markers() -> Array:
 		out.append_array(cave.markers())
 	if on("combat"):
 		out.append_array(combat.markers())
+	if on("ideas"):
+		out.append_array(ideas.markers())
 	for pr in (people.near(6.0) if on("people") else []):
 		out.append({"key": "person_" + pr["id"], "pos": people.pos_of(pr) + Vector3(0, 2.0, 0), "icon": "talk",
 			"r": V3People.TALK_R, "items": people.items_for(pr) + (body.trade_items(pr) if on("body") else []), "name": pr["name"], "role": pr["role"], "node": people.node_of(pr)})
@@ -664,6 +671,8 @@ func press(id: String) -> String:
 		return crew.press(id)
 	if id.begins_with("cargo_"):
 		return cargo.press(id)
+	if id.begins_with("idea"):
+		return ideas.press(id)
 	if id.begins_with("role_"):
 		return roles.press(id)
 	var head := id.split(":")[0]

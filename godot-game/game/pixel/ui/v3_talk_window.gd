@@ -29,7 +29,7 @@ const FACE := 76.0
 const CREW_FACES := ["kaia", "rook", "mira", "odile", "sefu", "ama", "toby", "wenna"]      # v3_faces_crew.png, 40 x 40 each
 ## v3_faces_town.png, 84 x 84 each, 8 in a row (made by tools/v3_faces/folk.py; run it again when their clothes change)
 const TOWN_FACES := ["juno", "rhea", "ruk", "marlo", "nadia", "halvar", "senna", "wenna", "petr", "ama", "lio", "doran", "teodor", "saba",
-	"bex", "oren", "cass", "ivo", "tamsin", "gus", "yara", "kofi", "ansel", "miri", "toby", "lena"]
+	"bex", "oren", "cass", "ivo", "tamsin", "gus", "yara", "kofi", "ansel", "miri", "toby", "lena", "niko"]
 const SPEAK_CPS := 95.0
 
 var hud
