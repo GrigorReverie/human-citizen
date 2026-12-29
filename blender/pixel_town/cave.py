@@ -273,9 +273,9 @@ def strata_mat(b):
     return m
 
 
-def _boulder(b, x, y, z, s, col, seed):
+def _boulder(b, x, y, z, s, col, seed, tall=0.85):
     """a fallen block of the cave's own rock: flat broken faces, worn edges (the round 7 ones read as low-poly balls)"""
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=s, location=(x, y, z + s * 0.5))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=s, location=(x, y, z + s * (tall - 0.35)))
     ob = bpy.context.object
     rng = np.random.RandomState(seed)
     n = rng.normal(size=(13, 3))
@@ -286,7 +286,7 @@ def _boulder(b, x, y, z, s, col, seed):
         k = min(1.0, float(np.min(np.where(n @ d > 0.05, cut / np.maximum(n @ d, 0.05), 9.0))))
         g = 0.03 * math.sin(d[0] * 9 + seed) * math.sin(d[1] * 11) + 0.02 * math.sin(d[2] * 17 + d[0] * 13)
         v.co = Vector(d * s * (k * 1.08 + g))
-    ob.scale = (1.0, rng.uniform(0.85, 1.15), 0.85)
+    ob.scale = (1.0, rng.uniform(0.85, 1.15), tall)
     ob.data.materials.append(b.m("rock%s" % str(col), col))
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(28))
     C.attach(ob, b.root)
@@ -694,7 +694,8 @@ def in_cave(b, s):
               stal if i % 3 else stal2, 300 + i)
     for k, bl in enumerate(BLOCKS[4:12]):                     # the boulders
         x, y, r = bl[1], bl[2], bl[3]
-        _boulder(b, x, y, fz(x, y) - 0.1, r * 1.15, (0.50, 0.41, 0.32), 600 + k)
+        low = k == 4                                           # the one in front of the crystals lies flat
+        _boulder(b, x, y, fz(x, y) - 0.1, r * (0.95 if low else 1.15), (0.50, 0.41, 0.32), 600 + k, 0.45 if low else 0.85)
         for j in range(4):                                     # chips round its foot
             a2 = rng.uniform(0, 6.28)
             xx, yy = x + math.cos(a2) * (r + 0.25), y + math.sin(a2) * (r + 0.25)
@@ -785,11 +786,26 @@ def _round8_props(b, fz, rng, on_floor):
               int(abs(x * 37 + y * 11)))
 
     def arrow(x, y, z, ang):
-        """a red arrow painted on the rock, pointing ang (radians, 0 = east) along the wall"""
-        for (dx, dz, w, h) in ((0.0, 0.0, 0.9, 0.12), (0.35, 0.18, 0.12, 0.45), (0.35, -0.18, 0.12, 0.45)):
-            ob = b.box((x + math.cos(ang) * dx * 0.9, y + math.sin(ang) * dx * 0.9, z + dz), (w, 0.03, h), paint, rot=ang)
-            if dx != 0.0:
-                ob.rotation_euler = (0.0, math.radians(45 if dz > 0 else -45) * (1 if math.cos(ang) >= 0 else -1), ang)
+        """a red arrow painted on the rock, pointing ang (radians, 0 = east) along the wall. Dabs of old paint laid on the
+        rock face itself (found by looking north-east, as the picture does), so a bulge never swallows it"""
+        dg = bpy.context.evaluated_depsgraph_get()
+        ax, ay = math.cos(ang), math.sin(ang)
+        look = Vector((0.7071, 0.7071, 0.0))
+        dabs = [(-0.45 + 0.9 * k / 9.0, 0.0) for k in range(10)]
+        for k in range(1, 5):                                  # the head: two strokes back from the tip
+            dabs += [(0.45 - 0.085 * k, 0.085 * k), (0.45 - 0.085 * k, -0.085 * k)]
+        hits = 0
+        for i, (u, w) in enumerate(dabs):
+            if i in (3, 13):                                   # flaked off
+                continue
+            at = Vector((x + ax * u, y + ay * u, z + w))
+            hit, loc, nor, _i, _o, _m = bpy.context.scene.ray_cast(dg, at - look * 2.4, look, distance=5.0)
+            if not hit:
+                continue
+            hits += 1
+            ob = b.box(tuple(loc - look * 0.02), (0.15, 0.05, 0.13), paint, rot=math.radians(-45))
+            ob.rotation_euler = (0.0, 0.0, math.atan2(nor.y, nor.x) + math.pi / 2)
+        print("arrow", round(x, 1), round(y, 1), "dabs on rock", hits)
 
     # the two junctions look alike: a broken stalagmite pair off-centre, a small cairn, a red arrow on the back wall.
     # A's arrow points up the passage (right); B's points into its blind crawl (the survey party got lost here too)
