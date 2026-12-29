@@ -64,9 +64,12 @@ func _exit_tree() -> void:
 ## metres of water at a world point: the creek and the seep pool; 0 on the footbridge (the cave: cave_at)
 func water_at(p: Vector3) -> float:
 	var d: float = main.ground.kinds_at(p.x, p.z).g * 2.0
+	var up := _storm_n("creek_up")           # the river after rain: deeper, and out over its banks (rain_common.gdshaderinc
+	if up > 0.004 and ValleyMap.creek_on(p.x):      # draws the same shape: change both)
+		var w := (1.0 - smoothstep(2.0, 7.5 + 2.0 * sin(p.x * 0.03) + up * 9.0, absf(p.z - ValleyMap.creek_z(p.x)))) * (0.9 + up)
+		d = maxf(d, w)
 	if d <= 0.0:
 		return 0.0
-	d += _storm_n("creek_up")                # the river after rain
 	if main.scatter != null and not is_nan(main.scatter.deck_y(p.x, p.z)):
 		return 0.0
 	return d
@@ -253,7 +256,12 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 		cs.soak_line(s["line"], s["wet"], s["dirt_h"], s["dirt"], s["rain"])
 	var shiver: bool = float(s["cold"]) > (SHIVER - 0.08 if bool(s["shiver"]) else SHIVER)
 	s["shiver"] = shiver
-	if shiver and cs.weather == &"":
+	# everyone hunches in the rain as he does (his own is the weather's to set); shivering shows over it
+	if not me and rain > 0.3 and cs.weather == &"":
+		cs.weather = &"rain"
+	elif not me and rain < 0.2 and cs.weather == &"rain":
+		cs.weather = &""
+	if shiver and (cs.weather == &"" or cs.weather == &"rain"):
 		cs.weather = &"cold"
 	elif not shiver and cs.weather == &"cold":
 		cs.weather = &""
@@ -417,6 +425,7 @@ func _process(delta: float) -> void:
 	if _seen_t <= 0.0:
 		_seen_t = 0.5
 		CaptainSprite.water_near = CaptainSprite.water_near or _water_close() or _any_cold()
+		CaptainSprite.rain_near = CaptainSprite.rain_near or _storm_n("rain") > 0.02
 		var sk := _storm_n("wet_ground")
 		if absf(sk - _soaked) > 0.01:
 			_soaked = sk
