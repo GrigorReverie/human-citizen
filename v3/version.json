@@ -1,7 +1,7 @@
 {
- "build": "test 12-29 16:57Z b08634d",
- "news": "squad orders fixed, a deeper Lowhollow cave, sound, Find Kesh polished",
- "built": "2026-12-29T17:13:49Z",
+ "build": "test 12-29 17:41Z 56d9b19",
+ "news": "the Mule, rain and fog, conversations, crew plans, camp, a start screen",
+ "built": "2026-12-29T17:47:07Z",
  "js": {
   "size": 279815,
   "parts": [
@@ -19,12 +19,10 @@
   ]
  },
  "pck": {
-  "size": 29485032,
+  "size": 29018584,
   "parts": [
-   "dc4a071eae3eedbb.bin",
-   "e8686140c979adaa.bin",
-   "d9f7acf71a2d0af6.bin",
-   "6ae2f910ac2fd12a.bin",
+   "617a53d2326eb2ff.bin",
+   "f767c0360d6c17c3.bin",
    "8550e3f6c5d5fc58.bin",
    "11c821ad2e98a878.bin",
    "58c59a4f4d76e009.bin",
@@ -32,26 +30,29 @@
    "0ac070ee7fd60adf.bin",
    "16979a09aa3b9b0c.bin",
    "218a1cc4244d6386.bin",
-   "2088bdc4d7b3e89f.bin",
-   "fdc763c5f9ab76de.bin",
+   "f269d7989567a302.bin",
+   "6f5ae54fc54613fa.bin",
    "6acc9d6f6f393328.bin",
-   "03dba8f3753fa7e0.bin",
-   "182d97eae8626d5b.bin",
-   "2a2f227dd2222be7.bin",
-   "3a5230d324ce0f21.bin",
+   "7387781dcd59974c.bin",
+   "7e51eaffa1c239a5.bin",
+   "03f2e9483c8eec29.bin",
+   "a2f9743d6d256f5e.bin",
+   "4b78a548801844e4.bin",
+   "b638c996c95b510d.bin",
    "0b386db3763e8223.bin",
-   "c602e8517bfb8e81.bin",
+   "73939bf810170085.bin",
    "4e17628b2f0a297f.bin",
    "d5444ca2eb95cfae.bin",
-   "346531e55b0f4e57.bin",
-   "e1aedc0c60e651cf.bin",
-   "bb0e3f774b86e709.bin",
-   "18b1ef7fc047ecc3.bin",
-   "afec83e33fc65d08.bin",
-   "2577be8f6684276e.bin",
-   "e604f5910ee58c30.bin",
-   "c142a69d793dadd8.bin",
-   "ffd651c523e34788.bin"
+   "5f555edbc22d70e4.bin",
+   "a8028f2ebcdc8870.bin",
+   "57866eba16772296.bin",
+   "2dc0ef1b06d62d7f.bin",
+   "eba56789f758da09.bin",
+   "1512ae9ef65e0f1d.bin",
+   "ec0507f8f4ec4ac5.bin",
+   "71cefc91d61e0f9b.bin",
+   "5096784e27c8721b.bin",
+   "0c52db5b540fb77a.bin"
   ]
  },
  "packs": {
@@ -71,6 +72,12 @@
    "size": 1116728,
    "parts": [
     "be3a483b63e21c68.bin"
+   ]
+  },
+  "outfit_camp": {
+   "size": 212664,
+   "parts": [
+    "07e67d9cd638e735.bin"
    ]
   },
   "outfit_captain_hurt": {
@@ -247,6 +254,12 @@
     "dc139f8ea99226d9.bin"
    ]
   },
+  "outfit_ship_brask": {
+   "size": 6123780,
+   "parts": [
+    "10bae0458574fd76.bin"
+   ]
+  },
   "outfit_suit": {
    "size": 1171404,
    "parts": [
@@ -267,44 +280,51 @@
   }
  },
  "sizes": {
-  "03dba8f3753fa7e0.bin": 544626,
+  "03f2e9483c8eec29.bin": 1453008,
   "0755fad352a0e9db.bin": 483172,
   "07d5a125f20af151.bin": 1117764,
+  "07e67d9cd638e735.bin": 212664,
   "0ac070ee7fd60adf.bin": 2667434,
   "0b1bf0fca76a5332.bin": 522884,
   "0b386db3763e8223.bin": 1725200,
+  "0c52db5b540fb77a.bin": 158888,
   "0d8c212f5a575b5e.bin": 2097152,
+  "10bae0458574fd76.bin": 6123780,
   "11c821ad2e98a878.bin": 530606,
   "11d6dcd0e557ea29.bin": 1370964,
+  "1512ae9ef65e0f1d.bin": 529977,
   "16979a09aa3b9b0c.bin": 703494,
   "16b715f376110733.bin": 456916,
   "17a20d99e18f4dd4.bin": 1286744,
-  "182d97eae8626d5b.bin": 712886,
-  "18b1ef7fc047ecc3.bin": 576845,
   "1dc618d618e1dab2.bin": 402104,
-  "2088bdc4d7b3e89f.bin": 596976,
   "218a1cc4244d6386.bin": 1260072,
-  "2577be8f6684276e.bin": 534770,
-  "2a2f227dd2222be7.bin": 530396,
-  "346531e55b0f4e57.bin": 573754,
-  "3a5230d324ce0f21.bin": 1073822,
+  "2dc0ef1b06d62d7f.bin": 544602,
   "4251a947784b65cd.bin": 1124724,
   "4687d068aa98ad16.bin": 481880,
   "47f2128a9f90c08b.bin": 467672,
   "4afd625e88fd3ff9.bin": 1341984,
+  "4b78a548801844e4.bin": 779198,
   "4e17628b2f0a297f.bin": 546190,
   "4f05460a1f6d0487.bin": 1134748,
+  "5096784e27c8721b.bin": 263967,
   "513d6e96704c137b.bin": 5572780,
+  "57866eba16772296.bin": 556481,
   "57b76415c5a2ac9b.bin": 496468,
   "58c59a4f4d76e009.bin": 686956,
   "5de808a6fe86eeaf.bin": 1289572,
+  "5f555edbc22d70e4.bin": 574602,
+  "617a53d2326eb2ff.bin": 620774,
   "68586d6daafc93c6.bin": 279815,
   "6acc9d6f6f393328.bin": 807206,
-  "6ae2f910ac2fd12a.bin": 1667164,
+  "6f5ae54fc54613fa.bin": 738322,
   "6fe562b0ca0b2e8f.bin": 1136768,
+  "71cefc91d61e0f9b.bin": 535607,
+  "7387781dcd59974c.bin": 1629454,
+  "73939bf810170085.bin": 1449856,
   "744d1d5564f5ab83.bin": 486584,
   "761ea47181ca9c70.bin": 1818200,
   "7af0b084183155c9.bin": 473648,
+  "7e51eaffa1c239a5.bin": 2168548,
   "7fda79c15aa78a13.bin": 490488,
   "8494729806383c7d.bin": 1101532,
   "84fed0388560e3bc.bin": 494100,
@@ -313,33 +333,29 @@
   "951a4ce533b61c72.bin": 511888,
   "97d9c13ec421f5b6.bin": 999980,
   "9954f31f43b6e85a.bin": 1035356,
+  "a2f9743d6d256f5e.bin": 774496,
+  "a8028f2ebcdc8870.bin": 591829,
   "adccb073cca2397c.bin": 1166380,
   "aeb3d474e9b247e7.bin": 477908,
-  "afec83e33fc65d08.bin": 639835,
+  "b638c996c95b510d.bin": 1101282,
   "b72c33168970a0c7.bin": 1155360,
   "b9fe654895b814b5.bin": 2097152,
-  "bb0e3f774b86e709.bin": 534689,
   "be3a483b63e21c68.bin": 1116728,
-  "c142a69d793dadd8.bin": 546170,
   "c1ff7547617b4f54.bin": 1665892,
   "c54990b79641f9ff.bin": 2097152,
-  "c602e8517bfb8e81.bin": 1321120,
   "d5444ca2eb95cfae.bin": 840736,
-  "d9f7acf71a2d0af6.bin": 1701252,
   "dc139f8ea99226d9.bin": 990864,
-  "dc4a071eae3eedbb.bin": 527428,
-  "e1aedc0c60e651cf.bin": 533973,
   "e1df8bc65f8eba96.bin": 412244,
   "e5644bd273363063.bin": 1907488,
-  "e604f5910ee58c30.bin": 544142,
   "e6901922f031eee2.bin": 1092132,
-  "e8686140c979adaa.bin": 3256140,
+  "eba56789f758da09.bin": 560130,
+  "ec0507f8f4ec4ac5.bin": 540215,
   "eccc084c56477747.bin": 2097152,
   "ed59db493d73e700.bin": 1653760,
   "efb7e738fe5ff121.bin": 1010180,
-  "fdc763c5f9ab76de.bin": 611594,
-  "ffd651c523e34788.bin": 154936
+  "f269d7989567a302.bin": 615000,
+  "f767c0360d6c17c3.bin": 529834
  },
- "total": 77062535,
- "version": "c8c0dbdc24"
+ "total": 82932531,
+ "version": "68f217f253"
 }
