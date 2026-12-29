@@ -1,0 +1,36 @@
+{
+ "species": "grazer",
+ "cw": 64,
+ "ch": 62,
+ "m_per_px": 0.05,
+ "anchor_px": 15,
+ "hgt": 2.4,
+ "rows": "captain: row = round(atan2(-d.right, -d.fwd) / 45 deg) mod 8",
+ "moves": {
+  "idle": [
+   0,
+   4,
+   3,
+   "pingpong"
+  ],
+  "walk": [
+   4,
+   8,
+   9,
+   "loop"
+  ],
+  "graze": [
+   12,
+   6,
+   4,
+   "loop"
+  ],
+  "flee": [
+   18,
+   6,
+   14,
+   "loop"
+  ]
+ },
+ "source": "blender 5.3.1 (cloud bpy): blender/pixel_critters/critters.py"
+}

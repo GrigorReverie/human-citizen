@@ -2,12 +2,24 @@ class_name FrameCap
 extends Node
 ## Quick FPS win 1 (2026-12-18, Grigor: "steady 30 fps"): on phones the picture is drawn at most 30 times a second.
 ## The game logic keeps running every frame (smooth movement, input), only the drawing is skipped on the frames in between,
-## so a 60 Hz phone draws every other frame and a 120 Hz phone every fourth. Engine.max_fps does nothing in a web page
-## (the browser sets the pace), so this switches the render loop off for the frames that are not needed.
+## so a 60 Hz phone draws every other frame and a 120 Hz phone every fourth. (12-19: Engine.max_fps DOES work on the web,
+## the whole main loop then runs at the cap, see setup) and this also switches the render loop off between drawn frames.
 ## Phones: on by default. Link option fps=N sets another cap (fps=0 = off, e.g. fps=30 to try it on a computer).
 ## Tests and headless runs: never capped unless fps=N is given.
 ## The quality governor reads `render_dt` (seconds between two DRAWN frames) so it still sees the real picture speed.
 
+## Speed round 1 (Grigor 12-18, pixel art for FPS): when nothing moves (no touch, the camera and the captain still, not
+## flying) the picture is drawn 20 times a second instead of 30. At art-pixel size the slow things that still move then
+## (swaying plants, drifting dust, a breathing captain) shift less than one art pixel per frame, so the picture looks the
+## same and the phone does a third less drawing while he stands and looks. Any touch, step or camera move brings 30 back
+## at once. Link option idle=0 turns it off, idle=N sets the idle rate.
+const IDLE_FPS := 20.0
+const IDLE_AFTER := 0.8            # s of calm before the idle rate starts
+static var idle := false            # true while the idle rate is on (the quality governor does not judge these frames)
+static var idle_fps := IDLE_FPS
+var main: Node
+var _calm := 0.0
+var _cam_key := Vector4.ZERO
 static var render_dt := 0.033      # seconds between the last two drawn frames
 static var drawn := 0              # counts drawn frames
 static var cap_fps := 0.0          # 0 = off
@@ -24,20 +36,75 @@ var _acc := 0.0
 var _last_draw_t := 0.0
 
 
-func setup(opt: String, phone: bool) -> void:
+func setup(opt: String, phone: bool, m: Node = null, idle_opt := "") -> void:
+	main = m
+	idle = false
+	if idle_opt != "" and idle_opt.is_valid_float():
+		idle_fps = maxf(float(idle_opt), 0.0)
 	if opt != "" and opt.is_valid_float():
 		cap_fps = maxf(float(opt), 0.0)
 	elif (phone or (OS.has_feature("web") and DisplayServer.is_touchscreen_available())) and DisplayServer.get_name() != "headless":
 		cap_fps = 30.0
 	if cap_fps <= 0.0:
 		set_process(false)
+	elif OS.has_feature("web"):
+		# V3 heat fix (Grigor 12-19 "my phone got really hot"): the web build DOES honour Engine.max_fps (web_main.cpp
+		# skips whole main-loop iterations), so the game logic now also runs only 30 (idle: 20) times a second instead
+		# of the phone's 60/120 Hz: about half (or a quarter) of the CPU work, not just the drawing
+		Engine.max_fps = int(cap_fps)
 	process_priority = 1000          # after everything else, so the choice holds for this frame's draw
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventKey \
+			or (event is InputEventMouseMotion and event.button_mask != 0):
+		_wake()
+
+
+func _wake() -> void:
+	_calm = 0.0
+	if idle:
+		idle = false
+		_acc = 1.0                     # draw this frame
+
+
+## calm = nothing he would see move by a whole art pixel: no touch, camera still, captain still, not flying
+func _tend_idle(delta: float) -> void:
+	if idle_fps <= 0.0 or idle_fps >= cap_fps or main == null:
+		idle = false
+		return
+	var moving := Input.is_anything_pressed()
+	var rig = main.get("rig")
+	if rig != null and rig.camera != null:
+		var p: Vector3 = rig.camera.global_position
+		var k := Vector4(p.x, p.y, p.z, rig.camera.size)
+		if not k.is_equal_approx(_cam_key):
+			moving = true
+		_cam_key = k
+	var cap = main.get("captain")
+	if cap != null and cap is CharacterBody3D and (cap as CharacterBody3D).velocity.length() > 0.05:
+		moving = true
+	var fl = main.get("flight")
+	if fl != null and fl.get("phase") != null and not (str(fl.phase) in ["parked", "ground"]):
+		moving = true
+	if moving:
+		_wake()
+		return
+	_calm += delta
+	idle = _calm > IDLE_AFTER
+
+
 func _process(delta: float) -> void:
+	# real time: a slowed world (squad Command, Engine.time_scale 0.25) must not slow the picture with it. Scaled
+	# delta drew one frame in four there (Grigor 12-22 22:55Z: "activating the squad commanding mode, the fps drop")
+	delta /= maxf(Engine.time_scale, 0.01)
 	_last_draw_t += delta
 	_acc += delta
-	var step := 1.0 / cap_fps
+	_tend_idle(delta)
+	var want := idle_fps if idle else cap_fps
+	if OS.has_feature("web") and Engine.max_fps != int(want):
+		Engine.max_fps = int(want)
+	var step := 1.0 / want
 	if _acc >= step - 0.0035:
 		_acc = minf(_acc - step, step)   # keep the rhythm, never a backlog
 		if _acc < 0.0:

@@ -1,0 +1,341 @@
+class_name V3Storm
+extends Node
+## Weather round 1 (12-28, Grigor "Put it into the game"): the sandstorm. It builds, peaks and clears on its own:
+## Ines calls it about half a minute ahead, the wall comes down the valley from the northwest (world -z), heavy for
+## a couple of minutes, then it thins out. Now and then (rare) it is a blackout.
+## What it does: everybody's sight shrinks (V3Combat.range_k), Halden's people go indoors (townsfolk.gd), the ship is
+## pushed about low down, lamps come on, sand buries tracks faster, wind is loud (pixel_sound.gd), he leans into it.
+## No storm reaches the forest end, the cave or the room he stands in. While there is no storm nothing is drawn.
+## Links: wx=0 never; storm=0|1|2 start one now (light / heavy / blackout), stormt= seconds already run.
+
+const SPEED := 7.4                  # m/s the wall travels
+const AHEAD := 240.0                # m upwind of him it starts
+const LEVEL := [
+	{"name": "Light", "ext": 0.55, "cut": 0.45, "see": 20.0, "top": 26.0, "hold": 100.0, "wind": 0.7},
+	{"name": "Heavy", "ext": 1.0, "cut": 0.75, "see": 12.5, "top": 38.0, "hold": 150.0, "wind": 1.0},
+	{"name": "Blackout", "ext": 1.7, "cut": 0.89, "see": 7.5, "top": 46.0, "hold": 100.0, "wind": 1.1}]
+const CLEAR_S := 25.0               # it thins out over this long
+const FIRST := Vector2(300, 480)    # s of play before the first one
+const GAP := Vector2(720, 1200)     # s between them
+const BLACKOUT := 0.15              # how often it is a blackout (never the first)
+const EAST := Vector2(1230, 1420)   # it dies out between these x (the forest begins)
+const NOISE := preload("res://pixel/fx/storm_noise.png")
+
+var main: Node3D
+var on := false
+var level := 1
+var t := 0.0                        # s since it was called
+var front := -9999.0                # world z the wall has reached
+var amt := 0.0                      # 1 blowing, fades as it clears
+var wind := 0.0                     # 0..1
+var laid := 0.0                     # fresh sand lying about afterwards
+var auto := true
+var next_in := 400.0
+var count := 0
+var _f0 := 0.0
+var _hold := 150.0
+var _end := INF                     # t when it starts to clear
+var _clock := 0.0
+var _tint: MeshInstance3D
+var _dust: MeshInstance3D
+var _said := {}
+var _grit := 0.0
+var _lee := 0.0
+var _lee_t := 0.0
+var _clear := 1.0
+var _rng := RandomNumberGenerator.new()
+
+
+func setup(m: Node3D) -> void:
+	main = m
+	name = "Storm"
+	_rng.randomize()
+	var o: Dictionary = main.opts
+	# scripted test runs keep clear skies unless they ask for a storm
+	auto = o.get("wx", "0" if get_tree().get_script() != null else "1") != "0"
+	next_in = _rng.randf_range(FIRST.x, FIRST.y)
+	if o.has("storm"):
+		start(int(o["storm"]))
+		skip(float(o.get("stormt", "0")))
+
+
+# ------------------------------------------------------------------ what the rest of the game asks
+## how thick the dust is at a point of the ground, 0..1
+func dust_at(x: float, z: float) -> float:
+	if not on:
+		return 0.0
+	return amt * smoothstep(-3.0, 12.0, front - z) * (1.0 - smoothstep(EAST.x, EAST.y, x))
+
+
+## where the picture's middle is: him, the rover he drives, the ship he flies
+func focus() -> Vector3:
+	var tg: Node3D = main.rig.target if main.rig.target != null else main.captain
+	return tg.global_position
+
+
+func here() -> float:
+	var p := focus()
+	return dust_at(p.x, p.z)
+
+
+## out of it: in a room or the cave
+func inside() -> bool:
+	return main.in_cave_dark or (main.walk_in != null and not main.walk_in.current().is_empty() and main.walk_in.fade > 0.5)
+
+
+## everybody's sight is multiplied by this (raiders, scouts and his own crew alike)
+func sight_k() -> float:
+	if not on:
+		return 1.0
+	var c: Vector3 = main.captain.global_position
+	return 1.0 - float(LEVEL[level]["cut"]) * dust_at(c.x, c.z)
+
+
+## Halden's people stay indoors from a little before the wall arrives until it has thinned out
+func indoors_now(z: float) -> bool:
+	return on and amt > 0.35 and front - z > -110.0
+
+
+## extra darkness for lamps and lit windows, 0..1
+func gloom() -> float:
+	return here() * [0.35, 0.75, 1.0][level]
+
+
+## wind as heard and felt where he is, 0..1
+func wind_here() -> float:
+	if not on:
+		return 0.0
+	return clampf(wind * (0.3 + 0.7 * here()) * float(LEVEL[level]["wind"]), 0.0, 1.0)
+
+
+# ------------------------------------------------------------------ start and stop
+func start(lv: int, dist := AHEAD) -> void:
+	level = clampi(lv, 0, 2)
+	on = true
+	t = 0.0
+	amt = 1.0
+	wind = 0.0
+	_said.clear()
+	_grit = 0.0
+	_f0 = focus().z - dist
+	front = _f0
+	_hold = float(LEVEL[level]["hold"])
+	_end = dist / SPEED + _hold
+	count += 1
+	_make()
+
+
+## run it forward at once (tests, stills, links)
+func skip(s: float) -> void:
+	t += s
+	_clock += s
+	for k in ["warn", "near"]:
+		if s > 5.0:
+			_said[k] = true
+	_state(0.0)
+
+
+func stop() -> void:
+	if on:
+		_end = minf(_end, t)
+
+
+func _over() -> void:
+	on = false
+	amt = 0.0
+	wind = 0.0
+	next_in = _rng.randf_range(GAP.x, GAP.y)
+
+
+func _state(dt: float) -> void:
+	front = _f0 + t * SPEED
+	# he may ride away from the wall for a while; the storm still blows itself out
+	amt = 1.0 - smoothstep(_end, _end + CLEAR_S, t)
+	var arrive := AHEAD / SPEED
+	wind = smoothstep(arrive * 0.35, arrive * 0.9, t) * (1.0 - smoothstep(_end + 4.0, _end + CLEAR_S + 5.0, t))
+
+
+func _process(delta: float) -> void:
+	if main == null or main.rig == null:
+		return
+	delta = minf(delta, 0.1)
+	if not on:
+		if laid > 0.0:
+			laid = maxf(0.0, laid - delta / 90.0)
+			_draw()
+		elif _dust != null and _dust.visible:
+			_dust.visible = false
+			_tint.visible = false
+		if auto:
+			next_in -= delta
+			if next_in <= 0.0:
+				if _may():
+					start(2 if count > 0 and _rng.randf() < BLACKOUT else 1)
+				else:
+					next_in = 20.0
+		return
+	t += delta
+	_clock += delta
+	_state(delta)
+	var d := here()
+	if d > 0.6:
+		laid = minf(1.0, laid + delta / 40.0)
+	var sheltered := inside()
+	# he leans into it, eyes shut to slits (his own weather moves; suits keep their plain walk)
+	if main.cs != null:
+		main.cs.weather = &"dust" if d > 0.45 and not sheltered and _lee < 0.6 else &""
+	if main.trail != null:
+		main.trail.now += delta * 1.4 * d          # tracks fill in about twice as fast
+	_talk(delta, d, sheltered)
+	if t > _end + CLEAR_S + 5.0:
+		_over()
+		if main.cs != null:
+			main.cs.weather = &""
+	_draw()
+
+
+## a storm only comes to the dry end of the valley, never while he is in the cave or taking a photo
+func _may() -> bool:
+	return focus().x < EAST.x - 80.0 and not main.in_cave_dark and main.captain.is_inside_tree()
+
+
+# ------------------------------------------------------------------ what people say (no icons: the pilot warns, he thinks)
+func _talk(delta: float, d: float, sheltered: bool) -> void:
+	var hud = main.hud
+	if hud == null:
+		return
+	var from: String = {"N": "north", "NE": "northeast", "E": "east", "SE": "southeast", "S": "south", "SW": "southwest", "W": "west", "NW": "northwest"}[ValleyMap.dir_word(Vector2(0, -1))]
+	if t > 1.0 and not _said.has("warn"):
+		_said["warn"] = true
+		_ines(["Dust coming in from the %s, Captain. Half a minute." % from,
+			"Sandstorm from the %s, Captain. Half a minute, get to a wall." % from,
+			"That's a black one, %s of us. Half a minute. Get inside, Captain." % from][level])
+	if not _said.has("over") and t > _end + 12.0:
+		_said["over"] = true
+		_ines("It's blowing itself out, Captain.")
+	if not main.captain.visible:
+		return
+	if d > 0.6 and not sheltered:
+		_lee_t -= delta
+		if _lee_t <= 0.0:
+			_lee_t = 0.4
+			_lee = lee_at(main.captain.global_position)
+	else:
+		_lee = 0.0
+	_grit = maxf(0.0, _grit + (delta if d > 0.6 and not sheltered and _lee < 0.5 else -delta * 2.0))
+	if _grit > 14.0 and not _said.has("grit"):
+		_said["grit"] = true
+		_think("Sand everywhere. A wall would help.")
+	if _said.has("grit") and _lee > 0.6 and not _said.has("lee"):
+		_said["lee"] = true
+		_think("Better. The wall takes the wind.")
+	if sheltered and d > 0.5 and not _said.has("in") and not main.in_cave_dark:
+		_said["in"] = true
+		_think("Let it blow over.")
+
+
+func _ines(line: String) -> void:
+	if not main._parked:
+		main.hud.say(main.ship, "Ines", line, 5.0)
+	else:
+		main.hud.toast("Ines: " + line, 5.0)
+
+
+func _think(line: String) -> void:
+	main.hud.say(main.captain, "", line, 3.5, "thought")
+
+
+## something solid just upwind of him (walls, the ship, big rocks): 0..1
+func lee_at(p: Vector3) -> float:
+	for i in 4:
+		var q := p + Vector3(0, 0, -1.5 - 1.6 * i)
+		if main.has_method("_solid") and main._solid(q):
+			return 1.0 - 0.15 * i
+	return 0.0
+
+
+# ------------------------------------------------------------------ flying low in it
+## the push on the ship this frame (m/s), and how much she rocks (rad)
+func gust(p: Vector2, alt: float, delta: float) -> Vector2:
+	var k := dust_at(p.x, p.y) * (1.0 - smoothstep(float(LEVEL[level]["top"]) * 0.8, float(LEVEL[level]["top"]) * 1.5, alt)) if on else 0.0
+	if k <= 0.01:
+		return Vector2.ZERO
+	k *= float(LEVEL[level]["wind"])
+	var a := _clock
+	return Vector2(sin(a * 1.7) * 1.1 + sin(a * 3.1 + 1.0) * 0.8, 0.9 * sin(a * 0.9 + 0.5) + sin(a * 2.3) * 0.9) * k * delta * 2.4
+
+
+func rock(p: Vector2, alt: float) -> float:
+	if not on:
+		return 0.0
+	var k := dust_at(p.x, p.y) * (1.0 - smoothstep(30.0, 60.0, alt)) * float(LEVEL[level]["wind"])
+	return (sin(_clock * 2.1) * 0.6 + sin(_clock * 3.7 + 0.8) * 0.4) * 0.035 * k
+
+
+# ------------------------------------------------------------------ drawing: two full-screen passes on the camera, off when clear
+func _make() -> void:
+	if _dust != null:
+		return
+	var g: PixelGround = main.ground
+	for i in 2:
+		var n := MeshInstance3D.new()
+		n.name = ["StormTint", "StormDust"][i]
+		var q := QuadMesh.new()
+		q.size = Vector2(2, 2)
+		n.mesh = q
+		var m := ShaderMaterial.new()
+		m.shader = load(["res://pixel/fx/storm_tint.gdshader", "res://pixel/fx/storm_dust.gdshader"][i])
+		m.render_priority = 109 + i            # over everything drawn, his ghost (107) too
+		m.set_shader_parameter("noise_tex", NOISE)
+		m.set_shader_parameter("hmap", g.mat.get_shader_parameter("hmap"))
+		m.set_shader_parameter("rect", g.rect)
+		m.set_shader_parameter("hrange", g.hrange)
+		m.set_shader_parameter("east", EAST)
+		n.material_override = m
+		n.extra_cull_margin = 16384.0
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.visible = false
+		main.rig.camera.add_child(n)
+		n.position = Vector3(0, 0, -2)
+		if i == 0:
+			_tint = n
+		else:
+			_dust = n
+
+
+func _draw() -> void:
+	if _dust == null:
+		return
+	var L: Dictionary = LEVEL[level]
+	var c: Vector3 = main.captain.global_position
+	var f := focus()
+	var on_foot: bool = main.captain.visible
+	var showing: bool = (on or laid > 0.0) and f.x < EAST.y + 400.0
+	_dust.visible = showing
+	_tint.visible = showing and on
+	if not showing:
+		return
+	_clear = 1.0
+	# the clear circle grows with the picture when he flies or drives, so the ship can be flown
+	var see: float = float(L["see"]) * (1.0 + 0.35 * _lee)
+	if on_foot:
+		see *= sqrt(clampf(main.rig.camera.size / 50.0, 0.3, 1.0))     # zoomed in, the storm still stands round him
+	else:
+		see *= clampf(main.rig.camera.size / 50.0, 1.0, 5.0)
+	var sun: float = 1.0 - 0.62 * float(main.night)
+	for n in [_tint, _dust]:
+		var m: ShaderMaterial = n.material_override
+		m.set_shader_parameter("st", _clock)
+		m.set_shader_parameter("front", front if on else -9999.0)
+		m.set_shader_parameter("amt", amt)
+		m.set_shader_parameter("windk", wind * float(L["wind"]))
+		m.set_shader_parameter("ext", L["ext"])
+		m.set_shader_parameter("topm", L["top"])
+		m.set_shader_parameter("laid", laid)
+		m.set_shader_parameter("day_k", Vector3(sun, sun, lerpf(sun, 1.0, 0.12 * float(main.night))))
+	var d := _dust.material_override as ShaderMaterial
+	d.set_shader_parameter("him", (c + Vector3(0, 1.1, 0)) if on_foot else f + Vector3(0, 1.5, 0))
+	d.set_shader_parameter("body_at", c if on_foot and not inside() else Vector3(0, -999, 0))
+	d.set_shader_parameter("see", see)
+	d.set_shader_parameter("clear_k", _clear)
+	d.set_shader_parameter("view_m", main.rig.camera.size)
