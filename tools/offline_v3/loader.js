@@ -13,7 +13,10 @@
   const track = (k, v) => { L[k] = v; L.log.push(k); };
   const names = (m) => [...new Set([].concat(m.js.parts, m.wasm.parts, m.pck.parts, ...Object.values(m.packs).map((p) => p.parts)))];
 
-  function toast(t, ms) { const n = $('hcv3-toast'); n.textContent = t; n.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => n.classList.remove('on'), ms || 5000); }
+  // ms 0 = stays until something replaces it; tap = what a tap on it does (without one, taps go through to the game)
+  function toast(t, ms, tap) { const n = $('hcv3-toast'); n.textContent = t; n.classList.add('on'); n.classList.toggle('tap', !!tap); n.onclick = tap || null; clearTimeout(toast.t); if (ms) toast.t = setTimeout(() => n.classList.remove('on', 'tap'), ms); }
+  const when = (m) => { try { return new Date(m.built).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return m.built; } };
+  function status(t) { L.status = t; $('hcv3-ver').textContent = t; }   // also always readable at the foot of the NOTE sheet
   function screen(title, text, share) { $('hcv3-gate').style.display = 'flex'; $('hcv3-title').textContent = title; $('hcv3-text').textContent = text; $('hcv3-steps').style.display = share ? 'block' : 'none'; }
   function bar(f) { $('hcv3-bar').style.display = f == null ? 'none' : 'block'; if (f != null) $('hcv3-fill').style.width = Math.round(100 * f) + '%'; }
   function button(id, text, fn) { const b = $(id); b.style.display = fn ? 'block' : 'none'; b.textContent = text || ''; b.onclick = fn || null; }
@@ -105,19 +108,42 @@
     }
   }
 
-  async function update({ m, cache, fresh }) {
-    await wait(6000);   // the game starts first
-    let next = m;
-    if (!fresh) {
-      try { next = await latest(); } catch (e) { track('update', 'offline'); return; }
-      if (next.version !== m.version) {
-        await download(next, cache);
-        await keep(next, cache);
-        track('update', next.version);
-        toast('A newer version is saved. It plays the next time you open the game.', 7000);
-      } else track('update', 'none');
-    }
-    await prune(cache, [m, next]);
+  // Looks for a newer version, saves it whole, and says so: he may be about to lose his connection. "Saved" is only said
+  // when every piece is on the phone. Runs after a launch, when he comes back to the app and when the network returns.
+  let looking = false, looked = 0, ready = null;   // ready = a newer version saved during this session, waiting for a restart
+  async function look(quiet) {
+    if (looking || !game || !L.saved || (quiet && Date.now() - looked < 60000)) return;
+    looking = true;
+    const { m, cache } = game, have = ready || m;
+    try {
+      let next;
+      try { next = await latest(); } catch (e) {
+        track('update', 'offline'); status('Version of ' + when(have) + '. Saved on this phone.');
+        if (!quiet) toast('Offline: playing the saved version of ' + when(m) + '.', 4000);
+        return;
+      }
+      looked = Date.now();
+      if (next.version !== have.version) {
+        track('update', 'saving');
+        const say = (g, all) => { const p = all ? Math.floor(100 * g / all) : 100, t = 'Saving a newer version: ' + p + '% of ' + mb(all) + '. Keep the game open.'; status(t); toast(t, 0); };
+        try { await download(next, cache, say); await keep(next, cache); } catch (e) {
+          track('update', 'failed: ' + e.message);
+          status('Version of ' + when(have) + '. Saved on this phone. A newer one did not finish saving.');
+          toast('The newer version did not finish saving' + (e.name === 'QuotaExceededError' ? ': the phone is out of space.' : '. It carries on next time you are online.') + ' The saved one still works.', 9000);
+          return;
+        }
+        ready = next; track('update', next.version);
+        await prune(cache, [m, next]);
+      }
+      if (ready) {
+        status('Version of ' + when(ready) + ' is saved on this phone. It plays the next time you open the game.');
+        toast('New version saved for offline' + (ready.news ? ': ' + ready.news : '') + '. Tap here to play it now.', 25000, () => location.reload());
+      } else {
+        track('update', 'none'); status('Version of ' + when(m) + '. Newest, saved on this phone.');
+        if (!quiet) toast('Newest version, saved for offline (' + when(m) + ').', 5000);
+        await prune(cache, [m]);
+      }
+    } finally { looking = false; }
   }
 
   function stream(cache, parts) {
@@ -154,7 +180,7 @@
     L.version = m.version; L.build = m.build;
     const js = await new Response(stream(cache, m.js.parts)).blob();   // the engine script always belongs to the saved engine
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = URL.createObjectURL(new Blob([js], { type: 'text/javascript' })); s.onload = ok; s.onerror = no; document.body.appendChild(s); });
-    screen('Human Citizen V3', 'Starting...'); bar(null); button('hcv3-b1');
+    screen('Human Citizen V3', 'Starting the version of ' + when(m) + '...'); bar(null); button('hcv3-b1');
     const cfg = { args: [], canvasResizePolicy: 2, emscriptenPoolSize: 8, ensureCrossOriginIsolationHeaders: false, executable: 'index', experimentalVK: false,
       fileSizes: { 'index.pck': m.pck.size, 'index.wasm': m.wasm.size }, focusCanvas: true, gdextensionLibs: [], godotPoolSize: 4 };
     window.engine = new Engine(cfg);   // the game's own scripts look for "engine"
@@ -164,9 +190,11 @@
     $('hcv3-gate').style.display = 'none';
     L.saved = !!L.shell && !(await missing(m, cache)).length;
     track('started', true);
-    if (!L.saved) toast('Playing, but this browser could not save it for offline use.', 7000);
-    else if (fresh) toast('Saved on this phone. You can play without a connection now.', 7000);
-    else if (!navigator.onLine) toast('Offline: playing the saved copy.', 3500);
-    update(game).catch((e) => track('update', 'failed: ' + e.message));
+    if (!L.saved) { status('Version of ' + when(m) + '. Not saved: this browser could not keep it.'); toast('Playing, but this browser could not save it for offline use.', 7000); return; }
+    status('Version of ' + when(m) + '. Saved on this phone.');
+    if (fresh) toast('Saved on this phone. You can play without a connection now.', 7000);
+    setTimeout(() => look(fresh), 6000);   // the game starts first
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(true); });   // iOS often resumes the app without reloading it
+    window.addEventListener('online', () => look(true));
   };
 })();

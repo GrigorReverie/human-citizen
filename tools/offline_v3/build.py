@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Build the offline copy of Version 3 (the /v3/ folder of the app site) from the export behind the test link.
-usage: python3 -I tools/offline_v3/build.py <export dir> <note html> <out dir> "<build name>"
+usage: python3 -I tools/offline_v3/build.py <export dir> <note html> <out dir> "<build name>" ["<what is new>"]
   export dir   the "Web Pixel" export: index.pck, index.wasm, index.js, worklets, icons, outfit_*.pck
   note html    a page or file holding the note block between <!--HCFB--> and <!--/HCFB--> (the test link's index.html)
   out dir      v3 at the top of this repository (replaced)
+  what is new  a few words for the "New version saved" line on the phone, such as: the sandstorm
 The game is cut into small content-named pieces, so a phone fetches only what changed."""
 import glob, gzip, hashlib, importlib.util, json, os, re, shutil, sys, time
 
@@ -13,7 +14,7 @@ pp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pp)
 
 
-def main(src, note, out, build):
+def main(src, note, out, build, news=""):
     rd = lambda *p: open(os.path.join(*p), "rb").read()
     shutil.rmtree(out, ignore_errors=True)
     p = os.path.join(out, "p")
@@ -21,7 +22,7 @@ def main(src, note, out, build):
     flat = lambda d: list(range(0, len(d), pp.SLICE)) + [len(d)]
     pck, wasm, js = rd(src, "index.pck"), rd(src, "index.wasm"), rd(src, "index.js")
     wz = gzip.compress(wasm, 9, mtime=0)
-    m = {"build": build, "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    m = {"build": build, "news": news, "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
          "js": {"size": len(js), "parts": pp.split(js, flat(js), p, ".bin")},
          "wasm": {"size": len(wasm), "parts": pp.split(wz, flat(wz), p, ".bin")},
          "pck": {"size": len(pck), "parts": pp.split(pck, pp.cuts(pck), p, ".bin")}, "packs": {}}
@@ -51,4 +52,4 @@ def main(src, note, out, build):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])
