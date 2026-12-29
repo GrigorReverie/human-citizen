@@ -15,6 +15,10 @@ extends Node
 ##   salvage the flight recorder from the wreck past the mesa: SEARCH the wreck, HAND OVER to Juno.
 ##   find    Kesh the surveyor went to the red butte and did not come back: rumours from townsfolk, find her by
 ##           the cave mouth, FOLLOW ME, bring her to Rhea (on foot, in the rover or in the Brask).
+##           Slice run 12-29 (one full job, end to end): she sits by the slot with a hurt leg and asks for the 2209 survey
+##           case down in Lowhollow (V3CaveDeep "cave_survey"); he fetches it or takes her straight home. Rhea pays for
+##           her, Ivo for the case, then she asks for a lift to her camp in the forest clearing (the "lift" job below).
+##   lift    fly Kesh home to Fernhollow: she walks to her fire and stays there; back on the pad the day is summed up.
 ##   survey  a scan of the mesa for the Guild's book: SURVEY at the mesa's foot (or a rover ping that reaches it).
 ## Pay goes to credits (just a number until the economy round) and Halden's standing; the giver's tie grows.
 
@@ -44,7 +48,7 @@ const TEMPLATES := [
 const TEXT := {
 	"haul": "Four crates wait by the cargo netting on Halden pad. Get them to the camp fire in the forest clearing up the creek: carry them aboard, rack them on the rover, or pay the crew.",
 	"salvage": "A hauler came down past the mesa. Its recorder is worth more to the Guild than the hull. Bring it to Juno.",
-	"find": "Kesh went out to the red butte past the end of the road two days ago and has not come back. Ask around. Bring her to Rhea.",
+	"find": "Kesh the surveyor went out two days ago and has not come back. Ask round town where she was headed. The rover is quickest. Bring her to Rhea on the road.",
 	"survey": "The Guild's book wants a fresh scan of the mesa on the north rim. Stand at its foot and run the survey.",
 }
 const PITCH := {
@@ -54,11 +58,25 @@ const PITCH := {
 	"ivo": "The board has a survey that suits you. A scan of the mesa, nothing more.",
 }
 const RUMOURS := {
-	"lio": ["Kesh? Took the road east two days back. Said something about cold air coming out of the butte."],
+	"lio": ["Kesh? Took the road out two days back, past where it ends. Said something about cold air coming out of the red butte."],
 	"nadia": ["Saw a lamp out by the red butte last night. Nobody lives out there."],
-	"marlo": ["Kesh always talked about that slot in the butte. Never had the sense to take a rope."],
-	"halvar": ["If Kesh went to the butte she followed the cairns. Past the end of the road, the stones lead you in."],
+	"marlo": ["Kesh always talked about that slot in the red butte. Never had the sense to take a rope."],
+	"halvar": ["If Kesh went to the red butte she followed the cairns. Past the end of the road, the stones lead you in."],
 }
+const RHEA_LAST := "She signed out for the red butte. Follow the road till it quits, then the cairns. Bring her back to me."
+## what Kesh says on the way (the drive back had nothing in it): seconds aboard -> line
+const RIDE_CASE := [[7.0, "Two days I sat by that slot, listening to water I couldn't see."],
+	[24.0, "I read their log. 'Went on through the water. Back by dark.' Nobody ever went to look."],
+	[44.0, "Halden says we were the first out here. That case says different."]]
+const RIDE_NONE := [[7.0, "Two days I sat by that slot. I'd stopped looking at the road."],
+	[24.0, "The old survey's case is still down there, below the ledge. Ivo would pay for it, if you ever go back."]]
+const RIDE_LIFT := [[8.0, "Three years I've walked this valley. Never saw it from up here."],
+	[26.0, "Look for smoke by the trees. If it's there, somebody kept my fire in."]]
+const LIFT_PAY := 200
+const CASE := "survey"
+const BOARD_R := 7.0            ## she is aboard once she is this close to the rover (or the ship's ramp)
+const WAIT_R := 60.0            ## he is further off than this: she sits down and waits for him
+const HOME_R := 48.0            ## this close to her fire she walks to it by herself
 
 var main: Node3D
 var play: Node
@@ -71,12 +89,20 @@ var _slot := -1
 var _was_parked := true
 var kesh: Dictionary = {}       ## the lost surveyor while a find job runs: {node, cs, state: lost|follow|aboard|home}
 var _rng := RandomNumberGenerator.new()
+var heard := false              ## somebody told him where Kesh went (then the map has a rough ring there)
+var run := {}                   ## the run being played: {cr: earned so far, home: true once Kesh is at her fire}
+var _ride_t := 0.0
+var _ride_n := 0
+var _call_cd := 0.0
+var _offer_t := -1.0            ## seconds till Kesh asks for the lift
 
 
 func setup(m: Node3D, p: Node) -> void:
 	main = m
 	play = p
 	name = "Jobs"
+	if play.get("people") != null:
+		play.people.said.connect(_on_said)
 
 
 func game_hours() -> float:
@@ -147,6 +173,9 @@ func accept(i: int) -> String:
 	if active["kind"] == "find":
 		_start_find()
 	play.note("Job taken: %s." % active["title"])
+	if active["kind"] == "find":
+		run = {"cr": 0}
+		_crew_say(["Rook", "Kaia"], ["Road, then the cairns. I'll get us there quicker than your boots will.", "Somebody in town saw her go. Let's ask before we drive."])
 	return active["title"]
 
 
@@ -162,7 +191,9 @@ func abandon() -> String:
 		return ""
 	var t: String = active["title"]
 	if active["kind"] == "find":
-		_end_find(false)
+		_end_find()
+	if active["kind"] == "lift" and not kesh.is_empty():
+		kesh["state"] = "town"
 	if active["kind"] == "haul":
 		play.cargo.clear()
 	active = {}
@@ -180,12 +211,13 @@ func _pay(extra_note := "") -> String:
 		pay = int(pay * 0.75)
 		extra_note += " One crate cracked."
 	credits += pay
+	run["cr"] = int(run.get("cr", 0)) + pay
 	standing = minf(100.0, standing + 4.0)
 	done_count += 1
 	var ppl = play.get("people")
 	if ppl != null:
 		ppl.town_deed(active["giver"])
-	var t := "Paid %d cr for %s.%s" % [pay, active["title"], extra_note]
+	var t := "Paid %d cr: %s.%s" % [pay, active["title"], extra_note]
 	active = {}
 	play.note(t)
 	return t
@@ -201,7 +233,9 @@ func status_line() -> String:
 		"salvage":
 			s += " (search the wreck)" if active["stage"] == "go" else " (bring the recorder to Juno)"
 		"find":
-			s += " (ask around, look by the red butte)" if kesh.get("state", "lost") == "lost" else " (bring Kesh to Rhea)"
+			s += " (%s)" % _find_line()
+		"lift":
+			s += " (she's aboard: land in the forest clearing up the creek)" if kesh.get("state", "") == "aboard" else " (take her to the ship, then to the forest clearing up the creek)"
 		"survey":
 			s += " (run the survey at the mesa)"
 	if active["sub"] == "rush":
@@ -210,8 +244,17 @@ func status_line() -> String:
 	return s
 
 
-# ------------------------------------------------------------------ the find job: Kesh by the cave mouth
+# ------------------------------------------------------------------ Kesh
+# state: lost (by the slot, not met) -> wait (met, he is after the case) -> follow <-> aboard -> town (with Rhea, asks for
+# a lift) -> follow / aboard again -> fire (home at her camp, for good)
 func _start_find() -> void:
+	_make_kesh(KESH_AT)
+	_rumours(true)
+
+
+func _make_kesh(at: Vector2) -> void:
+	if not kesh.is_empty():
+		(kesh["node"] as Node3D).queue_free()
 	var n := Node3D.new()
 	n.name = "Kesh"
 	add_child(n)
@@ -224,33 +267,205 @@ func _start_find() -> void:
 	for i in 5:
 		var c: Color = look[i]
 		cs._mat.set_shader_parameter(names[i], Vector4(c.r, c.g, c.b, c.a))
-	n.position = Vector3(KESH_AT.x, main.ground.height_at(KESH_AT.x, KESH_AT.y), KESH_AT.y)
 	cs.facing = Vector2(0.6, 0.8).normalized()
 	cs.health = &"leg"
-	kesh = {"node": n, "cs": cs, "state": "lost", "id": "kesh", "name": "Kesh", "role": "Surveyor", "said": []}
+	kesh = {"node": n, "cs": cs, "state": "lost", "id": "kesh", "name": "Kesh", "role": "Surveyor", "said": [], "asked": []}
+	_put_kesh(at)
+
+
+func _put_kesh(at: Vector2) -> void:
+	(kesh["node"] as Node3D).position = Vector3(at.x, main.ground.height_at(at.x, at.y), at.y)
+
+
+func _rumours(on: bool) -> void:
 	var ppl = play.get("people")
-	if ppl != null:
-		for id in RUMOURS:
+	for id in RUMOURS:
+		if on:
 			ppl.extra_lines[id] = RUMOURS[id]
-
-
-func _end_find(home: bool) -> void:
-	var ppl = play.get("people")
-	if ppl != null:
-		for id in RUMOURS:
+		else:
 			ppl.extra_lines.erase(id)
+	if not on:
+		heard = false
+		play.world.rough.erase("kesh")
+
+
+func _end_find() -> void:
+	_rumours(false)
 	if not kesh.is_empty():
 		(kesh["node"] as Node3D).queue_free()
 	kesh = {}
-	if home:
-		play.flags["kesh_home"] = true
 
 
 func _kesh_say(t: String) -> void:
 	var ppl = play.get("people")
-	if ppl != null and not kesh.is_empty():
-		ppl.log.append(["Kesh", t])
-		ppl.said.emit(kesh["node"], "Kesh", t)
+	if ppl == null or kesh.is_empty():
+		return
+	var who: Node3D = kesh["node"]
+	if kesh["state"] == "aboard":               # her voice comes from what she rides in
+		who = main.rover if main.rover != null and main.rover.aboard else main.get("ship")
+		if who == null:
+			return
+	ppl.log.append(["Kesh", t])
+	ppl.said.emit(who, "Kesh", t)
+
+
+## one of these crew says it, the first who is out near him; lines pair with names
+func _crew_say(names: Array, lines: Array) -> void:
+	for i in names.size():
+		var nd: Node3D = play.crew.node_of(names[i])
+		if nd != null and nd.is_visible_in_tree() and nd.global_position.distance_to(main.captain.global_position) < 40.0:
+			play.crew._say(names[i], lines[i])
+			return
+
+
+## a word about where she went, from anyone, however he asked: now the journal says it too, and the wrist map gets a
+## rough ring (never the spot, nothing in the live view)
+func _on_said(_who: Node3D, _name: String, t: String) -> void:
+	if heard or kesh.get("state", "") != "lost":
+		return
+	if t == RHEA_LAST or RUMOURS.values().any(func(l): return l.has(t)):
+		heard = true
+		play.world.rough_mark("kesh", KESH_AT, "Kesh?")
+		play.note("Kesh was headed for the red butte. There's a rough ring on your map.")
+
+
+func _has_case() -> bool:
+	return play.kit.pack.count(CASE) > 0
+
+
+## the case is still down there (not taken and sold before he ever met her)
+func _case_there() -> bool:
+	return not _has_case() and play.kit.find_ready("cave_survey") and not play.kit.remain.has("cave_survey")
+
+
+func _find_line() -> String:
+	match kesh.get("state", "lost"):
+		"lost":
+			return "past the end of the road, follow the cairns to the red butte" if heard else "ask round town where she went"
+		"wait":
+			return "take the case back to Kesh by the slot" if _has_case() else "the survey case is in Lowhollow, below the ledge past the scree"
+		"aboard":
+			return "Kesh is with you: drive her to Rhea on the Halden road"
+	return "bring Kesh to Rhea on the Halden road"
+
+
+func _kesh_by(pr: Dictionary) -> bool:
+	return kesh.get("state", "") == "follow" and (kesh["node"] as Node3D).global_position.distance_to(play.people.pos_of(pr)) < HAND_R
+
+
+func _want_case() -> String:
+	if kesh.is_empty() or not kesh["state"] in ["lost", "wait"]:
+		return ""
+	_met()
+	kesh["state"] = "wait"
+	_kesh_say("Up the loose slope, there's a ledge with an iron stake. Tie your own rope, not theirs. And don't linger down there, the air's bad.")
+	return ""
+
+
+func _met() -> void:
+	_rumours(false)
+
+
+func _come_along() -> void:
+	if kesh.is_empty() or not kesh["state"] in ["lost", "wait"]:
+		return
+	_met()
+	kesh["state"] = "follow"
+	if _has_case():
+		_kesh_say("You got it. Look at that stencil: Survey three. Give me your arm, Captain. Let's go home.")
+	else:
+		_kesh_say("Thank the stars. My leg's bad, but I can walk if you go slow.")
+
+
+func _kesh_talk() -> String:
+	match kesh["state"]:
+		"wait":
+			return "Up the loose slope to the ledge. Your rope on the iron stake, then straight down to their camp. If you've no rope, a climber left one by the last cairns."
+		"town":
+			return "Rhea's had two cups of tea into me already. I'd sooner be at my own fire."
+		"fire":
+			return ["Sit, if you like. There's always something on the fire.", "I keep thinking about that water. They went on through it.", "Leg's mending. Give it a week and I'll be back in that slot. With a rope."][randi() % 3]
+	return "A ledge in the slot gave way under me. I sat by the mouth, out of the wind."
+
+
+## Rhea has paid: Kesh stays by her, and in a moment asks for a lift
+func _kesh_safe() -> void:
+	_rumours(false)
+	play.flags["kesh_home"] = true          # found: the job never comes back on the board
+	kesh["state"] = "town"
+	_offer_t = 7.0
+	if _has_case():
+		play.note("Ivo, in the office by the job board, buys what comes out of Lowhollow.")
+
+
+func _take_lift() -> String:
+	if kesh.get("state", "") != "town":
+		return ""
+	if not active.is_empty():
+		return "Finish or drop the job you hold first."
+	active = {"id": "lift", "kind": "lift", "sub": "", "title": "Fly Kesh home", "pay": LIFT_PAY, "giver": "rhea", "stage": "go",
+		"accepted_at": game_hours(), "cracked": 0}
+	kesh["state"] = "follow"
+	_kesh_say("You're a good one, Captain. Set down in the clearing up the creek, there's room for a ship.")
+	play.note("Job taken: Fly Kesh home.")
+	play.world.find("clearing", "Kesh put it on your map")
+	return ""
+
+
+## he lifts or drives with her still on the ground (the ship's crew say so before lift-off)
+func kesh_outside() -> bool:
+	return kesh.get("state", "") == "follow" and active.get("kind", "") in ["find", "lift"]
+
+
+func _open_at(p: Vector2) -> bool:
+	var q := Vector3(p.x, 0, p.y)          # (not on the ship's ramp: its raised edges would pen her in)
+	return not main._solid(q) and main.ground.kinds_at(p.x, p.y).g < 0.3 and (not main._parked or main.in_ship(q) == "")
+
+
+func _spot_by_him() -> Vector2:
+	var c := _cap2()
+	for i in 12:
+		var q := c + Vector2(-2.0, 0.6).rotated(TAU * (i % 6) / 6.0) * (1.0 if i < 6 else 2.2)
+		if _open_at(q):
+			return q
+	return c
+
+
+## one limping step toward goal, sliding round what stands in the way (slice polish 12-21: she stood behind a cairn
+## calling out while he walked on, 225 m)
+## (12-29: the sliding alone hung her up in the nook between the ship's legs, so when she gets no nearer for a while she
+## picks a side and goes round, longer each time)
+func _limp(goal: Vector2, spd: float, delta: float) -> void:
+	var n: Node3D = kesh["node"]
+	var d := goal - Vector2(n.position.x, n.position.z)
+	if d.length() < 0.05:
+		return
+	if d.length() < float(kesh.get("near", INF)) - 0.4 or goal.distance_to(kesh.get("near_g", Vector2.INF)) > 2.0:
+		# nearer, or he has walked on (keeping pace behind him is not being stuck)
+		kesh["near_g"] = goal
+		kesh["near"] = d.length()
+		kesh["near_t"] = 0.0
+		if not float(kesh.get("round_t", 0.0)) > 0.0:
+			kesh["tries"] = 0
+	else:
+		kesh["near_t"] = float(kesh.get("near_t", 0.0)) + delta
+	if float(kesh.get("near_t", 0.0)) > 1.5:
+		kesh["tries"] = int(kesh.get("tries", 0)) + 1
+		kesh["round_t"] = 1.5 + 1.5 * int(kesh["tries"])
+		kesh["near_t"] = -float(kesh["round_t"])
+	var way := d
+	if float(kesh.get("round_t", 0.0)) > 0.0:
+		kesh["round_t"] = float(kesh["round_t"]) - delta
+		way = d.rotated(1.7 if int(kesh["tries"]) % 2 == 1 else -1.7)
+	var step := way.normalized() * minf(spd * delta, d.length())
+	var pen: bool = main._solid(n.position)      # something was put down on top of her (the ship, the rover): just walk out
+	for a in [0.0, 0.6, -0.6, 1.1, -1.1, 1.6, -1.6]:
+		var st := step.rotated(a) * (1.0 if a == 0.0 else cos(minf(absf(a), 1.2)))
+		var q := n.position + Vector3(st.x, 0, st.y)
+		if pen or not main._solid(q):
+			n.position = q
+			break
+	(kesh["cs"] as CaptainSprite).facing = way.normalized()
 
 
 func _kesh_step(delta: float) -> void:
@@ -260,50 +475,168 @@ func _kesh_step(delta: float) -> void:
 	var cs: CaptainSprite = kesh["cs"]
 	var st: String = kesh["state"]
 	var cap: Node3D = main.captain
-	if st == "lost":
-		n.position.y = main.ground.height_at(n.position.x, n.position.z)
-		cs.drive(delta, 0.0, 1)
+	_call_cd -= delta
+	if st == "aboard":
+		_ride(delta)
+		if cap.visible:
+			kesh["state"] = "follow"
+			_put_kesh(_spot_by_him())
+			n.visible = true
 		return
-	if st == "follow":
+	var here := Vector2(n.position.x, n.position.z)
+	var foc: Vector3 = (cap if cap.visible else main.rig.target).global_position
+	var off := here.distance_to(Vector2(foc.x, foc.z))
+	n.position.y = main.ground.height_at(n.position.x, n.position.z)
+	if st in ["lost", "wait", "town", "fire"]:
+		if off > 250.0:
+			return                                # nobody sees her: no work
+		cs.drive(delta, 0.0, 0 if st == "town" else 1)
 		if not cap.visible:
-			# he boarded the ship or the rover: she gets in too if she is close behind
-			var t: Node3D = main.rig.target
-			if t != null and n.global_position.distance_to(t.global_position) < 40.0:
+			return
+		if st == "lost" and off < 11.0 and not kesh.get("called", false):
+			kesh["called"] = true
+			_kesh_say("Captain! Over here. My leg's done." + (" And I was so close. The old survey's case is down in that cave. Would you?" if _case_there() else ""))
+		elif st == "wait" and _has_case() and not kesh.get("case_told", false):
+			kesh["case_told"] = true
+			play.note("That's the case. Kesh is waiting outside, by the slot.")
+			_crew_say(["Kaia", "Odile", "Mira"], ["Survey three. They were real, then.", "Heavy little thing. Let's get it up that rope.", "Their last camp. Nobody came for them."])
+		elif st == "town" and _offer_t > 0.0 and off < 14.0:
+			_offer_t -= delta
+			if _offer_t <= 0.0:
+				_kesh_say("I camp up at Fernhollow, in the forest. It's a long way on one leg. Would you fly me?")
+		return
+	# follow: to him, or to the rover's side / the ship's ramp when he has got in
+	var spd := 0.0
+	if not cap.visible:
+		var t := _ride_at()
+		if t != Vector2.INF:
+			var dt := here.distance_to(t)
+			if dt < BOARD_R:
 				kesh["state"] = "aboard"
 				n.visible = false
+				_ride_t = 0.0
+				_ride_n = 0
+				play.note("Kesh is aboard.")
+				return
+			if dt < WAIT_R:
+				spd = 4.0
+				_limp(t, spd, delta)
+				if _call_cd <= 0.0:
+					_call_cd = 12.0
+					_kesh_say("Hold on! I'm coming, I'm coming.")
+			elif not kesh.get("left", false):
+				_left()
+	elif active.get("kind", "") == "lift" and here.distance_to(ValleyScatter.camp_fire()) < HOME_R:
+		var seat := _seat(here)
+		if here.distance_to(seat) < 0.8:
+			_at_fire()
 			return
-		var goal := cap.global_position - Vector3(cap.facing.x, 0, cap.facing.y) * 2.2
-		var d := Vector2(goal.x - n.position.x, goal.z - n.position.z)
-		var spd := 0.0
-		if d.length() > 0.6:
+		spd = 1.6
+		if here.y < seat.y - 8.0:             # off the ship's side first: her legs and hull stand between the ramp and the fire
+			_limp(Vector2(here.x, seat.y - 5.0), spd, delta)
+		else:
+			_limp(seat, spd, delta)
+	elif off > WAIT_R or play.cave.inside:
+		if off > WAIT_R and not kesh.get("left", false):
+			_left()                               # too far on that leg: she stays put till he comes back for her
+	else:
+		kesh.erase("left")
+		var goal := _cap2() - Vector2(cap.facing.x, cap.facing.y) * 2.2
+		var dl := here.distance_to(goal)
+		if dl > 0.6:
 			# a hurt leg: she walks slow beside him, hobbles faster to catch up, but a running captain leaves her
-			# behind, and she calls after him (slice polish 12-21: she fell 48 m back and he was paid anyway)
-			spd = 4.0 if d.length() > 7.0 else 1.6
-			kesh["call_cd"] = float(kesh.get("call_cd", 0.0)) - delta
-			if d.length() > LAG_CALL and float(kesh["call_cd"]) <= 0.0:
-				kesh["call_cd"] = 15.0
+			# behind, and she calls after him
+			spd = 4.0 if dl > 7.0 else 1.6
+			if dl > LAG_CALL and _call_cd <= 0.0:
+				_call_cd = 15.0
 				_kesh_say(["Captain! Slow down, my leg!", "Wait for me!", "Not so fast, Captain!"][randi() % 3])
-			var step := d.normalized() * minf(spd * delta, d.length())
-			var np := n.position + Vector3(step.x, 0, step.y)
-			if not main._solid(np):
-				n.position = np
-			else:
-				# round a cairn, a rock or a wall the way he slid past it (slice polish 12-21: she stood behind a
-				# cairn calling out while he walked on, 225 m)
-				for a in [0.6, -0.6, 1.1, -1.1, 1.6, -1.6]:
-					var st2 := step.rotated(a) * cos(minf(absf(a), 1.2))
-					var q := n.position + Vector3(st2.x, 0, st2.y)
-					if not main._solid(q):
-						n.position = q
-						break
-			cs.facing = d.normalized()
-		n.position.y = main.ground.height_at(n.position.x, n.position.z)
-		cs.drive(delta, spd * 0.8, 0)
+			_limp(goal, spd, delta)
+	n.position.y = main.ground.height_at(n.position.x, n.position.z)
+	cs.drive(delta, spd * 0.8, 1 if kesh.has("left") else 0)
+
+
+## where she gets in: the rover's side, or the foot of the parked ship's ramp; INF once the ship is up
+func _ride_at() -> Vector2:
+	if main.rover != null and main.rover.aboard:
+		return Vector2(main.rover.position.x, main.rover.position.z)
+	if main._parked:
+		var r: Vector3 = play.kit.ramp()
+		return Vector2(r.x - 3.0, r.z)
+	return Vector2.INF
+
+
+func _left() -> void:
+	kesh["left"] = true
+	play.note("Kesh can't keep up on that leg. She sits down to wait for you.")
+
+
+## on the way: she talks a little, once each
+func _ride(delta: float) -> void:
+	_ride_t += delta
+	var lines: Array = RIDE_LIFT if active.get("kind", "") == "lift" else (RIDE_CASE if _has_case() else RIDE_NONE)
+	if active.get("kind", "") == "lift" and main._parked:
+		_ride_t = 0.0                         # still on the ground: nothing to look at yet
+	if _ride_n < lines.size() and _ride_t >= float(lines[_ride_n][0]):
+		_kesh_say(lines[_ride_n][1])
+		_ride_n += 1
+
+
+## an open spot by her fire on the side she comes from (logs and crates stand round it), not where he stands; kept once found
+func _seat(from: Vector2) -> Vector2:
+	if kesh.has("seat"):
+		return kesh["seat"]
+	var fire := ValleyScatter.camp_fire()
+	var best := fire + Vector2(0, -3.0)
+	var bd := INF
+	for r in [2.2, 3.0]:
+		for i in 12:
+			var q: Vector2 = fire + Vector2(0, -r).rotated(TAU * i / 12.0)
+			var d: float = q.distance_to(Vector2(from.x, fire.y - 5.0)) + float(r) * 4.0
+			if d < bd and _open_at(q) and _open_at(q + (q - fire).normalized()) and q.distance_to(_cap2()) > 1.4:
+				bd = d
+				best = q
+	kesh["seat"] = best
+	return best
+
+
+func _at_fire() -> void:
+	kesh["state"] = "fire"
+	(kesh["cs"] as CaptainSprite).facing = (ValleyScatter.camp_fire() - Vector2(kesh["node"].position.x, kesh["node"].position.z)).normalized()
+	_kesh_say("Somebody kept it in. Thank you, Captain. If you're ever cold out here, you know where I am.")
+	_pay()
+	run["home"] = true
+
+
+## the run ends where it began: back on the pad with Kesh at her fire
+func _day_done() -> void:
+	if not run.get("home", false) or _ship2().distance_to(ValleyMap.PAD) > PAD_NEAR:
 		return
-	if st == "aboard" and cap.visible:
-		kesh["state"] = "follow"
-		n.position = cap.position + Vector3(1.6, 0, 1.2)
-		n.visible = true
+	play.note("Day %d. Kesh is home. You made %d cr." % [play.day, int(run.get("cr", 0))])
+	run = {}
+
+
+func _kesh_markers() -> Array:
+	if kesh.is_empty():
+		return []
+	var items := []
+	match kesh["state"]:
+		"lost", "wait":
+			if _has_case():
+				items = [["GOT THE CASE. COME ON", "job_follow", true]]
+			elif kesh["state"] == "wait":
+				items = [["WHERE IS IT?", "job_kesh_talk", true], ["LEAVE IT. COME WITH ME", "job_follow", false]]
+			elif _case_there():
+				items = [["I'LL GET THE CASE", "job_case", true], ["COME WITH ME", "job_follow", false], ["TALK", "job_kesh_talk", false]]
+			else:
+				items = [["FOLLOW ME", "job_follow", true], ["TALK", "job_kesh_talk", false]]
+		"town":
+			items = [["FLY HER HOME · %d cr" % LIFT_PAY, "job_lift", true], ["TALK", "job_kesh_talk", false]]
+		"fire":
+			items = [["TALK", "job_kesh_talk", true]]
+	var kp: Vector3 = kesh["node"].global_position
+	if items.is_empty() or _cap2().distance_to(Vector2(kp.x, kp.z)) > 8.0:
+		return []
+	return [{"key": "job_kesh", "pos": kp + Vector3(0, 1.9, 0), "icon": "talk", "r": 3.5, "items": items, "node": kesh["node"], "name": "Kesh"}]
 
 
 # ------------------------------------------------------------------ floating icons (the interface draws them)
@@ -316,21 +649,17 @@ func markers() -> Array:
 		if not active.is_empty():
 			items.append(["DROP: %s" % active["title"], "job_drop", false])
 		out.append({"title": "Job board", "key": "job_board", "pos": Vector3(BOARD.x, main.ground.height_at(BOARD.x, BOARD.y) + 1.6, BOARD.y), "icon": "board", "r": REACH, "items": items})
+	if main.captain.visible:
+		out.append_array(_kesh_markers())
 	if active.is_empty() or not main.captain.visible:
 		return out
 	var cp := _cap2()
-	var ramp: Vector3 = main._ship_at + Vector3(-30.0, 1.0, 3.0)
 	match active["kind"]:
 		"haul":
 			pass     # the crates carry their own rings (V3Cargo.markers): pick up, stow, hand over, hire hands
 		"salvage":
 			if active["stage"] == "go" and cp.distance_to(ValleyMap.WRECK) < WRECK_REACH + 6.0:
 				out.append({"title": "Wreck", "key": "job_search", "pos": Vector3(ValleyMap.WRECK.x, main.ground.height_at(ValleyMap.WRECK.x, ValleyMap.WRECK.y) + 1.5, ValleyMap.WRECK.y), "icon": "search", "r": WRECK_REACH, "items": [["SEARCH THE WRECK", "job_search", true]]})
-		"find":
-			if not kesh.is_empty() and kesh["state"] == "lost":
-				var kp: Vector3 = kesh["node"].global_position
-				if cp.distance_to(Vector2(kp.x, kp.z)) < 8.0:
-					out.append({"key": "job_kesh", "pos": kp + Vector3(0, 1.9, 0), "icon": "talk", "r": 3.5, "items": [["FOLLOW ME", "job_follow", true], ["TALK", "job_kesh_talk", false]], "node": kesh["node"], "name": "Kesh"})
 		"survey":
 			if cp.distance_to(ValleyMap.MESA) < MESA_REACH + 10.0:
 				out.append({"title": "Survey", "key": "job_survey", "pos": main.captain.global_position + Vector3(0, 2.2, 0), "icon": "scan", "r": MESA_REACH, "items": [["RUN THE SURVEY", "job_survey", true]]})
@@ -349,10 +678,49 @@ func items_for_person(pr: Dictionary) -> Array:
 	elif active["giver"] == id:
 		if active["kind"] == "salvage" and active["stage"] == "carry":
 			out.append(["HAND OVER", "job_hand:" + id, true])
-		elif active["kind"] == "find" and not kesh.is_empty() and kesh["state"] == "follow" \
-				and (kesh["node"] as Node3D).global_position.distance_to(play.people.pos_of(pr)) < HAND_R:
+		elif active["kind"] == "find" and _kesh_by(pr):
 			out.append(["KESH IS HERE", "job_hand:" + id, true])      # only once she is really there with him
 	return out
+
+
+## the captain's own lines about the job, first among the reply chips in a talk (V3Talk.replies puts them there):
+## [[chip, press id, his line]]. Before, telling Rhea "Kesh is here" was only in the hold ring, so a plain talk with her
+## led nowhere, and "What's new?" gave a rumour about Kesh only sometimes.
+func talk_chips(pr: Dictionary) -> Array:
+	var id: String = pr["id"]
+	var out := []
+	var k: String = active.get("kind", "")
+	if k == "find" and _kesh_by(pr) and active["giver"] == id:
+		out.append(["Kesh is here.", "job_hand:" + id, "Here she is. Go easy on the leg."])
+	elif k == "find" and kesh.get("state", "") == "lost" and not (kesh.get("asked", []) as Array).has(id):
+		out.append(["Seen Kesh?", "job_ask:" + id, "I'm looking for Kesh, the surveyor. Seen her?"])
+	elif k == "salvage" and active["stage"] == "carry" and active["giver"] == id:
+		out.append(["Got the recorder.", "job_hand:" + id, "One flight recorder. A bit scorched."])
+	if id == "ivo" and play.kit.pack.count(CASE) > 0:
+		out.append(["The 2209 case.", "job_case_sell:" + id, "This was down in Lowhollow. Survey three, 2209."])
+	return out
+
+
+## who to try next when this one knows nothing: somebody with a word about her who is out and about
+func _ask(pr: Dictionary) -> String:
+	(kesh["asked"] as Array).append(pr["id"])
+	if RUMOURS.has(pr["id"]):
+		return RUMOURS[pr["id"]][0]
+	if pr["id"] == active.get("giver", ""):
+		return RHEA_LAST
+	var best := {}
+	var bd := INF
+	for id in RUMOURS:
+		var o: Dictionary = play.people.by_id.get(id, {})
+		if o.is_empty() or (kesh["asked"] as Array).has(id) or not play.people.shown(o):
+			continue
+		var d: float = play.people.pos_of(o).distance_to(main.captain.global_position)
+		if d < bd:
+			bd = d
+			best = o
+	if best.is_empty():
+		return "Not me. Ask Rhea, she signs people in and out."
+	return "Not me. Try %s, the %s%s." % [best["name"], String(best["role"]).to_lower(), " in the cantina" if best["id"] == "marlo" else ""]
 
 
 func press(id: String) -> String:
@@ -361,9 +729,9 @@ func press(id: String) -> String:
 	var arg := parts[1] if parts.size() > 1 else ""
 	match cmd:
 		"job_take":
-			return accept(int(arg))
+			return TEXT[active["kind"]] if accept(int(arg)) != "" and not active.is_empty() and active["kind"] in TEXT else ""
 		"job_drop":
-			return abandon()
+			abandon()                     # (it says so itself)
 		"job_pitch":
 			var ppl = play.get("people")
 			if ppl != null and ppl.by_id.has(arg):
@@ -376,7 +744,7 @@ func press(id: String) -> String:
 					credits -= V3Cargo.HIRE_LOAD
 					active["stage"] = "aboard"
 					play.note("Senna's crew carries %d crate%s up the ramp. %d cr." % [n, "" if n == 1 else "s", V3Cargo.HIRE_LOAD])
-					return "loaded"
+					return ""
 		"job_unload":
 			if active.get("kind", "") == "haul" and main._parked and _ship2().distance_to(ValleyMap.CLEARING) < CAMP_NEAR:
 				var n2: int = play.cargo.hire_unload()
@@ -389,23 +757,33 @@ func press(id: String) -> String:
 			if active.get("stage", "") == "go":
 				active["stage"] = "carry"
 				play.note("Under a buckled panel: the flight recorder, scorched but whole.")
-				return "found"
+				return "Juno will want to see this."
+		"job_ask":
+			if not kesh.is_empty() and play.people.by_id.has(arg):
+				play.people.say(play.people.by_id[arg], _ask(play.people.by_id[arg]))
+		"job_case":
+			return _want_case()
 		"job_follow":
-			if not kesh.is_empty():
-				kesh["state"] = "follow"
-				_kesh_say("Captain? Thank the stars. My leg's bad, but I can walk if you go slow.")
-				return "follow"
+			_come_along()
+		"job_lift":
+			return _take_lift()
 		"job_kesh_talk":
-			_kesh_say("A ledge in the slot gave way under me. I sat by the mouth out of the wind.")
-			return "talk"
+			_kesh_say(_kesh_talk())
+		"job_case_sell":
+			var cr := credits
+			var sold: String = play.body.sell(CASE, arg)
+			if sold != "":
+				run["cr"] = int(run.get("cr", 0)) + credits - cr
+				play.people.say(play.people.by_id[arg], "Twenty-two oh nine. Then somebody was here before all of us. The Guild will not like that. I do.")
+			return sold
 		"job_hand":
 			if active.is_empty() or active["giver"] != arg:
 				return ""
 			var ppl = play.get("people")
 			if active["kind"] == "find":
 				if ppl != null and ppl.by_id.has(arg):
-					ppl.say(ppl.by_id[arg], "Kesh! You found her. The Watch owes you, Captain.")
-				_end_find(true)
+					ppl.say(ppl.by_id[arg], "Kesh! Two days, you stubborn... Sit down. The Watch owes you, Captain.")
+				_kesh_safe()
 			elif ppl != null and ppl.by_id.has(arg):
 				ppl.say(ppl.by_id[arg], "That's it. That's the one. Here, for your trouble.")
 			return _pay()
@@ -422,6 +800,8 @@ func _process(delta: float) -> void:
 	_refresh()
 	_kesh_step(delta)
 	var parked: bool = main._parked
+	if parked and not _was_parked:
+		_day_done()
 	if active.get("kind", "") == "haul":
 		if active.get("stage", "") == "load" and play.cargo.count("stack") + play.cargo.count("ground") == 0:
 			active["stage"] = "aboard"
@@ -442,7 +822,7 @@ func _process(delta: float) -> void:
 func _check_haul() -> String:
 	if active.get("kind", "") == "haul" and play.cargo.all_done():
 		return _pay(" The forest camp signs for all %d crates." % play.cargo.crates.size())
-	return "unloaded"
+	return ""
 
 
 ## how much the ground under the parked ship slopes across her length (rise over run)
@@ -456,10 +836,12 @@ func landing_slope() -> float:
 
 # ------------------------------------------------------------------ the save
 func save_state() -> Dictionary:
-	var a := active.duplicate()
+	var k := {}
 	if not kesh.is_empty():
-		a["kesh"] = {"state": kesh["state"], "x": kesh["node"].position.x, "z": kesh["node"].position.z}
-	return {"active": a, "credits": credits, "standing": standing, "done": done_count, "slot": _slot, "offers": offers}
+		k = {"state": kesh["state"], "x": kesh["node"].position.x, "z": kesh["node"].position.z,
+			"asked": kesh["asked"], "case_told": kesh.get("case_told", false)}
+	return {"active": active.duplicate(), "kesh": k, "heard": heard, "run": run, "credits": credits, "standing": standing,
+		"done": done_count, "slot": _slot, "offers": offers}
 
 
 func load_state(d) -> void:
@@ -470,25 +852,33 @@ func load_state(d) -> void:
 	done_count = int(d.get("done", 0))
 	_slot = int(d.get("slot", -1))
 	offers = Array(d.get("offers", []))
-	var a: Dictionary = d.get("active", {})
-	if not a.is_empty():
-		var k: Dictionary = a.get("kesh", {})
-		a.erase("kesh")
-		active = a
-		if active.get("kind", "") == "find":
-			call_deferred("_restore_kesh", k)
+	heard = bool(d.get("heard", false))
+	run = Dictionary(d.get("run", {}))
+	active = Dictionary(d.get("active", {})).duplicate()
+	var k: Dictionary = d.get("kesh", {})
+	if k.is_empty():
+		k = active.get("kesh", {})          # saves from before 12-29 kept her inside the job
+	active.erase("kesh")
+	if active.get("kind", "") == "find" or not k.is_empty():
+		call_deferred("_restore_kesh", k)
 
 
 func _restore_kesh(k: Dictionary) -> void:
-	_start_find()
+	if active.get("kind", "") == "find":
+		_start_find()
+	else:
+		_make_kesh(KESH_AT)
 	if k.is_empty():
 		return
 	var st: String = k.get("state", "lost")
-	kesh["state"] = "follow" if st == "aboard" else st
-	var x := float(k.get("x", KESH_AT.x))
-	var z := float(k.get("z", KESH_AT.y))
-	if st == "follow" or st == "aboard":
-		var c: Vector3 = main.captain.position
-		x = c.x + 1.6
-		z = c.z + 1.2
-	kesh["node"].position = Vector3(x, main.ground.height_at(x, z), z)
+	kesh["asked"] = Array(k.get("asked", []))
+	kesh["case_told"] = bool(k.get("case_told", false))
+	var at := Vector2(float(k.get("x", KESH_AT.x)), float(k.get("z", KESH_AT.y)))
+	if st == "aboard" and main.captain.visible:
+		st = "follow"                      # he comes back standing beside the ship or the rover, and so does she
+		at = _spot_by_him()
+	kesh["state"] = st
+	(kesh["node"] as Node3D).visible = st != "aboard"
+	_put_kesh(at)
+	if st != "lost":
+		_rumours(false)

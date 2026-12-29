@@ -2367,6 +2367,8 @@ func _horn() -> void:
 		return
 	var rp := Vector2(rover.position.x, rover.position.z)
 	rover._say("Burro: BAA-MP BAA-MP!")
+	if play:
+		play.sound.life.one("rover_horn", rover.global_position, play.sound.life.near(rover.global_position, 60.0))
 	var n := 0
 	if critters != null:
 		for a in critters.animals:
