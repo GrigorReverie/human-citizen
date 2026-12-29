@@ -85,12 +85,12 @@ func _process(_d) -> bool:
 				var across: float = absf(rp.z - kp.z)
 				ok(across > 0.8 and absf(rp.x - kp.x) < 0.6, "a line across the way they face (%.1f m apart)" % across)
 				mark["rel"] = Vector2(rp.x, rp.z) - _cap2()
-				# he walks on: they keep their place round him
+				# he walks on: they stay where he put them until ON ME (Grigor 12-29, a4a3783)
 				_put(_cap2() + Vector2(-6, 9))
 			if k == 640:
 				var rp2: Vector3 = cr.node_of("Rook").global_position
 				var rel2: Vector2 = Vector2(rp2.x, rp2.z) - _cap2()
-				ok(rel2.distance_to(mark["rel"]) < 1.5, "they keep their place round him as he walks (%.1f m off)" % rel2.distance_to(mark["rel"]))
+				ok(rel2.distance_to(mark["rel"] - Vector2(-6, 9)) < 1.5, "they stay where he put them as he walks on (%.1f m off)" % rel2.distance_to(mark["rel"] - Vector2(-6, 9)))
 				# LOOK round a spot with one
 				main.play.press("crew_pick:Mira")
 				var t2 := _cap2() + Vector2(-6, -6)
