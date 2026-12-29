@@ -118,7 +118,7 @@
     try {
       let next;
       try { next = await latest(); } catch (e) {
-        track('update', 'offline'); status('Version of ' + when(have) + '. Saved on this phone.');
+        looked = 0; track('update', 'offline'); status('Version of ' + when(have) + '. Saved on this phone.');
         if (!quiet) toast('Offline: playing the saved version of ' + when(m) + '.', 4000);
         return;
       }
@@ -127,7 +127,7 @@
         track('update', 'saving');
         const say = (g, all) => { const p = all ? Math.floor(100 * g / all) : 100, t = 'Saving a newer version: ' + p + '% of ' + mb(all) + '. Keep the game open.'; status(t); toast(t, 0); };
         try { await download(next, cache, say); await keep(next, cache); } catch (e) {
-          track('update', 'failed: ' + e.message);
+          looked = 0; track('update', 'failed: ' + e.message);
           status('Version of ' + when(have) + '. Saved on this phone. A newer one did not finish saving.');
           toast('The newer version did not finish saving' + (e.name === 'QuotaExceededError' ? ': the phone is out of space.' : '. It carries on next time you are online.') + ' The saved one still works.', 9000);
           return;

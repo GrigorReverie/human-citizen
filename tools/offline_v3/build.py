@@ -6,12 +6,38 @@ usage: python3 -I tools/offline_v3/build.py <export dir> <note html> <out dir> "
   out dir      v3 at the top of this repository (replaced)
   what is new  a few words for the "New version saved" line on the phone, such as: the sandstorm
 The game is cut into small content-named pieces, so a phone fetches only what changed."""
-import glob, gzip, hashlib, importlib.util, json, os, re, shutil, sys, time
+import glob, gzip, hashlib, importlib.util, json, os, re, shutil, struct, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("play_package", os.path.join(HERE, "..", "play_package.py"))
 pp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pp)
+
+
+def in_path_order(d):
+    """The same pck with its files laid out in path order. Godot's own order shifts from export to export, which would
+    make every piece new (29 MB) for an update that touches 1 MB of files."""
+    files, diroff = pp.pck_files(d)
+    base, = struct.unpack("<Q", d[24:32])
+    n, = struct.unpack("<I", d[diroff:diroff + 4])
+    rows, o = [], diroff + 4
+    for _ in range(n):
+        ln, = struct.unpack("<I", d[o:o + 4])
+        path = d[o + 4:o + 4 + ln]
+        off, size = struct.unpack("<QQ", d[o + 4 + ln:o + 20 + ln])
+        rows.append((path, d[base + off:base + off + size], d[o + 20 + ln:o + 40 + ln]))   # last: md5 + flags
+        o += 40 + ln
+    assert o == len(d) and n == len(files), "unexpected pck layout"
+    first = min(s for _, s, _ in files)
+    out, table = bytearray(d[:first]), bytearray(struct.pack("<I", n))
+    for path, body, tail in sorted(rows):
+        assert hashlib.md5(body).digest() == tail[:16], path
+        out += b"\0" * (-len(out) % 16)
+        table += struct.pack("<I", len(path)) + path + struct.pack("<QQ", len(out) - base, len(body)) + tail
+        out += body
+    out += b"\0" * (-len(out) % 16)
+    out[32:40] = struct.pack("<Q", len(out))
+    return bytes(out + table)
 
 
 def main(src, note, out, build, news=""):
@@ -20,7 +46,7 @@ def main(src, note, out, build, news=""):
     p = os.path.join(out, "p")
     os.makedirs(p)
     flat = lambda d: list(range(0, len(d), pp.SLICE)) + [len(d)]
-    pck, wasm, js = rd(src, "index.pck"), rd(src, "index.wasm"), rd(src, "index.js")
+    pck, wasm, js = in_path_order(rd(src, "index.pck")), rd(src, "index.wasm"), rd(src, "index.js")
     wz = gzip.compress(wasm, 9, mtime=0)
     m = {"build": build, "news": news, "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
          "js": {"size": len(js), "parts": pp.split(js, flat(js), p, ".bin")},
