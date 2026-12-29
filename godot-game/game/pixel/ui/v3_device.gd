@@ -1019,7 +1019,7 @@ func _draw_crew(c: Control) -> void:
 			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, _row_h())), main._icon_for(String(it[1])), String(it[0]).capitalize(), "", "p:" + String(it[1]), V3Style.AMBER if it[2] else V3Style.TEXT)
 			y += _row_h() + V3Style.pt(5)
 	else:
-		y = _para(c, y, "Repairs and cleaning at her ramp.", V3Style.DIM_TEXT, 9.5)
+		y = _para(c, y, "Repairs and cleaning at her ramp." if main.sk.systems.is_empty() else "Repairs are done aboard, at each system's own mark.", V3Style.DIM_TEXT, 9.5)
 	_done(y)
 
 
@@ -1081,7 +1081,7 @@ func _crew_tap(id: String) -> void:
 			if worst.is_empty() or float(part.get("value", 1.0)) < float(worst.get("value", 1.0)):
 				worst = part
 		var t := "All good down here, Captain." if worst.is_empty() or float(worst.get("value", 1.0)) > 0.8 else \
-			"The %s is at %d%%. I'd see to it at the ramp." % [String(worst.get("name", "ship")).to_lower(), roundi(float(worst.get("value", 1.0)) * 100.0)]
+			"The %s is at %d%%. I'd see to it." % [String(worst.get("name", "ship")).to_lower(), roundi(float(worst.get("value", 1.0)) * 100.0)]
 		hud.toast("Tomas: " + t, 3.5)
 
 

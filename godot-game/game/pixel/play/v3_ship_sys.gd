@@ -191,7 +191,7 @@ func _care(dt: float) -> void:
 		batt = minf(1.0, batt + dt / 90.0)
 	if faults.has("tank") and flying:
 		state.fuel = maxf(0.0, state.fuel - dt * 3.0 / TANK_S)
-	for e in [["coils", 0.002], ["battery", 0.006], ["filter", 0.02], ["hull", 0.002], ["airlock", 0.004], ["cooler", 0.003], ["gear", 0.002]]:
+	for e in [["coils", 0.002], ["battery", 0.006], ["filter", 0.02], ["airlock", 0.004], ["cooler", 0.003], ["gear", 0.002]]:
 		bump(e[0], dh * e[1])
 	var leak := (1.0 - eff("hull")) * 0.6 + (1.0 - eff("airlock")) * 0.2
 	state.air = clampf(state.air + dt * (eff("filter") * 0.004 - leak * 0.006 - 0.0005), 0.0, 1.0)
