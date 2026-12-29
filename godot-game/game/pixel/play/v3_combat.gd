@@ -656,7 +656,7 @@ func _raider(r: Dictionary, delta: float) -> void:
 			if sig > 0.06:
 				rate += sig * 1.8
 				seen_now = true
-		if dist < float(c["noise"]) * EARS:
+		if dist < float(c["noise"]) * EARS * (float(main.storm.ears_k()) if main.get("storm") != null else 1.0):      # rain covers his steps
 			rate += 0.6
 			seen_now = true
 		if status == "combat" and dist < DRAWN_R and seen_now:

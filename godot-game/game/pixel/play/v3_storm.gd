@@ -22,6 +22,7 @@ const EAST := Vector2(1230, 1420)   # it dies out between these x (the forest be
 const NOISE := preload("res://pixel/fx/storm_noise.png")
 
 var main: Node3D
+var rain_node: V3Rain               # rain, downpour, fog (v3_rain.gd): one weather at a time, picked in _next
 var on := false
 var level := 1
 var t := 0.0                        # s since it was called
@@ -54,9 +55,117 @@ func setup(m: Node3D) -> void:
 	# scripted test runs keep clear skies unless they ask for a storm
 	auto = o.get("wx", "0" if get_tree().get_script() != null else "1") != "0"
 	next_in = _rng.randf_range(FIRST.x, FIRST.y)
+	rain_node = V3Rain.new()
+	add_child(rain_node)
+	rain_node.setup(main)
+	rain_node.thunder.connect(func(d): thunder.emit(d))
 	if o.has("storm"):
 		start(int(o["storm"]))
 		skip(float(o.get("stormt", "0")))
+
+
+# ------------------------------------------------------------------ which weather comes next
+signal thunder(dist_m: float)
+
+
+## anything going on at all (the YOU page, the scheduler)
+func busy() -> bool:
+	return on or rain_node.on
+
+
+func now_name() -> String:
+	return String(LEVEL[level]["name"]) + " sandstorm" if on else String(V3Rain.KINDS[rain_node.kind]["name"]) if rain_node.on else "Clear"
+
+
+## sand needs dry ground at the dry end; the forest gets the wet kinds; fog likes the hours round dawn, and evenings after rain
+func pick() -> String:
+	var dry: bool = focus().x < EAST.x - 80.0 and rain_node.soak < 0.05
+	var early: bool = main.hour > 3.0 and main.hour < 9.0
+	var w := {"sand": 0.45 if dry else 0.0, "rain": 0.28, "pour": 0.12, "fog": 0.6 if early else 0.35 if rain_node.soak > 0.05 else 0.1}
+	if count > 0 and _last != "" and w.has(_last):
+		w[_last] *= 0.35                       # not the same again and again
+	var sum := 0.0
+	for k in w:
+		sum += w[k]
+	var x := _rng.randf() * sum
+	for k in w:
+		x -= w[k]
+		if x <= 0.0:
+			return k
+	return "rain"
+
+
+func begin(k: String) -> void:
+	_last = k
+	if k == "sand":
+		start(2 if count > 0 and _rng.randf() < BLACKOUT else 1)
+	else:
+		count += 1
+		rain_node.start(k)
+
+
+## the YOU page: whatever blows now ends (its puddles stay), the asked one begins, nearer than a real one
+func ask(k: String) -> void:
+	var sand := k.is_valid_int()
+	if k == "off" or not sand:
+		stop()
+	if k == "off" or sand:
+		rain_node.stop()
+	if k == "off":
+		return
+	if sand:
+		start(int(k), 150.0)
+	else:
+		_last = k
+		rain_node.start(k)
+
+
+func passed(_k: String) -> void:
+	next_in = _rng.randf_range(GAP.x, GAP.y)
+
+
+var _last := ""
+
+
+## the wet kinds, for everybody who asks (bodies, sound, ears): see v3_rain.gd
+func rain() -> float:
+	return rain_node.rain()
+
+
+func fog() -> float:
+	return rain_node.fog()
+
+
+func wet_at(p: Vector3) -> float:
+	return rain_node.wet_at(p)
+
+
+func wet_ground() -> float:
+	return rain_node.soak
+
+
+func creek_up() -> float:
+	return rain_node.creek * V3Rain.CREEK
+
+
+## how much colder the weather makes the air, 0..1
+func chill() -> float:
+	return maxf(0.5 * rain(), 0.2 * fog())
+
+
+## how far a noise carries, x1 in still air
+func ears_k() -> float:
+	return rain_node.ears_k() * (1.0 - 0.5 * here())
+
+
+## what the weather takes from the sun, 0..1
+func shade() -> float:
+	return maxf(0.6 * gloom_dust(), rain_node.shade())
+
+
+## lamps have to shine through it
+func hazy() -> bool:
+	return on or rain_node.on
 
 
 # ------------------------------------------------------------------ what the rest of the game asks
@@ -85,26 +194,30 @@ func inside() -> bool:
 
 ## everybody's sight is multiplied by this (raiders, scouts and his own crew alike)
 func sight_k() -> float:
-	if not on:
-		return 1.0
 	var c: Vector3 = main.captain.global_position
+	if not on:
+		return rain_node.sight_k(c)
 	return 1.0 - float(LEVEL[level]["cut"]) * dust_at(c.x, c.z)
 
 
 ## Halden's people stay indoors from a little before the wall arrives until it has thinned out
 func indoors_now(z: float) -> bool:
-	return on and amt > 0.35 and front - z > -110.0
+	return (on and amt > 0.35 and front - z > -110.0) or (rain_node.kind == "pour" and rain_node.on and rain_node.over > 0.55)
 
 
 ## extra darkness for lamps and lit windows, 0..1
 func gloom() -> float:
+	return maxf(gloom_dust(), rain_node.gloom())
+
+
+func gloom_dust() -> float:
 	return here() * [0.35, 0.75, 1.0][level]
 
 
 ## wind as heard and felt where he is, 0..1
 func wind_here() -> float:
 	if not on:
-		return 0.0
+		return rain_node.wind()
 	return clampf(wind * (0.3 + 0.7 * here()) * float(LEVEL[level]["wind"]), 0.0, 1.0)
 
 
@@ -159,6 +272,7 @@ func _process(delta: float) -> void:
 	if main == null or main.rig == null:
 		return
 	delta = minf(delta, 0.1)
+	rain_node.tick(delta)
 	if not on:
 		if laid > 0.0:
 			laid = maxf(0.0, laid - delta / 90.0)
@@ -166,11 +280,11 @@ func _process(delta: float) -> void:
 		elif _dust != null and _dust.visible:
 			_dust.visible = false
 			_tint.visible = false
-		if auto:
+		if auto and not rain_node.on:
 			next_in -= delta
 			if next_in <= 0.0:
 				if _may():
-					start(2 if count > 0 and _rng.randf() < BLACKOUT else 1)
+					begin(pick())
 				else:
 					next_in = 20.0
 		return
@@ -194,9 +308,9 @@ func _process(delta: float) -> void:
 	_draw()
 
 
-## a storm only comes to the dry end of the valley, never while he is in the cave or taking a photo
+## no weather starts while he is in the cave or taking a photo (what may come where: pick)
 func _may() -> bool:
-	return focus().x < EAST.x - 80.0 and not main.in_cave_dark and main.captain.is_inside_tree()
+	return not main.in_cave_dark and main.captain.is_inside_tree()
 
 
 # ------------------------------------------------------------------ what people say (no icons: the pilot warns, he thinks)
