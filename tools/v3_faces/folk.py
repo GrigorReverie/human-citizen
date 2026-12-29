@@ -125,7 +125,7 @@ def person(b, head, hcol, nk, ncol, tcol, sk, ha, veil=None, gg=False, n2=None, 
     return np.clip(a[:, ::-1] if flip else a, 0, 1)
 
 nadia  = dict(b='w', head='kerchief', hcol='oat', veil='oat', nk='scarf', ncol='madder', tcol='teal', sk='brown', ha='dark')
-halvar = dict(b='o', head='hat', hcol='brown', nk='collar', ncol='dkrust', tcol='rust', sleeve='oat', puffy=True, sk='fair', ha='redbrown')
+halvar = dict(b='o', head='hat', hcol='brown', nk='collar', ncol='dkrust', tcol='indigo', sleeve='oat', puffy=True, sk='fair', ha='redbrown')
 senna  = dict(b='w', head=None, hcol=None, gg=True, nk='collar', ncol='grey', tcol='rust', sleeve='sail', sk='medium', ha='auburn')
 juno   = dict(b='w', head='kerchief', hcol='teal', gg=True, nk='scarf', ncol='oat', tcol='brick', sk='deep', ha='black')
 rhea   = dict(b='w', head='hood', hcol='teal', veil='oat', nk='cape', ncol='ink', n2='teal', tcol='grey', sk='brown', ha='dark')
