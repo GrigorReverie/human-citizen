@@ -299,6 +299,8 @@ func _kesh_step(delta: float) -> void:
 						n.position = q
 						break
 			cs.facing = d.normalized()
+		if play.on("surface"):
+			n.position = play.surface.swept(n.position, spd > 0.05, delta)
 		n.position.y = main.ground.height_at(n.position.x, n.position.z)
 		cs.drive(delta, spd * 0.8, 0)
 		return

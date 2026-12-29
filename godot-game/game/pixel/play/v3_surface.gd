@@ -172,6 +172,15 @@ func drift(p: Vector3, moving: bool) -> Vector2:
 	return f * (0.34 * smoothstep(0.15, 0.9, d) if moving else 0.16 * smoothstep(0.6, 0.9, d))
 
 
+## where the current has moved someone standing at p after delta seconds (never into a rock)
+func swept(p: Vector3, moving: bool, delta: float) -> Vector3:
+	var f := drift(p, moving)
+	if f == Vector2.ZERO:
+		return p
+	var q := p + Vector3(f.x, 0.0, f.y) * delta
+	return p if main._solid(q) else q
+
+
 # ------------------------------------------------------------------ one person, every frame (from CaptainSprite.drive)
 func of(cs: Object) -> Dictionary:
 	return st.get(cs.get_instance_id(), {"depth": 0.0, "mud": 0.0, "wet": 0.0, "line": 0.0, "cold": 0.0, "swim": false})

@@ -730,24 +730,31 @@ func _raider(r: Dictionary, delta: float) -> void:
 			_fight(r, delta)
 			speed = float(r.get("spd", 0.0))
 			stance = _stance_of(r)
+	if play.on("surface"):
+		n.position = play.surface.swept(n.position, speed > 0.05, delta)        # the current takes them too
 	n.position.y = _y(n.position.x, n.position.z)
 	cs.drive(delta, play.surface.slowed(n.position, speed) if play.on("surface") else speed, stance)
 
 
 func _move(r: Dictionary, dir: Vector2, spd: float, delta: float, to := Vector2.INF) -> bool:
 	var n: Node3D = r["node"]
+	var swims := false
 	if play.on("surface"):
 		spd = play.surface.slowed(n.position, spd)       # water and mud slow them too
+		# after him into deep water while they are on to him, and out of it again wherever they are
+		swims = swimming(r["cs"]) or r["state"] == "alert" and play.surface.swam_t < 20.0
+	main.walker().swim = swims
 	if to != Vector2.INF and Vector2(n.position.x, n.position.z).distance_to(to) > 1.5:
 		# the shared way-finder (pixel/play/v3_walk.gd, Grigor 12-25 20:18Z): round rocks and walls, planned ahead
 		var aim: Vector3 = main.walker().steer("raider_" + str(r.get("id", n.get_instance_id())), n.position, Vector3(to.x, n.position.y, to.y), delta)
 		var ad := Vector2(aim.x - n.position.x, aim.z - n.position.z)
 		if ad.length() > 0.05:
 			dir = ad.normalized()
+	main.walker().swim = false
 	for turn in [0.0, 0.6, -0.6, 1.2, -1.2]:
 		var dd := dir.rotated(turn)
 		var np := n.position + Vector3(dd.x, 0, dd.y) * spd * delta
-		if not main._solid(np) and main.ground.kinds_at(np.x, np.z).g < 0.45:
+		if not main._solid(np) and (swims or main.ground.kinds_at(np.x, np.z).g < V3Surface.DEEP_G):
 			n.position = np
 			(r["cs"] as CaptainSprite).facing = dd
 			return true
@@ -778,11 +785,16 @@ func _fight(r: Dictionary, delta: float) -> void:
 	moves.raider(r, delta)
 
 
+## nobody shoots while they swim: both hands are busy
+func swimming(cs) -> bool:
+	return cs is CaptainSprite and play.on("surface") and bool(play.surface.of(cs)["swim"])
+
+
 ## one round from a raider at m (Moves.mark: who, node, k = chance)
 func raider_shot(r: Dictionary, m: Dictionary) -> void:
 	var cs: CaptainSprite = r["cs"]
 	var node: Node3D = m["node"]
-	if not is_instance_valid(node):
+	if not is_instance_valid(node) or swimming(cs):
 		return
 	_draw_on_fire()
 	r["fired_t"] = _clock
@@ -959,7 +971,7 @@ func has_gun() -> bool:
 
 
 func gun_ready() -> bool:
-	return status == "combat" and main.captain.visible and has_gun() and not play.body.dead
+	return status == "combat" and main.captain.visible and has_gun() and not play.body.dead and not swimming(main.cs)
 
 
 func aimable(r: Dictionary) -> bool:
@@ -1097,6 +1109,8 @@ func crew_shot(nm: String, r: Dictionary, pin: bool, into_cover: bool) -> void:
 	var cn: Node3D = play.crew.node_of(nm)
 	var tn: Node3D = r["node"]
 	var cs = play.crew.members()[nm].get("cs")
+	if swimming(cs):
+		return
 	var rl = play.get("roles")
 	var me := Vector2(cn.global_position.x, cn.global_position.z)
 	# cover only helps against fire from the front: from the side (a flank) it is open ground
