@@ -10,6 +10,7 @@ const CH := 128.0
 var g: PixelGround
 var p: PixelPieces
 var map: ValleyMap
+var land: WideLand = null    # dresses the chunks outside the valley (pixel/wide/wide_land.gd)
 ## walls you cannot walk through (outpost buildings): Rect2 in x, z
 var solids: Array[Rect2] = []
 var thin := 1.0             # Grigor 12-25 "does it need to be that thick?": groves and glades instead of one wall (link fthin=0 = old)
@@ -118,6 +119,9 @@ func grove_at(x: float, z: float) -> float:
 		_grove.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 		_grove.frequency = 1.0 / 70.0
 		_grove.fractal_octaves = 2
+	if not WideMap.in_valley(x, z):          # the valley's groves mirrored on, as land_grove_uv draws them
+		x = ValleyMap.X0 + absf(fposmod((x - ValleyMap.X0) / ValleyMap.W + 1.0, 2.0) - 1.0) * ValleyMap.W
+		z = ValleyMap.Z0 + absf(fposmod((z - ValleyMap.Z0) / ValleyMap.D + 1.0, 2.0) - 1.0) * ValleyMap.D
 	return smoothstep(-0.28, -0.02, _grove.get_noise_2d(x, z))
 
 
@@ -134,6 +138,9 @@ func grove_map() -> ImageTexture:
 
 ## dresses one chunk; small = also the tiny clutter (only when zoomed in enough to see it)
 func dress(key: Vector2i, small: bool) -> void:
+	if land != null and land.on and not WideMap.in_valley((key.x + 0.5) * CH, (key.y + 0.5) * CH):
+		land.dress(self, key, small)
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector3i(key.x, key.y, 77))
 	var x0 := key.x * CH

@@ -7,14 +7,11 @@ shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://pixel/pixel_common.gdshaderinc"
+#include "res://pixel/land.gdshaderinc"
 
-uniform sampler2D hmap : filter_nearest, repeat_disable;
-uniform sampler2D kmap : filter_linear, repeat_disable;
-uniform vec4 rect = vec4(-768.0, -768.0, 3072.0, 1536.0);   // x0, z0, width, depth (m)
 uniform sampler2D grove_map : filter_linear, repeat_disable;   // 12-25: 1 grove, 0 glade (valley_scatter.grove_map)
 uniform float grove_thin = 0.0;       // 0 = no glades in the far canopy (link fthin=0)
 uniform float far_canopy = 1.0;     // 12-24: the canopy past the height buffer's square, from the forest map (link farcano=0 = off)
-uniform vec2 hrange = vec2(-20.0, 140.0);
 uniform float sink = 0.0;            // the far ring sits a little lower so the near grid always wins
 // the far ring's coarse cells (48 m+) bridge dips like the creek channel and stood above the real ground there,
 // hiding low pieces and the captain: the far ring draws nothing where the near grid already is (x0, z0, x1, z1)
@@ -32,18 +29,8 @@ uniform float ruts = 1.0;            // 12-24 tyre ruts as relief + tread, print
 varying vec3 wpos;
 varying float far;
 
-float h_at(ivec2 p) {
-	ivec2 s = textureSize(hmap, 0);
-	vec4 c = texelFetch(hmap, clamp(p, ivec2(0), s - 1), 0);
-	return hrange.x + (c.r * 255.0 * 256.0 + c.g * 255.0) / 65535.0 * (hrange.y - hrange.x);
-}
-
 float height(vec2 xz) {
-	vec2 s = vec2(textureSize(hmap, 0));
-	vec2 t = (xz - rect.xy) / rect.zw * s - 0.5;
-	ivec2 i = ivec2(floor(t));
-	vec2 f = t - floor(t);
-	return mix(mix(h_at(i), h_at(i + ivec2(1, 0)), f.x), mix(h_at(i + ivec2(0, 1)), h_at(i + ivec2(1, 1)), f.x), f.y);
+	return land_h(xz);              // the valley, or the wide land round it (land.gdshaderinc)
 }
 
 void vertex() {
@@ -206,13 +193,8 @@ void fragment() {
 	if (xz.x > hole.x && xz.x < hole.z && xz.y > hole.y && xz.y < hole.w) {
 		discard;
 	}
-	vec2 kuv = (xz - rect.xy) / rect.zw;
-	vec4 k = texture(kmap, kuv);
-	// normal from the height picture (2 m steps)
-	float e = 2.0;
-	float hx = height(xz + vec2(e, 0.0)) - height(xz - vec2(e, 0.0));
-	float hz = height(xz + vec2(0.0, e)) - height(xz - vec2(0.0, e));
-	vec3 n = normalize(vec3(-hx, 2.0 * e, -hz));
+	vec4 k = land_k(xz);
+	vec3 n = land_n(xz);
 	float slope = 1.0 - n.y;
 	// world-pinned stipple at 0.25 m and 1 m (pixel art speckle), soft blotches at 9 m and 40 m
 	vec2 q = floor(xz * 4.0);
@@ -240,10 +222,26 @@ void fragment() {
 	if (sand_v2 > 0.5 && detail > 0.0 && sand_w > 0.004) {
 		sand = sand_detail(sand, xz, b1, b2, detail, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz), max(length(dFdx(xz)), 0.01), s_grav, s_crust);
 	}
+	// far country has its own ground: white salt, red canyon sand (land.gdshaderinc)
+	float tint = land_tint(xz);
+	if (tint != 0.0) {
+		sand = mix(sand, mix(vec3(0.88, 0.85, 0.78), sand * vec3(0.98, 1.10, 1.32), 0.35), max(tint, 0.0) * 0.9);
+		sand = mix(sand, sand * vec3(0.90, 0.66, 0.56), max(-tint, 0.0));
+	}
+	// high country is bare grey stone and grit
+	float high = smoothstep(150.0, 235.0, wpos.y + (b1 - 0.5) * 50.0) * land_wide(xz);
+	sand = mix(sand, vec3(dot(sand, vec3(0.34))) * vec3(0.98, 0.95, 0.90), high * 0.8);
 	vec3 c = sand;
 	// rock and steep ground: banded cliff rock
-	vec3 rockc = mix(vec3(0.66, 0.43, 0.31), vec3(0.78, 0.56, 0.39), step(0.5, fract(wpos.y / 3.2 + b1 * 0.4)));
+	// (bands finer than a few art pixels, on long far slopes, turned into swimming stripes: there they melt together.
+	// The wide land's gentle slopes get broad, broken beds instead of a line every 3 m)
+	float band_h = mix(3.2, 11.0, land_wide(xz));
+	float band = step(0.5, fract(wpos.y / band_h + b1 * mix(0.4, 0.8, land_wide(xz))));
+	band = mix(band, 0.5, smoothstep(0.12, 0.3, fwidth(wpos.y) / band_h));
+	vec3 rockc = mix(vec3(0.66, 0.43, 0.31), vec3(0.78, 0.56, 0.39), band);
 	rockc *= 0.92 + 0.14 * s2;
+	rockc = mix(rockc, rockc * vec3(0.92, 0.70, 0.60), max(-tint, 0.0));
+	rockc = mix(rockc, vec3(dot(rockc, vec3(0.36))) * vec3(0.97, 0.96, 0.95), high * 0.85);
 	c = mix(c, rockc, rk);
 	// forest floor: moss, needles, dark loam
 	vec3 moss = mix(vec3(0.30, 0.40, 0.21), vec3(0.40, 0.50, 0.26), b1);
@@ -500,18 +498,21 @@ void fragment() {
 			if (hf_mode > 0.5) {
 				vec2 uv = (q.xz - hf_rect.xy) / hf_rect.z;
 				if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
-					vec2 tr = texture(hf_top, uv).rg;
+					// (a texel, never a blend: the height sits in two bytes, and blending them at the square's edge drew a
+					// dark line across the lake)
+					ivec2 mts = textureSize(hf_top, 0);
+					vec2 tr = texelFetch(hf_top, clamp(ivec2(uv * vec2(mts)), ivec2(0), mts - 1), 0).rg;
 					if (tr.r + tr.g > 0.0) {
 						top = hf_dec(tr);
 					}
 				}
 			}
 			if (top < -999.0) {
-				top = height(q.xz);
+				top = land_h_quick(q.xz);
 			}
 			if (top > q.y) {
 				hit = 1.0;
-				float land = height(q.xz);
+				float land = land_h_quick(q.xz);
 				hit_obj = step(land + 0.5, top);
 				hit_d = tt;
 				break;
@@ -573,12 +574,11 @@ void fragment() {
 			float top = tr.r + tr.g > 0.0 ? hf_dec(tr) : -100.0;
 			if (top >= p.y) {
 				cp = vec3(p.x, top, p.z);
-				ch = top - height(p.xz);
+				ch = top - land_h_quick(p.xz);
 				break;
 			}
 		}
-		vec2 kc = (cp.xz - rect.xy) / rect.zw;
-		float fk = ch > 3.5 ? smoothstep(0.3, 0.45, texture(kmap, kc).r) : 0.0;
+		float fk = ch > 3.5 ? smoothstep(0.3, 0.45, land_k(cp.xz).r) : 0.0;
 		if (fk > 0.0) {
 			vec2 uvc = (cp.xz - hf_rect.xy) / hf_rect.z;
 			ivec2 ti = ivec2(uvc * vec2(hts));
@@ -617,7 +617,7 @@ void fragment() {
 		float out_k = px_lod.w > 0.0 ? max(max(smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, distance(q.xz, px_focus.xz)),
 				(1.0 - smoothstep(0.0, 0.12, edge)) * px_lod.x), smoothstep(700.0, 1000.0, px_lod.y)) * far_canopy
 				: (1.0 - smoothstep(0.0, 0.05, edge)) * (fk > 0.0 ? 0.0 : 1.0) * far_canopy * px_lod.x;
-		vec4 kq = out_k > 0.0 ? texture(kmap, (q.xz - rect.xy) / rect.zw) : vec4(0.0);
+		vec4 kq = out_k > 0.0 ? land_k(q.xz) : vec4(0.0);
 		float fr = kq.r;
 		// (no crowns on wet ground by the creek: no trees are placed there either, so none vanish as he comes near)
 		float fq = smoothstep(0.45, 0.62, fr) * (px_lod.w > 0.0 ? 1.0 - smoothstep(0.02, 0.05, kq.g) : 1.0);
@@ -625,7 +625,7 @@ void fragment() {
 		if (fq > 0.0 && grove_thin > 0.0) {
 			// the same groves and glades the trees were placed by (valley_scatter._grove_keeps)
 			float fe = 1.0 - smoothstep(0.55, 0.8, fr);
-			float gv = texture(grove_map, (q.xz - rect.xy) / rect.zw).r;
+			float gv = texture(grove_map, land_grove_uv(q.xz)).r;
 			gk = mix(1.0, mix(gv, 1.0, fe * 0.6) * mix(0.72, 1.0, fe), grove_thin);
 		}
 		if (fq > 0.0) {

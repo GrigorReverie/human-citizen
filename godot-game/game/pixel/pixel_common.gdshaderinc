@@ -203,6 +203,9 @@ vec4 trail_prints_at(vec2 xz, float soft, out float own) {
 }
 
 float px_hash(vec2 p) {
+	// (12-29: kilometres out the sine's number grew past what a phone holds and the speckle broke up. Past 16384, which
+	// nothing in the valley reaches, the pattern starts over; the valley's own stays pixel for pixel what it was)
+	p -= step(16384.0, max(abs(p.x), abs(p.y))) * floor(p / 4096.0 + 0.5) * 4096.0;
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
