@@ -14,6 +14,7 @@ var ms_max := 0.0
 var t_us := 0
 var still := 0
 var turned := -1
+var seen := 0
 var worst_clear := INF
 
 func _initialize():
@@ -23,6 +24,9 @@ func _initialize():
 			o[p[0]] = p[1]
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	var m := {"t": "13", "save": "0", "time_run": "0", "land": o["land"], "at": "-12,38"}
+	if o.has("rat"):                            # start the drive somewhere else
+		m["rover_at"] = o["rat"]
+		m["at"] = o["rat"]
 	if o["mode"] == "fly":
 		m.merge({"fly": "1", "falt": "120"})
 	if o["mode"] == "walk":
@@ -35,6 +39,9 @@ func at() -> Vector2:
 	return main.core.pos if o["mode"] == "fly" and main.core != null else Vector2(n.global_position.x, n.global_position.z)
 
 func done(s: String) -> void:
+	if o["mode"] == "drive":
+		var r = main.rover
+		print("  stands at %s, next %s, legs %d, bumps %d, wood %.2f, free ahead %s" % [last, r._path.slice(0, 3), r._path.size(), r.bumps, main.ground.kinds_at(last.x, last.y).r, r._free(r.heading)])
 	print("%s: %s | %.0f m in %.0f s, top %.0f m/s, frame %.1f ms mean %.0f worst, chunks %d, static %.0f MB" % [o["mode"], s, dist, f / 30.0, top,
 		ms_sum / maxf(f - 60, 1), ms_max, main.pieces.chunks.size(), OS.get_static_memory_usage() / 1048576.0])
 	quit()
@@ -75,6 +82,9 @@ func _process(_d):
 		print("legs %d in %d ms" % [main.rover._path.size(), Time.get_ticks_msec() - t])
 		last = at()
 		return false
+	if o.has("max") and f > int(o["max"]) * 30:         # long enough for now
+		done("time up on the way to %s, %.0f m to go" % [o["to"], at().distance_to(goal)])
+		return true
 	var p := at()
 	var step := p.distance_to(last)
 	dist += step
@@ -85,6 +95,11 @@ func _process(_d):
 	match String(o["mode"]):
 		"drive":
 			still = still + 1 if step < 0.01 else 0
+			if o.has("say") and main.rover.bumps != seen:      # every bump: where, and what stood there
+				seen = main.rover.bumps
+				var rv = main.rover
+				var ah: Vector3 = rv.position + Vector3(cos(rv.heading), 0, -sin(rv.heading)) * 4.2
+				print("  bump %d at %s: solid %s, rise %.2f, water %.2f, tries %d, next %s of %d" % [seen, p, rv._hits(ah), (main.ground.height_at(ah.x, ah.z) - main.ground.height_at(p.x, p.y)) / 4.2, main.ground.kinds_at(ah.x, ah.z).g, rv._tries, rv._path.slice(0, 2), rv._path.size()])
 			if main.rover.auto_to == null or still > 900:
 				done("%s %s, %.0f m off" % ["arrived at" if p.distance_to(goal) < 25.0 else "STOPPED short of", o["to"], p.distance_to(goal)])
 		"fly":

@@ -6,7 +6,7 @@ extends Node
 ## Links: land=3|6|12|24 (km), wide=0 (no land outside the valley: the old smeared edge).
 
 const CFG := "user://v3_land.cfg"
-const ROVER_V := 14.0                  # m/s she really makes over open ground (measured in the playtest)
+const ROVER_V := 11.0                  # m/s she really makes over open ground (measured in the playtest)
 const FLY_V := 190.0
 const INSET := 40.0                    # he stops this far inside the charted land's edge
 

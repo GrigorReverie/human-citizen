@@ -804,9 +804,9 @@ func _process(delta: float) -> void:
 		var here := Vector2(position.x, position.z)
 		while _path.size() > 1 and here.distance_to(_path[0]) < 6.0:
 			_path.pop_front()
-			if long_trip:
+			if long_trip and LC <= LC_FINE:
 				_tries = 0                     # a leg done: a later snag gets his full set of tries again
-		if long_trip and LC > LC_FINE and here.distance_to(_mend_at) > 60.0 and main.ground.kinds_at(here.x, here.y).r > 0.3:
+		if long_trip and LC > LC_FINE and here.distance_to(_mend_at) > 60.0 and main.ground.kinds_at(here.x, here.y).r > WOOD:
 			_mend_way(here)                    # in the trees on a long haul: pick the way through as they come into view
 		var to: Vector2 = _path[0] if _path.size() > 0 else auto_to
 		var d := to - here
@@ -1573,6 +1573,7 @@ func drive_to(goal: Vector2) -> void:
 ## and wide gaps. The way is then pulled straight where the line between two points stays on open cells.
 const LONG_TRIP := 250.0
 const LC_FINE := 12.0
+const WOOD := 0.45                       # forest thicker than this has trees standing in it
 var LC := LC_FINE                        # the grid's step now: coarser on a trip right across the wide land (Grow the map)
 var long_trip := false
 
@@ -1683,8 +1684,8 @@ func _plan_long(a: Vector2, b: Vector2) -> Array:
 					if ox >= 0 and oz >= 0 and ox < nx and oz < nz and is_shut.call(oz * nx + ox):
 						tight = 2.0
 						break
-				if LC > LC_FINE and main.ground.kinds_at(at.call(n).x, at.call(n).y).r > 0.35:
-					tight += 1.0                  # round a forest rather than through it, where that isn't far
+				if LC > LC_FINE and main.ground.kinds_at(at.call(n).x, at.call(n).y).r > WOOD:
+					tight += 5.0                  # round a forest rather than through it, where that isn't far
 				var nc: float = cost[c] + step * (1.0 + tight)
 				if not cost.has(n) or nc < cost[n]:
 					cost[n] = nc
@@ -1719,6 +1720,8 @@ func _clear_line(a: Vector2, b: Vector2, is_shut: Callable, cell: Callable) -> b
 		var c: int = cell.call(p)
 		if is_shut.call(c):
 			return false
+		if LC > LC_FINE and main.ground.kinds_at(p.x, p.y).r > WOOD:
+			return false                      # the way round a forest isn't straightened back through it
 		for o in [Vector2(LC, 0), Vector2(-LC, 0), Vector2(0, LC), Vector2(0, -LC)]:
 			if is_shut.call(cell.call(p + o)):
 				return false              # keeps the wide berth along the straightened line too

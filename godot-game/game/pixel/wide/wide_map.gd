@@ -210,6 +210,23 @@ func _lake(x: float, z: float) -> float:
 
 const LAKE_Y := 78.0
 
+## the timber track: from the open ground north of the valley through Sennet Forest to Tarrow Mill and on to Long Water
+## (the forest is 4 km of trees; a sawmill in it has a road, and it's the way the rover goes)
+const TRACK := [Vector2(820, -830), Vector2(1240, -930), Vector2(1700, -880), Vector2(2150, -980), Vector2(2620, -900), Vector2(3050, -700),
+	Vector2(3500, -620), Vector2(3960, -700), Vector2(4400, -900), Vector2(4760, -960), Vector2(5080, -1098)]
+
+
+## metres from the track's middle (it winds a little between its points)
+func _track(x: float, z: float) -> float:
+	if x < 700.0 or x > 5200.0 or z < -1250.0 or z > -450.0:
+		return INF
+	var p := Vector2(x, z)
+	var best := INF
+	for i in TRACK.size() - 1:
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, TRACK[i], TRACK[i + 1])))
+	return best
+
+
 
 func height(x: float, z: float) -> float:
 	var y := _open(x, z)
@@ -259,6 +276,8 @@ func kinds(x: float, z: float, y: float, sl: float) -> Color:
 		var pe: Array = _flat[id]
 		# (a clearing keeps the forest's green floor, just under where trees and the canopy begin)
 		fo = minf(fo, lerpf(0.44, 1.0, smoothstep(float(pe[1]), float(pe[1]) + 40.0, (pe[0] as Vector2).distance_to(Vector2(x, z)))))
+	if o > 0.0:
+		fo = minf(fo, lerpf(0.40, 1.0, smoothstep(20.0, 52.0, _track(x, z))))      # the timber track: a ride cut through the trees
 	var tint := 0.5 + 0.5 * float(g["salt"]) - 0.5 * float(g["red"])
 	tint = lerpf(0.5, tint, smoothstep(0.0, 900.0, o))
 	return Color(clampf(fo, 0.0, 1.0), w, rock, tint)
