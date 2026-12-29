@@ -156,6 +156,7 @@ func _do(ops: Array, pr: Dictionary) -> Array:
 			"accept":
 				if play.jobs.active.is_empty():
 					play.jobs.accept_from(pr["id"])
+				_heard_of_kesh()
 			"scour":
 				f["scour"] = o[1]
 				f["scour_until"] = day() + (PACT_DAYS if o[1] == "pact" else MOOD_DAYS)
@@ -165,9 +166,17 @@ func _do(ops: Array, pr: Dictionary) -> Array:
 				if not play.people.clues_known.has(o[1]):
 					play.people.clues_known.append(o[1])
 					play.people.told_by[o[1]] = pr["name"]
+				if o[1] == "cave":
+					_heard_of_kesh()
 			"chip":
 				chips.append([o[1], o.size() > 2 and bool(o[2])])
 	return chips
+
+
+## he knows where Kesh went: the job line and a rough ring on the wrist map (V3Jobs.hear, does nothing unless she is lost)
+func _heard_of_kesh() -> void:
+	if play.jobs.has_method("hear"):
+		play.jobs.call("hear")
 
 
 # ------------------------------------------------------------------ the window's side
