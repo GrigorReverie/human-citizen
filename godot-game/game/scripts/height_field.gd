@@ -44,6 +44,16 @@ var mask_bakes := 0
 ## the camera never flips the ground between baked and live shadows; it is dropped only when something in it moved
 ## or the sun turned
 var _mask_ok := false
+## Grigor 12-29 NOTE ("The shadow is moving by steps. Make it more fade from one step to another"): when only the sun
+## moved, the mask in use is first copied (hold_vp), the new one baked, and the ground fades from the copy to the new
+## one over FADE_T (hf_mask_on.z = the old one's weight). A new step waits until the fade is done. crossfade = false
+## (link sunfade=0) = the old jump
+var crossfade := true
+const FADE_T := 1.6
+var hold_vp: SubViewport
+var _sun_only := false
+var _copy := 0                     # 1 = the copy was drawn this frame: bake next
+var _fade := 1.0
 
 
 func _init() -> void:
@@ -100,6 +110,18 @@ func _build_mask() -> void:
 	r.material = sm
 	soft_vp.add_child(r)
 	RenderingServer.global_shader_parameter_set("hf_mask", soft_vp.get_texture())
+	hold_vp = SubViewport.new()
+	hold_vp.size = Vector2i(px, px)
+	hold_vp.transparent_bg = false
+	hold_vp.disable_3d = true
+	hold_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(hold_vp)
+	var hr := TextureRect.new()
+	hr.texture = soft_vp.get_texture()
+	hr.size = Vector2(px, px)
+	hr.stretch_mode = TextureRect.STRETCH_SCALE
+	hold_vp.add_child(hr)
+	RenderingServer.global_shader_parameter_set("hf_mask_prev", hold_vp.get_texture())
 
 
 ## the sun moved: the still shadows must be baked again. Grigor 12-23 (video, "some sort of flickering"): every ~2 s,
@@ -107,6 +129,8 @@ func _build_mask() -> void:
 ## phone a coarser march: shadows thinned and came back, a blink). The old mask is only 0.01 of sun away, so it stays
 ## in use until the new one is drawn (the bake renders before the main view in its frame).
 func sun_changed() -> void:
+	if _mask_wait != 2:
+		_sun_only = true
 	_mask_wait = 2
 
 
@@ -180,6 +204,7 @@ func frame(center: Vector2, ext: float, top: float, reach: float) -> void:
 	_dirty = 2
 	_seq += 1
 	_mask_wait = 2
+	_sun_only = false
 	if mode == "live":
 		RenderingServer.global_shader_parameter_set("hf_rect", Vector4(origin.x, origin.y, extent, steps))
 		RenderingServer.global_shader_parameter_set("hf_z", Vector4(z0, z1, march, 0.0))
@@ -223,6 +248,7 @@ func mark_dirty() -> void:
 	_dirty = 2
 	_seq += 1
 	_mask_wait = 2
+	_sun_only = false
 	_mask_ok = false
 
 
@@ -232,6 +258,7 @@ func mark_added() -> void:
 	_dirty = 2
 	_seq += 1
 	_mask_wait = 2
+	_sun_only = false
 
 
 var _hold := 0                     # frames to wait after a move before the still mask bakes (passes drawn in frame())
@@ -259,8 +286,18 @@ func _process(_delta: float) -> void:
 		_dirty = 0
 	# still shadows: bake one frame after the buffer settles, use it the frame after that
 	var valid := false
+	if _fade < 1.0:
+		_fade = minf(1.0, _fade + _delta / FADE_T)
 	if mode == "live" and still_shadows and _dirty == 0:
-		if _mask_wait == 2:
+		if _mask_wait == 2 and _sun_only and crossfade and _mask_ok and _fade < 1.0:
+			pass                                       # the last step is still fading in: this one waits
+		elif _mask_wait == 2 and _sun_only and crossfade and _mask_ok and _copy == 0:
+			hold_vp.render_target_update_mode = SubViewport.UPDATE_ONCE     # keep the mask in use
+			_copy = 1
+		elif _mask_wait == 2:
+			_fade = 0.0 if _copy == 1 else 1.0
+			_copy = 0
+			_sun_only = false
 			mask_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 			soft_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 			_mask_wait = 1
@@ -273,7 +310,8 @@ func _process(_delta: float) -> void:
 		valid = _mask_wait == 0
 	if mode == "live" and still_shadows and _mask_ok:
 		valid = true
-	RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if valid else 0.0, 0.3, 0.0, 0.0))
+	var old_k := 0.0 if _fade >= 1.0 else 1.0 - smoothstep(0.0, 1.0, _fade)
+	RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if valid else 0.0, 0.3, old_k, 0.0))
 
 
 ## Adds a height copy of a mesh instance (props, people) to the buffer.
@@ -290,8 +328,9 @@ func _set_px(n: int) -> void:
 	if n == px or top_vp == null:
 		return
 	px = n
-	for vp in [top_vp, bot_vp, mask_vp, soft_vp]:
+	for vp in [top_vp, bot_vp, mask_vp, soft_vp, hold_vp]:
 		vp.size = Vector2i(px, px)
-	for c in soft_vp.get_children():
-		if c is ColorRect:
+	for c in soft_vp.get_children() + hold_vp.get_children():
+		if c is Control:
 			c.size = Vector2(px, px)
+	_fade = 1.0
