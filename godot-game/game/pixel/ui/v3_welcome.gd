@@ -547,7 +547,7 @@ func _story(delta: float) -> void:
 
 ## the bottom dialogue window, once it is in the build (its own thread makes it)
 func _talk_window() -> bool:
-	var w = hud.get("talk_window")
+	var w = hud.get("talk")
 	return w != null and w.has_method("is_open") and w.is_open()
 
 
