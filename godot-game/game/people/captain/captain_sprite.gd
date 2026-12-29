@@ -103,6 +103,7 @@ var shadow_on := true
 ## people's shadows that bend over what they cross (PeopleShadows): sunlit people offer their frame each frame, the
 ## nearest 8 get a slot and their flat ground card is hidden (the lit surfaces draw their shadow instead)
 static var pp_cands: Array = []
+static var walkers := {}               # who walks right now: instance id -> [where, m/s, ms] (valley_main.picture_moving)
 static var pp_slot := {}               # instance id -> slot this frame
 static var pp_on := true
 ## what the ground and the water do to whoever is drawn (V3Surface, 12-29): asked by drive() for every person, so the
@@ -125,6 +126,9 @@ func _ready() -> void:
 	_mat.set_shader_parameter("coat", coat.tex)
 	_umat = ShaderMaterial.new()
 	_umat.shader = UNDER
+	if surface != null:              # Version 3's river and pool are bluer than the pond these colours came from
+		_umat.set_shader_parameter("shallow", Vector3(0.20, 0.36, 0.45))
+		_umat.set_shader_parameter("deep", Vector3(0.09, 0.22, 0.35))
 	_mat.next_pass = _umat
 	_gmat = ShaderMaterial.new()
 	_gmat.shader = GHOST
@@ -246,11 +250,57 @@ func _outfit_now() -> String:
 		if CREW_LOOKS.has(c) and OutfitPack.available(c) and _outfit_packed(c):
 			return c
 		return ""
+	if o == "" and has_meta("folk"):
+		# townsfolk in their own world's clothes (FolkLooks), one pack per wardrobe; until it is here: the recoloured body
+		var w := String(get_meta("folk"))
+		return w if _folk_here(w) else ""
 	if o == "" or not OUTFITS.has(o):
 		return ""
 	if not OutfitPack.available(o) or not _outfit_packed(o):
 		return ""
 	return o
+
+
+## is this look's pack here? asked by thirty people several times a frame, so the browser is only asked four times a second
+static var _folk_in := {}
+static var _folk_next := {}
+
+
+static func _folk_here(w: String) -> bool:
+	if _folk_in.has(w):
+		return _folk_in[w]
+	var pk := FolkLooks.pack_of(w)
+	var now := Time.get_ticks_msec()
+	if pk == "" or now < int(_folk_next.get(pk, 0)):
+		return false
+	if not OutfitPack.fetch(pk, DIR + w + "/idle_8_c.png"):
+		if OutfitPack.state(pk) != "ok":          # (here, but without this one look: the others need not wait)
+			_folk_next[pk] = now + 250
+		return false
+	_folk_in[w] = _outfit_packed(w)
+	return _folk_in[w]
+
+
+## what else townsfolk do in their own clothes (Grigor 12-29: whatever happens to him happens to them too): wade, swim,
+## sink in mud, shiver, lean into wind and rain, run. One more small pack per look, fetched when any of it comes near
+static func _folk_moves(w: String) -> void:
+	var pk := FolkLooks.moves_pack(w)
+	var now := Time.get_ticks_msec()
+	if _water_in.has(w) or now < int(_folk_next.get(pk, 0)):
+		return
+	var at := DIR + w + "/"
+	if not OutfitPack.fetch(pk, at + "wade_8_c.png"):
+		if not OS.has_feature("web"):
+			_water_in[w] = true
+		elif OutfitPack.state(pk) != "ok":
+			_folk_next[pk] = now + 1000
+		return
+	_water_in[w] = true
+	var all = JSON.parse_string(FileAccess.get_file_as_string(at + "sprites.json"))
+	if all is Dictionary:
+		for mv in all:
+			if ResourceLoader.exists(at + "%s_8_c.png" % mv):
+				_packed[w + "/" + mv] = all[mv]
 
 
 ## the hurt moves (limp, bad arm, bleeding, dizzy, tired, headache, sick) ride in a pack of their own on the phone
@@ -570,7 +620,8 @@ func _let_go(mv: String) -> void:
 	_sweep = now
 	for k in _tex.keys():
 		var gun := String(k).begins_with("guns/")
-		if not has_meta("crew") and not gun and not _gun_out and not k in WATER and not k in RAIN:
+		var own := String(k).begins_with("folk_")
+		if not has_meta("crew") and not own and not gun and not _gun_out and not k in WATER and not k in RAIN:
 			continue                     # the captain's own sheets stay; his weapon and water ones go once it is over
 		var keep := 8.0 if gun else 3.0 if _gun_out else 20.0
 		if k != mv and not String(k).ends_with("/idle") and k != "idle" and now - float(_used.get(k, 0.0)) > keep:
@@ -606,7 +657,7 @@ func has_held(mv: String) -> bool:
 
 
 func play(mv: String) -> void:
-	if not _sheet.has(mv) and not mv in HELD and not mv.begins_with("g_"):
+	if not has_move(mv) and not mv in HELD and not mv.begins_with("g_"):
 		mv = ("crouch" if mv == "crawl" else "walk") if STRIDE.has(mv) else ("kneel" if mv == "prone" else "idle")
 	if _once != "" or mv == move:
 		return
@@ -619,7 +670,7 @@ func play(mv: String) -> void:
 ## play a move once (jump, press, kneelin, crawlin, slip, flinch, faint, getup), then go back to the loop;
 ## backwards = play it in reverse (crawlin backwards = from prone back up to standing)
 func play_once(mv: String, backwards := false) -> void:
-	if _once == mv or not _sheet.has(mv) and not mv.begins_with("g_"):
+	if _once == mv or not has_move(mv) and not mv.begins_with("g_"):
 		return
 	_once = mv
 	_rev = backwards
@@ -734,6 +785,10 @@ func soak_line(line: float, wet: float, dirt_h: float, dirt: float, rain := 0.0)
 
 ## pick the move from speed, stance, ground, weather and health, and advance it
 func drive(delta: float, speed: float, stance := 0) -> void:
+	if speed > 0.4 and shown and is_inside_tree():
+		walkers[get_instance_id()] = [global_position, speed, Time.get_ticks_msec()]
+	elif not walkers.is_empty():
+		walkers.erase(get_instance_id())
 	if not _hurt_in:
 		_hurt_check(health != &"")
 	if storm != null:
@@ -745,6 +800,8 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 	if surface != null:
 		if rain_near:
 			_rain_check()
+		if (water_near or rain_near or weather != &"") and has_meta("folk") and _folk_in.get(String(get_meta("folk")), false):
+			_folk_moves(String(get_meta("folk")))
 		if water_near:
 			_water_check("")
 			if has_meta("crew"):

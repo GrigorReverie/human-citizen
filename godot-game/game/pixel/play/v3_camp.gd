@@ -766,6 +766,7 @@ func _go(n: String, w: Dictionary, to: Vector2, speed: float, delta: float) -> b
 	if left.length() < 0.25 or w["near"] > 2.0 and not w.has("home"):
 		w["mv"] = 0.0
 		w["near"] = 0.0
+		w.erase("an")
 		return true
 	var goal: Vector3 = main.walker().steer("camp_" + n, p, _g(to), delta) if left.length() > 1.2 else _g(to)
 	goal = play.crew._unstick(n, nd, goal, delta) if left.length() > 2.5 else goal
@@ -774,38 +775,39 @@ func _go(n: String, w: Dictionary, to: Vector2, speed: float, delta: float) -> b
 	var want := speed * clampf(left.length() / 0.8, 0.35, 1.0) * (1.7 if left.length() > 14.0 else 1.0)
 	w["mv"] = move_toward(float(w.get("mv", 0.0)), want, delta * 5.0)
 	var sep := _apart(n, Vector2(p.x, p.z))
-	# getting nowhere (counted by ground covered, so shuffling back and forth on one spot counts too)
-	var from: Vector3 = w.get("ja", Vector3.INF)
-	if from == Vector3.INF or Vector2(p.x - from.x, p.z - from.z).length() > 0.4:
-		w["ja"] = p
-		w["jam"] = 0.0
-	else:
-		w["jam"] = float(w.get("jam", 0.0)) + delta
-	# most of a second of that: they squeeze past, shoulder to shoulder, for a second and a half (waiting for them to pass, or
-	# bearing off round them, is what held them there)
-	w["sq"] = 1.5 if float(w["jam"]) > 0.6 else maxf(0.0, float(w.get("sq", 0.0)) - delta)
-	var squeeze: bool = w["sq"] > 0.0
+	if not main.walk_open(p + Vector3(sep.x, 0, sep.y) * delta):
+		sep = Vector2.ZERO                 # the push must not pin them against the rover's side or a wall
+	# pinned (the captain on one side, the rover on the other): 2.5 s on the same spot, then they squeeze past
+	var here := Vector2(p.x, p.z)
+	if not w.has("an"):
+		w["an"] = here
+		w["an_t"] = 0.0
+	w["an_t"] = float(w["an_t"]) + delta
+	w["sq"] = maxf(float(w.get("sq", 0.0)) - delta, 0.0)
+	if float(w["an_t"]) > 2.5:
+		if here.distance_to(w["an"]) < 0.5:
+			w["sq"] = 2.5
+		w.erase("an")
+	var squeeze: bool = float(w["sq"]) > 0.0
 	if squeeze:
 		sep = Vector2.ZERO
 	else:
-		d = _round(n, Vector2(p.x, p.z), d)
+		d = _round(n, here, d)
 	var spd: float = w["mv"]
 	var moved := false
 	# round something solid they keep to the side they began on (turning back each step, Kaia stood in the fire ring)
 	var side: float = w.get("side", 1.0)
-	# the push away from a neighbour may not hold them against a wall (Sefu, between the captain and the rover's flank)
-	if sep != Vector2.ZERO and not main.walk_open(p + Vector3(sep.x, 0, sep.y) * maxf(delta, 0.05)):
-		sep = Vector2.ZERO
 	for turn in [0.0, 0.7 * side, 1.4 * side, -0.7 * side, -1.4 * side, 2.2 * side, -2.2 * side]:
 		var dd := d.normalized().rotated(turn)
 		var np := p + Vector3(dd.x, 0, dd.y) * minf(spd * delta, maxf(d.length(), 0.01)) + Vector3(sep.x, 0, sep.y) * delta
-		if (main.walk_open(np) or left.length() < 0.8) and (squeeze or _room(n, p, np)):
+		if (main.walk_open(np) or left.length() < 0.8) and _room(n, p, np, 0.45 if squeeze else 0.9):
 			p = np
 			cs.facing = V3Crew._turn(cs.facing, dd, delta)
 			moved = true
 			if turn != 0.0:
 				w["side"] = signf(turn)
 			break
+	# nowhere to step without walking into somebody: wait for them to pass
 	if not moved:
 		spd = 0.0
 		w["mv"] = 0.0
@@ -840,7 +842,7 @@ func _round(n: String, p: Vector2, d: Vector2) -> Vector2:
 
 
 ## a step may not take them closer than an arm's length to somebody
-func _room(n: String, from: Vector3, to: Vector3) -> bool:
+func _room(n: String, from: Vector3, to: Vector3, arm: float) -> bool:
 	var a := Vector2(from.x, from.z)
 	var b := Vector2(to.x, to.z)
 	for m in rv().crew.keys() + [""]:
@@ -848,7 +850,7 @@ func _room(n: String, from: Vector3, to: Vector3) -> bool:
 			continue
 		var q := _pos(m)
 		var d := b.distance_to(q)
-		if d < 0.9 and d < a.distance_to(q) - 0.0001:
+		if d < arm and d < a.distance_to(q) - 0.0001:
 			return false
 	return true
 

@@ -9,7 +9,8 @@ class_name BurroRover
 ## Link options: rover=0 (no rover), drive=1 (start at the wheel), rover_at=x,z.
 
 const PAINT := preload("res://shaders/paint.gdshader")
-const GLB := "res://pixel/burro/burro.glb"
+const GLB := "res://pixel/burro/burro.glb"          # (not in the phone build: link rover3d=1 is for the computer)
+const HOOKS := "res://pixel/burro/burro_hooks.scn"  # the same parts without their meshes (tools/burro_hooks.gd)
 const CREW_NAMES := ["Rook", "Kaia", "Mira", "Odile", "Sefu"]     # the away team (12-21: 5, Odile + Sefu joined)
 
 # Sam's numbers
@@ -127,19 +128,21 @@ func setup(m: Node, at: Vector2, yaw: float) -> void:
 
 func _ready() -> void:
 	name = "Burro"
-	model = (load(GLB) as PackedScene).instantiate()
+	var solid: bool = main.opts.get("rover3d", "0") == "1" and ResourceLoader.exists(GLB)
+	model = (load(GLB if solid else HOOKS) as PackedScene).instantiate()
 	add_child(model)
 	for n in model.find_children("*", "MeshInstance3D", true, false):
 		parts[n.name] = n
 		_rest[n.name] = n.basis
-		_paint(n)
+		if n.mesh != null:
+			_paint(n)
 		_wz[n.name] = 0.0
 	for r in parts:
 		if String(r).begins_with("rider_"):
 			parts[r].visible = false      # seat 5 = the gunner standing in the roof ring; rider_5 (seated) is never used
 	# Grigor 12-21 04:11Z "have it all true pixel game": the rover draws as pre-rendered turns (tools/bake_ship_turns.gd
 	# kind=burro); the glb's parts stay as invisible hooks (seats, lamps, wheels for the logic). Link rover3d=1 = old.
-	if main.opts.get("rover3d", "0") != "1":
+	if not solid:
 		for n in parts:
 			parts[n].visible = false
 		sprite = BraskSprite.new()

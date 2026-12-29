@@ -98,7 +98,7 @@ func _process(_d):
 		rv.set_camp(true)
 		main.play.camp.finish_now()        # the crew's half minute of work is v3_camp_test's
 		ok(rv.camp and rv.ping_range() > 300.0, "camp set, ping reaches twice as far")
-	if f == 1620:                          # (Rook stops further off now: the walk round her to the seats is longer)
+	if f == 1860:                           # 15 s: time to walk over, and to get past the captain beside the rover
 		var settled := 0
 		for n in rv.crew:
 			var c: Dictionary = rv.crew[n]
@@ -107,10 +107,12 @@ func _process(_d):
 			elif c["state"] == "camp":
 				print("   ", n, " ", c["node"].global_position, " to ", c["camp_at"], main.play.camp._seat.get(n))
 		ok(settled >= 4, "crew settled round the camp (%d)" % settled)
-		var base: Color = rv._tyre_mats[0].get_meta("base")
 		rv._effects(0.016, Color(0.8, 0, 0, 0), 0.5)
-		var wetc: Color = rv._tyre_mats[0].get_shader_parameter("albedo")
-		ok(rv._wet > 0.99 and wetc.v < base.v, "tyres wet and darker in the creek")
+		# (12-29: tyre paint only exists on the solid rover, link rover3d=1; the drawn rover keeps the wetness for its tracks)
+		var dark := true
+		for m in rv._tyre_mats:
+			dark = dark and (m.get_shader_parameter("albedo") as Color).v < (m.get_meta("base") as Color).v
+		ok(rv._wet > 0.99 and dark, "tyres wet and darker in the creek")
 		rv._effects(45.0, Color(0, 0, 0, 0), 0.0)
 		ok(rv._wet < 0.6 and rv._wet > 0.0, "tyres drying (%.2f)" % rv._wet)
 		rv.mount_up()

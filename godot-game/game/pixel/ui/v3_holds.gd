@@ -51,7 +51,7 @@ func main_has_more() -> bool:
 
 func shown() -> bool:
 	var f = hud.foot
-	return f != null and f.on_foot() and not hud.device.is_open() and not hud.ring_open and not hud.stack_open and not hud.talking() and hud.hidden_t <= 0.0 \
+	return f != null and f.on_foot() and not hud.device.is_open() and not hud.ring_open and not hud.talking() and not hud.stack_open and hud.hidden_t <= 0.0 \
 		and not (hud.squad != null and hud.squad.cmd) and main().get("play") != null
 
 

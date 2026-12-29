@@ -373,6 +373,10 @@ trail_prints={
 "type": "sampler2D",
 "value": ""
 }
+trail_any={
+"type": "sampler2D",
+"value": ""
+}
 trail_rect={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
