@@ -248,7 +248,7 @@ const HURRY := 2.3
 ## character should be able to happen to other NPCs as well")
 func _blown(f: Dictionary) -> void:
 	var stm = main.get("storm")
-	if stm == null or not stm.has_method("dust_at"):
+	if stm == null or not stm.has_method("dust_at") or stm.has_method("brace"):      # brace(): the weather's own rule for everybody
 		return
 	var cs: CaptainSprite = f["cs"]
 	var at: Vector3 = f["node"].position

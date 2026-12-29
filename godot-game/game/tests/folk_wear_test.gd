@@ -87,6 +87,12 @@ func run() -> void:
 			if not CaptainSprite._packed.has(w + "/" + mv):
 				own.append(w.get_file() + " " + mv)
 	check("they wade, swim, sink in mud, shiver and lean into dust and rain in their own clothes", own.is_empty(), str(own))
+	var old := []
+	for w in FolkLooks.of_home("tessaly"):
+		for mv in ["talk", "wave", "point", "pickup", "work", "carry", "carry_idle", "drink", "rest", "limp", "slope_up", "slope_down", "faint", "down", "getup", "pant_idle", "heat_idle"]:
+			if not CaptainSprite._packed.has(w + "/" + mv):
+				old.append(w.get_file() + " " + mv)
+	check("they talk, wave, carry, rest, limp and faint in their own clothes", old.is_empty(), str(old))
 	check("the captain keeps his own clothes", main.cs._outfit_now() == "")
 	print("folk wear: %d passed, %d failed; video %.1f MB" % [ok, bad, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	quit(1 if bad else 0)
