@@ -227,6 +227,8 @@ func _toby() -> Dictionary:
 	if toby.is_empty():
 		main.folk._add("loiter", TOBY, Vector2(0, 1), main.folk.LOOKS[0])
 		toby = main.folk.folk[-1]
+		if main.folk.has_method("wear"):          # Halden's clothes: Halvar's outfit, as on his portrait
+			main.folk.wear(toby, "toby")
 		toby["who"] = "toby"
 		var pr := {"id": "toby", "name": "Toby", "role": "Depot hand", "group": "Locals", "folk": toby, "tie": 0.0, "met": false,
 			"last_talk": -99.0, "greet_t": -999.0, "said": [], "home": false}
