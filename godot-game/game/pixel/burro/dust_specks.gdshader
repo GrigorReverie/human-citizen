@@ -16,6 +16,9 @@ uniform float life = 2.4;
 // small things behind the tires"): grit = 1 draws the clods and pebbles flung off the tyres (2-3 art px lumps, two
 // tones, no drift: the particle's own arc and gravity carry them); the dust no longer lifts, only drifts a little
 uniform float grit = 0.0;
+// 12-29 (Grigor: the spray "looks like mud. Large and heavy ... more and finer sand"): fine = 1 makes the dust grains
+// single art pixels (a few 1.5), quick to settle, so many small grains read as sand thrown up by the tyres
+uniform float fine = 0.0;
 
 varying float seed;
 varying float fade;
@@ -28,6 +31,9 @@ void vertex() {
 	fade = COLOR.a;
 	float art = px_lod.z > 0.0 ? px_lod.z : max(px_lod.y, 30.0) / 420.0;
 	float sz = grit > 0.5 ? art * (h1(seed) < 0.5 ? 2.2 : 3.2) : art * (h1(seed) < 0.6 ? 1.25 : 2.1);   // dust: 1-2 art px; grit: 2-3
+	if (fine > 0.5 && grit < 0.5) {
+		sz = art * (h1(seed) < 0.75 ? 1.0 : 1.5);
+	}
 	vec3 c = MODEL_MATRIX[3].xyz;
 	float t = age * life;
 	vec2 wd = normalize(wind.xy + vec2(1e-4, 0.0));
