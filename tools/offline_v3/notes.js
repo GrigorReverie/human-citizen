@@ -12,6 +12,7 @@
   const box = document.createElement('div'); box.id = 'hcv3-out';
   box.innerHTML = '<div id="hcv3-count"></div><div id="hcv3-row"><button id="hcv3-share" type="button">SEND SAVED</button><button id="hcv3-copy" type="button">COPY WORDS</button><button id="hcv3-del" type="button">DELETE</button></div>';
   sheet.appendChild(box);
+  sheet.appendChild($('hcv3-ver'));   // which version this is, and whether it is saved
   save.textContent = 'SAVE';
 
   const words = (r) => 'Game note ' + r.id + ' (' + [r.state.build, r.state.place, r.state.time].filter(Boolean).join(', ') + ')\n' + (r.note || '(no words, see the picture)') +

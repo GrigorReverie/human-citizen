@@ -29,7 +29,8 @@ body{color:#efe6d4;background:#16140f;overflow:hidden;touch-action:none}
 #hcv3-fill{height:100%;width:0;background:#d9a441}
 #hcv3-b1{display:none;margin-top:8px;padding:13px 20px;border-radius:9px;border:1px solid rgba(240,230,210,.3);background:rgba(255,255,255,.06);color:#efe6d4;font:600 13px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em}
 #hcv3-toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:19;width:max-content;max-width:78vw;padding:9px 14px;border-radius:12px;background:rgba(18,20,24,.82);border:1px solid rgba(240,230,210,.25);font:13px/1.35 -apple-system,system-ui,sans-serif;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none}
-#hcv3-toast.on{opacity:1}
+#hcv3-toast.on{opacity:1}#hcv3-toast.on.tap{pointer-events:auto;border-color:#d9a441}
+#hcv3-ver{font:11px/1.35 -apple-system,system-ui,sans-serif;opacity:.7;margin-top:10px}
 #hcfb-btn[data-n]:not([data-n=""])::after{content:attr(data-n);min-width:9px;padding:3px 4px;margin:-3px -5px -3px 2px;border-radius:9px;background:#d9a441;color:#1b1b1b;text-align:center;letter-spacing:0}
 #hcv3-out{display:none;margin-top:12px;padding-top:10px;border-top:1px solid rgba(240,230,210,.2)}
 #hcfb-sheet.rec #hcv3-out{display:none!important}
@@ -55,6 +56,7 @@ body{color:#efe6d4;background:#16140f;overflow:hidden;touch-action:none}
 <div id="hcv3-toast" role="status"></div>
 <script>/*LOADER*/</script>
 <!--HCFB-->
+<div id="hcv3-ver"></div>
 <script>/*NOTES*/</script>
 <script>hcBoot().catch(function(e){console.error(e);document.getElementById('hcv3-gate').style.display='flex';document.getElementById('hcv3-title').textContent='The game did not start';document.getElementById('hcv3-text').textContent=String(e&&e.message||e);});</script>
 </body>
