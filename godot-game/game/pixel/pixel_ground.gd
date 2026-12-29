@@ -35,9 +35,9 @@ var _far_snap := Vector2(1.0e9, 1.0e9)
 func setup(h_path: String, k_path: String, r: Vector4, hr: Vector2) -> void:
 	rect = r
 	hrange = hr
-	var ht: Texture2D = load(h_path)
 	var kt: Texture2D = load(k_path)
-	_himg = ht.get_image()
+	var packed := h_path.get_basename() + ".bin"      # the same heights, exactly, in 60% of the room (tools/pack_valley.gd)
+	_himg = ValleyMap.unpack(packed) if FileAccess.file_exists(packed) else (load(h_path) as Texture2D).get_image()
 	_kimg = kt.get_image()
 	if _himg.is_compressed():
 		_himg.decompress()
