@@ -34,6 +34,10 @@ uniform vec4 look_hair = vec4(0.0);
 uniform vec4 look_jacket = vec4(0.0);
 uniform vec4 look_pants = vec4(0.0);
 uniform vec4 look_harness = vec4(0.0);
+// everyone but the captain (V3Surface, 12-29): wet from the boots up to soak.x metres (soak.y = how wet), muddy up to
+// soak.z (soak.w = how much), rained on from the head down. By height, so it fits any sheet, robes and suits included
+uniform vec4 soak = vec4(0.0);
+uniform float rained = 0.0;
 
 const int LANE[16] = int[](0, 0, 0, 0, 3, 4, 3, 4, 3, 4, 1, 2, 1, 2, 1, 2);
 // how bright each kind of surface is in the painting, so a tint keeps the painted shading and lines
@@ -176,6 +180,20 @@ void fragment() {
 				}
 			}
 		}
+	}
+	if (soak.y + soak.w + rained > 0.01) {
+		vec2 hc = vec2(UV.x * frame.z * float(textureSize(col, 0).x), h * 60.0);
+		float e1 = vnoise(hc * 0.22);
+		float e2 = vnoise(hc * 0.55 + 9.0);
+		// water: darker and a little cooler up to a line that is ragged like cloth drinking it
+		float wk = soak.y * (1.0 - step(soak.x + (e1 - 0.5) * 0.07, h));
+		wk = max(wk, smoothstep(0.0, 1.0, rained * 2.2 - (1.0 - clamp(h / 1.7, 0.0, 1.0)) * 1.2 + (e1 - 0.5) * 0.3));
+		base = mix(base, base * vec3(0.60, 0.63, 0.68), wk);
+		wet = max(wet, wk);
+		// mud: a solid coat on the boots, breaking into spatter towards its top
+		float mh = h / max(soak.z, 0.01);
+		float mk = step(0.25 + 0.75 * mh, soak.w * 1.25 + (e2 - 0.5) * 0.7) * step(h, soak.z + 0.05) * step(0.02, soak.w);
+		base = mix(base, mud_col * mix(2.4, 1.5, wk) * (0.8 + 0.4 * e1), mk);
 	}
 	vec3 wp = foot + vec3(0.0, h, 0.0);
 	vec3 lit = base;

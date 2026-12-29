@@ -279,6 +279,8 @@ func _kesh_step(delta: float) -> void:
 			# a hurt leg: she walks slow beside him, hobbles faster to catch up, but a running captain leaves her
 			# behind, and she calls after him (slice polish 12-21: she fell 48 m back and he was paid anyway)
 			spd = 4.0 if d.length() > 7.0 else 1.6
+			if play.on("surface"):
+				spd = play.surface.slowed(n.position, spd)
 			kesh["call_cd"] = float(kesh.get("call_cd", 0.0)) - delta
 			if d.length() > LAG_CALL and float(kesh["call_cd"]) <= 0.0:
 				kesh["call_cd"] = 15.0

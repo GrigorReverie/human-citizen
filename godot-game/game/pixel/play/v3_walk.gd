@@ -27,8 +27,11 @@ func _init(m: Node3D) -> void:
 	main = m
 
 
+var swim := false                 ## set round a swimmer's own steps (V3Crew): deep water is open to them
+
+
 func open(p: Vector3) -> bool:
-	return not main._solid(p) and main.ground.kinds_at(p.x, p.z).g < 0.45
+	return (swim or main.ground.kinds_at(p.x, p.z).g < V3Surface.DEEP_G) and not main._solid(p)
 
 
 func clear(a: Vector3, b: Vector3) -> bool:
