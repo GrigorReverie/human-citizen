@@ -1332,8 +1332,9 @@ func _draw_layers(c) -> void:
 				_draw_pedal(c, b)
 			"pill":
 				_draw_pill(c, b)
-	_draw_stick(c)
-	_draw_hstick(c)
+	if not talking():
+		_draw_stick(c)
+		_draw_hstick(c)
 	if _ring_t > 0.01:
 		_flush(c)                            # the ring covers what is under it
 		_draw_ring(c)

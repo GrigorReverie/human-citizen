@@ -13,7 +13,7 @@ var tallest := 0.0
 var step := 0
 var shots := false
 var pic := -1
-const PICS := [["juno", ["tale:0"]], ["ruk", ["tale:1"]], ["rhea", ["tale:0"]], ["marlo", []]]
+const PICS := [["juno", ["tale:0"]], ["ruk", ["tale:1"]], ["rhea", ["tale:0"]], ["marlo", ["tale:1"]], ["halvar", []]]
 
 ## stills of the four, standing with them (-- shot)
 func pictures() -> bool:
@@ -35,12 +35,12 @@ func pictures() -> bool:
 				if not main.play.jobs.offers.any(func(o): return o["giver"] == "rhea"):
 					main.play.jobs.offers.append({"id": "r", "kind": "find", "sub": "", "title": "Find Kesh", "pay": 500, "giver": "rhea", "text": ""})
 			main.captain.position = main.play.people.pos_of(pr(id)) + Vector3(1.2, 0, 1.6)
-		4:
+		20:
 			main.convo_say("talk:" + id)
 			for t in PICS[k][1]:
 				main.convo_say(t + ":" + id)
 			hud.talk.t = 1000.0
-		38:
+		39:
 			shot("who_%d" % k)
 	pic += 1
 	return false
@@ -52,12 +52,12 @@ func ok(c: bool, what: String) -> void:
 
 func shot(n: String) -> void:
 	if shots:
-		root.get_texture().get_image().save_png("/tmp/w/%s.png" % n)
+		root.get_texture().get_image().save_png("/tmp/w/%s_%s%d.png" % [n, "b" if OS.get_cmdline_user_args().has("big") else "", int(hud.vsize().x)])
 
 func _initialize():
 	shots = OS.get_cmdline_user_args().has("shot")
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "11", "time_run": "0", "save": "0", "at": "70,-30", "wx": "0"})
+	main.set_meta("opts", {"t": "11", "time_run": "0", "save": "0", "at": "70,-30", "wx": "0", "bigtext": "1" if OS.get_cmdline_user_args().has("big") else "0"})
 	root.add_child(main)
 
 func pr(id: String) -> Dictionary:
@@ -166,6 +166,7 @@ func _process(_d):
 			hud.close_convo()
 			fresh()
 			main.play.kit.pack.store.items.clear()
+			ok(main.play.people.people.all(func(p): return not V3TalkWindow.face_of(p["id"]).is_empty()), "everyone in town has a portrait (%d)" % main.play.people.people.size())
 		2:
 			# Juno with the recorder, through the game's own door
 			recorder()
@@ -198,11 +199,32 @@ func _process(_d):
 			main.convo_say("tale:%d:rhea" % last)
 			ok(main.play.jobs.credits > c1 and main.play.flags.get("kesh_home", false), "paid %d, Kesh is home" % (main.play.jobs.credits - c1))
 			hud.close_convo()
+			# the crew: Rook beside him says it better
+			ok(st.try_out().begins_with("The recorder") and main.play.jobs.active["stage"] == "carry", "the test row puts the recorder in his pack")
+			main.captain.position = main.play.people.pos_of(pr("juno")) + Vector3(1.2, 0, 1.6)
+			main.captain.visible = true
+			var rk: Node3D = main.play.crew.node_of("Rook")
+			ok(st.best("mech")["by"] == "", "Rook far off: his own Mechanics")
+			var vis := rk.visible
+			rk.visible = true
+			rk.global_position = main.captain.global_position + Vector3(2, 0, 1)
+			ok(st.best("mech") == {"v": 3, "by": "Rook"}, "Rook beside him: Rook's")
+			main.convo_say("talk:juno")
+			main.convo_say("tale:0:juno")
+			ok(hud.talk.rows[0][1] == "Rook, tell her about the seal." and hud.talk.rows[0][2] == "Rook, mechanics" and hud.talk.rows[0][3], "the reply asks Rook")
+			main.convo_say("tale:0:juno")
+			ok(st.f["juno"] == "cleared" and hud.talk.opts["you"][0] == "Rook", "Rook says it, and it works")
+			hud.close_convo()
+			rk.visible = vis
+			for id in main.ui_test_rows().map(func(r): return r["id"]).filter(func(i): return i == "t_skills"):
+				main.ui_device_press(id)
+			main.ui_device_press("t_skill=mech")
+			ok(st.lvl["mech"] == 2 and main.ui_test_rows().any(func(r): return r["id"] == "t_skill=mech" and r["value"] == "2 of 4"), "his skills can be changed in the wrist device")
 			# the save
 			var sv = JSON.parse_string(JSON.stringify(st.save_state()))
 			var s2 := V3Story.new()
 			s2.load_state(sv)
-			ok(s2.f.get("juno", "") == "kind" and s2.mem.size() == st.mem.size(), "the save keeps what happened")
+			ok(s2.f.get("juno", "") == "cleared" and s2.mem.size() == st.mem.size(), "the save keeps what happened")
 			s2.free()
 			# the arrangement
 			var cb = main.play.combat
