@@ -1599,7 +1599,8 @@ def build_one(name, sc, tmp, cut=False):
     shift = INSIDE.get(name, {}).get("centre")
     if shift:
         # a piece laid out round another origin (the cave's slot mouth): its footprint centre goes to 0, 0
-        b.root.location = (-shift[0], -shift[1], 0.0)
+        # (cut_dy: the cutaway stands higher in its picture, the game sets it as much lower: floors below the ground)
+        b.root.location = (-shift[0], -shift[1], -INSIDE[name].get("cut_dy", 0.0) if cut else 0.0)
     bpy.context.view_layer.update()
     # cell: room for the footprint diagonal and the height
     span = (fw + fd) * 0.7071 + 4.0

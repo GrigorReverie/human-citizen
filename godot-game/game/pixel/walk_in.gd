@@ -99,7 +99,8 @@ func _process(delta: float) -> void:
 				# the cave casts its cut walls into the height buffer (the torch throws wall shadows); rooms do not
 				main.pieces.shadows = b.has("cave")
 				main.pieces.begin_chunk("walkin")
-				main.pieces.add(b["cut"], b["p"], 1.0)
+				# (cave round 9: its cutaway is drawn standing 2 m up, so its sunken floors have heights: set down as much lower)
+				main.pieces.add(b["cut"], b["p"] + Vector3(0, float(b["spec"].get("cut_dy", 0.0)), 0), 1.0)
 				main.pieces.end_chunk()
 				main.pieces.shadows = sh
 			if was_cave or (cur >= 0 and list[cur].has("cave")):
