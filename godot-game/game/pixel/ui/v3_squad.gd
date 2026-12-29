@@ -205,7 +205,7 @@ func layout() -> void:
 		return
 	var pt := V3Style.unit
 	var vs: Vector2 = hud.vsize()
-	if not cmd:
+	if not cmd and not hud.stack_open:
 		# the SQUAD button: right edge, above the right thumb's buttons
 		btn_r = pt * 25
 		var y: float = vs.y * 0.56
