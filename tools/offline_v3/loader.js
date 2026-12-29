@@ -4,6 +4,9 @@
 // The list of what is saved lives in the same cache as the pieces, so the two can never disagree.
 (function () {
   const PIECES = 'hcv3-pieces', READY = new URL('ready.json', location.href.split(/[?#]/)[0]).href;
+  // Safety net: the version that last ran is kept until the newer one has started once. TRYING is written before a start
+  // and removed when the game runs, so if it is still there the last start never finished.
+  const EARLIER = new URL('earlier.json', READY).href, TRYING = new URL('trying.json', READY).href;
   const at = (n) => new URL('p/' + n, READY).href;
   const realFetch = window.fetch.bind(window);
   const $ = (id) => document.getElementById(id);
@@ -54,9 +57,11 @@
     if ((await missing(m, cache)).length) throw new Error('some pieces are missing');
     return got;
   }
-  const keep = (m, cache) => cache.put(READY, new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } }));
+  const write = (cache, k, v) => cache.put(k, new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } }));
+  const read = async (cache, k) => { const r = await cache.match(k); return r ? r.json() : null; };
+  const keep = (m, cache) => write(cache, READY, m);
   async function prune(cache, ms) {
-    const ok = new Set([READY].concat(...ms.map((m) => names(m).map(at))));
+    const ok = new Set([READY, EARLIER, TRYING].concat(...ms.map((m) => names(m).map(at))));
     for (const k of await cache.keys()) if (!ok.has(k.url)) await cache.delete(k);
   }
 
@@ -82,8 +87,17 @@
 
   async function choose() {
     const cache = await caches.open(PIECES);
-    const r = await cache.match(READY), saved = r ? await r.json() : null;
-    if (saved && !(await missing(saved, cache)).length) { L.shell = await Promise.race([shell(), wait(2500).then(() => false)]); track('from', 'phone'); return { m: saved, cache, fresh: false }; }
+    const saved = await read(cache, READY);
+    if (saved && !(await missing(saved, cache)).length) {
+      const tried = await read(cache, TRYING), before = await read(cache, EARLIER);
+      if (tried && tried.version === saved.version && before && before.version !== saved.version && !(await missing(before, cache)).length) {
+        screen('The new version did not start', 'Last time, the version of ' + when(saved) + ' was closed before it started. The earlier one is still on this phone.');
+        const back = await new Promise((ok) => { button('hcv3-b1', 'PLAY THE EARLIER VERSION', () => ok(true)); button('hcv3-b2', 'TRY THE NEW ONE AGAIN', () => ok(false)); });
+        button('hcv3-b1'); button('hcv3-b2'); screen('Human Citizen V3', 'Opening...');
+        if (back) { L.shell = await Promise.race([shell(), wait(2500).then(() => false)]); track('from', 'earlier'); return { m: before, cache, fresh: false, earlier: true }; }
+      }
+      L.shell = await Promise.race([shell(), wait(2500).then(() => false)]); track('from', 'phone'); return { m: saved, cache, fresh: false };
+    }
     await gate();
     for (;;) {
       let m = null;
@@ -126,7 +140,7 @@
       if (next.version !== have.version) {
         track('update', 'saving');
         const say = (g, all) => { const p = all ? Math.floor(100 * g / all) : 100, t = 'Saving a newer version: ' + p + '% of ' + mb(all) + '. Keep the game open.'; status(t); toast(t, 0); };
-        try { await download(next, cache, say); await keep(next, cache); } catch (e) {
+        try { await download(next, cache, say); await write(cache, EARLIER, m); await keep(next, cache); } catch (e) {
           looked = 0; track('update', 'failed: ' + e.message);
           status('Version of ' + when(have) + '. Saved on this phone. A newer one did not finish saving.');
           toast('The newer version did not finish saving' + (e.name === 'QuotaExceededError' ? ': the phone is out of space.' : '. It carries on next time you are online.') + ' The saved one still works.', 9000);
@@ -141,7 +155,7 @@
       } else {
         track('update', 'none'); status('Version of ' + when(m) + '. Newest, saved on this phone.');
         if (!quiet) toast('Newest version, saved for offline (' + when(m) + ').', 5000);
-        await prune(cache, [m]);
+        await cache.delete(EARLIER); await prune(cache, [m]);   // this version runs: the one before it can go
       }
     } finally { looking = false; }
   }
@@ -176,13 +190,14 @@
   window.hcBoot = async function () {
     if (!('caches' in window) || !window.DecompressionStream) { screen('This browser is too old', 'The offline game needs iOS 16.4 or newer.'); return; }
     game = await choose();
-    const { m, cache, fresh } = game;
+    const { m, cache, fresh, earlier } = game;
     L.version = m.version; L.build = m.build;
     const js = await new Response(stream(cache, m.js.parts)).blob();   // the engine script always belongs to the saved engine
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = URL.createObjectURL(new Blob([js], { type: 'text/javascript' })); s.onload = ok; s.onerror = no; document.body.appendChild(s); });
     screen('Human Citizen V3', 'Starting the version of ' + when(m) + '...'); bar(null); button('hcv3-b1');
     const cfg = { args: [], canvasResizePolicy: 2, emscriptenPoolSize: 8, ensureCrossOriginIsolationHeaders: false, executable: 'index', experimentalVK: false,
       fileSizes: { 'index.pck': m.pck.size, 'index.wasm': m.wasm.size }, focusCanvas: true, gdextensionLibs: [], godotPoolSize: 4 };
+    if (!earlier) await write(cache, TRYING, { version: m.version });
     window.engine = new Engine(cfg);   // the game's own scripts look for "engine"
     const lacks = Engine.getMissingFeatures({ threads: false });
     if (lacks.length) { screen('The game cannot run here', lacks.join(', ')); return; }
@@ -190,6 +205,7 @@
     $('hcv3-gate').style.display = 'none';
     L.saved = !!L.shell && !(await missing(m, cache)).length;
     track('started', true);
+    if (!earlier) setTimeout(() => cache.delete(TRYING), 4000);   // it runs, and still does a few seconds later
     if (!L.saved) { status('Version of ' + when(m) + '. Not saved: this browser could not keep it.'); toast('Playing, but this browser could not save it for offline use.', 7000); return; }
     status('Version of ' + when(m) + '. Saved on this phone.');
     if (fresh) toast('Saved on this phone. You can play without a connection now.', 7000);

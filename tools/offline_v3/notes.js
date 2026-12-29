@@ -16,7 +16,7 @@
   save.textContent = 'SAVE';
 
   const words = (r) => 'Game note ' + r.id + ' (' + [r.state.build, r.state.place, r.state.time].filter(Boolean).join(', ') + ')\n' + (r.note || '(no words, see the picture)') +
-    '\nDoing: ' + (r.state.doing || '?') + ' · ' + (r.state.fps || 0) + ' fps, ' + (r.state.draws || 0) + ' draws, video ' + (r.state.video_mb || 0) + ' MB';
+    '\nDoing: ' + (r.state.doing || '?') + ' · ' + (r.state.fps || 0) + ' fps' + (r.state.resting ? ' (resting)' : r.state.slowest_ms ? ', slowest ' + r.state.slowest_ms + ' ms' : '') + ', ' + (r.state.draws || 0) + ' draws, video ' + (r.state.video_mb || 0) + ' MB';
   const all = () => 'Notes from Human Citizen V3, played offline:\n\n' + rows.map(words).join('\n\n');
 
   async function card(b64, r) {   // picture with the words under it, so a note survives apps that drop the text
