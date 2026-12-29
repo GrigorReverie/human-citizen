@@ -106,6 +106,7 @@ var _tries := 0
 var bumps := 0                   # Rook's drives: times the nose met something and she stopped dead (tests count them)
 var camp := false               # parked camp: work light on, mast up, crew kneel round the rover, ping reaches twice as far
 var _camp_lamp: Lamp
+var camp_light := true          # the work light has power and its mast is up (V3Camp)
 var _wet := 0.0                 # 0..1, tyres wet / muddy after the creek; dries over ~90 s
 var _mud := 0.0                 # share of that wet that is mud (forest soil) rather than water
 var _tyre_mats: Array = []
@@ -480,7 +481,13 @@ func _door(seat: int) -> Vector3:
 
 ## only: these names (the interface's Command: picked crew + tap the rover, Grigor 12-22); empty = everyone out
 func mount_up(only: Array = []) -> void:
-	camp = false
+	var vc = _v3_camp()
+	if vc != null and vc.kind == "rover" and vc.phase in ["look", "up", "set"]:
+		if only.is_empty():            # the camp is packed first, then they climb in
+			vc.strike([])
+			return
+	else:
+		camp = false
 	var pref := {"Rook": [1, 0], "Kaia": [2, 3, 4], "Mira": [5, 4, 3], "Odile": [4, 3, 2], "Sefu": [3, 4, 2]}
 	if not aboard:
 		pref["Rook"] = [0, 1]
@@ -550,6 +557,8 @@ func _rider(seat: int, on: bool) -> void:
 func _crew_step(delta: float) -> void:
 	for n in crew:
 		var c: Dictionary = crew[n]
+		if c["state"] == "camp" and c.get("v3", false):      # at the camp (pixel/play/v3_camp.gd)
+			continue
 		if c["state"] == "order":      # moved by the crew orders (pixel/play/v3_crew.gd)
 			continue
 		var node: Node3D = c["node"]
@@ -1115,7 +1124,7 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 		if m.get_shader_parameter("paint_zone") == 1.0:
 			m.set_shader_parameter("grime", 0.2 + 0.35 * _wet * _mud)
 	_drip.emitting = not wet and _wet > 0.35 and _mud < 0.6
-	_camp_lamp.on = camp and night > 0.3 or lights_on and absf(speed) < 0.5   # forced on: the mast work light too
+	_camp_lamp.on = camp and camp_light and night > 0.3 or lights_on and absf(speed) < 0.5   # forced on: the mast work light too
 	for pe in [_dust, _splash, _drip]:      # idle emitters cost a draw each: hide once their last puff has gone
 		if pe.emitting:
 			pe.visible = true
@@ -1269,8 +1278,25 @@ func _sync_luts(delta: float) -> void:
 
 
 # ------------------------------------------------------------------ camp
+func _v3_camp():
+	var pl = main.get("play")
+	return pl.get("camp") if pl != null and pl.on("camp") else null
+
+
 func set_camp(on: bool) -> void:
 	if on == camp:
+		return
+	var vc = _v3_camp()
+	if vc != null:
+		if not on:
+			vc.strike()
+			camp = false
+		elif absf(speed) <= 0.5:
+			if aboard:
+				get_out()
+			auto_to = null
+			camp = true
+			camp = vc.start_rover() and vc.phase != ""
 		return
 	if on:
 		if absf(speed) > 0.5:

@@ -117,7 +117,8 @@ func _process(_d) -> bool:
 			if k == 244:
 				ok(body.can_camp() and _has(main.play.self_items(), "camp"), "PITCH CAMP out in the open")
 				main.play.press("camp")
-				ok(main.pieces.chunks.has("camp") and body.lamps().size() == 2, "fire ring placed and lit, lantern on its pole")
+				main.play.camp.finish_now()              # pitching takes a quarter of a minute now (v3_camp_test)
+				ok(main.pieces.chunks.has("camp") and main.play.camp.lamps().size() == 2, "fire ring placed and lit, lantern on its pole")
 				var tr = body._tent_rect
 				var cp: Vector3 = main.captain.global_position
 				ok(tr != null and main.scatter.solids.has(tr) and not (tr as Rect2).grow(0.4).has_point(Vector2(cp.x, cp.z)), "tent is solid and clear of where he stands")

@@ -1151,7 +1151,7 @@ func _item_art(id: String) -> Texture2D:
 const ITEM_ICON := {"water": "water_can", "medkit": "medkit", "rope": "rope", "lamp": "lamp", "chalk": "chalk", "beacon": "beacon",
 	"crate": "crate", "scanner": "scan", "wrench": "wrench", "driver": "wrench", "pry": "wrench", "multitool": "wrench", "cutter": "wrench",
 	"sealant": "wrench", "ammo": "mag", "sidearm": "pistol", "meal": "eat", "forage": "eat", "sample": "box", "scrap": "box",
-	"patch": "bolt", "coil": "bolt", "seal": "bolt", "filter": "bolt", "o2can": "oxygen", "cell": "bolt", "survey": "box", "tablet": "box"}
+	"patch": "bolt", "coil": "bolt", "seal": "bolt", "filter": "bolt", "o2can": "oxygen", "cell": "bolt", "cell_flat": "bolt", "stew": "eat", "survey": "box", "tablet": "box"}
 
 
 func _kit_other(inv: Dictionary) -> String:
