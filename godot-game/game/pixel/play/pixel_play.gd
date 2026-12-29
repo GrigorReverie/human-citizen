@@ -43,7 +43,10 @@ var wear: V3Wear
 var ground: V3Ground
 var world: V3World
 var combat: V3Combat
+var story: V3Story             ## conversations with something at stake, the captain's traits and skills (12-29)
 var roles: V3Roles             ## the crew's roles: who patches him up, reads tracks, carries the hurt (12-21)
+var ideas: V3Ideas             ## problems in town and the crew's plans for them (12-29)
+var camp: V3Camp                      ## camps, the charging station, cooking (12-29)
 var cave: V3Cave
 var props: V3Props
 var cargo: V3Cargo
@@ -63,7 +66,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "surface", "moves"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "camp", "surface", "moves"]
 var off := {}
 
 
@@ -123,7 +126,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	body = V3Body.new()
 	add_child(body)
 	body.setup(m, self)
-	wear = V3Wear.new()
+	wear = V3Wear.new() if m.sk.systems.is_empty() else V3ShipSys.new()
 	add_child(wear)
 	wear.setup(m, self)
 	ground = V3Ground.new()
@@ -144,6 +147,15 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	roles = V3Roles.new()
 	add_child(roles)
 	roles.setup(m, self)
+	story = V3Story.new()
+	add_child(story)
+	story.setup(m, self)
+	ideas = V3Ideas.new()
+	add_child(ideas)
+	ideas.setup(m, self)
+	camp = V3Camp.new()
+	add_child(camp)
+	camp.setup(m, self)
 	surface = V3Surface.new()
 	add_child(surface)
 	surface.setup(m, self)
@@ -171,6 +183,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("cargo", cargo.save_state, cargo.load_state)
 	save.register("surface", surface.save_state, surface.load_state)
 	save.register("roles", roles.save_state, roles.load_state)
+	save.register("story", story.save_state, story.load_state)
+	save.register("ideas", ideas.save_state, ideas.load_state)
+	save.register("camp", camp.save_state, camp.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
@@ -386,6 +401,8 @@ func markers() -> Array:
 		out.append_array(cargo.markers())
 	if on("crew"):
 		out.append_array(crew.markers())
+	if on("wear") and wear.has_method("markers"):
+		out.append_array(wear.markers())           # her systems, each on its own spot
 	if on("kit"):
 		for km in kit.markers():
 			if km["key"] == "kit_brask":
@@ -393,12 +410,16 @@ func markers() -> Array:
 			out.append(km)
 	if on("body"):
 		out.append_array(body.markers())
+	if on("camp"):
+		out.append_array(camp.markers())
 	if on("ground"):
 		out.append_array(ground.markers())
 	if on("cave"):
 		out.append_array(cave.markers())
 	if on("combat"):
 		out.append_array(combat.markers())
+	if on("ideas"):
+		out.append_array(ideas.markers())
 	for pr in (people.near(6.0) if on("people") else []):
 		out.append({"key": "person_" + pr["id"], "pos": people.pos_of(pr) + Vector3(0, 2.0, 0), "icon": "talk",
 			"r": V3People.TALK_R, "items": people.items_for(pr) + (body.trade_items(pr) if on("body") else []), "name": pr["name"], "role": pr["role"], "node": people.node_of(pr)})
@@ -473,7 +494,7 @@ var _land_pts: Array = []          ## her outline every LAND_STEP m: [local offs
 func _land_outline() -> Array:
 	if not _land_pts.is_empty():
 		return _land_pts
-	var top: Dictionary = main.pieces.piece("brask_landed").get("top", {})
+	var top: Dictionary = main.pieces.piece(main.sk.pic).get("top", {})
 	if top.is_empty():
 		for x in range(-24, 27, 3):
 			for z in range(-8, 11, 3):
@@ -506,7 +527,7 @@ func land_check(at: Vector2) -> Dictionary:
 			return {"ok": false, "why": bad}
 	var rv = main.get("rover")
 	var pts := _land_outline().duplicate()
-	pts.append([Vector2(-34.0, 3.0), 0.0])          # the ramp's foot: where he walks down
+	pts.append([Vector2(main.sk.foot.x, main.sk.foot.z), 0.0])          # the ramp's foot: where he walks down
 	for e in pts:
 		var p: Vector2 = at + (e[0] as Vector2)
 		if main.ground.kinds_at(p.x, p.y).g > 0.08:
@@ -524,11 +545,19 @@ func land_near(at: Vector2, reach := 160.0):
 		for i in n:
 			var q := at + Vector2(r, 0).rotated(TAU * i / n)
 			# a spot with room round it, so holding her within a few metres of it still fits
-			if land_check(q)["ok"] and land_check(q + Vector2(4, 0))["ok"] and land_check(q - Vector2(4, 0))["ok"] \
-					and land_check(q + Vector2(0, 4))["ok"] and land_check(q - Vector2(0, 4))["ok"]:
+			if _roomy(q):
 				return q
 		r += 12.0
 	return null
+
+
+func _roomy(q: Vector2) -> bool:
+	if not land_check(q)["ok"]:
+		return false
+	for i in 8:
+		if not land_check(q + Vector2(6, 0).rotated(TAU * i / 8.0))["ok"]:
+			return false
+	return true
 
 
 const LAND_WHY := {"rock": "the rock's too close", "buildings": "there are buildings under us", "rocks": "there are rocks under her belly", "trees": "there are trees under us",
@@ -586,7 +615,7 @@ func can_swim() -> bool:
 
 func stance() -> int:
 	var st := 0
-	for n in ["kit", "body", "combat", "cave"]:
+	for n in ["kit", "body", "combat", "cave", "camp"]:
 		if on(n):
 			st = maxi(st, get(n).stance())
 	if main != null and main.get("stance_pick") != null:
@@ -597,7 +626,7 @@ func stance() -> int:
 ## extra small lights for the glow pass (beacons)
 func lamps() -> Array:
 	var out: Array = []
-	for n in ["kit", "body", "combat", "cave"]:
+	for n in ["kit", "body", "combat", "cave", "camp"]:
 		if on(n):
 			out.append_array(get(n).lamps())
 	return out
@@ -667,11 +696,15 @@ func _press(id: String) -> String:
 		return crew.press(id)
 	if id.begins_with("cargo_"):
 		return cargo.press(id)
+	if id.begins_with("idea"):
+		return ideas.press(id)
 	if id.begins_with("role_"):
 		return roles.press(id)
 	var head := id.split(":")[0]
 	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "forage", "scrap", "sample", "buy", "sell"]:
 		return body.press(id)
+	if head in ["camp_cook", "camp_charge", "camp_go"]:
+		return camp.press(id)
 	if head in ["scan", "scan_life", "scan_focus", "guide", "guide_off"]:
 		return world.press(id)
 	if head in ["status", "fire_rule", "aim", "search", "let_go", "stash", "help_up", "cover_me", "tactic", "reload"]:
@@ -680,7 +713,7 @@ func _press(id: String) -> String:
 		return cave.press(id)
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
-	if head in ["repair", "clean", "ship_lights"]:
+	if head in ["repair", "clean", "ship_lights", "sys"]:
 		return wear.press(id)
 	for k in ["kit_", "haz", "find:", "tool:", "tool_stop", "look:", "chalk", "beacon"]:
 		if id.begins_with(k):

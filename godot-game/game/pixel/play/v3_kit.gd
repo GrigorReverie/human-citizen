@@ -67,13 +67,13 @@ func setup(m: Node3D, p: Node) -> void:
 		pack.add(e[0], e[1])
 	_start_sf = pack.speed_factor()
 	brask = ShipState.new()
-	brask.name = "Brask"
+	brask.name = main.sk.title
 	brask.supplies.cap = 60
 	brask.hold.cap = 200
 	brask.locker.cap = 30
-	brask.supplies.title = "Brask galley + parts shelf"
-	brask.hold.title = "Brask hold"
-	brask.locker.title = "Brask gear locker"
+	brask.supplies.title = main.sk.title + " galley + parts shelf"
+	brask.hold.title = main.sk.title + " hold"
+	brask.locker.title = main.sk.title + " gear locker"
 	brask.locker.add("scanner", 1)
 	brask.locker.add("beacon", 4)
 	brask.locker.add("rope", 1)
@@ -99,7 +99,7 @@ func _cap2() -> Vector2:
 
 ## where the Brask's ramp foot is when she is parked (same spot the haul job loads at)
 func ramp() -> Vector3:
-	return main._ship_at + Vector3(-30.0, 1.0, 3.0)
+	return main._ship_at + main.sk.store
 
 
 func flying() -> bool:
@@ -116,6 +116,8 @@ func brask_near() -> bool:
 		return true
 	if not main._parked or not main.captain.visible:
 		return false
+	if main.in_ship(main.captain.global_position) != "":
+		return true
 	var rp := ramp()
 	return _cap2().distance_to(Vector2(rp.x, rp.z)) < RAMP_REACH
 
@@ -318,7 +320,7 @@ func drop_beacon() -> String:
 	if not main.captain.visible:
 		return ""
 	if pack.take("beacon", 1) <= 0:
-		return "No beacon in your pack. There are more in the Brask's gear locker."
+		return "No beacon in your pack. There are more in the ship's gear locker."
 	var m := marks.add("beacon_s", _cap2() + main.captain.facing * 0.8, hours(), "captain", "", "world")
 	_show(m)
 	return "Beacon down. It blinks every two seconds."
@@ -543,7 +545,7 @@ func haz_toggle() -> String:
 	if Gear.family(String(gear.worn.get("top", "cl_top"))) == "em" and gear.worn.get("top", "") != "":
 		return "Already in a hazmat suit."
 	if pack.count("hazpack") <= 0:
-		return "No packed suit on you. There are spares in the Brask's suit locker."
+		return "No packed suit on you. There are spares in the ship's suit locker."
 	pack.take("hazpack", 1)
 	haz_under = {"top": gear.worn.get("top", ""), "legs": gear.worn.get("legs", ""), "helmet": gear.worn.get("helmet", "")}
 	main._auto_what = "Pulling on the hazmat suit"
@@ -582,9 +584,9 @@ func markers() -> Array:
 	var cp := _cap2()
 	var y := func(p: Vector2, h: float) -> Vector3:      # on the floor he stands on: the sunken hall lies under the ground's height
 		return play.cave._y(p, h) if play.get("cave") != null and play.cave.inside else Vector3(p.x, main.ground.height_at(p.x, p.y) + h, p.y)
-	if brask_near():
+	if brask_near() and not (not main.sk.spots.is_empty() and main.in_ship(main.captain.global_position) in ["hold", "cabin"]):
 		var rp := ramp()
-		out.append({"title": "Brask stores", "key": "kit_brask", "pos": rp + Vector3(0, 1.6, 0), "icon": "crate", "r": RAMP_REACH,
+		out.append({"title": main.sk.title + " stores", "key": "kit_brask", "pos": rp + Vector3(0, 1.6, 0), "icon": "crate", "r": RAMP_REACH,
 			"items": [["LOCKERS", "kit_open:brask", true], ["SUITS + ARMOUR", "kit_open:gear", false]]})
 	if rover_near() and not _on_rover():
 		var r: Node3D = main.rover
@@ -830,7 +832,7 @@ func press(id: String) -> String:
 			if haz_wearing():
 				return "Pack the hazmat suit away first."
 			if not brask_near():
-				return "Your suits hang in the Brask."
+				return "Your suits hang in the ship."
 			if not gear.wear(a[1]):
 				return "Not in the lockers."
 			_with_piece(a[1], true)
@@ -850,7 +852,7 @@ func press(id: String) -> String:
 			if haz_wearing():
 				return "Pack the hazmat suit away first."
 			if not brask_near():
-				return "Your suits hang in the Brask."
+				return "Your suits hang in the ship."
 			var n := gear.wear_set(a[1])
 			return ("Suited up: " + gear.outfit_line()) if n > 0 else "Already on."
 		"kit_pack":

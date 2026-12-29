@@ -20,7 +20,7 @@ func acts() -> Array:
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"save": "0", "time_run": "0", "t": "11", "steps": "1", "move": "tap", "at": "-30,6"})
+	main.set_meta("opts", {"save": "0", "time_run": "0", "t": "11", "steps": "1", "move": "tap", "at": "-15,3"})
 	root.add_child(main)
 
 func _go(s: String) -> void:
@@ -83,7 +83,7 @@ func _process(_d) -> bool:
 			if el == 2:
 				ok(not main.ramp_open, "ramp coming up: shut at once")
 			if el == 30 * 4:
-				var r: Vector3 = main._ship_at + Vector3(-30, 0, 4)
+				var r: Vector3 = main._ship_at + Vector3(main.sk.ramp_x.y - 1.5, 0, main.sk.foot.z)
 				ok(main._solid(r), "ramp up: her stern is solid")
 				main.ui_press("step_ramp")
 			if el == 30 * 8:

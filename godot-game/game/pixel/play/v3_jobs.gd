@@ -289,7 +289,12 @@ func _rumours(on: bool) -> void:
 		play.world.rough.erase("kesh")
 
 
-func _end_find() -> void:
+## the search is over. found: she is safe with Rhea and stays in the world (V3Story's scene ends the job this way too);
+## otherwise the job was dropped and she goes with it
+func _end_find(found := false) -> void:
+	if found:
+		_kesh_safe()
+		return
 	_rumours(false)
 	if not kesh.is_empty():
 		(kesh["node"] as Node3D).queue_free()
@@ -321,12 +326,17 @@ func _crew_say(names: Array, lines: Array) -> void:
 ## a word about where she went, from anyone, however he asked: now the journal says it too, and the wrist map gets a
 ## rough ring (never the spot, nothing in the live view)
 func _on_said(_who: Node3D, _name: String, t: String) -> void:
+	if t == RHEA_LAST or RUMOURS.values().any(func(l): return l.has(t)):
+		hear()
+
+
+## he knows where she went (a conversation scene can call this too, V3Story)
+func hear() -> void:
 	if heard or kesh.get("state", "") != "lost":
 		return
-	if t == RHEA_LAST or RUMOURS.values().any(func(l): return l.has(t)):
-		heard = true
-		play.world.rough_mark("kesh", KESH_AT, "Kesh?")
-		play.note("Kesh was headed for the red butte. There's a rough ring on your map.")
+	heard = true
+	play.world.rough_mark("kesh", KESH_AT, "Kesh?")
+	play.note("Kesh was headed for the red butte. There's a rough ring on your map.")
 
 
 func _has_case() -> bool:
@@ -787,7 +797,7 @@ func press(id: String) -> String:
 			if active["kind"] == "find":
 				if ppl != null and ppl.by_id.has(arg):
 					ppl.say(ppl.by_id[arg], "Kesh! Two days, you stubborn... Sit down. The Watch owes you, Captain.")
-				_kesh_safe()
+				_end_find(true)
 			elif ppl != null and ppl.by_id.has(arg):
 				ppl.say(ppl.by_id[arg], "That's it. That's the one. Here, for your trouble.")
 			return _pay()

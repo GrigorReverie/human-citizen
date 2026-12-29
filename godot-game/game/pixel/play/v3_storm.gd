@@ -22,6 +22,7 @@ const EAST := Vector2(1230, 1420)   # it dies out between these x (the forest be
 const NOISE := preload("res://pixel/fx/storm_noise.png")
 
 var main: Node3D
+var rain_node: V3Rain               # rain, downpour, fog (v3_rain.gd): one weather at a time, picked in _next
 var on := false
 var level := 1
 var t := 0.0                        # s since it was called
@@ -54,9 +55,118 @@ func setup(m: Node3D) -> void:
 	# scripted test runs keep clear skies unless they ask for a storm
 	auto = o.get("wx", "0" if get_tree().get_script() != null else "1") != "0"
 	next_in = _rng.randf_range(FIRST.x, FIRST.y)
+	rain_node = V3Rain.new()
+	add_child(rain_node)
+	rain_node.setup(main)
+	CaptainSprite.storm = self
+	rain_node.thunder.connect(func(d): thunder.emit(d))
 	if o.has("storm"):
 		start(int(o["storm"]))
 		skip(float(o.get("stormt", "0")))
+
+
+# ------------------------------------------------------------------ which weather comes next
+signal thunder(dist_m: float)
+
+
+## anything going on at all (the YOU page, the scheduler)
+func busy() -> bool:
+	return on or rain_node.on
+
+
+func now_name() -> String:
+	return String(LEVEL[level]["name"]) + " sandstorm" if on else String(V3Rain.KINDS[rain_node.kind]["name"]) if rain_node.on else "Clear"
+
+
+## sand needs dry ground at the dry end; the forest gets the wet kinds; fog likes the hours round dawn, and evenings after rain
+func pick() -> String:
+	var dry: bool = focus().x < EAST.x - 80.0 and rain_node.soak < 0.05
+	var early: bool = main.hour > 3.0 and main.hour < 9.0
+	var w := {"sand": 0.45 if dry else 0.0, "rain": 0.28, "pour": 0.12, "fog": 0.6 if early else 0.35 if rain_node.soak > 0.05 else 0.1}
+	if count > 0 and _last != "" and w.has(_last):
+		w[_last] *= 0.35                       # not the same again and again
+	var sum := 0.0
+	for k in w:
+		sum += w[k]
+	var x := _rng.randf() * sum
+	for k in w:
+		x -= w[k]
+		if x <= 0.0:
+			return k
+	return "rain"
+
+
+func begin(k: String) -> void:
+	_last = k
+	if k == "sand":
+		start(2 if count > 0 and _rng.randf() < BLACKOUT else 1)
+	else:
+		count += 1
+		rain_node.start(k)
+
+
+## the YOU page: whatever blows now ends (its puddles stay), the asked one begins, nearer than a real one
+func ask(k: String) -> void:
+	var sand := k.is_valid_int()
+	if k == "off" or not sand:
+		stop()
+	if k == "off" or sand:
+		rain_node.stop()
+	if k == "off":
+		return
+	if sand:
+		start(int(k), 150.0)
+	else:
+		_last = k
+		rain_node.start(k)
+
+
+func passed(_k: String) -> void:
+	next_in = _rng.randf_range(GAP.x, GAP.y)
+
+
+var _last := ""
+
+
+## the wet kinds, for everybody who asks (bodies, sound, ears): see v3_rain.gd
+func rain() -> float:
+	return rain_node.rain()
+
+
+func fog() -> float:
+	return rain_node.fog()
+
+
+func wet_at(p: Vector3) -> float:
+	return rain_node.wet_at(p)
+
+
+func wet_ground() -> float:
+	return rain_node.soak
+
+
+func creek_up() -> float:
+	return rain_node.creek * V3Rain.CREEK
+
+
+## how much colder the weather makes the air, 0..1
+func chill() -> float:
+	return maxf(0.5 * rain(), 0.2 * fog())
+
+
+## how far a noise carries, x1 in still air
+func ears_k() -> float:
+	return rain_node.ears_k() * (1.0 - 0.5 * here())
+
+
+## what the weather takes from the sun, 0..1
+func shade() -> float:
+	return maxf(0.6 * gloom_dust(), rain_node.shade())
+
+
+## lamps have to shine through it
+func hazy() -> bool:
+	return on or rain_node.on
 
 
 # ------------------------------------------------------------------ what the rest of the game asks
@@ -85,26 +195,30 @@ func inside() -> bool:
 
 ## everybody's sight is multiplied by this (raiders, scouts and his own crew alike)
 func sight_k() -> float:
-	if not on:
-		return 1.0
 	var c: Vector3 = main.captain.global_position
+	if not on:
+		return rain_node.sight_k(c)
 	return 1.0 - float(LEVEL[level]["cut"]) * dust_at(c.x, c.z)
 
 
 ## Halden's people stay indoors from a little before the wall arrives until it has thinned out
 func indoors_now(z: float) -> bool:
-	return on and amt > 0.35 and front - z > -110.0
+	return (on and amt > 0.35 and front - z > -110.0) or (rain_node.kind == "pour" and rain_node.on and rain_node.over > 0.55)
 
 
 ## extra darkness for lamps and lit windows, 0..1
 func gloom() -> float:
+	return maxf(gloom_dust(), rain_node.gloom())
+
+
+func gloom_dust() -> float:
 	return here() * [0.35, 0.75, 1.0][level]
 
 
 ## wind as heard and felt where he is, 0..1
 func wind_here() -> float:
 	if not on:
-		return 0.0
+		return rain_node.wind()
 	return clampf(wind * (0.3 + 0.7 * here()) * float(LEVEL[level]["wind"]), 0.0, 1.0)
 
 
@@ -159,6 +273,12 @@ func _process(delta: float) -> void:
 	if main == null or main.rig == null:
 		return
 	delta = minf(delta, 0.1)
+	rain_node.tick(delta)
+	_blown_t -= delta
+	if _blown_t <= 0.0:
+		_blown_t = 0.5
+		_blown.clear()
+		CaptainSprite.storm_near = CaptainSprite.storm_near or on or rain_node.on and rain_node.kind == "pour"
 	if not on:
 		if laid > 0.0:
 			laid = maxf(0.0, laid - delta / 90.0)
@@ -166,11 +286,11 @@ func _process(delta: float) -> void:
 		elif _dust != null and _dust.visible:
 			_dust.visible = false
 			_tint.visible = false
-		if auto:
+		if auto and not rain_node.on:
 			next_in -= delta
 			if next_in <= 0.0:
 				if _may():
-					start(2 if count > 0 and _rng.randf() < BLACKOUT else 1)
+					begin(pick())
 				else:
 					next_in = 20.0
 		return
@@ -181,25 +301,17 @@ func _process(delta: float) -> void:
 	if d > 0.6:
 		laid = minf(1.0, laid + delta / 40.0)
 	var sheltered := inside()
-	# he leans into it, eyes shut to slits (his own weather moves; suits keep their plain walk)
-	if main.cs != null:
-		if d > 0.45 and not sheltered and _lee < 0.6:
-			main.cs.weather = &"dust"
-		elif main.cs.weather == &"dust":
-			main.cs.weather = &""          # (only what the storm set: shivering is V3Surface's)
 	if main.trail != null:
 		main.trail.now += delta * 1.4 * d          # tracks fill in about twice as fast
 	_talk(delta, d, sheltered)
 	if t > _end + CLEAR_S + 5.0:
 		_over()
-		if main.cs != null and main.cs.weather == &"dust":
-			main.cs.weather = &""
 	_draw()
 
 
-## a storm only comes to the dry end of the valley, never while he is in the cave or taking a photo
+## no weather starts while he is in the cave or taking a photo (what may come where: pick)
 func _may() -> bool:
-	return focus().x < EAST.x - 80.0 and not main.in_cave_dark and main.captain.is_inside_tree()
+	return not main.in_cave_dark and main.captain.is_inside_tree()
 
 
 # ------------------------------------------------------------------ what people say (no icons: the pilot warns, he thinks)
@@ -229,7 +341,7 @@ func _talk(delta: float, d: float, sheltered: bool) -> void:
 	if _grit > 14.0 and not _said.has("grit"):
 		_said["grit"] = true
 		_think("Sand everywhere. A wall would help.")
-	if _said.has("grit") and _lee > 0.6 and not _said.has("lee"):
+	if _said.has("grit") and _lee > 0.8 and not _said.has("lee"):
 		_said["lee"] = true
 		_think("Better. The wall takes the wind.")
 	if sheltered and d > 0.5 and not _said.has("in") and not main.in_cave_dark:
@@ -250,11 +362,71 @@ func _think(line: String) -> void:
 
 ## something solid just upwind of him (walls, the ship, big rocks): 0..1
 func lee_at(p: Vector3) -> float:
+	if not main.has_method("_solid"):
+		return 0.0
 	for i in 4:
 		var q := p + Vector3(0, 0, -1.5 - 1.6 * i)
-		if main.has_method("_solid") and main._solid(q):
+		if main._solid(q):
 			return 1.0 - 0.15 * i
 	return 0.0
+
+
+# ------------------------------------------------------------------ what the wind does to a body
+## Grigor 12-29: "whatever happens to my character should be able to happen to other NPCs as well". ONE rule for the
+## captain, the squad, townsfolk, raiders, Kesh and anyone added later: CaptainSprite.drive() asks brace() for whoever
+## it draws, and everybody's pace on the ground (V3Surface.pace) is multiplied by pace() here. They lean into the dust
+## with an arm over the face and stand with their back to it; behind a wall, under a roof or in the ship they stand
+## easy. The gusts of a downpour (V3Rain.squall) do the same, a little.
+const DRAG := [0.10, 0.26, 0.38]        # share of their speed the light, heavy and blackout kind take
+const DRAG_RAIN := 0.14
+var _blown := {}                         # metre of ground -> how hard it blows there (kept half a second)
+var _blown_t := 0.0
+var _braced := {}                        # CaptainSprite instance id -> [seconds to the next look, what was set]
+
+
+## how hard the wind takes somebody standing at p, 0..1: 0 in a room, the ship, the cave or close behind a wall
+func blown(p: Vector3) -> float:
+	var sq: float = rain_node.squall()
+	if not on and sq <= 0.0:
+		return 0.0
+	var k: float = dust_at(p.x, p.z) if on else sq
+	if k <= 0.02:
+		return 0.0
+	var key := Vector2i(floori(p.x), floori(p.z))
+	if not _blown.has(key):
+		_blown[key] = 0.0 if rain_node.roofed(p) else 1.0 - smoothstep(0.65, 0.95, lee_at(p))
+	return k * float(_blown[key])
+
+
+## the share of their speed it leaves them
+func pace(p: Vector3) -> float:
+	var b := blown(p)
+	return 1.0 if b <= 0.0 else 1.0 - b * (float(DRAG[level]) if on else DRAG_RAIN)
+
+
+## one person, from CaptainSprite.drive: looked at three times a second; only ever clears what was set here
+func brace(cs: CaptainSprite, delta: float) -> void:
+	var id := cs.get_instance_id()
+	if not _braced.has(id):
+		if not on and rain_node.squall() <= 0.0:
+			return
+		_braced[id] = [randf() * 0.3, &""]
+		cs.tree_exiting.connect(func(): _braced.erase(id), CONNECT_ONE_SHOT)
+	var b: Array = _braced[id]
+	b[0] = float(b[0]) - delta
+	if float(b[0]) > 0.0:
+		return
+	b[0] = 0.33
+	var mine: bool = b[1] != &"" and cs.weather == b[1]
+	var k := 0.0 if cs.indoor or cs.cave_move != "" else blown(cs.global_position)
+	var want := &""
+	if k > (0.3 if mine else 0.45):
+		want = &"dust" if on else &"wind"
+	if want != &"":
+		cs.weather = want
+	elif mine:
+		cs.weather = &""
+	b[1] = want
 
 
 # ------------------------------------------------------------------ flying low in it
@@ -291,8 +463,7 @@ func _make() -> void:
 		m.render_priority = 109 + i            # over everything drawn, his ghost (107) too
 		m.set_shader_parameter("noise_tex", NOISE)
 		m.set_shader_parameter("hmap", g.mat.get_shader_parameter("hmap"))
-		m.set_shader_parameter("rect", g.rect)
-		m.set_shader_parameter("hrange", g.hrange)
+		m.set_shader_parameter("wide_on", 1.0 if g.wide_on else 0.0)
 		m.set_shader_parameter("east", EAST)
 		n.material_override = m
 		n.extra_cull_margin = 16384.0
@@ -342,3 +513,8 @@ func _draw() -> void:
 	d.set_shader_parameter("see", see)
 	d.set_shader_parameter("clear_k", _clear)
 	d.set_shader_parameter("view_m", main.rig.camera.size)
+
+
+func _exit_tree() -> void:
+	if CaptainSprite.storm == self:
+		CaptainSprite.storm = null

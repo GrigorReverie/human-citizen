@@ -3,14 +3,11 @@ shader_type canvas_item;
 // every metre or two instead of ten, and what the squad can see right now is lit, the rest lies dark.
 // Each pair of eyes has one row in `sight`: how far it sees, all the way round.
 
-uniform sampler2D h_tex : filter_nearest;
-uniform sampler2D k_tex : filter_linear;
+#include "res://pixel/land.gdshaderinc"      // hmap, kmap: the valley and the wide land round it
 uniform sampler2D sight : filter_nearest;
-uniform vec4 land = vec4(-768.0, -768.0, 3072.0, 1536.0);   // the pictures' world rect: x0, z0, w, d
 uniform vec2 centre = vec2(0.0);                             // world xz in the middle of the screen
 uniform float m_per_px = 0.2;                                // metres per game px
 uniform vec4 axes = vec4(1.0, 0.0, 0.0, -1.0);               // world xz of the map's right (xy) and up (zw)
-uniform vec2 hrange = vec2(-20.0, 140.0);
 uniform vec2 size_px = vec2(300.0, 300.0);
 uniform float px = 2.0;                                      // map pixel in game px
 uniform vec2 steps = vec2(1.0, 5.0);                         // metres between thin and bold contours
@@ -32,17 +29,7 @@ float shut_at(vec2 w) {
 }
 
 float h_at(vec2 w) {
-	vec2 ts = vec2(textureSize(h_tex, 0));
-	vec2 t = (w - land.xy) / land.zw * ts - 0.5;
-	ivec2 i = ivec2(floor(t));
-	vec2 f = fract(t);
-	ivec2 mx = ivec2(ts) - 1;
-	vec4 a = texelFetch(h_tex, clamp(i, ivec2(0), mx), 0);
-	vec4 b = texelFetch(h_tex, clamp(i + ivec2(1, 0), ivec2(0), mx), 0);
-	vec4 c = texelFetch(h_tex, clamp(i + ivec2(0, 1), ivec2(0), mx), 0);
-	vec4 d = texelFetch(h_tex, clamp(i + ivec2(1, 1), ivec2(0), mx), 0);
-	vec4 hs = (vec4(a.r, b.r, c.r, d.r) * 255.0 * 256.0 + vec4(a.g, b.g, c.g, d.g) * 255.0) / 65535.0;
-	return hrange.x + mix(mix(hs.x, hs.y, f.x), mix(hs.z, hs.w, f.x), f.y) * (hrange.y - hrange.x);
+	return land_h(w);
 }
 
 float line_at(float h, float stp, float band) {
@@ -52,17 +39,14 @@ float line_at(float h, float stp, float band) {
 void fragment() {
 	vec2 p = (floor(UV * size_px / px) + 0.5) * px - 0.5 * size_px;
 	vec2 w = centre + (axes.xy * p.x - axes.zw * p.y) * m_per_px;
-	vec2 lu = (w - land.xy) / land.zw;
-	if (lu.x < 0.0 || lu.y < 0.0 || lu.x > 1.0 || lu.y > 1.0) {
-		COLOR = vec4(0.05, 0.055, 0.065, 1.0);
-	} else {
+	{
 		float e = max(m_per_px * px, 1.0);
 		float h = h_at(w);
 		float hx = h_at(w + vec2(e, 0.0));
 		float hz = h_at(w + vec2(0.0, e));
 		vec3 n = normalize(vec3(h - hx, e * 0.5, h - hz));
 		float shade = clamp(dot(n, normalize(vec3(-0.6, 0.9, -0.5))), 0.0, 1.0);
-		vec4 k = texture(k_tex, lu);
+		vec4 k = land_k(w);
 		vec3 base = vec3(0.185, 0.205, 0.225);
 		base = mix(base, vec3(0.13, 0.17, 0.155), k.r * 0.9);     // forest
 		base = mix(base, vec3(0.20, 0.21, 0.22), k.b * 0.7);      // bare rock

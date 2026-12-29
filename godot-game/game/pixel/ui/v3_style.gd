@@ -208,6 +208,13 @@ static func panel(ci, r: Rect2, fill := Color(0, 0, 0, 0), line := Color(0, 0, 0
 ## each icon: a list of strokes on a 15 x 15 grid. ["L", pts...] polyline, ["C", cx, cy, r] ring, ["D", cx, cy, r] dot,
 ## ["R", x, y, w, h] filled block
 const ICONS := {
+	"battery": [["L", Vector2(2, 3), Vector2(12, 3), Vector2(12, 13), Vector2(2, 13), Vector2(2, 3)], ["R", 5, 1, 5, 2], ["L", Vector2(7, 5), Vector2(7, 11)], ["L", Vector2(4, 8), Vector2(10, 8)]],
+	"chip": [["L", Vector2(3, 3), Vector2(11, 3), Vector2(11, 11), Vector2(3, 11), Vector2(3, 3)], ["R", 6, 6, 3, 3], ["L", Vector2(5, 0), Vector2(5, 2)], ["L", Vector2(9, 0), Vector2(9, 2)], ["L", Vector2(5, 12), Vector2(5, 14)], ["L", Vector2(9, 12), Vector2(9, 14)], ["L", Vector2(0, 5), Vector2(2, 5)], ["L", Vector2(0, 9), Vector2(2, 9)], ["L", Vector2(12, 5), Vector2(14, 5)], ["L", Vector2(12, 9), Vector2(14, 9)]],
+	"fan": [["C", 7, 7, 6.0], ["D", 7, 7, 1.0], ["L", Vector2(7, 5), Vector2(6, 2), Vector2(8, 2)], ["L", Vector2(9, 7), Vector2(12, 6), Vector2(12, 8)], ["L", Vector2(7, 9), Vector2(8, 12), Vector2(6, 12)], ["L", Vector2(5, 7), Vector2(2, 8), Vector2(2, 6)]],
+	"legs": [["R", 4, 0, 7, 3], ["L", Vector2(7, 3), Vector2(7, 12)], ["L", Vector2(3, 5), Vector2(7, 9)], ["R", 3, 12, 9, 2]],
+	"ramp": [["L", Vector2(8, 2), Vector2(13, 2), Vector2(13, 10), Vector2(8, 10)], ["L", Vector2(8, 10), Vector2(1, 13)], ["L", Vector2(3, 3), Vector2(3, 9)], ["L", Vector2(1, 7), Vector2(3, 9), Vector2(5, 7)]],
+	"plate": [["L", Vector2(1, 1), Vector2(13, 1), Vector2(13, 13), Vector2(1, 13), Vector2(1, 1)], ["D", 4, 4, 1.0], ["D", 10, 4, 1.0], ["D", 4, 10, 1.0], ["D", 10, 10, 1.0], ["L", Vector2(5, 8), Vector2(7, 6), Vector2(8, 8), Vector2(10, 6)]],
+	"pod": [["L", Vector2(2, 4), Vector2(9, 4), Vector2(12, 6), Vector2(12, 9), Vector2(9, 11), Vector2(2, 11), Vector2(2, 4)], ["L", Vector2(5, 4), Vector2(5, 11)], ["L", Vector2(13, 5), Vector2(14, 4)], ["L", Vector2(13, 10), Vector2(14, 11)]],
 	"settings": [["L", Vector2(1, 3), Vector2(13, 3)], ["L", Vector2(1, 7), Vector2(13, 7)], ["L", Vector2(1, 11), Vector2(13, 11)], ["R", 8, 2, 3, 3], ["R", 3, 6, 3, 3], ["R", 9, 10, 3, 3]],
 	"fuel": [["L", Vector2(3, 4), Vector2(11, 4), Vector2(11, 14), Vector2(3, 14), Vector2(3, 4)], ["L", Vector2(8, 3), Vector2(8, 1), Vector2(4, 1), Vector2(4, 3)], ["L", Vector2(11, 3), Vector2(13, 1)], ["L", Vector2(5, 7), Vector2(9, 12)], ["L", Vector2(9, 7), Vector2(5, 12)]],
 	"weather": [["L", Vector2(3, 8), Vector2(1, 7), Vector2(1, 5), Vector2(3, 4), Vector2(5, 1), Vector2(8, 1), Vector2(10, 4), Vector2(13, 5), Vector2(13, 7), Vector2(11, 8), Vector2(3, 8)], ["L", Vector2(3, 11), Vector2(2, 13)], ["L", Vector2(7, 11), Vector2(6, 13)], ["L", Vector2(11, 11), Vector2(10, 13)]],

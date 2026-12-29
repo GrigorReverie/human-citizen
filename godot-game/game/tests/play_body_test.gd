@@ -117,7 +117,8 @@ func _process(_d) -> bool:
 			if k == 244:
 				ok(body.can_camp() and _has(main.play.self_items(), "camp"), "PITCH CAMP out in the open")
 				main.play.press("camp")
-				ok(main.pieces.chunks.has("camp") and body.lamps().size() == 2, "fire ring placed and lit, lantern on its pole")
+				main.play.camp.finish_now()              # pitching takes a quarter of a minute now (v3_camp_test)
+				ok(main.pieces.chunks.has("camp") and main.play.camp.lamps().size() == 2, "fire ring placed and lit, lantern on its pole")
 				var tr = body._tent_rect
 				var cp: Vector3 = main.captain.global_position
 				ok(tr != null and main.scatter.solids.has(tr) and not (tr as Rect2).grow(0.4).has_point(Vector2(cp.x, cp.z)), "tent is solid and clear of where he stands")
@@ -140,7 +141,7 @@ func _process(_d) -> bool:
 				for m in main.play.markers():
 					if m["key"] == "kit_brask":
 						bm = m
-				ok(not bm.is_empty() and _has(bm["items"], "repair:hull"), "REPAIR HULL PLATING at the ramp")
+				ok(not bm.is_empty() and _has(bm["items"], "repair:hull" if main.sk.systems.is_empty() else "sys:list"), "her repairs at the ramp (the Mule: her SYSTEMS list)")
 				ok(_has(bm["items"], "sleep"), "SLEEP ABOARD at the ramp")
 				mark["patch"] = main.play.kit.brask.supplies.count("patch")
 				var r: String = main.play.press("repair:hull")
@@ -164,7 +165,7 @@ func _process(_d) -> bool:
 				main._take_off(true)
 			if k == 540:
 				var c = main.core
-				ok(c != null and c.P.flight_top < 100.0, "worn engine pods cap her top speed (%.0f)" % (c.P.flight_top if c else -1.0))
+				ok(c != null and c.P.flight_top < main.FLY_TOP * 0.7, "worn engine pods cap her top speed (%.0f)" % (c.P.flight_top if c else -1.0))
 				body.water = 0.77
 				main.play.save_now()
 				mark["parts"] = main.play.kit.brask.parts.duplicate()

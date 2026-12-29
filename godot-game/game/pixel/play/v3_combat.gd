@@ -660,7 +660,7 @@ func _raider(r: Dictionary, delta: float) -> void:
 			if sig > 0.06:
 				rate += sig * 1.8
 				seen_now = true
-		if dist < float(c["noise"]) * EARS:
+		if dist < float(c["noise"]) * EARS * (float(main.storm.ears_k()) if main.get("storm") != null else 1.0):      # rain covers his steps
 			rate += 0.6
 			seen_now = true
 		if status == "combat" and dist < DRAWN_R and seen_now:
@@ -673,6 +673,12 @@ func _raider(r: Dictionary, delta: float) -> void:
 			if float(r["notice"]) + rate * delta >= 1.0 and r["state"] in ["calm", "warn"]:
 				r["last"] = cp
 				_alert(r)                       # armed people closing in on the camp: no warning for those
+	# what he and Ruk settled in town (V3Story): an arrangement holds until he draws; a bad bluff costs the warning
+	var mood := String(play.story.scour()) if play.get("story") != null and not fought else ""
+	if mood == "pact" and status != "combat":
+		rate = 0.0
+	elif mood == "wary":
+		rate *= 0.7
 	if rate > 0.02:
 		r["notice"] = minf(1.3, float(r["notice"]) + rate * delta)
 		r["last"] = cp
@@ -682,7 +688,7 @@ func _raider(r: Dictionary, delta: float) -> void:
 		r["unseen"] = float(r["unseen"]) + delta
 	# --- state
 	if st == "calm" and float(r["notice"]) >= 1.0:
-		if fought or status == "combat":
+		if fought or status == "combat" or mood == "angry":
 			_alert(r)
 		else:
 			r["state"] = "warn"

@@ -24,6 +24,7 @@ var waypoint_name := ""
 var _seen: Image
 var _seen_tex: ImageTexture
 var _seen_dirty := false
+var _seen_wide_tex: ImageTexture
 var _seen_t := 0.0
 const SEEN_CELL := 16.0
 var places := [
@@ -62,10 +63,10 @@ func setup() -> void:
 	_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://pixel/ui/v3_map.gdshader")
-	_mat.set_shader_parameter("h_tex", load("res://pixel/valley/valley_h.png"))
-	_mat.set_shader_parameter("k_tex", load("res://pixel/valley/valley_k.png"))
-	_mat.set_shader_parameter("land", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D))
-	_mat.set_shader_parameter("hrange", Vector2(ValleyMap.H0, ValleyMap.H1))
+	# the ground's own two pictures (the valley and the wide land in one: pixel/land.gdshaderinc)
+	_mat.set_shader_parameter("hmap", main.ground.tex_h)
+	_mat.set_shader_parameter("kmap", main.ground.tex_k)
+	_mat.set_shader_parameter("wide_on", 1.0 if main.ground.wide_on else 0.0)
 	_map.material = _mat
 	add_child(_map)
 	_front = Control.new()
@@ -80,6 +81,9 @@ func setup() -> void:
 	_reveal(Vector2(108, -30), 120.0)
 	_seen_tex = ImageTexture.create_from_image(_seen)
 	_mat.set_shader_parameter("seen_tex", _seen_tex)
+	var sw := Image.create(V3World.WN, V3World.WN, false, Image.FORMAT_L8)
+	_seen_wide_tex = ImageTexture.create_from_image(sw)
+	_mat.set_shader_parameter("seen_wide_tex", _seen_wide_tex)
 	visible = false
 
 
@@ -101,6 +105,11 @@ func _places() -> Array:
 	for p in w.places():
 		out.append({"id": p["id"], "name": p["name"], "at": p["at"], "icon": PLACE_ICON.get(p["kind"], "more"), "known": p["known"]})
 	return out
+
+
+## the places everyone knows (marked from the start)
+static func _big(pl: Dictionary) -> bool:
+	return pl["id"] in ["halden"] or WideMap.PLACES.has(pl["id"]) and WideMap.PLACES[pl["id"]].get("start", false)
 
 
 func signal_ok() -> bool:
@@ -225,6 +234,7 @@ func _process(delta: float) -> void:
 			w.seen_dirty = false
 			_seen_t = 0.0
 			_seen_tex.update(w.seen_image())
+			_seen_wide_tex.update(w.seen_wide_image())
 		waypoint = w.waypoint
 		waypoint_name = w.waypoint_name
 	elif _seen_t <= 0.0 and main:
@@ -262,6 +272,9 @@ func _process(delta: float) -> void:
 		_mat.set_shader_parameter("size_px", mr.size)
 		var px := maxf(1.0, round(V3Style.pt(1.5) * V3Style.phys)) / maxf(V3Style.phys, 0.001)
 		_mat.set_shader_parameter("px", px)
+		if main.get("land") != null:
+			var lr: Rect2 = main.land.rect
+			_mat.set_shader_parameter("charted", Vector4(lr.position.x, lr.position.y, lr.size.x, lr.size.y))
 		_mat.set_shader_parameter("m_per_px", span / maxf(mr.size.x, 1.0))
 	_front.queue_redraw()
 	queue_redraw()
@@ -311,6 +324,7 @@ func scan() -> void:
 		if t != "":
 			gp.note(t)
 		_seen_tex.update(gp.world.seen_image())
+		_seen_wide_tex.update(gp.world.seen_wide_image())
 		return
 	var r := 650.0
 	_reveal(p, 260.0)
@@ -376,7 +390,7 @@ func touch_move(i: int, p: Vector2) -> void:
 		_drag[i] = p
 		var ks := _drag.keys()
 		var d := (_drag[ks[0]] as Vector2).distance_to(_drag[ks[1]])
-		span = clampf(_pinch["span"] * _pinch["d"] / maxf(d, 1.0), 150.0, 3200.0)
+		span = clampf(_pinch["span"] * _pinch["d"] / maxf(d, 1.0), 150.0, _span_max())
 		return
 	var last: Vector2 = _drag[i]
 	if p.distance_to(_tap_ok.get(i, p)) > V3Style.pt(10) or not _tap_ok.has(i):
@@ -417,9 +431,9 @@ func touch_up(i: int, p: Vector2) -> void:
 			if true:
 				match String(b[0]):
 					"plus":
-						span = clampf(span / 1.6, 150.0, 3200.0)
+						span = clampf(span / 1.6, 150.0, _span_max())
 					"minus":
-						span = clampf(span * 1.6, 150.0, 3200.0)
+						span = clampf(span * 1.6, 150.0, _span_max())
 					"centre":
 						follow = true
 					"clear":
@@ -437,9 +451,14 @@ func touch_up(i: int, p: Vector2) -> void:
 
 func wheel(p: Vector2, dir: float) -> bool:
 	if tab == "map" and _map_rect().has_point(p):
-		span = clampf(span / (1.2 if dir > 0.0 else 1.0 / 1.2), 150.0, 3200.0)
+		span = clampf(span / (1.2 if dir > 0.0 else 1.0 / 1.2), 150.0, _span_max())
 		return true
 	return false
+
+
+## how far the map zooms out: a little past the charted land (YOU > Map size)
+func _span_max() -> float:
+	return maxf(3200.0, main.land.rect.size.x * 1.15) if main.get("land") != null else 3200.0
 
 
 func _w2m(w: Vector2) -> Vector2:
@@ -682,10 +701,15 @@ func _draw_map(c: Control) -> void:
 		c.draw_arc(_w2m(_scan_at), rr, 0, TAU, 64, V3Style.a(V3Style.TEAL, 1.0 - st / 1.6), maxf(1.0, V3Style.pt(1.5)), true)
 	# places he knows: icon, name to its right (skipped where it would sit on another name or on him)
 	var taken: Array[Rect2] = [Rect2(_w2m(_you()) - Vector2.ONE * V3Style.pt(10), Vector2.ONE * V3Style.pt(20))]
-	for pl in _places():
+	var pls := _places()
+	if span > 3400.0:                         # far out the big places come first, the small ones only where there is room
+		pls.sort_custom(func(a, b): return _big(a) and not _big(b))
+	for pl in pls:
 		if not pl["known"]:
 			continue
 		var mp := _w2m(pl["at"])
+		if span > 3400.0 and not _big(pl) and taken.any(func(q): return q.grow(V3Style.pt(4)).has_point(mp)):
+			continue
 		if not mr.grow(-V3Style.pt(6)).has_point(mp):
 			continue
 		# design system 12-24: bare white pins, a smoke edge instead of a disc
@@ -693,12 +717,15 @@ func _draw_map(c: Control) -> void:
 		for o in [Vector2(e1, 0), Vector2(-e1, 0), Vector2(0, e1), Vector2(0, -e1)]:
 			V3Style.icon(c, pl["icon"], mp + o, 14, V3Style.a(V3Style.SMOKE, 0.9))
 		V3Style.icon(c, pl["icon"], mp, 14, V3Style.TEXT)
-		if span < 2200.0:
+		if span < 2200.0 or (span > 3400.0 and (_big(pl) or span < 9000.0)):
+			taken.append(Rect2(mp - Vector2.ONE * V3Style.pt(8), Vector2.ONE * V3Style.pt(16)))
 			var nm: String = pl["name"]
 			var lw := V3Style.caps_width(nm, 12, 600)
 			var lr := Rect2(mp + Vector2(V3Style.pt(14), -V3Style.pt(7)), Vector2(lw + V3Style.pt(8), V3Style.pt(14)))
 			if lr.end.x > mr.end.x - V3Style.pt(48):
 				lr.position.x = mp.x - V3Style.pt(14) - lr.size.x
+				if lr.position.x < mr.position.x + V3Style.pt(4):       # too long for that side: under its mark
+					lr.position = Vector2(mr.position.x + V3Style.pt(4), mp.y + V3Style.pt(9))
 			var clash := false
 			for q in taken:
 				if q.intersects(lr):
@@ -846,7 +873,7 @@ func _draw_map(c: Control) -> void:
 	var m_per := span / mr.size.x
 	var want := V3Style.pt(70) * m_per
 	var nice := 50.0
-	for v in [50.0, 100.0, 200.0, 250.0, 500.0, 1000.0, 2000.0]:
+	for v in [50.0, 100.0, 200.0, 250.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0]:
 		if v <= want:
 			nice = v
 	var bw := nice / m_per
@@ -998,16 +1025,16 @@ func _draw_crew(c: Control) -> void:
 	for it in pl.crew.self_items():
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, _row_h())), main._icon_for(String(it[1])), String(it[0]), "", "p:" + String(it[1]))
 		y += _row_h() + V3Style.pt(5)
-	y = _section(c, y, "Aboard the Brask")
+	y = _section(c, y, "Aboard the ship")
 	for r in pl.crew.roster():
-		if String(r["doing"]) != "aboard the Brask" or String(r["name"]) in V3Roles.AWAY:
+		if String(r["doing"]) != "aboard the ship" or String(r["name"]) in V3Roles.AWAY:
 			continue
 		var an := String(r["name"])
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), "person", an, "", "crewrow:" + an, V3Style.AMBER if an == crew_open else V3Style.TEXT, r["role"])
 		y += V3Style.pt(45)
 		if an == crew_open:
 			y = _crew_orders(c, y, an, pl)
-	y = _section(c, y, "Brask")
+	y = _section(c, y, main.sk.title)
 	var near: bool = pl.kit.brask_near()
 	for part in pl.ship_report():
 		var v: float = float(part.get("value", 1.0))
@@ -1019,7 +1046,7 @@ func _draw_crew(c: Control) -> void:
 			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, _row_h())), main._icon_for(String(it[1])), String(it[0]).capitalize(), "", "p:" + String(it[1]), V3Style.AMBER if it[2] else V3Style.TEXT)
 			y += _row_h() + V3Style.pt(5)
 	else:
-		y = _para(c, y, "Repairs and cleaning at her ramp.", V3Style.DIM_TEXT, 9.5)
+		y = _para(c, y, "Repairs and cleaning at her ramp." if main.sk.systems.is_empty() else "Repairs are done aboard, at each system's own mark.", V3Style.DIM_TEXT, 9.5)
 	_done(y)
 
 
@@ -1081,7 +1108,7 @@ func _crew_tap(id: String) -> void:
 			if worst.is_empty() or float(part.get("value", 1.0)) < float(worst.get("value", 1.0)):
 				worst = part
 		var t := "All good down here, Captain." if worst.is_empty() or float(worst.get("value", 1.0)) > 0.8 else \
-			"The %s is at %d%%. I'd see to it at the ramp." % [String(worst.get("name", "ship")).to_lower(), roundi(float(worst.get("value", 1.0)) * 100.0)]
+			"The %s is at %d%%. I'd see to it." % [String(worst.get("name", "ship")).to_lower(), roundi(float(worst.get("value", 1.0)) * 100.0)]
 		hud.toast("Tomas: " + t, 3.5)
 
 
@@ -1151,7 +1178,7 @@ func _item_art(id: String) -> Texture2D:
 const ITEM_ICON := {"water": "water_can", "medkit": "medkit", "rope": "rope", "lamp": "lamp", "chalk": "chalk", "beacon": "beacon",
 	"crate": "crate", "scanner": "scan", "wrench": "wrench", "driver": "wrench", "pry": "wrench", "multitool": "wrench", "cutter": "wrench",
 	"sealant": "wrench", "ammo": "mag", "sidearm": "pistol", "meal": "eat", "forage": "eat", "sample": "box", "scrap": "box",
-	"patch": "bolt", "coil": "bolt", "seal": "bolt", "filter": "bolt", "o2can": "oxygen", "cell": "bolt", "survey": "box", "tablet": "box"}
+	"patch": "bolt", "coil": "bolt", "seal": "bolt", "filter": "bolt", "battery": "battery", "coolant": "fan", "clamp": "settings", "fuse": "bolt", "o2can": "oxygen", "cell": "bolt", "cell_flat": "bolt", "stew": "eat", "survey": "box", "tablet": "box"}
 
 
 func _kit_other(inv: Dictionary) -> String:
@@ -1683,7 +1710,7 @@ func _kit_tap(id: String) -> void:
 			elif not (inv["lockers"] as Dictionary).is_empty():
 				_say(pl.press("kit_strip:" + a[1]))
 			else:
-				hud.toast("%s. Change at the lockers aboard the Brask." % String(w["name"]), 2.5)
+				hud.toast("%s. Change at the lockers aboard the ship." % String(w["name"]), 2.5)
 		"kitbar":
 			if _sel.is_empty():
 				return
@@ -1782,8 +1809,16 @@ func _draw_you(c: Control) -> void:
 		var v: Dictionary = main.ui_vitals() if main.has_method("ui_vitals") else {"health": 1.0, "oxygen": 1.0}
 		_bar(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), "health", "Health", v.get("health", 1.0), _health_col(float(v.get("health", 1.0))))
 		y += V3Style.pt(40)
-	y = _section(c, y + V3Style.pt(4), "Settings and test")
+	# 12-29: what a player sets is in SETTINGS; the test switches keep their own fold below it
+	y = _section(c, y + V3Style.pt(4), "Settings and help")
 	var rows: Array = main.ui_test_rows() if main.has_method("ui_test_rows") else []
+	if main.get("welcome") != null:
+		var fold: bool = main._you_open in ["w_test", "t_time", "t_storm"]
+		var tests := rows.filter(func(r): return not (String(r["id"]).begins_with("c_") or r["id"] in ["p_sound", "p_new"]))
+		rows = [{"id": "w_settings", "label": "Settings", "icon": "settings"}, {"id": "w_help", "label": "Ask the crew", "icon": "talk"},
+			{"id": "w_test", "label": "Test switches", "value": "Hide" if fold else "Show", "icon": "wrench"}]
+		if fold:
+			rows += tests
 	for it in rows:
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(36))), it.get("icon", "more"), it["label"], it.get("value", ""), it.get("id", ""))
 		y += V3Style.pt(41)

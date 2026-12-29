@@ -380,6 +380,7 @@ func new_cell() -> String:
 	if play.kit.pack.count("cell") <= 0:
 		return "No spare cells in your pack."
 	play.kit.pack.take("cell", 1)
+	play.kit.pack.add("cell_flat", 1)           # the spent one goes in his pocket: the rover's station fills it (V3Camp)
 	cell = 1.0
 	play.note("You click a fresh cell into the torch.")
 	return ""

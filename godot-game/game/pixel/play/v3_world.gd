@@ -9,6 +9,9 @@ extends Node
 const CELL := 16.0
 const GW := int(ValleyMap.W / CELL)
 const GD := int(ValleyMap.D / CELL)
+## the wide land round the valley (Grow the map 12-29) has its own coarser fog: 48 m cells over its 24.6 km square
+const WCELL := 48.0
+const WN := int(WideMap.SPAN / WCELL)
 const SEE_FOOT := 60.0               # land he has seen round him on foot (cells)
 const SCAN_R := 650.0
 const SCAN_SEEN := 260.0
@@ -48,6 +51,7 @@ var known := {}                       # place id -> game hour found
 var guide := {}                       # guide id -> game hour first met
 var seen := PackedByteArray()
 var seen_dirty := false
+var seen_wide := PackedByteArray()
 var pings: Array = []                 # {pos: Vector2, t, name}
 var waypoint = null                   # Vector2 or null
 var waypoint_name := ""
@@ -73,6 +77,10 @@ func setup(m: Node3D, p: Node) -> void:
 	play = p
 	seen.resize(GW * GD)
 	seen.fill(0)
+	seen_wide.resize(WN * WN)
+	seen_wide.fill(0)
+	if main.get("land") != null and main.land.on:
+		PLACES.merge(WideMap.PLACES)
 	for id in PLACES:
 		if PLACES[id].get("start", false):
 			known[id] = 0.0
@@ -116,10 +124,17 @@ func places() -> Array:
 	var here := _here()
 	for id in PLACES:
 		var p: Dictionary = PLACES[id]
+		if not charted(p["at"]):
+			continue
 		var d: Vector2 = p["at"] - here
 		out.append({"id": id, "name": p["name"], "kind": p["kind"], "at": p["at"], "known": known.has(id),
 			"line": "%s · %s · %s %s" % [p["name"], KIND_NAMES.get(p["kind"], p["kind"]), dist_word(d.length()), dir_word(d)]})
 	return out
+
+
+## inside the land he has set the map to (YOU > Map size)
+func charted(at: Vector2) -> bool:
+	return main.get("land") == null or main.land.rect.has_point(at)
 
 
 func describe(id: String) -> String:
@@ -145,19 +160,36 @@ func _mark_seen(c: Vector2, r: float) -> void:
 			if di * di + dj * dj <= r2 and seen[j * GW + i] == 0:
 				seen[j * GW + i] = 255
 				seen_dirty = true
+	# the wide land, a row at a time (always a cell or two, or a walk on foot would leave no mark in it)
+	var wr := maxf(r / WCELL, 1.1)
+	var wi := (c.x - WideMap.X0) / WCELL
+	var wj := (c.y - WideMap.Z0) / WCELL
+	for j in range(maxi(int(wj - wr), 0), mini(int(wj + wr), WN - 1) + 1):
+		var dj := float(j) + 0.5 - wj
+		var half := sqrt(maxf(wr * wr - dj * dj, 0.0))
+		for i in range(maxi(ceili(wi - half - 0.5), 0), mini(floori(wi + half - 0.5), WN - 1) + 1):
+			if seen_wide[j * WN + i] == 0:
+				seen_wide[j * WN + i] = 255
+				seen_dirty = true
 
 
 func seen_at(p: Vector2) -> bool:
 	var i := int(floor((p.x - ValleyMap.X0) / CELL))
 	var j := int(floor((p.y - ValleyMap.Z0) / CELL))
 	if i < 0 or j < 0 or i >= GW or j >= GD:
-		return false
+		var a := int(floor((p.x - WideMap.X0) / WCELL))
+		var b := int(floor((p.y - WideMap.Z0) / WCELL))
+		return a >= 0 and b >= 0 and a < WN and b < WN and seen_wide[b * WN + a] > 0
 	return seen[j * GW + i] > 0
 
 
 ## the fog picture for the device map: L8, one pixel per 16 m cell, 255 = seen (x east, y south, from X0, Z0)
 func seen_image() -> Image:
 	return Image.create_from_data(GW, GD, false, Image.FORMAT_L8, seen)
+
+
+func seen_wide_image() -> Image:
+	return Image.create_from_data(WN, WN, false, Image.FORMAT_L8, seen_wide)
 
 
 func seen_share() -> float:
@@ -298,7 +330,7 @@ func scan_life() -> Dictionary:
 	if not _signal():
 		return {"text": V3Cave.NO_SIGNAL}
 	if play.kit.pack.count("scanner") <= 0:
-		return {"text": "Needs the hand scanner. It is in the Brask's gear locker."}
+		return {"text": "Needs the hand scanner. It is in the ship's gear locker."}
 	var here := _here()
 	var animals := 0
 	var people := 0
@@ -326,7 +358,7 @@ func scan_focus() -> Dictionary:
 	if not _signal():
 		return {"text": V3Cave.NO_SIGNAL}
 	if play.kit.pack.count("scanner") <= 0:
-		return {"text": "Needs the hand scanner. It is in the Brask's gear locker."}
+		return {"text": "Needs the hand scanner. It is in the ship's gear locker."}
 	var here := _here()
 	var face: Vector2 = main.captain.facing
 	var found := []
@@ -372,7 +404,7 @@ func radar(rng := 300.0) -> Array:
 		for h in cr.herds:
 			add.call(h["centre"], "Shalebuck herd", "animal")
 	if main._parked:
-		add.call(Vector2(main._ship_at.x, main._ship_at.z), "Brask", "ship")
+		add.call(Vector2(main._ship_at.x, main._ship_at.z), main.sk.title, "ship")
 	var r = main.get("rover")
 	if r != null and not r.aboard:
 		add.call(Vector2(r.global_position.x, r.global_position.z), "Rover", "rover")
@@ -517,6 +549,7 @@ func save_state() -> Dictionary:
 	for k in rough:
 		rs[k] = [rough[k]["pos"].x, rough[k]["pos"].y, rough[k]["r"], rough[k]["name"]]
 	return {"rough": rs, "known": known.duplicate(), "guide": guide.duplicate(), "seen": Marshalls.raw_to_base64(packed), "seen_n": seen.size(),
+		"seen_wide": Marshalls.raw_to_base64(seen_wide.compress(FileAccess.COMPRESSION_DEFLATE)),
 		"wp": [waypoint.x, waypoint.y, waypoint_name] if waypoint != null else []}
 
 
@@ -538,6 +571,16 @@ func load_state(d) -> void:
 		if raw.size() == GW * GD:
 			seen = raw
 			seen_dirty = true
+	var sw: String = d.get("seen_wide", "")
+	if sw != "":
+		var rw := Marshalls.base64_to_raw(sw).decompress(WN * WN, FileAccess.COMPRESSION_DEFLATE)
+		if rw.size() == WN * WN:
+			seen_wide = rw
+			seen_dirty = true
+	# places known from the start that came with a newer map than his save
+	for id in PLACES:
+		if PLACES[id].get("start", false) and not known.has(id):
+			known[id] = 0.0
 	var wp: Array = d.get("wp", [])
 	if wp.size() == 3:
 		waypoint = Vector2(float(wp[0]), float(wp[1]))

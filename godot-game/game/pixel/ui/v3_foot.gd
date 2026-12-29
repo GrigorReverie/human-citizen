@@ -38,10 +38,10 @@ var _last_tap := [Vector2(-999, -999), 0]
 const BAR := [["pack", "cargo", "PACK", false], ["map", "map", "MAP", false]]
 const SHORT := {"lamp": "LAMP", "scanner": "SCANNER", "medkit": "MEDKIT", "o2can": "O2", "meal": "RATION", "water": "WATER",
 	"multitool": "TOOL", "sidearm": "SIDEARM", "pry": "PRY BAR", "sealant": "SEALANT", "canteen": "CANTEEN"}
-const ITEM_ICON := {"medkit": "medkit", "water": "drink", "canteen": "drink", "meal": "eat", "ration": "eat", "forage": "eat",
+const ITEM_ICON := {"medkit": "medkit", "water": "drink", "canteen": "drink", "meal": "eat", "ration": "eat", "forage": "eat", "stew": "eat",
 	"scanner": "scan", "lamp": "lamp", "sidearm": "pistol", "ammo": "mag", "rope": "rope", "chalk": "chalk", "beacon": "beacon", "o2can": "oxygen",
 	"multitool": "wrench", "pry": "wrench"}
-const ITEM_PRESS := {"medkit": "heal", "water": "drink", "canteen": "drink", "meal": "eat", "ration": "eat", "forage": "eat",
+const ITEM_PRESS := {"medkit": "heal", "water": "drink", "canteen": "drink", "meal": "eat", "ration": "eat", "forage": "eat", "stew": "eat",
 	"scanner": "scan"}
 
 
@@ -79,13 +79,13 @@ func layout() -> void:
 	row.clear()
 	sw_r = 0.0
 	bar_top = hud.vsize().y
-	if not on_foot() or hud.device.is_open() or hud.hidden_t > 0.0:
+	if not on_foot() or hud.device.is_open() or hud.hidden_t > 0.0 or hud.talking():
 		if look_on:
 			end_look()
 		return
 	var pt := V3Style.unit
 	var vs: Vector2 = hud.vsize()
-	sw_r = pt * 19
+	sw_r = pt * 19 if hud.got("extras") or not chill() else 0.0
 	sw_c = Vector2(pt * 30, vs.y - hud.safe_bottom - pt * 14 - sw_r)
 	if chill():
 		cat = ""

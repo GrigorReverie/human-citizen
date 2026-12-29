@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<title>Human Citizen V3</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="index.icon.png">
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Citizen V3">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#16140f">
+<script>try{var __as=navigator.audioSession;if(__as){__as.type='ambient';['pointerdown','touchend','keydown'].forEach(function(e){addEventListener(e,function(){try{__as.type='ambient'}catch(x){}},true)})}}catch(e){}
+// the world is drawn at ~250 art pixels down the screen whatever the screen: a 3x canvas only costs memory (dpr=3 keeps it)
+try{if((window.devicePixelRatio||1)>2&&!/[?&]dpr=3/.test(location.search))Object.defineProperty(window,'devicePixelRatio',{get:function(){return 2},configurable:true})}catch(e){}</script>
+<style>
+html,body,#canvas{margin:0;padding:0;border:0}
+body{color:#efe6d4;background:#16140f;overflow:hidden;touch-action:none}
+#canvas{display:block}#canvas:focus{outline:none}
+#hcv3-gate{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;box-sizing:border-box;text-align:center;background:#16140f;font:16px/1.45 -apple-system,system-ui,sans-serif}
+#hcv3-gate img{width:84px;height:84px;border-radius:19px}
+#hcv3-title{font-size:21px;font-weight:650}
+#hcv3-text{max-width:320px;opacity:.85;font-variant-numeric:tabular-nums}
+#hcv3-steps{display:none;text-align:left;margin:4px 0;padding:14px 18px 14px 36px;border:1px solid rgba(240,230,210,.25);border-radius:12px;line-height:1.9}
+#hcv3-steps svg{width:17px;height:17px;vertical-align:-3px}
+#hcv3-bar{display:none;width:min(260px,70vw);height:5px;border-radius:3px;background:rgba(240,230,210,.16);overflow:hidden}
+#hcv3-fill{height:100%;width:0;background:#d9a441}
+#hcv3-b1{display:none;margin-top:8px;padding:13px 20px;border-radius:9px;border:1px solid rgba(240,230,210,.3);background:rgba(255,255,255,.06);color:#efe6d4;font:600 13px/1 -apple-system,system-ui,sans-serif;letter-spacing:.06em}
+#hcv3-toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:19;width:max-content;max-width:78vw;padding:9px 14px;border-radius:12px;background:rgba(18,20,24,.82);border:1px solid rgba(240,230,210,.25);font:13px/1.35 -apple-system,system-ui,sans-serif;text-align:center;opacity:0;transition:opacity .4s;pointer-events:none}
+#hcv3-toast.on{opacity:1}
+#hcfb-btn[data-n]:not([data-n=""])::after{content:attr(data-n);min-width:9px;padding:3px 4px;margin:-3px -5px -3px 2px;border-radius:9px;background:#d9a441;color:#1b1b1b;text-align:center;letter-spacing:0}
+#hcv3-out{display:none;margin-top:12px;padding-top:10px;border-top:1px solid rgba(240,230,210,.2)}
+#hcfb-sheet.rec #hcv3-out{display:none!important}
+#hcv3-count{font-size:12px;opacity:.85;margin-bottom:8px}
+#hcv3-row{display:flex;gap:8px}
+#hcv3-row button{flex:1;padding:11px 0;border-radius:9px;border:1px solid rgba(240,230,210,.3);background:rgba(255,255,255,.06);color:#efe6d4;font:600 12px/1 -apple-system,system-ui,sans-serif;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<canvas id="canvas">Your browser does not support the canvas tag.</canvas>
+<div id="hcv3-gate">
+ <img src="index.apple-touch-icon.png" alt="">
+ <div id="hcv3-title">Human Citizen V3</div>
+ <div id="hcv3-text">Opening...</div>
+ <ol id="hcv3-steps">
+  <li>Tap Share <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg> in Safari</li>
+  <li>Tap Add to Home Screen</li>
+  <li>Open it from the new icon</li>
+ </ol>
+ <div id="hcv3-bar"><div id="hcv3-fill"></div></div>
+ <button id="hcv3-b1" type="button"></button>
+</div>
+<div id="hcv3-toast" role="status"></div>
+<script>/*LOADER*/</script>
+<!--HCFB-->
+<script>/*NOTES*/</script>
+<script>hcBoot().catch(function(e){console.error(e);document.getElementById('hcv3-gate').style.display='flex';document.getElementById('hcv3-title').textContent='The game did not start';document.getElementById('hcv3-text').textContent=String(e&&e.message||e);});</script>
+</body>
+</html>

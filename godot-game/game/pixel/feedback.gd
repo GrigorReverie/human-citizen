@@ -78,6 +78,11 @@ func _at() -> Vector3:
 func state() -> Dictionary:
 	var d := {"build": build, "place": place(), "engine": Engine.get_version_info().get("string", "")}
 	d["fps"] = Engine.get_frames_per_second()
+	d["resting"] = FrameCap.idle            # 12-29: true = he stands still and the picture is held at 20 a second on purpose
+	var fc = main.get("frame_cap") if main else null
+	if fc != null:
+		d["slowest_ms"] = roundi(fc.worst_ms())
+		d["late_pct"] = roundi(fc.late_share() * 100.0)
 	d["draws"] = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	d["video_mb"] = int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
 	d["engine_mb"] = int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)

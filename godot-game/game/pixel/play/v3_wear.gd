@@ -17,6 +17,7 @@ const PARTS := {
 }
 const FIX_TO := 0.95
 
+var parts_t: Dictionary = PARTS       # what this ship has (V3ShipSys: ShipKind.systems)
 var main: Node3D
 var play: Node
 var state: ShipState
@@ -48,7 +49,7 @@ func read(part: String) -> String:
 func worst() -> String:
 	var w := ""
 	var v := 2.0
-	for k in PARTS:
+	for k in parts_t:
 		if eff(k) < v:
 			v = eff(k)
 			w = k
@@ -108,17 +109,17 @@ func _apply(core) -> void:
 func repair(part := "") -> String:
 	if part == "":
 		part = worst()
-	if not PARTS.has(part):
+	if not parts_t.has(part):
 		return ""
 	if float(state.parts[part]) >= 0.9 and float(dirt[part]) < 0.5:
-		return "%s is %s. Nothing to fix." % [PARTS[part][0], word(eff(part))]
+		return "%s is %s. Nothing to fix." % [parts_t[part][0], word(eff(part))]
 	if not play.kit.brask_near():
-		return "Repairs are done at the Brask."
-	var spare: String = PARTS[part][1]
+		return "Repairs are done at the ship."
+	var spare: String = parts_t[part][1]
 	if play.kit.pack.count(spare) <= 0 and state.supplies.count(spare) <= 0:
 		return "No %s in your pack or on her shelf. The traders in Halden sell them." % Items.name_of(spare)
 	fixing = part
-	var r: String = play.kit.start_job(PARTS[part][2], "repair_" + part, _repaired)
+	var r: String = play.kit.start_job(parts_t[part][2], "repair_" + part, _repaired)
 	if not r.ends_with("..."):
 		fixing = ""
 	return r
@@ -129,12 +130,12 @@ func _repaired() -> void:
 	fixing = ""
 	if part == "":
 		return
-	var spare: String = PARTS[part][1]
+	var spare: String = parts_t[part][1]
 	if play.kit.pack.take(spare, 1) <= 0:
 		state.supplies.take(spare, 1)
 	state.parts[part] = maxf(float(state.parts[part]), FIX_TO)
 	dirt[part] = 0.0
-	play.note("%s replaced: now %s." % [PARTS[part][0], word(eff(part))])
+	play.note("%s replaced: now %s." % [parts_t[part][0], word(eff(part))])
 
 
 func clean() -> String:
@@ -147,14 +148,14 @@ func clean() -> String:
 	if d < 0.15:
 		return "Everything is clean enough."
 	dirt[w] = 0.0
-	return "Cleaned the %s." % String(PARTS[w][0]).to_lower()
+	return "Cleaned the %s." % String(parts_t[w][0]).to_lower()
 
 
 func report() -> Array:
 	var out := []
-	for k in PARTS:
-		out.append({"part": k, "name": PARTS[k][0], "read": read(k), "value": eff(k), "dirty": float(dirt[k]) > 0.5,
-			"spare": PARTS[k][1], "tool": PARTS[k][2]})
+	for k in parts_t:
+		out.append({"part": k, "name": parts_t[k][0], "read": read(k), "value": eff(k), "dirty": float(dirt[k]) > 0.5,
+			"spare": parts_t[k][1], "tool": parts_t[k][2]})
 	return out
 
 
@@ -163,7 +164,7 @@ func ship_items() -> Array:
 	var out := []
 	var w := worst()
 	if w != "" and (float(state.parts[w]) < 0.9 or float(dirt[w]) >= 0.5):
-		out.append(["REPAIR %s (%s)" % [String(PARTS[w][0]).to_upper(), read(w)], "repair:" + w, false])
+		out.append(["REPAIR %s (%s)" % [String(parts_t[w][0]).to_upper(), read(w)], "repair:" + w, false])
 	var dmax := 0.0
 	for k in dirt:
 		dmax = maxf(dmax, float(dirt[k]))

@@ -42,6 +42,8 @@ func slope_at(p: Vector3, dir: Vector2) -> float:
 	if dir.length() < 0.01:
 		return 0.0
 	var d := dir.normalized() * PROBE
+	if main.in_ship(p) != "" and main.in_ship(p + Vector3(d.x, 0.0, d.y)) == "":
+		return 0.0                    # aboard: her walls stop him, not the drop outside them
 	var dh := _h(p.x + d.x, p.z + d.y) - _h(p.x, p.z)
 	return rad_to_deg(atan(dh / PROBE))
 
@@ -164,7 +166,7 @@ func can_rig() -> bool:
 
 func rig() -> String:
 	if play.kit.pack.count("rope") <= 0:
-		return "No rope in your pack. There is one in the Brask's gear locker."
+		return "No rope in your pack. There is one in the ship's gear locker."
 	if not can_rig():
 		return "Nothing here needs a rope."
 	var dir: Vector2 = (main.captain.facing as Vector2).normalized()

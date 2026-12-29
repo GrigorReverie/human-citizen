@@ -138,6 +138,11 @@ func depth_pace(d: float) -> float:
 
 
 func pace(p: Vector3) -> float:
+	var s = main.get("storm")
+	return _ground_pace(p) * (float(s.pace(p)) if s != null and s.has_method("pace") else 1.0)       # leaning into a storm
+
+
+func _ground_pace(p: Vector3) -> float:
 	var d := water_at(p)
 	if d >= SWIM_IN:
 		return SWIM_V / 1.9

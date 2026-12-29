@@ -97,7 +97,7 @@ func shown() -> bool:
 	var m = hud.main
 	if crew() == null or m.flight.phase != "ground" or not m.captain.visible:
 		return false
-	if hud.device.is_open():
+	if hud.device.is_open() or hud.talking() or not hud.got("squad"):
 		return false
 	for e in crew().squad():
 		if not bool(e.get("in_rover", false)):
@@ -688,7 +688,7 @@ func moment() -> String:
 	var cp: Vector3 = m.captain.global_position
 	if m.rover != null and not m.rover.aboard and m.rover.global_position.distance_to(cp) < 12.0:
 		return "ride"
-	if m._parked and Vector2(cp.x - m._ship_at.x + 34.0, cp.z - m._ship_at.z - 3.0).length() < 25.0:   # by her ramp
+	if m._parked and Vector2(cp.x - m._ship_at.x - m.sk.foot.x, cp.z - m._ship_at.z - m.sk.foot.z).length() < (25.0 if m.sk.id == "brask" else 14.0):   # by her ramp
 		return "shipin" if not (crew().flown as Dictionary).is_empty() else "ship"
 	return "explore"
 

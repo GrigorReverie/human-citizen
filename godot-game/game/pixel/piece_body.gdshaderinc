@@ -10,6 +10,7 @@ uniform float lod_tree = 0.0;        // this atlas's tall swaying pictures (fore
 // a piece set down inside the walk-in cave (its rockfall): shown only while the cave's cutaway is in, lit like the cave
 uniform float fade_k = 1.0;         // 12-24: how much of this picture shows, in an ordered dither (the Brask's landing swap)
 uniform float mover = 0.0;          // 12-25: a moving sprite (rover, flying Brask): its light comes from a live march, never the still mask
+uniform float true_depth = 1.0;    // 12-29 (TRUE_DEPTH shaders only): link tdepth=0 = the old one-depth pictures
 uniform float inside = 0.0;         // (its own copy of the material: instance uniforms ran out of slots, 4096)
 // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
 // walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
@@ -97,8 +98,7 @@ void fragment() {
 	if (c.a < 0.5) {
 		discard;
 	}
-	const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-	float bayer = BAYER[(int(FRAGCOORD.y) % 4) * 4 + int(FRAGCOORD.x) % 4] / 16.0 + 0.03;
+	float bayer = px_bayer(FRAGCOORD.xy) + 0.03;
 	if (px_lod.z > 0.0 && psize < px_lod.z * 3.0) {
 		discard;                              // about three art pixels or less (most of a picture is clear round it): it would only blink as the view moves
 	}
@@ -152,7 +152,9 @@ void fragment() {
 	float hb = t.b;
 	float hs = t.b;
 	float hn = 1.0;
-	for (int k = 0; k < 8; k++) {
+	// (12-29 speed: only the pictures that use the true point below read the eight neighbours)
+	bool need_true = stand_out || (tree_true > 0.5 && stiff < 0.5 && hgt > 4.0);
+	for (int k = 0; need_true && k < 8; k++) {
 		float r = k < 4 ? 1.0 : 2.0;
 		int kk = k % 4;
 		vec2 o = vec2(kk == 0 ? r : (kk == 1 ? -r : 0.0), kk == 2 ? r : (kk == 3 ? -r : 0.0)) * nts;
@@ -205,6 +207,25 @@ void fragment() {
 	vec4 cq = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(qpos, 1.0));
 	DEPTH = clamp(FRAGCOORD.z + (cl.z / cl.w - cq.z / cq.w) * DEPTH_K, 0.0, 1.0);
 	wp = tp + vec3(0.0, 0.08, 0.0);
+#endif
+#ifdef TRUE_DEPTH
+	// Grigor 12-29 still ("the doorway overlapping one of the characters"): a building picture took ONE depth, its
+	// quad's, and the quad's below-the-anchor pull (made for front pebbles) is spread by its 4 corners over the whole
+	// picture, so a tall building stood metres in front of itself and its step and wall covered people in front of
+	// them. Each pixel now takes the depth of the ground right under its true point (view ray to its baked height):
+	// the building sorts like a row of standing columns, the same way people sort by their feet (sprite push 0.7).
+	if (stiff > 0.5 && true_depth > 0.5) {
+		vec3 fwd_d = -normalize(INV_VIEW_MATRIX[2].xyz);
+		float hy_d = base.y + t.b * hgt;
+		vec3 g = qpos + fwd_d * ((hy_d - qpos.y) / fwd_d.y);
+		g.y = base.y;
+		g -= fwd_d * 0.7;                  // towards the camera like a person's feet, so the ground never cuts it
+		vec4 cl_d = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(g, 1.0));
+		vec4 cq_d = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(qpos, 1.0));
+		DEPTH = clamp(FRAGCOORD.z + (cl_d.z / cl_d.w - cq_d.z / cq_d.w) * DEPTH_K, 0.0, 1.0);
+	} else {
+		DEPTH = FRAGCOORD.z;
+	}
 #endif
 	vec3 albedo = c.rgb * (1.0 - 0.22 * crushed);      // run-over plants: bruised, a little darker
 	vec3 o = albedo;

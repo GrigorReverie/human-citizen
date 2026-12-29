@@ -113,10 +113,9 @@ func _ready() -> void:
 	_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://pixel/ui/v3_plan_map.gdshader")
-	_mat.set_shader_parameter("h_tex", load("res://pixel/valley/valley_h.png"))
-	_mat.set_shader_parameter("k_tex", load("res://pixel/valley/valley_k.png"))
-	_mat.set_shader_parameter("land", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D))
-	_mat.set_shader_parameter("hrange", Vector2(ValleyMap.H0, ValleyMap.H1))
+	_mat.set_shader_parameter("hmap", main.ground.tex_h)
+	_mat.set_shader_parameter("kmap", main.ground.tex_k)
+	_mat.set_shader_parameter("wide_on", 1.0 if main.ground.wide_on else 0.0)
 	_mat.set_shader_parameter("axes", Vector4(ValleyMap.EAST.x, ValleyMap.EAST.y, ValleyMap.NORTH.x, ValleyMap.NORTH.y))
 	_sight = Image.create(RAYS, 8, false, Image.FORMAT_L8)
 	_sight_tex = ImageTexture.create_from_image(_sight)
@@ -951,7 +950,7 @@ func _find_solids(again := false) -> void:
 	walk.find(centre, _solids)
 	walk.step(WALK_FIRST)
 	var side := V3PlanWalk.N * V3PlanWalk.CELL
-	_mat.set_shader_parameter("home", Vector4(main._ship_at.x, main._ship_at.z, 32.0, 19.0) if main._parked else Vector4.ZERO)
+	_mat.set_shader_parameter("home", Vector4(main._ship_at.x, main._ship_at.z, main.sk.plan.x, main.sk.plan.y) if main._parked else Vector4.ZERO)
 	_mat.set_shader_parameter("shut_rect", Vector4(walk.origin.x, walk.origin.y, side, side))
 
 

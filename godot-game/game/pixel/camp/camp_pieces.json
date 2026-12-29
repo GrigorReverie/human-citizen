@@ -1,0 +1,982 @@
+{
+ "version": 1,
+ "m_per_px": 0.035,
+ "atlases": {
+  "camp": {
+   "col": "res://pixel/camp/camp_col.png",
+   "nh": "res://pixel/camp/camp_nh.png",
+   "size": [
+    512,
+    312
+   ]
+  }
+ },
+ "pieces": {
+  "rc_bank": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "power",
+    "light"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.44,
+    1.79
+   ],
+   "height_m": 8.0,
+   "real_height_m": 1.35,
+   "footprint_r": 0.8,
+   "footprint_m": [
+    2.6,
+    1.6
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    20.0,
+    40.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    201,
+    222,
+    41,
+    51
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_bank_hb.png",
+    "range": 8.0,
+    "size": [
+     5.76,
+     5.76
+    ]
+   }
+  },
+  "rc_bivy0": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "shelter"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    2.66,
+    1.54
+   ],
+   "height_m": 8.0,
+   "real_height_m": 1.4,
+   "footprint_r": 1.1,
+   "footprint_m": [
+    2.5,
+    1.7
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    38.0,
+    22.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    244,
+    222,
+    76,
+    44
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_bivy0_hb.png",
+    "range": 8.0,
+    "size": [
+     5.52,
+     5.52
+    ]
+   }
+  },
+  "rc_bivy1": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "shelter"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.89,
+    2.1
+   ],
+   "height_m": 8.0,
+   "real_height_m": 1.4,
+   "footprint_r": 1.1,
+   "footprint_m": [
+    3.6,
+    3.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    64.0,
+    24.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    0,
+    222,
+    111,
+    60
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_bivy1_hb.png",
+    "range": 8.0,
+    "size": [
+     6.72,
+     6.72
+    ]
+   }
+  },
+  "rc_bivy2": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "shelter",
+    "rest"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.41,
+    2.8
+   ],
+   "height_m": 8.0,
+   "real_height_m": 1.4,
+   "footprint_r": 1.1,
+   "footprint_m": [
+    3.6,
+    3.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    64.0,
+    44.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    282,
+    135,
+    126,
+    80
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_bivy2_hb.png",
+    "range": 8.0,
+    "size": [
+     6.72,
+     6.72
+    ]
+   }
+  },
+  "rc_boxes": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "loot"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.26,
+    1.54
+   ],
+   "height_m": 8.0,
+   "real_height_m": 0.9,
+   "footprint_r": 0.7,
+   "footprint_m": [
+    2.0,
+    1.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    20.5,
+    27.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    337,
+    222,
+    36,
+    44
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_boxes_hb.png",
+    "range": 8.0,
+    "size": [
+     5.04,
+     5.04
+    ]
+   }
+  },
+  "rc_bundle": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.09,
+    0.81
+   ],
+   "height_m": 8.0,
+   "real_height_m": 0.35,
+   "footprint_r": 0.5,
+   "footprint_m": [
+    1.5,
+    0.6
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    15.5,
+    15.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    481,
+    222,
+    31,
+    23
+   ]
+  },
+  "rc_case": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "loot"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.16,
+    1.4
+   ],
+   "height_m": 8.0,
+   "real_height_m": 0.95,
+   "footprint_r": 0.55,
+   "footprint_m": [
+    1.2,
+    1.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    17.5,
+    31.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    411,
+    222,
+    33,
+    40
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_case_hb.png",
+    "range": 8.0,
+    "size": [
+     4.32,
+     4.32
+    ]
+   }
+  },
+  "rc_cook": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "food"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.19,
+    1.51
+   ],
+   "height_m": 8.0,
+   "real_height_m": 1.45,
+   "footprint_r": 0.4,
+   "footprint_m": [
+    1.6,
+    1.6
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    21.5,
+    33.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    375,
+    222,
+    34,
+    43
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_cook_hb.png",
+    "range": 8.0,
+    "size": [
+     4.8,
+     4.8
+    ]
+   }
+  },
+  "rc_lantern": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "light"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.46,
+    1.54
+   ],
+   "height_m": 8.0,
+   "real_height_m": 1.9,
+   "footprint_r": 0.25,
+   "footprint_m": [
+    0.8,
+    0.8
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    7.5,
+    41.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    322,
+    222,
+    13,
+    44
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_lantern_hb.png",
+    "range": 8.0,
+    "size": [
+     3.84,
+     3.84
+    ]
+   }
+  },
+  "rc_mast1": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "light",
+    "scan"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.95,
+    1.96
+   ],
+   "height_m": 8.0,
+   "real_height_m": 2.3,
+   "footprint_r": 0.3,
+   "footprint_m": [
+    1.2,
+    1.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    13.5,
+    55.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    113,
+    222,
+    27,
+    56
+   ]
+  },
+  "rc_mast2": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "light",
+    "scan"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.95,
+    2.87
+   ],
+   "height_m": 8.0,
+   "real_height_m": 3.4,
+   "footprint_r": 0.3,
+   "footprint_m": [
+    1.2,
+    1.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    13.5,
+    81.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    110,
+    135,
+    27,
+    82
+   ]
+  },
+  "rc_mast3": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "light",
+    "scan"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.95,
+    3.78
+   ],
+   "height_m": 8.0,
+   "real_height_m": 4.5,
+   "footprint_r": 0.3,
+   "footprint_m": [
+    1.2,
+    1.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    13.5,
+    107.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    222,
+    0,
+    27,
+    108
+   ]
+  },
+  "rc_mast4": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "light",
+    "scan"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.95,
+    4.66
+   ],
+   "height_m": 8.0,
+   "real_height_m": 5.6,
+   "footprint_r": 0.3,
+   "footprint_m": [
+    1.2,
+    1.2
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    13.5,
+    132.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    0,
+    0,
+    27,
+    133
+   ]
+  },
+  "rc_solar0": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "power"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.16,
+    0.95
+   ],
+   "height_m": 8.0,
+   "real_height_m": 0.35,
+   "footprint_r": 0.6,
+   "footprint_m": [
+    1.4,
+    0.8
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    16.5,
+    17.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    446,
+    222,
+    33,
+    27
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_solar0_hb.png",
+    "range": 8.0,
+    "size": [
+     4.56,
+     4.56
+    ]
+   }
+  },
+  "rc_solar1": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "power"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    2.0,
+    1.96
+   ],
+   "height_m": 8.0,
+   "real_height_m": 1.3,
+   "footprint_r": 1.2,
+   "footprint_m": [
+    1.7,
+    2.4
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    25.0,
+    43.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    142,
+    222,
+    57,
+    56
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_solar1_hb.png",
+    "range": 8.0,
+    "size": [
+     5.52,
+     5.52
+    ]
+   }
+  },
+  "rc_solar2": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "power"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.78,
+    2.98
+   ],
+   "height_m": 8.0,
+   "real_height_m": 1.3,
+   "footprint_r": 1.9,
+   "footprint_m": [
+    4.0,
+    2.4
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    50.0,
+    57.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    0,
+    135,
+    108,
+    85
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_solar2_hb.png",
+    "range": 8.0,
+    "size": [
+     7.2,
+     7.2
+    ]
+   }
+  },
+  "rc_stool": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "rest"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    0.67,
+    0.74
+   ],
+   "height_m": 8.0,
+   "real_height_m": 0.5,
+   "footprint_r": 0.3,
+   "footprint_m": [
+    0.8,
+    0.8
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    9.5,
+    16.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    0,
+    284,
+    19,
+    21
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_stool_hb.png",
+    "range": 8.0,
+    "size": [
+     3.84,
+     3.84
+    ]
+   }
+  },
+  "rc_tent0": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "shelter"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.94,
+    2.84
+   ],
+   "height_m": 8.0,
+   "real_height_m": 2.2,
+   "footprint_r": 1.9,
+   "footprint_m": [
+    4.4,
+    3.0
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    70.0,
+    41.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    139,
+    135,
+    141,
+    81
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_tent0_hb.png",
+    "range": 8.0,
+    "size": [
+     7.44,
+     7.44
+    ]
+   }
+  },
+  "rc_tent1": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "shelter"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    6.16,
+    3.4
+   ],
+   "height_m": 8.0,
+   "real_height_m": 2.2,
+   "footprint_r": 1.9,
+   "footprint_m": [
+    5.4,
+    4.6
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    96.5,
+    42.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    251,
+    0,
+    176,
+    97
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_tent1_hb.png",
+    "range": 8.0,
+    "size": [
+     8.4,
+     8.4
+    ]
+   }
+  },
+  "rc_tent2": {
+   "kind": "prop",
+   "biomes": [
+    "any"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "camp",
+    "shelter",
+    "rest"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    6.69,
+    4.52
+   ],
+   "height_m": 8.0,
+   "real_height_m": 2.2,
+   "footprint_r": 1.9,
+   "footprint_m": [
+    5.4,
+    4.6
+   ],
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.035,
+   "glow": true,
+   "anchor": [
+    96.5,
+    74.0
+   ],
+   "source": "blender 5.3.1: blender/pixel_town/campkit.py",
+   "atlas": "camp",
+   "rect": [
+    29,
+    0,
+    191,
+    129
+   ],
+   "top": {
+    "img": "res://pixel/camp/top/rc_tent2_hb.png",
+    "range": 8.0,
+    "size": [
+     8.4,
+     8.4
+    ]
+   }
+  }
+ }
+}
