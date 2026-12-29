@@ -44,7 +44,7 @@ func _auto(_dt: float) -> void:
 		# not while he drives the rover: the headlights light the way (the torch stayed on, aimed wherever he last
 		# faced, often back over the tail)
 		var driving: bool = main.get("rover") != null and main.rover.get("aboard") == true
-		torch.on = dark and not (main.get("flight") and main.flight.phase == "air") and not main.get("torch_off") and not driving
+		torch.on = dark and not (main.get("flight") and main.flight.phase == "air") and not main.get("torch_off") and not driving and not _by_camp_fire()
 		var f: Vector2 = cap.facing if cap.get("facing") != null else Vector2(1, 0)
 		var aim := Vector3(f.x, torch_tilt, f.y).normalized()
 		torch.global_basis = Basis.looking_at(aim, Vector3.UP)
@@ -170,3 +170,9 @@ func _process(dt: float) -> void:
 	if used != _last:
 		RenderingServer.global_shader_parameter_set("lamp_on", Vector4(used, 0, 0, 0))
 		_last = used
+
+
+## Version 3: by a lit camp fire he lowers his torch (its beam on firelit sand burned out to white), and saves its cell
+func _by_camp_fire() -> bool:
+	var pl = main.get("play")
+	return pl != null and pl.get("camp") != null and pl.camp.torch_rest()

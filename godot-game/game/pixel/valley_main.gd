@@ -2407,7 +2407,7 @@ func _rover_extras(aboard: bool) -> Array:
 	if rover.seats[1] != "" or rover.camp:
 		out.append({"id": "r_scan", "label": "Scan", "icon": "ping", "off": rover._mast < 0.95})
 	if absf(rover.speed) < 0.5:
-		out.append({"id": "r_camp", "label": "Break camp" if rover.camp else "Camp", "icon": "camp"})
+		out.append({"id": "r_camp", "label": "Break camp" if rover.camp else "Set up camp", "icon": "camp"})
 	return out
 
 
@@ -3130,7 +3130,7 @@ func _short(lb: String) -> String:
 	return t.capitalize() if t == t.to_upper() else t
 
 
-const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medkit", "camp": "camp", "camp_strike": "camp",
+const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medkit", "camp": "camp", "camp_strike": "camp", "camp_go": "camp", "camp_cook": "fire", "camp_charge": "bolt",
 	"sleep": "rest", "fill": "water_can", "forage": "tree", "scrap": "wrench", "sample": "scan", "buy": "cargo", "sell": "cargo",
 	"scan": "scan", "scan_life": "ping", "scan_focus": "eye", "guide": "waypoint", "guide_off": "close",
 	"status": "eye", "fire_rule": "firerule", "aim": "target", "search": "search", "let_go": "hand", "stash": "box", "help_up": "medkit",
@@ -3175,7 +3175,7 @@ func _group_of(id: String) -> String:
 	var head := id.split(":")[0]
 	if head in ["status"]:
 		return "Mode"
-	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "sleep", "fill", "forage", "scrap", "sample"]:
+	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "camp_go", "camp_cook", "camp_charge", "sleep", "fill", "forage", "scrap", "sample"]:
 		return "Body"
 	if head in ["scan_life", "scan_focus", "scan"]:
 		return "Scan"

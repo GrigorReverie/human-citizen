@@ -96,7 +96,7 @@ func _process(delta: float) -> void:
 	if play.kit.working != "":
 		work = 0.5
 	water = clampf(water - delta * (1.0 + heat * 0.8 + work * 0.9) / 2400.0, 0.0, 1.0)
-	food = clampf(food - delta * (1.0 + work * 0.5) / 7200.0, 0.0, 1.0)
+	food = clampf(food - delta * (1.0 + work * 0.5) / 7200.0 * (_v3().hunger_k() if _v3() != null else 1.0), 0.0, 1.0)
 	wound = maxf(0.0, wound - delta * 0.01)
 	if resting and (work > 0.0 or not on_foot() or rest >= 1.0):
 		resting = false
@@ -200,6 +200,8 @@ func effects() -> Array:
 		out.append(["Tired", true])
 	if hp < 0.35:
 		out.append(["Weak", true])
+	if _v3() != null and _v3().well_fed():
+		out.append(["Well fed", false])
 	if air_temp >= 30.0:
 		out.append(["Hot", false])
 	elif air_temp <= 13.0:
@@ -269,6 +271,9 @@ func drink() -> String:
 
 
 func eat() -> String:
+	if play.kit.pack.take("stew", 1) > 0:
+		food = minf(1.0, food + 0.5)
+		return "Ate a packed bowl from the camp fire. Still good."
 	if play.kit.pack.take("meal", 1) > 0:
 		food = minf(1.0, food + 0.4)
 		return "Ate a ration pack."
@@ -305,7 +310,9 @@ func stance() -> int:
 
 # ------------------------------------------------------------------ camp
 func can_camp() -> bool:
-	if not on_foot() or indoors() or not camp.is_empty():
+	if not on_foot() or indoors() or not camp.is_empty() and (_v3() == null or _camp_pos().distance_to(main.captain.global_position) < 150.0):
+		return false                           # one camp at a time; one left far behind is given up for the new one
+	if _v3() != null and _v3().phase in ["look", "down"]:
 		return false
 	var p := _cap2()
 	var town: Rect2 = ValleyMap.OUTPOST.grow(CAMP_MIN_FROM_TOWN)
@@ -315,6 +322,11 @@ func can_camp() -> bool:
 	return k.g < 0.05
 
 
+## the camp itself (kit, crew at work, cooking, power) is V3Camp now; `camp` here stays the word that there is one
+func _v3():
+	return play.camp if play != null and play.get("camp") != null and play.on("camp") else null
+
+
 ## the camp kit round the fire: [piece, x, z] from the fire (camera side is south-west: the kit stands north-east)
 const CAMP_KIT := [["cmp_tent", 2.6, -2.6], ["cmp_lantern", -1.0, -2.2], ["cmp_chair", 1.6, 0.4], ["cmp_case", 3.4, -0.4]]
 
@@ -322,6 +334,8 @@ const CAMP_KIT := [["cmp_tent", 2.6, -2.6], ["cmp_lantern", -1.0, -2.2], ["cmp_c
 func pitch_camp() -> String:
 	if not can_camp():
 		return "Not here." if camp.is_empty() else "You already have a camp."
+	if _v3() != null:
+		return _v3().pitch()
 	var p: Vector2 = _cap2() + main.captain.facing * 2.6
 	camp = {"x": p.x, "z": p.y, "t": hours(), "s": 1.0}
 	# the kit goes to whichever side keeps the tent clear of where he stands
@@ -335,6 +349,8 @@ func pitch_camp() -> String:
 func strike_camp() -> String:
 	if camp.is_empty():
 		return ""
+	if _v3() != null:
+		return _v3().strike()
 	camp = {}
 	main.pieces.drop_chunk("camp")
 	_tent_solid(false)
@@ -342,6 +358,9 @@ func strike_camp() -> String:
 
 
 func _show_camp() -> void:
+	if _v3() != null:
+		_v3().restore()
+		return
 	main.pieces.drop_chunk("camp")
 	if camp.is_empty():
 		return
@@ -386,6 +405,8 @@ func _camp_pos() -> Vector3:
 
 
 func _by_fire() -> bool:
+	if _v3() != null and not _v3().lit():
+		return false
 	return not camp.is_empty() and on_foot() and _camp_pos().distance_to(main.captain.global_position) < 5.0
 
 
@@ -407,7 +428,7 @@ func sleep() -> String:
 
 
 func lamps() -> Array:
-	if camp.is_empty():
+	if camp.is_empty() or _v3() != null:
 		return []
 	var flick := 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.011) * sin(Time.get_ticks_msec() * 0.0037)
 	var out := [[_camp_pos() + Vector3(0, 0.6, 0), Color(1.0, 0.55, 0.22) * 1.4 * flick, 11.0, 0.35]]     # matched to the clearing camp fire (12-20)
@@ -557,7 +578,7 @@ func self_items() -> Array:
 	out.append_array(gather_options())
 	if canteen > 0 or play.kit.pack.count("water") > 0:
 		out.append(["DRINK", "drink", water < 0.35])
-	if play.kit.pack.count("meal") > 0 or play.kit.pack.count("forage") > 0:
+	if play.kit.pack.count("meal") > 0 or play.kit.pack.count("forage") > 0 or play.kit.pack.count("stew") > 0:
 		out.append(["EAT", "eat", food < 0.3])
 	if wound > 0.02 or injury in [&"leg", &"arm", &"bleed"]:
 		out.append(["USE MED KIT", "heal", true])
@@ -569,7 +590,7 @@ func self_items() -> Array:
 
 
 func markers() -> Array:
-	if camp.is_empty() or not on_foot():
+	if camp.is_empty() or not on_foot() or _v3() != null:
 		return []
 	var cp := _camp_pos()
 	if cp.distance_to(main.captain.global_position) > 6.0:

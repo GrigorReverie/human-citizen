@@ -32,6 +32,8 @@ const TABLE := {
 	"scrap": ["Scrap metal", 2, "cargo"],
 	"forage": ["Wild roots", 1, "food"],
 	"cell": ["Lamp cell", 1, "tool"],
+	"cell_flat": ["Spent cell", 1, "tool"],
+	"stew": ["Camp meal", 1, "food"],
 	"survey": ["Survey case", 2, "cargo"],
 	"hazpack": ["Packed hazmat suit", 1, "gear"],
 	"flask": ["Water flask", 1, "water"],
@@ -40,12 +42,12 @@ const TABLE := {
 ## kg each (default: 0.4 per size unit)
 const KG := {"meal": 0.4, "water": 1.0, "medkit": 0.6, "o2can": 2.2, "rope": 2.5, "lamp": 0.5, "cutter": 0.8, "scanner": 0.7,
 	"patch": 0.5, "coil": 3.0, "seal": 0.4, "filter": 1.0, "crate": 14.0, "sample": 2.0, "ammo": 0.3, "sidearm": 0.9,
-	"chalk": 0.1, "beacon": 0.3, "wrench": 0.9, "driver": 0.3, "sealant": 0.7, "pry": 1.1, "multitool": 0.5, "scrap": 3.0, "forage": 0.3, "cell": 0.2, "survey": 3.0, "hazpack": 1.6, "flask": 0.3}
+	"chalk": 0.1, "beacon": 0.3, "wrench": 0.9, "driver": 0.3, "sealant": 0.7, "pry": 1.1, "multitool": 0.5, "scrap": 3.0, "forage": 0.3, "cell": 0.2, "cell_flat": 0.2, "stew": 0.5, "survey": 3.0, "hazpack": 1.6, "flask": 0.3}
 
 
 ## small things share a space (Grigor NOTE 12-24 04:22Z: "chalk and other small items should be stackable"):
 ## id -> how many fit in one stack
-const STACK := {"chalk": 10, "cell": 6, "ammo": 3, "forage": 5, "seal": 3, "patch": 2, "beacon": 2}
+const STACK := {"chalk": 10, "cell": 6, "cell_flat": 6, "stew": 2, "ammo": 3, "forage": 5, "seal": 3, "patch": 2, "beacon": 2}
 
 
 static func stack_of(id: String) -> int:

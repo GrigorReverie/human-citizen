@@ -16,7 +16,7 @@ var last_item := ""                  # ITEMS tap uses this again
 const FLICK := 26.0                  # points of drag that read as a flick toward a choice
 const R_FAN := 116.0                 # points from the button to the choices
 ## items: [press id, chip, item ids that count for it, home angle]. TORCH is always there (his helmet lamp).
-const ITEM_SLOTS := [["drink", "DRINK", ["water", "canteen"], 150.0], ["eat", "EAT", ["meal", "ration", "forage"], 178.0],
+const ITEM_SLOTS := [["drink", "DRINK", ["water", "canteen"], 150.0], ["eat", "EAT", ["stew", "meal", "ration", "forage"], 178.0],
 	["torch", "TORCH", [], 206.0], ["heal", "HEAL", ["medkit"], 234.0], ["chalk", "CHALK", ["chalk"], 262.0],
 	["scan", "SCAN", ["scanner"], 262.0], ["haz", "HAZMAT", ["hazpack"], 124.0]]
 const MODES := [["relaxed", "RELAXED", 172.0], ["sneak", "SNEAK", 203.0], ["combat", "COMBAT", 235.0], ["crouch", "CROUCH", 268.0]]
