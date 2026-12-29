@@ -272,8 +272,7 @@ func _quad(nm: String, path: String, prio: int) -> MeshInstance3D:
 	m.set_shader_parameter("noise_tex", V3Storm.NOISE)
 	for k in ["hmap", "kmap"]:
 		m.set_shader_parameter(k, g.mat.get_shader_parameter(k))
-	m.set_shader_parameter("rect", g.rect)
-	m.set_shader_parameter("hrange", g.hrange)
+	m.set_shader_parameter("wide_on", 1.0 if g.wide_on else 0.0)
 	m.set_shader_parameter("east", Vector2(1.0e6, 1.1e6))       # rain and fog reach the forest too
 	n.material_override = m
 	n.extra_cull_margin = 16384.0

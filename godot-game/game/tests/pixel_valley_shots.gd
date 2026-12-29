@@ -2,6 +2,9 @@ extends SceneTree
 ## Pixel valley stills: several places and hours, one scene each.
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --path . -s res://tests/pixel_valley_shots.gd -- out=/tmp/pv only=pad_dusk
 var SHOTS := [
+	["rn_wide", {"t": "15.5", "at": "4900,-1100", "rain": "1", "raint": "90"}],
+	["fg_wide", {"t": "7.2", "at": "4900,-1100", "fog": "1", "raint": "70"}],
+	["st_wide", {"t": "15.5", "at": "-1700,1500", "storm": "1", "stormt": "80"}],
 	["rn_town", {"t": "15.5", "at": "104,-10", "rain": "0", "raint": "80"}],
 	["rn_clear", {"t": "15.5", "at": "104,-10"}],
 	["rn_pour", {"t": "15.5", "at": "104,-10", "rain": "1", "raint": "110"}],

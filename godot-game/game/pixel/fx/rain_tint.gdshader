@@ -13,7 +13,7 @@ void fragment() {
 	float al = allowed(p);
 	float h0 = max(p.y - land(p.xz), 0.0);
 	float ground = 1.0 - smoothstep(0.2, 0.6, h0);
-	vec4 k = textureLod(kmap, (p.xz - rect.xy) / rect.zw, 0.0);
+	vec4 k = land_k(p.xz);
 	// the soaking starts in patches and closes up (never one flat wash); it dries back the same way
 	float n = nz(p.xz / 17.0) * 0.6 + nz(p.xz / 5.3) * 0.4;
 	float w = smoothstep(n - 0.12, n + 0.22, soak * 1.3) * al;

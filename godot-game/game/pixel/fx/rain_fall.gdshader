@@ -44,7 +44,7 @@ void fragment() {
 	float al = allowed(p);
 	float h0 = max(p.y - land(p.xz), 0.0);
 	float ground = step(h0, 0.22) * al;
-	vec4 k = textureLod(kmap, (p.xz - rect.xy) / rect.zw, 0.0);
+	vec4 k = land_k(p.xz);
 	vec3 c = vec3(0.0);
 	float a = 0.0;
 	float close = 1.0 - smoothstep(70.0, 130.0, view_m);      // rings and splashes are too small from high up

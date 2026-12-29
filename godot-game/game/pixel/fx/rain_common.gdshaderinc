@@ -1,7 +1,6 @@
 // Rain on the land (weather round 2, 12-29): shared by the darkening pass and the pass that draws water and drops.
 #include "res://pixel/fx/storm_common.gdshaderinc"
 
-uniform sampler2D kmap : filter_linear, repeat_disable;     // r forest, g water depth / 2, b rock, a path
 uniform float rain = 0.0;           // drops falling now, 0..1
 uniform float soak = 0.0;           // how wet the land is, 0..1
 uniform float creek_up = 0.0;       // m the creek stands higher
@@ -20,10 +19,13 @@ float puddle(vec2 xz, vec4 k) {
 	if (soak < 0.12) {
 		return 0.0;
 	}
-	vec2 cs = rect.zw / vec2(textureSize(hmap, 0));
-	ivec2 i = ivec2(floor((xz - rect.xy) / cs));
-	float h = h_at(i);
-	float slope = length(vec2(h_at(i + ivec2(1, 0)) - h_at(i - ivec2(1, 0)), h_at(i + ivec2(0, 1)) - h_at(i - ivec2(0, 1)))) / (2.0 * cs.x);
+	float slope;
+	if (land_wide(xz) < 0.5) {
+		ivec2 i = ivec2(floor((xz - VAL.xy) / VAL.zw * vec2(VAL_N)));
+		slope = length(vec2(val_px(i + ivec2(1, 0)) - val_px(i - ivec2(1, 0)), val_px(i + ivec2(0, 1)) - val_px(i - ivec2(0, 1)))) / 4.0;
+	} else {
+		slope = length(wide_hs(xz).yz);
+	}
 	float flat_k = 1.0 - smoothstep(0.03, 0.14, slope);
 	float n = nz(xz / 37.0) * 0.42 + nz(vec2(xz.x * 0.8 - xz.y * 0.6, xz.x * 0.6 + xz.y * 0.8) / 14.3 + 0.37) * 0.42 + nz(xz / 419.0) * 0.16;
 	n += 0.05 * k.a - 0.10 * k.b - 0.05 * k.r;
