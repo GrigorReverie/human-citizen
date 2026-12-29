@@ -503,9 +503,23 @@ func mount_up(only: Array = []) -> void:
 func dismount() -> void:
 	auto_to = null
 	speed = minf(speed, 0.0) if absf(speed) < 0.5 else speed
+	# Grigor NOTE 12-26: "When one squad mate is inside but the rest are outside and I say dismount ... It should be
+	# just that one squad mate." Only the riders (and anyone climbing in) step out; the rest keep doing what they do.
+	var outside := 0
+	var got_out := []
+	for n in crew:
+		if not (crew[n]["state"] in ["in", "walk"]):
+			outside += 1
 	for n in crew:
 		var c: Dictionary = crew[n]
-		if c["state"] == "out":
+		if not (c["state"] in ["in", "walk"]):
+			continue
+		got_out.append(n)
+		if c["state"] == "walk":
+			if c["seat"] >= 0:
+				seats[c["seat"]] = ""
+			c["seat"] = -1
+			c["state"] = "out"           # on the way in: they just stop where they are
 			continue
 		var s: int = c["seat"]
 		if s >= 0:
@@ -517,7 +531,15 @@ func dismount() -> void:
 		d.y = main.ground.height_at(d.x, d.z)
 		c["node"].global_position = d
 		c["node"].visible = true
-	_say("Everyone out.")
+	if got_out.is_empty():
+		return
+	var pc = main.get("play")
+	var cr = pc.get("crew") if pc != null else null
+	if outside == 0 and cr != null and cr.has_method("ring_rover"):
+		cr.ring_rover(got_out, global_position, heading)    # the whole squad out: a ring round her, about 10 m
+		_say("Everyone out. Ring round the Burro.")
+	else:
+		_say("Out." if got_out.size() == 1 else "Everyone out.")
 
 
 func _rider(seat: int, on: bool) -> void:
@@ -574,6 +596,8 @@ func _crew_step(delta: float) -> void:
 				# under the hips, ~0.28 m further below the hips than the crouch's
 				var gun: bool = c["seat"] == 5
 				var mv := "gun" if gun else "sit"
+				cs.water_sink = 0.0              # climbed in out of the creek or the mud: up on the seat, not down in it
+				cs.position.y = 0.0
 				var own := cs.has_held(mv)
 				# Grigor 12-23 NOTE "the squad still doesn't seem to be sitting in the correct spots": they were lifted
 				# 0.8-1.1 m above their seats so the rover's picture (one card, drawn 3 m nearer the camera) would not

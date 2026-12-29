@@ -47,6 +47,7 @@ func _init() -> void:
 	_pack("captain_hurt", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.HURT)
 	# swimming, mud and shivering: the captain's body (townsfolk and raiders too), and each of the squad
 	_pack("captain_water", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.WATER)
+	_pack("captain_rain", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.RAIN)
 	for o in CaptainSprite.CREW_LOOKS:
 		_pack("water_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in WATER)
 	# townsfolk clothing (12-29): one pack per wardrobe, all its looks together

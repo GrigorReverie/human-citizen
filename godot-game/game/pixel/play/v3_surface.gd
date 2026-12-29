@@ -64,9 +64,12 @@ func _exit_tree() -> void:
 ## metres of water at a world point: the creek and the seep pool; 0 on the footbridge (the cave: cave_at)
 func water_at(p: Vector3) -> float:
 	var d: float = main.ground.kinds_at(p.x, p.z).g * 2.0
+	var up := _storm_n("creek_up")           # the river after rain: deeper, and out over its banks (rain_common.gdshaderinc
+	if up > 0.004 and ValleyMap.creek_on(p.x):      # draws the same shape: change both)
+		var w := (1.0 - smoothstep(2.0, 7.5 + 2.0 * sin(p.x * 0.03) + up * 9.0, absf(p.z - ValleyMap.creek_z(p.x)))) * (0.9 + up)
+		d = maxf(d, w)
 	if d <= 0.0:
 		return 0.0
-	d += _storm_n("creek_up")                # the river after rain
 	if main.scatter != null and not is_nan(main.scatter.deck_y(p.x, p.z)):
 		return 0.0
 	return d
@@ -176,7 +179,7 @@ func of(cs: Object) -> Dictionary:
 
 func _new(cs: CaptainSprite) -> Dictionary:
 	var s := {"depth": 0.0, "mud": 0.0, "wet": 0.0, "line": 0.0, "cold": 0.0, "swim": false, "dirt": 0.0, "dirt_h": 0.0,
-			"next": randf() * 0.3, "dt": 0.0, "rain": 0.0, "step": 0.0, "ring": 0.0, "dip": 0.0, "shiver": false, "on": false}
+			"next": randf() * 0.3, "dt": 0.0, "rain": 0.0, "step": 0.0, "ring": 0.0, "dip": 0.0, "shiver": false, "set": false, "on": false}
 	st[cs.get_instance_id()] = s
 	cs.tree_exiting.connect(func(): st.erase(cs.get_instance_id()), CONNECT_ONE_SHOT)
 	return s
@@ -253,10 +256,18 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 		cs.soak_line(s["line"], s["wet"], s["dirt_h"], s["dirt"], s["rain"])
 	var shiver: bool = float(s["cold"]) > (SHIVER - 0.08 if bool(s["shiver"]) else SHIVER)
 	s["shiver"] = shiver
-	if shiver and cs.weather == &"":
-		cs.weather = &"cold"
-	elif not shiver and cs.weather == &"cold":
+	# everyone hunches in the rain as he does (his own is the weather's to set); shivering shows over it
+	if not me and rain > 0.3 and cs.weather == &"":
+		cs.weather = &"rain"
+	elif not me and rain < 0.2 and cs.weather == &"rain":
 		cs.weather = &""
+	if shiver and (cs.weather == &"" or cs.weather == &"rain"):
+		cs.weather = &"cold"
+		s["set"] = true
+	elif not shiver and bool(s["set"]):          # (only what was set here is cleared)
+		if cs.weather == &"cold":
+			cs.weather = &""
+		s["set"] = false
 	s["on"] = d > 0.0 or m > 0.0 or dip > 0.001 or float(s["wet"]) > 0.02 or float(s["dirt"]) > 0.02 or float(s["cold"]) > 0.02
 	if d > 0.04 or m > MUD_ON:
 		_stir(s, p, dt, speed, d, m, swim)
@@ -319,11 +330,16 @@ func _chill(s: Dictionary, dt: float, p: Vector3, room: bool, tight: bool, cs: C
 	s["cold"] = clampf(c + rate * dt, 0.0, 1.0)
 
 
-## a burning camp fire close by
+## a burning camp fire close by: his own camp's (V3Camp.heat_at where there is one) or the one in the forest clearing
 func warm_spot(p: Vector3) -> bool:
-	if play == null or play.body == null or play.body.camp.is_empty():
+	if play == null:
 		return false
-	return play.body._camp_pos().distance_to(p) < 5.0
+	if Vector2(p.x, p.z).distance_to(ValleyScatter.camp_fire()) < 5.0:
+		return true
+	var c = play.get("camp")
+	if c != null and c.has_method("heat_at"):
+		return float(c.heat_at(p)) > 0.2
+	return play.body != null and not play.body.camp.is_empty() and play.body._camp_pos().distance_to(p) < 5.0
 
 
 # ------------------------------------------------------------------ rings, splashes, clods
@@ -417,6 +433,7 @@ func _process(delta: float) -> void:
 	if _seen_t <= 0.0:
 		_seen_t = 0.5
 		CaptainSprite.water_near = CaptainSprite.water_near or _water_close() or _any_cold()
+		CaptainSprite.rain_near = CaptainSprite.rain_near or _storm_n("rain") > 0.02
 		var sk := _storm_n("wet_ground")
 		if absf(sk - _soaked) > 0.01:
 			_soaked = sk
@@ -482,7 +499,7 @@ func effects() -> Array:
 		out.append(["Shivering", true])
 	if float(s["wet"]) > 0.25 and float(s["line"]) > 0.35:
 		out.append(["Soaked" if float(s["line"]) > 1.2 else "Wet", false])
-	if float(s["dirt"]) > 0.35:
+	if float(s.get("dirt", 0.0)) > 0.35:
 		out.append(["Muddy boots", false])
 	return out
 

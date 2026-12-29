@@ -297,8 +297,26 @@ static func _hurt_check(urgent: bool) -> void:
 ## swimming, mud and shivering (12-29) ride in packs of their own too: the captain's (townsfolk and raiders use his body)
 ## and one for each of the squad. Fetched when anyone comes near water or gets cold; until then they walk and stand
 const WATER := ["mud", "swim", "tread", "cold_walk", "cold_idle"]
+## the walk in the rain (head down, collar up) is one more small pack, fetched when the first rain comes
+const RAIN := ["rain_walk"]
+static var rain_near := false
 static var _water_in := {}               # pack -> true once its moves are in the sheet table
 static var _water_next := {}
+
+
+static func _rain_check() -> void:
+	var now := Time.get_ticks_msec()
+	if _water_in.has("rain") or now < int(_water_next.get("rain", 0)):
+		return
+	_water_next["rain"] = now + 1000
+	if not OutfitPack.fetch("captain_rain", DIR + "rain_walk_8_c.png"):
+		return
+	_water_in["rain"] = true
+	var all = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sprites.json"))
+	if all is Dictionary:
+		for mv in RAIN:
+			if all.has(mv):
+				_packed[mv] = all[mv]
 
 
 static func _water_check(o: String) -> void:
@@ -547,7 +565,8 @@ func _let_go(mv: String) -> void:
 	_sweep = now
 	for k in _tex.keys():
 		var gun := String(k).begins_with("guns/")
-		if not has_meta("crew") and not has_meta("folk") and not gun and not _gun_out and not k in WATER:
+		var own := String(k).begins_with("folk_")
+		if not has_meta("crew") and not own and not gun and not _gun_out and not k in WATER and not k in RAIN:
 			continue                     # the captain's own sheets stay; his weapon and water ones go once it is over
 		var keep := 8.0 if gun else 3.0 if _gun_out else 20.0
 		if k != mv and not String(k).ends_with("/idle") and k != "idle" and now - float(_used.get(k, 0.0)) > keep:
@@ -714,6 +733,8 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 	if not _hurt_in:
 		_hurt_check(health != &"")
 	if surface != null:
+		if rain_near:
+			_rain_check()
 		if water_near:
 			_water_check("")
 			if has_meta("crew"):
