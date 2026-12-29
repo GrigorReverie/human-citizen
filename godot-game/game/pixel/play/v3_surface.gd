@@ -482,7 +482,7 @@ func effects() -> Array:
 		out.append(["Shivering", true])
 	if float(s["wet"]) > 0.25 and float(s["line"]) > 0.35:
 		out.append(["Soaked" if float(s["line"]) > 1.2 else "Wet", false])
-	if float(s["dirt"]) > 0.35:
+	if float(s.get("dirt", 0.0)) > 0.35:
 		out.append(["Muddy boots", false])
 	return out
 
