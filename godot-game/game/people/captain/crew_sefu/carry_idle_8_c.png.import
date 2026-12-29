@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/carry_idle_8_c.png-b9ea70960cb5bc18df16f7b30c
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

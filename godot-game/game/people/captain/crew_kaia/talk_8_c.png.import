@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/talk_8_c.png-c9e77e24c8703cce81a9bdb1aa970f4e
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

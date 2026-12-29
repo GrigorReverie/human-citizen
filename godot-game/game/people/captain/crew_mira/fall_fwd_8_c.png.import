@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/fall_fwd_8_c.png-1ec68a16df9b81a805d2bf13a6d2
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

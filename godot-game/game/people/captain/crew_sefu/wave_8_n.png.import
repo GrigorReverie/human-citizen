@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/wave_8_n.png-4a8a8588b6e2d8757cc475ea221e3a18
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

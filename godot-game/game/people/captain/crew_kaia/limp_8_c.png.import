@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/limp_8_c.png-319df358bb7135561c15fb9c03111dea
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

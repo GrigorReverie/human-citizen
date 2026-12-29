@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/teeter_8_c.png-8ba9e2c7c7b050e2c4c2fc86e75b0d
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
