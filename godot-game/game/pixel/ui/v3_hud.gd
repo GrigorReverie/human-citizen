@@ -75,6 +75,19 @@ var ring_stack: Array = []          # parent rings while a group is fanned out (
 const MARK_ICON := 13.0               # in-reach mark icon, pt (12-26 NOTE "a bit small": was 10)
 var _mark_in := {}                    # key -> when it came into reach (the short pop)
 var _marks_drawn: Array = []         # [key, screen pos, r] of floating icons this frame
+## CROWDED MARKS (Grigor 12-29, via the Mule round: "when there's too many buttons in the proximity ... the menu that
+## pops up with all the options is right in the middle and it's scrollable"; V1 had it as pSTK). Things in reach whose
+## marks land within STACK_PT of each other fold into one mark with a count; a tap opens the STACK list: a sheet in the
+## middle of the screen, one clear row per thing (icon, name, state), dragged to scroll when it holds more than fits.
+## Shared: anyone can open it with open_stack(title, entries) (entry: key, label, icon, tone fine|worn|bad, value, id).
+const STACK_PT := 30.0
+const STACK_ROW := 52.0                # pt per row (the tap target is the whole row, 44 pt at least)
+var stack_open := false
+var stack_title := ""
+var stack_rows: Array = []
+var stack_scroll := 0.0
+var _stack_t := 0.0
+var _stack_groups := {}                # "stack:N" -> the markers folded into it this frame
 var _head := ""                       # a big centre line (a death, a new day)
 var _head_t := 0.0
 var bubbles: Array = []              # {who: Node3D or null, at: Vector3, name, text, t, life, kind}
@@ -213,7 +226,7 @@ func _layout() -> void:
 	# the wrist device button (top left)
 	if got("device"):
 		_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
-	if ring_open or device.is_open() or (squad != null and squad.cmd) or talking():
+	if ring_open or stack_open or device.is_open() or (squad != null and squad.cmd) or talking():
 		return                             # (a conversation: only the wrist device keeps its corner)
 	# photo: a faint camera top right, one tap hides the HUD for the picture (Grigor 12-23: not behind a menu)
 	# under the test page's NOTE button (Grigor NOTE 12-24 15:07Z: "hidden by the notes button. Move it down a bit")
@@ -316,6 +329,8 @@ func footprints(with_small := true) -> Array:
 			_:
 				var rr: float = b["r"]
 				out.append([String(b["id"]), Rect2(b["c"] - Vector2(rr, rr), Vector2(rr, rr) * 2.0)])
+	if stack_open:
+		out.append(["stack", stack_rects()["sheet"]])
 	if squad != null and squad.btn_r > 0.0:
 		out.append(["squad", Rect2(squad.btn_c - Vector2(squad.btn_r, squad.btn_r), Vector2(squad.btn_r, squad.btn_r) * 2.0)])
 	if squad != null and squad.phase_r > 0.0:
@@ -385,10 +400,13 @@ func _settle() -> void:
 
 
 func _free(r: Rect2, taken: Array, screen: Rect2) -> bool:
-	if not screen.encloses(r):
+	# abs(): an empty footprint grown by a margin, or a tiny window, can come out negative (Godot warns on every test)
+	r = r.abs()
+	if not screen.abs().encloses(r):
 		return false
 	for t in taken:
-		if (t as Rect2).intersects(r):
+		var tr: Rect2 = (t as Rect2).abs()
+		if tr.size.x > 0.0 and tr.size.y > 0.0 and tr.intersects(r):
 			return false
 	return true
 
@@ -515,6 +533,10 @@ func _down(i: int, p: Vector2) -> void:
 		t["role"] = "photo"
 		if p.x > vsize().x - V3Style.pt(PHOTO_CORNER) and p.y < safe_top + V3Style.pt(PHOTO_CORNER):
 			photo_off()
+		return
+	if stack_open:
+		t["role"] = "stack"                # the list owns the screen: a row, a drag to scroll, or outside closes it
+		t["last"] = p
 		return
 	if squad != null and squad.cmd and not squad.menu.is_empty():
 		t["role"] = "cmdui"                # an open chip list takes the next tap: a choice, or anywhere closes it
@@ -663,6 +685,11 @@ func _move(i: int, p: Vector2) -> void:
 	var t: Dictionary = _touch[i]
 	t["moved"] = maxf(t["moved"], p.distance_to(t["start"]))
 	t["pos"] = p
+	if t["role"] == "stack":
+		if t["moved"] > V3Style.pt(8):
+			stack_scroll = clampf(stack_scroll - (p.y - (t["last"] as Vector2).y), 0.0, _stack_max_scroll())
+		t["last"] = p
+		return
 	match t["role"]:
 		"stick":
 			_drag_stick(p)
@@ -820,8 +847,13 @@ func _up(i: int, p: Vector2) -> void:
 			if _touch.has(other):
 				_touch[other]["role"] = "held"
 			_pinch = {}
+		"stack":
+			if tap:
+				_stack_tap(p)
 		"mark":
-			if t["moved"] < V3Style.pt(14):
+			if t["moved"] < V3Style.pt(14) and String(t["mark"]).begins_with("stack:"):
+				open_stack_marks(String(t["mark"]))
+			elif t["moved"] < V3Style.pt(14):
 				if String(t["mark"]).begins_with("idea_"):            # one thing to do there: straight to it, no ring (V3Ideas)
 					main._play_press("idea:" + String(t["mark"]).substr(5))
 				elif _ship_mark_tap(String(t["mark"])):
@@ -1372,6 +1404,8 @@ func _draw_layers(c) -> void:
 		_flush(c)
 		talk.draw(c)
 	_flush(c)
+	if stack_open:
+		_draw_stack(c)
 	if _head_t > 0.0 and _head != "":
 		var ha := clampf(_head_t * 2.0, 0.0, 1.0) * clampf((_head_life - _head_t) * 4.0 + 0.2, 0.0, 1.0)
 		var hw := vs.x - V3Style.pt(60)
@@ -1730,7 +1764,7 @@ func _crew_mark_tap(key: String) -> bool:
 
 
 func _mark_hit(p: Vector2) -> String:
-	if ring_open or device.is_open():
+	if ring_open or stack_open or device.is_open():
 		return ""
 	for m in _marks_drawn:
 		if m[3] and p.distance_to(m[1]) < V3Style.pt(22):
@@ -1830,7 +1864,8 @@ func _draw_lit(c) -> bool:
 
 func _draw_marks(c) -> void:
 	_marks_drawn.clear()
-	if not main.has_method("ui_markers") or ring_open:
+	_stack_groups.clear()
+	if not main.has_method("ui_markers") or ring_open or stack_open:
 		if _lit_dim != null:
 			_lit_dim.visible = false
 		return
@@ -1839,8 +1874,11 @@ func _draw_marks(c) -> void:
 	var cp: Vector3 = main.captain.global_position
 	var r := V3Style.pt(13)
 	var placed: Array[Vector2] = []
+	var folded := _fold_marks(c, cam, cp, r)
 	for m in main.ui_markers():
 		if _marks_drawn.size() >= MARK_MAX and not m.has("tone"):
+			continue
+		if folded.has(String(m["key"])):
 			continue
 		var pos: Vector3 = m["pos"]
 		var reach: float = float(m.get("r", 4.0))
@@ -1911,6 +1949,225 @@ func _draw_marks(c) -> void:
 		if prog > 0.001:
 			c.draw_arc(sp, r + V3Style.pt(3.5), -PI * 0.5, -PI * 0.5 + TAU * clampf(prog, 0.0, 1.0), 40, V3Style.AMBER, maxf(1.0, V3Style.pt(2)), true)
 		_marks_drawn.append([m["key"], sp, r, near])
+
+
+## crowded marks: things in reach whose marks would land within STACK_PT of each other become one stack mark (drawn
+## here, tappable as "stack:N"). Returns the keys folded away, which the single-mark loop then skips.
+func _fold_marks(c, cam: Camera3D, cp: Vector3, r: float) -> Dictionary:
+	var groups: Array = []                 # [centre, [markers]]
+	var lim := V3Style.pt(STACK_PT)
+	for m in main.ui_markers():
+		var key := String(m["key"])
+		if key.begins_with("crew_") or key.begins_with("person_"):
+			continue                       # crew and townsfolk are tapped on their bodies, never folded
+		var pos: Vector3 = m["pos"]
+		var reach: float = float(m.get("r", 4.0))
+		if Vector2(pos.x - cp.x, pos.z - cp.z).length() > reach + 0.3 or cam.is_position_behind(pos):
+			continue
+		var sp := cam.unproject_position(pos)
+		var joined := false
+		for g in groups:
+			if (g[0] as Vector2).distance_to(sp) < lim:
+				(g[1] as Array).append(m)
+				g[0] = (g[0] as Vector2).lerp(sp, 1.0 / float((g[1] as Array).size()))
+				joined = true
+				break
+		if not joined:
+			groups.append([sp, [m]])
+	var out := {}
+	for g in groups:
+		var ms: Array = g[1]
+		if ms.size() < 2:
+			continue
+		var k := "stack:%d" % _stack_groups.size()
+		_stack_groups[k] = ms
+		for m in ms:
+			out[String(m["key"])] = true
+		_draw_stack_mark(c, g[0], ms.size(), ms)
+		_marks_drawn.append([k, g[0], r, true])
+	return out
+
+
+## the stack mark: the dark pad of a mark in reach, a second disc peeking out behind it (more than one), and the count
+func _draw_stack_mark(c, at: Vector2, n: int, ms: Array) -> void:
+	var pt := V3Style.pt(1)
+	var pad := V3Style.pt(MARK_ICON * 0.82) + pt * 2
+	var bob := sin(Time.get_ticks_msec() / 600.0) * pt * 0.8
+	at += Vector2(0, bob)
+	var worst := ""
+	for m in ms:
+		var tn := String(m.get("tone", ""))
+		if tn == "bad" or (tn == "worn" and worst != "bad"):
+			worst = tn
+	var rim := V3Style.AMBER if worst == "" else _tone_col(worst)
+	var back := at + Vector2(pt * 5, -pt * 4)
+	c.draw_circle(back, pad, V3Style.a(V3Style.SMOKE, 0.55))
+	c.draw_arc(back, pad, 0, TAU, 28, V3Style.a(rim, 0.55), maxf(1.0, pt), true)
+	c.draw_circle(at, pad + pt * 2.5, V3Style.a(V3Style.SMOKE, 0.2))
+	c.draw_circle(at, pad, V3Style.a(V3Style.SMOKE, 0.9))
+	c.draw_arc(at, pad, 0, TAU, 32, rim, maxf(1.0, pt * 1.4), true)
+	_flush(c)
+	var s := str(n)
+	var fs := V3Style.text_size(s, 14, 700)
+	V3Style.text(c, at + Vector2(-fs.x * 0.5, fs.y * 0.32), s, 14, rim, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+
+
+func _tone_col(tone: String) -> Color:
+	return {"fine": V3Style.TEAL_LINE, "worn": V3Style.AMBER, "bad": V3Style.DANGER_LINE}.get(tone, V3Style.HAIRLINE)
+
+
+## open the list for one of this frame's stack marks
+func open_stack_marks(k: String) -> void:
+	var ms: Array = _stack_groups.get(k, [])
+	if ms.is_empty():
+		return
+	var rows := []
+	for m in ms:
+		rows.append(stack_entry(m))
+	open_stack("Things here", rows)
+
+
+## a marker as a list row: its name (label > tag > name > the ring's title), icon, tone and state line
+func stack_entry(m: Dictionary) -> Dictionary:
+	var key := String(m["key"])
+	var lb := String(m.get("label", m.get("tag", m.get("name", ""))))
+	if lb == "" and main.has_method("target_name"):
+		lb = main.target_name("m:" + key)
+	if lb == "":
+		lb = key.capitalize()
+	return {"key": key, "label": lb, "icon": String(m.get("icon", "more")), "tone": String(m.get("tone", "")),
+		"value": String(m.get("value", m.get("role", "")))}
+
+
+## the shared list in the middle of the screen. entries: [{key, label, icon, tone, value, id}]; a row tap closes it and
+## opens that marker's ring (m:key) as a single tap would, or presses its id when it has one
+func open_stack(title: String, entries: Array) -> void:
+	if entries.is_empty():
+		return
+	close_ring()
+	stack_title = title
+	stack_rows = entries
+	stack_scroll = 0.0
+	_stack_t = 0.0
+	stack_open = true
+	if Input.has_method("vibrate_handheld"):
+		Input.vibrate_handheld(15)
+
+
+func close_stack() -> void:
+	stack_open = false
+	stack_rows = []
+
+
+## the sheet, the header and the rows' window (screen rects)
+func stack_rects() -> Dictionary:
+	var vs := vsize()
+	var pt := V3Style.pt(1)
+	var w := minf(vs.x - pt * 32, pt * 340)
+	var head := pt * 46
+	var rows_h := minf(stack_rows.size() * pt * STACK_ROW, maxf(vs.y * 0.62 - head, pt * STACK_ROW * 2.5))
+	var h := head + rows_h + pt * 8
+	var sheet := Rect2(Vector2((vs.x - w) * 0.5, clampf(vs.y * 0.47 - h * 0.5, safe_top + pt * 50, vs.y - h - pt * 20)), Vector2(w, h))
+	return {"sheet": sheet, "head": Rect2(sheet.position, Vector2(w, head)),
+		"rows": Rect2(sheet.position + Vector2(0, head), Vector2(w, rows_h)),
+		"close": Rect2(Vector2(sheet.end.x - pt * 46, sheet.position.y), Vector2(pt * 46, head))}
+
+
+func _stack_max_scroll() -> float:
+	var rr: Rect2 = stack_rects()["rows"]
+	return maxf(0.0, stack_rows.size() * V3Style.pt(STACK_ROW) - rr.size.y)
+
+
+## which row a screen point is on (-1 none)
+func stack_row_at(p: Vector2) -> int:
+	var rr: Rect2 = stack_rects()["rows"]
+	if not rr.has_point(p):
+		return -1
+	var i := int(floor((p.y - rr.position.y + stack_scroll) / V3Style.pt(STACK_ROW)))
+	return i if i >= 0 and i < stack_rows.size() else -1
+
+
+func _stack_tap(p: Vector2) -> void:
+	var rc := stack_rects()
+	if (rc["close"] as Rect2).has_point(p) or not (rc["sheet"] as Rect2).has_point(p):
+		close_stack()                      # tap outside closes (project rule), and the X
+		return
+	var i := stack_row_at(p)
+	if i < 0:
+		return
+	var e: Dictionary = stack_rows[i]
+	close_stack()
+	if e.has("id"):
+		main.ui_press(String(e["id"]))
+	elif String(e.get("key", "")) != "":
+		var k := String(e["key"])
+		if not (k.begins_with("crew_") and _crew_mark_tap(k)):
+			open_ring("m:" + k)
+
+
+func _draw_stack(c) -> void:
+	_stack_t = minf(1.0, _stack_t + get_process_delta_time() / maxf(Engine.time_scale, 0.01) * 6.0)
+	var al := _stack_t
+	var vs := vsize()
+	var pt := V3Style.pt(1)
+	var rc := stack_rects()
+	var sheet: Rect2 = rc["sheet"]
+	var rr: Rect2 = rc["rows"]
+	var rh := pt * STACK_ROW
+	stack_scroll = clampf(stack_scroll, 0.0, _stack_max_scroll())
+	c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.02, 0.02, 0.03, 0.45 * al))
+	V3Style.panel(c, sheet, V3Style.a(V3Style.SMOKE, V3Style.GLASS_SHEET * al), V3Style.a(V3Style.HAIRLINE, al), 10)
+	c.draw_line(Vector2(sheet.position.x + pt * 12, rr.position.y), Vector2(sheet.end.x - pt * 12, rr.position.y), V3Style.a(V3Style.HAIRLINE, 0.8 * al), maxf(1.0, pt))
+	# close X
+	var xc: Vector2 = (rc["close"] as Rect2).get_center()
+	c.draw_line(xc + Vector2(-pt * 6, -pt * 6), xc + Vector2(pt * 6, pt * 6), V3Style.a(V3Style.TEXT, 0.8 * al), maxf(1.0, pt * 1.6), true)
+	c.draw_line(xc + Vector2(-pt * 6, pt * 6), xc + Vector2(pt * 6, -pt * 6), V3Style.a(V3Style.TEXT, 0.8 * al), maxf(1.0, pt * 1.6), true)
+	# rows: each a clear button plate; one that crosses the window's edge fades out with how much of it is hidden
+	var words := []
+	for i in stack_rows.size():
+		var y := rr.position.y + i * rh - stack_scroll
+		if y + rh < rr.position.y or y > rr.end.y:
+			continue
+		var row := Rect2(Vector2(rr.position.x + pt * 8, y + pt * 4), Vector2(rr.size.x - pt * 16, rh - pt * 8))
+		var vis := row.intersection(rr)
+		var f := clampf(vis.size.y / row.size.y, 0.0, 1.0) if vis.has_area() else 0.0
+		if f < 0.25:
+			continue
+		var ra := al * (f * f)
+		var e: Dictionary = stack_rows[i]
+		var tone := String(e.get("tone", ""))
+		var edge := _tone_col(tone) if tone != "" else V3Style.HAIRLINE
+		V3Style.panel(c, vis.grow_individual(0, 0, 0, 0), V3Style.a(V3Style.GLASS, 0.9 * ra), V3Style.a(edge, 0.9 * ra), 8)
+		var ic := row.position + Vector2(pt * 22, row.size.y * 0.5)
+		V3Style.icon(c, _mark_icon(String(e.get("icon", "more"))), ic, 16, V3Style.a(V3Style.AMBER, ra))
+		if tone != "":
+			c.draw_circle(Vector2(row.end.x - pt * 16, row.get_center().y), pt * 4, V3Style.a(_tone_col(tone), ra))
+		words.append([e, row, ra])
+	# scroll bar when it holds more than fits
+	var mx := _stack_max_scroll()
+	if mx > 0.0:
+		var bh := rr.size.y * rr.size.y / (rr.size.y + mx)
+		var by := rr.position.y + (rr.size.y - bh) * (stack_scroll / mx)
+		c.draw_line(Vector2(sheet.end.x - pt * 3.5, by + pt * 3), Vector2(sheet.end.x - pt * 3.5, by + bh - pt * 3), V3Style.a(V3Style.TEXT, 0.45 * al), maxf(1.0, pt * 2.5), true)
+	_flush(c)                                # plates first, then the words on them
+	V3Style.caps(c, Vector2(sheet.position.x + pt * 16, sheet.position.y + pt * 28), stack_title, 12, V3Style.a(V3Style.TEXT, al), HORIZONTAL_ALIGNMENT_LEFT, sheet.size.x - pt * 70, 650)
+	for wv in words:
+		var e: Dictionary = wv[0]
+		var row: Rect2 = wv[1]
+		var ra: float = wv[2]
+		var tx := row.position.x + pt * 42
+		var tw := row.size.x - pt * 42 - pt * 30
+		var val := String(e.get("value", ""))
+		var ly := row.get_center().y + (pt * 4.5 if val == "" else -pt * 1.5)
+		var lb := String(e.get("label", ""))
+		if V3Style.caps_width(lb, 12, 600) <= tw:
+			V3Style.caps(c, Vector2(tx, ly), lb, 12, V3Style.a(V3Style.TEXT, ra), HORIZONTAL_ALIGNMENT_LEFT, tw, 600)
+		else:
+			V3Style.caps_fit(c, Vector2(tx, ly), lb, 12, V3Style.a(V3Style.TEXT, ra), tw, 600)
+		if val != "":
+			var tone := String(e.get("tone", ""))
+			V3Style.text(c, Vector2(tx, ly + pt * 14), val, 10, V3Style.a(_tone_col(tone) if tone != "" else V3Style.DIM_TEXT, ra), HORIZONTAL_ALIGNMENT_LEFT, tw)
+	_flush(c)
 
 
 ## the out-of-reach look of a thing to use: "glint" (a small twinkle on it, now and then), "tick" (a short amber dash
