@@ -15,6 +15,7 @@ const DATA := "res://pixel/ships/brask_fly.json"
 ## with this flying picture (made at lift-off, freed when she parks), so the pad and a walk in town never pay for it.
 ## Hysteresis: a lean shows past half of the baked angle and goes under 35 %.
 const LEAN_DATA := "res://pixel/ships/brask_lean.json"
+const LEAN_PACK := "brask_lean"
 const LEAN_IN := 0.5
 const LEAN_OUT := 0.35
 
@@ -153,8 +154,10 @@ func _process(delta: float) -> void:
 		elif not want and _hd:
 			_use(data)
 			_hd = false
-	if lean_data != "" and _ljs.is_empty():
-		var lb := lean_data.get_basename()
+	var lb := lean_data.get_basename()
+	# (12-29: on the phone the leaning pictures come in a small pack of their own, asked for in the background soon after
+	# the start (valley_main _packs_ahead); until it is here she flies level)
+	if lean_data != "" and _ljs.is_empty() and OutfitPack.fetch(LEAN_PACK, lb + "_col.png"):
 		_ljs = JSON.parse_string(FileAccess.get_file_as_string(lean_data))
 		_lcol = load(lb + "_col.png")
 		_lnh = load(lb + "_nh.png")

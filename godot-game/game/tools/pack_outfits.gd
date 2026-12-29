@@ -43,6 +43,8 @@ func _init() -> void:
 	_pack("captain_hurt", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.HURT)
 	# the rover's close-up turns (12-24): only fetched when he zooms in on it
 	_pack("rover_hd", "res://pixel/ships/", out, func(f: String): return f.begins_with("burro_turns_hd_"))
+	# the flying Brask's leaning pictures (12-29): fetched in the background soon after the start
+	_pack("brask_lean", "res://pixel/ships/", out, func(f: String): return f.begins_with("brask_lean_"))
 	quit()
 
 

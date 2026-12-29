@@ -104,10 +104,12 @@ func _process(_d):
 			if c["state"] == "camp" and c["node"].global_position.distance_to(c["camp_at"]) < 0.4:
 				settled += 1
 		ok(settled == 5, "crew settled round the camp (%d)" % settled)
-		var base: Color = rv._tyre_mats[0].get_meta("base")
 		rv._effects(0.016, Color(0.8, 0, 0, 0), 0.5)
-		var wetc: Color = rv._tyre_mats[0].get_shader_parameter("albedo")
-		ok(rv._wet > 0.99 and wetc.v < base.v, "tyres wet and darker in the creek")
+		# (12-29: tyre paint only exists on the solid rover, link rover3d=1; the drawn rover keeps the wetness for its tracks)
+		var dark := true
+		for m in rv._tyre_mats:
+			dark = dark and (m.get_shader_parameter("albedo") as Color).v < (m.get_meta("base") as Color).v
+		ok(rv._wet > 0.99 and dark, "tyres wet and darker in the creek")
 		rv._effects(45.0, Color(0, 0, 0, 0), 0.0)
 		ok(rv._wet < 0.6 and rv._wet > 0.0, "tyres drying (%.2f)" % rv._wet)
 		rv.mount_up()
