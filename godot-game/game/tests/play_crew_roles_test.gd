@@ -78,6 +78,11 @@ func _process(_d) -> bool:
 			seated += 1 if rv.crew[n]["seat"] >= 0 else 0
 		ok(seated == 5, "MOUNT UP finds all five a seat (%d)" % seated)
 		rv.dismount()
+		# (12-29: DISMOUNT stops someone still walking to the rover where they are; this test wants them by him)
+		var k := 0
+		for n in rv.crew:
+			_put(n, _cap2() + Vector2(-2.5, -3.0 + 1.5 * k))
+			k += 1
 		pl.press("crew_all:follow")
 		main._stick_id = 99
 		ok(pl.crew.squad().size() == 5, "the squad faces show five")

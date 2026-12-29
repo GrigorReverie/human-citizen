@@ -487,6 +487,7 @@ func dismount() -> void:
 	# just that one squad mate." Only the riders (and anyone climbing in) step out; the rest keep doing what they do.
 	var outside := 0
 	var got_out := []
+	var riders := 0
 	for n in crew:
 		if not (crew[n]["state"] in ["in", "walk"]):
 			outside += 1
@@ -495,6 +496,8 @@ func dismount() -> void:
 		if not (c["state"] in ["in", "walk"]):
 			continue
 		got_out.append(n)
+		if c["state"] == "in":
+			riders += 1
 		if c["state"] == "walk":
 			if c["seat"] >= 0:
 				seats[c["seat"]] = ""
@@ -515,7 +518,7 @@ func dismount() -> void:
 		return
 	var pc = main.get("play")
 	var cr = pc.get("crew") if pc != null else null
-	if outside == 0 and cr != null and cr.has_method("ring_rover"):
+	if outside == 0 and riders == got_out.size() and cr != null and cr.has_method("ring_rover"):
 		cr.ring_rover(got_out, global_position, heading)    # the whole squad out: a ring round her, about 10 m
 		_say("Everyone out. Ring round the Burro.")
 	else:

@@ -592,6 +592,9 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		stop = 0.9
 	if ord == "follow" and fg == null and _loose.has(n):
 		stop = 0.9                       # relaxed: near enough is fine, no shuffling to the exact spot; their drift (up to 1.8 m) still moves them
+	if detour and not pace_ord(ord, fg):
+		stop = 0.3                       # a corner on the way round must be reached, not "near enough" (a route cut short at
+		                                 # ROUTE_R ended a metre off them and they stood there for good: Odile's carry, 12-29)
 	var cur: float = _mv.get(n, 0.0)
 	var dist := d.length()
 	var want := 0.0
@@ -795,6 +798,11 @@ func _open_near(q: Vector3, far := 5.0) -> Vector3:
 				return c
 		r += 0.8
 	return q
+
+
+## following him at his pace (their stop distance is their own then)
+func pace_ord(ord: String, fg) -> bool:
+	return ord in ["follow", "come", "keep"] and fg == null
 
 
 ## a straight walk from a to b crosses nothing (checked every half metre)

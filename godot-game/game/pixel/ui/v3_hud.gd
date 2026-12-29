@@ -370,10 +370,13 @@ func _settle() -> void:
 
 
 func _free(r: Rect2, taken: Array, screen: Rect2) -> bool:
-	if not screen.encloses(r):
+	# abs(): an empty footprint grown by a margin, or a tiny window, can come out negative (Godot warns on every test)
+	r = r.abs()
+	if not screen.abs().encloses(r):
 		return false
 	for t in taken:
-		if (t as Rect2).intersects(r):
+		var tr: Rect2 = (t as Rect2).abs()
+		if tr.size.x > 0.0 and tr.size.y > 0.0 and tr.intersects(r):
 			return false
 	return true
 
