@@ -297,13 +297,16 @@ func _process(delta: float) -> void:
 	var sheltered := inside()
 	# he leans into it, eyes shut to slits (his own weather moves; suits keep their plain walk)
 	if main.cs != null:
-		main.cs.weather = &"dust" if d > 0.45 and not sheltered and _lee < 0.6 else &""
+		if d > 0.45 and not sheltered and _lee < 0.6:
+			main.cs.weather = &"dust"
+		elif main.cs.weather == &"dust":
+			main.cs.weather = &""          # (only what the storm set: shivering is V3Surface's)
 	if main.trail != null:
 		main.trail.now += delta * 1.4 * d          # tracks fill in about twice as fast
 	_talk(delta, d, sheltered)
 	if t > _end + CLEAR_S + 5.0:
 		_over()
-		if main.cs != null:
+		if main.cs != null and main.cs.weather == &"dust":
 			main.cs.weather = &""
 	_draw()
 

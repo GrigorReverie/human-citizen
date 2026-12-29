@@ -298,14 +298,15 @@ func _walk(f: Dictionary, delta: float, near: bool) -> float:
 	var p: Vector2 = f["p"]
 	var goal: Vector2 = legs[0]
 	var to := goal - p
-	var step := WALK * delta
+	var wk: float = WALK * (main.play.surface.pace(Vector3(p.x, 0, p.y)) if main.play != null and main.play.on("surface") else 1.0)      # mud, water
+	var step := wk * delta
 	if to.length() <= step:
 		f["p"] = goal
 		legs.pop_front()
 		if legs.is_empty():
 			f["wait"] = _rng.randf_range(3.0, 11.0)
 			f["face"] = Vector2(0, 1).rotated(_rng.randf_range(-1.2, 1.2))
-		return WALK
+		return wk
 	# the shared way-finder (pixel/play/v3_walk.gd, Grigor 12-25 20:18Z "path finding for npc"): round stalls, crates,
 	# rocks and walls, planned ahead; the side-step below still handles the rover
 	var dir := to.normalized()
@@ -326,7 +327,7 @@ func _walk(f: Dictionary, delta: float, near: bool) -> float:
 				break
 	f["p"] = p + dir * step
 	f["face"] = dir
-	return WALK
+	return wk
 
 
 ## walkers go straight south from a door to the road: skip doors with a building in the way (the greenhouse

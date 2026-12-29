@@ -105,6 +105,12 @@ var shadow_on := true
 static var pp_cands: Array = []
 static var pp_slot := {}               # instance id -> slot this frame
 static var pp_on := true
+## what the ground and the water do to whoever is drawn (V3Surface, 12-29): asked by drive() for every person, so the
+## squad, townsfolk and raiders wade, sink, get wet and shiver by the captain's own rules. null = no such rules (V2)
+static var surface: Object = null
+static var water_near := false         # someone is close to water or cold: fetch the extra moves now
+var _soak := Vector4.ZERO               # everyone but the captain: wet up to x m, how wet, muddy up to z m, how muddy
+var _rain := 0.0                         # and how rained on, from the head down
 var _shadow: MeshInstance3D
 var _smat: ShaderMaterial
 
@@ -181,7 +187,10 @@ static func _packed_sheets() -> Dictionary:
 
 
 func has_move(mv: String) -> bool:
-	return _sheet.has(mv)
+	if _sheet.has(mv):
+		return true
+	var o := _outfit_now()
+	return o != "" and _sheet.has(o + "/" + mv)          # his own look has it before the shared set does
 
 
 func _name_of(mv: String) -> String:
@@ -259,6 +268,49 @@ static func _hurt_check(urgent: bool) -> void:
 		for mv in HURT:
 			if all.has(mv) and ResourceLoader.exists(DIR + "%s_8_c.png" % mv):
 				_packed[mv] = all[mv]
+
+
+## swimming, mud and shivering (12-29) ride in packs of their own too: the captain's (townsfolk and raiders use his body)
+## and one for each of the squad. Fetched when anyone comes near water or gets cold; until then they walk and stand
+const WATER := ["mud", "swim", "tread", "cold_walk", "cold_idle"]
+## the walk in the rain (head down, collar up) is one more small pack, fetched when the first rain comes
+const RAIN := ["rain_walk"]
+static var rain_near := false
+static var _water_in := {}               # pack -> true once its moves are in the sheet table
+static var _water_next := {}
+
+
+static func _rain_check() -> void:
+	var now := Time.get_ticks_msec()
+	if _water_in.has("rain") or now < int(_water_next.get("rain", 0)):
+		return
+	_water_next["rain"] = now + 1000
+	if not OutfitPack.fetch("captain_rain", DIR + "rain_walk_8_c.png"):
+		return
+	_water_in["rain"] = true
+	var all = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sprites.json"))
+	if all is Dictionary:
+		for mv in RAIN:
+			if all.has(mv):
+				_packed[mv] = all[mv]
+
+
+static func _water_check(o: String) -> void:
+	var now := Time.get_ticks_msec()
+	if _water_in.has(o) or now < int(_water_next.get(o, 0)):
+		return
+	_water_next[o] = now + 1000
+	var at := DIR if o == "" else DIR + o + "/"
+	if not OutfitPack.fetch("captain_water" if o == "" else "water_" + o, at + "swim_8_c.png"):
+		if not OS.has_feature("web"):
+			_water_in[o] = true                 # not drawn for this look: don't ask again
+		return
+	_water_in[o] = true
+	var all = JSON.parse_string(FileAccess.get_file_as_string(at + "sprites.json"))
+	if all is Dictionary:
+		for mv in WATER + ["wade"]:
+			if all.has(mv) and ResourceLoader.exists(at + "%s_8_c.png" % mv):
+				_packed[mv if o == "" else o + "/" + mv] = all[mv]
 
 
 static var _outfits_read := {}
@@ -489,8 +541,8 @@ func _let_go(mv: String) -> void:
 	_sweep = now
 	for k in _tex.keys():
 		var gun := String(k).begins_with("guns/")
-		if not has_meta("crew") and not gun and not _gun_out:
-			continue                     # the captain's own sheets stay; his weapon ones go once it is away
+		if not has_meta("crew") and not gun and not _gun_out and not k in WATER and not k in RAIN:
+			continue                     # the captain's own sheets stay; his weapon and water ones go once it is over
 		var keep := 8.0 if gun else 3.0 if _gun_out else 20.0
 		if k != mv and not String(k).ends_with("/idle") and k != "idle" and now - float(_used.get(k, 0.0)) > keep:
 			_tex.erase(k)
@@ -644,10 +696,28 @@ func _idle_move(stance: int) -> String:
 	return MoveBook.idle_move(_state(stance, 0.0), has_move)
 
 
+## for everyone but the captain (his coat keeps each splash where it landed): wet up to line (m), muddy up to dirt_h,
+## rained on; drawn by the sprite shader over whatever sheet they wear
+func soak_line(line: float, wet: float, dirt_h: float, dirt: float, rain := 0.0) -> void:
+	_soak = Vector4(line, wet, dirt_h, dirt)
+	_rain = rain
+
+
 ## pick the move from speed, stance, ground, weather and health, and advance it
 func drive(delta: float, speed: float, stance := 0) -> void:
 	if not _hurt_in:
 		_hurt_check(health != &"")
+	if surface != null:
+		if rain_near:
+			_rain_check()
+		if water_near:
+			_water_check("")
+			if has_meta("crew"):
+				var lk := _outfit_now()
+				if lk.begins_with("crew_"):
+					_water_check(lk)
+		if cave_move == "" and not _down:
+			stance = surface.feel(self, delta, speed, stance)
 	if cave_move != "" and _drive_cave(delta, speed, stance):
 		return
 	if _down or _once == "faint" or _once == "getup" or _slide != &"" or _once in HOLD_ONCE:
@@ -839,10 +909,12 @@ func wear(delta: float, ctx: Dictionary) -> void:
 
 
 func show_frame() -> void:
+	# in water he is drawn lower: bring the picture forward as much, or the water's face would count as in front of him
+	# (his see-through ghost drew over his own back while swimming)
+	var pu := push + water_sink * 0.6 + (1.0 if water_sink > 1.0 else 0.0)
 	var mv := _name_of(_once if _once != "" else move)
 	_load(mv)
-	if has_meta("crew") or weapon != "":
-		_let_go(mv)
+	_let_go(mv)
 	var sh: Dictionary = _sheet[mv]
 	var n := int(sh["n"])
 	var f := int(_t)
@@ -880,6 +952,10 @@ func show_frame() -> void:
 	_ghost.visible = shown and ghost_on
 	_show_holster(mv, f, row, cam_basis)
 	_place_shadow(mv, sh, tex[0], fr, foot, cam_basis)
+	if position.y < -0.02 and _shadow.visible:
+		# standing in water or mud: the shadow lies on top of it, and a swimmer's is lost in the water
+		_shadow.global_position.y -= position.y
+		_shadow.visible = sink < 0.8
 	_mat.set_shader_parameter("col", tex[0])
 	_mat.set_shader_parameter("nrm", tex[1])
 	_mat.set_shader_parameter("prt", tex[2])
@@ -900,19 +976,21 @@ func show_frame() -> void:
 	var dc := coat.dust_col.srgb_to_linear()
 	_mat.set_shader_parameter("mud_col", Vector3(mc.r, mc.g, mc.b))
 	_mat.set_shader_parameter("dust_col", Vector3(dc.r, dc.g, dc.b))
-	_mat.set_shader_parameter("push", push)
+	_mat.set_shader_parameter("push", pu)
+	_mat.set_shader_parameter("soak", _soak)
+	_mat.set_shader_parameter("rained", _rain)
 	_umat.set_shader_parameter("col", tex[0])
 	_umat.set_shader_parameter("nrm", tex[1])
 	_umat.set_shader_parameter("frame", fr)
 	_umat.set_shader_parameter("foot", foot)
 	_umat.set_shader_parameter("sink", sink)
 	_umat.set_shader_parameter("under", minf(water_sink, sink) if (not indoor or cave_move == "" and water_sink > 0.0) else 0.0)   # (cave pools too)
-	_umat.set_shader_parameter("push", push)
+	_umat.set_shader_parameter("push", pu)
 	_gmat.set_shader_parameter("col", tex[0])
 	_gmat.set_shader_parameter("nrm", tex[1])
 	_gmat.set_shader_parameter("sink", sink)
 	_gmat.set_shader_parameter("frame", fr)
-	_gmat.set_shader_parameter("push", push)   # same as the sprite, or in deep snow (push up to 2+ m) his own body reads as "in front"
+	_gmat.set_shader_parameter("push", pu)   # same as the sprite, or in deep snow (push up to 2+ m) his own body reads as "in front"
 
 
 ## the shadow card: the frame's picture height run out along the light over the ground (a standing picture seen from

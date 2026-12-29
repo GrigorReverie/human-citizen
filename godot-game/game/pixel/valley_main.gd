@@ -1451,9 +1451,9 @@ func _walk(delta: float) -> void:
 		var k := ground.kinds_at(np.x, np.z)
 		var cw := scatter.cave_water(np.x, np.z)       # cave water deeper than 1.2 m: swim, like the creek
 		if not is_nan(cw) and cw - scatter.cave_floor_dy(np.x, np.z) > 1.2:
-			k.g = maxf(k.g, 0.5)
+			k.g = maxf(k.g, V3Surface.DEEP_G)
 		var on_deck := not is_nan(scatter.deck_y(np.x, np.z))     # the footbridge: walk over the creek
-		if trapped or ((k.g < 0.45 or on_deck or (play != null and play.can_swim())) and not _solid(np)):        # deep water (unless he can swim) and ship hulls stop him
+		if trapped or ((k.g < V3Surface.DEEP_G or on_deck or (play != null and play.can_swim())) and not _solid(np)):        # deep water (unless he can swim) and ship hulls stop him
 			captain.position = np
 		elif np != captain.position:
 			_slide(dir, spd * delta)
@@ -1477,17 +1477,20 @@ func _walk(delta: float) -> void:
 		_ghost_ship = aboard_ship
 		cs._gmat.set_shader_parameter("ghost", Color(0.50, 0.74, 1.0) if aboard_ship else Color(0.86, 0.93, 1.0))
 		cs._gmat.set_shader_parameter("strength", 0.72 if aboard_ship else 0.42)
+	# the current takes him a little: a swimmer goes with it, a wader leans on it (V3Surface)
+	if play != null and play.on("surface"):
+		var fl2: Vector2 = play.surface.drift(captain.position, dir.length() > 0.01)
+		if fl2 != Vector2.ZERO:
+			var fp := captain.position + Vector3(fl2.x, 0.0, fl2.y) * delta
+			if not _solid(fp):
+				captain.position = fp
 	var gy := ground.height_at(captain.position.x, captain.position.z)
 	var fdy := scatter.cave_floor_dy(captain.position.x, captain.position.z)
-	captain.position.y = gy + fdy
-	var kk := ground.kinds_at(captain.position.x, captain.position.z)
-	cs.ground = &"wade" if kk.g > 0.06 else &""
-	cs.sink = clampf(kk.g * 2.0 - 0.1, 0.0, 1.2 if (play != null and kk.g >= 0.45) else 0.6)      # swimming: head and shoulders
+	captain.position.y = gy + fdy             # (in water he stands on its bed; how deep he is drawn in it, wading, swimming
+	#                                            and mud are V3Surface's, asked by cs.drive for everyone alike)
 	var dk := scatter.deck_y(captain.position.x, captain.position.z)
 	if not is_nan(dk) and dk > captain.position.y - 0.3:
 		captain.position.y = maxf(captain.position.y, dk)       # on the bridge's planks: dry feet
-		cs.ground = &""
-		cs.sink = 0.0
 		# Grigor 12-23 NOTE ("walking on the bridge but the ghosting appears as if I was under it"): the bridge picture's
 		# depth is its card plane, so on the far half of the deck he was "behind" it. On the planks he is drawn in front.
 		cs.push = 5.0
@@ -1495,12 +1498,6 @@ func _walk(delta: float) -> void:
 	elif cs.push == 5.0:
 		cs.push = 0.7
 		cs.ghost_on = true
-	var cw2 := scatter.cave_water(captain.position.x, captain.position.z)
-	if not is_nan(cw2):                             # cave water: wade, or swim with his head above it
-		var dep := cw2 - fdy
-		captain.position.y = gy + maxf(fdy, cw2 - 1.2)
-		cs.ground = &"wade"
-		cs.sink = clampf(minf(dep, 1.2), 0.0, 1.2)
 	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, maxi(play.stance() if play else 0, stance_pick))
 
 
@@ -1524,7 +1521,7 @@ func _cliff_locked(p: Vector3) -> bool:
 func _trapped(p: Vector3) -> bool:
 	if _solid(p):
 		return true
-	if ground.kinds_at(p.x, p.z).g >= 0.45:
+	if ground.kinds_at(p.x, p.z).g >= V3Surface.DEEP_G:
 		return play == null or not play.ground.can_swim()
 	return false
 
@@ -1615,7 +1612,7 @@ func _slide(dir: Vector3, step: float) -> void:
 			if _solid(c):
 				continue
 			var kc := ground.kinds_at(c.x, c.z)
-			if kc.g >= 0.45 and is_nan(scatter.deck_y(c.x, c.z)):
+			if kc.g >= V3Surface.DEEP_G and is_nan(scatter.deck_y(c.x, c.z)):
 				continue
 			if not scatter.cave_step_ok(at, c) or (play != null and not play.slide_ok(at, c)):
 				continue
@@ -2060,7 +2057,8 @@ func _trail_step() -> void:
 	_foot_d = 0.0
 	_foot_side = -_foot_side
 	if absf(p.x) > 37.0 or absf(p.z) > 37.0:     # not on the pad's concrete
-		trail.boot(Vector2(p.x, p.z), d, _foot_side, 0.55)
+		var bog: float = play.surface.mud_at(p.x, p.z) if play != null else 0.0
+		trail.boot(Vector2(p.x, p.z), d, _foot_side, lerpf(0.55, 1.0, bog))         # deep in mud
 	trail.trample(Vector2(p.x, p.z), 1.1, 0.35)
 
 

@@ -63,6 +63,32 @@ const OUTPOST := Rect2(52, -66, 112, 74)
 const OUTPOST_Y := 1.0
 const ROAD_Z := -15.5
 
+## mud 0..1 on the low banks (12-29): slow water drops its silt on the inside of the creek's bends and round the seep
+## pool, so there it lies 1 to 4.5 m wide, with dry bank between. pixel/ground.gdshader (mud_k) draws the same shape:
+## change both. soaked = how wet rain has left the land (0..1): wider and more of it
+static func mud(x: float, z: float, soaked := 0.0) -> float:
+	var out := 0.0
+	var dz := z - creek_z(x)
+	if creek_on(x) and absf(dz) < 18.0:
+		var sd := signf(dz)
+		var bend := -(0.2035 * sin(x / 340.0 + 0.6) + sin(x / 97.0 + 2.0))
+		var patch := 0.55 * sd * bend + 0.5 * sin(x * 0.061 + 1.7 + sd * 2.0) + 0.35 * sin(x * 0.143 + sd)
+		out = _mud_band(absf(dz) - 7.5 - 2.0 * sin(x * 0.03), patch, soaked)
+	var px := x - POOL.x
+	var pz := z - POOL.y
+	var r := sqrt(px * px + pz * pz)
+	if r < 56.0:
+		var a := atan2(pz, px)
+		out = maxf(out, _mud_band(r - 46.0, 0.3 + 0.6 * sin(a * 3.0 + 1.0) + 0.3 * sin(a * 7.0), soaked))
+	return out
+
+
+static func _mud_band(e: float, patch: float, soaked: float) -> float:
+	var k := smoothstep(0.15, 0.55, patch + soaked * 0.5)
+	var w := lerpf(1.2, 4.5, k) + soaked
+	return k * (1.0 - smoothstep(w - 0.5, w + 1.0, e)) * smoothstep(-3.5, -2.0, e)
+
+
 var _n1 := FastNoiseLite.new()
 var _n2 := FastNoiseLite.new()
 
