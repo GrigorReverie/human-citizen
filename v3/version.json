@@ -1,7 +1,7 @@
 {
- "build": "test 12-29 19:28Z 5b299e0",
- "news": "Halden's clothes, the old moves back for you and the squad, clearer marks, better crew paths, water and mud finished",
- "built": "2026-12-29T19:35:55Z",
+ "build": "test 12-29 19:51Z 4c907b7",
+ "news": "Starts faster and takes less space. Halden's clothes, the old moves back for you and the squad, clearer marks, better crew paths, water and mud finished",
+ "built": "2026-12-29T19:55:30Z",
  "js": {
   "size": 279815,
   "parts": [
@@ -19,9 +19,9 @@
   ]
  },
  "pck": {
-  "size": 26028588,
+  "size": 26028652,
   "parts": [
-   "ae5bf5b06c22261e.bin",
+   "6c8334e4c6635dae.bin",
    "bccf3fdfa59b5229.bin",
    "561f35b1092e1e5f.bin",
    "1bfd11518787f006.bin",
@@ -42,16 +42,16 @@
    "4a976bc97ee9cd48.bin",
    "971b7fef8fb662a6.bin",
    "a3eb61b111b4ee42.bin",
-   "af78c42b0c6258e6.bin",
+   "44711a04ccc88e2d.bin",
    "19c583489a181dee.bin",
    "f3d19f36574d69a6.bin",
    "2af68346184d0393.bin",
    "86aedcce14c6a5dd.bin",
    "71b9c006ccc67fdf.bin",
    "a91e0d721f139f03.bin",
-   "e96eb435f9931e52.bin",
+   "b65cee8bf26b15e1.bin",
    "927e71ca72f31b1f.bin",
-   "5086fb50997006dd.bin"
+   "0b078fafa68f04a3.bin"
   ]
  },
  "packs": {
@@ -80,21 +80,21 @@
    ]
   },
   "outfit_captain_acts": {
-   "size": 3914036,
+   "size": 1607060,
    "parts": [
-    "28adc0146f492cde.bin"
+    "6f37d560e177901a.bin"
    ]
   },
   "outfit_captain_climb": {
-   "size": 3646788,
+   "size": 1546692,
    "parts": [
-    "e48fff9ae020d135.bin"
+    "bbeaf09afb1e813c.bin"
    ]
   },
   "outfit_captain_falls": {
-   "size": 3533964,
+   "size": 1492044,
    "parts": [
-    "2fbebce9d4818037.bin"
+    "f3593dcd5b184c93.bin"
    ]
   },
   "outfit_captain_hurt": {
@@ -110,15 +110,15 @@
    ]
   },
   "outfit_captain_slides": {
-   "size": 3615588,
+   "size": 1549860,
    "parts": [
-    "7d6f4acb395dd855.bin"
+    "5b690feb63f25bda.bin"
    ]
   },
   "outfit_captain_slopes": {
-   "size": 1044516,
+   "size": 440196,
    "parts": [
-    "5a1c8a3a9a1d2c6e.bin"
+    "3ad540d882a6ffc4.bin"
    ]
   },
   "outfit_captain_water": {
@@ -368,57 +368,51 @@
    ]
   },
   "outfit_moves_crew_ines": {
-   "size": 1963940,
+   "size": 1025348,
    "parts": [
-    "aa1538fdd3cc9c94.bin"
+    "1ac5eec634e8f300.bin"
    ]
   },
   "outfit_moves_crew_kaia": {
-   "size": 2353540,
+   "size": 1222980,
    "parts": [
-    "90620a46e6aed0f9.bin"
+    "2aeb71a2346af511.bin"
    ]
   },
   "outfit_moves_crew_mira": {
-   "size": 2397924,
+   "size": 1294980,
    "parts": [
-    "8c95722cc7622077.bin"
+    "b7cf66f78bb3c995.bin"
    ]
   },
   "outfit_moves_crew_odile": {
-   "size": 2407372,
+   "size": 1324396,
    "parts": [
-    "0e90db70dd0fc152.bin"
+    "de85f14dd5f4e051.bin"
    ]
   },
   "outfit_moves_crew_rook": {
-   "size": 2478468,
+   "size": 1270436,
    "parts": [
-    "b19f7f2cba39b567.bin"
+    "673f8aafa1f36e58.bin"
    ]
   },
   "outfit_moves_crew_sefu": {
-   "size": 2457220,
+   "size": 1276612,
    "parts": [
-    "6a1b42543f630bcf.bin"
+    "873bf0b577826f92.bin"
    ]
   },
   "outfit_moves_crew_tomas": {
-   "size": 2611244,
+   "size": 1367020,
    "parts": [
-    "e7acf710ed8b1bb1.bin"
+    "2decab9d66a7ab73.bin"
    ]
   },
   "outfit_rover_hd": {
    "size": 990864,
    "parts": [
     "dc139f8ea99226d9.bin"
-   ]
-  },
-  "outfit_ship_brask": {
-   "size": 6123780,
-   "parts": [
-    "10bae0458574fd76.bin"
    ]
   },
   "outfit_storm_crew_ines": {
@@ -534,63 +528,64 @@
   "07d5a125f20af151.bin": 1117764,
   "07e67d9cd638e735.bin": 212664,
   "0848f9edb99041ad.bin": 491192,
+  "0b078fafa68f04a3.bin": 161308,
   "0b1bf0fca76a5332.bin": 522884,
   "0d8c212f5a575b5e.bin": 2097152,
-  "0e90db70dd0fc152.bin": 2407372,
   "0fb0261aee6c16df.bin": 637596,
-  "10bae0458574fd76.bin": 6123780,
   "11d6dcd0e557ea29.bin": 1370964,
   "16b715f376110733.bin": 456916,
   "17a20d99e18f4dd4.bin": 1286744,
   "19c583489a181dee.bin": 529980,
+  "1ac5eec634e8f300.bin": 1025348,
   "1bfd11518787f006.bin": 646446,
   "201f684499512420.bin": 1071252,
   "244b3bb764783727.bin": 2133876,
   "26579cad3b8c0def.bin": 476984,
-  "28adc0146f492cde.bin": 3914036,
+  "2aeb71a2346af511.bin": 1222980,
   "2af68346184d0393.bin": 631475,
-  "2fbebce9d4818037.bin": 3533964,
+  "2decab9d66a7ab73.bin": 1367020,
   "2fd353ee4cfdba2d.bin": 521200,
   "316fdf161ddab692.bin": 667108,
   "338d764ecbdbe842.bin": 756460,
   "342e2ac8ed97abb8.bin": 1019124,
+  "3ad540d882a6ffc4.bin": 440196,
   "3fbc2ca5e1cdc9a5.bin": 2197140,
   "4177c13bd243a589.bin": 1171524,
   "420d84a94761380a.bin": 1608208,
   "4251a947784b65cd.bin": 1124724,
+  "44711a04ccc88e2d.bin": 551850,
   "47e22038fed76da9.bin": 305644,
   "4a22617aa4dc2b47.bin": 2129940,
   "4a976bc97ee9cd48.bin": 790060,
   "4afd625e88fd3ff9.bin": 1341984,
   "4f05460a1f6d0487.bin": 1134748,
-  "5086fb50997006dd.bin": 161308,
   "513d6e96704c137b.bin": 5572780,
   "561f35b1092e1e5f.bin": 669070,
   "57b76415c5a2ac9b.bin": 496468,
-  "5a1c8a3a9a1d2c6e.bin": 1044516,
   "5add877e495312fe.bin": 2487932,
+  "5b690feb63f25bda.bin": 1549860,
   "5c2854b0b4a0b5dd.bin": 2296468,
   "5daeff8d3f74e63f.bin": 642860,
   "5de808a6fe86eeaf.bin": 1289572,
   "5e295db72043f3e2.bin": 2570356,
+  "673f8aafa1f36e58.bin": 1270436,
   "68586d6daafc93c6.bin": 279815,
-  "6a1b42543f630bcf.bin": 2457220,
   "6c2f4d6d77544bfc.bin": 319308,
+  "6c8334e4c6635dae.bin": 631282,
+  "6f37d560e177901a.bin": 1607060,
   "6fe562b0ca0b2e8f.bin": 1136768,
   "70172b55b631c355.bin": 530364,
   "71b9c006ccc67fdf.bin": 677366,
   "761ea47181ca9c70.bin": 1818200,
   "77cdaa3eb29fa962.bin": 670244,
-  "7d6f4acb395dd855.bin": 3615588,
   "8494729806383c7d.bin": 1101532,
   "84fed0388560e3bc.bin": 494100,
   "86aedcce14c6a5dd.bin": 1167442,
+  "873bf0b577826f92.bin": 1276612,
   "88170fb45ce1edf0.bin": 2305108,
   "884147fe66697772.bin": 1171404,
-  "8c95722cc7622077.bin": 2397924,
   "8eb63be835d53210.bin": 308908,
   "8ee8e4de9bd0f766.bin": 586214,
-  "90620a46e6aed0f9.bin": 2353540,
   "906a6bfb9689d139.bin": 697612,
   "927e71ca72f31b1f.bin": 509561,
   "9404a4934af1aaa8.bin": 627036,
@@ -603,18 +598,17 @@
   "a3eb61b111b4ee42.bin": 567812,
   "a625dfaaa74ffb71.bin": 2596148,
   "a91e0d721f139f03.bin": 571205,
-  "aa1538fdd3cc9c94.bin": 1963940,
   "adccb073cca2397c.bin": 1166380,
-  "ae5bf5b06c22261e.bin": 631282,
   "aeb3d474e9b247e7.bin": 477908,
-  "af78c42b0c6258e6.bin": 551850,
-  "b19f7f2cba39b567.bin": 2478468,
+  "b65cee8bf26b15e1.bin": 525536,
   "b68fbed6a3c2220c.bin": 2428372,
   "b72c33168970a0c7.bin": 1155360,
+  "b7cf66f78bb3c995.bin": 1294980,
   "b7e7b26c2b04913d.bin": 2623444,
   "b836758bb7c0312e.bin": 411384,
   "b9fe654895b814b5.bin": 2097152,
   "bbcd49e694c4412c.bin": 751710,
+  "bbeaf09afb1e813c.bin": 1546692,
   "bccf3fdfa59b5229.bin": 690638,
   "bd6679ca4016edd5.bin": 292460,
   "be3a483b63e21c68.bin": 1116728,
@@ -626,21 +620,20 @@
   "c54990b79641f9ff.bin": 2097152,
   "dbcba6b341bdb8b6.bin": 309996,
   "dc139f8ea99226d9.bin": 990864,
+  "de85f14dd5f4e051.bin": 1324396,
   "e01f61ef8523929d.bin": 313452,
   "e1df8bc65f8eba96.bin": 412244,
-  "e48fff9ae020d135.bin": 3646788,
   "e5644bd273363063.bin": 1907488,
   "e6901922f031eee2.bin": 1092132,
-  "e7acf710ed8b1bb1.bin": 2611244,
   "e89474843471d942.bin": 663932,
-  "e96eb435f9931e52.bin": 525472,
   "eccc084c56477747.bin": 2097152,
   "ed59db493d73e700.bin": 1653760,
+  "f3593dcd5b184c93.bin": 1492044,
   "f3d19f36574d69a6.bin": 542505,
   "f58a65c3e1eab7cd.bin": 972900,
   "f74827a94928bcc7.bin": 2131156,
   "f7af18adc106bd31.bin": 482960
  },
- "total": 152925595,
- "version": "9046b096e3"
+ "total": 129794903,
+ "version": "d5cf306398"
 }
