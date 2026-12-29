@@ -548,7 +548,7 @@ func _plate(p: Vector2, t: String, col: Color, a: float) -> void:
 	var safe := _safe().grow_individual(0, -V3Style.pt(4), 0, -V3Style.pt(4))
 	_label_at(Vector2(p.x, clampf(p.y, safe.position.y, safe.end.y)), t, col.lightened(0.35), a, 12.0, 2)
 	if p.y > _vs().y * 0.62:                      # beside the height buttons / the right thumb, not under them
-		_labels[-1][0].x = minf(p.x, _vs().x - V3Style.pt(92) - _label_rect(_labels[-1]).size.x * 0.5)
+		_labels[-1][0].x = minf(p.x, _vs().x - V3Style.pt(132) - _label_rect(_labels[-1]).size.x * 0.5)
 	_plates.append(_label_rect(_labels[-1]).grow_individual(V3Style.pt(6), V3Style.pt(4), V3Style.pt(6), V3Style.pt(4)))
 
 
@@ -624,24 +624,17 @@ func _ground_marks() -> void:
 		return
 	_pad_key = key
 	_im.clear_surfaces()
-	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for i in 41:
-		var b := TAU * i / 40.0
-		for rr in [pr - hw * 2.2, pr + hw * 2.2]:
-			var x: float = c.x + cos(b) * rr
-			var z: float = c.y + sin(b) * rr
-			_im.surface_set_color(V3Style.a(V3Style.SMOKE, 0.55 * col.a))
-			_im.surface_add_vertex(Vector3(x, float(g.call(x, z)) + 0.15, z))
-	_im.surface_end()
-	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for i in 41:
-		var b := TAU * i / 40.0
-		for rr in [pr - hw, pr + hw]:
-			var x: float = c.x + cos(b) * rr
-			var z: float = c.y + sin(b) * rr
-			_im.surface_set_color(col)
-			_im.surface_add_vertex(Vector3(x, float(g.call(x, z)) + 0.15, z))
-	_im.surface_end()
+	var edge := V3Style.a(V3Style.SMOKE, 0.55 * col.a)
+	for band in [[-2.2, -1.0, edge], [-1.0, 1.0, col], [1.0, 2.2, edge]]:      # side by side, not on top of each other: nothing decides their order
+		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for i in 41:
+			var b := TAU * i / 40.0
+			for rr in [pr + hw * float(band[0]), pr + hw * float(band[1])]:
+				var x: float = c.x + cos(b) * rr
+				var z: float = c.y + sin(b) * rr
+				_im.surface_set_color(band[2])
+				_im.surface_add_vertex(Vector3(x, float(g.call(x, z)) + 0.15, z))
+		_im.surface_end()
 	if spd < 1.5:
 		return
 	# on the move: along the ground to where she would come to rest if he let go now, a small ring there
