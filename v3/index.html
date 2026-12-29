@@ -436,7 +436,7 @@ body{color:#efe6d4;background:#16140f;overflow:hidden;touch-action:none}
   var id = 'r' + Date.now();
   var head = 'Game note ' + id + ' (' + [state.build, state.place, state.time].filter(Boolean).join(', ') + ')';
   var body = head + (frames > 1 ? ' [' + (state.rec_s ? Math.round(state.rec_s) + ' s' : frames + ' frame') + ' recording]' : '') + ':\n' + (text || '(no words, see the picture)') + '\nDoing: ' + (state.doing || '?') +
-   '\n' + (state.fps || 0) + ' fps, ' + (state.draws || 0) + ' draws, video ' + (state.video_mb || 0) + ' MB, engine ' + (state.engine_mb || 0) + ' MB';
+   '\n' + (state.fps || 0) + ' fps' + (state.resting ? ' (resting)' : state.slowest_ms ? ', slowest ' + state.slowest_ms + ' ms' : '') + ', ' + (state.draws || 0) + ' draws, video ' + (state.video_mb || 0) + ' MB, engine ' + (state.engine_mb || 0) + ' MB';
   busy = true; $('hcfb-send').disabled = true; say('Sending...');
   var told = Promise.resolve(false);
   var cm = caps.comments;
@@ -489,7 +489,7 @@ body{color:#efe6d4;background:#16140f;overflow:hidden;touch-action:none}
   save.textContent = 'SAVE';
 
   const words = (r) => 'Game note ' + r.id + ' (' + [r.state.build, r.state.place, r.state.time].filter(Boolean).join(', ') + ')\n' + (r.note || '(no words, see the picture)') +
-    '\nDoing: ' + (r.state.doing || '?') + ' · ' + (r.state.fps || 0) + ' fps, ' + (r.state.draws || 0) + ' draws, video ' + (r.state.video_mb || 0) + ' MB';
+    '\nDoing: ' + (r.state.doing || '?') + ' · ' + (r.state.fps || 0) + ' fps' + (r.state.resting ? ' (resting)' : r.state.slowest_ms ? ', slowest ' + r.state.slowest_ms + ' ms' : '') + ', ' + (r.state.draws || 0) + ' draws, video ' + (r.state.video_mb || 0) + ' MB';
   const all = () => 'Notes from Human Citizen V3, played offline:\n\n' + rows.map(words).join('\n\n');
 
   async function card(b64, r) {   // picture with the words under it, so a note survives apps that drop the text
