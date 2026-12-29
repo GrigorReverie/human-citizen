@@ -11,6 +11,7 @@ var SHOTS := [
 	["swim_squad", {"at": "-560,215", "zoom": "22", "t": "15"}, Vector2(0, 1), 26.0, true],
 	["wet_out", {"at": "1081,169", "zoom": "13", "t": "15"}, Vector2(0.1, 1), 22.0, false],
 	["cold", {"at": "1064,166.6", "zoom": "11", "t": "6.6"}, Vector2(0, 0), 3.0, false],
+	["rover_mud", {"at": "1068,162.5", "zoom": "14", "t": "15"}, Vector2(1, 0.12), 3.8, false],
 	["cave_pool", {"at": "441,-88.9", "zoom": "13", "t": "14"}, Vector2(0, 0), 1.0, false],
 ]
 var out := "/tmp/ws"
@@ -62,7 +63,7 @@ func _process(_d) -> bool:
 		return true
 	var s: Array = SHOTS[i]
 	# frames nobody sees are not drawn (needs --fixed-fps): the last 12 before the picture are, for the height buffer
-	RenderingServer.render_loop_enabled = f < 4 or f > int(float(s[3]) * 30.0) - 2
+	RenderingServer.render_loop_enabled = f < 4 or f > int(float(s[3]) * 30.0) - 2 or s[0] == "rover_mud" and f > 70
 	if f == 6 and s[4]:
 		var k := 0
 		for n in main.play.crew.members():
@@ -76,6 +77,22 @@ func _process(_d) -> bool:
 	if f == 10 and (s[2] as Vector2) != Vector2.ZERO:
 		main._stick_id = 99
 		main._stick = stick_for(s[2])
+	if s[0] == "rover_mud" and f == 6:
+		main._stick = Vector2.ZERO
+		main.captain.position += Vector3(0, 0, -0.6)
+		var rv = main.rover
+		rv.position = Vector3(1048.5, main.ground.height_at(1048.5, 166.8), 166.8)
+		rv.heading = -0.05
+	if s[0] == "rover_mud" and f > 10:
+		main._stick_id = -1
+		main._stick = Vector2.ZERO
+		var rv = main.rover
+		rv.speed = 5.0
+		pass
+		rv.position.y = main.ground.height_at(rv.position.x, rv.position.z)
+		rv._effects(1.0 / 30.0, main.ground.kinds_at(rv.position.x, rv.position.z), 0.0)
+		if f % 30 == 0:
+			print("grit em ", rv._grit.emitting, " vis ", rv._grit.visible, " bog ", rv._in_mud, " wet ", rv._wet, " z ", rv.position, " gp ", rv._grit.global_position, " amt ", rv._grit.amount)
 	if s[0] == "cold" and f == 20:
 		main.play.surface._new(main.cs)
 		main.play.surface.st[main.cs.get_instance_id()]["cold"] = 0.9

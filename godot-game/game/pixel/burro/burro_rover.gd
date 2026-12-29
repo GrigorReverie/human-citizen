@@ -77,6 +77,7 @@ var _grit: CPUParticles3D        # specks look: clods and pebbles off the tyres 
 ## ground the tyres throw a fine sand spray (more, 1 art px grains, sand-coloured, low and quick); the heavy clods
 ## (_grit) only fly when clods is true: link sand=clods, or mud work sets it for real mud. sand=0 = the 12-25 look
 var clods := false
+var _in_mud := false
 var _fine_sand := true
 var _splash: CPUParticles3D
 var _tracks: MultiMeshInstance3D
@@ -1103,10 +1104,25 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 			pe.set_meta("off_t", ot)
 			if ot > pe.lifetime + 0.2:
 				pe.visible = false
-	_dust.emitting = (spd > 2.0 or has_meta("dust_test")) and not wet
+	# in mud (V3Surface, the creek's banks): no dust, heavy wet clods off the tyres, muddy tyres and sills
+	var bt0 := Basis(Vector3.UP, heading)
+	var rear := position + bt0 * Vector3(-1.45, 0, 0)
+	var bog := 0.0
+	if main.get("play") != null and main.play != null and main.play.on("surface"):
+		bog = main.play.surface.mud_at(rear.x, rear.z)
+	var in_mud := bog > 0.35
+	if in_mud != _in_mud and _grit != null:
+		_in_mud = in_mud
+		_grit.amount = 150 if in_mud else 48
+		(_grit.material_override as ShaderMaterial).set_shader_parameter("heavy", 1.0 if in_mud else 0.0)
+	if in_mud and spd > 0.3:
+		_mud = minf(1.0, _mud + delta * 0.5)
+		_wet = minf(1.0, _wet + delta * 0.5)
+	_dust.emitting = (spd > 2.0 or has_meta("dust_test")) and not wet and not in_mud
 	if _grit != null:
-		_grit.emitting = clods and (spd > 3.5 or has_meta("dust_test")) and not wet
-		_grit.visible = _dust.visible and (clods or _grit.emitting)
+		_grit.emitting = in_mud and spd > 1.0 or clods and (spd > 3.5 or has_meta("dust_test")) and not wet
+		_grit.set_meta("off_t", 0.0 if _grit.emitting else float(_grit.get_meta("off_t", 9.0)) + delta)
+		_grit.visible = float(_grit.get_meta("off_t")) < 1.0
 		if _grit.emitting:
 			_grit.initial_velocity_max = 2.5 + maxf(spd, 8.0 if has_meta("dust_test") else 0.0) * 0.25
 	if _dust.emitting:
@@ -1119,6 +1135,10 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 		_dust.color = c
 		if _grit != null:
 			_grit.color = Color(c.r, c.g, c.b, 1.0)
+	if in_mud and _grit != null:
+		_grit.color = Color(0.45, 0.315, 0.215)
+		_grit.initial_velocity_min = 2.6
+		_grit.initial_velocity_max = 3.4 + spd * 0.35
 	_splash.emitting = wet and spd > 0.8
 	# tracks: two lines (left and right wheels) every 0.55 m
 	_track_d += spd * delta

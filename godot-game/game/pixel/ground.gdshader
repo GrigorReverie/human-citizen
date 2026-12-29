@@ -473,15 +473,15 @@ void fragment() {
 		float tz1 = trail_track(xz + vec2(0.0, e));
 		vec2 g = vec2(tx1 - tx0, tz1 - tz0) / (2.0 * e) * (1.0 - rk * 0.8) * (1.0 - in_water);
 		float dry_r = (1.0 - wet) * (1.0 - b_grass);
-		n = normalize(n + vec3(g.x, 0.0, g.y) * 0.07 * (1.0 - b_grass * 0.6));
+		n = normalize(n + vec3(g.x, 0.0, g.y) * 0.07 * (1.0 - b_grass * 0.6) * (1.0 + mudk * 1.5));
 		float rim_r = clamp(length(g) * 0.3, 0.0, 1.0) * (1.0 - smoothstep(0.04, 0.3, trk));
-		base *= 1.0 + rim_r * 0.08 * dry_r;
+		base *= 1.0 + rim_r * (0.08 * dry_r + 0.30 * mudk);      // mud squeezed up along the rut
 		float tread = tyre_tread(xz) * trk * (1.0 - zf);
 		base *= 1.0 - tread * 0.16 * (0.4 + 0.6 * dry_r);
 	}
 	trk = max(trk, wear_v.r * 1.1 * (1.0 - in_water));
 	if (trk > 0.0) {
-		base *= 1.0 - trk * vec3(0.30, 0.32, 0.30);
+		base *= 1.0 - trk * vec3(0.30, 0.32, 0.30) * (1.0 + mudk * 0.7);
 	}
 	if (bp.x + bp.y > 0.0) {
 		float dry = (1.0 - wet) * (1.0 - b_grass);

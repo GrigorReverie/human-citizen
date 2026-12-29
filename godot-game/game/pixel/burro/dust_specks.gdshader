@@ -19,6 +19,7 @@ uniform float grit = 0.0;
 // 12-29 (Grigor: the spray "looks like mud. Large and heavy ... more and finer sand"): fine = 1 makes the dust grains
 // single art pixels (a few 1.5), quick to settle, so many small grains read as sand thrown up by the tyres
 uniform float fine = 0.0;
+uniform float heavy = 0.0;          // mud: the clods half as big again and wet (V3Surface's mud, 12-29)
 
 varying float seed;
 varying float fade;
@@ -31,6 +32,9 @@ void vertex() {
 	fade = COLOR.a;
 	float art = px_lod.z > 0.0 ? px_lod.z : max(px_lod.y, 30.0) / 420.0;
 	float sz = grit > 0.5 ? art * (h1(seed) < 0.5 ? 2.2 : 3.2) : art * (h1(seed) < 0.6 ? 1.25 : 2.1);   // dust: 1-2 art px; grit: 2-3
+	if (grit > 0.5) {
+		sz *= 1.0 + (0.5 + 1.9 * h1(seed * 5.3)) * heavy;
+	}
 	if (fine > 0.5 && grit < 0.5) {
 		sz = art * (h1(seed) < 0.75 ? 1.0 : 1.5);
 	}
