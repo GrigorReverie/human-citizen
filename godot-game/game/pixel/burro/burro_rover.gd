@@ -574,6 +574,8 @@ func _crew_step(delta: float) -> void:
 				# under the hips, ~0.28 m further below the hips than the crouch's
 				var gun: bool = c["seat"] == 5
 				var mv := "gun" if gun else "sit"
+				cs.water_sink = 0.0              # climbed in out of the creek or the mud: up on the seat, not down in it
+				cs.position.y = 0.0
 				var own := cs.has_held(mv)
 				# Grigor 12-23 NOTE "the squad still doesn't seem to be sitting in the correct spots": they were lifted
 				# 0.8-1.1 m above their seats so the rover's picture (one card, drawn 3 m nearer the camera) would not
