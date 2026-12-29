@@ -184,6 +184,10 @@ hf_mask={
 "type": "sampler2D",
 "value": ""
 }
+hf_mask_prev={
+"type": "sampler2D",
+"value": ""
+}
 hf_mask_on={
 "type": "vec4",
 "value": Vector4(0, 0.3, 0, 0)
