@@ -6,12 +6,12 @@ var SHOTS := [
 	["mud", {"at": "1068,166.6", "zoom": "13", "t": "15"}, Vector2(1, 0.12), 3.0, false],
 	["mud_wide", {"at": "1068,166.6", "zoom": "40", "t": "15"}, Vector2(1, 0.12), 3.0, true],
 	["wade", {"at": "1081,169", "zoom": "13", "t": "15"}, Vector2(0.2, 1), 9.0, false],
-	["wade_squad", {"at": "1081,169", "zoom": "22", "t": "15"}, Vector2(0.2, 1), 9.0, true],
+	["wade_squad", {"at": "1052,176", "zoom": "16", "t": "15"}, Vector2(-0.1, 1), 4.2, true],
 	["swim", {"at": "-560,215", "zoom": "13", "t": "15"}, Vector2(0, 1), 24.0, false],
 	["swim_squad", {"at": "-560,215", "zoom": "22", "t": "15"}, Vector2(0, 1), 26.0, true],
 	["wet_out", {"at": "1060,174", "zoom": "11", "t": "15"}, Vector2(-0.1, -1), 6.0, false],
 	["cold", {"at": "1064,166.6", "zoom": "11", "t": "6.6"}, Vector2(0, 0), 3.0, false],
-	["rover_mud", {"at": "1062,162.5", "zoom": "14", "t": "15"}, Vector2(1, 0.12), 3.9, false],
+	["rover_mud", {"at": "1066.5,164.3", "zoom": "14", "t": "15"}, Vector2(1, 0.12), 3.9, false],
 	["cave_pool", {"at": "441,-88.9", "zoom": "13", "t": "14"}, Vector2(0, 0), 1.0, false],
 ]
 var out := "/tmp/ws"
