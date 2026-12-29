@@ -466,6 +466,7 @@ func _stream() -> void:
 	# the square moves in 8 m steps, not every texel: each move redraws the buffer and drops the still-shadow bake
 	# for a few frames (a costly live march that also looks a touch different = the shadows "tripping" as you walk)
 	var step := 8.0 if ship == null else 24.0
+	hf.slack = land.slack(fc, ext)
 	hf.frame((fc / step).round() * step, ext + step, top, 90.0)
 
 

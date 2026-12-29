@@ -16,11 +16,11 @@ func _initialize():
 	for id in WideMap.PLACES:
 		var c: Vector2 = WideMap.PLACES[id]["at"]
 		for t in [["", "16.5"], ["_n", "21.5"]]:
-			SHOTS.append([id + t[0], {"t": t[1], "at": "%f,%f" % [c.x - 8.0, c.y + 14.0], "zoom": "60"}])
+			SHOTS.append([id + t[0], {"t": t[1], "at": "%f,%f" % ([c.x - 8.0, c.y + 14.0] if not id in ["w_tarn", "w_longwater"] else [c.x - 22.0, c.y + 28.0] if id == "w_tarn" else [c.x, c.y - 28.0]), "zoom": "60"}])
 	super()
 
 
 ## frames are only drawn just before the picture (quicker here, where there is no graphics card); needs --fixed-fps 60
 func _process(d):
-	RenderingServer.render_loop_enabled = f < 3 or f > wait - 25
+	RenderingServer.render_loop_enabled = f < 3 or f > wait - 45
 	return super(d)

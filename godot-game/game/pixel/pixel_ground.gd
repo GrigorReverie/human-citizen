@@ -81,14 +81,11 @@ func _atlas() -> void:
 	var vw := _himg.get_width()
 	var vh := _himg.get_height()
 	var n := WideMap.N
-	var wh := WideMap.picture(WideMap.H_BIN)
+	var hs := WideMap.heights()
+	var wh := Image.create_from_data(n, n, false, Image.FORMAT_RG8, hs[0])
+	_wh = hs[1]
 	var wk := WideMap.picture(WideMap.K_BIN)
 	wk.convert(Image.FORMAT_RGBA8)
-	wh.convert(Image.FORMAT_RG8)
-	var hb := wh.get_data()
-	_wh.resize(n * n)
-	for i in n * n:
-		_wh[i] = WideMap.H0 + float(hb[i * 2] * 256 + hb[i * 2 + 1]) * WideMap.Q
 	_wk = wk.get_data()
 	var ah := Image.create(vw, vh + n, false, Image.FORMAT_RG8)
 	var v2 := _himg.duplicate() as Image

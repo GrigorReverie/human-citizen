@@ -99,6 +99,13 @@ func _high(c: Vector2, ext: float) -> float:
 	return maxf(140.0, ceilf((top + 45.0) / 40.0) * 40.0)
 
 
+## the shadow buffer's self-shade slack out here: more than half a cell's climb on a steep slope
+func slack(c: Vector2, ext: float) -> float:
+	if not on or WideMap.in_valley(c.x, c.y):
+		return 0.0
+	return 0.75 * ext / (512.0 if ext >= 320.0 else 1024.0)
+
+
 func region(at: Vector2) -> String:
 	if WideMap.in_valley(at.x, at.y):
 		return ""
@@ -244,9 +251,9 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 ## each place: pieces [id, dx east, dz south, flip, scale] round its middle (the camera looks from the south-west),
 ## and its lamps [dx, dz, height, reach, power]
 const BUILD := {
-	"w_tarn": {"p": [["crk_jetty", -30, -14], ["crk_skiff", -20, -6, true], ["for_leanto", 6, 4], ["for_woodpile", 12, 2], ["camp_fire", 4, 10], ["ck_fishrack", -10, 6], ["for_logbench", 8, 13], ["trl_distpost", 20, 16]], "l": [[4, 10, 0.8, 11, 1.5]]},
+	"w_tarn": {"p": [["for_leanto", 6, 4], ["for_woodpile", 12, 2], ["camp_fire", 4, 10], ["ck_fishrack", -10, 6], ["for_logbench", 8, 13], ["trl_distpost", 20, 16]], "shore": [Vector2(-0.6, 0.8), [["crk_jetty", 0, 0], ["crk_skiff", 11, 5, true], ["ck_netpost", -7, -4]]], "l": [[4, 10, 0.8, 11, 1.5]]},
 	"w_mill": {"p": [["town_cabin", 0, -14], ["town_watertower", 18, -16], ["wd_logpile", -14, 2], ["wd_logpile", -9, 6, true], ["wd_sawhorse", -4, 4], ["wd_stump", 3, 9], ["town_shed", -20, -12], ["veh_loader", 10, 4], ["for_woodpile", 15, -4], ["town_genset", 12, -10], ["town_lamp", 6, -4], ["pd2_windsock", 30, 16], ["yd_woodpile", -2, -4], ["pad_beacons", 24, 24], ["trl_distpost", -26, 20]], "l": [[6, -3, 5.6, 13, 1.7], [0, -7, 2.4, 7, 1.1]]},
-	"w_longwater": {"p": [["crk_jetty", 0, -22], ["crk_skiff", 12, -20], ["ck_raft", -14, -19], ["for_stand", 18, 2], ["cmp_tent", -8, 6], ["cmp_stove", -4, 8], ["for_marker", 0, 16], ["ck_netpost", 8, -12], ["ck_hide", -18, -6]], "l": [[-4, 8, 0.6, 7, 1.0]]},
+	"w_longwater": {"p": [["for_stand", 18, 2], ["cmp_tent", -8, 6], ["cmp_stove", -4, 8], ["for_marker", 0, 16], ["ck_hide", -18, -6]], "shore": [Vector2(0, -1), [["crk_jetty", 0, -1], ["crk_skiff", 12, -2], ["ck_raft", -14, -3], ["ck_netpost", 7, 4]]], "l": [[-4, 8, 0.6, 7, 1.0]]},
 	"w_giant": {"p": [["fn_fallen", 0, 0, false, 1.6], ["fn_rootarch", 12, -8, false, 1.4], ["fn_ferns", -9, 5], ["fn_ferns", 7, 8, true], ["for_shrooms", -4, 6], ["fn_nest", 15, 6], ["wd_hollow", -16, -8, false, 1.3]], "l": []},
 	"w_shoulder": {"p": [["inf_relay", 0, -4, false, 1.4], ["town_mast", 9, -10], ["inf_turbine", -14, -10], ["inf_turbine", -22, -4, true], ["town_hab", 14, 6], ["town_genset", 4, 6], ["town_tank", -6, 8], ["inf_weather", -10, 2], ["town_lamp", 6, 12], ["pd2_windsock", -26, 16], ["veh_quad", 0, 14], ["trl_cairn", 28, 18], ["inf_sensor", 18, -14]], "l": [[6, 13, 5.6, 13, 1.7], [14, 13, 2.4, 7, 1.1]]},
 	"w_dunewreck": {"p": [["brask_wreck", 0, 0], ["wreck_wing", 32, 20], ["wreck_cargo", -34, 16], ["wreck_pod", 24, 32, true], ["wreck_tank", -22, 28], ["wreck_plates", -38, -4], ["wreck_furrow", 44, 4], ["wreck_strut", 38, -10], ["wreck_sos", -10, 42]], "l": []},
@@ -299,6 +306,14 @@ func _stand(id: String) -> void:
 		var x: float = c.x + e[1]
 		var z: float = c.y + e[2]
 		main.pieces.add(e[0], Vector3(x, main.ground.height_at(x, z), z), float(e[4]) if e.size() > 4 else 1.0, e.size() > 3 and e[3])
+	if BUILD[id].has("shore"):                 # what belongs at the water's edge, the nearest one that way
+		var dir: Vector2 = BUILD[id]["shore"][0]
+		var s := 0.0
+		while s < 200.0 and main.ground.kinds_at(c.x + dir.x * s, c.y + dir.y * s).g < 0.05:
+			s += 1.0
+		for e in BUILD[id]["shore"][1]:
+			var q := c + dir * s + Vector2(e[1], e[2])
+			main.pieces.add(e[0], Vector3(q.x, main.ground.height_at(q.x, q.y), q.y), 1.0, e.size() > 3 and e[3])
 	main.pieces.end_chunk()
 	_up[id] = key
 	main._hf_added = true

@@ -34,12 +34,12 @@ const TARN_X := 2440.0            # the creek's spring, just past the valley's e
 ## places out there: id -> {name, kind, at, see, r (levelled ground, m), start (known from the start)}
 ## (V3World.PLACES takes the first four as they are)
 const PLACES := {
-	"w_tarn": {"name": "Sennet Tarn", "kind": "water", "at": Vector2(2620, 60), "see": 260.0, "r": 46.0},
+	"w_tarn": {"name": "Sennet Tarn", "kind": "water", "at": Vector2(2566, 154), "see": 260.0, "r": 46.0},
 	"w_mill": {"name": "Tarrow Mill", "kind": "camp", "at": Vector2(3500, -620), "see": 200.0, "r": 52.0, "start": true},
-	"w_longwater": {"name": "Long Water", "kind": "water", "at": Vector2(5080, -1010), "see": 700.0, "r": 46.0},
+	"w_longwater": {"name": "Long Water", "kind": "water", "at": Vector2(5080, -1098), "see": 700.0, "r": 46.0},
 	"w_giant": {"name": "The Fallen Giant", "kind": "view", "at": Vector2(4300, 1500), "see": 180.0, "r": 30.0},
 	"w_shoulder": {"name": "Shoulder relay", "kind": "view", "at": Vector2(7600, -5200), "see": 420.0, "r": 50.0, "start": true},
-	"w_dunewreck": {"name": "Half-buried freighter", "kind": "wreck", "at": Vector2(-900, -4300), "see": 420.0, "r": 60.0},
+	"w_dunewreck": {"name": "The lost Brask", "kind": "wreck", "at": Vector2(-900, -4300), "see": 420.0, "r": 60.0},
 	"w_ring": {"name": "The buried ring", "kind": "view", "at": Vector2(-2600, -2300), "see": 260.0, "r": 44.0},
 	"w_dunecamp": {"name": "Duneside camp", "kind": "camp", "at": Vector2(1500, -2600), "see": 200.0, "r": 46.0},
 	"w_saltworks": {"name": "Pale Flats saltworks", "kind": "camp", "at": Vector2(-5200, 2100), "see": 420.0, "r": 60.0, "start": true},
@@ -56,6 +56,37 @@ static func picture(path: String) -> Image:
 	var img := Image.new()
 	img.load_webp_from_buffer(FileAccess.get_file_as_bytes(path))
 	return img
+
+
+## the heights, unpacked: [bytes for the ground's picture (high, low, in steps of Q), metres per texel]. In the file each
+## texel only holds how far it is off the plane through its three neighbours (in quarter metres, zigzag), which packs
+## a third smaller than the heights themselves (the game's download is close to its limit).
+static func heights() -> Array:
+	var d := picture(H_BIN)
+	d.convert(Image.FORMAT_RG8)
+	var b := d.get_data()
+	var v := PackedInt32Array()
+	v.resize(N)
+	var m := PackedFloat32Array()
+	m.resize(N * N)
+	var o := PackedByteArray()
+	o.resize(N * N * 2)
+	var k := 0
+	for j in N:
+		var left := 0
+		var upleft := 0
+		for i in N:
+			var z := b[k * 2] * 256 + b[k * 2 + 1]
+			var up := v[i]
+			left = (z >> 1 if z & 1 == 0 else -((z + 1) >> 1)) + up + left - upleft
+			upleft = up
+			v[i] = left
+			var q := left * 2
+			o[k * 2] = q >> 8
+			o[k * 2 + 1] = q & 255
+			m[k] = H0 + q * Q
+			k += 1
+	return [o, m]
 
 
 static func half(size_id: String) -> float:
@@ -201,7 +232,8 @@ func height(x: float, z: float) -> float:
 		y = lerpf(vy, y, smoothstep(0.0, 700.0, o))
 		if o > 0.0:
 			var ty := _v.height(ValleyMap.X0 + ValleyMap.W, ValleyMap.creek_z(ValleyMap.X0 + ValleyMap.W)) + 0.3
-			y = lerpf(ty, y, smoothstep(120.0, 260.0, td))
+			# (a level shore round the tarn; it eases in from the valley's edge, whose hills keep their height there)
+			y = lerpf(y, lerpf(ty + 1.4 * smoothstep(112.0, 135.0, td), y, smoothstep(200.0, 340.0, td)), smoothstep(0.0, 150.0, o))
 	return y
 
 
@@ -225,7 +257,8 @@ func kinds(x: float, z: float, y: float, sl: float) -> Color:
 	fo *= 1.0 - smoothstep(-0.12, 0.0, lk)
 	for id in _flat:
 		var pe: Array = _flat[id]
-		fo *= smoothstep(float(pe[1]), float(pe[1]) + 40.0, (pe[0] as Vector2).distance_to(Vector2(x, z)))
+		# (a clearing keeps the forest's green floor, just under where trees and the canopy begin)
+		fo = minf(fo, lerpf(0.44, 1.0, smoothstep(float(pe[1]), float(pe[1]) + 40.0, (pe[0] as Vector2).distance_to(Vector2(x, z)))))
 	var tint := 0.5 + 0.5 * float(g["salt"]) - 0.5 * float(g["red"])
 	tint = lerpf(0.5, tint, smoothstep(0.0, 900.0, o))
 	return Color(clampf(fo, 0.0, 1.0), w, rock, tint)
@@ -240,8 +273,9 @@ func _row(j: int, hb: Array, kb: Array) -> void:
 	for i in N:
 		var x := X0 + (i + 0.5) * TEX
 		var y := _hs[j * N + i]
-		var v := int(roundf((y - H0) / Q))
-		v = clampi(v, 0, int((H1 - H0) / Q))
+		var q := func(a: int, b: int) -> int: return 0 if a < 0 or b < 0 else clampi(int(roundf((_hs[b * N + a] - H0) / (Q * 2.0))), 0, int((H1 - H0) / (Q * 2.0)))
+		var r: int = q.call(i, j) - q.call(i - 1, j) - q.call(i, j - 1) + q.call(i - 1, j - 1)
+		var v := r * 2 if r >= 0 else -r * 2 - 1
 		h[i * 3] = v >> 8
 		h[i * 3 + 1] = v & 255
 		h[i * 3 + 2] = 0

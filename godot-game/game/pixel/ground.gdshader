@@ -225,11 +225,20 @@ void fragment() {
 		sand = mix(sand, mix(vec3(0.88, 0.85, 0.78), sand * vec3(0.98, 1.10, 1.32), 0.35), max(tint, 0.0) * 0.9);
 		sand = mix(sand, sand * vec3(0.90, 0.66, 0.56), max(-tint, 0.0));
 	}
+	// high country is bare grey stone and grit
+	float high = smoothstep(150.0, 235.0, wpos.y + (b1 - 0.5) * 50.0) * land_wide(xz);
+	sand = mix(sand, vec3(dot(sand, vec3(0.34))) * vec3(0.98, 0.95, 0.90), high * 0.8);
 	vec3 c = sand;
 	// rock and steep ground: banded cliff rock
-	vec3 rockc = mix(vec3(0.66, 0.43, 0.31), vec3(0.78, 0.56, 0.39), step(0.5, fract(wpos.y / 3.2 + b1 * 0.4)));
+	// (bands finer than a few art pixels, on long far slopes, turned into swimming stripes: there they melt together.
+	// The wide land's gentle slopes get broad, broken beds instead of a line every 3 m)
+	float band_h = mix(3.2, 11.0, land_wide(xz));
+	float band = step(0.5, fract(wpos.y / band_h + b1 * mix(0.4, 0.8, land_wide(xz))));
+	band = mix(band, 0.5, smoothstep(0.12, 0.3, fwidth(wpos.y) / band_h));
+	vec3 rockc = mix(vec3(0.66, 0.43, 0.31), vec3(0.78, 0.56, 0.39), band);
 	rockc *= 0.92 + 0.14 * s2;
 	rockc = mix(rockc, rockc * vec3(0.92, 0.70, 0.60), max(-tint, 0.0));
+	rockc = mix(rockc, vec3(dot(rockc, vec3(0.36))) * vec3(0.97, 0.96, 0.95), high * 0.85);
 	c = mix(c, rockc, rk);
 	// forest floor: moss, needles, dark loam
 	vec3 moss = mix(vec3(0.30, 0.40, 0.21), vec3(0.40, 0.50, 0.26), b1);
@@ -483,7 +492,10 @@ void fragment() {
 			if (hf_mode > 0.5) {
 				vec2 uv = (q.xz - hf_rect.xy) / hf_rect.z;
 				if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
-					vec2 tr = texture(hf_top, uv).rg;
+					// (a texel, never a blend: the height sits in two bytes, and blending them at the square's edge drew a
+					// dark line across the lake)
+					ivec2 mts = textureSize(hf_top, 0);
+					vec2 tr = texelFetch(hf_top, clamp(ivec2(uv * vec2(mts)), ivec2(0), mts - 1), 0).rg;
 					if (tr.r + tr.g > 0.0) {
 						top = max(top, hf_dec(tr));
 					}
