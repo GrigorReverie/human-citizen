@@ -37,6 +37,7 @@ func photo_off() -> void:
 var _touch := {}
 var _seen_touch := false
 const MOUSE_ID := 50
+const STICK_R_ROVER := 76.0          # points: the drive stick's reach in the rover (50 on foot and in the air)
 const STICK_HELD := 98              # main._stick_id while this HUD's stick is held (>= 0 = touch drives it)
 
 # the stick
@@ -849,6 +850,11 @@ func rocker_held() -> bool:
 
 # ------------------------------------------------------------------ the stick
 func stick_radius() -> float:
+	# driving the Burro (Grigor NOTE 12-26 "the joypad for the rover the area could be bigger so it is easier to fine
+	# drive"): half as wide again, so a small turn is a longer, finer push
+	var rv = main.get("rover") if main != null else null
+	if rv != null and bool(rv.get("aboard")) and bool(rv.get("driving")):
+		return V3Style.pt(STICK_R_ROVER)
 	return V3Style.pt(50)
 
 

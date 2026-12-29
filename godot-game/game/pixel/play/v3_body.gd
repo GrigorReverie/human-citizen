@@ -20,7 +20,7 @@ const CELL := 24.0                      # gathering spots: one per 24 m square, 
 const DEBRIS_A := Vector2(260, -60)
 # same price list as Version 2's shop (copied, not read from ShipWear: that script types T20Ship, which preloads the T-20 meshes)
 const PRICES := {"meal": 6, "water": 3, "flask": 10, "patch": 18, "coil": 60, "seal": 12, "filter": 25, "ammo": 15, "chalk": 2, "medkit": 30, "o2can": 22, "cell": 8}
-const SELLS := {"scrap": ["kofi", 8], "sample": ["ivo", 20], "survey": ["ivo", 450]}
+const SELLS := {"scrap": ["kofi", 8], "sample": ["ivo", 20], "survey": ["ivo", 450], "tablet": ["ivo", 600]}
 
 signal died(cause: String)
 

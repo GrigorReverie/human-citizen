@@ -10795,7 +10795,8 @@
       0.8
      ]
     ],
-    "cut": "town_cave_cut"
+    "cut": "town_cave_cut",
+    "cut_dy": -2.0
    }
   },
   "town_cave_cut": {
@@ -10828,7 +10829,7 @@
    "glow": true,
    "anchor": [
     537.5,
-    323.0
+    350.0
    ],
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "cave_cut",
