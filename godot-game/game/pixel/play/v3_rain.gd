@@ -151,7 +151,14 @@ func gloom() -> float:
 
 
 func wind() -> float:
-	return over * {"rain": 0.35, "pour": 0.6, "fog": 0.0}[kind]
+	return over * {"rain": 0.35, "pour": 0.6, "fog": 0.0}[kind] + 0.3 * squall()
+
+
+## the hard gusts of a downpour, 0..1: a few seconds of driving rain about every quarter minute (V3Storm.brace)
+func squall() -> float:
+	if not on or kind != "pour" or over < 0.5:
+		return 0.0
+	return smoothstep(0.35, 0.8, sin(_clock * 0.42) + 0.35 * sin(_clock * 0.17 + 1.0)) * rain()
 
 
 # ------------------------------------------------------------------ running
@@ -310,6 +317,7 @@ func _draw() -> void:
 				var m: ShaderMaterial = n.material_override
 				m.set_shader_parameter("st", _clock)
 				m.set_shader_parameter("rain", rain())
+				m.set_shader_parameter("squall", squall())
 				m.set_shader_parameter("soak", soak)
 				m.set_shader_parameter("creek_up", creek * CREEK)
 				m.set_shader_parameter("over", over if kind != "fog" else 0.0)
