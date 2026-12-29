@@ -541,8 +541,14 @@ void fragment() {
 		// downstream (the creek runs from the forest down to the pool: towards -x) along its own curve
 		float dzx = 70.0 / 340.0 * cos(xz.x / 340.0 + 0.6) + 28.0 / 97.0 * cos(xz.x / 97.0 + 2.0);
 		vec2 fl = -normalize(vec2(1.0, dzx));
-		vec2 fs = vec2(dot(xz, fl), dot(xz, vec2(-fl.y, fl.x)));     // along, across
-		vec2 rp = fs * vec2(0.9, 1.6) - vec2(t * 0.8, 0.0);
+		// along, across the creek. Grigor 12-29 NOTE ("The white lines in the river should move with the river
+		// direction"): this was dot(xz, fl) with fl turning along the creek, so far from the origin (x ~ 1000 m) the
+		// "across" lines swung round with it and the streaks ran across the water. Now the creek's own frame: along =
+		// down the valley (-x), across = the distance from its centre line (same curve as ValleyMap.creek_z)
+		float cz = 205.0 + 70.0 * sin(xz.x / 340.0 + 0.6) + 28.0 * sin(xz.x / 97.0 + 2.0);
+		vec2 fs = vec2(-xz.x * length(vec2(1.0, dzx)), (xz.y - cz) * inversesqrt(1.0 + dzx * dzx));
+		fs = mod(fs, vec2(256.0 / 0.22, 256.0 / 2.2));      // (keeps the noise's hash small)
+		vec2 rp = mod(fs * vec2(0.9, 1.6) - vec2(t * 0.8, 0.0), vec2(256.0));
 		float rip = px_noise(rp) * 0.6 + px_noise(rp * 2.3 - vec2(t * 1.1, t * 0.2)) * 0.4;
 		vec2 slope2 = vec2(px_noise(rp + 7.0) - 0.5, rip - 0.5) * 0.5;
 		vec3 wn = normalize(vec3(fl.x * slope2.x - fl.y * slope2.y, 1.0, fl.y * slope2.x + fl.x * slope2.y));
@@ -596,7 +602,7 @@ void fragment() {
 		float fres = mix(0.14, 0.5, band) + 0.2 * low_sun;
 		vec3 wc = mix(lit_body, refl, fres);
 		// streaks drifting downstream (sky-bright), broken up so they read as moving water, not stripes
-		float st = px_noise(vec2(fs.x * 0.22 - t * 0.9, fs.y * 2.2));
+		float st = px_noise(mod(vec2(fs.x * 0.22 - t * 0.9, fs.y * 2.2), vec2(256.0)));
 		wc = mix(wc, skyr * 1.15 + vec3(0.04), step(0.885, st) * step(0.3, depth) * 0.42 * detail);
 		// sun glitter: single pixels that flash where the rippled surface mirrors the sun
 		vec3 v = -fwd;

@@ -123,6 +123,7 @@ func _ready() -> void:
 		hf.z0 = -1.0
 	hf.name = "HeightField"
 	hf.min_top = 140.0
+	hf.crossfade = opts.get("sunfade", "1") != "0"      # Grigor 12-29: shadows fade between the sun's steps
 	add_child(hf)
 	# people's shadows that bend over what they cross (link ppsh=0 = the flat ground cards only)
 	pshadows = load("res://people/shadows/people_shadows.gd").new()

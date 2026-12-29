@@ -58,6 +58,7 @@ global uniform vec4 hf_z;             // z0, z1 of the height buffer (metres), m
 // (open ground, roofs, crowns) reads it with one lookup; anything under or beside something (walls, the ground under
 // the hull) still marches live. Movers (people) stay analytic capsules on top.
 global uniform sampler2D hf_mask;
+global uniform sampler2D hf_mask_prev;  // the mask before the sun's last step; hf_mask_on.z = its weight (fading out)
 global uniform vec4 hf_mask_on;       // x 1 = mask valid, y receiver tolerance (m)
 global uniform sampler2D hf_ground;   // the place's ground height (m), raw float
 global uniform vec4 hf_ground_rect;   // x0, z0, size (m), 1 = present (else ground is y 0)
@@ -446,8 +447,14 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 					// smooth read: the still mask's cell stair becomes a clean, slightly soft edge
 #ifdef MASK_ONE_TAP
 					occ = 1.0 - texture(hf_mask, muv).r;     // ground: one smooth tap (speed round 3)
+					if (hf_mask_on.z > 0.001) {
+						occ = mix(occ, 1.0 - texture(hf_mask_prev, muv).r, hf_mask_on.z);
+					}
 #else
 					occ = 1.0 - tex_bspline(hf_mask, muv, float(textureSize(hf_mask, 0).x), 0);
+					if (hf_mask_on.z > 0.001) {
+						occ = mix(occ, 1.0 - tex_bspline(hf_mask_prev, muv, float(textureSize(hf_mask_prev, 0).x), 0), hf_mask_on.z);
+					}
 #endif
 					done = true;
 				} else {

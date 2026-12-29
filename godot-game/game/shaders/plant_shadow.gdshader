@@ -60,6 +60,9 @@ void fragment() {
 		vec2 uv = (wp.xz - hf_mask_rect.xy) / hf_mask_rect.z;
 		if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
 			lit = texture(hf_mask, uv).r;
+			if (hf_mask_on.z > 0.001) {
+				lit = mix(lit, texture(hf_mask_prev, uv).r, hf_mask_on.z);
+			}
 		}
 	}
 	ALBEDO = mix(vec3(1.0), CAST_SHADOW, lit);

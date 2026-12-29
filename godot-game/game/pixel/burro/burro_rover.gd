@@ -73,6 +73,11 @@ var _ping: MeshInstance3D
 var _ping_mat: ShaderMaterial
 var _dust: CPUParticles3D
 var _grit: CPUParticles3D        # specks look: clods and pebbles off the tyres (null otherwise)
+## Grigor 12-29 NOTE ("looks like mud. Large and heavy. Keep it for actual mud visuals ... more and finer sand"): on dry
+## ground the tyres throw a fine sand spray (more, 1 art px grains, sand-coloured, low and quick); the heavy clods
+## (_grit) only fly when clods is true: link sand=clods, or mud work sets it for real mud. sand=0 = the 12-25 look
+var clods := false
+var _fine_sand := true
 var _splash: CPUParticles3D
 var _tracks: MultiMeshInstance3D
 var _track_i := 0
@@ -277,6 +282,20 @@ func _make_fx() -> void:
 		_dust.scale_amount_curve = null
 		_dust.set_meta("specks", true)
 		sm.set_shader_parameter("life", 1.6)
+		_fine_sand = main.opts.get("sand", "fine") == "fine"
+		clods = main.opts.get("sand", "fine") != "fine"
+		if _fine_sand:
+			_dust.amount = 380
+			_dust.lifetime = 1.25
+			sm.set_shader_parameter("life", 1.25)
+			sm.set_shader_parameter("fine", 1.0)
+			_dust.emission_points = PackedVector3Array([Vector3(0, 0, -1.3), Vector3(0, 0, -1.12), Vector3(0, 0, -0.95),
+				Vector3(0, 0, 0.95), Vector3(0, 0, 1.12), Vector3(0, 0, 1.3), Vector3(-0.3, 0.05, -1.1), Vector3(-0.3, 0.05, 1.1)])
+			_dust.direction = Vector3(-1, 0.75, 0)
+			_dust.spread = 44.0
+			_dust.initial_velocity_min = 1.2
+			_dust.initial_velocity_max = 3.6
+			_dust.gravity = Vector3(0, -2.6, 0)
 		# clods and pebbles flung off the tyres (Grigor 12-25 15:38Z "2D shapes of small things behind the tires"): a
 		# short arc each, then they drop; same shader with grit = 1
 		_grit = CPUParticles3D.new()
@@ -1086,14 +1105,17 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 				pe.visible = false
 	_dust.emitting = (spd > 2.0 or has_meta("dust_test")) and not wet
 	if _grit != null:
-		_grit.emitting = (spd > 3.5 or has_meta("dust_test")) and not wet
-		_grit.visible = _dust.visible
+		_grit.emitting = clods and (spd > 3.5 or has_meta("dust_test")) and not wet
+		_grit.visible = _dust.visible and (clods or _grit.emitting)
 		if _grit.emitting:
 			_grit.initial_velocity_max = 2.5 + maxf(spd, 8.0 if has_meta("dust_test") else 0.0) * 0.25
 	if _dust.emitting:
 		_dust.initial_velocity_max = 1.5 + maxf(spd, 8.0 if has_meta("dust_test") else 0.0) * 0.3
 		# colour by the ground: dry wash tan, forest soil dark, rock grey
 		var c := Color(0.62, 0.5, 0.36, 0.55).lerp(Color(0.3, 0.24, 0.17, 0.5), k.r).lerp(Color(0.5, 0.5, 0.48, 0.45), k.b * 0.7)
+		if _fine_sand:
+			# sand-coloured grains on sand (the old tan read grey-green against the orange dunes)
+			c = Color(0.8, 0.52, 0.32, 0.6).lerp(Color(0.3, 0.24, 0.17, 0.5), k.r).lerp(Color(0.5, 0.5, 0.48, 0.45), k.b * 0.7)
 		_dust.color = c
 		if _grit != null:
 			_grit.color = Color(c.r, c.g, c.b, 1.0)
