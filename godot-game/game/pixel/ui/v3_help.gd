@@ -90,7 +90,7 @@ func draw(c: CanvasItem, r: Rect2, id: String, main) -> void:
 			c.draw_arc(r.position + at * k, pt * 17, 0, TAU, 40, V3Style.DAY_TEXT, maxf(1.0, pt * 1.4), true)
 			if u > 0.25:
 				_chip(c, r, k, Vector2(112, 40), "On me", u > 0.6)
-				_chip(c, r, k, Vector2(96, 80), "Wait here")
+				_chip(c, r, k, Vector2(96, 80), "Hold")
 				_chip(c, r, k, Vector2(112, 120), "Scan here")
 			var slide := smoothstep(0.45, 0.62, u)
 			V3Welcome.draw_finger(c, r.position + at.lerp(Vector2(128, 48), slide) * k, "hold" if slide <= 0.0 else "", u * 3.0, pt)
