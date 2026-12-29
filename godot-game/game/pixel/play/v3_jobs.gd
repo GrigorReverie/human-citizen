@@ -326,12 +326,17 @@ func _crew_say(names: Array, lines: Array) -> void:
 ## a word about where she went, from anyone, however he asked: now the journal says it too, and the wrist map gets a
 ## rough ring (never the spot, nothing in the live view)
 func _on_said(_who: Node3D, _name: String, t: String) -> void:
+	if t == RHEA_LAST or RUMOURS.values().any(func(l): return l.has(t)):
+		hear()
+
+
+## he knows where she went (a conversation scene can call this too, V3Story)
+func hear() -> void:
 	if heard or kesh.get("state", "") != "lost":
 		return
-	if t == RHEA_LAST or RUMOURS.values().any(func(l): return l.has(t)):
-		heard = true
-		play.world.rough_mark("kesh", KESH_AT, "Kesh?")
-		play.note("Kesh was headed for the red butte. There's a rough ring on your map.")
+	heard = true
+	play.world.rough_mark("kesh", KESH_AT, "Kesh?")
+	play.note("Kesh was headed for the red butte. There's a rough ring on your map.")
 
 
 func _has_case() -> bool:
