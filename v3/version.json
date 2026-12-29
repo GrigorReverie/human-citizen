@@ -1,7 +1,7 @@
 {
- "build": "test 12-29 20:04Z 50564c0",
- "news": "Takes less space on your phone. Starts faster, Halden's clothes, the old moves back for you and the squad, clearer marks, better crew paths, water and mud finished",
- "built": "2026-12-29T20:09:45Z",
+ "build": "test 12-29 20:16Z 23529d3",
+ "news": "Fix: people and crew always keep their wading, storm and water moves. Also takes less space and starts faster than this afternoon's version",
+ "built": "2026-12-29T20:21:06Z",
  "js": {
   "size": 279815,
   "parts": [
@@ -42,7 +42,7 @@
    "4a976bc97ee9cd48.bin",
    "971b7fef8fb662a6.bin",
    "a3eb61b111b4ee42.bin",
-   "c133f6308284cce2.bin",
+   "0b4f509c2f96f72d.bin",
    "19c583489a181dee.bin",
    "f3d19f36574d69a6.bin",
    "2af68346184d0393.bin",
@@ -51,7 +51,7 @@
    "a91e0d721f139f03.bin",
    "b65cee8bf26b15e1.bin",
    "927e71ca72f31b1f.bin",
-   "6bb4146c96d7a41e.bin"
+   "b50aff209dfa707c.bin"
   ]
  },
  "packs": {
@@ -527,6 +527,7 @@
   "07e67d9cd638e735.bin": 212664,
   "0848f9edb99041ad.bin": 491192,
   "0b1bf0fca76a5332.bin": 522884,
+  "0b4f509c2f96f72d.bin": 551850,
   "0d8c212f5a575b5e.bin": 2097152,
   "11d6dcd0e557ea29.bin": 1370964,
   "16b715f376110733.bin": 456916,
@@ -567,7 +568,6 @@
   "5f09e73bdda79d8e.bin": 159820,
   "673f8aafa1f36e58.bin": 1270436,
   "68586d6daafc93c6.bin": 279815,
-  "6bb4146c96d7a41e.bin": 161308,
   "6c8334e4c6635dae.bin": 631282,
   "6e1c13bad209c2e6.bin": 406724,
   "6f37d560e177901a.bin": 1607060,
@@ -597,6 +597,7 @@
   "ab71e617459f810d.bin": 371548,
   "adccb073cca2397c.bin": 1166380,
   "aeb3d474e9b247e7.bin": 477908,
+  "b50aff209dfa707c.bin": 161308,
   "b65cee8bf26b15e1.bin": 525536,
   "b72c33168970a0c7.bin": 1155360,
   "b7cf66f78bb3c995.bin": 1294980,
@@ -610,7 +611,6 @@
   "be3a483b63e21c68.bin": 1116728,
   "c07f0ae51fa4e008.bin": 495896,
   "c0ff4f1978890c7a.bin": 2501976,
-  "c133f6308284cce2.bin": 551850,
   "c1ff7547617b4f54.bin": 1665892,
   "c3868a2f4f67796e.bin": 1063508,
   "c414c244ec97b52b.bin": 1099092,
@@ -635,5 +635,5 @@
   "fe9be2ccb860db4d.bin": 158444
  },
  "total": 106132023,
- "version": "622bfbcfdd"
+ "version": "f25c60ddde"
 }
