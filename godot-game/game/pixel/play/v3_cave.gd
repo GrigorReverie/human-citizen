@@ -43,6 +43,9 @@ var _rope_node: MeshInstance3D
 var _block_said := 0.0
 var _t := 0.0
 var deep: V3CaveDeep                 # cave round 8: falls, the ledge rope, scree, squeeze, bad air, torch cells
+var dark: V3CaveDark                 # cave round 9: only what he can see is shown
+var marks: V3CaveMarks               # cave round 9: the old marks that glow in the dark, the ring of stones
+var life: V3CaveLife                 # cave round 9: crickets, eyes, drips, daylight at the mouth
 
 
 ## a cave point (local metres) in the world (x, z), and back
@@ -116,6 +119,15 @@ func setup(m: Node3D, p: Node) -> void:
 	deep = V3CaveDeep.new()
 	add_child(deep)
 	deep.setup(m, p, self)
+	dark = V3CaveDark.new()
+	add_child(dark)
+	dark.setup(m, self)
+	marks = V3CaveMarks.new()
+	add_child(marks)
+	marks.setup(m, p, self)
+	life = V3CaveLife.new()
+	add_child(life)
+	life.setup(m, self)
 
 
 func _cap() -> Vector2:
@@ -215,6 +227,9 @@ func lamps() -> Array:
 	for p in lamps_down:
 		# in the cave it is never dimmed by daylight outside (the same flag as the cave's own glow)
 		out.append([_y(p, 0.35), LAMP_COL * 1.3 * (play.camp.lamp_k() if play.get("camp") != null else 1.0), LAMP_R, 0.0, main.scatter.in_cave(p.x, p.y, 1.0)])
+	if marks != null and not spec().is_empty():
+		out.append_array(marks.lamps())
+		out.append_array(life.lamps())
 	return out
 
 
@@ -433,6 +448,8 @@ func markers() -> Array:
 			out.append({"title": "Hand lamp", "key": "lamp_%d" % i, "pos": _y(p, 0.9), "icon": "torch", "r": 3.0,
 				"items": [["TAKE LAMP", "lamp_take:%d" % i, true]]})
 	out.append_array(deep.markers())
+	if inside:
+		out.append_array(marks.markers())
 	return out
 
 
@@ -452,12 +469,14 @@ func press(id: String) -> String:
 		"cave_look_pit": return "A pit, %.1f m sheer, its floor lost in the dark. A rope tied off at the lip would get you down and back." % PIT_DEPTH
 		"lamp_set": return set_lamp()
 		"lamp_take": return take_lamp(int(a[1]) if a.size() > 1 else -1)
+		"cave_stone", "cave_stone_look", "cave_shaft", "cave_ring_look": return marks.press(id)
 	return deep.press(id)
 
 
 func journal() -> Dictionary:
 	var j := {"entered": entered_h >= 0.0, "pit": climbed, "crawl": play.kit.taken.has("cave_crawl") or play.kit.opened.has("cave_crawl")}
 	j.merge(deep.journal())
+	j.merge(marks.journal())
 	return j
 
 
@@ -465,7 +484,7 @@ func save_state() -> Dictionary:
 	var lp := []
 	for p in lamps_down:
 		lp.append([p.x, p.y])
-	return {"entered_h": entered_h, "rigged": rigged, "climbed": climbed, "lamps": lp, "deep": deep.save_state()}
+	return {"entered_h": entered_h, "rigged": rigged, "climbed": climbed, "lamps": lp, "deep": deep.save_state(), "marks": marks.save_state()}
 
 
 func load_state(d) -> void:
@@ -473,6 +492,7 @@ func load_state(d) -> void:
 		return
 	entered_h = float(d.get("entered_h", -1.0))
 	deep.load_state(d.get("deep", {}))
+	marks.load_state(d.get("marks", {}))
 	climbed = bool(d.get("climbed", false))
 	lamps_down.clear()
 	for e in d.get("lamps", []):

@@ -269,7 +269,7 @@ func _recruit() -> void:
 		for n in r.crew:
 			var c: Dictionary = r.crew[n]
 			var ord: String = play.crew.orders.get(n, "")
-			if not (c["state"] == "out" and kind == "rover" or c["state"] == "order" and ord in ["follow", "come"] or c["state"] == "camp" and c.get("v3", false)):
+			if not (c["state"] == "out" and kind == "rover" or c["state"] == "order" and (ord in ["follow", "come"] or kind == "rover" and (ord == "keep" or _rover_guard(n, ord))) or c["state"] == "camp" and c.get("v3", false)):
 				continue
 			if not c["node"].visible or play.crew.flown.has(n) or cb != null and cb.crew_down.has(n):
 				continue
@@ -282,6 +282,14 @@ func _recruit() -> void:
 			_w[n] = {"task": -1, "step": "", "t": 0.0, "mv": 0.0}
 	if kind == "foot" or _w.is_empty():
 		_w[""] = {"task": -1, "step": "", "t": 0.0, "mv": 0.0}
+
+
+## on the ring DISMOUNT puts round the rover (V3Crew.ring_rover): not a place he picked, so they come and help
+func _rover_guard(n: String, ord: String) -> bool:
+	if not (ord in ["goto", "station"]) or not play.crew._face_to.has(n):
+		return false
+	var h: Vector3 = play.crew._hold_at.get(n, Vector3.INF)
+	return absf(Vector2(h.x - rv().position.x, h.z - rv().position.z).length() - V3Crew.ROVER_RING) < 1.5
 
 
 # ------------------------------------------------------------------ reading the ground, fitting the camp on it

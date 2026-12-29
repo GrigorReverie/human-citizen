@@ -69,6 +69,7 @@ func _process(_d) -> bool:
 				for n in rv.crew:
 					rv.crew[n]["node"].global_position = rv.position + Vector3(randf_range(-6, 6), 0, 5 + randf_range(-1, 1))
 				main.play.crew.order("Sefu", "hold")
+				main.play.crew.ring_rover(["Rook", "Kaia"], rv.position, 0.0)      # as after DISMOUNT
 				rv.set_camp(true)
 				ok(rv.camp and cp.phase == "look", "set up camp: they start reading the ground")
 				mark["bunch"] = 99.0
@@ -81,7 +82,7 @@ func _process(_d) -> bool:
 			if k > 60:
 				mark["bunch"] = minf(mark["bunch"], _apart())
 			if k == 40:
-				ok(cp.phase == "up" and cp._w.size() == 4, "four at work (%s), the one he placed stays put" % str(cp._w.keys()))
+				ok(cp.phase == "up" and cp._w.size() == 4, "four at work, the dismount ring too (%s), the one he placed stays put" % str(cp._w.keys()))
 				ok(main.play.crew.orders.get("Sefu", "") == "hold", "Sefu still holds where he was put")
 				print("  fire ", cp.fire, " rover ", rv.position, " cost ", cp._best["cost"])
 			if k == 300:

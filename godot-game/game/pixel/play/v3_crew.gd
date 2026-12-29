@@ -119,6 +119,59 @@ func order(n: String, ord: String) -> String:
 	return line
 
 
+## ON ME (Grigor NOTE 12-26): "When I say on me, they should remain in the distance and relation to me but keep pace.
+## If I say on me again, they should come back to me on formation." Those he placed or told to hold keep their place
+## round him at his pace ("keep"); returns their names. None placed: the caller brings everyone into formation.
+func on_me_keep() -> Array:
+	var cp: Vector3 = main.captain.global_position
+	var out := []
+	for n in orders.keys():
+		if not (orders[n] in ["goto", "station", "hold"]) or flown.has(n) or _scan_job.has(n):
+			continue
+		var nd: Node3D = node_of(n)
+		if nd == null:
+			continue
+		var at: Vector3 = _hold_at.get(n, nd.global_position)
+		_rel[n] = Vector2(at.x - cp.x, at.z - cp.z)
+		_rel_a[n] = _rel_h.angle() if _rel_h != Vector2.ZERO else 0.0
+		orders[n] = "keep"
+		_queue.erase(n)
+		_then.erase(n)
+		_grp.erase(n)
+		_own.erase(n)
+		act[n] = "keeping their place round you"
+		out.append(n)
+	if not out.is_empty():
+		_say(out[0], "Keeping our spots round you.")
+	return out
+
+
+## the whole squad stepped out of the Burro (Grigor NOTE 12-26: "they should all dismount and do a 360 around the
+## rover at about 10 meter distance"): each takes a point of a ring round her, facing out, on guard
+const ROVER_RING := 10.0
+func ring_rover(names: Array, at: Vector3, heading: float) -> void:
+	var k := names.size()
+	for i in k:
+		var n: String = names[i]
+		var c: Dictionary = members().get(n, {})
+		if c.is_empty():
+			continue
+		var a := heading + TAU * float(i) / maxf(k, 1)
+		var out := Vector2(cos(a), sin(a))
+		var t := Vector2(at.x, at.z) + out * ROVER_RING
+		var q := _open_near(Vector3(t.x, main.ground.height_at(t.x, t.y), t.y))
+		c["state"] = "order"
+		orders[n] = "goto"
+		_hold_at[n] = q
+		_rel.erase(n)
+		_then[n] = "guard"
+		_queue.erase(n)
+		_own[n] = true
+		_grp.erase(n)
+		_face_to[n] = out
+		act[n] = "covering round the rover"
+
+
 func order_all(ord: String) -> String:
 	for n in members():
 		order(n, ord)
@@ -469,7 +522,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var goal: Vector3 = _hold_at.get(n, nd.global_position)
 	if _queue.has(n) and not (_queue[n] as Array).is_empty():
 		goal = (_queue[n] as Array)[0]
-	elif _rel.has(n) and cap.visible and ord in ["goto", "station"]:
+	elif _rel.has(n) and cap.visible and ord == "keep":
 		var w: Vector2 = Vector2(cap.global_position.x, cap.global_position.z) + rel_now(n)
 		goal = Vector3(w.x, 0, w.y)
 	match ord:
@@ -499,7 +552,8 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			if flown.has(n):
 				return
 	# in a fight the squad works by its tactic (V3Combat.crew_goal: cover by him, attack, flank, suppress)
-	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" and not (_own.has(n) and ord in ["goto", "station"]) else null
+	# HOLD (Grigor NOTE 12-26, always on offer) means hold in a fight too: they fight from where they stand
+	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" and ord != "hold" and not (_own.has(n) and ord in ["goto", "station"]) else null
 	# idle wander: he has stood about a while, no fight, no job, following or holding plainly
 	var idle: bool = fg == null and _still_t > WANDER_AFTER and (ord == "follow" or ord == "station" and not _own.has(n)) and _then.get(n, "hold") == "hold" \
 		and not act.get(n, "") in ["on guard here", "watching from here", "in cover", "covering the scan"] and (cb == null or not cb.in_fight())
@@ -534,12 +588,14 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		stop = 1.15
 	if ord in ["goto", "station"] and fg == null:
 		stop = STATION_SLACK
+	if ord == "keep" and fg == null:
+		stop = 0.9
 	if ord == "follow" and fg == null and _loose.has(n):
 		stop = 0.9                       # relaxed: near enough is fine, no shuffling to the exact spot; their drift (up to 1.8 m) still moves them
 	var cur: float = _mv.get(n, 0.0)
 	var dist := d.length()
 	var want := 0.0
-	var pace: bool = ord in ["follow", "come"] and fg == null and cap.visible and not idle
+	var pace: bool = ord in ["follow", "come", "keep"] and fg == null and cap.visible and not idle
 	if pace:
 		# keep his pace: his speed plus a catch-up for how far they are off their place, easing in as they reach it.
 		# Standing, they only set off once he has moved off a little (no shuffle on the spot); walking, they keep
@@ -968,6 +1024,11 @@ var _rel_want := Vector2.ZERO
 
 func set_rel(n: String, off: Vector2) -> void:
 	_rel[n] = off
+	# Grigor NOTE 12-26 "When I put a squad mate to a location, they should stay there until I say on me again": the
+	# spot is a place on the land now; the offset is kept for ON ME (then they keep that place round him, "keep")
+	var cp: Vector3 = main.captain.global_position
+	var t := Vector2(cp.x, cp.z) + off
+	_hold_at[n] = Vector3(t.x, main.ground.height_at(t.x, t.y), t.y)
 	_rel_a[n] = _rel_h.angle() if _rel_h != Vector2.ZERO else 0.0
 
 
