@@ -129,6 +129,13 @@ float ray_seg(vec3 o, vec3 d, vec3 a, vec3 b) {
 	return length(o + d * t - q);
 }
 
+// 12-29 start time: a browser copies every function into the place that calls it, so eight written-out calls (times the
+// ray march inside each) made the ground's shader so large that preparing it took minutes on the test computer.
+// The lists below are walked in one loop instead: the code is there once, the picture is the same.
+vec4 pick4(int i, vec4 a, vec4 b, vec4 c, vec4 d) {
+	return i < 2 ? (i < 1 ? a : b) : (i < 3 ? c : d);
+}
+
 float cap_shadow(vec3 p, vec4 c) {
 	if (c.w <= 0.0) {
 		return 0.0;
@@ -203,14 +210,13 @@ float pp_shadow(vec3 p) {
 	if (pp_side.w < 0.5) {
 		return 0.0;
 	}
-	float o = pp_one(p, pp0, pq0, 0.0);
-	o = max(o, pp_one(p, pp1, pq1, 1.0));
-	o = max(o, pp_one(p, pp2, pq2, 2.0));
-	o = max(o, pp_one(p, pp3, pq3, 3.0));
-	o = max(o, pp_one(p, pp4, pq4, 4.0));
-	o = max(o, pp_one(p, pp5, pq5, 5.0));
-	o = max(o, pp_one(p, pp6, pq6, 6.0));
-	o = max(o, pp_one(p, pp7, pq7, 7.0));
+	float o = 0.0;
+	for (int i = 0; i < 8; i++) {
+		vec4 a = i < 4 ? pick4(i, pp0, pp1, pp2, pp3) : pick4(i - 4, pp4, pp5, pp6, pp7);
+		if (a.w > 0.0) {
+			o = max(o, pp_one(p, a, i < 4 ? pick4(i, pq0, pq1, pq2, pq3) : pick4(i - 4, pq4, pq5, pq6, pq7), float(i)));
+		}
+	}
 	return o;
 }
 
@@ -367,21 +373,24 @@ float hf_march(vec3 wp, vec3 n, vec2 frag) {
 			// V3 (round 3): a wider light source, about 3 degrees (a soft desert sun through haze): the penumbra grows
 			// with the distance to the blocker, so contact shadows stay crisp and long shadows go soft at their tips
 			float ang = max(0.026, 1.1 * (hf_rect.z / float(textureSize(hf_top, 0).x)) / max(span.x, 1.5));
-			float s1 = hf_ray(p, normalize(L + (side + up) * ang), steps, sp2);
-			float s2 = hf_ray(p, normalize(L - (side + up) * ang), steps, sp2);
-			if (s1 != s2 || s1 != occ) {
-				// in the penumbra: the other diagonal, then an inner ring at half the angle, nine even steps
-				float s3 = hf_ray(p, normalize(L + (side - up) * ang), steps, sp2);
-				float s4 = hf_ray(p, normalize(L - (side - up) * ang), steps, sp2);
-				float h = ang * 0.5;
-				float s5 = hf_ray(p, normalize(L + side * h), steps, sp2);
-				float s6 = hf_ray(p, normalize(L - side * h), steps, sp2);
-				float s7 = hf_ray(p, normalize(L + up * h), steps, sp2);
-				float s8 = hf_ray(p, normalize(L - up * h), steps, sp2);
-				occ = smoothstep(0.0, 1.0, (occ + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8) / 9.0);
-			} else {
-				occ = smoothstep(0.0, 1.0, occ * 0.5 + (s1 + s2) * 0.25);
+			// the two diagonal rays; in the penumbra (they differ) the other diagonal, then an inner ring at half the
+			// angle, nine even steps
+			float h = ang * 0.5;
+			float s1 = 0.0;
+			float sum = occ;
+			float got = 1.0;
+			for (int k = 0; k < 8; k++) {
+				vec3 o = k < 4 ? (k < 2 ? side + up : side - up) * ang : (k < 6 ? side : up) * h;
+				float r = hf_ray(p, normalize(k % 2 == 0 ? L + o : L - o), steps, sp2);
+				sum += r;
+				got += 1.0;
+				if (k == 0) {
+					s1 = r;
+				} else if (k == 1 && r == s1 && s1 == occ) {
+					break;
+				}
 			}
+			occ = smoothstep(0.0, 1.0, got > 4.0 ? sum / 9.0 : occ * 0.5 + (sum - occ) * 0.25);
 		}
 	}
 	return occ;
@@ -472,18 +481,16 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 	if (ss_ship.w < 1.5) {
 		occ = max(occ, ssv);
 	}
-	occ = max(occ, cap_shadow(wp, cap0));
-	occ = max(occ, cap_shadow(wp, cap1));
-	occ = max(occ, cap_shadow(wp, cap2));
-	occ = max(occ, cap_shadow(wp, cap3));
-	occ = max(occ, cap_shadow(wp, cap4));
-	occ = max(occ, cap_shadow(wp, cap5));
-	occ = max(occ, cap_shadow(wp, cap6));
-	occ = max(occ, cap_shadow(wp, cap7));
+	for (int i = 0; i < 8; i++) {
+		occ = max(occ, cap_shadow(wp, i < 4 ? pick4(i, cap0, cap1, cap2, cap3) : pick4(i - 4, cap4, cap5, cap6, cap7)));
+	}
 	if (people > 0.5) {
 		occ = max(occ, pp_shadow(wp));
 	}
-	occ = max(occ, max(max(pole_sun(wp, pole0), pole_sun(wp, pole1)), max(pole_sun(wp, pole2), pole_sun(wp, pole3))));
+	bool poles = max(max(pole0.z, pole1.z), max(pole2.z, pole3.z)) > 0.0;
+	for (int i = 0; poles && i < 4; i++) {
+		occ = max(occ, pole_sun(wp, pick4(i, pole0, pole1, pole2, pole3)));
+	}
 	if (px_clean.x > 0.5) {
 		occ = smoothstep(0.3, 0.7, occ);       // clean look: one crisp shadow tone, like the reference art
 	}
@@ -527,8 +534,11 @@ float lamp_ray_n(vec3 p, vec3 to, float d, int steps, float skip_r) {
 	if (skip_r > 0.0) {
 		t_end = min(t_end, max(d * (1.0 - skip_r / max(length(to.xz), 0.001)), 0.0));
 	}
-	if (pole_hit(p, L, t_end, pole0) + pole_hit(p, L, t_end, pole1) + pole_hit(p, L, t_end, pole2) + pole_hit(p, L, t_end, pole3) > 0.5) {
-		return 0.0;
+	bool poles = max(max(pole0.z, pole1.z), max(pole2.z, pole3.z)) > 0.0;
+	for (int i = 0; poles && i < 4; i++) {
+		if (pole_hit(p, L, t_end, pick4(i, pole0, pole1, pole2, pole3)) > 0.5) {
+			return 0.0;
+		}
 	}
 	float e0 = 0.15;
 	float fs = float(steps);
@@ -587,27 +597,20 @@ vec3 lamp_light(vec3 wp, vec3 n) {
 	if (lamp_on.x < 0.5) {
 		return vec3(0.0);
 	}
-	vec3 sum = lamp_one(wp, n, lp0, ld0, lc0);
-	if (lamp_on.x > 1.5) {
-		sum += lamp_one(wp, n, lp1, ld1, lc1);
-	}
-	if (lamp_on.x > 2.5) {
-		sum += lamp_one(wp, n, lp2, ld2, lc2);
-	}
-	if (lamp_on.x > 3.5) {
-		sum += lamp_one(wp, n, lp3, ld3, lc3);
-	}
-	if (lamp_on.x > 4.5) {
-		sum += lamp_one(wp, n, lp4, ld4, lc4);
-		if (lamp_on.x > 5.5) {
-			sum += lamp_one(wp, n, lp5, ld5, lc5);
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 8; i++) {
+		if (lamp_on.x < float(i) + 0.5) {
+			break;
 		}
-		if (lamp_on.x > 6.5) {
-			sum += lamp_one(wp, n, lp6, ld6, lc6);
+		bool a = i < 4;
+		int k = a ? i : i - 4;
+		vec4 p = a ? pick4(k, lp0, lp1, lp2, lp3) : pick4(k, lp4, lp5, lp6, lp7);
+		if (dot(p.xyz - wp, p.xyz - wp) > p.w * p.w) {
+			continue;
 		}
-		if (lamp_on.x > 7.5) {
-			sum += lamp_one(wp, n, lp7, ld7, lc7);
-		}
+		sum += lamp_one(wp, n, p,
+			a ? pick4(k, ld0, ld1, ld2, ld3) : pick4(k, ld4, ld5, ld6, ld7),
+			a ? pick4(k, lc0, lc1, lc2, lc3) : pick4(k, lc4, lc5, lc6, lc7));
 	}
 	return sum;
 }
