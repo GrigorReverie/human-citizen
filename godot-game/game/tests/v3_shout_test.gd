@@ -60,7 +60,7 @@ func _process(_d):
 		440:
 			ok(sq.moment() == "ride", "by the rover (%s)" % sq.moment())
 			sq.shout_open()
-			ok(ids() == ["onme", "guard", "mount", "load"], "rover shouts: %s" % str(ids()))
+			ok(ids() == ["onme", "hold", "mount", "load", "guard"], "rover shouts (ON ME + HOLD always, 12-26): %s" % str(ids()))
 			if OS.get_cmdline_user_args().has("shot"):
 				pass
 				root.get_texture().get_image().save_png("/tmp/shout_ride.png")
@@ -69,7 +69,7 @@ func _process(_d):
 			main.play.body.wound = 0.5
 			ok(sq.moment() == "hurt", "hurt (%s)" % sq.moment())
 			sq.shout_open()
-			ok(ids() == ["fallback", "cover", "medic", "coverme"], "hurt shouts: %s" % str(ids()))
+			ok(ids() == ["onme", "hold", "medic", "cover"], "hurt shouts (ON ME + HOLD always, 12-26): %s" % str(ids()))
 			sq.shout = false
 			sq.do_shout("medic")
 			ok(main.play.roles.goal("Sefu") != null, "MEDIC: Sefu comes to patch him up")

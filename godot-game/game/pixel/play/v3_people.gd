@@ -70,7 +70,7 @@ const COLD := ["Not now.", "I have nothing for you.", "Keep walking."]
 const CLUES := [
 	{"id": "wreck", "place": "wreck", "who": ["Prospector", "Mechanic", "Drifter"], "text": "A hauler came down past the mesa, north-east. Follow the junk it shed. The crows know where."},
 	{"id": "cave", "place": "cave", "who": ["Prospector", "Settler", "Bartender"], "text": "There's a slot canyon in the red butte north of the flats, past the end of Halden's road. A line of cairns leads to it. Cold air comes out of it at dawn."},
-	{"id": "clearing", "place": "clearing", "who": ["Cargo hand", "Pad crew", "Drifter"], "text": "Follow the creek up east until the air turns cold. The trees open into a clearing big enough for your ship."},
+	{"id": "clearing", "place": "clearing", "who": ["Cargo hand", "Pad crew", "Drifter"], "text": "Follow the creek up, north-east, until the air turns cold. The trees open into a clearing big enough for your ship."},
 	{"id": "pool", "place": "pool", "who": ["Settler", "Watch guard", "Depot hand"], "text": "The creek ends in a seep pool out west. Grazers drink there at dusk."},
 	{"id": "scour", "place": "scour", "who": ["Watch guard", "Bartender", "Trader"], "text": "There's a Scour crew camped east of the crashed hauler, stripping it. They shoot at lights. Go quiet, or don't go."},
 	{"id": "survey3", "place": "cave", "who": ["Clerk", "Bartender", "Settler"], "text": "Before Halden there was a survey party. Went into Lowhollow with a case of instruments and never came out. Past the scree, they say. Take spare cells, and an air can."},

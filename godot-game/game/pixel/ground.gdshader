@@ -52,6 +52,9 @@ void vertex() {
 	wpos = w;
 	vec4 vp = VIEW_MATRIX * vec4(w, 1.0);
 	far = clamp((-vp.z - 40.0) / 900.0, 0.0, 1.0);
+	// in the walk-in cave the valley's ground is only the dark behind the picture: pushed back in depth (the view is
+	// flat-on, nothing moves), so the cave's sunken floors and pools, which lie below it, are not covered by it
+	vp.z -= 6.0 * smoothstep(0.3, 0.9, wi_t.y);
 	POSITION = PROJECTION_MATRIX * vp;
 }
 
