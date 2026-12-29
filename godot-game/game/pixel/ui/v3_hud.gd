@@ -395,7 +395,9 @@ func _input(e: InputEvent) -> void:
 			for b in bubbles:              # a tap lets held talk lines go (once they have been up long enough to read)
 				b["hold"] = false
 			_down(e.index, e.position)
+			_click(e.index, true)
 		else:
+			_click(e.index, false)
 			_up(e.index, e.position)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventScreenDrag:
@@ -411,7 +413,9 @@ func _input(e: InputEvent) -> void:
 			return
 		if e.pressed:
 			_down(MOUSE_ID, e.position)
+			_click(MOUSE_ID, true)
 		else:
+			_click(MOUSE_ID, false)
 			_up(MOUSE_ID, e.position)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseMotion:
@@ -422,6 +426,12 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		if device.is_open() and device.wheel(e.position, 1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0):
 			get_viewport().set_input_as_handled()
+
+
+## a finger on a button is heard (pixel/play/v3_sound.gd decides what clicks)
+func _click(i: int, down: bool) -> void:
+	if _touch.has(i) and main.play != null and main.play.sound != null:
+		main.play.sound.life.touch(String(_touch[i]["role"]), down, float(_touch[i]["moved"]))
 
 
 func _notification(what: int) -> void:
