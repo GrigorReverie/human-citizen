@@ -80,7 +80,7 @@ func _process(_d) -> bool:
 				ok(folk_out() == 0, "Halden is indoors (%d still out)" % folk_out())
 				ok(bolts >= 1 and bolts <= 6, "far thunder now and then (%d)" % bolts)
 				main.cs.weather = &"cold"
-			if f - t0 == 30 * 80 + 5:
+			if f - t0 == 30 * 80 + 12:                 # (people look at the wind three times a second)
 				ok(main.cs.weather == (&"wind" if st.rain_node.squall() > 0.5 else &"cold"), "a shiver set by somebody else is left alone")
 				main.cs.weather = &""
 				main.ui_device_press("t_storm=off")
