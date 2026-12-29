@@ -102,6 +102,7 @@ var _hb := {}                        # ship id -> [Image, size]: the baked top-d
 var feedback: FeedbackHook        # test builds: the NOTE button's picture + state (pixel/feedback.gd)
 var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
 var storm: V3Storm                    # the sandstorm (pixel/play/v3_storm.gd, 12-28; link wx=0 never)
+var welcome: V3Welcome                # the start screen, the first minutes, settings and help (pixel/ui/v3_welcome.gd, 12-29)
 var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.gd), live 3D like the flying Brask
 
 
@@ -109,6 +110,11 @@ var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.
 func _ready() -> void:
 	_read_opts()
 	var pre_save := PixelPlay.pre_load(opts, get_tree())   # a saved game fills at= / t= / rover_at= (pixel/play/play_save.gd)
+	var asked := opts.duplicate()
+	if not pre_save.loaded.is_empty():
+		for k in PlaySave.PLACING:
+			asked.erase(k)                 # the save's own places, not a photo link's
+	var fresh := V3Welcome.pre(opts, pre_save, get_tree())  # a new game: morning on the pad, the crew beside him
 	_setup_input()
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
@@ -295,6 +301,9 @@ func _ready() -> void:
 	storm = V3Storm.new()
 	add_child(storm)
 	storm.setup(self)
+	welcome = V3Welcome.new()             # start screen, first minutes, settings, help: last, so it hears touches first
+	add_child(welcome)
+	welcome.setup(self, fresh, get_tree(), asked)
 	call_deferred("_unstick_late")
 
 
@@ -2944,21 +2953,21 @@ const TIME_STOPS := [["Morning", 6.4], ["Noon", 12.5], ["Afternoon", 17.6], ["Du
 func ui_device_press(id: String) -> void:
 	if id.begins_with("t_time="):
 		hour = float(id.substr(7))
-		_you_open = ""
+		_you_open = "w_test"
 		return
 	if id.begins_with("c_alt="):
 		ui_press("alt_mode:" + id.substr(6))
-		_you_open = ""
+		_you_open = "w_test"
 		return
 	if id.begins_with("t_storm="):
 		if id.ends_with("off"):
 			storm.stop()
 		else:
 			storm.start(int(id.substr(8)), 150.0)      # a bit nearer than a real one: about 20 s
-		_you_open = ""
+		_you_open = "w_test"
 		return
 	if id in ["t_time", "c_alt", "t_storm"]:
-		_you_open = "" if _you_open == id else id
+		_you_open = "w_test" if _you_open == id else id
 		return
 	if id.begins_with("radio_"):
 		var n := id.trim_prefix("radio_")
@@ -2969,6 +2978,12 @@ func ui_device_press(id: String) -> void:
 		return
 	var pl = get("play")
 	match id:
+		"w_settings":
+			welcome.open("settings")
+		"w_help":
+			welcome.open("help")
+		"w_test":
+			_you_open = "" if _you_open == "w_test" else "w_test"
 		"p_sound":
 			if pl:
 				pl.press("unmute" if pl.status().get("muted", false) else "mute")

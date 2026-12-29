@@ -79,8 +79,10 @@ func layout() -> void:
 	var my := maxf(sy - step, top + step)
 	var iy := my - step
 	# design system: no small sub-lines (nothing under 10 pt): MODE shows the mode itself, ITEMS just its name
-	btns.append({"id": "mode", "c": Vector2(x, my), "r": r, "label": {"relaxed": "RELAX"}.get(_mode_now(), _mode_now().to_upper()), "sub": ""})
-	btns.append({"id": "items", "c": Vector2(x, iy), "r": r, "label": "ITEMS", "sub": ""})
+	if hud.got("mode"):
+		btns.append({"id": "mode", "c": Vector2(x, my), "r": r, "label": {"relaxed": "RELAX"}.get(_mode_now(), _mode_now().to_upper()), "sub": ""})
+	if hud.got("items"):
+		btns.append({"id": "items", "c": Vector2(x, iy), "r": r, "label": "ITEMS", "sub": ""})
 
 
 func hit(p: Vector2) -> String:

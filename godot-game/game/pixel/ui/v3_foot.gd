@@ -85,7 +85,7 @@ func layout() -> void:
 		return
 	var pt := V3Style.unit
 	var vs: Vector2 = hud.vsize()
-	sw_r = pt * 19
+	sw_r = pt * 19 if hud.got("extras") or not chill() else 0.0
 	sw_c = Vector2(pt * 30, vs.y - hud.safe_bottom - pt * 14 - sw_r)
 	if chill():
 		cat = ""

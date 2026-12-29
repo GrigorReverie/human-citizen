@@ -95,7 +95,7 @@ func shown() -> bool:
 	var m = hud.main
 	if crew() == null or m.flight.phase != "ground" or not m.captain.visible:
 		return false
-	if hud.device.is_open():
+	if hud.device.is_open() or not hud.got("squad"):
 		return false
 	for e in crew().squad():
 		if not bool(e.get("in_rover", false)):

@@ -188,6 +188,12 @@ func _process(delta: float) -> void:
 	canvas.queue_redraw()
 
 
+## first minutes (pixel/ui/v3_welcome.gd): a new player's buttons come one at a time, when they are first useful
+func got(id: String) -> bool:
+	var w = main.get("welcome") if main else null
+	return w == null or w.got(id)
+
+
 ## the buttons on screen this frame (positions in game px)
 func _exit_tree() -> void:
 	if not is_equal_approx(Engine.time_scale, 1.0):
@@ -201,13 +207,17 @@ func _layout() -> void:
 	var vs := vsize()
 	var pt := V3Style.unit
 	# the wrist device button (top left)
-	_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
+	if got("device"):
+		_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
 	if ring_open or device.is_open() or (squad != null and squad.cmd):
 		return
 	# photo: a faint camera top right, one tap hides the HUD for the picture (Grigor 12-23: not behind a menu)
 	# under the test page's NOTE button (Grigor NOTE 12-24 15:07Z: "hidden by the notes button. Move it down a bit")
-	_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 66), "r": pt * 15, "icon": "camera"})
+	if got("extras"):
+		_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 66), "r": pt * 15, "icon": "camera"})
 	var acts: Array = main.ui_actions() if main.has_method("ui_actions") else []
+	if not got("ride"):
+		acts = acts.filter(func(a): return not a["id"] in ["fly", "r_drive"])
 	var main_r := pt * 33
 	var mc := Vector2(vs.x - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
 	var first := true
