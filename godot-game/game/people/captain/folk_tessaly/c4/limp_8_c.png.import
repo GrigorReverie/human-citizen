@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://c5b3yveprmy4u"
+path="res://.godot/imported/limp_8_c.png-88ec2e4a1e29dbedc1545d427002c921.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/c4/limp_8_c.png"
+dest_files=["res://.godot/imported/limp_8_c.png-88ec2e4a1e29dbedc1545d427002c921.ctex"]
 
 [params]
 

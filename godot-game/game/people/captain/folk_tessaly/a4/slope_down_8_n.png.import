@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://7lccetu5es0k"
+path="res://.godot/imported/slope_down_8_n.png-16f7f736e632ede628f85d7fdf7c7c75.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/a4/slope_down_8_n.png"
+dest_files=["res://.godot/imported/slope_down_8_n.png-16f7f736e632ede628f85d7fdf7c7c75.ctex"]
 
 [params]
 

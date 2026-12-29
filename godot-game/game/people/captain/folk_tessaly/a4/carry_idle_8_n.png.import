@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cwiatgvcppovl"
+path="res://.godot/imported/carry_idle_8_n.png-f6177c2cb7ce29b3cfb3d11f2186a48a.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/a4/carry_idle_8_n.png"
+dest_files=["res://.godot/imported/carry_idle_8_n.png-f6177c2cb7ce29b3cfb3d11f2186a48a.ctex"]
 
 [params]
 

@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dq7omf1ib8sdj"
+path="res://.godot/imported/drink_8_n.png-a436e20d0bd1990812334e854a3b0426.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/c2/drink_8_n.png"
+dest_files=["res://.godot/imported/drink_8_n.png-a436e20d0bd1990812334e854a3b0426.ctex"]
 
 [params]
 

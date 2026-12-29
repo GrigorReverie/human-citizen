@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dagwmivprpl2n"
+path="res://.godot/imported/wave_8_n.png-c3a1c65396c14fb2128fcab03e74a7f8.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/a4/wave_8_n.png"
+dest_files=["res://.godot/imported/wave_8_n.png-c3a1c65396c14fb2128fcab03e74a7f8.ctex"]
 
 [params]
 

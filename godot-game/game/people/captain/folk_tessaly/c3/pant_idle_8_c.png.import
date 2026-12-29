@@ -2,10 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cf1uycekmeul6"
+path="res://.godot/imported/pant_idle_8_c.png-94c7ef9ce49f076da67e21efcdce840a.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://people/captain/folk_tessaly/c3/pant_idle_8_c.png"
+dest_files=["res://.godot/imported/pant_idle_8_c.png-94c7ef9ce49f076da67e21efcdce840a.ctex"]
 
 [params]
 

@@ -1,3 +1,4 @@
+import os
 # ---- the pieces. each takes a person + colours, drapes itself over what is already worn
 LEG = THIGH + SHIN
 def ARMS(b): return b.startswith(UARM + LARM)
@@ -230,12 +231,13 @@ def staff(p, side=-1):
     q = J(p, 'wrist.' + ('L' if side > 0 else 'R'), 1) + Vector((.03 * side, -.05, 0)); o = cyl('staff', .013, 1.55, mat('stf', (.40, .28, .18), .8), 12); o.matrix_world = Matrix.Translation((q.x, q.y, .775)); add(p, o)
     h = cyl('stc', .018, .09, mat('stb', (.62, .46, .24), .35, .8), 12); h.matrix_world = Matrix.Translation((q.x, q.y, 1.53)); add(p, h)
 def carrier(p, col=(.30, .47, .47)):
-    """water carrier's back frame: two upright tanks, tap at the hip"""
+    """water carrier's back frame: two upright tanks, tap at the hip. TANKIN = metres nearer the back, for the moves that round it (sitting, falling)"""
+    y = .24 - float(os.environ.get('TANKIN', 0))
     m = mat('car', col, .4, .3); fr = mat('caf', (.22, .20, .18), .6, .4); br = mat('cab', (.62, .46, .24), .35, .8)
     for k in (-1, 1):
-        at(p, cyl('tank%d' % k, .075, .40, m, 24), 'spine03', (.082 * k, .24, -.06)); at(p, ball('tkt%d' % k, .075, m, (1, 1, .5)), 'spine03', (.082 * k, .24, .14)); at(p, cyl('cap%d' % k, .022, .05, br, 12), 'spine03', (.082 * k, .24, .19))
-        for z in (-.17, .06): at(p, torus('bnd%d%d' % (k, z * 100), .077, .007, br), 'spine03', (.082 * k, .24, z))
-    at(p, box('frm', (.26, .03, .46), fr, .01), 'spine03', (0, .165, -.06))
+        at(p, cyl('tank%d' % k, .075, .40, m, 24), 'spine03', (.082 * k, y, -.06)); at(p, ball('tkt%d' % k, .075, m, (1, 1, .5)), 'spine03', (.082 * k, y, .14)); at(p, cyl('cap%d' % k, .022, .05, br, 12), 'spine03', (.082 * k, y, .19))
+        for z in (-.17, .06): at(p, torus('bnd%d%d' % (k, z * 100), .077, .007, br), 'spine03', (.082 * k, y, z))
+    at(p, box('frm', (.26, .03, .46), fr, .01), 'spine03', (0, y - .075, -.06))
 def patch(p, col, bone, off, size=(.10, .012, .09), rot=(0, 0, 0)):
     at(p, box('pat', size, cloth('pat', col, dust=.3), .004), bone, off, rot)
 def bun(p, hc):
