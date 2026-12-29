@@ -294,6 +294,12 @@ static func _folk_here(w: String) -> bool:
 	return _folk_in[w]
 
 
+## the packs arrive in any order: a look's extra moves can be here before the pack that holds the look itself and its list
+## of sheets (12-29: "Parse JSON failed" at the start, and those people then never got their extra moves). Wait for it
+static func _list_here(at: String) -> bool:
+	return FileAccess.file_exists(at + "sprites.json")
+
+
 ## what else townsfolk do in their own clothes (Grigor 12-29: whatever happens to him happens to them too): wade, swim,
 ## sink in mud, shiver, lean into wind and rain, run. One more small pack per look, fetched when any of it comes near
 static func _folk_moves(w: String) -> void:
@@ -307,6 +313,9 @@ static func _folk_moves(w: String) -> void:
 			_water_in[w] = true
 		elif OutfitPack.state(pk) != "ok":
 			_folk_next[pk] = now + 1000
+		return
+	if not _list_here(at):
+		_folk_next[pk] = now + 1000
 		return
 	_water_in[w] = true
 	var all = JSON.parse_string(FileAccess.get_file_as_string(at + "sprites.json"))
@@ -416,6 +425,8 @@ func _extra_check() -> void:
 
 ## the pack's moves into the sheet table; true once they are there (or there are none in this build)
 static func _extra_take(pack: String, dir: String, list: Array) -> bool:
+	if not _list_here(DIR + dir):
+		return not OS.has_feature("web")
 	var all = JSON.parse_string(FileAccess.get_file_as_string(DIR + dir + "sprites.json"))
 	if not (all is Dictionary):
 		return true
@@ -445,6 +456,8 @@ static func _storm_check(o: String) -> void:
 		if not OS.has_feature("web"):
 			_water_in[key] = true               # not drawn for this look: don't ask again
 		return
+	if not _list_here(at):
+		return
 	_water_in[key] = true
 	var all = JSON.parse_string(FileAccess.get_file_as_string(at + "sprites.json"))
 	if all is Dictionary:
@@ -462,6 +475,8 @@ static func _water_check(o: String) -> void:
 	if not OutfitPack.fetch("captain_water" if o == "" else "water_" + o, at + "swim_8_c.png"):
 		if not OS.has_feature("web"):
 			_water_in[o] = true                 # not drawn for this look: don't ask again
+		return
+	if not _list_here(at):
 		return
 	_water_in[o] = true
 	var all = JSON.parse_string(FileAccess.get_file_as_string(at + "sprites.json"))
