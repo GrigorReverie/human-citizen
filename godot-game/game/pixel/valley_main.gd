@@ -421,6 +421,8 @@ func _stream() -> void:
 		if pieces.mats.has(fa):
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("lod_tree", 1.0)
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("tree_true", 0.0 if opts.get("tlight", "1") == "0" else 1.0)
+	if pieces.mats.has("town"):
+		(pieces.mats["town"] as ShaderMaterial).set_shader_parameter("true_depth", 0.0 if opts.get("tdepth", "1") == "0" else 1.0)
 	RenderingServer.global_shader_parameter_set("px_focus", Vector4(fc.x, ground.height_at(fc.x, fc.y), fc.y, float(opts.get("fread", "1"))))
 	ground.follow(fc, view)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)

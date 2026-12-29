@@ -7,6 +7,7 @@ extends Node3D
 
 const SHADER := preload("res://pixel/piece.gdshader")
 const SHADER_CUT := preload("res://pixel/piece_cut.gdshader")     # walk-in cutaway pictures (true per-pixel depth)
+const SHADER_TOWN := preload("res://pixel/piece_town.gdshader")   # 12-29: per-pixel depth (doorway over people)
 const COS_P := 0.81915
 const SHIP_HEIGHT := preload("res://pixel/ship_height.gdshader")
 
@@ -79,7 +80,7 @@ func _init() -> void:
 		lib["atlases"].merge(mu["atlases"], true)
 	for a in lib["atlases"]:
 		var m := ShaderMaterial.new()
-		m.shader = SHADER_CUT if str(a).ends_with("_cut") else SHADER
+		m.shader = SHADER_CUT if str(a).ends_with("_cut") else (SHADER_TOWN if str(a) == "town" else SHADER)
 		mats[a] = m          # (its pictures are loaded when a batch first uses them: _need)
 	_quad = QuadMesh.new()
 	_quad.size = Vector2(1, 1)
@@ -122,7 +123,7 @@ func add_lib(path: String) -> void:
 		m.shader = SHADER
 		var like: ShaderMaterial = null
 		for o in mats.values():
-			if o.shader == SHADER:
+			if o.shader == SHADER or o.shader == SHADER_TOWN:
 				like = o
 				break
 		if like != null:
