@@ -795,13 +795,17 @@ func _go(n: String, w: Dictionary, to: Vector2, speed: float, delta: float) -> b
 		d = _round(n, here, d)
 	var spd: float = w["mv"]
 	var moved := false
-	for turn in [0.0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2]:
+	# round something solid they keep to the side they began on (turning back each step, Kaia stood in the fire ring)
+	var side: float = w.get("side", 1.0)
+	for turn in [0.0, 0.7 * side, 1.4 * side, -0.7 * side, -1.4 * side, 2.2 * side, -2.2 * side]:
 		var dd := d.normalized().rotated(turn)
 		var np := p + Vector3(dd.x, 0, dd.y) * minf(spd * delta, maxf(d.length(), 0.01)) + Vector3(sep.x, 0, sep.y) * delta
 		if (main.walk_open(np) or left.length() < 0.8) and _room(n, p, np, 0.45 if squeeze else 0.9):
 			p = np
 			cs.facing = V3Crew._turn(cs.facing, dd, delta)
 			moved = true
+			if turn != 0.0:
+				w["side"] = signf(turn)
 			break
 	# nowhere to step without walking into somebody: wait for them to pass
 	if not moved:
