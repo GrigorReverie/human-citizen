@@ -32,6 +32,10 @@ var stay_low := false
 ## "I want a way to get to the back and press a button to open the ramp": he opened it / he shut it, from outside
 var ramp_want := false
 var ramp_shut := false
+## her paint, and the paints that are his (Grigor 12-30: "Default should be factory"; the others "I can later earn or purchase
+## at stores": those call unlock_paint)
+var paint := "factory"
+var paints: Array = ["factory", "sand"]
 var tool := "gun"
 var light_on := false
 var aim := PI                        # where the barrel points, and where he wants it (world)
@@ -89,6 +93,7 @@ func _ready() -> void:
 	aim_want = heading
 	low = 1.0
 	(_blob.mesh as QuadMesh).size = Vector2(9.0, 6.0)
+	paint_from({"paint": main.opts.get("rover_paint", "factory"), "paints": str(main.opts.get("rover_paints", "")).split(",", false)})
 	for i in _lamps.size():
 		var side := -1.0 if i == 0 else 1.0
 		_lamps[i].transform = Transform3D(Basis.looking_at(Vector3(1.0, -0.12, 0.08 * side).normalized(), Vector3.UP), Vector3(4.0, 1.7, 0.8 * side))
@@ -103,6 +108,42 @@ func _ready() -> void:
 	_spot.color = Color(0.93, 0.96, 1.0)
 	_spot.top_level = true
 	add_child(_spot)
+
+
+# ------------------------------------------------------------------ paint
+## put one of his paints on her. False when it isn't his
+func set_paint(id: String) -> bool:
+	if not paints.has(id):
+		return false
+	paint = id
+	(sprite as OutriderSprite).set_paint(id)
+	return true
+
+
+## a store or a reward hands him a paint
+func unlock_paint(id: String) -> void:
+	if OutriderSprite.PAINTS.has(id) and not paints.has(id):
+		paints.append(id)
+
+
+## what a saved game (or the link: rover_paint=, rover_paints=night,moss) says
+func paint_from(d: Dictionary) -> void:
+	for p in d.get("paints", []):
+		unlock_paint(str(p))
+	var id := str(d.get("paint", "factory"))
+	paint = id if paints.has(id) else "factory"
+	(sprite as OutriderSprite).set_paint(paint, true)
+
+
+## the paint list (V3Hud.open_stack): the one she wears, his others, and the ones still locked
+func paint_rows() -> Array:
+	var rows := []
+	for id in OutriderSprite.PAINTS:
+		var p: Dictionary = OutriderSprite.PAINTS[id]
+		var his: bool = paints.has(id)
+		rows.append({"id": "r_paint:" + id, "label": p["name"], "swatch": p["see"], "locked": not his, "tone": "fine" if id == paint else "",
+			"value": "On her now" if id == paint else "Yours" if his else "Locked"})
+	return rows
 
 
 # ------------------------------------------------------------------ how she sits, turns and settles

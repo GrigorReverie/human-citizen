@@ -252,6 +252,8 @@ func state() -> Dictionary:
 		if main.get("_rover_hold") != null:         # riding in the flying Brask's hold: saved where she took off
 			rp = main._ship_at + main._rover_hold[0]
 		d["rover"] = {"x": rp.x, "z": rp.z, "h": rv.heading}
+		if rv is OutriderRover:
+			d["rover"].merge({"paint": rv.paint, "paints": rv.paints})
 	return d
 
 

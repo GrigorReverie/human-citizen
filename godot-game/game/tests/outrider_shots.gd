@@ -65,6 +65,34 @@ func _process(_d) -> bool:
 				k += 1
 			if f == 660:
 				quit()
+		"paint":                                            # beside the Brask (ship=brask), every paint; then the ring and the list
+			if f == 60:
+				rv.position = main._ship_at + Vector3(-14, 0, 17)
+				rv.position.y = main.ground.height_at(rv.position.x, rv.position.z)
+				rv.heading = PI * 1.1
+				rv.aim = rv.heading
+				rv.aim_want = rv.aim
+				main.captain.position = rv.position + Vector3(-3.6, 0, 3.6)
+				main.rig.target = rv
+				main.rig.size = float(OS.get_environment("ZOOM")) if OS.get_environment("ZOOM") != "" else 30.0
+				for id in OutriderSprite.PAINTS:
+					rv.unlock_paint(id)
+			if f in [90, 135, 180, 225, 270]:
+				if f > 90:
+					snap(rv.paint)
+				rv.set_paint(OutriderSprite.PAINTS.keys()[(f - 90) / 45])
+			if f == 315:
+				snap(rv.paint)
+				rv.paints = ["factory", "sand"]
+				rv.set_paint("sand")
+				main.hud.open_ring("rover")
+			if f == 360:
+				snap("ring")
+				main.hud.close_ring()
+				main.ui_press("r_paint")
+			if f == 405:
+				snap("list")
+				quit()
 		"stance":                                           # tall, then low, on the same spot
 			if f == 60:
 				rv.get_in(true)

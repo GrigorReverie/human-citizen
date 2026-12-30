@@ -52,6 +52,9 @@ func pre_load(opts: Dictionary, in_test: bool) -> bool:
 	if r.has("x"):
 		opts["rover_at"] = "%f,%f" % [float(r["x"]), float(r["z"])]
 		opts["rover_h"] = str(float(r.get("h", PI)))
+	if not opts.has("rover_paint"):
+		opts["rover_paint"] = str(r.get("paint", "factory"))
+		opts["rover_paints"] = ",".join(PackedStringArray(r.get("paints", [])))
 	return true
 
 

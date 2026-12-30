@@ -79,7 +79,8 @@ var _marks_drawn: Array = []         # [key, screen pos, r] of floating icons th
 ## pops up with all the options is right in the middle and it's scrollable"; V1 had it as pSTK). Things in reach whose
 ## marks land within STACK_PT of each other fold into one mark with a count; a tap opens the STACK list: a sheet in the
 ## middle of the screen, one clear row per thing (icon, name, state), dragged to scroll when it holds more than fits.
-## Shared: anyone can open it with open_stack(title, entries) (entry: key, label, icon, tone fine|worn|bad, value, id).
+## Shared: anyone can open it with open_stack(title, entries) (entry: key, label, icon, tone fine|worn|bad, value, id;
+## swatch: [main, detail] = two paint colours in place of the icon; locked: true = shown dim, a tap presses it but the list stays).
 const STACK_PT := 30.0
 const STACK_ROW := 52.0                # pt per row (the tap target is the whole row, 44 pt at least)
 var stack_open := false
@@ -2180,6 +2181,14 @@ func _stack_max_scroll() -> float:
 	return maxf(0.0, stack_rows.size() * V3Style.pt(STACK_ROW) - rr.size.y)
 
 
+## a paint: its panel colour with a stripe of its detail colour
+func _draw_swatch(c, at: Vector2, cols: Array, al: float) -> void:
+	var pt := V3Style.pt(1)
+	var r := Rect2(at - Vector2(12, 12) * pt, Vector2(24, 24) * pt)
+	V3Style.panel(c, r, V3Style.a(cols[0], al), V3Style.a(V3Style.HAIRLINE, al), 6)
+	c.draw_rect(Rect2(r.position + Vector2(1, 15) * pt, Vector2(22, 4) * pt), V3Style.a(cols[1], al))
+
+
 ## which row a screen point is on (-1 none)
 func stack_row_at(p: Vector2) -> int:
 	var rr: Rect2 = stack_rects()["rows"]
@@ -2198,7 +2207,8 @@ func _stack_tap(p: Vector2) -> void:
 	if i < 0:
 		return
 	var e: Dictionary = stack_rows[i]
-	close_stack()
+	if not bool(e.get("locked", false)):
+		close_stack()
 	if e.has("id"):
 		main.ui_press(String(e["id"]))
 	elif String(e.get("key", "")) != "":
@@ -2249,7 +2259,12 @@ func _draw_stack(c) -> void:
 		var edge := _tone_col(tone) if tone != "" else V3Style.HAIRLINE
 		V3Style.panel(c, vis.grow_individual(0, 0, 0, 0), V3Style.a(V3Style.GLASS, 0.9 * ra), V3Style.a(edge, 0.9 * ra), 8)
 		var ic := row.position + Vector2(pt * 22, row.size.y * 0.5)
-		V3Style.icon(c, _mark_icon(String(e.get("icon", "more"))), ic, 16, V3Style.a(V3Style.AMBER, ra))
+		if e.has("swatch"):
+			_draw_swatch(c, ic, e["swatch"], ra * (0.55 if e.get("locked", false) else 1.0))
+		else:
+			V3Style.icon(c, _mark_icon(String(e.get("icon", "more"))), ic, 16, V3Style.a(V3Style.AMBER, ra))
+		if e.get("locked", false):
+			V3Style.icon(c, "lock", Vector2(row.end.x - pt * 18, row.get_center().y), 14, V3Style.a(V3Style.DIM_TEXT, ra))
 		if tone != "":
 			c.draw_circle(Vector2(row.end.x - pt * 16, row.get_center().y), pt * 4, V3Style.a(_tone_col(tone), ra))
 		words.append([e, row, ra])
@@ -2271,7 +2286,7 @@ func _draw_stack(c) -> void:
 		var ly := row.get_center().y + (pt * 4.5 if val == "" else -pt * 1.5)
 		var lb := String(e.get("label", ""))
 		if V3Style.caps_width(lb, 12, 600) <= tw:
-			V3Style.caps(c, Vector2(tx, ly), lb, 12, V3Style.a(V3Style.TEXT, ra), HORIZONTAL_ALIGNMENT_LEFT, tw, 600)
+			V3Style.caps(c, Vector2(tx, ly), lb, 12, V3Style.a(V3Style.DIM_TEXT if e.get("locked", false) else V3Style.TEXT, ra), HORIZONTAL_ALIGNMENT_LEFT, tw, 600)
 		else:
 			V3Style.caps_fit(c, Vector2(tx, ly), lb, 12, V3Style.a(V3Style.TEXT, ra), tw, 600)
 		if val != "":

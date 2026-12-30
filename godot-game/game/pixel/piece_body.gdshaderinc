@@ -39,6 +39,20 @@ varying float edge_k;       // 12-25: 1 inside the height buffer's square, 0 at 
 // baked height map starts at. Light and depth come from the vehicle's own spot, the same for every piece.
 uniform vec3 rig_at = vec3(0.0);
 uniform float lamp_k = 1.0;           // her lamps: 1 on, 0 off
+// her paint (OutriderSprite.PAINTS): the baked white panels and orange details take these; glass, metal, rubber and lamps
+// keep their own colours. paint_on 0 = factory, the pictures as they are
+uniform float paint_on = 0.0;
+uniform vec3 paint_main = vec3(1.0);
+uniform vec3 paint_acc = vec3(1.0);
+vec3 rig_paint(vec3 c) {
+	float mx = max(c.r, max(c.g, c.b));
+	float sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 0.004);
+	float l = dot(c, vec3(0.3, 0.59, 0.11));
+	float k = clamp((l - 0.463) / 0.176, 0.0, 1.0) * clamp((0.24 - sat) / 0.08, 0.0, 1.0);
+	k *= (c.r >= c.b - 0.024 || sat < 0.09) ? 1.0 : 0.0;
+	vec3 o = mix(c, min(l * 1.08 * paint_main, vec3(1.0)), k);
+	return c.r > c.b * 1.8 && c.r > 0.431 && c.g < c.r * 0.78 ? mx * paint_acc : o;
+}
 varying float rig_dh;
 varying float rig_y0;
 #endif
@@ -286,6 +300,11 @@ void fragment() {
 		DEPTH = clamp(FRAGCOORD.z + (cl_d.z / cl_d.w - cq_d.z / cq_d.w) * DEPTH_K, 0.0, 1.0);
 	} else {
 		DEPTH = FRAGCOORD.z;
+	}
+#endif
+#ifdef RIG
+	if (paint_on > 0.0 && rig_y0 != 0.0) {          // (the wheels stand on 0: their rims stay bare)
+		c.rgb = mix(c.rgb, rig_paint(c.rgb), paint_on);
 	}
 #endif
 	vec3 albedo = c.rgb * (1.0 - 0.22 * crushed);      // run-over plants: bruised, a little darker

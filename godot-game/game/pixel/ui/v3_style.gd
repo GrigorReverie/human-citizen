@@ -269,6 +269,8 @@ const ICONS := {
 	"wreck": [["L", Vector2(1, 12), Vector2(4, 8), Vector2(7, 10), Vector2(9, 5), Vector2(13, 3)], ["L", Vector2(9, 5), Vector2(11, 9)], ["R", 2, 13, 11, 1], ["D", 12, 1, 0.8]],
 	"water": [["L", Vector2(0, 5), Vector2(3, 3), Vector2(7, 5), Vector2(11, 3), Vector2(14, 5)], ["L", Vector2(0, 10), Vector2(3, 8), Vector2(7, 10), Vector2(11, 8), Vector2(14, 10)]],
 	"tree": [["L", Vector2(7, 0), Vector2(12, 8), Vector2(2, 8), Vector2(7, 0)], ["L", Vector2(7, 4), Vector2(13, 12), Vector2(1, 12), Vector2(7, 4)], ["L", Vector2(7, 12), Vector2(7, 14)]],
+	"lock": [["R", 2, 6, 11, 8], ["L", Vector2(4, 6), Vector2(4, 3), Vector2(6, 1), Vector2(8, 1), Vector2(10, 3), Vector2(10, 6)]],
+	"paint": [["R", 1, 1, 10, 4], ["L", Vector2(11, 3), Vector2(13, 3), Vector2(13, 7), Vector2(6, 7), Vector2(6, 9)], ["R", 5, 9, 3, 5]],
 	"sun": [["C", 7, 7, 3.2], ["L", Vector2(7, 0), Vector2(7, 2)], ["L", Vector2(7, 12), Vector2(7, 14)], ["L", Vector2(0, 7), Vector2(2, 7)], ["L", Vector2(12, 7), Vector2(14, 7)],
 			["L", Vector2(2, 2), Vector2(3, 3)], ["L", Vector2(11, 11), Vector2(12, 12)], ["L", Vector2(12, 2), Vector2(11, 3)], ["L", Vector2(2, 12), Vector2(3, 11)]],
 	"water_can": [["L", Vector2(4, 1), Vector2(10, 1)], ["L", Vector2(3, 3), Vector2(11, 3), Vector2(11, 13), Vector2(3, 13), Vector2(3, 3)], ["R", 5, 7, 4, 4]],

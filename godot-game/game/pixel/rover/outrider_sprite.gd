@@ -24,6 +24,17 @@ const ARM_Z := 1.68
 const WHEEL_Z := 2.1
 const ARM_A := [-40.0, -14.0, 12.0] # the angles the arm is drawn at
 const RAMP_N := 6
+## Her paints (Grigor 12-30: "different paint schemes ... ones I can later earn or purchase"; "Default should be factory").
+## main, acc: what the white panels and the orange details are multiplied by (rig_paint in piece_body.gdshaderinc); no new
+## pictures. see: the two colours on the list
+const PAINTS := {
+	"factory": {"name": "Factory", "main": Color(1, 1, 1), "acc": Color(1, 1, 1), "see": [Color("e6e2d9"), Color("e0702a")]},
+	"sand": {"name": "Sand", "main": Color(1.0, 0.84, 0.56), "acc": Color(0.86, 0.82, 0.72), "see": [Color("d9b67a"), Color("c9bfa6")]},
+	"night": {"name": "Night grey", "main": Color(0.33, 0.38, 0.46), "acc": Color(0.93, 0.62, 0.2), "see": [Color("4b5768"), Color("dc9230")]},
+	"canyon": {"name": "Canyon red", "main": Color(0.80, 0.43, 0.30), "acc": Color(0.95, 0.90, 0.80), "see": [Color("b5613f"), Color("e4d8c0")]},
+	"moss": {"name": "Moss green", "main": Color(0.52, 0.58, 0.40), "acc": Color(0.93, 0.80, 0.42), "see": [Color("76835a"), Color("dcbd63")]},
+}
+const PAINT_S := 0.9                 # s a new paint takes to come over her
 
 # what the rover says (set before pose())
 var heading := 0.0
@@ -39,6 +50,9 @@ var turret := 0.0                   # world heading of the gun
 var tool := "gun"
 var kick := 0.0
 var lamps := 0.0
+var paint := "factory"
+var _pk := [0.0, Color.WHITE, Color.WHITE]          # the paint on her now: how much, panels, details
+var _ptw: Tween
 var pieces: PixelPieces
 var ghost := false
 var hd_pack := "rover_hd"
@@ -113,6 +127,35 @@ func _use(hd: bool) -> void:
 		if m != null:
 			m.set_shader_parameter("col", load(b + "_col.png"))
 			m.set_shader_parameter("nh", load(b + "_nh.png"))
+
+
+## put a paint on; `now` = already on her (a loaded game)
+func set_paint(id: String, now := false) -> void:
+	if not PAINTS.has(id):
+		id = "factory"
+	paint = id
+	var p: Dictionary = PAINTS[id]
+	var from := _pk.duplicate()
+	var to := [0.0 if id == "factory" else 1.0, p["main"], p["acc"]]
+	if id == "factory":                               # (it leaves in its own colours)
+		to = [0.0, from[1], from[2]]
+	elif float(from[0]) <= 0.0:
+		from = [0.0, to[1], to[2]]
+	if _ptw != null:
+		_ptw.kill()
+	if now or not is_inside_tree():
+		_paint_at(1.0, from, to)
+		return
+	_ptw = create_tween()
+	_ptw.tween_method(_paint_at.bind(from, to), 0.0, 1.0, PAINT_S)
+
+
+func _paint_at(k: float, from: Array, to: Array) -> void:
+	k = smooth(k)
+	_pk = [lerpf(from[0], to[0], k), (from[1] as Color).lerp(to[1], k), (from[2] as Color).lerp(to[2], k)]
+	_mat.set_shader_parameter("paint_on", _pk[0])
+	_mat.set_shader_parameter("paint_main", Vector3(_pk[1].r, _pk[1].g, _pk[1].b))
+	_mat.set_shader_parameter("paint_acc", Vector3(_pk[2].r, _pk[2].g, _pk[2].b))
 
 
 ## the close-up pictures while he is near and zoomed in (as the Burro: BraskSprite.view_m / focus)
