@@ -154,7 +154,7 @@
     L.version = m.version; L.build = m.build;
     const js = await new Response(stream(cache, m.js.parts)).blob();   // the engine script always belongs to the saved engine
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = URL.createObjectURL(new Blob([js], { type: 'text/javascript' })); s.onload = ok; s.onerror = no; document.body.appendChild(s); });
-    screen('Human Citizen V3', 'Starting...'); bar(null); button('hcv3-b1');
+    screen('', 'Starting...'); bar(null); button('hcv3-b1');
     const cfg = { args: [], canvasResizePolicy: 2, emscriptenPoolSize: 8, ensureCrossOriginIsolationHeaders: false, executable: 'index', experimentalVK: false,
       fileSizes: { 'index.pck': m.pck.size, 'index.wasm': m.wasm.size }, focusCanvas: true, gdextensionLibs: [], godotPoolSize: 4 };
     window.engine = new Engine(cfg);   // the game's own scripts look for "engine"
@@ -162,6 +162,7 @@
     if (lacks.length) { screen('The game cannot run here', lacks.join(', ')); return; }
     await window.engine.startGame({ onProgress: (a, b) => { if (b > 0) bar(Math.min(1, a / b)); } });
     $('hcv3-gate').style.display = 'none';
+    if (window.hcPosterStarted) window.hcPosterStarted();   // the poster stays until the game has drawn its own
     L.saved = !!L.shell && !(await missing(m, cache)).length;
     track('started', true);
     if (!L.saved) toast('Playing, but this browser could not save it for offline use.', 7000);
