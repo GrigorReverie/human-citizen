@@ -13,6 +13,11 @@ extends Node
 ## high/fast (the camera widens with speed and height, so camera.size covers all of it), with hysteresis and a pause between
 ## changes. The quality governor coarsens the pixels first (before it cuts anything else) when the phone struggles.
 ## Far detail (plant cards, melt, FarSleep) is counted in ART pixels because it reads the scaled viewport.
+## Speed round 1 (Grigor 12-18 "use the pixel art idea to increase effects but also FPS"): the engine itself now scales the
+## low-res world up with NEAREST filtering, so the crisp pixels come for free. The full-screen pass (a copy of the whole
+## phone screen every frame plus a full-resolution shader, ~2.8 M pixels on an iPhone) only runs when it is needed:
+## the colour pass is on, or the old smooth sub-pixel glide is asked for (link pxp=1). Without it the camera simply
+## moves in whole art pixels, as pixel-art games do.
 
 const LUT := preload("res://shaders/pixel_lut.png")
 const SHADER := preload("res://shaders/pixel_look.gdshader")
@@ -37,6 +42,9 @@ var _layer: CanvasLayer
 var _rect: ColorRect
 var _mat: ShaderMaterial
 var _scale_before := 1.0
+var fine := 1.0                   # link fine=2: art pixels half the size (HD pixel art, like the reference pictures)
+var smooth_pass := false          # pxp=1: the old full-screen pass with the sub-pixel glide
+var _mode_before := Viewport.SCALING_3D_MODE_BILINEAR
 
 
 func setup(m: Node, opts: Dictionary) -> void:
@@ -50,6 +58,8 @@ func setup(m: Node, opts: Dictionary) -> void:
 		auto = false
 	colour = clampi(int(opts.get("col", "0")), 0, 2)
 	outline = clampi(int(opts.get("ol", "0")), 0, 2)
+	smooth_pass = str(opts.get("pxp", "0")) == "1"
+	fine = clampf(float(opts.get("fine", "1")), 0.5, 3.0)
 	if main.get("outline") != null:
 		var st = main.outline.material_override.get_shader_parameter("strength")
 		_ol_strength = float(st) if st != null else 0.75
@@ -66,6 +76,17 @@ func setup(m: Node, opts: Dictionary) -> void:
 	_layer.add_child(_rect)
 	main.add_child(_layer)
 	_scale_before = get_viewport().scaling_3d_scale
+	_mode_before = get_viewport().scaling_3d_mode
+	apply()
+
+
+## true when the full-screen pass has to run (colour pass, or the smooth glide)
+func pass_needed() -> bool:
+	return colour != 0 or (pix != 0 and smooth_pass)
+
+
+func set_smooth(on: bool) -> void:
+	smooth_pass = on
 	apply()
 
 
@@ -93,7 +114,9 @@ func set_outline(n: int) -> void:
 
 
 func apply() -> void:
-	_layer.visible = pix != 0 or colour != 0
+	_layer.visible = pass_needed()
+	# the engine's own upscale does the crisp pixels; the pass (when it runs) does them as before
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST if pix != 0 else _mode_before
 	_mat.set_shader_parameter("pix_on", 1.0 if pix != 0 else 0.0)
 	_mat.set_shader_parameter("lut_mix", COL_MIX[colour])
 	if main.get("outline") != null:
@@ -107,7 +130,11 @@ func scale_for(px: Vector2) -> float:
 	var q = main.get("quality")
 	if q != null:
 		k = PIX_QUALITY_K[clampi(q.level, 0, 4)]
-	return clampf(ROWS[pix] * k / maxf(minf(px.x, px.y), 1.0), 0.05, 1.0)
+	# a whole number of screen pixels per art pixel. Grigor 12-21 (recording in the cantina): "the building is
+	# warping when I'm moving". At 3.14 screen pixels per art pixel the stretch made some art pixels 3 wide and some
+	# 4, so every step of the camera re-cut the picture and lines breathed and slid
+	var per := roundf(maxf(minf(px.x, px.y), 1.0) / maxf(ROWS[pix] * k * fine, 1.0))
+	return clampf(1.0 / maxf(per, 1.0), 0.05, 1.0)
 
 
 func _tend_auto(delta: float, cam_size: float) -> void:
@@ -139,7 +166,7 @@ func readout() -> String:
 	if pix == 0:
 		return "pixel look off" + ("  ·  colour pass %d%%" % int(COL_MIX[colour] * 100) if colour else "")
 	var ls := low_size()
-	return "pixel look %s%d px: world drawn at %d x %d  ·  colour pass %d%%  ·  outlines %s" % ["auto " if auto else "", pix, ls.x, ls.y, int(COL_MIX[colour] * 100), ["off", "soft", "full"][outline]]
+	return "pixel look %s%d px: world drawn at %d x %d  ·  colour pass %d%%  ·  outlines %s  ·  %s" % ["auto " if auto else "", pix, ls.x, ls.y, int(COL_MIX[colour] * 100), ["off", "soft", "full"][outline], "screen pass ON" if pass_needed() else "engine pixels (no screen pass)"]
 
 
 func _process(delta: float) -> void:
@@ -157,6 +184,8 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("low_size", ls)
 	# snap the camera to the pixel grid along its own right / up axes (it never turns), keep the rest as a shift
 	var cam: Camera3D = main.rig.camera if main.get("rig") != null else vp.get_camera_3d()
+	if vp.scaling_3d_mode != Viewport.SCALING_3D_MODE_NEAREST:
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST
 	if cam == null or cam.projection != Camera3D.PROJECTION_ORTHOGONAL:
 		_mat.set_shader_parameter("shift", Vector2.ZERO)
 		return

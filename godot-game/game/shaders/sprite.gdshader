@@ -27,10 +27,19 @@ uniform float snow_top = 0.0;                    // fresh snow settled on top of
 uniform float grime = 0.0;                       // all-over dirt
 uniform vec3 mud_col = vec3(0.073, 0.033, 0.016);   // linear colours from here on
 uniform vec3 dust_col = vec3(0.39, 0.23, 0.13);
+// townsfolk (V3): the captain's body worn by someone else. Each colour is linear; its alpha is how much it replaces the
+// painting (0 = keep his). Classes: 1 skin, 2 hair + beard, 4 jacket, 5 trousers, 6 boots, 7 harness + belts, 9 gloves.
+uniform vec4 look_skin = vec4(0.0);
+uniform vec4 look_hair = vec4(0.0);
+uniform vec4 look_jacket = vec4(0.0);
+uniform vec4 look_pants = vec4(0.0);
+uniform vec4 look_harness = vec4(0.0);
 
 const int LANE[16] = int[](0, 0, 0, 0, 3, 4, 3, 4, 3, 4, 1, 2, 1, 2, 1, 2);
 // how bright each kind of surface is in the painting, so a tint keeps the painted shading and lines
 const float REF[10] = float[](0.02, 0.07, 0.03, 0.02, 0.09, 0.07, 0.04, 0.04, 0.026, 0.09);   // linear
+// the captain's average brightness per class, display space (townsfolk recolour)
+const float LREF[10] = float[](0.2, 0.35, 0.22, 0.2, 0.294, 0.265, 0.24, 0.239, 0.22, 0.29);
 // how much water darkens it (skin and leather the least)
 const float SOAK[10] = float[](0.0, 0.12, 0.45, 0.42, 0.30, 0.40, 0.22, 0.25, 0.10, 0.30);
 
@@ -96,6 +105,12 @@ void fragment() {
 			float ref = REF[cls];
 			bool cloth = cls >= 3 && cls != 6 && cls != 9;
 			wet = m.r;
+			// townsfolk recolour: the pipeline shows colours as written (display space), so keep the painted light and dark
+			// against the captain's own average brightness of that class (LREF, measured on his idle sheet)
+			vec4 lk = cls == 1 ? look_skin : cls == 2 ? look_hair : cls == 4 ? look_jacket : cls == 5 ? look_pants : (cls == 7 || cls == 9) ? look_harness : vec4(0.0);
+			if (lk.a > 0.0) {
+				base = mix(base, lk.rgb * clamp(lum(base) / LREF[cls], 0.3, 1.8), lk.a);
+			}
 			// grime: an all-over film of dust, worst low down
 			base = tint(base, dust_col, grime * (0.12 + 0.2 * (1.0 - smoothstep(0.2, 1.2, z))) * (0.7 + 0.6 * n1), ref);
 			// dust: dry, pale, patchy
@@ -166,7 +181,15 @@ void fragment() {
 	vec3 lit = base;
 	if (indoor < 0.5) {
 		float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
-		lit = paint_light(base, n, vis) * 1.12 + base * lamp_light(wp, n);
+		lit = paint_light(base, n, vis) * 1.12 * cave_dim() + base * lamp_light(wp, n);
+		lit += px_rim(base, n, INV_VIEW_MATRIX[2].xyz, vis) * cave_dim();
+		lit += base * vec3(0.15, 0.16, 0.21) * wi_t.y * (1.0 - 0.8 * wi_t.z);         // in the cave: the same faint cool fill as the rock (less in the deep parts)
+		// a lit building room: the same ceiling-panel light as its walls and floor (pixel/piece_body.gdshaderinc)
+		if (wi_t.x > 0.0 && wi_t.y < 0.5 && foot.x > wi_box.x && foot.x < wi_box.z && foot.z > wi_box.y && foot.z < wi_box.w) {
+			lit += base * vec3(0.80, 0.74, 0.64) * 0.62 * (0.6 + 0.4 * max(n.y, 0.0) + 0.25 * nz) * wi_t.x;
+		}
+		// warm ground bounce on the lower body and the shadow side
+		lit += base * bounce_color.rgb * 0.30 * (1.0 - smoothstep(0.0, 1.4, h)) * clamp(sun_dir.y * 1.4, 0.0, 1.0) * (1.0 - max(n.y, 0.0)) * cave_dim();
 		// wet cloth and skin catch a little sheen from the sun
 		float ndl = max(0.0, dot(n, sun_dir));
 		lit += vec3(0.06) * wet * pow(ndl, 6.0) * vis;

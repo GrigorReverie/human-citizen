@@ -11,6 +11,7 @@ run/main_scene.halden="res://halden.tscn"
 run/main_scene.planet="res://planet.tscn"
 run/main_scene.planetgame="res://planet_game.tscn"
 run/main_scene.forest="res://forest.tscn"
+run/main_scene.pixel="res://pixel/pixel_valley.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -91,6 +92,54 @@ lc3={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+lp4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lp7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ld7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+lc7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 hf_mask_rect={
 "type": "vec4",
 "value": Vector4(-56, -56, 112, 0)
@@ -114,6 +163,10 @@ ss_u={
 ss_z={
 "type": "vec4",
 "value": Vector4(-40, 40, 0, 0)
+}
+ss_ship={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 ss_l0={
 "type": "sampler2D",
@@ -196,6 +249,78 @@ bounce_color={
 "type": "color",
 "value": Color(0.55, 0.45, 0.36, 1)
 }
+pp_tex={
+"type": "sampler2D",
+"value": ""
+}
+pp0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pq7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pp_side={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 cap0={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
@@ -225,6 +350,58 @@ cap6={
 "value": Vector4(0, 0, 0, 0)
 }
 cap7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wi_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+wi_t={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+trail_map={
+"type": "sampler2D",
+"value": ""
+}
+trail_prints={
+"type": "sampler2D",
+"value": ""
+}
+trail_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+trail_c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+px_focus={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+px_lod={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pole0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pole1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pole2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pole3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+px_clean={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }

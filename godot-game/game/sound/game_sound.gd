@@ -550,7 +550,7 @@ func _shot(sh: Dictionary, cp: Vector3) -> void:
 	elif da < 160.0:
 		play("shot_far", _att(da, 90.0), 0.95 + _rng.randf() * 0.1, da / 343.0)       # a fight far off: muffled, and late
 	# where it lands
-	var delay := da / 340.0 if da > 20.0 else 0.04
+	var delay := maxf(da / 340.0 if da > 20.0 else 0.04, float(sh.get("fly", 0.0)))      # Version 3's rounds take a moment
 	if hit:
 		if db < 1.9:
 			play("grunt_hit", 1.0, 0.95 + _rng.randf() * 0.1, 0.08)

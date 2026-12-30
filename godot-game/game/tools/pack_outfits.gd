@@ -1,0 +1,78 @@
+extends SceneTree
+## godot --headless --path . -s res://tools/pack_outfits.gd -- out=/path/dir
+## Packs each look's sheets (imported textures + their .import remaps + sprites.json) into <dir>/outfit_<look>.pck
+## for OutfitPack: one small pack per look, fetched only when someone wears it.
+func _init() -> void:
+	var out := "/tmp"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			out = a.substr(4)
+	for o in CaptainSprite.OUTFITS + CaptainSprite.CREW_LOOKS:
+		var dir := "res://people/captain/%s/" % o
+		var d := DirAccess.open(dir)
+		if d == null:
+			print("OUTFITS MISSING ", o)
+			continue
+		var pk := PCKPacker.new()
+		var path := out.path_join("outfit_%s.pck" % o)
+		pk.pck_start(path)
+		var n := 0
+		for f in d.get_files():
+			if f == "sprites.json":
+				pk.add_file(dir + f, ProjectSettings.globalize_path(dir + f)); n += 1
+			elif f.ends_with(".png.import"):
+				var cf := ConfigFile.new()
+				cf.load(dir + f)
+				var ctex := String(cf.get_value("remap", "path", ""))
+				if ctex == "":
+					continue
+				pk.add_file(dir + f, ProjectSettings.globalize_path(dir + f)); n += 1
+				pk.add_file(ctex, ProjectSettings.globalize_path(ctex)); n += 1
+		# the holsters belong to the look: they come with it, and so does the list of its weapon sheets
+		for kind in WeaponBook.KINDS:
+			n += _add(pk, "res://people/captain/" + WeaponBook.dir(kind, o), func(f: String): return f.begins_with("h_") or f == "sprites.json")
+		pk.flush()
+		print("OUTFITS PACKED ", o, " ", n, " -> ", path)
+	# weapons in hand: one pack per weapon and look (outfit_gun_<weapon>_<look>.pck); only the holster over the captain's
+	# own clothes stays in the game pack
+	for kind in WeaponBook.KINDS:
+		for o in ["captain"] + CaptainSprite.OUTFITS + CaptainSprite.CREW_LOOKS:
+			var name := "gun_%s_%s" % [kind, o]
+			_pack(name, "res://people/captain/" + WeaponBook.dir(kind, o), out, func(f: String): return f.begins_with("g_"))
+	# the captain's hurt moves (12-24): fetched a little after the start, or when he gets hurt
+	_pack("captain_hurt", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.HURT)
+	# the rover's close-up turns (12-24): only fetched when he zooms in on it
+	_pack("rover_hd", "res://pixel/ships/", out, func(f: String): return f.begins_with("burro_turns_hd_"))
+	quit()
+
+
+func _pack(name: String, dir: String, out: String, want: Callable) -> void:
+	var pk := PCKPacker.new()
+	var path := out.path_join("outfit_%s.pck" % name)
+	pk.pck_start(path)
+	var n := _add(pk, dir, want)
+	pk.flush()
+	print("OUTFITS PACKED " if n > 0 else "OUTFITS MISSING ", name, " ", n, " -> ", path)
+
+
+## the wanted sheets of a folder (imported pictures + their .import remaps); how many files went in
+func _add(pk: PCKPacker, dir: String, want: Callable) -> int:
+	var d := DirAccess.open(dir)
+	if d == null:
+		return 0
+	var n := 0
+	for f in d.get_files():
+		if want.call(f) and f == "sprites.json":
+			pk.add_file(dir + f, ProjectSettings.globalize_path(dir + f))
+			n += 1
+		if not want.call(f) or not f.ends_with(".png.import"):
+			continue
+		var cf := ConfigFile.new()
+		cf.load(dir + f)
+		var ctex := String(cf.get_value("remap", "path", ""))
+		if ctex == "":
+			continue
+		pk.add_file(dir + f, ProjectSettings.globalize_path(dir + f))
+		pk.add_file(ctex, ProjectSettings.globalize_path(ctex))
+		n += 2
+	return n
