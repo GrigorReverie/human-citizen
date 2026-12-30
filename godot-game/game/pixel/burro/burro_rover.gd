@@ -370,6 +370,8 @@ func mount_up(only: Array = []) -> void:
 		if not only.is_empty() and not only.has(n):
 			continue
 		var c: Dictionary = crew[n]
+		if only.is_empty() and c.get("busy", false):      # away on something he asked for (V3Asks)
+			continue
 		if c["state"] != "out" and c["state"] != "camp" and c["state"] != "order":   # "order": V3Crew (pixel/play) had them
 			continue
 		var s := _seat_free(pref.get(n, [2, 3, 4, 1, 5]))
@@ -1093,6 +1095,11 @@ func _roll_tyres(tm, delta: float, wet: bool, bog: float) -> void:
 	var step: Vector3 = position + bt * Vector3(-1.45, 0, -1.12)
 	var s2 := Vector2(step.x, step.z)
 	var gone := (_wheel_at[0] as Vector2).distance_to(s2) if _wheel_at[0] != Vector2.INF else 99.0
+	if absf(speed) > 0.3 and tm.plants != null:    # bushes and long grass are shouldered aside, and swing back behind her
+		var v := Vector2(cos(heading), -sin(heading)) * speed
+		for fwd in [-1.3, 0.2, 1.7]:
+			var pb := position + bt * Vector3(fwd, 0, 0)
+			tm.plants.touch(Vector2(pb.x, pb.z), v, 2.3, 1.25)
 	if gone < 0.16:
 		return
 	if gone > 3.0:             # set down somewhere else

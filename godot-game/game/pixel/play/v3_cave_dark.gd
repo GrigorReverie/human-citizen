@@ -124,12 +124,28 @@ func _make() -> void:
 	m.shader = load("res://pixel/fx/cave_dark.gdshader")
 	m.render_priority = 108            # over the picture, his ghost (107) too; under the storm (109)
 	m.set_shader_parameter("area", Vector4(org.x, org.y, nx * CELL, ny * CELL))
+	_picture(m)
 	n.material_override = m
 	n.extra_cull_margin = 16384.0
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.visible = false
 	main.rig.camera.add_child(n)
 	n.position = Vector3(0, 0, -2)
+
+
+## the cave's own picture tells the pass how high each art pixel lies (the iPhone gives it no depth picture)
+func _picture(m: ShaderMaterial) -> void:
+	var c: Dictionary = main.scatter.cave
+	var d: Dictionary = main.pieces.piece(str(c["cut"]))
+	var at: Dictionary = main.pieces.lib["atlases"][d["atlas"]]
+	var r: Array = d["rect"]
+	m.set_shader_parameter("cut_col", load(at["col"]))
+	m.set_shader_parameter("cut_nh", load(at["nh"]))
+	m.set_shader_parameter("cut_rect", Vector4(r[0] / at["size"][0], r[1] / at["size"][1], r[2] / at["size"][0], r[3] / at["size"][1]))
+	m.set_shader_parameter("cut_at", (c["p"] as Vector3) + Vector3(0, float(cave.spec().get("cut_dy", 0.0)), 0))
+	var k: float = d["m_per_px"]
+	m.set_shader_parameter("cut_size", Vector4(r[2] * k, r[3] * k, float(d["anchor"][0]) / r[2], 1.0 - float(d["anchor"][1]) / r[3]))
+	m.set_shader_parameter("cut_hgt", float(d["height_m"]))
 
 
 func open_at(w: Vector2) -> bool:
@@ -226,6 +242,8 @@ func _process(delta: float) -> void:
 		ray_ms = maxf(ray_ms * 0.98, (Time.get_ticks_usec() - t0) / 1000.0)
 	_mix = minf(1.0, _mix + delta / TICK)
 	mat.set_shader_parameter("mixk", _mix)
+	if main.get("storm") != null:
+		main.storm.phone_view(mat)             # the phone has no depth picture (fx/scene_point.gdshaderinc)
 	mat.set_shader_parameter("amt", smoothstep(0.35, 1.0, fade))
 
 

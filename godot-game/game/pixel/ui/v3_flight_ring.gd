@@ -57,7 +57,37 @@ func _on() -> bool:
 	return true
 
 
+## FLY BY THE MOMENT (Grigor 12-30 "thinner and less visible isn't the only solution. Think ... what I'm trying to
+## achieve"): each part shows when it answers a question he has right then, and is gone otherwise.
+## - which way she points / her nose: the compass and pitch rings, only while a finger is on a stick (or she is
+##   handing over between HOVER and FLIGHT), fading out 1.2 s after he lets go
+## - where she comes down: the spot under her and the line to it only when she is low (under ~30 m), a small spot that
+##   opens to her own size in the last few metres, where the size matters
+## - height and speed: always, small
+var steer := 0.0
+var low := 0.0
+var _steer_hold := 0.0
+const SPOT_SMALL := 3.0          # m: the spot under her while she is up (her full size only in the last metres)
+const LOW_TOP := 30.0            # m: under this the ground spot and drop line come in
+
+
+func _moment(delta: float) -> void:
+	var core = main.get("core")
+	var hud = main.get("hud")
+	var busy: bool = hud != null and (hud.stick_on or hud.hstick_on) or core != null and (core.locked() or core.pilot)
+	if busy:
+		_steer_hold = 1.2
+	else:
+		_steer_hold = maxf(0.0, _steer_hold - delta)
+	steer = move_toward(steer, 1.0 if _steer_hold > 0.0 else 0.0, delta * (4.0 if _steer_hold > 0.0 else 1.6))
+	var alt := 999.0
+	if core != null:
+		alt = core.y - float(core.ground.call(core.pos.x, core.pos.y))
+	low = move_toward(low, clampf((LOW_TOP - alt) / 8.0, 0.0, 1.0), delta * 2.0)
+
+
 func _process(delta: float) -> void:
+	_moment(delta)
 	alpha = move_toward(alpha, 1.0 if _on() else 0.0, delta * 2.5)
 	visible = alpha > 0.01
 	if visible and main.get("core") != null and main.get("ship") != null:
@@ -141,7 +171,7 @@ func _draw() -> void:
 	var core: FlightCore = main.core
 	var R := ring_r()
 	var c := centre()
-	var a := alpha
+	var a := alpha * steer
 	var T := V3Style.TEXT
 	var P := V3Style.TEAL.lightened(0.45)
 	var Y := V3Style.AMBER
@@ -156,21 +186,21 @@ func _draw() -> void:
 		var s := _scr(p)
 		var fr := _front(p, c)
 		if i > 0:
-			_seg(prev, s, Color(0.05, 0.05, 0.06, (0.2 if fr else 0.09) * a), lw * 2.6)
-			_seg(prev, s, V3Style.a(T, (0.4 if fr else 0.18) * a), lw)
+			_seg(prev, s, Color(0.05, 0.05, 0.06, (0.1 if fr else 0.04) * a), lw * 2.0)
+			_seg(prev, s, V3Style.a(T, (0.26 if fr else 0.1) * a), lw)
 		prev = s
 	var pts := PackedVector2Array()
 	for k in 31:
 		var b := deg_to_rad(hdg - 15.0 + k + NO)
 		pts.append(_scr(c + Vector3(sin(b), 0, -cos(b)) * R))
-	_poly(pts, Color(0.05, 0.05, 0.06, 0.4 * a), lw * 4.2)
-	_poly(pts, V3Style.a(T, 0.9 * a), lw * 2.0)
+	_poly(pts, Color(0.05, 0.05, 0.06, 0.22 * a), lw * 2.6)
+	_poly(pts, V3Style.a(T, 0.75 * a), lw * 1.2)
 	var tk := ceilf((hdg - 15.0) / 5.0) * 5.0
 	while tk <= hdg + 15.0:
 		var b := deg_to_rad(tk + NO)
 		var d := Vector3(sin(b), 0, -cos(b))
 		var big := posmod(tk, 15.0) < 0.5
-		_seg(_scr(c + d * R), _scr(c + d * (R * (1.0 - (0.07 if big else 0.04)))), V3Style.a(T, 0.8 * a), lw * 1.5)
+		_seg(_scr(c + d * R), _scr(c + d * (R * (1.0 - (0.07 if big else 0.04)))), V3Style.a(T, 0.6 * a), lw)
 		tk += 5.0
 	for l in [["N", 0.0], ["E", 90.0], ["S", 180.0], ["W", 270.0]]:
 		var b := deg_to_rad(l[1] + NO)
@@ -187,25 +217,26 @@ func _draw() -> void:
 		var p := c + (n3 * cos(t) + Vector3.UP * sin(t)) * pr
 		var s := _scr(p)
 		if i > 0:
-			_seg(prev, s, Color(0.05, 0.05, 0.06, (0.18 if _front(p, c) else 0.07) * a), lw * 2.6)
-			_seg(prev, s, V3Style.a(P, (0.38 if _front(p, c) else 0.16) * a), lw)
+			_seg(prev, s, Color(0.05, 0.05, 0.06, (0.08 if _front(p, c) else 0.03) * a), lw * 2.0)
+			_seg(prev, s, V3Style.a(P, (0.22 if _front(p, c) else 0.08) * a), lw)
 		prev = s
 	var pd := rad_to_deg(core.pitch)
 	pts = PackedVector2Array()
 	for k in 31:
 		var t := deg_to_rad(pd - 15.0 + k)
 		pts.append(_scr(c + (n3 * cos(t) + Vector3.UP * sin(t)) * pr))
-	_poly(pts, Color(0.05, 0.05, 0.06, 0.4 * a), lw * 4.2)
-	_poly(pts, V3Style.a(P, 0.9 * a), lw * 2.0)
+	_poly(pts, Color(0.05, 0.05, 0.06, 0.22 * a), lw * 2.6)
+	_poly(pts, V3Style.a(P, 0.75 * a), lw * 1.2)
 	tk = ceilf((pd - 15.0) / 5.0) * 5.0
 	while tk <= pd + 15.0:
 		var t := deg_to_rad(tk)
 		var d := n3 * cos(t) + Vector3.UP * sin(t)
 		var big := absf(tk) < 0.5
-		_seg(_scr(c + d * pr), _scr(c + d * pr * (0.88 if big else 0.94)), V3Style.a(P, 0.85 * a), lw * (2.0 if big else 1.2))
+		_seg(_scr(c + d * pr), _scr(c + d * pr * (0.88 if big else 0.94)), V3Style.a(P, 0.65 * a), lw * (1.4 if big else 1.0))
 		tk += 5.0
 	var tp := deg_to_rad(pd)
 	_label(_scr(c + (n3 * cos(tp) + Vector3.UP * sin(tp)) * pr * 0.66), "%+d°" % roundi(pd), P, a, 9.5)
+	a = alpha
 	# --- where she is going (FLIGHT) or the ground under her (HOVER)
 	if core.mode == "flight" or core.ho_dir > 0:
 		_draw_path(core, c + n3 * R * 0.45, a, lw)
@@ -223,7 +254,7 @@ func _draw() -> void:
 	var alt := core.y - float(core.ground.call(core.pos.x, core.pos.y))
 	var hl := cs + Vector2(-ex * 0.78, ey * 0.78 + V3Style.pt(14))
 	var sl := cs + Vector2(ex * 0.78, ey * 0.78 + V3Style.pt(14))
-	var left := [["%d m" % roundi(maxf(alt, 0.0)), T, a, 20.0]]
+	var left := [["%d m" % roundi(maxf(alt, 0.0)), T, a * 0.85, 14.0]]
 	if absf(core.vy) >= 0.5:
 		left.append([("↑ %.1f" if core.vy > 0.0 else "↓ %.1f") % absf(core.vy), T, a * 0.8, 9.5])
 	_stack(hl, left)
@@ -236,7 +267,7 @@ func _draw() -> void:
 		sub = "THR %d%%" % roundi(core.thr * 100.0)
 	else:
 		sub = "HOVER · " + ("CPL" if core.coupled else "DEC")
-	_stack(sl, [["%d m/s" % roundi(core.ground_speed()), T, a, 20.0], [sub, Y if (core.locked() or core.pilot) else T, a * 0.85, 9.5]])
+	_stack(sl, [["%d m/s" % roundi(core.ground_speed()), T, a * 0.85, 14.0], [sub, Y if (core.locked() or core.pilot) else T, a * 0.75, 9.5]])
 	if not _ti.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _ti, _tp, _tc)
 	# Grigor's recording 12-24: the heading number sat on the height, and the speed over the ship's shadow. The height
@@ -246,10 +277,10 @@ func _draw() -> void:
 		if int(lb[5]) == 2:
 			keep.append(_label_rect(lb).grow(V3Style.pt(3)))
 	for g in _plates:
-		draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.88 * alpha), Color(0, 0, 0, 0), 5), g)
+		draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.62 * alpha), Color(0, 0, 0, 0), 5), g)
 	for g in _cards:
 		var cr: Rect2 = g
-		draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.55 * alpha), Color(0, 0, 0, 0), 6), cr)
+		draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.32 * alpha), Color(0, 0, 0, 0), 6), cr)
 	for lb in _labels:
 		if int(lb[5]) < 2:
 			var r := _label_rect(lb)
@@ -266,7 +297,7 @@ func _draw() -> void:
 ## lines one under another, kept on screen as one block, clear of the top bar and the sticks
 func _stack(p: Vector2, lines: Array) -> void:
 	var vs := _vs()
-	var gap := V3Style.pt(20)
+	var gap := V3Style.pt(16)
 	var total := gap * (lines.size() - 1)
 	var y := clampf(p.y, V3Style.pt(110), vs.y - V3Style.pt(190) - total)
 	var card := Rect2()
@@ -368,7 +399,7 @@ func look_ahead() -> void:
 	var dt := secs / STEPS_N
 	var pts := [p]
 	var clr := [99.0]
-	var low := INF
+	var lowc := INF
 	var li := 0
 	var hit := -1
 	for i in STEPS_N:
@@ -385,13 +416,13 @@ func look_ahead() -> void:
 			break
 		pts.append(p)
 		clr.append(c)
-		if c < low and i > 1:
-			low = c
+		if c < lowc and i > 1:
+			lowc = c
 			li = i + 1
 	if hit >= 0:
 		path = {"pts": pts, "clr": clr, "kind": "hit", "t": hit * dt, "m": 0.0, "i": hit}
 	else:
-		path = {"pts": pts, "clr": clr, "kind": "close" if low < CLOSE_M else "clear", "t": li * dt, "m": low, "i": li}
+		path = {"pts": pts, "clr": clr, "kind": "close" if lowc < CLOSE_M else "clear", "t": li * dt, "m": lowc, "i": li}
 
 
 func _draw_path(core: FlightCore, from: Vector3, a: float, lw: float) -> void:
@@ -445,9 +476,9 @@ func _draw_path(core: FlightCore, from: Vector3, a: float, lw: float) -> void:
 				out_d = (s - prev).normalized()
 				out_at = _edge(prev, s, safe)
 			var to := out_at if out_at != Vector2.INF else s
-			var th := lw * lerpf(3.4, 2.0, far)
-			_seg(prev, to, Color(0.05, 0.05, 0.06, 0.55 * a), th + lw * 2.4)
-			_seg(prev, to, V3Style.a(col, (0.95 - 0.25 * far) * a), th)
+			var th := lw * lerpf(1.8, 1.1, far)
+			_seg(prev, to, Color(0.05, 0.05, 0.06, 0.3 * a), th + lw * 1.4)
+			_seg(prev, to, V3Style.a(col, (0.8 - 0.3 * far) * a), th)
 		prev = s
 		last = p
 	var at: Vector3 = pts[int(path["i"])]
@@ -546,7 +577,7 @@ func _arrow(at: Vector2, d: Vector2, col: Color, a: float) -> void:
 ## words on a dark card, always whole and on screen
 func _plate(p: Vector2, t: String, col: Color, a: float) -> void:
 	var safe := _safe().grow_individual(0, -V3Style.pt(4), 0, -V3Style.pt(4))
-	_label_at(Vector2(p.x, clampf(p.y, safe.position.y, safe.end.y)), t, col.lightened(0.35), a, 12.0, 2)
+	_label_at(Vector2(p.x, clampf(p.y, safe.position.y, safe.end.y)), t, col.lightened(0.35), a * 0.9, 10.0, 2)
 	if p.y > _vs().y * 0.62:                      # beside the height buttons / the right thumb, not under them
 		_labels[-1][0].x = minf(p.x, _vs().x - V3Style.pt(132) - _label_rect(_labels[-1]).size.x * 0.5)
 	_plates.append(_label_rect(_labels[-1]).grow_individual(V3Style.pt(6), V3Style.pt(4), V3Style.pt(6), V3Style.pt(4)))
@@ -572,8 +603,9 @@ func _draw_drop(core: FlightCore, a: float, lw: float) -> void:
 		_spot_t = 0.25
 		var chk: Dictionary = main.play.land_check(core.pos)
 		spot_why = "" if chk["ok"] else String(chk.get("why", "not here"))
-	if alt < 3.0:
+	if alt < 3.0 or low <= 0.01:
 		return
+	a *= low
 	var col := _spot_col()
 	var gp := Vector3(core.pos.x, g, core.pos.y)
 	var s1 := _scr(gp)
@@ -582,20 +614,20 @@ func _draw_drop(core: FlightCore, a: float, lw: float) -> void:
 	while y > g:
 		var s := _scr(Vector3(gp.x, y, gp.z))
 		var e := _scr(Vector3(gp.x, maxf(y - step * 0.6, g), gp.z))
-		_seg(s, e, Color(0.05, 0.05, 0.06, 0.4 * a), lw * 4.0)
-		_seg(s, e, V3Style.a(col, 0.9 * a), lw * 1.9)
+		_seg(s, e, Color(0.05, 0.05, 0.06, 0.2 * a), lw * 2.4)
+		_seg(s, e, V3Style.a(col, 0.65 * a), lw)
 		y -= step
 	y = g + 10.0
 	while y < core.y - 2.0:
 		var m := _scr(Vector3(gp.x, y, gp.z))
-		_seg(m - Vector2(V3Style.pt(5), 0), m + Vector2(V3Style.pt(5), 0), V3Style.a(col, 0.9 * a), lw * 1.9)
+		_seg(m - Vector2(V3Style.pt(4), 0), m + Vector2(V3Style.pt(4), 0), V3Style.a(col, 0.65 * a), lw)
 		y += 10.0
 	var x := V3Style.pt(5)
-	_seg(s1 - Vector2(x, 0), s1 + Vector2(x, 0), V3Style.a(col, a), lw * 2.2)
-	_seg(s1 - Vector2(0, x * 0.6), s1 + Vector2(0, x * 0.6), V3Style.a(col, a), lw * 2.2)
-	if _safe().has_point(s1):
-		var low := s1 + Vector2(0, _spot_r() * 0.574 * _vs().y / maxf(_cam().size, 1.0))      # the ring's near edge (the camera looks down 35 deg)
-		_plate(low + Vector2(0, V3Style.pt(15)), "CLEAR TO LAND" if spot_why == "" else spot_why.to_upper(), col, a)
+	_seg(s1 - Vector2(x, 0), s1 + Vector2(x, 0), V3Style.a(col, 0.8 * a), lw * 1.2)
+	_seg(s1 - Vector2(0, x * 0.6), s1 + Vector2(0, x * 0.6), V3Style.a(col, 0.8 * a), lw * 1.2)
+	if _safe().has_point(s1) and alt < 20.0:
+		var lowp := s1 + Vector2(0, _spot_r() * 0.574 * _vs().y / maxf(_cam().size, 1.0))      # the ring's near edge (the camera looks down 35 deg)
+		_plate(lowp + Vector2(0, V3Style.pt(15)), "CLEAR TO LAND" if spot_why == "" else spot_why.to_upper(), col, a)
 
 
 ## the ring on the ground is as big as she is
@@ -611,21 +643,21 @@ func _ground_marks() -> void:
 			_im.clear_surfaces()
 			_pad_key = Vector4(INF, 0, 0, 0)
 		return
-	var hw: float = _cam().size / maxf(_vs().y, 1.0) * V3Style.pt(1.5)
+	var hw: float = _cam().size / maxf(_vs().y, 1.0) * V3Style.pt(0.7)      # (12-30 NOTE "too thick": was 1.5)
 	var g: Callable = core.ground
 	var spd := core.speed()
 	var c := core.pos
-	var pr := _spot_r()
 	var alt := core.y - float(g.call(c.x, c.y))
-	var col := V3Style.a(_spot_col(), 0.85 * alpha * clampf(alt / 4.0, 0.0, 1.0))
-	var key := Vector4(c.x, c.y, snappedf(col.a, 0.1) + (10.0 if spot_why == "" else 0.0), spd)
+	var pr := lerpf(_spot_r(), SPOT_SMALL, clampf((alt - 3.0) / 6.0, 0.0, 1.0))   # her size only in the last metres
+	var col := V3Style.a(_spot_col(), 0.55 * alpha * low * clampf(alt / 4.0, 0.0, 1.0))
+	var key := Vector4(c.x, c.y, snappedf(col.a, 0.1) + (10.0 if spot_why == "" else 0.0) + snappedf(pr, 0.5) * 100.0, spd)
 	if _pad_key.x != INF and Vector2(key.x, key.y).distance_to(Vector2(_pad_key.x, _pad_key.y)) < 0.1 and key.z == _pad_key.z \
 			and (spd < 1.5) == (_pad_key.w < 1.5) and absf(spd - _pad_key.w) < 1.0:
 		return
 	_pad_key = key
 	_im.clear_surfaces()
 	var edge := V3Style.a(V3Style.SMOKE, 0.55 * col.a)
-	for band in [[-2.2, -1.0, edge], [-1.0, 1.0, col], [1.0, 2.2, edge]]:      # side by side, not on top of each other: nothing decides their order
+	for band in [[-1.8, -1.0, edge], [-1.0, 1.0, col], [1.0, 1.8, edge]]:      # side by side, not on top of each other: nothing decides their order
 		_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for i in 41:
 			var b := TAU * i / 40.0

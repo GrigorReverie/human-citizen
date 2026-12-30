@@ -314,6 +314,7 @@ func _draw() -> void:
 		if wet:
 			for n in [_tint, _fall]:
 				var m: ShaderMaterial = n.material_override
+				main.storm.phone_view(m)
 				m.set_shader_parameter("st", _clock)
 				m.set_shader_parameter("rain", rain())
 				m.set_shader_parameter("squall", squall())
@@ -333,6 +334,7 @@ func _draw() -> void:
 			else:
 				see *= clampf(view / 50.0, 1.0, 5.0)
 			var m2: ShaderMaterial = _fog.material_override
+			main.storm.phone_view(m2)
 			m2.set_shader_parameter("st", _clock)
 			m2.set_shader_parameter("amt", fog())
 			m2.set_shader_parameter("him", (c + Vector3(0, 1.1, 0)) if on_foot else f + Vector3(0, 1.5, 0))
