@@ -24,7 +24,7 @@ func ok(c: bool, what: String) -> void:
 func _initialize() -> void:
 	seed(5)
 	part = OS.get_environment("PART") if OS.get_environment("PART") != "" else "town"
-	var at: String = {"town": "108,-24", "land": "520,-120", "rest": "110,-20", "lead": "110,-10", "talk": "108,-24"}[part]
+	var at: String = {"town": "108,-24", "land": "520,-120", "rest": "110,-20", "lead": "110,-10", "talk": "108,-24", "rover": "92,-22"}[part]
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", {"save": "0", "time_run": "1", "t": "10", "ideas": "0", "at": OS.get_environment("AT") if OS.get_environment("AT") != "" else at})
 	root.add_child(main)
@@ -346,6 +346,32 @@ func _lead() -> bool:
 			A.job["Mira"]["auto"] = true
 		if A.job.is_empty() or f - t0 > 9000:
 			ok(A.job.is_empty() and lines.any(func(s): return s.contains(V3AsksWords.LEAD_AT["Mira"])), "there after %.0f s, %s: %s" % [(f - t0) / 30.0, A._cap2(), " | ".join(notes)])
+			return done()
+	return false
+
+## he climbs into the rover while somebody is away: they come to it and get in; the window is shut in a fight
+func _rover() -> bool:
+	if n == 0:
+		put()
+		A.fav = "no"
+		ok(A.send_town("Odile", "clinic"), "Odile to the clinic")
+		main.rover.mount_up()
+		main.board_rover(true)
+		t0 = f
+		n = 1
+	elif n == 1:
+		if A.job.has("Odile") and A.job["Odile"].has("wait") and not A.job["Odile"].has("told2"):
+			A.job["Odile"]["told2"] = true
+			print("waits: ", lines[-1])
+		if f - t0 == 600:
+			ok(main.rover.aboard and pl.crew.members()["Odile"]["state"] != "in", "he sits in the rover, Odile is still away")
+			ok(main.rover.crew_aboard() >= 3, "the others are in: %d" % main.rover.crew_aboard())
+			var o := A._pos("Odile")
+			main.rover.position = Vector3(o.x + 7, main.rover.position.y, o.y + 4)
+		if f - t0 > 600 and pl.crew.members()["Odile"]["state"] == "in" or f - t0 > 2400:
+			ok(A.job.is_empty() and pl.crew.members()["Odile"]["state"] == "in", "he pulls up beside Odile, who reports and gets in (%.0f s)" % ((f - t0) / 30.0))
+			print("\n".join(lines.slice(-4)))
+			ok(not A.can_open(), "no asking from the seat")
 			return done()
 	return false
 

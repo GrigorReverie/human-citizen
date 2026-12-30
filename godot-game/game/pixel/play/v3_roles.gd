@@ -739,8 +739,10 @@ static func next_look(cur: String, want: String) -> String:
 ## skills"): on their ring in the live view and on their row in the device's crew page. [label, press id, main]
 func items_for(n: String) -> Array:
 	var out: Array = play.ideas.crew_items(n) if play.ideas != null and play.on("ideas") else []
-	if play.asks != null and play.on("asks"):
-		out.append_array(play.asks.crew_items(n))
+	var asks: Array = play.asks.crew_items(n) if play.asks != null and play.on("asks") else []
+	if not asks.is_empty() and asks[0][2]:
+		out.append_array(asks)                # they are waiting for his answer: first
+		asks = []
 	var fight: bool = play.combat != null and play.combat.in_fight()
 	# medics: Sefu (full), Mira (first aid, while she has her med pouch)
 	if skill(n, "medic") > 0.0:
@@ -766,6 +768,7 @@ func items_for(n: String) -> Array:
 		out.append(["SURVEY THAT WAY", "role_survey", false])
 	if n == "Rook" and can_fetch_rover():
 		out.append(["BRING THE ROVER", "role_rover", true])
+	out.append_array(asks)                    # after what only they can do
 	return out
 
 

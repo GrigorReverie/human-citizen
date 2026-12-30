@@ -36,7 +36,7 @@ const SHOUT_SETS := {
 	"ride": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold here."], ["mount", "MOUNT UP", "Mount up!"], ["load", "LOAD UP", "Load up!"], ["guard", "GUARD IT", "Guard her."]],
 	"hurt": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold there!"], ["medic", "MEDIC", "Medic!"], ["cover", "COVER US", "Cover us!"]],
 	# by the parked Brask (Grigor 12-24 05:23Z): walk them aboard up the ramp, or bring them down it
-	"ship": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold here."], ["board", "BOARD", "All aboard!"], ["spread", "SPREAD OUT", "Spread out!"]],
+	"ship": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold here."], ["board", "BOARD", "All aboard!"], ["spread", "SPREAD OUT", "Spread out!"], ["ask", "ASK", ""]],
 	"shipin": [["onme", "ON ME", "On me!"], ["hold", "STAY ABOARD", "Stay aboard."], ["disembark", "DISEMBARK", "Everyone out!"], ["spread", "SPREAD OUT", "Spread out!"]],
 }
 var SHOUTS: Array = SHOUT_SETS["explore"]

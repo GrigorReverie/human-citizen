@@ -3243,6 +3243,8 @@ func ui_test_rows() -> Array:
 		if _you_open == "t_idea":
 			rows.append({"id": "t_idea=door", "label": "      Depot door", "value": "", "icon": ""})
 			rows.append({"id": "t_idea=pump", "label": "      Water pump", "value": "", "icon": ""})
+	if pl != null and pl.on("asks"):
+		rows.append({"id": "t_asks", "label": "Squad requests: start over", "value": "", "icon": "crew"})
 	if pl != null and pl.get("story") != null:
 		rows.append({"id": "t_skills", "label": "Your traits and skills", "value": "", "icon": "you"})
 		if _you_open == "t_skills":
@@ -3290,6 +3292,10 @@ func ui_device_press(id: String) -> void:
 	if id.begins_with("t_idea="):
 		play.note(play.press("idea_test:" + id.substr(7)))
 		_you_open = "w_test"
+		return
+	if id == "t_asks":
+		play.asks.load_state({})
+		hud.toast("Every errand, walk and favour is new again.", 3.0)
 		return
 	if id.begins_with("t_skill="):              # a tap = one better, from the best back to the least
 		var sk := id.substr(8)
