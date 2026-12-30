@@ -863,6 +863,8 @@ func step(cs, p: Vector3, own: bool, run: bool, k: Color, surf: Dictionary) -> b
 
 
 func _in_brush(p: Vector3) -> bool:
+	if main != null and main.get("grass") != null and main.grass.tall_at(Vector2(p.x, p.z)) > 0.3:
+		return true
 	var pr = snd.sys.get("props") if snd.sys != null else null
 	if pr == null:
 		return false

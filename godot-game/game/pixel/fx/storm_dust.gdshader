@@ -48,9 +48,8 @@ void over(inout vec3 c, inout float a, vec3 lc, float la) {
 
 void fragment() {
 	vec2 frag = floor(FRAGCOORD.xy);
-	vec4 v = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, textureLod(depth_tex, SCREEN_UV, 0.0).r) * 2.0 - 1.0, 1.0);
-	vec3 pv = v.xyz / v.w;
-	vec3 p = (INV_VIEW_MATRIX * vec4(pv, 1.0)).xyz;
+	vec3 pv;
+	vec3 p = scene_point(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, pv);
 	vec3 back = normalize(INV_VIEW_MATRIX[2].xyz);
 	float al = allowed(p);
 	float g = land(p.xz);
@@ -62,6 +61,9 @@ void fragment() {
 	float lee = am > 0.01 && h0 < 6.0 ? lee_at(p.xz, g) : 0.0;
 	vec3 c = vec3(0.0);
 	float a = 0.0;
+	// thin dust hanging everywhere, in the clear circle too: without it the circle was a dark patch, much darker than
+	// in the mock-up Grigor tuned (12-30 "the halo around the character doesn't feel right"; tones measured on both)
+	over(c, a, vec3(0.84, 0.59, 0.43), (0.15 * sh + 0.10 * pre * al * (1.0 - sh)) * (1.0 - smoothstep(topm * 0.4, topm, h0)));
 	// fresh sand lying in drifts once it has passed
 	if (laid > 0.01) {
 		float ly = laid * al * ground * smoothstep(0.42, 0.74, nz(p.xz / 23.0) + 0.12);
@@ -93,7 +95,7 @@ void fragment() {
 			if (d > 0.0) {
 				float lk = 1.0 - 0.75 * lee * smoothstep(7.0, 1.5, q.y - h0) * smoothstep(6.0, 2.0, h0);
 				float ka = 1.0 - exp(-d * ext * am * lk * bub * dt);
-				float oc = dust(q + vec3(-1.6, 3.4, 2.6)) * 0.6 + dust(q + vec3(-4.0, 8.0, 6.0)) * 0.4;
+				float oc = dust(q + vec3(-2.4, 5.0, 3.8));       // (one look towards the sun, was two: a third of the march)
 				float lit = exp(-oc * 11.0);
 				vec3 cc = mix(vec3(0.36, 0.20, 0.125), vec3(1.0, 0.74, 0.46), clamp(lit * 0.80 + clamp(q.y / topm, 0.0, 1.0) * 0.22, 0.0, 1.0));
 				col = mix(col, cc, ka);
@@ -107,7 +109,7 @@ void fragment() {
 		over(c, a, min(mc, vec3(1.0)), ma);
 	}
 	// dust blowing over him: a thin veil on the body, wisps over body and ground together
-	float vk = clear_k * am * smoothstep(-3.0, 12.0, s) * min(0.55 + 0.45 * ext, 1.08) * (1.0 - smoothstep(1.4, 4.2, length(q2))) * (1.0 - 0.6 * lee) * mix(0.6, 1.0, smoothstep(16.0, 40.0, view_m));      // zoomed in close he is not washed out
+	float vk = am * smoothstep(-3.0, 12.0, s) * min(0.55 + 0.45 * ext, 1.08) * (1.0 - smoothstep(1.4, 4.2, length(q2))) * (1.0 - 0.6 * lee) * mix(0.6, 1.0, smoothstep(16.0, 40.0, view_m));      // zoomed in close he is not washed out
 	if (vk > 0.01 && body_at.y > -900.0) {
 		vec3 bq = p - body_at;
 		float body = (1.0 - smoothstep(0.45, 0.8, length(bq.xz))) * step(0.12, bq.y) * step(bq.y, 2.3) * 0.19;
