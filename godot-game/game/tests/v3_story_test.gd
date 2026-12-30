@@ -212,7 +212,7 @@ func _process(_d):
 			ok(st.best("mech") == {"v": 3, "by": "Rook"}, "Rook beside him: Rook's")
 			main.convo_say("talk:juno")
 			main.convo_say("tale:0:juno")
-			ok(hud.talk.rows[0][1] == "Rook, tell her about the seal." and hud.talk.rows[0][2] == "Rook, mechanics" and hud.talk.rows[0][3], "the reply asks Rook")
+			ok(hud.talk.rows[0][1] == "Rook, tell her about the seal." and hud.talk.rows[0][2] == "Rook, mechanics\n3 of 3" and hud.talk.rows[0][3] and hud.talk.rows[0][5] == ["Show her it wasn't her seal", "will work", "good"], "the reply asks Rook")
 			main.convo_say("tale:0:juno")
 			ok(st.f["juno"] == "cleared" and hud.talk.opts["you"][0] == "Rook", "Rook says it, and it works")
 			hud.close_convo()
