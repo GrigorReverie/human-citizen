@@ -12,6 +12,7 @@ extends RefCounted
 ##   ! [if] effects              what this step does, the first time he gets here
 ##   - [if] his words -> step    a reply                 * the same, gone once he has said it
 ##   ? [if] skill n | short | nearly | enough -> a b c   a reply swayed by a trait or skill (V3Story has the rule)
+##   @ what he is after          the aim of that skill row ("Fix his back"): shown under it with how it will go (V3Hints)
 ##   + Rook | what he asks | what Rook says              and the crew member who says it better
 ##   . his words                 how he takes his leave
 ## [if] is a list joined with &: key, !key, key=value, day:key (a day has passed since), t_step (he has been there),
@@ -95,6 +96,8 @@ static func _read(text: String) -> void:
 				var w: Array = Array(p4[0].split("|")).map(func(x): return x.strip_edges())
 				var k: PackedStringArray = String(w[0]).split(" ")
 				n["r"].append({"if": q4[0], "k": k[0], "n": int(k[1]), "w": w.slice(1), "go": Array(p4[1].strip_edges().split(" ", false)), "crew": {}})
+			"@":
+				n["r"][-1]["aim"] = rest
 			"+":
 				var p5: Array = Array(rest.split("|")).map(func(x): return x.strip_edges())
 				n["r"][-1]["crew"][p5[0]] = [p5[1], p5[2]]
@@ -205,6 +208,21 @@ func say(n: String, pr: Dictionary) -> Array:
 	return [m[k % m.size()], []]
 
 
+## what a step would do if he went there now: its effects, nothing said or counted (V3Hints)
+func peek(n: String, pr: Dictionary) -> Array:
+	var b: Dictionary = _nodes[n]
+	var out := []
+	for s in b["say"]:
+		if holds(s["if"], pr):
+			out = ops_of(s["fx"])
+			break
+	if not story.seen.has(n):
+		for e in b["fx"]:
+			if holds(e["if"], pr):
+				out.append_array(ops_of(e["fx"]))
+	return out
+
+
 ## something they haven't told him yet (or, once all is told, one a day)
 func news_left(id: String, pr: Dictionary) -> bool:
 	var n := id + "_news"
@@ -274,7 +292,7 @@ func _open(q: Dictionary, pr: Dictionary) -> bool:
 
 func _reply(q: Dictionary) -> Dictionary:
 	if q.has("k"):
-		return {"k": q["k"], "n": q["n"], "w": q["w"], "go": q["go"], "crew": q["crew"]}
+		return {"k": q["k"], "n": q["n"], "w": q["w"], "go": q["go"], "crew": q["crew"], "aim": q.get("aim", "")}
 	return {"t": q["t"], "go": q["go"]}
 
 

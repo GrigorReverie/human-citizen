@@ -2459,7 +2459,7 @@ func cave_meters() -> Array:
 
 
 # ------------------------------------------------------------------ conversations (the window: v3_talk_window.gd)
-var convo := {}                       # {who: Node3D, items: [[short, press id, his line, tag, crew]]}: the town's own talk
+var convo := {}                       # {who: Node3D, items: [[short, press id, his line, tag, crew, hint]]}: the town's own talk
 
 
 func talking() -> bool:
@@ -2477,7 +2477,7 @@ func open_convo(who: Node3D, items: Array, line := "", info := {}, more := {}) -
 	var rows := []
 	for it in items:
 		var words := String(it[2]) if it.size() > 2 and String(it[2]) != "" else String(it[0])
-		rows.append([String(it[1]), words, String(it[3]) if it.size() > 3 else "", it.size() > 4 and bool(it[4]), String(it[1]).begins_with("bye:")])
+		rows.append([String(it[1]), words, String(it[3]) if it.size() > 3 else "", it.size() > 4 and bool(it[4]), String(it[1]).begins_with("bye:"), it[5] if it.size() > 5 else []])
 	var o: Dictionary = more.duplicate()
 	o["pick"] = func(id: String, words: String): main.convo_say(id, words)
 	talk.open(w, line, rows, o)

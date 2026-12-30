@@ -1,7 +1,7 @@
 extends SceneTree
 ## everyone's own talk (V3Tales): every step of every script can be read, nothing leads nowhere, no two people share a
 ## line, every step fits the sheet, thousands of random talks end properly, each story can reach its end.
-## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --fixed-fps 30 --path . -s res://tests/v3_tales_test.gd [-- shot | big]
+## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --fixed-fps 30 --path . -s res://tests/v3_tales_test.gd [-- shot | shot phone (1179x2556) | big | hints]
 var main
 var hud
 var st: V3Story
@@ -13,7 +13,8 @@ var tall_at := ""
 var widest := 0
 var ends := {}
 var pic := -1
-const PICS := [["nadia", 1], ["miri", 0], ["suri", 1], ["kesh", 0], ["rook", 1], ["yara", 1], ["vella", 1]]      # who, how many first replies
+const PICS := [["nadia", 1], ["miri", 0], ["suri", 1], ["kesh", 0], ["rook", 1], ["yara", 1], ["vella", 1],
+	["halvar", "halvar_back"], ["ama", "ama_crate"], ["dax", "dax_what"], ["nadia", "nadia_boot"], ["rook", "rook_letter"]]      # who, how many first replies (or a step)
 
 func ok(c: bool, what: String) -> void:
 	print(("PASS " if c else "FAIL ") + what)
@@ -23,7 +24,7 @@ func ok(c: bool, what: String) -> void:
 func _initialize():
 	shots = OS.get_cmdline_user_args().has("shot")
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "11", "time_run": "0", "save": "0", "at": "70,-30", "wx": "0", "bigtext": "1" if OS.get_cmdline_user_args().has("big") else "0"})
+	main.set_meta("opts", {"t": "11", "time_run": "0", "save": "0", "at": "70,-30", "wx": "0", "dpr": "3" if OS.get_cmdline_user_args().has("phone") else "1", "bigtext": "1" if OS.get_cmdline_user_args().has("big") else "0"})
 	root.add_child(main)
 
 func who(id: String) -> Dictionary:
@@ -139,8 +140,38 @@ func talk_to(id: String, rng: RandomNumberGenerator) -> bool:
 		var id2 := String(its[k][1])
 		if not id2.begins_with("tale:"):
 			return true
+		st.mem = []
+		var had: int = main.play.jobs.credits
 		v = st.press(id2, p)
+		honest(its[k], p, had)
 	return true
+
+
+var hints := {}
+## what stood under the reply (V3Hints) against what then happened: how they took it, and the money
+func honest(it: Array, p: Dictionary, had: int) -> void:
+	if it.size() < 6 or String(it[2]) == "Go on.":
+		return
+	var h: Array = it[5]
+	var to := String(st.at.get("node", "")) if not st.at.is_empty() else ""
+	if h.is_empty():
+		if not to.begins_with("back:"):
+			ok(false, "nothing under '%s' (%s)" % [it[2], to])
+		return
+	hints["%s: %s [%s]" % h] = int(hints.get("%s: %s [%s]" % h, 0)) + 1
+	var s := 0.0
+	for m in st.mem:
+		s += float(m["tie"])
+	var says := String(h[1])
+	var bad: bool = h[2] == "bad" and s >= 0.0 and "won't like" not in says and not says.begins_with("costs")
+	var good: bool = h[2] == "good" and s < 0.0
+	var like: bool = (String(p["name"]) + " will like it") in says and s <= 0.0
+	var quiet: bool = s < 0.0 and h[2] in ["", "flat"]
+	var cost: bool = main.play.jobs.credits < had and "costs" not in says
+	if to == "rhea_come":                  # what it does comes a step later, after "Go on."
+		return
+	if bad or good or like or quiet or cost:
+		ok(false, "'%s' said %s, then %.0f, %d credits (%s)" % [it[2], h, s, main.play.jobs.credits - had, to])
 
 func _process(_d):
 	f += 1
@@ -196,6 +227,14 @@ func _process(_d):
 		hud.open_convo(main.captain, v["items"], v["line"], {"id": p["id"], "name": p["name"], "role": p["role"]}, {"you": ["You", "Something fairly long to say to them.", false], "chips": v["chips"]})
 		ok(Rect2(Vector2(0, hud.safe_top), hud.vsize()).encloses(hud.talk.rect()) and not v["items"].is_empty(), "%s, shown by hand" % n)
 	ok(shots or missed.size() < 40, "%d steps came up by themselves, %d by hand" % [V3Tales.all().size() - missed.size(), missed.size()])
+	for n in V3Tales.all():
+		for q in V3Tales.all()[n]["r"]:
+			if q.has("k"):
+				ok(String(q.get("aim", "")) != "", "%s: its skill row says what he is after" % n)
+	ok(hints.size() > 60, "%d different hints, each as good as its word" % hints.size())
+	if OS.get_cmdline_user_args().has("hints"):
+		for h in hints:
+			print("  HINT ", h, " ", hints[h])
 	print("  tallest sheet %d of %d at %s" % [tallest / V3Style.unit, hud.vsize().y / V3Style.unit, tall_at])
 	main.play.day = d0
 	main.hour = h0
@@ -329,12 +368,18 @@ func pictures() -> bool:
 			var n: Node3D = p.get("node") if p.has("node") else main.play.people.node_of(p)
 			main.captain.position = n.global_position + Vector3(1.2, 0, 1.6)
 		22:
-			main.convo_say("talk:" + id)
-			for i in int(PICS[k][1]):
-				hud.talk.pick(0)
+			if PICS[k][1] is String:
+				var p2 := who(id)
+				p2["met"] = true
+				var v: Dictionary = st._show(p2, PICS[k][1], [], [])
+				hud.open_convo(p2["node"] if p2.has("node") else main.play.people.node_of(p2), v["items"], v["line"], {"id": id, "name": p2["name"], "role": p2["role"], "kind": p2.get("kind", "town")})
+			else:
+				main.convo_say("talk:" + id)
+				for i in int(PICS[k][1]):
+					hud.talk.pick(0)
 			hud.talk.t = 1000.0
 		39:
 			DirAccess.make_dir_recursive_absolute("/tmp/w")
-			root.get_texture().get_image().save_png("/tmp/w/tale_%s_%d.png" % [id, int(hud.vsize().x)])
+			root.get_texture().get_image().save_png("/tmp/w/tale_%s_%d.png" % [id if PICS[k][1] is int else PICS[k][1], int(hud.vsize().x)])
 	pic += 1
 	return false

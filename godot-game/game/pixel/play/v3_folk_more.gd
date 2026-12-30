@@ -15,6 +15,7 @@ const TEXT := """
 - [!kesh_home] Heard anything about Kesh? -> marlo_kesh
 - What do they say about me? -> marlo_talk
 ? [!marlo] heart 3 | You look terrible. | Long day? | Everyone talks to you. Who do you talk to? -> marlo_bad marlo_ok marlo_open
+@ Get Marlo to open up for once
 * How did you come by this place? -> marlo_cards
 - [oren_told & !oren_bar] Oren told me whose bar this was. -> marlo_oren
 . Just passing.
@@ -32,6 +33,7 @@ const TEXT := """
 # marlo_oren
 > Did he. He never told anyone. Nine years he's sat at that table, and paid for his soup, in his own bar.
 ? wits 3 | So give it back? | He washes your dishes. | Put his name on the door. Half a bar and a friend beats a whole bar and a bad cough. -> marlo_back marlo_dish marlo_half
+@ Settle who the bar belongs to
 - [oren_wants] He doesn't want it back. He wants to be asked. -> marlo_half
 
 # marlo_back
@@ -73,6 +75,7 @@ const TEXT := """
 # oren_room
 > The second lamp's wired backwards. The floor dips by the barrel, so round things end up there. If you sit here at four, you get the sun and the door. I just notice things.
 ? wits 3 | You sit here a lot, then. | Did you work here? | Nobody wires a lamp backwards and remembers it, unless they wired it. -> oren_lot oren_work oren_wired
+@ Find out whose room it was
 . You've a good eye.
 
 # oren_lot
@@ -111,6 +114,7 @@ const TEXT := """
 # oren_crate
 > I know they do. I took a biscuit from Ama once. I left a note. She framed it.
 ? heart 4 | So it wasn't you? | Why don't you say so? | You know who it is. And you'd rather be blamed than say. -> oren_not oren_say oren_know2
+@ Find out what he's hiding
 . I believe you.
 
 # oren_not
@@ -155,6 +159,7 @@ const TEXT := """
 # cass_best
 > A spoon. First wave. Somebody had bitten it. ... That's the best thing. That's the thing I tell people, anyway.
 ? wits 3 | A spoon? Really? | And what don't you tell? | You looked at the floor just then. Not at me. At the floor. -> cass_spoon cass_dont cass_floor
+@ Catch what she isn't telling you
 . I'd have kept the spoon.
 
 # cass_spoon
@@ -175,6 +180,7 @@ const TEXT := """
 - Shut it. Tell nobody. -> cass_shut
 - The town should know. Tell Ivo, quietly. -> cass_ivo
 ? trade 3 | We could dig a tiny bit? | Who else could find it? | Then own it first. If the town files the claim, nobody else ever can. -> cass_tiny cass_who cass_claim
+@ Save the town from a dig
 + Odile | Odile, how do you hide a seam? | You don't hide it. You own it. File it in the town's name and dig nothing. Let them read that and weep.
 
 # cass_tiny
@@ -226,6 +232,7 @@ const TEXT := """
 # ivo_sleep
 > Tuesday. It was a good one. I can't. I lie down, and I think of the drawer.
 ? med 3 | Count sheep? | Less coffee, maybe. | No lamp after nine, feet up, and write the worry down before you lie down. -> ivo_sheep ivo_coffee ivo_worry
+@ Help him sleep
 + Sefu | Sefu, he can't sleep. | Write down the thing, and put the paper in another room. The head only holds on to what it's afraid to drop.
 - What drawer? -> ivo_drawer
 
@@ -248,6 +255,7 @@ const TEXT := """
 - Send it. People should be on the map. -> ivo_send
 - Keep it. Being forgotten has been good to you. -> ivo_hold
 ? wits 3 | Ask someone else? | What does the town say? | Send it, and put the tax man's desk behind that queue. -> ivo_ask ivo_town ivo_queue
+@ Get the charter sent
 
 # ivo_ask
 > I'm asking you. You're the only one who can fly away if it's wrong.
@@ -305,6 +313,7 @@ const TEXT := """
 # ansel_wait
 > A stamp. For a plot by the creek. It was going to be a house. There were two of us who wanted a house, and now I've just got the form.
 ? heart 4 | You could still build it. | I'm sorry. What was their name? | So as long as you're waiting, it's still going to be a house. -> ansel_build ansel_name ansel_still
+@ Understand why he's waiting
 . I hope he calls you.
 
 # ansel_build
@@ -360,6 +369,7 @@ const TEXT := """
 # miri_how
 > The usual way. I studied, I passed, I came out here with a bag. Halvar's back, Senna's hands, children, hooves. Heads! Heads, I said.
 ? wits 3 | Hooves? | That's a lot for one bag. | You felt my jaw the first day. Like somebody guessing a horse's age. -> miri_h2 miri_bag miri_jaw
+@ Work out what kind of doctor she is
 . Heads. Right.
 
 # miri_h2
@@ -381,6 +391,7 @@ const TEXT := """
 - They'd forgive you. Tell them. -> miri_tell
 - They need a doctor more than they need to know. -> miri_keep
 ? med 3 | Is that, um, legal? | Have you lost anyone? | I've seen your stitches. That's a surgeon's hand. I don't care who it learned on. -> miri_legal miri_lost miri_hand
+@ Get her to trust her own hands
 + Sefu | Sefu, you've seen her work. | I've trained with people who had four diplomas and worse hands. I'd let her operate on me. I'd ask her not to check my teeth.
 
 # miri_legal
@@ -439,6 +450,7 @@ const TEXT := """
 # niko_sound
 > What sound? There isn't a... the pipes. It's the pipes. They're old pipes.
 ? heart 3 | It's awful, whatever it is. | It's a sad sort of pipe. | I stood outside and listened last night. I hope nobody ever fixes it. -> niko_awful niko_sad niko_fix
+@ Get him to talk about his playing
 . Old pipes.
 
 # niko_awful
@@ -471,6 +483,7 @@ const TEXT := """
 # niko_bex
 > Bex! No. No, no. She's... she SINGS. In front of FACES.
 ? nerve 3 | Come on, how bad can it be? | You could play from behind a curtain. | She was sick on a stage in Corrie. She's as scared as you are. She's just louder. -> niko_bad niko_curt niko_loud
+@ Get him up on a stage
 . All right. No Bex.
 
 # niko_bad
@@ -521,6 +534,7 @@ const TEXT := """
 - Go. Somebody will push the cart. -> lena_go1
 - Stay. They need you here. -> lena_stay
 ? heart 4 | It's only a cart. | What would Miri say? | You're not scared of leaving. You're scared they'll manage. -> lena_cart lena_miri lena_manage
+@ Get her to take her place at the school
 
 # lena_cart
 > It is NOT only a cart.
@@ -583,6 +597,7 @@ const TEXT := """
 # brann_sit2
 > ... Tea?
 ? nerve 3 | Oh! Yes! Lovely! Tea! | Yes, please. | (Nod.) -> brann_loud brann_yes brann_nod
+@ Win him over without a word
 
 # brann_loud
 > ... Small tea.
@@ -627,6 +642,7 @@ const TEXT := """
 # vella_build
 > A storm horn! The wind drops on the mesa four minutes before it hits us. So a pipe, up there, would sing. Trouble is, I've built eight things, and six fell off, and one's still in the tower. Nobody lets me up a ladder.
 ? mech 3 | Eight! | Which one worked? | Mount it on a spring, not a bolt. It won't fall off if it's allowed to move. -> vella_eight vella_worked vella_spring
+@ Fix what keeps falling off
 + Rook | Rook, how would you hang a horn? | On a spring. Everything I ever bolted fell off. Everything I hung on a spring is still swinging.
 . Four minutes is a lot.
 
@@ -695,6 +711,7 @@ const TEXT := """
 # dax_lose
 > Every Thursday! I'm very consistent. It's only money. It isn't even mine.
 ? wits 3 | Whose is it? | You could stop. | You tip after you lose. You're not playing to win. You're paying somebody, in public. -> dax_whose dax_stop dax_pay
+@ Work out why he keeps losing
 . Consistent.
 
 # dax_whose
@@ -715,7 +732,9 @@ const TEXT := """
 # dax_ask
 > Do they? Terrible. Terrible people. ... Why are you looking at me like that?
 ? nerve 3 | No reason! | You're sweating, Dax. | Because you looked at the door, and I didn't come in by myself. -> dax_no dax_sweat dax_tell
+@ Pressure him into telling you
 ? heart 3 | Just curious. | You can tell me. | Because you look like a man who'd like to be asked. -> dax_no dax_tell dax_tell
+@ Coax him into telling you
 
 # dax_no
 > Then have a drink. Have mine. My hand's a bit shaky.
@@ -785,6 +804,7 @@ const TEXT := """
 # runa_light1
 > Wednesdays. Three short, one long. I didn't tell. I thought, if I say it, then it's a real thing, and I've got to be scared of it on my own out there.
 ? survey 3 | Probably a star. | Which side of the mesa? | East end, low down. That can't be seen from town. It's meant for somebody past the wreck. -> runa_star runa_side runa_east
+@ Work out who the light is for
 - Tell Rhea. She'd walk with you. -> runa_rhea
 
 # runa_star
@@ -840,6 +860,7 @@ const TEXT := """
 # tamsin_teach
 > We've got one book. "Boilers, Their Care and Repair." They can all read. They can also all fix a boiler. One of them asked me what a sea was. It's not in the book.
 ? wits 3 | It's big water? | I could find you a book. | A sea is a creek that got everything it ever asked for. -> tamsin_big tamsin_book tamsin_creek
+@ Tell the children what a sea is
 - I've seen one. I could tell them. -> tamsin_ask
 
 # tamsin_big
@@ -904,6 +925,7 @@ const TEXT := """
 # gus_pipe
 > It leaks into his! By the wall! A cup an hour! I've measured it! I sat there all night with a cup!
 ? heart 3 | It's only a cup. | Why not just fix it? | You sat up a whole night with that pipe. Who put it in, Gus? -> gus_cup gus_fix gus_who
+@ Find out why the pipe matters
 . That's a long night.
 
 # gus_cup
@@ -966,6 +988,7 @@ const TEXT := """
 # yara_two
 > I'm thirsty. I'm a thirsty person. People are, in the desert.
 ? wits 3 | Two whole people's worth? | And the bandages? | The kettle doesn't cough, Yara. -> yara_whole yara_band yara_cough
+@ Get her to admit there's a guest
 . Drink up.
 
 # yara_whole
@@ -991,6 +1014,7 @@ const TEXT := """
 - Keep him hidden. I never saw a scarf. -> yara_kept
 - Rhea has a bunk and a doctor. Let me fetch her. -> yara_watch
 ? med 3 | Er, more water? | Has he eaten? | Show me the wound. ... It needs cleaning, not hiding. Boil that needle. -> yara_more yara_eat yara_heal
+@ Treat the boy's wound
 + Sefu | Sefu, there's someone behind that curtain. | Then I'm going behind that curtain. Boil water, please. I don't ask names. I never have.
 
 # yara_more
@@ -1045,6 +1069,7 @@ const TEXT := """
 # kofi_bench
 > He tell you? What did he say? He said "hm", didn't he! ... I wanted people to come in. He wanted people to go away. You can't put that on one sign.
 ? heart 3 | He says you left. | Who was better? | You miss being told you're doing it wrong. -> kofi_left kofi_better kofi_wrong
+@ Get him to talk about Doran
 . It's a good sign.
 
 # kofi_left
@@ -1069,6 +1094,7 @@ const TEXT := """
 # kofi_rover
 > Lights! Big ones! Underneath! And a horn that does a tune!
 ? mech 3 | Does it need that? | How about the brakes? | Skip the lights. That left hub's running warm. Have you got a grease gun? -> kofi_need kofi_brake kofi_hub
+@ Find what's wrong with the rover
 + Rook | Rook, does she want lights? | She wants grease in the left hub. She's too shy to say so. ... I wouldn't say no to the horn.
 . No horn.
 
@@ -1119,6 +1145,7 @@ const TEXT := """
 > I'm not! ... I broke the clutch. The old one. For the forklift. I hid it in the flour bin. It's been a month. And now there's flour in everything, and he keeps SNEEZING.
 ! set emil_told 1; mem 6 He told you about the clutch
 ? nerve 3 | Oh dear. Um. | You should tell him. | Walk in there, put it on his bench, and say one word. "Mine." I'll stand by the door. -> emil_dear emil_should emil_mine
+@ Give Emil the courage to own up
 - I'll have a word with him for you. -> emil_word
 
 # emil_dear
@@ -1186,6 +1213,7 @@ const TEXT := """
 - The children. They've only read about boilers. -> suri_kids
 - Ansel, in the office. He's been waiting longest. -> suri_ansel
 ? survey 3 | You eat it? | Plant it. | Nobody. Cut it for seed. In a year, all forty-three get a plant. -> suri_you suri_seed suri_seed
+@ Settle who gets the tomato
 + Mira | Mira, what would you do with one tomato? | Nobody eats the first one. You cut it, you dry it, you wait. I know. I'm no fun. Next year I'll be a lot of fun.
 
 # suri_you
@@ -1234,6 +1262,7 @@ const TEXT := """
 # jory_save
 > For after. There's always an after. My people came down on the first ship with one tin of seed. The second year, they were hungry, and they ate it. All but a pocketful. I'm from the pocketful.
 ? heart 4 | You could sell some. | That's why you count. | A seed in a drawer isn't saved, Jory. It's just waiting to be let out. -> jory_sell jory_count jory_drawer
+@ Get him to see what the seeds are for
 . Keep counting.
 
 # jory_sell
@@ -1255,6 +1284,7 @@ const TEXT := """
 > The slow one? He'll drop them. He'll think about it, and he'll drop them.
 - [jory_soft] He lost forty rows, and he's kept the stake. Let him have ten. -> jory_give
 ? trade 3 | Please? | What do you want for ten? | A loan. Ten out, twenty back after harvest. In writing. -> jory_please jory_want jory_loan
+@ Borrow some seed
 - [suri_tom=seed] Suri gave you forty. You're up. -> jory_give
 
 # jory_please
@@ -1302,6 +1332,7 @@ const TEXT := """
 # toby_leg
 > It's still on. That's what I tell people. "It's still on!" Halvar says it's my best joke. It's my only joke.
 ? med 3 | Is it meant to be that colour? | Keep it up on something. | Push your heel down, ten times, every hour. It wants work, not rest. -> toby_colour toby_up toby_heel
+@ Get his leg moving again
 + Sefu | Sefu, look at that leg. | It's healing beautifully, and he's sulking beautifully. Heel down, ten times an hour. Then stop telling people about it.
 . It's a good joke.
 
@@ -1322,6 +1353,7 @@ const TEXT := """
 # toby_store
 > No. I mean, yes. I mean, I went up to the door. I could hear it. A shelf hasn't got a noise, has it? I could hear it, though.
 ? heart 3 | It's just a shelf. | It'll take time. | Then we go in together, you call it a name, and we leave. That's all. Ten seconds. -> toby_just toby_time toby_ten
+@ Get him back into the store
 . There's no rush.
 
 # toby_just
