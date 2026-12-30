@@ -26,6 +26,7 @@ const TEXT := """
 > A letter. It's in my boot. It's for Halvar, over there. His brother gave it to me two valleys back. I've been here four days and I haven't handed it over.
 - What's in it? -> nadia_what
 ? heart 3 | Just give it to him. | Are you scared of what it says? | You've read it. That's why it's still in your boot. -> nadia_shrug nadia_what nadia_read
+@ Find out why she kept the letter
 - That's between you two. -> nadia_shrug
 
 # nadia_shrug
@@ -121,6 +122,7 @@ const TEXT := """
 # halvar_back
 > A crate of ship's cat food. Not even a heavy one. I turned to say something clever, and my back went on without me.
 ? med 3 | Have you tried, uh, stretching? | Heat might help. Warm stones? | Lie on the floor, knees up on a crate, ten minutes. Twice a day. -> halvar_bad halvar_warm halvar_fix
+@ Fix his back
 + Sefu | Sefu, have a look at him? | On the floor, please. Knees on that crate. Ten minutes. And no clever remarks while you lift.
 - What was the clever thing? -> halvar_clever
 
@@ -155,6 +157,7 @@ const TEXT := """
 # halvar_stig
 > Stig and me. He did the lamps, I did the ropes. He went off for a season. That's six years. I keep his bed made. It's only polite.
 ? heart 4 | Six years is a long season. | You miss him. | It's a good thing, a made bed. It says somebody's expected. -> halvar_long halvar_miss halvar_bedgood
+@ Get him to talk about Stig
 . He knows where it is.
 
 # halvar_long
@@ -176,6 +179,7 @@ const TEXT := """
 > Stig's? That's his writing. He never could close an S. Did you read it?
 - No. He looked happy, I'm told. That comes first. -> halvar_read
 ? wits 3 | Uh. No. A bit. | I know roughly what's in it. | I know enough to stay while you read it. -> halvar_nosy halvar_read halvar_stay
+@ Stay while he reads it
 
 # halvar_nosy
 > A bit! It's a bit of a letter, is it? Give it here.
@@ -223,6 +227,7 @@ const TEXT := """
 # senna_list
 > One, crates. Two, crates. Three, netting. Four, sleep. I never get to four.
 ? wits 3 | Try, um, five? | Move sleep to three. | Put sleep first and call it equipment maintenance. -> senna_five senna_three senna_maint
+@ Get sleep onto her list
 . Good luck with three.
 
 # senna_five
@@ -245,6 +250,7 @@ const TEXT := """
 - I'll keep my eyes open. -> senna_eyes
 - It's probably Oren. -> senna_oren
 ? trade 3 | Maybe it fell in a hole? | Have you checked who signs them out? | Rations, one a month, on a steady day. That isn't a thief, that's a delivery. -> senna_hole senna_sign senna_deliv
+@ Work out where the rations go
 + Odile | Odile, what does that look like to you? | A steady hand. Thieves take what's near the door. Somebody picks that crate, and carries it to someone.
 
 # senna_eyes
@@ -321,6 +327,7 @@ const TEXT := """
 # juno_fix
 > Everything. In this order: what kills us, what cools us, what Marlo complains about. This one's the first kind.
 ? mech 3 | Did you hit it? | Is it the pump side? | The tick's on the up-stroke. That's the guide, not the bearing. -> juno_hit juno_pump juno_guide
+@ Find what's ticking in the pump
 + Rook | Rook, you hear that tick? | Up-stroke. It isn't your bearing, it's the guide. She's leaning.
 - Which kind is Marlo's freezer? -> juno_marlo
 
@@ -355,6 +362,7 @@ const TEXT := """
 # juno_oriel
 > She flew too heavy and laughed too loud. She owed me nine credits. I keep the note. I was going to say something at the grave, and there isn't one.
 ? heart 3 | You could still get the nine credits. | We could put up a stone. | There's a wreck with a good view of the mesa. I'd fly you out. -> juno_nine juno_stone juno_fly
+@ Help her say goodbye to Oriel
 . I'm sorry I never met her.
 
 # juno_nine
@@ -396,6 +404,7 @@ const TEXT := """
 # rhea_lines
 > Halt strangers. Observe strangers. Hold the post. Report. That's all of it. I've held this post for five hundred and six days.
 ? nerve 3 | You could, er, sit down? | Who holds you to it? | Who's the post for, if you never see the town behind it? -> rhea_sit rhea_who rhea_for
+@ Get her to look past the rules
 . That's a long line three.
 
 # rhea_sit
@@ -415,6 +424,7 @@ const TEXT := """
 # rhea_gun
 > No. I clean it every day. I've drawn it once. It was a goat. We both stood very still.
 ? heart 4 | A goat! | That must have been a long minute. | You're glad it was only a goat. So am I. -> rhea_goat rhea_min rhea_glad
+@ Understand about her gun
 . The goat got lucky.
 
 # rhea_goat
@@ -497,7 +507,9 @@ const TEXT := """
 # wenna_fly
 > Me? I'm the ground. Somebody has to be the ground. ... I know the checklist, though. All of it. I say it when you go.
 ? nerve 3 | Flying's, um, very hard. | You could learn. | Then say it from the left seat. Now. I'll stand behind you. -> wenna_hard wenna_learn wenna_seat
+@ Dare her to try the seat
 ? heart 3 | You'd be scared. | What stops you? | Who told you that you were the ground? -> wenna_hard wenna_learn wenna_who
+@ Find out who talked her out of it
 . The ground's a good thing to be.
 
 # wenna_hard
@@ -529,6 +541,7 @@ const TEXT := """
 # wenna_luck
 > Two hundred and twelve ships, and nobody's died on my pad. Either it works, or I'm good at lamps.
 ? wits 3 | It's just chance. | Maybe a bit of both. | Luck's what people call it when somebody checks the lamps every night. -> wenna_chance wenna_both wenna_check
+@ See who keeps the pad safe
 . I won't argue with it.
 
 # wenna_chance
@@ -568,6 +581,7 @@ const TEXT := """
 # petr_farm
 > Beans. Forty rows, by the wet side of the creek. One spring the creek got up and walked. Two hundred metres. It didn't even look back. We couldn't carry the soil.
 ? survey 3 | Creeks can't walk. | Couldn't you follow it? | It moved because the bank upstream gave way. It'll swing back, in time. -> petr_no petr_follow petr_back
+@ Give Petr hope for the creek
 + Kaia | Kaia, why would a creek move? | The bank slumped upstream. You can see the old bend from the air. It'll come back round. They always do.
 - I'm sorry about the beans. -> petr_beans
 
@@ -599,6 +613,7 @@ const TEXT := """
 > Water. He says my pipe drinks from his. It does, a little. I've been meaning to tell him, for four years.
 ! set petr_said 1
 ? wits 3 | Just turn yours off. | Tell him now, then. | Four years of thinking about it. Is that slow, or is that scared? -> petr_off petr_now petr_slow
+@ Get Petr to face the quarrel
 . That's a long meaning-to.
 
 # petr_off
@@ -670,6 +685,7 @@ const TEXT := """
 # ama_crate
 > Is she. Well. Numbers slip.
 ? heart 4 | So you're the thief. | Your numbers never slip, Ama. | Who's hungry, Ama? -> ama_thief ama_slip ama_hungry
+@ Get her to tell you about the crate
 - They're saying it's Oren. -> ama_oren
 . I expect they do.
 
@@ -694,6 +710,7 @@ const TEXT := """
 - Senna should know. She'd understand. -> ama_senna
 - I didn't hear any of that. -> ama_quiet
 ? trade 3 | You could, um, sell something? | Ask the Guild again. | Enter it as "packing material". Nobody audits packing material. -> ama_sell ama_again ama_pack
+@ Find a way to feed them on paper
 + Odile | Odile, how would you book that crate? | As breakage. One in forty breaks. The Guild's own table says so. Nobody has ever checked it.
 
 # ama_senna
@@ -752,6 +769,7 @@ const TEXT := """
 # lio_says
 > Mostly it says "wait". That's most of what rock knows. But there's a wall in Lowhollow that's been cut. Straight. Rock doesn't do straight.
 ? survey 3 | Maybe it's just a crack? | Could be the old survey. | Cut from which side? If the chips lie inside, somebody was digging out. -> lio_crack lio_survey lio_out
+@ Work out who cut the wall
 + Kaia | Kaia, what do you make of a straight cut? | Ask which side the chips are on. If they're on the inside, nobody was digging in. They were digging out.
 . I'll look for it.
 
@@ -774,6 +792,7 @@ const TEXT := """
 - Tell Ivo. Ivo reads the forms. -> lio_ivo
 - Keep it secret. People would break it off and sell it. -> lio_secret
 ? heart 3 | You're sure it wasn't you? | That must be something to see. | You put your own hand on it, didn't you? -> lio_you lio_see lio_hand
+@ Get him to talk about the hand
 
 # lio_you
 > I counted mine first. Obviously.
@@ -833,6 +852,7 @@ const TEXT := """
 # doran_rover
 > Left front. She's proud on that side. You brake late, and you brake left. She's learned it off you.
 ? mech 3 | Is that bad? | I can adjust that, right? | Half a turn on the track rod, then drive her straight for a week. -> doran_bad doran_adj doran_half
+@ Set the rover's steering right
 + Rook | Rook, is Doran right? | Half a turn on the track rod. I've been saying. Nobody listens to me, but now there's two of us.
 . I'll brake right.
 
@@ -853,6 +873,7 @@ const TEXT := """
 > We had one bench. Him and me. He wanted a door, and a sign, and music. I wanted it to stay fixed. He took the door. I kept the bench.
 ! set doran_said 1
 ? heart 4 | So you're jealous. | Do you miss it? | You kept the bench. Who's on the other side of it? -> doran_jeal doran_miss doran_side
+@ Get him to talk about Kofi
 . A bench is a bench.
 
 # doran_jeal
@@ -874,6 +895,7 @@ const TEXT := """
 > He said that? With his mouth? In front of people?
 - He said it over the music. But he said it. -> doran_come
 ? nerve 3 | Well, maybe not exactly. | He meant it. | He said it, and he's too proud to say it to you. Sound familiar? -> doran_doubt doran_come doran_proud
+@ Get the two of them talking
 
 # doran_doubt
 > Hm. Thought so.
@@ -918,6 +940,7 @@ const TEXT := """
 # teo_relic
 > A cup! From the first wave! Held by a hand that saw the first sunrise on this world! Ninety credits. I weep to say so little.
 ? wits 3 | Wow. Really? | Where was it found? | It's still damp, Teodor. -> teo_wow teo_where teo_damp
+@ Tell whether the cup is real
 - [cr>90] I'll take it. -> teo_buy
 . Too rich for me.
 
@@ -968,6 +991,7 @@ const TEXT := """
 # teo_guild
 > Order! Trade! Forms in three colours! Officially. Unofficially, a road, so that Corrie eats, and I get my percentage of the eating.
 ? trade 3 | So it's a bit like a club? | And Halden's share? | A road that only runs one way isn't trade, it's a drain. -> teo_club teo_share teo_drain
+@ Make Teodor see the Guild's bad side
 + Odile | Odile, you've read their terms? | Every page. It says Halden pays for the road twice. Once to use it, and once to be allowed to.
 . I'll use the air.
 
@@ -1012,6 +1036,7 @@ const TEXT := """
 # saba_three
 > Two is what it costs. One is for me. Everybody else out here adds a story, and the story costs nine.
 ? trade 3 | So, two fifty? | What about bulk? | You could charge four, and they'd still come. You know that. -> saba_two saba_bulk saba_four
+@ See through her price
 + Odile | Odile, is three fair? | It's too fair. I've checked twice. I'd like to shake that hand.
 . I like that.
 
@@ -1033,6 +1058,7 @@ const TEXT := """
 > I buy my own stock. I rent this counter from the Guild, the roof from the Guild, and the shade by the hour. In one year I'll have enough for my own counter. In the sun, but mine.
 - [cr>120] Take a hundred. Make it eleven months. -> saba_loan
 ? wits 3 | Shade by the hour? | Eleven months, if you skip the shade. | Set it up on the pad side. That's Watch land. The Guild can't charge there. -> saba_hour saba_skip saba_pad
+@ Get her out from under the Guild
 . I'll shop here, then.
 
 # saba_loan
@@ -1102,6 +1128,7 @@ const TEXT := """
 # bex_what
 > People. I take one true thing and one false thing, and I never say which. It keeps everybody polite.
 ? wits 3 | Is that allowed? | So the goat song's true? | The goat song. The beard's false, the gun is true. -> bex_allow bex_goat bex_know
+@ Work out which song is true
 . Remind me to be polite.
 
 # bex_allow
@@ -1120,6 +1147,7 @@ const TEXT := """
 # bex_out
 > Once. Corrie, a real stage, real lamps. I opened my mouth, and out came nothing. So now I sing where the chairs don't match.
 ? heart 3 | You should try again. | Stages are strange places. | Then it isn't you that's wrong. It's the chairs. -> bex_try bex_stage bex_chairs
+@ Give her heart for the stage
 . The chairs here are lucky.
 
 # bex_try

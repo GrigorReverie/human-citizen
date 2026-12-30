@@ -9,6 +9,7 @@ extends RefCounted
 ##     line  what they say
 ##     rows  [[id, his words, tag, crew]]  tag = what sways it, at the right ("Nerve"), crew = true: teal, a crew member's.
 ##           The last row with leave = true (5th) is what a tap outside means.
+##           6th: hint [lead, verdict, tone], small under his words: what the reply is and how it will go (V3Hints)
 ##     opts  pick: Callable(id, words)     a row was tapped (the window stays open: call open() again, or close())
 ##           you:  [name, words, crew]     what was just said to them, small above their answer
 ##           chips: [[words, bad]]         what the last choice did
@@ -32,6 +33,7 @@ const CREW_FACES := ["kaia", "rook", "mira", "odile", "sefu", "ama", "toby", "we
 const TOWN_FACES := ["juno", "rhea", "ruk", "marlo", "nadia", "halvar", "senna", "wenna", "petr", "ama", "lio", "doran", "teodor", "saba",
 	"bex", "oren", "cass", "ivo", "tamsin", "gus", "yara", "kofi", "ansel", "miri", "toby", "lena", "niko",
 	"brann", "vella", "dax", "runa", "emil", "suri", "jory", "kesh"]
+const SHAPE := 13.0                 # pt, the column of the hint's little shape
 const SPEAK_CPS := 95.0
 
 var hud
@@ -178,6 +180,14 @@ static func wrap_words(f: Font, s: String, fs: int, width: float) -> PackedStrin
 	return out
 
 
+static func hint_of(row: Array) -> Array:
+	return row[5] if row.size() > 5 else []
+
+
+static func _hint_words(h: Array) -> String:
+	return String(h[0]) + (": " + String(h[1]) if String(h[1]) != "" else "")
+
+
 func _widest(f: Font, ls: PackedStringArray, fs: int) -> float:
 	var w := 0.0
 	for l in ls:
@@ -280,9 +290,13 @@ func _measure(vs: Vector2, wide: bool, say_pt: float, tight := false) -> void:
 			tl = wrap_words(f6, tag, r_fs, rw * 0.36)
 			tagw = _widest(f6, tl, r_fs) + pt * 12
 		var wl := wrap_words(f5, String(r[1]), row_fs, rw - pt * 24 - tagw)
-		var h := maxf(pt * 44, maxf(wl.size() * row_fs * 1.3, tl.size() * r_fs * 1.25) + pt * 16)
+		var hl := PackedStringArray()
+		var hint := hint_of(r)
+		if not hint.is_empty():
+			hl = wrap_words(f5, _hint_words(hint), r_fs, rw - pt * 24 - tagw - (pt * SHAPE if String(hint[2]) != "" else 0.0))
+		var h := maxf(pt * 44, maxf(wl.size() * row_fs * 1.3 + hl.size() * r_fs * 1.25, tl.size() * r_fs * 1.25) + pt * (16 if hl.is_empty() else 12))
 		_rr.append(Rect2(Vector2(pad, y), Vector2(rw, h)))
-		rl.append([wl, tl])
+		rl.append([wl, tl, hl])
 		y += h + pt * GAP
 	_lay["rows"] = rl
 	y += pad - pt * GAP if not rows.is_empty() else 0.0
@@ -378,14 +392,49 @@ func draw(c) -> void:
 		var tl: PackedStringArray = _lay["rows"][k][1]
 		var row: Array = rows[k]
 		var bye: bool = row.size() > 4 and bool(row[4])
-		var ty := r.get_center().y - wl.size() * row_fs * 1.3 * 0.5 + row_fs * 1.0
+		var hl: PackedStringArray = _lay["rows"][k][2]
+		var ty := r.get_center().y - (wl.size() * row_fs * 1.3 + hl.size() * r_fs * 1.25) * 0.5 + row_fs * 1.0
 		for i in wl.size():
 			c.draw_string(f5, Vector2(r.position.x + pt * 12, ty + i * row_fs * 1.3), wl[i], HORIZONTAL_ALIGNMENT_LEFT, -1, row_fs, V3Style.a(V3Style.DIM_TEXT if bye else V3Style.TEXT, al))
+		if not hl.is_empty():
+			_draw_hint(c, Vector2(r.position.x + pt * 12, ty + (wl.size() - 1) * row_fs * 1.3 + row_fs * 0.3 + r_fs * 0.98), hint_of(row), hl, r_fs, al)
 		var gy := r.get_center().y - tl.size() * r_fs * 1.25 * 0.5 + r_fs * 0.98
 		for i in tl.size():
 			var tw2: float = f6.get_string_size(tl[i], HORIZONTAL_ALIGNMENT_LEFT, -1, r_fs).x
 			c.draw_string(f6, Vector2(r.end.x - pt * 12 - tw2, gy + i * r_fs * 1.25), tl[i], HORIZONTAL_ALIGNMENT_LEFT, -1, r_fs,
 				V3Style.a(V3Style.TEAL_LINE if row.size() > 3 and bool(row[3]) else V3Style.TEXT, al))
+
+
+## the small line under a reply: a shape, what he is after, how it will go. The shape says it without the colour:
+## up = good, a half diamond = partly or at a price, a flat bar = nothing comes of it, down = bad
+func _draw_hint(c, at: Vector2, hint: Array, ls: PackedStringArray, fs: int, al: float) -> void:
+	var pt := V3Style.unit
+	var f5 := V3Style.font(500, 100.0, 0.0)
+	var tone := String(hint[2])
+	var col: Color = {"good": V3Style.TEAL_LINE, "bad": V3Style.DANGER_LINE, "some": V3Style.TEXT}.get(tone, V3Style.DIM_TEXT)
+	if tone != "":
+		var m := at + Vector2(pt * 4, -fs * 0.35)
+		var d := pt * 4.0
+		match tone:
+			"good":
+				c.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -d), m + Vector2(d, d * 0.8), m + Vector2(-d, d * 0.8)]), V3Style.a(col, al))
+			"bad":
+				c.draw_colored_polygon(PackedVector2Array([m + Vector2(-d, -d * 0.8), m + Vector2(d, -d * 0.8), m + Vector2(0, d)]), V3Style.a(col, al))
+			"some":
+				c.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -d), m + Vector2(0, d), m + Vector2(-d, 0)]), V3Style.a(col, al))
+				c.draw_polyline(PackedVector2Array([m + Vector2(0, -d), m + Vector2(d, 0), m + Vector2(0, d)]), V3Style.a(col, al), maxf(1.0, pt))
+			_:
+				c.draw_rect(Rect2(m - Vector2(d, pt), Vector2(d * 2.0, pt * 2.0)), V3Style.a(col, al))
+		at.x += pt * SHAPE
+	var lead := String(hint[0]).length() + (2 if String(hint[1]) != "" else 0)       # letters before the verdict
+	for l in ls:
+		var a: String = l.substr(0, maxi(0, lead))
+		if a != "":
+			c.draw_string(f5, at, a, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, V3Style.a(V3Style.DIM_TEXT, al))
+		if a.length() < l.length():
+			c.draw_string(f5, at + Vector2(f5.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 0), l.substr(a.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, V3Style.a(col, al))
+		lead -= l.length() + 1
+		at.y += fs * 1.25
 
 
 # ------------------------------------------------------------------ the view: the two of them stand clear above the sheet

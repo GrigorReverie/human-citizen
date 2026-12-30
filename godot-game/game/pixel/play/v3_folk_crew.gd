@@ -24,6 +24,7 @@ const TEXT := """
 # kaia_look
 > The bit that's wrong. There's always one. A bird that isn't landing. A shadow with nobody in it. Mostly it turns out to be a rock.
 ? survey 3 | How do you tell? | What's wrong today? | That dust to the east isn't moving with the wind. -> kaia_tell kaia_today kaia_dust
+@ Learn to see what Kaia sees
 . Good. I like rocks.
 
 # kaia_tell
@@ -47,6 +48,7 @@ const TEXT := """
 # kaia_door1
 > A survey hut, up on ice. Four of us. The heater went, the roof went, and there was one door. I was nearest. I was out first. I held it for the others, until I couldn't feel my hands. Two came. I still count from the third.
 ? heart 4 | You did all you could. | Who was the third? | You held it till your hands went. That isn't being first out. -> kaia_all kaia_third kaia_held
+@ Help her with the memory of the door
 - Is that why you go ahead of us? -> kaia_ahead
 
 # kaia_all
@@ -93,6 +95,7 @@ const TEXT := """
 # rook_burro
 > Because she's stubborn, she eats more than she should, and she'll carry you home when you're too stupid to walk. And she bites, if you put your hand under the left side. I do love her.
 ? mech 3 | It's just a rover. | What's under the left side? | She pulls left because you load her left. You always throw your bag on that side. -> rook_just rook_left rook_bag
+@ Work out why the rover pulls left
 . I'll be polite to her.
 
 # rook_just
@@ -112,6 +115,7 @@ const TEXT := """
 # rook_letter
 > To my girl. She's nine. I've got as far as "Dear". It's a good "Dear". But she asks real questions, that one. She asked, "Is it dangerous, or do you just say it is so I'll think you're brave?"
 ? wits 3 | Just say it's safe. | Tell her about the food. | Tell her: some of it. And that I count six of you every night before I sleep. -> rook_safe rook_food rook_some
+@ Help him write the letter home
 - What do you want to say? -> rook_want
 . Write her back.
 
@@ -168,6 +172,7 @@ const TEXT := """
 # mira_green
 > With water? In sixty years. Without? In six thousand. I'd like to see either. I'd settle for a nice moss.
 ? survey 3 | So, no? | Where would you start? | The creek's cutting back to its old bed. If it's allowed to, it'll do half of it for you. -> mira_no mira_start mira_creek
+@ Read the creek with her
 . I'll look out for moss.
 
 # mira_no
@@ -246,6 +251,7 @@ const TEXT := """
 # odile_hag
 > At home. There were six of us, and a ship with a debt on it as long as your arm. My mother sent me to the market with half of what things cost. You learn fast, when you're the one who carries home the dinner.
 ? trade 3 | That sounds hard. | Did you ever come back with nothing? | You started low, and you let them feel generous on the way up. -> odile_hard odile_none odile_low
+@ See how she won the haggle
 . You learned well.
 
 # odile_hard
@@ -266,6 +272,7 @@ const TEXT := """
 # odile_count
 > You saw that? ... The debt. My family's ship. Fifteen years I've been sending my share. I sent the last one from Halden. It's done. It's ours. I sat on that crate, and I counted what I had left, and it was all mine, and I didn't know what to DO.
 ? heart 4 | Buy a hat? | That's wonderful. | Fifteen years of carrying. You put it down, and your arms don't know where to go. -> odile_hat odile_won odile_arms
+@ Understand why the money feels strange
 - What would you want, if nobody needed anything? -> odile_want
 
 # odile_hat
@@ -312,6 +319,7 @@ const TEXT := """
 # sefu_ship
 > I worked in a very large hospital. There was a corridor so long, you could get tired in it. One day I noticed I knew everybody's numbers, and nobody's name. So I left. On a ship, there are six of you. I know all your names.
 ? heart 4 | You must be bored now. | Do you miss it? | You know a lot more than our names. -> sefu_bored sefu_missit sefu_names
+@ Get him to say what he really watches for
 . I'm glad you did.
 
 # sefu_bored
@@ -331,6 +339,7 @@ const TEXT := """
 # sefu_hand1
 > Ah. You saw that. It shakes. Only a little. Only the last two fingers. It began in that corridor. A surgeon with a hand like that is a kind man with a bag. So here I am. I've told nobody else. I thought you should know who's sewing you up.
 ? med 3 | Should I be worried? | Does it hurt? | It didn't shake when you stitched up my arm. I was watching. -> sefu_worry sefu_hurt sefu_still
+@ Set his mind at rest about his hand
 - You're the best medic I've ever had. -> sefu_best
 
 # sefu_worry
@@ -410,6 +419,7 @@ const TEXT := """
 # kesh_leg
 > A ledge in the slot gave way. I was reading the wall, and not my feet. I've told a hundred people to read their feet. I'd like nobody to hear about that part.
 ? med 3 | Looks bad. | Can you feel your toes? | You've splinted it with a survey staff. That's good work. -> kesh_bad kesh_toes kesh_splint
+@ Look after her leg
 + Sefu | Sefu, have a look? | You splinted this yourself? In the dark? It's better than mine. I'll have to be nicer to you than I planned.
 . I heard nothing.
 
@@ -450,6 +460,7 @@ const TEXT := """
 # kesh_water
 > Water. Moving. Under all of this. The old survey heard it too, it's in their log. "Went on through the water. Back by dark." Three people, Captain. And nobody ever wrote down that they came out.
 ? survey 3 | Perhaps they came out somewhere else? | How deep? | If the water moves, it goes somewhere. The creek runs warmer below the butte. -> kesh_else kesh_deep kesh_warm
+@ Work out where the water goes
 + Kaia | Kaia, what does that sound like to you? | A way out. Water always knows one. If they followed it, I'd start looking at the other end.
 . That's a cold thought.
 

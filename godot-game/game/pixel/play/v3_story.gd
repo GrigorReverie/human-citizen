@@ -11,12 +11,14 @@ extends Node
 ## The rules (team, from the tappable mock-up): no dice. A reply is swayed by a trait (Nerve, Heart, Wits) or a skill
 ## (Mechanics, Medicine, Survey, Trade): enough of it works, one short half works, less backfires, and the words
 ## themselves get clumsier, so he sees it coming. A crew member within CREW_R who knows better says the line instead.
-## What he did to one person opens or closes doors with the next. What a choice did is shown after it, never before.
+## What he did to one person opens or closes doors with the next. Under each reply V3Hints says what it is and how it will
+## go (Grigor 12-30: "What are the chances"); what it did exactly is still shown after it.
 ## A trait or skill he uses himself grows: every LEARN uses, one step, up to LEVEL_MAX.
 ##
 ## The words live in _node(). A node: {say, fx: [ops], r: [replies], bye: his parting words, go: next node}.
 ## A reply: {t, go} | {k: trait or skill, n: how much it takes, w: [short, nearly, enough], go: [bad, half, good],
-## crew: {Name: [what he asks, what they say]}, bon: [+-1, why]} | {t, bye: true} | {t, press: id} (the town's own talk);
+## crew: {Name: [what he asks, what they say]}, bon: [+-1, why], aim: what he is after, out: [[words, tone] x3] when V3Hints
+## can't tell from the effects} | {t, bye: true} | {t, press: id} (the town's own talk);
 ## also fx: [ops] on the choice and why: what opened it.
 ## Ops: ["set", k, v] ["mem", text, tie] ["pay", share of the job's pay] ["money", n] ["item", id, n] ["accept"]
 ## ["scour", "pact"|"wary"|"angry"] ["clue", id] ["chip", text, bad] ["home"].
@@ -44,6 +46,7 @@ var at := {}                   ## the scene on screen: {who, node, rows}
 var ruk := {}                  ## Ruk in town: his person entry (V3People), made once
 var _hailed := false
 var tales: V3Tales
+var hints: V3Hints
 var seen := {}                 ## a step of someone's talk -> the day he was last there
 var turn := {}                 ## a person's page or news -> how many of its lines he has heard
 var others := {}               ## the people who aren't V3People's: the squad (made here) and Kesh
@@ -54,6 +57,7 @@ func setup(m: Node3D, p: Node) -> void:
 	play = p
 	name = "Story"
 	tales = V3Tales.new(self)
+	hints = V3Hints.new(self)
 
 
 # ------------------------------------------------------------------ what sways a reply
@@ -365,6 +369,7 @@ func _show(pr: Dictionary, n: String, chips: Array, you: Array, show := true) ->
 			continue
 		var tag := String(r.get("why", ""))
 		var crew := false
+		var hint := []
 		if r.has("k"):
 			var b := best(r["k"], r["crew"].keys() if r.has("crew") and not (r["crew"] as Dictionary).is_empty() else ["nobody"])
 			var bon: Array = r.get("bon", [])
@@ -378,17 +383,20 @@ func _show(pr: Dictionary, n: String, chips: Array, you: Array, show := true) ->
 			if crew:
 				r["answer"] = say[1]
 			tag = "%s, %s" % [b["by"], label_of(r["k"]).to_lower()] if crew else label_of(r["k"])
+			tag += "\n%d of %d" % [mini(v, int(r["n"])), int(r["n"])]
 			if not bon.is_empty():
 				tag += "\n" + String(bon[1])
+			hint = hints.check(r, how, pr, crew_near())
 		else:
 			r["words"] = r["t"]
 			r["to"] = r.get("go", "")
+			hint = hints.plain(r, pr)
 		var rid := "tale:%d:%s" % [rows.size(), id]
 		if r.get("bye", false):
 			rid = "bye:" + id
 		elif r.has("press"):
 			rid = String(r["press"])
-		items.append([r["words"], rid, r["words"], tag, crew])
+		items.append([r["words"], rid, r["words"], tag, crew, hint])
 		rows.append(r)
 	if items.is_empty():
 		if nd.has("go"):
@@ -422,7 +430,7 @@ func _step(n: String, pr: Dictionary) -> Dictionary:
 				return tales.cold(id, pr)
 			"sorry":
 				pr["tie"] = maxf(float(pr["tie"]) + 6.0, -24.0)
-				return {"say": (tales.all()[id]["cold"] as Array)[1], "r": [{"t": "Thank you.", "bye": true}, {"t": "Can I ask you something?", "go": "back:" + id}]}
+				return {"say": (tales.all()[id]["cold"] as Array)[1], "r": [{"t": "Can I ask you something?", "go": "back:" + id}, {"t": "Thank you.", "bye": true}]}
 			"news":
 				return _news(id, pr)
 			"work":
@@ -457,7 +465,7 @@ func _work(id: String, pr: Dictionary) -> Dictionary:
 	var r := [{"t": "I'll take it.", "go": "take:" + id}]
 	if not o.has("haggled"):
 		var warm := float(pr["tie"]) >= V3Talk.HAGGLE_TIE
-		r.append({"k": "trade", "n": 3, "w": ["Um, %d?" % ask, "Could you do %d?" % ask, "Fuel, wear, and a crew that eats. %d." % ask],
+		r.append({"k": "trade", "n": 3, "aim": "Get %d instead of %d" % [ask, int(o["pay"])], "w": ["Um, %d?" % ask, "Could you do %d?" % ask, "Fuel, wear, and a crew that eats. %d." % ask],
 			"go": ["yes:" + id if warm else "no:" + id, "yes:" + id if warm else "no:" + id, "yes:" + id]})
 	r.append({"t": "Not today.", "go": "later:" + id})
 	return {"say": "%s %d credits." % [V3Jobs.PITCH.get(id, o.get("text", "")), int(o["pay"])], "r": r}
@@ -527,16 +535,16 @@ func _node(n: String) -> Dictionary:
 		"juno_1":
 			return {"say": "You came in from the wreck side. You found it, didn't you? Oriel's flight recorder.", "r": [
 				{"t": "I found it. I listened to the end.", "go": "juno_told"},
-				{"k": "wits", "n": 3, "w": ["It's, uh, blank. Mostly blank.", "It's blank, I think. Sand, probably.", "It's blank. Sand got into the drum. I'm sorry."],
+				{"k": "wits", "n": 3, "aim": "Make her believe it's blank", "out": [["she'll see through it", "bad"], ["she'll see through it", "bad"], ["she'll believe you, for now", "some"]], "w": ["It's, uh, blank. Mostly blank.", "It's blank, I think. Sand, probably.", "It's blank. Sand got into the drum. I'm sorry."],
 					"go": ["juno_caught", "juno_caught", "juno_lied"]},
 				{"t": "What is it worth to you?", "go": "juno_deal"},
 				{"t": "Another time, Juno.", "bye": true}]}
 		"juno_told":
 			return {"say": "Then say it plain. I fitted her intake seal myself, the week before she went down.", "r": [
-				{"k": "mech", "n": 3, "w": ["It can't be the seal. Those things are tough, right?", "I don't think it was the seal. It sounded like the intake.",
+				{"k": "mech", "n": 3, "aim": "Show her it wasn't her seal", "w": ["It can't be the seal. Those things are tough, right?", "I don't think it was the seal. It sounded like the intake.",
 					"Your seal held. She flew into dust two tonnes over, and the intake choked."], "go": ["juno_guess", "juno_near", "juno_cleared"],
 					"crew": {"Rook": ["Rook, tell her about the seal.", "Your seal held. You can hear it hold. She was two tonnes over in heavy dust, and the intake choked."]}},
-				{"k": "heart", "n": 3, "w": ["At least it was quick.", "She didn't sound scared. Not until the end.", "She talked about you, near the end. She was laughing."],
+				{"k": "heart", "n": 3, "aim": "Give her some comfort", "w": ["At least it was quick.", "She didn't sound scared. Not until the end.", "She talked about you, near the end. She was laughing."],
 					"go": ["juno_quick", "juno_plain", "juno_kind"]},
 				{"t": "An intake alarm. Then nothing. That's all there is.", "go": "juno_plain"}]}
 		"juno_cleared":
@@ -573,7 +581,7 @@ func _node(n: String) -> Dictionary:
 		"juno_caught":
 			return {"say": "There's a red light on it, Captain. Blank ones don't blink.", "r": [
 				{"t": "I didn't want you to hear it. I'm sorry.", "go": "juno_owned2"},
-				{"k": "nerve", "n": 3, "w": ["Do you want it or not?", "Let it go, Juno. Please.", "Some things you're better off not hearing. I mean that."],
+				{"k": "nerve", "n": 3, "aim": "Make her drop it", "w": ["Do you want it or not?", "Let it go, Juno. Please.", "Some things you're better off not hearing. I mean that."],
 					"go": ["juno_shut", "juno_shut", "juno_warned"]}]}
 		"juno_owned2":
 			return {"say": "That's mine to decide, not yours. Say it.", "go": "juno_told"}
@@ -585,7 +593,7 @@ func _node(n: String) -> Dictionary:
 				"say": "Take what I owe you and get out of my yard. Leave what's hers.", "bye": "(Leave the recorder and go.)"}
 		"juno_deal":
 			return {"say": "I said I'd pay, and I will. She was my friend, though, and that's the first thing you ask.", "r": [
-				{"k": "trade", "n": 3, "w": ["%d?" % _share(2.4), "A salvage run costs. Say %d?" % _share(1.2), "A salvage run costs what it costs. %d, and it's yours." % _share(1.5)],
+				{"k": "trade", "n": 3, "aim": "Name your price", "out": [["she'll pay little, and hate you for it", "bad"], ["she'll pay, and resent it", "bad"], ["she'll pay well, and resent it", "some"]], "w": ["%d?" % _share(2.4), "A salvage run costs. Say %d?" % _share(1.2), "A salvage run costs what it costs. %d, and it's yours." % _share(1.5)],
 					"go": ["juno_soldbad", "juno_sold2", "juno_sold"],
 					"crew": {"Odile": ["Odile, what do we ask for a run like that?", "Fuel, two days, the wear on us. %d covers it and not a credit over." % _share(1.5)]}},
 				{"t": "Forget I said that. It's yours.", "go": "juno_told"}]}
@@ -611,7 +619,7 @@ func _node(n: String) -> Dictionary:
 		"juno_2lied":
 			return {"fx": [["set", "juno_2", true]], "say": "I found another drum to play it on. It isn't blank, Captain. It was never blank." if f.has("gave") else
 				"Cass saw you carry it off the wreck. Says it was blinking the whole way.", "r": [
-				{"k": "heart", "n": 3, "w": ["You weren't supposed to find out.", "I thought it would hurt. I should have asked you.", "I heard her die, Juno. I couldn't find a way to hand you that."],
+				{"k": "heart", "n": 3, "aim": "Explain why you lied", "out": [["will backfire", "bad"], ["she'll forgive most of it", "good"], ["she'll forgive most of it", "good"]], "w": ["You weren't supposed to find out.", "I thought it would hurt. I should have asked you.", "I heard her die, Juno. I couldn't find a way to hand you that."],
 					"go": ["juno_shut2", "juno_mend", "juno_mend"]},
 				{"t": "I lied. I've no good reason for it.", "go": "juno_mend"},
 				{"t": "Would you rather I'd said it?", "go": "juno_shut2"}]}
@@ -647,13 +655,13 @@ func _node(n: String) -> Dictionary:
 			var med: bool = int(best("med")["v"]) >= int(best("survey")["v"])
 			return {"say": pre + "Kesh is two days overdue from the red ledge, and I can't leave this post.", "r": [
 				{"on": good(), "why": "You did right by Juno", "t": "Ask Juno if I keep my word. Then lend me what I need.", "go": "rhea_trust"},
-				{"on": not good(), "k": "nerve", "n": 3, "bon": word, "w": ["I'll find her. I mean, how hard can a cave be?", "I'll go. I could use some gear, if you have it.",
+				{"on": not good(), "k": "nerve", "n": 3, "bon": word, "aim": "Get what you need from Rhea", "w": ["I'll find her. I mean, how hard can a cave be?", "I'll go. I could use some gear, if you have it.",
 					"Hold your post. I'll bring her home, and you can shout at us both."], "go": ["rhea_no", "rhea_bit", "rhea_locker"]},
-				{"on": med, "k": "med", "n": 3, "w": ["People last ages without water. Three hours? Three days?", "She had water with her. That buys time, I think.",
+				{"on": med, "k": "med", "n": 3, "aim": "Calm her down about Kesh", "w": ["People last ages without water. Three hours? Three days?", "She had water with her. That buys time, I think.",
 					"Two days with water is a bad week. It isn't a funeral."], "go": ["rhea_no", "rhea_bit", "rhea_calm"],
 					"crew": {"Sefu": ["Sefu, how long does she have?", "With water, four days before I start to worry. She is thirsty and angry. That is all."],
 						"Mira": ["Mira, how long does she have?", "If she kept her water, she has time. I can't promise more than that."]}},
-				{"on": not med, "k": "survey", "n": 3, "w": ["It's a big red rock. We'll walk round it.", "There's a way in on the north side, I heard.",
+				{"on": not med, "k": "survey", "n": 3, "aim": "Show her you know the way in", "w": ["It's a big red rock. We'll walk round it.", "There's a way in on the north side, I heard.",
 					"Cold air comes out of the slot at dawn. That's where she went in."], "go": ["rhea_no", "rhea_bit", "rhea_route"],
 					"crew": {"Kaia": ["Kaia, where did she go in?", "There is a slot, and it breathes cold at dawn. Nobody surveys that rock and walks past it."],
 						"Mira": ["Mira, what does the rock say?", "There's a draught out of that slot. It's where I would start."]}},
@@ -701,7 +709,7 @@ func _node(n: String) -> Dictionary:
 			var p := int(play.jobs.active.get("pay", 500))
 			return {"say": "Kesh! You're filthy. You're alive. Sit down before you fall down. Captain, the Watch owes you %d." % p, "r": [
 				{"on": rhea in HELPED, "why": "You promised", "t": "All of her, as agreed. Now you can shout.", "go": "rhea_kept"},
-				{"k": "heart", "n": 3, "w": ["She's heavier than she looks.", "She walked most of it herself.", "She kept asking if you were angry. Go and be angry with her."],
+				{"k": "heart", "n": 3, "aim": "Make her laugh", "out": [["she'll just pay you", "flat"], ["she'll just pay you", "flat"], ["will work", "good"]], "w": ["She's heavier than she looks.", "She walked most of it herself.", "She kept asking if you were angry. Go and be angry with her."],
 					"go": ["rhea_paid", "rhea_paid", "rhea_laugh"]},
 				{"t": "Keep the money. Buy her a rope.", "go": "rhea_free"},
 				{"t": "%d is what we said." % p, "go": "rhea_paid"}]}
@@ -722,10 +730,10 @@ func _node(n: String) -> Dictionary:
 		"ruk_1":
 			var eyes: bool = "Kaia" in crew_near()
 			return {"say": "Stand easy, Captain. You took something off a wreck of ours. I'm only asking nicely because of the shade.", "r": [
-				{"k": "wits", "n": 3, "bon": [1, "Kaia is watching him"] if eyes else [], "w": ["There are, uh, a lot of us. On the roofs.", "You're being watched, you know.",
+				{"k": "wits", "n": 3, "bon": [1, "Kaia is watching him"] if eyes else [], "aim": "Scare him off", "out": [["will backfire", "bad"], ["he'll doubt you", "flat"], ["will work", "good"]], "w": ["There are, uh, a lot of us. On the roofs.", "You're being watched, you know.",
 					"My scout has had you in her glass since you walked in. Give her a wave."], "go": ["ruk_roofs", "ruk_shrug", "ruk_ran"]},
 				{"on": rhea in HELPED or f.has("rhea_home"), "why": "Rhea trusts you", "t": "The Watch is standing right there. Shall I call her over?", "go": "ruk_watch"},
-				{"on": not (rhea in HELPED or f.has("rhea_home")), "k": "nerve", "n": 3, "w": ["Could you leave? Please?", "It wasn't yours. You should go.",
+				{"on": not (rhea in HELPED or f.has("rhea_home")), "k": "nerve", "n": 3, "aim": "Send him away", "out": [["will backfire", "bad"], ["he'll doubt you", "flat"], ["will work", "good"]], "w": ["Could you leave? Please?", "It wasn't yours. You should go.",
 					"It was never yours. Finish your water and walk."], "go": ["ruk_please", "ruk_shrug", "ruk_backed"]},
 				{"t": "You strip wrecks. I fly past them. We could help each other.", "go": "ruk_pact1"},
 				{"t": "Enjoy the shade.", "bye": true}]}
@@ -751,7 +759,7 @@ func _node(n: String) -> Dictionary:
 		"ruk_pact1":
 			return {"say": "Now that's a grown-up sentence. Two hundred, and nobody shoots at your lamps this week.", "r": [
 				{"on": play.jobs.credits >= 200, "t": "Two hundred. Done.", "fx": [["money", -200]], "go": "ruk_pact"},
-				{"on": play.jobs.credits >= 150, "k": "trade", "n": 3, "w": ["How about, um, ten?", "A hundred and fifty?", "Fifty, and I don't tell the Watch where you drink."], "go": ["ruk_ten", "ruk_mid", "ruk_fifty"],
+				{"on": play.jobs.credits >= 150, "k": "trade", "n": 3, "aim": "Get a better price", "out": [["he'll call it off", "bad"], ["150 credits instead of 200", "some"], ["50 credits instead of 200", "good"]], "w": ["How about, um, ten?", "A hundred and fifty?", "Fifty, and I don't tell the Watch where you drink."], "go": ["ruk_ten", "ruk_mid", "ruk_fifty"],
 					"crew": {"Odile": ["Odile, is two hundred fair?", "For a week of not shooting? He drinks alone and his boots are split. Fifty."]}},
 				{"t": "No. I've changed my mind.", "go": "ruk_shrug"}]}
 		"ruk_ten":
