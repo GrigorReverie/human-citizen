@@ -1,12 +1,11 @@
 // The dust itself, laid over the picture (storm_common has the story): the wall and its billows, sand running along
-// the ground, the clear circle round him and the thin veil blowing over him (Grigor 12-26: circle .3375 / .7875 of
-// `see`, veil .19 body + .25 wisps).
+// the ground, no clear circle, line or veil of his own (Grigor 12-30:
+// "That way it impacts me too"; link halo=1 = the old circle).
 shader_type spatial;
 render_mode blend_premul_alpha;
 #include "res://pixel/fx/storm_common.gdshaderinc"
 
 uniform vec3 him = vec3(0.0);        // the middle of the clear circle (his chest, the rover, the ship)
-uniform vec3 body_at = vec3(0.0, -999.0, 0.0);   // his feet, for the veil on him
 uniform float see = 12.5;            // m: the clear circle
 uniform float clear_k = 1.0;
 uniform float view_m = 50.0;         // m of picture height: the running sand calms down from high up
@@ -121,16 +120,6 @@ void fragment() {
 		mc *= 1.0 - 0.26 * smoothstep(1.0, 1.7, ext);
 		mc = floor(mc * 13.0 + bayer(frag)) / 13.0;
 		over(c, a, min(mc, vec3(1.0)), ma);
-	}
-	// dust blowing over him: a thin veil on the body, wisps over body and ground together
-	float vk = am * smoothstep(-3.0, 12.0, s) * min(0.55 + 0.45 * ext, 1.08) * (1.0 - smoothstep(1.4, 4.2, length(q2))) * (1.0 - 0.6 * lee) * mix(0.6, 1.0, smoothstep(16.0, 40.0, view_m));      // zoomed in close he is not washed out
-	if (vk > 0.01 && body_at.y > -900.0) {
-		vec3 bq = p - body_at;
-		float body = (1.0 - smoothstep(0.45, 0.8, length(bq.xz))) * step(0.12, bq.y) * step(bq.y, 2.3) * 0.19;
-		vec2 w = vec2(dot(q2, vec2(0.867, -0.498)) - st * 9.0, dot(q2, vec2(-0.498, -0.867)));
-		float wi = smoothstep(0.40, 0.68, nz(vec2(w.x / 26.0, w.y / 7.0 + nz(vec2(w.x / 60.0, 0.3)) * 0.5)));
-		float va = clamp(floor(vk * (body + 0.25 * wi) * 12.0 + bayer(frag + 1.0)) / 12.0, 0.0, 0.8);
-		over(c, a, mix(vec3(0.68, 0.43, 0.27), vec3(0.86, 0.61, 0.38), wi), va);
 	}
 	// grit flying past, a few art pixels long (one lane every 9 px across the wind, each with its own pace)
 	float gk = windk * am * (1.0 - smoothstep(70.0, 110.0, view_m)) * smoothstep(-20.0, 8.0, s);

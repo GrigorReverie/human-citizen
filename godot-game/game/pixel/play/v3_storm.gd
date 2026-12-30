@@ -17,7 +17,6 @@ const LEVEL := [
 	{"name": "Light", "ext": 0.55, "cut": 0.45, "see": 20.0, "top": 26.0, "hold": 100.0, "wind": 0.7},
 	{"name": "Heavy", "ext": 1.0, "cut": 0.75, "see": 12.5, "top": 38.0, "hold": 150.0, "wind": 1.0},
 	{"name": "Blackout", "ext": 1.7, "cut": 0.89, "see": 7.5, "top": 46.0, "hold": 100.0, "wind": 1.1}]
-const LINE := 0.18                  # how strong the line round him is in thick dust (Grigor 12-30: 0.4 "a bit too obvious")
 const CLEAR_S := 25.0               # it thins out over this long
 const FIRST := Vector2(300, 480)    # s of play before the first one
 const GAP := Vector2(720, 1200)     # s between them
@@ -49,7 +48,6 @@ var _said := {}
 var _grit := 0.0
 var _lee := 0.0
 var _lee_t := 0.0
-var _line := 0.0                    # the faint line round him (LINE at full)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -285,11 +283,6 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	rain_node.tick(delta)
-	if main.cs != null:
-		var thick: float = smoothstep(0.05, 0.5, here()) if on else smoothstep(0.35, 0.9, rain_node.fog())
-		_line = move_toward(_line, thick if main.captain.visible and not inside() else 0.0, delta * 1.5)
-		var lt: float = 0.75 - 0.6 * float(main.night)
-		main.cs.outline(LINE * _line * (1.0 - 0.45 * float(main.night)), 0.32 * _line, Vector3(lt, lt * 0.82, lt * 0.68))
 	_blown_t -= delta
 	if _blown_t <= 0.0:
 		_blown_t = 0.5
@@ -565,7 +558,6 @@ func _draw() -> void:
 		m.set_shader_parameter("day_k", Vector3(sun, sun, lerpf(sun, 1.0, 0.12 * float(main.night))))
 	var d := _dust.material_override as ShaderMaterial
 	d.set_shader_parameter("him", (c + Vector3(0, 1.1, 0)) if on_foot else f + Vector3(0, 1.5, 0))
-	d.set_shader_parameter("body_at", c if on_foot and not inside() else Vector3(0, -999, 0))
 	d.set_shader_parameter("see", see)
 	d.set_shader_parameter("clear_k", 1.0 if main.opts.get("halo", "0") == "1" else 0.0)      # Grigor 12-30: no halo
 	d.set_shader_parameter("view_m", main.rig.camera.size)
