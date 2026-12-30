@@ -98,13 +98,15 @@ func fog() -> float:
 	return amt if on and kind == "fog" else 0.0
 
 
-## a roof over this spot: a room, the ship's hold, the cave butte
+## a roof over this spot: a room, the ship's hold, the cave
 func roofed(p: Vector3) -> bool:
 	if main.in_ship(p) != "":
 		return true
-	if ValleyMap.BUTTE.has_point(Vector2(p.x, p.z)):
+	if main.scatter.in_cave(p.x, p.z):
 		return true
 	for b in main.scatter.inside:
+		if b.has("cave"):
+			continue                     # (open desert lies over it)
 		if (b["rect"] as Rect2).has_point(Vector2(p.x, p.z)):
 			return true
 	return false

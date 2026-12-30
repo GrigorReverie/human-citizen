@@ -23,6 +23,7 @@ func _initialize():
 	root.add_child(main)
 
 func _put(p: Vector2) -> void:
+	main.scatter.below = main.scatter.over_cave(p.x, p.y)
 	main.captain.position = Vector3(p.x, cv._floor(p.x, p.y), p.y)
 
 func _here() -> Vector2:
@@ -71,6 +72,7 @@ func _process(_d) -> bool:
 				ok(dp != null and main.scatter.cave.get("falls", false), "the cave's falls are the gameplay's now")
 				var di: Dictionary = dp.drop_info()
 				ok(not di.is_empty(), "the ledge is known")
+				main.scatter.below = true
 				var top: float = dp._fdy(dp.top_spot())
 				var bot: float = dp._fdy(dp.bottom_spot())
 				print("ledge top %.2f bottom %.2f" % [top, bot])

@@ -1,8 +1,8 @@
 """V3 phase 2 round 7: the walk-in cave, as a building of rock (same passes and atlas as the town kit, town.py).
 
-Outside (town_cave): a sandstone butte, 40 x 41 m and 13 m high, standing out of the north valley floor east of Halden.
-Its south face looks at the camera (fixed-camera rule: design for 45 degrees, a cave mouth must face the view), and a
-slot canyon runs into it from the south to the cave mouth, a dark arch at the slot's end.
+Outside (town_cave): a low ledge of tilted sandstone on the open north valley floor east of Halden, and a cut in the
+ground that runs down under it to a dark mouth (12-30; it was a butte the size of the whole cave). The cut runs along
+the camera's view, so its floor and the mouth are seen (fixed-camera rule: design for 45 degrees).
 
 Inside (town_cave_cut): the cutaway, like the rooms: every rock above 3.5 m is taken away, and on the camera side of
 each passage the rock is cut down to a low stub, so the cave reads as a plan in section (cut rock = dark caps). An
@@ -41,6 +41,18 @@ _D = (0.70711, 0.70711)                           # the slot's axis, pointing in
 SLOT = ["s", round(MOUTH[0] - _D[0] * 10.0, 3), round(MOUTH[1] - _D[1] * 10.0, 3),
         round(MOUTH[0] - _D[0] * 1.5, 3), round(MOUTH[1] - _D[1] * 1.5, 3), 1.5]
 FLARE = ["s", round(SLOT[1] - 1.4, 3), round(SLOT[2] - 1.4, 3), round(SLOT[1] + 2.1, 3), round(SLOT[2] + 2.1, 3), 3.0]
+# 12-30 (Grigor: "I don't want to see basically a building of the size of the cave"): the cave lies under open desert.
+# All that shows is a low tilted ledge, with a cut in the ground running down under it: the cut's floor sinks SINK metres
+# from its outer end to the mouth, and the whole cave lies that much below the land
+SINK = 2.4
+
+
+def sunk(X, Y):
+    """how far below the land the cut's floor lies here (same rule as valley_scatter.cave_sunk)"""
+    t = (X - SLOT[1]) * _D[0] + (Y - SLOT[2]) * _D[1]
+    return SINK * np.clip((t + 2.0) / 10.5, 0, 1)
+
+
 SHAPES = [
     ["s", 1.0, 5.4, 0.0, 10.5, 1.5],              # entrance tunnel
     ["e", 1.0, 16.0, 7.0, 6.0],                   # main chamber
@@ -293,6 +305,79 @@ def _boulder(b, x, y, z, s, col, seed, tall=0.85):
     return ob
 
 
+def _kind(b, ob, k):
+    if not hasattr(b, "kinds"):
+        b.kinds = []
+    b.kinds.append((ob, k))
+
+
+def _fungus(b, cx, cy, z0, n, rng):
+    """12-30 (Grigor: the glow "just sits like glowing lights"): shelf fungus growing out of the rock face itself, in
+    tiers round a few old clumps, big ones over small, and a few buttons in the grit at the wall's foot"""
+    dg = bpy.context.evaluated_depsgraph_get()
+    look = Vector((0.7071, 0.7071, 0.0))
+    cap = b.m("fungcap", (0.24, 0.40, 0.36))
+    pale = b.m("fungpale", (0.46, 0.60, 0.52))
+    got = 0
+    for c in range(max(2, n // 2)):
+        u, w = rng.uniform(-1.1, 1.1), rng.uniform(0.35, 1.7)
+        for k in range(rng.randint(5, 9)):
+            r = rng.uniform(0.07, 0.24) * (1.0 - 0.05 * k)
+            at = Vector((cx + (u + rng.gauss(0, 0.32)) * 0.7071, cy - (u + rng.gauss(0, 0.32)) * 0.7071, z0 + max(0.12, w + rng.gauss(0, 0.26))))
+            hit, loc, nor, _i, _o, _m = bpy.context.scene.ray_cast(dg, at - look * 2.2, look, distance=5.0)
+            if not hit or loc.z < z0 + 0.05 or _o.name.startswith(("Ico", "Sph")):      # (on the rock face, not on a boulder)
+                continue
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=8, radius=r, location=tuple(loc - look * r * 0.25))
+            ob = bpy.context.object
+            sd = rng.uniform(0, 6)
+            for v in ob.data.vertices:
+                a2 = math.atan2(v.co.y, v.co.x)
+                v.co.xy *= 1.0 + 0.10 * math.sin(a2 * 5 + sd) + 0.05 * math.sin(a2 * 9 + sd * 2)
+                v.co.z *= 0.42 if v.co.z > 0 else 0.16
+            ob.rotation_euler = (rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 0.0)
+            ob.data.materials.append(cap if rng.random() < 0.7 else pale)
+            bpy.ops.object.shade_smooth()
+            C.attach(ob, b.root)
+            _kind(b, ob, "g")
+            got += 1
+    print("fungus", cx, cy, got)
+
+
+def _crystals(b, cx, cy, z0, seed):
+    """12-30: a vein of crystal broken open: six-sided points of every size leaning out from one split in the rock,
+    small ones crowding the big ones' feet, in a collar of the dark stone they grew in (they were five white sticks)"""
+    rng = random.Random(seed)
+    body = [b.m("cry%d" % i, c) for i, c in enumerate(((0.20, 0.28, 0.42), (0.30, 0.40, 0.56), (0.42, 0.53, 0.68)))]
+    for k in range(9):
+        a2 = rng.uniform(0, 6.283)
+        d = rng.uniform(0.18, 0.62)
+        _rock(b, cx + math.cos(a2) * d, cy + math.sin(a2) * d, z0 - 0.06, rng.uniform(0.09, 0.22), (0.24, 0.21, 0.21), seed * 50 + k)
+    axis = rng.uniform(0, 3.14)
+    for k in range(17):
+        big = k < 4
+        ln = rng.uniform(0.75, 1.35) if big else rng.uniform(0.16, 0.6)
+        r = ln * rng.uniform(0.10, 0.15) if big else ln * rng.uniform(0.13, 0.22)
+        t = rng.uniform(-0.25, 0.25) if big else rng.uniform(-0.6, 0.6)
+        x, y = cx + math.cos(axis) * t + rng.uniform(-0.1, 0.1), cy + math.sin(axis) * t + rng.uniform(-0.1, 0.1)
+        lean = Vector((math.cos(axis) * t * 1.3 + rng.uniform(-0.35, 0.35), math.sin(axis) * t * 1.3 + rng.uniform(-0.35, 0.35), 1.0)).normalized()
+        vs, tip = [], ln * rng.uniform(0.68, 0.80)
+        sx = rng.uniform(0.75, 1.0)
+        for zz, rr in ((-0.12, r * 0.92), (tip, r)):
+            vs += [(math.cos(j * 1.0472) * rr, math.sin(j * 1.0472) * rr * sx, zz + (0.10 * r * math.sin(j * 2.1 + k) if zz > 0 else 0)) for j in range(6)]
+        vs.append((r * rng.uniform(-0.25, 0.25), 0.0, ln))
+        fs = [(j, (j + 1) % 6, 6 + (j + 1) % 6, 6 + j) for j in range(6)] + [(6 + j, 6 + (j + 1) % 6, 12) for j in range(6)]
+        me = bpy.data.meshes.new("cry")
+        me.from_pydata(vs, [], fs)
+        ob = bpy.data.objects.new("cry", me)
+        bpy.context.collection.objects.link(ob)
+        ob.location = (x, y, z0)
+        ob.rotation_mode = "QUATERNION"
+        ob.rotation_quaternion = lean.to_track_quat("Z", "Y")
+        me.materials.append(body[rng.randrange(3)])
+        C.attach(ob, b.root)
+        _kind(b, ob, "b")
+
+
 def _rock(b, x, y, z, s, col, seed, squash=0.7):
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=s, location=(x, y, z + s * squash * 0.6))
     ob = bpy.context.object
@@ -340,57 +425,116 @@ def _flow(b, x, y, z, r0, r1, h, mat, seed):
     return ob
 
 
-# ------------------------------------------------------------------ outside: the butte
+# ------------------------------------------------------------------ outside: the ledge over the cut
+OUT = [-12.0, -8.0, 13.0, 17.0]        # the drawn patch of land round the mouth
+OUT_LIFT = SINK + 0.3                 # its picture stands this much higher (heights below 0 are lost), the game sets it lower
+
+
+def ledge(X, Y):
+    """the outcrop's height: a bed of sandstone tilted up out of the sand, its broken face over the mouth, its back
+    running down into the ground behind; low broken blocks along both sides of the cut"""
+    a = (X - MOUTH[0]) * _D[0] + (Y - MOUTH[1]) * _D[1]             # behind the mouth
+    q = (X - MOUTH[0]) * _D[1] - (Y - MOUTH[1]) * _D[0]             # to its right
+    n1, n2 = _noise(X, Y, 3, 0.45), _noise(X, Y, 5, 1.1)
+    bv, be = _cells(X, Y, 1.9, 61)
+    sv, se = _cells(X, Y, 0.75, 63)
+    # it stands highest on the right of the mouth and dips to the left until the sand has it: no two sides alike
+    tilt = np.interp(q, [-9.0, -5.0, -1.5, 1.5, 3.2, 5.6], [0.0, 0.34, 0.74, 1.0, 1.06, 0.45])
+    side = np.clip((q + 8.2 + 1.2 * n1 - 1.3 * bv) / 1.2, 0, 1) * np.clip((4.9 + 0.7 * n1 - 1.5 * bv - q - 0.18 * np.clip(a, 0, 9)) / 0.7, 0, 1)
+    # the face steps back in big broken corners away from the mouth
+    back = np.where(q < 0, 0.30, 0.42) * np.clip(np.abs(q) - 1.2, 0, 9) + 1.5 * (bv - 0.5) * np.clip(np.abs(q) - 1.4, 0, 1)
+    face = np.clip((a + 1.0 - back + 0.25 * (sv - 0.5)) / 0.30, 0, 1)
+    top = 2.7 * tilt * np.clip(1.0 - (a + 0.6) / (6.6 + 1.2 * n1), 0, 1) ** 0.8
+    step = np.floor(top / 0.55 + 0.9 * bv - 0.10 * q) * 0.55              # it breaks along its beds
+    H = side * face * (0.35 * top + 0.65 * step) * (0.80 + 0.30 * sv)
+    H = H - np.where(H > 0.35, 0.34 * np.clip(1.0 - be / 0.09, 0, 1) + 0.12 * np.clip(1.0 - se / 0.06, 0, 1), 0)
+    # the cut's shoulders
+    lane = np.abs(q) - 1.75 - 0.25 * n2 - np.clip(-a - 5.0, 0, 3) * 0.55
+    arm = np.clip(lane / 0.25, 0, 1) * np.clip((1.9 - lane - 0.8 * bv) / 0.4, 0, 1) * np.clip((a + 7.4 + n1) / 5.0, 0, 1) * np.clip((0.6 - a) / 0.4, 0, 1)
+    H = np.maximum(H, arm * (0.35 + 1.05 * bv) * np.where(bv > 0.52, 1.0, 0.12))
+    return np.maximum(H, 0.0)
+
+
+def _slot_d(X, Y):
+    return np.minimum(_shape_d(SLOT, X, Y), _shape_d(FLARE, X, Y))
+
+
+def out_solids():
+    """the ledge as circles the game's bodies walk round"""
+    xs, ys = np.meshgrid(np.arange(OUT[0], OUT[2], 0.9), np.arange(OUT[1], OUT[3], 0.9))
+    h = _blur(ledge(*np.meshgrid(np.arange(OUT[0], OUT[2], 0.1), np.arange(OUT[1], OUT[3], 0.1))), 2)
+    out = []
+    for x, y in zip(xs.ravel(), ys.ravel()):
+        j, i = int((y - OUT[1]) / 0.1), int((x - OUT[0]) / 0.1)
+        if h[min(j, h.shape[0] - 1), min(i, h.shape[1] - 1)] > 0.45 and float(_slot_d(np.array(x), np.array(y))) > 0.45:
+            out.append([round(float(x), 2), round(float(y), 2), 0.62])
+    return out
+
+
 def k_cave(b):
-    X, Y = grid()
-    bd = _body_d(X, Y) + _noise(X, Y, 3, 0.35) * 0.7
-    sd = np.minimum(_shape_d(SLOT, X, Y), _shape_d(FLARE, X, Y)) + _noise(X, Y, 4, 0.8) * 0.15
-    # the cliff: from the talus at the foot to the top over ~2 m, a ledge 4.5 m up, a ragged top
-    rise = np.clip(-bd / 2.2, 0, 1)
-    H = TOP_H * (0.30 * np.clip(-bd / 0.9, 0, 1) + 0.70 * np.clip((-bd - 1.6) / 1.6, 0, 1))
-    H += np.where(rise > 0.99, _noise(X, Y, 5, 0.18) * 1.1, 0)
-    H = np.maximum(H, 0)
-    # the slot canyon: open to the sky, walls straight down to the floor, a little rubble
-    slot = np.clip(-sd / 0.5, 0, 1)
-    H = H * (1 - slot) + 0.02 * slot
-    keep = (bd < 0.6)
-    keep[:-1, :-1] &= ~((H[:-1, :-1] < 0.05) & (H[1:, 1:] < 0.05) & (bd[:-1, :-1] > 0.3))
+    xs = np.arange(OUT[0], OUT[2] + 1e-6, 0.07)
+    ys = np.arange(OUT[1], OUT[3] + 1e-6, 0.07)
+    X, Y = np.meshgrid(xs, ys)
+    sd = _slot_d(X, Y) + _noise(X, Y, 4, 0.8) * 0.13
+    a = (X - MOUTH[0]) * _D[0] + (Y - MOUTH[1]) * _D[1]
+    L = ledge(X, Y)
+    L = np.maximum(L, _blur(L, 6) * (0.45 + 0.25 * _noise(X, Y, 72, 1.6).clip(-1, 1)))      # its foot stands in its own rubble
+    bv, be = _cells(X, Y, 0.55, 67)
+    dn = sunk(X, Y)
+    # the cut: broken walls that step in and out, a floor of trodden sand and rubble going down
+    # (beds of rock cross it as low worn steps, the sand has drifted over the rest)
+    tt = dn / SINK * 6.0 + 0.35 * _noise(X, Y, 70, 0.6)
+    ledge_k = np.clip((np.abs(tt - np.round(tt)) - 0.30) / 0.10, 0, 1)
+    floor = -dn + 0.10 * ledge_k * np.clip(dn, 0, 1) + 0.03 + np.abs(_noise(X, Y, 13, 2.2)) * 0.05 + 0.22 * np.clip(1.0 + sd / 0.5, 0, 1) * bv
+    lip = np.clip(0.06 + 0.22 * bv - 0.30 * np.clip((sd - 0.15) / 0.9, 0, 2) + 0.04 * _noise(X, Y, 68, 2.0), 0.0, 0.4)
+    rim = np.clip(dn / 0.8, 0, 1)
+    H = np.maximum(L, lip * rim)
+    wall = np.clip((sd + 0.22 * bv * rim) / 0.16, 0, 1)
+    H = floor * (1 - wall) + H * wall
+    under = (a > -1.05) & (sd < 0.6)                                   # over the mouth the bed closes again
+    H = np.where(under, np.maximum(L, 0.7), H)
+    keep = (H > 0.05) | (sd < 0.25 + 0.35 * bv * rim)
+    keep &= ~((sd < 0.75) & (dn < 0.26 + 0.55 * (_cells(X, Y, 1.3, 73)[0] - 0.4) + 0.26 * _noise(X, Y, 71, 0.8) + 0.16 * bv))                   # the cut's outer end runs out into the sand
+
+    def at_(A, x, y):
+        return A[np.clip(np.rint((y - ys[0]) / 0.07).astype(int), 0, A.shape[0] - 1), np.clip(np.rint((x - xs[0]) / 0.07).astype(int), 0, A.shape[1] - 1)]
 
     def mats(zc, slope, xc, yc):
-        ms = [strata_mat(b), b.m("buttetop", (0.70, 0.56, 0.40)), b.m("talus", (0.52, 0.42, 0.33))]
+        ms = [strata_mat(b), b.m("bedtop", (0.74, 0.55, 0.38)), b.m("cutfloor", (0.66, 0.49, 0.34)), b.m("cutgrit", (0.52, 0.40, 0.30)),
+              b.m("bedtop2", (0.80, 0.61, 0.42))]
+        s_ = at_(sd, xc, yc)
+        v = at_(bv, xc, yc)
         mi = np.zeros(zc.shape, int)
-        mi = np.where((slope < 0.5) & (zc > 3.0), 1, mi)
-        mi = np.where((zc < 1.2) & (slope < 1.2), 2, mi)
-        return ms, mi
-    _mesh(b, X, Y, H, keep, mats, "butte")
-    # the cave mouth: a dark arch at the slot's end, a lip of rock over it, rubble on the slot floor
-    dark = b.m("mouthdark", (0.05, 0.05, 0.06))
+        mi = np.where(slope < 0.9, np.where(_noise(xc, yc, 69, 1.4) > 0.2, 4, 1), mi)
+        inside = (s_ < -0.02) & (zc < -at_(dn, xc, yc) + 0.35)
+        mi = np.where(inside & (slope < 1.6), np.where((v > 0.86) | (s_ > -0.28), 3, np.where(at_(ledge_k, xc, yc) > 0.6, 1, 2)), mi)
+        mi = np.where(inside & (slope < 1.6) & (at_(dn, xc, yc) < 0.55 + 0.5 * v), 5, mi)
+        return ms + [b.m("cutsand", (0.80, 0.59, 0.39))], mi
+    _mesh(b, X, Y, H, keep, mats, "ledge")
+    # the mouth: black under the bed, a sagging slab for its lintel, blocks fallen from it
+    dark = b.m("mouthdark", (0.03, 0.03, 0.035))
     rz = -math.pi / 4
-    mx, my = MOUTH[0] - _D[0] * 0.45, MOUTH[1] - _D[1] * 0.45
-    b.box((mx, my, 1.2), (2.8, 0.9, 2.4), dark, rot=rz)
-    ob = b.cyl((mx, my, 2.4), 1.4, 0.9, dark, segs=20, axis="Y")
+    mx, my = MOUTH[0] - _D[0] * 0.95, MOUTH[1] - _D[1] * 0.95
+    b.box((mx, my, -SINK + 0.85), (2.7, 0.35, 1.7), dark, rot=rz)
+    ob = b.cyl((mx, my, -SINK + 1.55), 1.32, 0.35, dark, segs=24, axis="Y")
     ob.rotation_euler = (math.pi / 2, 0, rz)
-    b.tilt_box((MOUTH[0] - _D[0] * 1.0, MOUTH[1] - _D[1] * 1.0, 4.05), (3.8, 1.0, 0.6), strata_mat(b),
-               rx=math.radians(-12), rz=rz)
+    ob.scale = (1.0, 0.62, 1.0)
+    # what came down when it broke: blocks leaning in the corners of the mouth, so it is a gap between rocks, not a door
+    for (q, t, z, r, k) in ((-1.45, 7.9, 0.1, 0.85, 1), (1.55, 8.2, 0.2, 0.55, 2), (-1.5, 8.3, 1.6, 0.62, 3), (-0.55, 8.35, 2.35, 0.72, 5), (0.55, 8.35, 2.45, 0.70, 8), (1.45, 8.3, 1.95, 0.66, 4),
+                            (1.45, 6.7, 0.1, 0.45, 6), (-1.55, 6.0, 0.0, 0.5, 7)):
+        x, y = SLOT[1] + _D[0] * t + q * _D[1], SLOT[2] + _D[1] * t - q * _D[0]
+        _boulder(b, x, y, -float(sunk(x, y)) + z, r, (0.66, 0.50, 0.35) if k % 2 else (0.60, 0.44, 0.31), 160 + k, 0.8)
     rng = random.Random(7)
-    for k in range(9):
-        t = rng.uniform(0.05, 0.85)
-        q = rng.uniform(-1.0, 1.0)
-        x = SLOT[1] + (MOUTH[0] - SLOT[1]) * t + q * _D[1]
-        y = SLOT[2] + (MOUTH[1] - SLOT[2]) * t - q * _D[0]
-        _rock(b, x, y, 0.0, rng.uniform(0.12, 0.35), (0.50, 0.40, 0.31), 100 + k)
-    # talus blocks at the foot of the face, a few boulders out front
     for k in range(16):
-        a = rng.uniform(0, 1)
-        x = BODY[0] + 2 + a * (BODY[2] - BODY[0] - 4)
-        if abs(x - SLOT[1]) < 4.5:
-            continue
-        _rock(b, x, BODY[1] - 0.6 + rng.uniform(-0.6, 0.4), 0.0, rng.uniform(0.3, 0.9), (0.56, 0.44, 0.33), 200 + k)
-    for k in range(10):
-        y = BODY[1] + 3 + rng.uniform(0, BODY[3] - BODY[1] - 6)
-        _rock(b, BODY[0] - 0.4 + rng.uniform(-0.5, 0.3), y, 0.0, rng.uniform(0.3, 0.8), (0.56, 0.44, 0.33), 300 + k)
-    # desert varnish streaks on the south face, a hardy shrub on the ledge
-    return TOP_H + 1.0, 14.0
+        t, q = rng.uniform(1.5, 9.0), rng.choice((-1, 1)) * rng.uniform(0.75, 1.35)
+        x, y = SLOT[1] + _D[0] * t + q * _D[1], SLOT[2] + _D[1] * t - q * _D[0]
+        _rock(b, x, y, -float(sunk(x, y)), rng.uniform(0.10, 0.30), (0.62, 0.47, 0.34), 100 + k)
+    for (x, y, r, k) in ((-7.6, 1.6, 0.55, 1), (-3.2, -4.0, 0.42, 2), (7.6, 4.4, 0.5, 3), (9.4, 9.6, 0.7, 4), (-3.4, 11.2, 0.6, 5), (3.2, 15.2, 0.45, 6)):
+        _boulder(b, x, y, 0.0, r, (0.70, 0.53, 0.37), 200 + k, 0.7)
+        for j in range(4):
+            c = rng.uniform(0, 6.28)
+            _rock(b, x + math.cos(c) * (r + 0.3), y + math.sin(c) * (r + 0.3), 0.0, rng.uniform(0.07, 0.18), (0.66, 0.50, 0.35), 230 + k * 8 + j)
+    return 7.0, 5.0
 
 
 # ------------------------------------------------------------------ inside: the cutaway cave
@@ -565,8 +709,11 @@ def in_cave(b, s):
     # walls stand on the floor beside them (raised chambers keep their walls): the raise is smoothed and only
     # lifts rock within ~3 m of a passage, so far rock stays at the cut height (no cliff lines where the nearest
     # passage switches from a raised chamber to a low one)
-    fdy = floor_dy(X, Y)
-    near_dy = np.where(have, floor_dy(np.nan_to_num(nx_), np.nan_to_num(ny_)), 0.0)
+    def ddy(X, Y):          # the drawn floor: the cave's own levels, and the cut climbing out to the land
+        out = (_slot_d(X, Y) < 0.6) & (np.min([_shape_d(sh, X, Y) for sh in SHAPES], axis=0) > -0.05)
+        return floor_dy(X, Y) + np.where(out, SINK - sunk(X, Y), 0.0)
+    fdy = ddy(X, Y)
+    near_dy = np.where(have, ddy(np.nan_to_num(nx_), np.nan_to_num(ny_)), 0.0)
     # (signed: rock round a sunken hall comes down with it, so the camera still sees its floor)
     lift = _blur(near_dy, 6) * np.where(back, np.clip((3.4 - dist) / 0.9, 0, 1),
                                         np.clip((1.6 - dist) / 1.0, 0, 1))   # camera side: slopes off
@@ -736,36 +883,18 @@ def in_cave(b, s):
         if dx != 0.0:
             ob.rotation_euler = (0.0, math.radians(45 if dz > 0 else -45), math.radians(-40))
     # the mystery: a ring of carved marks on the back chamber's far wall, glowing faintly violet, older than anyone
-    gl = b.m("glyph", GLYPH)
+    # (12-30: the cuts themselves are worked into the drawn rock by the game's tools/cave_glow.py)
     gx, gy = -11.0 + 4.55 * 0.70711, 29.0 + 4.55 * 0.70711
     gz = 1.2 + 1.55
-    for k in range(14):
-        a2 = k / 14.0 * 6.283
-        r = 0.62 if k % 2 else 0.5
-        px, pz = math.cos(a2) * r, math.sin(a2) * r
-        ob = b.box((gx + px * 0.70711, gy - px * 0.70711, gz + pz), (0.07, 0.04, 0.22 if k % 3 else 0.12), gl, glow=True,
-                   rot=math.radians(-45))
-        ob.rotation_euler = (0.0, -a2 + math.pi / 2, math.radians(-45))
-    b.box((gx, gy, gz), (0.1, 0.04, 0.1), gl, glow=True, rot=math.radians(-45))
     b.lamps.append([round(gx - 0.8, 2), round(gy - 0.8, 2), round(gz, 2), 0.55, GLYPH[0], GLYPH[1], GLYPH[2]])
     # glowing fungus along the main chamber's back walls (light the room cyan), blue crystals in the back chamber
-    fun = b.m("fungus", FUNGUS)
     for (cx, cy, n) in ((5.2, 21.0, 7), (-3.6, 21.2, 6), (7.4, 14.2, 5), (0.6, 21.6, 5)):
         z0 = fz(cx, cy - 0.8)
-        for k in range(n):
-            x = cx + rng.uniform(-0.6, 0.6)
-            y = cy + rng.uniform(-0.3, 0.3)
-            z = z0 + rng.uniform(0.2, 1.6)
-            b.cyl((x, y, z), rng.uniform(0.07, 0.14), 0.03, fun, segs=10, glow=True)
+        _fungus(b, cx, cy, z0, n, rng)
         b.lamps.append([round(cx, 2), round(cy - 0.8, 2), round(z0 + 1.0, 2), 0.8, FUNGUS[0], FUNGUS[1], FUNGUS[2]])
-    cry = b.m("crystal", CRYSTAL)
-    for (cx, cy) in ((-14.6, 27.6), (-8.2, 31.8), (-12.0, 32.8), (-14.8, 30.4)):
-        z0 = 1.2
-        for k in range(5):
-            h = rng.uniform(0.4, 1.1)
-            ob = b.box((cx + rng.uniform(-0.35, 0.35), cy + rng.uniform(-0.3, 0.3), z0 + h / 2), (0.14, 0.14, h), cry, glow=True)
-            ob.rotation_euler = (rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(0, 3))
-        b.lamps.append([round(cx + 0.6, 2), round(cy - 0.6, 2), round(z0 + 0.8, 2), 0.9, CRYSTAL[0], CRYSTAL[1], CRYSTAL[2]])
+    for k, (cx, cy) in enumerate(((-14.6, 27.6), (-8.2, 31.8), (-12.0, 32.8), (-14.8, 30.4))):
+        _crystals(b, cx, cy, 1.2, 40 + k)
+        b.lamps.append([round(cx + 0.6, 2), round(cy - 0.6, 2), round(1.2 + 0.8, 2), 0.9, CRYSTAL[0], CRYSTAL[1], CRYSTAL[2]])
     _round8_props(b, fz, rng, on_floor)
     s["spots"] = []
     return s
@@ -866,26 +995,15 @@ def _round8_props(b, fz, rng, on_floor):
         x, y = -8.5 + 1.9 * math.cos(a2), 43.6 + 1.9 * math.sin(a2)
         h = 0.9 + (k % 3) * 0.25
         ob = b.box((x, y, fz(x, y) + h / 2), (0.32, 0.22, h), b.m("standing", (0.50, 0.44, 0.40)), rot=a2)
-        b.box((x + math.cos(a2) * 0.12, y + math.sin(a2) * 0.12, fz(x, y) + h * 0.7), (0.03, 0.12, 0.12), gl, glow=True, rot=a2)
     b.cyl((-8.5, 43.6, fz(-8.5, 43.6) + 0.02), 0.9, 0.03, b.m("blackdisc", (0.03, 0.03, 0.04)), segs=32)
     gx, gy = -8.5 + 3.15 * 0.70711, 43.6 + 3.15 * 0.70711
     gz = fz(-8.5, 43.6) + 1.8
-    for ring, r in ((22, 0.95), (14, 0.6)):
-        for k in range(ring):
-            a2 = k / ring * 6.283
-            px, pz = math.cos(a2) * r, math.sin(a2) * r
-            ob = b.box((gx + px * 0.70711, gy - px * 0.70711, gz + pz), (0.06, 0.04, 0.2 if k % 3 else 0.1), gl,
-                       glow=True, rot=math.radians(-45))
-            ob.rotation_euler = (0.0, -a2 + math.pi / 2, math.radians(-45))
     b.lamps.append([round(gx - 1.0, 2), round(gy - 1.0, 2), round(gz, 2), 0.45, GLYPH[0], GLYPH[1], GLYPH[2]])
     ob = b.box((-7.0, 42.3, fz(-7.0, 42.3) + 0.04), (0.7, 0.5, 0.04), b.m("oldplate", (0.52, 0.54, 0.58)), rot=0.7)
     # pale fungus in the gallery (a little light half way round the loop), nothing in the deep parts
-    fun = b.m("fungus", FUNGUS)
     for (fx, fy, n) in ((6.6, 36.8, 6), (2.0, 36.9, 4)):
         z0 = fz(fx, fy - 0.8)
-        for k in range(n):
-            b.cyl((fx + rng.uniform(-0.6, 0.6), fy + rng.uniform(-0.3, 0.3), z0 + rng.uniform(0.2, 1.4)),
-                  rng.uniform(0.07, 0.13), 0.03, fun, segs=10, glow=True)
+        _fungus(b, fx, fy, z0, n, rng)
         b.lamps.append([round(fx, 2), round(fy - 0.8, 2), round(z0 + 1.0, 2), 0.6, FUNGUS[0], FUNGUS[1], FUNGUS[2]])
     # stalagmites and boulders along the new passages
     for (x, y, h) in ((11.8, 24.9, 0.8), (9.2, 31.6, 1.1), (9.6, 32.1, 0.5), (3.2, 32.2, 0.7), (16.4, 38.4, 1.4),
@@ -899,8 +1017,10 @@ T.INSIDE["town_cave"] = {"inner": [BODY[0], BODY[1], BODY[2], BODY[3]], "walls":
                          "floor": 0.0, "back": BACK, "doors": [[0.0, 2.9]], "replace": True, "top": True, "cave": True,
                          "shapes": SHAPES, "slot": SLOT, "flare": FLARE, "mouth_y": MOUTH_Y, "blocks_c": BLOCKS, "pit": PIT, "levels": LEVELS,
                          "drops": DROPS, "water": WATER, "scree": SCREE, "squeeze": SQUEEZE, "deep": DEEP, "camp": CAMP,
-                         "body": BODY, "body_r": BODY_R, "cut_dy": -LIFT, "fn": in_cave}
-T.KINDS["town_cave"] = (k_cave, ["landmark", "cave", "enter", "climb"], BODY[2] - BODY[0], BODY[3] - BODY[1])
+                         "body": BODY, "body_r": BODY_R, "cut_dy": -LIFT, "fn": in_cave,
+                         "sink": SINK, "out_dy": -OUT_LIFT, "out_c": [(OUT[0] + OUT[2]) / 2, (OUT[1] + OUT[3]) / 2], "rocks": out_solids(),
+                         "out_centre": [(OUT[0] + OUT[2]) / 2, (OUT[1] + OUT[3]) / 2], "cut_size": [BODY[2] - BODY[0], BODY[3] - BODY[1]]}
+T.KINDS["town_cave"] = (k_cave, ["landmark", "cave", "enter", "climb"], OUT[2] - OUT[0], OUT[3] - OUT[1])
 # the piece is placed at its footprint centre: the layout's origin (the slot mouth) sits at -centre
 CENTRE = [(BODY[0] + BODY[2]) / 2, (BODY[1] + BODY[3]) / 2]
 T.INSIDE["town_cave"]["centre"] = CENTRE

@@ -32,7 +32,7 @@ const SELF := {
 	"Prospector": ["Sore knees, full sample bag. Good week.", "My grandmother said the first wave left marks in the rock. I've found two. I'll find more."],
 	"Settler": ["Quietly. That's the point of out here.", "We had a farm on the wet side once. The creek moved. We didn't."],
 	"Drifter": ["Hungry for work, mostly.", "I've crossed three of these valleys on foot. The fourth one nearly kept me."],
-	"Surveyor": ["Alive, thanks to you.", "The butte goes deeper than anyone's mapped. I heard water down there. Moving water."],
+	"Surveyor": ["Alive, thanks to you.", "That cave goes deeper than anyone's mapped. I heard water down there. Moving water."],
 }
 const SELF_BY := {
 	"senna": ["Short-handed. Wenna's on the pad, Halvar's on his back again, and the forest camp wants everything yesterday.", "The forest folk pay late but they always pay. I like them. They don't count the crates twice."],
@@ -61,7 +61,7 @@ const NEED := {
 ## more words on a clue (still words only)
 const MORE := {
 	"wreck": "Past the flat-top, keep the morning sun at your right shoulder. Scrap first, then the crows, then the hull.",
-	"cave": "Walk the road east to where it gives up. Look for stones stacked on stones. The butte's the red one, you'll know.",
+	"cave": "Walk the road east to where it gives up. Look for stones stacked on stones. It's a low red ledge, the ground goes down under it.",
 	"clearing": "Stay on the water. When the reeds give out and the trees start, you're close. Big enough for your ship, just.",
 	"pool": "West, where the creek gives up. Go at dusk if you want to see the herd drink.",
 	"scour": "East of the wreck, past the last of its junk. Smoke in the mornings. They see lamps before you see them.",

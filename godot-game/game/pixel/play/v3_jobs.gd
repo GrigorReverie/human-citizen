@@ -13,7 +13,7 @@ extends Node
 ##           land in the clearing, carry each to the camp fire (or the camp's people unload: job_unload, a fee). Fragile crates crack when she sets down on
 ##           sloping ground (Sam: more than 1 in 10 across her length). Rush: 3 game hours.
 ##   salvage the flight recorder from the wreck past the mesa: SEARCH the wreck, HAND OVER to Juno.
-##   find    Kesh the surveyor went to the red butte and did not come back: rumours from townsfolk, find her by
+##   find    Kesh the surveyor went to the red ledge and did not come back: rumours from townsfolk, find her by
 ##           the cave mouth, FOLLOW ME, bring her to Rhea (on foot, in the rover or in the Brask).
 ##           Slice run 12-29 (one full job, end to end): she sits by the slot with a hurt leg and asks for the 2209 survey
 ##           case down in Lowhollow (V3CaveDeep "cave_survey"); he fetches it or takes her straight home. Rhea pays for
@@ -34,7 +34,7 @@ const MESA_REACH := 70.0
 const FRAGILE_SLOPE := 0.1
 const HAND_R := 9.0             ## Kesh this close to Rhea for the hand-over
 const LAG_CALL := 14.0          ## Kesh this far behind calls after him
-var KESH_AT := PixelPlay.cave_mouth() + Vector2(5, 5)       # by the slot, against the butte out of the wind (slice polish 12-21; was 24 m out in open sand)
+var KESH_AT := PixelPlay.cave_mouth() + Vector2(5, 5)       # by the slot, out of the wind (slice polish 12-21; was 24 m out in open sand)
 
 ## [kind, sub, title, pay, giver]
 const TEMPLATES := [
@@ -54,16 +54,16 @@ const TEXT := {
 const PITCH := {
 	"senna": "Short a ship on the forest run. Crates, four of them, up the creek. Pays fair.",
 	"juno": "There is a recorder in that wreck past the mesa. Bring it to me and I'll make it worth the walk.",
-	"rhea": "Kesh is two days overdue from the red butte. The Watch has no ship. You do.",
+	"rhea": "Kesh is two days overdue from the red ledge. The Watch has no ship. You do.",
 	"ivo": "The board has a survey that suits you. A scan of the mesa, nothing more.",
 }
 const RUMOURS := {
-	"lio": ["Kesh? Took the road out two days back, past where it ends. Said something about cold air coming out of the red butte."],
-	"nadia": ["Saw a lamp out by the red butte last night. Nobody lives out there."],
-	"marlo": ["Kesh always talked about that slot in the red butte. Never had the sense to take a rope."],
-	"halvar": ["If Kesh went to the red butte she followed the cairns. Past the end of the road, the stones lead you in."],
+	"lio": ["Kesh? Took the road out two days back, past where it ends. Said something about cold air coming out of the red ledge."],
+	"nadia": ["Saw a lamp out by the red ledge last night. Nobody lives out there."],
+	"marlo": ["Kesh always talked about that slot in the red ledge. Never had the sense to take a rope."],
+	"halvar": ["If Kesh went to the red ledge she followed the cairns. Past the end of the road, the stones lead you in."],
 }
-const RHEA_LAST := "She signed out for the red butte. Follow the road till it quits, then the cairns. Bring her back to me."
+const RHEA_LAST := "She signed out for the red ledge. Follow the road till it quits, then the cairns. Bring her back to me."
 ## what Kesh says on the way (the drive back had nothing in it): seconds aboard -> line
 const RIDE_CASE := [[7.0, "Two days I sat by that slot, listening to water I couldn't see."],
 	[24.0, "I read their log. 'Went on through the water. Back by dark.' Nobody ever went to look."],
@@ -336,7 +336,7 @@ func hear() -> void:
 		return
 	heard = true
 	play.world.rough_mark("kesh", KESH_AT, "Kesh?")
-	play.note("Kesh was headed for the red butte. There's a rough ring on your map.")
+	play.note("Kesh was headed for the red ledge. There's a rough ring on your map.")
 
 
 func _has_case() -> bool:
@@ -351,7 +351,7 @@ func _case_there() -> bool:
 func _find_line() -> String:
 	match kesh.get("state", "lost"):
 		"lost":
-			return "past the end of the road, follow the cairns to the red butte" if heard else "ask round town where she went"
+			return "past the end of the road, follow the cairns to the red ledge" if heard else "ask round town where she went"
 		"wait":
 			return "take the case back to Kesh by the slot" if _has_case() else "the survey case is in Lowhollow, below the ledge past the scree"
 		"aboard":

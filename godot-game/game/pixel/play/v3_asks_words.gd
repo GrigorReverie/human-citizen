@@ -42,7 +42,7 @@ const PLACES := {
 ## the first time someone goes there
 const ERRANDS := {
 	"cantina": {
-		"Kaia": {"say": "A prospector knows a way into the red butte, and wants a drink to tell us.", "ask": [
+		"Kaia": {"say": "A prospector knows a way into the red ledge, and wants a drink to tell us.", "ask": [
 			{"t": "Buy the prospector a drink.", "say": "Money well spent. It's on your map.", "cr": 10, "rough": "cave"},
 			{"t": "We'll find it ourselves.", "say": "I hoped you'd say that."}]},
 		"Rook": {"say": "A hauler went down past the mesa. They say the drive is still good. I put it on your map.", "rough": "wreck"},

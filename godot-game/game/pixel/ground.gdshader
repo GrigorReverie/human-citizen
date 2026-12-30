@@ -49,7 +49,9 @@ void vertex() {
 	crk = w.x > -590.0 && w.x < 2900.0 ? w.z - 205.0 - 70.0 * sin(w.x / 340.0 + 0.6) - 28.0 * sin(w.x / 97.0 + 2.0) : 999.0;
 	// in the walk-in cave the valley's ground is only the dark behind the picture: pushed back in depth (the view is
 	// flat-on, nothing moves), so the cave's sunken floors and pools, which lie below it, are not covered by it
-	vp.z -= 6.0 * smoothstep(0.3, 0.9, wi_t.y);
+	vp.z -= 11.0 * smoothstep(0.3, 0.9, wi_t.y);
+	// round Lowhollow's ledge too: its cut goes down below the land, and the picture of it stands that much deeper
+	vp.z -= 3.0 * (1.0 - smoothstep(13.0, 19.0, length(w.xz - vec2(430.5, -54.5))));
 	POSITION = PROJECTION_MATRIX * vp;
 }
 
@@ -842,6 +844,6 @@ void fragment() {
 		float l50 = 1.0 - smoothstep(0.0, fw * 1.4, abs(fract(y / 50.0 + 0.5) - 0.5) * 50.0);
 		o *= 1.0 - (l10 * 0.10 + l50 * 0.12) * lk;
 	}
-	o *= 1.0 - 0.95 * wi_t.y;               // in the cave: the valley outside goes dark
+	o *= 1.0 - 0.985 * wi_t.y;              // in the cave: the valley outside goes dark
 	ALBEDO = px_grade(o, far);
 }

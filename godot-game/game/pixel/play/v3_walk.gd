@@ -83,12 +83,21 @@ class Tile:
 const UNSEEN := 255
 
 
+# the tiles the cave lies under
+static var CX0 := floori((ValleyMap.BUTTE.position.x - 4.0) / 16.0)
+static var CX1 := floori((ValleyMap.BUTTE.end.x + 4.0) / 16.0)
+static var CZ0 := floori((ValleyMap.BUTTE.position.y - 4.0) / 16.0)
+static var CZ1 := floori((ValleyMap.BUTTE.end.y + 4.0) / 16.0)
+
+
 static func _key(tx: int, tz: int) -> int:
 	return (tx + 0x8000) << 16 | (tz + 0x8000)
 
 
 func _tile(tx: int, tz: int) -> Tile:
 	var k := _key(tx, tz)
+	if main.scatter.below and tx >= CX0 and tx <= CX1 and tz >= CZ0 and tz <= CZ1:
+		k |= 1 << 40                          # the cave under this land is another place
 	if k == _lk:
 		return _lt
 	var t: Tile = _tiles.get(k)
@@ -177,7 +186,7 @@ func _at(ix: int, iz: int) -> int:
 	if _rv and v & SOLID == 0:
 		var rx := (ix + 0.5) * C
 		var rz := (iz + 0.5) * C
-		if absf(rx - _rp.x) < 5.0 and absf(rz - _rp.y) < 5.0 and main.rover.blocks(Vector3(rx, t.h[i], rz)):
+		if absf(rx - _rp.x) < 5.0 and absf(rz - _rp.y) < 5.0 and not (main.scatter.below and v & CAVE) and main.rover.blocks(Vector3(rx, t.h[i], rz)):
 			return v | SOLID
 	return v
 
@@ -285,6 +294,7 @@ class Search:
 	var w                            # the way-finder
 	var cap := false
 	var sw := false
+	var under := false               # for a body in the cave (ValleyScatter.below)
 	var a: Vector2
 	var b: Vector2                   # where to: the goal, or open ground beside it, or a stretch of the way there
 	var whole := true                # b is the goal itself or right beside it
@@ -312,6 +322,7 @@ class Search:
 
 	func _init(walk, p: Vector2, goal: Vector2, is_cap: bool, swims: bool, stuck := {}) -> void:
 		w = walk
+		under = w.main.scatter.below
 		a = p
 		b = goal
 		cap = is_cap
@@ -561,7 +572,10 @@ func _work() -> void:
 			_jobs.pop_front()
 			continue
 		var t := Time.get_ticks_usec()
+		var was: bool = main.scatter.below
+		main.scatter.below = j.under
 		var fin := j.step(left)
+		main.scatter.below = was
 		_count(j, Time.get_ticks_usec() - t)
 		if fin:
 			_jobs.pop_front()

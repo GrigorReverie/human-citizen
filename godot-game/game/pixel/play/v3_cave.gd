@@ -1,6 +1,6 @@
 class_name V3Cave
 extends Node
-## G5 cave rules for Lowhollow, the walk-in cave in the sandstone butte (the world thread's place: the shape list,
+## G5 cave rules for Lowhollow, the walk-in cave under the desert floor (the world thread's place: the shape list,
 ## the cut and the dark live in main.scatter.cave; this file only adds what he does there). Version 2's cave rules,
 ## kept to what this cave has:
 ##   no signal   under the rock the device scan, life scan, focused scan, radar and waypoints have nothing (no cave
@@ -142,8 +142,13 @@ func _y(p: Vector2, h := 0.0) -> Vector3:
 ## the cave floor (the cave has raised and sunken parts: scatter.cave_floor_dy, world thread 12-20)
 func _floor(x: float, z: float) -> float:
 	var sc = main.get("scatter")
-	var dy: float = sc.cave_floor_dy(x, z) if sc != null and sc.has_method("cave_floor_dy") else 0.0
-	return main.ground.height_at(x, z) + dy
+	if sc == null:
+		return main.ground.height_at(x, z)
+	var was: bool = sc.below
+	sc.below = was or sc.over_cave(x, z)          # (built or drawn while he is still outside: the floor down there)
+	var y: float = main.ground.height_at(x, z) + sc.cave_floor_dy(x, z)
+	sc.below = was
+	return y
 
 
 func on_foot() -> bool:
@@ -226,7 +231,7 @@ func lamps() -> Array:
 	var out := []
 	for p in lamps_down:
 		# in the cave it is never dimmed by daylight outside (the same flag as the cave's own glow)
-		out.append([_y(p, 0.35), LAMP_COL * 1.3 * (play.camp.lamp_k() if play.get("camp") != null else 1.0), LAMP_R, 0.0, main.scatter.in_cave(p.x, p.y, 1.0)])
+		out.append([_y(p, 0.35), LAMP_COL * 1.3 * (play.camp.lamp_k() if play.get("camp") != null else 1.0), LAMP_R, 0.0, main.scatter.over_cave(p.x, p.y) or main.scatter.in_cave(p.x, p.y, 1.0)])
 	if marks != null and not spec().is_empty():
 		out.append_array(marks.lamps())
 		out.append_array(life.lamps())
@@ -484,13 +489,15 @@ func save_state() -> Dictionary:
 	var lp := []
 	for p in lamps_down:
 		lp.append([p.x, p.y])
-	return {"entered_h": entered_h, "rigged": rigged, "climbed": climbed, "lamps": lp, "deep": deep.save_state(), "marks": marks.save_state()}
+	return {"below": main.scatter.below, "entered_h": entered_h, "rigged": rigged, "climbed": climbed, "lamps": lp, "deep": deep.save_state(), "marks": marks.save_state()}
 
 
 func load_state(d) -> void:
 	if typeof(d) != TYPE_DICTIONARY:
 		return
 	entered_h = float(d.get("entered_h", -1.0))
+	if d.has("below"):
+		main.scatter.resume_below = 1 if d["below"] else 0      # (older saves: over a cave floor meant in it)
 	deep.load_state(d.get("deep", {}))
 	marks.load_state(d.get("marks", {}))
 	climbed = bool(d.get("climbed", false))

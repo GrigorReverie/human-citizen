@@ -414,7 +414,7 @@ func _node(n: String) -> Dictionary:
 			elif juno == "cold":
 				pre = "I heard Juno from here. "
 			var med: bool = int(best("med")["v"]) >= int(best("survey")["v"])
-			return {"say": pre + "Kesh is two days overdue from the red butte, and I can't leave this post.", "r": [
+			return {"say": pre + "Kesh is two days overdue from the red ledge, and I can't leave this post.", "r": [
 				{"on": good(), "why": "You did right by Juno", "t": "Ask Juno if I keep my word. Then lend me what I need.", "go": "rhea_trust"},
 				{"on": not good(), "k": "nerve", "n": 3, "bon": word, "w": ["I'll find her. I mean, how hard can a cave be?", "I'll go. I could use some gear, if you have it.",
 					"Hold your post. I'll bring her home, and you can shout at us both."], "go": ["rhea_no", "rhea_bit", "rhea_locker"]},
@@ -580,7 +580,7 @@ func _node(n: String) -> Dictionary:
 		"marlo_kesh":
 			if String(f.get("marlo", "")) == "open" or good():
 				return {"fx": [["clue", "cave"], ["chip", "Knows: Kesh had no rope", false]],
-					"say": "For you, yes. She was all about that slot in the red butte. Bought no rope. I offered. If she's stuck, she's near the way in.", "bye": "Thanks, Marlo."}
+					"say": "For you, yes. She was all about that slot in the red ledge. Bought no rope. I offered. If she's stuck, she's near the way in.", "bye": "Thanks, Marlo."}
 			return {"say": "Lots of people ask me lots of things. Do somebody in this town a good turn first.", "bye": "Fair enough."}
 	return {}
 
