@@ -61,8 +61,8 @@ var _size := Vector2(2048, 2048)
 var frame := ""                   # "hover 7 flip" (tests)
 
 
-const MULE_GAIN := 1.12
-const ROVER_GAIN := 0.9        # (the Outrider's white panels, outrider_sprite.gd: they burned out to pure white at noon)
+const MULE_GAIN := 1.2
+const ROVER_GAIN := 0.85       # (the Outrider's white panels, outrider_sprite.gd: they burned out to pure white at noon)
 
 
 func _gain_on() -> bool:
@@ -91,6 +91,8 @@ func _ready() -> void:
 	# about a fifth darker than the Outrider's white panels; both are brought to the same paint (link shipgain=0 = old)
 	if base.get_file().begins_with("mule") and _gain_on():
 		_mat.set_shader_parameter("gain", MULE_GAIN)
+	elif base.get_file().begins_with("burro") and _gain_on():      # (the Outrider's turns, burro_rover.gd)
+		_mat.set_shader_parameter("gain", ROVER_GAIN)
 	_use(data)
 	if pieces:
 		pieces.mats[base.get_file()] = _mat         # night, lit ... follow the other pictures
