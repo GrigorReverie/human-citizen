@@ -198,7 +198,7 @@ func press(id: String) -> void:
 				hud.toast(line if line != "" else arg.capitalize())
 		"pos":
 			m.stance_pick = int(r.substr(5))
-			hud.toast("Crouched: slower, harder to see and to hit." if m.stance_pick == 1 else "Standing.")
+			hud.toast("Crouched. Drag further to go faster, all the way out to get up and run." if m.stance_pick == 1 else "Standing.")
 		"it:":
 			_item(arg)
 		"or:":

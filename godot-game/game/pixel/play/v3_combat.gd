@@ -396,7 +396,7 @@ func _stance_of(r: Dictionary) -> int:
 		return 1
 	if r["state"] == "alert" and r["cover"] != null and r["up_t"] <= 0.0:
 		var cv: Vector2 = r["cover"]
-		if Vector2(r["node"].position.x, r["node"].position.z).distance_to(cv) < 0.9:
+		if Vector2(r["node"].position.x, r["node"].position.z).distance_to(cv) < (moves.LOW_IN if float(r.get("spd", 0.0)) > 0.0 and float(r["spd"]) < 3.0 else 0.9):
 			return 1
 	if r["job"] == "sit" and r["state"] == "calm":
 		var p: Vector2 = Vector2(r["node"].position.x, r["node"].position.z)
@@ -1019,7 +1019,7 @@ func _arm(delta: float) -> void:
 func _barrel(cs: CaptainSprite, up := false) -> Vector3:
 	if not cs.gun_out():
 		return cs.muzzle()
-	var walking: bool = cs.move in [WeaponBook.move(cs.weapon, "walk"), WeaponBook.move(cs.weapon, "run"), WeaponBook.move(cs.weapon, "crouch")]
+	var walking: bool = cs.move in [WeaponBook.move(cs.weapon, "walk"), WeaponBook.move(cs.weapon, "run"), WeaponBook.move(cs.weapon, "crouch"), WeaponBook.move(cs.weapon, "lowrun")]
 	if up and not walking:
 		return cs.muzzle(WeaponBook.move(cs.weapon, "aim"), true)
 	if cs.move == WeaponBook.move(cs.weapon, "walk_aim"):
@@ -1374,17 +1374,18 @@ func set_status(s: String) -> String:
 	return "Relaxed."
 
 
+## (sneaking is slower too: how much goes by how far he drags, valley_main.low_pace)
 func speed_factor() -> float:
-	return 0.55 if status == "sneak" else 1.0
+	return 1.0
 
 
 func can_run() -> bool:
-	return status != "sneak"
+	return true
 
 
 func stance() -> int:
 	if status == "sneak":
-		return 1
+		return 0 if main.get("low_up") == true else 1      # up on his feet for a run
 	if status == "combat" and _cap_v < 0.2 and _near_cover(_cap2()) and _popup <= 0.0:
 		return 1                            # standing still by cover in a fight: down behind it (up for each shot)
 	return 0

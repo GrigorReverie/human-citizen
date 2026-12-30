@@ -16,12 +16,12 @@ const KINDS := {
 const SETS := {
 	"pistol": {
 		"draw": "g_draw", "ready": "g_ready", "aim": "g_fire", "reload": "g_reload", "walk_aim": "g_walk", "walk": "g_rwalk",
-		"run": "g_run", "crouch": "g_crouch", "kneel": "g_kneel", "kneel_reload": "g_kreload",
+		"run": "g_run", "crouch": "g_crouch", "lowrun": "g_lowrun", "kneel": "g_kneel", "kneel_reload": "g_kreload",
 	},
 }
-const FALL := {"g_rwalk": "g_walk", "g_kreload": "g_kneel", "g_draw": "g_ready", "g_ready": "g_fire"}
+const FALL := {"g_lowrun": "g_crouch", "g_rwalk": "g_walk", "g_kreload": "g_kneel", "g_draw": "g_ready", "g_ready": "g_fire"}
 ## without any weapon pictures (not fetched yet): the normal move
-const PLAIN := {"g_walk": "walk", "g_rwalk": "walk", "g_run": "run", "g_crouch": "crouch", "g_kneel": "kneel", "g_kreload": "kneel"}
+const PLAIN := {"g_walk": "walk", "g_rwalk": "walk", "g_run": "run", "g_crouch": "crouch", "g_lowrun": "crouch", "g_kneel": "kneel", "g_kreload": "kneel"}
 const KICK_S := 0.24             ## the kick: frames 1..3 of the aim and kneel moves
 
 

@@ -203,7 +203,7 @@ func _foot(p: Vector3, key: StringName, indoor: bool, speed: float, own: bool) -
 	var g: float = SoundKit.STEP_GAIN.get(kind, 0.4)
 	var vol := clampf(0.5 + speed * 0.12, 0.5, 1.3) * g / 0.45
 	if own:
-		if int(main.get("stance_pick")) == 1:
+		if int(main.get("stance_pick")) == 1 and main.get("low_up") != true:
 			vol *= 0.6                                       # crouched: he sets his feet down
 		play("step_" + kind, vol, 0.9 + _rng.randf() * 0.2)
 	else:

@@ -625,7 +625,7 @@ func stance() -> int:
 	for n in ["kit", "body", "combat", "cave", "camp"]:
 		if on(n):
 			st = maxi(st, get(n).stance())
-	if main != null and main.get("stance_pick") != null:
+	if main != null and main.get("stance_pick") != null and main.get("low_up") != true:
 		st = maxi(st, int(main.stance_pick))         # his own crouch (Action's STANCE row, interface 12-21)
 	return st
 

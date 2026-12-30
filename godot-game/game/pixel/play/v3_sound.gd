@@ -828,7 +828,7 @@ func step(cs, p: Vector3, own: bool, run: bool, k: Color, surf: Dictionary) -> b
 	var vol := (1.0 if own else 0.55 * clampf(1.0 - d / FEET_R, 0.0, 1.0)) * (1.15 if run else 0.9)
 	if vol < 0.03:
 		return true
-	if int(main.get("stance_pick")) == 1 and own:
+	if int(main.get("stance_pick")) == 1 and main.get("low_up") != true and own:
 		vol *= 0.6
 	if bool(surf.get("swim", false)) or String(cs.move) in ["swim", "tread"]:
 		one("swim", pos, vol)
@@ -889,7 +889,7 @@ func ground_step(cs, p: Vector3, key: StringName, indoor: bool, run: bool, own: 
 	var vol := 1.35 if run else 0.9
 	var pitch := 0.95 + snd._rng.randf() * 0.09 + (0.02 if int(cs.foot_side) > 0 else -0.02)
 	if own:
-		if int(main.get("stance_pick")) == 1:
+		if int(main.get("stance_pick")) == 1 and main.get("low_up") != true:
 			vol *= 0.55
 		var kit = snd.sys.get("kit") if snd.sys != null else null
 		if kit != null:

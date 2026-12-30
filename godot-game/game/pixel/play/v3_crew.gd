@@ -751,7 +751,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		var go := with_him or dist > stop * 2.0 or (cur > 0.05 and dist > stop * 0.5)
 		if go:
 			var lim := RUN_MAX
-			if stance_of.get(n, "relaxed") == "sneak" and dist < 9.0:
+			if low(n) and dist < 9.0:
 				lim = maxf(cap_spd, WALK * 0.7) + 0.4       # low and slow with him, but they don't lose him
 			if with_him:
 				# walk WITH him: his velocity plus a pull toward their place, so near their place they walk his way
@@ -787,8 +787,13 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			want = minf(want, rl.pace_limit(n))      # someone over her shoulders: a heavy walk
 		if idle:
 			want = WALK * 0.55                # an amble
-		if stance_of.get(n, "relaxed") == "sneak" and not far:
-			want = WALK * 0.7                # low and slow, but they don't lose him (V2 _station runs when far)
+		if low(n):
+			# crouched on their own way somewhere, the three paces he has: a long way off they get up and run (never in
+			# sight of the raiders' camp), nearer they go bent double, and the last steps are slow and quiet
+			if dist > LOW_RUN_R and not careful and not _camp_near(nd.global_position):
+				want = RUN
+			else:
+				want = SNEAK if dist > LOW_SLOW_R else WALK * 0.7
 	if fg != null and want > 0.0:
 		want = minf(want, sqrt(2.0 * DECEL * maxf(dist - stop * (1.0 if rg != null else 0.6), 0.02)))      # brake in time: nobody runs past their spot or into someone
 	if play.on("surface"):
@@ -844,7 +849,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var stance := 0
 	if spd == 0.0 and ord == "ship" and night() and n != _watch():
 		stance = 1
-	if stance_of.get(n, "relaxed") == "sneak" or (spd == 0.0 and act.get(n, "") in ["on guard here", "watching from here", "in cover"]):
+	if low(n) or (spd == 0.0 and act.get(n, "") in ["on guard here", "watching from here", "in cover"]):
 		stance = 1
 	if spd == 0.0 and ord in ["station", "ring"] and _face_to.has(n) and fg == null:
 		cs.facing = _face_to[n]
@@ -864,6 +869,24 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			cs.facing = _turn(was_face, ff, delta)
 	cs.steady_gait = true
 	cs.drive(delta, spd, stance)
+
+
+## going low: told to sneak, or he has crouched and they are keeping to him (Grigor 12-30: "The npc and squad mates should
+## have the same dynamic"). How fast they go decides the rest: CaptainSprite.drive() gets them up to run and down again
+const LOW_WITH_R := 25.0            ## m from him they still crouch because he does
+const LOW_RUN_R := 12.0             ## further than this to go: up and running
+const LOW_SLOW_R := 3.0             ## nearer than this: slow and quiet
+func low(n: String) -> bool:
+	if stance_of.get(n, "relaxed") == "sneak":
+		return true
+	if int(main.get("stance_pick")) != 1 or not main.captain.visible or not orders.get(n, "") in ["follow", "keep", "come", "ring"]:
+		return false
+	return node_of(n).global_position.distance_to(main.captain.global_position) < LOW_WITH_R
+
+
+func _camp_near(p: Vector3) -> bool:
+	var cb = play.get("combat")
+	return cb != null and Vector2(p.x, p.z).distance_to(cb.CAMP) < 70.0 and not cb.alive().is_empty()
 
 
 ## relaxed and no fight about: the loose way of following

@@ -304,7 +304,7 @@ func _mode(id: String) -> void:
 	var m = main()
 	if id == "crouch":
 		m.stance_pick = 0 if int(m.stance_pick) == 1 else 1
-		hud.toast("Crouched: slower, harder to see and to hit." if m.stance_pick == 1 else "Standing.")
+		hud.toast("Crouched. Drag further to go faster, all the way out to get up and run." if m.stance_pick == 1 else "Standing.")
 		return
 	m.stance_pick = 0
 	var line: String = m.play.press("status:" + id)

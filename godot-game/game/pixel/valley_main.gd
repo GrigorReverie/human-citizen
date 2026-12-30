@@ -83,6 +83,7 @@ var _stick := Vector2.ZERO
 var _stick_id := -1
 var _stick_o := Vector2.ZERO
 var _up := 0.0
+var low_up := false                       # crouched, but up on his feet for a run (low_pace)
 var stance_pick := 0                    # his own stance from Action's STANCE row (V2): 0 stand, 1 crouch
 var _parked := true
 var _ship_at := Vector3.ZERO
@@ -1652,8 +1653,9 @@ func _walk(delta: float) -> void:
 	var v := _stick
 	if v.length() < 0.08 or play != null and play.on("moves") and play.moves.holds(cs):      # down, sliding or getting up
 		v = Vector2.ZERO
-	var run := v.length() > 0.85 and (play == null or play.can_run()) and stance_pick == 0
-	var spd := (RUN_V if run else 1.9) * minf(v.length() / 0.85, 1.0) * (play.speed_factor() if play else 1.0) * (0.55 if stance_pick > 0 else 1.0)
+	var low := low_pace(v.length(), delta)
+	var run := v.length() > 0.85 and (play == null or play.can_run())
+	var spd := (low if low >= 0.0 else (RUN_V if run else 1.9) * minf(v.length() / 0.85, 1.0)) * (play.speed_factor() if play else 1.0)
 	var r := Vector3(rig.camera.global_basis.x.x, 0, rig.camera.global_basis.x.z).normalized()
 	var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
 	# stick up (v.y > 0, a drag up the screen) walks him UP the screen (Grigor 12-19: it walked him down)
@@ -1731,7 +1733,40 @@ func _walk(delta: float) -> void:
 	elif cs.push == 5.0 or cs.push == ValleyScatter.CUT_PUSH:
 		cs.push = 0.7
 		cs.ghost_on = true
-	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, maxi(play.stance() if play else 0, stance_pick))
+	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, maxi(play.stance() if play else 0, 0 if low_up else stance_pick))
+
+
+## Crouched (CROUCH or SNEAK), how far the thumb is dragged picks his pace (Grigor NOTE 12-30): a little = the slow
+## crouch, further = the faster one, bent double, and right out = he gets up and runs. Easing off or letting go puts him
+## back down. m/s before what he carries and the ground take off, or -1 when he isn't crouched.
+const LOW_SLOW_V := 1.05
+const LOW_FAST_V := 2.2
+const LOW_MID := 0.55               # stick 0..1: from here the faster crouch (back to the slow one under LOW_MID_OFF)
+const LOW_MID_OFF := 0.45
+const LOW_OUT := 0.93               # ... and from here up and running (down again under LOW_OUT_OFF)
+const LOW_OUT_OFF := 0.80
+const LOW_RISE_S := 0.12            # held out this long first: a flick past the edge doesn't stand him up in plain sight
+var _low_quick := false
+var _low_out_t := 0.0
+
+
+func low_now() -> bool:
+	return stance_pick > 0 or play != null and play.on("combat") and String(play.combat.status) == "sneak"
+
+
+func low_pace(m: float, delta: float) -> float:
+	if not low_now():
+		low_up = false
+		_low_quick = false
+		return -1.0
+	_low_quick = m > (LOW_MID_OFF if _low_quick else LOW_MID)
+	_low_out_t = _low_out_t + delta if m >= LOW_OUT else 0.0
+	low_up = (low_up and m > LOW_OUT_OFF or _low_out_t >= LOW_RISE_S) and (play == null or play.can_run())
+	if low_up:
+		return RUN_V
+	if _low_quick:
+		return lerpf(LOW_FAST_V * 0.8, LOW_FAST_V, clampf((m - LOW_MID_OFF) / (LOW_OUT_OFF - LOW_MID_OFF), 0.0, 1.0))
+	return LOW_SLOW_V * minf(m / LOW_MID, 1.0)
 
 
 var _steep_t := 0.0

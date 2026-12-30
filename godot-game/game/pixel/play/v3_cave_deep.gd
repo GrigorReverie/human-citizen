@@ -247,7 +247,7 @@ func torch_k() -> float:
 # ------------------------------------------------------------------ falls
 func fall(h: float, where: String, land: Vector3) -> void:
 	falls += 1
-	var running: bool = main.get("_stick") is Vector2 and (main._stick as Vector2).length() > 0.85
+	var running: bool = main.get("_stick") is Vector2 and (main._stick as Vector2).length() > 0.85 and (not main.has_method("low_now") or not main.low_now() or main.low_up)
 	var hh := h + (0.8 if running else 0.0)
 	play.sound.play("impact_body", 1.0, 0.85)
 	if hh >= FALL_DEAD:

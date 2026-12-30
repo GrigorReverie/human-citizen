@@ -117,6 +117,7 @@ var load_up := false                     # a crate or someone in their arms: car
 ## what the wind does to whoever this is (V3Storm.brace): the sandstorm and the gusts of a downpour bend everybody alike
 static var storm: Object = null
 static var storm_near := false         # a sandstorm or a downpour: fetch the squad's own leaning walks
+static var low_near := false           # townsfolk are ducking (shots in town): fetch their crouch
 static var water_near := false         # someone is close to water or cold: fetch the extra moves now
 var _soak := Vector4.ZERO               # everyone but the captain: wet up to x m, how wet, muddy up to z m, how muddy
 var _rain := 0.0                         # and how rained on, from the head down
@@ -406,13 +407,14 @@ static func _rain_check() -> void:
 ## the earlier versions' other moves (12-29), in small packs by what they are for: fetched when V3Moves says they are
 ## likely soon (want_pack), one after the other. Each of the squad has all of theirs in one pack (moves_crew_<name>)
 const PACKS := {
+	"low": ["lowrun"],
 	"falls": ["faint", "down", "getup", "slip", "slope_slip", "teeter"],
 	"slides": ["fall_fwd", "slide_fwd", "getup_fwd", "fall_back", "slide_back", "getup_back"],
 	"slopes": ["slope_up", "slope_down"],
 	"climb": ["rope", "rig", "squeeze", "crawl", "crawlin", "prone", "hop_down"],
 	"acts": ["talk", "wave", "point", "pickup", "drink", "med", "press", "work", "rest", "carry", "carry_idle", "heat_idle"]}
 ## a crew look's own later moves (its first pack has idle, walk, run, crouch, kneel and the seated poses)
-const CREW_EXTRA := ["limp", "arm_walk", "arm_idle", "pant_idle", "faint", "down", "getup", "slip", "flinch", "fall_fwd", "slide_fwd", "getup_fwd", "fall_back",
+const CREW_EXTRA := ["lowrun", "limp", "arm_walk", "arm_idle", "pant_idle", "faint", "down", "getup", "slip", "flinch", "fall_fwd", "slide_fwd", "getup_fwd", "fall_back",
 		"slide_back", "getup_back", "slope_up", "slope_down", "teeter", "rope", "squeeze", "crawl", "hop_down",
 		"talk", "wave", "point", "pickup", "drink", "work", "rest", "carry", "carry_idle", "heat_idle"]
 ## one gesture and back; walking off ends it
@@ -709,7 +711,7 @@ func _drive_gun(delta: float, speed: float, stance: int) -> bool:
 	var act := ""
 	if moving:
 		var gait := _steady(delta, speed, stance)
-		act = "crouch" if stance == 1 else "run" if _walk_move(stance, gait) == "run" else "walk_aim" if aiming or _kick_t > 0.0 else "walk"
+		act = _low_move(gait) if stance == 1 else "run" if _walk_move(stance, gait) == "run" else "walk_aim" if aiming or _kick_t > 0.0 else "walk"
 		play(WeaponBook.move(weapon, act))
 		advance(delta, speed)
 		return true
@@ -971,6 +973,10 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 		walkers.erase(get_instance_id())
 	if not _hurt_in:
 		_hurt_check(health != &"")
+	# crouched and going faster than anyone goes bent over: up and running, and down again as they slow (MoveBook.LOW_UP)
+	low_up = stance == 1 and speed > (MoveBook.LOW_DOWN if low_up else MoveBook.LOW_UP)
+	if low_up:
+		stance = 0
 	if storm != null:
 		storm.brace(self, delta)
 		if (storm_near or rain_near) and has_meta("crew"):
@@ -985,7 +991,7 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 	if surface != null:
 		if rain_near:
 			_rain_check()
-		if (water_near or rain_near or weather != &"") and has_meta("folk") and _folk_in.get(String(get_meta("folk")), false):
+		if (water_near or rain_near or low_near or weather != &"") and has_meta("folk") and _folk_in.get(String(get_meta("folk")), false):
 			_folk_moves(String(get_meta("folk")))
 		if water_near:
 			_water_check("")
@@ -1036,6 +1042,15 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 			_slip_cool = 6.0
 	_dizzy(delta, speed, stance)
 	advance(delta, speed)
+
+
+## crouched up on their feet for a run just now
+var low_up := false
+
+
+## the crouched walk for this pace, weapon in hand
+func _low_move(speed: float) -> String:
+	return "lowrun" if speed > MoveBook.LOW_FAST else "crouch"
 
 
 ## the speed to pick a move by: a crew member's gait is held through small wobbles

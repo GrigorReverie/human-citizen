@@ -668,6 +668,7 @@ func mark(r: Dictionary) -> Dictionary:
 	return best
 
 
+const LOW_IN := 2.0                 ## m from their cover a raider drops from a run to the low one
 func raider(r: Dictionary, delta: float) -> void:
 	var n: Node3D = r["node"]
 	var cs: CaptainSprite = r["cs"]
@@ -739,8 +740,10 @@ func raider(r: Dictionary, delta: float) -> void:
 	var d: Vector2 = (r["spot"] as Vector2) - me
 	var run: bool = d.length() > 0.5 and cb._clock - float(r["go_t"]) < 6.0
 	if run:
-		r["spd"] = 4.3
-		run = cb._move(r, d.normalized(), 4.3, delta, r["spot"])
+		# up and running, and bent low again for the last steps in behind it (as everyone who crouches does, MoveBook.LOW_UP)
+		var low: bool = r.get("cover", null) != null and d.length() < LOW_IN
+		r["spd"] = 2.4 if low else 4.3
+		run = cb._move(r, d.normalized(), r["spd"], delta, r["spot"])
 	r["running"] = run
 	if run:
 		r["left"] = 0

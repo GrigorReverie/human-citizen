@@ -200,6 +200,7 @@ func _process(dt: float) -> void:
 			f["node"].visible = awake and not f.has("bld")
 	if not awake:
 		return
+	_listen(dt)
 	var wi: Node = main.get("walk_in")
 	for f in folk:
 		if f.has("bld"):
@@ -240,7 +241,7 @@ func _process(dt: float) -> void:
 			face = (cp - f["p"]).normalized()
 		cs.facing = cs.facing.slerp(face, clampf(delta * 6.0, 0.0, 1.0)) if cs.facing.length() > 0.5 else face
 		_blown(f)
-		var stance := 1 if f["role"] == "kneel" and not hiding else 0
+		var stance := 1 if f["role"] == "kneel" and not hiding or float(f.get("duck", 0.0)) > 0.0 else 0
 		cs.drive(delta, speed, stance)
 		var q: Vector2 = f["p"]
 		f["node"].position = Vector3(q.x, main.ground.height_at(q.x, q.y), q.y)
@@ -274,13 +275,14 @@ func _shelter(f: Dictionary, delta: float) -> bool:
 	if stm == null:
 		return false
 	var p: Vector2 = f["p"]
-	var want: bool = stm.indoors_now(p.y)
+	var duck: bool = _shots_near(f, p, delta)
+	var want: bool = stm.indoors_now(p.y) or duck
 	if not f.has("sh"):
 		if not want:
 			return false
 		f["sh"] = "go"
 		f["sh_back"] = p
-		f["sh_t"] = _rng.randf_range(0.0, 3.5)       # they don't all start at once
+		f["sh_t"] = _rng.randf_range(0.0, 0.8 if duck else 3.5)       # they don't all start at once
 		var best: Vector3 = main.scatter.doors[0]
 		for d in main.scatter.doors:
 			if Vector2(d.x, d.z).distance_to(p) < Vector2(best.x, best.z).distance_to(p):
@@ -293,7 +295,7 @@ func _shelter(f: Dictionary, delta: float) -> bool:
 			if not want:
 				f["sh"] = "back"
 			elif float(f["sh_t"]) <= 0.0:
-				if _go(f, f["sh_door"], 1.5 if f["cs"].weather == &"dust" else HURRY, delta) or float(f["sh_t"]) < -40.0:
+				if _go(f, f["sh_door"], _duck_pace(f) if duck else 1.5 if f["cs"].weather == &"dust" else HURRY, delta) or float(f["sh_t"]) < -40.0:
 					f["sh"] = "in"
 					f["node"].visible = false
 		"in":
@@ -319,6 +321,39 @@ func _shelter(f: Dictionary, delta: float) -> bool:
 				f["face"] = f["home_face"]
 				return false
 	return true
+
+
+## shots close by: they duck where they are and make for the nearest door bent low, up and running if it is a long way
+## and down again as they get there, the same three paces as everybody who crouches (Grigor 12-30, MoveBook.LOW_UP)
+const SHOT_R := 60.0
+const DUCK_S := 14.0
+var _heard: Array = []              ## [from, to, s left]: rounds of the last moment (a round flies for less time than some of them take to look)
+func _listen(dt: float) -> void:
+	for i in range(_heard.size() - 1, -1, -1):
+		_heard[i][2] -= dt
+		if _heard[i][2] <= 0.0:
+			_heard.remove_at(i)
+	var cb = main.play.get("combat") if main.play != null else null
+	if cb == null or cb.shots.is_empty() or _heard.size() > 3:
+		return
+	var s: Dictionary = cb.shots[-1]
+	_heard.append([Vector2(s["a"].x, s["a"].z), Vector2(s["b"].x, s["b"].z), 0.4])
+
+
+func _shots_near(f: Dictionary, p: Vector2, delta: float) -> bool:
+	var left := maxf(0.0, float(f.get("duck", 0.0)) - delta)
+	for s in _heard:
+		if (s[0] as Vector2).distance_to(p) < SHOT_R or (s[1] as Vector2).distance_to(p) < SHOT_R:
+			left = DUCK_S + p.x - floorf(p.x)           # (they don't all look up again at once)
+			CaptainSprite.low_near = true
+			break
+	f["duck"] = left
+	return left > 0.0
+
+
+func _duck_pace(f: Dictionary) -> float:
+	var d: float = (f["sh_door"] as Vector2).distance_to(f["p"])
+	return 3.6 if d > 9.0 else 2.2 if d > 1.5 else 1.0
 
 
 ## walk straight at a point, round what is in the way; true once there

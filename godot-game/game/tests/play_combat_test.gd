@@ -84,7 +84,8 @@ func _process(_d) -> bool:
 				ok(e_open["noise"] == 0.0 and cb.evaluate(op, 0, 5.0, obs)["noise"] > 0.9, "standing still is silent, running is loud")
 				# sneaking
 				ok(main.play.press("status:sneak").begins_with("Sneaking"), "SNEAK")
-				ok(main.play.stance() == 1 and not main.play.can_run() and main.play.speed_factor() < 0.6, "sneaking: low, slow, no running")
+				ok(main.play.stance() == 1 and main.low_pace(0.5, 0.1) < 1.1 and not main.low_up, "sneaking: low and slow")
+				main.low_pace(0.0, 0.1)
 				main.play.press("status:relaxed")
 				# the warning: gun away, Vess has seen him
 				_put(_rp("vess") + Vector2(0, 18))

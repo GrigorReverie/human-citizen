@@ -127,6 +127,12 @@ def g_run(i, n):
     ph = i/n; run_pose(ph)
     c = math.cos(2*math.pi*(ph - 0.03))
     hand_R(chest_pt(0.13, 0.24 + 0.045*c, -0.19 + 0.012*c), aim_dir(38, 10), pole=Vector((-0.5, 0.9, -0.6)))
+# the faster crouch (Grigor 2026-12-30), weapon in: the body of the captain's 'lowrun' (old-moves/src/moves11.py), both hands on it, muzzle down ahead
+LOWRUN = dict(D=1.56, beta=0.50, reach=0.36, sx=0.105, low=0.235, bob=0.016, sway=0.018, yaw=5.0, roll=2.5, lean=29, counter=1.4, spitch=12,
+              land=-6, toe=52, lift=0.13, over=0.03, swingpitch=24, knee_out=0.13, chest_up=-6)
+def up_lowready(ph, G):
+    grip2(chest_pt(0.04, 0.34, 0.02) + Vector((0, 0, 0.006*math.cos(4*math.pi*ph))), aim_dir(20)); head(nod=rad(-9))
+def g_lowrun(i, n): gait(i/n, LOWRUN, up_lowready)
 _cr = [None]*12
 def base_snap(mv, fr):
     s.frame_set(int(math.floor(fr)) + rng[mv]['start'], subframe=fr - math.floor(fr)); d = R.snap(); return d
@@ -145,7 +151,7 @@ def g_kreload(i, n): kneel_base(); _reload(i/(n - 1))
 # (name, frames, distance per loop, pose, fps)
 GUN_MOVES = [('g_draw', 7, 0.0, g_draw, 16), ('g_ready', 4, 0.0, g_ready, 4), ('g_fire', 4, 0.0, g_fire, 16), ('g_reload', 9, 0.0, g_reload, 6.5),
              ('g_walk', 8, AIMW['D'], g_walk, 9), ('g_rwalk', 8, READYW['D'], g_rwalk, 9), ('g_run', 8, 2.364, g_run, 12),
-             ('g_crouch', 8, 0.90, g_crouch, 9), ('g_kneel', 4, 0.0, g_kneel, 16), ('g_kreload', 9, 0.0, g_kreload, 6.5)]
+             ('g_crouch', 8, 0.90, g_crouch, 9), ('g_lowrun', 8, 1.56, g_lowrun, 12), ('g_kneel', 4, 0.0, g_kneel, 16), ('g_kreload', 9, 0.0, g_kreload, 6.5)]
 def key_all(f):
     for nm in R.KEY:
         P[nm].keyframe_insert('rotation_quaternion', frame=f)
