@@ -3969,6 +3969,8 @@ func _tap_play(p: Vector2) -> bool:
 	var kesh: Dictionary = play.story.person("kesh") if play.get("story") != null and play.on("story") else {}
 	if not kesh.is_empty() and play.jobs.kesh.get("state", "") in ["lost", "wait", "town", "fire"]:
 		folk_here = folk_here + [kesh]
+	if play.jobs != null:
+		folk_here = folk_here + play.jobs.book.folk.values()
 	for pr in folk_here:
 		if not play.people.shown(pr):
 			continue

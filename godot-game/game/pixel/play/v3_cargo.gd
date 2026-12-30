@@ -44,14 +44,28 @@ func setup(m: Node3D, p: Node) -> void:
 	name = "Cargo"
 
 
-## the forest camp's drop spot: just west of its fire
-static func drop_spot() -> Vector2:
-	return ValleyScatter.camp_fire() + Vector2(-5.0, -2.0)
+## where this load goes: {} = the forest camp (its drop spot is just west of its fire), or {at: [x, z], name, who}: any
+## other place (library jobs 12-30)
+var to := {}
+
+
+func drop_spot() -> Vector2:
+	return Vector2(float(to["at"][0]), float(to["at"][1])) if not to.is_empty() else ValleyScatter.camp_fire() + Vector2(-5.0, -2.0)
+
+
+func to_name() -> String:
+	return String(to.get("name", "the forest camp"))
+
+
+## the ship has set down close enough for the people there to unload her
+func ship_there() -> bool:
+	return _ship_near(ValleyMap.CLEARING if to.is_empty() else drop_spot(), V3Jobs.CAMP_NEAR)
 
 
 # ------------------------------------------------------------------ the job's side
-func start(n: int) -> void:
+func start(n: int, dest := {}) -> void:
 	clear()
+	to = dest
 	for i in n:
 		var c := STACK + Vector2((i % 2) * 0.82, (i / 2) * 0.82)
 		crates.append({"s": "stack", "x": c.x, "z": c.y})
@@ -89,10 +103,10 @@ func progress() -> String:
 		return ""
 	var d := count("done")
 	if d > 0:
-		return "%d of %d handed over at the forest camp" % [d, n]
+		return "%d of %d handed over at %s" % [d, n, to_name()]
 	var aboard := count("hold") + count("rover")
 	if aboard == n:
-		return "all %d aboard: take them to the forest camp" % n
+		return "all %d aboard: take them to %s" % [n, to_name()]
 	return "%d of %d aboard: crates by the pad's cargo netting" % [aboard, n]
 
 
@@ -171,10 +185,10 @@ func markers() -> Array:
 		var items := []
 		if carrying():
 			items.append(["HAND OVER CRATE", "cargo_drop", true])
-		if _ship_near(ValleyMap.CLEARING, V3Jobs.CAMP_NEAR) and count("hold") > 0:
+		if ship_there() and count("hold") > 0:
 			items.append(["CAMP HANDS UNLOAD · %d cr" % HIRE_UNLOAD, "job_unload", not carrying()])
 		if not items.is_empty():
-			out.append({"title": "Forest camp · %d/%d" % [count("done"), crates.size()], "key": "cargo_camp", "pos": Vector3(ds.x, main.ground.height_at(ds.x, ds.y) + 1.4, ds.y), "icon": "crate", "r": DROP_R, "items": items})
+			out.append({"title": "%s · %d/%d" % ["Forest camp" if to.is_empty() else String(to["title"]), count("done"), crates.size()], "key": "cargo_camp", "pos": Vector3(ds.x, main.ground.height_at(ds.x, ds.y) + 1.4, ds.y), "icon": "crate", "r": DROP_R, "items": items})
 	return out
 
 
@@ -274,7 +288,7 @@ func _press(id: String) -> String:
 				if crates[i]["s"] == "rover":
 					_deliver(i, true)
 					n += 1
-			return "The camp unloads %d from the rover." % n
+			return ("The camp unloads %d from the rover." % n) if to.is_empty() else "%s takes %d off the rover." % [to["who"], n]
 	return ""
 
 
@@ -441,13 +455,14 @@ func _place_moving(rv) -> void:
 
 # ------------------------------------------------------------------ the save
 func save_state() -> Dictionary:
-	return {"crates": crates.duplicate(true)}
+	return {"crates": crates.duplicate(true), "to": to}
 
 
 func load_state(d) -> void:
 	if typeof(d) != TYPE_DICTIONARY:
 		return
 	crates = Array(d.get("crates", [])).duplicate(true)
+	to = Dictionary(d.get("to", {}))
 	for c in crates:
 		if c["s"] == "hand":
 			c["s"] = "ground"       # he wakes with empty arms: the crate is where he stood

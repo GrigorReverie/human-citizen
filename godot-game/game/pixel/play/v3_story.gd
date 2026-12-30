@@ -233,9 +233,14 @@ func _met_again(pr: Dictionary) -> void:
 ## what he can say to them after a line that came from somewhere else (a job's), their own page's replies; [] = none
 func rows_for(pr: Dictionary) -> Array:
 	var id := String(pr["id"])
+	if pr.has("job") or (play.jobs.book.on() and play.jobs.book.verb() == "tell" and play.jobs.active["giver"] == id and _telling):
+		return play.jobs.book.rows(pr)               # somebody a job made (V3JobRun), or the one waiting to hear what he found out
 	if not tales.has(id) or not play.on("story"):
 		return []
 	return _show(pr, "mute:" + id, [], [], false)["items"]
+
+
+var _telling := false                 ## (V3JobRun turns it on) he has said "about what happened": his answers are up
 
 
 func rows_max() -> int:
@@ -252,6 +257,12 @@ func job_rows(pr: Dictionary, mute := false) -> Array:
 	if pr.get("kind", "") == "crew":
 		return []
 	var out := []
+	_telling = false
+	var bk: Array = play.jobs.book.rows(pr)
+	if play.jobs.book.on() and play.jobs.book.verb() == "tell" and not bk.is_empty():      # three answers to choose from: a page of its own
+		bk = [["About what happened at %s." % play.jobs.active["say"]["where"], "job_run:about:" + id]]
+	for b in bk:
+		out.append({"t": b[0], "press": b[1]})
 	for c in play.jobs.talk_chips(pr):
 		out.append({"t": c[2], "press": c[1], "lead": "And what's that case you're carrying? It isn't one of ours." if String(c[1]).begins_with("job_case_sell") else ""})
 	if play.jobs.active.get("giver", "") == id and not out.any(func(r): return String(r["press"]).begins_with("job_hand")):
@@ -259,15 +270,19 @@ func job_rows(pr: Dictionary, mute := false) -> Array:
 			if String(it[1]).begins_with("job_hand"):
 				out.push_front({"t": "Here's what you sent me for.", "press": it[1]})
 	if out.is_empty() and not offer(pr).is_empty():
-		out.append({"t": "Got any work for a ship?" if mute else "I've got a ship. What's the job?", "go": "work:" + id, "lead": V3FolkMore.WORK[id]["lead"]})
+		out.append({"t": "Got any work for a ship?" if mute else "I've got a ship. What's the job?", "go": "work:" + id, "lead": _deal_words(id)["lead"]})
 	var asks = play.get("asks")
 	if id == "kofi" and asks != null and asks.has_method("wants_bolt") and asks.wants_bolt():      # Rook's favour (V3Asks)
 		out.append({"t": "Rook wants a bolt for his girl. Got one that's a bit strange?", "press": "say:bolt:kofi"})
 	return out.slice(0, 2)
 
 
+func _deal_words(id: String) -> Dictionary:
+	return V3FolkMore.WORK.get(id, JobBook.DEAL)
+
+
 func offer(pr: Dictionary) -> Dictionary:
-	if play.jobs.active.is_empty() and V3FolkMore.WORK.has(pr["id"]):
+	if play.jobs.active.is_empty():
 		for o in play.jobs.offers:
 			if o["giver"] == pr["id"]:
 				return o
@@ -302,6 +317,8 @@ func person(id: String) -> Dictionary:
 			_from_save(id)
 		others[id]["node"] = play.crew.node_of(who)
 		return others[id]
+	if play.jobs.book.folk.has(id):
+		return play.jobs.book.person(id)
 	if id == "kesh" and not play.jobs.kesh.is_empty():
 		if not others.has(id):
 			others[id] = {"id": id, "name": "Kesh", "role": "Surveyor", "group": "Locals", "kind": "town", "tie": 10.0, "met": false,
@@ -482,7 +499,7 @@ func _work(id: String, pr: Dictionary) -> Dictionary:
 		r.append({"k": "trade", "n": 3, "aim": "Get %d instead of %d" % [ask, int(o["pay"])], "w": ["Um, %d?" % ask, "Could you do %d?" % ask, "Fuel, wear, and a crew that eats. %d." % ask],
 			"go": ["yes:" + id if warm else "no:" + id, "yes:" + id if warm else "no:" + id, "yes:" + id]})
 	r.append({"t": "Not today.", "go": "later:" + id})
-	return {"say": "%s %d credits." % [V3Jobs.PITCH.get(id, o.get("text", "")), int(o["pay"])], "r": r}
+	return {"say": "%s %d credits." % [o["text"] if o["kind"] == "book" else V3Jobs.PITCH.get(id, o.get("text", "")), int(o["pay"])], "r": r}
 
 
 func _more(o: Dictionary) -> int:
@@ -490,7 +507,7 @@ func _more(o: Dictionary) -> int:
 
 
 func _deal(what: String, id: String, pr: Dictionary) -> Dictionary:
-	var w: Dictionary = V3FolkMore.WORK[id]
+	var w: Dictionary = _deal_words(id)
 	var o := offer(pr)
 	var bye := {"t": "I'll be on my way.", "bye": true}
 	match what:
@@ -529,7 +546,7 @@ func _first(pr: Dictionary) -> String:
 					return "rhea_1"
 				if s2 in HELPED and day() > int(f.get("rhea_day", 0)) and not f.has("rhea_2"):
 					return "rhea_2kit"
-			elif j.is_empty() and play.jobs.offers.any(func(o): return o["giver"] == "rhea"):
+			elif j.is_empty() and play.jobs.offers.any(func(o): return o["giver"] == "rhea" and o["kind"] == "find"):
 				if s2 == "":
 					return "rhea_1"
 				if s2 == "none":

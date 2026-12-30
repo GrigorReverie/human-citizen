@@ -20,6 +20,8 @@ extends Node
 ##           her, Ivo for the case, then she asks for a lift to her camp in the forest clearing (the "lift" job below).
 ##   lift    fly Kesh home to Fernhollow: she walks to her fire and stays there; back on the pad the day is summed up.
 ##   survey  a scan of the mesa for the Guild's book: SURVEY at the mesa's foot (or a rover ping that reaches it).
+##   book    everything else on the board (12-30): the library's recipes (pixel/library/job_book.gd), played by V3JobRun.
+##           Two a day on the board, two more by word of mouth ("mouth": only the person who has it tells him).
 ## Pay goes to credits (just a number until the economy round) and Halden's standing; the giver's tie grows.
 
 const BOARD := Vector2(76.4, -28.8)
@@ -95,6 +97,8 @@ var _ride_t := 0.0
 var _ride_n := 0
 var _call_cd := 0.0
 var _offer_t := -1.0            ## seconds till Kesh asks for the lift
+var book: V3JobRun              ## the library's jobs
+const HOME := "halden"
 
 
 func setup(m: Node3D, p: Node) -> void:
@@ -103,6 +107,9 @@ func setup(m: Node3D, p: Node) -> void:
 	name = "Jobs"
 	if play.get("people") != null:
 		play.people.said.connect(_on_said)
+	book = V3JobRun.new()
+	add_child(book)
+	book.setup(m, p, self)
 
 
 func game_hours() -> float:
@@ -133,10 +140,28 @@ func _refresh(force := false) -> void:
 		if i == 4:
 			continue
 		pick.append(i)
+	_wants_book = true
 	for i in pick:
 		var t: Array = TEMPLATES[i]
 		var pay := int(t[3] * _rng.randf_range(0.9, 1.15) / 10.0) * 10
 		offers.append({"id": "%d_%d" % [slot, i], "kind": t[0], "sub": t[1], "title": t[2], "pay": pay, "giver": t[4], "text": TEXT[t[0]]})
+
+
+## the library's jobs join the board once the town's people have their names (V3People casts them a moment after the start)
+var _wants_book := false
+func _add_book() -> void:
+	if not _wants_book or play.get("world") == null or not play.people._bound:
+		return
+	_wants_book = false
+	offers = offers.filter(func(o): return o["kind"] != "book")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5200 + _slot * 53
+	var got: Array = book.offers_for(HOME, 4, rng, offers.map(func(o): return o["giver"]))
+	for k in got.size():
+		got[k]["id"] = "%d_b%d" % [_slot, k]
+		if k >= 2:
+			got[k]["mouth"] = true
+		offers.append(got[k])
 
 
 func near_board() -> bool:
@@ -154,7 +179,8 @@ func _ship2() -> Vector2:
 func board_lines() -> Array:
 	var out := []
 	for o in offers:
-		out.append("%s · %d cr" % [o["title"], o["pay"]])
+		if not o.has("mouth"):
+			out.append("%s · %d cr" % [o["title"], o["pay"]])
 	return out
 
 
@@ -172,6 +198,8 @@ func accept(i: int) -> String:
 		play.cargo.start(4)
 	if active["kind"] == "find":
 		_start_find()
+	if active["kind"] == "book":
+		book.start()
 	play.note("Job taken: %s." % active["title"])
 	if active["kind"] == "find":
 		run = {"cr": 0}
@@ -194,7 +222,9 @@ func abandon() -> String:
 		_end_find()
 	if active["kind"] == "lift" and not kesh.is_empty():
 		kesh["state"] = "town"
-	if active["kind"] == "haul":
+	if active["kind"] == "book":
+		book.stop()
+	if _hauling():
 		play.cargo.clear()
 	active = {}
 	standing = maxf(0.0, standing - 3.0)
@@ -202,9 +232,14 @@ func abandon() -> String:
 	return t
 
 
+## is he carrying crates for somebody: the forest camp's, or a haul from the library
+func _hauling() -> bool:
+	return active.get("kind", "") == "haul" or (book.on() and book.verb() == "haul")
+
+
 func _pay(extra_note := "") -> String:
 	var pay := int(active["pay"])
-	if active["sub"] == "rush" and game_hours() - float(active["accepted_at"]) > RUSH_HOURS:
+	if active["sub"] == "rush" and game_hours() - float(active["accepted_at"]) > float(active.get("limit", RUSH_HOURS)):
 		pay = pay / 2
 		extra_note += " Late: half pay."
 	if int(active.get("cracked", 0)) > 0:
@@ -236,10 +271,12 @@ func status_line() -> String:
 			s += " (%s)" % _find_line()
 		"lift":
 			s += " (she's aboard: land in the forest clearing up the creek)" if kesh.get("state", "") == "aboard" else " (take her to the ship, then to the forest clearing up the creek)"
+		"book":
+			s += " (%s)" % book.line()
 		"survey":
 			s += " (run the survey at the mesa)"
 	if active["sub"] == "rush":
-		var left := RUSH_HOURS - (game_hours() - float(active["accepted_at"]))
+		var left := float(active.get("limit", RUSH_HOURS)) - (game_hours() - float(active["accepted_at"]))
 		s += " · %s" % ("late" if left < 0.0 else "%d:%02d left" % [int(left), int(fmod(left, 1.0) * 60.0)])
 	return s
 
@@ -445,7 +482,8 @@ func _spot_by_him() -> Vector2:
 ## calling out while he walked on, 225 m)
 ## (12-29: the sliding alone hung her up in the nook between the ship's legs, so when she gets no nearer for a while she
 ## picks a side and goes round, longer each time)
-func _limp(goal: Vector2, spd: float, delta: float) -> void:
+## (12-30: for anyone who walks with him, V3JobRun's people too)
+func _limp(goal: Vector2, spd: float, delta: float, kesh := self.kesh) -> void:
 	var n: Node3D = kesh["node"]
 	var d := goal - Vector2(n.position.x, n.position.z)
 	if d.length() < 0.05:
@@ -465,7 +503,7 @@ func _limp(goal: Vector2, spd: float, delta: float) -> void:
 		kesh["near_t"] = -float(kesh["round_t"])
 	var way := d
 	if d.length() > 1.5:                      # the shared way-finder (12-30): round what stands between them, planned ahead
-		var aim: Vector3 = main.walker().steer("kesh", n.position, Vector3(goal.x, n.position.y, goal.y), delta)
+		var aim: Vector3 = main.walker().steer(kesh["id"], n.position, Vector3(goal.x, n.position.y, goal.y), delta)
 		if Vector2(aim.x - n.position.x, aim.z - n.position.z).length() > 0.05:
 			way = Vector2(aim.x - n.position.x, aim.z - n.position.z)
 	if float(kesh.get("round_t", 0.0)) > 0.0:
@@ -662,13 +700,17 @@ func markers() -> Array:
 	var out := []
 	if main.captain.visible and _cap2().distance_to(BOARD) < 20.0:
 		var items := []
+		items.append_array(book.board_items())
 		for i in offers.size():
-			items.append(["TAKE: %s · %d cr" % [offers[i]["title"], offers[i]["pay"]], "job_take:%d" % i, i == 0])
+			if offers[i].has("mouth"):
+				continue
+			items.append(["TAKE: %s · %d cr" % [offers[i]["title"], offers[i]["pay"]], "job_take:%d" % i, items.is_empty()])
 		if not active.is_empty():
 			items.append(["DROP: %s" % active["title"], "job_drop", false])
 		out.append({"title": "Job board", "key": "job_board", "pos": Vector3(BOARD.x, main.ground.height_at(BOARD.x, BOARD.y) + 1.6, BOARD.y), "icon": "board", "r": REACH, "items": items})
 	if main.captain.visible:
 		out.append_array(_kesh_markers())
+		out.append_array(book.markers())
 	if active.is_empty() or not main.captain.visible:
 		return out
 	var cp := _cap2()
@@ -748,17 +790,27 @@ func press(id: String) -> String:
 	var cmd := parts[0]
 	var arg := parts[1] if parts.size() > 1 else ""
 	match cmd:
+		"job_run":
+			return book.press(id)
 		"job_take":
+			if int(arg) < offers.size() and offers[int(arg)]["kind"] == "book":
+				var t: String = offers[int(arg)]["text"]
+				return t if accept(int(arg)) == active.get("title", "") and not active.is_empty() else ""
 			return TEXT[active["kind"]] if accept(int(arg)) != "" and not active.is_empty() and active["kind"] in TEXT else ""
 		"job_drop":
 			abandon()                     # (it says so itself)
 		"job_pitch":
 			var ppl = play.get("people")
 			if ppl != null and ppl.by_id.has(arg):
-				ppl.say(ppl.by_id[arg], PITCH.get(arg, "I might have work."))
+				var t2: String = PITCH.get(arg, "I might have work.")
+				for o in offers:
+					if o["giver"] == arg:
+						t2 = o["text"] if o["kind"] == "book" else t2
+						break
+				ppl.say(ppl.by_id[arg], t2)
 			return accept_from(arg)
 		"job_load":
-			if active.get("kind", "") == "haul" and main._parked and _ship2().distance_to(ValleyMap.PAD) < PAD_NEAR:
+			if _hauling() and main._parked and _ship2().distance_to(ValleyMap.PAD) < PAD_NEAR:
 				var n: int = play.cargo.hire_load()
 				if n > 0:
 					credits -= V3Cargo.HIRE_LOAD
@@ -766,11 +818,11 @@ func press(id: String) -> String:
 					play.note("Senna's crew carries %d crate%s up the ramp. %d cr." % [n, "" if n == 1 else "s", V3Cargo.HIRE_LOAD])
 					return ""
 		"job_unload":
-			if active.get("kind", "") == "haul" and main._parked and _ship2().distance_to(ValleyMap.CLEARING) < CAMP_NEAR:
+			if _hauling() and main._parked and play.cargo.ship_there():
 				var n2: int = play.cargo.hire_unload()
 				if n2 > 0:
 					credits -= V3Cargo.HIRE_UNLOAD
-					play.note("The camp's people carry %d crate%s down to their fire. %d cr." % [n2, "" if n2 == 1 else "s", V3Cargo.HIRE_UNLOAD])
+					play.note("%s %d crate%s down. %d cr." % ["The camp's people carry" if play.cargo.to.is_empty() else "Many hands carry", n2, "" if n2 == 1 else "s", V3Cargo.HIRE_UNLOAD])
 					return _check_haul()
 				return ""
 		"job_search":
@@ -818,6 +870,7 @@ func _process(delta: float) -> void:
 	if main == null:
 		return
 	_refresh()
+	_add_book()
 	_kesh_step(delta)
 	var parked: bool = main._parked
 	if parked and not _was_parked:
@@ -826,7 +879,7 @@ func _process(delta: float) -> void:
 		if active.get("stage", "") == "load" and play.cargo.count("stack") + play.cargo.count("ground") == 0:
 			active["stage"] = "aboard"
 		_check_haul()
-	if parked and not _was_parked and active.get("kind", "") == "haul" and active.get("sub", "") == "frag" and play.cargo.count("hold") > 0:
+	if parked and not _was_parked and _hauling() and active.get("sub", "") == "frag" and play.cargo.count("hold") > 0:
 		if landing_slope() > FRAGILE_SLOPE:
 			active["cracked"] = 1
 			play.note("A hard set-down on the slope. Something in the hold cracked.")
@@ -860,7 +913,7 @@ func save_state() -> Dictionary:
 	if not kesh.is_empty():
 		k = {"state": kesh["state"], "x": kesh["node"].position.x, "z": kesh["node"].position.z,
 			"asked": kesh["asked"], "case_told": kesh.get("case_told", false)}
-	return {"active": active.duplicate(), "kesh": k, "heard": heard, "run": run, "credits": credits, "standing": standing,
+	return {"active": active.duplicate(), "kesh": k, "heard": heard, "run": run, "credits": credits, "standing": standing, "book": book.save_state(),
 		"done": done_count, "slot": _slot, "offers": offers}
 
 
@@ -879,6 +932,8 @@ func load_state(d) -> void:
 	if k.is_empty():
 		k = active.get("kesh", {})          # saves from before 12-29 kept her inside the job
 	active.erase("kesh")
+	_wants_book = not offers.any(func(o): return o["kind"] == "book") and _slot >= 0
+	book.load_state(d.get("book", {}))
 	if active.get("kind", "") == "find" or not k.is_empty():
 		call_deferred("_restore_kesh", k)
 

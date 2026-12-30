@@ -32,7 +32,8 @@ const CREW_FACES := ["kaia", "rook", "mira", "odile", "sefu", "ama", "toby", "we
 ## v3_faces_town.png, 84 x 84 each, 8 in a row (made by tools/v3_faces/folk.py; run it again when their clothes change)
 const TOWN_FACES := ["juno", "rhea", "ruk", "marlo", "nadia", "halvar", "senna", "wenna", "petr", "ama", "lio", "doran", "teodor", "saba",
 	"bex", "oren", "cass", "ivo", "tamsin", "gus", "yara", "kofi", "ansel", "miri", "toby", "lena", "niko",
-	"brann", "vella", "dax", "runa", "emil", "suri", "jory", "kesh"]
+	"brann", "vella", "dax", "runa", "emil", "suri", "jory", "kesh",
+	"isko", "edda", "bram", "liv", "tove", "maren", "cato", "reva", "dita", "hild", "pim", "zora"]
 const SHAPE := 13.0                 # pt, the column of the hint's little shape
 const SPEAK_CPS := 95.0
 

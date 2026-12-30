@@ -133,7 +133,7 @@ func _process(_d) -> bool:
 				ok(_has(main.play.self_items(), "cargo_take"), "TAKE A CRATE in the hold")
 				main.play.press("cargo_take")
 				ok(cg.carrying() and cg.count("hold") == 3, "one off the stack")
-				var ds := V3Cargo.drop_spot()
+				var ds: Vector2 = cg.drop_spot()
 				_put(ds + Vector2(1.5, 1.0))
 			if mark.has("landed") and k == int(mark["landed"]) + 18:
 				var m := _mk("cargo_camp")

@@ -66,7 +66,7 @@ func _process(_d) -> bool:
 				_put(V3Jobs.BOARD.x, V3Jobs.BOARD.y + 1.0)
 			if k == 28:
 				var b := _mk("job_board")
-				ok(not b.is_empty() and b["items"].size() == 3, "job board with three offers")
+				ok(not b.is_empty() and b["items"].size() == 5, "job board with five offers")
 				var hi := -1
 				for i in main.play.jobs.offers.size():
 					if main.play.jobs.offers[i]["kind"] == "haul":

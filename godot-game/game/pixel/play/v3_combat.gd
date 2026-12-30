@@ -37,8 +37,10 @@ signal fight_started
 const Moves := preload("res://pixel/play/v3_fight_moves.gd")      # who runs, who covers, who shoots (both sides)
 const ShotFx := preload("res://pixel/play/v3_shot_fx.gd")         # flash, rounds, dust and chips
 
-const CAMP := Vector2(1185, -150)
-const LEAVE_TO := Vector2(1420, -430)
+const HOME := Vector2(1185, -150)
+## where the Scour are camped now. HOME, unless a job has put them somewhere else (pitch(); library jobs 12-30)
+static var CAMP := HOME
+const LEAVE_WAY := Vector2(235, -280)
 ## The distances of a fight, all in one place (Grigor 12-25: "The distance for field of view and engaging on combat is a bit
 ## too far"). Shots reach what an upright phone shows beside him; the raiders' eyes reach about two screens' width.
 const RANGE := 12.0                 ## m anyone shoots at (was 16)
@@ -143,6 +145,7 @@ func setup(m: Node3D, p: Node) -> void:
 	main = m
 	play = p
 	name = "Combat"
+	CAMP = HOME
 	_rng.seed = 7203
 	moves = Moves.new(self)
 	call_deferred("_build")
@@ -165,6 +168,8 @@ func _build() -> void:
 	if _built or not play.on("combat"):          # play_off=combat: no camp, no raiders
 		return
 	_built = true
+	if CAMP != HOME and cleared and hours() - cleared_h > BACK_AFTER_H:
+		CAMP = HOME
 	main.pieces.begin_chunk("scour")
 	main.pieces.add("camp_fire", Vector3(CAMP.x, _y(CAMP.x, CAMP.y), CAMP.y), 0.8)
 	for pr in CAMP_PROPS:
@@ -172,11 +177,13 @@ func _build() -> void:
 		main.pieces.add(pr[0], Vector3(at.x, _y(at.x, at.y), at.y), pr[3], pr[4])
 		cover.append({"pos": at, "r": float(pr[5]), "h": float(pr[6]), "id": pr[0]})
 		var r: float = float(pr[5]) * 0.8
-		main.scatter.solids.append(Rect2(at.x - r, at.y - r * 0.6, r * 2.0, r * 1.2))
+		_solids.append(Rect2(at.x - r, at.y - r * 0.6, r * 2.0, r * 1.2))
+	main.scatter.solids.append_array(_solids)
 	main.pieces.end_chunk()
-	fx = ShotFx.new()
-	add_child(fx)
-	fx.setup(main)
+	if fx == null:
+		fx = ShotFx.new()
+		add_child(fx)
+		fx.setup(main)
 	_fire_fx()
 	if cleared and hours() - cleared_h > BACK_AFTER_H:
 		cleared = false
@@ -185,6 +192,29 @@ func _build() -> void:
 		_spawn()
 		if not _saved_raiders.is_empty():
 			_apply_saved_raiders()
+
+
+var _solids: Array = []
+## The Scour pack up and camp somewhere else: any place can be raided ("clear" jobs, V3JobRun). Only while nobody is near
+## enough to see either camp. HOME puts them back by the wreck.
+func pitch(at: Vector2) -> void:
+	if at == CAMP and not cleared:
+		return
+	for r in _solids:
+		main.scatter.solids.erase(r)
+	_solids = []
+	cover.clear()
+	for pf in _fx:
+		pf.queue_free()
+	_fx.clear()
+	main.pieces.drop_chunk("scour")
+	CAMP = at
+	cleared = false
+	stash_taken = false
+	_saved_raiders = {}
+	_built = false
+	_build()
+	main._hf_added = true
 
 
 func _spawn() -> void:
@@ -230,7 +260,7 @@ func _post(r: Dictionary) -> Vector2:
 			var a := float(r["beat_i"]) * TAU / 5.0 + 0.3
 			return CAMP + Vector2(cos(a), sin(a)) * 15.0
 		"haul":
-			if not _night():
+			if not _night() and CAMP == HOME:
 				return ValleyMap.WRECK + Vector2(14, 14) if int(r["beat_i"]) % 2 == 0 else CAMP + Vector2(3, -1)      # open ground by the loose wreck pieces
 	return _seat(r)
 
@@ -445,6 +475,11 @@ func _quiet() -> bool:
 	return true
 
 
+## is he (or what he rides in) within r of the camp
+func near_camp(r: float) -> bool:
+	return _off_camp(main.captain if main.captain.visible else main.rig.target) < r
+
+
 func _off_camp(n: Node3D) -> float:
 	var p := n.global_position
 	return Vector2(p.x - CAMP.x, p.z - CAMP.y).length()
@@ -498,6 +533,10 @@ func _frame(delta: float, since: float) -> void:
 		(pf as CPUParticles3D).emitting = not cleared
 	if cleared:
 		if hours() - cleared_h > BACK_AFTER_H:
+			if CAMP != HOME:
+				if not near_camp(NAP_R):
+					pitch(HOME)
+				return
 			cleared = false
 			stash_taken = false
 			_spawn()
@@ -636,13 +675,13 @@ func _raider(r: Dictionary, delta: float) -> void:
 				r["state"] = "leave"
 		return
 	if st == "leave":
-		var d := LEAVE_TO - p2
+		var d := (CAMP + LEAVE_WAY) - p2
 		if d.length() < 3.0 or p2.distance_to(CAMP) > 110.0:
 			r["state"] = "gone"
 			n.visible = false
 			_check_cleared()
 			return
-		_move(r, d.normalized(), 1.7, delta, LEAVE_TO)
+		_move(r, d.normalized(), 1.7, delta, (CAMP + LEAVE_WAY))
 		cs.drive(delta, _pace(r, 1.7), 0)
 		return
 	# --- noticing him (Version 2's Watcher): only the captain on foot, never the ship or the rover
@@ -1152,7 +1191,7 @@ func _check_cleared() -> void:
 		return
 	cleared = true
 	cleared_h = hours()
-	play.note("The Scour crew has left the wreck.")
+	play.note("The Scour crew has left the wreck." if CAMP == HOME else "The Scour crew has packed up and gone.")
 	if play.jobs != null:
 		play.jobs.standing = minf(100.0, play.jobs.standing + 6.0)
 	play.flags["scour_cleared"] = int(play.flags.get("scour_cleared", 0)) + 1
@@ -1759,7 +1798,7 @@ func save_state() -> Dictionary:
 		if st in ["warn", "alert"]:
 			st = "calm"
 		rs[r["id"]] = {"hp": r["hp"] if st == "calm" else 0, "state": st, "searched": r["searched"], "x": n.position.x, "z": n.position.z}
-	return {"status": status, "mag": mag, "crew_fire": crew_fire, "cleared": cleared, "cleared_h": cleared_h, "stash": stash_taken,
+	return {"camp": [CAMP.x, CAMP.y], "status": status, "mag": mag, "crew_fire": crew_fire, "cleared": cleared, "cleared_h": cleared_h, "stash": stash_taken,
 		"looted": looted, "raiders": rs, "crew_down": crew_down.keys()}
 
 
@@ -1767,6 +1806,9 @@ func load_state(d) -> void:
 	if not (d is Dictionary):
 		return
 	status = String(d.get("status", "relaxed"))
+	var at: Array = d.get("camp", [])
+	if at.size() == 2 and not _built:
+		CAMP = Vector2(float(at[0]), float(at[1]))
 	mag = int(d.get("mag", MAG))
 	crew_fire = String(d.get("crew_fire", "return"))
 	cleared = bool(d.get("cleared", false))
