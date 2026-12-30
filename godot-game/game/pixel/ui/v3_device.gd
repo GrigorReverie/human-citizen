@@ -38,6 +38,7 @@ var places := [
 ]
 var _scan_t := -10.0
 var _scan_at := Vector2.ZERO
+var _scan_r := V3World.SCAN_R
 var _pinch := {}
 var _drag := {}
 var _tap_ok := {}
@@ -316,25 +317,26 @@ func scan() -> void:
 	_scan_at = p
 	var gp = _play()
 	if gp != null and gp.world != null:
+		_scan_r = gp.world.scan_reach()
 		if not signal_ok():
 			_scan_t = -10.0
 		if hud.has_method("light_up") and signal_ok():
-			hud.light_up()
+			hud.light_up(p, _scan_r)
 		var t: String = gp.press("scan")
 		if t != "":
 			gp.note(t)
 		_seen_tex.update(gp.world.seen_image())
 		_seen_wide_tex.update(gp.world.seen_wide_image())
 		return
-	var r := 650.0
-	_reveal(p, 260.0)
+	var r := V3World.SCAN_R
+	_reveal(p, r)
 	var found := []
 	for pl in places:
 		if not pl["known"] and p.distance_to(pl["at"]) < r:
 			pl["known"] = true
 			found.append("%s, %d m %s" % [pl["name"], int(p.distance_to(pl["at"])), _dir_word(pl["at"] - p)])
 	if found.is_empty():
-		hud.toast("Scan: nothing new within 650 m")
+		hud.toast("Scan: nothing new within %d m" % int(r))
 	else:
 		hud.toast("Scan: " + "; ".join(found), 4.5)
 	_seen_tex.update(_seen)
@@ -697,7 +699,7 @@ func _draw_map(c: Control) -> void:
 	# the scan ring growing out from where he pinged
 	var st: float = hud._t - _scan_t
 	if st < 1.6:
-		var rr := (st / 1.6) * 650.0 * mr.size.x / span
+		var rr := (st / 1.6) * _scan_r * mr.size.x / span
 		c.draw_arc(_w2m(_scan_at), rr, 0, TAU, 64, V3Style.a(V3Style.TEAL, 1.0 - st / 1.6), maxf(1.0, V3Style.pt(1.5)), true)
 	# places he knows: icon, name to its right (skipped where it would sit on another name or on him)
 	var taken: Array[Rect2] = [Rect2(_w2m(_you()) - Vector2.ONE * V3Style.pt(10), Vector2.ONE * V3Style.pt(20))]

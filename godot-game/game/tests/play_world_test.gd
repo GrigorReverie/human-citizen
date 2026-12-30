@@ -52,10 +52,11 @@ func _process(_d) -> bool:
 			if k == 100:
 				ok(w.known.has("mesa"), "the Anvil is seen from 390 m off")
 				# the device scan
-				_put(Vector2(700, -200))
+				_put(ValleyMap.WRECK + Vector2(-17, 0))
+				w.known.erase("wreck")
 			if k == 102:
 				var r: String = main.play.press("scan")
-				ok(w.known.has("wreck") and r.contains("Crashed hauler"), "scan finds the wreck (%s)" % r)
+				ok(w.known.has("wreck") and r.contains("Crashed hauler"), "his own scan finds the wreck 17 m off (%s)" % r)
 				ok(not w.pings.is_empty(), "scan pings kept for the map")
 				ok(main.play.press("scan_life").contains("hand scanner"), "life scan needs the hand scanner")
 				main.play.kit.pack.add("scanner", 1)
@@ -63,11 +64,12 @@ func _process(_d) -> bool:
 			if k == 104:
 				var r: String = main.play.press("scan_life")
 				ok(int(w.last_scan.get("animals", 0)) > 0, "life scan counts the herd (%s)" % r)
-				_put(ValleyMap.CLEARING + Vector2(-950, 0))
+				_put(ValleyMap.CLEARING + Vector2(-150, 0))
+				w.known.erase("clearing")
 				main.captain.facing = Vector2(1, 0)
 			if k == 106:
 				var r: String = main.play.press("scan_focus")
-				ok(w.known.has("clearing"), "focused scan finds the clearing 950 m off (%s)" % r)
+				ok(w.known.has("clearing"), "focused scan finds the clearing 150 m off (%s)" % r)
 				var fp := ValleyMap.CLEARING + Vector2(60, 50)
 				for i in 60:
 					var a := TAU * float(i) / 60.0
@@ -90,7 +92,7 @@ func _process(_d) -> bool:
 				ok(w.waypoint == null, "arrived: the waypoint clears")
 				# the rover's ping reveals what is round it
 				var r = main.rover
-				r.global_position = Vector3(ValleyMap.POOL.x + 300, main.ground.height_at(ValleyMap.POOL.x + 300, ValleyMap.POOL.y), ValleyMap.POOL.y)
+				r.global_position = Vector3(ValleyMap.POOL.x + 230, main.ground.height_at(ValleyMap.POOL.x + 230, ValleyMap.POOL.y), ValleyMap.POOL.y)
 				r._ping_t = 3.95
 			if k == 156:
 				ok(w.known.has("pool"), "the rover's ping finds the seep pool")

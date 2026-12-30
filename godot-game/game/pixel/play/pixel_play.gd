@@ -716,7 +716,7 @@ func _press(id: String) -> String:
 		return body.press(id)
 	if head in ["camp_cook", "camp_charge", "camp_go"]:
 		return camp.press(id)
-	if head in ["scan", "scan_life", "scan_focus", "guide", "guide_off"]:
+	if head in ["scan", "scan_ship", "scan_life", "scan_focus", "guide", "guide_off"]:
 		return world.press(id)
 	if head in ["status", "fire_rule", "aim", "search", "let_go", "stash", "help_up", "cover_me", "tactic", "reload"]:
 		return combat.press(id)

@@ -834,7 +834,7 @@ func _process(delta: float) -> void:
 	# a rover ping that reaches the mesa does the survey too
 	if active.get("kind", "") == "survey":
 		var rv = main.get("rover")
-		if rv != null and float(rv.get("_ping_t")) >= 0.0 and Vector2(rv.position.x, rv.position.z).distance_to(ValleyMap.MESA) < float(rv.ping_range()) + 40.0:
+		if rv != null and float(rv.get("_ping_t")) >= 0.0 and Vector2(rv.position.x, rv.position.z).distance_to(ValleyMap.MESA) < float(rv._ping_r):
 			_pay(" The rover's ping reached the mesa: survey filed.")
 
 

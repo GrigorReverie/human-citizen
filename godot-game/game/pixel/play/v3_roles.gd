@@ -1060,7 +1060,7 @@ func survey() -> String:
 	for id in w.PLACES:
 		var pl: Dictionary = w.PLACES[id]
 		var d: Vector2 = pl["at"] - here
-		if d.length() < V3World.SCAN_R * 2.4 and absf(face.angle_to(d)) < V3World.FOCUS * 1.5:
+		if d.length() < V3World.SURVEY_R and absf(face.angle_to(d)) < V3World.FOCUS * 1.5:
 			w.pings.append({"pos": pl["at"], "t": w.hours(), "name": pl["name"]})
 			if not w.known.has(id):
 				w.known[id] = w.hours()

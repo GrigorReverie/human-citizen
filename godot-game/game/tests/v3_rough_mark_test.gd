@@ -18,6 +18,7 @@ func _process(_d) -> bool:
 		w.known.erase("wreck")
 		var p: Vector2 = ValleyMap.WRECK + Vector2(-300, 120)
 		main.rover.position = Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)
+		main.rover._ping_r = V3World.MAST_R      # 323 m off: only the tall mast reaches it
 		main.rover._report()
 		ok(w.rough.has("wreck"), "the scan's find leaves a rough mark (%s)" % str(w.rough.keys()))
 		var e: Dictionary = w.rough.get("wreck", {})

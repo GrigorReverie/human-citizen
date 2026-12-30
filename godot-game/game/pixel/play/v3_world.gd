@@ -13,9 +13,18 @@ const GD := int(ValleyMap.D / CELL)
 const WCELL := 48.0
 const WN := int(WideMap.SPAN / WCELL)
 const SEE_FOOT := 60.0               # land he has seen round him on foot (cells)
-const SCAN_R := 650.0
-const SCAN_SEEN := 260.0
-const LIFE_R := 250.0
+## how far each scan reaches, in metres (Grigor 12-30 18:47Z: "different ranges of scanning for the different types of
+## scans"): on him very small, Kaia's beacon a little bigger, the rover medium, the rover with her mast up the biggest.
+## A scan finds what its ring passes over and nothing further out. The ship's own reaches as far as the mast, never more.
+const SCAN_R := 20.0                 # its whole ring fits across a phone held upright
+const BEACON_R := 50.0
+const ROVER_R := 250.0
+const MAST_R := 600.0
+const SHIP_R := 600.0
+const LIFE_R := BEACON_R             # the hand scanner, for living things
+## the narrow scans the way he faces (hand scanner, Kaia's own): longer than a round one, still short of the rover's
+const FOCUS_R := 160.0
+const SURVEY_R := 240.0
 const FOCUS := deg_to_rad(22.0)
 const ARRIVE := 25.0
 
@@ -201,23 +210,36 @@ func seen_share() -> float:
 
 
 # ------------------------------------------------------------------ scans
-## the device's scan: places within 650 m and the land within 260 m
-func scan() -> Dictionary:
+## how far the scan under his thumb reaches: what he sits in decides it, on foot it is his own small one
+func scan_reach() -> float:
+	var rv = main.get("rover")
+	if rv != null and rv.aboard:
+		return rv.ping_range()
+	return SHIP_R if main.flight != null and main.flight.phase != "ground" else SCAN_R
+
+
+## the device's scan (or the ship's own, by_ship): places and land within its reach
+func scan(by_ship := false) -> Dictionary:
 	if not _signal():
 		return {"text": V3Cave.NO_SIGNAL, "found": []}
 	var here := _here()
-	_mark_seen(here, SCAN_SEEN)
+	var reach := SHIP_R if by_ship else scan_reach()
+	if by_ship and main._parked:
+		here = Vector2(main._ship_at.x, main._ship_at.z)
+	_mark_seen(here, reach)
+	if main.has_method("scan_ring"):
+		main.scan_ring(here, reach, 1.6 if reach < 100.0 else 4.0)
 	var found := []
 	for id in PLACES:
 		var p: Dictionary = PLACES[id]
 		var d: Vector2 = p["at"] - here
-		if d.length() < SCAN_R:
+		if d.length() < reach:
 			pings.append({"pos": p["at"], "t": hours(), "name": p["name"]})
 			if not known.has(id):
 				known[id] = hours()
 				found.append("%s, %s %s" % [p["name"], dist_word(d.length()), dir_word(d)])
-	last_scan = {"mode": "surface", "found": found, "at": here, "t": hours()}
-	var text := ("Scan: " + "; ".join(found)) if not found.is_empty() else "Scan: nothing new within %d m." % int(SCAN_R)
+	last_scan = {"mode": "surface", "found": found, "at": here, "r": reach, "t": hours()}
+	var text := ("Scan: " + "; ".join(found)) if not found.is_empty() else "Scan: nothing new within %d m." % int(reach)
 	last_scan["text"] = text
 	return last_scan
 
@@ -226,7 +248,6 @@ func scan() -> Dictionary:
 ## back anything that seems worth checking. The scan also reveals resources and things that can be of use on the chart
 ## for about 5 mins". Looks round the beacon for water, roots, scrap, usable things (crates, finds, fixes), people with
 ## guns and places; each goes on the chart as a small mark for FIND_S seconds. Returns {lines: [words], n: count}.
-const BEACON_R := 120.0
 const FIND_S := 300.0
 var finds: Array = []                 # {pos: Vector2, name, icon, until (ms)}
 var scans: Array = []                 # {pos: Vector2, r, until (ms)}: the scanned circle, faint on the chart
@@ -302,12 +323,12 @@ func scan_from(at3: Vector3) -> Dictionary:
 			if hn == null:
 				continue
 			var hp := Vector2(hn.global_position.x, hn.global_position.z)
-			if hp.distance_to(at) < BEACON_R * 1.5:
+			if hp.distance_to(at) < BEACON_R:
 				got.append([hp, "people with guns", "combat", 0])
-	# places further out (a rough idea only: unknown places become rough rings)
+	# places he does not know yet (a rough idea only: they become rough rings)
 	for id in PLACES:
 		var pp: Dictionary = PLACES[id]
-		if (pp["at"] as Vector2).distance_to(at) < BEACON_R * 3.0 and not known.has(id):
+		if (pp["at"] as Vector2).distance_to(at) < BEACON_R and not known.has(id):
 			rough_mark(id, pp["at"], String(pp["name"]) + "?")
 			got.append([pp["at"], "something out %s" % dir_word(pp["at"] - at), "more", 4])
 	got.sort_custom(func(a, b): return int(a[3]) < int(b[3]) or int(a[3]) == int(b[3]) and (a[0] as Vector2).distance_to(at) < (b[0] as Vector2).distance_to(at))
@@ -365,7 +386,7 @@ func scan_focus() -> Dictionary:
 	for id in PLACES:
 		var p: Dictionary = PLACES[id]
 		var d: Vector2 = p["at"] - here
-		if d.length() < SCAN_R * 1.6 and absf(face.angle_to(d)) < FOCUS:
+		if d.length() < FOCUS_R and absf(face.angle_to(d)) < FOCUS:
 			pings.append({"pos": p["at"], "t": hours(), "name": p["name"]})
 			if not known.has(id):
 				known[id] = hours()
@@ -514,9 +535,9 @@ func _watch_rover() -> void:
 	var pinging: bool = float(r._ping_t) >= 0.0
 	if _rover_pinging and not pinging:
 		var c := Vector2(r.global_position.x, r.global_position.z)
-		_mark_seen(c, r.ping_range())
+		_mark_seen(c, r._ping_r)
 		for id in PLACES:
-			if (PLACES[id]["at"] as Vector2).distance_to(c) < r.ping_range() * 2.5:
+			if (PLACES[id]["at"] as Vector2).distance_to(c) < r._ping_r:
 				find(id, "rover ping")
 	_rover_pinging = pinging
 
@@ -533,7 +554,13 @@ func self_items() -> Array:
 func press(id: String) -> String:
 	var a := id.split(":")
 	match a[0]:
-		"scan": return String(scan()["text"])
+		"scan":
+			var rv = main.get("rover")
+			if rv != null and rv.aboard:          # in the rover, SCAN is the rover's scan: Kaia says what it found
+				rv.scan()
+				return ""
+			return String(scan()["text"])
+		"scan_ship": return String(scan(true)["text"])
 		"scan_life": return String(scan_life()["text"])
 		"scan_focus": return String(scan_focus()["text"])
 		"guide": return guide_me(a[1] if a.size() > 1 else "")

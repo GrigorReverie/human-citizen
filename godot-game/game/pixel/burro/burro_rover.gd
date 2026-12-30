@@ -80,6 +80,7 @@ var lights_on := false         # his ring: headlights + mast work light on, what
 var _mast := 0.0               # 0 stowed .. 1 up
 var _turret := 0.0
 var _ping_t := -1.0
+var _ping_r := V3World.ROVER_R      # how far the scan now running (or the last one) reaches: fixed when it starts
 var _ping: MeshInstance3D
 var _ping_mat: ShaderMaterial
 var _spray: MultiMeshInstance3D     # what the tyres throw up, by the ground (pixel/burro/rover_spray.gd)
@@ -299,24 +300,10 @@ func _make_fx() -> void:
 	pq.size = Vector2(2, 2)
 	pq.orientation = PlaneMesh.FACE_Y
 	_ping.mesh = pq
-	var rg := Gradient.new()
-	rg.offsets = PackedFloat32Array([0.0, 0.86, 0.95, 0.985, 1.0])
-	rg.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.5), Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.0)])
-	var rt := GradientTexture2D.new()
-	rt.gradient = rg
-	rt.fill = GradientTexture2D.FILL_RADIAL
-	rt.fill_from = Vector2(0.5, 0.5)
-	rt.fill_to = Vector2(1.0, 0.5)
-	rt.width = 512
-	rt.height = 512
-	var pm := StandardMaterial3D.new()
-	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pm.albedo_texture = rt
-	pm.albedo_color = Color(0.45, 0.95, 1.0, 0.0)
-	pm.no_depth_test = true
-	pm.render_priority = 10
-	_ping.material_override = pm
+	_ping_mat = ShaderMaterial.new()
+	_ping_mat.shader = load("res://pixel/fx/ring_ping.gdshader")     # the beacon's crisp pixel ring, at any size
+	_ping.extra_cull_margin = 700.0
+	_ping.material_override = _ping_mat
 	_ping.top_level = true
 	_ping.visible = false
 	add_child(_ping)
@@ -1366,7 +1353,17 @@ func set_camp(on: bool) -> void:
 
 
 func ping_range() -> float:
-	return 320.0 if camp else 160.0
+	return V3World.MAST_R if mast_raised() else V3World.ROVER_R
+
+
+## a tall mast is up: her own (the Outrider's mast_up()) or the one the squad winds up on her for the camp
+func mast_raised() -> bool:
+	if has_method("mast_up") and call("mast_up"):
+		return true
+	if not camp:
+		return false
+	var vc = _v3_camp()
+	return vc == null or vc.has("mast") and int(vc.things["mast"]["stage"]) >= 3
 
 
 # ------------------------------------------------------------------ scanner
@@ -1374,6 +1371,7 @@ func scan() -> void:
 	if _mast < 0.95 or _ping_t >= 0.0:
 		return
 	_ping_t = 0.0
+	_ping_r = ping_range()
 	_ping.visible = true
 	_say("Scanning…")
 
@@ -1383,11 +1381,11 @@ func _ping_step(delta: float) -> void:
 		return
 	_ping_t += delta
 	var t := _ping_t / 4.0
-	var r := lerpf(3.0, ping_range(), ease(t, 0.6))
+	var r := lerpf(3.0, _ping_r, ease(t, 0.6))
 	_ping.global_position = Vector3(position.x, position.y + 0.3, position.z)
 	_ping.scale = Vector3(r, 1.0, r)
-	var m: StandardMaterial3D = _ping.material_override
-	m.albedo_color.a = 0.75 * (1.0 - t)
+	_ping_mat.set_shader_parameter("radius", r)
+	_ping_mat.set_shader_parameter("fade", 1.0 - t * t)
 	if t >= 1.0:
 		_ping_t = -1.0
 		_ping.visible = false
@@ -1402,23 +1400,24 @@ func _world():
 	return pl.get("world") if pl != null else null
 
 
-## what the ping found within 160 m: the crew says it (clues in the live view; a rough mark on the map)
+## what the ping found within its reach: the crew says it (clues in the live view; a rough mark on the map)
 func _report() -> void:
 	var p := Vector2(position.x, position.z)
 	var found := []
-	var far := 2.0 if camp else 1.0
 	var w = _world()
-	if p.distance_to(ValleyMap.WRECK) < 400.0 * far:
+	if p.distance_to(ValleyMap.WRECK) < _ping_r:
 		found.append("metal, a lot of it, north-east")
 		if w != null:
 			w.rough_mark("wreck", ValleyMap.WRECK, "Metal?")
-	if p.distance_to(ValleyMap.CAVE) < 400.0 * far:
+	if p.distance_to(ValleyMap.CAVE) < _ping_r:
 		found.append("a hollow under the south cliffs")
 		if w != null:
 			w.rough_mark("cave", ValleyMap.CAVE, "Hollow?")
-	if absf(position.z - ValleyMap.creek_z(position.x)) < ping_range():
+	if absf(position.z - ValleyMap.creek_z(position.x)) < minf(_ping_r, V3World.ROVER_R):
 		found.append("running water close by")
-	if found.is_empty():
+	if found.is_empty() and w != null and w.PLACES.keys().any(func(id): return not w.known.has(id) and (w.PLACES[id]["at"] as Vector2).distance_to(p) < _ping_r):
+		_say("Kaia: Ping's back. Something new on your map.")
+	elif found.is_empty():
 		_say("Kaia: Nothing but rock and dust out here.")
 	else:
 		_say("Kaia: Ping shows " + ", ".join(found) + ".")

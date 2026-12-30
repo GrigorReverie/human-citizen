@@ -1864,11 +1864,15 @@ void fragment() {
 }
 """
 var lit_t := -100.0
+var lit_at := Vector2.ZERO            # where that scan was made, and how far it reached (m)
+var lit_r := INF
 var _lit_dim: ColorRect
 
 
-func light_up() -> void:
+func light_up(at := Vector2.ZERO, r := INF) -> void:
 	lit_t = _t
+	lit_at = at
+	lit_r = r
 
 
 func lit_amount() -> float:
@@ -1895,7 +1899,7 @@ func _draw_lit(c) -> bool:
 		if key.begins_with("crew_"):
 			continue
 		var pos: Vector3 = m["pos"]
-		if cam.is_position_behind(pos):
+		if Vector2(pos.x, pos.z).distance_to(lit_at) > lit_r or cam.is_position_behind(pos):
 			continue
 		var sp := cam.unproject_position(pos)
 		if not Rect2(Vector2.ZERO, vs).grow(pt * 20).has_point(sp):

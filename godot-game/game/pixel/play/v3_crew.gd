@@ -456,7 +456,7 @@ func _scan_tick(delta: float) -> void:
 					j["pinged"] = true
 					var w0 = play.get("world")
 					if main.has_method("scan_ping"):
-						main.scan_ping(j["pos"], float(w0.BEACON_R) if w0 != null else 120.0)
+						main.scan_ping(j["pos"], float(w0.BEACON_R) if w0 != null else V3World.BEACON_R)
 				if j["t"] >= 0.5 + SCAN_PING:
 					_scan_report(n, j["pos"])
 					j["stage"] = "pack"

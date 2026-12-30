@@ -97,7 +97,7 @@ func _process(_d):
 		rv.get_out()
 		rv.set_camp(true)
 		main.play.camp.finish_now()        # the crew's half minute of work is v3_camp_test's
-		ok(rv.camp and rv.ping_range() > 300.0, "camp set, ping reaches twice as far")
+		ok(rv.camp and rv.ping_range() == V3World.MAST_R, "camp set, its mast is up: the far ping (%d m)" % int(rv.ping_range()))
 	if f == 1860:                           # 15 s: time to walk over, and to get past the captain beside the rover
 		var settled := 0
 		for n in rv.crew:

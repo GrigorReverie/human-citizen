@@ -1887,6 +1887,15 @@ func scan_ping(pos: Vector3, r: float) -> void:
 	best.ping(r, 4.0)
 
 
+## the ring of a scan with no beacon or rover under it: his own round his feet, or the ship's
+func scan_ring(at: Vector2, r: float, secs: float) -> void:
+	var n: MeshInstance3D = load("res://pixel/fx/scan_ring.gd").new()
+	n.reach = r
+	n.secs = secs
+	add_child(n)
+	n.global_position = Vector3(at.x, ground.height_at(at.x, at.y) + 0.25, at.y)
+
+
 ## she picks it up: it folds away and is gone (nothing stays in the world)
 func scan_beacon_lift(node: Node) -> void:
 	if node != null and is_instance_valid(node) and node.has_method("lift"):
@@ -3101,7 +3110,7 @@ func ui_press(id: String) -> void:
 				hud.toast("Ship lights")
 		"ship_scan":
 			if play:
-				_play_press("scan")
+				_play_press("scan_ship")
 			else:
 				hud.toast("Scanning")
 		"ship_status":
@@ -3730,7 +3739,7 @@ func _play_press(id: String, said := false) -> void:
 		convo_say("talk:kesh")
 		return
 	if id == "scan" and hud != null and flight.phase == "ground":
-		hud.light_up()
+		hud.light_up(play.world._here(), play.world.scan_reach())
 	if not said and not _person_of(id).is_empty() and id.split(":")[0] in ["talk", "ask", "job_pitch", "job_hand"]:
 		convo_say(id)
 		return
