@@ -105,14 +105,25 @@ func _process(_d) -> bool:
 				main._stick = Vector2.ZERO
 				main._stick_id = -1
 				ok(true, "walked by the stick from the cockpit to the hold (%.1f s)" % (el / 30.0))
-				main.ui_press("fly")
-				_go("again")
+				main.ramp_toggle(false)
+				_go("ramp_up")
 			elif el > 30 * 25:
 				ok(false, "stick walk stuck at %s" % str(rel()))
 				quit(1)
 				return true
+		"ramp_up":
+			# he raises the ramp, then sits down (Grigor 12-30: "When I sat down to fly, the ramp went back down")
+			if main._ramp_move <= 0.0:
+				ok(not main.ramp_open and main._pose == "mule_shut", "he raised the ramp from inside (%s)" % main._pose)
+				main.ui_press("fly")
+				_go("again")
 		"again":
+			if main.ramp_open or main._ramp_move > 0.0:
+				ok(false, "sitting down lowered the ramp he had raised")
+				quit(1)
+				return true
 			if main.aboard_parked:
+				ok(main._pose == "mule_shut", "seated, and the ramp he raised is still up (%s)" % main._pose)
 				main.ui_press("step_engines")
 				_go("spool")
 		"spool":
