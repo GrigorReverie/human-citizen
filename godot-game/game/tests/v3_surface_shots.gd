@@ -95,7 +95,7 @@ func _process(_d) -> bool:
 		rv.position.y = main.ground.height_at(rv.position.x, rv.position.z)
 		rv._effects(1.0 / 30.0, main.ground.kinds_at(rv.position.x, rv.position.z), 0.0)
 		if f % 30 == 0:
-			print("grit em ", rv._grit.emitting, " vis ", rv._grit.visible, " bog ", rv._in_mud, " wet ", rv._wet, " z ", rv.position, " gp ", rv._grit.global_position, " amt ", rv._grit.amount)
+			print("spray ", rv._spray.thrown, " wet ", rv._wet, " z ", rv.position)
 	if s[0] == "cold_squad" and f >= 20:
 		for id in main.play.surface.st:
 			main.play.surface.st[id]["cold"] = 0.9
