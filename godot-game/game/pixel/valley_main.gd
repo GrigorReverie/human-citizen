@@ -936,7 +936,9 @@ func _take_off(now := false) -> void:
 		_fly_focus = Node3D.new()
 		_fly_focus.name = "FlyFocus"
 		add_child(_fly_focus)
-	_fly_focus.position = ship.position
+	# where she stands, not ship.position: that one can still say the origin for a frame, and V3World then took the
+	# marker on Halden for reached, far away in the valley (play_job_run_test, the flight home)
+	_fly_focus.position = _ship_at + Vector3(0, sk.mid, 0)
 	rig.target = _fly_focus
 	if now:
 		core.y += float(opts.get("falt", "60"))
@@ -3473,11 +3475,22 @@ func _person_of(id: String) -> Dictionary:
 	var parts := id.split(":")
 	if parts.size() < 2:
 		return {}
-	return play.people.by_id.get(parts[parts.size() - 1], {})
+	return _who_is(parts[parts.size() - 1])
+
+
+## one of the town's, one of the squad or Kesh (V3Story keeps those)
+func _who_is(id: String) -> Dictionary:
+	if play.people.by_id.has(id) or play.get("story") == null:
+		return play.people.by_id.get(id, {})
+	return play.story.person(id)
 
 
 ## what he can say next to this person (chip, press id, his line)
 func convo_replies(pr: Dictionary, used := "") -> Array:
+	if play.get("story") != null:
+		var own: Array = play.story.rows_for(pr)
+		if not own.is_empty():
+			return own
 	if play.people.has_method("replies"):
 		var rep: Array = play.people.replies(pr)
 		if play.jobs != null and not rep.any(func(r): return String(r[1]).begins_with("job_hand")):
@@ -3514,7 +3527,11 @@ var _heard := ""
 func convo_say(id: String, line := "") -> void:
 	var pr := _person_of(id)
 	if pr.is_empty() and hud.talking():
-		pr = play.people.by_id.get(String(hud.talk.who.get("id", "")), {})
+		pr = _who_is(String(hud.talk.who.get("id", "")))
+	if not pr.is_empty() and (id.begins_with("asks:") or pr["id"] == "kesh" and id.begins_with("job_")):
+		hud.close_convo()                 # the squad's own window opens next; what Kesh answers to that, she says out loud
+		_play_press(id)
+		return
 	if pr.is_empty():
 		_play_press(id)
 		return
@@ -3527,7 +3544,7 @@ func convo_say(id: String, line := "") -> void:
 		return
 	var node: Node3D = play.people.node_of(pr)
 	var fresh: bool = not hud.talking()
-	var info := {"id": pr["id"], "name": pr["name"], "role": pr["role"], "kind": "foe" if pr.get("group", "") == "Scour" else "town"}
+	var info := {"id": pr["id"], "name": pr["name"], "role": pr["role"], "kind": "foe" if pr.get("group", "") == "Scour" else pr.get("kind", "town")}
 	var to := node.global_position - captain.global_position
 	if fresh and Vector2(to.x, to.z).length() > 0.1:
 		captain.facing = Vector2(to.x, to.z).normalized()
@@ -3539,10 +3556,15 @@ func convo_say(id: String, line := "") -> void:
 			if view.is_empty():
 				hud.close_convo()
 				return
-		elif fresh and head in ["talk", "job_pitch", "job_hand"]:
-			view = story.opening(pr)
+		elif fresh and head in ["talk", "ask", "job_pitch", "job_hand"]:
+			view = story.opening(pr, head)
 	if not view.is_empty():
-		hud.open_convo(node, view["items"], view["line"], info, {"you": view["you"], "chips": view["chips"]})
+		var more := {"you": view["you"], "chips": view["chips"]}
+		if view["free"]:
+			more["leave"] = func():
+				story.left()
+				hud.close_convo()
+		hud.open_convo(node, view["items"], view["line"], info, more)
 		return
 	var his := line if line != "" else _his_line(id)
 	_hearing = node
@@ -3562,6 +3584,9 @@ func convo_say(id: String, line := "") -> void:
 ## a gameplay press from a ring, a floating icon or a device row: some open a screen, the rest answer in a line
 func _play_press(id: String, said := false) -> void:
 	if play == null:
+		return
+	if id == "job_kesh_talk" and play.get("story") != null and play.on("story"):
+		convo_say("talk:kesh")
 		return
 	if id == "scan" and hud != null and flight.phase == "ground":
 		hud.light_up()
@@ -3732,7 +3757,11 @@ func _tap_play(p: Vector2) -> bool:
 		if d < bd:
 			bd = d
 			best = "aim:" + String(h["id"])
-	for pr in play.people.people:
+	var folk_here: Array = play.people.people
+	var kesh: Dictionary = play.story.person("kesh") if play.get("story") != null and play.on("story") else {}
+	if not kesh.is_empty() and play.jobs.kesh.get("state", "") in ["lost", "wait", "town", "fire"]:
+		folk_here = folk_here + [kesh]
+	for pr in folk_here:
 		if not play.people.shown(pr):
 			continue
 		var n2: Node3D = play.people.node_of(pr)
@@ -3745,7 +3774,7 @@ func _tap_play(p: Vector2) -> bool:
 	if best == "":
 		return false
 	if best.begins_with("talk:"):
-		var pr2: Dictionary = play.people.by_id[best.substr(5)]
+		var pr2: Dictionary = _who_is(best.substr(5))
 		if play.people.pos_of(pr2).distance_to(captain.global_position) > V3People.TALK_R + 2.0:
 			hud.say(captain, "", "Too far to talk. Walk over first.", 2.5, "thought")
 			return true
