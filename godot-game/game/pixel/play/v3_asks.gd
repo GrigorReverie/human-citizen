@@ -48,6 +48,7 @@ var runs := 0
 var _finds := {}
 var _clock := 0.0
 var _look := 0.0
+var _lent := {}                 ## who left the camp for one of his jobs
 var _sit := {}                  ## {c: Vector2, t: s} while the squad takes five
 var _lead_goal = null
 var window: V3AsksWindow
@@ -123,6 +124,11 @@ func _process(delta: float) -> void:
 	_look = 0.4
 	if open != "" and not can_open():
 		close()
+	for n in _lent.keys():
+		if not job.has(n) and not play.roles.task.has(n):
+			_lent.erase(n)
+			if _camp("back"):
+				play.camp.back(n)
 	if play.combat.in_fight():
 		for n in job.keys():
 			if job[n]["kind"] != "town" or not job[n]["stage"] in ["in"]:
@@ -618,15 +624,20 @@ func give(id: String, n: int) -> int:
 
 
 # ------------------------------------------------------------------ on their way
-func _lend(n: String) -> void:
-	if _camp("lend"):
-		play.camp.lend(n)
+## somebody settled at the camp: the camp lets them go first (V3Camp), and has them back afterwards
+func _lend(n: String) -> bool:
+	if not _camp("lend") or play.crew.members()[n]["state"] != "camp":
+		return true
+	if not play.camp.lend(n):
+		return false
+	_lent[n] = true
+	return true
 
 
 func _start(n: String, kind: String, at: Vector2, more := {}) -> bool:
 	if not can_ask(n):
 		return false
-	if _camp("lend") and not play.camp.lend(n):
+	if not _lend(n):
 		return false
 	var c: Dictionary = play.crew.members()[n]
 	if not play.crew.orders.has(n):
@@ -709,8 +720,6 @@ func _end(n: String) -> void:
 		(c["node"] as Node3D).visible = true
 	if j.get("kind", "") == "lead":
 		_stop_follow()
-	if _camp("back"):
-		play.camp.back(n)
 
 
 func _run(n: String, delta: float) -> void:

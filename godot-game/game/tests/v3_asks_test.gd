@@ -24,7 +24,7 @@ func ok(c: bool, what: String) -> void:
 func _initialize() -> void:
 	seed(5)
 	part = OS.get_environment("PART") if OS.get_environment("PART") != "" else "town"
-	var at: String = {"town": "108,-24", "land": "520,-120", "rest": "110,-20", "lead": "110,-10", "talk": "108,-24", "rover": "92,-22"}[part]
+	var at: String = {"town": "108,-24", "land": "520,-120", "rest": "110,-20", "lead": "110,-10", "talk": "108,-24", "rover": "92,-22", "camp": "-300,140"}[part]
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", {"save": "0", "time_run": "1", "t": "10", "ideas": "0", "at": OS.get_environment("AT") if OS.get_environment("AT") != "" else at})
 	root.add_child(main)
@@ -373,6 +373,49 @@ func _rover() -> bool:
 			print("\n".join(lines.slice(-4)))
 			ok(not A.can_open(), "no asking from the seat")
 			return done()
+	return false
+
+## the camp's own rows in the same window; somebody goes from the camp on an errand of his and comes back to it
+func _camp() -> bool:
+	if n == 0:
+		A.fav = "no"
+		main.rover.position = main.captain.position + Vector3(5, 0, 0)
+		put()
+		pl.press("asks::camp")
+		print(A.view()["rows"])
+		ok(row("camp:camp_up"), "the squad can be asked to set up camp")
+		A.choose("camp:camp_up")
+		t0 = f
+		n = 1
+	elif n == 1 and (pl.camp.phase == "set" and f - t0 > 300 or f - t0 > 4000):
+		ok(pl.camp.phase == "set", "the camp stands after %.0f s" % ((f - t0) / 30.0))
+		t0 = f
+		n = 2
+	elif n == 2 and f - t0 > 240:
+		main.captain.position = main._xz3(pl.camp.fire + Vector2(2, 2)) if main.has_method("_xz3") else Vector3(pl.camp.fire.x + 2, main.ground.height_at(pl.camp.fire.x + 2, pl.camp.fire.y + 2), pl.camp.fire.y + 2)
+		ok(A.can_open(), "he can ask at the camp")
+		pl.press("asks::camp")
+		print(A.view()["rows"])
+		ok(row("camp:camp_meal"), "cook something")
+		ok(not row("sit"), "no sitting down twice")
+		A.close()
+		pl.press("asks:Rook:camp")
+		print(A.view()["rows"])
+		ok(row("camp:"), "Rook has things to do there")
+		A.choose(A.view()["rows"][0][0])
+		var at: Vector2 = A._pos("Mira") + Vector2(16, 6)
+		A._finds = {"_": {"forage": at}}
+		ok(A.can_ask("Mira") and A.send_find("Mira", "forage"), "Mira goes for roots from the camp")
+		t0 = f
+		n = 3
+	elif n == 3 and (A.job.is_empty() or f - t0 > 2400):
+		ok(A.job.is_empty(), "back after %.0f s: %s" % [(f - t0) / 30.0, notes[-1]])
+		t0 = f
+		n = 4
+	elif n == 4 and f - t0 > 600:
+		ok(A._pos("Mira").distance_to(pl.camp.fire) < 14.0 and pl.crew.members()["Mira"]["state"] == "camp", "Mira is at the camp again: %s, %.0f m" % [pl.crew.members()["Mira"]["state"], A._pos("Mira").distance_to(pl.camp.fire)])
+		print("\n".join(lines.slice(-6)))
+		return done()
 	return false
 
 func _talk() -> bool:
