@@ -105,7 +105,7 @@ body {
  lay(); addEventListener('resize', lay);
  // the game says when its own poster is drawn; whatever happens, this one never stays in the way
  window.hcPosterGone = function(){ if (gone) return; gone = true; box.style.opacity = 0; setTimeout(function(){ box.remove(); }, 400); };
- window.hcPosterStarted = function(){ setTimeout(window.hcPosterGone, 45000); };
+ window.hcPosterStarted = function(){ setTimeout(window.hcPosterGone, 90000); };
  window.hcPosterStop = function(){ line.style.display = 'none'; };
 })();
 </script>
@@ -150,7 +150,7 @@ try { if ((window.devicePixelRatio || 1) > 2 && !/[?&]dpr=3/.test(location.searc
 </script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck": 25255004,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck": 26204908,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -425,7 +425,7 @@ const engine = new Engine(GODOT_CONFIG);
   var id = 'r' + Date.now();
   var head = 'Game note ' + id + ' (' + [state.build, state.place, state.time].filter(Boolean).join(', ') + ')';
   var body = head + (frames > 1 ? ' [' + (state.rec_s ? Math.round(state.rec_s) + ' s' : frames + ' frame') + ' recording]' : '') + ':\n' + (text || '(no words, see the picture)') + '\nDoing: ' + (state.doing || '?') +
-   '\n' + (state.fps || 0) + ' fps, ' + (state.draws || 0) + ' draws, video ' + (state.video_mb || 0) + ' MB, engine ' + (state.engine_mb || 0) + ' MB';
+   '\n' + (state.fps || 0) + ' fps' + (state.resting ? ' (resting)' : state.slowest_ms ? ', slowest ' + state.slowest_ms + ' ms' : '') + ', ' + (state.draws || 0) + ' draws, video ' + (state.video_mb || 0) + ' MB, engine ' + (state.engine_mb || 0) + ' MB';
   busy = true; $('hcfb-send').disabled = true; say('Sending...');
   var told = Promise.resolve(false);
   var cm = caps.comments;

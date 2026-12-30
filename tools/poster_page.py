@@ -70,7 +70,7 @@ def block():
  lay(); addEventListener('resize', lay);
  // the game says when its own poster is drawn; whatever happens, this one never stays in the way
  window.hcPosterGone = function(){ if (gone) return; gone = true; box.style.opacity = 0; setTimeout(function(){ box.remove(); }, 400); };
- window.hcPosterStarted = function(){ setTimeout(window.hcPosterGone, 45000); };
+ window.hcPosterStarted = function(){ setTimeout(window.hcPosterGone, 90000); };
  window.hcPosterStop = function(){ line.style.display = 'none'; };
 })();
 </script>

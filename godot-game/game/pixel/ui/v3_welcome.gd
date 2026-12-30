@@ -936,8 +936,9 @@ func _draw_title() -> void:
 			var word: String = ["HUMAN", "CITIZEN"][i]
 			var ww := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x - fs * 0.05
 			var at := Vector2((vs.x - ww) * 0.5, pt * 34 + fs * (1.0 + 0.94 * i))
-			for o in [[14, 0.07], [9, 0.09], [5, 0.12]]:       # a soft dark edge: on a short screen the sun is behind it
-				c.draw_string_outline(f, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(pt * o[0]), Color(0.10, 0.03, 0.07, o[1] * al))
+			for o in 12:       # a soft dark edge (on a short screen the sun is behind it), from the same letters: an outline
+				var off := Vector2.from_angle(TAU * o / 6.0) * pt * (1.5 if o < 6 else 3.5)        # costs a font sheet of its own
+				c.draw_string(f, at + off + Vector2(0, pt), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.10, 0.03, 0.07, 0.10 * al))
 			c.draw_string(f, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	if phase == "sweep":
 		return
