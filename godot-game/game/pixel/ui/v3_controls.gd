@@ -27,6 +27,10 @@ var goto_lead := false              # a finger is leading him (drag): keep walki
 var alt_set = null                  # float m above ground (slider mode), or null = hold what she has
 var _stuck_t := 0.0
 var _last := Vector3.ZERO
+var _best_left := INF               # on foot: the least way left so far, and how long since it shrank
+var _best_goal = null
+var _slow_t := 0.0
+var routes_on := true               # link route=0: straight at it, as it was before 12-30
 var _arrive_t := 0.0                # the goal ring fades out after arriving
 var arrived_at := Vector3.ZERO
 var used := false                   # he has tapped somewhere (the hint goes)
@@ -74,6 +78,7 @@ func setup(m: Node3D) -> void:
 		alt_mode = String(c.get_value("c", "alt2", "slider" if old == "slider" else "stick"))
 	move_mode = String(m.opts.get("move", move_mode))
 	alt_mode = String(m.opts.get("alt", alt_mode))
+	routes_on = String(m.opts.get("route", "1")) != "0"
 
 
 func _save() -> void:
@@ -217,6 +222,18 @@ func pre(delta: float) -> void:
 	var d := Vector2(goto.x - at.x, goto.z - at.z)
 	var dist := d.length()
 	var near: float = {"foot": 0.45, "rover": 4.0, "air": 9.0}[mv]
+	# on foot he finds his way (Grigor 12-30 05:17Z "not have my character run into walls"): pixel/play/v3_walk.gd gives the
+	# next corner to head for and how far there is still to go. A finger leading him steers him directly, as before
+	var nav := {}
+	if mv == "foot" and not goto_lead and routes_on:
+		nav = main.walker().lead(at, goto, delta)
+		if bool(nav["wait"]):
+			main._stick = Vector2.ZERO
+			_stuck_t = 0.0
+			_last = at
+			return
+		dist = nav["left"]
+		d = Vector2(nav["aim"].x - at.x, nav["aim"].z - at.z)
 	if dist < near and not goto_lead and (mv != "air" or (main.core.vel as Vector2).length() < 3.0):
 		clear_goto()
 		main._stick = Vector2.ZERO
@@ -227,7 +244,23 @@ func pre(delta: float) -> void:
 	else:
 		_stuck_t = 0.0
 	_last = at
-	if mv != "air" and _stuck_t > (1.4 if mv == "foot" else 3.0):
+	if not nav.is_empty():
+		# no nearer for a while (sliding to and fro against something the way-finder does not know): look for another way
+		if dist < _best_left - 0.3 or goto != _best_goal:
+			_best_left = dist
+			_best_goal = goto
+			_slow_t = 0.0
+		elif play_free():
+			_slow_t += delta
+		if _stuck_t > 0.5 or _slow_t > 3.0:
+			_stuck_t = 0.0
+			_slow_t = 0.0
+			_best_left = INF
+			if not main.walker().stuck(at, nav["aim"]):
+				clear_goto()
+			main._stick = Vector2.ZERO
+			return
+	elif mv != "air" and _stuck_t > (1.4 if mv == "foot" else 3.0):
 		clear_goto()
 		main._stick = Vector2.ZERO
 		return
@@ -235,7 +268,9 @@ func pre(delta: float) -> void:
 	var cam: Camera3D = main.rig.camera
 	var r := Vector2(cam.global_basis.x.x, cam.global_basis.x.z).normalized()
 	var u := Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z).normalized()
-	var w := d / maxf(dist, 0.001)
+	var w := d.normalized()
+	if not nav.is_empty() and dist > 0.6:
+		w = _shoulder(at, w)
 	var sv := Vector2(w.dot(r), w.dot(u))
 	var mag := 0.0
 	match mv:
@@ -259,6 +294,22 @@ func pre(delta: float) -> void:
 			main._stick = es.limit_length(1.0)
 			return
 	main._stick = sv.normalized() * mag
+
+
+## a corner under his shoulder on the way: he steps round it instead of leaning on it
+func _shoulder(at: Vector3, w: Vector2) -> Vector2:
+	if main._solid(at):
+		return w
+	for turn in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]:
+		var q := w.rotated(turn)
+		if not [0.24, 0.16, 0.08].any(func(l): return main._solid(at + Vector3(q.x, 0.0, q.y) * l)):      # (the ramp's rail is thin)
+			return q
+	return w
+
+
+## can he walk at all just now (not knocked down, sliding or getting up)?
+func play_free() -> bool:
+	return main.play == null or not main.play.on("moves") or not main.play.moves.holds(main.cs)
 
 
 ## the destination ring's strength (1 while going, fades after arriving)
