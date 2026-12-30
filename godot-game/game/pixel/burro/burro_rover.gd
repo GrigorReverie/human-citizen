@@ -84,6 +84,11 @@ var _splash: CPUParticles3D
 var _tracks: MultiMeshInstance3D
 var _track_i := 0
 var _track_d := 0.0
+var _wheel_at: Array = []         # each wheel's last point on the ground (rear, front; left, then right)
+var _load := [Vector3.ZERO, Vector3.ZERO]   # what the tyres carry, left and right: sand, mud, water (0..1)
+var _odo := 0.0                   # metres rolled (the tread's step)
+var _skid := 0.0
+var _spd_was := 0.0
 var _track_age: PackedFloat32Array
 var _blob: MeshInstance3D
 var _sun_sh: MeshInstance3D       # the body's sun shadow (rover_shadow.gdshader)
@@ -1170,9 +1175,10 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 	if in_mud and spd > 0.3:
 		_mud = minf(1.0, _mud + delta * 0.5)
 		_wet = minf(1.0, _wet + delta * 0.5)
-	_dust.emitting = (spd > 2.0 or has_meta("dust_test")) and not wet and not in_mud
+	var bare: bool = hard_at(rear, k) > 0.5 and maxf(_load[0].x, _load[1].x) < 0.3      # concrete or rock, and clean tyres: no dust
+	_dust.emitting = (spd > 2.0 or has_meta("dust_test")) and not wet and not in_mud and not bare
 	if _grit != null:
-		_grit.emitting = in_mud and spd > 1.0 or clods and (spd > 3.5 or has_meta("dust_test")) and not wet
+		_grit.emitting = in_mud and spd > 1.0 or clods and (spd > 3.5 or has_meta("dust_test")) and not wet and not bare
 		_grit.set_meta("off_t", 0.0 if _grit.emitting else float(_grit.get_meta("off_t", 9.0)) + delta)
 		_grit.visible = float(_grit.get_meta("off_t")) < 1.0
 		if _grit.emitting:
@@ -1200,16 +1206,15 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 		# (pixel/trail_map.gd: drawn by the ground, fading over 4 minutes) and the brush under her lies down and
 		# stands back up over a minute or so; the old flat quads stay off
 		_tracks.visible = false
-		if _track_d > 0.18:
+		if main.opts.get("ruts", "1") != "0":
+			_roll_tyres(tm, delta, wet, bog)
+		elif _track_d > 0.18:
 			_track_d = 0.0
 			var bt := Basis(Vector3.UP, heading)
 			for side in [-1.12, 1.12]:
 				for fwd in [-1.45, 1.45]:
 					var pw := position + bt * Vector3(fwd, 0, side)
-					if main.opts.get("ruts", "1") != "0":
-						tm.tyre(Vector2(pw.x, pw.z), Vector2(bt.x.x, bt.x.z), 0.42, 0.9 if not wet else 0.5)
-					else:
-						tm.track(Vector2(pw.x, pw.z), 0.42, 0.9 if not wet else 0.5)
+					tm.track(Vector2(pw.x, pw.z), 0.42, 0.9 if not wet else 0.5)
 			tm.trample(Vector2(position.x, position.z), 3.0, 1.0)
 	elif _track_d > 0.55 and not wet:
 		_track_d = 0.0
@@ -1229,6 +1234,72 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 			var a := clampf(1.0 - _track_age[i] / 120.0, 0.0, 1.0)
 			var w := _track_wet[i] * clampf(1.0 - _track_age[i] / 40.0, 0.0, 1.0)
 			mm.set_instance_color(i, Color(0.2, 0.14, 0.09).lerp(Color(0.09, 0.07, 0.05), w) * Color(1, 1, 1, 0.55 * a + 0.3 * w))
+
+
+## the ground under a point, for the tyres: 1 = doesn't give (the pad's concrete, bare rock)
+func hard_at(p: Vector3, k: Color) -> float:
+	if maxf(absf(p.x), absf(p.z)) < 32.5:
+		return 1.0
+	return smoothstep(0.45, 0.8, k.b)
+
+
+## each wheel's track (12-30, Grigor: "The rover is leaving the same tracks everywhere. Even on the pad. Tracks should be
+## adapting to the terrain and surface"). The ground draws it by what it is; here the tyres pick up what they roll
+## through (sand, mud, water: each side its own) and lose it again on the pad and on rock
+func _roll_tyres(tm, delta: float, wet: bool, bog: float) -> void:
+	var bt := Basis(Vector3.UP, heading)
+	# rubber: a hard stop, or sliding round a corner
+	var dv := absf(speed - _spd_was) / maxf(delta, 0.001)
+	_spd_was = speed
+	var slip := maxf((dv - 6.4) / 0.6, (absf(speed * speed * tan(steer) / WHEELBASE) - 5.0) / 4.0) if absf(speed) > 1.5 else 0.0
+	_skid = move_toward(_skid, clampf(slip, 0.0, 1.0), delta * 6.0)
+	if _wheel_at.size() < 4:
+		_wheel_at = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]
+	var step: Vector3 = position + bt * Vector3(-1.45, 0, -1.12)
+	var s2 := Vector2(step.x, step.z)
+	var gone := (_wheel_at[0] as Vector2).distance_to(s2) if _wheel_at[0] != Vector2.INF else 99.0
+	if gone < 0.16:
+		return
+	if gone > 3.0:             # set down somewhere else
+		for i in 4:
+			_wheel_at[i] = Vector2.INF
+	var i := 0
+	for si in 2:
+		var side: float = [-1.12, 1.12][si]
+		var rear := position + bt * Vector3(-1.45, 0, side)
+		var k: Color = main.ground.kinds_at(rear.x, rear.z)
+		var hard := hard_at(rear, k)
+		if gone < 3.0:
+			_load[si] = _pick_up(_load[si], gone, hard, k, wet, bog)
+		var l: Vector3 = _load[si]
+		for fwd in [-1.45, 1.45]:
+			var pw := position + bt * Vector3(fwd, 0, side)
+			var at := Vector2(pw.x, pw.z)
+			var was: Vector2 = _wheel_at[i]
+			if was != Vector2.INF:
+				tm.roll(was, at, _odo, lerpf(0.5 if wet else 0.9, 1.0, _skid), l.x, l.y, l.z)
+			_wheel_at[i] = at
+			i += 1
+	if gone < 3.0:
+		_odo = fmod(_odo + gone, tm.LUG * 1000.0)
+		tm.trample(Vector2(position.x, position.z), 3.0, 1.0)
+
+
+## what one side's tyres carry (x sand, y mud, z water) after d metres on this ground
+func _pick_up(l: Vector3, d: float, hard: float, k: Color, wet: bool, bog: float) -> Vector3:
+	if wet:
+		return Vector3(0.0, move_toward(l.y, 0.0, d / 5.0), 1.0)
+	if bog > 0.35:
+		return Vector3(0.0, move_toward(l.y, 1.0, d / 4.0), l.z * exp(-d / 6.0))
+	var soil := clampf(k.r * 1.6 - 0.3, 0.0, 1.0)      # forest floor: dark soil, a little of it
+	var soft := 1.0 - hard
+	var o := l
+	o.z *= exp(-d / 12.0)
+	o.x = lerpf(o.x, 1.0 - soil, soft * (1.0 - exp(-d / 5.0)))
+	o.x *= exp(-d * hard / 13.0)
+	o.y = lerpf(o.y, maxf(soil * 0.45, l.z * 0.35), soft * (1.0 - exp(-d / 22.0)))
+	o.y *= exp(-d * hard / 16.0)
+	return o
 
 
 func _lay_track(p: Vector3, b: Basis) -> void:

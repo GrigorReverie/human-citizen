@@ -72,7 +72,8 @@ func _process(_d):
 		for y in range(0, tm.SIZE, 2):
 			for x in range(0, tm.SIZE, 2):
 				var c2: Color = tm.img.get_pixel(x, y)
-				if c2.g > 0.0 or c2.a > 0.0:
+				var age := fmod(fmod(tm.now, 256.0) - c2.r8 + 512.0, 256.0)
+				if (c2.g > 0.0 and age > 200.0) or c2.a > 0.0:      # (an animal may have walked by since)
 					left += 1
 		ok(left == 0, "old stamps cleared before their time code wraps (%d left)" % left)
 		# anyone on foot (crew, townsfolk) leaves prints through feet()
