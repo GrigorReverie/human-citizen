@@ -129,6 +129,7 @@ func _route(a: Vector3, b: Vector3, room: float) -> Array:
 	var end := Vector2i(-1, -1)
 	var best := s0
 	var best_d := Vector2(s0).distance_to(Vector2(s1))
+	var b_open := open(b)
 	while not heap.is_empty() and seen < ROUTE_SEEN:
 		var cur: Vector2i = _pop(heap)[1]
 		if shut.has(cur):
@@ -139,7 +140,8 @@ func _route(a: Vector3, b: Vector3, room: float) -> Array:
 		if cd < best_d:
 			best_d = cd
 			best = cur
-		if cur == s1 or cd < 1.5:
+		# (12-30: near is only near when nothing stands between: a goal just outside a tent's wall ended the way inside it)
+		if cur == s1 or cd < 1.5 and (not b_open or clear(Vector3(o.x + cur.x + 0.5, y, o.y + cur.y + 0.5), b)):
 			end = cur
 			break
 		var cc := Vector2(cur) + Vector2(0.5, 0.5)

@@ -1636,6 +1636,10 @@ func _walk(delta: float) -> void:
 	var fdy := scatter.cave_floor_dy(captain.position.x, captain.position.z)
 	captain.position.y = gy + fdy             # (in water he stands on its bed; how deep he is drawn in it, wading, swimming
 	#                                            and mud are V3Surface's, asked by cs.drive for everyone alike)
+	if play != null and play.on("camp") and play.camp != null:
+		var tfl: float = play.camp.floor_y(captain.position)        # on the big tent's floor
+		if not is_nan(tfl):
+			captain.position.y = tfl
 	var dk := scatter.deck_y(captain.position.x, captain.position.z)
 	if not is_nan(dk) and dk > captain.position.y - 0.3:
 		captain.position.y = maxf(captain.position.y, dk)       # on the bridge's planks: dry feet
@@ -2699,7 +2703,7 @@ func _rover_extras(aboard: bool) -> Array:
 			"icon": "waypoint" if map_marker() == null else "map"})
 	if rover.seats[1] != "" or rover.camp:
 		out.append({"id": "r_scan", "label": "Scan", "icon": "ping", "off": rover._mast < 0.95})
-	if absf(rover.speed) < 0.5:
+	if absf(rover.speed) < 0.5 or aboard:                 # (12-30: also on the move, she pulls up and the squad sets up)
 		out.append({"id": "r_camp", "label": "Break camp" if rover.camp else "Set up camp", "icon": "camp"})
 	return out
 
