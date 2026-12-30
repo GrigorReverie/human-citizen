@@ -12,8 +12,9 @@ const TEXT := """
 ~ Your usual? You haven't got one yet. Give me a week, I'll tell you what it is.
 ~ I've wiped this glass four times. It isn't dirty. It's just that kind of an hour.
 ^ What else can I not tell you?
-- [!kesh_home] Heard anything about Kesh? -> marlo_kesh
-- What do they say about me? -> marlo_talk
+- [!kesh_home & !kst=wait & !kst=follow & !kst=aboard] What do you know about Kesh? -> marlo_kesh
+< Kesh's stool has been empty two nights. That isn't like Kesh.
+- What do people here say about me? -> marlo_talk
 ? [!marlo] heart 3 | You look terrible. | Long day? | Everyone talks to you. Who do you talk to? -> marlo_bad marlo_ok marlo_open
 @ Get Marlo to open up for once
 * How did you come by this place? -> marlo_cards
@@ -66,10 +67,11 @@ const TEXT := """
 ~ I was going to leave today. Then the light came in on that side.
 ~ They've moved the third table. Two fingers to the left. It's wrong now. Don't you think it's wrong?
 ^ I'm not going anywhere. That's the joke.
-* You know this room well. -> oren_room
-* [senna_look & !senna_crate] People think you take the crates. -> oren_crate
-- [t_oren_room & !oren_told] Marlo won this place at cards. -> oren_cards
-* [oren_told & !oren_bar] Do you want it back? -> oren_back
+* You know it that well? -> oren_room
+< I could walk this room in the dark.
+* [senna_look & !senna_crate] People think you take Senna's missing crates. -> oren_crate
+- [t_oren_room & !oren_told] Marlo says he won this place at cards. -> oren_cards
+* [oren_told & !oren_bar] Do you want your cantina back? -> oren_back
 . Enjoy the soup.
 
 # oren_room
@@ -127,7 +129,7 @@ const TEXT := """
 . That's kind of you.
 
 # oren_know2
-> I drift at night. I see who walks to the hab with a trolley, and comes back without it. Look at who does the sums, Captain. And be gentle.
+> I drift at night. I see who walks to the children's hab with a trolley, and comes back without it. Look at who does the sums, Captain. And be gentle.
 ! set ama_told 1; mem 12 You saw why he stays quiet
 . Very gentle.
 
@@ -146,9 +148,11 @@ const TEXT := """
 ~ I'll bet you a drink there's nothing under us. ... No. No, I won't bet that.
 ~ Hands look like roots, don't they? It's fine. They work like roots, too.
 ^ Go on, dig.
-* You've been out at the wreck. -> cass_wreck
+* [juno] You go out there a lot? -> cass_wreck
+< I was out at that wreck again, past the mesa. So were you.
 * What's the best thing you ever dug up? -> cass_best
-- [day:t_cass_best & !cass_seam] What did you find? The thing you won't say. -> cass_seam1
+- [day:t_cass_best & !cass_seam] Then what is? -> cass_seam1
+< That spoon isn't the best thing I ever found. I think I can tell you.
 . Mind the lizard.
 
 # cass_wreck
@@ -208,7 +212,7 @@ const TEXT := """
 
 # cass_news
 > [!clue:wreck] The hauler? Past the mesa, north-east. I could walk it asleep. Follow the bits. If a crow's on it, it's still good. !! clue wreck
-> [!clue:cave] There's a slot in the red butte with cold breath. I put my hand in once. Something about it made me say sorry. !! clue cave
+> [!clue:cave] There's a slot in the red ledge with cold breath. I put my hand in once. Something about it made me say sorry. !! clue cave
 ~ Teodor's cups have thumbprints in them. All the same thumb. I'm just saying, that's an old thumb.
 ~ The ground's warm by the greenhouse. It's not the pipes. I checked the pipes.
 . I'll watch my feet.
@@ -224,9 +228,10 @@ const TEXT := """
 ~ If this is about blue ink, there is no blue ink. There's been no blue ink since spring.
 ^ Next! ... Oh, it's still you.
 * When did you last sleep? -> ivo_sleep
-- [t_ivo_sleep & !charter] What's in the drawer that locks? -> ivo_drawer
-* [cass_seam=told] That thing Cass told you. -> ivo_seam
-* [lio_mark=ivo] Did Lio come and see you? -> ivo_lio
+< Excuse the yawn.
+- [t_ivo_sleep & !charter] What's in that drawer you lie awake over? -> ivo_drawer
+* [cass_seam=told] That thing Cass told you about. Is it safe? -> ivo_seam
+* [lio_mark=ivo] Did Lio show you his drawing? -> ivo_lio
 . Carry on, Ivo.
 
 # ivo_sleep
@@ -287,7 +292,7 @@ const TEXT := """
 . Good hat.
 
 # ivo_lio
-> He brought a drawing. It's a hand. I've stamped a great many things, and I've never before wanted to frame one. I wrote "Found by Lio" in the good ink.
+> He did. It's a hand. I've stamped a great many things, and I've never before wanted to frame one. I wrote "Found by Lio" in the good ink.
 ! mem 5 You sent him Lio
 . You had good ink?
 
@@ -362,13 +367,13 @@ const TEXT := """
 ~ Don't lean on that. It isn't broken, it's just the last one we have.
 ^ Quickly, then. I've a boil at three.
 * How did you become a doctor? -> miri_how
-- [day:t_miri_how & !miri_vet] You said "hooves" yesterday. -> miri_hooves
+- [day:t_miri_how & !miri_vet] You said "hooves" the last time. -> miri_hooves
 * What do you need most? -> miri_need
 . I feel better already.
 
 # miri_how
 > The usual way. I studied, I passed, I came out here with a bag. Halvar's back, Senna's hands, children, hooves. Heads! Heads, I said.
-? wits 3 | Hooves? | That's a lot for one bag. | You felt my jaw the first day. Like somebody guessing a horse's age. -> miri_h2 miri_bag miri_jaw
+? wits 3 | Hooves? | That's a lot for one bag. | You look at my teeth when I talk. Like somebody guessing a horse's age. -> miri_h2 miri_bag miri_jaw
 @ Work out what kind of doctor she is
 . Heads. Right.
 
@@ -443,7 +448,8 @@ const TEXT := """
 ~ I've counted the pills twice. I got the same number. So that's my good news.
 ^ Oh. Um. Yes?
 * What's that sound at night? -> niko_sound
-- [niko_told & !niko_song & t_niko_play] Bex should hear you. -> niko_bex
+< It's quiet here at night. Nearly. Nearly quiet.
+- [niko_told & !niko_song & t_niko_play] Bex should hear you play. -> niko_bex
 * [niko_song] How is it, playing with Bex? -> niko_with
 . Take care, Niko.
 
@@ -482,7 +488,7 @@ const TEXT := """
 
 # niko_bex
 > Bex! No. No, no. She's... she SINGS. In front of FACES.
-? nerve 3 | Come on, how bad can it be? | You could play from behind a curtain. | She was sick on a stage in Corrie. She's as scared as you are. She's just louder. -> niko_bad niko_curt niko_loud
+? nerve 3 | Come on, how bad can it be? | You could play from behind a curtain. | She stood on a stage in Corrie, and nothing came out. She's as scared as you are. She's just louder. -> niko_bad niko_curt niko_loud
 @ Get him up on a stage
 . All right. No Bex.
 
@@ -521,7 +527,7 @@ const TEXT := """
 ~ I walked nine miles today, and I never left the building. I counted!
 ^ Walk with me? Then ask away!
 * You seem happy here. -> lena_happy
-- [t_lena_happy & !lena_go] What did the letter say? -> lena_letter
+- [t_lena_happy & !lena_go] That letter in your sock. What does it say? -> lena_letter
 . Off you roll.
 
 # lena_happy
@@ -703,13 +709,14 @@ const TEXT := """
 ~ Don't mind the door. I like to see the door.
 ^ Sure, sure. Sit. Watch the cards.
 * You lose a lot. -> dax_lose
+< I'm down again. That's all right. I'm always down.
 - [saba_leak & !dax_told] Somebody tells the Scour when the convoy comes. -> dax_ask
 - [runa_light=told & !dax_told] Somebody signals from the mesa on Wednesdays. -> dax_ask
-- [dax_told & !dax_done] About what you told me. -> dax_what
+- [dax_told & !dax_done] About you and the Scour. -> dax_what
 . Keep your chair, Dax.
 
 # dax_lose
-> Every Thursday! I'm very consistent. It's only money. It isn't even mine.
+> Every Thursday! I'm very consistent. I lose, I tip the bar, I go home. It's only money. It isn't even mine.
 ? wits 3 | Whose is it? | You could stop. | You tip after you lose. You're not playing to win. You're paying somebody, in public. -> dax_whose dax_stop dax_pay
 @ Work out why he keeps losing
 . Consistent.
@@ -787,7 +794,8 @@ const TEXT := """
 ~ You walk loud. Even your socks walk loud.
 ^ Mm. Five more minutes. Go on.
 * What do you do at night? -> runa_night
-- [t_runa_night & !runa_light] Tell me about the light on the mesa. -> runa_light1
+- [t_runa_night & !runa_light] What light on the mesa? -> runa_light1
+< I saw that light on the mesa again. It isn't a star.
 * [night] Aren't you lonely, up here? -> runa_lonely
 . Go back to sleep.
 
@@ -832,7 +840,7 @@ const TEXT := """
 . I'll talk slower.
 
 # runa_news
-> [!clue:cave] There's a wind comes down from the red butte, just before it's light. It smells of water. There's no water there. So there's a hole. !! clue cave
+> [!clue:cave] There's a wind comes down from the red ledge, just before it's light. It smells of water. There's no water there. So there's a hole. !! clue cave
 ~ Teodor practises his laugh. Alone. About one in the morning. He does three kinds.
 ~ A grazer walked down the road last night. All the way. It looked in Marlo's window.
 . Sleep well.
@@ -846,10 +854,10 @@ const TEXT := """
 ~ It's quiet. Oh no. It's quiet. Excuse me one second.
 ~ Somebody has drawn a ship on my wall. It's you. You've got eleven fingers.
 ^ Quick, while they're chewing.
-* Who are they all? -> tamsin_who
-* What do you teach them? -> tamsin_teach
-- [t_tamsin_teach & !tamsin_sea & !tamsin_told] What would they like to know? -> tamsin_ask
-* [senna_crate & ama_told] The crate's safe. It'll keep coming. -> tamsin_crate
+* Who are all these children? -> tamsin_who
+* What do you teach the children? -> tamsin_teach
+- [t_tamsin_teach & !tamsin_sea & !tamsin_told] I could tell them what a sea is. -> tamsin_ask
+* [senna_crate & ama_told] That crate from the depot is safe. It'll keep coming. -> tamsin_crate
 . (Tiptoe out.)
 
 # tamsin_who
@@ -917,8 +925,8 @@ const TEXT := """
 ~ I'm not shouting. This is my normal. You should hear my shouting.
 ~ I've mended the chair. Then I sat on it. Now I'm mending the chair.
 ^ WHAT? ... No, go on. That was my normal.
-* What's the matter with the pipe? -> gus_pipe
-* [petr_said & !petr_gus] Petr says it does take a little. -> gus_little
+* You shout about that pipe a lot. What's wrong with it? -> gus_pipe
+* [petr_said & !petr_gus] Petr says his pipe does take a little of your water. -> gus_little
 * [petr_gus=peace] What will you shout about now? -> gus_now
 . I'll shut the door.
 
@@ -979,14 +987,15 @@ const TEXT := """
 ~ I was just talking to the kettle. You do, when you live alone. Quite alone.
 ~ Would you mind standing a little to the left? No reason. The draught.
 ^ If it's quick.
-* You bought water for two. -> yara_two
-- [t_yara_two & !yara_guest & !yara_told] Who's behind the curtain, Yara? -> yara_who
+* That's a lot of water for one. -> yara_two
+< Mind the bottles. And the bandages. I've just been to the depot.
+- [t_yara_two & !yara_guest & !yara_told] Somebody's coughing behind that curtain. Who is it? -> yara_who
 - [yara_told & !yara_guest] About the boy. -> yara_boy
-* [yara_guest] Why did you take him in? -> yara_why
+* [yara_guest] Why did you take the boy in? -> yara_why
 . I'll let you be. Quite alone.
 
 # yara_two
-> I'm thirsty. I'm a thirsty person. People are, in the desert.
+> I'm a thirsty person. People are, in the desert. The bandages are just in case. And that noise was the kettle.
 ? wits 3 | Two whole people's worth? | And the bandages? | The kettle doesn't cough, Yara. -> yara_whole yara_band yara_cough
 @ Get her to admit there's a guest
 . Drink up.
@@ -1060,14 +1069,15 @@ const TEXT := """
 ~ She's not old, she's experienced! Look at that patina! ... It's rust. It's mostly rust.
 ~ I gave the forklift a birthday. It's three. It cried oil.
 ^ Shout it over the drums!
-* You had one bench, you and Doran. -> kofi_bench
+* What happened with you two? -> kofi_bench
+< See him over there, not waving? Doran. We used to share a bench!
 * What would you do to my rover? -> kofi_rover
 - [doran_soft & !kofi_said] Doran still puts your spanner out. -> kofi_span
-* [emil_told] Go easy on Emil. -> kofi_emil
+* [emil_told] Go easy on Emil. There's something he needs to tell you. -> kofi_emil
 . Keep it loud.
 
 # kofi_bench
-> He tell you? What did he say? He said "hm", didn't he! ... I wanted people to come in. He wanted people to go away. You can't put that on one sign.
+> Ask HIM! He'll say "hm"! ... I wanted people to come in. He wanted people to go away. You can't put that on one sign.
 ? heart 3 | He says you left. | Who was better? | You miss being told you're doing it wrong. -> kofi_left kofi_better kofi_wrong
 @ Get him to talk about Doran
 . It's a good sign.
@@ -1137,8 +1147,9 @@ const TEXT := """
 ~ Is he looking? Don't look. Is he looking, though?
 ^ Yes! No. What was the question?
 * You look worried. -> emil_worry
-- [emil_told & !emil_ok] Have you told Kofi yet? -> emil_tell
+- [emil_told & !emil_ok] Have you told Kofi about the clutch? -> emil_tell
 * Whistle me something. -> emil_song
+< I whistle when I sweep. It keeps the broom going.
 . Good sweeping.
 
 # emil_worry
@@ -1183,7 +1194,7 @@ const TEXT := """
 . Don't whistle it near the road.
 
 # emil_news
-> [!clue:cave] Lio says the red butte breathes! There's a crack in it, and stones piled up to show the way! I'd go, but I'd break it! !! clue cave
+> [!clue:cave] Lio says the red ledge breathes! There's a crack in it, and stones piled up to show the way! I'd go, but I'd break it! !! clue cave
 ~ I found an apple core in the engine. There aren't any apples here. So whose was it?
 ~ Doran smiled at me on Tuesday. I went to see Miri about it. She says it's normal.
 . Mind the bucket.
@@ -1199,7 +1210,7 @@ const TEXT := """
 ~ It's a hand hotter in here than it should be. From below. I'm not complaining. The roots aren't, either.
 ^ Mm? Mind the seedlings. Go on.
 * Is that a tomato? -> suri_tom1
-- [t_suri_tom1 & !suri_tom] Have you decided who gets it? -> suri_who
+- [t_suri_tom1 & !suri_tom] Have you decided who gets the tomato? -> suri_who
 * How do you grow anything here? -> suri_how
 . Goodbye, leaves.
 
@@ -1210,7 +1221,7 @@ const TEXT := """
 
 # suri_who
 > I thought the Guild man, for the price. I thought me, for the rake. I thought everybody, but then it's only a smell each. You tell me.
-- The children. They've only read about boilers. -> suri_kids
+- The children in the hab. They've never tasted one. -> suri_kids
 - Ansel, in the office. He's been waiting longest. -> suri_ansel
 ? survey 3 | You eat it? | Plant it. | Nobody. Cut it for seed. In a year, all forty-three get a plant. -> suri_you suri_seed suri_seed
 @ Settle who gets the tomato
@@ -1254,9 +1265,9 @@ const TEXT := """
 ~ Generous? I'm very generous. I've let you stand on the mat.
 ~ She's thrown a pot at me. It was MY pot. I've got the pieces.
 ^ That's one question. You've used the hello already.
-* What are you saving them for? -> jory_save
+* What are you saving all this seed for? -> jory_save
 - [petr_wants & !petr_seed] Petr needs beans. -> jory_beans
-* [petr_seed] Any regrets? -> jory_regret
+* [petr_seed] Any regrets about the beans? -> jory_regret
 . I touched nothing.
 
 # jory_save
@@ -1343,7 +1354,7 @@ const TEXT := """
 # toby_up
 > On what? Everything's been eaten by that shelf.
 ! mem 2 You asked about his leg
-. On Ama.
+. On the stick.
 
 # toby_heel
 > Ten. Ow. Nine. Ow. ... That's horrible. That's... that's better? Why is that better? Don't tell Ama. I want soup till the weekend.
@@ -1399,12 +1410,12 @@ const PASS := {
 	"toby": ["Still on!", "Ama says hello. The stick.", "Go on, ask me about the leg."],
 }
 
-## the four who hand out work: {take: he says yes, yes: they give in on the price, no: they don't, later: not now}
+## the four who hand out work: {lead: how they bring it up, take: he says yes, yes: they give in on the price, no: they don't, later: not now}
 const WORK := {
-	"senna": {"take": "Taken. I'll write you in ink.", "yes": "%d. I'm rounding you up. I never round up.", "no": "No. That number's got a line under it already.", "later": "It stays on the list. Everything stays on the list."},
-	"juno": {"take": "Good. Gloves on, and don't breathe the foam.", "yes": "%d. You'd better be good at walking.", "no": "I fix pumps, I don't grow money.", "later": "It's been lying there a while. It'll lie there tomorrow."},
-	"rhea": {"take": "Then I'll sleep tonight. Some.", "yes": "%d. The Watch will argue. I'll argue back.", "no": "That's what the Watch gave me. All of it. I asked twice.", "later": "Understood. I'll be here."},
-	"ivo": {"take": "Splendid. You're in the book. Your S is lovely.", "yes": "%d, then. I'll call it 'boots'.", "no": "I've a form for that. It takes a year.", "later": "I'll put it back under the pin. The pin likes it."},
+	"senna": {"lead": "And I'm short a ship.", "take": "Taken. I'll write you in ink.", "yes": "%d. I'm rounding you up. I never round up.", "no": "No. That number's got a line under it already.", "later": "It stays on the list. Everything stays on the list."},
+	"juno": {"lead": "And I've a job lying out in the sand, for somebody with a ship.", "take": "Good. Gloves on, and don't breathe the foam.", "yes": "%d. You'd better be good at walking.", "no": "I fix pumps, I don't grow money.", "later": "It's been lying there a while. It'll lie there tomorrow."},
+	"rhea": {"lead": "And I've a job the Watch can't do.", "take": "Then I'll sleep tonight. Some.", "yes": "%d. The Watch will argue. I'll argue back.", "no": "That's what the Watch gave me. All of it. I asked twice.", "later": "Understood. I'll be here."},
+	"ivo": {"lead": "And there's a job on the board that wants a ship.", "take": "Splendid. You're in the book. Your S is lovely.", "yes": "%d, then. I'll call it 'boots'.", "no": "I've a form for that. It takes a year.", "later": "I'll put it back under the pin. The pin likes it."},
 }
 
 ## "Seen Kesh?", from the ones who haven't: each sends him on to somebody who has a word about her (%s)

@@ -17,9 +17,10 @@ const TEXT := """
 ~ Did you come in from the east? You've got the red dust.
 ^ What else?
 * What keeps you in Halden? -> nadia_why
-- [day:t_nadia_why & !nadia_letter] That letter. Still in your boot? -> nadia_boot
-* [nadia_letter=given] Where will you go next? -> nadia_next
-* [nadia_letter=burned] Do you regret the letter? -> nadia_regret
+< I should have moved on days ago.
+- [day:t_nadia_why & !nadia_letter] Halvar's letter. Is it still in your boot? -> nadia_boot
+* [nadia_letter=given] Now the letter's delivered, where will you go? -> nadia_next
+* [nadia_letter=burned] Do you regret burning that letter? -> nadia_regret
 . Mind the wind.
 
 # nadia_why
@@ -99,7 +100,7 @@ const TEXT := """
 > [!clue:wreck] There's a hauler down past the mesa, north-east. I walked its junk for half a day. Follow what it dropped, and look for crows. !! clue wreck
 > [!clue:clearing] Want somewhere green? Go up the creek until your breath shows. There's a clearing in the trees a ship could sit in. !! clue clearing
 ~ A man in a red scarf paid for water with a Watch button. Where does a Scour get a Watch button?
-~ Somebody's been moving the cairns by the butte. One stone at a time. Who has the patience?
+~ Somebody's been moving the cairns by the red ledge. One stone at a time. Who has the patience?
 . Good eyes.
 
 # halvar
@@ -114,9 +115,12 @@ const TEXT := """
 ^ Go on. I've got all day, and half of it's sitting.
 - [nadia_letter=carried] I've a letter for you. From Stig. -> halvar_letter
 * What happened to your back? -> halvar_back
-* How do I get a ten? -> halvar_ten
-* [day:t_halvar_back & !halvar_told] You said there were two of you on the pad. -> halvar_stig
-* [day:halvar_told] What did you do with the bed? -> halvar_bed
+< I'd get up, but it's my back.
+* You score every landing. How do I get a ten? -> halvar_ten
+* [day:t_halvar_back & !halvar_told] Who was the other one? -> halvar_stig
+< There used to be two of us working this pad, you know.
+* [day:halvar_told] What did you do with it? -> halvar_bed
+< I kept a bed made for Stig, six years. I looked at it again this morning.
 . Straight back, Halvar.
 
 # halvar_back
@@ -214,14 +218,15 @@ const TEXT := """
 > [senna_crate=told & !senna_ack] Twelve crates a year, for children, and nobody tells me. I'd have signed for it. I'd have signed!
 ! [senna_crate=told] set senna_ack 1
 > [halvar_fixed & !senna_hal] Halvar lifted a crate this morning. By himself. I wrote down the time. !! set senna_hal 1
-~ Forty-one in, forty out. Say something, but not a number.
+~ Don't talk, I'm counting. ... There. Lost it. Talk.
 ~ If it's about the netting, it's third on the list. If it isn't, go ahead.
 ~ You've got two minutes. That's one more than Halvar got.
 ^ One more item. Go.
 * Forty-one in and forty out? -> senna_count
-- [senna_look & ama_told & !senna_crate] I know where your crate goes. -> senna_knows
-* What's on the list? -> senna_list
-* [senna_crate] How's the count now? -> senna_after
+< Forty-one crates in, forty out. Every month.
+- [senna_look & ama_told & !senna_crate] I know where your missing crates go. -> senna_knows
+* You've always got that list. What's on it? -> senna_list
+* [senna_crate] How's the crate count now? -> senna_after
 . I'll let you count.
 
 # senna_list
@@ -325,11 +330,11 @@ const TEXT := """
 . I'll leave you to it.
 
 # juno_fix
-> Everything. In this order: what kills us, what cools us, what Marlo complains about. This one's the first kind.
+> Everything. In this order: what kills us, what cools us, what Marlo complains about. This one's the first kind, and it ticks. Hear that tick?
 ? mech 3 | Did you hit it? | Is it the pump side? | The tick's on the up-stroke. That's the guide, not the bearing. -> juno_hit juno_pump juno_guide
 @ Find what's ticking in the pump
 + Rook | Rook, you hear that tick? | Up-stroke. It isn't your bearing, it's the guide. She's leaning.
-- Which kind is Marlo's freezer? -> juno_marlo
+- What does Marlo complain about? -> juno_marlo
 
 # juno_hit
 > Twice. You'd be surprised. No, you wouldn't. You would've hit it first.
@@ -346,12 +351,12 @@ const TEXT := """
 . Give it my best.
 
 # juno_marlo
-> The third kind. It has worked perfectly since spring. He just likes to be visited.
+> His freezer. It has worked perfectly since spring. He just likes to be visited.
 . Don't we all.
 
 # juno_taught
 > My mother. She could tell a pump's age by putting her hand on it. She did it with people too. It was unbearable.
-- What would she say about mine? -> juno_hand
+- What would she say about my hand? -> juno_hand
 . She sounds formidable.
 
 # juno_hand
@@ -396,9 +401,10 @@ const TEXT := """
 ~ Quiet. I like quiet. I don't trust it, but I like it.
 ^ Make it short. I'm on post.
 * What are your four lines? -> rhea_lines
-* [t_rhea_lines] Have you ever fired that? -> rhea_gun
+< My orders are four lines long. I know them by heart.
+* [t_rhea_lines] Have you ever fired that rifle? -> rhea_gun
 - [saba_leak & !dax_done] The Scour know the convoy's day. -> rhea_leak
-* [day:rhea_gun_k] Did you try it? The step off the post. -> rhea_step
+* [day:t_rhea_ten] Did you try it? Ten steps off the post. -> rhea_step
 . As you were.
 
 # rhea_lines
@@ -485,13 +491,15 @@ const TEXT := """
 > [wenna_flew & !wenna_ack] I dreamed the whole checklist. In order! I woke up with my hand on the lamp switch. !! set wenna_ack 1
 > [storm] No whistling. Not in this. I mean it.
 ~ Lamp six blinked at me. Twice is a visitor. Three times is a bill.
-~ Two hundred and twelve ships. I touch wood for every one. Out here that means I touch the crate.
+~ I touch wood for every ship. Out here that means I touch the crate.
 ~ Careful, you're standing on the lucky plate. No, stay. You look like you need it.
 ^ Tell me. I'll knock on something first.
 * Two hundred and twelve ships? -> wenna_ships
-* [t_wenna_ships] Do you ever want to fly one? -> wenna_fly
-* [wenna_flew] What did your aunt say? -> wenna_aunt
-* Does the luck work? -> wenna_luck
+< Two hundred and twelve ships have used this pad. I've got them all in a book.
+* [t_wenna_ships] Do you ever want to fly a ship yourself? -> wenna_fly
+* [wenna_flew] Have you told her about the flying? -> wenna_aunt
+< I keep thinking about my aunt. She always said I was the ground.
+* All this luck of yours. Does it work? -> wenna_luck
 . Left foot first.
 
 # wenna_ships
@@ -572,10 +580,12 @@ const TEXT := """
 ~ I was going somewhere. It'll come back to me. Walk with me till it does.
 ~ The creek's lower than last week. Two fingers. I put my fingers in it every day.
 ^ There's no hurry. Ask.
-* What did you grow, before? -> petr_farm
-* What's between you and Gus? -> petr_gus1
-- [gus_said & !petr_gus] Gus says the pipe was his father's. -> petr_pipe
-* [petr_seed] How are the seeds? -> petr_grow
+* What did you grow? -> petr_farm
+< I used to have a farm, down by the creek.
+* [!petr_gus] What's between you and Gus? -> petr_gus1
+< Gus has been shouting at my wall again.
+- [gus_said & !petr_gus] Gus says that water pipe was his father's. -> petr_pipe
+* [petr_seed] How are Jory's beans doing? -> petr_grow
 . Go slowly, Petr.
 
 # petr_farm
@@ -596,7 +606,7 @@ const TEXT := """
 # petr_back
 > Come back? ... My wife always said so. She put a stake in the ground, the last day. "Here's where we stop," she said, "until it's done sulking."
 ! mem 12 You said the creek will come back
-- Keep some seed, then. Ask Jory. -> petr_seedy
+- Then you'll want seed. Jory keeps seed. Ask him. -> petr_seedy
 . Then keep the stake.
 
 # petr_seedy
@@ -650,7 +660,7 @@ const TEXT := """
 
 # petr_news
 > [!clue:pool] Go west along the creek, right to where it gives up. There's a pool, and at dusk the grazers come. Sit down first. They count anything standing. !! clue pool
-> [!clue:cave] There's a slot in the red butte. My goat used to stand at it all summer. It breathes, that rock. Cold. !! clue cave
+> [!clue:cave] There's a slot in the red ledge. My goat used to stand at it all summer. It breathes, that rock. Cold. !! clue cave
 ~ Suri's growing tomatoes behind the office. I went to look at one. Just to look. It took an hour.
 ~ The ground's humming, by the tower. In my feet. It's been a week.
 . Slow news is good news.
@@ -668,7 +678,7 @@ const TEXT := """
 ^ What is it now, dear?
 - [senna_look & !ama_told] Senna is one crate short, every month. -> ama_crate
 * How long have you run the depot? -> ama_long
-* [ama_told] How are the children? -> ama_kids
+* [ama_told] How are the children in the hab? -> ama_kids
 * [door] How's Toby doing? -> ama_toby
 . Thank you, Ama.
 
@@ -754,14 +764,16 @@ const TEXT := """
 # lio
 = The rock's got nothing to say to you. | Hm. The rock says forgive him. The rock's soft.
 > [!met] Shh. ... No. It stopped. It was just getting to the good part. Who are you, then?
-> [home & !lio_home] They got Kesh out. I told the butte to give her back. I was quite firm. !! set lio_home 1
+> [home & !lio_home] They got Kesh out. I told that red rock to give her back. I was quite firm. !! set lio_home 1
 > [lio_mark=ivo & !lio_ack] Ivo wrote it in the big book. "Found by Lio." They spelled it right and everything. !! set lio_ack 1
 ~ This one's from the bottom of a sea. Look at it. It doesn't know it's a desert now.
 ~ Have we met? We have. You had different dust on.
 ~ I put a stone in my pocket every day. By evening I walk in a circle.
 ^ I was listening. Not to you. Go on, though.
 * What does the rock say? -> lio_says
-* [t_lio_says] You said there's a mark in Lowhollow. -> lio_mark1
+< I listen to rock. It's slow, but it doesn't lie.
+* [t_lio_says] What sort of mark? -> lio_mark1
+< There's a mark on that wall in Lowhollow, too. I don't tell everybody that.
 - [has:sample & t_lio_says] I brought you a rock. -> lio_rock
 * [teo_fake] Teodor sells old relics. Are they real? -> lio_teo
 . Tell the rock hello.
@@ -829,7 +841,7 @@ const TEXT := """
 . In a bucket.
 
 # lio_news
-> [!clue:cave] Lowhollow's in the red butte, north of the road's end. Somebody's stacked stones for you to follow. Cold comes out of it at dawn. Say good morning. !! clue cave
+> [!clue:cave] Lowhollow's in the red ledge, north of the road's end. Somebody's stacked stones for you to follow. Cold comes out of it at dawn. Say good morning. !! clue cave
 > [!clue:wreck] A hauler fell on some very old rock, past the mesa. The rock's fine. !! clue wreck
 ~ It'll rain. Or it won't. The rock only said "wet". It might mean itself.
 ~ The creek's cutting into a red layer now. Last time it did that, there were no people here to see.
@@ -843,10 +855,12 @@ const TEXT := """
 ~ Three things wrong with it. I'll tell you two.
 ~ Kofi would've replaced that. I fixed it. Write that down somewhere.
 ^ Hm?
-* You don't like Kofi's garage. -> doran_kofi
+* You don't like Kofi much. -> doran_kofi
+< That noise over there is Kofi's garage. He says it's music.
 * What's wrong with my rover? -> doran_rover
-- [kofi_said & !doran_peace] Kofi says you were the better one. -> doran_better
-* [doran_peace] What are you two building? -> doran_build
+< I had a look at your rover. Hm.
+- [kofi_said & !doran_peace] Kofi says you were the better mechanic. -> doran_better
+* [doran_peace] What are you and Kofi building? -> doran_build
 . Hm, yourself.
 
 # doran_rover
@@ -932,8 +946,9 @@ const TEXT := """
 ~ I was about to raise my prices. For you, I was about to pause.
 ^ But of course there's more! With me there is always more!
 * What's that old thing on the counter? -> teo_relic
-- [teo_known & !teo_fake2] About your relics. And a bucket. -> teo_bucket
-* What does the Guild want here? -> teo_guild
+- [t_lio_teo & !teo_fake2] Lio says you make your relics in a bucket. -> teo_bucket
+- [t_teo_damp & !t_lio_teo & !teo_fake2] That old cup of yours was still damp, Teodor. -> teo_again
+* You speak for the Guild. What does it want here? -> teo_guild
 * What's selling? -> teo_sell
 . A pleasure, Teodor.
 
@@ -971,6 +986,12 @@ const TEXT := """
 ! set teo_fake2 1
 - Sell them as what they are. They're good cups. -> teo_told
 - Your secret's safe. -> teo_saved
+- What's silence worth? -> teo_black
+
+# teo_again
+> I had hoped you'd slept on it, and forgotten. It's drying beautifully, thank you. What will you do?
+- Sell them as what they are. They're good cups. -> teo_told
+- Nothing. Your secret's safe. -> teo_saved
 - What's silence worth? -> teo_black
 
 # teo_told
@@ -1023,14 +1044,17 @@ const TEXT := """
 = Sold out. | Back in stock. Don't make me count it twice.
 > [!met] Prices are on the board. They're fair. If you want a story, he's next door.
 > [saba_leak & dax_done & !saba_ack] The convoy came a day early. Nobody met it. That's never happened before. I put your name in my book, on the good side. !! set saba_ack 1
-~ Three credits. For anything. Ask me why it's three.
+~ The filters are new. The seals are old. The price doesn't care.
 ~ He's shouting about jaws again. It's good for my sales.
 ~ I had eleven customers. Nine bought something. You're the twelfth. No pressure.
 ^ Yes?
 * Why three credits? -> saba_three
-* [t_saba_three] You don't sound like Guild. -> saba_guild
-- [day:t_saba_guild & !saba_leak] You looked worried last time. -> saba_worry
-- [t_saba_guild & tie>12 & !saba_leak] What's worrying you? -> saba_worry
+< Three credits, whatever it is.
+* [t_saba_three] You're not with the Guild, are you? -> saba_guild
+- [day:t_saba_guild & !saba_leak] What's wrong with the convoy? -> saba_worry
+< I've done a sum about the convoy. I don't like the answer.
+- [t_saba_guild & tie>12 & !saba_leak] What about the convoy? -> saba_worry
+< It's the convoy. I've been doing sums about it all night.
 . Fair prices, Saba.
 
 # saba_three
@@ -1108,9 +1132,9 @@ const TEXT := """
 ~ Two lines and a hum. That's today. Yesterday was only the hum.
 ~ Marlo pays me in soup and asks me to stop. It's a balance.
 ^ Quick, before I lose the tune.
-- Sing me the one about me. -> bex_song
+- Have you got a song about me? -> bex_song
 * What do you sing about? -> bex_what
-* [niko_told & !niko_song] Somebody in the clinic plays. -> bex_niko
+* [niko_told & !niko_song] Somebody plays music in the clinic at night. -> bex_niko
 * [t_bex_what] Do you ever sing outside Halden? -> bex_out
 . Keep humming.
 
@@ -1126,8 +1150,8 @@ const TEXT := """
 . I'd buy it.
 
 # bex_what
-> People. I take one true thing and one false thing, and I never say which. It keeps everybody polite.
-? wits 3 | Is that allowed? | So the goat song's true? | The goat song. The beard's false, the gun is true. -> bex_allow bex_goat bex_know
+> People. Marlo and his soup. Rhea and the goat. One true thing and one false thing each, and I never say which. It keeps everybody polite.
+? wits 3 | Is that allowed? | So the goat's true? | Rhea and the goat. The beard's false, the gun is true. -> bex_allow bex_goat bex_know
 @ Work out which song is true
 . Remind me to be polite.
 

@@ -10,13 +10,14 @@ const TEXT := """
 > [storm] Talk louder. And stand on this side of me, you're letting the wind in.
 > [wenna_flew=seat & !kaia_wenna] You let Wenna sit in the left seat. I saw her hands after. She held them like something had been put in them. !! set kaia_wenna 1
 > [dax_done & !kaia_dax] That card player looked at the door forty times. I knew by the tenth. I should've said so. Next time I'll say so at ten. !! set kaia_dax 1
-~ Three ways off this spot. Four, if you like falling.
+~ That ledge would hold one of us. Not two.
 ~ My boots are finally the shape of my feet. That means they've got a month left.
 ~ Somebody's walked here since morning. Small, quick, carrying something. A child with a dog, I think.
 ^ I'm still listening. I'm just doing it sideways.
 * Do you always count the ways out? -> kaia_count
-- [day:t_kaia_count & !kaia_door] Which door was it, Kaia? -> kaia_door1
-* [kaia_door] Still sitting with your back to it? -> kaia_after
+< Three ways off this spot. Four, if you like falling.
+- [day:t_kaia_count & !kaia_door] That place with only one way out. Where was it? -> kaia_door1
+* [kaia_door] How are you with doors, these days? -> kaia_after
 * What do you look at, out there? -> kaia_look
 - I need something from you. -> @asks
 . Keep an eye out.
@@ -81,14 +82,15 @@ const TEXT := """
 > [juno=cleared & !rook_juno] Juno shook my hand. For the seal. You know what she said? "Adequate." I'm having it engraved. !! set rook_juno 1
 > [doran_peace & !rook_dor] You hear them two arguing, across the road? That's the sound of a good workshop. I nearly wept. !! set rook_dor 1
 > [vella_horn & !rook_horn] That horn's on a spring. I told her, springs! Well, one of us told her. !! set rook_horn 1
-~ She's making a new noise. I like it. I don't trust it, but I like it.
+~ Burro's making a new noise. I like it. I don't trust it, but I like it.
 ~ I've got three jobs on, and I'm enjoying the wrong one.
 ~ You know the difference between fixed and finished? No? Me neither. Nobody's ever paid me for finished.
 ^ Yeah, go on, I'm only pretending to be busy.
-* Why do you call the Outrider "Burro"? -> rook_burro
+* Why do you call the rover "Burro"? -> rook_burro
 * What are you writing? -> rook_letter
-- [day:t_rook_letter & !rook_sent] Did you finish the letter? -> rook_finish
-* [rook_sent] Did she write back? -> rook_back
+< Don't look at that paper. It isn't finished.
+- [day:t_rook_letter & !rook_sent] Did you finish the letter to your girl? -> rook_finish
+* [rook_sent] Did your girl write back? -> rook_back
 - I need something from you. -> @asks
 . Eat your sandwich.
 
@@ -162,9 +164,9 @@ const TEXT := """
 ~ You haven't had water since breakfast. I'm not counting. Yes, I am.
 ~ This whole valley was wet once. You can taste it. Please don't taste it.
 ^ Mm-hm. Keep going. I'm only labelling.
-* What do you miss most? -> mira_miss
-- [t_mira_miss & !mira_seed] Show me that seed. -> mira_seed1
-* [mira_seed] How's the seed? -> mira_grow
+* What do you miss most from home? -> mira_miss
+- [t_mira_miss & !mira_seed] Show me that seed from your mother's garden. -> mira_seed1
+* [mira_seed] How's your pear seed? -> mira_grow
 * Could this whole place be green again? -> mira_green
 - I need something from you. -> @asks
 . Label away.
@@ -232,8 +234,8 @@ const TEXT := """
 ~ My shoulder says it'll be a dry week. My shoulder's never paid out on a wet one.
 ^ Go on. I've got a hand free.
 * Where did you learn to haggle? -> odile_hag
-- [day:t_odile_hag & !odile_free] You were counting something last night. -> odile_count
-* [odile_free] What did you buy? -> odile_buy
+- [day:t_odile_hag & !odile_free] I saw you counting something last night. -> odile_count
+* [odile_free] You've got your own money now. What did you buy? -> odile_buy
 * What's the heaviest thing you ever lifted? -> odile_heavy
 - I need something from you. -> @asks
 . Mind your back.
@@ -395,20 +397,23 @@ const TEXT := """
 # kesh
 > [kst=lost & !t_kesh_leg] Captain, isn't it? I'd wave, but I'm holding on to the leg. It's Kesh. I expect somebody's cross.
 > [kst=lost] Still here. I've been getting on very well with this rock.
-> [kst=wait] It's down there. I can feel it being down there.
+> [kst=wait & case=have] You're back, and you're all in one piece. I'd started writing your name on a rock.
+> [kst=wait] That case is down there. I can feel it being down there.
 > [kst=town & rhea=calm] A bad week, you told her. She's told me. She's told me eleven times. I'd sooner be at my own fire, Captain.
 > [kst=town] Rhea's had two cups of tea into me already. If I stay for a third, I'll have to join the Watch.
 > [kst=fire & kesh_plan] Leg's better. I've got the rope, and I've drawn the slot from memory. I keep adding a door to it.
 > [kst=fire] Sit, if you like. There's always something on the fire. Today it's a boot. It's drying, I'm not that far gone.
 ^ Ask. I've had two days with nobody to talk to but stones.
-- [kst=wait] Where exactly is the case? -> kesh_where
+- [kst=wait & !case=have] Tell me the way down to the case again. -> kesh_where
 * [kst=lost] What happened to the leg? -> kesh_leg
 * [kst=wait] What happened to the leg? -> kesh_leg
-* [kst=lost] Rhea's worried sick. -> kesh_rhea
-* What did you hear, down there? -> kesh_water
+* [kst=lost] Rhea sent me. She's worried sick. -> kesh_rhea
+* What did you hear? -> kesh_water
+< And I heard something in that rock, Captain. I keep hearing it.
 * [kst=town] How do you know Rhea? -> kesh_how
-* [kst=fire] How do you know Rhea? -> kesh_how
-- [kst=fire & !kesh_plan & t_kesh_water] You're going back in there. -> kesh_back
+* [kst=fire] You and Rhea go back a long way? -> kesh_how
+- [kst=fire & !kesh_plan & t_kesh_water] You're going back into that cave. -> kesh_back
+< Leg's nearly right. Another week, and it'll hold me on a rope.
 * [kst=fire & kesh_plan] What do you think is behind the water? -> kesh_behind
 . I'll let you rest.
 
@@ -453,13 +458,13 @@ const TEXT := """
 . Let's not.
 
 # kesh_how
-> The same convoy. She was guarding it, and I was lost. On a convoy. She found me in the wrong truck, asleep on the maps. She's been finding me ever since. I think she'd be bored if I stopped.
+> We came in on the same convoy. She was guarding it, and I was lost. On a convoy. She found me in the wrong truck, asleep on the maps. She's been finding me ever since. I think she'd be bored if I stopped.
 ! mem 6 You asked about her and Rhea
 . Don't stop, then.
 
 # kesh_water
 > Water. Moving. Under all of this. The old survey heard it too, it's in their log. "Went on through the water. Back by dark." Three people, Captain. And nobody ever wrote down that they came out.
-? survey 3 | Perhaps they came out somewhere else? | How deep? | If the water moves, it goes somewhere. The creek runs warmer below the butte. -> kesh_else kesh_deep kesh_warm
+? survey 3 | Perhaps they came out somewhere else? | How deep? | If the water moves, it goes somewhere. The creek runs warmer below the red ledge. -> kesh_else kesh_deep kesh_warm
 @ Work out where the water goes
 + Kaia | Kaia, what does that sound like to you? | A way out. Water always knows one. If they followed it, I'd start looking at the other end.
 . That's a cold thought.
