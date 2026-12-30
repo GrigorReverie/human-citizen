@@ -85,6 +85,15 @@ func _ready() -> void:
 	_up = Vector3.UP * CP - _hb * SP
 	_mat.shader = preload("res://pixel/rover/piece_rig.gdshader")
 	_mat.set_shader_parameter("mover", 1.0)
+	var up := get_parent()        # (the Mule and the Outrider in the same paint: brask_sprite.gd ROVER_GAIN; link shipgain=0 = old)
+	var gain_on := true
+	while up != null:
+		if up.get("opts") is Dictionary:
+			gain_on = str(up.opts.get("shipgain", "1")) != "0"
+			break
+		up = up.get_parent()
+	if gain_on:
+		_mat.set_shader_parameter("gain", BraskSprite.ROVER_GAIN)
 	if pieces:
 		pieces.mats["outrider"] = _mat            # night, lit ... follow the other pictures
 	_mm = _multi(N, _mat)

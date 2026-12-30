@@ -61,6 +61,19 @@ var _size := Vector2(2048, 2048)
 var frame := ""                   # "hover 7 flip" (tests)
 
 
+const MULE_GAIN := 1.12
+const ROVER_GAIN := 0.9        # (the Outrider's white panels, outrider_sprite.gd: they burned out to pure white at noon)
+
+
+func _gain_on() -> bool:
+	var up := get_parent()
+	while up != null:
+		if up.get("opts") is Dictionary:
+			return str(up.opts.get("shipgain", "1")) != "0"
+		up = up.get_parent()
+	return true
+
+
 func _ready() -> void:
 	var base := data.get_basename()
 	_mat = ShaderMaterial.new()
@@ -74,6 +87,10 @@ func _ready() -> void:
 			break
 		up = up.get_parent()
 	_mat.set_shader_parameter("mover", mv)
+	# Grigor 12-30 note: "The mule seems darker than the rover. Both should look the same". Her grey hull is painted
+	# about a fifth darker than the Outrider's white panels; both are brought to the same paint (link shipgain=0 = old)
+	if base.get_file().begins_with("mule") and _gain_on():
+		_mat.set_shader_parameter("gain", MULE_GAIN)
 	_use(data)
 	if pieces:
 		pieces.mats[base.get_file()] = _mat         # night, lit ... follow the other pictures

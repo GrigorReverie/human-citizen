@@ -10,6 +10,7 @@ uniform float tree_true = 0.0;       // this atlas's trees take their light at t
 uniform float lod_tree = 0.0;        // this atlas's tall swaying pictures (forest trees) give way to the canopy from the air
 // a piece set down inside the walk-in cave (its rockfall): shown only while the cave's cutaway is in, lit like the cave
 uniform float fade_k = 1.0;         // 12-24: how much of this picture shows, in an ordered dither (the Brask's landing swap)
+uniform float gain = 1.0;           // 12-30: one picture's paint made lighter or darker (the Mule and the Outrider match)
 uniform float mover = 0.0;          // 12-25: a moving sprite (rover, flying Brask): its light comes from a live march, never the still mask
 uniform float true_depth = 1.0;    // 12-29 (TRUE_DEPTH shaders only): link tdepth=0 = the old one-depth pictures
 uniform float inside = 0.0;         // (its own copy of the material: instance uniforms ran out of slots, 4096)
@@ -307,7 +308,7 @@ void fragment() {
 		c.rgb = mix(c.rgb, rig_paint(c.rgb), paint_on);
 	}
 #endif
-	vec3 albedo = c.rgb * (1.0 - 0.22 * crushed);      // run-over plants: bruised, a little darker
+	vec3 albedo = min(c.rgb * gain, vec3(1.0)) * (1.0 - 0.22 * crushed);      // run-over plants: bruised, a little darker
 	vec3 o = albedo;
 	if (lit > 0.5) {
 		// V3 drama: a low sun marches long and flat, so a picture's own small height error would shade its own roof;
