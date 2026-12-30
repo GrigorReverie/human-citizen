@@ -444,7 +444,11 @@ def feet():
         shot('st_gravel_%d' % v, HI, place(n, (0, .8, body), (0, .35, heel), (0, .9, stones(n, 450, 3200, 26, .05)), (d, .5, stones(n, 600, 3600, 14, .05))), 150, .4)
         sand = pk1(bp(bend(snow[v % 5], .8 * p), HI, 280, 1900))
         sand2 = pk1(bp(bend(carpet[(v + 1) % 5], .9 * p), HI, 200, 1500))
-        shot('st_dust_%d' % v, HI, place(n, (0, .8, body), (0, .55, sand), (d, .45, sand2), (d * 1.2, .16, stones(n, 700, 2600, 5, .06))), 150, .45)
+        # sand swallows the knock of the boot: with it the step rang like a hollow metal floor (Grigor 12-30)
+        r2 = np.random.default_rng(700 + v)
+        pour = bp(r2.normal(0, 1, n), HI, 900, 3600) * np.minimum(np.arange(n) / (.03 * HI), 1) * np.exp(-np.arange(n) / (.07 * HI)) * r2.uniform(.4, 1, n)
+        give = np.minimum(np.arange(n) / (.012 * HI), 1) ** .7
+        shot('st_dust_%d' % v, HI, give * place(n, (0, .1, body), (0, .75, pk1(bp(sand, HI, 420))), (d, .6, pk1(bp(sand2, HI, 420))), (d * .6, .22, pk1(pour)), (d * 1.2, .16, stones(n, 700, 2600, 5, .06))), 320, .5)
         b = bo[v % len(bo)]
         lf = leaf[v % 5]
         a = r.uniform(0, max(.01, len(lf) / HI - .35))

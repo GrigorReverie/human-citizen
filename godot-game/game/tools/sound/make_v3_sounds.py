@@ -296,7 +296,7 @@ def feet():
     for v in range(2):                                               # straps and pack shift when he runs
         m = Mk(MID, .16, 200 + v)
         m.add(puff(m, .12, 400, 1500, .02, .03), 0, .4)
-        m.add(modes(MID, .06, [840 + 90 * v, 1310], [.006, .004], [1, .5]), .035, .14)
+        m.add(puff(m, .07, 700, 2200, .008, .02), .04, .2)               # cloth and leather only: a buckle rang (Grigor 12-30)
         out(f'straps_{v}', MID, m.x, hp=220)
 
 

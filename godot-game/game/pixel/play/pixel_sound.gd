@@ -176,7 +176,7 @@ func surface_at(p: Vector3, k: Color) -> StringName:
 		return &"hard"
 	if main.in_ship(p) != "":
 		return &"deck"
-	if c.distance_to(ValleyMap.PAD) < ValleyMap.PAD_R:
+	if on_pad(c):
 		return &"hard"
 	if ValleyMap.OUTPOST.has_point(c):
 		return &"gravel"
@@ -187,6 +187,11 @@ func surface_at(p: Vector3, k: Color) -> StringName:
 	if k.a > 0.5:
 		return &"gravel"
 	return &"dust"
+
+
+## on the pad's concrete, which is a 72 m square: the 46 m circle used before gave the sand beside it hard steps
+static func on_pad(p: Vector2) -> bool:
+	return maxf(absf(p.x - ValleyMap.PAD.x), absf(p.y - ValleyMap.PAD.y)) < 37.0
 
 
 func inside_room(p: Vector3) -> bool:
