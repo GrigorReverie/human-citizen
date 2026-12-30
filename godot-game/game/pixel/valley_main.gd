@@ -33,7 +33,7 @@ const GEAR_MIN := 4.0           # m: the gear only moves above this; with the ge
 const ALIGN_ALT := 30.0         # m: gear down below, up above (AUTO)
 var _gear_up := false
 # Grigor 12-22 23:00Z: "I want to say we take off, gear up and so on ... Like it was in V1". STEPS (default): aboard,
-# he calls each step himself: ENGINES ON, LIFT OFF, GEAR UP / GEAR DOWN, LAND, then GET OUT. Nothing automatic:
+# he calls each step himself: ENGINES ON, LIFT OFF, GEAR UP / GEAR DOWN, LAND, then LEAVE SEAT and walk out. Nothing automatic:
 # landing with the gear up is his call (Ines warns; the belly scrapes). Link steps=0 = the old automatic flow (tests).
 var steps := true
 var aboard_parked := false      # he is in the Brask on the ground (steps): the step bar shows
@@ -1403,7 +1403,7 @@ func _touch_down(gy: float) -> void:
 		play.note("Belly landing: the gear was up. Hull plating scraped.")
 		hud.toast("BELLY LANDING: the gear was up. Hull scraped.", 3.5)
 	if steps:
-		# he stays in his seat: LIFT OFF again, or GET OUT (the ramp comes down)
+		# he stays in his seat: LIFT OFF again, or LEAVE SEAT (the ramp stays as it is)
 		aboard_parked = true
 		engines_on = true
 		_sit()
@@ -2155,6 +2155,40 @@ func walk_to_spot(at: Vector3, outside: bool) -> Array:
 	return out
 
 
+## a tap on the screen while he stands inside her (V3Controls.goto_screen asks first; true = handled here). A tap on
+## her deck means the deck, not the ground under it; a tap on the land outside walks him down her aisle and the ramp, then
+## on to the spot. Her walls and hull = no walk out by mistake
+func ship_tap(sp: Vector2) -> bool:
+	if sk.seat == null or not _parked or not captain.visible or auto_busy() or not in_ship(captain.position) in ["hold", "cabin"]:
+		return false
+	var o: Vector3 = rig.camera.project_ray_origin(sp)
+	var d: Vector3 = rig.camera.project_ray_normal(sp)
+	if d.y > -0.05:
+		return false
+	var deck := o + d * ((_ship_at.y + sk.floor_y - o.y) / d.y)
+	if in_ship(deck) in ["hold", "cabin"]:
+		if walker().clear(captain.position, deck):
+			ctl.goto = deck
+			return true
+		if walk_open(deck):
+			walk_steps(walk_to_spot(Vector3(deck.x - _ship_at.x, 0, deck.z - _ship_at.z), false), "Walking")
+		return true
+	var out = ctl.ground_hit(sp)
+	if out == null or in_ship(out) in ["hold", "cabin"] or _solid(out) or _solid(deck):
+		return true
+	if not ramp_open:
+		hud.toast("The ramp is moving." if _ramp_move > 0.0 else "The ramp is up. RAMP DOWN opens the way out.", 3.0)
+		return true
+	var st := walk_to_spot(sk.ramp_top, false)
+	st.append({"k": "walk", "to": _ship_at + sk.foot, "spd": 2.3})
+	st.append({"k": "call", "fn": func():
+		_auto.clear()
+		if out.distance_to(captain.position) > 1.0 and in_ship(out) == "":
+			ctl.goto = out})
+	walk_steps(st, "Walking out")
+	return true
+
+
 func walk_steps(st: Array, what: String) -> void:
 	if auto_busy():
 		return
@@ -2571,8 +2605,10 @@ func ui_actions() -> Array:
 		out.append({"id": "step_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else ("Ramp up" if ramp_open else "Ramp down"),
 			"icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
 		if sk.seat != null:
-			out.append({"id": "step_stand", "label": "Stand up", "icon": "up"})
-		out.append({"id": "step_out", "label": "Get out", "icon": "exit"})
+			# (Grigor 12-30: "I want leave seat instead. And that should not trigger the ramp to lower")
+			out.append({"id": "step_stand", "label": "Leave seat", "icon": "exit"})
+		else:
+			out.append({"id": "step_out", "label": "Get out", "icon": "exit"})
 		return out
 	if rover and rover.aboard:
 		out.append({"id": "r_out", "label": "Get out", "icon": "exit", "main": true})
@@ -2594,6 +2630,9 @@ func ui_actions() -> Array:
 	var ship_first: bool = ns and (not nr or _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) - sk.near * 0.62 < _cap2().distance_to(Vector2(rover.position.x, rover.position.z)))
 	if ns and ship_first:
 		out.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
+	# on his feet inside her with the ramp up: the way out is his to open, from any room
+	if steps and sk.seat != null and captain.visible and (not ramp_open or _ramp_move > 0.0) and in_ship(captain.position) in ["hold", "cabin"]:
+		out.append({"id": "ship_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else "Ramp down", "icon": "down", "off": _ramp_move > 0.0})
 	if nr:
 		out.append({"id": "r_drive", "label": "Drive", "icon": "drive", "main": not ship_first})
 		out.append_array(_rover_extras(false))
