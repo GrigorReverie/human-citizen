@@ -139,7 +139,7 @@ func add_lib(path: String) -> void:
 			continue
 		lib["atlases"][a] = d["atlases"][a]
 		var m := ShaderMaterial.new()
-		m.shader = SHADER
+		m.shader = SHADER_CUT if str(a).ends_with("_cut") else SHADER_TOWN if str(a) == "camp" else SHADER      # (camp: people stand in front of and behind a tent's long side)
 		var like: ShaderMaterial = null
 		for o in mats.values():
 			if o.shader == SHADER or o.shader == SHADER_TOWN:

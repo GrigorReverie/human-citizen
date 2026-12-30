@@ -464,10 +464,14 @@ func _limp(goal: Vector2, spd: float, delta: float) -> void:
 		kesh["round_t"] = 1.5 + 1.5 * int(kesh["tries"])
 		kesh["near_t"] = -float(kesh["round_t"])
 	var way := d
+	if d.length() > 1.5:                      # the shared way-finder (12-30): round what stands between them, planned ahead
+		var aim: Vector3 = main.walker().steer("kesh", n.position, Vector3(goal.x, n.position.y, goal.y), delta)
+		if Vector2(aim.x - n.position.x, aim.z - n.position.z).length() > 0.05:
+			way = Vector2(aim.x - n.position.x, aim.z - n.position.z)
 	if float(kesh.get("round_t", 0.0)) > 0.0:
 		kesh["round_t"] = float(kesh["round_t"]) - delta
 		way = d.rotated(1.7 if int(kesh["tries"]) % 2 == 1 else -1.7)
-	var step := way.normalized() * minf(spd * delta, d.length())
+	var step := way.normalized() * minf(spd * delta, d.length())     # (d: she stops at him, not at a corner)
 	var pen: bool = main._solid(n.position)      # something was put down on top of her (the ship, the rover): just walk out
 	for a in [0.0, 0.6, -0.6, 1.1, -1.1, 1.6, -1.6]:
 		var st := step.rotated(a) * (1.0 if a == 0.0 else cos(minf(absf(a), 1.2)))

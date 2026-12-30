@@ -119,6 +119,7 @@ var grid := {}                      # Vector2i cell -> Array of entries
 var pgrid := {}                     # Vector2i cell -> true-outline pieces (kept apart so blocks() never walks them one by one)
 var solids_n := 0
 var flat := {}                      # "id@x,z" (dm) -> game hour it was flattened
+var version := 0                    # goes up whenever a thing comes or goes (V3Walk forgets its cells then)
 var _seen := {}                     # chunk key -> chunk node instance id the grid was built from
 var _by_chunk := {}                 # chunk key -> its entries in the grid
 var _more := false                  # chunks still waiting to be read in
@@ -167,6 +168,7 @@ func _sync() -> void:
 
 
 func _drop(k) -> void:
+	version += 1
 	_seen.erase(k)
 	var cells := {}
 	for e in _by_chunk.get(k, []):
@@ -194,6 +196,7 @@ func _drop(k) -> void:
 
 
 func _add(pcs, k) -> void:
+	version += 1
 	var node: Node3D = pcs.chunks[k]
 	_seen[k] = node.get_instance_id()
 	var mms := {}
@@ -386,6 +389,30 @@ func blocks(p: Vector3, who := "walk") -> bool:
 				if p2.distance_to(Vector2(q.x, q.y)) < q.z + pad2:
 					return true
 	return false
+
+
+## all that blocks a walker in a piece of land, as rounds: Vector3(x, z, how near their middle may come). The same answer
+## as blocks(p, "walk") for every point in it, for drawing a map of it in one go (V3Walk)
+func rounds(area: Rect2) -> Array:
+	var out := []
+	var had := {}
+	var a := cell_of(area.position.x, area.position.y)
+	var b := cell_of(area.end.x - 0.01, area.end.y - 0.01)
+	for x in range(a.x - 1, b.x + 2):
+		for z in range(a.y - 1, b.y + 2):
+			var c := Vector2i(x, z)
+			for e in grid.get(c, []):
+				if e["cls"] != "brush":
+					out.append(Vector3(e["pos"].x, e["pos"].y, float(e["r"]) + BODY_R))
+			for g in bgrid.get(c, []):
+				var at: Vector2 = g["pos"]
+				var gk := Vector3(at.x, at.y, float(g["r"]))
+				if had.has(gk):
+					continue
+				had[gk] = true
+				for q in (g["parts"] as PackedVector3Array):
+					out.append(Vector3(q.x, q.y, q.z + BODY_R))
+	return out
 
 
 ## cover pieces round a point, the same shape as the fight's own cover list ({pos, r, h})

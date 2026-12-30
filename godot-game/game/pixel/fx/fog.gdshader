@@ -5,6 +5,7 @@ render_mode blend_premul_alpha;
 #include "res://pixel/fx/storm_common.gdshaderinc"
 
 uniform vec3 him = vec3(0.0);
+uniform float clear_k = 0.0;     // 1: the old clear circle round him (link halo=1)
 uniform float see = 15.0;
 uniform float view_m = 50.0;
 
@@ -17,9 +18,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 v = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, textureLod(depth_tex, SCREEN_UV, 0.0).r) * 2.0 - 1.0, 1.0);
-	vec3 pv = v.xyz / v.w;
-	vec3 p = (INV_VIEW_MATRIX * vec4(pv, 1.0)).xyz;
+	vec3 pv;
+	vec3 p = scene_point(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, pv);
 	vec3 back = normalize(INV_VIEW_MATRIX[2].xyz);
 	float b = bayer(floor(FRAGCOORD.xy));
 	float al = allowed(p) * amt;
@@ -54,7 +54,7 @@ void fragment() {
 		a = 1.0 - keep;
 		float li = a > 0.004 ? lit / a : 0.8;
 		vec2 q2 = pv.xy - (VIEW_MATRIX * vec4(him, 1.0)).xy;
-		a *= mix(1.0, smoothstep(see * 0.3, see * 1.25, length(q2)) * 0.86 + 0.14, step(0.5, amt) * smoothstep(0.5, 0.8, amt));
+		a *= mix(1.0, smoothstep(see * 0.3, see * 1.25, length(q2)) * 0.86 + 0.14, step(0.5, amt) * smoothstep(0.5, 0.8, amt) * clear_k);
 		a = clamp(floor(a * 16.0 + b) / 16.0, 0.0, 0.88);
 		li = floor(clamp(li, 0.0, 1.1) * 9.0 + b) / 9.0;
 		c = mix(vec3(0.52, 0.58, 0.63), vec3(0.86, 0.90, 0.92), clamp(li, 0.0, 1.0)) * day_k * a;

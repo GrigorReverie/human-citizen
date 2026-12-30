@@ -45,7 +45,7 @@ func _process(_d):
 	if f == 100:
 		ok(rv.position.distance_to(p0) > 10.0, "drives forward (%.1f m, %.1f m/s)" % [rv.position.distance_to(p0), rv.speed])
 		ok(grounded() < 0.35, "wheels on the land while driving (worst %.2f m)" % grounded())
-		ok(rv._dust.emitting, "dust kicks up")
+		ok(rv._spray.flying > 0, "the tyres throw something up")
 		main._stick = Vector2(-0.8, 0.6)      # 12-25: loops south into open ground (the pad's water tank and crates are solid now)
 	if f == 160:
 		ok(absf(wrapf(rv.heading - PI, -PI, PI)) > 0.3, "steers (heading %.2f)" % rv.heading)

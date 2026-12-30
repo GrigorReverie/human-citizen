@@ -37,7 +37,7 @@ void vertex() {
 
 void fragment() {
 	vec3 pv;
-	vec3 p = world_at(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, pv);
+	vec3 p = scene_point(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, pv);
 	vec3 fwd = -normalize(INV_VIEW_MATRIX[2].xyz);
 	float px = view_m / VIEWPORT_SIZE.y;           // m per art pixel
 	float b = bayer(floor(FRAGCOORD.xy));

@@ -42,12 +42,12 @@ func _process(_d):
 		200:
 			ok(sq.moment() == "explore", "exploring (%s)" % sq.moment())
 			sq.shout_open()
-			ok(ids() == ["onme", "hold", "scan", "onguard"], "explore shouts: %s" % str(ids()))
+			ok(ids() == ["onme", "hold", "scan", "onguard", "ask"], "explore shouts: %s" % str(ids()))
 			sq.shout = false
-			ok(flick(172) == "onme" and flick(200) == "hold" and flick(240) == "scan" and flick(265) == "onguard", "a short flick picks by direction")
+			ok(flick(165) == "onme" and flick(192) == "hold" and flick(218) == "scan" and flick(243) == "onguard" and flick(272) == "ask", "a short flick picks by direction")
 			ok(flick(90) == "", "a flick the wrong way picks nothing")
 			sq.shout_open()
-			sq.shout_release(sq.btn_c + Vector2.from_angle(deg_to_rad(235)) * V3Style.pt(34))
+			sq.shout_release(sq.btn_c + Vector2.from_angle(deg_to_rad(216)) * V3Style.pt(34))
 			ok(String(cr._then.get("Kaia", "")) == "scan", "SCAN HERE: Kaia goes to scan")
 			ok(sq.signals.size() == 1 and String(sq.signals[0]["kind"]) == "point" and sq.signals[0]["node"] == cr.node_of("Kaia"), "... and she points back to say so")
 		250:
