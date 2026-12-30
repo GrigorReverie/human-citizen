@@ -17,7 +17,7 @@ const LEVEL := [
 	{"name": "Light", "ext": 0.55, "cut": 0.45, "see": 20.0, "top": 26.0, "hold": 100.0, "wind": 0.7},
 	{"name": "Heavy", "ext": 1.0, "cut": 0.75, "see": 12.5, "top": 38.0, "hold": 150.0, "wind": 1.0},
 	{"name": "Blackout", "ext": 1.7, "cut": 0.89, "see": 7.5, "top": 46.0, "hold": 100.0, "wind": 1.1}]
-const LINE := 0.4                   # how strong the line round him is in thick dust
+const LINE := 0.18                  # how strong the line round him is in thick dust (Grigor 12-30: 0.4 "a bit too obvious")
 const CLEAR_S := 25.0               # it thins out over this long
 const FIRST := Vector2(300, 480)    # s of play before the first one
 const GAP := Vector2(720, 1200)     # s between them
