@@ -67,8 +67,11 @@ func _apply_mute() -> void:
 func play(n: String, vol := 1.0, pitch := 1.0, delay := 0.0, v := -1) -> void:
 	if n in SKIP or n == "drip" and _in_cave:
 		return
-	if delay <= 0.0 and V3Sound.KIT.has(n):
-		life.at(n, null, vol, pitch, v)
+	if V3Sound.KIT.has(n):
+		if delay > 0.0:
+			get_tree().create_timer(delay).timeout.connect(life.at.bind(n, null, vol, pitch, v))
+		else:
+			life.at(n, null, vol, pitch, v)
 		return
 	super.play(n, vol, pitch, delay, v)
 
@@ -98,6 +101,24 @@ func _process(delta: float) -> void:
 	_feet()
 	super._process(delta)
 	life.tick(minf(delta, 0.1))
+
+
+## Version 2's beds go through the page's player too on the phone (V3WebSound says why)
+func _update_beds(dt: float) -> void:
+	if life.web == null:
+		super._update_beds(dt)
+		return
+	for n in _beds:
+		var b: Dictionary = _beds[n]
+		var tg: float = float(b["t"]) * float(BED[n]) * level
+		if _muffle > 0.01 and n in INSIDE_COPY:
+			tg *= 1.0 - 0.45 * _muffle
+		b["v"] = move_toward(float(b["v"]), tg, dt * 1.6 * maxf(BED[n], 0.1))
+		var on: bool = float(b["v"]) >= 0.004 and not muted
+		var hull: bool = _muffle > 0.5 and life.web.has(n + "_in:0")
+		life.web.loop(n + "_in:0", b["v"] if on and hull else 0.0, 0.0, clampf(b["pitch"], 0.5, 2.0))
+		life.web.loop(n + ":0", b["v"] if on and not hull and life.web.has(n + ":0") else 0.0, 0.0, clampf(b["pitch"], 0.5, 2.0))
+	_stats = {"engine": _beds["engine"]["v"], "wind": _beds["wind"]["v"], "rain": _beds["rain"]["v"], "lap": _beds["lap"]["v"], "hum": _beds["hum"]["v"]}
 
 
 # ------------------------------------------------------------------ feet
@@ -330,7 +351,11 @@ func _build(budget_us: int) -> void:
 		var path := V3Sound.path_of(j[0], j[1]) if V3Sound.KIT.has(j[0]) or V3Sound.LOOPS.has(j[0]) else "res://pixel/sound/kit/%s_%d.res" % [j[0], j[1]]
 		if ResourceLoader.exists(path):
 			_queue.pop_front()
-			_streams["%s:%d" % [j[0], j[1]]] = load(path)
+			var key := "%s:%d" % [j[0], j[1]]
+			var wav: AudioStreamWAV = load(path)
+			if life.web != null and (V3Sound.KIT.has(j[0]) or V3Sound.LOOPS.has(j[0]) or BED.has(j[0]) or String(j[0]).trim_suffix("_in") in BED) and life.web.give(key, wav):
+				wav = AudioStreamWAV.new()                       # the page has it now: only a sign here that it is ready
+			_streams[key] = wav
 			baked += 1
 		elif still:
 			_queue.pop_front()

@@ -104,6 +104,7 @@ var loops := {}                  ## name -> {ps: its players, v, t, pitch, pos, 
 var rich := false                ## the recordings are here (at once on a computer, a little later on the phone)
 var swell := 0.0                 ## 0..1: a gust is over him right now
 var _pool: Array[AudioStreamPlayer2D] = []
+var web: V3WebSound = null       ## the phone's own player (null = the engine plays)
 var _was := {}                   ## last seen states, to hear them change
 var _at := {}                    ## name -> when it may sound again
 var _slow := 0.0
@@ -133,6 +134,10 @@ func setup(s: PixelSound) -> void:
 	snd = s
 	main = s.main
 	name = "V3Sound"
+	if OS.has_feature("web"):
+		web = V3WebSound.new()
+		if web.js == null:
+			web = null
 	for i in POOL:
 		_pool.append(_player())
 	for n in LOOPS:
@@ -183,6 +188,8 @@ func stop_all() -> void:
 	for n in loops:
 		for p in loops[n]["ps"]:
 			p.stop()
+	if web != null:
+		web.hush()
 
 
 # ------------------------------------------------------------------ playing
@@ -190,6 +197,8 @@ func stop_all() -> void:
 func pan_of(pos) -> float:
 	if pos == null:
 		return 0.0
+	if pos is float:                                          # already a side
+		return pos
 	var cam := main.get_viewport().get_camera_3d()
 	if cam == null:
 		return 0.0
@@ -201,7 +210,7 @@ func _place(p: AudioStreamPlayer2D, pan: float) -> void:
 
 
 ## any one-shot, Version 2's or 3's, at a place (null = the middle). vol already holds how far away it is.
-func at(n: String, pos, vol := 1.0, pitch := 1.0, v := -1) -> AudioStreamPlayer2D:
+func at(n: String, pos, vol := 1.0, pitch := 1.0, v := -1, to := NAN) -> AudioStreamPlayer2D:
 	if snd.muted:
 		return null
 	var nv: int = KIT[n][0] if KIT.has(n) else SoundKit.variants_of(n)
@@ -217,19 +226,22 @@ func at(n: String, pos, vol := 1.0, pitch := 1.0, v := -1) -> AudioStreamPlayer2
 	var st := snd._stream(n, v)
 	if st == null:
 		return null
+	snd.heard[n] = int(snd.heard.get(n, 0)) + 1
+	if web != null and web.has("%s:%d" % [n, v]):
+		web.shot("%s:%d" % [n, v], lin, pan_of(pos), pitch, to)
+		return null
 	var p := _free()
 	p.stream = st
 	_place(p, pan_of(pos))
 	p.volume_db = linear_to_db(lin * 2.0)       # the middle of a 2D player is half as loud as a plain one
 	p.pitch_scale = pitch
 	p.play()
-	snd.heard[n] = int(snd.heard.get(n, 0)) + 1
 	return p
 
 
 ## one that travels: from one side (pan -1..1) to the other while it plays
 func sweep(n: String, from: float, to: float, vol := 1.0, pitch := 1.0) -> void:
-	var p := at(n, null, vol, pitch)
+	var p := at(n, from if web != null else null, vol, pitch, -1, to)
 	if p != null:
 		_place(p, from)
 		_sweeps.append([p, from, to, 0.0, p.stream.get_length() / pitch, p.stream])
@@ -340,6 +352,8 @@ func tick(dt: float) -> void:
 	_size = main.get_viewport().get_visible_rect().size
 	_inv = get_viewport().get_canvas_transform().affine_inverse()
 	_fetch(dt)
+	if web != null:
+		web.tick(dt)
 	_screens()
 	_slow -= dt
 	if _slow <= 0.0:
@@ -398,6 +412,15 @@ func _mix(dt: float) -> void:
 			tg *= 1.0 - 0.7 * snd._muffle
 		var fast := 3.0 if n.begins_with("rover") or n.begins_with("tyres") else 0.9
 		b["v"] = move_toward(float(b["v"]), tg, dt * fast * maxf(top, 0.1))
+		if web != null and web.has(n + ":0"):
+			if float(b["v"]) < 0.004 or snd.muted:
+				web.loop(n + ":0", 0.0)
+				if tg <= 0.0:
+					b["v"] = 0.0
+				continue
+			b["pan"] = move_toward(float(b["pan"]), pan_of(b["pos"]), dt * 0.7)
+			web.loop(n + ":0", b["v"], b["pan"], clampf(b["pitch"], 0.5, 2.0), float(WIDE.get(n, 0.0)))
+			continue
 		var ps: Array = b["ps"]
 		if float(b["v"]) < 0.004 or snd.muted:
 			if ps[0].playing:

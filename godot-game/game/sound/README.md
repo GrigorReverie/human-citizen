@@ -24,6 +24,10 @@ code calls it only for the HUD's touches (`touch`) and the rover's horn (`one`).
   valley that sound from where they stand: when something is moved or added in `valley_scatter.gd`, move it there too.
 - Hear or measure a place's real mix without a sound card: `tools/sound/record_scenes.gd` with `--write-movie`.
 - Left and right: AudioStreamPlayer2D on Master works in the web build; buses and effects still silence it.
+- In the browser Version 3 has its own player, `pixel/play/v3_web_sound.gd` (12-30). Godot's web build cannot loop inside the
+  page: every loop end copied the whole sound again as stereo at the browser's rate (139 MB in 45 s with the new loops, 31 MB with
+  the old) and restarted it from where it was first begun. Ours holds one mono copy per sound, about 3 to 6 MB open at a time.
+  Desktop, tests and recordings still use the engine's mixer. Check in a browser console: `hcSnd.stat()`.
 - `PixelSound.SKIP` and the "Web Pixel" exclude filter in export_presets.cfg name the same unused Version 2 sounds.
 - For a settings page: `play.sound.level` (all of it) and `play.sound.life.ui_level` (buttons).
 - Test: `tests/v3_sound_test.gd`.
