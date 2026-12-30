@@ -1,12 +1,18 @@
 class_name V3Welcome
 extends CanvasLayer
-## Start screen, first minutes, settings and help (12-29, "Welcome new players"; Grigor picked the start screen "From
-## above" on a card, 16:22Z: "The whole valley from high up; Start sweeps you down to your captain").
+## Start screen, first minutes, settings and help (12-29, "Welcome new players"). The start screen is a movie poster:
+## Grigor 12-30 16:54Z "I want the main screen when starting the game to be the captain in the middle and the squad in the
+## background like a movie poster. Loading screens to be like scenic image of the environment that is being loaded."
 ##
-## THE OPENING VIEW IS ONE FILE: pixel/ui/start/opening.json (which picture, where its camera stood, its scale, which spot
+## THE POSTER is pixel/ui/start/poster.webp (upright) and poster_wide.webp (sideways), any size of that shape; HEAD says how
+## far down the captain's head starts, so the title never covers it. The page shows the same picture while the game loads
+## (tools/poster_page.py puts it there) and lets go when this one is drawn. SCENES are the pictures of places for the few
+## moments a place has to load. After START the poster fades into the view from above, which sweeps down to him.
+##
+## THE VIEW FROM ABOVE IS ONE FILE: pixel/ui/start/opening.json (which picture, where its camera stood, its scale, which spot
 ## is in the middle). Any picture taken with the game's own camera angle works: swap the file, nothing here changes.
 ##
-## Title: the picture covers the screen, the live land loads unseen under it (nothing 3D is drawn then: the phone stays
+## Title: the poster covers the screen, the live land loads unseen under it (nothing 3D is drawn then: the phone stays
 ## cool), nobody can be hurt, the clock stands still and a new game isn't saved until he presses START. START: the
 ## picture closes in on the captain, at LIVE_M metres of view the live land fades in at the same scale, down to the
 ## game's own 50 m.
@@ -18,6 +24,10 @@ extends CanvasLayer
 ## Scripted tests, photo links (at=, t=, fly= ...) skip all of it unless the link has welcome=1; welcome=0 = never.
 
 const OPENING := "res://pixel/ui/start/opening.json"
+const POSTER := "res://pixel/ui/start/poster%s.webp"
+const HEAD := 0.30                 # the captain's hair starts this far down the upright poster
+const POSTER_FADE := 0.8           # s: poster (or a place's picture) into the game
+const SCENES := {"halden": ["res://pixel/ui/start/load_halden%s.webp", "Halden Flats", "Early morning"]}   # place -> picture, name, line
 const CFG := "user://v3_settings.cfg"
 const LIVE_M := 110.0              # metres of screen height where the live land takes over from the picture
 const FADE_M := 82.0               # ... and where the picture is gone
@@ -41,7 +51,7 @@ static var _idle0 := -1.0
 var main: Node3D
 var hud
 var help                            # the moving help pictures (v3_help.gd)
-var phase := "off"                  # title | sweep | off
+var phase := "off"                  # title | sweep | loading | off
 var sheet := ""                     # "" | settings | help | sure
 var step := "done"
 var have := {}                      # button id -> true
@@ -51,7 +61,12 @@ var _phase_t := 0.0
 var _step_t := 0.0
 var _free_t := 0.0
 var _o := {}
-var _tex: Texture2D
+var _tex: Texture2D                 # the view from above
+var _poster: Texture2D              # the poster, or a place's picture while it loads
+var _poster_wide := false
+var _scene := ""                    # place whose picture is up instead of the poster
+var _load_n := -1                   # frames drawn since the loading picture came up
+var _frames := 0
 var _pic: Control
 var _cv: Control
 var _clip: Control                  # the open sheet's body: cuts what scrolls out of it
@@ -158,6 +173,7 @@ func setup(m: Node3D, fresh: bool, tree: SceneTree, asked: Dictionary) -> void:
 	if wanted(asked, tree):
 		if go_now:
 			go_now = false
+			_scene = "halden"
 			_title()
 			_go()
 		else:
@@ -207,9 +223,7 @@ func _title() -> void:
 	phase = "title"
 	_phase_t = 0.0
 	_o = JSON.parse_string(FileAccess.get_file_as_string(OPENING))
-	_tex = load(String(_o["picture"]))
 	_pic.visible = true
-	_pic_a = 1.0
 	hud.visible = false
 	_hid = true
 	_time_was = main.time_run
@@ -233,6 +247,8 @@ func _go() -> void:
 	phase = "sweep"
 	_phase_t = 0.0
 	sheet = ""
+	_tex = load(String(_o["picture"]))
+	_pic_a = 1.0
 	_view_c = _pic_c()
 	_view_h = _title_h()
 	_from_c = _view_c
@@ -245,12 +261,16 @@ func _go() -> void:
 		main.rig.zoom_max = LIVE_M
 		main.rig._goal = LIVE_M
 		main.rig.snap()
+	else:
+		_tex = null                        # the poster fades straight into where he is
 
 
 func _end_sweep() -> void:
 	phase = "off"
 	_pic.visible = false
-	_tex = null                            # the picture's memory goes back
+	_tex = null                            # the pictures' memory goes back
+	_poster = null
+	_scene = ""
 	if _live:
 		main.rig.size = GAME_M
 		main.rig._goal = GAME_M
@@ -301,11 +321,8 @@ func _sweep(delta: float) -> void:
 	_phase_t += delta
 	var cam: Camera3D = main.rig.camera
 	if not _live:
-		# he is somewhere the picture doesn't show (the forest, in the air): close in a little and dissolve
-		var k0 := clampf(_phase_t / 1.6, 0.0, 1.0)
-		_view_h = lerpf(_from_h, _from_h * 0.72, ease(k0, 1.6))
-		_pic_a = 1.0 - smoothstep(0.35, 1.0, k0)
-		if k0 >= 1.0:
+		# he is somewhere the view from above doesn't show (the forest, in the air): the poster fades into the live land
+		if _phase_t >= POSTER_FADE:
 			_end_sweep()
 		return
 	if _phase_t < SWEEP_A:
@@ -342,6 +359,9 @@ var _play_t := 0.0
 func _process(delta: float) -> void:
 	delta /= maxf(Engine.time_scale, 0.01)
 	_t += delta
+	_frames += 1
+	if _frames == 3 and OS.has_feature("web"):
+		JavaScriptBridge.eval("window.hcPosterGone && window.hcPosterGone()", true)      # the page's own poster lets go
 	if phase == "off":
 		_play_t += delta
 		if _play_t > BUTTONS_BY and have.size() < BUTTONS.size():
@@ -351,8 +371,6 @@ func _process(delta: float) -> void:
 		"title":
 			_phase_t += delta
 			hud._measure()                 # the HUD is off: keep the point size right
-			_view_h = _title_h()
-			_view_c = _pic_c()
 			# after the land under it has been drawn once, nothing 3D is drawn until START
 			if _phase_t > 3.0 and not get_viewport().disable_3d:
 				get_viewport().disable_3d = true
@@ -360,6 +378,12 @@ func _process(delta: float) -> void:
 		"sweep":
 			_sweep(delta)
 			_pic.queue_redraw()
+		"loading":
+			# the picture has to be on the screen before the valley is built again: nothing is drawn while that runs
+			_pic.queue_redraw()
+			_load_n += 1
+			if _load_n == 4:
+				main.play.press("new_game")
 		_:
 			if _hid and main.play != null and not main.play.photo:     # only what this screen hid: the plan map and link hud=0 hide it too
 				_hid = false
@@ -694,8 +718,14 @@ func _tap(id: String) -> void:
 			close()
 		"over":
 			go_now = true
+			sheet = ""
+			_scene = "halden"                  # a new game starts there
+			_poster = null
+			_pic.visible = true
+			hud.visible = false
+			phase = "loading"
+			_load_n = 0
 			get_viewport().disable_3d = false
-			main.play.press("new_game")
 		"stuck":
 			unstick()
 
@@ -759,7 +789,7 @@ func _up(i: int, p: Vector2) -> void:
 	_finger = -999
 	var id := _press
 	_press = ""
-	if _dragged and sheet != "" or phase == "sweep":
+	if _dragged and sheet != "" or phase in ["sweep", "loading"]:
 		return
 	if id != "" and _hit(p) == id:
 		_tap(id)
@@ -785,18 +815,56 @@ func _tint() -> Color:
 	return dusk.lerp(night, (h - 19.0) / 2.0)
 
 
-func _draw_pic() -> void:
-	if _tex == null or _pic_a <= 0.0:
-		return
+func _is_wide() -> bool:
 	var vs := _vs()
-	var k := vs.y / _view_h
-	var c0 := _pic_c()
-	var sz := _pic_size() * k
-	var mid := vs * 0.5 + Vector2(c0.x - _view_c.x, _view_c.y - c0.y) * k
-	var t := _tint()
-	if _pic_a >= 1.0:
-		_pic.draw_rect(Rect2(Vector2.ZERO, vs), Color("b5643c") * Color(t.r, t.g, t.b))
-	_pic.draw_texture_rect(_tex, Rect2(mid - sz * 0.5, sz), false, Color(t.r, t.g, t.b, _pic_a))
+	return vs.x > vs.y * 1.1
+
+
+## where a poster stands: it covers the screen; upright it slides up when the screen is short, so the captain's head stays
+## clear of the title (tools/poster_page.py does the same sum for the page)
+static func poster_rect(vs: Vector2, sz: Vector2, pt: float, scene: bool) -> Rect2:
+	var k := maxf(vs.x / sz.x, vs.y / sz.y)
+	var s := sz * k
+	var y := (vs.y - s.y) * 0.15
+	if scene:
+		y = (vs.y - s.y) * 0.6
+	elif vs.x <= vs.y * 1.1:
+		y = clampf(title_low(vs, pt) + pt * 14 - HEAD * s.y, vs.y - s.y, 0.0)
+	return Rect2(Vector2((vs.x - s.x) * 0.5, y), s)
+
+
+## the upright title's type size, and where its second line ends
+static func title_size(vs: Vector2, pt: float) -> float:
+	return minf(pt * 52, (vs.x - pt * 48) / 6.4)
+
+
+static func title_low(vs: Vector2, pt: float) -> float:
+	return pt * 34 + title_size(vs, pt) * 1.94
+
+
+func _draw_pic() -> void:
+	var vs := _vs()
+	var pa := 1.0 if phase != "sweep" else 1.0 - smoothstep(0.0, 1.0, _phase_t / POSTER_FADE)
+	if _tex != null and _pic_a > 0.0:
+		var k := vs.y / _view_h
+		var c0 := _pic_c()
+		var sz := _pic_size() * k
+		var mid := vs * 0.5 + Vector2(c0.x - _view_c.x, _view_c.y - c0.y) * k
+		var t := _tint()
+		if _pic_a >= 1.0:
+			_pic.draw_rect(Rect2(Vector2.ZERO, vs), Color("b5643c") * Color(t.r, t.g, t.b))
+		_pic.draw_texture_rect(_tex, Rect2(mid - sz * 0.5, sz), false, Color(t.r, t.g, t.b, _pic_a))
+	if pa <= 0.0:
+		return
+	if _poster == null or _poster_wide != _is_wide():       # turned on its side: the other picture
+		_poster_wide = _is_wide()
+		_poster = load(String(SCENES[_scene][0] if _scene != "" else POSTER) % ("_wide" if _poster_wide else ""))
+	var r := poster_rect(vs, _poster.get_size(), V3Style.unit, _scene != "")
+	if phase == "sweep":                                     # it opens a little as it goes
+		var g := 1.0 + 0.06 * smoothstep(0.0, 1.0, _phase_t / POSTER_FADE)
+		r = Rect2(vs * 0.5 + (r.position - vs * 0.5) * g, r.size * g)
+	_pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if pa >= 1.0 else CanvasItem.TEXTURE_FILTER_LINEAR
+	_pic.draw_texture_rect(_poster, r, false, Color(1, 1, 1, pa))
 
 
 func _shade(r: Rect2, top: Color, bottom: Color) -> void:
@@ -808,7 +876,9 @@ func _draw_ui() -> void:
 	_hits.clear()
 	_on = _cv
 	_clip.visible = _sheet_t > 0.0
-	if phase == "title" or phase == "sweep":
+	if _scene != "" and phase != "off":
+		_draw_scene()
+	elif phase == "title" or phase == "sweep":
 		_draw_title()
 	elif phase == "off":
 		_draw_tip()
@@ -850,36 +920,69 @@ func _draw_title() -> void:
 		if al <= 0.0:
 			return
 	c.modulate.a = 1.0
-	var dark := Color(0.078, 0.078, 0.094, 0.80 * al)
-	var clear := Color(0.078, 0.078, 0.094, 0.0)
-	_shade(Rect2(0, 0, vs.x, vs.y * 0.32), dark, clear)
-	_shade(Rect2(0, vs.y * 0.6, vs.x, vs.y * 0.4), clear, dark)
-	var wide := vs.x > vs.y * 1.1
+	var dark := Color(0.028, 0.035, 0.071, 0.60 * al)
+	var clear := Color(0.028, 0.035, 0.071, 0.0)
+	_shade(Rect2(0, 0, vs.x, vs.y * 0.30), dark, clear)
+	var wide := _is_wide()
 	var m := pt * 24
-	var top: float = hud.safe_top + pt * (26 if not wide else 12)
-	var fs := int(round(minf(pt * 46, (vs.x - m * 2) / 6.4) if not wide else pt * 34))
-	var f := V3Style.font(600, 122.0, fs * 0.05)
+	var fs := int(round(title_size(vs, pt) if not wide else pt * 34))
+	var f := V3Style.font(700, 118.0, fs * 0.05)
 	var col := V3Style.a(V3Style.DAY_TEXT, al)
 	if wide:
-		c.draw_string(f, Vector2(m, top + fs), "HUMAN CITIZEN", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		_shade(Rect2(0, vs.y * 0.6, vs.x, vs.y * 0.4), clear, dark)
+		c.draw_string(f, Vector2(m, hud.safe_top + pt * 12 + fs), "HUMAN CITIZEN", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	else:
-		c.draw_string(f, Vector2(m, top + fs), "HUMAN", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-		c.draw_string(f, Vector2(m, top + fs * 1.98), "CITIZEN", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		for i in 2:
+			var word: String = ["HUMAN", "CITIZEN"][i]
+			var ww := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x - fs * 0.05
+			c.draw_string(f, Vector2((vs.x - ww) * 0.5, pt * 34 + fs * (1.0 + 0.94 * i)), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	if phase == "sweep":
 		return
-	var w := minf(vs.x - m * 2, pt * 380)
-	var bot: float = vs.y - hud.safe_bottom - pt * (18 if not wide else 4)
-	var bh := pt * 50
-	var gap := pt * 10
-	var y1 := bot - bh
-	var half := (w - gap) * 0.5
-	if _new:
-		_button(Rect2(m, y1 - gap - pt * 60, w, pt * 60), "go", "Start", "", true)
-		_button(Rect2(m, y1, half, bh), "help", "How to play")
-	else:
-		_button(Rect2(m, y1 - gap - pt * 60, w, pt * 60), "go", "Continue", "%s, day %d" % [main.place_name(), main.play.day], true)
-		_button(Rect2(m, y1, half, bh), "sure", "Start over")
-	_button(Rect2(m + half + gap, y1, half, bh), "settings", "Settings")
+	# START in the middle under him (on the left when the phone lies on its side), two quiet words below it
+	var w := minf(vs.x - m * 2, pt * 236)
+	var x := m if wide else (vs.x - w) * 0.5
+	var bot: float = vs.y - hud.safe_bottom - pt * (16 if not wide else 0)
+	var y1 := bot - pt * 44
+	var note := "" if _new else "%s, day %d" % [main.place_name(), main.play.day]
+	var bh := pt * (56 if note == "" else 66)
+	_pill(Rect2(x, y1 - pt * 6 - bh, w, bh), "go", "Start" if _new else "Continue", note)
+	var half := w * 0.5
+	_word(Rect2(x, y1, half, pt * 44), "help" if _new else "sure", "How to play" if _new else "Start over")
+	_word(Rect2(x + half, y1, half, pt * 44), "settings", "Settings")
+
+
+func _pill(r: Rect2, id: String, label: String, note: String) -> void:
+	var pt := V3Style.unit
+	_on.draw_style_box(V3Style.box(V3Style.a(V3Style.GLASS if _press == id else V3Style.SMOKE, 0.78), V3Style.a(V3Style.DAY_TEXT, 0.75), 28), r)
+	var up := pt * 9 if note != "" else 0.0
+	var fs := V3Style.pt(V3Style.size_of(20))
+	var lw := V3Style.caps_width(label, 20, 700)
+	V3Style.caps(_on, Vector2(r.get_center().x - lw * 0.5, r.get_center().y + fs * 0.36 - up), label, 20, V3Style.DAY_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+	if note != "":
+		var nw := V3Style.text_size(note, 13, 500).x
+		V3Style.text(_on, Vector2(r.get_center().x - nw * 0.5, r.get_center().y + pt * 21), note, 13, V3Style.a(V3Style.DAY_TEXT, 0.85), HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+	_hits.append([r, id])
+
+
+func _word(r: Rect2, id: String, label: String) -> void:
+	var w := V3Style.text_size(label, 14, 500).x
+	var at := Vector2(r.get_center().x - w * 0.5, r.get_center().y + V3Style.pt(V3Style.size_of(14)) * 0.36)
+	V3Style.text(_on, at + Vector2(0, V3Style.unit), label, 14, Color(0, 0, 0, 0.6), HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+	V3Style.text(_on, at, label, 14, V3Style.AMBER if _press == id else V3Style.DAY_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+	_hits.append([r, id])
+
+
+## a place's picture while it loads: its name and one line, bottom left
+func _draw_scene() -> void:
+	var vs := _vs()
+	var pt := V3Style.unit
+	var al := 1.0 if phase == "loading" else clampf(1.0 - _phase_t / 0.45, 0.0, 1.0)
+	if al <= 0.0:
+		return
+	_shade(Rect2(0, vs.y * 0.7, vs.x, vs.y * 0.3), Color(0.028, 0.035, 0.071, 0.0), Color(0.028, 0.035, 0.071, 0.7 * al))
+	var at := Vector2(pt * 28, vs.y - hud.safe_bottom - pt * 40)
+	V3Style.text(_cv, at, SCENES[_scene][1], 22, V3Style.a(V3Style.DAY_TEXT, al), HORIZONTAL_ALIGNMENT_LEFT, -1, 650)
+	V3Style.text(_cv, at + Vector2(0, pt * 22), SCENES[_scene][2], 14, V3Style.a(V3Style.DAY_TEXT, 0.85 * al), HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
 
 
 ## one short line at the bottom with a finger showing the touch; gone once he has done it
