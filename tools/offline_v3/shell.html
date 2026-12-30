@@ -11,16 +11,18 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Citizen V3">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="theme-color" content="#16140f">
+<meta name="theme-color" content="#2c1e42">
 <script>try{var __as=navigator.audioSession;if(__as){__as.type='ambient';['pointerdown','touchend','keydown'].forEach(function(e){addEventListener(e,function(){try{__as.type='ambient'}catch(x){}},true)})}}catch(e){}
 // the world is drawn at ~250 art pixels down the screen whatever the screen: a 3x canvas only costs memory (dpr=3 keeps it)
 try{if((window.devicePixelRatio||1)>2&&!/[?&]dpr=3/.test(location.search))Object.defineProperty(window,'devicePixelRatio',{get:function(){return 2},configurable:true})}catch(e){}</script>
 <style>
 html,body,#canvas{margin:0;padding:0;border:0}
-body{color:#efe6d4;background:#16140f;overflow:hidden;touch-action:none}
+body{color:#efe6d4;background:#2c1e42;overflow:hidden;touch-action:none}
 #canvas{display:block}#canvas:focus{outline:none}
-#hcv3-gate{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;box-sizing:border-box;text-align:center;background:#16140f;font:16px/1.45 -apple-system,system-ui,sans-serif}
-#hcv3-gate img{width:84px;height:84px;border-radius:19px}
+#hcv3-gate{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:28px 28px 112px;box-sizing:border-box;text-align:center;background:linear-gradient(rgba(20,10,18,0) 35%,rgba(20,10,18,.9) 72%);font:16px/1.45 -apple-system,system-ui,sans-serif}
+#hcv3-title:empty{display:none}
+#hcv3-gate.dark{padding-bottom:64px;background:linear-gradient(rgba(20,10,18,.1) 20%,rgba(20,10,18,.93) 52%)}
+body:not(.hcv3-go) #hcp i{display:none!important}
 #hcv3-title{font-size:21px;font-weight:650}
 #hcv3-text{max-width:320px;opacity:.85;font-variant-numeric:tabular-nums}
 #hcv3-steps{display:none;text-align:left;margin:4px 0;padding:14px 18px 14px 36px;border:1px solid rgba(240,230,210,.25);border-radius:12px;line-height:1.9}
@@ -41,9 +43,9 @@ body{color:#efe6d4;background:#16140f;overflow:hidden;touch-action:none}
 </head>
 <body>
 <canvas id="canvas">Your browser does not support the canvas tag.</canvas>
+<!--POSTER-->
 <div id="hcv3-gate">
- <img src="index.apple-touch-icon.png" alt="">
- <div id="hcv3-title">Human Citizen V3</div>
+ <div id="hcv3-title"></div>
  <div id="hcv3-text">Opening...</div>
  <ol id="hcv3-steps">
   <li>Tap Share <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg> in Safari</li>

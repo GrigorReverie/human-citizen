@@ -20,7 +20,7 @@
   function toast(t, ms, tap) { const n = $('hcv3-toast'); n.textContent = t; n.classList.add('on'); n.classList.toggle('tap', !!tap); n.onclick = tap || null; clearTimeout(toast.t); if (ms) toast.t = setTimeout(() => n.classList.remove('on', 'tap'), ms); }
   const when = (m) => { try { return new Date(m.built).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return m.built; } };
   function status(t) { L.status = t; $('hcv3-ver').textContent = t; }   // also always readable at the foot of the NOTE sheet
-  function screen(title, text, share) { $('hcv3-gate').style.display = 'flex'; $('hcv3-title').textContent = title; $('hcv3-text').textContent = text; $('hcv3-steps').style.display = share ? 'block' : 'none'; }
+  function screen(title, text, share) { $('hcv3-gate').style.display = 'flex'; $('hcv3-gate').classList.toggle('dark', !!share); $('hcv3-title').textContent = title; $('hcv3-text').textContent = text; $('hcv3-steps').style.display = share ? 'block' : 'none'; }
   function bar(f) { $('hcv3-bar').style.display = f == null ? 'none' : 'block'; if (f != null) $('hcv3-fill').style.width = Math.round(100 * f) + '%'; }
   function button(id, text, fn) { const b = $(id); b.style.display = fn ? 'block' : 'none'; b.textContent = text || ''; b.onclick = fn || null; }
 
@@ -80,7 +80,7 @@
     const app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
     if (!ios || app) return Promise.resolve();
     return new Promise((ok) => {
-      screen('Human Citizen V3', 'Put it on your home screen, then open it from there once while you are online.', true);
+      screen('', 'Put it on your home screen, then open it from there once while you are online.', true);
       button('hcv3-b1', 'PLAY IN THIS TAB INSTEAD', () => { button('hcv3-b1'); ok(); });
     });
   }
@@ -93,7 +93,7 @@
       if (tried && tried.version === saved.version && before && before.version !== saved.version && !(await missing(before, cache)).length) {
         screen('The new version did not start', 'Last time, the version of ' + when(saved) + ' was closed before it started. The earlier one is still on this phone.');
         const back = await new Promise((ok) => { button('hcv3-b1', 'PLAY THE EARLIER VERSION', () => ok(true)); button('hcv3-b2', 'TRY THE NEW ONE AGAIN', () => ok(false)); });
-        button('hcv3-b1'); button('hcv3-b2'); screen('Human Citizen V3', 'Opening...');
+        button('hcv3-b1'); button('hcv3-b2'); screen('', 'Opening...');
         if (back) { L.shell = await Promise.race([shell(), wait(2500).then(() => false)]); track('from', 'earlier'); return { m: before, cache, fresh: false, earlier: true }; }
       }
       L.shell = await Promise.race([shell(), wait(2500).then(() => false)]); track('from', 'phone'); return { m: saved, cache, fresh: false };
@@ -102,7 +102,7 @@
     for (;;) {
       let m = null;
       button('hcv3-b1');
-      screen('Human Citizen V3', 'Getting ready...');
+      screen('', 'Getting ready...');
       try {
         L.shell = await shell();
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then((p) => track('persist', p), () => {});
@@ -194,15 +194,17 @@
     L.version = m.version; L.build = m.build;
     const js = await new Response(stream(cache, m.js.parts)).blob();   // the engine script always belongs to the saved engine
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = URL.createObjectURL(new Blob([js], { type: 'text/javascript' })); s.onload = ok; s.onerror = no; document.body.appendChild(s); });
-    screen('Human Citizen V3', 'Starting the version of ' + when(m) + '...'); bar(null); button('hcv3-b1');
+    screen('', 'Starting the version of ' + when(m) + '...'); bar(null); button('hcv3-b1'); document.body.classList.add('hcv3-go');   // the poster's own line moves from here on
     const cfg = { args: [], canvasResizePolicy: 2, emscriptenPoolSize: 8, ensureCrossOriginIsolationHeaders: false, executable: 'index', experimentalVK: false,
       fileSizes: { 'index.pck': m.pck.size, 'index.wasm': m.wasm.size }, focusCanvas: true, gdextensionLibs: [], godotPoolSize: 4 };
     if (!earlier) await write(cache, TRYING, { version: m.version });
     window.engine = new Engine(cfg);   // the game's own scripts look for "engine"
     const lacks = Engine.getMissingFeatures({ threads: false });
     if (lacks.length) { screen('The game cannot run here', lacks.join(', ')); return; }
-    await window.engine.startGame({ onProgress: (a, b) => { if (b > 0) bar(Math.min(1, a / b)); } });
+    await window.engine.startGame({});
     $('hcv3-gate').style.display = 'none';
+    // The poster stays until the game has drawn its own. A saved version from before the poster never says so.
+    if (window.hcPosterGone) { if (m.poster) window.hcPosterStarted(); else window.hcPosterGone(); }
     L.saved = !!L.shell && !(await missing(m, cache)).length;
     track('started', true);
     if (!earlier) setTimeout(() => cache.delete(TRYING), 4000);   // it runs, and still does a few seconds later
