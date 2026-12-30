@@ -61,6 +61,8 @@ var hud: CanvasLayer                 # the V3 interface (pixel/ui/v3_hud.gd)
 var ctl: V3Controls                  # stick or tap-to-go, altitude buttons or slider (Grigor 12-20 19:59Z)
 var fly_zoom := 1.0                  # pinch in flight (Grigor 12-20 21:35Z "zoom in and out when I fly too"): x on the flight view
 const FLY_ZOOM_MIN := 0.3
+const HOVER_GEAR_DOWN := 0.75             # x hover top speed with her legs down (Mule 30 m/s, Brask 45)
+const HOVER_GEAR_UP := 1.6                # legs up (Mule 64 m/s, Brask 96)
 const FLY_TOP := 230.0                     # m/s, FLIGHT top speed (Grigor 12-25 23:37Z; was 140)
 const FLY_CEIL := 1200.0                   # m over the ground in FLIGHT (was 400 for both)
 const HOVER_CEIL := 400.0
@@ -1078,15 +1080,17 @@ func _gear_and_pods(dt: float) -> void:
 		return
 	if not _landing and not steps:
 		_gear_up = flight.alt >= ALIGN_ALT or (_gear_up and flight.alt >= GEAR_MIN)
-	if steps and not _gear_up and not _gear_nag and core.speed() > 45.0:
+	if steps and not _gear_up and not _gear_nag and core.mode == "hover" and core.speed() > core.htop() * 0.9 and flight.alt >= GEAR_MIN:
 		_gear_nag = true
-		hud.say(ship, "Ines", "Gear's still down, Captain. She's dragging her legs.", 4.0)
+		hud.say(ship, "Ines", "Gear's still down, Captain. Fold her legs and she'll go faster.", 4.0)
 	var goal := 1.0 if _gear_up else 0.0
 	if opts.get("gear", "1") == "0":
 		goal = 0.0
 	if goal > ship.gear and flight.alt < GEAR_MIN - 0.01:
 		goal = ship.gear
 	ship.gear = move_toward(ship.gear, goal, dt / GEAR_TIME)
+	# Grigor NOTE 12-30 r1798609847216: in HOVER, legs down she stays careful, legs up she can go much faster
+	core.hover_scale = lerpf(HOVER_GEAR_DOWN, HOVER_GEAR_UP, ship.gear)
 	ship.set_tilt_goal(core.pods())
 
 
@@ -2223,6 +2227,14 @@ func walk_to_spot(at: Vector3, outside: bool) -> Array:
 	return out
 
 
+func _deck_clear(a: Vector3, b: Vector3) -> bool:
+	var n := maxi(1, ceili(Vector2(b.x - a.x, b.z - a.z).length() / 0.1))
+	for i in range(1, n + 1):
+		if _solid(a.lerp(b, float(i) / n)):
+			return false
+	return true
+
+
 ## a tap on the screen while he stands inside her (V3Controls.goto_screen asks first; true = handled here). A tap on
 ## her deck means the deck, not the ground under it; a tap on the land outside walks him down her aisle and the ramp, then
 ## on to the spot. Her walls and hull = no walk out by mistake
@@ -2235,11 +2247,14 @@ func ship_tap(sp: Vector2) -> bool:
 		return false
 	var deck := o + d * ((_ship_at.y + sk.floor_y - o.y) / d.y)
 	if in_ship(deck) in ["hold", "cabin"]:
-		if walker().clear(captain.position, deck):
-			ctl.goto = deck
-			return true
-		if walk_open(deck):
-			walk_steps(walk_to_spot(Vector3(deck.x - _ship_at.x, 0, deck.z - _ship_at.z), false), "Walking")
+		# (her aisle is narrower than the way-finder's half-metre cells can tell: her own rooms, her own way)
+		var at := Vector3(deck.x - _ship_at.x, 0, deck.z - _ship_at.z)
+		if _deck_clear(captain.position, deck):
+			walk_steps([{"k": "walk", "to": deck, "spd": 2.3}], "Walking")
+		else:
+			if _solid(deck):
+				at.z = -0.68 if at.x > 2.0 else 0.0          # on a seat, a bunk, the crates: as near as her aisle goes
+			walk_steps(walk_to_spot(at, false), "Walking")
 		return true
 	var out = ctl.ground_hit(sp)
 	if out == null or in_ship(out) in ["hold", "cabin"] or _solid(out) or _solid(deck):

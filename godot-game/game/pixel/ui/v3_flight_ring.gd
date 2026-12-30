@@ -57,7 +57,37 @@ func _on() -> bool:
 	return true
 
 
+## FLY BY THE MOMENT (Grigor 12-30 "thinner and less visible isn't the only solution. Think ... what I'm trying to
+## achieve"): each part shows when it answers a question he has right then, and is gone otherwise.
+## - which way she points / her nose: the compass and pitch rings, only while a finger is on a stick (or she is
+##   handing over between HOVER and FLIGHT), fading out 1.2 s after he lets go
+## - where she comes down: the spot under her and the line to it only when she is low (under ~30 m), a small spot that
+##   opens to her own size in the last few metres, where the size matters
+## - height and speed: always, small
+var steer := 0.0
+var low := 0.0
+var _steer_hold := 0.0
+const SPOT_SMALL := 3.0          # m: the spot under her while she is up (her full size only in the last metres)
+const LOW_TOP := 30.0            # m: under this the ground spot and drop line come in
+
+
+func _moment(delta: float) -> void:
+	var core = main.get("core")
+	var hud = main.get("hud")
+	var busy: bool = hud != null and (hud.stick_on or hud.hstick_on) or core != null and (core.locked() or core.pilot)
+	if busy:
+		_steer_hold = 1.2
+	else:
+		_steer_hold = maxf(0.0, _steer_hold - delta)
+	steer = move_toward(steer, 1.0 if _steer_hold > 0.0 else 0.0, delta * (4.0 if _steer_hold > 0.0 else 1.6))
+	var alt := 999.0
+	if core != null:
+		alt = core.y - float(core.ground.call(core.pos.x, core.pos.y))
+	low = move_toward(low, clampf((LOW_TOP - alt) / 8.0, 0.0, 1.0), delta * 2.0)
+
+
 func _process(delta: float) -> void:
+	_moment(delta)
 	alpha = move_toward(alpha, 1.0 if _on() else 0.0, delta * 2.5)
 	visible = alpha > 0.01
 	if visible and main.get("core") != null and main.get("ship") != null:
@@ -141,7 +171,7 @@ func _draw() -> void:
 	var core: FlightCore = main.core
 	var R := ring_r()
 	var c := centre()
-	var a := alpha
+	var a := alpha * steer
 	var T := V3Style.TEXT
 	var P := V3Style.TEAL.lightened(0.45)
 	var Y := V3Style.AMBER
@@ -206,6 +236,7 @@ func _draw() -> void:
 		tk += 5.0
 	var tp := deg_to_rad(pd)
 	_label(_scr(c + (n3 * cos(tp) + Vector3.UP * sin(tp)) * pr * 0.66), "%+d°" % roundi(pd), P, a, 9.5)
+	a = alpha
 	# --- where she is going (FLIGHT) or the ground under her (HOVER)
 	if core.mode == "flight" or core.ho_dir > 0:
 		_draw_path(core, c + n3 * R * 0.45, a, lw)
@@ -368,7 +399,7 @@ func look_ahead() -> void:
 	var dt := secs / STEPS_N
 	var pts := [p]
 	var clr := [99.0]
-	var low := INF
+	var lowc := INF
 	var li := 0
 	var hit := -1
 	for i in STEPS_N:
@@ -385,13 +416,13 @@ func look_ahead() -> void:
 			break
 		pts.append(p)
 		clr.append(c)
-		if c < low and i > 1:
-			low = c
+		if c < lowc and i > 1:
+			lowc = c
 			li = i + 1
 	if hit >= 0:
 		path = {"pts": pts, "clr": clr, "kind": "hit", "t": hit * dt, "m": 0.0, "i": hit}
 	else:
-		path = {"pts": pts, "clr": clr, "kind": "close" if low < CLOSE_M else "clear", "t": li * dt, "m": low, "i": li}
+		path = {"pts": pts, "clr": clr, "kind": "close" if lowc < CLOSE_M else "clear", "t": li * dt, "m": lowc, "i": li}
 
 
 func _draw_path(core: FlightCore, from: Vector3, a: float, lw: float) -> void:
@@ -572,8 +603,9 @@ func _draw_drop(core: FlightCore, a: float, lw: float) -> void:
 		_spot_t = 0.25
 		var chk: Dictionary = main.play.land_check(core.pos)
 		spot_why = "" if chk["ok"] else String(chk.get("why", "not here"))
-	if alt < 3.0:
+	if alt < 3.0 or low <= 0.01:
 		return
+	a *= low
 	var col := _spot_col()
 	var gp := Vector3(core.pos.x, g, core.pos.y)
 	var s1 := _scr(gp)
@@ -593,9 +625,9 @@ func _draw_drop(core: FlightCore, a: float, lw: float) -> void:
 	var x := V3Style.pt(5)
 	_seg(s1 - Vector2(x, 0), s1 + Vector2(x, 0), V3Style.a(col, 0.8 * a), lw * 1.2)
 	_seg(s1 - Vector2(0, x * 0.6), s1 + Vector2(0, x * 0.6), V3Style.a(col, 0.8 * a), lw * 1.2)
-	if _safe().has_point(s1):
-		var low := s1 + Vector2(0, _spot_r() * 0.574 * _vs().y / maxf(_cam().size, 1.0))      # the ring's near edge (the camera looks down 35 deg)
-		_plate(low + Vector2(0, V3Style.pt(15)), "CLEAR TO LAND" if spot_why == "" else spot_why.to_upper(), col, a)
+	if _safe().has_point(s1) and alt < 20.0:
+		var lowp := s1 + Vector2(0, _spot_r() * 0.574 * _vs().y / maxf(_cam().size, 1.0))      # the ring's near edge (the camera looks down 35 deg)
+		_plate(lowp + Vector2(0, V3Style.pt(15)), "CLEAR TO LAND" if spot_why == "" else spot_why.to_upper(), col, a)
 
 
 ## the ring on the ground is as big as she is
@@ -615,10 +647,10 @@ func _ground_marks() -> void:
 	var g: Callable = core.ground
 	var spd := core.speed()
 	var c := core.pos
-	var pr := _spot_r()
 	var alt := core.y - float(g.call(c.x, c.y))
-	var col := V3Style.a(_spot_col(), 0.55 * alpha * clampf(alt / 4.0, 0.0, 1.0))
-	var key := Vector4(c.x, c.y, snappedf(col.a, 0.1) + (10.0 if spot_why == "" else 0.0), spd)
+	var pr := lerpf(_spot_r(), SPOT_SMALL, clampf((alt - 3.0) / 6.0, 0.0, 1.0))   # her size only in the last metres
+	var col := V3Style.a(_spot_col(), 0.55 * alpha * low * clampf(alt / 4.0, 0.0, 1.0))
+	var key := Vector4(c.x, c.y, snappedf(col.a, 0.1) + (10.0 if spot_why == "" else 0.0) + snappedf(pr, 0.5) * 100.0, spd)
 	if _pad_key.x != INF and Vector2(key.x, key.y).distance_to(Vector2(_pad_key.x, _pad_key.y)) < 0.1 and key.z == _pad_key.z \
 			and (spd < 1.5) == (_pad_key.w < 1.5) and absf(spd - _pad_key.w) < 1.0:
 		return
