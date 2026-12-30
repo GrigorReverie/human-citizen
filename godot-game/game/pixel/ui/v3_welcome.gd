@@ -1,11 +1,12 @@
 class_name V3Welcome
 extends CanvasLayer
-## Start screen, first minutes, settings and help (12-29, "Welcome new players"). The start screen is a movie poster:
-## Grigor 12-30 16:54Z "I want the main screen when starting the game to be the captain in the middle and the squad in the
-## background like a movie poster. Loading screens to be like scenic image of the environment that is being loaded."
+## Start screen, first minutes, settings and help (12-29, "Welcome new players"). The start screen is a scenic
+## view, Halden Flats at sunset, no people: Grigor 12-30 22:33Z about the captain-and-squad poster before it "it looks kind
+## of bad ... they're using basically the 3D ... maybe just use a nice, similar to the loading screens where you have a view,
+## a scenic view. Just use those scenic views instead."
 ##
-## THE POSTER is pixel/ui/start/poster.webp (upright) and poster_wide.webp (sideways), any size of that shape; HEAD says how
-## far down the captain's head starts, so the title never covers it. The page shows the same picture while the game loads
+## THE POSTER (that view) is pixel/ui/start/poster.webp (upright) and poster_wide.webp (sideways), any size of that shape;
+## CLEAR says how far down the hills start, so the title never covers them. The page shows the same picture while the game loads
 ## (tools/poster_page.py puts it there) and lets go when this one is drawn. SCENES are the pictures of places for the few
 ## moments a place has to load. After START the poster fades into the view from above, which sweeps down to him.
 ##
@@ -25,7 +26,7 @@ extends CanvasLayer
 
 const OPENING := "res://pixel/ui/start/opening.json"
 const POSTER := "res://pixel/ui/start/poster%s.webp"
-const HEAD := 0.30                 # the captain's hair starts this far down the upright poster
+const CLEAR := 0.47                # the hills and the sun start this far down the upright poster
 const POSTER_FADE := 0.8           # s: poster (or a place's picture) into the game
 const SCENES := {"halden": ["res://pixel/ui/start/load_halden%s.webp", "Halden Flats", "Early morning"]}   # place -> picture, name, line
 const CFG := "user://v3_settings.cfg"
@@ -820,7 +821,7 @@ func _is_wide() -> bool:
 	return vs.x > vs.y * 1.1
 
 
-## where a poster stands: it covers the screen; upright it slides up when the screen is short, so the captain's head stays
+## where a poster stands: it covers the screen; upright it slides up when the screen is short, so the hills stay
 ## clear of the title (tools/poster_page.py does the same sum for the page)
 static func poster_rect(vs: Vector2, sz: Vector2, pt: float, scene: bool) -> Rect2:
 	var k := maxf(vs.x / sz.x, vs.y / sz.y)
@@ -829,7 +830,7 @@ static func poster_rect(vs: Vector2, sz: Vector2, pt: float, scene: bool) -> Rec
 	if scene:
 		y = (vs.y - s.y) * 0.6
 	elif vs.x <= vs.y * 1.1:
-		y = clampf(title_low(vs, pt) + pt * 14 - HEAD * s.y, vs.y - s.y, 0.0)
+		y = clampf(title_low(vs, pt) + pt * 14 - CLEAR * s.y, vs.y - s.y, 0.0)
 	return Rect2(Vector2((vs.x - s.x) * 0.5, y), s)
 
 
@@ -942,7 +943,7 @@ func _draw_title() -> void:
 			c.draw_string(f, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	if phase == "sweep":
 		return
-	# START in the middle under him (on the left when the phone lies on its side), two quiet words below it
+	# START in the middle (on the left when the phone lies on its side), two quiet words below it
 	var w := minf(vs.x - m * 2, pt * 236)
 	var x := m if wide else (vs.x - w) * 0.5
 	var bot: float = vs.y - hud.safe_bottom - pt * (16 if not wide else 0)
