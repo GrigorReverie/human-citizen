@@ -98,7 +98,7 @@ func _process(_d):
 			ok(hud.footprints().any(func(fp): return fp[0] == "talk"), "the window claims its space")
 			mark["ask"] = -1
 			for k in hud.talk.rows.size():
-				if String(hud.talk.rows[k][0]).begins_with("say:") or String(hud.talk.rows[k][0]).begins_with("ask:"):
+				if String(hud.talk.rows[k][0]).begins_with("say:") or String(hud.talk.rows[k][0]).begins_with("ask:") or String(hud.talk.rows[k][0]).begins_with("tale:"):
 					mark["ask"] = k
 					mark["line"] = String(hud.talk.rows[k][1])
 					break

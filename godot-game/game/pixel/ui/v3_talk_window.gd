@@ -2,7 +2,7 @@ class_name V3TalkWindow
 extends RefCounted
 ## The conversation window (Grigor 12-29 16:22Z picked "Faces": "Dark glass with a pixel portrait beside the words").
 ## A sheet of dark glass along the bottom: who speaks and their portrait, what they say, and up to four things he can
-## say back. One speaker at a time. Anyone may open it: Halden's people, the crew with an idea, a raider who sits down.
+## say back (five on a person's own page, V3Tales, when the phone stands up). One speaker at a time. Anyone may open it: Halden's people, the crew with an idea, a raider who sits down.
 ##
 ##   hud.talk.open(who, line, rows, opts)
 ##     who   {id, name, role, node (Node3D: the view moves to them, it closes when he walks off), kind "town"|"crew"|"foe"}
@@ -13,6 +13,7 @@ extends RefCounted
 ##           you:  [name, words, crew]     what was just said to them, small above their answer
 ##           chips: [[words, bad]]         what the last choice did
 ##           quick: true                   no letter by letter
+##           leave: Callable               what a tap outside does when no row is a goodbye (else the rows blink)
 ##           top_h: pt, top_draw: Callable(c, Rect2), top_tap: Callable(p) -> bool
 ##                                         a free strip above the speaker (the crew's five faces)
 ##   hud.talk.close(), .is_open(), .rect(), .row_rects(), signal chosen(id), signal closed
@@ -29,7 +30,8 @@ const FACE := 76.0
 const CREW_FACES := ["kaia", "rook", "mira", "odile", "sefu", "ama", "toby", "wenna"]      # v3_faces_crew.png, 40 x 40 each
 ## v3_faces_town.png, 84 x 84 each, 8 in a row (made by tools/v3_faces/folk.py; run it again when their clothes change)
 const TOWN_FACES := ["juno", "rhea", "ruk", "marlo", "nadia", "halvar", "senna", "wenna", "petr", "ama", "lio", "doran", "teodor", "saba",
-	"bex", "oren", "cass", "ivo", "tamsin", "gus", "yara", "kofi", "ansel", "miri", "toby", "lena", "niko"]
+	"bex", "oren", "cass", "ivo", "tamsin", "gus", "yara", "kofi", "ansel", "miri", "toby", "lena", "niko",
+	"brann", "vella", "dax", "runa", "emil", "suri", "jory", "kesh"]
 const SPEAK_CPS := 95.0
 
 var hud
@@ -48,6 +50,7 @@ var _rr: Array = []                # the rows' rects
 var _top_r := Rect2()
 var _said_n := 0                   # letters in the line
 var _nudge := 0.0
+var _tight := false
 
 static var _tex := {}
 
@@ -64,6 +67,12 @@ func rect() -> Rect2:
 	return _box if _open else Rect2()
 
 
+## how many replies fit without hiding the two of them
+func rows_max() -> int:
+	var vs: Vector2 = hud.vsize()
+	return 4 if vs.x > vs.y else 5
+
+
 func row_rects() -> Array:
 	return _rr if _open else []
 
@@ -74,7 +83,7 @@ func open(w: Dictionary, say: String, r: Array, o := {}) -> void:
 	_open = true
 	who = w
 	line = say
-	rows = r.slice(0, 4) if r.size() > 4 else r
+	rows = r.slice(0, 5) if r.size() > 5 else r
 	opts = o
 	t = 0.0
 	_pressed = -1
@@ -116,6 +125,8 @@ func tap(p: Vector2) -> void:
 		var l := leave_row()
 		if l >= 0:
 			pick(l)
+		elif opts.has("leave"):
+			(opts["leave"] as Callable).call()
 		else:
 			_nudge = 1.0              # someone waits for an answer: the rows blink once
 
@@ -149,7 +160,7 @@ func tick(delta: float) -> void:
 # ------------------------------------------------------------------ layout (only when something changed)
 func _fs(size_pt: float) -> int:
 	# 16 pt speech is this window's own size: between the system's 14 and 20, read at arm's length
-	return int(round(V3Style.pt(size_pt * V3Style.text_scale)))
+	return int(round(V3Style.pt(size_pt * (minf(1.0, V3Style.text_scale) if _tight else V3Style.text_scale))))
 
 
 static func wrap_words(f: Font, s: String, fs: int, width: float) -> PackedStringArray:
@@ -187,13 +198,16 @@ func layout() -> void:
 	_measure(vs, wide, 16.0)
 	if _box.size.y > vs.y - hud.safe_top - hud.safe_bottom - pt * 60.0:
 		_measure(vs, wide, 14.0)      # a lying phone and a long line: the next size down before anything is lost
+	if wide and _box.size.y > vs.y - hud.safe_top - hud.safe_bottom - pt * 24.0:
+		_measure(vs, wide, 14.0, true)      # still too long (bigger text on a lying phone): a wider sheet, plain size
 
 
-func _measure(vs: Vector2, wide: bool, say_pt: float) -> void:
+func _measure(vs: Vector2, wide: bool, say_pt: float, tight := false) -> void:
 	var pt := V3Style.unit
+	_tight = tight
 	var w := minf(vs.x - pt * 16, pt * (460.0 if wide else 560.0))
 	if wide:
-		w = minf(w, vs.x * 0.58)
+		w = minf(w, vs.x * 0.58) if not tight else minf(vs.x * 0.74, pt * 620.0)
 	var x := vs.x - w - pt * 8 if wide else (vs.x - w) * 0.5
 	var pad := pt * PAD
 	var f4 := V3Style.font(400, 100.0, 0.0)
