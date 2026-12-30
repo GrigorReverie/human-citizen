@@ -9,11 +9,15 @@ extends Node
 ## Links: wx=0 never; storm=0|1|2 start one now (light / heavy / blackout), stormt= seconds already run.
 
 const SPEED := 7.4                  # m/s the wall travels
-const AHEAD := 240.0                # m upwind of him it starts
+const AHEAD := 460.0                # m upwind of him it starts: about a minute in which the wind and the haze build up
+                                    # (Grigor 12-30: "The storm just started right away")
+const AHEAD_LINK := 240.0           # ... for links and tests with storm= (stormt counts from here)
+const AHEAD_ASK := 280.0            # ... asked for on the YOU page
 const LEVEL := [
 	{"name": "Light", "ext": 0.55, "cut": 0.45, "see": 20.0, "top": 26.0, "hold": 100.0, "wind": 0.7},
 	{"name": "Heavy", "ext": 1.0, "cut": 0.75, "see": 12.5, "top": 38.0, "hold": 150.0, "wind": 1.0},
 	{"name": "Blackout", "ext": 1.7, "cut": 0.89, "see": 7.5, "top": 46.0, "hold": 100.0, "wind": 1.1}]
+const LINE := 0.4                   # how strong the line round him is in thick dust
 const CLEAR_S := 25.0               # it thins out over this long
 const FIRST := Vector2(300, 480)    # s of play before the first one
 const GAP := Vector2(720, 1200)     # s between them
@@ -34,6 +38,8 @@ var auto := true
 var next_in := 400.0
 var count := 0
 var _f0 := 0.0
+var _arrive := 60.0                  # s from the call until the wall reaches him
+var pre := 0.0                      # 0..1 the air browning before the wall is there
 var _hold := 150.0
 var _end := INF                     # t when it starts to clear
 var _clock := 0.0
@@ -43,7 +49,7 @@ var _said := {}
 var _grit := 0.0
 var _lee := 0.0
 var _lee_t := 0.0
-var _clear := 1.0
+var _line := 0.0                    # the faint line round him (LINE at full)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -61,7 +67,7 @@ func setup(m: Node3D) -> void:
 	CaptainSprite.storm = self
 	rain_node.thunder.connect(func(d): thunder.emit(d))
 	if o.has("storm"):
-		start(int(o["storm"]))
+		start(int(o["storm"]), AHEAD_LINK)
 		skip(float(o.get("stormt", "0")))
 
 
@@ -115,7 +121,7 @@ func ask(k: String) -> void:
 	if k == "off":
 		return
 	if sand:
-		start(int(k), 150.0)
+		start(int(k), AHEAD_ASK)
 	else:
 		_last = k
 		rain_node.start(k)
@@ -233,6 +239,8 @@ func start(lv: int, dist := AHEAD) -> void:
 	_grit = 0.0
 	_f0 = focus().z - dist
 	front = _f0
+	_arrive = dist / SPEED
+	pre = 0.0
 	_hold = float(LEVEL[level]["hold"])
 	_end = dist / SPEED + _hold
 	count += 1
@@ -243,7 +251,7 @@ func start(lv: int, dist := AHEAD) -> void:
 func skip(s: float) -> void:
 	t += s
 	_clock += s
-	for k in ["warn", "near"]:
+	for k in ["wind", "warn", "near"]:
 		if s > 5.0:
 			_said[k] = true
 	_state(0.0)
@@ -265,8 +273,11 @@ func _state(dt: float) -> void:
 	front = _f0 + t * SPEED
 	# he may ride away from the wall for a while; the storm still blows itself out
 	amt = 1.0 - smoothstep(_end, _end + CLEAR_S, t)
-	var arrive := AHEAD / SPEED
-	wind = smoothstep(arrive * 0.35, arrive * 0.9, t) * (1.0 - smoothstep(_end + 4.0, _end + CLEAR_S + 5.0, t))
+	# it builds: first loose sand creeping in gusts, then steady, the air browning, and only then the wall
+	var lull := 0.72 + 0.28 * sin(t * 0.55) * sin(t * 0.23 + 1.0)
+	var near := smoothstep(_arrive * 0.55, _arrive, t)
+	pre = smoothstep(_arrive * 0.2, _arrive * 0.95, t) * amt
+	wind = (0.45 * smoothstep(_arrive * 0.08, _arrive * 0.6, t) + 0.55 * smoothstep(_arrive * 0.5, _arrive * 0.97, t)) * lerpf(lull, 1.0, near) * (1.0 - smoothstep(_end + 4.0, _end + CLEAR_S + 5.0, t))
 
 
 func _process(delta: float) -> void:
@@ -274,6 +285,11 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	rain_node.tick(delta)
+	if main.cs != null:
+		var thick: float = smoothstep(0.05, 0.5, here()) if on else smoothstep(0.35, 0.9, rain_node.fog())
+		_line = move_toward(_line, thick if main.captain.visible and not inside() else 0.0, delta * 1.5)
+		var lt: float = 0.75 - 0.6 * float(main.night)
+		main.cs.outline(LINE * _line * (1.0 - 0.45 * float(main.night)), 0.32 * _line, Vector3(lt, lt * 0.82, lt * 0.68))
 	_blown_t -= delta
 	if _blown_t <= 0.0:
 		_blown_t = 0.5
@@ -320,7 +336,10 @@ func _talk(delta: float, d: float, sheltered: bool) -> void:
 	if hud == null:
 		return
 	var from: String = {"N": "north", "NE": "northeast", "E": "east", "SE": "southeast", "S": "south", "SW": "southwest", "W": "west", "NW": "northwest"}[ValleyMap.dir_word(Vector2(0, -1))]
-	if t > 1.0 and not _said.has("warn"):
+	if t > 3.0 and _arrive - t > 40.0 and not _said.has("wind"):
+		_said["wind"] = true
+		_ines("Wind's getting up, Captain. The %s is going brown." % from)
+	if _arrive - t < 32.0 and t > 1.0 and not _said.has("warn"):
 		_said["warn"] = true
 		_ines(["Dust coming in from the %s, Captain. Half a minute." % from,
 			"Sandstorm from the %s, Captain. Half a minute, get to a wall." % from,
@@ -407,6 +426,8 @@ func pace(p: Vector3) -> float:
 ## one person, from CaptainSprite.drive: looked at three times a second; only ever clears what was set here
 func brace(cs: CaptainSprite, delta: float) -> void:
 	var id := cs.get_instance_id()
+	if hazy() or main.in_cave_dark:
+		_stand[id] = [cs, Time.get_ticks_msec()]
 	if not _braced.has(id):
 		if not on and rain_node.squall() <= 0.0:
 			return
@@ -445,6 +466,41 @@ func rock(p: Vector2, alt: float) -> float:
 		return 0.0
 	var k := dust_at(p.x, p.y) * (1.0 - smoothstep(30.0, 60.0, alt)) * float(LEVEL[level]["wind"])
 	return (sin(_clock * 2.1) * 0.6 + sin(_clock * 3.7 + 0.8) * 0.4) * 0.035 * k
+
+
+# ------------------------------------------------------------------ what the passes need to know on the phone
+const FOLK_N := 14                       # as in pixel/fx/scene_point.gdshaderinc
+var _stand := {}                         # CaptainSprite instance id -> [him, when he was last drawn (ms)]
+var _folk := []                          # the nearest ones' feet and height, for scene_point (worked out once a frame)
+var _folk_f := -1
+
+
+## the phone has no depth picture (see scene_point.gdshaderinc): every full-screen pass gets who stands where
+func phone_view(m: ShaderMaterial) -> void:
+	if _folk_f != Engine.get_process_frames():
+		_folk_f = Engine.get_process_frames()
+		var at := focus()
+		var now := Time.get_ticks_msec()
+		var near := []
+		for id in _stand.keys():
+			var e: Array = _stand[id]
+			if not is_instance_valid(e[0]) or now - int(e[1]) > 1500:
+				_stand.erase(id)
+				continue
+			var cs: CaptainSprite = e[0]
+			if cs.is_visible_in_tree():
+				var p := cs.global_position
+				near.append([Vector2(p.x - at.x, p.z - at.z).length_squared(), Vector4(p.x, p.y, p.z, 1.8)])
+		near.sort_custom(func(a, b): return a[0] < b[0])
+		if main.rover != null and main.rover.is_visible_in_tree():
+			var rp: Vector3 = main.rover.global_position
+			near.push_front([0.0, Vector4(rp.x, rp.y, rp.z, 1.9 + 180.0)])      # (100 x half her width + height)
+		_folk = []
+		for i in FOLK_N:
+			_folk.append(near[i][1] if i < near.size() else Vector4.ZERO)
+	m.set_shader_parameter("folk", _folk)
+	m.set_shader_parameter("no_depth", 1.0 if main.opts.get("nodepth", "0") == "1" else 0.0)
+	m.set_shader_parameter("aboard", 1.0 if main.walk_in != null and main.walk_in.current().has("ship") else 0.0)
 
 
 # ------------------------------------------------------------------ drawing: two full-screen passes on the camera, off when clear
@@ -489,7 +545,6 @@ func _draw() -> void:
 	_tint.visible = showing and on
 	if not showing:
 		return
-	_clear = 1.0
 	# the clear circle grows with the picture when he flies or drives, so the ship can be flown
 	var see: float = float(L["see"]) * (1.0 + 0.35 * _lee)
 	if on_foot:
@@ -499,9 +554,11 @@ func _draw() -> void:
 	var sun: float = 1.0 - 0.62 * float(main.night)
 	for n in [_tint, _dust]:
 		var m: ShaderMaterial = n.material_override
+		phone_view(m)
 		m.set_shader_parameter("st", _clock)
 		m.set_shader_parameter("front", front if on else -9999.0)
 		m.set_shader_parameter("amt", amt)
+		m.set_shader_parameter("pre", pre if on else 0.0)
 		m.set_shader_parameter("windk", wind * float(L["wind"]))
 		m.set_shader_parameter("ext", L["ext"])
 		m.set_shader_parameter("topm", L["top"])
@@ -511,7 +568,7 @@ func _draw() -> void:
 	d.set_shader_parameter("him", (c + Vector3(0, 1.1, 0)) if on_foot else f + Vector3(0, 1.5, 0))
 	d.set_shader_parameter("body_at", c if on_foot and not inside() else Vector3(0, -999, 0))
 	d.set_shader_parameter("see", see)
-	d.set_shader_parameter("clear_k", _clear)
+	d.set_shader_parameter("clear_k", 1.0 if main.opts.get("halo", "0") == "1" else 0.0)      # Grigor 12-30: no halo
 	d.set_shader_parameter("view_m", main.rig.camera.size)
 
 

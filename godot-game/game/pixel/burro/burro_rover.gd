@@ -72,15 +72,7 @@ var _turret := 0.0
 var _ping_t := -1.0
 var _ping: MeshInstance3D
 var _ping_mat: ShaderMaterial
-var _dust: CPUParticles3D
-var _grit: CPUParticles3D        # specks look: clods and pebbles off the tyres (null otherwise)
-## Grigor 12-29 NOTE ("looks like mud. Large and heavy. Keep it for actual mud visuals ... more and finer sand"): on dry
-## ground the tyres throw a fine sand spray (more, 1 art px grains, sand-coloured, low and quick); the heavy clods
-## (_grit) only fly when clods is true: link sand=clods, or mud work sets it for real mud. sand=0 = the 12-25 look
-var clods := false
-var _in_mud := false
-var _fine_sand := true
-var _splash: CPUParticles3D
+var _spray: MultiMeshInstance3D     # what the tyres throw up, by the ground (pixel/burro/rover_spray.gd)
 var _tracks: MultiMeshInstance3D
 var _track_i := 0
 var _track_d := 0.0
@@ -117,7 +109,6 @@ var camp_light := true          # the work light has power and its mast is up (V
 var _wet := 0.0                 # 0..1, tyres wet / muddy after the creek; dries over ~90 s
 var _mud := 0.0                 # share of that wet that is mud (forest soil) rather than water
 var _tyre_mats: Array = []
-var _drip: CPUParticles3D
 var _track_wet: PackedFloat32Array
 var _path: Array = []
 var _merged: Array = []         # [{lut: ImageTexture, img: Image, src: [ShaderMaterial]}]: each part drawn as ONE mesh (draws ~41 -> ~11)
@@ -260,104 +251,11 @@ func _make_fx() -> void:
 	_sun_sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sun_sh.extra_cull_margin = 16.0
 	add_child(_sun_sh)
-	# dust / sand / mud kicked up behind the rear pair
-	_dust = _particles(48, 1.6, Color(0.55, 0.44, 0.32, 0.55), 0.9, 2.4)
-	_dust.position = Vector3(-3.4, 0.5, 0)
-	_dust.direction = Vector3(-1, 0.6, 0)
-	_dust.spread = 28.0
-	_dust.initial_velocity_min = 1.5
-	_dust.initial_velocity_max = 4.0
-	_dust.gravity = Vector3(0, 0.25, 0)
-	_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_dust.emission_box_extents = Vector3(0.6, 0.2, 1.3)
-	if main.opts.get("dustpx", "1") != "0" and main.opts.get("dust", "specks") == "specks":
-		# Grigor 12-25 NOTE ("speckles of pixels ... lifting behind the tires and floating in the air and drift with the
-		# wind"; the clumps were "big blobs"): fine grains one or two art pixels across, kicked off both rear tyres, then
-		# floating downwind (pixel/burro/dust_specks.gdshader). Link dust=clump = the 12-24 clumps, dustpx=0 = soft puffs
-		var sm := ShaderMaterial.new()
-		sm.shader = load("res://pixel/burro/dust_specks.gdshader")
-		_dust.material_override = sm
-		_dust.amount = 220
-		_dust.lifetime = 1.6
-		_dust.position = Vector3(-2.6, 0.2, 0)
-		_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
-		_dust.emission_points = PackedVector3Array([Vector3(0, 0, -1.12), Vector3(0, 0, 1.12), Vector3(-0.2, 0.1, -1.0), Vector3(-0.2, 0.1, 1.0)])
-		_dust.direction = Vector3(-1, 1.1, 0)
-		_dust.spread = 38.0
-		_dust.initial_velocity_min = 0.8
-		_dust.initial_velocity_max = 3.2
-		_dust.damping_min = 1.6
-		_dust.damping_max = 3.0
-		_dust.gravity = Vector3(0, -1.6, 0)      # (12-25 15:38Z: they hung in the air: they settle now)
-		_dust.scale_amount_curve = null
-		_dust.set_meta("specks", true)
-		sm.set_shader_parameter("life", 1.6)
-		_fine_sand = main.opts.get("sand", "fine") == "fine"
-		clods = main.opts.get("sand", "fine") != "fine"
-		if _fine_sand:
-			_dust.amount = 380
-			_dust.lifetime = 1.25
-			sm.set_shader_parameter("life", 1.25)
-			sm.set_shader_parameter("fine", 1.0)
-			_dust.emission_points = PackedVector3Array([Vector3(0, 0, -1.3), Vector3(0, 0, -1.12), Vector3(0, 0, -0.95),
-				Vector3(0, 0, 0.95), Vector3(0, 0, 1.12), Vector3(0, 0, 1.3), Vector3(-0.3, 0.05, -1.1), Vector3(-0.3, 0.05, 1.1)])
-			_dust.direction = Vector3(-1, 0.75, 0)
-			_dust.spread = 44.0
-			_dust.initial_velocity_min = 1.2
-			_dust.initial_velocity_max = 3.6
-			_dust.gravity = Vector3(0, -2.6, 0)
-		# clods and pebbles flung off the tyres (Grigor 12-25 15:38Z "2D shapes of small things behind the tires"): a
-		# short arc each, then they drop; same shader with grit = 1
-		_grit = CPUParticles3D.new()
-		_grit.amount = 48
-		_grit.lifetime = 0.75
-		_grit.emitting = false
-		_grit.local_coords = false
-		var gq := QuadMesh.new()
-		gq.size = Vector2(1, 1)
-		_grit.mesh = gq
-		var gm := ShaderMaterial.new()
-		gm.shader = sm.shader
-		gm.set_shader_parameter("grit", 1.0)
-		gm.set_shader_parameter("life", 0.75)
-		_grit.material_override = gm
-		_grit.position = Vector3(-2.3, 0.15, 0)
-		_grit.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
-		_grit.emission_points = PackedVector3Array([Vector3(0, 0, -1.12), Vector3(0, 0, 1.12)])
-		_grit.direction = Vector3(-1, 1.4, 0)
-		_grit.spread = 30.0
-		_grit.initial_velocity_min = 2.0
-		_grit.initial_velocity_max = 4.5
-		_grit.gravity = Vector3(0, -9.8, 0)
-		_grit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_grit)
-	elif main.opts.get("dustpx", "1") != "0":
-		# Grigor 12-24 ("a bit too 3D", not the pixel art): hard-edged two-tone clumps that thin by dither
-		# (pixel/burro/dust_px.gdshader); link dustpx=0 = the old soft puffs
-		var dm := ShaderMaterial.new()
-		dm.shader = load("res://pixel/burro/dust_px.gdshader")
-		_dust.material_override = dm
-		_dust.amount = 30
-		_dust.lifetime = 1.4
-	add_child(_dust)
-	_splash = _particles(90, 0.9, Color(0.85, 0.92, 0.95, 0.9), 0.5, 1.3)
-	_splash.position = Vector3(0.0, 0.4, 0)
-	_splash.direction = Vector3(0, 1, 0)
-	_splash.spread = 60.0
-	_drip = _particles(24, 0.5, Color(0.55, 0.62, 0.66, 0.7), 0.06, 0.12)
-	_drip.position = Vector3(-0.3, 0.35, 0)
-	_drip.direction = Vector3(0, -1, 0)
-	_drip.spread = 20.0
-	_drip.initial_velocity_min = 0.2
-	_drip.initial_velocity_max = 0.6
-	_drip.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_drip.emission_box_extents = Vector3(2.6, 0.1, 1.2)
-	_splash.initial_velocity_min = 2.0
-	_splash.initial_velocity_max = 4.5
-	_splash.gravity = Vector3(0, -9.8, 0)
-	_splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_splash.emission_box_extents = Vector3(3.2, 0.1, 1.5)
-	add_child(_splash)
+	# dust, grains, torn grass, clods, water off the tyres: one draw for all of it (12-30)
+	_spray = MultiMeshInstance3D.new()
+	_spray.set_script(load("res://pixel/burro/rover_spray.gd"))
+	add_child(_spray)
+	_spray.setup(main, self)
 	# tyre tracks: 600 marks laid flat on the land, fading over two minutes (top level: they stay where they were laid)
 	_tracks = MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
@@ -421,38 +319,6 @@ func _soft_tex() -> Texture2D:
 	gt.width = 64
 	gt.height = 64
 	return gt
-
-
-func _particles(n: int, life: float, col: Color, s0: float, s1: float) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.amount = n
-	p.lifetime = life
-	p.emitting = false
-	p.local_coords = false
-	var q := QuadMesh.new()
-	q.size = Vector2(1, 1)
-	p.mesh = q
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.albedo_texture = _soft_tex()
-	m.vertex_color_use_as_albedo = true
-	p.material_override = m
-	p.color = col
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1, 1, 1, 1))
-	ramp.set_color(1, Color(1, 1, 1, 0))
-	p.color_ramp = ramp
-	var c := Curve.new()
-	c.add_point(Vector2(0, s0))
-	c.add_point(Vector2(1, s1))
-	c.max_value = maxf(s0, s1)
-	p.scale_amount_curve = c
-	p.scale_amount_min = 1.0
-	p.scale_amount_max = 1.0
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return p
 
 
 # ------------------------------------------------------------------ the squad (Wren: Rook Osei drives, Kaia Lund and Mira Castell ride)
@@ -900,6 +766,11 @@ func _process(delta: float) -> void:
 				throttle = 0.8 if speed < cruise else 0.0
 				if speed > cruise + 0.5:
 					speed = move_toward(speed, cruise, BRAKE * delta)
+	if _parked_for_camp(delta):
+		throttle = 0.0
+		cruise = -1.0
+		want_steer = 0.0
+		speed = move_toward(speed, 0.0, BRAKE * delta)
 	steer = move_toward(steer, want_steer, delta * 1.8)
 	# throttle / brake
 	if cruise >= 0.0 and throttle > 0.05 and speed > -0.3:
@@ -1150,54 +1021,18 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 	for m in _mats:
 		if m.get_shader_parameter("paint_zone") == 1.0:
 			m.set_shader_parameter("grime", 0.2 + 0.35 * _wet * _mud)
-	_drip.emitting = not wet and _wet > 0.35 and _mud < 0.6
 	_camp_lamp.on = camp and camp_light and night > 0.3 or lights_on and absf(speed) < 0.5   # forced on: the mast work light too
-	for pe in [_dust, _splash, _drip]:      # idle emitters cost a draw each: hide once their last puff has gone
-		if pe.emitting:
-			pe.visible = true
-			pe.set_meta("off_t", 0.0)
-		elif pe.visible:
-			var ot: float = pe.get_meta("off_t", 0.0) + delta
-			pe.set_meta("off_t", ot)
-			if ot > pe.lifetime + 0.2:
-				pe.visible = false
-	# in mud (V3Surface, the creek's banks): no dust, heavy wet clods off the tyres, muddy tyres and sills
+	# in mud (V3Surface, the creek's banks): muddy tyres and sills
 	var bt0 := Basis(Vector3.UP, heading)
 	var rear := position + bt0 * Vector3(-1.45, 0, 0)
 	var bog := 0.0
 	if main.get("play") != null and main.play != null and main.play.on("surface"):
 		bog = main.play.surface.mud_at(rear.x, rear.z)
-	var in_mud := bog > 0.35
-	if in_mud != _in_mud and _grit != null:
-		_in_mud = in_mud
-		_grit.amount = 150 if in_mud else 48
-		(_grit.material_override as ShaderMaterial).set_shader_parameter("heavy", 1.0 if in_mud else 0.0)
-	if in_mud and spd > 0.3:
+	if bog > 0.35 and spd > 0.3:
 		_mud = minf(1.0, _mud + delta * 0.5)
 		_wet = minf(1.0, _wet + delta * 0.5)
-	var bare: bool = hard_at(rear, k) > 0.5 and maxf(_load[0].x, _load[1].x) < 0.3      # concrete or rock, and clean tyres: no dust
-	_dust.emitting = (spd > 2.0 or has_meta("dust_test")) and not wet and not in_mud and not bare
-	if _grit != null:
-		_grit.emitting = in_mud and spd > 1.0 or clods and (spd > 3.5 or has_meta("dust_test")) and not wet and not bare
-		_grit.set_meta("off_t", 0.0 if _grit.emitting else float(_grit.get_meta("off_t", 9.0)) + delta)
-		_grit.visible = float(_grit.get_meta("off_t")) < 1.0
-		if _grit.emitting:
-			_grit.initial_velocity_max = 2.5 + maxf(spd, 8.0 if has_meta("dust_test") else 0.0) * 0.25
-	if _dust.emitting:
-		_dust.initial_velocity_max = 1.5 + maxf(spd, 8.0 if has_meta("dust_test") else 0.0) * 0.3
-		# colour by the ground: dry wash tan, forest soil dark, rock grey
-		var c := Color(0.62, 0.5, 0.36, 0.55).lerp(Color(0.3, 0.24, 0.17, 0.5), k.r).lerp(Color(0.5, 0.5, 0.48, 0.45), k.b * 0.7)
-		if _fine_sand:
-			# sand-coloured grains on sand (the old tan read grey-green against the orange dunes)
-			c = Color(0.8, 0.52, 0.32, 0.6).lerp(Color(0.3, 0.24, 0.17, 0.5), k.r).lerp(Color(0.5, 0.5, 0.48, 0.45), k.b * 0.7)
-		_dust.color = c
-		if _grit != null:
-			_grit.color = Color(c.r, c.g, c.b, 1.0)
-	if in_mud and _grit != null:
-		_grit.color = Color(0.45, 0.315, 0.215)
-		_grit.initial_velocity_min = 2.6
-		_grit.initial_velocity_max = 3.4 + spd * 0.35
-	_splash.emitting = wet and spd > 0.8
+	# what the tyres throw up takes the ground's way too, each side its own (12-30)
+	_spray.step(delta, speed, wet, bog, _load, _skid, _wet if _wet > 0.35 and _mud < 0.6 else 0.0)
 	# tracks: two lines (left and right wheels) every 0.55 m
 	_track_d += spd * delta
 	var tm = main.get("trail")
@@ -1395,20 +1230,49 @@ func _v3_camp():
 	return pl.get("camp") if pl != null and pl.on("camp") else null
 
 
+var _camp_wait := false               ## told to set up camp while rolling: she stops first
+var _park_t := -99.0
+
+
+## the camp stands on her brakes: his thumb on the stick doesn't drag her out of it (BREAK CAMP lets her go)
+func _parked_for_camp(delta: float) -> bool:
+	if _camp_wait:
+		if absf(speed) <= 0.3:
+			set_camp(true)
+		return true
+	var vc = _v3_camp() if camp and driving and auto_to == null else null
+	if vc == null or vc.kind != "rover":
+		return false
+	_park_t += delta
+	if main._stick.length() > 0.3 and _park_t > 8.0:
+		_park_t = 0.0
+		_say("Rook: We're parked, Captain. Break camp first and she's yours.")
+	return true
+
+
 func set_camp(on: bool) -> void:
 	if on == camp:
 		return
 	var vc = _v3_camp()
 	if vc != null:
 		if not on:
-			vc.strike()
+			vc.strike([] if aboard and absf(speed) <= 0.5 else null)      # he's in his seat: they pack and climb back in
 			camp = false
-		elif absf(speed) <= 0.5:
-			if aboard:
-				get_out()
-			auto_to = null
-			camp = true
-			camp = vc.start_rover() and vc.phase != ""
+			return
+		# (12-30, Grigor: "I want to be able to make the squad setup camp from the rover"): one order, from his seat or
+		# beside her, on the move too: she pulls up, the squad gets out and does all of it, he can stay where he is
+		auto_to = null
+		long_trip = false
+		if absf(speed) > 0.5:
+			if not _camp_wait:
+				_say("Rook: Pulling up. We'll camp here.")
+			_camp_wait = true
+			return
+		_camp_wait = false
+		if aboard and crew_aboard() == 0 and not crew.keys().any(func(n): return crew[n]["state"] != "in" and crew[n]["node"].global_position.distance_to(position) < 60.0):
+			get_out()                      # nobody with him: he does it himself
+		camp = true
+		camp = vc.start_rover() and vc.phase != ""
 		return
 	if on:
 		if absf(speed) > 0.5:
@@ -1622,7 +1486,7 @@ func _ui(delta: float) -> void:
 	_btn["rook"].text = "ROOK: GO TO…" if seats[0] == "Rook" else "ROOK DRIVES"
 	_btn["wheel"].visible = aboard and not driving
 	_btn["scan"].visible = (aboard or near) and (seats[1] != "" or camp)
-	_btn["camp"].visible = (aboard or near) and absf(speed) < 0.5
+	_btn["camp"].visible = aboard or near and absf(speed) < 0.5
 	_btn["camp"].text = "BREAK CAMP" if camp else "CAMP"
 	_btn["scan"].disabled = _mast < 0.95
 	if main._btn.has("fly"):
