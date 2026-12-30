@@ -668,6 +668,8 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		                                 # ROUTE_R ended a metre off them and they stood there for good: Odile's carry, 12-29)
 	var cur: float = _mv.get(n, 0.0)
 	var dist := d.length()
+	if detour and dist > 0.05:
+		dist += main.walker().beyond("crew_" + n)      # their pace goes by the whole way left, not by the next corner
 	var want := 0.0
 	var pace: bool = ord in ["follow", "come", "keep"] and fg == null and cap.visible and not idle
 	if pace:
