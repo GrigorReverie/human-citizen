@@ -790,12 +790,24 @@ func _let_go(mv: String) -> void:
 		var gun := String(k).begins_with("guns/")
 		var own := String(k).begins_with("folk_")
 		if not has_meta("crew") and not own and not gun and not _gun_out and not k in WATER and not k in RAIN and not is_extra(k):
-			continue                     # the captain's own sheets stay; his weapon and water ones go once it is over
+			# the captain's everyday sheets stay; his weapon and water ones go once it is over. 12-30 (the phone read 30 to
+			# 50 MB more video memory than a fresh start here): every fall, ladder and slip he ever did stayed too, 3 to 19 MB
+			# each, 370 in all. They go half a minute after he last did them, the big ones after ten seconds
+			if not lean or String(k).get_file() in DAILY or now - float(_used.get(k, 0.0)) < (10.0 if _big(k) else 30.0):
+				continue
 		var keep := 8.0 if gun else 3.0 if _gun_out else 20.0
 		if k != mv and not String(k).ends_with("/idle") and k != "idle" and now - float(_used.get(k, 0.0)) > keep:
 			_tex.erase(k)
 			_quads.erase(k)
 			_used.erase(k)
+
+
+const DAILY := ["idle", "walk", "run", "idle_t", "walk_t", "run_t"]
+
+
+func _big(k: String) -> bool:
+	var t = _tex[k][0]
+	return t is Texture2D and t.get_width() * t.get_height() > 400000
 
 
 ## wound centres: where each body part sits, from the front-facing idle frame's part picture

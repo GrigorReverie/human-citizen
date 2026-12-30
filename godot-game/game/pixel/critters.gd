@@ -49,7 +49,7 @@ func setup(valley: Node, herd_spots: Array, wreck: Vector2, n_birds := 6) -> voi
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.extra_cull_margin = 4000.0         # instances move every frame; never culled as a whole
 		add_child(mi)
-		sheets[s] = {"meta": meta, "mm": mm, "mat": mat, "W": float(col.get_width()), "H": float(col.get_height())}
+		sheets[s] = {"meta": meta, "mm": mm, "mi": mi, "mat": mat, "W": float(col.get_width()), "H": float(col.get_height())}
 		if s == "grazer":
 			# their shadows: the same instances drawn again, laid on the ground away from the sun
 			var smat := ShaderMaterial.new()
@@ -218,7 +218,37 @@ func _cell(s: Dictionary, mv: String, f: float, row: int) -> Color:
 	return Color((int(m[0]) + fi) * cw / s["W"], row * ch / s["H"], cw / s["W"], ch / s["H"])
 
 
+## 12-30: the herds' pictures (6 MB) are in video memory only while a herd is within reach of the view
+var _herd_on := true
+var _herd_t := 0.0
+func _herds_near(delta: float) -> bool:
+	_herd_t -= delta
+	if _herd_t > 0.0 or main.rig == null or main.rig.target == null:
+		return _herd_on
+	_herd_t = 0.5
+	var c := Vector2(main.rig.target.global_position.x, main.rig.target.global_position.z)
+	var reach: float = maxf(main.rig.size * 1.4, 110.0) + (330.0 if _herd_on else 230.0)
+	var near := animals.any(func(a): return Vector2(a["pos"].x, a["pos"].z).distance_to(c) < reach)
+	if near != _herd_on:
+		_herd_on = near
+		var g: Dictionary = sheets["grazer"]
+		var col: Texture2D = load("res://pixel/critters/grazer_col.png") if near else null
+		g["mat"].set_shader_parameter("col", col)
+		g["mat"].set_shader_parameter("nh", load("res://pixel/critters/grazer_nh.png") if near else null)
+		g["smat"].set_shader_parameter("col", col)
+		g["mi"].visible = near
+		if not near:
+			g["si"].visible = false
+	return _herd_on
+
+
 func _draw(delta: float) -> void:
+	if _herds_near(delta):
+		_draw_herds(delta)
+	_draw_birds(delta)
+
+
+func _draw_herds(delta: float) -> void:
 	var g: Dictionary = sheets["grazer"]
 	var gm: Dictionary = g["meta"]
 	var w := float(gm["cw"]) * float(gm["m_per_px"])
@@ -239,6 +269,9 @@ func _draw(delta: float) -> void:
 	var kk: float = CaptainSprite.sun_k if CaptainSprite.sun.y > 0.06 else 0.0
 	g["smat"].set_shader_parameter("k", kk)
 	g["si"].visible = kk > 0.03
+
+
+func _draw_birds(delta: float) -> void:
 	var bs: Dictionary = sheets["bird"]
 	var bmeta: Dictionary = bs["meta"]
 	var bw := float(bmeta["cw"]) * float(bmeta["m_per_px"])
