@@ -1727,7 +1727,7 @@ func ring_label_rect(p: Vector2, r: float, lb: String) -> Rect2:
 	var gap := V3Style.pt(3)
 	var vs := vsize()
 	var d := (p - ring_at).normalized() if p.distance_to(ring_at) > 1.0 else Vector2(0, 1)
-	if absf(d.x) > 0.6:
+	if absf(d.x) > 0.3:                    # (12-30: 0.6 put two words side by side under a ring of 7 or 9, over each other)
 		# a button at the ring's side: its words beside it, outward (if the screen edge allows, else under it)
 		var room := (vs.x - V3Style.pt(4)) - (p.x + r + gap) if d.x > 0.0 else (p.x - r - gap) - V3Style.pt(4)
 		if room >= V3Style.pt(60):

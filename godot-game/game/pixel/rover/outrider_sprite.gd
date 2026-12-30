@@ -10,12 +10,15 @@ class_name OutriderSprite
 
 const DIR := "res://pixel/rover/"
 const STEP := 11.25
-const N := 17                       # instances
+const N := 19                       # instances (17, and the scanning mast's two while it is up)
 const LIFT := 0.66                  # the body rides this high above its low seat
 const LOW := 0.96                   # how far it comes down to board (0.66 + 0.30)
 const HINGE := Vector3(-3.3, 0.72, 0)
 const RAMP_L := 1.55
 const TURRET := Vector3(0.45, 2.45, 0)
+const MAST := Vector3(1.42, 2.36, -0.52)      # the roof hatch the scanning mast comes up through; her dome rides on it
+const MAST_A := 2.0                 # how far its thick length comes out, then the thin one inside it
+const MAST_B := 1.85
 const HUB := 0.86                   # wheel radius
 # arms: turns on the body here; the wheel hangs at the end. [x, z side, way along her, length]
 const ARMS := [[1.3, -1.0, 1.0, 1.149], [1.3, 1.0, 1.0, 1.149], [1.3, -1.0, -1.0, 1.149], [1.3, 1.0, -1.0, 1.149], [-1.32, -1.0, -1.0, 1.098], [-1.32, 1.0, -1.0, 1.098]]
@@ -41,6 +44,7 @@ var heading := 0.0
 var pitch := 0.0                    # the land and her springs, nose up +
 var roll := 0.0                     # right side up +
 var low := 0.0                      # 0 riding .. 1 down on her belly
+var mast := 0.0                     # 0 down in the roof .. 1 all the way up
 var ramp := 0.0                     # 0 shut .. 1 on the ground
 var bob := 0.0
 var steer := 0.0
@@ -238,7 +242,13 @@ func pose() -> void:
 	var hinge := body_xf * HINGE
 	_put("ramp", clampi(roundi(ramp_angle() / (PI * 0.5 + asin((0.72 - 0.35) / RAMP_L)) * (RAMP_N - 1)), 0, RAMP_N - 1), i32, true, hinge, lean, false)
 	_put("drill", 0, i32, false, body_xf * Vector3(-3.46, 0, -1.24), lean, false)
-	_put("dome", 0, 0, false, body_xf * Vector3(1.42, 2.64, -0.52), lean, false)
+	# the mast: both lengths wait inside the hull (her nearer side hides them) and slide out, the dome on top
+	var ma := smooth(mast * 2.0) * MAST_A
+	var mb := smooth(mast * 2.0 - 1.0) * MAST_B
+	if mast > 0.0:
+		_put("mast_a", 0, 0, false, body_xf * (MAST + Vector3(0, ma - MAST_A, 0)), lean, false)
+		_put("mast_b", 0, 0, false, body_xf * (MAST + Vector3(0, ma - MAST_A + mb, 0)), lean, false)
+	_put("dome", 0, 0, false, body_xf * (MAST + Vector3(0, 0.28 + ma + mb, 0)), lean, false)
 	var ti := posmod(roundi((rad_to_deg(turret) - 45.0) / STEP), 32)
 	var tq := Basis(Vector3.UP, deg_to_rad(45.0 + ti * STEP))
 	_put("tur_" + tool, 0, ti, false, body_xf * TURRET - tq.x * kick * 0.12, lean, false)

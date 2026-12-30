@@ -23,8 +23,13 @@ const BURST := 4
 const TOOLS := ["gun", "scan", "light"]
 const SPOTS := [Vector3(2.25, 0.9, -0.56), Vector3(2.25, 0.9, 0.56), Vector3(0.55, 0.9, -0.86), Vector3(0.55, 0.9, 0.86), Vector3(-0.2, 0.9, -0.86), Vector3(-0.2, 0.9, 0.86)]
 
+const MAST_S := 2.6                  # s the scanning mast takes, up or down
+
 var low := 0.0
 var ramp := 0.0
+## the scanning mast (Grigor 12-30: "deploy the mast just for scanning and then retract it"): his to set, 0 down .. 1 up
+var mast := 0.0
+var mast_want := false
 ## Grigor NOTE 12-30: "I should have an option to lower and raise the rover so I can set if it stays up or down. When down
 ## it moves really slow and turn radius should be bigger". His to set; getting in and out never changes it. Low is the
 ## boarding height (12-30: "I want it to be ready for boarding low. Not a new low level")
@@ -108,6 +113,30 @@ func _ready() -> void:
 	_spot.color = Color(0.93, 0.96, 1.0)
 	_spot.top_level = true
 	add_child(_spot)
+
+
+# ------------------------------------------------------------------ the scanning mast
+## true while it is all the way up: her scan reaches furthest then (the ranges are the scan's own business)
+func mast_up() -> bool:
+	return mast >= 0.999
+
+
+## up or down. What she says when it can't go up ("" = done)
+func set_mast(on: bool) -> String:
+	if on and (absf(speed) > 0.5 or auto_to != null):
+		return "Stop her first, then the mast goes up."
+	if on and main.get("_rover_hold") != null:
+		return "No room for the mast in here."
+	mast_want = on
+	if on and aboard:
+		tool = "scan"                        # the big button is the scan she is putting it up for
+	return ""
+
+
+func _mast_step(delta: float) -> void:
+	if camp or main.get("_rover_hold") != null:
+		mast_want = false                    # (the camp puts up its own)
+	mast = move_toward(mast, 1.0 if mast_want else 0.0, delta / MAST_S)
 
 
 # ------------------------------------------------------------------ paint
@@ -197,6 +226,7 @@ func _place(delta: float) -> void:
 	o.roll = -_roll
 	o.low = low
 	o.ramp = ramp
+	o.mast = mast
 	o.steer = steer * 0.8
 	o.spin = _spin
 	o.bob = sin(_t * 37.0) * 0.006 if aboard and absf(speed) < 0.3 and low < 0.5 else 0.0
@@ -209,6 +239,7 @@ func _dress(delta: float) -> void:
 	_t += delta
 	_mast = 1.0                          # the scanner sits in the turret: always ready
 	_ways(delta)
+	_mast_step(delta)
 	_turret_step(delta)
 	var o := sprite as OutriderSprite
 	if o == null:
@@ -220,6 +251,7 @@ func _dress(delta: float) -> void:
 	o.kick = _kick
 	o.low = low
 	o.ramp = ramp
+	o.mast = mast
 	o.pose()
 	if parts.has("scanner"):
 		pass
@@ -284,6 +316,13 @@ func _lock() -> float:
 
 
 func _held(_delta: float) -> bool:
+	if mast > 0.0 and (driving and main._stick.length() > 0.3 or auto_to != null):
+		# off again with the mast up: it folds first, then she rolls
+		if mast_want:
+			_say("Rook: Mast's coming down first." if crew["Rook"]["state"] == "in" else "Mast coming down first.")
+		mast_want = false
+	if mast > 0.0:
+		return true
 	if not _needed() and ramp <= 0.0:                    # (low is slow, but she rolls: she rises as she goes)
 		return false
 	if (driving and main._stick.length() > 0.3 or auto_to != null) and _needed() and _t - _wait_said > 7.0:

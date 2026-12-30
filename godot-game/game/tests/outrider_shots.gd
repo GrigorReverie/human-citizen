@@ -114,6 +114,27 @@ func _process(_d) -> bool:
 			if f == 225:
 				snap("told")
 				quit()
+		"mast":                                             # the mast coming up, the ring on foot, then aboard
+			if f == 60:
+				rv.position.y = main.ground.height_at(rv.position.x, rv.position.z)
+				main.captain.position = rv.position + Vector3(-3.6, 0, 3.6)
+				if OS.get_environment("HEAD") != "":
+					rv.heading = deg_to_rad(float(OS.get_environment("HEAD")))
+				rv.set_mast(true)
+			if f in [90, 135, 180]:
+				snap("up%d" % f)
+			if f == 181:
+				main.hud.open_ring("rover")
+			if f == 225:
+				snap("ring")
+				main.hud.close_ring()
+				rv.get_in(true)
+			if f == 270:
+				snap("aboard")
+				main.hud.open_ring("rover")
+			if f == 315:
+				snap("ring_in")
+				quit()
 		"stance":                                           # tall, then low, on the same spot
 			if f == 60:
 				rv.get_in(true)

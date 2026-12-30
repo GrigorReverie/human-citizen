@@ -131,14 +131,14 @@ func _process(_d) -> bool:
 				step = 10
 		10:                                         # his own Lower button (NOTE 12-30): she stays as he sets her
 			if t == 1:
-				ok(main.ui_actions().any(func(a): return a["id"] == "r_low" and a["label"] == "Lower"), "a Lower button aboard")
+				ok(main._rover_ring().any(func(a): return a["id"] == "r_low" and a["label"] == "Lower"), "Lower in her ring aboard")
 				note["tall"] = (rv.sprite as OutriderSprite).ride().x
 				main.ui_press("r_low")
 			if t == 70:
 				note["down"] = note["tall"] - (rv.sprite as OutriderSprite).ride().x
 				ok(note["down"] > 0.95 and rv.low >= 1.0 and absf((rv.sprite as OutriderSprite).ride().y) < 0.001, "the body comes down %.2f m, level: the boarding height" % note["down"])
 				ok(rv.ramp <= 0.0, "and the ramp stays shut")
-				ok(main.ui_actions().any(func(a): return a["id"] == "r_low" and a["label"] == "Raise"), "the button now says Raise")
+				ok(main._rover_ring().any(func(a): return a["id"] == "r_low" and a["label"] == "Raise"), "the button now says Raise")
 			if t >= 70 and t < 280:                  # the stick kept square to her nose: a full circle's worth of lock
 				var c: Camera3D = main.rig.camera
 				var w := Vector3(cos(rv.heading + 1.2), 0, -sin(rv.heading + 1.2))
