@@ -1,5 +1,5 @@
 extends SceneTree
-## No snapping (Grigor 12-20): boarding the rover walks to its door and climbs in over time; getting out climbs down;
+## No snapping (Grigor 12-20): boarding the rover walks to its ramp and up it over time; getting out walks down it (12-30, the Outrider);
 ## FLY walks round to the Brask's ramp, up it, spools, then lifts; after landing he walks down her ramp.
 ## Shots with out=DIR. Run with --fixed-fps 30.
 var main
@@ -35,31 +35,33 @@ func _process(_d):
 		main.captain.position = Vector3(d.x - 4.0, main.ground.height_at(d.x - 4.0, d.z), d.z + 3.0)
 	if f == 10:
 		main.ui_press("r_drive")
-		ok(main.auto_busy() and not rv.aboard, "DRIVE starts a walk to the door, not a snap")
+		ok(main.auto_busy() and not rv.aboard, "DRIVE starts a walk to the ramp, not a snap")
 	if f == 60:
 		shot("board_walk")
-	if f > 10 and main.auto_busy() and main.captain.position.y > main.ground.height_at(main.captain.position.x, main.captain.position.z) + 0.4 and not mark.has("climb"):
+	if f > 10 and main.auto_busy() and main.captain.position.y > main.ground.height_at(main.captain.position.x, main.captain.position.z) + 0.25 and not mark.has("climb"):
 		mark["climb"] = f
 		shot("board_climb")
 	if f == 230:
-		ok(mark.has("climb"), "he climbs up the side")
+		ok(mark.has("climb"), "he walks up the ramp")
 		ok(rv.aboard and rv.driving and not main.auto_busy(), "settled in at the wheel")
 		ok(f - 10 > 45, "it took time")
 		main.ui_press("r_out")
-		ok(main.captain.visible and main.auto_busy(), "climbing down")
-		ok(main.captain.position.y > main.ground.height_at(main.captain.position.x, main.captain.position.z) + 0.8, "starts up in the seat")
-	if f == 250:
+		ok(main.auto_busy() and not main.captain.visible, "he waits inside for the ramp")
+	if f > 230 and f < 420 and main.captain.visible and not mark.has("out"):
+		mark["out"] = f
+		ok(rv.ramp > 0.99 and main.captain.position.y > main.ground.height_at(main.captain.position.x, main.captain.position.z) + 0.25, "starts at the top of the ramp, once it is down")
+	if f == 370:
 		shot("board_down")
-	if f == 300:
+	if f == 420:
 		ok(not main.auto_busy() and absf(main.captain.position.y - main.ground.height_at(main.captain.position.x, main.captain.position.z)) < 0.05, "feet on the ground")
 		main.captain.position = Vector3(8.0, main.ground.height_at(8.0, 24.0), 24.0)     # by her tail: he walks round
 		main.ui_press("fly")
 		ok(main.auto_busy() and main._parked, "FLY walks to the ramp first")
-	if f == 600:
+	if f == 720:
 		shot("board_ramp")
-	if f > 300 and not main._parked and not mark.has("off"):
+	if f > 420 and not main._parked and not mark.has("off"):
 		mark["off"] = f
-		ok(f - 300 > 200, "walked up the ramp and spooled before lifting (%d frames)" % (f - 300))
+		ok(f - 420 > 200, "walked up the ramp and spooled before lifting (%d frames)" % (f - 420))
 	if mark.has("off") and f == int(mark["off"]) + 60:
 		main._land()
 	if mark.has("off") and f > int(mark["off"]) + 60 and main._parked and not mark.has("down"):

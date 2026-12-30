@@ -85,15 +85,15 @@ func _process(_d) -> bool:
 				ok(cp.phase == "up" and cp._w.size() == 4, "four at work, the dismount ring too (%s), the one he placed stays put" % str(cp._w.keys()))
 				ok(main.play.crew.orders.get("Sefu", "") == "hold", "Sefu still holds where he was put")
 				print("  fire ", cp.fire, " rover ", rv.position, " cost ", cp._best["cost"])
-			if k == 300:
-				ok(cp.things.values().any(func(t): return t["stage"] >= 0) and not cp.has("case"), "ten seconds in: some pieces out, not all")
+			if k == 330:
+				ok(cp.things.values().any(func(t): return t["stage"] >= 0) and not cp.has("case"), "eleven seconds in: some pieces out, not all")
 				mark["mast"] = cp.things["mast"]["stage"]
 				ok(mark["mast"] >= 1, "mast on its way up (%d)" % mark["mast"])
 			if cp.phase == "set" or k > 2400:
 				ok(cp.phase == "set", "camp stands after %.0f s" % (k / 30.0))
 				if cp.phase != "set":
 					_dump()
-				ok(k / 30.0 > 20.0 and k / 30.0 < 80.0, "takes some time, not forever (four pairs of hands for the big kit; all five do it in under a minute, v3_camp_big_test)")
+				ok(k / 30.0 > 20.0 and k / 30.0 < 90.0, "takes some time, not forever (four pairs of hands for the big kit; all five do it in under a minute, v3_camp_big_test)")
 				ok(cp.things.values().all(func(t): return t["stage"] == t["st"].size() - 1), "every piece in place")
 				ok(mark["bunch"] > 0.6, "nobody on top of each other (closest %.2f m)" % mark["bunch"])
 				ok(main.pieces.chunks.has("camp") and main.pieces.has("rc_tent2"), "drawn from the camp art")

@@ -30,7 +30,7 @@ func _closest() -> float:
 	var worst := 99.0
 	var ps := []
 	for n in rv.crew:
-		if rv.crew[n]["state"] != "in" and not (cp._seat.has(n) and cp._seat[n].get("abed", false)):
+		if rv.crew[n]["state"] != "in" and rv.crew[n]["node"].visible and not (cp._seat.has(n) and cp._seat[n].get("abed", false)):
 			ps.append(cp._pos(n))
 	if main.captain.visible:
 		ps.append(cp._cap2())
@@ -82,7 +82,10 @@ func _process(_d) -> bool:
 				ok(absf(rv.speed) < 0.3 and rv.camp, "his thumb on the stick doesn't drag her out of the camp")
 				main._stick = Vector2.ZERO
 			if k > 90:
-				near = minf(near, _closest())
+				var cl := _closest()
+				if cl < near and cl < 0.6:
+					print("   %.2f m at %d: " % [cl, k], rv.crew.keys().map(func(n): return [n, rv.to_local(rv.crew[n]["node"].global_position).snapped(Vector3.ONE * 0.1), rv.crew[n].has("exit"), cp._w.get(n, {}).get("step", "")]))
+				near = minf(near, cl)
 			if cp.phase == "set" or k > 2700:
 				ok(cp.phase == "set", "the big camp stands after %.0f s" % (k / 30.0))
 				if cp.phase != "set":

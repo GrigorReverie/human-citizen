@@ -89,7 +89,7 @@ func _process(_d) -> bool:
 				main.play.press("cargo_rack")
 				ok(cg.count("rover") == 1 and not cg.carrying(), "strapped on the rack")
 			if k == 60:
-				ok(cg._rack[0].visible and (cg._rack[0].position - main.rover.position).length() < 4.0, "the crate rides on the rover's rack")
+				ok(not cg._rack[0].visible if main.rover.turret_on else cg._rack[0].visible and (cg._rack[0].position - main.rover.position).length() < 4.0, "the crate rides inside the Outrider (on the old rover: on its rack)")
 				_put(V3Cargo.STACK + Vector2(-1.4, 0.3))
 			if k == 64:
 				main.play.press(_mk("cargo_crate")["items"][0][1])

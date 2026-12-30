@@ -32,7 +32,7 @@ func _process(_d):
 	if f == 40:
 		rv.position.z += 6.0
 		rv.mount_up()
-	if f == 300:
+	if f == 420:
 		ok(rv.crew_aboard() == 5, "squad aboard (%d)" % rv.crew_aboard())
 		rv.get_in(true)
 		ok(main.map_marker() == null, "no marker yet: no trip item")
@@ -65,12 +65,12 @@ func _process(_d):
 		ok(tight <= 1, "the way keeps a berth from solid things (%d tight)" % tight)
 		Engine.time_scale = 4.0
 		snap("start")
-	if f > 300 and f % 300 == 0:
+	if f > 420 and f % 300 == 0:
 		print("  at %.0f,%.0f  speed %.1f  left %.0f m  tries %d" % [rv.position.x, rv.position.z, rv.speed, Vector2(rv.position.x, rv.position.z).distance_to(goal), rv._tries])
-	if f > 300 and (rv.auto_to == null or f > 300 + 30 * 260):
+	if f > 420 and (rv.auto_to == null or f > 420 + 30 * 260):
 		Engine.time_scale = 1.0
 		var left: float = Vector2(rv.position.x, rv.position.z).distance_to(goal)
-		ok(left < 12.0, "he got there (%.0f m left, %.0f s game)" % [left, (f - 300) / 30.0 * 4.0])
+		ok(left < 12.0, "he got there (%.0f m left, %.0f s game)" % [left, (f - 420) / 30.0 * 4.0])
 		snap("end")
 		print("DONE fails=%d" % fails)
 		quit(1 if fails > 0 else 0)

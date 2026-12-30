@@ -952,7 +952,7 @@ func _place(delta: float) -> void:
 			lsum += h
 		else:
 			rsum += h
-		if o.x > 0:
+		if o.x > AXLE_F - 0.5:
 			fsum += h
 		elif o.x < AXLE_R + 0.5:
 			bsum += h

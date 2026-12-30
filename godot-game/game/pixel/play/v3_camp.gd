@@ -833,8 +833,8 @@ func _stand(n: String, key: String) -> Vector2:
 
 
 const RACK := [Vector3(-4.75, 0, -1.0), Vector3(-4.75, 0, 0.7), Vector3(-3.2, 0, 2.35), Vector3(-3.2, 0, -2.35), Vector3(-1.4, 0, 2.35), Vector3(-1.4, 0, -2.35)]
-## round the Outrider: the foot of the ramp, both sides of it, and by her sides
-const RACK_OUT := [Vector3(-5.5, 0, -0.5), Vector3(-5.5, 0, 0.7), Vector3(-1.2, 0, 2.95), Vector3(-1.2, 0, -2.95), Vector3(0.6, 0, 2.95), Vector3(0.6, 0, -2.95)]
+## round the Outrider: both sides of the ramp (never at its foot, where the others come down), and by her sides
+const RACK_OUT := [Vector3(-4.2, 0, -1.65), Vector3(-4.2, 0, 1.65), Vector3(-1.2, 0, 2.95), Vector3(-5.5, 0, -2.0), Vector3(-5.5, 0, 2.0), Vector3(-1.2, 0, -2.95), Vector3(-2.6, 0, 2.95), Vector3(-2.6, 0, -2.95), Vector3(0.4, 0, 2.95), Vector3(0.4, 0, -2.95), Vector3(2.0, 0, 2.95), Vector3(2.0, 0, -2.95)]
 func _racks() -> Array:
 	return RACK_OUT if rv().turret_on else RACK
 
