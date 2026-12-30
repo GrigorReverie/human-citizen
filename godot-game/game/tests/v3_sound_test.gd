@@ -114,6 +114,7 @@ func _process(_d) -> bool:
 				next()
 		2:      # Halden at midday
 			if at == 1:
+				ok(snd.surface_at(Vector3(35, 0, 13), Color(0, 0, 0, 0)) == &"hard" and snd.surface_at(Vector3(40, 0, 13), Color(0, 0, 0, 0)) == &"dust", "the pad's hard steps end at its concrete, sand beside it is sand")
 				go(104, -10)
 			if at == 30 * 40:
 				ok(n("work") + n("hinge") + n("dishes") + n("crate") >= 3, "Halden lives: people at work, dishes, a sign (%s)" % str(snd.heard))

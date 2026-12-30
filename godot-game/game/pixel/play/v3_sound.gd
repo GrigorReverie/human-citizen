@@ -734,14 +734,14 @@ func _rover(dt: float) -> void:
 	var kd: Color = main.ground.kinds_at(p.x, p.z)
 	var roll := a * clampf(spd / 9.0, 0.0, 1.0)
 	var wet := kd.g > 0.03
-	var hard := not wet and (kd.b > 0.5 or kd.a > 0.5 or Vector2(p.x, p.z).distance_to(ValleyMap.PAD) < ValleyMap.PAD_R)
+	var hard := not wet and (kd.b > 0.5 or kd.a > 0.5 or PixelSound.on_pad(Vector2(p.x, p.z)))
 	var tp := 0.85 + 0.35 * k
 	_bed("tyres_wet", roll if wet else 0.0, tp, p)
 	_bed("tyres_hard", roll if hard else 0.0, tp, p)
 	_bed("tyres_soft", roll if not wet and not hard else 0.0, tp, p)
 	# what is strapped on behind talks on rough ground, and stones fly up under her
 	_rough = lerpf(_rough, clampf(absf(float(rv._vy)) / 1.6, 0.0, 1.0), minf(dt * 2.0, 1.0))
-	_bed("rattle", roll * clampf(0.22 + _rough, 0.0, 1.0) * (0.25 if wet or Vector2(p.x, p.z).distance_to(ValleyMap.PAD) < ValleyMap.PAD_R else 1.0), 0.92 + 0.2 * k, p)
+	_bed("rattle", roll * clampf(0.22 + _rough, 0.0, 1.0) * (0.25 if wet or PixelSound.on_pad(Vector2(p.x, p.z)) else 1.0), 0.92 + 0.2 * k, p)
 	if spd > 3.0 and (hard or kd.r < 0.3) and not wet and _due("stone_up", 0.5, 4.5 - 3.0 * k):
 		one("stone", p + Vector3(snd._rng.randf_range(-3, 3), 0, 0), a * snd._rng.randf_range(0.3, 1.0))
 	# the springs: a knock when the body is thrown, not at every ripple

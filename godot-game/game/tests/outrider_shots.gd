@@ -60,7 +60,7 @@ func _process(_d) -> bool:
 			if f == 170:
 				main.ui_press("r_low")
 			if f > 60 and f % 45 == 0 and k < 14:
-				print(f, " v %.1f crouch %.2f at %s head %.2f back %s unstick %.1f held %s" % [rv.speed, rv.crouch, rv.position, rv.heading, rv.backing, rv._unstick_t, rv._needed()])
+				print(f, " v %.1f low %.2f at %s head %.2f back %s unstick %.1f held %s" % [rv.speed, rv.low, rv.position, rv.heading, rv.backing, rv._unstick_t, rv._needed()])
 				snap("%02d" % k)
 				k += 1
 			if f == 660:
@@ -114,7 +114,6 @@ func _process(_d) -> bool:
 				main.rig.size = 30.0
 			if f == 61 and OS.get_environment("LOW") != "":
 				rv.set_low(true)
-				rv.crouch = 1.0
 			if f == 70:
 				rv.set_camp(true)
 			if f > 60 and f % 15 == 0 and f < 500:

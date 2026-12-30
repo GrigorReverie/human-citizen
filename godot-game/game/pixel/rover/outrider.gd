@@ -12,7 +12,6 @@ class_name OutriderRover
 
 const LOWER_S := 1.9
 const RAMP_S := 1.2
-const CROUCH_S := 1.5
 const LOW_V := 3.5                   # m/s driving low (13 km/h, a jog)
 const LOW_LOCK := 0.27               # rad at the front wheels driving low: about 14 m round instead of 6.4
 const IN_X := -2.5                   # past here (along her) somebody is inside and out of sight
@@ -27,9 +26,12 @@ const SPOTS := [Vector3(2.25, 0.9, -0.56), Vector3(2.25, 0.9, 0.56), Vector3(0.5
 var low := 0.0
 var ramp := 0.0
 ## Grigor NOTE 12-30: "I should have an option to lower and raise the rover so I can set if it stays up or down. When down
-## it moves really slow and turn radius should be bigger". His to set; getting in and out never changes it
+## it moves really slow and turn radius should be bigger". His to set; getting in and out never changes it. Low is the
+## boarding height (12-30: "I want it to be ready for boarding low. Not a new low level")
 var stay_low := false
-var crouch := 0.0                    # 0 standing tall .. 1 driving low
+## "I want a way to get to the back and press a button to open the ramp": he opened it / he shut it, from outside
+var ramp_want := false
+var ramp_shut := false
 var tool := "gun"
 var light_on := false
 var aim := PI                        # where the barrel points, and where he wants it (world)
@@ -85,6 +87,7 @@ func _ready() -> void:
 	name = "Outrider"
 	aim = heading
 	aim_want = heading
+	low = 1.0
 	(_blob.mesh as QuadMesh).size = Vector2(9.0, 6.0)
 	for i in _lamps.size():
 		var side := -1.0 if i == 0 else 1.0
@@ -128,7 +131,6 @@ func _place(delta: float) -> void:
 	o.pitch = _pitch + _squat
 	o.roll = -_roll
 	o.low = low
-	o.crouch = crouch
 	o.ramp = ramp
 	o.steer = steer * 0.8
 	o.spin = _spin
@@ -152,7 +154,6 @@ func _dress(delta: float) -> void:
 	o.tool = tool
 	o.kick = _kick
 	o.low = low
-	o.crouch = crouch
 	o.ramp = ramp
 	o.pose()
 	if parts.has("scanner"):
@@ -177,11 +178,13 @@ func ramp_down() -> bool:
 ## the body first, all the way, then the ramp; up again the other way round. Empty and open she stays open
 func _ways(delta: float) -> void:
 	_use_t = maxf(0.0, _use_t - delta)
-	# (at speed she comes down gently, while the brakes take it off)
-	crouch = move_toward(crouch, 1.0 if stay_low else 0.0, delta / CROUCH_S * clampf(1.0 - (speed - LOW_V) / 9.0, 0.25, 1.0))
 	var need := _needed()
 	var empty := not aboard and crew_aboard() == 0
-	var open := need or empty and ramp > 0.0 or camp
+	if auto_to != null:
+		ramp_want = false
+	if need or camp or ramp_want:
+		ramp_shut = false
+	var open := need or camp or ramp_want or empty and ramp > 0.0 and not ramp_shut
 	if auto_to != null and not need:
 		open = false
 	if open and absf(speed) < 0.15:
@@ -190,8 +193,15 @@ func _ways(delta: float) -> void:
 			ramp = move_toward(ramp, 1.0, delta / RAMP_S)
 	elif not open:
 		ramp = move_toward(ramp, 0.0, delta / RAMP_S)
-		if ramp <= 0.0 and not empty:
-			low = move_toward(low, 0.0, delta / LOWER_S)
+		if ramp <= 0.0:
+			# (at speed she comes down gently, while the brakes take it off)
+			low = move_toward(low, 1.0 if stay_low or not driven() else 0.0, delta / LOWER_S * clampf(1.0 - (speed - LOW_V) / 9.0, 0.25, 1.0))
+
+
+## somebody has her under way: him at the wheel, or Rook on a trip. Otherwise she sits low (12-30: "If there is no one
+## driving . It should be low by default")
+func driven() -> bool:
+	return driving or auto_to != null
 
 
 func set_low(on: bool) -> void:
@@ -199,17 +209,17 @@ func set_low(on: bool) -> void:
 
 
 func _top() -> float:
-	return LOW_V if stay_low else lerpf(VMAX, LOW_V, OutriderSprite.smooth(crouch))
+	return LOW_V if stay_low else lerpf(VMAX, LOW_V, low)
 
 
 func _lock() -> float:
 	if _unstick_t > 0.0:
 		return STEER_MAX             # working herself off a rock: all the lock she has, or she never gets round it
-	return lerpf(STEER_MAX, LOW_LOCK, OutriderSprite.smooth(crouch))
+	return lerpf(STEER_MAX, LOW_LOCK, low)
 
 
 func _held(_delta: float) -> bool:
-	if not _needed() and ramp <= 0.0 and low < 0.55:
+	if not _needed() and ramp <= 0.0:                    # (low is slow, but she rolls: she rises as she goes)
 		return false
 	if (driving and main._stick.length() > 0.3 or auto_to != null) and _needed() and _t - _wait_said > 7.0:
 		_wait_said = _t
@@ -429,8 +439,11 @@ func _walk_out(n: String, c: Dictionary, node: Node3D, cs: CaptainSprite, delta:
 	var done := _step_to(node, cs, foot, 3.0, delta)
 	var l := to_local(node.global_position)
 	node.global_position.y = _on_deck(l.x, l.z).y
-	if not done and l.x > FOOT_X + 0.1:
+	if l.x < -4.85 or absf(l.z) > 1.1:
+		c["off_t"] = float(c.get("off_t", 0.0)) + delta        # off the ramp, but somebody stands on his spot: good enough
+	if not done and l.x > FOOT_X + 0.1 and float(c.get("off_t", 0.0)) < 1.0:
 		return
+	c.erase("off_t")
 	cs.push = 0.7
 	_go_t.erase(n)
 	if c.has("exit"):
@@ -444,6 +457,52 @@ func _walk_out(n: String, c: Dictionary, node: Node3D, cs: CaptainSprite, delta:
 
 
 # ------------------------------------------------------------------ the captain, up and down the ramp
+func at_back(p: Vector3) -> bool:
+	var l := to_local(Vector3(p.x, position.y, p.z))
+	return l.x < BODY_X.x - 0.2 and absf(l.z) < 2.6
+
+
+## the ramp's own button for him on foot: it takes him to the back, opens it there, shuts it again. {} = none now
+func ramp_button() -> Dictionary:
+	if camp:
+		return {}
+	if ramp_want and ramp < 1.0 or ramp_shut and ramp > 0.0:
+		return {"label": "Ramp moving", "icon": "down" if ramp_want else "up", "off": true}
+	if ramp > 0.0:
+		return {"label": "Close ramp", "icon": "up", "off": _needed()}
+	if at_back(main.captain.position):
+		return {"label": "Open ramp", "icon": "down", "off": false}
+	return {"label": "To the ramp", "icon": "legs", "off": false}
+
+
+## what that button does, as steps for valley_main
+func ramp_steps() -> Array:
+	if ramp > 0.0:
+		ramp_want = false
+		ramp_shut = true
+		return []
+	var out := []
+	var here: Vector3 = main.captain.position
+	var l := to_local(Vector3(here.x, position.y, here.z))
+	if not at_back(here):
+		for w in way_round(here):
+			out.append({"k": "walk", "to": w, "max": 9.0})
+		out.append({"k": "call", "fn": func(): _face(main.captain, main.cs)})
+		return out
+	if l.x > FOOT_X + 0.3 and absf(l.z) < 1.5:          # it would come down on him: a step back first
+		out.append({"k": "walk", "to": to_global(Vector3(FOOT_X, 0, l.z)), "max": 3.0, "cancel": false})
+	out.append({"k": "call", "fn": func():
+		_face(main.captain, main.cs)
+		ramp_want = true})
+	return out
+
+
+func _face(body: Node3D, cs: CaptainSprite) -> void:
+	var f := global_basis.x
+	cs.facing = Vector2(f.x, f.z).normalized()
+	body.facing = cs.facing
+
+
 func _use() -> bool:
 	_use_t = 1.2
 	return ramp_down()
@@ -469,6 +528,7 @@ func board_steps(at_wheel: bool) -> Array:
 var _told := false
 func get_in(at_wheel := true) -> void:
 	super(at_wheel)
+	ramp_want = false
 	if aboard and not _told and main.get("hud") != null:
 		_told = true
 		main.hud.toast("Left thumb drives. Right thumb aims the turret." if driving else "Right thumb aims the turret.", 5.0)

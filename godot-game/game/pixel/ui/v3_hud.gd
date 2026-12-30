@@ -236,7 +236,7 @@ func _layout() -> void:
 		_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 66), "r": pt * 15, "icon": "camera"})
 	var acts: Array = main.ui_actions() if main.has_method("ui_actions") else []
 	if not got("ride"):
-		acts = acts.filter(func(a): return not a["id"] in ["fly", "r_drive"])
+		acts = acts.filter(func(a): return not a["id"] in ["fly", "r_drive", "r_ramp"])
 	var main_r := pt * 33
 	var mc := Vector2(vs.x - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
 	var first := true
