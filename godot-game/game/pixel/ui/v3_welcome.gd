@@ -935,7 +935,10 @@ func _draw_title() -> void:
 		for i in 2:
 			var word: String = ["HUMAN", "CITIZEN"][i]
 			var ww := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x - fs * 0.05
-			c.draw_string(f, Vector2((vs.x - ww) * 0.5, pt * 34 + fs * (1.0 + 0.94 * i)), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+			var at := Vector2((vs.x - ww) * 0.5, pt * 34 + fs * (1.0 + 0.94 * i))
+			for o in [[14, 0.07], [9, 0.09], [5, 0.12]]:       # a soft dark edge: on a short screen the sun is behind it
+				c.draw_string_outline(f, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(pt * o[0]), Color(0.10, 0.03, 0.07, o[1] * al))
+			c.draw_string(f, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	if phase == "sweep":
 		return
 	# START in the middle under him (on the left when the phone lies on its side), two quiet words below it
