@@ -2,7 +2,8 @@
 """Build the offline copy of Version 3 (the /v3/ folder of the app site) from the export behind the test link.
 usage: python3 -I tools/offline_v3/build.py <export dir> <note html> <out dir> "<build name>" ["<what is new>"]
   export dir   the "Web Pixel" export: index.pck, index.wasm, index.js, worklets, icons, outfit_*.pck
-  note html    a page or file holding the note block between <!--HCFB--> and <!--/HCFB--> (the test link's index.html)
+  note html    the test link's index.html: its note block (<!--HCFB--> to <!--/HCFB-->) and loading poster (<!--POSTER--> to
+               <!--/POSTER-->) are used as they are
   out dir      v3 at the top of this repository (replaced)
   what is new  a few words for the "New version saved" line on the phone, such as: the sandstorm
 The game is cut into small content-named pieces, so a phone fetches only what changed."""
@@ -58,13 +59,15 @@ def main(src, note, out, build, news=""):
     m["sizes"] = {n: os.path.getsize(os.path.join(p, n)) for n in sorted(os.listdir(p))}
     m["total"] = sum(m["sizes"].values())
     m["version"] = hashlib.sha256(json.dumps([m[k] for k in ("js", "wasm", "pck", "packs")], sort_keys=True).encode()).hexdigest()[:10]
+    page = rd(note).decode()
+    block, poster = (re.search("<!--%s-->.*<!--/%s-->" % (k, k), page, re.S) for k in ("HCFB", "POSTER"))
+    if not block or not poster:
+        sys.exit("no note block or poster in " + note)
+    m["poster"] = True   # this game takes the page's poster away itself; versions saved before 12-30 do not have this mark
     json.dump(m, open(os.path.join(out, "version.json"), "w"), indent=1)
 
-    block = re.search(r"<!--HCFB-->.*<!--/HCFB-->", rd(note).decode(), re.S)
-    if not block:
-        sys.exit("no note block in " + note)
     html = rd(HERE, "shell.html").decode()
-    for mark, text in (("<!--HCFB-->", block.group(0)), ("/*LOADER*/", rd(HERE, "loader.js").decode()), ("/*NOTES*/", rd(HERE, "notes.js").decode())):
+    for mark, text in (("<!--HCFB-->", block.group(0)), ("<!--POSTER-->", poster.group(0)), ("/*LOADER*/", rd(HERE, "loader.js").decode()), ("/*NOTES*/", rd(HERE, "notes.js").decode())):
         assert html.count(mark) == 1, mark
         html = html.replace(mark, text)
     open(os.path.join(out, "index.html"), "w").write(html)
