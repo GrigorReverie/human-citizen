@@ -95,14 +95,22 @@ func _town() -> bool:
 		n = 1
 	elif n == 1:
 		# five at a time, each to another place
-		if todo.is_empty() and OS.get_environment("WHO") != "":
+		var tail: bool = OS.get_environment("WHO") == "tail"      # town:tail = only what comes after the errands
+		if todo.is_empty() and OS.get_environment("WHO") != "" and not tail:
 			return done()
-		if todo.is_empty():
-			ok(A.done.size() == 30, "all 30 first stories told")
-			ok(pl.jobs.standing > 0.0, "Halden likes him more: %.0f" % pl.jobs.standing)
+		if todo.is_empty() or tail:
+			if tail:
+				A.done["market Rook"] = true
+			else:
+				ok(A.done.size() == 30, "all 30 first stories told")
+				ok(pl.jobs.standing > 0.0, "Halden likes him more: %.0f" % pl.jobs.standing)
 			A.day_of.clear()
 			ok(A.send_town("Rook", "market") and A._errand("market", "Rook").has("sell"), "again to the market: sells what he can't use")
-			pl.kit.pack.add("scrap", 1)
+			for p in V3AsksWords.ERRANDS:              # thirty errands' goods fill the pack: room for the scrap
+				for c in V3AsksWords.ERRANDS[p]:
+					for k in V3AsksWords.ERRANDS[p][c].get("got", {}):
+						pl.kit.pack.take(k, 99)
+			ok(pl.kit.pack.add("scrap", 1) == 1, "one scrap in the pack")
 			cr = pl.jobs.credits
 			n = 3
 			t0 = f
@@ -159,6 +167,10 @@ func _town() -> bool:
 		main.hour = 23.0
 		pl.press("asks:Kaia:town")
 		ok(A.view()["rows"].size() == 1 and A.view()["text"] == V3AsksWords.NONE["town"]["night"], "at night: " + A.view()["text"])
+		for k in V3AsksWords.TABS:                 # every empty heading says why
+			A.set_tab(k[0])
+			if A._items(k[0], "Kaia").is_empty():
+				ok(A.view()["text"] == A._none(k[0]) and A.view()["text"] != "", "%s, nothing there: %s" % [k[0], A.view()["text"]])
 		return done()
 	return false
 

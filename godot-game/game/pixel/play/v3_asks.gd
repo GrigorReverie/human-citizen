@@ -240,7 +240,7 @@ func view() -> Dictionary:
 	if all_free().is_empty():
 		return v.merged({"text": "Nobody is close enough to ask.", "faces": faces, "tabs": [], "rows": [["gather", "Crew, to me.", ""], bye]})
 	var it := _items(tab, who)
-	var rows := it
+	var rows := it.duplicate()                # its own list: adding "Never mind" to it hid why there is nothing to ask
 	if it.size() > 3:                         # two at a time and "Something else", so no row is ever left out
 		var pages := (it.size() + 1) / 2
 		rows = it.slice((page % pages) * 2, (page % pages) * 2 + 2)
