@@ -92,6 +92,9 @@ func layout() -> void:
 		if look_on:
 			end_look()
 		return
+	if not hud.got("extras"):                   # the first minutes: one thing at a time, the stick alone
+		cat = ""
+		return
 	# Action's bar: from the switch to the main button, along the bottom edge
 	var x0: float = sw_c.x + sw_r + pt * 8
 	var x1: float = vs.x - pt * 22 - pt * 66 - pt * 10

@@ -1,6 +1,7 @@
 extends SceneTree
 ## The start screen and the first minutes (12-29): real touches through title, sweep, walk, run, Rhea, the job, the wrist
 ## device, SQUAD, settings and help. shots=<dir> keeps pictures; mode=back|old plays a returning captain.
+## move=stick plays the first step with the thumb stick (a saved stick setting from another test can't leak in).
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 1179x2556 --fixed-fps 30 --path . -s res://tests/v3_welcome_test.gd -- dpr=3
 var main
 var hud
@@ -15,6 +16,7 @@ var shot := ""
 var phase := 0
 var guard := 0
 var n0 := 0
+var o_move := "tap"
 
 func ok(c: bool, what: String) -> void:
 	print(("PASS " if c else "FAIL ") + what)
@@ -54,7 +56,7 @@ func go(s: int, frames := 0) -> void:
 	guard = 0
 
 func _initialize():
-	var o := {"dpr": "3", "welcome": "1", "save": "0", "wx": "0"}
+	var o := {"dpr": "3", "move": "tap", "welcome": "1", "save": "0", "wx": "0"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv[0] == "shots":
@@ -63,6 +65,7 @@ func _initialize():
 			mode = kv[1]
 		else:
 			o[kv[0]] = kv[1]
+	o_move = o["move"]
 	V3Welcome.tips = true
 	if mode != "new":
 		var sv := {"v": 1, "day": 3, "hour": 22.5 if mode == "back" else 12.0, "captain": {"x": 60.0, "z": -20.0} if mode == "back" else {"x": 1700.0, "z": 120.0}}
@@ -133,16 +136,37 @@ func _process(_d):
 				ok(absf(main.rig.zoom_max - 50.0) < 0.01 and not root.disable_3d and w._tex == null, "the game's own view, the picture let go")
 				go(7 if mode == "new" else 30, 45)
 		7:
-			ok(hud.visible and not btn("device") and hud.squad.btn_r == 0.0 and hud.holds.btns.is_empty() and hud.foot.sw_r == 0.0, "the screen starts empty")
+			ok(hud.visible and not btn("device") and hud.squad.btn_r == 0.0 and hud.holds.btns.is_empty() and (hud.foot.sw_r == 0.0 or o_move == "stick"), "the screen starts empty")
 			snap("walk0")
 			ok(w.step == "walk" and hud.bubbles.size() + hud._toasts.size() > 0, "someone speaks")
 			go(8, 30)
 		8:
 			snap("walk")
+			if o_move == "stick":
+				ok(hud.foot.bar.is_empty() and w._tip != "", "with the stick: a hint, and no bar yet")
+				ok(not w.tip_box.grow(-1).intersects(Rect2(hud.foot.sw_c, Vector2.ZERO).grow(hud.foot.sw_r)), "the hint is off the switch")
+				touch(5, Vector2(w._vs().x * 0.28, w._vs().y * 0.8), true)
+				var e5 := InputEventScreenDrag.new()
+				e5.index = 5
+				e5.position = root.get_final_transform() * Vector2(w._vs().x * 0.28, w._vs().y * 0.8 - V3Style.pt(50))
+				Input.parse_input_event(e5)
+				go(50); return false
 			tap(sp(main.captain.global_position + Vector3(4.5, 0, -8))); go(9)
 		9:
 			if w.step == "run":
 				ok(true, "walking brings the next thing"); go(10, 30)
+		50:
+			if w.step == "run":
+				ok(true, "the left thumb walks him on to the next thing"); snap("stick")
+				touch(5, Vector2(w._vs().x * 0.28, w._vs().y * 0.8), false)
+				go(51, 5)
+		51:
+			w._give_all(); go(52, 10)
+		52:
+			ok(not hud.foot.bar.is_empty() and not hud.foot.bar.any(func(b): return b[3].intersects(w.tip_box.grow(-1))), "later the bar is there, and hints sit above it")
+			snap("stickbar"); go(53, 5)
+		53:
+			return finish()
 		10:
 			snap("run")
 			var to := sp(main.captain.global_position + Vector3(3, 0, -9))

@@ -76,6 +76,7 @@ var _body := Rect2()
 var _sheet_t := 0.0
 var _seen_touch := false
 var _walked := 0.0
+var tip_box := Rect2()            # where the hint was drawn last (tests)
 var _hid := false                 # the buttons are away because of the start screen
 var _ran := 0.0
 var _last := Vector3.INF
@@ -916,7 +917,11 @@ func _draw_tip() -> void:
 	var tw := V3Style.text_size(_tip, 14, 500).x
 	var h := pt * 44
 	var w := tw + pt * 58
-	var r2 := Rect2(Vector2((vs.x - w) * 0.5, vs.y - hud.safe_bottom - pt * 26 - h), Vector2(w, h))
+	var foot_y: float = vs.y - hud.safe_bottom - pt * 26
+	if hud.foot != null and hud.foot.sw_r > 0.0:      # above the move switch and its bar, never on them
+		foot_y = minf(minf(hud.foot.sw_c.y - hud.foot.sw_r, hud.foot.bar_top) - pt * 8, foot_y)
+	var r2 := Rect2(Vector2((vs.x - w) * 0.5, foot_y - h), Vector2(w, h))
+	tip_box = r2
 	c.draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.9), V3Style.a(V3Style.HAIRLINE, 0.9), 6), r2)
 	draw_finger(c, r2.position + Vector2(pt * 24, h * 0.5), _tip_kind, _t, pt)
 	V3Style.text(c, Vector2(r2.position.x + pt * 44, r2.get_center().y + V3Style.pt(V3Style.size_of(14)) * 0.36), _tip, 14, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
