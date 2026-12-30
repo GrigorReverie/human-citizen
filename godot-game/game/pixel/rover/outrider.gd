@@ -12,6 +12,9 @@ class_name OutriderRover
 
 const LOWER_S := 1.9
 const RAMP_S := 1.2
+const CROUCH_S := 1.5
+const LOW_V := 3.5                   # m/s driving low (13 km/h, a jog)
+const LOW_LOCK := 0.27               # rad at the front wheels driving low: about 14 m round instead of 6.4
 const IN_X := -2.5                   # past here (along her) somebody is inside and out of sight
 const FOOT_X := -5.4                 # clear of the ramp's end
 const TAIL_Z := 3.1                  # this far out they walk round her
@@ -23,6 +26,10 @@ const SPOTS := [Vector3(2.25, 0.9, -0.56), Vector3(2.25, 0.9, 0.56), Vector3(0.5
 
 var low := 0.0
 var ramp := 0.0
+## Grigor NOTE 12-30: "I should have an option to lower and raise the rover so I can set if it stays up or down. When down
+## it moves really slow and turn radius should be bigger". His to set; getting in and out never changes it
+var stay_low := false
+var crouch := 0.0                    # 0 standing tall .. 1 driving low
 var tool := "gun"
 var light_on := false
 var aim := PI                        # where the barrel points, and where he wants it (world)
@@ -121,6 +128,7 @@ func _place(delta: float) -> void:
 	o.pitch = _pitch + _squat
 	o.roll = -_roll
 	o.low = low
+	o.crouch = crouch
 	o.ramp = ramp
 	o.steer = steer * 0.8
 	o.spin = _spin
@@ -144,6 +152,7 @@ func _dress(delta: float) -> void:
 	o.tool = tool
 	o.kick = _kick
 	o.low = low
+	o.crouch = crouch
 	o.ramp = ramp
 	o.pose()
 	if parts.has("scanner"):
@@ -168,6 +177,8 @@ func ramp_down() -> bool:
 ## the body first, all the way, then the ramp; up again the other way round. Empty and open she stays open
 func _ways(delta: float) -> void:
 	_use_t = maxf(0.0, _use_t - delta)
+	# (at speed she comes down gently, while the brakes take it off)
+	crouch = move_toward(crouch, 1.0 if stay_low else 0.0, delta / CROUCH_S * clampf(1.0 - (speed - LOW_V) / 9.0, 0.25, 1.0))
 	var need := _needed()
 	var empty := not aboard and crew_aboard() == 0
 	var open := need or empty and ramp > 0.0 or camp
@@ -181,6 +192,20 @@ func _ways(delta: float) -> void:
 		ramp = move_toward(ramp, 0.0, delta / RAMP_S)
 		if ramp <= 0.0 and not empty:
 			low = move_toward(low, 0.0, delta / LOWER_S)
+
+
+func set_low(on: bool) -> void:
+	stay_low = on
+
+
+func _top() -> float:
+	return LOW_V if stay_low else lerpf(VMAX, LOW_V, OutriderSprite.smooth(crouch))
+
+
+func _lock() -> float:
+	if _unstick_t > 0.0:
+		return STEER_MAX             # working herself off a rock: all the lock she has, or she never gets round it
+	return lerpf(STEER_MAX, LOW_LOCK, OutriderSprite.smooth(crouch))
 
 
 func _held(_delta: float) -> bool:

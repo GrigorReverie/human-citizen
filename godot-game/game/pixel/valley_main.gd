@@ -2731,6 +2731,7 @@ func ui_actions() -> Array:
 			# the turret: his right thumb aims it, the big button works what he picked (never the stick itself)
 			out.append({"id": "r_fire", "label": rover.fire_label(), "icon": {"gun": "combat", "scan": "scan", "light": "torch"}[rover.tool], "main": true})
 			out.append({"id": "r_tool", "label": {"gun": "Gun", "scan": "Scanner", "light": "Light"}[rover.tool], "icon": "more"})
+			out.append({"id": "r_low", "label": "Raise" if rover.stay_low else "Lower", "icon": "up" if rover.stay_low else "down"})
 		out.append({"id": "r_out", "label": "Get out", "icon": "exit", "main": not rover.turret_on})
 		out.append_array(_rover_extras(true))
 		return out
@@ -2994,6 +2995,8 @@ func ui_press(id: String) -> void:
 			rover.fire()
 		"r_tool":
 			rover.next_tool()
+		"r_low":
+			rover.set_low(not rover.stay_low)
 		"r_squad":
 			if rover.crew_aboard() > 0:
 				rover.dismount()

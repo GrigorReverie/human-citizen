@@ -48,6 +48,35 @@ func _process(_d) -> bool:
 				rv.aim = rv.heading + 0.6
 				rv.aim_want = rv.aim
 				k += 1
+		"low":                                              # the same ground standing tall, then low
+			if f == 60:
+				for n in rv.crew:
+					rv.crew[n]["state"] = "in"
+				rv.get_in(true)
+				main.rig.size = float(OS.get_environment("ZOOM")) if OS.get_environment("ZOOM") != "" else 26.0
+				main._stick_id = 99
+			if f > 62:
+				main._stick = [Vector2(0.3, 1), Vector2(-1, 0.2), Vector2(-0.6, -0.8), Vector2(0.9, -0.5), Vector2(0, 0)][mini((f - 62) / 130, 4)]
+			if f == 170:
+				main.ui_press("r_low")
+			if f > 60 and f % 45 == 0 and k < 14:
+				print(f, " v %.1f crouch %.2f at %s head %.2f back %s unstick %.1f held %s" % [rv.speed, rv.crouch, rv.position, rv.heading, rv.backing, rv._unstick_t, rv._needed()])
+				snap("%02d" % k)
+				k += 1
+			if f == 660:
+				quit()
+		"stance":                                           # tall, then low, on the same spot
+			if f == 60:
+				rv.get_in(true)
+				if OS.get_environment("HEAD") != "":
+					rv.heading = deg_to_rad(float(OS.get_environment("HEAD")))
+				main.rig.size = float(OS.get_environment("ZOOM")) if OS.get_environment("ZOOM") != "" else 22.0
+			if f == 135:
+				snap("tall")
+				main.ui_press("r_low")
+			if f == 225:
+				snap("low")
+				quit()
 		"drive", "drivenight":                              # in at once, off over the sand, then the gun and the lamp
 			if f == 60:
 				for n in rv.crew:
@@ -83,6 +112,9 @@ func _process(_d) -> bool:
 					i += 1
 				rv.get_in(true)
 				main.rig.size = 30.0
+			if f == 61 and OS.get_environment("LOW") != "":
+				rv.set_low(true)
+				rv.crouch = 1.0
 			if f == 70:
 				rv.set_camp(true)
 			if f > 60 and f % 15 == 0 and f < 500:
