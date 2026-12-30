@@ -13,7 +13,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 GAME = os.path.join(ROOT, "godot-game", "game")
 PAGES = [os.path.join(GAME, "tools", "web_pixel_index.html"), os.path.join(ROOT, "tools", "offline_v3", "shell.html")]
-HEAD = float(re.search(r"const HEAD := ([\d.]+)", open(os.path.join(GAME, "pixel/ui/v3_welcome.gd")).read()).group(1))
+CLEAR = float(re.search(r"const CLEAR := ([\d.]+)", open(os.path.join(GAME, "pixel/ui/v3_welcome.gd")).read()).group(1))
 
 
 def letters(font, word, track=0.05):
@@ -46,7 +46,7 @@ def block():
 #hcp i:after{content:"";position:absolute;inset:0;width:38%%;border-radius:2px;background:#f4ab3f;animation:hcp 1.5s ease-in-out infinite alternate}
 @keyframes hcp{from{transform:translateX(-10%%)}to{transform:translateX(173%%)}}
 </style>
-<div id="hcp" role="img" aria-label="Human Citizen. The captain stands in front of the setting sun with the squad behind him.">
+<div id="hcp" role="img" aria-label="Human Citizen. The sun sets between the hills of Halden Flats, a river in front.">
 <img id="hcp-up" alt="" src="%s"><img id="hcp-wide" alt="" src="%s">
 %s<i></i></div>
 <script>
@@ -74,7 +74,7 @@ def block():
  window.hcPosterStop = function(){ line.style.display = 'none'; };
 })();
 </script>
-<!--/POSTER-->""" % (uri("poster.webp"), uri("poster_wide.webp"), "\n".join(svg), HEAD)
+<!--/POSTER-->""" % (uri("poster.webp"), uri("poster_wide.webp"), "\n".join(svg), CLEAR)
 
 
 if __name__ == "__main__":

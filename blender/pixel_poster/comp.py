@@ -83,6 +83,24 @@ def halden_wide():
     im = clouds(im, 10, 170, (250, 226, 200), .75, 13, 3.6, 12, .5); im = disc(im, 660, 70, 28, (176, 200, 208), 1.2); im = disc(im, 653, 65, 27, (112, 152, 178), 3)
     c, a = land('haldenw', 4.0, (240, 198, 158), (1.12, 1.0, .92)); im = over(im, c, a)
     return shade(im, 330, 392, (34, 24, 20), .5)
+def puffs(im, y0, y1, lit, dark, k, seed, sx, sy, th):
+    """clouds with a lit underside and a darker top, crisp at the edge"""
+    n = noise(sx, sy, 5, seed); b = sm(y0 - 25, y0 + 45, YY) * sm(y1 + 25, y1 - 45, YY); m = sm(th, th + .05, n * (.55 + .45 * b)) * k
+    up = np.roll(n, -5, 0); g = sm(-.03, .05, n - up)
+    return over(im, lerp(np.array(dark, np.float32) / 255, np.array(lit, np.float32) / 255, g[..., None]), m)
+def vista(w=393, h=852, name='sunset', hz=.60, sx=.47, r=30, cs=1., sy=None):
+    size(w, h)
+    im = grad([(0, (38, 30, 70)), (hz * .30, (92, 48, 92)), (hz * .58, (184, 80, 84)), (hz * .82, (240, 140, 84)), (hz, (255, 208, 130)), (1, (255, 208, 130))])
+    X0, Y0 = sx * w, (sy or hz) * h - (0 if sy else r * .5)
+    im = glow(im, X0, Y0, r * 4.6, (255, 150, 70), .34)
+    st = rs.rand(h, w) > .9978; im[st & (YY < hz * h * .30)] = np.array([226, 208, 230]) / 255
+    im = puffs(im, h * .02, hz * h * .55, (238, 128, 98), (112, 58, 98), .85, 23, 1.9 * cs, 13, .50)
+    im = puffs(im, hz * h * .50, hz * h * .86, (255, 184, 112), (206, 98, 86), .9, 9, 1.5 * cs, 24, .50)
+    im = disc(im, X0, Y0, r, (255, 240, 190), 1.2)
+    c, a = land(name, 4.2, (246, 156, 96), (1.12, 1.0, 1.0)); im = over(im, c, a)
+    im = glow(im, X0, hz * h, r * 3.2, (255, 150, 70), .16)
+    return shade(im, h * .80, h, (30, 14, 26), .6)
+def vista_wide(): return vista(852, 393, 'sunsetw', .64, .492, 30, 2., .43)
 def montage():
     im = grad([(0, (10, 16, 38)), (.3, (22, 40, 78)), (.55, (44, 84, 122)), (.75, (112, 130, 140)), (1, (150, 130, 120))])
     st = rs.rand(H, W) > .9968; im[st & (YY < 460)] = (np.array([200, 220, 255]) / 255)

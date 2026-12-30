@@ -1,5 +1,5 @@
 extends SceneTree
-## The movie-poster start screen and the loading picture (12-30): the captain's head clear of the title, START under him,
+## The movie-poster start screen and the loading picture (12-30): the hills clear of the title, START under them,
 ## the poster fading into the view from above, START OVER behind Halden's picture. Needs its own user folder.
 ## XDG_DATA_HOME=/tmp/x xvfb-run -a godot --rendering-driver opengl3 --resolution 1179x2556 --fixed-fps 30 --path . \
 ##   -s res://tests/v3_poster_test.gd -- welcome=1 save=1 wx=0 dpr=3 [shots=<folder>] [saved=1]
@@ -21,6 +21,8 @@ func snap(n: String) -> void:
 func _initialize():
 	for a in OS.get_cmdline_user_args():
 		opt[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	if opt.get("welcome", "") != "1":
+		ok(false, "run it with welcome=1 save=1 wx=0 dpr=3: scripted tests skip the start screen without it"); quit(1); return
 	change_scene_to_file("res://pixel/pixel_valley.tscn")
 
 func _process(_d):
@@ -41,7 +43,7 @@ func _process(_d):
 				ok(r.position.x <= 0.5 and r.position.y <= 0.5 and r.end.x >= vs.x - 0.5 and r.end.y >= vs.y - 0.5, "the poster covers the screen")
 				ok(w._poster_wide == (vs.x > vs.y * 1.1), "the picture fits how the phone is held")
 				if not w._poster_wide:
-					ok(r.position.y + V3Welcome.HEAD * r.size.y >= V3Welcome.title_low(vs, pt) or r.position.y >= -0.5, "his head is clear of the title")
+					ok(r.position.y + V3Welcome.CLEAR * r.size.y >= V3Welcome.title_low(vs, pt) or r.position.y >= -0.5, "the hills are clear of the title")
 				ok(w._hits.map(func(h): return h[1]) == ["go", "help" if w._new else "sure", "settings"], "START, one word beside Settings")
 				ok(w._hits.all(func(h): return h[0].size.y >= pt * 43.9 and Rect2(Vector2.ZERO, vs).encloses(h[0])), "all big enough for a finger, all on the screen")
 				ok(w._tex == null, "the view from above isn't in memory yet")

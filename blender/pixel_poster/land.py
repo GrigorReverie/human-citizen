@@ -2,9 +2,11 @@
 import bpy, sys, math, numpy as np
 from mathutils import Vector
 a = sys.argv[sys.argv.index('--') + 1:]; out, kind, W, H = a[0], a[1], int(a[2]), int(a[3])
+LIT = 'dusk' if kind == 'sunset' else kind
+if kind == 'sunset': kind = 'halden'
 bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
 rs = np.random.RandomState(11)
-SP = .62 if H > W else .86
+SP = .62 if H > W else (1.05 if LIT == 'dusk' else .86)
 N = 1500
 u = np.linspace(-1, 1, N); y = np.linspace(0, 1, N)
 # grid fans out with distance: x = u * (30 + y * 1.1), y from -10 to 4000 m
@@ -31,6 +33,7 @@ for i, (bx, by, r, h) in enumerate(B):
     top = np.maximum(top, m)
 if kind == 'halden':   # the creek winding out from the front
     cx = 1 + 10 * np.sin(Y / 34) + 26 * np.sin(Y / 120 + 1) * np.clip(Y / 90, 0, 1); cw = 4 + Y * .02
+    if LIT == 'dusk': cx = cx + (fbm(Y / 5, Y * 0 + np.sign(X - cx), 3, 91) - .5) * (3.2 + Y * .02)
     Z = Z * np.clip(np.abs(X - cx) / 30, .15, 1) + smooth(0, 30, np.abs(X - cx)) * 1.6 - 2.2 * smooth(cw * 1.5, cw * .8, np.abs(X - cx))
 Z += top
 me = bpy.data.meshes.new('land'); idx = np.arange(N * N).reshape(N, N)
@@ -75,14 +78,23 @@ for k in range(3400):
 for k in range(170): yy = 6 + 420 * rs.rand() ** 1.5; put(R[rs.randint(4)], (rs.rand() * 2 - 1) * (8 + min(yy, 200) * .42), min(yy, 330), .15 + 1.6 * rs.rand() ** 4 * (1 + yy / 80))
 if kind == 'halden':
     bpy.ops.mesh.primitive_plane_add(size=1); w = bpy.context.object; w.scale = (900, 900, 1); w.location = (0, 430, -.55); mm, _, bb = mt('water'); bb.inputs['Base Color'].default_value = (.10, .16, .17, 1); bb.inputs['Roughness'].default_value = .06; w.data.materials.append(mm)
-SUN = {'poster': ((-0.25, -1, -.13), (1, .52, .24), 7), 'halden': ((.9, -.55, -.32), (1, .74, .46), 6)}[kind]
+if LIT == 'dusk':
+    for ms_ in R:
+        for q in ms_.polygons: q.use_smooth = True
+SUN = {'dusk': ((-0.16, -1, -.10), (1, .50, .22), 9), 'poster': ((-0.25, -1, -.13), (1, .52, .24), 7), 'halden': ((.9, -.55, -.32), (1, .74, .46), 6)}[LIT]
 d = bpy.data.lights.new('sun', 'SUN'); d.energy = SUN[2]; d.color = SUN[1]; d.angle = .02; so = bpy.data.objects.new('sun', d); so.rotation_euler = Vector(SUN[0]).to_track_quat('-Z', 'Y').to_euler(); s.collection.objects.link(so)
 s.world = bpy.data.worlds.new('w'); s.world.use_nodes = True; bg = s.world.node_tree.nodes['Background']; bg.inputs[0].default_value = (.50, .42, .62, 1) if kind == 'poster' else (.45, .60, .85, 1); bg.inputs[1].default_value = .75
 c = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', c); s.collection.objects.link(co); s.camera = co; c.clip_end = 9000; c.sensor_fit = 'HORIZONTAL'
 if kind == 'poster': co.location = (0, -8, 3.0); c.lens = 48; c.shift_y = .30
 else: co.location = (0, -9, 7.5); c.lens = 40; c.shift_y = .28
 if W > H: c.lens = 27; c.shift_y = .085 if kind == 'poster' else .09
+if W > H and LIT == 'dusk': c.lens = 19; c.shift_y = .062
 co.rotation_euler = (math.radians(90), 0, 0)
+if LIT == 'dusk':   # the sky itself, so the water mirrors it
+    nt = s.world.node_tree; tc = nt.nodes.new('ShaderNodeTexCoord'); sp_ = nt.nodes.new('ShaderNodeSeparateXYZ'); cr = nt.nodes.new('ShaderNodeValToRGB')
+    nt.links.new(tc.outputs['Generated'], sp_.inputs[0]); nt.links.new(sp_.outputs[2], cr.inputs[0]); nt.links.new(cr.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = 1.0
+    e = cr.color_ramp.elements; e[0].position = 0.0; e[0].color = (1.0, .52, .22, 1); e[1].position = .7; e[1].color = (.16, .09, .26, 1)
+    for p_, c_ in ((.10, (.95, .36, .16, 1)), (.28, (.46, .15, .20, 1))): k_ = e.new(p_); k_.color = c_
 s.render.engine = 'CYCLES'; s.cycles.samples = 48; s.cycles.use_denoising = True; s.cycles.max_bounces = 3; s.render.film_transparent = True; s.view_settings.view_transform = 'Standard'
 s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = W, H, 100
 s.view_layers[0].use_pass_z = True
