@@ -2766,8 +2766,16 @@ func ui_actions() -> Array:
 			# the turret: his right thumb aims it, the big button works what he picked (never the stick itself)
 			out.append({"id": "r_fire", "label": rover.fire_label(), "icon": {"gun": "combat", "scan": "scan", "light": "torch"}[rover.tool], "main": true})
 			out.append({"id": "r_tool", "label": {"gun": "Gun", "scan": "Scanner", "light": "Light"}[rover.tool], "icon": "more"})
-			out.append({"id": "r_low", "label": "Raise" if rover.stay_low else "Lower", "icon": "up" if rover.stay_low else "down"})
 		out.append({"id": "r_out", "label": "Get out", "icon": "exit", "main": not rover.turret_on})
+		if rover.turret_on:
+			# (Grigor 12-30: "tapping on the rover or tap and hold on the rover and then more options through it that way, so it
+			# doesn't have too many buttons around the main controls") the rest is her ring's: _outrider_ring
+			if not rover.driving:
+				out.append({"id": "r_wheel", "label": "Wheel", "icon": "drive"})
+			if not _rover_told and rover.driving:
+				_rover_told = true
+				hud.toast("Tap the rover for the mast, the crew and the rest.", 5.0)
+			return out
 		out.append_array(_rover_extras(true))
 		return out
 	if play and play.get("combat") != null and captain.visible and play.combat.in_fight():
@@ -2796,7 +2804,8 @@ func ui_actions() -> Array:
 		if not rb.is_empty():
 			# (Grigor 12-30: "I want a way to get to the back and press a button to open the ramp"; hold it: Drive does it all)
 			out.append({"id": "r_ramp", "label": rb["label"], "icon": rb["icon"], "off": rb["off"], "main": not ship_first and (rover.ramp <= 0.0 or rb["off"])})
-		out.append_array(_rover_extras(false))
+		if not rover.turret_on:
+			out.append_array(_rover_extras(false))
 	if ns and not ship_first:
 		out.append({"id": "fly", "label": "Fly", "icon": "fly"})
 	# what the land gives right here (Grigor 12-24 05:27Z, refill at the river, forage): a button on the spot, so he
@@ -2818,6 +2827,7 @@ func ui_actions() -> Array:
 
 
 var _haz_told := false
+var _rover_told := false
 
 
 func _short_cap(t: String) -> String:
@@ -2836,6 +2846,8 @@ func map_marker():
 
 
 func _rover_ring() -> Array:
+	if rover.turret_on:
+		return _outrider_ring()
 	var items := []
 	if _near_rover() and not rover.aboard:
 		items.append({"id": "r_drive", "label": "Drive", "icon": "drive", "main": true})
@@ -2857,12 +2869,45 @@ func _rover_ring() -> Array:
 		items.append({"id": "r_scan", "label": "Roof scan", "icon": "scan", "off": rover._mast < 0.95})
 	if play and play.get("roles") != null and play.roles.can_check_rover():
 		items.append({"id": "r_check", "label": "Rook: check her", "icon": "wrench"})
-	if rover is OutriderRover and not rover.aboard and _near_rover():
-		items.append({"id": "r_paint", "label": "Paint", "icon": "paint", "dim": rover.garage().is_empty()})
 	if rover.aboard:
 		# at the wheel the buttons by his thumb already have some of these: the ring holds the rest (hold-button rule)
 		var shown := ui_actions().map(func(a): return String(a["id"]))
 		items = items.filter(func(it): return not shown.has(String(it["id"])))
+	return items
+
+
+## everything the Outrider does but driving and her turret: what he uses most in the ring itself, the small things under More
+func _outrider_ring() -> Array:
+	var near := _near_rover()
+	var items := []
+	var more := []
+	if near and not rover.aboard:
+		items.append({"id": "r_drive", "label": "Drive", "icon": "drive", "main": true})
+	if not rover.camp:
+		items.append({"id": "r_mast", "label": "Mast down" if rover.mast_want else "Mast up", "icon": "mast"})
+	if not (rover.aboard and rover.tool == "scan"):              # (then the big button is the scan)
+		items.append({"id": "r_scan", "label": "Scan", "icon": "scan"})
+	for it in _rover_extras(rover.aboard):
+		if it["id"] == "r_squad":
+			it["label"] = "All out" if rover.crew_aboard() > 0 else "All aboard"
+		if not it["id"] in ["r_scan", "r_wheel"]:
+			items.append(it)
+	if rover.aboard:
+		items.append({"id": "r_low", "label": "Raise" if rover.stay_low else "Lower", "icon": "up" if rover.stay_low else "down"})
+	elif near:
+		items.append({"id": "r_paint", "label": "Paint", "icon": "paint", "dim": rover.garage().is_empty()})
+	if play and play.get("cargo") != null:
+		for m in play.cargo.markers():
+			if m.get("key", "") == "cargo_rover":
+				for it in m["items"]:
+					items.append({"id": "p:" + String(it[1]), "label": _short(String(it[0]).capitalize()), "icon": "crate"})
+	if play and play.kit.rover_near():
+		more.append({"id": "r_box", "label": "Rover box", "icon": "cargo"})
+	more.append({"id": "r_lights", "label": "Lights: auto" if rover.lights_on else "Lights on", "icon": "sun"})
+	more.append({"id": "r_horn", "label": "Horn", "icon": "ping"})
+	if play and play.get("roles") != null and play.roles.can_check_rover():
+		more.append({"id": "r_check", "label": "Rook: check her", "icon": "wrench"})
+	items.append({"id": "r_more", "label": "More", "icon": "more", "group": more})
 	return items
 
 
@@ -2956,6 +3001,11 @@ func ui_press(id: String) -> void:
 		return
 	if id.begins_with("p:"):
 		_play_press(id.substr(2))
+		return
+	if id == "r_mast":
+		var said: String = rover.set_mast(not rover.mast_want)
+		if said != "":
+			hud.toast(said)
 		return
 	if id == "r_paint":
 		if rover.garage().is_empty():
@@ -3354,6 +3404,11 @@ func ui_tap(p: Vector2) -> void:
 				best = node2
 				who = ""
 	if best == null:
+		# a tap on the Outrider herself: her ring, from inside or beside her (from further off a tap walks him over)
+		if rover and rover.turret_on and (rover.aboard or captain.visible and captain.global_position.distance_to(rover.global_position) < 9.0) \
+				and p.distance_to(cam.unproject_position(rover.global_position + Vector3(0, 1.2, 0))) < V3Style.pt(34):
+			hud.open_ring("rover")
+			return
 		if ctl and ctl.taps_go():
 			ctl.goto_screen(p)
 		return

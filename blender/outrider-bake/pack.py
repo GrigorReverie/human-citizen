@@ -4,7 +4,7 @@ import json,sys,base64,os
 import numpy as np
 from PIL import Image
 f=json.load(open(sys.argv[1])); out=sys.argv[2]
-Y={'body':(.4,3.4),'wheel':(0,1.8),'arm':(-1.1,2.4),'ramp':(-1.0,2.8),'tur_gun':(-.1,1.2),'tur_scan':(-.1,1.2),'tur_light':(-.1,1.2),'drill':(.4,2.2),'dome':(-.4,.9)}
+Y={'body':(.4,3.4),'wheel':(0,1.8),'arm':(-1.1,2.4),'ramp':(-1.0,2.8),'tur_gun':(-.1,1.2),'tur_scan':(-.1,1.2),'tur_light':(-.1,1.2),'drill':(.4,2.2),'dome':(-.4,.9),'mast_a':(0,2.4),'mast_b':(0,2.4)}
 def dec(e): return np.frombuffer(base64.b64decode(e['col']),np.uint8).reshape(e['h'],e['w'],4).copy(),np.frombuffer(base64.b64decode(e['nh']),np.uint8).reshape(e['h']//2,e['w']//2,4).copy()
 for key,name,mpp,W in (('hd','outrider_hd',.03,1024),('lo','outrider',.06,512)):
     it=[]

@@ -106,7 +106,10 @@ func _process(_d) -> bool:
 				rv.position.y = main.ground.height_at(rv.position.x, rv.position.z)
 				main.play.crew.node_of("Rook").global_position = cp + Vector3(2, 0, 2)
 			if el == 30 * 16 + 10:
-				var ids: Array = main.ring_items("rover").map(func(i): return String(i["id"]))
+				var its: Array = main.ring_items("rover")
+				for g in its.filter(func(i): return i.has("group")):      # (12-30: the small things sit under More)
+					its = its + g["group"]
+				var ids: Array = its.map(func(i): return String(i["id"]))
 				for want in ["r_drive", "r_box", "r_lights", "r_horn", "r_scan", "r_check"]:
 					ok(ids.has(want), "rover ring has %s" % want)
 				main.ui_press("r_lights")
