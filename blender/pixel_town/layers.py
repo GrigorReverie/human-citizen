@@ -1,0 +1,1093 @@
+"""Layers: what turns a plain base building into one that belongs to its land (Grigor 12-30: "each building could have the
+base layer and then have an artistic layer that could be attached to it, so it could match different biomes ... sub
+layers that could be interchangeable").
+
+    python3 blender/pixel_town/layers.py <out> [building+style.slot,...] [--sheet]
+
+A layer is drawn over its base building in the same place with the base cut out of it (Cycles holdout), so the game lays
+the two pictures on the same ground point and any layer goes with any base of the same shape. Slots, each its own picture:
+    wall   what is built onto the walls and grows or piles up at their feet
+    roof   what sits on top: this is what changes the outline
+    front  the way in: porch or pergola, lanterns
+Styles are written against SHAPE (walls, doors, windows), never against one building, so a new building gets every style
+by adding its SHAPE line, and a new biome gets every building by adding three functions to STYLES.
+    forest   fieldstone feet, split boards, steep shingled roofs with moss, stone chimney, timber porch
+    desert   hand-smoothed clay over the old panels, wind catcher, reed shade, glazed tile round the door, blown sand
+"""
+import json
+import math
+import os
+import random
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Euler, Matrix, Vector, noise
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import town as T  # noqa: E402
+
+C = T.C
+
+# walls x0 y0 x1 y1, h = where they end, gable = (ridge height, eave height, overhang) for bases with a pitched roof of
+# their own; door x, width; win x (or y), sill-to-head middle z, w, h; keep = other things on the face to leave in sight
+SHAPE = {
+    "town_hab": {"w": (-6, -4.5, 6, 4.5), "h": 4.2, "door": [(-2.5, 1.1, 2.4)], "S": [(0.8, 1.6, 1.4, 1.0), (3.6, 1.6, 1.4, 1.0)],
+                 "W": [(0.0, 1.6, 1.4, 1.0)]},
+    "town_conthome": {"w": (-6, -1.5, 6, 1.5), "h": 2.85, "door": [(1.5, 1.1, 2.4)], "porch": (-4.0, 2.0, 2.2, 2.65), "S": [(-2.5, 1.9, 1.8, 0.8)], "W": []},
+    "town_garage": {"w": (-6, -5, 6, 5), "h": 5.0, "door": [(-1.5, 5.2, 4.7), (4.0, 1.1, 2.4)], "S": [(4.0, 3.6, 1.4, 0.8), (2.5, 4.4, 2.0, 0.5)],
+                    "W": [(1.5, 2.0, 2.0, 1.0)]},
+    "town_cabin": {"w": (-5.7, -4.2, 5.7, 4.2), "h": 3.0, "gable": (4.92, 3.05, 6.15, 4.5), "door": [(-1.0, 1.1, 2.4)], "porch": (-3.5, 1.5, 1.6, 2.7),
+                   "S": [(2.4, 1.6, 1.6, 1.0), (-4.0, 1.6, 1.0, 1.0)], "W": [(1.0, 1.6, 1.4, 1.0)]},
+    "town_store": {"w": (-7.5, -4.5, 7.5, 4.5), "h": 4.0, "door": [(3.5, 1.1, 2.4), (-2.5, 4.3, 3.3)], "S": [(5.5, 3.3, 2.2, 0.5)], "W": [], "main": 1},
+    "town_cantina": {"w": (-7.5, -6.0, 7.5, 6.0), "h": 4.5, "door": [(-2.0, 1.6, 2.4)], "porch": (-4.5, 0.5, 2.1, 2.9),
+                     "S": [(2.6, 1.7, 2.2, 1.3), (5.4, 1.7, 2.2, 1.3), (0.5, 4.0, 4.1, 0.75)], "W": [(-2.0, 1.7, 2.2, 1.3), (2.4, 1.7, 2.2, 1.3)]},
+    "town_office": {"w": (-6, -3, 6, 3), "h": 6.0, "door": [(-3.5, 1.1, 2.5)], "porch": (-4.4, -2.6, 0.6, 2.4),
+                    "S": [(-0.5, 1.4, 1.4, 1.0), (2.2, 1.4, 1.4, 1.0), (4.6, 1.4, 1.4, 1.0), (-4.6, 4.3, 1.4, 1.0), (-2.0, 4.3, 1.4, 1.0), (0.6, 4.3, 1.4, 1.0),
+                          (3.2, 4.3, 1.4, 1.0), (1.0, 5.55, 3.2, 0.5)], "W": [(-1.2, 1.4, 1.4, 1.0), (1.2, 4.3, 1.4, 1.0), (-1.2, 4.3, 1.4, 1.0)]},
+}
+
+
+class Batch:
+    """Many small parts as one mesh per colour (a thousand boards as objects would take minutes)."""
+    def __init__(self, b):
+        self.b, self.d = b, {}
+
+    def _add(self, key, rgb, vs, fs, smooth):
+        e = self.d.setdefault((key, smooth), (rgb, [], []))
+        n = len(e[1])
+        e[1].extend(vs)
+        e[2].extend([tuple(i + n for i in f) for f in fs])
+
+    def box(self, key, rgb, c, s, rot=(0, 0, 0), jag=0.0, rng=None):
+        m = Matrix.Translation(c) @ Euler(rot).to_matrix().to_4x4()
+        vs = []
+        for x in (-.5, .5):
+            for y in (-.5, .5):
+                for z in (-.5, .5):
+                    q = Vector((x * s[0], y * s[1], z * s[2]))
+                    if jag:
+                        q += Vector([rng.uniform(-jag, jag) for _ in range(3)])
+                    vs.append(tuple(m @ q))
+        self._add(key, rgb, vs, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], False)
+
+    def rod(self, key, rgb, a, c, r0, r1=None, n=7):
+        a, c = Vector(a), Vector(c)
+        r1 = r0 if r1 is None else r1
+        q = (c - a).to_track_quat("Z", "Y").to_matrix()
+        vs = [tuple(p + q @ Vector((math.cos(i / n * math.tau) * r, math.sin(i / n * math.tau) * r, 0))) for p, r in ((a, r0), (c, r1)) for i in range(n)]
+        self._add(key, rgb, vs, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n))[::-1], tuple(range(n, 2 * n))], False)
+
+    def blob(self, key, rgb, c, s, seed=0, rough=0.18, n=8):
+        vs, fs = [], []
+        for j in range(n // 2 + 1):
+            for i in range(n):
+                t, p = j / (n // 2) * math.pi, i / n * math.tau
+                q = Vector((math.sin(t) * math.cos(p), math.sin(t) * math.sin(p), math.cos(t)))
+                q *= 1.0 + rough * noise.noise(q * 1.7 + Vector((seed * 3.1, seed * 1.7, 0)))* 2.0
+                vs.append((c[0] + q.x * s[0] * .5, c[1] + q.y * s[1] * .5, c[2] + q.z * s[2] * .5))
+        for j in range(n // 2):
+            for i in range(n):
+                fs.append((j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n))
+        self._add(key, rgb, vs, fs, True)
+
+    def grid(self, key, rgb, f, nu, nv, smooth=True):
+        """a surface f(u, v) -> point, u and v 0..1"""
+        vs = [tuple(f(i / nu, j / nv)) for j in range(nv + 1) for i in range(nu + 1)]
+        self._add(key, rgb, vs, [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nv) for i in range(nu)], smooth)
+
+    def patch(self, key, rgb, f, keep, nu, nv):
+        """the parts of a surface where keep(u, v) > 0"""
+        vs = [tuple(f(i / nu, j / nv)) for j in range(nv + 1) for i in range(nu + 1)]
+        ok = [keep(i / nu, j / nv) > 0 for j in range(nv + 1) for i in range(nu + 1)]
+        n = nu + 1
+        fs = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(nv) for i in range(nu)
+              if ok[j * n + i] + ok[j * n + i + 1] + ok[(j + 1) * n + i] + ok[(j + 1) * n + i + 1] >= 2]
+        self._add(key, rgb, vs, fs, True)
+
+    def done(self, grads={}):
+        for (key, smooth), (rgb, vs, fs) in self.d.items():
+            me = bpy.data.meshes.new(key)
+            me.from_pydata(vs, [], fs)
+            me.update()
+            if smooth:
+                me.polygons.foreach_set("use_smooth", [True] * len(fs))
+            ob = bpy.data.objects.new(key, me)
+            bpy.context.collection.objects.link(ob)
+            ob.data.materials.append(self.b.m("L_" + key, rgb, **grads.get(key, {})))
+            C.attach(ob, self.b.root)
+        self.d = {}
+
+
+def frame(a, d, n):
+    """the turn that lays a box's x, y, z along these three (never a mirrored one: those came out crossed)"""
+    if a.cross(d).dot(n) < 0:
+        a = -a
+    return Matrix((a, d, n)).transposed().to_euler()
+
+
+def tone(rgb, k):
+    return tuple(min(1.0, max(0.0, c * k)) for c in rgb)
+
+
+def shades(rng, name, rgb, ks=(0.84, 0.94, 1.0, 1.08)):
+    i = rng.randrange(len(ks))
+    return "%s%d" % (name, i), tone(rgb, ks[i])
+
+
+def openings(s, face):
+    """what must stay in sight on a wall: (from, to, bottom, top)"""
+    o = [(x - w / 2 - .12, x + w / 2 + .12, z - h / 2 - .16, z + h / 2 + .12) for x, z, w, h in s[face]]
+    if face == "S":
+        o += [(x - w / 2 - .16, x + w / 2 + .16, 0.0, h + .05) for x, w, h in s["door"]]
+    return o
+
+
+def free_runs(s, face, x0, x1):
+    """the heights left free on the strip x0..x1 of a wall, bottom up"""
+    cut = sorted((b, t) for a, c, b, t in openings(s, face) if a < x1 and c > x0)
+    out, z = [], 0.0
+    for b, t in cut:
+        if b > z + .1:
+            out.append((z, b))
+        z = max(z, t)
+    if z < s["h"] - .1:
+        out.append((z, s["h"]))
+    return out
+
+
+def on(s, face, t, out, z):
+    """a point on a wall: t along it, out in front of it, z up"""
+    x0, y0, x1, y1 = s["w"]
+    return (t, y0 - out, z) if face == "S" else (x0 - out, t, z)
+
+
+def span(s, face):
+    x0, y0, x1, y1 = s["w"]
+    return (x0, x1) if face == "S" else (y0, y1)
+
+
+# ------------------------------------------------------------------ forest: stone feet, split timber, shingles, moss
+STONE = (0.46, 0.46, 0.43)
+BOARD = (0.47, 0.35, 0.24)
+LOG = (0.38, 0.27, 0.18)
+SHINGLE = (0.33, 0.31, 0.29)
+MOSS = (0.36, 0.45, 0.20)
+FERN = (0.28, 0.42, 0.20)
+LANTERN = (1.0, 0.72, 0.34)
+
+
+def lantern(b, k, x, y, z, col=LANTERN):
+    k.box("iron", (0.16, 0.15, 0.15), (x, y, z + .2), (.24, .24, .06))
+    k.box("iron", (0.16, 0.15, 0.15), (x, y, z - .17), (.22, .22, .05))
+    b.box((x, y, z), (.17, .17, .28), b.m("lampglow", col), glow=True)
+
+
+def fern(k, rng, x, y, z, r=.5):
+    for i in range(9):
+        a = rng.uniform(0, math.tau)
+        l = r * rng.uniform(.7, 1.1)
+        key, c = shades(rng, "fern", FERN, (.8, 1.0, 1.2))
+        m = Vector((x + math.cos(a) * l * .55, y + math.sin(a) * l * .55, z + l * .75))
+        k.rod(key, c, (x, y, z), m, .035, .09, 4)
+        k.rod(key, c, m, (x + math.cos(a) * l * 1.1, y + math.sin(a) * l * 1.1, z + l * .5), .09, .01, 4)
+
+
+def forest_wall(b, k, s, rng):
+    for face in "SW":
+        a, e = span(s, face)
+        yaw = 0 if face == "S" else math.pi / 2
+        # boards of all widths, their feet at different heights over the stone
+        t = a + .1
+        while t < e - .1:
+            w = min(rng.uniform(.26, .5), e - .1 - t)
+            for z0, z1 in free_runs(s, face, t, t + w):
+                if z0 == 0.0:
+                    z0 = .3
+                if z1 - z0 < .12:
+                    continue
+                key, c = shades(rng, "board", BOARD, (.76, .88, .97, 1.08, 1.18))
+                k.box(key, c, on(s, face, t + w / 2, .07 + rng.uniform(0, .03), (z0 + z1) / 2), (w - .045, .07, z1 - z0), (0, 0, yaw))
+            t += w
+        # fieldstone feet, two uneven courses
+        for course, (z, big) in enumerate(((.22, .62), (.62, .46))):
+            t = a - .15 + course * .3
+            while t < e + .1:
+                w = rng.uniform(.6, 1.25) * big * 1.35
+                clash = any(p < t + w and q > t for p, q, bo, _ in openings(s, face) if bo < .3)
+                if not clash and not (course and rng.random() < .3):
+                    key, c = shades(rng, "stone", STONE, (.78, .92, 1.03, 1.16))
+                    k.blob(key, c, on(s, face, t + w / 2, .13, z), (w * 1.08, .5, big * 1.05) if face == "S" else (.5, w * 1.08, big * 1.05), rng.random() * 99)
+                    if rng.random() < .3:
+                        k.blob("moss", MOSS, on(s, face, t + w / 2, .2, z + big * .42), (w * .8, .42, .2) if face == "S" else (.42, w * .8, .2), rng.random() * 99)
+                t += w
+        # window frames of heavy timber, shutters and a box of ferns
+        for x, z, w, h in s[face]:
+            if z - h / 2 > 2.6 and h < .9:
+                continue            # (a sign)
+            k.box("log", LOG, on(s, face, x, .16, z + h / 2 + .16), (w + .6, .2, .2), (0, 0, yaw))
+            k.box("log", LOG, on(s, face, x, .2, z - h / 2 - .17), (w + .4, .3, .13), (0, 0, yaw))
+            for q in (-1, 1):
+                k.box("shutter", (0.24, 0.36, 0.33), on(s, face, x + q * (w / 2 + .3), .17, z), (.4, .07, h + .1), (0, 0, yaw))
+                for i in range(3):
+                    k.box("shutter_d", (0.18, 0.28, 0.26), on(s, face, x + q * (w / 2 + .3), .215, z + (i - 1) * h * .3), (.32, .03, .05), (0, 0, yaw))
+            if z < 2.6:
+                for i in range(3):
+                    p = on(s, face, x + (i - 1) * w * .3, .32, z - h / 2 - .1)
+                    fern(k, rng, p[0], p[1], p[2], .26)
+    # corner logs
+    x0, y0, x1, y1 = s["w"]
+    for x, y in ((x0, y0), (x1, y0), (x0, y1)):
+        k.rod("log", LOG, (x - .06 * (x < 0), y - .06, 0), (x - .06 * (x < 0), y - .06, s["h"]), .2, .17, 9)
+    # firewood stacked against the west wall, cut ends out
+    ws = [q for q in s["W"] if q[1] < 2.6]
+    y = y1 - 2.0 if not ws or ws[0][0] < y1 - 2.6 else y0 + 1.8
+    for j in range(6):
+        for i in range(9 - (j == 5) * 4):
+            key, c = shades(rng, "end", (0.70, 0.55, 0.36), (.8, .95, 1.1))
+            yy = y - 1.25 + i * .29 + (j % 2) * .14
+            k.rod("bark", (0.33, 0.25, 0.19), (x0 - .2, yy, .22 + j * .25), (x0 - .85, yy, .22 + j * .25), .14, n=7)
+            k.rod(key, c, (x0 - .85, yy, .22 + j * .25), (x0 - .88, yy, .22 + j * .25), .115, n=7)
+    # ferns and moss at the feet, thicker at the corners; a climber on the corner by the camera
+    for i in range(9):
+        face = "SW"[i % 2]
+        a, e = span(s, face)
+        t = rng.choice((rng.uniform(a, a + 1.6), rng.uniform(e - 1.8, e), rng.uniform(a, e)))
+        if any(p - .4 < t < q + .4 and bo < .3 for p, q, bo, _ in openings(s, face)) or (face == "W" and abs(t - y) < 1.8):
+            continue
+        p = on(s, face, t, .62, 0)
+        fern(k, rng, p[0], p[1], 0, rng.uniform(.45, .8))
+    cx, top = x1 - .7, s["h"] * .92
+    for i in range(110):
+        z = rng.uniform(.2, top)
+        x = cx + rng.gauss(0, .55 * (1.1 - z / top * .7)) + math.sin(z * 1.3) * .25
+        if x > x1 + .1 or any(p < x < q and bo < z < tp for p, q, bo, tp in openings(s, "S")):
+            continue
+        key, c = shades(rng, "ivy", (0.27, 0.40, 0.17), (.72, .9, 1.1, 1.3))
+        k.blob(key, c, (x, y0 - .2, z), (.3, .16, .26), i, n=5)
+
+
+def shingles(k, rng, p0, along, down, length, slope, n0, thick=.07, name="shin", rgb=SHINGLE, step=.42, wide=(.34, .62), rag=.07):
+    """rows of split shingles on a plane: p0 = ridge corner, along / down = unit vectors, n0 = the plane's normal"""
+    rows = int(slope / step)
+    rm = frame(along, down, n0)
+    for j in range(rows, -1, -1):
+        t = rng.uniform(-.3, 0)
+        while t < length:
+            w = rng.uniform(*wide)
+            a, e = max(t, 0), min(t + w, length)
+            if e - a > .08:
+                key, c = shades(rng, name, rgb, (.74, .86, .96, 1.06, 1.22))
+                l = step * 1.33 + rng.uniform(-.03, rag)
+                c0 = p0 + along * ((a + e) / 2) + down * (j * step + l / 2 - .06) + n0 * (.04 + thick * .5 + rng.uniform(0, .02))
+                k.box(key, c, c0, (e - a - .03, l, thick), rm)
+            t += w
+
+
+def moss_patch(k, rng, p0, along, down, n0, length, slope, n):
+    for i in range(n):
+        u, v = rng.uniform(0.02, .98) * length, slope * (1 - rng.random() ** 2 * .9)
+        for j in range(rng.randrange(4, 9)):
+            q = p0 + along * min(length, max(0, u + rng.gauss(0, .4))) + down * min(slope, max(0, v + rng.gauss(0, .28))) + n0 * .13
+            key, c = shades(rng, "moss", MOSS, (.8, 1.0, 1.18))
+            r = rng.uniform(.25, .62)
+            k.blob(key, c, q, (r * 1.3, r, .16), i * 9 + j, n=6)
+
+
+def gable(k, rng, x0, x1, ym, half, z_eave, z_ridge, axis="x"):
+    """a steep roof, ridge along x (or y): rafters, shingles, ridge logs crossed at the ends"""
+    A = Vector((1, 0, 0)) if axis == "x" else Vector((0, 1, 0))
+    D = Vector((0, 1, 0)) if axis == "x" else Vector((1, 0, 0))
+    sl = math.hypot(half, z_ridge - z_eave)
+    base = A * x0 + D * ym + Vector((0, 0, z_ridge))
+    for q in (-1, 1):
+        down = (D * q * half + Vector((0, 0, z_eave - z_ridge))).normalized()
+        n0 = A.cross(down)
+        n0 = n0 if n0.z > 0 else -n0
+        shingles(k, rng, base, A, down, x1 - x0, sl, n0)
+        k.grid("under", tone(LOG, .8), lambda u, v: base + A * u * (x1 - x0) + down * v * sl, 1, 1, False)
+        for e, xx in enumerate((x0 + .06, x1 - .06)):      # barge boards, crossed over the ridge
+            a = A * xx + D * ym + Vector((0, 0, z_ridge))
+            k.box("barge", tone(BOARD, .8), a + down * (sl / 2 - .25) + n0 * .02, (.16, sl + .7, .3) , frame(A, down, n0))
+        n = int((x1 - x0) / 1.1)
+        for i in range(1, n):                               # rafter ends under the eaves
+            a = A * (x0 + i * (x1 - x0) / n) + D * ym + Vector((0, 0, z_ridge)) - n0 * .12
+            k.rod("log", LOG, a + down * (sl - .7), a + down * (sl + .16), .08, n=6)
+        moss_patch(k, rng, base, A, down, n0, x1 - x0, sl, int((x1 - x0) * sl * .11) + 1)
+    k.rod("log", tone(LOG, 1.1), base - A * .25 + Vector((0, 0, .13)), base + A * (x1 - x0 + .25) + Vector((0, 0, .13)), .15, n=8)
+
+
+def wall_tri(k, rng, x, y0, y1, z0, z1, face="W"):
+    """the boarded triangle under a gable"""
+    t = y0
+    ym, half = (y0 + y1) / 2, (y1 - y0) / 2
+    while t < y1 - .05:
+        w = min(rng.uniform(.28, .48), y1 - t)
+        h = (1 - abs(t + w / 2 - ym) / half) * (z1 - z0)
+        key, c = shades(rng, "board", BOARD, (.76, .88, .97, 1.08))
+        p = (x, t + w / 2, z0 + h / 2) if face == "W" else (t + w / 2, x, z0 + h / 2)
+        k.box(key, c, p, (.08, w - .04, h) if face == "W" else (w - .04, .08, h))
+        t += w
+
+
+def stone_stack(k, rng, x, y, z0, z1, w=1.0):
+    z = z0
+    while z < z1:
+        for dx, dy in ((-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)):
+            key, c = shades(rng, "stone", STONE, (.74, .9, 1.02, 1.16))
+            k.blob(key, c, (x + dx * w * .32, y + dy * w * .32, z + .16), (w * .46, w * .46, .36), rng.random() * 99, n=7)
+        z += .3
+    k.box("slab", tone(STONE, .8), (x, y, z1 + .1), (w * 1.25, w * 1.25, .14))
+    k.box("soot", (0.14, 0.13, 0.13), (x, y, z1 + .2), (w * .5, w * .5, .1))
+
+
+def forest_roof(b, k, s, rng):
+    x0, y0, x1, y1 = s["w"]
+    ym, half = (y0 + y1) / 2, (y1 - y0) / 2
+    if "gable" in s:
+        rz, ez, hx, hy = s["gable"]
+        z0, z1, half2 = ez - .18, rz + .55, hy + .35
+        gable(k, rng, x0 - .8, x1 + .8, ym, half2, z0, z1)
+        wall_tri(k, rng, x0 - .1, y0, y1, s["h"] - .1, z1 - .4)
+    else:
+        z0, z1, half2 = s["h"] + .12, s["h"] + .45 + half * .72, half + .85
+        gable(k, rng, x0 - .85, x1 + .85, ym, half2, z0, z1)
+        wall_tri(k, rng, x0 - .2, y0, y1, s["h"] + .1, z1 - .35)
+        k.box("log", LOG, (x0 - .2, ym, s["h"] + .18), (.22, y1 - y0 + .5, .5))
+    # a cross gable over the way in: the front is no longer one straight eave
+    d = s["door"][s.get("main", 0)]
+    w = max(3.4, d[1] + 1.7)
+    gx = min(max(d[0], x0 + w / 2 + .4), x1 - w / 2 - .4)
+    fy = y0 - 1.15
+    gz1 = z0 + (z1 - z0) * .74
+    back = ym - (z1 - gz1) / (z1 - z0) * half2
+    # its own two slopes, ridge running north into the main roof
+    A, W2 = Vector((0, 1, 0)), w / 2
+    zz = gz1 - (gz1 - z0) * 1.0
+    sl = math.hypot(W2, gz1 - zz)
+    for q in (-1, 1):
+        down = Vector((q * W2, 0, zz - gz1)).normalized()
+        n0 = Vector((-down.z * q, 0, abs(down.x)))
+        n0 = Vector((q * (gz1 - zz), 0, W2)).normalized()
+        base = Vector((gx, fy, gz1))
+        shingles(k, rng, base, A, down, back - fy, sl, n0)
+        k.box("barge", tone(BOARD, .8), base + A * .05 + down * (sl / 2 - .2) + n0 * .02, (.16, sl + .7, .28), frame(A, down, n0))
+        moss_patch(k, rng, base, A, down, n0, back - fy, sl, 1)
+    k.rod("log", tone(LOG, 1.1), (gx, fy - .3, gz1 + .12), (gx, back, gz1 + .12), .13, n=8)
+    wall_tri(k, rng, y0 - .55, gx - W2 + .3, gx + W2 - .3, z0 + .05, gz1 - .3, "S")
+    b.box((gx, y0 - .62, z0 + (gz1 - z0) * .36), (.62, .05, .55), b.m("glass", T.GLASS), glow=True)
+    k.box("log", LOG, (gx, y0 - .64, z0 + (gz1 - z0) * .36), (.08, .07, .6))
+    k.box("log", LOG, (gx, y0 - .64, z0 + (gz1 - z0) * .36), (.66, .07, .08))
+    # stone chimney, up past the ridge
+    cx = x1 - 2.2 if gx < 1.5 else x0 + 2.4
+    cy = ym - half * .32
+    stone_stack(k, rng, cx, cy, z0 + (1 - abs(cy - ym) / half2) * (z1 - z0) - .5, z1 + 1.0)
+
+
+def forest_front(b, k, s, rng):
+    y0 = s["w"][1]
+    d = s["door"][s.get("main", 0)]
+    wide = max(3.0, d[1] + 1.3)
+    out = 2.3 if "porch" not in s or s["porch"][2] < 1 else s["porch"][2] + .75
+    x = d[0] if "porch" not in s else (s["porch"][0] + s["porch"][1]) / 2
+    if "porch" in s:
+        wide = max(wide, s["porch"][1] - s["porch"][0] + .5)
+    x0, x1 = x - wide / 2, x + wide / 2
+    big = d[1] > 3
+    if not big:                       # a deck of planks with a step down
+        t = x0
+        while t < x1:
+            w = min(rng.uniform(.24, .4), x1 - t)
+            key, c = shades(rng, "deck", (0.52, 0.41, 0.29), (.82, .94, 1.05))
+            k.box(key, c, (t + w / 2, y0 - out / 2, .26), (w - .035, out + rng.uniform(-.06, .08), .12))
+            t += w
+        k.box("log", LOG, (d[0], y0 - out - .3, .1), (d[1] + .7, .5, .2))
+    z = 2.75 if not big else 3.65
+    if "porch" in s and s["porch"][2] > 1:
+        z = s["porch"][3] + .15
+    for q in (x0 + .15, x1 - .15):     # posts of whole trunk, forked braces
+        k.rod("log", tone(LOG, 1.12), (q, y0 - out + .2, 0), (q, y0 - out + .2, z), .15, .12, 9)
+        k.blob("stone1", STONE, (q, y0 - out + .2, .14), (.62, .62, .42), q, n=7)
+        sgn = 1 if q < x else -1
+        k.rod("log", tone(LOG, 1.05), (q, y0 - out + .2, z - 1.0), (q + sgn * .85, y0 - out + .2, z - .05), .075, n=6)
+        k.rod("log", tone(LOG, 1.05), (q, y0 - out + .2, z), (q, y0 - .05, z + .3), .09, n=6)
+    k.rod("log", tone(LOG, 1.12), (x0 - .35, y0 - out + .2, z), (x1 + .35, y0 - out + .2, z), .13, n=8)
+    down = Vector((0, -out - .35, -.62)).normalized()
+    A = Vector((1, 0, 0))
+    n0 = Vector((0, -.62, out + .35)).normalized()
+    p0 = Vector((x0 - .35, y0 + .05, z + .62))
+    shingles(k, rng, p0, A, down, x1 - x0 + .7, math.hypot(out + .3, .62), n0)
+    moss_patch(k, rng, p0, A, down, n0, x1 - x0 + .7, out + .2, 2)
+    lantern(b, k, x0 + .15, y0 - out - .08, z - .55)
+    lantern(b, k, x1 - .15, y0 - out - .08, z - .55)
+    if not big:                       # a rail on the side away from the steps, a stump to sit on
+        for zz in (.62, 1.0):
+            k.rod("log", LOG, (x0 + .15, y0 - out + .2, zz), (x0 + .15, y0, zz), .055, n=6)
+        k.rod("bark", (0.33, 0.25, 0.19), (x1 - .55, y0 - .6, .3), (x1 - .55, y0 - .6, .78), .25, n=9)
+        k.rod("end1", (0.70, 0.55, 0.36), (x1 - .55, y0 - .6, .78), (x1 - .55, y0 - .6, .8), .22, n=9)
+
+
+# ------------------------------------------------------------------ desert: clay over the old panels, shade, wind and sand
+CLAY = (0.79, 0.64, 0.49)
+SANDC = (0.80, 0.54, 0.34)
+REED = (0.74, 0.61, 0.39)
+POLE = (0.44, 0.34, 0.26)
+TEAL = (0.20, 0.49, 0.50)
+INDIGO = (0.27, 0.32, 0.46)
+MADDER = (0.56, 0.29, 0.25)
+OCHRE_C = (0.76, 0.55, 0.27)
+OAT = (0.86, 0.79, 0.64)
+
+
+def clay_sheet(k, rng, s, face, seed):
+    """plaster smoothed by hand up the wall: thick and leaning at the foot, thin and ragged where it stops"""
+    a, e = span(s, face)
+    H = s["h"]
+    def top(t):
+        return H * (.93 + .16 * noise.noise(Vector((t * .33, seed, 0))) + .07 * noise.noise(Vector((t * 1.3, seed, 4))))
+    n = int((e - a) / .25)
+    m = 14
+    for i in range(n):
+        t0, t1 = a - .1 + (e - a + .2) * i / n, a - .1 + (e - a + .2) * (i + 1) / n
+        for z0, z1 in free_runs(s, face, t0, t1):
+            tp = min(z1, top((t0 + t1) / 2))
+            if tp - z0 < .15:
+                continue
+            def f(u, v, z0=z0, tp0=min(z1, top(t0)), tp1=min(z1, top(t1)), t0=t0, t1=t1):
+                t = t0 + (t1 - t0) * u
+                z = z0 + ((tp0 * (1 - u) + tp1 * u) - z0) * v
+                o = .09 + .42 * math.exp(-z * 1.25) + .05 * noise.noise(Vector((t * .8, z * .9, seed)))
+                if v >= .999 and z1 > tp:
+                    o = .03
+                return Vector(on(s, face, t, max(.05, o), z))
+            k.grid("clay", CLAY, f, 1, m)
+            # the returns at a door or window: the clay has thickness
+    for p, q, bo, tp in openings(s, face):
+        for edge, sg in ((p, -1), (q, 1)):
+            z1 = min(tp, H * .7)
+            if z1 > bo:
+                k.box("clay_in", tone(CLAY, .86), on(s, face, edge, .09, (bo + z1) / 2), (.1, .26, z1 - bo), (0, 0, 0 if face == "S" else math.pi / 2))
+
+
+def tube(k, key, rgb, pts, rad, n=10, flat=1.0, wob=.0, seed=0.0):
+    """a hand-rolled run of clay through these points: rad(i) thick, flat = how much lower than wide"""
+    pts = [Vector(p) for p in pts]
+    m = len(pts) - 1
+    def f(u, v):
+        i = min(int(v * m + 1e-6), m)
+        d = (pts[min(i + 1, m)] - pts[max(i - 1, 0)]).normalized()
+        side = d.cross(Vector((0, 0, 1)))
+        side = side.normalized() if side.length > .1 else Vector((1, 0, 0))
+        up = side.cross(d)
+        a = u * math.tau
+        r = rad(i) * (1 + wob * noise.noise(Vector((i * .4, math.cos(a), seed))))
+        if v < 1e-6 or v > 1 - 1e-6:
+            r *= .55
+        return pts[i] + side * math.cos(a) * r + up * math.sin(a) * r * flat
+    k.grid(key, rgb, f, n, m)
+
+
+def lathe(k, key, rgb, x, y, prof, n=16, seed=0.0, wob=.05):
+    """a round clay form from its outline [(radius, z)]"""
+    m = len(prof) - 1
+    def f(u, v):
+        r, z = prof[min(int(v * m + 1e-6), m)]
+        a = u * math.tau
+        r *= 1 + wob * noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4 + z * .8, seed)))
+        return Vector((x + math.cos(a) * r, y + math.sin(a) * r, z))
+    k.grid(key, rgb, f, n, m)
+
+
+def jar(k, rng, x, y, r=.3, rgb=(0.66, 0.38, 0.25)):
+    k.blob("jar%d" % int(rgb[0] * 100), rgb, (x, y, r * 1.05), (r * 2, r * 2, r * 2.3), 1, .02, 10)
+    k.rod("jar%d" % int(rgb[0] * 100), rgb, (x, y, r * 2.0), (x, y, r * 2.4), r * .5, r * .62, 10)
+    k.rod("soot", (0.20, 0.15, 0.13), (x, y, r * 2.4), (x, y, r * 2.42), r * .5, n=10)
+
+
+def desert_wall(b, k, s, rng):
+    x0, y0, x1, y1 = s["w"]
+    clay_sheet(k, rng, s, "S", rng.uniform(0, 99))
+    clay_sheet(k, rng, s, "W", rng.uniform(0, 99))
+    # rounded buttresses at the corners and along the long walls
+    for x, y in ((x0, y0), (x1, y0), (x0, y1)):
+        top = s["h"] * .9
+        lathe(k, "clay", CLAY, x + (.12 if x < 0 else -.12), y + .12,
+              [(.86 - .4 * (i / 10) ** .8, top * i / 10) for i in range(11)] + ([(.3, top + .16), (.02, top + .22)] if "gable" in s else [(.44, s["h"] + .75), (.36, s["h"] + 1.2), (.02, s["h"] + 1.32)]), 16, x)
+    # beam ends of pale wood through the clay, over the windows
+    for face in "SW":
+        a, e = span(s, face)
+        t = a + .9
+        z = s["h"] * .8 if s["h"] < 5 else s["h"] * .5
+        while t < e - .7:
+            if not any(p - .1 < t < q + .1 and bo < z + .1 and tp > z - .1 for p, q, bo, tp in openings(s, face)):
+                k.rod("pole", POLE, on(s, face, t, -.05, z), on(s, face, t, .55, z), .085, n=7)
+            t += 1.15
+        yaw = 0 if face == "S" else math.pi / 2
+        # deep window surrounds with a carved lattice half drawn over the glass, a hood against the noon sun
+        for x, z, w, h in s[face]:
+            if z - h / 2 > 2.6 and h < .9:
+                continue
+            for q in (-1, 1):
+                k.box("clay_l", tone(CLAY, 1.1), on(s, face, x + q * (w / 2 + .13), .2, z), (.2, .3, h + .3), (0, 0, yaw))
+            k.box("clay_l", tone(CLAY, 1.1), on(s, face, x, .28, z + h / 2 + .2), (w + .7, .5, .18), (0, 0, yaw))
+            k.box("clay_l", tone(CLAY, 1.1), on(s, face, x, .22, z - h / 2 - .16), (w + .5, .36, .16), (0, 0, yaw))
+            n = int(w / .2)
+            for i in range(n // 2 + 1):
+                k.box("lattice", tone(POLE, 1.15), on(s, face, x - w / 2 + (i + .5) * w / n, .17, z), (.06, .05, h), (0, 0, yaw))
+            for i in range(4):
+                k.box("lattice", tone(POLE, 1.15), on(s, face, x - w / 4, .185, z + (i - 1.5) * h / 4), (w / 2, .04, .055), (0, 0, yaw))
+    # glazed tiles round the way in
+    d = s["door"][s.get("main", 0)]
+    for q in (-1, 1):
+        for i in range(int((d[2] + .5) / .27)):
+            c = (("tile_t", TEAL), ("tile_o", OAT), ("tile_i", INDIGO))[(i + (q > 0)) % 3]
+            k.box(c[0], c[1], (d[0] + q * (d[1] / 2 + .3), y0 - .36, .16 + i * .27), (.24, .1, .24))
+    n = int((d[1] + .6) / .27)
+    for i in range(n + 1):
+        c = (("tile_t", TEAL), ("tile_o", OAT), ("tile_i", INDIGO))[i % 3]
+        k.box(c[0], c[1], (d[0] - (d[1] + .6) / 2 + i * (d[1] + .6) / n, y0 - .36, d[2] + .3), (.24, .1, .24))
+    # sand blown up against the walls, deepest in the west corner
+    for face in "SW":
+        a, e = span(s, face)
+        op = [(p - .5, q + .5) for p, q, bo, _ in openings(s, face) if bo < .3]
+        seed = rng.uniform(0, 99)
+        def f(u, v, face=face, a=a, e=e, op=op, seed=seed):
+            t = a - .9 + (e - a + 1.5) * u
+            hh = .34 + .42 * noise.noise(Vector((t * .45, seed, 0))) + (.45 * math.exp(-(t - a) * .7) if face == "S" else .4 * math.exp(-(t - a) * .6))
+            for p, q in op:
+                hh *= min(1, max(0, max(p - t, t - q) / 1.0))
+            hh = max(0, min(hh, 1.0)) * min(1, u * 9, (1 - u) * 9)
+            return Vector(on(s, face, t, .12 + v * (.35 + hh * 2.0), hh * (1 - v) ** 1.6 + .015))
+        k.grid("sand", SANDC, f, 60, 6)
+    xs = [x1 - .7, x1 - 1.4, x1 - .95]
+    if not any(p < x1 - .4 and q > x1 - 1.8 and bo < .4 for p, q, bo, _ in openings(s, "S")):
+        jar(k, rng, xs[0], y0 - .85, .36)
+        jar(k, rng, xs[1], y0 - .95, .27, (0.74, 0.50, 0.34))
+        jar(k, rng, xs[2], y0 - 1.45, .2, TEAL)
+
+
+def wind_catcher(b, k, rng, x, y, z, h=3.2, w=1.7):
+    """the tower that turns the wind down into the house"""
+    lathe(k, "clay", CLAY, x, y, [(w * (.8 - .13 * i / 8), z - .1 + h * .56 * i / 8) for i in range(9)], 4 * 5, x, .02)
+    k.box("clay", CLAY, (x, y, z + h * .27), (w * 1.02, w * 1.02, h * .58))
+    zz = z + h * .55
+    k.box("clay_l", tone(CLAY, 1.08), (x, y, zz + .06), (w * 1.12, w * 1.12, .16))
+    k.box("shadow", (0.17, 0.13, 0.12), (x, y, zz + h * .2), (w * .72, w * .72, h * .36))
+    for i in range(4):
+        t = (i - 1.5) * w * .29
+        k.box("clay_l", tone(CLAY, 1.05), (x + t, y - w * .43, zz + h * .2), (.14, .16, h * .36))
+        k.box("clay_l", tone(CLAY, 1.05), (x - w * .43, y + t, zz + h * .2), (.16, .14, h * .36))
+    k.box("clay_l", tone(CLAY, 1.08), (x, y, zz + h * .4), (w * 1.16, w * 1.16, .22))
+    k.blob("clay", CLAY, (x, y, zz + h * .43), (w * 1.0, w * 1.0, .55), 3, .03, 12)
+    for q in (-1, 1):
+        k.rod("pole", POLE, (x - w * .8, y + q * w * .28, zz - .35), (x + w * .8, y + q * w * .28, zz - .35), .07, n=6)
+
+
+def cloth(k, key, rgb, p00, p10, p11, p01, sag=.35, seed=0.0):
+    """a sheet hung by its corners"""
+    a, b_, c, d = (Vector(p) for p in (p00, p10, p11, p01))
+    def f(u, v):
+        q = a * (1 - u) * (1 - v) + b_ * u * (1 - v) + c * u * v + d * (1 - u) * v
+        q.z -= sag * 4 * (u * (1 - u) + v * (1 - v)) * .5
+        q.z += .05 * noise.noise(Vector((u * 5, v * 5, seed)))
+        return q
+    k.grid(key, rgb, f, 14, 10)
+
+
+def reeds(k, rng, x0, x1, ya, yb, za, zb):
+    """a mat of reeds laid over poles, its ends uneven"""
+    t = x0
+    while t < x1:
+        key, c = shades(rng, "reed", REED, (.72, .86, .98, 1.1))
+        e = rng.uniform(-.16, .12)
+        if rng.random() > .05:
+            k.rod(key, c, (t, ya, za), (t + rng.uniform(-.04, .04), yb - e, zb), .055, .045, 5)
+        t += .1
+
+
+def desert_roof(b, k, s, rng):
+    x0, y0, x1, y1 = s["w"]
+    if "gable" in s:
+        rz, ez, hx, hy = s["gable"]
+        ym = (y0 + y1) / 2
+        # reed thatch in bundles over the old sheets, tied down, a rolled clay ridge and gable edges
+        for q in (-1, 1):
+            down = Vector((0, q * hy, ez - rz)).normalized()
+            n0 = Vector((0, q * (rz - ez), hy)).normalized()
+            p0 = Vector((x0 - .55, ym, rz + .06))
+            sl = math.hypot(hy, rz - ez) + .3
+            shingles(k, rng, p0, Vector((1, 0, 0)), down, x1 - x0 + 1.1, sl, n0, .12, "reed", REED, .72, (.14, .3), .28)
+            for v in (.36, .78):
+                a = p0 + down * sl * v + n0 * .24
+                k.rod("pole", POLE, a, a + Vector((x1 - x0 + 1.1, 0, 0)), .05, n=6)
+            for x in (x0 - .5, x1 + .5):
+                a = Vector((x, ym, rz + .12))
+                tube(k, "clay", CLAY, [a + down * sl * i / 14 for i in range(15)], lambda i: .3, 10, .7, .12, x + q)
+        tube(k, "clay_l", tone(CLAY, 1.08), [(x0 - .7 + (x1 - x0 + 1.4) * i / 30, ym, rz + .2) for i in range(31)], lambda i: .38, 10, .75, .14, 7)
+        wind_catcher(b, k, rng, x1 - 1.9, ym - .2, ez + .5, 3.9)
+        return
+    H = s["h"] + .3
+    # a parapet built up by hand: thick, wavy, higher at the corners
+    def crest(t, L):
+        c = min(t, L - t)
+        return .55 + .5 * math.exp(-c * 1.3) + .16 * noise.noise(Vector((t * .5, L, 1)))
+    for (ax, ay), (bx, by) in (((x0, y0), (x1, y0)), ((x0, y0), (x0, y1)), ((x0, y1), (x1, y1)), ((x1, y0), (x1, y1))):
+        L = math.hypot(bx - ax, by - ay)
+        n = int(L / .3)
+        d = Vector((bx - ax, by - ay, 0)).normalized()
+        side = Vector((d.y, -d.x, 0))
+        prof = [(.34, -.5), (.33, 0), (.27, .6), (.2, .92), (0, 1.0), (-.2, .92), (-.27, .6), (-.33, 0)]      # half width, share of the height
+        def f(u, v, ax=ax, ay=ay, L=L, d=d, side=side):
+            w, zz = prof[min(int(u * 7 + 1e-6), 7)]
+            t = v * L
+            q = Vector((ax, ay, 0)) + d * t + side * w * (1 + .12 * noise.noise(Vector((t * .7, w * 3, L))))
+            q.z = H - .1 + (zz * (crest(t, L) + .18) if zz > 0 else zz)
+            return q
+        k.grid("clay", CLAY, f, 7, n)
+    # packed earth over the old roof, sand lying along its edges, a drain line down the middle
+    def fl(u, v):
+        x, y = x0 + (x1 - x0) * u, y0 + (y1 - y0) * v
+        c = min(x - x0, x1 - x, y - y0, y1 - y)
+        return Vector((x, y, H + .1 + .34 * math.exp(-c * 1.7) + .05 * noise.noise(Vector((x * .5, y * .5, 2)))))
+    k.grid("roof_c", tone(CLAY, .9), fl, 40, 30)
+    for i in range(12):
+        x, y = rng.uniform(x0 + 1.4, x1 - 1.4), rng.uniform(y0 + min(1.4, (y1 - y0) * .3), y1 - min(1.4, (y1 - y0) * .3))
+        k.blob(*shades(rng, "roofp", tone(CLAY, .86), (.94, 1.0, 1.07)), (x, y, H + .1), (rng.uniform(.8, 2.4), rng.uniform(.6, 1.4), .14), i, .25, 12)
+    # spouts
+    for x in (x0 + 2.0, x1 - 2.2):
+        k.rod("jar66", (0.66, 0.38, 0.25), (x, y0 - .2, H + .08), (x, y0 - 1.0, H - .06), .11, n=8)
+    left = rng.random() < .5
+    wind_catcher(b, k, rng, x0 + 2.0 if left else x1 - 2.0, y1 - min(1.9, (y1 - y0) * .5), H, rng.uniform(3.3, 4.3) if s["h"] < 5 else 3.0, rng.uniform(1.6, 2.0))
+    # life on the roof: a shaded corner, rugs, jars
+    px0, px1, py0, py1 = x0 + 1.0, min(x0 + 5.4, x1 - 4.2), y1 - min(4.6, (y1 - y0) - 1.6), y1 - .9
+    if left:
+        px0, px1 = x1 - (px1 - x0), x1 - (px0 - x0)
+    ck, cc = rng.choice((("cl_m", MADDER), ("cl_y", OCHRE_C), ("cl_i", INDIGO), ("cl_o", OAT)))
+    for x, y in ((px0, py0), (px1, py0), (px0, py1), (px1, py1)):
+        k.rod("pole", POLE, (x, y, H), (x + rng.uniform(-.08, .08), y, H + 2.3), .075, .06, 7)
+    cloth(k, ck, cc, (px0 - .2, py0 - .2, H + 2.25), (px1 + .2, py0 - .2, H + 2.1), (px1 + .2, py1 + .2, H + 2.35), (px0 - .2, py1 + .2, H + 2.3), .3, 5)
+    k.box("cl_o", OAT, ((px0 + px1) / 2, (py0 + py1) / 2, H + .2), (2.6, 1.7, .03), (0, 0, .1))
+    k.box("cl_i", INDIGO, ((px0 + px1) / 2, (py0 + py1) / 2, H + .225), (2.1, 1.2, .03), (0, 0, .1))
+
+
+def desert_front(b, k, s, rng):
+    y0 = s["w"][1]
+    d = s["door"][s.get("main", 0)]
+    big = d[1] > 3
+    wide = max(3.6, d[1] + 1.5)
+    x = d[0]
+    out = 2.7
+    z = 2.85 if not big else 3.7
+    if "porch" in s and s["porch"][2] > 1:
+        x = (s["porch"][0] + s["porch"][1]) / 2
+        wide = max(wide, s["porch"][1] - s["porch"][0] + .7)
+        out = s["porch"][2] + 1.0
+        z = s["porch"][3] + .25
+    x0, x1 = x - wide / 2, x + wide / 2
+    for q in (x0, x1) if not (wide > 5 and not big) else (x0, x, x1):
+        if abs(q - d[0]) < d[1] * .5 + .2:
+            continue
+        # crooked poles in clay feet
+        m = (q + rng.uniform(-.12, .12), y0 - out, z * .55)
+        k.rod("pole", POLE, (q, y0 - out, 0), m, .11, .09, 7)
+        k.rod("pole", POLE, m, (q, y0 - out, z + .12), .09, .075, 7)
+        k.blob("clay", CLAY, (q, y0 - out, .16), (.66, .66, .56), q, .06, 10)
+        k.rod("pole", POLE, (q, y0 - out - .35, z), (q, y0 + .1, z + .3), .07, n=6)
+    k.rod("pole", POLE, (x0 - .4, y0 - out, z - .02), (x1 + .4, y0 - out, z - .02), .085, n=7)
+    k.rod("pole", POLE, (x0 - .4, y0 - out * .5, z + .14), (x1 + .4, y0 - out * .5, z + .14), .07, n=7)
+    reeds(k, rng, x0 - .3, x1 + .3, y0 + .05, y0 - out - .35, z + .4, z + .08)
+    # hangings at the west side, where the evening sun comes in low
+    ck, cc = rng.choice((("cl_m", MADDER), ("cl_y", OCHRE_C), ("cl_i", INDIGO)))
+    cloth(k, ck, cc, (x0 - .02, y0 - out + .1, z - .05), (x0 - .02, y0 - out * .5, z + .08), (x0 - .1, y0 - out * .5, .95), (x0 - .1, y0 - out + .1, .8), .02, 1)
+    lantern(b, k, x1 - .5, y0 - out - .12, z - .42, (1.0, 0.66, 0.30))
+    if not big:
+        lantern(b, k, x0 + .8, y0 - out - .12, z - .52, (1.0, 0.66, 0.30))
+        # a clay bench by the wall, cushions on it
+        bx = x1 + .9 if not any(p < x1 + 2.0 and q > x1 - .1 and bo < .9 for p, q, bo, _ in openings(s, "S")) else x1 - .75
+        for i in range(6):
+            k.blob("clay", CLAY, (bx - .75 + i * .3, y0 - .62, .24), (.6, .8, .56), i, .03, 9)
+        k.box("cl_i", INDIGO, (bx - .3, y0 - .66, .54), (.6, .5, .12))
+        k.box("cl_o", OAT, (bx + .4, y0 - .66, .54), (.5, .5, .12))
+
+
+# ------------------------------------------------------------------ log: whole trunks and living turf (cold woods)
+TURF = (0.40, 0.46, 0.22)
+
+
+def log_wall(b, k, s, rng):
+    x0, y0, x1, y1 = s["w"]
+    d, z, row = .36, .5, 0
+    while z < s["h"] - .1:
+        for face in "SW":
+            a, e = span(s, face)
+            lap = .45 if row % 2 == (face == "S") else .1       # the ends cross at the corners, one over the other
+            cuts = sorted((p, q) for p, q, bo, tp in openings(s, face) if bo < z + d * .4 and tp > z - d * .4)
+            t, runs = a - lap, []
+            for p, q in cuts:
+                if p > t:
+                    runs.append((t, p))
+                t = max(t, q)
+            if t < e + lap:
+                runs.append((t, e + lap))
+            for p, q in runs:
+                key, c = shades(rng, "trunk", (0.50, 0.37, 0.25), (.8, .92, 1.0, 1.1))
+                k.rod(key, c, on(s, face, p, .1, z), on(s, face, q, .1, z), d * .52, d * .47, 10)
+                for t2 in (p, q):
+                    if t2 < a or t2 > e:
+                        w = -.02 if t2 < a else .02
+                        k.rod("end1", (0.72, 0.57, 0.38), on(s, face, t2, .1, z), on(s, face, t2 + w, .1, z), d * .42, n=10)
+        z += d * .94
+        row += 1
+    for face in "SW":
+        a, e = span(s, face)
+        t = a - .2
+        while t < e + .2:                                    # a dry stone sill the trunks lie on
+            w = rng.uniform(.5, 1.0)
+            if not any(p < t + w and q > t for p, q, bo, _ in openings(s, face) if bo < .3):
+                key, c = shades(rng, "stone", STONE, (.78, .92, 1.03, 1.16))
+                k.blob(key, c, on(s, face, t + w / 2, .12, .18), (w * 1.1, .6, .5) if face == "S" else (.6, w * 1.1, .5), rng.random() * 99)
+            t += w
+        yaw = 0 if face == "S" else math.pi / 2
+        for x, z, w, h in s[face]:
+            if z - h / 2 > 2.6 and h < .9:
+                continue
+            for zz, ww, hh in ((z + h / 2 + .12, w + .5, .2), (z - h / 2 - .13, w + .5, .16)):
+                k.box("paint", (0.62, 0.26, 0.17), on(s, face, x, .3, zz), (ww, .14, hh), (0, 0, yaw))
+            for q in (-1, 1):
+                k.box("paint", (0.62, 0.26, 0.17), on(s, face, x + q * (w / 2 + .12), .3, z), (.2, .14, h + .3), (0, 0, yaw))
+    for i in range(6):
+        face = "SW"[i % 2]
+        a, e = span(s, face)
+        t = rng.uniform(a, e)
+        if any(p - .4 < t < q + .4 and bo < .3 for p, q, bo, _ in openings(s, face)):
+            continue
+        p = on(s, face, t, .7, 0)
+        fern(k, rng, p[0], p[1], 0, rng.uniform(.4, .65))
+
+
+def turf_slope(k, rng, p0, A, down, n0, length, slope):
+    def f(u, v):
+        q = p0 + A * u * length + down * v * slope
+        t = min(u * length, (1 - u) * length, (1 - v) * slope + .15)
+        return q + n0 * (.08 + .3 * min(1, t * 2.2) + .1 * noise.noise(q * .8) + .06 * noise.noise(q * 2.5))
+    k.grid("turf", TURF, f, int(length / .35), int(slope / .35))
+    for nm, c, th in (("turf_d", tone(TURF, .82), .12), ("turf_y", (0.52, 0.48, 0.25), .3)):          # damp and sunburnt patches
+        k.patch(nm, c, lambda u, v: f(u, v) + n0 * .03, lambda u, v: noise.noise(f(u, v) * .75 + Vector((th * 50, 0, 0))) - th, int(length / .22), int(slope / .22))
+    for i in range(int(length * slope * 8)):
+        u, v = rng.random(), rng.random()
+        q = f(u, v)
+        g = noise.noise(q * .55)
+        key, c = shades(rng, "grass", (0.44, 0.50, 0.23) if g > -.1 else (0.56, 0.51, 0.27), (.75, .92, 1.08, 1.25))
+        key = key + ("a" if g > -.1 else "b")
+        top = q + Vector((rng.gauss(0, .1), rng.gauss(0, .1), rng.uniform(.18, .46)))
+        k.rod(key, c, q - n0 * .05, top, .06, .012, 3)
+    for i in range(int(length * slope * .22)):              # small flowers, in drifts
+        u, v = rng.gauss(.3 + .4 * (i % 2), .14), rng.gauss(.55, .2)
+        if 0 < u < 1 and 0 < v < 1:
+            k.blob(*rng.choice((("fl_w", (0.90, 0.88, 0.78)), ("fl_y", (0.88, 0.70, 0.26)))), f(u, v) + n0 * .22, (.16, .16, .14), i, n=5)
+
+
+def log_roof(b, k, s, rng):
+    x0, y0, x1, y1 = s["w"]
+    ym, half = (y0 + y1) / 2, (y1 - y0) / 2
+    if "gable" in s:
+        rz, ez, hx, hy = s["gable"]
+        z0, z1, h2 = ez - .12, rz + .3, hy + .3
+    else:
+        z0, z1, h2 = s["h"] + .16, s["h"] + .5 + half * .5, half + .75
+    A = Vector((1, 0, 0))
+    for q in (-1, 1):
+        sl = math.hypot(h2, z1 - z0)
+        down = Vector((0, q * h2, z0 - z1)).normalized()
+        n0 = Vector((0, q * (z1 - z0), h2)).normalized()
+        p0 = Vector((x0 - .7, ym, z1))
+        turf_slope(k, rng, p0, A, down, n0, x1 - x0 + 1.4, sl)
+        k.rod("log", tone(LOG, 1.15), p0 + down * (sl + .05) + n0 * .1 - A * .25, p0 + down * (sl + .05) + n0 * .1 + A * (x1 - x0 + 1.65), .17, n=9)     # the log that holds the turf
+        k.grid("under", tone(LOG, .8), lambda u, v: p0 + A * u * (x1 - x0 + 1.4) + down * v * sl, 1, 1, False)
+        for x in (x0 - .66, x1 + .66):
+            a = Vector((x, ym, z1))
+            k.box("barge", tone(BOARD, 1.0), a + down * (sl / 2 - .3) + n0 * .1, (.14, sl + 1.0, .36), frame(A, down, n0))
+    wall_tri(k, rng, x0 - .16, y0, y1, s["h"] - .05, z1 - .2)
+    cx = x1 - 2.6 if s["door"][s.get("main", 0)][0] < 0 else x0 + 2.6
+    stone_stack(k, rng, cx, ym - half * .2, z0, z1 + 1.1, 1.15)
+
+
+# ------------------------------------------------------------------ stone: dry-laid walls, slate, snow in the hollows (highland)
+GREY = (0.52, 0.52, 0.53)
+SNOW = (0.90, 0.93, 0.98)
+
+
+def stone_wall(b, k, s, rng):
+    x0, y0, x1, y1 = s["w"]
+    for face in "SW":
+        a, e = span(s, face)
+        yaw = 0 if face == "S" else math.pi / 2
+        z = 0.0
+        while z < s["h"] - .06:
+            h = min(rng.uniform(.26, .44) * (1.25 if z < 1 else 1), s["h"] - z)
+            t = a - .15 - rng.uniform(0, .5)
+            while t < e + .12:
+                w = rng.uniform(.45, 1.25)
+                p, q = max(t, a - .15), min(t + w, e + .1)
+                for c0, c1, bo, tp in openings(s, face):
+                    if bo < z + h * .6 and tp > z + h * .4:
+                        if c0 <= p and c1 >= q:
+                            q = p
+                        elif c0 < q and c1 >= q:
+                            q = c0
+                        elif c1 > p and c0 <= p:
+                            p = c1
+                        elif c0 > p and c1 < q:
+                            q = c0
+                if q - p > .1:
+                    key, c = shades(rng, "grey", GREY if rng.random() < .8 else (0.56, 0.50, 0.42), (.72, .84, .95, 1.05, 1.16))
+                    o = .1 + .16 * (1 - z / s["h"]) + rng.uniform(0, .05)
+                    k.box(key, c, on(s, face, (p + q) / 2, o - .1, z + h / 2), (q - p - .04, .34, h - .04), (0, 0, yaw), .025, rng)
+                t += w
+            z += h
+        for x, z, w, h in s[face]:
+            if z - h / 2 > 2.6 and h < .9:
+                continue
+            k.box("lintel", tone(GREY, 1.15), on(s, face, x, .2, z + h / 2 + .2), (w + .7, .36, .26), (0, 0, yaw))
+            k.box("lintel", tone(GREY, 1.15), on(s, face, x, .24, z - h / 2 - .16), (w + .4, .4, .14), (0, 0, yaw))
+            for q in (-1, 1):
+                k.box("shut_o", (0.66, 0.44, 0.20), on(s, face, x + q * (w / 2 + .28), .3, z), (.4, .07, h + .06), (0, 0, yaw))
+        op = [(p - .5, q + .5) for p, q, bo, _ in openings(s, face) if bo < .3]
+        seed = rng.uniform(0, 99)
+        def f(u, v, face=face, a=a, e=e, op=op, seed=seed):       # snow blown against the feet
+            t = a - .6 + (e - a + 1.2) * u
+            hh = .2 + .5 * noise.noise(Vector((t * .5, seed, 0))) + .4 * math.exp(-(t - a) * .8)
+            for p, q in op:
+                hh *= min(1, max(0, max(p - t, t - q)))
+            hh = max(0, min(hh, .9)) * min(1, u * 9, (1 - u) * 9)
+            return Vector(on(s, face, t, .2 + v * (.3 + hh * 1.7), hh * (1 - v) ** 1.5 + .015))
+        k.grid("snow", SNOW, f, 60, 6)
+
+
+def stone_front(b, k, s, rng):
+    global MOSS, SHINGLE
+    keep = MOSS, SHINGLE
+    MOSS, SHINGLE = SNOW, (0.33, 0.36, 0.42)
+    forest_front(b, k, s, rng)
+    MOSS, SHINGLE = keep
+
+
+def stone_roof(b, k, s, rng):
+    x0, y0, x1, y1 = s["w"]
+    ym, half = (y0 + y1) / 2, (y1 - y0) / 2
+    if "gable" in s:
+        rz, ez, hx, hy = s["gable"]
+        z0, z1, h2 = ez - .12, rz + .7, hy + .1
+    else:
+        z0, z1, h2 = s["h"] + .1, s["h"] + .5 + half * .85, half + .5
+    A = Vector((1, 0, 0))
+    sl = math.hypot(h2, z1 - z0)
+    for q in (-1, 1):
+        down = Vector((0, q * h2, z0 - z1)).normalized()
+        n0 = Vector((0, q * (z1 - z0), h2)).normalized()
+        p0 = Vector((x0 - .1, ym, z1))
+        shingles(k, rng, p0, A, down, x1 - x0 + .2, sl, n0, .08, "slate", (0.33, 0.36, 0.42), .5, (.4, .8), .06)
+        seed = rng.uniform(0, 99)
+        W = x1 - x0 + .2
+        nu, nv = int(W / .2), int(sl / .2)
+        def deep(u, v):                                       # snow lies in drifts, thick along the eaves and the ridge
+            q = Vector((u * W * .3, v * sl * .42, seed))
+            return noise.noise(q) + .35 * noise.noise(q * 2.7) + .75 * (v - .62) + .5 * math.exp(-v * sl * 2.2) + .45 * math.exp(-(1 - v) * sl * 1.6) - .12
+        k.patch("snow", SNOW, lambda u, v: p0 + A * u * W + down * v * (sl + .12) + n0 * (.09 + .34 * min(1, max(0, deep(u, v)) * 2.2)), deep, nu, nv)
+    # crow steps: the gable walls stand up past the slates
+    for x in (x0 - .12, x1 + .12):
+        n = int(h2 * 2 / .75)
+        for i in range(n):
+            y = ym - h2 + (i + .5) * 2 * h2 / n
+            top = z0 + (1 - abs(y - ym) / h2) * (z1 - z0) + .55
+            lo = s["h"] - .1
+            zz = lo
+            while zz < top - .05:
+                h = min(.36, top - zz)
+                key, c = shades(rng, "grey", GREY, (.8, .92, 1.02, 1.12))
+                k.box(key, c, (x, y, zz + h / 2), (.5, 2 * h2 / n - .03, h - .04), (0, 0, 0), .02, rng)
+                zz += h
+            k.blob("snow", SNOW, (x, y, top + .02), (.62, 2 * h2 / n, .22), i, .1, 8)
+        stone_stack(k, rng, x + (.35 if x < 0 else -.35), ym, z1 + .1, z1 + 1.5, .95) if x > 0 or s["h"] > 4 else None
+
+
+# ------------------------------------------------------------------ dune: whitewashed vaults and domes (open sand)
+WHITE = (0.90, 0.86, 0.77)
+
+
+def dune_wall(b, k, s, rng):
+    global CLAY
+    keep = CLAY
+    CLAY = WHITE
+    desert_wall(b, k, s, rng)
+    CLAY = keep
+
+
+def dome(k, x, y, z, r, h, seed=0, eye=True):
+    prof = [(r * 1.04, z - .5), (r * 1.04, z)] + [(r * math.cos(i / 12 * math.pi / 2) ** .92, z + h * math.sin(i / 12 * math.pi / 2)) for i in range(13)]
+    lathe(k, "white", WHITE, x, y, prof, 28, seed, .015)
+    if eye:
+        lathe(k, "white_l", tone(WHITE, 1.05), x, y, [(.34, z + h - .1), (.3, z + h + .34), (.02, z + h + .44)], 10, seed, 0)
+        for i in range(6):
+            a = i / 6 * math.tau
+            k.blob("soot", (0.20, 0.17, 0.16), (x + math.cos(a) * r * .8, y + math.sin(a) * r * .8, z + h * .56), (.3, .3, .34), i, .02, 7)
+
+
+def dune_roof(b, k, s, rng):
+    x0, y0, x1, y1 = s["w"]
+    ym, half = (y0 + y1) / 2, (y1 - y0) / 2
+    L = x1 - x0
+    zb = s["h"] + (.34 if "gable" not in s else .1)
+    up = 1.0 if "gable" not in s else 1.0
+    if "gable" in s:                       # (its own ridge is hidden under the vaults)
+        zb = s["gable"][0] + .1
+        for face in "SW":
+            a, e = span(s, face)
+            k.grid("white", WHITE, lambda u, v: Vector(on(s, face, a - .1 + (e - a + .2) * u, .75 - .55 * v if face == "S" else .5 - .3 * v, s["h"] - .5 + (zb - s["h"] + .5) * v)), 2, 2)
+    # ledge all round
+    for (ax, ay), (bx, by) in (((x0, y0), (x1, y0)), ((x0, y0), (x0, y1)), ((x0, y1), (x1, y1)), ((x1, y0), (x1, y1))):
+        tube(k, "white_l", tone(WHITE, 1.05), [(ax + (bx - ax) * i / 20, ay + (by - ay) * i / 20, zb + .05) for i in range(21)], lambda i: .3, 10, 1.1, .06, ax + by)
+    k.grid("roof_w", tone(WHITE, .9), lambda u, v: Vector((x0 + L * u, y0 + (y1 - y0) * v, zb + .08)), 2, 2, False)
+    big = min(half * .93, L * .27)
+    side = -1 if rng.random() < .5 else 1
+    cx = (x0 + x1) / 2 + side * (L / 2 - big - .25)
+    if half < 2:                             # a narrow house: one long row of little domes
+        n = int(L / (half * 2.05))
+        for i in range(n):
+            dome(k, x0 + (i + .5) * L / n, ym, zb, min(half * .95, L / n * .49), half * .85 * up, i, i == n // 2)
+    else:
+        dome(k, cx, ym, zb, big, big * .82 * up, 1)
+        a, e = (x0 + .15, cx - big - .15) if side > 0 else (cx + big + .15, x1 - .15)
+        n = max(1, round((e - a) / 3.0))      # beside it barrel vaults running front to back
+        w = (e - a) / n
+        for i in range(n):
+            xm, r = a + (i + .5) * w, w * .49
+            def f(u, v, xm=xm, r=r):
+                t = u * math.pi
+                return Vector((xm - math.cos(t) * r, y0 + .1 + (y1 - y0 - .2) * v, zb + .02 + math.sin(t) ** .9 * r * .95 * up))
+            k.grid("white", WHITE, f, 16, 8)
+            for y in (y0 + .1, y1 - .1):
+                k.grid("white_d", tone(WHITE, .9), lambda u, v, xm=xm, r=r, y=y: Vector((xm - math.cos(u * math.pi) * r * v, y, zb + math.sin(u * math.pi) ** .9 * r * .95 * up * v)), 16, 3, False)
+            k.box("tile_t", TEAL, (xm, y0 + .04, zb + r * .42), (.6, .1, .6), (0, math.pi / 4, 0))
+            k.box("soot", (0.20, 0.17, 0.16), (xm, y0 + .0, zb + r * .42), (.36, .1, .36), (0, math.pi / 4, 0))
+
+
+STYLES = {
+    "log": {"wall": log_wall, "roof": log_roof, "front": forest_front},
+    "stone": {"wall": stone_wall, "roof": stone_roof, "front": stone_front},
+    "dune": {"wall": dune_wall, "roof": dune_roof, "front": desert_front},
+    "forest": {"wall": forest_wall, "roof": forest_roof, "front": forest_front},
+    "desert": {"wall": desert_wall, "roof": desert_roof, "front": desert_front},
+}
+GRADS = {"clay": {"grad": (tone(CLAY, 1.1), 3.4)}, "sand": {"grad": (tone(SANDC, 1.06), .7)}}
+SLOTS = ("wall", "roof", "front")
+
+
+def make(base, style, slots, sc, tmp, whole=False):
+    """one cell: these slots of this style over this base. whole = the base in the picture too (for looking at)"""
+    fn, _, fw, fd = T.KINDS[base]
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob, do_unlink=True)
+    C.MATS.clear()
+    for m in list(bpy.data.materials):
+        bpy.data.materials.remove(m)
+    C.HGT[0] = T.RANGE
+    b = T.B()
+    h, _ = fn(b)
+    under = list(b.root.children_recursive)
+    glow0 = list(b.glow)
+    if not whole:
+        b.glow = []
+    s = SHAPE[base]
+    for slot in slots:
+        rng = random.Random("%s %s %s" % (base, style, slot))
+        k = Batch(b)
+        STYLES[style][slot](b, k, s, rng)
+        k.done({q: v for q, v in GRADS.items() if not (style == "dune" and q == "clay")})
+    if not whole:
+        for ob in under:
+            ob.is_holdout = True
+    bpy.context.view_layer.update()
+    mpp, ss = T.MPP, T.SS
+    top_z = h + 5.0
+    span_ = (fw + fd) * .7071 + 9.0
+    cw = int(math.ceil(span_ / mpp))
+    sp, cp = math.sin(math.radians(T.PITCH)), math.cos(math.radians(T.PITCH))
+    ch = int(math.ceil((top_z * cp + (fw + fd) * .7071 * sp + 8.0) / mpp))
+    anchor = int(math.ceil(((fw + fd) * .3536 * sp + 4.0) / mpp))
+    T.corner_camera(cw, ch, anchor)
+    a, col, nv, hh = C.render_frame(sc, tmp)
+    saved = T.swap_pass(b, True)
+    C.set_mode(0)
+    sc.render.filepath = tmp
+    bpy.ops.render.render(write_still=True)
+    g = C.read_exr(tmp)
+    T.restore(saved)
+    glow = g[..., 0] / np.maximum(a, 1e-6)
+    ao = T.ao_pass(b, sc, tmp)[..., 0] / np.maximum(a, 1e-6)
+    col = col * (.45 + .55 * np.clip(ao, 0, 1))[..., None]
+    ac = a.reshape(ch, ss, cw, ss).mean(axis=(1, 3))
+    cc, nn, hb, gl = C.lin_to_srgb(C.box(col, a)), C.box(nv, a), C.box(hh, a), np.clip(C.box(glow, a), 0, 1)
+    solid = ac >= .45
+    ys, xs = np.nonzero(solid)
+    y0, y1, x0, x1 = int(ys.min()), int(ys.max()) + 1, int(xs.min()), int(xs.max()) + 1
+    rgba = np.zeros((ch, cw, 4), np.uint8)
+    rgba[..., :3] = (np.clip(cc, 0, 1) * 255 + .5).astype(np.uint8)
+    rgba[..., 3] = np.where(solid, 255, 0)
+    nl = nn[..., :2] / np.maximum(np.linalg.norm(nn, axis=2, keepdims=True)[..., :1], 1e-6)
+    nh = np.zeros((ch, cw, 4), np.uint8)
+    nh[..., 0] = np.clip((nl[..., 0] * .5 + .5) * 255 + .5, 0, 255)
+    nh[..., 1] = np.clip((nl[..., 1] * .5 + .5) * 255 + .5, 0, 255)
+    nh[..., 2] = np.clip(hb * 255 + .5, 0, 255)
+    nh[..., 3] = np.clip(255 - gl * 255 + .5, 0, 255)
+    out = {"name": "%s+%s.%s" % (base, style, "_".join(slots)), "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1], "of": base, "slot": slots[0], "style": style,
+           "anchor": [cw / 2.0 - x0, ch - anchor - y0], "h": top_z, "fw": fw, "fd": fd,
+           "edge": int(solid[0].sum() + solid[:, 0].sum() + solid[:, -1].sum() + solid[-1].sum())}
+    if whole:
+        return out
+    for ob in under:
+        ob.hide_render = True
+    n = int(math.ceil((max(fw, fd) + 9.0) / T.TOP_MPP / 4.0)) * 4
+    T.top_camera(n)
+    C.set_mode(2)
+    sc.render.filepath = tmp
+    sc.render.resolution_x = sc.render.resolution_y = n * 2
+    bpy.ops.render.render(write_still=True)
+    t = C.read_exr(tmp)
+    ta = t[..., 3]
+    th = (t[..., 0] / np.maximum(ta, 1e-6)).reshape(n, 2, n, 2).max(axis=(1, 3))
+    ta = ta.reshape(n, 2, n, 2).mean(axis=(1, 3))
+    hbi = np.zeros((n, n, 4), np.uint8)
+    hbi[..., 0] = np.clip(th * 255 + .5, 0, 255)
+    hbi[..., 3] = np.where(ta > .4, 255, 0)
+    out["top"], out["top_n"] = hbi[::-1], n
+    return out
+
+
+def main():
+    args = C.script_args()
+    sheet = "--sheet" in args
+    args = [a for a in args if a != "--sheet"]
+    out = args[0]
+    os.makedirs(out, exist_ok=True)
+    want = args[1].split(",") if len(args) > 1 else ["%s+%s" % (b, s) for b in SHAPE for s in STYLES if not (s == "dune" and "gable" in SHAPE[b])]
+    C.SS = T.SS
+    sc = C.reset()
+    tmp = "/tmp/layers_%d.exr" % os.getpid()
+    for w in want:
+        base, rest = w.split("+")
+        style, _, slot = rest.partition(".")
+        if sheet:
+            c = make(base, style, SLOTS if style in STYLES else (), sc, tmp, whole=True)      # ("+plain" = the base alone)
+            np.savez_compressed(os.path.join(out, w + ".sheet.npz"), col=c["col"], nh=c["nh"])      # (nh to light it by)
+            print(w, c["col"].shape, "edge", c["edge"], flush=True)
+            continue
+        for q in ([slot] if slot else SLOTS):
+            c = make(base, style, (q,), sc, tmp)
+            np.savez_compressed(os.path.join(out, c["name"] + ".npz"), col=c.pop("col"), nh=c.pop("nh"), top=c.pop("top"), meta=json.dumps(c))
+            print(c["name"], "edge", c["edge"], flush=True)
+
+
+if __name__ == "__main__":
+    main()
