@@ -332,9 +332,19 @@ func _vs() -> Vector2:
 	return _cv.get_viewport_rect().size
 
 
+## Grigor NOTE 12-30 r1798613270076 "Seems like I lost buttons" (10 min into a new game): however the first steps go,
+## every button is his after BUTTONS_BY seconds of play
+const BUTTONS_BY := 240.0
+var _play_t := 0.0
+
+
 func _process(delta: float) -> void:
 	delta /= maxf(Engine.time_scale, 0.01)
 	_t += delta
+	if phase == "off":
+		_play_t += delta
+		if _play_t > BUTTONS_BY and have.size() < BUTTONS.size():
+			_give_all()
 	_sheet_t = move_toward(_sheet_t, 1.0 if sheet != "" else 0.0, delta * 7.0)
 	match phase:
 		"title":
