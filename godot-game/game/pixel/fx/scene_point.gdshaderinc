@@ -1,12 +1,11 @@
-// Which point of the world an art pixel shows (12-30, Grigor's storm notes from the phone).
-// On a computer that comes from the depth picture. On his iPhone the depth picture arrives EMPTY (all 0): every pixel
-// then counted as the far end of the view, so the storm lay flat over the ship and its cabin, was there at once
-// instead of rolling in, and stray pixels with a real value stood out as white lines. So: an empty value is worked
-// out again from the land and the height buffer (the one the live shadows use), and people, who are not in that
-// buffer, stand where `folk` says. Link nodepth=1 shows the phone's way on a computer: check every new pass with it.
+// Which point of the world an art pixel shows, WITHOUT the depth picture (12-30, Grigor's weather notes from the phone).
+// On his iPhone Godot's depth picture arrives empty, and worse, never wiped: single pixels of an old picture stay in it
+// where he and others once stood, so fog, rain and dust drew those walked paths as lines stuck to the screen ("tracks
+// stuck on the screen", note r1798644598707). No check can tell an old value from a true one, so no pass may read
+// hint_depth_texture (tests/v3_weather_depth_test.gd); it also saves copying that picture every frame. The point is
+// worked out from the land and the height buffer (the one the live shadows use); people, who are not in that buffer,
+// stand where `folk` says. The same on a computer and on the phone.
 // The includer defines SCENE_LAND(xz) = the ground's height there, and declares hf_top, hf_rect, hf_z.
-uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
-uniform float no_depth = 0.0;
 const int FOLK_N = 14;
 uniform vec4 folk[14];                     // feet x, y, z; w = height (m, under 10) + 100 x half the width where that is not a body's 0.3; 0 = nobody
 
@@ -20,12 +19,6 @@ float hf_top_at(vec2 xz) {
 }
 
 vec3 scene_point(vec2 uv, mat4 ip, mat4 iv, out vec3 pv) {
-	float d = no_depth > 0.5 ? 0.0 : textureLod(depth_tex, uv, 0.0).r;
-	if (d > 0.0) {
-		vec4 v = ip * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0);
-		pv = v.xyz / v.w;
-		return (iv * vec4(pv, 1.0)).xyz;
-	}
 	vec4 e = ip * vec4(uv * 2.0 - 1.0, 0.0, 1.0);
 	vec3 back = normalize(iv[2].xyz);
 	vec3 o = (iv * vec4(e.xy / e.w, 0.0, 1.0)).xyz;

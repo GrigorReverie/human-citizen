@@ -475,7 +475,7 @@ var _folk := []                          # the nearest ones' feet and height, fo
 var _folk_f := -1
 
 
-## the phone has no depth picture (see scene_point.gdshaderinc): every full-screen pass gets who stands where
+## no pass reads the depth picture (see scene_point.gdshaderinc): every full-screen pass gets who stands where
 func phone_view(m: ShaderMaterial) -> void:
 	if _folk_f != Engine.get_process_frames():
 		_folk_f = Engine.get_process_frames()
@@ -499,7 +499,6 @@ func phone_view(m: ShaderMaterial) -> void:
 		for i in FOLK_N:
 			_folk.append(near[i][1] if i < near.size() else Vector4.ZERO)
 	m.set_shader_parameter("folk", _folk)
-	m.set_shader_parameter("no_depth", 1.0 if main.opts.get("nodepth", "0") == "1" else 0.0)
 	m.set_shader_parameter("aboard", 1.0 if main.walk_in != null and main.walk_in.current().has("ship") else 0.0)
 
 
