@@ -665,7 +665,7 @@ func _shared(delta: float) -> void:
 		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
 		gc.append(Vector4(c.r, c.g, c.b, l[3]))
 	_halos(gp, gc)
-	(_halo.material_override as ShaderMaterial).render_priority = 111 if storm != null and storm.hazy() else 0   # glows through dust, rain and fog
+	(_halo.material_override as ShaderMaterial).render_priority = 111 if storm != null and storm.hazy() and not in_cave_dark else 0   # glows through dust, rain and fog
 	while gp.size() < 16:
 		gp.append(Vector4.ZERO)
 		gc.append(Vector4.ZERO)
