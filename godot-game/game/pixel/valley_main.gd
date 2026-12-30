@@ -649,7 +649,7 @@ func _halos(gp: Array, gc: Array) -> void:
 	for i in gp.size():
 		var c: Vector4 = gc[i]
 		var p: Vector4 = gp[i]
-		if c.x + c.y + c.z < 0.05:
+		if c.x + c.y + c.z < 0.05 or c.w < 0.0:          # (flicker below 0: light with no lamp to see, as daylight in the cave)
 			continue
 		var size := clampf(p.w * 0.32, 1.2, 6.0)
 		mm2.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(size, size, size)), Vector3(p.x, p.y, p.z)))
@@ -2549,7 +2549,7 @@ func _torch() -> void:
 	# top (the roof over him), so every floor point was "behind rock". Underground the torch casts no buffer shadows.
 	t.shadows = not in_cave_dark
 	if in_cave_dark:
-		t.power = 2.2
+		t.power = 2.2 * (1.0 + 0.5 * float(night))          # (the night's colours darken the cave's picture too)
 		t.reach = 18.0
 	if play != null and play.cave != null:
 		var ck: float = play.cave.torch_k()          # the torch's cell running down (pixel/play/v3_cave_deep.gd)
