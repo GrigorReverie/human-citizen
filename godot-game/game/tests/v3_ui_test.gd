@@ -48,7 +48,7 @@ func btn(id: String) -> Dictionary:
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "17", "time_run": "0", "at": "-6,40", "alt": "buttons"})
+	main.set_meta("opts", {"t": "17", "time_run": "0", "at": "-6,12", "alt": "buttons"})   # the Mule is the ship now: FLY shows within her 18 m
 	root.add_child(main)
 
 func _process(_d):
@@ -140,10 +140,10 @@ func _process(_d):
 			var r2: Rect2 = btn("rocker")["rect"]
 			drag(9, r2.position + Vector2(r2.size.x * 0.5, r2.size.y * 0.8))
 			mark["y"] = main.core.y
-		360:
+		400:                               # the Mule carries her climb a moment before she sinks
 			ok(main.core.y < mark["y"] - 3.0, "slide to DESCEND descends (%.1f m)" % (main.core.y - mark["y"]))
 			touch(9, Vector2.ZERO, false)
-		362:
+		402:
 			ok(main._up == 0.0, "let go = hold height")
 			print("RESULT fails=%d" % fails)
 			quit(1 if fails > 0 else 0)
