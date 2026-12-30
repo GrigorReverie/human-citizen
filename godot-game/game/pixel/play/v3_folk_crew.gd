@@ -448,7 +448,7 @@ const TEXT := """
 . Don't stop, then.
 
 # kesh_water
-> Water. Moving. Under the whole butte. The old survey heard it too, it's in their log. "Went on through the water. Back by dark." Three people, Captain. And nobody ever wrote down that they came out.
+> Water. Moving. Under all of this. The old survey heard it too, it's in their log. "Went on through the water. Back by dark." Three people, Captain. And nobody ever wrote down that they came out.
 ? survey 3 | Perhaps they came out somewhere else? | How deep? | If the water moves, it goes somewhere. The creek runs warmer below the butte. -> kesh_else kesh_deep kesh_warm
 + Kaia | Kaia, what does that sound like to you? | A way out. Water always knows one. If they followed it, I'd start looking at the other end.
 . That's a cold thought.

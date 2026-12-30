@@ -1,8 +1,8 @@
 extends SceneTree
-## The walk-in cave (V3 phase 2 round 7): the butte north of the valley floor, its slot canyon from the south-west
+## The walk-in cave (V3 phase 2 round 7): the ledge on the north valley floor, the cut from the south-west
 ## and the dark mouth at its end. Walls and the pool stop him, the floor lets him walk, stepping past the mouth swaps
-## the butte for the cutaway cave (dark: sun off, the torch on even at noon, the fungus and crystals glow), and
-## walking back out brings the butte and the daylight back. Run with --fixed-fps 30.
+## the ledge for the cutaway cave (dark: sun off, the torch on even at noon, the fungus and crystals glow), and
+## walking back out brings the ledge and the daylight back. Run with --fixed-fps 30.
 var main
 var f := 0
 var fails := 0
@@ -43,10 +43,11 @@ func _process(_d):
 	var sc = main.scatter
 	if f == 15:
 		ok(not sc.cave.is_empty(), "the cave is placed with its cutaway")
-		ok(main.pieces.chunks.has("cave_out"), "the butte has its own picture chunk")
-		ok(not main._solid(w(-12, -9)), "the valley floor in front of the butte is walkable")
-		ok(not main._solid(w(-3.0, 2.0)), "the slot canyon floor is walkable")
-		ok(main._solid(w(-10, 10)), "the butte's solid rock stops him")
+		ok(main.pieces.chunks.has("cave_out"), "the ledge has its own picture chunk")
+		ok(not main._solid(w(-12, -9)), "the valley floor in front of the ledge is walkable")
+		ok(not main._solid(w(-3.0, 2.0)), "the cut's floor is walkable")
+		sc.below = true                      # (one x, z is two places now: tests/play_cave_over_test.gd)
+		ok(main._solid(w(-10, 10)), "the solid rock stops him")
 		ok(not main._solid(w(1, 16)), "the main chamber floor is walkable")
 		ok(main._solid(w(4.2, 18.4)), "the still pool stops him")
 		ok(main._solid(w(0, 30)), "rock between the chambers stops him")
@@ -94,7 +95,7 @@ func _process(_d):
 		ok(ly > 5.0, "walked in past the mouth (%.1f m)" % ly)
 		ok(wi.cur == cave_i(), "the cave's cutaway is shown")
 		ok(wi.fade > 0.99 and wi.cave_fade() > 0.99, "swap finished (fade %.2f)" % wi.fade)
-		ok(not main.pieces.chunks["cave_out"].visible, "the butte outside is hidden")
+		ok(not main.pieces.chunks["cave_out"].visible, "the ledge outside is hidden")
 		ok(main.lights.torch.on, "the torch came on in the dark at noon")
 		ok(wi.lamps().size() >= 6, "fungus and crystal glow (%d lamps)" % wi.lamps().size())
 		var cyan := false
@@ -119,8 +120,8 @@ func _process(_d):
 	if f == 410:
 		var p2: Vector3 = main.captain.global_position
 		ok(ValleyMap.CAVE.y - p2.z < 5.0, "walked back out (%.1f m)" % (ValleyMap.CAVE.y - p2.z))
-		ok(wi.cur == -1 and wi.fade == 0.0, "the cutaway swapped back to the butte")
-		ok(main.pieces.chunks["cave_out"].visible, "the butte is shown again")
+		ok(wi.cur == -1 and wi.fade == 0.0, "the cutaway swapped back to the ledge")
+		ok(main.pieces.chunks["cave_out"].visible, "the ledge is shown again")
 		ok(not main.lights.torch.on, "outside at noon the torch is off again")
 		print("RESULT fails=%d" % fails)
 		quit(fails)

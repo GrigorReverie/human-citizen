@@ -18,7 +18,10 @@ def place(a):
     return o
 
 
-col, nh = place(z['col']), place(z['nh'])
+import cave_glow
+stones, rings = cave_glow.plan()
+c0, n0 = cave_glow.paint(z['col'], z['nh'], z['kinds'], meta['anchor'], stones, rings)
+col, nh = place(c0), place(n0)
 sys.path.insert(0, '../../blender/pixel_town')
 import atlas_bleed
 col, nh = atlas_bleed.bleed(col, nh)
@@ -33,7 +36,7 @@ c['rect'] = [B, B, w, h]
 c['size_m'] = [round(w * c['m_per_px'], 2), round(h * c['m_per_px'], 2)]
 c['anchor'] = [round(float(meta['anchor'][0]), 1), round(float(meta['anchor'][1]), 1)]
 ins = d['pieces']['town_cave']['inside']
-for k in ('lamps', 'cut_dy'):
+for k in ('lamps', 'cut_dy', 'sink', 'out_dy', 'out_c', 'rocks'):
     if k in meta['spec']:
         ins[k] = meta['spec'][k]
 json.dump(d, open(p, 'w'), indent=1)

@@ -342,7 +342,15 @@ void fragment() {
 	float gm = (1.0 - t.a) * step(0.9, c.a);       // never on a sprite's filtered edge (bright rims at night)
 	if (gm > 0.01) {
 #ifdef CUT
-		o = mix(o, albedo * 1.3 + vec3(1.0, 0.74, 0.42) * 0.25, gm);       // indoor lamps, screens, cave fungus: always on, in their own colour
+		if (wi_t.y > 0.5) {
+			// the cave (12-30): what glows is in the rock. Its own light is added to the lit stone, breathes slowly and never
+			// all together, and comes up where a lamp is on it (it drinks light)
+			float drunk = clamp(dot(lamp_light(wp, n), vec3(0.6)), 0.0, 1.0);
+			float br = 0.86 + 0.14 * sin(TIME * 0.7 + tp.x * 0.9 + tp.z * 1.3) * sin(TIME * 0.31 + tp.z * 0.7);
+			o += albedo * (0.35 + albedo) * gm * br * (1.15 + 0.55 * drunk);
+		} else {
+			o = mix(o, albedo * 1.3 + vec3(1.0, 0.74, 0.42) * 0.25, gm);       // indoor lamps, screens: always on, in their own colour
+		}
 #else
 		o = mix(o, albedo * 0.35 + vec3(1.0, 0.74, 0.42) * 1.15, gm * smoothstep(0.15, 0.6, night));
 #endif

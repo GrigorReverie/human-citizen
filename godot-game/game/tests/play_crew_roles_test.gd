@@ -199,7 +199,7 @@ func _process(_d) -> bool:
 			var m := PixelPlay.cave_mouth()
 			var inside := V3Cave.pt(0.0, 12.0)
 			for k in 40:
-				if main.scatter.in_cave(inside.x, inside.y):
+				if main.scatter.over_cave(inside.x, inside.y):
 					break
 				inside = V3Cave.pt(randf_range(-6, 6), randf_range(6, 20))
 			_move_all(inside)

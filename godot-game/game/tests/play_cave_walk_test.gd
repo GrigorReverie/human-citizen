@@ -64,6 +64,14 @@ func _edge_ok(a: Vector2, b: Vector2) -> bool:
 	return true
 
 func _plan(from: Vector2, to: Vector2) -> Array:
+	var sc = main.scatter                 # (a target over one of the cave's floors is down in the cave)
+	var was: bool = sc.below
+	sc.below = was or sc.over_cave(to.x, to.y)
+	var out := _plan_on(from, to)
+	sc.below = was
+	return out
+
+func _plan_on(from: Vector2, to: Vector2) -> Array:
 	var s := from.snapped(Vector2(G, G))
 	var g := to.snapped(Vector2(G, G))
 	var came := {s: s}

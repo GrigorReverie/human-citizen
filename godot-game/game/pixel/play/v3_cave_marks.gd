@@ -32,6 +32,8 @@ var main: Node3D
 var play: Node
 var cave: Node
 var charge := [0.0, 0.0, 0.0, 0.0]
+var seep := [0.0, 0.0, 0.0, 0.0]     # how far the light has crept out of each ring along its cracks
+var lamp := [0.0, 0.0, 0.0, 0.0]     # his torch on each, eased
 var known := {}                      # mark number -> true, he has seen it glow
 var pressed: Array = []              # stones touched so far
 var opened := false
@@ -42,6 +44,8 @@ var _bad := 0.0
 var _n: MeshInstance3D
 var _mesh: ImmediateMesh
 var _t := 0.0
+var _tread := 0.0                    # his feet moving, eased: a step presses light out of a mark
+var _was := Vector2.ZERO
 # 12-30 (Grigor: "not sure what the glowing stuff is"): said once each, by whoever is with him (Kaia first: she
 # surveys), or a thought of his own when he is alone. No marker, and nobody gives the lock away
 const WITH := ["Kaia", "Odile", "Mira", "Rook", "Sefu"]
@@ -119,6 +123,9 @@ func _process(delta: float) -> void:
 			charge[i] = minf(1.0, charge[i] + delta / CHARGE_S)
 		else:
 			charge[i] = maxf(0.0, charge[i] - delta / GLOW_S)
+		lamp[i] = move_toward(lamp[i], 1.0 if on and _lights(w) else 0.0, delta / 0.25)
+		# under the torch the light sits in the ring; let go in the dark it creeps out along the cracks
+		seep[i] = move_toward(seep[i], (0.25 if on else 1.0) * sqrt(charge[i]), delta * (1.2 if on else 0.32))
 		if not on and dark_k() >= 1.0 and charge[i] > 0.12 and not known.has(i) and (cave._cap() as Vector2).distance_to(w) < NEAR \
 				and cave.dark.sees(cave._cap(), w):
 			known[i] = true
@@ -134,6 +141,10 @@ func _process(delta: float) -> void:
 	_bad = maxf(0.0, _bad - delta / 0.9)
 	if opened and turn < 1.0:
 		turn = minf(1.0, turn + delta / 3.0)
+	var cp: Vector2 = cave._cap()
+	_tread = move_toward(_tread, clampf(cp.distance_to(_was) / maxf(delta, 0.001) / 1.6, 0.0, 1.0), delta * 2.5)
+	_was = cp
+	(_n.material_override as ShaderMaterial).set_shader_parameter("step_at", Vector3(cp.x, cp.y, _tread))
 	_t += delta
 	if _t > 0.05:
 		_t = 0.0
@@ -251,15 +262,18 @@ func _make() -> void:
 	main.add_child(_n)
 
 
-## a bar on the floor from a to b (local metres), w wide
+## a soft bar of light on the floor from a to b (local metres), w wide
 func _bar(a: Vector2, b: Vector2, w: float, y: float, c: Color) -> void:
 	var s := (b - a).normalized().orthogonal() * w * 0.5
 	var p := []
 	for q: Vector2 in [a - s, a + s, b + s, b - s]:
 		var g := V3Cave.pt(q.x, q.y)
 		p.append(Vector3(g.x, y, g.y))
-	_mesh.surface_set_color(c)
+	var uv := [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]
 	for i in [0, 1, 2, 0, 2, 3]:
+		_mesh.surface_set_color(Color(c.r, c.g, c.b, 0.0))
+		_mesh.surface_set_uv(uv[i])
+		_mesh.surface_set_uv2(Vector2(c.a, 0.0))
 		_mesh.surface_add_vertex(p[i])
 
 
@@ -270,24 +284,20 @@ func _draw() -> void:
 	for i in MARKS.size():
 		var m: Array = MARKS[i]
 		var at := Vector2(m[0], m[1])
-		# under the torch: pale scratches, easy to miss
-		var k := lerpf(0.10, 0.95 * sqrt(charge[i]), dk)
-		if k < 0.02:
-			continue
-		var c := Color(COL.r, COL.g, COL.b, k)
 		var g := V3Cave.pt(at.x, at.y)
+		if (cave._cap() as Vector2).distance_to(g) > 22.0:
+			continue
+		# the cuts are always there; how they are lit is the shader's (pixel/fx/cave_marks.gdshader)
 		var y: float = cave._floor(g.x, g.y) + 0.08
-		var a0 := deg_to_rad(float(m[2]))
-		for j in 12:
-			var a := a0 + TAU * j / 12.0
-			var d := Vector2(cos(a), sin(a))
-			if j == 0:
-				_bar(at + d * 0.42, at + d * 1.45, 0.13, y, c)
-			else:
-				_bar(at + d * 0.46, at + d * 0.66, 0.10, y, c)
-		for j in int(m[3]):
-			var off := (Vector2(j, 0) - Vector2((int(m[3]) - 1) * 0.5, 0)) * 0.17
-			_bar(at + off - Vector2(0.045, 0), at + off + Vector2(0.045, 0), 0.09, y, c)
+		var c := Color(charge[i] * lerpf(0.35, 1.0, dk), lamp[i], float(m[3]) / 8.0, 1.0)
+		var p := []
+		for q: Vector2 in [Vector2(-2, -2), Vector2(-2, 2), Vector2(2, 2), Vector2(2, -2)]:
+			p.append(q)
+		for j in [0, 1, 2, 0, 2, 3]:
+			_mesh.surface_set_color(c)
+			_mesh.surface_set_uv(p[j])
+			_mesh.surface_set_uv2(Vector2(deg_to_rad(float(m[2])), seep[i]))
+			_mesh.surface_add_vertex(Vector3(g.x + p[j].x, y, g.y - p[j].y))
 	# the stones that hold their light, and the ring's answer
 	var gy: float = cave._floor(V3Cave.pt(RING.x, RING.y).x, V3Cave.pt(RING.x, RING.y).y)
 	for i in STONES:
@@ -319,6 +329,11 @@ func lamps() -> Array:
 	var out := []
 	if not cave.inside:
 		return out
+	# a glowing mark lights the stone round it, and his boots (no halo: the light is on the rock, not in the air)
+	for i in MARKS.size():
+		var k: float = charge[i] * seep[i] * dark_k()
+		if k > 0.05 and (cave._cap() as Vector2).distance_to(mark_at(i)) < 12.0:
+			out.append([cave._y(mark_at(i), 0.45), COL * 0.75 * k, 3.2, -0.001, true])
 	var g := V3Cave.pt(RING.x, RING.y)
 	if (cave._cap() as Vector2).distance_to(g) > 14.0:
 		return out

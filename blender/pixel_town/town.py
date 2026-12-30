@@ -1521,6 +1521,19 @@ def swap_pass(b, glow_on):
     return saved
 
 
+def kind_pass(b):
+    cols = {"g": C.mat("_kg", (0, 1, 0)), "b": C.mat("_kb", (0, 0, 1)), "": C.mat("_k0", (0, 0, 0))}
+    of = {ob.name: k for ob, k in b.kinds}
+    saved = {}
+    for ob in b.root.children_recursive:
+        if ob.type != "MESH":
+            continue
+        saved[ob.name] = [s.material for s in ob.material_slots]
+        for s in ob.material_slots:
+            s.material = cols[of.get(ob.name, "")]
+    return saved
+
+
 def ao_material():
     m = bpy.data.materials.get("_ao")
     if m:
@@ -1575,6 +1588,8 @@ def restore(saved):
 
 def build_one(name, sc, tmp, cut=False):
     fn, mech, fw, fd = KINDS[name]
+    if cut and INSIDE[name].get("cut_size"):
+        fw, fd = INSIDE[name]["cut_size"]          # (Lowhollow is far bigger inside than the ledge that shows of it)
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob, do_unlink=True)
     C.MATS.clear()
@@ -1585,7 +1600,7 @@ def build_one(name, sc, tmp, cut=False):
     h, r = fn(b)
     spec = None
     if cut:
-        spec = {k: v for k, v in INSIDE[name].items() if k != "fn"}
+        spec = {k: v for k, v in INSIDE[name].items() if k not in ("fn", "cut_size", "out_centre")}
         if spec.get("replace"):
             # the cave: the inside is its own model (no boolean cut of the outside)
             for ob in list(b.root.children_recursive):
@@ -1597,10 +1612,12 @@ def build_one(name, sc, tmp, cut=False):
         spec["blocks"] = b.blocks
         spec["lamps"] = b.lamps
     shift = INSIDE.get(name, {}).get("centre")
+    if not cut and INSIDE.get(name, {}).get("out_centre"):
+        shift = INSIDE[name]["out_centre"]
     if shift:
         # a piece laid out round another origin (the cave's slot mouth): its footprint centre goes to 0, 0
         # (cut_dy: the cutaway stands higher in its picture, the game sets it as much lower: floors below the ground)
-        b.root.location = (-shift[0], -shift[1], -INSIDE[name].get("cut_dy", 0.0) if cut else 0.0)
+        b.root.location = (-shift[0], -shift[1], -INSIDE[name].get("cut_dy" if cut else "out_dy", 0.0))
     bpy.context.view_layer.update()
     # cell: room for the footprint diagonal and the height
     span = (fw + fd) * 0.7071 + 4.0
@@ -1616,6 +1633,15 @@ def build_one(name, sc, tmp, cut=False):
     g = C.read_exr(tmp)
     restore(saved)
     glow = g[..., 0] / np.maximum(a, 1e-6)
+    kinds = None
+    if cut and getattr(b, "kinds", None):
+        # living and mineral things that glow in their own way (the cave's fungus green, its crystals blue): a mask of
+        # each, for the tool that paints the cave's glow (game tools/pack_cave_cut.py)
+        saved = kind_pass(b)
+        sc.render.filepath = tmp
+        bpy.ops.render.render(write_still=True)
+        kinds = C.read_exr(tmp)[..., :3] / np.maximum(a, 1e-6)[..., None]
+        restore(saved)
     aor = ao_pass(b, sc, tmp)
     ao = aor[..., 0] / np.maximum(a, 1e-6)
     col = col * (0.45 + 0.55 * np.clip(ao, 0, 1))[..., None] ** 1.0
@@ -1662,7 +1688,8 @@ def build_one(name, sc, tmp, cut=False):
         # a cutaway that casts its walls into the height buffer (the cave: the torch is shadowed by its rock)
         return {"name": name + "_cut", "base": name, "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1],
                 "anchor": [cw / 2.0 - x0, ch - anchor_px - y0], "h": h, "r": 0.0, "mech": ["interior"], "edge": edge,
-                "top": hbimg, "top_n": n, "fw": fw, "fd": fd, "spec": spec}
+                "top": hbimg, "top_n": n, "fw": fw, "fd": fd, "spec": spec,
+                "kinds": None if kinds is None else (np.clip(C.box(kinds, a), 0, 1) * 255 + 0.5).astype(np.uint8)[y0:y1, x0:x1]}
     return {"name": name, "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1],
             "anchor": [cw / 2.0 - x0, ch - anchor_px - y0], "h": h, "r": r, "mech": mech, "edge": edge,
             "top": hbimg, "top_n": n, "fw": fw, "fd": fd}
@@ -1774,9 +1801,10 @@ def pack(cells, out):
 
 def save_cell(c, d):
     """PC run: one rendered cell as numpy (no Pillow in the PC's Blender)."""
-    meta = {k: v for k, v in c.items() if k not in ("col", "nh", "top")}
+    meta = {k: v for k, v in c.items() if k not in ("col", "nh", "top", "kinds")}
     np.savez_compressed(os.path.join(d, c["name"] + ".npz"), col=c["col"], nh=c["nh"],
                         top=c["top"] if c["top"] is not None else np.zeros((0, 0, 4), np.uint8),
+                        kinds=c["kinds"] if c.get("kinds") is not None else np.zeros((0, 0, 3), np.uint8),
                         meta=np.frombuffer(json.dumps(meta).encode(), np.uint8))
 
 

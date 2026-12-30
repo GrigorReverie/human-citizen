@@ -115,7 +115,7 @@ func drop_info() -> Dictionary:
 	var b := V3Cave.pt(e[2], e[3])
 	var mid := (a + b) * 0.5
 	var n := (b - a).orthogonal().normalized()
-	if _fdy(mid + n * 1.0) < _fdy(mid - n * 1.0):
+	if cave._floor(mid.x + n.x, mid.y + n.y) < cave._floor(mid.x - n.x, mid.y - n.y):
 		n = -n
 	_drop_cache = {"a": a, "b": b, "mid": mid, "up": n, "h": float(e[4])}
 	return _drop_cache

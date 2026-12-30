@@ -26,6 +26,9 @@ var _wk := PackedByteArray()       # and its kinds, 4 bytes a texel
 var _himg: Image
 ## extra walkable floors over the land (the parked Brask's ramp + hold): (x, z) -> height or NAN
 var overlay := Callable()
+## how far a floor lies under the land here (Lowhollow's cut and, for a body inside it, the cave), asked in sink_rect
+var sink := Callable()
+var sink_rect := Rect2()
 var _kimg: Image
 var _cell := 2.0
 var _snap := Vector2(1.0e9, 1.0e9)
@@ -269,6 +272,8 @@ func height_at(x: float, z: float) -> float:
 		var o: float = overlay.call(x, z)
 		if not is_nan(o):
 			h = maxf(h, o)
+	if sink_rect.has_point(Vector2(x, z)):
+		h -= float(sink.call(x, z))
 	return h
 
 
