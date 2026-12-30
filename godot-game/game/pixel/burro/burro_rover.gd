@@ -766,6 +766,11 @@ func _process(delta: float) -> void:
 				throttle = 0.8 if speed < cruise else 0.0
 				if speed > cruise + 0.5:
 					speed = move_toward(speed, cruise, BRAKE * delta)
+	if _parked_for_camp(delta):
+		throttle = 0.0
+		cruise = -1.0
+		want_steer = 0.0
+		speed = move_toward(speed, 0.0, BRAKE * delta)
 	steer = move_toward(steer, want_steer, delta * 1.8)
 	# throttle / brake
 	if cruise >= 0.0 and throttle > 0.05 and speed > -0.3:
@@ -1225,20 +1230,49 @@ func _v3_camp():
 	return pl.get("camp") if pl != null and pl.on("camp") else null
 
 
+var _camp_wait := false               ## told to set up camp while rolling: she stops first
+var _park_t := -99.0
+
+
+## the camp stands on her brakes: his thumb on the stick doesn't drag her out of it (BREAK CAMP lets her go)
+func _parked_for_camp(delta: float) -> bool:
+	if _camp_wait:
+		if absf(speed) <= 0.3:
+			set_camp(true)
+		return true
+	var vc = _v3_camp() if camp and driving and auto_to == null else null
+	if vc == null or vc.kind != "rover":
+		return false
+	_park_t += delta
+	if main._stick.length() > 0.3 and _park_t > 8.0:
+		_park_t = 0.0
+		_say("Rook: We're parked, Captain. Break camp first and she's yours.")
+	return true
+
+
 func set_camp(on: bool) -> void:
 	if on == camp:
 		return
 	var vc = _v3_camp()
 	if vc != null:
 		if not on:
-			vc.strike()
+			vc.strike([] if aboard and absf(speed) <= 0.5 else null)      # he's in his seat: they pack and climb back in
 			camp = false
-		elif absf(speed) <= 0.5:
-			if aboard:
-				get_out()
-			auto_to = null
-			camp = true
-			camp = vc.start_rover() and vc.phase != ""
+			return
+		# (12-30, Grigor: "I want to be able to make the squad setup camp from the rover"): one order, from his seat or
+		# beside her, on the move too: she pulls up, the squad gets out and does all of it, he can stay where he is
+		auto_to = null
+		long_trip = false
+		if absf(speed) > 0.5:
+			if not _camp_wait:
+				_say("Rook: Pulling up. We'll camp here.")
+			_camp_wait = true
+			return
+		_camp_wait = false
+		if aboard and crew_aboard() == 0 and not crew.keys().any(func(n): return crew[n]["state"] != "in" and crew[n]["node"].global_position.distance_to(position) < 60.0):
+			get_out()                      # nobody with him: he does it himself
+		camp = true
+		camp = vc.start_rover() and vc.phase != ""
 		return
 	if on:
 		if absf(speed) > 0.5:
@@ -1452,7 +1486,7 @@ func _ui(delta: float) -> void:
 	_btn["rook"].text = "ROOK: GO TO…" if seats[0] == "Rook" else "ROOK DRIVES"
 	_btn["wheel"].visible = aboard and not driving
 	_btn["scan"].visible = (aboard or near) and (seats[1] != "" or camp)
-	_btn["camp"].visible = (aboard or near) and absf(speed) < 0.5
+	_btn["camp"].visible = aboard or near and absf(speed) < 0.5
 	_btn["camp"].text = "BREAK CAMP" if camp else "CAMP"
 	_btn["scan"].disabled = _mast < 0.95
 	if main._btn.has("fly"):
