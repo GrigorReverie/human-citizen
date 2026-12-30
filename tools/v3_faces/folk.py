@@ -144,7 +144,11 @@ FOLK = [  # id, picture, in the order of V3TalkWindow.TOWN_FACES
  ('bex', w(saba)), ('oren', w(petr)), ('cass', w(rhea, flip=True)), ('ivo', w(teodor, flip=True)), ('tamsin', w(ama)),
  ('gus', w(halvar, flip=True)), ('yara', w(nadia)), ('kofi', w(doran, flip=True)), ('ansel', w(petr, sk='brown', ha='brown')),
  ('miri', w(senna, flip=True)), ('toby', w(halvar, b='m')), ('lena', w(wenna, flip=True)),
- ('niko', w(doran, sk='light', ha='redbrown'))]
+ ('niko', w(doran, sk='light', ha='redbrown')),
+ ('brann', w(halvar, sk='deep', ha='grey')), ('vella', w(saba, sk='light', ha='auburn')), ('dax', w(teodor, b='m', sk='light', ha='brown')),
+ ('runa', w(nadia, sk='deep', ha='black', flip=True)), ('emil', w(petr, sk='fair', ha='redbrown')), ('suri', w(ama, sk='deep', ha='grey')),
+ ('jory', w(lio, sk='olive', ha='grey')),
+ ('kesh', person('w', None, None, 'collar', 'dkrust', 'ochre', 'medium', 'brown', gg=True, sleeve='ochre'))]
 COLS = 8
 if __name__ == '__main__':
     P = Image.new('RGB', (R * COLS, R * ((len(FOLK) + COLS - 1) // COLS)))

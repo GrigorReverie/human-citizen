@@ -3,7 +3,10 @@ extends Node
 ## Conversations with something at stake (Grigor 12-29: "Fallout style conversations"; his choice of window: Faces).
 ## Four people in Halden so far, tied to the real jobs: Juno when he carries the wreck's recorder, Rhea when Kesh is
 ## missing (and when she is home), Ruk of the Scour who sits down in town once he has something off "their" wreck, and
-## Marlo, who hears everything. Everyone else keeps V3Talk's shorter talk in the same window.
+## Marlo, who hears everything. Those scenes are written here, in _node().
+## Since 12-30 everyone else too (Grigor: "for that to be the way for all NPC", "not the same over many characters"):
+## the rest of Halden, Kesh and the squad have their own scripts, V3Tales reads them. A person's page ("hub:nadia")
+## opens unless one of the scenes here is on; the squad's opens with crew_talk("Rook"), Kesh's with talk:kesh.
 ##
 ## The rules (team, from the tappable mock-up): no dice. A reply is swayed by a trait (Nerve, Heart, Wits) or a skill
 ## (Mechanics, Medicine, Survey, Trade): enough of it works, one short half works, less backfires, and the words
@@ -40,12 +43,17 @@ var mem: Array = []            ## [{who, text, tie, day}] what people remember o
 var at := {}                   ## the scene on screen: {who, node, rows}
 var ruk := {}                  ## Ruk in town: his person entry (V3People), made once
 var _hailed := false
+var tales: V3Tales
+var seen := {}                 ## a step of someone's talk -> the day he was last there
+var turn := {}                 ## a person's page or news -> how many of its lines he has heard
+var others := {}               ## the people who aren't V3People's: the squad (made here) and Kesh
 
 
 func setup(m: Node3D, p: Node) -> void:
 	main = m
 	play = p
 	name = "Story"
+	tales = V3Tales.new(self)
 
 
 # ------------------------------------------------------------------ what sways a reply
@@ -63,11 +71,14 @@ func crew_near() -> Array:
 
 
 ## {v: how good, by: "" (himself) or the crew member who is better}
-func best(k: String) -> Dictionary:
+## (only = the crew who have something to say about it)
+func best(k: String, only := []) -> Dictionary:
 	var v := int(lvl.get(k, 0))
 	var by := ""
 	if SKILLS.has(k):
 		for n in crew_near():
+			if not only.is_empty() and not only.has(n):
+				continue
 			var s := int(CREW[n].get(k, 0))
 			if s > v:
 				v = s
@@ -125,7 +136,15 @@ func _do(ops: Array, pr: Dictionary) -> Array:
 				if mem.size() > 24:
 					mem.pop_front()
 				var bad: bool = float(o[2]) <= -10.0
-				chips.append(["%s %s" % [pr["name"], "won't forget this" if bad else "will remember this"], bad])
+				if o.size() < 4 or not o[3]:
+					chips.append(["%s %s" % [pr["name"], "won't forget this" if bad else "will remember this"], bad])
+			"tie":
+				if play.people.by_id.has(o[1]):
+					play.people.bump(play.people.by_id[o[1]], float(o[2]))
+			"town":
+				play.jobs.standing = clampf(play.jobs.standing + float(o[1]), 0.0, 100.0)
+			"take":
+				play.kit.pack.take(o[1], int(o[2]))
 			"pay":
 				f["juno_base"] = _base()
 				var n := _share(float(o[1]))
@@ -181,9 +200,132 @@ func _heard_of_kesh() -> void:
 
 # ------------------------------------------------------------------ the window's side
 ## what someone opens with when he walks up: a view {line, items, chips, you} or {} (the town's own talk)
-func opening(pr: Dictionary) -> Dictionary:
+## (head = what he came for: "talk", "ask" for news, "job_pitch" for work, "job_hand")
+func opening(pr: Dictionary, head := "talk") -> Dictionary:
 	var n := _first(pr)
+	var id := String(pr["id"])
+	if n == "" and tales.has(id) and head != "job_hand":
+		_met_again(pr)
+		if float(pr["tie"]) <= -30.0 and (tales.all()[id] as Dictionary).has("cold"):
+			n = "cold:" + id
+		elif head == "ask" and tales.news_left(id, pr):
+			n = "news:" + id
+		elif head == "job_pitch" and not offer(pr).is_empty():
+			n = "work:" + id
+		else:
+			n = "hub:" + id
 	return {} if n == "" else _show(pr, n, [], [])
+
+
+## the first talk warms them, later ones a little, once a game hour (V3People.talk's rule). "met" itself waits until
+## their first words are out
+func _met_again(pr: Dictionary) -> void:
+	var now: float = play.people.game_hours()
+	if pr.get("met", false) and now - float(pr.get("last_talk", -99.0)) >= 1.0:
+		play.people.bump(pr, 1.0)
+	pr["last_talk"] = now
+
+
+## what he can say to them after a line that came from somewhere else (a job's), their own page's replies; [] = none
+func rows_for(pr: Dictionary) -> Array:
+	var id := String(pr["id"])
+	if not tales.has(id) or not play.on("story"):
+		return []
+	return _show(pr, "back:" + id, [], [], false)["items"]
+
+
+func rows_max() -> int:
+	var hud = main.get("hud")
+	return V3Tales.ROWS if hud == null or hud.talk == null else hud.talk.rows_max()
+
+
+## the job he holds, or work this person has for him: first on their page
+func job_rows(pr: Dictionary) -> Array:
+	var id := String(pr["id"])
+	if id == "kesh":
+		return _kesh_rows()
+	if pr.get("kind", "") == "crew":
+		return []
+	var out := []
+	for c in play.jobs.talk_chips(pr):
+		out.append({"t": c[2], "press": c[1]})
+	if play.jobs.active.get("giver", "") == id and not out.any(func(r): return String(r["press"]).begins_with("job_hand")):
+		for it in play.jobs.items_for_person(pr):
+			if String(it[1]).begins_with("job_hand"):
+				out.push_front({"t": "Here. As promised.", "press": it[1]})
+	if out.is_empty() and not offer(pr).is_empty():
+		out.append({"t": "Got any work for a ship?", "go": "work:" + id})
+	var asks = play.get("asks")
+	if id == "kofi" and asks != null and asks.has_method("wants_bolt") and asks.wants_bolt():      # Rook's favour (V3Asks)
+		out.append({"t": "Got a bolt that's a bit strange?", "press": "say:bolt:kofi"})
+	return out.slice(0, 2)
+
+
+func offer(pr: Dictionary) -> Dictionary:
+	if play.jobs.active.is_empty() and V3FolkMore.WORK.has(pr["id"]):
+		for o in play.jobs.offers:
+			if o["giver"] == pr["id"]:
+				return o
+	return {}
+
+
+## the squad's own window (V3Asks) can open for this one
+func can_ask(pr: Dictionary) -> bool:
+	var asks = play.get("asks")
+	return pr.get("kind", "") == "crew" and asks != null and asks.can_open()
+
+
+## a real talk with one of the squad: false when they can't (V3Asks then says its own short line)
+func crew_talk(who: String) -> bool:
+	if not CREW.has(who) or play.crew == null or not play.on("crew") or not play.on("story") or not main.captain.visible \
+			or (play.combat != null and (play.combat.in_fight() or play.combat.crew_down.has(who))):
+		return false
+	var nd: Node3D = play.crew.node_of(who)
+	if nd == null or not nd.is_visible_in_tree() or nd.global_position.distance_to(main.captain.global_position) > V3People.TALK_R + 2.5:
+		return false
+	main.convo_say("talk:" + who.to_lower())
+	return main.hud.talking()
+
+
+## someone he can talk to who isn't one of V3People's: the squad, Kesh while she is about. {} = nobody
+func person(id: String) -> Dictionary:
+	var who := id.capitalize()
+	if CREW.has(who) and play.crew != null:
+		if not others.has(id):
+			others[id] = {"id": id, "name": who, "role": play.roles.role_of(who), "group": "Crew", "kind": "crew", "tie": 40.0, "met": false,
+				"last_talk": -99.0, "greet_t": 1e9, "said": []}
+			_from_save(id)
+		others[id]["node"] = play.crew.node_of(who)
+		return others[id]
+	if id == "kesh" and not play.jobs.kesh.is_empty():
+		if not others.has(id):
+			others[id] = {"id": id, "name": "Kesh", "role": "Surveyor", "group": "Locals", "kind": "town", "tie": 10.0, "met": false,
+				"last_talk": -99.0, "greet_t": 1e9, "said": []}
+			_from_save(id)
+		others[id]["node"] = play.jobs.kesh["node"]
+		return others[id]
+	return {}
+
+
+func _from_save(id: String) -> void:
+	if _ties.has(id):
+		others[id]["tie"] = float(_ties[id][0])
+		others[id]["met"] = bool(_ties[id][1])
+
+
+const _KESH_SAYS := {"job_case": "I'll go down and get that case for you.", "job_lift": "Let me fly you home."}
+func _kesh_rows() -> Array:
+	var out := []
+	for m in play.jobs._kesh_markers():
+		for it in m["items"]:
+			var id := String(it[1])
+			if id == "job_kesh_talk":
+				continue
+			var t: String = _KESH_SAYS.get(id, "")
+			if id == "job_follow":
+				t = "I've got your case. Come on, let's go home." if play.jobs._has_case() else ("Leave the case. Come with me." if play.jobs.kesh["state"] == "wait" else "Lean on me. I'm taking you home.")
+			out.append({"t": t, "press": id})
+	return out
 
 
 ## a row was tapped: id "tale:<row>:<person>". The next view, or {} when it is over
@@ -202,13 +344,18 @@ func press(id: String, pr: Dictionary) -> Dictionary:
 	return _show(pr, r["to"], chips, you)
 
 
-func _show(pr: Dictionary, n: String, chips: Array, you: Array) -> Dictionary:
-	var nd := _node(n)
+## (show = false: only the rows are wanted, nothing is said or done)
+func _show(pr: Dictionary, n: String, chips: Array, you: Array, show := true) -> Dictionary:
+	var nd := _step(n, pr)
 	if nd.is_empty():
 		push_warning("story: no node " + n)
 		return {}
 	var line: String = nd["say"]                 # said before its effects count (prices are the ones on the table)
-	chips = chips + _do(nd.get("fx", []), pr)
+	if show:
+		chips = chips + _do(nd.get("fx", []), pr)
+		if ":" in n and not bool(pr.get("met", false)):
+			pr["met"] = true
+			play.people.bump(pr, 3.0)
 	var rows := []
 	var items := []
 	var id: String = pr["id"]
@@ -219,7 +366,7 @@ func _show(pr: Dictionary, n: String, chips: Array, you: Array) -> Dictionary:
 		var tag := String(r.get("why", ""))
 		var crew := false
 		if r.has("k"):
-			var b := best(r["k"])
+			var b := best(r["k"], r["crew"].keys() if r.has("crew") and not (r["crew"] as Dictionary).is_empty() else ["nobody"])
 			var bon: Array = r.get("bon", [])
 			var v: int = int(b["v"]) + (int(bon[0]) if not bon.is_empty() else 0)
 			var how := 2 if v >= int(r["n"]) else (1 if v == int(r["n"]) - 1 else 0)
@@ -250,9 +397,95 @@ func _show(pr: Dictionary, n: String, chips: Array, you: Array) -> Dictionary:
 		else:
 			items.append(["Bye", "bye:" + id, nd.get("bye", "See you around."), "", false])
 	at = {"who": id, "node": n, "rows": rows}
-	play.people._face(pr)
-	play.people.log.append([pr["name"], line])
-	return {"line": line, "items": items, "chips": chips, "you": you}
+	if show:
+		play.people._face(pr)
+		play.people.log.append([pr["name"], line])
+	return {"line": line, "items": items, "chips": chips, "you": you, "free": tales.has(n) or ":" in n}
+
+
+## he walked off in the middle of somebody's own talk, nothing chosen: they will bring it up again
+func left() -> void:
+	var n := String(at.get("node", ""))
+	if tales.has(n) and (tales.all()[n]["fx"] as Array).is_empty():
+		seen.erase(n)
+
+
+## a step by name: the scenes below, or a person's own script
+func _step(n: String, pr: Dictionary) -> Dictionary:
+	var p := n.split(":")
+	if p.size() == 2:
+		var id := p[1]
+		match p[0]:
+			"hub", "back":
+				return tales.hub(id, pr, p[0] == "back")
+			"cold":
+				return tales.cold(id, pr)
+			"sorry":
+				pr["tie"] = maxf(float(pr["tie"]) + 6.0, -24.0)
+				return {"say": (tales.all()[id]["cold"] as Array)[1], "r": [{"t": "Thank you.", "bye": true}, {"t": "Can I ask you something?", "go": "back:" + id}]}
+			"news":
+				return _news(id, pr)
+			"work":
+				return _work(id, pr)
+			"take", "yes", "no", "later":
+				return _deal(p[0], id, pr)
+	if n.ends_with("_news") and tales.has(n):
+		return _news(n.trim_suffix("_news"), pr)
+	if tales.has(n):
+		return tales.node(n, pr)
+	var nd := _node(n)
+	if n.begins_with("marlo_") and not nd.is_empty() and not nd.has("r"):
+		nd["r"] = [{"t": "Something else.", "go": "back:marlo"}, {"t": nd.get("bye", "Thanks, Marlo."), "bye": true}]
+	return nd
+
+
+## what they have heard: a word about Kesh while she is missing comes first
+func _news(id: String, pr: Dictionary) -> Dictionary:
+	var rum: Array = play.people.extra_lines.get(id, [])
+	if not rum.is_empty() and play.jobs.kesh.get("state", "") == "lost" and not seen.has("rumour_" + id):
+		seen["rumour_" + id] = day()
+		_heard_of_kesh()
+		return {"say": rum[0], "r": [{"t": "Anything else?", "go": "back:" + id}, {"t": "Thanks. That's where we'll look.", "bye": true}]}
+	return tales.node(id + "_news", pr)
+
+
+func _work(id: String, pr: Dictionary) -> Dictionary:
+	var o := offer(pr)
+	if o.is_empty():
+		return tales.hub(id, pr, true)
+	var ask := _more(o)
+	var r := [{"t": "I'll take it.", "go": "take:" + id}]
+	if not o.has("haggled"):
+		var warm := float(pr["tie"]) >= V3Talk.HAGGLE_TIE
+		r.append({"k": "trade", "n": 3, "w": ["Um, %d?" % ask, "Could you do %d?" % ask, "Fuel, wear, and a crew that eats. %d." % ask],
+			"go": ["yes:" + id if warm else "no:" + id, "yes:" + id if warm else "no:" + id, "yes:" + id]})
+	r.append({"t": "Not today.", "go": "later:" + id})
+	return {"say": "%s %d credits." % [V3Jobs.PITCH.get(id, o.get("text", "")), int(o["pay"])], "r": r}
+
+
+func _more(o: Dictionary) -> int:
+	return int(round(float(o["pay"]) * (1.0 + V3Talk.HAGGLE) / 10.0) * 10)
+
+
+func _deal(what: String, id: String, pr: Dictionary) -> Dictionary:
+	var w: Dictionary = V3FolkMore.WORK[id]
+	var o := offer(pr)
+	var bye := {"t": "I'll be on my way.", "bye": true}
+	match what:
+		"take":
+			if play.jobs.accept_from(id) != "":
+				return {"say": w["take"], "r": [{"t": "Before I go.", "go": "back:" + id}, bye]}
+		"yes":
+			if not o.is_empty():
+				o["haggled"] = true
+				o["pay"] = _more(o)
+				return {"say": String(w["yes"]) % int(o["pay"]), "r": [{"t": "Then it's a deal.", "go": "take:" + id}, {"t": "Let me think.", "bye": true}]}
+		"no":
+			if not o.is_empty():
+				o["haggled"] = true
+				play.people.bump(pr, -2.0)
+				return {"say": w["no"], "r": [{"t": "Fine. I'll take it anyway.", "go": "take:" + id}, {"t": "Then no.", "bye": true}]}
+	return {"say": w["later"], "r": [{"t": "Something else.", "go": "back:" + id}, bye]}
 
 
 # ------------------------------------------------------------------ which scene, if any
@@ -281,8 +514,6 @@ func _first(pr: Dictionary) -> String:
 					return "rhea_2none" if day() > int(f.get("rhea_day", 0)) else "rhea_after"
 		"ruk":
 			return "ruk_after" if f.has("ruk") else "ruk_1"
-		"marlo":
-			return "marlo_1"
 	return ""
 
 
@@ -536,14 +767,6 @@ func _node(n: String) -> Dictionary:
 			return {"say": "We've said our piece. Don't stand so close." if String(f.get("ruk", "")) == "pact" else "Still finishing my water.", "bye": "(Leave him.)"}
 
 		# ---------------------------------------------------------- MARLO, behind the bar
-		"marlo_1":
-			var lost: bool = not play.flags.get("kesh_home", false)
-			return {"say": "Water's free. The rest isn't. You look like someone who wants to know what's being said.", "r": [
-				{"t": "What do they say about me?", "go": "marlo_talk"},
-				{"on": not f.has("marlo"), "k": "heart", "n": 3, "w": ["You look terrible.", "Long day?", "Everyone talks to you. Who do you talk to?"], "go": ["marlo_bad", "marlo_ok", "marlo_open"]},
-				{"on": lost, "t": "Heard anything about Kesh?", "go": "marlo_kesh"},
-				{"on": not lost or f.has("marlo"), "t": "Anything new round here?", "press": "say:news:marlo"},
-				{"t": "Just passing.", "bye": true}]}
 		"marlo_talk":
 			var a := []
 			var late := day() > int(f.get("juno_day", 0))
@@ -568,6 +791,9 @@ func _node(n: String) -> Dictionary:
 					"pact": a.append("And you talk with the Scour now. People saw.")
 					"ran": a.append("And somebody ran that scarf off my shade. Thank you.")
 					"backed": a.append("And you stared down a Scour and never raised your voice.")
+			for q in V3Tales.SAID:
+				if a.size() < 2 and tales.holds(q[0], {}):
+					a.append(q[1] if not a.is_empty() else _cap(String(q[1]).trim_prefix("And ")))
 			return {"say": "Nothing yet. You've a clean slate, Captain. Go and dirty it." if a.is_empty() else " ".join(a), "bye": "Good to know."}
 		"marlo_bad":
 			return {"fx": [["set", "marlo", "ok"], ["mem", "You look terrible, you said", -2]], "say": "Ha! And you smell of rover. We'll get on.", "bye": "I think we will."}
@@ -583,6 +809,10 @@ func _node(n: String) -> Dictionary:
 					"say": "For you, yes. She was all about that slot in the red ledge. Bought no rope. I offered. If she's stuck, she's near the way in.", "bye": "Thanks, Marlo."}
 			return {"say": "Lots of people ask me lots of things. Do somebody in this town a good turn first.", "bye": "Fair enough."}
 	return {}
+
+
+static func _cap(t: String) -> String:
+	return t.left(1).to_upper() + t.substr(1)
 
 
 # ------------------------------------------------------------------ Ruk comes to town
@@ -655,6 +885,8 @@ func try_out() -> String:
 	f = {}
 	mem = []
 	at = {}
+	seen = {}
+	turn = {}
 	_hailed = false
 	play.flags.erase("kesh_home")
 	for id in ["juno", "rhea", "ruk", "marlo"]:
@@ -674,7 +906,10 @@ func try_out() -> String:
 func save_state() -> Dictionary:
 	if not ruk.is_empty():
 		f["ruk_tie"] = ruk["tie"]
-	return {"lvl": lvl, "used": used, "f": f, "mem": mem}
+	var ot := _ties.duplicate()
+	for id in others:
+		ot[id] = [others[id]["tie"], others[id]["met"]]
+	return {"lvl": lvl, "used": used, "f": f, "mem": mem, "seen": seen, "turn": turn, "others": ot}
 
 
 func load_state(d) -> void:
@@ -686,3 +921,9 @@ func load_state(d) -> void:
 	used = Dictionary(d.get("used", {}))
 	f = Dictionary(d.get("f", {}))
 	mem = Array(d.get("mem", []))
+	seen = Dictionary(d.get("seen", {}))
+	turn = Dictionary(d.get("turn", {}))
+	_ties = Dictionary(d.get("others", {}))
+
+
+var _ties := {}                ## from a save, until the squad is out

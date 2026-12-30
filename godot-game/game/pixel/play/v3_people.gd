@@ -46,7 +46,11 @@ const INDOOR := {
 	"town_conthome": [["yara", "Yara", "Settler"]],
 	"town_garage": [["kofi", "Kofi", "Mechanic"]],
 }
-const SPARE := [["ansel", "Ansel", "Settler"], ["miri", "Miri", "Settler"], ["niko", "Niko", "Depot hand"], ["lena", "Lena", "Prospector"]]
+## the rest of the people indoors, in the order townsfolk.gd meets them: the office, the clinic, the shed, the cantina's
+## card table, the hab's cot, the garage, the greenhouse (12-30: eleven people shared four names)
+const SPARE := [["ansel", "Ansel", "Settler"], ["miri", "Miri", "Doctor"], ["niko", "Niko", "Clinic desk"], ["lena", "Lena", "Clinic aide"],
+	["brann", "Brann", "Smith"], ["vella", "Vella", "Tinkerer"], ["dax", "Dax", "Card player"], ["runa", "Runa", "Night walker"],
+	["emil", "Emil", "Garage hand"], ["suri", "Suri", "Grower"], ["jory", "Jory", "Seed keeper"]]
 
 ## Version 2's small talk by role (Wren), plus Sennet Wash lines
 const SMALL := {
@@ -119,21 +123,24 @@ func _bind() -> void:
 			if k < list.size():
 				d = list[k] + ["Locals"]
 			else:
-				d = SPARE[spare % SPARE.size()] + ["Locals"]
-				d = [d[0] + str(spare), d[1], d[2], d[3]]
+				d = _spare(spare)
 				spare += 1
 		elif oi < OUTDOOR.size():
 			d = OUTDOOR[oi]
 			oi += 1
 		else:
-			d = SPARE[spare % SPARE.size()] + ["Locals"]
-			d = [d[0] + str(spare), d[1], d[2], d[3]]
+			d = _spare(spare)
 			spare += 1
 		var pr := {"id": d[0], "name": d[1], "role": d[2], "group": d[3], "folk": f, "tie": 0.0, "met": false,
 			"last_talk": -99.0, "greet_t": -999.0, "said": [], "home": false}
 		f["who"] = d[0]
 		by_id[d[0]] = pr
 		people.append(pr)
+
+
+func _spare(k: int) -> Array:
+	var d: Array = SPARE[k % SPARE.size()]
+	return [d[0] + (str(k) if k >= SPARE.size() else ""), d[1], d[2], "Locals"]
 
 
 func node_of(pr: Dictionary) -> Node3D:
@@ -330,7 +337,7 @@ func _process(delta: float) -> void:
 			if float(pr["tie"]) <= -15.0:
 				continue
 			var tier := clampi(int(float(pr["tie"]) / 12.0), 0, 2) if pr["met"] else 0
-			say(pr, _pick(pr, GREETS[tier]))
+			say(pr, V3FolkMore.PASS[pr["id"]][tier] if V3FolkMore.PASS.has(pr["id"]) else _pick(pr, GREETS[tier]))
 
 
 # ------------------------------------------------------------------ the save
