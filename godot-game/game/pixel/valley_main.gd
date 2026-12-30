@@ -2155,6 +2155,14 @@ func walk_to_spot(at: Vector3, outside: bool) -> Array:
 	return out
 
 
+func _deck_clear(a: Vector3, b: Vector3) -> bool:
+	var n := maxi(1, ceili(Vector2(b.x - a.x, b.z - a.z).length() / 0.1))
+	for i in range(1, n + 1):
+		if _solid(a.lerp(b, float(i) / n)):
+			return false
+	return true
+
+
 ## a tap on the screen while he stands inside her (V3Controls.goto_screen asks first; true = handled here). A tap on
 ## her deck means the deck, not the ground under it; a tap on the land outside walks him down her aisle and the ramp, then
 ## on to the spot. Her walls and hull = no walk out by mistake
@@ -2167,11 +2175,14 @@ func ship_tap(sp: Vector2) -> bool:
 		return false
 	var deck := o + d * ((_ship_at.y + sk.floor_y - o.y) / d.y)
 	if in_ship(deck) in ["hold", "cabin"]:
-		if walker().clear(captain.position, deck):
-			ctl.goto = deck
-			return true
-		if walk_open(deck):
-			walk_steps(walk_to_spot(Vector3(deck.x - _ship_at.x, 0, deck.z - _ship_at.z), false), "Walking")
+		# (her aisle is narrower than the way-finder's half-metre cells can tell: her own rooms, her own way)
+		var at := Vector3(deck.x - _ship_at.x, 0, deck.z - _ship_at.z)
+		if _deck_clear(captain.position, deck):
+			walk_steps([{"k": "walk", "to": deck, "spd": 2.3}], "Walking")
+		else:
+			if _solid(deck):
+				at.z = -0.68 if at.x > 2.0 else 0.0          # on a seat, a bunk, the crates: as near as her aisle goes
+			walk_steps(walk_to_spot(at, false), "Walking")
 		return true
 	var out = ctl.ground_hit(sp)
 	if out == null or in_ship(out) in ["hold", "cabin"] or _solid(out) or _solid(deck):
