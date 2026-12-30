@@ -9,6 +9,8 @@ var t0 := 0
 var stage := 0
 var fails := 0
 var worst := 0.0
+var notes := []
+var said := []
 
 func ok(c: bool, what: String) -> void:
 	print(("PASS " if c else "FAIL ") + what)
@@ -87,6 +89,22 @@ func _process(_d) -> bool:
 				var m: Array = V3CaveMarks.MARKS[i]
 				_put(Vector2(m[0], m[1]) + Vector2(0.8, -0.5))
 				main.torch_off = j >= 60
+				if i == 0 and j == 0:
+					main.play.noted.connect(func(t): notes.append(t))
+					main.play.people.said.connect(func(_n, who, t): said.append([who, t]))
+				if i == 0 and j == 59:
+					ok(notes.has(V3CaveMarks.HINT[1]) or said.any(func(e): return e[1] == V3CaveMarks.HINT[0]), "the first mark that fills gets a word: try it with the torch off")
+				if i == 3 and j == 129:
+					ok((notes.count(V3CaveMarks.HINT[1]) + said.filter(func(e): return e[1] == V3CaveMarks.HINT[0]).size()) == 1
+						and (notes.count(V3CaveMarks.WHY[1]) + said.filter(func(e): return e[1] == V3CaveMarks.WHY[0]).size()) == 1, "what the glow is, said once and no more")
+					# with Kaia beside him she is the one who says it
+					var kd: Node3D = main.play.crew.node_of("Kaia")
+					if kd != null and kd.is_visible_in_tree():
+						kd.global_position = main.captain.global_position + Vector3(1, 0, 0)
+						cv.marks._tell(V3CaveMarks.HINT)
+						ok(said.any(func(e): return e[0] == "Kaia" and e[1] == V3CaveMarks.HINT[0]), "Kaia says it when she is there")
+					else:
+						print("(Kaia is not out: her line not tried)")
 				if j == 59:
 					ok(cv.marks.charge[i] > 0.9 and not cv.marks.known.has(i), "mark %d drinks the torch, not seen under it" % (i + 1))
 				if j == 129:
@@ -151,7 +169,8 @@ func _process(_d) -> bool:
 						print("cricket off the floor at ", b["p"])
 					near = minf(near, (b["p"] as Vector2).distance_to(V3Cave.local(cv._cap())))
 				ok(near > 1.2, "the crickets keep clear of his boots (%.1f m)" % near)
-				ok(cv.life.lamps().size() == 1, "daylight at the mouth")
+				ok(cv.life.lamps().size() == 2, "daylight at the mouth, and his eyes used to the dark")
+				ok(not FileAccess.get_file_as_string("res://pixel/fx/cave_dark.gdshader").contains("hint_depth_texture"), "the dark never reads the depth picture (empty on the iPhone)")
 				print("dearest frame of the dark: %.2f ms" % worst)
 				main.captain.position = Vector3(425, main.ground.height_at(425, -40), -40)
 				_next()

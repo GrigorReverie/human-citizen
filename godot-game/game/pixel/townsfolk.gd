@@ -23,6 +23,7 @@ const WEAR := {
 	"lio": "a3", "doran": "a1", "teodor": "d1", "saba": "d2",
 	"marlo": "a3", "bex": "d2", "oren": "c1", "cass": "c4", "ivo": "d1", "tamsin": "a2", "gus": "b1", "yara": "a4",
 	"kofi": "a1", "ansel": "c1", "miri": "c2", "toby": "b1", "niko": "a1", "lena": "b4",
+	"brann": "b1", "vella": "d2", "dax": "d1", "runa": "a4", "emil": "c1", "suri": "a2", "jory": "a3",
 }
 
 ## [skin, hair, jacket, trousers, harness] as painted (display space, about as bright as the captain's own

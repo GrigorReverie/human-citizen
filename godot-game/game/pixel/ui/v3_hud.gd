@@ -172,6 +172,8 @@ func _process(delta: float) -> void:
 	_ring_t = move_toward(_ring_t, 1.0 if ring_open else 0.0, delta * 8.0)
 	if talk == null:
 		talk = V3TalkWindow.new(self)
+	if not convo.is_empty() and not talk.is_open():
+		convo = {}                         # the window was shut from elsewhere (asks, ideas): the talk is over too
 	_layout()
 	if foot == null:
 		foot = FootScript.new(self)

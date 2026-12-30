@@ -42,6 +42,15 @@ var _bad := 0.0
 var _n: MeshInstance3D
 var _mesh: ImmediateMesh
 var _t := 0.0
+# 12-30 (Grigor: "not sure what the glowing stuff is"): said once each, by whoever is with him (Kaia first: she
+# surveys), or a thought of his own when he is alone. No marker, and nobody gives the lock away
+const WITH := ["Kaia", "Odile", "Mira", "Rook", "Sefu"]
+const HINT := ["Scratches in the floor here, filled with something. They drink your torch light. Switch it off a moment, Captain?",
+	"Pale scratches in the floor, filled with something that drinks the torch light. What do they do in the dark?"]
+const WHY := ["So that's it. They soak up light and give it back in the dark. And that long cut points somewhere on purpose.",
+	"They soak up light and give it back in the dark. The long cut points somewhere, on purpose."]
+var hinted := false
+var _why := -1.0                     # s until the second line
 
 
 func setup(m: Node3D, p: Node, c: Node) -> void:
@@ -114,6 +123,13 @@ func _process(delta: float) -> void:
 				and cave.dark.sees(cave._cap(), w):
 			known[i] = true
 			_seen(i)
+		if on and not hinted and known.is_empty() and charge[i] >= 1.0 and (cave._cap() as Vector2).distance_to(w) < 6.0:
+			hinted = true
+			_tell(HINT)
+	if _why > 0.0:
+		_why -= delta
+		if _why <= 0.0:
+			_tell(WHY)
 	_flash = maxf(0.0, _flash - delta / 1.2)
 	_bad = maxf(0.0, _bad - delta / 0.9)
 	if opened and turn < 1.0:
@@ -124,12 +140,25 @@ func _process(delta: float) -> void:
 		_draw()
 
 
+## [what somebody with him says, what he thinks when nobody is]
+func _tell(lines: Array) -> void:
+	var c: Vector3 = main.captain.global_position
+	for n in WITH:
+		var nd: Node3D = play.crew.node_of(n)
+		if nd != null and nd.is_visible_in_tree() and nd.global_position.distance_to(c) < 14.0:
+			play.crew._say(n, lines[0])
+			return
+	play.note(lines[1])
+
+
 func _seen(i: int) -> void:
 	var d := deg_to_rad(float(MARKS[i][2]))
 	var way := ValleyMap.dir_word(Vector2(cos(d), -sin(d)))
 	var long: String = {"N": "up", "NE": "up and right", "E": "right", "SE": "down and right", "S": "down", "SW": "down and left",
 		"W": "left", "NW": "up and left"}.get(way, way)
 	if known.size() == 1:
+		hinted = true
+		_why = 4.0
 		play.note("With the light out, the floor glows. A ring of cuts, one of them long, pointing %s, and %s." % [long, _dots(i)])
 	else:
 		play.note("Another ring, %s. The long cut points %s." % [_dots(i), long])
@@ -305,7 +334,7 @@ func journal() -> Dictionary:
 
 
 func save_state() -> Dictionary:
-	return {"known": known.keys(), "opened": opened}
+	return {"known": known.keys(), "opened": opened, "hinted": hinted}
 
 
 func load_state(d) -> void:
@@ -315,4 +344,5 @@ func load_state(d) -> void:
 	for k in d.get("known", []):
 		known[int(k)] = true
 	opened = bool(d.get("opened", false))
+	hinted = bool(d.get("hinted", not known.is_empty()))
 	turn = 1.0 if opened else 0.0

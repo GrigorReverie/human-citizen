@@ -817,7 +817,7 @@ func _stand(n: String, key: String) -> Vector2:
 	var r := maxf(half.x, half.y) + 0.75
 	for a in [0.0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2]:
 		var q := at + dir.rotated(a) * r
-		if not main.walk_open(_g(q)):
+		if not main.walk_open(_g(q)) or _kept(q, key):
 			continue
 		if _w.keys().all(func(o): return o == n or (_w[o].get("spot", Vector2.INF) as Vector2).distance_to(q) > 1.15):
 			return q
@@ -996,6 +996,15 @@ func _go(n: String, w: Dictionary, to: Vector2, speed: float, delta: float) -> b
 	var cs = c["cs"]
 	var p := nd.global_position
 	var left := Vector2(to.x - p.x, to.y - p.z)
+	# half a minute on one way: near enough to do it from here, the others are waiting for the camp
+	if w.get("way", Vector2.INF) != to:
+		w["way"] = to
+		w["way_t"] = 0.0
+	w["way_t"] = float(w["way_t"]) + delta
+	if float(w["way_t"]) > 30.0 and left.length() < 6.0 and not w.has("home"):
+		w["way_t"] = 0.0
+		w["mv"] = 0.0
+		return true
 	# somebody standing by the very spot keeps them off it: a pace short will do
 	w["near"] = float(w.get("near", 0.0)) + delta if left.length() < 0.9 else 0.0
 	if left.length() < 0.25 or w["near"] > 2.0 and not w.has("home"):
@@ -1036,6 +1045,13 @@ func _go(n: String, w: Dictionary, to: Vector2, speed: float, delta: float) -> b
 		sep = Vector2.ZERO
 	else:
 		d = _round(n, here, d)
+	# a piece went down where they stood: straight out of it first (Rook stood in the supply case for good, beside town)
+	var shut: bool = left.length() >= 0.8 and not main.walk_open(p)
+	if shut:
+		var o := _nearest_open(here)
+		if o != Vector2.INF:
+			d = o - here
+			sep = Vector2.ZERO
 	var spd: float = w["mv"]
 	var moved := false
 	# round something solid they keep to the side they began on (turning back each step, Kaia stood in the fire ring)
@@ -1043,7 +1059,7 @@ func _go(n: String, w: Dictionary, to: Vector2, speed: float, delta: float) -> b
 	for turn in [0.0, 0.7 * side, 1.4 * side, -0.7 * side, -1.4 * side, 2.2 * side, -2.2 * side]:
 		var dd := d.normalized().rotated(turn)
 		var np := p + Vector3(dd.x, 0, dd.y) * minf(spd * delta, maxf(d.length(), 0.01)) + Vector3(sep.x, 0, sep.y) * delta
-		if (main.walk_open(np) or left.length() < 0.8) and _room(n, p, np, 0.65 if squeeze else 0.9):
+		if (shut or main.walk_open(np) or left.length() < 0.8) and _room(n, p, np, 0.65 if squeeze else 0.9):
 			p = np
 			cs.facing = V3Crew._turn(cs.facing, dd, delta)
 			moved = true
@@ -1074,6 +1090,27 @@ func _way_out(p: Vector2, to: Vector2) -> Vector2:
 			if tried >= 3:
 				return q
 	return Vector2.INF
+
+
+func _nearest_open(p: Vector2) -> Vector2:
+	for r: float in [0.3, 0.6, 0.9, 1.3, 1.8]:
+		for i in 12:
+			var q: Vector2 = p + Vector2.from_angle(TAU * i / 12.0) * r
+			if main.walk_open(_g(q)):
+				return q
+	return Vector2.INF
+
+
+## no spot to kneel where another piece is going to stand
+func _kept(q: Vector2, key: String) -> bool:
+	for k in things:
+		var h: Vector2 = things[k]["half"]
+		if k != key and h != Vector2.ZERO and not (k == "tent" and big()):
+			if flip and k in ["tent", "solar"]:
+				h = Vector2(h.y, h.x)
+			if _gap(q, [things[k]["at"], 0.0, h]) < 0.3:
+				return true
+	return false
 
 
 func _foot(n: String, nd: Node3D, cs, p: Vector3) -> void:
