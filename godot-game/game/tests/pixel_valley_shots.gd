@@ -133,21 +133,16 @@ var SHOTS := [
 	["beacon_day50", {"t": "10.5", "at": "-30,60", "zoom": "50", "beacon": "-27,62", "pos": "-31,63"}],
 	["beacon_night50", {"t": "22.7", "at": "-30,60", "zoom": "50", "beacon": "-27,62", "pos": "-31,63"}],
 	["sand_new", {"t": "7.0", "at": "1100,-25", "zoom": "70", "rover_at": "1100,-25", "rover_h": "0.0", "rgo": "1220,-25", "rfollow": "1", "pos": "1096,-19"}],
-	["sand_old", {"t": "7.0", "at": "1100,-25", "zoom": "70", "rover_at": "1100,-25", "rover_h": "0.0", "rgo": "1220,-25", "rfollow": "1", "pos": "1096,-19", "sand": "clods"}],
 	["sand_new30", {"t": "7.0", "at": "1100,-25", "zoom": "30", "rover_at": "1100,-25", "rover_h": "0.0", "rgo": "1220,-25", "rfollow": "1", "pos": "1096,-19"}],
-	["sand_old30", {"t": "7.0", "at": "1100,-25", "zoom": "30", "rover_at": "1100,-25", "rover_h": "0.0", "rgo": "1220,-25", "rfollow": "1", "pos": "1096,-19", "sand": "clods"}],
 	["dkgo_night", {"t": "22.7", "at": "300,-40", "zoom": "55", "rover_at": "300,-40", "rover_h": "0.0", "rgo": "420,-40", "rfollow": "1", "pos": "296,-34"}],
 	["dkgo_day55", {"t": "10.5", "at": "300,-40", "zoom": "55", "rover_at": "300,-40", "rover_h": "0.0", "rgo": "420,-40", "rfollow": "1", "pos": "296,-34"}],
-	["dkgo_clump", {"t": "10.5", "at": "300,-40", "zoom": "40", "rover_at": "300,-40", "rover_h": "0.0", "rgo": "420,-40", "rfollow": "1", "pos": "296,-34", "dust": "clump"}],
 	["dk24_specks", {"t": "10.5", "at": "150,-58", "zoom": "24", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1"}],
-	["dk24_clump", {"t": "10.5", "at": "150,-58", "zoom": "24", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "dust": "clump"}],
 	["dk55_specks", {"t": "10.5", "at": "150,-58", "zoom": "55", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1"}],
-	["dk55_clump", {"t": "10.5", "at": "150,-58", "zoom": "55", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "dust": "clump"}],
-	["dust_old", {"t": "10.5", "at": "160,-60", "zoom": "24", "rover_at": "120,-60", "rover_h": "0.0", "rgo": "220,-60", "pos": "158,-54", "dustpx": "0", "ruts": "0"}],
+	["dust_old", {"t": "10.5", "at": "160,-60", "zoom": "24", "rover_at": "120,-60", "rover_h": "0.0", "rgo": "220,-60", "pos": "158,-54", "ruts": "0"}],
 	["ruts_new", {"t": "10.5", "at": "150,-58", "zoom": "22", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1"}],
-	["ruts_old", {"t": "10.5", "at": "150,-58", "zoom": "22", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "dustpx": "0", "ruts": "0"}],
+	["ruts_old", {"t": "10.5", "at": "150,-58", "zoom": "22", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "ruts": "0"}],
 	["ruts_far", {"t": "10.5", "at": "150,-58", "zoom": "80", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1"}],
-	["ruts_far_old", {"t": "10.5", "at": "150,-58", "zoom": "80", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "dustpx": "0", "ruts": "0"}],
+	["ruts_far_old", {"t": "10.5", "at": "150,-58", "zoom": "80", "rover_at": "152,-62", "rover_h": "0.3", "rtrail": "1", "ruts": "0"}],
 	["fr_a0", {"t": "9.38", "at": "1372,-346", "rover_at": "1372,-346", "rover_h": "0.6", "drive": "1", "rghost": "0", "fread": "0", "fspace": "0"}],
 	["air_fr1", {"t": "12.3", "at": "1800,-200", "ship_at": "1800,-200", "fly": "1", "falt": "45"}],
 	["air_fr0", {"t": "12.3", "at": "1800,-200", "ship_at": "1800,-200", "fly": "1", "falt": "45", "canopy": "0", "fspace": "0", "fread": "0"}],
@@ -536,7 +531,6 @@ func _process(_d):
 	if SHOTS[i][1].get("torchoff", "") == "1" and f > 5:
 		main.set("torch_off", true)
 	if f == 8 and SHOTS[i][1].has("rtrail") and main.rover:    # dust + ruts stills: dust kicked up, ruts laid behind her
-		main.rover.set_meta("dust_test", true)
 		var rp: Vector3 = main.rover.position
 		var hd: float = main.rover.heading
 		var bt := Basis(Vector3.UP, hd)
