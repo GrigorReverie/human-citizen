@@ -572,7 +572,8 @@ func _process(_d):
 				for fwd in [-1.45, 1.45]:
 					var pw := c + bt * Vector3(fwd, 0, side)
 					if newr:
-						main.trail.tyre(Vector2(pw.x, pw.z), Vector2(fw.x, fw.z), 0.42, 0.9)
+						var pq := pw + fw * 0.2
+						main.trail.roll(Vector2(pw.x, pw.z), Vector2(pq.x, pq.z), -k * 0.18, 0.9, 1.0)
 					else:
 						main.trail.track(Vector2(pw.x, pw.z), 0.42, 0.9)
 		# a grazer walked across, and the captain

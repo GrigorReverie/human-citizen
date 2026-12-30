@@ -144,11 +144,11 @@ func feet(key: String, p: Vector3, ground_y: float, on := true) -> void:
 func boot(q: Vector2, d: Vector2, foot: float, depth: float) -> void:
 	var dn := d.normalized()
 	var at := q + Vector2(-dn.y, dn.x) * 0.13 * foot
-	_stamp(at, 0.1, depth, 0)                     # (one texel: its age and depth)
 	var c := ((at - origin) / TEXEL)
 	var xy := Vector2i(c.floor())
-	if xy.x < 0 or xy.y < 0 or xy.x >= SIZE or xy.y >= SIZE:
+	if xy.x < 0 or xy.y < 0 or xy.x >= SIZE or xy.y >= SIZE or _in_rut(xy.x, xy.y):
 		return
+	_stamp(at, 0.1, depth, 0)                     # (one texel: its age and depth)
 	var ang := fposmod(atan2(dn.y, dn.x), TAU) / TAU
 	pimg.set_pixel(xy.x, xy.y, Color(c.x - xy.x, c.y - xy.y, ang, 0.5 if foot < 0.0 else 1.0))
 
@@ -158,15 +158,59 @@ func track(p: Vector2, r: float, depth: float) -> void:
 	_stamp(p, r, depth, 0)
 
 
-## a tyre's rut at world point p heading d (Grigor 12-24: tracks "more dynamic, like the footprints"): the rut is
-## stamped as before and its texels keep the heading (prints image A = 0.15), so the ground draws tread across it
-## and its walls and pushed-up rims as relief
-func tyre(p: Vector2, d: Vector2, r: float, depth: float) -> void:
-	_stamp(p, r, depth, 0)
+## a tyre rolling from a to b (12-30, Grigor: "Tracks should be adapting to the terrain and surface"). Every texel near its
+## line keeps where the line runs (prints image: R = metres to the side of it, B = the way it rolls, A = where in the
+## tread's repeat), so the ground draws a smooth edge and a tread that follows curves, and what the tyre brings with it
+## (G: sand, mud, water), so each surface can take the mark its own way (ground.gdshader).
+## depth 0..1 on ground that gives, scuff 0..1 on ground that doesn't; odo = metres rolled at a
+const TYRE_REACH := 0.36
+const LUG := 0.34                 # metres between two lugs (pixel_common tyre_at)
+
+func roll(a: Vector2, b: Vector2, odo: float, depth: float, dust := 0.0, mud := 0.0, water := 0.0) -> void:
+	var d := b - a
+	var len := d.length()
+	if len < 0.01 or len > 3.0:                  # (a jump: no track across the gap)
+		return
+	d /= len
+	var side := Vector2(-d.y, d.x)
+	var t := fmod(now, 256.0)
+	var code := (int(t) & 255) / 255.0
 	var ang := fposmod(atan2(d.y, d.x), TAU) / TAU
-	var q := (p - origin) / TEXEL
-	for xy in _cells(q, maxf(r / TEXEL * 0.5, 0.5)):
-		pimg.set_pixel(xy.x, xy.y, Color(0.5, 0.5, ang, 0.15))
+	var load := ((roundi(clampf(dust, 0.0, 1.0) * 7.0) << 5) | (roundi(clampf(mud, 0.0, 1.0) * 7.0) << 2) | roundi(clampf(water, 0.0, 1.0) * 3.0)) / 255.0
+	var lo := ((a.min(b) - Vector2.ONE * TYRE_REACH - origin) / TEXEL).floor()
+	var hi := ((a.max(b) + Vector2.ONE * TYRE_REACH - origin) / TEXEL).floor()
+	if hi.x < 0 or hi.y < 0 or lo.x >= SIZE or lo.y >= SIZE:
+		return
+	for y in range(maxi(int(lo.y), 0), mini(int(hi.y), SIZE - 1) + 1):
+		for x in range(maxi(int(lo.x), 0), mini(int(hi.x), SIZE - 1) + 1):
+			var c := origin + Vector2(x + 0.5, y + 0.5) * TEXEL - a
+			var along := c.dot(d)
+			var off := c.dot(side)
+			if absf(off) > TYRE_REACH or along < -0.13 or along > len + 0.13:
+				continue
+			var was := pimg.get_pixel(x, y)
+			if was.a > 0.0 and absf(off) > 0.2:
+				# the edge of this track: a print or another wheel's line that is nearer stays as it is
+				if was.a > 0.2 or absf(was.r - 0.5) < absf(off) - 0.02 and _fresh(img.get_pixel(x, y).r8, t):
+					continue
+			var m := img.get_pixel(x, y)
+			m.r = code
+			m.g = maxf(depth, 0.02)
+			img.set_pixel(x, y, m)
+			var ph := fposmod((odo + along) / LUG, 1.0)
+			pimg.set_pixel(x, y, Color(off + 0.5, load, ang, (14 + int(ph * 32.0)) / 255.0))
+	var mid := ((a + b) * 0.5 - origin) / TEXEL
+	var rr := (len * 0.5 + TYRE_REACH) / TEXEL + 1.0
+	_log.append([mid.x, mid.y, rr, now, 0])
+	_mark(mid.x, mid.y, rr)
+	stamps += 1
+	_dirty = true
+
+
+## is this point in a wheel's track (a print there would break its line)?
+func _in_rut(x: int, y: int) -> bool:
+	var p := pimg.get_pixel(x, y)
+	return p.a > 0.05 and p.a < 0.2 and absf(p.r - 0.5) < 0.24
 
 
 ## an animal walking (Grigor 12-24: "animals should leave footprints"): a small cloven print every stride,
@@ -189,11 +233,11 @@ func hooves(key: String, p: Vector3, stride := 0.55) -> void:
 	f[2] = -float(f[2])
 	var dn := d.normalized()
 	var at := q + Vector2(-dn.y, dn.x) * 0.1 * float(f[2])
-	_stamp(at, 0.1, 0.45, 0)
 	var c := ((at - origin) / TEXEL)
 	var xy := Vector2i(c.floor())
-	if xy.x < 0 or xy.y < 0 or xy.x >= SIZE or xy.y >= SIZE:
+	if xy.x < 0 or xy.y < 0 or xy.x >= SIZE or xy.y >= SIZE or _in_rut(xy.x, xy.y):
 		return
+	_stamp(at, 0.1, 0.45, 0)
 	pimg.set_pixel(xy.x, xy.y, Color(c.x - xy.x, c.y - xy.y, fposmod(atan2(dn.y, dn.x), TAU) / TAU, 0.3))
 
 
