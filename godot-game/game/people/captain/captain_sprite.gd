@@ -120,6 +120,17 @@ static var storm_near := false         # a sandstorm or a downpour: fetch the sq
 static var water_near := false         # someone is close to water or cold: fetch the extra moves now
 var _soak := Vector4.ZERO               # everyone but the captain: wet up to x m, how wet, muddy up to z m, how muddy
 var _rain := 0.0                         # and how rained on, from the head down
+## lean pictures (12-30, his "running on slower fps"): the materials are only told what changed, townsfolk (thin) are not
+## drawn at all while out of the picture, and a new sheet for one of them comes in one picture a frame. false = as before
+static var lean := true
+var thin := false                        # townsfolk: a crowd, mostly out of the picture
+var _told := {}                          # what the materials know already
+var _shown_mv := ""                      # the sheet drawn last
+var _coming := {}                        # sheet -> its pictures so far
+static var _coming_f := -1
+static var _view_f := -1                 # the picture's edges this frame, shared by everybody
+static var _view_t := Transform3D()
+static var _view_h := Vector2.ZERO
 var _shadow: MeshInstance3D
 var _smat: ShaderMaterial
 
@@ -606,6 +617,54 @@ func _cam_basis() -> Basis:
 	if camera:
 		return camera.global_basis
 	return Basis(Vector3.UP, deg_to_rad(-45.0)) * Basis(Vector3.RIGHT, deg_to_rad(-35.0))
+
+
+## in the picture, or close enough to its edge that the shadow or a next step could be
+func in_picture(room := 9.0) -> bool:
+	if not is_visible_in_tree():
+		return false
+	var f := Engine.get_process_frames()
+	if f != _view_f:
+		_view_f = f
+		var cam := get_viewport().get_camera_3d()
+		_view_h = Vector2.ZERO
+		if cam != null and cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+			var sz := get_viewport().get_visible_rect().size
+			_view_h = Vector2(cam.size * sz.x / maxf(sz.y, 1.0), cam.size) * 0.5
+			_view_t = cam.global_transform.affine_inverse()
+	if _view_h == Vector2.ZERO:
+		return true
+	var q := _view_t * global_position
+	return absf(q.x) < _view_h.x + room and absf(q.y) < _view_h.y + room
+
+
+## the sheet to draw now: the one asked for once all its pictures are in, else the last one a moment longer (one picture a
+## frame for the whole crowd: three at once was a visible hitch each time someone set off or stopped)
+func _here(mv: String) -> String:
+	if _tex.has(mv) or not lean or not thin or not _tex.has(_shown_mv):
+		_load(mv)
+		return mv
+	var fr := Engine.get_process_frames()
+	if _coming_f == fr:
+		return _shown_mv
+	_coming_f = fr
+	var got: Array = _coming.get_or_add(mv, [])
+	var at: String = DIR + mv + ["_8_c.png", "_8_n.png", "_8_p.png"][got.size()]
+	got.append(load(at) if got.size() < 2 or ResourceLoader.exists(at) else null)
+	if got.size() < 3:
+		return _shown_mv
+	_coming.erase(mv)
+	_load(mv)                                # (all three are in the engine's own cache now)
+	return mv
+
+
+## one thing a material is told, if it does not know it yet
+func _tell(m: ShaderMaterial, slot: StringName, n: StringName, v: Variant) -> void:
+	if lean:
+		if _told.has(slot) and _told[slot] == v:
+			return
+		_told[slot] = v
+	m.set_shader_parameter(n, v)
 
 
 func _row(right: Vector3, fwd: Vector3) -> int:
@@ -1124,7 +1183,10 @@ func show_frame() -> void:
 	# (his see-through ghost drew over his own back while swimming)
 	var pu := push + water_sink * 0.6 + (1.0 if water_sink > 1.0 else 0.0)
 	var mv := _name_of(_once if _once != "" else move)
-	_load(mv)
+	if thin and lean and _shown_mv != "" and not in_picture():
+		return
+	mv = _here(mv)
+	_shown_mv = mv
 	_let_go(mv)
 	var sh: Dictionary = _sheet[mv]
 	var n := int(sh["n"])
@@ -1156,56 +1218,80 @@ func show_frame() -> void:
 		var tip := _jolt * (smoothstep(0.0, 0.18, jk) - smoothstep(0.3, 1.0, jk))
 		cam_basis = cam_basis.rotated(cam_basis.z.normalized(), tip)
 		off = cam_basis.x * ((cw * 0.5 - float(sh["ax"])) / pxm) + cam_basis.y * ((float(sh["ay"]) - ch * 0.5) / pxm)
+	var at := Transform3D(cam_basis, foot + off)
+	var seen: bool = shown and ghost_on
 	for mi in [_sprite, _ghost]:
-		mi.mesh = _quads[mv]
-		mi.global_transform = Transform3D(cam_basis, foot + off)
-		mi.visible = shown
-	_ghost.visible = shown and ghost_on
+		var q: QuadMesh = _quads[mv]
+		if mi.mesh != q:
+			mi.mesh = q
+		if mi.global_transform != at:
+			mi.global_transform = at
+	if _sprite.visible != shown:
+		_sprite.visible = shown
+	if _ghost.visible != seen:
+		_ghost.visible = seen
 	_show_holster(mv, f, row, cam_basis)
 	_place_shadow(mv, sh, tex[0], fr, foot, cam_basis)
 	if position.y < -0.02 and _shadow.visible:
 		# standing in water or mud: the shadow lies on top of it, and a swimmer's is lost in the water
 		_shadow.global_position.y -= position.y
 		_shadow.visible = sink < 0.8
-	_mat.set_shader_parameter("col", tex[0])
-	_mat.set_shader_parameter("nrm", tex[1])
-	_mat.set_shader_parameter("prt", tex[2])
-	_mat.set_shader_parameter("prt_lin", tex[2])
-	_mat.set_shader_parameter("has_prt", 1.0 if tex[2] != null else 0.0)
-	_mat.set_shader_parameter("frame", fr)
-	_mat.set_shader_parameter("foot", foot)
-	_mat.set_shader_parameter("indoor", 1.0 if indoor else 0.0)
-	_mat.set_shader_parameter("sink", sink)
-	_mat.set_shader_parameter("inj", PackedVector4Array(coat.inj))
-	var cs := PackedVector4Array()
-	for c in coat.centre:
-		cs.append(Vector4(c.x, c.y, c.z, 0.0))
-	_mat.set_shader_parameter("ctr", cs)
-	_mat.set_shader_parameter("snow_top", coat.snow_top)
-	_mat.set_shader_parameter("grime", coat.grime)
-	var mc := coat.mud_col.srgb_to_linear()
-	var dc := coat.dust_col.srgb_to_linear()
-	_mat.set_shader_parameter("mud_col", Vector3(mc.r, mc.g, mc.b))
-	_mat.set_shader_parameter("dust_col", Vector3(dc.r, dc.g, dc.b))
-	_mat.set_shader_parameter("push", pu)
-	_mat.set_shader_parameter("soak", _soak)
-	_mat.set_shader_parameter("rained", _rain)
-	_umat.set_shader_parameter("col", tex[0])
-	_umat.set_shader_parameter("nrm", tex[1])
-	_umat.set_shader_parameter("frame", fr)
-	_umat.set_shader_parameter("foot", foot)
-	_umat.set_shader_parameter("sink", sink)
-	_umat.set_shader_parameter("under", minf(water_sink, sink) if (not indoor or cave_move == "" and water_sink > 0.0) else 0.0)   # (cave pools too)
-	_umat.set_shader_parameter("push", pu)
-	_gmat.set_shader_parameter("col", tex[0])
-	_gmat.set_shader_parameter("nrm", tex[1])
-	_gmat.set_shader_parameter("sink", sink)
-	_gmat.set_shader_parameter("frame", fr)
+	# only what changed is told (12-30): each word to a material sends its whole block to the graphics card again
+	var fresh: bool = not lean or _told.get("mv", "") != mv or _told.get("tex") != tex[0]
+	if fresh:
+		_told["mv"] = mv
+		_told["tex"] = tex[0]
+		for m in [_mat, _umat, _gmat]:
+			m.set_shader_parameter("col", tex[0])
+			m.set_shader_parameter("nrm", tex[1])
+		_mat.set_shader_parameter("prt", tex[2])
+		_mat.set_shader_parameter("prt_lin", tex[2])
+		_mat.set_shader_parameter("has_prt", 1.0 if tex[2] != null else 0.0)
+	if not lean or _told.get("fr") != fr:
+		_told["fr"] = fr
+		_mat.set_shader_parameter("frame", fr)
+		_umat.set_shader_parameter("frame", fr)
+		_gmat.set_shader_parameter("frame", fr)
+	if not lean or _told.get("foot") != foot:
+		_told["foot"] = foot
+		_mat.set_shader_parameter("foot", foot)
+		_umat.set_shader_parameter("foot", foot)
+	if not lean or _told.get("sink") != sink:
+		_told["sink"] = sink
+		_mat.set_shader_parameter("sink", sink)
+		_umat.set_shader_parameter("sink", sink)
+		_gmat.set_shader_parameter("sink", sink)
+	if not lean or _told.get("pu") != pu:
+		_told["pu"] = pu
+		_mat.set_shader_parameter("push", pu)
+		_umat.set_shader_parameter("push", pu)
+		_gmat.set_shader_parameter("push", pu)   # same as the sprite, or in deep snow (push up to 2+ m) his own body reads as "in front"
+	_tell(_umat, &"under", &"under", minf(water_sink, sink) if (not indoor or cave_move == "" and water_sink > 0.0) else 0.0)   # (cave pools too)
+	_tell(_mat, &"indoor", &"indoor", 1.0 if indoor else 0.0)
+	_tell(_mat, &"soak", &"soak", _soak)
+	_tell(_mat, &"rained", &"rained", _rain)
+	_tell(_mat, &"snow_top", &"snow_top", coat.snow_top)
+	_tell(_mat, &"grime", &"grime", coat.grime)
+	if not lean or _told.get("inj") != coat.inj:
+		_told["inj"] = coat.inj.duplicate()
+		_mat.set_shader_parameter("inj", PackedVector4Array(coat.inj))
+	if not lean or _told.get("ctr") != coat.centre:
+		_told["ctr"] = coat.centre.duplicate()
+		var cs := PackedVector4Array()
+		for c in coat.centre:
+			cs.append(Vector4(c.x, c.y, c.z, 0.0))
+		_mat.set_shader_parameter("ctr", cs)
+	if not lean or _told.get("mud") != coat.mud_col or _told.get("dust") != coat.dust_col:
+		_told["mud"] = coat.mud_col
+		_told["dust"] = coat.dust_col
+		var mc := coat.mud_col.srgb_to_linear()
+		var dc := coat.dust_col.srgb_to_linear()
+		_mat.set_shader_parameter("mud_col", Vector3(mc.r, mc.g, mc.b))
+		_mat.set_shader_parameter("dust_col", Vector3(dc.r, dc.g, dc.b))
 	if _omat != null:
 		_omat.set_shader_parameter("col", tex[0])
 		_omat.set_shader_parameter("frame", fr)
 		_omat.set_shader_parameter("push", pu)
-	_gmat.set_shader_parameter("push", pu)   # same as the sprite, or in deep snow (push up to 2+ m) his own body reads as "in front"
 
 
 ## the shadow card: the frame's picture height run out along the light over the ground (a standing picture seen from
@@ -1268,9 +1354,9 @@ func _place_shadow(mv: String, sh: Dictionary, col: Texture2D, fr: Vector4, foot
 	_shadow.mesh = _quads[mv]
 	_shadow.global_transform = Transform3D(b, foot + right * cx + run * cy + Vector3(0.0, 0.04, 0.0))
 	_shadow.visible = true
-	_smat.set_shader_parameter("col", col)
-	_smat.set_shader_parameter("frame", fr)
-	_smat.set_shader_parameter("k", k)
-	_smat.set_shader_parameter("sunlit", sunlit)
-	_smat.set_shader_parameter("fade_len", clampf(1.6 / maxf(rl, 0.01), 0.0, 1.0))
+	_tell(_smat, &"s_col", &"col", col)
+	_tell(_smat, &"s_frame", &"frame", fr)
+	_tell(_smat, &"s_k", &"k", k)
+	_tell(_smat, &"s_sunlit", &"sunlit", sunlit)
+	_tell(_smat, &"s_fade", &"fade_len", clampf(1.6 / maxf(rl, 0.01), 0.0, 1.0))
 

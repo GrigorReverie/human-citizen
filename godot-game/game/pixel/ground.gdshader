@@ -260,6 +260,9 @@ void fragment() {
 		sand_w *= 1.0 - step(0.55, mudk);
 	}
 	sand_w *= 1.0 - step(0.30, k.g);
+	// 12-30: nor under the pad's concrete, which covers it all but for its last metres
+	float sq = max(abs(xz.x), abs(xz.y));
+	sand_w *= step(31.4, sq);
 	if (sand_v2 > 0.5 && detail > 0.0 && sand_w > 0.004) {
 		sand = sand_detail(sand, xz, b1, b2, detail, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz), max(length(dFdx(xz)), 0.01), s_grav, s_crust);
 	}
@@ -381,7 +384,6 @@ void fragment() {
 	c = mix(c, c * vec3(0.84, 0.79, 0.74), wear_v.g * 0.85);      // packed earth: darker, browner, dust swept off
 	// pad: a square of pale concrete tiles (fits the 58 m Brask), a dotted landing circle, sand drifting over the edges
 	float pd = length(xz);
-	float sq = max(abs(xz.x), abs(xz.y));
 	float padk = 0.0;                    // the pad's bare concrete
 	if (sq < 36.0) {
 		vec2 g = fract(xz / 4.0);
@@ -571,9 +573,11 @@ void fragment() {
 		sandk *= 1.0 - mk;
 	}
 	sandk *= 1.0 - max(wear_v.g, wear_v.r);        // packed ground has no wind ripples
-	vec2 rdir = vec2(0.36, 0.93);
-	float rph = dot(xz, rdir) * 1.15 + b1 * 7.0 + b2 * 11.0;
-	n = normalize(n - vec3(rdir.x, 0.0, rdir.y) * cos(rph) * 0.20 * sandk);
+	if (sandk > 0.0) {
+		vec2 rdir = vec2(0.36, 0.93);
+		float rph = dot(xz, rdir) * 1.15 + b1 * 7.0 + b2 * 11.0;
+		n = normalize(n - vec3(rdir.x, 0.0, rdir.y) * cos(rph) * 0.20 * sandk);
+	}
 	vec3 lp = wpos + vec3(0.0, sink, 0.0);      // the far ring is drawn a little low: light it at the land's real height
 	float vis = px_sun(lp, n, FRAGCOORD.xy) * cloud_shade(xz);
 	// Grigor 12-23 NOTE (dunes at dawn "way too harsh and has too much contrast"): a low sun comes through a thick,

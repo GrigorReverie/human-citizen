@@ -147,6 +147,7 @@ func _ready() -> void:
 	pshadows.name = "PeopleShadows"
 	pshadows.on = opts.get("ppsh", "1") != "0"
 	CaptainSprite.pp_on = pshadows.on
+	CaptainSprite.lean = opts.get("crowd", "1") != "0"      # link crowd=0: every person fully worked out each frame (before 12-30)
 	add_child(pshadows)
 	if opts.get("shadows", "1") == "0":
 		hf.set_mode("off")
@@ -344,6 +345,50 @@ func _unstick_late() -> void:
 	await get_tree().process_frame
 	_unstick()
 	_wire_play()
+	_warm_shaders()
+
+
+## Grigor 12-30 NOTE ("I just landed and I'm lagging a lot", 6 fps, a frame of 847 ms): a game that starts in the air drew
+## the inside of the ship and the captain for the first time as she touched down, and the browser prepares a shader when
+## it is first drawn: 27 programs within two seconds. They are drawn once here, too small to see, while the game is
+## still coming up (link warmsh=0 = as before)
+func _warm_shaders() -> void:
+	if opts.get("warmsh", "1") == "0" or rig == null or rig.camera == null:
+		return
+	var box := Node3D.new()
+	box.name = "WarmShaders"
+	rig.camera.add_child(box)
+	box.position = Vector3(0, 0, -10)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.00001, 0.00001)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = 1
+	var cut := MultiMeshInstance3D.new()
+	cut.multimesh = mm
+	cut.material_override = ShaderMaterial.new()
+	(cut.material_override as ShaderMaterial).shader = PixelPieces.SHADER_CUT
+	var all: Array = [cut]
+	var ms: Array = [cs._mat, cs._gmat, cs._hmat, cs._smat]
+	if storm != null and storm.auto:
+		ms.append_array([storm._tint.material_override if storm._tint else null, storm._dust.material_override if storm._dust else null])
+	for m in ms:
+		if m is ShaderMaterial:
+			var q := MeshInstance3D.new()
+			q.mesh = quad
+			q.material_override = m
+			all.append(q)
+	for q in all:
+		(q as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(q as GeometryInstance3D).custom_aabb = AABB(Vector3(-50, -50, -50), Vector3(100, 100, 100))
+		box.add_child(q)
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	if is_instance_valid(box):
+		box.queue_free()
 
 
 ## the gameplay's voices reach the interface: speech = bubbles, notices = toasts (a death = a big centre line)

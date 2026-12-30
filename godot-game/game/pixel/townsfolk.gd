@@ -175,6 +175,7 @@ func _add(role: String, p: Vector2, face: Vector2, look: Array, bld := "") -> vo
 		var w: String = FolkLooks.id(HOME, WEAR[who]) if WEAR.has(who) else FolkLooks.pick(HOME, _rng_wear, _worn)
 		_worn[w] = int(_worn.get(w, 0)) + 1
 		cs.set_meta("folk", w)
+	cs.thin = CaptainSprite.lean
 	cs.facing = face
 	n.position = Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)
 	folk.append({"node": n, "cs": cs, "p": p, "role": role, "legs": [], "wait": _rng.randf_range(0.5, 6.0),
@@ -182,7 +183,7 @@ func _add(role: String, p: Vector2, face: Vector2, look: Array, bld := "") -> vo
 	n.visible = false
 
 
-func _process(delta: float) -> void:
+func _process(dt: float) -> void:
 	if main == null or not main.captain:
 		return
 	var cp := Vector2(main.captain.global_position.x, main.captain.global_position.z)
@@ -212,6 +213,14 @@ func _process(delta: float) -> void:
 			if not extras:
 				continue
 		var cs: CaptainSprite = f["cs"]
+		var delta := dt
+		if cs.thin and not cs.in_picture():
+			# out of the picture, or behind a wall (30 of the 33 most of the time): five looks a second are enough (12-30)
+			f["lag"] = float(f.get("lag", _rng_wear.randf() * 0.2)) + dt
+			if float(f["lag"]) < 0.2:
+				continue
+			delta = f["lag"]
+			f["lag"] = 0.0
 		var p: Vector2 = f["p"]
 		var near := cap_on and p.distance_to(cp) < LOOK_R
 		var speed := 0.0

@@ -213,9 +213,10 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 	s["dt"] = float(s["dt"]) + delta
 	s["next"] = float(s["next"]) - delta
 	# far from any water, dry and warm: looked at four times a second (thirty townsfolk cost nothing)
-	if not bool(s["on"]) and float(s["next"]) > 0.0 and not me:
+	# (12-30: the captain too while he is dry and clean, ten times a second: his clothes were worked over every frame)
+	if not bool(s["on"]) and float(s["next"]) > 0.0:
 		return stance
-	s["next"] = 0.25
+	s["next"] = 0.1 if me else 0.25
 	var dt: float = s["dt"]
 	s["dt"] = 0.0
 	var p := cs.global_position - Vector3(0.0, cs.position.y, 0.0)
