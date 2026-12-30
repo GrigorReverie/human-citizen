@@ -306,6 +306,7 @@ const WARM_CAVE_R := 90.0
 var _warm_q: Array = []          ## picture paths still to load
 var _warm_done := {}             ## path -> the texture (held so it stays loaded)
 var _warm_t := 0.0
+var _warm_lit := false
 var _warm_wait := 0.0
 
 
@@ -327,6 +328,12 @@ func _warm(delta: float) -> void:
 			_warm_q.clear()
 		var lit: bool = combat.torch_on() if combat != null else false
 		var sheets := CaptainSprite._packed_sheets()
+		# the torch went on or off: the other set goes (both were kept, 6.6 MB, 12-30)
+		if lit != _warm_lit:
+			_warm_lit = lit
+			for path: String in _warm_done.keys():
+				if want.any(func(mv): return sheets.has(mv + "_t") and path.begins_with(CaptainSprite.DIR + (mv if lit else mv + "_t") + "_8_")):
+					_warm_done.erase(path)
 		for mv in want:
 			var m2: String = mv + "_t" if lit and sheets.has(mv + "_t") else mv
 			if not sheets.has(m2):
@@ -669,6 +676,8 @@ func journal() -> Dictionary:
 
 # ------------------------------------------------------------------ for the interface
 func press(id: String) -> String:
+	if cave != null and cave.walk_first(id):
+		return ""                         # he goes to it, and does it there (Grigor 12-30)
 	var t := _press(id)
 	if moves != null and on("moves"):
 		moves.pressed(id, t)              # his hands do it too

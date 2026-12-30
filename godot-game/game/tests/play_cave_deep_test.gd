@@ -118,6 +118,7 @@ func _process(_d) -> bool:
 				ok(main.play.press("cave_tie").begins_with("Only the old rope"), "no rope of his own: the old one crumbles")
 				n0 = dp.falls
 				main.play.press("cave_old_rope")
+				main.auto_finish()
 				ok(dp.falls == n0 + 1 and dp._fdy(_here()) < -0.5, "the old rope snaps: down into the hall")
 				_heal()
 				# his own rope
@@ -127,9 +128,12 @@ func _process(_d) -> bool:
 				ok(dp.rope_drop and pack.count("rope") == 0, "TIE ROPE: his rope hangs from the stake")
 				n0 = dp.falls
 				_walk(-dp.drop_info()["up"], 40)
+				ok(main.auto_busy(), "walked over the lip at his rope: he goes to it and climbs")
+				main.auto_finish()
 				ok(dp.falls == n0, "down the rope: no fall")
 				ok(dp._fdy(_here()) < 0.0, "at the bottom")
 				_walk(dp.drop_info()["up"], 40)
+				main.auto_finish()
 				ok(dp._fdy(_here()) > 2.0, "and back up the rope")
 				ok(main.play.press("cave_untie") != "" and pack.count("rope") == 1, "TAKE ROPE")
 				# scree

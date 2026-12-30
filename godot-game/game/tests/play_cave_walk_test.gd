@@ -257,8 +257,11 @@ func _process(_d) -> bool:
 			_print_rings(str(steps[si - 1][1]) if steps[si - 1].size() > 1 else "?")
 			_next()
 		"ring":
-			_press_ring(s[1], s[2] if s.size() > 2 else 0)
-			_next()
+			if secs < 0.05:
+				_press_ring(s[1], s[2] if s.size() > 2 else 0)
+			# he walks over to it first (12-30): the thumb stays off the stick until he is there
+			elif not main.auto_busy() or main._auto_what != "Walking over":
+				_next()
 		"self":
 			print("  SELF PRESS %s -> %s" % [s[1], main.play.press(s[1])])
 			_next()

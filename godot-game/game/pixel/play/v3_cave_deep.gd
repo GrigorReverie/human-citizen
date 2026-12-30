@@ -44,6 +44,7 @@ var in_bad_air := false
 var cell := 1.0
 var rope_drop := false              # his rope tied to the stake at the ledge
 var on_rope := false
+var climbing := false             # hand over hand on the ledge's rope (rope_go)
 var on_scree := false
 var in_squeeze := false
 var pack_left := {}                 # {pos: Vector2, pack: Pack} his pack at the squeeze
@@ -173,9 +174,11 @@ func step(from: Vector3, to: Vector3) -> Vector3:
 	if _in("squeeze", t2, -0.1) and not _in("squeeze", f2, -0.1) and BIG_PACKS.has(play.kit.pack.kind):
 		_say_once("squeeze", "Too tight with the pack on. Take it off and push it aside (PACK OFF).", 5.0)
 		return from
-	on_rope = rope_drop and at_rope(t2)
-	if on_rope:
-		return to
+	# over the lip or up the face where his rope hangs: he goes to the rope and climbs it
+	if rope_drop and at_rope(t2) and at_rope(f2) and absf(_fdy(t2) - _fdy(f2)) > maxf(0.12, t2.distance_to(f2) * 1.2):
+		if not climbing and not main.auto_busy():
+			rope_go()
+		return from
 	# the pit
 	var pit: Array = spec().get("pit", [])
 	if not pit.is_empty():
@@ -300,8 +303,8 @@ func _process(delta: float) -> void:
 	var foot: bool = cave.on_foot()
 	on_scree = foot and _in("scree", cp)
 	in_squeeze = foot and _in("squeeze", cp, -0.1)
-	if on_rope and not (rope_drop and at_rope(cp)):
-		on_rope = false
+	climbing = climbing and rope_drop and main.auto_busy()      # (stopped, or put elsewhere)
+	on_rope = climbing
 	_slip_cd = maxf(0.0, _slip_cd - delta)
 	if on_scree:
 		_scree(delta, cp)
@@ -415,6 +418,73 @@ func pack_on() -> String:
 
 
 # ------------------------------------------------------------------ rope at the ledge
+## which end of the ledge he is at
+func up_there() -> bool:
+	return _fdy(cave._cap()) > (_fdy(top_spot()) + _fdy(bottom_spot())) * 0.5
+
+
+## where he stands for a thing down here (V3Cave._spot)
+func spot(id: String, line: bool) -> Array:
+	var top := top_spot()
+	var stake: Vector2 = drop_info()["mid"]
+	match id:
+		"cave_tie": return [top, stake, 0.0] if not rope_drop and line and up_there() else []
+		"cave_untie": return [top, stake, 0.0] if rope_drop and up_there() else []
+		"cave_old_rope": return [top, stake, 0.0] if up_there() else []
+		"cave_pack_on": return [pack_left["pos"], pack_left["pos"], 0.5] if not pack_left.is_empty() else []
+		"cave_pack_off":
+			var sq: Array = spec()["squeeze"][0]
+			return [V3Cave.pt(sq[1], sq[2]), V3Cave.pt(sq[3], sq[4]), 0.9]
+		"cave_plate": return [V3Cave.pt(-7.0, 42.3), V3Cave.pt(-7.0, 42.3), 0.7]
+	return []
+
+
+## no snapping (Grigor 12-20), and at the rope itself (12-30): to the stake, backwards over the lip, down the hanging
+## rope hand under hand, and a step clear of its foot; or the same way up
+func rope_go() -> void:
+	if climbing or not rope_drop:
+		return
+	var d := drop_info()
+	var down := up_there()
+	var top := top_spot()
+	var bot := bottom_spot()
+	var hang: Vector2 = d["mid"] - d["up"] * 0.5           # just clear of the face, where the rope hangs (_draw_rope)
+	var y_top: float = cave._floor(top.x, top.y)
+	var y_bot: float = cave._floor(bot.x, bot.y)
+	var over := Vector3(hang.x, y_top - 0.5, hang.y)
+	var foot := Vector3(hang.x, y_bot + 0.1, hang.y)
+	var dur := clampf((y_top - y_bot) / 0.75, 3.0, 8.0)
+	var from := top if down else bot
+	var way: Array = cave._way(cave._cap(), from, 0.0)
+	if way.is_empty():
+		way = [from]
+	var st: Array = []
+	for p: Vector2 in way:
+		st.append({"k": "walk", "to": cave._y(p), "spd": 1.6, "max": 8.0, "cancel": false})
+	st.append({"k": "call", "fn": func():
+		climbing = true
+		on_rope = true})
+	var turn := {"k": "call", "fn": func(): cave._face(top)}
+	if down:
+		st.append_array([{"k": "move", "to": over, "dur": 1.1, "spd": 0.5}, turn, {"k": "move", "to": foot, "dur": dur, "spd": 0.5}])
+	else:
+		st.append_array([{"k": "move", "to": foot, "dur": 0.5, "spd": 0.5}, turn, {"k": "move", "to": over, "dur": dur, "spd": 0.5}])
+	st.append({"k": "call", "fn": func():
+		if not down:
+			return
+		climbing = false
+		on_rope = false})
+	st.append({"k": "move", "to": cave._y(bot if down else top), "dur": 0.7 if down else 1.1, "spd": 0.9})
+	st.append({"k": "call", "fn": func():
+		climbing = false
+		on_rope = false})
+	if main.ctl != null:
+		main.ctl.clear_goto()
+	main._auto = st
+	main._auto_pos = null
+	main._auto_what = "On the rope"
+
+
 func tie_rope() -> String:
 	if rope_drop:
 		return ""
@@ -422,6 +492,8 @@ func tie_rope() -> String:
 		if play.get("roles") != null and play.roles.odile_near():
 			# Odile's line (12-21 crew roles): she ties it to the stake for him
 			play.roles.rope_by["ledge"] = "Odile"
+			var side: Vector2 = top_spot() + (drop_info()["up"] as Vector2).orthogonal() * 0.8
+			play.roles.help_rope(cave._y(side))
 			rope_drop = true
 			_draw_rope()
 			play.crew._say("Odile", "That old end won't hold a cat. Use my line.")
@@ -430,6 +502,10 @@ func tie_rope() -> String:
 	play.kit.pack.take("rope", 1)
 	rope_drop = true
 	_draw_rope()
+	_rope_node.visible = false                     # it goes over the edge when he has tied it
+	get_tree().create_timer(1.6).timeout.connect(func():
+		if _rope_node:
+			_rope_node.visible = true)
 	return "You tie your rope to the old stake and drop the coil over the edge. It hangs to the floor of the hall."
 
 
@@ -453,9 +529,19 @@ func old_rope() -> String:
 	# the old line holds half way, then parts: a 2 m drop into the hall
 	var b := bottom_spot()
 	var land := Vector3(b.x, cave._floor(b.x, b.y), b.y)
-	main.captain.position = land
-	play.note("The old rope holds for two hands, then parts with a sound like dry grass.")
-	fall(2.0, "drop", land)
+	var hang: Vector2 = drop_info()["mid"] - drop_info()["up"] * 0.5
+	var y: float = cave._floor(top_spot().x, top_spot().y)
+	climbing = true
+	main._auto = [{"k": "move", "to": Vector3(hang.x, y - 0.5, hang.y), "dur": 1.1, "spd": 0.5},
+		{"k": "call", "fn": func(): cave._face(top_spot())},
+		{"k": "move", "to": Vector3(hang.x, maxf(land.y, y - 1.9), hang.y), "dur": 1.6, "spd": 0.5},
+		{"k": "call", "fn": func():
+			climbing = false
+			play.note("The old rope holds for two hands, then parts with a sound like dry grass.")},
+		{"k": "move", "to": land, "dur": 0.35, "spd": 0.0},
+		{"k": "call", "fn": func(): fall(2.0, "drop", land)}]
+	main._auto_pos = null
+	main._auto_what = "On the rope"
 	return ""
 
 
@@ -469,8 +555,8 @@ func markers() -> Array:
 	if not d.is_empty():
 		var top := top_spot()
 		var bot := bottom_spot()
-		var at_top := cp.distance_to(top) < 2.6
-		var at_bot := cp.distance_to(bot) < 2.6
+		var at_top := up_there() and cp.distance_to(top) < 2.6
+		var at_bot := not up_there() and cp.distance_to(bot) < 2.6
 		if at_top or at_bot:
 			var items := []
 			if not rope_drop:
@@ -510,15 +596,7 @@ func press(id: String) -> String:
 		"cave_untie": return take_rope()
 		"cave_old_rope": return old_rope()
 		"cave_rope_go":
-			# no snapping (Grigor 12-20): he goes to the rope and climbs it, seen, a few seconds (slice polish 12-21:
-			# it was a jump cut)
-			var cp: Vector2 = cave._cap()
-			var down := cp.distance_to(top_spot()) < cp.distance_to(bottom_spot())
-			var from := top_spot() if down else bottom_spot()
-			var to := bottom_spot() if down else top_spot()
-			var h := absf(_fdy(top_spot()) - _fdy(bottom_spot()))
-			main._auto = [{"k": "walk", "to": Vector3(from.x, cave._floor(from.x, from.y), from.y), "spd": 1.2, "max": 4.0},
-				{"k": "move", "to": Vector3(to.x, cave._floor(to.x, to.y), to.y), "dur": clampf(h / 0.7, 3.0, 8.0), "spd": 0.5, "stance": 1}]
+			rope_go()
 			return "Hand over hand on the rope, feet on the rock."
 		"cave_look_ledge": return "The scree tops out at a ledge. Below, %.0f m down, a dark hall. An iron stake in the rock with a rope end tied to it, grey and furred with age." % float(drop_info().get("h", 4.0))
 		"cave_pack_off": return pack_off()

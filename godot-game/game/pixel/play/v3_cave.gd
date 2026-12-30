@@ -34,6 +34,7 @@ var entered_h := -1.0                # first time in, game hours
 var rigged := false                  # a rope hangs into the pit
 var climbed := false                 # he has been to the bottom
 var lamps_down: Array = []           # [Vector2 world x z] hand lamps set on the ground
+var rig_s := RIG_S                    # how long this rope takes to tie (half with Odile)
 var doing := ""                      # "rig" / "climb" while a timed action runs
 var _do_t := 0.0
 var _do_at := Vector2.ZERO
@@ -247,6 +248,9 @@ func _process(delta: float) -> void:
 	var was := inside
 	inside = on_foot() and main.scatter.in_cave(cp.x, cp.y)
 	in_crawl = inside and crawl_at(cp)
+	# well inside, the land above lets its pictures go (video memory); they are back before he can see out
+	if main.pieces != null:
+		main.pieces.deep = inside and cp.distance_to(PixelPlay.cave_mouth()) > (12.0 if main.pieces.deep else 16.0)
 	if inside and not was:
 		if entered_h < 0.0:
 			entered_h = play.kit.hours()
@@ -258,7 +262,7 @@ func _process(delta: float) -> void:
 		play.note("Out under the sky. Signal back.")
 	if doing != "":
 		_do_t += delta
-		if doing == "rig" and _do_t >= RIG_S * (play.roles.rig_k() if play.get("roles") != null else 1.0):
+		if doing == "rig" and _do_t >= rig_s:
 			doing = ""
 			rigged = true
 			if play.get("roles") == null or play.roles.rope_by.get("pit", "") == "":
@@ -293,6 +297,104 @@ func _bottom() -> void:
 
 
 # ------------------------------------------------------------------ the pit + rope
+## "He should walk to where the action is to be taken" (Grigor 12-30, game note at the pit): what he does with his hands
+## in here happens at the thing. Where he stands for it, what he looks at, and how far off is right (m)
+const NEAR_HAND := 0.4
+var _there := false                     # he is at the spot now: do it
+
+
+func _spot(id: String) -> Array:
+	var a := id.split(":")
+	var line: bool = play.kit.pack.count("rope") > 0 or play.get("roles") != null and play.roles.odile_near()
+	var pc := pt(pit()[0], pit()[1])
+	match a[0]:
+		"cave_rig": return [pit_lip(), pc, 0.0] if not rigged and line else []
+		"cave_climb", "cave_rope_take": return [pit_lip(), pc, 0.0] if rigged and doing == "" else []
+		"lamp_take":
+			var i := int(a[1]) if a.size() > 1 else -1
+			return [lamps_down[i], lamps_down[i], 0.5] if i >= 0 and i < lamps_down.size() else []
+		"cave_shaft": return [pt(V3CaveMarks.RING.x, V3CaveMarks.RING.y), pt(V3CaveMarks.RING.x, V3CaveMarks.RING.y), 1.3]
+		"find", "tool":
+			if inside and a.size() > 1 and play.kit.FINDS.has(a[1]):
+				var p: Vector2 = play.kit.FINDS[a[1]]["pos"]
+				return [p, p, 0.7]
+	return deep.spot(a[0], line)
+
+
+## Walks him to it first when he is not there yet, and then does it. true = he is on his way
+func walk_first(id: String) -> bool:
+	if _there or spec().is_empty() or not on_foot() or not main.scatter.below:
+		return false
+	var s := _spot(id)
+	if s.is_empty():
+		return false
+	if main.auto_busy() and main._auto_what == "On the rope":
+		return true
+	var cp := _cap()
+	var to: Vector2 = s[0]
+	var gap: float = s[2]
+	var d := cp.distance_to(to)
+	if d <= gap + NEAR_HAND:
+		_face(s[1])
+		return false
+	var way := _way(cp, to, gap)
+	if way.is_empty():
+		_face(s[1])
+		return false
+	var steps: Array = []
+	for p: Vector2 in way:
+		steps.append({"k": "walk", "to": _y(p), "spd": 1.9, "max": 8.0})
+	steps.append({"k": "call", "fn": func():
+		main._auto.clear()
+		_face(s[1])
+		_there = true
+		var t: String = play.press(id)
+		_there = false
+		if t != "":
+			play.note(t)})
+	if main.ctl != null:
+		main.ctl.clear_goto()
+	main._auto = steps
+	main._auto_pos = null
+	main._auto_what = "Walking over"
+	return true
+
+
+func _face(p: Vector2) -> void:
+	var d := p - _cap()
+	if d.length() > 0.05:
+		main.captain.facing = d.normalized()
+		main.cs.facing = d.normalized()
+
+
+## a few straight steps to within gap of it, round the pit or a rock in between ([] = no short way: he does it from here)
+func _way(from: Vector2, to: Vector2, gap: float) -> Array:
+	for k in 9:
+		var off := ceilf(k / 2.0) * 0.8 * (1.0 if k % 2 == 1 else -1.0)
+		var mid := (from + to) * 0.5 + (to - from).normalized().orthogonal() * off
+		var last := from if k == 0 else mid
+		var end := to - (to - last).normalized() * minf(gap, last.distance_to(to))
+		if k == 0:
+			if _clear(from, end):
+				return [end]
+		elif _clear(from, mid) and _clear(mid, end):
+			return [mid, end]
+	return []
+
+
+func _clear(a: Vector2, b: Vector2) -> bool:
+	var n := maxi(1, ceili(a.distance_to(b) / 0.15))
+	var pc := pt(pit()[0], pit()[1])
+	var y0 := _floor(a.x, a.y)
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / n)
+		var y := _floor(p.x, p.y)
+		if p.distance_to(pc) < float(pit()[2]) + 0.3 or absf(y - y0) > 0.3 or main._solid(Vector3(p.x, y, p.y)):
+			return false
+		y0 = y
+	return true
+
+
 func rig() -> String:
 	if rigged:
 		return "The rope is already rigged."
@@ -304,6 +406,9 @@ func rig() -> String:
 		# Odile rigs it with him: half the time, and her own line when he has none (12-21 crew roles)
 		play.roles.rope_by["pit"] = "Odile" if play.kit.pack.count("rope") <= 0 else ""
 		play.crew._say("Odile", "Here, let me. I'll tie it off." if play.roles.rope_by["pit"] == "" else "Use my line. I'll tie it off.")
+		var beside := pit_lip() + (pit_lip() - pt(pit()[0], pit()[1])).normalized().orthogonal() * 0.8
+		play.roles.help_rope(_y(beside))
+	rig_s = RIG_S * (0.5 if odile else 1.0)
 	_do_t = 0.0
 	_do_at = _cap()
 	return "You tie the rope off at the lip..."
@@ -318,6 +423,18 @@ func climb() -> String:
 	_do_t = 0.0
 	_half_said = false
 	_do_at = _cap()
+	# backwards over the lip, down the hanging rope into the dark, and up again (it was played where he stood, 12-30)
+	var lip := pit_lip()
+	var pc := pt(pit()[0], pit()[1])
+	var edge := pc + (lip - pc).normalized() * (float(pit()[2]) - 0.45)
+	var top := _y(edge, -0.5)
+	var low := _y(edge, 0.25 - PIT_DEPTH)
+	var turn := func(): _face(lip)
+	main._auto = [{"k": "move", "to": top, "dur": 0.7, "spd": 0.6}, {"k": "call", "fn": turn},
+		{"k": "move", "to": low, "dur": 2.5, "spd": 0.6}, {"k": "wait", "dur": 0.6},
+		{"k": "move", "to": top, "dur": 2.4, "spd": 0.6}, {"k": "move", "to": _y(lip), "dur": 0.6, "spd": 0.6}]
+	main._auto_pos = null
+	main._auto_what = "On the rope"
 	return "You lower yourself over the lip, hand under hand..."
 
 
@@ -359,12 +476,13 @@ func _draw_rope() -> void:
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var y0: float = _floor(a.x, a.y) + 0.06
 	var d := (c - a)
-	var side := Vector2(-d.y, d.x).normalized() * 0.035
-	var pts := [Vector3(a.x, y0, a.y), Vector3(a.x + d.x * 0.55, y0, a.y + d.y * 0.55), Vector3(c.x, y0 - PIT_DEPTH, c.y)]
+	# along the floor from the knob, over the lip, and straight down where he climbs (climb())
+	var e := c - d.normalized() * (float(p[2]) - 0.3)
+	var pts := [Vector3(a.x, y0, a.y), Vector3(e.x, y0, e.y), Vector3(e.x, y0 - PIT_DEPTH + 0.1, e.y)]
 	for i in 2:
 		var p0: Vector3 = pts[i]
 		var p1: Vector3 = pts[i + 1]
-		var s := Vector3(side.x, 0, side.y)
+		var s := (p1 - p0).normalized().cross(Vector3(-0.7071, 0.0, 0.7071)).normalized() * 0.045      # faces the camera
 		for v in [p0 - s, p0 + s, p1 + s, p0 - s, p1 + s, p1 - s]:
 			mesh.surface_add_vertex(v)
 	mesh.surface_end()
@@ -432,8 +550,8 @@ func _rebuild_lamps() -> void:
 # ------------------------------------------------------------------ icons + ring
 func markers() -> Array:
 	var out := []
-	if spec().is_empty() or not on_foot():
-		return out
+	if spec().is_empty() or not on_foot() or doing == "climb" or deep.climbing:
+		return out                       # (his hands are full, and nothing covers him on the rope)
 	var cp := _cap()
 	var lip := pit_lip()
 	if cp.distance_to(lip) < PIT_REACH:
@@ -446,7 +564,7 @@ func markers() -> Array:
 			items = [["CLIMB DOWN", "cave_climb", true], ["TAKE ROPE", "cave_rope_take", false]]
 		if not items.is_empty():
 			out.append({"key": "cave_pit", "pos": _y(lip, 1.0), "icon": "rope", "r": PIT_REACH, "items": items,
-				"title": "Pit", "ring": (_do_t / (RIG_S if doing == "rig" else CLIMB_S)) if doing != "" else 0.0})
+				"title": "Pit", "ring": (_do_t / (rig_s if doing == "rig" else CLIMB_S)) if doing != "" else 0.0})
 	for i in lamps_down.size():
 		var p: Vector2 = lamps_down[i]
 		if cp.distance_to(p) < 3.0:

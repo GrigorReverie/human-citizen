@@ -85,6 +85,7 @@ func _process(_d) -> bool:
 				ok(_keys().has("find_cave_crawl"), "something at the crawl's end")
 				var before: int = main.play.kit.pack.count("o2can")
 				main.play.press("find:cave_crawl")
+				main.auto_finish()
 				ok(main.play.kit.pack.count("o2can") == before + 1, "the crawl's end: an old air can")
 				var room := Vector3(V3Cave.pt(3.0, 14.8).x, 0, V3Cave.pt(3.0, 14.8).y)
 				var into := Vector3(V3Cave.pt(7.0, 11.5).x, 0, V3Cave.pt(7.0, 11.5).y)

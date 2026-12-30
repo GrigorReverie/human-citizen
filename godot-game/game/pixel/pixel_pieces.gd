@@ -449,17 +449,72 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		for c in chunks[k].get_children():
 			if c is MultiMeshInstance3D and c.has_meta("real_atlas") and not String(c.get_meta("atlas")).contains("|"):
 				near_atlas[c.get_meta("real_atlas")] = true
+	_put_away(near_atlas)
 	for a in near_atlas:
 		_need(a)
 	for a in _atlas_on.keys():
 		if not _atlas_on[a] or near_atlas.has(a):
 			continue
 		_atlas_idle[a] = float(_atlas_idle.get(a, 0.0)) + dt
-		if _atlas_idle[a] > 8.0:
+		if _atlas_idle[a] > (2.0 if away.has(a) else 8.0):
 			var m: ShaderMaterial = mats[a]
 			m.set_shader_parameter("col", null)
 			m.set_shader_parameter("nh", null)
 			_atlas_on[a] = false
+
+
+## 12-30 (his phone read 265 MB in Lowhollow, budget 256): deep under the rock nothing of the desert is to be seen, yet
+## its pictures stayed in video memory. deep = the captain is well inside: the atlases no cave chunk uses are hidden
+## and let go. They come back one at a time once he turns for the mouth, before he can see out.
+const DEEP_KEEP := ["cave", "walkin", "camp"]      # chunks that may stand in the cave (by the start of their key)
+var deep := false
+var away := {}                       # atlas -> true while it is put away
+
+func _put_away(near_atlas: Dictionary) -> void:
+	if deep:
+		_back.clear()
+		var stay := {}
+		for k in chunks:
+			if DEEP_KEEP.any(func(s): return String(str(k)).begins_with(s)) and str(k) != "cave_out":
+				for c in chunks[k].get_children():
+					if c.has_meta("real_atlas"):
+						stay[c.get_meta("real_atlas")] = true
+		for a in mats:
+			if lib["atlases"].has(a) and not stay.has(a):
+				near_atlas.erase(a)
+				if _atlas_on.get(a, false):
+					away[a] = true
+	elif not away.is_empty():
+		# one picture a quarter second, so the walk out never stands still for them
+		var a: String = "desert" if away.has("desert") else String(away.keys()[0])
+		if not near_atlas.has(a):            # (nothing near him uses it any more)
+			away.erase(a)
+			_back.clear()
+		else:
+			_back.append(load(lib["atlases"][a]["col" if _back.is_empty() else "nh"]))
+		if _back.size() == 2:
+			away.erase(a)
+			near_atlas[a] = true
+			_need(a)
+			_back.clear()
+	elif not _was_away:
+		return
+	_was_away = not away.is_empty()
+	for k in chunks:
+		for c in chunks[k].get_children():
+			if c is MultiMeshInstance3D and c.has_meta("real_atlas"):
+				if away.has(c.get_meta("real_atlas")):
+					c.visible = false
+					c.set_meta("put_away", true)
+				elif c.has_meta("put_away"):
+					c.remove_meta("put_away")
+					if not String(c.get_meta("atlas")).contains("|"):      # (a split cell is shown by its distance)
+						c.visible = true
+	for a in away:
+		near_atlas.erase(a)
+
+var _was_away := false
+var _back: Array = []                # the pictures of the one on its way back
 
 
 func _card_plane() -> PlaneMesh:

@@ -300,7 +300,7 @@ func goal(n: String) -> Variant:
 			return t["at"] if t.get("stage", "") == "go" else main.captain.global_position
 		"check":
 			return _rover_door(n)
-		"do", "dress", "idea", "ask":
+		"do", "dress", "idea", "ask", "rope":
 			return t["at"]
 	return null
 
@@ -408,6 +408,13 @@ func _run(n: String, delta: float) -> void:
 				_say(n, "Done: %s." % String(sp.get("title", "that")).to_lower())
 				task.erase(n)
 				play.crew.orders[n] = "follow"
+		"rope":
+			t["left"] = float(t["left"]) - delta
+			if _near(n, t["at"], 1.2):
+				t["t"] = float(t["t"]) + delta
+			if float(t["t"]) >= 1.8 or float(t["left"]) <= 0.0:
+				task.erase(n)
+				play.crew.orders[n] = "follow"
 		"scout":
 			t["t"] = float(t["t"]) + delta
 			if t["stage"] == "go" and (_near(n, t["at"], 3.0) or float(t["t"]) > SCOUT_S):
@@ -437,8 +444,10 @@ func odile_near() -> bool:
 	return _free("Odile") and _dist("Odile") < 10.0 and not task.has("Odile")
 
 
-func rig_k() -> float:
-	return 0.5 if odile_near() else 1.0
+## Odile comes to the rope and kneels to it with him: her hands on it, not a word from across the room (12-30)
+func help_rope(at: Vector3) -> void:
+	if _ready_for("Odile"):
+		task["Odile"] = {"kind": "rope", "who": "rope", "at": at, "t": 0.0, "stage": "", "left": 9.0}
 
 
 func carry(dn: String) -> String:

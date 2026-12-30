@@ -2749,7 +2749,7 @@ func ui_actions() -> Array:
 	if auto_busy() and flight.phase != "air":
 		# getting on or off takes time and is seen (no snapping): the main button says so; a tap stops it
 		return [{"id": "auto_stop", "label": _auto_what if _auto_what != "" else "Moving", "icon": "close", "main": true, "busy": true,
-			"off": _auto_what == "Getting out"}]
+			"off": _auto_what in ["Getting out", "On the rope"]}]
 	if flight.phase == "air":
 		out.append({"id": "land", "label": "Landing" if _landing else "Land", "icon": "land", "main": true, "off": _landing})
 		if steps and ship != null:
@@ -3097,7 +3097,7 @@ func ui_press(id: String) -> void:
 		"ines_off":
 			pilot_off(false)
 		"auto_stop":
-			if auto_busy() and _auto_what != "Getting out":
+			if auto_busy() and not _auto_what in ["Getting out", "On the rope"]:
 				_auto.clear()
 				_auto_pos = null
 				hud.toast("Stopped")

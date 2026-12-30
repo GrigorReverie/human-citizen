@@ -359,7 +359,7 @@ func _look(cs: CaptainSprite, s: Dictionary, kind: String, p: Vector3, hills: bo
 		s["deg"] = 0.0
 		var w2 := Vector2(p.x, p.z)
 		s["tight"] = cave.deep._in("squeeze", w2, -0.1)
-		s["rope"] = kind == "me" and cave.deep.on_rope
+		s["rope"] = kind == "me" and cave.deep.climbing
 		return
 	if not hills or cs.indoor or main.in_ship(p) != "" or not is_nan(main.scatter.deck_y(p.x, p.z)):
 		s["way"] = &""
@@ -381,18 +381,15 @@ func _rope(cs: CaptainSprite, s: Dictionary, kind: String, p: Vector3, delta: fl
 	if kind == "me" and cave != null and cave.doing != "":
 		if cave.doing == "rig" and cs.draws("rig"):
 			cs.cave_move = "act:rig"
-			cs.cave_t = clampf(cave._do_t / (V3Cave.RIG_S * (play.roles.rig_k() if play.roles != null else 1.0)), 0.0, 1.0)
+			cs.cave_t = clampf(cave._do_t / cave.rig_s, 0.0, 1.0)
 			s["cave"] = true
 			return true
 		if cave.doing == "climb" and cs.draws("rope"):
-			# over the lip and down, out of sight for the middle of it, and back up
+			# over the lip and down the rope into the pit, and back up (V3Cave.climb moves him)
 			var t: float = cave._do_t / V3Cave.CLIMB_S
-			var k := smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.7, 1.0, t))
 			cs.cave_move = "ladder:pitch"
 			cs.cave_h = 1.0
 			cs.cave_t = (t if t < 0.5 else 1.0 - t) * 9.0
-			cs.sink = 1.9 * k
-			cs.position.y = -1.9 * k
 			s["cave"] = true
 			return true
 	if not bool(s["rope"]) or not cs.draws("rope") or cs.ground == &"swim":
@@ -584,7 +581,8 @@ func pressed(id: String, answer: String) -> void:
 				cs.load_up = false
 			once(cs, "pickup")
 		"repair", "clean", "ship_lights", "chalk", "cave_cell": once(cs, "press")
-		"rope_rig": once(cs, "rig")
+		"rope_rig", "cave_tie": once(cs, "rig")
+		"cave_untie", "cave_rope_take", "cave_pack_off", "cave_pack_on", "cave_shaft": once(cs, "pickup")
 		"say", "ask":
 			var s := of(cs)
 			if not s.is_empty():
