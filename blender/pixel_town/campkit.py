@@ -493,7 +493,7 @@ def hang_lamp(b, x, y, z):
     b.cyl((x, y, z + 0.14), 0.09, 0.04, g, segs=10)
     b.cyl((x, y, z), 0.075, 0.22, b.m("glass", AMBER), segs=10, glow=True)
     b.cyl((x, y, z - 0.13), 0.09, 0.04, g, segs=10)
-    b.lamps.append([round(x, 2), round(y, 2), round(z - 0.2, 2), 0.9])
+    b.lamps.append([round(x, 2), round(y - 1.3, 2), round(z + 0.1, 2), 0.85])      # (its light stands out in the room: beside the wall it lit the sand outside)
 
 
 COTS = [(-3.62, 1.2), (-2.46, 1.2), (-1.30, 1.2), (-0.14, 1.2), (1.02, 1.2)]
