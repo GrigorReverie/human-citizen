@@ -213,6 +213,7 @@ func _ready() -> void:
 		grass = LongGrass.new()
 		add_child(grass)
 		grass.setup(pieces.lib)
+		grass.pop_old = opts.get("grasspop", "0") == "1"
 	cs = CaptainSprite.new()
 	captain.add_child(cs)
 	cs.camera = rig.camera

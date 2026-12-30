@@ -22,6 +22,11 @@ var _fade := FADE
 var _mask: Image
 var _near: Mesh                     # a card in three rows, so it can curve
 var _wide: Mesh                     # one row, for wide views where a tuft is a few pixels (half the work)
+var _any: PackedByteArray           # 16 m blocks: 1 where any grass grows, 0 none, 2 not looked at yet
+var _any_w := 0
+var _any_h := 0
+var _seen_t := 0.0                  # time since grass was last in or near the picture
+var pop_old := false                # link grasspop=1: the old sparse look-around (grass could switch on inside the picture)
 
 
 func setup(lib: Dictionary) -> void:
@@ -45,6 +50,7 @@ func setup(lib: Dictionary) -> void:
 	mat.set_shader_parameter("tuft", rects)
 	mat.set_shader_parameter("tuft_m", dims)
 	material_override = mat
+	_build_any()
 	_near = _card(3)
 	_wide = _card(1)
 	multimesh = MultiMesh.new()
@@ -74,7 +80,11 @@ func _card(rows: int) -> Mesh:
 func follow(focus: Vector2, view: float, aspect: float, busy: bool) -> void:
 	_fade = _fade.lerp(FADES[ease_off], 0.05)
 	var show := 1.0 - smoothstep(_fade.x, _fade.y, view)
-	visible = show > 0.01 and not busy and _any_near(focus, view)
+	var near := _any_near_old(focus, view) if pop_old else _any_near(focus, view, aspect)
+	if near:
+		_seen_t = 0.0
+	# (kept on for a moment after the last grass leaves: no switching on and off along a patch's edge)
+	visible = show > 0.01 and not busy and (near or _seen_t < 1.5)
 	if not visible:
 		return
 	var card := _wide if view > (30.0 if multimesh.mesh == _wide else 33.0) else _near
@@ -97,6 +107,7 @@ func follow(focus: Vector2, view: float, aspect: float, busy: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	_seen_t += dt
 	if FrameCap.cap_fps <= 0.0 or not visible:
 		return
 	judge(dt, FrameCap.picture_fps(), FrameCap.idle)
@@ -112,8 +123,42 @@ func judge(dt: float, fps: float, resting: bool) -> void:
 		ease_off += 1
 
 
-## is there any grass at all in the picture? (over bare sand the draw is left out)
-func _any_near(f: Vector2, view: float) -> bool:
+## 16 m blocks where grass grows (filled in the first time each block is asked about: no wait at the start)
+func _build_any() -> void:
+	_any_w = int(ceil(_mask.get_width() / 4.0))
+	_any_h = int(ceil(_mask.get_height() / 4.0))
+	_any = PackedByteArray()
+	_any.resize(_any_w * _any_h)
+	_any.fill(2)
+
+
+func _block(bx: int, by: int) -> bool:
+	var k := by * _any_w + bx
+	if _any[k] == 2:
+		var on := 0
+		for y in range(by * 4, mini(by * 4 + 4, _mask.get_height())):
+			for x in range(bx * 4, mini(bx * 4 + 4, _mask.get_width())):
+				if _mask.get_pixel(x, y).r > 0.05:
+					on = 1
+		_any[k] = on
+	return _any[k] == 1
+
+
+## is there any grass in the picture or just past its edges? (over bare sand the draw is left out). Every 16 m block
+## over the picture's whole footprint on the ground, plus 16 m of margin, so grass is drawn before it comes into view
+func _any_near(f: Vector2, view: float, aspect: float) -> bool:
+	var half := Vector2(view * aspect, view / 0.5736 + 10.0) * 0.5
+	var r := half.length() + 16.0
+	var lo := Vector2i(((f - Vector2(r, r) - Vector2(ValleyMap.X0, ValleyMap.Z0)) / 16.0).floor())
+	var hi := Vector2i(((f + Vector2(r, r) - Vector2(ValleyMap.X0, ValleyMap.Z0)) / 16.0).floor())
+	for by in range(maxi(lo.y, 0), mini(hi.y + 1, _any_h)):
+		for bx in range(maxi(lo.x, 0), mini(hi.x + 1, _any_w)):
+			if _block(bx, by):
+				return true
+	return false
+
+
+func _any_near_old(f: Vector2, view: float) -> bool:
 	var r := int(ceil(view * 0.95 / 4.0))
 	var c := Vector2i(((f - Vector2(ValleyMap.X0, ValleyMap.Z0)) / 4.0).floor())
 	for j in range(-r, r + 1, 3):
