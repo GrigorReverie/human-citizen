@@ -72,6 +72,7 @@ var _sprite: MeshInstance3D
 var _ghost: MeshInstance3D
 var _mat: ShaderMaterial
 var _gmat: ShaderMaterial
+var _omat: ShaderMaterial              # the faint line round him in thick weather (outline)
 var _was_low := false
 var steady_gait := false        # crew/townsfolk: hold a gait (stand/walk/run) through small speed wobbles, no flicker
 var _gait := 0                  # steady_gait: 0 standing, 1 walking, 2 running
@@ -121,6 +122,20 @@ var _soak := Vector4.ZERO               # everyone but the captain: wet up to x 
 var _rain := 0.0                         # and how rained on, from the head down
 var _shadow: MeshInstance3D
 var _smat: ShaderMaterial
+
+
+## a faint line round this one, k 0..1 (V3Storm, for the captain in dust and fog); costs nothing until first asked for
+func outline(k: float, body := 0.0, light := Vector3.ONE) -> void:
+	if _omat == null:
+		if k <= 0.0 or _gmat == null:
+			return
+		_omat = ShaderMaterial.new()
+		_omat.shader = load("res://shaders/sprite_outline.gdshader")
+		_omat.render_priority = 112     # over the dust (110) and the lamps' glow (111)
+	_gmat.next_pass = _omat if k > 0.0 else null
+	_omat.set_shader_parameter("strength", k)
+	_omat.set_shader_parameter("body", body)
+	_omat.set_shader_parameter("light", light)
 
 
 func _ready() -> void:
@@ -1186,6 +1201,10 @@ func show_frame() -> void:
 	_gmat.set_shader_parameter("nrm", tex[1])
 	_gmat.set_shader_parameter("sink", sink)
 	_gmat.set_shader_parameter("frame", fr)
+	if _omat != null:
+		_omat.set_shader_parameter("col", tex[0])
+		_omat.set_shader_parameter("frame", fr)
+		_omat.set_shader_parameter("push", pu)
 	_gmat.set_shader_parameter("push", pu)   # same as the sprite, or in deep snow (push up to 2+ m) his own body reads as "in front"
 
 
