@@ -1,0 +1,136 @@
+class_name LongGrass
+extends MultiMeshInstance3D
+## The long grass round the view (pixel/plants/grass.gdshader): one grid of tufts, moved along in whole cells so every tuft
+## stays where it grows. Where grass stands comes from grass_mask.png (tools/bake_grass.gd); the game asks tall_at() for
+## the rustle of steps and for hiding in it.
+
+const S := 0.5                      # metres between tufts
+const MOST := 15000                 # tufts at most (a phone held upright at the widest view on foot needs about 9,000)
+const FADE := Vector2(72.0, 96.0)   # the view's height (m) over which the grass sinks into the painted ground
+## a phone that can't keep up (under 25 pictures a second for 4 s with grass in the picture) stops drawing the grass in
+## wide views first, then keeps it only close by; the painted grass is always there underneath
+const FADES := [FADE, Vector2(40.0, 54.0), Vector2(22.0, 30.0)]
+const RIGHT := Vector2(0.70711, 0.70711)
+const UP := Vector2(0.70711, -0.70711)
+const TUFTS := [["meadow_grass_a", 1.25, 1.15], ["meadow_grass_b", 1.25, 1.15], ["meadow_grass_c", 1.25, 1.15],
+	["tall_grass_a", 1.12, 1.32], ["tall_grass_b", 1.12, 1.32]]      # piece, wider by, taller by
+
+var mat: ShaderMaterial
+var ease_off := 0                   # which of FADES is used
+var _slow := 0.0
+var _fade := FADE
+var _mask: Image
+var _near: Mesh                     # a card in three rows, so it can curve
+var _wide: Mesh                     # one row, for wide views where a tuft is a few pixels (half the work)
+
+
+func setup(lib: Dictionary) -> void:
+	name = "LongGrass"
+	_mask = (load("res://pixel/plants/grass_mask.png") as Texture2D).get_image()
+	if _mask.is_compressed():
+		_mask.decompress()
+	mat = ShaderMaterial.new()
+	mat.shader = load("res://pixel/plants/grass.gdshader")
+	mat.render_priority = 108       # after his ghost (107): legs in grass show no ghost. Under the storm (109)
+	mat.set_shader_parameter("mask", ImageTexture.create_from_image(_mask))
+	mat.set_shader_parameter("col", load(lib["atlases"]["blender"]["col"]))
+	var sz: Array = lib["atlases"]["blender"]["size"]
+	var rects := PackedVector4Array()
+	var dims := PackedVector4Array()
+	for t in TUFTS:
+		var d: Dictionary = lib["pieces"][t[0]]
+		var r: Array = d["rect"]
+		rects.append(Vector4(float(r[0]) / sz[0], float(r[1]) / sz[1], float(r[2]) / sz[0], float(r[3]) / sz[1]))
+		dims.append(Vector4(float(r[2]) * float(d["m_per_px"]) * t[1], float(r[3]) * float(d["m_per_px"]) * t[2], 1.0 - float(d["anchor"][1]) / float(r[3]), 0.0))
+	mat.set_shader_parameter("tuft", rects)
+	mat.set_shader_parameter("tuft_m", dims)
+	material_override = mat
+	_near = _card(3)
+	_wide = _card(1)
+	multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = _near
+	multimesh.instance_count = MOST            # (once: growing it later would stall a frame)
+	for i in MOST:
+		multimesh.set_instance_transform(i, Transform3D.IDENTITY)      # (blank ones have no size, and the engine leaves them out)
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	custom_aabb = AABB(Vector3(-20000, -500, -20000), Vector3(40000, 3000, 40000))
+
+
+func _card(rows: int) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for y in rows + 1:
+		for x in 2:
+			st.set_uv(Vector2(x, 1.0 - float(y) / rows))
+			st.add_vertex(Vector3(x - 0.5, float(y) / rows, 0.0))
+	for y in rows:
+		for i in [0, 1, 2, 2, 1, 3]:
+			st.add_index(y * 2 + i)
+	return st.commit()
+
+
+## focus = the ground point in the middle of the picture, view = metres of screen height, aspect = width / height
+func follow(focus: Vector2, view: float, aspect: float, busy: bool) -> void:
+	_fade = _fade.lerp(FADES[ease_off], 0.05)
+	var show := 1.0 - smoothstep(_fade.x, _fade.y, view)
+	visible = show > 0.01 and not busy and _any_near(focus, view)
+	if not visible:
+		return
+	var card := _wide if view > (30.0 if multimesh.mesh == _wide else 33.0) else _near
+	if multimesh.mesh != card:
+		multimesh.mesh = card
+	# the view's footprint on the ground: its height is stretched by the 55 degree look down; a margin for tall tufts
+	# below the picture's edge and for land higher or lower than the focus
+	var d := view / 0.5736 + 10.0
+	var w := view * aspect + 3.0
+	w = minf(w, MOST * S * S / d)
+	var n := Vector2i(int(ceil(w / S / 8.0)) * 8, int(ceil(d / S / 8.0)) * 8)      # (steps of 8: the pinch doesn't resize it every frame)
+	while n.x * n.y > MOST:
+		n.x -= 8
+	multimesh.visible_instance_count = n.x * n.y
+	var q := Vector2(focus.dot(RIGHT), focus.dot(UP)) / S
+	mat.set_shader_parameter("grid", Vector4(floorf(q.x) - n.x / 2, floorf(q.y) - n.y / 2, n.x, S))
+	mat.set_shader_parameter("focus", focus)
+	mat.set_shader_parameter("reach", n.x * S * 0.5 if n.x * S < view * aspect else 1.0e6)
+	mat.set_shader_parameter("show", show)
+
+
+func _process(dt: float) -> void:
+	if FrameCap.cap_fps <= 0.0 or not visible:
+		return
+	judge(dt, FrameCap.picture_fps(), FrameCap.idle)
+
+
+func judge(dt: float, fps: float, resting: bool) -> void:
+	if resting or fps >= 25.0:
+		_slow = maxf(_slow - dt, 0.0)
+		return
+	_slow += dt
+	if _slow > 4.0 and ease_off < FADES.size() - 1:
+		_slow = -4.0                 # (time to see whether that was enough)
+		ease_off += 1
+
+
+## is there any grass at all in the picture? (over bare sand the draw is left out)
+func _any_near(f: Vector2, view: float) -> bool:
+	var r := int(ceil(view * 0.95 / 4.0))
+	var c := Vector2i(((f - Vector2(ValleyMap.X0, ValleyMap.Z0)) / 4.0).floor())
+	for j in range(-r, r + 1, 3):
+		for i in range(-r, r + 1, 3):
+			var p := c + Vector2i(i, j)
+			if p.x >= 0 and p.y >= 0 and p.x < _mask.get_width() and p.y < _mask.get_height() and _mask.get_pixelv(p).r > 0.05:
+				return true
+	return false
+
+
+## how tall and thick the grass is here (0 none .. 1 up to the waist)
+func tall_at(p: Vector2) -> float:
+	if p.x < ValleyMap.X0 + 4.0 or p.y < ValleyMap.Z0 + 4.0 or p.x > ValleyMap.X0 + ValleyMap.W - 8.0 or p.y > ValleyMap.Z0 + ValleyMap.D - 8.0:
+		return 0.0
+	var t := (p - Vector2(ValleyMap.X0, ValleyMap.Z0)) / 4.0 - Vector2(0.5, 0.5)
+	var i := Vector2i(t.floor())
+	var f := t - Vector2(i)
+	var a := lerpf(_mask.get_pixel(i.x, i.y).r, _mask.get_pixel(i.x + 1, i.y).r, f.x)
+	var b := lerpf(_mask.get_pixel(i.x, i.y + 1).r, _mask.get_pixel(i.x + 1, i.y + 1).r, f.x)
+	return lerpf(a, b, f.y)

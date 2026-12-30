@@ -743,6 +743,8 @@ func _raider(r: Dictionary, delta: float) -> void:
 	if play.on("surface"):
 		n.position = play.surface.swept(n.position, speed > 0.05, delta)        # the current takes them too
 	n.position.y = _y(n.position.x, n.position.z)
+	if main.get("plants") != null:              # raiders brush through grass and bushes like everybody (12-30)
+		main.plants.walker("raider_" + str(r.get("id", n.get_instance_id())), Vector2(n.position.x, n.position.z))
 	cs.drive(delta, _pace(r, speed), stance)
 
 

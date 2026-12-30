@@ -1,5 +1,6 @@
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://pixel/pixel_common.gdshaderinc"
+#include "res://pixel/plants/plants.gdshaderinc"
 
 uniform sampler2D col : filter_linear_mipmap, repeat_disable;
 uniform sampler2D nh : filter_linear_mipmap, repeat_disable;
@@ -42,8 +43,9 @@ void vertex() {
 	float flip = sign(dot(MODEL_MATRIX[2].xyz, vec3(1.0)) + 0.0001);
 	nflip = flip;
 	front = length(MODEL_MATRIX[2].xyz) - 1.0;
-	float sway = COLOR.r;
-	stiff = 1.0 - step(0.01, sway);
+	stiff = 1.0 - step(0.01, COLOR.r);
+	// (below 0: a plant from the prop kits, lit like the solid props it was rendered with, but it gives way like a bush)
+	float sway = abs(COLOR.r);
 	float anchor = COLOR.b;
 	hgt = COLOR.a * 64.0;
 	vec3 R = normalize(INV_VIEW_MATRIX[0].xyz);
@@ -59,18 +61,35 @@ void vertex() {
 	// Widow's Gate and in the cantina): stiff pictures bent too, so a whole building sheared while he walked by
 	// Grigor 12-22: "when I walk and bump against tall trees, they move" - only plants up to about head height give
 	// way to people, the rover and the downwash; trees just sway in the wind
-	float small = 1.0 - smoothstep(1.6, 3.0, hgt);
-	vec2 bend = push_bend(base.xz) * 0.9 * (1.0 - stiff) * small;
-	float sx = wind_sway(base.xz, t + COLOR.g * 6.28) * sway * 0.35;
+	// 12-30 ("The bushes and stuff don't move much when I walk through"): they lean right out of the way of whoever walks
+	// by (plants.gdshaderinc), swing back, and bow to the gusts. Tall trees keep their slow sway
+	float ph = hp * (1.0 - anchor);            // the plant's own height in the picture (m)
+	float small = sway > 0.01 ? 1.0 - smoothstep(2.4, 3.8, COLOR.r < 0.0 ? ph : hgt) : 0.0;
+	float sx = wind_sway(base.xz, t + COLOR.g * 6.28) * sway * 0.35 * (1.0 - small) * (1.0 - stiff);
 	// run over (trail map): a swaying plant lies down flat and leans away, then stands back up over a minute or so
+	// (a woody bush springs up behind a walker; soft grass keeps the path he trod)
 	float tr = sway > 0.01 ? trail_trample(base.xz) * small : 0.0;
+	tr *= mix(smoothstep(0.4, 0.9, tr), 1.0, smoothstep(0.6, 0.9, sway));
 	crushed = tr;
 	vy *= 1.0 - 0.72 * tr;
 	vec3 wv = base + R * (VERTEX.x * w * (1.0 + 0.35 * tr)) + U * (vy * hp);
-	wv += (axr * (sx + dot(bend, axr.xz))) * k * hp * 0.25;
-	wv.y -= length(bend) * k * hp * 0.12;
+	wv += axr * sx * k * hp * 0.25;
+	if (small > 0.0) {
+		vec3 push = plant_push(base.xz);
+		if (w > 1.2) {
+			// a wide bush answers on the side he brushes, not only when he walks through its middle
+			vec3 side = plant_push(base.xz + axr.xz * (VERTEX.x * w * 0.64));
+			push += side * 0.7 * clamp(w - 1.2, 0.0, 1.0);
+		}
+		vec2 lean = push.xy * mix(0.75, 1.1, sway) + plant_wind(base.xz, t, COLOR.g, wind) * sway * 0.9;
+		lean += vec2(sin(t * 23.0 + COLOR.g * 40.0), cos(t * 19.0 + COLOR.g * 70.0)) * push.z * 0.12;      // leaves shaken
+		vec2 wash = push_bend(base.xz) * sway;                                    // the ship's downwash, whipping
+		lean += wash * (0.85 + 0.3 * sin(t * 17.0 + base.x * 1.7 + COLOR.g * 6.0));
+		wv += plant_move(lean * small * (1.0 - 0.6 * tr), clamp(up / max(1.0 - anchor, 0.01), 0.0, 1.0), ph);
+	}
 	// below the anchor (front pebbles, roots) the picture comes towards the camera so the ground never cuts it
-	wv += B * (max(-vy, 0.0) * hp * 1.43 + 0.25);
+	// (spread evenly from the picture's foot to its top, as its four corners always did: the card has more rows now)
+	wv += B * (anchor * (1.0 - VERTEX.y) * (1.0 - 0.72 * tr) * hp * 1.43 + 0.25);
 	local_x = VERTEX.x * w;
 	edge_k = 1.0;
 	if (lod_tree > 0.5 && px_lod.w > 0.0 && hgt > 4.0) {
