@@ -11,7 +11,7 @@ class_name FeedbackHook
 
 const PLACES := [
 	["the pad", Vector2(0, 0), 60.0], ["Halden", Vector2(110, -20), 90.0], ["the market", Vector2(44, -30), 20.0],
-	["the farm", Vector2(100, 20), 30.0], ["the cave butte", Vector2(430, -50), 60.0], ["the ruins", Vector2(575, -20), 50.0],
+	["the farm", Vector2(100, 20), 30.0], ["the cave ledge", Vector2(430, -50), 60.0], ["the ruins", Vector2(575, -20), 50.0],
 	["the wreck", Vector2(1080, -260), 120.0], ["the forest clearing", Vector2(1900, 140), 120.0],
 	["the salt flats", Vector2(-340, -100), 120.0], ["the Chimneys", Vector2(300, -150), 50.0],
 	["the creek pool", Vector2(250, 226), 80.0],

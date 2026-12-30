@@ -35,12 +35,14 @@ static func pad_under(p: Vector2):
 	return best
 const CLEARING := Vector2(1900, 140)
 const CLEARING_R := 42.0          # room for the 58 m Brask to set down, trees close round it
-## V3 round 7: the cave is in a sandstone butte on the north valley floor, its slot canyon and mouth facing the camera
-## (south). CAVE = the slot's mouth on the butte's south edge (the cave's layout origin, blender/pixel_town/cave.py);
-## the butte's footprint is BUTTE (world rect), its ground is levelled to the mouth's height.
+## Lowhollow (12-30, Grigor: "lead into the underground from a small rock ... I don't want to see basically a building
+## of the size of the cave"): open desert, with one low ledge (LEDGE) and a cut in the ground running down under it to
+## the mouth. CAVE = the cave's layout origin, by the cut's outer end (blender/pixel_town/cave.py). BUTTE = the land the
+## cave lies under (named for the rock that stood there): level, walked and driven like the rest, but too thin for a ship.
 const CAVE := Vector2(430, -50)
 const CAVE_OLD := Vector2(520, 392)      # the south cliff band where the cave used to be (the rope climb is there)
 const BUTTE := Rect2(410, -98.5, 47, 49)        # round 8: grown north + east for the deep cave
+const LEDGE := Rect2(418, -67, 25, 25)
 const MESA := Vector2(760, -430)
 ## Grigor 12-21 NOTE: "north should be up on the map and how I'm seeing up on the world". The fixed corner camera
 ## looks along world (+x, -z): that is the game's north (screen up), on the wrist map, the compass and in directions.
@@ -197,10 +199,9 @@ func rock(x: float, z: float) -> float:
 	var r := 0.0
 	if off > 0.0:
 		r = smoothstep(220.0, 232.0, off) * (1.0 - smoothstep(250.0, 262.0, off))
-	# round 7: bare rock and talus round the foot of the cave butte (rock samples, the ground drawn as stone)
-	var dx := maxf(maxf(BUTTE.position.x - x, x - BUTTE.end.x), 0.0)
-	var dz := maxf(maxf(BUTTE.position.y - z, z - BUTTE.end.y), 0.0)
-	r = maxf(r, 1.0 - smoothstep(4.0, 10.0, Vector2(dx, dz).length()))
+	# bare rock showing through the sand round Lowhollow's ledge, in uneven patches
+	var ld := Vector2(x, z).distance_to(CAVE + Vector2(1.0, -7.0)) + _n2.get_noise_2d(x * 2.0, z * 2.0) * 4.0
+	r = maxf(r, 0.29 * (1.0 - smoothstep(4.0, 9.0, ld)))
 	return r
 
 

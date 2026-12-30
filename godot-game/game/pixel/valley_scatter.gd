@@ -88,7 +88,7 @@ func _ok(x: float, z: float, clear := 0.0) -> bool:
 				return false
 	if clear > 0.0 and (Vector2(x, z).distance_to(HUNT_CAMP) < 9.0 + clear or Vector2(x, z).distance_to(Vector2(BRIDGE_X, ValleyMap.creek_z(BRIDGE_X))) < 8.0 + clear):
 		return false
-	if ValleyMap.BUTTE.grow(5.0 + clear).has_point(Vector2(x, z)):
+	if ValleyMap.BUTTE.grow(1.0).has_point(Vector2(x, z)) or ValleyMap.LEDGE.grow(clear).has_point(Vector2(x, z)):      # (_cover dresses it)
 		return false
 	# the cairn trail from Halden's road to the slot canyon stays open (the Find Kesh walk stopped on rocks 4 times)
 	var ca := Vector2(186.0, -17.0)
@@ -602,18 +602,9 @@ func _cave_props(lamps: Array, Y: Callable) -> void:
 		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
 		if w > 0.0:
 			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
-	# the butte's sunlit south face either side of the slot (the north-facing south cliff hides its own foot)
-	var g := ValleyMap.CAVE
-	put.call("cav_scaffold", g.x + 22.0, g.y + 2.5, 3.4, 1.2)
-	put.call("cav_crystals", g.x + 11.0, g.y + 3.5, 1.2, 1.0)
-	lamps.append([Vector3(g.x + 11.0, Y.call(g.x + 11.0, g.y + 3.5) + 1.0, g.y + 3.9), Color(0.62, 0.42, 0.95) * 0.45, 4.0, 0.0])
-	put.call("cav_fungus", g.x - 13.0, g.y + 3.0)
-	lamps.append([Vector3(g.x - 13.0, Y.call(g.x - 13.0, g.y + 3.0) + 0.5, g.y + 3.4), Color(0.45, 0.95, 0.80) * 0.35, 3.0, 0.0])
-	put.call("cav_stalag", g.x - 19.0, g.y + 2.0, 1.6, 1.2)
+	# (12-30: the scaffold, crystals, fungus and stalagmites that leaned on the cave butte went with it)
 	put.call("cav_cart", RUINS.x + 24.0, RUINS.y - 22.0, 3.8, 1.2)
 	put.call("cav_lantern", RUINS.x + 19.0, RUINS.y - 18.0)
-	var b := ValleyMap.BUTTE
-	put.call("cav_rockfall", b.end.x + 6.0, b.position.y + 34.0, 2.8, 2.0)
 	put.call("cav_skeleton", 700.0, 40.0)
 
 
@@ -851,8 +842,8 @@ func _round_walls(at: Vector3, r: float, doors: Array, pad: float) -> void:
 		solids.append(Rect2(at.x + lx - hs - pad, at.z - ly - hs - pad, (hs + pad) * 2.0, (hs + pad) * 2.0))
 
 
-## Round 7: the butte with the walk-in cave, in its own chunk ("cave_out") so the walk-in can hide it, and its
-## height card, while he is inside (the torch must not be shadowed by the hill he is standing in).
+## The ledge over the walk-in cave and what grows on the land round it, in their own chunk ("cave_out") so the walk-in
+## can hide them, and the ledge's height card, while he is under them (his torch must not be shadowed by them).
 var cave := {}
 
 
@@ -866,8 +857,11 @@ func _cave(Y: Callable) -> void:
 	# (12-24: split by 200 m cell like the fixed pieces, so its picture is only held near the butte; it has its own
 	# small atlas, "cave", out of the town one: tools/split_atlas.py)
 	p.begin_chunk("cave_out", 200.0)
-	p.add("town_cave", at, 1.0)
+	var oc: Array = ins["out_c"]
+	p.add("town_cave", Vector3(ValleyMap.CAVE.x + float(oc[0]), at.y + float(ins["out_dy"]), ValleyMap.CAVE.y - float(oc[1])), 1.0)
+	_cover(Y)
 	p.end_chunk()
+	at.y -= float(ins["sink"])          # the cave itself lies under the land
 	if ins.is_empty() or not p.has(str(ins["cut"])):
 		solids.append(cb.grow(-1.0))
 		return
@@ -886,7 +880,9 @@ func _cave(Y: Callable) -> void:
 		if f[2] > 0.0:
 			var wx: float = o.x + f[0]
 			var wz: float = o.z - f[1]
+			below = true
 			p.add("cav_rockfall", Vector3(wx, o.y + cave_floor_dy(wx, wz), wz), f[2], true)
+			below = false
 	var n: Node3D = p.end_chunk()
 	# its own copy of the atlas material (an instance uniform per piece batch ran the renderer out of slots)
 	p._need(str(p.piece("cav_rockfall")["atlas"]))
@@ -897,17 +893,124 @@ func _cave(Y: Callable) -> void:
 			(c as MultiMeshInstance3D).material_override = mm
 
 
-## the cave's own walk test (local metres from the slot mouth, y north): on its floor, or outside the butte
+## The desert over the cave: the same dry growth as round it, in the ledge's own chunk so it goes when he is under it.
+## Nothing here that stops a body: the cave has the same x and z, and he would walk into it down there.
+func _cover(Y: Callable) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1230
+	var b := ValleyMap.BUTTE.grow(1.0)
+	for i in int(b.get_area() * 0.0062):
+		var x := rng.randf_range(b.position.x, b.end.x)
+		var z := rng.randf_range(b.position.y, b.end.y)
+		var l := Vector2(x - ValleyMap.CAVE.x, ValleyMap.CAVE.y - z)
+		if l.distance_to(Vector2(0.0, 5.0)) < 10.0:
+			continue
+		p.add(_pick(rng, [["dry_grass", 4.0], ["sage_bush", 2.5], ["dead_shrub", 1.0], ["nat_saltbush", 1.6], ["nat_whips", 0.5], ["dsr_brittle", 0.8], ["dsr_marigold", 0.7]]),
+			Vector3(x, Y.call(x, z), z), rng.randf_range(0.7, 1.2), rng.randf() < 0.5)
+
+
+# ------------------------------------------------------------------ over the cave or in it (12-30)
+## The cave lies under open desert, so one x, z is two places. below = the body being asked about is under the rock: his
+## own as a rule; whoever moves another body (the squad, the way-finder) sets it for them and puts his back. A body
+## changes over half way down the cut, where both have the same floor.
+var below := false
+var _him := Vector2.INF
+var resume_below := -1               # a loaded game says which (0 / 1)
+
+
+## metres along the cut from its outer end, and how far outside its floor
+func _cut(lx: float, ly: float) -> Vector2:
+	var s: Array = cave["spec"]["slot"]
+	var t := (lx - float(s[1])) * 0.70711 + (ly - float(s[2])) * 0.70711
+	return Vector2(t, minf(_shape_d(s, lx, ly), _shape_d(cave["spec"]["flare"], lx, ly)))
+
+
+## in the cut a body stands below the land, and the ledge's picture hangs in front of it: drawn this much nearer (m)
+const CUT_PUSH := 2.6
+func in_cut(at: Vector3) -> bool:
+	if cave.is_empty() or not ValleyMap.LEDGE.has_point(Vector2(at.x, at.z)):
+		return false
+	var c := _cut(at.x - ValleyMap.CAVE.x, ValleyMap.CAVE.y - at.z)
+	return c.y < 0.3 and c.x < 10.0
+
+
+## how far the floor lies under the land here (cave.py's sunk())
+func cave_sunk(wx: float, wz: float) -> float:
+	if cave.is_empty():
+		return 0.0
+	var o: Vector3 = cave["o"]
+	var c := _cut(wx - o.x, o.z - wz)
+	var k: float = cave["spec"]["sink"]
+	if c.y < 0.35 and c.x < 9.0:
+		return k * clampf((c.x + 2.0) / 10.5, 0.0, 1.0)
+	return k if below and (cave["rect"] as Rect2).has_point(Vector2(wx, wz)) else 0.0
+
+
+## is a body here under the rock, given that it was (or wasn't) a moment ago?
+func level_at(wx: float, wz: float, was: bool) -> bool:
+	if cave.is_empty():
+		return false
+	if not ValleyMap.BUTTE.grow(4.0).has_point(Vector2(wx, wz)):
+		return false
+	var o: Vector3 = cave["o"]
+	var c := _cut(wx - o.x, o.z - wz)
+	return c.x > 5.0 if c.y < 0.1 and c.x < 9.5 else was
+
+
+## where the plan alone puts it: on one of the cave's floors
+func over_cave(wx: float, wz: float) -> bool:
+	var was := below
+	below = true
+	var k := in_cave(wx, wz)
+	below = was
+	return k
+
+
+## once a frame, for him. The first look, and a jump (a wake-up, a test) onto one of the cave's floors, is into the cave,
+## unless his saved game says he was on top
+func watch(at: Vector3, on_foot: bool) -> void:
+	var q := Vector2(at.x, at.z)
+	if not on_foot:
+		below = false
+	elif resume_below >= 0 or _him == Vector2.INF or q.distance_to(_him) > 8.0:
+		below = resume_below != 0 and over_cave(q.x, q.y)
+		resume_below = -1
+	below = on_foot and level_at(q.x, q.y, below)
+	_him = q
+
+
+## the ledge and the cut's edges, for a body on top (grow: how much wider than a man it is)
+func _ledge_open(lx: float, ly: float, grow := 0.0) -> bool:
+	var c := _cut(lx, ly)
+	var deep: float = float(cave["spec"]["sink"]) * clampf((c.x + 2.0) / 10.5, 0.0, 1.0)
+	if deep > 0.35 and c.x < 10.0 and (c.y < 0.40 + grow if grow > 0.0 else absf(c.y) < 0.38):
+		return false                  # its edge: a drop (a rover does not go down it at all)
+	if c.y < 0.0:
+		return true
+	for r in cave["spec"]["rocks"]:
+		if Vector2(lx - float(r[0]), ly - float(r[1])).length_squared() < (float(r[2]) + 0.2 + grow) * (float(r[2]) + 0.2 + grow):
+			return false
+	return true
+
+
+## a wide body (the rover) on the land here
+func ledge_blocks(wx: float, wz: float, grow: float) -> bool:
+	return not cave.is_empty() and ValleyMap.LEDGE.grow(3.0).has_point(Vector2(wx, wz)) and not _ledge_open(wx - ValleyMap.CAVE.x, ValleyMap.CAVE.y - wz, grow)
+
+
+## may a body stand here? Under the rock: on the cave's floors and in the cut. On top: anywhere but the ledge
 func cave_walkable(wx: float, wz: float) -> bool:
 	if cave.is_empty():
 		return true
+	if not below:
+		return not ValleyMap.LEDGE.has_point(Vector2(wx, wz)) or _ledge_open(wx - ValleyMap.CAVE.x, ValleyMap.CAVE.y - wz)
 	var o: Vector3 = cave["o"]
 	var lx := wx - o.x
 	var ly := o.z - wz
 	var sp: Dictionary = cave["spec"]
 	var body: Array = sp["body"]
 	if _body_d(lx, ly, body, float(sp["body_r"])) > 0.8:
-		return true                       # off the butte: the valley floor
+		return not ValleyMap.LEDGE.has_point(Vector2(wx, wz)) or _ledge_open(lx, ly)      # past the cave: the valley floor
 	for b in sp["blocks_c"]:
 		if Vector2(lx, ly).distance_to(Vector2(b[1], b[2])) < float(b[3]) + 0.2:
 			return false
@@ -920,7 +1023,7 @@ func cave_walkable(wx: float, wz: float) -> bool:
 		if Vector2(lx, ly).distance_to(Vector2(pt[0], pt[1])) < float(pt[2]) + 0.15:
 			return false
 	if _shape_d(sp["slot"], lx, ly) < -0.25 or (sp.has("flare") and _shape_d(sp["flare"], lx, ly) < -0.25):
-		return true
+		return _cut(lx, ly).x > 5.0 or _ledge_open(lx, ly)      # (its outer half has the rules of the land above)
 	var dmin := 1e9
 	for sh in sp["shapes"]:
 		var d := _shape_d(sh, lx, ly)
@@ -949,7 +1052,7 @@ func cave_walkable(wx: float, wz: float) -> bool:
 ## the cave floor's height above the butte's base floor here (raised back chamber up a sloping passage, a rock shelf,
 ## a wet hollow; same rule as cave.py floor_dy): the captain stands on it
 func cave_floor_dy(wx: float, wz: float) -> float:
-	if cave.is_empty() or not cave["spec"].has("levels"):
+	if not below or cave.is_empty() or not cave["spec"].has("levels"):
 		return 0.0
 	var o: Vector3 = cave["o"]
 	var lx := wx - o.x
@@ -981,7 +1084,7 @@ func cave_floor_dy(wx: float, wz: float) -> float:
 ## a step inside the cave: no walking up a rise steeper than ~50 deg (a drop's face, the ledge), and no walking off a
 ## drop unless the gameplay handles falls (cave["falls"] = true; then it hurts him)
 func cave_step_ok(a: Vector3, b: Vector3) -> bool:
-	if cave.is_empty():
+	if not below or cave.is_empty():
 		return true
 	var run := Vector2(b.x - a.x, b.z - a.z).length()
 	if run < 0.0001:
@@ -996,7 +1099,7 @@ func cave_step_ok(a: Vector3, b: Vector3) -> bool:
 
 ## inside one of the cave spec's shape lists ("water", "scree", "squeeze", "deep"); grow widens the shapes
 func cave_in(key: String, wx: float, wz: float, grow := 0.0) -> bool:
-	if cave.is_empty() or not cave["spec"].has(key):
+	if not below or cave.is_empty() or not cave["spec"].has(key):
 		return false
 	var o: Vector3 = cave["o"]
 	for sh in cave["spec"][key]:
@@ -1007,7 +1110,7 @@ func cave_in(key: String, wx: float, wz: float, grow := 0.0) -> bool:
 
 ## standing water in the cave here: its surface (metres above the cave's base floor), or NAN
 func cave_water(wx: float, wz: float) -> float:
-	if cave.is_empty() or not cave["spec"].has("water"):
+	if not below or cave.is_empty() or not cave["spec"].has("water"):
 		return NAN
 	var o: Vector3 = cave["o"]
 	for sh in cave["spec"]["water"]:
@@ -1019,7 +1122,7 @@ func cave_water(wx: float, wz: float) -> float:
 
 ## inside the cave proper (past the dark mouth at the end of the slot)
 func in_cave(wx: float, wz: float, grow := 0.0) -> bool:
-	if cave.is_empty():
+	if not below or cave.is_empty():
 		return false
 	var o: Vector3 = cave["o"]
 	var lx := wx - o.x

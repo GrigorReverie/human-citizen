@@ -449,7 +449,7 @@ func _enter(s: String) -> void:
 			_shouted = false
 			_later(0.8, func():
 				give("squad")
-				_crew("Rook", "Long way to that butte. Hold SQUAD and we'll fall in.")
+				_crew("Rook", "Long way to that ledge. Hold SQUAD and we'll fall in.")
 				_say_tip("Hold SQUAD, slide to an order, let go", "hold"))
 		"free":
 			_free_t = 0.0

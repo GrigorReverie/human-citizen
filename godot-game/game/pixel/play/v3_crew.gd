@@ -567,10 +567,76 @@ func _process(delta: float) -> void:
 		# they swim where he swims (12-29): in after him, and out again wherever they are; else deep water is walked round
 		var sf = play.get("surface") if play.on("surface") else null
 		main.walker().swim = sf != null and (sf.swam_t < 20.0 or bool(sf.of(c["cs"])["swim"]))
+		var his: bool = main.scatter.below
+		_his_level = his
+		main.scatter.below = _level(n, c["node"])
 		_step(n, c, delta)
+		_under[n][0] = main.scatter.level_at(c["node"].global_position.x, c["node"].global_position.z, _under[n][0])
+		main.scatter.below = his
 		main.walker().swim = false
+		_unseen(n, c["node"])
 
 
+# ------------------------------------------------------------------ in the cave or over it (12-30, ValleyScatter.below)
+var _under := {}                 ## name -> [under the rock, where they were last frame, hidden by us]
+func _level(n: String, nd: Node3D) -> bool:
+	var p := Vector2(nd.global_position.x, nd.global_position.z)
+	if not _under.has(n):
+		_under[n] = [false, Vector2.INF, false]
+	var u: Array = _under[n]
+	var sc = main.scatter
+	if p.distance_to(u[1]) > 3.0:            # put here (a loaded game, out of the rover): where he is, if there is a floor for it
+		u[0] = sc.below and sc.over_cave(p.x, p.y)
+		var cp: Vector3 = main.captain.global_position
+		if sc.below and not u[0] and p.distance_to(Vector2(cp.x, cp.z)) < 12.0 and sc.over_cave(cp.x, cp.z):
+			nd.global_position = cp                # beside him in there would be in the rock: right by him, they step apart
+			p = Vector2(cp.x, cp.z)
+			u[0] = true
+	u[0] = sc.level_at(p.x, p.y, u[0])
+	u[1] = p
+	return u[0]
+
+
+## he is on top and they are still below, or the other way round: the rock is between them
+func _unseen(n: String, nd: Node3D) -> void:
+	var u: Array = _under[n]
+	var p := Vector2(nd.global_position.x, nd.global_position.z)
+	u[1] = p
+	var hide: bool = u[0] != main.scatter.below and ValleyMap.BUTTE.grow(4.0).has_point(p) and main.scatter._cut(p.x - ValleyMap.CAVE.x, ValleyMap.CAVE.y - p.y).y > 0.1
+	if hide and nd.visible:
+		nd.visible = false
+		u[2] = true
+	elif not hide and u[2]:
+		u[2] = false
+		nd.visible = not flown.has(n)
+
+
+## on the other side of the rock from him: to the cut first, down it or up it
+## placed = a spot he put them at: it stays on the side of the rock it was on when he did
+var _spot := {}                  ## name -> [the spot, was he in the cave then]
+func _by_the_cut(n: String, goal: Vector3, placed: bool) -> Vector3:
+	var u: Array = _under.get(n, [])
+	if u.is_empty():
+		return goal
+	var g := Vector2(goal.x, goal.z)
+	var over: bool = main.scatter.over_cave(g.x, g.y)
+	var want := _his_level and over
+	if placed:
+		if not _spot.has(n) or g.distance_to(_spot[n][0]) > 0.5:
+			_spot[n] = [g, _his_level]
+		want = _spot[n][1] and over
+	else:
+		_spot.erase(n)
+		var cp: Vector3 = main.captain.global_position
+		if _his_level and not over and g.distance_to(Vector2(cp.x, cp.z)) < 14.0 and main.scatter.over_cave(cp.x, cp.z):
+			want = true                      # a place round him that falls in the rock: still in there with him
+	if u[0] == want:
+		return goal
+	var q := V3Cave.pt(-0.4, 4.6) if want else V3Cave.pt(-7.6, -2.6)
+	return Vector3(q.x, goal.y, q.y)
+
+
+var _his_level := false
 func _step(n: String, c: Dictionary, delta: float) -> void:
 	var nd: Node3D = c["node"]
 	var cs: CaptainSprite = c["cs"]
@@ -644,6 +710,8 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		goal = _own_spot(n, goal)          # a job spot (the pump, a hurt man) stays put: the others make room
 	else:
 		_goals_now[n] = Vector2(goal.x, goal.z)
+	if ord != "hold" or fg != null or rg != null:
+		goal = _by_the_cut(n, goal, ord in ["goto", "station"] and fg == null and rg == null)
 	var meant := _open_near(goal) if not filing else goal
 	# plan the way round ahead (Grigor 12-25 20:18Z "path finding needs to be better"): a rock or a wall between them
 	# and the goal gets a route before they walk into it; _unstick stays for what still goes wrong
@@ -763,6 +831,10 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		_hold_at[n] = nd.global_position
 		cs.facing = Vector2(cap.global_position.x - nd.global_position.x, cap.global_position.z - nd.global_position.z).normalized()
 	nd.global_position.y = main.ground.height_at(nd.global_position.x, nd.global_position.z)
+	if main.scatter.in_cut(nd.global_position):
+		cs.push = ValleyScatter.CUT_PUSH
+	elif cs.push == ValleyScatter.CUT_PUSH:
+		cs.push = 0.7
 	if main.get("trail") != null:              # Grigor 12-21: the crew leave boot prints like the captain
 		var gp := nd.global_position
 		main.trail.feet("crew_" + n, gp, gp.y, nd.visible and main._parked and main.in_ship(gp) == "")

@@ -155,6 +155,8 @@ func _ready() -> void:
 	ground.name = "Ground"
 	add_child(ground)
 	ground.overlay = _ship_floor
+	ground.sink = func(x: float, z: float) -> float: return scatter.cave_sunk(x, z) if scatter != null else 0.0
+	ground.sink_rect = ValleyMap.BUTTE.grow(4.0)
 	ground.wide_on = opts.get("wide", "1") != "0"    # the land round the valley (pixel/wide/)
 	ground.setup("res://pixel/valley/valley_h.png", "res://pixel/valley/valley_k.png", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D), Vector2(ValleyMap.H0, ValleyMap.H1))
 	CaptainSprite.ground_at = func(x: float, z: float) -> float: return ground.height_at(x, z)
@@ -1050,7 +1052,7 @@ func land_blocked(at: Vector2) -> String:
 		return ""                     # the pad is made for her
 	var hr := Rect2(sk.half.position + at, sk.half.size)
 	if ValleyMap.BUTTE.grow(4.0).intersects(hr) or at.distance_to(ValleyMap.MESA) < 45.0 + sk.half.size.x * 0.5:
-		return "rock under her"
+		return "hollow ground under her" if ValleyMap.BUTTE.grow(4.0).intersects(hr) else "rock under her"
 	var gy := ground.height_at(at.x, at.y)
 	var lo := gy
 	var hi := gy
@@ -1723,7 +1725,9 @@ func _walk(delta: float) -> void:
 		# depth is its card plane, so on the far half of the deck he was "behind" it. On the planks he is drawn in front.
 		cs.push = 5.0
 		cs.ghost_on = false
-	elif cs.push == 5.0:
+	elif scatter.in_cut(captain.position):
+		cs.push = ValleyScatter.CUT_PUSH
+	elif cs.push == 5.0 or cs.push == ValleyScatter.CUT_PUSH:
 		cs.push = 0.7
 		cs.ghost_on = true
 	cs.drive(delta, spd if dir.length() > 0.01 else 0.0, maxi(play.stance() if play else 0, stance_pick))
@@ -1871,8 +1875,8 @@ func walk_route(a: Vector3, b: Vector3) -> Array:
 
 
 func _solid(p: Vector3) -> bool:
-	if rover and not rover.aboard and rover.has_method("blocks") and rover.blocks(p):
-		return true
+	if rover and not rover.aboard and rover.has_method("blocks") and not (scatter.below and ValleyMap.BUTTE.has_point(Vector2(p.x, p.z))) and rover.blocks(p):
+		return true                       # (parked over the cave she is on its roof)
 	return _solid_still(p)
 
 
@@ -1890,7 +1894,10 @@ func _solid_still(p: Vector3) -> bool:
 
 ## the things with an outline of their own: the cave's rock, the wrecks, the parked ship
 func _solid_shapes(p: Vector3) -> bool:
-	if ValleyMap.BUTTE.grow(4.0).has_point(Vector2(p.x, p.z)) and not scatter.cave_walkable(p.x, p.z):
+	if rover != null and rover._checking:
+		if scatter.ledge_blocks(p.x, p.z, 0.5):
+			return true
+	elif ValleyMap.BUTTE.grow(4.0).has_point(Vector2(p.x, p.z)) and not scatter.cave_walkable(p.x, p.z):
 		return true
 	if _parked:
 		var zn := in_ship(p)
@@ -1980,6 +1987,7 @@ func low_aspect() -> float:
 
 
 func _process(delta: float) -> void:
+	scatter.watch(captain.position, _parked and (rover == null or not rover.aboard))
 	_handover(delta)
 	_keys()
 	_ramp_tick(delta)

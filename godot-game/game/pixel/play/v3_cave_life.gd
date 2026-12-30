@@ -39,7 +39,7 @@ func setup(m: Node3D, c: Node) -> void:
 
 func _open(l: Vector2) -> bool:
 	var w := V3Cave.pt(l.x, l.y)
-	return main.scatter.cave_walkable(w.x, w.y)
+	return main.scatter.over_cave(w.x, w.y) and (not main.scatter.below or main.scatter.cave_walkable(w.x, w.y))
 
 
 func _in_beam(l: Vector2, c: Vector2, far: float) -> bool:
@@ -130,7 +130,7 @@ func _make() -> void:
 	_n.name = "CaveLife"
 	_n.mesh = _mesh
 	var m := ShaderMaterial.new()
-	m.shader = load("res://pixel/fx/cave_marks.gdshader")
+	m.shader = load("res://pixel/fx/cave_life.gdshader")
 	m.set_shader_parameter("lift", 0.35)
 	m.render_priority = 104
 	_n.material_override = m

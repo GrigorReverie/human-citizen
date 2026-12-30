@@ -221,8 +221,9 @@ func _mist(on: bool) -> void:
 	_mist_n = p
 
 
-## the cave: once its cutaway has fully dithered in, the butte outside is hidden (its 13 m top would shade the whole
-## cave in the height buffer and stop every lamp), and shown again as soon as the swap back starts
+## the cave: once its cutaway has fully dithered in, the ledge and the growth on the land over it are hidden (in the
+## height buffer they would stand in the way of every lamp down here), and shown again as soon as the swap back starts
+var _rover_off := false
 func _outside_shown(on: bool) -> void:
 	var c := current()
 	if c.is_empty() or not c.has("cave") or not main.pieces.chunks.has("cave_out"):
@@ -230,6 +231,13 @@ func _outside_shown(on: bool) -> void:
 	var n: Node3D = main.pieces.chunks["cave_out"]
 	if n.visible != on:
 		n.visible = on
+		var rv = main.get("rover")          # parked over the cave: the land she stands on is out of sight
+		if rv != null and not on and rv.visible and (c["rect"] as Rect2).grow(3.0).has_point(Vector2(rv.global_position.x, rv.global_position.z)):
+			rv.visible = false
+			_rover_off = true
+		elif rv != null and on and _rover_off:
+			rv.visible = true
+			_rover_off = false
 		main.hf.mark_dirty()
 
 

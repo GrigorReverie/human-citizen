@@ -19,6 +19,10 @@ var S := [
 	["way_out", 0.4, 12.0, 0.1, -1.0, 24, ""],
 	["note", 1.0, 7.0, 0.3, 1.0, 14, ""],                    # where Grigor stood, 12-30 (the entrance tunnel, night)
 	["note_dark", 1.0, 7.0, 0.3, 1.0, 14, "off"],
+	["mouth", -8.6, -4.4, 0.7, 0.7, 34, ""],                 # outside: the ledge and the cut going down under it
+	["mouth_wide", -8.6, -4.4, 0.7, 0.7, 75, ""],
+	["cut", -2.6, 2.4, 0.7, 0.7, 20, ""],                    # half way down
+	["over", 3.0, 27.0, -0.7, -0.7, 60, "top"],              # on the desert over the cave
 	["alcove", -14.9, 19.3, -1.0, 0.0, 18, ""],
 ]
 var out := "/tmp/c9"
@@ -43,7 +47,7 @@ func _initialize() -> void:
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", o)
 	root.add_child(main)
-	RenderingServer.render_loop_enabled = false
+	RenderingServer.render_loop_enabled = o.has("live")
 
 
 func _process(_d) -> bool:
@@ -56,6 +60,8 @@ func _process(_d) -> bool:
 	var e: Array = S[i]
 	var k := f - (40 if i == 0 else 0)
 	var w := V3Cave.pt(e[1], e[2])
+	if e[6] == "top":
+		main.scatter.resume_below = 0
 	main.captain.position = Vector3(w.x, main.play.cave._floor(w.x, w.y), w.y)
 	main.captain.facing = Vector2(e[3], -e[4]).normalized()
 	if main.cs != null:
@@ -67,12 +73,12 @@ func _process(_d) -> bool:
 		main.rig.size = float(e[5])
 		main.play.cave.marks.opened = e[6] == "open"
 		main.play.cave.marks.turn = 1.0 if e[6] == "open" else 0.0
-	if k == WAIT - 12:
+	if k == WAIT - mini(WAIT - 5, int(o.get("drawn", "12"))):      # (outside, the shadow picture needs drawn=140)
 		RenderingServer.render_loop_enabled = true
 	if k == WAIT:
 		root.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, e[0]])
 		print("%s dark %.2f ms  vmem %.0f MB draws %d" % [e[0], main.play.cave.dark.ray_ms, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
-		RenderingServer.render_loop_enabled = false
+		RenderingServer.render_loop_enabled = o.has("live")
 		i += 1
 		f = 0
 	return false
