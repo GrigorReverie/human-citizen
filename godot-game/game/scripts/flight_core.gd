@@ -46,6 +46,8 @@ class Profile:
 	var climb_up := 6.0
 	var climb_down := 4.0
 	var spool := 1.0            # s, lift engines answer
+	var min_lift := 0.0         # g; below 0 the lift engines can also push her down (V3 phone: -0.8)
+	var v_gain := 1.6           # 1/s, how hard she chases the wanted climb rate (V3 phone: 3.5)
 	var max_lift := 1.6         # g
 	var lean := 0.27            # rad of nose-down at full hover push
 	var min_flight_alt := 30.0
@@ -125,6 +127,14 @@ var cv := 1.0
 var lc := 1.0
 var coupled := true
 var directional := true
+var _dir_hover := true          # his hover stick pick, back when FLIGHT hands over to HOVER
+## hover top speed scale: the game sets it from her legs (Grigor NOTE 12-30 r1798609847216: in hover, gear up she
+## can go much faster; gear down she stays careful). 1.0 = the profile's hover_top.
+var hover_scale := 1.0
+
+
+func htop() -> float:
+	return P.hover_top * hover_scale
 var hold_y := NAN
 var v_rate := 0.0
 var _r_last := 0.0
@@ -305,6 +315,8 @@ func _step_handover(dt: float) -> void:
 		ho_t = 0.0
 		if ho_dir > 0:
 			mode = "flight"
+			_dir_hover = directional
+			directional = false                  # FLIGHT flies on her own sticks (left turns and pitches, right = throttle)
 			thr = clampf(speed() / P.flight_top, 0.25, 1.0)     # slow: a quarter throttle, so she gets going
 			_armed = speed() >= V_HOVER + 6.0
 			pitch_cmd = 0.0
@@ -313,7 +325,7 @@ func _step_handover(dt: float) -> void:
 		else:
 			mode = "hover"
 			coupled = true
-			directional = true
+			directional = _dir_hover
 			hold_pos = null
 			hold_y = y
 			T = Vector2.ZERO
@@ -327,10 +339,10 @@ func _step_handover(dt: float) -> void:
 func _dec_acc(target: Vector2) -> Vector2:
 	if coupled:
 		return (target - vel) * 0.65
-	var k := P.hover_acc / P.hover_top
+	var k := P.hover_acc / htop()
 	var a := target * k
 	var v := vel.length()
-	if v > P.hover_top:
+	if v > htop():
 		var u := a.dot(vel) / (v * v)
 		if u > 0.0:
 			a -= vel * u
@@ -364,7 +376,7 @@ func _hover(dt: float, Lm: Vector2, Rm: Vector2, alt: float, g_here: float) -> v
 		if directional:
 			if absf(Rm.x) > 0.01:
 				var gd: Vector2 = s2g.call(Vector2(signf(Rm.x), 0.0))
-				drift = gd.normalized() * P.hover_top * absf(Rm.x)
+				drift = gd.normalized() * htop() * absf(Rm.x)
 			var mg := minf(1.0, Lm.length())
 			if mg > 0.001:
 				var w: Vector2 = (s2g.call(Vector2(Lm.x, -Lm.y)) as Vector2).normalized()
@@ -382,15 +394,15 @@ func _hover(dt: float, Lm: Vector2, Rm: Vector2, alt: float, g_here: float) -> v
 						if drift != Vector2.ZERO:
 							a += _dec_acc(drift)
 					else:
-						a = _dec_acc(n * -mg * minf(P.hover_top * 0.33, 8.5) + drift)
+						a = _dec_acc(n * -mg * minf(htop() * 0.33, 8.5) + drift)
 				else:
-					var spd := mg * P.hover_top * (0.3 + 0.7 * maxf(0.0, cos(da)))
+					var spd := mg * htop() * (0.3 + 0.7 * maxf(0.0, cos(da)))
 					a = _dec_acc(w * spd + drift)
 			else:
 				a = _dec_acc(drift)
 		else:
-			var ahead := Lm.y * (P.hover_top if Lm.y > 0.0 else minf(P.hover_top * 0.33, 8.5))
-			a = _dec_acc(n * ahead + sd * Rm.x * P.hover_top * 0.5)
+			var ahead := Lm.y * (htop() if Lm.y > 0.0 else minf(htop() * 0.33, 8.5))
+			a = _dec_acc(n * ahead + sd * Rm.x * htop() * 0.5)
 			if not no_turn:
 				want_yaw = -Lm.x * P.rel_turn
 		if a.length() > A:
@@ -443,8 +455,8 @@ func _hover(dt: float, Lm: Vector2, Rm: Vector2, alt: float, g_here: float) -> v
 		vy_w = maxf(vy_w, minf(8.0, (need - y) * 0.9))
 	if vy_goal != null:
 		vy_w = float(vy_goal)
-	var ay_w := (vy_w - vy) * 1.6
-	var lever := clampf((G + ay_w + VDRAG * vy) / G, 0.0, P.max_lift)
+	var ay_w := (vy_w - vy) * P.v_gain
+	var lever := clampf((G + ay_w + VDRAG * vy) / G, P.min_lift, P.max_lift)
 	lift += (minf(P.max_lift, lever * lc) - lift) * (1.0 - exp(-dt / P.spool))
 	var ge := 1.0 + GROUND_EFFECT * (1.0 - smoothstep(0.0, 8.0, maxf(alt, 0.0)))
 	vy += (lift * G * cv * ge - G - VDRAG * vy) * dt
@@ -510,7 +522,7 @@ func _dest_alt() -> float:
 func _pilot_hover_to(d: Vector2, alt: float) -> Vector2:
 	var to := d - pos
 	var dist := to.length()
-	var sp := minf(P.hover_top * 0.7, sqrt(2.0 * P.hover_acc * 0.45 * maxf(0.0, dist - 2.0)))
+	var sp := minf(htop() * 0.7, sqrt(2.0 * P.hover_acc * 0.45 * maxf(0.0, dist - 2.0)))
 	var tv := to.normalized() * sp if dist > 0.5 else Vector2.ZERO
 	var a := (tv - vel) * 1.2
 	if a.length() > P.hover_acc:

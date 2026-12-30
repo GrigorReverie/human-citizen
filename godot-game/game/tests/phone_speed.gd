@@ -1,0 +1,76 @@
+extends SceneTree
+## Phone speed round (12-29): stands (or drives) at the places Grigor's play notes named and reports what the PICTURE
+## costs there, pass by pass, at his phone's own size; saves a still of each so two builds can be compared pixel by pixel.
+## xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 --resolution 786x1504 --path . -s res://tests/phone_speed.gd -- [only=river,wreck] [out=/dir] [opts=k:v;k:v]
+var main
+var spots := {
+	"river16": [Vector2(1074, 178), "16", "14.4"], "river49": [Vector2(1081, 156), "49", "9.8"],
+	"wreck49": [Vector2(1045, -233), "49", "10.1"], "valley57": [Vector2(1190, -382), "57", "11.8"],
+	"halden50": [Vector2(100, -20), "50", "16.5"], "halden33n": [Vector2(75, -26), "33", "21.0"],
+	"pad50": [Vector2(-12, 38), "50", "18.8"], "field14": [Vector2(66, -190), "14", "11.0"], "field50": [Vector2(66, -190), "50", "11.0"],
+	"forest50": [Vector2(1845, 197), "50", "15.0"]}
+var name_ := ""
+var out := ""
+var f := 0
+var g: Array = []
+var gh: Array = []
+var wall: Array = []
+var t0 := 0
+var o_abl := ""               # abl=noground|nopieces|last : what one part of the picture costs
+
+func _initialize():
+	var only := "river16"
+	var o := {"time_run": "0", "save": "0", "hud": "0", "fps": "0", "readout": "0"}
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = a.substr(5)
+		if a.begins_with("abl="):
+			o_abl = a.substr(4)
+		if a.begins_with("out="):
+			out = a.substr(4)
+		if a.begins_with("opts="):
+			for kv in a.substr(5).split(";"):
+				o[kv.get_slice(":", 0)] = kv.get_slice(":", 1)
+	name_ = only
+	var s: Array = spots[only]
+	o.merge({"at": "%d,%d" % [s[0].x, s[0].y], "zoom": s[1], "t": s[2]})
+	seed(7)
+	main = load("res://pixel/pixel_valley.tscn").instantiate()
+	main.set_meta("opts", o)
+	root.add_child(main)
+
+func _process(_d):
+	f += 1
+	var now := Time.get_ticks_usec()
+	var RS := RenderingServer
+	if f == 6 and o_abl != "":
+		_ablate()
+	if f == 5:
+		Engine.max_fps = 0
+		RS.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	if f > 130:
+		wall.append((now - t0) / 1000.0)
+		g.append(RS.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
+	t0 = now
+	# (settling frames are not drawn: scripts and streaming run on; needs --fixed-fps)
+	RS.render_loop_enabled = f < 8 or f > 70
+	if f == 130 and out != "":
+		root.get_texture().get_image().save_png(out.path_join(name_ + ".png"))
+	if f >= 230:
+		g.sort(); wall.sort()
+		print("SPEED %-10s frame %6.1f ms (median), main view gpu %6.1f ms, world %s, draws %d, vmem %d MB, hf %.0f m px %d" % [name_, wall[wall.size() / 2], g[g.size() / 2],
+			main.pixel.low_size(), RS.get_rendering_info(RS.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RS.get_rendering_info(RS.RENDERING_INFO_VIDEO_MEM_USED) / 1048576, main.hf.extent, main.hf.px])
+		quit(0)
+	return false
+
+
+func _ablate() -> void:
+	match o_abl:
+		"noground":
+			main.ground.near.visible = false
+			main.ground.far.visible = false
+		"nopieces":
+			main.pieces.visible = false
+		"last":
+			for m in main.ground.materials():
+				m.render_priority = 100
