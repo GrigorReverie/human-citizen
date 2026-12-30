@@ -647,6 +647,15 @@ func rook_drives() -> void:
 
 
 # ------------------------------------------------------------------ driving
+## the fastest she goes and the furthest her wheels turn, as she stands now
+func _top() -> float:
+	return VMAX
+
+
+func _lock() -> float:
+	return STEER_MAX
+
+
 var _far_t := 0.0
 func _process(delta: float) -> void:
 	# 12-24 speed in flight: parked, nobody at the wheel or walking to her, and far from what the camera follows, she
@@ -678,7 +687,7 @@ func _process(delta: float) -> void:
 			var da: float = angle_difference(heading, _aim_h) if _aim_h != null else 0.0
 			want_steer = clampf(da * 1.6, -STEER_MAX, STEER_MAX)
 			throttle = 1.0
-			cruise = VMAX * pow(lever, 1.7) * (0.45 + 0.55 * maxf(0.0, cos(da)))     # eases off through a hard turn
+			cruise = _top() * pow(lever, 1.7) * (0.45 + 0.55 * maxf(0.0, cos(da)))     # eases off through a hard turn
 			if ValleyMap.OUTPOST.grow(12.0).has_point(Vector2(position.x, position.z)):
 				cruise = minf(cruise, TOWN_V)
 		elif backing:
@@ -742,7 +751,7 @@ func _process(delta: float) -> void:
 				# Grigor 12-21: "sometimes it seems to be going too fast". Any push used to keep speeding her up to
 				# 60 km/h; now how far he pushes is how fast she goes (a gentle curve: half way ~18 km/h, three
 				# quarters ~36, full 60), and in Halden's streets she keeps to 30 km/h
-				cruise = VMAX * pow(mg, 1.7)
+				cruise = _top() * pow(mg, 1.7)
 				if ValleyMap.OUTPOST.grow(12.0).has_point(Vector2(position.x, position.z)):
 					cruise = minf(cruise, TOWN_V)
 		else:
@@ -810,7 +819,7 @@ func _process(delta: float) -> void:
 		cruise = -1.0
 		want_steer = 0.0
 		speed = move_toward(speed, 0.0, BRAKE * delta)
-	steer = move_toward(steer, want_steer, delta * 1.8)
+	steer = move_toward(steer, clampf(want_steer, -_lock(), _lock()), delta * 1.8)
 	# throttle / brake
 	if cruise >= 0.0 and throttle > 0.05 and speed > -0.3:
 		if speed < cruise:
@@ -841,11 +850,13 @@ func _process(delta: float) -> void:
 	var vmax := VMAX * (1.0 - 0.45 * k.r)                 # forest floor is slower
 	if depth > 0.15:
 		vmax = minf(vmax, 4.5)                            # fording
-	speed = clampf(speed, -VREV, vmax)
+	speed = clampf(speed, -minf(VREV, _top()), vmax)
+	if speed > _top():
+		speed = move_toward(speed, _top(), BRAKE * 0.4 * delta)      # just lowered: she eases down to it
 	if driving and directional and not lever_mode and speed > 0.0:
 		# how far the stick is pushed is how fast she goes (slice polish 12-21: a light push used to wind her up to
 		# full speed in the end, so there was no creeping up to a door or the slot on a phone)
-		var cap_v := VMAX * clampf(minf(main._stick.length(), 1.0), 0.25, 1.0)
+		var cap_v := _top() * clampf(minf(main._stick.length(), 1.0), 0.25, 1.0)
 		if speed > cap_v:
 			speed = move_toward(speed, cap_v, BRAKE * 0.6 * delta)
 	# what's ahead: deep water, too steep, the parked ship or the wreck stop it

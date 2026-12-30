@@ -127,6 +127,38 @@ func _process(_d) -> bool:
 				main._stick = Vector2.ZERO
 			if t > 360 and absf(rv.speed) < 0.1:
 				next()
+				step = 10
+		10:                                         # his own Lower button (NOTE 12-30): she stays as he sets her
+			if t == 1:
+				ok(main.ui_actions().any(func(a): return a["id"] == "r_low" and a["label"] == "Lower"), "a Lower button aboard")
+				note["tall"] = (rv.sprite as OutriderSprite).ride().x
+				main.ui_press("r_low")
+			if t == 70:
+				note["down"] = note["tall"] - (rv.sprite as OutriderSprite).ride().x
+				ok(note["down"] > 0.6 and absf((rv.sprite as OutriderSprite).ride().y) < 0.001, "the body comes down %.2f m, level" % note["down"])
+				ok(rv.ramp <= 0.0, "and the ramp stays shut")
+				ok(main.ui_actions().any(func(a): return a["id"] == "r_low" and a["label"] == "Raise"), "the button now says Raise")
+			if t >= 70 and t < 280:                  # the stick kept square to her nose: a full circle's worth of lock
+				var c: Camera3D = main.rig.camera
+				var w := Vector3(cos(rv.heading + 1.2), 0, -sin(rv.heading + 1.2))
+				var rt := Vector3(c.global_basis.x.x, 0, c.global_basis.x.z).normalized()
+				var up := Vector3(-c.global_basis.z.x, 0, -c.global_basis.z.z).normalized()
+				main._stick = Vector2(w.dot(rt), w.dot(up)).normalized()
+				note["v"] = maxf(note.get("v", 0.0), absf(rv.speed))
+				if t == 200:
+					note["h0"] = rv.heading
+					note["d"] = 0.0
+				if t > 200:
+					note["d"] += absf(rv.speed) / 30.0
+			if t == 279:
+				var turn: float = note["d"] / maxf(absf(rv.heading - note["h0"]), 0.001)
+				ok(note["v"] > 2.0 and note["v"] < 3.7, "low she is slow (%.1f m/s at most)" % note["v"])
+				ok(turn > 11.0 and turn < 20.0, "and turns wide (%.1f m, 6.4 standing tall)" % turn)
+				main._stick = Vector2.ZERO
+			if t > 330 and absf(rv.speed) < 0.1:
+				ok(rv.crouch >= 1.0, "standing still she stays low")
+				next()
+				step = 2
 		2:
 			if t == 1:
 				note["at"] = rv.position
@@ -169,6 +201,12 @@ func _process(_d) -> bool:
 				ok(near and rv.seats[0] == "Rook" and note.has("ramp"), "Rook gets in by the ramp and brings her (%.0f s) %s" % [t / 30.0, note["said"]])
 				next()
 		5:
+			if t == 1:
+				ok(rv.stay_low and rv.crouch >= 1.0 and rv.low <= 0.0, "in, out and in again: still as low as he set her")
+				rv.set_low(false)
+			if t < 70:
+				return false
+			ok(absf((rv.sprite as OutriderSprite).ride().x - note["tall"]) < 0.02, "Raise: she stands tall again")
 			ok(bad_order == 0, "the ramp never moved with the body up (%d frames)" % bad_order)
 			ok(slid < 0.05, "never rolled with the ramp down (%.2f m)" % slid)
 			ok(hidden_jump == 0, "nobody jumped or popped up (%d)" % hidden_jump)
