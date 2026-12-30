@@ -91,7 +91,21 @@ vec3 land_n(vec2 xz) {
 	float w = land_wide(xz);
 	vec2 s = vec2(0.0);
 	if (w < 1.0) {
-		s = vec2(val_h(xz + vec2(2.0, 0.0)) - val_h(xz - vec2(2.0, 0.0)), val_h(xz + vec2(0.0, 2.0)) - val_h(xz - vec2(0.0, 2.0))) / 4.0;
+		// (2 m is one texel: the four heights share their texels, so 12 reads do instead of 16; the same numbers)
+		vec2 t = (xz - VAL.xy) / VAL.zw * vec2(VAL_N) - 0.5;
+		ivec2 i = ivec2(floor(t));
+		vec2 f = t - floor(t);
+		float a = val_px(i);
+		float b = val_px(i + ivec2(1, 0));
+		float c = val_px(i + ivec2(0, 1));
+		float d = val_px(i + ivec2(1, 1));
+		float e0 = mix(val_px(i + ivec2(2, 0)) - b, val_px(i + ivec2(2, 1)) - d, f.y);      // texel i+2 less i+1 ...
+		float w0 = mix(a - val_px(i + ivec2(-1, 0)), c - val_px(i + ivec2(-1, 1)), f.y);
+		float mx = mix(b - a, d - c, f.y);
+		float s0 = mix(val_px(i + ivec2(0, 2)) - c, val_px(i + ivec2(1, 2)) - d, f.x);
+		float n0 = mix(a - val_px(i + ivec2(0, -1)), b - val_px(i + ivec2(1, -1)), f.x);
+		float mz = mix(c - a, d - b, f.x);
+		s = vec2(mix(w0, e0, f.x) + mx, mix(n0, s0, f.y) + mz) / 4.0;
 	}
 	if (w > 0.0) {
 		s = mix(s, wide_hs(xz).yz, w);

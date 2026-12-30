@@ -24,6 +24,9 @@ var wide_on := true                # link wide=0: the valley alone, its edge sme
 var _wh := PackedFloat32Array()    # the wide land's heights (m), WideMap.N squared
 var _wk := PackedByteArray()       # and its kinds, 4 bytes a texel
 var _himg: Image
+var _hb := PackedByteArray()       # the valley's heights as they lie in the picture, two bytes a texel (12-30: asked for hundreds of times a frame)
+var _hw := 0
+var _hh := 0
 ## extra walkable floors over the land (the parked Brask's ramp + hold): (x, z) -> height or NAN
 var overlay := Callable()
 var _kimg: Image
@@ -44,11 +47,13 @@ func setup(h_path: String, k_path: String, r: Vector4, hr: Vector2) -> void:
 	if _kimg.is_compressed():
 		_kimg.decompress()
 	_atlas()
+	_himg = null                       # (its bytes are in _hb)
 	mat = ShaderMaterial.new()
 	mat.shader = SHADER
 	mat.set_shader_parameter("hmap", tex_h)
 	mat.set_shader_parameter("kmap", tex_k)
 	mat.set_shader_parameter("wide_on", 1.0 if wide_on else 0.0)
+	mat.render_priority = -1            # 12-30: the ground is the dearest thing to draw: last, so what stands on it hides it for free
 	far_mat = mat.duplicate()
 	far_mat.set_shader_parameter("sink", 0.6)
 	hmat = ShaderMaterial.new()
@@ -90,6 +95,9 @@ func _atlas() -> void:
 	var ah := Image.create(vw, vh + n, false, Image.FORMAT_RG8)
 	var v2 := _himg.duplicate() as Image
 	v2.convert(Image.FORMAT_RG8)
+	_hb = v2.get_data()
+	_hw = vw
+	_hh = vh
 	ah.blit_rect(v2, Rect2i(0, 0, vw, vh), Vector2i.ZERO)
 	ah.blit_rect(wh, Rect2i(0, 0, n, n), Vector2i(0, vh))
 	tex_h = ImageTexture.create_from_image(ah)
@@ -251,20 +259,16 @@ func follow(center: Vector2, view_m: float) -> void:
 		m.set_shader_parameter("view_m", view_m)
 
 
-func _h_px(i: int, j: int) -> float:
-	i = clampi(i, 0, _himg.get_width() - 1)
-	j = clampi(j, 0, _himg.get_height() - 1)
-	var c := _himg.get_pixel(i, j)
-	return hrange.x + (c.r8 * 256.0 + c.g8) / 65535.0 * (hrange.y - hrange.x)
-
-
 func height_at(x: float, z: float) -> float:
-	var ww := _wide_w(x, z)
 	var h := 0.0
-	if ww < 1.0:
+	if not wide_on or x > rect.x + WideMap.JOIN and z > rect.y + WideMap.JOIN and x < rect.x + rect.z - WideMap.JOIN and z < rect.y + rect.w - WideMap.JOIN:
 		h = _valley_h(x, z)
-	if ww > 0.0:
-		h = lerpf(h, _wide_hs(x, z).x, ww)
+	else:
+		var ww := _wide_w(x, z)
+		if ww < 1.0:
+			h = _valley_h(x, z)
+		if ww > 0.0:
+			h = lerpf(h, _wide_hs(x, z).x, ww)
 	if overlay.is_valid():
 		var o: float = overlay.call(x, z)
 		if not is_nan(o):
@@ -273,13 +277,19 @@ func height_at(x: float, z: float) -> float:
 
 
 func _valley_h(x: float, z: float) -> float:
-	var tx := (x - rect.x) / rect.z * _himg.get_width() - 0.5
-	var tz := (z - rect.y) / rect.w * _himg.get_height() - 0.5
+	var tx := (x - rect.x) / rect.z * _hw - 0.5
+	var tz := (z - rect.y) / rect.w * _hh - 0.5
 	var i := floori(tx)
 	var j := floori(tz)
 	var fx := tx - i
 	var fz := tz - j
-	return lerpf(lerpf(_h_px(i, j), _h_px(i + 1, j), fx), lerpf(_h_px(i, j + 1), _h_px(i + 1, j + 1), fx), fz)
+	var i0 := clampi(i, 0, _hw - 1) * 2
+	var i1 := clampi(i + 1, 0, _hw - 1) * 2
+	var a := clampi(j, 0, _hh - 1) * _hw * 2
+	var b := clampi(j + 1, 0, _hh - 1) * _hw * 2
+	var top := (_hb[a + i0] * 256 + _hb[a + i0 + 1]) * (1.0 - fx) + (_hb[a + i1] * 256 + _hb[a + i1 + 1]) * fx
+	var low := (_hb[b + i0] * 256 + _hb[b + i0 + 1]) * (1.0 - fx) + (_hb[b + i1] * 256 + _hb[b + i1 + 1]) * fx
+	return hrange.x + (top * (1.0 - fz) + low * fz) / 65535.0 * (hrange.y - hrange.x)
 
 
 ## ground kinds at a point: r forest, g water depth / 2, b rock, a path

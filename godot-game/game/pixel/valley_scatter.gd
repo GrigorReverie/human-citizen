@@ -13,6 +13,9 @@ var map: ValleyMap
 var land: WideLand = null    # dresses the chunks outside the valley (pixel/wide/wide_land.gd)
 ## walls you cannot walk through (outpost buildings): Rect2 in x, z
 var solids: Array[Rect2] = []
+var _sg := {}                     # 8 m square -> the solids in it (solid_at: asked for every step of every way round, 12-30)
+var _sg_n := 0
+const SG := 8.0
 var thin := 1.0             # Grigor 12-25 "does it need to be that thick?": groves and glades instead of one wall (link fthin=0 = old)
 var trees_n := 0            # forest trees placed (for before/after counts)
 var _grove: FastNoiseLite = null
@@ -898,6 +901,22 @@ func _cave(Y: Callable) -> void:
 
 
 ## the cave's own walk test (local metres from the slot mouth, y north): on its floor, or outside the butte
+func solid_at(x: float, z: float) -> bool:
+	while _sg_n < solids.size():                # (only ever added to)
+		var r := solids[_sg_n]
+		_sg_n += 1
+		for i in range(floori(r.position.x / SG), floori(r.end.x / SG) + 1):
+			for j in range(floori(r.position.y / SG), floori(r.end.y / SG) + 1):
+				_sg.get_or_add(Vector2i(i, j), []).append(r)
+	var l = _sg.get(Vector2i(floori(x / SG), floori(z / SG)))
+	if l != null:
+		var p := Vector2(x, z)
+		for r: Rect2 in l:
+			if r.has_point(p):
+				return true
+	return false
+
+
 func cave_walkable(wx: float, wz: float) -> bool:
 	if cave.is_empty():
 		return true
@@ -1070,6 +1089,8 @@ static func _body_d(x: float, y: float, body: Array, r: float) -> float:
 ## Building pieces are placed at their footprint centre; doors face south (the camera), as in the town planner.
 func _halden(lamps: Array, Y: Callable) -> void:
 	solids.clear()
+	_sg.clear()
+	_sg_n = 0
 	doors.clear()
 	inside.clear()
 	var B := [

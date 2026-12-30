@@ -301,6 +301,7 @@ float px_sun_np(vec3 wp, vec3 n, vec2 frag) {
 // anything standing in the height buffer gets less sky light, the way real ambient occlusion pools at wall feet,
 // under the parked ship, round rocks and crates. 8 taps of the buffer at art-pixel rate. 1 = open, down to ~0.35.
 float px_contact_ao(vec3 p) {
+	vec2 dir = vec2(0.92490906, 0.38018842);      // 0.39 rad
 	if (hf_mode < 0.5) {
 		return 1.0;
 	}
@@ -310,9 +311,9 @@ float px_contact_ao(vec3 p) {
 	}
 	float occ = 0.0;
 	for (int i = 0; i < 8; i++) {
-		float a = float(i) * 0.7854 + 0.39;
-		float rad = (i % 2 == 0) ? 1.1 : 2.6;
-		vec2 q = p.xz + vec2(cos(a), sin(a)) * rad;
+		float rad = (i & 1) == 0 ? 1.1 : 2.6;
+		vec2 q = p.xz + dir * rad;
+		dir = vec2(dir.x - dir.y, dir.x + dir.y) * 0.70710678;      // an eighth of a turn on
 		float h = hf_dec(texture(hf_top, (q - hf_rect.xy) / hf_rect.z).rg);
 		occ += clamp((h - p.y - 0.2) / (rad * 1.3), 0.0, 1.0);
 	}

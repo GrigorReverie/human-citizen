@@ -22,6 +22,17 @@ float dust(vec3 p) {
 	if (front - p.z < -32.0 || h > topm * 1.35) {
 		return 0.0;
 	}
+	if (front - p.z > 110.0) {
+		// 12-30: well behind the wall only the low blowing dust is left, and the wall's own shape no longer matters: the
+		// same numbers for 4 reads instead of 13, and none at all above the dust
+		if (h > topm * 0.56) {
+			return 0.0;
+		}
+		float b0 = n3(vec3(p.x, p.y - st * 1.1, p.z - st * 7.0) / 70.0);
+		float top0 = topm * 0.42 * (0.72 + 0.6 * b0);
+		float gust0 = smoothstep(0.28, 0.74, nz(vec2(p.x / 38.0, (p.z - st * 15.0) / 120.0) + p.y * 0.01));
+		return smoothstep(top0, top0 * 0.55, h) * (0.012 + 0.034 * gust0);
+	}
 	float s = edge(p.xz);
 	vec3 q = vec3(p.x, p.y - st * 1.1, p.z - st * 7.0) / 70.0;
 	float b = n3(q);
@@ -89,6 +100,9 @@ void fragment() {
 		vec3 o = vec3(p.x, h0, p.z);
 		for (int i = 0; i < N; i++) {
 			vec3 q = o + back * (float(i) + j) * dt;
+			if (keep < 0.004 || q.y > topm * 0.56 && front - q.z > 110.0 && front - (o.z + back.z * len) > 110.0) {
+				break;                        // nothing more to see: solid already, or above the low dust
+			}
 			float d = dust(q);
 			if (d > 0.0) {
 				float lk = 1.0 - 0.75 * lee * smoothstep(7.0, 1.5, q.y - h0) * smoothstep(6.0, 2.0, h0);

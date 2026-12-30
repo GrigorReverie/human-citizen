@@ -481,7 +481,8 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 	if (ss_ship.w < 1.5) {
 		occ = max(occ, ssv);
 	}
-	for (int i = 0; i < 8; i++) {
+	bool caps = max(max(max(cap0.w, cap1.w), max(cap2.w, cap3.w)), max(max(cap4.w, cap5.w), max(cap6.w, cap7.w))) > 0.0;
+	for (int i = 0; caps && i < 8; i++) {
 		occ = max(occ, cap_shadow(wp, i < 4 ? pick4(i, cap0, cap1, cap2, cap3) : pick4(i - 4, cap4, cap5, cap6, cap7)));
 	}
 	if (people > 0.5) {

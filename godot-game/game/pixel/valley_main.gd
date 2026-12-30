@@ -143,6 +143,7 @@ func _ready() -> void:
 	pshadows.name = "PeopleShadows"
 	pshadows.on = opts.get("ppsh", "1") != "0"
 	CaptainSprite.pp_on = pshadows.on
+	CaptainSprite.lean = opts.get("crowd", "1") != "0"      # link crowd=0: every person fully worked out each frame (before 12-30)
 	add_child(pshadows)
 	if opts.get("shadows", "1") == "0":
 		hf.set_mode("off")
@@ -986,9 +987,8 @@ func land_blocked(at: Vector2) -> String:
 			p.y = ground.height_at(p.x, p.z)
 			lo = minf(lo, p.y)
 			hi = maxf(hi, p.y)
-			for r in scatter.solids:
-				if r.has_point(Vector2(p.x, p.z)):
-					return "something in the way"
+			if scatter.solid_at(p.x, p.z):
+				return "something in the way"
 			if play != null and play.props != null:
 				# her belly clears small stones and her gear straddles them: only big rocks and machines stop her
 				for e in play.props.near(Vector2(p.x, p.z), 8.0):
@@ -1795,17 +1795,17 @@ func _solid(p: Vector3) -> bool:
 		return true
 	if not scatter.cave_walkable(p.x, p.z):
 		return true
-	for r in scatter.solids:
-		if r.has_point(Vector2(p.x, p.z)):
-			return true
+	if scatter.solid_at(p.x, p.z):
+		return true
 	if rover and not rover.aboard and rover.has_method("blocks") and rover.blocks(p):
 		return true
 	if play != null and play.props != null and play.props.blocks(p, "drive" if (rover != null and rover._checking) else "walk"):
 		return true                       # rocks, trunks and cacti (pixel/play/v3_props.gd)
-	var spots := [["brask_wreck", Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y)], ["brask_wreck", land.dune_wreck()]]
-	if _parked:
-		spots.append([sk.pic, _ship_at])
-	for sp in spots:
+	for n in 3:                       # the two wrecks and the parked ship: only the one that is close
+		var hull: Vector3 = Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y) if n == 0 else land.dune_wreck() if n == 1 else _ship_at
+		if absf(p.x - hull.x) > 60.0 or absf(p.z - hull.z) > 60.0 or n == 2 and not _parked:
+			continue
+		var sp := ["brask_wreck" if n < 2 else sk.pic, hull]
 		var zn := in_ship(p) if sp[0] == sk.pic else ""
 		if zn == "ramp" and not ramp_open:
 			return true                   # the ramp's up: her stern is shut
@@ -1885,6 +1885,8 @@ func low_aspect() -> float:
 
 func _process(delta: float) -> void:
 	_handover(delta)
+	if _walker != null:
+		_walker.tick()
 	_keys()
 	_ramp_tick(delta)
 	_pose_tick(delta)
