@@ -5,7 +5,9 @@ extends MultiMeshInstance3D
 ## the rustle of steps and for hiding in it.
 
 const S := 0.5                      # metres between tufts
-const MOST := 15000                 # tufts at most (a phone held upright at the widest view on foot needs about 9,000)
+const MOST := 36000                 # tufts at most: a phone held upright needs about 9,000 on foot and 33,000 at the widest
+                                    # view the grass is drawn in (96 m), so the grass never ends inside the picture
+const HARD := 130.0                 # past this view (flying) the grass sinks away even while it is in the picture
 const FADE := Vector2(72.0, 96.0)   # the view's height (m) over which the grass sinks into the painted ground
 ## a phone that can't keep up (under 25 pictures a second for 4 s with grass in the picture) stops drawing the grass in
 ## wide views first, then keeps it only close by; the painted grass is always there underneath
@@ -26,6 +28,9 @@ var _any: PackedByteArray           # 16 m blocks: 1 where any grass grows, 0 no
 var _any_w := 0
 var _any_h := 0
 var _seen_t := 0.0                  # time since grass was last in or near the picture
+var _show := -1.0                   # how much grass is drawn: changed only while no grass is in or near the picture
+var _held_t := 0.0                  # how long a slower phone's thinning has waited for the grass to leave the picture
+var _forcing := false               # that wait ran out: the grass thins in the picture after all
 var pop_old := false                # link grasspop=1: the old sparse look-around (grass could switch on inside the picture)
 
 
@@ -78,11 +83,35 @@ func _card(rows: int) -> Mesh:
 
 ## focus = the ground point in the middle of the picture, view = metres of screen height, aspect = width / height
 func follow(focus: Vector2, view: float, aspect: float, busy: bool) -> void:
-	_fade = _fade.lerp(FADES[ease_off], 0.05)
-	var show := 1.0 - smoothstep(_fade.x, _fade.y, view)
 	var near := _any_near_old(focus, view) if pop_old else _any_near(focus, view, aspect)
 	if near:
 		_seen_t = 0.0
+	var show := 0.0
+	if pop_old:
+		_fade = _fade.lerp(FADES[ease_off], 0.05)
+		show = 1.0 - smoothstep(_fade.x, _fade.y, view)
+	else:
+		# Grigor 12-30 (driving, view 71 m): "It should draw offscreen as I approach it and go away offscreen too".
+		# How much grass is drawn changes only while none is in or near the picture; flying high it sinks away anyway,
+		# and a phone that keeps struggling gets its thinning after 10 s even in a meadow
+		if _fade != FADES[ease_off] and near:
+			_held_t += get_process_delta_time()
+			if _held_t > 10.0:
+				_forcing = true
+		var hold := near and _show >= 0.0 and view < HARD and not _forcing
+		if not hold:
+			_fade = FADES[ease_off]
+			_held_t = 0.0
+		var want := 1.0 - smoothstep(_fade.x, _fade.y, view)
+		if view >= HARD:
+			want = minf(want, 1.0 - smoothstep(HARD, HARD + 30.0, view))
+		if not hold:
+			_show = want if (_show < 0.0 or not near) else move_toward(_show, want, 0.02)
+		elif want > _show:
+			_show = move_toward(_show, want, 0.02)      # (zoomed in from far: it grows back, it never thins in the picture)
+		if _forcing and is_equal_approx(_show, want):
+			_forcing = false
+		show = _show
 	# (kept on for a moment after the last grass leaves: no switching on and off along a patch's edge)
 	visible = show > 0.01 and not busy and (near or _seen_t < 1.5)
 	if not visible:
@@ -92,8 +121,8 @@ func follow(focus: Vector2, view: float, aspect: float, busy: bool) -> void:
 		multimesh.mesh = card
 	# the view's footprint on the ground: its height is stretched by the 55 degree look down; a margin for tall tufts
 	# below the picture's edge and for land higher or lower than the focus
-	var d := view / 0.5736 + 10.0
-	var w := view * aspect + 3.0
+	var d := view / 0.5736 + (10.0 if pop_old else 24.0)     # (land lower than the focus shows farther ground)
+	var w := view * aspect + (3.0 if pop_old else 6.0)
 	w = minf(w, MOST * S * S / d)
 	var n := Vector2i(int(ceil(w / S / 8.0)) * 8, int(ceil(d / S / 8.0)) * 8)      # (steps of 8: the pinch doesn't resize it every frame)
 	while n.x * n.y > MOST:
@@ -147,7 +176,7 @@ func _block(bx: int, by: int) -> bool:
 ## is there any grass in the picture or just past its edges? (over bare sand the draw is left out). Every 16 m block
 ## over the picture's whole footprint on the ground, plus 16 m of margin, so grass is drawn before it comes into view
 func _any_near(f: Vector2, view: float, aspect: float) -> bool:
-	var half := Vector2(view * aspect, view / 0.5736 + 10.0) * 0.5
+	var half := Vector2(view * aspect + 6.0, view / 0.5736 + 24.0) * 0.5
 	var r := half.length() + 16.0
 	var lo := Vector2i(((f - Vector2(r, r) - Vector2(ValleyMap.X0, ValleyMap.Z0)) / 16.0).floor())
 	var hi := Vector2i(((f + Vector2(r, r) - Vector2(ValleyMap.X0, ValleyMap.Z0)) / 16.0).floor())

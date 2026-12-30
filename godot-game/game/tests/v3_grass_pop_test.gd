@@ -69,6 +69,39 @@ func _init() -> void:
 	var us := float(Time.get_ticks_usec() - t) / 2000.0
 	print("  look-around %.1f us a frame" % us)
 	_ok(us < 200.0, "look-around stays cheap")
+	# the rover's view breathing 55..90 m in a meadow: the grass in the picture never thins, and it never ends inside
+	# the picture sideways (upright)
+	var mead := Vector2.ZERO
+	var best := 0.0
+	for j in range(10, m.get_height() - 10, 4):
+		for i in range(10, m.get_width() - 10, 4):
+			var v := m.get_pixel(i, j).r
+			if v > best:
+				best = v
+				mead = Vector2(ValleyMap.X0, ValleyMap.Z0) + Vector2(i, j) * 4.0
+	g.multimesh = MultiMesh.new()
+	g.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	g.multimesh.instance_count = LongGrass.MOST
+	g.mat = ShaderMaterial.new()
+	g._near = QuadMesh.new()
+	g._wide = QuadMesh.new()
+	g.multimesh.mesh = g._near
+	var low := 1.0
+	var cut := 0
+	for k in 600:
+		var v := 72.0 + 18.0 * sin(k * 0.05)
+		g.follow(mead + Vector2(k * 0.2, 0.0), v, 393.0 / 852.0, false)
+		low = minf(low, g.mat.get_shader_parameter("show"))
+		if float(g.mat.get_shader_parameter("reach")) < 1.0e5:
+			cut += 1
+	print("  meadow, view 54..90 m: least grass drawn %.2f, frames cut sideways %d" % [low, cut])
+	_ok(low > 0.99, "the grass in the picture never thins while the view breathes")
+	_ok(cut == 0, "the grass never ends inside the picture sideways")
+	# out of the grass and back: the wide view's fade happens where no grass is near
+	g.follow(Vector2(ValleyMap.X0 + 5.0, ValleyMap.Z0 + 5.0) - Vector2(400, 400), 90.0, 0.46, false)
+	print("  away from grass at 90 m: %.2f" % g._show)
+	_ok(g._show < 0.3, "away from the grass the wide view thins it, out of sight")
+	g.multimesh = null
 	g.free()
 	print("DONE fails=%d" % fails)
 	quit()
