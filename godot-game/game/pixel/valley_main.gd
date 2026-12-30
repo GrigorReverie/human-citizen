@@ -1058,8 +1058,9 @@ func land_blocked(at: Vector2) -> String:
 			p.y = ground.height_at(p.x, p.z)
 			lo = minf(lo, p.y)
 			hi = maxf(hi, p.y)
-			if scatter.solid_at(p.x, p.z):
-				return "something in the way"
+			for r in scatter.solids:
+				if r.has_point(Vector2(p.x, p.z)):
+					return "something in the way"
 			if play != null and play.props != null:
 				# her belly clears small stones and her gear straddles them: only big rocks and machines stop her
 				for e in play.props.near(Vector2(p.x, p.z), 8.0):
@@ -1877,8 +1878,9 @@ func _solid(p: Vector3) -> bool:
 func _solid_still(p: Vector3) -> bool:
 	if land.past_edge(p):
 		return true
-	if scatter.solid_at(p.x, p.z):
-		return true
+	for r in scatter.solids:
+		if r.has_point(Vector2(p.x, p.z)):
+			return true
 	if play != null and play.props != null and play.props.blocks(p, "drive" if (rover != null and rover._checking) else "walk"):
 		return true                       # rocks, trunks and cacti (pixel/play/v3_props.gd)
 	return _solid_shapes(p)
