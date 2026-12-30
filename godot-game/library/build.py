@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""The library list: every item, kit, module, build and recipe the game has.
+  python3 build.py            checks names.txt against the piece files and writes library.json
+  python3 build.py page OUT   also writes the picture catalog (a phone page) into the folder OUT
+Items come from the piece files the game itself loads, so a new piece shows up here by itself (add its name to names.txt).
+Modules are written by hand in modules.txt; builds and recipes in the two tables below."""
+import json, os, sys
+from collections import Counter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GAME = os.path.join(HERE, "..", "game")
+PIECES = ["pixel/atlas/pieces.json", "pixel/atlas/blender_pieces.json", "pixel/atlas/trees_pieces.json",
+          "pixel/camp/camp_pieces.json", "pixel/town/town_pieces.json", "pixel/ships/mule_pieces.json"]
+
+# kit id -> [name, id prefixes, what it is for]
+KITS = {
+    "town": ["Town buildings", ["town"], "Homes, shops and the things between them"],
+    "market": ["Market", ["mkt"], "Stalls, goods and awnings"],
+    "street": ["Street and yard", ["st", "yd"], "What people leave outside"],
+    "farm": ["Farm and animals", ["farm", "pen"], "Food, fences and pens"],
+    "pad": ["Landing area", ["pad", "pd2"], "Everything round a ship on the ground"],
+    "power": ["Power and water", ["inf"], "Masts, tanks, pumps and pipes"],
+    "guard": ["Guards and barriers", ["sec"], "Checkpoints and cover"],
+    "vehicles": ["Parked vehicles", ["veh"], "Set dressing you can hide behind"],
+    "rovercamp": ["Rover camp", ["rc"], "Folds out of the rover"],
+    "camp": ["Simple camp", ["cmp", "for", "camp", "lamp"], "Tents, fires and packs"],
+    "wreck": ["Wrecks", ["wreck", "scrap", "rusty"], "Crashed ships and their scattered parts"],
+    "ruin": ["Ruins and relics", ["ruin", "ruined", "rel"], "What older people left behind"],
+    "trail": ["Signs and trails", ["sign", "trl"], "Marks that show a way"],
+    "cave": ["Cave", ["cav"], "Old mine gear and cave finds"],
+    "desert": ["Desert land", ["dsr", "nat", "gnd", "bones", "cairn"], "Dry plants, bones and sandstone"],
+    "canyon": ["Canyon land", ["cny", "geo"], "Cliffs, arches and steam"],
+    "salt": ["Salt flats", ["sf"], "Crust, crystals and pools"],
+    "creek": ["Creek", ["ck", "crk", "reeds"], "Banks, reeds and wet stones"],
+    "forest": ["Forest", ["fn", "wd", "spruce", "pine", "birch", "fern", "moss", "mossy", "meadow", "clover", "root"], "Trees, logs and undergrowth"],
+    "mule": ["The Mule", ["mule"], "Your small ship, in parts"],
+}
+LAND = "desert"      # an unlisted natural piece belongs here
+# id, name, what it is made of (module ids), the picture (file, atlas or json, rect), what is missing for it to be a real build
+BUILDS = [
+    ["outrider", "Outrider", ["drive", "turret", "lower", "mast", "seats", "paint", "camp"], "Turret, lowering and mast become parts any vehicle can carry"],
+    ["burro", "Burro", ["drive", "mast", "seats", "paint"], "Could borrow the Outrider's lowering"],
+    ["mule", "Mule", ["flight", "shipkind", "shipsys", "shipinside", "autoland", "paint", "repair"], "Already the model for the next ship"],
+    ["brask", "Brask", ["flight", "shipkind", "autoland", "paint", "repair"], "Needs its own list of ship systems"],
+    ["captain", "The captain", ["walk", "body", "gear", "pack", "fight", "talk", "scan"], "About ninety moves and four outfits"],
+    ["crew", "Your crew", ["walk", "body", "squad", "roles", "fight", "talk"], "Seven people, each with their own look"],
+    ["resident", "A townsperson", ["clothes", "townsfolk", "routines", "talk"], "Twelve outfits so far, next they get lives of their own"],
+]
+# id, name, state (now = generated already, next = being built, later), what it makes
+RECIPES = [
+    ["wild", "Stretch of land", "now", "Regions, plants, rocks and trees from a number"],
+    ["town", "Town or camp", "next", "A place from its size, purpose and who runs it"],
+    ["job", "Job", "next", "Who asks, what is lost, where it is and what it pays"],
+    ["person", "Person", "next", "Name, work, home, clothes and daily life"],
+    ["vehicle", "Vehicle or ship", "later", "A body plus the abilities you pick"],
+    ["cave", "Cave", "later", "Rooms, drops, water and finds"],
+    ["biome", "Biome", "later", "Land, plants, weather, buildings and clothes in one pack"],
+    ["world", "World", "later", "A story turned into all of the above"],
+]
+
+
+def load():
+    names = dict(l.rstrip("\n").split("=", 1) for l in open(os.path.join(HERE, "names.txt")) if "=" in l and l[0] != "#")
+    items, atl = {}, {}
+    pre = {p: k for k, v in KITS.items() for p in v[1]}
+    for f in PIECES:
+        d = json.load(open(os.path.join(GAME, f)))
+        for a, v in d["atlases"].items():
+            atl[a] = v["col"].replace("res://", "")
+        for i, p in d["pieces"].items():
+            mpp = p.get("m_per_px", d.get("m_per_px", 0.06))
+            items[i] = {"name": names.get(i, ""), "kit": pre.get(i.split("_")[0], LAND if p["tech"] == "natural" else "town"), "kind": p["kind"],
+                        "biomes": p["biomes"], "tech": p["tech"], "uses": p["mechanics"], "wear": p["wear"],
+                        "wide_m": round(p["rect"][2] * mpp, 1), "tall_m": round(p.get("real_height_m", p.get("height_m", 0)), 1),
+                        "walk_in": bool(p.get("inside", {}).get("doors")) if isinstance(p.get("inside"), dict) else False,
+                        "file": f, "_a": p["atlas"], "_r": p["rect"], "_n": p["anchor"]}
+            for b in p["biomes"]:
+                if i.split("_")[0] not in pre and b in ("forest", "meadow") and "desert" not in p["biomes"]:
+                    items[i]["kit"] = "forest"
+    mods = []
+    for l in open(os.path.join(HERE, "modules.txt")):
+        if l[0] == "#" or "|" not in l:
+            continue
+        c = [x.strip() for x in l.split("|")]
+        assert len(c) == 8 and c[2] in ("ready", "work", "skip") and c[3] in ("v1", "v2", "v3"), l
+        mods.append(dict(zip(["id", "shelf", "state", "from", "name", "does", "todo", "files"], c)))
+    return names, items, atl, mods
+
+
+def main():
+    names, items, atl, mods = load()
+    miss = [i for i in items if not items[i]["name"]]
+    gone = [i for i in names if i not in items]
+    ids = [m["id"] for m in mods]
+    bad = [(b[0], x) for b in BUILDS for x in b[2] if x not in ids]
+    lost = [f for m in mods if m["from"] != "v1" for f in m["files"].split() if not os.path.exists(os.path.join(GAME, f))]
+    for t, l in (("no name in names.txt", miss), ("named but gone", gone), ("build uses unknown module", bad), ("module file missing", lost), ("same module twice", [i for i, n in Counter(ids).items() if n > 1])):
+        if l:
+            print("!!", t, l)
+    out = {"items": {i: {k: v for k, v in x.items() if k[0] != "_"} for i, x in sorted(items.items())},
+           "kits": {k: {"name": v[0], "about": v[2], "items": sorted(i for i in items if items[i]["kit"] == k)} for k, v in KITS.items()},
+           "modules": mods, "builds": [dict(zip(["id", "name", "modules", "note"], b)) for b in BUILDS],
+           "recipes": [dict(zip(["id", "name", "state", "makes"], r)) for r in RECIPES]}
+    json.dump(out, open(os.path.join(HERE, "library.json"), "w"), indent=0, ensure_ascii=False)
+    print(len(items), "items", len(KITS), "kits", len(mods), "modules", dict(Counter(m["state"] for m in mods)))
+    if len(sys.argv) > 2 and sys.argv[1] == "page":
+        import page
+        page.make(sys.argv[2], GAME, out, items, atl)
+    sys.exit(1 if miss or gone or bad or lost else 0)
+
+
+main()

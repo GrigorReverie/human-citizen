@@ -1,0 +1,9114 @@
+{
+"items": {
+"acacia": {
+"name": "Umbrella acacia",
+"kit": "desert",
+"kind": "tree",
+"biomes": [
+"desert",
+"scrub"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade"
+],
+"wear": "new",
+"wide_m": 7.4,
+"tall_m": 6.6,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"balanced_rock": {
+"name": "Balanced rock",
+"kit": "desert",
+"kind": "landmark",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"view"
+],
+"wear": "new",
+"wide_m": 19.0,
+"tall_m": 18.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"barrel_cactus": {
+"name": "Barrel cactus",
+"kit": "desert",
+"kind": "plant",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 1.0,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"berry_bush": {
+"name": "Berry bush",
+"kit": "forest",
+"kind": "plant",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"search",
+"forage"
+],
+"wear": "new",
+"wide_m": 1.6,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"birch": {
+"name": "Pale birch",
+"kit": "forest",
+"kind": "tree",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade",
+"sway"
+],
+"wear": "new",
+"wide_m": 6.2,
+"tall_m": 15.5,
+"walk_in": false,
+"file": "pixel/atlas/trees_pieces.json"
+},
+"bones": {
+"name": "Scattered bones",
+"kit": "desert",
+"kind": "debris",
+"biomes": [
+"desert"
+],
+"tech": "frontier",
+"uses": [
+"search",
+"trail"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"boulder_a": {
+"name": "Sandstone boulder",
+"kit": "desert",
+"kind": "rock",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 4.0,
+"tall_m": 3.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"boulder_banded": {
+"name": "Banded boulder",
+"kit": "desert",
+"kind": "rock",
+"biomes": [
+"desert",
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 3.6,
+"tall_m": 3.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"boulder_cracked": {
+"name": "Cracked boulder",
+"kit": "desert",
+"kind": "rock",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 3.6,
+"tall_m": 3.0,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"cairn": {
+"name": "Grey cairn",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"trail"
+],
+"wear": "worn",
+"wide_m": 1.8,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"camp_fire": {
+"name": "Camp fire",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "natural",
+"uses": [
+"light",
+"warm",
+"cook",
+"burn"
+],
+"wear": "new",
+"wide_m": 1.2,
+"tall_m": 0.4,
+"walk_in": false,
+"file": "pixel/atlas/blender_pieces.json"
+},
+"cav_cart": {
+"name": "Mine cart",
+"kit": "cave",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"salvage",
+"cave",
+"ruin"
+],
+"wear": "worn",
+"wide_m": 3.5,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cav_crystals": {
+"name": "Violet crystals",
+"kit": "cave",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"light",
+"loot",
+"cave"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cav_fungus": {
+"name": "Glowing fungus",
+"kit": "cave",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"light",
+"food",
+"cave"
+],
+"wear": "worn",
+"wide_m": 1.2,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cav_lantern": {
+"name": "Survey lantern",
+"kit": "cave",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"ruin",
+"cave"
+],
+"wear": "worn",
+"wide_m": 0.6,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cav_rockfall": {
+"name": "Rockfall",
+"kit": "cave",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"cave"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cav_scaffold": {
+"name": "Mine scaffold",
+"kit": "cave",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"climb",
+"cave",
+"ruin"
+],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 3.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cav_skeleton": {
+"name": "Old skeleton",
+"kit": "cave",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"cave"
+],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cav_stalag": {
+"name": "Stalagmites",
+"kit": "cave",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"cave"
+],
+"wear": "worn",
+"wide_m": 2.1,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ck_fishrack": {
+"name": "Fish drying rack",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"camp"
+],
+"wear": "worn",
+"wide_m": 1.6,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ck_hide": {
+"name": "Reed hide",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"hunt"
+],
+"wear": "worn",
+"wide_m": 2.1,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ck_jar": {
+"name": "Sunken jar",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ck_netpost": {
+"name": "Net post",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ck_raft": {
+"name": "Reed raft",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"travel",
+"water"
+],
+"wear": "worn",
+"wide_m": 3.2,
+"tall_m": 0.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ck_stickdam": {
+"name": "Stick dam",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"fuel"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ck_washing": {
+"name": "Washing stones",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"life",
+"water"
+],
+"wear": "worn",
+"wide_m": 1.9,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ck_weir": {
+"name": "Fish weir",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"water"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cliff_chunk": {
+"name": "Cliff chunk",
+"kit": "desert",
+"kind": "landmark",
+"biomes": [
+"desert",
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"climb"
+],
+"wear": "new",
+"wide_m": 28.0,
+"tall_m": 26.0,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"clover": {
+"name": "Clover patch",
+"kit": "forest",
+"kind": "plant",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 1.6,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"cmp_beacon": {
+"name": "Signal beacon",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"light",
+"camp",
+"signal"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cmp_case": {
+"name": "Open field case",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"loot",
+"camp"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cmp_chair": {
+"name": "Camp chair",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"rest",
+"camp"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cmp_lantern": {
+"name": "Hanging lantern",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"light",
+"camp"
+],
+"wear": "worn",
+"wide_m": 0.4,
+"tall_m": 2.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cmp_solar": {
+"name": "Folding solar panel",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"power",
+"camp"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cmp_stove": {
+"name": "Camp stove",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"light",
+"camp"
+],
+"wear": "worn",
+"wide_m": 0.5,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cmp_tarp": {
+"name": "Tarp roof",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"shade",
+"camp"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cmp_tent": {
+"name": "Dome tent",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"rest",
+"shelter",
+"camp"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cny_fallslab": {
+"name": "Fallen slab",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover"
+],
+"wear": "worn",
+"wide_m": 4.9,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cny_ladder": {
+"name": "Rock with a ladder",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"climb"
+],
+"wear": "worn",
+"wide_m": 4.8,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cny_nestpillar": {
+"name": "Nest pillar",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"wild"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 3.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cny_panel": {
+"name": "Carved rock panel",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"lore"
+],
+"wear": "worn",
+"wide_m": 4.9,
+"tall_m": 2.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cny_seep": {
+"name": "Rock seep",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"clue"
+],
+"wear": "worn",
+"wide_m": 4.6,
+"tall_m": 2.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cny_shelter": {
+"name": "Rock shelter",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"camp",
+"clue"
+],
+"wear": "worn",
+"wide_m": 6.7,
+"tall_m": 3.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cny_talusfan": {
+"name": "Loose rock fan",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover"
+],
+"wear": "worn",
+"wide_m": 5.4,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"cny_window": {
+"name": "Rock window",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark"
+],
+"wear": "worn",
+"wide_m": 4.1,
+"tall_m": 3.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"crate": {
+"name": "Old crate",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover_low",
+"push",
+"search"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"crater": {
+"name": "Impact crater",
+"kit": "desert",
+"kind": "ground",
+"biomes": [
+"desert",
+"moon"
+],
+"tech": "natural",
+"uses": [
+"dip"
+],
+"wear": "new",
+"wide_m": 60.0,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"crk_drift": {
+"name": "Drift pile",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"fuel"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"crk_intake": {
+"name": "Water intake pump",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"use"
+],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"crk_jetty": {
+"name": "Jetty",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"walk",
+"water"
+],
+"wear": "worn",
+"wide_m": 6.1,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"crk_posts": {
+"name": "Depth posts",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"clue"
+],
+"wear": "worn",
+"wide_m": 2.1,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"crk_rack": {
+"name": "Hide rack",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food"
+],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"crk_skiff": {
+"name": "Covered skiff",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"water"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"crk_stones": {
+"name": "Stepping stones",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"walk",
+"water"
+],
+"wear": "worn",
+"wide_m": 5.3,
+"tall_m": 0.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"crk_trap": {
+"name": "Fish trap",
+"kit": "creek",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"water"
+],
+"wear": "worn",
+"wide_m": 1.2,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"dead_shrub": {
+"name": "Dead shrub",
+"kit": "desert",
+"kind": "plant",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"burn"
+],
+"wear": "new",
+"wide_m": 1.6,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"dead_tree": {
+"name": "Dead tree",
+"kit": "desert",
+"kind": "tree",
+"biomes": [
+"desert",
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"burn"
+],
+"wear": "new",
+"wide_m": 5.1,
+"tall_m": 6.5,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"dry_grass": {
+"name": "Dry grass",
+"kit": "desert",
+"kind": "plant",
+"biomes": [
+"desert",
+"scrub"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend"
+],
+"wear": "new",
+"wide_m": 1.1,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"dsr_agave": {
+"name": "Flowering agave",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"plant",
+"food"
+],
+"wear": "worn",
+"wide_m": 1.6,
+"tall_m": 2.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"dsr_brittle": {
+"name": "Brittlebush",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"plant",
+"hide"
+],
+"wear": "worn",
+"wide_m": 1.1,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"dsr_cholla": {
+"name": "Cholla cactus",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"plant",
+"spines"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 1.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"dsr_marigold": {
+"name": "Desert marigold",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"plant"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"dsr_ocotillo": {
+"name": "Ocotillo",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"plant",
+"cover"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 3.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"dsr_wash": {
+"name": "Dry wash bed",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ground",
+"trail"
+],
+"wear": "worn",
+"wide_m": 4.9,
+"tall_m": 0.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"dsr_willow": {
+"name": "Desert willow",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"tree",
+"shade"
+],
+"wear": "worn",
+"wide_m": 3.1,
+"tall_m": 5.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"dsr_yuccatree": {
+"name": "Yucca tree",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"tree",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 1.9,
+"tall_m": 4.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"farm_bales": {
+"name": "Hay bales",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"cover",
+"town"
+],
+"wear": "worn",
+"wide_m": 3.5,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"farm_compost": {
+"name": "Compost bays",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town"
+],
+"wear": "worn",
+"wide_m": 3.2,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"farm_hydro": {
+"name": "Grow table",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"town"
+],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"farm_rows": {
+"name": "Shaded crop rows",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"town"
+],
+"wear": "worn",
+"wide_m": 7.6,
+"tall_m": 2.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"farm_scare": {
+"name": "Bird scarer",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 3.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"farm_silo": {
+"name": "Silo",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"storage",
+"climb",
+"town"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 5.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"farm_tank": {
+"name": "Farm water tank",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"town"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 2.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"farm_windpump": {
+"name": "Wind pump",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"town"
+],
+"wear": "worn",
+"wide_m": 4.0,
+"tall_m": 7.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"fence": {
+"name": "Wooden fence",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"town",
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover_low"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 2.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"fern": {
+"name": "Fern",
+"kit": "forest",
+"kind": "plant",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend"
+],
+"wear": "new",
+"wide_m": 1.3,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"flat_rock": {
+"name": "Flat rock",
+"kit": "desert",
+"kind": "rock",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"cover_low",
+"sit"
+],
+"wear": "new",
+"wide_m": 4.0,
+"tall_m": 2.4,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"fn_burrow": {
+"name": "Earth burrow",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"animal"
+],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"fn_erratic": {
+"name": "Lone glacier boulder",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"landmark",
+"climb"
+],
+"wear": "worn",
+"wide_m": 5.5,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"fn_fallen": {
+"name": "Fallen giant",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"climb",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 8.9,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"fn_ferns": {
+"name": "Fern bank",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"hide"
+],
+"wear": "worn",
+"wide_m": 4.1,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"fn_nest": {
+"name": "Nest stump",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"animal"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 3.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"fn_rootarch": {
+"name": "Tree on a rock",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark",
+"cover"
+],
+"wear": "worn",
+"wide_m": 4.3,
+"tall_m": 5.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"fn_snag": {
+"name": "Broken trunk",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 7.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"fn_spring": {
+"name": "Forest spring",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"use"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"for_bridge": {
+"name": "Footbridge",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"crossing",
+"walk"
+],
+"wear": "worn",
+"wide_m": 5.6,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"for_bridge_ns": {
+"name": "Footbridge, arched",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"crossing",
+"walk"
+],
+"wear": "worn",
+"wide_m": 10.1,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"for_leanto": {
+"name": "Lean-to",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"rest",
+"shelter"
+],
+"wear": "worn",
+"wide_m": 3.7,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"for_logbench": {
+"name": "Log seats round a fire",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"rest",
+"people"
+],
+"wear": "worn",
+"wide_m": 4.0,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"for_marker": {
+"name": "Trail marker",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"trail"
+],
+"wear": "worn",
+"wide_m": 0.4,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"for_shrooms": {
+"name": "Mushroom ring",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"light"
+],
+"wear": "worn",
+"wide_m": 2.6,
+"tall_m": 0.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"for_stand": {
+"name": "Hunting stand",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"climb",
+"lookout"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 7.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"for_stump": {
+"name": "Chopping stump",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover"
+],
+"wear": "worn",
+"wide_m": 2.3,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"for_woodpile": {
+"name": "Wood pile",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"fuel"
+],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"geo_geode": {
+"name": "Open geode",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"loot",
+"clue"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"geo_mushroom": {
+"name": "Mushroom rock",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.7,
+"tall_m": 3.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"geo_pavement": {
+"name": "Desert pavement",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ground"
+],
+"wear": "worn",
+"wide_m": 4.4,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"geo_petrlog": {
+"name": "Petrified log",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"lore",
+"cover"
+],
+"wear": "worn",
+"wide_m": 4.5,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"geo_split": {
+"name": "Split boulder",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 1.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"geo_tafoni": {
+"name": "Honeycomb rock",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"wild"
+],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 2.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"geo_ventifacts": {
+"name": "Wind-cut stones",
+"kit": "canyon",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ground"
+],
+"wear": "worn",
+"wide_m": 4.0,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"gnd_driftwood": {
+"name": "Driftwood",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"fuel",
+"ground"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"gnd_firering": {
+"name": "Old fire ring",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"clue"
+],
+"wear": "worn",
+"wide_m": 1.5,
+"tall_m": 0.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"gnd_mud": {
+"name": "Cracked mud",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ground"
+],
+"wear": "worn",
+"wide_m": 3.9,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"gnd_paving": {
+"name": "Broken paving",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ruin",
+"ground"
+],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"gnd_pebbles": {
+"name": "Pebbles",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ground"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"gnd_pods": {
+"name": "Seed pods",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"ground"
+],
+"wear": "worn",
+"wide_m": 2.3,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"gnd_rubbish": {
+"name": "Rubbish",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"ground"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 0.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"gnd_salt": {
+"name": "Salt crust",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ground",
+"loot"
+],
+"wear": "worn",
+"wide_m": 3.7,
+"tall_m": 0.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"granite_boulder": {
+"name": "Granite boulder",
+"kit": "forest",
+"kind": "rock",
+"biomes": [
+"forest",
+"cold"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 3.2,
+"tall_m": 2.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"gravel_patch": {
+"name": "Gravel patch",
+"kit": "forest",
+"kind": "ground",
+"biomes": [
+"forest",
+"any"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 4.0,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"hoodoo": {
+"name": "Stone chimney",
+"kit": "desert",
+"kind": "rock",
+"biomes": [
+"canyon",
+"desert"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"climb"
+],
+"wear": "new",
+"wide_m": 5.7,
+"tall_m": 8.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"inf_cache": {
+"name": "Supply hut",
+"kit": "power",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"loot",
+"use",
+"light"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"inf_milestone": {
+"name": "Milestone",
+"kit": "power",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"trail",
+"light"
+],
+"wear": "worn",
+"wide_m": 0.4,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"inf_pipeline": {
+"name": "Pipeline",
+"kit": "power",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"trail"
+],
+"wear": "worn",
+"wide_m": 7.4,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"inf_relay": {
+"name": "Relay mast",
+"kit": "power",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"signal",
+"landmark",
+"light"
+],
+"wear": "worn",
+"wide_m": 5.1,
+"tall_m": 7.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"inf_sensor": {
+"name": "Ground sensor",
+"kit": "power",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"inf_stakes": {
+"name": "Survey stakes",
+"kit": "power",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"trail",
+"clue"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"inf_turbine": {
+"name": "Wind turbine",
+"kit": "power",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"power",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 6.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"inf_weather": {
+"name": "Weather station",
+"kit": "power",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"use"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 3.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"lamp_post": {
+"name": "Lantern post",
+"kit": "camp",
+"kind": "prop",
+"biomes": [
+"town",
+"any"
+],
+"tech": "frontier",
+"uses": [
+"light"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 4.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"meadow_flowers": {
+"name": "Meadow flowers",
+"kit": "forest",
+"kind": "plant",
+"biomes": [
+"meadow",
+"forest"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend",
+"pick"
+],
+"wear": "new",
+"wide_m": 0.6,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/atlas/blender_pieces.json"
+},
+"meadow_grass_a": {
+"name": "Meadow grass, short",
+"kit": "forest",
+"kind": "plant",
+"biomes": [
+"meadow",
+"forest",
+"creek"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend",
+"hide_small"
+],
+"wear": "new",
+"wide_m": 0.6,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/atlas/blender_pieces.json"
+},
+"meadow_grass_b": {
+"name": "Meadow grass, round",
+"kit": "forest",
+"kind": "plant",
+"biomes": [
+"meadow",
+"forest",
+"creek"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend",
+"hide_small"
+],
+"wear": "new",
+"wide_m": 0.6,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/atlas/blender_pieces.json"
+},
+"meadow_grass_c": {
+"name": "Meadow grass, sparse",
+"kit": "forest",
+"kind": "plant",
+"biomes": [
+"meadow",
+"forest",
+"creek"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend",
+"hide_small"
+],
+"wear": "new",
+"wide_m": 0.6,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/atlas/blender_pieces.json"
+},
+"mesa_butte": {
+"name": "Butte",
+"kit": "desert",
+"kind": "landmark",
+"biomes": [
+"desert",
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"climb",
+"view"
+],
+"wear": "new",
+"wide_m": 58.0,
+"tall_m": 55.4,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_awning": {
+"name": "Awning stall",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"shade",
+"town"
+],
+"wear": "worn",
+"wide_m": 3.8,
+"tall_m": 2.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"mkt_barrels": {
+"name": "Row of barrels",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"cover",
+"town"
+],
+"wear": "worn",
+"wide_m": 2.6,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"mkt_batteries": {
+"name": "Battery pile",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_bench": {
+"name": "Plank bench",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"sit"
+],
+"wear": "worn",
+"wide_m": 1.6,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_boots": {
+"name": "Boots for sale",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_bread_basket": {
+"name": "Bread basket",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"food"
+],
+"wear": "worn",
+"wide_m": 0.7,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_cable_coil": {
+"name": "Cable coil",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_cloth_stack": {
+"name": "Folded cloth",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.7,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_crate_fruit": {
+"name": "Fruit crate",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"search",
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_crate_greens": {
+"name": "Greens crate",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"search",
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_crate_roots": {
+"name": "Roots crate",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"search",
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_fish_tray": {
+"name": "Fish tray",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"food"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_foodcart": {
+"name": "Food cart",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"town"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 2.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"mkt_generator": {
+"name": "Small generator",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"power",
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_grill": {
+"name": "Street grill",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"light",
+"town"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"mkt_hand_cart": {
+"name": "Hand cart",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"push",
+"cover_low"
+],
+"wear": "worn",
+"wide_m": 1.5,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_helmets_box": {
+"name": "Box of helmets",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"search",
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_jars": {
+"name": "Clay jars",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"break"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_lanterns": {
+"name": "String of lanterns",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"light",
+"town"
+],
+"wear": "worn",
+"wide_m": 5.8,
+"tall_m": 3.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"mkt_laundry": {
+"name": "Laundry line",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"life",
+"town"
+],
+"wear": "worn",
+"wide_m": 3.9,
+"tall_m": 2.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"mkt_meat_rack": {
+"name": "Meat rack",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"food"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_notice": {
+"name": "Notice board",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"jobs",
+"clue",
+"town"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"mkt_pallets_tarp": {
+"name": "Tarped pallet",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"search"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 3.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_parts_tray": {
+"name": "Parts tray",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_pot_burner": {
+"name": "Pot on a burner",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"cook",
+"food"
+],
+"wear": "worn",
+"wide_m": 0.5,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_potted_plant": {
+"name": "Potted plant",
+"kit": "market",
+"kind": "plant",
+"biomes": [
+"town",
+"market"
+],
+"tech": "natural",
+"uses": [
+"sway"
+],
+"wear": "new",
+"wide_m": 0.5,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_radio": {
+"name": "Field radio",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"listen"
+],
+"wear": "worn",
+"wide_m": 0.6,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_rugs": {
+"name": "Rolled rugs",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade"
+],
+"wear": "worn",
+"wide_m": 1.5,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_sack_grain": {
+"name": "Grain sack",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"search",
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.7,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_sack_spice": {
+"name": "Spice sack",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"search",
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.6,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_sacks_stack": {
+"name": "Stack of sacks",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"cover_low",
+"trade"
+],
+"wear": "worn",
+"wide_m": 1.1,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_shade_seats": {
+"name": "Shaded seats",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"sit",
+"shade"
+],
+"wear": "worn",
+"wide_m": 3.8,
+"tall_m": 4.6,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_spice_tray": {
+"name": "Spice tray",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_stall_bare": {
+"name": "Bare stall",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"sit",
+"cover_low"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 3.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_stall_butcher": {
+"name": "Butcher's stall",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"food",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 3.6,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_stall_clothes": {
+"name": "Clothes stall",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.2,
+"tall_m": 4.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_stall_food": {
+"name": "Food stall",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"food",
+"cook",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 3.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_stall_fruit": {
+"name": "Fruit stall",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"food",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_stall_repair": {
+"name": "Repair stall",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"repair",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.2,
+"tall_m": 3.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_stall_rugs": {
+"name": "Rug stall",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.2,
+"tall_m": 3.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_stall_spice": {
+"name": "Spice stall",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"food",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 4.2,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_stall_tools": {
+"name": "Tool stall",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"salvage",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.2,
+"tall_m": 3.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_stall_water": {
+"name": "Water stall",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"water",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.6,
+"tall_m": 4.2,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_stool": {
+"name": "Folding stool",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"sit"
+],
+"wear": "worn",
+"wide_m": 0.4,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_table_cups": {
+"name": "Table with cups",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"sit",
+"food"
+],
+"wear": "worn",
+"wide_m": 0.7,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_tarpstack": {
+"name": "Strapped goods",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"salvage",
+"town"
+],
+"wear": "worn",
+"wide_m": 2.7,
+"tall_m": 1.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"mkt_toolbox": {
+"name": "Toolbox",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"search",
+"trade"
+],
+"wear": "worn",
+"wide_m": 0.6,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_water_drum": {
+"name": "Water drum",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"cover_low"
+],
+"wear": "worn",
+"wide_m": 0.5,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_water_jug": {
+"name": "Water jug",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"water"
+],
+"wear": "worn",
+"wide_m": 0.6,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mkt_work_lamp": {
+"name": "Work lamp",
+"kit": "market",
+"kind": "prop",
+"biomes": [
+"town",
+"market"
+],
+"tech": "frontier",
+"uses": [
+"light"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"moss_mound": {
+"name": "Moss mound",
+"kit": "forest",
+"kind": "plant",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 2.0,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mossy_boulder": {
+"name": "Mossy boulder",
+"kit": "forest",
+"kind": "rock",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"climb"
+],
+"wear": "new",
+"wide_m": 4.2,
+"tall_m": 2.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mossy_log": {
+"name": "Mossy log",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"cover_low",
+"vault"
+],
+"wear": "worn",
+"wide_m": 5.0,
+"tall_m": 3.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"mule_landed": {
+"name": "Mule, ramp down",
+"kit": "mule",
+"kind": "ship",
+"biomes": [
+"any"
+],
+"tech": "industrial",
+"uses": [
+"board",
+"cover"
+],
+"wear": "worn",
+"wide_m": 14.8,
+"tall_m": 6.5,
+"walk_in": false,
+"file": "pixel/ships/mule_pieces.json"
+},
+"mule_landed_cut": {
+"name": "Mule, inside",
+"kit": "mule",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "industrial",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 14.8,
+"tall_m": 6.5,
+"walk_in": false,
+"file": "pixel/ships/mule_pieces.json"
+},
+"mule_pods1": {
+"name": "Mule, pods turning",
+"kit": "mule",
+"kind": "ship",
+"biomes": [
+"any"
+],
+"tech": "industrial",
+"uses": [
+"board",
+"cover"
+],
+"wear": "worn",
+"wide_m": 14.5,
+"tall_m": 6.5,
+"walk_in": false,
+"file": "pixel/ships/mule_pieces.json"
+},
+"mule_pods2": {
+"name": "Mule, pods down",
+"kit": "mule",
+"kind": "ship",
+"biomes": [
+"any"
+],
+"tech": "industrial",
+"uses": [
+"board",
+"cover"
+],
+"wear": "worn",
+"wide_m": 14.0,
+"tall_m": 6.5,
+"walk_in": false,
+"file": "pixel/ships/mule_pieces.json"
+},
+"mule_ramp1": {
+"name": "Mule, ramp closing",
+"kit": "mule",
+"kind": "ship",
+"biomes": [
+"any"
+],
+"tech": "industrial",
+"uses": [
+"board",
+"cover"
+],
+"wear": "worn",
+"wide_m": 14.8,
+"tall_m": 6.5,
+"walk_in": false,
+"file": "pixel/ships/mule_pieces.json"
+},
+"mule_ramp2": {
+"name": "Mule, ramp nearly shut",
+"kit": "mule",
+"kind": "ship",
+"biomes": [
+"any"
+],
+"tech": "industrial",
+"uses": [
+"board",
+"cover"
+],
+"wear": "worn",
+"wide_m": 14.8,
+"tall_m": 6.5,
+"walk_in": false,
+"file": "pixel/ships/mule_pieces.json"
+},
+"mule_shut": {
+"name": "Mule, shut",
+"kit": "mule",
+"kind": "ship",
+"biomes": [
+"any"
+],
+"tech": "industrial",
+"uses": [
+"board",
+"cover"
+],
+"wear": "worn",
+"wide_m": 14.8,
+"tall_m": 6.5,
+"walk_in": false,
+"file": "pixel/ships/mule_pieces.json"
+},
+"mule_shut_cut": {
+"name": "Mule, inside, ramp shut",
+"kit": "mule",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "industrial",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 14.8,
+"tall_m": 6.5,
+"walk_in": false,
+"file": "pixel/ships/mule_pieces.json"
+},
+"nat_arch": {
+"name": "Natural arch",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark",
+"cover"
+],
+"wear": "worn",
+"wide_m": 5.5,
+"tall_m": 4.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"nat_balanced": {
+"name": "Balanced stone",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark",
+"climb"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 4.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"nat_barrelcacti": {
+"name": "Cactus group",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"plant",
+"cactus",
+"water"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"nat_bones": {
+"name": "Animal skeleton",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"trail",
+"story"
+],
+"wear": "worn",
+"wide_m": 2.1,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"nat_boulders": {
+"name": "Round boulders",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.7,
+"tall_m": 2.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"nat_cairn": {
+"name": "Red-topped cairn",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"trail",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"nat_dead": {
+"name": "Bleached tree",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"tree",
+"birds"
+],
+"wear": "worn",
+"wide_m": 3.7,
+"tall_m": 3.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"nat_hoodoo": {
+"name": "Capped chimney",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark",
+"cover",
+"climb"
+],
+"wear": "worn",
+"wide_m": 5.8,
+"tall_m": 5.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"nat_saltbush": {
+"name": "Saltbush",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"plant",
+"brush"
+],
+"wear": "worn",
+"wide_m": 1.9,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"nat_slabs": {
+"name": "Leaning slabs",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover"
+],
+"wear": "worn",
+"wide_m": 4.8,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"nat_spike": {
+"name": "Spike tree",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"tree"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 3.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"nat_whips": {
+"name": "Red whip plant",
+"kit": "desert",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"plant"
+],
+"wear": "worn",
+"wide_m": 1.6,
+"tall_m": 3.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"overhang_cave": {
+"name": "Rock overhang",
+"kit": "desert",
+"kind": "landmark",
+"biomes": [
+"desert",
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"walk_in",
+"shelter"
+],
+"wear": "new",
+"wide_m": 40.0,
+"tall_m": 34.7,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"pad_beacons": {
+"name": "Pad lights",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"light",
+"pad"
+],
+"wear": "worn",
+"wide_m": 1.8,
+"tall_m": 0.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pad_crane": {
+"name": "Pad crane",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cargo",
+"pad"
+],
+"wear": "worn",
+"wide_m": 3.9,
+"tall_m": 4.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pad_gpu": {
+"name": "Ground power unit",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"power",
+"cover",
+"pad"
+],
+"wear": "worn",
+"wide_m": 3.2,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pad_jack": {
+"name": "Loaded pallet jack",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cargo",
+"pad"
+],
+"wear": "worn",
+"wide_m": 2.1,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pad_netting": {
+"name": "Netted cargo",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cargo",
+"pad"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pad_reel": {
+"name": "Hose reel",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"fuel",
+"pad"
+],
+"wear": "worn",
+"wide_m": 4.0,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pad_stairs": {
+"name": "Boarding stairs",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"climb",
+"pad"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 3.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pad_toolchest": {
+"name": "Tool chest",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"repair",
+"pad"
+],
+"wear": "worn",
+"wide_m": 1.6,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pampas": {
+"name": "Pampas grass",
+"kit": "desert",
+"kind": "plant",
+"biomes": [
+"desert",
+"shore"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend"
+],
+"wear": "new",
+"wide_m": 1.6,
+"tall_m": 2.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"pd2_bowser": {
+"name": "Fuel trailer, white",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"fuel",
+"pad",
+"cover"
+],
+"wear": "worn",
+"wide_m": 4.4,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pd2_compressor": {
+"name": "Compressor",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"repair",
+"pad"
+],
+"wear": "worn",
+"wide_m": 1.9,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pd2_drums": {
+"name": "Drum pallet",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"fuel",
+"pad",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.7,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pd2_firecart": {
+"name": "Fire cart",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"pad",
+"safety"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pd2_pallets": {
+"name": "Cargo pallets",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cargo",
+"pad"
+],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 1.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pd2_scaffold": {
+"name": "Work scaffold",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"repair",
+"pad",
+"climb"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 5.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pd2_water": {
+"name": "Water trailer",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"pad"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 1.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pd2_windsock": {
+"name": "Windsock",
+"kit": "pad",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"pad",
+"landmark",
+"weather"
+],
+"wear": "worn",
+"wide_m": 4.0,
+"tall_m": 6.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pen_feedrack": {
+"name": "Feed rack",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"farm",
+"food"
+],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pen_gate": {
+"name": "Pen gate",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"farm"
+],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pen_hiderack": {
+"name": "Hide stretcher",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"farm",
+"craft"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 1.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pen_lick": {
+"name": "Salt lick",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"farm",
+"wild"
+],
+"wear": "worn",
+"wide_m": 0.7,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pen_rails": {
+"name": "Pen rails",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"farm",
+"cover"
+],
+"wear": "worn",
+"wide_m": 5.8,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pen_railstack": {
+"name": "Stacked rails",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"farm",
+"salvage"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pen_shade": {
+"name": "Animal shade",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"farm",
+"camp"
+],
+"wear": "worn",
+"wide_m": 5.6,
+"tall_m": 2.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pen_trough": {
+"name": "Long trough",
+"kit": "farm",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"farm",
+"water"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"pine": {
+"name": "Tessaly pine",
+"kit": "forest",
+"kind": "tree",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade",
+"sway"
+],
+"wear": "new",
+"wide_m": 7.7,
+"tall_m": 21.5,
+"walk_in": false,
+"file": "pixel/atlas/trees_pieces.json"
+},
+"pine_litter": {
+"name": "Pine litter",
+"kit": "forest",
+"kind": "ground",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"burn"
+],
+"wear": "new",
+"wide_m": 1.7,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"prickly_pear": {
+"name": "Prickly pear",
+"kit": "desert",
+"kind": "plant",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 1.5,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"rc_bank": {
+"name": "Charging station",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"power",
+"light"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_bench": {
+"name": "Work bench",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"repair",
+"light"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_bivy0": {
+"name": "Small tent, packed",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"shelter"
+],
+"wear": "worn",
+"wide_m": 2.7,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_bivy1": {
+"name": "Small tent, half up",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"shelter"
+],
+"wear": "worn",
+"wide_m": 3.9,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_bivy2": {
+"name": "Small tent",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"shelter",
+"rest"
+],
+"wear": "worn",
+"wide_m": 4.4,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_boxes": {
+"name": "Camp boxes",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"loot"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_bundle": {
+"name": "Tent bundle",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp"
+],
+"wear": "worn",
+"wide_m": 1.1,
+"tall_m": 0.3,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_case": {
+"name": "Ration case",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"loot"
+],
+"wear": "worn",
+"wide_m": 1.2,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_cook": {
+"name": "Cooking tripod",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"food"
+],
+"wear": "worn",
+"wide_m": 1.2,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_lantern": {
+"name": "Standing lantern",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"light"
+],
+"wear": "worn",
+"wide_m": 0.5,
+"tall_m": 1.9,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_line": {
+"name": "Washing line",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp"
+],
+"wear": "worn",
+"wide_m": 3.2,
+"tall_m": 1.8,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_mast1": {
+"name": "Mast, stage 1",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"light",
+"scan"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 2.3,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_mast2": {
+"name": "Mast, stage 2",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"light",
+"scan"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 3.4,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_mast3": {
+"name": "Mast, stage 3",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"light",
+"scan"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 4.5,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_mast4": {
+"name": "Mast, full height",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"light",
+"scan"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 5.6,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_scope": {
+"name": "Telescope",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"scan"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_sleep0": {
+"name": "Sleeper, green",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"rest"
+],
+"wear": "worn",
+"wide_m": 1.8,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_sleep1": {
+"name": "Sleeper, red",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"rest"
+],
+"wear": "worn",
+"wide_m": 1.8,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_sleep2": {
+"name": "Sleeper, blue",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"rest"
+],
+"wear": "worn",
+"wide_m": 1.8,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_sleep3": {
+"name": "Sleeper, ochre",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"rest"
+],
+"wear": "worn",
+"wide_m": 1.8,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_sleep4": {
+"name": "Sleeper, violet",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"rest"
+],
+"wear": "worn",
+"wide_m": 1.8,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_solar0": {
+"name": "Solar wing, packed",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"power"
+],
+"wear": "worn",
+"wide_m": 1.2,
+"tall_m": 0.3,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_solar1": {
+"name": "Solar wing, half open",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"power"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_solar2": {
+"name": "Solar wing",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"power"
+],
+"wear": "worn",
+"wide_m": 3.8,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_squad0": {
+"name": "Squad tent, packed",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"shelter"
+],
+"wear": "worn",
+"wide_m": 9.5,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_squad1": {
+"name": "Squad tent, half up",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"shelter"
+],
+"wear": "worn",
+"wide_m": 10.4,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_squad2": {
+"name": "Squad tent",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"shelter",
+"rest"
+],
+"wear": "worn",
+"wide_m": 11.4,
+"tall_m": 3.4,
+"walk_in": true,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_squad2_cut": {
+"name": "Squad tent, inside",
+"kit": "rovercamp",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 9.4,
+"tall_m": 3.4,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_stool": {
+"name": "Camp stool",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"rest"
+],
+"wear": "worn",
+"wide_m": 0.7,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_table": {
+"name": "Map table",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"rest"
+],
+"wear": "worn",
+"wide_m": 1.5,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_tent0": {
+"name": "Tent, packed",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"shelter"
+],
+"wear": "worn",
+"wide_m": 4.9,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_tent1": {
+"name": "Tent, half up",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"shelter"
+],
+"wear": "worn",
+"wide_m": 6.2,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"rc_tent2": {
+"name": "Tent",
+"kit": "rovercamp",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"shelter",
+"rest"
+],
+"wear": "worn",
+"wide_m": 6.7,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/camp/camp_pieces.json"
+},
+"red_stump_rock": {
+"name": "Red stump rock",
+"kit": "desert",
+"kind": "rock",
+"biomes": [
+"canyon",
+"desert"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 4.5,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"reeds_a": {
+"name": "Reeds",
+"kit": "creek",
+"kind": "plant",
+"biomes": [
+"creek",
+"shore"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend",
+"hide",
+"water_edge"
+],
+"wear": "new",
+"wide_m": 0.6,
+"tall_m": 1.8,
+"walk_in": false,
+"file": "pixel/atlas/blender_pieces.json"
+},
+"reeds_b": {
+"name": "Reeds, thick",
+"kit": "creek",
+"kind": "plant",
+"biomes": [
+"creek",
+"shore"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend",
+"hide",
+"water_edge"
+],
+"wear": "new",
+"wide_m": 1.0,
+"tall_m": 1.8,
+"walk_in": false,
+"file": "pixel/atlas/blender_pieces.json"
+},
+"rel_axle": {
+"name": "Buried axle",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"rel_condenser": {
+"name": "Old condenser",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"salvage",
+"lore"
+],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 2.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"rel_graves": {
+"name": "First-wave graves",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"lore",
+"clue"
+],
+"wear": "worn",
+"wide_m": 3.7,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"rel_hatch": {
+"name": "Buried hatch",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"lore",
+"clue"
+],
+"wear": "worn",
+"wide_m": 4.2,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"rel_marker": {
+"name": "Stone monument",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"lore",
+"clue"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 2.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"rel_mast": {
+"name": "Fallen panel mast",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"lore"
+],
+"wear": "worn",
+"wide_m": 6.8,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"rel_pylon": {
+"name": "Relic pylon",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"lore",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 2.6,
+"tall_m": 4.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"rel_ring": {
+"name": "Buried ring",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"lore",
+"cover",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 5.8,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"rock_arch": {
+"name": "Rock arch",
+"kit": "desert",
+"kind": "landmark",
+"biomes": [
+"desert",
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"walk_under",
+"view"
+],
+"wear": "new",
+"wide_m": 42.0,
+"tall_m": 29.3,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"rock_cleft": {
+"name": "Cleft rock",
+"kit": "desert",
+"kind": "rock",
+"biomes": [
+"desert",
+"canyon"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"hide"
+],
+"wear": "new",
+"wide_m": 3.6,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"rock_cluster": {
+"name": "Rock cluster",
+"kit": "desert",
+"kind": "rock",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 4.0,
+"tall_m": 3.4,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"root_patch": {
+"name": "Root patch",
+"kit": "forest",
+"kind": "ground",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [],
+"wear": "new",
+"wide_m": 4.0,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"rubble_pile": {
+"name": "Rubble pile",
+"kit": "desert",
+"kind": "rock",
+"biomes": [
+"canyon",
+"desert"
+],
+"tech": "natural",
+"uses": [
+"mine"
+],
+"wear": "new",
+"wide_m": 3.2,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"ruin_columns": {
+"name": "Fallen columns",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"ruin"
+],
+"wear": "worn",
+"wide_m": 5.1,
+"tall_m": 3.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ruin_dome": {
+"name": "Broken dome",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ruin",
+"shelter",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 9.1,
+"tall_m": 3.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ruin_door": {
+"name": "Old doorway",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ruin",
+"clue"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 3.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ruin_plate": {
+"name": "Glyph plate",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"light",
+"ruin"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ruin_pylon": {
+"name": "Leaning pylon",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ruin",
+"landmark",
+"climb"
+],
+"wear": "worn",
+"wide_m": 3.1,
+"tall_m": 9.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ruin_stairs": {
+"name": "Stairs into the sand",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ruin",
+"dig",
+"clue"
+],
+"wear": "worn",
+"wide_m": 3.6,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ruin_tank": {
+"name": "Buried tank",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"salvage",
+"ruin"
+],
+"wear": "worn",
+"wide_m": 6.4,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ruin_wall": {
+"name": "Ruined wall",
+"kit": "ruin",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"ruin",
+"clue"
+],
+"wear": "worn",
+"wide_m": 6.5,
+"tall_m": 2.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"ruined_arch": {
+"name": "Ruined arch",
+"kit": "ruin",
+"kind": "landmark",
+"biomes": [
+"forest",
+"ruins"
+],
+"tech": "natural",
+"uses": [
+"walk_under",
+"ruins"
+],
+"wear": "new",
+"wide_m": 4.7,
+"tall_m": 5.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"rusty_pipe": {
+"name": "Rusty pipe",
+"kit": "wreck",
+"kind": "debris",
+"biomes": [
+"desert",
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"trail"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 2.0,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"sage_bush": {
+"name": "Sage bush",
+"kit": "desert",
+"kind": "plant",
+"biomes": [
+"desert",
+"scrub"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"search"
+],
+"wear": "new",
+"wide_m": 1.4,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"saguaro": {
+"name": "Tall cactus",
+"kit": "desert",
+"kind": "plant",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"cover"
+],
+"wear": "new",
+"wide_m": 3.8,
+"tall_m": 7.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"scrap_sheet": {
+"name": "Scrap sheet",
+"kit": "wreck",
+"kind": "debris",
+"biomes": [
+"desert",
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"trail"
+],
+"wear": "worn",
+"wide_m": 2.6,
+"tall_m": 1.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"sec_barrier": {
+"name": "Concrete barrier",
+"kit": "guard",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"town"
+],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sec_dronedock": {
+"name": "Drone dock",
+"kit": "guard",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"scan",
+"town"
+],
+"wear": "worn",
+"wide_m": 1.9,
+"tall_m": 1.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sec_fence": {
+"name": "Wire fence",
+"kit": "guard",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town"
+],
+"wear": "worn",
+"wide_m": 5.7,
+"tall_m": 2.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sec_gate": {
+"name": "Gate and guard hut",
+"kit": "guard",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town"
+],
+"wear": "worn",
+"wide_m": 7.3,
+"tall_m": 2.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sec_sandbags": {
+"name": "Sandbags",
+"kit": "guard",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"town",
+"camp"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sec_spotmast": {
+"name": "Searchlight mast",
+"kit": "guard",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"light",
+"town"
+],
+"wear": "worn",
+"wide_m": 2.1,
+"tall_m": 7.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sec_warnsign": {
+"name": "Warning sign",
+"kit": "guard",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"town"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 1.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sec_watchtower": {
+"name": "Watchtower",
+"kit": "guard",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"climb",
+"lookout",
+"town"
+],
+"wear": "worn",
+"wide_m": 4.5,
+"tall_m": 6.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sf_blocks": {
+"name": "Salt blocks",
+"kit": "salt",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"salvage"
+],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sf_pans": {
+"name": "Salt pans",
+"kit": "salt",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"trade",
+"water"
+],
+"wear": "worn",
+"wide_m": 3.2,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sf_pillar": {
+"name": "Salt pillar",
+"kit": "salt",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 2.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sf_rake": {
+"name": "Salt heap and rake",
+"kit": "salt",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"trade"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sf_ridges": {
+"name": "Salt ridges",
+"kit": "salt",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ground"
+],
+"wear": "worn",
+"wide_m": 3.5,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sf_shade": {
+"name": "Salt worker's shade",
+"kit": "salt",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sf_sled": {
+"name": "Salt sled",
+"kit": "salt",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"travel",
+"trade"
+],
+"wear": "worn",
+"wide_m": 2.3,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sf_survey": {
+"name": "Survey flag",
+"kit": "salt",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"lore",
+"clue",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 3.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"shelf_stump": {
+"name": "Stump with shelf fungus",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"sit",
+"search"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"sign_burrows": {
+"name": "Small burrows",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"wild"
+],
+"wear": "worn",
+"wide_m": 1.5,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sign_cactusnest": {
+"name": "Cactus nest",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"wild"
+],
+"wear": "worn",
+"wide_m": 0.8,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sign_carapace": {
+"name": "Empty shell",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"salvage",
+"wild"
+],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 0.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sign_den": {
+"name": "Den",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"cover",
+"wild"
+],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sign_eggs": {
+"name": "Nest of eggs",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"food",
+"wild"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sign_mound": {
+"name": "Insect mound",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"cover",
+"wild"
+],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 2.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sign_skull": {
+"name": "Horned skull",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"wild"
+],
+"wear": "worn",
+"wide_m": 2.1,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"sign_wallow": {
+"name": "Dust wallow",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"wild"
+],
+"wear": "worn",
+"wide_m": 4.2,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"slab_low": {
+"name": "Low slab",
+"kit": "desert",
+"kind": "rock",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"cover_low",
+"sit"
+],
+"wear": "new",
+"wide_m": 4.4,
+"tall_m": 2.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"slab_stack": {
+"name": "Stacked slabs",
+"kit": "forest",
+"kind": "rock",
+"biomes": [
+"forest",
+"cold"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"climb"
+],
+"wear": "new",
+"wide_m": 4.2,
+"tall_m": 2.8,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"split_rock": {
+"name": "Split rock",
+"kit": "desert",
+"kind": "rock",
+"biomes": [
+"canyon",
+"desert"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"hide"
+],
+"wear": "new",
+"wide_m": 3.4,
+"tall_m": 3.1,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"spruce": {
+"name": "Spruce",
+"kit": "forest",
+"kind": "tree",
+"biomes": [
+"forest"
+],
+"tech": "natural",
+"uses": [
+"cover",
+"shade",
+"sway"
+],
+"wear": "new",
+"wide_m": 8.2,
+"tall_m": 19.5,
+"walk_in": false,
+"file": "pixel/atlas/trees_pieces.json"
+},
+"st_bench": {
+"name": "Street bench",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"seat",
+"town"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"st_bikes": {
+"name": "Bike shelter",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 2.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"st_bins": {
+"name": "Bins",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"town"
+],
+"wear": "worn",
+"wide_m": 1.5,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"st_booth": {
+"name": "Call booth",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"talk",
+"town"
+],
+"wear": "worn",
+"wide_m": 1.1,
+"tall_m": 2.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"st_kiosk": {
+"name": "Info kiosk",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"map",
+"town"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 2.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"st_planter": {
+"name": "Planter",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"st_tap": {
+"name": "Street tap",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"town"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"st_tyres": {
+"name": "Stacked tyres",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"seat",
+"town"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"tall_grass_a": {
+"name": "Tall grass",
+"kit": "forest",
+"kind": "plant",
+"biomes": [
+"meadow",
+"creek"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend",
+"hide"
+],
+"wear": "new",
+"wide_m": 0.9,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/atlas/blender_pieces.json"
+},
+"tall_grass_b": {
+"name": "Tall grass, wide",
+"kit": "forest",
+"kind": "plant",
+"biomes": [
+"meadow",
+"creek"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend",
+"hide"
+],
+"wear": "new",
+"wide_m": 0.9,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/atlas/blender_pieces.json"
+},
+"town_barrels": {
+"name": "Fuel drums",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"fuel",
+"loot"
+],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_bowser": {
+"name": "Fuel trailer, red",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"fuel",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.1,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_cabin": {
+"name": "Cabin",
+"kit": "town",
+"kind": "building",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"building",
+"enter"
+],
+"wear": "worn",
+"wide_m": 14.9,
+"tall_m": 5.6,
+"walk_in": true,
+"file": "pixel/town/town_pieces.json"
+},
+"town_cabin_cut": {
+"name": "Cabin, inside",
+"kit": "town",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 14.9,
+"tall_m": 5.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_cantina": {
+"name": "Cantina",
+"kit": "town",
+"kind": "building",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"building",
+"enter"
+],
+"wear": "worn",
+"wide_m": 19.5,
+"tall_m": 5.4,
+"walk_in": true,
+"file": "pixel/town/town_pieces.json"
+},
+"town_cantina_cut": {
+"name": "Cantina, inside",
+"kit": "town",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 19.5,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_cart": {
+"name": "Garden cart",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cargo"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_cave": {
+"name": "Cave ledge and mouth",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark",
+"cave",
+"enter",
+"climb"
+],
+"wear": "worn",
+"wide_m": 14.5,
+"tall_m": 7.0,
+"walk_in": true,
+"file": "pixel/town/town_pieces.json"
+},
+"town_cave_cut": {
+"name": "Lowhollow, inside",
+"kit": "town",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 64.7,
+"tall_m": 14.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_cond": {
+"name": "Moisture condenser",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 3.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_conthome": {
+"name": "Container home",
+"kit": "town",
+"kind": "building",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"building",
+"enter"
+],
+"wear": "worn",
+"wide_m": 10.6,
+"tall_m": 3.3,
+"walk_in": true,
+"file": "pixel/town/town_pieces.json"
+},
+"town_conthome_cut": {
+"name": "Container home, inside",
+"kit": "town",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 10.6,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_crates": {
+"name": "Shipping crates",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"loot"
+],
+"wear": "worn",
+"wide_m": 4.6,
+"tall_m": 2.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_dish": {
+"name": "Comms dish",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark",
+"comms"
+],
+"wear": "worn",
+"wide_m": 4.9,
+"tall_m": 7.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_dome": {
+"name": "Clinic dome",
+"kit": "town",
+"kind": "building",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"building",
+"enter"
+],
+"wear": "worn",
+"wide_m": 11.0,
+"tall_m": 5.2,
+"walk_in": true,
+"file": "pixel/town/town_pieces.json"
+},
+"town_dome_cut": {
+"name": "Clinic, inside",
+"kit": "town",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 11.0,
+"tall_m": 5.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_drums": {
+"name": "Cable drums",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.1,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_garage": {
+"name": "Garage",
+"kit": "town",
+"kind": "building",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"building",
+"enter",
+"repair"
+],
+"wear": "worn",
+"wide_m": 16.3,
+"tall_m": 5.4,
+"walk_in": true,
+"file": "pixel/town/town_pieces.json"
+},
+"town_garage_cut": {
+"name": "Garage, inside",
+"kit": "town",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 16.2,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_gascyl": {
+"name": "Welding bottles",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"hazard"
+],
+"wear": "worn",
+"wide_m": 1.6,
+"tall_m": 1.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_genset": {
+"name": "Backup generator",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"power",
+"cover"
+],
+"wear": "worn",
+"wide_m": 2.3,
+"tall_m": 2.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_greenhouse": {
+"name": "Greenhouse",
+"kit": "town",
+"kind": "building",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"building",
+"enter",
+"food"
+],
+"wear": "worn",
+"wide_m": 11.8,
+"tall_m": 4.0,
+"walk_in": true,
+"file": "pixel/town/town_pieces.json"
+},
+"town_greenhouse_cut": {
+"name": "Greenhouse, inside",
+"kit": "town",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 11.8,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_hab": {
+"name": "Crew habitat",
+"kit": "town",
+"kind": "building",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"building",
+"enter"
+],
+"wear": "worn",
+"wide_m": 15.3,
+"tall_m": 4.8,
+"walk_in": true,
+"file": "pixel/town/town_pieces.json"
+},
+"town_hab_cut": {
+"name": "Crew habitat, inside",
+"kit": "town",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 15.1,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_junk": {
+"name": "Scrap heap",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"loot",
+"salvage"
+],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_lamp": {
+"name": "Street lamp",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"light"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 6.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_lockers": {
+"name": "Lockers",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"storage",
+"cover"
+],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_mast": {
+"name": "Comms mast",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 18.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_office": {
+"name": "Cargo office",
+"kit": "town",
+"kind": "building",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"building",
+"enter"
+],
+"wear": "worn",
+"wide_m": 13.1,
+"tall_m": 6.6,
+"walk_in": true,
+"file": "pixel/town/town_pieces.json"
+},
+"town_office_cut": {
+"name": "Cargo office, inside",
+"kit": "town",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 12.9,
+"tall_m": 6.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_pallet": {
+"name": "Goods pallet",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"loot",
+"cargo"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_power": {
+"name": "Power hut",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"power"
+],
+"wear": "worn",
+"wide_m": 8.5,
+"tall_m": 2.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_pump": {
+"name": "Fuel island",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"fuel"
+],
+"wear": "worn",
+"wide_m": 5.9,
+"tall_m": 3.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_shade": {
+"name": "Shaded card table",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"rest",
+"people"
+],
+"wear": "worn",
+"wide_m": 4.8,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_shed": {
+"name": "Open workshop",
+"kit": "town",
+"kind": "building",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"building",
+"enter",
+"cover"
+],
+"wear": "worn",
+"wide_m": 12.8,
+"tall_m": 4.8,
+"walk_in": true,
+"file": "pixel/town/town_pieces.json"
+},
+"town_shed_cut": {
+"name": "Workshop, inside",
+"kit": "town",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 12.0,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_sign": {
+"name": "Signpost",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"landmark",
+"light"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 3.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_solar": {
+"name": "Solar table",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"power"
+],
+"wear": "worn",
+"wide_m": 15.9,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_stall": {
+"name": "Market counter",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"shop",
+"cover"
+],
+"wear": "worn",
+"wide_m": 5.5,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_store": {
+"name": "General store",
+"kit": "town",
+"kind": "building",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"building",
+"enter"
+],
+"wear": "worn",
+"wide_m": 17.4,
+"tall_m": 4.4,
+"walk_in": true,
+"file": "pixel/town/town_pieces.json"
+},
+"town_store_cut": {
+"name": "General store, inside",
+"kit": "town",
+"kind": "interior",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 17.2,
+"tall_m": 4.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_tank": {
+"name": "Storage tank",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"climb",
+"cover"
+],
+"wear": "worn",
+"wide_m": 5.2,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_tower": {
+"name": "Control tower",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"climb",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 4.1,
+"tall_m": 9.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_trough": {
+"name": "Trough and pump",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water"
+],
+"wear": "worn",
+"wide_m": 3.2,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_washline": {
+"name": "Yard washing line",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"people"
+],
+"wear": "worn",
+"wide_m": 3.8,
+"tall_m": 2.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_watertower": {
+"name": "Water tower",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"landmark",
+"climb"
+],
+"wear": "worn",
+"wide_m": 5.5,
+"tall_m": 10.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"town_whip": {
+"name": "Whip aerial",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"comms",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 1.1,
+"tall_m": 6.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"trl_cache": {
+"name": "Marked cache",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"water",
+"loot"
+],
+"wear": "worn",
+"wide_m": 1.3,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"trl_cairn": {
+"name": "Flagged cairn",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"waymark",
+"clue"
+],
+"wear": "worn",
+"wide_m": 1.1,
+"tall_m": 1.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"trl_cart": {
+"name": "Broken cart",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"cover"
+],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"trl_distpost": {
+"name": "Distance post",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"waymark"
+],
+"wear": "worn",
+"wide_m": 0.6,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"trl_mirror": {
+"name": "Signal mirror",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"waymark",
+"signal"
+],
+"wear": "worn",
+"wide_m": 0.5,
+"tall_m": 2.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"trl_seat": {
+"name": "Rest seat",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"shade"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 1.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"trl_shrine": {
+"name": "Wayside shrine",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"lore",
+"clue",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 1.4,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"trl_tentring": {
+"name": "Old tent ring",
+"kit": "trail",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"clue"
+],
+"wear": "worn",
+"wide_m": 3.5,
+"tall_m": 0.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"tumbleweed": {
+"name": "Tumbleweed",
+"kit": "desert",
+"kind": "plant",
+"biomes": [
+"desert"
+],
+"tech": "natural",
+"uses": [
+"roll"
+],
+"wear": "new",
+"wide_m": 0.8,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"veh_bike": {
+"name": "Hover bike",
+"kit": "vehicles",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"vehicle"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"veh_carshell": {
+"name": "Car shell",
+"kit": "vehicles",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"salvage"
+],
+"wear": "worn",
+"wide_m": 3.9,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"veh_container": {
+"name": "Container",
+"kit": "vehicles",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"storage"
+],
+"wear": "worn",
+"wide_m": 5.9,
+"tall_m": 2.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"veh_containeropen": {
+"name": "Open container",
+"kit": "vehicles",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"storage",
+"light"
+],
+"wear": "worn",
+"wide_m": 5.9,
+"tall_m": 2.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"veh_loader": {
+"name": "Forklift",
+"kit": "vehicles",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"vehicle"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"veh_quad": {
+"name": "Quad bike",
+"kit": "vehicles",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"vehicle"
+],
+"wear": "worn",
+"wide_m": 2.1,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"veh_trailer": {
+"name": "Cargo trailer",
+"kit": "vehicles",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"vehicle",
+"loot"
+],
+"wear": "worn",
+"wide_m": 3.9,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"veh_truck": {
+"name": "Flatbed truck",
+"kit": "vehicles",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"vehicle"
+],
+"wear": "worn",
+"wide_m": 5.2,
+"tall_m": 2.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wd_antlers": {
+"name": "Shed antlers",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"loot",
+"wild"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 0.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wd_blind": {
+"name": "Hunter's blind",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"hunt",
+"camp"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 1.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wd_bramble": {
+"name": "Redcap bramble",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"food",
+"cover"
+],
+"wear": "worn",
+"wide_m": 1.8,
+"tall_m": 1.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wd_hollow": {
+"name": "Hollow trunk",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"wild",
+"landmark"
+],
+"wear": "worn",
+"wide_m": 2.7,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wd_logpile": {
+"name": "Log pile",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"fuel",
+"cover",
+"salvage"
+],
+"wear": "worn",
+"wide_m": 4.0,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wd_moss": {
+"name": "Moss carpet",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ground"
+],
+"wear": "worn",
+"wide_m": 4.0,
+"tall_m": 0.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wd_sawhorse": {
+"name": "Sawhorse",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"camp",
+"fuel"
+],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wd_stump": {
+"name": "Great stump",
+"kit": "forest",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"food"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 0.7,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wood_marker": {
+"name": "Wooden marker",
+"kit": "town",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"trail"
+],
+"wear": "worn",
+"wide_m": 0.9,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+},
+"wreck_canopy": {
+"name": "Torn canopy",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"clue"
+],
+"wear": "worn",
+"wide_m": 3.0,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_cargo": {
+"name": "Spilled cargo",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"loot",
+"salvage"
+],
+"wear": "worn",
+"wide_m": 5.6,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_drogue": {
+"name": "Drag parachute",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"clue",
+"shade"
+],
+"wear": "worn",
+"wide_m": 5.3,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_furrow": {
+"name": "Crash furrow",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"ground"
+],
+"wear": "worn",
+"wide_m": 6.9,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_loom": {
+"name": "Torn wiring",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_plates": {
+"name": "Hull plates",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"salvage"
+],
+"wear": "worn",
+"wide_m": 3.1,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_pod": {
+"name": "Engine pod wreck",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"salvage"
+],
+"wear": "worn",
+"wide_m": 5.6,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_rations": {
+"name": "Scattered rations",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"loot",
+"food"
+],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_recorder": {
+"name": "Flight recorder",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"light",
+"loot"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 0.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_scavtarp": {
+"name": "Scavenger's tarp",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"loot",
+"clue",
+"cover"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_scorch": {
+"name": "Scorched ground",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"ground"
+],
+"wear": "worn",
+"wide_m": 4.4,
+"tall_m": 0.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_seat": {
+"name": "Ejected seat",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue"
+],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_sos": {
+"name": "SOS in stones",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"clue",
+"lore"
+],
+"wear": "worn",
+"wide_m": 7.5,
+"tall_m": 0.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_strut": {
+"name": "Landing strut",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage"
+],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 2.6,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_tank": {
+"name": "Ruptured tank",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"salvage",
+"danger"
+],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"wreck_wing": {
+"name": "Broken wing",
+"kit": "wreck",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"cover",
+"shade",
+"salvage"
+],
+"wear": "worn",
+"wide_m": 5.5,
+"tall_m": 3.4,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"yd_barrels": {
+"name": "Rain barrels",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town",
+"water"
+],
+"wear": "worn",
+"wide_m": 2.1,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"yd_cooker": {
+"name": "Solar cooker",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town",
+"life"
+],
+"wear": "worn",
+"wide_m": 1.1,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"yd_coop": {
+"name": "Chicken coop",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town",
+"life",
+"food"
+],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"yd_dish": {
+"name": "Yard lamp",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town",
+"tech"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"yd_spools": {
+"name": "Spool table",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town",
+"salvage"
+],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"yd_swing": {
+"name": "Swing",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town",
+"life"
+],
+"wear": "worn",
+"wide_m": 2.5,
+"tall_m": 2.3,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"yd_tub": {
+"name": "Wash tub",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town",
+"life"
+],
+"wear": "worn",
+"wide_m": 1.5,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"yd_woodpile": {
+"name": "Covered wood pile",
+"kit": "street",
+"kind": "prop",
+"biomes": [
+"any"
+],
+"tech": "frontier",
+"uses": [
+"town",
+"fuel"
+],
+"wear": "worn",
+"wide_m": 2.6,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/town_pieces.json"
+},
+"yucca": {
+"name": "Yucca",
+"kit": "desert",
+"kind": "plant",
+"biomes": [
+"desert",
+"scrub"
+],
+"tech": "natural",
+"uses": [
+"sway",
+"bend"
+],
+"wear": "new",
+"wide_m": 1.2,
+"tall_m": 1.6,
+"walk_in": false,
+"file": "pixel/atlas/pieces.json"
+}
+},
+"kits": {
+"town": {
+"name": "Town buildings",
+"about": "Homes, shops and the things between them",
+"items": [
+"crate",
+"fence",
+"town_barrels",
+"town_bowser",
+"town_cabin",
+"town_cabin_cut",
+"town_cantina",
+"town_cantina_cut",
+"town_cart",
+"town_cave",
+"town_cave_cut",
+"town_cond",
+"town_conthome",
+"town_conthome_cut",
+"town_crates",
+"town_dish",
+"town_dome",
+"town_dome_cut",
+"town_drums",
+"town_garage",
+"town_garage_cut",
+"town_gascyl",
+"town_genset",
+"town_greenhouse",
+"town_greenhouse_cut",
+"town_hab",
+"town_hab_cut",
+"town_junk",
+"town_lamp",
+"town_lockers",
+"town_mast",
+"town_office",
+"town_office_cut",
+"town_pallet",
+"town_power",
+"town_pump",
+"town_shade",
+"town_shed",
+"town_shed_cut",
+"town_sign",
+"town_solar",
+"town_stall",
+"town_store",
+"town_store_cut",
+"town_tank",
+"town_tower",
+"town_trough",
+"town_washline",
+"town_watertower",
+"town_whip",
+"wood_marker"
+]
+},
+"market": {
+"name": "Market",
+"about": "Stalls, goods and awnings",
+"items": [
+"mkt_awning",
+"mkt_barrels",
+"mkt_batteries",
+"mkt_bench",
+"mkt_boots",
+"mkt_bread_basket",
+"mkt_cable_coil",
+"mkt_cloth_stack",
+"mkt_crate_fruit",
+"mkt_crate_greens",
+"mkt_crate_roots",
+"mkt_fish_tray",
+"mkt_foodcart",
+"mkt_generator",
+"mkt_grill",
+"mkt_hand_cart",
+"mkt_helmets_box",
+"mkt_jars",
+"mkt_lanterns",
+"mkt_laundry",
+"mkt_meat_rack",
+"mkt_notice",
+"mkt_pallets_tarp",
+"mkt_parts_tray",
+"mkt_pot_burner",
+"mkt_potted_plant",
+"mkt_radio",
+"mkt_rugs",
+"mkt_sack_grain",
+"mkt_sack_spice",
+"mkt_sacks_stack",
+"mkt_shade_seats",
+"mkt_spice_tray",
+"mkt_stall_bare",
+"mkt_stall_butcher",
+"mkt_stall_clothes",
+"mkt_stall_food",
+"mkt_stall_fruit",
+"mkt_stall_repair",
+"mkt_stall_rugs",
+"mkt_stall_spice",
+"mkt_stall_tools",
+"mkt_stall_water",
+"mkt_stool",
+"mkt_table_cups",
+"mkt_tarpstack",
+"mkt_toolbox",
+"mkt_water_drum",
+"mkt_water_jug",
+"mkt_work_lamp"
+]
+},
+"street": {
+"name": "Street and yard",
+"about": "What people leave outside",
+"items": [
+"st_bench",
+"st_bikes",
+"st_bins",
+"st_booth",
+"st_kiosk",
+"st_planter",
+"st_tap",
+"st_tyres",
+"yd_barrels",
+"yd_cooker",
+"yd_coop",
+"yd_dish",
+"yd_spools",
+"yd_swing",
+"yd_tub",
+"yd_woodpile"
+]
+},
+"farm": {
+"name": "Farm and animals",
+"about": "Food, fences and pens",
+"items": [
+"farm_bales",
+"farm_compost",
+"farm_hydro",
+"farm_rows",
+"farm_scare",
+"farm_silo",
+"farm_tank",
+"farm_windpump",
+"pen_feedrack",
+"pen_gate",
+"pen_hiderack",
+"pen_lick",
+"pen_rails",
+"pen_railstack",
+"pen_shade",
+"pen_trough"
+]
+},
+"pad": {
+"name": "Landing area",
+"about": "Everything round a ship on the ground",
+"items": [
+"pad_beacons",
+"pad_crane",
+"pad_gpu",
+"pad_jack",
+"pad_netting",
+"pad_reel",
+"pad_stairs",
+"pad_toolchest",
+"pd2_bowser",
+"pd2_compressor",
+"pd2_drums",
+"pd2_firecart",
+"pd2_pallets",
+"pd2_scaffold",
+"pd2_water",
+"pd2_windsock"
+]
+},
+"power": {
+"name": "Power and water",
+"about": "Masts, tanks, pumps and pipes",
+"items": [
+"inf_cache",
+"inf_milestone",
+"inf_pipeline",
+"inf_relay",
+"inf_sensor",
+"inf_stakes",
+"inf_turbine",
+"inf_weather"
+]
+},
+"guard": {
+"name": "Guards and barriers",
+"about": "Checkpoints and cover",
+"items": [
+"sec_barrier",
+"sec_dronedock",
+"sec_fence",
+"sec_gate",
+"sec_sandbags",
+"sec_spotmast",
+"sec_warnsign",
+"sec_watchtower"
+]
+},
+"vehicles": {
+"name": "Parked vehicles",
+"about": "Set dressing you can hide behind",
+"items": [
+"veh_bike",
+"veh_carshell",
+"veh_container",
+"veh_containeropen",
+"veh_loader",
+"veh_quad",
+"veh_trailer",
+"veh_truck"
+]
+},
+"rovercamp": {
+"name": "Rover camp",
+"about": "Folds out of the rover",
+"items": [
+"rc_bank",
+"rc_bench",
+"rc_bivy0",
+"rc_bivy1",
+"rc_bivy2",
+"rc_boxes",
+"rc_bundle",
+"rc_case",
+"rc_cook",
+"rc_lantern",
+"rc_line",
+"rc_mast1",
+"rc_mast2",
+"rc_mast3",
+"rc_mast4",
+"rc_scope",
+"rc_sleep0",
+"rc_sleep1",
+"rc_sleep2",
+"rc_sleep3",
+"rc_sleep4",
+"rc_solar0",
+"rc_solar1",
+"rc_solar2",
+"rc_squad0",
+"rc_squad1",
+"rc_squad2",
+"rc_squad2_cut",
+"rc_stool",
+"rc_table",
+"rc_tent0",
+"rc_tent1",
+"rc_tent2"
+]
+},
+"camp": {
+"name": "Simple camp",
+"about": "Tents, fires and packs",
+"items": [
+"camp_fire",
+"cmp_beacon",
+"cmp_case",
+"cmp_chair",
+"cmp_lantern",
+"cmp_solar",
+"cmp_stove",
+"cmp_tarp",
+"cmp_tent",
+"for_bridge",
+"for_bridge_ns",
+"for_leanto",
+"for_logbench",
+"for_marker",
+"for_shrooms",
+"for_stand",
+"for_stump",
+"for_woodpile",
+"lamp_post"
+]
+},
+"wreck": {
+"name": "Wrecks",
+"about": "Crashed ships and their scattered parts",
+"items": [
+"rusty_pipe",
+"scrap_sheet",
+"wreck_canopy",
+"wreck_cargo",
+"wreck_drogue",
+"wreck_furrow",
+"wreck_loom",
+"wreck_plates",
+"wreck_pod",
+"wreck_rations",
+"wreck_recorder",
+"wreck_scavtarp",
+"wreck_scorch",
+"wreck_seat",
+"wreck_sos",
+"wreck_strut",
+"wreck_tank",
+"wreck_wing"
+]
+},
+"ruin": {
+"name": "Ruins and relics",
+"about": "What older people left behind",
+"items": [
+"rel_axle",
+"rel_condenser",
+"rel_graves",
+"rel_hatch",
+"rel_marker",
+"rel_mast",
+"rel_pylon",
+"rel_ring",
+"ruin_columns",
+"ruin_dome",
+"ruin_door",
+"ruin_plate",
+"ruin_pylon",
+"ruin_stairs",
+"ruin_tank",
+"ruin_wall",
+"ruined_arch"
+]
+},
+"trail": {
+"name": "Signs and trails",
+"about": "Marks that show a way",
+"items": [
+"sign_burrows",
+"sign_cactusnest",
+"sign_carapace",
+"sign_den",
+"sign_eggs",
+"sign_mound",
+"sign_skull",
+"sign_wallow",
+"trl_cache",
+"trl_cairn",
+"trl_cart",
+"trl_distpost",
+"trl_mirror",
+"trl_seat",
+"trl_shrine",
+"trl_tentring"
+]
+},
+"cave": {
+"name": "Cave",
+"about": "Old mine gear and cave finds",
+"items": [
+"cav_cart",
+"cav_crystals",
+"cav_fungus",
+"cav_lantern",
+"cav_rockfall",
+"cav_scaffold",
+"cav_skeleton",
+"cav_stalag"
+]
+},
+"desert": {
+"name": "Desert land",
+"about": "Dry plants, bones and sandstone",
+"items": [
+"acacia",
+"balanced_rock",
+"barrel_cactus",
+"bones",
+"boulder_a",
+"boulder_banded",
+"boulder_cracked",
+"cairn",
+"cliff_chunk",
+"crater",
+"dead_shrub",
+"dead_tree",
+"dry_grass",
+"dsr_agave",
+"dsr_brittle",
+"dsr_cholla",
+"dsr_marigold",
+"dsr_ocotillo",
+"dsr_wash",
+"dsr_willow",
+"dsr_yuccatree",
+"flat_rock",
+"gnd_driftwood",
+"gnd_firering",
+"gnd_mud",
+"gnd_paving",
+"gnd_pebbles",
+"gnd_pods",
+"gnd_rubbish",
+"gnd_salt",
+"hoodoo",
+"mesa_butte",
+"nat_arch",
+"nat_balanced",
+"nat_barrelcacti",
+"nat_bones",
+"nat_boulders",
+"nat_cairn",
+"nat_dead",
+"nat_hoodoo",
+"nat_saltbush",
+"nat_slabs",
+"nat_spike",
+"nat_whips",
+"overhang_cave",
+"pampas",
+"prickly_pear",
+"red_stump_rock",
+"rock_arch",
+"rock_cleft",
+"rock_cluster",
+"rubble_pile",
+"sage_bush",
+"saguaro",
+"slab_low",
+"split_rock",
+"tumbleweed",
+"yucca"
+]
+},
+"canyon": {
+"name": "Canyon land",
+"about": "Cliffs, arches and steam",
+"items": [
+"cny_fallslab",
+"cny_ladder",
+"cny_nestpillar",
+"cny_panel",
+"cny_seep",
+"cny_shelter",
+"cny_talusfan",
+"cny_window",
+"geo_geode",
+"geo_mushroom",
+"geo_pavement",
+"geo_petrlog",
+"geo_split",
+"geo_tafoni",
+"geo_ventifacts"
+]
+},
+"salt": {
+"name": "Salt flats",
+"about": "Crust, crystals and pools",
+"items": [
+"sf_blocks",
+"sf_pans",
+"sf_pillar",
+"sf_rake",
+"sf_ridges",
+"sf_shade",
+"sf_sled",
+"sf_survey"
+]
+},
+"creek": {
+"name": "Creek",
+"about": "Banks, reeds and wet stones",
+"items": [
+"ck_fishrack",
+"ck_hide",
+"ck_jar",
+"ck_netpost",
+"ck_raft",
+"ck_stickdam",
+"ck_washing",
+"ck_weir",
+"crk_drift",
+"crk_intake",
+"crk_jetty",
+"crk_posts",
+"crk_rack",
+"crk_skiff",
+"crk_stones",
+"crk_trap",
+"reeds_a",
+"reeds_b"
+]
+},
+"forest": {
+"name": "Forest",
+"about": "Trees, logs and undergrowth",
+"items": [
+"berry_bush",
+"birch",
+"clover",
+"fern",
+"fn_burrow",
+"fn_erratic",
+"fn_fallen",
+"fn_ferns",
+"fn_nest",
+"fn_rootarch",
+"fn_snag",
+"fn_spring",
+"granite_boulder",
+"gravel_patch",
+"meadow_flowers",
+"meadow_grass_a",
+"meadow_grass_b",
+"meadow_grass_c",
+"moss_mound",
+"mossy_boulder",
+"mossy_log",
+"pine",
+"pine_litter",
+"root_patch",
+"shelf_stump",
+"slab_stack",
+"spruce",
+"tall_grass_a",
+"tall_grass_b",
+"wd_antlers",
+"wd_blind",
+"wd_bramble",
+"wd_hollow",
+"wd_logpile",
+"wd_moss",
+"wd_sawhorse",
+"wd_stump"
+]
+},
+"mule": {
+"name": "The Mule",
+"about": "Your small ship, in parts",
+"items": [
+"mule_landed",
+"mule_landed_cut",
+"mule_pods1",
+"mule_pods2",
+"mule_ramp1",
+"mule_ramp2",
+"mule_shut",
+"mule_shut_cut"
+]
+}
+},
+"modules": [
+{
+"id": "land",
+"shelf": "Land and nature",
+"state": "ready",
+"from": "v3",
+"name": "Land from regions",
+"does": "Height, ground kinds, plants, rocks and trees from a region table and a seed",
+"todo": "",
+"files": "pixel/pixel_ground.gd pixel/wide/wide_map.gd pixel/wide/wide_land.gd"
+},
+{
+"id": "plants",
+"shelf": "Land and nature",
+"state": "ready",
+"from": "v3",
+"name": "Living plants",
+"does": "Grass and brush that sway, bend under feet and wheels and grow back",
+"todo": "",
+"files": "pixel/plants"
+},
+{
+"id": "critters",
+"shelf": "Land and nature",
+"state": "ready",
+"from": "v3",
+"name": "Wild animals",
+"does": "Birds and grazers that feed, notice you and flee",
+"todo": "More kinds for each biome",
+"files": "pixel/critters.gd"
+},
+{
+"id": "weather",
+"shelf": "Land and nature",
+"state": "ready",
+"from": "v3",
+"name": "Weather",
+"does": "Wind, dust storm, rain and fog that ease in and out and change what you can see",
+"todo": "",
+"files": "world/weather.gd pixel/play/v3_storm.gd pixel/play/v3_rain.gd"
+},
+{
+"id": "surface",
+"shelf": "Land and nature",
+"state": "work",
+"from": "v3",
+"name": "Surfaces and water",
+"does": "Wading, mud, wet clothes, slipping, dust and prints by ground kind",
+"todo": "Creek and pool are still named in it",
+"files": "pixel/play/v3_surface.gd pixel/play/v3_ground.gd pixel/trail_map.gd"
+},
+{
+"id": "daynight",
+"shelf": "Land and nature",
+"state": "work",
+"from": "v2",
+"name": "Day and night",
+"does": "One clock, a day in 32 minutes, sun and lamps follow it",
+"todo": "Needs the pixel light to follow it",
+"files": "systems/day_cycle.gd"
+},
+{
+"id": "planetmap",
+"shelf": "Land and nature",
+"state": "work",
+"from": "v2",
+"name": "Whole planet map",
+"does": "A generated map 1,000 km across with biomes, rivers, towns and roads",
+"todo": "Only its plan is useful, the land drawing was 3D",
+"files": "world/planet/planet_map.gd"
+},
+{
+"id": "townplan",
+"shelf": "Places",
+"state": "work",
+"from": "v2",
+"name": "Town generator",
+"does": "Plans a camp, hamlet, outpost or village from a number: faction, purpose, layout, homes, lamps, landing area",
+"todo": "Needs the pixel buildings and a finishing pass",
+"files": "world/planet/town_plan.gd"
+},
+{
+"id": "walkin",
+"shelf": "Places",
+"state": "ready",
+"from": "v3",
+"name": "Walk-in buildings",
+"does": "The front wall opens as you go in, with doors, lamps and solid furniture",
+"todo": "",
+"files": "pixel/walk_in.gd"
+},
+{
+"id": "wear",
+"shelf": "Places",
+"state": "ready",
+"from": "v3",
+"name": "Wear and dirt",
+"does": "Every wall and prop ages its own way",
+"todo": "",
+"files": "pixel/town_wear.gd"
+},
+{
+"id": "placement",
+"shelf": "Places",
+"state": "work",
+"from": "v1",
+"name": "Where places go",
+"does": "Miners near ore and caves, traders on routes, raiders off the road in the ridges",
+"todo": "Rules to copy over",
+"files": "world-placement/"
+},
+{
+"id": "outpostkit",
+"shelf": "Places",
+"state": "work",
+"from": "v1",
+"name": "Outpost rules",
+"does": "Five sizes, damaged and destroyed versions, moon bases, spacing round landing areas",
+"todo": "The town generator already has most of it",
+"files": "outpost-kit/"
+},
+{
+"id": "cavegen",
+"shelf": "Places",
+"state": "work",
+"from": "v1",
+"name": "Cave generator",
+"does": "Rooms, levels, shafts, side tunnels and finds from a plan and a number, always checked to be reachable",
+"todo": "Needs rock pieces that match Lowhollow's look",
+"files": "cave-game/v4/gen_geo.js cave-generator/src"
+},
+{
+"id": "caverules",
+"shelf": "Places",
+"state": "work",
+"from": "v3",
+"name": "Cave life",
+"does": "Rope, ledges, crawling, dark, bad air, glowing marks, water",
+"todo": "Written for Lowhollow only",
+"files": "pixel/play/v3_cave.gd pixel/play/v3_cave_dark.gd pixel/play/v3_cave_deep.gd"
+},
+{
+"id": "caveplates",
+"shelf": "Places",
+"state": "skip",
+"from": "v2",
+"name": "Older cave art",
+"does": "Whole caves painted as one picture for each number",
+"todo": "Lowhollow looks better",
+"files": "places/cave/cave_place.gd"
+},
+{
+"id": "towngrey",
+"shelf": "Places",
+"state": "skip",
+"from": "v2",
+"name": "3D town blocks",
+"does": "Grey 3D buildings on the planet",
+"todo": "Replaced by the pixel buildings",
+"files": "world/planet/town_kit.gd"
+},
+{
+"id": "camp",
+"shelf": "Places",
+"state": "work",
+"from": "v3",
+"name": "Camp",
+"does": "Pitch, sleep, cook, charge, repair, part of the rover",
+"todo": "Kit list is fixed, needs versions for other worlds",
+"files": "pixel/play/v3_camp.gd"
+},
+{
+"id": "drive",
+"shelf": "Vehicles",
+"state": "work",
+"from": "v3",
+"name": "Driving",
+"does": "Gas, brake, steering, weight, tracks and dust",
+"todo": "Take the Burro's own numbers out",
+"files": "pixel/burro/burro_rover.gd"
+},
+{
+"id": "turret",
+"shelf": "Vehicles",
+"state": "work",
+"from": "v3",
+"name": "Turret",
+"does": "Own stick, picks between guns",
+"todo": "Only the Outrider can have one",
+"files": "pixel/rover/outrider.gd"
+},
+{
+"id": "lower",
+"shelf": "Vehicles",
+"state": "work",
+"from": "v3",
+"name": "Lowering body and ramp",
+"does": "Kneels when parked, then the back ramp opens",
+"todo": "Only the Outrider can have one",
+"files": "pixel/rover/outrider.gd"
+},
+{
+"id": "mast",
+"shelf": "Vehicles",
+"state": "work",
+"from": "v3",
+"name": "Scanning mast",
+"does": "Rises, scans far, folds away",
+"todo": "Tied to the rovers",
+"files": "pixel/burro/burro_rover.gd"
+},
+{
+"id": "seats",
+"shelf": "Vehicles",
+"state": "work",
+"from": "v3",
+"name": "Seats and boarding",
+"does": "Everyone walks to a seat, gets in and gets out",
+"todo": "Tied to the rovers",
+"files": "pixel/burro/burro_rover.gd"
+},
+{
+"id": "paint",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Paint schemes",
+"does": "Swap colours on a ship or vehicle",
+"todo": "",
+"files": "pixel/ship_kind.gd"
+},
+{
+"id": "flight",
+"shelf": "Ships",
+"state": "work",
+"from": "v3",
+"name": "Flight",
+"does": "Hover, cruise, land and lift off from one set of numbers",
+"todo": "Brask exceptions in about twenty places",
+"files": "scripts/flight_core.gd pixel/valley_main.gd"
+},
+{
+"id": "shipkind",
+"shelf": "Ships",
+"state": "ready",
+"from": "v3",
+"name": "Ship types",
+"does": "One entry describes a ship: size, pictures, doors, landing, inside",
+"todo": "",
+"files": "pixel/ship_kind.gd"
+},
+{
+"id": "shipsys",
+"shelf": "Ships",
+"state": "work",
+"from": "v3",
+"name": "Ship systems",
+"does": "Power, cooling, fuel, faults and repairs that affect each other",
+"todo": "Only the Mule has a list",
+"files": "pixel/play/v3_ship_sys.gd"
+},
+{
+"id": "shipinside",
+"shelf": "Ships",
+"state": "ready",
+"from": "v3",
+"name": "Walk around inside",
+"does": "Move through a ship, use what is in it",
+"todo": "",
+"files": "pixel/ship_kind.gd"
+},
+{
+"id": "autoland",
+"shelf": "Ships",
+"state": "ready",
+"from": "v3",
+"name": "Landing help",
+"does": "Lines up on a pad or a clear spot",
+"todo": "",
+"files": "pixel/ui/v3_flight_ring.gd"
+},
+{
+"id": "shiplife",
+"shelf": "Ships",
+"state": "work",
+"from": "v2",
+"name": "Life aboard",
+"does": "Eat, sleep, lights, lockers, boxes to strap down",
+"todo": "Written for one older ship",
+"files": "systems/ship_life.gd"
+},
+{
+"id": "crewwatch",
+"shelf": "Ships",
+"state": "work",
+"from": "v2",
+"name": "Crew watches",
+"does": "Who is on duty, who sleeps, what they do in between",
+"todo": "Needs rooms from the ship type",
+"files": "systems/crew_life.gd"
+},
+{
+"id": "voyage",
+"shelf": "Ships",
+"state": "work",
+"from": "v2",
+"name": "Trips to space",
+"does": "Climb, orbit, a moon, a station, docking, coming down",
+"todo": "Parked until space",
+"files": "systems/voyage.gd systems/docking_collar.gd"
+},
+{
+"id": "walk",
+"shelf": "People",
+"state": "work",
+"from": "v3",
+"name": "Moving on foot",
+"does": "Walk, run, crouch, crawl, climb, swim, jump, tap to go",
+"todo": "A few place names left inside",
+"files": "pixel/play/v3_walk.gd pixel/play/v3_moves.gd"
+},
+{
+"id": "body",
+"shelf": "People",
+"state": "work",
+"from": "v3",
+"name": "Body and health",
+"does": "Tired, hurt, cold, thirsty, wet, out of air",
+"todo": "Some valley checks left",
+"files": "pixel/play/v3_body.gd systems/lifeline.gd"
+},
+{
+"id": "squad",
+"shelf": "People",
+"state": "work",
+"from": "v3",
+"name": "Squad",
+"does": "Follow, spread out, wait, go there, help",
+"todo": "Named crew inside",
+"files": "pixel/play/v3_crew.gd"
+},
+{
+"id": "roles",
+"shelf": "People",
+"state": "work",
+"from": "v3",
+"name": "Crew skills",
+"does": "Scout, medic, engineer and others, each with orders only they can do",
+"todo": "Tied to the seven crew",
+"files": "pixel/play/v3_roles.gd"
+},
+{
+"id": "clothes",
+"shelf": "People",
+"state": "ready",
+"from": "v3",
+"name": "Clothes by planet",
+"does": "Dresses anyone from their home planet's wardrobe",
+"todo": "A wardrobe for each new planet",
+"files": "pixel/folk_looks.gd"
+},
+{
+"id": "townsfolk",
+"shelf": "People",
+"state": "work",
+"from": "v3",
+"name": "Townspeople",
+"does": "Walk between doors, sit, work, talk",
+"todo": "Written round Halden's road",
+"files": "pixel/townsfolk.gd"
+},
+{
+"id": "routines",
+"shelf": "People",
+"state": "work",
+"from": "v1",
+"name": "Daily life",
+"does": "Work shifts, favourite places, friends, rivals, couples and gossip",
+"todo": "Copy the rules over",
+"files": "npc-lab/life/"
+},
+{
+"id": "oldfolk",
+"shelf": "People",
+"state": "skip",
+"from": "v2",
+"name": "Older town crowd",
+"does": "People for the 3D towns",
+"todo": "Townspeople and daily life cover it",
+"files": "world/planet/town_folk.gd world/beat_walker.gd"
+},
+{
+"id": "talk",
+"shelf": "People",
+"state": "ready",
+"from": "v3",
+"name": "Conversations",
+"does": "Fallout-style talk with faces, skills and chances, from written scripts",
+"todo": "",
+"files": "pixel/play/v3_tales.gd pixel/ui/v3_talk_window.gd"
+},
+{
+"id": "learntalk",
+"shelf": "People",
+"state": "skip",
+"from": "v2",
+"name": "Typed talk",
+"does": "Type anything, the game guesses the meaning",
+"todo": "The conversation window replaced it",
+"files": "systems/talk_learn.gd"
+},
+{
+"id": "fight",
+"shelf": "Fights",
+"state": "ready",
+"from": "v3",
+"name": "Fighting",
+"does": "Aim then fire, cover, flanking, being pinned, shots you can see",
+"todo": "",
+"files": "world/combat.gd pixel/play/v3_fight_moves.gd pixel/play/v3_shot_fx.gd"
+},
+{
+"id": "cover",
+"shelf": "Fights",
+"state": "ready",
+"from": "v3",
+"name": "Cover and hiding",
+"does": "Works out from real things nearby how hidden someone is",
+"todo": "",
+"files": "world/cover.gd pixel/play/v3_props.gd"
+},
+{
+"id": "lookout",
+"shelf": "Fights",
+"state": "ready",
+"from": "v3",
+"name": "Lookouts",
+"does": "Someone who walks a beat, notices, checks and raises the alarm",
+"todo": "",
+"files": "world/watcher.gd"
+},
+{
+"id": "raidcamp",
+"shelf": "Fights",
+"state": "work",
+"from": "v3",
+"name": "Raider camp",
+"does": "Guards, alarm, loot",
+"todo": "Fixed to the Scour, being freed by the jobs work",
+"files": "pixel/play/v3_combat.gd"
+},
+{
+"id": "plan",
+"shelf": "Fights",
+"state": "ready",
+"from": "v3",
+"name": "Plan map",
+"does": "Draw a move for each person and run it",
+"todo": "",
+"files": "pixel/play/v3_plan_run.gd"
+},
+{
+"id": "scan",
+"shelf": "Exploring",
+"state": "ready",
+"from": "v3",
+"name": "Scanning",
+"does": "Four ranges: hand, beacon, rover, mast",
+"todo": "",
+"files": "pixel/play/pixel_play.gd"
+},
+{
+"id": "marks",
+"shelf": "Exploring",
+"state": "ready",
+"from": "v3",
+"name": "Marks and beacons",
+"does": "Chalk, small beacons, big beacons that stay",
+"todo": "",
+"files": "systems/marks.gd"
+},
+{
+"id": "discover",
+"shelf": "Exploring",
+"state": "work",
+"from": "v2",
+"name": "Discovery and rumours",
+"does": "Places stay unknown until seen or heard about, rumours fade",
+"todo": "Uses Halden's spots",
+"files": "systems/world_info.gd"
+},
+{
+"id": "charts",
+"shelf": "Exploring",
+"state": "work",
+"from": "v2",
+"name": "Charts",
+"does": "Map with hill lines, radar, weather map, territory",
+"todo": "Show it in the wrist device",
+"files": "world/planet/planet_chart_view.gd systems/world_info.gd"
+},
+{
+"id": "clues",
+"shelf": "Exploring",
+"state": "ready",
+"from": "v3",
+"name": "Clues in words",
+"does": "Tips tell you where, never put an arrow on the map",
+"todo": "",
+"files": "systems/clues.gd"
+},
+{
+"id": "tooljobs",
+"shelf": "Doing things",
+"state": "ready",
+"from": "v3",
+"name": "Tool work",
+"does": "Bolt, fuse, seal, pry, cut, lift, scan, mend",
+"todo": "",
+"files": "systems/tool_jobs.gd"
+},
+{
+"id": "pack",
+"shelf": "Doing things",
+"state": "ready",
+"from": "v3",
+"name": "Packs and items",
+"does": "Size, weight, what fits where",
+"todo": "",
+"files": "systems/pack.gd systems/items.gd"
+},
+{
+"id": "gear",
+"shelf": "Doing things",
+"state": "ready",
+"from": "v3",
+"name": "Suits and lockers",
+"does": "Clothes, spacesuit, armour, hazmat and what each protects from",
+"todo": "",
+"files": "systems/gear.gd"
+},
+{
+"id": "cargo",
+"shelf": "Doing things",
+"state": "work",
+"from": "v3",
+"name": "Cargo",
+"does": "Carry, load, strap and deliver",
+"todo": "One fixed delivery spot, being freed by the jobs work",
+"files": "pixel/play/v3_cargo.gd"
+},
+{
+"id": "repair",
+"shelf": "Doing things",
+"state": "ready",
+"from": "v3",
+"name": "Wear and repair",
+"does": "Parts wear out and get fixed with parts and time",
+"todo": "",
+"files": "systems/ship_wear.gd"
+},
+{
+"id": "jobs",
+"shelf": "Doing things",
+"state": "work",
+"from": "v3",
+"name": "Jobs",
+"does": "Board, offers, asking round, pay",
+"todo": "General job recipes are being built next door",
+"files": "pixel/play/v3_jobs.gd"
+},
+{
+"id": "factions",
+"shelf": "The wider world",
+"state": "work",
+"from": "v1",
+"name": "Factions",
+"does": "Six groups, who likes whom, and what you do changes how they feel",
+"todo": "Copy into the pixel game",
+"files": "factions/factions.json systems/world_info.gd"
+},
+{
+"id": "territory",
+"shelf": "The wider world",
+"state": "work",
+"from": "v1",
+"name": "Shifting territory",
+"does": "Camps move, towns change hands, supplies tip a fight",
+"todo": "Copy the rules over",
+"files": "factions/lab/"
+},
+{
+"id": "sound",
+"shelf": "The wider world",
+"state": "ready",
+"from": "v3",
+"name": "Sound",
+"does": "Steps by ground, engines, wind, rooms, clicks",
+"todo": "",
+"files": "pixel/play/v3_sound.gd pixel/sound"
+},
+{
+"id": "wrist",
+"shelf": "The wider world",
+"state": "work",
+"from": "v3",
+"name": "Wrist device",
+"does": "Map, people, jobs, ship, you",
+"todo": "Some pages name the valley",
+"files": "pixel/ui"
+},
+{
+"id": "hints",
+"shelf": "The wider world",
+"state": "ready",
+"from": "v3",
+"name": "Learning tips",
+"does": "Shows how something works the first time",
+"todo": "",
+"files": "pixel/play/v3_hints.gd"
+},
+{
+"id": "save",
+"shelf": "The wider world",
+"state": "ready",
+"from": "v3",
+"name": "Saving",
+"does": "Remembers where you are and what you did",
+"todo": "",
+"files": "pixel/play/play_save.gd"
+},
+{
+"id": "ghost",
+"shelf": "The wider world",
+"state": "skip",
+"from": "v2",
+"name": "Older see-through captain",
+"does": "Outline behind walls",
+"todo": "The pixel game has its own",
+"files": "systems/ghost.gd systems/aim_fire.gd"
+}
+],
+"builds": [
+{
+"id": "outrider",
+"name": "Outrider",
+"modules": [
+"drive",
+"turret",
+"lower",
+"mast",
+"seats",
+"paint",
+"camp"
+],
+"note": "Turret, lowering and mast become parts any vehicle can carry"
+},
+{
+"id": "burro",
+"name": "Burro",
+"modules": [
+"drive",
+"mast",
+"seats",
+"paint"
+],
+"note": "Could borrow the Outrider's lowering"
+},
+{
+"id": "mule",
+"name": "Mule",
+"modules": [
+"flight",
+"shipkind",
+"shipsys",
+"shipinside",
+"autoland",
+"paint",
+"repair"
+],
+"note": "Already the model for the next ship"
+},
+{
+"id": "brask",
+"name": "Brask",
+"modules": [
+"flight",
+"shipkind",
+"autoland",
+"paint",
+"repair"
+],
+"note": "Needs its own list of ship systems"
+},
+{
+"id": "captain",
+"name": "The captain",
+"modules": [
+"walk",
+"body",
+"gear",
+"pack",
+"fight",
+"talk",
+"scan"
+],
+"note": "About ninety moves and four outfits"
+},
+{
+"id": "crew",
+"name": "Your crew",
+"modules": [
+"walk",
+"body",
+"squad",
+"roles",
+"fight",
+"talk"
+],
+"note": "Seven people, each with their own look"
+},
+{
+"id": "resident",
+"name": "A townsperson",
+"modules": [
+"clothes",
+"townsfolk",
+"routines",
+"talk"
+],
+"note": "Twelve outfits so far, next they get lives of their own"
+}
+],
+"recipes": [
+{
+"id": "wild",
+"name": "Stretch of land",
+"state": "now",
+"makes": "Regions, plants, rocks and trees from a number"
+},
+{
+"id": "town",
+"name": "Town or camp",
+"state": "next",
+"makes": "A place from its size, purpose and who runs it"
+},
+{
+"id": "job",
+"name": "Job",
+"state": "next",
+"makes": "Who asks, what is lost, where it is and what it pays"
+},
+{
+"id": "person",
+"name": "Person",
+"state": "next",
+"makes": "Name, work, home, clothes and daily life"
+},
+{
+"id": "vehicle",
+"name": "Vehicle or ship",
+"state": "later",
+"makes": "A body plus the abilities you pick"
+},
+{
+"id": "cave",
+"name": "Cave",
+"state": "later",
+"makes": "Rooms, drops, water and finds"
+},
+{
+"id": "biome",
+"name": "Biome",
+"state": "later",
+"makes": "Land, plants, weather, buildings and clothes in one pack"
+},
+{
+"id": "world",
+"name": "World",
+"state": "later",
+"makes": "A story turned into all of the above"
+}
+]
+}

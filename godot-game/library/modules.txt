@@ -1,0 +1,68 @@
+# Modules: something that works. One per line:
+# id | shelf | state | where | name | what it does | what is left to do | files (from godot-game/game, or a project folder)
+# state: ready (use it anywhere) / work (reusable after a change) / skip (not worth keeping, something newer does it)
+# where: v3 (runs in the pixel game) / v2 (in the repo from the 3D game) / v1 (in the project folder, from the first game)
+land | Land and nature | ready | v3 | Land from regions | Height, ground kinds, plants, rocks and trees from a region table and a seed | | pixel/pixel_ground.gd pixel/wide/wide_map.gd pixel/wide/wide_land.gd
+plants | Land and nature | ready | v3 | Living plants | Grass and brush that sway, bend under feet and wheels and grow back | | pixel/plants
+critters | Land and nature | ready | v3 | Wild animals | Birds and grazers that feed, notice you and flee | More kinds for each biome | pixel/critters.gd
+weather | Land and nature | ready | v3 | Weather | Wind, dust storm, rain and fog that ease in and out and change what you can see | | world/weather.gd pixel/play/v3_storm.gd pixel/play/v3_rain.gd
+surface | Land and nature | work | v3 | Surfaces and water | Wading, mud, wet clothes, slipping, dust and prints by ground kind | Creek and pool are still named in it | pixel/play/v3_surface.gd pixel/play/v3_ground.gd pixel/trail_map.gd
+daynight | Land and nature | work | v2 | Day and night | One clock, a day in 32 minutes, sun and lamps follow it | Needs the pixel light to follow it | systems/day_cycle.gd
+planetmap | Land and nature | work | v2 | Whole planet map | A generated map 1,000 km across with biomes, rivers, towns and roads | Only its plan is useful, the land drawing was 3D | world/planet/planet_map.gd
+townplan | Places | work | v2 | Town generator | Plans a camp, hamlet, outpost or village from a number: faction, purpose, layout, homes, lamps, landing area | Needs the pixel buildings and a finishing pass | world/planet/town_plan.gd
+walkin | Places | ready | v3 | Walk-in buildings | The front wall opens as you go in, with doors, lamps and solid furniture | | pixel/walk_in.gd
+wear | Places | ready | v3 | Wear and dirt | Every wall and prop ages its own way | | pixel/town_wear.gd
+placement | Places | work | v1 | Where places go | Miners near ore and caves, traders on routes, raiders off the road in the ridges | Rules to copy over | world-placement/
+outpostkit | Places | work | v1 | Outpost rules | Five sizes, damaged and destroyed versions, moon bases, spacing round landing areas | The town generator already has most of it | outpost-kit/
+cavegen | Places | work | v1 | Cave generator | Rooms, levels, shafts, side tunnels and finds from a plan and a number, always checked to be reachable | Needs rock pieces that match Lowhollow's look | cave-game/v4/gen_geo.js cave-generator/src
+caverules | Places | work | v3 | Cave life | Rope, ledges, crawling, dark, bad air, glowing marks, water | Written for Lowhollow only | pixel/play/v3_cave.gd pixel/play/v3_cave_dark.gd pixel/play/v3_cave_deep.gd
+caveplates | Places | skip | v2 | Older cave art | Whole caves painted as one picture for each number | Lowhollow looks better | places/cave/cave_place.gd
+towngrey | Places | skip | v2 | 3D town blocks | Grey 3D buildings on the planet | Replaced by the pixel buildings | world/planet/town_kit.gd
+camp | Places | work | v3 | Camp | Pitch, sleep, cook, charge, repair, part of the rover | Kit list is fixed, needs versions for other worlds | pixel/play/v3_camp.gd
+drive | Vehicles | work | v3 | Driving | Gas, brake, steering, weight, tracks and dust | Take the Burro's own numbers out | pixel/burro/burro_rover.gd
+turret | Vehicles | work | v3 | Turret | Own stick, picks between guns | Only the Outrider can have one | pixel/rover/outrider.gd
+lower | Vehicles | work | v3 | Lowering body and ramp | Kneels when parked, then the back ramp opens | Only the Outrider can have one | pixel/rover/outrider.gd
+mast | Vehicles | work | v3 | Scanning mast | Rises, scans far, folds away | Tied to the rovers | pixel/burro/burro_rover.gd
+seats | Vehicles | work | v3 | Seats and boarding | Everyone walks to a seat, gets in and gets out | Tied to the rovers | pixel/burro/burro_rover.gd
+paint | Vehicles | ready | v3 | Paint schemes | Swap colours on a ship or vehicle | | pixel/ship_kind.gd
+flight | Ships | work | v3 | Flight | Hover, cruise, land and lift off from one set of numbers | Brask exceptions in about twenty places | scripts/flight_core.gd pixel/valley_main.gd
+shipkind | Ships | ready | v3 | Ship types | One entry describes a ship: size, pictures, doors, landing, inside | | pixel/ship_kind.gd
+shipsys | Ships | work | v3 | Ship systems | Power, cooling, fuel, faults and repairs that affect each other | Only the Mule has a list | pixel/play/v3_ship_sys.gd
+shipinside | Ships | ready | v3 | Walk around inside | Move through a ship, use what is in it | | pixel/ship_kind.gd
+autoland | Ships | ready | v3 | Landing help | Lines up on a pad or a clear spot | | pixel/ui/v3_flight_ring.gd
+shiplife | Ships | work | v2 | Life aboard | Eat, sleep, lights, lockers, boxes to strap down | Written for one older ship | systems/ship_life.gd
+crewwatch | Ships | work | v2 | Crew watches | Who is on duty, who sleeps, what they do in between | Needs rooms from the ship type | systems/crew_life.gd
+voyage | Ships | work | v2 | Trips to space | Climb, orbit, a moon, a station, docking, coming down | Parked until space | systems/voyage.gd systems/docking_collar.gd
+walk | People | work | v3 | Moving on foot | Walk, run, crouch, crawl, climb, swim, jump, tap to go | A few place names left inside | pixel/play/v3_walk.gd pixel/play/v3_moves.gd
+body | People | work | v3 | Body and health | Tired, hurt, cold, thirsty, wet, out of air | Some valley checks left | pixel/play/v3_body.gd systems/lifeline.gd
+squad | People | work | v3 | Squad | Follow, spread out, wait, go there, help | Named crew inside | pixel/play/v3_crew.gd
+roles | People | work | v3 | Crew skills | Scout, medic, engineer and others, each with orders only they can do | Tied to the seven crew | pixel/play/v3_roles.gd
+clothes | People | ready | v3 | Clothes by planet | Dresses anyone from their home planet's wardrobe | A wardrobe for each new planet | pixel/folk_looks.gd
+townsfolk | People | work | v3 | Townspeople | Walk between doors, sit, work, talk | Written round Halden's road | pixel/townsfolk.gd
+routines | People | work | v1 | Daily life | Work shifts, favourite places, friends, rivals, couples and gossip | Copy the rules over | npc-lab/life/
+oldfolk | People | skip | v2 | Older town crowd | People for the 3D towns | Townspeople and daily life cover it | world/planet/town_folk.gd world/beat_walker.gd
+talk | People | ready | v3 | Conversations | Fallout-style talk with faces, skills and chances, from written scripts | | pixel/play/v3_tales.gd pixel/ui/v3_talk_window.gd
+learntalk | People | skip | v2 | Typed talk | Type anything, the game guesses the meaning | The conversation window replaced it | systems/talk_learn.gd
+fight | Fights | ready | v3 | Fighting | Aim then fire, cover, flanking, being pinned, shots you can see | | world/combat.gd pixel/play/v3_fight_moves.gd pixel/play/v3_shot_fx.gd
+cover | Fights | ready | v3 | Cover and hiding | Works out from real things nearby how hidden someone is | | world/cover.gd pixel/play/v3_props.gd
+lookout | Fights | ready | v3 | Lookouts | Someone who walks a beat, notices, checks and raises the alarm | | world/watcher.gd
+raidcamp | Fights | work | v3 | Raider camp | Guards, alarm, loot | Fixed to the Scour, being freed by the jobs work | pixel/play/v3_combat.gd
+plan | Fights | ready | v3 | Plan map | Draw a move for each person and run it | | pixel/play/v3_plan_run.gd
+scan | Exploring | ready | v3 | Scanning | Four ranges: hand, beacon, rover, mast | | pixel/play/pixel_play.gd
+marks | Exploring | ready | v3 | Marks and beacons | Chalk, small beacons, big beacons that stay | | systems/marks.gd
+discover | Exploring | work | v2 | Discovery and rumours | Places stay unknown until seen or heard about, rumours fade | Uses Halden's spots | systems/world_info.gd
+charts | Exploring | work | v2 | Charts | Map with hill lines, radar, weather map, territory | Show it in the wrist device | world/planet/planet_chart_view.gd systems/world_info.gd
+clues | Exploring | ready | v3 | Clues in words | Tips tell you where, never put an arrow on the map | | systems/clues.gd
+tooljobs | Doing things | ready | v3 | Tool work | Bolt, fuse, seal, pry, cut, lift, scan, mend | | systems/tool_jobs.gd
+pack | Doing things | ready | v3 | Packs and items | Size, weight, what fits where | | systems/pack.gd systems/items.gd
+gear | Doing things | ready | v3 | Suits and lockers | Clothes, spacesuit, armour, hazmat and what each protects from | | systems/gear.gd
+cargo | Doing things | work | v3 | Cargo | Carry, load, strap and deliver | One fixed delivery spot, being freed by the jobs work | pixel/play/v3_cargo.gd
+repair | Doing things | ready | v3 | Wear and repair | Parts wear out and get fixed with parts and time | | systems/ship_wear.gd
+jobs | Doing things | work | v3 | Jobs | Board, offers, asking round, pay | General job recipes are being built next door | pixel/play/v3_jobs.gd
+factions | The wider world | work | v1 | Factions | Six groups, who likes whom, and what you do changes how they feel | Copy into the pixel game | factions/factions.json systems/world_info.gd
+territory | The wider world | work | v1 | Shifting territory | Camps move, towns change hands, supplies tip a fight | Copy the rules over | factions/lab/
+sound | The wider world | ready | v3 | Sound | Steps by ground, engines, wind, rooms, clicks | | pixel/play/v3_sound.gd pixel/sound
+wrist | The wider world | work | v3 | Wrist device | Map, people, jobs, ship, you | Some pages name the valley | pixel/ui
+hints | The wider world | ready | v3 | Learning tips | Shows how something works the first time | | pixel/play/v3_hints.gd
+save | The wider world | ready | v3 | Saving | Remembers where you are and what you did | | pixel/play/play_save.gd
+ghost | The wider world | skip | v2 | Older see-through captain | Outline behind walls | The pixel game has its own | systems/ghost.gd systems/aim_fire.gd
