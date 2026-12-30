@@ -304,7 +304,7 @@ func _items(t: String, n: String) -> Array:
 		"camp":
 			if _camp("ask_items"):
 				for e in play.camp.ask_items(n):
-					out.append(["camp:" + String(e[0]), e[1], e[2] if e.size() > 2 else ""])
+					out.append(["camp:" + String(e[0]), String(e[1]).trim_suffix(".") + ".", ""])
 			var by_camp: bool = play.on("camp") and play.camp.is_up() and (play.camp.fire as Vector2).distance_to(_cap2()) < 25.0
 			if not by_camp and not play.body.indoors():
 				out.append(["sit", "Take five, everyone." if n == "" else "Sit down for a bit.", ""])
