@@ -3115,12 +3115,20 @@ func ui_tap(p: Vector2) -> void:
 	if who != "":
 		if hud.squad != null and hud.squad.live_tap_member(who, best):
 			return                               # picked: tap the land to send them, him to call them, hold for more
-		_crew_line(who, best)
+		_crew_talk(who, best)
 	else:
 		var lines := ["Pad fees went up again.", "You off the %s? Good-looking ship." % sk.title, "Cantina's open till the generator quits.",
 			"Don't camp in the wash after rain.", "Haulers don't come through like they used to.", "Water's sweet up by the forest.",
 			"Seen the crows over the north rim? Something's dead out there."]
 		hud.say(best, "", lines[(int(best.get_instance_id()) + Time.get_ticks_msec() / 4000) % lines.size()], 4.0)
+
+
+## a second tap on one of the squad: what do you need? (V3Asks; in a fight or far off just a line, as before)
+func _crew_talk(n: String, node: Node3D) -> void:
+	if play != null and play.on("asks") and play.asks.can_open() and not play.asks.crew_items(n).is_empty():
+		play.asks.show(n)
+	else:
+		_crew_line(n, node)
 
 
 func _crew_line(n: String, node: Node3D) -> void:
@@ -3515,7 +3523,7 @@ const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medk
 	"rope_rig": "rope", "rope_take": "rope", "repair": "wrench", "clean": "clean", "ship_lights": "sun",
 	"kit_open": "cargo", "kit_move": "cargo", "kit_wear": "suit", "kit_strip": "suit", "kit_set": "suit", "kit_pack": "cargo",
 	"find": "search", "tool": "wrench", "tool_stop": "close", "look": "eye", "chalk": "chalk", "beacon": "beacon", "beacon_take": "beacon",
-	"talk": "talk", "ask": "more", "crew": "crew", "crew_all": "crew"}
+	"talk": "talk", "ask": "more", "crew": "crew", "crew_all": "crew", "asks": "talk"}
 
 
 func _icon_for(id: String, label := "") -> String:
@@ -3558,7 +3566,7 @@ func _group_of(id: String) -> String:
 		return "Body"
 	if head in ["scan_life", "scan_focus", "scan"]:
 		return "Scan"
-	if head in ["crew", "crew_all", "crew_form", "crew_careful"]:
+	if head in ["crew", "crew_all", "crew_form", "crew_careful", "asks"]:
 		return "Crew"
 	if head in ["tactic", "fire_rule"]:
 		return "Squad"

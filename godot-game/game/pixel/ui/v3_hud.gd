@@ -1754,8 +1754,8 @@ func _crew_mark_tap(key: String) -> bool:
 			break
 	if nd == null:
 		return false
-	if not squad.live_tap_member(n, nd) and main.has_method("_crew_line"):
-		main._crew_line(n, nd)
+	if not squad.live_tap_member(n, nd) and main.has_method("_crew_talk"):
+		main._crew_talk(n, nd)
 	return true
 
 
@@ -2135,7 +2135,9 @@ func _stack_tap(p: Vector2) -> void:
 
 ## what a tap on a mark does, on the land or as a row of the list
 func _mark_open(k: String) -> void:
-	if k.begins_with("idea_"):                      # one thing to do there: straight to it, no ring (V3Ideas)
+	if k.begins_with("idea_ask_"):                  # one of the squad is back with a question (V3Asks)
+		main._play_press("asks:" + k.substr(9))
+	elif k.begins_with("idea_"):                      # one thing to do there: straight to it, no ring (V3Ideas)
 		main._play_press("idea:" + k.substr(5))
 	elif not _ship_mark_tap(k) and not _crew_mark_tap(k):
 		open_ring("m:" + k)

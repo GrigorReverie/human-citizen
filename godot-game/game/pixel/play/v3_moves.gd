@@ -442,7 +442,7 @@ func _busy(cs: CaptainSprite, s: Dictionary, kind: String, _stance: int) -> void
 			var n: String = s["who"]
 			cs.load_up = cs.has_meta("carrying") and String(cs.get_meta("carrying")) != ""
 			if play.roles != null and play.on("roles") and play.roles.kneeling(n):
-				cs.act = "work"
+				cs.act = String(play.roles.task[n].get("act", "work"))
 			elif play.crew.act.get(n, "") in ["planting the beacon", "scanning from the beacon"]:
 				cs.act = "work"
 		"raider":

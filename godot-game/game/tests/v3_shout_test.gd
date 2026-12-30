@@ -42,7 +42,7 @@ func _process(_d):
 		200:
 			ok(sq.moment() == "explore", "exploring (%s)" % sq.moment())
 			sq.shout_open()
-			ok(ids() == ["onme", "hold", "scan", "onguard"], "explore shouts: %s" % str(ids()))
+			ok(ids() == ["onme", "hold", "scan", "onguard", "ask"], "explore shouts: %s" % str(ids()))
 			sq.shout = false
 			ok(flick(172) == "onme" and flick(200) == "hold" and flick(240) == "scan" and flick(265) == "onguard", "a short flick picks by direction")
 			ok(flick(90) == "", "a flick the wrong way picks nothing")
