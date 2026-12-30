@@ -385,6 +385,14 @@ trail_c={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+plant_field={
+"type": "sampler2D",
+"value": ""
+}
+plant_c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 px_focus={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

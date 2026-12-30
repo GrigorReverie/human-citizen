@@ -81,28 +81,41 @@ float trail_trample(vec2 xz) {
 	return t.a * (1.0 - back) * step(a, 240.0) * trail_fade(xz);
 }
 
-// a tyre rut's tread (Grigor 12-24 "more dynamic tracks like the footprints"): chevron lugs pressed across the rut,
-// along the heading its texel keeps (TrailMap.tyre). 1 = a lug's groove, 0 between (or not a rut texel)
-float tyre_tread(vec2 xz) {
+// a tyre's track (12-30, TrailMap.roll: "Tracks should be adapting to the terrain and surface"). Its texel keeps where the
+// wheel's line runs, so the edge is worked out for this very point and is smooth in curves, and the tread keeps step.
+//   a: x how strong (its age and the fade far off), y metres to the side of the line, z where in the tread's repeat
+//      (0..1, chevrons), w how deep it was pressed
+//   b: x sand, y mud, z water the tyre brought with it (0..1)
+//   fw: the way it rolled
+bool tyre_at(vec2 xz, out vec4 a, out vec3 b, out vec2 fw) {
+	a = vec4(0.0);
+	b = vec3(0.0);
+	fw = vec2(1.0, 0.0);
 	if (trail_rect.z <= 0.0) {
-		return 0.0;
+		return false;
 	}
 	ivec2 sz = textureSize(trail_prints, 0);
-	vec2 t = (xz - trail_rect.xy) / (trail_rect.z / float(sz.x));
+	float tx = trail_rect.z / float(sz.x);
+	vec2 t = (xz - trail_rect.xy) / tx;
 	ivec2 c = ivec2(floor(t));
 	if (c.x < 0 || c.y < 0 || c.x >= sz.x || c.y >= sz.y) {
-		return 0.0;
+		return false;
 	}
 	vec4 P = texelFetch(trail_prints, c, 0);
 	if (P.a <= 0.05 || P.a > 0.2) {
-		return 0.0;
+		return false;
 	}
-	float a = P.b * 6.2831853;
-	vec2 fw = vec2(cos(a), sin(a));
-	float s = dot(xz, fw);
-	float u = dot(xz, vec2(-fw.y, fw.x));
-	float ch = fract(s / 0.34 + abs(fract(u / 0.42) - 0.5) * 0.9);
-	return step(ch, 0.42);
+	vec4 T = texelFetch(trail_map, c, 0);
+	float an = P.b * 6.2831853;
+	fw = vec2(cos(an), sin(an));
+	vec2 d = (t - vec2(c) - 0.5) * tx;
+	a.x = (1.0 - smoothstep(110.0, 230.0, trail_age(T.r))) * trail_fade(xz);
+	a.y = P.r - 0.50196 + dot(d, vec2(-fw.y, fw.x));
+	a.z = fract((P.a * 255.0 - 13.5) / 32.0 + dot(d, fw) / 0.34 + abs(a.y) * 2.1);
+	a.w = T.g;
+	int g = int(P.g * 255.0 + 0.5);
+	b = vec3(float(g >> 5) / 7.0, float((g >> 2) & 7) / 7.0, float(g & 3) / 3.0);
+	return a.x > 0.0;
 }
 
 // one ellipse of the sole: its metric (1 on the edge) and that metric's slope
@@ -139,7 +152,7 @@ vec4 trail_prints_at(vec2 xz, float soft, out float own) {
 		for (int i = -1; i <= 1; i++) {
 			ivec2 c = c0 + ivec2(i, j);
 			vec4 P = texelFetch(trail_prints, c, 0);
-			if (P.a <= 0.2) {          // empty, or a tyre rut's texel (its tread is drawn by tyre_tread)
+			if (P.a <= 0.2) {          // empty, or a tyre rut's texel (drawn by tyre_at)
 				continue;
 			}
 			vec4 T = texelFetch(trail_map, c, 0);

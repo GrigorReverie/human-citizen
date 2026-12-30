@@ -332,11 +332,14 @@ func _go(f: Dictionary, goal: Vector2, v: float, delta: float) -> bool:
 	if main.has_method("walker") and to.length() > 1.5:
 		var y0: float = main.ground.height_at(p.x, p.y)
 		var aim: Vector3 = main.walker().steer("folk_" + str(f["node"].get_instance_id()), Vector3(p.x, y0, p.y), Vector3(goal.x, y0, goal.y), delta)
-		if main.walker().pending("folk_" + str(f["node"].get_instance_id())):
-			return false                        # a moment to look for the way round
 		var ad := Vector2(aim.x - p.x, aim.z - p.y)
-		if ad.length() > 0.05:
-			dir = ad.normalized()
+		if ad.length() < 0.05 or main.walker().thinking("folk_" + str(f["node"].get_instance_id()), p):
+			return false                       # still thinking which way round
+		dir = ad.normalized()
+	if to.length() > 1.5 and main.has_method("walker"):
+		dir = main.walker().side_step(p, dir, v * delta)
+		if dir == Vector2.ZERO:
+			return false                     # hemmed in for the moment
 	f["p"] = p + dir * v * delta
 	f["face"] = dir
 	f["sh_v"] = v
@@ -378,25 +381,24 @@ func _walk(f: Dictionary, delta: float, near: bool) -> float:
 			f["face"] = Vector2(0, 1).rotated(_rng.randf_range(-1.2, 1.2))
 		return wk
 	# the shared way-finder (pixel/play/v3_walk.gd, Grigor 12-25 20:18Z "path finding for npc"): round stalls, crates,
-	# rocks and walls, planned ahead; the side-step below still handles the rover
+	# rocks and walls, planned ahead
 	var dir := to.normalized()
 	if main.has_method("walker") and to.length() > 1.5:
 		var y0: float = main.ground.height_at(p.x, p.y)
 		var aim: Vector3 = main.walker().steer("folk_" + str(f["node"].get_instance_id()), Vector3(p.x, y0, p.y), Vector3(goal.x, y0, goal.y), delta)
-		if main.walker().pending("folk_" + str(f["node"].get_instance_id())):
-			return 0.0
 		var ad := Vector2(aim.x - p.x, aim.z - p.y)
-		if ad.length() > 0.05:
-			dir = ad.normalized()
-	var rv = main.get("rover")
-	if rv != null and rv.visible and not rv._checking and rv.has_method("blocks"):
-		var y: float = main.ground.height_at(p.x, p.y)
-		for turn in [0.0, 0.8, -0.8, 1.5, -1.5]:
-			var dd := dir.rotated(turn)
-			var np := p + dd * step
-			if not rv.blocks(Vector3(np.x, y, np.y)):
-				dir = dd
-				break
+		if ad.length() < 0.05 or main.walker().thinking("folk_" + str(f["node"].get_instance_id()), p):
+			return 0.0                       # still thinking which way round
+		dir = ad.normalized()
+	# never through a wall, a stall or the rover (the last metre is theirs: a doorstep stands in its wall)
+	if to.length() > 1.5 and main.has_method("walker"):
+		dir = main.walker().side_step(p, dir, step)
+		if dir == Vector2.ZERO:
+			f["pinned"] = float(f.get("pinned", 0.0)) + delta
+			if float(f["pinned"]) > 6.0:
+				f["pinned"] = 0.0
+				f["legs"] = []               # think of somewhere else to go
+			return 0.0
 	f["p"] = p + dir * step
 	f["face"] = dir
 	return wk

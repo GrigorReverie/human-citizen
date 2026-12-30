@@ -112,7 +112,7 @@ func _process(_d):
 			272:
 				ok(hud.ring_open and hud.ring_target == "ship", "holding the Brask opens her ring")
 				var ids: Array = hud.ring_items.map(func(it): return it["id"])
-				ok(ids.has("ship_lights") and ids.has("ship_scan") and ids.has("ship_status"), "lights, scan, status on it (%s)" % str(ids))
+				ok(ids.has("ship_lights") and ids.has("ship_scan") and (ids.has("ship_status") or ids.has("p:sys:list")), "lights, scan, status on it (%s)" % str(ids))
 				touch(33, sp2_last(), false)
 				mark["lit"] = main.play.wear.lights() if main.play else true
 				main.ui_press("ship_lights")

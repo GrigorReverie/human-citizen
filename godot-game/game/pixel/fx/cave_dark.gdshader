@@ -4,7 +4,6 @@
 shader_type spatial;
 render_mode blend_mul, unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
-uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D sight_a : filter_linear, repeat_disable;     // the sight map before
 uniform sampler2D sight_b : filter_linear, repeat_disable;     // ... and now
 uniform float mixk = 1.0;
@@ -12,6 +11,11 @@ uniform vec4 area = vec4(0.0, 0.0, 1.0, 1.0);      // x0, z0, width, depth (m)
 uniform float amt = 0.0;                           // the walk-in fade
 uniform float floor_y = 0.0;                       // the cave's base floor
 uniform float him = 0.0;                           // unused spare
+global uniform sampler2D hf_top;
+global uniform vec4 hf_rect;
+global uniform vec4 hf_z;
+#define SCENE_LAND(xz) floor_y
+#include "res://pixel/fx/scene_point.gdshaderinc"
 
 float bayer(vec2 p) {
 	ivec2 i = ivec2(p) & ivec2(3);
@@ -24,8 +28,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 v = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, textureLod(depth_tex, SCREEN_UV, 0.0).r) * 2.0 - 1.0, 1.0);
-	vec3 p = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
+	vec3 pv;
+	vec3 p = scene_point(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, pv);
 	vec2 uv = (p.xz - area.xy) / area.zw;
 	float s = 0.0;
 	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {

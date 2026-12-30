@@ -45,7 +45,7 @@ func _process(_d) -> bool:
 				main.ui_press("fly")
 			elif main.aboard_parked:
 				ok(main.flight.phase != "air" and not main.captain.visible, "aboard, still on the ground: nothing automatic")
-				ok(acts()[0] == "step_engines" and acts().has("step_out"), "step bar: ENGINES ON, GET OUT (%s)" % str(acts()))
+				ok(acts()[0] == "step_engines" and acts().has("step_stand"), "step bar: ENGINES ON, LEAVE SEAT (%s)" % str(acts()))
 				snap("aboard")
 				main.ui_press("step_engines")
 				_go("spool")
@@ -85,7 +85,7 @@ func _process(_d) -> bool:
 			if main._parked:
 				ok(main.play.wear.state.parts["hull"] < hull0 - 0.1, "belly landing scrapes the hull (%.2f -> %.2f)" % [hull0, main.play.wear.state.parts["hull"]])
 				ok(main.aboard_parked and not main.captain.visible, "down: he stays in his seat")
-				ok(acts()[0] == "step_lift" and acts().has("step_out"), "LIFT OFF again or GET OUT")
+				ok(acts()[0] == "step_lift" and acts().has("step_stand"), "LIFT OFF again or LEAVE SEAT")
 				main.ui_press("step_out")
 				_go("out")
 			elif el > 30 * 40:

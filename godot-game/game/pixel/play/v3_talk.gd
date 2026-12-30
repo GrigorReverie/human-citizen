@@ -157,6 +157,8 @@ func replies(pr: Dictionary) -> Array:
 	var jobs = people.play.get("jobs")
 	if jobs != null:
 		out = jobs.talk_chips(pr) + out      # what he has to say about the job he holds comes first
+	if id == "kofi" and people.play.asks != null and people.play.asks.wants_bolt():
+		out.push_front(["A bolt for a little girl?", "say:bolt:" + id, "Rook's girl collects bolts. Could I have one of yours?"])
 	out = out.slice(0, 3)
 	out.append(bye)
 	return out
@@ -237,6 +239,8 @@ func press(step: String, pr: Dictionary) -> String:
 				else:
 					people.bump(pr, -2.0)
 					line = "The price is the price, Captain. You don't know me well enough for that."
+		"bolt":
+			line = people.play.asks.kofi_bolt()
 		"notnow":
 			line = _pick(["Your loss. It'll keep a day.", "Suit yourself."])
 		"take":

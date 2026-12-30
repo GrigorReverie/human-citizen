@@ -8,12 +8,6 @@ uniform float over = 0.0;           // clouds closed
 uniform float flash = 0.0;
 uniform float view_m = 50.0;
 
-vec3 world_at(vec2 uv, mat4 ip, mat4 iv, out vec3 pv) {
-	vec4 v = ip * vec4(vec3(uv, textureLod(depth_tex, uv, 0.0).r) * 2.0 - 1.0, 1.0);
-	pv = v.xyz / v.w;
-	return (iv * vec4(pv, 1.0)).xyz;
-}
-
 // water standing in the level hollows, 0..1 (its rim is the .0 - .3 part)
 float puddle(vec2 xz, vec4 k) {
 	if (soak < 0.12) {
