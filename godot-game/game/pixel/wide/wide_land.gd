@@ -323,7 +323,8 @@ func stream(focus: Vector2, reach: float) -> void:
 			_up.erase(id)
 			if _wear_of == id:
 				_wear_of = ""
-				_set_wear(_home_wear[0], _home_wear[1])
+				if not _home_wear.is_empty():
+					_set_wear(_home_wear[0], _home_wear[1])
 
 
 func _stand(id: String) -> void:

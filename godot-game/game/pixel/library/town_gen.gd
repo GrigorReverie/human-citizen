@@ -45,6 +45,14 @@ const SETS := {
 	"pens": [["pen_rails", 0, -3.8], ["pen_trough", -3.4, 0.4], ["pen_feedrack", 3.0, 0.0], ["pen_shade", 0.6, 2.8]],
 	"plaza": [["st_planter", 0, 0], ["st_bench", -3.0, 1.6], ["st_bench", 3.0, 1.6, true], ["town_shade", 4.0, -2.2]],
 }
+## the same, for places with a style of their own
+const LOOK_SETS := {
+	"saw": [["it_sawmill", 0.6, 0.4], ["it_planks", -9.6, 0.6], ["wd_sawhorse", -8.8, 4.6], ["it_chopblock", 8.4, 3.6]],
+	"logs": [["it_logstack", -4.6, -3.0], ["it_logstack", -4.0, 2.6], ["it_derrick", 4.8, 1.2], ["veh_loader", 12.6, -3.0]],
+	"plaza": [["it_well", 0, 0], ["it_shelter", 5.6, -1.0]],
+}
+## what people of a styled place leave round their homes, beside DRESS: [item, x, z, how often]
+const LOOK_DRESS := [["it_baskets", 2.4, 5.7, 0.5], ["it_hides", -7.2, 3.8, 0.45], ["it_chopblock", -7.6, 5.4, 0.5], ["it_hives", 7.6, 4.6, 0.4], ["it_smokerack", -8.4, -2.6, 0.4], ["it_trough", 5.8, 6.4, 0.35]]
 ## what gathers round a building: [item, x, z, how often]. South and west are the faces the camera sees
 const DRESS := {
 	"town_cabin": [["yd_tub", -7.4, 1.2, 0.6], ["yd_woodpile", -7.6, -1.6, 0.8], ["yd_barrels", 4.6, 5.6, 0.6], ["town_washline", -8.6, 4.6, 0.6], ["yd_swing", 7.8, 5.2, 0.3]],
@@ -105,7 +113,7 @@ static func _make(spec: Dictionary, p: PixelPieces) -> Dictionary:
 	if look != "":
 		fit.merge(FIT["looks"], true)
 	var used := {}
-	var ctx := {"p": p, "boxes": [], "out": []}
+	var ctx := {"p": p, "boxes": [], "out": [], "look": look}
 	# the street stays free, and so does the way from every door out to it
 	var road_z := off.y - C * 0.5 + (0.0 if int(best["H"]) % 2 == 0 else -C * 0.5)
 	ctx["boxes"].append(Rect2(off.x - half.x - 30.0, road_z - 2.6, half.x * 2.0 + 60.0, 5.2))
@@ -116,8 +124,9 @@ static func _make(spec: Dictionary, p: PixelPieces) -> Dictionary:
 		if q["k"] in ["road", "pad"]:
 			continue
 		var c: Vector2 = TownPlan.centre_m(best, q) + off
-		if SETS.has(q["k"]):
-			for e in SETS[q["k"]]:
+		var sets: Dictionary = LOOK_SETS if look != "" and LOOK_SETS.has(q["k"]) else SETS
+		if sets.has(q["k"]):
+			for e in sets[q["k"]]:
 				_put(ctx, e[0], c + Vector2(e[1], e[2]), e.size() > 3 and e[3], false)
 				if DRESS.has(e[0]):
 					homes.append([e[0], c + Vector2(e[1], e[2])])
@@ -141,6 +150,13 @@ static func _make(spec: Dictionary, p: PixelPieces) -> Dictionary:
 		for e in DRESS.get(h[0].get_slice("+", 0), []):
 			if R.randf() < float(e[3]):
 				_put(ctx, e[0], h[1] + Vector2(e[1] + R.randf_range(-0.3, 0.3), e[2] + R.randf_range(-0.2, 0.2)), false, true)
+		if look != "":
+			var turn := R.randi() % LOOK_DRESS.size()
+			for i in LOOK_DRESS.size():
+				var e: Array = LOOK_DRESS[(i + turn) % LOOK_DRESS.size()]
+				if R.randf() < float(e[3]) and used.get(e[0], 0) < 2 and not h[0].begins_with("town_shed"):
+					if _put(ctx, e[0], h[1] + Vector2(e[1] + R.randf_range(-0.5, 0.5), e[2] + R.randf_range(-0.3, 0.3)), false, true):
+						used[e[0]] = used.get(e[0], 0) + 1
 	if look != "":                                   # and every base that has this look wears it
 		for e in ctx["out"].duplicate():
 			if p.has(e[0] + "+" + look):
@@ -148,9 +164,15 @@ static func _make(spec: Dictionary, p: PixelPieces) -> Dictionary:
 	# the street: lamps on the far kerb (their light falls on it), things to sit on and read on the near one
 	var x := off.x - half.x + 5.0
 	while x < off.x + half.x:
-		_try(ctx, "town_lamp", Vector2(x, road_z - 3.4), 3.0)
+		_try(ctx, "it_lanternpost" if look != "" else "town_lamp", Vector2(x, road_z - 3.4), 3.0)
 		x += 17.0
-	_try(ctx, "town_sign", Vector2(off.x - half.x - 6.0, road_z + 3.8), 4.0)
+	if look != "":                                   # the way in, the well and somewhere to sit out of the rain
+		_put(ctx, "it_gate", Vector2(off.x - half.x - 7.0, road_z), false, false)
+		_try(ctx, "it_well", Vector2(off.x + 3.0, road_z + 5.4), 14.0)
+		_try(ctx, "it_shelter", Vector2(off.x + half.x - 9.0, road_z + 7.4), 16.0)
+		_try(ctx, "it_flagpole", Vector2(off.x - 3.0, road_z - 4.6), 12.0)
+	else:
+		_try(ctx, "town_sign", Vector2(off.x - half.x - 6.0, road_z + 3.8), 4.0)
 	_try(ctx, "mkt_notice", Vector2(off.x - 6.0, road_z + 3.6), 8.0)
 	_try(ctx, "st_bench", Vector2(off.x + 7.0, road_z + 3.4), 8.0)
 	_try(ctx, "trl_distpost", Vector2(off.x + half.x + 9.0, road_z + 3.6), 4.0)
@@ -161,6 +183,14 @@ static func _make(spec: Dictionary, p: PixelPieces) -> Dictionary:
 	_try(ctx, "pd2_windsock", pad + Vector2(pad_r * 0.98, -pad_r * 0.55), 5.0)
 	for e in [["pd2_drums", -0.55, -1.0], ["pd2_pallets", -0.25, -1.0], ["pad_gpu", 0.3, -1.0], ["pd2_firecart", 0.55, -1.0], ["pad_netting", -1.02, -0.2]]:
 		_try(ctx, e[0], pad + Vector2(e[1], e[2]) * pad_r, 4.0)
+	if look != "":                                   # a fence between the houses and the field, open where the drive comes through
+		var fx := -pad_r * 0.8
+		while fx < pad_r * 0.8:
+			if absf(fx + 2.0) > 5.5:
+				var at := pad + Vector2(fx + 2.0, -pad_r - 3.0)
+				if _free(ctx, Rect2(at - Vector2(1.9, 0.3), Vector2(3.8, 0.6))):
+					_put(ctx, "it_fence", at, false, false)
+			fx += 4.0
 	# the edge: thick at the corners the town leaves over, never on the street or the landing field
 	var site := Rect2(off - half, half * 2.0).grow(5.0)
 	var edge: Array = EDGE.get(spec.get("edge", "desert"), [])
@@ -224,6 +254,8 @@ static func _free(ctx: Dictionary, r: Rect2) -> bool:
 
 static func _put(ctx: Dictionary, id: String, at: Vector2, flip: bool, ask: bool) -> bool:
 	var p: PixelPieces = ctx["p"]
+	if id.begins_with("it_") and not id.contains("+"):      # (these come in every place's own make)
+		id += "+" + ctx["look"]
 	if not p.has(id):
 		return false
 	var r := _box(p, id, at)

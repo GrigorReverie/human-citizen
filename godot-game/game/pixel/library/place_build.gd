@@ -44,7 +44,7 @@ static func facts(p: PixelPieces, g: PixelGround, at: Vector2, parts: Array, tag
 		else:
 			for w in PlaceParts.WALLS.get(id.get_slice("+", 0), []):
 				f["solids"].append(Rect2(x + w[0], z + w[1], w[2], w[3]))
-			var s: Array = o.get("solid", PlaceParts.SOLID.get(id, []))
+			var s: Array = o.get("solid", PlaceParts.SOLID.get(id.get_slice("+", 0) if d.get("kind", "") != "layer" else id, []))
 			if s.is_empty() and d.get("kind", "") == "building" and not id in PlaceParts.OPEN and not PlaceParts.WALLS.has(id.get_slice("+", 0)) and not o.has("solid"):
 				s = d.get("footprint_m", [])
 			if s.size() == 2:
@@ -54,7 +54,7 @@ static func facts(p: PixelPieces, g: PixelGround, at: Vector2, parts: Array, tag
 		for q in PlaceParts.DOORS.get(id.get_slice("+", 0) if d.get("kind", "") == "building" else id, []):
 			f["lamps"].append([Vector3(x + q[0], y + 2.4, z + q[1] + 0.6), PlaceParts.WARM * float(q[2]), 7.0, 0.0, false, true])
 			f["doors"].append(Vector3(x + q[0], y, z + q[1] + 1.4))
-		for l in PlaceParts.LAMPS.get(id, []):
+		for l in PlaceParts.LAMPS.get(id.get_slice("+", 0) if d.get("kind", "") != "layer" else id, []):
 			f["lamps"].append([Vector3(x + l[0] * k, y + l[1] * k, z + l[2] * k)] + l.slice(3))
 	return f
 

@@ -24,7 +24,7 @@ func _process(_d):
 	var miss := {}
 	for id in WideLand.BUILD:
 		ok(WideMap.PLACES.has(id), "place " + id) if not WideMap.PLACES.has(id) else null
-		for e in WideLand.BUILD[id]["p"] + (WideLand.BUILD[id]["shore"][1] if WideLand.BUILD[id].has("shore") else []):
+		for e in main.land.parts(id) + (WideLand.BUILD[id]["shore"][1] if WideLand.BUILD[id].has("shore") else []):
 			if not main.pieces.has(e[0]):
 				miss[e[0]] = id
 	for t in [WideLand.SALT_S, WideLand.DUNE_S, WideLand.RED_S, WideLand.RED_R, WideLand.RED_WALL, WideLand.HIGH_R]:

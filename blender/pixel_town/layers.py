@@ -1394,9 +1394,9 @@ def pack(cells_dir, out):
             Image.fromarray(c["top"]).save(os.path.join(out, "top", fn), optimize=True)
             h, w = c["col"].shape[:2]
             pieces[c["name"]] = {
-                "kind": "building" if c["whole"] else "layer", "biomes": [style], "tech": "frontier", "wear": "worn", "mechanics": ["building"] if c["whole"] else [],
+                "kind": c.get("kind") or ("building" if c["whole"] else "layer"), "biomes": [style], "tech": "frontier", "wear": "worn", "mechanics": ["building"] if c["whole"] else c.get("mech", []),
                 "sway": 0.0, "size_m": [round(w * T.MPP, 2), round(h * T.MPP, 2)], "height_m": T.RANGE, "real_height_m": round(c["real_h"], 2),
-                "footprint_r": 0.0, "footprint_m": [c["fw"], c["fd"]], "tint_slots": [], "states": {}, "m_per_px": T.MPP, "glow": True,
+                "footprint_r": round(c.get("r", 0.0), 2), "footprint_m": [c["fw"], c["fd"]], "tint_slots": [], "states": {}, "m_per_px": T.MPP, "glow": True,
                 "anchor": [round(c["anchor"][0], 1), round(c["anchor"][1], 1)], "source": "blender/pixel_town/layers.py", "atlas": at,
                 "rect": [*pos[c["name"]], w, h], "of": c["of"], "style": style,
                 "top": {"img": "res://pixel/town/top/" + fn, "range": T.RANGE, "size": [c["top_n"] * T.TOP_MPP] * 2}}
