@@ -637,6 +637,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	if rg != null:
 		goal = rg
 		fg = rg
+		idle = false                     # a job is no stroll: they ambled at 1 m/s to a pump while he stood waiting
 	var planned: bool = rg == null and cb != null and cb.plan_has(n)      # the plan map placed them: exactly there
 	var filing: bool = ord == "ship" and rg == null and fg == null and main.sk.id != "brask" and int(_boarding.get(n, 0)) > 0
 	if rg == null and not planned and not filing:
@@ -655,7 +656,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 	var spd := 0.0
 	var stop := 1.6 if ord == "come" and fg == null else (0.3 if filing else 0.5)
 	if rg != null:
-		stop = 1.15
+		stop = float(rl.task.get(n, {}).get("stop", 1.15))      # sitting down is on the spot itself
 	if ord in ["goto", "station"] and fg == null:
 		stop = STATION_SLACK
 	if ord == "keep" and fg == null:

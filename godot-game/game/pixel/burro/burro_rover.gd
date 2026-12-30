@@ -370,6 +370,8 @@ func mount_up(only: Array = []) -> void:
 		if not only.is_empty() and not only.has(n):
 			continue
 		var c: Dictionary = crew[n]
+		if only.is_empty() and c.get("busy", false):      # away on something he asked for (V3Asks)
+			continue
 		if c["state"] != "out" and c["state"] != "camp" and c["state"] != "order":   # "order": V3Crew (pixel/play) had them
 			continue
 		var s := _seat_free(pref.get(n, [2, 3, 4, 1, 5]))

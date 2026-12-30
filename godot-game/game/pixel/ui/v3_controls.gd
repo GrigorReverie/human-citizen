@@ -24,6 +24,7 @@ var alt_mode := "stick"
 const ALT_MODES := ["stick", "slider", "buttons"]
 var goto = null                     # Vector3 on the land, or null
 var goto_lead := false              # a finger is leading him (drag): keep walking toward it, never "arrive" early
+var follow := false                ## he walks after somebody who leads (V3Asks): no ring on the ground
 var alt_set = null                  # float m above ground (slider mode), or null = hold what she has
 var _stuck_t := 0.0
 var _last := Vector3.ZERO
@@ -263,6 +264,8 @@ func pre(delta: float) -> void:
 
 ## the destination ring's strength (1 while going, fades after arriving)
 func ring_alpha() -> float:
+	if follow:
+		return 0.0
 	if goto != null:
 		return 1.0
 	return _arrive_t / 0.6

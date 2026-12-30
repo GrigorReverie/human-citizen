@@ -7,13 +7,13 @@ const FACE := 48.0
 const NAME := 18.0
 
 var main
-var ideas: V3Ideas
+var ideas                      # V3Ideas, or V3Asks in the window that extends this one
 var _faces: Array = []
 var _rects: Array = []
 var _you := ""
 
 
-func _init(m, i: V3Ideas) -> void:
+func _init(m, i) -> void:
 	main = m
 	ideas = i
 	ideas.opened.connect(_open)
@@ -39,7 +39,7 @@ func _node() -> Node3D:
 
 
 func _show() -> void:
-	var v := ideas.view()
+	var v: Dictionary = ideas.view()
 	if v.is_empty():
 		return
 	_faces = v["faces"]
@@ -48,12 +48,22 @@ func _show() -> void:
 		rows.append([r[0], r[1], r[2], String(r[0]).begins_with("with:"), r[0] == "end"])
 	var o := {"pick": _pick}
 	if not _faces.is_empty():
-		o.merge({"quick": true, "top_h": _face() / V3Style.unit + NAME, "top_draw": _draw, "top_tap": _tap})
+		o.merge({"quick": true, "top_h": _top_h(), "top_draw": _draw, "top_tap": _tap})
 	elif _you != "":
 		o["you"] = ["You", _you, false]
+	o.merge(_more())
 	main.hud.convo = {}
 	main.hud.talk.open({"id": String(v["who"]).to_lower(), "name": v["name"], "role": v["role"], "node": _node(),
 		"kind": "crew" if v["crew"] else "town"}, v["text"], rows, o)
+
+
+## what a window built on this one adds to the strip's height and to the window's options
+func _top_h() -> float:
+	return _face() / V3Style.unit + NAME
+
+
+func _more() -> Dictionary:
+	return {}
 
 
 func _pick(id: String, words: String) -> void:
