@@ -9,6 +9,7 @@ const SHADER := preload("res://pixel/piece.gdshader")
 const SHADER_CUT := preload("res://pixel/piece_cut.gdshader")     # walk-in cutaway pictures (true per-pixel depth)
 const SHADER_TOWN := preload("res://pixel/piece_town.gdshader")   # 12-29: per-pixel depth (doorway over people)
 const COS_P := 0.81915
+const TO_CAM := Vector3(-0.57923, 0.57358, 0.57923)      # from any point towards the eye (35 deg up, from the south-west)
 const SHIP_HEIGHT := preload("res://pixel/ship_height.gdshader")
 
 var lib := {}
@@ -71,6 +72,12 @@ func _init() -> void:
 			lib["pieces"][id] = tw["pieces"][id]
 		for at in tw["atlases"]:
 			lib["atlases"][at] = tw["atlases"][at]
+	# building styles (blender/pixel_town/layers.py): "town_hab+forest" is a look laid over town_hab, "bld_round+forest" a
+	# whole building; one atlas per style, loaded only where it stands
+	if FileAccess.file_exists("res://pixel/town/looks.json"):
+		var lk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/town/looks.json"))
+		lib["pieces"].merge(lk["pieces"], true)
+		lib["atlases"].merge(lk["atlases"], true)
 	# ships baked by tools/bake_ship_sprite.gd: one picture each (their own atlas)
 	if FileAccess.file_exists("res://pixel/ships/ships.json"):
 		var ships: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/ships.json"))
@@ -85,7 +92,7 @@ func _init() -> void:
 		lib["atlases"].merge(mu["atlases"], true)
 	for a in lib["atlases"]:
 		var m := ShaderMaterial.new()
-		m.shader = SHADER_CUT if str(a).ends_with("_cut") else (SHADER_TOWN if str(a) == "town" else SHADER)
+		m.shader = SHADER_CUT if str(a).ends_with("_cut") else (SHADER_TOWN if str(a) == "town" or str(a).begins_with("look_") else SHADER)
 		mats[a] = m          # (its pictures are loaded when a batch first uses them: _need)
 	_quad = _card(1)
 	_quad_bend = _card(3)
@@ -208,6 +215,8 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 	var b := Basis(Vector3(w, 0, 0), Vector3(0, hp, 0), Vector3(0, 0, (-1.0 if flip else 1.0) * (1.0 + front)))
 	var custom := Color(float(r[0]) / sz[0], float(r[1]) / sz[1], float(r[2]) / sz[0], float(r[3]) / sz[1])
 	var hgt: float = float(d["height_m"]) * k
+	if d["kind"] == "layer":
+		o += TO_CAM * 0.3                  # a look lies on its building: a step nearer the eye (the picture does not move)
 	var sw: float = -float(BEND[id]) if BEND.has(id) else float(d["sway"])
 	var colr := Color(sw * sway_k, randf(), anchor, clampf(hgt / 64.0, 0.0, 1.0))
 	var ak := at

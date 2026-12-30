@@ -30,7 +30,7 @@ def make(out, game, lib, items, atl):
             sh.paste(t, (n % cols * S + (S - t.width) // 2, n // cols * S + S - 8 - t.height))
         sh.quantize(200).save(os.path.join(out, f"{k}.png"), optimize=True)
         kits.append({"id": k, "name": v["name"], "about": v["about"], "rows": rows, "items": [
-            [items[i]["name"], items[i]["wide_m"], items[i]["tall_m"], items[i]["uses"], items[i]["walk_in"], items[i]["tech"]] for i in ids]})
+            [items[i]["name"], items[i]["wide_m"], items[i]["tall_m"], items[i]["uses"], items[i]["walk_in"], items[i]["tech"], i] for i in ids]})
     # the poster: one scene put together only from library pieces, drawn at one scale
     W, H, m = 1240, 560, 0.06
     bg = Image.new("RGBA", (W, H), (201, 137, 88, 255))

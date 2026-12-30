@@ -27,6 +27,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import town as T  # noqa: E402
+import shapes as SH  # noqa: E402
 
 C = T.C
 
@@ -36,6 +37,7 @@ SHAPE = {
     "town_hab": {"w": (-6, -4.5, 6, 4.5), "h": 4.2, "door": [(-2.5, 1.1, 2.4)], "S": [(0.8, 1.6, 1.4, 1.0), (3.6, 1.6, 1.4, 1.0)],
                  "W": [(0.0, 1.6, 1.4, 1.0)]},
     "town_conthome": {"w": (-6, -1.5, 6, 1.5), "h": 2.85, "door": [(1.5, 1.1, 2.4)], "porch": (-4.0, 2.0, 2.2, 2.65), "S": [(-2.5, 1.9, 1.8, 0.8)], "W": []},
+    "town_shed": {"w": (-5, -3.5, 5, 3.5), "h": 4.5, "door": [(0.0, 9.3, 4.5)], "S": [], "W": [], "small": True, "front": False},
     "town_garage": {"w": (-6, -5, 6, 5), "h": 5.0, "door": [(-1.5, 5.2, 4.7), (4.0, 1.1, 2.4)], "S": [(4.0, 3.6, 1.4, 0.8), (2.5, 4.4, 2.0, 0.5)],
                     "W": [(1.5, 2.0, 2.0, 1.0)]},
     "town_cabin": {"w": (-5.7, -4.2, 5.7, 4.2), "h": 3.0, "gable": (4.92, 3.05, 6.15, 4.5), "door": [(-1.0, 1.1, 2.4)], "porch": (-3.5, 1.5, 1.6, 2.7),
@@ -48,11 +50,13 @@ SHAPE = {
                           (3.2, 4.3, 1.4, 1.0), (1.0, 5.55, 3.2, 0.5)], "W": [(-1.2, 1.4, 1.4, 1.0), (1.2, 4.3, 1.4, 1.0), (-1.2, 4.3, 1.4, 1.0)]},
 }
 
+SHAPE.update(SH.SHAPE)
+
 
 class Batch:
     """Many small parts as one mesh per colour (a thousand boards as objects would take minutes)."""
     def __init__(self, b):
-        self.b, self.d = b, {}
+        self.b, self.d, self.z0 = b, {}, 0.0
 
     def _add(self, key, rgb, vs, fs, smooth):
         e = self.d.setdefault((key, smooth), (rgb, [], []))
@@ -115,6 +119,7 @@ class Batch:
                 me.polygons.foreach_set("use_smooth", [True] * len(fs))
             ob = bpy.data.objects.new(key, me)
             bpy.context.collection.objects.link(ob)
+            ob.location.z = self.z0
             ob.data.materials.append(self.b.m("L_" + key, rgb, **grads.get(key, {})))
             C.attach(ob, self.b.root)
         self.d = {}
@@ -211,7 +216,9 @@ def forest_wall(b, k, s, rng):
                 k.box(key, c, on(s, face, t + w / 2, .07 + rng.uniform(0, .03), (z0 + z1) / 2), (w - .045, .07, z1 - z0), (0, 0, yaw))
             t += w
         # fieldstone feet, two uneven courses
-        for course, (z, big) in enumerate(((.22, .62), (.62, .46))):
+        if s.get("feet") is False:
+            k.rod("log", LOG, on(s, face, a - .3, .12, .16), on(s, face, e + .3, .12, .16), .2, n=9)
+        for course, (z, big) in enumerate(((.22, .62), (.62, .46)) if s.get("feet") is not False else ()):
             t = a - .15 + course * .3
             while t < e + .1:
                 w = rng.uniform(.6, 1.25) * big * 1.35
@@ -240,6 +247,8 @@ def forest_wall(b, k, s, rng):
     x0, y0, x1, y1 = s["w"]
     for x, y in ((x0, y0), (x1, y0), (x0, y1)):
         k.rod("log", LOG, (x - .06 * (x < 0), y - .06, 0), (x - .06 * (x < 0), y - .06, s["h"]), .2, .17, 9)
+    if s.get("feet") is False:
+        return
     # firewood stacked against the west wall, cut ends out
     ws = [q for q in s["W"] if q[1] < 2.6]
     y = y1 - 2.0 if not ws or ws[0][0] < y1 - 2.6 else y0 + 1.8
@@ -342,6 +351,25 @@ def stone_stack(k, rng, x, y, z0, z1, w=1.0):
     k.box("soot", (0.14, 0.13, 0.13), (x, y, z1 + .2), (w * .5, w * .5, .1))
 
 
+def small_gable(k, rng, s, y0, y1):
+    """a wing's own roof: ridge running to the street, a boarded gable with a little window over the way in"""
+    x0, _, x1, _ = s["w"]
+    xm, half = (x0 + x1) / 2, (x1 - x0) / 2
+    z0, z1 = s["h"] + .12, s["h"] + .4 + half * (1.0 if half < 3.5 else .72)
+    if s.get("ridge") == "y":
+        gable(k, rng, y0 - .75, y1 + min(3.2, half), xm, half + .7, z0, z1, "y")
+        wall_tri(k, rng, y0 - .2, x0, x1, s["h"] + .1, z1 - .35, "S")
+        k.box("log", LOG, (xm, y0 - .2, s["h"] + .18), (x1 - x0 + .5, .22, .5))
+        k.box("shadow", (0.17, 0.13, 0.12), (xm, y0 - .28, s["h"] + (z1 - s["h"]) * .42), (.6, .06, .7))
+    else:
+        ym, h2 = (y0 + y1) / 2, (y1 - y0) / 2
+        z1 = s["h"] + .4 + h2 * .9
+        gable(k, rng, x0 - .75, x1 + .75, ym, h2 + .7, z0, z1)
+        wall_tri(k, rng, x0 - .2, y0, y1, s["h"] + .1, z1 - .35)
+        k.box("log", LOG, (x0 - .2, ym, s["h"] + .18), (.22, y1 - y0 + .5, .5))
+        stone_stack(k, rng, x1 - 1.3, ym - h2 * .3, z1 - 1.2, z1 + .9, .85)
+
+
 def forest_roof(b, k, s, rng):
     x0, y0, x1, y1 = s["w"]
     ym, half = (y0 + y1) / 2, (y1 - y0) / 2
@@ -350,6 +378,8 @@ def forest_roof(b, k, s, rng):
         z0, z1, half2 = ez - .18, rz + .55, hy + .35
         gable(k, rng, x0 - .8, x1 + .8, ym, half2, z0, z1)
         wall_tri(k, rng, x0 - .1, y0, y1, s["h"] - .1, z1 - .4)
+    elif s.get("ridge") == "y" or s.get("small"):
+        return small_gable(k, rng, s, y0, y1)
     else:
         z0, z1, half2 = s["h"] + .12, s["h"] + .45 + half * .72, half + .85
         gable(k, rng, x0 - .85, x1 + .85, ym, half2, z0, z1)
@@ -388,6 +418,8 @@ def forest_roof(b, k, s, rng):
 def forest_front(b, k, s, rng):
     y0 = s["w"][1]
     d = s["door"][s.get("main", 0)]
+    if "round" in s:
+        y0 += .1
     wide = max(3.0, d[1] + 1.3)
     out = 2.3 if "porch" not in s or s["porch"][2] < 1 else s["porch"][2] + .75
     x = d[0] if "porch" not in s else (s["porch"][0] + s["porch"][1]) / 2
@@ -547,6 +579,8 @@ def desert_wall(b, k, s, rng):
     for i in range(n + 1):
         c = (("tile_t", TEAL), ("tile_o", OAT), ("tile_i", INDIGO))[i % 3]
         k.box(c[0], c[1], (d[0] - (d[1] + .6) / 2 + i * (d[1] + .6) / n, y0 - .36, d[2] + .3), (.24, .1, .24))
+    if s.get("feet") is False:
+        return
     # sand blown up against the walls, deepest in the west corner
     for face in "SW":
         a, e = span(s, face)
@@ -651,13 +685,25 @@ def desert_roof(b, k, s, rng):
         c = min(x - x0, x1 - x, y - y0, y1 - y)
         return Vector((x, y, H + .1 + .34 * math.exp(-c * 1.7) + .05 * noise.noise(Vector((x * .5, y * .5, 2)))))
     k.grid("roof_c", tone(CLAY, .9), fl, 40, 30)
-    for i in range(12):
-        x, y = rng.uniform(x0 + 1.4, x1 - 1.4), rng.uniform(y0 + min(1.4, (y1 - y0) * .3), y1 - min(1.4, (y1 - y0) * .3))
-        k.blob(*shades(rng, "roofp", tone(CLAY, .86), (.94, 1.0, 1.07)), (x, y, H + .1), (rng.uniform(.8, 2.4), rng.uniform(.6, 1.4), .14), i, .25, 12)
     # spouts
     for x in (x0 + 2.0, x1 - 2.2):
         k.rod("jar66", (0.66, 0.38, 0.25), (x, y0 - .2, H + .08), (x, y0 - 1.0, H - .06), .11, n=8)
-    left = rng.random() < .5
+    if s.get("small"):
+        if s["h"] > 6:
+            for q in (-1, 1):
+                k.rod("pole", POLE, (x0 + .7, q * 1.6, H), (x0 + .7, q * 1.6, H + 2.5), .07, .05, 7)
+                k.rod("pole", POLE, (x1 - .7, q * 1.6, H), (x1 - .7, q * 1.6, H + 2.5), .07, .05, 7)
+            reeds(k, rng, x0 + .1, x1 - .1, 2.3, -2.3, H + 2.62, H + 2.4)
+        return
+    left = rng.random() < .5 or s.get("terrace", False)
+    if s.get("terrace"):
+        jar(k, rng, x1 - .9, y0 + 1.0, .3)
+        jar(k, rng, x1 - 1.6, y0 + .9, .22, (0.74, 0.50, 0.34))
+        cloth(k, "cl_y", OCHRE_C, (x0 + 2.2, y0 + .5, H + 2.2), (x0 + 6.0, y0 + .5, H + 2.0), (x0 + 6.0, y0 + 3.0, H + 2.5), (x0 + 2.2, y0 + 3.0, H + 2.4), .3, 5)
+        for x, y in ((x0 + 2.2, y0 + .6), (x0 + 6.0, y0 + .6), (x0 + 2.2, y0 + 3.0)):
+            k.rod("pole", POLE, (x, y, H), (x, y, H + 2.4), .07, .06, 7)
+        wind_catcher(b, k, rng, x0 + 1.8, y1 - 1.8, H, 3.6, 1.7)
+        return
     wind_catcher(b, k, rng, x0 + 2.0 if left else x1 - 2.0, y1 - min(1.9, (y1 - y0) * .5), H, rng.uniform(3.3, 4.3) if s["h"] < 5 else 3.0, rng.uniform(1.6, 2.0))
     # life on the roof: a shaded corner, rugs, jars
     px0, px1, py0, py1 = x0 + 1.0, min(x0 + 5.4, x1 - 4.2), y1 - min(4.6, (y1 - y0) - 1.6), y1 - .9
@@ -742,7 +788,7 @@ def log_wall(b, k, s, rng):
     for face in "SW":
         a, e = span(s, face)
         t = a - .2
-        while t < e + .2:                                    # a dry stone sill the trunks lie on
+        while t < e + .2 and s.get("feet") is not False:      # a dry stone sill the trunks lie on
             w = rng.uniform(.5, 1.0)
             if not any(p < t + w and q > t for p, q, bo, _ in openings(s, face) if bo < .3):
                 key, c = shades(rng, "stone", STONE, (.78, .92, 1.03, 1.16))
@@ -756,7 +802,7 @@ def log_wall(b, k, s, rng):
                 k.box("paint", (0.62, 0.26, 0.17), on(s, face, x, .3, zz), (ww, .14, hh), (0, 0, yaw))
             for q in (-1, 1):
                 k.box("paint", (0.62, 0.26, 0.17), on(s, face, x + q * (w / 2 + .12), .3, z), (.2, .14, h + .3), (0, 0, yaw))
-    for i in range(6):
+    for i in range(0 if s.get("feet") is False else 6):
         face = "SW"[i % 2]
         a, e = span(s, face)
         t = rng.uniform(a, e)
@@ -855,6 +901,8 @@ def stone_wall(b, k, s, rng):
                 k.box("shut_o", (0.66, 0.44, 0.20), on(s, face, x + q * (w / 2 + .28), .3, z), (.4, .07, h + .06), (0, 0, yaw))
         op = [(p - .5, q + .5) for p, q, bo, _ in openings(s, face) if bo < .3]
         seed = rng.uniform(0, 99)
+        if s.get("feet") is False:
+            continue
         def f(u, v, face=face, a=a, e=e, op=op, seed=seed):       # snow blown against the feet
             t = a - .6 + (e - a + 1.2) * u
             hh = .2 + .5 * noise.noise(Vector((t * .5, seed, 0))) + .4 * math.exp(-(t - a) * .8)
@@ -910,6 +958,225 @@ def stone_roof(b, k, s, rng):
                 zz += h
             k.blob("snow", SNOW, (x, y, top + .02), (.62, 2 * h2 / n, .22), i, .1, 8)
         stone_stack(k, rng, x + (.35 if x < 0 else -.35), ym, z1 + .1, z1 + 1.5, .95) if x > 0 or s["h"] > 4 else None
+
+
+# ------------------------------------------------------------------ round houses, in every material
+def ring(r, a, z, out=0.0):
+    return (math.cos(a) * (r + out), math.sin(a) * (r + out), z)
+
+
+def round_open(s, a, w=0.0):
+    """is this angle taken by the door or a window? "d", "w" or """""
+    r = s["round"]
+    if abs(((a + math.pi / 2 + math.pi) % math.tau) - math.pi) < (s["door"][0][1] / 2 + .2 + w) / r:
+        return "d"
+    for d in s["win"]:
+        if abs(((a - math.radians(d) + math.pi) % math.tau) - math.pi) < (.75 + w) / r:
+            return "w"
+    return ""
+
+
+def round_strips(k, s, rng, name, rgb, wide, out, top=0.0, z0=.3, ks=(.76, .88, .97, 1.08, 1.18)):
+    r, h, a = s["round"], s["h"], -math.pi
+    while a < math.pi:
+        w = rng.uniform(*wide)
+        o = round_open(s, a + w / r / 2, w / 2)
+        for lo, hi in ({"d": ((2.5, h),), "w": ((z0, 1.05), (2.25, h)), "": ((z0, h),)}[o]):
+            key, c = shades(rng, name, rgb, ks)
+            m = ring(r, a + w / r / 2, (lo + hi + top) / 2, out)
+            k.box(key, c, m, (.09, w - .04, hi + top - lo), (0, 0, a + w / r / 2))
+        a += w / r
+
+
+def round_courses(k, s, rng, name, rgb, wide, tall, out0, out1, ks):
+    r, h, z = s["round"], s["h"], 0.0
+    while z < h:
+        dz = min(rng.uniform(*tall), h - z + .01)
+        a = -math.pi + rng.uniform(0, .1)
+        while a < math.pi:
+            w = rng.uniform(*wide)
+            o = round_open(s, a + w / r / 2, w / 2 - .1)
+            if not (o == "d" and z < 2.4) and not (o == "w" and 1.0 < z + dz / 2 < 2.25):
+                key, c = shades(rng, name, rgb, ks)
+                k.box(key, c, ring(r, a + w / r / 2, z + dz / 2, out0 + (out1 - out0) * z / h), (.34, w - .04, dz - .04), (0, 0, a + w / r / 2), .025, rng)
+            a += w / r
+        z += dz
+
+
+def round_clay(k, s, rgb, seed):
+    r, h = s["round"], s["h"]
+    n, m = 96, 12
+    for i in range(n):
+        a0, a1 = i / n * math.tau, (i + 1) / n * math.tau
+        o = round_open(s, (a0 + a1) / 2)
+        for lo, hi in ({"d": ((2.5, h + .3),), "w": ((0, 1.05), (2.25, h + .3)), "": ((0, h + .3),)}[o]):
+            def f(u, v):
+                a, z = a0 + (a1 - a0) * u, lo + (hi - lo) * v
+                return Vector(ring(r, a, z, .1 + .45 * math.exp(-z * 1.2) + .06 * noise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, z + seed)))))
+            k.grid("clay", rgb, f, 1, m)
+
+
+def round_feet(k, s, rng, what):
+    r = s["round"]
+    if what in ("sand", "snow"):
+        def f(u, v):
+            a = u * math.tau
+            hh = .3 + .4 * noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, 3))) + .3 * max(0, math.cos(a + 2.6))
+            if round_open(s, a, .3) == "d":
+                hh = 0
+            return Vector(ring(r, a, max(0, hh) * (1 - v) ** 1.6 + .015, .15 + v * (.4 + max(0, hh) * 2)))
+        k.grid(what, SANDC if what == "sand" else SNOW, f, 72, 6)
+        return
+    a = -math.pi
+    while a < math.pi:
+        w = rng.uniform(.5, 1.0)
+        if round_open(s, a + w / r / 2, .3) != "d":
+            key, c = shades(rng, "stone", STONE, (.78, .92, 1.03, 1.16))
+            p = ring(r, a + w / r / 2, .24, .14)
+            k.blob(key, c, p, (w, w, .62), rng.random() * 99)
+            if rng.random() < .3:
+                q = ring(r, a, 0, rng.uniform(.6, .9))
+                fern(k, rng, q[0], q[1], 0, rng.uniform(.4, .7))
+        a += w / r
+
+
+def round_windows(k, s, rgb, name):
+    r = s["round"]
+    for d in s["win"]:
+        a = math.radians(d)
+        for dz in (-.62, .62):
+            k.box(name, rgb, ring(r, a, 1.65 + dz, .17), (.24, 1.75, .17), (0, 0, a))
+        for q in (-1, 1):
+            k.box(name, rgb, ring(r, a + q * .76 / r, 1.65, .16), (.2, .17, 1.3), (0, 0, a))
+
+
+def cone_roof(k, rng, r, z0, z1, name, rgb, step, wide, thick, rag, ks=(.74, .86, .96, 1.06, 1.22)):
+    sl = math.hypot(r, z1 - z0)
+    rows = int(sl / step)
+    for j in range(rows, -1, -1):
+        d = j * step + step * .5
+        rr = d / sl * r
+        a = rng.uniform(0, 1)
+        end = a + math.tau
+        while a < end:
+            w = rng.uniform(*wide)
+            da = min(w / max(rr, .2), 1.0)
+            key, c = shades(rng, name, rgb, ks)
+            out = Vector((math.cos(a + da / 2), math.sin(a + da / 2), 0))
+            down = (out * r + Vector((0, 0, z0 - z1))).normalized()
+            n0 = (out * (z1 - z0) + Vector((0, 0, r))).normalized()
+            l = step * 1.4 + rng.uniform(-.03, rag)
+            k.box(key, c, Vector((0, 0, z1)) + down * (d + l * .1) + n0 * (.04 + rng.uniform(0, .02)), (min(w, da * (rr + step)) - .02, l, thick), frame(n0.cross(down), down, n0))
+            a += da
+
+
+def rw_forest(b, k, s, rng):
+    round_strips(k, s, rng, "board", BOARD, (.26, .48), .08)
+    round_feet(k, s, rng, "stone")
+    round_windows(k, s, LOG, "log")
+
+
+def rr_forest(b, k, s, rng):
+    r, h = s["round"] + .95, s["h"]
+    cone_roof(k, rng, r, h + .05, h + 3.9, "shin", SHINGLE, .42, (.34, .62), .07, .07)
+    for i in range(16):
+        a, v = rng.uniform(-2.9, .3), rng.uniform(.45, .95)
+        for j in range(5):
+            q = Vector(((math.cos(a) * r * v + rng.gauss(0, .3)), math.sin(a) * r * v + rng.gauss(0, .3), 0))
+            q.z = h + 3.9 - 3.85 * min(1, q.length / r) + .1
+            k.blob(*shades(rng, "moss", MOSS, (.8, 1.0, 1.18)), q, (rng.uniform(.3, .7), rng.uniform(.3, .6), .18), i * 9 + j, n=6)
+    lathe(k, "log1", tone(LOG, 1.1), 0, 0, [(.42, h + 3.6), (.34, h + 3.95), (.1, h + 4.2), (.05, h + 4.9), (.01, h + 5.0)], 9, 0, 0)
+    stone_stack(k, rng, 1.7, 1.2, h + 1.9, h + 4.2, .85)
+
+
+def rw_log(b, k, s, rng):
+    round_strips(k, s, rng, "trunk", (0.50, 0.37, 0.25), (.3, .42), .1, .15)
+    round_feet(k, s, rng, "stone")
+    round_windows(k, s, (0.62, 0.26, 0.17), "paint")
+
+
+def rr_log(b, k, s, rng):
+    r, h = s["round"] + .8, s["h"]
+    def f(u, v):
+        a = u * math.tau
+        q = Vector((math.cos(a) * r * v, math.sin(a) * r * v, h + .1 + 2.7 * (1 - v ** 2.1)))
+        q.z += (.12 * noise.noise(q * .8) + .06 * noise.noise(q * 2.5)) * min(1, (1 - v) * 5 + .3)
+        return q
+    k.grid("turf", TURF, f, 60, 20)
+    for nm, c, th in (("turf_d", tone(TURF, .82), .12), ("turf_y", (0.52, 0.48, 0.25), .3)):
+        k.patch(nm, c, lambda u, v: f(u, v) + Vector((0, 0, .04)), lambda u, v: noise.noise(f(u, v) * .75 + Vector((th * 50, 0, 0))) - th, 110, 26)
+    for i in range(560):
+        q = f(rng.random(), rng.random() ** .5)
+        g = noise.noise(q * .55) > -.1
+        key, c = shades(rng, "grass", (0.44, 0.50, 0.23) if g else (0.56, 0.51, 0.27), (.75, .92, 1.08, 1.25))
+        k.rod(key + "ab"[g], c, q, q + Vector((rng.gauss(0, .1), rng.gauss(0, .1), rng.uniform(.18, .46))), .06, .012, 3)
+    for i in range(24):
+        k.blob(*rng.choice((("fl_w", (0.90, 0.88, 0.78)), ("fl_y", (0.88, 0.70, 0.26)))), f(rng.gauss(.65, .1), rng.uniform(.3, .95)) + Vector((0, 0, .22)), (.16, .16, .14), i, n=5)
+    for i in range(28):                                   # stones hold the turf at the eave
+        a = i / 28 * math.tau
+        k.blob(*shades(rng, "stone", STONE, (.78, .92, 1.03)), (math.cos(a) * r, math.sin(a) * r, h + .16), (.62, .62, .36), i)
+    stone_stack(k, rng, .3, .2, h + 2.5, h + 3.9, 1.0)
+
+
+def rw_desert(b, k, s, rng):
+    round_clay(k, s, CLAY, rng.uniform(0, 9))
+    round_windows(k, s, tone(CLAY, 1.1), "clay_l")
+    round_feet(k, s, rng, "sand")
+    for i in range(22):
+        a = i / 22 * math.tau
+        if round_open(s, a, .2) != "d":
+            k.rod("pole", POLE, ring(s["round"], a, s["h"] - .25), ring(s["round"], a, s["h"] - .25, .5), .08, n=7)
+
+
+def rr_desert(b, k, s, rng):
+    r, h = s["round"] + .9, s["h"]
+    cone_roof(k, rng, r, h + .1, h + 3.3, "reed", REED, .72, (.16, .34), .12, .3, (.72, .86, .98, 1.1))
+    for v in (.45, .8):
+        k.d.update({})
+        tube(k, "pole", POLE, [ring(r * v, i / 48 * math.tau, h + .1 + 3.2 * (1 - v) + .2) for i in range(49)], lambda i: .055, 6)
+    lathe(k, "clay_l", tone(CLAY, 1.08), 0, 0, [(.62, h + 2.85), (.5, h + 3.3), (.3, h + 3.6), (.34, h + 3.85), (.02, h + 4.05)], 12, 1, .05)
+
+
+def rw_dune(b, k, s, rng):
+    round_clay(k, s, WHITE, rng.uniform(0, 9))
+    round_windows(k, s, tone(WHITE, 1.06), "white_l")
+    round_feet(k, s, rng, "sand")
+
+
+def rr_dune(b, k, s, rng):
+    r, h = s["round"], s["h"]
+    dome(k, 0, 0, h + .3, r * .93, r * .8, 2)
+    tube(k, "white_l", tone(WHITE, 1.05), [ring(r + .02, i / 48 * math.tau, h + .32) for i in range(49)], lambda i: .26, 10)
+    for i in range(8):                                   # little horns round the rim
+        a = (i + .5) / 8 * math.tau
+        lathe(k, "white_l", tone(WHITE, 1.05), *ring(r, a, 0)[:2], [(.3, h + .4), (.24, h + .85), (.02, h + 1.25)], 8, i, 0)
+
+
+def rw_stone(b, k, s, rng):
+    round_courses(k, s, rng, "grey", GREY, (.45, 1.0), (.26, .42), .16, .02, (.72, .84, .95, 1.05, 1.16))
+    round_windows(k, s, tone(GREY, 1.15), "lintel")
+    round_feet(k, s, rng, "snow")
+
+
+def rr_stone(b, k, s, rng):
+    r, h = s["round"] + .5, s["h"]
+    cone_roof(k, rng, r, h, h + 4.2, "slate", (0.33, 0.36, 0.42), .46, (.36, .7), .08, .06)
+    def f(u, v):
+        a = u * math.tau
+        return Vector((math.cos(a) * (r + .08) * v, math.sin(a) * (r + .08) * v, h + 4.2 * (1 - v) + .14 + .3 * min(1, max(0, g(u, v)) * 2)))
+    def g(u, v):
+        a = u * math.tau
+        q = Vector((math.cos(a) * r * v, math.sin(a) * r * v, 0)) * .42
+        return noise.noise(q + Vector((3, 1, 0))) + .3 * noise.noise(q * 2.7) + .9 * (v - .66) + .6 * math.exp(-v * r * 1.6)
+    k.patch("snow", SNOW, f, g, 130, 28)
+    stone_stack(k, rng, 1.8, 1.3, h + 1.8, h + 4.3, .9)
+
+
+def round_front(fn):
+    def go(b, k, s, rng):
+        r = s["round"]
+        fn(b, k, dict(s, w=(-r, -r + .12, r, r), S=[], W=[]), rng)
+    return go
 
 
 # ------------------------------------------------------------------ dune: whitewashed vaults and domes (open sand)
@@ -980,11 +1247,12 @@ STYLES = {
     "forest": {"wall": forest_wall, "roof": forest_roof, "front": forest_front},
     "desert": {"wall": desert_wall, "roof": desert_roof, "front": desert_front},
 }
+ROUND_STYLES = {q: {"wall": globals()["rw_" + q], "roof": globals()["rr_" + q], "front": round_front(STYLES[q]["front"])} for q in STYLES}
 GRADS = {"clay": {"grad": (tone(CLAY, 1.1), 3.4)}, "sand": {"grad": (tone(SANDC, 1.06), .7)}}
 SLOTS = ("wall", "roof", "front")
 
 
-def make(base, style, slots, sc, tmp, whole=False):
+def make(base, style, slots, sc, tmp, whole=False, top=True):
     """one cell: these slots of this style over this base. whole = the base in the picture too (for looking at)"""
     fn, _, fw, fd = T.KINDS[base]
     for ob in list(bpy.data.objects):
@@ -1001,16 +1269,24 @@ def make(base, style, slots, sc, tmp, whole=False):
         b.glow = []
     s = SHAPE[base]
     for slot in slots:
-        rng = random.Random("%s %s %s" % (base, style, slot))
-        k = Batch(b)
-        STYLES[style][slot](b, k, s, rng)
-        k.done({q: v for q, v in GRADS.items() if not (style == "dune" and q == "clay")})
+        for i, w in enumerate(s.get("wings", [s])):
+            if slot == "front" and w.get("front") is False:
+                continue
+            rng = random.Random("%s %s %s %d" % (base, style, slot, i))
+            k = Batch(b)
+            k.z0 = w.get("z0", 0.0)
+            n = len(b.glow)
+            fns = ROUND_STYLES if "round" in s else STYLES
+            fns[style][slot](b, k, w, rng)
+            for ob in b.glow[n:]:
+                ob.location.z += k.z0
+            k.done({q: v for q, v in GRADS.items() if not (style == "dune" and q == "clay")})
     if not whole:
         for ob in under:
             ob.is_holdout = True
     bpy.context.view_layer.update()
     mpp, ss = T.MPP, T.SS
-    top_z = h + 5.0
+    top_z = h + 6.0
     span_ = (fw + fd) * .7071 + 9.0
     cw = int(math.ceil(span_ / mpp))
     sp, cp = math.sin(math.radians(T.PITCH)), math.cos(math.radians(T.PITCH))
@@ -1041,13 +1317,14 @@ def make(base, style, slots, sc, tmp, whole=False):
     nh[..., 1] = np.clip((nl[..., 1] * .5 + .5) * 255 + .5, 0, 255)
     nh[..., 2] = np.clip(hb * 255 + .5, 0, 255)
     nh[..., 3] = np.clip(255 - gl * 255 + .5, 0, 255)
-    out = {"name": "%s+%s.%s" % (base, style, "_".join(slots)), "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1], "of": base, "slot": "_".join(slots), "style": style,
+    out = {"name": "%s+%s%s" % (base, style, "" if tuple(slots) == SLOTS else "." + "_".join(slots)), "whole": whole, "real_h": h, "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1], "of": base, "slot": "_".join(slots), "style": style,
            "anchor": [cw / 2.0 - x0, ch - anchor - y0], "h": top_z, "fw": fw, "fd": fd,
            "edge": int(solid[0].sum() + solid[:, 0].sum() + solid[:, -1].sum() + solid[-1].sum())}
-    if whole:
+    if whole and not top:
         return out
-    for ob in under:
-        ob.hide_render = True
+    if not whole:
+        for ob in under:
+            ob.hide_render = True
     n = int(math.ceil((max(fw, fd) + 9.0) / T.TOP_MPP / 4.0)) * 4
     T.top_camera(n)
     C.set_mode(2)
@@ -1067,11 +1344,13 @@ def make(base, style, slots, sc, tmp, whole=False):
 
 def main():
     args = C.script_args()
+    if "--pack" in args:
+        return pack(args[0], args[args.index("--pack") + 1])
     sheet = "--sheet" in args
     args = [a for a in args if a != "--sheet"]
     out = args[0]
     os.makedirs(out, exist_ok=True)
-    want = args[1].split(",") if len(args) > 1 else ["%s+%s" % (b, s) for b in SHAPE for s in STYLES if not (s == "dune" and "gable" in SHAPE[b])]
+    want = args[1].split(",") if len(args) > 1 else ["%s+%s" % (b, s) for b in SHAPE for s in STYLES if not (s == "dune" and "gable" in SHAPE[b]) and s in SHAPE[b].get("only", STYLES)]
     C.SS = T.SS
     sc = C.reset()
     tmp = "/tmp/layers_%d.exr" % os.getpid()
@@ -1079,14 +1358,50 @@ def main():
         base, rest = w.split("+")
         style, _, slot = rest.partition(".")
         if sheet:
-            c = make(base, style, SLOTS if style in STYLES else (), sc, tmp, whole=True)      # ("+plain" = the base alone)
+            c = make(base, style, SLOTS if style in STYLES else (), sc, tmp, whole=True, top=False)      # ("+plain" = the base alone)
             np.savez_compressed(os.path.join(out, w + ".sheet.npz"), col=c["col"], nh=c["nh"])      # (nh to light it by)
             print(w, c["col"].shape, "edge", c["edge"], flush=True)
             continue
-        for q in ([slot] if slot else SLOTS):
-            c = make(base, style, (q,), sc, tmp)
-            np.savez_compressed(os.path.join(out, c["name"] + ".npz"), col=c.pop("col"), nh=c.pop("nh"), top=c.pop("top"), meta=json.dumps(c))
-            print(c["name"], "edge", c["edge"], flush=True)
+        # "town_hab+forest" = the whole look as one picture over its base (a base you can walk into keeps its own picture and
+        # its room; one without is drawn together with its look); "town_hab+forest.roof" = that layer alone, to mix
+        c = make(base, style, (slot,) if slot else SLOTS, sc, tmp, whole=not slot and base not in T.INSIDE)
+        np.savez_compressed(os.path.join(out, c["name"] + ".npz"), col=c.pop("col"), nh=c.pop("nh"), top=c.pop("top"), meta=json.dumps(c))
+        print(c["name"], "edge", c["edge"], flush=True)
+
+
+def pack(cells_dir, out):
+    """python3 layers.py <cells dir> --pack <game>/pixel/town: one atlas per style (loaded only where it is used) and looks.json"""
+    os.makedirs(os.path.join(out, "top"), exist_ok=True)
+    by = {}
+    for f in sorted(os.listdir(cells_dir)):
+        if f.endswith(".npz") and ".sheet." not in f:
+            z = np.load(os.path.join(cells_dir, f))
+            c = json.loads(str(z["meta"]))
+            c.update(col=z["col"], nh=z["nh"], top=z["top"])
+            by.setdefault(c["style"], []).append(c)
+    pieces, atlases = {}, {}
+    for style, cells in by.items():
+        pos, col, nh, W, H = T._atlas(cells)
+        H = max(y + c["col"].shape[0] for c, (x, y) in ((c, pos[c["name"]]) for c in cells))
+        H = -(-H // 4) * 4
+        col, nh = T._atlas_bleed()(col[:H], nh[:H])
+        at = "look_" + style
+        Image.fromarray(col).save(os.path.join(out, at + "_col.png"), optimize=True)
+        Image.fromarray(nh).save(os.path.join(out, at + "_nh.png"), optimize=True)
+        atlases[at] = {"col": "res://pixel/town/%s_col.png" % at, "nh": "res://pixel/town/%s_nh.png" % at, "size": [W, H]}
+        for c in cells:
+            fn = c["name"].replace("+", "_").replace(".", "_") + "_hb.png"
+            Image.fromarray(c["top"]).save(os.path.join(out, "top", fn), optimize=True)
+            h, w = c["col"].shape[:2]
+            pieces[c["name"]] = {
+                "kind": "building" if c["whole"] else "layer", "biomes": [style], "tech": "frontier", "wear": "worn", "mechanics": ["building"] if c["whole"] else [],
+                "sway": 0.0, "size_m": [round(w * T.MPP, 2), round(h * T.MPP, 2)], "height_m": T.RANGE, "real_height_m": round(c["real_h"], 2),
+                "footprint_r": 0.0, "footprint_m": [c["fw"], c["fd"]], "tint_slots": [], "states": {}, "m_per_px": T.MPP, "glow": True,
+                "anchor": [round(c["anchor"][0], 1), round(c["anchor"][1], 1)], "source": "blender/pixel_town/layers.py", "atlas": at,
+                "rect": [*pos[c["name"]], w, h], "of": c["of"], "style": style,
+                "top": {"img": "res://pixel/town/top/" + fn, "range": T.RANGE, "size": [c["top_n"] * T.TOP_MPP] * 2}}
+        print(at, W, "x", H, len(cells))
+    json.dump({"atlases": atlases, "pieces": pieces}, open(os.path.join(out, "looks.json"), "w"), indent=1)
 
 
 if __name__ == "__main__":

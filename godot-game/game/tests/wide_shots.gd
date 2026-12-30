@@ -19,6 +19,10 @@ func _initialize():
 		var c: Vector2 = WideMap.PLACES[id]["at"]
 		for t in [["", "16.5"], ["_n", "21.5"]]:
 			SHOTS.append([id + t[0], {"t": t[1], "at": "%f,%f" % ([c.x - 8.0, c.y + 14.0] if not id in ["w_tarn", "w_longwater"] else [c.x - 22.0, c.y + 28.0] if id == "w_tarn" else [c.x - 14.0, c.y - 62.0]), "zoom": "60"}])
+	# a generated place, all of it, then its two ends and the landing field (only=mill_...)
+	var m: Vector2 = WideMap.PLACES["w_mill"]["at"]
+	for e in [["mill_all", 0, 6, "115", "13"], ["mill_w", -26, 2, "62", "13"], ["mill_e", 18, 2, "62", "16.5"], ["mill_pad", 0, 52, "80", "13"], ["mill_night", 6, 2, "75", "21.5"]]:
+		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [m.x + e[1], m.y + e[2]], "zoom": e[3], "wearnow": "1"}])
 	super()
 
 

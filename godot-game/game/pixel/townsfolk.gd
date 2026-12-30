@@ -96,6 +96,8 @@ func setup(m: Node3D) -> void:
 	var li := 0
 	for bi in main.scatter.inside.size():
 		var b: Dictionary = main.scatter.inside[bi]
+		if String(b["id"]).contains("/"):
+			continue                       # a room in another place (WideLand), not Halden's
 		var at: Vector3 = b["p"]
 		for sp in b["spec"].get("spots", []):
 			if b["id"] == "town_store" or (b["id"] == "town_cabin" and sp[0] != "table"):

@@ -103,7 +103,7 @@ const CLASS := {
 const LONG := ["mossy_log", "fn_fallen", "geo_petrlog", "crk_drift", "wd_logpile", "for_woodpile", "wreck_wing",
 	"inf_pipeline", "pen_railstack", "fn_rootarch", "ruin_wall", "wreck_plates", "sf_sled", "sec_sandbags", "sec_barrier"]
 const WALKABLE := ["ground", "walk", "crossing", "walk_under", "trail"]
-const NO_BODY_KINDS := ["building", "landmark", "ship", "ground", "tree", "plant"]
+const NO_BODY_KINDS := ["building", "layer", "landmark", "ship", "ground", "tree", "plant"]
 const PART := 0.7                   # metres between the round pieces a true outline is cut into
 const LOW_H := 0.35                 # lower than this, a thing is a ground mark you step over
 const SMALL_H := 0.65               # lower than this, the rover rolls over it; people step round

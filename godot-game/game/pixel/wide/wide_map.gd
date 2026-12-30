@@ -31,11 +31,13 @@ const SALT := Vector2(-6200, 2600)
 const LAKE := Vector2(5300, -1500)
 const TARN_X := 2440.0            # the creek's spring, just past the valley's east edge
 
-## places out there: id -> {name, kind, at, see, r (levelled ground, m), start (known from the start)}
+## places out there: id -> {name, kind, at, see, r (levelled ground, m), start (known from the start)};
+## a generated place may add flat, flat_r (levelled ground off its middle, for its landing field) and in ("forest": trees
+## stand all round it, whatever the land there would have grown)
 ## (V3World.PLACES takes the first four as they are)
 const PLACES := {
 	"w_tarn": {"name": "Sennet Tarn", "kind": "water", "at": Vector2(2566, 154), "see": 260.0, "r": 46.0},
-	"w_mill": {"name": "Tarrow Mill", "kind": "camp", "at": Vector2(3500, -620), "see": 200.0, "r": 52.0, "start": true},
+	"w_mill": {"name": "Tarrow Mill", "kind": "camp", "at": Vector2(3500, -620), "see": 200.0, "r": 52.0, "start": true, "flat": Vector2(0, 30), "flat_r": 80.0, "in": "forest"},
 	"w_longwater": {"name": "Long Water", "kind": "water", "at": Vector2(5080, -1098), "see": 700.0, "r": 46.0},
 	"w_giant": {"name": "The Fallen Giant", "kind": "view", "at": Vector2(4300, 1500), "see": 180.0, "r": 30.0},
 	"w_shoulder": {"name": "Shoulder relay", "kind": "view", "at": Vector2(7600, -5200), "see": 420.0, "r": 50.0, "start": true},
@@ -145,7 +147,7 @@ func setup_bake() -> void:
 	_r2.fractal_octaves = 3
 	for id in PLACES:
 		var at: Vector2 = PLACES[id]["at"]
-		_flat[id] = [at, float(PLACES[id]["r"]), _open(at.x, at.y)]
+		_flat[id] = [at + PLACES[id].get("flat", Vector2.ZERO), float(PLACES[id].get("flat_r", PLACES[id]["r"])), _open(at.x, at.y), PLACES[id].get("in", "")]
 
 
 ## region weights at a point, 0..1 each: x forest, y highland, z dunes, w salt; red separately
@@ -274,10 +276,13 @@ func kinds(x: float, z: float, y: float, sl: float) -> Color:
 	fo *= 1.0 - smoothstep(-0.12, 0.0, lk)
 	for id in _flat:
 		var pe: Array = _flat[id]
+		if pe[3] == "forest":
+			fo = maxf(fo, 0.85 * (1.0 - smoothstep(float(pe[1]) + 110.0, float(pe[1]) + 260.0, (pe[0] as Vector2).distance_to(Vector2(x, z)))) * (1.0 - rock))
 		# (a clearing keeps the forest's green floor, just under where trees and the canopy begin)
 		fo = minf(fo, lerpf(0.44, 1.0, smoothstep(float(pe[1]), float(pe[1]) + 40.0, (pe[0] as Vector2).distance_to(Vector2(x, z)))))
 	if o > 0.0:
-		fo = minf(fo, lerpf(0.40, 1.0, smoothstep(20.0, 52.0, _track(x, z))))      # the timber track: a ride cut through the trees
+		var tk := _track(x, z)
+		fo = minf(fo, lerpf(lerpf(0.31, 0.42, smoothstep(6.0, 22.0, tk)), 1.0, smoothstep(20.0, 52.0, tk)))      # the timber track: a ride cut through the trees
 	var tint := 0.5 + 0.5 * float(g["salt"]) - 0.5 * float(g["red"])
 	tint = lerpf(0.5, tint, smoothstep(0.0, 900.0, o))
 	return Color(clampf(fo, 0.0, 1.0), w, rock, tint)

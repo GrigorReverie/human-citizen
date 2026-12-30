@@ -29,6 +29,16 @@ input{width:100%;max-width:420px;min-height:44px;background:var(--glass);border:
 .row{padding:13px 0;border-top:1px solid #3c4249;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px}
 .row p{grid-column:1/-1;margin:0}.st{font-size:14px;white-space:nowrap}
 .ready,.now{color:var(--teal)}.work,.next{color:var(--amber)}.skip,.later{color:var(--dim)}
+.has:after{content:attr(data-c);position:absolute;top:5px;right:5px;min-width:22px;height:22px;border-radius:11px;background:var(--amber);color:var(--smoke);font-weight:650;line-height:22px;padding:0 5px}
+.it{position:relative}
+.say{background:none;border:0;padding:0;min-height:44px;color:var(--amber);cursor:pointer;justify-self:start;font-size:15px}
+h2+.say{display:block}
+.talk{grid-column:1/-1;padding:2px 0 8px}.more .talk{margin-top:8px;padding:0;text-align:left}
+.note{border-left:3px solid var(--amber);padding:2px 0 2px 12px;margin:0 0 12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.note.done{border-color:var(--teal)}.note .dim{font-size:14px}.note .say{font-size:14px;margin-right:18px}
+textarea{display:block;width:100%;max-width:640px;font:inherit;color:inherit;background:var(--smoke);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-height:84px;resize:vertical}
+.go{background:var(--amber);color:var(--smoke);border:0;border-radius:6px;min-height:44px;padding:0 18px;margin-top:8px;font-weight:650;cursor:pointer}.go:disabled{opacity:.45;cursor:default}
+.msg{margin:8px 0 0;font-size:14px;color:var(--dim)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:0 36px}
 .key{display:flex;flex-wrap:wrap;gap:8px 28px;margin:18px 0 0}.key b{font-size:34px;line-height:1;font-weight:650;display:block}
 footer{height:60px}
@@ -41,23 +51,46 @@ footer{height:60px}
 const D=/*DATA*/null,$=s=>document.querySelector(s),e=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ST={ready:'Ready',work:'Needs work',skip:'Not worth keeping',now:'Working now',next:'Being built',later:'Later'},FROM={v3:'',v2:'From Version 2. ',v1:'From Version 1. '};
 const n=s=>D.mods.filter(m=>m.state==s).length,mn=Object.fromEntries(D.mods.map(m=>[m.id,m.name]));
-const T={words:'Words',items:'Items',modules:'Modules',builds:'Builds',recipes:'Recipes'};
-const row=(h,s,p)=>`<div class="row"><h3>${e(h)}</h3><span class="st ${s}">${e(ST[s]||'')}</span><p>${p}</p></div>`;
-const V={
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+/* comments: one stored note per comment, {thing, name, text, at, state: open|done, answer}. Claude reads them and writes state and answer */
+let DB=null,notes=[],ok=0;const draft={},NAME={};
+D.kits.forEach(k=>{NAME['kit/'+k.id]=k.name+' kit';k.items.forEach(x=>NAME['item/'+x[6]]=x[0])});D.mods.forEach(m=>NAME['module/'+m.id]=m.name);D.builds.forEach(b=>NAME['build/'+slug(b.name)]=b.name);D.recipes.forEach(r=>NAME['recipe/'+slug(r.name)]=r.name);
+const of=k=>notes.filter(x=>x.thing==k),lab=k=>{const c=of(k).length;return c?c+(c>1?' comments':' comment'):''};
+const say=(k,t)=>`<button class="say" data-say="${k}" data-t="${t||'Comment'}" aria-expanded="false">${lab(k)||t||'Comment'}</button>`;
+const el=(t,c,x)=>{const z=document.createElement(t);if(c)z.className=c;if(x!=null)z.textContent=x;return z};
+const day=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+function note(x,named){const d=el('div','note'+(x.state=='done'?' done':''));if(named){const h=el('h3','',NAME[x.thing]||x.name);d.append(h)}
+ d.append(el('div','',x.text),el('div','dim',day(x.at)+(x.state=='done'?', done':'')));if(x.answer)d.append(el('div','','Claude: '+x.answer));
+ if(!x.answer&&x.state!='done'){const b=el('button','say','Remove');b.onclick=async()=>{b.disabled=true;try{await DB.doc('notes/'+x.id).delete()}catch(_){b.disabled=false;b.textContent='Could not remove, try again'}};d.append(b)}return d}
+function fill(box){const k=box.dataset.of;box.replaceChildren(...of(k).map(x=>note(x)))}
+function talk(k){const w=el('div','talk'),l=el('div');l.dataset.of=k;fill(l);const a=el('textarea');a.placeholder='What would you change?';a.setAttribute('aria-label','Comment on '+NAME[k]);a.maxLength=4000;a.value=draft[k]||'';
+ const g=el('button','go','Save comment'),m=el('p','msg');m.setAttribute('role','status');g.disabled=!a.value.trim();a.oninput=()=>{draft[k]=a.value;g.disabled=!a.value.trim();m.textContent=''};
+ g.onclick=async()=>{const t=a.value.trim();if(!t)return;if(!DB){m.textContent=ok<0?'Comments can only be saved while you are signed in to Claude.':'Still connecting. Try again in a moment.';return}
+  g.disabled=true;m.textContent='Saving';try{await DB.collection('notes').add({thing:k,name:NAME[k],text:t,at:new Date().toISOString(),state:'open'});if(a.value.trim()==t){a.value='';draft[k]=''}m.textContent='Saved'}catch(_){m.textContent='Not saved. Your words are still here, try again.'}g.disabled=!a.value.trim()};
+ w.append(l,a,g,m);return w}
+function marks(){document.querySelectorAll('.it').forEach(b=>{const c=of(b.dataset.n).length;b.classList.toggle('has',c>0);c?b.dataset.c=c:delete b.dataset.c});
+ document.querySelectorAll('[data-say]').forEach(b=>b.textContent=lab(b.dataset.say)||b.dataset.t);document.querySelectorAll('[data-of]').forEach(fill);
+ const q=$('[data-t=comments][role]');if(q)q.textContent='Comments'+(notes.length?' '+notes.length:'');
+ const a=$('#all');if(a)a.replaceChildren(...(notes.length?notes.map(x=>note(x,1)):[el('p','',ok<0?'Comments could not be loaded. Open the page while signed in to Claude.':ok?'No comments yet.':'Loading comments')]))}
+const T={words:'Words',items:'Items',modules:'Modules',builds:'Builds',recipes:'Recipes',comments:'Comments'};
+const row=(h,s,p,k)=>`<div class="row" data-r="${k}"><h3>${e(h)}</h3><span class="st ${s}">${e(ST[s]||'')}</span><p>${p}</p>${say(k)}</div>`;
+const V={comments:()=>`<p class="dim" style="margin-top:18px">Everything you have commented on, newest first. Tap Comment under any item, kit, module, build or recipe to add one.</p><div id="all"></div>`,
 words:()=>`<dl>${[['Item','Something you see or hear.','A market stall, a boulder, a footstep'],['Module','Something that works.','Driving, a turret, talking, weather'],['Build','Items and modules put together.','The Outrider, the Mule, a townsperson'],['Kit','Items that belong together.','Market, rover camp, salt flats'],['Recipe','Instructions to generate something.','A town, a job, a cave'],['World','A story, its kits and its recipes.','Tessaly']].map(x=>`<div><dt>${x[0]}</dt><dd>${x[1]}<span>${x[2]}</span></dd></div>`).join('')}</dl>
 <div class="key"><div><b>${D.n}</b>items in ${D.kits.length} kits</div><div><b class="ready">${n('ready')}</b>modules ready</div><div><b class="work">${n('work')}</b>modules that need work</div><div><b class="skip">${n('skip')}</b>replaced by something newer</div></div>`,
 items:()=>`<input id="find" type="search" placeholder="Find an item" aria-label="Find an item"><div id="kits"></div>`,
-modules:()=>`<p class="dim" style="margin-top:18px">Ready means it works anywhere. Needs work means it is still tied to one place, person or vehicle, or comes from an older version.</p><div class="cols">${[...new Set(D.mods.map(m=>m.shelf))].map(s=>`<section><h2>${e(s)}</h2>${D.mods.filter(m=>m.shelf==s).map(m=>row(m.name,m.state,e(m.does)+`<span class="dim">. ${FROM[m.from]}${e(m.todo)}</span>`)).join('')}</section>`).join('')}</div>`,
-builds:()=>`<div class="cols" style="margin-top:18px">${D.builds.map(b=>row(b.name,'',e(b.modules.map((x,i)=>i?mn[x].toLowerCase():mn[x]).join(', '))+`<br><span class="dim">${e(b.note)}</span>`)).join('')}</div>`,
-recipes:()=>`<div class="cols" style="margin-top:18px">${D.recipes.map(r=>row(r.name,r.state,e(r.makes))).join('')}</div>`};
-function kits(q){$('#kits').innerHTML=D.kits.map((k,a)=>{const l=k.items.map((x,i)=>[x,i]).filter(([x])=>!q||(x[0]+' '+k.name+' '+x[3].join(' ')).toLowerCase().includes(q));
- return l.length?`<section><h2>${e(k.name)}</h2><p class="dim">${e(k.about)}</p><div class="grid">${l.map(([x,i])=>`<button class="it" aria-expanded="false" data-k="${a}" data-i="${i}"><i style="background-image:url(${k.id}.png);background-position:${i%6*20}% ${k.rows>1?(i/6|0)/(k.rows-1)*100:0}%"></i>${e(x[0])}</button>`).join('')}</div></section>`:''}).join('')||'<p style="margin-top:20px">Nothing by that name yet.</p>'}
+modules:()=>`<p class="dim" style="margin-top:18px">Ready means it works anywhere. Needs work means it is still tied to one place, person or vehicle, or comes from an older version.</p><div class="cols">${[...new Set(D.mods.map(m=>m.shelf))].map(s=>`<section><h2>${e(s)}</h2>${D.mods.filter(m=>m.shelf==s).map(m=>row(m.name,m.state,e(m.does)+`<span class="dim">. ${FROM[m.from]}${e(m.todo)}</span>`,'module/'+m.id)).join('')}</section>`).join('')}</div>`,
+builds:()=>`<div class="cols" style="margin-top:18px">${D.builds.map(b=>row(b.name,'',e(b.modules.map((x,i)=>i?mn[x].toLowerCase():mn[x]).join(', '))+`<br><span class="dim">${e(b.note)}</span>`,'build/'+slug(b.name))).join('')}</div>`,
+recipes:()=>`<div class="cols" style="margin-top:18px">${D.recipes.map(r=>row(r.name,r.state,e(r.makes),'recipe/'+slug(r.name))).join('')}</div>`};
+function kits(q){setTimeout(marks);$('#kits').innerHTML=D.kits.map((k,a)=>{const l=k.items.map((x,i)=>[x,i]).filter(([x])=>!q||(x[0]+' '+k.name+' '+x[3].join(' ')).toLowerCase().includes(q));
+ return l.length?`<section><h2>${e(k.name)}</h2><p class="dim">${e(k.about)}</p><div data-r="kit/${k.id}">${say('kit/'+k.id,'Comment on the whole kit')}</div><div class="grid">${l.map(([x,i])=>`<button class="it" aria-expanded="false" data-n="item/${x[6]}" data-k="${a}" data-i="${i}"><i style="background-image:url(${k.id}.png);background-position:${i%6*20}% ${k.rows>1?(i/6|0)/(k.rows-1)*100:0}%"></i>${e(x[0])}</button>`).join('')}</div></section>`:''}).join('')||'<p style="margin-top:20px">Nothing by that name yet.</p>'}
 function show(t){t=T[t]?t:'words';$('#m').innerHTML=V[t]();if(t=='items'){kits('');$('#find').oninput=x=>kits(x.target.value.trim().toLowerCase())}
- $('#tabs').innerHTML=Object.keys(T).map(k=>`<button role="tab" aria-selected="${k==t}" data-t="${k}">${T[k]}</button>`).join('')}
+ $('#tabs').innerHTML=Object.keys(T).map(k=>`<button role="tab" aria-selected="${k==t}" data-t="${k}">${T[k]}</button>`).join('');marks()}
 $('#tabs').onclick=x=>{const t=x.target.dataset.t;if(t){location.hash=t}};
 addEventListener('hashchange',()=>{show(location.hash.slice(1));if(scrollY>$('nav').offsetTop)scrollTo(0,$('nav').offsetTop)});
-$('#m').onclick=x=>{const b=x.target.closest('.it');if(!b)return;const was=b.getAttribute('aria-expanded')=='true';document.querySelectorAll('.more').forEach(z=>z.remove());document.querySelectorAll('.it[aria-expanded=true]').forEach(z=>z.setAttribute('aria-expanded',false));if(was)return;b.setAttribute('aria-expanded',true);
+$('#m').onclick=x=>{const s=x.target.closest('[data-say]');if(s){const p=s.parentNode,o=p.querySelector(':scope>.talk');if(o){o.remove();s.setAttribute('aria-expanded',false)}else{const w=talk(s.dataset.say);p.append(w);s.setAttribute('aria-expanded',true);w.querySelector('textarea').focus()}return}const b=x.target.closest('.it');if(!b)return;const was=b.getAttribute('aria-expanded')=='true';document.querySelectorAll('.more').forEach(z=>z.remove());document.querySelectorAll('.it[aria-expanded=true]').forEach(z=>z.setAttribute('aria-expanded',false));if(was)return;b.setAttribute('aria-expanded',true);
  const i=D.kits[b.dataset.k].items[b.dataset.i],c=getComputedStyle(b.parentNode).gridTemplateColumns.split(' ').length,all=[...b.parentNode.querySelectorAll('.it')],at=all.indexOf(b),end=all[Math.min(all.length-1,(at/c|0)*c+c-1)];
- const m=document.createElement('div');m.className='more';m.innerHTML=`<h3>${e(i[0])}</h3>${i[1]} m wide in the picture, about ${i[2]} m tall.${i[4]?' You can walk in.':''}<br><span class="dim">Good for: ${e(i[3].join(', ').replace(/_/g,' ')||'looks only')}</span>`;end.after(m)};
+ const m=document.createElement('div');m.className='more';m.innerHTML=`<h3>${e(i[0])}</h3>${i[1]} m wide in the picture, about ${i[2]} m tall.${i[4]?' You can walk in.':''}<br><span class="dim">Good for: ${e(i[3].join(', ').replace(/_/g,' ')||'looks only')}</span>`;m.append(talk('item/'+i[6]));end.after(m)};
 show(location.hash.slice(1));
+(async()=>{const late=setTimeout(()=>{if(!ok){ok=-1;marks()}},10000);try{DB=window.claude&&await claude.use('db')}catch(_){}if(!DB){clearTimeout(late);ok=-1;marks();return}
+ DB.collection('notes').orderBy('at','desc').limit(1000).onSnapshot(s=>{notes=s.docs.map(d=>({...d.data(),id:d.id}));if(!s.metadata.fromCache||notes.length){ok=1;clearTimeout(late)}marks()},()=>{clearTimeout(late);ok=-1;DB=null;marks()})})();
 }</script></body></html>

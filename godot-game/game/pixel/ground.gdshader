@@ -252,7 +252,9 @@ void fragment() {
 	float rk = max(k.b, smoothstep(0.35, 0.6, slope));
 	// 12-24 speed over the forest: the sand's fine detail is only worked out where some sand shows (not under
 	// moss or rock, which cover it fully)
-	float sand_w = (1.0 - rk) * (1.0 - smoothstep(0.25, 0.75, k.r));
+	// (the wide land keeps its clearings just under where trees and the canopy begin: green there, not sand)
+	float green = mix(smoothstep(0.25, 0.75, k.r), smoothstep(0.26, 0.45, k.r), smoothstep(0.0, 1.0, land_wide(xz)));
+	float sand_w = (1.0 - rk) * (1.0 - green);
 	// 12-29: nor under mud, nor on the river bed where the water over it is too deep to see it: that pays for the mud
 	float mudk = 0.0;
 	if (mud_on > 0.5 && (abs(crk) < 17.0 || length(xz - vec2(-560.0, 250.0)) < 56.0)) {
@@ -292,7 +294,7 @@ void fragment() {
 	moss = mix(moss, vec3(0.36, 0.31, 0.21), smoothstep(0.6, 0.85, b2) * 0.6);
 	moss *= 1.0 + (s1 - 0.5) * 0.12 * detail;
 	moss = mix(moss, vec3(0.52, 0.52, 0.30), step(0.975, s1) * detail);
-	c = mix(c, moss, smoothstep(0.25, 0.75, k.r));
+	c = mix(c, moss, green);
 	// the clearing (Grigor 12-22 NOTE: "the grass seems repetitive and not really showing grass details"): a meadow
 	// drawn the way pixel artists draw grass, in screen columns one art pixel wide: blades as short upright strokes,
 	// lit at the tip and dark at the root, so the field reads as grass and not as noise. Over that: long-grass and
@@ -381,6 +383,8 @@ void fragment() {
 			wear_v = texture(wear, wu).rg;
 		}
 	}
+	// where moss grew, walking has worn it through to brown earth with needles pressed in
+	c = mix(c, mix(vec3(0.50, 0.37, 0.25), vec3(0.42, 0.31, 0.21), b2) * (0.95 + 0.10 * s1), smoothstep(0.15, 0.7, wear_v.g + (s2 - 0.5) * 0.25) * smoothstep(0.12, 0.26, k.r) * smoothstep(0.0, 1.0, land_wide(xz)) * 0.92);
 	c = mix(c, c * vec3(0.84, 0.79, 0.74), wear_v.g * 0.85);      // packed earth: darker, browner, dust swept off
 	// pad: a square of pale concrete tiles (fits the 58 m Brask), a dotted landing circle, sand drifting over the edges
 	float pd = length(xz);
@@ -427,7 +431,7 @@ void fragment() {
 			float body_m = step(0.34, mudk + (m2 - 0.5) * 0.25);            // a hard, ragged edge
 			mud_wet = smoothstep(0.45, 0.85, mudk + (m1 - 0.5) * 0.3);
 			vec3 mc = mix(vec3(0.47, 0.35, 0.25), vec3(0.29, 0.205, 0.145), floor(mud_wet * 3.0 + m2 * 0.9) / 3.0);
-			mc = mix(mc, mc * vec3(0.82, 0.90, 0.82), smoothstep(0.25, 0.75, k.r) * 0.7);      // forest mud: blacker, greener
+			mc = mix(mc, mc * vec3(0.82, 0.90, 0.82), green * 0.7);      // forest mud: blacker, greener
 			// clods: one chance in each cell, a lit top and its own shadow at the foot (screen-aligned, like the pebbles)
 			vec2 wq = xz - floor(xz / 512.0) * 512.0;
 			vec2 sv = vec2(dot(wq, normalize(INV_VIEW_MATRIX[0].xz)), dot(wq, -normalize(INV_VIEW_MATRIX[2].xz)));
@@ -461,7 +465,7 @@ void fragment() {
 	// the wet bank keeps a crisp dark print, grass is pressed flat (no rim), rock barely shows one
 	float own = 0.0;
 	vec4 bp = vec4(0.0);
-	float b_grass = smoothstep(0.25, 0.75, k.r);
+	float b_grass = green;
 	if (mk > 0.0) {
 		b_grass = max(b_grass, mk);
 	}
@@ -568,7 +572,7 @@ void fragment() {
 		}
 	}
 	// V3 drama: the wind ripples are real relief, so a low sun rakes them into light and shadow lines (sand only)
-	float sandk = (1.0 - rk) * (1.0 - smoothstep(0.25, 0.75, k.r)) * smoothstep(31.0, 35.0, sq) * (1.0 - wet) * detail;
+	float sandk = (1.0 - rk) * (1.0 - green) * smoothstep(31.0, 35.0, sq) * (1.0 - wet) * detail;
 	if (mk > 0.0) {
 		sandk *= 1.0 - mk;
 	}

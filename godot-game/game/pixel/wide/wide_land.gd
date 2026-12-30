@@ -161,6 +161,9 @@ func _clear(x: float, z: float, room: float) -> bool:
 		var e: Dictionary = WideMap.PLACES[id]
 		if (e["at"] as Vector2).distance_squared_to(Vector2(x, z)) < (float(e["r"]) * 0.8 + room) * (float(e["r"]) * 0.8 + room):
 			return false
+	for r in _keep:
+		if r.grow(room * 0.5).has_point(Vector2(x, z)):
+			return false
 	return true
 
 
@@ -249,10 +252,11 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 
 # ------------------------------------------------------------------ the places
 ## each place: pieces [id, dx east, dz south, flip, scale] round its middle (the camera looks from the south-west),
-## and its lamps [dx, dz, height, reach, power]
+## and its lamps [dx, dz, height, reach, power]. "gen" instead: nobody drew it, TownGen makes it from these words
 const BUILD := {
 	"w_tarn": {"p": [["for_leanto", 6, 4], ["for_woodpile", 12, 2], ["camp_fire", 4, 10], ["ck_fishrack", -10, 6], ["for_logbench", 8, 13], ["trl_distpost", 20, 16]], "shore": [Vector2(-0.6, 0.8), [["crk_jetty", 0, 0], ["crk_skiff", 11, 5, true], ["ck_netpost", -7, -4]]], "l": [[4, 10, 0.8, 11, 1.5]]},
-	"w_mill": {"p": [["town_cabin", 0, -14], ["town_watertower", 18, -16], ["wd_logpile", -14, 2], ["wd_logpile", -9, 6, true], ["wd_sawhorse", -4, 4], ["wd_stump", 3, 9], ["town_shed", -20, -12], ["veh_loader", 10, 4], ["for_woodpile", 15, -4], ["town_genset", 12, -10], ["town_lamp", 6, -4], ["pd2_windsock", 30, 16], ["yd_woodpile", -2, -4], ["pad_beacons", 24, 24], ["trl_distpost", -26, 20]], "l": [[6, -3, 5.6, 13, 1.7], [0, -7, 2.4, 7, 1.1]]},
+	"w_mill": {"gen": {"size": "hamlet", "n": 7, "fac": "miners", "pur": "timber", "loc": "rain", "lay": "strip", "edge": "forest", "look": "forest", "W": 28, "H": 18,
+		"off": Vector2(0, 1.5), "pad": Vector2(2, 60), "pad_r": 32.0, "no": ["mine", "tent", "cond", "tank"]}},
 	"w_longwater": {"p": [["for_stand", 18, 2], ["cmp_tent", -8, 6], ["cmp_stove", -4, 8], ["for_marker", 0, 16], ["ck_hide", -18, -6]], "shore": [Vector2(0, -1), [["crk_jetty", 0, -1], ["crk_skiff", 12, -2], ["ck_raft", -14, -3], ["ck_netpost", 7, 4]]], "l": [[-4, 8, 0.6, 7, 1.0]]},
 	"w_giant": {"p": [["fn_fallen", 0, 0, false, 1.6], ["fn_rootarch", 12, -8, false, 1.4], ["fn_ferns", -9, 5], ["fn_ferns", 7, 8, true], ["for_shrooms", -4, 6], ["fn_nest", 15, 6], ["wd_hollow", -16, -8, false, 1.3]], "l": []},
 	"w_shoulder": {"p": [["inf_relay", 0, -4, false, 1.4], ["town_mast", 9, -10], ["inf_turbine", -14, -10], ["inf_turbine", -22, -4, true], ["town_hab", 14, 6], ["town_genset", 4, 6], ["town_tank", -6, 8], ["inf_weather", -10, 2], ["town_lamp", 6, 12], ["pd2_windsock", -26, 16], ["veh_quad", 0, 14], ["trl_cairn", 28, 18], ["inf_sensor", 18, -14]], "l": [[6, 13, 5.6, 13, 1.7], [14, 13, 2.4, 7, 1.1]]},
@@ -269,6 +273,20 @@ const BUILD := {
 }
 
 
+var _facts := {}                      # place -> PlaceBuild.facts: what is solid, its rooms, doors and lamps
+var _keep: Array[Rect2] = []          # ground of the generated places the land's own plants and rocks stay off
+
+
+## the recipe TownGen made for a place ({} = it was laid out by hand)
+func made(id: String) -> Dictionary:
+	return TownGen.recipe(id, BUILD[id]["gen"], main.pieces) if BUILD.get(id, {}).has("gen") else {}
+
+
+## what stands at a place, whoever laid it out
+func parts(id: String) -> Array:
+	return made(id)["parts"] if BUILD[id].has("gen") else BUILD[id]["p"]
+
+
 ## the lamps of every place, for the main list of fixed glow lamps (the nearest few light the ground)
 func lamps() -> Array:
 	var out := []
@@ -276,7 +294,13 @@ func lamps() -> Array:
 		return out
 	for id in BUILD:
 		var c: Vector2 = WideMap.PLACES[id]["at"]
-		for l in BUILD[id]["l"]:
+		_facts[id] = PlaceBuild.facts(main.pieces, main.ground, c, parts(id), id)
+		main.scatter.inside.append_array(_facts[id]["inside"])
+		if BUILD[id].has("gen"):
+			out.append_array(_facts[id]["lamps"])
+			for r in made(id)["keep"]:
+				_keep.append(Rect2(r.position + c, r.size))
+		for l in BUILD[id].get("l", []):
 			var col: Color = Color(0.45, 0.80, 1.0) if l.size() > 5 else Color(1.0, 0.72, 0.42)
 			out.append([Vector3(c.x + l[0], main.ground.height_at(c.x + l[0], c.y + l[1]) + float(l[2]), c.y + l[1]), col * float(l[4]), float(l[3]), 0.25 if float(l[2]) < 1.5 and l.size() <= 5 else 0.0])
 	return out
@@ -287,25 +311,27 @@ func stream(focus: Vector2, reach: float) -> void:
 	_say_edge(Vector2(main.rig.target.global_position.x, main.rig.target.global_position.z))
 	if not on:
 		return
+	_wear_step()
 	for id in BUILD:
 		var d: float = (WideMap.PLACES[id]["at"] as Vector2).distance_to(focus)
 		if not _up.has(id) and d < reach + 190.0:
 			_stand(id)
 		elif _up.has(id) and d > reach + 420.0:
 			main.pieces.drop_chunk(_up[id])
+			for r in _facts[id]["solids"]:
+				main.scatter.solids.erase(r)
 			_up.erase(id)
+			if _wear_of == id:
+				_wear_of = ""
+				_set_wear(_home_wear[0], _home_wear[1])
 
 
 func _stand(id: String) -> void:
 	var c: Vector2 = WideMap.PLACES[id]["at"]
 	var key := "wide_" + id
 	main.pieces.begin_chunk(key)
-	for e in BUILD[id]["p"]:
-		if not main.pieces.has(e[0]):
-			continue
-		var x: float = c.x + e[1]
-		var z: float = c.y + e[2]
-		main.pieces.add(e[0], Vector3(x, main.ground.height_at(x, z), z), float(e[4]) if e.size() > 4 else 1.0, e.size() > 3 and e[3])
+	PlaceBuild.put(main.pieces, main.ground, c, parts(id))
+	main.scatter.solids.append_array(_facts[id]["solids"])
 	if BUILD[id].has("shore"):                 # what belongs at the water's edge, the nearest one that way
 		var dir: Vector2 = BUILD[id]["shore"][0]
 		var s := 0.0
@@ -317,3 +343,31 @@ func _stand(id: String) -> void:
 	main.pieces.end_chunk()
 	_up[id] = key
 	main._hf_added = true
+	if BUILD[id].has("gen") and main.opts.get("wear", "1") != "0":
+		if not _wears.has(id):
+			_wears[id] = PlaceWear.new()
+			_wears[id].setup(made(id), _facts[id]["doors"], c)
+		_wear_of = id
+		_wear_on = false
+
+
+# the worn ground of the place he is near: the shader holds one picture, Halden's until a generated place comes up
+var _wears := {}
+var _wear_of := ""
+var _wear_on := false
+var _home_wear := []
+
+
+func _wear_step() -> void:
+	if _wear_of == "" or _wear_on or not _wears[_wear_of].step(2.5 if not main.opts.has("wearnow") else 9000.0):
+		return
+	_wear_on = true
+	if _home_wear.is_empty():
+		_home_wear = [main.ground.mat.get_shader_parameter("wear"), main.ground.mat.get_shader_parameter("wear_rect")]
+	_set_wear(_wears[_wear_of].tex, _wears[_wear_of].rect)
+
+
+func _set_wear(t: Variant, r: Variant) -> void:
+	for m in [main.ground.mat, main.ground.far_mat]:
+		m.set_shader_parameter("wear", t)
+		m.set_shader_parameter("wear_rect", r if r != null else Vector4())

@@ -203,8 +203,8 @@ static func make(size: String, n: int, loc: String, want := {}) -> Dictionary:
 		list.append("store")
 	list = list.filter(func(k): return KIT.has(k) and not k in want.get("no", []))
 	var tight: bool = F["style"] == "hidden" or F["style"] == "scrap"
-	var W: int = Z["W"]
-	var H: int = Z["H"]
+	var W: int = want.get("W", Z["W"])
+	var H: int = want.get("H", Z["H"])
 	var cx: float = W * 0.5
 	var cy: float = H * 0.5
 	var lay: String = "cluster" if (camp or F["style"] == "hidden") else ("scatter" if F["style"] == "scrap" else ("strip" if F["style"] == "work" else ("ring" if pur == "settlers" or pur == "trade" else "grid")))

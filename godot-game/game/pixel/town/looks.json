@@ -1,0 +1,539 @@
+{
+ "atlases": {
+  "look_forest": {
+   "col": "res://pixel/town/look_forest_col.png",
+   "nh": "res://pixel/town/look_forest_nh.png",
+   "size": [
+    2048,
+    524
+   ]
+  }
+ },
+ "pieces": {
+  "bld_ell+forest": {
+   "kind": "building",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    22.26,
+    14.52
+   ],
+   "height_m": 24.0,
+   "real_height_m": 4.8,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    14,
+    14
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    187.0,
+    185
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_forest",
+   "rect": [
+    1372,
+    0,
+    371,
+    242
+   ],
+   "of": "bld_ell",
+   "style": "forest",
+   "top": {
+    "img": "res://pixel/town/top/bld_ell_forest_hb.png",
+    "range": 24.0,
+    "size": [
+     23.04,
+     23.04
+    ]
+   }
+  },
+  "bld_long+forest": {
+   "kind": "building",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    21.9,
+    15.78
+   ],
+   "height_m": 24.0,
+   "real_height_m": 4.0,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    20,
+    7
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    182.5,
+    168
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_forest",
+   "rect": [
+    366,
+    0,
+    365,
+    263
+   ],
+   "of": "bld_long",
+   "style": "forest",
+   "top": {
+    "img": "res://pixel/town/top/bld_long_forest_hb.png",
+    "range": 24.0,
+    "size": [
+     29.12,
+     29.12
+    ]
+   }
+  },
+  "bld_round+forest": {
+   "kind": "building",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    12.54,
+    10.92
+   ],
+   "height_m": 24.0,
+   "real_height_m": 3.9,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    9.4,
+    9.4
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    101.0,
+    127
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_forest",
+   "rect": [
+    757,
+    288,
+    209,
+    182
+   ],
+   "of": "bld_round",
+   "style": "forest",
+   "top": {
+    "img": "res://pixel/town/top/bld_round_forest_hb.png",
+    "range": 24.0,
+    "size": [
+     18.56,
+     18.56
+    ]
+   }
+  },
+  "bld_stilt+forest": {
+   "kind": "building",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    14.04,
+    14.04
+   ],
+   "height_m": 24.0,
+   "real_height_m": 5.9,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    9.6,
+    10.4
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    114.0,
+    166
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_forest",
+   "rect": [
+    0,
+    288,
+    234,
+    234
+   ],
+   "of": "bld_stilt",
+   "style": "forest",
+   "top": {
+    "img": "res://pixel/town/top/bld_stilt_forest_hb.png",
+    "range": 24.0,
+    "size": [
+     19.52,
+     19.52
+    ]
+   }
+  },
+  "town_cabin+forest": {
+   "kind": "layer",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    16.68,
+    12.0
+   ],
+   "height_m": 24.0,
+   "real_height_m": 5.6,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    12,
+    9
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    139.0,
+    128
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_forest",
+   "rect": [
+    477,
+    288,
+    278,
+    200
+   ],
+   "of": "town_cabin",
+   "style": "forest",
+   "top": {
+    "img": "res://pixel/town/top/town_cabin_forest_hb.png",
+    "range": 24.0,
+    "size": [
+     21.12,
+     21.12
+    ]
+   }
+  },
+  "town_cantina+forest": {
+   "kind": "layer",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    21.84,
+    17.16
+   ],
+   "height_m": 24.0,
+   "real_height_m": 5.4,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    15,
+    12
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    181.5,
+    192
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_forest",
+   "rect": [
+    0,
+    0,
+    364,
+    286
+   ],
+   "of": "town_cantina",
+   "style": "forest",
+   "top": {
+    "img": "res://pixel/town/top/town_cantina_forest_hb.png",
+    "range": 24.0,
+    "size": [
+     24.0,
+     24.0
+    ]
+   }
+  },
+  "town_conthome+forest": {
+   "kind": "layer",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    13.44,
+    10.44
+   ],
+   "height_m": 24.0,
+   "real_height_m": 3.3,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    12,
+    3
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    111.5,
+    115
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_forest",
+   "rect": [
+    968,
+    288,
+    224,
+    174
+   ],
+   "of": "town_conthome",
+   "style": "forest",
+   "top": {
+    "img": "res://pixel/town/top/town_conthome_forest_hb.png",
+    "range": 24.0,
+    "size": [
+     21.12,
+     21.12
+    ]
+   }
+  },
+  "town_garage+forest": {
+   "kind": "layer",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    18.24,
+    15.6
+   ],
+   "height_m": 24.0,
+   "real_height_m": 5.4,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    12,
+    10
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    152.0,
+    179
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_forest",
+   "rect": [
+    733,
+    0,
+    304,
+    260
+   ],
+   "of": "town_garage",
+   "style": "forest",
+   "top": {
+    "img": "res://pixel/town/top/town_garage_forest_hb.png",
+    "range": 24.0,
+    "size": [
+     21.12,
+     21.12
+    ]
+   }
+  },
+  "town_hab+forest": {
+   "kind": "layer",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    17.76,
+    14.22
+   ],
+   "height_m": 24.0,
+   "real_height_m": 4.8,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    12,
+    9
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    148.0,
+    163
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_forest",
+   "rect": [
+    1745,
+    0,
+    296,
+    237
+   ],
+   "of": "town_hab",
+   "style": "forest",
+   "top": {
+    "img": "res://pixel/town/top/town_hab_forest_hb.png",
+    "range": 24.0,
+    "size": [
+     21.12,
+     21.12
+    ]
+   }
+  },
+  "town_shed+forest": {
+   "kind": "layer",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    14.34,
+    13.08
+   ],
+   "height_m": 24.0,
+   "real_height_m": 4.8,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    10,
+    7
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    119.5,
+    158
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_forest",
+   "rect": [
+    236,
+    288,
+    239,
+    218
+   ],
+   "of": "town_shed",
+   "style": "forest",
+   "top": {
+    "img": "res://pixel/town/top/town_shed_forest_hb.png",
+    "range": 24.0,
+    "size": [
+     19.2,
+     19.2
+    ]
+   }
+  },
+  "town_store+forest": {
+   "kind": "layer",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    19.86,
+    15.3
+   ],
+   "height_m": 24.0,
+   "real_height_m": 4.4,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    15,
+    9
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    165.5,
+    170
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_forest",
+   "rect": [
+    1039,
+    0,
+    331,
+    255
+   ],
+   "of": "town_store",
+   "style": "forest",
+   "top": {
+    "img": "res://pixel/town/top/town_store_forest_hb.png",
+    "range": 24.0,
+    "size": [
+     24.0,
+     24.0
+    ]
+   }
+  }
+ }
+}

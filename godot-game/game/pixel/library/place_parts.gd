@@ -23,6 +23,14 @@ const DOORS := {
 	"town_hab": [[-2.5, 4.5, 1.4]], "town_store": [[-2.5, 4.5, 1.3], [3.5, 4.5, 1.2]],
 	"town_garage": [[-1.5, 5.0, 1.4], [4.0, 5.0, 1.2]], "town_stall": [[0.0, 0.6, 0.9]], "town_pump": [[0.0, -0.1, 1.0]],
 	"town_greenhouse": [[-3.0, 3.0, 1.2]],
+	"bld_ell": [[-1.6, 1.0, 1.4]], "bld_tower": [[-0.9, 3.2, 1.4]], "bld_long": [[-1.0, 3.5, 1.8]], "bld_step": [[-3.4, 5.0, 1.4]],
+	"bld_stilt": [[-1.8, 7.4, 1.0]], "bld_round": [[0.0, 4.6, 1.4]],
+}
+## item -> its walls as [x, z, width, depth] boxes, where one box round the footprint would fill an open yard
+const WALLS := {
+	"bld_ell": [[-7.0, -7.0, 14.0, 8.0], [1.6, 1.0, 5.4, 6.0]],
+	"bld_stilt": [[-4.9, -3.5, 9.8, 8.8], [-2.2, 5.3, 1.9, 2.4]],
+	"bld_round": [[-4.7, -2.0, 9.4, 4.0], [-3.4, -3.4, 6.8, 6.8], [-2.0, -4.7, 4.0, 9.4]],
 }
 ## item -> [[x, height, z, colour, reach, flicker, (indoor), (warm pool only at night)]]
 const LAMPS := {
