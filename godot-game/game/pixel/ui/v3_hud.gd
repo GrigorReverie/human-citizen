@@ -620,8 +620,8 @@ func _down(i: int, p: Vector2) -> void:
 		elif b["kind"] == "alt":
 			_alt_at(b, p)
 		return
-	if twin_air():
-		# twin sticks in the air: the right half holds the height stick. Two fingers that land close together while
+	if twin_air() or turret_stick():
+		# twin sticks in the air (and aboard the rover: her turret): the right half holds the height stick. Two fingers that land close together while
 		# the first has hardly moved are a pinch (zoom), wherever they are; two thumbs far apart are the two sticks.
 		var close := vsize().x * 0.45
 		for other in [_stick_finger, _hstick_finger, _go_finger()]:
@@ -974,6 +974,12 @@ func twin_air() -> bool:
 	return main.flight.phase == "air" and main.get("core") != null and _ctl() != null and _ctl().twin()
 
 
+## aboard the Outrider the right thumb aims her turret (12-30, Grigor: "two joysticks. One for driving and one for the turret")
+func turret_stick() -> bool:
+	var rv = main.get("rover") if main != null else null
+	return rv != null and bool(rv.get("aboard")) and bool(rv.get("turret_on")) and main.flight.phase != "air"
+
+
 func _start_hstick(i: int, p: Vector2) -> void:
 	hstick_on = true
 	_hstick_finger = i
@@ -1017,8 +1023,38 @@ func hold_hstick(v: Vector2) -> void:
 	hstick_v = StickFeel.split("R", hstick_raw) if String(main.opts.get("curve", "1")) != "0" else hstick_raw
 
 
+## the turret's stick: the same ring as the drive stick, and while he pushes it a fine broken line on the land where it points
+func _draw_turret(c) -> void:
+	var R := stick_radius() * 0.8
+	if not hstick_on:
+		return
+	var o := hstick_o
+	c.draw_circle(o, R, Color(0.11, 0.125, 0.14, 0.34))
+	c.draw_arc(o, R, 0, TAU, 64, V3Style.a(V3Style.TEXT, 0.5), maxf(1.0, V3Style.pt(1.2)), true)
+	var kp := o + Vector2(hstick_raw.x, -hstick_raw.y) * R
+	c.draw_circle(kp, V3Style.pt(21), V3Style.a(V3Style.TEXT, 0.42))
+	c.draw_arc(kp, V3Style.pt(21), 0, TAU, 40, V3Style.a(V3Style.TEXT, 0.85), maxf(1.0, V3Style.pt(1.2)), true)
+	V3Style.caps(c, Vector2(o.x - R, o.y + R + V3Style.pt(20)), "TURRET", 7.5, V3Style.a(V3Style.TEXT, 0.7), HORIZONTAL_ALIGNMENT_CENTER, R * 2.0, 600)
+	if hstick_raw.length() < 0.25 or main.rover.tool == "scan":
+		return
+	var rv = main.rover
+	var f := Vector3(cos(rv.aim), 0, -sin(rv.aim))
+	var d := 5.0
+	while d < rv.GUN_REACH:
+		var a: Vector3 = rv.global_position + f * d
+		var b: Vector3 = a + f * 0.7
+		a.y = main.ground.height_at(a.x, a.z) + 0.1
+		b.y = main.ground.height_at(b.x, b.z) + 0.1
+		c.draw_line(_screen(a), _screen(b), V3Style.a(V3Style.TEXT, 0.8 * (1.0 - 0.6 * d / rv.GUN_REACH)), maxf(1.0, V3Style.pt(1.4)))
+		d += 2.1
+
+
 func _draw_hstick(c) -> void:
-	if not twin_air() or ring_open or device.is_open():
+	var tur := turret_stick()
+	if not (twin_air() or tur) or ring_open or device.is_open():
+		return
+	if tur:
+		_draw_turret(c)
 		return
 	var R := stick_radius()
 	var vs := vsize()

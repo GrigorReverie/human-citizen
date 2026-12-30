@@ -72,7 +72,7 @@ func doing() -> String:
 		var alt: float = float(fl.alt) if fl != null and fl.get("alt") != null else 0.0
 		parts.append("flying the %s, %d m up" % [main.sk.title, alt])
 	elif rv != null and bool(rv.get("aboard")):
-		parts.append("driving the Burro")
+		parts.append("driving the rover")
 	elif cap != null:
 		parts.append("on foot at %d, %d" % [cap.global_position.x, cap.global_position.z])
 	var wi = main.get("walk_in")

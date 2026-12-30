@@ -164,7 +164,7 @@ func markers() -> Array:
 			elif count("rover") > 0 and not carrying():
 				items.append(["TAKE FROM ROVER", "cargo_unrack", false])
 			if not items.is_empty():
-				out.append({"title": "Rover rack · %d/%d" % [count("rover"), ROVER_CAP], "key": "cargo_rover", "pos": rp + Vector3(0, 2.2, 0), "icon": "crate", "r": ROVER_REACH, "items": items})
+				out.append({"title": ("Crates inside · %d/%d" if rv.turret_on else "Rover rack · %d/%d") % [count("rover"), ROVER_CAP], "key": "cargo_rover", "pos": rp + Vector3(0, 2.2, 0), "icon": "crate", "r": ROVER_REACH, "items": items})
 	# the forest camp's drop spot
 	var ds := drop_spot()
 	if c2.distance_to(ds) < 30.0 and count("done") < crates.size():
@@ -255,7 +255,7 @@ func _press(id: String) -> String:
 				return ""
 			crates[h4]["s"] = "rover"
 			_dirty = true
-			return "Crate strapped on the rover's rack."
+			return "Crate stowed in the back of the Outrider." if _rover().turret_on else "Crate strapped on the rover's rack."
 		"cargo_unrack":
 			if carrying():
 				return ""
@@ -263,7 +263,7 @@ func _press(id: String) -> String:
 				if c["s"] == "rover":
 					c["s"] = "hand"
 					_dirty = true
-					return "You unstrap a crate."
+					return "You take a crate out."
 			return ""
 		"cargo_rack_drop":
 			var rv = _rover()
@@ -274,7 +274,7 @@ func _press(id: String) -> String:
 				if crates[i]["s"] == "rover":
 					_deliver(i, true)
 					n += 1
-			return "The camp unstraps %d from the rack." % n
+			return "The camp unloads %d from the rover." % n
 	return ""
 
 
@@ -352,7 +352,7 @@ func _process(_delta: float) -> void:
 				crates[h]["s"] = "ground"
 				crates[h]["x"] = at.x
 				crates[h]["z"] = at.y
-				play.note("No room on the rack: the crate stays on the ground.")
+				play.note("No room in the rover: the crate stays on the ground.")
 		elif not main._parked or main.in_ship(_cap()) != "":
 			_to_hold(h)
 		else:
@@ -430,7 +430,7 @@ func _place_moving(rv) -> void:
 			var near: Vector3 = main.rig.camera.global_basis.z * (1.6 if f.dot(Vector2(-0.707, 0.707)) > -0.3 else -0.3)
 			_hand.position = _cap() + Vector3(f.x, 0.0, f.y) * 0.42 + near + Vector3(0, 0.78, 0)
 	var on := count("rover")
-	var show_rack: bool = rv != null and rv.visible and main.in_ship(rv.position) != "hold"
+	var show_rack: bool = rv != null and rv.visible and not rv.turret_on and main.in_ship(rv.position) != "hold"
 	for j in _rack.size():
 		var n: Node3D = _rack[j]
 		n.visible = show_rack and j < on

@@ -168,7 +168,8 @@ func frame(delta: float, shots: Array, trails: Array, flash_len: float) -> void:
 			_tip(p1, dir, cam, HALF * 1.9, 0.28, col)
 			_streak(p0.lerp(p1, 0.35), p1, cam, HALF, Color(col.r, col.g, col.b, 0.3), Color(1.0, 0.99, 0.90, 1.0))
 		if float(s["fly"]) - float(s["t"]) < FLASH_S:
-			_flash(a, dir, cam, float(s["seed"]), col, flash_len)
+			var ga: Vector3 = a + (s.get("car", Vector3.ZERO) as Vector3) * (float(s["fly"]) - float(s["t"]))      # (a gun on the move takes its flash along)
+			_flash(ga, dir, cam, float(s["seed"]), col, flash_len)
 	_im.surface_end()
 
 

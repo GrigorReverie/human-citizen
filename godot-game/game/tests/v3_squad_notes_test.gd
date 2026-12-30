@@ -117,7 +117,7 @@ func _process(_d) -> bool:
 		var rv = main.rover
 		_put_cap(Vector2(rv.global_position.x + 2, rv.global_position.z + 2))
 		main.board_rover(true)
-	if f == 1900:
+	if f == 2250:                 # (the ramp comes down, he walks up it, 12-30)
 		ok(main.rover.driving, "at the wheel")
 		ok(is_equal_approx(main.hud.stick_radius(), V3Style.pt(main.hud.STICK_R_ROVER)) and main.hud.stick_radius() > V3Style.pt(70), "the drive stick is wider in the rover")
 		print("RESULT: %d failed" % fails)

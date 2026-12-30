@@ -326,7 +326,7 @@ func _near(n: String, p: Vector3, r := TOUCH) -> bool:
 
 func _run(n: String, delta: float) -> void:
 	var t: Dictionary = task[n]
-	if _down(n) or (not play.crew.orders.has(n) and t.get("stage", "") != "drive"):
+	if _down(n) or (not play.crew.orders.has(n) and not t.get("stage", "") in ["drive", "board"]):
 		_drop(n)
 		return
 	var k := float(t.get("k", 1.0))
@@ -519,18 +519,31 @@ func _rover(n: String, t: Dictionary, delta: float) -> void:
 	if t["stage"] == "go":
 		var door = _rover_door(n)
 		var nd: Node3D = play.crew.node_of(n)
-		var by_her: bool = nd != null and nd.global_position.distance_to(rv.global_position) < 3.2
+		var by_her: bool = nd != null and nd.global_position.distance_to(rv.global_position) < (5.8 if rv.turret_on else 3.2)
 		t["by"] = float(t.get("by", 0.0)) + delta if by_her else 0.0
 		if door != null and (_near(n, door, 1.6) or float(t["by"]) > 2.5):
 			# in at the wheel (a door he can't reach exactly is fine once he's at her side), then to him
 			t["stage"] = "drive"
 			t["tries"] = 0
+			if rv.turret_on:                  # the Outrider: up her ramp, and it closes, before she moves
+				t["stage"] = "board"
+				c["state"] = "walk"
+				c["seat"] = 0
+				rv.seats[0] = n
+				play.crew.orders.erase(n)
+				return
 			c["state"] = "in"
 			c["seat"] = 0
 			rv.seats[0] = n
 			(c["node"] as Node3D).visible = false
 			play.crew.orders.erase(n)
 			_rover_to_him(rv)
+	elif t["stage"] == "board":
+		if c["state"] == "in":
+			t["stage"] = "drive"
+			_rover_to_him(rv)
+		elif c["state"] != "walk":
+			_drop(n)
 	elif t["stage"] == "drive":
 		t["dt"] = float(t.get("dt", 0.0)) + delta
 		if rv.auto_to != null and float(t["dt"]) > 25.0 and int(t["tries"]) < 4:

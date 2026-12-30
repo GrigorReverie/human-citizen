@@ -19,15 +19,25 @@ const VREV := 4.0
 const TOWN_V := 8.3           # m/s (30 km/h) in Halden's streets
 const ACC := 3.2              # m/s2
 const BRAKE := 7.0
-const WHEELBASE := 4.6        # front axle to the rear pair's middle
+var WHEELBASE := 4.6        # front axle to the rear pair's middle
 const STEER_MAX := 0.55       # rad at the front wheels
 const WADE_MAX := 1.0         # m of water it can ford
 const CLIMB_MAX := 0.62       # tan of the steepest slope it climbs (~32 deg)
-const WR := 0.62
+var WR := 0.62
 # wheel spots in rover space (Godot: x forward, y up, z right; Blender +Y left = Godot -Z)
-const WHEELS := {"wheel_FL": Vector2(2.30, -1.12), "wheel_FR": Vector2(2.30, 1.12),
+var WHEELS := {"wheel_FL": Vector2(2.30, -1.12), "wheel_FR": Vector2(2.30, 1.12),
 	"wheel_ML": Vector2(-1.45, -1.12), "wheel_MR": Vector2(-1.45, 1.12),
 	"wheel_RL": Vector2(-2.87, -1.12), "wheel_RR": Vector2(-2.87, 1.12)}
+# (12-30: vars, so the Outrider, pixel/rover/outrider.gd, drives with the same code on her own six bigger wheels)
+var TRACK := 1.12             # half the way between the left and the right tyres
+var AXLE_F := 2.30            # front axle and rear axle, along her
+var AXLE_R := -2.87
+var AXLE_M := -1.45
+var RUT := 1.45               # the tracks and what they flatten are laid at +- this along her
+var FRONT := 4.2              # how far ahead of her middle she feels for what stops her
+var NOSE_W := 1.45            # half the width Rook keeps clear
+var title := "Burro"
+var turret_on := false        # she has a turret he can aim and fire himself (the Outrider)
 # seats: rider node per seat (0 driver, 1 scanner, 2..4 rear, 5 gunner who stands in the ring)
 const SEAT_LIFT := -0.45          # own seated pose: picture anchor (feet) below the rider hook (hips)
 const SEAT_LIFT_GUN := -0.6
@@ -40,7 +50,7 @@ const SEAT_RIDER := ["rider_0", "rider_1", "rider_2", "rider_3", "rider_4", "rid
 var main: Node
 var model: Node3D
 var parts := {}
-var sprite: BraskSprite        # the pixel turns (null with link rover3d=1)
+var sprite: Node3D             # the pixel turns (null with link rover3d=1)
 var _rest := {}                # part -> its own basis from the glb (wheels lie on their side there)
 var heading := PI              # world yaw (rotation.y); PI = nose towards -x (off the Brask's ramp)
 var speed := 0.0
@@ -141,16 +151,7 @@ func _ready() -> void:
 	if not solid:
 		for n in parts:
 			parts[n].visible = false
-		sprite = BraskSprite.new()
-		sprite.name = "Turns"
-		sprite.data = "res://pixel/ships/burro_turns.json"
-		if main.opts.get("roverhd", "1") != "0":      # link roverhd=0 = the old single set
-			sprite.hd_data = "res://pixel/ships/burro_turns_hd.json"      # close-up set (12-24 NOTE)
-			sprite.hd_pack = "rover_hd"
-		sprite.set_name = "parked"
-		sprite.ghost = main.opts.get("rghost", "1") != "0"      # link rghost=0 = no ghost when trees hide it
-		sprite.pieces = main.pieces
-		add_child(sprite)
+		_make_sprite()
 	elif main.opts.get("merge", "1") != "0":
 		for n in parts:
 			if not String(n).begins_with("rider_"):
@@ -160,6 +161,20 @@ func _ready() -> void:
 	_make_crew()
 	_make_hud()
 	_place(0.0)
+
+
+func _make_sprite() -> void:
+	var bs := BraskSprite.new()
+	bs.name = "Turns"
+	bs.data = "res://pixel/ships/burro_turns.json"
+	if main.opts.get("roverhd", "1") != "0":      # link roverhd=0 = the old single set
+		bs.hd_data = "res://pixel/ships/burro_turns_hd.json"      # close-up set (12-24 NOTE)
+		bs.hd_pack = "rover_hd"
+	bs.set_name = "parked"
+	bs.ghost = main.opts.get("rghost", "1") != "0"      # link rghost=0 = no ghost when trees hide it
+	bs.pieces = main.pieces
+	sprite = bs
+	add_child(bs)
 
 
 # ------------------------------------------------------------------ look: the ship's painted shader on every part
@@ -425,7 +440,7 @@ func dismount() -> void:
 	var cr = pc.get("crew") if pc != null else null
 	if outside == 0 and riders == got_out.size() and cr != null and cr.has_method("ring_rover"):
 		cr.ring_rover(got_out, global_position, heading)    # the whole squad out: a ring round her, about 10 m
-		_say("Everyone out. Ring round the Burro.")
+		_say("Everyone out. Ring round the %s." % title)
 	else:
 		_say("Out." if got_out.size() == 1 else "Everyone out.")
 
@@ -439,9 +454,14 @@ func _rider(seat: int, on: bool) -> void:
 func _crew_step(delta: float) -> void:
 	for n in crew:
 		var c: Dictionary = crew[n]
-		if c["state"] == "camp" and c.get("v3", false):      # at the camp (pixel/play/v3_camp.gd)
+		if c["state"] == "camp" and c.get("v3", false) and not c.has("exit"):      # at the camp (pixel/play/v3_camp.gd)
 			continue
 		if c["state"] == "order":      # moved by the crew orders (pixel/play/v3_crew.gd)
+			if c.has("exit"):
+				c.erase("exit")
+				node_out(c)
+			continue
+		if _crew_own(n, c, delta):
 			continue
 		var node: Node3D = c["node"]
 		var cs: CaptainSprite = c["cs"]
@@ -511,6 +531,23 @@ func _crew_step(delta: float) -> void:
 		cs.drive(delta, spd, 0)
 
 
+func node_out(c: Dictionary) -> void:
+	if not c["node"].visible:
+		c["node"].global_position = _door(0)
+		c["node"].global_position.y = main.ground.height_at(c["node"].global_position.x, c["node"].global_position.z)
+		c["node"].visible = true
+
+
+## a rover with its own way in and out (the Outrider's ramp) moves her people itself: true = done with this one
+func _crew_own(_n: String, _c: Dictionary, _delta: float) -> bool:
+	return false
+
+
+## she can't roll just now (the Outrider: her ramp is down)
+func _held(_delta: float) -> bool:
+	return false
+
+
 func crew_aboard() -> int:
 	var k := 0
 	for n in crew:
@@ -525,7 +562,7 @@ func near_captain() -> bool:
 		return false
 	var p: Vector3 = main.captain.position
 	var l := to_local(Vector3(p.x, position.y, p.z))
-	return absf(l.x) < 3.8 + 3.0 and absf(l.z) < 1.4 + 3.0     # within 3 m of the body, any side
+	return absf(l.x) < BODY_X.y + 0.85 + 3.0 and absf(l.z) < BODY_HW + 0.15 + 3.0     # within 3 m of the body, any side
 
 
 func get_in(at_wheel := true) -> void:
@@ -768,7 +805,7 @@ func _process(delta: float) -> void:
 				throttle = 0.8 if speed < cruise else 0.0
 				if speed > cruise + 0.5:
 					speed = move_toward(speed, cruise, BRAKE * delta)
-	if _parked_for_camp(delta):
+	if _parked_for_camp(delta) or _held(delta):
 		throttle = 0.0
 		cruise = -1.0
 		want_steer = 0.0
@@ -812,9 +849,9 @@ func _process(delta: float) -> void:
 		if speed > cap_v:
 			speed = move_toward(speed, cap_v, BRAKE * 0.6 * delta)
 	# what's ahead: deep water, too steep, the parked ship or the wreck stop it
-	var ahead := position + fwd3 * signf(speed) * 4.2 + fwd3 * speed * delta
+	var ahead := position + fwd3 * signf(speed) * FRONT + fwd3 * speed * delta
 	var ka: Color = main.ground.kinds_at(ahead.x, ahead.z)
-	var steep: float = (main.ground.height_at(ahead.x, ahead.z) - main.ground.height_at(position.x, position.z)) / 4.2
+	var steep: float = (main.ground.height_at(ahead.x, ahead.z) - main.ground.height_at(position.x, position.z)) / FRONT
 	if absf(speed) > 0.01 and (ka.g * 2.0 > WADE_MAX or steep > CLIMB_MAX or _hits(ahead)):
 		if driving and directional and not lever_mode and _unstick_t <= 1.2:
 			if _unstick_t <= 0.0:
@@ -871,11 +908,17 @@ func _process(delta: float) -> void:
 	if aboard:
 		main.captain.position = position
 		main.rig.boost = 1.0 + 0.55 * absf(speed) / VMAX
+	_dress(delta)
+	_ping_step(delta)
+	_ui(delta)
+
+
+func _dress(delta: float) -> void:
 	# mast + turret
 	var up_ok := absf(speed) < 0.5
 	_mast = move_toward(_mast, 1.0 if up_ok else 0.0, delta * 1.2)
-	if sprite:
-		sprite.set_name = "parked" if _mast > 0.5 else "drive"
+	if sprite is BraskSprite:
+		(sprite as BraskSprite).set_name = "parked" if _mast > 0.5 else "drive"
 		# Grigor 12-21 NOTE "when I drive uphill with the 2D rover the front seems to dig into the ground": the
 		# picture stands on a flat card through its middle, so rising land in front covered its nose. The camera is
 		# orthographic: drawn 3 m nearer along the view it looks the same and the slope no longer cuts it.
@@ -889,8 +932,6 @@ func _process(delta: float) -> void:
 		parts["turret"].basis = Basis(Vector3.UP, sin(_turret) * 1.2) * _rest["turret"]        # the gunner sweeps the ground ahead
 	if parts.has("antenna"):
 		parts["antenna"].basis = Basis(Vector3(0, 0, 1), sin(Time.get_ticks_msec() * 0.006) * 0.04 * (0.3 + absf(speed) / VMAX) - speed * 0.006) * _rest["antenna"]
-	_ping_step(delta)
-	_ui(delta)
 
 
 func _place(delta: float) -> void:
@@ -913,11 +954,11 @@ func _place(delta: float) -> void:
 			rsum += h
 		if o.x > 0:
 			fsum += h
-		elif o.x < -2:
+		elif o.x < AXLE_R + 0.5:
 			bsum += h
 	var gy := all / 6.0
-	var pitch := atan2(fsum / 2.0 - bsum / 2.0, 2.30 + 2.87)
-	var roll := atan2(rsum / 3.0 - lsum / 3.0, 2.24)
+	var pitch := atan2(fsum / 2.0 - bsum / 2.0, AXLE_F - AXLE_R)
+	var roll := atan2(rsum / 3.0 - lsum / 3.0, TRACK * 2.0)
 	# body on springs: it lags the land a little, squats under throttle and leans out in turns
 	var yaw_rate := speed * tan(steer) / WHEELBASE
 	var lean := clampf(-speed * yaw_rate * 0.012, -0.08, 0.08)
@@ -957,10 +998,10 @@ func _place(delta: float) -> void:
 
 
 ## the sun shadow: the body's footprint and the same box top swept along the sun, as one hull on the land
-const BODY_X := Vector2(-3.4, 2.95)     # tail .. nose (local x)
-const BODY_HW := 1.25                   # half width
+var BODY_X := Vector2(-3.4, 2.95)     # tail .. nose (local x)
+var BODY_HW := 1.25                   # half width
 const PERSON_R := 0.35                  # a person's half width (blocks(): people walk round the hull, not into it)
-const BODY_H := 1.9                     # roof height the shadow comes from (the open cage casts little)
+var BODY_H := 1.9                     # roof height the shadow comes from (the open cage casts little)
 func _sun_shadow() -> void:
 	if _sun_sh == null:
 		return
@@ -973,13 +1014,7 @@ func _sun_shadow() -> void:
 	if run.length() > 14.0:
 		run = run.normalized() * 14.0
 	var b := Basis(Vector3.UP, heading)
-	var pts := PackedVector2Array()
-	for cx in [BODY_X.x, BODY_X.y]:
-		for cz in [-BODY_HW, BODY_HW]:
-			var w := b * Vector3(cx, 0.0, cz)
-			var g := Vector2(position.x + w.x, position.z + w.z)
-			pts.append(g)
-			pts.append(g + run)
+	var pts := _shadow_pts(b, run)
 	var hull := Geometry2D.convex_hull(pts)
 	if hull.size() < 4:
 		_sun_sh.visible = false
@@ -1001,6 +1036,18 @@ func _sun_shadow() -> void:
 	_sun_sh.global_transform = Transform3D.IDENTITY
 	_sun_sh.visible = true
 	_sun_mat.set_shader_parameter("k", k)
+
+
+## the corners on the ground, and where the sun carries the roof's
+func _shadow_pts(b: Basis, run: Vector2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for cx in [BODY_X.x, BODY_X.y]:
+		for cz in [-BODY_HW, BODY_HW]:
+			var w := b * Vector3(cx, 0.0, cz)
+			var g := Vector2(position.x + w.x, position.z + w.z)
+			pts.append(g)
+			pts.append(g + run)
+	return pts
 
 
 func _effects(delta: float, k: Color, depth: float) -> void:
@@ -1026,7 +1073,7 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 	_camp_lamp.on = camp and camp_light and night > 0.3 or lights_on and absf(speed) < 0.5   # forced on: the mast work light too
 	# in mud (V3Surface, the creek's banks): muddy tyres and sills
 	var bt0 := Basis(Vector3.UP, heading)
-	var rear := position + bt0 * Vector3(-1.45, 0, 0)
+	var rear := position + bt0 * Vector3(-RUT, 0, 0)
 	var bog := 0.0
 	if main.get("play") != null and main.play != null and main.play.on("surface"):
 		bog = main.play.surface.mud_at(rear.x, rear.z)
@@ -1048,16 +1095,16 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 		elif _track_d > 0.18:
 			_track_d = 0.0
 			var bt := Basis(Vector3.UP, heading)
-			for side in [-1.12, 1.12]:
-				for fwd in [-1.45, 1.45]:
+			for side in [-TRACK, TRACK]:
+				for fwd in [-RUT, RUT]:
 					var pw := position + bt * Vector3(fwd, 0, side)
 					tm.track(Vector2(pw.x, pw.z), 0.42, 0.9 if not wet else 0.5)
-			tm.trample(Vector2(position.x, position.z), 3.0, 1.0)
+			tm.trample(Vector2(position.x, position.z), TRACK + 1.9, 1.0)
 	elif _track_d > 0.55 and not wet:
 		_track_d = 0.0
 		var b := Basis(Vector3.UP, heading)
-		for side in [-1.12, 1.12]:
-			var p := position + b * Vector3(-1.45, 0, side)
+		for side in [-TRACK, TRACK]:
+			var p := position + b * Vector3(-RUT, 0, side)
 			p.y = main.ground.height_at(p.x, p.z) + 0.03
 			_lay_track(p, b)
 			_track_wet[(_track_i - 1) % _tracks.multimesh.instance_count] = _wet
@@ -1092,14 +1139,14 @@ func _roll_tyres(tm, delta: float, wet: bool, bog: float) -> void:
 	_skid = move_toward(_skid, clampf(slip, 0.0, 1.0), delta * 6.0)
 	if _wheel_at.size() < 4:
 		_wheel_at = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]
-	var step: Vector3 = position + bt * Vector3(-1.45, 0, -1.12)
+	var step: Vector3 = position + bt * Vector3(-RUT, 0, -TRACK)
 	var s2 := Vector2(step.x, step.z)
 	var gone := (_wheel_at[0] as Vector2).distance_to(s2) if _wheel_at[0] != Vector2.INF else 99.0
 	if absf(speed) > 0.3 and tm.plants != null:    # bushes and long grass are shouldered aside, and swing back behind her
 		var v := Vector2(cos(heading), -sin(heading)) * speed
 		for fwd in [-1.3, 0.2, 1.7]:
 			var pb := position + bt * Vector3(fwd, 0, 0)
-			tm.plants.touch(Vector2(pb.x, pb.z), v, 2.3, 1.25)
+			tm.plants.touch(Vector2(pb.x, pb.z), v, TRACK + 1.2, 1.25)
 	if gone < 0.16:
 		return
 	if gone > 3.0:             # set down somewhere else
@@ -1107,14 +1154,14 @@ func _roll_tyres(tm, delta: float, wet: bool, bog: float) -> void:
 			_wheel_at[i] = Vector2.INF
 	var i := 0
 	for si in 2:
-		var side: float = [-1.12, 1.12][si]
-		var rear := position + bt * Vector3(-1.45, 0, side)
+		var side: float = [-TRACK, TRACK][si]
+		var rear := position + bt * Vector3(-RUT, 0, side)
 		var k: Color = main.ground.kinds_at(rear.x, rear.z)
 		var hard := hard_at(rear, k)
 		if gone < 3.0:
 			_load[si] = _pick_up(_load[si], gone, hard, k, wet, bog)
 		var l: Vector3 = _load[si]
-		for fwd in [-1.45, 1.45]:
+		for fwd in [-RUT, RUT]:
 			var pw := position + bt * Vector3(fwd, 0, side)
 			var at := Vector2(pw.x, pw.z)
 			var was: Vector2 = _wheel_at[i]
@@ -1124,7 +1171,7 @@ func _roll_tyres(tm, delta: float, wet: bool, bog: float) -> void:
 			i += 1
 	if gone < 3.0:
 		_odo = fmod(_odo + gone, tm.LUG * 1000.0)
-		tm.trample(Vector2(position.x, position.z), 3.0, 1.0)
+		tm.trample(Vector2(position.x, position.z), TRACK + 1.9, 1.0)
 
 
 ## what one side's tyres carry (x sand, y mud, z water) after d metres on this ground
@@ -1530,7 +1577,7 @@ func _clear(h: float, reach: float, from := 3.0) -> float:
 	var y0: float = main.ground.height_at(position.x, position.z)
 	var dd := from
 	while dd <= reach:
-		for o in [0.0, 1.45, -1.45]:
+		for o in [0.0, NOSE_W, -NOSE_W]:
 			var p: Vector3 = position + f * dd + sd * o
 			var k: Color = main.ground.kinds_at(p.x, p.z)
 			if k.g * 2.0 > WADE_MAX or _hits(Vector3(p.x, main.ground.height_at(p.x, p.z) + 0.5, p.z)) \

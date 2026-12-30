@@ -83,7 +83,7 @@ const TEXT := """
 ~ I've got three jobs on, and I'm enjoying the wrong one.
 ~ You know the difference between fixed and finished? No? Me neither. Nobody's ever paid me for finished.
 ^ Yeah, go on, I'm only pretending to be busy.
-* Why do you call the rover Burro? -> rook_burro
+* Why do you call the Outrider "Burro"? -> rook_burro
 * What are you writing? -> rook_letter
 - [day:t_rook_letter & !rook_sent] Did you finish the letter? -> rook_finish
 * [rook_sent] Did she write back? -> rook_back
@@ -91,7 +91,7 @@ const TEXT := """
 . Eat your sandwich.
 
 # rook_burro
-> Because she's stubborn, she's short in the leg, and she'll carry you home when you're too stupid to walk. And she bites, if you put your hand under the left side. I do love her.
+> Because she's stubborn, she eats more than she should, and she'll carry you home when you're too stupid to walk. And she bites, if you put your hand under the left side. I do love her.
 ? mech 3 | It's just a rover. | What's under the left side? | She pulls left because you load her left. You always throw your bag on that side. -> rook_just rook_left rook_bag
 . I'll be polite to her.
 

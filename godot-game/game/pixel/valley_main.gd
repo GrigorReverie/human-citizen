@@ -304,7 +304,8 @@ func _ready() -> void:
 	if opts.get("fly", "0") == "1":
 		call_deferred("_take_off", true)
 	if opts.get("rover", "1") != "0":
-		rover = (load("res://pixel/burro/burro_rover.gd") as GDScript).new()
+		# 12-30: the Outrider takes the Burro's place; link rover=burro = the old one
+		rover = (load("res://pixel/burro/burro_rover.gd" if opts.get("rover", "") == "burro" else "res://pixel/rover/outrider.gd") as GDScript).new()
 		var ra := Vector2(-16, 34)        # parked on the pad edge beside where the captain starts, nose west
 		if opts.has("rover_at"):
 			var rx: PackedStringArray = str(opts["rover_at"]).split(",")
@@ -2102,6 +2103,16 @@ func _auto_step(delta: float) -> void:
 		"call":
 			(s["fn"] as Callable).call()
 			done = true
+		"until":                              # waits for something (the rover's ramp to be down)
+			done = bool((s["fn"] as Callable).call()) or s["t"] >= float(s.get("max", 10.0))
+		"deck":                               # up or down the Outrider's ramp
+			var px := captain.position
+			spd = float(s.get("spd", 1.9))
+			done = s["rover"].deck_walk(captain, float(s["to"]), spd, delta)
+			var pd := Vector2(captain.position.x - px.x, captain.position.z - px.z)
+			if pd.length() > 0.001:
+				cs.facing = pd.normalized()
+				captain.facing = cs.facing
 	if captain.visible:
 		cs.drive(delta, spd, stance)
 	if done and not _auto.is_empty() and _auto[0] == s:
@@ -2426,6 +2437,10 @@ func board_rover(at_wheel := true) -> void:
 				break
 	if seat < 0:
 		return
+	if rover.has_method("board_steps"):
+		_auto_what = "To the ramp"
+		_auto = rover.board_steps(at_wheel)
+		return
 	var door: Vector3 = rover._door(seat)
 	var sp: Vector3 = door
 	var rn: String = rover.SEAT_RIDER[seat]
@@ -2447,6 +2462,10 @@ func board_rover(at_wheel := true) -> void:
 ## climb down from the rover: out of the seat, down the side, feet on the ground
 func leave_rover() -> void:
 	if rover == null or not rover.aboard or auto_busy():
+		return
+	if rover.has_method("leave_steps"):
+		_auto_what = "Getting out"
+		_auto = rover.leave_steps()
 		return
 	var seat: int = maxi(rover.seats.find("captain"), 0)
 	var sp: Vector3 = rover._door(seat)
@@ -2708,7 +2727,11 @@ func ui_actions() -> Array:
 			out.append({"id": "step_out", "label": "Get out", "icon": "exit"})
 		return out
 	if rover and rover.aboard:
-		out.append({"id": "r_out", "label": "Get out", "icon": "exit", "main": true})
+		if rover.turret_on:
+			# the turret: his right thumb aims it, the big button works what he picked (never the stick itself)
+			out.append({"id": "r_fire", "label": rover.fire_label(), "icon": {"gun": "combat", "scan": "scan", "light": "torch"}[rover.tool], "main": true})
+			out.append({"id": "r_tool", "label": {"gun": "Gun", "scan": "Scanner", "light": "Light"}[rover.tool], "icon": "more"})
+		out.append({"id": "r_out", "label": "Get out", "icon": "exit", "main": not rover.turret_on})
 		out.append_array(_rover_extras(true))
 		return out
 	if play and play.get("combat") != null and captain.visible and play.combat.in_fight():
@@ -2805,7 +2828,7 @@ func _horn() -> void:
 	if rover == null:
 		return
 	var rp := Vector2(rover.position.x, rover.position.z)
-	rover._say("Burro: BAA-MP BAA-MP!")
+	rover._say("%s: BAA-MP BAA-MP!" % rover.title)
 	if play:
 		play.sound.life.one("rover_horn", rover.global_position, play.sound.life.near(rover.global_position, 60.0))
 	var n := 0
@@ -2854,7 +2877,7 @@ func _rover_extras(aboard: bool) -> Array:
 		# one button (Grigor NOTE 12-24 03:54Z): Rook drives to his waypoint; none yet = the map opens to place one
 		out.append({"id": "r_rook", "label": ("Rook: go" if rover.seats[0] == "Rook" else "Rook drives") if map_marker() == null else "Rook: marker",
 			"icon": "waypoint" if map_marker() == null else "map"})
-	if rover.seats[1] != "" or rover.camp:
+	if (rover.seats[1] != "" or rover.camp) and not (rover.turret_on and aboard):
 		out.append({"id": "r_scan", "label": "Scan", "icon": "ping", "off": rover._mast < 0.95})
 	if absf(rover.speed) < 0.5 or aboard:                 # (12-30: also on the move, she pulls up and the squad sets up)
 		out.append({"id": "r_camp", "label": "Break camp" if rover.camp else "Set up camp", "icon": "camp"})
@@ -2967,6 +2990,10 @@ func ui_press(id: String) -> void:
 			board_rover(true)
 		"r_out":
 			leave_rover()
+		"r_fire":
+			rover.fire()
+		"r_tool":
+			rover.next_tool()
 		"r_squad":
 			if rover.crew_aboard() > 0:
 				rover.dismount()
@@ -3069,13 +3096,13 @@ func target_name(id: String) -> String:
 		var m := _marker(id.substr(2))
 		var nm := String(m.get("title", m.get("name", "")))
 		if nm == "":
-			nm = {"kit_brask": sk.title, "kit_rover": "Burro", "job_board": "Job board", "camp": "Camp", "cave_pit": "The pit", "scour_stash": "Scour camp"}.get(String(m.get("key", "")), "")
+			nm = {"kit_brask": sk.title, "kit_rover": rover.title if rover else "Rover", "job_board": "Job board", "camp": "Camp", "cave_pit": "The pit", "scour_stash": "Scour camp"}.get(String(m.get("key", "")), "")
 		if nm == "" and not (m.get("items", []) as Array).is_empty():
 			nm = String(m["items"][0][0]).capitalize()
 		return nm
 	if id.begins_with("spot:"):
 		return "Here"
-	return {"captain": "You", "ship": sk.title, "rover": "Burro"}.get(id, id)
+	return {"captain": "You", "ship": sk.title, "rover": rover.title if rover else "Rover"}.get(id, id)
 
 
 ## "spot:<x>:<z>" (and "spot:<verb>:<x>:<z>") -> the land point
@@ -3289,7 +3316,7 @@ func _crew_talk(n: String, node: Node3D) -> void:
 
 
 func _crew_line(n: String, node: Node3D) -> void:
-	var lines := {"Rook": ["Burro's fuelled. Say the word.", "I can get us anywhere a wheel can go.", "Mind the soft sand, Captain."],
+	var lines := {"Rook": ["%s's fuelled. Say the word." % (rover.title if rover else "She"), "I can get us anywhere a wheel can go.", "Mind the soft sand, Captain."],
 		"Kaia": ["Scanner's warm. Point me somewhere.", "Mast's good to six hundred metres.", "Something metal out north-east. Big."],
 		"Mira": ["Air's clean here. I checked twice.", "Don't touch the blue lichen, Captain.", "Quiet out here. I don't trust quiet."],
 		"Odile": ["Rope's coiled and ready if you need it.", "I can carry more than you think.", "Load's tied down. Nothing's shifting."],

@@ -101,7 +101,7 @@ func step(delta: float, spd: float, wet: bool, bog: float, load: Array, skid: fl
 	var bt := Basis(Vector3.UP, rv.heading)
 	if drip > 0.0 and not wet:
 		for i in _count(16.0 * drip, delta):
-			var u: Vector3 = rv.position + bt * Vector3(_rng.randf_range(-3.0, 2.4), 0.45, _rng.randf_range(-1.0, 1.0))
+			var u: Vector3 = rv.position + bt * Vector3(_rng.randf_range(rv.AXLE_R, rv.AXLE_F), 0.45, _rng.randf_range(-0.9, 0.9) * rv.TRACK)
 			_throw(DROP, u, Vector3.ZERO, 0.5, 9.0, 0.3, 1.0, WATER[1], rv.position.y)
 	if a < 0.8:
 		return
@@ -112,20 +112,20 @@ func step(delta: float, spd: float, wet: bool, bog: float, load: Array, skid: fl
 	var back := -signf(spd)                 # it flies away from where she goes
 	var go := smoothstep(1.0, 7.0, a)
 	for si in 2:
-		var sz: float = [-1.12, 1.12][si]
+		var sz: float = [-rv.TRACK, rv.TRACK][si]
 		if look or (last[si] as Dictionary).is_empty():
-			last[si] = ground_at(rv.position + bt * Vector3(-2.87 if back < 0.0 else 2.3, 0, sz), wet, bog)
+			last[si] = ground_at(rv.position + bt * Vector3(rv.AXLE_R if back < 0.0 else rv.AXLE_F, 0, sz), wet, bog)
 		_side(delta, a, back, go, bt, sz, last[si], load[si], skid)
 
 
 func _side(d: float, a: float, back: float, go: float, bt: Basis, sz: float, g: Dictionary, l: Vector3, skid: float) -> void:
-	var at: Vector3 = rv.position + bt * Vector3(-3.1 if back < 0.0 else 2.6, 0, sz)
+	var at: Vector3 = rv.position + bt * Vector3(rv.AXLE_R - 0.37 * rv.WR if back < 0.0 else rv.AXLE_F + 0.48 * rv.WR, 0, sz)
 	at.y = main.ground.height_at(at.x, at.z)
 	var side := signf(sz)
 	if g.wet > 0.5:
 		# through water: a fan off every wheel, thrown out to the side and back
 		for i in _count(270.0 * smoothstep(0.6, 4.0, a), d):
-			var w: Vector3 = rv.position + bt * Vector3([2.3, 2.3, -1.45, -2.87][_rng.randi() % 4] + back * 0.4, 0, sz * 1.15)
+			var w: Vector3 = rv.position + bt * Vector3([rv.AXLE_F, rv.AXLE_F, rv.AXLE_M, rv.AXLE_R][_rng.randi() % 4] + back * 0.4, 0, sz * 1.0 + 0.17 * signf(sz))
 			w.y = rv.position.y + 0.25
 			var up := _rng.randf_range(1.2, 3.8) * (0.6 + a * 0.09)
 			_throw(DROP, w, bt * Vector3(back * _rng.randf_range(0.0, 2.2), up, side * _rng.randf_range(0.4, 2.4)), 0.9, 9.0, 0.5,

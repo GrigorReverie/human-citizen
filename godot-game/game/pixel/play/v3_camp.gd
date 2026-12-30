@@ -300,6 +300,8 @@ func start_rover() -> bool:
 	for n in r.crew:
 		if r.crew[n]["state"] in ["in", "walk"]:
 			_step_out(n)
+		elif r.crew[n]["state"] == "leave":     # on their way down the Outrider's ramp already
+			r.by_ramp(n, false)
 	_begin(Vector2(r.position.x, r.position.z))
 	_crew_say("Rook", "Setting up here. Stay in your seat, Captain, we've got it." if r.aboard else "Setting up here. We've got it, Captain.")
 	return true
@@ -313,6 +315,9 @@ func _step_out(n: String) -> void:
 	if s >= 0:
 		r.seats[s] = ""
 		r._rider(s, false)
+		if c["state"] == "in" and r.has_method("by_ramp"):
+			r.by_ramp(n)                    # the Outrider: down the ramp once it lies on the ground, then to work
+			return
 		if c["state"] == "in":
 			var d: Vector3 = r._door(s)
 			d.y = main.ground.height_at(d.x, d.z)
@@ -360,7 +365,7 @@ func _recruit() -> void:
 			var ord: String = play.crew.orders.get(n, "")
 			if not (c["state"] == "out" and kind == "rover" or c["state"] == "order" and (ord in ["follow", "come"] or kind == "rover" and (ord == "keep" or _rover_guard(n, ord))) or c["state"] == "camp" and c.get("v3", false)):
 				continue
-			if not c["node"].visible or play.crew.flown.has(n) or cb != null and cb.crew_down.has(n):
+			if not c["node"].visible and not c.has("exit") or play.crew.flown.has(n) or cb != null and cb.crew_down.has(n):
 				continue
 			if play.on("roles") and String(play.roles.task.get(n, {}).get("kind", "")) == "ask":
 				continue                       # on an errand he sent them on (V3Asks)
@@ -460,6 +465,8 @@ func _tent_fits(c: Vector2, placed: Array) -> float:
 func _rover_gap(p: Vector2) -> float:
 	var r = rv()
 	var l: Vector3 = r.to_local(Vector3(p.x, r.position.y, p.y))
+	if r.turret_on:                         # the Outrider: wider, and her ramp lies out behind her
+		return Vector2(maxf(maxf(l.x - 3.8, -5.0 - l.x), 0.0), maxf(absf(l.z) - 2.35, 0.0)).length()
 	return Vector2(maxf(absf(l.x) - 3.8, 0.0), maxf(absf(l.z) - 1.4, 0.0)).length()
 
 
@@ -618,9 +625,10 @@ func _thing(key: String, st: Array, at: Vector2, r: float, half: Vector2) -> voi
 
 ## the mast stands on the rover's rear deck
 const MAST_AT := Vector3(-3.1, 1.3, -0.5)
+const MAST_AT_OUT := Vector3(-3.15, 1.2, 1.9)      # the Outrider: beside her tail, clear of the ramp
 func _mast_spot() -> Vector2:
 	var r = rv()
-	var p: Vector3 = r.to_global(Vector3(MAST_AT.x - 1.75, 0, MAST_AT.z))
+	var p: Vector3 = r.to_global(Vector3(-4.6, 0, 2.3) if r.turret_on else Vector3(MAST_AT.x - 1.75, 0, MAST_AT.z))
 	return Vector2(p.x, p.z)
 
 
@@ -825,10 +833,16 @@ func _stand(n: String, key: String) -> Vector2:
 
 
 const RACK := [Vector3(-4.75, 0, -1.0), Vector3(-4.75, 0, 0.7), Vector3(-3.2, 0, 2.35), Vector3(-3.2, 0, -2.35), Vector3(-1.4, 0, 2.35), Vector3(-1.4, 0, -2.35)]
+## round the Outrider: the foot of the ramp, both sides of it, and by her sides
+const RACK_OUT := [Vector3(-5.5, 0, -0.5), Vector3(-5.5, 0, 0.7), Vector3(-1.2, 0, 2.95), Vector3(-1.2, 0, -2.95), Vector3(0.6, 0, 2.95), Vector3(0.6, 0, -2.95)]
+func _racks() -> Array:
+	return RACK_OUT if rv().turret_on else RACK
+
+
 func _rack_spot(n: String) -> Vector2:
 	var best := Vector2.INF
 	var bd := 1e9
-	for l in RACK:
+	for l in _racks():
 		var w3: Vector3 = rv().to_global(l)
 		var q := Vector2(w3.x, w3.z)
 		if not main.walk_open(_g(q)) or _w.keys().any(func(o): return o != n and (_w[o].get("spot", Vector2.INF) as Vector2).distance_to(q) < 1.15):
@@ -846,6 +860,8 @@ func _rover_by() -> bool:
 
 
 func _worker(n: String, w: Dictionary, delta: float) -> void:
+	if n != "" and rv().crew[n].has("exit"):
+		return                              # still on the rover's ramp
 	if int(w["task"]) < 0:
 		var i := _next(n) if phase in ["up", "down"] else -1
 		if i < 0:
@@ -1268,8 +1284,8 @@ func _places() -> Dictionary:
 	if lit():
 		out["cook"] = [fire + _scr(Vector2(0.0, -1.35)), fire, "work", 30.0]
 	if _rover_by():
-		var r3: Vector3 = rv().to_global(RACK[2])
-		var l: Vector3 = rv().to_global(RACK[2] - Vector3(0, 0, 1.5))
+		var r3: Vector3 = rv().to_global(_racks()[2])
+		var l: Vector3 = rv().to_global(_racks()[2] - Vector3(0, 0, 1.5))
 		out["rover"] = [Vector2(r3.x, r3.z), Vector2(l.x, l.z), "work", 45.0]
 	if has("beds") and tent_up() and not _tent_spec().is_empty():
 		for i in 5:
@@ -1972,7 +1988,7 @@ func _solid_tick(all := false) -> void:
 func _scene(_delta: float) -> void:
 	var back: Vector3 = main.rig.camera.global_basis.z
 	if _mast != null and rv() != null:
-		_mast.global_position = rv().to_global(MAST_AT) + back * 3.4       # in front of the rover's own picture
+		_mast.global_position = rv().to_global(MAST_AT_OUT if rv().turret_on else MAST_AT) + back * 3.4       # in front of the rover's own picture
 	for n in _bundles:
 		var nd: Node3D = rv().crew[n]["node"]
 		(_bundles[n] as Node3D).global_position = nd.global_position + Vector3(0, 1.32, 0) + back * 1.0

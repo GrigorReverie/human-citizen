@@ -925,6 +925,49 @@ func _shot(a: Vector3, node: Node3D, hit: bool, hostile: bool, cov := Vector2.IN
 	return s
 
 
+## a round from the rover's turret (pixel/rover/outrider.gd), along dir: at the raider nearest that line within reach, or
+## into the land out there
+func rover_shot(a: Vector3, dir: Vector2, reach: float, half: float) -> Dictionary:
+	var best: Dictionary = {}
+	var ba := half
+	for r in alive():
+		if not (r["state"] in ["calm", "warn", "alert"]):
+			continue
+		var n: Node3D = r["node"]
+		var flat := Vector2(n.position.x - a.x, n.position.z - a.z)
+		if flat.length() > reach or flat.length() < 2.0 or blocked(a, n.position, STANCE_H[_stance_of(r)]):
+			continue
+		var ang := absf(rad_to_deg(dir.angle_to(flat)))
+		if ang < ba:
+			ba = ang
+			best = r
+	if not best.is_empty():
+		var low := _stance_of(best) == 1
+		var s := _shot(a, best["node"], _rng.randf() < 0.34 * _hard_to_hit(best, low), false, best["cov"] if low and best.has("cov") else Vector2.INF)
+		s["who"] = best["id"]
+		s["by"] = "_cap"
+		s["from"] = Vector3(a.x, _y(a.x, a.z), a.z)
+		s["pin"] = 2.0
+		return s
+	# nobody there: the round comes down on the land, or on the rising ground before it
+	var side := dir.orthogonal() * _rng.randf_range(-0.9, 0.9)
+	var b := a
+	for i in range(1, 25):
+		var k := float(i) / 24.0
+		var q := Vector2(a.x, a.z) + dir * reach * k + side * k
+		b = Vector3(q.x, lerpf(a.y, _y(q.x, q.y), k), q.y)
+		if b.y <= _y(q.x, q.y) + 0.05:
+			b.y = _y(q.x, q.y) + 0.05
+			break
+	var fly: float = ShotFx.fly_time(a, b)
+	var m := {"a": a, "b": b, "t": fly, "fly": fly, "hit": false, "hostile": false, "seed": randf(), "what": "ground", "who": "", "by": "_cap", "pin": 0.0, "from": Vector3.ZERO}
+	shots.append(m)
+	_flash.append([a, 0.1])
+	if fx != null:
+		fx.fired(a, (b - a).normalized())
+	return m
+
+
 func _cover_at(p: Vector2) -> Dictionary:
 	for e in _cov(p, 1.5):
 		if (e["pos"] as Vector2).distance_to(p) < 0.05:

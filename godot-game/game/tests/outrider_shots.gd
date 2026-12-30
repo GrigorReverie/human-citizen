@@ -1,0 +1,118 @@
+extends SceneTree
+## Stills of the Outrider (pixel/rover/outrider.gd): SHOT=turn|board|night|drive, OUT=folder
+## xvfb-run -a godot --rendering-driver opengl3 --resolution 786x1704 --fixed-fps 30 --path . -s res://tests/outrider_shots.gd
+var main
+var rv
+var f := 0
+var k := 0
+var wait := 0
+var kind := OS.get_environment("SHOT") if OS.has_environment("SHOT") else "turn"
+var out := OS.get_environment("OUT") if OS.has_environment("OUT") else "/tmp/ref"
+var hs := [0, 45, 90, 135, 180, 225, 270, 315]
+
+
+func _initialize():
+	main = load("res://pixel/pixel_valley.tscn").instantiate()
+	var o := {"t": "16.5" if kind != "night" else "22.5", "time_run": "0", "at": "-60,60", "rover_at": "-70,58", "rover_h": "2.6"}
+	for kv in OS.get_environment("OPTS").split(" ", false):
+		o[kv.get_slice("=", 0)] = kv.get_slice("=", 1)
+	main.set_meta("opts", o)
+	root.add_child(main)
+
+
+func snap(n: String) -> void:
+	root.get_texture().get_image().save_png("%s/or_%s_%s.png" % [out, kind, n])
+
+
+func _process(_d) -> bool:
+	f += 1
+	rv = main.rover
+	# drawing only for the frames before a still (needs --fixed-fps)
+	var due: int = (8 - (f - 90) % 8) % 8 if kind == "turn" else (45 - f % 45) % 45 if kind != "camp" else [120, 180, 210, 240, 270, 330, 450, 700, 1200, 1900].map(func(q): return q - f if q >= f else 99).min()
+	RenderingServer.render_loop_enabled = f < 3 or due <= (int(OS.get_environment("DRAWN")) if OS.get_environment("DRAWN") != "" else 5)
+	if f < 60:
+		return false
+	match kind:
+		"turn":
+			if f == 60:
+				main.captain.position = rv.position + Vector3(-5, 0, 5)
+				main.rig.target = rv
+				main.rig.size = float(OS.get_environment("ZOOM")) if OS.get_environment("ZOOM") != "" else 26.0
+			if f > 90 and (f - 90) % 8 == 0:
+				if k > 0:
+					snap(str(hs[k - 1]))
+				if k >= hs.size():
+					quit()
+					return true
+				rv.heading = deg_to_rad(hs[k])
+				rv.aim = rv.heading + 0.6
+				rv.aim_want = rv.aim
+				k += 1
+		"drive", "drivenight":                              # in at once, off over the sand, then the gun and the lamp
+			if f == 60:
+				for n in rv.crew:
+					rv.crew[n]["state"] = "in"
+				rv.get_in(true)
+				main.rig.size = float(OS.get_environment("ZOOM")) if OS.get_environment("ZOOM") != "" else 26.0
+				main._stick_id = 99
+			if f > 62:
+				main._stick = [Vector2(0, 1), Vector2(-1, 0.2), Vector2(-0.6, -0.8), Vector2(0, 0), Vector2(0, 0)][mini((f - 62) / 130, 4)]
+			if f == 300:
+				main.hud._start_hstick(77, main.hud.vsize() * Vector2(0.74, 0.8))
+				main.hud.hold_hstick(Vector2(0.9, -0.3))
+			if f in [345, 390, 398]:
+				rv.fire()
+			if f == 480:
+				rv.next_tool()
+				rv.fire()
+			if f == 540:
+				rv.next_tool()
+			if f > 60 and f % 45 == 0 and k < 14:
+				print(f, " v %.1f at %s head %.2f aim %.2f tool %s crew %d" % [rv.speed, rv.position, rv.heading, rv.get("aim") if rv.get("aim") != null else 0.0, rv.get("tool"), rv.crew_aboard()])
+				snap("%02d" % k)
+				k += 1
+			if f == (int(OS.get_environment("END")) if OS.get_environment("END") != "" else 660):
+				quit()
+		"camp":
+			if f == 60:
+				var i := 1
+				for n in rv.crew:
+					rv.crew[n]["state"] = "in"
+					rv.crew[n]["seat"] = i
+					rv.seats[i] = n
+					i += 1
+				rv.get_in(true)
+				main.rig.size = 30.0
+			if f == 70:
+				rv.set_camp(true)
+			if f > 60 and f % 15 == 0 and f < 500:
+				var st := []
+				for n in rv.crew:
+					st.append([rv.crew[n]["state"], rv.crew[n].has("exit"), rv.crew[n]["node"].visible])
+				print(f, " low %.2f ramp %.2f phase %s " % [rv.low, rv.ramp, main.play.camp.phase], st)
+			if f in [120, 180, 210, 240, 270, 330, 450, 700, 1200, 1900]:
+				snap("%04d" % f)
+			if f == 1900 or f == 500 and OS.get_environment("END") != "":
+				print(main.play.camp.phase, main.play.camp.things.keys())
+				quit()
+		"board", "night":
+			if f == 60:
+				if OS.get_environment("HEAD") != "":
+					rv.heading = deg_to_rad(float(OS.get_environment("HEAD")))
+				rv.mount_up()
+				main.board_rover(true)
+				main.rig.size = float(OS.get_environment("ZOOM")) if OS.get_environment("ZOOM") != "" else 26.0
+			if f > 60 and f % 15 == 0 and f <= 900:
+				var st := []
+				for n in rv.crew:
+					st.append(rv.crew[n]["state"])
+				print(f, " low %.2f ramp %.2f aboard %s " % [rv.low, rv.ramp, rv.aboard], st, " auto ", main._auto_what if main.auto_busy() else "-")
+			if f > 60 and f % 45 == 0 and k < 16:
+				snap("%02d" % k)
+				k += 1
+			if f == 560:
+				rv.dismount()
+				main.leave_rover()
+			if f == 900:
+				quit()
+	return false

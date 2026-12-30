@@ -149,10 +149,13 @@ func on_me_keep() -> Array:
 ## the whole squad stepped out of the Burro (Grigor NOTE 12-26: "they should all dismount and do a 360 around the
 ## rover at about 10 meter distance"): each takes a point of a ring round her, facing out, on guard
 const ROVER_RING := 10.0
-func ring_rover(names: Array, at: Vector3, heading: float) -> void:
+## only = just this one of them goes now (they come down the Outrider's ramp one after another)
+func ring_rover(names: Array, at: Vector3, heading: float, only := "") -> void:
 	var k := names.size()
 	for i in k:
 		var n: String = names[i]
+		if only != "" and n != only:
+			continue
 		var c: Dictionary = members().get(n, {})
 		if c.is_empty():
 			continue

@@ -1046,7 +1046,7 @@ func board() -> void:
 		cr.order(n, "")                      # off the squad's orders: the rover has them now
 	rv.mount_up(who)
 	cr.sel = {}
-	hud.toast("%s: to the Burro." % (String(who[0]) if who.size() == 1 else "Squad"))
+	hud.toast("%s: to the %s." % [String(who[0]) if who.size() == 1 else "Squad", rv.title])
 
 
 func raider_at(p: Vector2) -> String:

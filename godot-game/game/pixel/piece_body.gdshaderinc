@@ -32,6 +32,16 @@ varying float stiff;
 varying vec3 qpos;
 varying float nflip;          // a mirrored picture: its normals mirror too
 varying float edge_k;       // 12-25: 1 inside the height buffer's square, 0 at its edge (tree pictures hand over to the far canopy)
+#ifdef RIG
+// 12-30 the Outrider (pixel/rover/outrider_sprite.gd): one vehicle out of several pictures (body, six wheels, arms, ramp,
+// turret), each its own instance. The instance's basis holds a flat 2 x 2 in the picture's plane (x, y of the first two
+// columns) so a piece can lean, and how much higher that lean puts each corner (their z). COLOR.g = the height the
+// baked height map starts at. Light and depth come from the vehicle's own spot, the same for every piece.
+uniform vec3 rig_at = vec3(0.0);
+uniform float lamp_k = 1.0;           // her lamps: 1 on, 0 off
+varying float rig_dh;
+varying float rig_y0;
+#endif
 varying float crushed;      // 0..1 run over (darker, flattened)          // the drawn picture point (world): VERTEX is not it, POSITION is written directly
 
 void vertex() {
@@ -40,6 +50,11 @@ void vertex() {
 	float w = length(MODEL_MATRIX[0].xyz);
 	float hp = length(MODEL_MATRIX[1].xyz);
 	psize = max(hp, length(MODEL_MATRIX[0].xyz));
+#ifdef RIG
+	w = length(MODEL_MATRIX[0].xy);
+	hp = length(MODEL_MATRIX[1].xy);
+	psize = 8.0;
+#endif
 	float flip = sign(dot(MODEL_MATRIX[2].xyz, vec3(1.0)) + 0.0001);
 	nflip = flip;
 	front = length(MODEL_MATRIX[2].xyz) - 1.0;
@@ -90,6 +105,14 @@ void vertex() {
 	// below the anchor (front pebbles, roots) the picture comes towards the camera so the ground never cuts it
 	// (spread evenly from the picture's foot to its top, as its four corners always did: the card has more rows now)
 	wv += B * (anchor * (1.0 - VERTEX.y) * (1.0 - 0.72 * tr) * hp * 1.43 + 0.25);
+#ifdef RIG
+	{
+		float ry = VERTEX.y - anchor;
+		wv = base + R * (VERTEX.x * MODEL_MATRIX[0].x + ry * MODEL_MATRIX[1].x) + U * (VERTEX.x * MODEL_MATRIX[0].y + ry * MODEL_MATRIX[1].y) + B * 0.25;
+		rig_dh = VERTEX.x * MODEL_MATRIX[0].z + ry * MODEL_MATRIX[1].z;
+		rig_y0 = COLOR.g;
+	}
+#endif
 	local_x = VERTEX.x * w;
 	edge_k = 1.0;
 	if (lod_tree > 0.5 && px_lod.w > 0.0 && hgt > 4.0) {
@@ -127,6 +150,22 @@ void fragment() {
 	if (lod_tree > 0.5 && stiff < 0.5 && hgt > 4.0 && (bayer < px_lod.x || bayer >= edge_k)) {
 		discard;                              // crossing over to the canopy (by the view's width, or at the buffer's edge)
 	}
+#ifdef RIG
+	{
+		// each pixel sorts by the ground under it (as TRUE_DEPTH does for buildings), measured from the ground she stands on
+		vec3 fr = -normalize(INV_VIEW_MATRIX[2].xyz);
+		vec3 gr = qpos + fr * ((base.y + rig_y0 + rig_dh + texture(nh, uv).b * hgt - qpos.y) / fr.y);
+		gr.y = rig_at.y;
+#ifdef GHOST
+		gr -= fr * 1.9;                 // (nearer than her own picture: she never ghosts herself)
+#else
+		gr -= fr * 0.7;
+#endif
+		vec4 cg = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(gr, 1.0));
+		vec4 cp = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(qpos, 1.0));
+		DEPTH = clamp(FRAGCOORD.z + (cg.z / cg.w - cp.z / cp.w) * DEPTH_K, 0.0, 1.0);
+	}
+#endif
 #ifdef GHOST
 	ALBEDO = ghost_col.rgb;
 	ALPHA = ghost_a;
@@ -209,6 +248,9 @@ void fragment() {
 		// orthographic: the pixel's true point is where its view ray reaches its baked height.
 		vec3 fwd0 = -normalize(INV_VIEW_MATRIX[2].xyz);
 		float hy0 = base.y + t.b * hgt;
+#ifdef RIG
+		hy0 += rig_y0 + rig_dh;
+#endif
 		wp = qpos + fwd0 * ((hy0 - qpos.y) / fwd0.y) + vec3(0.0, 0.15, 0.0);
 	}
 #endif
@@ -271,13 +313,20 @@ void fragment() {
 			vec3 L2 = normalize(vec3(-sun_dir.z, 0.0, sun_dir.x) + vec3(0.0001, 0.0, 0.0));
 			float occ3 = 0.0;
 			for (int si = -1; si <= 1; si++) {
+#ifdef RIG
+				vec3 sp = rig_at + vec3(0.0, 2.9, 0.0) + L2 * float(si) * 2.2;
+#else
 				vec3 sp = base + vec3(0.0, min(hgt, 14.0) * 0.8 + 0.6, 0.0) + L2 * float(si) * clamp(psize * 0.3, 0.8, 6.0);
+#endif
 				vec2 suv = (sp.xz - hf_rect.xy) / hf_rect.z;
 				if (hf_mode > 0.5 && suv.x > 0.01 && suv.y > 0.01 && suv.x < 0.99 && suv.y < 0.99) {
 					occ3 += max(hf_march_hard(sp, vec3(0.0, 1.0, 0.0)), ss_shadow(sp, vec3(0.0, 1.0, 0.0)));
 				}
 			}
 			vis = (1.0 - occ3 / 3.0) * cloud_shade(base.xz);
+#ifdef RIG
+			vis = (1.0 - occ3 / 3.0) * cloud_shade(rig_at.xz);
+#endif
 		} else if (front <= 0.01 && stiff > 0.5 && hgt > 3.0) {
 			// big solid pictures (the parked Brask, rocks, the arch) carry their own shading baked in, like the
 			// references: marched pixel by pixel against their own top-down heights, the low sun split the pods and
@@ -351,6 +400,8 @@ void fragment() {
 		} else {
 			o = mix(o, albedo * 1.3 + vec3(1.0, 0.74, 0.42) * 0.25, gm);       // indoor lamps, screens: always on, in their own colour
 		}
+#elif defined(RIG)
+		o = mix(o, albedo * (1.1 + 0.5 * night), gm * max(0.45 * lamp_k, smoothstep(0.15, 0.6, night) * lamp_k));      // her own lamps, in their own colours
 #else
 		o = mix(o, albedo * 0.35 + vec3(1.0, 0.74, 0.42) * 1.15, gm * smoothstep(0.15, 0.6, night));
 #endif
