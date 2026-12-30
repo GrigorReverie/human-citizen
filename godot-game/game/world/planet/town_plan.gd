@@ -47,6 +47,9 @@ const KIT := {
 	"vault": ["Vault", 2, 2, 3.0, "5a5650", "Vault", false], "barracks": ["Barracks", 5, 3, 4.5, "6a7896", "Barracks", true],
 	"nursery": ["Nursery", 4, 3, 3.6, "a8b88a", "Nursery", true], "seedstore": ["Seed store", 2, 2, 3.2, "9aa86a", "Seeds", false],
 	"barn": ["Barn", 4, 3, 5.0, "8a7a62", "Barn", false],
+	# Version 3 (12-30, pixel/library/town_gen.gd): a sawmill's own things, and the street a place grew along
+	"saw": ["Saw shed", 4, 3, 4.8, "8a7a62", "Saw", false], "logs": ["Log yard", 4, 3, 1.4, "7a6248", "Logs", false],
+	"salt": ["Salt pans", 4, 3, 0.4, "c8c2b8", "Salt", false], "road": ["Road", 1, 1, 0.0, "8a8272", "Road", false],
 }
 ## the line the map shows when you tap a building
 const LINE := {
@@ -65,7 +68,7 @@ const LINE := {
 	"plaza": "The open square.", "field": "Fields.", "grave": "Graves.", "memorial": "A memorial.", "pit": "A fighting pit.",
 	"loot": "Loot pile.", "tent": "A tent.", "pad": "Landing area.", "barn": "Animals and feed.", "pens": "Animal pens.",
 }
-const FLAT := ["plaza", "field", "yard", "hatch", "pens", "salvage", "memorial", "scrap", "grave", "wreck", "pit", "loot", "bedroll"]
+const FLAT := ["road", "plaza", "field", "yard", "hatch", "pens", "salvage", "memorial", "scrap", "grave", "wreck", "pit", "loot", "bedroll"]
 const POLE := ["mast", "tower", "lamp", "flag", "wtower", "wind", "cond", "beacon"]
 const SMALL := ["crates", "drum", "stove", "chairs", "rack", "latrine", "solarbox", "well", "cond", "beacon", "stall", "barr", "fire", "solar", "battery", "awning", "bedroll"]
 const SIZES := {
@@ -88,6 +91,9 @@ const PURS := {
 	"forward": {"need": ["hab", "tower", "power", "mast"], "opt": ["barr", "store", "med", "bunk", "lamp"]},
 	"relay": {"need": ["mast", "power", "hab"], "opt": ["tank", "lamp"]},
 	"trade": {"need": ["store", "hab", "crates"], "opt": ["shop", "lamp", "tank", "rover", "tent"]},
+	# only when asked for by name (want): the seeded map never draws them, so its places stay as they were
+	"timber": {"need": ["saw", "logs", "power", "wtower"], "opt": ["rover", "crates", "garage", "logs", "store"]},
+	"saltworks": {"need": ["salt", "store", "power", "wtower"], "opt": ["salt", "crates", "rover", "tank"]},
 }
 const FAC_KEYS := ["security", "traders", "miners", "pilots", "outlaws", "smugglers"]
 const PUR_KEYS := ["mining", "settlers", "forward", "relay", "trade"]
@@ -96,13 +102,17 @@ const PUR_KEYS := ["mining", "settlers", "forward", "relay", "trade"]
 ## the plan of one settlement. size: camp | hamlet | outpost | village; n: its number on the map (seeds everything);
 ## loc: desert | ridge | ice | rain (the land it stands on). Returns {parts, lamps, W, H (site, cells), pad, fac, pur, fence}.
 ## parts: {k, x, y, w, h (cells, top-left), t (door side: 0 north, 1 east, 2 south, 3 west; every door faces south, to the camera), i}
-static func make(size: String, n: int, loc: String) -> Dictionary:
+## want (12-30, optional): {fac, pur, lay} decided by a story instead of the number, road = true keeps a street free through
+## the middle, east to west, no = [kinds this place never has]
+static func make(size: String, n: int, loc: String, want := {}) -> Dictionary:
 	var R := RandomNumberGenerator.new()
 	R.seed = n * 7919 + 13
 	var fac: String = FAC_KEYS[(n * 5 + (n / 3)) % FAC_KEYS.size()]
 	var pur: String = PUR_KEYS[(n * 3 + (n / 5)) % PUR_KEYS.size()]
 	if size == "village" and (fac == "outlaws" or fac == "smugglers"):
 		fac = "security" if n % 2 == 0 else "traders"          # a town keeps the law; camps and hamlets can be rough
+	fac = want.get("fac", fac)
+	pur = want.get("pur", pur)
 	var F: Dictionary = FACS[fac]
 	var P: Dictionary = PURS[pur]
 	var Z: Dictionary = SIZES[size]
@@ -191,16 +201,19 @@ static func make(size: String, n: int, loc: String) -> Dictionary:
 		list.append("cantina")
 	if not camp and not list.has("store") and not list.has("genstore"):
 		list.append("store")
-	list = list.filter(func(k): return KIT.has(k))
+	list = list.filter(func(k): return KIT.has(k) and not k in want.get("no", []))
 	var tight: bool = F["style"] == "hidden" or F["style"] == "scrap"
 	var W: int = Z["W"]
 	var H: int = Z["H"]
 	var cx: float = W * 0.5
 	var cy: float = H * 0.5
 	var lay: String = "cluster" if (camp or F["style"] == "hidden") else ("scatter" if F["style"] == "scrap" else ("strip" if F["style"] == "work" else ("ring" if pur == "settlers" or pur == "trade" else "grid")))
+	lay = want.get("lay", lay)
 	var BG: int = maxi(1, int(round(BGAP[size] / 2.0))) if tight else (BGAP[size] as int)
 	var parts: Array = []
-	var order := {"plaza": 0, "fire": 0, "mine": 2, "wreck": 2, "yard": 3, "hab": 4, "awning": 1, "flag": 20, "hatch": 19, "stall": 18, "bedroll": 17, "stove": 17, "chairs": 17}
+	if want.get("road", false):
+		parts.append({"k": "road", "x": 0, "y": int(cy) - 1, "w": W, "h": 2, "t": 0, "i": 0})
+	var order := {"plaza": 0, "fire": 0, "saw": 1, "logs": 2, "salt": 2, "mine": 2, "wreck": 2, "yard": 3, "hab": 4, "awning": 1, "flag": 20, "hatch": 19, "stall": 18, "bedroll": 17, "stove": 17, "chairs": 17}
 	list.sort_custom(func(a, b):
 		var oa: int = order.get(a, 9)
 		var ob: int = order.get(b, 9)

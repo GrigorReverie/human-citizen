@@ -167,7 +167,6 @@ func _ready() -> void:
 	pieces.hmat = hf.material
 	add_child(pieces)
 	scatter = ValleyScatter.new(ground, pieces)
-	scatter.old_market = str(opts.get("mkt", "1")) == "0"     # link ?mkt=0: the Blender market from before 12-23
 	scatter.thin = float(opts.get("fthin", "1"))                # 12-25: groves and glades (0 = the 12-24 thickness)
 	scatter.tree_gap = float(opts.get("fspace", "4.0"))         # 12-24: forest trees keep room apart (0 = the old crowding)
 	land = WideLand.new()

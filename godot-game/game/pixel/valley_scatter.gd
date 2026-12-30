@@ -17,7 +17,6 @@ var thin := 1.0             # Grigor 12-25 "does it need to be that thick?": gro
 var trees_n := 0            # forest trees placed (for before/after counts)
 var _grove: FastNoiseLite = null
 var tree_gap := 4.0          # metres each forest tree keeps clear of the next (12-24 readability; link fspace=0 = old)
-var old_market := false      # link ?mkt=0 brings back the Blender market (compare with Grigor's Gemini one)
 var arch_domes := false             # link archdome=1: the arch's old hand-placed shadow domes
 var doors: Array[Vector3] = []     # Halden: the step in front of each door (townsfolk walk to them)
 ## walk-in buildings: {id, cut, p (ground point), spec (the piece's "inside"), rect (outer walls, world xz)}
@@ -67,6 +66,7 @@ const FARM := Rect2(76, 8, 48, 24)     # Halden's dry farm south of the road (ro
 const RUINS := Vector2(575, -20)
 ## walkable decks (the footbridge): {c: ground point of its middle, half: half span (m, along z), w: half width, h: arch}
 var decks: Array = []
+var _arch_feet: Array[Rect2] = []
 
 
 func _ok(x: float, z: float, clear := 0.0) -> bool:
@@ -299,7 +299,7 @@ func fixed(pieces_parked_ship: bool) -> Array:
 			var sp: Vector2 = lf.lerp(rf, k)
 			p.caster(Vector3(sp.x, Y.call(sp.x, sp.y) + 19.5 + 3.0 * (1.0 - k), sp.y), 4.2, 6.5)
 	for ft in [lf - back * 0.8, rf - back * 0.8]:       # the legs' feet, solid
-		solids.append(Rect2(ft.x - 3.2, ft.y - 3.2, 6.4, 6.4))
+		_arch_feet.append(Rect2(ft.x - 3.2, ft.y - 3.2, 6.4, 6.4))
 	p.add("hoodoo", Vector3(140, Y.call(140, -300), -300), 1.2)
 	p.add("hoodoo", Vector3(980, Y.call(980, -420), -420), 1.0, true)
 	# round 9 (rendered on Grigor's PC): "the Chimneys", three hoodoos between Halden and the cave butte; a small arch
@@ -383,25 +383,19 @@ func fixed(pieces_parked_ship: bool) -> Array:
 	_infra(lamps, Y)
 	_vehicles(lamps, Y)
 	_cave_props(lamps, Y)
-	_market(lamps, Y)
-	_farm(Y)
 	_wild_signs(Y)
 	_security(lamps, Y)
-	_pad_kit(lamps, Y)
-	_street(lamps, Y)
 	_ground_dressing(Y)
 	_canyon(Y)
 	_relics(Y)
-	_pens(Y)
 	_geology(Y)
-	_yards(Y)
 	_trail_kit(Y)
 	_creek_life(Y)
 	_salt_flats(Y)
 	# a ruined arch and boulders at the forest edge, a fallen log over the creek
 	p.add("ruined_arch", Vector3(1560, Y.call(1560, 40), 40), 1.0)
 	p.add("mossy_log", Vector3(1720, Y.call(1720, ValleyMap.creek_z(1720)), ValleyMap.creek_z(1720)), 1.2)
-	_halden(lamps, Y)
+	_halden(lamps)
 	p.end_chunk()
 	_cave(Y)
 	return lamps
@@ -582,13 +576,6 @@ func _vehicles(lamps: Array, Y: Callable) -> void:
 		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
 		if w > 0.0:
 			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
-	put.call("veh_truck", 168.5, -30.5, 5.4, 2.0)
-	put.call("veh_container", 174.5, -37.5, 6.0, 2.4)
-	put.call("veh_containeropen", 175.0, -47.0, 6.0, 2.4, true)
-	lamps.append([Vector3(172.6, Y.call(172.6, -45.4) + 2.0, -45.4), Color(1.0, 0.78, 0.46) * 0.7, 6.0, 0.0])
-	put.call("veh_loader", 169.5, -51.5, 2.8, 1.4, true)
-	put.call("veh_bike", 149.5, -27.0, 0.0, 0.0)
-	put.call("veh_trailer", 141.0, -57.0, 4.4, 2.0)
 	var c := RUINS + Vector2(-20.0, 18.0)
 	put.call("veh_quad", c.x + 7.5, c.y + 3.5, 0.0, 0.0, true)
 	put.call("veh_carshell", 300.0, 60.0, 3.8, 2.2)
@@ -606,92 +593,6 @@ func _cave_props(lamps: Array, Y: Callable) -> void:
 	put.call("cav_cart", RUINS.x + 24.0, RUINS.y - 22.0, 3.8, 1.2)
 	put.call("cav_lantern", RUINS.x + 19.0, RUINS.y - 18.0)
 	put.call("cav_skeleton", 700.0, 40.0)
-
-
-## round 11 market: a traders' square north of the road between the pad and town, a lantern string over its mouth,
-## laundry behind, a notice board by the office; stalls and clutter from Grigor's Gemini market sheets (12-23)
-func _market(lamps: Array, Y: Callable) -> void:
-	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
-		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
-		if w > 0.0:
-			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
-	# the traders' square by the road where it enters town from the pad (captains walk past it)
-	var m := MARKET.get_center()
-	put.call("mkt_lanterns", m.x, m.y + 8.5)
-	for lx in [m.x - 2.0, m.x + 2.0]:
-		lamps.append([Vector3(lx, Y.call(lx, m.y + 8.5) + 2.6, m.y + 8.7), Color(1.0, 0.74, 0.40) * 0.7, 6.0, 0.0, false, true])
-	if old_market:
-		put.call("mkt_awning", m.x - 3.0, m.y + 4.0)
-		solids.append(Rect2(m.x - 3.0 - 1.3, m.y + 4.0 + 0.55 - 0.3, 2.6, 0.6))
-		put.call("mkt_foodcart", m.x + 2.5, m.y + 4.5, 1.8, 0.9)
-		put.call("mkt_grill", m.x - 1.0, m.y - 1.5, 0.9, 0.7)
-		lamps.append([Vector3(m.x - 1.0, Y.call(m.x - 1.0, m.y - 1.5) + 1.1, m.y - 1.2), Color(1.0, 0.50, 0.20) * 0.55, 4.0, 0.0])
-		put.call("mkt_barrels", m.x + 5.0, m.y - 1.0, 2.6, 1.0)
-		put.call("mkt_tarpstack", m.x - 5.5, m.y - 2.0, 2.4, 1.4)
-		put.call("mkt_laundry", m.x + 3.0, m.y - 8.0)
-		put.call("mkt_notice", 82.0, -21.5, 1.8, 0.3)
-		return
-	# Grigor 12-23: the market's stalls and clutter are his Gemini sheets (matched to the game's light). Two rows of
-	# stalls face south across a 2.5 m aisle that opens onto the road; clutter sits in front of the stall that sells it
-	var row_a := m.y - 3.6
-	var row_b := m.y + 3.4
-	for st in [["mkt_stall_fruit", -4.9, false], ["mkt_stall_spice", -1.5, false], ["mkt_stall_food", 2.0, false], ["mkt_stall_water", 5.4, true]]:
-		put.call(st[0], m.x + st[1], row_a, 3.0, 2.0, st[2])
-	lamps.append([Vector3(m.x + 2.0, Y.call(m.x + 2.0, row_a) + 1.1, row_a + 0.6), Color(1.0, 0.50, 0.20) * 0.55, 4.0, 0.0])
-	for st in [["mkt_shade_seats", -4.6, false], ["mkt_stall_tools", 1.4, true], ["mkt_stall_repair", 4.9, false]]:
-		put.call(st[0], m.x + st[1], row_b, 3.0, 2.0, st[2])
-	# clutter at the stall fronts (the aisle side) and along the aisle
-	var front := row_a + 1.6
-	for c in [["mkt_crate_fruit", -5.8, 0.0], ["mkt_crate_greens", -5.0, 0.15], ["mkt_crate_roots", -4.1, 0.0],
-			["mkt_sack_spice", -2.2, 0.1], ["mkt_sack_grain", -1.5, -0.05], ["mkt_spice_tray", -0.7, 0.1],
-			["mkt_bread_basket", 1.2, 0.15], ["mkt_pot_burner", 2.9, 0.1], ["mkt_jars", 4.4, 0.1], ["mkt_water_jug", 6.3, 0.2],
-			["mkt_water_drum", 6.9, -0.4]]:
-		put.call(c[0], m.x + c[1], front + c[2], 0.6, 0.5)
-	for c in [["mkt_table_cups", -4.4, -1.6], ["mkt_stool", -5.3, -1.5], ["mkt_stool", -3.6, -1.4], ["mkt_bench", -6.4, -0.2],
-			["mkt_toolbox", 0.4, -1.5], ["mkt_parts_tray", 1.3, -1.6], ["mkt_cable_coil", 2.3, -1.5], ["mkt_batteries", 3.9, -1.6],
-			["mkt_radio", 4.8, -1.5], ["mkt_generator", 6.0, -1.4], ["mkt_work_lamp", 6.8, -1.2]]:
-		put.call(c[0], m.x + c[1], row_b + c[2], 0.5, 0.4)
-	put.call("mkt_hand_cart", m.x - 7.6, m.y - 0.3, 1.5, 0.8)
-	put.call("mkt_potted_plant", m.x + 7.4, row_b + 1.2)
-	put.call("mkt_sacks_stack", m.x - 7.4, row_a + 0.4, 1.0, 0.8)
-	put.call("mkt_pallets_tarp", m.x - 5.0, m.y - 7.8, 2.8, 2.4)
-	put.call("mkt_laundry", m.x + 3.0, m.y - 8.0)
-	put.call("mkt_notice", 82.0, -21.5, 1.8, 0.3)
-
-
-## round 11 farm (PC-rendered): shaded bean rows, hydro tubs, a wind pump and trough, a seed silo, drip tank,
-## compost bays, a bale stack and bird scarers, just south of town (FARM keeps scatter off it).
-func _farm(Y: Callable) -> void:
-	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
-		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
-		if w > 0.0:
-			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
-	for q in [Vector2(88, 18), Vector2(96, 18), Vector2(104, 18), Vector2(92, 25.5), Vector2(100, 25.5)]:
-		put.call("farm_rows", q.x, q.y)
-	put.call("farm_hydro", 80.0, 14.0, 2.4, 0.9)
-	put.call("farm_hydro", 80.0, 17.5, 2.4, 0.9)
-	put.call("farm_windpump", 112.5, 14.0, 1.8, 1.8)
-	put.call("farm_silo", 118.5, 12.5, 2.6, 2.6)
-	put.call("farm_tank", 111.0, 22.0, 1.8, 1.8)
-	put.call("farm_compost", 82.0, 26.0, 3.4, 1.1)
-	put.call("farm_bales", 116.0, 27.0, 4.4, 0.6)
-	put.call("farm_scare", 108.5, 28.5)
-	put.call("farm_scare", 84.0, 11.0)
-	# Grigor 12-23 NOTE at the farm's south corner ("I feel like there should be more cover points"): farm things a
-	# man can crouch behind, set where a farm would leave them: bales by the rows, a hay trailer and pallets along the
-	# south track, crates and barrels by the tank and silo, a log pile at the west end, a rail stack by the pump and a
-	# sandbag line on the corner facing the open flats (raiders come from there)
-	put.call("farm_bales", 96.0, 30.8, 4.0, 0.8)
-	put.call("farm_bales", 86.5, 21.8, 4.0, 0.8)
-	put.call("farm_bales", 123.0, 30.0, 4.0, 0.8)
-	put.call("veh_trailer", 104.0, 31.6, 3.8, 1.7)
-	put.call("pd2_pallets", 113.5, 31.2, 2.8, 2.0)
-	put.call("town_crates", 106.5, 21.8, 4.4, 1.0)
-	put.call("yd_barrels", 121.8, 19.5, 2.0, 1.3)
-	put.call("pen_railstack", 115.6, 17.6, 1.1, 3.4, true)
-	put.call("wd_logpile", 78.0, 30.2, 4.0, 1.7)
-	put.call("trl_cart", 119.5, 35.6, 2.6, 1.7)
-	put.call("sec_sandbags", 127.5, 33.5, 3.8, 1.0)
 
 
 ## round 11 animal signs (PC-rendered): what the valley's animals leave, for trackers and the scanner: a dust wallow
@@ -717,67 +618,10 @@ func _security(lamps: Array, Y: Callable) -> void:
 		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
 		if w > 0.0:
 			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
-	put.call("sec_watchtower", 32.0, -46.0, 2.8, 2.8)
-	put.call("sec_fence", 174.5, -57.5, 8.2, 0.3)
-	put.call("sec_spotmast", 181.5, -43.0, 1.2, 1.2)
-	lamps.append([Vector3(181.5, Y.call(181.5, -43.0) + 6.7, -42.6), Color(1.0, 0.92, 0.75) * 1.2, 14.0, 0.0, false, true])
-	put.call("sec_barrier", 186.0, -11.5, 4.2, 0.8)
-	put.call("sec_barrier", 186.0, -20.5, 4.2, 0.8, true)
 	var c := RUINS + Vector2(-20.0, 18.0)
 	put.call("sec_sandbags", c.x - 6.0, c.y + 6.0, 4.0, 0.8)
 	put.call("sec_dronedock", c.x + 6.5, c.y - 3.5, 1.3, 1.1)
 	put.call("sec_warnsign", RUINS.x - 34.0, RUINS.y + 10.0)
-
-
-## round 11 pad services (PC-rendered) round the Brask's pad, kept off her outline (x -29..29, z -19..19) and on the
-## camera side (south, west) where her hull can't hide them: cargo by the ramp, fuel and power by her flank.
-func _pad_kit(lamps: Array, Y: Callable) -> void:
-	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
-		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
-		if w > 0.0:
-			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
-	put.call("pad_jack", -39.0, 9.5, 1.8, 1.1)
-	put.call("pad_netting", -37.0, 15.0)
-	put.call("pad_crane", -43.0, -6.0, 1.4, 1.4)
-	put.call("pad_beacons", -45.0, 1.0)
-	for bx in [-45.9, -44.1]:
-		lamps.append([Vector3(bx, Y.call(bx, 1.0) + 0.35, 1.2), Color(1.0, 0.68, 0.25) * 0.35, 3.0, 0.0])
-	put.call("pad_reel", 2.0, 24.0)
-	put.call("pad_gpu", 13.0, 26.0, 2.0, 1.1)
-	put.call("pad_stairs", 23.0, 22.0, 3.0, 1.0)
-	put.call("pad_toolchest", -6.0, 23.5, 0.9, 0.5)
-	# round 13f (PC-rendered): the second set round the pad's edge, kept off the Brask's footprint and her ramp side
-	put.call("pd2_windsock", 41.0, -41.0, 0.5, 0.5)
-	lamps.append([Vector3(41.0, Y.call(41.0, -41.0) + 6.1, -41.0), Color(1.0, 0.25, 0.15) * 0.5, 4.0, 0.0])
-	put.call("pd2_bowser", -29.0, 31.0, 6.6, 1.5)
-	put.call("pd2_water", -40.5, 27.0, 3.4, 1.3, true)
-	put.call("pd2_firecart", 30.0, 24.0, 0.8, 0.7)
-	put.call("pd2_compressor", 32.5, 29.0, 1.6, 0.9)
-	put.call("pd2_scaffold", 25.0, -25.0, 2.4, 1.4)
-	put.call("pd2_pallets", -45.0, 20.5, 2.4, 1.2)
-	put.call("pd2_drums", 41.0, 12.0, 2.2, 1.6)
-
-
-## round 11 street furniture (PC-rendered) along Halden's road and in front of its buildings, kept off the walkers'
-## straight lines from each door to the road.
-func _street(lamps: Array, Y: Callable) -> void:
-	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
-		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
-		if w > 0.0:
-			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
-	put.call("st_bench", 92.0, -19.8, 2.0, 0.5)
-	put.call("st_bench", 132.0, -19.8, 2.0, 0.5, true)
-	put.call("st_booth", 70.0, -19.8, 0.7, 0.5)
-	lamps.append([Vector3(70.0, Y.call(70.0, -19.8) + 1.45, -19.4), Color(0.55, 0.85, 1.0) * 0.35, 2.5, 0.0])
-	put.call("st_kiosk", 54.0, -20.0, 1.1, 0.4)
-	lamps.append([Vector3(54.0, Y.call(54.0, -20.0) + 1.35, -19.7), Color(1.0, 0.92, 0.72) * 0.4, 3.0, 0.0])
-	put.call("st_tap", 111.0, -27.0, 0.8, 0.6)
-	put.call("st_bins", 128.0, -28.5, 1.2, 0.6)
-	put.call("st_planter", 80.0, -20.0, 1.2, 1.2)
-	put.call("st_planter", 118.0, -20.0, 1.2, 1.2)
-	# Grigor 12-23 NOTE: the bicycle rack goes ("there are no bicycles in my game, only small ATVs and larger"): a parked quad
-	put.call("veh_quad", 89.0, -26.0, 1.2, 0.9)
-	put.call("st_tyres", 163.5, -26.0, 1.0, 1.0)
 
 
 ## the walkable deck under (x, z): its top y, or NAN (the footbridge's arch: ends on the banks, 1 m up in the middle)
@@ -790,56 +634,6 @@ func deck_y(x: float, z: float) -> float:
 			var u := clampf(s / hf, -1.0, 1.0)
 			return c.y + float(d.get("top", 0.15)) + float(d["h"]) * (1.0 - u * u)
 	return NAN
-
-
-## a walk-in building: its walls (a doorway gap on the south wall for each door) and its furniture stop the captain;
-## the cutaway picture takes over when he steps inside (pixel/walk_in.gd). Local x east, local y north (= world -z).
-func _walk_in(id: String, at: Vector3, ins: Dictionary) -> void:
-	var L := func(a: float, b: float, c: float, e: float, pad: float) -> Rect2:
-		return Rect2(at.x + a - pad, at.z - e - pad, c - a + pad * 2.0, e - b + pad * 2.0)
-	var w: Array = ins["walls"]
-	var t := 0.25
-	var pad := 0.22                   # the captain's half width
-	for r in ins.get("solid", []):    # extra walls (the dome's porch sides)
-		solids.append(L.call(r[0], r[1], r[2], r[3], pad))
-	if ins.has("round"):
-		_round_walls(at, float(ins["round"]) + 0.2, ins["doors"], pad)
-		for b in ins.get("blocks", []):
-			solids.append(L.call(b[0], b[1], b[2], b[3], 0.15))
-		inside.append({"id": id, "cut": str(ins["cut"]), "p": at, "spec": ins, "round": float(ins["round"]),
-			"rect": Rect2(at.x + w[0], at.z - w[3], w[2] - w[0], w[3] - w[1])})
-		return
-	solids.append(L.call(w[0], w[3] - t, w[2], w[3], pad))      # north
-	solids.append(L.call(w[2] - t, w[1], w[2], w[3], pad))      # east
-	solids.append(L.call(w[0], w[1], w[0] + t, w[3], pad))      # west
-	var xs: Array = ins["doors"].duplicate()
-	xs.sort_custom(func(a, b): return a[0] < b[0])
-	var cur: float = w[0]
-	for dr in xs:
-		solids.append(L.call(cur, w[1], float(dr[0]) - float(dr[1]) * 0.5, w[1] + t, pad))
-		cur = float(dr[0]) + float(dr[1]) * 0.5
-	solids.append(L.call(cur, w[1], w[2], w[1] + t, pad))
-	for b in ins.get("blocks", []):
-		solids.append(L.call(b[0], b[1], b[2], b[3], 0.15))
-	inside.append({"id": id, "cut": str(ins["cut"]), "p": at, "spec": ins,
-		"rect": Rect2(at.x + w[0], at.z - w[3], w[2] - w[0], w[3] - w[1])})
-
-
-## a round wall (the dome) as a ring of small squares around (at, r), open where a south door is
-func _round_walls(at: Vector3, r: float, doors: Array, pad: float) -> void:
-	var n := 40
-	var hs := PI * r / n + 0.05
-	for i in n:
-		var a := TAU * (float(i) + 0.5) / n
-		var lx := cos(a) * r
-		var ly := sin(a) * r
-		var open := false
-		for dr in doors:
-			if ly < 0.0 and absf(lx - float(dr[0])) < float(dr[1]) * 0.5 + hs:
-				open = true
-		if open:
-			continue
-		solids.append(Rect2(at.x + lx - hs - pad, at.z - ly - hs - pad, (hs + pad) * 2.0, (hs + pad) * 2.0))
 
 
 ## The ledge over the walk-in cave and what grows on the land round it, in their own chunk ("cave_out") so the walk-in
@@ -1167,91 +961,21 @@ static func _body_d(x: float, y: float, body: Array, r: float) -> float:
 	return Vector2(maxf(qx, 0.0), maxf(qy, 0.0)).length() + minf(maxf(qx, qy), 0.0) - r
 
 
-## Halden's outpost (phase 2 round 1): version 2's plan (halden.gd _outpost) at the same places, drawn with the
-## Blender town kit. North of the road: the cargo office, the habitat dome, the vehicle shed and the cantina; south:
-## the tanks, the solar field, a container home and a cabin. Road lamps along the north kerb light the street.
-## Building pieces are placed at their footprint centre; doors face south (the camera), as in the town planner.
-func _halden(lamps: Array, Y: Callable) -> void:
-	solids.clear()
+## Halden, laid from its recipe (pixel/library/halden_recipe.gd): what stands where is data there, how a thing blocks, opens
+## and lights belongs to the thing (PlaceParts), so the same buildings make other towns
+func _halden(lamps: Array) -> void:
+	# (what stands on the land so far is solid by its own outline, V3Props; only the arch, a landmark, needs its feet kept:
+	# they were wiped here too, so he could walk through its legs again)
+	solids = _arch_feet.duplicate()
 	doors.clear()
 	inside.clear()
-	var B := [
-		["town_office", 78.0, -33.0, [[-3.5, -3.0, 1.6]]],
-		["town_dome", 97.0, -40.0, [[0.0, -6.3, 1.4]]],
-		["town_shed", 114.0, -37.0, [[0.0, 2.2, 1.6]]],
-		["town_cantina", 140.0, -38.0, [[-2.0, -6.0, 2.2], [3.9, -6.0, 1.2]]],
-		["town_tank", 72.0, -6.0, []],
-		["town_tank", 78.5, -6.0, []],
-		["town_mast", 90.0, -54.0, []],
-		["town_crates", 109.0, -31.0, []],
-		["town_conthome", 136.0, -2.0, [[1.5, -1.55, 1.2]]],
-		["town_cabin", 153.0, -3.0, [[-1.0, -4.2, 1.4]]],
-		["town_power", 124.0, -3.0, []],
-		["town_cond", 128.0, -24.5, []],
-		["town_tower", 58.0, -56.0, []],
-		["town_hab", 60.0, -33.0, [[-2.5, -4.5, 1.4]]],                        # round 4: the crew habitat west of the office
-		["town_store", 126.0, -54.0, [[-2.5, -4.5, 1.3], [3.5, -4.5, 1.2]]],    # round 4: the store behind the shed
-		# round 5 (rendered on Grigor's PC): a repair garage at the east end, two market stalls by the dome,
-		# the water tower behind the office, a rover fuel island on the road in from the pad
-		["town_garage", 157.0, -38.0, [[-1.5, -5.0, 1.4], [4.0, -5.0, 1.2]]],
-		["town_stall", 100.0, -22.5, [[0.0, -0.6, 0.9]]],
-		["town_stall", 106.0, -22.5, [[0.0, -0.6, 0.9]]],
-		["town_watertower", 70.0, -50.0, []],
-		["town_pump", 60.0, -9.0, [[0.0, 0.1, 1.0]]],
-		["town_greenhouse", 82.0, -52.0, [[-3.0, -3.0, 1.2]]],                 # round 6: food grown behind the office
-		["town_dish", 106.0, -54.0, []],                                       # round 6: the comms dish
-		# round 9 (rendered on Grigor's PC): the settlement life kit, each where people would use it
-		["town_bowser", 53.5, -6.0, []],                                       # fuel bowser parked by the pump
-		["town_barrels", 166.0, -36.0, []],                                    # fuel drums by the garage
-		["town_junk", 166.5, -44.0, []],                                       # scrap behind the garage
-		["town_gascyl", 157.0, -45.0, []],                                     # welding bottles behind the garage
-		["town_drums", 137.0, -47.5, []],                                      # cable drums by the store
-		["town_genset", 124.0, 3.8, []],                                       # the back-up generator by the power hut
-		["town_pallet", 111.5, -22.0, []],                                     # goods waiting by the stalls
-		["town_shade", 121.5, -27.0, []],                                      # a card table in the shade near the cantina
-		["town_trough", 146.0, -10.0, []],                                     # water for people and pack beasts
-		["town_sign", 39.0, -11.5, []],                         # the way to the pad, the cave, the creek
-		["town_whip", 113.5, -58.5, []],                                       # a field comms whip by the dish
-		["town_lockers", 64.0, -26.0, []],                                     # crew lockers outside the hab
-		["town_cart", 90.0, -49.0, []],                                        # a hand cart by the greenhouse
-		["town_washline", 146.5, 6.5, []],                                     # washing drying in the cabin yard
-	]
-	for b in B:
-		var id: String = b[0]
-		var x: float = b[1]
-		var z: float = b[2]
-		p.add(id, Vector3(x, Y.call(x, z), z), 1.0)
-		var d: Dictionary = p.piece(id)
-		var fm: Array = d.get("footprint_m", [0, 0])
-		var ins: Dictionary = d.get("inside", {})
-		if not ins.is_empty() and p.has(str(ins["cut"])):
-			_walk_in(id, Vector3(x, Y.call(x, z), z), ins)
-		elif not id in ["town_shed", "town_mast", "town_tower", "town_shade", "town_washline", "town_sign", "town_whip"]:
-			solids.append(Rect2(x - fm[0] * 0.5, z - fm[1] * 0.5, fm[0], fm[1]))
-		elif id == "town_shed":
-			# open to the south: back wall and the two side walls only
-			solids.append(Rect2(x - 5.0, z - 3.5, 10.0, 0.5))
-			solids.append(Rect2(x - 5.0, z - 3.5, 0.5, 7.0))
-			solids.append(Rect2(x + 4.5, z - 3.5, 0.5, 7.0))
-		# door lamps: a warm pool on the step (local x east, local y north = game -z)
-		for dl in b[3]:
-			var lp := Vector3(x + dl[0], Y.call(x, z) + 2.4, z - dl[1] + 0.6)
-			lamps.append([lp, Color(1.0, 0.72, 0.40) * dl[2], 7.0, 0.0, false, true])
-			doors.append(Vector3(x + dl[0], Y.call(x, z), z - dl[1] + 1.4))
-	# round 9: the signpost's little lamp
-	lamps.append([Vector3(39.0, Y.call(39.0, -11.5) + 3.1, -11.3), Color(1.0, 0.74, 0.42) * 0.8, 5.0, 0.0])
-	# round 6: the greenhouse glows through its glass at night (a soft warm pool all round it)
-	lamps.append([Vector3(82.0, Y.call(82.0, -52.0) + 2.2, -52.0), Color(1.0, 0.80, 0.52) * 1.3, 10.0, 0.0])
-	# solar field: 4 tables of 3 panels
-	for row in 4:
-		var sz := -9.0 + row * 4.2
-		p.add("town_solar", Vector3(103.0, Y.call(103.0, sz), sz), 1.0)
-		solids.append(Rect2(92.5, sz - 1.2, 21.0, 2.4))
-	# road lamps on the north kerb, their heads over the street
-	for lx in [44.0, 62.0, 86.0, 106.0, 126.0, 148.0]:
-		var lz := ValleyMap.ROAD_Z - 3.6
-		p.add("town_lamp", Vector3(lx, Y.call(lx, lz), lz), 1.0)
-		lamps.append([Vector3(lx, Y.call(lx, lz) + 5.8, lz + 1.0), Color(1.0, 0.78, 0.48) * 1.8, 13.0, 0.0, false, true])
+	for t in HaldenRecipe.PARTS:
+		var f := PlaceBuild.facts(p, g, HaldenRecipe.AT, HaldenRecipe.PARTS[t])
+		PlaceBuild.put(p, g, HaldenRecipe.AT, HaldenRecipe.PARTS[t])
+		solids.append_array(f["solids"])
+		doors.append_array(f["doors"])
+		inside.append_array(f["inside"])
+		lamps.append_array(f["lamps"])
 
 
 ## round 11 ground dressing (PC-rendered flat pieces): cracked mud pans where the creek floods in spring, white salt
@@ -1311,23 +1035,6 @@ func _relics(Y: Callable) -> void:
 			p.add(e[0], Vector3(x, Y.call(x, z), z), 1.0, e[3])
 
 
-## round 12c a herder's corner east of the farm (PC-rendered): a corral side and gate on its north edge, a trough
-## fed by a pipe, a salt lick, a hay rack, a shade tarp, a hide frame and a stack of spare rails.
-func _pens(Y: Callable) -> void:
-	var put := func(id: String, x: float, z: float, w := 0.0, d := 0.0, flip := false) -> void:
-		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
-		if w > 0.0:
-			solids.append(Rect2(x - w * 0.5, z - d * 0.5, w, d))
-	put.call("pen_rails", 134.0, 14.0, 8.2, 0.3)
-	put.call("pen_gate", 140.0, 14.0)
-	put.call("pen_trough", 134.0, 19.0)
-	put.call("pen_lick", 138.5, 21.0)
-	put.call("pen_feedrack", 130.0, 20.5)
-	put.call("pen_shade", 136.5, 25.5)
-	put.call("pen_hiderack", 129.5, 27.5)
-	put.call("pen_railstack", 142.5, 26.0, 0.0, 0.0, true)
-
-
 ## round 12d more geology for the open flats (PC-rendered): mushroom rocks, a frost-split boulder, wind-cut stone
 ## fields, honeycombed boulders, a petrified log, a geode broken open, dark desert pavement patches.
 func _geology(Y: Callable) -> void:
@@ -1340,24 +1047,6 @@ func _geology(Y: Callable) -> void:
 		var z: float = e[2]
 		if _ok(x, z, 2.0):
 			p.add(e[0], Vector3(x, Y.call(x, z), z), 1.0, int(x) % 3 == 0)
-
-
-## round 12e Halden backyards (PC-rendered): the homes south of the road (container home, cabin) keep their yards on
-## the camera side: wash tub, rain barrels, a fowl coop, firewood, a roof dish, a tyre swing, spools as a table;
-## a solar cooker by the crew hab.
-func _yards(Y: Callable) -> void:
-	var put := func(id: String, x: float, z: float, sol := Rect2(), flip := false) -> void:
-		p.add(id, Vector3(x, Y.call(x, z), z), 1.0, flip)
-		if sol.size.x > 0.0:
-			solids.append(Rect2(x + sol.position.x, z + sol.position.y, sol.size.x, sol.size.y))
-	put.call("yd_tub", 131.5, 5.0, Rect2(-0.5, -0.45, 1.0, 0.9))
-	put.call("yd_barrels", 139.5, 4.6, Rect2(-1.0, -0.35, 2.0, 0.7))
-	put.call("yd_coop", 146.0, 5.5, Rect2(-0.8, -1.1, 1.6, 1.0))
-	put.call("yd_dish", 155.5, 3.6)
-	put.call("yd_woodpile", 158.5, 4.0, Rect2(-1.0, -0.2, 2.0, 0.7))
-	put.call("yd_swing", 150.0, 10.0)
-	put.call("yd_spools", 164.0, -8.0, Rect2(-1.2, -0.6, 2.4, 1.2))
-	put.call("yd_cooker", 66.0, -27.0)
 
 
 ## round 13c what travellers leave along the worn path from the pad to the forest (trailkit.py, PC-rendered): carved
