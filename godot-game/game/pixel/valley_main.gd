@@ -2057,13 +2057,14 @@ func _ramp_tick(delta: float) -> void:
 func board_ship() -> void:
 	if not _parked or not captain.visible or auto_busy():
 		return
-	if not ramp_open:
+	var inside := in_ship(captain.position) in ["hold", "cabin"]
+	if not ramp_open and not inside:    # (inside he only sits down: a ramp he raised stays up)
 		ramp_toggle(true)               # she lowers it for him; he walks up once it's down
 		_auto_what = "Ramp coming down"
 		_auto = [{"k": "wait", "dur": _ramp_move + 0.1}, {"k": "call", "fn": func(): _auto.clear(); board_ship()}]
 		return
 	_auto_what = "Boarding"
-	if in_ship(captain.position) in ["hold", "cabin"]:
+	if inside:
 		_auto = []                      # he is already inside: on to the seat
 	else:
 		var top := _ship_at + sk.ramp_top

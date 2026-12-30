@@ -380,6 +380,7 @@ void fragment() {
 	// pad: a square of pale concrete tiles (fits the 58 m Brask), a dotted landing circle, sand drifting over the edges
 	float pd = length(xz);
 	float sq = max(abs(xz.x), abs(xz.y));
+	float padk = 0.0;                    // the pad's bare concrete
 	if (sq < 36.0) {
 		vec2 g = fract(xz / 4.0);
 		float seam = max(step(g.x, 0.035), step(g.y, 0.035));
@@ -397,6 +398,7 @@ void fragment() {
 		float edge = smoothstep(33.5 + drift * 0.4, 31.5 + drift * 0.2, sq);
 		conc = mix(conc, conc * 0.82, step(31.8, sq) * step(sq, 32.4));
 		c = mix(c, conc, edge);
+		padk = edge;
 	}
 	// pad edge lights: flush fixtures set into the kerb every 8 m (a landing pad's own lights, not street lamps)
 	float lens = 0.0;
@@ -469,22 +471,80 @@ void fragment() {
 	// Grigor 12-24 ("footprints hard to see zoomed out"): zoomed out, the pressed texel under each print darkens too,
 	// so a walked line still reads when a print is smaller than an art pixel
 	float zf = smoothstep(48.0, 95.0, px_lod.y) * ruts;
-	float trk = !tracked ? 0.0 : trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - in_water) * (1.0 - own * (1.0 - zf * 0.75));
-	if (tracked && ruts > 0.5 && sand_v2 > 0.5 && trail_fade(xz) > 0.0) {
-		// tyre ruts as relief (Grigor 12-24: tracks "more dynamic, like the footprints"): pressed in with walls that take
-		// the sun, the ground they pushed aside raised and paler along both sides, and the tread's lugs across them
-		float e = 0.22;
-		float tx0 = trail_track(xz - vec2(e, 0.0));
-		float tx1 = trail_track(xz + vec2(e, 0.0));
-		float tz0 = trail_track(xz - vec2(0.0, e));
-		float tz1 = trail_track(xz + vec2(0.0, e));
-		vec2 g = vec2(tx1 - tx0, tz1 - tz0) / (2.0 * e) * (1.0 - rk * 0.8) * (1.0 - in_water);
-		float dry_r = (1.0 - wet) * (1.0 - b_grass);
-		n = normalize(n + vec3(g.x, 0.0, g.y) * 0.07 * (1.0 - b_grass * 0.6) * (1.0 + mudk * 1.5));
-		float rim_r = clamp(length(g) * 0.3, 0.0, 1.0) * (1.0 - smoothstep(0.04, 0.3, trk));
-		base *= 1.0 + rim_r * (0.08 * dry_r + 0.30 * mudk);      // mud squeezed up along the rut
-		float tread = tyre_tread(xz) * trk * (1.0 - zf);
-		base *= 1.0 - tread * 0.16 * (0.4 + 0.6 * dry_r);
+	float trk = !tracked ? 0.0 : trail_track(xz) * (1.0 - rk * 0.75) * (1.0 - in_water) * (1.0 - own * (1.0 - zf * 0.75)) * (1.0 - padk);
+	float rut_water = 0.0;
+	vec4 ty;
+	vec3 ld;
+	vec2 fw;
+	if (tracked && ruts > 0.5 && sand_v2 > 0.5 && tyre_at(xz, ty, ld, fw)) {
+		// a tyre's track, by what it rolled over (Grigor 12-30: "Tracks should be adapting to the terrain and surface"):
+		//   loose sand   a wide, slumped rut with a pushed-up rim          packed earth, salt  shallow, a crisp tread
+		//   grass        blades laid flat: paler stripes, no hole          forest floor        dark soil torn up
+		//   mud, wet     deep, crisp, squeezed-up sides, water in it       gravel              stones pushed aside
+		//   the pad and bare rock don't give: only the sand, mud or water on the tyres comes off, and rubber in a skid
+		trk = 0.0;
+		float hard = max(padk, rk * 0.9);
+		float soaked = smoothstep(0.25, 0.7, mud_soak) * (1.0 - hard);
+		float wetg = max(max(wet, mudk), soaked);
+		float salt = max(tint, 0.0);
+		float firm = clamp(max(max(wear_v.g, k.a * 0.9), max(s_crust * 0.7, salt)), 0.0, 1.0) * (1.0 - wetg);
+		float grass = max(b_grass, mk) * (1.0 - hard);
+		float lawn = mk * (1.0 - hard);
+		float give = ty.x * (1.0 - hard) * (1.0 - in_water);
+		float w = max(mix(0.235, 0.175, max(max(firm, hard), wetg)), min(px_lod.z * 0.7, 0.32));
+		float soft = mix(0.42, 0.10, max(max(firm, hard), wetg));
+		float au = abs(ty.y);
+		float e = clamp((au - w * (1.0 - soft)) / (w * soft * 1.4), 0.0, 1.0);
+		float pin = 1.0 - e * e * (3.0 - 2.0 * e);
+		float dpin = -6.0 * e * (1.0 - e) * sign(ty.y);
+		float near = 1.0 - zf;
+		float lug = step(ty.z, 0.46);
+		vec2 lq = xz - floor(xz / 16.0) * 16.0;
+		vec2 cell = vec2(floor(ty.y / 0.07), floor(dot(lq, fw) / 0.07));
+		float gh = px_hash(floor(xz / 0.09));
+		if (give > 0.0) {
+			float depth = clamp(ty.w * 1.1, 0.0, 1.0) * mix(1.0, 0.5, firm) * mix(1.0, 0.4, lawn) * (1.0 - s_grav * 0.35) * give;
+			// the floor of the rut
+			vec3 fl_ = vec3(0.30, 0.32, 0.30) * (1.0 + mudk * 0.7) * mix(vec3(1.0), vec3(1.25), soaked);
+			base *= 1.0 - pin * depth * fl_ * (1.0 - grass);
+			// the tread across it: slumps in dry sand, a clean cast in packed earth, mud and wet ground
+			float cast = mix(mix(0.13, 0.24, firm), 0.30, wetg) * (1.0 - s_grav * 0.7) * (1.0 - grass * 0.75);
+			base *= 1.0 - pin * lug * cast * give * near;
+			base *= 1.0 + pin * (1.0 - lug) * cast * 0.35 * give * near;
+			// the ground it pushed aside, along both sides: loose sand paler, mud squeezed up, gravel in stones
+			float rim = smoothstep(w * (1.0 + soft * 0.3), w * (1.0 + soft * 0.3) + 0.04, au) * (1.0 - smoothstep(w + 0.07, w + 0.13, au));
+			base *= 1.0 + rim * give * (0.10 * (1.0 - firm) * (1.0 - wetg) * (1.0 - grass) + 0.30 * mudk);
+			base *= 1.0 + rim * give * s_grav * mix(-0.25, 0.30, step(0.5, gh)) * near;
+			// salt: the white crust is broken through to the damp grey under it, flakes along the edge
+			base = mix(base, vec3(0.62, 0.55, 0.47) * (0.94 + 0.12 * gh), pin * give * salt * (1.0 - wetg) * 0.55);
+			base = mix(base, vec3(0.97, 0.95, 0.90), rim * give * salt * step(0.62, gh) * near * 0.8);
+			// grass: the blades lie the way she drove, and catch the light; a scuff of soil here and there
+			if (grass > 0.0) {
+				float st = px_hash(vec2(floor(ty.y / 0.05), floor((dot(lq, fw) + ty.y * 3.0) / 0.45)));
+				vec3 laid = base * mix(vec3(1.10, 1.08, 0.98), vec3(1.30, 1.24, 1.06), st);
+				float soil = step(mix(0.36, 0.86, lawn), px_noise(xz / 0.45 + 13.0));
+				vec3 dirt = vec3(0.27, 0.21, 0.145) * (0.88 + 0.24 * gh) * (1.0 - lug * 0.22 * near);
+				base = mix(base, mix(laid, dirt, soil * mix(0.85, 0.6, lawn)), pin * grass * give);
+				base *= 1.0 - rim * grass * give * 0.16;      // the standing blades' shade beside it
+			}
+			// walls that take the sun
+			vec2 acr = vec2(-fw.y, fw.x);
+			n = normalize(n - vec3(acr.x, 0.0, acr.y) * dpin * -0.16 * depth * (1.0 - grass * 0.7) * (1.0 + mudk * 0.8));
+			rut_water = pin * depth * max(mud_wet, soaked * step(0.55, px_noise(xz / 1.3 + 5.0)));
+		}
+		if (hard > 0.0) {
+			// what came off the tyres, in the shape of the tread: thinner and more broken the less is left on them
+			float on = pin * ty.x * hard * (1.0 - in_water);
+			float hsh = gr_hash(cell + 7.0);
+			float pat = mix(mix(0.30, 1.0, lug), 0.62, zf);
+			float thin = 1.0 - smoothstep(0.0, 0.25, hsh - ld.x * 1.15);
+			float thinm = 1.0 - smoothstep(0.0, 0.25, hsh - ld.y * 1.15);
+			base *= 1.0 - on * ld.z * 0.26 * (1.0 - smoothstep(20.0, 60.0, trail_age(texture(trail_map, (xz - trail_rect.xy) / trail_rect.z).r)));
+			base = mix(base, vec3(0.80, 0.585, 0.395) * (0.94 + 0.10 * gh), on * pat * thin * min(ld.x * 1.3, 0.85));
+			base = mix(base, vec3(0.36, 0.265, 0.185) * (0.9 + 0.2 * gh), on * pat * thinm * min(ld.y * 1.4, 0.92));
+			// rubber: braking hard, or sliding round a corner
+			base *= 1.0 - on * smoothstep(0.93, 1.0, ty.w) * 0.34 * mix(0.75, 1.0, lug) * padk;
+		}
 	}
 	trk = max(trk, wear_v.r * 1.1 * (1.0 - in_water));
 	if (trk > 0.0) {
@@ -536,7 +596,7 @@ void fragment() {
 		float prt = smoothstep(0.55, 0.8, bp.x) * mud_wet;
 		o *= 1.0 - 0.22 * step(0.04, pd2) * (1.0 - step(0.3, pd2));
 		vec3 skm = mix(sky_color.rgb, sun_color.rgb, 0.35) * vec3(0.66, 0.64, 0.58);
-		float shine = max(step(0.3, pd2) * 0.30 + step(0.75, pd2) * 0.26, prt * 0.34) * (0.55 + 0.45 * vis);
+		float shine = max(step(0.3, pd2) * 0.30 + step(0.75, pd2) * 0.26, max(prt * 0.34, step(0.55, rut_water) * step(0.5, px_noise(xz / 0.9 + 33.0)) * 0.34)) * (0.55 + 0.45 * vis);
 		o = mix(o, skm, shine);
 	}
 	// water (phase 2 round 4): a creek you can see into and that mirrors its banks.
