@@ -1,7 +1,7 @@
 {
- "build": "test 12-29 20:16Z 23529d3",
- "news": "Fix: people and crew always keep their wading, storm and water moves. Also takes less space and starts faster than this afternoon's version",
- "built": "2026-12-29T20:21:06Z",
+ "build": "test 12-30 05:01Z 99b4147",
+ "news": "Smaller icons inside the ship",
+ "built": "2026-12-30T05:04:48Z",
  "js": {
   "size": 279815,
   "parts": [
@@ -19,9 +19,9 @@
   ]
  },
  "pck": {
-  "size": 26028652,
+  "size": 26028956,
   "parts": [
-   "6c8334e4c6635dae.bin",
+   "bd16fb344df03d64.bin",
    "bccf3fdfa59b5229.bin",
    "561f35b1092e1e5f.bin",
    "1bfd11518787f006.bin",
@@ -42,16 +42,16 @@
    "4a976bc97ee9cd48.bin",
    "971b7fef8fb662a6.bin",
    "a3eb61b111b4ee42.bin",
-   "0b4f509c2f96f72d.bin",
+   "9419be975981978c.bin",
    "19c583489a181dee.bin",
    "f3d19f36574d69a6.bin",
    "2af68346184d0393.bin",
-   "86aedcce14c6a5dd.bin",
+   "3e68825dd16ec3b9.bin",
    "71b9c006ccc67fdf.bin",
    "a91e0d721f139f03.bin",
    "b65cee8bf26b15e1.bin",
    "927e71ca72f31b1f.bin",
-   "b50aff209dfa707c.bin"
+   "d46d3c6593041482.bin"
   ]
  },
  "packs": {
@@ -527,7 +527,6 @@
   "07e67d9cd638e735.bin": 212664,
   "0848f9edb99041ad.bin": 491192,
   "0b1bf0fca76a5332.bin": 522884,
-  "0b4f509c2f96f72d.bin": 551850,
   "0d8c212f5a575b5e.bin": 2097152,
   "11d6dcd0e557ea29.bin": 1370964,
   "16b715f376110733.bin": 456916,
@@ -553,6 +552,7 @@
   "3ad540d882a6ffc4.bin": 440196,
   "3bdc619de77ffab2.bin": 305820,
   "3e21465a93896340.bin": 1016564,
+  "3e68825dd16ec3b9.bin": 1167746,
   "4177c13bd243a589.bin": 1171524,
   "420d84a94761380a.bin": 1608208,
   "4251a947784b65cd.bin": 1124724,
@@ -568,7 +568,6 @@
   "5f09e73bdda79d8e.bin": 159820,
   "673f8aafa1f36e58.bin": 1270436,
   "68586d6daafc93c6.bin": 279815,
-  "6c8334e4c6635dae.bin": 631282,
   "6e1c13bad209c2e6.bin": 406724,
   "6f37d560e177901a.bin": 1607060,
   "6fe562b0ca0b2e8f.bin": 1136768,
@@ -579,12 +578,12 @@
   "7e63b3be7a4c79bc.bin": 1111124,
   "8494729806383c7d.bin": 1101532,
   "84fed0388560e3bc.bin": 494100,
-  "86aedcce14c6a5dd.bin": 1167442,
   "873bf0b577826f92.bin": 1276612,
   "8781363245481e9a.bin": 1126524,
   "884147fe66697772.bin": 1171404,
   "8ee8e4de9bd0f766.bin": 586214,
   "927e71ca72f31b1f.bin": 509561,
+  "9419be975981978c.bin": 551850,
   "971b7fef8fb662a6.bin": 826680,
   "97d9c13ec421f5b6.bin": 999980,
   "990e925fedc514bb.bin": 647082,
@@ -597,7 +596,6 @@
   "ab71e617459f810d.bin": 371548,
   "adccb073cca2397c.bin": 1166380,
   "aeb3d474e9b247e7.bin": 477908,
-  "b50aff209dfa707c.bin": 161308,
   "b65cee8bf26b15e1.bin": 525536,
   "b72c33168970a0c7.bin": 1155360,
   "b7cf66f78bb3c995.bin": 1294980,
@@ -608,6 +606,7 @@
   "bbcd49e694c4412c.bin": 751710,
   "bbeaf09afb1e813c.bin": 1546692,
   "bccf3fdfa59b5229.bin": 690638,
+  "bd16fb344df03d64.bin": 631282,
   "be3a483b63e21c68.bin": 1116728,
   "c07f0ae51fa4e008.bin": 495896,
   "c0ff4f1978890c7a.bin": 2501976,
@@ -617,6 +616,7 @@
   "c54990b79641f9ff.bin": 2097152,
   "c569776063446234.bin": 1043572,
   "ccef7c53cdd1bf3b.bin": 397116,
+  "d46d3c6593041482.bin": 161308,
   "daf03dbae7cee40a.bin": 418444,
   "dc139f8ea99226d9.bin": 990864,
   "dd9c0d2742e38457.bin": 1250004,
@@ -634,6 +634,6 @@
   "fa3ba6804b25dec7.bin": 384444,
   "fe9be2ccb860db4d.bin": 158444
  },
- "total": 106132023,
- "version": "f25c60ddde"
+ "total": 106132327,
+ "version": "a85b9bfcca"
 }
