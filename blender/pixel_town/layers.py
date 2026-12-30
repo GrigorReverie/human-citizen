@@ -1041,7 +1041,7 @@ def make(base, style, slots, sc, tmp, whole=False):
     nh[..., 1] = np.clip((nl[..., 1] * .5 + .5) * 255 + .5, 0, 255)
     nh[..., 2] = np.clip(hb * 255 + .5, 0, 255)
     nh[..., 3] = np.clip(255 - gl * 255 + .5, 0, 255)
-    out = {"name": "%s+%s.%s" % (base, style, "_".join(slots)), "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1], "of": base, "slot": slots[0], "style": style,
+    out = {"name": "%s+%s.%s" % (base, style, "_".join(slots)), "col": rgba[y0:y1, x0:x1], "nh": nh[y0:y1, x0:x1], "of": base, "slot": "_".join(slots), "style": style,
            "anchor": [cw / 2.0 - x0, ch - anchor - y0], "h": top_z, "fw": fw, "fd": fd,
            "edge": int(solid[0].sum() + solid[:, 0].sum() + solid[:, -1].sum() + solid[-1].sum())}
     if whole:
