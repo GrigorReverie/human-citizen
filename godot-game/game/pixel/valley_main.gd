@@ -294,6 +294,7 @@ func _ready() -> void:
 		add_child(folk)
 		folk.setup(self)
 	_pieces_mats = pieces.materials() + ground.materials()
+	_mule_gain()
 	if grass != null:
 		_pieces_mats.append(grass.mat)
 		grass.mat.set_shader_parameter("hmap", ground.tex_h)
@@ -1445,6 +1446,7 @@ func _touch_down(gy: float) -> void:
 		_hand = ship
 		_hand_t = 0.0
 		ship.set_process(false)
+		_mule_gain()
 		if pieces.mats.has(sk.pic_atlas):
 			(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 0.001 if sk.id == "brask" else 1.0)
 	else:
@@ -3987,3 +3989,12 @@ func _tap_play(p: Vector2) -> bool:
 	_play_press(best)
 	return true
 
+
+## Grigor 12-30 note: "The mule seems darker than the rover. Both should look the same". The parked Mule's pictures (her
+## own atlases) take the same lighter paint as her flying sprite (brask_sprite.gd MULE_GAIN); link shipgain=0 = old
+func _mule_gain() -> void:
+	if pieces == null or opts.get("shipgain", "1") == "0":
+		return
+	for k in pieces.mats:
+		if str(k).begins_with("mule") and pieces.mats[k] is ShaderMaterial:
+			(pieces.mats[k] as ShaderMaterial).set_shader_parameter("gain", BraskSprite.MULE_GAIN)
