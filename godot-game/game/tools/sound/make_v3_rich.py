@@ -448,7 +448,13 @@ def feet():
         b = bo[v % len(bo)]
         lf = leaf[v % 5]
         a = r.uniform(0, max(.01, len(lf) / HI - .35))
-        shot('st_litter_%d' % v, HI, place(n, (0, .7, body), (0, .8, pk1(bp(b, HI, 200, 2900))), (.01 * HI, .3, pk1(bp(cut(lf, .3, a), HI, 700, 3300)))), 150, .45)
+        # leaves and grass give under him: hardly any thump, the sound is in what brushes past the boot (Grigor 12-30: "a bit heavy")
+        soft_in = np.minimum(np.arange(n) / (.022 * HI), 1) ** .7
+        shot('st_litter_%d' % v, HI, soft_in * place(n, (0, .14, body), (0, .75, pk1(bp(b, HI, 420, 3400))), (.012 * HI, .42, pk1(bp(cut(lf, .3, a), HI, 800, 3800))), (d, .25, pk1(bp(grass[v % 5], HI, 600, 3600)))), 300, .6)
+        blades = pk1(bp(bend(grass[v % 5], .92 * p), HI, 500, 4200))
+        blades2 = pk1(bp(bend(grass[(v + 2) % 5], 1.1 * p), HI, 700, 4600))
+        swish = bp(np.random.default_rng(900 + v).normal(0, 1, n), HI, 1300, 4200) * np.hanning(n) ** 1.5
+        shot('st_grass_%d' % v, HI, soft_in * place(n, (0, .06, body), (.01 * HI, .8, blades), (d * 1.3, .5, blades2), (0, .16, pk1(swish))), 380, .65)
         pl = pk1(bp(bend(metal[v % 5], .5 * p), HI, 180, 1700))
         shot('st_deck_%d' % v, HI, room(place(n, (0, .7, body), (0, .55, heel), (0, .34, pl), (d, .3, ball)), HI, .7), 150, .4)
         w = pk1(bp(fl[v % len(fl)], HI, 150, 2300))

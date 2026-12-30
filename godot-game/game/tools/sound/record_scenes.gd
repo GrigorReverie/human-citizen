@@ -4,7 +4,8 @@ extends SceneTree
 ##     --write-movie /tmp/rec/river.avi --path . -s res://tools/sound/record_scenes.gd -- river
 ## shot=1 (without --write-movie, at 780x560) saves a picture of the place instead. It prints CLIP <from s> <to s>: cut that out of the film's sound. Used for the listening page.
 const AT := {"halden": "104,-10", "valley": "430,40", "river": "700,%d", "forest": "1500,20", "rover": "-12,38",
-	"brask": "-26,4", "cave": "414,-26", "buttons": "104,-10", "evening": "44,-30", "rain": "1500,20", "room": "140,-26"}
+	"brask": "-26,4", "cave": "414,-26", "buttons": "104,-10", "evening": "44,-30", "rain": "1500,20", "room": "140,-26",
+	"grass": "450,250"}
 const MORE := {"evening": {"t": "20.6"}, "rain": {"rain": "1", "raint": "70"}, "room": {"t": "19.5"}}
 var main
 var scene := ""
@@ -95,6 +96,11 @@ func _process(_d) -> bool:
 			if f == 330:
 				start()
 				legs = [Vector2(c.x + 16, c.z + 6), Vector2(c.x + 34, c.z + 2)]
+			walk(legs, f > 330 + 30 * 8)
+		"grass":                                    # long grass: a walk, then a run
+			if f == 330:
+				start()
+				legs = [Vector2(c.x + 14, c.z), Vector2(c.x + 32, c.z + 2), Vector2(c.x, c.z)]
 			walk(legs, f > 330 + 30 * 8)
 		"rover":
 			var rv = main.rover

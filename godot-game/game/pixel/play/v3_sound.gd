@@ -41,7 +41,7 @@ const KIT := {
 	"drop": [4, 0.10], "gurgle": [4, 0.10], "gust": [3, 0.24], "hinge": [2, 0.08], "house_door": [2, 0.28],
 	"inside": [3, 0.10], "mud_step": [4, 0.26], "rover_bump": [4, 0.36], "rustle": [3, 0.17], "ship_tick": [3, 0.08],
 	"shot_tail": [2, 0.16], "splash_in": [1, 0.36], "splash_step": [4, 0.26], "st_deck": [6, 0.23], "st_dust": [6, 0.22],
-	"st_floor": [6, 0.27], "st_gravel": [6, 0.25], "st_hard": [6, 0.22], "st_litter": [6, 0.25], "step_cave": [4, 0.20],
+	"st_floor": [6, 0.27], "st_gravel": [6, 0.25], "st_hard": [6, 0.22], "st_grass": [6, 0.13], "st_litter": [6, 0.16], "step_cave": [4, 0.20],
 	"step_deep": [4, 0.20], "stone": [4, 0.12], "swim": [2, 0.25], "thunder": [3, 0.42], "timber": [3, 0.11],
 	"wade": [3, 0.22], "work": [6, 0.10],
 }
@@ -56,7 +56,7 @@ const LOOPS := {
 ## the files that are recordings (pixel/sound/rich/)
 const RICH := ["branch", "cave_drip", "cave_stone", "crate", "dishes", "drop", "gurgle", "gust", "hinge", "house_door", "inside",
 	"mud_step", "rover_bump", "rustle", "ship_tick", "shot_tail", "splash_in", "splash_step", "st_deck", "st_dust", "st_floor",
-	"st_gravel", "st_hard", "st_litter", "step_cave", "step_deep", "stone", "swim", "thunder", "timber", "wade", "work",
+	"st_grass", "st_gravel", "st_hard", "st_litter", "step_cave", "step_deep", "stone", "swim", "thunder", "timber", "wade", "work",
 	"cave_deep", "cave_water", "fire", "flap", "genset", "grass", "hum_box", "leaves", "murmur", "rain_ground", "rain_leaves",
 	"rain_roof", "rattle", "river", "river_far", "room", "rover_drive", "rover_idle", "rover_pull", "ship_air", "sizzle",
 	"trickle", "tyres_hard", "tyres_soft", "tyres_wet", "wind_body"]
@@ -857,13 +857,17 @@ func step(cs, p: Vector3, own: bool, run: bool, k: Color, surf: Dictionary) -> b
 	if k.r > 0.4:
 		if snd._rng.randf() < 0.12:
 			one("twig", pos, vol)
-	if own and _in_brush(p):
+	if own and not (rich and _in_grass(p)) and _in_brush(p):          # long grass has a step of its own
 		one("brush", null, vol)
 	return false
 
 
+func _in_grass(p: Vector3) -> bool:
+	return main != null and main.get("grass") != null and main.grass.tall_at(Vector2(p.x, p.z)) > 0.3
+
+
 func _in_brush(p: Vector3) -> bool:
-	if main != null and main.get("grass") != null and main.grass.tall_at(Vector2(p.x, p.z)) > 0.3:
+	if _in_grass(p):
 		return true
 	var pr = snd.sys.get("props") if snd.sys != null else null
 	if pr == null:
@@ -878,6 +882,8 @@ func _in_brush(p: Vector3) -> bool:
 const GROUND := {&"hard": "st_hard", &"gravel": "st_gravel", &"dust": "st_dust", &"sand": "st_dust", &"litter": "st_litter", &"deck": "st_deck"}
 func ground_step(cs, p: Vector3, key: StringName, indoor: bool, run: bool, own: bool) -> bool:
 	var n: String = "st_floor" if indoor else GROUND.get(key, "")
+	if (n == "st_dust" or n == "st_litter") and _in_grass(p):
+		n = "st_grass"
 	if not rich or n == "" or snd._stream(n, 0) == null:
 		return false
 	var vol := 1.35 if run else 0.9
