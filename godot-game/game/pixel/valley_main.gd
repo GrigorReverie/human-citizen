@@ -89,6 +89,8 @@ var _cloud_off := Vector2.ZERO
 var _sun_last := Vector3.ZERO
 var _pieces_mats: Array = []
 var walk_in: Node = null
+var plants: PlantField = null  # who pushes which plants aside (pixel/plants/plant_field.gd)
+var grass: LongGrass = null    # the long grass round the view (pixel/plants/grass.gd)
 var trail: TrailMap = null     # tracks + run-over plants (pixel/trail_map.gd)
 var _foot_d := 0.0
 var _foot_side := 1.0
@@ -196,6 +198,15 @@ func _ready() -> void:
 	trail = TrailMap.new()
 	trail.name = "Trail"
 	add_child(trail)
+	# plants give way to everyone and swing back; long grass that stands (12-30; link bend=0 / grass=0 off)
+	plants = PlantField.new()
+	plants.on = opts.get("bend", "1") != "0"
+	add_child(plants)
+	trail.plants = plants
+	if opts.get("grass", "1") != "0" and pieces.lib["atlases"].has("blender"):
+		grass = LongGrass.new()
+		add_child(grass)
+		grass.setup(pieces.lib)
 	cs = CaptainSprite.new()
 	captain.add_child(cs)
 	cs.camera = rig.camera
@@ -276,6 +287,9 @@ func _ready() -> void:
 		add_child(folk)
 		folk.setup(self)
 	_pieces_mats = pieces.materials() + ground.materials()
+	if grass != null:
+		_pieces_mats.append(grass.mat)
+		grass.mat.set_shader_parameter("hmap", ground.tex_h)
 	hour = float(opts.get("t", "19.2"))
 	time_run = opts.get("time_run", "1") != "0"
 	_make_fx()
@@ -434,6 +448,18 @@ func _stream() -> void:
 		(pieces.mats["town"] as ShaderMaterial).set_shader_parameter("true_depth", 0.0 if opts.get("tdepth", "1") == "0" else 1.0)
 	RenderingServer.global_shader_parameter_set("px_focus", Vector4(fc.x, ground.height_at(fc.x, fc.y), fc.y, float(opts.get("fread", "1"))))
 	ground.follow(fc, view)
+	if grass != null:
+		var gs: Vector2 = pixel.low_size() if pixel != null else Vector2(9, 16)
+		grass.follow(fc, view, float(gs.x) / maxf(gs.y, 1.0), walk_in != null and walk_in.cave_fade() > 0.6)
+		# none grows up through the parked ship, the rover or the squad's camp
+		var clear := [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+		if _parked:
+			clear[0] = Vector4(_ship_at.x, _ship_at.z, sk.half.size.y * 0.62, 0.0)
+		if rover != null:
+			clear[1] = Vector4(rover.position.x, rover.position.z, 1.5, 0.0)
+		if play != null and play.get("camp") != null and String(play.camp.phase) in ["up", "set", "down"]:
+			clear[2] = Vector4(play.camp.fire.x, play.camp.fire.y, 7.5, 0.0)
+		grass.mat.set_shader_parameter("clear_at", clear)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	pieces.stream(fc, reach, get_process_delta_time())
 	land.stream(fc, reach)
@@ -676,7 +702,6 @@ func _shared(delta: float) -> void:
 	if storm != null:
 		wind.z = maxf(wind.z, 1.15 * storm.wind_here())
 	var push := []
-	push.append(Vector4(captain.global_position.x, captain.global_position.z, 1.6, 0.6))
 	if ship and not _parked:
 		var alt := flight.alt
 		var r := clampf(40.0 - alt * 0.5, 0.0, 40.0)
@@ -2392,10 +2417,12 @@ func hud_say(t: String) -> void:
 func _trail_step() -> void:
 	var p := captain.global_position
 	trail.follow(Vector2(p.x, p.z))
+	plants.follow(Vector2(p.x, p.z))
 	if not captain.visible or not _parked or (walk_in != null and walk_in.cur >= 0) \
 			or p.y > ground.height_at(p.x, p.z) + 0.3 or in_ship(p) != "":    # climbing, ramp, hold: no prints in the air
 		_foot_last = Vector3.INF
 		return
+	plants.walker("him", Vector2(p.x, p.z), 0.95, 1.1)
 	if _foot_last == Vector3.INF:
 		_foot_last = p
 		return

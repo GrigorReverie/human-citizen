@@ -34,6 +34,7 @@ var _head := 0
 var stamps := 0                   # for tests
 var _tex_origin := Vector2(-64, -64)   # the origin of the picture the GPU has now (moves only when it is uploaded)
 var _at := Vector2.ZERO           # the point the square follows (the fade centre)
+var plants: PlantField = null      # whoever leaves prints also brushes through the plants
 var _feet: Dictionary = {}        # walker key -> [last point, metres since a print, side]
 ## 12-29 speed: which 2 m tiles of the square hold any track or print (one texel each, a margin included). Most ground
 ## holds none, and there the shaders ask this once instead of reading the two pictures ~23 times a pixel (same look)
@@ -122,6 +123,8 @@ func feet(key: String, p: Vector3, ground_y: float, on := true) -> void:
 		f[0] = Vector2.INF
 		_feet[key] = f
 		return
+	if plants != null:
+		plants.walker(key, q)
 	var last: Vector2 = f[0]
 	f[0] = q
 	_feet[key] = f
@@ -218,6 +221,8 @@ func _in_rut(x: int, y: int) -> bool:
 func hooves(key: String, p: Vector3, stride := 0.55) -> void:
 	var f: Array = _feet.get(key, [Vector2.INF, 0.0, 1.0])
 	var q := Vector2(p.x, p.z)
+	if plants != null:
+		plants.walker(key, q, 0.8)
 	var last: Vector2 = f[0]
 	f[0] = q
 	_feet[key] = f

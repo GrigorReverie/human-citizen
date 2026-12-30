@@ -15,7 +15,12 @@ var lib := {}
 var mats := {}                   # atlas name -> ShaderMaterial
 var hmat: Material               # height buffer material (HeightField.material)
 var chunks := {}                 # key -> Node3D
-var _quad: QuadMesh
+var _quad: Mesh
+var _quad_bend: Mesh              # the same card in three rows, so a plant can curve
+## plants in the prop kits (rendered with the town's things) that were marked rigid and never moved: how freely they
+## give way and sway (12-30). Everything in pieces.json carries its own "sway"
+const BEND := {"dsr_brittle": 0.55, "dsr_marigold": 0.6, "nat_saltbush": 0.5, "nat_whips": 0.6, "dsr_ocotillo": 0.4,
+	"fn_ferns": 0.85, "wd_bramble": 0.4}
 var _cone: Mesh
 var _dome: Mesh
 var _post: Mesh
@@ -82,9 +87,8 @@ func _init() -> void:
 		var m := ShaderMaterial.new()
 		m.shader = SHADER_CUT if str(a).ends_with("_cut") else (SHADER_TOWN if str(a) == "town" else SHADER)
 		mats[a] = m          # (its pictures are loaded when a batch first uses them: _need)
-	_quad = QuadMesh.new()
-	_quad.size = Vector2(1, 1)
-	_quad.center_offset = Vector3(0, 0.5, 0)
+	_quad = _card(1)
+	_quad_bend = _card(3)
 	var c := CylinderMesh.new()
 	c.top_radius = 0.05
 	c.bottom_radius = 1.0
@@ -106,6 +110,21 @@ func _init() -> void:
 	po.radial_segments = 6
 	po.rings = 1
 	_post = po
+
+
+## a picture's card: x -0.5..0.5, y 0..1, in this many rows
+static func _card(rows: int) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for y in rows + 1:
+		for x in 2:
+			st.set_normal(Vector3(0, 0, 1))
+			st.set_uv(Vector2(x, 1.0 - float(y) / rows))
+			st.add_vertex(Vector3(x - 0.5, float(y) / rows, 0.0))
+	for y in rows:
+		for i in [0, 2, 1, 1, 2, 3]:
+			st.add_index(y * 2 + i)
+	return st.commit()
 
 
 ## more pieces while the game runs (a small art pack that came later): their look follows a piece batch already here
@@ -189,7 +208,8 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 	var b := Basis(Vector3(w, 0, 0), Vector3(0, hp, 0), Vector3(0, 0, (-1.0 if flip else 1.0) * (1.0 + front)))
 	var custom := Color(float(r[0]) / sz[0], float(r[1]) / sz[1], float(r[2]) / sz[0], float(r[3]) / sz[1])
 	var hgt: float = float(d["height_m"]) * k
-	var colr := Color(float(d["sway"]) * sway_k, randf(), anchor, clampf(hgt / 64.0, 0.0, 1.0))
+	var sw: float = -float(BEND[id]) if BEND.has(id) else float(d["sway"])
+	var colr := Color(sw * sway_k, randf(), anchor, clampf(hgt / 64.0, 0.0, 1.0))
 	var ak := at
 	if _split > 0.0:
 		ak = "%s|%d,%d" % [at, floori(p.x / _split), floori(p.z / _split)]
@@ -233,6 +253,10 @@ func end_chunk() -> Node3D:
 		mm.use_colors = true
 		mm.use_custom_data = true
 		mm.mesh = _quad
+		for e in list:
+			if absf((e[1] as Color).r) > 0.01:
+				mm.mesh = _quad_bend
+				break
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i][0])
