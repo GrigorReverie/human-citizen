@@ -55,6 +55,12 @@ func _init(s) -> void:
 			_read(t)
 
 
+## a person he meets in a generated place (TalkKits)
+static func learn(id: String, text: String) -> void:
+	if not _nodes.has(id):
+		_read(text)
+
+
 static func all() -> Dictionary:
 	return _nodes
 

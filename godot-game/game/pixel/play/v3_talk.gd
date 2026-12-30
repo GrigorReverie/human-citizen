@@ -260,6 +260,6 @@ func _who(pr: Dictionary) -> String:
 		if c["id"] != cid:
 			continue
 		for other in people.people:
-			if other["id"] != pr["id"] and (c["who"] as Array).has(other["role"]) and not (other["id"] as String).is_empty():
+			if other["id"] != pr["id"] and other.get("place", "") == pr.get("place", "") and (c["who"] as Array).has(other["role"]) and not (other["id"] as String).is_empty():
 				return "Ask %s. The %s. They know it better than me." % [other["name"], String(other["role"]).to_lower()]
 	return "Nobody who'd tell you straight."

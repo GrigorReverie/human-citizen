@@ -47,6 +47,7 @@ var awake := false
 var _rng := RandomNumberGenerator.new()
 var _rng_wear := RandomNumberGenerator.new()      # its own dice, so the clothes never change where anyone walks
 var _worn := {}
+var groups := {}                    # people of generated places (PlaceFolk) while he is near: id -> {c, awake, left: [who is still to come]}
 var _out_n := 0
 var _in_n := {}
 var _spare_n := 0
@@ -177,12 +178,133 @@ func _add(role: String, p: Vector2, face: Vector2, look: Array, bld := "") -> vo
 		var w: String = FolkLooks.id(HOME, WEAR[who]) if WEAR.has(who) else FolkLooks.pick(HOME, _rng_wear, _worn)
 		_worn[w] = int(_worn.get(w, 0)) + 1
 		cs.set_meta("folk", w)
+	_stand_up(n, cs, role, p, face)
+
+
+func _stand_up(n: Node3D, cs: CaptainSprite, role: String, p: Vector2, face: Vector2) -> void:
 	cs.thin = CaptainSprite.lean
 	cs.facing = face
 	n.position = Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)
 	folk.append({"node": n, "cs": cs, "p": p, "role": role, "legs": [], "wait": _rng.randf_range(0.5, 6.0),
 		"face": face, "home_face": face, "look_t": 0.0, "shift": _rng.randf_range(4.0, 12.0)})
 	n.visible = false
+
+
+# ------------------------------------------------------------------ generated places: their people come as he nears, one a
+# frame, and go again once he is well away; what they think of him stays with V3People
+## anybody about, here or there
+func any_awake() -> bool:
+	return awake or groups.values().any(func(g): return g["awake"])
+
+
+func _near_places(focus: Vector2) -> void:
+	for id in groups.keys():
+		var g: Dictionary = groups[id]
+		var d: float = (g["c"] as Vector2).distance_to(focus)
+		if d > WAKE_R * 2.0 or not main.land._up.has(id):
+			leave(id)
+		elif (d < WAKE_R) != g["awake"]:
+			g["awake"] = d < WAKE_R
+			for f in folk:
+				if f.get("at", "") == id:
+					f["node"].visible = g["awake"] and f.get("sh", "") != "in"
+	if main.get("land") == null or str(main.get("opts").get("placefolk", "1")) == "0" or main.play == null or main.play.get("people") == null or not main.play.people._bound:
+		return
+	for id in main.land._up:
+		if groups.has(id) or not main.land.BUILD[id].has("gen"):
+			continue
+		var c: Vector2 = WideMap.PLACES[id]["at"]
+		if c.distance_to(focus) < WAKE_R:
+			groups[id] = {"c": c, "awake": true, "left": PlaceFolk.world().get(id, []).duplicate()}
+	for id in groups:
+		var left: Array = groups[id]["left"]
+		if not left.is_empty():
+			arrive(left.pop_front())
+			return
+
+
+func arrive(e: Dictionary) -> void:
+	var sp := PlaceFolk.spots(e, main)
+	var k: int = int(main.hour * 1.7 + float(e["face"])) % sp.size()        # not always the same corner
+	var n := Node3D.new()
+	n.name = "Folk_" + String(e["id"])
+	add_child(n)
+	var cs := CaptainSprite.new()
+	cs.ghost_on = false
+	cs.camera = main.rig.camera
+	n.add_child(cs)
+	var look: Array = LOOKS[int(e["face"]) % LOOKS.size()]
+	var names := ["look_skin", "look_hair", "look_jacket", "look_pants", "look_harness"]
+	for i in 5:
+		(cs._mat as ShaderMaterial).set_shader_parameter(names[i], Vector4(look[i].r, look[i].g, look[i].b, look[i].a))
+	if str(main.get("opts").get("folkwear", "1")) != "0":
+		cs.set_meta("folk", FolkLooks.id(e["home"], e["wear"]))
+	_stand_up(n, cs, "rounds", sp[k][0], sp[k][1])
+	var f: Dictionary = folk[-1]
+	f["at"] = e["place"]
+	f["rounds"] = sp
+	f["to"] = k
+	f["wait"] = _rng_wear.randf_range(6.0, 40.0)
+	f["up"] = e["kit"].get("night", "") == "up"
+	n.visible = groups.get(e["place"], {"awake": true})["awake"]
+	if _abed(f):                             # he comes by night: they went in long ago
+		f["sh"] = "in"
+		f["sh_back"] = f["p"]
+		f["sh_t"] = 0.0
+		f["sh_v"] = 0.0
+		f["sh_door"] = _door_by(f)
+		n.visible = false
+	main.play.people.settle(e, f)
+
+
+func leave(id: String) -> void:
+	for i in range(folk.size() - 1, -1, -1):
+		if folk[i].get("at", "") == id:
+			main.play.people.unsettle(folk[i]["who"])
+			main.walker().forget("folk_" + str(folk[i]["node"].get_instance_id()))
+			folk[i]["node"].queue_free()
+			folk.remove_at(i)
+	groups.erase(id)
+
+
+## bedtime (V3People's hours) for whoever lives in a generated place: they walk home to the nearest door
+func _abed(f: Dictionary) -> bool:
+	return f.has("at") and not f["up"] and (main.hour >= V3People.NIGHT_FROM or main.hour < V3People.NIGHT_TO)
+
+
+func _door_by(f: Dictionary) -> Vector2:
+	var all: Array = main.scatter.doors if not f.has("at") else main.land._facts[f["at"]]["doors"]
+	var best := Vector2.INF
+	for d in all:
+		if Vector2(d.x, d.z).distance_to(f["p"]) < best.distance_to(f["p"]):
+			best = Vector2(d.x, d.z)
+	return best if best != Vector2.INF else f["p"]
+
+
+## from one of their items to the next, a good while at each
+func _rounds(f: Dictionary, delta: float, near: bool) -> float:
+	var sp: Array = f["rounds"]
+	if near and main.captain.visible:
+		f["wait"] = maxf(float(f["wait"]), 3.0)
+		return 0.0
+	if f["wait"] > 0.0 or sp.size() < 2:
+		f["wait"] -= delta
+		if f["wait"] <= 0.0:
+			f["to"] = (int(f["to"]) + 1 + _rng_wear.randi() % maxi(1, sp.size() - 1)) % sp.size()
+			f["way_t"] = 0.0
+		f["shift"] -= delta
+		if f["shift"] <= 0.0:
+			f["shift"] = _rng_wear.randf_range(5.0, 14.0)
+			f["face"] = f["home_face"].rotated(_rng_wear.randf_range(-0.6, 0.6))
+		return 0.0
+	f["sh_v"] = 0.0
+	f["way_t"] = float(f.get("way_t", 0.0)) + delta
+	if _go(f, sp[int(f["to"])][0], WALK, delta) or float(f["way_t"]) > 90.0:
+		f["wait"] = _rng_wear.randf_range(18.0, 55.0)
+		f["home_face"] = sp[int(f["to"])][1]
+		f["face"] = f["home_face"]
+		return 0.0
+	return float(f["sh_v"])
 
 
 func _process(dt: float) -> void:
@@ -199,8 +321,11 @@ func _process(dt: float) -> void:
 	if want != awake:
 		awake = want
 		for f in folk:
-			f["node"].visible = awake and not f.has("bld")
-	if not awake:
+			if not f.has("at"):
+				f["node"].visible = awake and not f.has("bld")
+	if main.get("land") != null:
+		_near_places(focus)
+	if not any_awake():
 		return
 	_listen(dt)
 	var wi: Node = main.get("walk_in")
@@ -210,6 +335,8 @@ func _process(dt: float) -> void:
 	var cap_on: bool = main.captain.visible
 	var extras: bool = _busy
 	for f in folk:
+		if not (groups[f["at"]]["awake"] if f.has("at") else awake):
+			continue
 		if f.has("extra"):
 			f["node"].visible = extras
 			f["cs"].process_mode = Node.PROCESS_MODE_INHERIT if extras else Node.PROCESS_MODE_DISABLED
@@ -233,6 +360,8 @@ func _process(dt: float) -> void:
 		match "storm" if hiding else String(f["role"]):
 			"walker":
 				speed = _walk(f, delta, near)
+			"rounds":
+				speed = _rounds(f, delta, near)
 			"loiter", "kneel", "inside":
 				f["shift"] -= delta
 				if f["shift"] <= 0.0:
@@ -278,18 +407,14 @@ func _shelter(f: Dictionary, delta: float) -> bool:
 		return false
 	var p: Vector2 = f["p"]
 	var duck: bool = _shots_near(f, p, delta)
-	var want: bool = stm.indoors_now(p.y) or duck
+	var want: bool = stm.indoors_now(p.y) or duck or _abed(f)
 	if not f.has("sh"):
 		if not want:
 			return false
 		f["sh"] = "go"
 		f["sh_back"] = p
 		f["sh_t"] = _rng.randf_range(0.0, 0.8 if duck else 3.5)       # they don't all start at once
-		var best: Vector3 = main.scatter.doors[0]
-		for d in main.scatter.doors:
-			if Vector2(d.x, d.z).distance_to(p) < Vector2(best.x, best.z).distance_to(p):
-				best = d
-		f["sh_door"] = Vector2(best.x, best.z)
+		f["sh_door"] = _door_by(f)
 	f["sh_v"] = 0.0
 	f["sh_t"] = float(f["sh_t"]) - delta
 	match f["sh"]:
@@ -297,7 +422,7 @@ func _shelter(f: Dictionary, delta: float) -> bool:
 			if not want:
 				f["sh"] = "back"
 			elif float(f["sh_t"]) <= 0.0:
-				if _go(f, f["sh_door"], _duck_pace(f) if duck else 1.5 if f["cs"].weather == &"dust" else HURRY, delta) or float(f["sh_t"]) < -40.0:
+				if _go(f, f["sh_door"], _duck_pace(f) if duck else WALK if _abed(f) else 1.5 if f["cs"].weather == &"dust" else HURRY, delta) or float(f["sh_t"]) < -40.0:
 					f["sh"] = "in"
 					f["node"].visible = false
 		"in":

@@ -625,7 +625,7 @@ func _town(c: Vector3, c2: Vector2, up: float, room: bool, cave: bool) -> void:
 	var n := 0.0
 	var mid := Vector3.ZERO
 	var folk = main.get("folk")
-	if folk != null and folk.get("awake") and up < 10.0 and not cave:
+	if folk != null and folk.any_awake() and up < 10.0 and not cave:
 		for f in folk.folk:
 			var nd: Node3D = f["node"]
 			if nd.visible:

@@ -138,6 +138,29 @@ func _bind() -> void:
 		people.append(pr)
 
 
+## someone of a generated place comes up as he nears it (Townsfolk.arrive), and is remembered when he is far away
+var away := {}                ## id -> {tie, met, last_talk} of everyone he has met somewhere else
+func settle(e: Dictionary, f: Dictionary) -> void:
+	var was: Dictionary = away.get(e["id"], {})
+	var pr := {"id": e["id"], "name": e["name"], "role": e["role"], "group": e["group"], "folk": f, "tie": float(was.get("tie", 0.0)), "met": bool(was.get("met", false)),
+		"last_talk": float(was.get("last_talk", -99.0)), "greet_t": -999.0, "said": [], "home": false, "place": e["place"], "pass": e["kit"]["pass"], "seen": e["kit"]["seen"]}
+	f["who"] = e["id"]
+	by_id[e["id"]] = pr
+	people.append(pr)
+	V3Tales.learn(e["id"], e["script"])
+	V3TalkWindow.guests[e["id"]] = int(e["face"])
+
+
+func unsettle(id: String) -> void:
+	if not by_id.has(id):
+		return
+	var pr: Dictionary = by_id[id]
+	if pr["met"] or absf(float(pr["tie"])) > 0.01:
+		away[id] = {"tie": pr["tie"], "met": pr["met"], "last_talk": pr["last_talk"]}
+	people.erase(pr)
+	by_id.erase(id)
+
+
 func _spare(k: int) -> Array:
 	var d: Array = SPARE[k % SPARE.size()]
 	return [d[0] + (str(k) if k >= SPARE.size() else ""), d[1], d[2], "Locals"]
@@ -264,9 +287,12 @@ func bump(pr: Dictionary, delta: float) -> void:
 	pr["tie"] = clampf(float(pr["tie"]) + delta, -100.0, 100.0)
 
 
-## the captain helped the town: the giver much, everyone a little
+## the captain helped the town: the giver much, everyone who lives there a little
 func town_deed(giver_id: String, delta := 10.0) -> void:
+	var where: String = by_id.get(giver_id, {}).get("place", "")
 	for pr in people:
+		if pr.get("place", "") != where:
+			continue
 		bump(pr, delta if pr["id"] == giver_id else delta * 0.3)
 
 
@@ -315,7 +341,7 @@ func _process(delta: float) -> void:
 	var night := h >= NIGHT_FROM or h < NIGHT_TO
 	for pr in people:
 		var f: Dictionary = pr["folk"]
-		if f.has("bld"):
+		if f.has("bld") or f.has("at"):          # (in a generated place they walk home themselves: Townsfolk)
 			continue
 		var goes_home: bool = night and pr["role"] != "Watch guard" and not f.has("stay")
 		pr["home"] = goes_home
@@ -337,12 +363,14 @@ func _process(delta: float) -> void:
 			if float(pr["tie"]) <= -15.0:
 				continue
 			var tier := clampi(int(float(pr["tie"]) / 12.0), 0, 2) if pr["met"] else 0
-			say(pr, V3FolkMore.PASS[pr["id"]][tier] if V3FolkMore.PASS.has(pr["id"]) else _pick(pr, GREETS[tier]))
+			say(pr, pr["pass"][tier] if pr.has("pass") else V3FolkMore.PASS[pr["id"]][tier] if V3FolkMore.PASS.has(pr["id"]) else _pick(pr, GREETS[tier]))
 
 
 # ------------------------------------------------------------------ the save
 func save_state() -> Dictionary:
 	var d := {}
+	for id in away:
+		d[id] = {"tie": away[id]["tie"], "met": away[id]["met"]}
 	for pr in people:
 		if pr["met"] or absf(float(pr["tie"])) > 0.01:
 			d[pr["id"]] = {"tie": pr["tie"], "met": pr["met"]}
@@ -364,6 +392,8 @@ func apply_load() -> void:
 		if by_id.has(id):
 			by_id[id]["tie"] = float(t[id].get("tie", 0.0))
 			by_id[id]["met"] = bool(t[id].get("met", false))
+		elif not PlaceFolk.person(id).is_empty():
+			away[id] = {"tie": float(t[id].get("tie", 0.0)), "met": bool(t[id].get("met", false)), "last_talk": -99.0}
 	clues_known = Array(_pending_load.get("clues", []))
 	told_by = Dictionary(_pending_load.get("told", {}))
 	_pending_load = {}

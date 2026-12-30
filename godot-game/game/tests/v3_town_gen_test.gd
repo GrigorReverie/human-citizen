@@ -8,6 +8,7 @@ var bad := 0
 var ids: Array = []
 var i := -1
 var wait := 0
+var met := false
 
 func ok(c: bool, t: String) -> void:
 	print(("PASS " if c else "FAIL ") + t)
@@ -19,18 +20,60 @@ func _initialize():
 			ids.append(id)
 	var c: Vector2 = WideMap.PLACES[ids[0]]["at"]
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "11", "save": "0", "time_run": "0", "storm": "off", "at": "%f,%f" % [c.x, c.y]})
+	main.set_meta("opts", {"t": "11", "save": "0", "time_run": "0", "storm": "off", "wx": "0", "at": "%f,%f" % [c.x, c.y]})
 	root.add_child(main)
 
 func _process(_d) -> bool:
 	f += 1
 	if f < 60:
 		return false
-	for id in ids:
-		_check(id)
+	if not met:
+		met = true
+		for id in ids:
+			_check(id)
+			_folk(id)
+		main.hour = 22.5                         # and then it is night
+		main.play.people.by_id[main.play.people.people[-1]["id"]]["met"] = true
+		return false
+	if f < 60 + 30 * 45:
+		return false
+	_night(ids[0])
 	print("%d failed" % bad)
 	quit(1 if bad else 0)
 	return true
+
+func _folk(id: String) -> void:
+	var cast: Array = PlaceFolk.world()[id]
+	var ppl: Dictionary = main.play.people.by_id
+	ok(cast.size() >= 5 and cast.all(func(e): return ppl.has(e["id"])), "%s: %d people came up with it (%s)" % [id, cast.size(), ", ".join(cast.map(func(e): return "%s the %s" % [e["name"], e["role"]]))])
+	var names := []
+	for p in main.play.people.people:
+		names.append(p["name"])
+	ok(names.all(func(n): return names.count(n) == 1), "%s: nobody shares a name" % id)
+	var w = main.walker()
+	var c: Vector2 = WideMap.PLACES[id]["at"]
+	var st := Vector3(c.x, main.ground.height_at(c.x, c.y), c.y + main.land.made(id)["road"])
+	var stuck := []
+	var spots := 0
+	for e in cast:
+		for s in PlaceFolk.spots(e, main):
+			spots += 1
+			var q := Vector3(s[0].x, main.ground.height_at(s[0].x, s[0].y), s[0].y)
+			if not w.open(q) or (w.route(st, q).is_empty() and not w.clear(st, q)):
+				stuck.append([e["id"], s[0] - c])
+	ok(stuck.is_empty(), "%s: their %d spots are open ground he can walk to %s" % [id, spots, stuck])
+	var bare := cast.filter(func(e): return "{" in e["script"] or V3TalkWindow.face_of(e["id"]).is_empty())
+	ok(bare.is_empty(), "%s: everyone has a portrait, and no gap is left in what they say" % id)
+
+
+func _night(id: String) -> void:
+	var out: Array = main.folk.folk.filter(func(g): return g.get("at", "") == id and g["node"].visible).map(func(g): return [g["who"], g.get("sh", ""), g["p"] - g.get("sh_door", g["p"])])
+	ok(out.size() == 1 and out[0][0] == PlaceFolk.world()[id].filter(func(e): return e["kit"].get("night", "") == "up")[0]["id"], "%s: at night they have walked home, all but the one who sits up %s" % [id, out])
+	var n: int = main.play.people.people.size()
+	var who: String = main.play.people.people[-1]["id"]
+	main.folk.leave(id)
+	ok(main.play.people.people.size() < n and main.play.people.away.has(who) and main.play.people.save_state()["ties"].has(who), "%s: gone when he is, but %s is remembered" % [id, who])
+
 
 func _check(id: String) -> void:
 	var c: Vector2 = WideMap.PLACES[id]["at"]

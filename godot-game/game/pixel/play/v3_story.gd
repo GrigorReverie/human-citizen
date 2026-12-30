@@ -145,6 +145,8 @@ func _do(ops: Array, pr: Dictionary) -> Array:
 			"tie":
 				if play.people.by_id.has(o[1]):
 					play.people.bump(play.people.by_id[o[1]], float(o[2]))
+			"town" when pr.has("place"):               # a generated place: its own people hear of it
+				play.people.town_deed(pr["id"], 4.0 * float(o[1]))
 			"town":
 				play.jobs.standing = clampf(play.jobs.standing + float(o[1]), 0.0, 100.0)
 			"take":

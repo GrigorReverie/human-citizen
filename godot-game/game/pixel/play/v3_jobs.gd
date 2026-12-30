@@ -736,6 +736,8 @@ func _ask(pr: Dictionary) -> String:
 		if d < bd:
 			bd = d
 			best = o
+	if pr.has("seen"):
+		return String(pr["seen"]) % "Rhea"
 	if V3FolkMore.SEEN.has(pr["id"]):                # everyone says it their own way (Grigor 12-30)
 		return String(V3FolkMore.SEEN[pr["id"]]) % ("Rhea" if best.is_empty() else "Marlo in the cantina" if best["id"] == "marlo" else String(best["name"]))
 	if best.is_empty():

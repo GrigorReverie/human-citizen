@@ -128,7 +128,7 @@ func _feet() -> void:
 	if own != null:
 		walkers.append(own)
 	var folk = main.get("folk")
-	if folk != null and folk.get("awake"):
+	if folk != null and folk.any_awake():
 		for f in folk.folk:
 			walkers.append(f.get("cs"))
 	var rv = main.get("rover")

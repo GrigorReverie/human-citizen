@@ -95,16 +95,22 @@ func scripts() -> void:
 			if lines.has(l) and lines[l] != t:
 				ok(false, "%s's greeting is someone's line: %s" % [t, l])
 			lines[l] = t
+	for p in main.play.people.people:
+		if p.has("pass"):
+			for l in p["pass"] + [p["seen"]]:
+				if lines.has(l):
+					ok(false, "%s's greeting is someone's line: %s" % [p["id"], l])
+				lines[l] = p["id"]
 	for id in V3FolkMore.SEEN:
 		lines[V3FolkMore.SEEN[id]] = id
-	ok(main.play.people.people.all(func(p): return V3FolkMore.SEEN.has(p["id"]) or V3Jobs.RUMOURS.has(p["id"]) or p["id"] in ["rhea", "ruk"]), "everyone has their own word about Kesh")
+	ok(main.play.people.people.all(func(p): return p.has("seen") or V3FolkMore.SEEN.has(p["id"]) or V3Jobs.RUMOURS.has(p["id"]) or p["id"] in ["rhea", "ruk"]), "everyone has their own word about Kesh")
 	var words := 0
 	for l in lines:
 		words += String(l).split(" ").size()
 	print("  %d different lines, %d words" % [lines.size(), words])
 	for p in main.play.people.people:
 		if p["id"] != "ruk":
-			ok(all.has(p["id"]) and all.has(p["id"] + "_news") and V3FolkMore.PASS.has(p["id"]) and not V3TalkWindow.face_of(p["id"]).is_empty(), "%s, %s: own page, news, greeting, portrait" % [p["name"], p["role"]])
+			ok(all.has(p["id"]) and all.has(p["id"] + "_news") and (p.has("pass") or V3FolkMore.PASS.has(p["id"])) and not V3TalkWindow.face_of(p["id"]).is_empty(), "%s, %s: own page, news, greeting, portrait" % [p["name"], p["role"]])
 	var names: Array = main.play.people.people.map(func(p): return p["name"])
 	var uniq := {}
 	for n in names:
@@ -114,7 +120,7 @@ func scripts() -> void:
 
 func V3Townsfolk_ok() -> bool:
 	var t = load("res://pixel/townsfolk.gd")
-	return main.play.people.people.all(func(p): return p["id"] == "ruk" or t.WEAR.has(p["id"])) and t.WEAR.values().all(func(w): return FolkLooks.id("tessaly", w) != "")
+	return main.play.people.people.all(func(p): return p["id"] == "ruk" or p.has("place") or t.WEAR.has(p["id"])) and t.WEAR.values().all(func(w): return FolkLooks.id("tessaly", w) != "")
 
 var reached := {}
 func talk_to(id: String, rng: RandomNumberGenerator) -> bool:
@@ -250,6 +256,10 @@ func _process(_d):
 	main.set_process(false)
 	main.play.ideas._toby_in()
 	main.play.jobs._make_kesh(Vector2(70, -26))
+	main.folk.set_process(false)
+	for id in PlaceFolk.world():              # the people of generated places are held to the same rules
+		for e in PlaceFolk.world()[id]:
+			main.folk.arrive(e)
 	scripts()
 	kesh_says()
 	if OS.get_cmdline_user_args().has("read"):

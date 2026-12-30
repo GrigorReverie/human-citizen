@@ -33,6 +33,7 @@ const CREW_FACES := ["kaia", "rook", "mira", "odile", "sefu", "ama", "toby", "we
 const TOWN_FACES := ["juno", "rhea", "ruk", "marlo", "nadia", "halvar", "senna", "wenna", "petr", "ama", "lio", "doran", "teodor", "saba",
 	"bex", "oren", "cass", "ivo", "tamsin", "gus", "yara", "kofi", "ansel", "miri", "toby", "lena", "niko",
 	"brann", "vella", "dax", "runa", "emil", "suri", "jory", "kesh"]
+static var guests := {}             # people of generated places (PlaceFolk) -> their spare portrait
 const SHAPE := 13.0                 # pt, the column of the hint's little shape
 const SPEAK_CPS := 95.0
 
@@ -317,6 +318,9 @@ static func _load_tex(n: String) -> Texture2D:
 ## {tex, src} of someone's portrait, {} for people who have none yet. The extra townsfolk are "ansel4", "miri9" ...:
 ## the number is dropped. A crew member and a townsperson can share a name, so the kind picks the picture.
 static func face_of(id: String, kind := "town") -> Dictionary:
+	if guests.has(id) and kind == "town" and _load_tex("v3_faces_pool") != null:
+		var g: int = guests[id]
+		return {"tex": _load_tex("v3_faces_pool"), "src": Rect2((g % 8) * 84 + 2, (g / 8) * 84 + 2, 80, 80)}
 	var k := CREW_FACES.find(id.to_lower())
 	if kind == "crew":
 		return {"tex": _load_tex("v3_faces_crew"), "src": Rect2(k * 40, 0, 40, 40)} if k >= 0 and _load_tex("v3_faces_crew") != null else {}
