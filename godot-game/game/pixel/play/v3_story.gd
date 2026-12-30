@@ -235,7 +235,7 @@ func rows_for(pr: Dictionary) -> Array:
 	var id := String(pr["id"])
 	if not tales.has(id) or not play.on("story"):
 		return []
-	return _show(pr, "back:" + id, [], [], false)["items"]
+	return _show(pr, "mute:" + id, [], [], false)["items"]
 
 
 func rows_max() -> int:
@@ -243,8 +243,9 @@ func rows_max() -> int:
 	return V3Tales.ROWS if hud == null or hud.talk == null else hud.talk.rows_max()
 
 
-## the job he holds, or work this person has for him: first on their page
-func job_rows(pr: Dictionary) -> Array:
+## the job he holds, or work this person has for him: first on their page. lead = what they say that brings it up
+## (mute = they can't, a line of theirs is on screen already)
+func job_rows(pr: Dictionary, mute := false) -> Array:
 	var id := String(pr["id"])
 	if id == "kesh":
 		return _kesh_rows()
@@ -252,16 +253,16 @@ func job_rows(pr: Dictionary) -> Array:
 		return []
 	var out := []
 	for c in play.jobs.talk_chips(pr):
-		out.append({"t": c[2], "press": c[1]})
+		out.append({"t": c[2], "press": c[1], "lead": "And what's that case you're carrying? It isn't one of ours." if String(c[1]).begins_with("job_case_sell") else ""})
 	if play.jobs.active.get("giver", "") == id and not out.any(func(r): return String(r["press"]).begins_with("job_hand")):
 		for it in play.jobs.items_for_person(pr):
 			if String(it[1]).begins_with("job_hand"):
-				out.push_front({"t": "Here. As promised.", "press": it[1]})
+				out.push_front({"t": "Here's what you sent me for.", "press": it[1]})
 	if out.is_empty() and not offer(pr).is_empty():
-		out.append({"t": "Got any work for a ship?", "go": "work:" + id})
+		out.append({"t": "Got any work for a ship?" if mute else "I've got a ship. What's the job?", "go": "work:" + id, "lead": V3FolkMore.WORK[id]["lead"]})
 	var asks = play.get("asks")
 	if id == "kofi" and asks != null and asks.has_method("wants_bolt") and asks.wants_bolt():      # Rook's favour (V3Asks)
-		out.append({"t": "Got a bolt that's a bit strange?", "press": "say:bolt:kofi"})
+		out.append({"t": "Rook wants a bolt for his girl. Got one that's a bit strange?", "press": "say:bolt:kofi"})
 	return out.slice(0, 2)
 
 
@@ -317,18 +318,29 @@ func _from_save(id: String) -> void:
 		others[id]["met"] = bool(_ties[id][1])
 
 
-const _KESH_SAYS := {"job_case": "I'll go down and get that case for you.", "job_lift": "Let me fly you home."}
+## what can be done for Kesh now, and how she brings it up (Grigor 12-30, by the cave: "It is giving me an option to go get
+## a case but the dialog doesn't mention it"): the first row carries her words, every row says by itself what it is about
 func _kesh_rows() -> Array:
-	var out := []
+	var ids := []
 	for m in play.jobs._kesh_markers():
 		for it in m["items"]:
-			var id := String(it[1])
-			if id == "job_kesh_talk":
-				continue
-			var t: String = _KESH_SAYS.get(id, "")
-			if id == "job_follow":
-				t = "I've got your case. Come on, let's go home." if play.jobs._has_case() else ("Leave the case. Come with me." if play.jobs.kesh["state"] == "wait" else "Lean on me. I'm taking you home.")
-			out.append({"t": t, "press": id})
+			ids.append(String(it[1]))
+	var st := String(play.jobs.kesh.get("state", ""))
+	var out := []
+	if ids.has("job_case"):
+		out.append({"t": "I'll go down and get that case for you.", "press": "job_case",
+			"lead": "The old survey left a case down in that cave. I was so close, and now I can't climb."})
+	if ids.has("job_follow"):
+		if play.jobs._has_case():
+			out.append({"t": "I've got the case. Come on, let's go home.", "press": "job_follow", "lead": "Is that the old survey's case, under your arm? It is. It IS!"})
+		elif st == "wait":
+			out.append({"t": "Leave the case. I'm taking you home.", "press": "job_follow", "lead": "It's a bad climb, though. I wouldn't think less of you for leaving it."})
+		elif ids.has("job_case"):
+			out.append({"t": "Leave the case. I'm taking you home.", "press": "job_follow"})
+		else:
+			out.append({"t": "Lean on me. I'm taking you home.", "press": "job_follow", "lead": "I can't put any weight on this leg, so I'm not walking out by myself."})
+	if ids.has("job_lift"):
+		out.append({"t": "Let me fly you home.", "press": "job_lift", "lead": "My camp's up at Fernhollow, in the forest. It's a long way on one leg."})
 	return out
 
 
@@ -426,6 +438,8 @@ func _step(n: String, pr: Dictionary) -> Dictionary:
 		match p[0]:
 			"hub", "back":
 				return tales.hub(id, pr, p[0] == "back")
+			"mute":
+				return tales.hub(id, pr, true, true)
 			"cold":
 				return tales.cold(id, pr)
 			"sorry":
@@ -708,7 +722,7 @@ func _node(n: String) -> Dictionary:
 		"rhea_home":
 			var p := int(play.jobs.active.get("pay", 500))
 			return {"say": "Kesh! You're filthy. You're alive. Sit down before you fall down. Captain, the Watch owes you %d." % p, "r": [
-				{"on": rhea in HELPED, "why": "You promised", "t": "All of her, as agreed. Now you can shout.", "go": "rhea_kept"},
+				{"on": rhea in HELPED, "why": "You promised", "t": "I said I'd bring her home. Now you can shout at her.", "go": "rhea_kept"},
 				{"k": "heart", "n": 3, "aim": "Make her laugh", "out": [["she'll just pay you", "flat"], ["she'll just pay you", "flat"], ["will work", "good"]], "w": ["She's heavier than she looks.", "She walked most of it herself.", "She kept asking if you were angry. Go and be angry with her."],
 					"go": ["rhea_paid", "rhea_paid", "rhea_laugh"]},
 				{"t": "Keep the money. Buy her a rope.", "go": "rhea_free"},

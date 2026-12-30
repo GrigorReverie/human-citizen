@@ -12,6 +12,9 @@ extends RefCounted
 ##   ! [if] effects              what this step does, the first time he gets here
 ##   - [if] his words -> step    a reply                 * the same, gone once he has said it
 ##   ? [if] skill n | short | nearly | enough -> a b c   a reply swayed by a trait or skill (V3Story has the rule)
+##   < words                     what THEY say that brings the reply above up. A reply that nothing on their page leads to
+##                               needs one: the line and its reply come together or not at all (Grigor 12-30: "what is
+##                               said should provide context for responses"). A reply without one must make sense alone
 ##   @ what he is after          the aim of that skill row ("Fix his back"): shown under it with how it will go (V3Hints)
 ##   + Rook | what he asks | what Rook says              and the crew member who says it better
 ##   . his words                 how he takes his leave
@@ -21,6 +24,7 @@ extends RefCounted
 ##   money n, town n, clue id, scour pact|wary|angry.
 ## The rule for writing: nobody shares a line, everyone wants something, and what he does shows up in someone else's talk.
 
+const LONG := 185                     ## so much said at once is enough, a further reply can wait for the next page
 const ROWS := 5                       ## a person's own page may show five replies; a step has at most four
 const AGAIN := ["Something else.", "One more thing.", "While I'm here."]
 const NEWS := ["Heard anything new?", "What's going on in town?", "Any news?"]
@@ -96,6 +100,8 @@ static func _read(text: String) -> void:
 				var w: Array = Array(p4[0].split("|")).map(func(x): return x.strip_edges())
 				var k: PackedStringArray = String(w[0]).split(" ")
 				n["r"].append({"if": q4[0], "k": k[0], "n": int(k[1]), "w": w.slice(1), "go": Array(p4[1].strip_edges().split(" ", false)), "crew": {}})
+			"<":
+				n["r"][-1]["lead"] = rest
 			"@":
 				n["r"][-1]["aim"] = rest
 			"+":
@@ -176,6 +182,8 @@ func _val(k: String) -> String:
 			return "1" if play.flags.get("kesh_home", false) else ""
 		"kst":
 			return String(play.jobs.kesh.get("state", ""))
+		"case":                         # the old survey's case (V3Jobs): he has it, or it is still down there
+			return "have" if play.jobs._has_case() else ("there" if play.jobs._case_there() else "")
 		"door", "pump":
 			return String(play.ideas.tag.get(k, "")) if play.get("ideas") != null and play.on("ideas") else ""
 	var v = story.f.get(k, "")
@@ -296,8 +304,9 @@ func _reply(q: Dictionary) -> Dictionary:
 	return {"t": q["t"], "go": q["go"]}
 
 
-## the person themself. back = he asked for something else, said = a line of their own already on screen (a job's)
-func hub(id: String, pr: Dictionary, back := false) -> Dictionary:
+## the person themself. back = he asked for something else. mute = a line of theirs is already on screen (a job's), so
+## nothing can be led up to: only replies that make sense by themselves
+func hub(id: String, pr: Dictionary, back := false, mute := false) -> Dictionary:
 	var b: Dictionary = _nodes[id]
 	var line := String(b.get("back", ""))
 	var fx := []
@@ -309,11 +318,17 @@ func hub(id: String, pr: Dictionary, back := false) -> Dictionary:
 			if holds(e["if"], pr):
 				fx.append_array(ops_of(e["fx"]))
 	var cap: int = story.rows_max()
-	var top: Array = story.job_rows(pr)
+	var top: Array = story.job_rows(pr, mute)
+	var job := ""                       # what they say about it (the first row's)
+	if not mute:
+		for r in top:
+			if job == "":
+				job = String(r.get("lead", ""))
 	var tail := []
 	if news_left(id, pr):
 		tail.append({"t": NEWS[(id.length() + story.day()) % NEWS.size()], "go": id + "_news"})
 	var topics := []
+	var led := []                       # the ones somebody has to bring up first
 	for lot in 3:                       # what has moved on first, then what he hasn't asked yet, then the rest
 		for q in b["r"]:
 			var mine := 1 if q.get("once", false) else (0 if q["if"] != "" or q.has("k") else 2)
@@ -322,10 +337,18 @@ func hub(id: String, pr: Dictionary, back := false) -> Dictionary:
 			if not q.has("k") and String(q["go"]) == "@asks":
 				if story.can_ask(pr):
 					tail.append({"t": q["t"], "press": "asks:" + String(pr["name"])})
+			elif q.has("lead"):
+				led.append([topics.size(), q])
 			else:
 				topics.append(_reply(q))
 	var room := maxi(0, cap - 1 - top.size() - tail.size())
-	return {"say": line, "fx": fx, "r": top + topics.slice(0, room) + tail + [{"t": String(b.get("bye", "See you.")), "bye": true}]}
+	var said := " ".join([line, job].filter(func(t): return t != ""))
+	if not led.is_empty() and not mute and room > 0:
+		var q2: Dictionary = led[0][1]
+		if topics.is_empty() or said.length() + String(q2["lead"]).length() < LONG:
+			topics.insert(mini(int(led[0][0]), room - 1), _reply(q2))
+			said += " " + String(q2["lead"])
+	return {"say": said, "fx": fx, "r": top + topics.slice(0, room) + tail + [{"t": String(b.get("bye", "See you.")), "bye": true}]}
 
 
 func cold(id: String, pr: Dictionary) -> Dictionary:

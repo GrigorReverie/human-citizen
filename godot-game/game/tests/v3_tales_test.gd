@@ -58,6 +58,9 @@ func scripts() -> void:
 		var own: Array = (b["say"] as Array).map(func(s): return s["t"]) + b["more"] + b.get("cold", [])
 		if b.has("back"):
 			own.append(b["back"])
+		for r in b["r"]:
+			if r.has("lead"):
+				own.append(r["lead"])
 		for t in own:
 			if lines.has(t):
 				twice.append("%s: %s" % [n, t])
@@ -123,6 +126,7 @@ func talk_to(id: String, rng: RandomNumberGenerator) -> bool:
 			print("  stuck: ", st.at)
 			return false
 		reached[st.at["node"]] = true
+		led(v, id)
 		hud.open_convo(main.captain, v["items"], v["line"], {"id": id, "name": p["name"], "role": p["role"], "kind": kind}, {"you": v["you"], "chips": v["chips"]})
 		if hud.talk.rows.size() != v["items"].size():
 			ok(false, "%s: more replies than rows (%d)" % [st.at["node"], v["items"].size()])
@@ -146,6 +150,67 @@ func talk_to(id: String, rng: RandomNumberGenerator) -> bool:
 		honest(its[k], p, had)
 	return true
 
+
+## a reply somebody has to bring up first stands there only with the words that do (Grigor 12-30: "the dialog doesn't
+## mention it so where is that coming from?")
+func led(v: Dictionary, id: String) -> void:
+	for it in v["items"]:
+		var words := String(it[2])
+		for r in (V3Tales.all()[id]["r"] as Array):
+			if r.get("t", "") == words and r.has("lead") and st.tales.has(id) and String(st.at["node"]).split(":")[0] in ["hub", "back", "mute"]:
+				leads_seen[r["lead"]] = true
+				if not String(r["lead"]) in String(v["line"]):
+					ok(false, "%s: '%s' and nothing led up to it (%s)" % [id, words, v["line"]])
+var leads_seen := {}
+
+## Kesh, in every state he can find her in: what he can do for her is what she has just talked about
+func kesh_says() -> void:
+	var p := who("kesh")
+	var j = main.play.jobs
+	var had = j.active
+	main.captain.position = j.kesh["node"].global_position + Vector3(1, 0, 1)
+	var log := []
+	for state in ["lost", "wait", "town"]:
+		for case in ["there", "have", "gone"]:
+			fresh()
+			main.play.kit.remain.erase("cave_survey")
+			if case == "have":
+				main.play.kit.pack.add("survey", 1)
+			elif case == "gone":
+				main.play.kit.remain["cave_survey"] = 0
+			j.kesh["state"] = state
+			for times in 3:
+				var v: Dictionary = st.opening(p)
+				var acts: Array = v["items"].filter(func(i): return String(i[1]).begins_with("job_"))
+				var line := String(v["line"]).to_lower()
+				var good := not acts.is_empty()
+				for a in acts:
+					var t := String(a[2]).to_lower()
+					good = good and ("case" not in t or "case" in line) and ("lean on me" not in t or "leg" in line) and ("fly you" not in t or "long way" in line)
+				if times == 0 or not good:
+					log.append("%s, case %s: %s | %s" % [state, case, v["line"], str(v["items"].map(func(i): return i[2]))])
+				ok(good, "Kesh %s, case %s, talk %d: her words bring up what he can do" % [state, case, times + 1])
+	for l in log:
+		print("  ", l)
+	fresh()
+	main.play.kit.remain.erase("cave_survey")
+	j.active = had
+
+## -- read: every page and step as he would see it, for reading through
+func read_all() -> void:
+	for id in V3Tales.all().keys().filter(func(n): return "_" not in n):
+		fresh()
+		main.play.jobs.active = {}
+		main.play.jobs._refresh(true)
+		main.play.jobs.kesh["state"] = "lost"
+		print("\n=== ", id)
+		for k in 7:
+			main.play.day += 1 if k == 4 else 0
+			var v: Dictionary = st.opening(who(id)) if k in [0, 4] else st._show(who(id), "back:" + id, [], [])
+			print("  %s\n      %s" % [v["line"], " / ".join(v["items"].map(func(i): return i[2]))])
+			var next: Array = V3Tales.all()[id]["r"].filter(func(q): return q.has("go") and q["go"] is String and q["go"] != "@asks" and not st.seen.has(q["go"]) and v["items"].any(func(i): return i[2] == q.get("t", "")))
+			if not next.is_empty():
+				st._show(who(id), next[0]["go"], [], [])
 
 var hints := {}
 ## what stood under the reply (V3Hints) against what then happened: how they took it, and the money
@@ -186,6 +251,11 @@ func _process(_d):
 	main.play.ideas._toby_in()
 	main.play.jobs._make_kesh(Vector2(70, -26))
 	scripts()
+	kesh_says()
+	if OS.get_cmdline_user_args().has("read"):
+		read_all()
+		quit(0)
+		return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var ids: Array = main.play.people.people.map(func(p): return p["id"]).filter(func(i): return i != "ruk") + ["kaia", "rook", "mira", "odile", "sefu", "kesh"]
@@ -232,6 +302,10 @@ func _process(_d):
 			if q.has("k"):
 				ok(String(q.get("aim", "")) != "", "%s: its skill row says what he is after" % n)
 	ok(hints.size() > 60, "%d different hints, each as good as its word" % hints.size())
+	var all_leads := 0
+	for id in V3Tales.all():
+		all_leads += (V3Tales.all()[id]["r"] as Array).filter(func(q): return q.has("lead")).size()
+	ok(shots or leads_seen.size() == all_leads, "%d of %d lines that bring a reply up were said, each with its reply" % [leads_seen.size(), all_leads])
 	if OS.get_cmdline_user_args().has("hints"):
 		for h in hints:
 			print("  HINT ", h, " ", hints[h])
@@ -291,7 +365,8 @@ func doors() -> void:
 	if main.play.jobs.offers.filter(func(o): return o["giver"] == "senna").is_empty():
 		ok(false, "no work from Senna")
 	main.convo_say("talk:senna")
-	say("Got any work for a ship?")
+	ok(V3FolkMore.WORK["senna"]["lead"] in hud.talk.line, "Senna brings it up")
+	say("What's the job?")
 	ok("credits" in hud.talk.line, "Senna's work: %s" % hud.talk.line)
 	say("I'll take it.")
 	ok(main.play.jobs.active.get("kind", "") == "haul" and hud.talk.line == V3FolkMore.WORK["senna"]["take"], "taken, in her own words")
@@ -311,7 +386,7 @@ func doors() -> void:
 	main.play.jobs._start_find()
 	main.convo_say("talk:petr")
 	say("Seen her?")
-	ok("thinking of a word" in hud.talk.line and row("What did you grow") >= 0, "Petr about Kesh, then his own page again (%s)" % hud.talk.line)
+	ok("thinking of a word" in hud.talk.line and row("What did you grow") < 0 and hud.talk.rows.size() > 1, "Petr about Kesh, then his own page again (%s)" % hud.talk.line)
 	hud.close_convo()
 	main.play.jobs._end_find(false)
 	main.play.jobs.active = {}
