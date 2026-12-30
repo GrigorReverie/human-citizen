@@ -285,6 +285,19 @@ func doors() -> void:
 	say("What are you writing?")
 	ok(hud.talk.line.begins_with("To my girl"), "his letter")
 	hud.close_convo()
+	if main.play.get("asks") != null:
+		main._parked = true
+		main.play.asks.show("Rook", "talk")
+		main.play.asks.choose("chat")
+		ok(hud.talking() and hud.talk.who["name"] == "Rook" and row("I need something from you.") >= 0, "the squad window's word with Rook opens it (%s)" % str(hud.talk.rows.map(func(r): return r[1])))
+		say("I need something from you.")
+		ok(main.play.asks.open == "main" and main.play.asks.who == "Rook", "and back to the squad window from there")
+		main.play.asks.close()
+		main.play.asks.fav = "promise"
+		main.convo_say("talk:kofi")
+		say("a bit strange")
+		ok(main.play.asks.fav == "bolt", "Kofi still has Rook's bolt (%s)" % hud.talk.line)
+		hud.close_convo()
 	rk.global_position += Vector3(30, 0, 0)
 	ok(not st.crew_talk("Rook") and not hud.talking(), "too far off: no")
 	# Kesh

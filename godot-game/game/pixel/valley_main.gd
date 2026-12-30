@@ -909,7 +909,9 @@ func _take_off(now := false) -> void:
 		_fly_focus = Node3D.new()
 		_fly_focus.name = "FlyFocus"
 		add_child(_fly_focus)
-	_fly_focus.position = ship.position
+	# where she stands, not ship.position: that one can still say the origin for a frame, and V3World then took the
+	# marker on Halden for reached, far away in the valley (play_job_run_test, the flight home)
+	_fly_focus.position = _ship_at + Vector3(0, sk.mid, 0)
 	rig.target = _fly_focus
 	if now:
 		core.y += float(opts.get("falt", "60"))
