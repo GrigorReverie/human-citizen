@@ -17,7 +17,7 @@ extends RefCounted
 ## fall_back > slide_back > getup_back (on his back, facing down). Drawn on a 30 degree slope.
 
 ## moves that play once and hand back
-const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint", "getup", "dizzy_touch", "dizzy_stumble", "wave", "point",
+const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint", "getup", "dizzy_touch", "dizzy_stumble", "wave", "point", "pickup", "drink", "med", "teeter",
 		"slope_slip", "fall_fwd", "fall_back", "getup_fwd", "getup_back",
 		"hop_down", "ledge_down", "ladder_on", "ladder_top"]
 ## moves a body lies in while it slides down a slope (held until the slide stops, like "down")
@@ -26,7 +26,8 @@ const SLIDES := {&"fwd": ["fall_fwd", "slide_fwd", "getup_fwd"], &"back": ["fall
 const STRIDE := {"ladder_rope": 0.6, "walk": 1.552, "run": 2.364, "crouch": 0.90, "snow": 1.10, "mud": 1.00, "ice": 0.80, "sand": 1.28,
 		"wade": 1.02, "crawl": 0.30, "cold_walk": 1.25, "wind_walk": 1.28, "rain_walk": 1.55, "dust_walk": 1.30,
 		"hail_walk": 1.45, "tired_walk": 1.12, "limp": 1.00, "arm_walk": 1.35, "dizzy_walk": 2.10, "bleed_walk": 1.12, "swim": 0.9,
-		"slope_up": 0.92, "slope_down": 0.80, "squeeze": 0.5}
+		"slope_up": 0.92, "slope_down": 0.80, "squeeze": 0.5, "carry": 1.20,
+		"g_walk": 1.10, "g_rwalk": 1.45, "g_run": 2.364, "g_crouch": 0.90}      # weapon in hand (WeaponBook)
 ## cave moves: the body travels along a curve while the move plays (CaveMove in mechanics/cave_moves.gd)
 ## heel strikes in each loop: [phase, foot] (+1 left, -1 right); crawl drags, no prints
 const STRIKES := {"limp": [[0.0, 1], [0.60, -1]], "dizzy_walk": [[0.0, 1], [0.25, -1], [0.5, 1], [0.75, -1]], "crawl": [], "swim": [], "squeeze": [[0.42, 1], [0.92, -1]]}
@@ -37,8 +38,9 @@ const FOOT_AT := {"walk": Vector2(0.42, 0.085), "run": Vector2(0.27, 0.06), "cro
 		"rain_walk": Vector2(0.42, 0.085), "dust_walk": Vector2(0.37, 0.085), "hail_walk": Vector2(0.38, 0.085),
 		"tired_walk": Vector2(0.35, 0.085), "limp": Vector2(0.32, 0.09), "arm_walk": Vector2(0.38, 0.085),
 		"dizzy_walk": Vector2(0.34, 0.11), "bleed_walk": Vector2(0.34, 0.085),
-		"slope_up": Vector2(0.27, 0.10), "slope_down": Vector2(0.26, 0.115),
-		"squeeze": Vector2(0.14, 0.02)}
+		"carry": Vector2(0.32, 0.10), "slope_up": Vector2(0.27, 0.10), "slope_down": Vector2(0.26, 0.115),
+		"squeeze": Vector2(0.14, 0.02), "g_walk": Vector2(0.30, 0.10), "g_rwalk": Vector2(0.38, 0.09), "g_run": Vector2(0.27, 0.06),
+		"g_crouch": Vector2(0.26, 0.10)}
 ## top walking speed (m/s) each move is made for; the game slows the body to this
 const TOP := {"snow": 0.72, "mud": 0.80, "ice": 1.05, "sand": 1.25, "wade": 0.85, "swim": 0.6, "crawl": 0.512, "crouch": 1.3,
 		"limp": 0.95, "bleed_walk": 1.05, "dizzy_walk": 0.85, "tired_walk": 1.0, "arm_walk": 1.45, "cold_walk": 1.3,
@@ -62,7 +64,8 @@ const FALLBACK := {"swim": "wade", "tread": "idle", "wade": "walk", "snow": "wal
 		"flinch": "idle", "slip": "idle",
 		"slope_up": "snow", "slope_down": "ice", "slope_slip": "slip", "fall_fwd": "slip", "fall_back": "faint",
 		"slide_fwd": "prone", "slide_back": "down", "getup_fwd": "getup", "getup_back": "getup",
-		"hop_down": "jump", "ledge_down": "jump", "ladder_on": "ladder", "ladder_top": "ladder", "ladder_rope": "ladder", "ladder": "idle", "wave": "idle", "point": "idle", "look_around": "idle", "sit": "idle"}
+		"hop_down": "jump", "ledge_down": "jump", "ladder_on": "ladder", "ladder_top": "ladder", "ladder_rope": "ladder", "ladder": "idle", "wave": "idle", "point": "idle", "look_around": "idle", "sit": "idle",
+		"talk": "idle", "pickup": "idle", "drink": "idle", "med": "idle", "work": "kneel", "rest": "kneel", "carry": "walk", "carry_idle": "idle", "teeter": "idle"}
 ## which moves each rig has art for today (both ways: a move in one list is wanted in the others)
 const RIGS := {
 	"captain": "people/captain/sprites.json (all moves above except wave, point, look_around, sit)",

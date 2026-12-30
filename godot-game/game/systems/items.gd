@@ -18,6 +18,10 @@ const TABLE := {
 	"coil": ["Power coil", 2, "part"],
 	"seal": ["Door seal", 1, "part"],
 	"filter": ["Air filter", 1, "part"],
+	"battery": ["Ship battery", 2, "part"],
+	"coolant": ["Coolant can", 1, "part"],
+	"clamp": ["Pipe clamp", 1, "part"],
+	"fuse": ["Fuse set", 1, "part"],
 	"crate": ["Cargo crate", 6, "cargo"],
 	"sample": ["Sample case", 2, "cargo"],
 	"ammo": ["Magazine", 1, "tool"],
@@ -29,12 +33,35 @@ const TABLE := {
 	"sealant": ["Sealant gun", 1, "tool"],
 	"pry": ["Pry bar", 1, "tool"],
 	"multitool": ["Tessel multitool", 1, "tool"],
+	"scrap": ["Scrap metal", 2, "cargo"],
+	"forage": ["Wild roots", 1, "food"],
+	"cell": ["Lamp cell", 1, "tool"],
+	"cell_flat": ["Spent cell", 1, "tool"],
+	"stew": ["Camp meal", 1, "food"],
+	"survey": ["Survey case", 2, "cargo"],
+	"tablet": ["First-wave plate", 1, "cargo"],
+	"hazpack": ["Packed hazmat suit", 1, "gear"],
+	"flask": ["Water flask", 1, "water"],
 }
 
 ## kg each (default: 0.4 per size unit)
 const KG := {"meal": 0.4, "water": 1.0, "medkit": 0.6, "o2can": 2.2, "rope": 2.5, "lamp": 0.5, "cutter": 0.8, "scanner": 0.7,
-	"patch": 0.5, "coil": 3.0, "seal": 0.4, "filter": 1.0, "crate": 14.0, "sample": 2.0, "ammo": 0.3, "sidearm": 0.9,
-	"chalk": 0.1, "beacon": 0.3, "wrench": 0.9, "driver": 0.3, "sealant": 0.7, "pry": 1.1, "multitool": 0.5}
+	"patch": 0.5, "coil": 3.0, "seal": 0.4, "filter": 1.0, "battery": 6.0, "coolant": 1.5, "clamp": 0.3, "fuse": 0.1, "crate": 14.0, "sample": 2.0, "ammo": 0.3, "sidearm": 0.9,
+	"chalk": 0.1, "beacon": 0.3, "wrench": 0.9, "driver": 0.3, "sealant": 0.7, "pry": 1.1, "multitool": 0.5, "scrap": 3.0, "forage": 0.3, "cell": 0.2, "cell_flat": 0.2, "stew": 0.5, "survey": 3.0, "tablet": 1.4, "hazpack": 1.6, "flask": 0.3}
+
+
+## small things share a space (Grigor NOTE 12-24 04:22Z: "chalk and other small items should be stackable"):
+## id -> how many fit in one stack
+const STACK := {"chalk": 10, "cell": 6, "cell_flat": 6, "stew": 2, "ammo": 3, "forage": 5, "seal": 3, "patch": 2, "clamp": 3, "fuse": 4, "beacon": 2}
+
+
+static func stack_of(id: String) -> int:
+	return int(STACK.get(id, 1))
+
+
+## spaces n of this item take (stacks round up)
+static func spaces_for(id: String, n: int) -> int:
+	return int(ceil(float(n) / float(stack_of(id)))) * size_of(id)
 
 
 static func kg_of(id: String) -> float:
@@ -68,7 +95,7 @@ class Store extends RefCounted:
 	func used() -> int:
 		var n := 0
 		for id in items:
-			n += Items.size_of(id) * int(items[id])
+			n += Items.spaces_for(id, int(items[id]))
 		return n
 
 	func count(id: String) -> int:
@@ -80,7 +107,9 @@ class Store extends RefCounted:
 	func room_for(id: String) -> int:
 		if not accepts(id):
 			return 0
-		return maxi(0, (cap - used()) / Items.size_of(id))
+		var st := Items.stack_of(id)
+		var top_up := (st - count(id) % st) % st      # the stack already started still has room
+		return maxi(0, (cap - used()) / Items.size_of(id) * st + top_up)
 
 	func add(id: String, n := 1) -> int:
 		var k := mini(n, room_for(id))

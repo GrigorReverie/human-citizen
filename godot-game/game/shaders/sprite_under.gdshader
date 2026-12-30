@@ -38,6 +38,6 @@ void fragment() {
 	a = max(a, wl * 0.85);
 	vec3 wp = foot + vec3(0.0, sink, 0.0);
 	float vis = sun_visibility(wp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
-	ALBEDO = paint_light(base, vec3(0.0, 1.0, 0.0), vis) + base * lamp_light(wp, vec3(0.0, 1.0, 0.0));
+	ALBEDO = paint_light(base, vec3(0.0, 1.0, 0.0), vis) * cave_dim() + base * lamp_light(wp, vec3(0.0, 1.0, 0.0)) * 0.5;   // (the lamp reaches him through the water)
 	ALPHA = a;
 }

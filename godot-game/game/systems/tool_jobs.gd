@@ -20,6 +20,7 @@ const MULTI_SLOWER := 1.4
 
 var pack: Pack
 var ship_stores: Array = []        # stores aboard the ship (tool box, locker, shelf)
+var aboard := false                # he stands in the ship: her tools are at hand
 var job := ""
 var progress := 0.0
 var total := 0.0
@@ -41,6 +42,8 @@ func need(j: String) -> Dictionary:
 		return {"ok": true, "from": "multitool", "says": JOBS[j][0]}
 	for s in ship_stores:
 		if (s as Items.Store).count(tool_id) > 0 or (s as Items.Store).count("multitool") > 0:
+			if aboard:
+				return {"ok": true, "from": "pack", "says": JOBS[j][0]}
 			return {"ok": false, "from": "ship", "says": "Needs %s: it is aboard the ship." % Items.name_of(tool_id)}
 	return {"ok": false, "from": "none", "says": "Needs %s." % Items.name_of(tool_id)}
 

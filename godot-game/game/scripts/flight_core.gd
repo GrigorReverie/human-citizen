@@ -46,6 +46,8 @@ class Profile:
 	var climb_up := 6.0
 	var climb_down := 4.0
 	var spool := 1.0            # s, lift engines answer
+	var min_lift := 0.0         # g; below 0 the lift engines can also push her down (V3 phone: -0.8)
+	var v_gain := 1.6           # 1/s, how hard she chases the wanted climb rate (V3 phone: 3.5)
 	var max_lift := 1.6         # g
 	var lean := 0.27            # rad of nose-down at full hover push
 	var min_flight_alt := 30.0
@@ -443,8 +445,8 @@ func _hover(dt: float, Lm: Vector2, Rm: Vector2, alt: float, g_here: float) -> v
 		vy_w = maxf(vy_w, minf(8.0, (need - y) * 0.9))
 	if vy_goal != null:
 		vy_w = float(vy_goal)
-	var ay_w := (vy_w - vy) * 1.6
-	var lever := clampf((G + ay_w + VDRAG * vy) / G, 0.0, P.max_lift)
+	var ay_w := (vy_w - vy) * P.v_gain
+	var lever := clampf((G + ay_w + VDRAG * vy) / G, P.min_lift, P.max_lift)
 	lift += (minf(P.max_lift, lever * lc) - lift) * (1.0 - exp(-dt / P.spool))
 	var ge := 1.0 + GROUND_EFFECT * (1.0 - smoothstep(0.0, 8.0, maxf(alt, 0.0)))
 	vy += (lift * G * cv * ge - G - VDRAG * vy) * dt

@@ -1,0 +1,311 @@
+class_name PixelGround
+extends Node3D
+## Pixel pivot: the land as two grid meshes that follow the camera, raised to the baked height picture in the shader
+## (near grid fine, far ring coarse and a little lower), plus their copies in the global height buffer so ridges and
+## cliffs cast shadows. The CPU reads the same pictures for walking, landing and scatter (height_at, kinds_at).
+
+const SHADER := preload("res://pixel/ground.gdshader")
+const HSHADER := preload("res://pixel/ground_height.gdshader")
+const NEAR_N := 160
+const FAR_N := 128
+
+var rect := Vector4(-768, -768, 3072, 1536)
+var hrange := Vector2(-20, 140)
+var mat: ShaderMaterial
+var far_mat: ShaderMaterial
+var hmat: ShaderMaterial
+var near: MeshInstance3D
+var far: MeshInstance3D
+var near_h: MeshInstance3D
+## the two pictures the shaders read (pixel/land.gdshaderinc): the valley on top, the land round it below
+var tex_h: ImageTexture
+var tex_k: ImageTexture
+var wide_on := true                # link wide=0: the valley alone, its edge smeared on (before 12-29)
+var _wh := PackedFloat32Array()    # the wide land's heights (m), WideMap.N squared
+var _wk := PackedByteArray()       # and its kinds, 4 bytes a texel
+var _himg: Image
+## extra walkable floors over the land (the parked Brask's ramp + hold): (x, z) -> height or NAN
+var overlay := Callable()
+var _kimg: Image
+var _cell := 2.0
+var _snap := Vector2(1.0e9, 1.0e9)
+var _far_snap := Vector2(1.0e9, 1.0e9)
+
+
+func setup(h_path: String, k_path: String, r: Vector4, hr: Vector2) -> void:
+	rect = r
+	hrange = hr
+	var kt: Texture2D = load(k_path)
+	var packed := h_path.get_basename() + ".bin"      # the same heights, exactly, in 60% of the room (tools/pack_valley.gd)
+	_himg = ValleyMap.unpack(packed) if FileAccess.file_exists(packed) else (load(h_path) as Texture2D).get_image()
+	_kimg = kt.get_image()
+	if _himg.is_compressed():
+		_himg.decompress()
+	if _kimg.is_compressed():
+		_kimg.decompress()
+	_atlas()
+	mat = ShaderMaterial.new()
+	mat.shader = SHADER
+	mat.set_shader_parameter("hmap", tex_h)
+	mat.set_shader_parameter("kmap", tex_k)
+	mat.set_shader_parameter("wide_on", 1.0 if wide_on else 0.0)
+	far_mat = mat.duplicate()
+	far_mat.set_shader_parameter("sink", 0.6)
+	hmat = ShaderMaterial.new()
+	hmat.shader = HSHADER
+	hmat.set_shader_parameter("hmap", tex_h)
+	hmat.set_shader_parameter("wide_on", 1.0 if wide_on else 0.0)
+	near = MeshInstance3D.new()
+	near.mesh = _grid(NEAR_N)
+	near.material_override = mat
+	near.extra_cull_margin = 400.0
+	add_child(near)
+	far = MeshInstance3D.new()
+	far.mesh = _grid(FAR_N)
+	far.material_override = far_mat
+	far.extra_cull_margin = 400.0
+	add_child(far)
+	near_h = MeshInstance3D.new()
+	near_h.mesh = near.mesh
+	near_h.layers = 2
+	near_h.material_override = hmat
+	near_h.extra_cull_margin = 400.0
+	add_child(near_h)
+	near.layers = 1
+	far.layers = 1
+
+
+## one picture for the heights (RG8) and one for the kinds, each holding the valley and the wide land (one texture unit
+## each: the ground shader is close to a phone's 16)
+func _atlas() -> void:
+	var vw := _himg.get_width()
+	var vh := _himg.get_height()
+	var n := WideMap.N
+	var hs := WideMap.heights()
+	var wh := Image.create_from_data(n, n, false, Image.FORMAT_RG8, hs[0])
+	_wh = hs[1]
+	var wk := WideMap.picture(WideMap.K_BIN)
+	wk.convert(Image.FORMAT_RGBA8)
+	_wk = wk.get_data()
+	var ah := Image.create(vw, vh + n, false, Image.FORMAT_RG8)
+	var v2 := _himg.duplicate() as Image
+	v2.convert(Image.FORMAT_RG8)
+	ah.blit_rect(v2, Rect2i(0, 0, vw, vh), Vector2i.ZERO)
+	ah.blit_rect(wh, Rect2i(0, 0, n, n), Vector2i(0, vh))
+	tex_h = ImageTexture.create_from_image(ah)
+	var ak := Image.create(vw, vh + n, false, Image.FORMAT_RGBA8)
+	if _kimg.get_format() != Image.FORMAT_RGBA8:
+		_kimg.convert(Image.FORMAT_RGBA8)
+	ak.blit_rect(_kimg, Rect2i(0, 0, vw, vh), Vector2i.ZERO)
+	ak.blit_rect(wk, Rect2i(0, 0, n, n), Vector2i(0, vh))
+	tex_k = ImageTexture.create_from_image(ak)
+
+
+## the world rectangle the whole picture would cover at the valley's scale: for maps that only read the valley part
+static func atlas_land() -> Vector4:
+	return Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D + WideMap.N * ValleyMap.TEX)
+
+
+## 0 inside the valley, 1 outside, crossing over in its last metres (land_wide in land.gdshaderinc)
+func _wide_w(x: float, z: float) -> float:
+	if not wide_on:
+		return 0.0
+	var d := minf(minf(x - rect.x, z - rect.y), minf(rect.x + rect.z - x, rect.y + rect.w - z))
+	return 1.0 - smoothstep(0.0, WideMap.JOIN, d)
+
+
+static func _mir(i: int) -> int:
+	if i < 0:
+		i = -1 - i
+	if i >= WideMap.N:
+		i = 2 * WideMap.N - 1 - i
+	return clampi(i, 0, WideMap.N - 1)
+
+
+## the wide land's height and slope (x: height, y: rise along x, z: rise along z), the same B-spline as the shader's
+func _wide_hs(x: float, z: float) -> Vector3:
+	var tx := (x - WideMap.X0) / WideMap.TEX - 0.5
+	var tz := (z - WideMap.Z0) / WideMap.TEX - 0.5
+	var i := floori(tx)
+	var j := floori(tz)
+	var f := tx - i
+	var g := 1.0 - f
+	var w0 := g * g * g / 6.0
+	var w1 := (3.0 * f * f * f - 6.0 * f * f + 4.0) / 6.0
+	var w2 := (3.0 * g * g * g - 6.0 * g * g + 4.0) / 6.0
+	var w3 := f * f * f / 6.0
+	var d0 := -0.5 * g * g
+	var d1 := 1.5 * f * f - 2.0 * f
+	var d2 := -1.5 * g * g + 2.0 * g
+	var d3 := 0.5 * f * f
+	var fz := tz - j
+	var gz := 1.0 - fz
+	var i0 := _mir(i - 1)
+	var i1 := _mir(i)
+	var i2 := _mir(i + 1)
+	var i3 := _mir(i + 2)
+	var out := Vector3.ZERO
+	for b in 4:
+		var row := _mir(j + b - 1) * WideMap.N
+		var h0 := _wh[row + i0]
+		var h1 := _wh[row + i1]
+		var h2 := _wh[row + i2]
+		var h3 := _wh[row + i3]
+		var r := h0 * w0 + h1 * w1 + h2 * w2 + h3 * w3
+		var wz: float
+		var dz: float
+		match b:
+			0:
+				wz = gz * gz * gz / 6.0
+				dz = -0.5 * gz * gz
+			1:
+				wz = (3.0 * fz * fz * fz - 6.0 * fz * fz + 4.0) / 6.0
+				dz = 1.5 * fz * fz - 2.0 * fz
+			2:
+				wz = (3.0 * gz * gz * gz - 6.0 * gz * gz + 4.0) / 6.0
+				dz = -1.5 * gz * gz + 2.0 * gz
+			_:
+				wz = fz * fz * fz / 6.0
+				dz = 0.5 * fz * fz
+		out.x += r * wz
+		out.y += (h0 * d0 + h1 * d1 + h2 * d2 + h3 * d3) * wz / WideMap.TEX
+		out.z += r * dz / WideMap.TEX
+	return out
+
+
+## the wide land's kinds, mixed between texels as the shader does (a = the tint, 0 red .. 0.5 plain .. 1 salt)
+func _wide_k(x: float, z: float) -> Color:
+	var n := WideMap.N
+	var tx := (x - WideMap.X0) / WideMap.TEX - 0.5
+	var tz := (z - WideMap.Z0) / WideMap.TEX - 0.5
+	var i := floori(tx)
+	var j := floori(tz)
+	var fx := tx - i
+	var fz := tz - j
+	var a := (_mir(j) * n + _mir(i)) * 4
+	var b := (_mir(j) * n + _mir(i + 1)) * 4
+	var c := (_mir(j + 1) * n + _mir(i)) * 4
+	var d := (_mir(j + 1) * n + _mir(i + 1)) * 4
+	var wa := (1.0 - fx) * (1.0 - fz) / 255.0
+	var wb := fx * (1.0 - fz) / 255.0
+	var wc := (1.0 - fx) * fz / 255.0
+	var wd := fx * fz / 255.0
+	return Color(_wk[a] * wa + _wk[b] * wb + _wk[c] * wc + _wk[d] * wd,
+			_wk[a + 1] * wa + _wk[b + 1] * wb + _wk[c + 1] * wc + _wk[d + 1] * wd,
+			_wk[a + 2] * wa + _wk[b + 2] * wb + _wk[c + 2] * wc + _wk[d + 2] * wd,
+			((_wk[a + 3] * wa + _wk[b + 3] * wb + _wk[c + 3] * wc + _wk[d + 3] * wd) * 255.0 - 5.0) / 250.0)
+
+
+## the far country's tint at a point: -1 red canyon .. 0 plain .. 1 salt (0 in the valley)
+func tint_at(x: float, z: float) -> float:
+	var w := _wide_w(x, z)
+	return 0.0 if w <= 0.0 else (_wide_k(x, z).a * 2.0 - 1.0) * w
+
+
+func materials() -> Array:
+	return [mat, far_mat]
+
+
+static func _grid(n: int) -> ArrayMesh:
+	# unit grid -0.5..0.5 in x and z, n x n cells
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in n + 1:
+		for i in n + 1:
+			st.add_vertex(Vector3(float(i) / n - 0.5, 0.0, float(j) / n - 0.5))
+	for j in n:
+		for i in n:
+			var a := j * (n + 1) + i
+			st.add_index(a)
+			st.add_index(a + 1)
+			st.add_index(a + n + 1)
+			st.add_index(a + 1)
+			st.add_index(a + n + 2)
+			st.add_index(a + n + 1)
+	return st.commit()
+
+
+## keep the near grid round the focus; its cell grows with the view so the near grid always covers the screen
+func follow(center: Vector2, view_m: float) -> void:
+	var cell := 2.0
+	while cell * NEAR_N < view_m * 3.2 and cell < 32.0:
+		cell *= 2.0
+	var s := Vector2(snappedf(center.x, cell * 2.0), snappedf(center.y, cell * 2.0))
+	if cell != _cell or s != _snap:
+		_cell = cell
+		_snap = s
+		var t := Transform3D(Basis.from_scale(Vector3(cell * NEAR_N, 1, cell * NEAR_N)), Vector3(s.x, 0, s.y))
+		near.transform = t
+		near_h.transform = t
+		# one near cell in from its edge: the far ring fills from there out (its own cells are bigger)
+		var hw := cell * NEAR_N * 0.5 - cell
+		far_mat.set_shader_parameter("hole", Vector4(s.x - hw, s.y - hw, s.x + hw, s.y + hw))
+	var fc := 48.0
+	while fc * FAR_N < view_m * 9.0 and fc < 256.0:
+		fc *= 2.0
+	var fs := Vector2(snappedf(center.x, fc * 4.0), snappedf(center.y, fc * 4.0))
+	if fs != _far_snap:
+		_far_snap = fs
+		far.transform = Transform3D(Basis.from_scale(Vector3(fc * FAR_N, 1, fc * FAR_N)), Vector3(fs.x, 0, fs.y))
+	for m in [mat, far_mat]:
+		m.set_shader_parameter("view_m", view_m)
+
+
+func _h_px(i: int, j: int) -> float:
+	i = clampi(i, 0, _himg.get_width() - 1)
+	j = clampi(j, 0, _himg.get_height() - 1)
+	var c := _himg.get_pixel(i, j)
+	return hrange.x + (c.r8 * 256.0 + c.g8) / 65535.0 * (hrange.y - hrange.x)
+
+
+func height_at(x: float, z: float) -> float:
+	var ww := _wide_w(x, z)
+	var h := 0.0
+	if ww < 1.0:
+		h = _valley_h(x, z)
+	if ww > 0.0:
+		h = lerpf(h, _wide_hs(x, z).x, ww)
+	if overlay.is_valid():
+		var o: float = overlay.call(x, z)
+		if not is_nan(o):
+			h = maxf(h, o)
+	return h
+
+
+func _valley_h(x: float, z: float) -> float:
+	var tx := (x - rect.x) / rect.z * _himg.get_width() - 0.5
+	var tz := (z - rect.y) / rect.w * _himg.get_height() - 0.5
+	var i := floori(tx)
+	var j := floori(tz)
+	var fx := tx - i
+	var fz := tz - j
+	return lerpf(lerpf(_h_px(i, j), _h_px(i + 1, j), fx), lerpf(_h_px(i, j + 1), _h_px(i + 1, j + 1), fx), fz)
+
+
+## ground kinds at a point: r forest, g water depth / 2, b rock, a path
+func kinds_at(x: float, z: float) -> Color:
+	var ww := _wide_w(x, z)
+	if ww >= 1.0:
+		var kw := _wide_k(x, z)
+		kw.a = 0.0
+		return kw
+	var kv := _valley_k(x, z)
+	if ww > 0.0:
+		var kj := _wide_k(x, z)
+		kj.a = 0.0
+		return kv.lerp(kj, ww)
+	return kv
+
+
+func _valley_k(x: float, z: float) -> Color:
+	var i := clampi(int((x - rect.x) / rect.z * _kimg.get_width()), 0, _kimg.get_width() - 1)
+	var j := clampi(int((z - rect.y) / rect.w * _kimg.get_height()), 0, _kimg.get_height() - 1)
+	return _kimg.get_pixel(i, j)
+
+
+func normal_at(x: float, z: float) -> Vector3:
+	if _wide_w(x, z) >= 1.0:
+		var s := _wide_hs(x, z)
+		return Vector3(-s.y, 1.0, -s.z).normalized()
+	var e := 2.0
+	return Vector3(height_at(x - e, z) - height_at(x + e, z), 2.0 * e, height_at(x, z - e) - height_at(x, z + e)).normalized()

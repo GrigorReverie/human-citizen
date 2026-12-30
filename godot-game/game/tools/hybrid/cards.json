@@ -1,0 +1,18 @@
+{
+ "rock_arch": {
+  "img": "rock_arch_hb.png",
+  "range": 30.75,
+  "size": [
+   44.160000000000004,
+   44.160000000000004
+  ]
+ },
+ "mkt_stall_fruit": {
+  "img": "mkt_stall_fruit_hb.png",
+  "range": 4.22,
+  "size": [
+   5.76,
+   5.76
+  ]
+ }
+}

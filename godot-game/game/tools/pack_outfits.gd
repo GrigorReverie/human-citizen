@@ -1,0 +1,118 @@
+extends SceneTree
+## godot --headless --path . -s res://tools/pack_outfits.gd -- out=/path/dir
+## Packs each look's sheets (imported textures + their .import remaps + sprites.json) into <dir>/outfit_<look>.pck
+## for OutfitPack: one small pack per look, fetched only when someone wears it.
+## swimming, wading, mud and shivering go in packs of their own (12-29): fetched when anyone comes near water
+const WATER := CaptainSprite.WATER + ["wade"]
+
+
+func _init() -> void:
+	var out := "/tmp"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			out = a.substr(4)
+	for o in CaptainSprite.OUTFITS + CaptainSprite.CREW_LOOKS:
+		var dir := "res://people/captain/%s/" % o
+		var d := DirAccess.open(dir)
+		if d == null:
+			print("OUTFITS MISSING ", o)
+			continue
+		var pk := PCKPacker.new()
+		var path := out.path_join("outfit_%s.pck" % o)
+		pk.pck_start(path)
+		var n := 0
+		for f in d.get_files():
+			if f == "sprites.json":
+				pk.add_file(dir + f, ProjectSettings.globalize_path(dir + f)); n += 1
+			elif f.ends_with(".png.import") and not f.get_slice("_8_", 0) in WATER + CaptainSprite.STORM and not (o in CaptainSprite.CREW_LOOKS and f.get_slice("_8_", 0) in CaptainSprite.CREW_EXTRA):
+				var cf := ConfigFile.new()
+				cf.load(dir + f)
+				var ctex := String(cf.get_value("remap", "path", ""))
+				if ctex == "":
+					continue
+				pk.add_file(dir + f, ProjectSettings.globalize_path(dir + f)); n += 1
+				pk.add_file(ctex, ProjectSettings.globalize_path(ctex)); n += 1
+		# the holsters belong to the look: they come with it, and so does the list of its weapon sheets
+		for kind in WeaponBook.KINDS:
+			n += _add(pk, "res://people/captain/" + WeaponBook.dir(kind, o), func(f: String): return f.begins_with("h_") or f == "sprites.json")
+		pk.flush()
+		print("OUTFITS PACKED ", o, " ", n, " -> ", path)
+	# weapons in hand: one pack per weapon and look (outfit_gun_<weapon>_<look>.pck); only the holster over the captain's
+	# own clothes stays in the game pack
+	for kind in WeaponBook.KINDS:
+		for o in ["captain"] + CaptainSprite.OUTFITS + CaptainSprite.CREW_LOOKS:
+			var name := "gun_%s_%s" % [kind, o]
+			_pack(name, "res://people/captain/" + WeaponBook.dir(kind, o), out, func(f: String): return f.begins_with("g_"))
+	# the captain's hurt moves (12-24): fetched a little after the start, or when he gets hurt
+	_pack("captain_hurt", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.HURT)
+	# swimming, mud and shivering: the captain's body (townsfolk and raiders too), and each of the squad
+	_pack("captain_water", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.WATER)
+	_pack("captain_rain", "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.RAIN)
+	for o in CaptainSprite.CREW_LOOKS:
+		_pack("water_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in WATER)
+	# the earlier versions' other moves (12-29, V3Moves): the captain's by what they are for, each of the squad's in one
+	for k in CaptainSprite.PACKS:
+		var list: Array = CaptainSprite.PACKS[k]
+		_pack("captain_" + k, "res://people/captain/", out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in list)
+	for o in CaptainSprite.CREW_LOOKS:
+		_pack("moves_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.CREW_EXTRA)
+	# townsfolk clothing (12-29): one pack per wardrobe, all its looks together
+	for home in FolkLooks.WARDROBE:
+		var name: String = FolkLooks.WARDROBE[home]["pack"]
+		var pk := PCKPacker.new()
+		pk.pck_start(out.path_join("outfit_%s.pck" % name))
+		var n := 0
+		for o in FolkLooks.of_home(home):
+			n += _add(pk, "res://people/captain/%s/" % o, func(f: String): return f == "sprites.json" or f.get_slice("_8_", 0) in FolkLooks.BASE)
+		pk.flush()
+		print("OUTFITS PACKED " if n > 0 else "OUTFITS MISSING ", name, " ", n)
+		# and what each does in water, mud, cold, wind and rain: fetched when any of that comes near
+		for o in FolkLooks.of_home(home):
+			_pack(FolkLooks.moves_pack(o), "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and not f.get_slice("_8_", 0) in FolkLooks.BASE)
+	# leaning into a sandstorm and hunched in the rain: each of the squad
+	for o in CaptainSprite.CREW_LOOKS:
+		_pack("storm_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.STORM)
+	# the rover's close-up turns (12-24): only fetched when he zooms in on it
+	_pack("rover_hd", "res://pixel/ships/", out, func(f: String): return f.begins_with("burro_turns_hd_"))
+	# the Brask, while the Mule stands in for her (12-29): parked, flying and leaning pictures; her wreck stays in the game
+	_pack("ship_brask", "res://pixel/ships/", out, func(f: String): return f.begins_with("brask_fly_") or f.begins_with("brask_lean_") or f.begins_with("brask_landed_"))
+	# the camp kit (12-29): fetched a little after the start (V3Camp); its atlas, its list and its shadow cards
+	var cpk := PCKPacker.new()
+	cpk.pck_start(out.path_join("outfit_camp.pck"))
+	var cn := _add(cpk, "res://pixel/camp/", func(_f: String): return true) + _add(cpk, "res://pixel/camp/top/", func(_f: String): return true)
+	cpk.add_file("res://pixel/camp/camp_pieces.json", ProjectSettings.globalize_path("res://pixel/camp/camp_pieces.json"))
+	cpk.flush()
+	print("OUTFITS PACKED camp ", cn + 1)
+	quit()
+
+
+func _pack(name: String, dir: String, out: String, want: Callable) -> void:
+	var pk := PCKPacker.new()
+	var path := out.path_join("outfit_%s.pck" % name)
+	pk.pck_start(path)
+	var n := _add(pk, dir, want)
+	pk.flush()
+	print("OUTFITS PACKED " if n > 0 else "OUTFITS MISSING ", name, " ", n, " -> ", path)
+
+
+## the wanted sheets of a folder (imported pictures + their .import remaps); how many files went in
+func _add(pk: PCKPacker, dir: String, want: Callable) -> int:
+	var d := DirAccess.open(dir)
+	if d == null:
+		return 0
+	var n := 0
+	for f in d.get_files():
+		if want.call(f) and f == "sprites.json":
+			pk.add_file(dir + f, ProjectSettings.globalize_path(dir + f))
+			n += 1
+		if not want.call(f) or not f.ends_with(".png.import"):
+			continue
+		var cf := ConfigFile.new()
+		cf.load(dir + f)
+		var ctex := String(cf.get_value("remap", "path", ""))
+		if ctex == "":
+			continue
+		pk.add_file(dir + f, ProjectSettings.globalize_path(dir + f))
+		pk.add_file(ctex, ProjectSettings.globalize_path(ctex))
+		n += 2
+	return n
