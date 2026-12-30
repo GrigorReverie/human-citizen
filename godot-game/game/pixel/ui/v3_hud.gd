@@ -348,6 +348,8 @@ func footprints(with_small := true) -> Array:
 			out.append(["bar_" + String(k[0]), k[3]])
 		for k in foot.row:
 			out.append(["row_" + String(k[0]), k[3]])
+	if hstick_on and turret_stick():
+		out.append(["turret_stick", _turret_rect(hstick_o + _turret_off)])
 	return out
 
 
@@ -980,7 +982,35 @@ func turret_stick() -> bool:
 	return rv != null and bool(rv.get("aboard")) and bool(rv.get("turret_on")) and main.flight.phase != "air"
 
 
+const TURRET_R := 0.8                    # of the drive stick's radius
+var _turret_off := Vector2.ZERO          # the ring is drawn this far from where his thumb came down (clear of the buttons)
+
+
+func _turret_rect(o: Vector2) -> Rect2:
+	var R := stick_radius() * TURRET_R
+	return Rect2(o - Vector2(R, R), Vector2(R * 2.0, R * 2.0 + V3Style.pt(24)))      # its word under it
+
+
+## the ring keeps off the buttons and the screen's edge; the push still counts from where the thumb is
+func _turret_clear(p: Vector2) -> Vector2:
+	var R := stick_radius() * TURRET_R
+	var o := Vector2(minf(p.x, vsize().x - R - V3Style.pt(8)), p.y)
+	var prints := footprints()
+	for _i in 6:
+		var hit := false
+		for e in prints:
+			var q: Rect2 = e[1]
+			if _turret_rect(o).intersects(q):
+				o.y = q.position.y - R - V3Style.pt(28)
+				hit = true
+		if not hit:
+			break
+	return o - p
+
+
 func _start_hstick(i: int, p: Vector2) -> void:
+	hstick_on = false
+	_turret_off = _turret_clear(p) if turret_stick() else Vector2.ZERO
 	hstick_on = true
 	_hstick_finger = i
 	hstick_o = p
@@ -989,7 +1019,7 @@ func _start_hstick(i: int, p: Vector2) -> void:
 
 
 func _drag_hstick(p: Vector2) -> void:
-	var R := stick_radius()
+	var R := stick_radius() * (TURRET_R if turret_stick() else 1.0)
 	var d := p - hstick_o
 	if d.length() > R * 1.2:
 		hstick_o = p - d.normalized() * R * 1.2
@@ -1025,10 +1055,10 @@ func hold_hstick(v: Vector2) -> void:
 
 ## the turret's stick: the same ring as the drive stick, and while he pushes it a fine broken line on the land where it points
 func _draw_turret(c) -> void:
-	var R := stick_radius() * 0.8
+	var R := stick_radius() * TURRET_R
 	if not hstick_on:
 		return
-	var o := hstick_o
+	var o := hstick_o + _turret_off
 	c.draw_circle(o, R, Color(0.11, 0.125, 0.14, 0.34))
 	c.draw_arc(o, R, 0, TAU, 64, V3Style.a(V3Style.TEXT, 0.5), maxf(1.0, V3Style.pt(1.2)), true)
 	var kp := o + Vector2(hstick_raw.x, -hstick_raw.y) * R

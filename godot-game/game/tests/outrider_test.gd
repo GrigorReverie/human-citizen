@@ -105,6 +105,23 @@ func _process(_d) -> bool:
 				ok(rv._ping_t >= 0.0, "SCAN pings")
 				rv.next_tool()
 				ok(rv.light_on, "next tool: the light, on")
+				# the ring keeps off every button, wherever on the right his thumb lands
+				var hud = main.hud
+				var worst := ""
+				for gx in 6:
+					for gy in 12:
+						hud._start_hstick(77, hud.vsize() * Vector2(0.55 + 0.08 * gx, 0.3 + 0.06 * gy))
+						var tr := Rect2()
+						for e in hud.footprints():
+							if e[0] == "turret_stick":
+								tr = e[1]
+						for e in hud.footprints():
+							if e[0] != "turret_stick" and tr.intersects(e[1]):
+								worst = "%s at %d,%d" % [e[0], gx, gy]
+						if tr.size == Vector2.ZERO or tr.end.x > hud.vsize().x or tr.position.y < 0.0:
+							worst = "off the screen at %d,%d" % [gx, gy]
+				ok(worst == "" and hud.footprints().size() > 4, "the turret's ring never lies on a button (%s)" % worst)
+				hud._end_hstick()
 				rv.fire()
 				ok(not rv.light_on, "the button turns it off")
 				main._stick = Vector2.ZERO
