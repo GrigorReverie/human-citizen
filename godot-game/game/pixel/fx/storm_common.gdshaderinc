@@ -3,18 +3,21 @@
 // art pixel from the depth picture: no new art, no particles.
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
-uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D noise_tex : filter_linear, repeat_enable;
 #include "res://pixel/land.gdshaderinc"
 global uniform sampler2D hf_top;
 global uniform vec4 hf_rect;
 global uniform vec4 hf_z;
+#define SCENE_LAND(xz) land_h(xz)
+#include "res://pixel/fx/scene_point.gdshaderinc"
 global uniform vec4 wi_box;
 global uniform vec4 wi_t;
 
 uniform float st = 0.0;             // storm clock (s)
 uniform float front = -9999.0;      // world z the wall has reached
+uniform float aboard = 0.0;         // 1: the room he stands in is the ship
 uniform float amt = 0.0;            // 0..1 fades out as it passes
+uniform float pre = 0.0;            // the air browning everywhere before the wall is there
 uniform float windk = 0.0;          // sand running over the ground
 uniform float ext = 1.0;            // how thick (light .55, heavy 1, blackout 1.7)
 uniform float topm = 38.0;          // how high the wall stands (m)
@@ -60,7 +63,8 @@ float lee_at(vec2 xz, float g) {
 float allowed(vec3 p) {
 	float k = 1.0 - smoothstep(east.x, east.y, p.x);
 	if (p.x > wi_box.x - 0.35 && p.x < wi_box.z + 0.35 && p.z > wi_box.y - 0.35 && p.z < wi_box.w + 0.35) {
-		k *= 1.0 - wi_t.x;
+		// (the ship's box also holds bare pad round her hull: the storm goes on there)
+		k *= 1.0 - wi_t.x * (aboard > 0.5 ? smoothstep(0.35, 0.6, p.y - land(p.xz)) : 1.0);
 	}
 	return k * (1.0 - wi_t.y);
 }

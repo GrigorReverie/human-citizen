@@ -665,7 +665,7 @@ func _shared(delta: float) -> void:
 		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
 		gc.append(Vector4(c.r, c.g, c.b, l[3]))
 	_halos(gp, gc)
-	(_halo.material_override as ShaderMaterial).render_priority = 111 if storm != null and storm.hazy() else 0   # glows through dust, rain and fog
+	(_halo.material_override as ShaderMaterial).render_priority = 111 if storm != null and storm.hazy() and not in_cave_dark else 0   # glows through dust, rain and fog
 	while gp.size() < 16:
 		gp.append(Vector4.ZERO)
 		gc.append(Vector4.ZERO)
@@ -1636,6 +1636,10 @@ func _walk(delta: float) -> void:
 	var fdy := scatter.cave_floor_dy(captain.position.x, captain.position.z)
 	captain.position.y = gy + fdy             # (in water he stands on its bed; how deep he is drawn in it, wading, swimming
 	#                                            and mud are V3Surface's, asked by cs.drive for everyone alike)
+	if play != null and play.on("camp") and play.camp != null:
+		var tfl: float = play.camp.floor_y(captain.position)        # on the big tent's floor
+		if not is_nan(tfl):
+			captain.position.y = tfl
 	var dk := scatter.deck_y(captain.position.x, captain.position.z)
 	if not is_nan(dk) and dk > captain.position.y - 0.3:
 		captain.position.y = maxf(captain.position.y, dk)       # on the bridge's planks: dry feet
@@ -1791,22 +1795,29 @@ func walk_route(a: Vector3, b: Vector3) -> Array:
 
 
 func _solid(p: Vector3) -> bool:
-	if land.past_edge(p):
+	if rover and not rover.aboard and rover.has_method("blocks") and rover.blocks(p):
 		return true
-	if not scatter.cave_walkable(p.x, p.z):
+	return _solid_still(p)
+
+
+## all that stands where it is put (V3Walk remembers these answers; the rover it asks about fresh)
+func _solid_still(p: Vector3) -> bool:
+	if land.past_edge(p):
 		return true
 	for r in scatter.solids:
 		if r.has_point(Vector2(p.x, p.z)):
 			return true
-	if rover and not rover.aboard and rover.has_method("blocks") and rover.blocks(p):
-		return true
 	if play != null and play.props != null and play.props.blocks(p, "drive" if (rover != null and rover._checking) else "walk"):
 		return true                       # rocks, trunks and cacti (pixel/play/v3_props.gd)
-	var spots := [["brask_wreck", Vector3(ValleyMap.WRECK.x, 0, ValleyMap.WRECK.y)], ["brask_wreck", land.dune_wreck()]]
+	return _solid_shapes(p)
+
+
+## the things with an outline of their own: the cave's rock, the wrecks, the parked ship
+func _solid_shapes(p: Vector3) -> bool:
+	if ValleyMap.BUTTE.grow(4.0).has_point(Vector2(p.x, p.z)) and not scatter.cave_walkable(p.x, p.z):
+		return true
 	if _parked:
-		spots.append([sk.pic, _ship_at])
-	for sp in spots:
-		var zn := in_ship(p) if sp[0] == sk.pic else ""
+		var zn := in_ship(p)
 		if zn == "ramp" and not ramp_open:
 			return true                   # the ramp's up: her stern is shut
 		if zn != "" and not sk.rover_fits and rover != null and rover._checking:
@@ -1816,24 +1827,33 @@ func _solid(p: Vector3) -> bool:
 				return true               # her furniture and door frames
 			if _ramp_edge(p):
 				return true               # the ramp's raised side edges: a drop, not a slope to drive up
-			continue                      # up her ramp and in the hold: the hold's own walls are the hull round it
-		if not _hb.has(sp[0]):
-			var top: Dictionary = pieces.piece(sp[0]).get("top", {})
-			if top.is_empty():
-				continue
-			var tex: Texture2D = load(top["img"])
-			_hb[sp[0]] = [tex.get_image(), Vector2(top["size"][0], top["size"][1])]
-		var img: Image = _hb[sp[0]][0]
-		var sz: Vector2 = _hb[sp[0]][1]
-		var at: Vector3 = sp[1]
-		var u: float = (p.x - at.x) / sz.x + 0.5
-		var v: float = (p.z - at.z) / sz.y + 0.5
-		if u < 0.0 or v < 0.0 or u >= 1.0 or v >= 1.0:
-			continue
-		var c := img.get_pixel(int(u * img.get_width()), int(v * img.get_height()))
-		if c.a > 0.5 and c.g * 24.0 < 2.0:
+			# up her ramp and in the hold: the hold's own walls are the hull round it
+		elif _in_outline(sk.pic, p.x - _ship_at.x, p.z - _ship_at.z):
 			return true
-	return false
+	if _in_outline("brask_wreck", p.x - ValleyMap.WRECK.x, p.z - ValleyMap.WRECK.y):
+		return true
+	var dw: Vector3 = land.dune_wreck()
+	return _in_outline("brask_wreck", p.x - dw.x, p.z - dw.z)
+
+
+## is this point (from the middle of a ship's picture) under her body, below head height
+func _in_outline(pic: String, dx: float, dz: float) -> bool:
+	var e = _hb.get(pic)
+	if e == null:
+		var top: Dictionary = pieces.piece(pic).get("top", {})
+		if top.is_empty():
+			return false
+		var tex: Texture2D = load(top["img"])
+		e = [tex.get_image(), Vector2(top["size"][0], top["size"][1])]
+		_hb[pic] = e
+	var sz: Vector2 = e[1]
+	var u := dx / sz.x + 0.5
+	var v := dz / sz.y + 0.5
+	if u < 0.0 or v < 0.0 or u >= 1.0 or v >= 1.0:
+		return false
+	var img: Image = e[0]
+	var c := img.get_pixel(int(u * img.get_width()), int(v * img.get_height()))
+	return c.a > 0.5 and c.g * 24.0 < 2.0
 
 
 ## 12-29: does something on screen move fast enough that 20 pictures a second would show (over 12 art pixels a second)?
@@ -2700,7 +2720,7 @@ func _rover_extras(aboard: bool) -> Array:
 			"icon": "waypoint" if map_marker() == null else "map"})
 	if rover.seats[1] != "" or rover.camp:
 		out.append({"id": "r_scan", "label": "Scan", "icon": "ping", "off": rover._mast < 0.95})
-	if absf(rover.speed) < 0.5:
+	if absf(rover.speed) < 0.5 or aboard:                 # (12-30: also on the move, she pulls up and the squad sets up)
 		out.append({"id": "r_camp", "label": "Break camp" if rover.camp else "Set up camp", "icon": "camp"})
 	return out
 
@@ -3116,12 +3136,20 @@ func ui_tap(p: Vector2) -> void:
 	if who != "":
 		if hud.squad != null and hud.squad.live_tap_member(who, best):
 			return                               # picked: tap the land to send them, him to call them, hold for more
-		_crew_line(who, best)
+		_crew_talk(who, best)
 	else:
 		var lines := ["Pad fees went up again.", "You off the %s? Good-looking ship." % sk.title, "Cantina's open till the generator quits.",
 			"Don't camp in the wash after rain.", "Haulers don't come through like they used to.", "Water's sweet up by the forest.",
 			"Seen the crows over the north rim? Something's dead out there."]
 		hud.say(best, "", lines[(int(best.get_instance_id()) + Time.get_ticks_msec() / 4000) % lines.size()], 4.0)
+
+
+## a second tap on one of the squad: what do you need? (V3Asks; in a fight or far off just a line, as before)
+func _crew_talk(n: String, node: Node3D) -> void:
+	if play != null and play.on("asks") and play.asks.can_open() and not play.asks.crew_items(n).is_empty():
+		play.asks.show(n)
+	else:
+		_crew_line(n, node)
 
 
 func _crew_line(n: String, node: Node3D) -> void:
@@ -3236,6 +3264,8 @@ func ui_test_rows() -> Array:
 		if _you_open == "t_idea":
 			rows.append({"id": "t_idea=door", "label": "      Depot door", "value": "", "icon": ""})
 			rows.append({"id": "t_idea=pump", "label": "      Water pump", "value": "", "icon": ""})
+	if pl != null and pl.on("asks"):
+		rows.append({"id": "t_asks", "label": "Squad requests: start over", "value": "", "icon": "crew"})
 	if pl != null and pl.get("story") != null:
 		rows.append({"id": "t_skills", "label": "Your traits and skills", "value": "", "icon": "you"})
 		if _you_open == "t_skills":
@@ -3283,6 +3313,10 @@ func ui_device_press(id: String) -> void:
 	if id.begins_with("t_idea="):
 		play.note(play.press("idea_test:" + id.substr(7)))
 		_you_open = "w_test"
+		return
+	if id == "t_asks":
+		play.asks.load_state({})
+		hud.toast("Every errand, walk and favour is new again.", 3.0)
 		return
 	if id.begins_with("t_skill="):              # a tap = one better, from the best back to the least
 		var sk := id.substr(8)
@@ -3539,7 +3573,7 @@ const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medk
 	"rope_rig": "rope", "rope_take": "rope", "repair": "wrench", "clean": "clean", "ship_lights": "sun",
 	"kit_open": "cargo", "kit_move": "cargo", "kit_wear": "suit", "kit_strip": "suit", "kit_set": "suit", "kit_pack": "cargo",
 	"find": "search", "tool": "wrench", "tool_stop": "close", "look": "eye", "chalk": "chalk", "beacon": "beacon", "beacon_take": "beacon",
-	"talk": "talk", "ask": "more", "crew": "crew", "crew_all": "crew"}
+	"talk": "talk", "ask": "more", "crew": "crew", "crew_all": "crew", "asks": "talk"}
 
 
 func _icon_for(id: String, label := "") -> String:
@@ -3582,7 +3616,7 @@ func _group_of(id: String) -> String:
 		return "Body"
 	if head in ["scan_life", "scan_focus", "scan"]:
 		return "Scan"
-	if head in ["crew", "crew_all", "crew_form", "crew_careful"]:
+	if head in ["crew", "crew_all", "crew_form", "crew_careful", "asks"]:
 		return "Crew"
 	if head in ["tactic", "fire_rule"]:
 		return "Squad"

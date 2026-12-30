@@ -7,6 +7,7 @@ var f := 0
 var fails := 0
 var st
 var stage := 0
+var said := false
 var t0 := 0
 var homes := []
 var sight0 := 0.0
@@ -25,7 +26,7 @@ func _initialize() -> void:
 func folk_out() -> int:
 	var n := 0
 	for x in main.folk.folk:
-		if not x.has("bld") and not x.has("extra") and x["node"].visible:
+		if not x.has("bld") and not x.has("extra") and not x.has("stay") and x["node"].visible:
 			n += 1
 	return n
 
@@ -60,11 +61,13 @@ func _process(_d) -> bool:
 			stage = 1
 			t0 = f
 		1:
+			if st._arrive - st.t < 30.0:
+				said = said or toasts().contains("northwest")
 			if f - t0 == 45:
-				ok(toasts().contains("northwest"), "Ines calls it with the direction")
 				ok(st.here() < 0.01 and is_equal_approx(cb.range_k(), sight0), "nothing changes before the wall arrives")
 			if st.here() > 0.95:
-				ok(absf((f - t0) / 30.0 - 150.0 / 7.4) < 4.0, "the wall arrives when expected (%.0f s)" % ((f - t0) / 30.0))
+				ok(said, "Ines calls it with the direction, half a minute ahead")
+				ok(absf((f - t0) / 30.0 - V3Storm.AHEAD_ASK / 7.4) < 4.0, "the wall arrives when expected (%.0f s)" % ((f - t0) / 30.0))
 				ok(absf(28.0 * cb.range_k() / sight0 - 7.0) < 1.0, "a scout sees him from about 7 m (%.1f)" % (28.0 * cb.range_k() / sight0))
 				stage = 2
 				t0 = f
@@ -96,7 +99,7 @@ func _process(_d) -> bool:
 				var off := 0
 				for i in homes.size():
 					var x: Dictionary = main.folk.folk[i]
-					if x["role"] in ["loiter", "kneel"] and not x.has("extra") and (x["p"] as Vector2).distance_to(homes[i]) > 0.6:
+					if x["role"] in ["loiter", "kneel"] and not x.has("extra") and not x.has("stay") and (x["p"] as Vector2).distance_to(homes[i]) > 0.6:
 						off += 1
 				ok(off == 0, "everyone is back at their own spot (%d not)" % off)
 				ok(not st._dust.visible or st.laid > 0.0, "the storm pass is off once the sand has blown away")

@@ -1052,11 +1052,13 @@ func _draw_pill(c, b: Dictionary) -> void:
 	var down := _btn_down.has(b["id"])
 	var on: bool = b.get("on", false)
 	var off: bool = b.get("off", false)
-	V3Style.panel(c, r.grow(V3Style.pt(1)), Color(0, 0, 0, 0.22), Color(0, 0, 0, 0.0001), 15)
-	var fill := V3Style.a(V3Style.AMBER, 0.92) if on else V3Style.a(V3Style.GLASS if down else V3Style.SMOKE, 0.86)
-	V3Style.panel(c, r, fill, V3Style.a(V3Style.AMBER if (down or on) else V3Style.HAIRLINE, 0.95), 15)
+	# the flight pills (12-30 NOTE "all flight interfaces are too intrusive"): lighter glass, a fainter edge, a slimmer
+	# plate inside the same tap area
+	var pr := r.grow_individual(-V3Style.pt(4), -V3Style.pt(3), -V3Style.pt(4), -V3Style.pt(3))
+	var fill := V3Style.a(V3Style.AMBER, 0.85) if on else V3Style.a(V3Style.GLASS if down else V3Style.SMOKE, 0.5)
+	V3Style.panel(c, pr, fill, V3Style.a(V3Style.AMBER if (down or on) else V3Style.HAIRLINE, 0.55), 13)
 	var col := V3Style.SMOKE if on else (V3Style.DIM_TEXT if off else V3Style.TEXT)
-	V3Style.caps(c, Vector2(r.position.x, r.get_center().y + V3Style.pt(3.5)), String(b["label"]), 8.5, col, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
+	V3Style.caps(c, Vector2(r.position.x, r.get_center().y + V3Style.pt(3.5)), String(b["label"]), 8.5, V3Style.a(col, 0.85), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 600)
 
 
 # ------------------------------------------------------------------ hold ring + taps on the world
@@ -1754,8 +1756,8 @@ func _crew_mark_tap(key: String) -> bool:
 			break
 	if nd == null:
 		return false
-	if not squad.live_tap_member(n, nd) and main.has_method("_crew_line"):
-		main._crew_line(n, nd)
+	if not squad.live_tap_member(n, nd) and main.has_method("_crew_talk"):
+		main._crew_talk(n, nd)
 	return true
 
 
@@ -2137,7 +2139,9 @@ func _stack_tap(p: Vector2) -> void:
 
 ## what a tap on a mark does, on the land or as a row of the list
 func _mark_open(k: String) -> void:
-	if k.begins_with("idea_"):                      # one thing to do there: straight to it, no ring (V3Ideas)
+	if k.begins_with("idea_ask_"):                  # one of the squad is back with a question (V3Asks)
+		main._play_press("asks:" + k.substr(9))
+	elif k.begins_with("idea_"):                      # one thing to do there: straight to it, no ring (V3Ideas)
 		main._play_press("idea:" + k.substr(5))
 	elif not _ship_mark_tap(k) and not _crew_mark_tap(k):
 		open_ring("m:" + k)

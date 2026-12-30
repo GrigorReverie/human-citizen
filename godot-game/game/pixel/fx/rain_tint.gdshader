@@ -9,7 +9,7 @@ void vertex() {
 
 void fragment() {
 	vec3 pv;
-	vec3 p = world_at(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, pv);
+	vec3 p = scene_point(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, pv);
 	float al = allowed(p);
 	float h0 = max(p.y - land(p.xz), 0.0);
 	float ground = 1.0 - smoothstep(0.2, 0.6, h0);

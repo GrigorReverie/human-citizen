@@ -30,13 +30,13 @@ const ROE_NAME := {"hold": "HOLD FIRE", "return": "RETURN FIRE", "will": "AT WIL
 ## Grigor NOTE 12-26: "I want to always have the option to say to my squad mates to hold position and resume
 ## following": every set starts ON ME (slot 0) and HOLD (slot 1).
 const SHOUT_SETS := {
-	"explore": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold here."], ["scan", "SCAN HERE", "Kaia, scan here."], ["onguard", "ON GUARD", "On guard!"]],
+	"explore": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold here."], ["scan", "SCAN HERE", "Kaia, scan here."], ["onguard", "ON GUARD", "On guard!"], ["ask", "ASK", ""]],
 	# Grigor 12-26 combat tidy (layout A): the fight's tactics live here now, not as separate buttons
 	"fight": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold there!"], ["target", "ATTACK", "On my target!"], ["flank", "FLANK", "Flank them!"], ["suppress", "SUPPRESS", "Suppress!"]],
 	"ride": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold here."], ["mount", "MOUNT UP", "Mount up!"], ["load", "LOAD UP", "Load up!"], ["guard", "GUARD IT", "Guard her."]],
 	"hurt": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold there!"], ["medic", "MEDIC", "Medic!"], ["cover", "COVER US", "Cover us!"]],
 	# by the parked Brask (Grigor 12-24 05:23Z): walk them aboard up the ramp, or bring them down it
-	"ship": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold here."], ["board", "BOARD", "All aboard!"], ["spread", "SPREAD OUT", "Spread out!"]],
+	"ship": [["onme", "ON ME", "On me!"], ["hold", "HOLD", "Hold here."], ["board", "BOARD", "All aboard!"], ["spread", "SPREAD OUT", "Spread out!"], ["ask", "ASK", ""]],
 	"shipin": [["onme", "ON ME", "On me!"], ["hold", "STAY ABOARD", "Stay aboard."], ["disembark", "DISEMBARK", "Everyone out!"], ["spread", "SPREAD OUT", "Spread out!"]],
 }
 var SHOUTS: Array = SHOUT_SETS["explore"]
@@ -725,6 +725,9 @@ func shout_release(p: Vector2) -> void:
 
 
 func do_shout(id: String) -> String:
+	if id == "ask":                            # everything that isn't an order for a fight (V3Asks)
+		hud.main._play_press("asks")
+		return ""
 	var cr = crew()
 	var cb = combat()
 	var pl = hud.main.play

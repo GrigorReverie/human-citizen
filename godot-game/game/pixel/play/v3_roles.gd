@@ -300,7 +300,7 @@ func goal(n: String) -> Variant:
 			return t["at"] if t.get("stage", "") == "go" else main.captain.global_position
 		"check":
 			return _rover_door(n)
-		"do", "dress", "idea":
+		"do", "dress", "idea", "ask":
 			return t["at"]
 	return null
 
@@ -308,6 +308,8 @@ func goal(n: String) -> Variant:
 ## the speed limit a task puts on them (carrying someone: a heavy walk), 0 = none
 func pace_limit(n: String) -> float:
 	var t: Dictionary = task.get(n, {})
+	if t.get("kind", "") == "ask" and (t["who"] == "ask_lead" or _dist(n) < 12.0):
+		return 3.0 if t["who"] == "ask_lead" else 2.3      # an errand starts and ends at a walk; leading, he has to keep up
 	return CARRY_SPEED if t.get("kind", "") == "carry" and t.get("stage", "") == "carry" else 0.0
 
 
@@ -737,6 +739,10 @@ static func next_look(cur: String, want: String) -> String:
 ## skills"): on their ring in the live view and on their row in the device's crew page. [label, press id, main]
 func items_for(n: String) -> Array:
 	var out: Array = play.ideas.crew_items(n) if play.ideas != null and play.on("ideas") else []
+	var asks: Array = play.asks.crew_items(n) if play.asks != null and play.on("asks") else []
+	if not asks.is_empty() and asks[0][2]:
+		out.append_array(asks)                # they are waiting for his answer: first
+		asks = []
 	var fight: bool = play.combat != null and play.combat.in_fight()
 	# medics: Sefu (full), Mira (first aid, while she has her med pouch)
 	if skill(n, "medic") > 0.0:
@@ -762,6 +768,7 @@ func items_for(n: String) -> Array:
 		out.append(["SURVEY THAT WAY", "role_survey", false])
 	if n == "Rook" and can_fetch_rover():
 		out.append(["BRING THE ROVER", "role_rover", true])
+	out.append_array(asks)                    # after what only they can do
 	return out
 
 
