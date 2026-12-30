@@ -1699,7 +1699,7 @@ func _draw_ring(c) -> void:
 		c.draw_circle(p + Vector2(0, V3Style.pt(1.5)), r + V3Style.pt(1), Color(0, 0, 0, 0.3 * al))
 		c.draw_circle(p, r, V3Style.a(V3Style.AMBER if amber else V3Style.SMOKE, 0.94 * al))
 		c.draw_arc(p, r, 0, TAU, 40, V3Style.a(V3Style.AMBER if amber else V3Style.HAIRLINE, al), maxf(1.0, V3Style.pt(1)), true)
-		V3Style.icon(c, it.get("icon", "more"), p, 16, V3Style.a(V3Style.SMOKE if amber else V3Style.TEXT, al))
+		V3Style.icon(c, it.get("icon", "more"), p, 16, V3Style.a(V3Style.SMOKE if amber else V3Style.TEXT, al * (0.45 if it.get("dim", false) else 1.0)))      # dim: not here (a tap says where)
 		# Grigor NOTE 12-26 05:04Z (the wreck hatch ring): "The full text isn't readable for the options". The words sat
 		# across the lower half of the button and spilled past its edge (dark letters off the amber disc, lost on the
 		# ground). Now the button carries only its icon and the words get their own small dark plate just outside it,

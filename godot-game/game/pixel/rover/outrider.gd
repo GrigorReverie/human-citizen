@@ -111,7 +111,31 @@ func _ready() -> void:
 
 
 # ------------------------------------------------------------------ paint
-## put one of his paints on her. False when it isn't his
+## Where she can be painted (Grigor 12-30: "only able to be applied when near a garage"): x, z on the land, and how near she
+## has to stand (m). A new town's garage is one more line. Later also inside the Brask, with a way to configure her (his words, 12-30)
+const GARAGES := [{"name": "Kofi's garage", "where": "at the north-east end of Halden", "at": Vector2(157.0, -35.0), "r": 22.0}]
+
+
+## the garage she is parked at, {} when none
+func garage() -> Dictionary:
+	if aboard or auto_to != null or absf(speed) > 0.2 or main.get("_rover_hold") != null:
+		return {}
+	for g in GARAGES:
+		if Vector2(position.x, position.z).distance_to(g["at"]) < g["r"]:
+			return g
+	return {}
+
+
+func garage_hint() -> String:
+	var here := Vector2(position.x, position.z)
+	var best: Dictionary = GARAGES[0]
+	for g in GARAGES:
+		if here.distance_to(g["at"]) < here.distance_to(best["at"]):
+			best = g
+	return "Paint goes on at a garage. Park her by %s, %s." % [best["name"], best["where"]]
+
+
+## put one of his paints on her. False when it isn't his (the garage is the button's business: valley_main r_paint)
 func set_paint(id: String) -> bool:
 	if not paints.has(id):
 		return false

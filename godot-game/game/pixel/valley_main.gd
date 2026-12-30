@@ -2858,7 +2858,7 @@ func _rover_ring() -> Array:
 	if play and play.get("roles") != null and play.roles.can_check_rover():
 		items.append({"id": "r_check", "label": "Rook: check her", "icon": "wrench"})
 	if rover is OutriderRover and not rover.aboard and _near_rover():
-		items.append({"id": "r_paint", "label": "Paint", "icon": "paint"})
+		items.append({"id": "r_paint", "label": "Paint", "icon": "paint", "dim": rover.garage().is_empty()})
 	if rover.aboard:
 		# at the wheel the buttons by his thumb already have some of these: the ring holds the rest (hold-button rule)
 		var shown := ui_actions().map(func(a): return String(a["id"]))
@@ -2958,10 +2958,15 @@ func ui_press(id: String) -> void:
 		_play_press(id.substr(2))
 		return
 	if id == "r_paint":
-		hud.open_stack("%s paint" % rover.title, rover.paint_rows())
+		if rover.garage().is_empty():
+			hud.toast(rover.garage_hint(), 5.0)
+		else:
+			hud.open_stack("%s paint" % rover.title, rover.paint_rows())
 		return
 	if id.begins_with("r_paint:"):
-		if not rover.set_paint(id.substr(8)):
+		if rover.garage().is_empty():
+			hud.toast(rover.garage_hint(), 5.0)
+		elif not rover.set_paint(id.substr(8)):
 			hud.toast("You don't have that paint yet.")
 		return
 	if id.begins_with("sq:team:") and hud.squad != null:

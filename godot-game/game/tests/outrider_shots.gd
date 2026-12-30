@@ -93,6 +93,27 @@ func _process(_d) -> bool:
 			if f == 405:
 				snap("list")
 				quit()
+		"garage":                                           # by Kofi's garage: the ring and the list; then the ring out on the land
+			if f == 60:
+				main.captain.position = rv.position + Vector3(3.6, 0, 3.6)
+			if f in [75, 165]:
+				main.hud.open_ring("rover")
+			if f == 90:
+				snap("ring")
+				main.hud.close_ring()
+				rv.set_paint("sand")
+			if f == 135:
+				snap("sand")
+				rv.position += Vector3(-40, 0, 14)
+				rv.position.y = main.ground.height_at(rv.position.x, rv.position.z)
+				main.captain.position = rv.position + Vector3(3.6, 0, 3.6)
+			if f == 180:
+				snap("away")
+				main.hud.close_ring()
+				main.ui_press("r_paint")
+			if f == 225:
+				snap("told")
+				quit()
 		"stance":                                           # tall, then low, on the same spot
 			if f == 60:
 				rv.get_in(true)

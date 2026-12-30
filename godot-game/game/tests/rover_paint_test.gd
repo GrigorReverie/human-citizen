@@ -13,7 +13,7 @@ func ok(c: bool, what: String) -> void:
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "16.5", "time_run": "0", "at": "-67,61", "rover_at": "-70,58", "rover_h": "2.6"})
+	main.set_meta("opts", {"t": "16.5", "time_run": "0", "at": "153,-23", "rover_at": "150,-26", "rover_h": "2.6"})
 	root.add_child(main)
 
 func ring() -> bool:
@@ -32,6 +32,14 @@ func _process(_d) -> bool:
 	if f == 40:
 		ok(rv.paint == "factory" and rv.sprite._pk[0] == 0.0, "a new game: factory paint")
 		ok(ring(), "parked, him beside her: Paint in her ring")
+		var gp: Vector3 = rv.position
+		ok(not rv.garage().is_empty(), "parked by Kofi's garage")
+		rv.position = Vector3(-70, gp.y, 58)
+		main.ui_press("r_paint")
+		ok(not main.hud.stack_open and main.hud._toasts.any(func(e): return String(e[0]).contains("Kofi's garage")), "out on the land: no list, told where the garage is")
+		main.ui_press("r_paint:sand")
+		ok(rv.paint == "factory", "and nothing goes on out there")
+		rv.position = gp
 		main.ui_press("r_paint")
 		ok(main.hud.stack_open and main.hud.stack_rows.size() == 5, "five paints on the list")
 		ok(main.hud.stack_rows.filter(func(r): return r["locked"]).size() == 3, "three of them locked")
