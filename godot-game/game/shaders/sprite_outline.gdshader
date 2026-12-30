@@ -6,7 +6,7 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, blen
 
 uniform sampler2D col : source_color, filter_nearest, repeat_disable;
 uniform vec4 frame = vec4(0.0, 0.0, 1.0, 1.0);
-uniform vec4 line : source_color = vec4(1.0, 0.93, 0.80, 1.0);
+uniform vec4 line : source_color = vec4(1.0, 0.86, 0.66, 1.0);
 uniform float strength = 0.0;
 uniform float push = 0.7;
 uniform float body = 0.0;          // how much of himself shows through the dust again, inside the line
