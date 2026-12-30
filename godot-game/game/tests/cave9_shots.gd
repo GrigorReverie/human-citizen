@@ -17,6 +17,8 @@ var S := [
 	["hidden", -8.4, 41.3, 0.0, 1.0, 20, ""],
 	["hidden_open", -8.4, 41.3, 0.0, 1.0, 18, "open"],
 	["way_out", 0.4, 12.0, 0.1, -1.0, 24, ""],
+	["note", 1.0, 7.0, 0.3, 1.0, 14, ""],                    # where Grigor stood, 12-30 (the entrance tunnel, night)
+	["note_dark", 1.0, 7.0, 0.3, 1.0, 14, "off"],
 	["alcove", -14.9, 19.3, -1.0, 0.0, 18, ""],
 ]
 var out := "/tmp/c9"
@@ -24,7 +26,7 @@ var o := {"save": "0", "t": "14", "time_run": "0", "at": "430.6,-63", "zoom": "2
 var main
 var i := 0
 var f := 0
-const WAIT := 95
+const WAIT := 150          # (his eyes take 3 s to get used to the dark)
 
 
 func _initialize() -> void:

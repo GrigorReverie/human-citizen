@@ -449,6 +449,8 @@ func brush_hide(p: Vector2, st: int) -> float:
 	for e in near(p, 2.0):
 		if float(e["hide"]) > 0.0 and not flat.has(e["fkey"]) and p.distance_to(e["pos"]) < 1.3:
 			best = maxf(best, float(e["hide"]))
+	if main != null and main.get("grass") != null and main.grass.tall_at(p) > 0.45:      # crouched in the long grass
+		best = maxf(best, 0.45)
 	return best * (1.0 if st > 0 else 0.35)
 
 

@@ -33,7 +33,7 @@ const GEAR_MIN := 4.0           # m: the gear only moves above this; with the ge
 const ALIGN_ALT := 30.0         # m: gear down below, up above (AUTO)
 var _gear_up := false
 # Grigor 12-22 23:00Z: "I want to say we take off, gear up and so on ... Like it was in V1". STEPS (default): aboard,
-# he calls each step himself: ENGINES ON, LIFT OFF, GEAR UP / GEAR DOWN, LAND, then GET OUT. Nothing automatic:
+# he calls each step himself: ENGINES ON, LIFT OFF, GEAR UP / GEAR DOWN, LAND, then LEAVE SEAT and walk out. Nothing automatic:
 # landing with the gear up is his call (Ines warns; the belly scrapes). Link steps=0 = the old automatic flow (tests).
 var steps := true
 var aboard_parked := false      # he is in the Brask on the ground (steps): the step bar shows
@@ -61,6 +61,8 @@ var hud: CanvasLayer                 # the V3 interface (pixel/ui/v3_hud.gd)
 var ctl: V3Controls                  # stick or tap-to-go, altitude buttons or slider (Grigor 12-20 19:59Z)
 var fly_zoom := 1.0                  # pinch in flight (Grigor 12-20 21:35Z "zoom in and out when I fly too"): x on the flight view
 const FLY_ZOOM_MIN := 0.3
+const HOVER_GEAR_DOWN := 0.75             # x hover top speed with her legs down (Mule 30 m/s, Brask 45)
+const HOVER_GEAR_UP := 1.6                # legs up (Mule 64 m/s, Brask 96)
 const FLY_TOP := 230.0                     # m/s, FLIGHT top speed (Grigor 12-25 23:37Z; was 140)
 const FLY_CEIL := 1200.0                   # m over the ground in FLIGHT (was 400 for both)
 const HOVER_CEIL := 400.0
@@ -89,6 +91,8 @@ var _cloud_off := Vector2.ZERO
 var _sun_last := Vector3.ZERO
 var _pieces_mats: Array = []
 var walk_in: Node = null
+var plants: PlantField = null  # who pushes which plants aside (pixel/plants/plant_field.gd)
+var grass: LongGrass = null    # the long grass round the view (pixel/plants/grass.gd)
 var trail: TrailMap = null     # tracks + run-over plants (pixel/trail_map.gd)
 var _foot_d := 0.0
 var _foot_side := 1.0
@@ -196,6 +200,15 @@ func _ready() -> void:
 	trail = TrailMap.new()
 	trail.name = "Trail"
 	add_child(trail)
+	# plants give way to everyone and swing back; long grass that stands (12-30; link bend=0 / grass=0 off)
+	plants = PlantField.new()
+	plants.on = opts.get("bend", "1") != "0"
+	add_child(plants)
+	trail.plants = plants
+	if opts.get("grass", "1") != "0" and pieces.lib["atlases"].has("blender"):
+		grass = LongGrass.new()
+		add_child(grass)
+		grass.setup(pieces.lib)
 	cs = CaptainSprite.new()
 	captain.add_child(cs)
 	cs.camera = rig.camera
@@ -276,6 +289,9 @@ func _ready() -> void:
 		add_child(folk)
 		folk.setup(self)
 	_pieces_mats = pieces.materials() + ground.materials()
+	if grass != null:
+		_pieces_mats.append(grass.mat)
+		grass.mat.set_shader_parameter("hmap", ground.tex_h)
 	hour = float(opts.get("t", "19.2"))
 	time_run = opts.get("time_run", "1") != "0"
 	_make_fx()
@@ -434,6 +450,18 @@ func _stream() -> void:
 		(pieces.mats["town"] as ShaderMaterial).set_shader_parameter("true_depth", 0.0 if opts.get("tdepth", "1") == "0" else 1.0)
 	RenderingServer.global_shader_parameter_set("px_focus", Vector4(fc.x, ground.height_at(fc.x, fc.y), fc.y, float(opts.get("fread", "1"))))
 	ground.follow(fc, view)
+	if grass != null:
+		var gs: Vector2 = pixel.low_size() if pixel != null else Vector2(9, 16)
+		grass.follow(fc, view, float(gs.x) / maxf(gs.y, 1.0), walk_in != null and walk_in.cave_fade() > 0.6)
+		# none grows up through the parked ship, the rover or the squad's camp
+		var clear := [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+		if _parked:
+			clear[0] = Vector4(_ship_at.x, _ship_at.z, sk.half.size.y * 0.62, 0.0)
+		if rover != null:
+			clear[1] = Vector4(rover.position.x, rover.position.z, 1.5, 0.0)
+		if play != null and play.get("camp") != null and String(play.camp.phase) in ["up", "set", "down"]:
+			clear[2] = Vector4(play.camp.fire.x, play.camp.fire.y, 7.5, 0.0)
+		grass.mat.set_shader_parameter("clear_at", clear)
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	pieces.stream(fc, reach, get_process_delta_time())
 	land.stream(fc, reach)
@@ -621,7 +649,7 @@ func _halos(gp: Array, gc: Array) -> void:
 	for i in gp.size():
 		var c: Vector4 = gc[i]
 		var p: Vector4 = gp[i]
-		if c.x + c.y + c.z < 0.05:
+		if c.x + c.y + c.z < 0.05 or c.w < 0.0:          # (flicker below 0: light with no lamp to see, as daylight in the cave)
 			continue
 		var size := clampf(p.w * 0.32, 1.2, 6.0)
 		mm2.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(size, size, size)), Vector3(p.x, p.y, p.z)))
@@ -676,7 +704,6 @@ func _shared(delta: float) -> void:
 	if storm != null:
 		wind.z = maxf(wind.z, 1.15 * storm.wind_here())
 	var push := []
-	push.append(Vector4(captain.global_position.x, captain.global_position.z, 1.6, 0.6))
 	if ship and not _parked:
 		var alt := flight.alt
 		var r := clampf(40.0 - alt * 0.5, 0.0, 40.0)
@@ -1011,15 +1038,17 @@ func _gear_and_pods(dt: float) -> void:
 		return
 	if not _landing and not steps:
 		_gear_up = flight.alt >= ALIGN_ALT or (_gear_up and flight.alt >= GEAR_MIN)
-	if steps and not _gear_up and not _gear_nag and core.speed() > 45.0:
+	if steps and not _gear_up and not _gear_nag and core.mode == "hover" and core.speed() > core.htop() * 0.9 and flight.alt >= GEAR_MIN:
 		_gear_nag = true
-		hud.say(ship, "Ines", "Gear's still down, Captain. She's dragging her legs.", 4.0)
+		hud.say(ship, "Ines", "Gear's still down, Captain. Fold her legs and she'll go faster.", 4.0)
 	var goal := 1.0 if _gear_up else 0.0
 	if opts.get("gear", "1") == "0":
 		goal = 0.0
 	if goal > ship.gear and flight.alt < GEAR_MIN - 0.01:
 		goal = ship.gear
 	ship.gear = move_toward(ship.gear, goal, dt / GEAR_TIME)
+	# Grigor NOTE 12-30 r1798609847216: in HOVER, legs down she stays careful, legs up she can go much faster
+	core.hover_scale = lerpf(HOVER_GEAR_DOWN, HOVER_GEAR_UP, ship.gear)
 	ship.set_tilt_goal(core.pods())
 
 
@@ -1405,7 +1434,7 @@ func _touch_down(gy: float) -> void:
 		play.note("Belly landing: the gear was up. Hull plating scraped.")
 		hud.toast("BELLY LANDING: the gear was up. Hull scraped.", 3.5)
 	if steps:
-		# he stays in his seat: LIFT OFF again, or GET OUT (the ramp comes down)
+		# he stays in his seat: LIFT OFF again, or LEAVE SEAT (the ramp stays as it is)
 		aboard_parked = true
 		engines_on = true
 		_sit()
@@ -2157,6 +2186,51 @@ func walk_to_spot(at: Vector3, outside: bool) -> Array:
 	return out
 
 
+func _deck_clear(a: Vector3, b: Vector3) -> bool:
+	var n := maxi(1, ceili(Vector2(b.x - a.x, b.z - a.z).length() / 0.1))
+	for i in range(1, n + 1):
+		if _solid(a.lerp(b, float(i) / n)):
+			return false
+	return true
+
+
+## a tap on the screen while he stands inside her (V3Controls.goto_screen asks first; true = handled here). A tap on
+## her deck means the deck, not the ground under it; a tap on the land outside walks him down her aisle and the ramp, then
+## on to the spot. Her walls and hull = no walk out by mistake
+func ship_tap(sp: Vector2) -> bool:
+	if sk.seat == null or not _parked or not captain.visible or auto_busy() or not in_ship(captain.position) in ["hold", "cabin"]:
+		return false
+	var o: Vector3 = rig.camera.project_ray_origin(sp)
+	var d: Vector3 = rig.camera.project_ray_normal(sp)
+	if d.y > -0.05:
+		return false
+	var deck := o + d * ((_ship_at.y + sk.floor_y - o.y) / d.y)
+	if in_ship(deck) in ["hold", "cabin"]:
+		# (her aisle is narrower than the way-finder's half-metre cells can tell: her own rooms, her own way)
+		var at := Vector3(deck.x - _ship_at.x, 0, deck.z - _ship_at.z)
+		if _deck_clear(captain.position, deck):
+			walk_steps([{"k": "walk", "to": deck, "spd": 2.3}], "Walking")
+		else:
+			if _solid(deck):
+				at.z = -0.68 if at.x > 2.0 else 0.0          # on a seat, a bunk, the crates: as near as her aisle goes
+			walk_steps(walk_to_spot(at, false), "Walking")
+		return true
+	var out = ctl.ground_hit(sp)
+	if out == null or in_ship(out) in ["hold", "cabin"] or _solid(out) or _solid(deck):
+		return true
+	if not ramp_open:
+		hud.toast("The ramp is moving." if _ramp_move > 0.0 else "The ramp is up. RAMP DOWN opens the way out.", 3.0)
+		return true
+	var st := walk_to_spot(sk.ramp_top, false)
+	st.append({"k": "walk", "to": _ship_at + sk.foot, "spd": 2.3})
+	st.append({"k": "call", "fn": func():
+		_auto.clear()
+		if out.distance_to(captain.position) > 1.0 and in_ship(out) == "":
+			ctl.goto = out})
+	walk_steps(st, "Walking out")
+	return true
+
+
 func walk_steps(st: Array, what: String) -> void:
 	if auto_busy():
 		return
@@ -2349,10 +2423,12 @@ func hud_say(t: String) -> void:
 func _trail_step() -> void:
 	var p := captain.global_position
 	trail.follow(Vector2(p.x, p.z))
+	plants.follow(Vector2(p.x, p.z))
 	if not captain.visible or not _parked or (walk_in != null and walk_in.cur >= 0) \
 			or p.y > ground.height_at(p.x, p.z) + 0.3 or in_ship(p) != "":    # climbing, ramp, hold: no prints in the air
 		_foot_last = Vector3.INF
 		return
+	plants.walker("him", Vector2(p.x, p.z), 0.95, 1.1)
 	if _foot_last == Vector3.INF:
 		_foot_last = p
 		return
@@ -2475,7 +2551,7 @@ func _torch() -> void:
 	# top (the roof over him), so every floor point was "behind rock". Underground the torch casts no buffer shadows.
 	t.shadows = not in_cave_dark
 	if in_cave_dark:
-		t.power = 2.2
+		t.power = 2.2 * (1.0 + 0.5 * float(night))          # (the night's colours darken the cave's picture too)
 		t.reach = 18.0
 	if play != null and play.cave != null:
 		var ck: float = play.cave.torch_k()          # the torch's cell running down (pixel/play/v3_cave_deep.gd)
@@ -2573,8 +2649,10 @@ func ui_actions() -> Array:
 		out.append({"id": "step_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else ("Ramp up" if ramp_open else "Ramp down"),
 			"icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
 		if sk.seat != null:
-			out.append({"id": "step_stand", "label": "Stand up", "icon": "up"})
-		out.append({"id": "step_out", "label": "Get out", "icon": "exit"})
+			# (Grigor 12-30: "I want leave seat instead. And that should not trigger the ramp to lower")
+			out.append({"id": "step_stand", "label": "Leave seat", "icon": "exit"})
+		else:
+			out.append({"id": "step_out", "label": "Get out", "icon": "exit"})
 		return out
 	if rover and rover.aboard:
 		out.append({"id": "r_out", "label": "Get out", "icon": "exit", "main": true})
@@ -2596,6 +2674,9 @@ func ui_actions() -> Array:
 	var ship_first: bool = ns and (not nr or _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) - sk.near * 0.62 < _cap2().distance_to(Vector2(rover.position.x, rover.position.z)))
 	if ns and ship_first:
 		out.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
+	# on his feet inside her with the ramp up: the way out is his to open, from any room
+	if steps and sk.seat != null and captain.visible and (not ramp_open or _ramp_move > 0.0) and in_ship(captain.position) in ["hold", "cabin"]:
+		out.append({"id": "ship_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else "Ramp down", "icon": "down", "off": _ramp_move > 0.0})
 	if nr:
 		out.append({"id": "r_drive", "label": "Drive", "icon": "drive", "main": not ship_first})
 		out.append_array(_rover_extras(false))

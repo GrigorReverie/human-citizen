@@ -66,8 +66,8 @@ func _process(_d) -> bool:
 		0:
 			var bytes := 0
 			var lost := []
-			for j in V3Sound.files():
-				var p := "%s%s_%d.res" % [V3Sound.DIR, j[0], j[1]]
+			for j in V3Sound.files() + V3Sound.files(true):
+				var p := V3Sound.path_of(j[0], j[1])
 				if not ResourceLoader.exists(p):
 					lost.append(p)
 					continue
@@ -76,7 +76,8 @@ func _process(_d) -> bool:
 				if V3Sound.LOOPS.has(j[0]) and s.loop_mode != AudioStreamWAV.LOOP_FORWARD:
 					lost.append(p + " does not loop")
 			ok(lost.is_empty(), "every Version 3 sound has its file %s" % str(lost))
-			ok(bytes < 700 * 1024, "they are small (%d KB)" % (bytes / 1024))
+			ok(bytes < 2800 * 1024, "they are small (%d KB)" % (bytes / 1024))
+			ok(life.rich, "the recordings are in")
 			ok(snd._queue.is_empty(), "all sounds are in memory (%d left)" % snd._queue.size())
 			ok(AudioServer.bus_count == 1 and AudioServer.get_bus_effect_count(0) == 0, "one plain bus: the web build stays audible")
 			next()
@@ -115,7 +116,10 @@ func _process(_d) -> bool:
 			if at == 1:
 				go(104, -10)
 			if at == 30 * 40:
-				ok(n("sign") + n("awning") + n("bench") >= 3, "Halden lives: signs, awnings, benches (%s)" % str(snd.heard))
+				ok(n("work") + n("hinge") + n("dishes") + n("crate") >= 3, "Halden lives: people at work, dishes, a sign (%s)" % str(snd.heard))
+				ok(n("gust") >= 1, "gusts pass (%d)" % n("gust"))
+				ok(peak["flap"] > 0.1, "the stalls' cloth moves (%.2f)" % peak["flap"])
+				ok(peak["hum_box"] + peak["trickle"] + peak["genset"] > 0.2, "machines and the tap are heard from where they stand")
 				ok(peak["murmur"] > 0.1, "people murmur (%.2f)" % peak["murmur"])
 				ok(peak["leaves"] < 0.05, "no forest in town")
 				next()
@@ -133,6 +137,8 @@ func _process(_d) -> bool:
 				var c: float = life.pan_of(main.captain.position * 2.0 - q)
 				ok(a > 0.2 and c < -0.2, "left and right (%.2f / %.2f)" % [a, c])
 				go(700, zc - 80)
+			if at == 91:
+				ok(bed("river_far") > 0.2 and life.loops["river_far"]["pos"] != life.loops["river"]["pos"], "its rush comes from further down (%.2f)" % bed("river_far"))
 			if at == 260:
 				ok(bed("river") < 0.02, "and is gone 80 m away (%.2f)" % bed("river"))
 				var cs = main.cs
@@ -148,7 +154,7 @@ func _process(_d) -> bool:
 				go(1500, 20)
 			if at == 30 * 40:
 				ok(peak["leaves"] > 0.25, "leaves move (%.2f)" % peak["leaves"])
-				ok(n("tree_creak") >= 1, "a trunk creaks now and then (%d)" % n("tree_creak"))
+				ok(n("timber") >= 1 and n("rustle") >= 2, "a trunk creaks and crowns rustle now and then (%s)" % str(snd.heard))
 				var fr := ValleyScatter.camp_fire()
 				go(fr.x + 3, fr.y + 3)
 			if at == 30 * 43:
@@ -166,7 +172,7 @@ func _process(_d) -> bool:
 			if at > 40 and at < 130:
 				rv.speed = 8.0
 			if at == 129:
-				ok(n("rover_on") == 1 and peak["rover_drive"] > 0.3, "she starts and pulls (%.2f)" % peak["rover_drive"])
+				ok(n("rover_on") == 1 and maxf(peak["rover_drive"], peak["rover_pull"]) > 0.3, "she starts and pulls (%.2f / %.2f)" % [peak["rover_drive"], peak["rover_pull"]])
 				ok(maxf(peak["tyres_soft"], maxf(peak["tyres_hard"], peak["tyres_wet"])) > 0.3, "tyres roll on what is under them")
 				main.ui_press("r_horn")
 				ok(n("rover_horn") == 1, "the horn")
@@ -209,8 +215,15 @@ func _process(_d) -> bool:
 				ok(us < 400, "cheap: %d microseconds a frame" % us)
 				snd.heard = {}
 				life.step(main.cs, main.captain.position, true, false, Color(0, 0, 0, 0), {})
-				ok(n("step_cave") == 1, "steps ring in it")
+				ok(n("step_cave") + n("step_deep") == 1, "steps ring in it")
 				var busy: int = life.get_children().filter(func(p): return p.playing).size() + snd._pool.filter(func(p): return p.playing).size()
+				var last := -1
+				var twice := 0
+				for i in 30:
+					life.ground_step(main.cs, main.captain.position, &"gravel", false, false, true)
+					twice += 1 if int(life._lastv["st_gravel"]) == last else 0
+					last = int(life._lastv["st_gravel"])
+				ok(n("st_gravel") == 30 and twice == 0, "thirty steps, never the same one twice in a row")
 				ok(busy < 24, "few enough voices for a phone (%d)" % busy)
 				print("v3 sound: ", "ALL OK" if fails == 0 else "%d FAILED" % fails)
 				quit(1 if fails else 0)

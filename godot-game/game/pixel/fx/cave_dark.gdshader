@@ -1,6 +1,9 @@
 // The dark in Lowhollow (cave round 9): what he cannot see from where he stands is black. One full-screen pass over the
-// finished picture, like the storm's tint: each art pixel's place comes from the depth picture, and a small sight map
+// finished picture, like the storm's tint: each art pixel's place is worked out, and a small sight map
 // (pixel/play/v3_cave_dark.gd, 0.35 m a cell) says how much of it shows. Only drawn while he is in the cave.
+// Grigor 12-30 on his iPhone ("I don't see anything inside the cave"): the place came from the depth picture, which
+// arrives empty there. The cave is one picture that knows its own heights, so the place comes from that instead, the
+// same on every machine (and the renderer no longer copies the depth picture for this).
 shader_type spatial;
 render_mode blend_mul, unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
@@ -11,11 +14,45 @@ uniform vec4 area = vec4(0.0, 0.0, 1.0, 1.0);      // x0, z0, width, depth (m)
 uniform float amt = 0.0;                           // the walk-in fade
 uniform float floor_y = 0.0;                       // the cave's base floor
 uniform float him = 0.0;                           // unused spare
-global uniform sampler2D hf_top;
-global uniform vec4 hf_rect;
-global uniform vec4 hf_z;
-#define SCENE_LAND(xz) floor_y
-#include "res://pixel/fx/scene_point.gdshaderinc"
+uniform sampler2D cut_col : filter_nearest, repeat_disable;     // the cave's cutaway picture (alpha) ...
+uniform sampler2D cut_nh : filter_nearest, repeat_disable;      // ... and its heights (b)
+uniform vec4 cut_rect = vec4(0.0);                 // its place in the atlas (0..1)
+uniform vec3 cut_at = vec3(0.0);                   // the world point its anchor stands on
+uniform vec4 cut_size = vec4(1.0, 1.0, 0.5, 0.5);  // width, height (m), anchor across (from the left), anchor up (from the foot)
+uniform float cut_hgt = 1.0;                       // metres that b = 1 stands for
+const int FOLK_N = 14;                             // as in scene_point.gdshaderinc (V3Storm.phone_view fills it)
+uniform vec4 folk[14];
+
+vec3 cave_point(vec2 uv, mat4 ip, mat4 iv) {
+	vec4 e = ip * vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+	vec3 back = normalize(iv[2].xyz);
+	vec3 o = (iv * vec4(e.xy / e.w, 0.0, 1.0)).xyz;
+	vec3 r = o - cut_at;
+	vec2 q = vec2(dot(r, normalize(iv[0].xyz)) / cut_size.x + cut_size.z, 1.0 - dot(r, normalize(iv[1].xyz)) / cut_size.y - cut_size.w);
+	float y = floor_y;
+	if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {
+		vec2 at = cut_rect.xy + q * cut_rect.zw;
+		if (textureLod(cut_col, at, 0.0).a > 0.5) {
+			y = cut_at.y + textureLod(cut_nh, at, 0.0).b * cut_hgt;
+		}
+	}
+	vec3 p = o + back * ((y - o.y) / back.y);      // flat-on view: the ray to that height
+	// somebody standing there: his picture is a card, so the point is over his feet
+	for (int i = 0; i < FOLK_N; i++) {
+		vec4 f = folk[i];
+		if (f.w <= 0.0) {
+			break;
+		}
+		vec3 d = p - f.xyz;
+		d -= back * dot(d, back);
+		float up = d.y / max(1.0 - back.y * back.y, 0.05);
+		float side = length(d - vec3(0.0, 1.0, 0.0) * up + back * back.y * up);
+		if (f.w < 10.0 && up > 0.12 && up < f.w && side < 0.30) {
+			return f.xyz + vec3(0.0, up, 0.0);
+		}
+	}
+	return p;
+}
 
 float bayer(vec2 p) {
 	ivec2 i = ivec2(p) & ivec2(3);
@@ -28,8 +65,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 pv;
-	vec3 p = scene_point(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, pv);
+	vec3 p = cave_point(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
 	vec2 uv = (p.xz - area.xy) / area.zw;
 	float s = 0.0;
 	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {

@@ -83,6 +83,15 @@ func _init() -> void:
 	cpk.add_file("res://pixel/camp/camp_pieces.json", ProjectSettings.globalize_path("res://pixel/camp/camp_pieces.json"))
 	cpk.flush()
 	print("OUTFITS PACKED camp ", cn + 1)
+	# the recordings (12-30): wind, water, town, steps, rover (V3Sound.RICH), fetched as soon as the game runs
+	var spk := PCKPacker.new()
+	spk.pck_start(out.path_join("outfit_sound.pck"))
+	var sn := 0
+	for f in DirAccess.get_files_at("res://pixel/sound/rich/"):
+		spk.add_file("res://pixel/sound/rich/" + f, ProjectSettings.globalize_path("res://pixel/sound/rich/" + f))
+		sn += 1
+	spk.flush()
+	print("OUTFITS PACKED sound ", sn)
 	quit()
 
 

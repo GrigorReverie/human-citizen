@@ -48,7 +48,14 @@ func _in_beam(l: Vector2, c: Vector2, far: float) -> bool:
 	return cave.marks.torch_lit() and d.length() < far and d.normalized().dot(Vector2(f.x, -f.y).normalized()) > 0.8
 
 
+const EYE_ON := 0.45            # the faint light round him with the torch on ...
+const EYE_OFF := 1.0           # ... and once his eyes are used to the dark (about 3 s)
+var _eye := EYE_ON
+
 func _process(delta: float) -> void:
+	if main != null and cave != null and cave.marks != null:
+		var lit_now: bool = cave.marks.torch_lit()
+		_eye = move_toward(_eye, EYE_ON if lit_now else EYE_OFF, delta * (0.5 if lit_now else 0.18))
 	if main == null or cave.spec().is_empty():
 		return
 	if not cave.inside:
@@ -192,8 +199,15 @@ func _draw(c: Vector2) -> void:
 func lamps() -> Array:
 	var c: Vector3 = main.captain.global_position
 	var m := V3Cave.pt(0.9, 5.2)
-	if not cave.inside or Vector2(c.x, c.z).distance_to(m) > 30.0:
+	if not cave.inside:
 		return []
+	# 12-30 (Grigor on his phone at night: "I don't see anything inside the cave"): his eyes get used to the dark. The
+	# ground and rock right round him never sink into black, and with the torch off they come up a little more. (More at
+	# night: the picture's night colours darken the cave too, and under the rock the hour should make little difference)
+	var out := [[Vector3(c.x, c.y + 2.6, c.z), Color(0.68, 0.76, 0.92) * _eye * (1.0 + 1.2 * float(main.night)), 7.5, -0.001, true]]
+	if Vector2(c.x, c.z).distance_to(m) > 30.0:
+		return out
 	var day: float = clampf(1.0 - float(main.night), 0.0, 1.0)
 	var col := Color(0.80, 0.90, 1.0) * lerpf(0.10, 1.15, day)
-	return [[Vector3(m.x, cave._floor(m.x, m.y) + 1.8, m.y), col, 8.5, 0.0, true]]
+	out.append([Vector3(m.x, cave._floor(m.x, m.y) + 1.8, m.y), col, 8.5, -0.001, true])
+	return out

@@ -12,6 +12,8 @@ var poses := {}
 var zones := {}
 var sets := {}
 var opened := 0
+var away := false
+var out_at := Vector3.ZERO
 
 func ok(c: bool, what: String) -> void:
 	print(("PASS " if c else "FAIL ") + what)
@@ -79,7 +81,7 @@ func _process(_d) -> bool:
 				snap("3_cabin")
 			if main.aboard_parked:
 				ok(zones.has("hold") and zones.has("cabin"), "he walked ramp, hold, cabin (%s) in %.1f s" % [str(zones.keys()), el / 30.0])
-				ok(acts()[0] == "step_engines" and acts().has("step_stand") and acts().has("step_out"), "seat: %s" % str(acts()))
+				ok(acts()[0] == "step_engines" and acts().has("step_stand") and not acts().has("step_out"), "seat: %s" % str(acts()))
 				_go("seated")
 		"seated":
 			if el == 20:
@@ -155,8 +157,13 @@ func _process(_d) -> bool:
 			if el == 30 * 14:
 				ok(main.core.mode == "flight" and sets.has("cruise") and sets.has("swing"), "FLIGHT: pods swing aft (%s), %.0f m/s" % [str(sets.keys()), main.core.speed()])
 				snap("8_flight")
-				main.core.pos = Vector2(9, -7)
-				main.core.y = main.ground.height_at(9, -7) + 40.0
+				var o: Dictionary = main.get_meta("opts")          # land=444,-34: down away from the pad (the cave butte)
+				var lp := Vector2(9, -7)
+				if o.has("land"):
+					away = true
+					lp = Vector2(float(String(o["land"]).get_slice(",", 0)), float(String(o["land"]).get_slice(",", 1)))
+				main.core.pos = lp
+				main.core.y = main.ground.height_at(lp.x, lp.y) + 40.0
 				main.core.vel = Vector2.ZERO
 				main.core.thr = 0.0
 				main.ui_press("step_gear")
@@ -166,7 +173,7 @@ func _process(_d) -> bool:
 				return false
 		"land":
 			if main._parked:
-				ok(Vector2(main._ship_at.x, main._ship_at.z).length() < 0.1, "on the middle of the pad (%s)" % str(main._ship_at))
+				ok(away or Vector2(main._ship_at.x, main._ship_at.z).length() < 0.1, "on the middle of the pad (%s)" % str(main._ship_at))
 				_go("down")
 		"down":
 			if el == 5:
@@ -174,12 +181,44 @@ func _process(_d) -> bool:
 			if el == 80:
 				ok(main._pose == "mule_shut" and main.walk_in.is_inside("ship"), "pods level again, her room open (%s)" % main._pose)
 				snap("10_landed_in")
-				main.ui_press("step_out")
+				ok(acts().has("step_stand") and not acts().has("step_out"), "landed: LEAVE SEAT, no GET OUT (%s)" % str(acts()))
+				main.ui_press("step_stand")
+				_go("left_seat")
+		"left_seat":
+			if main.ramp_open or main._ramp_move > 0.0:
+				ok(false, "LEAVE SEAT lowered the ramp")
+				quit(1)
+				return true
+			if el == 90:
+				ok(main.captain.visible and not main.auto_busy() and not main.aboard_parked and main._pose == "mule_shut", "LEAVE SEAT: on his feet inside, the ramp still up (%s)" % str(rel()))
+				ok(acts().has("ship_ramp"), "RAMP DOWN is by his thumb (%s)" % str(acts()))
+				snap("10b_left_seat")
+				main.ctl.goto_screen(main.rig.camera.unproject_position(main._ship_at + main.sk.foot + Vector3(-1.5, 0, 0)))
+				ok(not main.auto_busy() and not main.ramp_open and main.ctl.goto == null, "a tap outside with the ramp up: told, not walked into the wall")
+				main.ui_press("ship_ramp")
+				_go("ramp_down")
+		"ramp_down":
+			if main.ramp_open and main._ramp_move <= 0.0 and el > 5:
+				ok(rel().x > 0.0 and not acts().has("ship_ramp"), "the ramp is down, he stands where he was (%s)" % str(rel()))
+				# a tap on her deck in the next room: he goes there, round the seats
+				main.ctl.goto_screen(main.rig.camera.unproject_position(main._ship_at + Vector3(-1.2, main.sk.floor_y, 0.0)))
+				_go("deck")
+		"deck":
+			if el > 30 and main.ctl.goto == null and not main.auto_busy():
+				ok(Vector2(rel().x + 1.2, rel().z).length() < 0.8, "a tap on the deck: he walks to that spot, round the seats (%s)" % str(rel()))
+				main.captain.position = main._ship_at + main.sk.way[-1] + Vector3(0, main.sk.floor_y, 0)
+				_go("tap_out")
+		"tap_out":
+			if el == 40:
+				out_at = main._ship_at + main.sk.foot + Vector3(-1.5, 0, 0)        # one tap on the ground behind her, from the cockpit
+				out_at.y = main.ground.height_at(out_at.x, out_at.z)
+				main.ctl.goto_screen(main.rig.camera.unproject_position(out_at))
+				ok(main.auto_busy(), "a tap outside: %s" % main._auto_what)
 				_go("out")
 		"out":
-			if main.captain.visible and not main.auto_busy() and rel().x < -11.0 and el > 60:
-				ok(main._pose == "mule_landed" and main.in_ship(main.captain.global_position) == "", "GET OUT: down the ramp (%.1f s)" % (el / 30.0))
-				ok(not main._trapped(main.captain.global_position), "free on the pad")
+			if main.ctl.goto == null and not main.auto_busy() and el > 60:
+				ok(main._pose == "mule_landed" and Vector2(main.captain.global_position.x - out_at.x, main.captain.global_position.z - out_at.z).length() < 1.2, "one tap outside: he walks out down the ramp (%s, %.1f s)" % [str(rel()), el / 30.0])
+				ok(not main._trapped(main.captain.global_position), "free outside")
 				_go("end")
 		"end":
 			if el == 20:

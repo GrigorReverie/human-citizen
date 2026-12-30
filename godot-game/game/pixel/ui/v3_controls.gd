@@ -172,6 +172,14 @@ func _at() -> Vector3:
 func goto_screen(sp: Vector2, lead := false) -> bool:
 	if mover() == "":
 		return false
+	if not lead and main.has_method("ship_tap") and main.ship_tap(sp):      # inside the ship: her deck, or the way out
+		want_run = false
+		used = true
+		goto_lead = false
+		goto_run = false
+		_stuck_t = 0.0
+		_last = _at()
+		return true
 	var hit = ground_hit(sp)
 	if hit == null:
 		return false
