@@ -13,7 +13,6 @@ const STEP := 11.25
 const N := 17                       # instances
 const LIFT := 0.66                  # the body rides this high above its low seat
 const LOW := 0.96                   # how far it comes down to board (0.66 + 0.30)
-const CROUCH := 0.72                # driving low: the body this much lower, level (some way still to go to board)
 const HINGE := Vector3(-3.3, 0.72, 0)
 const RAMP_L := 1.55
 const TURRET := Vector3(0.45, 2.45, 0)
@@ -31,7 +30,6 @@ var heading := 0.0
 var pitch := 0.0                    # the land and her springs, nose up +
 var roll := 0.0                     # right side up +
 var low := 0.0                      # 0 riding .. 1 down on her belly
-var crouch := 0.0                   # 0 standing tall .. 1 driving low
 var ramp := 0.0                     # 0 shut .. 1 on the ground
 var bob := 0.0
 var steer := 0.0
@@ -134,10 +132,9 @@ static func smooth(k: float) -> float:
 
 ## how high the body rides above its low seat, and its tilt while it settles (the tail goes down first, then the nose)
 func ride() -> Vector2:
-	var c := smooth(crouch) * CROUCH
-	var a := maxf(smooth(low * 1.5) * LOW, c)
-	var b := maxf(smooth(low * 1.5 - 0.5) * LOW, c)
-	return Vector2(LIFT - (a + b) * 0.5, (a - b) / 4.52)
+	var a := smooth(low * 1.5)
+	var b := smooth(low * 1.5 - 0.5)
+	return Vector2(LIFT - (a + b) * 0.5 * LOW, (a - b) * LOW / 4.52)
 
 
 ## the ramp's angle from standing shut (0) to lying on the ground

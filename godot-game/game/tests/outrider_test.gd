@@ -60,6 +60,7 @@ func _process(_d) -> bool:
 	match step:
 		0:
 			if t == 1:
+				ok(rv.low >= 1.0, "nobody aboard at the start: low")
 				ok(rv is OutriderRover and rv.title == "Outrider", "the Outrider stands in the valley")
 				rv.mount_up()
 				main.board_rover(true)
@@ -135,7 +136,7 @@ func _process(_d) -> bool:
 				main.ui_press("r_low")
 			if t == 70:
 				note["down"] = note["tall"] - (rv.sprite as OutriderSprite).ride().x
-				ok(note["down"] > 0.6 and absf((rv.sprite as OutriderSprite).ride().y) < 0.001, "the body comes down %.2f m, level" % note["down"])
+				ok(note["down"] > 0.95 and rv.low >= 1.0 and absf((rv.sprite as OutriderSprite).ride().y) < 0.001, "the body comes down %.2f m, level: the boarding height" % note["down"])
 				ok(rv.ramp <= 0.0, "and the ramp stays shut")
 				ok(main.ui_actions().any(func(a): return a["id"] == "r_low" and a["label"] == "Raise"), "the button now says Raise")
 			if t >= 70 and t < 280:                  # the stick kept square to her nose: a full circle's worth of lock
@@ -156,7 +157,7 @@ func _process(_d) -> bool:
 				ok(turn > 11.0 and turn < 20.0, "and turns wide (%.1f m, 6.4 standing tall)" % turn)
 				main._stick = Vector2.ZERO
 			if t > 330 and absf(rv.speed) < 0.1:
-				ok(rv.crouch >= 1.0, "standing still she stays low")
+				ok(rv.low >= 1.0, "standing still she stays low")
 				next()
 				step = 2
 		2:
@@ -187,6 +188,38 @@ func _process(_d) -> bool:
 			if t == 780:
 				ok(inside() == 0 and rv.crew["Kaia"]["node"].visible, "and only Kaia gets out")
 				next()
+				step = 11
+		11:                                         # the ramp's own button (12-30 "get to the back and press a button")
+			var act := func(id: String):
+				for a in main.ui_actions():
+					if a["id"] == id:
+						return a
+				return {}
+			if t == 1:
+				var side: Vector3 = rv.to_global(Vector3(1.0, 0, 3.4))
+				main.captain.position = Vector3(side.x, main.ground.height_at(side.x, side.z), side.z)
+			if t == 3:
+				ok(act.call("r_ramp").get("label", "") == "Close ramp" and act.call("r_drive").get("label", "") == "Get in", "ramp down: Get in, and Close ramp")
+				main.ui_press("r_ramp")
+			if t == 60:
+				ok(rv.ramp <= 0.0 and rv.low >= 1.0, "it shuts and stays shut, and she stays low")
+				var a: Dictionary = act.call("r_ramp")
+				ok(a.get("label", "") == "To the ramp" and a.get("main", false), "by her side the big button is To the ramp")
+				main.ui_press("r_ramp")
+			if t == 270:
+				var a: Dictionary = act.call("r_ramp")
+				ok(not main.auto_busy() and rv.at_back(main.captain.position) and rv.ramp <= 0.0, "it walks him round to the back, the ramp still shut")
+				ok(a.get("label", "") == "Open ramp" and a.get("main", false), "there the big button is Open ramp")
+				var under: Vector3 = rv.to_global(Vector3(-4.2, 0, 0.3))
+				main.captain.position = Vector3(under.x, main.ground.height_at(under.x, under.z), under.z)
+				main.ui_press("r_ramp")
+			if t == 360:
+				var l: Vector3 = rv.to_local(main.captain.position)
+				ok(rv.ramp >= 1.0 and l.x < -4.85, "it opens it, a step back first so it never lands on him (%.1f)" % l.x)
+			if t == 480:
+				ok(rv.ramp >= 1.0, "and it stays open")
+				next()
+				step = 4
 		4:
 			if t == 1:                              # he walks off; Rook goes and brings her
 				main.captain.position = rv.position + Vector3(-34, 0, 4)
@@ -202,11 +235,14 @@ func _process(_d) -> bool:
 				next()
 		5:
 			if t == 1:
-				ok(rv.stay_low and rv.crouch >= 1.0 and rv.low <= 0.0, "in, out and in again: still as low as he set her")
+				ok(rv.stay_low and rv.low >= 1.0, "in, out and in again: still as low as he set her")
 				rv.set_low(false)
-			if t < 70:
+			if t == 70:
+				ok(rv.low >= 1.0, "nobody driving: low, whatever the button says")
+				rv.get_in(true)
+			if t < 150:
 				return false
-			ok(absf((rv.sprite as OutriderSprite).ride().x - note["tall"]) < 0.02, "Raise: she stands tall again")
+			ok(absf((rv.sprite as OutriderSprite).ride().x - note["tall"]) < 0.02, "him at the wheel and Raise: she stands tall again")
 			ok(bad_order == 0, "the ramp never moved with the body up (%d frames)" % bad_order)
 			ok(slid < 0.05, "never rolled with the ramp down (%.2f m)" % slid)
 			ok(hidden_jump == 0, "nobody jumped or popped up (%d)" % hidden_jump)

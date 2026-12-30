@@ -2755,7 +2755,12 @@ func ui_actions() -> Array:
 	if steps and sk.seat != null and captain.visible and (not ramp_open or _ramp_move > 0.0) and in_ship(captain.position) in ["hold", "cabin"]:
 		out.append({"id": "ship_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else "Ramp down", "icon": "down", "off": _ramp_move > 0.0})
 	if nr:
-		out.append({"id": "r_drive", "label": "Drive", "icon": "drive", "main": not ship_first})
+		var rb: Dictionary = rover.ramp_button() if rover.has_method("ramp_button") else {}
+		if rb.is_empty() or rover.ramp > 0.0 and not rb["off"]:
+			out.append({"id": "r_drive", "label": "Drive" if rb.is_empty() else "Get in", "icon": "drive", "main": not ship_first})
+		if not rb.is_empty():
+			# (Grigor 12-30: "I want a way to get to the back and press a button to open the ramp"; hold it: Drive does it all)
+			out.append({"id": "r_ramp", "label": rb["label"], "icon": rb["icon"], "off": rb["off"], "main": not ship_first and (rover.ramp <= 0.0 or rb["off"])})
 		out.append_array(_rover_extras(false))
 	if ns and not ship_first:
 		out.append({"id": "fly", "label": "Fly", "icon": "fly"})
@@ -2989,6 +2994,10 @@ func ui_press(id: String) -> void:
 				hud.toast("Stopped")
 		"r_drive":
 			board_rover(true)
+		"r_ramp":
+			if not auto_busy():
+				_auto = rover.ramp_steps()
+				_auto_what = "To the ramp"
 		"r_out":
 			leave_rover()
 		"r_fire":
