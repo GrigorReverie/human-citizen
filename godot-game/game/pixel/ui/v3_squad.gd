@@ -958,6 +958,10 @@ func cmd_tap(p: Vector2) -> void:
 	if _rover_at(p):
 		board()
 		return
+	if picked_any() and ship_at_px(p):
+		board_ship(cr.picked())              # Grigor NOTE 12-29 20:16Z: tap ALL, then the ship = they go aboard
+		cr.sel = {}
+		return
 	var foe := raider_at(p)
 	if foe != "":
 		attack(foe)
@@ -983,6 +987,51 @@ func _rover_at(p: Vector2) -> bool:
 	var b := cam.unproject_position(rv.global_position - rv.global_basis.x * 2.6 + Vector3(0, 1.0, 0))
 	var seg := Geometry2D.get_closest_point_to_segment(p, f, b)
 	return p.distance_to(seg) < V3Style.pt(18) or p.distance_to(c) < V3Style.pt(22)
+
+
+## the parked ship under the finger: her hull on the ground (her outline, a little grown, nose east) or her middle on
+## screen
+func ship_at_px(p: Vector2) -> bool:
+	var m = hud.main
+	if not bool(m.get("_parked")) or m.flight.phase != "ground" or m.get("sk") == null:
+		return false
+	var cam: Camera3D = m.rig.camera
+	var at: Vector3 = m._ship_at
+	if p.distance_to(cam.unproject_position(at + Vector3(0, m.sk.mid, 0))) < V3Style.pt(float(m.sk.tap_r) * 0.6):
+		return true
+	var g = m.ctl.ground_hit(p) if m.get("ctl") != null else null
+	if g == null:
+		return false
+	var hr := Rect2(m.sk.half.position + Vector2(at.x, at.z), m.sk.half.size).grow(1.5)
+	return hr.has_point(Vector2(g.x, g.z))
+
+
+## these walk up her ramp and wait in the hold (V3Crew "ship"); the ramp comes down for them if it was up
+func board_ship(names: Array) -> void:
+	var cr = crew()
+	var m = hud.main
+	var went: Array = []
+	for n in names:
+		var e: Dictionary = {}
+		for q in cr.squad():
+			if String(q["name"]) == String(n):
+				e = q
+		if e.is_empty() or bool(e.get("down", false)) or bool(e.get("in_rover", false)) or cr.flown.has(n):
+			continue
+		var q0: bool = cr.quiet
+		cr.quiet = true                      # one line for them all, below
+		cr.order(String(n), "ship")
+		cr.quiet = q0
+		went.append(String(n))
+	if went.is_empty():
+		hud.toast("They're aboard already.")
+		return
+	if m.has_method("ramp_toggle") and not m.ramp_open:
+		m.ramp_toggle(true)
+	var nd: Node3D = cr.node_of(went[0])
+	if nd != null:
+		hud.say(nd, went[0], "Going aboard." if went.size() == 1 else "All aboard.", 2.2)
+	hud.toast("%s: to the %s." % [went[0] if went.size() == 1 else "Squad", String(m.sk.title)])
 
 
 ## the picked ones walk to the rover and climb into their seats (V2 mount_up, only them)
@@ -1250,6 +1299,11 @@ func send_tap(sp: Vector2) -> bool:
 			return false                         # on a mate (nearer than him): the valley picks / talks
 	if dc < V3Style.pt(34):
 		live_come()
+		return true
+	if ship_at_px(sp):
+		var n := live_pick
+		live_pick = ""
+		board_ship([n])                          # one mate picked + a tap on the ship: aboard
 		return true
 	var g = m.ctl.ground_hit(sp) if m.get("ctl") != null else null
 	if g == null:

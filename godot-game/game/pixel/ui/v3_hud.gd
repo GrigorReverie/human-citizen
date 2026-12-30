@@ -1762,10 +1762,13 @@ func _crew_mark_tap(key: String) -> bool:
 func _mark_hit(p: Vector2) -> String:
 	if ring_open or stack_open or device.is_open():
 		return ""
+	var best := V3Style.pt(22)              # the nearest one: two marks can stand closer than two fingertips
+	var hit := ""
 	for m in _marks_drawn:
-		if m[3] and p.distance_to(m[1]) < V3Style.pt(22):
-			return m[0]
-	return ""
+		if m[3] and p.distance_to(m[1]) < best:
+			best = p.distance_to(m[1])
+			hit = m[0]
+	return hit
 
 
 ## SCAN lights up what you can use (design system 12-24, "what can I use?" B): for LIT_S seconds every usable thing in
@@ -2038,8 +2041,7 @@ func _draw_stack_mark(c, at: Vector2, n: int, ms: Array) -> void:
 	V3Style.text(c, at + Vector2(-fs.x * 0.5, fs.y * 0.32), s, 14, rim, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
 	if ship:                               # the ship's marks all carry a name: so does the one they fold into
 		var pr := V3ShipMarks.plate("SYSTEMS", at, false)
-		c.draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.82), Color(0, 0, 0, 0), 3), pr)
-		V3Style.caps(c, Vector2(pr.position.x, pr.end.y - V3Style.pt(3.2)), "SYSTEMS", 10, V3Style.a(V3Style.TEXT, 1.0), HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 650)
+		V3ShipMarks.name_plate(c, "SYSTEMS", pr)
 
 
 func _tone_col(tone: String) -> Color:
