@@ -11,7 +11,7 @@ extends GameSound
 ##    the foot read from the valley's ground kinds (water, forest floor, rock, path) plus the pad, the town and the
 ##    walk-in rooms
 ##  - water: the creek and the seep pool lap when he is close (ground kinds water depth in a ring round him)
-##  - the town hums near Halden's doors; the cave mouth breathes cold air and drips as he comes close
+##  - Halden is V3Sound's (life); the cave mouth breathes cold air and drips as he comes close
 ##  - wind: a calm valley breeze with slow gusts, stronger on high ground, the ridge moan on the rim, sheltered indoors
 ##  - the Brask: cooling ticks after she lands, a slow creak now and then, the beacon chime as he walks away
 ## Where he hears from: the captain on foot, the ship while he flies (the camera's focus), the rover while he rides.
@@ -19,7 +19,6 @@ extends GameSound
 ## (rain, rain on the hull, thunder) take over by themselves.
 
 const CAVE_NEAR := 40.0          ## m from the cave mouth where its cold air starts to be heard
-const TOWN_HUM_R := 28.0
 
 var _cave_near := 0.0
 var _was_parked := true
@@ -33,7 +32,7 @@ var _swam := {}                 ## CaptainSprite -> was swimming
 ## left out of the "Web Pixel" export (export_presets.cfg exclude_filter names the same files)
 const SKIP := ["engine", "engine_in", "engine_start", "engine_stop", "rush", "rush_in", "touchdown", "rain", "rain_hull",
 	"step_snow", "step_salt", "step_regolith", "step_wade", "step_water", "step_mud", "tick", "clunk", "door", "grunt_jump", "grunt_land",
-	"lap_in", "moan_in", "hum_in"]      # the hull only needs a muffled wind; these just get quieter
+	"lap_in", "moan_in", "hum_in", "hum", "thunder_far"]      # the hull only needs a muffled wind; these just get quieter
 var _seen_feet := {}            ## CaptainSprite -> last foot_side (so a held value is one step, not many)
 
 
@@ -144,6 +143,8 @@ func _feet() -> void:
 		var run := String(c.move).begins_with("run")
 		if life.step(c, p, c == own, run, k, st):
 			continue
+		if life.ground_step(c, p, surface_at(p, k), inside_room(p), run, c == own):
+			continue
 		_foot(p, surface_at(p, k), inside_room(p), 5.0 if run else 1.9, c == own)
 
 
@@ -205,15 +206,6 @@ func _scan_world() -> void:
 					lap = maxf(lap, 1.0 if r < 6.0 else 0.5)
 	var alt := c.y - g.height_at(c.x, c.z)
 	_lap = lap * clampf(1.0 - alt / 30.0, 0.0, 1.0)
-	var hum := 0.0
-	var sc = main.get("scatter")
-	if sc != null:
-		var c2 := Vector2(c.x, c.z)
-		for dp in sc.doors:
-			var dd := c2.distance_to(Vector2(dp.x, dp.z))
-			if dd < TOWN_HUM_R:
-				hum = maxf(hum, 1.0 - dd / TOWN_HUM_R)
-	_hum = hum * clampf(1.0 - alt / 40.0, 0.0, 1.0)
 	var dc := Vector2(c.x, c.z).distance_to(PixelPlay.cave_mouth())
 	_cave_near = clampf(1.0 - dc / CAVE_NEAR, 0.0, 1.0)
 	var h0 := g.height_at(c.x, c.z)
@@ -227,10 +219,12 @@ func _scan_world() -> void:
 func _world_beds(dt: float) -> void:
 	super._world_beds(dt)
 	var cn := _cave_near * _cave_near
-	_beds["cave_air"]["t"] = 1.0 if _in_cave else cn * 0.8
+	# (12-30) the recordings carry the cave's breath and the water now; Version 2's beds stay as a soft ground under them
+	var soft := 0.45 if life.rich else 1.0
+	_beds["cave_air"]["t"] = (1.0 if _in_cave else cn * 0.8) * soft
+	_beds["lap"]["t"] *= soft
 	if _in_cave:
 		_beds["lap"]["t"] = 0.0
-		_beds["hum"]["t"] = 0.0
 	elif cn > 0.35 and _t >= _drip_at:
 		_drip_at = _t + _rng.randf_range(2.5, 8.0)
 		var m2 := PixelPlay.cave_mouth()
@@ -256,7 +250,8 @@ func _weather(dt: float) -> void:
 	life.wind = wind
 	var indoor := inside_room(c)
 	var shelter := (0.12 if stm == null or not stm.on else 0.3) if indoor else 1.0
-	_beds["wind"]["t"] = (0.07 + 0.93 * wind * wind) * shelter
+	var under := 1.0 if not life.rich else lerpf(0.45, 1.0, clampf(stm.wind_here(), 0.0, 1.0) if stm != null and stm.on else 0.0)
+	_beds["wind"]["t"] = (0.07 + 0.93 * wind * wind) * shelter * under
 	_beds["wind"]["pitch"] = 0.85 + 0.32 * wind
 	_beds["moan"]["t"] = maxf(_ridge * wind, stm.wind_here() * 0.55 if stm != null else 0.0) * (0.0 if indoor else 1.0)
 	_beds["moan"]["pitch"] = 0.9 + 0.2 * wind
@@ -317,6 +312,7 @@ func _combat() -> void:
 			continue
 		sh["heard"] = true
 		_shot(sh, cp)
+		life.shot_tail(sh["a"])
 
 
 # ------------------------------------------------------------------ the kit comes baked (stability round 12-21)
@@ -331,7 +327,7 @@ func _build(budget_us: int) -> void:
 	var cap := budget_us if still else mini(budget_us, 1000)
 	while not _queue.is_empty() and Time.get_ticks_usec() - t0 < cap:
 		var j: Array = _queue[0]
-		var path := "%s%s_%d.res" % [V3Sound.DIR if V3Sound.KIT.has(j[0]) or V3Sound.LOOPS.has(j[0]) else "res://pixel/sound/kit/", j[0], j[1]]
+		var path := V3Sound.path_of(j[0], j[1]) if V3Sound.KIT.has(j[0]) or V3Sound.LOOPS.has(j[0]) else "res://pixel/sound/kit/%s_%d.res" % [j[0], j[1]]
 		if ResourceLoader.exists(path):
 			_queue.pop_front()
 			_streams["%s:%d" % [j[0], j[1]]] = load(path)
