@@ -259,8 +259,10 @@ func abandon() -> String:
 		book.stop()
 	if _hauling():
 		play.cargo.clear()
+	play.factions.did(active.get("home", HOME), active.get("recipe", "haul" if active["kind"] == "haul" else "job"), "gave", active.get("say", {}))
+	if active.get("home", HOME) == HOME:
+		standing = maxf(0.0, standing - 3.0)
 	active = {}
-	standing = maxf(0.0, standing - 3.0)
 	play.note("Job dropped: %s." % t)
 	return t
 
@@ -280,7 +282,10 @@ func _pay(extra_note := "") -> String:
 		extra_note += " One crate cracked."
 	credits += pay
 	run["cr"] = int(run.get("cr", 0)) + pay
-	standing = minf(100.0, standing + 4.0)
+	if active.get("home", HOME) == HOME:
+		standing = minf(100.0, standing + 4.0)
+	if active["kind"] != "book":                  # (V3JobRun tells of its own)
+		play.factions.did(HOME, active["kind"] if active["kind"] in ["haul", "find"] else "job", "good", {"who": "Kesh"})
 	done_count += 1
 	var ppl = play.get("people")
 	if ppl != null:

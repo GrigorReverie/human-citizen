@@ -18,7 +18,7 @@ placewear | Places | ready | v3 | Worn ground of a place | Trodden paths, bare y
 roadplan | Places | ready | v3 | Road finder | Joins two places with a worn road that goes round hills, water and trees, shown on the ground and on the map | | pixel/library/road_plan.gd pixel/library/roads.gd
 placelook | Places | ready | v3 | Building styles | A plain building plus a style that can be swapped: timber, white plaster, clay, logs, dry stone, patched scrap or salt blocks | | pixel/looks/looks.json
 placefolk | People | ready | v3 | Caster | Fills a generated place with people: names, clothes of that planet, faces, work, a home and a day | | pixel/library/place_folk.gd
-talkkits | People | work | v3 | Talk kits | Twelve ready characters with their own stories, filled in with the names and places round them | Each is used once, so every new town needs new ones | pixel/library/talk_kits.gd
+talkkits | People | work | v3 | Talk kits | Thirty ready characters with their own stories, filled in with the names and places round them | Each is used once, so every new town needs new ones | pixel/library/talk_kits.gd
 placebook | Places | ready | v3 | Place finder | Lets a job or a story ask for a kind of place, a person or a spot, near or far | | pixel/library/places.gd pixel/library/job_places.gd
 outpostkit | Places | work | v1 | Outpost rules | Five sizes, damaged and destroyed versions, moon bases, spacing round landing areas | The town generator already has most of it | outpost-kit/
 cavegen | Places | ready | v3 | Cave planner | One number gives a whole cave: halls, ways round, a drop, a flooded passage, a squeeze to a hidden room, always checked so every room can be reached | | ../../blender/pixel_town/cave_plan.py
@@ -71,7 +71,7 @@ gear | Doing things | ready | v3 | Suits and lockers | Clothes, spacesuit, armou
 cargo | Doing things | work | v3 | Cargo | Carry, load, strap and deliver | One fixed delivery spot, being freed by the jobs work | pixel/play/v3_cargo.gd
 repair | Doing things | ready | v3 | Wear and repair | Parts wear out and get fixed with parts and time | | systems/ship_wear.gd
 jobs | Doing things | ready | v3 | Jobs | Seven kinds of job made from recipes, on boards and from people, with twists and follow-ups | | pixel/play/v3_jobs.gd pixel/library/job_book.gd pixel/play/v3_job_run.gd
-factions | The wider world | work | v1 | Factions | Six groups, who likes whom, and what you do changes how they feel | Copy into the pixel game | factions/factions.json systems/world_info.gd
+factions | The wider world | ready | v3 | Factions | Six groups run the towns. What you do for one reaches its friends and enemies a day later: people bring it up, boards pay more or less, strangers are warmer or cooler | | pixel/library/factions.gd
 territory | The wider world | work | v1 | Shifting territory | Camps move, towns change hands, supplies tip a fight | Copy the rules over | factions/lab/
 sound | The wider world | ready | v3 | Sound | Steps by ground, engines, wind, rooms, clicks | | pixel/play/v3_sound.gd pixel/sound
 wrist | The wider world | work | v3 | Wrist device | Map, people, jobs, ship, you | Some pages name the valley | pixel/ui

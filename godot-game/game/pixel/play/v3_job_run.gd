@@ -54,6 +54,7 @@ func setup(m: Node3D, p: Node, j) -> void:
 ## n offers for a town, no two of a shape, no person or place twice; what came of his last jobs comes first
 func offers_for(home: String, n: int, rng: RandomNumberGenerator, busy_givers := []) -> Array:
 	var out := []
+	n = play.factions.offers(home, n)
 	var givers: Array = places.people(home).filter(func(g): return not busy_givers.has(g[0]))
 	var taken := {"who": {}, "where": {}}
 	var bag: Array = later.duplicate()
@@ -78,6 +79,7 @@ func offers_for(home: String, n: int, rng: RandomNumberGenerator, busy_givers :=
 		var o := JobBook.offer(b[0], home, givers, places, rng, opts)
 		if o.is_empty():
 			continue
+		o["pay"] = int(float(o["pay"]) * play.factions.pay(home) / 10.0) * 10
 		used[b[0]] = true
 		taken["where"][o["where"]] = true
 		if o.has("who"):
@@ -211,6 +213,7 @@ func _finish(how: String, line := "", note := "") -> String:
 	var k: float = {"good": 1.0, "word": 0.6, "half": 0.5, "gave": 0.0}[how]
 	job()["pay"] = int(float(j["pay"]) * k / 10.0) * 10
 	var t: String = jobs._pay(note) if k > 0.0 else _close(j)
+	play.factions.did(j["home"], j["recipe"], how, j["say"].merged({"thing": JobBook.THINGS[j["thing"]]["name"]} if j.has("thing") else {}))
 	ended.emit(j, how)
 	return t
 
@@ -740,7 +743,8 @@ func press(id: String) -> String:
 				_say(p, JobBook.SOLD)
 		"keep":
 			j["claim"] = false
-			jobs.standing = maxf(0.0, jobs.standing - 2.0)
+			# whoever lives nearest hears whose it was
+			play.factions.did(play.factions.near_town(places.at(j["where"]), j["home"]), "kept", "bad", j["say"])
 			_say(p, JobBook.TAKEN)
 		"about":
 			var g: Dictionary = play.people.by_id.get(who, {})

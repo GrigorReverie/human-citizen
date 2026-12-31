@@ -36,6 +36,7 @@ var save := PlaySave.new()
 var sound: PixelSound
 var people: V3People
 var jobs: V3Jobs
+var factions: V3Factions       ## who runs what and what they think of him (library, 12-31)
 var crew: V3Crew
 var kit: V3Kit
 var body: V3Body
@@ -112,6 +113,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	add_child(people)
 	people.setup(m, self)
 	people.said.connect(func(w, n, t): said.emit(w, n, t))
+	factions = V3Factions.new(self)
 	jobs = V3Jobs.new()
 	add_child(jobs)
 	jobs.setup(m, self)
@@ -175,6 +177,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 		_sleep(get(n))
 	save.register("people", people.save_state, people.load_state)
 	save.register("jobs", jobs.save_state, jobs.load_state)
+	save.register("factions", factions.save_state, factions.load_state)
 	save.register("crew", crew.save_state, crew.load_state)
 	save.register("kit", kit.save_state, kit.load_state)
 	save.register("body", body.save_state, body.load_state)
@@ -670,7 +673,7 @@ func journal() -> Dictionary:
 	return {"job": jobs.status_line(), "board": jobs.board_lines(), "clues": cl, "credits": jobs.credits,
 		"standing": jobs.standing, "jobs_done": jobs.done_count, "crew": crew.roster(), "heard": people.log.slice(-8),
 		"places": world.places().filter(func(p): return p["known"]), "field_guide": world.field_guide(),
-		"waypoint": world.waypoint_line(), "factions": combat.factions(), "fight": combat.fight(),
+		"waypoint": world.waypoint_line(), "factions": factions.rows(), "fight": combat.fight(),
 		"cave": cave.journal()}
 
 

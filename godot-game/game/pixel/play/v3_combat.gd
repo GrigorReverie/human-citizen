@@ -27,10 +27,10 @@ extends Node
 ## down (kneels, stops following) until he HELPS THEM UP.
 ## Since 12-24 the squad fights in two pairs, one runs while the other shoots, and the Scour shift about too: see
 ## v3_fight_moves.gd. A round takes its time to get there and counts when it lands (v3_shot_fx.gd).
-## Factions: Halden Flats (jobs.standing) and the Scour (hostile).
+## The Scour's place among the others: V3Factions (outlaws).
 ##
 ## Interface hooks: status ("relaxed" | "sneak" | "combat", press status:<name>), cones() for the thin view cones,
-## hostiles() (tap a raider -> press aim:<id>), fight() summary, factions(); shots[] for tracers + sound.
+## hostiles() (tap a raider -> press aim:<id>), fight() summary; shots[] for tracers + sound.
 
 signal fight_started
 
@@ -1194,6 +1194,10 @@ func _check_cleared() -> void:
 	play.note("The Scour crew has left the wreck." if CAMP == HOME else "The Scour crew has packed up and gone.")
 	if play.jobs != null:
 		play.jobs.standing = minf(100.0, play.jobs.standing + 6.0)
+	if play.get("factions") != null:
+		play.factions.act("outlaws", -20.0)
+		if CAMP == HOME:                        # (a job's camp is told with the job)
+			play.factions.tell("halden", 12.0, V3Factions.TOLD["scour"]["good"])
 	play.flags["scour_cleared"] = int(play.flags.get("scour_cleared", 0)) + 1
 
 
@@ -1485,14 +1489,6 @@ func fight() -> Dictionary:
 	return {"status": status, "fighting": fought and not alive().filter(func(r): return r["state"] == "alert").is_empty(),
 		"mag": mag, "mags": play.kit.pack.count("ammo"), "gun": has_gun(), "reloading": _reload > 0.0, "crew_fire": crew_fire,
 		"crew_down": crew_down.keys(), "camp": "cleared" if cleared else ("fighting" if fought else "there")}
-
-
-func factions() -> Array:
-	var st: float = play.jobs.standing if play.jobs != null else 0.0
-	return [
-		{"id": "halden", "name": "Halden Flats", "standing": st, "view": "friendly" if st >= 20.0 else "neutral", "text": "The town and its Watch."},
-		{"id": "scour", "name": "The Scour", "standing": -60.0, "view": "hostile", "text": "Scavenger crews who strip wrecks and shoot at lights."},
-	]
 
 
 func aim(id: String) -> String:

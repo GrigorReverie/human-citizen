@@ -19,7 +19,7 @@ extends RefCounted
 ##   + Rook | what he asks | what Rook says              and the crew member who says it better
 ##   . his words                 how he takes his leave
 ## [if] is a list joined with &: key, !key, key=value, day:key (a day has passed since), t_step (he has been there),
-##   tie>12, cr>90, has:item, near:Rook, met, night, storm, rain, kst=fire (Kesh), door=broke / pump (V3Ideas).
+##   tie>12, cr>90, rep>20 (his name in this town), rep:pilots>20 (with a faction: V3Factions), has:item, near:Rook, met, night, storm, rain, kst=fire (Kesh), door=broke / pump (V3Ideas).
 ## Effects, joined with ";": set k v, mem n words, tie who n, chip words, chip- words (bad), item id n, take id n,
 ##   money n, town n, clue id, scour pact|wary|angry.
 ## The rule for writing: nobody shares a line, everyone wants something, and what he does shows up in someone else's talk.
@@ -152,7 +152,8 @@ func _one(c: String, pr: Dictionary) -> bool:
 	var play = story.play
 	if ">" in c:
 		var p := c.split(">")
-		var v: float = float(pr.get("tie", 0.0)) if p[0] == "tie" else float(play.jobs.credits)
+		var v: float = float(pr.get("tie", 0.0)) if p[0] == "tie" else play.factions.standing(pr.get("place", "halden")) if p[0] == "rep" \
+			else play.factions.rep(p[0].substr(4)) if p[0].begins_with("rep:") else float(play.jobs.credits)
 		return v >= float(p[1]) if p[0] == "cr" else v > float(p[1])
 	if c.begins_with("day:"):
 		var k := c.substr(4)

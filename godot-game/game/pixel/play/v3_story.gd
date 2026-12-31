@@ -147,6 +147,7 @@ func _do(ops: Array, pr: Dictionary) -> Array:
 					play.people.bump(play.people.by_id[o[1]], float(o[2]))
 			"town" when pr.has("place"):               # a generated place: its own people hear of it
 				play.people.town_deed(pr["id"], 4.0 * float(o[1]))
+				play.factions.town[pr["place"]] = clampf(float(play.factions.town.get(pr["place"], 0.0)) + 2.0 * float(o[1]), -100.0, 100.0)
 			"town":
 				play.jobs.standing = clampf(play.jobs.standing + float(o[1]), 0.0, 100.0)
 			"take":
@@ -388,6 +389,10 @@ func _show(pr: Dictionary, n: String, chips: Array, you: Array, show := true) ->
 		push_warning("story: no node " + n)
 		return {}
 	var line: String = nd["say"]                 # said before its effects count (prices are the ones on the table)
+	if show and n.begins_with("hub:") and bool(pr.get("met", false)) and pr.get("kind", "") != "crew" and pr.get("group", "") != "Crew" and not pr.has("job"):
+		var heard: String = play.factions.gossip(pr.get("place", "halden"))      # what came up the road about him
+		if heard != "":
+			line = heard + " " + line
 	if show:
 		chips = chips + _do(nd.get("fx", []), pr)
 		if ":" in n and not bool(pr.get("met", false)):

@@ -62,11 +62,11 @@ BUILDS = [
     ["captain", "The captain", ["walk", "body", "gear", "pack", "fight", "talk", "scan"], "About ninety moves and four outfits"],
     ["crew", "Your crew", ["walk", "body", "squad", "roles", "fight", "talk"], "Seven people, each with their own look"],
     ["resident", "A townsperson", ["placefolk", "clothes", "townsfolk", "talkkits", "talk"], "Twelve outfits and thirty characters so far"],
-    ["mill", "Tarrow Mill", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "A timber town in the woods, six people, made by the generator"],
-    ["dunecamp", "Duneside camp", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "A trading camp in white plaster, six people, made by the same generator"],
-    ["saltworks", "Pale Flats saltworks", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "Salt pans, a barn and a courtyard house in sawn salt, six people, made by the same generator"],
-    ["steps", "Steps lookout", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "A stonecutters' town under its own quarry, in banded red sandstone, six people, made by the same generator"],
-    ["shoulder", "Shoulder relay", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "A herders' town on the high moor, thatched stone houses and sheepfolds, six people, made by the same generator"],
+    ["mill", "Tarrow Mill", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs", "factions"], "A timber town in the woods, six people, made by the generator"],
+    ["dunecamp", "Duneside camp", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs", "factions"], "A trading camp in white plaster, six people, made by the same generator"],
+    ["saltworks", "Pale Flats saltworks", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs", "factions"], "Salt pans, a barn and a courtyard house in sawn salt, six people, made by the same generator"],
+    ["steps", "Steps lookout", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs", "factions"], "A stonecutters' town under its own quarry, in banded red sandstone, six people, made by the same generator"],
+    ["shoulder", "Shoulder relay", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs", "factions"], "A herders' town on the high moor, thatched stone houses and sheepfolds, six people, made by the same generator"],
 ]
 # id, name, state (now = generated already, next = being built, later), what it makes
 RECIPES = [

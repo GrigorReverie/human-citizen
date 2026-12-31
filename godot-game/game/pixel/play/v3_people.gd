@@ -144,7 +144,8 @@ func _bind() -> void:
 var away := {}                ## id -> {tie, met, last_talk} of everyone he has met somewhere else
 func settle(e: Dictionary, f: Dictionary) -> void:
 	var was: Dictionary = away.get(e["id"], {})
-	var pr := {"id": e["id"], "name": e["name"], "role": e["role"], "group": e["group"], "folk": f, "tie": float(was.get("tie", 0.0)), "met": bool(was.get("met", false)),
+	var first: float = play.factions.first_tie(e["place"])           # his name got here before him
+	var pr := {"id": e["id"], "name": e["name"], "role": e["role"], "group": e["group"], "folk": f, "tie0": first, "tie": float(was.get("tie", first)), "met": bool(was.get("met", false)),
 		"last_talk": float(was.get("last_talk", -99.0)), "greet_t": -999.0, "said": [], "home": false, "place": e["place"], "pass": e["kit"]["pass"], "seen": e["kit"]["seen"]}
 	f["who"] = e["id"]
 	by_id[e["id"]] = pr
@@ -157,7 +158,7 @@ func unsettle(id: String) -> void:
 	if not by_id.has(id):
 		return
 	var pr: Dictionary = by_id[id]
-	if pr["met"] or absf(float(pr["tie"])) > 0.01:
+	if pr["met"] or absf(float(pr["tie"]) - float(pr.get("tie0", 0.0))) > 0.01:
 		away[id] = {"tie": pr["tie"], "met": pr["met"], "last_talk": pr["last_talk"]}
 	people.erase(pr)
 	by_id.erase(id)
@@ -360,6 +361,10 @@ func _process(delta: float) -> void:
 			if _t - float(pr["greet_t"]) < GREET_CD:
 				continue
 			pr["greet_t"] = _t
+			var heard: String = play.factions.gossip(pr.get("place", "halden")) if pr["met"] else ""
+			if heard != "" and float(pr["tie"]) > -15.0:
+				say(pr, heard)
+				continue
 			if _rng.randf() > 0.4 + clampf(float(pr["tie"]) / 100.0, 0.0, 0.5):
 				continue
 			if float(pr["tie"]) <= -15.0:
@@ -374,7 +379,7 @@ func save_state() -> Dictionary:
 	for id in away:
 		d[id] = {"tie": away[id]["tie"], "met": away[id]["met"]}
 	for pr in people:
-		if pr["met"] or absf(float(pr["tie"])) > 0.01:
+		if pr["met"] or absf(float(pr["tie"]) - float(pr.get("tie0", 0.0))) > 0.01:
 			d[pr["id"]] = {"tie": pr["tie"], "met": pr["met"]}
 	return {"ties": d, "clues": clues_known, "told": told_by}
 

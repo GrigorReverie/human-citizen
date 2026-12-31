@@ -10995,7 +10995,7 @@
 "state": "work",
 "from": "v3",
 "name": "Talk kits",
-"does": "Twelve ready characters with their own stories, filled in with the names and places round them",
+"does": "Thirty ready characters with their own stories, filled in with the names and places round them",
 "todo": "Each is used once, so every new town needs new ones",
 "files": "pixel/library/talk_kits.gd"
 },
@@ -11522,12 +11522,12 @@
 {
 "id": "factions",
 "shelf": "The wider world",
-"state": "work",
-"from": "v1",
+"state": "ready",
+"from": "v3",
 "name": "Factions",
-"does": "Six groups, who likes whom, and what you do changes how they feel",
-"todo": "Copy into the pixel game",
-"files": "factions/factions.json systems/world_info.gd"
+"does": "Six groups run the towns. What you do for one reaches its friends and enemies a day later: people bring it up, boards pay more or less, strangers are warmer or cooler",
+"todo": "",
+"files": "pixel/library/factions.gd"
 },
 {
 "id": "territory",
@@ -11704,7 +11704,8 @@
 "placefolk",
 "talkkits",
 "placebook",
-"jobs"
+"jobs",
+"factions"
 ],
 "note": "A timber town in the woods, six people, made by the generator"
 },
@@ -11718,7 +11719,8 @@
 "placefolk",
 "talkkits",
 "placebook",
-"jobs"
+"jobs",
+"factions"
 ],
 "note": "A trading camp in white plaster, six people, made by the same generator"
 },
@@ -11732,7 +11734,8 @@
 "placefolk",
 "talkkits",
 "placebook",
-"jobs"
+"jobs",
+"factions"
 ],
 "note": "Salt pans, a barn and a courtyard house in sawn salt, six people, made by the same generator"
 },
@@ -11746,7 +11749,8 @@
 "placefolk",
 "talkkits",
 "placebook",
-"jobs"
+"jobs",
+"factions"
 ],
 "note": "A stonecutters' town under its own quarry, in banded red sandstone, six people, made by the same generator"
 },
@@ -11760,7 +11764,8 @@
 "placefolk",
 "talkkits",
 "placebook",
-"jobs"
+"jobs",
+"factions"
 ],
 "note": "A herders' town on the high moor, thatched stone houses and sheepfolds, six people, made by the same generator"
 }

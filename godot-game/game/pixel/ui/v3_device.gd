@@ -1165,8 +1165,8 @@ func _draw_jobs(c: Control) -> void:
 	if not fa.is_empty():
 		y = _section(c, y, "Factions")
 		for f in fa:
-			var col: Color = {"friendly": V3Style.TEAL, "hostile": V3Style.DANGER}.get(String(f["view"]), V3Style.TEXT)
-			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), "town" if f["id"] == "halden" else "danger", String(f["name"]), String(f["view"]).capitalize(), "", col, String(f["text"]))
+			var col: Color = {"friendly": V3Style.TEAL, "hostile": V3Style.DANGER, "wary": V3Style.AMBER}.get(String(f["view"]), V3Style.TEXT)
+			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), "danger" if f["view"] == "hostile" else "town", String(f["name"]), String(f["view"]).capitalize(), "", col, String(f["text"]))
 			y += V3Style.pt(45)
 	var heard: Array = j.get("heard", [])
 	if not heard.is_empty():
