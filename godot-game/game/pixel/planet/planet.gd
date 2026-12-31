@@ -489,7 +489,7 @@ func mud_at(x: float, z: float) -> float:
 
 
 static func mud_of(m: float, w: float, patch_k: float) -> float:
-	return maxf(smoothstep(-1.1, -0.15, w + (patch_k - 0.5) * 0.8) * smoothstep(0.2, 0.6, m), smoothstep(0.98 - 0.36 * m, 1.12 - 0.36 * m, patch_k)) * (1.0 - smoothstep(0.5, 1.0, w)) * smoothstep(0.05, 0.3, m)
+	return maxf(smoothstep(-0.42, -0.04, w + (patch_k - 0.5) * 0.7) * smoothstep(0.2, 0.6, m), smoothstep(1.06 - 0.24 * m, 1.18 - 0.24 * m, patch_k)) * (1.0 - smoothstep(0.5, 1.0, w)) * smoothstep(0.05, 0.3, m)
 
 
 ## which land a spot lies in (PlanetRecipe.LANDS), the nearest cell

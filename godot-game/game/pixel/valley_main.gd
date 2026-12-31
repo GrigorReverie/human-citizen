@@ -518,7 +518,7 @@ func _stream() -> void:
 			reach0 if opts.get("fband", "1") != "0" else 0.0))
 	for fa in ["forest", "trees", "land_forest", "land_jungle", "land_wetland"]:
 		if pieces.mats.has(fa):
-			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("lod_tree", 1.0)
+			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("lod_tree", 2.0 if fa.begins_with("land_") else 1.0)
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("tree_true", 0.0 if opts.get("tlight", "1") == "0" else 1.0)
 	if pieces.mats.has("town"):
 		(pieces.mats["town"] as ShaderMaterial).set_shader_parameter("true_depth", 0.0 if opts.get("tdepth", "1") == "0" else 1.0)

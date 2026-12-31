@@ -680,6 +680,9 @@ void fragment() {
 			mud_wet = smoothstep(0.45, 0.85, mudk + (m1 - 0.5) * 0.3);
 			vec3 mc = mix(vec3(0.47, 0.35, 0.25), vec3(0.29, 0.205, 0.145), floor(mud_wet * 3.0 + m2 * 0.9) / 3.0);
 			mc = mix(mc, mc * vec3(0.82, 0.90, 0.82), green * 0.7);      // forest mud: blacker, greener
+			if (plw > 0.5) {
+				mc = mix(mc, vec3(dot(mc, vec3(0.36))) * vec3(1.0, 0.94, 0.80), 0.55);      // a swamp's: grey-brown peat
+			}
 			// clods: one chance in each cell, a lit top and its own shadow at the foot (screen-aligned, like the pebbles)
 			vec2 wq = nz - floor(nz / 512.0) * 512.0;
 			vec2 sv = vec2(dot(wq, normalize(INV_VIEW_MATRIX[0].xz)), dot(wq, -normalize(INV_VIEW_MATRIX[2].xz)));
@@ -988,7 +991,11 @@ void fragment() {
 		float cell = hf_rect.z / float(hts.x);
 		vec3 cp = vec3(0.0);
 		float ch = -1.0;
+		bool pl_wood = plw > 0.5;          // (the planet's trees are drawn as pictures much longer: only the far canopy after them)
 		for (int i = 0; i < 9; i++) {
+			if (pl_wood) {
+				break;
+			}
 			float up = 26.0 - float(i) * 2.9;
 			vec3 p = wpos + bk * (up / bk.y);
 			vec2 uv = (p.xz - hf_rect.xy) / hf_rect.z;
@@ -1042,6 +1049,9 @@ void fragment() {
 		float out_k = px_lod.w > 0.0 ? max(max(smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, distance(q.xz, px_focus.xz)),
 				(1.0 - smoothstep(0.0, 0.12, edge)) * px_lod.x), smoothstep(700.0, 1000.0, px_lod.y)) * far_canopy
 				: (1.0 - smoothstep(0.0, 0.05, edge)) * (fk > 0.0 ? 0.0 : 1.0) * far_canopy * px_lod.x;
+		if (pl_wood) {
+			out_k = max(smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, distance(q.xz, px_focus.xz)), smoothstep(300.0, 480.0, px_lod.y));
+		}
 		vec4 kq = out_k > 0.0 ? land_k(q.xz) : vec4(0.0);
 		float fr = kq.r;
 		// (no crowns on wet ground by the creek: no trees are placed there either, so none vanish as he comes near)
@@ -1055,7 +1065,7 @@ void fragment() {
 			gk = mix(1.0, mix(gv, 1.0, fe * 0.6) * mix(0.72, 1.0, fe), grove_thin);
 		}
 		if (fq > 0.0) {
-			vec2 g = q.xz / 4.6;
+			vec2 g = (pl_wood ? mod(q.xz, 65536.0) : q.xz) / (pl_wood ? 8.0 : 4.6);
 			vec2 gid = floor(g);
 			float best = 9.0;
 			vec2 bv = vec2(0.0);
@@ -1066,7 +1076,7 @@ void fragment() {
 					vec2 c = id + 0.5 + (vec2(px_hash(id), px_hash(id + 17.3)) - 0.5) * 0.7;
 					float r = 0.42 + 0.2 * px_hash(id + 5.1);
 					vec2 dv = (g - c) / r;
-					float dd = px_hash(id + 9.7) < 0.72 * gk ? dot(dv, dv) : 9.0;      // some cells open (clearings)
+					float dd = px_hash(id + 9.7) < (pl_wood ? 0.86 : 0.72) * gk ? dot(dv, dv) : 9.0;      // some cells open (clearings)
 					if (dd < best) {
 						best = dd;
 						bv = dv;
@@ -1074,11 +1084,11 @@ void fragment() {
 					}
 				}
 			}
-			vec3 gap = o * 0.72;
+			vec3 gap = o * (pl_wood ? mix(0.50, 1.0, smoothstep(1.0, 2.4, best)) : 0.72);
 			vec3 res = gap;
 			if (best < 1.0) {
 				vec3 cn2 = normalize(vec3(bv.x, sqrt(1.0 - best) * 1.1, bv.y));
-				float lit2 = smoothstep(0.05, 0.3, dot(cn2, sun_dir)) * smoothstep(-0.05, 0.2, sun_dir.y);
+				float lit2 = (pl_wood ? floor(smoothstep(-0.1, 0.75, dot(cn2, sun_dir)) * 3.9) / 3.0 : smoothstep(0.05, 0.3, dot(cn2, sun_dir))) * smoothstep(-0.05, 0.2, sun_dir.y);
 				float tv = px_hash(bid * 0.7 + 3.0);
 				vec3 leaf = mix(vec3(0.14, 0.20, 0.12), vec3(0.24, 0.29, 0.15), tv);
 				leaf = mix(leaf, vec3(0.30, 0.33, 0.20), step(0.86, tv) * 0.7);

@@ -58,7 +58,7 @@ const KITS := {
 		"rocks": [["co_tiderock", 1.0]], "rock": 0.02, "steep": [["co_tiderock", 1.0]], "lone": [["co_stack", 1.0]], "lone_n": 0.25,
 		"small": [["co_beachgrass", 4.0], ["co_seagrape", 0.7]], "small_n": 0.16,
 		"wet": [["co_shells", 2.0, -0.9, -0.1], ["co_drift", 0.35, -1.1, -0.35]], "wet_n": 0.05},
-	"jungle": {"feels": "soil", "shore": "palm", "gap": 6.0, "wade": 0.2, "tree": 0.62, "open": 0.05, "trees": [["ju_broad", 2.6], ["ju_kapok", 0.7], ["ju_treefern", 1.4], ["ju_bamboo", 0.7]],
+	"jungle": {"feels": "soil", "shore": "palm", "gap": 6.0, "wade": 0.2, "tree": 0.66, "open": 0.11, "trees": [["ju_broad", 2.6], ["ju_kapok", 0.7], ["ju_treefern", 1.4], ["ju_bamboo", 0.7]],
 		"edge": [["ju_banana", 1.6], ["ju_treefern", 0.8], ["ju_bamboo", 0.4]], "edge_n": 0.16,
 		"rocks": [["fo_mossrock", 1.0]], "rock": 0.008, "steep": [["fo_mossrock", 1.0]],
 		"lone": [["ju_log", 1.0]], "lone_n": 1.4,

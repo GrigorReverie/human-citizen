@@ -192,17 +192,17 @@ vec4 land_feel(vec2 xz) {
 
 // where grass covers the ground, 0..1
 float land_grass(float feel_x, vec2 grove) {
-	return smoothstep(0.30, 0.95, feel_x * 1.1 + (grove.y - 0.5) * 0.9 - grove.x * 0.12);
+	return smoothstep(0.08, 0.50, feel_x * 1.1 + (grove.y - 0.5) * 0.5 - grove.x * 0.10);
 }
 
 // and how high it stands: up to the waist in patches, ankle high between them (Planet.grass_at)
 float land_long(float feel_x, vec2 grove) {
-	return land_grass(feel_x, grove) * mix(0.30, 1.0, smoothstep(0.35, 0.80, grove.y));
+	return smoothstep(0.30, 0.95, feel_x * 1.1 + (grove.y - 0.5) * 0.9 - grove.x * 0.12) * mix(0.30, 1.0, smoothstep(0.35, 0.80, grove.y));
 }
 
 // mud, 0..1: m the land's own, w metres of water (under 0: above it), patch_k from pl_grove (Planet.mud_of: change both)
 float land_mud(float m, float w, float patch_k) {
-	return max(smoothstep(-1.1, -0.15, w + (patch_k - 0.5) * 0.8) * smoothstep(0.2, 0.6, m), smoothstep(0.98 - 0.36 * m, 1.12 - 0.36 * m, patch_k))
+	return max(smoothstep(-0.42, -0.04, w + (patch_k - 0.5) * 0.7) * smoothstep(0.2, 0.6, m), smoothstep(1.06 - 0.24 * m, 1.18 - 0.24 * m, patch_k))
 			* (1.0 - smoothstep(0.5, 1.0, w)) * smoothstep(0.05, 0.3, m);
 }
 

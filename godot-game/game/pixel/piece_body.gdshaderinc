@@ -31,6 +31,11 @@ uniform float lit = 1.0;
 uniform float night = 0.0;
 uniform float tree_true = 0.0;       // this atlas's trees take their light at their crown's true point (link tlight=0 = old)
 uniform float lod_tree = 0.0;        // this atlas's tall swaying pictures (forest trees) give way to the canopy from the air
+                                     // (2 = the planet's lands: stand apart enough to stay pictures up to a much wider view)
+float tree_canopy() {
+	return lod_tree > 1.5 ? smoothstep(300.0, 480.0, px_lod.y) : px_lod.x;
+}
+
 // a piece set down inside the walk-in cave (its rockfall): shown only while the cave's cutaway is in, lit like the cave
 uniform float fade_k = 1.0;         // 12-24: how much of this picture shows, in an ordered dither (the Brask's landing swap)
 uniform float gain = 1.0;           // 12-30: one picture's paint made lighter or darker (the Mule and the Outrider match)
@@ -192,7 +197,7 @@ void vertex() {
 		float dd0 = distance(base.xz, px_focus.xz);
 		edge_k = 1.0 - smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, dd0);
 	}
-	if (lod_tree > 0.5 && (px_lod.x > 0.995 || edge_k < 0.01) && sway > 0.01 && hgt > 4.0) {
+	if (lod_tree > 0.5 && (tree_canopy() > 0.995 || edge_k < 0.01) && sway > 0.01 && hgt > 4.0) {
 		wv = vec3(0.0, -1.0e5, 0.0);          // all canopy: the tree is not drawn at all (no pixels to light)
 	}
 #ifdef GHOST
@@ -221,7 +226,7 @@ void fragment() {
 	if (fade_k < 0.999 && bayer >= fade_k) {
 		discard;                              // dithered in or out (the Brask's flying picture hands over to the landed one)
 	}
-	if (lod_tree > 0.5 && stiff < 0.5 && hgt > 4.0 && (bayer < px_lod.x || bayer >= edge_k)) {
+	if (lod_tree > 0.5 && stiff < 0.5 && hgt > 4.0 && (bayer < tree_canopy() || bayer >= edge_k)) {
 		discard;                              // crossing over to the canopy (by the view's width, or at the buffer's edge)
 	}
 #ifdef RIG
