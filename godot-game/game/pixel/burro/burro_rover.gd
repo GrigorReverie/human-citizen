@@ -13,31 +13,31 @@ const GLB := "res://pixel/burro/burro.glb"          # (not in the phone build: l
 const HOOKS := "res://pixel/burro/burro_hooks.scn"  # the same parts without their meshes (tools/burro_hooks.gd)
 const CREW_NAMES := ["Rook", "Kaia", "Mira", "Odile", "Sefu"]     # the away team (12-21: 5, Odile + Sefu joined)
 
-# Sam's numbers
-const VMAX := 16.7            # m/s, 60 km/h on the flat
-const VREV := 4.0
-const TOWN_V := 8.3           # m/s (30 km/h) in Halden's streets
-const ACC := 3.2              # m/s2
-const BRAKE := 7.0
-var WHEELBASE := 4.6        # front axle to the rear pair's middle
-const STEER_MAX := 0.55       # rad at the front wheels
-const WADE_MAX := 1.0         # m of water it can ford
-const CLIMB_MAX := 0.62       # tan of the steepest slope it climbs (~32 deg)
-var WR := 0.62
-# wheel spots in rover space (Godot: x forward, y up, z right; Blender +Y left = Godot -Z)
-var WHEELS := {"wheel_FL": Vector2(2.30, -1.12), "wheel_FR": Vector2(2.30, 1.12),
-	"wheel_ML": Vector2(-1.45, -1.12), "wheel_MR": Vector2(-1.45, 1.12),
-	"wheel_RL": Vector2(-2.87, -1.12), "wheel_RR": Vector2(-2.87, 1.12)}
-# (12-30: vars, so the Outrider, pixel/rover/outrider.gd, drives with the same code on her own six bigger wheels)
-var TRACK := 1.12             # half the way between the left and the right tyres
-var AXLE_F := 2.30            # front axle and rear axle, along her
-var AXLE_R := -2.87
-var AXLE_M := -1.45
-var RUT := 1.45               # the tracks and what they flatten are laid at +- this along her
-var FRONT := 4.2              # how far ahead of her middle she feels for what stops her
-var NOSE_W := 1.45            # half the width Rook keeps clear
-var title := "Burro"
-var turret_on := false        # she has a turret he can aim and fire himself (the Outrider)
+# her numbers: pixel/library/rover_kind.gd, one list per rover
+var VMAX: float
+var VREV: float
+var TOWN_V: float
+var ACC: float
+var BRAKE: float
+var STEER_MAX: float
+var WADE_MAX: float
+var CLIMB_MAX: float
+var WHEELBASE: float
+var WR: float
+var WHEELS: Dictionary
+var TRACK: float
+var AXLE_F: float
+var AXLE_M: float
+var AXLE_R: float
+var RUT: float
+var FRONT: float
+var NOSE_W: float
+var BODY_X: Vector2           # tail .. nose (local x)
+var BODY_HW: float
+var BODY_H: float             # roof height the shadow comes from (the Burro's open cage casts little)
+var title: String
+var turret_on := false        # she has a turret he can aim and fire himself
+var kind: RoverKind
 # seats: rider node per seat (0 driver, 1 scanner, 2..4 rear, 5 gunner who stands in the ring)
 const SEAT_LIFT := -0.45          # own seated pose: picture anchor (feet) below the rider hook (hips)
 const SEAT_LIFT_GUN := -0.6
@@ -124,6 +124,38 @@ var _track_wet: PackedFloat32Array
 var _path: Array = []
 var _merged: Array = []         # [{lut: ImageTexture, img: Image, src: [ShaderMaterial]}]: each part drawn as ONE mesh (draws ~41 -> ~11)
 var _lut_t := 0.0          # Rook's waypoints round the ship, the wreck, deep water and cliffs
+
+
+func _init() -> void:
+	take(RoverKind.burro())
+
+
+## her numbers from the list
+func take(k: RoverKind) -> void:
+	kind = k
+	title = k.title
+	turret_on = k.carries.has("turret")
+	VMAX = k.vmax
+	VREV = k.vrev
+	TOWN_V = k.town_v
+	ACC = k.acc
+	BRAKE = k.brake
+	STEER_MAX = k.steer
+	WADE_MAX = k.wade
+	CLIMB_MAX = k.climb
+	WHEELBASE = k.wheelbase
+	WR = k.wheel_r
+	WHEELS = k.wheels
+	TRACK = k.track
+	AXLE_F = k.axles.x
+	AXLE_M = k.axles.y
+	AXLE_R = k.axles.z
+	RUT = k.rut
+	FRONT = k.front
+	NOSE_W = k.nose_w
+	BODY_X = k.body_x
+	BODY_HW = k.body_hw
+	BODY_H = k.body_h
 
 
 func setup(m: Node, at: Vector2, yaw: float) -> void:
@@ -996,10 +1028,7 @@ func _place(delta: float) -> void:
 
 
 ## the sun shadow: the body's footprint and the same box top swept along the sun, as one hull on the land
-var BODY_X := Vector2(-3.4, 2.95)     # tail .. nose (local x)
-var BODY_HW := 1.25                   # half width
 const PERSON_R := 0.35                  # a person's half width (blocks(): people walk round the hull, not into it)
-var BODY_H := 1.9                     # roof height the shadow comes from (the open cage casts little)
 func _sun_shadow() -> void:
 	if _sun_sh == null:
 		return

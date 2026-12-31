@@ -307,7 +307,7 @@ func _ready() -> void:
 		call_deferred("_take_off", true)
 	if opts.get("rover", "1") != "0":
 		# 12-30: the Outrider takes the Burro's place; link rover=burro = the old one
-		rover = (load("res://pixel/burro/burro_rover.gd" if opts.get("rover", "") == "burro" else "res://pixel/rover/outrider.gd") as GDScript).new()
+		rover = (load(RoverKind.named(opts.get("rover", "")).script_path) as GDScript).new()
 		var ra := Vector2(-16, 34)        # parked on the pad edge beside where the captain starts, nose west
 		if opts.has("rover_at"):
 			var rx: PackedStringArray = str(opts["rover_at"]).split(",")

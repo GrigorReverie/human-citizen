@@ -10,74 +10,72 @@ class_name OutriderRover
 ##  - a turret he aims with the right stick: gun, scanner or light ("I should be able to select what I want to use")
 ## Link options: rover=burro (the old one), rover=0 (none).
 
-const LOWER_S := 1.9
-const RAMP_S := 1.2
-const LOW_V := 3.5                   # m/s driving low (13 km/h, a jog)
-const LOW_LOCK := 0.27               # rad at the front wheels driving low: about 14 m round instead of 6.4
 const IN_X := -2.5                   # past here (along her) somebody is inside and out of sight
 const FOOT_X := -5.4                 # clear of the ramp's end
 const TAIL_Z := 3.1                  # this far out they walk round her
-const GUN_REACH := 24.0
-const GUN_HALF := 9.0                # degrees either side of the barrel it picks somebody up in
-const BURST := 4
-const TOOLS := ["gun", "scan", "light"]
 const SPOTS := [Vector3(2.25, 0.9, -0.56), Vector3(2.25, 0.9, 0.56), Vector3(0.55, 0.9, -0.86), Vector3(0.55, 0.9, 0.86), Vector3(-0.2, 0.9, -0.86), Vector3(-0.2, 0.9, 0.86)]
 
-const MAST_S := 2.6                  # s the scanning mast takes, up or down
 
-var low := 0.0
-var ramp := 0.0
+# what she can do comes from parts any other vehicle can carry too (pixel/library/abilities/); the names under them are hers
+var turret: TurretPart
+var pole := MastPart.new()
+var settle := SettlePart.new()
+var low: float:
+	get: return settle.low
+	set(v): settle.low = v
+var ramp: float:
+	get: return settle.ramp
+	set(v): settle.ramp = v
 ## the scanning mast (Grigor 12-30: "deploy the mast just for scanning and then retract it"): his to set, 0 down .. 1 up
-var mast := 0.0
-var mast_want := false
+var mast: float:
+	get: return pole.k
+	set(v): pole.k = v
+var mast_want: bool:
+	get: return pole.want
+	set(v): pole.want = v
 ## Grigor NOTE 12-30: "I should have an option to lower and raise the rover so I can set if it stays up or down. When down
 ## it moves really slow and turn radius should be bigger". His to set; getting in and out never changes it. Low is the
 ## boarding height (12-30: "I want it to be ready for boarding low. Not a new low level")
-var stay_low := false
+var stay_low: bool:
+	get: return settle.stay_low
+	set(v): settle.stay_low = v
 ## "I want a way to get to the back and press a button to open the ramp": he opened it / he shut it, from outside
-var ramp_want := false
-var ramp_shut := false
+var ramp_want: bool:
+	get: return settle.want
+	set(v): settle.want = v
+var ramp_shut: bool:
+	get: return settle.shut
+	set(v): settle.shut = v
+var tool: String:
+	get: return turret.tool
+	set(v): turret.tool = v
+var light_on: bool:
+	get: return turret.light_on
+	set(v): turret.light_on = v
+var aim: float:
+	get: return turret.aim
+	set(v): turret.aim = v
+var aim_want: float:
+	get: return turret.aim_want
+	set(v): turret.aim_want = v
 ## her paint, and the paints that are his (Grigor 12-30: "Default should be factory"; the others "I can later earn or purchase
 ## at stores": those call unlock_paint)
 var paint := "factory"
 var paints: Array = ["factory", "sand"]
-var tool := "gun"
-var light_on := false
-var aim := PI                        # where the barrel points, and where he wants it (world)
-var aim_want := PI
-var _aim_t := 99.0
 var _use_t := 0.0                    # s left that somebody needs the way in
 var _wait_said := -99.0
 var _t := 0.0
-var _shots := 0                      # rounds left in this burst
-var _shot_t := 0.0
-var _kick := 0.0
 var _go_t := {}                      # name -> s until they come down the ramp
 var _outs: Array = []                # everybody getting out together: the ring
 var _ring := false
-var _spot: Lamp
 var _swheel := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _squat := 0.0
 var _v_was := 0.0
 
 
 func _init() -> void:
-	title = "Outrider"
-	turret_on = true
-	WHEELBASE = 3.9
-	WR = 0.86
-	TRACK = 2.1
-	AXLE_F = 2.28
-	AXLE_M = 0.32
-	AXLE_R = -2.24
-	RUT = 2.24
-	FRONT = 5.0
-	NOSE_W = 2.6
-	WHEELS = {"wheel_FL": Vector2(2.28, -2.1), "wheel_FR": Vector2(2.28, 2.1), "wheel_ML": Vector2(0.32, -2.1), "wheel_MR": Vector2(0.32, 2.1),
-		"wheel_RL": Vector2(-2.24, -2.1), "wheel_RR": Vector2(-2.24, 2.1)}
-	BODY_X = Vector2(-3.55, 3.75)
-	BODY_HW = 2.35
-	BODY_H = 3.0
+	take(RoverKind.outrider())
+	settle.low_v = kind.low_v
 
 
 func _make_sprite() -> void:
@@ -92,10 +90,10 @@ func _make_sprite() -> void:
 
 
 func _ready() -> void:
+	turret = TurretPart.new(main, self)
 	super()
 	name = "Outrider"
-	aim = heading
-	aim_want = heading
+	turret.face(heading)
 	low = 1.0
 	(_blob.mesh as QuadMesh).size = Vector2(9.0, 6.0)
 	paint_from({"paint": main.opts.get("rover_paint", "factory"), "paints": str(main.opts.get("rover_paints", "")).split(",", false)})
@@ -103,40 +101,27 @@ func _ready() -> void:
 		var side := -1.0 if i == 0 else 1.0
 		_lamps[i].transform = Transform3D(Basis.looking_at(Vector3(1.0, -0.12, 0.08 * side).normalized(), Vector3.UP), Vector3(4.0, 1.7, 0.8 * side))
 	_camp_lamp.position = Vector3(-3.1, 3.4, 0.0)
-	_spot = Lamp.new()
-	_spot.name = "TurretLight"
-	_spot.on = false
-	_spot.reach = 52.0
-	_spot.cone_deg = 20.0
-	_spot.core = 0.55
-	_spot.power = 1.7
-	_spot.color = Color(0.93, 0.96, 1.0)
-	_spot.top_level = true
-	add_child(_spot)
+	turret.add_light()
 
 
 # ------------------------------------------------------------------ the scanning mast
 ## true while it is all the way up: her scan reaches furthest then (the ranges are the scan's own business)
 func mast_up() -> bool:
-	return mast >= 0.999
+	return pole.up()
 
 
 ## up or down. What she says when it can't go up ("" = done)
 func set_mast(on: bool) -> String:
-	if on and (absf(speed) > 0.5 or auto_to != null):
-		return "Stop her first, then the mast goes up."
-	if on and main.get("_rover_hold") != null:
-		return "No room for the mast in here."
-	mast_want = on
+	var no := pole.ask(on, absf(speed) > 0.5 or auto_to != null, main.get("_rover_hold") != null)
+	if no != "":
+		return no
 	if on and aboard:
 		tool = "scan"                        # the big button is the scan she is putting it up for
 	return ""
 
 
 func _mast_step(delta: float) -> void:
-	if camp or main.get("_rover_hold") != null:
-		mast_want = false                    # (the camp puts up its own)
-	mast = move_toward(mast, 1.0 if mast_want else 0.0, delta / MAST_S)
+	pole.step(delta, camp or main.get("_rover_hold") != null)      # (the camp puts up its own)
 
 
 # ------------------------------------------------------------------ paint
@@ -232,7 +217,7 @@ func _place(delta: float) -> void:
 	o.bob = sin(_t * 37.0) * 0.006 if aboard and absf(speed) < 0.3 and low < 0.5 else 0.0
 	o.turret = aim
 	o.tool = tool
-	o.kick = _kick
+	o.kick = turret.kick
 
 
 func _dress(delta: float) -> void:
@@ -240,7 +225,7 @@ func _dress(delta: float) -> void:
 	_mast = 1.0                          # the scanner sits in the turret: always ready
 	_ways(delta)
 	_mast_step(delta)
-	_turret_step(delta)
+	turret.step(delta)
 	var o := sprite as OutriderSprite
 	if o == null:
 		return
@@ -248,7 +233,7 @@ func _dress(delta: float) -> void:
 	o.lamps = 1.0 if _lamps[0].on or aboard else 0.25 + 0.5 * night
 	o.turret = aim
 	o.tool = tool
-	o.kick = _kick
+	o.kick = turret.kick
 	o.low = low
 	o.ramp = ramp
 	o.mast = mast
@@ -269,30 +254,13 @@ func _needed() -> bool:
 
 
 func ramp_down() -> bool:
-	return ramp >= 0.999
+	return settle.down()
 
 
 ## the body first, all the way, then the ramp; up again the other way round. Empty and open she stays open
 func _ways(delta: float) -> void:
 	_use_t = maxf(0.0, _use_t - delta)
-	var need := _needed()
-	var empty := not aboard and crew_aboard() == 0
-	if auto_to != null:
-		ramp_want = false
-	if need or camp or ramp_want:
-		ramp_shut = false
-	var open := need or camp or ramp_want or empty and ramp > 0.0 and not ramp_shut
-	if auto_to != null and not need:
-		open = false
-	if open and absf(speed) < 0.15:
-		low = move_toward(low, 1.0, delta / LOWER_S)
-		if low >= 1.0:
-			ramp = move_toward(ramp, 1.0, delta / RAMP_S)
-	elif not open:
-		ramp = move_toward(ramp, 0.0, delta / RAMP_S)
-		if ramp <= 0.0:
-			# (at speed she comes down gently, while the brakes take it off)
-			low = move_toward(low, 1.0 if stay_low or not driven() else 0.0, delta / LOWER_S * clampf(1.0 - (speed - LOW_V) / 9.0, 0.25, 1.0))
+	settle.step(delta, speed, _needed() or camp, not aboard and crew_aboard() == 0, auto_to != null, driven())
 
 
 ## somebody has her under way: him at the wheel, or Rook on a trip. Otherwise she sits low (12-30: "If there is no one
@@ -306,22 +274,18 @@ func set_low(on: bool) -> void:
 
 
 func _top() -> float:
-	return LOW_V if stay_low else lerpf(VMAX, LOW_V, low)
+	return kind.low_v if stay_low else lerpf(VMAX, kind.low_v, low)
 
 
 func _lock() -> float:
 	if _unstick_t > 0.0:
 		return STEER_MAX             # working herself off a rock: all the lock she has, or she never gets round it
-	return lerpf(STEER_MAX, LOW_LOCK, low)
+	return lerpf(STEER_MAX, kind.low_lock, low)
 
 
 func _held(_delta: float) -> bool:
-	if mast > 0.0 and (driving and main._stick.length() > 0.3 or auto_to != null):
-		# off again with the mast up: it folds first, then she rolls
-		if mast_want:
-			_say("Rook: Mast's coming down first." if crew["Rook"]["state"] == "in" else "Mast coming down first.")
-		mast_want = false
-	if mast > 0.0:
+	if pole.holds(driving and main._stick.length() > 0.3 or auto_to != null,          # off again with the mast up: it folds first, then she rolls
+			func(): _say("Rook: Mast's coming down first." if crew["Rook"]["state"] == "in" else "Mast coming down first.")):
 		return true
 	if not _needed() and ramp <= 0.0:                    # (low is slow, but she rolls: she rises as she goes)
 		return false
@@ -682,76 +646,20 @@ func _shadow_pts(b: Basis, run: Vector2) -> PackedVector2Array:
 
 # ------------------------------------------------------------------ the turret
 ## the right stick: which way on the screen, as the left one steers her
-func _turret_step(delta: float) -> void:
-	_kick = move_toward(_kick, 0.0, delta * 9.0)
-	var hs := Vector2.ZERO
-	if aboard and main.get("hud") != null:
-		hs = main.hud.hstick_raw
-	if hs.length() > 0.25:
-		var cam: Camera3D = main.rig.camera
-		var r := Vector3(cam.global_basis.x.x, 0, cam.global_basis.x.z).normalized()
-		var u := Vector3(-cam.global_basis.z.x, 0, -cam.global_basis.z.z).normalized()
-		var w := r * hs.x + u * hs.y
-		aim_want = atan2(-w.z, w.x)
-		_aim_t = 0.0
-	else:
-		_aim_t += delta
-		if _aim_t > (7.0 if aboard else 1.5) and _shots == 0 and not light_on:
-			aim_want = heading                   # nobody aiming: it looks where she goes
-	aim = rotate_toward(aim, aim_want, delta * 3.4)
-	if _shots > 0:
-		_shot_t -= delta
-		if _shot_t <= 0.0:
-			_shot_t = 0.11
-			_shots -= 1
-			_round()
-	_spot.on = light_on and tool == "light"
-	if _spot.on:
-		_spot.power = lerpf(0.35, 1.7, clampf(float(main.get("night")) if main.get("night") != null else 0.0, 0.0, 1.0))
-		var d := Vector3(cos(aim), -0.24, -sin(aim)).normalized()
-		_spot.global_transform = Transform3D(Basis.looking_at(d, Vector3.UP), position + Vector3(cos(aim) * 1.1, 3.2, -sin(aim) * 1.1))
+func muzzle() -> Vector3:
+	return (sprite as OutriderSprite).muzzle() if sprite != null else position + Vector3(0, 3, 0)
 
 
 func next_tool() -> void:
-	tool = TOOLS[(TOOLS.find(tool) + 1) % TOOLS.size()]
-	light_on = tool == "light"
-	_shots = 0
+	turret.next_tool()
 
 
 func fire_label() -> String:
-	return {"gun": "Fire", "scan": "Scan", "light": "Light off" if light_on else "Light on"}[tool]
+	return turret.label()
 
 
-## the button (never the stick: "Aim-then-fire")
 func fire() -> void:
-	match tool:
-		"scan":
-			scan()
-		"light":
-			light_on = not light_on
-		"gun":
-			if ValleyMap.OUTPOST.grow(6.0).has_point(Vector2(position.x, position.z)):
-				main.hud.toast("Not in town, Captain. The gun stays quiet here.")
-				return
-			if _shots == 0:
-				_shot_t = 0.0
-			_shots = mini(_shots + BURST, BURST * 2)
-			_aim_t = 0.0
-
-
-func _round() -> void:
-	_kick = 1.0
-	var pc = main.get("play")
-	var cb = pc.get("combat") if pc != null else null
-	if cb != null and cb.has_method("rover_shot"):
-		var r: Dictionary = cb.rover_shot((sprite as OutriderSprite).muzzle() if sprite != null else position + Vector3(0, 3, 0), Vector2(cos(aim), -sin(aim)), GUN_REACH, GUN_HALF)
-		r["car"] = Vector3(cos(heading), 0, -sin(heading)) * speed
-	if main.critters != null:
-		var rp := Vector2(position.x, position.z)
-		for a in main.critters.animals:
-			var ap: Vector3 = a["pos"]
-			if a["state"] != "flee" and Vector2(ap.x, ap.z).distance_to(rp) < 110.0:
-				main.critters._bolt(a, rp)
+	turret.fire()
 
 
 func scan() -> void:

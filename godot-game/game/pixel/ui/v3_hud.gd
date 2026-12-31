@@ -1071,12 +1071,12 @@ func _draw_turret(c) -> void:
 	var rv = main.rover
 	var f := Vector3(cos(rv.aim), 0, -sin(rv.aim))
 	var d := 5.0
-	while d < rv.GUN_REACH:
+	while d < rv.turret.reach:
 		var a: Vector3 = rv.global_position + f * d
 		var b: Vector3 = a + f * 0.7
 		a.y = main.ground.height_at(a.x, a.z) + 0.1
 		b.y = main.ground.height_at(b.x, b.z) + 0.1
-		c.draw_line(_screen(a), _screen(b), V3Style.a(V3Style.TEXT, 0.95 * (1.0 - 0.6 * d / rv.GUN_REACH)), maxf(1.0, V3Style.pt(2.0)))
+		c.draw_line(_screen(a), _screen(b), V3Style.a(V3Style.TEXT, 0.95 * (1.0 - 0.6 * d / rv.turret.reach)), maxf(1.0, V3Style.pt(2.0)))
 		d += 2.1
 
 
