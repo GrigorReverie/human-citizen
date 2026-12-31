@@ -1386,6 +1386,12 @@ func _crew_orders(c: Control, y: float, n: String, pl) -> float:
 		chips = [["INES FLIES", "u:ines_fly", false], ["MY STICK", "u:ines_off", false]]
 	elif n == "Tomas":
 		chips = [["SHIP REPORT", "crewsay:Tomas", false]]
+	if n == "Rook":
+		# Grigor 12-31: the rover in and out of the Brask's hold, with him or not
+		if main.rook_park_ok("in"):
+			chips.append(["ROVER ABOARD", "u:rook_park_in", false])
+		elif main.rook_park_ok("out"):
+			chips.append(["ROVER OUT", "u:rook_park_out", false])
 	for ch in chips:
 		var tw := V3Style.caps_width(String(ch[0]), 8, 600) + V3Style.pt(18)
 		if x + tw > b.end.x:

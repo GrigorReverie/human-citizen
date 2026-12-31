@@ -507,6 +507,90 @@ func fetch_rover() -> String:
 	return ""
 
 
+## Rook parks the rover in the Brask's hold ("in") or takes it out and parks it about 20 m behind her ("out"), told on
+## the watch whether he's in the squad or not (Grigor 12-31). He walks to her, drives, gets out; from the ship he goes
+## back to her afterwards. `to` is where she stops; heading = the way her nose points there
+func park_rover(kind: String, to: Vector2) -> String:
+	var rv = play.crew.rover()
+	if rv == null:
+		return ""
+	if rv.aboard:
+		return "Rook: Hop out and I'll take her %s, Captain." % ("in" if kind == "in" else "out")
+	if task.has("Rook") and task["Rook"].get("kind", "") == "rover" and task["Rook"].get("park", "") == kind:
+		return "Rook: On it already."
+	var borrowed := false
+	if play.crew.home.has("Rook"):
+		if not play.crew.borrow("Rook"):
+			return "Rook: Not while she's in the air."
+		borrowed = true
+	elif not play.crew.members().has("Rook"):
+		return ""
+	if _down("Rook"):
+		return "Rook's hurt. He can't drive."
+	var c: Dictionary = play.crew.members()["Rook"]
+	_drop("Rook")
+	var t := {"kind": "rover", "who": "rover", "t": 0.0, "stage": "go", "to": to, "park": kind, "borrowed": borrowed or play.crew.errand.has("Rook")}
+	task["Rook"] = t
+	if c["state"] == "in":
+		# riding in her already: over to the wheel
+		var s: int = int(c.get("seat", -1))
+		if s != 0:
+			if rv.seats[0] != "":
+				return "Rook: Someone's at the wheel."
+			if s >= 0:
+				rv.seats[s] = ""
+				rv._rider(s, false)
+			rv.seats[0] = "Rook"
+			c["seat"] = 0
+			rv._rider(0, true)
+		t["stage"] = "drive"
+		t["tries"] = 0
+		_park_go(rv, t)
+	elif not play.crew.orders.has("Rook"):
+		play.crew.orders["Rook"] = "errand"
+		c["state"] = "order"
+	_say("Rook", "I'll put her in the hold." if kind == "in" else "Taking her out. I'll park her behind the ship.")
+	return ""
+
+
+func _park_go(rv, t: Dictionary) -> void:
+	rv.picking = false
+	if t["park"] == "out" and main.rover_zone() != "" and not t.has("backed"):
+		# nose in, in her hold: back straight down the ramp first, then on to the spot
+		t["backed"] = true
+		var f: Vector3 = main._ship_at + main.sk.foot
+		rv.back_to = Vector2(f.x - 7.0, f.z)
+		return
+	rv.drive_to(t["to"])
+
+
+## parked: out of her, and back to what he was doing (from the ship: back to her; with him: on his heels)
+func _park_done(n: String, rv, t: Dictionary) -> void:
+	var c: Dictionary = play.crew.members()[n]
+	rv.seats[0] = ""
+	rv._rider(0, false)
+	rv.driving = false
+	c["seat"] = -1
+	c["state"] = "out"
+	var nd: Node3D = c["node"]
+	var d: Vector3 = rv._door(0)
+	nd.global_position = Vector3(d.x, main.ground.height_at(d.x, d.z) if t["park"] == "out" else rv.position.y, d.z)    # (in the hold: her floor)
+	nd.visible = true
+	task.erase(n)
+	if t.get("borrowed", false):
+		if t["park"] == "in":
+			_say(n, "She's in the hold, Captain. Strapping her down.")
+			if play.crew.posts.on():
+				play.crew.posts.take(n, nd)     # in her hold already: on to his post from here
+			play.crew.leave(n)
+		else:
+			_say(n, "Parked behind the ship. Heading back.")
+			play.crew.leave(n)                  # back to the others at the ship on his own feet
+	else:
+		_say(n, "She's in the hold, Captain." if t["park"] == "in" else "Parked behind the ship, Captain.")
+		play.crew.order(n, "follow")
+
+
 ## the front door on his side of the rover (the far one means walking round the body)
 func _rover_door(n: String) -> Variant:
 	var rv = play.crew.rover()
@@ -546,17 +630,40 @@ func _rover(n: String, t: Dictionary, delta: float) -> void:
 			rv.seats[0] = n
 			(c["node"] as Node3D).visible = false
 			play.crew.orders.erase(n)
-			_rover_to_him(rv)
+			if t.has("to"):
+				_park_go(rv, t)
+			else:
+				_rover_to_him(rv)
 	elif t["stage"] == "board":
 		if c["state"] == "in":
 			t["stage"] = "drive"
-			_rover_to_him(rv)
+			if t.has("to"):
+				_park_go(rv, t)
+			else:
+				_rover_to_him(rv)
 		elif c["state"] != "walk":
 			_drop(n)
 	elif t["stage"] == "drive":
 		t["dt"] = float(t.get("dt", 0.0)) + delta
 		if rv.by_road():
 			t["dt"] = 0.0                    # from further off he comes by road: that takes as long as it takes
+		if t.has("to"):
+			var dd := Vector2(rv.position.x, rv.position.z).distance_to(t["to"])
+			if rv.back_to != null:
+				if float(t["dt"]) > 40.0:
+					rv.back_to = null            # stuck backing: drive from where she is
+				return
+			if rv.auto_to == null:
+				if dd < 5.0 or int(t["tries"]) >= 4:
+					_park_done(n, rv, t)
+				else:
+					t["tries"] = int(t["tries"]) + 1
+					_park_go(rv, t)
+			elif float(t["dt"]) > 40.0 and int(t["tries"]) < 4:
+				t["tries"] = int(t["tries"]) + 1
+				t["dt"] = 0.0
+				_park_go(rv, t)
+			return
 		if rv.auto_to != null and float(t["dt"]) > 25.0 and int(t["tries"]) < 4:
 			# going round in circles (a spot she can't settle on): pick again from where she is now
 			t["tries"] = int(t["tries"]) + 1

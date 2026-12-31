@@ -3521,7 +3521,49 @@ func _rook_wp_tick() -> void:
 			hud.device.close()           # back to the road: he sees them set off
 
 
+## Grigor 12-31: "tell Rook to bring the rover inside the Brask ... and to take it out and park it roughly 20 meters
+## behind ... through the watch, even if he's not assigned to me as a squad mate". Only a ship whose hold takes her
+func rook_park_ok(kind: String) -> bool:
+	if rover == null or not _parked or not sk.rover_fits or play == null or play.get("roles") == null:
+		return false
+	var in_hold := rover_zone() == "hold"
+	return not in_hold if kind == "in" else in_hold
+
+
+func rook_park(kind: String) -> void:
+	if not rook_park_ok(kind):
+		hud.toast("Rook: She's in the hold already." if kind == "in" and rover != null and rover_zone() == "hold" else "Rook: Nothing to take out, Captain." if kind == "out" else "Rook: She won't fit in this one.", 3.5)
+		return
+	if not ramp_open:
+		ramp_toggle(true)                # the ramp comes down for her
+	var to := Vector2(_ship_at.x + sk.hold.get_center().x, _ship_at.z + sk.hold.get_center().y - 0.5)
+	if kind == "out":
+		to = _park_behind()
+	var line: String = play.roles.park_rover(kind, to)
+	if line != "":
+		hud.toast(line, 3.5)
+
+
+## open ground about 20 m off her ramp's foot, straight out behind her first
+func _park_behind() -> Vector2:
+	var f := Vector2(_ship_at.x + sk.foot.x, _ship_at.z + sk.foot.z)
+	for o in [Vector2(-20, 0), Vector2(-20, 6), Vector2(-20, -6), Vector2(-24, 0), Vector2(-17, 9), Vector2(-17, -9), Vector2(-24, 8), Vector2(-24, -8), Vector2(-28, 0)]:
+		var q: Vector2 = f + o
+		var ok := true
+		for dq in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 2), Vector2(0, -2)]:
+			var p3 := Vector3(q.x + dq.x, ground.height_at(q.x + dq.x, q.y + dq.y), q.y + dq.y)
+			if _solid(p3) or ground.kinds_at(p3.x, p3.z).g > 0.3:
+				ok = false
+				break
+		if ok:
+			return q
+	return f + Vector2(-20.0, 0)
+
+
 func ui_press(id: String) -> void:
+	if id == "rook_park_in" or id == "rook_park_out":
+		rook_park(id.substr(10))
+		return
 	if id.begins_with("spot:"):
 		_spot_press(id)
 		return
