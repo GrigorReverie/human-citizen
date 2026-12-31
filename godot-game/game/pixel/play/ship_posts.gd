@@ -103,7 +103,8 @@ func tick(delta: float) -> void:
 func _drop(n: String) -> void:
 	var c: Dictionary = crew.home.get(n, crew.members().get(n, {}))
 	if not c.is_empty():
-		c["cs"].remove_meta("camp_act") if c["cs"].has_meta("camp_act") else null
+		if c["cs"].has_meta("camp_act"):
+			c["cs"].remove_meta("camp_act")
 		c["cs"].push = 0.7
 
 
@@ -165,7 +166,8 @@ func _pose(n: String, c: Dictionary, e: Array, delta: float) -> void:
 	elif near > 4.0:
 		b["poke"] = 0.0
 	if how.begins_with("sit") and cs.has_held("sit"):
-		cs.remove_meta("camp_act")
+		if cs.has_meta("camp_act"):
+			cs.remove_meta("camp_act")
 		nd.global_position = main._ship_at + Vector3(e[1], float(how.get_slice(":", 1)) - SEAT_Y, e[2])
 		cs.push = 1.2
 		cs.facing = V3Crew._turn(cs.facing, face, delta)
@@ -178,7 +180,8 @@ func _pose(n: String, c: Dictionary, e: Array, delta: float) -> void:
 		var d := _local(main.captain.global_position) - _local(nd.global_position)
 		face = d.normalized() if d.length() > 0.2 else face
 	if how == "stand" or look:
-		cs.remove_meta("camp_act")
+		if cs.has_meta("camp_act"):
+			cs.remove_meta("camp_act")
 	else:
 		cs.set_meta("camp_act", how)
 	cs.facing = V3Crew._turn(cs.facing, face, delta)

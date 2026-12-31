@@ -539,6 +539,10 @@ func _stream() -> void:
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	if fleet.on:
 		fleet.in_sight()
+	pieces.look_close(rig.camera if _in_rooms() else null, _ship_key)
+	pieces.close_keep = aboard_parked
+	if not _roomy and walk_in != null and walk_in.fade < 0.99:
+		pieces.own_back()
 	pieces.stream(fc, reach, get_process_delta_time())
 	land.stream(fc, reach)
 	# (12-24 flight video: the zoom follows the speed, so the view kept crossing 150 m and every chunk was rebuilt with
@@ -1752,6 +1756,16 @@ func rover_zone() -> String:
 
 func _wheel_zone(p: Vector3) -> String:
 	return sk.zone(p.x - _ship_at.x, p.z - _ship_at.z, "") if sk.decks != null else in_ship(p)
+
+
+## he is well inside a ship with rooms, her roof off and he not on his way out of her: her outside picture and the far land's
+## can go from the phone's memory (PixelPieces.look_close). By the ramp, in the lift down or in the pilot's seat they are back
+var _roomy := false
+func _in_rooms() -> bool:
+	_roomy = false if opts.get("close", "1") == "0" or not _parked or sk.decks == null or walk_in == null or not captain.visible and not aboard_parked or sk.decks.level == "" \
+		or not walk_in.is_inside("ship") or walk_in.fade < 0.99 or sk.decks.riding() and sk.decks.car_to < 1.0 \
+		else sk.decks.level == "up" or captain.position.x - _ship_at.x > sk.ramp_x.y + (6.0 if _roomy else 8.0)
+	return _roomy
 
 
 ## 0 outdoors, 1 on the ramp .. 2 under the ship's roof (how the rover is lit when the roof is off)
