@@ -2550,6 +2550,12 @@ func board_ship() -> void:
 	if not _parked or not captain.visible or auto_busy():
 		return
 	var inside := in_ship(captain.position) in ["hold", "cabin"]
+	var lift_way := [] if inside else _under_to_lift()
+	if not lift_way.is_empty():         # he is nearer her nose: up by the lift under her belly, the ramp can stay as it is
+		_auto_what = "Boarding"
+		_auto = lift_way + _to_seat(true)
+		_seat_then()
+		return
 	if not ramp_open and not inside:    # (inside he only sits down: a ramp he raised stays up)
 		ramp_toggle(true)               # she lowers it for him; he walks up once it's down
 		_auto_what = "Ramp coming down"
@@ -2565,6 +2571,21 @@ func board_ship() -> void:
 		_auto = _round_ship(_ship_at + sk.foot) if in_ship(captain.position) != "ramp" else []
 		_auto.append({"k": "move", "to": top, "dur": sk.ramp_s, "spd": 1.7})
 	_auto.append_array(_to_seat())
+	_seat_then()
+
+
+## the walk to the lift under a ship that has one, if that is clearly nearer than her ramp ([] = it isn't)
+func _under_to_lift() -> Array:
+	if sk.decks == null or in_ship(captain.position) != "":
+		return []
+	var c := Vector2(captain.position.x - _ship_at.x, captain.position.z - _ship_at.z)
+	if c.distance_to(sk.decks.lift) + 6.0 > c.distance_to(Vector2(sk.foot.x, sk.foot.z)):
+		return []
+	var by: Vector2 = sk.decks.lift + (c - sk.decks.lift).normalized() * 1.8
+	return walk_route(captain.position, _ship_at + Vector3(by.x, 0, by.y)).map(func(p): return {"k": "walk", "to": p, "spd": 3.6, "max": 20.0})
+
+
+func _seat_then() -> void:
 	if steps:
 		_auto.append({"k": "call", "fn": func():
 			aboard_parked = true
@@ -2581,7 +2602,7 @@ func board_ship() -> void:
 
 
 ## from wherever he stands inside, through her rooms to the pilot's seat (and the same way back out)
-func _to_seat() -> Array:
+func _to_seat(from_under := false) -> Array:
 	var out := []
 	if sk.seat == null:
 		return out
@@ -2589,7 +2610,7 @@ func _to_seat() -> Array:
 		var c := captain.position - _ship_at
 		var lv: String = sk.decks.level
 		var w0: Vector3 = sk.way[-1]
-		out = sk.decks.route("main" if lv == "" else lv, Vector2(c.x, c.z) if lv != "" else Vector2(sk.ramp_top.x, sk.ramp_top.z), "up", Vector2(w0.x, w0.z))
+		out = sk.decks.route_lift("ground" if from_under else "main" if lv == "" else lv, Vector2(c.x, c.z) if lv != "" else Vector2(sk.ramp_top.x, sk.ramp_top.z), "up", Vector2(w0.x, w0.z))
 		var s0: Vector3 = _ship_at + (sk.seat as Vector3)
 		s0.y = _ship_at.y + sk.floor_y + sk.seat_dy + (sk.seat as Vector3).y
 		out.append({"k": "move", "to": s0, "dur": 0.8, "spd": 0.6, "stance": 1})
@@ -2839,7 +2860,7 @@ func get_out() -> void:
 		_auto_what = "Getting out"
 		if sk.decks != null:
 			var w0: Vector3 = sk.way[-1]
-			_auto.append_array(sk.decks.route("up", Vector2(w0.x, w0.z), "main", Vector2(sk.ramp_top.x, sk.ramp_top.z)))
+			_auto.append_array(sk.decks.route_lift("up", Vector2(w0.x, w0.z), "main", Vector2(sk.ramp_top.x, sk.ramp_top.z)))
 			_auto.append({"k": "walk", "to": _ship_at + sk.foot, "spd": 2.3})
 			return
 		for i in range(sk.way.size() - 2, -1, -1):

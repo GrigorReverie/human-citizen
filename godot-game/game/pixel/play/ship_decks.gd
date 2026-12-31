@@ -409,6 +409,56 @@ func route(la: String, a: Vector2, lb: String, b: Vector2, spd := JOG) -> Array:
 	return best
 
 
+## the same by the lift, for the long way to the pilot's seat and back (Grigor 12-31: "when I say go up and fly the brask, I want
+## him to use the lift instead of the ladders"). The car is sent for as he sets off. la "ground" = he stands beside it under her
+func route_lift(la: String, a: Vector2, lb: String, b: Vector2, spd := JOG) -> Array:
+	if la == lb:
+		return _steps(path(la, a, b), spd)
+	var off := _beside(lb, b)
+	var y := path(lb, off, b)
+	var x := []
+	if la != "ground":
+		x = path(la, a, _beside(la, a))
+		if x.is_empty():
+			return route(la, a, lb, b, spd)
+	if y.is_empty():
+		return route("main" if la == "ground" else la, a, lb, b, spd)
+	var st := [{"k": "call", "fn": func(): car_to = stop_y(la)}] + _steps(x, spd)
+	st.append({"k": "until", "fn": func(): return absf(car_y - stop_y(la)) < 0.005, "max": 8.0})
+	st.append({"k": "walk", "to": main._ship_at + Vector3(lift.x, 0, lift.y), "spd": 1.6, "max": 4.0})
+	st.append({"k": "wait", "dur": 0.35})
+	st.append({"k": "lift", "to": lb})
+	st.append({"k": "walk", "to": main._ship_at + Vector3(off.x, 0, off.y), "spd": 1.6, "max": 4.0})
+	return st + _steps(y, spd)
+
+
+## where one steps on or off the car on that storey, on the side of p: the open floor next to it with the shortest way to p
+func _beside(lv: String, p: Vector2) -> Vector2:
+	var best := Vector2.INF
+	var bl := INF
+	var r: float = float(js["lift"]["r"]) + 0.35
+	for i in 8:
+		var q := lift + Vector2.from_angle(TAU * i / 8.0) * r
+		if room(lv, q.x, q.y) <= 0 or _on_lift(lv, q.x, q.y) or not _clear_to_car(lv, q):
+			continue
+		var w := path(lv, q, p)
+		if w.is_empty():
+			continue
+		var l := _len(q, w)
+		if l < bl:
+			bl = l
+			best = q
+	return best if best != Vector2.INF else lift
+
+
+func _clear_to_car(lv: String, q: Vector2) -> bool:
+	for i in 12:
+		var s := q.lerp(lift, float(i) / 12.0)
+		if room(lv, s.x, s.y) <= 0:
+			return false
+	return true
+
+
 func _stairs_mid() -> Vector2:
 	return Vector2(js["stairs_mid"][0], js["stairs_mid"][1])
 
