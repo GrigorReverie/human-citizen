@@ -16,6 +16,10 @@ const KEEP_S := 3.0                    # zoomed out this long: the fine pictures
 const MIX_S := 0.45                    # the quickest the two are ever mixed over
 const BOOK := "res://pixel/zoom/zoom.json"
 
+## a place can also be a kind of land, wherever it lies ("land": "forest" in the book instead of at and half). Whoever knows the
+## lands sets this: (x, z) -> the land's id. A place with a middle comes first
+static var land_at := Callable()
+
 var main: Node3D
 var places := {}
 var on := ""                           # the place whose fine pictures are held
@@ -66,8 +70,13 @@ func here() -> String:
 	var home: Vector2 = pl.home_at() if pl != null else Vector2.ZERO
 	for n in places:
 		var e: Dictionary = places[n]
-		if absf(p.x - home.x - float(e["at"][0])) < float(e["half"][0]) and absf(p.z - home.y - float(e["at"][1])) < float(e["half"][1]):
+		if e.has("at") and absf(p.x - home.x - float(e["at"][0])) < float(e["half"][0]) and absf(p.z - home.y - float(e["at"][1])) < float(e["half"][1]):
 			return n
+	if land_at.is_valid():
+		var land := str(land_at.call(p.x, p.z))
+		for n in places:
+			if places[n].get("land", "") == land:
+				return n
 	return ""
 
 
