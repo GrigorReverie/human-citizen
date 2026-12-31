@@ -4,16 +4,24 @@
 set -eo pipefail
 out="$RUNNER_TEMP/sim"; mkdir -p "$out"
 find . -maxdepth 3 -name '*.xcframework' -exec sh -c 'echo "$1: $(ls "$1" | tr "\n" " ")"' _ {} \;
-sl=$(find . -path '*libgodot*' -o -path '*HaldenFlats.xcframework*' | grep -o 'ios-[a-z0-9_]*-simulator' | head -1)
-arch=arm64; case "$sl" in *arm64*) ;; *) arch=x86_64;; esac
+# (the engine's part for simulated phones is for Intel only, whatever its folder is called: it runs through Rosetta, which
+# needs an older iOS: the newest ones come for Apple's own chips alone)
+lib=$(find . -path '*HaldenFlats.xcframework/*simulator/libgodot.a' | head -1)
+lipo -info "$lib"
+arch=arm64; lipo -archs "$lib" | grep -q arm64 || arch=x86_64
+[ $arch = arm64 ] || softwareupdate --install-rosetta --agree-to-license | tail -1 || true
 xcodebuild -project HaldenFlats.xcodeproj -target HaldenFlats -configuration Release -sdk iphonesimulator \
   ARCHS=$arch ONLY_ACTIVE_ARCH=NO EXCLUDED_ARCHS="" CODE_SIGNING_ALLOWED=NO SYMROOT="$RUNNER_TEMP/simb" build | tail -15
 app=$(find "$RUNNER_TEMP/simb" -name '*.app' -maxdepth 3 | head -1)
+xcrun simctl list runtimes
 id=$(xcrun simctl list devices available -j | python3 -c "
-import json,sys
-d=[x for v in json.load(sys.stdin)['devices'].values() for x in v if x['name'].startswith('iPhone')]
-p=[x for x in d if x['name'].endswith('Pro')] or d
-print(p[-1]['udid']); print(p[-1]['name'],file=sys.stderr)")
+import json,re,sys
+def ver(k): return [int(n) for n in re.findall(r'\d+', k.split('iOS')[-1])]
+m={k:[x for x in v if x['name'].startswith('iPhone')] for k,v in json.load(sys.stdin)['devices'].items() if 'iOS' in k}
+m={k:v for k,v in m.items() if v}
+k=sorted(m,key=ver)[-1 if '$arch'=='arm64' else 0]
+p=[x for x in m[k] if x['name'].endswith('Pro')] or m[k]
+print(p[-1]['udid']); print(k.split('.')[-1],p[-1]['name'],file=sys.stderr)")
 xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1
 xcrun simctl install "$id" "$app"
 shot() {
