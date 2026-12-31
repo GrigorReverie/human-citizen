@@ -34,7 +34,7 @@ func _process(_d):
 		40:
 			ok(cr.members().is_empty(), "a new game: nobody is out with him (%d)" % cr.members().size())
 			ok(cr.home.size() == 7 and cr.home.has("Ines") and cr.home.has("Tomas"), "all seven aboard the ship, Ines and Tomas too (%s)" % str(cr.home.keys()))
-			ok(not cr.home.values().any(func(c): return (c["node"] as Node3D).visible), "the ones aboard aren't standing about outside")
+			ok(cr.home.keys().all(func(n): return (cr.home[n]["node"] as Node3D).visible == (cr.yard.at(n) == "")), "in sight are just those round the ship, not the ones aboard")
 			ok(hud.squad.shown() and hud.squad.empty(), "SQUAD still shows, to ask who comes")
 			hud.squad.set_cmd(true)
 		42:
@@ -64,10 +64,9 @@ func _process(_d):
 			ok(main._rover_extras(false) is Array, "the rover's buttons without Rook don't break")
 			mark["mech"] = main.play.roles.rover_mechanic()
 			ok(main.play.roles.rover_mechanic() == "Tomas" or main.rover.position.distance_to(main.captain.position) > 80.0, "Rook aboard: Tomas checks the rover (mechanic) [%s]" % mark["mech"])
-			# BACK TO THE SHIP: once aboard, she's off the squad
+			# BACK TO THE SHIP: off the squad at once, she walks back by herself (v3_ship_yard_test)
 			main.ui_press("p:crew:ship:Kaia")
-			ok(cr._leaving.has("Kaia"), "sent back to the ship")
-			cr.flown["Kaia"] = true          # (she got aboard)
+			ok(cr.home.has("Kaia") and cr.home["Kaia"]["node"].visible, "let go: she's off the squad and on her way back")
 		52:
 			ok(cr.home.has("Kaia") and not cr.members().has("Kaia"), "aboard, Kaia stays with the ship")
 			mark["save"] = cr.save_state()
