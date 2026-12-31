@@ -709,6 +709,13 @@ func call_back(n: String) -> void:
 	_end(n)
 
 
+## he goes over to another of his ships: whoever was seeing to this one lets it be
+func other_ship() -> void:
+	for n in job.keys():
+		if job[n].get("kind", "") in ["ship", "wipe"] and job[n].get("stage", "") != "back":
+			_end(n)
+
+
 func _end(n: String) -> void:
 	var j: Dictionary = job.get(n, {})
 	job.erase(n)
@@ -855,7 +862,7 @@ func _report(n: String, j: Dictionary) -> void:
 				var had := give(W.FIND[k][1], many)
 				_note([["%d %s" % [had, Items.name_of(W.FIND[k][1])], false]] if had > 0 else [[W.NO_ROOM, true]])
 		"ship":
-			_say(n, (W.FIXED["ship"].get(n, W.FIXED["ship"]["*"]) as String) % String(play.wear.by[j["part"]]["name"]).to_lower())
+			_say(n, (W.FIXED["ship"].get(n, W.FIXED["ship"]["*"]) as String) % String(play.wear.by.get(j["part"], {"name": "repairs"})["name"] if play.wear is V3ShipSys else "repairs").to_lower())
 		"wipe":
 			_say(n, W.FIXED["wipe"]["*"])
 		"leave":

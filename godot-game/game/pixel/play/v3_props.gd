@@ -159,7 +159,7 @@ func _sync() -> void:
 			_drop(k)
 	_more = false
 	for k in pcs.obs:
-		if not _seen.has(k) and not (k is String and (SKIP_KEYS.has(k) or k.begins_with("cave_"))) and pcs.chunks.has(k):
+		if not _seen.has(k) and not (k is String and (SKIP_KEYS.has(k) or k.begins_with("cave_") or k.begins_with("ship"))) and pcs.chunks.has(k):
 			if _more:
 				return                  # one chunk a frame (a big one is ~5 ms): the next comes next frame
 			_add(pcs, k)

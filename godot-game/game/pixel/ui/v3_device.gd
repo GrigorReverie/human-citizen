@@ -876,6 +876,10 @@ func _draw_map(c: Control) -> void:
 		if mr.has_point(sp) and sp.distance_to(_w2m(ValleyMap.PAD)) > V3Style.pt(6) or main._ship_at.length() > 5.0:
 			if mr.has_point(sp):
 				V3Style.icon(c, "ship", sp, 14, V3Style.TEAL)
+	for e in main.fleet.standing():
+		var op := _w2m(Vector2(e[0].x, e[0].z))
+		if mr.has_point(op) and op.distance_to(_w2m(ValleyMap.PAD)) > V3Style.pt(6):
+			V3Style.icon(c, "ship", op, 14, V3Style.TEAL)
 	# scan pings (teal) and the away team (from the gameplay's radar)
 	var w = _world()
 	if w != null:
@@ -1044,6 +1048,10 @@ func _draw_globe(c: Control, mr: Rect2) -> void:
 		var sp = globe.on_sheet(pl.lat_lon(main._ship_at.x, main._ship_at.z))
 		if sp != null and (hp == null or (sp as Vector2).distance_to(hp) > V3Style.pt(16)):
 			V3Style.icon(c, "ship", sp, 14, V3Style.TEAL)
+	for e in main.fleet.standing():
+		var op = globe.on_sheet(pl.lat_lon(e[0].x, e[0].z))
+		if op != null and (hp == null or (op as Vector2).distance_to(hp) > V3Style.pt(16)):
+			V3Style.icon(c, "ship", op, 14, V3Style.TEAL)
 	var yp = globe.on_sheet(yl)
 	if waypoint != null:
 		# the way there in dots, over the ball

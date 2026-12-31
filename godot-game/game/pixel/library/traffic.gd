@@ -351,6 +351,8 @@ func _who(r: Dictionary) -> Array:
 			out.append([Vector2(q.x, q.z), 1.5, Vector2(rv.x, rv.z)])
 	if main._parked:
 		out.append([Vector2(main._ship_at.x, main._ship_at.z), maxf(main.sk.half.size.x, main.sk.half.size.y) * 0.5, Vector2.ZERO])
+	for e in main.fleet.standing():
+		out.append([Vector2(e[0].x, e[0].z), maxf(e[1].half.size.x, e[1].half.size.y) * 0.5, Vector2.ZERO])
 	if main.play != null and main.play.crew != null:
 		for n in main.play.crew.members():
 			var nd: Node3D = main.play.crew.node_of(n)

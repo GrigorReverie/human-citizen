@@ -128,6 +128,8 @@ func _draw(t: Tile, tx: int, tz: int) -> void:
 	t.ask = t.ask or area.grow(45.0).has_point(Vector2(dw.x, dw.z))
 	if main._parked:
 		t.ask = t.ask or area.grow(float(main.sk.near) + 5.0).has_point(Vector2(main._ship_at.x, main._ship_at.z))
+	for e in main.fleet.standing():
+		t.ask = t.ask or area.grow(float(e[1].near) + 5.0).has_point(Vector2(e[0].x, e[0].z))
 	if t.ask:
 		t.s.fill(UNSEEN)                      # each cell asked when somebody comes by (but for what is drawn below)
 	for r in main.scatter.solids:
@@ -166,7 +168,7 @@ func _fresh() -> void:
 	if _rv:
 		_rp = Vector2(r.position.x, r.position.z)
 	var props = main.play.props if main.play != null else null
-	var ls := [main._parked, main._ship_at, main.ramp_open, main.sk.id, main.scatter.cave.get("falls", false), CaveSite.id]
+	var ls := [main._parked, main._ship_at, main.ramp_open, main.sk.id, "" if main.sk.decks == null else main.sk.decks.level, main.scatter.cave.get("falls", false), CaveSite.id, main.fleet.standing().map(func(e): return e[0])]
 	if ls != _land_sig or _tiles.size() > 400:
 		_land_sig = ls
 		cave_tiles()

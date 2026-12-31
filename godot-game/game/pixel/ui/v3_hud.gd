@@ -1802,6 +1802,16 @@ func _draw_bubbles(c) -> void:
 const MARK_MAX := 6
 ## one of the ship's systems he isn't standing at (V3ShipSys): he walks over to it, and its menu opens there
 func _ship_mark_tap(key: String) -> bool:
+	if key.begins_with("city_") and main.city != null:
+		if main.city.near(key):
+			return false
+		main.city.go(key)
+		return true
+	if key.begins_with("deck_") and main.sk.decks != null:
+		if main.sk.decks.near(key):
+			return false
+		main.sk.decks.go(key)
+		return true
 	var w = main.play.wear if main.get("play") != null else null
 	if not key.begins_with("sys_") or w == null or w.near(key.substr(4)):
 		return false

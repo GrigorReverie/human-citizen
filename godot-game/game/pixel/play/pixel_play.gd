@@ -215,6 +215,15 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 
 ## the parts of the save the valley's link options can't carry (the parked ship, a flight in progress)
 func _apply_pending() -> void:
+	# saved in or flying a ship whose pictures are still on the way (outfit_ship_brask): the start screen gives them time,
+	# and nothing is saved over his game until it stands
+	_holding = true
+	while main._sk_wait != null and main.get("welcome") != null and main.welcome.phase == "title" and OutfitPack.state(main._sk_wait.pack) != "fail":
+		await get_tree().process_frame
+	while main.fleet.coming() and main.get("welcome") != null and main.welcome.phase == "title":
+		await get_tree().process_frame
+	main.fleet.ready_for_save()
+	_holding = false
 	var c: Dictionary = _pending.get("captain", {})
 	if c.has("fx"):
 		var f := Vector2(float(c["fx"]), float(c["fz"]))
@@ -224,11 +233,16 @@ func _apply_pending() -> void:
 	var sh: Dictionary = _pending.get("ship", {})
 	if sh.is_empty():
 		return
+	if bool(sh.get("parked", true)) and sh.has("kind") and sh["kind"] != main.sk.id and main.fleet.on:
+		return                               # (her pictures never came: he is by another of his ships)
 	if bool(sh.get("parked", true)):
 		var at := Vector3(float(sh.get("x", 0.0)), float(sh.get("y", 0.0)), float(sh.get("z", 0.0)))
 		if Vector2(at.x, at.z).length() > 1.0:
 			main._ship_at = Vector3(at.x, main.ground.height_at(at.x, at.z), at.z)
 			main._set_parked_picture_at(main._ship_at)
+		if main.sk.decks != null and c.has("deck"):
+			main.sk.decks.main = main                    # (its first frame has not run yet)
+			main.sk.decks.wake(String(c["deck"]), Vector2(float(c["x"]), float(c["z"])))
 	else:
 		main._ship_at = Vector3(float(sh.get("x", 0.0)), float(sh.get("y", 0.0)), float(sh.get("z", 0.0)))
 		main._take_off(true)
@@ -236,6 +250,9 @@ func _apply_pending() -> void:
 			main.core.pos = Vector2(float(sh.get("x", 0.0)), float(sh.get("z", 0.0)))
 			main.core.y = float(sh.get("fy", main.core.y))
 			main.core.h = float(sh.get("h", 0.0))
+
+
+var _holding := false            # a loaded game still being put in place
 
 
 # ------------------------------------------------------------------ the save
@@ -250,12 +267,18 @@ func state() -> Dictionary:
 		if main._parked and kit != null:
 			cp = kit.ramp() + Vector3(-1.5, 0, 1.5)      # never inside the hull (interface thread 12-20: it trapped him)
 	d["captain"] = {"x": cp.x, "z": cp.z, "fx": cap.facing.x, "fz": cap.facing.y}
+	if cap.visible and main.sk.decks != null and main.sk.decks.level != "":
+		d["captain"]["deck"] = main.sk.decks.level        # in a ship with storeys: he wakes up on the same one
 	if main.ground.planet != null:            # which stretch of the planet these numbers lie in (Planet.origin)
 		d["planet"] = [main.ground.planet.origin.x, main.ground.planet.origin.y]
 	if main._parked:
 		d["ship"] = {"parked": true, "x": main._ship_at.x, "y": main._ship_at.y, "z": main._ship_at.z}
 	elif main.core != null:
 		d["ship"] = {"parked": false, "x": main.core.pos.x, "z": main.core.pos.y, "fy": main.core.y, "h": main.core.h, "y": main._ship_at.y}
+	if main.fleet.on:
+		d["ships"] = main.fleet.state()
+	if d.has("ship"):
+		d["ship"]["kind"] = (main._sk_wait if main._sk_wait != null else main.sk).id
 	var rv = main.get("rover")
 	if rv != null:
 		var rp: Vector3 = rv.position
@@ -268,7 +291,7 @@ func state() -> Dictionary:
 
 
 func save_now() -> bool:
-	return save.write(state())
+	return false if _holding else save.write(state())
 
 
 func _on_page_hidden(_args = null) -> void:
@@ -402,6 +425,32 @@ func note(t: String) -> void:
 	noted.emit(t)
 
 
+## another ship took the first one's place (her pictures came late): her own care and repair
+## own: how she was left, when he goes over to another of his ships ({} = as she was built)
+func new_ship(own = null) -> void:
+	kit.name_stores()
+	if own == null and main.sk.systems.is_empty() == not (wear is V3ShipSys):
+		return
+	var was: Dictionary = wear.save_state() if own == null else own
+	remove_child(wear)
+	wear.queue_free()
+	var st: ShipState = kit.brask
+	var shelf := st.supplies.items.duplicate()
+	if own != null:                         # nothing of the other ship's condition clings to her
+		var fresh := ShipState.new()
+		for k in ["parts", "fuel", "power", "air", "lights_on"]:
+			st.set(k, fresh.get(k))
+	wear = V3Wear.new() if main.sk.systems.is_empty() else V3ShipSys.new()
+	add_child(wear)
+	wear.setup(main, self)
+	if own == null or not was.is_empty():
+		wear.load_state(was)
+		if own != null:
+			st.supplies.items = shelf           # (a new Mule comes with spares: once, not at every visit)
+	save.loaded.erase("wear")               # (register hands what was read at start to a new section: that was then)
+	save.register("wear", wear.save_state, wear.load_state)
+
+
 ## is this system running? (play_off= switches)
 func on(n: String) -> bool:
 	return not off.has(n)
@@ -427,6 +476,10 @@ func markers() -> Array:
 		out.append_array(crew.markers())
 	if on("wear") and wear.has_method("markers"):
 		out.append_array(wear.markers())           # her systems, each on its own spot
+	if main.sk.decks != null and main.sk.decks.main != null:
+		out.append_array(main.sk.decks.markers())  # her lift, ladders and the pilot's seat
+	if main.city != null:
+		out.append_array(main.city.markers())      # the house in the street: stairs, the bar, the clinic, a bed
 	if on("kit"):
 		for km in kit.markers():
 			if km["key"] == "kit_brask":
@@ -588,7 +641,7 @@ func _roomy(q: Vector2) -> bool:
 
 const LAND_WHY := {"rock": "the rock's too close", "buildings": "there are buildings under us", "rocks": "there are rocks under her belly", "trees": "there are trees under us",
 	"water": "that's water under us", "rover": "the rover's under us", "uneven": "the ground's too uneven for the gear",
-	"something in the way": "there's something in the way under us", "rocks under her": "there are big rocks under her",
+	"another ship": "your other ship stands there", "something in the way": "there's something in the way under us", "rocks under her": "there are big rocks under her",
 	"rock under her": "that's the rock face under her", "too steep": "the ground's too steep for the gear"}
 
 ## the line Ines says when LAND is refused here
@@ -744,6 +797,13 @@ func _press(id: String) -> String:
 		return combat.press(id)
 	if head.begins_with("cave_") or head in ["lamp_set", "lamp_take"]:
 		return cave.press(id)
+	if head == "city":
+		return main.city.press(id) if main.city != null else ""
+	if head == "deck":
+		return main.sk.decks.press(id) if main.sk.decks != null else ""
+	if id == "sys:sit":
+		main.board_ship()
+		return ""
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
 	if head in ["repair", "clean", "ship_lights", "sys"]:

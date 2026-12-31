@@ -364,10 +364,10 @@ func _file_aboard(n: String, nd: Node3D, st: int, foot: Vector3, place: Vector3)
 
 ## aboard a small ship on the ground with her roof off: they are there to see, on the jump seats along the far wall
 func _ride(n: String, c: Dictionary, delta: float) -> void:
-	if main.sk.big:
+	if main.sk.big and main.sk.decks == null:
 		return
 	var nd: Node3D = c["node"]
-	nd.visible = main._parked and main.walk_in != null and main.walk_in.is_inside("ship")
+	nd.visible = main._parked and main.walk_in != null and main.walk_in.is_inside("ship") and (main.sk.decks == null or main.sk.decks.level == "main")
 	if not nd.visible:
 		return
 	var at: Vector3 = _hold_spot(n)

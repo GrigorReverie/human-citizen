@@ -172,6 +172,10 @@ func _at() -> Vector3:
 func goto_screen(sp: Vector2, lead := false) -> bool:
 	if mover() == "":
 		return false
+	if not lead and main.get("fleet") != null and not main.fleet.others.is_empty():
+		var on = ground_hit(sp)
+		if on != null:
+			main.fleet.tapped(on)          # another of his ships: from here on she is the one he means
 	if not lead and main.has_method("ship_tap") and main.ship_tap(sp):      # inside the ship: her deck, or the way out
 		want_run = false
 		used = true

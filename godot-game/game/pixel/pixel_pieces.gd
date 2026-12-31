@@ -95,6 +95,16 @@ func _init() -> void:
 		var mu: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/mule_pieces.json"))
 		lib["pieces"].merge(mu["pieces"], true)
 		lib["atlases"].merge(mu["atlases"], true)
+	# the Brask (blender/pixel_ships/brask.py, brask_decks.py): body, ramp and pod poses, a cutaway per storey, what moves inside
+	if FileAccess.file_exists("res://pixel/ships/brask_pieces.json"):
+		var br: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/brask_pieces.json"))
+		lib["pieces"].merge(br["pieces"], true)
+		lib["atlases"].merge(br["atlases"], true)
+	# a capital's street (blender/pixel_city/city_street.py): one pack, fetched only where such a street stands (CityStreet)
+	if FileAccess.file_exists("res://pixel/city/city_pieces.json"):
+		var ct: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/city/city_pieces.json"))
+		lib["pieces"].merge(ct["pieces"], true)
+		lib["atlases"].merge(ct["atlases"], true)
 	for a in lib["atlases"]:
 		var m := ShaderMaterial.new()
 		m.shader = SHADER_CUT if str(a).ends_with("_cut") else (SHADER_TOWN if str(a) == "town" or str(a).begins_with("look_") else SHADER)
@@ -472,6 +482,8 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 			elif not want and has and d > reach + 300.0:
 				cm.set_shader_parameter("hb", null)
 	for k in chunks:
+		if out_of_sight.has(k):
+			continue
 		for c in chunks[k].get_children():
 			if c is MultiMeshInstance3D and c.has_meta("real_atlas") and not String(c.get_meta("atlas")).contains("|"):
 				near_atlas[c.get_meta("real_atlas")] = true
@@ -543,6 +555,46 @@ var _was_away := false
 var _back: Array = []                # the pictures of the one on its way back
 
 
+## 12-31 (both his ships at Halden: the street read 241 MB of 256): a big thing standing about (a parked ship) keeps its
+## pictures only while it is in the camera's view or about to be; its shadow card stays. soon = metres on the screen
+## that count as about to be. In view they are there in the same frame, on the way in one picture at a time.
+var out_of_sight := {}               # chunk key -> true
+var _coming := {}                    # atlas -> its first picture, on the way in
+
+func sight(key: Variant, cam: Camera3D, soon: float) -> void:
+	if deep or not away.is_empty() or not chunks.has(key):
+		return
+	var win := get_viewport().get_visible_rect().size
+	var half := Vector2(cam.size * 0.5 * win.x / maxf(win.y, 1.0), cam.size * 0.5)
+	var inv := cam.global_transform.affine_inverse()
+	var gap := INF                       # m on the screen from the view's edge to the nearest of its pictures
+	for o in obs.get(key, []):
+		var d: Dictionary = lib["pieces"][o[0]]
+		var m: float = float(d["m_per_px"]) * float(o[2])
+		var c: Vector3 = inv * (o[1] as Vector3)
+		var box := Rect2(c.x - float(d["anchor"][0]) * m, c.y - (float(d["rect"][3]) - float(d["anchor"][1])) * m, float(d["rect"][2]) * m, float(d["rect"][3]) * m)
+		gap = minf(gap, maxf(maxf(box.position.x - half.x, -half.x - box.end.x), maxf(box.position.y - half.y, -half.y - box.end.y)))
+	if out_of_sight.has(key):
+		if gap > soon:
+			for c in chunks[key].get_children():      # (hidden once the pictures are gone: a card without them would be drawn)
+				if c.has_meta("real_atlas") and not _atlas_on.get(c.get_meta("real_atlas"), false):
+					c.visible = false
+			return
+		for c in chunks[key].get_children():
+			if not c.has_meta("real_atlas"):
+				continue
+			var a: String = c.get_meta("real_atlas")
+			if gap > 1.0 and not _atlas_on.get(a, false) and not _coming.has(a):
+				_coming[a] = load(lib["atlases"][a]["col"])
+				return
+			_need(a)
+			_coming.erase(a)
+			c.visible = true
+		out_of_sight.erase(key)
+	elif gap > soon + 6.0:
+		out_of_sight[key] = true
+
+
 func _card_plane() -> PlaneMesh:
 	if _card_pl == null:
 		_card_pl = PlaneMesh.new()
@@ -554,6 +606,7 @@ func drop_chunk(key: Variant) -> void:
 	if chunks.has(key):
 		chunks[key].queue_free()
 		chunks.erase(key)
+	out_of_sight.erase(key)
 	obs.erase(key)
 
 

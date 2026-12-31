@@ -1,0 +1,1160 @@
+{
+ "version": 1,
+ "atlases": {
+  "brask_landed": {
+   "col": "res://pixel/ships/brask_landed_col.png",
+   "nh": "res://pixel/ships/brask_landed_nh.png",
+   "size": [
+    1024,
+    1368
+   ]
+  },
+  "brask_main_cut": {
+   "col": "res://pixel/ships/brask_main_cut_col.png",
+   "nh": "res://pixel/ships/brask_main_cut_nh.png",
+   "size": [
+    744,
+    512
+   ]
+  },
+  "brask_upper_cut": {
+   "col": "res://pixel/ships/brask_upper_cut_col.png",
+   "nh": "res://pixel/ships/brask_upper_cut_nh.png",
+   "size": [
+    776,
+    544
+   ]
+  },
+  "brask_bits_cut": {
+   "col": "res://pixel/ships/brask_bits_cut_col.png",
+   "nh": "res://pixel/ships/brask_bits_cut_nh.png",
+   "size": [
+    256,
+    408
+   ]
+  }
+ },
+ "pieces": {
+  "brask_landed": {
+   "kind": "ship",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [
+    "board",
+    "cover"
+   ],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    439.0,
+    299.0
+   ],
+   "rect": [
+    0,
+    0,
+    790,
+    538
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py",
+   "top": {
+    "img": "res://pixel/ships/brask_landed_hb.png",
+    "range": 24.0,
+    "size": [
+     66.0,
+     42.0
+    ]
+   }
+  },
+  "brask_podfp0": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    147.0,
+    349.0
+   ],
+   "rect": [
+    354,
+    947,
+    170,
+    151
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podfp1": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    145.0,
+    367.0
+   ],
+   "rect": [
+    408,
+    749,
+    164,
+    192
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podfp2": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    125.0,
+    368.0
+   ],
+   "rect": [
+    271,
+    749,
+    135,
+    193
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podfp3": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    109.0,
+    365.0
+   ],
+   "rect": [
+    574,
+    749,
+    101,
+    183
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podfs0": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    -197.0,
+    151.0
+   ],
+   "rect": [
+    0,
+    1128,
+    170,
+    150
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podfs1": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    -199.0,
+    170.0
+   ],
+   "rect": [
+    105,
+    749,
+    164,
+    195
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podfs2": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    -219.0,
+    170.0
+   ],
+   "rect": [
+    467,
+    540,
+    139,
+    200
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podfs3": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    -242.0,
+    168.0
+   ],
+   "rect": [
+    0,
+    749,
+    103,
+    196
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podrp0": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    520.0,
+    162.0
+   ],
+   "rect": [
+    526,
+    947,
+    176,
+    151
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podrp1": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    535.0,
+    183.0
+   ],
+   "rect": [
+    608,
+    540,
+    186,
+    199
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podrp2": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    537.0,
+    185.0
+   ],
+   "rect": [
+    0,
+    540,
+    178,
+    207
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podrp3": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    517.0,
+    182.0
+   ],
+   "rect": [
+    326,
+    540,
+    139,
+    202
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podrs0": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    166.0,
+    -40.0
+   ],
+   "rect": [
+    704,
+    947,
+    176,
+    151
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podrs1": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    163.0,
+    -20.0
+   ],
+   "rect": [
+    796,
+    540,
+    174,
+    199
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podrs2": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    142.0,
+    -18.0
+   ],
+   "rect": [
+    180,
+    540,
+    144,
+    206
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_podrs3": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    120.0,
+    -21.0
+   ],
+   "rect": [
+    792,
+    0,
+    104,
+    213
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp0": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    393.0,
+    -38.0
+   ],
+   "rect": [
+    677,
+    749,
+    177,
+    182
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp1": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    393.0,
+    -38.0
+   ],
+   "rect": [
+    0,
+    947,
+    176,
+    179
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp2": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    393.0,
+    -38.0
+   ],
+   "rect": [
+    178,
+    947,
+    174,
+    162
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp3": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    393.0,
+    -38.0
+   ],
+   "rect": [
+    172,
+    1128,
+    169,
+    132
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp4": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    393.0,
+    -38.0
+   ],
+   "rect": [
+    343,
+    1128,
+    146,
+    100
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp5": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    393.0,
+    -38.0
+   ],
+   "rect": [
+    491,
+    1128,
+    142,
+    88
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp6": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    393.0,
+    -39.0
+   ],
+   "rect": [
+    635,
+    1128,
+    142,
+    85
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp7": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    393.0,
+    -39.0
+   ],
+   "rect": [
+    779,
+    1128,
+    142,
+    85
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp8": {
+   "kind": "layer",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    393.0,
+    -39.0
+   ],
+   "rect": [
+    0,
+    1280,
+    142,
+    85
+   ],
+   "atlas": "brask_landed",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_main_cut": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    417.0,
+    268.0
+   ],
+   "rect": [
+    0,
+    0,
+    740,
+    507
+   ],
+   "atlas": "brask_main_cut",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_up_cut": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    417.0,
+    299.0
+   ],
+   "rect": [
+    0,
+    0,
+    767,
+    538
+   ],
+   "atlas": "brask_upper_cut",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_leaf_dx": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    7.0,
+    15.0
+   ],
+   "rect": [
+    52,
+    359,
+    14,
+    18
+   ],
+   "atlas": "brask_bits_cut",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_leaf_dy": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    7.0,
+    15.0
+   ],
+   "rect": [
+    68,
+    359,
+    14,
+    18
+   ],
+   "atlas": "brask_bits_cut",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_leaf_hx": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    5.0,
+    14.0
+   ],
+   "rect": [
+    84,
+    359,
+    10,
+    16
+   ],
+   "atlas": "brask_bits_cut",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_leaf_hy": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    5.0,
+    14.0
+   ],
+   "rect": [
+    96,
+    359,
+    10,
+    16
+   ],
+   "atlas": "brask_bits_cut",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_lift": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    25.0,
+    29.0
+   ],
+   "rect": [
+    0,
+    359,
+    50,
+    43
+   ],
+   "atlas": "brask_bits_cut",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp0_main": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    385.0,
+    -83.0
+   ],
+   "rect": [
+    0,
+    0,
+    175,
+    137
+   ],
+   "atlas": "brask_bits_cut",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp0_up": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    385.0,
+    -83.0
+   ],
+   "rect": [
+    0,
+    139,
+    175,
+    137
+   ],
+   "atlas": "brask_bits_cut",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp1_main": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    319.0,
+    -80.0
+   ],
+   "rect": [
+    139,
+    278,
+    110,
+    65
+   ],
+   "atlas": "brask_bits_cut",
+   "source": "blender/pixel_ships/brask.py"
+  },
+  "brask_ramp1_up": {
+   "kind": "interior",
+   "biomes": [
+    "any"
+   ],
+   "tech": "industrial",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 16.0,
+   "footprint_r": 0.0,
+   "tint_slots": [
+    "faction"
+   ],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    346.0,
+    -66.0
+   ],
+   "rect": [
+    0,
+    278,
+    137,
+    79
+   ],
+   "atlas": "brask_bits_cut",
+   "source": "blender/pixel_ships/brask.py"
+  }
+ }
+}

@@ -17,7 +17,7 @@ const PATH := "user://v3_save.json"
 const VERSION := 1
 const AUTO_S := 15.0
 ## link options that place things themselves: a link with any of these is a test or a photo, not a game to continue
-const PLACING := ["at", "t", "fly", "drive", "rover_at", "rover_h"]
+const PLACING := ["at", "t", "fly", "drive", "rover_at", "rover_h", "go"]
 
 var on := true
 var loaded := {}             ## what was read at start (empty = a new game)
@@ -48,6 +48,9 @@ func pre_load(opts: Dictionary, in_test: bool) -> bool:
 		opts["at"] = "%f,%f" % [float(c["x"]), float(c["z"])]
 	if d.has("hour"):
 		opts["t"] = str(float(d["hour"]))
+	var sh: Dictionary = d.get("ship", {})
+	if sh.has("kind") and not opts.has("ship"):      # the ship he flies (12-31: the Mule or the Brask, YOU, Test switches)
+		opts["ship"] = str(sh["kind"])
 	var r: Dictionary = d.get("rover", {})
 	if r.has("x"):
 		opts["rover_at"] = "%f,%f" % [float(r["x"]), float(r["z"])]

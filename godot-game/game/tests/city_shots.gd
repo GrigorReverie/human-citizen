@@ -1,0 +1,69 @@
+extends SceneTree
+## Stills of the city street and the storeys of its house. xvfb-run -a godot --rendering-driver opengl3 --resolution 786x1704
+##   --fixed-fps 60 --path . -s res://tests/city_shots.gd -- out=/tmp/cs only=street,bar
+const SHOTS := {      # opts, storey, spot (street: x, y; house: x, z)
+	"street": [{"zoom": "50"}, "", Vector2(-9.5, 0)], "close": [{"zoom": "24"}, "", Vector2(-12.7, 1.0)], "east": [{"zoom": "34"}, "", Vector2(20, 0)], "west": [{"zoom": "34"}, "", Vector2(-25, 0)],
+	"night": [{"zoom": "36", "t": "21.5"}, "", Vector2(-9.5, 0)], "noon": [{"zoom": "36", "t": "12"}, "", Vector2(2, 0)],
+	"bar": [{"zoom": "30"}, "0", Vector2(-2.0, 1.4)], "clinic": [{"zoom": "30"}, "1", Vector2(-0.3, 1.0)], "rooms": [{"zoom": "30"}, "2", Vector2(-0.2, -3.4)], "cellar": [{"zoom": "30"}, "c", Vector2(-1.0, 1.2)],
+	"phone": [{"zoom": "26", "hud": "1"}, "0", Vector2(-1.0, 1.0)], "phone_street": [{"zoom": "26", "hud": "1"}, "", Vector2(-14, 0)]}
+var out := "/tmp/cs"
+var names: Array = SHOTS.keys()
+var i := 0
+var f := 0
+var drawn := 200                     # fewer, and the shadow picture is not up to date yet: false dark streets
+var main
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			out = a.substr(4)
+		if a.begins_with("only="):
+			names = Array(a.substr(5).split(","))
+	DirAccess.make_dir_recursive_absolute(out)
+	_next()
+
+
+func _next() -> void:
+	if main != null:
+		main.queue_free()
+	if i >= names.size():
+		quit()
+		return
+	seed(7)
+	RenderingServer.render_loop_enabled = false
+	main = load("res://pixel/pixel_valley.tscn").instantiate()
+	var o: Dictionary = {"go": "street", "welcome": "0", "hud": "0"}
+	o.merge(SHOTS[names[i]][0], true)
+	main.set_meta("opts", o)
+	root.add_child(main)
+	f = 0
+
+
+func _process(_d) -> bool:
+	f += 1
+	if main == null or i >= names.size():
+		return false
+	var s: Array = SHOTS[names[i]]
+	if main.get("city") == null:
+		print("NO CITY")
+		quit(1)
+		return true
+	var c: CityStreet = main.city
+	if f == 5:
+		if s[1] == "":
+			main.captain.position = c.spot(s[2].x, s[2].y)
+		else:
+			c.level = s[1]
+			main.captain.position = c.hp + Vector3(s[2].x, c.y_at(s[1], s[2].x, s[2].y), s[2].y)
+			c._last_y = c.y_at(s[1], s[2].x, s[2].y)
+		main.captain.facing = Vector2(0.4, 1)
+		main.cs.facing = Vector2(0.4, 1)
+	if f == 330 - drawn:
+		RenderingServer.render_loop_enabled = true
+	if f == 330:
+		root.get_texture().get_image().save_png("%s/%s.png" % [out, names[i]])
+		print("SHOT ", names[i], " level '", c.level, "' at ", main.captain.position - c.hp, " folk ", main.folk.folk.filter(func(q): return q.has("city")).size(), " vram %.0f MB" % (Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0))
+		i += 1
+		_next()
+	return false

@@ -106,8 +106,15 @@ func _init() -> void:
 		var kc := _add(kpk, "res://pixel/caves/", func(f: String): return f.begins_with(kn + "_")) + _add(kpk, "res://pixel/caves/top/", func(f: String): return f.begins_with(id + "_"))
 		kpk.flush()
 		print("OUTFITS PACKED ", kn, " ", kc)
-	# the Brask, while the Mule stands in for her (12-29): parked, flying and leaning pictures; her wreck stays in the game
-	_pack("ship_brask", "res://pixel/ships/", out, func(f: String): return f.begins_with("brask_fly_") or f.begins_with("brask_lean_") or f.begins_with("brask_landed_"))
+	# a capital's street (12-31): its buildings, paving and the opened house (CityStreet)
+	var ypk := PCKPacker.new()
+	ypk.pck_start(out.path_join("outfit_city.pck"))
+	var yn := _add(ypk, "res://pixel/city/art/", func(_f: String): return true) + _add(ypk, "res://pixel/city/art/top/", func(_f: String): return true)
+	ypk.flush()
+	print("OUTFITS PACKED city ", yn)
+	# the Brask, while the Mule stands in for her (12-29): parked, flying and leaning pictures, her two decks and what moves inside; her
+	# wreck, her floor maps and her lists stay in the game
+	_pack("ship_brask", "res://pixel/ships/", out, func(f: String): return ["fly", "lean", "landed", "main_cut", "upper_cut", "bits_cut"].any(func(k): return f.begins_with("brask_%s_" % k)))
 	# the camp kit (12-29): fetched a little after the start (V3Camp); its atlas, its list and its shadow cards
 	var cpk := PCKPacker.new()
 	cpk.pck_start(out.path_join("outfit_camp.pck"))

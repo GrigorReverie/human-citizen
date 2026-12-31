@@ -56,12 +56,16 @@ func lamps() -> Array:
 		return []
 	var out := []
 	var at: Vector3 = c["p"]
+	if c.has("storeys"):                 # a city house (CityStreet): the lamps of his storey
+		for l in main.city.lamps():
+			out.append([at + Vector3(l[0], l[2], l[1]), Color(l[4], l[5], l[6]) * 1.15 * float(l[3]) * fade, 6.5, 0.0, true])
+		return out
 	if c.has("ship"):                    # her own light strips: cool in the hold, warm in the cabin
 		var k := 1.0
 		if main.play != null and main.play.wear != null and main.play.wear.has_method("lamp_k"):
 			k = main.play.wear.lamp_k()          # a tired or tripped power plant shows here first
-		for l in c["spec"]["lamps"]:
-			out.append([Vector3(at.x + float(l[0]), at.y + float(l[2]), at.z - float(l[1])), Color(l[4], l[5], l[6]) * 0.9 * float(l[3]) * fade * k, 5.0, 0.0, true])
+		for l in (c["spec"]["lamps"] if main.sk.decks == null else main.sk.decks.lamps()):
+			out.append([Vector3(at.x + float(l[0]), at.y + float(l[2]), at.z - float(l[1])), Color(l[4], l[5], l[6]) * 0.9 * float(l[3]) * fade * k, 5.0 if main.sk.decks == null else 7.0, 0.0 if main.sk.decks == null else -1.0, true])      # (-1: hung where the roof was, no lamp to see)
 		return out
 	if c.has("cave"):
 		# the cave's own glow (fungus, crystals): coloured, soft, from the layout's origin at the slot mouth
@@ -100,6 +104,10 @@ func _process(delta: float) -> void:
 			_outside_shown(true)
 		if fade <= 0.0:
 			main.pieces.drop_chunk("walkin")
+			if main.sk.decks != null:
+				main.sk.decks.show(false)
+			if main.city != null:
+				main.city.show(false)
 			var was_cave := not current().is_empty() and current().has("cave")
 			cur = want
 			if cur >= 0:
@@ -144,6 +152,12 @@ var _cut_on := ""             # the cutaway piece on show
 
 func _show_cut(b: Dictionary) -> void:
 	_cut_on = main.ship_cut() if b.has("ship") else str(b["cut"])
+	if b.has("storeys"):
+		main.city.show(true)
+		return
+	if b.has("ship") and main.sk.decks != null:
+		main.sk.decks.show(true)                # (one picture a storey, cross-faded; her doors and lift move)
+		return
 	var sh: bool = main.pieces.shadows
 	# the cave casts its cut walls into the height buffer (the torch throws wall shadows); rooms do not
 	main.pieces.shadows = b.has("cave")
@@ -245,6 +259,8 @@ func _outside_shown(on: bool) -> void:
 func _in(b: Dictionary, cp: Vector2, g: float) -> bool:
 	if b.has("ship"):
 		return main.ship_room_on(cp)
+	if b.has("storeys"):
+		return main.city.level != ""
 	if b.has("cave"):
 		return b["id"] == main.scatter.cave.get("id", "") and main.scatter.in_cave(cp.x, cp.y, g)
 	if b.has("round"):
@@ -260,4 +276,4 @@ func _set_globals() -> void:
 		var r: Rect2 = c["rect"]
 		box = Vector4(r.position.x - 0.5, r.position.y - 0.5, r.end.x + 0.5, r.end.y + 0.5)
 	RenderingServer.global_shader_parameter_set("wi_box", box)
-	RenderingServer.global_shader_parameter_set("wi_t", Vector4(fade if not c.is_empty() else 0.0, cave_fade(), deep, 0))
+	RenderingServer.global_shader_parameter_set("wi_t", Vector4(fade if not c.is_empty() else 0.0, cave_fade(), deep, fade * (1.0 + main.city.deep) if c.has("storeys") else 0.0))     # (w: 1 in a house with a cellar, 2 down in it)
