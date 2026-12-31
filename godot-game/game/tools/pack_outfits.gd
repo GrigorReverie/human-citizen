@@ -132,6 +132,17 @@ func _init() -> void:
 		zpk.add_file(zf, ProjectSettings.globalize_path(zf))
 	zpk.flush()
 	print("OUTFITS PACKED city_fine 3")
+	# places' fine pictures for the close view (ZoomDetail): a pack a place
+	var zoom: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ZoomDetail.BOOK))["places"]
+	for pl in zoom:
+		var hpk := PCKPacker.new()
+		hpk.pck_start(out.path_join("outfit_%s.pck" % zoom[pl]["pack"]))
+		var hn := 0
+		for hf in DirAccess.get_files_at("res://pixel/zoom/art/"):
+			if hf.begins_with(pl + "_") and hf.ends_with(".res"):
+				hpk.add_file("res://pixel/zoom/art/" + hf, ProjectSettings.globalize_path("res://pixel/zoom/art/" + hf)); hn += 1
+		hpk.flush()
+		print("OUTFITS PACKED ", zoom[pl]["pack"], " ", hn)
 	# the Brask, while the Mule stands in for her (12-29): parked, flying and leaning pictures, her two decks and what moves inside; her
 	# wreck, her floor maps and her lists stay in the game
 	_pack("ship_brask", "res://pixel/ships/", out, func(f: String): return ["fly", "lean", "landed", "main_cut", "upper_cut", "bits_cut"].any(func(k): return f.begins_with("brask_%s_" % k)))

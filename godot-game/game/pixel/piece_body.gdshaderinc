@@ -51,6 +51,27 @@ uniform float wall_y0 = 0.0;        // ... and reads the sun on it from the stil
 // laid out alike. fine_k 0 = the coarse picture, 1 = the fine one; it follows how big an art pixel is on the ground
 uniform sampler2D fine : filter_linear, repeat_disable;
 uniform float fine_k = 0.0;
+// 12-31 the same for any place (ZoomDetail): its used pictures in one page, cut in tiles of 8 x 8 coarse dots (24 x 24 fine
+// ones). Where a tile lies is written in the page itself, a flat 4 x 4 block a tile, four bits a channel (all full = nothing
+// finer there): one more picture to read would be past the 16 a phone gives a drawing
+uniform vec4 fine_box = vec4(0.0);     // the tiles of this atlas the map covers (x0 y0 x1 y1); 0 = laid out like the atlas (the city)
+uniform vec2 fine_map = vec2(0.0);     // add to a tile: its block
+vec4 fine_tex(vec2 uv, vec4 coarse) {
+	if (fine_box.z < 0.5) {
+		return texture(fine, uv);
+	}
+	vec2 p = uv * vec2(textureSize(col, 0)) / 8.0;
+	vec2 t = floor(p);
+	if (t.x < fine_box.x || t.y < fine_box.y || t.x >= fine_box.z || t.y >= fine_box.w) {
+		return coarse;
+	}
+	vec4 m = floor(texelFetch(fine, ivec2(t + fine_map) * 4 + 1, 0) * 15.0 + 0.5);
+	if (m.g > 14.0) {
+		return coarse;
+	}
+	vec2 q = vec2(m.r + m.g * 16.0, m.b + m.a * 16.0) * 24.0 + clamp((p - t) * 24.0, 0.5, 23.5);
+	return textureLod(fine, q / vec2(textureSize(fine, 0)), 0.0);
+}
 // 12-31 (Grigor: "When I go behind a building like this, the building should go away so I can see the alley and road"):
 // the houses giving way now (SeePast): x, z of the piece, how far gone 0..1, the height it is cut down to (m)
 uniform vec4 gone[6];
@@ -214,7 +235,7 @@ void fragment() {
 	vec2 uv = rect.xy + UV * rect.zw;
 	vec4 c = texture(col, uv);
 	if (fine_k > 0.0) {
-		c = mix(c, texture(fine, uv), fine_k);
+		c = mix(c, fine_tex(uv, c), fine_k);
 	}
 	if (c.a < 0.5) {
 		discard;

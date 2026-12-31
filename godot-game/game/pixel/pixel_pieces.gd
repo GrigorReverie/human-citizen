@@ -174,7 +174,7 @@ func add_lib(path: String) -> void:
 				break
 		if like != null:
 			for u in SHADER.get_shader_uniform_list():
-				if not (u["name"] in ["col", "nh"]):
+				if not (u["name"] in ["col", "nh", "fine", "fine_k", "fine_box", "fine_map"]):      # (a place's fine pictures are not the newcomer's)
 					m.set_shader_parameter(u["name"], like.get_shader_parameter(u["name"]))
 		mats[a] = m
 
@@ -307,11 +307,16 @@ func end_chunk() -> Node3D:
 		mi.extra_cull_margin = 40.0
 		mi.set_meta("atlas", at)
 		mi.set_meta("real_atlas", real)
+		mi.set_meta("spots", _spots(list))
 		node.add_child(mi)
-		_need(real)
+		if close_r > 0.0 and _held_back.has(real) and not _atlas_on.get(real, false):
+			mi.visible = false            # (laid while its pictures are let go for the close view: stream() shows it)
+			mi.set_meta("far_off", true)
+		else:
+			_need(real)
 		if String(at).contains("|"):
 			var cs: PackedStringArray = String(at).get_slice("|", 1).split(",")
-			_cells.append([mi, (Vector2(float(cs[0]), float(cs[1])) + Vector2(0.5, 0.5)) * _split, real, null, ""])
+			_cells.append([mi, (Vector2(float(cs[0]), float(cs[1])) + Vector2(0.5, 0.5)) * _split, real, null, "", mi.get_meta("spots")])
 	if hmat != null:
 		for kind in ["cone", "dome", "post"]:
 			var ts: Array = _cur_sh[kind]
@@ -415,6 +420,24 @@ func end_chunk() -> Node3D:
 	return node
 
 
+## where on the ground the pictures of a batch stand
+static func _spots(list: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for e in list:
+		var o: Vector3 = (e[0] as Transform3D).origin
+		out.append(Vector2(o.x, o.z))
+	return out
+
+
+## is any of these within r of p? (a cell is 200 m wide: in the close view it is the pictures themselves that count)
+static func _any_near(spots: PackedVector2Array, p: Vector2, r: float) -> bool:
+	var rr := r * r
+	for s in spots:
+		if s.distance_squared_to(p) < rr:
+			return true
+	return false
+
+
 var _under := {}
 var under_on := true                # link under=0: no underside cards (the shadows before 12-23)
 
@@ -469,6 +492,15 @@ func _need(a: String) -> void:
 ## card used to stay in video memory wherever he was, the forest's and the wreck's 1 km away included. Now the split
 ## chunk's cells show within reach (+ a margin), cards far away let their picture go, and an atlas nothing near has
 ## used for 8 s lets its pictures go too (loaded again, ahead of time, when he comes back within reach + 250 m).
+## 12-31 close_r > 0: he is zoomed in where fine pictures wait (ZoomDetail): what stands further off than this (m) lets its
+## pictures go to make room, and they come back one at a time as he zooms out or walks up to them
+var close_r := 0.0
+var _held_back := {}                # atlas -> true: let go for the close view
+
+func making_room() -> bool:
+	return _held_back.keys().any(func(a): return _atlas_on.get(a, false))
+
+
 var _stream_t := 0.0
 func stream(focus: Vector2, reach: float, dt: float) -> void:
 	_stream_t += dt
@@ -477,15 +509,19 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 	dt = _stream_t
 	_stream_t = 0.0
 	var near_atlas := {}
+	var let_go := {}
 	for e in _cells:
 		var d: float = (e[1] as Vector2).distance_to(focus)
 		if e[0] != null:
 			var mi: MultiMeshInstance3D = e[0]
 			if not is_instance_valid(mi):
 				continue
-			mi.visible = d < reach + 160.0
-			if d < reach + 250.0:
+			var near: bool = d < reach + 160.0 and (close_r <= 0.0 or _any_near(e[5], focus, close_r))
+			mi.visible = near and (_atlas_on.get(e[2], false) or not _held_back.has(e[2]))
+			if near or close_r <= 0.0 and d < reach + 250.0:
 				near_atlas[e[2]] = true
+			elif close_r > 0.0 and _atlas_on.get(e[2], false):
+				let_go[e[2]] = true
 		elif e[3] != null:
 			var cm: ShaderMaterial = e[3]
 			var want: bool = d < reach + 200.0
@@ -499,17 +535,37 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 			continue
 		for c in chunks[k].get_children():
 			if c is MultiMeshInstance3D and c.has_meta("real_atlas") and not String(c.get_meta("atlas")).contains("|"):
-				near_atlas[c.get_meta("real_atlas")] = true
+				var a: String = c.get_meta("real_atlas")
+				if close_r > 0.0 and not _any_near(c.get_meta("spots"), focus, close_r):
+					if c.visible:
+						c.visible = false
+						c.set_meta("far_off", true)
+					if _atlas_on.get(a, false):
+						let_go[a] = true
+					continue
+				near_atlas[a] = true
+				if c.has_meta("far_off") and _atlas_on.get(a, false):
+					c.visible = true
+					c.remove_meta("far_off")
 	if close_cam != null:
 		_look_close(near_atlas)
 	_put_away(near_atlas)
+	for a in let_go:
+		if not near_atlas.has(a):
+			_held_back[a] = true
+	var one := false
 	for a in near_atlas:
+		if _held_back.has(a) and not _atlas_on.get(a, false):
+			if one:
+				continue                    # back out of the close view: one a tick, so the zoom never stands still for them
+			one = true
 		_need(a)
+		_held_back.erase(a)
 	for a in _atlas_on.keys():
 		if not _atlas_on[a] or near_atlas.has(a):
 			continue
 		_atlas_idle[a] = float(_atlas_idle.get(a, 0.0)) + dt
-		if _atlas_idle[a] > (2.0 if away.has(a) else 8.0):
+		if _atlas_idle[a] > (2.0 if away.has(a) else 0.5 if close_r > 0.0 else 8.0):
 			var m: ShaderMaterial = mats[a]
 			m.set_shader_parameter("col", null)
 			m.set_shader_parameter("nh", null)
