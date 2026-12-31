@@ -1012,11 +1012,12 @@ func _take_off(now := false) -> void:
 	core.y = _ship_at.y
 	core.h = 0.0
 	core.vy_goal = 6.0
-	if rover != null and not rover.aboard and sk.rover_fits and in_ship(rover.position) == "hold":
+	if rover != null and not rover.aboard and sk.rover_fits and rover_zone() == "hold":
 		_rover_hold = [rover.position - _ship_at, rover.heading]     # she carries it: gone with her, back on landing
 		rover.visible = false
 		rover.process_mode = Node.PROCESS_MODE_DISABLED
 		rover.position = Vector3(0, -500, 0)
+		hud.toast("The rover rides along in the hold.", 3.5)
 	_parked = false
 	_landing = false
 	_stand_up()
@@ -1737,8 +1738,51 @@ func ship_room_on(cp: Vector2) -> bool:
 	if aboard_parked:
 		return _ramp_move <= 0.0 and _pods_k <= 0.0 and _pods_goal <= 0.0
 	if sk.decks != null:
-		return sk.decks.level != "" and _pods_k <= 0.0
+		return (sk.decks.level != "" or rover_in_view()) and _pods_k <= 0.0
 	return (_room["enter"] as Rect2).has_point(cp) and _pods_k <= 0.0
+
+
+## which part of the ship in use the rover stands in: "ramp", "hold" or "". She only ever knows the hold's own floor,
+## whichever storey he is on (the catwalks hang over it)
+func rover_zone() -> String:
+	if rover == null or not _parked or not sk.rover_fits or _rover_hold != null:
+		return ""
+	return _wheel_zone(rover.position)
+
+
+func _wheel_zone(p: Vector3) -> String:
+	return sk.zone(p.x - _ship_at.x, p.z - _ship_at.z, "") if sk.decks != null else in_ship(p)
+
+
+## 0 outdoors, 1 on the ramp .. 2 under the ship's roof (how the rover is lit when the roof is off)
+func rover_indoors() -> float:
+	return 0.0 if rover_zone() == "" else 1.0 + smoothstep(-2.5, 2.5, rover.position.x - _ship_at.x - sk.ramp_x.y)
+
+
+## the ground under her wheels: with him upstairs, height_at answers with the storey he is on
+func rover_ground(x: float, z: float) -> float:
+	var d: ShipDecks = sk.decks if _parked else null
+	if d == null or d.level != "up":
+		return ground.height_at(x, z)
+	d.level = "main"
+	var h: float = ground.height_at(x, z)
+	d.level = "up"
+	return h
+
+
+## he drives her in (Grigor 12-31 NOTE: "I should be able to drive the rover inside and have the inside view of the
+## brask"): the roof comes off as her nose reaches the hold, and goes back on once she has backed down again
+var _drive_in := false
+
+
+func rover_in_view() -> bool:
+	if rover == null or not rover.aboard:
+		_drive_in = false
+	else:
+		var z := rover_zone()
+		var x: float = rover.position.x - _ship_at.x - sk.ramp_x.y
+		_drive_in = z == "hold" or z == "ramp" and x > (-4.0 if _drive_in else -3.2)
+	return _drive_in
 
 
 ## which cutaway: with the ramp down or shut
@@ -2111,7 +2155,8 @@ func _solid_shapes(p: Vector3) -> bool:
 	elif CaveSite.rect.grow(4.0).has_point(Vector2(p.x, p.z)) and not scatter.cave_walkable(p.x, p.z):
 		return true
 	if _parked:
-		var zn := in_ship(p)
+		var wheels: bool = rover != null and rover._checking
+		var zn := _wheel_zone(p) if wheels else in_ship(p)
 		if zn == "ramp" and not ramp_open:
 			return true                   # the ramp's up: her stern is shut
 		if zn != "" and not sk.rover_fits and rover != null and rover._checking:
@@ -2377,6 +2422,40 @@ func ramp_toggle(open = null) -> void:
 	_ramp_want = want
 
 
+## is he at the ship's ramp: on the ground by its foot or beside it, or in the hold at its head
+const RAMP_REACH := 7.0
+func _at_ramp() -> bool:
+	if not _parked or aboard_parked or auto_busy() or sk.foot == sk.ramp_top:
+		return false
+	var c := _cap2() - Vector2(_ship_at.x, _ship_at.z)
+	var a := Vector2(sk.foot.x, sk.foot.z)
+	var b := Vector2(sk.ramp_top.x, sk.ramp_top.z)
+	return c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)) < RAMP_REACH
+
+
+## who stands on it, so it can't go up yet ("" = nobody)
+func _rover_on_ramp() -> bool:
+	if rover == null or not rover.visible or not sk.rover_fits or not _parked:
+		return false
+	for x in [-3.4, 0.0, 3.4]:                    # (the ramp only takes it lengthwise)
+		if _wheel_zone(rover.position + Vector3(x, 0, 0)) == "ramp":
+			return true
+	return false
+
+
+func _on_ramp() -> String:
+	if in_ship(captain.position) == "ramp" and captain.visible:
+		return "Step off the ramp first."
+	if _rover_on_ramp():
+		return "The rover stands on the ramp."
+	if play != null and play.crew != null:
+		for c in play.crew.members().values():
+			var nd: Node3D = c.get("node")
+			if nd != null and nd.visible and in_ship(nd.global_position) == "ramp":
+				return "Wait, somebody is on the ramp."
+	return ""
+
+
 var _ramp_want := true
 func _ramp_tick(delta: float) -> void:
 	if _ramp_move <= 0.0:
@@ -2619,6 +2698,9 @@ func lift_off() -> void:
 	if not outside.is_empty() and not _lift_warned:
 		_lift_warned = true
 		hud.toast("Ines: %s still outside, Captain. Lift off again to leave without them." % _names(outside), 5.0)
+		return
+	if ramp_open and _rover_on_ramp():
+		hud.toast("The rover stands on the ramp, so it can't come up. Drive it all the way in, or off.", 4.5)
 		return
 	_lift_warned = false
 	aboard_parked = false
@@ -3039,8 +3121,11 @@ func ui_actions() -> Array:
 	var ship_first: bool = ns and (not nr or _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) - sk.near * 0.62 < _cap2().distance_to(Vector2(rover.position.x, rover.position.z)))
 	if ns and ship_first:
 		out.append({"id": "fly", "label": "Fly" if fleet.others.is_empty() else "Fly " + sk.title, "icon": "fly", "main": true})
-	# on his feet inside her with the ramp up: the way out is his to open, from any room
-	if steps and sk.seat != null and captain.visible and (not ramp_open or _ramp_move > 0.0) and in_ship(captain.position) in ["hold", "cabin"]:
+	# on his feet inside her with the ramp up: the way out is his to open, from any room. At the ramp, outside or in the hold,
+	# he works it either way (Grigor 12-31 NOTE at the Brask: "I also want to be able to lower or raise it")
+	if captain.visible and _at_ramp():
+		out.append({"id": "ship_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else ("Ramp up" if ramp_open else "Ramp down"), "icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
+	elif steps and sk.seat != null and captain.visible and (not ramp_open or _ramp_move > 0.0) and in_ship(captain.position) in ["hold", "cabin"]:
 		out.append({"id": "ship_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else "Ramp down", "icon": "down", "off": _ramp_move > 0.0})
 	if nr:
 		var rb: Dictionary = rover.ramp_button() if rover.has_method("ramp_button") else {}
@@ -3293,7 +3378,11 @@ func ui_press(id: String) -> void:
 		"step_out":
 			get_out()
 		"step_ramp", "ship_ramp":
-			ramp_toggle()
+			var on_it := _on_ramp() if ramp_open else ""
+			if on_it != "":
+				hud.toast(on_it, 3.0)
+			else:
+				ramp_toggle()
 		"step_gear":
 			gear_toggle()
 		"r_box":
