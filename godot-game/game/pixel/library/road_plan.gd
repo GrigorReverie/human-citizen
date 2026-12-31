@@ -1,0 +1,114 @@
+class_name RoadPlan
+extends AStarGrid2D
+## Finds a road between two places of the wide land the way people wear one: round hills instead of over them, through
+## trees only where there is a ride already, never through water, wide of what stands there, and along a road that is
+## already there when it leads the right way. Run by tools/bake_roads.gd; the game only reads the finished lines (Roads).
+
+const C := 24.0                       # one cell = one texel of the land's own pictures
+
+var h: PackedFloat32Array
+var k: Image
+var cost_of := {}                     # cell -> what it costs to be there, worked out when first asked
+var used := {}                        # cells of the roads made so far
+var ends: Array[Vector2] = []
+
+
+func setup(rect: Rect2) -> void:
+	h = WideMap.heights()[1]
+	k = WideMap.picture(WideMap.K_BIN)
+	region = Rect2i(_cell(rect.position), Vector2i(rect.size / C))
+	cell_size = Vector2(C, C)
+	diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ALWAYS
+	jumping_enabled = false
+	update()
+
+
+static func _cell(p: Vector2) -> Vector2i:
+	return Vector2i(((p - Vector2(WideMap.X0, WideMap.Z0)) / C).floor())
+
+
+static func _mid(c: Vector2i) -> Vector2:
+	return Vector2(WideMap.X0, WideMap.Z0) + (Vector2(c) + Vector2(0.5, 0.5)) * C
+
+
+func _height(c: Vector2i) -> float:
+	return h[clampi(c.y, 0, WideMap.N - 1) * WideMap.N + clampi(c.x, 0, WideMap.N - 1)]
+
+
+func _estimate_cost(a: Vector2i, b: Vector2i) -> float:
+	return Vector2(a - b).length() * 0.55
+
+
+func _compute_cost(a: Vector2i, b: Vector2i) -> float:
+	var d := Vector2(b - a).length()
+	var up := absf(_height(b) - _height(a)) / (d * C)                        # along the road
+	var side := Vector2i(b.y - a.y, a.x - b.x)
+	var lean := absf(_height(b + side) - _height(b - side)) / (2.0 * d * C)      # and across it
+	return d * ((0.6 if used.has(b) else 1.0) + 14.0 * up + 160.0 * maxf(up - 0.12, 0.0) + 8.0 * lean + _here(b))
+
+
+func _here(c: Vector2i) -> float:
+	if cost_of.has(c):
+		return cost_of[c]
+	var out := 0.0
+	var p := _mid(c)
+	for j in [-1, 0, 1]:
+		for i in [-1, 0, 1]:
+			var q := k.get_pixel(clampi(c.x + i, 0, WideMap.N - 1), clampi(c.y + j, 0, WideMap.N - 1))
+			if q.g > 0.02:
+				out += 200.0
+			out += 0.25 * smoothstep(0.32, 0.5, q.r) * (4.0 if i == 0 and j == 0 else 1.0) + 0.6 * q.b
+	if WideMap.outside(p.x, p.y) < 40.0:            # the valley is drawn by hand: a road stops at its edge
+		out += 400.0
+	for id in WideMap.PLACES:
+		var e: Dictionary = WideMap.PLACES[id]
+		var r := float(e["r"]) + 40.0
+		if e.has("flat"):
+			r = maxf(r, float(e["flat_r"]) + 30.0)
+		if (e["at"] as Vector2).distance_to(p) < r and not ends.any(func(q): return q.distance_to(p) < 90.0):
+			out += 30.0
+	cost_of[c] = out
+	return out
+
+
+## the road from a to b as points about `gap` metres apart. ua, ub: the way it leaves a and the way it comes into b
+func road(a: Vector2, ua: Vector2, b: Vector2, ub: Vector2, gap := 26.0) -> PackedVector2Array:
+	cost_of.clear()
+	ends = [a, b]
+	var a2 := a + ua * 60.0
+	var b2 := b - ub * 60.0
+	var cells := get_id_path(_cell(a2), _cell(b2))
+	var raw := PackedVector2Array([a, a + ua * 30.0])
+	for c in cells:
+		used[c] = true
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			used[c + d] = true
+		raw.append(_mid(c))
+	raw.append_array([b - ub * 30.0, b])
+	# the stairs of the grid out of it, then even steps
+	for n in 45:
+		var s := raw.duplicate()
+		for i in range(2, raw.size() - 2):
+			s[i] = raw[i] * 0.5 + (raw[i - 1] + raw[i + 1]) * 0.25
+		raw = s
+	return even(raw, gap)
+
+
+static func even(line: PackedVector2Array, gap: float) -> PackedVector2Array:
+	var len := 0.0
+	for i in line.size() - 1:
+		len += line[i].distance_to(line[i + 1])
+	var n := maxi(1, roundi(len / gap))
+	var out := PackedVector2Array([line[0]])
+	var left := len / n
+	for i in line.size() - 1:
+		var a := line[i]
+		var d := a.distance_to(line[i + 1])
+		while d >= left and out.size() < n:
+			a = a.move_toward(line[i + 1], left)
+			d -= left
+			left = len / n
+			out.append(a)
+		left -= d
+	out.append(line[-1])
+	return out

@@ -16,6 +16,8 @@ var rect := WideMap.rect(WideMap.DEFAULT)
 var on := true
 var _said := -100.0
 var _up := {}                         # places standing now
+var roads: Roads                      # the worn ways between them, and who drives there
+var traffic: Traffic
 
 
 func setup(m: Node3D) -> void:
@@ -161,6 +163,8 @@ func _clear(x: float, z: float, room: float) -> bool:
 		var e: Dictionary = WideMap.PLACES[id]
 		if (e["at"] as Vector2).distance_squared_to(Vector2(x, z)) < (float(e["r"]) * 0.8 + room) * (float(e["r"]) * 0.8 + room):
 			return false
+	if roads != null and roads.off(Vector2(x, z)) < Roads.HALF + 1.0 + room * 0.35:
+		return false
 	for r in _keep:
 		if r.grow(room * 0.5).has_point(Vector2(x, z)):
 			return false
@@ -295,6 +299,11 @@ func lamps() -> Array:
 	var out := []
 	if not on:
 		return out
+	roads = Roads.new()
+	if main.opts.get("traffic", "1") != "0":
+		traffic = Traffic.new()
+		add_child(traffic)
+		traffic.setup(main, roads)
 	for id in BUILD:
 		var c: Vector2 = WideMap.PLACES[id]["at"]
 		_facts[id] = PlaceBuild.facts(main.pieces, main.ground, c, parts(id), id)
@@ -316,6 +325,10 @@ func stream(focus: Vector2, reach: float) -> void:
 	_say_edge(Vector2(main.rig.target.global_position.x, main.rig.target.global_position.z))
 	if not on:
 		return
+	if roads != null:
+		roads.show(focus, [main.ground.mat, main.ground.far_mat])
+	if traffic != null:
+		traffic.stream(focus, reach, minf(main.get_process_delta_time(), 0.1))
 	_wear_step()
 	for id in BUILD:
 		var d: float = (WideMap.PLACES[id]["at"] as Vector2).distance_to(focus)

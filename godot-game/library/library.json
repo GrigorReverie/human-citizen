@@ -9834,6 +9834,16 @@
 "files": "pixel/library/place_wear.gd"
 },
 {
+"id": "roadplan",
+"shelf": "Places",
+"state": "ready",
+"from": "v3",
+"name": "Road finder",
+"does": "Joins two places with a worn road that goes round hills, water and trees, shown on the ground and on the map",
+"todo": "",
+"files": "pixel/library/road_plan.gd pixel/library/roads.gd"
+},
+{
 "id": "placelook",
 "shelf": "Places",
 "state": "ready",
@@ -9990,8 +10000,28 @@
 "from": "v3",
 "name": "Truck maker",
 "does": "A chassis, a cab, a back and the colours of a land become a truck, drawn from every side; the town generator parks the one that fits the work",
-"todo": "They stand still so far",
+"todo": "",
 "files": "pixel/library/truck.gd pixel/library/truck_sprite.gd"
+},
+{
+"id": "followroad",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Driving a round",
+"does": "Anything that goes round on a line: keeps right, slows for bends and towns, halts at its stops and waits for whoever stands in the way",
+"todo": "",
+"files": "pixel/library/abilities/follow_road.gd"
+},
+{
+"id": "traffic",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Traffic",
+"does": "Who drives where. Each truck goes round its places all the time and is only drawn when you are near",
+"todo": "",
+"files": "pixel/library/traffic.gd"
 },
 {
 "id": "seats",
@@ -10455,11 +10485,13 @@
 "name": "Work truck",
 "modules": [
 "truckkit",
+"followroad",
+"traffic",
 "drive",
 "bodyshadow",
 "paint"
 ],
-"note": "Four so far. Next they learn to drive between places"
+"note": "Four so far, driving between the three generated places"
 },
 {
 "id": "mule",

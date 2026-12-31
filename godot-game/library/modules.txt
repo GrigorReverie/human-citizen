@@ -15,6 +15,7 @@ wear | Places | ready | v3 | Wear and dirt | Every wall and prop ages its own wa
 placement | Places | work | v1 | Where places go | Miners near ore and caves, traders on routes, raiders off the road in the ridges | Rules to copy over | world-placement/
 towngen | Places | ready | v3 | Town generator | Lays out a town or camp from its size, purpose, owners and land: houses, yards, landing field, road and lights | More purposes and more lands | pixel/library/town_gen.gd pixel/library/place_build.gd pixel/library/place_parts.gd
 placewear | Places | ready | v3 | Worn ground of a place | Trodden paths, bare yards and stains round the buildings that stand there | | pixel/library/place_wear.gd
+roadplan | Places | ready | v3 | Road finder | Joins two places with a worn road that goes round hills, water and trees, shown on the ground and on the map | | pixel/library/road_plan.gd pixel/library/roads.gd
 placelook | Places | ready | v3 | Building styles | A plain building plus a style that can be swapped: timber, white plaster, clay, logs, dry stone, patched scrap or salt blocks | | pixel/looks/looks.json
 placefolk | People | ready | v3 | Caster | Fills a generated place with people: names, clothes of that planet, faces, work, a home and a day | | pixel/library/place_folk.gd
 talkkits | People | work | v3 | Talk kits | Twelve ready characters with their own stories, filled in with the names and places round them | Each is used once, so every new town needs new ones | pixel/library/talk_kits.gd
@@ -30,7 +31,9 @@ turret | Vehicles | ready | v3 | Turret | Own stick; gun, scanner or light; any 
 lower | Vehicles | ready | v3 | Lowering body and ramp | The body comes down first, then the ramp opens; the other way round to leave | | pixel/library/abilities/settle.gd
 mast | Vehicles | ready | v3 | Scanning mast | Rises while she stands, scans far, folds before she rolls | | pixel/library/abilities/mast.gd
 bodyshadow | Vehicles | ready | v3 | Ground shadow | A soft patch under anything that moves, and its shadow along the sun | | pixel/library/abilities/body_shadow.gd
-truckkit | Vehicles | ready | v3 | Truck maker | A chassis, a cab, a back and the colours of a land become a truck, drawn from every side; the town generator parks the one that fits the work | They stand still so far | pixel/library/truck.gd pixel/library/truck_sprite.gd
+truckkit | Vehicles | ready | v3 | Truck maker | A chassis, a cab, a back and the colours of a land become a truck, drawn from every side; the town generator parks the one that fits the work | | pixel/library/truck.gd pixel/library/truck_sprite.gd
+followroad | Vehicles | ready | v3 | Driving a round | Anything that goes round on a line: keeps right, slows for bends and towns, halts at its stops and waits for whoever stands in the way | | pixel/library/abilities/follow_road.gd
+traffic | Vehicles | ready | v3 | Traffic | Who drives where. Each truck goes round its places all the time and is only drawn when you are near | | pixel/library/traffic.gd
 seats | Vehicles | work | v3 | Seats and boarding | Everyone walks to a seat, gets in and gets out | Tied to the rovers | pixel/burro/burro_rover.gd
 paint | Vehicles | ready | v3 | Paint schemes | Swap colours on a ship or vehicle | | pixel/ship_kind.gd
 flight | Ships | ready | v3 | Flight | Hover, cruise, land and lift off from one set of numbers | | scripts/flight_core.gd pixel/valley_main.gd

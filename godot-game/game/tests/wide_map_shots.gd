@@ -21,6 +21,7 @@ func _process(_d):
 		main.play.world._mark_seen(Vector2(2500, 300), 1500.0)
 		main.play.world._mark_seen(Vector2(-3000, 1400), 1700.0)
 		main.play.world._mark_seen(Vector2(2000, 4500), 1200.0)
+		main.play.world._mark_seen(Vector2(1500, -2000), 1500.0)
 		main.hud.device.toggle()
 	if f >= 30 and (f - 30) % 24 == 0:
 		if k > 0:

@@ -701,6 +701,16 @@ func _draw_map(c: Control) -> void:
 	if st < 1.6:
 		var rr := (st / 1.6) * _scan_r * mr.size.x / span
 		c.draw_arc(_w2m(_scan_at), rr, 0, TAU, 64, V3Style.a(V3Style.TEAL, 1.0 - st / 1.6), maxf(1.0, V3Style.pt(1.5)), true)
+	# worn roads, as much of them as he has seen (his land outside those stretches stays dark)
+	if main.land != null and main.land.roads != null and _world() != null:
+		var wd = _world()
+		for r in main.land.roads.list:
+			var pts: PackedVector2Array = r["pts"]
+			for i in pts.size() - 1:
+				var a := _w2m(pts[i])
+				var b := _w2m(pts[i + 1])
+				if mr.has_point(a) and mr.has_point(b) and wd.seen_at(pts[i]):
+					c.draw_line(a, b, V3Style.a(V3Style.TEXT, 0.38), maxf(1.0, V3Style.pt(1.2)), true)
 	# places he knows: icon, name to its right (skipped where it would sit on another name or on him)
 	var taken: Array[Rect2] = [Rect2(_w2m(_you()) - Vector2.ONE * V3Style.pt(10), Vector2.ONE * V3Style.pt(20))]
 	var pls := _places()

@@ -54,7 +54,7 @@ LAND = "desert"      # an unlisted natural piece belongs here
 BUILDS = [
     ["outrider", "Outrider", ["drive", "turret", "lower", "mast", "seats", "paint", "camp"], "Everything she can do is a part another vehicle can carry"],
     ["burro", "Burro", ["drive", "mast", "seats", "paint"], "Could borrow the Outrider's lowering"],
-    ["truck", "Work truck", ["truckkit", "drive", "bodyshadow", "paint"], "Four so far. Next they learn to drive between places"],
+    ["truck", "Work truck", ["truckkit", "followroad", "traffic", "drive", "bodyshadow", "paint"], "Four so far, driving between the three generated places"],
     ["mule", "Mule", ["flight", "shipkind", "shipsys", "shipinside", "autoland", "paint", "repair"], "Already the model for the next ship"],
     ["brask", "Brask", ["flight", "shipkind", "autoland", "paint", "repair"], "Needs its own list of ship systems"],
     ["captain", "The captain", ["walk", "body", "gear", "pack", "fight", "talk", "scan"], "About ninety moves and four outfits"],

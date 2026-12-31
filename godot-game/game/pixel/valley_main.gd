@@ -724,6 +724,9 @@ func _shared(delta: float) -> void:
 			lamps.append([at.distance_to(s + o[0]), [s + o[0], (Color(1.0, 0.12, 0.08) if o[1] else Color(0.10, 1.0, 0.25)) * 1.4 * night, sk.nav_r, 0.0]])
 		if ramp_open:
 			lamps.append([at.distance_to(s), [s + sk.ramp_glow, Color(1.0, 0.7, 0.35) * 2.2 * maxf(night, 0.15), sk.glow_r, 0.02]])
+	if land.traffic != null:
+		for l in land.traffic.lamps(night):
+			lamps.append([at.distance_to(l[0]), l])
 	if play:
 		for l in play.lamps():
 			lamps.append([at.distance_to(l[0]), l])
@@ -1924,6 +1927,8 @@ func walk_route(a: Vector3, b: Vector3) -> Array:
 func _solid(p: Vector3) -> bool:
 	if rover and not rover.aboard and rover.has_method("blocks") and not (scatter.below and ValleyMap.BUTTE.has_point(Vector2(p.x, p.z))) and rover.blocks(p):
 		return true                       # (parked over the cave she is on its roof)
+	if land.traffic != null and land.traffic.blocks(p):
+		return true
 	return _solid_still(p)
 
 

@@ -29,6 +29,13 @@ func _initialize():
 	var sw: Vector2 = WideMap.PLACES["w_saltworks"]["at"]
 	for e in [["salt_all", 0, 6, "115", "13"], ["salt_town", -4, 4, "78", "10"], ["salt_w", -22, 2, "60", "16"], ["salt_e", 18, 2, "60", "9"], ["salt_night", 4, 2, "75", "21.5"], ["salt_dusk", 4, 4, "70", "17.2"]]:
 		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [sw.x + e[1], sw.y + e[2]], "zoom": e[3], "wearnow": "1"}])
+	# the roads and who drives them
+	SHOTS.append(["road_dune", {"t": "9.5", "at": "1912,-2222", "zoom": "42", "truck_logger": "628"}])
+	SHOTS.append(["road_wood", {"t": "14", "at": "2783,-834", "zoom": "48", "truck_logger": "2387"}])
+	SHOTS.append(["road_salt", {"t": "16.5", "at": "-5066,1662", "zoom": "42", "truck_trader": "587"}])
+	SHOTS.append(["road_night", {"t": "21.5", "at": "2172,-1730", "zoom": "42", "truck_logger": "1187"}])
+	SHOTS.append(["road_air", {"t": "10", "at": "1500,-2300", "ship_at": "1500,-2300", "fly": "1", "falt": "160"}])
+	SHOTS.append(["road_fork", {"t": "15", "at": "970,-2380", "zoom": "80"}])
 	SHOTS.append(["halden_yard", {"t": "15", "at": "56,-2", "zoom": "30", "wearnow": "1"}])
 	SHOTS.append(["halden_mid", {"t": "15", "at": "110,-22", "zoom": "60", "wearnow": "1"}])
 	SHOTS.append(["truck_mill", {"t": "13", "at": "3492,-628", "zoom": "42", "wearnow": "1"}])

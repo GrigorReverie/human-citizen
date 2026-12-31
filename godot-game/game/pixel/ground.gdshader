@@ -22,6 +22,8 @@ uniform float time_k = 1.0;
 uniform vec3 meadow = vec3(1900.0, 140.0, 42.0);   // the forest clearing: x, z, radius
 uniform sampler2D wear : filter_linear, repeat_disable;   // Halden's worn ground (TownWear): R pressed ruts, G packed paths
 uniform vec4 wear_rect = vec4(0.0, 0.0, 0.0, 0.0);
+uniform vec4 road_seg[20];            // the worn roads out in the wide land: the stretches nearest to him (Roads.show)
+uniform int road_n = 0;
 uniform float pad_lit = 0.0;         // pad edge lights on (dusk to dawn)
 uniform float sand_v2 = 1.0;         // 12-23 sand detail + boot prints (link sand=0: the old flat sand and dots)
 uniform float ruts = 1.0;            // 12-24 tyre ruts as relief + tread, prints readable zoomed out (link ruts=0 = old)
@@ -413,6 +415,32 @@ void fragment() {
 		vec2 wu = (xz - wear_rect.xy) / wear_rect.zw;
 		if (wu.x > 0.0 && wu.y > 0.0 && wu.x < 1.0 && wu.y < 1.0) {
 			wear_v = texture(wear, wu).rg;
+		}
+	}
+	if (road_n > 0) {
+		// a road nobody built: packed by wheels, two ruts that wander, a paler strip left between them
+		float rd = 1e6;
+		float across = 0.0;
+		for (int i = 0; i < road_n; i++) {
+			vec2 ra = road_seg[i].xy;
+			vec2 rb = road_seg[i].zw - ra;
+			vec2 rp = xz - ra;
+			float rl = max(dot(rb, rb), 0.01);
+			vec2 off = rp - rb * clamp(dot(rp, rb) / rl, 0.0, 1.0);
+			float dd = dot(off, off);
+			if (dd < rd) {
+				rd = dd;
+				across = sign(rb.x * rp.y - rb.y * rp.x) * sqrt(dd);
+			}
+		}
+		if (rd < 64.0) {
+			across += (px_noise(xz / 17.0 + 3.0) - 0.5) * 2.2;
+			float rough = (b2 - 0.5) * 1.6 + (s2 - 0.5) * 0.5;
+			float pk = 1.0 - smoothstep(2.0, 3.7, abs(across) + rough);
+			float lane = abs(abs(across) - 1.5);                  // two lanes, a pair of ruts in each
+			float rut = 1.0 - smoothstep(0.16, 0.42, abs(lane - 0.95) + max(length(dFdx(xz)) - 0.25, 0.0));
+			rut *= smoothstep(0.25, 0.6, px_noise(xz / 5.0 + 31.0));
+			wear_v = max(wear_v, vec2(rut * 0.55, pk * (0.72 - 0.25 * step(abs(across), 0.45))));
 		}
 	}
 	// where moss grew, walking has worn it through to brown earth with needles pressed in
