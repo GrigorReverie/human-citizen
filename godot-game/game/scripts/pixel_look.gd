@@ -27,6 +27,12 @@ const PIX_QUALITY_K := [1.0, 0.85, 0.75, 0.65, 0.55]   # governor level -> rows 
 const AUTO_DOWN := [24.0, 40.0]                   # camera.size (m of screen height) under which pixels go finer: 3 -> 2 at 24, 2 -> 3 at 40
 const AUTO_UP := [100.0, 135.0]                   # 3 -> 4 at 135, 4 -> 3 at 100
 const SWITCH_PAUSE := 0.8
+## 12-31 the city street (Grigor: "transitional level of details based on zoom"): more, smaller steps, whole screen pixels per
+## art pixel on his phone, and [zoomed in past this it goes finer, zoomed out past this coarser] in metres of view height
+const STEPS := [3, 4, 5, 6]
+const STEP_AT := [[0.0, 24.0], [20.0, 44.0], [37.0, 62.0], [50.0, 1.0e9]]
+var stepped := false              # CityStreet turns it on
+var _step := 1
 var auto := true
 var _auto_pix := 3
 var _hold := 0.0
@@ -133,6 +139,10 @@ func scale_for(px: Vector2) -> float:
 	# a whole number of screen pixels per art pixel. Grigor 12-21 (recording in the cantina): "the building is
 	# warping when I'm moving". At 3.14 screen pixels per art pixel the stretch made some art pixels 3 wide and some
 	# 4, so every step of the camera re-cut the picture and lines breathed and slid
+	if stepped and auto:
+		# (named for a screen 1179 wide; the quality governor's first two levels leave it alone, the last two add one)
+		var q2: int = (q.level if q != null else 0) - 2
+		return clampf(1.0 / maxf(roundf((STEPS[_step] + maxi(q2, 0)) * minf(px.x, px.y) / 1179.0 / fine), 1.0), 0.05, 1.0)
 	var per := roundf(maxf(minf(px.x, px.y), 1.0) / maxf(ROWS[pix] * k * fine, 1.0))
 	return clampf(1.0 / maxf(per, 1.0), 0.05, 1.0)
 
@@ -140,6 +150,14 @@ func scale_for(px: Vector2) -> float:
 func _tend_auto(delta: float, cam_size: float) -> void:
 	_hold = maxf(_hold - delta, 0.0)
 	if _hold > 0.0:
+		return
+	if stepped:
+		if cam_size < STEP_AT[_step][0]:
+			_step -= 1
+			_hold = 0.35
+		elif cam_size > STEP_AT[_step][1]:
+			_step += 1
+			_hold = 0.35
 		return
 	var n := pix
 	if pix == 3:

@@ -145,7 +145,20 @@ class Room:
         c = c or self.r.choice(CLOTHS)
         self.box("cl_r%d" % int(sum(c) * 90), c, x, y, .02, (w, d, .02), self.r.uniform(-.05, .05))
         self.box("cl_r%db" % int(sum(c) * 90), tone(c, .7), x, y, .032, (w - .25, d - .25, .006))
-        self.box("cl_r%dc" % int(sum(c) * 90), tone(c, 1.35), x, y, .037, (w * .4, d * .4, .006), .78)
+        # woven bands across both ends, a row of small lozenges down the middle, thin where people walk
+        k, along = int(sum(c) * 90), d >= w
+        n, m = (d, w) if along else (w, d)
+        at = lambda u, v: (x + v, y + u) if along else (x + u, y + v)      # noqa: E731
+        size = lambda u, v: (v, u, .006) if along else (u, v, .006)        # noqa: E731
+        for e in (-1, 1):
+            for i, (t, wd) in enumerate(((1.3, .07), (.5, .05), (1.18, .04))):
+                self.box("cl_r%de%d" % (k, i), tone(c, t), *at(e * (n / 2 - .24 - i * .13), 0), .037, size(wd, m - .3))
+        u = -n / 2 + .8
+        while u < n / 2 - .75:
+            self.box("cl_r%dl" % k, tone(c, 1.22), *at(u, 0), .037, size(.17, .17), math.pi / 4)
+            self.box("cl_r%dk" % k, tone(c, .55), *at(u, 0), .041, size(.07, .07), math.pi / 4)
+            u += .36
+        self.box("cl_r%dw" % k, tone(c, .84), *at(self.r.uniform(-.2, .2) * n, self.r.uniform(-.2, .2) * m), .044, size(.5, .22), self.r.uniform(-.3, .3))
 
     def low(self, x0, y0, x1, y1, h=.85, c=None):
         """an inside wall, cut low"""

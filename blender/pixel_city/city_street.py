@@ -25,7 +25,7 @@ import brask as BR  # noqa: E402
 import ship_decks as D  # noqa: E402
 import city_house as H  # noqa: E402
 
-MPP, RANGE = 0.06, 24.0
+MPP, RANGE = float(os.environ.get("CITY_MPP", "0.06")), 24.0      # 0.02 = the close view (city_fine.py)
 GRIME = dict(rust=-1.0, dust=.5, streak=.85, fade=.55, seed=3, splash=.8, fade_rgb=(0.66, 0.54, 0.42), streak_rgb=(0.24, 0.17, 0.14), dust_rgb=(0.58, 0.43, 0.31), rust_rgb=(0.42, 0.25, 0.16), bare_rgb=(0.52, 0.36, 0.26))
 INDOOR = dict(GRIME, dust=.16, splash=-9.0, streak=.6, fade=.35, fade_rgb=(0.58, 0.47, 0.37))
 W = P.WALLS
@@ -405,6 +405,18 @@ def k_yard():
     return b, None, .6
 
 
+# what Halden's streets have too, drawn again with this street's dirt: one set of pictures for the whole street, sharp close up
+def shared(n):
+    def f():
+        import market, street, yards  # noqa: E401,F401
+        b, _k = fresh(seed=len(n))
+        h = T.KINDS[n][0](b)[0]
+        return b, T.KINDS[n][2:4], h
+    return f
+
+
+SHARED = ["mkt_foodcart", "mkt_barrels", "mkt_lanterns", "mkt_tarpstack", "mkt_notice", "st_tap", "st_bikes", "st_tyres", "st_bins", "st_kiosk", "st_bench", "yd_tub", "yd_spools"]
+KINDS.update({n: shared(n) for n in SHARED})
 KINDS["ground"] = k_ground
 KINDS["yard"] = k_yard
 KINDS["house"] = k_house
@@ -462,6 +474,14 @@ def pack(out):
     os.makedirs(os.path.join(GAME, "art", "top"), exist_ok=True)
     book = {"pieces": {}, "atlases": {}}
     cells = {f[:-4]: np.load(os.path.join(out, "cells", f)) for f in sorted(os.listdir(os.path.join(out, "cells")))}
+    for n in list(BLOCKS) + ["house"]:           # a building stands in the middle of its picture: its walls are found from there (piece_body, half_w)
+        z = dict(cells[n])
+        off = int(round(z["anchor"][0] * 2 - z["col"].shape[1]))
+        if off:
+            pad = ((0, 0), (0, off) if off > 0 else (-off, 0), (0, 0))
+            z["col"], z["nh"] = np.pad(z["col"], pad), np.pad(z["nh"], pad)
+            z["anchor"] = z["anchor"] + np.array([max(-off, 0), 0])
+        cells[n] = z
     for atlas, names in (("look_city", [n for n in cells if not n.startswith("house_") and n not in GROUNDS]), ("look_city_ground", GROUNDS), ("city_cut", [n for n in cells if n.startswith("house_")])):
         cs = [{"name": n, "col": cells[n]["col"], "nh": cells[n]["nh"]} for n in names]
         wide = max(c["col"].shape[1] for c in cs)
@@ -475,13 +495,60 @@ def pack(out):
             d = {"kind": "interior" if atlas == "city_cut" else "building" if c["name"] in BLOCKS or c["name"] == "house" else "ground" if c["name"] in GROUNDS else "prop", "biomes": ["city"], "tech": "frontier", "wear": "worn", "mechanics": ["walk_under"] if c["name"] == "span" else [], "sway": 0.0,
                  "height_m": C_RANGE.get(c["name"], RANGE), "real_height_m": float(z["h"]), "footprint_r": 0.0, "tint_slots": [], "states": {}, "m_per_px": MPP, "glow": True,
                  "anchor": [float(v) for v in z["anchor"]], "rect": c["rect"], "atlas": atlas, "source": "blender/pixel_city/city_street.py"}
-            if "fw" in z.files and c["name"] in list(BLOCKS) + ["house"]:
+            if "fw" in z and c["name"] in list(BLOCKS) + ["house"]:
                 d["footprint_m"] = [float(z["fw"]), float(z["fd"])]
-            if "card" in z.files:
+            if "card" in z:
                 Image.fromarray(z["card"]).save(os.path.join(GAME, "art", "top", c["name"] + "_hb.png"))
                 d["top"] = {"img": "res://pixel/city/art/top/%s_hb.png" % c["name"], "range": RANGE, "size": [float(z["cw"]), float(z["cd"])]}
             book["pieces"][n] = d
     json.dump(book, open(os.path.join(GAME, "city_pieces.json"), "w"), indent=1)
+    return book
+
+
+def pack_fine(out, fine, png):
+    """the same cells drawn at CITY_MPP=0.02 (<fine>/cells), laid out as pack() laid the coarse ones, three times larger ->
+    <png>/<atlas>_fine.png; tools/pack_city_fine.gd turns those into what the phone holds"""
+    import json
+    from PIL import Image
+    book = json.load(open(os.path.join(GAME, "city_pieces.json")))
+    os.makedirs(png, exist_ok=True)
+    for atlas, a in book["atlases"].items():
+        w, h = a["size"][0] * 3, a["size"][1] * 3
+        im = np.zeros((h, w, 4), np.uint8)
+        for n, d in book["pieces"].items():
+            if d["atlas"] != atlas:
+                continue
+            f = os.path.join(fine, "cells", n[5:] + ".npz")
+            if not os.path.exists(f):
+                print("!! no fine picture, the coarse one stands in:", n)
+                r = d["rect"]
+                co = np.array(Image.open(os.path.join(GAME, "art", atlas + "_col.png")))[r[1]:r[1] + r[3], r[0]:r[0] + r[2]]
+                im[r[1] * 3:(r[1] + r[3]) * 3, r[0] * 3:(r[0] + r[2]) * 3] = co.repeat(3, 0).repeat(3, 1)
+                continue
+            z = np.load(f)
+            c, r = z["col"], d["rect"]
+            # both anchors are the same spot on the ground: that is what lines them up, not the cells' corners
+            ox = r[0] * 3 + int(round(d["anchor"][0] * 3 - z["anchor"][0]))
+            oy = r[1] * 3 + int(round(d["anchor"][1] * 3 - z["anchor"][1]))
+            x0, y0 = max(r[0] * 3, ox), max(r[1] * 3, oy)
+            x1, y1 = min((r[0] + r[2]) * 3, ox + c.shape[1]), min((r[1] + r[3]) * 3, oy + c.shape[0])
+            im[y0:y1, x0:x1] = c[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
+        # the paint runs on past its edge, so the soft reading at an edge never picks up black
+        on = im[..., 3] > 0
+        rgb = im[..., :3].astype(np.float32)
+        full = on.copy()
+        for _ in range(6):
+            s, k = np.zeros_like(rgb), np.zeros(on.shape, np.float32)
+            for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                m = np.roll(full, (dy, dx), (0, 1))
+                s += np.roll(rgb, (dy, dx), (0, 1)) * m[..., None]
+                k += m
+            new = ~full & (k > 0)
+            rgb[new] = s[new] / k[new][:, None]
+            full |= new
+        im[..., :3] = rgb
+        Image.fromarray(im).save(os.path.join(png, atlas + "_fine.png"))
+        print(atlas, w, h, "%.1f MB held" % (w * h / 1e6))
 
 
 C_RANGE = {"ground": .6, "yard": .6}
@@ -493,7 +560,10 @@ def main():
     if what == "walk":
         sys.exit(walk())
     if what == "pack":
-        return pack(out)
+        pack(out)
+        return
+    if what == "packfine":
+        return pack_fine(out, sys.argv[3], sys.argv[4])
     os.makedirs(out, exist_ok=True)
     C.SS = T.SS = S.SS
     sc = C.reset()
