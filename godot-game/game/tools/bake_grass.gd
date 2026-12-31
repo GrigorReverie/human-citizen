@@ -3,7 +3,7 @@ extends SceneTree
 ##   R how thick and tall (0 none .. 1 a full stand), G how green (0 straw gold .. 1 fresh green)
 ## The meadow in the clearing, the creek's and the pool's banks, glades at the forest's edge, and a few golden stands on the
 ## dry floor. Kept off paths, Halden, the pad, the wreck, camps, landmarks, mud, rock and water.
-## Run again after tools/bake_valley_road.gd.
+## Run again after tools/bake_paths.gd.
 ## godot --headless --path . -s res://tools/bake_grass.gd
 const TX := 4.0
 
@@ -66,7 +66,7 @@ func _initialize() -> void:
 			r *= 1.0 - smoothstep(0.1, 0.3, k.b)
 			r *= 1.0 - smoothstep(0.05, 0.3, ValleyMap.mud(x, z, 0.4))
 			r *= 1.0 - smoothstep(0.10, 0.22, 1.0 - g.normal_at(x, z).y)
-			r *= smoothstep(4.0, 7.5, roads.off(q))               # and the road stays a road
+			r *= smoothstep(1.0, 4.5, roads.off(q) - 3.0) * smoothstep(0.0, 1.6, roads.edge(q))      # and the road stays a road
 			if r > 0.02:
 				grown += 1
 			img.set_pixel(i, j, Color(roundf(clampf(r, 0.0, 1.0) * 15.0) / 15.0, roundf(clampf(green, 0.0, 1.0) * 7.0) / 7.0 if r > 0.02 else 0.0, 0.0))      # (few steps: a small file; it is read smoothly)

@@ -52,7 +52,7 @@ func _process(_d):
 		var t := Time.get_ticks_msec()
 		main.ui_press("r_rook")
 		t0 = Time.get_ticks_msec() - t
-		ok(rv.seats[0] == "Rook" and rv.auto_to != null and rv.long_trip, "Rook takes the wheel for the long haul")
+		ok(rv.seats[0] == "Rook" and rv.auto_to != null and (rv.long_trip or rv.by_road()), "Rook takes the wheel for the long haul")
 		ok(rv._path.size() >= 1, "a way planned (%d legs, %d ms)" % [rv._path.size(), t0])
 		ok(t0 < 1500, "planned quickly enough (%d ms)" % t0)
 		# the way keeps off tight ground: every leg's points have open cells round them

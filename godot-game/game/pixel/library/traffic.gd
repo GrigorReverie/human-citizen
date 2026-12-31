@@ -58,7 +58,7 @@ func setup(m, r: Roads) -> void:
 			way.s = way.nearest(Vector2(float(o.split(",")[0]), float(o.split(",")[1]))) if "," in o else float(o)
 		rounds.append({"id": e[0], "kind": e[1], "way": way, "truck": null, "honk": 0.0, "broken": false})
 		for i in range(0, way.line.size() - 1, 6):          # the loops past the towns belong to the road too: nothing grows there
-			if roads.off(way.line[i]) > 5.0 and not _in_town(way.line[i]):
+			if roads.off(way.line[i], 0) > 5.0 and not _in_town(way.line[i]):
 				roads.add(way.line[i], way.line[mini(i + 6, way.line.size() - 1)])
 
 
@@ -112,6 +112,7 @@ func way(a: Vector2, b: Vector2, shun: Array = []) -> PackedVector2Array:
 func guest(line: PackedVector2Array, lane: float, half: Vector2, town_v: float) -> Dictionary:
 	var f := FollowRoad.along(line, lane, [HALDEN["gate"]])
 	var inside := false
+	var rough := false
 	for i in f.line.size():
 		var at := i * f.length / (f.line.size() - 1)
 		var town := _in_town(f.line[i])
@@ -120,6 +121,12 @@ func guest(line: PackedVector2Array, lane: float, half: Vector2, town_v: float) 
 		if town:
 			f.slow[-1][1] = at
 		inside = town
+		var back := not town and roads.off(f.line[i], 0) > 7.0          # a back road is rougher: slower there
+		if back and not rough:
+			f.slow.append([at, at, 11.0])
+		if back:
+			f.slow[-1][1] = at + 2.5
+		rough = back
 	return {"way": f, "half": half, "aims": [-2.4, -3.5, -4.5, -5.5]}
 
 

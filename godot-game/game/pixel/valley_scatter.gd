@@ -73,7 +73,7 @@ var _roads := Roads.new()
 
 
 func _ok(x: float, z: float, clear := 0.0) -> bool:
-	if _roads.off(Vector2(x, z)) < Roads.HALF + 1.0 + clear * 0.35:      # Halden's road over the ridge (Traffic drives it)
+	if _roads.edge(Vector2(x, z)) < 1.0 + clear * 0.35:      # Halden's road over the ridge (Traffic drives it)
 		return false
 	if ValleyMap.OUTPOST.grow(4.0 + clear).has_point(Vector2(x, z)):
 		return false
@@ -142,6 +142,15 @@ func grove_map() -> ImageTexture:
 
 
 ## dresses one chunk; small = also the tiny clutter (only when zoomed in enough to see it)
+## cairns where a small way leaves a bigger one, a stone to sit on where it ends at a view
+func way_marks(key: Vector2i, roads: Roads) -> void:
+	for m in roads.marks(Rect2(Vector2(key) * CH, Vector2(CH, CH))):
+		var q: Vector2 = m[0]
+		if not m[1] and ValleyMap.OUTPOST.grow(30.0).has_point(q):
+			continue
+		p.add("trl_seat" if m[1] else "trl_cairn", Vector3(q.x, g.height_at(q.x, q.y), q.y), 1.0 if m[1] else 0.85, fposmod(q.x, 2.0) < 1.0)
+
+
 func dress(key: Vector2i, small: bool) -> void:
 	if land != null and land.on and not WideMap.in_valley((key.x + 0.5) * CH, (key.y + 0.5) * CH):
 		land.dress(self, key, small)
@@ -151,6 +160,7 @@ func dress(key: Vector2i, small: bool) -> void:
 	var x0 := key.x * CH
 	var z0 := key.y * CH
 	p.begin_chunk(key)
+	way_marks(key, _roads)
 	# big things first (trees, rocks), then the small ones
 	var tries := 260
 	var trees_here: Array = []

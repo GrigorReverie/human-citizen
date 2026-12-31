@@ -121,7 +121,7 @@ func times(id: String) -> int:
 
 func _begin(h: Vector2) -> void:
 	var want := String(main.opts.get("enc", ""))
-	var road: bool = traffic().roads.off(h) < 70.0
+	var road: bool = traffic().roads.off(h, 0) < 70.0
 	var ride := RoadKits.KITS.filter(func(k): return k.has("ride") and k["id"] != last)
 	var open := RoadKits.KITS.filter(func(k): return not k.has("ride") and times(k["id"]) == 0)
 	if want != "":

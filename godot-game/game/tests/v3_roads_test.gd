@@ -25,8 +25,11 @@ func _initialize() -> void:
 		var p := RoadPlan.even(r["pts"], 12.0)
 		for i in p.size() - 1:
 			steep = maxf(steep, absf(main.ground.height_at(p[i].x, p[i].y) - main.ground.height_at(p[i + 1].x, p[i + 1].y)) / p[i].distance_to(p[i + 1]))
-			wet = maxf(wet, main.ground.kinds_at(p[i].x, p[i].y).g)
-		ok(steep < 0.3 and wet < 0.03, "%s - %s: drivable all the way (steepest %.2f)" % [r["a"], r["b"], steep])
+			if r["k"] < 2 or p[i].distance_to(p[-1]) > 30.0 and p[i].distance_to(p[0]) > 30.0:      # (a path may end at the water or wade a stream)
+				wet = maxf(wet, main.ground.kinds_at(p[i].x, p[i].y).g)
+		var name: String = Roads.KINDS[r["k"]]["name"]
+		if not r["old"]:
+			ok(steep < [0.3, 0.4, 0.45, 0.7][r["k"]] and wet < (0.03 if r["k"] < 2 else 0.5), "%s %s - %s: no steeper than it may be (steepest %.2f, wet %.2f)" % [name, r["a"], r["b"], steep, wet])
 	# the ground gets every stretch that can be in the picture, and none where no road is
 	var roads = main.land.roads
 	var missed := 0
@@ -39,7 +42,7 @@ func _initialize() -> void:
 			# 12 m on he has not asked again yet: still nothing missing
 			for s in roads.segs:
 				var c := Geometry2D.get_closest_point_to_segment(f + Vector2(8, 8), s[0], s[1])
-				if c.distance_to(f + Vector2(8, 8)) < view + 8.0:
+				if c.distance_to(f + Vector2(8, 8)) < minf(view, Roads.KINDS[s[2]]["far"] - 30.0) + 8.0:
 					var v := Vector4(s[0].x, s[0].y, s[1].x, s[1].y)
 					var n: int = main.ground.mat.get_shader_parameter("road_n")
 					if n < Roads.SHOWN and not main.ground.mat.get_shader_parameter("road_seg").slice(0, n).has(v):

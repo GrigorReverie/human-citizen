@@ -1,8 +1,8 @@
 extends SceneTree
 ## Grigor 12-31: a squad mate who drives the rover far takes the road for as much of the way as he can, then cuts across.
 ## The way itself (RoadWay) for many pairs, then real drives with the trucks about.
-## godot --headless --fixed-fps 30 --path . -s res://tests/v3_road_drive_test.gd [-- say]
-const DRIVES := [[Vector2(230, 90), Vector2(520, -820), 420.0], [Vector2(20, 30), Vector2(700, -1250), 420.0], [Vector2(1500, -2450), Vector2(2560, -1500), 420.0], [Vector2(420, -420), Vector2(500, -440), 60.0]]
+## godot --headless --fixed-fps 30 --path . -s res://tests/v3_road_drive_test.gd [-- say only=1]
+const DRIVES := [[Vector2(230, 90), Vector2(520, -820), 420.0], [Vector2(20, 30), Vector2(700, -1250), 420.0], [Vector2(1500, -2450), Vector2(2560, -1500), 420.0], [Vector2(420, -420), Vector2(500, -440), 60.0], [Vector2(240, -20), Vector2(1840, 90), 300.0]]
 var main
 var rv
 var f := 0
@@ -10,6 +10,8 @@ var fails := 0
 var trip := -1
 var t0 := 0
 var sum := {}
+var only := -1
+var knocks := 0
 
 func ok(c: bool, what: String) -> void:
 	print(("PASS " if c else "FAIL ") + what)
@@ -17,6 +19,9 @@ func ok(c: bool, what: String) -> void:
 		fails += 1
 
 func _initialize():
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = int(a.substr(5))
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", {"save": "0", "t": "11", "time_run": "0", "wx": "0", "play_off": "encounters"})
 	root.add_child(main)
@@ -44,7 +49,7 @@ func _start(i: int) -> void:
 	rv.speed = 0.0
 	var t := Time.get_ticks_usec()
 	rv.drive_to(DRIVES[i][1])
-	sum = {"on": 0, "n": 0, "bumps": rv.bumps, "top": 0.0, "far": 0.0, "road": rv.by_road(), "gap": 99.0}
+	sum = {"on": 0.0, "n": 0.0, "at": a, "bumps": rv.bumps, "top": 0.0, "far": 0.0, "road": rv.by_road(), "gap": 99.0}
 	print("  drive %d planned in %.0f ms, by road %s" % [i, (Time.get_ticks_usec() - t) / 1000.0, rv.by_road()])
 
 func _process(_d):
@@ -61,13 +66,18 @@ func _process(_d):
 	if f == 400:
 		rv.get_in(true)
 		rv.rook_drives()
-		_start(0)
+		_start(only if only >= 0 else 0)
 	if trip < 0:
 		return false
 	var here := Vector2(rv.position.x, rv.position.z)
-	sum["n"] += 1
+	if rv.bumps != knocks:
+		print("    bump at %s, heading %.2f, speed %.1f, on the road %s, by a truck %.1f m off" % [here, rv.heading, rv.speed, rv.on_road(), main.land.traffic.rounds.reduce(func(m, r): return minf(m, r["way"].place().distance_to(here)), 999.0)])
+		knocks = rv.bumps
+	var gone: float = here.distance_to(sum["at"])      # counted in metres
+	sum["at"] = here
+	sum["n"] += gone
 	if main.land.roads.off(here) < 6.0:
-		sum["on"] += 1
+		sum["on"] += gone
 	sum["top"] = maxf(sum["top"], rv.speed)
 	for r in main.land.traffic.rounds:
 		if r["truck"] != null:
@@ -80,11 +90,11 @@ func _process(_d):
 		print("  drive %d: %.0f s, %.0f%% on a road, top %.1f m/s, %d bumps, nearest truck's middle %.1f m, %.0f m left" % [trip, (f - t0) / 30.0, 100.0 * sum["on"] / sum["n"], sum["top"], rv.bumps - sum["bumps"], sum["gap"], left])
 		ok(left < 12.0, "drive %d: he gets there" % trip)
 		ok(rv.bumps - sum["bumps"] <= 2, "drive %d: hardly a bump" % trip)
-		if trip < 3:
+		if trip != 3:
 			ok(sum["road"] and sum["on"] > sum["n"] * 0.5, "drive %d: mostly by road" % trip)
 		else:
 			ok(not sum["road"], "a short hop goes straight there")
-		if trip + 1 < DRIVES.size():
+		if trip + 1 < DRIVES.size() and only < 0:
 			_start(trip + 1)
 		else:
 			print("DONE fails=%d" % fails)

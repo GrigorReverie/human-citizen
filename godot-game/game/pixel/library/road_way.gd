@@ -5,11 +5,13 @@ extends RefCounted
 ## asks find() and gets the stretch of road; the open ground at both ends is the driver's own business.
 
 const ROUGH := [4.0, 3.0, 2.2, 1.6]   # a metre of open ground counts as this many of road: the first that makes no silly detour
+const BACK := 1.35                    # and a metre of back road as this many of main road: the bigger road where there is a choice
 const LONGEST := 1.8                  # the whole way may be this much longer than straight across (+ 300 m)
 const WORTH := 80.0                   # m of road that make it worth going there at all
 
 var at := PackedVector2Array()        # the corners of the roads
 var to: Array = []                    # and which others each one leads to
+var _cost := {}                       # (one, the other) -> what that stretch costs
 var _of := {}                         # corner -> its number
 
 
@@ -18,8 +20,10 @@ func _init(roads: Roads, streets: Array) -> void:
 	var ends := []
 	for r in roads.list:
 		var p: PackedVector2Array = r["pts"]
+		if not Roads.KINDS[r["k"]]["wheels"]:
+			continue
 		for i in p.size() - 1:
-			_link(p[i], p[i + 1])
+			_link(p[i], p[i + 1], BACK if r["k"] == 1 else 1.0)
 		ends.append_array([p[0], p[-1]])
 	for s in streets:
 		var p := RoadPlan.even(PackedVector2Array(s), 24.0)
@@ -40,12 +44,14 @@ func _n(p: Vector2) -> int:
 	return _of[k]
 
 
-func _link(a: Vector2, b: Vector2) -> void:
+func _link(a: Vector2, b: Vector2, worth := 1.0) -> void:
 	var i := _n(a)
 	var j := _n(b)
 	if i != j and not j in to[i]:
 		to[i].append(j)
 		to[j].append(i)
+		_cost[Vector2i(i, j)] = a.distance_to(b) * worth
+		_cost[Vector2i(j, i)] = a.distance_to(b) * worth
 
 
 ## the road part of the way from a to b, [] = straight across is better. shun: places where getting on or off did not work
@@ -91,7 +97,7 @@ func _best(a: Vector2, b: Vector2, rough: float, shun: Array) -> PackedVector2Ar
 		var next := {}
 		for i in todo:
 			for j in to[i]:
-				var c := cost[i] + at[i].distance_to(at[j])
+				var c: float = cost[i] + _cost[Vector2i(i, j)]
 				if c < cost[j] - 0.01:
 					cost[j] = c
 					from[j] = i

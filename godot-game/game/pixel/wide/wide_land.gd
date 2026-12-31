@@ -164,7 +164,7 @@ func _clear(x: float, z: float, room: float) -> bool:
 		var e: Dictionary = WideMap.PLACES[id]
 		if (e["at"] as Vector2).distance_squared_to(Vector2(x, z)) < (float(e["r"]) * 0.8 + room) * (float(e["r"]) * 0.8 + room):
 			return false
-	if roads != null and roads.off(Vector2(x, z)) < Roads.HALF + 1.0 + room * 0.35:
+	if roads != null and roads.edge(Vector2(x, z)) < 1.0 + room * 0.35:
 		return false
 	for r in _keep:
 		if r.grow(room * 0.5).has_point(Vector2(x, z)):
@@ -187,6 +187,8 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 	var dune := where == "The Dune Sea"
 	var high := where == "The Shoulder"
 	p.begin_chunk(key)
+	if roads != null:
+		s.way_marks(key, roads)
 	var trees: Array = []
 	for i in 260:
 		var x := x0 + rng.randf() * ValleyScatter.CH

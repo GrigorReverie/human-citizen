@@ -705,12 +705,20 @@ func _draw_map(c: Control) -> void:
 	if main.land != null and main.land.roads != null and _world() != null:
 		var wd = _world()
 		for r in main.land.roads.list:
+			var k: int = r["k"]
+			if k >= 2 and span > 5200.0 or k == 3 and span > 2600.0:      # far out only what wheels follow
+				continue
 			var pts: PackedVector2Array = r["pts"]
+			var ink := V3Style.a(V3Style.TEXT, [0.46, 0.34, 0.30, 0.28][k])
+			var w := maxf(1.0, V3Style.pt([1.6, 1.1, 0.9, 0.8][k]))
 			for i in pts.size() - 1:
 				var a := _w2m(pts[i])
 				var b := _w2m(pts[i + 1])
 				if mr.has_point(a) and mr.has_point(b) and wd.seen_at(pts[i]):
-					c.draw_line(a, b, V3Style.a(V3Style.TEXT, 0.38), maxf(1.0, V3Style.pt(1.2)), true)
+					if k < 2:
+						c.draw_line(a, b, ink, w, true)
+					else:                            # paths broken, walking paths in dots
+						c.draw_dashed_line(a, b, ink, w, V3Style.pt(4.0 if k == 2 else 1.6), true, true)
 	# places he knows: icon, name to its right (skipped where it would sit on another name or on him)
 	var taken: Array[Rect2] = [Rect2(_w2m(_you()) - Vector2.ONE * V3Style.pt(10), Vector2.ONE * V3Style.pt(20))]
 	var pls := _places()

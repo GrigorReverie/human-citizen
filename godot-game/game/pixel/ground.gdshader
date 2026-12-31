@@ -23,6 +23,7 @@ uniform vec3 meadow = vec3(1900.0, 140.0, 42.0);   // the forest clearing: x, z,
 uniform sampler2D wear : filter_linear, repeat_disable;   // Halden's worn ground (TownWear): R pressed ruts, G packed paths
 uniform vec4 wear_rect = vec4(0.0, 0.0, 0.0, 0.0);
 uniform vec4 road_seg[20];            // the worn roads out in the wide land: the stretches nearest to him (Roads.show)
+uniform float road_kind[20];         // 0 main road, 1 back road, 2 path, 3 walking path (Roads.KINDS)
 uniform int road_n = 0;
 uniform float pad_lit = 0.0;         // pad edge lights on (dusk to dawn)
 uniform float sand_v2 = 1.0;         // 12-23 sand detail + boot prints (link sand=0: the old flat sand and dots)
@@ -438,35 +439,62 @@ void fragment() {
 			wear_v = texture(wear, wu).rg;
 		}
 	}
+	float way_rim = 0.0;
 	if (road_n > 0) {
 		// a road nobody built: packed by wheels, two ruts that wander, a paler strip left between them
-		float rd = 1e6;
+		float rd = 1e6;                 // metres from its edge
 		float across = 0.0;
+		float kind = 0.0;
 		for (int i = 0; i < road_n; i++) {
 			vec2 ra = road_seg[i].xy;
 			vec2 rb = road_seg[i].zw - ra;
 			vec2 rp = xz - ra;
 			float rl = max(dot(rb, rb), 0.01);
 			vec2 off = rp - rb * clamp(dot(rp, rb) / rl, 0.0, 1.0);
-			float dd = dot(off, off);
-			if (dd < rd) {
-				rd = dd;
-				across = sign(rb.x * rp.y - rb.y * rp.x) * sqrt(dd);
+			float dd = length(off);
+			float half_w = road_kind[i] < 0.5 ? 3.0 : (road_kind[i] < 1.5 ? 2.1 : (road_kind[i] < 2.5 ? 1.2 : 0.55));
+			if (dd - half_w < rd) {
+				rd = dd - half_w;
+				kind = road_kind[i];
+				across = sign(rb.x * rp.y - rb.y * rp.x) * dd;
 			}
 		}
-		if (rd < 64.0) {
-			across += (px_noise(xz / 17.0 + 3.0) - 0.5) * 2.2;
+		if (rd < 5.0) {
 			float rough = (b2 - 0.5) * 1.6 + (s2 - 0.5) * 0.5;
-			float pk = 1.0 - smoothstep(2.0, 3.7, abs(across) + rough);
-			float lane = abs(abs(across) - 1.5);                  // two lanes, a pair of ruts in each
-			float rut = 1.0 - smoothstep(0.16, 0.42, abs(lane - 0.95) + max(length(dFdx(xz)) - 0.25, 0.0));
-			rut *= smoothstep(0.25, 0.6, px_noise(xz / 5.0 + 31.0));
-			wear_v = max(wear_v, vec2(rut * 0.55, pk * (0.72 - 0.25 * step(abs(across), 0.45))));
+			float soft = max(length(dFdx(xz)) - 0.25, 0.0);
+			if (kind < 0.5) {
+				across += (px_noise(xz / 17.0 + 3.0) - 0.5) * 2.2;
+				float pk = 1.0 - smoothstep(2.0, 3.7, abs(across) + rough);
+				float lane = abs(abs(across) - 1.5);                  // two lanes, a pair of ruts in each
+				float rut = 1.0 - smoothstep(0.16, 0.42, abs(lane - 0.95) + soft);
+				rut *= smoothstep(0.25, 0.6, px_noise(xz / 5.0 + 31.0));
+				wear_v = max(wear_v, vec2(rut * 0.55, pk * (0.72 - 0.25 * step(abs(across), 0.45))));
+			} else if (kind < 1.5) {
+				// a back road: one pair of wheel lines, what grew between them still there, sand blown over it in places
+				across += (px_noise(xz / 13.0 + 7.0) - 0.5) * 1.8;
+				float wl = abs(abs(across) - 1.15);
+				float pk = 1.0 - smoothstep(0.35, 0.95, wl + rough * 0.45);
+				float rut = 1.0 - smoothstep(0.14, 0.36, wl + soft);
+				float blown = 0.45 + 0.55 * smoothstep(0.25, 0.55, px_noise(xz / 23.0 + 11.0));
+				wear_v = max(wear_v, vec2(rut * 0.42, pk * 0.66) * blown);
+			} else {
+				// feet and hooves: a path is an uneven strip with a trodden middle, a walking path one line of steps wide
+				float w = kind < 2.5 ? 1.0 : 0.42;
+				across += (px_noise(xz / 9.0 + 19.0) - 0.5) * (kind < 2.5 ? 1.6 : 1.3);
+				float side = abs(across) + rough * w * 0.42;
+				float pk = 1.0 - smoothstep(w * 0.8, w * 1.3, side);
+				float gone = 0.55 + 0.45 * smoothstep(0.2, 0.45, px_noise(xz / 19.0 + 43.0));
+				float mid = 1.0 - smoothstep(w * 0.2, w * 0.6, abs(across) + soft);      // the one line everybody steps in
+				wear_v = max(wear_v, vec2(mid * (kind < 2.5 ? 0.16 : 0.10), pk * (kind < 2.5 ? 0.95 : 0.85)) * gone);
+				way_rim = smoothstep(w * 1.05, w * 1.35, side) * (1.0 - smoothstep(w * 1.7, w * 2.3, side)) * gone;      // swept out to both sides
+			}
 		}
 	}
 	// where moss grew, walking has worn it through to brown earth with needles pressed in
 	c = mix(c, mix(vec3(0.50, 0.37, 0.25), vec3(0.42, 0.31, 0.21), b2) * (0.95 + 0.10 * s1), smoothstep(0.15, 0.7, wear_v.g + (s2 - 0.5) * 0.25) * smoothstep(0.12, 0.26, k.r) * smoothstep(0.0, 1.0, land_wide(xz)) * 0.92);
 	c = mix(c, c * vec3(0.84, 0.79, 0.74), wear_v.g * 0.85);      // packed earth: darker, browner, dust swept off
+	c *= 1.0 + 0.07 * way_rim;
+	c = mix(c, vec3(0.62, 0.53, 0.45) * (0.75 + 0.5 * px_hash(floor(xz / 0.3) + 7.0)), step(0.955, px_hash(floor(xz / 0.3))) * step(0.35, way_rim));      // small stones kicked aside
 	// pad: a square of pale concrete tiles (fits the 58 m Brask), a dotted landing circle, sand drifting over the edges
 	float pd = length(xz);
 	float padk = 0.0;                    // the pad's bare concrete

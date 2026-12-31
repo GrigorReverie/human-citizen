@@ -743,7 +743,7 @@ func _process(delta: float) -> void:
 		want_steer = -st.x * STEER_MAX if absf(st.x) > 0.08 else 0.0
 	elif auto_to != null:
 		var here := Vector2(position.x, position.z)
-		if on_road() and _road["way"].s >= _road["way"].length - 3.0 or not on_road() and not _legs.is_empty() and here.distance_to(_leg_to) < 9.0:
+		if on_road() and _road["way"].s >= _road["way"].length - 3.0 or not on_road() and not _legs.is_empty() and here.distance_to(_leg_to) < 9.0 and _at_lane(here):
 			_next_leg()
 		while _path.size() > 1 and here.distance_to(_path[0]) < 6.0:
 			_path.pop_front()
@@ -762,6 +762,26 @@ func _process(delta: float) -> void:
 			_tries = 0
 			_back_t = 0.0
 			_say("Rook: Here we are.")
+		elif not _moves.is_empty():
+			# between walls with no room either way: small moves on full lock until there is (ShuffleOut)
+			var m: Array = _moves[0]
+			want_steer = m[1]
+			throttle = 0.0
+			if absf(steer - clampf(want_steer, -_lock(), _lock())) > 0.06:
+				speed = 0.0
+			else:
+				var v := minf(1.6, sqrt(2.0 * ACC * 0.5 * maxf(m[2], 0.05)))
+				speed = move_toward(speed, m[0] * v, ACC * 0.6 * delta)
+				m[2] -= absf(speed) * delta
+				if m[2] <= 0.0:
+					speed = 0.0
+					_moves.pop_front()
+					if _moves.is_empty():
+						_tries = 0
+						_back_t = 0.0
+						_look_t = 0.0
+						if not on_road():
+							_open_leg(here, _leg_to)
 		elif on_road() and _back_t <= 0.0:
 			cruise = _keep_road(here, delta)
 			want_steer = _road_steer
@@ -855,7 +875,7 @@ func _process(delta: float) -> void:
 	# what's ahead: deep water, too steep, the parked ship or the wreck stop it
 	var feel := FRONT
 	if auto_to != null and absf(speed) < 2.0:      # a careful driver between walls: up to a hand's breadth of her nose and tail
-		feel = (BODY_X.y if speed > 0.0 else -BODY_X.x) + 0.5
+		feel = (BODY_X.y if speed > 0.0 else -BODY_X.x) + (0.5 if _moves.is_empty() else 0.15)
 	var ahead := position + fwd3 * signf(speed) * feel + fwd3 * speed * delta
 	var ka: Color = main.ground.kinds_at(ahead.x, ahead.z)
 	var steep: float = (main.ground.height_at(ahead.x, ahead.z) - main.ground.height_at(position.x, position.z)) / feel
@@ -892,6 +912,8 @@ func _process(delta: float) -> void:
 				_mend_way(sp)
 			if on_road():
 				_off_and_on()
+			if not _moves.is_empty():
+				_moves = []
 			_tries += 1                       # one try per snag (it used to count every frame she sat against it)
 			if long_trip and _tries == 4:
 				_path = _plan_long(Vector2(position.x, position.z), _leg_to)
@@ -900,6 +922,8 @@ func _process(delta: float) -> void:
 				_patience -= 1                 # hemmed in by a truck or two: they will sort themselves out
 				_tries = 4
 				_back_t = 2.5
+			elif _tries % 3 == 2 and _freed < 6 and _work_free(sp):
+				_freed += 1
 			elif _tries > 8:
 				auto_to = null
 				_tries = 0
@@ -1634,6 +1658,8 @@ func drive_to(goal: Vector2) -> void:
 	_back_t = 0.0
 	_legs = []
 	_road = {}
+	_moves = []
+	_freed = 0
 	var here := Vector2(position.x, position.z)
 	_by_road_trip = true
 	_let_t = 0.0
@@ -1692,6 +1718,8 @@ const ROAD_OVER := 1.9                # and by how much
 var _legs: Array = []                 # what comes after this stretch: a Vector2 = over open ground to there, a Dictionary = a road (Traffic.guest)
 var _by_road_trip := false
 var _leg_to := Vector2.ZERO           # where this stretch over open ground ends
+var _moves: Array = []                # small moves left to get out of a tight spot: [1 ahead | -1 back, steer, m]
+var _freed := 0                       # and how often he has worked her free on this trip
 var _road := {}                       # the road she is on now
 var _road_steer := 0.0
 var _road_free := [999.0, 99.0]
@@ -1744,12 +1772,19 @@ func _by_road(here: Vector2, goal: Vector2) -> bool:
 		var best := INF                                  # on where it takes her least, so she needn't turn round on it
 		var way_on := []
 		var on := way.at(0.0)
-		for m in [14.0, 32.0, 55.0]:
-			if m > 14.0 and (m > way.length * 0.4 or here.distance_to(way.at(m)) > LONG_TRIP):
+		for m in [2.0, 14.0, 32.0, 55.0]:
+			if m > 2.0 and (m > way.length * 0.4 or here.distance_to(way.at(m)) > LONG_TRIP):
 				break
 			_open_leg(here, way.at(m))
 			var cost: float = _over(here, _path) - m
-			if not _path.is_empty() and cost < best:
+			if not _path.is_empty():                     # and not square across it: a street has no room for that turn
+				var came: Vector2 = here
+				for q in _path:
+					if q.distance_to(way.at(m)) > 6.0:
+						came = q
+				var h := way.heading_at(m)
+				cost += 14.0 * absf(Vector2(cos(h), -sin(h)).angle_to(way.at(m) - came))
+			if not _path.is_empty() and cost < best - 14.0:
 				best = cost
 				way_on = _path
 				on = way.at(m)
@@ -1806,6 +1841,15 @@ func _next_leg() -> void:
 			_path = [l]
 
 
+## near enough to the lane to go along it (from further off the side of the street still has things standing on it)
+func _at_lane(here: Vector2) -> bool:
+	if not _legs[0] is Dictionary or here.distance_to(_leg_to) < 4.0:
+		return true
+	var way: FollowRoad = _legs[0]["way"]
+	var h := way.heading_at(way.nearest(here))
+	return absf((here - _leg_to).dot(Vector2(sin(h), cos(h)))) < 3.0
+
+
 ## about to come onto the road: whoever is driving there goes first
 func _let_by(here: Vector2, delta: float) -> bool:
 	if _legs.is_empty() or not _legs[0] is Dictionary or _traffic() == null:
@@ -1816,6 +1860,13 @@ func _let_by(here: Vector2, delta: float) -> bool:
 		return false
 	_let_t += delta
 	return true
+
+
+## small moves to get out from between things, if there are any that help
+func _work_free(here: Vector2) -> bool:
+	_moves = ShuffleOut.plan(here, heading, BODY_X, NOSE_W, WHEELBASE, _lock(),
+			func(p: Vector2): return _hits(Vector3(p.x, main.ground.height_at(p.x, p.y) + 0.5, p.y)), _path[0] if not _path.is_empty() else _leg_to)
+	return not _moves.is_empty()
 
 
 ## something on the road she can't get past: round it over open ground and back on
@@ -2087,6 +2138,7 @@ func _plan(a: Vector2, b: Vector2) -> Array:
 	const C := 4.0
 	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(80, 80)
 	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(80, 80)
+	lo = b - (((b - lo) / C).ceil() + Vector2(0.5, 0.5)) * C      # a row of cells down the middle of where he is going: a street is only two wide
 	var nx := int((hi.x - lo.x) / C) + 1
 	var nz := int((hi.y - lo.y) / C) + 1
 	if nx * nz > 40000:

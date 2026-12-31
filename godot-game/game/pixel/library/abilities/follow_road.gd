@@ -164,7 +164,6 @@ func at(at_s := NAN) -> Vector2:
 	return line[i].lerp(line[mini(i + 1, n)], x - i)
 
 
-## the way it faces: over its own length, so it turns like something long
 ## how far along the point of the round is that lies closest to p
 func nearest(p: Vector2) -> float:
 	var best := 0.0
@@ -182,8 +181,13 @@ func off() -> float:
 	return aim if aim != 0.0 else kerb
 
 
+## the way it faces: over its own length, so it turns like something long
 func heading(half := 2.8) -> float:
-	var d := at(s + half) - at(s - half)
+	return heading_at(s, half)
+
+
+func heading_at(m: float, half := 2.8) -> float:
+	var d := at(m + half) - at(m - half)
 	return atan2(-d.y, d.x)
 
 
