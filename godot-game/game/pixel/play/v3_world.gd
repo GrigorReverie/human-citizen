@@ -91,8 +91,22 @@ func setup(m: Node3D, p: Node) -> void:
 	if main.get("land") != null and main.land.on:
 		PLACES.merge(WideMap.PLACES)
 	for id in PLACES:
+		PLACES[id] = (PLACES[id] as Dictionary).duplicate()      # (their spots move with the game's numbers, shift())
 		if PLACES[id].get("start", false):
 			known[id] = 0.0
+	if main.ground.planet != null and main.ground.planet.origin != Vector2i.ZERO:      # a game that starts far from home
+		shift(main.ground.planet.home_at())
+
+
+## the game's x, z were moved by d (Planet's jumps, far from home): what is written down in them goes along
+func shift(d: Vector2) -> void:
+	for id in PLACES:
+		PLACES[id]["at"] = (PLACES[id]["at"] as Vector2) + d
+	for l in [pings, finds, scans, rough.values()]:
+		for e in l:
+			e["pos"] = (e["pos"] as Vector2) + d
+	if waypoint != null:
+		waypoint = (waypoint as Vector2) + d
 
 
 func hours() -> float:
@@ -480,7 +494,7 @@ func _process(delta: float) -> void:
 		return
 	_t = 0.0
 	var here := _here()
-	var alt := _alt()
+	var alt := minf(_alt(), 1200.0)          # (higher up the land gets smaller, not clearer)
 	var on_foot: bool = main.captain.visible
 	_mark_seen(here, SEE_FOOT + alt * 1.6)
 	# places come into view, each by its own size; from the air everything shows further

@@ -236,21 +236,25 @@ void fragment() {
 	if (xz.x > hole.x && xz.x < hole.z && xz.y > hole.y && xz.y < hole.w) {
 		discard;
 	}
-	vec4 k = land_k(xz);
-	vec3 n = land_n(xz);
+	vec4 k;
+	vec3 n;
+	land_kn(xz, k, n);
+	// out on the planet the ground's patterns repeat with the game's jumps (Planet.STEP), so a jump cannot be seen
+	float away = planet_on > 0.0 ? step(12288.0, max(abs(xz.x), abs(xz.y))) : 0.0;
+	vec2 nz = away > 0.5 ? mod(xz, 65536.0) : xz;
 	float slope = 1.0 - n.y;
 	// world-pinned stipple at 0.25 m and 1 m (pixel art speckle), soft blotches at 9 m and 40 m
-	vec2 q = floor(xz * 4.0);
+	vec2 q = floor(nz * 4.0);
 	float s1 = px_hash(q);
-	float s2 = px_hash(floor(xz));
-	float b1 = px_noise(xz / 9.0);
-	float b2 = px_noise(xz / 40.0 + 3.0);
+	float s2 = px_hash(floor(nz));
+	float b1 = px_noise(nz / 9.0);
+	float b2 = px_noise(nz / 40.0 + 3.0);
 	float detail = 1.0 - smoothstep(60.0, 260.0, view_m);
 	// dry ground palette (style guide: ochre sand, pale wash, cracked clay), display space
 	vec3 sand = mix(vec3(0.84, 0.62, 0.41), vec3(0.89, 0.69, 0.47), b1);
 	sand = mix(sand, vec3(0.80, 0.56, 0.37), smoothstep(0.55, 0.8, b2) * 0.7);
 	// wind ripples: long soft dune lines across the wind, bent by the blotches
-	float rip = sin(dot(xz, vec2(0.36, 0.93)) * 1.15 + b1 * 7.0 + b2 * 11.0);
+	float rip = sin(dot(nz, vec2(0.36, 0.93)) * 1.15 + b1 * 7.0 + b2 * 11.0);
 	sand *= 1.0 + (smoothstep(0.55, 0.95, rip) * 0.045 - smoothstep(-0.2, -0.75, rip) * 0.035) * detail;
 	sand *= 1.0 + (s1 - 0.5) * 0.05 * detail + (s2 - 0.5) * 0.03;
 	// sparse grit and pale grains
@@ -275,7 +279,7 @@ void fragment() {
 	float sq = max(abs(xz.x), abs(xz.y));
 	sand_w *= step(31.4, sq);
 	if (sand_v2 > 0.5 && detail > 0.0 && sand_w > 0.004) {
-		sand = sand_detail(sand, xz, b1, b2, detail, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz), max(length(dFdx(xz)), 0.01), s_grav, s_crust);
+		sand = sand_detail(sand, nz, b1, b2, detail, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz), max(length(dFdx(xz)), 0.01), s_grav, s_crust);
 	}
 	// far country has its own ground: white salt, red canyon sand (land.gdshaderinc)
 	float tint = land_tint(xz);
@@ -286,7 +290,7 @@ void fragment() {
 		// along each ridge, some plates still damp and grey-rose. Only worked out where there is salt
 		if (tint > 0.25 && sand_w > 0.004) {
 			float sk = smoothstep(0.25, 0.8, tint);
-			vec2 pq = xz / 3.1 + vec2(b1, b2) * 0.45;
+			vec2 pq = nz / 3.1 + vec2(b1, b2) * 0.45;
 			vec2 pc = floor(pq);
 			vec2 pf = pq - pc;
 			float d1 = 9.0, d2 = 9.0;
@@ -309,7 +313,7 @@ void fragment() {
 			float line = 1.0 - smoothstep(0.05, 0.05 + max(0.05, pxw), gap);
 			float shade = (1.0 - smoothstep(0.12, 0.24, gap)) * (1.0 - line);
 			float fine = 1.0 - smoothstep(0.07, 0.20, pxw);      // from high up the lines melt into the white
-			fine *= 0.25 + 0.75 * smoothstep(0.32, 0.62, px_noise(xz / 9.0 + 5.0));      // and here and there the crust lies smooth
+			fine *= 0.25 + 0.75 * smoothstep(0.32, 0.62, px_noise(nz / 9.0 + 5.0));      // and here and there the crust lies smooth
 			crust = mix(crust, vec3(0.93, 0.94, 0.94), line * 0.8 * fine);
 			crust *= 1.0 - shade * 0.16 * fine;
 			sand = mix(sand, crust, sk * mix(0.80, 0.94, smoothstep(0.2, 0.6, b2)));
@@ -321,8 +325,8 @@ void fragment() {
 	// 12-31: and between the stones a thin moor holds on: bleached bent grass, darker heath where it is damp, brown peat
 	// in the lowest places, with grit showing through. Never on salt or red land, and only worked out up here
 	if (high > 0.1 && sand_w > 0.004) {
-		float m1 = px_noise(xz / 17.0 + vec2(b2, b1) * 0.9 + 7.0);
-		float m2 = px_noise(xz / 2.3 + 29.0);
+		float m1 = px_noise(nz / 17.0 + vec2(b2, b1) * 0.9 + 7.0);
+		float m2 = px_noise(nz / 2.3 + 29.0);
 		float moor = smoothstep(0.30, 0.52, m1 + (m2 - 0.5) * 0.45 + (s2 - 0.5) * 0.10);
 		moor *= smoothstep(0.1, 0.55, high) * (1.0 - smoothstep(0.06, 0.20, slope)) * (1.0 - abs(tint));
 		vec3 bent = mix(vec3(0.62, 0.58, 0.39), vec3(0.54, 0.53, 0.34), m2);
@@ -332,6 +336,13 @@ void fragment() {
 		mo *= 1.0 + (s1 - 0.5) * 0.16 * detail + (s2 - 0.5) * 0.06;
 		mo = mix(mo, vec3(0.71, 0.66, 0.46), step(0.95, s1) * detail * 0.7);      // a dry stalk in the light
 		sand = mix(sand, mo, moor * 0.92);
+	}
+	// out on the planet every land has its own plain ground (PlanetRecipe.LANDS), laid over the sand and what lies in it
+	vec4 paint = away > 0.0 || planet_on > 0.0 ? land_paint(xz) : vec4(0.0);
+	if (paint.a > 0.0) {
+		float lum = dot(sand, vec3(0.42, 0.40, 0.18)) / 0.655;
+		vec3 pc = paint.rgb * mix(1.0, lum, 0.8) * (0.93 + 0.14 * smoothstep(0.25, 0.75, b2)) * (1.0 + (s2 - 0.5) * 0.05);
+		sand = mix(sand, pc, paint.a);
 	}
 	vec3 c = sand;
 	// rock and steep ground: banded cliff rock
@@ -344,12 +355,17 @@ void fragment() {
 	rockc *= 0.92 + 0.14 * s2;
 	rockc = mix(rockc, rockc * vec3(0.92, 0.70, 0.60), max(-tint, 0.0));
 	rockc = mix(rockc, vec3(dot(rockc, vec3(0.36))) * vec3(0.97, 0.96, 0.95), high * 0.85);
+	if (paint.a > 0.0) {      // each land's rock leans to its own ground: grey under snow and moor, near black in the lava
+		vec3 pr = vec3(dot(rockc, vec3(0.36))) * mix(vec3(0.98, 0.97, 0.96), paint.rgb * 1.5, 0.45);
+		rockc = mix(rockc, pr, paint.a);
+	}
 	c = mix(c, rockc, rk);
 	// forest floor: moss, needles, dark loam
 	vec3 moss = mix(vec3(0.30, 0.40, 0.21), vec3(0.40, 0.50, 0.26), b1);
 	moss = mix(moss, vec3(0.36, 0.31, 0.21), smoothstep(0.6, 0.85, b2) * 0.6);
 	moss *= 1.0 + (s1 - 0.5) * 0.12 * detail;
 	moss = mix(moss, vec3(0.52, 0.52, 0.30), step(0.975, s1) * detail);
+	moss = mix(moss, paint.rgb * (0.85 + 0.35 * dot(moss, vec3(0.9))), paint.a * 0.75);
 	c = mix(c, moss, green);
 	// the clearing (Grigor 12-22 NOTE: "the grass seems repetitive and not really showing grass details"): a meadow
 	// drawn the way pixel artists draw grass, in screen columns one art pixel wide: blades as short upright strokes,

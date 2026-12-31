@@ -66,6 +66,11 @@ const HOVER_GEAR_UP := 1.6                # legs up (Mule 64 m/s, Brask 96)
 const FLY_TOP := 230.0                     # m/s, FLIGHT top speed (Grigor 12-25 23:37Z; was 140)
 const FLY_CEIL := 1200.0                   # m over the ground in FLIGHT (was 400 for both)
 const HOVER_CEIL := 400.0
+## the whole planet (12-31, his plan: "climb higher and faster"): above HIGH_Y in FLIGHT the air is thin, and she covers more
+## ground for the same handling, up to FAR_K times as much at the new ceiling (about 1,150 m/s: the next land in a minute or two)
+const PLANET_CEIL := 4000.0
+const HIGH_Y := 700.0
+const FAR_K := 5.0
 const EDGE_M := 260.0                      # the soft turn-back starts this far inside the valley's edge
 const FLY_ZOOM_MAX := 1.8                # past this the streamed land and its shadows run out at the edges
 
@@ -159,6 +164,9 @@ func _ready() -> void:
 	ground.sink = func(x: float, z: float) -> float: return scatter.cave_sunk(x, z) if scatter != null else 0.0
 	ground.sink_rect = CaveSite.rect.grow(4.0)
 	ground.wide_on = opts.get("wide", "1") != "0"    # the land round the valley (pixel/wide/)
+	if ground.wide_on and opts.get("planet", "1") != "0":      # and the whole planet round that (pixel/planet/; link planet=0: none)
+		ground.planet = Planet.new()
+		_planet_start(pre_save)
 	ground.setup("res://pixel/valley/valley_h.png", "res://pixel/valley/valley_k.png", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D), Vector2(ValleyMap.H0, ValleyMap.H1))
 	CaptainSprite.ground_at = func(x: float, z: float) -> float: return ground.height_at(x, z)
 	PixelPieces.tree_art = opts.get("trees", "r")
@@ -512,6 +520,7 @@ func _stream() -> void:
 		if play != null and play.get("camp") != null and String(play.camp.phase) in ["up", "set", "down"]:
 			clear[2] = Vector4(play.camp.fire.x, play.camp.fire.y, 7.5, 0.0)
 		grass.mat.set_shader_parameter("clear_at", clear)
+	rig.vel_cap = 3000.0 if flight.phase == "air" else 400.0
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	pieces.stream(fc, reach, get_process_delta_time())
 	land.stream(fc, reach)
@@ -569,6 +578,15 @@ func _stream() -> void:
 	# the square moves in 8 m steps, not every texel: each move redraws the buffer and drops the still-shadow bake
 	# for a few frames (a costly live march that also looks a touch different = the shadows "tripping" as you walk)
 	var step := 8.0 if ship == null else 24.0
+	# far up nothing that casts a shadow is bigger than a pixel, and the square moves on every frame: off (12-31)
+	if ground.planet != null and hf.mode != "baked":
+		var up: float = flight.alt if flight.phase == "air" else 0.0
+		if hf.mode == "live" and up > 1600.0:
+			hf.set_mode("off")
+			_hf_off = true
+		elif _hf_off and up < 1450.0:
+			hf.set_mode("live")
+			_hf_off = false
 	hf.slack = land.slack(fc, ext)
 	hf.frame((fc / step).round() * step, ext + step, top, 90.0)
 
@@ -1225,10 +1243,21 @@ func _fly_step(delta: float) -> void:
 			return
 	if core.pilot and core.dest != null and core.mode == "flight" and not core.locked() and core.thr <= 0.01 and core.speed() < FlightCore.V_HOVER:
 		core.toggle_mode(flight.alt)              # she slows into a hover over the marker
-	_edge_guard()
+	if ground.planet == null:
+		_edge_guard()
+	core.speed_k = _far_k()
+	if ground.planet != null and core.pilot and core.dest != null and not _landing:
+		# far off Ines takes her up into the fast air and lets her down over the last 35 km
+		var off := core.pos.distance_to(core.dest)
+		core.dest_up = clampf((off - 2500.0) * 0.1, 0.0, 3300.0)
+		if core.mode == "hover" and not core.locked() and off > 4000.0 and flight.alt > 60.0:
+			core.toggle_mode(flight.alt)
+	else:
+		core.dest_up = 0.0
 	if storm != null and not _landing:            # low down in a sandstorm she gets shoved about
 		core.vel += storm.gust(core.pos, flight.alt, delta)
 	core.step(delta, 0.0, _ceiling())
+	_planet_step()
 	if core.said != "":
 		if core.said.begins_with("Ines: "):
 			hud.say(ship, "Ines", core.said.substr(6), 4.5)
@@ -1259,6 +1288,8 @@ func _fly_step(delta: float) -> void:
 	# (12-25 faster + higher: the speed part stops growing at the old top speed and above 400 m the view widens only a
 	# little more, so the land streamed round her and the phone's load stay about what they were at 400 m)
 	var hi_k := 4.5 * clampf(flight.alt, 0.0, 400.0) / 300.0 + 2.0 * clampf(flight.alt - 400.0, 0.0, 800.0) / 800.0
+	if ground.planet != null:                     # higher still she sees far: about 2 km of land on the screen at the top
+		hi_k += smoothstep(1200.0, PLANET_CEIL, flight.alt) * maxf(1050.0 / sk.view, 3.0)
 	rig.boost = fly_view * (1.0 + sk.speed_view * minf(spd, 140.0) / 120.0 + hi_k) * fly_zoom
 	rig.tier_boost = 1.0 + hi_k
 
@@ -1266,7 +1297,73 @@ func _fly_step(delta: float) -> void:
 func _ceiling() -> float:
 	if opts.get("fast", "1") != "1":
 		return HOVER_CEIL
-	return FLY_CEIL if core.mode == "flight" else HOVER_CEIL
+	if core.mode == "flight":
+		return FLY_CEIL if ground.planet == null else PLANET_CEIL
+	# (back in HOVER from far up: she keeps her height and sinks as he asks, she is never dropped to 400 m)
+	return HOVER_CEIL if ground.planet == null else maxf(HOVER_CEIL, minf(core.y - ground.height_at(core.pos.x, core.pos.y) + 1.0, PLANET_CEIL))
+
+
+## where in the world the game's x, z lie, and the jumps that keep them small (pixel/planet/planet.gd)
+func _planet_start(pre_save) -> void:
+	var pl: Planet = ground.planet
+	var o = pre_save.loaded.get("planet", []) if pre_save != null else []
+	if o is Array and o.size() == 2:
+		pl.origin = Vector2i(int(o[0]), int(o[1]))
+	# link go=<land> or go=lat,lon starts there (stills, tests): go=snow&fly=1&falt=300
+	if opts.has("go"):
+		var g := str(opts["go"])
+		var ll: Vector2 = pl.heart(g) if not g.contains(",") else Vector2(float(g.get_slice(",", 0)), float(g.get_slice(",", 1)))
+		var at := pl.here_of(ll)
+		at += pl.jump(at)
+		opts["at"] = "%f,%f" % [at.x, at.y]
+		opts["ship_at"] = "%f,%f" % [at.x + 14.0, at.y - 6.0]
+
+
+## far from home the numbers grow too big for a phone to place things finely: everything that goes with him steps back by
+## a whole number of the ground's own repeats, in one frame, and nothing on the screen moves
+func _planet_step() -> void:
+	var pl: Planet = ground.planet
+	if pl == null or core == null:
+		return
+	var d := pl.jump(core.pos)
+	if d == Vector2.ZERO:
+		return
+	var d3 := Vector3(d.x, 0.0, d.y)
+	core.pos += d
+	if core.hold_pos != null:
+		core.hold_pos += d
+	if core.dest != null:
+		core.dest += d
+	_pad_at += d
+	ship.position += d3
+	_fly_focus.position += d3
+	captain.position += d3
+	_foot_last += d3
+	rig.shift(d3)
+	_cloud_off -= d
+	if rover != null and _rover_hold == null:
+		rover.position += d3
+	if play != null and play.world != null:
+		play.world.shift(d)
+	if hud != null and hud.device != null:
+		hud.device.shift(d)
+	ground.planet_moved()
+	hf.mark_dirty()
+	jumps += 1
+
+
+var jumps := 0                  # for tests
+var _hf_off := false
+
+
+## how much further she goes for the same speed, by height; close to where Ines is taking her it eases off
+func _far_k() -> float:
+	if ground.planet == null:
+		return 1.0
+	var k := lerpf(1.0, FAR_K, smoothstep(HIGH_Y, PLANET_CEIL, flight.alt)) if core.mode == "flight" else 1.0
+	if core.pilot and core.dest != null:
+		k = minf(k, 1.0 + maxf(core.pos.distance_to(core.dest) - 2500.0, 0.0) / 1500.0)
+	return move_toward(core.speed_k, k, get_process_delta_time() * 1.5)
 
 
 ## the valley's edge (Grigor 12-25: faster flight must not hit it hard): inside EDGE_M of the charted land and still
@@ -3647,7 +3744,7 @@ func ui_test_rows() -> Array:
 			for k in V3Story.START:
 				rows.append({"id": "t_skill=" + k, "label": "      " + pl.story.label_of(k), "value": "%d of %d" % [pl.story.lvl[k], V3Story.LEVEL_MAX], "icon": ""})
 		rows.append({"id": "t_talks", "label": "Try the talks: recorder in hand", "value": "", "icon": "talk"})
-	if land != null and land.on:
+	if land != null and land.on and ground.planet == null:
 		rows.append({"id": "t_land", "label": "Map size", "value": WideLand.label(land.size_id), "icon": "map"})
 		if _you_open == "t_land":
 			for sz in WideMap.SIZES:

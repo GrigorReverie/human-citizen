@@ -18,7 +18,12 @@ extends CanvasLayer
 ## picture closes in on the captain, at LIVE_M metres of view the live land fades in at the same scale, down to the
 ## game's own 50 m.
 ##
-## First minutes (a new game only): morning, the crew beside him, the screen starts empty. One thing at a time, said by a
+## TWO WAYS TO START A NEW GAME (Grigor 12-31 06:52Z "I don't always want to start as new player and have to do the mission.
+## I want to start as "free roam" as well where I can just start doing whatever I want"): New player = the first minutes
+## below; Free roam = the same morning, place, crew and board, with every button there and nobody sending him anywhere. The
+## start screen shows both when nothing is saved; "New game" (start screen, Settings) asks which, and wipes the old captain.
+##
+## First minutes (New player only): morning, the crew beside him, the screen starts empty. One thing at a time, said by a
 ## crew member; each button shows when it is first useful. got(id) says which buttons he has. No step can block him: each
 ## gives up after a while and hands its button over. Saved in the game's save ("welcome"); older saves have everything.
 ##
@@ -40,9 +45,11 @@ const START_ROVER := Vector2(41.0, 18.0)
 const START_HOUR := 8.2
 const COOL_FPS := 20.0
 const STEPS := ["walk", "run", "reach", "meet", "wrist", "squad", "free", "done"]
+const WAYS := [["new", "New player", "The crew shows you round"], ["roam", "Free roam", "Everything open, go anywhere"]]
 const BUTTONS := ["device", "squad", "items", "mode", "extras", "ride"]
 
-static var go_now := false         # START OVER reloads the valley and goes straight down to him
+static var go_now := false         # NEW GAME reloads the valley and goes straight down to him
+static var go_roam := false        # ... into free roam
 static var volume := 2             # 0 off, 1 low, 2 full
 static var tips := true
 static var cool := false
@@ -57,6 +64,7 @@ var sheet := ""                     # "" | settings | help | sure
 var step := "done"
 var have := {}                      # button id -> true
 var _new := false
+var _roam := false                  # this game was just begun as free roam
 var _t := 0.0
 var _phase_t := 0.0
 var _step_t := 0.0
@@ -176,7 +184,7 @@ func setup(m: Node3D, fresh: bool, tree: SceneTree, asked: Dictionary) -> void:
 			go_now = false
 			_scene = "halden"
 			_title()
-			_go()
+			_begin(go_roam)
 		else:
 			_title()
 	elif step != "done":
@@ -242,6 +250,23 @@ func _hold(on: bool) -> void:
 			n.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
 
 
+## a new game, one of the two ways
+func _begin(free: bool) -> void:
+	if phase != "title":
+		return
+	_roam = free
+	if free:
+		step = "done"
+		_give_all()
+	else:
+		if not tips:                       # he asks to be shown: the crew's tips come back on
+			tips = true
+			_save_cfg()
+		step = "walk"
+		have = {}
+	_go()
+
+
 func _go() -> void:
 	if phase != "title":
 		return
@@ -282,7 +307,7 @@ func _end_sweep() -> void:
 	_last = main.captain.global_position
 	if _new and _save_was:
 		main.play.save_now()
-	if step != "done":
+	if step != "done" or _roam:
 		main.ctl.hint_done = true          # the crew says it instead of the hint line
 	_enter(step)
 
@@ -710,23 +735,27 @@ func _tap(id: String) -> void:
 		var b := id.split(":")
 		_choose(b[1], int(b[2]))
 		return
+	if id.begins_with("over:"):
+		go_now = true
+		go_roam = id == "over:roam"
+		sheet = ""
+		_scene = "halden"                  # a new game starts there
+		_poster = null
+		_pic.visible = true
+		hud.visible = false
+		phase = "loading"
+		_load_n = 0
+		get_viewport().disable_3d = false
+		return
 	match id:
 		"go":
 			_go()
+		"new", "roam":
+			_begin(id == "roam")
 		"settings", "help", "sure":
 			open(id)
 		"close", "no":
 			close()
-		"over":
-			go_now = true
-			sheet = ""
-			_scene = "halden"                  # a new game starts there
-			_poster = null
-			_pic.visible = true
-			hud.visible = false
-			phase = "loading"
-			_load_n = 0
-			get_viewport().disable_3d = false
 		"stuck":
 			unstick()
 
@@ -906,6 +935,9 @@ func _button(r: Rect2, id: String, label: String, note := "", main_one := false)
 			if w < r.size.x - V3Style.caps_width(label, 20, 700) - pt * 48:
 				V3Style.text(c, Vector2(r.end.x - pt * 18 - w, y - pt), note, 14, ink, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
 	else:
+		if note != "":
+			y -= pt * 9
+			V3Style.text(c, Vector2(r.get_center().x - V3Style.text_size(note, 12, 500).x * 0.5, r.get_center().y + pt * 17), note, 12, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
 		var w2 := V3Style.text_size(label, 14, 500).x
 		V3Style.text(c, Vector2(r.get_center().x - w2 * 0.5, y), label, 14, ink, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
 	_hits.append([r, id])
@@ -943,16 +975,24 @@ func _draw_title() -> void:
 			c.draw_string(f, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	if phase == "sweep":
 		return
-	# START in the middle (on the left when the phone lies on its side), two quiet words below it
+	# the way in, in the middle (on the left when the phone lies on its side), two quiet words below it
 	var w := minf(vs.x - m * 2, pt * 236)
 	var x := m if wide else (vs.x - w) * 0.5
 	var bot: float = vs.y - hud.safe_bottom - pt * (16 if not wide else 0)
 	var y1 := bot - pt * 44
-	var note := "" if _new else "%s, day %d" % [main.place_name(), main.play.day]
-	var bh := pt * (56 if note == "" else 66)
-	_pill(Rect2(x, y1 - pt * 6 - bh, w, bh), "go", "Start" if _new else "Continue", note)
+	var bh := pt * 66
+	var by := y1 - pt * 6 - bh
+	if not _new:
+		_pill(Rect2(x, by, w, bh), "go", "Continue", "%s, day %d" % [main.place_name(), main.play.day])
+	elif wide:                              # side by side: the view stays clear
+		w = minf(w, (vs.x - m * 2 - pt * 12) * 0.5)
+		_pill(Rect2(x, by, w, bh), "new", WAYS[0][1], WAYS[0][2])
+		_pill(Rect2(x + w + pt * 12, by, w, bh), "roam", WAYS[1][1], WAYS[1][2])
+	else:
+		_pill(Rect2(x, by - bh - pt * 10, w, bh), "new", WAYS[0][1], WAYS[0][2])
+		_pill(Rect2(x, by, w, bh), "roam", WAYS[1][1], WAYS[1][2])
 	var half := w * 0.5
-	_word(Rect2(x, y1, half, pt * 44), "help" if _new else "sure", "How to play" if _new else "Start over")
+	_word(Rect2(x, y1, half, pt * 44), "help" if _new else "sure", "How to play" if _new else "New game")
 	_word(Rect2(x + half, y1, half, pt * 44), "settings", "Settings")
 
 
@@ -1060,7 +1100,7 @@ func _sheet_rect() -> Rect2:
 	if vs.x > vs.y * 1.1:
 		h = vs.y - hud.safe_top - pt * 16
 	if sheet == "sure" or (sheet == "" and _last_sheet == "sure"):
-		h = pt * 204 * lerpf(1.0, V3Style.text_scale, 0.6)
+		h = pt * 328 * lerpf(1.0, V3Style.text_scale, 0.6)
 	return Rect2(Vector2((vs.x - w) * 0.5, vs.y - pt * 8 - h), Vector2(w, h))
 
 
@@ -1078,7 +1118,7 @@ func _draw_sheet() -> void:
 	s.position.y += (1.0 - k) * (s.size.y + pt * 20)
 	c.draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, V3Style.GLASS_SHEET), V3Style.HAIRLINE, 14), s)
 	var hh := pt * 54
-	var title: String = {"settings": "Settings", "help": "Ask the crew", "sure": "Start over?"}.get(_last_sheet, "")
+	var title: String = {"settings": "Settings", "help": "Ask the crew", "sure": "New game"}.get(_last_sheet, "")
 	_body = Rect2(Vector2(s.position.x + pt * 14, s.position.y + hh + pt), Vector2(s.size.x - pt * 28, s.size.y - hh - pt * 8))
 	c.draw_line(Vector2(s.position.x, s.position.y + hh), Vector2(s.end.x, s.position.y + hh), V3Style.HAIRLINE, maxf(1.0, pt))
 	var my := s.position.y + hh * 0.5
@@ -1170,7 +1210,7 @@ func _draw_settings(y: float) -> float:
 	if phase == "off":
 		y += pt * 14
 		if _seen(y, pt * 48):
-			_button(Rect2(_body.position.x, y, _body.size.x, pt * 48), "sure", "Start over")
+			_button(Rect2(_body.position.x, y, _body.size.x, pt * 48), "sure", "New game")
 		y += pt * 56
 	return y
 
@@ -1184,10 +1224,11 @@ func _wrap(at: Vector2, w: float, s: String, size := 14, col := V3Style.TEXT) ->
 
 func _draw_sure(y: float) -> float:
 	var pt := V3Style.unit
-	y += _wrap(Vector2(_body.position.x + pt * 4, y), _body.size.x - pt * 8, "This captain's days, jobs and gear are wiped. Settings stay.") + pt * 14
-	var half := (_body.size.x - pt * 10) * 0.5
-	_button(Rect2(_body.position.x, y, half, pt * 48), "no", "Keep playing" if phase == "off" else "Keep this captain")
-	_button(Rect2(_body.position.x + half + pt * 10, y, half, pt * 48), "over", "Wipe, start over")
+	y += _wrap(Vector2(_body.position.x + pt * 4, y), _body.size.x - pt * 8, "Starting one wipes this captain's days, jobs and gear. Settings stay.") + pt * 14
+	for way in WAYS:
+		_button(Rect2(_body.position.x, y, _body.size.x, pt * 58), "over:" + way[0], way[1], way[2])
+		y += pt * 66
+	_button(Rect2(_body.position.x, y, _body.size.x, pt * 48), "no", "Keep playing" if phase == "off" else "Keep this captain")
 	return y + pt * 48
 
 

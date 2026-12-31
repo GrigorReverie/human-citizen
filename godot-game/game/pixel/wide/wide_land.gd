@@ -35,6 +35,9 @@ func setup(m: Node3D) -> void:
 	if not on:
 		size_id = "3"
 	rect = WideMap.rect(size_id)
+	if main.ground.planet != null:              # the whole planet is charted: nothing to run up against
+		rect = Rect2(-1.0e7, -1.0e7, 2.0e7, 2.0e7)
+		V3Controls.planet_top = main.PLANET_CEIL
 
 
 static func label(id: String) -> String:
@@ -109,6 +112,9 @@ func slack(c: Vector2, ext: float) -> float:
 
 
 func region(at: Vector2) -> String:
+	if main.ground.planet_w(at.x, at.y) > 0.5:
+		var g: Vector4 = main.ground.planet.ground(at.x, at.y)
+		return "Open sea" if g.w > 0.0 else String(main.ground.planet.land_at(at.x, at.y)["name"])
 	if WideMap.in_valley(at.x, at.y):
 		return ""
 	var k: Color = main.ground.kinds_at(at.x, at.y)
@@ -187,6 +193,9 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 	var dune := where == "The Dune Sea"
 	var high := where == "The Shoulder"
 	p.begin_chunk(key)
+	if g.planet_w(mid.x, mid.y) > 0.4:          # past the hand-made land: plain ground (each land's own plants come next)
+		p.end_chunk()
+		return
 	if roads != null:
 		s.way_marks(key, roads)
 	var trees: Array = []

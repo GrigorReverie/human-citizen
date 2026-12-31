@@ -46,6 +46,15 @@ var lean_on := false            # V3 (valley) turns it on; the older scenes keep
 var _vel := Vector3.ZERO         # his smoothed ground velocity
 var _last := Vector3.INF
 var _off := Vector3.ZERO         # the offset in use (eased)
+var vel_cap := 400.0             # m/s: faster than this from one frame to the next is a teleport, not a speed
+
+
+## the world's numbers were moved (Planet's jumps): the view goes with them, nothing eases
+func shift(d: Vector3) -> void:
+	_focus += d
+	if _last != Vector3.INF:
+		_last += d
+	camera.global_position += d
 
 
 func view_offset() -> Vector3:
@@ -79,7 +88,7 @@ func _lean_tick(delta: float) -> void:
 	if _last != Vector3.INF and delta > 0.0:
 		var v := (p - _last) / delta
 		v.y = 0.0
-		if v.length() > 400.0:   # a teleport (boarding, a load): not a velocity
+		if v.length() > vel_cap:   # a teleport (boarding, a load): not a velocity
 			v = _vel
 		_vel = _vel.lerp(v, minf(1.0, delta * 1.6))   # ~0.6 s: turning swings the lean round, it doesn't jerk
 	_last = p

@@ -426,11 +426,22 @@ def feet():
     def stones(n, lo, hi, count, spread):
         y = np.zeros(n)
         for _ in range(count):
-            s = snow[r.integers(5)]
-            a = r.integers(0, max(1, len(s) - 700))
-            g = pk1(bp(s[a:a + 700], HI, lo, hi)) * np.hanning(700)
+            s = conc[r.integers(5)]                                    # grit under a boot on stone; it was snow until 12-31
+            a = r.integers(0, 1400)
+            g = pk1(bp(s[a:a + 500], HI, lo, hi)) * np.hanning(500)
             y += place(n, (min(abs(r.normal(.05, spread)), .3) * HI, r.uniform(.15, .8), g))
         return y
+
+    carp = rec('mav/Footsteps/Footsteps-Carpet-Boots', HI)
+    cb = [pk1(carp[max(i, 0):max(i, 0) + int(.3 * HI)]) for i, _ in onsets(carp, HI, .3, 2.2)][:12] or carpet
+
+    def pour(q, n, rise, fall, lo, hi):
+        """dry grains running: about nine thousand small touches a second, each a different size, none of them a click"""
+        t = np.arange(n) / HI
+        env = (t / rise) ** 1.6 * np.exp(1.6 * (1 - t / rise)) * (t < rise) + np.exp(-(t - rise) / fall) * (t >= rise)
+        y = (q.random(n) < .42) * q.standard_normal(n) * q.lognormal(0, .45, n)
+        run = np.interp(t, np.arange(0, n / HI + .03, .022), q.uniform(.55, 1, len(np.arange(0, n / HI + .03, .022))))     # it runs in little streams
+        return pk1(bp(bp(y, HI, None, hi, 1), HI, lo, hi * 1.5) * env * run)
 
     n = int(.42 * HI)
     for v in range(6):
@@ -441,14 +452,15 @@ def feet():
         heel = pk1(bp(bend(conc[v % 5], p), HI, 180, 3000))
         ball = pk1(bp(bend(conc[(v + 2) % 5], 1.15 * p), HI, 300, 2600))
         shot('st_hard_%d' % v, HI, place(n, (0, .55, body), (0, 1, heel), (d, .45, ball), (d, .22, stones(n, 700, 3000, 5, .03))), 140, .4)
-        shot('st_gravel_%d' % v, HI, place(n, (0, .8, body), (0, .35, heel), (0, .9, stones(n, 450, 3200, 26, .05)), (d, .5, stones(n, 600, 3600, 14, .05))), 150, .4)
-        sand = pk1(bp(bend(snow[v % 5], .8 * p), HI, 280, 1900))
-        sand2 = pk1(bp(bend(carpet[(v + 1) % 5], .9 * p), HI, 200, 1500))
-        # sand swallows the knock of the boot: with it the step rang like a hollow metal floor (Grigor 12-30)
+        shot('st_gravel_%d' % v, HI, place(n, (0, .5, body), (0, .35, heel), (0, .9, stones(n, 450, 3200, 26, .05)), (d, .5, stones(n, 600, 3600, 14, .05)), (d * .5, .5, pour(np.random.default_rng(750 + v), n, .035, .05, 700, 2200))), 170, .4)
+        # dry sand (12-31, Grigor: "a bit like walking in snow"): the snow recordings are out of it. Snow creaks and breaks in
+        # clumps; sand gives way without a crack, then thousands of grains run back round the boot. So: a dull press, and
+        # two soft pours of grains (heel, then ball and push-off) that swell in and trail away. No knock either, that rang
+        # like a hollow metal floor (12-30).
+        stones(n, 700, 2600, 5, .06)                                   # (not used: keeps the random row of the others as it was)
         r2 = np.random.default_rng(700 + v)
-        pour = bp(r2.normal(0, 1, n), HI, 900, 3600) * np.minimum(np.arange(n) / (.03 * HI), 1) * np.exp(-np.arange(n) / (.07 * HI)) * r2.uniform(.4, 1, n)
-        give = np.minimum(np.arange(n) / (.012 * HI), 1) ** .7
-        shot('st_dust_%d' % v, HI, give * place(n, (0, .1, body), (0, .75, pk1(bp(sand, HI, 420))), (d, .6, pk1(bp(sand2, HI, 420))), (d * .6, .22, pk1(pour)), (d * 1.2, .16, stones(n, 700, 2600, 5, .06))), 320, .5)
+        press = bp(bend(cb[v % len(cb)], .9 * p), HI, 330, 1100)
+        shot('st_dust_%d' % v, HI, place(n, (0, .42, pk1(press * np.minimum(np.arange(len(press)) / (.03 * HI), 1))), (0, .62, pour(r2, n, .036, .05, 620, 1700)), (d, .8, pour(r2, n, .046, .062, 780, 2200))), 330, .55)
         b = bo[v % len(bo)]
         lf = leaf[v % 5]
         a = r.uniform(0, max(.01, len(lf) / HI - .35))

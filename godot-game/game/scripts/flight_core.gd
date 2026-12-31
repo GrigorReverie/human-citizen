@@ -150,6 +150,7 @@ var pilot := false
 var pilot_vy := 0.0
 var pilot_h := 0.0
 var dest: Variant = null        # Vector2: where the pilot takes her
+var dest_up := 0.0              # m: how high over it she keeps for now (a long way off the pilot climbs into the thin fast air)
 var arrived := false
 var said := ""                  # the last line the core wants said (ground ahead etc.); the owner reads and clears it
 
@@ -510,13 +511,16 @@ func _pilot_vy(alt: float) -> float:
 			hold_y = y
 			said = "Ines: Levelling off at %d metres." % int(PILOT_FLOOR)
 	if dest != null:
-		w = clampf((float(_dest_alt()) - y) * 0.3, -P.climb_down, P.climb_up)
+		var q := 1.0 if mode != "flight" else clampf(speed() / 14.0, 1.0, 10.0)      # with wings she climbs far quicker
+		if dest_up <= 0.0 and alt < 400.0:
+			q = 1.0
+		w = clampf((float(_dest_alt()) - y) * 0.3, -P.climb_down * q, P.climb_up * q)
 	return w
 
 
 func _dest_alt() -> float:
 	var d: Vector2 = dest
-	return float(ground.call(d.x, d.y)) + 40.0
+	return float(ground.call(d.x, d.y)) + 40.0 + dest_up
 
 
 func _pilot_hover_to(d: Vector2, alt: float) -> Vector2:
@@ -559,7 +563,7 @@ func _need() -> float:
 		return NAN
 	var gm := -INF
 	for t in [0.5, 1.0, 1.6, 2.3, 3.0, 4.0]:
-		gm = maxf(gm, float(ground.call(pos.x + vel.x * t, pos.y + vel.y * t)))
+		gm = maxf(gm, float(ground.call(pos.x + vel.x * t * speed_k, pos.y + vel.y * t * speed_k)))
 	return gm + 4.0 + sp * 0.12
 
 
@@ -591,7 +595,7 @@ func _flight(dt: float, Lm: Vector2, Rm: Vector2, alt: float) -> void:
 				var dist := d.length()
 				# brake into a hover once inside the stopping distance
 				var stop_d := speed() * speed() / (2.0 * P.flight_acc * P.brake) + 120.0
-				thr = move_toward(thr, P.cruise if dist > stop_d else 0.0, dt * 0.5)
+				thr = move_toward(thr, (0.95 if dest_up > 200.0 else P.cruise) if dist > stop_d else 0.0, dt * 0.5)
 		else:
 			thr = clampf(thr + Rm.y * P.thr_rate * dt, -0.3, 1.0)
 			var l := 0.0 if absf(Lm.y) < 0.15 else Lm.y

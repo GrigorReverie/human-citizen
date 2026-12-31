@@ -1667,6 +1667,8 @@ func _free(h: float) -> bool:
 	return true
 
 
+const FAR_TRIP := 26000.0          # m: from corner to corner of the land round Halden; further than this he won't drive
+
 ## Rook plans a way there on a 4 m grid (A*) round anything he can't drive through, then follows it. Further off he takes
 ## the roads as far as they help (Grigor 12-31: "I want him to prioritize using roads")
 func drive_to(goal: Vector2, stuck := Vector2.INF) -> void:
@@ -1682,6 +1684,13 @@ func drive_to(goal: Vector2, stuck := Vector2.INF) -> void:
 	_snag_t = 0.0
 	_shun = [] if stuck == Vector2.INF else _shun + [stuck]
 	var here := Vector2(position.x, position.z)
+	# (12-31, the whole planet: a marker can be hundreds of km off now; planning that froze the game for 40 s)
+	if here.distance_to(goal) > FAR_TRIP:
+		auto_to = null
+		long_trip = false
+		_path = []
+		_say("Rook: That's too far on wheels, captain. Best we fly.")
+		return
 	_by_road_trip = true
 	_let_t = 0.0
 	_patience = 3

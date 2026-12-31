@@ -20,6 +20,7 @@ var near_h: MeshInstance3D
 ## the two pictures the shaders read (pixel/land.gdshaderinc): the valley on top, the land round it below
 var tex_h: ImageTexture
 var tex_k: ImageTexture
+var planet: Planet = null          # the whole planet past the wide land (pixel/planet/planet.gd; link planet=0: none)
 var wide_on := true                # link wide=0: the valley alone, its edge smeared on (before 12-29)
 var _wh := PackedFloat32Array()    # the wide land's heights (m), WideMap.N squared
 var _wk := PackedByteArray()       # and its kinds, 4 bytes a texel
@@ -63,7 +64,9 @@ func setup(h_path: String, k_path: String, r: Vector4, hr: Vector2) -> void:
 	hmat = ShaderMaterial.new()
 	hmat.shader = HSHADER
 	hmat.set_shader_parameter("hmap", tex_h)
+	hmat.set_shader_parameter("kmap", tex_k)            # (the planet reads how a land is shaped from it)
 	hmat.set_shader_parameter("wide_on", 1.0 if wide_on else 0.0)
+	planet_moved()
 	near = MeshInstance3D.new()
 	near.mesh = _grid(NEAR_N)
 	near.material_override = mat
@@ -82,6 +85,17 @@ func setup(h_path: String, k_path: String, r: Vector4, hr: Vector2) -> void:
 	add_child(near_h)
 	near.layers = 1
 	far.layers = 1
+
+
+## tells every shader where on the planet the game's x, z = 0 lies now (at the start, and after each of Planet's jumps)
+func planet_moved() -> void:
+	RenderingServer.global_shader_parameter_set("planet_on", 1.0 if planet != null else 0.0)
+	RenderingServer.global_shader_parameter_set("planet_uv", planet.uv() if planet != null else Vector2.ZERO)
+
+
+## 0 on the hand-made land, 1 out on the planet
+func planet_w(x: float, z: float) -> float:
+	return Planet.weight(x, z) if planet != null else 0.0
 
 
 ## one picture for the heights (RG8) and one for the kinds, each holding the valley and the wide land (one texture unit
@@ -104,12 +118,14 @@ func _atlas() -> void:
 	_hh = vh
 	ah.blit_rect(v2, Rect2i(0, 0, vw, vh), Vector2i.ZERO)
 	ah.blit_rect(wh, Rect2i(0, 0, n, n), Vector2i(0, vh))
-	tex_h = ImageTexture.create_from_image(ah)
 	var ak := Image.create(vw, vh + n, false, Image.FORMAT_RGBA8)
 	if _kimg.get_format() != Image.FORMAT_RGBA8:
 		_kimg.convert(Image.FORMAT_RGBA8)
 	ak.blit_rect(_kimg, Rect2i(0, 0, vw, vh), Vector2i.ZERO)
 	ak.blit_rect(wk, Rect2i(0, 0, n, n), Vector2i(0, vh))
+	if planet != null:                       # it fits in the room left beside the wide land
+		planet.into(ah, ak)
+	tex_h = ImageTexture.create_from_image(ah)
 	tex_k = ImageTexture.create_from_image(ak)
 
 
@@ -136,6 +152,15 @@ static func _mir(i: int) -> int:
 
 ## the wide land's height and slope (x: height, y: rise along x, z: rise along z), the same B-spline as the shader's
 func _wide_hs(x: float, z: float) -> Vector3:
+	var pw := planet_w(x, z)
+	if pw <= 0.0:
+		return _map_hs(x, z)
+	var pg := planet.ground(x, z)
+	var o := Vector3(pg.x, pg.y, pg.z)
+	return o if pw >= 1.0 else _map_hs(x, z).lerp(o, pw)
+
+
+func _map_hs(x: float, z: float) -> Vector3:
 	var tx := (x - WideMap.X0) / WideMap.TEX - 0.5
 	var tz := (z - WideMap.Z0) / WideMap.TEX - 0.5
 	var i := floori(tx)
@@ -187,6 +212,13 @@ func _wide_hs(x: float, z: float) -> Vector3:
 
 ## the wide land's kinds, mixed between texels as the shader does (a = the tint, 0 red .. 0.5 plain .. 1 salt)
 func _wide_k(x: float, z: float) -> Color:
+	var pw := planet_w(x, z)
+	if pw <= 0.0:
+		return _map_k(x, z)
+	return planet.kinds(x, z) if pw >= 1.0 else _map_k(x, z).lerp(planet.kinds(x, z), pw)
+
+
+func _map_k(x: float, z: float) -> Color:
 	var n := WideMap.N
 	var tx := (x - WideMap.X0) / WideMap.TEX - 0.5
 	var tz := (z - WideMap.Z0) / WideMap.TEX - 0.5
@@ -240,7 +272,7 @@ static func _grid(n: int) -> ArrayMesh:
 ## keep the near grid round the focus; its cell grows with the view so the near grid always covers the screen
 func follow(center: Vector2, view_m: float) -> void:
 	var cell := 2.0
-	while cell * NEAR_N < view_m * 3.2 and cell < 32.0:
+	while cell * NEAR_N < view_m * 3.2 and cell < (32.0 if planet == null else 64.0):
 		cell *= 2.0
 	var s := Vector2(snappedf(center.x, cell * 2.0), snappedf(center.y, cell * 2.0))
 	if cell != _cell or s != _snap:
