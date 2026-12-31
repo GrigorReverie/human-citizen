@@ -997,7 +997,7 @@ func _place(delta: float) -> void:
 	for w in WHEELS:
 		var o: Vector2 = WHEELS[w]
 		var p := position + b * Vector3(o.x, 0, o.y)
-		var h: float = main.ground.height_at(p.x, p.z)
+		var h: float = main.rover_ground(p.x, p.z)
 		hs[w] = h
 		all += h
 		if o.y < 0:
@@ -1093,7 +1093,8 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 		_mud = minf(1.0, _mud + delta * 0.5)
 		_wet = minf(1.0, _wet + delta * 0.5)
 	# what the tyres throw up takes the ground's way too, each side its own (12-30)
-	_spray.step(delta, speed, wet, bog, _load, _skid, _wet if _wet > 0.35 and _mud < 0.6 else 0.0)
+	var plate: bool = main.rover_zone() != ""      # on a ship's ramp or deck: bare plates, nothing to throw up or press into
+	_spray.step(delta, 0.0 if plate else speed, wet, bog, _load, 0.0 if plate else _skid, _wet if _wet > 0.35 and _mud < 0.6 else 0.0)
 	# tracks: two lines (left and right wheels) every 0.55 m
 	_track_d += spd * delta
 	var tm = main.get("trail")
@@ -1102,7 +1103,9 @@ func _effects(delta: float, k: Color, depth: float) -> void:
 		# (pixel/trail_map.gd: drawn by the ground, fading over 4 minutes) and the brush under her lies down and
 		# stands back up over a minute or so; the old flat quads stay off
 		_tracks.visible = false
-		if main.opts.get("ruts", "1") != "0":
+		if plate:
+			_track_d = 0.0
+		elif main.opts.get("ruts", "1") != "0":
 			_roll_tyres(tm, delta, wet, bog)
 		elif _track_d > 0.18:
 			_track_d = 0.0

@@ -514,10 +514,15 @@ func _show_tick(delta: float) -> void:
 			_chunk("walkin_up", [[js["decks"]["up"]["cut"], Vector3.ZERO]] if have[1] else [])
 		_have = have
 		_bits = []
+	var car := Vector4.ZERO
+	if main.rover_zone() == "hold":
+		car = Vector4(main.rover.position.x, main.rover.position.z, cos(main.rover.heading), sin(main.rover.heading))
 	for dk in ["main", "up"]:              # indoors ends at her hull: engines and wings stay in the sun
 		var ca: String = main.pieces.piece(js["decks"][dk]["cut"]).get("atlas", "")
 		if main.pieces.mats.has(ca):
 			(main.pieces.mats[ca] as ShaderMaterial).set_shader_parameter("room_half", _half)
+			(main.pieces.mats[ca] as ShaderMaterial).set_shader_parameter("car", car)
+			(main.pieces.mats[ca] as ShaderMaterial).set_shader_parameter("car_y", main._ship_at.y + main.sk.floor_y)
 	var at: String = main.pieces.piece(js["decks"]["up"]["cut"]).get("atlas", "")
 	if main.pieces.mats.has(at):
 		(main.pieces.mats[at] as ShaderMaterial).set_shader_parameter("fade_k", _up_k)

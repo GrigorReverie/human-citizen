@@ -180,6 +180,8 @@ def do_pack_parked(out):
         n = "brask_landed" if c["name"] == "p_body" else "brask_" + c["name"][2:]
         top = {"img": "res://pixel/ships/brask_landed_hb.png", "range": 24.0, "size": [66.0, 42.0]} if c["name"] == "p_body" else None
         js["pieces"][n] = entry(c, "brask_landed", "ship" if top else "layer", top)
+        if not top:         # (PixelPieces.add: what it sorts with; the ramp when it is down is ground to walk on)
+            js["pieces"][n].update(lay="ground" if n in ("brask_ramp0", "brask_ramp1") else "hull", lay_on="brask_landed")
     write_book(out, js)
 
 

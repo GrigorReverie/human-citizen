@@ -230,10 +230,15 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 	var b := Basis(Vector3(w, 0, 0), Vector3(0, hp, 0), Vector3(0, 0, (-1.0 if flip else 1.0) * (1.0 + front)))
 	var custom := Color(float(r[0]) / sz[0], float(r[1]) / sz[1], float(r[2]) / sz[0], float(r[3]) / sz[1])
 	var hgt: float = float(d["height_m"]) * k
-	if d["kind"] == "layer":
+	if d["kind"] == "layer" and not d.has("lay"):
 		o += TO_CAM * 0.3                  # a look lies on its building: a step nearer the eye (the picture does not move)
 	var sw: float = -float(BEND[id]) if BEND.has(id) else float(d["sway"])
 	var colr := Color(sw * sway_k, randf(), anchor, clampf(hgt / 64.0, 0.0, 1.0))
+	# a ship's moving parts sort with her picture ("hull") or lie on the ground before her ("ground", a ramp to walk on)
+	if d.has("lay"):
+		var hd: Dictionary = lib["pieces"][d["lay_on"]]
+		mats[at].set_shader_parameter("hull", Vector2(1.0 - float(hd["anchor"][1]) / float(hd["rect"][3]), float(hd["anchor"][1]) * mpp))
+		colr.g = 3.0 if d["lay"] == "ground" else 2.0
 	var ak := at
 	if _split > 0.0:
 		ak = "%s|%d,%d" % [at, floori(p.x / _split), floori(p.z / _split)]
