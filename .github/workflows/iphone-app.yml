@@ -81,9 +81,11 @@ jobs:
 
       - name: Pictures of the simulated iPhone
         if: always()
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          find "$RUNNER_TEMP/sim" -type f -empty -delete          # (an empty log can't be uploaded)
           ls "$RUNNER_TEMP"/sim/* >/dev/null 2>&1 || exit 0
           gh release view iphone-app >/dev/null 2>&1 || gh release create iphone-app --prerelease --target "$GITHUB_SHA" \
             --title "iPhone app checks" --notes "Pictures from the simulated iPhone, newest build."
