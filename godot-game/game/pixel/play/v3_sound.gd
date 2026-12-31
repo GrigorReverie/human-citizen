@@ -40,7 +40,7 @@ const KIT := {
 	"branch": [3, 0.10], "cave_drip": [6, 0.15], "cave_stone": [3, 0.15], "crate": [3, 0.10], "dishes": [3, 0.08],
 	"drop": [4, 0.10], "gurgle": [4, 0.10], "gust": [3, 0.24], "hinge": [2, 0.08], "house_door": [2, 0.28],
 	"inside": [3, 0.10], "mud_step": [4, 0.26], "rover_bump": [4, 0.36], "rustle": [3, 0.17], "ship_tick": [3, 0.08],
-	"shot_tail": [2, 0.16], "splash_in": [1, 0.36], "splash_step": [4, 0.26], "st_deck": [6, 0.23], "st_dust": [6, 0.22],
+	"shot_tail": [2, 0.16], "splash_in": [1, 0.36], "splash_step": [4, 0.26], "st_deck": [6, 0.23], "st_dust": [6, 0.16],
 	"st_floor": [6, 0.27], "st_gravel": [6, 0.25], "st_hard": [6, 0.22], "st_grass": [6, 0.13], "st_litter": [6, 0.16], "step_cave": [4, 0.20],
 	"step_deep": [4, 0.20], "stone": [4, 0.12], "swim": [2, 0.25], "thunder": [3, 0.42], "timber": [3, 0.11],
 	"wade": [3, 0.22], "work": [6, 0.10],

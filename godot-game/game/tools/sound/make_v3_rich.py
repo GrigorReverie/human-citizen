@@ -432,8 +432,6 @@ def feet():
             y += place(n, (min(abs(r.normal(.05, spread)), .3) * HI, r.uniform(.15, .8), g))
         return y
 
-    carp = rec('mav/Footsteps/Footsteps-Carpet-Boots', HI)
-    cb = [pk1(carp[max(i, 0):max(i, 0) + int(.3 * HI)]) for i, _ in onsets(carp, HI, .3, 2.2)][:12] or carpet
 
     def pour(q, n, rise, fall, lo, hi):
         """dry grains running: about nine thousand small touches a second, each a different size, none of them a click"""
@@ -453,14 +451,15 @@ def feet():
         ball = pk1(bp(bend(conc[(v + 2) % 5], 1.15 * p), HI, 300, 2600))
         shot('st_hard_%d' % v, HI, place(n, (0, .55, body), (0, 1, heel), (d, .45, ball), (d, .22, stones(n, 700, 3000, 5, .03))), 140, .4)
         shot('st_gravel_%d' % v, HI, place(n, (0, .5, body), (0, .35, heel), (0, .9, stones(n, 450, 3200, 26, .05)), (d, .5, stones(n, 600, 3600, 14, .05)), (d * .5, .5, pour(np.random.default_rng(750 + v), n, .035, .05, 700, 2200))), 170, .4)
-        # dry sand (12-31, Grigor: "a bit like walking in snow"): the snow recordings are out of it. Snow creaks and breaks in
-        # clumps; sand gives way without a crack, then thousands of grains run back round the boot. So: a dull press, and
-        # two soft pours of grains (heel, then ball and push-off) that swell in and trail away. No knock either, that rang
-        # like a hollow metal floor (12-30).
+        # dry sand. Not snow (its creak came through, 12-31) and not made-up grains alone: "the grass sound is closer to what
+        # walking on sand would be" (Grigor 12-31). So it is the long grass step's own recordings, a little lower and rounder,
+        # with a thin run of grains where the grass has its swish. No knock, that rang like a hollow metal floor (12-30).
         stones(n, 700, 2600, 5, .06)                                   # (not used: keeps the random row of the others as it was)
         r2 = np.random.default_rng(700 + v)
-        press = bp(bend(cb[v % len(cb)], .9 * p), HI, 330, 1100)
-        shot('st_dust_%d' % v, HI, place(n, (0, .42, pk1(press * np.minimum(np.arange(len(press)) / (.03 * HI), 1))), (0, .62, pour(r2, n, .036, .05, 620, 1700)), (d, .8, pour(r2, n, .046, .062, 780, 2200))), 330, .55)
+        soft_sand = np.minimum(np.arange(n) / (.022 * HI), 1) ** .7
+        push = pk1(bp(bend(grass[(v + 1) % 5], .9 * p), HI, 560, 3900))
+        push2 = pk1(bp(bend(grass[(v + 3) % 5], 1.05 * p), HI, 700, 4200))
+        shot('st_dust_%d' % v, HI, soft_sand * place(n, (0, .05, body), (.01 * HI, .8, push), (d * 1.3, .5, push2), (d * .7, .2, pour(r2, n, .05, .07, 900, 2900))), 400, .65)
         b = bo[v % len(bo)]
         lf = leaf[v % 5]
         a = r.uniform(0, max(.01, len(lf) / HI - .35))

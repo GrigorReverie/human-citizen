@@ -14,9 +14,10 @@ extends Node
 ## out beside him when he lands (seamless: nobody is left behind or teleported).
 ## Life: one of them keeps a night watch (stands); the others rest. What each is doing, in words, is on roster().
 
-const ROLE := {"Rook": "Driver-mechanic", "Kaia": "Surveyor", "Mira": "Field specialist", "Odile": "Loadmaster", "Sefu": "Medic"}
+const ROLE := {"Rook": "Driver-mechanic", "Kaia": "Surveyor", "Mira": "Field specialist", "Odile": "Loadmaster", "Sefu": "Medic",
+	"Ines": "Pilot", "Tomas": "Engineer"}
 const ABOARD := [["Ines Varga", "Pilot"], ["Tomas Brell", "Engineer"]]     # 12-21: the rest are the away team
-const SLOT := {"Rook": -1.6, "Kaia": 0.0, "Mira": 1.6, "Odile": -3.2, "Sefu": 3.2}
+const SLOT := {"Rook": -1.6, "Kaia": 0.0, "Mira": 1.6, "Odile": -3.2, "Sefu": 3.2, "Ines": -4.8, "Tomas": 4.8}
 const ORDER_R := 4.0
 const WALK := 1.9
 const RUN := 4.6
@@ -78,6 +79,111 @@ func setup(m: Node3D, p: Node) -> void:
 	name = "Crew"
 
 
+# ------------------------------------------------------------------ who is with him (Grigor 12-31)
+## "remember that the squad isn't automatically assigned to me. The squad is whoever I say comes with me, or when I
+## call in the away team." and "I need the characters of Ines and Thomas created and integrated as well. I should be
+## able to bring them with me if I want to, the same way I bring other squad mates when I tell them to follow me."
+## The squad = the rover's crew list (members()); everyone else is aboard the ship, kept here in `home` (their bodies
+## hidden in her; the ship's own thread may draw them at their posts: aboard() / home_node()). A new game starts with
+## nobody out; scripted tests keep the old start (all five out) unless they ask for opts squad=pick.
+const EVERYONE := ["Rook", "Kaia", "Mira", "Odile", "Sefu", "Ines", "Tomas"]
+var home := {}                 ## name -> the rover-style crew entry {node, cs, state, seat} while aboard the ship
+var _leaving := {}             ## name -> true: he sent them back to the ship; aboard, they leave the squad
+var _homed := false
+
+
+func _make_home() -> void:
+	_homed = true
+	var rv = rover()
+	var pick: bool = str(main.opts.get("squad", "all" if main.get_tree().get_script() != null else "pick")) == "pick"
+	for n in EVERYONE:
+		if not rv.crew.has(n):
+			home[n] = rv.make_member(n, main._ship_at)
+			_stow(n)
+		elif pick:
+			leave(n)
+
+
+func _stow(n: String) -> void:
+	var c: Dictionary = home[n]
+	c["state"] = "aboard"
+	c["seat"] = -1
+	var nd: Node3D = c["node"]
+	nd.visible = false
+	var p: Vector3 = main._ship_at + _hold_spot(n)
+	nd.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
+
+
+## the people aboard the ship, not with him
+func aboard() -> Array:
+	return home.keys()
+
+
+func home_node(n: String) -> Node3D:
+	return home.get(n, {}).get("node")
+
+
+## n comes with him: out of the ship and on his heels (aboard with him, they step out when he does)
+func join(n: String) -> String:
+	var rv = rover()
+	if not home.has(n) or rv == null:
+		return ""
+	var cap: Node3D = main.captain
+	var with_him: bool = not cap.visible or main.in_ship(cap.global_position) != ""
+	if not main._parked and not with_him:
+		return "%s: The ship's in the air, Captain." % n
+	var c: Dictionary = home[n]
+	home.erase(n)
+	rv.crew[n] = c
+	c["state"] = "out"
+	_leaving.erase(n)
+	if with_him and not cap.visible:
+		flown[n] = true                  # he's aboard: they go down the ramp with him
+		act[n] = "aboard the ship"
+		_say(n, "With you when we're down, Captain." if not main._parked else "Right behind you, Captain.")
+		return "%s comes with you." % n
+	var nd: Node3D = c["node"]
+	var p: Vector3 = main._ship_at + (Vector3(-20.0, 0, 2.0) if main.sk.big else _hold_spot(n))
+	nd.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
+	nd.visible = true
+	order(n, "follow")
+	_say(n, {"Ines": "Stretching my legs. Lead on.", "Tomas": "She'll keep a while. Coming."}.get(n, "On my way, Captain."))
+	return "%s comes with you." % n
+
+
+## CALL AWAY TEAM: the five who go out with him (Ines and Tomas only when he names them)
+func join_team() -> String:
+	var k := 0
+	for n in V3Roles.AWAY:
+		if home.has(n) and join(n).ends_with("comes with you."):
+			k += 1
+	for n in members():
+		if not flown.has(n) and orders.get(n, "") != "follow" and not (members()[n]["state"] in ["in", "walk"]):
+			order(n, "follow")
+	return "Away team, to me." if k > 0 or not members().is_empty() else ""
+
+
+## n stays with the ship: out of the squad (the rover lets go of them first)
+func leave(n: String) -> void:
+	var rv = rover()
+	if rv == null or not rv.crew.has(n):
+		return
+	var c: Dictionary = rv.crew[n]
+	if c.get("seat", -1) >= 0 and c["seat"] < rv.seats.size():
+		rv.seats[c["seat"]] = ""
+	rv.crew.erase(n)
+	home[n] = c
+	for d in [orders, flown, _hold_at, sel, stance_of, act, _rel, _rel_a, _own, _grp, _boarding, _leaving, _then, _queue, _mv, _wander, _face_to]:
+		(d as Dictionary).erase(n)
+	_stow(n)
+
+
+func _home_tick() -> void:
+	for n in _leaving.keys():
+		if flown.has(n) and main.captain.visible:
+			leave(n)                     # aboard and he's outside: they stay with her
+
+
 func rover():
 	return main.get("rover")
 
@@ -113,6 +219,7 @@ func order(n: String, ord: String) -> String:
 	_queue.erase(n)
 	if ord != "ship":
 		_boarding.erase(n)
+		_leaving.erase(n)
 	act[n] = {"follow": "following you", "hold": "holding position", "come": "coming to you", "ship": "going aboard", "ring": "on guard round you"}.get(ord, "")
 	var line: String = {"follow": "On you, Captain.", "hold": "Holding here.", "come": "Coming.", "ship": "Going aboard.", "ring": "On guard."}.get(ord, "Aye.")
 	_say(n, line)
@@ -400,6 +507,7 @@ func disembark() -> String:
 		order(n, "follow")
 		k += 1
 	flown.clear()
+	_leaving.clear()
 	return "Coming down."
 
 
@@ -507,6 +615,9 @@ func _scan_report(n: String, pos: Vector3) -> void:
 func _process(delta: float) -> void:
 	if main == null or rover() == null:
 		return
+	if not _homed:
+		_make_home()
+	_home_tick()
 	var cap: Node3D = main.captain
 	_match_mode()
 	if cap.visible:
@@ -1111,7 +1222,7 @@ func markers() -> Array:
 ## the captain's own ring (hold on the captain): orders for everyone
 func self_items() -> Array:
 	if members().is_empty():
-		return []
+		return [["CALL AWAY TEAM", "crew_all:come", true]] if V3Roles.AWAY.any(func(n): return home.has(n)) else []
 	var nxt: String = {"line": "column", "column": "wedge", "wedge": "spread", "spread": "line"}[form]
 	return [["CALL AWAY TEAM", "crew_all:come", true], ["ALL FOLLOW", "crew_all:follow", false], ["ALL HOLD", "crew_all:hold", false], ["ALL TO THE SHIP", "crew_all:ship", false],
 		["FORMATION: %s" % nxt.to_upper(), "crew_form:" + nxt, false], ["CAREFUL: %s" % ("OFF" if careful else "ON"), "crew_careful:" + ("0" if careful else "1"), false]]
@@ -1153,10 +1264,23 @@ func press(id: String) -> String:
 				for n in who:
 					stance_of[n] = p[2]
 				return "%s: %s." % ["Team" if p[1] == "all" else p[1], p[2]]
+	if p[0] == "crew_join" and p.size() == 2:      # crew_join:<name> | crew_join:team
+		return join_team() if p[1] == "team" else join(p[1])
 	if p[0] == "crew" and p.size() == 3:
-		return order(p[2], p[1])
+		if home.has(p[2]) and p[1] in ["follow", "come"]:
+			return join(p[2])
+		var r := order(p[2], p[1])
+		if p[1] == "ship" and main.captain.visible and members().has(p[2]):
+			_leaving[p[2]] = true        # he sent them back: aboard, they stay with her
+		return r
 	if p[0] == "crew_all" and p.size() == 2:
-		return order_all(p[1])
+		if p[1] == "come":
+			return join_team()
+		var r2 := order_all(p[1])
+		if p[1] == "ship" and main.captain.visible:
+			for n in members():
+				_leaving[n] = true
+		return r2
 	return ""
 
 
@@ -1501,8 +1625,9 @@ func roster() -> Array:
 		elif o == "ship":
 			doing = ("keeping the night watch" if n == _watch() else "resting by the ship") if night() else "waiting by the ship"
 		out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": doing}, n))
-	for a in ABOARD:
-		out.append(_with_role({"name": a[0], "role": a[1], "doing": "aboard the ship"}, a[0].split(" ")[0]))
+	for n in EVERYONE:
+		if home.has(n):
+			out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": "aboard the ship"}, n))
 	return out
 
 
@@ -1524,6 +1649,7 @@ func save_state() -> Dictionary:
 		var nd: Node3D = members()[n]["node"]
 		var so: String = orders.get(n, "")
 		d[n] = {"order": "hold" if so in ["goto", "station"] else so, "x": nd.global_position.x, "z": nd.global_position.z}
+	d["_home"] = home.keys()             # who stayed aboard (Grigor 12-31: the squad is who he took)
 	return d
 
 
@@ -1533,7 +1659,26 @@ func load_state(d) -> void:
 
 
 func _restore(d: Dictionary) -> void:
+	if not _homed and rover() != null:
+		_make_home()
+	if d.has("_home"):
+		# a save from 12-31 on: everyone not listed aboard was with him
+		var stay: Array = d["_home"]
+		for n in EVERYONE:
+			if stay.has(n) and members().has(n):
+				leave(n)
+			elif not stay.has(n) and home.has(n):
+				var c: Dictionary = home[n]
+				home.erase(n)
+				rover().crew[n] = c
+				c["state"] = "out"
+				(c["node"] as Node3D).visible = true
+	else:
+		for n in members().keys():        # older saves: nobody was picked, so nobody is out (he calls them)
+			leave(n)
 	for n in d:
+		if n == "_home":
+			continue
 		var nd := node_of(n)
 		if nd == null:
 			continue

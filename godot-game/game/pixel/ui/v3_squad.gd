@@ -102,7 +102,36 @@ func shown() -> bool:
 	for e in crew().squad():
 		if not bool(e.get("in_rover", false)):
 			return true
-	return false
+	return not (crew().home as Dictionary).is_empty()      # nobody out: SQUAD asks who comes (Grigor 12-31)
+
+
+## nobody of the squad out on foot: a tap or a hold on SQUAD asks who comes with him
+func empty() -> bool:
+	for e in crew().squad():
+		if not bool(e.get("in_rover", false)):
+			return false
+	return true
+
+
+## Grigor 12-31: "The squad is whoever I say comes with me, or when I call in the away team." Who's aboard the ship,
+## one row each, the whole away team first
+func open_pick() -> void:
+	var cr = crew()
+	if cr == null or (cr.home as Dictionary).is_empty():
+		return
+	var rows := []
+	var team: Array = V3Roles.AWAY.filter(func(n): return cr.home.has(n))
+	if team.size() > 1:
+		rows.append({"key": "pick_team", "label": "Away team", "icon": "crew", "tone": "fine", "value": "%d" % team.size(), "id": "p:crew_join:team"})
+	var rl = hud.main.play.get("roles") if hud.main.play != null else null
+	for n in cr.EVERYONE:
+		if not cr.home.has(n):
+			continue
+		var what := String(cr.ROLE.get(n, ""))
+		if rl != null and not rl.info(n).is_empty():
+			what = "%s · %s" % [String(rl.info(n).get("role", what)), String(rl.info(n).get("backup", ""))]
+		rows.append({"key": "pick_" + n, "label": n, "icon": "you", "tone": "fine", "value": what, "id": "p:crew_join:" + n})
+	hud.open_stack("Who comes with you?", rows)
 
 
 ## someone picked for the next order (only in Command)
@@ -282,6 +311,9 @@ func _roe() -> String:
 # ------------------------------------------------------------------ COMMAND on / off
 func set_cmd(on: bool) -> void:
 	menu = {}
+	if on and not cmd and shown() and empty():
+		open_pick()
+		return
 	if on == cmd:
 		return
 	var rig = hud.main.rig
@@ -656,6 +688,9 @@ func _all_label() -> String:
 
 # ------------------------------------------------------------------ SHOUT
 func shout_open() -> void:
+	if empty():
+		open_pick()
+		return
 	shout = true
 	shout_pick = ""
 	SHOUTS = SHOUT_SETS[moment()]
@@ -1389,7 +1424,7 @@ func _draw_button(c) -> void:
 	c.draw_circle(btn_c, btn_r, V3Style.a(V3Style.AMBER if lit else V3Style.SMOKE, 0.92 if lit else 0.86))
 	c.draw_arc(btn_c, btn_r, 0, TAU, 40, V3Style.a(V3Style.AMBER if lit else V3Style.HAIRLINE, 0.95), maxf(1.0, pt * 1.4), true)
 	V3Style.caps_fit(c, Vector2(btn_c.x - btn_r + pt * 3, btn_c.y + pt * 1.5), "SQUAD", 10, V3Style.SMOKE if lit else V3Style.TEXT, btn_r * 2 - pt * 6, 700)
-	if not lit:
+	if not lit and not empty():
 		V3Style.hold_mark(c, btn_c, btn_r)
 	var sq: Array = crew().squad()
 	for i in sq.size():

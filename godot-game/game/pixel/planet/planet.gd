@@ -167,6 +167,8 @@ func here_of(ll: Vector2, from := Vector2.ZERO) -> Vector2:
 	var de := fposmod(ll.y - a.y + 180.0, 360.0) - 180.0
 	var e := de / 360.0 * ROUND
 	var n := (ll.x - a.x) / 360.0 * ROUND
+	if fposmod(_cell(from.x, from.y)[1], PlanetRecipe.M * 2) > PlanetRecipe.M:
+		n = -n                               # (he came over a pole: there the way to it runs the other way)
 	return from + Vector2((e + n) * R2, (e - n) * R2)
 
 
@@ -201,6 +203,11 @@ func home_at() -> Vector2:
 			if q.distance_squared_to(here) < out.distance_squared_to(here):
 				out = q
 	return out
+
+
+## the large cities of this planet (PlanetRecipe.WORLDS)
+func cities() -> Array:
+	return PlanetRecipe.WORLDS[id].get("cities", [])
 
 
 ## 0 on the hand-made map, 1 out on the planet, crossing over in the map's last metres

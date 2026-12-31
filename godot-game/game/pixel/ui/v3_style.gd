@@ -265,6 +265,7 @@ const ICONS := {
 	"minus": [["L", Vector2(2, 7), Vector2(12, 7)]],
 	"more": [["D", 2.5, 7, 1.3], ["D", 7, 7, 1.3], ["D", 11.5, 7, 1.3]],
 	"home": [["L", Vector2(1, 7), Vector2(7, 1), Vector2(13, 7)], ["L", Vector2(3, 6), Vector2(3, 13), Vector2(11, 13), Vector2(11, 6)], ["L", Vector2(6, 13), Vector2(6, 9), Vector2(8, 9), Vector2(8, 13)]],
+	"city": [["L", Vector2(1, 13), Vector2(1, 7), Vector2(4, 7), Vector2(4, 13)], ["L", Vector2(5, 13), Vector2(5, 3), Vector2(9, 3), Vector2(9, 13)], ["L", Vector2(7, 3), Vector2(7, 0)], ["L", Vector2(10, 13), Vector2(10, 6), Vector2(13, 6), Vector2(13, 13)], ["L", Vector2(0, 13), Vector2(14, 13)], ["R", 7, 6, 1, 1], ["R", 7, 9, 1, 1]],
 	"town": [["L", Vector2(0, 13), Vector2(0, 6), Vector2(4, 3), Vector2(8, 6), Vector2(8, 13)], ["L", Vector2(8, 9), Vector2(14, 9), Vector2(14, 13)], ["L", Vector2(0, 13), Vector2(14, 13)], ["R", 3, 8, 2, 2]],
 	"pad": [["L", Vector2(1, 1), Vector2(13, 1), Vector2(13, 13), Vector2(1, 13), Vector2(1, 1)], ["L", Vector2(4, 4), Vector2(4, 10)], ["L", Vector2(10, 4), Vector2(10, 10)], ["L", Vector2(4, 7), Vector2(10, 7)]],
 	"wreck": [["L", Vector2(1, 12), Vector2(4, 8), Vector2(7, 10), Vector2(9, 5), Vector2(13, 3)], ["L", Vector2(9, 5), Vector2(11, 9)], ["R", 2, 13, 11, 1], ["D", 12, 1, 0.8]],
