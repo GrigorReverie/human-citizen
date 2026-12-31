@@ -1,6 +1,7 @@
 extends SceneTree
 ## Flying over the whole planet (12-31, his plan step 2): past the old 24 km edge, the invisible jumps, another land,
-## landing there and walking, and home again. PART=jump|land|home (one start each).
+## landing there, Ines flying to a tap on the globe, the save far from home, and home again.
+## -- PART=jump|land|home|pilot|save (one start each; land takes go=<land>)
 var main
 var f := 0
 var fails := 0
@@ -23,6 +24,8 @@ func _initialize() -> void:
 	if part == "land":
 		o["falt"] = "90"
 		o["go"] = o.get("go", "snow")
+	if part == "save":
+		o = {"save": "1", "new": "1", "time_run": "0"}
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", o)
 	root.add_child(main)
@@ -34,7 +37,7 @@ func _process(_d) -> bool:
 	f += 1
 	# (nothing is looked at here, only the jump part compares pictures; needs --fixed-fps)
 	RenderingServer.render_loop_enabled = part == "jump" or f < 4
-	if f < 40 or main.core == null:
+	if f < 40 or main.core == null and not main._parked:
 		return false
 	return call("_" + part)
 # ---- the picture just before and just after a jump
@@ -107,8 +110,8 @@ func _land() -> bool:
 		main._land()
 		step = 1
 		t0 = f
-	if step == 1 and (f - t0) % 300 == 299:
-		print("  over ", main._landing, main._land_pending, " alt ", main.flight.alt, " v ", c.speed(), " mode ", c.mode, " ho ", c.ho, " pos ", c.pos)
+	if step == 1 and (f - t0) % 300 == 299 and c != null:
+		print("  over ", Time.get_ticks_msec(), " fps cap ", Engine.max_fps, " ", main._parked, main._landing, main._land_pending, " alt ", main.flight.alt, " v ", c.speed(), " mode ", c.mode, " ho ", c.ho, " pos ", c.pos)
 	if step == 1 and (main._parked or f - t0 > 30 * 60):
 		ok(main._parked, "landed in %s after %.0f s" % [main.place_name(), (f - t0) / 30.0])
 		ok(absf(main._ship_at.y - main.ground.height_at(main._ship_at.x, main._ship_at.z)) < 1.5, "she stands on the ground there")
@@ -151,6 +154,39 @@ func _pilot() -> bool:
 			ok(c.arrived, "Ines took her %.0f km in %.0f s, %.0f m up at most, never under %.0f m" % [last["d"] / 1000.0, (f - t0) / 30.0, last["hi"], last["low"]])
 			ok(main.place_name() == "Red canyon", "and that is where she is: " + main.place_name())
 			return done()
+	return false
+# ---- saved in the air far from home, and picked up there again
+func _where() -> Array:
+	var pl: Planet = main.ground.planet
+	var w = main.play.world
+	var q: Vector3 = main.rig.target.global_position
+	return [pl.lat_lon(q.x, q.z), pl.lat_lon(w.waypoint.x, w.waypoint.y) if w.waypoint != null else Vector2(99, 99),
+		(w.PLACES["halden"]["at"] as Vector2) - pl.home_at(), pl.origin]
+func _save() -> bool:
+	if step == 0 and f == 45:
+		main._take_off(true)
+	if step == 0 and f == 90:
+		main.core.pos = Vector2(500, 41500)
+	if step == 0 and f == 100:
+		main.play.world.waypoint = main.core.pos + Vector2(900, 300)
+		main.play.world.waypoint_name = "Test"
+		last = {"w": _where()}
+		ok(main.ground.planet.origin != Vector2i.ZERO and main.play.save_now(), "saved in flight at %s" % last["w"][0])
+		main.queue_free()
+		main = load("res://pixel/pixel_valley.tscn").instantiate()
+		main.set_meta("opts", {"save": "1", "time_run": "0"})
+		root.add_child(main)
+		step = 1
+		t0 = f
+	if step == 1 and f == t0 + 45:
+		var w := _where()
+		var a: Array = last["w"]
+		ok(w[3] == a[3], "the same stretch of the planet (%s)" % w[3])
+		ok((w[0] as Vector2).distance_to(a[0]) < 0.02, "he is where he was: %s, %s" % [a[0], w[0]])
+		ok((w[1] as Vector2).distance_to(a[1]) < 0.001, "so is his waypoint: %s, %s" % [a[1], w[1]])
+		ok((w[2] as Vector2).distance_to(a[2]) < 0.5, "and Halden stands where it stood: %s, %s" % [a[2], w[2]])
+		main.play.save.wipe() if main.play.save.has_method("wipe") else null
+		return done()
 	return false
 # ---- out over the edge, up to the ceiling, and turned round
 func _home() -> bool:

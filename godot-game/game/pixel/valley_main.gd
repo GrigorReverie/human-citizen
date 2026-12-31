@@ -1300,7 +1300,7 @@ func _ceiling() -> float:
 	if core.mode == "flight":
 		return FLY_CEIL if ground.planet == null else PLANET_CEIL
 	# (back in HOVER from far up: she keeps her height and sinks as he asks, she is never dropped to 400 m)
-	return HOVER_CEIL if ground.planet == null else maxf(HOVER_CEIL, minf(flight.alt + 1.0, PLANET_CEIL))
+	return HOVER_CEIL if ground.planet == null else maxf(HOVER_CEIL, minf(core.y - ground.height_at(core.pos.x, core.pos.y) + 1.0, PLANET_CEIL))
 
 
 ## where in the world the game's x, z lie, and the jumps that keep them small (pixel/planet/planet.gd)

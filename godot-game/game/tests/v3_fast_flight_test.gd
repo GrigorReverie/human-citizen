@@ -20,7 +20,7 @@ func ok(c: bool, s: String) -> void:
 		fails += 1
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"save": "0", "time_run": "0", "t": "11", "fly": "1", "falt": "120", "land": "3"})
+	main.set_meta("opts", {"save": "0", "time_run": "0", "t": "11", "fly": "1", "falt": "120", "land": "3", "planet": "0"})
 	root.add_child(main)
 func _process(d) -> bool:
 	f += 1

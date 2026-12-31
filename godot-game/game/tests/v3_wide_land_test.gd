@@ -11,7 +11,7 @@ func ok(c: bool, t: String) -> void:
 
 func _initialize():
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "14", "save": "0", "time_run": "0", "storm": "off"})
+	main.set_meta("opts", {"t": "14", "save": "0", "planet": "0", "time_run": "0", "storm": "off"})
 	root.add_child(main)
 
 func _process(_d):
