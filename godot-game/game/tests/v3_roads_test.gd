@@ -42,6 +42,11 @@ func _initialize() -> void:
 			most = maxi(most, int(main.ground.mat.get_shader_parameter("road_n")))
 			# 12 m on he has not asked again yet: still nothing missing
 			for s in roads.shown:
+				if s.size() > 3 and s[3]["wear"] < WayUse.SEEN:      # nobody goes there: it must not be in it
+					var h := Vector4(s[0].x, s[0].y, s[1].x, s[1].y)
+					if main.ground.mat.get_shader_parameter("road_seg").slice(0, main.ground.mat.get_shader_parameter("road_n")).has(h):
+						missed += 1
+					continue
 				var c := Geometry2D.get_closest_point_to_segment(f + Vector2(8, 8), s[0], s[1])
 				if c.distance_to(f + Vector2(8, 8)) < minf(view, Roads.KINDS[s[2]]["far"] - 30.0) + 8.0:
 					var v := Vector4(s[0].x, s[0].y, s[1].x, s[1].y)

@@ -199,6 +199,8 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("asks", asks.save_state, asks.load_state)
 	save.register("camp", camp.save_state, camp.load_state)
 	save.register("encounters", encounters.save_state, encounters.load_state)
+	if main.land != null and main.land.use != null:
+		save.register("ways", main.land.use.save_state, main.land.use.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))

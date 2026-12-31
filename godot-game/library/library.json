@@ -11047,9 +11047,19 @@
 "state": "ready",
 "from": "v3",
 "name": "Road recipe",
-"does": "Decides which places a road joins and what kind it is: main road, back road, path or walking path. It only needs the places, how hard the ground is and the habits of the land, so any new place or planet can use it. When a village or camp moves on, it says which roads stay, which grow over and how the new spot is joined",
+"does": "Decides which places a road joins and what kind it is: main road, back road, path or walking path. It only needs the places, how hard the ground is and the habits of the land, so any new place or planet can use it. A place that has only just come up gets no way yet. When a village or camp moves on, it says which roads stay, which grow over and how the new spot is joined",
 "todo": "Habits for more kinds of planet",
 "files": "pixel/library/way_recipe.gd"
+},
+{
+"id": "wayuse",
+"shelf": "Places",
+"state": "ready",
+"from": "v3",
+"name": "Ways that follow use",
+"does": "A way widens while people use it, breaks up into bits of track when they stop, and is gone after a while. It works out who goes where from the places alone, and what you walk or drive counts too, so a way can form where there was none",
+"todo": "",
+"files": "pixel/library/way_use.gd pixel/library/tessaly_ways.gd"
 },
 {
 "id": "pathplan",
