@@ -688,7 +688,7 @@ func moment() -> String:
 	var cp: Vector3 = m.captain.global_position
 	if m.rover != null and not m.rover.aboard and m.rover.global_position.distance_to(cp) < 12.0:
 		return "ride"
-	if m._parked and Vector2(cp.x - m._ship_at.x - m.sk.foot.x, cp.z - m._ship_at.z - m.sk.foot.z).length() < (25.0 if m.sk.id == "brask" else 14.0):   # by her ramp
+	if m._parked and Vector2(cp.x - m._ship_at.x - m.sk.foot.x, cp.z - m._ship_at.z - m.sk.foot.z).length() < m.sk.crew_near:   # by her ramp
 		return "shipin" if not (crew().flown as Dictionary).is_empty() else "ship"
 	return "explore"
 

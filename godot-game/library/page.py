@@ -18,7 +18,10 @@ def make(out, game, lib, items, atl, cells=(), styled=None):
             i = f.split(".")[0]
             if f.endswith(".npz") and "+" in i and "in_" + i.split("+")[1] in lib["kits"] and i not in items and i != "town_cabin+dune":      # (a steep roof cannot carry plaster vaults)
                 z = np.load(os.path.join(d, f), allow_pickle=False)
-                im = Image.fromarray(z["col"]).convert("RGBA")
+                c = z["col"].astype(float)
+                if i.endswith("+dune"):
+                    c[..., :3] *= .8                  # as layers.py packs it for the game
+                im = Image.fromarray(c.astype("uint8")).convert("RGBA")
                 im = im.crop(im.getbbox())
                 b = items.get(i.split("+")[0], {})
                 items[i] = styled(i, b.get("uses", []), im.width * .06, b.get("tall_m", 0) or im.height * .05, "")

@@ -721,7 +721,7 @@ func _shared(delta: float) -> void:
 	if _parked and (play == null or play.ship_lights()):
 		var s := _ship_at
 		for o in sk.nav:
-			lamps.append([at.distance_to(s + o[0]), [s + o[0], (Color(1.0, 0.12, 0.08) if o[1] else Color(0.10, 1.0, 0.25)) * 1.4 * night, 7.0 if sk.id == "brask" else 3.0, 0.0]])
+			lamps.append([at.distance_to(s + o[0]), [s + o[0], (Color(1.0, 0.12, 0.08) if o[1] else Color(0.10, 1.0, 0.25)) * 1.4 * night, sk.nav_r, 0.0]])
 		if ramp_open:
 			lamps.append([at.distance_to(s), [s + sk.ramp_glow, Color(1.0, 0.7, 0.35) * 2.2 * maxf(night, 0.15), sk.glow_r, 0.02]])
 	if play:
@@ -955,9 +955,9 @@ func _take_off(now := false) -> void:
 	# ceiling is FLY_CEIL in FLIGHT, HOVER_CEIL in HOVER. Link fast=0 = the old numbers.
 	if opts.get("fast", "1") == "1":
 		core.P.flight_top = FLY_TOP
-		core.P.flight_acc = 5.6 if sk.id == "brask" else 8.5
-		core.P.turn_hi = 0.34 if sk.id == "brask" else 0.5
-	if sk.id != "brask":                  # a small ship answers sooner (V1's Mule), still with a little weight in the lift
+		core.P.flight_acc = sk.top_acc
+		core.P.turn_hi = sk.top_turn
+	if sk.nimble:                        # a small ship answers sooner (V1's Mule), still with a little weight in the lift
 		core.P.spool = 0.35
 		core.P.v_gain = 3.0
 		core.P.min_lift = -0.6
@@ -1447,7 +1447,7 @@ func _touch_down(gy: float) -> void:
 		ship.set_process(false)
 		_mule_gain()
 		if pieces.mats.has(sk.pic_atlas):
-			(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 0.001 if sk.id == "brask" else 1.0)
+			(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 1.0 if sk.pics_line_up else 0.001)
 	else:
 		ship.queue_free()
 	ship = null
@@ -1464,7 +1464,7 @@ func _touch_down(gy: float) -> void:
 	if not steps:
 		_shut_k = 0.0
 		_pods_k = 0.0
-		if sk.id != "brask":
+		if sk.lands_open:
 			ramp_open = true
 	_set_parked_picture_at(_ship_at)
 	if _rover_hold != null and rover != null:
@@ -1512,7 +1512,7 @@ func _handover(delta: float) -> void:
 	if is_instance_valid(_hand) and _hand.get("_mat") is ShaderMaterial:
 		(_hand.get("_mat") as ShaderMaterial).set_shader_parameter("fade_k", 1.0 - k)
 	if pieces.mats.has(sk.pic_atlas):
-		(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", maxf(k, 0.001) if sk.id == "brask" else 1.0)      # (the Mule's two pictures line up: hers stands whole under the one that goes)
+		(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 1.0 if sk.pics_line_up else maxf(k, 0.001))      # (the Mule's two pictures line up: hers stands whole under the one that goes)
 	if k >= 1.0:
 		_hand_done()
 
@@ -1826,7 +1826,7 @@ func _unstick() -> void:
 		return
 	var c := captain.position
 	if _parked and Vector2(c.x - _ship_at.x, c.z - _ship_at.z).length() < sk.near + 5.0:
-		var rp := _ship_at + (sk.foot if sk.id != "brask" else Vector3(-31.5, 0.0, 4.5))          # out by the ramp, where he steps off her
+		var rp := _ship_at + sk.off_at          # out by the ramp, where he steps off her
 		rp.y = ground.height_at(rp.x, rp.z)
 		if not _trapped(rp):
 			captain.position = rp
@@ -2172,8 +2172,8 @@ func _round_ship(to: Vector3) -> Array:
 	var c := captain.position - _ship_at
 	if c.x > -sk.round.x:                   # not on the ramp side: go round her nose or tail first
 		var side := 1.0 if c.z >= 0.0 else -1.0
-		out.append({"k": "walk", "to": _ship_at + Vector3(c.x, 0, maxf(sk.round.z, absf(c.z) if sk.id != "brask" else 0.0) * side)})
-		out.append({"k": "walk", "to": _ship_at + Vector3(-sk.round.y, 0, (sk.round.z if sk.id != "brask" else 30.0) * side)})
+		out.append({"k": "walk", "to": _ship_at + Vector3(c.x, 0, (maxf(sk.round.z, absf(c.z)) if not sk.big else sk.round.z) * side)})
+		out.append({"k": "walk", "to": _ship_at + Vector3(-sk.round.y, 0, sk.round_tail * side)})
 	out.append({"k": "walk", "to": to})
 	return out
 
@@ -2226,8 +2226,7 @@ func board_ship() -> void:
 	else:
 		var top := _ship_at + sk.ramp_top
 		top.y = ground.height_at(top.x, top.z)
-		if sk.id == "brask":
-			top.y += sk.floor_y
+		top.y += sk.ramp_top_y
 		_auto = _round_ship(_ship_at + sk.foot) if in_ship(captain.position) != "ramp" else []
 		_auto.append({"k": "move", "to": top, "dur": sk.ramp_s, "spd": 1.7})
 	_auto.append_array(_to_seat())
@@ -2279,7 +2278,7 @@ func walk_to_spot(at: Vector3, outside: bool) -> Array:
 		if in_ship(captain.position) != "ramp":
 			out = _round_ship(_ship_at + sk.foot)
 		var top := _ship_at + sk.ramp_top
-		top.y = ground.height_at(top.x, top.z) + (sk.floor_y if sk.id == "brask" else 0.0)
+		top.y = ground.height_at(top.x, top.z) + sk.ramp_top_y
 		out.append({"k": "move", "to": top, "dur": sk.ramp_s, "spd": 1.7})
 		here = sk.ramp_top
 	var mid := func(x: float) -> Vector3: return Vector3(x, 0, -0.68 if x > 2.0 else 0.0)      # her aisle: the middle, past the seats on their far side
@@ -2465,7 +2464,7 @@ func gear_toggle() -> void:
 func _ramp_down() -> void:
 	_stand_up()
 	var mid := _ship_at + Vector3(sk.ramp_x.y, 0, sk.foot.z)
-	mid.y = ground.height_at(mid.x, mid.z) + (1.3 if sk.id == "brask" else 0.0)
+	mid.y = ground.height_at(mid.x, mid.z) + sk.ramp_mid_y
 	var foot := captain.position
 	captain.position = mid
 	_auto = [{"k": "move", "to": foot, "dur": 4.0, "spd": 1.7}]

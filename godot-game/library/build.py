@@ -43,6 +43,8 @@ STYLES = {
     "desert": ["In smoothed clay", "Wind catchers, reed shade and glazed tile. Drawn, not in the game yet"],
     "log": ["In logs and sod", "For cold woods. Drawn, not in the game yet"],
     "stone": ["In dry stone", "For snowy uplands. Drawn, not in the game yet"],
+    "scrap": ["In patched scrap", "Hull plates, roofing sheets and tyres, for salvage towns. Drawn, not in the game yet"],
+    "salt": ["In salt blocks and canvas", "Sawn salt under stretched cloth, for the white flats. Drawn, not in the game yet"],
 }
 LOOKS = "pixel/town/looks.json"
 LAND = "desert"      # an unlisted natural piece belongs here
@@ -115,7 +117,7 @@ def main():
     names, items, atl, mods = load()
     miss = [i for i in items if not items[i]["name"]]
     bases = {x["base"] for x in items.values() if "base" in x}
-    gone = [i for i in names if i not in items and i not in bases]
+    gone = [i for i in names if i not in items and i not in bases and not i.startswith(("bld_", "it_"))]
     ids = [m["id"] for m in mods]
     bad = [(b[0], x) for b in BUILDS for x in b[2] if x not in ids]
     lost = [f for m in mods if m["from"] != "v1" for f in m["files"].split() if not os.path.exists(os.path.join(GAME, f))]

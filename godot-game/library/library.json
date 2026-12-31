@@ -9235,6 +9235,16 @@
 "name": "In dry stone",
 "about": "For snowy uplands. Drawn, not in the game yet",
 "items": []
+},
+"in_scrap": {
+"name": "In patched scrap",
+"about": "Hull plates, roofing sheets and tyres, for salvage towns. Drawn, not in the game yet",
+"items": []
+},
+"in_salt": {
+"name": "In salt blocks and canvas",
+"about": "Sawn salt under stretched cloth, for the white flats. Drawn, not in the game yet",
+"items": []
 }
 },
 "modules": [
@@ -9374,8 +9384,8 @@
 "state": "ready",
 "from": "v3",
 "name": "Building styles",
-"does": "A plain building plus a style that can be swapped: timber, white plaster, clay, logs or dry stone",
-"todo": "Salt, snow, canvas and metal come next",
+"does": "A plain building plus a style that can be swapped: timber, white plaster, clay, logs, dry stone, patched scrap or salt blocks",
+"todo": "",
 "files": "pixel/town/looks.json"
 },
 {
@@ -9531,11 +9541,11 @@
 {
 "id": "flight",
 "shelf": "Ships",
-"state": "work",
+"state": "ready",
 "from": "v3",
 "name": "Flight",
 "does": "Hover, cruise, land and lift off from one set of numbers",
-"todo": "Brask exceptions in about twenty places",
+"todo": "",
 "files": "scripts/flight_core.gd pixel/valley_main.gd"
 },
 {
@@ -9544,7 +9554,7 @@
 "state": "ready",
 "from": "v3",
 "name": "Ship types",
-"does": "One entry describes a ship: size, pictures, doors, landing, inside",
+"does": "One entry describes a ship: size, pictures, doors, landing, inside, how she turns, pulls and takes the crew aboard",
 "todo": "",
 "files": "pixel/ship_kind.gd"
 },

@@ -3,6 +3,8 @@ SHAPE line telling layers.py where its walls, doors and windows are, so every st
 several wings (each a box with its own height and floor), or be round.
     bld_ell     an L: a house with a workshop wing towards the street      bld_long    a long hall, 20 m
     bld_tower   three rooms on top of each other, 6.4 m square            bld_step    a smaller storey set back on a terrace
+    bld_court   three wings round a yard, 16 m                          bld_barn    a tall shed with a door a rover fits through
+    bld_gate    two towers and a room over the road between them        bld_hut     one small room
     bld_stilt   a house up on posts, over water, snow or wet ground        bld_round   a round house, 9 m across
 """
 import math
@@ -44,6 +46,16 @@ STEP = {"only": ["desert", "dune"], "wings": [
     {"w": (-0.6, -1.6, 6.2, 4.7), "h": 3.0, "z0": 4.2, "door": [(1.0, 1.0, 2.3)], "S": [(3.8, 1.6, 1.2, 1.0)], "W": [(1.6, 1.6, 1.2, 1.0)], "front": False, "small": True, "feet": False}]}
 STILT = {"wings": [{"w": (-4.6, -3.4, 4.6, 3.4), "h": 3.1, "z0": 2.3, "door": [(-1.8, 1.1, 2.4)], "S": [(1.4, 1.6, 1.4, 1.0)], "W": [(0.0, 1.6, 1.4, 1.0)],
                     "front": False, "feet": False, "small": True}]}
+COURT = {"wings": [
+    {"w": (-8, 1.2, 8, 7), "h": 4.0, "door": [(0.0, 1.3, 2.4)], "S": [(-2.2, 1.6, 1.2, 1.0), (2.2, 1.6, 1.2, 1.0)], "W": [(4.0, 1.6, 1.4, 1.0)]},
+    {"w": (-8, -6, -3.4, 1.2), "h": 3.4, "door": [], "S": [(-5.7, 1.6, 1.6, 1.0)], "W": [(-3.8, 1.6, 1.4, 1.0), (-0.6, 1.6, 1.4, 1.0)], "front": False, "small": True, "ridge": "y"},
+    {"w": (3.4, -6, 8, 1.2), "h": 3.4, "door": [], "S": [(5.7, 1.6, 1.6, 1.0)], "W": [(-3.4, 1.6, 1.4, 1.0)], "front": False, "small": True, "ridge": "y"}]}
+BARN = {"wings": [{"w": (-7, -4.5, 7, 4.5), "h": 5.4, "door": [(-2.0, 4.4, 4.2), (4.6, 1.1, 2.4)], "S": [(4.6, 4.1, 1.4, 0.8)], "W": [(0.0, 3.6, 1.6, 1.0)]}]}
+GATE = {"wings": [
+    {"w": (-6.4, -2.6, -2.2, 2.6), "h": 6.6, "door": [(-4.3, 1.1, 2.4)], "S": [(-4.3, 4.9, 1.2, 1.1)], "W": [(0.0, 1.6, 1.0, 1.0), (0.0, 4.9, 1.2, 1.1)], "front": False, "small": True},
+    {"w": (2.2, -2.6, 6.4, 2.6), "h": 6.6, "door": [(4.3, 1.1, 2.4)], "S": [(4.3, 4.9, 1.2, 1.1)], "W": [], "front": False, "small": True},
+    {"w": (-2.2, -2.0, 2.2, 2.0), "h": 2.7, "z0": 3.9, "door": [], "S": [(-0.9, 1.4, 1.1, 1.0), (0.9, 1.4, 1.1, 1.0)], "W": [], "front": False, "feet": False, "small": True}]}
+HUT = {"wings": [{"w": (-2.2, -1.8, 2.2, 1.8), "h": 2.8, "door": [(-0.8, 1.0, 2.2)], "S": [(1.1, 1.5, 0.9, 0.8)], "W": [(0.0, 1.5, 1.0, 0.8)], "small": True, "front": False}]}
 ROUND = {"round": 4.6, "h": 3.0, "door": [(0.0, 1.2, 2.4)], "win": [-38, -142, 180]}          # windows by angle, degrees
 
 
@@ -102,6 +114,40 @@ def k_stilt(b):
     return 5.9, 5.5
 
 
+def k_court(b):
+    for i, c in enumerate((T.ALLOY2, T.OCHRE, T.ALLOY)):
+        _box(b, COURT["wings"][i], c, 81 + i)
+    b.box((0, -1.6, .03), (6.6, 5.4, .06), b.m("yard", (0.55, 0.47, 0.38)))
+    return 4.8, 8.0
+
+
+def k_barn(b):
+    s = BARN["wings"][0]
+    _box(b, s, T.ALLOY2, 85)
+    b.box((-2.0, -4.56, 2.1), (4.4, .1, 4.2), b.m("bigdoor", (0.36, 0.30, 0.25)))
+    for x in (-4.2, -3.1, -2.0, -0.9, 0.2):
+        b.box((x, -4.64, 2.1), (.12, .08, 4.2), b.m("doorrib", (0.25, 0.21, 0.18)))
+    return 6.6, 6.5
+
+
+def k_gate(b):
+    w = GATE["wings"]
+    _box(b, w[0], T.ALLOY2, 86)
+    _box(b, w[1], T.ALLOY2, 87)
+    _box(b, w[2], T.OCHRE, 88, w[2]["z0"])
+    wd = b.m("post", (0.40, 0.31, 0.22))
+    for y in (-1.9, -.6, .7, 1.9):
+        b.box((0, y, 3.8), (4.6, .24, .26), wd)
+    for x in (-1, 1):
+        b.line((x * 2.2, -1.9, 2.7), (x * 1.1, -1.9, 3.75), .1, wd)
+    return 7.6, 4.5
+
+
+def k_hut(b):
+    _box(b, HUT["wings"][0], T.OCHRE, 89)
+    return 3.3, 2.4
+
+
 def k_round(b):
     r, h = ROUND["round"], ROUND["h"]
     b.cyl((0, 0, .15), r + .15, .3, b.m("plinth", (0.30, 0.29, 0.27)), segs=40)
@@ -120,8 +166,11 @@ def k_round(b):
     return h + .9, 4.6
 
 
-SHAPE = {"bld_ell": ELL, "bld_tower": TOWER, "bld_long": LONG, "bld_step": STEP, "bld_stilt": STILT, "bld_round": ROUND}
+SHAPE = {"bld_ell": ELL, "bld_tower": TOWER, "bld_long": LONG, "bld_step": STEP, "bld_stilt": STILT, "bld_round": ROUND,
+         "bld_court": COURT, "bld_barn": BARN, "bld_gate": GATE, "bld_hut": HUT}
 T.KINDS.update({
     "bld_ell": (k_ell, ["building"], 14, 14), "bld_tower": (k_tower_house, ["building", "landmark"], 6.4, 6.4), "bld_long": (k_long, ["building"], 20, 7),
     "bld_step": (k_step, ["building"], 13, 10), "bld_stilt": (k_stilt, ["building"], 9.6, 10.4), "bld_round": (k_round, ["building"], 9.4, 9.4),
+    "bld_court": (k_court, ["building"], 16, 13), "bld_barn": (k_barn, ["building"], 14, 9), "bld_gate": (k_gate, ["building", "landmark"], 12.8, 5.2),
+    "bld_hut": (k_hut, ["building"], 4.4, 3.6),
 })

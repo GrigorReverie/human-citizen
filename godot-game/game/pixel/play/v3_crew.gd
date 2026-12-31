@@ -311,11 +311,11 @@ func _board_goal(n: String, nd: Node3D) -> Vector3:
 	if not main._parked:
 		return nd.global_position
 	var sl := float(SLOT.get(n, 0.0))
-	var foot: Vector3 = main._ship_at + main.sk.crew_foot + Vector3(0, 0, sl * (0.35 if main.sk.id == "brask" else 0.2))
+	var foot: Vector3 = main._ship_at + main.sk.crew_foot + Vector3(0, 0, sl * main.sk.crew_gap)
 	var place: Vector3 = main._ship_at + _hold_spot(n)
 	var here := Vector2(nd.global_position.x, nd.global_position.z)
 	var st := int(_boarding.get(n, 0))
-	if main.sk.id != "brask":
+	if not main.sk.big:
 		return _file_aboard(n, nd, st, foot, place)
 	if st == 0 and (here.distance_to(Vector2(foot.x, foot.z)) < 1.8 or main.in_ship(nd.global_position) != ""):
 		st = 1
@@ -364,7 +364,7 @@ func _file_aboard(n: String, nd: Node3D, st: int, foot: Vector3, place: Vector3)
 
 ## aboard a small ship on the ground with her roof off: they are there to see, on the jump seats along the far wall
 func _ride(n: String, c: Dictionary, delta: float) -> void:
-	if main.sk.id == "brask":
+	if main.sk.big:
 		return
 	var nd: Node3D = c["node"]
 	nd.visible = main._parked and main.walk_in != null and main.walk_in.is_inside("ship")
@@ -394,7 +394,7 @@ func disembark() -> String:
 	var k := 0
 	for n in flown.keys():
 		var nd := node_of(n)
-		var p: Vector3 = main._ship_at + (Vector3(-20.0 + k * 1.3, 0, 2.0 + (k % 2) * 1.4) if main.sk.id == "brask" else _hold_spot(n))
+		var p: Vector3 = main._ship_at + (Vector3(-20.0 + k * 1.3, 0, 2.0 + (k % 2) * 1.4) if main.sk.big else _hold_spot(n))
 		nd.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
 		nd.visible = true
 		order(n, "follow")
@@ -420,7 +420,7 @@ func left_outside() -> Array:
 
 
 func _ramp(n: String) -> Vector3:
-	var p: Vector3 = main._ship_at + main.sk.foot + Vector3(-1.0 if main.sk.id != "brask" else 3.0, 0, float(SLOT.get(n, 0.0)) * 1.4)
+	var p: Vector3 = main._ship_at + main.sk.foot + Vector3(main.sk.crew_out, 0, float(SLOT.get(n, 0.0)) * 1.4)
 	p.y = main.ground.height_at(p.x, p.z)
 	return p
 
@@ -710,7 +710,7 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 		fg = rg
 		idle = false                     # a job is no stroll: they ambled at 1 m/s to a pump while he stood waiting
 	var planned: bool = rg == null and cb != null and cb.plan_has(n)      # the plan map placed them: exactly there
-	var filing: bool = ord == "ship" and rg == null and fg == null and main.sk.id != "brask" and int(_boarding.get(n, 0)) > 0
+	var filing: bool = ord == "ship" and rg == null and fg == null and not main.sk.big and int(_boarding.get(n, 0)) > 0
 	if rg == null and not planned and not filing:
 		goal = _own_spot(n, goal)          # a job spot (the pump, a hurt man) stays put: the others make room
 	else:

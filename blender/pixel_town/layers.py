@@ -570,15 +570,16 @@ def desert_wall(b, k, s, rng):
             for i in range(4):
                 k.box("lattice", tone(POLE, 1.15), on(s, face, x - w / 4, .185, z + (i - 1.5) * h / 4), (w / 2, .04, .055), (0, 0, yaw))
     # glazed tiles round the way in
-    d = s["door"][s.get("main", 0)]
-    for q in (-1, 1):
-        for i in range(int((d[2] + .5) / .27)):
-            c = (("tile_t", TEAL), ("tile_o", OAT), ("tile_i", INDIGO))[(i + (q > 0)) % 3]
-            k.box(c[0], c[1], (d[0] + q * (d[1] / 2 + .3), y0 - .36, .16 + i * .27), (.24, .1, .24))
-    n = int((d[1] + .6) / .27)
-    for i in range(n + 1):
-        c = (("tile_t", TEAL), ("tile_o", OAT), ("tile_i", INDIGO))[i % 3]
-        k.box(c[0], c[1], (d[0] - (d[1] + .6) / 2 + i * (d[1] + .6) / n, y0 - .36, d[2] + .3), (.24, .1, .24))
+    if s["door"]:
+        d = s["door"][s.get("main", 0)]
+        for q in (-1, 1):
+            for i in range(int((d[2] + .5) / .27)):
+                c = (("tile_t", TEAL), ("tile_o", OAT), ("tile_i", INDIGO))[(i + (q > 0)) % 3]
+                k.box(c[0], c[1], (d[0] + q * (d[1] / 2 + .3), y0 - .36, .16 + i * .27), (.24, .1, .24))
+        n = int((d[1] + .6) / .27)
+        for i in range(n + 1):
+            c = (("tile_t", TEAL), ("tile_o", OAT), ("tile_i", INDIGO))[i % 3]
+            k.box(c[0], c[1], (d[0] - (d[1] + .6) / 2 + i * (d[1] + .6) / n, y0 - .36, d[2] + .3), (.24, .1, .24))
     if s.get("feet") is False:
         return
     # sand blown up against the walls, deepest in the west corner
@@ -855,7 +856,7 @@ def log_roof(b, k, s, rng):
             a = Vector((x, ym, z1))
             k.box("barge", tone(BOARD, 1.0), a + down * (sl / 2 - .3) + n0 * .1, (.14, sl + 1.0, .36), frame(A, down, n0))
     wall_tri(k, rng, x0 - .16, y0, y1, s["h"] - .05, z1 - .2)
-    cx = x1 - 2.6 if s["door"][s.get("main", 0)][0] < 0 else x0 + 2.6
+    cx = x1 - 2.6 if not s["door"] or s["door"][s.get("main", 0)][0] < 0 else x0 + 2.6
     stone_stack(k, rng, cx, ym - half * .2, z0, z1 + 1.1, 1.15)
 
 
@@ -1240,7 +1241,383 @@ def dune_roof(b, k, s, rng):
             k.box("soot", (0.20, 0.17, 0.16), (xm, y0 + .0, zb + r * .42), (.36, .1, .36), (0, math.pi / 4, 0))
 
 
+# ------------------------------------------------------------------ scrap: old hull plates and roofing sheets (salvage towns)
+PLATES = (("p_rust", (0.50, 0.30, 0.20)), ("p_teal", (0.30, 0.46, 0.45)), ("p_bare", (0.60, 0.58, 0.54)), ("p_cream", (0.70, 0.63, 0.49)),
+          ("p_red", (0.56, 0.24, 0.18)), ("p_dark", (0.33, 0.33, 0.35)), ("p_ochre", (0.68, 0.48, 0.22)))
+FRAME = (0.27, 0.25, 0.25)
+
+
+def plate(k, rng, c, w, h, rot, axis_out, ribs=True):
+    """one sheet, ribs down its length, a few bolts; c = middle, axis_out = the way it faces"""
+    key, rgb = PLATES[rng.choices(range(7), (5, 2, 3, 2, 1.2, 2, 1.4))[0]]
+    kk = rng.choice((.86, 1.0, 1.1))
+    key, rgb = "%s%d" % (key, int(kk * 10)), tone(rgb, kk)
+    k.box(key, rgb, c, (w, .05, h), rot)
+    m = Euler(rot).to_matrix()
+    if ribs:
+        n = max(2, int(w / .3))
+        for i in range(n):
+            p = Vector(c) + m @ Vector(((i + .5) / n * w - w / 2, 0, 0)) + axis_out * .045
+            k.box(key + "r", tone(rgb, 1.16), p, (.09, .07, h - .02), rot)
+    else:
+        for q in (-1, 1):
+            p = Vector(c) + m @ Vector((0, 0, q * (h / 2 - .1))) + axis_out * .04
+            k.box(key + "e", tone(rgb, .7), p, (w - .1, .05, .06), rot)
+
+
+def scrap_wall(b, k, s, rng):
+    for face in "SW":
+        a, e = span(s, face)
+        yaw = 0 if face == "S" else -math.pi / 2
+        o = Vector((0, -1, 0)) if face == "S" else Vector((-1, 0, 0))
+        cuts = {a - .12, e + .1}                   # sheets end where a door or a window does, so no hole is ever covered
+        for p, q, _, _ in openings(s, face):
+            cuts |= {max(a, p), min(e, q)}
+        cuts = sorted(cuts)
+        for p, q in zip(cuts, cuts[1:]):
+            n = max(1, round((q - p) / rng.uniform(1.1, 1.9)))
+            for i in range(n):
+                w = (q - p) / n
+                t = p + (i + .5) * w
+                for lo, hi in free_runs(s, face, t - w / 2 + .05, t + w / 2 - .05):
+                    z = lo
+                    while z < hi - .05:
+                        h = min(rng.uniform(1.3, 2.6), hi - z)
+                        if hi - z - h < .5:
+                            h = hi - z
+                        lap = .1 if n > 1 else 0
+                        plate(k, rng, on(s, face, t, .1 + rng.uniform(0, .07), z + h / 2), w + lap, h + (.08 if hi - z > h else 0),
+                              (0, rng.uniform(-.018, .018), yaw), o, rng.random() < .72)
+                        z += h
+        for t in (a - .05, e + .02):               # corner posts and a rail under the roof
+            k.box("frame", FRAME, on(s, face, t, .16, s["h"] / 2), (.2, .2, s["h"]), (0, 0, yaw))
+        k.box("frame", FRAME, on(s, face, (a + e) / 2, .2, s["h"] - .1), (e - a + .3, .12, .2), (0, 0, yaw))
+        for x, z, w, h in s[face]:                 # window frames of angle iron, a flap held up over it
+            for q in (-1, 1):
+                k.box("frame", FRAME, on(s, face, x + q * (w / 2 + .1), .2, z), (.12, .16, h + .2), (0, 0, yaw))
+            k.box("frame", FRAME, on(s, face, x, .22, z - h / 2 - .1), (w + .4, .2, .1), (0, 0, yaw))
+            if h > .7:
+                key, rgb = PLATES[rng.choice((1, 3, 4, 6))]
+                r = (-.75, 0, 0) if face == "S" else (0, .75, 0)
+                sz = (w + .3, .05, .75) if face == "S" else (.05, w + .3, .75)
+                k.box(key + "f", rgb, on(s, face, x, .46, z + h / 2 + .32), sz, r)
+        if s.get("feet") is not False:             # tyres, a leaning sheet and a drum along the foot
+            bad = [(p - .5, q + .5) for p, q, bo, _ in openings(s, face) if bo < .3]
+            for i in range(int((e - a) / 2.6)):
+                t = rng.uniform(a + .5, e - .5)
+                if any(p < t < q for p, q in bad):
+                    continue
+                kind = rng.random()
+                if kind < .4:
+                    for j in range(rng.choice((1, 2, 3))):
+                        k.rod("tyre", (0.16, 0.15, 0.15), on(s, face, t, .62, .24 * j), on(s, face, t, .62, .24 * j + .22), .36, .36, 12)
+                        k.rod("tyre_in", (0.09, 0.08, 0.08), on(s, face, t, .62, .24 * j + .2), on(s, face, t, .62, .24 * j + .225), .19, .19, 10)
+                elif kind < .7:
+                    key, rgb = PLATES[rng.choice((0, 1, 4))]
+                    k.rod(key + "d", rgb, on(s, face, t, .6, 0), on(s, face, t, .6, .88), .3, .3, 14)
+                    for zz in (.25, .62):
+                        k.rod(key + "b", tone(rgb, .7), on(s, face, t, .6, zz), on(s, face, t, .6, zz + .05), .32, .32, 14)
+                else:
+                    sz = (1.1, .05, 1.5) if face == "S" else (.05, 1.1, 1.5)
+                    r = (-.32, 0, 0) if face == "S" else (0, .32, 0)
+                    k.box("p_cream8", tone(PLATES[3][1], .86), on(s, face, t, .5, .72), sz, r)
+
+
+def scrap_roof(b, k, s, rng):
+    x0, y0, x1, y1 = s["w"]
+    L, D = x1 - x0, y1 - y0
+    if "gable" in s:
+        rz, ez, hx, hy = s["gable"]
+        ym = (y0 + y1) / 2
+        slopes = [(Vector((-hx, ym, rz + .1)), Vector((0, q * hy, ez - rz)), 2 * hx) for q in (-1, 1)]
+        top = rz
+    else:                                          # one slope, high at the back: rain and dust run off to the front
+        rise = min(1.5, D * .17)
+        slopes = [(Vector((x0 - .45, y1 + .35, s["h"] + .35 + rise)), Vector((0, -(D + 1.0), -rise)), L + .9)]
+        top = s["h"] + rise
+        n = 8
+        for i in range(n):                         # the wedge between wall and roof, seen from the west
+            y = y0 + (i + .5) * D / n
+            hh = .3 + rise * (y - y0) / D
+            plate(k, rng, (x0 - .1, y, s["h"] + hh / 2), D / n + .06, hh, (0, 0, -math.pi / 2), Vector((-1, 0, 0)))
+        k.box("shadow", (0.13, 0.11, 0.11), ((x0 + x1) / 2, y0 + .05, s["h"] + .16), (L - .2, .1, .3))
+    for p0, dn, W in slopes:
+        down = dn.normalized()
+        A = Vector((1, 0, 0))
+        n0 = A.cross(down)
+        n0 = n0 if n0.z > 0 else -n0
+        sl = dn.length
+        rows = max(1, round(sl / 2.6))
+        for r in range(rows):
+            t = 0.0
+            while t < W - .05:
+                w = min(rng.uniform(.95, 1.5), W - t)
+                key, rgb = PLATES[rng.choices(range(7), (6, 1.6, 4, 1.6, .7, 2, .5))[0]]
+                kk = rng.choice((.84, .96, 1.08))
+                key, rgb = "%s%d" % (key, int(kk * 10)), tone(rgb, kk)
+                a0, a1 = sl * r / rows - .06, sl * (r + 1) / rows + rng.uniform(.02, .16)
+                lift = .04 + .05 * (rows - r) + rng.uniform(0, .03)
+                f = lambda u, v, t=t, w=w, a0=a0, a1=a1, lift=lift: p0 + A * (t + w * 1.05 * u) + down * (a0 + (a1 - a0) * v) + n0 * (lift + .045 * (1 + math.cos(u * w / .19 * math.tau)))
+                k.grid(key, rgb, f, max(8, int(w / .19 * 4)), 1)
+                t += w
+        for r in range(rows + 1):                  # battens, and what holds the sheets down in a storm
+            if r and rng.random() < .8:
+                a = p0 + down * (sl * (r - .45) / rows) + n0 * .24
+                k.rod("frame", FRAME, a + A * .3, a + A * (W - .3), .05, n=6)
+        for i in range(int(W * sl / 16)):
+            q = p0 + A * rng.uniform(.8, W - .8) + down * rng.uniform(.8, sl - .7) + n0 * .2
+            if rng.random() < .6:
+                k.rod("tyre", (0.16, 0.15, 0.15), q, q + n0 * .2, .36, .36, 12)
+                k.rod("tyre_in", (0.09, 0.08, 0.08), q + n0 * .19, q + n0 * .21, .19, .19, 10)
+            else:
+                k.blob("stone%d" % (i % 2), STONE, q, (.5, .42, .34), i, .15, 7)
+    # a stove pipe with a hat, a bent aerial, a tank on a stand
+    px, py = x1 - 1.4, y1 - 1.3
+    for a, c in (((px, py, top - .4), (px, py, top + 1.3)),):
+        k.rod("pipe", (0.36, 0.34, 0.34), a, c, .15, n=9)
+        k.rod("pipe", (0.36, 0.34, 0.34), (px, py, top + 1.4), (px, py, top + 1.65), .32, .04, 9)
+        for zz in (.2, .8):
+            k.rod("pipe_r", (0.52, 0.30, 0.18), (px, py, top + zz), (px, py, top + zz + .08), .175, n=9)
+    if s.get("small") and s["h"] < 6:
+        return
+    ax = x0 + 1.2
+    k.rod("frame", FRAME, (ax, y1 - .8, s["h"]), (ax + .15, y1 - .8, top + 3.0), .045, n=6)
+    for i in range(4):
+        k.rod("wire", (0.62, 0.60, 0.56), (ax - .6 + .1 * i + .1, y1 - .8, top + 1.7 + i * .35), (ax + .7 - .1 * i + .1, y1 - .8, top + 1.74 + i * .35), .025, n=5)
+    if D > 5 and "gable" not in s:
+        tx, ty = x0 + L * .34, y1 - 1.6
+        for q in (-1, 1):
+            for w in (-1, 1):
+                k.rod("frame", FRAME, (tx + q * .62, ty + w * .5, top - .7), (tx + q * .62, ty + w * .5, top + .62), .06, n=6)
+        k.rod("p_teal10", PLATES[1][1], (tx - 1.0, ty, top + 1.15), (tx + 1.0, ty, top + 1.15), .58, n=16)
+        for q in (-.6, .6):
+            k.rod("p_teal7", tone(PLATES[1][1], .7), (tx + q - .04, ty, top + 1.15), (tx + q + .04, ty, top + 1.15), .61, n=16)
+        k.rod("pipe_r", (0.52, 0.30, 0.18), (tx + .9, ty - .3, top + .7), (tx + .9, y0 + 1.2, s["h"] + .75), .05, n=6)
+
+
+def scrap_front(b, k, s, rng):
+    """an awning made of one big hull panel, a string of lamps, crates to sit on, a painted sheet for a sign"""
+    y0 = s["w"][1]
+    d = s["door"][s.get("main", 0)]
+    big = d[1] > 3
+    x, wide, out, z = d[0], max(3.6, d[1] + 1.6), 2.3, 2.8 if not big else 3.7
+    if "porch" in s and s["porch"][2] > 1:
+        x = (s["porch"][0] + s["porch"][1]) / 2
+        wide = max(wide, s["porch"][1] - s["porch"][0] + .7)
+        out, z = s["porch"][2] + .8, s["porch"][3] + .25
+    x0, x1 = x - wide / 2, x + wide / 2
+    for q in (x0 + .1, x1 - .1):
+        k.rod("frame", FRAME, (q, y0 - out + .1, 0), (q + rng.uniform(-.06, .06), y0 - out + .1, z), .075, n=7)
+        k.rod("tyre", (0.16, 0.15, 0.15), (q, y0 - out + .1, 0), (q, y0 - out + .1, .2), .36, n=12)
+        k.rod("frame", FRAME, (q, y0 - out + .1, z - .05), (q, y0, z + .3), .05, n=6)
+    k.rod("frame", FRAME, (x0 - .2, y0 - out + .1, z), (x1 + .2, y0 - out + .1, z), .06, n=6)
+    t = x0 - .25
+    while t < x1 + .2:
+        w = min(rng.uniform(1.0, 1.6), x1 + .25 - t)
+        key, rgb = PLATES[rng.choice((1, 3, 4, 6, 0, 2))]
+        o = out + rng.uniform(.1, .45)
+        k.grid(key + "a", rgb, lambda u, v, t=t, w=w, o=o: Vector((t + w * 1.04 * u, y0 - o * v, z + .42 - .36 * v + .04 * (1 + math.cos(u * w / .19 * math.tau)))), max(8, int(w / .19 * 6)), 2)
+        t += w
+    n = 6                                          # lamps on a sagging wire
+    pts = [(x0 + (x1 - x0) * i / 12, y0 - out - .02, z - .12 - .28 * math.sin(i / 12 * math.pi)) for i in range(13)]
+    for a, c in zip(pts, pts[1:]):
+        k.rod("wire_d", (0.15, 0.14, 0.14), a, c, .02, n=4)
+    for i in range(1, n):
+        p = pts[i * 2]
+        b.box((p[0], p[1] - .02, p[2] - .1), (.13, .13, .15), b.m("lampglow", LANTERN), glow=True)
+    k.box("p_dark8", tone(PLATES[5][1], .86), (d[0], y0 - .06, .07), (d[1] + .6, 1.6, .1))
+    if not big:
+        k.box("crate", (0.46, 0.36, 0.25), (x1 - .5, y0 - .55, .3), (.62, .55, .6), (0, 0, .2))
+        k.box("crate_l", (0.55, 0.44, 0.31), (x1 - .5, y0 - .55, .62), (.68, .6, .05), (0, 0, .2))
+        key, rgb = PLATES[rng.choice((4, 6))]
+        k.box(key + "s", rgb, (x0 - .55, y0 - .3, 1.75), (1.0, .06, .62), (0, .06, 0)) if x0 - 1.2 > s["w"][0] and not any(p < x0 and q > x0 - 1.1 and bo < 2.1 and tp > 1.4 for p, q, bo, tp in openings(s, "S")) else None
+
+
+# ------------------------------------------------------------------ salt: sawn blocks from the flats, canvas against the glare
+SALT = (0.93, 0.86, 0.80)
+CRUST = (0.92, 0.88, 0.85)
+CANVAS = (0.78, 0.68, 0.52)
+BLEACH = (0.62, 0.55, 0.47)
+
+
+def salt_wall(b, k, s, rng):
+    """big sawn blocks in even courses, every one a little different: white, rose, grey; worn round at the foot"""
+    for face in "SW":
+        a, e = span(s, face)
+        yaw = 0 if face == "S" else math.pi / 2
+        n = max(1, round(s["h"] / .56))
+        dz = s["h"] / n
+        for j in range(n):
+            z = j * dz
+            t = a - .15 - (.55 if j % 2 else 0)
+            while t < e + .12:
+                w = 1.1 * rng.uniform(.92, 1.08)
+                p, q = max(t, a - .15), min(t + w, e + .1)
+                for c0, c1, bo, tp in openings(s, face):
+                    if bo < z + dz * .6 and tp > z + dz * .4:
+                        if c0 <= p and c1 >= q:
+                            q = p
+                        elif c0 < q and c1 >= q:
+                            q = c0
+                        elif c1 > p and c0 <= p:
+                            p = c1
+                        elif c0 > p and c1 < q:
+                            q = c0
+                if q - p > .1:
+                    rgb = rng.choices((SALT, (0.91, 0.74, 0.68), (0.80, 0.76, 0.75), (0.97, 0.93, 0.88)), (5, 1.6, 1.4, 2))[0]
+                    key, c = shades(rng, "salt%d" % int(rgb[1] * 100), rgb, (.88, .96, 1.0, 1.05))
+                    o = .08 + .1 * (1 - z / s["h"]) + rng.uniform(0, .035)
+                    k.box(key, c, on(s, face, (p + q) / 2, o - .1, z + dz / 2), (q - p - .045, .34, dz - .045), (0, 0, yaw), .012, rng)
+                t += w
+        for x, z, w, h in s[face]:                 # bleached timber round the windows, a canvas blind rolled over them
+            if z - h / 2 > 2.6 and h < .9:
+                continue
+            k.box("bleach", BLEACH, on(s, face, x, .22, z + h / 2 + .13), (w + .7, .3, .2), (0, 0, yaw))
+            k.box("bleach", BLEACH, on(s, face, x, .24, z - h / 2 - .12), (w + .5, .34, .12), (0, 0, yaw))
+            g = [on(s, face, x + q * (w / 2 + .12), o, zz) for q, o, zz in ((-1, .3, z + h / 2 + .12), (1, .3, z + h / 2 + .12), (1, .85, z + h * .12), (-1, .85, z + h * .12))]
+            cloth(k, "cl_canvas", CANVAS, *g, sag=.03, seed=x)
+            for q in (-1, 1):
+                k.rod("bleach", BLEACH, on(s, face, x + q * (w / 2 + .12), .1, z - h * .1), on(s, face, x + q * (w / 2 + .12), .85, z + h * .12), .03, n=5)
+        if s.get("feet") is False:
+            continue
+        op = [(p - .3, q + .3) for p, q, bo, _ in openings(s, face) if bo < .3]
+        for i in range(int((e - a) * 2.2)):        # crystals grown up the foot of the wall
+            t = rng.uniform(a - .3, e + .3)
+            if any(p < t < q for p, q in op):
+                continue
+            r = rng.uniform(.14, .42)
+            k.box("crust%d" % (i % 3), tone(CRUST, (.9, .98, 1.04)[i % 3]), on(s, face, t, .2 + rng.uniform(0, .35), r * .3), (r, r, r), (rng.random() * 3, rng.random() * 3, rng.random() * 3))
+
+
+def salt_roof(b, k, s, rng):
+    """a low salt parapet and over it a canvas roof on masts: the sun never reaches the flat roof below"""
+    x0, y0, x1, y1 = s["w"]
+    ym = (y0 + y1) / 2
+    H = s["h"] + .3 if "gable" not in s else s["gable"][0] + .1
+    if "gable" not in s:
+        for (ax, ay), (bx, by) in (((x0, y0), (x1, y0)), ((x0, y0), (x0, y1)), ((x0, y1), (x1, y1)), ((x1, y0), (x1, y1))):
+            L = math.hypot(bx - ax, by - ay)
+            n = int(L / .95)
+            for i in range(n):
+                f = (i + .5) / n
+                gap = i % 3 == 1
+                key, c = shades(rng, "salt78", SALT, (.9, .97, 1.03))
+                k.box(key, c, (ax + (bx - ax) * f, ay + (by - ay) * f, H + (.0 if gap else .08)), (L / n - .04 if by == ay else .4, .4 if by == ay else L / n - .04, .4 if gap else .56), (0, 0, 0), .015, rng)
+        k.grid("roof_s", tone(SALT, .86), lambda u, v: Vector((x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, H + .1)), 2, 2, False)
+    # masts along the middle, canvas falling from them to the edges in bays
+    L = x1 - x0
+    n = max(1, round(L / 4.4))
+    up, edge = H + (2.6 if not s.get("small") else 2.1), H + 1.0
+    if "gable" in s:
+        up, edge = H + .9, s["gable"][1] + .35
+    over = .75
+    xs = [x0 - over + (L + 2 * over) * i / n for i in range(n + 1)]
+    for i, x in enumerate(xs):
+        hx = min(max(x, x0 + .2), x1 - .2)
+        k.rod("bleach", BLEACH, (hx, ym, H - .1), (hx, ym, up + .5), .09, .06, 7)
+        for q in (-1, 1):
+            yy = ym + q * ((y1 - y0) / 2 + over)
+            k.rod("bleach", BLEACH, (hx, ym + q * ((y1 - y0) / 2 - .1), H - .2), (x, yy, edge + .05), .055, n=6)
+    for i in range(n):
+        a, e = xs[i], xs[i + 1]
+        key, c = [("cl_canvas", CANVAS), ("cl_canvas2", tone(CANVAS, 1.1)), ("cl_patch", (0.66, 0.47, 0.38))][(i * 2 + len(xs)) % 3 if n > 2 else i % 2]
+        for q in (-1, 1):
+            def f(u, v, a=a, e=e, q=q, i=i):
+                z = up + (edge - up) * v ** .82
+                bel = math.sin(u * math.pi)
+                z -= bel * (.42 * (1 - v) * .7 + .30 * v)
+                y = ym + q * ((y1 - y0) / 2 + over - .22 * bel * v) * v
+                return Vector((a + (e - a) * u, y, z + .04 * noise.noise(Vector((u * 4, v * 4, i * 3 + q)))))
+            k.grid(key, c, f, 14, 14)
+
+
+def salt_front(b, k, s, rng):
+    y0 = s["w"][1]
+    d = s["door"][s.get("main", 0)]
+    big = d[1] > 3
+    x, wide, out, z = d[0], max(3.8, d[1] + 1.6), 2.6, 2.75 if not big else 3.7
+    if "porch" in s and s["porch"][2] > 1:
+        x = (s["porch"][0] + s["porch"][1]) / 2
+        wide = max(wide, s["porch"][1] - s["porch"][0] + .7)
+        out, z = s["porch"][2] + 1.0, s["porch"][3] + .3
+    x0, x1 = x - wide / 2, x + wide / 2
+    cloth(k, "cl_patch", (0.66, 0.42, 0.34), (x0, y0 + .02, z + .5), (x1, y0 + .02, z + .5), (x1 + .2, y0 - out, z - .1), (x0 - .2, y0 - out, z - .05), .22, 3)
+    for q, xx in ((-1, x0 - .2), (1, x1 + .2)):
+        k.rod("bleach", BLEACH, (xx, y0 - out, 0), (xx, y0 - out, z), .08, .06, 7)
+        k.rod("rope", (0.55, 0.47, 0.36), (xx, y0 - out, z - .05), (xx + q * .5, y0 - out - 1.0, 0), .045, n=4)
+        k.blob("salt78_0", SALT, (xx, y0 - out, .14), (.6, .6, .42), xx, .12, 7)
+    lantern(b, k, x0 + .5, y0 - out + .25, z - .5)
+    k.box("bleach", BLEACH, (d[0], y0 - .55, .07), (d[1] + .8, 1.0, .12))
+    if big:
+        return
+    # cut blocks waiting to be sold, a rake
+    bx = x1 - .35
+    for i, (dx, dy, zz) in enumerate(((0, 0, .22), (.62, .05, .22), (.28, .03, .66))):
+        k.box("salt8%d" % i, tone(SALT, (1.05, .96, 1.1)[i]), (bx + dx - .3, y0 - .6 + dy, zz), (.56, .5, .42), (0, 0, .1 * i), .015, rng)
+    k.rod("bleach", BLEACH, (x0 + .35, y0 - .6, 0), (x0 + .25, y0 - .12, 2.0), .03, n=5)
+    k.box("bleach", BLEACH, (x0 + .25, y0 - .12, 2.0), (.6, .06, .1))
+
+
+def rw_scrap(b, k, s, rng):
+    r, h, a = s["round"], s["h"], -math.pi
+    while a < math.pi:
+        w = rng.uniform(.8, 1.3)
+        o = round_open(s, a + w / r / 2, w / 2 - .2)
+        for lo, hi in ({"d": ((2.5, h),), "w": ((0, 1.05), (2.25, h)), "": ((0, h),)}[o]):
+            plate(k, rng, ring(r, a + w / r / 2, (lo + hi) / 2, .1 + rng.uniform(0, .06)), w + .06, hi - lo, (0, 0, a + w / r / 2 + math.pi / 2), Vector(ring(1, a + w / r / 2, 0)))
+        a += w / r
+    round_windows(k, s, FRAME, "frame")
+    for z in (.5, h - .3):
+        for i in range(48):
+            p, q = i / 48 * math.tau, (i + 1) / 48 * math.tau
+            if z > 1 or not round_open(s, (p + q) / 2, .3) == "d":
+                k.rod("frame", FRAME, ring(r, p, z, .22), ring(r, q, z, .22), .05, n=5)
+
+
+def rr_scrap(b, k, s, rng):
+    r, h = s["round"] + .5, s["h"]
+    n = 22
+    for i in range(n):
+        key, rgb = PLATES[rng.choices(range(7), (6, 1.6, 4, 1.6, .7, 2, .5))[0]]
+        kk = rng.choice((.84, .96, 1.08))
+        lift = rng.uniform(0, .08)
+        def f(u, v, i=i, lift=lift):
+            a = (i + u * 1.06) / n * math.tau
+            rr = .5 + (r - .5 + lift * 2) * v
+            return Vector((math.cos(a) * rr, math.sin(a) * rr, h + 2.5 * (1 - v) + .05 + lift + .05 * abs(math.sin(u * math.pi * 3)) * v))
+        k.grid("%s%d" % (key, int(kk * 10)), tone(rgb, kk), f, 12, 3)
+    k.rod("pipe", (0.36, 0.34, 0.34), (0, 0, h + 2.3), (0, 0, h + 3.6), .4, .3, 12)
+    k.rod("pipe_r", (0.52, 0.30, 0.18), (0, 0, h + 3.7), (0, 0, h + 4.0), .62, .05, 12)
+    for i in range(5):
+        a = rng.random() * math.tau
+        q = Vector((math.cos(a) * r * .7, math.sin(a) * r * .7, h + .95))
+        k.rod("tyre", (0.16, 0.15, 0.15), q, q + Vector((0, 0, .2)), .36, .36, 12)
+
+
+def rw_salt(b, k, s, rng):
+    round_courses(k, s, rng, "salt78", SALT, (.9, 1.15), (.5, .56), .12, .04, (.88, .95, 1.0, 1.05))
+    round_windows(k, s, BLEACH, "bleach")
+
+
+def rr_salt(b, k, s, rng):
+    r, h = s["round"] + .9, s["h"]
+    n = 9
+    k.rod("bleach", BLEACH, (0, 0, h), (0, 0, h + 4.1), .11, .07, 8)
+    for i in range(n):
+        key, c = (("cl_canvas", CANVAS), ("cl_canvas2", tone(CANVAS, 1.1)), ("cl_patch", (0.66, 0.47, 0.38)))[i % 3]
+        def f(u, v, i=i):
+            a = (i + u) / n * math.tau
+            bel = math.sin(u * math.pi)
+            rr = .12 + (r - .3 * bel * v) * v
+            return Vector((math.cos(a) * rr, math.sin(a) * rr, h + 3.6 - 3.2 * v ** .72 - .22 * bel * v))
+        k.grid(key, c, f, 12, 16)
+        a = i / n * math.tau
+        k.rod("bleach", BLEACH, ring(s["round"], a, h - .1), ring(r, a, h + .42), .05, n=6)
+
+
 STYLES = {
+    "scrap": {"wall": scrap_wall, "roof": scrap_roof, "front": scrap_front},
+    "salt": {"wall": salt_wall, "roof": salt_roof, "front": salt_front},
     "log": {"wall": log_wall, "roof": log_roof, "front": forest_front},
     "stone": {"wall": stone_wall, "roof": stone_roof, "front": stone_front},
     "dune": {"wall": dune_wall, "roof": dune_roof, "front": desert_front},
@@ -1250,6 +1627,8 @@ STYLES = {
 ROUND_STYLES = {q: {"wall": globals()["rw_" + q], "roof": globals()["rr_" + q], "front": round_front(STYLES[q]["front"])} for q in STYLES}
 GRADS = {"clay": {"grad": (tone(CLAY, 1.1), 3.4)}, "sand": {"grad": (tone(SANDC, 1.06), .7)}}
 SLOTS = ("wall", "roof", "front")
+WEARS = {"scrap": dict(rust=.55, dust=.4, streak=.8, fade=.35, seed=5, splash=.5),
+         "salt": dict(rust=-1.5, dust=.3, streak=.45, fade=.5, seed=9, splash=.6, fade_rgb=(0.93, 0.86, 0.78), streak_rgb=(0.42, 0.33, 0.28), dust_rgb=(0.86, 0.72, 0.60))}
 
 
 def make(base, style, slots, sc, tmp, whole=False, top=True):
@@ -1261,6 +1640,7 @@ def make(base, style, slots, sc, tmp, whole=False, top=True):
     for m in list(bpy.data.materials):
         bpy.data.materials.remove(m)
     C.HGT[0] = T.RANGE
+    C.WEAR[0] = WEARS.get(style)
     b = T.B()
     h, _ = fn(b)
     under = list(b.root.children_recursive)

@@ -108,7 +108,7 @@ HGT = [1.0]                 # height the B channel spans (set per species before
 MATS = []
 
 
-SOFT = ("wood", "pallet", "spool", "drum", "cable", "sack", "tyre", "hose", "rag", "board", "plank", "net", "rope", "cloth", "slab", "wheel", "bed")     # these wear and gather dust but never rust
+SOFT = ("cl", "rope", "salt", "crust", "bleach", "food", "wick", "crate", "fish", "hide", "wood", "pallet", "spool", "drum", "cable", "sack", "tyre", "hose", "rag", "board", "plank", "net", "rope", "cloth", "slab", "wheel", "bed")     # these wear and gather dust but never rust
 WEAR = [None]        # set before making materials: dict(rust=0..1, dust=0..1, streak=0..1, fade=0..1, dust_rgb, rust_rgb), see worn()
 
 

@@ -10,8 +10,6 @@ extends Control
 ## Hidden while a ring or the device is open, while Ines flies her it stays (it shows what she is doing).
 ## YOU > Flight ring turns it off (link ring=0).
 
-const PIVOT := Vector3(0, 5, 0)     # ring centre on the ship (Version 2's Flight.PIVOT)
-const SHIP_R := 34.0                # m, ring radius round the 58 m Brask
 const MIN_RING_PT := 84.0          # smallest ring radius on screen (points): ticks and numbers stay readable
 
 var main: Node3D
@@ -140,7 +138,7 @@ func _vs() -> Vector2:
 func ring_r() -> float:
 	var vs := _vs()
 	var w_m: float = _cam().size * vs.x / maxf(vs.y, 1.0)
-	var r := clampf(w_m * 0.4, 8.0, SHIP_R if main.sk.id == "brask" else 15.0)
+	var r := clampf(w_m * 0.4, 8.0, main.sk.ring_r)
 	var px_per_m: float = vs.y / maxf(_cam().size, 0.01)
 	return maxf(r, minf(V3Style.pt(MIN_RING_PT) / px_per_m, w_m * 0.4))
 
@@ -156,7 +154,7 @@ func _front(p: Vector3, c: Vector3) -> bool:
 
 func centre() -> Vector3:
 	var core: FlightCore = main.core
-	return Vector3(core.pos.x, core.y - 1.0, core.pos.y) + (PIVOT if main.sk.id == "brask" else Vector3(0, 3.6, 0))
+	return Vector3(core.pos.x, core.y - 1.0, core.pos.y) + main.sk.pivot
 
 
 func _draw() -> void:

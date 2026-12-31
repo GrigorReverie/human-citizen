@@ -36,8 +36,8 @@ WATER = (0.20, 0.30, 0.33)
 
 class Skin:
     """how a place makes the parts that every item shares"""
-    POST = {"forest": L.LOG, "log": tone(L.LOG, 1.1), "stone": (0.40, 0.36, 0.32), "desert": L.POLE, "dune": tone(L.POLE, 1.15)}
-    CLOTH = {"forest": (0.44, 0.38, 0.27), "log": (0.50, 0.24, 0.20), "stone": (0.34, 0.38, 0.46), "desert": L.INDIGO, "dune": L.TEAL}
+    POST = {"forest": L.LOG, "log": tone(L.LOG, 1.1), "stone": (0.40, 0.36, 0.32), "desert": L.POLE, "dune": tone(L.POLE, 1.15), "scrap": tone(L.FRAME, 1.25), "salt": L.BLEACH}
+    CLOTH = {"forest": (0.44, 0.38, 0.27), "log": (0.50, 0.24, 0.20), "stone": (0.34, 0.38, 0.46), "desert": L.INDIGO, "dune": L.TEAL, "scrap": (0.70, 0.36, 0.16), "salt": (0.66, 0.42, 0.34)}
 
     def __init__(self, style, b, k, rng):
         self.s, self.b, self.k, self.rng = style, b, k, rng
@@ -72,8 +72,17 @@ class Skin:
                 t = x0 + (x1 - x0) * i / n
                 key, c = shades(q, "reed", L.REED, (.72, .86, .98, 1.1))
                 k.rod(key, c, V((t, ya, za)) - down * q.uniform(0, .12), V((t + q.uniform(-.04, .04), yb, zb)) + down * q.uniform(-.05, .22), .055, .045, 5)
+        elif self.s == "scrap":
+            t, W = 0.0, x1 - x0
+            while t < W - .05:
+                w = min(q.uniform(.8, 1.3), W - t)
+                key, c = L.PLATES[q.choices(range(7), (6, 2, 4, 2, 1, 2, 1))[0]]
+                o = q.uniform(0, .05)
+                f = lambda u, v, t=t, w=w, o=o: p0 + A * (t + w * 1.04 * u) + down * v * (sl + o * 3) + n0 * (.03 + o + .04 * (1 + math.cos(u * w / .19 * math.tau)))
+                k.grid(key, c, f, max(8, int(w / .19 * 4)), 1)
+                t += w
         else:
-            L.cloth(k, "cl_d", tone(self.cloth_rgb, 1.0), p0, p0 + A * (x1 - x0), V((x1, yb, zb)), V((x0, yb, zb)), .16, 3.0)
+            L.cloth(k, "cl_d", L.CANVAS if self.s == "salt" else tone(self.cloth_rgb, 1.0), p0, p0 + A * (x1 - x0), V((x1, yb, zb)), V((x0, yb, zb)), .16, 3.0)
         k.grid("under", tone(self.post_rgb, .7), lambda u, v: p0 + A * u * (x1 - x0) + down * v * sl - n0 * .03, 1, 1, False)
         for t in (0.0, 1.0):
             p = p0 + down * (sl * t) - n0 * .09
@@ -85,6 +94,24 @@ class Skin:
         if self.s in ("desert", "dune"):
             c = L.CLAY if self.s == "desert" else L.WHITE
             L.lathe(k, "curb", c, x, y, [(r + .12, 0), (r + .08, h * .5), (r + .05, h - .06), (r - .02, h + .03), (r - .13, h), (r - .16, h * .4)], 22, 1.0, .03)
+            return
+        if self.s == "scrap":                       # old tyres, filled with earth
+            for j in range(max(1, round(h / .24))):
+                n = max(1, int(math.tau * r / .75)) if r > .5 else 1
+                for i in range(n):
+                    a = (i + .5 * (j % 2)) / n * math.tau
+                    c = (x + math.cos(a) * r, y + math.sin(a) * r) if n > 1 else (x, y)
+                    k.rod("tyre", (0.17, 0.16, 0.16), (*c, j * .24), (*c, j * .24 + .23), .38, .36, 12)
+                    k.rod("tyre_in", (0.42, 0.31, 0.23), (*c, j * .24 + .2), (*c, j * .24 + .235), .2, .2, 10)
+            return
+        if self.s == "salt":
+            rows = max(1, round(h / .3))
+            for j in range(rows):
+                n = max(4, int(math.tau * r / .52))
+                for i in range(n):
+                    a = (i + .5 * (j % 2)) / n * math.tau
+                    key, c = shades(q, "salt", L.SALT, (.88, .96, 1.0, 1.06))
+                    k.box(key, c, (x + math.cos(a) * r, y + math.sin(a) * r, h * (j + .5) / rows), (.3, math.tau * r / n - .03, h / rows - .03), (0, 0, a), .015, q)
             return
         c0 = (0.46, 0.46, 0.43) if self.s != "stone" else (0.52, 0.52, 0.53)
         rows = max(1, int(h / .22))
@@ -110,6 +137,11 @@ class Skin:
                 else:
                     key, c = shades(q, "moss", L.MOSS, (.8, 1.0, 1.18))
                     k.blob(key, c, (px, py, .06), (.5, .4, .2), i, n=6)
+            elif self.s == "salt":
+                k.box("crust%d" % (i % 2), tone(L.CRUST, (.92, 1.03)[i % 2]), (px, py, .05), (.2, .2, .2), (q.random() * 3, q.random() * 3, q.random() * 3))
+            elif self.s == "scrap":
+                key, c = L.PLATES[q.choice((0, 1, 2, 5))]
+                k.box(key, c, (px, py, .06), (q.uniform(.2, .5), q.uniform(.12, .3), .05), (q.uniform(-.3, .3), q.uniform(-.3, .3), q.random() * 3))
             elif self.s == "stone":
                 key, c = shades(q, "rock", (0.52, 0.52, 0.53), (.76, .9, 1.0))
                 k.blob(key, c, (px, py, .08), (.4, .34, .26), i, n=6)
@@ -371,6 +403,27 @@ def fence(b, k, s, rng):
             s.post((x, 0, 0), (x, 0, 1.25), .07)
         k.rod("rope", ROPE, (-1.9, 0, 1.1), (0, 0, 1.0), .025, n=4)
         k.rod("rope", ROPE, (0, 0, 1.0), (1.9, 0, 1.1), .025, n=4)
+    elif s.s == "scrap":
+        t = -2.05
+        while t < 2.0:
+            w = min(rng.uniform(.6, 1.1), 2.05 - t)
+            h = rng.uniform(1.1, 1.65)
+            L.plate(k, rng, (t + w / 2, rng.uniform(-.03, .03), h / 2), w + .05, h, (0, rng.uniform(-.04, .04), 0), V((0, -1, 0)), rng.random() < .7)
+            t += w
+        for x in (-1.9, 0, 1.9):
+            s.post((x, .1, 0), (x, .1, 1.5), .06)
+        s.beam((-2.0, .1, 1.0), (2.0, .1, 1.0), .04)
+    elif s.s == "salt":
+        for j in range(2):
+            for i in range(5):
+                key, c = shades(rng, "salt", L.SALT, (.88, .96, 1.0, 1.06))
+                x = -1.64 + i * .82 + (.2 if j else 0)
+                if x < 1.9:
+                    k.box(key, c, (x, rng.uniform(-.03, .03), .2 + j * .4), (.78, .4, .37), (0, 0, 0), .02, rng)
+        for x in (-1.9, 0, 1.9):
+            s.post((x, 0, 0), (x, 0, 1.45), .055)
+        k.rod("rope", ROPE, (-1.9, 0, 1.3), (0, 0, 1.2), .025, n=4)
+        k.rod("rope", ROPE, (0, 0, 1.2), (1.9, 0, 1.3), .025, n=4)
     elif s.s == "stone":
         for j in range(3):
             for i in range(9):
@@ -465,7 +518,7 @@ def trough(b, k, s, rng):
         k.box("cut", tone(ENDS, .6), (0, 0, .71), (2.2, .52, .1))
         k.box("water", WATER, (0, 0, .755), (2.05, .42, .02))
     else:
-        key, c = ("curb", L.CLAY) if s.s == "desert" else ("curb", L.WHITE) if s.s == "dune" else ("rock1", (0.52, 0.52, 0.53))
+        key, c = ("curb", L.CLAY) if s.s == "desert" else ("curb", L.WHITE) if s.s == "dune" else ("salt1", L.SALT) if s.s == "salt" else ("p_teal", L.PLATES[1][1]) if s.s == "scrap" else ("rock1", (0.52, 0.52, 0.53))
         for y in (-.4, .4):
             k.box(key, c, (0, y, .32), (2.6, .2, .64), jag=.02, rng=rng)
         for x in (-1.2, 1.2):
@@ -479,7 +532,8 @@ def trough(b, k, s, rng):
 def baskets(b, k, s, rng):
     """what was gathered today: baskets of mushrooms, roots and herbs, a sack"""
     food = {"forest": ((0.72, 0.50, 0.34), (0.36, 0.46, 0.22)), "log": ((0.60, 0.20, 0.22), (0.76, 0.66, 0.42)), "stone": ((0.80, 0.70, 0.46), (0.44, 0.48, 0.34)),
-            "desert": ((0.78, 0.40, 0.22), (0.62, 0.30, 0.34)), "dune": ((0.82, 0.62, 0.28), (0.44, 0.52, 0.36))}[s.s]
+            "desert": ((0.78, 0.40, 0.22), (0.62, 0.30, 0.34)), "dune": ((0.82, 0.62, 0.28), (0.44, 0.52, 0.36)),
+            "scrap": ((0.56, 0.56, 0.54), (0.62, 0.36, 0.20)), "salt": ((0.93, 0.88, 0.84), (0.66, 0.40, 0.34))}[s.s]
     for i, (x, y, r) in enumerate(((-.5, .1, .34), (.3, .25, .3), (0.02, -.42, .27))):
         for j in range(4):
             key, c = shades(rng, "wick", (0.66, 0.52, 0.32), (.8, .95, 1.1))
@@ -492,20 +546,108 @@ def baskets(b, k, s, rng):
     return .8, .8
 
 
+def saltheaps(b, k, s, rng):
+    """salt raked into cones to drain, a barrow and a rake left between them"""
+    for i, (x, y, r) in enumerate(((-1.7, .5, 1.15), (.5, .9, 1.3), (1.9, -.6, .9), (-.5, -1.0, .8))):
+        h = r * .95
+        k.grid("salt%d" % (i % 2), tone(L.CRUST, (1.03, .96)[i % 2]), lambda u, v: V((x + math.cos(u * math.tau) * r * v * (1 + .06 * math.sin(u * 23 + i)), y + math.sin(u * math.tau) * r * v,
+               max(.012, h * (1 - v) ** 1.1))), 26, 8)
+        k.grid("wet", (0.66, 0.56, 0.52), lambda u, v: V((x + math.cos(u * math.tau) * (r + .22) * v, y + math.sin(u * math.tau) * (r + .18) * v, .008)), 20, 2)
+    k.box("bleach", L.BLEACH, (2.6, .9, .5), (1.1, .7, .08))
+    for q in (-1, 1):
+        k.box("bleach", tone(L.BLEACH, .9), (2.6, .9 + q * .36, .66), (1.1, .05, .3), (q * .2, 0, 0))
+        k.rod("post1", tone(L.BLEACH, .85), (2.1, .9 + q * .28, .45), (3.7, .9 + q * .3, .5), .035, n=5)
+    k.rod("tyre", (0.22, 0.20, 0.19), (2.0, .85, .3), (2.0, .95, .3), .3, n=14)
+    k.blob("salt1", tone(L.CRUST, 1.0), (2.6, .9, .68), (.9, .6, .5), 3, .1, 8)
+    k.rod("post1", tone(L.BLEACH, .85), (-.3, -.3, .5), (-2.2, -1.3, .05), .03, n=5)
+    k.box("post1", tone(L.BLEACH, .85), (-2.2, -1.3, .06), (.1, .8, .1), (0, 0, .5))
+    return 1.4, 2.8
+
+
+def saltpans(b, k, s, rng):
+    """three drying pans banked with salt, the brine in them at three ages: blue, rose, nearly white"""
+    tints = ((0.42, 0.56, 0.58), (0.74, 0.52, 0.50), (0.88, 0.80, 0.76))
+    for i, x in enumerate((-3.3, 0, 3.3)):
+        k.box("water%d" % i, tints[i], (x, 0, .07), (2.9, 4.2, .02))
+        for j in range(5 * i):
+            a, q = rng.uniform(-1.3, 1.3), rng.uniform(-1.9, 1.9)
+            k.blob("salt1", L.CRUST, (x + a, q, .08), (rng.uniform(.3, .8), rng.uniform(.2, .5), .04), j, .2, 8)
+    for x in (-4.95, -1.65, 1.65, 4.95):
+        L.tube(k, "salt0", tone(L.SALT, .97), [(x + rng.uniform(-.04, .04), -2.3 + i * .46, .08) for i in range(11)], lambda i: .2, 8, .8, .1, x)
+    for y in (-2.25, 2.25):
+        L.tube(k, "salt0", tone(L.SALT, .97), [(-4.95 + i * .55, y + rng.uniform(-.04, .04), .08) for i in range(19)], lambda i: .2, 8, .8, .1, y)
+    k.box("bleach", L.BLEACH, (-1.65, 0, .26), (.36, 3.2, .06))
+    for y in (-2.2, 2.0):
+        s.post((4.95, y, 0), (4.95, y, 1.3), .05)
+        k.box("cl_f", s.cloth(), (4.75, y, 1.15), (.36, .02, .24))
+    return 1.5, 5.2
+
+
+def scrapheap(b, k, s, rng):
+    """hull plates, pipes, tyres and an engine bell nobody has sorted yet"""
+    for i in range(46):
+        a, d = rng.uniform(0, math.tau), rng.random() ** .6
+        x, y = math.cos(a) * d * 2.5, math.sin(a) * d * 1.7
+        z = max(.08, 1.5 * (1 - d) ** .8 + rng.uniform(-.1, .1))
+        key, c = L.PLATES[rng.choices(range(7), (6, 2, 4, 2, 1.4, 4, 1.4))[0]]
+        rot = (rng.uniform(-.7, .7), rng.uniform(-.7, .7), rng.random() * 3)
+        if i % 3 == 0:
+            m = V((math.cos(rot[2]) * .8, math.sin(rot[2]) * .8, rng.uniform(-.2, .3)))
+            k.rod(key, c, V((x, y, z)) - m, V((x, y, z)) + m, rng.uniform(.05, .12), n=8)
+        else:
+            k.box(key, c, (x, y, z), (rng.uniform(.5, 1.3), rng.uniform(.3, .8), .06), rot)
+    k.grid("p_dark", L.PLATES[5][1], lambda u, v: V((1.1 + math.cos(u * math.tau) * (.3 + .45 * v), -.9 - .9 * v * .6, .75 + math.sin(u * math.tau) * (.3 + .45 * v) - .1 * v)), 18, 5)
+    for x, y, n in ((-2.4, -.9, 3), (2.5, .6, 2)):
+        for j in range(n):
+            k.rod("tyre", (0.17, 0.16, 0.16), (x, y, j * .24), (x, y, j * .24 + .23), .38, n=12)
+            k.rod("tyre_in", (0.09, 0.08, 0.08), (x, y, j * .24 + .2), (x, y, j * .24 + .235), .2, n=10)
+    s.feet(0, 0, 2.6, 7)
+    return 2.0, 2.8
+
+
+def cutter(b, k, s, rng):
+    """where hulls come apart: a gantry on rails holding half a wing, gas bottles, a bench"""
+    for x in (-2.6, 2.6):
+        for y in (-1.0, 1.0):
+            s.post((x, y, 0), (x, y * .35, 3.6), .09)
+        s.beam((x, -.6, 1.6), (x, .6, 1.6), .06)
+        k.box("rail", RUST, (x, 0, .08), (.16, 4.4, .12))
+    s.beam((-3.0, 0, 3.65), (3.0, 0, 3.65), .15)
+    k.box("mot", (0.70, 0.46, 0.18), (.4, 0, 3.4), (.7, .5, .45))
+    for x in (-.8, 1.5):
+        k.rod("iron", IRON, (.4, 0, 3.2), (x, 0, 2.2), .03, n=4)
+    for i in range(5):                                       # the wing: ribs showing where the skin is gone
+        x = -1.5 + i * .85
+        k.box("p_dark", L.PLATES[5][1], (x, 0, 1.75), (.07, .34 - i * .03, 1.0 - i * .1))
+    k.box("p_cream", L.PLATES[3][1], (-.2, -.2, 1.78), (1.9, .05, .9), (.04, 0, 0))
+    k.box("p_red", L.PLATES[4][1], (1.1, -.17, 1.72), (.7, .05, .74), (.04, 0, 0))
+    k.box("p_bare", L.PLATES[2][1], (-1.6, -1.6, .8), (1.5, .7, .08))
+    for x in (-2.2, -1.0):
+        s.post((x, -1.6, 0), (x, -1.6, .78), .05)
+    for i, c in enumerate(((0.20, 0.42, 0.30), (0.70, 0.56, 0.20))):
+        k.rod("bottle%d" % i, c, (1.4 + i * .34, -1.5, 0), (1.4 + i * .34, -1.5, 1.2), .14, n=10)
+        k.rod("iron", IRON, (1.4 + i * .34, -1.5, 1.2), (1.4 + i * .34, -1.5, 1.38), .05, n=6)
+    b.box((-1.3, -1.6, .9), (.16, .12, .1), b.m("emberglow", (1.0, .62, .25)), glow=True)
+    s.feet(.6, -1.2, .9, 5)
+    return 4.0, 3.2
+
+
 # name: (function, footprint width, depth, kind of thing, styles it makes sense in)
-ALL = ("forest", "log", "stone", "desert", "dune")
+ALL = ("forest", "log", "stone", "desert", "dune", "scrap", "salt")
 ITEMS = {
     "it_sawmill": (sawmill, 12.6, 7.2, "large", ("forest", "log")), "it_logstack": (logstack, 6.6, 4.4, "large", ("forest", "log")),
-    "it_planks": (planks, 5.2, 4.4, "large", ("forest", "log", "desert")), "it_derrick": (derrick, 6.6, 7.4, "large", ("forest", "log", "stone")),
+    "it_planks": (planks, 5.2, 4.4, "large", ("forest", "log", "desert")), "it_derrick": (derrick, 6.6, 7.4, "large", ("forest", "log", "stone", "scrap")),
     "it_well": (well, 3.2, 3.2, "large", ALL), "it_shelter": (shelter, 6.0, 5.0, "large", ALL), "it_gate": (gate, 1.6, 9.2, "large", ALL),
     "it_smokerack": (smokehouse, 4.2, 2.4, "large", ALL), "it_flagpole": (flagpole, 3.6, 1.4, "large", ALL),
     "it_fence": (fence, 4.2, .7, "small", ALL), "it_fence_y": (fence_y, .7, 4.2, "small", ALL), "it_chopblock": (chopblock, 2.4, 2.4, "small", ("forest", "log")),
     "it_lanternpost": (lanternpost, 1.8, .9, "small", ALL), "it_hides": (hides, 2.4, .8, "small", ("forest", "log", "stone")),
     "it_hives": (hives, 2.8, 1.6, "small", ("forest", "log", "desert")), "it_trough": (trough, 3.8, 1.6, "small", ALL), "it_baskets": (baskets, 2.4, 1.6, "small", ALL),
+    "it_saltheaps": (saltheaps, 6.4, 4.2, "large", ("salt",)), "it_saltpans": (saltpans, 10.4, 5.0, "large", ("salt",)),
+    "it_scrapheap": (scrapheap, 5.8, 4.2, "large", ("scrap",)), "it_cutter": (cutter, 6.4, 4.6, "large", ("scrap",)),
 }
 
 
-UNDER = ("it_sawmill", "it_shelter", "it_gate", "it_derrick", "it_flagpole", "it_lanternpost")      # you walk in under these: their solid parts are listed in the game's PlaceParts.WALLS
+UNDER = ("it_sawmill", "it_shelter", "it_gate", "it_derrick", "it_flagpole", "it_lanternpost", "it_cutter")      # you walk in under these: their solid parts are listed in the game's PlaceParts.WALLS
 
 
 def make(name, sc, tmp):
@@ -518,6 +660,8 @@ def make(name, sc, tmp):
         r = fn(b, k, Skin(style, b, k, rng), rng)
         k.done()
         return r
+    if style in L.WEARS:
+        T.WEARS[name] = L.WEARS[style]
     T.KINDS[name] = (go, ["walk_under"] if item in UNDER else [], fw, fd)
     c = T.build_one(name, sc, tmp)
     c.update(style=style, of=item, whole=False, real_h=c["h"], kind="prop", size=size)

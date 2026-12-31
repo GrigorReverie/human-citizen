@@ -62,7 +62,27 @@ var room := Rect2()                  # her cutaway's walls
 var enter := Rect2()                 # stepping in here opens it up
 var room_zoom := 0.6
 var lamps: Array = []
+# --- what used to be asked as "is she the Brask?": a ship answers for herself (12-31, so a new one needs no new code)
+var big := false                     # the crew stand in her hold unseen and walk in side by side; a small one files aboard, seat by seat, in sight
+var pack := ""                       # her pictures come in this pack of their own ("" = they are in the game)
+var handling := "light"              # which FlightCore profile she starts from
+var hover_top := 55.0                # m/s in hover (light ones)
+var top_acc := 8.5                   # how hard she pulls towards top speed, m/s2
+var top_turn := 0.5                  # how fast she turns there, rad/s
+var nimble := true                   # answers the stick at once
+var pics_line_up := true             # her parked and flying pictures match, so one can stand whole under the other
+var lands_open := true               # her ramp is down when she is set down without the landing steps
+var off_at := Vector3(-11.3, 0, 0)   # where he steps off after leaving his seat
+var ramp_top_y := 0.0                # height added to the ramp's top and middle when he is walked up it
+var ramp_mid_y := 0.0
+var round_tail := 9.5                # walking round her: how far out behind the tail
+var crew_gap := 0.2                  # m between two of the crew on the ramp
+var crew_out := -1.0                 # where they come down, from the ramp's foot
+var crew_near := 14.0                # this near the ramp they are "at the ship"
+var ring_r := 15.0                   # the flight ring, and the point it turns round
+var pivot := Vector3(0, 3.6, 0)
 # --- lights
+var nav_r := 3.0                     # reach of one navigation light
 var nav: Array = []                  # [spot, red (true) or green]
 var ramp_glow := Vector3(-6.8, 1.6, 0)
 var glow_r := 6.0
@@ -131,6 +151,24 @@ static func mule() -> ShipKind:
 static func brask() -> ShipKind:
 	var s := ShipKind.new()
 	s.id = "brask"
+	s.big = true
+	s.pack = "ship_brask"
+	s.handling = "brask"
+	s.top_acc = 5.6
+	s.top_turn = 0.34
+	s.nimble = false
+	s.pics_line_up = false
+	s.lands_open = false
+	s.off_at = Vector3(-31.5, 0.0, 4.5)
+	s.ramp_top_y = 2.4
+	s.ramp_mid_y = 1.3
+	s.round_tail = 30.0
+	s.crew_gap = 0.35
+	s.crew_out = 3.0
+	s.crew_near = 25.0
+	s.ring_r = 34.0
+	s.pivot = Vector3(0, 5, 0)
+	s.nav_r = 7.0
 	s.title = "Brask"
 	s.look = "Fifty-eight metres of tired Brask. She'll fly."
 	s.pic = "brask_landed"
@@ -175,7 +213,7 @@ static func brask() -> ShipKind:
 ## are her pictures loaded? The Brask's (all but her wreck) are a pack of their own on the phone (outfit_ship_brask,
 ## tools/pack_outfits.gd): the game pack is at its 30 MB limit and she stands aside for now
 func here() -> bool:
-	return id != "brask" or OutfitPack.fetch("ship_brask", "res://pixel/ships/brask_landed_col.png")
+	return pack == "" or OutfitPack.fetch(pack, "res://pixel/ships/%s_col.png" % pic)
 
 
 ## the picture for how far the ramp is shut and the pods are down (0..1 each)
@@ -228,9 +266,9 @@ func blocked(lx: float, lz: float) -> bool:
 
 ## how she handles
 func profile() -> FlightCore.Profile:
-	if id == "brask":
+	if handling == "brask":
 		return FlightCore.brask()
 	var p := FlightCore.light(title)
-	p.hover_top = 55.0
+	p.hover_top = hover_top
 	p.invert = true                   # the same nose stick he has flown V3 with
 	return p
