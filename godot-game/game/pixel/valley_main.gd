@@ -2994,7 +2994,8 @@ func _rook_go(wp) -> void:
 	_rook_wp_last = wp
 	rover.picking = false
 	rover.drive_to(wp)
-	rover._say("Rook: On our way to your marker, Captain.")
+	if rover.auto_to != null:
+		rover._say("Rook: On our way to your marker, Captain." + (" By road as far as it goes." if rover.by_road() else ""))
 
 
 func _rook_wp_tick() -> void:

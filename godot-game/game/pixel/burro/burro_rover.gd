@@ -743,6 +743,8 @@ func _process(delta: float) -> void:
 		want_steer = -st.x * STEER_MAX if absf(st.x) > 0.08 else 0.0
 	elif auto_to != null:
 		var here := Vector2(position.x, position.z)
+		if on_road() and _road["way"].s >= _road["way"].length - 3.0 or not on_road() and not _legs.is_empty() and here.distance_to(_leg_to) < 9.0:
+			_next_leg()
 		while _path.size() > 1 and here.distance_to(_path[0]) < 6.0:
 			_path.pop_front()
 			if long_trip and LC <= LC_FINE:
@@ -752,7 +754,7 @@ func _process(delta: float) -> void:
 				_path.pop_front()
 		if long_trip and LC > LC_FINE and here.distance_to(_mend_at) > 60.0 and main.ground.kinds_at(here.x, here.y).r > WOOD:
 			_mend_way(here)                    # in the trees on a long haul: pick the way through as they come into view
-		var to: Vector2 = _path[0] if _path.size() > 0 else auto_to
+		var to: Vector2 = _path[0] if _path.size() > 0 else _leg_to
 		var d := to - here
 		if here.distance_to(auto_to) < 5.0:
 			auto_to = null
@@ -760,6 +762,12 @@ func _process(delta: float) -> void:
 			_tries = 0
 			_back_t = 0.0
 			_say("Rook: Here we are.")
+		elif on_road() and _back_t <= 0.0:
+			cruise = _keep_road(here, delta)
+			want_steer = _road_steer
+			throttle = 0.8 if speed < cruise else 0.0
+			if speed > cruise + 0.3:
+				speed = move_toward(speed, cruise, BRAKE * 0.7 * delta)
 		else:
 			var fwd := Vector2(cos(heading), -sin(heading))
 			var ang := fwd.angle_to(d.normalized())
@@ -790,7 +798,12 @@ func _process(delta: float) -> void:
 				var v_ok := sqrt(2.0 * BRAKE * 0.5 * maxf(clear - 4.5, 0.0))      # he can stop before it
 				# tight turns slow: the sharper the turn ahead, the slower
 				cruise = clampf(minf(v_ok, VMAX * lerpf(1.0, 0.3, clampf(absf(aim) / 1.2, 0.0, 1.0))), 2.0, VMAX * 0.9)
-				cruise = minf(cruise, maxf(d.length() * 0.6, 3.0))
+				if _let_by(here, delta):
+					cruise = 0.0
+					want_steer = 0.0
+					speed = move_toward(speed, 0.0, BRAKE * 0.5 * delta)
+				elif _legs.is_empty() or _path.size() > 1:
+					cruise = minf(cruise, maxf(d.length() * 0.6, 3.0))
 				throttle = 0.8 if speed < cruise else 0.0
 				if speed > cruise + 0.5:
 					speed = move_toward(speed, cruise, BRAKE * delta)
@@ -840,9 +853,12 @@ func _process(delta: float) -> void:
 		if speed > cap_v:
 			speed = move_toward(speed, cap_v, BRAKE * 0.6 * delta)
 	# what's ahead: deep water, too steep, the parked ship or the wreck stop it
-	var ahead := position + fwd3 * signf(speed) * FRONT + fwd3 * speed * delta
+	var feel := FRONT
+	if auto_to != null and absf(speed) < 2.0:      # a careful driver between walls: up to a hand's breadth of her nose and tail
+		feel = (BODY_X.y if speed > 0.0 else -BODY_X.x) + 0.5
+	var ahead := position + fwd3 * signf(speed) * feel + fwd3 * speed * delta
 	var ka: Color = main.ground.kinds_at(ahead.x, ahead.z)
-	var steep: float = (main.ground.height_at(ahead.x, ahead.z) - main.ground.height_at(position.x, position.z)) / FRONT
+	var steep: float = (main.ground.height_at(ahead.x, ahead.z) - main.ground.height_at(position.x, position.z)) / feel
 	if absf(speed) > 0.01 and (ka.g * 2.0 > WADE_MAX or steep > CLIMB_MAX or _hits(ahead)):
 		if driving and directional and not lever_mode and _unstick_t <= 1.2:
 			if _unstick_t <= 0.0:
@@ -874,9 +890,15 @@ func _process(delta: float) -> void:
 					_tries = 0                 # legs are hundreds of metres out there: a new place is a new snag
 				_snag_at = sp
 				_mend_way(sp)
+			if on_road():
+				_off_and_on()
 			_tries += 1                       # one try per snag (it used to count every frame she sat against it)
 			if long_trip and _tries == 4:
-				_path = _plan_long(Vector2(position.x, position.z), auto_to)
+				_path = _plan_long(Vector2(position.x, position.z), _leg_to)
+				_back_t = 2.5
+			elif _tries > 8 and _patience > 0 and _traffic() != null and _traffic().busy(sp, 16.0):
+				_patience -= 1                 # hemmed in by a truck or two: they will sort themselves out
+				_tries = 4
 				_back_t = 2.5
 			elif _tries > 8:
 				auto_to = null
@@ -885,7 +907,7 @@ func _process(delta: float) -> void:
 			else:
 				_back_t = 2.5
 				if not long_trip and _tries % 3 == 0:
-					var np := _plan(Vector2(position.x, position.z), auto_to)
+					var np := _plan(Vector2(position.x, position.z), _leg_to)
 					if not np.is_empty():
 						_path = np            # a fresh look at the way from where she's got to
 	heading += speed * tan(steer) / WHEELBASE * delta
@@ -1604,14 +1626,24 @@ func _free(h: float) -> bool:
 	return true
 
 
-## Rook plans a way there on a 4 m grid (A*) round anything he can't drive through, then follows it
+## Rook plans a way there on a 4 m grid (A*) round anything he can't drive through, then follows it. Further off he takes
+## the roads as far as they help (Grigor 12-31: "I want him to prioritize using roads")
 func drive_to(goal: Vector2) -> void:
 	auto_to = goal
 	_tries = 0
 	_back_t = 0.0
+	_legs = []
+	_road = {}
 	var here := Vector2(position.x, position.z)
-	long_trip = here.distance_to(goal) > LONG_TRIP
-	_path = _plan_long(here, goal) if long_trip else _plan(here, goal)
+	_by_road_trip = true
+	_let_t = 0.0
+	_patience = 3
+	if here.distance_to(goal) > ROAD_TRIP and _by_road(here, goal):
+		_say(road_words())
+		return
+	_by_road_trip = false
+	_legs = []
+	_open_leg(here, goal)
 	if _path.is_empty():
 		auto_to = null
 		long_trip = false
@@ -1620,6 +1652,228 @@ func drive_to(goal: Vector2) -> void:
 		_say("Rook: Long haul. I'll keep to open ground.")
 	else:
 		_say("Rook: On our way.")
+
+
+func _open_leg(here: Vector2, goal: Vector2) -> void:
+	_road = {}
+	_leg_to = goal
+	long_trip = here.distance_to(goal) > LONG_TRIP
+	_path = _plan_long(here, goal) if long_trip else _plan(here, goal)
+	if _by_road_trip and not long_trip:
+		_path = _pulled(here, _path)
+
+
+## the grid's small steps out of it: straight on wherever nothing stands between, so he doesn't creep from cell to cell
+func _pulled(from: Vector2, p: Array) -> Array:
+	var out := []
+	var i := 0
+	while i < p.size():
+		var j := mini(i + 9, p.size() - 1)
+		while j > i:
+			var n := int(ceil(from.distance_to(p[j]) / 3.0))
+			var free := true
+			for k in range(1, n):
+				if not _passable(from.lerp(p[j], float(k) / n)):
+					free = false
+					break
+			if free:
+				break
+			j -= 1
+		out.append(p[j])
+		from = p[j]
+		i = j + 1
+	return out
+
+
+# ------------------------------------------------------------------ by road (RoadWay finds it, Traffic knows who else is there)
+const ROAD_TRIP := 160.0              # m: nearer than this he just drives there
+const ROAD_LANE := 0.9                # m right of the road's middle: her wheels fill it, so she only moves over for others
+const ROAD_OVER := 1.9                # and by how much
+var _legs: Array = []                 # what comes after this stretch: a Vector2 = over open ground to there, a Dictionary = a road (Traffic.guest)
+var _by_road_trip := false
+var _leg_to := Vector2.ZERO           # where this stretch over open ground ends
+var _road := {}                       # the road she is on now
+var _road_steer := 0.0
+var _road_free := [999.0, 99.0]
+var _road_lat := 0.0
+var _let_t := 0.0                     # s she has let others by before coming onto the road
+var _patience := 0                    # times he may still wait for the others to clear off before he gives up
+
+
+func on_road() -> bool:
+	return auto_to != null and not _road.is_empty()
+
+
+## on the road or on the way to it
+func by_road() -> bool:
+	return auto_to != null and (not _road.is_empty() or not _legs.is_empty())
+
+
+func road_words() -> String:
+	return "Rook: I'll take the road from here." if on_road() else "Rook: I'll get us to the road and follow it."
+
+
+func _traffic() -> Traffic:
+	return main.land.traffic if main.get("land") != null else null
+
+
+func _by_road(here: Vector2, goal: Vector2) -> bool:
+	if _traffic() == null:
+		return false
+	var shun := []
+	for n in 3:
+		var line := _traffic().way(here, goal, shun)
+		if line.is_empty():
+			return false
+		var r := _traffic().guest(line, ROAD_LANE, Vector2(BODY_X.y, NOSE_W), TOWN_V)
+		var way: FollowRoad = r["way"]
+		way.cruise = VMAX * 0.9
+		way.grip = 2.6
+		# getting off again has to work before he sets out, and no worse than it looked
+		if _bad_end(way.line[-1], goal):
+			shun.append(line[-1])
+			_legs = []
+			continue
+		way.s = way.nearest(here)
+		if way.at().distance_to(here) < 7.0:            # she stands on it already
+			_legs = [goal]
+			_take_road(r)
+			return true
+		way.s = 0.0
+		_legs = [r, goal]
+		var best := INF                                  # on where it takes her least, so she needn't turn round on it
+		var way_on := []
+		var on := way.at(0.0)
+		for m in [14.0, 32.0, 55.0]:
+			if m > 14.0 and (m > way.length * 0.4 or here.distance_to(way.at(m)) > LONG_TRIP):
+				break
+			_open_leg(here, way.at(m))
+			var cost: float = _over(here, _path) - m
+			if not _path.is_empty() and cost < best:
+				best = cost
+				way_on = _path
+				on = way.at(m)
+		_path = way_on
+		_leg_to = on
+		if _path.is_empty() or _over(here, _path) > here.distance_to(on) * 2.0 + 60.0:
+			shun.append(line[0])
+			continue
+		return true
+	_legs = []
+	return false
+
+
+func _bad_end(from: Vector2, goal: Vector2) -> bool:
+	var d := from.distance_to(goal)
+	if d < 12.0:
+		return false
+	var p := _plan_long(from, goal) if d > LONG_TRIP else _plan(from, goal)
+	return p.is_empty() or _over(from, p) > d * 2.0 + 60.0
+
+
+func _over(from: Vector2, p: Array) -> float:
+	var out := 0.0
+	for q in p:
+		out += from.distance_to(q)
+		from = q
+	return out
+
+
+func _take_road(r: Dictionary) -> void:
+	_road = r
+	_path = []
+	long_trip = false
+	_tries = 0
+	_look_t = 0.0
+	var here := Vector2(position.x, position.z)
+	if _road["way"].at().distance_to(here) > 12.0:
+		_road["way"].s = _road["way"].nearest(here)
+	_road["way"].track(here)
+	_road_lat = _road["way"].side
+
+
+func _next_leg() -> void:
+	var here := Vector2(position.x, position.z)
+	var l = _legs.pop_front()
+	_road = {}
+	if l == null:                              # (the goal lies on the road)
+		_open_leg(here, auto_to)
+	elif l is Dictionary:
+		_take_road(l)
+	else:
+		_open_leg(here, l)
+		if _path.is_empty():
+			_path = [l]
+
+
+## about to come onto the road: whoever is driving there goes first
+func _let_by(here: Vector2, delta: float) -> bool:
+	if _legs.is_empty() or not _legs[0] is Dictionary or _traffic() == null:
+		_let_t = 0.0
+		return false
+	var d := here.distance_to(_leg_to)
+	if d < 11.0 or d > 24.0 or _let_t > 12.0 or not _traffic().busy(_leg_to, 34.0):
+		return false
+	_let_t += delta
+	return true
+
+
+## something on the road she can't get past: round it over open ground and back on
+func _off_and_on() -> void:
+	var r := _road
+	var way: FollowRoad = r["way"]
+	way.aim = 0.0
+	way.held = 0.0
+	var was := way.s
+	for m in [45.0, 70.0, 100.0]:
+		if was + m > way.length - 5.0:
+			break
+		var p := way.at(was + m)
+		if _passable(p):
+			_open_leg(Vector2(position.x, position.z), p)
+			if not _path.is_empty():
+				way.s = was + m
+				_legs.push_front(r)
+				return
+	_next_leg()
+
+
+## one step along the road: how fast, and the wheels (_road_steer)
+func _keep_road(here: Vector2, delta: float) -> float:
+	var way: FollowRoad = _road["way"]
+	way.track(here)
+	way.speed = speed
+	_look_t -= delta
+	if _look_t <= 0.0:
+		_look_t = 0.12
+		_road_free = _traffic().drive_on(_road, ROAD_OVER) if _traffic() != null else [999.0, 99.0]
+		_leg_to = way.at(way.s + 15.0)
+		var m := clampf(absf(speed) * 0.9 + 5.0, 7.0, 18.0)
+		var t := way.ahead(m, _road_lat) - here
+		var h := atan2(-t.y, t.x)
+		var c := _clear(h, m)
+		_pick = [h, 99.0, 99.0, 99.0]
+		if c < m - 2.6 and float(_road_free[0]) > m + 6.0:      # not one of the others: something stands on the road
+			_pick = _best_way(h, m)
+	way.held = way.held + delta if absf(speed) < 0.3 and float(_road_free[0]) < 6.0 else 0.0
+	if way.held > 9.0:
+		_off_and_on()
+		return 0.0
+	_road_lat = move_toward(_road_lat, way.off(), delta * 1.7)
+	var to := way.ahead(clampf(absf(speed) * 0.9 + 5.0, 7.0, 18.0), _road_lat) - here
+	var want := atan2(-to.y, to.x)
+	var most := float(_road_free[1])
+	if float(_pick[2]) < 90.0:
+		want = float(_pick[0])
+		most = minf(most, maxf(2.0, sqrt(BRAKE * maxf(minf(float(_pick[1]), float(_pick[2])) - 4.5, 0.0))))
+	var turn := angle_difference(heading, want)
+	if absf(turn) > 1.25 and absf(speed) < 2.5 and _clear(heading, 9.0) < 7.0 and _clear(heading + PI, 8.0, 3.6) > 2.0:
+		_back_t = 2.2                          # facing the wrong way with no room to swing round: back and fill
+		_back_side = signf(turn)
+		return 0.0
+	_road_steer = clampf(turn * 1.8, -STEER_MAX, STEER_MAX)
+	most = minf(most, VMAX * lerpf(1.0, 0.25, clampf(absf(turn) / 1.2, 0.0, 1.0)))
+	return way.wish(maxf(0.0, float(_road_free[0]) - 1.0), most)
 
 
 ## a long trip (Grigor 12-22: "Rook drives to the spot I mark on the map, for the long voyages, on good paths, not

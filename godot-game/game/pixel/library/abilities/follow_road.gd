@@ -23,6 +23,44 @@ var aim := 0.0                        # and where it is going to be
 var pull := 1.4                       # m/s2 it gathers speed with
 var grip := 1.6                       # m/s2 it takes a bend with
 var _side_v := 0.0
+var ring := true                      # round and round; false = a line with two ends, for somebody who drives himself (track)
+
+
+## a line with two ends, `lane` m right of its middle, for a driver with wheels of his own: he asks track() where he is and
+## wish() how fast, and steers for ahead()
+static func along(line_: PackedVector2Array, lane: float, gates := []) -> FollowRoad:
+	var f := FollowRoad.new()
+	f.ring = false
+	var p := RoadPlan.even(line_, 6.0)
+	for n in 6:
+		var q := p.duplicate()
+		for i in range(1, p.size() - 1):
+			q[i] = p[i] * 0.5 + (p[i - 1] + p[i + 1]) * 0.25
+		p = q
+	f.line = RoadPlan.even(_side(p, gates, lane), EVEN)
+	f.length = (f.line.size() - 1) * f.line[0].distance_to(f.line[1])
+	return f
+
+
+## he is at p now: how far along that is, and how far beside
+func track(p: Vector2) -> void:
+	var best := s
+	var d := INF
+	for i in range(-6, 31):
+		var x := clampf(s + i, 0.0, length)
+		var e := at(x).distance_squared_to(p)
+		if e < d:
+			d = e
+			best = x
+	s = best
+	var h := heading()
+	side = (p - at()).dot(Vector2(sin(h), cos(h)))
+
+
+## the point `m` metres on, `off_` to the right of the lane
+func ahead(m: float, off_: float) -> Vector2:
+	var d := (at(s + m + 2.0) - at(s + m - 2.0)).normalized()
+	return at(s + m) + Vector2(-d.y, d.x) * off_
 
 
 ## places it calls at, in order, there and back again, with a road between each two. spec(id) = {w, e: the two ends of its
@@ -86,14 +124,14 @@ static func circuit(roads: Roads, ids: Array, spec: Callable) -> FollowRoad:
 	return f
 
 
-static func _side(line_: PackedVector2Array, gates := []) -> PackedVector2Array:
+static func _side(line_: PackedVector2Array, gates := [], lane := LANE) -> PackedVector2Array:
 	var p := RoadPlan.even(line_, EVEN)
 	var out := PackedVector2Array()
 	for i in p.size():
 		var d := (p[mini(i + 1, p.size() - 1)] - p[maxi(i - 1, 0)]).normalized()
-		var w := LANE
+		var w := lane
 		for g in gates:
-			w = minf(w, lerpf(0.2, LANE, smoothstep(4.0, 16.0, p[i].distance_to(g))))
+			w = minf(w, lerpf(0.2, lane, smoothstep(4.0, 16.0, p[i].distance_to(g))))
 		out.append(p[i] + Vector2(-d.y, d.x) * w)
 	return out
 
@@ -110,13 +148,19 @@ static func _turn(end: Vector2, u: Vector2) -> PackedVector2Array:
 
 
 func _i(at_s: float) -> float:
-	return fposmod(at_s, length) / length * (line.size() - 1)
+	return (fposmod(at_s, length) if ring else clampf(at_s, 0.0, length)) / length * (line.size() - 1)
 
 
 func at(at_s := NAN) -> Vector2:
 	var x := _i(s if is_nan(at_s) else at_s)
 	var i := int(x)
 	var n := line.size() - 1
+	if not ring:                          # past its ends it goes on as straight as it was
+		var over := (s if is_nan(at_s) else at_s)
+		if over < 0.0:
+			return line[0] + (line[0] - line[1]).normalized() * -over
+		if over > length:
+			return line[n] + (line[n] - line[n - 1]).normalized() * (over - length)
 	return line[i].lerp(line[mini(i + 1, n)], x - i)
 
 
@@ -159,6 +203,23 @@ func bend(ahead := 0.0) -> float:
 	return a.angle_to(b) / 6.0            # 1 / radius, + to the right
 
 
+## how fast it wants to go here: towns, bends, its next stop, what stands before it
+func wish(free := 999.0, most := 99.0) -> float:
+	var want := minf(cruise, most)
+	for q in slow:
+		if s > q[0] and s < q[1]:
+			want = minf(want, q[2])
+	want = minf(want, sqrt(grip / maxf(absf(bend(4.0)), 0.004)))
+	want = minf(want, sqrt(grip / maxf(absf(bend(14.0)), 0.004)) + 1.5)
+	var to_stop := INF
+	for q in stops:
+		if q[0] >= s - 0.01:
+			to_stop = minf(to_stop, q[0] - s)
+	want = minf(want, sqrt(2.0 * 1.2 * maxf(to_stop, 0.0)) + 0.25)
+	want = minf(want, sqrt(2.0 * 3.0 * maxf(free - 3.0, 0.0)))
+	return want
+
+
 ## one step of it. free = metres of clear road before it (only asked for when somebody is near), most = as fast as it dares
 func step(dt: float, free := 999.0, most := 99.0) -> void:
 	kerb = 0.0
@@ -180,18 +241,7 @@ func step(dt: float, free := 999.0, most := 99.0) -> void:
 		if back <= 0.0:
 			waiting = 4.0
 		return
-	var want := minf(cruise, most)
-	for q in slow:
-		if s > q[0] and s < q[1]:
-			want = minf(want, q[2])
-	want = minf(want, sqrt(grip / maxf(absf(bend(4.0)), 0.004)))
-	want = minf(want, sqrt(grip / maxf(absf(bend(14.0)), 0.004)) + 1.5)
-	var to_stop := INF
-	for q in stops:
-		if q[0] >= s - 0.01:
-			to_stop = minf(to_stop, q[0] - s)
-	want = minf(want, sqrt(2.0 * 1.2 * maxf(to_stop, 0.0)) + 0.25)
-	want = minf(want, sqrt(2.0 * 3.0 * maxf(free - 3.0, 0.0)))
+	var want := wish(free, most)
 	speed = move_toward(speed, want, (pull if want > speed else 5.0) * dt)
 	held = held + dt if free < 3.4 and speed < 0.1 else 0.0
 	var was := s

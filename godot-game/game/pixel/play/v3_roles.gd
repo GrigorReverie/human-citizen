@@ -555,6 +555,8 @@ func _rover(n: String, t: Dictionary, delta: float) -> void:
 			_drop(n)
 	elif t["stage"] == "drive":
 		t["dt"] = float(t.get("dt", 0.0)) + delta
+		if rv.by_road():
+			t["dt"] = 0.0                    # from further off he comes by road: that takes as long as it takes
 		if rv.auto_to != null and float(t["dt"]) > 25.0 and int(t["tries"]) < 4:
 			# going round in circles (a spot she can't settle on): pick again from where she is now
 			t["tries"] = int(t["tries"]) + 1

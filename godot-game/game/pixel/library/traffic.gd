@@ -92,6 +92,61 @@ func on_street(p: Vector2) -> bool:
 	return false
 
 
+# ------------------------------------------------------------------ somebody else on these roads (a squad mate with the rover)
+var _way: RoadWay
+
+
+## the stretch of road that helps on the way from a to b, [] = none does
+func way(a: Vector2, b: Vector2, shun: Array = []) -> PackedVector2Array:
+	if _way == null:
+		var towns := []
+		for e in ROUNDS:
+			for id in e[2]:
+				if not id in towns:
+					towns.append(id)
+		_way = RoadWay.new(roads, towns.map(func(id): return [_street(id)["w"], _street(id)["e"]]))
+	return _way.find(a, b, shun)
+
+
+## that stretch made ready to drive for something `half` long and wide: goes with drive_on()
+func guest(line: PackedVector2Array, lane: float, half: Vector2, town_v: float) -> Dictionary:
+	var f := FollowRoad.along(line, lane, [HALDEN["gate"]])
+	var inside := false
+	for i in f.line.size():
+		var at := i * f.length / (f.line.size() - 1)
+		var town := _in_town(f.line[i])
+		if town and not inside:
+			f.slow.append([at - 25.0, at, town_v])
+		if town:
+			f.slow[-1][1] = at
+		inside = town
+	return {"way": f, "half": half, "aims": [-2.4, -3.5, -4.5, -5.5]}
+
+
+## what a guest does about the others just now: over to the right for who comes towards him, past who is slower. Gives
+## [metres free before him, as fast as he dares]
+func drive_on(r: Dictionary, over: float) -> Array:
+	var way: FollowRoad = r["way"]
+	var who := _who(r)
+	var h := way.heading()
+	var f := Vector2(cos(h), -sin(h))
+	way.kerb = 0.0
+	for o in rounds:
+		if o["truck"] == null:
+			continue
+		var w: FollowRoad = o["way"]
+		var v := w.place() - way.at()
+		if v.length() < 150.0 and v.dot(f) > -8.0 and Vector2(cos(w.facing()), -sin(w.facing())).dot(f) < -0.3 and not o["broken"]:
+			way.kerb = over
+	_steer(r, who)
+	return [_room(r, who, way.off()), _care(r, who)]
+
+
+## one of them is within r of there
+func busy(p: Vector2, r: float) -> bool:
+	return rounds.any(func(o): return o["truck"] != null and not o["broken"] and o["way"].waiting <= 0.0 and o["way"].place().distance_to(p) < r)
+
+
 func round_of(id: String) -> Dictionary:
 	for r in rounds:
 		if r["id"] == id:
@@ -192,7 +247,7 @@ func _steer(r: Dictionary, who: Array) -> void:
 	var quick := way.cruise > 12.0
 	if slow > (way.cruise - 3.0 if quick else 0.3) or (slow <= 0.3 and way.held < 2.5 and free < 4.0 and way.speed < 0.5):
 		return
-	for a in [-1.0, -1.7, -2.4, -3.0]:
+	for a in r.get("aims", [-1.0, -1.7, -2.4, -3.0]):
 		if _room(r, who, a, -half.x - 2.0, true) > (45.0 if slow < 0.5 else 110.0):
 			way.aim = a
 			return
@@ -244,7 +299,7 @@ func _dir(way: FollowRoad, ahead: float) -> Vector2:
 
 
 func _half(r: Dictionary) -> Vector2:
-	return Truck.body_of(r["kind"])["half"]
+	return r["half"] if r.has("half") else Truck.body_of(r["kind"])["half"]
 
 
 ## slowly past people on foot beside the road
@@ -263,7 +318,7 @@ func _who(r: Dictionary) -> Array:
 	var c: Vector3 = main.captain.global_position
 	if main.captain.visible:
 		out.append([Vector2(c.x, c.z), 0.5, Vector2.ZERO])
-	if main.rover != null and is_instance_valid(main.rover):
+	if main.rover != null and is_instance_valid(main.rover) and not r.has("half"):
 		var b := Basis(Vector3.UP, main.rover.heading)
 		var rv: Vector3 = b * Vector3(float(main.rover.get("speed")) if main.rover.get("speed") != null else 0.0, 0, 0)
 		for x in [-1.8, 0.0, 1.8]:
