@@ -95,6 +95,18 @@ func _init() -> void:
 		var ln := _add(lpk, "res://pixel/looks/", func(f: String): return f.begins_with(a + "_")) + _add(lpk, "res://pixel/looks/top/", func(f: String): return tops.has(f))
 		lpk.flush()
 		print("OUTFITS PACKED ", a, " ", ln)
+	# what grows in each land of a planet (12-31, blender/pixel_lands): one pack a land, fetched as he comes near it
+	var lds: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/lands/lands.json"))
+	for a in lds["atlases"]:
+		var gpk := PCKPacker.new()
+		gpk.pck_start(out.path_join("outfit_%s.pck" % lds["atlases"][a]["pack"]))
+		var gt := {}
+		for q in lds["pieces"]:
+			if lds["pieces"][q]["atlas"] == a and lds["pieces"][q].get("top"):
+				gt[String(lds["pieces"][q]["top"]["img"]).get_file() + ".import"] = true
+		var gn := _add(gpk, "res://pixel/lands/", func(f: String): return f.begins_with(a + "_")) + _add(gpk, "res://pixel/lands/top/", func(f: String): return gt.has(f))
+		gpk.flush()
+		print("OUTFITS PACKED ", lds["atlases"][a]["pack"], " ", gn)
 	# generated caves (12-31, tools/pack_cave_gen.py): the rock at the mouth and the cutaway of one cave in one pack
 	var cvs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/caves/caves.json"))
 	for id in cvs["pieces"]:

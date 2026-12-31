@@ -38,6 +38,8 @@ func _process(_d) -> bool:
 		print("JUMP ", main.jump_to(ll))
 	if f == 40 and o.has("open"):
 		main.hud.device.open(o["open"])
+		if o.has("fog"):                                   # fog=0: the map as if he had seen it all
+			main.hud.device._mat.set_shader_parameter("fog", float(o["fog"]))
 	if f == 50 and o.has("globe"):
 		main.hud.device._to_globe()
 		main.hud.device.globe.zoom = float(o["globe"])
