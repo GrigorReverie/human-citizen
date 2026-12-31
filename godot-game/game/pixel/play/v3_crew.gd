@@ -90,6 +90,7 @@ const EVERYONE := ["Rook", "Kaia", "Mira", "Odile", "Sefu", "Ines", "Tomas"]
 var home := {}                 ## name -> the rover-style crew entry {node, cs, state, seat} while aboard the ship
 var _leaving := {}             ## name -> true: he sent them back to the ship; aboard, they leave the squad
 var _homed := false
+var posts := ShipPosts.new()  ## where they stand and walk aboard a ship with rooms (Grigor 12-31)
 
 
 func _make_home() -> void:
@@ -108,6 +109,8 @@ func _stow(n: String) -> void:
 	var c: Dictionary = home[n]
 	c["state"] = "aboard"
 	c["seat"] = -1
+	if posts.has(n):
+		return                           # in her already: they walk to their place from where they stand
 	var nd: Node3D = c["node"]
 	nd.visible = false
 	var p: Vector3 = main._ship_at + _hold_spot(n)
@@ -143,9 +146,10 @@ func join(n: String) -> String:
 		_say(n, "With you when we're down, Captain." if not main._parked else "Right behind you, Captain.")
 		return "%s comes with you." % n
 	var nd: Node3D = c["node"]
-	var p: Vector3 = main._ship_at + (Vector3(-20.0, 0, 2.0) if main.sk.big else _hold_spot(n))
-	nd.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
-	nd.visible = true
+	if not posts.has(n):                 # (in her rooms: they come from their place on their own feet)
+		var p: Vector3 = main._ship_at + (Vector3(-20.0, 0, 2.0) if main.sk.big else _hold_spot(n))
+		nd.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
+		nd.visible = true
 	order(n, "follow")
 	_say(n, {"Ines": "Stretching my legs. Lead on.", "Tomas": "She'll keep a while. Coming."}.get(n, "On my way, Captain."))
 	return "%s comes with you." % n
@@ -336,7 +340,7 @@ func _say(n: String, t: String) -> void:
 	var ppl = play.get("people")
 	if ppl != null:
 		ppl.log.append([n, t])
-		ppl.said.emit(node_of(n), n, t)
+		ppl.said.emit(node_of(n) if node_of(n) != null else home_node(n), n, t)
 
 
 ## Grigor NOTE 12-24 04:47Z: the squad matches his mode. When he switches RELAXED / SNEAK / COMBAT they all take it
@@ -432,6 +436,7 @@ func _board_goal(n: String, nd: Node3D) -> Vector3:
 	if st == 1 and here.distance_to(Vector2(place.x, place.z)) < 1.4:
 		flown[n] = true                # in her hold: aboard
 		nd.visible = false
+		posts.take(n, nd)              # (her rooms: they walk on from right here)
 		act[n] = "aboard the ship"
 		_boarding.erase(n)
 		return nd.global_position
@@ -500,6 +505,9 @@ func disembark() -> String:
 		return ""
 	var k := 0
 	for n in flown.keys():
+		if posts.has(n):
+			order(n, "follow")           # down the ramp from where they stand in her
+			continue
 		var nd := node_of(n)
 		var p: Vector3 = main._ship_at + (Vector3(-20.0 + k * 1.3, 0, 2.0 + (k % 2) * 1.4) if main.sk.big else _hold_spot(n))
 		nd.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
@@ -618,6 +626,9 @@ func _process(delta: float) -> void:
 	if not _homed:
 		_make_home()
 	_home_tick()
+	if posts.main == null:
+		posts.setup(main, self)
+	posts.tick(delta)
 	var cap: Node3D = main.captain
 	_match_mode()
 	if cap.visible:
@@ -676,6 +687,8 @@ func _process(delta: float) -> void:
 		var c: Dictionary = members()[n]
 		if c["state"] != "order":
 			orders.erase(n)          # the rover took them back (mount up, camp)
+			continue
+		if posts.step(n, c, delta):
 			continue
 		if flown.has(n):
 			_ride(n, c, delta)
@@ -801,6 +814,10 @@ func _step(n: String, c: Dictionary, delta: float) -> void:
 			goal = _board_goal(n, nd)
 			if flown.has(n):
 				return
+	# he is in her rooms: up her ramp after him (ShipPosts has them from its foot on)
+	var rgl: Variant = posts.ramp_goal(n) if ord in ["follow", "come", "keep", "ring"] else null
+	if rgl != null:
+		goal = rgl
 	# in a fight the squad works by its tactic (V3Combat.crew_goal: cover by him, attack, flank, suppress)
 	# HOLD (Grigor NOTE 12-26, always on offer) means hold in a fight too: they fight from where they stand
 	var fg: Variant = cb.crew_goal(n) if cb != null and ord != "ship" and (ord != "hold" or cb.plan_has(n)) and not (_own.has(n) and ord in ["goto", "station"]) else null
@@ -1216,6 +1233,7 @@ func markers() -> Array:
 		if rl != null and play.on("roles"):
 			items = rl.items_for(n) + items
 		out.append({"key": "crew_" + n, "pos": nd.global_position + Vector3(0, 2.0, 0), "icon": "person", "r": ORDER_R, "items": items, "node": nd, "name": n})
+	out.append_array(posts.markers())
 	return out
 
 
@@ -1266,6 +1284,9 @@ func press(id: String) -> String:
 				return "%s: %s." % ["Team" if p[1] == "all" else p[1], p[2]]
 	if p[0] == "crew_join" and p.size() == 2:      # crew_join:<name> | crew_join:team
 		return join_team() if p[1] == "team" else join(p[1])
+	if p[0] == "crew_word" and p.size() == 2:
+		posts.word(p[1])
+		return ""
 	if p[0] == "crew" and p.size() == 3:
 		if home.has(p[2]) and p[1] in ["follow", "come"]:
 			return join(p[2])
@@ -1627,7 +1648,7 @@ func roster() -> Array:
 		out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": doing}, n))
 	for n in EVERYONE:
 		if home.has(n):
-			out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": "aboard the ship"}, n))
+			out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": posts.doing(n) if posts.main != null else "aboard the ship"}, n))
 	return out
 
 

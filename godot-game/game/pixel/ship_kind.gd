@@ -57,6 +57,9 @@ var systems: Array = []
 var spots: Array = []                # what else he can use in her: seat, bunk, galley, locker
 var store := Vector3(-11.0, 1.0, 0)  # the ramp-foot spot jobs, stores and passengers use
 var round := Vector3(12.0, 14.0, 9.5)     # walking round her: tail x, tail corner x, side z
+## where each of the crew has their place aboard, by role: [storey, x, z, the way they face, how, in words], the first one is
+## where they mostly are. how = stand / work / rest / talk or sit:<seat height> (play/ship_posts.gd; ships with rooms only)
+var posts := {}
 var crew_at: Array = []              # where the squad waits in the hold
 var crew_foot := Vector3(-11.6, 0, 0)
 # --- her room, seen when he is inside
@@ -212,6 +215,15 @@ static func brask() -> ShipKind:
 	s.crew_out = -1.0
 	s.crew_near = 25.0
 	s.crew_at = [Vector3(-8.0, 0, 3.9), Vector3(-9.4, 0, 3.9), Vector3(-10.8, 0, 3.9), Vector3(-12.2, 0, 3.9), Vector3(-13.6, 0, 3.9), Vector3(-15.0, 0, 3.9), Vector3(-16.4, 0, 3.9)]
+	s.posts = {
+		"Pilot": [["up", 25.25, 0.85, Vector2(1, 0), "sit:6.0", "in the second seat on the flight deck"], ["up", 21.0, 3.0, Vector2(0, 1), "work", "at the flight deck's side console"]],
+		"Engineer": [["main", 9.0, -0.6, Vector2(0, 1), "work", "in the power room"], ["main", 12.1, 0.6, Vector2(1, 0), "work", "in life support"]],
+		"Medic": [["main", -2.2, 0.4, Vector2(0, 1), "work", "in the med bay"], ["main", 0.9, 2.6, Vector2(1, 0), "stand", "at the med bay's shelves"]],
+		"Loadmaster": [["main", -7.4, -4.4, Vector2(0, -1), "work", "in the cargo hold"], ["main", -2.6, -3.7, Vector2(0, -1), "stand", "in the stores"]],
+		"Field specialist": [["up", 0.1, 1.2, Vector2(-1, 0), "work", "in the grow room"], ["up", -1.6, -7.05, Vector2(0, -1), "work", "in the survey bay"]],
+		"Driver-mechanic": [["main", 3.6, 1.2, Vector2(1, 0), "work", "in the workshop"], ["main", 5.4, 3.2, Vector2(0, 1), "work", "at the fabricator"]],
+		"Surveyor": [["up", -8.2, -5.6, Vector2(1, 0), "work", "by the drone in the survey bay"], ["up", -6.8, 0.2, Vector2(0, 1), "stand", "in the galley"]],
+	}
 	# --- inside
 	s.decks = ShipDecks.from("res://pixel/ships/brask_inside.json", "brask")
 	var p: Array = s.decks.js["seats"]["pilot"]
