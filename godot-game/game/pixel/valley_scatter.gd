@@ -723,10 +723,13 @@ func _cave(Y: Callable) -> void:
 			below = false
 	var n: Node3D = p.end_chunk()
 	# its own copy of the atlas material (an instance uniform per piece batch ran the renderer out of slots)
-	p._need(str(p.piece("cav_rockfall")["atlas"]))
+	var fa := str(p.piece("cav_rockfall")["atlas"])
+	p._need(fa)
 	for c in n.get_children():
 		if c is MultiMeshInstance3D and (c as MultiMeshInstance3D).material_override is ShaderMaterial:
-			var mm := ((c as MultiMeshInstance3D).material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			if (c as MultiMeshInstance3D).material_override != p.mats[fa]:
+				continue                    # (its shadow card)
+			var mm := p.twin(fa)
 			mm.set_shader_parameter("inside", 1.0)
 			(c as MultiMeshInstance3D).material_override = mm
 
