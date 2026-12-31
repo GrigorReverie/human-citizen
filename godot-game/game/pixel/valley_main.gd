@@ -95,6 +95,7 @@ var _parked := true
 var _ship_at := Vector3.ZERO
 var _ship_key := "ship"          # the chunk her parked picture stands in
 var fleet := ShipFleet.new()     # more ships of his, standing about (pixel/ship_fleet.gd)
+var ship_ground := ShipGround.new(self)      # the land under them on a slope (pixel/ship_ground.gd)
 var _landing := false
 var _cloud_off := Vector2.ZERO
 var _sun_last := Vector3.ZERO
@@ -1685,6 +1686,7 @@ var _pods_goal := 0.0
 
 func _pose_tick(delta: float) -> void:
 	fleet.tick()
+	ship_ground.tick()
 	if _sk_wait != null and _parked and captain.visible and _auto.is_empty() and in_ship(captain.position) == "" and _sk_wait.here():
 		sk = _sk_wait
 		_sk_wait = null
@@ -2035,7 +2037,7 @@ func _ramp_edge(p: Vector3) -> bool:
 ## the ramp + hold floor height at (x, z), or NAN (PixelGround.overlay: the captain, the rover and every step rule
 ## walk on it like ground)
 func _ship_floor(x: float, z: float) -> float:
-	var h: float = _ship_at.y + sk.floor_at(x - _ship_at.x, z - _ship_at.z) if _parked else NAN
+	var h: float = _ship_at.y + sk.floor_at(x - _ship_at.x, z - _ship_at.z, ship_ground.low(sk)) if _parked else NAN
 	return h if not is_nan(h) or fleet.others.is_empty() else fleet.floor_at(x, z)
 
 
