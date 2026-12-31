@@ -2213,6 +2213,7 @@ func _process(delta: float) -> void:
 	_seat_tick(delta)
 	_rook_wp_tick()
 	if ctl:
+		_talk_walk_tick()
 		ctl.pre(delta)
 	if _parked:
 		if not _auto.is_empty():
@@ -4212,6 +4213,32 @@ func _captain_ring() -> Array:
 
 
 ## a tap on a raider turns him onto them (combat), a tap on a named person talks to them
+## a tap on someone too far to talk to: he walks over, then they talk. Another tap or a thumb on the stick calls it off
+var _talk_walk := ""
+var _talk_goal = null
+func _talk_walk_tick() -> void:
+	if _talk_walk == "":
+		return
+	var pr: Dictionary = _who_is(_talk_walk)
+	var n: Node3D = play.people.node_of(pr) if not pr.is_empty() else null
+	if n == null or not n.visible or not captain.visible or hud.stick_on or (ctl.goto != null and ctl.goto != _talk_goal):
+		_talk_walk = ""
+		return
+	var there: Vector3 = play.people.pos_of(pr)
+	if there.distance_to(captain.global_position) <= V3People.TALK_R:
+		var id := _talk_walk
+		_talk_walk = ""
+		ctl.goto = null
+		_stick = Vector2.ZERO
+		_play_press("talk:" + id)
+	elif ctl.goto == null:                    # he couldn't get there
+		_talk_walk = ""
+		hud.say(captain, "", "Too far to talk. Walk over first.", 2.5, "thought")
+	elif Vector2(there.x - _talk_goal.x, there.z - _talk_goal.z).length() > 1.5:
+		_talk_goal = Vector3(there.x, ground.height_at(there.x, there.z), there.z)      # they walk on: he follows
+		ctl.goto = _talk_goal
+
+
 func _tap_play(p: Vector2) -> bool:
 	var cam: Camera3D = rig.camera
 	var best := ""
@@ -4246,7 +4273,13 @@ func _tap_play(p: Vector2) -> bool:
 		return false
 	if best.begins_with("talk:"):
 		var pr2: Dictionary = _who_is(best.substr(5))
+		_talk_walk = ""
 		if play.people.pos_of(pr2).distance_to(captain.global_position) > V3People.TALK_R + 2.0:
+			var far: Node3D = play.people.node_of(pr2)
+			if ctl and ctl.taps_go() and ctl.goto_screen(cam.unproject_position(far.global_position)):
+				_talk_walk = String(pr2["id"])       # he walks over and talks (_talk_walk_tick)
+				_talk_goal = ctl.goto
+				return true
 			hud.say(captain, "", "Too far to talk. Walk over first.", 2.5, "thought")
 			return true
 	_play_press(best)

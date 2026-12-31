@@ -587,6 +587,7 @@ func _story(delta: float) -> void:
 			var talking: bool = not hud.convo.is_empty() or _talk_window()
 			if talking and _tip != "":
 				_say_tip("", "")
+				hud._toasts.clear()                 # sideways the window sits where the radio lines are
 			if near > 45.0 or (_step_t > 120.0 and not talking):
 				_next("free")
 				give("device")
@@ -604,6 +605,7 @@ func _story(delta: float) -> void:
 			if _picking:
 				if hud.stack_open:
 					_say_tip("", "")
+					hud._toasts.clear()             # the radio lines would cover the list's title
 				elif not _alone():
 					_picking = false
 					_step_t = 0.0
