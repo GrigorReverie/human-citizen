@@ -1,0 +1,188 @@
+class_name LandDress
+extends RefCounted
+## Sets out one 128 m square of the planet from LandKits (WideLand.dress hands it over). The same square always gets the
+## same things, also after the game's numbers have jumped (Planet.jump), and where two lands meet their plants mix the way
+## the colours of their ground do. Trees stand in the groves the ground and the far canopy draw too (Planet.grove).
+
+const BIG := 260                       # tries for trees and rocks, as in the valley
+const TINY := 900                      # and for what grows underfoot
+const BEACH := 3.2                     # metres above the sea that are beach
+const DRIFT := 32.0                    # the small plants of one kind keep company over this many metres (a share of 65536)
+
+var g: PixelGround
+var p: PixelPieces
+var roads_clear: Callable              # (x, z, room) -> bool: nothing else stands or runs there
+var late := {}                         # squares set out while a land's pictures were still on their way
+
+
+## the squares whose missing pictures have come: they are set out again
+func arrived() -> Array:
+	var out := []
+	for k in late:
+		if (late[k] as Array).all(func(a): return p.art_here(a)):
+			out.append(k)
+	for k in out:
+		late.erase(k)
+	return out
+
+
+func dress(key: Vector2i, small: bool) -> void:
+	var pl := g.planet
+	var ch := ValleyScatter.CH
+	var x0 := key.x * ch
+	var z0 := key.y * ch
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i(key.x + pl.origin.x / 128, key.y + pl.origin.y / 128, 77))
+	var ground := pl.sheet(x0, z0, ch)
+	var whole := g.planet_w(x0 + ch * 0.5, z0 + ch * 0.5) >= 1.0 and g.planet_w(x0, z0) >= 1.0 and g.planet_w(x0 + ch, z0 + ch) >= 1.0
+	var only := pl.only_land(x0, z0, ch)
+	var kits := {}
+	var missing := []
+	var here := {}
+	if only >= 0:
+		here[only] = true
+	else:
+		for j in 5:
+			for i in 5:
+				for r in [0.1, 0.4, 0.6, 0.9]:
+					here[pl.land_for(x0 + i * ch * 0.25, z0 + j * ch * 0.25, r)] = true
+	var sea := false
+	for j in ground.n:
+		for i in ground.n:
+			var k: int = j * ground.n + i
+			sea = sea or ground.lv[k] <= PlanetRecipe.SEA_Y and ground.v[k].x < PlanetRecipe.SEA_Y + 8.0
+	if sea:
+		here[PlanetRecipe.land_ix("coast")] = true
+	for l in here:
+		var id: String = PlanetRecipe.LANDS[l]["id"]
+		for a in LandKits.atlases(id, p.lib):
+			if not p.art_here(a):
+				missing.append(a)
+		kits[l] = LandKits.KITS[id]
+	if missing.is_empty():
+		late.erase(key)
+	else:
+		late[key] = missing
+	var coast: Dictionary = LandKits.KITS["coast"]
+	var stood: Array[Vector3] = []             # x, z, room of the big things
+	# single things to steer by: a stack, a great tree, a wreck of ribs in the sand
+	for i in 3:
+		var x := x0 + rng.randf() * ch
+		var z := z0 + rng.randf() * ch
+		var kit: Dictionary = kits.get(only if only >= 0 else pl.land_for(x, z, rng.randf()), {})
+		var roll := rng.randf()
+		var w := ground.at(x, z)
+		if kit.is_empty() or roll > float(kit["lone_n"]) / 3.0 or w.w > -0.3 or absf(w.y) + absf(w.z) > 0.30:
+			continue
+		_big(_pick(rng, kit["lone"]), x, z, w, rng, stood, 5.0, whole)
+	for i in BIG:
+		var x := x0 + rng.randf() * ch
+		var z := z0 + rng.randf() * ch
+		var roll := rng.randf()
+		var kit: Dictionary = kits.get(only if only >= 0 else pl.land_for(x, z, rng.randf()), {})
+		if kit.is_empty():
+			continue
+		var w := ground.at(x, z)
+		if w.w > float(kit.get("wade", -0.25)):
+			continue
+		if sea and _beach(w) and kit["shore"] != "":
+			if w.w > -1.0:
+				continue
+			if kit["shore"] != "palm" or w.w > -1.6:
+				if roll < 0.02:
+					_big("co_tiderock", x, z, w, rng, stood, 3.0, whole)
+				continue
+			kit = coast
+		var gv := pl.grove(x, z)
+		var slope := 1.0 - 1.0 / sqrt(1.0 + w.y * w.y + w.z * w.z)
+		var want := lerpf(float(kit["open"]), float(kit["tree"]), gv.x)
+		if roll < want and slope < 0.16:
+			_big(_pick(rng, kit["trees"]), x, z, w, rng, stood, float(kit["gap"]), whole)
+			continue
+		roll = rng.randf()
+		if slope > 0.13:
+			if roll < 0.13 and not (kit["steep"] as Array).is_empty():
+				_big(_pick(rng, kit["steep"]), x, z, w, rng, stood, 3.0, whole)
+		elif roll < float(kit["rock"]) * 2.4 * smoothstep(0.52, 0.80, gv.y):
+			_big(_pick(rng, kit["rocks"]), x, z, w, rng, stood, 2.4, whole)
+		elif kit.has("edge") and roll > 1.0 - float(kit["edge_n"]) * (1.0 - absf(gv.x * 2.0 - 1.0)) * 2.0:
+			_big(_pick(rng, kit["edge"]), x, z, w, rng, stood, 2.2, whole)
+	if not small:
+		return
+	for i in TINY:
+		var x := x0 + rng.randf() * ch
+		var z := z0 + rng.randf() * ch
+		var roll := rng.randf()
+		var deal := rng.randf()
+		if roll > 0.5:
+			continue
+		var kit: Dictionary = kits.get(only if only >= 0 else pl.land_for(x, z, rng.randf()), {})
+		if kit.is_empty():
+			continue
+		var w := ground.at(x, z)
+		if sea and _beach(w) and kit["shore"] != "":
+			kit = coast
+		if w.w > -1.1 and kit.has("wet"):
+			if roll < float(kit["wet_n"]):
+				var fits: Array = (kit["wet"] as Array).filter(func(e): return w.w > e[2] and w.w < e[3])
+				if not fits.is_empty():
+					_small(_pick(rng, fits), x, z, w, rng, whole)
+					continue
+		if w.w > -0.12 or w.y * w.y + w.z * w.z > 0.36:
+			continue
+		var gv := pl.grove(x, z)
+		var table: Array = kit["small"]
+		var dens: float = kit["small_n"]
+		if kit.has("under") and deal < gv.x:
+			table = kit["under"]
+			dens = kit["under_n"]
+		if kit.has("tufts"):                  # (thinly grown lands: their plants stand together, the rest is bare)
+			dens *= lerpf(1.0, 3.2 * smoothstep(0.45, 0.85, gv.y), kit["tufts"])
+		if roll > dens or table.is_empty():
+			continue
+		var id := _pick(rng, table)
+		if deal > 0.45:                       # most of them keep to the kind that grows in this patch
+			var r2 := RandomNumberGenerator.new()
+			r2.seed = hash(Vector3i(posmod(floori(x / DRIFT), 2048), posmod(floori(z / DRIFT), 2048), table.size()))
+			id = _pick(r2, table)
+		_small(id, x, z, w, rng, whole)
+
+
+## dry ground just above the sea
+static func _beach(w: Vector4) -> bool:
+	return w.w <= 0.0 and w.w > -BEACH and w.x + w.w < PlanetRecipe.SEA_Y + 0.01
+
+
+func _big(id: String, x: float, z: float, w: Vector4, rng: RandomNumberGenerator, stood: Array[Vector3], gap: float, whole: bool) -> void:
+	var k := rng.randf_range(0.8, 1.2)
+	var flip := rng.randf() < 0.5
+	if id == "" or not p.has(id):
+		return
+	var room := maxf(gap, float(p.piece(id)["footprint_r"]) * 1.6 + 1.0)
+	for q in stood:
+		var d := maxf(room, q.z) if gap > 3.0 else room * 0.5 + q.z * 0.4
+		if (q.x - x) * (q.x - x) + (q.y - z) * (q.y - z) < d * d:
+			return
+	if not roads_clear.call(x, z, 5.0):
+		return
+	stood.append(Vector3(x, z, room))
+	p.add(id, Vector3(x, w.x if whole else g.height_at(x, z), z), k, flip)
+
+
+func _small(id: String, x: float, z: float, w: Vector4, rng: RandomNumberGenerator, whole: bool) -> void:
+	var k := rng.randf_range(0.75, 1.2)
+	var flip := rng.randf() < 0.5
+	if id != "" and p.has(id) and roads_clear.call(x, z, -4.0):
+		p.add(id, Vector3(x, w.x if whole else g.height_at(x, z), z), k, flip)
+
+
+static func _pick(rng: RandomNumberGenerator, table: Array) -> String:
+	var tot := 0.0
+	for e in table:
+		tot += e[1]
+	var r := rng.randf() * tot
+	for e in table:
+		r -= e[1]
+		if r <= 0.0:
+			return e[0]
+	return table[0][0] if not table.is_empty() else ""

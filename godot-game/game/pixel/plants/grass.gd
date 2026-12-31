@@ -65,7 +65,7 @@ func setup(lib: Dictionary) -> void:
 	for i in MOST:
 		multimesh.set_instance_transform(i, Transform3D.IDENTITY)      # (blank ones have no size, and the engine leaves them out)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3(-20000, -500, -20000), Vector3(40000, 3000, 40000))
+	custom_aabb = AABB(Vector3(-150000, -500, -150000), Vector3(300000, 3000, 300000))
 
 
 func _card(rows: int) -> Mesh:
@@ -83,7 +83,7 @@ func _card(rows: int) -> Mesh:
 
 ## focus = the ground point in the middle of the picture, view = metres of screen height, aspect = width / height
 func follow(focus: Vector2, view: float, aspect: float, busy: bool) -> void:
-	var near := _any_near_old(focus, view) if pop_old else _any_near(focus, view, aspect)
+	var near := _any_near_old(focus, view) if pop_old else (_any_near(focus, view, aspect) or _any_out(focus, view, aspect))
 	if near:
 		_seen_t = 0.0
 	var show := 0.0
@@ -187,6 +187,20 @@ func _any_near(f: Vector2, view: float, aspect: float) -> bool:
 	return false
 
 
+## the planet's grassy lands (Planet.feel): is any of them in the picture or close to it?
+var planet: Planet = null
+func _any_out(f: Vector2, view: float, aspect: float) -> bool:
+	if planet == null:
+		return false
+	var r := (Vector2(view * aspect + 6.0, view / 0.5736 + 24.0) * 0.5).length() + 64.0
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			var q := f + Vector2(i, j) * r
+			if Planet.weight(q.x, q.y) > 0.4 and planet.feel(q.x, q.y).x > 0.05:
+				return true
+	return false
+
+
 func _any_near_old(f: Vector2, view: float) -> bool:
 	var r := int(ceil(view * 0.95 / 4.0))
 	var c := Vector2i(((f - Vector2(ValleyMap.X0, ValleyMap.Z0)) / 4.0).floor())
@@ -200,6 +214,8 @@ func _any_near_old(f: Vector2, view: float) -> bool:
 
 ## how tall and thick the grass is here (0 none .. 1 up to the waist)
 func tall_at(p: Vector2) -> float:
+	if planet != null and Planet.weight(p.x, p.y) > 0.5:
+		return planet.grass_at(p.x, p.y)
 	if p.x < ValleyMap.X0 + 4.0 or p.y < ValleyMap.Z0 + 4.0 or p.x > ValleyMap.X0 + ValleyMap.W - 8.0 or p.y > ValleyMap.Z0 + ValleyMap.D - 8.0:
 		return 0.0
 	var t := (p - Vector2(ValleyMap.X0, ValleyMap.Z0)) / 4.0 - Vector2(0.5, 0.5)

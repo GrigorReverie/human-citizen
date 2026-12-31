@@ -226,6 +226,7 @@ func _ready() -> void:
 		grass = LongGrass.new()
 		add_child(grass)
 		grass.setup(pieces.lib)
+		grass.planet = ground.planet
 		grass.pop_old = opts.get("grasspop", "0") == "1"
 	cs = CaptainSprite.new()
 	captain.add_child(cs)
@@ -317,6 +318,7 @@ func _ready() -> void:
 	if grass != null:
 		_pieces_mats.append(grass.mat)
 		grass.mat.set_shader_parameter("hmap", ground.tex_h)
+		grass.mat.set_shader_parameter("kmap", ground.tex_k)
 	hour = float(opts.get("t", "19.2"))
 	time_run = opts.get("time_run", "1") != "0"
 	_make_fx()
@@ -514,7 +516,7 @@ func _stream() -> void:
 	var reach0 := clampf(view * 1.4, 110.0, 900.0)
 	RenderingServer.global_shader_parameter_set("px_lod", Vector4(cano, view, art_m if opts.get("specks", "1") != "0" else 0.0,
 			reach0 if opts.get("fband", "1") != "0" else 0.0))
-	for fa in ["forest", "trees"]:
+	for fa in ["forest", "trees", "land_forest", "land_jungle", "land_wetland"]:
 		if pieces.mats.has(fa):
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("lod_tree", 1.0)
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("tree_true", 0.0 if opts.get("tlight", "1") == "0" else 1.0)

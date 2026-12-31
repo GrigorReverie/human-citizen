@@ -101,7 +101,8 @@ const CLASS := {
 ## is their TRUE outline from the baked top-down height picture (the same one their shadow uses), cut into small
 ## round pieces, so a long fallen trunk is solid along its whole length and you can crouch anywhere behind it.
 const LONG := ["mossy_log", "fn_fallen", "geo_petrlog", "crk_drift", "wd_logpile", "for_woodpile", "wreck_wing",
-	"inf_pipeline", "pen_railstack", "fn_rootarch", "ruin_wall", "wreck_plates", "sf_sled", "sec_sandbags", "sec_barrier"]
+	"inf_pipeline", "pen_railstack", "fn_rootarch", "ruin_wall", "wreck_plates", "sf_sled", "sec_sandbags", "sec_barrier",
+	"fo_windfall", "ju_log", "co_drift", "dn_ribs"]
 const WALKABLE := ["ground", "walk", "crossing", "walk_under", "trail"]
 const NO_BODY_KINDS := ["building", "layer", "landmark", "ship", "ground", "tree", "plant"]
 const PART := 0.7                   # metres between the round pieces a true outline is cut into
@@ -209,18 +210,22 @@ func _add(pcs, k) -> void:
 		var d: Dictionary = pcs.piece(id)
 		var p3: Vector3 = o[1]
 		var sc: float = o[2]
-		if (not CLASS.has(id) or LONG.has(id)) and _add_body(id, d, p3, sc, mms.get(o[3]), int(o[4]), k, mine):
+		# (the lands' pieces say themselves what they are: "body" = the same three as in CLASS)
+		var own: Array = d["body"] if d.get("body") is Array else CLASS.get(id, [])
+		if d.has("body") and own.is_empty():
 			continue
-		if not CLASS.has(id):
+		if (own.is_empty() or LONG.has(id)) and _add_body(id, d, p3, sc, mms.get(o[3]), int(o[4]), k, mine):
 			continue
-		var cl: Array = CLASS[id]
+		if own.is_empty():
+			continue
+		var cl: Array = own
 		var r: float = float(cl[1])
 		r = -r if r < 0.0 else r * float(d.get("footprint_r", 1.0)) * sc
 		if cl[0] != "rock":
 			r *= clampf(sc, 0.8, 1.2)
 		var c := cell_of(p3.x, p3.z)
 		var e := {"id": id, "cls": cl[0], "pos": Vector2(p3.x, p3.z), "y": p3.y, "r": r, "h": float(cl[2]) * sc,
-			"hide": float(HIDE.get(id, 0.0)), "mmi": mms.get(o[3]), "idx": o[4], "fkey": "%s@%d,%d" % [id, roundi(p3.x * 10.0), roundi(p3.z * 10.0)],
+			"hide": float(HIDE.get(id, d.get("hide", 0.0))), "mmi": mms.get(o[3]), "idx": o[4], "fkey": "%s@%d,%d" % [id, roundi(p3.x * 10.0), roundi(p3.z * 10.0)],
 			"k": k, "cell": c}
 		if not grid.has(c):
 			grid[c] = []
@@ -230,6 +235,8 @@ func _add(pcs, k) -> void:
 			solids_n += 1
 		if flat.has(e["fkey"]):
 			_squash(e, _flat_k(e["fkey"]))
+		if not _under.is_empty() and cl[0] in ["brush", "cactus"]:
+			_press(e)
 	_by_chunk[k] = mine
 
 
@@ -268,7 +275,7 @@ func _add_body(id: String, d: Dictionary, p3: Vector3, sc: float, mmi, idx: int,
 			return false                   # no outline picture: the plain round solid from CLASS
 		var r0 := float(d.get("footprint_r", 0.4)) * sc
 		parts = [[Vector2.ZERO, r0 / maxf(sc, 0.01), _real_h(d)]]
-	var real := (float(CLASS[id][2]) if CLASS.has(id) else _real_h(d)) * sc      # cover no higher than the thing really is
+	var real := (float(CLASS[id][2]) if CLASS.has(id) else float(d["body"][2]) if d.get("body") is Array else _real_h(d)) * sc      # cover no higher than the thing really is
 	var packed := PackedVector3Array()
 	var reach := 0.0
 	for i in parts.size():
@@ -478,6 +485,26 @@ func _squash(e: Dictionary, k: float) -> void:
 	mm.set_instance_transform(i, Transform3D(b, t0.origin))
 
 
+## what lies under the ships that stand here (ShipGround): the brush there is pressed to the ground until she leaves,
+## so nothing grows up through her ramp and floor
+var _under: Array[Rect2] = []
+func pressed(rects: Array[Rect2]) -> void:
+	_under = rects
+	for k in _by_chunk:
+		for e in _by_chunk[k]:
+			if e["cls"] == "brush" or e["cls"] == "cactus":
+				_press(e)
+
+
+func _press(e: Dictionary) -> void:
+	var on := false
+	for r in _under:
+		on = on or r.has_point(e["pos"])
+	if on != e.get("under", false):
+		e["under"] = on
+		_squash(e, 0.02 if on else _flat_k(e["fkey"]) if flat.has(e["fkey"]) else 1.0)
+
+
 func flatten_under(xf: Transform3D, half_len: float, half_w: float) -> int:
 	var n := 0
 	var inv := xf.affine_inverse()
@@ -519,6 +546,8 @@ func _process(delta: float) -> void:
 		# stand them back up by how long ago they were driven over
 		for i in range(_bent.size() - 1, -1, -1):       # only the ones that are bent (not the whole grid)
 			var e: Dictionary = _bent[i]
+			if e.get("under", false):
+				continue
 			_squash(e, _flat_k(e["fkey"]) if flat.has(e["fkey"]) else 1.0)
 			if not flat.has(e["fkey"]):
 				e.erase("t0")

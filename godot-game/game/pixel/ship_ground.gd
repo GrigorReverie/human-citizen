@@ -36,6 +36,14 @@ func tick() -> void:
 		return
 	_was = sig
 	lows = {}
+	var on: Array[Rect2] = []
+	for s in list:
+		var r: Rect2 = s[1].half.grow(0.8)
+		on.append(Rect2(r.position + Vector2(s[0].x, s[0].z), r.size))
+	if main.play != null and main.play.get("props") != null:
+		main.play.props.pressed(on)
+	else:
+		_was = ""
 	var c := Vector2(main.captain.position.x, main.captain.position.z)
 	list.sort_custom(func(a, b): return c.distance_squared_to(Vector2(a[0].x, a[0].z)) < c.distance_squared_to(Vector2(b[0].x, b[0].z)))
 	var at := PackedVector4Array()

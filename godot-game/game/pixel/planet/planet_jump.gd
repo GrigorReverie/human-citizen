@@ -93,6 +93,8 @@ func dry(at: Vector2):
 			var q := at + Vector2(r, 0).rotated(TAU * i / n + r)
 			if g.kinds_at(q.x, q.y).g > 0.02:
 				continue
+			if r < 700.0 and g.planet != null and g.planet_w(q.x, q.y) >= 1.0 and g.planet.grove(q.x, q.y).x > 0.15:
+				continue                   # (a glade rather than under the trees)
 			var lo := INF
 			var hi := -INF
 			var wet := false
