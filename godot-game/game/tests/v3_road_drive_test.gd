@@ -1,7 +1,7 @@
 extends SceneTree
 ## Grigor 12-31: a squad mate who drives the rover far takes the road for as much of the way as he can, then cuts across.
 ## The way itself (RoadWay) for many pairs, then real drives with the trucks about.
-## godot --headless --fixed-fps 30 --path . -s res://tests/v3_road_drive_test.gd [-- say only=1]
+## godot --headless --fixed-fps 30 --path . -s res://tests/v3_road_drive_test.gd [-- say only=1 wait=134] (wait: s before he sets off, so other trucks are about)
 const DRIVES := [[Vector2(230, 90), Vector2(520, -820), 420.0], [Vector2(20, 30), Vector2(700, -1250), 420.0], [Vector2(1500, -2450), Vector2(2560, -1500), 420.0], [Vector2(420, -420), Vector2(500, -440), 60.0], [Vector2(240, -20), Vector2(1840, 90), 300.0]]
 var main
 var rv
@@ -12,6 +12,7 @@ var t0 := 0
 var sum := {}
 var only := -1
 var knocks := 0
+var wait := 0
 
 func ok(c: bool, what: String) -> void:
 	print(("PASS " if c else "FAIL ") + what)
@@ -22,6 +23,8 @@ func _initialize():
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("only="):
 			only = int(a.substr(5))
+		if a.begins_with("wait="):
+			wait = int(a.substr(5))
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", {"save": "0", "t": "11", "time_run": "0", "wx": "0", "play_off": "encounters"})
 	root.add_child(main)
@@ -63,7 +66,7 @@ func _process(_d):
 		for n in rv.crew:
 			(rv.crew[n]["node"] as Node3D).global_position = rv.position + Vector3(randf_range(-3, 3), 0, 4)
 		rv.mount_up()
-	if f == 400:
+	if f == 400 + wait * 30:
 		rv.get_in(true)
 		rv.rook_drives()
 		_start(only if only >= 0 else 0)

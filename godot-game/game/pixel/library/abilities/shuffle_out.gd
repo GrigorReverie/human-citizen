@@ -5,23 +5,29 @@ extends RefCounted
 ## and how it turns; what is solid it asks. For the rover, and for any truck or cart that has to help itself.
 
 const STEP := 0.8                     # m of one small move
-const MOST := 1500                    # poses looked at before giving up
+const MOST := 700                     # poses looked at before giving up
 
 
 ## at, heading, body: (tail x, nose x) in its own direction, half: half its width, base: wheelbase, lock: the wheels' most;
 ## hits(p: Vector2) -> is something solid there; toward: where it wants to go. Gives [[1 ahead | -1 back, steer, m], …], [] = no way
-static func plan(at: Vector2, heading: float, body: Vector2, half: float, base: float, lock: float, hits: Callable, toward: Vector2) -> Array:
+static func plan(at: Vector2, heading: float, body: Vector2, half: float, base: float, lock: float, solid: Callable, toward: Vector2) -> Array:
+	var known := {}                                  # each spot is asked about once
+	var hits := func(p: Vector2) -> bool:
+		var k := Vector2i((p * 4.0).round())
+		if not known.has(k):
+			known[k] = solid.call(p)
+		return known[k]
 	var first := _touch(at, heading, body, half, hits)
 	var poses := [[at, heading, 0.0, -1, 0.0, 0.0, first]]      # where, heading, cost, from, way, steer, how much of it touches
-	var open := [0]
+	var open := {0: [0]}                             # cost in half metres -> poses
+	var c := 0
 	var seen := {_key(at, heading): true}
 	var looked := 0
-	while not open.is_empty() and looked < MOST:
-		var i := 0
-		for j in open.size():
-			if poses[open[j]][2] < poses[open[i]][2]:
-				i = j
-		var n: int = open.pop_at(i)
+	while looked < MOST and c < 120:
+		if not open.has(c) or open[c].is_empty():
+			c += 1
+			continue
+		var n: int = open[c].pop_front()
 		var p: Array = poses[n]
 		if n > 0 and p[6] == 0 and _free(p[0], p[1], body, half, hits, toward):
 			return _row(poses, n)
@@ -37,8 +43,9 @@ static func plan(at: Vector2, heading: float, body: Vector2, half: float, base: 
 				if t > p[6]:                       # never deeper into anything than it is
 					continue
 				seen[k] = true
-				open.append(poses.size())
-				poses.append([q, h, p[2] + STEP + (2.0 if way != p[4] and p[4] != 0.0 else 0.0), n, way, steer, t])
+				var cost: float = p[2] + STEP + (2.0 if way != p[4] and p[4] != 0.0 else 0.0) + 8.0 * t
+				open.get_or_add(maxi(c, int(cost * 2.0)), []).append(poses.size())
+				poses.append([q, h, cost, n, way, steer, t])
 	return []
 
 
@@ -50,7 +57,7 @@ static func _key(p: Vector2, h: float) -> Vector3i:
 static func _touch(p: Vector2, h: float, body: Vector2, half: float, hits: Callable) -> int:
 	var f := Vector2(cos(h), -sin(h))
 	var out := 0
-	for x in [body.y + 0.25, body.x - 0.25, (body.x + body.y) * 0.5]:
+	for x in [body.y + 0.25, body.x - 0.25, lerpf(body.x, body.y, 0.25), lerpf(body.x, body.y, 0.5), lerpf(body.x, body.y, 0.75)]:
 		for z in [0.0, half, -half]:
 			if hits.call(p + f * x + f.orthogonal() * z):
 				out += 1

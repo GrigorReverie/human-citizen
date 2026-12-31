@@ -35,18 +35,26 @@ func _initialize() -> void:
 	var missed := 0
 	var most := 0
 	for view in [110.0, 300.0]:
-		for i in range(0, roads.segs.size(), 7):
-			var f: Vector2 = roads.segs[i][0]
+		for i in range(0, roads.shown.size(), 5):
+			var f: Vector2 = roads.shown[i][0]
 			roads.show(f, [main.ground.mat], view)
 			most = maxi(most, int(main.ground.mat.get_shader_parameter("road_n")))
 			# 12 m on he has not asked again yet: still nothing missing
-			for s in roads.segs:
+			for s in roads.shown:
 				var c := Geometry2D.get_closest_point_to_segment(f + Vector2(8, 8), s[0], s[1])
 				if c.distance_to(f + Vector2(8, 8)) < minf(view, Roads.KINDS[s[2]]["far"] - 30.0) + 8.0:
 					var v := Vector4(s[0].x, s[0].y, s[1].x, s[1].y)
 					var n: int = main.ground.mat.get_shader_parameter("road_n")
 					if n < Roads.SHOWN and not main.ground.mat.get_shader_parameter("road_seg").slice(0, n).has(v):
 						missed += 1
+	var sum := 0.0
+	for s in roads.shown:
+		sum += s[0].distance_to(s[1])
+	print("  ", roads.shown.size(), " stretches drawn of ", roads.segs.size(), ", ", roundi(sum), " m")
+	for e in [[Vector2(0, 0), 110.0], [Vector2(100, -30), 110.0], [Vector2(0, 0), 300.0], [Vector2(0, 0), 900.0]]:
+		roads.show(Vector2(9000, 9000), [main.ground.mat], 60.0)
+		roads.show(e[0], [main.ground.mat], e[1])
+		print("  at ", e[0], " looking ", e[1], " m: ", main.ground.mat.get_shader_parameter("road_n"), " stretches")
 	ok(missed == 0, "no stretch missing from the picture (%d, up to %d at a time)" % [missed, most])
 	roads.show(Vector2(9000, 9000), [main.ground.mat], 110.0)
 	ok(main.ground.mat.get_shader_parameter("road_n") == 0, "open land asks about no road")

@@ -180,12 +180,12 @@ func _eased(p: PackedVector2Array, sway: float, much: float) -> PackedVector2Arr
 
 
 ## as few points as draw the same line to within `most` metres; those in `keep` stay
-static func lean(p: PackedVector2Array, keep: Dictionary, most := 0.6) -> PackedVector2Array:
+static func lean(p: PackedVector2Array, keep: Dictionary, most := 0.6, longest := 90.0) -> PackedVector2Array:
 	var out := PackedVector2Array([p[0]])
 	var i := 0
 	while i < p.size() - 1:
 		var j := i + 1
-		while j < p.size() - 1 and not keep.has(p[j]) and p[i].distance_to(p[j + 1]) < 90.0:
+		while j < p.size() - 1 and not keep.has(p[j]) and p[i].distance_to(p[j + 1]) < longest:
 			var fits := true
 			for k in range(i + 1, j + 1):
 				if p[k].distance_to(Geometry2D.get_closest_point_to_segment(p[k], p[i], p[j + 1])) > most:

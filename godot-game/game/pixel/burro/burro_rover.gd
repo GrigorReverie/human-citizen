@@ -743,6 +743,7 @@ func _process(delta: float) -> void:
 		want_steer = -st.x * STEER_MAX if absf(st.x) > 0.08 else 0.0
 	elif auto_to != null:
 		var here := Vector2(position.x, position.z)
+		_snag_t = maxf(0.0, _snag_t - delta)
 		if on_road() and _road["way"].s >= _road["way"].length - 3.0 or not on_road() and not _legs.is_empty() and here.distance_to(_leg_to) < 9.0 and _at_lane(here):
 			_next_leg()
 		while _path.size() > 1 and here.distance_to(_path[0]) < 6.0:
@@ -756,7 +757,8 @@ func _process(delta: float) -> void:
 			_mend_way(here)                    # in the trees on a long haul: pick the way through as they come into view
 		var to: Vector2 = _path[0] if _path.size() > 0 else _leg_to
 		var d := to - here
-		if here.distance_to(auto_to) < 5.0:
+		if here.distance_to(auto_to) < 5.0 or here.distance_to(auto_to) < 9.0 and absf(speed) < 2.0 and _legs.is_empty() and minf(float(_pick[1]), float(_pick[2])) < 3.5:
+			# (the last bit is tight: he stops there rather than work her in between the walls)
 			auto_to = null
 			long_trip = false
 			_tries = 0
@@ -771,7 +773,7 @@ func _process(delta: float) -> void:
 				speed = 0.0
 			else:
 				var v := minf(1.6, sqrt(2.0 * ACC * 0.5 * maxf(m[2], 0.05)))
-				speed = move_toward(speed, m[0] * v, ACC * 0.6 * delta)
+				speed = move_toward(speed, m[0] * v, ACC * 1.2 * delta)
 				m[2] -= absf(speed) * delta
 				if m[2] <= 0.0:
 					speed = 0.0
@@ -810,6 +812,16 @@ func _process(delta: float) -> void:
 					_back_t = 0.0                # room behind used up, or she's pointing the right way: forward again
 			elif absf(speed) < 2.5 and ((absf(aim) > 1.15 and float(_pick[2]) < 10.0) or float(_pick[2]) < 3.5) and float(_pick[3]) > 2.0:
 				_back_t = 2.2                    # too tight to swing round going forward: back and fill
+				if here.distance_to(_rock_at) > 12.0:
+					_rock_at = here
+					_rocks = 0
+				_rocks += 1
+				if _rocks % 4 == 0:              # rocking to and fro on one spot gets him nowhere: another way out, or another way
+					_back_t = 0.0
+					if _freed < 6 and _work_free(here):
+						_freed += 1
+					elif not _new_way(here):
+						_give_up()
 				_back_side = signf(aim) if absf(aim) > 0.05 else 1.0
 				throttle = 0.0
 				speed = move_toward(speed, 0.0, BRAKE * delta)
@@ -903,7 +915,10 @@ func _process(delta: float) -> void:
 		if auto_to != null and absf(speed) > 0.5:
 			bumps += 1
 		speed = 0.0
-		if auto_to != null and _back_t <= 0.0:
+		if auto_to != null and _snag_t > 0.0:
+			_back_t = 0.0                         # hit behind as well, straight after: a breath, then the next idea
+		elif auto_to != null and _back_t <= 0.0:
+			_snag_t = 0.7
 			var sp := Vector2(position.x, position.z)
 			if long_trip and LC > LC_FINE:
 				if sp.distance_to(_snag_at) > 60.0:
@@ -924,10 +939,10 @@ func _process(delta: float) -> void:
 				_back_t = 2.5
 			elif _tries % 3 == 2 and _freed < 6 and _work_free(sp):
 				_freed += 1
+			elif _tries > 8 and _new_way(sp):
+				pass
 			elif _tries > 8:
-				auto_to = null
-				_tries = 0
-				_say("Rook: Can't get through there.")
+				_give_up()
 			else:
 				_back_t = 2.5
 				if not long_trip and _tries % 3 == 0:
@@ -1516,6 +1531,8 @@ func _make_hud() -> void:
 
 
 func _say(t: String) -> void:
+	if _quiet:
+		return
 	if main.get("hud") != null:
 		# "Name: words" -> a bubble over that crew member (or the rover)
 		var who: Node3D = self
@@ -1597,7 +1614,7 @@ func _clear(h: float, reach: float, from := 3.0) -> float:
 			if k.g * 2.0 > WADE_MAX or _hits(Vector3(p.x, main.ground.height_at(p.x, p.z) + 0.5, p.z)) \
 					or (main.ground.height_at(p.x, p.z) - y0) / dd > CLIMB_MAX:
 				return dd - from
-		dd += 2.5
+		dd += 1.5 if dd < 7.5 else 2.5                # close by nothing thin may slip between two looks
 	return reach
 
 
@@ -1652,7 +1669,7 @@ func _free(h: float) -> bool:
 
 ## Rook plans a way there on a 4 m grid (A*) round anything he can't drive through, then follows it. Further off he takes
 ## the roads as far as they help (Grigor 12-31: "I want him to prioritize using roads")
-func drive_to(goal: Vector2) -> void:
+func drive_to(goal: Vector2, stuck := Vector2.INF) -> void:
 	auto_to = goal
 	_tries = 0
 	_back_t = 0.0
@@ -1660,6 +1677,10 @@ func drive_to(goal: Vector2) -> void:
 	_road = {}
 	_moves = []
 	_freed = 0
+	_again = 0
+	_rocks = 0
+	_snag_t = 0.0
+	_shun = [] if stuck == Vector2.INF else _shun + [stuck]
 	var here := Vector2(position.x, position.z)
 	_by_road_trip = true
 	_let_t = 0.0
@@ -1719,6 +1740,12 @@ var _legs: Array = []                 # what comes after this stretch: a Vector2
 var _by_road_trip := false
 var _leg_to := Vector2.ZERO           # where this stretch over open ground ends
 var _moves: Array = []                # small moves left to get out of a tight spot: [1 ahead | -1 back, steer, m]
+var _shun: Array = []                 # where getting onto the road did not work on this trip
+var _again := 0                       # and how often he has worked the whole way out again
+var _rock_at := Vector2.INF           # where he last had to back and fill, and how often there
+var _rocks := 0
+var _snag_t := 0.0                    # s until another bump counts as a new one
+var _quiet := false
 var _freed := 0                       # and how often he has worked her free on this trip
 var _road := {}                       # the road she is on now
 var _road_steer := 0.0
@@ -1748,7 +1775,7 @@ func _traffic() -> Traffic:
 func _by_road(here: Vector2, goal: Vector2) -> bool:
 	if _traffic() == null:
 		return false
-	var shun := []
+	var shun := _shun.duplicate()
 	for n in 3:
 		var line := _traffic().way(here, goal, shun)
 		if line.is_empty():
@@ -1788,6 +1815,9 @@ func _by_road(here: Vector2, goal: Vector2) -> bool:
 				best = cost
 				way_on = _path
 				on = way.at(m)
+				way.s = m
+			if best < here.distance_to(goal) * 0.25 or _over(here, _path) < here.distance_to(way.at(m)) * 1.35 and best < INF:
+				break                                    # good enough: each look costs a moment
 		_path = way_on
 		_leg_to = on
 		if _path.is_empty() or _over(here, _path) > here.distance_to(on) * 2.0 + 60.0:
@@ -1846,7 +1876,7 @@ func _at_lane(here: Vector2) -> bool:
 	if not _legs[0] is Dictionary or here.distance_to(_leg_to) < 4.0:
 		return true
 	var way: FollowRoad = _legs[0]["way"]
-	var h := way.heading_at(way.nearest(here))
+	var h := way.heading_at(way.s)
 	return absf((here - _leg_to).dot(Vector2(sin(h), cos(h)))) < 3.0
 
 
@@ -1862,10 +1892,42 @@ func _let_by(here: Vector2, delta: float) -> bool:
 	return true
 
 
+## nothing to put a wheel or a corner on: solid, deep, or far above where she stands
+func _bad_spot(p: Vector2, here: Vector2) -> bool:
+	var y: float = main.ground.height_at(p.x, p.y)
+	return main.ground.kinds_at(p.x, p.y).g * 2.0 > WADE_MAX or (y - position.y) / maxf(p.distance_to(here), 3.0) > CLIMB_MAX or _hits(Vector3(p.x, y + 0.5, p.y))
+
+
+func _give_up() -> void:
+	auto_to = null
+	_tries = 0
+	_back_t = 0.0
+	_say("Rook: Can't get through there.")
+
+
+## stuck for good on this way: work out the whole trip again from where she stands (a few times, then he says so)
+func _new_way(here: Vector2) -> bool:
+	if _again >= 3 or auto_to == null:
+		return false
+	var left := _again + 1
+	var freed := _freed
+	var goal: Vector2 = auto_to
+	if here.distance_to(goal) < 15.0:               # as good as there
+		_leg_to = here
+		auto_to = here
+		return true
+	_quiet = true
+	drive_to(goal, here)
+	_quiet = false
+	_again = left
+	_freed = freed
+	return auto_to != null
+
+
 ## small moves to get out from between things, if there are any that help
 func _work_free(here: Vector2) -> bool:
 	_moves = ShuffleOut.plan(here, heading, BODY_X, NOSE_W, WHEELBASE, _lock(),
-			func(p: Vector2): return _hits(Vector3(p.x, main.ground.height_at(p.x, p.y) + 0.5, p.y)), _path[0] if not _path.is_empty() else _leg_to)
+			func(p: Vector2): return _bad_spot(p, here), _path[0] if not _path.is_empty() else _leg_to)
 	return not _moves.is_empty()
 
 
@@ -2135,10 +2197,21 @@ func _passable(p: Vector2) -> bool:
 
 
 func _plan(a: Vector2, b: Vector2) -> Array:
+	for steep in [0.75, 1.0]:                         # up what she climbs with ease; the steepest only where nothing else goes
+		for middle in [true, false]:
+			var p := _plan_on(a, b, middle, steep)
+			if not p.is_empty():
+				return p
+	return []
+
+
+## middle: with a row of cells down the middle of where he is going (a street is only two wide), else lined up as it falls
+func _plan_on(a: Vector2, b: Vector2, middle: bool, steep := 1.0) -> Array:
 	const C := 4.0
 	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(80, 80)
 	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(80, 80)
-	lo = b - (((b - lo) / C).ceil() + Vector2(0.5, 0.5)) * C      # a row of cells down the middle of where he is going: a street is only two wide
+	if middle:
+		lo = b - (((b - lo) / C).ceil() + Vector2(0.5, 0.5)) * C
 	var nx := int((hi.x - lo.x) / C) + 1
 	var nz := int((hi.y - lo.y) / C) + 1
 	if nx * nz > 40000:
@@ -2193,10 +2266,12 @@ func _plan(a: Vector2, b: Vector2) -> Array:
 					if skip:
 						continue
 				var step := C * (1.414 if dx != 0 and dz != 0 else 1.0)
-				var dh: float = absf(main.ground.height_at(at.call(n).x, at.call(n).y) - hc)
-				if dh / step > CLIMB_MAX:
+				var hn: float = main.ground.height_at(at.call(n).x, at.call(n).y)
+				var hm: float = main.ground.height_at((at.call(n).x + at.call(c).x) * 0.5, (at.call(n).y + at.call(c).y) * 0.5)
+				var up := maxf(absf(hn - hc) / step, maxf(hm - hc, hn - hm) / step * 2.0) / CLIMB_MAX
+				if up > steep and n != g:
 					continue
-				var nc: float = cost[c] + step / C
+				var nc: float = cost[c] + step / C * (1.0 + 3.0 * up * up)       # round a steep bit rather than over it
 				if not cost.has(n) or nc < cost[n]:
 					cost[n] = nc
 					came[n] = c

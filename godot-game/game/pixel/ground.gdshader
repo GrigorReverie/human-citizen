@@ -451,7 +451,11 @@ void fragment() {
 			vec2 rp = xz - ra;
 			float rl = max(dot(rb, rb), 0.01);
 			vec2 off = rp - rb * clamp(dot(rp, rb) / rl, 0.0, 1.0);
-			float dd = length(off);
+			float d2 = dot(off, off);
+			if (d2 > 81.0) {                // nowhere near this one
+				continue;
+			}
+			float dd = sqrt(d2);
 			float half_w = road_kind[i] < 0.5 ? 3.0 : (road_kind[i] < 1.5 ? 2.1 : (road_kind[i] < 2.5 ? 1.2 : 0.55));
 			if (dd - half_w < rd) {
 				rd = dd - half_w;

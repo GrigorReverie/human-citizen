@@ -11042,6 +11042,26 @@
 "files": "pixel/library/road_plan.gd pixel/library/roads.gd"
 },
 {
+"id": "wayrecipe",
+"shelf": "Places",
+"state": "ready",
+"from": "v3",
+"name": "Road recipe",
+"does": "Decides which places a road joins and what kind it is: main road, back road, path or walking path. It only needs the places, how hard the ground is and the habits of the land, so any new place or planet can use it. When a village or camp moves on, it says which roads stay, which grow over and how the new spot is joined",
+"todo": "Habits for more kinds of planet",
+"files": "pixel/library/way_recipe.gd"
+},
+{
+"id": "pathplan",
+"shelf": "Places",
+"state": "ready",
+"from": "v3",
+"name": "Path finder",
+"does": "Lays the smaller ways through the land: round steep, wet and closed ground, along ways that are there already, up to views with a seat and stone piles at the forks",
+"todo": "",
+"files": "pixel/library/path_plan.gd tools/bake_paths.gd"
+},
+{
 "id": "placelook",
 "shelf": "Places",
 "state": "ready",
@@ -11230,6 +11250,26 @@
 "does": "Who drives where. Each truck and pickup goes round its places all the time and is only drawn when you are near. They slow for people, pass what is slower and go round what stands in the way",
 "todo": "",
 "files": "pixel/library/traffic.gd"
+},
+{
+"id": "roadway",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Going by road",
+"does": "Anyone who drives far takes the road as far as it helps, the bigger one first, and cuts across at the end",
+"todo": "",
+"files": "pixel/library/road_way.gd"
+},
+{
+"id": "shuffle",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Working free",
+"does": "Gets anything on wheels out from between walls with small moves ahead and back",
+"todo": "Trucks could use it too",
+"files": "pixel/library/abilities/shuffle_out.gd"
 },
 {
 "id": "encounters",

@@ -16,6 +16,7 @@ static var _all: Array = []
 
 var list: Array = []                  # {a, b, k: which of KINDS, pts: PackedVector2Array}
 var segs: Array = []                  # [from, to, kind]
+var shown: Array = []                 # the same with the nearly straight ones in one piece, for the ground to draw
 var _grid := {}                       # cell -> stretches near it
 var _near := Vector2(INF, INF)
 var _far := 0.0                       # how far out the last asking looked, m
@@ -27,7 +28,7 @@ static func all() -> Array:
 			var p := PackedVector2Array()
 			for q in r["pts"]:
 				p.append(Vector2(q[0], q[1]))
-			_all.append({"a": r["a"], "b": r["b"], "k": int(r.get("k", 0)), "old": r.get("old", false), "seat": r.get("seat", false), "pts": p})
+			_all.append({"a": r["a"], "b": r["b"], "k": int(r.get("k", 0)), "old": r.get("old", false), "seat": r.get("seat", false), "pts": p, "box": Array(p).reduce(func(b, q): return b.expand(q), Rect2(p[0], Vector2.ZERO)).grow(1.0)})
 		for r in _all.filter(func(e): return e["k"] == 0):                    # where one ends on another
 			for q in _all:
 				if q != r and q["k"] == 0 and (q["pts"] as PackedVector2Array).has(r["pts"][-1]):
@@ -42,19 +43,25 @@ func _init() -> void:
 			continue
 		var p: PackedVector2Array = r["pts"]
 		for i in p.size() - 1:
-			add(p[i], p[i + 1], r["k"])
+			add(p[i], p[i + 1], r["k"], false)
+		p = PathPlan.lean(p, {}, 0.7, 220.0)
+		for i in p.size() - 1:
+			shown.append([p[i], p[i + 1], r["k"]])
 
 
 func clear() -> void:
 	segs.clear()
+	shown.clear()
 	_grid.clear()
 
 
 ## one more stretch kept clear and (shown) drawn
-func add(a: Vector2, b: Vector2, k := 0) -> void:
+func add(a: Vector2, b: Vector2, k := 0, draw := true) -> void:
 	var box := Rect2(a, Vector2.ZERO).expand(b).grow(12.0)
 	var n := segs.size()
 	segs.append([a, b, k])
+	if draw:
+		shown.append(segs[-1])
 	for x in range(floori(box.position.x / CELL), floori(box.end.x / CELL) + 1):
 		for z in range(floori(box.position.y / CELL), floori(box.end.y / CELL) + 1):
 			_grid.get_or_add(Vector2i(x, z), []).append(n)
@@ -163,10 +170,10 @@ func show(focus: Vector2, mats: Array, reach := 900.0) -> void:
 	_near = focus
 	_far = far * 1.1
 	var by := []
-	for s in segs:
+	for s in shown:
 		var d: float = focus.distance_squared_to(Geometry2D.get_closest_point_to_segment(focus, s[0], s[1]))
 		if d < _far * _far and d < KINDS[s[2]]["far"] * KINDS[s[2]]["far"] and (far < 400.0 or s[2] < 3) and (far < 700.0 or s[2] < 2):
-			by.append([d, s])
+			by.append([d * (1.0 if s[2] < 2 else 4.0), s])           # the big ones first where there are too many
 	by.sort_custom(func(x, y): return x[0] < y[0])
 	var v := PackedVector4Array()
 	var kinds := PackedFloat32Array()

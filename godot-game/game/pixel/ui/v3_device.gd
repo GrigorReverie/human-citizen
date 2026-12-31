@@ -708,6 +708,12 @@ func _draw_map(c: Control) -> void:
 			var k: int = r["k"]
 			if k >= 2 and span > 5200.0 or k == 3 and span > 2600.0:      # far out only what wheels follow
 				continue
+			var box: Rect2 = r["box"]                # nothing of it on this piece of map
+			var on_map := Rect2(_w2m(box.position), Vector2.ZERO)
+			for q in [box.end, Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y)]:
+				on_map = on_map.expand(_w2m(q))
+			if not mr.intersects(on_map):
+				continue
 			var pts: PackedVector2Array = r["pts"]
 			var ink := V3Style.a(V3Style.TEXT, [0.46, 0.34, 0.30, 0.28][k])
 			var w := maxf(1.0, V3Style.pt([1.6, 1.1, 0.9, 0.8][k]))

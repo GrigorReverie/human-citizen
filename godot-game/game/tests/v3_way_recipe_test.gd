@@ -59,6 +59,29 @@ func _initialize() -> void:
 				seen["a new town left out"] = n
 			if more.any(func(w): return ways.any(func(o): return o["a"] == w["a"] and o["b"] == w["b"])):
 				seen["the same way laid twice"] = n
+			# a town, a sight, then a camp moves on: roads others use stay, everyone is still joined, nothing hangs on a camp
+			places["camp"] = {"at": Vector2(-3000, 5000), "role": "camp"}
+			var now := ways + more
+			now += WayRecipe.ways(places, hard, habits, now)
+			var movers := [towns[-1], "camp", (places.keys().filter(func(id): return places[id]["role"] == "sight") + [null])[0], "camp"]
+			for i in movers.size():
+				var id = movers[i]
+				if id == null:
+					continue
+				var was: Vector2 = places[id]["at"]
+				places[id]["at"] = Vector2(-5400 + i * 700, -5200 + n * 60)
+				var m := WayRecipe.moved(id, was, places, now, hard, habits)
+				if m["crossroads"] != "":
+					places[m["crossroads"]] = {"at": was, "role": "sight"}
+				now = m["stay"] + m["new"]
+				if _reach(places.keys()[0], now, 3).size() != places.size():
+					seen["somewhere no way leads to after a move"] = n
+				if way["wheels"] and towns.any(func(t): return not _reach(towns[0], now, 1).has(t)):
+					seen["a town wheels cannot get to after a move"] = n
+				if now.filter(func(w): return "camp" in [w["a"], w["b"]]).size() != 1:
+					seen["a camp that others hang on"] = n
+				if m["fade"].any(func(w): return not id in [w["a"], w["b"]]):
+					seen["a way gone that had nothing to do with it"] = n
 		ok(seen.is_empty(), "%s: 40 lands hold (%d main roads, %d back roads, %d paths, %d walking paths) %s" % [kind, count[0], count[1], count[2], count[3], seen if not seen.is_empty() else ""])
 	ok(WayRecipe.ways({}).is_empty() and WayRecipe.ways({"a": {"at": Vector2.ZERO, "role": "sight"}}).is_empty(), "nothing to join, nothing laid")
 	# the land there is: everything lies on a way

@@ -13,6 +13,9 @@ extends RefCounted
 ##      always a path, wheels stop before it
 ##   5  neighbours join up where the way round is silly: a back road when it is far, a path when it is a long walk, a
 ##      walking path when it is a short one
+##   6  a camp moves on one day: one way out to it, from whatever stays, and nothing else ever leads by way of it
+## When a place moves (moved()): roads that pass through the old spot stay, and it is a crossroads now; what led only there
+## grows over; the new spot is joined by the same rules as any other.
 ## Lookouts by a town and ties to a way that is older than all this are left to whoever knows the ground (tools/bake_paths.gd).
 
 const MAIN := 0
@@ -42,11 +45,14 @@ const LANDS := {
 }
 
 
-## places: id -> {"at": Vector2, "role": "town" | "sight" | "cave"}, hard(p) -> what a metre costs there on top of 1 (0 =
+## places: id -> {"at": Vector2, "role": "town" | "sight" | "cave" | "camp"}, hard(p) -> what a metre costs there on top of 1 (0 =
 ## open ground), habits: what differs from HABITS, laid: ways that are there already ({a, b, k}), which stay whatever comes
 ## later. Gives the new ones: [{a, b, k, why}]
 static func ways(places: Dictionary, hard := Callable(), habits := {}, laid := []) -> Array:
 	var way: Dictionary = HABITS.merged(habits, true)
+	var camps := places.keys().filter(func(id): return places[id]["role"] == "camp")
+	if not camps.is_empty():
+		return _with_camps(places, camps, hard, way, laid)
 	var ids := places.keys()
 	ids.sort()                                     # the same land always gets the same ways
 	var cost := {}
@@ -90,6 +96,70 @@ static func ways(places: Dictionary, hard := Callable(), habits := {}, laid := [
 	_rounds(out, places, ids, cost, way["round_back"], kind, way["far_back"], BACK, wheels)
 	_rounds(out, places, ids, cost, way["round_foot"], kind, way["walk"], FOOT)
 	return out.slice(laid.size())
+
+
+## a place is somewhere else now. places: as they are after it, was: where it stood. Gives {"new": ways to lay, "stay": ways
+## that stay, "fade": ways that grow over, "crossroads": "" or the id its old spot goes by from now on}
+static func moved(id: String, was: Vector2, places: Dictionary, laid: Array, hard := Callable(), habits := {}) -> Dictionary:
+	var touch := laid.filter(func(w): return id in [w["a"], w["b"]])
+	var through: bool = touch.filter(func(w): return w["k"] <= BACK).size() > 1
+	var cross := ""
+	var all := places.duplicate()
+	var stay := []
+	var fade := []
+	if through:
+		var n := 1
+		while all.has("%s_was%d" % [id, n]):
+			n += 1
+		cross = "%s_was%d" % [id, n]
+		all[cross] = {"at": was, "role": "sight"}
+	for w in laid:
+		if not id in [w["a"], w["b"]]:
+			stay.append(w)
+		elif through and w["k"] <= BACK:
+			var c: Dictionary = w.duplicate()
+			c["a" if w["a"] == id else "b"] = cross
+			stay.append(c)
+		else:
+			fade.append(w)
+	return {"new": ways(all, hard, habits, stay), "stay": stay, "fade": fade, "crossroads": cross}
+
+
+## first the land as if nobody camped in it, then one way out to each camp
+static func _with_camps(places: Dictionary, camps: Array, hard: Callable, way: Dictionary, laid: Array) -> Array:
+	var firm := {}
+	for id in places:
+		if not id in camps:
+			firm[id] = places[id]
+	var out := ways(firm, hard, way, laid.filter(func(w): return not w["a"] in camps and not w["b"] in camps))
+	var wheels := {}
+	for w in laid + out:
+		if w["k"] <= BACK:
+			wheels[w["a"]] = true
+			wheels[w["b"]] = true
+	camps.sort()
+	for id in camps:
+		if firm.is_empty() or laid.any(func(w): return id in [w["a"], w["b"]]):
+			continue
+		var at: Vector2 = places[id]["at"]
+		var near := _nearest(at, firm.keys(), places, hard)
+		var roll := _nearest(at, firm.keys().filter(func(o): return wheels.has(o)), places, hard)
+		if places[near]["at"].distance_to(at) <= way["walk"] or not way["wheels"] or roll == "":
+			out.append({"a": near, "b": id, "k": PATH, "why": "a camp within a walk"})
+		else:
+			out.append({"a": roll, "b": id, "k": BACK, "why": "a camp, as long as it stands"})
+	return out
+
+
+static func _nearest(at: Vector2, from: Array, places: Dictionary, hard: Callable) -> String:
+	var best := ""
+	var least := INF
+	for o in from:
+		var c := _hard_going(places[o]["at"], at, hard)
+		if c < least:
+			least = c
+			best = o
+	return best
 
 
 ## id belongs now, and with it whatever is tied to it already

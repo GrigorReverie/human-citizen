@@ -72,14 +72,21 @@ func _street(id: String) -> Dictionary:
 	return {"w": at + Vector2(st.x, made["road"]), "e": at + Vector2(st.y, made["road"])}
 
 
+var _streets := {}                    # id -> the ground its street takes
+
+
 func _in_town(p: Vector2) -> bool:
 	if ValleyMap.OUTPOST.grow(24.0).has_point(p):
 		return true
-	for e in ROUNDS:
-		for id in e[2]:
-			var q := _street(id)
-			if p.x > q["w"].x - 1.0 and p.x < q["e"].x + 1.0 and absf(p.y - q["w"].y) < 6.0:
-				return true
+	if _streets.is_empty():
+		for e in ROUNDS:
+			for id in e[2]:
+				if not _streets.has(id):
+					var q := _street(id)
+					_streets[id] = Rect2(q["w"] - Vector2(1, 6), Vector2(q["e"].x - q["w"].x + 2.0, 12))
+	for id in _streets:
+		if _streets[id].has_point(p):
+			return true
 	return false
 
 
@@ -255,9 +262,20 @@ func _steer(r: Dictionary, who: Array) -> void:
 	if slow > (way.cruise - 3.0 if quick else 0.3) or (slow <= 0.3 and way.held < 2.5 and free < 4.0 and way.speed < 0.5):
 		return
 	for a in r.get("aims", [-1.0, -1.7, -2.4, -3.0]):
-		if _room(r, who, a, -half.x - 2.0, true) > (45.0 if slow < 0.5 else 110.0):
+		if _room(r, who, a, -half.x - 2.0, true) > (45.0 if slow < 0.5 else 110.0) and (not r.has("half") or _open_side(way, a, half.y)):
 			way.aim = a
 			return
+
+
+## nothing built or grown stands beside the road there (the trucks' own rounds are known to be clear; whoever joins in has to look)
+func _open_side(way: FollowRoad, off: float, half: float) -> bool:
+	for m: float in [2.0, 5.0, 8.0, 11.0, 14.0, 18.0, 22.0]:
+		var h := way.heading_at(way.s + m)
+		for w: float in [off - half - 0.4, off, off + half + 0.4]:
+			var p: Vector2 = way.at(way.s + m) + Vector2(sin(h), cos(h)) * w
+			if main._solid_still(Vector3(p.x, main.ground.height_at(p.x, p.y) + 0.5, p.y)):
+				return false
+	return true
 
 
 ## metres before its nose until something stands in its way, at `off` metres from its lane
