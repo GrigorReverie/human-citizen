@@ -22,10 +22,10 @@ const PLAN := [["city_ground", 0, 0],
 	["city_south1", -27, -33.4], ["city_south2", -8, -33.4], ["city_south3", 11, -35.4], ["city_south1", 31, -36.4],
 	["city_pole", -19.4, 3.55], ["city_pole", -1.1, 3.6], ["city_pole", 21.6, 3.5], ["city_pole", 8.3, -4.4], ["city_pole", -30, -4.5],
 	["city_span", -31.5, 0], ["city_span", 1.6, 0], ["city_span", 12.6, 0], ["city_span", 25.8, 0],
-	["city_stall1", -18.2, -5.7], ["city_stall2", 12.4, -5.7], ["city_stall1", 27.5, -5.8], ["city_cart", 2.6, -5.0], ["mkt_foodcart", -26.6, -5.4],
+	["city_stall1", -18.2, -5.7], ["city_stall2", 12.4, -5.7], ["city_stall1", 27.5, -5.8], ["city_cart", 2.6, -5.0], ["city_mkt_foodcart", -26.6, -5.4],
 	["city_sofa", -19.2, 8.4], ["city_heap", 24.6, 7.2], ["city_heap", -33.4, 3.7], ["city_heap", 6.6, -6.6], ["city_skip", -4.6, -6.2], ["city_pile", 18.4, -6.0], ["city_pile", -19.4, 12.4], ["city_pile", 34.6, -4.8],
-	["city_scoot", -5.8, 3.5], ["city_scoot", 19.4, 3.5], ["city_scoot", 31.4, -4.2], ["st_tap", -24, 3.6], ["st_bikes", 24.5, 11.5], ["mkt_barrels", -12.2, -6.4], ["st_tyres", 0.2, -5.6],
-	["mkt_lanterns", -23.2, -6.4], ["st_bins", 10.9, 3.5], ["st_kiosk", 22.8, -5.6], ["yd_tub", -34.6, -5.4], ["mkt_tarpstack", 8.6, -7.0], ["yd_spools", 33.8, 3.2], ["mkt_notice", 7.4, 3.9], ["st_bench", 24.6, -4.6]]
+	["city_scoot", -5.8, 3.5], ["city_scoot", 19.4, 3.5], ["city_scoot", 31.4, -4.2], ["city_st_tap", -24, 3.6], ["city_st_bikes", 24.5, 11.5], ["city_mkt_barrels", -12.2, -6.4], ["city_st_tyres", 0.2, -5.6],
+	["city_mkt_lanterns", -23.2, -6.4], ["city_st_bins", 10.9, 3.5], ["city_st_kiosk", 22.8, -5.6], ["city_yd_tub", -34.6, -5.4], ["city_mkt_tarpstack", 8.6, -7.0], ["city_yd_spools", 33.8, 3.2], ["city_mkt_notice", 7.4, 3.9], ["city_st_bench", 24.6, -4.6]]
 ## buildings are solid as [piece: width, depth]; everything smaller by its own outline (V3Props)
 const SOLID := {"city_low": [11.5, 7.8], "city_slim": [9.5, 10.8], "city_arcade": [12.6, 10.8], "city_corner": [10, 10.8], "city_back1": [17, 9], "city_back2": [14, 9], "city_back3": [15, 9],
 	"city_end": [9, 15], "city_south1": [17, 7], "city_south2": [14, 7], "city_south3": [19, 8], "city_west": [8, 11]}
@@ -54,6 +54,16 @@ var _steady := ""                      # the storey drawn whole
 var _over := ""                        # the one above it that is fading in or out
 var _k := 0.0
 var _late: Node
+## 12-31 ("when I'm zoomed in, I should be able to see it in more details ... transitional level of details based on zoom"):
+## the street's pictures three times finer, in a pack of their own, held only while the view is close enough to show them
+const FINE := {"look_city": "look_city", "look_city_ground": "look_city_ground", "city_cut": "city_cut", "city_b_cut": "city_cut"}
+const FINE_AT := [0.040, 0.062]        # metres an art pixel covers: all fine under the first, all coarse over the second
+const FINE_KEEP_S := 3.0              # zoomed out this long: the fine pictures leave video memory
+var _fine := {}                        # picture -> ImageTexture
+var _fine_k := 0.0
+var _fine_far := 0.0
+var _wait := 0.6                       # until PixelPieces.stream has listed what may go
+var see := SeePast.new()
 
 
 static var visit := 0                 # YOU, Test switches: 1 = to the street, -1 = back home (0 = what the link says)
@@ -168,6 +178,16 @@ func _stand() -> void:
 	for e in PLAN:
 		p.add(e[0], spot(e[1], e[2]))
 	p.end_chunk()
+	for e in PLAN:
+		if SOLID.has(e[0]) or e[0] == "city_house":
+			var s: Array = SOLID.get(e[0], [float(js["half"][0]) * 2.0, float(js["half"][1]) * 2.0])
+			see.add(spot(e[1], e[2]), s[0], s[1], float(p.piece(e[0])["real_height_m"]))
+	see.mats = [p.mats["look_city"], p.mats["look_city_ground"]]
+	main.pixel.stepped = true
+	if main.hf != null:
+		main.hf.walls(at.y - 0.5)
+	for a in ["look_city", "city_cut", "city_b_cut"]:
+		(p.mats[a] as ShaderMaterial).set_shader_parameter("wall_y0", at.y - 0.5)
 	(p.mats["look_city_ground"] as ShaderMaterial).set_shader_parameter("paving", 1.0)
 	(p.mats["look_city"] as ShaderMaterial).set_shader_parameter("relief", 1.0)
 	main._hf_added = true
@@ -226,6 +246,68 @@ func tick(delta: float) -> void:
 	if main.play != null:
 		_people()
 	_show_tick(delta)
+	if _stood:
+		see.tick(delta, main.captain.position, main.rig.camera.global_transform.basis.z, main.captain.visible and level == "")
+		_fine_tick(delta)
+
+
+## the fine pictures come in as he zooms in and go as he zooms out, mixed by how much ground an art pixel covers
+func _fine_tick(delta: float) -> void:
+	if not _fine_any:
+		return
+	var art: float = main.rig.camera.size / main.pixel.low_size().y if main.pixel.pix != 0 else 0.01
+	var to := 1.0 - smoothstep(FINE_AT[0], FINE_AT[1], art)
+	# (view height in m, and how far from the middle: with these nothing but the city is in the picture)
+	var c: Vector3 = main.captain.position - at
+	var wide := 6.0 if main.pieces.street else 0.0
+	main.pieces.street = main.rig.camera.size < 32.0 + wide * 1.5 and absf(c.x) < 30.0 + wide and absf(c.z) < 18.0 + wide
+	_fine_far = 0.0 if to > 0.0 else _fine_far + delta
+	if to > 0.0:
+		var need: Array = ["look_city", "look_city_ground"] if level == "" else ["city_cut", "look_city", "look_city_ground"]
+		if _wait > 0.0 or main.pieces.street and main.pieces.away.keys().any(func(a): return main.pieces._atlas_on.get(a, false)):
+			need = []                          # first the desert's pictures go, then these come: never both held
+			_wait = maxf(_wait - delta, 0.0)
+		for n in need:
+			if _fine.has(n):
+				continue
+			var path := "res://pixel/city/art/%s_fine.res" % n
+			if not OutfitPack.fetch("city_fine", path):
+				break
+			_fine[n] = load(path)
+			for a in FINE:
+				if FINE[a] == n:
+					(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("fine", _fine[n])
+			break                              # one a frame
+	else:
+		_wait = 0.6
+	if to <= 0.0 and _fine_far > FINE_KEEP_S and not _fine.is_empty():
+		_drop_fine(_fine.keys())
+	if level == "" and _fine.has("city_cut") and not _shown:
+		_drop_fine(["city_cut"])
+	_fine_k = move_toward(_fine_k, to, delta / 0.45)
+	for a in FINE:
+		if main.pieces.mats.has(a):
+			(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("fine_k", _fine_k if _fine.has(FINE[a]) else 0.0)
+
+
+## the fine pictures are kept in the phone's own packed format (ETC2, a quarter of the memory). A screen that can't read it
+## stays with the coarse ones. In a browser the engine takes it for granted, so the page is asked. fine=1 = tests
+var _fine_any: bool = OS.get_cmdline_user_args().has("fine=1") or _reads_etc2()
+
+
+static func _reads_etc2() -> bool:
+	if OS.has_feature("web"):
+		return str(JavaScriptBridge.eval("(function(){try{var g=document.createElement('canvas').getContext('webgl2');var y=!!(g&&g.getExtension('WEBGL_compressed_texture_etc'));var l=g&&g.getExtension('WEBGL_lose_context');if(l)l.loseContext();return y?'1':'0'}catch(e){return '0'}})()", true)) == "1"
+	return RenderingServer.has_os_feature("etc2")
+
+
+func _drop_fine(which: Array) -> void:
+	for n in which:
+		_fine.erase(n)
+		for a in FINE:
+			if FINE[a] == n:
+				(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("fine", null)
+				(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("fine_k", 0.0)
 
 
 func _level_tick() -> void:

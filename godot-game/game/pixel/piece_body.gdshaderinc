@@ -2,6 +2,29 @@
 #include "res://pixel/pixel_common.gdshaderinc"
 #include "res://pixel/plants/plants.gdshaderinc"
 
+float wall_occ(vec4 t, float h) {
+	float e = 0.004;
+	float a = 1.0 - smoothstep(-e, e, h - t.g);
+	return t.a > t.b + 0.006 ? max(a, smoothstep(t.b - e, t.b + e, h) * (1.0 - smoothstep(t.a - e, t.a + e, h))) : a;
+}
+
+// the sun on a street wall: 1 in the light, 0 in shade. One look at the still picture (two while the sun moves on)
+float px_wall_sun(vec3 p, float y0, vec2 frag) {
+	vec2 muv = (p.xz - hf_mask_rect.xy) / hf_mask_rect.z;
+	if (hf_mask_on.x < 0.5 || min(min(muv.x, muv.y), min(1.0 - muv.x, 1.0 - muv.y)) < 0.003) {
+		return px_sun_np(p, vec3(0.0, 1.0, 0.0), frag);
+	}
+	float h = (p.y - y0) / 24.0;
+	float occ = wall_occ(texture(hf_mask, muv), h);
+	if (hf_mask_on.z > 0.001) {
+		occ = mix(occ, wall_occ(texture(hf_mask_prev, muv), h), hf_mask_on.z);
+	}
+	for (int i = 0; i < 4; i++) {
+		occ = max(occ, pole_sun(p, pick4(i, pole0, pole1, pole2, pole3)));
+	}
+	return 1.0 - max(occ, ss_shadow(p, vec3(0.0, 1.0, 0.0)));
+}
+
 uniform sampler2D col : filter_linear_mipmap, repeat_disable;
 uniform sampler2D nh : filter_linear_mipmap, repeat_disable;
 uniform float lit = 1.0;
@@ -17,6 +40,14 @@ uniform float room_half = 0.0;      // a ship's cutaway: how far from her middle
 uniform float storey_y = -1.0e5;    // a city house opened at one storey: its floor (world height); its own walls below that are outdoors
 uniform vec4 house_box = vec4(0.0);  // ... and its walls (x0 z0 x1 z1)
 uniform float relief = 0.0;         // walls full of sills, balconies and shutters: a narrow ledge takes the light of the wall it sits on
+uniform float wall_y0 = 0.0;        // ... and reads the sun on it from the still picture (HeightField.walls), heights from here
+// 12-31 (Grigor: "when I'm zoomed in, I should be able to see it in more details"): the same atlas drawn three times finer,
+// laid out alike. fine_k 0 = the coarse picture, 1 = the fine one; it follows how big an art pixel is on the ground
+uniform sampler2D fine : filter_linear, repeat_disable;
+uniform float fine_k = 0.0;
+// 12-31 (Grigor: "When I go behind a building like this, the building should go away so I can see the alley and road"):
+// the houses giving way now (SeePast): x, z of the piece, how far gone 0..1, the height it is cut down to (m)
+uniform vec4 gone[6];
 uniform float paving = 0.0;         // a whole street's ground in one picture: it lies on the land, not a step before it like a wall
 uniform float own_room = 0.0;       // the parked ship's body, ramp and pods: all of them give way to her cutaway, however far out their cards stand
 uniform float inside = 0.0;         // (its own copy of the material: instance uniforms ran out of slots, 4096)
@@ -38,6 +69,8 @@ varying float front;
 varying float stiff;
 varying vec3 qpos;
 varying float nflip;          // a mirrored picture: its normals mirror too
+varying vec2 half_w;          // a building's own half width and depth (m)
+varying vec2 gone_v;          // how far gone, down to what height
 varying float edge_k;       // 12-25: 1 inside the height buffer's square, 0 at its edge (tree pictures hand over to the far canopy)
 #ifdef RIG
 // 12-30 the Outrider (pixel/rover/outrider_sprite.gd): one vehicle out of several pictures (body, six wheels, arms, ramp,
@@ -68,6 +101,12 @@ varying float crushed;      // 0..1 run over (darker, flattened)          // the
 void vertex() {
 	rect = INSTANCE_CUSTOM;
 	base = MODEL_MATRIX[3].xyz;
+	gone_v = vec2(0.0);
+	for (int i = 0; i < 6; i++) {
+		if (gone[i].z > 0.0 && abs(gone[i].x - base.x) + abs(gone[i].y - base.z) < 0.6) {
+			gone_v = gone[i].zw;
+		}
+	}
 	float w = length(MODEL_MATRIX[0].xyz);
 	float hp = length(MODEL_MATRIX[1].xyz);
 	psize = max(hp, length(MODEL_MATRIX[0].xyz));
@@ -80,6 +119,7 @@ void vertex() {
 	nflip = flip;
 	front = length(MODEL_MATRIX[2].xyz) - 1.0;
 	stiff = 1.0 - step(0.01, COLOR.r);
+	half_w = front * 2.0 * vec2(COLOR.g, 1.0 - COLOR.g);
 	// (below 0: a plant from the prop kits, lit like the solid props it was rendered with, but it gives way like a bush)
 	float sway = abs(COLOR.r);
 	float anchor = COLOR.b;
@@ -158,6 +198,9 @@ void vertex() {
 void fragment() {
 	vec2 uv = rect.xy + UV * rect.zw;
 	vec4 c = texture(col, uv);
+	if (fine_k > 0.0) {
+		c = mix(c, texture(fine, uv), fine_k);
+	}
 	if (c.a < 0.5) {
 		discard;
 	}
@@ -207,6 +250,9 @@ void fragment() {
 	// (Grigor 12-20: no see-through hole round the captain any more; a ghost of him shows through instead, see
 	// shaders/sprite_ghost.gdshader. The hole also sat beside him: VERTEX here is not the drawn point.)
 	vec4 t = texture(nh, uv);
+	if (gone_v.x > 0.0 && bayer < gone_v.x && t.b * hgt > gone_v.y) {
+		discard;
+	}
 	vec2 nxy = t.xy * 2.0 - 1.0;
 	nxy.x *= sign(nflip + 0.0001);
 	float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
@@ -334,14 +380,25 @@ void fragment() {
 		bool indoor = rb_in > 0.3;
 		bool wing = room_half > 0.1 && abs(tp.z - base.z) > room_half;
 		indoor = indoor && !wing;
+		bool cut_wall = false;
+		vec3 cut_lp = wp;
 		if (tp.y < storey_y - 0.2 && wi_t.w < 1.5) {
 			// below the open storey: the shaft of its stairs is indoors, everything else is the front of the house in the street
 			indoor = rb_in > 0.95;
 			if (!indoor) {
-				wp += (rb.w - tp.z < tp.x - rb.x ? vec3(0.0, 0.0, 1.0) : vec3(-1.0, 0.0, 0.0)) * 0.9;      // its two near walls (clear of its own cells in the shade buffer)
+				// its two near walls (clear of its own cells in the shade buffer), as smooth as when the house is shut (relief)
+				bool sw = house_box.w - tp.z < tp.x - house_box.x;
+				float outw = sw ? tp.z - house_box.w : house_box.x - tp.x;
+				if (outw > 0.35) {
+					cut_lp = tp + vec3(0.0, 0.4, 0.0);
+				} else {
+					cut_lp = qpos + fwd_t * (sw ? (house_box.w - qpos.z) / fwd_t.z : (house_box.x - qpos.x) / fwd_t.x);
+					cut_lp += (sw ? vec3(0.0, 0.0, 1.0) : vec3(-1.0, 0.0, 0.0)) * (0.45 + hf_rect.z / float(textureSize(hf_top, 0).x) * 1.5);
+				}
+				cut_wall = true;
 			}
 		}
-		float vis = indoor ? 0.0 : px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+		float vis = indoor ? 0.0 : cut_wall ? px_wall_sun(cut_lp, wall_y0, FRAGCOORD.xy) * cloud_shade(cut_lp.xz) : px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 		if (wing) {
 			vis = smoothstep(2.6, 3.4, tp.y - base.y) * cloud_shade(wp.xz);      // (the shade buffer is too coarse for her own wings on themselves)
 		}
@@ -408,18 +465,41 @@ void fragment() {
 				if (relief > 0.5) {
 					nw = nm.z > -nm.x ? vec3(0.0, 0.0, 1.0) : vec3(-1.0, 0.0, 0.0);      // (street blocks have two walls in view: every pixel of one steps out the same way)
 				}
+				bool ledge = false;          // an awning, a balcony: it stands out from the wall and takes the sun on its own top
+				if (relief > 0.5) {
+					// the wall itself, where the eye's line meets it: the baked height comes in steps of 9 cm, and those steps
+					// read the shade beside an awning's edge as rows of dots
+					bool sw = nw.z > 0.5;
+					float at_w = sw ? base.z + half_w.y : base.x - half_w.x;
+					float outw = sw ? wp_true.z - at_w : at_w - wp_true.x;
+					ledge = outw > 0.35 && outw < 4.0;
+					if (abs(outw) < 1.5 && !ledge) {
+						wp_true = qpos + fwd_t * (sw ? (at_w - qpos.z) / fwd_t.z : (at_w - qpos.x) / fwd_t.x);
+					}
+				}
 				vec3 tlp = wp_true + nw * (0.45 + hf_rect.z / float(textureSize(hf_top, 0).x) * 1.5) + vec3(0.0, sbias * 0.5, 0.0);
-				float v_true = px_sun_np(tlp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+				if (ledge) {
+					tlp = wp_true + vec3(0.0, 0.4, 0.0);
+				}
 				// roofs (normal up): their own true point, lifted clear of the cell it is the top of. (Until 12-31 they read the
 				// point in front of the wall below them, so half a flat roof lay in the shade of something down on the street)
 				float up = smoothstep(0.55, 0.85, min(n.y, nm.y));
-				// (street walls: the march's long steps jump over a neighbour's corner on every other row, a grid of lit dots in the
-				// shade. A second ray half a step on closes it, in place of the roof's ray that a wall has no use for)
-				bool wall2 = relief > 0.5 && up < 0.5;
-				float v_old = px_sun_np(wall2 ? tlp + sun_dir * 0.7 : wp_true + vec3(0.0, sbias + 0.35, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
-				vis = (wall2 ? min(v_true, v_old) : mix(v_true, v_old, up)) * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
+				float v;
+				if (relief > 0.5 && up < 0.5) {
+					v = px_wall_sun(tlp, wall_y0, FRAGCOORD.xy);
+				} else {
+					v = px_sun_np(wp_true + vec3(0.0, sbias + 0.35, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+					if (relief < 0.5) {
+						v = mix(px_sun_np(tlp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy), v, up);
+					}
+				}
+				vis = v * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
 			} else {
 				vis = px_sun(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+				for (int i = 0; paving > 0.5 && i < 6; i++) {
+					// a house that gave way leaves its shade a little lighter: the alley behind it is there to be seen
+					vis = max(vis, 0.24 * gone[i].z * (1.0 - smoothstep(9.0, 15.0, distance(gone[i].xy, wp.xz))));
+				}
 			}
 		}
 #endif

@@ -88,7 +88,7 @@ def shoot(b, sc, tmp, w, h, mpp, lift, right=0, ground=True, only=None, ao=1.6, 
         gp = bpy.context.object
         gp.visible_camera = False
     keep = sc.cycles.samples
-    sc.cycles.samples = 24 if SS > 1 else 12
+    sc.cycles.samples = int(os.environ.get("SHIP_AO", "24" if SS > 1 else "12"))
     r = _render(sc, tmp)
     sc.cycles.samples = keep
     if gp:
