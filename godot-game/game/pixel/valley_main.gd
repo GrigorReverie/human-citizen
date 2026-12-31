@@ -2962,7 +2962,7 @@ func _cave_spill(t: Lamp) -> void:
 var torch_off := false              # the captain switched his torch off (ring TORCH); MovingLights reads it
 var _said := []                     # last thoughts, so he does not repeat himself
 const CREW_FULL := {"Rook": ["Rook Osei", "Driver"], "Kaia": ["Kaia Lund", "Scanner"], "Mira": ["Mira Castell", "Gunner"],
-	"Odile": ["Odile Marr", "Loadmaster"], "Sefu": ["Sefu Achterberg", "Medic"]}
+	"Odile": ["Odile Marr", "Loadmaster"], "Sefu": ["Sefu Achterberg", "Medic"], "Ines": ["Ines Varga", "Pilot"], "Tomas": ["Tomas Brell", "Engineer"]}
 
 
 func _cap2() -> Vector2:
@@ -3205,7 +3205,7 @@ func _rover_extras(aboard: bool) -> Array:
 		out.append({"id": "r_squad", "label": "Mount up", "icon": "crew"})
 	if aboard and not rover.driving:
 		out.append({"id": "r_wheel", "label": "Wheel", "icon": "drive"})
-	if aboard and rover.crew["Rook"]["state"] == "in" and not rover.picking:
+	if aboard and rover.crew.has("Rook") and rover.crew["Rook"]["state"] == "in" and not rover.picking:
 		# one button (Grigor NOTE 12-24 03:54Z): Rook drives to his waypoint; none yet = the map opens to place one
 		out.append({"id": "r_rook", "label": ("Rook: go" if rover.seats[0] == "Rook" else "Rook drives") if map_marker() == null else "Rook: marker",
 			"icon": "waypoint" if map_marker() == null else "map"})
@@ -3755,7 +3755,9 @@ func ui_crew() -> Array:
 	var out := []
 	if rover == null:
 		return out
-	for n in rover.CREW_NAMES:
+	for n in rover.crew:                 # the squad: whoever he took with him (Grigor 12-31)
+		if not CREW_FULL.has(n):
+			continue
 		var st: String = rover.crew[n]["state"]
 		var where: String = {"in": "In the rover", "camp": "At camp", "walk": "Walking", "out": "On foot", "order": "With you"}.get(st, st)
 		var node: Node3D = rover.crew[n]["node"]

@@ -321,18 +321,23 @@ func _make_crew() -> void:
 	var spots := [Vector3(-1.0, 0, -3.2), Vector3(1.5, 0, -3.6), Vector3(-3.0, 0, -3.4), Vector3(-4.6, 0, -2.6), Vector3(3.0, 0, -3.0)]
 	for i in CREW_NAMES.size():
 		var n: String = CREW_NAMES[i]
-		var node := Node3D.new()
-		node.name = "Crew_" + n
-		node.top_level = true
-		add_child(node)
-		var cs := CaptainSprite.new()
-		cs.set_meta("crew", n)
-		node.add_child(cs)
-		cs.camera = main.rig.camera
-		var p := to_global(spots[i])
-		node.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
-		cs.facing = Vector2(cos(heading + PI * 0.5), -sin(heading + PI * 0.5))
-		crew[n] = {"node": node, "cs": cs, "state": "out", "seat": -1}
+		crew[n] = make_member(n, to_global(spots[i]))
+
+
+## one crewmate's body (their own look, people/captain/crew_<name>/), standing at p; V3Crew keeps the ones not with
+## him aboard the ship (Grigor 12-31: the squad is whoever he says comes with him)
+func make_member(n: String, p: Vector3) -> Dictionary:
+	var node := Node3D.new()
+	node.name = "Crew_" + n
+	node.top_level = true
+	add_child(node)
+	var cs := CaptainSprite.new()
+	cs.set_meta("crew", n)
+	node.add_child(cs)
+	cs.camera = main.rig.camera
+	node.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
+	cs.facing = Vector2(cos(heading + PI * 0.5), -sin(heading + PI * 0.5))
+	return {"node": node, "cs": cs, "state": "out", "seat": -1}
 
 
 func _seat_free(pref: Array) -> int:
@@ -608,7 +613,7 @@ func take_wheel() -> void:
 
 ## Rook takes the wheel (captain moves over if he was driving), then the next tap on the land is where to go
 func rook_drives() -> void:
-	if crew["Rook"]["state"] != "in":
+	if not crew.has("Rook") or crew["Rook"]["state"] != "in":
 		return
 	var rs: int = crew["Rook"]["seat"]
 	if seats[0] == "captain":
@@ -1567,7 +1572,7 @@ func _ui(delta: float) -> void:
 	_btn["squad"].visible = aboard or near
 	_btn["squad"].text = "DISMOUNT" if crew_aboard() > 0 else "MOUNT UP"
 	_btn["squad"].disabled = crew_aboard() == 0 and not crew_near
-	_btn["rook"].visible = aboard and crew["Rook"]["state"] == "in" and not picking
+	_btn["rook"].visible = aboard and crew.has("Rook") and crew["Rook"]["state"] == "in" and not picking
 	_btn["rook"].text = "ROOK: GO TO…" if seats[0] == "Rook" else "ROOK DRIVES"
 	_btn["wheel"].visible = aboard and not driving
 	_btn["scan"].visible = (aboard or near) and (seats[1] != "" or camp)
