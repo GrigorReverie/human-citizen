@@ -14,12 +14,16 @@ uniform vec2 size_px = vec2(300.0, 300.0);                  // control size in g
 uniform float px = 2.0;                                      // map pixel in game px
 uniform float fog = 1.0;                                     // 1 = unseen land dark
 uniform float m_per_px = 2.0;
+uniform float round_r = 0.0;                                 // > 0: a round map (the dial), radius in game px
 
 float h_at(vec2 w) {
 	return m_per_px * px > 24.0 ? land_h_quick(w) : land_h(w);
 }
 
 void fragment() {
+	if (round_r > 0.0 && length((UV - 0.5) * size_px) > round_r) {
+		discard;
+	}
 	// snap to the map's pixel grid
 	vec2 p = (floor(UV * size_px / px) + 0.5) * px / size_px;
 	// turned so the game's north (screen up in the world view) is up on the map
