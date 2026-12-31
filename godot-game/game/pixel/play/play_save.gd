@@ -101,6 +101,52 @@ func write(d: Dictionary) -> bool:
 	return true
 
 
+# ------------------------------------------------------------------ his real game, put aside while he tests (V3Testing)
+const COPY := "user://v3_real_game.json"
+
+
+func has_copy() -> bool:
+	return FileAccess.file_exists(COPY)
+
+
+## the save as it was last written, put aside; read back once to be sure that it is whole
+func keep_copy() -> bool:
+	if read().is_empty() or DirAccess.copy_absolute(PATH, COPY) != OK:
+		return false
+	if copy_head().is_empty():
+		drop_copy()
+		return false
+	return true
+
+
+func copy_head() -> Dictionary:
+	if not has_copy():
+		return {}
+	var m := FileAccess.get_modified_time(COPY)
+	if m != _head_t or _head.is_empty():
+		var v = JSON.parse_string(FileAccess.get_file_as_string(COPY))
+		_head = {"day": v.get("day", 1), "hour": v.get("hour", 0.0)} if v is Dictionary and int(v.get("v", 0)) >= 1 else {}
+		_head_t = m
+	return _head
+
+var _head := {}
+var _head_t := 0
+
+
+## the copy is the save again; it only goes once that has worked
+func restore_copy() -> bool:
+	if copy_head().is_empty() or DirAccess.copy_absolute(COPY, PATH) != OK or read().is_empty():
+		return false
+	drop_copy()
+	return true
+
+
+func drop_copy() -> void:
+	_head = {}
+	if has_copy():
+		DirAccess.remove_absolute(COPY)
+
+
 func wipe() -> void:
 	var dir := DirAccess.open("user://")
 	if dir != null and dir.file_exists(PATH.get_file()):

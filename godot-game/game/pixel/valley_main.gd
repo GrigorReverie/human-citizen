@@ -681,7 +681,7 @@ func _slope(i: int, j: int) -> Variant:
 
 func _day(delta: float) -> void:
 	if time_run:
-		hour = fmod(hour + delta / hour_s, 24.0)
+		hour = fmod(hour + delta / hour_s * (play.testing.clock if play != null and play.testing != null else 1.0), 24.0)
 	var e := sin((hour - 6.0) / 14.0 * PI)          # sun height -1..1 (sunrise 6:00, sunset 20:00)
 	var az := (hour - 6.0) / 14.0 * PI
 	var d := Vector3(cos(az) * 0.8, maxf(e, 0.0) * 0.55 + 0.10, 0.45 - sin(az) * 0.3).normalized()   # V3 drama: a lower sun all day = long shadows
@@ -4159,7 +4159,11 @@ func ui_device_press(id: String) -> void:
 		"w_help":
 			welcome.open("help")
 		"w_test":
-			_you_open = "" if _you_open == "w_test" else "w_test"
+			hud.toast(play.testing.flip(), 4.5)
+		"w_back":
+			var bt: String = play.testing.back()
+			if bt != "":
+				hud.toast(bt, 4.5)
 		"p_sound":
 			if pl:
 				pl.press("unmute" if pl.status().get("muted", false) else "mute")
