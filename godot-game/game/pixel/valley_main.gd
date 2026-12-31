@@ -1532,10 +1532,7 @@ func _hand_done() -> void:
 ## take-off and landing rebuilt all of that)
 func _set_parked_picture_at(p: Vector3) -> void:
 	_pose = sk.pose(_shut_k, _pods_k)
-	pieces.drop_chunk("ship")
-	pieces.begin_chunk("ship")
-	pieces.add(_pose, p, 1.0)
-	pieces.end_chunk()
+	_put_pose(p)
 	hf.mark_dirty()
 	_place_room()
 
@@ -1553,6 +1550,8 @@ func _pose_tick(delta: float) -> void:
 	if _sk_wait != null and _parked and captain.visible and _auto.is_empty() and in_ship(captain.position) == "" and _sk_wait.here():
 		sk = _sk_wait
 		_sk_wait = null
+		if play != null:
+			play.new_ship()
 		_ss_ready = false
 		scatter.inside.erase(_room)
 		_room = {}
@@ -1568,9 +1567,15 @@ func _pose_tick(delta: float) -> void:
 	if p == _pose:
 		return
 	_pose = p
+	_put_pose(_ship_at)
+
+
+## one picture, or a body with its ramp and pods laid on ("a+b+c")
+func _put_pose(at: Vector3) -> void:
 	pieces.drop_chunk("ship")
 	pieces.begin_chunk("ship")
-	pieces.add(p, _ship_at, 1.0)
+	for n in _pose.split("+"):
+		pieces.add(n, at, 1.0)
 	pieces.end_chunk()
 
 
@@ -1598,6 +1603,8 @@ func ship_room_on(cp: Vector2) -> bool:
 		return false
 	if aboard_parked:
 		return _ramp_move <= 0.0 and _pods_k <= 0.0 and _pods_goal <= 0.0
+	if sk.decks != null:
+		return sk.decks.level != "" and _pods_k <= 0.0
 	return (_room["enter"] as Rect2).has_point(cp) and _pods_k <= 0.0
 
 
@@ -1617,12 +1624,12 @@ func _sit() -> void:
 		cs.visible = false
 		return
 	var at: Vector3 = _ship_at + (sk.seat as Vector3)
-	captain.position = Vector3(at.x, _ship_at.y + sk.floor_y, at.z)
+	captain.position = Vector3(at.x, _ship_at.y + sk.floor_y + sk.seat_dy, at.z)
 	if _seat == null:
 		_seat = Node3D.new()
 		_seat.name = "PilotSeat"
 		add_child(_seat)
-	_seat.position = Vector3(at.x, _ship_at.y + sk.floor_y + (sk.seat as Vector3).y, at.z)
+	_seat.position = Vector3(at.x, _ship_at.y + sk.floor_y + sk.seat_dy + (sk.seat as Vector3).y, at.z)
 	if cs.get_parent() == captain:
 		captain.remove_child(cs)
 		_seat.add_child(cs)
@@ -1665,7 +1672,13 @@ func _walk(delta: float) -> void:
 	var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
 	# stick up (v.y > 0, a drag up the screen) walks him UP the screen (Grigor 12-19: it walked him down)
 	var dir := (r * v.x + u * v.y)
-	if dir.length() > 0.01:
+	if sk.decks != null and sk.decks.level != "":           # up inside a ship with storeys: her own floors and walls (ShipDecks)
+		if dir.length() > 0.01:
+			dir = dir.normalized()
+			captain.position = sk.decks.walk(captain.position, dir, spd * delta)
+			cs.facing = Vector2(dir.x, dir.z)
+			captain.facing = cs.facing
+	elif dir.length() > 0.01:
 		dir = dir.normalized()
 		var np := captain.position + dir * spd * delta
 		# trapped (a save or a spawn left him inside a hull, a wall or deep water): every way out is open, so he can
@@ -1808,7 +1821,11 @@ var _rover_hold = null                      # [local offset, heading] while the 
 
 ## "ramp", "hold", "cabin" or "" for a ground point round the parked ship
 func in_ship(p: Vector3) -> String:
-	return sk.zone(p.x - _ship_at.x, p.z - _ship_at.z) if _parked else ""
+	if not _parked:
+		return ""
+	if sk.decks != null and sk.decks.level != "" and p.y < _ship_at.y + 1.4 and p.y != 0.0:
+		return sk.zone(p.x - _ship_at.x, p.z - _ship_at.z, "")          # someone on the ground under her
+	return sk.zone(p.x - _ship_at.x, p.z - _ship_at.z)
 
 
 ## on the ramp's side edge where it stands more than 0.6 m off the ground (wheels and feet go up its middle)
@@ -1963,7 +1980,7 @@ func _solid_shapes(p: Vector3) -> bool:
 			if _ramp_edge(p):
 				return true               # the ramp's raised side edges: a drop, not a slope to drive up
 			# up her ramp and in the hold: the hold's own walls are the hull round it
-		elif _in_outline(sk.pic, p.x - _ship_at.x, p.z - _ship_at.z):
+		elif _in_outline(sk.pic, p.x - _ship_at.x, p.z - _ship_at.z) or sk.decks != null and sk.decks.under(p.x - _ship_at.x, p.z - _ship_at.z):
 			return true
 	if _in_outline("brask_wreck", p.x - ValleyMap.WRECK.x, p.z - ValleyMap.WRECK.y):
 		return true
@@ -2042,6 +2059,9 @@ func _process(delta: float) -> void:
 	scatter.watch(captain.position, _parked and (rover == null or not rover.aboard))
 	_handover(delta)
 	_keys()
+	if sk.decks != null:
+		sk.decks.main = self
+		sk.decks.tick(delta)
 	_ramp_tick(delta)
 	_pose_tick(delta)
 	_seat_tick(delta)
@@ -2156,6 +2176,9 @@ func _auto_step(delta: float) -> void:
 			done = true
 		"until":                              # waits for something (the rover's ramp to be down)
 			done = bool((s["fn"] as Callable).call()) or s["t"] >= float(s.get("max", 10.0))
+		"climb", "lift":                      # a ladder or the lift in a ship with storeys
+			done = sk.decks == null or sk.decks.ride_step(s, delta)
+			spd = 0.7 if kind == "climb" else 0.0
 		"deck":                               # up or down the Outrider's ramp
 			var px := captain.position
 			spd = float(s.get("spd", 1.9))
@@ -2255,6 +2278,15 @@ func _to_seat() -> Array:
 	var out := []
 	if sk.seat == null:
 		return out
+	if sk.decks != null:
+		var c := captain.position - _ship_at
+		var lv: String = sk.decks.level
+		var w0: Vector3 = sk.way[-1]
+		out = sk.decks.route("main" if lv == "" else lv, Vector2(c.x, c.z) if lv != "" else Vector2(sk.ramp_top.x, sk.ramp_top.z), "up", Vector2(w0.x, w0.z))
+		var s0: Vector3 = _ship_at + (sk.seat as Vector3)
+		s0.y = _ship_at.y + sk.floor_y + sk.seat_dy + (sk.seat as Vector3).y
+		out.append({"k": "move", "to": s0, "dur": 0.8, "spd": 0.6, "stance": 1})
+		return out
 	var lx := captain.position.x - _ship_at.x if in_ship(captain.position) in ["hold", "cabin"] else -99.0
 	for w in sk.way:
 		if (w as Vector3).x > lx + 0.1:
@@ -2318,6 +2350,8 @@ func ship_tap(sp: Vector2) -> bool:
 	var d: Vector3 = rig.camera.project_ray_normal(sp)
 	if d.y > -0.05:
 		return false
+	if sk.decks != null:
+		return _deck_tap(sp, o, d)
 	var deck := o + d * ((_ship_at.y + sk.floor_y - o.y) / d.y)
 	if in_ship(deck) in ["hold", "cabin"]:
 		# (her aisle is narrower than the way-finder's half-metre cells can tell: her own rooms, her own way)
@@ -2345,6 +2379,43 @@ func ship_tap(sp: Vector2) -> bool:
 	return true
 
 
+## the same in a ship with storeys: a tap means the floor he is on; past her hull = out by the ramp and on to the spot
+func _deck_tap(sp: Vector2, o: Vector3, d: Vector3) -> bool:
+	var dk: ShipDecks = sk.decks
+	var c := captain.position - _ship_at
+	var h: float = sk.floor_y + (sk.seat_dy if dk.level == "up" else 0.0)
+	var at := Vector2.INF
+	for i in 2:                          # (some floors lie a step higher: look again at that height)
+		var q := o + d * ((_ship_at.y + h - o.y) / d.y) - _ship_at
+		at = dk.nearest(dk.level, q.x, q.z, 1.8)
+		if at == Vector2.INF:
+			break
+		h = dk.y_at(dk.level, at.x, at.y)
+	if at != Vector2.INF:
+		walk_steps(dk.route(dk.level, Vector2(c.x, c.z), dk.level, at, 2.6), "Walking")
+		return true
+	var out = ctl.ground_hit(sp)
+	if out == null or _solid(out) or in_ship(out) != "" or absf(out.x - _ship_at.x) < 32.0 and absf(out.z - _ship_at.z) < 9.0:
+		return true
+	if not ramp_open:
+		hud.toast("The ramp is moving." if _ramp_move > 0.0 else "The ramp is up. RAMP DOWN opens the way out.", 3.0)
+		return true
+	var st := _deck_way_out()
+	st.append({"k": "call", "fn": func():
+		_auto.clear()
+		if out.distance_to(captain.position) > 1.0:
+			ctl.goto = out})
+	walk_steps(st, "Walking out")
+	return true
+
+
+func _deck_way_out() -> Array:
+	var c := captain.position - _ship_at
+	var st: Array = sk.decks.route(sk.decks.level, Vector2(c.x, c.z), "main", Vector2(sk.ramp_top.x, sk.ramp_top.z))
+	st.append({"k": "walk", "to": _ship_at + sk.foot, "spd": 2.6})
+	return st
+
+
 func walk_steps(st: Array, what: String) -> void:
 	if auto_busy():
 		return
@@ -2366,10 +2437,12 @@ func _leave_seat() -> void:
 	var at: Vector3 = _ship_at + (sk.seat as Vector3)
 	captain.visible = true
 	_stand_up()
-	captain.position = Vector3(at.x, _ship_at.y + sk.floor_y + (sk.seat as Vector3).y, at.z)
+	captain.position = Vector3(at.x, _ship_at.y + sk.floor_y + sk.seat_dy + (sk.seat as Vector3).y, at.z)
 	rig.target = captain
 	var by: Vector3 = _ship_at + (sk.way[-1] as Vector3)
-	by.y = _ship_at.y + sk.floor_y
+	by.y = _ship_at.y + sk.floor_y + sk.seat_dy
+	if sk.decks != null:
+		sk.decks.level = "up"
 	_auto = [{"k": "move", "to": by, "dur": 0.8, "spd": 0.6}]
 
 
@@ -2403,7 +2476,9 @@ func lift_off() -> void:
 		ramp_toggle(false)               # up before she lifts
 		_auto_what = "Ramp coming up"
 		_auto = [{"k": "wait", "dur": _ramp_move + 0.1}]
-	if sk.pod_pics.is_empty():
+	if sk.decks != null:
+		sk.decks.car_to = sk.decks.stop_y("main")        # the lift comes up off the ground with the ramp
+	if not sk.pods_swing():
 		if _auto.is_empty():
 			_take_off()
 		else:
@@ -2440,6 +2515,11 @@ func get_out() -> void:
 		# out of the seat, back through her rooms and down the ramp
 		_leave_seat()
 		_auto_what = "Getting out"
+		if sk.decks != null:
+			var w0: Vector3 = sk.way[-1]
+			_auto.append_array(sk.decks.route("up", Vector2(w0.x, w0.z), "main", Vector2(sk.ramp_top.x, sk.ramp_top.z)))
+			_auto.append({"k": "walk", "to": _ship_at + sk.foot, "spd": 2.3})
+			return
 		for i in range(sk.way.size() - 2, -1, -1):
 			_auto.append({"k": "walk", "to": _ship_at + (sk.way[i] as Vector3), "spd": 2.3})
 		_auto.append({"k": "walk", "to": _ship_at + sk.ramp_top, "spd": 2.3})
@@ -3893,6 +3973,8 @@ func _icon_for(id: String, label := "") -> String:
 		if "talk" in head:
 			return "talk"
 		return "journal"
+	if head == "deck":
+		return "down" if id.ends_with("ground") or sk.decks != null and sk.decks.level == "up" else "up"
 	if head == "sys":
 		var k := id.split(":")[1]
 		return {"look": "eye", "serv": "settings", "refuel": "fuel", "list": "wrench", "ramp": "up" if ramp_open else "down", "sit": "fly",

@@ -95,6 +95,11 @@ func _init() -> void:
 		var mu: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/mule_pieces.json"))
 		lib["pieces"].merge(mu["pieces"], true)
 		lib["atlases"].merge(mu["atlases"], true)
+	# the Brask (blender/pixel_ships/brask.py, brask_decks.py): body, ramp and pod poses, a cutaway per storey, what moves inside
+	if FileAccess.file_exists("res://pixel/ships/brask_pieces.json"):
+		var br: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/brask_pieces.json"))
+		lib["pieces"].merge(br["pieces"], true)
+		lib["atlases"].merge(br["atlases"], true)
 	for a in lib["atlases"]:
 		var m := ShaderMaterial.new()
 		m.shader = SHADER_CUT if str(a).ends_with("_cut") else (SHADER_TOWN if str(a) == "town" or str(a).begins_with("look_") else SHADER)

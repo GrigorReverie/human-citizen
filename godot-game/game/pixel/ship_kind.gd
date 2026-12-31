@@ -11,6 +11,10 @@ var look := ""                       # what he thinks when he looks at her
 # --- pictures
 var pic := "mule_landed"             # parked, ramp down
 var pic_atlas := "mule_parked"
+var decks: ShipDecks = null          # a ship with storeys and rooms to walk: her floor maps, lift, doors, ladders
+var seat_dy := 0.0                   # the pilot's floor over floor_y
+var ramp_layers := 0                 # her parked picture is a body with this many ramp poses ...
+var pod_layers := 0                  # ... and this many pod poses laid on it
 var ramp_pics: Array = []            # ramp shut from this share on: [k, picture]
 var pod_pics: Array = []             # pods down from this share on (only with the ramp shut)
 var fly := ""
@@ -148,6 +152,7 @@ static func mule() -> ShipKind:
 	return s
 
 
+## redrawn 12-31 from her full model (blender/pixel_ships/brask.py) with two storeys to walk (brask_decks.py)
 static func brask() -> ShipKind:
 	var s := ShipKind.new()
 	s.id = "brask"
@@ -157,26 +162,17 @@ static func brask() -> ShipKind:
 	s.top_acc = 5.6
 	s.top_turn = 0.34
 	s.nimble = false
-	s.pics_line_up = false
 	s.lands_open = false
-	s.off_at = Vector3(-31.5, 0.0, 4.5)
-	s.ramp_top_y = 2.4
-	s.ramp_mid_y = 1.3
-	s.round_tail = 30.0
-	s.crew_gap = 0.35
-	s.crew_out = 3.0
-	s.crew_near = 25.0
-	s.ring_r = 34.0
-	s.pivot = Vector3(0, 5, 0)
-	s.nav_r = 7.0
 	s.title = "Brask"
 	s.look = "Fifty-eight metres of tired Brask. She'll fly."
 	s.pic = "brask_landed"
 	s.pic_atlas = "brask_landed"
+	s.ramp_layers = 9
+	s.pod_layers = 4
 	s.fly = "res://pixel/ships/brask_fly.json"
 	s.lean = "res://pixel/ships/brask_lean.json"
-	s.fly_dy = -1.0
-	s.half = Rect2(-30, -24, 60, 45)
+	# --- size
+	s.half = Rect2(-30, -19, 60, 38)
 	s.step = 5.0
 	s.rock_h = 2.0
 	s.rock_r = 2.5
@@ -191,21 +187,45 @@ static func brask() -> ShipKind:
 	s.shadow_r = 50.0
 	s.shadow_mid = 6.0
 	s.shadow_top = 24.0
+	s.ring_r = 34.0
+	s.pivot = Vector3(0, 5, 0)
 	s.lamp_at = Vector3(13.0, 2.6, 2.4)
-	s.floor_y = 2.4
-	s.ramp_x = Vector2(-32.3, -27.0)
-	s.ramp_z = Vector2(0.5, 7.5)
-	s.ramp_side = 0.7
-	s.hold = Rect2(-27.0, -5.0, 21.0, 12.0)
-	s.foot = Vector3(-34.0, 0, 3.0)
-	s.ramp_top = Vector3(-23.0, 0, 3.0)
-	s.ramp_s = 6.5
+	# --- the way in
+	s.floor_y = 2.8
+	s.seat_dy = 3.0
+	s.ramp_x = Vector2(-28.9, -22.0)
+	s.ramp_z = Vector2(-4.2, 4.2)
+	s.ramp_side = 0.5
+	s.hold = Rect2(-22.0, -5.3, 17.5, 10.6)
+	s.foot = Vector3(-30.6, 0, 0)
+	s.ramp_top = Vector3(-20.8, 0, 0)
+	s.ramp_top_y = 0.0
+	s.ramp_mid_y = 0.0
+	s.ramp_s = 5.0
+	s.off_at = Vector3(-31.0, 0.0, 0.0)
+	s.round = Vector3(29.0, 33.0, 23.0)
+	s.round_tail = 21.0
 	s.rover_fits = true
-	s.store = Vector3(-30.0, 1.0, 3.0)
-	s.round = Vector3(31.0, 36.0, 34.0)
-	s.crew_foot = Vector3(-35.0, 0, 3.6)
+	s.store = Vector3(-28.0, 1.0, 5.4)
+	s.crew_foot = Vector3(-31.6, 0, 0)
+	s.crew_gap = 0.5
+	s.crew_out = -1.0
+	s.crew_near = 25.0
+	s.crew_at = [Vector3(-8.0, 0, 3.9), Vector3(-9.4, 0, 3.9), Vector3(-10.8, 0, 3.9), Vector3(-12.2, 0, 3.9), Vector3(-13.6, 0, 3.9), Vector3(-15.0, 0, 3.9), Vector3(-16.4, 0, 3.9)]
+	# --- inside
+	s.decks = ShipDecks.from("res://pixel/ships/brask_inside.json", "brask")
+	var p: Array = s.decks.js["seats"]["pilot"]
+	s.seat = Vector3(float(p[0]) + 0.12, 0.22, p[2])
+	var by := s.decks.nearest("up", p[0], p[2])
+	s.way = [Vector3(by.x, 0, by.y)]
+	s.cut = "brask_main_cut"
+	s.room = Rect2(-27.0, -9.5, 56.0, 19.0)
+	s.enter = s.room
+	s.room_zoom = 0.5
+	# --- lights
+	s.nav_r = 7.0
 	s.nav = [[Vector3(20, 9, 13), true], [Vector3(20, 9, -13), true], [Vector3(-16, 9, 13), true], [Vector3(-16, 9, -13), true]]
-	s.ramp_glow = Vector3(-27, 1.5, 3)
+	s.ramp_glow = Vector3(-23.5, 3.0, 0)
 	s.glow_r = 14.0
 	return s
 
@@ -218,6 +238,13 @@ func here() -> bool:
 
 ## the picture for how far the ramp is shut and the pods are down (0..1 each)
 func pose(shut: float, pods: float) -> String:
+	if ramp_layers > 0:
+		var i := roundi(shut * (ramp_layers - 1))
+		var j := roundi(pods * (pod_layers - 1))
+		var o := "%s+%s_ramp%d" % [pic, id, i]
+		for n in ["fp", "rp", "rs", "fs"]:
+			o += "+%s_pod%s%d" % [id, n, j]
+		return o
 	var p := pic
 	for e in ramp_pics:
 		if shut >= float(e[0]):
@@ -229,8 +256,17 @@ func pose(shut: float, pods: float) -> String:
 	return p
 
 
-## "ramp", "hold", "cabin" or "" for a ship-local point
-func zone(lx: float, lz: float) -> String:
+func pods_swing() -> bool:
+	return pod_layers > 0 or not pod_pics.is_empty()
+
+
+## "ramp", "hold", "cabin" or "" for a ship-local point (lv: as someone on that storey counts it, "?" = the captain's)
+func zone(lx: float, lz: float, lv := "?") -> String:
+	if decks != null:
+		var z := decks.zone(lx, lz, lv)
+		if z != "":
+			return z
+		return "ramp" if lx >= ramp_x.x - 0.4 and lx < ramp_x.y and lz >= ramp_z.x and lz <= ramp_z.y else ""
 	if hold.has_point(Vector2(lx, lz)):
 		return "hold"
 	for r in rooms:
@@ -245,7 +281,7 @@ func zone(lx: float, lz: float) -> String:
 func floor_at(lx: float, lz: float) -> float:
 	match zone(lx, lz):
 		"hold", "cabin":
-			return floor_y
+			return floor_y if decks == null else decks.floor_at(lx, lz)
 		"ramp":
 			return maxf(floor_y * (lx - ramp_x.x) / (ramp_x.y - ramp_x.x), 0.0)
 	return NAN

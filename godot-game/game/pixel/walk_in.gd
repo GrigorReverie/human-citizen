@@ -60,8 +60,8 @@ func lamps() -> Array:
 		var k := 1.0
 		if main.play != null and main.play.wear != null and main.play.wear.has_method("lamp_k"):
 			k = main.play.wear.lamp_k()          # a tired or tripped power plant shows here first
-		for l in c["spec"]["lamps"]:
-			out.append([Vector3(at.x + float(l[0]), at.y + float(l[2]), at.z - float(l[1])), Color(l[4], l[5], l[6]) * 0.9 * float(l[3]) * fade * k, 5.0, 0.0, true])
+		for l in (c["spec"]["lamps"] if main.sk.decks == null else main.sk.decks.lamps()):
+			out.append([Vector3(at.x + float(l[0]), at.y + float(l[2]), at.z - float(l[1])), Color(l[4], l[5], l[6]) * 0.9 * float(l[3]) * fade * k, 5.0 if main.sk.decks == null else 7.0, 0.0 if main.sk.decks == null else -1.0, true])      # (-1: hung where the roof was, no lamp to see)
 		return out
 	if c.has("cave"):
 		# the cave's own glow (fungus, crystals): coloured, soft, from the layout's origin at the slot mouth
@@ -100,6 +100,8 @@ func _process(delta: float) -> void:
 			_outside_shown(true)
 		if fade <= 0.0:
 			main.pieces.drop_chunk("walkin")
+			if main.sk.decks != null:
+				main.sk.decks.show(false)
 			var was_cave := not current().is_empty() and current().has("cave")
 			cur = want
 			if cur >= 0:
@@ -144,6 +146,9 @@ var _cut_on := ""             # the cutaway piece on show
 
 func _show_cut(b: Dictionary) -> void:
 	_cut_on = main.ship_cut() if b.has("ship") else str(b["cut"])
+	if b.has("ship") and main.sk.decks != null:
+		main.sk.decks.show(true)                # (one picture a storey, cross-faded; her doors and lift move)
+		return
 	var sh: bool = main.pieces.shadows
 	# the cave casts its cut walls into the height buffer (the torch throws wall shadows); rooms do not
 	main.pieces.shadows = b.has("cave")

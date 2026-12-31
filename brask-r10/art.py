@@ -296,7 +296,7 @@ def nose_inner(P, skip=()):
     FB = a2._Frames(); hw = 1.1
     for sy in (-1, 1):
         for sx in (-1, 1):
-            FB.bar((LIFT_X + sx * hw, sy * hw, 2.4), (LIFT_X + sx * hw, sy * hw, 10.6), 0.12)
+            FB.bar((LIFT_X + sx * hw, sy * hw, 2.4), (LIFT_X + sx * hw, sy * hw, 9.1), 0.12)
     for zz in (2.5, 5.3, 5.5, 8.3):
         for a, b in (((-hw, -hw), (hw, -hw)), ((hw, -hw), (hw, hw)), ((hw, hw), (-hw, hw)), ((-hw, hw), (-hw, -hw))):
             FB.bar((LIFT_X + a[0], a[1], zz), (LIFT_X + b[0], b[1], zz), 0.1)

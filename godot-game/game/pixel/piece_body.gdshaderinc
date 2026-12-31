@@ -13,6 +13,8 @@ uniform float fade_k = 1.0;         // 12-24: how much of this picture shows, in
 uniform float gain = 1.0;           // 12-30: one picture's paint made lighter or darker (the Mule and the Outrider match)
 uniform float mover = 0.0;          // 12-25: a moving sprite (rover, flying Brask): its light comes from a live march, never the still mask
 uniform float true_depth = 1.0;    // 12-29 (TRUE_DEPTH shaders only): link tdepth=0 = the old one-depth pictures
+uniform float room_half = 0.0;      // a ship's cutaway: how far from her middle line it is indoors (m); her engines and wings beyond it stand in the sun
+uniform float own_room = 0.0;       // the parked ship's body, ramp and pods: all of them give way to her cutaway, however far out their cards stand
 uniform float inside = 0.0;         // (its own copy of the material: instance uniforms ran out of slots, 4096)
 // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
 // walk-in buildings (phase 2 round 4): the building the captain is inside (outer walls, world x0 z0 x1 z1) and how far
@@ -194,7 +196,7 @@ void fragment() {
 		if (bayer >= wi_t.y) {
 			discard;
 		}
-	} else if (wi_t.x > 0.0 && base.x > wi_box.x && base.x < wi_box.z && base.z > wi_box.y && base.z < wi_box.w && bayer < wi_t.x) {
+	} else if (wi_t.x > 0.0 && bayer < wi_t.x && (own_room > 0.5 || base.x > wi_box.x && base.x < wi_box.z && base.z > wi_box.y && base.z < wi_box.w)) {
 		discard;
 	}
 #endif
@@ -321,7 +323,12 @@ void fragment() {
 #ifdef CUT
 		// under the (cut away) roof it is shade: the room is lit by its own lamps, the stove and the doorway
 		bool indoor = tp.x > wi_box.x + 0.3 && tp.x < wi_box.z - 0.3 && tp.z > wi_box.y + 0.3 && tp.z < wi_box.w - 0.3;
+		bool wing = room_half > 0.1 && abs(tp.z - base.z) > room_half;
+		indoor = indoor && !wing;
 		float vis = indoor ? 0.0 : px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
+		if (wing) {
+			vis = smoothstep(2.6, 3.4, tp.y - base.y) * cloud_shade(wp.xz);      // (the shade buffer is too coarse for her own wings on themselves)
+		}
 #else
 		float vis;
 		if (mover > 0.5) {

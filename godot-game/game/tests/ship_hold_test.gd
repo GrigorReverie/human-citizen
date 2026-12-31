@@ -39,12 +39,12 @@ func _process(_d):
 		rv = main.rover
 		# the hull blocks, the open ground where the old misplaced outline was does not
 		ok(main._solid(s + Vector3(0, 0, 0)), "her middle is solid")
-		ok(main._solid(s + Vector3(15, 0, 0)), "her bow is solid")
+		ok(main._solid(s + Vector3(7, 0, 0)), "her belly is solid")
 		ok(not main._solid(s + Vector3(-20, 0, 24)), "open pad south-west of her is free")
-		ok(not main._solid(s + Vector3(-36, 0, 14)), "open ground off her stern quarter is free")
-		ok(main.in_ship(s + Vector3(-30, 0, 4)) == "ramp" and main.in_ship(s + Vector3(-15, 0, 0)) == "hold", "ramp + hold zones")
+		ok(not main._solid(s + Vector3(-37, 0, 9)), "open ground off her stern quarter is free")
+		ok(main.in_ship(s + Vector3(-26, 0, 1)) == "ramp" and main.in_ship(s + Vector3(-15, 0, 0)) == "hold", "ramp + hold zones")
 		rv.position = s + Vector3(-60, 0, 30)          # out of the way for the walk
-		main.captain.position = s + Vector3(-36.0, 0, 4.0)
+		main.captain.position = s + Vector3(-36.0, 0, 0.5)
 		main.captain.position.y = main.ground.height_at(main.captain.position.x, main.captain.position.z)
 	if f == 10:
 		main._stick_id = 99
@@ -61,10 +61,10 @@ func _process(_d):
 	if f == 480:
 		main._stick = Vector2.ZERO
 		var c2: Vector3 = main.captain.position
-		ok(c2.z - s.z > -5.3 and c2.z - s.z < -4.0, "the hold's port wall stops him (z %.1f)" % (c2.z - s.z))
+		ok(c2.z - s.z > -5.4 and c2.z - s.z < -3.4, "the hold's port wall stops him (z %.1f)" % (c2.z - s.z))
 		main._stick = Vector2.ZERO
 	if f > 480 and f < 800:
-		var to: Vector3 = s + (Vector3(-24, 0, 4) if f < 640 else Vector3(-36, 0, 4))
+		var to: Vector3 = s + (Vector3(-20, 0, 0) if f < 640 else Vector3(-36, 0, 0))
 		var dd: Vector3 = to - main.captain.position
 		dd.y = 0
 		main._stick = stick_for(dd.normalized()) if dd.length() > 0.5 else Vector2.ZERO
@@ -73,7 +73,7 @@ func _process(_d):
 		var c3: Vector3 = main.captain.position
 		ok(c3.x - s.x < -27.0 and c3.x - s.x > -40.0, "walked back down and off the ramp (x %.1f z %.1f)" % [c3.x - s.x, c3.z - s.z])
 		# the rover: lined up behind the ramp, driven up into the hold
-		rv.position = s + Vector3(-44.0, 0, 4.0)
+		rv.position = s + Vector3(-44.0, 0, 0.0)
 		rv.heading = 0.0
 		rv.position.y = main.ground.height_at(rv.position.x, rv.position.z)
 		main.captain.position = rv.position + Vector3(0, 0, 3)

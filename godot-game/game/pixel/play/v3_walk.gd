@@ -166,7 +166,7 @@ func _fresh() -> void:
 	if _rv:
 		_rp = Vector2(r.position.x, r.position.z)
 	var props = main.play.props if main.play != null else null
-	var ls := [main._parked, main._ship_at, main.ramp_open, main.sk.id, main.scatter.cave.get("falls", false), CaveSite.id]
+	var ls := [main._parked, main._ship_at, main.ramp_open, main.sk.id, "" if main.sk.decks == null else main.sk.decks.level, main.scatter.cave.get("falls", false), CaveSite.id]
 	if ls != _land_sig or _tiles.size() > 400:
 		_land_sig = ls
 		cave_tiles()

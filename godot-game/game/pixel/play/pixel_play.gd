@@ -400,6 +400,20 @@ func note(t: String) -> void:
 	noted.emit(t)
 
 
+## another ship took the first one's place (her pictures came late): her own care and repair
+func new_ship() -> void:
+	if main.sk.systems.is_empty() == not (wear is V3ShipSys):
+		return
+	var was: Dictionary = wear.save_state()
+	remove_child(wear)
+	wear.queue_free()
+	wear = V3Wear.new() if main.sk.systems.is_empty() else V3ShipSys.new()
+	add_child(wear)
+	wear.setup(main, self)
+	wear.load_state(was)
+	save.register("wear", wear.save_state, wear.load_state)
+
+
 ## is this system running? (play_off= switches)
 func on(n: String) -> bool:
 	return not off.has(n)
@@ -425,6 +439,8 @@ func markers() -> Array:
 		out.append_array(crew.markers())
 	if on("wear") and wear.has_method("markers"):
 		out.append_array(wear.markers())           # her systems, each on its own spot
+	if main.sk.decks != null and main.sk.decks.main != null:
+		out.append_array(main.sk.decks.markers())  # her lift, ladders and the pilot's seat
 	if on("kit"):
 		for km in kit.markers():
 			if km["key"] == "kit_brask":
@@ -742,6 +758,11 @@ func _press(id: String) -> String:
 		return combat.press(id)
 	if head.begins_with("cave_") or head in ["lamp_set", "lamp_take"]:
 		return cave.press(id)
+	if head == "deck":
+		return main.sk.decks.press(id) if main.sk.decks != null else ""
+	if id == "sys:sit":
+		main.board_ship()
+		return ""
 	if head in ["rope_rig", "rope_take"]:
 		return ground.press(id)
 	if head in ["repair", "clean", "ship_lights", "sys"]:
