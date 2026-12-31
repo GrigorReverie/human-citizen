@@ -232,7 +232,10 @@ static func brask() -> ShipKind:
 
 ## are her pictures loaded? The Brask's (all but her wreck) are a pack of their own on the phone (outfit_ship_brask,
 ## tools/pack_outfits.gd): the game pack is at its 30 MB limit and she stands aside for now
+static var stall := false            # tests: her pictures are still on the way, as on the phone
 func here() -> bool:
+	if stall and pack != "":
+		return false
 	return pack == "" or OutfitPack.fetch(pack, "res://pixel/ships/%s_col.png" % pic)
 
 

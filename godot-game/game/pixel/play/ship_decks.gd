@@ -220,8 +220,8 @@ func tick(delta: float) -> void:
 
 
 ## a loaded game that was saved in here: he stands on that storey again
-func wake(lv: String) -> void:
-	var c: Vector3 = main.captain.position - main._ship_at
+func wake(lv: String, at := Vector2.INF) -> void:
+	var c: Vector3 = (main.captain.position if at == Vector2.INF else Vector3(at.x, 0, at.y)) - main._ship_at
 	if not maps.has(lv):
 		return
 	var n := nearest(lv, c.x, c.z, 1.5)
