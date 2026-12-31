@@ -570,6 +570,7 @@ func _stream() -> void:
 			var cc := (Vector2(k) + Vector2(0.5, 0.5)) * ValleyScatter.CH
 			if cc.distance_to(fc) < reach + ValleyScatter.CH * 0.7:
 				want[k] = small
+	_want_now = want
 	# drop what left the view (or lost / gained its small clutter)
 	for k in pieces.chunks.keys():
 		if k is Vector2i and (not want.has(k) or _wanted.get(k, false) != want[k]):
@@ -676,7 +677,7 @@ func _slope(i: int, j: int) -> Variant:
 
 func _day(delta: float) -> void:
 	if time_run:
-		hour = fmod(hour + delta / hour_s, 24.0)
+		hour = fmod(hour + delta / hour_s * (play.testing.clock if play != null and play.testing != null else 1.0), 24.0)
 	var e := sin((hour - 6.0) / 14.0 * PI)          # sun height -1..1 (sunrise 6:00, sunset 20:00)
 	var az := (hour - 6.0) / 14.0 * PI
 	var d := Vector3(cos(az) * 0.8, maxf(e, 0.0) * 0.55 + 0.10, 0.45 - sin(az) * 0.3).normalized()   # V3 drama: a lower sun all day = long shadows
@@ -1371,17 +1372,26 @@ func _planet_step() -> void:
 	if pl == null or core == null:
 		return
 	var d := pl.jump(core.pos)
-	if d == Vector2.ZERO:
-		return
+	if d != Vector2.ZERO:
+		numbers_shift(d)
+
+
+## everything steps along by d
+func numbers_shift(d: Vector2) -> void:
 	var d3 := Vector3(d.x, 0.0, d.y)
-	core.pos += d
-	if core.hold_pos != null:
-		core.hold_pos += d
-	if core.dest != null:
-		core.dest += d
+	if core != null:
+		core.pos += d
+		if core.hold_pos != null:
+			core.hold_pos += d
+		if core.dest != null:
+			core.dest += d
+		ship.position += d3
+		_fly_focus.position += d3
+	else:
+		_ship_at += d3
+		if _pose != "":
+			_put_pose(_ship_at)
 	_pad_at += d
-	ship.position += d3
-	_fly_focus.position += d3
 	captain.position += d3
 	_foot_last += d3
 	rig.shift(d3)
@@ -1399,6 +1409,38 @@ func _planet_step() -> void:
 
 
 var jumps := 0                  # for tests
+
+
+# ------------------------------------------------------------------ the testing menu's jump (pixel/planet/planet_jump.gd)
+var jumper: PlanetJump = null
+
+
+## he is set down at this latitude and longitude, with his ship, the rover and the squad; flying he keeps his height.
+## "" = on his way, else a short line that says why not
+func jump_to(ll: Vector2) -> String:
+	if jumper == null:
+		jumper = PlanetJump.new(self)
+		add_child(jumper)
+	return jumper.to(ll)
+
+
+## where a menu can send him: [{id, name, group, ll}], groups: Large cities, Lands, Halden and the valley, Round the valley
+func jump_spots() -> Array:
+	if jumper == null:
+		jumper = PlanetJump.new(self)
+		add_child(jumper)
+	return jumper.spots()
+
+
+## is all the ground in view dressed?
+func dressed() -> bool:
+	for k in _want_now:
+		if not pieces.chunks.has(k):
+			return false
+	return true
+
+
+var _want_now := {}
 var _hf_off := false
 
 
@@ -4113,7 +4155,11 @@ func ui_device_press(id: String) -> void:
 		"w_help":
 			welcome.open("help")
 		"w_test":
-			_you_open = "" if _you_open == "w_test" else "w_test"
+			hud.toast(play.testing.flip(), 4.5)
+		"w_back":
+			var bt: String = play.testing.back()
+			if bt != "":
+				hud.toast(bt, 4.5)
 		"p_sound":
 			if pl:
 				pl.press("unmute" if pl.status().get("muted", false) else "mute")

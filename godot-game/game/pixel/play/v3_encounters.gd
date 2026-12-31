@@ -149,8 +149,35 @@ func _begin(h: Vector2) -> void:
 	next = gone + 60.0                              # nobody fits here: a little further on
 
 
+## the test menu asks for somebody now (kind: ride = broken down on the road, open = out in the land). "" = there is one
+func summon(kind: String) -> String:
+	if not on():
+		return "Nobody is about in this link."
+	if not cur.is_empty():
+		_over()
+	var h := _here()
+	var was := _dir
+	_dir = Vector2.ZERO                             # any way round him will do
+	_asked = true
+	var ks := RoadKits.KITS.filter(func(k): return k.has("ride") == (kind == "ride") and k["id"] != last)
+	ks.shuffle()
+	ks.sort_custom(func(a, b): return times(a["id"]) < times(b["id"]))
+	for k in ks:
+		if _break_down(k, h) if kind == "ride" else _camp(k, h):
+			break
+	_dir = was
+	_asked = false
+	if cur.is_empty():
+		return "No truck road within 500 m of you. Halden has one." if kind == "ride" else "No open ground near enough. Move on a little."
+	return ""
+
+var _asked := false
+
+
 ## how far ahead: past the edge of what he sees, and there before he has forgotten the road
 func _reach() -> Vector2:
+	if _asked:
+		return Vector2(60, 500)
 	return Vector2(240, 430) if _rolls() else Vector2(130, 230)
 
 

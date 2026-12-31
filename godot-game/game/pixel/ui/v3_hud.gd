@@ -15,11 +15,13 @@ const DevScript := preload("res://pixel/ui/v3_device.gd")
 const SquadScript := preload("res://pixel/ui/v3_squad.gd")
 const HoldsScript := preload("res://pixel/ui/v3_holds.gd")
 const BatchScript := preload("res://pixel/ui/v3_batch.gd")
+const TestScript := preload("res://pixel/ui/v3_test_menu.gd")
 const FootScript := preload("res://pixel/ui/v3_foot.gd")
 
 var main: Node
 var canvas: Control
 var device: Control
+var tester: Control                    # the testing menu behind the wrench (pixel/ui/v3_test_menu.gd)
 var hidden_t := 0.0                  # PHOTO: everything hidden (PHOTO_HOLD = until a tap in the top right corner)
 ## Grigor NOTE 12-24 15:07Z: photo mode "should stay activated until I tap around the top right corner of the screen"
 const PHOTO_HOLD := 1.0e9
@@ -137,6 +139,10 @@ func setup(m: Node) -> void:
 	device.main = m
 	add_child(device)
 	device.setup()
+	tester = TestScript.new()
+	tester.name = "TestMenu"
+	add_child(tester)
+	tester.setup(self)
 
 
 # ------------------------------------------------------------------ sizes
@@ -229,12 +235,15 @@ func _layout() -> void:
 	# the wrist device button (top left)
 	if got("device"):
 		_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
-	if ring_open or stack_open or device.is_open() or (squad != null and squad.cmd) or talking():
+	if ring_open or stack_open or tester.open or device.is_open() or (squad != null and squad.cmd) or talking():
 		return                             # (a conversation: only the wrist device keeps its corner)
 	# photo: a faint camera top right, one tap hides the HUD for the picture (Grigor 12-23: not behind a menu)
 	# under the test page's NOTE button (Grigor NOTE 12-24 15:07Z: "hidden by the notes button. Move it down a bit")
 	if got("extras"):
 		_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 66), "r": pt * 15, "icon": "camera"})
+	# testing (switched on in YOU): the wrench beside it
+	if tester.offered():
+		_buttons.append({"id": "test", "kind": "test", "c": Vector2(vs.x - pt * (70 if vs.x < vs.y else 86), safe_top + pt * 66), "r": pt * 17, "icon": "wrench"})
 	var acts: Array = main.ui_actions() if main.has_method("ui_actions") else []
 	if not got("ride"):
 		acts = acts.filter(func(a): return not a["id"] in ["fly", "r_drive", "r_ramp"])
@@ -334,6 +343,8 @@ func footprints(with_small := true) -> Array:
 				out.append([String(b["id"]), Rect2(b["c"] - Vector2(rr, rr), Vector2(rr, rr) * 2.0)])
 	if stack_open:
 		out.append(["stack", stack_rects()["sheet"]])
+	if tester.open:
+		out.append(["test_menu", tester.sheet()])
 	if squad != null and squad.btn_r > 0.0:
 		out.append(["squad", Rect2(squad.btn_c - Vector2(squad.btn_r, squad.btn_r), Vector2(squad.btn_r, squad.btn_r) * 2.0)])
 	if squad != null and squad.phase_r > 0.0:
@@ -463,7 +474,9 @@ func _input(e: InputEvent) -> void:
 		_move(MOUSE_ID, e.position)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		if device.is_open() and device.wheel(e.position, 1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0):
+		if tester.wheel(e.position, 1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0):
+			get_viewport().set_input_as_handled()
+		elif device.is_open() and device.wheel(e.position, 1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0):
 			get_viewport().set_input_as_handled()
 
 
@@ -542,6 +555,10 @@ func _down(i: int, p: Vector2) -> void:
 	if stack_open:
 		t["role"] = "stack"                # the list owns the screen: a row, a drag to scroll, or outside closes it
 		t["last"] = p
+		return
+	if tester.open:
+		t["role"] = "test"                 # the testing menu too
+		tester.finger_down(p)
 		return
 	if squad != null and squad.cmd and not squad.menu.is_empty():
 		t["role"] = "cmdui"                # an open chip list takes the next tap: a choice, or anywhere closes it
@@ -696,6 +713,8 @@ func _move(i: int, p: Vector2) -> void:
 		t["last"] = p
 		return
 	match t["role"]:
+		"test":
+			tester.finger_move(p)
 		"stick":
 			_drag_stick(p)
 		"hstick":
@@ -852,6 +871,8 @@ func _up(i: int, p: Vector2) -> void:
 			if _touch.has(other):
 				_touch[other]["role"] = "held"
 			_pinch = {}
+		"test":
+			tester.finger_up(p)
 		"stack":
 			if tap:
 				_stack_tap(p)
@@ -880,6 +901,9 @@ func _find(id: String) -> Dictionary:
 func _press(id: String) -> void:
 	if id == "device":
 		device.toggle()
+		return
+	if id == "test":
+		tester.show_it()
 		return
 	if main.has_method("ui_press"):
 		main.ui_press(id)
@@ -1449,6 +1473,9 @@ func _draw_layers(c) -> void:
 				var dn: bool = _btn_down.has(b["id"])
 				V3Style.icon(c, b["icon"], b["c"] + Vector2(0, V3Style.pt(1)), 15, Color(0, 0, 0, 0.18))
 				V3Style.icon(c, b["icon"], b["c"], 15, V3Style.a(V3Style.TEXT, 0.75 if dn else 0.32))
+			"test":
+				c.draw_circle(b["c"], b["r"], V3Style.a(V3Style.SMOKE, 0.85 if _btn_down.has(b["id"]) else 0.55))
+				V3Style.icon(c, b["icon"], b["c"], 15, V3Style.AMBER if _btn_down.has(b["id"]) else V3Style.a(V3Style.TEXT, 0.85))
 			"main":
 				_draw_main(c, b)
 			"small":
@@ -1482,22 +1509,25 @@ func _draw_layers(c) -> void:
 		var fs := int(round(V3Style.pt(17)))
 		c.draw_multiline_string(f, Vector2(hr.position.x, hr.position.y + fs * 1.4), _head, HORIZONTAL_ALIGNMENT_CENTER, hw, fs, 3, V3Style.a(V3Style.TEXT, ha))
 	_flush(c)
-	var ty := safe_top + V3Style.pt(58)
+	var ty := safe_top + V3Style.pt(90 if _buttons.any(func(b): return b["id"] == "test") else 58)      # (never on the wrench)
 	var rails: bool = squad != null and squad.cmd and not squad.cards.is_empty()
 	if rails:
 		# Command's rails (12-26): toasts drop from under the title, between the faces and the squad's buttons
 		ty = maxf(squad.title_r.end.y, squad.detail_r.end.y) + V3Style.pt(8)
 	var up := false
+	var room := vs.x
+	if tester.open and tester.wide():      # sideways the menu has the right side: what it says goes beside it
+		room = tester.sheet().position.x
 	for ti in range(_toasts.size() - 1, -1, -1):          # newest at the top, older ones below it
 		var e: Array = _toasts[ti]
 		var al := clampf(float(e[1]) * 3.0, 0.0, 1.0)
 		var f := V3Style.font(400, 100.0, 0.0)
 		var fs := int(round(V3Style.pt(12)))
-		var maxw := vs.x - V3Style.pt(136 if rails else 60)
+		var maxw := room - V3Style.pt(136 if rails else 60)
 		var tsz := f.get_multiline_string_size(String(e[0]), HORIZONTAL_ALIGNMENT_CENTER, maxw - V3Style.pt(24), fs)
 		var tw := minf(tsz.x + V3Style.pt(28), maxw)
 		var h := tsz.y + V3Style.pt(16)
-		var r := Rect2(Vector2(vs.x * 0.5 - tw * 0.5, ty - (h if up else 0.0)), Vector2(tw, h))
+		var r := Rect2(Vector2(room * 0.5 - tw * 0.5, ty - (h if up else 0.0)), Vector2(tw, h))
 		e[2] = r
 		if ti == _toasts.size() - 1:
 			_toast_r = r
