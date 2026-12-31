@@ -295,7 +295,8 @@ func follow(center: Vector2, view_m: float) -> void:
 		m.set_shader_parameter("view_m", view_m)
 
 
-func height_at(x: float, z: float) -> float:
+## the bare land, without the floors that stand on it
+func land_at(x: float, z: float) -> float:
 	var h := 0.0
 	if not wide_on or x > rect.x + WideMap.JOIN and z > rect.y + WideMap.JOIN and x < rect.x + rect.z - WideMap.JOIN and z < rect.y + rect.w - WideMap.JOIN:
 		h = _valley_h(x, z)
@@ -305,6 +306,11 @@ func height_at(x: float, z: float) -> float:
 			h = _valley_h(x, z)
 		if ww > 0.0:
 			h = lerpf(h, _wide_hs(x, z).x, ww)
+	return h
+
+
+func height_at(x: float, z: float) -> float:
+	var h := land_at(x, z)
 	if overlay.is_valid():
 		var o: float = overlay.call(x, z)
 		if not is_nan(o):

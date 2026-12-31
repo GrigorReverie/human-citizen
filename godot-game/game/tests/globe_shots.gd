@@ -29,6 +29,13 @@ func _process(_d) -> bool:
 		main.core.vel = Vector2(0.01, 0)
 	if o.has("hf"):
 		main.hf.set_mode(o["hf"])
+	if f == 12 and o.has("jump"):          # the way the testing menu goes there: a dry glade, ship and all beside him
+		var j := String(o["jump"])
+		var pl: Planet = main.ground.planet
+		var ll: Vector2 = pl.heart(j) if not j.contains(",") else Vector2(float(j.get_slice(",", 0)), float(j.get_slice(",", 1)))
+		if PlanetRecipe.WORLDS[pl.id].get("looks", {}).has(j):
+			ll = PlanetRecipe.WORLDS[pl.id]["looks"][j]
+		print("JUMP ", main.jump_to(ll))
 	if f == 40 and o.has("open"):
 		main.hud.device.open(o["open"])
 	if f == 50 and o.has("globe"):
@@ -43,6 +50,9 @@ func _process(_d) -> bool:
 		main.hud.device._map_tap(main.hud.device._map_rect().get_center() + Vector2(float(o["tap"].get_slice(",", 0)), float(o["tap"].get_slice(",", 1))))
 	if f == int(o.get("wait", "90")):
 		root.get_texture().get_image().save_png(o.get("out", "/tmp/planet.png"))
+		if o.has("say") and main.grass != null:
+			var gg: LongGrass = main.grass
+			print("SAY grass visible ", gg.visible, " show ", gg._show, " n ", gg.multimesh.visible_instance_count, " grid ", gg.mat.get_shader_parameter("grid"), " here ", gg.tall_at(Vector2(main.rig.target.global_position.x, main.rig.target.global_position.z)), " chunks ", main.pieces.chunks.size())
 		print("SHOT ", o.get("out"), " ", main.place_name(), " at ", main.rig.target.global_position, " alt ", main.flight.alt, " origin ", main.ground.planet.origin if main.ground.planet else "-", " MB ", Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
 		quit()
 	return false

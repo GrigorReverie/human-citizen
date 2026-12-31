@@ -24,6 +24,7 @@ import ship_shoot as S  # noqa: E402
 import brask as BR  # noqa: E402
 import ship_decks as D  # noqa: E402
 import city_house as H  # noqa: E402
+import city_alley as A  # noqa: E402
 
 MPP, RANGE = float(os.environ.get("CITY_MPP", "0.06")), 24.0      # 0.02 = the close view (city_fine.py)
 GRIME = dict(rust=-1.0, dust=.5, streak=.85, fade=.55, seed=3, splash=.8, fade_rgb=(0.66, 0.54, 0.42), streak_rgb=(0.24, 0.17, 0.14), dust_rgb=(0.58, 0.43, 0.31), rust_rgb=(0.42, 0.25, 0.16), bare_rgb=(0.52, 0.36, 0.26))
@@ -417,6 +418,20 @@ def shared(n):
 
 SHARED = ["mkt_foodcart", "mkt_barrels", "mkt_lanterns", "mkt_tarpstack", "mkt_notice", "st_tap", "st_bikes", "st_tyres", "st_bins", "st_kiosk", "st_bench", "yd_tub", "yd_spools"]
 KINDS.update({n: shared(n) for n in SHARED})
+
+
+def low(fn, seed):
+    def go():
+        b, k = fresh(dict(GRIME, dust=.22, fade=.35, splash=.75, fade_rgb=(0.56, 0.45, 0.35)), seed)
+        C.HGT[0] = .6
+        fn(k)
+        k.done()
+        return b, None, .6
+    return go
+
+
+KINDS.update({n: thing(*v) for n, v in A.THINGS.items()})
+KINDS.update({n: low(f, i) for i, (n, f) in enumerate(A.GROUNDS.items())})
 KINDS["ground"] = k_ground
 KINDS["yard"] = k_yard
 KINDS["house"] = k_house
@@ -467,13 +482,24 @@ def walk():
 TOPS = 4.0                                                 # what is lower casts its shadow from the same picture, just finer steps
 
 
+TONE = {"mkt_tarpstack": .66}                              # bone-white things burn out in the evening sun
+
+
+def cell(f):
+    z = dict(np.load(f))
+    k = TONE.get(os.path.basename(f)[:-4], 1)
+    z["col"] = z["col"].copy()
+    z["col"][..., :3] = (z["col"][..., :3] * k).astype(np.uint8)
+    return z
+
+
 def pack(out):
     """cells -> pixel/city: two atlases (street and the opened house), one book, the shadow pictures"""
     import json
     from PIL import Image
     os.makedirs(os.path.join(GAME, "art", "top"), exist_ok=True)
     book = {"pieces": {}, "atlases": {}}
-    cells = {f[:-4]: np.load(os.path.join(out, "cells", f)) for f in sorted(os.listdir(os.path.join(out, "cells")))}
+    cells = {f[:-4]: cell(os.path.join(out, "cells", f)) for f in sorted(os.listdir(os.path.join(out, "cells")))}
     for n in list(BLOCKS) + ["house"]:           # a building stands in the middle of its picture: its walls are found from there (piece_body, half_w)
         z = dict(cells[n])
         off = int(round(z["anchor"][0] * 2 - z["col"].shape[1]))
@@ -492,7 +518,7 @@ def pack(out):
         print(atlas, w, h, "%.1f MB" % (w * h * 8 / 1e6))
         for c in cs:
             z, n = cells[c["name"]], "city_" + c["name"]
-            d = {"kind": "interior" if atlas == "city_cut" else "building" if c["name"] in BLOCKS or c["name"] == "house" else "ground" if c["name"] in GROUNDS else "prop", "biomes": ["city"], "tech": "frontier", "wear": "worn", "mechanics": ["walk_under"] if c["name"] == "span" else [], "sway": 0.0,
+            d = {"kind": "interior" if atlas == "city_cut" else "building" if c["name"] in BLOCKS or c["name"] == "house" else "ground" if c["name"] in GROUNDS else "prop", "biomes": ["city"], "tech": "frontier", "wear": "worn", "mechanics": ["walk_under"] if c["name"] == "span" or c["name"] in A.UNDER else [], "sway": 0.0,
                  "height_m": C_RANGE.get(c["name"], RANGE), "real_height_m": float(z["h"]), "footprint_r": 0.0, "tint_slots": [], "states": {}, "m_per_px": MPP, "glow": True,
                  "anchor": [float(v) for v in z["anchor"]], "rect": c["rect"], "atlas": atlas, "source": "blender/pixel_city/city_street.py"}
             if "fw" in z and c["name"] in list(BLOCKS) + ["house"]:
@@ -525,7 +551,7 @@ def pack_fine(out, fine, png):
                 co = np.array(Image.open(os.path.join(GAME, "art", atlas + "_col.png")))[r[1]:r[1] + r[3], r[0]:r[0] + r[2]]
                 im[r[1] * 3:(r[1] + r[3]) * 3, r[0] * 3:(r[0] + r[2]) * 3] = co.repeat(3, 0).repeat(3, 1)
                 continue
-            z = np.load(f)
+            z = cell(f)
             c, r = z["col"], d["rect"]
             # both anchors are the same spot on the ground: that is what lines them up, not the cells' corners
             ox = r[0] * 3 + int(round(d["anchor"][0] * 3 - z["anchor"][0]))
@@ -551,8 +577,8 @@ def pack_fine(out, fine, png):
         print(atlas, w, h, "%.1f MB held" % (w * h / 1e6))
 
 
-C_RANGE = {"ground": .6, "yard": .6}
-GROUNDS = ["ground", "yard"]
+GROUNDS = ["ground", "yard"] + list(A.GROUNDS)
+C_RANGE = {n: .6 for n in GROUNDS}
 
 
 def main():
@@ -568,7 +594,7 @@ def main():
     C.SS = T.SS = S.SS
     sc = C.reset()
     tmp = "/tmp/city_%d.exr" % os.getpid()
-    for n in (KINDS if what == "all" else what.split(",")):
+    for n in (KINDS if what == "all" else list(A.THINGS) + list(A.GROUNDS) if what == "alley" else what.split(",")):
         make(sc, tmp, out, n)
 
 

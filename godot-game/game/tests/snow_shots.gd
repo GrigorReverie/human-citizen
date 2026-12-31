@@ -18,7 +18,7 @@ func _process(_d) -> bool:
 	f += 1
 	var go := 40
 	var n := go + int(float(o["s"]) * 30.0)
-	RenderingServer.render_loop_enabled = f < 4 or f > n - 10      # (needs --fixed-fps)
+	RenderingServer.render_loop_enabled = f < 4 or f > n - int(o.get("draw", "10"))      # (needs --fixed-fps)
 	var dir := Vector3(float(o["dir"].get_slice(",", 0)), 0, float(o["dir"].get_slice(",", 1))).normalized()
 	if f == go:
 		seed(int(o.get("seed", "5")))
@@ -56,6 +56,6 @@ func _process(_d) -> bool:
 	if f == n:
 		root.get_texture().get_image().save_png(o.get("out", "/tmp/s.png"))
 		var p: Vector3 = main.captain.global_position
-		print("SHOT ", o.get("out"), " depth ", main.play.surface.snow.depth(p), " pace ", main.play.surface.pace(p), " move ", main.cs.move, " dip ", main.cs.position.y, " air ", main.play.surface._air(), " MB ", Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
+		print("SHOT at ", main.captain.global_position, " ", o.get("out"), " depth ", main.play.surface.snow.depth(p), " pace ", main.play.surface.pace(p), " move ", main.cs.move, " dip ", main.cs.position.y, " air ", main.play.surface._air(), " MB ", Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
 		quit()
 	return false

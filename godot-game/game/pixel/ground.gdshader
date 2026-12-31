@@ -40,6 +40,8 @@ varying vec3 wpos;
 varying float far;
 varying float crk;                    // metres north (-) or south (+) of the creek's line; far off it past its ends
 
+uniform vec4 ship_box[3];          // the ships that stand here: middle, half size (ShipGround)
+uniform float ship_back[3];        // how far the land under each steps back, so a slope never covers her ramp or gear
 uniform vec2 ledge_at[4];          // the middles of the cave ledges (PixelGround._ledges; Lowhollow is the first)
 
 float height(vec2 xz) {
@@ -62,6 +64,12 @@ void vertex() {
 		ld = min(ld, length(w.xz - ledge_at[i]));
 	}
 	vp.z -= 3.0 * (1.0 - smoothstep(13.0, 19.0, ld));
+	for (int i = 0; i < 3; i++) {
+		if (ship_back[i] > 0.0) {
+			vec2 e = abs(w.xz - ship_box[i].xy) - ship_box[i].zw;
+			vp.z -= ship_back[i] * (1.0 - smoothstep(0.0, 3.0, max(e.x, e.y)));
+		}
+	}
 	POSITION = PROJECTION_MATRIX * vp;
 }
 
@@ -232,6 +240,72 @@ vec3 sand_detail(vec3 sand, vec2 xz, float b1, float b2, float detail, vec2 sr, 
 	return sand;
 }
 
+// the floor of the planet's lands that sand and grass don't make: fallen leaves and twigs under the trees of the forest and
+// the jungle (feel.w), and the lava's own ground (feel.z): ropy crust cracked into plates, clinker, drifts of ash, rust
+vec3 land_floor(vec3 c, vec2 wq, vec2 sv, vec4 feel, vec2 gro, vec3 own, float b1, float b2, float rk, float detail, float pxm) {
+	if (feel.z > 0.05) {
+		vec2 lw = wq / 2.6 + vec2(b1, b2) * 1.6;
+		float a = px_noise(lw + 5.0);
+		// folds one behind the other where it wrinkled as it flowed, smooth plates between
+		float fold = fract(dot(wq, vec2(0.62, 0.38)) / 0.42 + px_noise(wq / 1.3) * 2.6 + a * 3.0);
+		float wrk = smoothstep(0.50, 0.68, px_noise(wq / 4.2 + 17.0)) * smoothstep(0.35, 0.12, pxm);
+		// cracks that start and end, not one long line
+		float crack = (1.0 - smoothstep(0.02, 0.02 + max(0.035, pxm * 0.35), abs(px_noise(wq / 2.7 + 31.0) - 0.5))) * smoothstep(0.42, 0.56, px_noise(wq / 1.5 + 71.0));
+		float ash = smoothstep(0.55, 0.75, gro.y + (a - 0.5) * 0.3);
+		vec3 l = own * mix(0.84, 1.16, floor(a * 5.0 + gr_hash(floor(sv / vec2(0.07, 0.10))) * 0.9) / 5.0);
+		l *= 1.0 + (step(fold, 0.30) * 0.24 - step(0.62, fold) * 0.26) * wrk;
+		l = mix(l, own * vec3(1.50, 0.98, 0.80), smoothstep(0.62, 0.80, b2 + (a - 0.5) * 0.4) * 0.65);      // rusted
+		l = mix(l, own * 0.42, crack * (1.0 - ash));
+		l = mix(l, vec3(0.42, 0.39, 0.39) * (0.94 + 0.12 * a), ash * 0.75);
+		c = mix(c, l, smoothstep(0.1, 0.8, feel.z) * detail * 0.9);
+		// clinker: sharp little stones, a lit top and a shadow
+		vec2 pc = floor(sv / 0.20);
+		float ph = gr_hash(pc + 3.0);
+		float r = mix(0.03, 0.085, gr_hash(pc + 11.0) * gr_hash(pc + 12.0));
+		if (ph < (0.10 + 0.30 * smoothstep(0.35, 0.6, gro.y) * (1.0 - ash)) * feel.z * detail * smoothstep(0.8, 1.5, 2.0 * r / pxm)) {
+			vec2 dq = sv - (pc + 0.3 + vec2(gr_hash(pc + 5.0), gr_hash(pc + 8.0)) * 0.4) * 0.20;
+			float bd = step(abs(dq.x) + abs(dq.y) * 1.3, r);
+			float sh = step(abs(dq.x - 0.3 * r) + abs(dq.y + 0.6 * r) * 1.3, r * 1.1) * (1.0 - bd);
+			c *= 1.0 - 0.4 * sh;
+			c = mix(c, own * (gr_hash(pc + 13.0) < 0.3 ? vec3(1.55, 0.95, 0.75) : vec3(1.15)) * mix(0.75, 1.35, step(0.1 * r, dq.y)), bd);
+		}
+	}
+	float lt = feel.w * smoothstep(0.10, 0.70, gro.x + (b1 - 0.5) * 0.5) * (1.0 - rk) * detail;
+	if (lt > 0.02) {
+		c = mix(c, c * vec3(0.96, 0.84, 0.70), lt * 0.6);
+		vec2 lc = vec2(0.14, 0.11);
+		for (int i = 0; i < 2; i++) {
+			vec2 q = sv + float(i) * vec2(0.071, 0.049);
+			vec2 id = floor(q / lc) + float(i) * 53.0;
+			float h = gr_hash(id);
+			float sz = mix(0.030, 0.052, gr_hash(id + 4.0));
+			if (h < lt * 0.42 * smoothstep(0.6, 1.3, 2.0 * sz / pxm)) {
+				vec2 d = q - (id - float(i) * 53.0 + 0.5 + (vec2(gr_hash(id + 5.0), gr_hash(id + 8.0)) - 0.5) * 0.35) * lc;
+				float t = gr_hash(id + 9.0) * 3.14;
+				d = vec2(d.x * cos(t) + d.y * sin(t), d.y * cos(t) - d.x * sin(t)) / vec2(sz, sz * 0.5);
+				float hue = gr_hash(id + 13.0);
+				vec3 lf = hue < 0.35 ? vec3(0.52, 0.33, 0.17) : (hue < 0.6 ? vec3(0.64, 0.46, 0.21) : (hue < 0.8 ? vec3(0.38, 0.27, 0.17) : own * vec3(1.35, 1.40, 0.95)));
+				float bd = step(dot(d, d), 1.0);
+				c = mix(c, c * 0.72, step(dot(d + vec2(0.0, 0.7), d + vec2(0.0, 0.7)), 1.3) * (1.0 - bd));
+				c = mix(c, lf * (0.88 + 0.24 * gr_hash(id + 17.0)) * (abs(d.y) < 0.25 ? 1.12 : 1.0), bd * 0.92);
+			}
+		}
+		// a twig here and there
+		vec2 bc = floor(sv / 0.8);
+		float bh = gr_hash(bc + 31.0);
+		if (bh < 0.22 * lt) {
+			vec2 d = sv - (bc + 0.3 + vec2(gr_hash(bc + 33.0), gr_hash(bc + 35.0)) * 0.4) * 0.8;
+			float t = gr_hash(bc + 43.0) * 3.14;
+			vec2 dir = normalize(vec2(cos(t), sin(t) * 0.6));
+			float al = dot(d, dir);
+			float ac = dot(d, vec2(-dir.y, dir.x)) + al * al * 0.6;
+			c = mix(c, c * 0.72, step(abs(al), 0.22) * step(abs(ac + 0.035), 0.022));
+			c = mix(c, vec3(0.42, 0.33, 0.24), step(abs(al), 0.21) * step(abs(ac), 0.02));
+		}
+	}
+	return c;
+}
+
 void fragment() {
 	vec2 xz = wpos.xz;
 	if (xz.x > hole.x && xz.x < hole.z && xz.y > hole.y && xz.y < hole.w) {
@@ -239,15 +313,37 @@ void fragment() {
 	}
 	vec4 k;
 	vec3 n;
-	land_kn(xz, k, n);
+	float over;                          // out on the planet: metres of water here, under 0 how far above it
+	vec2 gro;                            // and its groves and patches
+	land_kn(xz, k, n, over, gro);
 	// out on the planet the ground's patterns repeat with the game's jumps (Planet.STEP), so a jump cannot be seen
 	float away = planet_on > 0.0 ? step(12288.0, max(abs(xz.x), abs(xz.y))) : 0.0;
 	vec2 nz = away > 0.5 ? mod(xz, 65536.0) : xz;
 	float slope = 1.0 - n.y;
+	// the lands of the planet close up (PlanetRecipe.LANDS "feel"): grass, mud, cinder, leaf litter; the beach along the sea
+	float plw = land_planet(xz);
+	vec4 feel = vec4(0.0);
+	float beach = 0.0;
+	if (plw > 0.0) {
+		feel = land_feel(xz);
+		if (plw < 1.0) {
+			gro = pl_grove(xz);
+		} else if (over < 0.0 && wpos.y + sink + over < PL_SEA + 0.3) {
+			beach = (1.0 - smoothstep(2.0, 3.4, -over + (gro.y - 0.5) * 1.2)) * (1.0 - smoothstep(0.2, 0.6, max(feel.y, feel.z)));
+			k.r *= 1.0 - beach;
+			feel *= 1.0 - beach;
+		}
+	}
 	// world-pinned stipple at 0.25 m and 1 m (pixel art speckle), soft blotches at 9 m and 40 m
 	vec2 q = floor(nz * 4.0);
 	float s1 = px_hash(q);
 	float s2 = px_hash(floor(nz));
+	if (plw > 0.5) {
+		// (on plain painted ground those two drew a grid of diamonds: grain in the picture's own cells, and soft spots)
+		vec2 wq = nz - floor(nz / 512.0) * 512.0;
+		s1 = gr_hash(floor(vec2(dot(wq, normalize(INV_VIEW_MATRIX[0].xz)), dot(wq, -normalize(INV_VIEW_MATRIX[2].xz))) / vec2(0.07, 0.10)));
+		s2 = px_noise(nz / 1.7 + 13.0);
+	}
 	float b1 = px_noise(nz / 9.0);
 	float b2 = px_noise(nz / 40.0 + 3.0);
 	float detail = 1.0 - smoothstep(60.0, 260.0, view_m);
@@ -273,6 +369,9 @@ void fragment() {
 	float mudk = 0.0;
 	if (mud_on > 0.5 && (abs(crk) < 17.0 || length(xz - vec2(-560.0, 250.0)) < 56.0)) {
 		mudk = mud_k(xz) * (1.0 - rk) * (1.0 - smoothstep(0.35, 0.6, k.g));
+		sand_w *= 1.0 - step(0.55, mudk);
+	} else if (feel.y > 0.05 && over > -90.0) {
+		mudk = land_mud(feel.y, over, gro.y) * (1.0 - rk);
 		sand_w *= 1.0 - step(0.55, mudk);
 	}
 	sand_w *= 1.0 - step(0.30, k.g);
@@ -344,6 +443,7 @@ void fragment() {
 	// out on the planet every land has its own plain ground (PlanetRecipe.LANDS), laid over the sand and what lies in it
 	vec4 paint = away > 0.0 || planet_on > 0.0 ? land_paint(xz) : vec4(0.0);
 	if (paint.a > 0.0) {
+		paint = mix(paint, vec4(0.80, 0.69, 0.51, 0.7), beach);
 		float lum = dot(sand, vec3(0.42, 0.40, 0.18)) / 0.655;
 		vec3 pc = paint.rgb * mix(1.0, lum, 0.8) * (0.93 + 0.14 * smoothstep(0.25, 0.75, b2)) * (1.0 + (s2 - 0.5) * 0.05);
 		sand = mix(sand, pc, paint.a);
@@ -371,6 +471,10 @@ void fragment() {
 	moss = mix(moss, vec3(0.52, 0.52, 0.30), step(0.975, s1) * detail);
 	moss = mix(moss, paint.rgb * (0.85 + 0.35 * dot(moss, vec3(0.9))), paint.a * 0.75);
 	c = mix(c, moss, green);
+	if (plw > 0.0 && detail > 0.0 && k.g < 0.02 && (feel.w > 0.05 || feel.z > 0.05)) {
+		vec2 wq = nz - floor(nz / 512.0) * 512.0;
+		c = land_floor(c, wq, vec2(dot(wq, normalize(INV_VIEW_MATRIX[0].xz)), dot(wq, -normalize(INV_VIEW_MATRIX[2].xz))), feel, gro, paint.rgb, b1, b2, rk, detail, max(length(dFdx(xz)), 0.01));
+	}
 	// the clearing (Grigor 12-22 NOTE: "the grass seems repetitive and not really showing grass details"): a meadow
 	// drawn the way pixel artists draw grass, in screen columns one art pixel wide: blades as short upright strokes,
 	// lit at the tip and dark at the root, so the field reads as grass and not as noise. Over that: long-grass and
@@ -379,18 +483,29 @@ void fragment() {
 	// of diamonds under the 45-degree camera).
 	float md = length(xz - meadow.xy);
 	float mk = smoothstep(meadow.z + 12.0, meadow.z - 14.0, md + (b1 - 0.5) * 16.0);
+	// 12-31: and so does every grassy land of the planet, in its own greens and straw, thick and thin by its patches
+	bool pgrass = plw > 0.0 && feel.x > 0.02;
+	if (pgrass) {
+		mk = land_grass(feel.x, gro) * (1.0 - rk) * (1.0 - step(0.3, mudk)) * step(k.g, 0.01);
+		mk = smoothstep(0.12, 0.62, mk + (px_noise(nz / 1.1 + 3.0) - 0.5) * 0.35);
+	}
 	if (mk > 0.0) {
-		vec2 mq = xz - meadow.xy;                 // small numbers: the hashes hold on phone GPUs
+		vec2 mq = pgrass ? nz : xz - meadow.xy;                 // small numbers: the hashes hold on phone GPUs
 		vec2 sr = normalize(INV_VIEW_MATRIX[0].xz);
 		vec2 su = -normalize(INV_VIEW_MATRIX[2].xz);      // screen up, on the ground
-		vec2 sv = vec2(dot(mq, sr), dot(mq, su));
-		float edge_t = smoothstep(meadow.z - 16.0, meadow.z + 4.0, md);      // long grass towards the trees
+		vec2 mw = pgrass ? nz - floor(nz / 512.0) * 512.0 : mq;
+		vec2 sv = vec2(dot(mw, sr), dot(mw, su));
+		float edge_t = pgrass ? smoothstep(0.55, 0.9, gro.y) * 0.6 : smoothstep(meadow.z - 16.0, meadow.z + 4.0, md);      // long grass towards the trees
 		float lush = smoothstep(0.3, 0.75, px_noise(mq / 7.0 + 11.0 + b1 * 1.5));
 		float dry = smoothstep(0.55, 0.85, px_noise(mq / 12.0 + 41.0 + b2)) * (1.0 - edge_t * 0.6);
 		float tall = clamp(smoothstep(0.5, 0.78, px_noise(mq / 5.0 + 23.0 + b2 * 2.0)) + edge_t, 0.0, 1.0);
 		float bare = smoothstep(0.8, 0.9, px_noise(mq / 3.2 + 71.0)) * (1.0 - tall) * (1.0 - edge_t);
 		vec3 gr = mix(vec3(0.43, 0.56, 0.24), vec3(0.32, 0.48, 0.19), lush);
 		gr = mix(gr, vec3(0.58, 0.58, 0.31), dry * 0.7);
+		if (pgrass) {
+			gr = mix(paint.rgb * 1.05, paint.rgb * vec3(0.76, 0.92, 0.68), lush);
+			gr = mix(gr, paint.rgb * vec3(1.24, 1.12, 0.94) + 0.02, dry * 0.8);
+		}
 		gr = mix(gr, gr * vec3(0.90, 0.94, 0.88), tall * 0.5);      // long grass holds more shade
 		// blades: columns one art pixel wide; each column is a run of strokes, short ones or long ones by patch
 		float colw = 0.06;
@@ -428,13 +543,13 @@ void fragment() {
 		gpx = mix(gpx, gpx * 0.76, foot * has * detail);
 		gpx = mix(gpx, gr * mix(0.82, 1.26, up_t) * alt, body * has * detail);
 		// bare scuffs: dry loam with a few stalks
-		vec3 loam = vec3(0.47, 0.39, 0.27) * (0.92 + 0.12 * gr_hash(floor(sv / 0.06)));
+		vec3 loam = (pgrass ? mix(vec3(0.47, 0.39, 0.27), paint.rgb * vec3(0.95, 0.80, 0.72), 0.5) : vec3(0.47, 0.39, 0.27)) * (0.92 + 0.12 * gr_hash(floor(sv / 0.06)));
 		gpx = mix(gpx, loam, bare * (1.0 - is_blade * 0.6) * detail);
 		// clover in the lush, damp parts: little round leaves a shade bluer, a light pixel on each
 		vec2 kc = floor(sv / vec2(0.06, 0.07));
 		float clv = smoothstep(0.62, 0.8, px_noise(mq / 2.6 + 131.0)) * lush * (1.0 - tall);
 		float kh = gr_hash(kc + 41.0);
-		gpx = mix(gpx, vec3(0.34, 0.50, 0.24) * (0.9 + 0.2 * step(0.85, kh)), step(kh, clv * 0.7) * detail);
+		gpx = mix(gpx, (pgrass ? paint.rgb * vec3(0.70, 0.98, 0.66) : vec3(0.34, 0.50, 0.24)) * (0.9 + 0.2 * step(0.85, kh)), step(kh, clv * 0.7) * detail);
 		// flowers in clusters, one colour to a cluster (white, yellow, violet, pink), a dark pixel of stem under each
 		float fm = smoothstep(0.6, 0.8, px_noise(mq / 4.5 + 91.0));
 		vec2 fcell = vec2(0.24, 0.22);
@@ -554,20 +669,26 @@ void fragment() {
 	}
 	// wet ground darkens near water
 	float wet = smoothstep(0.0, 0.08, k.g);
+	if (over < 0.0 && over > -1.0) {      // sand and soil stay dark where the water has just been
+		wet = max(wet, (1.0 - smoothstep(0.12, 0.42, -over + (b1 - 0.5) * 0.3)) * 0.8);
+	}
 	c = mix(c, c * vec3(0.62, 0.6, 0.6), wet * 0.7);
 	// mud (Grigor 12-29: "near bodies of water there should be muddy sections"): dark silt in stepped tones, wet and shiny
 	// by the water, stiffening to a paler cracked skin at its dry edge; small clods; prints go deep in it and hold water
 	float mud_wet = 0.0;
 	if (mudk > 0.0) {
 		if (mudk > 0.02) {
-			float m1 = px_noise(xz / 0.9 + 3.0);
-			float m2 = px_noise(xz / 0.34 + 21.0);
+			float m1 = px_noise(nz / 0.9 + 3.0);
+			float m2 = px_noise(nz / 0.34 + 21.0);
 			float body_m = step(0.34, mudk + (m2 - 0.5) * 0.25);            // a hard, ragged edge
 			mud_wet = smoothstep(0.45, 0.85, mudk + (m1 - 0.5) * 0.3);
 			vec3 mc = mix(vec3(0.47, 0.35, 0.25), vec3(0.29, 0.205, 0.145), floor(mud_wet * 3.0 + m2 * 0.9) / 3.0);
 			mc = mix(mc, mc * vec3(0.82, 0.90, 0.82), green * 0.7);      // forest mud: blacker, greener
+			if (plw > 0.5) {
+				mc = mix(mc, vec3(dot(mc, vec3(0.36))) * vec3(1.0, 0.94, 0.80), 0.55);      // a swamp's: grey-brown peat
+			}
 			// clods: one chance in each cell, a lit top and its own shadow at the foot (screen-aligned, like the pebbles)
-			vec2 wq = xz - floor(xz / 512.0) * 512.0;
+			vec2 wq = nz - floor(nz / 512.0) * 512.0;
 			vec2 sv = vec2(dot(wq, normalize(INV_VIEW_MATRIX[0].xz)), dot(wq, -normalize(INV_VIEW_MATRIX[2].xz)));
 			vec2 pc = floor(sv / 0.30);
 			float ph = gr_hash(pc + 3.0);
@@ -581,7 +702,7 @@ void fragment() {
 				mc *= 1.0 + bd * mix(-0.06, 0.34, step(0.1 * er.y, dq.y));
 			}
 			// the dry edge cracks into plates
-			vec2 cq = xz / 0.55;
+			vec2 cq = (nz - floor(nz / 512.0) * 512.0) / 0.55;
 			float ck = min(abs(fract(cq.x + px_noise(cq) * 1.6) - 0.5), abs(fract(cq.y + px_noise(cq + 9.0) * 1.6) - 0.5));
 			mc *= 1.0 - (1.0 - step(0.06, ck)) * (1.0 - mud_wet) * 0.28 * detail;
 			c = mix(c, mc, body_m * 0.94);
@@ -885,7 +1006,11 @@ void fragment() {
 		float cell = hf_rect.z / float(hts.x);
 		vec3 cp = vec3(0.0);
 		float ch = -1.0;
+		bool pl_wood = plw > 0.5;          // (the planet's trees are drawn as pictures much longer: only the far canopy after them)
 		for (int i = 0; i < 9; i++) {
+			if (pl_wood) {
+				break;
+			}
 			float up = 26.0 - float(i) * 2.9;
 			vec3 p = wpos + bk * (up / bk.y);
 			vec2 uv = (p.xz - hf_rect.xy) / hf_rect.z;
@@ -939,19 +1064,23 @@ void fragment() {
 		float out_k = px_lod.w > 0.0 ? max(max(smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, distance(q.xz, px_focus.xz)),
 				(1.0 - smoothstep(0.0, 0.12, edge)) * px_lod.x), smoothstep(700.0, 1000.0, px_lod.y)) * far_canopy
 				: (1.0 - smoothstep(0.0, 0.05, edge)) * (fk > 0.0 ? 0.0 : 1.0) * far_canopy * px_lod.x;
+		if (pl_wood) {
+			out_k = max(smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, distance(q.xz, px_focus.xz)), smoothstep(300.0, 480.0, px_lod.y));
+		}
 		vec4 kq = out_k > 0.0 ? land_k(q.xz) : vec4(0.0);
 		float fr = kq.r;
 		// (no crowns on wet ground by the creek: no trees are placed there either, so none vanish as he comes near)
 		float fq = smoothstep(0.45, 0.62, fr) * (px_lod.w > 0.0 ? 1.0 - smoothstep(0.02, 0.05, kq.g) : 1.0);
 		float gk = 1.0;
-		if (fq > 0.0 && grove_thin > 0.0) {
+		vec4 cpt = fq > 0.0 && planet_on > 0.0 ? land_paint(q.xz) : vec4(0.0);      // the crowns of each land's own trees
+		if (fq > 0.0 && grove_thin > 0.0 && cpt.a <= 0.0) {
 			// the same groves and glades the trees were placed by (valley_scatter._grove_keeps)
 			float fe = 1.0 - smoothstep(0.55, 0.8, fr);
 			float gv = texture(grove_map, land_grove_uv(q.xz)).r;
 			gk = mix(1.0, mix(gv, 1.0, fe * 0.6) * mix(0.72, 1.0, fe), grove_thin);
 		}
 		if (fq > 0.0) {
-			vec2 g = q.xz / 4.6;
+			vec2 g = (pl_wood ? mod(q.xz, 65536.0) : q.xz) / (pl_wood ? 8.0 : 4.6);
 			vec2 gid = floor(g);
 			float best = 9.0;
 			vec2 bv = vec2(0.0);
@@ -962,7 +1091,7 @@ void fragment() {
 					vec2 c = id + 0.5 + (vec2(px_hash(id), px_hash(id + 17.3)) - 0.5) * 0.7;
 					float r = 0.42 + 0.2 * px_hash(id + 5.1);
 					vec2 dv = (g - c) / r;
-					float dd = px_hash(id + 9.7) < 0.72 * gk ? dot(dv, dv) : 9.0;      // some cells open (clearings)
+					float dd = px_hash(id + 9.7) < (pl_wood ? 0.86 : 0.72) * gk ? dot(dv, dv) : 9.0;      // some cells open (clearings)
 					if (dd < best) {
 						best = dd;
 						bv = dv;
@@ -970,14 +1099,19 @@ void fragment() {
 					}
 				}
 			}
-			vec3 gap = o * 0.72;
+			vec3 gap = o * (pl_wood ? mix(0.50, 1.0, smoothstep(1.0, 2.4, best)) : 0.72);
 			vec3 res = gap;
 			if (best < 1.0) {
 				vec3 cn2 = normalize(vec3(bv.x, sqrt(1.0 - best) * 1.1, bv.y));
-				float lit2 = smoothstep(0.05, 0.3, dot(cn2, sun_dir)) * smoothstep(-0.05, 0.2, sun_dir.y);
+				float lit2 = (pl_wood ? floor(smoothstep(-0.1, 0.75, dot(cn2, sun_dir)) * 3.9) / 3.0 : smoothstep(0.05, 0.3, dot(cn2, sun_dir))) * smoothstep(-0.05, 0.2, sun_dir.y);
 				float tv = px_hash(bid * 0.7 + 3.0);
 				vec3 leaf = mix(vec3(0.14, 0.20, 0.12), vec3(0.24, 0.29, 0.15), tv);
 				leaf = mix(leaf, vec3(0.30, 0.33, 0.20), step(0.86, tv) * 0.7);
+				if (cpt.a > 0.0) {
+					vec3 pl_leaf = cpt.rgb * mix(vec3(0.50, 0.58, 0.44), vec3(0.86, 0.96, 0.66), tv);
+					pl_leaf = mix(pl_leaf, cpt.rgb * vec3(1.45, 0.92, 0.55), step(0.86, tv) * land_feel(q.xz).x);      // rust, where the woods have their autumn trees
+					leaf = mix(leaf, pl_leaf, cpt.a);
+				}
 				leaf *= 0.94 + 0.12 * px_hash(floor(q.xz * 1.6));
 				vec3 shade_t = leaf * 0.5 * (shade_color.rgb * 0.6 + sky_color.rgb * 0.5);
 				vec3 sun_t = leaf * (sun_color.rgb * 0.88 + sky_color.rgb * 0.22);

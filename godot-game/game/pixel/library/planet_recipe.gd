@@ -24,26 +24,29 @@ const WORLDS := {
 			{"id": "stillwater", "name": "Stillwater", "at": Vector2(-8.2758, 81.4776), "what": "city in the delta"},
 			{"id": "highdam", "name": "Highdam", "at": Vector2(53.4019, -133.1491), "what": "city in the snow valley"},
 			{"id": "ringwold", "name": "Ringwold", "at": Vector2(-40.5752, -171.6770), "what": "city on the plain"},
-		]},
+		],
+		# a good spot to see a land from (latitude, longitude), where its widest stretch isn't it: the testing menu's jump
+		"looks": {"coast": Vector2(10.39544, -19.17206)}},
 }
 
 ## the order is kept in the baked picture: add at the end only. col = its plain ground seen close; map = on the globe;
 ## paint = how much of the ground's own sand the colour covers; shape = metres of [hills, ridges, dunes, steps];
-## kinds = [green floor, bare rock, tint (-1 red .. 1 salt)] as the ground shader knows them;
-## temp = how many degrees its air is warmer (or colder) than Halden's at the same hour
+## kinds = [green floor under the groves (its glades have a third of it), bare rock, tint (-1 red .. 1 salt)] as the ground
+## shader knows them; feel = how the ground is close up, 0..1: [grass, mud (from 0.7 on pools stand in its hollows), cinder,
+## leaf litter]; temp = how many degrees its air is warmer (or colder) than Halden's at the same hour. What grows there: pixel/library/land_kits.gd
 const LANDS := [
-	{"id": "desert", "name": "Stone desert", "map": "dba05a", "col": "dba46c", "paint": 0.0, "shape": [16, 0, 0, 0], "kinds": [0.0, 0.0, 0.0], "temp": 0.0},
-	{"id": "dunes", "name": "Dune sea", "map": "f2c27c", "col": "ecc084", "paint": 0.55, "shape": [10, 0, 17, 0], "kinds": [0.0, 0.0, 0.0], "temp": 4.0},
-	{"id": "salt", "name": "Salt flats", "map": "efdcd2", "col": "dcd8d2", "paint": 0.0, "shape": [1, 0, 0, 0], "kinds": [0.0, 0.0, 1.0], "temp": 2.0},
-	{"id": "canyon", "name": "Red canyon", "map": "c4552d", "col": "b8694a", "paint": 0.25, "shape": [6, 0, 0, 90], "kinds": [0.0, 0.0, -1.0], "temp": 0.0},
-	{"id": "high", "name": "Highlands", "map": "8f8c6c", "col": "8f8c70", "paint": 0.75, "shape": [22, 110, 0, 0], "kinds": [0.0, 0.0, 0.0], "temp": -11.0},
-	{"id": "forest", "name": "Forest", "map": "52703a", "col": "5d7340", "paint": 0.8, "shape": [26, 24, 0, 0], "kinds": [0.42, 0.0, 0.0], "temp": -6.0},
-	{"id": "grass", "name": "Grassland", "map": "a9a552", "col": "8e9054", "paint": 0.88, "shape": [18, 0, 0, 0], "kinds": [0.0, 0.0, 0.0], "temp": -3.0},
-	{"id": "snow", "name": "Snow and ice", "map": "eef3f9", "col": "e4ebf4", "paint": 0.96, "shape": [16, 50, 0, 0], "kinds": [0.0, 0.0, 0.0], "temp": -32.0},
-	{"id": "wetland", "name": "Wetland", "map": "4d8371", "col": "66795a", "paint": 0.9, "shape": [5, 0, 0, 0], "kinds": [0.30, 0.0, 0.0], "temp": -2.0},
-	{"id": "coast", "name": "Open sea", "map": "2b6f94", "col": "c9b184", "paint": 0.8, "shape": [8, 0, 0, 0], "kinds": [0.0, 0.0, 0.0], "temp": -3.0},
-	{"id": "jungle", "name": "Jungle", "map": "2c6b35", "col": "3f6a38", "paint": 0.9, "shape": [22, 16, 0, 0], "kinds": [0.42, 0.0, 0.0], "temp": 3.0},
-	{"id": "lava", "name": "Lava fields", "map": "54403f", "col": "4a4044", "paint": 0.95, "shape": [12, 45, 0, 0], "kinds": [0.0, 0.25, 0.0], "temp": 9.0},
+	{"id": "desert", "name": "Stone desert", "map": "dba05a", "col": "dba46c", "paint": 0.0, "shape": [16, 0, 0, 0], "kinds": [0.0, 0.0, 0.0], "feel": [0.1, 0.0, 0.0, 0.0], "temp": 0.0},
+	{"id": "dunes", "name": "Dune sea", "map": "f2c27c", "col": "ecc084", "paint": 0.55, "shape": [10, 0, 17, 0], "kinds": [0.0, 0.0, 0.0], "feel": [0.04, 0.0, 0.0, 0.0], "temp": 4.0},
+	{"id": "salt", "name": "Salt flats", "map": "efdcd2", "col": "dcd8d2", "paint": 0.0, "shape": [1, 0, 0, 0], "kinds": [0.0, 0.0, 1.0], "feel": [0.0, 0.0, 0.0, 0.0], "temp": 2.0},
+	{"id": "canyon", "name": "Red canyon", "map": "c4552d", "col": "b8694a", "paint": 0.25, "shape": [6, 0, 0, 90], "kinds": [0.0, 0.0, -1.0], "feel": [0.08, 0.0, 0.0, 0.0], "temp": 0.0},
+	{"id": "high", "name": "Highlands", "map": "8f8c6c", "col": "8f8c70", "paint": 0.75, "shape": [22, 110, 0, 0], "kinds": [0.0, 0.0, 0.0], "feel": [0.75, 0.0, 0.0, 0.0], "temp": -11.0},
+	{"id": "forest", "name": "Forest", "map": "52703a", "col": "5d7340", "paint": 0.8, "shape": [26, 24, 0, 0], "kinds": [0.95, 0.0, 0.0], "feel": [0.62, 0.12, 0.0, 0.85], "temp": -6.0},
+	{"id": "grass", "name": "Grassland", "map": "a9a552", "col": "8e9054", "paint": 0.88, "shape": [18, 0, 0, 0], "kinds": [0.0, 0.0, 0.0], "feel": [1.0, 0.0, 0.0, 0.0], "temp": -3.0},
+	{"id": "snow", "name": "Snow and ice", "map": "eef3f9", "col": "e4ebf4", "paint": 0.96, "shape": [16, 50, 0, 0], "kinds": [0.0, 0.0, 0.0], "feel": [0.0, 0.0, 0.0, 0.0], "temp": -32.0},
+	{"id": "wetland", "name": "Wetland", "map": "4d8371", "col": "66795a", "paint": 0.9, "shape": [5, 0, 0, 0], "kinds": [0.60, 0.0, 0.0], "feel": [0.9, 1.0, 0.0, 0.25], "temp": -2.0},
+	{"id": "coast", "name": "Open sea", "map": "2b6f94", "col": "c9b184", "paint": 0.8, "shape": [8, 0, 0, 0], "kinds": [0.0, 0.0, 0.0], "feel": [0.3, 0.0, 0.0, 0.0], "temp": -3.0},
+	{"id": "jungle", "name": "Jungle", "map": "2c6b35", "col": "3f6a38", "paint": 0.9, "shape": [22, 16, 0, 0], "kinds": [1.0, 0.0, 0.0], "feel": [0.45, 0.5, 0.0, 1.0], "temp": 3.0},
+	{"id": "lava", "name": "Lava fields", "map": "54403f", "col": "4a4044", "paint": 0.95, "shape": [12, 45, 0, 0], "kinds": [0.0, 0.25, 0.0], "feel": [0.06, 0.0, 1.0, 0.0], "temp": 9.0},
 ]
 const SHAPE_M := 128.0            # metres that a full byte of a shape stands for
 

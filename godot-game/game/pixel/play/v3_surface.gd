@@ -91,6 +91,8 @@ func cave_at(p: Vector3) -> float:
 ## mud 0..1 on the low banks (ValleyMap.mud: the inside of the creek's bends and round the pool, where slow water
 ## drops its silt); none on the footbridge
 func mud_at(x: float, z: float) -> float:
+	if _mud and main.ground.planet != null and main.ground.planet_w(x, z) >= 1.0:
+		return main.ground.planet.mud_at(x, z)
 	var m := ValleyMap.mud(x, z, _soaked) if _mud else 0.0
 	if m > 0.0 and main.scatter != null and not is_nan(main.scatter.deck_y(x, z)):
 		return 0.0
