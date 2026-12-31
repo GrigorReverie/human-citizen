@@ -536,6 +536,8 @@ func _stream() -> void:
 		grass.mat.set_shader_parameter("clear_at", clear)
 	rig.vel_cap = 3000.0 if flight.phase == "air" else 400.0
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
+	if fleet.on:
+		fleet.in_sight()
 	pieces.stream(fc, reach, get_process_delta_time())
 	land.stream(fc, reach)
 	# (12-24 flight video: the zoom follows the speed, so the view kept crossing 150 m and every chunk was rebuilt with

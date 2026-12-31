@@ -243,6 +243,19 @@ func stand() -> void:
 			_draw(e)
 
 
+## a ship he can't see keeps no pictures in the phone's memory (PixelPieces.sight); the faster he goes, the earlier they come
+func in_sight() -> void:
+	var c: Vector3 = main.rig.camera.global_position
+	var dt: float = maxf(main.get_process_delta_time(), 0.001)
+	_pace = lerpf(_pace, minf(c.distance_to(_cam_at) / dt, 60.0), minf(dt * 4.0, 1.0))
+	_cam_at = c
+	for k in [main._ship_key] + others.map(func(e): return e["key"]):
+		main.pieces.sight(k, main.rig.camera, 6.0 + _pace)
+
+var _cam_at := Vector3.ZERO
+var _pace := 0.0
+
+
 func _draw(e: Dictionary) -> void:
 	var at: Vector3 = e["at"]
 	at.y = main.ground.height_at(at.x, at.z)
