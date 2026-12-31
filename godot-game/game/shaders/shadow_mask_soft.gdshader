@@ -5,6 +5,7 @@ shader_type canvas_item;
 render_mode blend_disabled;
 
 uniform sampler2D src : filter_linear, repeat_disable;
+uniform float walls_on = 0.0;
 uniform float radius = 1.0;      // texels
 
 void fragment() {
@@ -13,4 +14,7 @@ void fragment() {
 	c += (texture(src, UV + vec2(px.x, px.y)).r + texture(src, UV + vec2(-px.x, px.y)).r
 		+ texture(src, UV + vec2(px.x, -px.y)).r + texture(src, UV + vec2(-px.x, -px.y)).r) * 0.16;
 	COLOR = vec4(c, c, c, 1.0);
+	if (walls_on > 0.5) {
+		COLOR = vec4(c, texture(src, UV).gba);      // (the walls' shade heights go through as they are)
+	}
 }

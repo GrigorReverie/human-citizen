@@ -104,7 +104,9 @@
     151
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podfp1": {
    "kind": "layer",
@@ -134,7 +136,9 @@
     192
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podfp2": {
    "kind": "layer",
@@ -164,7 +168,9 @@
     193
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podfp3": {
    "kind": "layer",
@@ -194,7 +200,9 @@
     183
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podfs0": {
    "kind": "layer",
@@ -224,7 +232,9 @@
     150
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podfs1": {
    "kind": "layer",
@@ -254,7 +264,9 @@
     195
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podfs2": {
    "kind": "layer",
@@ -284,7 +296,9 @@
     200
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podfs3": {
    "kind": "layer",
@@ -314,7 +328,9 @@
     196
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podrp0": {
    "kind": "layer",
@@ -344,7 +360,9 @@
     151
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podrp1": {
    "kind": "layer",
@@ -374,7 +392,9 @@
     199
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podrp2": {
    "kind": "layer",
@@ -404,7 +424,9 @@
     207
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podrp3": {
    "kind": "layer",
@@ -434,7 +456,9 @@
     202
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podrs0": {
    "kind": "layer",
@@ -464,7 +488,9 @@
     151
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podrs1": {
    "kind": "layer",
@@ -494,7 +520,9 @@
     199
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podrs2": {
    "kind": "layer",
@@ -524,7 +552,9 @@
     206
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_podrs3": {
    "kind": "layer",
@@ -554,7 +584,9 @@
     213
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_ramp0": {
    "kind": "layer",
@@ -584,7 +616,9 @@
     182
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "ground",
+   "lay_on": "brask_landed"
   },
   "brask_ramp1": {
    "kind": "layer",
@@ -614,7 +648,9 @@
     179
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "ground",
+   "lay_on": "brask_landed"
   },
   "brask_ramp2": {
    "kind": "layer",
@@ -644,7 +680,9 @@
     162
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_ramp3": {
    "kind": "layer",
@@ -674,7 +712,9 @@
     132
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_ramp4": {
    "kind": "layer",
@@ -704,7 +744,9 @@
     100
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_ramp5": {
    "kind": "layer",
@@ -734,7 +776,9 @@
     88
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_ramp6": {
    "kind": "layer",
@@ -764,7 +808,9 @@
     85
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_ramp7": {
    "kind": "layer",
@@ -794,7 +840,9 @@
     85
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_ramp8": {
    "kind": "layer",
@@ -824,7 +872,9 @@
     85
    ],
    "atlas": "brask_landed",
-   "source": "blender/pixel_ships/brask.py"
+   "source": "blender/pixel_ships/brask.py",
+   "lay": "hull",
+   "lay_on": "brask_landed"
   },
   "brask_main_cut": {
    "kind": "interior",

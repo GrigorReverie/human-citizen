@@ -197,7 +197,7 @@ func _place(delta: float) -> void:
 	for w in WHEELS:
 		var g: Vector2 = WHEELS[w]
 		var p := position + b * Vector3(g.x, 0, g.y)
-		_swheel[i] = lerpf(_swheel[i], clampf(main.ground.height_at(p.x, p.z) - position.y, -0.75, 0.75), k)
+		_swheel[i] = lerpf(_swheel[i], clampf(main.rover_ground(p.x, p.z) - position.y, -0.75, 0.75), k)
 		o.wheel_y[i] = _swheel[i]
 		i += 1
 	# the push and the brakes show: nose up as she pulls away, down as she stops
@@ -218,6 +218,7 @@ func _place(delta: float) -> void:
 	o.turret = aim
 	o.tool = tool
 	o.kick = turret.kick
+	o.hold = main.rover_indoors()
 
 
 func _dress(delta: float) -> void:
@@ -532,15 +533,16 @@ func at_back(p: Vector3) -> bool:
 
 ## the ramp's own button for him on foot: it takes him to the back, opens it there, shuts it again. {} = none now
 func ramp_button() -> Dictionary:
+	var aboard_ship: bool = main.rover_zone() != ""            # (beside the ship's own RAMP UP / RAMP DOWN)
 	if camp:
 		return {}
 	if ramp_want and ramp < 1.0 or ramp_shut and ramp > 0.0:
 		return {"label": "Ramp moving", "icon": "down" if ramp_want else "up", "off": true}
 	if ramp > 0.0:
-		return {"label": "Close ramp", "icon": "up", "off": _needed()}
+		return {"label": "Close rover" if aboard_ship else "Close ramp", "icon": "up", "off": _needed()}
 	if at_back(main.captain.position):
-		return {"label": "Open ramp", "icon": "down", "off": false}
-	return {"label": "To the ramp", "icon": "legs", "off": false}
+		return {"label": "Open rover" if aboard_ship else "Open ramp", "icon": "down", "off": false}
+	return {"label": "To the rover" if aboard_ship else "To the ramp", "icon": "legs", "off": false}
 
 
 ## what that button does, as steps for valley_main

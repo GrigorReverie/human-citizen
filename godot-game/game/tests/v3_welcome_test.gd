@@ -56,7 +56,7 @@ func go(s: int, frames := 0) -> void:
 	guard = 0
 
 func _initialize():
-	var o := {"dpr": "3", "move": "tap", "welcome": "1", "save": "0", "wx": "0"}
+	var o := {"dpr": "3", "move": "tap", "welcome": "1", "save": "0", "wx": "0", "squad": "pick"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		if kv[0] == "shots":
@@ -124,7 +124,7 @@ func _process(_d):
 		4:
 			ok(w.sheet == ("help" if mode == "new" else "sure"), "the second button opens its sheet")
 			snap("help" if mode == "new" else "sure")
-			tap(Vector2(w._vs().x * 0.5, V3Style.pt(30))); go(5, 12)
+			tap(Vector2(w._vs().x * (0.04 if w._is_wide() else 0.5), V3Style.pt(30))); go(5, 12)      # sideways the sheet fills the height
 		5:
 			ok(w.sheet == "", "a tap outside closes it")
 			tap(hit("new" if mode == "new" else "go")); go(6)
@@ -186,14 +186,23 @@ func _process(_d):
 			if w.step == "meet" and n0 == 0:
 				n0 = 1
 				snap("meet")
-			if d.length() < 5.0:
+			if n0 == 1 and d.length() > V3People.TALK_R + 3.0:
+				n0 = 2
+				tap(sp(rh2.global_position + Vector3(0, 0.9, 0)))      # from afar: he walks over by himself
+				ok(true, "tapped Rhea from %.0f m" % d.length())
+			elif hud.talking():
+				ok(w.step == "meet", "he walked over and talks to her, %.1f m (%s)" % [d.length(), w.step])
+				go(14, 60)
+			elif d.length() < 5.0 and n0 == 1:
 				ok(w.step == "meet", "Rhea found by walking (%s)" % w.step)
 				main.ctl.goto = null
 				go(13, 20)
-			elif guard % 40 == 1:
+			elif guard % 40 == 1 and n0 == 0:
 				tap(sp(main.captain.global_position + d.limit_length(maxf(2.0, minf(10.0, d.length() - 2.0)))))
 		13:
-			tap(sp(w._rhea().global_position + Vector3(0, 0.9, 0))); go(14, 60)
+			if not hud.talking():
+				tap(sp(w._rhea().global_position + Vector3(0, 0.9, 0)))
+			go(14, 60)
 		14:
 			ok(hud.talking(), "Rhea talks"); snap("talk")
 			go(15, 5)
@@ -235,6 +244,19 @@ func _process(_d):
 			snap("tests"); hud.device.close(); go(22, 45)
 		22:
 			ok(w.step == "squad" and hud.squad.btn_r > 0.0, "then SQUAD"); snap("squad")
+			ok(main.play.crew.members().is_empty() and w._tip.contains("who comes"), "nobody is out yet: pick who comes (%s)" % w._tip)
+			tap(hud.squad.btn_c); go(60, 20)
+		60:
+			ok(hud.stack_open and w._tip == "" and w.step == "squad", "a tap opens the list, the hint steps aside"); snap("who"); go(64, 3)
+		64:
+			hud.close_stack(); go(61, 12)
+		61:
+			ok(w.step == "squad" and w._tip.contains("who comes"), "closed without a pick: the hint is back")
+			tap(hud.squad.btn_c); go(62, 20)
+		62:
+			main.ui_press("p:crew_join:team"); hud.close_stack(); go(63, 40)
+		63:
+			ok(main.play.crew.members().size() == 5 and w.step == "squad" and w._tip.contains("Hold SQUAD"), "the away team comes, then the orders (%s)" % w._tip); snap("orders")
 			touch(4, hud.squad.btn_c, true); go(23, 24)
 		23:
 			ok(hud.squad.shout, "held: the orders fan out"); snap("fan")
@@ -262,6 +284,10 @@ func _process(_d):
 		28:
 			snap("settings2")
 			var big: Vector2 = hit("set:text:1")
+			if big.x < 0.0 and guard < 60:              # sideways it is further down the list
+				w._scroll += V3Style.pt(40)
+				wait = 3
+				return false
 			tap(big); go(29, 6)
 		29:
 			ok(main.ctl.big_text, "Bigger text answers a tap"); snap("settings_big"); go(39, 5)

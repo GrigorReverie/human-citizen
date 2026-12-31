@@ -112,6 +112,14 @@ func _init() -> void:
 	var yn := _add(ypk, "res://pixel/city/art/", func(_f: String): return true) + _add(ypk, "res://pixel/city/art/top/", func(_f: String): return true)
 	ypk.flush()
 	print("OUTFITS PACKED city ", yn)
+	# ... and the same pictures three times finer, for the close view (12-31, tools/pack_city_fine.gd)
+	var zpk := PCKPacker.new()
+	zpk.pck_start(out.path_join("outfit_city_fine.pck"))
+	for a in ["look_city", "look_city_ground", "city_cut"]:
+		var zf := "res://pixel/city/art/%s_fine.res" % a
+		zpk.add_file(zf, ProjectSettings.globalize_path(zf))
+	zpk.flush()
+	print("OUTFITS PACKED city_fine 3")
 	# the Brask, while the Mule stands in for her (12-29): parked, flying and leaning pictures, her two decks and what moves inside; her
 	# wreck, her floor maps and her lists stay in the game
 	_pack("ship_brask", "res://pixel/ships/", out, func(f: String): return ["fly", "lean", "landed", "main_cut", "upper_cut", "bits_cut"].any(func(k): return f.begins_with("brask_%s_" % k)))

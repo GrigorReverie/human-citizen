@@ -87,7 +87,7 @@ func _process(delta: float) -> void:
 		return
 	var list: Array = main.scatter.inside
 	var want := -1
-	if (main.captain.visible or main.aboard_parked) and main._parked:
+	if (main.captain.visible or main.aboard_parked or main.rover_in_view()) and main._parked:
 		var cp := Vector2(main.captain.global_position.x, main.captain.global_position.z)
 		for i in list.size():
 			if _in(list[i], cp, -0.1):

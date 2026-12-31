@@ -335,6 +335,7 @@ func _ready() -> void:
 		# Grigor 12-26 game note: "The directional drive without the throttle was better for the rover driving":
 		# back to the 12-20 directional stick (how far he pushes = how fast); link lever=1 = the 12-23 aim + lever
 		rover.lever_mode = opts.get("lever", "0") == "1"
+		rover.back_cone_on = opts.get("backcone", "1") != "0"
 		add_child(rover)
 		if opts.get("drive", "0") == "1":
 			rover.call_deferred("get_in", true)
@@ -538,6 +539,10 @@ func _stream() -> void:
 	var reach := clampf(view * 1.4, 110.0, 900.0)        # 1.4: the 3/4 view's lower corners (was 1.25)
 	if fleet.on:
 		fleet.in_sight()
+	pieces.look_close(rig.camera if _in_rooms() else null, _ship_key)
+	pieces.close_keep = aboard_parked
+	if not _roomy and walk_in != null and walk_in.fade < 0.99:
+		pieces.own_back()
 	pieces.stream(fc, reach, get_process_delta_time())
 	land.stream(fc, reach)
 	# (12-24 flight video: the zoom follows the speed, so the view kept crossing 150 m and every chunk was rebuilt with
@@ -1011,11 +1016,12 @@ func _take_off(now := false) -> void:
 	core.y = _ship_at.y
 	core.h = 0.0
 	core.vy_goal = 6.0
-	if rover != null and not rover.aboard and sk.rover_fits and in_ship(rover.position) == "hold":
+	if rover != null and not rover.aboard and sk.rover_fits and rover_zone() == "hold":
 		_rover_hold = [rover.position - _ship_at, rover.heading]     # she carries it: gone with her, back on landing
 		rover.visible = false
 		rover.process_mode = Node.PROCESS_MODE_DISABLED
 		rover.position = Vector3(0, -500, 0)
+		hud.toast("The rover rides along in the hold.", 3.5)
 	_parked = false
 	_landing = false
 	_stand_up()
@@ -1736,8 +1742,61 @@ func ship_room_on(cp: Vector2) -> bool:
 	if aboard_parked:
 		return _ramp_move <= 0.0 and _pods_k <= 0.0 and _pods_goal <= 0.0
 	if sk.decks != null:
-		return sk.decks.level != "" and _pods_k <= 0.0
+		return (sk.decks.level != "" or rover_in_view()) and _pods_k <= 0.0
 	return (_room["enter"] as Rect2).has_point(cp) and _pods_k <= 0.0
+
+
+## which part of the ship in use the rover stands in: "ramp", "hold" or "". She only ever knows the hold's own floor,
+## whichever storey he is on (the catwalks hang over it)
+func rover_zone() -> String:
+	if rover == null or not _parked or not sk.rover_fits or _rover_hold != null:
+		return ""
+	return _wheel_zone(rover.position)
+
+
+func _wheel_zone(p: Vector3) -> String:
+	return sk.zone(p.x - _ship_at.x, p.z - _ship_at.z, "") if sk.decks != null else in_ship(p)
+
+
+## he is well inside a ship with rooms, her roof off and he not on his way out of her: her outside picture and the far land's
+## can go from the phone's memory (PixelPieces.look_close). By the ramp, in the lift down or in the pilot's seat they are back
+var _roomy := false
+func _in_rooms() -> bool:
+	_roomy = false if opts.get("close", "1") == "0" or not _parked or sk.decks == null or walk_in == null or not captain.visible and not aboard_parked or sk.decks.level == "" \
+		or not walk_in.is_inside("ship") or walk_in.fade < 0.99 or sk.decks.riding() and sk.decks.car_to < 1.0 \
+		else sk.decks.level == "up" or captain.position.x - _ship_at.x > sk.ramp_x.y + (6.0 if _roomy else 8.0)
+	return _roomy
+
+
+## 0 outdoors, 1 on the ramp .. 2 under the ship's roof (how the rover is lit when the roof is off)
+func rover_indoors() -> float:
+	return 0.0 if rover_zone() == "" else 1.0 + smoothstep(-2.5, 2.5, rover.position.x - _ship_at.x - sk.ramp_x.y)
+
+
+## the ground under her wheels: with him upstairs, height_at answers with the storey he is on
+func rover_ground(x: float, z: float) -> float:
+	var d: ShipDecks = sk.decks if _parked else null
+	if d == null or d.level != "up":
+		return ground.height_at(x, z)
+	d.level = "main"
+	var h: float = ground.height_at(x, z)
+	d.level = "up"
+	return h
+
+
+## he drives her in (Grigor 12-31 NOTE: "I should be able to drive the rover inside and have the inside view of the
+## brask"): the roof comes off as her nose reaches the hold, and goes back on once she has backed down again
+var _drive_in := false
+
+
+func rover_in_view() -> bool:
+	if rover == null or not rover.aboard:
+		_drive_in = false
+	else:
+		var z := rover_zone()
+		var x: float = rover.position.x - _ship_at.x - sk.ramp_x.y
+		_drive_in = z == "hold" or z == "ramp" and x > (-4.0 if _drive_in else -3.2)
+	return _drive_in
 
 
 ## which cutaway: with the ramp down or shut
@@ -2110,7 +2169,8 @@ func _solid_shapes(p: Vector3) -> bool:
 	elif CaveSite.rect.grow(4.0).has_point(Vector2(p.x, p.z)) and not scatter.cave_walkable(p.x, p.z):
 		return true
 	if _parked:
-		var zn := in_ship(p)
+		var wheels: bool = rover != null and rover._checking
+		var zn := _wheel_zone(p) if wheels else in_ship(p)
 		if zn == "ramp" and not ramp_open:
 			return true                   # the ramp's up: her stern is shut
 		if zn != "" and not sk.rover_fits and rover != null and rover._checking:
@@ -2212,6 +2272,7 @@ func _process(delta: float) -> void:
 	_seat_tick(delta)
 	_rook_wp_tick()
 	if ctl:
+		_talk_walk_tick()
 		ctl.pre(delta)
 	if _parked:
 		if not _auto.is_empty():
@@ -2374,6 +2435,40 @@ func ramp_toggle(open = null) -> void:
 		ramp_open = false               # going up: shut at once (nobody steps on); coming down: open once it's down
 	hud_say("Ramp coming down." if want else "Ramp coming up.")
 	_ramp_want = want
+
+
+## is he at the ship's ramp: on the ground by its foot or beside it, or in the hold at its head
+const RAMP_REACH := 7.0
+func _at_ramp() -> bool:
+	if not _parked or aboard_parked or auto_busy() or sk.foot == sk.ramp_top:
+		return false
+	var c := _cap2() - Vector2(_ship_at.x, _ship_at.z)
+	var a := Vector2(sk.foot.x, sk.foot.z)
+	var b := Vector2(sk.ramp_top.x, sk.ramp_top.z)
+	return c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)) < RAMP_REACH
+
+
+## who stands on it, so it can't go up yet ("" = nobody)
+func _rover_on_ramp() -> bool:
+	if rover == null or not rover.visible or not sk.rover_fits or not _parked:
+		return false
+	for x in [-3.4, 0.0, 3.4]:                    # (the ramp only takes it lengthwise)
+		if _wheel_zone(rover.position + Vector3(x, 0, 0)) == "ramp":
+			return true
+	return false
+
+
+func _on_ramp() -> String:
+	if in_ship(captain.position) == "ramp" and captain.visible:
+		return "Step off the ramp first."
+	if _rover_on_ramp():
+		return "The rover stands on the ramp."
+	if play != null and play.crew != null:
+		for c in play.crew.members().values():
+			var nd: Node3D = c.get("node")
+			if nd != null and nd.visible and in_ship(nd.global_position) == "ramp":
+				return "Wait, somebody is on the ramp."
+	return ""
 
 
 var _ramp_want := true
@@ -2618,6 +2713,9 @@ func lift_off() -> void:
 	if not outside.is_empty() and not _lift_warned:
 		_lift_warned = true
 		hud.toast("Ines: %s still outside, Captain. Lift off again to leave without them." % _names(outside), 5.0)
+		return
+	if ramp_open and _rover_on_ramp():
+		hud.toast("The rover stands on the ramp, so it can't come up. Drive it all the way in, or off.", 4.5)
 		return
 	_lift_warned = false
 	aboard_parked = false
@@ -3038,8 +3136,11 @@ func ui_actions() -> Array:
 	var ship_first: bool = ns and (not nr or _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) - sk.near * 0.62 < _cap2().distance_to(Vector2(rover.position.x, rover.position.z)))
 	if ns and ship_first:
 		out.append({"id": "fly", "label": "Fly" if fleet.others.is_empty() else "Fly " + sk.title, "icon": "fly", "main": true})
-	# on his feet inside her with the ramp up: the way out is his to open, from any room
-	if steps and sk.seat != null and captain.visible and (not ramp_open or _ramp_move > 0.0) and in_ship(captain.position) in ["hold", "cabin"]:
+	# on his feet inside her with the ramp up: the way out is his to open, from any room. At the ramp, outside or in the hold,
+	# he works it either way (Grigor 12-31 NOTE at the Brask: "I also want to be able to lower or raise it")
+	if captain.visible and _at_ramp():
+		out.append({"id": "ship_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else ("Ramp up" if ramp_open else "Ramp down"), "icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
+	elif steps and sk.seat != null and captain.visible and (not ramp_open or _ramp_move > 0.0) and in_ship(captain.position) in ["hold", "cabin"]:
 		out.append({"id": "ship_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else "Ramp down", "icon": "down", "off": _ramp_move > 0.0})
 	if nr:
 		var rb: Dictionary = rover.ramp_button() if rover.has_method("ramp_button") else {}
@@ -3292,7 +3393,11 @@ func ui_press(id: String) -> void:
 		"step_out":
 			get_out()
 		"step_ramp", "ship_ramp":
-			ramp_toggle()
+			var on_it := _on_ramp() if ramp_open else ""
+			if on_it != "":
+				hud.toast(on_it, 3.0)
+			else:
+				ramp_toggle()
 		"step_gear":
 			gear_toggle()
 		"r_box":
@@ -4211,6 +4316,32 @@ func _captain_ring() -> Array:
 
 
 ## a tap on a raider turns him onto them (combat), a tap on a named person talks to them
+## a tap on someone too far to talk to: he walks over, then they talk. Another tap or a thumb on the stick calls it off
+var _talk_walk := ""
+var _talk_goal = null
+func _talk_walk_tick() -> void:
+	if _talk_walk == "":
+		return
+	var pr: Dictionary = _who_is(_talk_walk)
+	var n: Node3D = play.people.node_of(pr) if not pr.is_empty() else null
+	if n == null or not n.visible or not captain.visible or hud.stick_on or (ctl.goto != null and ctl.goto != _talk_goal):
+		_talk_walk = ""
+		return
+	var there: Vector3 = play.people.pos_of(pr)
+	if there.distance_to(captain.global_position) <= V3People.TALK_R:
+		var id := _talk_walk
+		_talk_walk = ""
+		ctl.goto = null
+		_stick = Vector2.ZERO
+		_play_press("talk:" + id)
+	elif ctl.goto == null:                    # he couldn't get there
+		_talk_walk = ""
+		hud.say(captain, "", "Too far to talk. Walk over first.", 2.5, "thought")
+	elif Vector2(there.x - _talk_goal.x, there.z - _talk_goal.z).length() > 1.5:
+		_talk_goal = Vector3(there.x, ground.height_at(there.x, there.z), there.z)      # they walk on: he follows
+		ctl.goto = _talk_goal
+
+
 func _tap_play(p: Vector2) -> bool:
 	var cam: Camera3D = rig.camera
 	var best := ""
@@ -4245,7 +4376,13 @@ func _tap_play(p: Vector2) -> bool:
 		return false
 	if best.begins_with("talk:"):
 		var pr2: Dictionary = _who_is(best.substr(5))
+		_talk_walk = ""
 		if play.people.pos_of(pr2).distance_to(captain.global_position) > V3People.TALK_R + 2.0:
+			var far: Node3D = play.people.node_of(pr2)
+			if ctl and ctl.taps_go() and ctl.goto_screen(cam.unproject_position(far.global_position)):
+				_talk_walk = String(pr2["id"])       # he walks over and talks (_talk_walk_tick)
+				_talk_goal = ctl.goto
+				return true
 			hud.say(captain, "", "Too far to talk. Walk over first.", 2.5, "thought")
 			return true
 	_play_press(best)

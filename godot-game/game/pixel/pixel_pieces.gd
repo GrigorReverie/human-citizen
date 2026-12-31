@@ -230,10 +230,18 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 	var b := Basis(Vector3(w, 0, 0), Vector3(0, hp, 0), Vector3(0, 0, (-1.0 if flip else 1.0) * (1.0 + front)))
 	var custom := Color(float(r[0]) / sz[0], float(r[1]) / sz[1], float(r[2]) / sz[0], float(r[3]) / sz[1])
 	var hgt: float = float(d["height_m"]) * k
-	if d["kind"] == "layer":
+	if d["kind"] == "layer" and not d.has("lay"):
 		o += TO_CAM * 0.3                  # a look lies on its building: a step nearer the eye (the picture does not move)
 	var sw: float = -float(BEND[id]) if BEND.has(id) else float(d["sway"])
-	var colr := Color(sw * sway_k, randf(), anchor, clampf(hgt / 64.0, 0.0, 1.0))
+	var swing := randf()
+	if front > 0.0 and d.has("footprint_m"):
+		swing = float(d["footprint_m"][0]) / (float(d["footprint_m"][0]) + float(d["footprint_m"][1]))      # (buildings do not sway: how wide against how deep)
+	var colr := Color(sw * sway_k, swing, anchor, clampf(hgt / 64.0, 0.0, 1.0))
+	# a ship's moving parts sort with her picture ("hull") or lie on the ground before her ("ground", a ramp to walk on)
+	if d.has("lay"):
+		var hd: Dictionary = lib["pieces"][d["lay_on"]]
+		mats[at].set_shader_parameter("hull", Vector2(1.0 - float(hd["anchor"][1]) / float(hd["rect"][3]), float(hd["anchor"][1]) * mpp))
+		colr.g = 3.0 if d["lay"] == "ground" else 2.0
 	var ak := at
 	if _split > 0.0:
 		ak = "%s|%d,%d" % [at, floori(p.x / _split), floori(p.z / _split)]
@@ -487,6 +495,8 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		for c in chunks[k].get_children():
 			if c is MultiMeshInstance3D and c.has_meta("real_atlas") and not String(c.get_meta("atlas")).contains("|"):
 				near_atlas[c.get_meta("real_atlas")] = true
+	if close_cam != null:
+		_look_close(near_atlas)
 	_put_away(near_atlas)
 	for a in near_atlas:
 		_need(a)
@@ -506,14 +516,18 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 ## and let go. They come back one at a time once he turns for the mouth, before he can see out.
 const DEEP_KEEP := ["cave", "walkin", "camp"]      # chunks that may stand in the cave (by the start of their key)
 var deep := false
+## 12-31 the city street close up: walls all round, nothing of the desert in view. Its pictures (34 MB) make room for the
+## street's fine ones (CityStreet._fine_tick), and come back the same way as he zooms out or walks for the edge
+const STREET_KEEP := ["city", "walkin", "camp"]
+var street := false
 var away := {}                       # atlas -> true while it is put away
 
 func _put_away(near_atlas: Dictionary) -> void:
-	if deep:
+	if deep or street:
 		_back.clear()
 		var stay := {}
 		for k in chunks:
-			if DEEP_KEEP.any(func(s): return String(str(k)).begins_with(s)) and str(k) != "cave_out" and not lib["pieces"].has(str(k).trim_prefix("cave_")):
+			if (DEEP_KEEP if deep else STREET_KEEP).any(func(s): return String(str(k)).begins_with(s)) and str(k) != "cave_out" and not lib["pieces"].has(str(k).trim_prefix("cave_")):
 				for c in chunks[k].get_children():
 					if c.has_meta("real_atlas"):
 						stay[c.get_meta("real_atlas")] = true
@@ -522,9 +536,15 @@ func _put_away(near_atlas: Dictionary) -> void:
 				near_atlas.erase(a)
 				if _atlas_on.get(a, false):
 					away[a] = true
+	elif close_cam != null:
+		if not close_keep:
+			_back.clear()
 	elif not away.is_empty():
 		# one picture a quarter second, so the walk out never stands still for them
 		var a: String = "desert" if away.has("desert") else String(away.keys()[0])
+		for o in away:
+			if String(o) == _own_atlas:          # the ship he is about to step out of: before the land round her
+				a = o
 		if not near_atlas.has(a):            # (nothing near him uses it any more)
 			away.erase(a)
 			_back.clear()
@@ -552,6 +572,103 @@ func _put_away(near_atlas: Dictionary) -> void:
 		near_atlas.erase(a)
 
 var _was_away := false
+
+
+## 12-31 (his phone read 255 and 265 MB inside the Brask, budget 256): he is in a ship's rooms with her roof off, the camera
+## close. Her own outside picture is drawn nowhere then, and most of the land's pictures are of things far out of view: both
+## go. Checked one set of pictures at a time; whatever comes within CLOSE_M of the view's edge is back before it is seen.
+## close_cam = the camera while he is in there (valley_main), close_own = the chunk her room stands in for.
+const CLOSE_M := 11.0
+var close_cam: Camera3D = null
+var close_own: Variant = null
+var close_keep := false              # her own pictures stay (or come back) all the same
+var _own_atlas := ""
+var _close_at := {}                  # atlas -> [[place, box round it in m on the screen], ...] near enough to matter
+var _close_turn := 0
+var _close_size := 0.0
+
+func look_close(cam: Camera3D, own: Variant) -> void:
+	if cam == close_cam and (cam == null or str(own) == str(close_own)):
+		return
+	close_cam = cam
+	_close_at.clear()
+	if cam == null:
+		return
+	close_own = own
+	_own_atlas = ""
+	_close_size = cam.size
+	var stay := {}
+	for k in chunks:
+		var room_k: bool = String(str(k)).begins_with("walkin")
+		if room_k or str(k) != str(own) and String(str(k)).begins_with("ship"):      # (the other ships have sight())
+			for c in chunks[k].get_children():
+				if c.has_meta("real_atlas"):
+					stay[c.get_meta("real_atlas")] = true
+	for k in obs:
+		for o in obs[k]:
+			var d: Dictionary = lib["pieces"][o[0]]
+			var a: String = d["atlas"]
+			if stay.has(a):
+				continue
+			if str(k) == str(own):
+				_own_atlas = a
+				continue
+			if not _close_at.has(a):
+				_close_at[a] = []
+			var p: Vector3 = o[1]
+			if absf(p.x - cam.global_position.x) + absf(p.z - cam.global_position.z) > 900.0:
+				continue
+			var m: float = float(d["m_per_px"]) * float(o[2])
+			var r := Vector2(float(d["rect"][2]), float(d["rect"][3])) * m
+			_close_at[a].append([p, r])
+
+
+## her roof is going back on: her pictures have to be there now
+func own_back() -> void:
+	if not away.has(_own_atlas):
+		return
+	away.erase(_own_atlas)
+	_back.clear()
+	_need(_own_atlas)
+	for k in chunks:
+		for c in chunks[k].get_children():
+			if c.has_meta("put_away") and String(c.get_meta("real_atlas", "")) == _own_atlas:
+				c.remove_meta("put_away")
+				c.visible = true
+
+
+func _look_close(near_atlas: Dictionary) -> void:
+	if _own_atlas != "" and not _close_at.has(_own_atlas):
+		if not close_keep:
+			away[_own_atlas] = true
+		elif away.has(_own_atlas):               # he is in the pilot's seat: she closes any moment, one picture at a time
+			_back.append(load(lib["atlases"][_own_atlas]["col" if _back.is_empty() else "nh"]))
+			if _back.size() >= 2:
+				own_back()
+	var win := get_viewport().get_visible_rect().size
+	var half := Vector2(close_cam.size * 0.5 * win.x / maxf(win.y, 1.0), close_cam.size * 0.5)
+	var inv := close_cam.global_transform.affine_inverse()
+	var turn := _close_at.keys()
+	if turn.is_empty():
+		return
+	if absf(close_cam.size - _close_size) < 1.0:      # (he is not pinching: one at a time will do)
+		_close_turn = (_close_turn + 1) % turn.size()
+		turn = [turn[_close_turn]]
+	_close_size = close_cam.size
+	for a in turn:
+		var lim := CLOSE_M + (0.0 if away.has(a) else 4.0)
+		var seen := false
+		for e in _close_at[a]:
+			var c: Vector3 = inv * (e[0] as Vector3)
+			var r: Vector2 = e[1]
+			if absf(c.x) < half.x + r.x + lim and absf(c.y) < half.y + r.y + lim:
+				seen = true
+				break
+		if not seen:
+			away[a] = true
+			near_atlas.erase(a)
+		elif away.has(a):
+			away.erase(a)
 var _back: Array = []                # the pictures of the one on its way back
 
 
@@ -562,7 +679,7 @@ var out_of_sight := {}               # chunk key -> true
 var _coming := {}                    # atlas -> its first picture, on the way in
 
 func sight(key: Variant, cam: Camera3D, soon: float) -> void:
-	if deep or not away.is_empty() or not chunks.has(key):
+	if deep or not away.is_empty() and close_cam == null or not chunks.has(key):
 		return
 	var win := get_viewport().get_visible_rect().size
 	var half := Vector2(cam.size * 0.5 * win.x / maxf(win.y, 1.0), cam.size * 0.5)

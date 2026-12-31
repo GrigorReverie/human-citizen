@@ -31,26 +31,26 @@ const SALT := Vector2(-6200, 2600)
 const LAKE := Vector2(5300, -1500)
 const TARN_X := 2440.0            # the creek's spring, just past the valley's east edge
 
-## places out there: id -> {name, kind, at, see, r (levelled ground, m), start (known from the start)};
+## places out there: id -> {name, kind, at, see, r (levelled ground, m)}; none is known from the start (Grigor 12-31);
 ## a generated place may add flat, flat_r (levelled ground off its middle, for its landing field) and in ("forest": trees
 ## stand all round it, whatever the land there would have grown)
 ## (V3World.PLACES takes the first four as they are)
 const PLACES := {
 	"w_tarn": {"name": "Sennet Tarn", "kind": "water", "at": Vector2(2566, 154), "see": 260.0, "r": 46.0},
-	"w_mill": {"name": "Tarrow Mill", "kind": "camp", "at": Vector2(3500, -620), "see": 200.0, "r": 52.0, "start": true, "flat": Vector2(0, 30), "flat_r": 80.0, "in": "forest"},
+	"w_mill": {"name": "Tarrow Mill", "kind": "camp", "at": Vector2(3500, -620), "see": 200.0, "r": 52.0, "flat": Vector2(0, 30), "flat_r": 80.0, "in": "forest"},
 	"w_longwater": {"name": "Long Water", "kind": "water", "at": Vector2(5080, -1098), "see": 700.0, "r": 46.0},
 	"w_giant": {"name": "The Fallen Giant", "kind": "view", "at": Vector2(4300, 1500), "see": 180.0, "r": 30.0},
-	"w_shoulder": {"name": "Shoulder relay", "kind": "camp", "at": Vector2(5600, -5150), "see": 420.0, "r": 60.0, "start": true, "flat": Vector2(0, 30), "flat_r": 80.0},
+	"w_shoulder": {"name": "Shoulder relay", "kind": "camp", "at": Vector2(5600, -5150), "see": 420.0, "r": 60.0, "flat": Vector2(0, 30), "flat_r": 80.0},
 	"w_dunewreck": {"name": "The lost Brask", "kind": "wreck", "at": Vector2(-900, -4300), "see": 420.0, "r": 60.0},
 	"w_ring": {"name": "The buried ring", "kind": "view", "at": Vector2(-2600, -2300), "see": 260.0, "r": 44.0},
 	"w_dunecamp": {"name": "Duneside camp", "kind": "camp", "at": Vector2(1500, -2600), "see": 200.0, "r": 50.0, "flat": Vector2(0, 28), "flat_r": 78.0},
-	"w_saltworks": {"name": "Pale Flats saltworks", "kind": "camp", "at": Vector2(-5200, 2100), "see": 420.0, "r": 60.0, "start": true, "flat": Vector2(0, 30), "flat_r": 80.0},
+	"w_saltworks": {"name": "Pale Flats saltworks", "kind": "camp", "at": Vector2(-5200, 2100), "see": 420.0, "r": 60.0, "flat": Vector2(0, 30), "flat_r": 80.0},
 	"w_cave_root": {"name": "Quietreach", "kind": "cave", "at": Vector2(3120, -330), "see": 26.0, "r": 18.0, "flat": Vector2(7, -26), "flat_r": 44.0, "in": "forest"},
 	"w_cave_salt": {"name": "Embervault", "kind": "cave", "at": Vector2(-5620, 2560), "see": 30.0, "r": 18.0, "flat": Vector2(7, -26), "flat_r": 44.0},
 	"w_pylons": {"name": "The dead line", "kind": "view", "at": Vector2(-2500, 700), "see": 320.0, "r": 40.0},
 	"w_geode": {"name": "Glass garden", "kind": "view", "at": Vector2(-8900, 5200), "see": 160.0, "r": 40.0},
 	"w_gate": {"name": "The Red Gate", "kind": "view", "at": Vector2(2300, 3700), "see": 420.0, "r": 56.0},
-	"w_steps": {"name": "Steps lookout", "kind": "camp", "at": Vector2(2700, 5400), "see": 300.0, "r": 60.0, "start": true, "flat": Vector2(0, 30), "flat_r": 80.0},
+	"w_steps": {"name": "Steps lookout", "kind": "camp", "at": Vector2(2700, 5400), "see": 300.0, "r": 60.0, "flat": Vector2(0, 30), "flat_r": 80.0},
 	"w_oldtown": {"name": "Old Tessal", "kind": "view", "at": Vector2(-1700, 8300), "see": 320.0, "r": 60.0},
 	"w_far": {"name": "Last beacon", "kind": "view", "at": Vector2(9800, 7600), "see": 420.0, "r": 46.0},
 }
