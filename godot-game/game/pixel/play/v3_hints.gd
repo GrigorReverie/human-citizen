@@ -85,6 +85,11 @@ static func is_question(t: String) -> bool:
 
 func _press(id: String, _pr: Dictionary) -> Array:
 	match id.split(":")[0]:
+		"job_run":
+			for b in story.play.jobs.book.rows(_pr):       # V3JobRun says it with the row
+				if b[1] == id:
+					return b[5]
+			return ["Answer", "about your job", ""]
 		"job_ask":
 			return ["Question", "about your job", ""]
 		"job_hand":

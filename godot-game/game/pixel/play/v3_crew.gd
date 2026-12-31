@@ -414,6 +414,8 @@ func left_outside() -> Array:
 		out.append(n)
 	if play.get("jobs") != null and play.jobs.kesh_outside():
 		out.append("Kesh")               # his passenger counts too (12-29)
+	if play.get("jobs") != null:
+		out.append_array(play.jobs.book.outside())
 	return out
 
 

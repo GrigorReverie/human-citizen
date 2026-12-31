@@ -706,6 +706,9 @@ func _press(id: String) -> String:
 			sound.muted = false
 			save_now()
 			return "Sound on."
+	if id.begins_with("talk:") and jobs.book.folk.has(id.substr(5)):
+		jobs.book.talk(id.substr(5))
+		return ""
 	if id.begins_with("talk:") or id.begins_with("ask:") or id.begins_with("say:"):
 		return people.press(id)
 	if id.begins_with("job"):

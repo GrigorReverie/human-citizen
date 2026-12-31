@@ -5,7 +5,7 @@ extends RefCounted
 ## the items they are found at. The same people every time. Townsfolk puts them on the ground, V3People knows them.
 
 const MEN := ["Harl", "Osk", "Wick", "Corin", "Rurik", "Joss", "Alden", "Fenn", "Silas", "Lorn", "Edran", "Tav"]
-const WOMEN := ["Thea", "Ilse", "Peg", "Dagny", "Hild", "Moira", "Brida", "Etta", "Liv", "Greta", "Orla", "Sunniva"]
+const WOMEN := ["Thea", "Ilse", "Peg", "Dagny", "Moira", "Brida", "Etta", "Greta", "Orla", "Sunniva", "Ragna"]
 ## the spare portraits (tools/v3_faces/pool.py): two of each outfit, in this order; which of the two is the older one
 const LOOKS := ["a1", "a2", "a3", "a4", "b1", "b4", "c1", "c2", "c3", "c4", "d1", "d2"]
 const OLDER := {"a1": 1, "a4": 1, "b1": 0, "b4": 1, "c1": 0, "c2": 0, "c3": 1, "c4": 1, "d1": 0, "d2": 0}

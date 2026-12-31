@@ -10,7 +10,7 @@ func _initialize():
 		a[s.get_slice("=", 0)] = s.get_slice("=", 1)
 	var c: Vector2 = WideMap.PLACES[PlaceFolk.person(a["who"])["place"]]["at"]
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": a["t"], "time_run": "0", "save": "0", "wx": "0", "storm": "off", "dpr": "3", "wearnow": "1", "at": "%f,%f" % [c.x, c.y], "zoom": "26"})
+	main.set_meta("opts", {"t": a["t"], "time_run": "0", "save": "0", "wx": "0", "dpr": "3", "wearnow": "1", "at": "%f,%f" % [c.x, c.y], "zoom": "26"})
 	root.add_child(main)
 
 func _process(_d) -> bool:

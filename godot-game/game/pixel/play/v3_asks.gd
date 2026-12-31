@@ -871,7 +871,7 @@ func _note(c: Array) -> void:
 
 
 func _board() -> String:
-	var o: Array = play.jobs.offers
+	var o: Array = play.jobs.offers.filter(func(e): return e.get("home", "halden") == "halden")
 	if o.is_empty():
 		return "Nothing on it today."
 	var b: Dictionary = o[0]

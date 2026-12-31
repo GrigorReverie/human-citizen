@@ -20,7 +20,7 @@ func _initialize():
 			ids.append(id)
 	var c: Vector2 = WideMap.PLACES[ids[0]]["at"]
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"t": "11", "save": "0", "time_run": "0", "storm": "off", "wx": "0", "at": "%f,%f" % [c.x, c.y]})
+	main.set_meta("opts", {"t": "11", "save": "0", "time_run": "0", "wx": "0", "at": "%f,%f" % [c.x, c.y]})
 	root.add_child(main)
 
 func _process(_d) -> bool:
@@ -32,6 +32,7 @@ func _process(_d) -> bool:
 		for id in ids:
 			_check(id)
 			_folk(id)
+		_jobs(ids[0])
 		main.hour = 22.5                         # and then it is night
 		main.play.people.by_id[main.play.people.people[-1]["id"]]["met"] = true
 		return false
@@ -64,6 +65,29 @@ func _folk(id: String) -> void:
 	ok(stuck.is_empty(), "%s: their %d spots are open ground he can walk to %s" % [id, spots, stuck])
 	var bare := cast.filter(func(e): return "{" in e["script"] or V3TalkWindow.face_of(e["id"]).is_empty())
 	ok(bare.is_empty(), "%s: everyone has a portrait, and no gap is left in what they say" % id)
+
+
+func _jobs(id: String) -> void:
+	var j = main.play.jobs
+	var pl: V3Places = j.book.places
+	ok(pl.find({"has": "it_sawmill"}, Vector2.ZERO) == ["w_mill"] and id in pl.find({"people": true}, Vector2.ZERO) and "halden" in pl.find({"people": true}, Vector2.ZERO), "a place can be asked for by what stands there and who lives there")
+	for w in ["board", "stack", "fire", "store", "seat", "water", "gate", "pad"]:
+		var s := pl.spot(id, w)
+		ok(s != Vector2.INF and main.walker().open(Vector3(s.x, main.ground.height_at(s.x, s.y), s.y)), "%s: its %s is a spot to stand at" % [id, w])
+	j._look_round()
+	var mine: Array = j.offers.filter(func(o): return o.get("home", "") == id)
+	var locals: Array = PlaceFolk.world()[id].map(func(e): return e["id"])
+	ok(j.here == id and mine.size() >= 3 and mine.all(func(o): return o["giver"] in locals and o["where"] != id), "%s: gives its own work (%s)" % [id, str(mine.map(func(o): return [o["title"], o["giver"], o["pay"]]))])
+	var at := pl.spot(id, "board")
+	main.captain.position = Vector3(at.x, main.ground.height_at(at.x, at.y), at.y)
+	var b: Array = j.markers().filter(func(m): return m["key"] == "job_board")
+	ok(b.size() == 1 and j.near_board() and b[0]["items"].size() == mine.filter(func(o): return not o.has("mouth")).size(), "%s: and only that hangs on its board" % id)
+	for i in j.offers.size():
+		if j.offers[i] == mine[0]:
+			j.accept(i)
+			break
+	ok(j.active.get("home", "") == id, "%s: taken there (%s)" % [id, j.active.get("title", "")])
+	j.abandon()
 
 
 func _night(id: String) -> void:

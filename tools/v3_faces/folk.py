@@ -148,7 +148,12 @@ FOLK = [  # id, picture, in the order of V3TalkWindow.TOWN_FACES
  ('brann', w(halvar, sk='deep', ha='grey')), ('vella', w(saba, sk='light', ha='auburn')), ('dax', w(teodor, b='m', sk='light', ha='brown')),
  ('runa', w(nadia, sk='deep', ha='black', flip=True)), ('emil', w(petr, sk='fair', ha='redbrown')), ('suri', w(ama, sk='deep', ha='grey')),
  ('jory', w(lio, sk='olive', ha='grey')),
- ('kesh', person('w', None, None, 'collar', 'dkrust', 'ochre', 'medium', 'brown', gg=True, sleeve='ochre'))]
+ ('kesh', person('w', None, None, 'collar', 'dkrust', 'ochre', 'medium', 'brown', gg=True, sleeve='ochre')),
+ # the people jobs call on (JobBook.CAST), dressed like the look each of them wears
+ ('isko', w(doran, sk='light', ha='brown', flip=True)), ('edda', w(ama, sk='fair', ha='redbrown')), ('bram', w(lio, sk='fair', ha='grey', flip=True)),
+ ('liv', w(nadia, sk='light', ha='auburn')), ('tove', w(halvar, b='m', sk='brown', ha='black', flip=True)), ('maren', w(wenna, sk='deep', ha='black')),
+ ('cato', w(petr, b='o', sk='deep', ha='grey')), ('reva', w(senna, sk='deep', ha='black')), ('dita', w(juno, sk='light', ha='auburn', flip=True)),
+ ('hild', w(rhea, sk='fair', ha='grey')), ('pim', w(teodor, b='m', sk='olive', ha='black', flip=True)), ('zora', w(saba, sk='deep', ha='grey', flip=True))]
 COLS = 8
 if __name__ == '__main__':
     P = Image.new('RGB', (R * COLS, R * ((len(FOLK) + COLS - 1) // COLS)))
