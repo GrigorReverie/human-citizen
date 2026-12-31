@@ -1294,6 +1294,403 @@ const KITS := [
 ~ There's feathers on the far shore, all in one spot, laid out neatly. Birds don't do neat.
 . Shh!
 """},
+	{"key": "seam", "sex": "m", "at": ["it_quarryface", "it_blockstack", "it_derrick"], "seen": "Nobody's come down off that cliff but stone. Try %s, they look up more than I do.", "for": ["Quarrymaster"], "pur": ["quarry"], "pass": ["Mind the edge. It moves a bit every day. I move it.", "Red's for walls. Pale's for showing off.", "Morning, Captain. The cliff's in a good mood."], "text": """
+# {me}
+= I put a hand on you and you rang hollow. | There. That's a sounder note. Come in off the edge.
+> [!met] Don't stand under the pale band. It isn't loose. It's just how I start every conversation, and nobody's died of it yet.
+> [{me}_stairs=kept & !{me}_ack] We're cutting round it. It costs me nine days, and there's a stair in the middle of my quarry going up to nothing. I ate my lunch on it. Best seat in the canyon. !! set {me}_ack 1
+> [{me}_stairs=moved & !{me}_ack] Forty-one treads, numbered in chalk, and up they went again beside the well. The children were on them before the last one was level. !! set {me}_ack 1
+~ You don't cut stone. You ask it where it was going to break anyway.
+~ Deep red is a flood. Pale is a hundred dry years. I've got the whole weather up there, if you read downwards.
+~ If you hear three taps, that's work. If you hear one, that's me dropping something.
+^ I can talk and tap. Go on.
+* How do you know where to cut? -> {me}_where
+* What's wrong up there today? -> {me}_find
+< I've stopped work on the top step. First time in eleven years, and it isn't the weather.
+- [t_{me}_find & !{me}_stairs] Have you decided about that staircase? -> {me}_decide
+. I'll go round the edge.
+
+# {me}_where
+> You wet it, and you wait. The line that dries last is the one that'll open. My first master knew that. He also thought the moon was a hole, so you've got to pick what you keep.
+- What else did you keep? -> {me}_kept
+. Wet it and wait. I'll remember.
+
+# {me}_kept
+> "Leave the top one rough." Every wall he built, there's one block on top he never finished. He said a wall that's done has got nothing to stay up for.
+! mem 5 You asked what his master taught him
+. That's good for people, too.
+
+# {me}_find
+> Stairs. Inside the rock. I took out a block, and behind it there's a tread, and behind that there's another. Worn in the middle! The cliff's grown shut over somebody's front steps.
+? survey 3 | They're only stairs. | Stairs go somewhere. | Worn in the middle means people went both ways for a long, long time. -> {me}_only {me}_some {me}_both
+@ Read the stairs for him
+. I'd have stopped, too.
+
+# {me}_only
+> That's what I told the lads. Then not one of us would stand on them.
+. Fair enough. I wouldn't either.
+
+# {me}_some
+> They go up two steps and stop at my thumb. After that it's all rock, and it's rock I've got orders for.
+! mem 4 You looked at his staircase
+. Then it's up to you.
+
+# {me}_both
+> Both ways. ... So they came home. I'd been thinking it was how they left. I don't know why that's better, but I'll sleep.
+! mem 14 You told him the stairs were for coming home; chip There's a stair in the cliff at {place}, and it's friendly
+. Sleep well, then.
+
+# {me}_decide
+> It sits in the best red I've ever opened. That's a barn, a bridge and half a school. I can go round it and lose nine days, or lift it out whole and stand it up in the town.
+- Go round. Let it be where it was built. -> {me}_round
+- Stand it up in town, where feet can use it. -> {me}_lift
+. It's kept this long.
+
+# {me}_round
+> Nine days. The bridge people'll have something to say about it. ... And they'll say it to a man sitting on a staircase. Right. Round we go.
+! set {me}_stairs kept; mem 14 You told him to cut round the stairs; chip The quarry at {place} has a bend in it now
+. Bring a cushion.
+
+# {me}_lift
+> Feet. Yes. It's a stair, it isn't a picture of a stair. I'll number every tread, and if one of them goes back crooked, you never saw it.
+! set {me}_stairs moved; mem 14 You told him to give the stairs to the town; town 1; chip {place} is getting a very old staircase
+. Which end's the top?
+
+# {me}_news
+> [t_{me}_find & !{me}_n1] {n:step} came down here to count my stairs. He got eleven. I got nine. We've agreed not to talk about it. !! set {me}_n1 1
+~ There's a crane driver swears she heard knocking from inside the cliff. It was dinner time. It was probably dinner.
+~ Somebody wants a hundred pale blocks and won't say for what. Pale's for graves or for temples. I asked which. They said, "Which is cheaper?"
+. Three taps. I'm listening.
+"""},
+	{"key": "kiln", "sex": "w", "at": ["it_kiln", "it_baskets", "door:town_store"], "seen": "Everyone I meet's holding a pot, and I look at the pot. Sorry. %s looks at faces.", "for": ["Potter"], "pur": ["quarry"], "pass": ["Hot! Hot. Sorry. Habit.", "That's a third, that one. Thirds are for friends.", "I saved you a mug that leans your way."], "text": """
+# {me}
+= You've gone cold on one side. It happens to pots, too. | Turn round, get some heat on it. That's it.
+> [!met] Don't touch the blue ones, they're still thinking. Everything else you can pick up. If you drop it, it was a third.
+> [{me}_glaze=hers & !{me}_ack] I opened the kiln this morning, and it's not her blue. It's greener. It looks like the shade under the big arch. Somebody asked me who made it, and I said, "Me." Out loud! !! set {me}_ack 1
+> [{me}_glaze=old & !{me}_ack] Nineteen firings, and there it was. Her blue, right at the back, on one little cup. I cried on it. It didn't crack. She'd have been so rude about the shape. !! set {me}_ack 1
+~ You can't hurry a kiln. You can only annoy it.
+~ I break one in every batch. On purpose, and first. Then nobody's nervous.
+~ The leaning ones sell best. People like a cup that's listening.
+^ Yes, but stand back a bit, you're in my draught.
+* Why does every pot have a thumbprint? -> {me}_thumb
+* Thinking about what? -> {me}_blue
+< I say they're thinking. It's me that's thinking. They're just the wrong blue.
+- [t_{me}_blue & !{me}_glaze] Any luck with the blue? -> {me}_choose
+. I'll keep my hands in my pockets.
+
+# {me}_thumb
+> Because it's got to be somebody's. I pressed one in when I was six, by mistake, and my teacher wouldn't let me smooth it out. "Now it knows who to be cross with."
+? heart 3 | That's one way to sign it. | So it's a mistake you kept. | So every one of them has been held, before anyone buys it. -> {me}_sign {me}_mist {me}_held
+@ See what the thumbprint is for
+. I'll check my mug.
+
+# {me}_sign
+> It's cheaper than paint.
+. It's got that going for it, too.
+
+# {me}_mist
+> Six thousand times, by now. I think that makes it a habit.
+! mem 4 You asked about her thumbprint
+. A good one.
+
+# {me}_held
+> Oh. Oh, that's ... I'd never have said it like that. I'd have said "quality control". Here. This is a first. I don't give away firsts.
+! mem 14 You saw what the thumbprint was for; money 12; chip You own a first
+. I'll never drop it.
+
+# {me}_blue
+> My teacher had a blue. Everyone's got one of hers somewhere, look at the shutters! She never wrote it down. She said, "You'll have it in your hands." I haven't got it in my hands. I've got clay in my hands.
+. Maybe it's under the clay.
+
+# {me}_choose
+> I'm so close. Or I'm miles off. I could go on hunting for hers till I get it. Or I could stop, and see what comes out when I'm not trying to be her.
+- Find hers. Somebody should still be able to make it. -> {me}_find
+- Make your own. She had hers. -> {me}_own
+. It's nearly blue from here.
+
+# {me}_find
+> Somebody should. When I go, that's twice it's gone. All right. More copper. Less swearing. I'll write every single one down this time, and I'll leave the book where a six-year-old can reach it.
+! set {me}_glaze old; mem 13 You sent her back to the old blue; chip Somebody at {place} is writing down a colour
+. Big letters, then.
+
+# {me}_own
+> She did have hers. She'd had hers for so long, I forgot that she'd ever not had it. ... What if it's ugly?
+- Then it's an ugly pot. You break one every batch. -> {me}_ugly
+. Then it'll be yours, and ugly.
+
+# {me}_ugly
+> I do! I'm brilliant at breaking them! Right. Out of my light, I've got nothing to copy and I need to see it.
+! set {me}_glaze hers; mem 15 You told her to make her own blue; tie {i:weft} 2; chip There'll be a new colour at {place}
+. I'm out. I'm gone.
+
+# {me}_news
+> [t_{me}_blue & !{me}_n1] {n:weft} says she's got a thread of the old blue, right in the middle of the rug. She won't let me pull it. I wouldn't let me, either. !! set {me}_n1 1
+~ I dug clay by the dry fork, and there was a pot in it already. Fired. Same thumb as mine! Well, not mine. Same size.
+~ A trader bought forty plain bowls, and asked for no thumbprints. I put them underneath.
+. Hot! ... See? Habit.
+"""},
+	{"key": "weft", "sex": "w", "old": true, "at": ["it_loom", "st_bench", "it_shelter"], "seen": "I'd have put her in, if I'd seen her. She's not in. Have you asked %s?", "for": ["Weaver"], "pur": ["quarry"], "pass": ["You're a thin yellow line, near the bottom. For now.", "Lift your feet, that's wool.", "I've given you a bit of red this week."], "text": """
+# {me}
+= I unpicked you. It took no time at all. | Hand me that end. We'll put you back in, and tighter.
+> [!met] Sit where I can see your colours. Hm. Dust, dust, and something loud on the shoulder. I can work with that.
+> [{me}_gap=shut & !{me}_ack] I closed it. One row, grey, very quiet. You'd not know it was ever open, unless I showed you. And I'd have to like you. !! set {me}_ack 1
+> [{me}_gap=open & !{me}_ack] It's still open. But I've sewn round the edge, properly, so it's a window and not a hole. You can put your hand through it. I do. !! set {me}_ack 1
+~ Every day's a row. Some of them are only grey. You need those, or the rest falls out.
+~ The flood year's that thick one. I wove it with wet hands.
+~ People ask is it finished. Am I dead?
+^ My hands know what they're doing. Ask me.
+* Is that the whole town, in there? -> {me}_town
+* What happened just there? -> {me}_hole
+< Look at it, go on, you've got eyes. And then you'll ask about the hole. They always do.
+- [t_{me}_hole & !{me}_gap] Do you want that gap closed? -> {me}_close
+. Mind your wool.
+
+# {me}_town
+> Forty-three years of it. Births are orange. That's {n:seam}, he was enormous. Weddings are two threads twisted, and that one there is two threads untwisting, and we don't talk about that one.
+? trade 3 | That must be worth a lot. | Has anyone tried to buy it? | You've got every debt, birth and quarrel in there. That's not a rug, that's the town's papers. -> {me}_lot {me}_buy {me}_papers
+@ Tell her what she has made
+. He's still enormous.
+
+# {me}_lot
+> It's worth a sore back.
+. That's fair.
+
+# {me}_buy
+> Twice. One of them wanted to cut it in half, to fit a wall. I showed him where the door was. He hadn't lost it, I just showed him.
+! mem 4 You asked who had tried to buy the rug
+. I'd have shown him twice.
+
+# {me}_papers
+> The town's ... well, now. We had a man here from the Guild asking for papers! And {n:seam} said we hadn't any! I'll carry it over there myself. I'll make him read the flood.
+! mem 14 You saw that the rug was the town's papers; town 1; chip {place} has papers now, and they're woolly
+. Roll it out slowly.
+
+# {me}_hole
+> That's my Aron. He went out on a freighter, the year of the pale band. You can't weave somebody who's not here, and you can't weave as if they never were. So I go round.
+! set {me}_aron 1
+. It's a careful sort of hole.
+
+# {me}_close
+> It pulls. Every row since, it pulls a bit crooked. My hands say close it. The rest of me says, what if he comes back, and there's no room?
+- Close it. You can always weave him in again, at the new end. -> {me}_shut
+- Leave it. But hem it, so it stops pulling. -> {me}_hem
+. Nobody's hurrying you.
+
+# {me}_shut
+> At the new end. ... He'd not be nineteen at the new end. He'd be a grown man, with a beard, I expect, a bad one. Yes. That's where he'd be. Pass me the grey.
+! set {me}_gap shut; mem 15 You told her where there would be room for him; chip A row was finished at {place}
+. Keep some orange by.
+
+# {me}_hem
+> Hem it. Forty-three years I've been weaving, and nobody's said "hem it". You sew, do you? No. You've got the coat of someone who doesn't sew.
+! set {me}_gap open; mem 15 You told her to hem the gap; tie {i:kiln} 2; chip There's a window in the rug at {place}
+. The coat's fine. It's fine!
+
+# {me}_news
+> [{me}_aron & !{me}_n1] A freighter crew came through, and I asked them, like I always ask. One of them knew a man called Aron who snores in tune. Mine did that! It's not proof. It's orange, though. I put a bit in. !! set {me}_n1 1
+~ {n:roof} hasn't been down a ladder in weeks. I've had to weave him along the top edge.
+~ The old ones here wove too. {n:kiln} dug up a bit of it. Same knot. I'd thought I invented that knot.
+. That's your row done.
+"""},
+	{"key": "roof", "sex": "m", "at": ["it_lanternpost", "door:town_hab", "door:bld_step", "door:bld_court"], "seen": "I've got the best view in town, and I've seen nobody. Try %s, down there with the rest of you.", "for": ["Roofer"], "pur": ["quarry"], "pass": ["That's the ground, is it? I'd forgotten.", "Your hat's got a hole in the top. I'm an expert.", "Up or down, Captain? Down. Pity."], "text": """
+# {me}
+= I can see you being sorry from up here. It isn't very big. | That's better. That one had some height to it.
+> [!met] Don't tell anyone I'm standing on this. It's a step. A step isn't the ground. There's a bet.
+> [{me}_bet=lost & !{me}_ack] I walked to the well. On my feet, in front of everybody. Paid up, and then {n:weft} gave me the money back, because she'd bet I'd do it for a good reason. !! set {me}_ack 1
+> [{me}_bet=won & !{me}_ack] Forty days! I came down, and I fell over. Nobody tells you about knees. I've bought a new ladder with the money. It goes nowhere, I just like it. !! set {me}_ack 1
+~ Roofs here are flat. So the rain comes and sits down with you. That's my living.
+~ You can cross the whole town and only jump twice. Three times on washing day.
+~ People keep their secrets indoors and their peppers on the roof. I know who's got good peppers.
+^ Quick, before my foot slips and it costs me sixty.
+* What's the bet? -> {me}_what
+* What do you see from up there? -> {me}_see
+- [t_{me}_what & {me}_girl & !{me}_bet] Four days left. What about your daughter's play? -> {me}_play
+. I saw nothing. You were on a step.
+
+# {me}_what
+> That I can't go forty days without touching the ground. Sixty, it's worth. {n:cut} pulls my dinner up in a bucket. I'm on thirty-six! I've had soup in a wind. You haven't lived.
+- Who else is in on it? -> {me}_who
+. How do you drink it?
+
+# {me}_who
+> Everyone. My girl's holding the money. She's eight. She's in a play on day thirty-eight, she's a flood. ... The school's got a pitched roof. I've looked at it from every side. You can't see in.
+! set {me}_girl 1
+. A flood's a big part.
+
+# {me}_see
+> Who's got a light on, mostly. {n:kiln} never sleeps on a firing night. {n:step} goes up those old steps at dusk, and he's always slower coming back. Somebody ought to walk with him, but I'm busy being up here.
+? nerve 3 | Sounds lonely. | You could shout to him. | You're the one who sees him. That makes it your job, bet or no bet. -> {me}_lone {me}_shout {me}_job
+@ Get him to look after the old man
+. Good eyes, those.
+
+# {me}_lone
+> It's not lonely. It's ... tall.
+. Tall, then.
+
+# {me}_shout
+> I do shout. He waves at the wrong roof.
+! mem 4 You worried about the old man with him
+. It's a kind thought.
+
+# {me}_job
+> Ow. That went straight in. ... All right. There's a rope and a lantern, and I could hang a light down over the bad stretch, every night. From up here! It still counts!
+! mem 14 You gave him something to look after; tie {i:step} 5; chip Somebody's lighting the old steps at {place}
+. It counts more.
+
+# {me}_play
+> She says she doesn't mind. She said it like a door closing. But it's only a play, and it's four days, and it's sixty. She could have new boots.
+- She'll grow out of the boots. -> {me}_down
+- Ask them to play it outside, under the roof you're on. -> {me}_out
+. That's between you and a flood.
+
+# {me}_down
+> She will, won't she? She'll have big stupid feet, like me, and she'll walk about on them, and she'll remember. ... Which way's the ground? That way. Oh, it's horrible.
+! set {me}_bet lost; mem 15 You talked him down off the roof; chip A flood had her father in the front row
+. Bend your knees.
+
+# {me}_out
+> Outside. In the square! And I could do the rain! From above! With a bucket! Oh, she'll be so wet. She'll be so happy!
+! set {me}_bet won; mem 15 You moved the play to where he could see it; town 1; chip The flood at {place} will have real water
+. Warn the front row.
+
+# {me}_news
+> [t_{me}_what & !{me}_n1] {n:seam} offered me a hundred to come down and carry a block. I said, "Whose side are you on?" He's got forty on me falling off. !! set {me}_n1 1
+~ There's a light goes along the far rim some nights. It stops where the old houses are. Then it goes out, as if somebody shut the door.
+~ I can see right into the crate behind the store. I won't say what's in it. It's all left boots.
+. Tell the ground I said hello.
+"""},
+	{"key": "cut", "sex": "w", "at": ["it_carver", "it_blockstack", "it_well"], "seen": "If they'd sat down near me, I'd have started on their nose. Nobody's sat. Ask %s.", "for": ["Stone carver"], "pur": ["quarry"], "pass": ["There's grit in your eyebrows. Suits you.", "Don't ask what it is. I don't know yet.", "I did your chin on a doorpost. Hope you don't mind."], "text": """
+# {me}
+= I had you as a good straight edge. I'll have to look at that again. | Hold still. Yes. You'll do. There's a chip, but you'll do.
+> [!met] Before you say anything: it's not a dog. It might be a hare. It might be somebody's uncle. Say the first thing you see. No, don't!
+> [{me}_stone=blank & !{me}_ack] She came for her stone. I'd left it blank, just polished it, top to bottom. She laughed until she had to sit down on it. She says she'll use it as a bench till it's wanted. !! set {me}_ack 1
+> [{me}_stone=bees & !{me}_ack] I put bees on it. Forty bees, and not one word about being brave. She counted them. She said one of them's going the wrong way, and that one's her. !! set {me}_ack 1
+~ You take away everything that isn't a hare. It's the "isn't" that takes the time.
+~ Pale stone shows every mistake. Red stone forgives you. I'm a red stone person.
+~ A chisel's only a question, asked quite hard.
+^ Talk. I'll keep tapping, it's not rude, it's rent.
+* So what is it? -> {me}_what
+* Is that one a gravestone? -> {me}_grave
+< That one behind me's not for sale. It's ordered. She's coming on Thursday to see how it looks. Yes. She is.
+- [t_{me}_grave & !{me}_stone] What will you carve on her stone? -> {me}_words
+. I'll look at it from over there.
+
+# {me}_what
+> It's been a hare since spring. Then the ear came off, and it was a seal for a week. I've never even seen a seal! {n:roof} says from above it looks like bread.
+? heart 3 | It could be bread. | Leave the ear off. | It looks like something that's just heard its name. -> {me}_bread {me}_ear {me}_name
+@ See what's in the stone
+. It's got a kind back.
+
+# {me}_bread
+> Get out. No, stay. But that hurt.
+. Good bread, though.
+
+# {me}_ear
+> With one ear, it's a hare that's been through something. Hm. I'd buy that hare a drink.
+! mem 5 You liked the hare with one ear
+. So would I.
+
+# {me}_name
+> Heard its ... don't move. Say that again. No, don't, I've got it. It's the neck! I've had the neck asleep! Oh, you horrible, clever person, I've got to do the whole neck.
+! mem 14 You saw what the animal was doing; chip Something at {place} has just heard its name
+. It says thank you.
+
+# {me}_grave
+> Old Berrin's. She's ninety, she's got the bees out past the arch, and she's in no hurry. She just wants to see it first. "I've paid for worse surprises." She wants me to choose the words, and I've been sharpening that chisel for two weeks.
+. Sharp enough, I'd say.
+
+# {me}_words
+> Everything I think of sounds like a stranger wrote it. "Beloved." She'd throw it at me. She's got the arm for it, too.
+- Don't write anything. Let her tell people herself, while she can. -> {me}_blank
+- Forget the words. What did she keep all her life? -> {me}_bee
+. You've got until Thursday.
+
+# {me}_blank
+> Nothing on it? For ninety years? ... No. For the ones she's still having. Oh, that's good. That's cheeky. She'll think it was my idea, and I'm going to let her.
+! set {me}_stone blank; mem 14 You told her to leave the stone blank; chip There's a bench at {place} with a long wait ahead of it
+. I was never here.
+
+# {me}_bee
+> Bees. Bees! And I've been sat here with a dictionary! She talks to them, you know, she tells them the news. I'll need the small chisel. The very small chisel.
+! set {me}_stone bees; mem 14 You told her to carve the bees; tie {i:weft} 2; chip Someone at {place} is carving forty bees
+. Don't forget the wings.
+
+# {me}_news
+> [{me}_stone & !{me}_n1] {n:step} asked what I'd put on his. I said, "How many steps was it?" He's gone off to count again. That's him happy till winter. !! set {me}_n1 1
+~ There's a face on the arch at the Red Gate. It's just weather. But it's good weather. I'm jealous.
+~ {n:seam} brought me a stone with a leaf in it. A whole leaf, in the rock! I can't touch it. What would I add?
+. Tap, tap. Off you go.
+"""},
+	{"key": "step", "sex": "m", "old": true, "night": "up", "at": ["it_flagpole", "it_gate", "trl_distpost", "st_bench"], "seen": "I'd have counted her. I count everything that goes by. No. You could try %s.", "for": ["Keeper of the steps"], "pur": ["quarry"], "pass": ["A hundred and six. A hundred and ... oh, now look.", "You walk in threes. Did you know?", "Evening. That's you, and you make nine."], "text": """
+# {me}
+= I left you out of the count today. First time I've done that to a person. | Very well. You're back in. One.
+> [!met] Two hundred and twelve. Hold on to that for me, would you? Two hundred and twelve. Now then. Good day.
+> [{me}_count=told & !{me}_ack] I told the children it's never the same twice. They were up there before I'd finished. They got two hundred and thirty! One of them had counted a lizard. !! set {me}_ack 1
+> [{me}_count=note & !{me}_ack] I wrote it on the post, the way you said. Two hundred and twelve, and today's date. Tomorrow I'll write tomorrow's. I do feel lighter. !! set {me}_ack 1
+~ They cut those steps before there was a town. Nobody knows what was at the top. It's just a flat bit, with a view.
+~ I've been up in rain, in wind, and once by mistake.
+~ Going up is for the knees. Coming down is for the head.
+^ Go on. I've put a finger on the number.
+* What are you counting? -> {me}_what
+* Why does it change? -> {me}_why
+< It was two hundred and nine on Monday. I don't mention it to people. I'm mentioning it to you.
+- [t_{me}_why & !{me}_count] Are you still worried about the count? -> {me}_worry
+. Two hundred and twelve. Got it.
+
+# {me}_what
+> The Steps. Up to the old lookout. I was hired to keep them swept, and I thought, well, I'll count them while I'm here. That's thirty-one years.
+- Who hired you? -> {me}_hired
+. That's a lot of sweeping.
+
+# {me}_hired
+> A gentleman from the Lodge. He paid me a year in advance, and he never came back. I keep thinking he'll come round the corner and ask how many. I should like to have the answer.
+! mem 5 You asked who hired him
+. He's still in your debt, I'd say.
+
+# {me}_why
+> Two hundred and nine. Two hundred and fourteen. Two hundred and twelve. Either the steps are changing, or I am. And I've swept them, Captain. They look the same as ever.
+? survey 3 | You've lost count, that's all. | Sand could be hiding a few. | The wind buries the bottom ones and digs them out again. The steps do change. Your count's been right each time. -> {me}_lost {me}_sand {me}_right
+@ Find out who's changing, him or the steps
+. I'd count them again.
+
+# {me}_lost
+> Yes. I expect that's it. I expect that's exactly it.
+! mem -4 You told him he had lost count
+. I didn't mean it like that.
+
+# {me}_sand
+> A few, perhaps. I do sweep. But the wind sweeps as well, and it's got more broom.
+! mem 6 You thought of the sand
+. There you are, then.
+
+# {me}_right
+> Right each time? Every ... thirty-one years. ... I've been lying awake over that. I thought I was going, bit by bit, a step at a time. Would you excuse me? There's something in my eye. It's the wind.
+! set {me}_sure 1; mem 18 You showed him that his count was right; chip The keeper of the steps is sleeping better
+. It's a dusty spot.
+
+# {me}_worry
+> [{me}_sure] Not worried! But what shall I tell people? They ask how many. They want a number to take home.
+> It keeps me awake, if you want to know. People ask how many, and I've got three answers, and they're all mine.
+- Tell them it's never the same, and to count for themselves. -> {me}_tell
+- Write each day's number on the post, with the date. -> {me}_post
+. Say "plenty".
+
+# {me}_tell
+> Count for themselves! Then there'd be other people up there. Counting. Out loud, I expect, and wrong. ... I should like that very much.
+! set {me}_count told; mem 13 You told him to let others count; town 1; chip Everyone's counting steps at {place}
+. Watch for lizards.
+
+# {me}_post
+> With the date. Like a log. A ship keeps a log, doesn't she? She doesn't say where she is for ever. Only for today. That's a very restful idea.
+! set {me}_count note; mem 13 You gave his count a date; tie {i:roof} 3; chip There's a number on the post at {place}
+. Fair winds, Keeper.
+
+# {me}_news
+> [t_{me}_hired & !{me}_n1] {n:cut} offered to carve the number at the bottom step. I said, "In pencil?" She laughed so much that she had to put down the hammer. !! set {me}_n1 1
+~ There were footprints on the top step, this morning. Only on the top step. Large, and very tidy.
+~ On a clear night you can see a light, out past the last beacon. It isn't a star. It's too shy.
+. That's you off, then. Eight.
+"""},
 ]
 
 ## how each of them brings up a job, and the haggling over it (V3Story.WORK's form)
@@ -1316,6 +1713,12 @@ const WORK := {
 	"sled": {"lead": "And there's a run I can't make. There's hills in it. Ugh, hills.", "take": "Yes! What are you still doing here? Go!", "yes": "%d! Fine! Haggle faster, though!", "no": "Nope. That's the finish line, that number.", "later": "Later? I don't know that word. Is it like 'brakes'?"},
 	"taste": {"lead": "And there's a job. It isn't about salt, thank goodness.", "take": "Lovely. I'd kiss you, but you'd only taste of ... well, I wouldn't know.", "yes": "%d. That was the soap money.", "no": "I've weighed it. I'm very good at weighing.", "later": "I'll put it in a jar, with a label."},
 	"bird": {"lead": "And there's a thing to do that needs somebody loud. I mean that kindly.", "take": "Oh, thank you. Take off gently, would you? Just in case.", "yes": "%d. That's more than I've ever counted to on a weekday.", "no": "It's nought more, I'm afraid. I know my noughts.", "later": "I'm good at waiting. Ask anyone. Well, ask her, she's wood."},
+	"seam": {"lead": "And there's a job that needs someone who can go over a cliff without cutting it.", "take": "Good. I'll keep the pale band where it is till you're back.", "yes": "%d. That's a corner block, that is. A good one.", "no": "I've tapped that number all over. It doesn't give.", "later": "It's waited since the last flood."},
+	"kiln": {"lead": "And I'd need a hand with something, a clean one, so not mine.", "take": "Oh, good! I'll put a mug on the shelf with your name on. Under it, anyway.", "yes": "%d. That's the thirds money.", "no": "If I go any higher, something'll crack.", "later": "Let it cool. That's fine. Things do."},
+	"weft": {"lead": "And there's an end hanging loose out there, and my arms are only so long.", "take": "Then I'll leave a bit of thread for you, here, by today.", "yes": "%d. I'll weave that in red, so you're ashamed of it.", "no": "I've counted the stitches in that purse. There's none to drop.", "later": "It'll be in there tomorrow, too, just one row down."},
+	"roof": {"lead": "And there's a job on the ground. I can't. You know why I can't.", "take": "You're a hero. I'd shake your hand, but you're so far down.", "yes": "%d. There go the peppers.", "no": "That's the ceiling. I know a ceiling when I see one.", "later": "I'm not going anywhere. That's rather the point."},
+	"cut": {"lead": "And there's a thing I can't chip away at from here.", "take": "Wonderful. Come back in one piece, I've only got sketches.", "yes": "%d. I'll sell the seal.", "no": "Take any more off that, and there's nothing left of it.", "later": "I'll rough it out in my head for a while."},
+	"step": {"lead": "And there's an errand, a good many steps from here. I haven't counted.", "take": "Thank you. I'll put you down as gone, and rub it out when you're back.", "yes": "%d. I counted it twice, and it hurt both times.", "no": "I'm afraid it comes to the same whichever end I start.", "later": "I'll keep a finger on it for you."},
 }
 
 

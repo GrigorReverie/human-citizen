@@ -7,7 +7,7 @@ extends Node3D
 const KINDS := {
 	"logger": {"name": "Log hauler", "for": ["timber"]},
 	"tanker": {"name": "Water tanker", "for": ["farm", "water"]},
-	"crane": {"name": "Crane truck", "for": ["mining", "salvage", "industry"]},
+	"crane": {"name": "Crane truck", "for": ["quarry", "mining", "salvage", "industry"]},
 	"trader": {"name": "Covered trader", "for": ["trade", "saltworks", "outpost"]},
 }
 const SIZE := Vector2(8.6, 3.5)      # along, across

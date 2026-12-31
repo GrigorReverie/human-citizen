@@ -12,6 +12,7 @@ the two pictures on the same ground point and any layer goes with any base of th
 Styles are written against SHAPE (walls, doors, windows), never against one building, so a new building gets every style
 by adding its SHAPE line, and a new biome gets every building by adding three functions to STYLES.
     forest   fieldstone feet, split boards, steep shingled roofs with moss, stone chimney, timber porch
+    canyon   cut sandstone laid in the cliff's own bands, flat roofs lived on, a stone portal with brush over it
     desert   hand-smoothed clay over the old panels, wind catcher, reed shade, glazed tile round the door, blown sand
 """
 import json
@@ -865,17 +866,22 @@ GREY = (0.52, 0.52, 0.53)
 SNOW = (0.90, 0.93, 0.98)
 
 
-def stone_wall(b, k, s, rng):
+def grey_stone(rng, z):
+    return shades(rng, "grey", GREY if rng.random() < .8 else (0.56, 0.50, 0.42), (.72, .84, .95, 1.05, 1.16))
+
+
+def stone_wall(b, k, s, rng, pick=grey_stone, tall=(.26, .44), wide=(.45, 1.25), lintel=tone(GREY, 1.15), shut=(0.66, 0.44, 0.20), foot=("snow", SNOW)):
+    """a wall laid stone by stone round its openings. pick(rng, z) -> the next stone's colour"""
     x0, y0, x1, y1 = s["w"]
     for face in "SW":
         a, e = span(s, face)
         yaw = 0 if face == "S" else math.pi / 2
         z = 0.0
         while z < s["h"] - .06:
-            h = min(rng.uniform(.26, .44) * (1.25 if z < 1 else 1), s["h"] - z)
+            h = min(rng.uniform(*tall) * (1.25 if z < 1 else 1), s["h"] - z)
             t = a - .15 - rng.uniform(0, .5)
             while t < e + .12:
-                w = rng.uniform(.45, 1.25)
+                w = rng.uniform(*wide)
                 p, q = max(t, a - .15), min(t + w, e + .1)
                 for c0, c1, bo, tp in openings(s, face):
                     if bo < z + h * .6 and tp > z + h * .4:
@@ -888,7 +894,7 @@ def stone_wall(b, k, s, rng):
                         elif c0 > p and c1 < q:
                             q = c0
                 if q - p > .1:
-                    key, c = shades(rng, "grey", GREY if rng.random() < .8 else (0.56, 0.50, 0.42), (.72, .84, .95, 1.05, 1.16))
+                    key, c = pick(rng, z)
                     o = .1 + .16 * (1 - z / s["h"]) + rng.uniform(0, .05)
                     k.box(key, c, on(s, face, (p + q) / 2, o - .1, z + h / 2), (q - p - .04, .34, h - .04), (0, 0, yaw), .025, rng)
                 t += w
@@ -896,22 +902,22 @@ def stone_wall(b, k, s, rng):
         for x, z, w, h in s[face]:
             if z - h / 2 > 2.6 and h < .9:
                 continue
-            k.box("lintel", tone(GREY, 1.15), on(s, face, x, .2, z + h / 2 + .2), (w + .7, .36, .26), (0, 0, yaw))
-            k.box("lintel", tone(GREY, 1.15), on(s, face, x, .24, z - h / 2 - .16), (w + .4, .4, .14), (0, 0, yaw))
+            k.box("lintel", lintel, on(s, face, x, .2, z + h / 2 + .2), (w + .7, .36, .26), (0, 0, yaw))
+            k.box("lintel", lintel, on(s, face, x, .24, z - h / 2 - .16), (w + .4, .4, .14), (0, 0, yaw))
             for q in (-1, 1):
-                k.box("shut_o", (0.66, 0.44, 0.20), on(s, face, x + q * (w / 2 + .28), .3, z), (.4, .07, h + .06), (0, 0, yaw))
+                k.box("shut_o", shut, on(s, face, x + q * (w / 2 + .28), .3, z), (.4, .07, h + .06), (0, 0, yaw))
         op = [(p - .5, q + .5) for p, q, bo, _ in openings(s, face) if bo < .3]
         seed = rng.uniform(0, 99)
         if s.get("feet") is False:
             continue
-        def f(u, v, face=face, a=a, e=e, op=op, seed=seed):       # snow blown against the feet
+        def f(u, v, face=face, a=a, e=e, op=op, seed=seed):       # snow (or sand, or grit) against the feet
             t = a - .6 + (e - a + 1.2) * u
             hh = .2 + .5 * noise.noise(Vector((t * .5, seed, 0))) + .4 * math.exp(-(t - a) * .8)
             for p, q in op:
                 hh *= min(1, max(0, max(p - t, t - q)))
             hh = max(0, min(hh, .9)) * min(1, u * 9, (1 - u) * 9)
             return Vector(on(s, face, t, .2 + v * (.3 + hh * 1.7), hh * (1 - v) ** 1.5 + .015))
-        k.grid("snow", SNOW, f, 60, 6)
+        k.grid(*foot, f, 60, 6)
 
 
 def stone_front(b, k, s, rng):
@@ -1615,7 +1621,255 @@ def rr_salt(b, k, s, rng):
         k.rod("bleach", BLEACH, ring(s["round"], a, h - .1), ring(r, a, h + .42), .05, n=6)
 
 
+# ------------------------------------------------------------------ canyon: cut sandstone in bands, flat roofs lived on
+REDS = ((0.66, 0.36, 0.24), (0.76, 0.50, 0.34), (0.86, 0.68, 0.50), (0.55, 0.28, 0.21), (0.72, 0.42, 0.29))      # the layers of the cliff it was cut from
+REDSAND = (0.74, 0.40, 0.25)
+TURQ = (0.20, 0.50, 0.50)
+CHILI = (0.62, 0.13, 0.10)
+
+
+def cliff_stone(rng, z):
+    """the wall goes up in the order the cliff lies in: wide bands of one colour, a pale one between"""
+    i = (0, 0, 3, 1, 2, 4, 4, 0, 2, 1, 3, 4, 0, 1, 2, 4)[int(z / .52) % 16]
+    return shades(rng, "red%d_" % i, REDS[i], (.86, .95, 1.03, 1.1))
+
+
+def canyon_wall(b, k, s, rng):
+    stone_wall(b, k, s, rng, cliff_stone, (.40, .56), (.75, 1.9), tone(REDS[2], 1.08), TURQ, ("sand", REDSAND))
+    for face in "SW":
+        a, e = span(s, face)
+        yaw = 0 if face == "S" else math.pi / 2
+        z = s["h"] - .22                                     # a carved course under the roof: little steps, cut in rows
+        k.box("red2_l", tone(REDS[2], 1.05), on(s, face, (a + e) / 2, .16, z + .16), (e - a + .5, .42, .14), (0, 0, yaw))
+        t = a + .2
+        while t < e - .1:
+            k.box("red3_1", REDS[3], on(s, face, t, .2, z - .02), (.26, .3, .24), (0, 0, yaw))
+            k.box("red2_l", tone(REDS[2], 1.05), on(s, face, t + .28, .16, z + .02), (.2, .26, .16), (0, 0, yaw))
+            t += .56
+        t = a + 1.0                                          # beam ends
+        while t < e - .6:
+            zz = z - .5
+            if not any(p - .1 < t < q + .1 and bo < zz + .1 and tp > zz - .12 for p, q, bo, tp in openings(s, face)):
+                k.rod("pole", tone(POLE, 1.1), on(s, face, t, -.05, zz), on(s, face, t, .52, zz), .1, n=7)
+            t += 1.6
+    # chillies hung up to dry from the beams beside the door
+    if s["door"]:
+        d = s["door"][s.get("main", 0)]
+        for q in (-1, 1):
+            t = d[0] + q * (d[1] / 2 + .75)
+            if any(p < t + .2 and w > t - .2 and bo < 2.4 for p, w, bo, _ in openings(s, "S")):
+                continue
+            for i in range(9):
+                k.blob("chili%d" % (i % 3), tone(CHILI, (.8, 1.0, 1.25)[i % 3]), (t + rng.uniform(-.07, .07), s["w"][1] - .5, 2.35 - i * .11), (.24, .2, .2), i, .3, 6)
+            k.rod("rope", (0.70, 0.60, 0.42), (t, s["w"][1] - .48, 2.7), (t, s["w"][1] - .48, 2.3), .025, n=5)
+
+
+def cap_run(k, rng, p, q, z, high, corner=.45):
+    """a parapet of cut blocks from p to q with a pale cap on it, stepped up at both ends"""
+    p, q = Vector((*p, 0)), Vector((*q, 0))
+    L = (q - p).length
+    d = (q - p).normalized()
+    yaw = math.atan2(d.y, d.x)
+    n = max(3, round(L / .95))
+    w = L / n
+    for i in range(n):
+        h = high + (corner if i in (0, n - 1) else corner * .5 if i in (1, n - 2) and n > 5 else 0)
+        c = p + d * ((i + .5) * w)
+        zz = 0.0
+        while zz < h - .05:
+            hh = min(.36, h - zz)
+            key, rgb = cliff_stone(rng, z + zz)
+            k.box(key, rgb, (c.x, c.y, z + zz + hh / 2), (w - .03, .46, hh - .03), (0, 0, yaw), .015, rng)
+            zz += hh
+        k.box("red2_l", tone(REDS[2], 1.05), (c.x, c.y, z + h + .05), (w + .06, .6, .13), (0, 0, yaw), .015, rng)
+
+
+def ladder(k, rng, foot, head, w=.5):
+    a, c = Vector(foot), Vector(head)
+    side = (c - a).cross(Vector((0, 0, 1))).normalized() * w / 2
+    for q in (-1, 1):
+        k.rod("pole", tone(POLE, 1.25), a + side * q, c + (c - a).normalized() * .5 + side * q * .8, .06, .05, 6)
+    n = int((c - a).length / .36)
+    for i in range(1, n + 1):
+        m = a + (c - a) * (i / n)
+        k.rod("pole", tone(POLE, 1.25), m - side * 1.15, m + side * 1.15, .04, n=5)
+
+
+def canyon_roof(b, k, s, rng):
+    x0, y0, x1, y1 = s["w"]
+    if "gable" in s:                                         # stone flags on the old pitch, a rolled ridge
+        rz, ez, hx, hy = s["gable"]
+        ym = (y0 + y1) / 2
+        for q in (-1, 1):
+            down = Vector((0, q * hy, ez - rz)).normalized()
+            n0 = Vector((0, q * (rz - ez), hy)).normalized()
+            shingles(k, rng, Vector((x0 - .5, ym, rz + .1)), Vector((1, 0, 0)), down, x1 - x0 + 1.0, math.hypot(hy, rz - ez) + .15, n0, .12, "flag", (0.56, 0.34, 0.27), .75, (.6, 1.2), .1)
+        zz = ez - .5                                         # the gable end laid in the same bands
+        while zz < rz - .3:
+            half = (1 - max(0, zz + .2 - ez) / (rz - ez)) * (y1 - y0) / 2 + .1
+            t = ym - half
+            while t < ym + half - .1:
+                w = min(rng.uniform(.7, 1.4), ym + half - t)
+                key, c = cliff_stone(rng, zz)
+                k.box(key, c, (x0 - .08, t + w / 2, zz + .22), (.26, w - .03, .42), (0, 0, 0), .015, rng)
+                t += w
+            zz += .45
+        for i in range(int((x1 - x0 + 1.0) / .7)):
+            k.box("red2_l", tone(REDS[2], 1.05), (x0 - .15 + i * .7, ym, rz + .3), (.66, .5, .2), (rng.uniform(-.04, .04), 0, 0), .02, rng)
+        return
+    H = s["h"] + .3
+    def fl(u, v):
+        x, y = x0 + (x1 - x0) * u, y0 + (y1 - y0) * v
+        c = min(x - x0, x1 - x, y - y0, y1 - y)
+        return Vector((x, y, H + .12 + .22 * math.exp(-c * 2.0) + .05 * noise.noise(Vector((x * .5, y * .5, 2)))))
+    k.grid("roof_r", tone(REDS[1], 1.0), fl, 40, 30)
+    hi = .5 if not s.get("small") else .36
+    for p, q in (((x0, y1), (x1, y1)), ((x1, y0), (x1, y1)), ((x0, y0), (x1, y0)), ((x0, y0), (x0, y1))):
+        cap_run(k, rng, p, q, H - .28, hi + .28)
+    for x in (x0 + 2.2, x1 - 2.4):                           # stone spouts
+        k.box("red2_l", tone(REDS[2], 1.05), (x, y0 - .6, H + .1), (.3, 1.0, .2), (-.12, 0, 0))
+    W, D = x1 - x0, y1 - y0
+    if s.get("small") or min(W, D) < 3.4:
+        return
+    # the roof is a room: a hatch with its ladder, peppers and squash drying on mats, a water jar, a shade
+    left = rng.random() < .5 and not s.get("terrace")
+    m = -1 if left else 1
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    hx = cx - m * W * .28
+    k.box("red2_l", tone(REDS[2], .98), (hx, y1 - 1.7, H + .2), (1.5, 1.5, .34), (0, 0, 0), .02, rng)
+    k.box("shadow", (0.15, 0.10, 0.09), (hx, y1 - 1.7, H + .385), (1.0, 1.0, .02))
+    ladder(k, rng, (hx - .1, y1 - 1.9, H - .2), (hx + .75, y1 - 1.35, H + 2.0))
+    for i, (key, rgb, tint) in enumerate((("mat_o", OAT, CHILI), ("mat_y", (0.72, 0.60, 0.38), (0.86, 0.55, 0.16)))):
+        ax, ay = cx - m * W * .24 + i * 1.9 * m, y0 + 1.35
+        if D < 5 and i:
+            break
+        k.box(key, rgb, (ax, ay, H + .22), (1.55, 1.15, .04), (0, 0, rng.uniform(-.12, .12)))
+        for _ in range(34):
+            q = rng.choice((.8, 1.0, 1.2))
+            k.blob("dry%d%d" % (i, int(q * 10)), tone(tint, q), (ax + rng.uniform(-.62, .62), ay + rng.uniform(-.42, .42), H + .28), (.2, .12, .1), rng.random() * 9, .2, 6)
+    for dx, r, rgb in ((0, .42, REDS[0]), (.85, .3, TEAL), (.45, .22, OAT)):
+        n = len(k.d)
+        jx, jy = cx + m * (W * .5 - .95) - m * dx, y0 + .95 + (.55 if dx == .45 else 0)
+        k.blob("rj%d" % int(r * 100), rgb, (jx, jy, H + .15 + r), (r * 2, r * 2, r * 2.2), 1, .02, 10)
+        k.rod("rj%d" % int(r * 100), rgb, (jx, jy, H + .1 + r * 1.9), (jx, jy, H + .1 + r * 2.35), r * .5, r * .62, 10)
+    sx0, sx1 = sorted((cx + m * W * .06, cx + m * (W * .5 - .8)))
+    sy0, sy1 = max(y0 + 2.4, y1 - 4.2), y1 - .7
+    if sx1 - sx0 > 1.8 and sy1 - sy0 > 1.4:
+        ck, cc = rng.choice((("cl_t", tone(TURQ, .95)), ("cl_i", INDIGO), ("cl_y", OCHRE_C)))
+        for x, y in ((sx0, sy0), (sx1, sy0), (sx0, sy1), (sx1, sy1)):
+            k.rod("pole", POLE, (x, y, H), (x, y, H + 2.2), .075, .06, 7)
+        # woven in stripes: three breadths sewn together, the middle one plain wool
+        n = 5
+        for i in range(n):
+            u0, u1 = sx0 - .2 + (sx1 - sx0 + .4) * i / n, sx0 - .2 + (sx1 - sx0 + .4) * (i + 1) / n
+            key, rgb = (ck, cc) if i % 2 == 0 else ("cl_o", OAT)
+            sag = lambda t: -.34 * math.sin(math.pi * t)
+            k.grid(key, rgb, lambda u, v, u0=u0, u1=u1: Vector((u0 + (u1 - u0) * u, sy0 - .2 + (sy1 - sy0 + .4) * v, H + 2.2 + .12 * v + sag(((u0 + (u1 - u0) * u) - sx0 + .2) / (sx1 - sx0 + .4)) * math.sin(math.pi * v))), 5, 14)
+    # a chimney of pots without bottoms, one on the other
+    px, py = hx - m * 1.0 if abs(hx - m * 1.6 - cx) < W / 2 - .6 else hx + m * 1.9, y1 - .55
+    for i in range(3):
+        lathe(k, "pot%d" % (i % 2), tone(REDS[0], (.9, 1.12)[i % 2]), px, py, [(.3, H + .1 + i * .6), (.36, H + .35 + i * .6), (.24, H + .72 + i * .6)], 12, i, .03)
+    k.rod("soot", (0.16, 0.12, 0.11), (px, py, H + 1.9), (px, py, H + 1.94), .2, n=10)
+
+
+def canyon_front(b, k, s, rng):
+    """a portal of cut stone: two piers, a long lintel, poles from it back into the wall with brush laid over them"""
+    y0 = s["w"][1]
+    if "round" in s:
+        y0 += .1
+    d = s["door"][s.get("main", 0)]
+    big = d[1] > 3
+    wide, x = max(3.2, d[1] + 1.7), d[0]
+    out, z = 2.3, 2.7 if not big else 3.7
+    if "porch" in s and s["porch"][2] > 1:
+        x = (s["porch"][0] + s["porch"][1]) / 2
+        wide = max(wide, s["porch"][1] - s["porch"][0] + .9)
+        out = s["porch"][2] + .95
+        z = s["porch"][3] + .2
+    x0, x1 = x - wide / 2, x + wide / 2
+    for q in (x0, x1):
+        zz = 0.0
+        while zz < z - .05:
+            hh = min(rng.uniform(.4, .52), z - zz)
+            key, c = cliff_stone(rng, zz)
+            w = .72 - .16 * zz / z
+            k.box(key, c, (q, y0 - out, zz + hh / 2), (w, w, hh - .03), (0, 0, rng.uniform(-.02, .02)), .02, rng)
+            zz += hh
+    k.box("red2_l", tone(REDS[2], 1.05), (x, y0 - out, z + .17), (wide + 1.0, .7, .36), (0, 0, 0), .02, rng)
+    n = max(3, int(wide / .8))                               # a stepped figure cut into the lintel
+    for i in range(n):
+        u = x0 + (i + .5) * wide / n
+        k.box("red3_1", REDS[3], (u, y0 - out - .355, z + .12), (.36, .03, .1))
+        k.box("red3_1", REDS[3], (u, y0 - out - .355, z + .22), (.18, .03, .1))
+    n = int(wide / .55)
+    for i in range(n + 1):
+        u = x0 + .05 + (wide - .1) * i / n
+        k.rod("pole", tone(POLE, 1.1), (u, y0 - out - .3, z + .42), (u, y0 + .05, z + .55), .075, .065, 6)
+    reeds(k, rng, x0 - .2, x1 + .2, y0 + .02, y0 - out - .12, z + .68, z + .54)
+    lantern(b, k, x0 + .55, y0 - out - .2, z - .42, (1.0, 0.66, 0.30))
+    if big:
+        return
+    lantern(b, k, x1 - .55, y0 - out - .2, z - .42, (1.0, 0.66, 0.30))
+    # a worn slab to step on, a bench block, a pot with something green
+    k.box("red4_0", tone(REDS[4], 1.05), (d[0], y0 - out * .5, .06), (d[1] + 1.2, out * .95, .12), (0, 0, .01), .03, rng)
+    if not any(p < x1 + 1.7 and q > x1 + .3 and bo < .9 for p, q, bo, _ in openings(s, "S")) and x1 + 1.8 < s["w"][2]:
+        k.box("red1_0", REDS[1], (x1 + 1.05, y0 - .65, .24), (1.4, .6, .46), (0, 0, 0), .03, rng)
+    jx = x0 - .75
+    k.rod("rj_p", TURQ, (jx, y0 - out + .3, 0), (jx, y0 - out + .3, .5), .24, .32, 10)
+    for i in range(7):
+        a = i / 7 * math.tau
+        k.rod("agave", (0.34, 0.47, 0.36), (jx, y0 - out + .3, .48), (jx + math.cos(a) * .42, y0 - out + .3 + math.sin(a) * .42, .98), .07, .012, 4)
+
+
+def rw_canyon(b, k, s, rng):
+    r, h, z = s["round"], s["h"], 0.0
+    while z < h:
+        dz = min(rng.uniform(.4, .54), h - z + .01)
+        a = -math.pi + rng.uniform(0, .1)
+        while a < math.pi:
+            for w in (rng.uniform(.7, 1.3), .45, .25):       # smaller ones where a window is near
+                o = round_open(s, a + w / r / 2, w / 2 - .1)
+                if not o:
+                    break
+            if not (o == "d" and z < 2.4) and not (o == "w" and 1.0 < z + dz / 2 < 2.25):
+                key, c = cliff_stone(rng, z)
+                k.box(key, c, ring(r, a + w / r / 2, z + dz / 2, .2 - .14 * z / h), (.36, w - .04, dz - .04), (0, 0, a + w / r / 2), .02, rng)
+            a += w / r
+        z += dz
+    round_windows(k, s, TURQ, "shut_o")
+    r0 = s["round"]
+    def f(u, v):
+        a = u * math.tau
+        hh = max(0, .28 + .4 * noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, 3)))) if round_open(s, a, .3) != "d" else 0
+        return Vector(ring(r0, a, hh * (1 - v) ** 1.6 + .015, .15 + v * (.4 + hh * 2)))
+    k.grid("sand", REDSAND, f, 72, 6)
+
+
+def rr_canyon(b, k, s, rng):
+    """a round council house: a flat earth roof inside a ring of blocks, a hatch in the middle with the ladder out of it"""
+    r, h = s["round"], s["h"]
+    k.grid("roof_r", REDS[1], lambda u, v: Vector((math.cos(u * math.tau) * r * v, math.sin(u * math.tau) * r * v, h + .5 - .3 * v * v)), 48, 8)
+    n = 26
+    for i in range(n):
+        a = (i + .5) / n * math.tau
+        up = .55 + (.28 if i % 4 == 0 else 0)
+        for j in range(2):
+            key, c = cliff_stone(rng, h + j * .52)
+            k.box(key, c, ring(r, a, h + up * (j + .5) / 2, .02), (.46, math.tau * r / n - .03, up / 2 - .02), (0, 0, a), .015, rng)
+        k.box("red2_l", tone(REDS[2], 1.05), ring(r, a, h + up + .05, .02), (.6, math.tau * r / n + .05, .12), (0, 0, a))
+    for i in range(12):
+        a = i / 12 * math.tau
+        if round_open(s, a, .3) != "d":
+            k.rod("pole", tone(POLE, 1.1), ring(r, a, h - .3), ring(r, a, h - .3, .55), .1, n=7)
+    k.box("red2_l", tone(REDS[2], 1.0), (0, 0, h + .62), (1.9, 1.9, .3), (0, 0, .2), .02, rng)
+    k.box("shadow", (0.15, 0.10, 0.09), (0, 0, h + .78), (1.2, 1.2, .02), (0, 0, .2))
+    ladder(k, rng, (-.2, -.2, h + .2), (.75, .5, h + 2.7))
+    for i in range(3):
+        lathe(k, "pot%d" % (i % 2), tone(REDS[0], (.9, 1.12)[i % 2]), -2.3, 1.2, [(.3, h + .35 + i * .6), (.36, h + .6 + i * .6), (.24, h + .97 + i * .6)], 12, i, .03)
+
+
 STYLES = {
+    "canyon": {"wall": canyon_wall, "roof": canyon_roof, "front": canyon_front},
     "scrap": {"wall": scrap_wall, "roof": scrap_roof, "front": scrap_front},
     "salt": {"wall": salt_wall, "roof": salt_roof, "front": salt_front},
     "log": {"wall": log_wall, "roof": log_roof, "front": forest_front},
@@ -1628,6 +1882,7 @@ ROUND_STYLES = {q: {"wall": globals()["rw_" + q], "roof": globals()["rr_" + q], 
 GRADS = {"clay": {"grad": (tone(CLAY, 1.1), 3.4)}, "sand": {"grad": (tone(SANDC, 1.06), .7)}}
 SLOTS = ("wall", "roof", "front")
 WEARS = {"scrap": dict(rust=.55, dust=.4, streak=.8, fade=.35, seed=5, splash=.5),
+         "canyon": dict(rust=-1.5, dust=.35, streak=.5, fade=.25, seed=4, splash=.6, fade_rgb=(0.86, 0.66, 0.48), streak_rgb=(0.36, 0.19, 0.15), dust_rgb=(0.80, 0.46, 0.30)),
          "salt": dict(rust=-1.5, dust=.3, streak=.45, fade=.5, seed=9, splash=.6, fade_rgb=(0.93, 0.86, 0.78), streak_rgb=(0.42, 0.33, 0.28), dust_rgb=(0.86, 0.72, 0.60))}
 
 

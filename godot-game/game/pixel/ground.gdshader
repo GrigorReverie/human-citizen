@@ -280,7 +280,7 @@ void fragment() {
 	float tint = land_tint(xz);
 	if (tint != 0.0) {
 		sand = mix(sand, mix(vec3(0.88, 0.85, 0.78), sand * vec3(0.98, 1.10, 1.32), 0.35), max(tint, 0.0) * 0.9);
-		sand = mix(sand, sand * vec3(0.90, 0.66, 0.56), max(-tint, 0.0));
+		sand = mix(sand, sand * vec3(0.78, 0.60, 0.56), max(-tint, 0.0));
 		// 12-31: a dried lake: plates of white crust 3 m across, pushed up into pale ridges where they meet, a thin shade
 		// along each ridge, some plates still damp and grey-rose. Only worked out where there is salt
 		if (tint > 0.25 && sand_w > 0.004) {

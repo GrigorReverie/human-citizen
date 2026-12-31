@@ -91,7 +91,25 @@ func road(a: Vector2, ua: Vector2, b: Vector2, ub: Vector2, gap := 26.0) -> Pack
 		for i in range(2, raw.size() - 2):
 			s[i] = raw[i] * 0.5 + (raw[i - 1] + raw[i + 1]) * 0.25
 		raw = s
-	return even(raw, gap)
+	return _round(even(raw, gap))
+
+
+## a sharp corner (a road that comes to a street's end from beside it) as an arc a long truck can take
+static func _round(line: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array([line[0]])
+	for i in range(1, line.size() - 1):
+		var u := (line[i] - line[i - 1]).normalized()
+		var v := (line[i + 1] - line[i]).normalized()
+		var turn := u.angle_to(v)
+		if absf(turn) < deg_to_rad(80.0):
+			out.append(line[i])
+			continue
+		var cut := minf(line[i].distance_to(line[i - 1]), line[i].distance_to(line[i + 1])) * 0.5
+		var c := line[i] - u * cut + u.orthogonal() * -signf(turn) * cut / tan(absf(turn) * 0.5)
+		for j in 5:
+			out.append(c + (line[i] - u * cut - c).rotated(turn * j / 4.0))
+	out.append(line[-1])
+	return out
 
 
 static func even(line: PackedVector2Array, gap: float) -> PackedVector2Array:

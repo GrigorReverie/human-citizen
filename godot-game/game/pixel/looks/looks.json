@@ -26,6 +26,15 @@
     416
    ],
    "pack": "look_salt"
+  },
+  "look_canyon": {
+   "col": "res://pixel/looks/look_canyon_col.png",
+   "nh": "res://pixel/looks/look_canyon_nh.png",
+   "size": [
+    2048,
+    604
+   ],
+   "pack": "look_canyon"
   }
  },
  "pieces": {
@@ -3223,6 +3232,1346 @@
    "style": "salt",
    "top": {
     "img": "res://pixel/looks/top/town_store_salt_hb.png",
+    "range": 24.0,
+    "size": [
+     24.0,
+     24.0
+    ]
+   }
+  },
+  "bld_barn+canyon": {
+   "kind": "building",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    17.76,
+    15.9
+   ],
+   "height_m": 24.0,
+   "real_height_m": 6.6,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    14,
+    9
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    148.0,
+    180
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1013,
+    0,
+    296,
+    265
+   ],
+   "of": "bld_barn",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/bld_barn_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     23.04,
+     23.04
+    ]
+   }
+  },
+  "bld_court+canyon": {
+   "kind": "building",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    22.08,
+    17.34
+   ],
+   "height_m": 24.0,
+   "real_height_m": 4.8,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    16,
+    13
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    190.0,
+    184
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    0,
+    0,
+    368,
+    289
+   ],
+   "of": "bld_court",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/bld_court_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     25.28,
+     25.28
+    ]
+   }
+  },
+  "bld_hut+canyon": {
+   "kind": "building",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    7.14,
+    7.32
+   ],
+   "height_m": 24.0,
+   "real_height_m": 3.3,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    4.4,
+    3.6
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    59.5,
+    84
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1289,
+    291,
+    119,
+    122
+   ],
+   "of": "bld_hut",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/bld_hut_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     13.44,
+     13.44
+    ]
+   }
+  },
+  "bld_round+canyon": {
+   "kind": "building",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    12.24,
+    9.66
+   ],
+   "height_m": 24.0,
+   "real_height_m": 3.9,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    9.4,
+    9.4
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    96.0,
+    100
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    965,
+    291,
+    204,
+    161
+   ],
+   "of": "bld_round",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/bld_round_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     18.56,
+     18.56
+    ]
+   }
+  },
+  "bld_step+canyon": {
+   "kind": "building",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    17.76,
+    16.74
+   ],
+   "height_m": 24.0,
+   "real_height_m": 7.8,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    13,
+    10
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    148.0,
+    191
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    370,
+    0,
+    296,
+    279
+   ],
+   "of": "bld_step",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/bld_step_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     22.080000000000002,
+     22.080000000000002
+    ]
+   }
+  },
+  "bld_tower+canyon": {
+   "kind": "building",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "building"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    10.62,
+    15.0
+   ],
+   "height_m": 24.0,
+   "real_height_m": 9.9,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    6.4,
+    6.4
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    88.5,
+    191
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    0,
+    291,
+    177,
+    250
+   ],
+   "of": "bld_tower",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/bld_tower_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     15.68,
+     15.68
+    ]
+   }
+  },
+  "it_baskets+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    1.74,
+    1.08
+   ],
+   "height_m": 24.0,
+   "real_height_m": 0.8,
+   "footprint_r": 0.8,
+   "footprint_m": [
+    2.4,
+    1.6
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    13.0,
+    13
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    382,
+    543,
+    29,
+    18
+   ],
+   "of": "it_baskets",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_baskets_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     5.44,
+     5.44
+    ]
+   }
+  },
+  "it_blockstack+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    6.48,
+    3.6
+   ],
+   "height_m": 24.0,
+   "real_height_m": 2.3,
+   "footprint_r": 3.4,
+   "footprint_m": [
+    6.6,
+    3.8
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    44.0,
+    31
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    0,
+    543,
+    108,
+    60
+   ],
+   "of": "it_blockstack",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_blockstack_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     9.6,
+     9.6
+    ]
+   }
+  },
+  "it_carver+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "walk_under"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    6.0,
+    5.76
+   ],
+   "height_m": 24.0,
+   "real_height_m": 3.0,
+   "footprint_r": 2.8,
+   "footprint_m": [
+    5.4,
+    3.4
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    51.5,
+    69
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1676,
+    291,
+    100,
+    96
+   ],
+   "of": "it_carver",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_carver_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     8.64,
+     8.64
+    ]
+   }
+  },
+  "it_derrick+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "walk_under"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    8.28,
+    6.66
+   ],
+   "height_m": 24.0,
+   "real_height_m": 6.9,
+   "footprint_r": 3.6,
+   "footprint_m": [
+    6.6,
+    7.4
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    82.0,
+    95
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1536,
+    291,
+    138,
+    111
+   ],
+   "of": "it_derrick",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_derrick_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     10.56,
+     10.56
+    ]
+   }
+  },
+  "it_fence+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    3.3,
+    2.64
+   ],
+   "height_m": 24.0,
+   "real_height_m": 1.35,
+   "footprint_r": 2.0,
+   "footprint_m": [
+    4.2,
+    0.7
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    27.5,
+    29
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    179,
+    543,
+    55,
+    44
+   ],
+   "of": "it_fence",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_fence_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     7.36,
+     7.36
+    ]
+   }
+  },
+  "it_fence_y+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    3.3,
+    2.64
+   ],
+   "height_m": 24.0,
+   "real_height_m": 1.35,
+   "footprint_r": 2.0,
+   "footprint_m": [
+    0.7,
+    4.2
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    27.5,
+    29
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    236,
+    543,
+    55,
+    44
+   ],
+   "of": "it_fence_y",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_fence_y_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     7.36,
+     7.36
+    ]
+   }
+  },
+  "it_flagpole+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "walk_under"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.68,
+    5.58
+   ],
+   "height_m": 24.0,
+   "real_height_m": 6.4,
+   "footprint_r": 0.6,
+   "footprint_m": [
+    3.6,
+    1.4
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    16.0,
+    87
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1778,
+    291,
+    28,
+    93
+   ],
+   "of": "it_flagpole",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_flagpole_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     6.72,
+     6.72
+    ]
+   }
+  },
+  "it_gate+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "walk_under"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    6.96,
+    7.86
+   ],
+   "height_m": 24.0,
+   "real_height_m": 5.3,
+   "footprint_r": 3.8,
+   "footprint_m": [
+    1.6,
+    9.2
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    56.0,
+    97
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1171,
+    291,
+    116,
+    131
+   ],
+   "of": "it_gate",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_gate_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     12.48,
+     12.48
+    ]
+   }
+  },
+  "it_hives+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    2.22,
+    1.98
+   ],
+   "height_m": 24.0,
+   "real_height_m": 1.3,
+   "footprint_r": 1.2,
+   "footprint_m": [
+    2.8,
+    1.6
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    18.5,
+    23
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    293,
+    543,
+    37,
+    33
+   ],
+   "of": "it_hives",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_hives_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     6.08,
+     6.08
+    ]
+   }
+  },
+  "it_kiln+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    4.68,
+    3.96
+   ],
+   "height_m": 24.0,
+   "real_height_m": 3.2,
+   "footprint_r": 2.2,
+   "footprint_m": [
+    5.0,
+    4.4
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    36.0,
+    45
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1938,
+    291,
+    78,
+    66
+   ],
+   "of": "it_kiln",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_kiln_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     8.0,
+     8.0
+    ]
+   }
+  },
+  "it_lanternpost+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "walk_under"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    1.02,
+    2.7
+   ],
+   "height_m": 24.0,
+   "real_height_m": 2.9,
+   "footprint_r": 0.3,
+   "footprint_m": [
+    1.8,
+    0.9
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    9.5,
+    38
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    160,
+    543,
+    17,
+    45
+   ],
+   "of": "it_lanternpost",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_lanternpost_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     4.8,
+     4.8
+    ]
+   }
+  },
+  "it_loom+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    2.88,
+    2.88
+   ],
+   "height_m": 24.0,
+   "real_height_m": 2.35,
+   "footprint_r": 1.5,
+   "footprint_m": [
+    3.0,
+    1.8
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    22.0,
+    37
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    110,
+    543,
+    48,
+    48
+   ],
+   "of": "it_loom",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_loom_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     6.08,
+     6.08
+    ]
+   }
+  },
+  "it_quarryface+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    14.46,
+    12.66
+   ],
+   "height_m": 24.0,
+   "real_height_m": 6.0,
+   "footprint_r": 6.7,
+   "footprint_m": [
+    13.6,
+    7.6
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    148.5,
+    156
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    454,
+    291,
+    241,
+    211
+   ],
+   "of": "it_quarryface",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_quarryface_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     16.64,
+     16.64
+    ]
+   }
+  },
+  "it_shelter+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "walk_under"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    7.44,
+    6.96
+   ],
+   "height_m": 24.0,
+   "real_height_m": 3.5,
+   "footprint_r": 2.5,
+   "footprint_m": [
+    6.0,
+    5.0
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    64.5,
+    82
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1410,
+    291,
+    124,
+    116
+   ],
+   "of": "it_shelter",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_shelter_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     9.28,
+     9.28
+    ]
+   }
+  },
+  "it_smokerack+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    3.9,
+    4.44
+   ],
+   "height_m": 24.0,
+   "real_height_m": 2.9,
+   "footprint_r": 1.9,
+   "footprint_m": [
+    4.2,
+    2.4
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    35.5,
+    52
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1808,
+    291,
+    65,
+    74
+   ],
+   "of": "it_smokerack",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_smokerack_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     7.36,
+     7.36
+    ]
+   }
+  },
+  "it_trough+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    2.88,
+    1.98
+   ],
+   "height_m": 24.0,
+   "real_height_m": 0.9,
+   "footprint_r": 1.3,
+   "footprint_m": [
+    3.8,
+    1.6
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    21.5,
+    21
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    332,
+    543,
+    48,
+    33
+   ],
+   "of": "it_trough",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_trough_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     7.04,
+     7.04
+    ]
+   }
+  },
+  "it_well+canyon": {
+   "kind": "prop",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    3.66,
+    4.26
+   ],
+   "height_m": 24.0,
+   "real_height_m": 3.3,
+   "footprint_r": 1.2,
+   "footprint_m": [
+    3.2,
+    3.2
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    30.5,
+    55
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1875,
+    291,
+    61,
+    71
+   ],
+   "of": "it_well",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/it_well_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     6.4,
+     6.4
+    ]
+   }
+  },
+  "town_cabin+canyon": {
+   "kind": "layer",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    15.96,
+    11.76
+   ],
+   "height_m": 24.0,
+   "real_height_m": 5.6,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    12,
+    9
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    133.0,
+    118
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    697,
+    291,
+    266,
+    196
+   ],
+   "of": "town_cabin",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/town_cabin_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     21.12,
+     21.12
+    ]
+   }
+  },
+  "town_cantina+canyon": {
+   "kind": "layer",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    20.58,
+    16.38
+   ],
+   "height_m": 24.0,
+   "real_height_m": 5.4,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    15,
+    12
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    171.5,
+    173
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    668,
+    0,
+    343,
+    273
+   ],
+   "of": "town_cantina",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/town_cantina_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     24.0,
+     24.0
+    ]
+   }
+  },
+  "town_garage+canyon": {
+   "kind": "layer",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    17.04,
+    15.48
+   ],
+   "height_m": 24.0,
+   "real_height_m": 5.4,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    12,
+    10
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    142.0,
+    171
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1311,
+    0,
+    284,
+    258
+   ],
+   "of": "town_garage",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/town_garage_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     21.12,
+     21.12
+    ]
+   }
+  },
+  "town_hab+canyon": {
+   "kind": "layer",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    16.38,
+    13.68
+   ],
+   "height_m": 24.0,
+   "real_height_m": 4.8,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    12,
+    9
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    137.0,
+    149
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    179,
+    291,
+    273,
+    228
+   ],
+   "of": "town_hab",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/town_hab_canyon_hb.png",
+    "range": 24.0,
+    "size": [
+     21.12,
+     21.12
+    ]
+   }
+  },
+  "town_store+canyon": {
+   "kind": "layer",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    18.42,
+    15.12
+   ],
+   "height_m": 24.0,
+   "real_height_m": 4.4,
+   "footprint_r": 0.0,
+   "footprint_m": [
+    15,
+    9
+   ],
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    153.5,
+    164
+   ],
+   "source": "blender/pixel_town/layers.py",
+   "atlas": "look_canyon",
+   "rect": [
+    1597,
+    0,
+    307,
+    252
+   ],
+   "of": "town_store",
+   "style": "canyon",
+   "top": {
+    "img": "res://pixel/looks/top/town_store_canyon_hb.png",
     "range": 24.0,
     "size": [
      24.0,

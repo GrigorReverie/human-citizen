@@ -9,7 +9,7 @@ const ROUNDS := [
 	["logger", ["w_dunecamp", "w_mill"], 0.05],
 	["trader", ["w_saltworks", "w_dunecamp", "w_mill"], 0.30],
 	["tanker", ["w_saltworks", "w_dunecamp"], 0.62],
-	["crane", ["w_dunecamp", "w_mill"], 0.55],
+	["crane", ["w_steps", "w_saltworks", "w_dunecamp"], 0.55],
 ]
 const NOSE := 4.4
 

@@ -6,6 +6,7 @@ extends SceneTree
 const WANT := [
 	["w_dunecamp", "e", "w_mill", "w"],
 	["w_saltworks", "e", "w_dunecamp", "w"],
+	["w_steps", "w", "w_saltworks", "w"],
 	["halden", Vector2(810, -822), "w_dunecamp", "e"],       # from the edge of Halden's own valley, up onto the first
 ]
 
@@ -14,7 +15,7 @@ func _initialize() -> void:
 	var t := Time.get_ticks_msec()
 	var p := PixelPieces.new()
 	var plan := RoadPlan.new()
-	plan.setup(Rect2(-6000, -5200, 10400, 8200))
+	plan.setup(Rect2(-6000, -5200, 10400, 11400))
 	var out := []
 	for w in WANT:
 		var a := _end(p, w[0], w[1])

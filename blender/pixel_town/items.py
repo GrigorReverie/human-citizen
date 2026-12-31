@@ -36,8 +36,8 @@ WATER = (0.20, 0.30, 0.33)
 
 class Skin:
     """how a place makes the parts that every item shares"""
-    POST = {"forest": L.LOG, "log": tone(L.LOG, 1.1), "stone": (0.40, 0.36, 0.32), "desert": L.POLE, "dune": tone(L.POLE, 1.15), "scrap": tone(L.FRAME, 1.25), "salt": L.BLEACH}
-    CLOTH = {"forest": (0.44, 0.38, 0.27), "log": (0.50, 0.24, 0.20), "stone": (0.34, 0.38, 0.46), "desert": L.INDIGO, "dune": L.TEAL, "scrap": (0.70, 0.36, 0.16), "salt": (0.66, 0.42, 0.34)}
+    POST = {"forest": L.LOG, "log": tone(L.LOG, 1.1), "stone": (0.40, 0.36, 0.32), "desert": L.POLE, "dune": tone(L.POLE, 1.15), "scrap": tone(L.FRAME, 1.25), "salt": L.BLEACH, "canyon": tone(L.POLE, 1.1)}
+    CLOTH = {"forest": (0.44, 0.38, 0.27), "log": (0.50, 0.24, 0.20), "stone": (0.34, 0.38, 0.46), "desert": L.INDIGO, "dune": L.TEAL, "scrap": (0.70, 0.36, 0.16), "salt": (0.66, 0.42, 0.34), "canyon": L.TURQ}
 
     def __init__(self, style, b, k, rng):
         self.s, self.b, self.k, self.rng = style, b, k, rng
@@ -66,7 +66,7 @@ class Skin:
             L.turf_slope(k, q, p0, A, down, n0, x1 - x0, sl)
         elif self.s == "stone":
             L.shingles(k, q, p0, A, down, x1 - x0, sl, n0, .08, "slate", (0.36, 0.38, 0.42), .5, (.4, .8), .1)
-        elif self.s == "desert":
+        elif self.s in ("desert", "canyon"):
             n = int((x1 - x0) / .1)
             for i in range(n + 1):
                 t = x0 + (x1 - x0) * i / n
@@ -104,13 +104,13 @@ class Skin:
                     k.rod("tyre", (0.17, 0.16, 0.16), (*c, j * .24), (*c, j * .24 + .23), .38, .36, 12)
                     k.rod("tyre_in", (0.42, 0.31, 0.23), (*c, j * .24 + .2), (*c, j * .24 + .235), .2, .2, 10)
             return
-        if self.s == "salt":
+        if self.s in ("salt", "canyon"):
             rows = max(1, round(h / .3))
             for j in range(rows):
                 n = max(4, int(math.tau * r / .52))
                 for i in range(n):
                     a = (i + .5 * (j % 2)) / n * math.tau
-                    key, c = shades(q, "salt", L.SALT, (.88, .96, 1.0, 1.06))
+                    key, c = shades(q, "salt", L.SALT, (.88, .96, 1.0, 1.06)) if self.s == "salt" else L.cliff_stone(q, j * .52)
                     k.box(key, c, (x + math.cos(a) * r, y + math.sin(a) * r, h * (j + .5) / rows), (.3, math.tau * r / n - .03, h / rows - .03), (0, 0, a), .015, q)
             return
         c0 = (0.46, 0.46, 0.43) if self.s != "stone" else (0.52, 0.52, 0.53)
@@ -146,7 +146,7 @@ class Skin:
                 key, c = shades(q, "rock", (0.52, 0.52, 0.53), (.76, .9, 1.0))
                 k.blob(key, c, (px, py, .08), (.4, .34, .26), i, n=6)
             else:
-                k.blob("sand", L.SANDC if self.s == "desert" else tone(L.SANDC, 1.1), (px, py, .03), (.9, .6, .16), i, .1, 8)
+                k.blob("sand", L.REDSAND if self.s == "canyon" else L.SANDC if self.s == "desert" else tone(L.SANDC, 1.1), (px, py, .03), (.9, .6, .16), i, .1, 8)
 
 
 def bark_log(k, rng, a, c, r, fresh=True):
@@ -272,7 +272,10 @@ def derrick(b, k, s, rng):
     k.rod("iron", IRON, (-.12, -3.55, 5.2), (.12, -3.55, 5.2), .2, n=12)
     for q in (-1, 1):
         k.rod("iron", IRON, (0, -3.55, 2.5), (q * .7, -3.55, 1.75), .035, n=4)
-    bark_log(k, rng, (-1.9, -3.55, 1.45), (1.9, -3.55, 1.45), .33)
+    if s.s == "canyon":
+        cut_block(k, rng, 0, -3.55, 1.1, 1.5, .8, .65, 1.05)
+    else:
+        bark_log(k, rng, (-1.9, -3.55, 1.45), (1.9, -3.55, 1.45), .33)
     k.box("mot", (0.70, 0.46, 0.18), (0, 1.0, .55), (1.0, .7, .7))
     k.rod("rope", ROPE, (-.45, .5, .85), (.45, .5, .85), .24, n=12)
     k.rod("iron", IRON, (-.6, .5, .85), (-.5, .5, .85), .34, n=12)
@@ -295,7 +298,7 @@ def well(b, k, s, rng):
     k.rod("bucket", tone(L.BOARD, .9), (.1, -.15, .72), (.1, -.15, 1.05), .14, .18, 10)
     k.rod("iron", IRON, (-1.1, 0, 1.5), (-1.3, 0, 1.5), .03, n=5)
     k.rod("iron", IRON, (-1.3, 0, 1.5), (-1.3, -.25, 1.25), .03, n=5)
-    if s.s in ("desert", "dune"):
+    if s.s in ("desert", "dune", "canyon"):
         s.cover(-1.5, 1.5, .9, -.95, 2.75, 2.35)
     else:
         s.cover(-1.45, 1.45, 0, .95, 3.15, 2.4)
@@ -352,7 +355,7 @@ def gate(b, k, s, rng):
         k.rod("rope", ROPE, (-.12, y, 4.2), (-.05, y, 4.5), .03, n=4)
     for i in range(7):                                      # carved strokes, no lettering anyone has to read
         k.box("carve", tone(L.BOARD, .5), (-.18, -1.1 + i * .37, 3.85), (.03, .1, rng.uniform(.2, .44)), (rng.choice((0, .5, -.5)), 0, 0))
-    if s.s in ("desert", "dune"):
+    if s.s in ("desert", "dune", "canyon"):
         for i in range(4):
             y0 = -3.2 + i * 1.6
             L.cloth(k, "cl%d" % (i % 2), (s.cloth(), L.OCHRE_C)[i % 2], (-.02, y0, 4.5), (-.02, y0 + 1.1, 4.5), (-.1, y0 + 1.0, 4.42), (-.1, y0 + .1, 4.42), .0, i)
@@ -413,6 +416,17 @@ def fence(b, k, s, rng):
         for x in (-1.9, 0, 1.9):
             s.post((x, .1, 0), (x, .1, 1.5), .06)
         s.beam((-2.0, .1, 1.0), (2.0, .1, 1.0), .04)
+    elif s.s == "canyon":                                    # a low wall in two bands with a pale cap, stepped at its end
+        for j in range(3):
+            x = -2.05
+            while x < 2.0:
+                w = min(rng.uniform(.6, 1.0), 2.05 - x)
+                key, c = L.cliff_stone(rng, j * .52 + .2)
+                k.box(key, c, (x + w / 2, rng.uniform(-.015, .015), .15 + j * .3), (w - .03, .42, .28), (0, 0, 0), .015, rng)
+                x += w
+        for i in range(4):
+            k.box("red2_l", tone(L.REDS[2], 1.05), (-1.54 + i * 1.025, 0, .95), (1.0, .54, .11), (0, 0, 0), .015, rng)
+        k.box("red2_l", tone(L.REDS[2], 1.05), (-1.8, 0, 1.12), (.5, .5, .24), (0, 0, 0), .02, rng)
     elif s.s == "salt":
         for j in range(2):
             for i in range(5):
@@ -497,7 +511,7 @@ def hives(b, k, s, rng):
     for x in (-1.1, 1.1):
         k.box("post1", s.post_rgb, (x, 0, .19), (.12, .5, .38))
     for i, x in enumerate((-.85, 0, .85)):
-        if s.s in ("desert", "dune"):
+        if s.s in ("desert", "dune", "canyon"):
             L.lathe(k, "curb%d" % i, tone(L.CLAY, .95 + .08 * i), x, 0, [(.3, .44), (.36, .7), (.3, .98), (.14, 1.16), (.01, 1.2)], 14, i, .05)
         else:
             for j in range(6):
@@ -518,7 +532,7 @@ def trough(b, k, s, rng):
         k.box("cut", tone(ENDS, .6), (0, 0, .71), (2.2, .52, .1))
         k.box("water", WATER, (0, 0, .755), (2.05, .42, .02))
     else:
-        key, c = ("curb", L.CLAY) if s.s == "desert" else ("curb", L.WHITE) if s.s == "dune" else ("salt1", L.SALT) if s.s == "salt" else ("p_teal", L.PLATES[1][1]) if s.s == "scrap" else ("rock1", (0.52, 0.52, 0.53))
+        key, c = ("curb", L.CLAY) if s.s == "desert" else ("curb", L.WHITE) if s.s == "dune" else ("salt1", L.SALT) if s.s == "salt" else ("red2_1", L.REDS[2]) if s.s == "canyon" else ("p_teal", L.PLATES[1][1]) if s.s == "scrap" else ("rock1", (0.52, 0.52, 0.53))
         for y in (-.4, .4):
             k.box(key, c, (0, y, .32), (2.6, .2, .64), jag=.02, rng=rng)
         for x in (-1.2, 1.2):
@@ -533,7 +547,7 @@ def baskets(b, k, s, rng):
     """what was gathered today: baskets of mushrooms, roots and herbs, a sack"""
     food = {"forest": ((0.72, 0.50, 0.34), (0.36, 0.46, 0.22)), "log": ((0.60, 0.20, 0.22), (0.76, 0.66, 0.42)), "stone": ((0.80, 0.70, 0.46), (0.44, 0.48, 0.34)),
             "desert": ((0.78, 0.40, 0.22), (0.62, 0.30, 0.34)), "dune": ((0.82, 0.62, 0.28), (0.44, 0.52, 0.36)),
-            "scrap": ((0.56, 0.56, 0.54), (0.62, 0.36, 0.20)), "salt": ((0.93, 0.88, 0.84), (0.66, 0.40, 0.34))}[s.s]
+            "scrap": ((0.56, 0.56, 0.54), (0.62, 0.36, 0.20)), "salt": ((0.93, 0.88, 0.84), (0.66, 0.40, 0.34)), "canyon": ((0.62, 0.15, 0.11), (0.86, 0.56, 0.18))}[s.s]
     for i, (x, y, r) in enumerate(((-.5, .1, .34), (.3, .25, .3), (0.02, -.42, .27))):
         for j in range(4):
             key, c = shades(rng, "wick", (0.66, 0.52, 0.32), (.8, .95, 1.1))
@@ -632,22 +646,180 @@ def cutter(b, k, s, rng):
     return 4.0, 3.2
 
 
+def cut_block(k, rng, x, y, z, w, d, h, band=None, yaw=0.0):
+    """one block out of the quarry: a colour of the cliff, the chisel's rows along its edge"""
+    key, c = L.cliff_stone(rng, rng.random() * 8 if band is None else band)
+    k.box(key, c, (x, y, z + h / 2), (w, d, h), (0, 0, yaw), .015, rng)
+
+
+def quarryface(b, k, s, rng):
+    """where the town's stone comes from: a cliff cut back in tall steps, the bed lines running through all of them, half-cut
+    blocks still standing in the rock, a ladder, wedges in a row, water stains"""
+    W, X0 = 13.0, -6.5
+    steps = ((3.4, 5.4, .3), (1.5, 3.6, 0.0), (-.6, 1.9, -.4))      # front y of a step, its height, how far its left end is cut back
+    for i, (y, h, cut) in enumerate(steps):
+        x = X0 - cut
+        end = X0 + W - (0, 1.1, 3.9)[i]
+        while x < end - .1:
+            w = min(rng.uniform(1.0, 2.1), end - x)
+            hh = h + rng.uniform(-.1, .12)
+            z = 0.0
+            o = rng.uniform(-.1, .1)
+            while z < hh - .05:
+                dz = min(.52, hh - z)
+                key, c = L.cliff_stone(rng, z + .02)
+                j = rng.uniform(-.03, .03)
+                k.box(key, c, (x + w / 2, y + 1.2 + o + j, z + dz / 2), (w - .025, 2.6, dz - .012), (0, 0, 0), .012, rng)
+                z += dz
+            for q in range(int(w / .22)):                       # the long chisel strokes down the face
+                if rng.random() < .55:
+                    k.box("cut", tone(L.REDS[3], .8), (x + .1 + q * .22, y + 1.2 + o - 1.315, hh * rng.uniform(.4, .75)), (.03, .03, hh * rng.uniform(.3, .6)))
+            x += w
+    for i in range(5):                                          # blocks marked out on the second step, two already lifted away
+        if i not in (1, 3):
+            cut_block(k, rng, -4.6 + i * 1.5, 2.5, 3.6, 1.3, .9, .62, 1.05)
+    for i in range(4):
+        k.rod("iron", IRON, (-3.4 + i * .3, .15, 1.9), (-3.4 + i * .3, .15, 2.08), .035, n=5)
+    L.ladder(k, rng, (3.6, -.9, 0), (3.2, .5, 3.7))
+    for x, y, w, h, a in ((4.6, -1.5, 1.3, .7, .2), (5.6, -.6, 1.0, .6, -.3), (4.9, -1.4, .9, .5, .5)):
+        cut_block(k, rng, x, y, .7 if (x, y) == (4.9, -1.4) else 0, w, w * .7, h, None, a)
+    for i in range(26):                                         # chips at the foot of it
+        key, c = shades(rng, "red%d_" % rng.choice((0, 1, 4)), L.REDS[rng.choice((0, 1, 4))])
+        a = rng.uniform(.1, .34)
+        k.blob("chip%d" % (i % 3), tone(L.REDS[(0, 1, 2)[i % 3]], .95), (rng.uniform(-6.2, 6.2), rng.uniform(-2.5, -.9), a * .3), (a * 1.3, a, a * .8), i, .3, 6)
+    for i in range(5):
+        k.blob("sand", L.REDSAND, (-5.6 + i * 2.6, -1.1, .02), (2.6, 1.3, .5), i, .2, 9)
+    for i in range(3):                                          # something green got hold up on the top step
+        x = (-4.4, -.8, 4.0)[i]
+        for j in range(6):
+            a = j / 6 * math.tau
+            k.rod("agave", (0.34, 0.47, 0.36), (x, 4.6, 5.4), (x + math.cos(a) * .45, 4.6 + math.sin(a) * .45, 5.95), .07, .012, 4)
+    return 6.0, 6.7
+
+
+def blockstack(b, k, s, rng):
+    """cut stone waiting for a truck: stacks on timber, a sledge with one block roped to it"""
+    for x, rows, n in ((-1.9, 3, 3), (.7, 2, 3)):
+        for y in (-.7, .7):
+            s.post((x - 1.1, y, .08), (x + 1.1, y, .08), .08)
+        for j in range(rows):
+            for i in range(n - (j if x > 0 else j // 2)):
+                cut_block(k, rng, x - .72 + i * .74 + .2 * (j % 2), rng.uniform(-.05, .05), .16 + j * .58, .7, 1.5, .56, (.1, 1.1, 2.2, 4.2)[(i + j) % 4], rng.uniform(-.03, .03))
+    for y in (-1.75, -1.15):
+        s.beam((1.2, y, .14), (3.2, y, .1), .07)
+    cut_block(k, rng, 2.2, -1.45, .2, 1.2, .8, .6, 1.05)
+    for x in (1.85, 2.55):
+        k.box("rope", ROPE, (x, -1.45, .51), (.05, .86, .64))
+    k.rod("rope", ROPE, (3.2, -1.45, .14), (3.75, -1.7, .03), .03, n=5)
+    s.feet(-1.9, -.4, 1.2, 4)
+    return 2.3, 3.4
+
+
+def carver(b, k, s, rng):
+    """the stonecutter's place: a shade, a lintel on trestles with its pattern half cut, a figure nobody has finished, chips"""
+    for x in (-2.1, 2.1):
+        s.post((x, -1.0, 0), (x, -1.0, 2.3), .09)
+        s.post((x, 1.3, 0), (x, 1.3, 2.7), .09)
+    s.cover(-2.6, 2.6, 1.6, -1.4, 2.85, 2.35)
+    for x in (-1.2, .5):
+        cut_block(k, rng, x, -.1, 0, .5, .8, .7, 0.1)
+    cut_block(k, rng, -.35, -.1, .7, 2.9, .62, .5, 1.05)
+    for i in range(5):
+        k.box("cut", tone(L.REDS[3], .9), (-1.5 + i * .42, -.42, .95), (.26, .03, .09))
+        k.box("cut", tone(L.REDS[3], .9), (-1.5 + i * .42, -.42, 1.04), (.13, .03, .09))
+    for j, (w, h) in enumerate(((.95, .5), (.8, .62), (.55, .4))):      # a long-eared animal, still square
+        cut_block(k, rng, 1.75, .35, (0, .5, 1.12)[j], w, .7 - j * .1, h, 2.2)
+    for q in (-.14, .14):
+        k.box("red1_1", L.REDS[1], (1.75 + q, .35, 1.75), (.12, .14, .5), (0, q, 0), .01, rng)
+    k.rod("post0", s.post_rgb, (.35, -.45, 1.23), (.75, -.6, 1.25), .03, n=5)
+    k.rod("iron", IRON, (.72, -.68, 1.26), (.76, -.5, 1.26), .055, n=6)
+    for i in range(3):
+        k.rod("iron", IRON, (-.1 + i * .13, -.3, 1.22), (-.04 + i * .13, .02, 1.22), .02, n=4)
+    for i in range(20):
+        a = rng.uniform(.06, .18)
+        k.blob("chip%d" % (i % 2), tone(L.REDS[(2, 1)[i % 2]], 1.0), (rng.uniform(-2, 1.2), rng.uniform(-1.3, -.5), a * .3), (a * 1.4, a, a * .8), i, .3, 6)
+    k.grid("dustr", tone(L.REDS[2], .98), lambda u, v: V((-.4 + math.cos(u * math.tau) * 1.7 * v, -.6 + math.sin(u * math.tau) * .7 * v, max(.012, .07 * (1 - v)))), 20, 4)
+    s.feet(-2.1, -1, .3, 2)
+    s.feet(2.1, -1, .3, 2)
+    return 3.0, 2.8
+
+
+def kiln(b, k, s, rng):
+    """a potter's kiln: a beehive of brick, its fire mouth glowing, pots that came out of it and pots that didn't make it"""
+    for j in range(9):
+        z = j * .3
+        r = (1.45, 1.46, 1.45, 1.4, 1.3, 1.14, .92, .66, .4)[j]
+        n = max(6, int(math.tau * r / .44))
+        for i in range(n):
+            a = (i + .5 * (j % 2)) / n * math.tau
+            if j < 3 and abs(((a + math.pi / 2 + math.pi) % math.tau) - math.pi) < .36:
+                continue
+            key, c = L.cliff_stone(rng, .1 if j % 4 else 2.2)
+            k.box(key, tone(c, .82 if j > 6 else 1.0), (math.cos(a) * r, .3 + math.sin(a) * r, z + .15), (.36, math.tau * r / n - .025, .28), (0, 0, a), .02, rng)
+    k.blob("soot", (0.16, 0.12, 0.11), (0, .3, 1.2), (2.3, 2.3, 2.6), 1, .02, 14)
+    for q in (-1, 1):
+        cut_block(k, rng, q * .62, -1.25, 0, .34, .5, .95, 2.2)
+    cut_block(k, rng, 0, -1.25, .95, 1.6, .54, .28, 1.05)
+    b.box((0, -.98, .38), (.8, .2, .5), b.m("kilnglow", (1.0, .46, .14)), glow=True)
+    k.rod("soot", (0.16, 0.12, 0.11), (0, .3, 2.55), (0, .3, 2.72), .3, .26, 12)
+    for i, (x, y, r, rgb) in enumerate(((-1.75, -1.2, .3, L.REDS[0]), (-1.2, -1.65, .22, L.TURQ), (-2.05, -.6, .24, L.OAT), (1.75, -1.15, .34, L.REDS[4]), (1.3, -1.75, .2, L.OAT), (2.1, -.5, .22, L.TURQ))):
+        k.blob("kj%d" % i, rgb, (x, y, r * 1.05), (r * 2, r * 2, r * 2.3), 1, .02, 10)
+        k.rod("kj%d" % i, rgb, (x, y, r * 1.95), (x, y, r * 2.4), r * .5, r * .62, 10)
+        k.rod("soot", (0.16, 0.12, 0.11), (x, y, r * 2.4), (x, y, r * 2.42), r * .48, n=10)
+    for i in range(9):                                          # shards
+        k.box("shard%d" % (i % 2), (L.REDS[0], L.OAT)[i % 2], (rng.uniform(.4, 1.6), rng.uniform(-2.0, -1.5), .04), (.2, .14, .04), (rng.uniform(-.4, .4), rng.uniform(-.4, .4), rng.random() * 3))
+    for i in range(6):                                          # the wood it eats
+        s.post((-2.3 + rng.uniform(-.05, .05), .2 + (i % 3) * .2, .1 + (i // 3) * .19), (-1.55, .2 + (i % 3) * .2, .1 + (i // 3) * .19), .085)
+    s.feet(0, 0, 1.6, 5)
+    return 3.2, 2.2
+
+
+def loom(b, k, s, rng):
+    """a standing loom with a rug growing on it, bobbins and a basket of wool"""
+    for x in (-1.0, 1.0):
+        s.post((x, 0, 0), (x, 0, 2.2), .08)
+        s.beam((x, 0, .12), (x, -.6, .05), .05)
+    for z in (.32, 2.05):
+        s.beam((-1.2, 0, z), (1.2, 0, z), .07)
+    cl = (s.cloth(), L.OAT, L.MADDER, L.OAT, L.OCHRE_C, L.OAT, s.cloth())
+    for i in range(14):
+        c = cl[i % 7]
+        k.box("wv%d" % (i % 7), c, (0, -.03, .42 + i * .085), (1.6 + .02 * (i % 2), .05, .083))
+    for i in range(4):                                          # a stepped figure across the middle of it
+        k.box("wv_f", (0.24, 0.17, 0.16), (-.6 + i * .4, -.06, .85), (.2, .02, .1))
+        k.box("wv_f", (0.24, 0.17, 0.16), (-.6 + i * .4, -.06, .95), (.1, .02, .1))
+    for i in range(15):
+        k.rod("warp", L.OAT, (-.77 + i * .11, 0, 1.6), (-.77 + i * .11, 0, 2.03), .014, n=3)
+    s.beam((-1.0, -.12, 1.68), (1.0, -.12, 1.68), .035)
+    for i, c in enumerate((s.cloth(), L.MADDER, L.OCHRE_C)):
+        k.blob("wool%d" % i, c, (1.35 + (i % 2) * .22, -.4 + i * .16, .32), (.28, .28, .26), i, .05, 8)
+    k.rod("wick1", (0.66, 0.52, 0.32), (1.45, -.25, 0), (1.45, -.25, .26), .28, .34, 12)
+    k.box("bench", tone(L.BOARD, 1.1), (-.1, -.75, .36), (1.2, .34, .07))
+    for x in (-.55, .35):
+        k.box("post1", s.post_rgb, (x, -.75, .17), (.08, .28, .34))
+    s.feet(-1, 0, .3, 2)
+    return 2.35, 1.5
+
+
 # name: (function, footprint width, depth, kind of thing, styles it makes sense in)
-ALL = ("forest", "log", "stone", "desert", "dune", "scrap", "salt")
+ALL = ("forest", "log", "stone", "desert", "dune", "scrap", "salt", "canyon")
+CUT = ("canyon",)                 # only where the houses are cut stone
 ITEMS = {
     "it_sawmill": (sawmill, 12.6, 7.2, "large", ("forest", "log")), "it_logstack": (logstack, 6.6, 4.4, "large", ("forest", "log")),
-    "it_planks": (planks, 5.2, 4.4, "large", ("forest", "log", "desert")), "it_derrick": (derrick, 6.6, 7.4, "large", ("forest", "log", "stone", "scrap")),
+    "it_planks": (planks, 5.2, 4.4, "large", ("forest", "log", "desert")), "it_derrick": (derrick, 6.6, 7.4, "large", ("forest", "log", "stone", "scrap", "canyon")),
     "it_well": (well, 3.2, 3.2, "large", ALL), "it_shelter": (shelter, 6.0, 5.0, "large", ALL), "it_gate": (gate, 1.6, 9.2, "large", ALL),
     "it_smokerack": (smokehouse, 4.2, 2.4, "large", ALL), "it_flagpole": (flagpole, 3.6, 1.4, "large", ALL),
     "it_fence": (fence, 4.2, .7, "small", ALL), "it_fence_y": (fence_y, .7, 4.2, "small", ALL), "it_chopblock": (chopblock, 2.4, 2.4, "small", ("forest", "log")),
     "it_lanternpost": (lanternpost, 1.8, .9, "small", ALL), "it_hides": (hides, 2.4, .8, "small", ("forest", "log", "stone")),
-    "it_hives": (hives, 2.8, 1.6, "small", ("forest", "log", "desert")), "it_trough": (trough, 3.8, 1.6, "small", ALL), "it_baskets": (baskets, 2.4, 1.6, "small", ALL),
+    "it_hives": (hives, 2.8, 1.6, "small", ("forest", "log", "desert", "canyon")), "it_trough": (trough, 3.8, 1.6, "small", ALL), "it_baskets": (baskets, 2.4, 1.6, "small", ALL),
     "it_saltheaps": (saltheaps, 6.4, 4.2, "large", ("salt",)), "it_saltpans": (saltpans, 10.4, 5.0, "large", ("salt",)),
+    "it_quarryface": (quarryface, 13.6, 7.6, "large", CUT), "it_blockstack": (blockstack, 6.6, 3.8, "large", CUT), "it_carver": (carver, 5.4, 3.4, "large", CUT),
+    "it_kiln": (kiln, 5.0, 4.4, "large", ("canyon",)), "it_loom": (loom, 3.0, 1.8, "small", ("canyon", "desert", "dune", "stone")),
     "it_scrapheap": (scrapheap, 5.8, 4.2, "large", ("scrap",)), "it_cutter": (cutter, 6.4, 4.6, "large", ("scrap",)),
 }
 
 
-UNDER = ("it_sawmill", "it_shelter", "it_gate", "it_derrick", "it_flagpole", "it_lanternpost", "it_cutter")      # you walk in under these: their solid parts are listed in the game's PlaceParts.WALLS
+UNDER = ("it_sawmill", "it_shelter", "it_gate", "it_derrick", "it_flagpole", "it_lanternpost", "it_cutter", "it_carver")      # you walk in under these: their solid parts are listed in the game's PlaceParts.WALLS
 
 
 def make(name, sc, tmp):

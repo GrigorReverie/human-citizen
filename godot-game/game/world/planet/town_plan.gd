@@ -49,7 +49,7 @@ const KIT := {
 	"barn": ["Barn", 4, 3, 5.0, "8a7a62", "Barn", false],
 	# Version 3 (12-30, pixel/library/town_gen.gd): a sawmill's own things, and the street a place grew along
 	"saw": ["Saw shed", 4, 3, 4.8, "8a7a62", "Saw", false], "logs": ["Log yard", 4, 3, 1.4, "7a6248", "Logs", false],
-	"salt": ["Salt pans", 4, 3, 0.4, "c8c2b8", "Salt", false], "road": ["Road", 1, 1, 0.0, "8a8272", "Road", false],
+	"salt": ["Salt pans", 4, 3, 0.4, "c8c2b8", "Salt", false], "quarry": ["Cutting yard", 5, 4, 0.4, "a86a48", "Stone", false], "road": ["Road", 1, 1, 0.0, "8a8272", "Road", false],
 }
 ## the line the map shows when you tap a building
 const LINE := {
@@ -94,6 +94,7 @@ const PURS := {
 	# only when asked for by name (want): the seeded map never draws them, so its places stay as they were
 	"timber": {"need": ["saw", "logs", "power", "wtower"], "opt": ["rover", "crates", "garage", "logs", "store"]},
 	"saltworks": {"need": ["salt", "store", "power", "wtower"], "opt": ["salt", "crates", "rover", "tank"]},
+	"quarry": {"need": ["quarry", "store", "power", "wtower"], "opt": ["crates", "rover", "tank", "garage"]},
 }
 const FAC_KEYS := ["security", "traders", "miners", "pilots", "outlaws", "smugglers"]
 const PUR_KEYS := ["mining", "settlers", "forward", "relay", "trade"]
@@ -214,7 +215,7 @@ static func make(size: String, n: int, loc: String, want := {}) -> Dictionary:
 	var parts: Array = []
 	if want.get("road", false):
 		parts.append({"k": "road", "x": 0, "y": int(cy) - 1, "w": W, "h": 2, "t": 0, "i": 0})
-	var order := {"plaza": 0, "fire": 0, "saw": 1, "logs": 2, "salt": 2, "mine": 2, "wreck": 2, "yard": 3, "hab": 4, "awning": 1, "flag": 20, "hatch": 19, "stall": 18, "bedroll": 17, "stove": 17, "chairs": 17}
+	var order := {"plaza": 0, "fire": 0, "saw": 1, "logs": 2, "salt": 2, "quarry": 2, "mine": 2, "wreck": 2, "yard": 3, "hab": 4, "awning": 1, "flag": 20, "hatch": 19, "stall": 18, "bedroll": 17, "stove": 17, "chairs": 17}
 	list.sort_custom(func(a, b):
 		var oa: int = order.get(a, 9)
 		var ob: int = order.get(b, 9)

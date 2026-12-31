@@ -29,6 +29,9 @@ func _initialize():
 	var sw: Vector2 = WideMap.PLACES["w_saltworks"]["at"]
 	for e in [["salt_all", 0, 6, "115", "13"], ["salt_town", -4, 4, "78", "10"], ["salt_w", -22, 2, "60", "16"], ["salt_e", 18, 2, "60", "9"], ["salt_night", 4, 2, "75", "21.5"], ["salt_dusk", 4, 4, "70", "17.2"]]:
 		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [sw.x + e[1], sw.y + e[2]], "zoom": e[3], "wearnow": "1"}])
+	var st: Vector2 = WideMap.PLACES["w_steps"]["at"]
+	for e in [["steps_all", 0, 6, "115", "13"], ["steps_town", -4, 4, "78", "10"], ["steps_w", -22, 2, "60", "16"], ["steps_e", 18, 2, "60", "9"], ["steps_n", 0, -26, "70", "11"], ["steps_night", 4, 2, "75", "21.5"], ["steps_dusk", 4, 4, "70", "17.2"]]:
+		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [st.x + e[1], st.y + e[2]], "zoom": e[3], "wearnow": "1"}])
 	for e in [["root_mouth", "w_cave_root"], ["salt_mouth", "w_cave_salt"]]:      # the generated caves from outside
 		var cm: Vector2 = WideMap.PLACES[e[1]]["at"]
 		SHOTS.append([e[0], {"t": "14", "at": "%f,%f" % [cm.x - 2.0, cm.y + 4.0], "zoom": "30"}])

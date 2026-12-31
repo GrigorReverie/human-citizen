@@ -50,7 +50,7 @@ const PLACES := {
 	"w_pylons": {"name": "The dead line", "kind": "view", "at": Vector2(-2500, 700), "see": 320.0, "r": 40.0},
 	"w_geode": {"name": "Glass garden", "kind": "view", "at": Vector2(-8900, 5200), "see": 160.0, "r": 40.0},
 	"w_gate": {"name": "The Red Gate", "kind": "view", "at": Vector2(2300, 3700), "see": 420.0, "r": 56.0},
-	"w_steps": {"name": "Steps lookout", "kind": "camp", "at": Vector2(2700, 5400), "see": 300.0, "r": 52.0, "start": true},
+	"w_steps": {"name": "Steps lookout", "kind": "camp", "at": Vector2(2700, 5400), "see": 300.0, "r": 60.0, "start": true, "flat": Vector2(0, 30), "flat_r": 80.0},
 	"w_oldtown": {"name": "Old Tessal", "kind": "view", "at": Vector2(-1700, 8300), "see": 320.0, "r": 60.0},
 	"w_far": {"name": "Last beacon", "kind": "view", "at": Vector2(9800, 7600), "see": 420.0, "r": 46.0},
 }

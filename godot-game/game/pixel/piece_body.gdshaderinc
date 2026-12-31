@@ -378,8 +378,9 @@ void fragment() {
 				vec3 nw = normalize(vec3(n.x, 0.0, n.z) + vec3(0.0, 0.001, 0.0));
 				vec3 tlp = wp_true + nw * (0.45 + hf_rect.z / float(textureSize(hf_top, 0).x) * 1.5) + vec3(0.0, sbias * 0.5, 0.0);
 				float v_true = px_sun_np(tlp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
-				// roofs (normal up) keep the old point: their true point is the top of their own cell
-				float v_old = px_sun_np(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+				// roofs (normal up): their own true point, lifted clear of the cell it is the top of. (Until 12-31 they read the
+				// point in front of the wall below them, so half a flat roof lay in the shade of something down on the street)
+				float v_old = px_sun_np(wp_true + vec3(0.0, sbias + 0.35, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
 				vis = mix(v_true, v_old, smoothstep(0.55, 0.85, n.y)) * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
 			} else {
 				vis = px_sun(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
