@@ -1998,7 +1998,7 @@ func _draw_you(c: Control) -> void:
 	y = _section(c, y + V3Style.pt(4), "Settings and help")
 	var rows: Array = main.ui_test_rows() if main.has_method("ui_test_rows") else []
 	if main.get("welcome") != null:
-		var fold: bool = main._you_open in ["w_test", "t_time", "t_storm"]
+		var fold: bool = main._you_open in ["w_test", "t_time", "t_storm", "t_ship"]
 		var tests := rows.filter(func(r): return not (String(r["id"]).begins_with("c_") or r["id"] in ["p_sound", "p_new"]))
 		rows = [{"id": "w_settings", "label": "Settings", "icon": "settings"}, {"id": "w_help", "label": "Ask the crew", "icon": "talk"},
 			{"id": "w_test", "label": "Test switches", "value": "Hide" if fold else "Show", "icon": "wrench"}]

@@ -122,11 +122,11 @@ var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.
 
 func _ready() -> void:
 	_read_opts()
+	var pre_save := PixelPlay.pre_load(opts, get_tree())   # a saved game fills at= / t= / rover_at= / ship= (pixel/play/play_save.gd)
 	sk = ShipKind.by_id(str(opts.get("ship", "mule")))
 	if not sk.here():                # her pictures ride in their own small pack on the phone: the Mule until they're here
 		_sk_wait = sk
 		sk = ShipKind.mule()
-	var pre_save := PixelPlay.pre_load(opts, get_tree())   # a saved game fills at= / t= / rover_at= (pixel/play/play_save.gd)
 	var asked := opts.duplicate()
 	if not pre_save.loaded.is_empty():
 		for k in PlaySave.PLACING:
@@ -1650,6 +1650,22 @@ var _sk_wait: ShipKind = null        # another ship asked for (link ship=brask),
 var _shut_k := 0.0                   # 0 ramp down .. 1 shut
 var _pods_k := 0.0                   # 0 pods level .. 1 pointing down
 var _pods_goal := 0.0
+
+
+## YOU, Test switches: the other ship takes this one's place on Halden's pad. Returns what to tell him
+func pick_ship(id: String) -> String:
+	if id == sk.id:
+		_sk_wait = null
+		return "You're flying the %s already." % sk.title
+	var home: Vector2 = ground.planet.home_at() if ground.planet != null else Vector2.ZERO
+	if not _parked or Vector2(_ship_at.x, _ship_at.z).distance_to(home) > 8.0:
+		return "Land on Halden's pad first. Ships are swapped there."
+	if not captain.visible or in_ship(captain.position) != "":
+		return "Step out of the %s first." % sk.title
+	if rover != null and absf(rover.position.x - _ship_at.x) < 34.0 and absf(rover.position.z - _ship_at.z) < 21.0:
+		return "Drive the rover off the pad first."
+	_sk_wait = ShipKind.by_id(id)
+	return "The %s takes the pad." % _sk_wait.title if _sk_wait.here() else "The %s is on her way. A few seconds." % _sk_wait.title
 
 
 func _pose_tick(delta: float) -> void:
@@ -3748,6 +3764,10 @@ func ui_test_rows() -> Array:
 	if _you_open == "t_time":                  # rows with several values open their choices below (Grigor 12-25: no cycling)
 		for st in TIME_STOPS:
 			rows.append({"id": "t_time=%s" % st[1], "label": "      " + String(st[0]), "value": "%02d:%02d" % [int(st[1]), int(fmod(st[1], 1.0) * 60.0)], "icon": ""})
+	rows.append({"id": "t_ship", "label": "Your ship", "value": sk.title if _sk_wait == null else _sk_wait.title + ", coming", "icon": "ship"})
+	if _you_open == "t_ship":
+		for kd in ["mule", "brask"]:
+			rows.append({"id": "t_ship=" + kd, "label": "      " + ("Mule" if kd == "mule" else "Brask"), "value": "Yours" if kd == sk.id else "", "icon": ""})
 	if storm != null:
 		rows.append({"id": "t_storm", "label": "Weather", "value": storm.now_name(), "icon": "weather"})
 		if _you_open == "t_storm":
@@ -3809,6 +3829,10 @@ func ui_device_press(id: String) -> void:
 		play.note(play.press("idea_test:" + id.substr(7)))
 		_you_open = "w_test"
 		return
+	if id.begins_with("t_ship="):
+		hud.toast(pick_ship(id.substr(7)), 3.5)
+		_you_open = "w_test"
+		return
 	if id == "t_asks":
 		play.asks.load_state({})
 		hud.toast("Every errand, walk and favour is new again.", 3.0)
@@ -3820,7 +3844,7 @@ func ui_device_press(id: String) -> void:
 	if id == "t_talks":
 		hud.toast(play.story.try_out(), 5.0)
 		return
-	if id in ["t_time", "c_alt", "t_storm", "t_idea", "t_skills", "t_land"]:
+	if id in ["t_time", "c_alt", "t_storm", "t_idea", "t_skills", "t_land", "t_ship"]:
 		_you_open = "w_test" if _you_open == id else id
 		return
 	if id.begins_with("radio_"):

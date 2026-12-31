@@ -215,6 +215,12 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 
 ## the parts of the save the valley's link options can't carry (the parked ship, a flight in progress)
 func _apply_pending() -> void:
+	# saved in or flying a ship whose pictures are still on the way (outfit_ship_brask): the start screen gives them time,
+	# and nothing is saved over his game until it stands
+	_holding = true
+	while main._sk_wait != null and main.get("welcome") != null and main.welcome.phase == "title" and OutfitPack.state(main._sk_wait.pack) != "fail":
+		await get_tree().process_frame
+	_holding = false
 	var c: Dictionary = _pending.get("captain", {})
 	if c.has("fx"):
 		var f := Vector2(float(c["fx"]), float(c["fz"]))
@@ -231,7 +237,7 @@ func _apply_pending() -> void:
 			main._set_parked_picture_at(main._ship_at)
 		if main.sk.decks != null and c.has("deck"):
 			main.sk.decks.main = main                    # (its first frame has not run yet)
-			main.sk.decks.wake(String(c["deck"]))
+			main.sk.decks.wake(String(c["deck"]), Vector2(float(c["x"]), float(c["z"])))
 	else:
 		main._ship_at = Vector3(float(sh.get("x", 0.0)), float(sh.get("y", 0.0)), float(sh.get("z", 0.0)))
 		main._take_off(true)
@@ -239,6 +245,9 @@ func _apply_pending() -> void:
 			main.core.pos = Vector2(float(sh.get("x", 0.0)), float(sh.get("z", 0.0)))
 			main.core.y = float(sh.get("fy", main.core.y))
 			main.core.h = float(sh.get("h", 0.0))
+
+
+var _holding := false            # a loaded game still being put in place
 
 
 # ------------------------------------------------------------------ the save
@@ -261,6 +270,8 @@ func state() -> Dictionary:
 		d["ship"] = {"parked": true, "x": main._ship_at.x, "y": main._ship_at.y, "z": main._ship_at.z}
 	elif main.core != null:
 		d["ship"] = {"parked": false, "x": main.core.pos.x, "z": main.core.pos.y, "fy": main.core.y, "h": main.core.h, "y": main._ship_at.y}
+	if d.has("ship"):
+		d["ship"]["kind"] = (main._sk_wait if main._sk_wait != null else main.sk).id
 	var rv = main.get("rover")
 	if rv != null:
 		var rp: Vector3 = rv.position
@@ -273,7 +284,7 @@ func state() -> Dictionary:
 
 
 func save_now() -> bool:
-	return save.write(state())
+	return false if _holding else save.write(state())
 
 
 func _on_page_hidden(_args = null) -> void:
