@@ -82,8 +82,10 @@ func _process(_d: float) -> bool:
 				main.play.press("sys:sit")
 			if f - t0 > 330 and main.aboard_parked and f - t0 == 480:
 				ok(on("brask_landed"), "in the pilot's seat: hers are back")
+				main.ui_press("step_engines")
+			if f - t0 > 490 and main.aboard_parked and main.engines_on:
 				main.lift_off()
-			if f - t0 > 700:
-				ok(bad == 0 and main.pieces.away.is_empty(), "she lifts: nothing missing (%d frames, away %s)" % [bad, main.pieces.away.keys()])
+			if f - t0 > 700 and (not main._parked and main.pieces.away.is_empty() or f - t0 > 1500):
+				ok(not main._parked and bad == 0 and main.pieces.away.is_empty(), "she lifts: nothing missing (%d frames, away %s, parked %s, phase %s, %.1f s)" % [bad, main.pieces.away.keys(), main._parked, main.flight.phase, (f - t0 - 480) / 30.0])
 				end()
 	return false
