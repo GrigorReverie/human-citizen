@@ -326,14 +326,18 @@ func _fine_tick(delta: float) -> void:
 	if not _fine_any:
 		return
 	var to := ZoomDetail.want(main)            # (when and how fast is the whole game's: pixel/zoom_detail.gd)
-	# (view height in m, and how far from the middle: with these nothing but the city is in the picture)
+	# inside this, zoomed in, nothing but the city is in the picture: the yards reach 25 m further than he can see from here.
+	# Either the desert's pictures are held or the fine ones, never both; whoever is to go goes first
 	var c: Vector3 = main.captain.position - at
-	var wide := 6.0 if main.pieces.street else 0.0
-	main.pieces.street = main.rig.camera.size < 32.0 + wide * 1.5 and absf(c.x) < 30.0 + wide and absf(c.z) < 18.0 + wide
+	var town: bool = c.x > -56.0 and c.x < 54.0 and absf(c.z) < 43.0
+	if not town:
+		to = 0.0
+	var near_in: bool = main.rig.camera.size < CLOSE_IN
 	_fine_far = 0.0 if to > 0.0 else _fine_far + delta
+	main.pieces.street = near_in and town or main.pieces.street and not _fine.is_empty()
 	if to > 0.0:
 		var need: Array = ["look_city", "look_city_ground"] if level == "" else ["city_cut", "look_city", "look_city_ground"]
-		if _wait > 0.0 or main.pieces.street and main.pieces.away.keys().any(func(a): return main.pieces._atlas_on.get(a, false)):
+		if _wait > 0.0 or not main.pieces.street or main.pieces.away.keys().any(func(a): return main.pieces._atlas_on.get(a, false)):
 			need = []                          # first the desert's pictures go, then these come: never both held
 			_wait = maxf(_wait - delta, 0.0)
 		for n in need:
@@ -349,21 +353,42 @@ func _fine_tick(delta: float) -> void:
 			break                              # one a frame
 	else:
 		_wait = 0.6
-	if to <= 0.0 and _fine_far > ZoomDetail.KEEP_S and not _fine.is_empty():
+	if to <= 0.0 and _fine_k <= 0.0 and _fine_far > (ZoomDetail.KEEP_S if near_in and town else 0.3) and not _fine.is_empty():
 		_drop_fine(_fine.keys())
 	if level == "" and _fine.has("city_cut") and not _shown:
 		_drop_fine(["city_cut"])
-	_fine_k = ZoomDetail.step_k(_fine_k, to, delta)
+	# close up nothing shows of the coarse colours: they go too (10 MB), and are back before the first of them is mixed in
+	_sharp = _sharp + delta if to >= 1.0 and _fine_k >= 1.0 else 0.0
+	if _sharp > 1.0:
+		for a in BARE:
+			if _fine.has(a) and not _bare.has(a):
+				_bare[a] = true
+				(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("col", null)
+	elif _sharp <= 0.0 and not _bare.is_empty():
+		_dress(_bare.keys()[0])                # one a frame
+	if _bare.is_empty() or _sharp > 0.0:
+		_fine_k = ZoomDetail.step_k(_fine_k, to, delta)
 	for a in FINE:
 		if main.pieces.mats.has(a):
 			(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("fine_k", _fine_k if _fine.has(FINE[a]) else 0.0)
 
 
 var _fine_any: bool = ZoomDetail.usable()
+const CLOSE_IN := 46.0                 # m of view height
+const BARE := ["look_city", "look_city_ground"]
+var _bare := {}                        # atlas -> true while its coarse colours are let go
+var _sharp := 0.0                      # s it has been all fine
+
+
+func _dress(a: String) -> void:
+	_bare.erase(a)
+	(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("col", load(main.pieces.lib["atlases"][a]["col"]))
 
 
 func _drop_fine(which: Array) -> void:
 	for n in which:
+		if _bare.has(n):
+			_dress(n)
 		_fine.erase(n)
 		for a in FINE:
 			if FINE[a] == n:
