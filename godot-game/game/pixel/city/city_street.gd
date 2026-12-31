@@ -91,8 +91,6 @@ var _late: Node
 ## 12-31 ("when I'm zoomed in, I should be able to see it in more details ... transitional level of details based on zoom"):
 ## the street's pictures three times finer, in a pack of their own, held only while the view is close enough to show them
 const FINE := {"look_city": "look_city", "look_city_ground": "look_city_ground", "city_cut": "city_cut", "city_b_cut": "city_cut"}
-const FINE_AT := [0.040, 0.062]        # metres an art pixel covers: all fine under the first, all coarse over the second
-const FINE_KEEP_S := 3.0              # zoomed out this long: the fine pictures leave video memory
 var _fine := {}                        # picture -> ImageTexture
 var _fine_k := 0.0
 var _fine_far := 0.0
@@ -255,7 +253,6 @@ func _stand() -> void:
 	air.see = see
 	air.setup(main, AlleyKit.air(ways()).map(func(q): return [q[0], spot(q[1], q[2]) + Vector3(0, q[3], 0)]))
 	main.add_child(air)
-	main.pixel.stepped = true
 	if main.hf != null:
 		main.hf.walls(at.y - 0.5)
 	for a in ["look_city", "city_cut", "city_b_cut"]:
@@ -328,8 +325,7 @@ func tick(delta: float) -> void:
 func _fine_tick(delta: float) -> void:
 	if not _fine_any:
 		return
-	var art: float = main.rig.camera.size / main.pixel.low_size().y if main.pixel.pix != 0 else 0.01
-	var to := 1.0 - smoothstep(FINE_AT[0], FINE_AT[1], art)
+	var to := ZoomDetail.want(main)            # (when and how fast is the whole game's: pixel/zoom_detail.gd)
 	# (view height in m, and how far from the middle: with these nothing but the city is in the picture)
 	var c: Vector3 = main.captain.position - at
 	var wide := 6.0 if main.pieces.street else 0.0
@@ -353,25 +349,17 @@ func _fine_tick(delta: float) -> void:
 			break                              # one a frame
 	else:
 		_wait = 0.6
-	if to <= 0.0 and _fine_far > FINE_KEEP_S and not _fine.is_empty():
+	if to <= 0.0 and _fine_far > ZoomDetail.KEEP_S and not _fine.is_empty():
 		_drop_fine(_fine.keys())
 	if level == "" and _fine.has("city_cut") and not _shown:
 		_drop_fine(["city_cut"])
-	_fine_k = move_toward(_fine_k, to, delta / 0.45)
+	_fine_k = ZoomDetail.step_k(_fine_k, to, delta)
 	for a in FINE:
 		if main.pieces.mats.has(a):
 			(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("fine_k", _fine_k if _fine.has(FINE[a]) else 0.0)
 
 
-## the fine pictures are kept in the phone's own packed format (ETC2, a quarter of the memory). A screen that can't read it
-## stays with the coarse ones. In a browser the engine takes it for granted, so the page is asked. fine=1 = tests
-var _fine_any: bool = OS.get_cmdline_user_args().has("fine=1") or _reads_etc2()
-
-
-static func _reads_etc2() -> bool:
-	if OS.has_feature("web"):
-		return str(JavaScriptBridge.eval("(function(){try{var g=document.createElement('canvas').getContext('webgl2');var y=!!(g&&g.getExtension('WEBGL_compressed_texture_etc'));var l=g&&g.getExtension('WEBGL_lose_context');if(l)l.loseContext();return y?'1':'0'}catch(e){return '0'}})()", true)) == "1"
-	return RenderingServer.has_os_feature("etc2")
+var _fine_any: bool = ZoomDetail.usable()
 
 
 func _drop_fine(which: Array) -> void:

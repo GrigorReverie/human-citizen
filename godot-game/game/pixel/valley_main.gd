@@ -46,12 +46,16 @@ var _pilot_t := 0.0             # s since Ines took her (a thumb already on the 
 var _said_ms := -100000         # when the flight core last spoke (a toast at most every 12 s)
 var night := 0.0
 var folk: Node3D
+var zoom_detail: ZoomDetail = null     # finer pictures as he zooms in, place by place (pixel/zoom_detail.gd; link zoomfine=0 = none)
 var city: CityStreet = null            # link go=street: the first street of a capital, with a house to walk through (pixel/city/)
 var _fly_focus: Node3D        # where the flying ship really is (the camera follows it; the ship picture is drawn nearer the camera)
 var ship_grow := 1.0
 var sk: ShipKind = null         # the ship he flies: all her numbers (pixel/ship_kind.gd; link ship=brask = the Brask)
 var hour := 19.2
 var time_run := true
+## real seconds per game hour. Grigor 12-31: "time seems to be going pretty quick ... a little slower": was 45 s
+## (a whole day in 18 minutes), now 75 s = a day in 30 minutes. Link hour_s=45 = old; anything on game hours slows with it
+var hour_s := 75.0
 const RUN_V := 4.0                # his run, m/s (Grigor 12-23 NOTE "running seems too fast": was 5.0)
 var opts := {}
 var _glow_fixed: Array = []
@@ -95,6 +99,7 @@ var _parked := true
 var _ship_at := Vector3.ZERO
 var _ship_key := "ship"          # the chunk her parked picture stands in
 var fleet := ShipFleet.new()     # more ships of his, standing about (pixel/ship_fleet.gd)
+var ship_ground := ShipGround.new(self)      # the land under them on a slope (pixel/ship_ground.gd)
 var _landing := false
 var _cloud_off := Vector2.ZERO
 var _sun_last := Vector3.ZERO
@@ -257,6 +262,8 @@ func _ready() -> void:
 		city = CityStreet.new()
 		city.setup(self)
 		_glow_fixed += city.glow()
+	elif opts.get("zoomfine", "1") != "0":
+		zoom_detail = ZoomDetail.new(self)
 	_ship_at.y = ground.height_at(_ship_at.x, _ship_at.z) if fleet.on else _ship_at.y
 	_set_parked_picture_at(_ship_at)
 	fleet.stand()
@@ -318,6 +325,7 @@ func _ready() -> void:
 		grass.mat.set_shader_parameter("hmap", ground.tex_h)
 	hour = float(opts.get("t", "19.2"))
 	time_run = opts.get("time_run", "1") != "0"
+	hour_s = maxf(1.0, float(opts.get("hour_s", "75")))
 	_make_fx()
 	_make_hud()
 	get_viewport().size_changed.connect(_fit)
@@ -668,7 +676,7 @@ func _slope(i: int, j: int) -> Variant:
 
 func _day(delta: float) -> void:
 	if time_run:
-		hour = fmod(hour + delta / 45.0, 24.0)      # one game hour every 45 s
+		hour = fmod(hour + delta / hour_s, 24.0)
 	var e := sin((hour - 6.0) / 14.0 * PI)          # sun height -1..1 (sunrise 6:00, sunset 20:00)
 	var az := (hour - 6.0) / 14.0 * PI
 	var d := Vector3(cos(az) * 0.8, maxf(e, 0.0) * 0.55 + 0.10, 0.45 - sin(az) * 0.3).normalized()   # V3 drama: a lower sun all day = long shadows
@@ -1683,6 +1691,7 @@ var _pods_goal := 0.0
 
 func _pose_tick(delta: float) -> void:
 	fleet.tick()
+	ship_ground.tick()
 	if _sk_wait != null and _parked and captain.visible and _auto.is_empty() and in_ship(captain.position) == "" and _sk_wait.here():
 		sk = _sk_wait
 		_sk_wait = null
@@ -2033,7 +2042,7 @@ func _ramp_edge(p: Vector3) -> bool:
 ## the ramp + hold floor height at (x, z), or NAN (PixelGround.overlay: the captain, the rover and every step rule
 ## walk on it like ground)
 func _ship_floor(x: float, z: float) -> float:
-	var h: float = _ship_at.y + sk.floor_at(x - _ship_at.x, z - _ship_at.z) if _parked else NAN
+	var h: float = _ship_at.y + sk.floor_at(x - _ship_at.x, z - _ship_at.z, ship_ground.low(sk)) if _parked else NAN
 	return h if not is_nan(h) or fleet.others.is_empty() else fleet.floor_at(x, z)
 
 
@@ -2265,6 +2274,8 @@ func _process(delta: float) -> void:
 		sk.decks.tick(delta)
 	if city != null:
 		city.tick(delta)
+	elif zoom_detail != null:
+		zoom_detail.tick(delta)
 	_ramp_tick(delta)
 	_pose_tick(delta)
 	_seat_tick(delta)

@@ -20,7 +20,7 @@ func _init(roads: Roads, streets: Array) -> void:
 	var ends := []
 	for r in roads.list:
 		var p: PackedVector2Array = r["pts"]
-		if not Roads.KINDS[r["k"]]["wheels"]:
+		if not Roads.KINDS[r["k"]]["wheels"] or r["wear"] < 0.3:
 			continue
 		for i in p.size() - 1:
 			_link(p[i], p[i + 1], BACK if r["k"] == 1 else 1.0)

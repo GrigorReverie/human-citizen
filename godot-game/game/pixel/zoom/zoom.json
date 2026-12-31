@@ -1,0 +1,79 @@
+{
+ "about": "places with fine pictures for the close view (ZoomDetail). at = middle and half = half size of the place (m, x z from Halden's pad); atlases = whose pictures the page holds; pack = the small pack they come in",
+ "places": {
+  "halden": {
+   "at": [
+    77,
+    -10
+   ],
+   "half": [
+    150,
+    110
+   ],
+   "pack": "zoom_halden",
+   "atlases": {
+    "desert": {
+     "box": [
+      9,
+      78,
+      244,
+      125
+     ],
+     "map": [
+      475,
+      -78
+     ]
+    },
+    "forest": {
+     "box": [
+      125,
+      0,
+      135,
+      3
+     ],
+     "map": [
+      835,
+      0
+     ]
+    },
+    "market": {
+     "box": [
+      0,
+      0,
+      241,
+      15
+     ],
+     "map": [
+      719,
+      0
+     ]
+    },
+    "town": {
+     "box": [
+      0,
+      0,
+      253,
+      114
+     ],
+     "map": [
+      0,
+      0
+     ]
+    },
+    "town_cut": {
+     "box": [
+      0,
+      0,
+      231,
+      51
+     ],
+     "map": [
+      253,
+      0
+     ]
+    }
+   },
+   "head": 456
+  }
+ }
+}
