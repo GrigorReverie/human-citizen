@@ -24,7 +24,9 @@ const WORLDS := {
 			{"id": "stillwater", "name": "Stillwater", "at": Vector2(-8.2758, 81.4776), "what": "city in the delta"},
 			{"id": "highdam", "name": "Highdam", "at": Vector2(53.4019, -133.1491), "what": "city in the snow valley"},
 			{"id": "ringwold", "name": "Ringwold", "at": Vector2(-40.5752, -171.6770), "what": "city on the plain"},
-		]},
+		],
+		# a good spot to see a land from (latitude, longitude), where its widest stretch isn't it: the testing menu's jump
+		"looks": {"coast": Vector2(10.39544, -19.17206)}},
 }
 
 ## the order is kept in the baked picture: add at the end only. col = its plain ground seen close; map = on the globe;
