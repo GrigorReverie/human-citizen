@@ -51,6 +51,22 @@ func _ready() -> void:
 	JavaScriptBridge.eval("window.hcFb.ready && window.hcFb.ready()", true)
 
 
+## the page's NOTE button stood in the top right corner, where the dial is (12-31): it waits under the wrist
+## device, and steps below the dial while that lies open across the top
+var _note_at := -1
+func _place_note() -> void:
+	var hud = main.get("hud") if main else null
+	if hud == null or hud.get("dial") == null:
+		return
+	var y := 60
+	if hud.dial_open and not hud.dial.wide:
+		y = roundi(hud.dial.panel.end.y / maxf(V3Style.unit, 0.01)) + 6
+	if y == _note_at:
+		return
+	_note_at = y
+	JavaScriptBridge.eval("(function(){var b=document.getElementById('hcfb-btn');if(b){b.style.right='auto';b.style.left='8px';b.style.top='calc(env(safe-area-inset-top) + %dpx)'}})()" % y, true)
+
+
 ## the one line above the fps readout in test builds: build and place, so a plain screenshot says where it was taken
 func info_line() -> String:
 	return "%s · %s" % [build, place()]
@@ -142,6 +158,8 @@ func _on_stop(_args: Array) -> void:
 
 
 func _process(delta: float) -> void:
+	if on:
+		_place_note()
 	if _rec_t < 0.0:
 		return
 	_rec_len += delta
