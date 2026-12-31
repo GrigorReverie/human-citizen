@@ -305,7 +305,7 @@ func solid(p: Vector3) -> bool:
 func floor_at(x: float, z: float) -> float:
 	for e in others:
 		if e["up"]:
-			var h: float = e["at"].y + e["kind"].floor_at(x - e["at"].x, z - e["at"].z)
+			var h: float = e["at"].y + e["kind"].floor_at(x - e["at"].x, z - e["at"].z, main.ship_ground.low(e["kind"]))
 			if not is_nan(h):
 				return h
 	return NAN

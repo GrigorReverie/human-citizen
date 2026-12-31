@@ -23,9 +23,20 @@ const PLAN := [["city_ground", 0, 0],
 	["city_pole", -19.4, 3.55], ["city_pole", -1.1, 3.6], ["city_pole", 21.6, 3.5], ["city_pole", 8.3, -4.4], ["city_pole", -30, -4.5],
 	["city_span", -31.5, 0], ["city_span", 1.6, 0], ["city_span", 12.6, 0], ["city_span", 25.8, 0],
 	["city_stall1", -18.2, -5.7], ["city_stall2", 12.4, -5.7], ["city_stall1", 27.5, -5.8], ["city_cart", 2.6, -5.0], ["city_mkt_foodcart", -26.6, -5.4],
-	["city_sofa", -19.2, 8.4], ["city_heap", 24.6, 7.2], ["city_heap", -33.4, 3.7], ["city_heap", 6.6, -6.6], ["city_skip", -4.6, -6.2], ["city_pile", 18.4, -6.0], ["city_pile", -19.4, 12.4], ["city_pile", 34.6, -4.8],
-	["city_scoot", -5.8, 3.5], ["city_scoot", 19.4, 3.5], ["city_scoot", 31.4, -4.2], ["city_st_tap", -24, 3.6], ["city_st_bikes", 24.5, 11.5], ["city_mkt_barrels", -12.2, -6.4], ["city_st_tyres", 0.2, -5.6],
+	["city_sofa", -19.2, 8.4], ["city_heap", 12.4, 16.3], ["city_heap", -33.4, 3.7], ["city_heap", 6.6, -6.6], ["city_skip", -4.6, -6.2], ["city_pile", 18.4, -6.0], ["city_pile", -19.4, 12.4], ["city_pile", 34.6, -4.8],
+	["city_scoot", -5.8, 3.5], ["city_scoot", 19.4, 3.5], ["city_scoot", 31.4, -4.2], ["city_st_tap", -24, 3.6], ["city_st_bikes", -34, 8.6], ["city_mkt_barrels", -12.2, -6.4], ["city_st_tyres", 0.2, -5.6],
 	["city_mkt_lanterns", -23.2, -6.4], ["city_st_bins", 10.9, 3.5], ["city_st_kiosk", 22.8, -5.6], ["city_yd_tub", -34.6, -5.4], ["city_mkt_tarpstack", 8.6, -7.0], ["city_yd_spools", 33.8, 3.2], ["city_mkt_notice", 7.4, 3.9], ["city_st_bench", 24.6, -4.6]]
+## the ways between the houses: from, to, and what AlleyKit.lane should know
+const LANES := [
+	[Vector2(24.5, 4.7), Vector2(24.5, 15.4), {"wide": 3.2, "seed": 1, "arch": "ab", "lines": 2, "things": ["bins", "crates", "grow"]}],
+	[Vector2(-36, 17.5), Vector2(37, 17.5), {"wide": 5.0, "seed": 2, "things": ["gas"]}],
+	[Vector2(-16.5, 19.2), Vector2(-16.5, 33.0), {"wide": 4.0, "seed": 3, "lines": 2}],
+	[Vector2(1.0, 19.2), Vector2(1.0, 33.0), {"wide": 3.0, "seed": 4, "arch": "a", "lines": 1}],
+	[Vector2(18.5, 19.2), Vector2(18.5, 33.0), {"wide": 2.0, "seed": 5, "lines": 1}],
+	[Vector2(-15.25, -17.6), Vector2(-15.25, -9.6), {"wide": 2.5, "seed": 6, "lines": 1}],
+	[Vector2(1.25, -17.6), Vector2(1.25, -9.6), {"wide": 2.5, "seed": 7, "arch": "b", "clear": [[0, 4.6]], "things": ["crates"]}],
+	[Vector2(22.75, -17.6), Vector2(22.75, -9.6), {"wide": 2.5, "seed": 8, "lines": 1}],
+	[Vector2(-36, -18.8), Vector2(38, -18.8), {"wide": 2.6, "seed": 9, "things": ["gas"]}]]
 ## buildings are solid as [piece: width, depth]; everything smaller by its own outline (V3Props)
 const SOLID := {"city_low": [11.5, 7.8], "city_slim": [9.5, 10.8], "city_arcade": [12.6, 10.8], "city_corner": [10, 10.8], "city_back1": [17, 9], "city_back2": [14, 9], "city_back3": [15, 9],
 	"city_end": [9, 15], "city_south1": [17, 7], "city_south2": [14, 7], "city_south3": [19, 8], "city_west": [8, 11]}
@@ -64,6 +75,8 @@ var _fine_k := 0.0
 var _fine_far := 0.0
 var _wait := 0.6                       # until PixelPieces.stream has listed what may go
 var see := SeePast.new()
+var _ways: Array = []                  # what AlleyKit laid: [piece, x, y, lift]
+var _cuts := {}                        # box in see -> its floor is laid open
 
 
 static var visit := 0                 # YOU, Test switches: 1 = to the street, -1 = back home (0 = what the link says)
@@ -141,7 +154,33 @@ class Late extends Node:
 
 
 func glow() -> Array:
-	return GLOW.map(func(l): return [spot(l[0], l[1]) + Vector3(0, l[2], 0), l[3], l[4], 0.0, false])
+	return GLOW.map(func(l): return [spot(l[0], l[1]) + Vector3(0, l[2], 0), l[3], l[4], 0.0, false]) + AlleyKit.lanterns(ways()).map(func(l): return [spot(l[0], l[1]) + Vector3(0, l[2], 0), Color(1.5, 1.0, 0.52), 8.0, 0.0, false])
+
+
+func ways() -> Array:
+	if _ways.is_empty():
+		for l in LANES:
+			_ways += AlleyKit.lane(l[0], l[1], l[2])
+	return _ways
+
+
+## a building that gave way shows its floors and the foot of its walls
+func _cut_tick() -> void:
+	for i in see.boxes.size():
+		var b: Array = see.boxes[i]
+		if b[8] > 0.0 and not _cuts.has(i):
+			_cuts[i] = true
+			var c := AlleyKit.cut(b[6] - at.x, at.z - b[7], b[2] - b[0], b[3] - b[1], i)
+			var sh: bool = main.pieces.shadows
+			main.pieces.shadows = false
+			main.pieces.begin_chunk("city_cut%d" % i)
+			for e in c:
+				main.pieces.add(e[0], spot(e[1], e[2]) + Vector3(0, e[3], 0))
+			main.pieces.end_chunk()
+			main.pieces.shadows = sh
+		elif b[8] <= 0.0 and _cuts.has(i):
+			_cuts.erase(i)
+			main.pieces.drop_chunk("city_cut%d" % i)
 
 
 func spot(x: float, y: float) -> Vector3:
@@ -177,11 +216,14 @@ func _stand() -> void:
 			x += YARDS[2]
 	for e in PLAN:
 		p.add(e[0], spot(e[1], e[2]))
+	for e in ways():
+		p.add(e[0], spot(e[1], e[2]) + Vector3(0, e[3], 0))
 	p.end_chunk()
 	for e in PLAN:
 		if SOLID.has(e[0]) or e[0] == "city_house":
 			var s: Array = SOLID.get(e[0], [float(js["half"][0]) * 2.0, float(js["half"][1]) * 2.0])
 			see.add(spot(e[1], e[2]), s[0], s[1], float(p.piece(e[0])["real_height_m"]))
+	see.stub = 0.0
 	see.mats = [p.mats["look_city"], p.mats["look_city_ground"]]
 	main.pixel.stepped = true
 	if main.hf != null:
@@ -248,6 +290,7 @@ func tick(delta: float) -> void:
 	_show_tick(delta)
 	if _stood:
 		see.tick(delta, main.captain.position, main.rig.camera.global_transform.basis.z, main.captain.visible and level == "")
+		_cut_tick()
 		_fine_tick(delta)
 
 
