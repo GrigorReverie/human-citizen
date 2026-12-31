@@ -318,7 +318,7 @@ func _warm(delta: float) -> void:
 		var c2 := Vector2(cp.x, cp.z)
 		var want: Array = []
 		var dc := c2.distance_to(V3Combat.CAMP)
-		var dv := c2.distance_to(cave_mouth())
+		var dv := c2.distance_to(CaveSite.mouth())
 		if on("combat") and dc < WARM_FIGHT_R:
 			want.append_array(WARM_FIGHT)
 		if on("cave") and dv < WARM_CAVE_R:

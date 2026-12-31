@@ -226,9 +226,9 @@ func _mist(on: bool) -> void:
 var _rover_off := false
 func _outside_shown(on: bool) -> void:
 	var c := current()
-	if c.is_empty() or not c.has("cave") or not main.pieces.chunks.has("cave_out"):
+	if c.is_empty() or not c.has("cave") or not main.pieces.chunks.has(c.get("out", "cave_out")):
 		return
-	var n: Node3D = main.pieces.chunks["cave_out"]
+	var n: Node3D = main.pieces.chunks[c.get("out", "cave_out")]
 	if n.visible != on:
 		n.visible = on
 		var rv = main.get("rover")          # parked over the cave: the land she stands on is out of sight
@@ -246,7 +246,7 @@ func _in(b: Dictionary, cp: Vector2, g: float) -> bool:
 	if b.has("ship"):
 		return main.ship_room_on(cp)
 	if b.has("cave"):
-		return main.scatter.in_cave(cp.x, cp.y, g)
+		return b["id"] == main.scatter.cave.get("id", "") and main.scatter.in_cave(cp.x, cp.y, g)
 	if b.has("round"):
 		var at: Vector3 = b["p"]
 		return cp.distance_to(Vector2(at.x, at.z)) < float(b["round"]) - 0.3 + g

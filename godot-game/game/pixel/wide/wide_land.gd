@@ -268,6 +268,9 @@ const BUILD := {
 	"w_ring": {"p": [["rel_ring", 0, -6, false, 2.2], ["rel_ring", 16, 8, true, 1.8], ["rel_hatch", -10, 6], ["rel_condenser", 6, 12], ["ruin_plate", -16, -2], ["rel_graves", 20, -10], ["gnd_paving", -4, 14], ["gnd_paving", 9, 2, true], ["ruin_columns", -22, -12]], "l": []},
 	"w_dunecamp": {"gen": {"size": "hamlet", "n": 11, "fac": "traders", "pur": "trade", "loc": "desert", "lay": "strip", "edge": "dune", "look": "dune", "W": 26, "H": 16,
 		"off": Vector2(0, 1.5), "pad": Vector2(2, 57), "pad_r": 32.0, "no": ["mine"]}},
+	# generated caves (CaveSite): the piece of the same name is the rock at the mouth, "cover" what grows on the land over it
+	"w_cave_root": {"cave": true, "cover": "wood"},
+	"w_cave_salt": {"cave": true, "cover": "salt"},
 	"w_saltworks": {"gen": {"size": "hamlet", "n": 5, "fac": "miners", "pur": "saltworks", "loc": "desert", "lay": "strip", "edge": "salt", "look": "salt", "W": 28, "H": 18,
 		"off": Vector2(0, 1.5), "pad": Vector2(2, 60), "pad_r": 32.0, "also": ["mess", "cabin"], "no": ["mine", "tent"]}},
 	"w_pylons": {"p": [["ruin_pylon", 0, 0, false, 1.6], ["ruin_pylon", 24, -10, true, 1.5], ["rel_pylon", -24, 10, false, 1.6], ["rel_mast", 10, 12, false, 1.3], ["inf_pipeline", -10, -6], ["inf_stakes", 14, 4], ["rel_marker", -4, 16]], "l": []},
@@ -291,7 +294,7 @@ func made(id: String) -> Dictionary:
 
 ## what stands at a place, whoever laid it out
 func parts(id: String) -> Array:
-	return made(id)["parts"] if BUILD[id].has("gen") else BUILD[id]["p"]
+	return made(id)["parts"] if BUILD[id].has("gen") else BUILD[id].get("p", [])
 
 
 ## the lamps of every place, for the main list of fixed glow lamps (the nearest few light the ground)
@@ -310,6 +313,8 @@ func lamps() -> Array:
 		for q in made(id).get("trucks", []):
 			_facts[id]["solids"].append_array(Truck.solids(c + Vector2(q["x"], q["z"]), q["h"]))
 		main.scatter.inside.append_array(_facts[id]["inside"])
+		if BUILD[id].has("cave") and main.pieces.has(id):
+			_cave_site(id, c)
 		if BUILD[id].has("gen"):
 			out.append_array(_facts[id]["lamps"])
 			for r in made(id)["keep"]:
@@ -335,6 +340,8 @@ func stream(focus: Vector2, reach: float) -> void:
 		var look: String = BUILD[id]["gen"].get("look", "") if BUILD[id].has("gen") else ""
 		if not _up.has(id) and d < reach + 900.0 and not main.pieces.look_here(look):
 			continue                       # (its building style is on its way: asked for long before he can see the place)
+		if not _up.has(id) and BUILD[id].has("cave") and d < reach + 900.0 and not (main.pieces.has(id) and main.pieces.art_here(id.trim_prefix("w_")) and main.pieces.art_here(id.trim_prefix("w_") + "_cut")):
+			continue
 		if not _up.has(id) and d < reach + 190.0:
 			_stand(id)
 		elif _up.has(id) and d > reach + 420.0:
@@ -351,7 +358,44 @@ func stream(focus: Vector2, reach: float) -> void:
 					_set_wear(_home_wear[0], _home_wear[1])
 
 
+## a generated cave lies under level ground, its mouth at the place's own spot: the rules know it from the start (its rock
+## and what grows over it come up with the other places)
+func _cave_site(id: String, c: Vector2) -> void:
+	var m: Array = main.pieces.piece(id)["inside"]["centre"]
+	var mid := c + Vector2(float(m[0]), -float(m[1])) - (CaveSite.mouth() - CaveSite.at)
+	main.scatter.add_cave(id, id, mid, main.ground.height_at(mid.x, mid.y))
+	_keep.append(main.scatter.caves[id]["rect"].grow(3.0))
+	_keep.append(Rect2(c.x - 16.0, c.y - 6.0, 34.0, 42.0))      # no tree in front of the mouth
+
+
+const COVER := {"wood": ValleyScatter.UNDER, "salt": [["gnd_salt", 3.0], ["sf_ridges", 0.6], ["dead_shrub", 0.3]]}
+func _stand_cave(id: String) -> void:
+	var cv: Dictionary = main.scatter.caves[id]
+	var o: Vector3 = cv["o"]
+	var ins: Dictionary = cv["spec"]
+	var y := o.y + float(ins["sink"])
+	main.pieces.begin_chunk(cv["out"])
+	main.pieces.add(id, Vector3(o.x + float(ins["out_c"][0]), y + float(ins["out_dy"]), o.z - float(ins["out_c"][1])), 1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id)
+	var b: Rect2 = cv["rect"].grow(4.0)
+	var kind: String = BUILD[id]["cover"]
+	for i in int(b.get_area() * (0.05 if kind == "wood" else 0.012)):
+		var q := Vector2(rng.randf_range(b.position.x, b.end.x), rng.randf_range(b.position.y, b.end.y))
+		if Vector2(q.x - o.x, o.z - q.y).distance_to(Vector2(0.0, 5.0)) < 10.0:
+			continue
+		main.pieces.add(main.scatter._pick(rng, COVER[kind]), Vector3(q.x, main.ground.height_at(q.x, q.y), q.y), rng.randf_range(0.75, 1.25), rng.randf() < 0.5)
+	main.pieces.end_chunk()
+	_up[id] = cv["out"]
+	_trucks[id] = []
+	main._hf_added = true
+
+
 func _stand(id: String) -> void:
+	if BUILD[id].has("cave"):
+		if main.scatter.caves.has(id):
+			_stand_cave(id)
+		return
 	var c: Vector2 = WideMap.PLACES[id]["at"]
 	var key := "wide_" + id
 	main.pieces.begin_chunk(key)

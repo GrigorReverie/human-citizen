@@ -95,6 +95,17 @@ func _init() -> void:
 		var ln := _add(lpk, "res://pixel/looks/", func(f: String): return f.begins_with(a + "_")) + _add(lpk, "res://pixel/looks/top/", func(f: String): return tops.has(f))
 		lpk.flush()
 		print("OUTFITS PACKED ", a, " ", ln)
+	# generated caves (12-31, tools/pack_cave_gen.py): the rock at the mouth and the cutaway of one cave in one pack
+	var cvs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/caves/caves.json"))
+	for id in cvs["pieces"]:
+		if not cvs["pieces"][id].has("inside"):
+			continue
+		var kpk := PCKPacker.new()
+		var kn: String = cvs["atlases"][cvs["pieces"][id]["atlas"]]["pack"]
+		kpk.pck_start(out.path_join("outfit_%s.pck" % kn))
+		var kc := _add(kpk, "res://pixel/caves/", func(f: String): return f.begins_with(kn + "_")) + _add(kpk, "res://pixel/caves/top/", func(f: String): return f.begins_with(id + "_"))
+		kpk.flush()
+		print("OUTFITS PACKED ", kn, " ", kc)
 	# the Brask, while the Mule stands in for her (12-29): parked, flying and leaning pictures; her wreck stays in the game
 	_pack("ship_brask", "res://pixel/ships/", out, func(f: String): return f.begins_with("brask_fly_") or f.begins_with("brask_lean_") or f.begins_with("brask_landed_"))
 	# the camp kit (12-29): fetched a little after the start (V3Camp); its atlas, its list and its shadow cards

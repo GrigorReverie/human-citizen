@@ -232,7 +232,7 @@ func _scan_world() -> void:
 					lap = maxf(lap, 1.0 if r < 6.0 else 0.5)
 	var alt := c.y - g.height_at(c.x, c.z)
 	_lap = lap * clampf(1.0 - alt / 30.0, 0.0, 1.0)
-	var dc := Vector2(c.x, c.z).distance_to(PixelPlay.cave_mouth())
+	var dc := Vector2(c.x, c.z).distance_to(CaveSite.mouth())
 	_cave_near = clampf(1.0 - dc / CAVE_NEAR, 0.0, 1.0)
 	var h0 := g.height_at(c.x, c.z)
 	var s := 0.0
@@ -253,7 +253,7 @@ func _world_beds(dt: float) -> void:
 		_beds["lap"]["t"] = 0.0
 	elif cn > 0.35 and _t >= _drip_at:
 		_drip_at = _t + _rng.randf_range(2.5, 8.0)
-		var m2 := PixelPlay.cave_mouth()
+		var m2 := CaveSite.mouth()
 		life.at("cave_drip", Vector3(m2.x, ear().y, m2.y), _rng.randf_range(0.3, 0.6) * cn)
 
 

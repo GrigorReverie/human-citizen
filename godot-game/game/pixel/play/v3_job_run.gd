@@ -324,6 +324,10 @@ func _crew_word() -> void:
 
 # ------------------------------------------------------------------ open ground
 func _open(q: Vector2) -> bool:
+	for id in main.scatter.caves:                    # not in the cut at a cave's mouth, whichever cave he is at now
+		var o: Vector3 = main.scatter.caves[id]["o"]
+		if q.distance_to(Vector2(o.x + 0.5, o.z - 4.5)) < 13.0:
+			return false
 	if not main.walker().open(Vector3(q.x, 0, q.y)) or main.ground.kinds_at(q.x, q.y).g > 0.06:
 		return false
 	if not main.scatter.cave_walkable(q.x, q.y) or (main._parked and main.in_ship(Vector3(q.x, 0, q.y)) != ""):

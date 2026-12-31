@@ -11,7 +11,7 @@ from collections import Counter
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(HERE, "..", "game")
 PIECES = ["pixel/atlas/pieces.json", "pixel/atlas/blender_pieces.json", "pixel/atlas/trees_pieces.json",
-          "pixel/camp/camp_pieces.json", "pixel/town/town_pieces.json", "pixel/ships/mule_pieces.json"]
+          "pixel/camp/camp_pieces.json", "pixel/town/town_pieces.json", "pixel/ships/mule_pieces.json", "pixel/caves/caves.json"]
 
 # kit id -> [name, id prefixes, what it is for]
 KITS = {
@@ -28,7 +28,7 @@ KITS = {
     "wreck": ["Wrecks", ["wreck", "scrap", "rusty"], "Crashed ships and their scattered parts"],
     "ruin": ["Ruins and relics", ["ruin", "ruined", "rel"], "What older people left behind"],
     "trail": ["Signs and trails", ["sign", "trl"], "Marks that show a way"],
-    "cave": ["Cave", ["cav"], "Old mine gear and cave finds"],
+    "cave": ["Cave", ["cav", "w"], "The generated caves, old mine gear and cave finds"],
     "desert": ["Desert land", ["dsr", "nat", "gnd", "bones", "cairn"], "Dry plants, bones and sandstone"],
     "canyon": ["Canyon land", ["cny", "geo"], "Cliffs, arches and steam"],
     "salt": ["Salt flats", ["sf"], "Crust, crystals and pools"],
@@ -71,7 +71,7 @@ RECIPES = [
     ["job", "Job", "now", "Who asks, what is lost, where it is and what it pays"],
     ["person", "Person", "now", "Name, work, home, clothes and daily life"],
     ["vehicle", "Vehicle or ship", "next", "A body plus the abilities you pick"],
-    ["cave", "Cave", "later", "Rooms, drops, water and finds"],
+    ["cave", "Cave", "now", "Halls, drops, flooded ways, a hidden room and what lies there, from a number and a land"],
     ["biome", "Biome", "later", "Land, plants, weather, buildings and clothes in one pack"],
     ["world", "World", "later", "A story turned into all of the above"],
 ]

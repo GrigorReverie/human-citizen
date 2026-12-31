@@ -13,7 +13,10 @@ extends Node
 ##   a lamp      SET DOWN LAMP anywhere on foot (his hand lamp from the pack: a warm light on the ground, 6 m),
 ##               TAKE LAMP to pick it up again
 ##   crystals    a seam of blue crystal in the back chamber: a cutter takes a sample (Ivo buys samples)
-## Local cave metres: x east, y north from the layout origin ValleyMap.CAVE (world z = CAVE.y - y).
+## Local cave metres: x east, y north from the layout origin CaveSite.at (world z = at.y - y).
+## 12-31: the same rules hold in every cave. CaveSite says which one he is at; watch_sites() turns the rules over to it as
+## he nears and keeps what he did in the others (_sites). Lowhollow's own story (the marks, the plate, the camp) stays
+## there: home(). A generated cave's finds come from its plan and CaveWords.
 
 const NO_SIGNAL := "No signal under the rock."
 const AIR_C := 14.0
@@ -51,11 +54,11 @@ var life: V3CaveLife                 # cave round 9: crickets, eyes, drips, dayl
 
 ## a cave point (local metres) in the world (x, z), and back
 static func pt(lx: float, ly: float) -> Vector2:
-	return Vector2(ValleyMap.CAVE.x + lx, ValleyMap.CAVE.y - ly)
+	return Vector2(CaveSite.at.x + lx, CaveSite.at.y - ly)
 
 
 static func local(w: Vector2) -> Vector2:
-	return Vector2(w.x - ValleyMap.CAVE.x, ValleyMap.CAVE.y - w.y)
+	return Vector2(w.x - CaveSite.at.x, CaveSite.at.y - w.y)
 
 
 func spec() -> Dictionary:
@@ -65,10 +68,58 @@ func spec() -> Dictionary:
 	return sc.cave["spec"]
 
 
+## is he at Lowhollow, the one cave with a story of its own?
+func home() -> bool:
+	return CaveSite.id == CaveSite.HOME
+
+
+func title() -> String:
+	return String(spec().get("name", "Lowhollow"))
+
+
+## what he did in the caves he is not at now: name -> [rigged, climbed, entered, deep's rope]
+var _sites := {}
+
+
+## the rules follow him: near another cave they are about that one from now on (caves lie far apart)
+func watch_sites() -> void:
+	var c := _cap()
+	for id: String in main.scatter.caves:
+		if id != CaveSite.id and (main.scatter.caves[id]["rect"] as Rect2).get_center().distance_to(c) < CaveSite.REACH:
+			go_site(id)
+			return
+
+
+func go_site(id: String) -> void:
+	if id == CaveSite.id or not main.scatter.caves.has(id) or doing != "":
+		return
+	_sites[CaveSite.id] = {"rigged": rigged, "climbed": climbed, "entered_h": entered_h, "rope_drop": deep.rope_drop}
+	main.scatter.at_cave(id)
+	main.ground.sink_rect = CaveSite.rect.grow(4.0)
+	var s: Dictionary = _sites.get(id, {})
+	rigged = bool(s.get("rigged", false))
+	climbed = bool(s.get("climbed", false))
+	entered_h = float(s.get("entered_h", -1.0))
+	inside = false
+	in_crawl = false
+	_draw_rope()
+	deep.new_site(bool(s.get("rope_drop", false)))
+	dark.new_site()
+	life.new_site()
+
+
+func has_pit() -> bool:
+	return spec().has("pit")
+
+
+## the find at the bottom of this cave's pit
+func pit_find() -> String:
+	return "cave_pit" if home() else CaveSite.id + "_pit"
+
+
 ## the pit [x, y, r, depth] in local metres, and the spot on its lip toward the chamber where the rope is tied
 func pit() -> Array:
-	var sp := spec()
-	return sp.get("pit", [-13.0, 31.6, 1.5, PIT_DEPTH])
+	return spec().get("pit", [-999.0, -999.0, 1.5, PIT_DEPTH])
 
 
 func pit_lip() -> Vector2:
@@ -84,6 +135,10 @@ func pit_lip() -> Vector2:
 
 ## the dead-end crawl: the one thin passage ("s" shape, r <= 1.0) that is not the entrance tunnel or the side passage
 func crawl() -> Array:
+	if spec().has("crawl"):
+		return spec()["crawl"]
+	if not home():
+		return []
 	for sh in spec().get("shapes", []):
 		if str(sh[0]) == "s" and float(sh[5]) <= 1.05:
 			return sh
@@ -117,6 +172,9 @@ func setup(m: Node3D, p: Node) -> void:
 	k.FINDS["cave_pit"] = {"pos": pt(pit()[0], pit()[1]), "needs": "", "items": {"sample": 2, "medkit": 1, "lamp": 1},
 		"title": "Bottom of the pit", "again": 0.0, "hidden": true,
 		"text": "At the bottom: a climber's drop bag, rotted at the seams. Two bagged rock samples, a sealed med kit and a hand lamp that still lights."}
+	for id: String in main.scatter.caves:
+		if id != CaveSite.HOME:
+			_finds(id, main.scatter.caves[id])
 	deep = V3CaveDeep.new()
 	add_child(deep)
 	deep.setup(m, p, self)
@@ -129,6 +187,29 @@ func setup(m: Node3D, p: Node) -> void:
 	life = V3CaveLife.new()
 	add_child(life)
 	life.setup(m, self)
+
+
+## what lies in a generated cave: its plan says where, its land's set of words says what
+func _finds(id: String, c: Dictionary) -> void:
+	var sp: Dictionary = c["spec"]
+	var w := CaveWords.set_for(sp["land"])
+	if w.is_empty():
+		return
+	var o := Vector2(c["o"].x, c["o"].z)
+	var list := []
+	var n := 0
+	for q in sp["props"]:
+		if q[0] == "end":
+			if n < w["ends"].size():
+				list.append([id + "_end%d" % n, w["ends"][n], q[1], q[2], false])
+			n += 1
+		else:
+			list.append([id + "_" + String(q[0]), w[q[0]], q[1], q[2], false])
+	if sp.has("pit"):
+		list.append([id + "_pit", w["pit"], sp["pit"][0], sp["pit"][1], true])
+	for e in list:
+		play.kit.FINDS[e[0]] = {"pos": Vector2(o.x + e[2], o.y - e[3]), "needs": "", "items": e[1][1], "title": e[1][0], "again": 0.0, "text": e[1][2],
+			"hidden": e[4], "under": id}
 
 
 func _cap() -> Vector2:
@@ -234,7 +315,8 @@ func lamps() -> Array:
 		# in the cave it is never dimmed by daylight outside (the same flag as the cave's own glow)
 		out.append([_y(p, 0.35), LAMP_COL * 1.3 * (play.camp.lamp_k() if play.get("camp") != null else 1.0), LAMP_R, 0.0, main.scatter.over_cave(p.x, p.y) or main.scatter.in_cave(p.x, p.y, 1.0)])
 	if marks != null and not spec().is_empty():
-		out.append_array(marks.lamps())
+		if home():
+			out.append_array(marks.lamps())
 		out.append_array(life.lamps())
 	return out
 
@@ -243,6 +325,7 @@ func lamps() -> Array:
 func _process(delta: float) -> void:
 	if main == null or spec().is_empty():
 		return
+	watch_sites()
 	_block_said = maxf(0.0, _block_said - delta)
 	var cp := _cap()
 	var was := inside
@@ -250,14 +333,14 @@ func _process(delta: float) -> void:
 	in_crawl = inside and crawl_at(cp)
 	# well inside, the land above lets its pictures go (video memory); they are back before he can see out
 	if main.pieces != null:
-		main.pieces.deep = inside and cp.distance_to(PixelPlay.cave_mouth()) > (12.0 if main.pieces.deep else 16.0)
+		main.pieces.deep = inside and cp.distance_to(CaveSite.mouth()) > (12.0 if main.pieces.deep else 16.0)
 	if inside and not was:
 		if entered_h < 0.0:
 			entered_h = play.kit.hours()
-			play.world.find("cave", "walked in")
-			play.note("Lowhollow. The air is cold and still and smells of wet stone. No signal under the rock.")
+			play.world.find(CaveSite.id, "walked in")
+			play.note(String(CaveWords.set_for(spec().get("land", "")).get("in", "%s. The air is cold and still and smells of wet stone. No signal under the rock.")) % title())
 		else:
-			play.note("Into Lowhollow. No signal.")
+			play.note("Into %s. No signal." % title())
 	elif was and not inside and on_foot():
 		play.note("Out under the sky. Signal back.")
 	if doing != "":
@@ -291,7 +374,7 @@ func _bottom() -> void:
 		play.note("Your grip goes near the bottom and you drop the last metre hard." + (" Too much on your back." if heavy else ""))
 	if not climbed:
 		climbed = true
-		play.note(play.kit._take_find("cave_pit"))
+		play.note(play.kit._take_find(pit_find()))
 	else:
 		play.note("Nothing more down here but the cold and the crystals overhead.")
 
@@ -469,6 +552,9 @@ func take_rope() -> String:
 func _draw_rope() -> void:
 	if _rope_node:
 		_rope_node.queue_free()
+		_rope_node = null
+	if not rigged or not has_pit():
+		return
 	var a := pit_lip()
 	var p := pit()
 	var c := pt(p[0], p[1])
@@ -554,7 +640,7 @@ func markers() -> Array:
 		return out                       # (his hands are full, and nothing covers him on the rope)
 	var cp := _cap()
 	var lip := pit_lip()
-	if cp.distance_to(lip) < PIT_REACH:
+	if has_pit() and cp.distance_to(lip) < PIT_REACH:
 		var items := []
 		if doing != "":
 			items = []
@@ -571,7 +657,7 @@ func markers() -> Array:
 			out.append({"title": "Hand lamp", "key": "lamp_%d" % i, "pos": _y(p, 0.9), "icon": "torch", "r": 3.0,
 				"items": [["TAKE LAMP", "lamp_take:%d" % i, true]]})
 	out.append_array(deep.markers())
-	if inside:
+	if inside and home():
 		out.append_array(marks.markers())
 	return out
 
@@ -607,12 +693,16 @@ func save_state() -> Dictionary:
 	var lp := []
 	for p in lamps_down:
 		lp.append([p.x, p.y])
-	return {"below": main.scatter.below, "entered_h": entered_h, "rigged": rigged, "climbed": climbed, "lamps": lp, "deep": deep.save_state(), "marks": marks.save_state()}
+	return {"site": CaveSite.id, "sites": _sites, "below": main.scatter.below, "entered_h": entered_h, "rigged": rigged, "climbed": climbed, "lamps": lp, "deep": deep.save_state(), "marks": marks.save_state()}
 
 
 func load_state(d) -> void:
 	if typeof(d) != TYPE_DICTIONARY:
 		return
+	_sites = d.get("sites", {})
+	if String(d.get("site", CaveSite.HOME)) != CaveSite.id:
+		go_site(String(d["site"]) if d.has("site") else CaveSite.HOME)
+		_sites = d.get("sites", {})
 	entered_h = float(d.get("entered_h", -1.0))
 	if d.has("below"):
 		main.scatter.resume_below = 1 if d["below"] else 0      # (older saves: over a cave floor meant in it)

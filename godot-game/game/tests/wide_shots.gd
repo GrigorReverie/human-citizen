@@ -29,6 +29,9 @@ func _initialize():
 	var sw: Vector2 = WideMap.PLACES["w_saltworks"]["at"]
 	for e in [["salt_all", 0, 6, "115", "13"], ["salt_town", -4, 4, "78", "10"], ["salt_w", -22, 2, "60", "16"], ["salt_e", 18, 2, "60", "9"], ["salt_night", 4, 2, "75", "21.5"], ["salt_dusk", 4, 4, "70", "17.2"]]:
 		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [sw.x + e[1], sw.y + e[2]], "zoom": e[3], "wearnow": "1"}])
+	for e in [["root_mouth", "w_cave_root"], ["salt_mouth", "w_cave_salt"]]:      # the generated caves from outside
+		var cm: Vector2 = WideMap.PLACES[e[1]]["at"]
+		SHOTS.append([e[0], {"t": "14", "at": "%f,%f" % [cm.x - 2.0, cm.y + 4.0], "zoom": "30"}])
 	# the roads and who drives them
 	SHOTS.append(["road_dune", {"t": "9.5", "at": "1912,-2222", "zoom": "42", "truck_logger": "628"}])
 	SHOTS.append(["road_wood", {"t": "14", "at": "2783,-834", "zoom": "48", "truck_logger": "2387"}])

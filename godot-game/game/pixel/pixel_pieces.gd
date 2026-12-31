@@ -78,6 +78,11 @@ func _init() -> void:
 		var lk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/looks/looks.json"))
 		lib["pieces"].merge(lk["pieces"], true)
 		lib["atlases"].merge(lk["atlases"], true)
+	# generated caves (blender/pixel_town/cave_gen.py): the rock round the mouth and the cutaway, a pack each (art_here)
+	if FileAccess.file_exists("res://pixel/caves/caves.json"):
+		var cv: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/caves/caves.json"))
+		lib["pieces"].merge(cv["pieces"], true)
+		lib["atlases"].merge(cv["atlases"], true)
 	# ships baked by tools/bake_ship_sprite.gd: one picture each (their own atlas)
 	if FileAccess.file_exists("res://pixel/ships/ships.json"):
 		var ships: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/ships.json"))
@@ -418,7 +423,12 @@ func _has_under(path: String) -> bool:
 ## is this building style ("dune", "forest", "salt" ...) here to be drawn? Asks for its pack the first time. A style without
 ## a pack, or no style at all, is always here
 func look_here(style: String) -> bool:
-	var a: Dictionary = lib["atlases"].get("look_" + style, {})
+	return art_here("look_" + style)
+
+
+## the same for any atlas that comes in a pack of its own
+func art_here(atlas: String) -> bool:
+	var a: Dictionary = lib["atlases"].get(atlas, {})
 	return not a.has("pack") or OutfitPack.fetch(a["pack"], a["col"])
 
 
@@ -491,7 +501,7 @@ func _put_away(near_atlas: Dictionary) -> void:
 		_back.clear()
 		var stay := {}
 		for k in chunks:
-			if DEEP_KEEP.any(func(s): return String(str(k)).begins_with(s)) and str(k) != "cave_out":
+			if DEEP_KEEP.any(func(s): return String(str(k)).begins_with(s)) and str(k) != "cave_out" and not lib["pieces"].has(str(k).trim_prefix("cave_")):
 				for c in chunks[k].get_children():
 					if c.has_meta("real_atlas"):
 						stay[c.get_meta("real_atlas")] = true

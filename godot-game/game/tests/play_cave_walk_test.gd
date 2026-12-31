@@ -34,8 +34,11 @@ func _initialize():
 			shots = a.substr(6)
 			DirAccess.make_dir_recursive_absolute(shots)
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
-	main.set_meta("opts", {"save": "0", "t": "14", "time_run": "0", "at": "414,-26"})
+	main.set_meta("opts", {"save": "0", "t": "14", "time_run": "0", "at": _start()})
 	root.add_child(main)
+
+func _start() -> String:
+	return "414,-26"
 
 func W(lx: float, ly: float) -> Vector2:
 	return Vector2(o.x + lx, o.z - ly)
@@ -169,6 +172,63 @@ func _press_ring(key: String, nth := 0) -> String:
 	print("  PRESS %s: no ring here" % key)
 	return ""
 
+## the way he goes (gen_cave_walk_test.gd has its own)
+func _steps() -> Array:
+	var cm: Vector2 = PixelPlay.cave_mouth()
+	var dp = main.play.cave.deep
+	return [
+		["walk", "cache", PixelPlay.cave_mouth() + Vector2(-6, 16) + Vector2(1.0, 0.5)],
+		["ring", "find_cave_cache"],
+		["walk", "slot", W(-3.0, 3.0)],
+		["walk", "pit lip", W(-11.0, 30.0)],
+		["shot", "c1_pit_lip"],
+		["look"],
+		["ring", "cave_pit"],
+		["wait", 9.0],
+		["look"],
+		["ring", "cave_pit"],
+		["shot", "c2_pit_climb"],
+		["wait", 16.0],
+		["look"],
+		["ring", "cave_pit", 1],
+		["walk", "squeeze", W(1.0, 36.6)],
+		["look"],
+		["ring", "cave_squeeze"],
+		["wait", 1.0],
+		["shot", "c3_squeeze"],
+		["walk", "through", W(-5.0, 42.0)],
+		["look"],
+		["walk", "back", W(1.0, 36.6)],
+		["look"],
+		["ring", "cave_pack"],
+		["walk", "scree foot", W(20.5, 27.0)],
+		["self", "status:sneak"],
+		["walk", "ledge top", dp.top_spot()],
+		["self", "status:relaxed"],
+		["look"],
+		["ring", "cave_ledge"],
+		["wait", 6.0],
+		["look"],
+		["shot", "c4_ledge"],
+		["ring", "cave_ledge"],
+		["wait_auto", 14.0],
+		["shot", "c5_hall"],
+		["walk", "camp", W(20.0, 41.4)],
+		["look"],
+		["ring", "find_cave_camp"],
+		["shot", "c6_camp"],
+		["walk", "rope foot", dp.bottom_spot()],
+		["look"],
+		["ring", "cave_ledge"],
+		["wait_auto", 14.0],
+		["look"],
+		["ring", "cave_ledge", 1],
+		["walk", "scree foot again", W(20.5, 27.0)],
+		["walk", "out", W(-3.0, 3.0)],
+		["walk", "outside", cm + Vector2(2, 8)],
+		["end"],
+	]
+
 func _process(_d) -> bool:
 	f += 1
 	if f < 20:
@@ -176,60 +236,7 @@ func _process(_d) -> bool:
 	if f == 20:
 		o = main.scatter.cave["o"]
 		main._stick_id = 99
-		var cm: Vector2 = PixelPlay.cave_mouth()
-		var dp = main.play.cave.deep
-		steps = [
-			["walk", "cache", PixelPlay.cave_mouth() + Vector2(-6, 16) + Vector2(1.0, 0.5)],
-			["ring", "find_cave_cache"],
-			["walk", "slot", W(-3.0, 3.0)],
-			["walk", "pit lip", W(-11.0, 30.0)],
-			["shot", "c1_pit_lip"],
-			["look"],
-			["ring", "cave_pit"],
-			["wait", 9.0],
-			["look"],
-			["ring", "cave_pit"],
-			["shot", "c2_pit_climb"],
-			["wait", 16.0],
-			["look"],
-			["ring", "cave_pit", 1],
-			["walk", "squeeze", W(1.0, 36.6)],
-			["look"],
-			["ring", "cave_squeeze"],
-			["wait", 1.0],
-			["shot", "c3_squeeze"],
-			["walk", "through", W(-5.0, 42.0)],
-			["look"],
-			["walk", "back", W(1.0, 36.6)],
-			["look"],
-			["ring", "cave_pack"],
-			["walk", "scree foot", W(20.5, 27.0)],
-			["self", "status:sneak"],
-			["walk", "ledge top", dp.top_spot()],
-			["self", "status:relaxed"],
-			["look"],
-			["ring", "cave_ledge"],
-			["wait", 6.0],
-			["look"],
-			["shot", "c4_ledge"],
-			["ring", "cave_ledge"],
-			["wait_auto", 14.0],
-			["shot", "c5_hall"],
-			["walk", "camp", W(20.0, 41.4)],
-			["look"],
-			["ring", "find_cave_camp"],
-			["shot", "c6_camp"],
-			["walk", "rope foot", dp.bottom_spot()],
-			["look"],
-			["ring", "cave_ledge"],
-			["wait_auto", 14.0],
-			["look"],
-			["ring", "cave_ledge", 1],
-			["walk", "scree foot again", W(20.5, 27.0)],
-			["walk", "out", W(-3.0, 3.0)],
-			["walk", "outside", cm + Vector2(2, 8)],
-			["end"],
-		]
+		steps = _steps()
 		t_step = f
 	if si >= steps.size():
 		return false

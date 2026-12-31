@@ -128,6 +128,7 @@ var _load := 0.0
 var _rough := 0.0
 var _wet_g := 0.0
 var _cave_pools: Array = []
+var _pools_of := ""
 
 
 func setup(s: PixelSound) -> void:
@@ -554,13 +555,15 @@ func _places() -> void:
 ## the cave: a low breath out of its mouth and from below, water running somewhere, drops in the pools, a stone that
 ## lets go. The deeper he is, the longer everything rings.
 func _cave(c: Vector3, c2: Vector2, cave: bool) -> void:
-	var mouth := PixelPlay.cave_mouth()
+	var mouth := CaveSite.mouth()
 	var cn: float = snd._cave_near * snd._cave_near
 	_bed("cave_deep", 1.0 if cave else 0.7 * cn, 1.0 - 0.12 * _deep(), null if cave else Vector3(mouth.x, c.y, mouth.y))
 	if not cave:
 		_bed("cave_water", 0.0)
 		return
-	if _cave_pools.is_empty():
+	if _pools_of != CaveSite.id:
+		_pools_of = CaveSite.id
+		_cave_pools.clear()
 		for sh in main.scatter.cave.get("spec", {}).get("water", []):
 			_cave_pools.append(V3Cave.pt((sh[1] + sh[3]) * 0.5, (sh[2] + sh[4]) * 0.5) if sh[0] == "s" else V3Cave.pt(sh[1], sh[2]))
 	var pool = null

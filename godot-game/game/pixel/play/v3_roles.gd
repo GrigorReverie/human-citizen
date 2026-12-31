@@ -629,7 +629,7 @@ func _scout_look() -> void:
 		var to := _cave_goal()
 		if to != Vector2.INF and to.distance_to(cp) > 6.0:
 			_say(n, "Feel that draught? It comes from %s. The way on is that way, about %d m." % [way(to - cp), roundi(to.distance_to(cp) / 5.0) * 5]
-				if not to.is_equal_approx(PixelPlay.cave_mouth()) else "We've seen the deep end. The way out is %s, about %d m." % [way(to - cp), roundi(to.distance_to(cp) / 5.0) * 5])
+				if not to.is_equal_approx(CaveSite.mouth()) else "We've seen the deep end. The way out is %s, about %d m." % [way(to - cp), roundi(to.distance_to(cp) / 5.0) * 5])
 
 
 ## where the way on leads in the cave: the survey camp until he has found it, then back out
@@ -640,7 +640,10 @@ func _cave_goal() -> Vector2:
 	var cp: Array = spec.get("camp", [])
 	if cp.size() >= 2 and not play.kit.taken.has("cave_camp"):
 		return V3Cave.pt(float(cp[0]), float(cp[1]))
-	return PixelPlay.cave_mouth()
+	for r in spec.get("rooms", []):         # a generated cave: its heart until he has looked there
+		if r["kind"] == "heart" and not play.kit.taken.has(CaveSite.id + "_heart"):
+			return V3Cave.pt(r["c"][0], r["c"][1])
+	return CaveSite.mouth()
 
 
 # ------------------------------------------------------------------ in a fight (V3Combat asks)

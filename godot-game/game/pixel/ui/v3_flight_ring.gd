@@ -362,7 +362,7 @@ var _path_t := 0.0
 func tall_at(x: float, z: float) -> float:
 	var h: float = main.core.ground.call(x, z)
 	var p := Vector2(x, z)
-	if ValleyMap.LEDGE.has_point(p):
+	if CaveSite.ledge.has_point(p):
 		return h + 2.8
 	if p.distance_to(ValleyMap.MESA) < 45.0:
 		return h + 30.0

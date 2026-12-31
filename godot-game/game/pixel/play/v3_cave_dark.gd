@@ -46,6 +46,21 @@ func setup(m: Node3D, c: Node) -> void:
 	on = String(main.opts.get("cdark", "1")) != "0"
 
 
+## another cave: forget the old one's plan (it is made again as he goes in)
+func new_site() -> void:
+	if n != null:
+		n.queue_free()
+		n = null
+	plan.clear()
+	cells.clear()
+	like.clear()
+	lit.clear()
+	_tex.clear()
+	nx = 0
+	ny = 0
+	_at = Vector2.INF
+
+
 func _plan() -> void:
 	var r: Rect2 = main.scatter.cave["rect"]
 	r = r.grow(3.0)

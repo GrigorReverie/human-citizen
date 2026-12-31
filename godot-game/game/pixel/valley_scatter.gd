@@ -641,7 +641,33 @@ func deck_y(x: float, z: float) -> float:
 var cave := {}
 
 
+## every cave there is, by its name on his map; cave = the one he is at (CaveSite)
+var caves := {}
+
+
+func at_cave(id: String) -> void:
+	cave = caves[id]
+	below = false
+	_him = Vector2.INF
+	if id == CaveSite.HOME:
+		CaveSite.home()
+	else:
+		CaveSite.use(id, Vector2(cave["o"].x, cave["o"].z), cave["spec"]["body"])
+
+
+## a generated cave (its piece in pixel/caves/caves.json), its middle at this spot of level ground
+func add_cave(id: String, piece: String, mid: Vector2, y: float) -> void:
+	var ins: Dictionary = p.piece(piece)["inside"]
+	var c: Array = ins["centre"]
+	var low := y - float(ins["sink"])
+	var o := Vector3(mid.x - float(c[0]), low, mid.y + float(c[1]))
+	caves[id] = {"id": id, "cut": String(ins["cut"]), "p": Vector3(mid.x, low, mid.y), "o": o, "spec": ins, "cave": true, "out": "cave_" + id,
+		"rect": CaveSite.land(Vector2(o.x, o.z), ins["body"]), "falls": true}
+	inside.append(caves[id])
+
+
 func _cave(Y: Callable) -> void:
+	CaveSite.home()
 	if not p.has("town_cave"):
 		return
 	var d: Dictionary = p.piece("town_cave")
@@ -663,6 +689,7 @@ func _cave(Y: Callable) -> void:
 	var o := Vector3(ValleyMap.CAVE.x, at.y, ValleyMap.CAVE.y)
 	cave = {"id": "town_cave", "cut": str(ins["cut"]), "p": at, "o": o, "spec": ins, "cave": true,
 		"rect": Rect2(cb.position.x, cb.position.y, cb.size.x, cb.size.y)}
+	caves[CaveSite.HOME] = cave
 	inside.append(cave)
 	# Grigor 12-24 NOTE at the end of the side passage off the first hall ("It looks like I should be able to keep
 	# going but I don't think there is a path there"): the drawing's passage just stops in the dark. A rockfall now
@@ -722,9 +749,9 @@ func _cut(lx: float, ly: float) -> Vector2:
 ## in the cut a body stands below the land, and the ledge's picture hangs in front of it: drawn this much nearer (m)
 const CUT_PUSH := 2.6
 func in_cut(at: Vector3) -> bool:
-	if cave.is_empty() or not ValleyMap.LEDGE.has_point(Vector2(at.x, at.z)):
+	if cave.is_empty() or not CaveSite.ledge.has_point(Vector2(at.x, at.z)):
 		return false
-	var c := _cut(at.x - ValleyMap.CAVE.x, ValleyMap.CAVE.y - at.z)
+	var c := _cut(at.x - CaveSite.at.x, CaveSite.at.y - at.z)
 	return c.y < 0.3 and c.x < 10.0
 
 
@@ -744,7 +771,7 @@ func cave_sunk(wx: float, wz: float) -> float:
 func level_at(wx: float, wz: float, was: bool) -> bool:
 	if cave.is_empty():
 		return false
-	if not ValleyMap.BUTTE.grow(4.0).has_point(Vector2(wx, wz)):
+	if not CaveSite.rect.grow(4.0).has_point(Vector2(wx, wz)):
 		return false
 	var o: Vector3 = cave["o"]
 	var c := _cut(wx - o.x, o.z - wz)
@@ -789,7 +816,7 @@ func _ledge_open(lx: float, ly: float, grow := 0.0) -> bool:
 
 ## a wide body (the rover) on the land here
 func ledge_blocks(wx: float, wz: float, grow: float) -> bool:
-	return not cave.is_empty() and ValleyMap.LEDGE.grow(3.0).has_point(Vector2(wx, wz)) and not _ledge_open(wx - ValleyMap.CAVE.x, ValleyMap.CAVE.y - wz, grow)
+	return not cave.is_empty() and CaveSite.ledge.grow(3.0).has_point(Vector2(wx, wz)) and not _ledge_open(wx - CaveSite.at.x, CaveSite.at.y - wz, grow)
 
 
 ## may a body stand here? Under the rock: on the cave's floors and in the cut. On top: anywhere but the ledge
@@ -797,14 +824,14 @@ func cave_walkable(wx: float, wz: float) -> bool:
 	if cave.is_empty():
 		return true
 	if not below:
-		return not ValleyMap.LEDGE.has_point(Vector2(wx, wz)) or _ledge_open(wx - ValleyMap.CAVE.x, ValleyMap.CAVE.y - wz)
+		return not CaveSite.ledge.has_point(Vector2(wx, wz)) or _ledge_open(wx - CaveSite.at.x, CaveSite.at.y - wz)
 	var o: Vector3 = cave["o"]
 	var lx := wx - o.x
 	var ly := o.z - wz
 	var sp: Dictionary = cave["spec"]
 	var body: Array = sp["body"]
 	if _body_d(lx, ly, body, float(sp["body_r"])) > 0.8:
-		return not ValleyMap.LEDGE.has_point(Vector2(wx, wz)) or _ledge_open(lx, ly)      # past the cave: the valley floor
+		return not CaveSite.ledge.has_point(Vector2(wx, wz)) or _ledge_open(lx, ly)      # past the cave: the valley floor
 	for b in sp["blocks_c"]:
 		if Vector2(lx, ly).distance_to(Vector2(b[1], b[2])) < float(b[3]) + 0.2:
 			return false

@@ -47,7 +47,18 @@ def _near(mask, r):
     return out
 
 
-def paint(col, nh, kinds, anchor, stones, rings, mpp=0.06):
+def _foot(z, mask, r):
+    """how high each crystal's foot stands: the lowest of its own pixels near by (caves whose floors rise and fall)"""
+    a = np.where(mask, z, 99.0)
+    for ax in (0, 1):
+        a = np.min([np.roll(a, s, ax) for s in range(-r, r + 1, 2)], axis=0)
+    return np.where(mask, a, 0.0)
+
+
+def paint(col, nh, kinds, anchor, stones, rings, mpp=0.06, tone=None):
+    """tone (12-31): (what grows, what is crystal) in another land's colours; None is Lowhollow"""
+    GREEN, BLUE = tone if tone else (globals()['GREEN'], globals()['BLUE'])
+    G = np.array(GREEN, float) / np.array(globals()['GREEN'], float)
     h, w = col.shape[:2]
     rgb = col[..., :3].astype(float)
     on = col[..., 3] > 0
@@ -72,20 +83,21 @@ def paint(col, nh, kinds, anchor, stones, rings, mpp=0.06):
         glow = np.maximum(glow, k)
 
     # crystals
-    z = nh[..., 2] / 255.0 * 24.0 - LIFT - 1.2
+    z = nh[..., 2] / 255.0 * 24.0 - LIFT
+    z = z - (1.2 if tone is None else _foot(z, blue, 26))
     up = np.clip(z / 1.25, 0, 1)
     nx, ny = nh[..., 0].astype(float), nh[..., 1].astype(float)
     turn = np.maximum(np.abs(nx - np.roll(nx, 1, 1)), np.abs(ny - np.roll(ny, 1, 1)))
     facet = (np.clip(turn / 40.0, 0, 1)) * blue
-    rgb = np.where(blue[..., None], rgb * (0.80 + 0.35 * n1[..., None]) + facet[..., None] * np.array([46, 58, 70]), rgb)
+    rgb = np.where(blue[..., None], rgb * (0.80 + 0.35 * n1[..., None]) + facet[..., None] * (np.array([46, 58, 70]) if tone is None else np.array(BLUE) * 0.32), rgb)
     glow = np.where(blue, 0.05 + 0.34 * (1 - up) ** 1.8 * (0.4 + 1.0 * n2) + 0.14 * facet, glow)
     lay(~blue & ~green, BLUE, _near(blue, 12) ** 2.2 * line * (0.18 + 0.34 * n2))
     # fungus
     under = green & ~np.roll(green, -1, 0)
     lip = green & ~under & ~np.roll(green, -2, 0)
-    rgb = np.where(green[..., None], rgb * (0.85 + 0.55 * n3[..., None]) + np.array([4, 16, 12]), rgb)
+    rgb = np.where(green[..., None], rgb * (0.85 + 0.55 * n3[..., None]) + np.array([4, 16, 12]) * G, rgb)
     rgb = np.where(lip[..., None], rgb * 0.7 + np.array(GREEN) * 0.3, rgb)
-    rgb = np.where(under[..., None], rgb * 0.35 + np.array([92, 184, 138]) * (0.45 + 0.4 * n1[..., None]), rgb)
+    rgb = np.where(under[..., None], rgb * 0.35 + np.array([92, 184, 138]) * G * (0.45 + 0.4 * n1[..., None]), rgb)
     glow = np.where(green, 0.10 + 0.16 * n2, glow)
     glow = np.where(lip, 0.18 + 0.20 * n1, glow)
     glow = np.where(under, 0.22 + 0.45 * n2 * n1 + 0.10 * grain, glow)

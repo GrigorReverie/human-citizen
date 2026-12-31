@@ -57,6 +57,7 @@ func setup(h_path: String, k_path: String, r: Vector4, hr: Vector2) -> void:
 	mat.set_shader_parameter("kmap", tex_k)
 	mat.set_shader_parameter("wide_on", 1.0 if wide_on else 0.0)
 	mat.render_priority = -1            # 12-30: the ground is the dearest thing to draw: last, so what stands on it hides it for free
+	mat.set_shader_parameter("ledge_at", _ledges())
 	far_mat = mat.duplicate()
 	far_mat.set_shader_parameter("sink", 0.6)
 	hmat = ShaderMaterial.new()
@@ -324,3 +325,15 @@ func normal_at(x: float, z: float) -> Vector3:
 		return Vector3(-s.y, 1.0, -s.z).normalized()
 	var e := 2.0
 	return Vector3(height_at(x - e, z) - height_at(x + e, z), 2.0 * e, height_at(x, z - e) - height_at(x, z + e)).normalized()
+
+
+## the middles of the ledges at the cave mouths (ground.gdshader keeps the land out of their cuts): Lowhollow's, then the
+## generated caves' (WideMap.PLACES of kind "cave"; their spot is the mouth, CaveSite.mouth())
+func _ledges() -> PackedVector2Array:
+	var out := PackedVector2Array([ValleyMap.CAVE + Vector2(0.5, -4.5)])
+	for id in WideMap.PLACES:
+		if WideMap.PLACES[id]["kind"] == "cave" and out.size() < 4:
+			out.append(WideMap.PLACES[id]["at"] + Vector2(6.5, -5.5))
+	while out.size() < 4:
+		out.append(Vector2(1e6, 1e6))
+	return out

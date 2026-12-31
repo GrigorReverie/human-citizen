@@ -78,6 +78,8 @@ const CLUES := [
 	{"id": "pool", "place": "pool", "who": ["Settler", "Watch guard", "Depot hand"], "text": "The creek ends in a seep pool out west. Grazers drink there at dusk."},
 	{"id": "scour", "place": "scour", "who": ["Watch guard", "Bartender", "Trader"], "text": "There's a Scour crew camped east of the crashed hauler, stripping it. They shoot at lights. Go quiet, or don't go."},
 	{"id": "survey3", "place": "cave", "who": ["Clerk", "Bartender", "Settler"], "text": "Before Halden there was a survey party. Went into Lowhollow with a case of instruments and never came out. Past the scree, they say. Take spare cells, and an air can."},
+	{"id": "quietreach", "place": "w_cave_root", "who": ["Sawyer", "Crane hand", "Forager", "Drifter"], "text": "South-west of Tarrow Mill the ground rings hollow. There's a mossy shelf of rock with a way down under it. The mill hands kept rope in there once. If the low part is flooded, hold your breath or go home."},
+	{"id": "embervault", "place": "w_cave_salt", "who": ["Block cutter", "Salt raker", "Brine keeper", "Prospector"], "text": "The first cutters didn't work the pans, they went under. A white ledge out on the flats, south-west of the saltworks. They said the walls held a fire that never burnt anybody."},
 	{"id": "mesa", "place": "mesa", "who": ["Clerk", "Trader", "Watch guard"], "text": "The flat-top on the north rim is the old survey mark. You see the whole wash from up there."},
 ]
 

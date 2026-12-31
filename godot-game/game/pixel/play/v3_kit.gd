@@ -596,6 +596,8 @@ func markers() -> Array:
 		var f: Dictionary = FINDS[id]
 		if f.get("hidden", false):
 			continue                        # reached another way (the pit bottom: by the cave's rope)
+		if f.has("under") and (play.get("cave") == null or not play.cave.inside or CaveSite.id != f["under"]):
+			continue                        # (in a cave: not through its roof)
 		if cp.distance_to(f["pos"]) < FIND_R and find_ready(id):
 			var plain: bool = f["needs"] == "" or opened.has(id) or remain.has(id)
 			var label: String = "SEARCH" if plain else ToolJobs.JOBS[f["needs"]][0].to_upper()

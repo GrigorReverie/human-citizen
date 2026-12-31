@@ -88,6 +88,18 @@ func spec() -> Dictionary:
 	return cave.spec()
 
 
+## another cave (V3Cave.go_site): its ledge, and whether his rope still hangs there
+func new_site(rope: bool) -> void:
+	_drop_cache = {}
+	rope_drop = rope
+	on_rope = false
+	climbing = false
+	on_scree = false
+	in_squeeze = false
+	in_bad_air = false
+	_draw_rope()
+
+
 func _fdy(w: Vector2) -> float:
 	return main.scatter.cave_floor_dy(w.x, w.y)
 
@@ -254,7 +266,7 @@ func fall(h: float, where: String, land: Vector3) -> void:
 	var hh := h + (0.8 if running else 0.0)
 	play.sound.play("impact_body", 1.0, 0.85)
 	if hh >= FALL_DEAD:
-		play.body.damage(1.0, "a %.0f m fall in Lowhollow" % h)
+		play.body.damage(1.0, "a %.0f m fall in %s" % [h, cave.title()])
 		return
 	if hh >= FALL_BAD:
 		play.body.damage(0.4, "fell %.0f m" % h, &"leg")
@@ -273,7 +285,7 @@ func fall(h: float, where: String, land: Vector3) -> void:
 		_fade_to(func():
 			if not cave.climbed:
 				cave.climbed = true
-				play.note(play.kit._take_find("cave_pit"))
+				play.note(play.kit._take_find(cave.pit_find()))
 			var lip: Vector2 = cave.pit_lip()
 			main.captain.position = Vector3(lip.x, cave._floor(lip.x, lip.y), lip.y)
 			play.note("It takes you a long, painful while to climb out of the pit."))
@@ -577,7 +589,7 @@ func markers() -> Array:
 		out.append({"title": "Your pack", "key": "cave_pack", "pos": cave._y(pack_left["pos"], 0.9), "icon": "crate", "r": 3.0,
 			"items": [["PACK ON", "cave_pack_on", true]]})
 	var plate := V3Cave.pt(-7.0, 42.3)
-	if cp.distance_to(plate) < 2.6:
+	if cave.home() and cp.distance_to(plate) < 2.6:
 		out.append({"title": "Metal plate", "key": "cave_plate", "pos": cave._y(plate, 0.8), "icon": "search", "r": 2.6,
 			"items": [["READ", "cave_plate", true]]})
 	return out

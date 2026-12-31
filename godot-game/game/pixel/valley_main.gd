@@ -157,7 +157,7 @@ func _ready() -> void:
 	add_child(ground)
 	ground.overlay = _ship_floor
 	ground.sink = func(x: float, z: float) -> float: return scatter.cave_sunk(x, z) if scatter != null else 0.0
-	ground.sink_rect = ValleyMap.BUTTE.grow(4.0)
+	ground.sink_rect = CaveSite.rect.grow(4.0)
 	ground.wide_on = opts.get("wide", "1") != "0"    # the land round the valley (pixel/wide/)
 	ground.setup("res://pixel/valley/valley_h.png", "res://pixel/valley/valley_k.png", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D), Vector2(ValleyMap.H0, ValleyMap.H1))
 	CaptainSprite.ground_at = func(x: float, z: float) -> float: return ground.height_at(x, z)
@@ -1057,8 +1057,8 @@ func land_blocked(at: Vector2) -> String:
 	if at.length() < ValleyMap.PAD_R * 0.5:
 		return ""                     # the pad is made for her
 	var hr := Rect2(sk.half.position + at, sk.half.size)
-	if ValleyMap.BUTTE.grow(4.0).intersects(hr) or at.distance_to(ValleyMap.MESA) < 45.0 + sk.half.size.x * 0.5:
-		return "hollow ground under her" if ValleyMap.BUTTE.grow(4.0).intersects(hr) else "rock under her"
+	if CaveSite.rect.grow(4.0).intersects(hr) or at.distance_to(ValleyMap.MESA) < 45.0 + sk.half.size.x * 0.5:
+		return "hollow ground under her" if CaveSite.rect.grow(4.0).intersects(hr) else "rock under her"
 	var gy := ground.height_at(at.x, at.y)
 	var lo := gy
 	var hi := gy
@@ -1925,7 +1925,7 @@ func walk_route(a: Vector3, b: Vector3) -> Array:
 
 
 func _solid(p: Vector3) -> bool:
-	if rover and not rover.aboard and rover.has_method("blocks") and not (scatter.below and ValleyMap.BUTTE.has_point(Vector2(p.x, p.z))) and rover.blocks(p):
+	if rover and not rover.aboard and rover.has_method("blocks") and not (scatter.below and CaveSite.rect.has_point(Vector2(p.x, p.z))) and rover.blocks(p):
 		return true                       # (parked over the cave she is on its roof)
 	if land.traffic != null and land.traffic.blocks(p):
 		return true
@@ -1949,7 +1949,7 @@ func _solid_shapes(p: Vector3) -> bool:
 	if rover != null and rover._checking:
 		if scatter.ledge_blocks(p.x, p.z, 0.5):
 			return true
-	elif ValleyMap.BUTTE.grow(4.0).has_point(Vector2(p.x, p.z)) and not scatter.cave_walkable(p.x, p.z):
+	elif CaveSite.rect.grow(4.0).has_point(Vector2(p.x, p.z)) and not scatter.cave_walkable(p.x, p.z):
 		return true
 	if _parked:
 		var zn := in_ship(p)
@@ -3466,7 +3466,7 @@ func _think() -> void:
 		pool.append("Running water this far out. Someone will build here one day.")
 	if c.distance_to(ValleyMap.WRECK) < 160.0:
 		pool.append("That hauler came down hard. Nobody walked away from that.")
-	if c.distance_to(ValleyMap.CAVE) < 120.0:
+	if c.distance_to(CaveSite.at) < 120.0:
 		pool.append("Cold air breathing out of the rock. Bring a lamp.")
 	if c.x > 1300.0:
 		pool.append("Pine and wet moss. Smells like nowhere I've lived.")

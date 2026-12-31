@@ -30,8 +30,18 @@ func setup(m: Node3D, c: Node) -> void:
 	main = m
 	cave = c
 	name = "Life"
+	new_site()
+
+
+## the crickets' homes and the drips of the cave he is at (a generated one's plan has its own)
+var _drips: Array = DRIPS
+
+func new_site() -> void:
 	_rng.seed = 2209
-	for h in HOMES:
+	bugs.clear()
+	eye = {}
+	_drips = cave.spec().get("drips", DRIPS)
+	for h in cave.spec().get("homes", HOMES):
 		for i in PER:
 			bugs.append({"p": Vector2(h[0], h[1]) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.2, 1.0),
 				"h": Vector2(h[0], h[1]), "a": _rng.randf() * TAU, "run": 0.0, "wait": _rng.randf_range(0.5, 5.0)})
@@ -177,7 +187,7 @@ func _draw(c: Vector2) -> void:
 		var r: Vector3 = main.rig.camera.global_basis.x * 0.11
 		for s in [-1.0, 1.0]:
 			_dot(at + r * s, 0.07, 0.06, Color(0.75, 1.0, 0.62, k * 0.9))
-	for dr in DRIPS:
+	for dr in _drips:
 		var l := Vector2(dr[0], dr[1])
 		if l.distance_to(c) > 16.0:
 			continue

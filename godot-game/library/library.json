@@ -8419,6 +8419,80 @@
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
+"w_cave_root": {
+"name": "Quietreach, ledge and mouth",
+"kit": "cave",
+"kind": "prop",
+"biomes": [
+"wood"
+],
+"tech": "frontier",
+"uses": [
+"landmark",
+"cave",
+"enter",
+"climb"
+],
+"wear": "worn",
+"wide_m": 14.5,
+"tall_m": 7.0,
+"walk_in": true,
+"file": "pixel/caves/caves.json"
+},
+"w_cave_root_cut": {
+"name": "Quietreach, inside",
+"kit": "cave",
+"kind": "interior",
+"biomes": [
+"wood"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 63.2,
+"tall_m": 14.0,
+"walk_in": false,
+"file": "pixel/caves/caves.json"
+},
+"w_cave_salt": {
+"name": "Embervault, ledge and mouth",
+"kit": "cave",
+"kind": "prop",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"landmark",
+"cave",
+"enter",
+"climb"
+],
+"wear": "worn",
+"wide_m": 14.5,
+"tall_m": 7.0,
+"walk_in": true,
+"file": "pixel/caves/caves.json"
+},
+"w_cave_salt_cut": {
+"name": "Embervault, inside",
+"kit": "cave",
+"kind": "interior",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"interior"
+],
+"wear": "worn",
+"wide_m": 68.0,
+"tall_m": 14.0,
+"walk_in": false,
+"file": "pixel/caves/caves.json"
+},
 "wd_antlers": {
 "name": "Shed antlers",
 "kit": "forest",
@@ -9394,7 +9468,7 @@
 },
 "cave": {
 "name": "Cave",
-"about": "Old mine gear and cave finds",
+"about": "The generated caves, old mine gear and cave finds",
 "items": [
 "cav_cart",
 "cav_crystals",
@@ -9403,7 +9477,11 @@
 "cav_rockfall",
 "cav_scaffold",
 "cav_skeleton",
-"cav_stalag"
+"cav_stalag",
+"w_cave_root",
+"w_cave_root_cut",
+"w_cave_salt",
+"w_cave_salt_cut"
 ]
 },
 "desert": {
@@ -9896,22 +9974,32 @@
 {
 "id": "cavegen",
 "shelf": "Places",
-"state": "work",
-"from": "v1",
-"name": "Cave generator",
-"does": "Rooms, levels, shafts, side tunnels and finds from a plan and a number, always checked to be reachable",
-"todo": "Needs rock pieces that match Lowhollow's look",
-"files": "cave-game/v4/gen_geo.js cave-generator/src"
+"state": "ready",
+"from": "v3",
+"name": "Cave planner",
+"does": "One number gives a whole cave: halls, ways round, a drop, a flooded passage, a squeeze to a hidden room, always checked so every room can be reached",
+"todo": "",
+"files": "../../blender/pixel_town/cave_plan.py"
+},
+{
+"id": "cavedraw",
+"shelf": "Places",
+"state": "ready",
+"from": "v3",
+"name": "Cave drawing",
+"does": "Draws a planned cave in the rock of its land, with what grows, glows and was left behind",
+"todo": "Two lands so far: forest roots, salt",
+"files": "../../blender/pixel_town/cave_gen.py tools/pack_cave_gen.py tools/cave_glow.py"
 },
 {
 "id": "caverules",
 "shelf": "Places",
-"state": "work",
+"state": "ready",
 "from": "v3",
 "name": "Cave life",
-"does": "Rope, ledges, crawling, dark, bad air, glowing marks, water",
-"todo": "Written for Lowhollow only",
-"files": "pixel/play/v3_cave.gd pixel/play/v3_cave_dark.gd pixel/play/v3_cave_deep.gd"
+"does": "Rope, ledges, crawling, dark, bad air, water, finds and what they say; works in every cave",
+"todo": "The carved marks are Lowhollow's own",
+"files": "pixel/play/v3_cave.gd pixel/play/v3_cave_dark.gd pixel/play/v3_cave_deep.gd pixel/library/cave_site.gd pixel/library/cave_words.gd"
 },
 {
 "id": "caveplates",
@@ -10635,8 +10723,8 @@
 {
 "id": "cave",
 "name": "Cave",
-"state": "later",
-"makes": "Rooms, drops, water and finds"
+"state": "now",
+"makes": "Halls, drops, flooded ways, a hidden room and what lies there, from a number and a land"
 },
 {
 "id": "biome",

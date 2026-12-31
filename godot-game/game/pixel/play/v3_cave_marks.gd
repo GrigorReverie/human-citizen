@@ -107,7 +107,7 @@ func _lights(w: Vector2) -> bool:
 func _process(delta: float) -> void:
 	if main == null or cave.spec().is_empty():
 		return
-	if not cave.inside:
+	if not cave.inside or not cave.home():
 		if _n != null and _n.visible:
 			_n.visible = false
 		dark_t = 0.0

@@ -84,10 +84,17 @@ const UNSEEN := 255
 
 
 # the tiles the cave lies under
-static var CX0 := floori((ValleyMap.BUTTE.position.x - 4.0) / 16.0)
-static var CX1 := floori((ValleyMap.BUTTE.end.x + 4.0) / 16.0)
-static var CZ0 := floori((ValleyMap.BUTTE.position.y - 4.0) / 16.0)
-static var CZ1 := floori((ValleyMap.BUTTE.end.y + 4.0) / 16.0)
+static var CX0 := 0
+static var CX1 := 0
+static var CZ0 := 0
+static var CZ1 := 0
+
+
+static func cave_tiles() -> void:
+	CX0 = floori((CaveSite.rect.position.x - 4.0) / 16.0)
+	CX1 = floori((CaveSite.rect.end.x + 4.0) / 16.0)
+	CZ0 = floori((CaveSite.rect.position.y - 4.0) / 16.0)
+	CZ1 = floori((CaveSite.rect.end.y + 4.0) / 16.0)
 
 
 static func _key(tx: int, tz: int) -> int:
@@ -116,7 +123,7 @@ func _draw(t: Tile, tx: int, tz: int) -> void:
 	t.s.resize(1024)
 	var o := Vector2(tx, tz) * 16.0
 	var area := Rect2(o, Vector2(16, 16))
-	t.ask = ValleyMap.BUTTE.grow(4.0).intersects(area) or area.grow(45.0).has_point(ValleyMap.WRECK)
+	t.ask = CaveSite.rect.grow(4.0).intersects(area) or area.grow(45.0).has_point(ValleyMap.WRECK)
 	var dw: Vector3 = main.land.dune_wreck()
 	t.ask = t.ask or area.grow(45.0).has_point(Vector2(dw.x, dw.z))
 	if main._parked:
@@ -159,9 +166,10 @@ func _fresh() -> void:
 	if _rv:
 		_rp = Vector2(r.position.x, r.position.z)
 	var props = main.play.props if main.play != null else null
-	var ls := [main._parked, main._ship_at, main.ramp_open, main.sk.id, main.scatter.cave.get("falls", false)]
+	var ls := [main._parked, main._ship_at, main.ramp_open, main.sk.id, main.scatter.cave.get("falls", false), CaveSite.id]
 	if ls != _land_sig or _tiles.size() > 400:
 		_land_sig = ls
+		cave_tiles()
 		_tiles.clear()
 		_lk = -1
 	var sig := [main.scatter.solids.hash(), props.version if props != null else 0]
@@ -201,7 +209,7 @@ func _ask(t: Tile, i: int, x: float, z: float) -> int:
 			v = DECK
 		else:
 			v = DEEP | WET if g >= V3Surface.DEEP_G else WET
-	if t.ask and not main.scatter.cave.is_empty() and ValleyMap.BUTTE.grow(4.0).has_point(Vector2(x, z)):
+	if t.ask and not main.scatter.cave.is_empty() and CaveSite.rect.grow(4.0).has_point(Vector2(x, z)):
 		v |= CAVE
 		h += main.scatter.cave_floor_dy(x, z)
 		var w: float = main.scatter.cave_water(x, z)

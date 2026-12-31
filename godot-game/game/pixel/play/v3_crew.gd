@@ -607,7 +607,7 @@ func _unseen(n: String, nd: Node3D) -> void:
 	var u: Array = _under[n]
 	var p := Vector2(nd.global_position.x, nd.global_position.z)
 	u[1] = p
-	var hide: bool = u[0] != main.scatter.below and ValleyMap.BUTTE.grow(4.0).has_point(p) and main.scatter._cut(p.x - ValleyMap.CAVE.x, ValleyMap.CAVE.y - p.y).y > 0.1
+	var hide: bool = u[0] != main.scatter.below and CaveSite.rect.grow(4.0).has_point(p) and main.scatter._cut(p.x - CaveSite.at.x, CaveSite.at.y - p.y).y > 0.1
 	if hide and nd.visible:
 		nd.visible = false
 		u[2] = true

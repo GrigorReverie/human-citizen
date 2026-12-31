@@ -38,6 +38,8 @@ varying vec3 wpos;
 varying float far;
 varying float crk;                    // metres north (-) or south (+) of the creek's line; far off it past its ends
 
+uniform vec2 ledge_at[4];          // the middles of the cave ledges (PixelGround._ledges; Lowhollow is the first)
+
 float height(vec2 xz) {
 	return land_h(xz);              // the valley, or the wide land round it (land.gdshaderinc)
 }
@@ -52,8 +54,12 @@ void vertex() {
 	// in the walk-in cave the valley's ground is only the dark behind the picture: pushed back in depth (the view is
 	// flat-on, nothing moves), so the cave's sunken floors and pools, which lie below it, are not covered by it
 	vp.z -= 11.0 * smoothstep(0.3, 0.9, wi_t.y);
-	// round Lowhollow's ledge too: its cut goes down below the land, and the picture of it stands that much deeper
-	vp.z -= 3.0 * (1.0 - smoothstep(13.0, 19.0, length(w.xz - vec2(430.5, -54.5))));
+	// round every cave's ledge too: its cut goes down below the land, and the picture of it stands that much deeper
+	float ld = 99.0;
+	for (int i = 0; i < 4; i++) {
+		ld = min(ld, length(w.xz - ledge_at[i]));
+	}
+	vp.z -= 3.0 * (1.0 - smoothstep(13.0, 19.0, ld));
 	POSITION = PROJECTION_MATRIX * vp;
 }
 

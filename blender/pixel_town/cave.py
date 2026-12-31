@@ -158,6 +158,15 @@ MPP_G = 0.1                                       # grid step of the rock surfac
 SAND = (0.62, 0.46, 0.32)
 STRATA = [(0.62, 0.46, 0.32), (0.66, 0.50, 0.35), (0.59, 0.44, 0.31), (0.69, 0.54, 0.38), (0.61, 0.45, 0.32)]
 CAP = (0.15, 0.13, 0.14)
+# the rock itself: bands, streaks and blots down its face, and its loose stones, floor, drips (cave_gen.py lays other lands' rock in)
+ROCK = {"band": [(0.0, (0.50, 0.38, 0.28)), (0.10, (0.58, 0.44, 0.32)), (0.38, (0.47, 0.36, 0.27)),
+                 (0.45, (0.55, 0.42, 0.30)), (0.74, (0.62, 0.48, 0.35)), (0.80, (0.51, 0.38, 0.27))],
+        "streak": [(0.0, (0.50, 0.46, 0.46)), (0.40, (0.78, 0.72, 0.68)), (0.50, (1, 1, 1)), (0.64, (1.0, 0.84, 0.70))],
+        "trodden": (0.45, 0.39, 0.33), "grit": (0.27, 0.24, 0.225), "scree": (0.50, 0.42, 0.34), "tilt": 0.10,
+        "bedtop": (0.74, 0.55, 0.38), "bedtop2": (0.80, 0.61, 0.42), "cutfloor": (0.66, 0.49, 0.34), "cutgrit": (0.52, 0.40, 0.30),
+        "cutsand": (0.80, 0.59, 0.39), "block": (0.66, 0.50, 0.35), "block2": (0.60, 0.44, 0.31), "loose": (0.70, 0.53, 0.37),
+        "chip": (0.62, 0.47, 0.34), "water": ((0.10, 0.20, 0.22), (0.04, 0.09, 0.12))}
+WHOLE = [(-5.2, 21.2, 1.1), (-6.2, 23.7, 1.1), (15.8, 28.3, 1.1), (-7.78, 32.22, 1.0), (-6.27, 45.83, 1.4)]
 GLYPH = (0.62, 0.55, 1.00)
 FLOOR = (0.36, 0.32, 0.29)
 FUNGUS = (0.40, 0.95, 0.80)
@@ -500,8 +509,8 @@ def k_cave(b):
         return A[np.clip(np.rint((y - ys[0]) / 0.07).astype(int), 0, A.shape[0] - 1), np.clip(np.rint((x - xs[0]) / 0.07).astype(int), 0, A.shape[1] - 1)]
 
     def mats(zc, slope, xc, yc):
-        ms = [strata_mat(b), b.m("bedtop", (0.74, 0.55, 0.38)), b.m("cutfloor", (0.66, 0.49, 0.34)), b.m("cutgrit", (0.52, 0.40, 0.30)),
-              b.m("bedtop2", (0.80, 0.61, 0.42))]
+        ms = [strata_mat(b), b.m("bedtop", ROCK["bedtop"]), b.m("cutfloor", ROCK["cutfloor"]), b.m("cutgrit", ROCK["cutgrit"]),
+              b.m("bedtop2", ROCK["bedtop2"])]
         s_ = at_(sd, xc, yc)
         v = at_(bv, xc, yc)
         mi = np.zeros(zc.shape, int)
@@ -509,7 +518,7 @@ def k_cave(b):
         inside = (s_ < -0.02) & (zc < -at_(dn, xc, yc) + 0.35)
         mi = np.where(inside & (slope < 1.6), np.where((v > 0.86) | (s_ > -0.28), 3, np.where(at_(ledge_k, xc, yc) > 0.6, 1, 2)), mi)
         mi = np.where(inside & (slope < 1.6) & (at_(dn, xc, yc) < 0.55 + 0.5 * v), 5, mi)
-        return ms + [b.m("cutsand", (0.80, 0.59, 0.39))], mi
+        return ms + [b.m("cutsand", ROCK["cutsand"])], mi
     _mesh(b, X, Y, H, keep, mats, "ledge")
     # the mouth: black under the bed, a sagging slab for its lintel, blocks fallen from it
     dark = b.m("mouthdark", (0.03, 0.03, 0.035))
@@ -523,17 +532,17 @@ def k_cave(b):
     for (q, t, z, r, k) in ((-1.45, 7.9, 0.1, 0.85, 1), (1.55, 8.2, 0.2, 0.55, 2), (-1.5, 8.3, 1.6, 0.62, 3), (-0.55, 8.35, 2.35, 0.72, 5), (0.55, 8.35, 2.45, 0.70, 8), (1.45, 8.3, 1.95, 0.66, 4),
                             (1.45, 6.7, 0.1, 0.45, 6), (-1.55, 6.0, 0.0, 0.5, 7)):
         x, y = SLOT[1] + _D[0] * t + q * _D[1], SLOT[2] + _D[1] * t - q * _D[0]
-        _boulder(b, x, y, -float(sunk(x, y)) + z, r, (0.66, 0.50, 0.35) if k % 2 else (0.60, 0.44, 0.31), 160 + k, 0.8)
+        _boulder(b, x, y, -float(sunk(x, y)) + z, r, ROCK["block"] if k % 2 else ROCK["block2"], 160 + k, 0.8)
     rng = random.Random(7)
     for k in range(16):
         t, q = rng.uniform(1.5, 9.0), rng.choice((-1, 1)) * rng.uniform(0.75, 1.35)
         x, y = SLOT[1] + _D[0] * t + q * _D[1], SLOT[2] + _D[1] * t - q * _D[0]
-        _rock(b, x, y, -float(sunk(x, y)), rng.uniform(0.10, 0.30), (0.62, 0.47, 0.34), 100 + k)
+        _rock(b, x, y, -float(sunk(x, y)), rng.uniform(0.10, 0.30), ROCK["chip"], 100 + k)
     for (x, y, r, k) in ((-7.6, 1.6, 0.55, 1), (-3.2, -4.0, 0.42, 2), (7.6, 4.4, 0.5, 3), (9.4, 9.6, 0.7, 4), (-3.4, 11.2, 0.6, 5), (3.2, 15.2, 0.45, 6)):
-        _boulder(b, x, y, 0.0, r, (0.70, 0.53, 0.37), 200 + k, 0.7)
+        _boulder(b, x, y, 0.0, r, ROCK["loose"], 200 + k, 0.7)
         for j in range(4):
             c = rng.uniform(0, 6.28)
-            _rock(b, x + math.cos(c) * (r + 0.3), y + math.sin(c) * (r + 0.3), 0.0, rng.uniform(0.07, 0.18), (0.66, 0.50, 0.35), 230 + k * 8 + j)
+            _rock(b, x + math.cos(c) * (r + 0.3), y + math.sin(c) * (r + 0.3), 0.0, rng.uniform(0.07, 0.18), ROCK["block"], 230 + k * 8 + j)
     return 7.0, 5.0
 
 
@@ -580,6 +589,7 @@ def _blur(a, r):
     return a
 
 
+DRESS = None        # what stands in it: None = Lowhollow's own things, below; cave_gen.py gives a generated cave its own
 LIFT = 2.0          # the whole cutaway stands this much higher in its picture (and the game sets it as much lower), so
                     # the sunken hall and the pit have heights above 0: below 0 the height picture clipped and cut
                     # the captain off at the knees there
@@ -616,7 +626,7 @@ def _plan_d(X, Y):
 def _smooth_wall(X, Y):
     """1 where something is painted or cut on the wall (the red arrows, the glyph rings): the rock stays whole there"""
     k = np.zeros(X.shape)
-    for (x, y, r) in ((-5.2, 21.2, 1.1), (-6.2, 23.7, 1.1), (15.8, 28.3, 1.1), (-7.78, 32.22, 1.0), (-6.27, 45.83, 1.4)):
+    for (x, y, r) in WHOLE:
         k = np.maximum(k, np.clip((r + 0.5 - np.hypot(X - x, Y - y)) / 0.5, 0, 1))
     return k
 
@@ -679,14 +689,12 @@ def rock_mat(b):
     L.new(geo.outputs["Position"], sp.inputs[0])
     big = noise(0.16, (1, 1, 1))
     fine = noise(1.1, (1, 1, 1))
-    z = math_("MULTIPLY_ADD", sp.outputs["X"], 0.10, sp.outputs["Z"])
+    z = math_("MULTIPLY_ADD", sp.outputs["X"], ROCK["tilt"], sp.outputs["Z"])
     z = math_("MULTIPLY_ADD", big, 3.4, z)
     z = math_("MULTIPLY_ADD", fine, 0.55, z)
     band = math_("FRACT", math_("DIVIDE", z, 2.7), 0.0)
-    base = ramp(band, [(0.0, (0.50, 0.38, 0.28)), (0.10, (0.58, 0.44, 0.32)), (0.38, (0.47, 0.36, 0.27)),
-                       (0.45, (0.55, 0.42, 0.30)), (0.74, (0.62, 0.48, 0.35)), (0.80, (0.51, 0.38, 0.27))])
-    streak = ramp(noise(1.0, (1.5, 1.5, 0.16)), [(0.0, (0.50, 0.46, 0.46)), (0.40, (0.78, 0.72, 0.68)), (0.50, (1, 1, 1)),
-                                                 (0.64, (1.0, 0.84, 0.70))])
+    base = ramp(band, ROCK["band"])
+    streak = ramp(noise(1.0, (1.5, 1.5, 0.16)), ROCK["streak"])
     blot = ramp(noise(2.6, (1, 1, 1.6), 4.0), [(0.0, (0.80, 0.80, 0.82)), (0.44, (1, 1, 1)), (0.60, (1.10, 1.07, 1.0))])
     col = mul(mul(base, streak), blot)
     L.new(col, emit.inputs["Color"])
@@ -761,8 +769,9 @@ def in_cave(b, s):
         pq = np.hypot(X - px, Y - py) + _noise(X, Y, 50, 0.9) * 0.16 - pr
         H = np.where(pq < 0.35, np.minimum(H, fdy + 0.10 * np.clip(pq / 0.35, 0, 1) - 0.05), H)
     # the pit: a dark shaft in the back chamber
-    pd = np.hypot(X - PIT[0], Y - PIT[1])
-    H = np.where(pd < PIT[2], 1.2 - PIT[3] * np.clip((PIT[2] - pd) / 0.35, 0, 1), H)
+    if PIT:
+        pd = np.hypot(X - PIT[0], Y - PIT[1])
+        H = np.where(pd < PIT[2], floor_dy(X, Y) - PIT[3] * np.clip((PIT[2] - pd) / 0.35, 0, 1), H)
     keep = bd < 0.6
 
     def mats(zc, slope, xc, yc):
@@ -781,9 +790,11 @@ def in_cave(b, s):
         way = way + _noise(xc, yc, 51, 1.1) * 0.14 + _noise(xc, yc, 52, 3.1) * 0.08
         mi = np.where((slope < 1.1) & onfloor, np.where(way > 0.62, 5, np.where(way > 0.30, 2, 6)), mi)
         mi = np.where(zc < floor_dy(xc, yc) - 0.4, 3, mi)                     # down the pit
-        sc = np.min([_shape_d(sh, xc, yc) for sh in SCREE], axis=0) < 0.1
+        if PIT and DRESS is not None:                                          # (its lip broken by the rock, not by the grid)
+            mi = np.where(np.hypot(xc - PIT[0], yc - PIT[1]) + _noise(xc, yc, 55, 1.6) * 0.10 < PIT[2] - 0.05, 3, mi)
+        sc = np.min([_shape_d(sh, xc, yc) for sh in SCREE] + [np.full(xc.shape, 9.0)], axis=0) < 0.1
         mi = np.where(sc & onfloor, 4, mi)                                     # loose scree: paler, broken
-        return ms + [b.m("scree", (0.50, 0.42, 0.34)), b.m("trodden", (0.45, 0.39, 0.33)), b.m("grit", (0.27, 0.24, 0.225))], mi
+        return ms + [b.m("scree", ROCK["scree"]), b.m("trodden", ROCK["trodden"]), b.m("grit", ROCK["grit"])], mi
     DD, LFT, ND = d, lift, dist
 
     def ii_(x):
@@ -794,13 +805,13 @@ def in_cave(b, s):
     _mesh(b, X, Y, H, keep, mats, "cave")
     # standing water: the sunken hall's west end and the sump to the gallery (one surface, wade at the edges, swim
     # in the sump's deep middle)
-    wd = np.min([_shape_d(sh[:-1], X, Y) for sh in WATER], axis=0)
-    surf = WATER[0][-1]
+    wd = np.min([_shape_d(sh[:-1], X, Y) for sh in WATER] + [np.full(X.shape, 9.0)], axis=0)
+    surf = WATER[0][-1] if WATER else 0.0
     wet_k = (wd < 0.0) & (H < surf + 0.02)
     if wet_k.any():
         def wmats(zc, slope, xc, yc):
             dep = surf - floor_dy(xc, yc)
-            return [b.m("water_sh", (0.10, 0.20, 0.22)), b.m("water_dp", (0.04, 0.09, 0.12))], np.where(dep > 0.9, 1, 0).astype(int)
+            return [b.m("water_sh", ROCK["water"][0]), b.m("water_dp", ROCK["water"][1])], np.where(dep > 0.9, 1, 0).astype(int)
         _mesh(b, X, Y, np.full(H.shape, surf), wet_k, wmats, "water")
     rng = random.Random(21)
 
@@ -825,6 +836,10 @@ def in_cave(b, s):
             return [b.m("pool_edge", (0.13, 0.22, 0.23)), b.m("pool", (0.07, 0.15, 0.18)), b.m("pool_deep", (0.04, 0.10, 0.13)),
                     b.m("poolrim", (0.52, 0.47, 0.41))], np.where(crust, 3, mi)
         _mesh(b, X, Y, np.full(H.shape, pz + 0.02), pq < 0.06, pmats, "pool")
+    if DRESS is not None:
+        DRESS(b, fz, rng, on_floor)
+        s["spots"] = []
+        return s
     # the column, stalagmites in clusters (some broken off), fallen boulders, rubble along the walls
     stal = b.m("stal", (0.72, 0.62, 0.50))
     stal2 = b.m("stal2", (0.62, 0.53, 0.43))

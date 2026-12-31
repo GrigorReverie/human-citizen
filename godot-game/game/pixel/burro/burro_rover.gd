@@ -1366,6 +1366,11 @@ func _report() -> void:
 		found.append("a hollow under the south cliffs")
 		if w != null:
 			w.rough_mark("cave", ValleyMap.CAVE, "Hollow?")
+	for id: String in main.scatter.caves:
+		if id != CaveSite.HOME and p.distance_to(WideMap.PLACES[id]["at"]) < _ping_r:
+			found.append("a hollow under the ground here")
+			if w != null:
+				w.rough_mark(id, WideMap.PLACES[id]["at"], "Hollow?")
 	if absf(position.z - ValleyMap.creek_z(position.x)) < minf(_ping_r, V3World.ROVER_R):
 		found.append("running water close by")
 	if found.is_empty() and w != null and w.PLACES.keys().any(func(id): return not w.known.has(id) and (w.PLACES[id]["at"] as Vector2).distance_to(p) < _ping_r):

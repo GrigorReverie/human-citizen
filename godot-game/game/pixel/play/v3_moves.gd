@@ -614,7 +614,7 @@ func _process(delta: float) -> void:
 		CaptainSprite.want_pack["falls"] = true
 	if absf(float(s.get("deg", 0.0))) > 26.0:
 		CaptainSprite.want_pack["slides"] = true
-	if not play.ground.ropes.is_empty() or Vector2(p.x, p.z).distance_to(PixelPlay.cave_mouth()) < 90.0 or play.kit.pack.count("rope") > 0:
+	if not play.ground.ropes.is_empty() or Vector2(p.x, p.z).distance_to(CaveSite.mouth()) < 90.0 or play.kit.pack.count("rope") > 0:
 		CaptainSprite.want_pack["climb"] = true
 		CaptainSprite.want_pack["falls"] = true
 	CaptainSprite.want_pack["low"] = true
