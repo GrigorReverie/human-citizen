@@ -47,6 +47,7 @@ STYLES = {
     "stone": ["In dry stone", "For snowy uplands. Drawn, not in the game yet"],
     "scrap": ["In patched scrap", "Hull plates, roofing sheets and tyres, for salvage towns. Drawn, not in the game yet"],
     "salt": ["In salt blocks and canvas", "Sawn salt under stretched cloth, for the white flats. The Pale Flats saltworks is made of these"],
+    "canyon": ["In red banded sandstone", "Flat roofs, parapets, reed shade and turquoise doors, for the red canyon land. The stonecutters' town at Steps lookout is made of these"],
 }
 LOOKS = "pixel/looks/looks.json"
 LAND = "desert"      # an unlisted natural piece belongs here
@@ -54,15 +55,16 @@ LAND = "desert"      # an unlisted natural piece belongs here
 BUILDS = [
     ["outrider", "Outrider", ["drive", "turret", "lower", "mast", "seats", "paint", "camp"], "Everything she can do is a part another vehicle can carry"],
     ["burro", "Burro", ["drive", "mast", "seats", "paint"], "Could borrow the Outrider's lowering"],
-    ["truck", "Work truck", ["truckkit", "followroad", "traffic", "drive", "bodyshadow", "paint"], "Four so far, driving between the three generated places"],
+    ["truck", "Work truck", ["truckkit", "followroad", "traffic", "drive", "bodyshadow", "paint"], "Four so far, driving between the four generated places"],
     ["mule", "Mule", ["flight", "shipkind", "shipsys", "shipinside", "autoland", "paint", "repair"], "Already the model for the next ship"],
     ["brask", "Brask", ["flight", "shipkind", "autoland", "paint", "repair"], "Needs its own list of ship systems"],
     ["captain", "The captain", ["walk", "body", "gear", "pack", "fight", "talk", "scan"], "About ninety moves and four outfits"],
     ["crew", "Your crew", ["walk", "body", "squad", "roles", "fight", "talk"], "Seven people, each with their own look"],
-    ["resident", "A townsperson", ["placefolk", "clothes", "townsfolk", "talkkits", "talk"], "Twelve outfits and eighteen characters so far"],
+    ["resident", "A townsperson", ["placefolk", "clothes", "townsfolk", "talkkits", "talk"], "Twelve outfits and twenty-four characters so far"],
     ["mill", "Tarrow Mill", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "A timber town in the woods, six people, made by the generator"],
     ["dunecamp", "Duneside camp", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "A trading camp in white plaster, six people, made by the same generator"],
     ["saltworks", "Pale Flats saltworks", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "Salt pans, a barn and a courtyard house in sawn salt, six people, made by the same generator"],
+    ["steps", "Steps lookout", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "A stonecutters' town under its own quarry, in banded red sandstone, six people, made by the same generator"],
 ]
 # id, name, state (now = generated already, next = being built, later), what it makes
 RECIPES = [

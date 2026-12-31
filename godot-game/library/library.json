@@ -89,6 +89,25 @@
 "walk_in": false,
 "file": "pixel/atlas/trees_pieces.json"
 },
+"bld_barn+canyon": {
+"name": "Barn",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 17.8,
+"tall_m": 6.6,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "bld_barn"
+},
 "bld_barn+salt": {
 "name": "Barn",
 "kit": "in_salt",
@@ -107,6 +126,25 @@
 "file": "pixel/looks/looks.json",
 "style": "salt",
 "base": "bld_barn"
+},
+"bld_court+canyon": {
+"name": "Courtyard house",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 22.1,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "bld_court"
 },
 "bld_court+salt": {
 "name": "Courtyard house",
@@ -145,6 +183,25 @@
 "file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "bld_ell"
+},
+"bld_hut+canyon": {
+"name": "Hut",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 7.1,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "bld_hut"
 },
 "bld_hut+salt": {
 "name": "Hut",
@@ -203,6 +260,25 @@
 "style": "forest",
 "base": "bld_long"
 },
+"bld_round+canyon": {
+"name": "Round house",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 12.2,
+"tall_m": 3.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "bld_round"
+},
 "bld_round+dune": {
 "name": "Round house",
 "kit": "in_dune",
@@ -260,6 +336,25 @@
 "style": "salt",
 "base": "bld_round"
 },
+"bld_step+canyon": {
+"name": "Stepped house",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 17.8,
+"tall_m": 7.8,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "bld_step"
+},
 "bld_step+dune": {
 "name": "Stepped house",
 "kit": "in_dune",
@@ -297,6 +392,25 @@
 "file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "bld_stilt"
+},
+"bld_tower+canyon": {
+"name": "Tower house",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 10.6,
+"tall_m": 9.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "bld_tower"
 },
 "bld_tower+dune": {
 "name": "Tower house",
@@ -2385,6 +2499,23 @@
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
+"it_baskets+canyon": {
+"name": "Baskets",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_baskets"
+},
 "it_baskets+dune": {
 "name": "Baskets",
 "kit": "in_dune",
@@ -2436,6 +2567,42 @@
 "style": "salt",
 "base": "it_baskets"
 },
+"it_blockstack+canyon": {
+"name": "Stack of cut blocks",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 6.5,
+"tall_m": 2.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_blockstack"
+},
+"it_carver+canyon": {
+"name": "Stone carver's bench",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 6.0,
+"tall_m": 3.0,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_carver"
+},
 "it_chopblock+forest": {
 "name": "Chopping block",
 "kit": "in_forest",
@@ -2452,6 +2619,25 @@
 "file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_chopblock"
+},
+"it_derrick+canyon": {
+"name": "Lifting crane",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 8.3,
+"tall_m": 6.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_derrick"
 },
 "it_derrick+forest": {
 "name": "Lifting crane",
@@ -2471,6 +2657,23 @@
 "file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_derrick"
+},
+"it_fence+canyon": {
+"name": "Fence",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_fence"
 },
 "it_fence+dune": {
 "name": "Fence",
@@ -2523,6 +2726,23 @@
 "style": "salt",
 "base": "it_fence"
 },
+"it_fence_y+canyon": {
+"name": "Fence, other way",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_fence_y"
+},
 "it_fence_y+dune": {
 "name": "Fence, other way",
 "kit": "in_dune",
@@ -2573,6 +2793,25 @@
 "file": "pixel/looks/looks.json",
 "style": "salt",
 "base": "it_fence_y"
+},
+"it_flagpole+canyon": {
+"name": "Flagpole",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 6.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_flagpole"
 },
 "it_flagpole+dune": {
 "name": "Flagpole",
@@ -2630,6 +2869,25 @@
 "file": "pixel/looks/looks.json",
 "style": "salt",
 "base": "it_flagpole"
+},
+"it_gate+canyon": {
+"name": "Town gate",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 7.0,
+"tall_m": 5.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_gate"
 },
 "it_gate+dune": {
 "name": "Town gate",
@@ -2705,6 +2963,23 @@
 "style": "forest",
 "base": "it_hides"
 },
+"it_hives+canyon": {
+"name": "Beehives",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_hives"
+},
 "it_hives+forest": {
 "name": "Beehives",
 "kit": "in_forest",
@@ -2721,6 +2996,42 @@
 "file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_hives"
+},
+"it_kiln+canyon": {
+"name": "Pottery kiln",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 4.7,
+"tall_m": 3.2,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_kiln"
+},
+"it_lanternpost+canyon": {
+"name": "Lantern post",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_lanternpost"
 },
 "it_lanternpost+dune": {
 "name": "Lantern post",
@@ -2796,6 +3107,23 @@
 "style": "forest",
 "base": "it_logstack"
 },
+"it_loom+canyon": {
+"name": "Loom",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 2.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_loom"
+},
 "it_planks+forest": {
 "name": "Stacked planks",
 "kit": "in_forest",
@@ -2812,6 +3140,23 @@
 "file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_planks"
+},
+"it_quarryface+canyon": {
+"name": "Quarry face",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 14.5,
+"tall_m": 6.0,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_quarryface"
 },
 "it_saltheaps+salt": {
 "name": "Salt heaps",
@@ -2865,6 +3210,25 @@
 "file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_sawmill"
+},
+"it_shelter+canyon": {
+"name": "Open shelter",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 7.4,
+"tall_m": 3.5,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_shelter"
 },
 "it_shelter+dune": {
 "name": "Open shelter",
@@ -2923,6 +3287,23 @@
 "style": "salt",
 "base": "it_shelter"
 },
+"it_smokerack+canyon": {
+"name": "Smoking rack",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.9,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_smokerack"
+},
 "it_smokerack+dune": {
 "name": "Smoking rack",
 "kit": "in_dune",
@@ -2974,6 +3355,23 @@
 "style": "salt",
 "base": "it_smokerack"
 },
+"it_trough+canyon": {
+"name": "Water trough",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_trough"
+},
 "it_trough+dune": {
 "name": "Water trough",
 "kit": "in_dune",
@@ -3024,6 +3422,23 @@
 "file": "pixel/looks/looks.json",
 "style": "salt",
 "base": "it_trough"
+},
+"it_well+canyon": {
+"name": "Well",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.7,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "it_well"
 },
 "it_well+dune": {
 "name": "Well",
@@ -6977,6 +7392,23 @@
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
 },
+"town_cabin+canyon": {
+"name": "Cabin",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 16.0,
+"tall_m": 5.6,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "town_cabin"
+},
 "town_cabin+forest": {
 "name": "Cabin",
 "kit": "in_forest",
@@ -7028,6 +7460,23 @@
 "tall_m": 5.4,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
+},
+"town_cantina+canyon": {
+"name": "Cantina",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 20.6,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "town_cantina"
 },
 "town_cantina+dune": {
 "name": "Cantina",
@@ -7344,6 +7793,23 @@
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
 },
+"town_garage+canyon": {
+"name": "Garage",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 17.0,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "town_garage"
+},
 "town_garage+dune": {
 "name": "Garage",
 "kit": "in_dune",
@@ -7501,6 +7967,23 @@
 "tall_m": 4.8,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
+},
+"town_hab+canyon": {
+"name": "Crew habitat",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 16.4,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "town_hab"
 },
 "town_hab+dune": {
 "name": "Crew habitat",
@@ -7870,6 +8353,23 @@
 "tall_m": 4.4,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
+},
+"town_store+canyon": {
+"name": "General store",
+"kit": "in_canyon",
+"kind": "styled",
+"biomes": [
+"canyon"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 18.4,
+"tall_m": 4.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "canyon",
+"base": "town_store"
 },
 "town_store+dune": {
 "name": "General store",
@@ -9778,6 +10278,40 @@
 "town_hab+salt",
 "town_store+salt"
 ]
+},
+"in_canyon": {
+"name": "In red banded sandstone",
+"about": "Flat roofs, parapets, reed shade and turquoise doors, for the red canyon land. The stonecutters' town at Steps lookout is made of these",
+"items": [
+"bld_barn+canyon",
+"bld_court+canyon",
+"bld_hut+canyon",
+"bld_round+canyon",
+"bld_step+canyon",
+"bld_tower+canyon",
+"it_baskets+canyon",
+"it_blockstack+canyon",
+"it_carver+canyon",
+"it_derrick+canyon",
+"it_fence+canyon",
+"it_fence_y+canyon",
+"it_flagpole+canyon",
+"it_gate+canyon",
+"it_hives+canyon",
+"it_kiln+canyon",
+"it_lanternpost+canyon",
+"it_loom+canyon",
+"it_quarryface+canyon",
+"it_shelter+canyon",
+"it_smokerack+canyon",
+"it_trough+canyon",
+"it_well+canyon",
+"town_cabin+canyon",
+"town_cantina+canyon",
+"town_garage+canyon",
+"town_hab+canyon",
+"town_store+canyon"
+]
 }
 },
 "modules": [
@@ -10579,7 +11113,7 @@
 "bodyshadow",
 "paint"
 ],
-"note": "Four so far, driving between the three generated places"
+"note": "Four so far, driving between the four generated places"
 },
 {
 "id": "mule",
@@ -10644,7 +11178,7 @@
 "talkkits",
 "talk"
 ],
-"note": "Twelve outfits and eighteen characters so far"
+"note": "Twelve outfits and twenty-four characters so far"
 },
 {
 "id": "mill",
@@ -10687,6 +11221,20 @@
 "jobs"
 ],
 "note": "Salt pans, a barn and a courtyard house in sawn salt, six people, made by the same generator"
+},
+{
+"id": "steps",
+"name": "Steps lookout",
+"modules": [
+"towngen",
+"placelook",
+"placewear",
+"placefolk",
+"talkkits",
+"placebook",
+"jobs"
+],
+"note": "A stonecutters' town under its own quarry, in banded red sandstone, six people, made by the same generator"
 }
 ],
 "recipes": [
