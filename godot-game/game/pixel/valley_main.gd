@@ -265,6 +265,8 @@ func _ready() -> void:
 		_glow_fixed += city.glow()
 	elif opts.get("zoomfine", "1") != "0":
 		zoom_detail = ZoomDetail.new(self)
+		var gr := ground                  # (every land of the planet is such a place, wherever it lies)
+		ZoomDetail.land_at = func(x: float, z: float) -> String: return String(LandKits.at(gr, x, z).get("id", ""))
 	_ship_at.y = ground.height_at(_ship_at.x, _ship_at.z) if fleet.on else _ship_at.y
 	_set_parked_picture_at(_ship_at)
 	fleet.stand()

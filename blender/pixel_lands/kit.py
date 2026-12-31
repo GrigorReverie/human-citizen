@@ -206,8 +206,62 @@ def lump(c, size, m, seed, rough=0.28, freq=1.4, sub=3, fine=0.10, low=None):
     return link("lump", bm, m)
 
 
+FINE = os.environ.get("FINE", "") == "1"      # drawn three times finer: then the paint has single leaves and grit in it
+
+
+def grain(m, leaf):
+    """what only shows close up: leaves about a hand long on a crown, grit and hairline cracks on all else"""
+    if not FINE or m.get("grain"):
+        return
+    m["grain"] = True
+    nt = m.node_tree
+    N, L = nt.nodes.new, nt.links.new
+    e = nt.nodes["Emission"]
+    was = [k.from_socket for k in nt.links if k.to_node == e and k.to_socket.name == "Color"][0]
+    geo = N("ShaderNodeNewGeometry")
+    if leaf:
+        v = N("ShaderNodeTexVoronoi")
+        v.inputs["Scale"].default_value = 6.5
+        mp = N("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (1.0, 1.0, 1.7)         # (leaves hang: flatter than wide)
+        L(geo.outputs["Position"], mp.inputs["Vector"])
+        L(mp.outputs[0], v.inputs["Vector"])
+        s = N("ShaderNodeSeparateColor")
+        L(v.outputs["Color"], s.inputs[0])
+        a, lo, hi, d = s.outputs[0], 0.64, 1.40, v.outputs["Distance"]
+    else:
+        n = N("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value = 11.0
+        n.inputs["Detail"].default_value = 5.0
+        n.inputs["Roughness"].default_value = 0.7
+        L(geo.outputs["Position"], n.inputs["Vector"])
+        a, lo, hi, d = n.outputs[0], 0.62, 1.38, None
+    r = N("ShaderNodeMapRange")
+    for k, x in (("To Min", lo), ("To Max", hi)):
+        r.inputs[k].default_value = x
+    L(a, r.inputs["Value"])
+    f = r.outputs[0]
+    if d is not None:
+        g = N("ShaderNodeMapRange")                                # the gaps between leaves
+        for k, x in (("From Min", 0.42), ("From Max", 0.70), ("To Min", 1.0), ("To Max", 0.38)):
+            g.inputs[k].default_value = x
+        L(d, g.inputs["Value"])
+        q = N("ShaderNodeMath")
+        q.operation = "MULTIPLY"
+        L(f, q.inputs[0])
+        L(g.outputs[0], q.inputs[1])
+        f = q.outputs[0]
+    mx = N("ShaderNodeVectorMath")
+    mx.operation = "SCALE"
+    L(was, mx.inputs[0])
+    L(f, mx.inputs["Scale"])
+    L(mx.outputs[0], e.inputs["Color"])
+
+
 def crown(c, size, mats, seed, clumps=46, clump=0.16, rough=0.25, low=None, flat=0.7):
     """a mass of leaves with sprays standing out of it in all its greens (clump: their size, share of the mass)"""
+    for m in mats:
+        grain(m, True)
     rng = random.Random(seed * 13 + 5)
     lump(c, (size[0] * 0.9, size[1] * 0.9, size[2] * 0.9), mats[0], seed, rough=rough, low=low)
     bms = [bmesh.new() for _ in mats]

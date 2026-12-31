@@ -32,7 +32,7 @@ K, T = 3, 8                  # how much finer; coarse dots in a tile's side
 F = K * T
 COLS = 170                   # tiles across the page (4080 dots)
 BROAD = 2.0                  # coarse dots: broader than this the coarse picture's colour holds
-LIBS = ["pixel/atlas/pieces.json", "pixel/town/town_pieces.json", "pixel/looks/looks.json", "pixel/caves/caves.json"]
+LIBS = ["pixel/atlas/pieces.json", "pixel/town/town_pieces.json", "pixel/looks/looks.json", "pixel/caves/caves.json", "pixel/lands/lands.json"]
 
 
 def library():
