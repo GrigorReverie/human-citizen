@@ -65,6 +65,10 @@ var lever := 0.0               # -1 back .. 0 stop .. 1 forward (the HUD's lever
 var _aim_h = null              # the heading the left stick last asked for (null: drive straight)
 var backing := false           # directional: pushed against her nose, she is reversing
 var no_reverse := false        # tap-to-go far behind her: turn round instead of backing all the way
+## Grigor 12-31: a wedge behind her on the stick: inside it she backs straight, never turns round (link backcone=0 = old)
+const BACK_CONE := 0.42         # half-width, radians (about 24 degrees each side of straight back)
+var back_cone_on := true
+var in_back_cone := false
 var aboard := false            # the captain is in the rover (driving or riding)
 var auto_to = null             # Vector2: Rook drives here
 var picking := false           # next tap on the land = where Rook drives
@@ -321,18 +325,23 @@ func _make_crew() -> void:
 	var spots := [Vector3(-1.0, 0, -3.2), Vector3(1.5, 0, -3.6), Vector3(-3.0, 0, -3.4), Vector3(-4.6, 0, -2.6), Vector3(3.0, 0, -3.0)]
 	for i in CREW_NAMES.size():
 		var n: String = CREW_NAMES[i]
-		var node := Node3D.new()
-		node.name = "Crew_" + n
-		node.top_level = true
-		add_child(node)
-		var cs := CaptainSprite.new()
-		cs.set_meta("crew", n)
-		node.add_child(cs)
-		cs.camera = main.rig.camera
-		var p := to_global(spots[i])
-		node.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
-		cs.facing = Vector2(cos(heading + PI * 0.5), -sin(heading + PI * 0.5))
-		crew[n] = {"node": node, "cs": cs, "state": "out", "seat": -1}
+		crew[n] = make_member(n, to_global(spots[i]))
+
+
+## one crewmate's body (their own look, people/captain/crew_<name>/), standing at p; V3Crew keeps the ones not with
+## him aboard the ship (Grigor 12-31: the squad is whoever he says comes with him)
+func make_member(n: String, p: Vector3) -> Dictionary:
+	var node := Node3D.new()
+	node.name = "Crew_" + n
+	node.top_level = true
+	add_child(node)
+	var cs := CaptainSprite.new()
+	cs.set_meta("crew", n)
+	node.add_child(cs)
+	cs.camera = main.rig.camera
+	node.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
+	cs.facing = Vector2(cos(heading + PI * 0.5), -sin(heading + PI * 0.5))
+	return {"node": node, "cs": cs, "state": "out", "seat": -1}
 
 
 func _seat_free(pref: Array) -> int:
@@ -608,7 +617,7 @@ func take_wheel() -> void:
 
 ## Rook takes the wheel (captain moves over if he was driving), then the next tap on the land is where to go
 func rook_drives() -> void:
-	if crew["Rook"]["state"] != "in":
+	if not crew.has("Rook") or crew["Rook"]["state"] != "in":
 		return
 	var rs: int = crew["Rook"]["seat"]
 	if seats[0] == "captain":
@@ -713,7 +722,16 @@ func _process(delta: float) -> void:
 				backing = true
 				_back_run += absf(speed) * delta
 				var db := angle_difference(heading + PI, want_h)
-				if _back_run > 8.0:
+				in_back_cone = back_cone_on and absf(db) < BACK_CONE
+				if in_back_cone:
+					# Grigor 12-31: "a cone within the rover joystick that if I stay within it, it goes straight back and
+					# doesn't try to turn around": thumb inside the wedge behind her = wheels straight, back as far as he
+					# holds it, no three-point turn
+					_back_run = 0.0
+					_swing = 0.0
+					want_steer = 0.0
+					throttle = -mg * 0.85
+				elif _back_run > 8.0:
 					# backing a short way is a nudge (Grigor 12-20: push against her nose and she backs up); held
 					# on past 8 m he wants to go that way: she swings her nose round in reverse, a three-point turn
 					if _swing == 0.0:
@@ -725,9 +743,15 @@ func _process(delta: float) -> void:
 					throttle = -mg * (0.3 + 0.7 * maxf(0.0, cos(db)))
 			else:
 				backing = false
+				in_back_cone = false
 				_swing = 0.0
 				want_steer = clampf(da * 1.6, -STEER_MAX, STEER_MAX)
 				throttle = mg * (0.3 + 0.7 * maxf(0.0, cos(da)))
+				if back_cone_on and not no_reverse and absf(angle_difference(heading + PI, want_h)) < BACK_CONE:
+					# thumb in the wedge while she still rolls forward: brake straight, then she backs (no U-turn)
+					in_back_cone = true
+					want_steer = 0.0
+					throttle = -mg
 				# Grigor 12-21: "sometimes it seems to be going too fast". Any push used to keep speeding her up to
 				# 60 km/h; now how far he pushes is how fast she goes (a gentle curve: half way ~18 km/h, three
 				# quarters ~36, full 60), and in Halden's streets she keeps to 30 km/h
@@ -736,6 +760,7 @@ func _process(delta: float) -> void:
 					cruise = minf(cruise, TOWN_V)
 		else:
 			backing = false
+			in_back_cone = false
 			_unstick_t = 0.0
 	elif driving:
 		var st: Vector2 = main._stick
@@ -1570,7 +1595,7 @@ func _ui(delta: float) -> void:
 	_btn["squad"].visible = aboard or near
 	_btn["squad"].text = "DISMOUNT" if crew_aboard() > 0 else "MOUNT UP"
 	_btn["squad"].disabled = crew_aboard() == 0 and not crew_near
-	_btn["rook"].visible = aboard and crew["Rook"]["state"] == "in" and not picking
+	_btn["rook"].visible = aboard and crew.has("Rook") and crew["Rook"]["state"] == "in" and not picking
 	_btn["rook"].text = "ROOK: GO TO…" if seats[0] == "Rook" else "ROOK DRIVES"
 	_btn["wheel"].visible = aboard and not driving
 	_btn["scan"].visible = (aboard or near) and (seats[1] != "" or camp)

@@ -131,13 +131,13 @@ func _pilot() -> bool:
 		main.hud.device._to_globe()
 	if step == 1 and f == t0 + 6:
 		var dv = main.hud.device
-		var want: Vector2 = pl.heart("canyon")
+		var want := Vector2(22.5, -6.0)                # in the red canyon, clear of the city there (a tap near one takes the city)
 		var spot = dv.globe.on_sheet(want)
 		dv.globe.zoom = 2.0
 		dv.globe.step(0.03, dv._map_rect(), c.pos, 2.0, true)
 		spot = dv.globe.on_sheet(want)
 		dv._map_tap(spot)
-		var got: Vector2 = pl.lat_lon(dv.waypoint.x, dv.waypoint.y)
+		var got: Vector2 = pl.lat_lon(main.play.world.waypoint.x, main.play.world.waypoint.y)
 		ok(got.distance_to(want) < 0.6, "tap on the globe marks that very place (%s, %s): %s" % [want, got, dv.waypoint_line()])
 		last["d"] = c.pos.distance_to(main.play.world.waypoint)
 		dv.close()

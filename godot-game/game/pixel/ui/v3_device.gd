@@ -56,7 +56,7 @@ var _skey := ""
 var _fields := {}                    # "kit_top" / "kit_bot" -> Rect2 (scroll areas, from the last draw)
 var _drag_key := {}                  # finger -> which field it scrolls
 var _list_drag := {}                 # finger -> last y while scrolling a list
-const PLACE_ICON := {"pad": "pad", "town": "town", "water": "water", "cave": "cave", "view": "eye", "wreck": "wreck", "camp": "camp", "hostile": "danger"}
+const PLACE_ICON := {"pad": "pad", "town": "town", "water": "water", "cave": "cave", "view": "eye", "wreck": "wreck", "camp": "camp", "hostile": "danger", "city": "city"}
 
 
 func setup() -> void:
@@ -114,9 +114,55 @@ func _places() -> Array:
 	return out
 
 
-## the places everyone knows (marked from the start)
+## what comes first on the map when there isn't room for all of it: large cities and towns with people
 static func _big(pl: Dictionary) -> bool:
-	return pl["id"] in ["halden"] or WideMap.PLACES.has(pl["id"]) and WideMap.PLACES[pl["id"]].get("start", false)
+	return pl["icon"] in ["city", "town"] or String(pl["id"]).begins_with("w_") and pl["icon"] == "camp"
+
+
+func _cities() -> Array:
+	var w = _world()
+	return w.cities if w != null else []
+
+
+## the nearest large cities (and Halden) that lie off the sheet, as tags on its edge when he has zoomed out: [city, tag, tip, way there]
+const TAG_SPAN := 3400.0
+const TAGS := 3
+func _city_tags() -> Array:
+	var out := []
+	if on_globe or span < TAG_SPAN:
+		return out
+	var mr := _map_rect()
+	var c := mr.get_center()
+	var off := _cities().filter(func(e): return not mr.grow(-V3Style.pt(6)).has_point(_w2m(e["at"])))
+	off.sort_custom(func(a, b): return centre.distance_squared_to(a["at"]) < centre.distance_squared_to(b["at"]))
+	# clear of the line at the top, the buttons on the right and the scale at the bottom
+	var room := Rect2(mr.position + Vector2(V3Style.pt(8), V3Style.pt(40)), mr.size - Vector2(V3Style.pt(58), V3Style.pt(74)))
+	for pl in _places():                      # and the way home, wherever he is
+		if pl["id"] == "halden" and not mr.grow(-V3Style.pt(6)).has_point(_w2m(pl["at"])):
+			off.push_front(pl)
+	for e in off.slice(0, TAGS):
+		var dir := (_w2m(e["at"]) - c).normalized()
+		var s := Vector2(V3Style.caps_width(_tag_name(e), 10, 600) + V3Style.pt(40), V3Style.pt(28))
+		var half := room.size * 0.5 - s * 0.5
+		var k := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
+		var r := Rect2(room.get_center() + dir * k - s * 0.5, s)
+		for q in out:                             # two the same way: the further one moves along the edge
+			if (q[1] as Rect2).grow(V3Style.pt(3)).intersects(r):
+				r.position.y = q[1].position.y + (s.y + V3Style.pt(5)) * (1.0 if r.position.y >= q[1].position.y else -1.0)
+				if not room.grow(1.0).encloses(r):
+					r.position.y = q[1].position.y - (r.position.y - q[1].position.y)
+		r.position = (r.position * V3Style.phys).round() / V3Style.phys if V3Style.phys > 0.0 else r.position      # (small letters lose a row between pixels)
+		out.append([e, r, dir])
+	return out
+
+
+static func _tag_name(e: Dictionary) -> String:
+	return "Halden" if e["id"] == "halden" else String(e["name"])
+
+
+func _guide_to(id: String, nm: String) -> void:
+	var t: String = _play().press("guide:" + id)
+	hud.toast(t if t != "" else "Waypoint: " + nm)
 
 
 func signal_ok() -> bool:
@@ -553,13 +599,16 @@ func _map_tap(p: Vector2) -> void:
 	if on_globe:
 		_globe_tap(p)
 		return
+	for t in _city_tags():
+		if (t[1] as Rect2).grow(V3Style.pt(4)).has_point(p):
+			_guide_to(t[0]["id"], t[0]["name"])
+			return
 	# a known place near the tap takes the waypoint (Guide me); otherwise the spot itself
 	for pl in _places():
 		if pl["known"] and _w2m(pl["at"]).distance_to(p) < V3Style.pt(20):
 			var gp = _play()
 			if gp != null and gp.world != null:
-				var t: String = gp.press("guide:" + String(pl["id"]))
-				hud.toast(t if t != "" else "Waypoint: " + String(pl["name"]))
+				_guide_to(pl["id"], pl["name"])
 				return
 			_set_waypoint(pl["at"], pl["name"])
 			hud.toast("Waypoint: %s, %s" % [pl["name"], waypoint_line()])
@@ -578,6 +627,19 @@ func _globe_tap(p: Vector2) -> void:
 		if wp != null and (wp as Vector2).distance_to(p) < V3Style.pt(16):
 			_set_waypoint(null, "")
 			return
+	var city := {}                            # the nearest city under the finger, its name counts too
+	var cd := V3Style.pt(20)
+	for e in _cities():
+		var cp = globe.on_sheet(e["ll"])
+		if cp == null:
+			continue
+		var d: float = 0.0 if _names.has(e["id"]) and (_names[e["id"]] as Rect2).grow(V3Style.pt(5)).has_point(p) else (cp as Vector2).distance_to(p)
+		if d < cd:
+			cd = d
+			city = e
+	if not city.is_empty():
+		_guide_to(city["id"], city["name"])
+		return
 	var ll = globe.under(p)
 	if ll == null:
 		return
@@ -825,6 +887,9 @@ func _draw_map(c: Control) -> void:
 						c.draw_dashed_line(a, b, ink, w, V3Style.pt(4.0 if k == 2 else 1.6), true, true)
 	# places he knows: icon, name to its right (skipped where it would sit on another name or on him)
 	var taken: Array[Rect2] = [Rect2(_w2m(_you()) - Vector2.ONE * V3Style.pt(10), Vector2.ONE * V3Style.pt(20))]
+	var tags := _city_tags()
+	for t in tags:
+		taken.append(t[1])
 	var pls := _places()
 	if span > 3400.0:                         # far out the big places come first, the small ones only where there is room
 		pls.sort_custom(func(a, b): return _big(a) and not _big(b))
@@ -854,8 +919,12 @@ func _draw_map(c: Control) -> void:
 			for q in taken:
 				if q.intersects(lr):
 					clash = true
-			if clash:
-				lr.position.y += V3Style.pt(16)
+			if clash:                             # the other side of its mark, else a line lower
+				var lf := Rect2(Vector2(mp.x - V3Style.pt(14) - lr.size.x, mp.y - V3Style.pt(7)), lr.size)
+				if mr.encloses(lf) and not taken.any(func(q): return q.intersects(lf)):
+					lr = lf
+				else:
+					lr.position.y += V3Style.pt(16)
 				clash = false
 				for q in taken:
 					if q.intersects(lr):
@@ -866,6 +935,16 @@ func _draw_map(c: Control) -> void:
 				for o in [Vector2(e1, 0), Vector2(-e1, 0), Vector2(0, e1), Vector2(0, -e1)]:
 					V3Style.caps(c, at + o, nm, 12, V3Style.a(V3Style.SMOKE, 0.9), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 				V3Style.caps(c, at, nm, 12, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+	for t in tags:
+		var tr: Rect2 = t[1]
+		c.draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.9), V3Style.a(V3Style.HAIRLINE, 0.95), 5), tr)
+		V3Style.icon(c, t[0].get("icon", "city"), tr.position + Vector2(V3Style.pt(13), tr.size.y * 0.5), 13, V3Style.TEXT)
+		V3Style.caps(c, tr.position + Vector2(V3Style.pt(25), V3Style.pt(12)), _tag_name(t[0]), 10, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+		V3Style.text(c, tr.position + Vector2(V3Style.pt(25), V3Style.pt(23)), "%d km" % roundi(_you().distance_to(t[0]["at"]) / 1000.0), 9, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+		var tip := Vector2(tr.end.x - V3Style.pt(9), tr.position.y + V3Style.pt(19))
+		var td: Vector2 = t[2]
+		var ts := Vector2(-td.y, td.x)
+		c.draw_colored_polygon(PackedVector2Array([tip + td * V3Style.pt(5), tip - td * V3Style.pt(3) + ts * V3Style.pt(3.5), tip - td * V3Style.pt(3) - ts * V3Style.pt(3.5)]), V3Style.AMBER)
 	# the rover and the parked ship
 	if main.rover and is_instance_valid(main.rover):
 		var rp := _w2m(Vector2(main.rover.global_position.x, main.rover.global_position.z))
@@ -1020,7 +1099,8 @@ func _you_mark(c: Control, you: Vector2) -> void:
 
 
 ## a pin with a dark edge, and its name beside it
-func _pin(c: Control, p: Vector2, icon: String, nm: String, col: Color) -> void:
+var _names := {}                  # what lies on the globe now: id -> its name on the sheet, id_pin -> its mark
+func _pin(c: Control, p: Vector2, icon: String, nm: String, col: Color, id := "") -> void:
 	var e1 := maxf(1.0, V3Style.pt(1))
 	var ed := [Vector2(e1, 0), Vector2(-e1, 0), Vector2(0, e1), Vector2(0, -e1)]
 	for o in ed:
@@ -1028,8 +1108,16 @@ func _pin(c: Control, p: Vector2, icon: String, nm: String, col: Color) -> void:
 	V3Style.icon(c, icon, p, 14, col)
 	var at := p + Vector2(V3Style.pt(12), V3Style.pt(4))
 	var nw := V3Style.caps_width(nm, 12, 600)
-	if at.x + nw > _map_rect().end.x - V3Style.pt(48):
-		at.x = p.x - V3Style.pt(12) - nw
+	var left := at.x + nw > _map_rect().end.x - V3Style.pt(48)
+	var nr := Rect2()
+	for go in 4:                              # right, left, under, over: the first side that is free
+		var side: int = [1, 0, 2, 3][go] if left else go
+		at = p + [Vector2(V3Style.pt(12), V3Style.pt(4)), Vector2(-V3Style.pt(12) - nw, V3Style.pt(4)), Vector2(-nw * 0.5, V3Style.pt(20)), Vector2(-nw * 0.5, -V3Style.pt(12))][side]
+		nr = Rect2(at - Vector2(V3Style.pt(2), V3Style.pt(10)), Vector2(nw + V3Style.pt(4), V3Style.pt(13)))
+		if _map_rect().encloses(nr) and not _names.values().any(func(q): return q.intersects(nr)):
+			break
+	_names[id] = nr
+	_names[id + "_pin"] = Rect2(p - Vector2.ONE * V3Style.pt(8), Vector2.ONE * V3Style.pt(16))
 	for o in ed:
 		V3Style.caps(c, at + o, nm, 12, V3Style.a(V3Style.SMOKE, 0.9), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 	V3Style.caps(c, at, nm, 12, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
@@ -1042,8 +1130,21 @@ func _draw_globe(c: Control, mr: Rect2) -> void:
 	var you := _you()
 	var yl := pl.lat_lon(you.x, you.y)
 	var hp = globe.on_sheet(hl)
+	var yp = globe.on_sheet(yl)
+	_names = {}
+	if yp != null:
+		_names["you"] = Rect2(yp - Vector2.ONE * V3Style.pt(8), Vector2.ONE * V3Style.pt(16))
+	var pins := []                            # the marks first, so that no name lies on another city
+	for e in _cities():
+		var cp = globe.on_sheet(e["ll"])
+		if cp != null:
+			pins.append([cp, e])
+			_names[e["id"] + "_pin"] = Rect2(cp - Vector2.ONE * V3Style.pt(8), Vector2.ONE * V3Style.pt(16))
 	if hp != null:
-		_pin(c, hp, "town", "Halden", V3Style.TEXT)
+		_pin(c, hp, "town", "Halden", V3Style.TEXT, "halden")
+	for q in pins:
+		_names.erase(q[1]["id"] + "_pin")
+		_pin(c, q[0], "city", q[1]["name"], V3Style.TEXT, q[1]["id"])
 	if main._parked:
 		var sp = globe.on_sheet(pl.lat_lon(main._ship_at.x, main._ship_at.z))
 		if sp != null and (hp == null or (sp as Vector2).distance_to(hp) > V3Style.pt(16)):
@@ -1052,7 +1153,6 @@ func _draw_globe(c: Control, mr: Rect2) -> void:
 		var op = globe.on_sheet(pl.lat_lon(e[0].x, e[0].z))
 		if op != null and (hp == null or (op as Vector2).distance_to(hp) > V3Style.pt(16)):
 			V3Style.icon(c, "ship", op, 14, V3Style.TEAL)
-	var yp = globe.on_sheet(yl)
 	if waypoint != null:
 		# the way there in dots, over the ball
 		for i in range(1, 40):
@@ -1068,8 +1168,11 @@ func _draw_globe(c: Control, mr: Rect2) -> void:
 		_you_mark(c, yp)
 	# what lies in the middle, how far from home
 	var mid := globe.at if not globe.follow else yl
-	var far := V3Globe.km(mid, hl)
+	var far := pl.here_of(mid, home).distance_to(home) / 1000.0       # as she flies, the same as the waypoint says
 	var line := globe.land_name(mid) if far > 12.0 else "Halden Flats"
+	for e in _cities():
+		if pl.here_of(e["ll"], pl.here_of(mid)).distance_to(pl.here_of(mid)) < 9000.0:
+			line = "%s, %s" % [e["name"], e["what"]]
 	var sub := "%d km from Halden" % int(far) if far > 12.0 else "Home"
 	V3Style.caps(c, Vector2(mr.position.x + V3Style.pt(10), mr.end.y - V3Style.pt(22)), line, 11, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 	V3Style.text(c, Vector2(mr.position.x + V3Style.pt(10), mr.end.y - V3Style.pt(9)), sub, 10, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
@@ -1220,7 +1323,7 @@ func _draw_crew(c: Control) -> void:
 		y += _row_h() + V3Style.pt(5)
 	y = _section(c, y, "Aboard the ship")
 	for r in pl.crew.roster():
-		if String(r["doing"]) != "aboard the ship" or String(r["name"]) in V3Roles.AWAY:
+		if not pl.crew.home.has(String(r["name"])):
 			continue
 		var an := String(r["name"])
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), "person", an, "", "crewrow:" + an, V3Style.AMBER if an == crew_open else V3Style.TEXT, r["role"])
@@ -1251,7 +1354,14 @@ func _crew_orders(c: Control, y: float, n: String, pl) -> float:
 	var b := _body()
 	var x := b.position.x + V3Style.pt(14)
 	var chips := []
-	if n in V3Roles.AWAY:
+	if pl.crew.home.has(n):
+		# aboard, not with him (Grigor 12-31: the squad is whoever he says comes with him)
+		chips = [["COME WITH ME", "p:crew_join:" + n, false]]
+		if n == "Ines" and main.flight.phase == "air":
+			chips += [["INES FLIES", "u:ines_fly", false], ["MY STICK", "u:ines_off", false]]
+		elif n == "Tomas":
+			chips.append(["SHIP REPORT", "crewsay:Tomas", false])
+	elif pl.crew.members().has(n):
 		var o: String = String(pl.crew.orders.get(n, ""))
 		chips = [["FOLLOW", "p:crew:follow:" + n, o == "follow"], ["HOLD", "p:crew:hold:" + n, o == "hold"],
 			["COME", "p:crew:come:" + n, o == "come"], ["TO SHIP", "p:crew:ship:" + n, o == "ship"]]
@@ -1278,7 +1388,7 @@ func _crew_orders(c: Control, y: float, n: String, pl) -> float:
 	if not chips.is_empty():
 		y += V3Style.pt(32)
 	var info: Dictionary = pl.roles.info(n) if pl.get("roles") != null else {}
-	var acts: Array = pl.roles.items_for(n) if pl.get("roles") != null and n in V3Roles.AWAY else []
+	var acts: Array = pl.roles.items_for(n) if pl.get("roles") != null and pl.crew.members().has(n) else []
 	for it in acts:
 		var rr := Rect2(Vector2(b.position.x + V3Style.pt(14), y), Vector2(b.size.x - V3Style.pt(14), V3Style.pt(36)))
 		if _vis(rr):
@@ -1333,7 +1443,11 @@ func _draw_jobs(c: Control) -> void:
 	var places_known: Array = j.get("places", [])
 	if not places_known.is_empty():
 		y = _section(c, y, "Places · tap to be guided")
+		var said_city := false
 		for pkn in places_known:
+			if pkn["kind"] == "city" and not said_city:
+				said_city = true
+				y = _section(c, y, "Large cities · tap to be guided")
 			_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), PLACE_ICON.get(pkn["kind"], "more"), String(pkn["name"]), "", "p:guide:" + String(pkn["id"]), V3Style.TEXT, String(pkn["line"]).get_slice(" · ", 2))
 			y += V3Style.pt(45)
 	var fg: Array = j.get("field_guide", [])

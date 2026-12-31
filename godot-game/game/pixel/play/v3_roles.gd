@@ -795,6 +795,10 @@ func items_for(n: String) -> Array:
 		out.append(["SURVEY THAT WAY", "role_survey", false])
 	if n == "Rook" and can_fetch_rover():
 		out.append(["BRING THE ROVER", "role_rover", true])
+	if n == "Tomas" and rover_mechanic() == "Tomas":
+		out.append(["CHECK THE ROVER", "role_check_rover", false])
+	if n == "Ines" and not fight:
+		out.append(["PLOT THE WAY", "role_nav", false])
 	out.append_array(asks)                    # after what only they can do
 	return out
 
@@ -829,6 +833,8 @@ func press(id: String) -> String:
 			return survey()
 		"role_check_rover":
 			return check_rover()
+		"role_nav":
+			return nav_read()
 		"role_do":
 			return do_job(p[1], p[2]) if p.size() > 2 else ""
 	return ""
@@ -962,18 +968,50 @@ func check_air() -> String:
 	return ""
 
 
-## Rook walks over to the rover, kneels at her wheels a moment and says how she is
-func can_check_rover() -> bool:
+## Rook walks over to the rover, kneels at her wheels a moment and says how she is (Tomas, the ship's engineer, is
+## the rover's mechanic at half strength when he brought him and Rook isn't with him: Grigor 12-31)
+func rover_mechanic() -> String:
 	var rv = play.crew.rover()
-	return rv != null and not rv.aboard and not rv.driving and not task.has("Rook") and play.crew.members().has("Rook") \
-		and play.crew.members()["Rook"]["state"] in ["order", "out"] and _dist("Rook") < 80.0 and not _down("Rook")
+	if rv == null or rv.aboard or rv.driving:
+		return ""
+	for n in ["Rook", "Tomas"]:
+		if not task.has(n) and play.crew.members().has(n) and play.crew.members()[n]["state"] in ["order", "out"] \
+				and _dist(n) < 80.0 and not _down(n) and skill(n, "mechanic") > 0.0:
+			return n
+	return ""
+
+
+func can_check_rover() -> bool:
+	return rover_mechanic() != ""
 
 
 func check_rover() -> String:
-	if not can_check_rover() or not _ready_for("Rook"):
-		return "Rook isn't out here."
-	task["Rook"] = {"kind": "check", "who": "rover", "t": 0.0}
-	_say("Rook", "I'll give her a once-over.")
+	var n := rover_mechanic()
+	if n == "" or not _ready_for(n):
+		return "Nobody who knows her is out here."
+	task[n] = {"kind": "check", "who": "rover", "t": 0.0}
+	_say(n, "I'll give her a once-over." if n == "Rook" else "Let's see what Rook's done to her.")
+	return ""
+
+
+## Ines, the navigator at half strength off the ship (Grigor 12-31: her secondary role): where his marker or the job
+## lies from here, how far, and how long on foot
+func nav_read() -> String:
+	var to = main.map_marker() if main.has_method("map_marker") else null
+	var what := "Your marker"
+	if to == null and play.get("world") != null and play.world.get("waypoint") != null:
+		to = play.world.waypoint
+		what = "The waypoint"
+	if to == null:
+		_say("Ines", "No marker on the chart. Put one down and I'll plot it.")
+		return ""
+	var tp: Vector2 = Vector2(to.x, to.z) if to is Vector3 else to
+	var d := tp - _cap2()
+	var dirs := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+	var way: String = dirs[int(round(fposmod(d.angle(), TAU) / (TAU / 8.0))) % 8]
+	var m := int(round(d.length() / 10.0) * 10.0)
+	var mins := maxi(1, int(round(d.length() / 1.9 / 60.0)))
+	_say("Ines", "%s is %d metres %s. About %d minute%s on foot." % [what, m, way, mins, "" if mins == 1 else "s"])
 	return ""
 
 

@@ -286,13 +286,13 @@ func _lock() -> float:
 
 func _held(_delta: float) -> bool:
 	if pole.holds(driving and main._stick.length() > 0.3 or auto_to != null,          # off again with the mast up: it folds first, then she rolls
-			func(): _say("Rook: Mast's coming down first." if crew["Rook"]["state"] == "in" else "Mast coming down first.")):
+			func(): _say("Rook: Mast's coming down first." if crew.has("Rook") and crew["Rook"]["state"] == "in" else "Mast coming down first.")):
 		return true
 	if not _needed() and ramp <= 0.0:                    # (low is slow, but she rolls: she rises as she goes)
 		return false
 	if (driving and main._stick.length() > 0.3 or auto_to != null) and _needed() and _t - _wait_said > 7.0:
 		_wait_said = _t
-		_say("Rook: Hold on, the ramp's down." if crew["Rook"]["state"] == "in" else "The ramp is still down.")
+		_say("Rook: Hold on, the ramp's down." if crew.has("Rook") and crew["Rook"]["state"] == "in" else "The ramp is still down.")
 	return true
 
 
