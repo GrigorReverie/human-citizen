@@ -1,6 +1,7 @@
 extends SceneTree
 ## Bakes the land round the valley (pixel/wide/wide_map.gd): wide_h.bin (height steps, high byte R, low byte G) and
-## wide_k.bin (kinds). Run again after changing the land or a place.
+## wide_k.bin (kinds). Run again after changing the land or a place. Then run bake_roads.gd: it cuts the
+## mountain roads into this land.
 ## godot --headless --path . -s res://tools/bake_wide.gd
 func _initialize() -> void:
 	var t := Time.get_ticks_msec()

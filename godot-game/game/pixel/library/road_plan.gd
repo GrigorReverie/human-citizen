@@ -44,7 +44,7 @@ func _compute_cost(a: Vector2i, b: Vector2i) -> float:
 	var up := absf(_height(b) - _height(a)) / (d * C)                        # along the road
 	var side := Vector2i(b.y - a.y, a.x - b.x)
 	var lean := absf(_height(b + side) - _height(b - side)) / (2.0 * d * C)      # and across it
-	return d * ((0.6 if used.has(b) else 1.0) + 14.0 * up + 160.0 * maxf(up - 0.12, 0.0) + 8.0 * lean + _here(b))
+	return d * ((0.6 if used.has(b) else 1.0) + 14.0 * up + 160.0 * maxf(up - 0.12, 0.0) + 900.0 * maxf(up - 0.22, 0.0) + 8.0 * lean + _here(b))
 
 
 func _here(c: Vector2i) -> float:
@@ -92,6 +92,56 @@ func road(a: Vector2, ua: Vector2, b: Vector2, ub: Vector2, gap := 26.0) -> Pack
 			s[i] = raw[i] * 0.5 + (raw[i - 1] + raw[i + 1]) * 0.25
 		raw = s
 	return _round(even(raw, gap))
+
+
+## Mountain roads are cut and banked: where the line climbs harder than `most`, the land under it is eased to that and
+## runs out into the hill on both sides. Changes h (tools/bake_roads.gd writes it back); gives back how many places moved.
+func grade(line: PackedVector2Array, most := 0.15) -> int:
+	var y := PackedFloat32Array()
+	for p in line:
+		y.append(_at(p))
+	var was := y.duplicate()
+	for n in 4000:
+		var calm := true
+		for i in y.size() - 1:
+			var up := y[i + 1] - y[i]
+			var over := absf(up) - most * line[i].distance_to(line[i + 1])
+			if over > 0.02:
+				calm = false
+				var a := 0.0 if i == 0 else (1.0 if i == y.size() - 2 else 0.5)      # (both ends stay: a street, a road)
+				y[i] += signf(up) * over * a
+				y[i + 1] -= signf(up) * over * (1.0 - a)
+		if calm:
+			break
+	var near := {}                                 # texel -> [metres off the road, the road's height there, how much it moved]
+	var moved := 0
+	for i in line.size() - 1:
+		var f := maxf(absf(y[i] - was[i]), absf(y[i + 1] - was[i + 1]))
+		if f < 0.05:
+			continue
+		moved += 1
+		var c := _cell(line[i])
+		for dj in range(-5, 6):
+			for di in range(-5, 6):
+				var t := c + Vector2i(di, dj)
+				var m := _mid(t)
+				var q := Geometry2D.get_closest_point_to_segment(m, line[i], line[i + 1])
+				var d := m.distance_to(q)
+				if d < 100.0 and (not near.has(t) or d < near[t][0]):
+					near[t] = [d, lerpf(y[i], y[i + 1], line[i].distance_to(q) / line[i].distance_to(line[i + 1])), minf(1.0, f / 0.5)]
+	for t in near:
+		var e: Array = near[t]
+		var k2: int = t.y * WideMap.N + t.x
+		h[k2] = lerpf(h[k2], e[1], (1.0 - smoothstep(30.0, 100.0, e[0])) * e[2])
+	return moved
+
+
+## the height between the texels
+func _at(p: Vector2) -> float:
+	var q := (p - Vector2(WideMap.X0, WideMap.Z0)) / C - Vector2(0.5, 0.5)
+	var c := Vector2i(q.floor())
+	var f := q - q.floor()
+	return lerpf(lerpf(_height(c), _height(c + Vector2i(1, 0)), f.x), lerpf(_height(c + Vector2i(0, 1)), _height(c + Vector2i(1, 1)), f.x), f.y)
 
 
 ## a sharp corner (a road that comes to a street's end from beside it) as an arc a long truck can take

@@ -1691,6 +1691,425 @@ const KITS := [
 ~ On a clear night you can see a light, out past the last beacon. It isn't a star. It's too shy.
 . That's you off, then. Eight.
 """},
+	{"key": "flock", "sex": "w", "at": ["it_fold", "it_trough", "it_ricks"], "seen": "If it hasn't got four legs, I've not counted it. Try %s.", "for": ["Shepherd"], "pur": ["herding"], "pass": ["Shut the gate. Whichever gate. Shut it.", "Morning! Not you. Her. And you, all right.", "You've wool on you. No, leave it, it's a compliment."], "text": """
+# {me}
+= You left a gate open in me, that's what you did. | Pull it shut behind you, then. There. No harm out.
+> [!met] That's Margaret. That's Margaret as well. They're all Margaret. You shout it once, and everybody comes.
+> [{me}_marg=led & !{me}_ack] We followed her! All of us, the whole hill, in a line, me at the back. And there's a hollow up there with grass to your knee. My gran used to talk about it. I thought she'd made it up! !! set {me}_ack 1
+> [{me}_marg=bell & !{me}_ack] Hear that? Ting. That's her, off up the hill again. I don't run any more. I have my tea and I listen to where she is. !! set {me}_ack 1
+~ A sheep isn't stupid. She just hasn't made up her mind, and neither has the one next to her.
+~ Wind's from the north, so they'll all be facing south. Best weathervane there is, sixty bottoms.
+~ I've delivered more babies than the doctor at Halden. Mine walk in ten minutes. I don't bring it up.
+^ Walk with me. I can't stop, they notice.
+* Why are they all called Margaret? -> {me}_name
+* Where's that one going? -> {me}_off
+< That's one gone again. The same one! Every evening, straight up, by herself, and she's got no business up there.
+- [t_{me}_off & !{me}_marg] What will you do about Margaret? The one that wanders. -> {me}_choose
+. I'll get the gate.
+
+# {me}_name
+> I had proper names for them once. Then we had a bad winter, and I'd to read out a list in the spring. I wasn't doing that twice. Now it's one name, and there's always a Margaret.
+? heart 3 | That's one way to save paper. | So none of them's ever gone. | You remember every one of the old names, don't you? -> {me}_paper {me}_gone {me}_old
+@ Hear what the one name is for
+. Good name. Carries well.
+
+# {me}_paper
+> It does save paper. Aye. That's what it does.
+. I didn't think before I said that.
+
+# {me}_gone
+> That's the idea of it. It works most days. It's a bit thin in March.
+! mem 6 You understood about Margaret
+. March doesn't last.
+
+# {me}_old
+> Bramble. Tuppence. Dot. Dot's mother. The Duchess ... all thirty-one. I say them going up the hill, when it's only me and the wind. You're the first who's asked. Don't you dare be nice about it.
+! mem 16 You asked for the old names; chip Thirty-one names get said on the hill above {place}
+. Tell me about the Duchess some time.
+
+# {me}_off
+> Up. She climbs to the split rock, and she stands and looks at nothing. I fetch her down, and I'm up there again next evening. My knees are older than I am.
+? survey 3 | Perhaps she likes the view. | There's something up there she wants. | She's old enough to remember. I'd look past the rock, for where there used to be grass. -> {me}_view {me}_want {me}_grass
+@ Work out what she's looking for
+. She sounds like someone I know.
+
+# {me}_view
+> There's no view. It's a rock. She's got her nose against it.
+. A close view, then.
+
+# {me}_want
+> She wants her head looking at. ... What, though? There's nothing up there but up.
+! mem 3 You wondered about the wandering one
+. That's what she said, too.
+
+# {me}_grass
+> She is the oldest. She was here before the slip came down ... You think there's a way through, behind? And she's been telling me every night, and I've been carrying her home!
+! set {me}_way 1; mem 12 You worked out what the old ewe remembers
+. She's been very patient with you.
+
+# {me}_choose
+> I could put a bell on her, and let her go where she goes, and stop running. Or I could follow her for once, with the whole lot behind me, and look a proper fool if it's only a rock.
+- Follow her. She's asked you often enough. -> {me}_follow
+- Give her a bell, and give your knees a rest. -> {me}_bell
+. Ask Margaret.
+
+# {me}_follow
+> All of us? Up there, in a line, behind a sheep? ... {n:wall} will see. {n:wall} will never let me forget it. Right. First light. I'll bring the good stick.
+! set {me}_marg led; mem 14 You told her to follow the old ewe; chip A whole flock went for a walk behind one sheep at {place}
+. Let her go first.
+
+# {me}_bell
+> A bell! So I'd know. It isn't the going that bothers me, it's the not knowing. I've got my gran's, it's got a crack in it. It sounds like dropping a spoon.
+! set {me}_marg bell; mem 13 You gave the wanderer a bell; chip There's one bell on the hill at {place}, and it's cracked
+. You'll always know it's her.
+
+# {me}_news
+> [{me}_marg & !{me}_n1] {n:knit} wants to know which one's the famous one. I told him, "Margaret." He stood there for a quarter of an hour. !! set {me}_n1 1
+~ Something was standing on the ridge at dawn. Tall. The girls all looked at it, and then went back to eating. So it's fine, whatever it was.
+~ One of them's eaten a page of {n:relay}'s log. A whole Tuesday. He says it wasn't an important one.
+. Margaret! Not you. Off you go.
+"""},
+	{"key": "relay", "sex": "m", "night": "up", "at": ["town_mast", "inf_relay", "town_genset", "door:town_hab"], "seen": "I've heard nine people today. I've not seen one. Try %s, over.", "for": ["Relay keeper"], "pur": ["herding"], "pass": ["Receiving you, Captain. Over.", "You're very clear today. It's because you're standing there.", "Quiet on all channels. Lovely, isn't it? Over."], "text": """
+# {me}
+= I turned you down a bit. For my own sake. | Turning you up again. There. Good strong signal. Over.
+> [!met] Hello, {place}, {place}, who's calling, over? ... Oh. You're in the room. You just say it, then, and it goes in. Marvellous.
+> [{me}_voice=told & !{me}_ack] I answered it. I said, "This is the relay. I heard you. I've always heard you." And there was this long hiss, and then she said, "Oh, good." That was all. I've been smiling since Tuesday. !! set {me}_ack 1
+> [{me}_voice=sent & !{me}_ack] I read it out, on every channel, at midnight. "Somebody's asking for you." Four people wrote in. One of them's getting on a ship. !! set {me}_ack 1
+~ I pass it all on and I don't listen. That's the job. I don't listen quite carefully, so I'd know if something was wrong.
+~ Everybody says "can you hear me" first. Nobody ever says what they'd do if I couldn't.
+~ On a still night I can get Halden's kettle. Don't ask me how. It's in B flat.
+^ You have the channel. Go ahead, over.
+* Do you ever talk to anyone in person? -> {me}_talk
+* What's the strangest thing you've heard? -> {me}_odd
+< There's one that comes in at ten past two. It isn't for anybody. It isn't in the book.
+- [t_{me}_odd & !{me}_voice] The voice at ten past two. Will you answer? -> {me}_choose
+. Over and out.
+
+# {me}_talk
+> This is me doing it. How is it? I'm never sure what to do with my arms. On the air you haven't got arms.
+- You're doing well. Fold them. -> {me}_arms
+. It's going fine. Over.
+
+# {me}_arms
+> Folded. Oh, that's good. That's them out of the way. You could have a whole conversation like this!
+! mem 6 You showed him what to do with his arms
+. You're having one.
+
+# {me}_odd
+> Ten past two in the morning, every tenth night. A woman. She says, "Are you there?" She waits a bit. Then she says, "Never mind." Twelve years. I'm not supposed to answer. I'm a relay. I only pass on.
+? wits 3 | A ghost, I expect. | Somebody's lost, maybe. | Every tenth night. That's a ship on a long loop, and you're the only mast she passes. -> {me}_ghost {me}_lost {me}_loop
+@ Work out who it could be
+. That's a long time to say "never mind".
+
+# {me}_ghost
+> That's what {n:peat} says. I do wish people would stop saying it. I'm on my own up here at ten past two.
+! mem -2 You said it was a ghost
+. She sounds polite, for a ghost.
+
+# {me}_lost
+> Lost people say where they are. She never says where. She just asks where I am. Well, not me. "You."
+! mem 4 You worried about the voice with him
+. It might be you.
+
+# {me}_loop
+> A freighter! On the long loop, out and back, ten days, ten days ... and one light on the hill each time. She's not calling the relay. She's calling the light. That's my reading lamp!
+! set {me}_ship 1; mem 14 You worked out who calls at ten past two; chip Somebody up at {place} leaves a lamp on
+. Leave it on tonight.
+
+# {me}_choose
+> I've broken no rule in nineteen years. Not one! If I answer, that's me talking, on an open channel, about nothing. Or there's the proper way. I could log it and send it on, to everyone, and see whose it is.
+- Answer her. Say you're there. You always have been. -> {me}_answer
+- Send it on, everywhere. Somebody's missing that voice. -> {me}_send
+. It's six more days till she calls.
+
+# {me}_answer
+> What would I say? "Yes"? ... Yes. I'd say yes. It's not much of a speech, but she only asked the one question.
+! set {me}_voice told; mem 15 You told him to answer the voice; chip The relay at {place} has started talking
+. Fold your arms first.
+
+# {me}_send
+> On all channels. "Message for anyone." There's a form for that. I've never used it! It's got a little box for "reason", and I'm going to write "twelve years".
+! set {me}_voice sent; mem 13 You had him pass the voice on; town 1; chip A question went out from {place} on every channel
+. It's a good reason.
+
+# {me}_news
+> [t_{me}_odd & !{me}_n1] {n:flock} came up and sat with me till ten past two. She brought a lamb. It said something on an open channel, and I've had a complaint. !! set {me}_n1 1
+~ There's a beacon out east that's answering a question nobody's asked. It just says "yes", every hour.
+~ Somebody's been humming on the weather band. Beautiful voice, wrong tune.
+. Standing by. That's what I do. Over.
+"""},
+	{"key": "thatch", "sex": "w", "at": ["door:town_hab", "door:bld_long", "door:bld_round", "it_ricks"], "seen": "I was watching the sky. You don't take your eye off it. Try %s.", "for": ["Thatcher"], "pur": ["herding"], "pass": ["Feel that? It's trying the corners.", "It's four-three to me since the spring.", "Hold your hat. No, hold it. It listens."], "text": """
+# {me}
+= Blew in, blew out, did you? I know the type. I fight it for a living. | All right. You came back round to the front. It never does that.
+> [!met] Quick, in the lee. It's in a foul temper. The wind, not me. I'm winning.
+> [{me}_truce=on & !{me}_ack] I left the north end loose, like you said. One rope. It came in the night, and it played with that rope till morning, and it never touched another straw. I think it only wanted to be let in. !! set {me}_ack 1
+> [{me}_truce=off & !{me}_ack] Double stones on every rope, and you know what it did? Nothing. It went round! It went round us, like a dog that's been told. Five-three. !! set {me}_ack 1
+~ Every stone on those ropes has got a name on it. It's whoever's asleep underneath.
+~ Straw's only grass that's been given a job.
+~ It had a chicken house last year. It gave it back, too, two miles off, with the chicken in it. That's just showing off.
+^ Talk fast, it's coming round to the west.
+* What's the score? -> {me}_score
+* Why do the roofs have ropes? -> {me}_rope
+< There's one roof I'd not sleep under. It's mine. I've never had the time.
+- [t_{me}_rope & !{me}_truce] How will you do your own roof? -> {me}_choose
+. I'm holding my hat.
+
+# {me}_score
+> Four-three. It got a chimney, a washing line, and {n:knit}'s good trousers. I got four winters without a leak. I had it at four-two, but the trousers were up on a line I'd tied myself.
+- Whose fault was the knot? -> {me}_knot
+. It's close, then.
+
+# {me}_knot
+> Mine. I was thinking about something else. I was thinking about somebody else, all right? And the wind saw. It knows when you're not looking.
+! mem 6 You asked about the knot
+. Did somebody else see?
+
+# {me}_rope
+> Because you can't stop it, so you give it something to pull on. A nailed roof goes all at once. A roped one shrugs. My mother lost a nailed one. She was in it.
+? nerve 3 | Terrible luck. | And you've been getting even since. | You're not keeping score with the wind. You're keeping watch for her. -> {me}_luck {me}_even {me}_watch
+@ Ask what the fight is about
+. Rope, then. I'll remember.
+
+# {me}_luck
+> It wasn't luck. It was nails.
+. No. I see that.
+
+# {me}_even
+> Four-three. You're quick. Most people laugh at the bit with the trousers, and then they go home.
+! mem 6 You saw why she keeps score
+. I did laugh, a bit.
+
+# {me}_watch
+> ... It drops, you know, about four in the morning. It goes dead still. I always wake. I go and stand outside, and it's as if we're both listening for her. I've never told that to somebody with a face.
+! mem 16 You saw what the score is for; tie {i:flock} 2; chip The wind at {place} goes quiet at four
+. I won't tell the wind.
+
+# {me}_choose
+> It's got to be done before the big one, and I've straw for one go. I could tie it down like a drum, double stones, not a hair loose. Or there's an old way, my mother's. You leave the north end open, one rope free, and let it play.
+- Do it your mother's way. Let it have its rope. -> {me}_free
+- Double stones. It isn't getting this one. -> {me}_tight
+. Do it before four in the morning.
+
+# {me}_free
+> Her way. On her roof, it would've ... yes. If they'd let her do it her way, instead of with nails, she'd still be telling me I'm doing it wrong. One rope. For the wind.
+! set {me}_truce on; mem 14 You told her to leave the wind a rope; chip One roof at {place} has a rope that isn't tied to anything
+. And a stone with your own name on.
+
+# {me}_tight
+> Ha! Yes! Tight as a drum! Let it bring its friends! {n:wall}! {n:wall}, I need every stone you've got that you don't love!
+! set {me}_truce off; mem 13 You told her to win; tie {i:wall} 3; chip The heaviest roof on the hill is at {place}
+. Five-three. I can feel it.
+
+# {me}_news
+> [t_{me}_score & !{me}_n1] I found the trousers. They're on the split rock, filled with wind, sitting up. I've left them. They look happy. !! set {me}_n1 1
+~ There's straw gone from the back rick. It's neat. Wind doesn't do neat, so that's a person or a very clever goat.
+~ I heard it say something last night, through the gap in the door. "Hoo." I said, "Me."
+. Mind the corner. It waits there.
+"""},
+	{"key": "peat", "sex": "m", "at": ["it_peatstack", "it_smokerack", "it_shelter"], "seen": "I look down, mostly. I'd have seen her if she was under something. Ask %s.", "for": ["Peat cutter"], "pur": ["herding"], "pass": ["Is it dinner? It feels like dinner.", "Black hands. Clean heart. Don't shake either.", "You smell of space. It's a bit like eggs."], "text": """
+# {me}
+= I had half a pie for you, and I ate it. Because of what you did. Also because of the pie. | We're all right. There's cheese.
+> [!met] Don't mind the hands, that's three thousand years, that is. It doesn't come off. Have you eaten?
+> [{me}_box=left & !{me}_ack] I put mine in, right beside his. Two pies, an onion, and a note. I wrote, "It was a good day, I had enough." Then I covered them both over, and I went home and hugged everybody. !! set {me}_ack 1
+> [{me}_box=home & !{me}_ack] It's on the shelf in the cantina. We put a candle by it. People have started leaving a bit of dinner next to it, for whoever's late. It's always gone by morning! !! set {me}_ack 1
+~ Cut it in spring, stack it in summer, burn it in winter. In autumn you just look at it, and you feel rich.
+~ Warms you three times. When you cut it, when you carry it, and when you tell people about it.
+~ I've thought about soup since four o'clock.
+^ Aye, sit. I was stopping anyway.
+* Do you find things in the peat? -> {me}_find
+* How deep does it go? -> {me}_deep
+< I keep finding dinners down there. I'll say it again. Dinners.
+- [t_{me}_find & !{me}_box] What about the lunch box? -> {me}_choose
+. I'll let you eat.
+
+# {me}_deep
+> Nobody's found the bottom. My dad's dad got down to where the shovel hummed. He came straight up, and he had two helpings of everything for a week.
+- It hummed? -> {me}_hum
+. I'd have come up, too.
+
+# {me}_hum
+> Like a big cat. Low. I put my ear on it once. {n:relay} says it's the mast. The mast's been there twenty years. My grandad's shovel hadn't.
+! mem 5 You asked about the humming under the peat; chip There's something under {place}, and it purrs
+. Leave it asleep.
+
+# {me}_find
+> Butter! A great lump, in a wooden bowl, five hundred years old. I had some. On toast. It tasted like a church. And then last week, right down in the black, a man's packed lunch. Tied up in a cloth, two knots. He never opened it.
+? heart 3 | Did you eat that, too? | He must've left in a hurry. | Somebody tied it for him. Those knots aren't his. -> {me}_eat {me}_hurry {me}_knots
+@ Think about whose lunch it was
+. Five hundred years. On toast.
+
+# {me}_eat
+> I did not! ... I smelled it. Anyone would've smelled it.
+. Of course they would.
+
+# {me}_hurry
+> Nobody's in that much of a hurry. You put your dinner in your pocket, you don't leave it.
+! mem 3 You wondered about the lunch with him
+. No. You'd take it with you.
+
+# {me}_knots
+> Aw, no. Somebody up at five, cutting bread. And they'd have waited for the cloth to come back. You always get asked for the cloth ... I've got a cloth. I've had it in my pocket for a week. I've not told my wife I lost it. I'm going to go and give it to her.
+! mem 15 You saw who tied the knots; chip Somebody at {place} went home early with a cloth
+. Go on. I'll watch your peat.
+
+# {me}_choose
+> It's in my hut, and I can't settle with it there. It ought to go somewhere. Back in the hole, maybe, where he put it down. Or in among people, where it's warm and there's a smell of cooking.
+- Put it back. And leave him something of yours. -> {me}_back
+- Bring it in. He's been out in the cold long enough. -> {me}_in
+. Not on toast, though.
+
+# {me}_back
+> Something of mine. So he's not eating on his own! And then, in five hundred years, there's some big daft lad with a shovel, and he finds two. He'll think we were friends.
+! set {me}_box left; mem 14 You told him to leave a lunch beside the old one; chip There are two lunches in the ground at {place}
+. Tie it with two knots.
+
+# {me}_in
+> In by the fire. Aye. "You're late, sit down, it's still hot." That's what you say, isn't it? Doesn't matter how late.
+! set {me}_box home; mem 14 You told him to bring the lunch in from the cold; town 1; chip There's a place kept at the table in {place}
+. Keep him a chair.
+
+# {me}_news
+> [{me}_box & !{me}_n1] {n:thatch} asked me what I'd want buried with me. I said, "A spoon." She said that was the most sensible thing she'd heard all year. !! set {me}_n1 1
+~ I cut out a brick with a flower in it. Yellow, still! It went brown while I looked. I should've looked less.
+~ {n:flock}'s sheep have been licking the stack. I tried it. There's something in it.
+. Go and eat. Promise me.
+"""},
+	{"key": "knit", "sex": "m", "old": true, "at": ["it_loom", "it_woolsacks", "st_bench"], "seen": "What was she wearing? No, not the colour. The pattern. ... Then I can't help you. %s might.", "for": ["Knitter"], "pur": ["herding"], "pass": ["Cold neck, that. I could cry.", "Don't talk, I'm on a heel.", "Thirty-eight across the chest. I don't measure, I just worry."], "text": """
+# {me}
+= I'd a sleeve done for you. I pulled it out again. | Give me your arm. ... Still the same length. That's something.
+> [!met] Who dressed you? No, it's a serious question. If you fell down a hole in that, nobody'd know whose you were.
+> [{me}_hands=taught & !{me}_ack] The lass did the whole wave by herself. It's got a mistake in it, there, near the hem. I told her, "Leave it, that's how we'll know it's yours." !! set {me}_ack 1
+> [{me}_hands=chart & !{me}_ack] It's all written down. Forty-four families in little squares. {n:relay} read it out over the air, and there's a man at the lakes who sat down and cried. He'd thought his was lost. !! set {me}_ack 1
+~ Every house has its own. That's not for show. That's so the hill can give you back.
+~ Wool remembers. Wash it and it goes home to the shape of whoever wore it last.
+~ I had a grandson in the sky fleet. He's got four jumpers. It's cold up there, is it? It must be.
+^ You can talk while I count. I count in my elbows.
+* Why does every family have a pattern? -> {me}_why
+* Are your hands all right? -> {me}_hand
+< Pass me that. No, that. I dropped it again. It's the needle, it's a slippery one.
+- [t_{me}_hand & !{me}_hands] Have you thought about who comes after you? -> {me}_choose
+. I'll get a scarf.
+
+# {me}_why
+> Snow comes over the top in an hour. It takes you, and it keeps you till May. By then your own mother wouldn't ... well. She'd know the jumper. She made it.
+- What's yours? -> {me}_yours
+. I'll do my jacket up.
+
+# {me}_yours
+> Plain. I wasn't from here. I walked in with a pack, forty years ago, and I'd no pattern. My wife said, "Then you're the plain one," and it's the rarest there is. There's only me.
+! mem 8 You asked him about his own pattern
+. It suits you.
+
+# {me}_hand
+> They're cold. It's a cold place. They've been cold since the spring before last. They're only bad when I'm holding something.
+? med 3 | Wear gloves. | You should see somebody. | Let me see. ... Warm them in oats first, work an hour, rest an hour. And it's the small stitches that hurt you, so stop doing those yourself. -> {me}_glove {me}_see {me}_oats
+@ Take a proper look at his hands
+. It's cold, all right.
+
+# {me}_glove
+> Gloves. To knit in. I'll get my hat and I'll write that down.
+. I take it back.
+
+# {me}_see
+> There's a doctor at Halden. She'd say, "Stop." So I've not gone.
+! mem 3 You noticed his hands
+. She might say "less".
+
+# {me}_oats
+> Oats? ... Hot oats. Oh. Oh, now that's ... I can feel my thumb. It's been away. An hour on and an hour off, is it? You're a bossy one. You'd have got on with her.
+! set {me}_warm 1; mem 16 You looked after his hands; chip There's a bowl of warm oats by the loom at {place}
+. An hour off. I'll ask.
+
+# {me}_choose
+> It's all in here. In the hands, not in the head. Forty-four patterns. There's a lass who hangs about, all thumbs, asks questions all day. Or I sit down with squared paper and I put a cross in every box till it's done.
+- Teach the girl. Hands learn from hands. -> {me}_girl
+- Write it down. Then it's everybody's. -> {me}_paper
+. You've a few winters in you yet.
+
+# {me}_girl
+> She'll talk. She'll talk the whole time! ... It's been very quiet, mind. Since. All right. She can start on a square. I'll tell her it's a scarf, or she'll be frightened.
+! set {me}_hands taught; mem 14 You told him to teach the girl; chip Somebody small is learning forty-four patterns at {place}
+. Let her get it wrong.
+
+# {me}_paper
+> A cross in every box. Forty-four families. It'd take me the winter. ... Well, it's that or look out of the window. Who's got squared paper? {n:relay}! He's got forms!
+! set {me}_hands chart; mem 13 You told him to write the patterns down; tie {i:relay} 3; chip {place} is putting its jumpers on paper
+. Forty-five. Put the plain one in.
+
+# {me}_news
+> [t_{me}_why & !{me}_n1] {n:thatch} has asked for a pattern for the wind. So she'll know it if she finds it lying down. I've started. It's mostly holes. !! set {me}_n1 1
+~ A stranger went by in a jumper from over by the lakes. I said good day, and used the family name, and you should have seen the face.
+~ {n:peat} has worn through the front again. It's always the front. It's the table he leans on.
+. Mind that neck.
+"""},
+	{"key": "wall", "sex": "w", "at": ["it_fence", "it_gate", "it_well"], "seen": "Nobody's come over the wall. I'd have heard. It clicks. %s might know.", "for": ["Waller"], "pur": ["herding"], "pass": ["Don't lean on that. Oh, go on, it's a good one.", "One on two. Two on one. That's all of it.", "I've got a stone your shape somewhere."], "text": """
+# {me}
+= There's a gap where you were. I didn't fill it. I want that noted. | Come on. You still fit.
+> [!met] See that stone by your foot? Pick it up. ... Now you've got to put it somewhere. That's the rule. You never put one back down.
+> [{me}_line=stile & !{me}_ack] They both use it. Neither of them says so! Each of them's told me the other one's wearing out the step. I check it on Sundays. There's two cups on top. !! set {me}_ack 1
+> [{me}_line=done & !{me}_ack] Finished. Straight as a string, and not an inch to either of them. They came out to argue, and there was nothing to argue with. So they talked about the weather. It took an hour! !! set {me}_ack 1
+~ There's no mud in it, and no nails. It's just stones, leaning on each other. It's a bit embarrassing, how well that works.
+~ I walk past walls I made when I was twelve. I pat them.
+~ The little ones in the middle do the work. Nobody sees them. I always say thank you.
+^ Yes. Hand me things while you talk.
+* How does it stay up? -> {me}_up
+* Who's this wall between? -> {me}_two
+< Yesterday it was one foot that way. The day before it was one foot this way. I'm being paid twice, and I've built nothing.
+- [t_{me}_two & !{me}_line] How will you settle that wall? -> {me}_choose
+. Where do I put this stone?
+
+# {me}_up
+> It wants to fall down. Both sides do. So you build the two sides wanting to fall towards each other. My aunt said that was marriage. She'd had three.
+? mech 3 | It's just heavy, then. | So the middle has to be packed. | So the long ones go right through and tie both faces. And that corner hasn't got one. -> {me}_heavy {me}_pack {me}_tie
+@ Look closely at how it's built
+. She'd know, I suppose.
+
+# {me}_heavy
+> So's a heap. ... You can hold that stone a bit longer.
+. It's getting heavier.
+
+# {me}_pack
+> Packed tight, by hand, no throwing it in. You've got it. Most people think the middle's where you hide the rubbish.
+! mem 6 You understood about the middle
+. I'll think of it when I'm in the middle.
+
+# {me}_tie
+> It has! It's ... hang on. One, two, three ... it hasn't. That's been up six years! {n:flock} sits on it! Oh, you've got eyes in your hands. I'm going to go hot and cold about that all night.
+! mem 15 You found the corner with no tie stone; money 10; chip A corner at {place} is safer than it was
+. Tell her to sit somewhere else till then.
+
+# {me}_two
+> Two sisters. One farm. The old man left it to "my girl", and he'd got two. That was nineteen years ago. They've not said a word since. They say it to me! "Tell her." I'm forty paces of post.
+- What do they say? -> {me}_say
+. I'd charge them by the word.
+
+# {me}_say
+> "Tell her that her ewe's lame." "Tell her I know." "Tell her there's pie." There's always pie. They both bake on a Friday, and they both make too much, and then they give it to me. I'm getting stout.
+! mem 5 You asked what the sisters say to each other
+. Poor you. Pie.
+
+# {me}_choose
+> I've forty paces of stone, and it's got to go somewhere. I could finish it, dead straight, dead centre, so there's nothing left to fight over. Or I put a stile in it. Three steps up, three steps down. They haven't asked for that.
+- Put in the stile. Somebody'll be first over. -> {me}_stile
+- Finish it, fair and straight. That's what they need. -> {me}_line
+. Eat the pie first.
+
+# {me}_stile
+> In the middle, where you can see it from both kitchens. And I'll say it's for me. "I'm too stout to climb over, it's all that pie." Oh, that's lovely. That's true, as well!
+! set {me}_line stile; mem 14 You put a way over in the wall; town 1; chip There's a stile at {place} that nobody asked for
+. One step for each of them, and one spare.
+
+# {me}_line
+> To the inch. With a string. And they can both stand there and hold an end! They'd have to, wouldn't they? It takes two to hold a string.
+! set {me}_line done; mem 14 You had both sisters hold the string; chip Two sisters at {place} held the same string
+. Don't tell them that part.
+
+# {me}_news
+> [{me}_line & !{me}_n1] {n:peat} says there's a pie on the wall most Fridays, and it's "just sitting there". He's got crumbs on him. I said it's not for him. It isn't for anyone. That's the point of it. !! set {me}_n1 1
+~ I found a wall up past the split rock that isn't ours. No gaps. Not a knife's width. I stood there with my hat off.
+~ {n:knit} gave me gloves without fingers. I gave him a stone without corners. We're even.
+. Put that stone down. No! On something!
+"""},
 ]
 
 ## how each of them brings up a job, and the haggling over it (V3Story.WORK's form)
@@ -1719,6 +2138,12 @@ const WORK := {
 	"roof": {"lead": "And there's a job on the ground. I can't. You know why I can't.", "take": "You're a hero. I'd shake your hand, but you're so far down.", "yes": "%d. There go the peppers.", "no": "That's the ceiling. I know a ceiling when I see one.", "later": "I'm not going anywhere. That's rather the point."},
 	"cut": {"lead": "And there's a thing I can't chip away at from here.", "take": "Wonderful. Come back in one piece, I've only got sketches.", "yes": "%d. I'll sell the seal.", "no": "Take any more off that, and there's nothing left of it.", "later": "I'll rough it out in my head for a while."},
 	"step": {"lead": "And there's an errand, a good many steps from here. I haven't counted.", "take": "Thank you. I'll put you down as gone, and rub it out when you're back.", "yes": "%d. I counted it twice, and it hurt both times.", "no": "I'm afraid it comes to the same whichever end I start.", "later": "I'll keep a finger on it for you."},
+	"flock": {"lead": "And there's one strayed that isn't a sheep. It's a job.", "take": "Grand. Go in low, and don't bark.", "yes": "%d. That's a good fleece off somebody's back.", "no": "You can shear me, but there's nothing under it.", "later": "It'll be stood there chewing when you're ready."},
+	"relay": {"lead": "And I've a message here marked 'anyone with a ship'. That's you. Over.", "take": "Message received and understood. I've always wanted to say that and mean it.", "yes": "%d. I'm logging that under 'losses'. Over.", "no": "Negative. That's the proper word. It means I'm sorry.", "later": "I'll hold it on channel two."},
+	"thatch": {"lead": "And there's a job out in the open that I'd not send a hat to do.", "take": "Good! Keep the wind behind you. Don't trust it, though.", "yes": "%d. The wind's laughing at me, listen.", "no": "Tied down, that price. Four stones on it.", "later": "When it drops, then. It'll drop."},
+	"peat": {"lead": "And there's a job. Eat first, though. It's a two-sandwich job.", "take": "Good lad. Take a pie. Take two, it's a long way.", "yes": "%d. That's a month of cheese!", "no": "I'm down to the black with that. There's no more under it.", "later": "After dinner. That's not a no, that's the best kind of yes."},
+	"knit": {"lead": "And there's an errand that wants younger legs, in better trousers.", "take": "Wrap up. I mean it. I'll be able to tell.", "yes": "%d. That's me knitting with string till summer.", "no": "I've cast off at that. You can't go on after you've cast off.", "later": "I'll put a pin in it, so it doesn't run."},
+	"wall": {"lead": "And I've picked up a job, so now I've got to put it somewhere. Here.", "take": "There. It fits you. I thought it might.", "yes": "%d. That's a corner stone, and you know it.", "no": "Take that one out, and the whole lot comes down.", "later": "I'll leave a gap for it."},
 }
 
 

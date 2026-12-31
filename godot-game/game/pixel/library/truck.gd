@@ -8,7 +8,7 @@ const KINDS := {
 	"logger": {"name": "Log hauler", "for": ["timber"]},
 	"tanker": {"name": "Water tanker", "for": ["farm", "water"]},
 	"crane": {"name": "Crane truck", "for": ["quarry", "mining", "salvage", "industry"]},
-	"trader": {"name": "Covered trader", "for": ["trade", "saltworks", "outpost"]},
+	"trader": {"name": "Covered trader", "for": ["trade", "saltworks", "outpost", "herding"]},
 }
 const SIZE := Vector2(8.6, 3.5)      # along, across
 const SHAPE := [[-4.1, 3.7, 1.45, 0.0], [1.3, 3.1, 1.24, 1.0], [-4.1, 0.8, 1.42, 0.85]]

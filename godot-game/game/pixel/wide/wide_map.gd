@@ -40,7 +40,7 @@ const PLACES := {
 	"w_mill": {"name": "Tarrow Mill", "kind": "camp", "at": Vector2(3500, -620), "see": 200.0, "r": 52.0, "start": true, "flat": Vector2(0, 30), "flat_r": 80.0, "in": "forest"},
 	"w_longwater": {"name": "Long Water", "kind": "water", "at": Vector2(5080, -1098), "see": 700.0, "r": 46.0},
 	"w_giant": {"name": "The Fallen Giant", "kind": "view", "at": Vector2(4300, 1500), "see": 180.0, "r": 30.0},
-	"w_shoulder": {"name": "Shoulder relay", "kind": "view", "at": Vector2(7600, -5200), "see": 420.0, "r": 50.0, "start": true},
+	"w_shoulder": {"name": "Shoulder relay", "kind": "camp", "at": Vector2(5600, -5150), "see": 420.0, "r": 60.0, "start": true, "flat": Vector2(0, 30), "flat_r": 80.0},
 	"w_dunewreck": {"name": "The lost Brask", "kind": "wreck", "at": Vector2(-900, -4300), "see": 420.0, "r": 60.0},
 	"w_ring": {"name": "The buried ring", "kind": "view", "at": Vector2(-2600, -2300), "see": 260.0, "r": 44.0},
 	"w_dunecamp": {"name": "Duneside camp", "kind": "camp", "at": Vector2(1500, -2600), "see": 200.0, "r": 50.0, "flat": Vector2(0, 28), "flat_r": 78.0},
@@ -290,21 +290,13 @@ func kinds(x: float, z: float, y: float, sl: float) -> Color:
 	return Color(clampf(fo, 0.0, 1.0), w, rock, tint)
 
 
-func _row(j: int, hb: Array, kb: Array) -> void:
-	var h := PackedByteArray()
+func _row(j: int, kb: Array) -> void:
 	var k := PackedByteArray()
-	h.resize(N * 3)
 	k.resize(N * 4)
 	var z := Z0 + (j + 0.5) * TEX
 	for i in N:
 		var x := X0 + (i + 0.5) * TEX
 		var y := _hs[j * N + i]
-		var q := func(a: int, b: int) -> int: return 0 if a < 0 or b < 0 else clampi(int(roundf((_hs[b * N + a] - H0) / (Q * 2.0))), 0, int((H1 - H0) / (Q * 2.0)))
-		var r: int = q.call(i, j) - q.call(i - 1, j) - q.call(i, j - 1) + q.call(i - 1, j - 1)
-		var v := r * 2 if r >= 0 else -r * 2 - 1
-		h[i * 3] = v >> 8
-		h[i * 3 + 1] = v & 255
-		h[i * 3 + 2] = 0
 		var sl := Vector2(_hs[j * N + mini(i + 1, N - 1)] - _hs[j * N + maxi(i - 1, 0)], _hs[mini(j + 1, N - 1) * N + i] - _hs[maxi(j - 1, 0) * N + i]).length() / (2.0 * TEX)
 		var c := kinds(x, z, y, sl)
 		# 32 steps: smooth to the eye once filtered, and the picture packs to a fraction
@@ -312,26 +304,44 @@ func _row(j: int, hb: Array, kb: Array) -> void:
 		k[i * 4 + 1] = int(roundf(c.g * 31.0) / 31.0 * 255.0)
 		k[i * 4 + 2] = int(roundf(c.b * 31.0) / 31.0 * 255.0)
 		k[i * 4 + 3] = int(roundf(c.a * 30.0) / 30.0 * 250.0) + 5      # never 0: a PNG's clear texels lose their colour
-	hb[j] = h
 	kb[j] = k
+
+
+## writes metres per texel the way heights() reads them
+static func save_heights(m: PackedFloat32Array, path: String) -> void:
+	var out := PackedByteArray()
+	out.resize(N * N * 3)
+	var up := PackedInt32Array()          # the row above, in quarter metres
+	up.resize(N)
+	var k := 0
+	for j in N:
+		var left := 0
+		var upleft := 0
+		for i in N:
+			var q := clampi(int(roundf((m[k] - H0) / (Q * 2.0))), 0, int((H1 - H0) / (Q * 2.0)))
+			var r := q - left - up[i] + upleft
+			var v := r * 2 if r >= 0 else -r * 2 - 1
+			out[k * 3] = v >> 8
+			out[k * 3 + 1] = v & 255
+			left = q
+			upleft = up[i]
+			up[i] = q
+			k += 1
+	Image.create_from_data(N, N, false, Image.FORMAT_RGB8, out).save_webp(path, false)
 
 
 func bake(path_h: String, path_k: String) -> void:
 	setup_bake()
-	var hb := []
 	var kb := []
 	_hs.resize(N * N)
 	for j in N:
 		for i in N:
 			_hs[j * N + i] = height(X0 + (i + 0.5) * TEX, Z0 + (j + 0.5) * TEX)
-	hb.resize(N)
 	kb.resize(N)
 	for j in N:
-		_row(j, hb, kb)
-	var hh := PackedByteArray()
+		_row(j, kb)
 	var kk := PackedByteArray()
 	for j in N:
-		hh.append_array(hb[j])
 		kk.append_array(kb[j])
-	Image.create_from_data(N, N, false, Image.FORMAT_RGB8, hh).save_webp(path_h, false)
+	save_heights(_hs, path_h)
 	Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, kk).save_webp(path_k, false)

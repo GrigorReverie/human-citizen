@@ -154,7 +154,8 @@ const DUNE_S := [["dry_grass", 4.0], ["tumbleweed", 0.8], ["dead_shrub", 0.8], [
 const RED_S := [["dry_grass", 2.0], ["dead_shrub", 1.4], ["nat_whips", 1.2], ["dsr_ocotillo", 1.0], ["prickly_pear", 0.8], ["nat_barrelcacti", 0.8], ["dsr_agave", 0.8], ["gnd_pebbles", 0.5]]
 const RED_R := [["boulder_banded", 1.2], ["red_stump_rock", 1.4], ["rock_cleft", 1.0], ["rubble_pile", 1.2], ["split_rock", 0.8], ["geo_mushroom", 0.4], ["nat_hoodoo", 0.35], ["cny_fallslab", 0.4]]
 const RED_WALL := [["cliff_chunk", 1.0], ["red_stump_rock", 2.0], ["cny_talusfan", 1.0], ["rubble_pile", 1.6]]
-const HIGH_R := [["granite_boulder", 1.6], ["slab_stack", 1.2], ["nat_slabs", 1.0], ["nat_boulders", 1.0], ["boulder_a", 0.8]]
+const HIGH_S := [["dry_grass", 4.0], ["tall_grass_a", 1.6], ["tall_grass_b", 1.2], ["sage_bush", 1.6], ["fern", 0.7], ["berry_bush", 0.4], ["meadow_flowers", 0.3], ["bones", 0.05]]
+const HIGH_R := [["granite_boulder", 1.6], ["slab_stack", 1.2], ["nat_slabs", 1.0], ["nat_boulders", 1.0], ["nat_boulders", 0.8]]
 const LONE := ["saguaro", "saguaro", "dead_tree", "nat_dead", "nat_spike", "dsr_yuccatree", "dsr_yuccatree"]
 
 
@@ -223,12 +224,12 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 		elif not dune and not high and k.r < 0.3 and roll < 0.028:
 			p.add(LONE[rng.randi() % LONE.size()], Vector3(x, g.height_at(x, z), z), rng.randf_range(0.8, 1.15), rng.randf() < 0.5)
 	if small:
-		var table: Array = SALT_S if t > 0.4 else RED_S if t < -0.4 else DUNE_S if dune else ValleyScatter.DRY_SMALL
+		var table: Array = SALT_S if t > 0.4 else RED_S if t < -0.4 else DUNE_S if dune else HIGH_S if high else ValleyScatter.DRY_SMALL
 		var near_wet := false
 		for j in 7:
 			for i in 7:
 				near_wet = near_wet or g.kinds_at(x0 + i * 21.0, z0 + j * 21.0).g > 0.02
-		var dens := 0.02 if t > 0.4 else 0.03 if dune else 0.05 if high else 0.08
+		var dens := 0.02 if t > 0.4 else 0.03 if dune else 0.10 if high else 0.08
 		for i in 900:
 			var x := x0 + rng.randf() * ValleyScatter.CH
 			var z := z0 + rng.randf() * ValleyScatter.CH
@@ -263,7 +264,6 @@ const BUILD := {
 		"off": Vector2(0, 1.5), "pad": Vector2(2, 60), "pad_r": 32.0, "no": ["mine", "tent", "cond", "tank"]}},
 	"w_longwater": {"p": [["for_stand", 18, 2], ["cmp_tent", -8, 6], ["cmp_stove", -4, 8], ["for_marker", 0, 16], ["ck_hide", -18, -6]], "shore": [Vector2(0, -1), [["crk_jetty", 0, -1], ["crk_skiff", 12, -2], ["ck_raft", -14, -3], ["ck_netpost", 7, 4]]], "l": [[-4, 8, 0.6, 7, 1.0]]},
 	"w_giant": {"p": [["fn_fallen", 0, 0, false, 1.6], ["fn_rootarch", 12, -8, false, 1.4], ["fn_ferns", -9, 5], ["fn_ferns", 7, 8, true], ["for_shrooms", -4, 6], ["fn_nest", 15, 6], ["wd_hollow", -16, -8, false, 1.3]], "l": []},
-	"w_shoulder": {"p": [["inf_relay", 0, -4, false, 1.4], ["town_mast", 9, -10], ["inf_turbine", -14, -10], ["inf_turbine", -22, -4, true], ["town_hab", 14, 6], ["town_genset", 4, 6], ["town_tank", -6, 8], ["inf_weather", -10, 2], ["town_lamp", 6, 12], ["pd2_windsock", -26, 16], ["veh_quad", 0, 14], ["trl_cairn", 28, 18], ["inf_sensor", 18, -14]], "l": [[6, 13, 5.6, 13, 1.7], [14, 13, 2.4, 7, 1.1]]},
 	"w_dunewreck": {"p": [["brask_wreck", 0, 0], ["wreck_wing", 32, 20], ["wreck_cargo", -34, 16], ["wreck_pod", 24, 32, true], ["wreck_tank", -22, 28], ["wreck_plates", -38, -4], ["wreck_furrow", 44, 4], ["wreck_strut", 38, -10], ["wreck_sos", -10, 42]], "l": []},
 	"w_ring": {"p": [["rel_ring", 0, -6, false, 2.2], ["rel_ring", 16, 8, true, 1.8], ["rel_hatch", -10, 6], ["rel_condenser", 6, 12], ["ruin_plate", -16, -2], ["rel_graves", 20, -10], ["gnd_paving", -4, 14], ["gnd_paving", 9, 2, true], ["ruin_columns", -22, -12]], "l": []},
 	"w_dunecamp": {"gen": {"size": "hamlet", "n": 11, "fac": "traders", "pur": "trade", "loc": "desert", "lay": "strip", "edge": "dune", "look": "dune", "W": 26, "H": 16,
@@ -278,6 +278,9 @@ const BUILD := {
 	"w_gate": {"p": [["rock_arch", 0, 0, false, 1.0], ["hoodoo", 34, -12, false, 1.3], ["hoodoo", -36, 6, true, 1.1], ["cairn", -10, 26], ["cairn", 12, 30], ["cny_panel", 26, 14], ["gnd_firering", -4, 32]], "l": []},
 	"w_steps": {"gen": {"size": "hamlet", "n": 3, "fac": "miners", "pur": "quarry", "loc": "desert", "lay": "strip", "edge": "red", "look": "canyon", "W": 28, "H": 18,
 		"off": Vector2(0, 1.5), "pad": Vector2(2, 60), "pad_r": 32.0, "also": ["house", "mess"], "no": ["mine", "tent"]}},
+	# (after the older four: names and stories are dealt in this order)
+	"w_shoulder": {"gen": {"size": "hamlet", "n": 9, "fac": "pilots", "pur": "herding", "loc": "ridge", "lay": "strip", "edge": "fell", "look": "fell", "W": 28, "H": 18,
+		"off": Vector2(0, 1.5), "pad": Vector2(2, 60), "pad_r": 32.0, "also": ["house", "mess"], "no": ["mine", "tent", "cond"]}},
 	"w_oldtown": {"p": [["ruin_dome", 0, -8, false, 1.6], ["ruin_wall", 18, -4, false, 1.2], ["ruin_wall", -18, -2, true, 1.2], ["ruin_columns", 8, 10, false, 1.3], ["ruin_stairs", -8, 8, false, 1.2], ["ruin_door", 24, 12, false, 1.2], ["ruin_tank", -28, 12], ["ruin_pylon", 32, -14, false, 1.4], ["gnd_paving", 0, 4], ["gnd_paving", 4, 16, true], ["gnd_paving", -12, 18], ["rel_graves", -34, -10], ["ruined_arch", 14, 22, false, 1.4]], "l": []},
 	"w_far": {"p": [["rel_mast", 0, 0, false, 1.5], ["cmp_beacon", 5, 5, false, 1.6], ["inf_sensor", -6, 4], ["rel_marker", 10, -4], ["trl_cairn", -12, 10], ["trl_seat", 4, 12], ["wreck_seat", -14, -6]], "l": [[5, 5, 3.0, 12, 1.4]]},
 }

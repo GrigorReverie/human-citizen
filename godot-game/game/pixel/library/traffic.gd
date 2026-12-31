@@ -7,7 +7,7 @@ extends Node
 ## truck, the places it calls at, where on its round it starts (0..1)
 const ROUNDS := [
 	["logger", ["w_dunecamp", "w_mill"], 0.05],
-	["trader", ["w_saltworks", "w_dunecamp", "w_mill"], 0.30],
+	["trader", ["w_saltworks", "w_dunecamp", "w_mill", "w_shoulder"], 0.30],
 	["tanker", ["w_saltworks", "w_dunecamp"], 0.62],
 	["crane", ["w_steps", "w_saltworks", "w_dunecamp"], 0.55],
 ]

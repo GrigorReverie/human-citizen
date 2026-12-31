@@ -317,6 +317,21 @@ void fragment() {
 	// high country is bare grey stone and grit
 	float high = smoothstep(150.0, 235.0, wpos.y + (b1 - 0.5) * 50.0) * land_wide(xz);
 	sand = mix(sand, vec3(dot(sand, vec3(0.34))) * vec3(0.98, 0.95, 0.90), high * 0.8);
+	// 12-31: and between the stones a thin moor holds on: bleached bent grass, darker heath where it is damp, brown peat
+	// in the lowest places, with grit showing through. Never on salt or red land, and only worked out up here
+	if (high > 0.1 && sand_w > 0.004) {
+		float m1 = px_noise(xz / 17.0 + vec2(b2, b1) * 0.9 + 7.0);
+		float m2 = px_noise(xz / 2.3 + 29.0);
+		float moor = smoothstep(0.30, 0.52, m1 + (m2 - 0.5) * 0.45 + (s2 - 0.5) * 0.10);
+		moor *= smoothstep(0.1, 0.55, high) * (1.0 - smoothstep(0.06, 0.20, slope)) * (1.0 - abs(tint));
+		vec3 bent = mix(vec3(0.62, 0.58, 0.39), vec3(0.54, 0.53, 0.34), m2);
+		vec3 heath = mix(vec3(0.45, 0.47, 0.30), vec3(0.38, 0.41, 0.27), b1);
+		vec3 mo = mix(bent, heath, smoothstep(0.50, 0.68, m1 + (m2 - 0.5) * 0.3));
+		mo = mix(mo, vec3(0.37, 0.31, 0.25), smoothstep(0.66, 0.80, b2 + (m2 - 0.5) * 0.25) * 0.7);
+		mo *= 1.0 + (s1 - 0.5) * 0.16 * detail + (s2 - 0.5) * 0.06;
+		mo = mix(mo, vec3(0.71, 0.66, 0.46), step(0.95, s1) * detail * 0.7);      // a dry stalk in the light
+		sand = mix(sand, mo, moor * 0.92);
+	}
 	vec3 c = sand;
 	// rock and steep ground: banded cliff rock
 	// (bands finer than a few art pixels, on long far slopes, turned into swimming stripes: there they melt together.

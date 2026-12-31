@@ -472,3 +472,7 @@ truck_logger=Log hauler
 truck_tanker=Water tanker
 truck_crane=Crane truck
 truck_trader=Covered trader
+it_fold=Sheepfold
+it_ricks=Hay ricks
+it_peatstack=Peat stack
+it_woolsacks=Wool sacks

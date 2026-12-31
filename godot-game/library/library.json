@@ -108,6 +108,25 @@
 "style": "canyon",
 "base": "bld_barn"
 },
+"bld_barn+fell": {
+"name": "Barn",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 17.9,
+"tall_m": 6.6,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "bld_barn"
+},
 "bld_barn+salt": {
 "name": "Barn",
 "kit": "in_salt",
@@ -146,6 +165,25 @@
 "style": "canyon",
 "base": "bld_court"
 },
+"bld_court+fell": {
+"name": "Courtyard house",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 22.1,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "bld_court"
+},
 "bld_court+salt": {
 "name": "Courtyard house",
 "kit": "in_salt",
@@ -164,6 +202,25 @@
 "file": "pixel/looks/looks.json",
 "style": "salt",
 "base": "bld_court"
+},
+"bld_ell+fell": {
+"name": "House with a wing",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 21.4,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "bld_ell"
 },
 "bld_ell+forest": {
 "name": "House with a wing",
@@ -203,6 +260,25 @@
 "style": "canyon",
 "base": "bld_hut"
 },
+"bld_hut+fell": {
+"name": "Hut",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 7.3,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "bld_hut"
+},
 "bld_hut+salt": {
 "name": "Hut",
 "kit": "in_salt",
@@ -239,6 +315,25 @@
 "walk_in": false,
 "file": "pixel/looks/looks.json",
 "style": "dune",
+"base": "bld_long"
+},
+"bld_long+fell": {
+"name": "Long house",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 20.7,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
 "base": "bld_long"
 },
 "bld_long+forest": {
@@ -296,6 +391,25 @@
 "walk_in": false,
 "file": "pixel/looks/looks.json",
 "style": "dune",
+"base": "bld_round"
+},
+"bld_round+fell": {
+"name": "Round house",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 11.9,
+"tall_m": 3.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
 "base": "bld_round"
 },
 "bld_round+forest": {
@@ -2533,6 +2647,23 @@
 "style": "dune",
 "base": "it_baskets"
 },
+"it_baskets+fell": {
+"name": "Baskets",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_baskets"
+},
 "it_baskets+forest": {
 "name": "Baskets",
 "kit": "in_forest",
@@ -2692,6 +2823,23 @@
 "style": "dune",
 "base": "it_fence"
 },
+"it_fence+fell": {
+"name": "Fence",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_fence"
+},
 "it_fence+forest": {
 "name": "Fence",
 "kit": "in_forest",
@@ -2758,6 +2906,23 @@
 "walk_in": false,
 "file": "pixel/looks/looks.json",
 "style": "dune",
+"base": "it_fence_y"
+},
+"it_fence_y+fell": {
+"name": "Fence, other way",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.4,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
 "base": "it_fence_y"
 },
 "it_fence_y+forest": {
@@ -2832,6 +2997,25 @@
 "style": "dune",
 "base": "it_flagpole"
 },
+"it_flagpole+fell": {
+"name": "Flagpole",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 1.6,
+"tall_m": 6.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_flagpole"
+},
 "it_flagpole+forest": {
 "name": "Flagpole",
 "kit": "in_forest",
@@ -2869,6 +3053,25 @@
 "file": "pixel/looks/looks.json",
 "style": "salt",
 "base": "it_flagpole"
+},
+"it_fold+fell": {
+"name": "Sheepfold",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 10.5,
+"tall_m": 2.6,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_fold"
 },
 "it_gate+canyon": {
 "name": "Town gate",
@@ -2908,6 +3111,25 @@
 "style": "dune",
 "base": "it_gate"
 },
+"it_gate+fell": {
+"name": "Town gate",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 7.0,
+"tall_m": 5.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_gate"
+},
 "it_gate+forest": {
 "name": "Town gate",
 "kit": "in_forest",
@@ -2945,6 +3167,23 @@
 "file": "pixel/looks/looks.json",
 "style": "salt",
 "base": "it_gate"
+},
+"it_hides+fell": {
+"name": "Hides drying",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 1.9,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_hides"
 },
 "it_hides+forest": {
 "name": "Hides drying",
@@ -3052,6 +3291,25 @@
 "style": "dune",
 "base": "it_lanternpost"
 },
+"it_lanternpost+fell": {
+"name": "Lantern post",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 1.1,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_lanternpost"
+},
 "it_lanternpost+forest": {
 "name": "Lantern post",
 "kit": "in_forest",
@@ -3124,6 +3382,40 @@
 "style": "canyon",
 "base": "it_loom"
 },
+"it_loom+fell": {
+"name": "Loom",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.7,
+"tall_m": 2.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_loom"
+},
+"it_peatstack+fell": {
+"name": "Peat stack",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 5.1,
+"tall_m": 1.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_peatstack"
+},
 "it_planks+forest": {
 "name": "Stacked planks",
 "kit": "in_forest",
@@ -3157,6 +3449,23 @@
 "file": "pixel/looks/looks.json",
 "style": "canyon",
 "base": "it_quarryface"
+},
+"it_ricks+fell": {
+"name": "Hay ricks",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 6.0,
+"tall_m": 3.1,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_ricks"
 },
 "it_saltheaps+salt": {
 "name": "Salt heaps",
@@ -3249,6 +3558,25 @@
 "style": "dune",
 "base": "it_shelter"
 },
+"it_shelter+fell": {
+"name": "Open shelter",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 7.3,
+"tall_m": 3.5,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_shelter"
+},
 "it_shelter+forest": {
 "name": "Open shelter",
 "kit": "in_forest",
@@ -3321,6 +3649,23 @@
 "style": "dune",
 "base": "it_smokerack"
 },
+"it_smokerack+fell": {
+"name": "Smoking rack",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.9,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_smokerack"
+},
 "it_smokerack+forest": {
 "name": "Smoking rack",
 "kit": "in_forest",
@@ -3387,6 +3732,23 @@
 "walk_in": false,
 "file": "pixel/looks/looks.json",
 "style": "dune",
+"base": "it_trough"
+},
+"it_trough+fell": {
+"name": "Water trough",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
 "base": "it_trough"
 },
 "it_trough+forest": {
@@ -3457,6 +3819,23 @@
 "style": "dune",
 "base": "it_well"
 },
+"it_well+fell": {
+"name": "Well",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.5,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_well"
+},
 "it_well+forest": {
 "name": "Well",
 "kit": "in_forest",
@@ -3490,6 +3869,23 @@
 "file": "pixel/looks/looks.json",
 "style": "salt",
 "base": "it_well"
+},
+"it_woolsacks+fell": {
+"name": "Wool sacks",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "it_woolsacks"
 },
 "lamp_post": {
 "name": "Lantern post",
@@ -7409,6 +7805,23 @@
 "style": "canyon",
 "base": "town_cabin"
 },
+"town_cabin+fell": {
+"name": "Cabin",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 16.3,
+"tall_m": 5.6,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "town_cabin"
+},
 "town_cabin+forest": {
 "name": "Cabin",
 "kit": "in_forest",
@@ -7493,6 +7906,23 @@
 "walk_in": false,
 "file": "pixel/looks/looks.json",
 "style": "dune",
+"base": "town_cantina"
+},
+"town_cantina+fell": {
+"name": "Cantina",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 20.8,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
 "base": "town_cantina"
 },
 "town_cantina+forest": {
@@ -7827,6 +8257,23 @@
 "style": "dune",
 "base": "town_garage"
 },
+"town_garage+fell": {
+"name": "Garage",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 17.3,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
+"base": "town_garage"
+},
 "town_garage+forest": {
 "name": "Garage",
 "kit": "in_forest",
@@ -8000,6 +8447,23 @@
 "walk_in": false,
 "file": "pixel/looks/looks.json",
 "style": "dune",
+"base": "town_hab"
+},
+"town_hab+fell": {
+"name": "Crew habitat",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 16.4,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
 "base": "town_hab"
 },
 "town_hab+forest": {
@@ -8386,6 +8850,23 @@
 "walk_in": false,
 "file": "pixel/looks/looks.json",
 "style": "dune",
+"base": "town_store"
+},
+"town_store+fell": {
+"name": "General store",
+"kit": "in_fell",
+"kind": "styled",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 18.5,
+"tall_m": 4.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "fell",
 "base": "town_store"
 },
 "town_store+forest": {
@@ -10312,6 +10793,39 @@
 "town_hab+canyon",
 "town_store+canyon"
 ]
+},
+"in_fell": {
+"name": "In fell stone and thatch",
+"about": "Thick grey walls and low straw roofs, tied down with ropes and stones against the wind. The herders' town at Shoulder relay is made of these",
+"items": [
+"bld_barn+fell",
+"bld_court+fell",
+"bld_ell+fell",
+"bld_hut+fell",
+"bld_long+fell",
+"bld_round+fell",
+"it_baskets+fell",
+"it_fence+fell",
+"it_fence_y+fell",
+"it_flagpole+fell",
+"it_fold+fell",
+"it_gate+fell",
+"it_hides+fell",
+"it_lanternpost+fell",
+"it_loom+fell",
+"it_peatstack+fell",
+"it_ricks+fell",
+"it_shelter+fell",
+"it_smokerack+fell",
+"it_trough+fell",
+"it_well+fell",
+"it_woolsacks+fell",
+"town_cabin+fell",
+"town_cantina+fell",
+"town_garage+fell",
+"town_hab+fell",
+"town_store+fell"
+]
 }
 },
 "modules": [
@@ -11113,7 +11627,7 @@
 "bodyshadow",
 "paint"
 ],
-"note": "Four so far, driving between the four generated places"
+"note": "Four so far, driving between the five generated places"
 },
 {
 "id": "mule",
@@ -11178,7 +11692,7 @@
 "talkkits",
 "talk"
 ],
-"note": "Twelve outfits and twenty-four characters so far"
+"note": "Twelve outfits and thirty characters so far"
 },
 {
 "id": "mill",
@@ -11235,6 +11749,20 @@
 "jobs"
 ],
 "note": "A stonecutters' town under its own quarry, in banded red sandstone, six people, made by the same generator"
+},
+{
+"id": "shoulder",
+"name": "Shoulder relay",
+"modules": [
+"towngen",
+"placelook",
+"placewear",
+"placefolk",
+"talkkits",
+"placebook",
+"jobs"
+],
+"note": "A herders' town on the high moor, thatched stone houses and sheepfolds, six people, made by the same generator"
 }
 ],
 "recipes": [

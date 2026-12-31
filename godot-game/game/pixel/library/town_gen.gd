@@ -43,6 +43,11 @@ const FIT := {
 		"conthome": ["bld_hut"], "hall": ["bld_court"], "mess": ["town_cantina", "bld_court"], "store": ["town_store", "bld_barn"], "genstore": ["town_store"], "cargooff": ["bld_hut", "town_store"],
 		"shop": ["town_garage", "bld_barn"], "garage": ["town_garage"], "sheriff": ["bld_tower"], "school": ["bld_step"], "med": ["bld_round"], "tower": ["bld_tower"], "tent": ["cmp_tarp"],
 	},
+	"looks_fell": {
+		"house": ["bld_round", "bld_hut", "town_cabin"], "cabin": ["bld_round", "bld_hut"], "hab": ["town_hab", "bld_ell", "bld_round"], "bunk": ["bld_long"], "barracks": ["bld_long"],
+		"conthome": ["bld_hut"], "hall": ["bld_long"], "mess": ["bld_ell", "town_cantina"], "store": ["bld_barn", "town_store"], "genstore": ["town_store"], "cargooff": ["bld_hut", "town_store"],
+		"shop": ["town_garage"], "garage": ["town_garage"], "sheriff": ["bld_hut"], "school": ["bld_long"], "med": ["bld_round"], "tower": ["town_mast"], "tent": ["cmp_tarp"],
+	},
 	"looks_salt": {
 		"house": ["bld_hut", "bld_round", "town_hab"], "cabin": ["bld_hut", "bld_round"], "hab": ["town_hab", "bld_round", "bld_court"], "bunk": ["bld_court", "town_hab"],
 		"barracks": ["bld_court"], "conthome": ["town_conthome", "bld_hut"], "hall": ["bld_court"], "mess": ["bld_court"], "store": ["bld_barn", "town_store"], "genstore": ["town_store"],
@@ -64,6 +69,7 @@ const LOOK_SETS := {
 	"saw": [["it_sawmill", 0.6, 0.4], ["it_planks", -9.6, 0.6], ["wd_sawhorse", -8.8, 4.6], ["it_chopblock", 8.4, 3.6]],
 	"logs": [["it_logstack", -4.6, -3.0], ["it_logstack", -4.0, 2.6], ["it_derrick", 4.8, 1.2], ["veh_loader", 12.6, -3.0]],
 	"plaza": [["it_well", 0, 0], ["it_shelter", 5.6, -1.0]],
+	"fold": [["it_ricks", -3.2, -2.2], ["it_peatstack", 3.6, -2.4], ["it_woolsacks", 3.0, 2.0], ["it_loom", -3.4, 2.6]],
 	"quarry": [["it_derrick", -3.6, 0.6], ["it_blockstack", 3.8, -3.2], ["it_carver", 4.2, 2.4]],
 	"salt": [["it_saltpans", -5.4, 1.6], ["it_saltheaps", 4.4, 2.6], ["sf_blocks", 4.6, -2.6], ["sf_sled", -3.6, -3.4], ["sf_rake", 0.6, -1.4]],
 }
@@ -71,6 +77,7 @@ const LOOK_SETS := {
 ## hides it. purpose -> [item, columns, rows, metres from one to the next, how often one is missing]
 const WORKS := {
 	"saltworks": ["it_saltpans", 4, 3, Vector2(12.6, 7.4), 0.12],
+	"herding": ["it_fold", 3, 1, Vector2(14.0, 10.0), 0.0],
 	"quarry": ["it_quarryface", 4, 1, Vector2(13.7, 8.0), 0.0],          # one long cut cliff
 }
 ## what people of a styled place leave round their homes, beside DRESS: [item, x, z, how often]
@@ -102,6 +109,7 @@ const DRESS := {
 }
 ## what grows and lies where the place stops, by the land it stands on: [item, weight]
 const EDGE := {
+	"fell": [["granite_boulder", 1.6], ["nat_boulders", 0.5], ["dry_grass", 4.0], ["tall_grass_a", 1.6], ["cairn", 0.15], ["gravel_patch", 1.0], ["moss_mound", 0.8], ["nat_saltbush", 0.5]],
 	"forest": [["wd_stump", 3.0], ["fern", 3.0], ["mossy_log", 1.0], ["berry_bush", 1.5], ["shelf_stump", 1.2], ["mossy_boulder", 1.0], ["moss_mound", 1.4], ["tall_grass_a", 2.0], ["root_patch", 0.8], ["gravel_patch", 0.8]],
 	"desert": [["boulder_a", 1.0], ["sage_bush", 2.0], ["dry_grass", 3.0], ["yucca", 0.8], ["slab_low", 0.7], ["dsr_agave", 0.6], ["tumbleweed", 0.6]],
 	"dune": [["dry_grass", 4.0], ["tumbleweed", 0.8], ["dead_shrub", 0.8], ["nat_saltbush", 1.0], ["gnd_pebbles", 0.6], ["nat_bones", 0.15], ["slab_low", 0.4]],

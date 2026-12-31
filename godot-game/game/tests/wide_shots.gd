@@ -29,6 +29,9 @@ func _initialize():
 	var sw: Vector2 = WideMap.PLACES["w_saltworks"]["at"]
 	for e in [["salt_all", 0, 6, "115", "13"], ["salt_town", -4, 4, "78", "10"], ["salt_w", -22, 2, "60", "16"], ["salt_e", 18, 2, "60", "9"], ["salt_night", 4, 2, "75", "21.5"], ["salt_dusk", 4, 4, "70", "17.2"]]:
 		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [sw.x + e[1], sw.y + e[2]], "zoom": e[3], "wearnow": "1"}])
+	var sh: Vector2 = WideMap.PLACES["w_shoulder"]["at"]
+	for e in [["fell_all", 0, 6, "115", "13"], ["fell_town", -4, 4, "78", "10"], ["fell_w", -22, 2, "60", "16"], ["fell_e", 18, 2, "60", "9"], ["fell_n", 0, -26, "70", "11"], ["fell_night", 4, 2, "75", "21.5"], ["fell_dusk", 4, 4, "70", "17.2"]]:
+		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [sh.x + e[1], sh.y + e[2]], "zoom": e[3], "wearnow": "1"}])
 	var st: Vector2 = WideMap.PLACES["w_steps"]["at"]
 	for e in [["steps_all", 0, 6, "115", "13"], ["steps_town", -4, 4, "78", "10"], ["steps_w", -22, 2, "60", "16"], ["steps_e", 18, 2, "60", "9"], ["steps_n", 0, -26, "70", "11"], ["steps_night", 4, 2, "75", "21.5"], ["steps_dusk", 4, 4, "70", "17.2"]]:
 		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [st.x + e[1], st.y + e[2]], "zoom": e[3], "wearnow": "1"}])

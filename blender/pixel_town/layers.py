@@ -12,6 +12,7 @@ the two pictures on the same ground point and any layer goes with any base of th
 Styles are written against SHAPE (walls, doors, windows), never against one building, so a new building gets every style
 by adding its SHAPE line, and a new biome gets every building by adding three functions to STYLES.
     forest   fieldstone feet, split boards, steep shingled roofs with moss, stone chimney, timber porch
+    fell     thick grey walls with lichen, thatch roped down against the wind, a storm porch
     canyon   cut sandstone laid in the cliff's own bands, flat roofs lived on, a stone portal with brush over it
     desert   hand-smoothed clay over the old panels, wind catcher, reed shade, glazed tile round the door, blown sand
 """
@@ -1868,7 +1869,186 @@ def rr_canyon(b, k, s, rng):
         lathe(k, "pot%d" % (i % 2), tone(REDS[0], (.9, 1.12)[i % 2]), -2.3, 1.2, [(.3, h + .35 + i * .6), (.36, h + .6 + i * .6), (.24, h + .97 + i * .6)], 12, i, .03)
 
 
+# ------------------------------------------------------------------ fell: thick grey walls with lichen, roped-down thatch (bare windy uplands)
+FELL = ((0.47, 0.465, 0.47), (0.40, 0.40, 0.42), (0.56, 0.54, 0.51), (0.44, 0.40, 0.37))
+LICHEN = ((0.60, 0.55, 0.33), (0.64, 0.64, 0.57), (0.60, 0.45, 0.27))
+LIME = (0.84, 0.81, 0.73)
+SEA = (0.17, 0.33, 0.47)
+THATCH = (0.62, 0.52, 0.34)
+TURF = (0.38, 0.38, 0.22)
+PEAT = (0.31, 0.215, 0.16)
+NET = (0.76, 0.68, 0.50)
+
+
+def fell_stone(rng, z):
+    if rng.random() < .08:
+        i = rng.choice((0, 0, 1, 1, 1, 2))
+        return "lich%d" % i, LICHEN[i]
+    i = rng.choice((0, 0, 0, 1, 1, 2, 3))
+    return shades(rng, "fell%d_" % i, FELL[i], (.8, .93, 1.05, 1.16))
+
+
+def fell_wall(b, k, s, rng):
+    stone_wall(b, k, s, rng, fell_stone, (.24, .46), (.4, 1.35), LIME, SEA, ("turf", TURF))
+
+
+def thatch(k, rng, at, m, n, across, along, dense=9.0, stones=True):
+    """a skin of straw on the surface at(s, t) (both -1..1, t runs from eave to eave over the ridge), then the ropes that
+    hold it down in the wind and the stones on their ends. m, n = its size in metres along s and over t"""
+    ease = lambda q: math.sin(q * math.pi / 2)
+    k.grid("thatch_b", tone(THATCH, .74), lambda u, v: at(ease(2 * u - 1), ease(2 * v - 1)), max(16, int(m * 4)), 40)
+    for _ in range(int(m * n * dense)):
+        s, t = rng.uniform(-.995, .995), ease(rng.uniform(-.93, .93))
+        e = 1 if t > 0 else -1
+        p, q, r = at(s, t), at(s, max(-1, min(1, t + .05 * e))), at(min(1, s + .01), t)
+        d, a = q - p, r - p
+        if d.length < 1e-4 or a.length < 1e-5:
+            continue
+        d.normalize()
+        a = (a - d * a.dot(d)).normalized()
+        nn = a.cross(d)
+        nn = nn if nn.z > 0 else -nn
+        old = noise.noise(Vector((p.x * .35, p.y * .5, 4))) > .22
+        key, c = shades(rng, "thatch_o" if old else "thatch", (0.47, 0.43, 0.32) if old else THATCH, (.86, .94, 1.02, 1.09))
+        k.box(key, c, p + nn * .045, (rng.uniform(.05, .13), rng.uniform(.4, 1.0) * (1 - .45 * abs(t)), .05), frame(a, d, nn))
+    for s in across:
+        pts = [at(s, ease(i / 14 - 1)) + Vector((0, 0, .07)) for i in range(29)]
+        tube(k, "net", NET, pts, lambda i: .085, 6)      # (thick enough to stay a line in the game's pixels)
+        for p in ((pts[0], pts[-1]) if stones else ()):
+            z = p.z - rng.uniform(.85, 1.3)
+            k.rod("net", NET, p, (p.x, p.y, z), .04, n=5)
+            key, c = shades(rng, "fell2_", FELL[2], (.86, 1.0, 1.14))
+            k.blob(key, c, (p.x, p.y, z - .12), (.42, .34, .4), rng.random() * 9, .12, 8)
+    for t in along:
+        tube(k, "net", NET, [at(ease(i / 18 - 1) * .985, t) + Vector((0, 0, .08)) for i in range(37)], lambda i: .08, 6)
+
+
+def cushion(x0, y0, x1, y1, z0, rise, end, turn=False):
+    """a thatched roof's shape: steep at the eaves, round over the top. end = how blunt its two ends are"""
+    def at(s, t):
+        z = z0 + rise * max(0, 1 - abs(t) ** 2.3) ** .72 * max(0, 1 - abs(s) ** end) ** .6
+        a, c = (t, s) if turn else (s, t)
+        return Vector(((x0 + x1) / 2 + (x1 - x0) / 2 * a, (y0 + y1) / 2 + (y1 - y0) / 2 * c, z))
+    return at
+
+
+def fell_roof(b, k, s, rng):
+    x0, y0, x1, y1 = s["w"]
+    o = .55
+    turn = y1 - y0 > x1 - x0
+    m, w = (y1 - y0, x1 - x0) if turn else (x1 - x0, y1 - y0)
+    if "gable" in s:
+        rz, ez, hx, hy = s["gable"]
+        z0, rise, end, o = ez - .1, rz - ez + 1.25, 46, hx - x1 + .35
+    else:
+        z0, rise, end = s["h"] + .12, w * .29 + .75, max(3.0, m / w * 3.6)
+    at = cushion(x0 - o, y0 - o, x1 + o, y1 + o, z0, rise, end, turn)
+    n = max(3, round((m + 1) / 1.9))
+    thatch(k, rng, at, m + 2 * o, w * 1.25 + 2 * o, [((i + .5) / n * 2 - 1) * .97 for i in range(n)], (-.62, 0, .62) if w > 5 else (0,))
+    X0, X1, Y0, Y1 = x0 - o + .1, x1 + o - .1, y0 - o + .1, y1 + o - .1
+    edge = [(X0, Y0), (X1, Y0), (X1, Y1), (X0, Y1), (X0, Y0)]
+    tube(k, "thatch_b", tone(THATCH, .74), [(p[0] + (q[0] - p[0]) * i / 12, p[1] + (q[1] - p[1]) * i / 12, z0 - .02 + rng.uniform(-.02, .02)) for p, q in zip(edge, edge[1:]) for i in range(13)], lambda i: .2, 8)
+    # turf laid along the ridge, and what has seeded itself in it
+    for i in range(int(m * 2.2)):
+        q = at(rng.uniform(-.84, .84), rng.gauss(0, .07))
+        key, c = shades(rng, "turf", TURF, (.8, 1.0, 1.2))
+        k.blob(key, c, q + Vector((0, 0, .02)), (.62, .5, .22), i, .15, 7)
+    if m > 6 and not s.get("terrace") and s.get("front") is not False:
+        q = at(rng.choice((-.62, .62)), .1)
+        stone_stack(k, rng, q.x, q.y, q.z - .7, q.z + .95, .85)
+
+
+def lime_door(k, s, x, w, h, out):
+    """a limewashed frame round an opening, so it is found in fog"""
+    y = s["w"][1] - out
+    for q in (-1, 1):
+        k.box("lime", LIME, (x + q * (w / 2 + .2), y, h / 2), (.34, .3, h), (0, 0, 0))
+    k.box("lime", LIME, (x, y, h + .16), (w + .9, .34, .36))
+
+
+def fell_front(b, k, s, rng):
+    """a storm porch: two thick walls and a small roped roof, so one door is shut before the other is opened"""
+    y0 = s["w"][1]
+    d = s["door"][s.get("main", 0)]
+    big = d[1] > 3
+    for e in s["door"]:
+        if e[1] > 3:
+            lime_door(k, s, e[0], e[1], e[2], .22)
+    if big:
+        return
+    wide, x, out, z = d[1] + 1.5, d[0], 1.75, 2.55
+    if "porch" in s and s["porch"][2] > 1:
+        x, wide = (s["porch"][0] + s["porch"][1]) / 2, max(wide, s["porch"][1] - s["porch"][0] + .7)
+        out, z = s["porch"][2] + .4, s["porch"][3] + .15
+    for q in (-1, 1):
+        zz = 0.0
+        while zz < z - .04:
+            hh, t = min(rng.uniform(.26, .42), z - zz), 0.0
+            while t < out - .02:
+                w = min(rng.uniform(.4, .9), out - t)
+                w = out - t if out - t - w < .25 else w
+                key, c = fell_stone(rng, zz)
+                k.box(key, c, (x + q * wide / 2, y0 - t - w / 2, zz + hh / 2), (.58, w - .03, hh - .03), (0, 0, 0), .025, rng)
+                t += w
+            zz += hh
+        k.box("lime", LIME, (x + q * wide / 2, y0 - out - .03, z / 2), (.5, .14, z), (0, 0, 0), .012, rng)
+    k.box("post_f", (0.36, 0.27, 0.20), (x, y0 - out + .1, z + .05), (wide + .7, .36, .3), (0, 0, 0), .01, rng)
+    at = cushion(x - wide / 2 - .6, y0 - out - .35, x + wide / 2 + .6, y0 + .3, z + .12, 1.05, 4.0, True)
+    thatch(k, rng, at, out + .7, wide + 1.4, (-.45, .3), (), 12)
+    X0, X1, Y0 = x - wide / 2 - .52, x + wide / 2 + .52, y0 - out - .28
+    tube(k, "thatch_b", tone(THATCH, .74), [(X0, y0, z + .12), (X0, Y0, z + .12), (X0 + .01, Y0, z + .12), (X1 - .01, Y0, z + .12), (X1, Y0, z + .12), (X1, y0, z + .12)], lambda i: .15, 8)
+    lantern(b, k, x + wide / 2 - .1, y0 - out - .28, z - .5, (1.0, 0.70, 0.36))
+    k.box("fell2_1", FELL[2], (x, y0 - out - .35, .05), (wide * .7, .8, .12), (0, 0, .02), .03, rng)
+    # the winter's peat, stacked to dry in the lee of the porch
+    r0 = x + wide / 2 + .5
+    if "round" not in s and r0 + 1.7 < s["w"][2] and not any(p < r0 + 1.7 and q > r0 and bo < .5 for p, q, bo, _ in openings(s, "S")):
+        for j in range(5):
+            for i in range(5 - j // 2):
+                key, c = shades(rng, "peat", PEAT, (.8, 1.0, 1.25))
+                k.box(key, c, (r0 + .2 + i * .33 + j * .06, y0 - .55, .1 + j * .19), (.29, .62, .16), (0, 0, rng.uniform(-.1, .1)), .02, rng)
+
+
+def rw_fell(b, k, s, rng):
+    r, h, z = s["round"], s["h"], 0.0
+    while z < h:
+        dz = min(rng.uniform(.26, .42), h - z + .01)
+        a = -math.pi + rng.uniform(0, .1)
+        while a < math.pi:
+            for w in (rng.uniform(.5, 1.05), .4, .22):
+                o = round_open(s, a + w / r / 2, w / 2 - .1)
+                if not o:
+                    break
+            if not (o == "d" and z < 2.4) and not (o == "w" and 1.0 < z + dz / 2 < 2.25):
+                key, c = fell_stone(rng, z)
+                k.box(key, c, ring(r, a + w / r / 2, z + dz / 2, .2 - .14 * z / h), (.36, w - .04, dz - .04), (0, 0, a + w / r / 2), .025, rng)
+            a += w / r
+        z += dz
+    round_windows(k, s, LIME, "lintel")
+    def f(u, v):
+        a = u * math.tau
+        hh = max(0, .3 + .4 * noise.noise(Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, 3)))) if round_open(s, a, .3) != "d" else 0
+        return Vector(ring(r, a, hh * (1 - v) ** 1.6 + .015, .15 + v * (.4 + hh * 2)))
+    k.grid("turf", TURF, f, 72, 6)
+
+
+def rr_fell(b, k, s, rng):
+    r, h = s["round"] + .6, s["h"]
+    def at(q, t):                                            # round by round: q is the way about, t from eave to eave over the top
+        a = (q + 1) * math.pi / 2
+        return Vector((math.cos(a) * r * t, math.sin(a) * r * t, h + .1 + 3.1 * max(0, 1 - abs(t) ** 2.0) ** .78))
+    thatch(k, rng, at, 2 * r, 2.2 * r, [i / 3 - 5 / 6 for i in range(6)], (), 8)
+    for t in (.35, .72):
+        tube(k, "net", NET, [at(-1, 0) * 0 + Vector((math.cos(i / 40 * math.tau) * r * t, math.sin(i / 40 * math.tau) * r * t, at(0, t).z + .08)) for i in range(41)], lambda i: .08, 6)
+    tube(k, "thatch_b", tone(THATCH, .74), [ring(r - .1, i / 48 * math.tau, h + .08) for i in range(49)], lambda i: .2, 8)
+    for i in range(16):
+        a, q = rng.uniform(0, math.tau), rng.uniform(0, .16)
+        p = at(0, q)
+        k.blob(*shades(rng, "turf", TURF, (.8, 1.0, 1.2)), (math.cos(a) * r * q, math.sin(a) * r * q, p.z + .03), (.6, .5, .22), i, .15, 7)
+    stone_stack(k, rng, 1.2, 1.2, h + 2.0, h + 4.0, .85)
+
+
 STYLES = {
+    "fell": {"wall": fell_wall, "roof": fell_roof, "front": fell_front},
     "canyon": {"wall": canyon_wall, "roof": canyon_roof, "front": canyon_front},
     "scrap": {"wall": scrap_wall, "roof": scrap_roof, "front": scrap_front},
     "salt": {"wall": salt_wall, "roof": salt_roof, "front": salt_front},
@@ -1881,7 +2061,8 @@ STYLES = {
 ROUND_STYLES = {q: {"wall": globals()["rw_" + q], "roof": globals()["rr_" + q], "front": round_front(STYLES[q]["front"])} for q in STYLES}
 GRADS = {"clay": {"grad": (tone(CLAY, 1.1), 3.4)}, "sand": {"grad": (tone(SANDC, 1.06), .7)}}
 SLOTS = ("wall", "roof", "front")
-WEARS = {"scrap": dict(rust=.55, dust=.4, streak=.8, fade=.35, seed=5, splash=.5),
+WEARS = {"fell": dict(rust=-1.5, dust=.18, streak=.6, fade=.2, seed=7, splash=.5, fade_rgb=(0.70, 0.70, 0.64), streak_rgb=(0.24, 0.24, 0.24), dust_rgb=(0.50, 0.42, 0.34)),
+         "scrap": dict(rust=.55, dust=.4, streak=.8, fade=.35, seed=5, splash=.5),
          "canyon": dict(rust=-1.5, dust=.35, streak=.5, fade=.25, seed=4, splash=.6, fade_rgb=(0.86, 0.66, 0.48), streak_rgb=(0.36, 0.19, 0.15), dust_rgb=(0.80, 0.46, 0.30)),
          "salt": dict(rust=-1.5, dust=.3, streak=.45, fade=.5, seed=9, splash=.6, fade_rgb=(0.93, 0.86, 0.78), streak_rgb=(0.42, 0.33, 0.28), dust_rgb=(0.86, 0.72, 0.60))}
 
