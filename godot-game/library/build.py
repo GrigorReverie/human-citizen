@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The library list: every item, kit, module, build and recipe the game has.
   python3 build.py            checks names.txt against the piece files and writes library.json
-  python3 build.py page OUT   also writes the picture catalog (a phone page) into the folder OUT
+  python3 build.py page OUT [CELLS...]   also writes the picture catalog (a phone page) into the folder OUT; CELLS = folders of drawn
+                              pieces that no place uses yet (.npz), shown in their style's kit too
 Items come from the piece files the game itself loads, so a new piece shows up here by itself (add its name to names.txt).
 Modules are written by hand in modules.txt; builds and recipes in the two tables below."""
 import json, os, sys
@@ -35,6 +36,15 @@ KITS = {
     "forest": ["Forest", ["fn", "wd", "spruce", "pine", "birch", "fern", "moss", "mossy", "meadow", "clover", "root"], "Trees, logs and undergrowth"],
     "mule": ["The Mule", ["mule"], "Your small ship, in parts"],
 }
+# a style: the layer that turns a plain building or item into one that belongs to a land -> [kit name, what it is for]
+STYLES = {
+    "forest": ["In weathered timber", "Fieldstone feet, split boards, mossy shingles. Tarrow Mill is made of these"],
+    "dune": ["In white plaster", "Thick walls, domes and vaults for deep sand. Duneside camp is made of these"],
+    "desert": ["In smoothed clay", "Wind catchers, reed shade and glazed tile. Drawn, not in the game yet"],
+    "log": ["In logs and sod", "For cold woods. Drawn, not in the game yet"],
+    "stone": ["In dry stone", "For snowy uplands. Drawn, not in the game yet"],
+}
+LOOKS = "pixel/town/looks.json"
 LAND = "desert"      # an unlisted natural piece belongs here
 # id, name, what it is made of (module ids), the picture (file, atlas or json, rect), what is missing for it to be a real build
 BUILDS = [
@@ -44,19 +54,27 @@ BUILDS = [
     ["brask", "Brask", ["flight", "shipkind", "autoland", "paint", "repair"], "Needs its own list of ship systems"],
     ["captain", "The captain", ["walk", "body", "gear", "pack", "fight", "talk", "scan"], "About ninety moves and four outfits"],
     ["crew", "Your crew", ["walk", "body", "squad", "roles", "fight", "talk"], "Seven people, each with their own look"],
-    ["resident", "A townsperson", ["clothes", "townsfolk", "routines", "talk"], "Twelve outfits so far, next they get lives of their own"],
+    ["resident", "A townsperson", ["placefolk", "clothes", "townsfolk", "talkkits", "talk"], "Twelve outfits and twelve characters so far"],
+    ["mill", "Tarrow Mill", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "A timber town in the woods, six people, made by the generator"],
+    ["dunecamp", "Duneside camp", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "A trading camp in white plaster, six people, made by the same generator"],
 ]
 # id, name, state (now = generated already, next = being built, later), what it makes
 RECIPES = [
     ["wild", "Stretch of land", "now", "Regions, plants, rocks and trees from a number"],
-    ["town", "Town or camp", "next", "A place from its size, purpose and who runs it"],
-    ["job", "Job", "next", "Who asks, what is lost, where it is and what it pays"],
-    ["person", "Person", "next", "Name, work, home, clothes and daily life"],
+    ["town", "Town or camp", "now", "A place from its size, purpose and who runs it"],
+    ["job", "Job", "now", "Who asks, what is lost, where it is and what it pays"],
+    ["person", "Person", "now", "Name, work, home, clothes and daily life"],
     ["vehicle", "Vehicle or ship", "later", "A body plus the abilities you pick"],
     ["cave", "Cave", "later", "Rooms, drops, water and finds"],
     ["biome", "Biome", "later", "Land, plants, weather, buildings and clothes in one pack"],
     ["world", "World", "later", "A story turned into all of the above"],
 ]
+
+
+def styled(i, names, items, uses, wide, tall, f):
+    base, style = i.split("+")
+    return {"name": names.get(base, ""), "kit": "in_" + style, "kind": "styled", "biomes": [style], "tech": "frontier", "uses": uses, "wear": "worn",
+            "wide_m": round(wide, 1), "tall_m": round(tall, 1), "walk_in": False, "file": f, "style": style, "base": base}
 
 
 def load():
@@ -77,6 +95,12 @@ def load():
             for b in p["biomes"]:
                 if i.split("_")[0] not in pre and b in ("forest", "meadow") and "desert" not in p["biomes"]:
                     items[i]["kit"] = "forest"
+    d = json.load(open(os.path.join(GAME, LOOKS)))
+    for a, v in d["atlases"].items():
+        atl[a] = v["col"].replace("res://", "")
+    for i, p in d["pieces"].items():
+        items[i] = styled(i, names, items, p["mechanics"], p["rect"][2] * p["m_per_px"], p["real_height_m"], LOOKS)
+        items[i].update(_a=p["atlas"], _r=p["rect"], _n=p["anchor"])
     mods = []
     for l in open(os.path.join(HERE, "modules.txt")):
         if l[0] == "#" or "|" not in l:
@@ -90,22 +114,24 @@ def load():
 def main():
     names, items, atl, mods = load()
     miss = [i for i in items if not items[i]["name"]]
-    gone = [i for i in names if i not in items]
+    bases = {x["base"] for x in items.values() if "base" in x}
+    gone = [i for i in names if i not in items and i not in bases]
     ids = [m["id"] for m in mods]
     bad = [(b[0], x) for b in BUILDS for x in b[2] if x not in ids]
     lost = [f for m in mods if m["from"] != "v1" for f in m["files"].split() if not os.path.exists(os.path.join(GAME, f))]
     for t, l in (("no name in names.txt", miss), ("named but gone", gone), ("build uses unknown module", bad), ("module file missing", lost), ("same module twice", [i for i, n in Counter(ids).items() if n > 1])):
         if l:
             print("!!", t, l)
+    kits = dict(KITS, **{"in_" + k: [v[0], [], v[1]] for k, v in STYLES.items()})
     out = {"items": {i: {k: v for k, v in x.items() if k[0] != "_"} for i, x in sorted(items.items())},
-           "kits": {k: {"name": v[0], "about": v[2], "items": sorted(i for i in items if items[i]["kit"] == k)} for k, v in KITS.items()},
+           "kits": {k: {"name": v[0], "about": v[2], "items": sorted(i for i in items if items[i]["kit"] == k)} for k, v in kits.items()},
            "modules": mods, "builds": [dict(zip(["id", "name", "modules", "note"], b)) for b in BUILDS],
            "recipes": [dict(zip(["id", "name", "state", "makes"], r)) for r in RECIPES]}
     json.dump(out, open(os.path.join(HERE, "library.json"), "w"), indent=0, ensure_ascii=False)
-    print(len(items), "items", len(KITS), "kits", len(mods), "modules", dict(Counter(m["state"] for m in mods)))
+    print(len(items), "items", len(kits), "kits", len(mods), "modules", dict(Counter(m["state"] for m in mods)))
     if len(sys.argv) > 2 and sys.argv[1] == "page":
         import page
-        page.make(sys.argv[2], GAME, out, items, atl)
+        page.make(sys.argv[2], GAME, out, items, atl, sys.argv[3:], lambda *a: styled(a[0], names, items, *a[1:]))
     sys.exit(1 if miss or gone or bad or lost else 0)
 
 

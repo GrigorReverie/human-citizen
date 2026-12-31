@@ -108,6 +108,70 @@ HGT = [1.0]                 # height the B channel spans (set per species before
 MATS = []
 
 
+SOFT = ("wood", "pallet", "spool", "drum", "cable", "sack", "tyre", "hose", "rag", "board", "plank", "net", "rope", "cloth", "slab", "wheel", "bed")     # these wear and gather dust but never rust
+WEAR = [None]        # set before making materials: dict(rust=0..1, dust=0..1, streak=0..1, fade=0..1, dust_rgb, rust_rgb), see worn()
+
+
+def worn(nt, geo, sep, out, w):
+    """The wear layer any item can take: uneven faded paint, dark streaks running down, rust where paint has gone, dust
+    settled on top and thrown up from the ground. Patches are 10 cm and more, so they survive at 6 cm a texel."""
+    N, L = nt.nodes.new, nt.links.new
+
+    def noise(scale, stretch, seed, detail=2.0):
+        mp = N("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = stretch
+        mp.inputs["Location"].default_value = (seed * 7.3, seed * 3.1, seed * 5.7)
+        L(geo.outputs["Position"], mp.inputs["Vector"])
+        n = N("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value = scale
+        n.inputs["Detail"].default_value = detail
+        L(mp.outputs[0], n.inputs["Vector"])
+        return n.outputs[0]
+
+    def ramp(v, lo, hi, a=0.0, b=1.0):
+        r = N("ShaderNodeMapRange")
+        for k, x in (("From Min", lo), ("From Max", hi), ("To Min", a), ("To Max", b)):
+            r.inputs[k].default_value = x
+        L(v, r.inputs["Value"])
+        return r.outputs[0]
+
+    def op(kind, a, b):
+        m = N("ShaderNodeMath")
+        m.operation = kind
+        L(a, m.inputs[0])
+        if isinstance(b, float):
+            m.inputs[1].default_value = b
+        else:
+            L(b, m.inputs[1])
+        return m.outputs[0]
+
+    def mix(a, rgb, f):
+        m = N("ShaderNodeMix")
+        m.data_type = "RGBA"
+        L(f, m.inputs["Factor"])
+        L(a, m.inputs["A"])
+        m.inputs["B"].default_value = list(srgb_to_lin(rgb)) + [1.0]
+        return m.outputs["Result"]
+    s = w.get("seed", 1)
+    z = N("ShaderNodeSeparateXYZ")
+    L(geo.outputs["Position"], z.inputs[0])
+    up = ramp(sep.outputs["Z"], 0.25, 0.95)
+    out = mix(out, w.get("fade_rgb", (0.80, 0.62, 0.50)), op("MULTIPLY", ramp(noise(1.6, (1, 1, 1), s), 0.38, 0.66), 0.42 * w.get("fade", 0.6)))
+    side = ramp(sep.outputs["Z"], 0.75, 0.2)
+    st = op("MULTIPLY", ramp(noise(3.6, (1, 1, 0.16), s + 1), 0.52, 0.64), side)
+    out = mix(out, w.get("streak_rgb", (0.22, 0.12, 0.10)), op("MULTIPLY", st, 0.62 * w.get("streak", 0.6)))
+    r = w.get("rust", 0.5)
+    pat = ramp(noise(2.7, (1, 1, 0.8), s + 2, 3.0), 0.68 - 0.16 * r, 0.71 - 0.16 * r)
+    out = mix(out, w.get("rust_rgb", (0.40, 0.20, 0.12)), op("MULTIPLY", pat, 0.85))
+    core = ramp(noise(2.7, (1, 1, 0.8), s + 2, 3.0), 0.74 - 0.16 * r, 0.77 - 0.16 * r)
+    out = mix(out, w.get("bare_rgb", (0.58, 0.36, 0.22)), op("MULTIPLY", core, 0.8))
+    d = w.get("dust", 0.6)
+    low = ramp(z.outputs["Z"], w.get("splash", 0.75), 0.05)
+    nd = noise(2.2, (1, 1, 1), s + 3)
+    dust = op("MULTIPLY", op("MAXIMUM", op("MULTIPLY", up, 0.75), low), ramp(nd, 0.32, 0.62, 0.25, 1.0))
+    return mix(out, w.get("dust_rgb", (0.74, 0.52, 0.35)), op("MULTIPLY", dust, d))
+
+
 def mat(name, rgb, belly=None, back=None, grad=None):
     """Display colour rgb; belly = paler colour where the surface faces down, back = darker on top. The material
     emits its colour, its camera-space normal (0.5 + 0.5 n) or its height / HGT, picked by its "mode" value."""
@@ -154,6 +218,9 @@ def mat(name, rgb, belly=None, back=None, grad=None):
         nt.links.new(out, mx.inputs["A"])
         nt.links.new(oc.outputs[0], mx.inputs["B"])
         out = mx.outputs["Result"]
+    if WEAR[0] and not any(k in name for k in ("glow", "water", "wet", "stain")):
+        soft = any(k in name for k in SOFT)
+        out = worn(nt, geo, sep, out, dict(WEAR[0], rust=-1.5) if soft else WEAR[0])
     e_col = nt.nodes.new("ShaderNodeEmission")
     nt.links.new(out, e_col.inputs["Color"])
     vt = nt.nodes.new("ShaderNodeVectorTransform")

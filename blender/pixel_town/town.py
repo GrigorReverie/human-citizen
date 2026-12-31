@@ -1586,6 +1586,9 @@ def restore(saved):
             s.material = m
 
 
+WEARS = {}          # piece -> the wear layer it is made with (critters.worn)
+
+
 def build_one(name, sc, tmp, cut=False):
     fn, mech, fw, fd = KINDS[name]
     if cut and INSIDE[name].get("cut_size"):
@@ -1596,6 +1599,7 @@ def build_one(name, sc, tmp, cut=False):
     for m in list(bpy.data.materials):
         bpy.data.materials.remove(m)
     C.HGT[0] = RANGE
+    C.WEAR[0] = WEARS.get(name)
     b = B()
     h, r = fn(b)
     spec = None

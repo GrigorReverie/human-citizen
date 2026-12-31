@@ -89,6 +89,158 @@
 "walk_in": false,
 "file": "pixel/atlas/trees_pieces.json"
 },
+"bld_ell+forest": {
+"name": "House with a wing",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 22.3,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "bld_ell"
+},
+"bld_long+dune": {
+"name": "Long house",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 20.7,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "bld_long"
+},
+"bld_long+forest": {
+"name": "Long house",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 21.9,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "bld_long"
+},
+"bld_round+dune": {
+"name": "Round house",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 12.8,
+"tall_m": 3.9,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "bld_round"
+},
+"bld_round+forest": {
+"name": "Round house",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 12.5,
+"tall_m": 3.9,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "bld_round"
+},
+"bld_step+dune": {
+"name": "Stepped house",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 17.9,
+"tall_m": 7.8,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "bld_step"
+},
+"bld_stilt+forest": {
+"name": "House on stilts",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 14.0,
+"tall_m": 5.9,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "bld_stilt"
+},
+"bld_tower+dune": {
+"name": "Tower house",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 10.6,
+"tall_m": 9.9,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "bld_tower"
+},
 "bones": {
 "name": "Scattered bones",
 "kit": "desert",
@@ -2156,6 +2308,485 @@
 "tall_m": 3.1,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
+},
+"it_baskets+dune": {
+"name": "Baskets",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "it_baskets"
+},
+"it_baskets+forest": {
+"name": "Baskets",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_baskets"
+},
+"it_chopblock+forest": {
+"name": "Chopping block",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.0,
+"tall_m": 1.1,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_chopblock"
+},
+"it_derrick+forest": {
+"name": "Lifting crane",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 9.0,
+"tall_m": 6.9,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_derrick"
+},
+"it_fence+dune": {
+"name": "Fence",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.1,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "it_fence"
+},
+"it_fence+forest": {
+"name": "Fence",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_fence"
+},
+"it_fence_y+dune": {
+"name": "Fence, other way",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.1,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "it_fence_y"
+},
+"it_fence_y+forest": {
+"name": "Fence, other way",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.2,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_fence_y"
+},
+"it_flagpole+dune": {
+"name": "Flagpole",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 1.6,
+"tall_m": 6.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "it_flagpole"
+},
+"it_flagpole+forest": {
+"name": "Flagpole",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 6.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_flagpole"
+},
+"it_gate+dune": {
+"name": "Town gate",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 6.9,
+"tall_m": 5.3,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "it_gate"
+},
+"it_gate+forest": {
+"name": "Town gate",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 6.8,
+"tall_m": 5.3,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_gate"
+},
+"it_hides+forest": {
+"name": "Hides drying",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 1.9,
+"tall_m": 2.2,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_hides"
+},
+"it_hives+forest": {
+"name": "Beehives",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.2,
+"tall_m": 1.3,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_hives"
+},
+"it_lanternpost+dune": {
+"name": "Lantern post",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "it_lanternpost"
+},
+"it_lanternpost+forest": {
+"name": "Lantern post",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_lanternpost"
+},
+"it_logstack+forest": {
+"name": "Stack of logs",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 7.0,
+"tall_m": 2.3,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_logstack"
+},
+"it_planks+forest": {
+"name": "Stacked planks",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 6.0,
+"tall_m": 2.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_planks"
+},
+"it_sawmill+forest": {
+"name": "Sawmill",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 13.4,
+"tall_m": 5.6,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_sawmill"
+},
+"it_shelter+dune": {
+"name": "Open shelter",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 7.4,
+"tall_m": 3.5,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "it_shelter"
+},
+"it_shelter+forest": {
+"name": "Open shelter",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 7.1,
+"tall_m": 3.5,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_shelter"
+},
+"it_smokerack+dune": {
+"name": "Smoking rack",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.9,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "it_smokerack"
+},
+"it_smokerack+forest": {
+"name": "Smoking rack",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 4.1,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_smokerack"
+},
+"it_trough+dune": {
+"name": "Water trough",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "it_trough"
+},
+"it_trough+forest": {
+"name": "Water trough",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.8,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_trough"
+},
+"it_well+dune": {
+"name": "Well",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.7,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "it_well"
+},
+"it_well+forest": {
+"name": "Well",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.7,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "it_well"
 },
 "lamp_post": {
 "name": "Lantern post",
@@ -6035,8 +6666,8 @@
 "cover"
 ],
 "wear": "worn",
-"wide_m": 3.1,
-"tall_m": 1.7,
+"wide_m": 3.4,
+"tall_m": 1.8,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
@@ -6057,6 +6688,23 @@
 "tall_m": 5.6,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
+},
+"town_cabin+forest": {
+"name": "Cabin",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 16.7,
+"tall_m": 5.6,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "town_cabin"
 },
 "town_cabin_cut": {
 "name": "Cabin, inside",
@@ -6092,6 +6740,40 @@
 "tall_m": 5.4,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
+},
+"town_cantina+dune": {
+"name": "Cantina",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 20.7,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "town_cantina"
+},
+"town_cantina+forest": {
+"name": "Cantina",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 21.8,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "town_cantina"
 },
 "town_cantina_cut": {
 "name": "Cantina, inside",
@@ -6198,6 +6880,40 @@
 "tall_m": 3.3,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
+},
+"town_conthome+dune": {
+"name": "Container home",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 12.4,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "town_conthome"
+},
+"town_conthome+forest": {
+"name": "Container home",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 13.4,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "town_conthome"
 },
 "town_conthome_cut": {
 "name": "Container home, inside",
@@ -6323,6 +7039,40 @@
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
 },
+"town_garage+dune": {
+"name": "Garage",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 17.2,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "town_garage"
+},
+"town_garage+forest": {
+"name": "Garage",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 18.2,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "town_garage"
+},
 "town_garage_cut": {
 "name": "Garage, inside",
 "kit": "town",
@@ -6429,6 +7179,40 @@
 "tall_m": 4.8,
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
+},
+"town_hab+dune": {
+"name": "Crew habitat",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 16.4,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "town_hab"
+},
+"town_hab+forest": {
+"name": "Crew habitat",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 17.8,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "town_hab"
 },
 "town_hab_cut": {
 "name": "Crew habitat, inside",
@@ -6643,6 +7427,23 @@
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
 },
+"town_shed+forest": {
+"name": "Open workshop",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 14.3,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "town_shed"
+},
 "town_shed_cut": {
 "name": "Workshop, inside",
 "kit": "town",
@@ -6731,6 +7532,40 @@
 "walk_in": true,
 "file": "pixel/town/town_pieces.json"
 },
+"town_store+dune": {
+"name": "General store",
+"kit": "in_dune",
+"kind": "styled",
+"biomes": [
+"dune"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 18.5,
+"tall_m": 4.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "dune",
+"base": "town_store"
+},
+"town_store+forest": {
+"name": "General store",
+"kit": "in_forest",
+"kind": "styled",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 19.9,
+"tall_m": 4.4,
+"walk_in": false,
+"file": "pixel/town/looks.json",
+"style": "forest",
+"base": "town_store"
+},
 "town_store_cut": {
 "name": "General store, inside",
 "kit": "town",
@@ -6796,7 +7631,7 @@
 "water"
 ],
 "wear": "worn",
-"wide_m": 3.2,
+"wide_m": 2.7,
 "tall_m": 1.5,
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
@@ -8326,6 +9161,80 @@
 "mule_shut",
 "mule_shut_cut"
 ]
+},
+"in_forest": {
+"name": "In weathered timber",
+"about": "Fieldstone feet, split boards, mossy shingles. Tarrow Mill is made of these",
+"items": [
+"bld_ell+forest",
+"bld_long+forest",
+"bld_round+forest",
+"bld_stilt+forest",
+"it_baskets+forest",
+"it_chopblock+forest",
+"it_derrick+forest",
+"it_fence+forest",
+"it_fence_y+forest",
+"it_flagpole+forest",
+"it_gate+forest",
+"it_hides+forest",
+"it_hives+forest",
+"it_lanternpost+forest",
+"it_logstack+forest",
+"it_planks+forest",
+"it_sawmill+forest",
+"it_shelter+forest",
+"it_smokerack+forest",
+"it_trough+forest",
+"it_well+forest",
+"town_cabin+forest",
+"town_cantina+forest",
+"town_conthome+forest",
+"town_garage+forest",
+"town_hab+forest",
+"town_shed+forest",
+"town_store+forest"
+]
+},
+"in_dune": {
+"name": "In white plaster",
+"about": "Thick walls, domes and vaults for deep sand. Duneside camp is made of these",
+"items": [
+"bld_long+dune",
+"bld_round+dune",
+"bld_step+dune",
+"bld_tower+dune",
+"it_baskets+dune",
+"it_fence+dune",
+"it_fence_y+dune",
+"it_flagpole+dune",
+"it_gate+dune",
+"it_lanternpost+dune",
+"it_shelter+dune",
+"it_smokerack+dune",
+"it_trough+dune",
+"it_well+dune",
+"town_cantina+dune",
+"town_conthome+dune",
+"town_garage+dune",
+"town_hab+dune",
+"town_store+dune"
+]
+},
+"in_desert": {
+"name": "In smoothed clay",
+"about": "Wind catchers, reed shade and glazed tile. Drawn, not in the game yet",
+"items": []
+},
+"in_log": {
+"name": "In logs and sod",
+"about": "For cold woods. Drawn, not in the game yet",
+"items": []
+},
+"in_stone": {
+"name": "In dry stone",
+"about": "For snowy uplands. Drawn, not in the game yet",
+"items": []
 }
 },
 "modules": [
@@ -8438,6 +9347,66 @@
 "does": "Miners near ore and caves, traders on routes, raiders off the road in the ridges",
 "todo": "Rules to copy over",
 "files": "world-placement/"
+},
+{
+"id": "towngen",
+"shelf": "Places",
+"state": "ready",
+"from": "v3",
+"name": "Town generator",
+"does": "Lays out a town or camp from its size, purpose, owners and land: houses, yards, landing field, road and lights",
+"todo": "More purposes and more lands",
+"files": "pixel/library/town_gen.gd pixel/library/place_build.gd pixel/library/place_parts.gd"
+},
+{
+"id": "placewear",
+"shelf": "Places",
+"state": "ready",
+"from": "v3",
+"name": "Worn ground of a place",
+"does": "Trodden paths, bare yards and stains round the buildings that stand there",
+"todo": "",
+"files": "pixel/library/place_wear.gd"
+},
+{
+"id": "placelook",
+"shelf": "Places",
+"state": "ready",
+"from": "v3",
+"name": "Building styles",
+"does": "A plain building plus a style that can be swapped: timber, white plaster, clay, logs or dry stone",
+"todo": "Salt, snow, canvas and metal come next",
+"files": "pixel/town/looks.json"
+},
+{
+"id": "placefolk",
+"shelf": "People",
+"state": "ready",
+"from": "v3",
+"name": "Caster",
+"does": "Fills a generated place with people: names, clothes of that planet, faces, work, a home and a day",
+"todo": "",
+"files": "pixel/library/place_folk.gd"
+},
+{
+"id": "talkkits",
+"shelf": "People",
+"state": "work",
+"from": "v3",
+"name": "Talk kits",
+"does": "Twelve ready characters with their own stories, filled in with the names and places round them",
+"todo": "Each is used once, so every new town needs new ones",
+"files": "pixel/library/talk_kits.gd"
+},
+{
+"id": "placebook",
+"shelf": "Places",
+"state": "ready",
+"from": "v3",
+"name": "Place finder",
+"does": "Lets a job or a story ask for a kind of place, a person or a spot, near or far",
+"todo": "",
+"files": "pixel/library/places.gd pixel/library/job_places.gd"
 },
 {
 "id": "outpostkit",
@@ -8692,11 +9661,11 @@
 {
 "id": "townsfolk",
 "shelf": "People",
-"state": "work",
+"state": "ready",
 "from": "v3",
 "name": "Townspeople",
-"does": "Walk between doors, sit, work, talk",
-"todo": "Written round Halden's road",
+"does": "Walk between doors, sit, work, sleep and talk, in any place",
+"todo": "",
 "files": "pixel/townsfolk.gd"
 },
 {
@@ -8892,12 +9861,12 @@
 {
 "id": "jobs",
 "shelf": "Doing things",
-"state": "work",
+"state": "ready",
 "from": "v3",
 "name": "Jobs",
-"does": "Board, offers, asking round, pay",
-"todo": "General job recipes are being built next door",
-"files": "pixel/play/v3_jobs.gd"
+"does": "Seven kinds of job made from recipes, on boards and from people, with twists and follow-ups",
+"todo": "",
+"files": "pixel/play/v3_jobs.gd pixel/library/job_book.gd pixel/play/v3_job_run.gd"
 },
 {
 "id": "factions",
@@ -9053,12 +10022,41 @@
 "id": "resident",
 "name": "A townsperson",
 "modules": [
+"placefolk",
 "clothes",
 "townsfolk",
-"routines",
+"talkkits",
 "talk"
 ],
-"note": "Twelve outfits so far, next they get lives of their own"
+"note": "Twelve outfits and twelve characters so far"
+},
+{
+"id": "mill",
+"name": "Tarrow Mill",
+"modules": [
+"towngen",
+"placelook",
+"placewear",
+"placefolk",
+"talkkits",
+"placebook",
+"jobs"
+],
+"note": "A timber town in the woods, six people, made by the generator"
+},
+{
+"id": "dunecamp",
+"name": "Duneside camp",
+"modules": [
+"towngen",
+"placelook",
+"placewear",
+"placefolk",
+"talkkits",
+"placebook",
+"jobs"
+],
+"note": "A trading camp in white plaster, six people, made by the same generator"
 }
 ],
 "recipes": [
@@ -9071,19 +10069,19 @@
 {
 "id": "town",
 "name": "Town or camp",
-"state": "next",
+"state": "now",
 "makes": "A place from its size, purpose and who runs it"
 },
 {
 "id": "job",
 "name": "Job",
-"state": "next",
+"state": "now",
 "makes": "Who asks, what is lost, where it is and what it pays"
 },
 {
 "id": "person",
 "name": "Person",
-"state": "next",
+"state": "now",
 "makes": "Name, work, home, clothes and daily life"
 },
 {

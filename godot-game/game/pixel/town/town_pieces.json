@@ -9513,12 +9513,12 @@
    ],
    "sway": 0.0,
    "size_m": [
-    3.06,
-    2.76
+    3.42,
+    3.0
    ],
    "height_m": 24.0,
-   "real_height_m": 1.7,
-   "footprint_r": 1.6,
+   "real_height_m": 1.8,
+   "footprint_r": 1.7,
    "footprint_m": [
     4.8,
     1.6
@@ -9530,16 +9530,16 @@
    "m_per_px": 0.06,
    "glow": true,
    "anchor": [
-    27.5,
+    29.5,
     32.0
    ],
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1104,
-    715,
-    51,
-    46
+    1920,
+    187,
+    57,
+    50
    ],
    "top": {
     "img": "res://pixel/town/top/town_bowser_hb.png",
@@ -13654,8 +13654,8 @@
    ],
    "sway": 0.0,
    "size_m": [
-    3.18,
-    2.76
+    2.7,
+    2.52
    ],
    "height_m": 24.0,
    "real_height_m": 1.5,
@@ -13671,7 +13671,7 @@
    "m_per_px": 0.06,
    "glow": true,
    "anchor": [
-    26.5,
+    17.5,
     31.0
    ],
    "source": "blender 5.3.1: blender/pixel_town/town.py",
@@ -13679,8 +13679,8 @@
    "rect": [
     1043,
     715,
-    53,
-    46
+    45,
+    42
    ],
    "top": {
     "img": "res://pixel/town/top/town_trough_hb.png",

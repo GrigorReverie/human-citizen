@@ -1,5 +1,6 @@
 """The picture catalog of the library (see build.py): one page and one picture sheet per kit."""
 import json, os
+import numpy as np
 from PIL import Image, ImageDraw
 
 
@@ -9,16 +10,29 @@ def _img(game, atl, cache, a):
     return cache[a]
 
 
-def make(out, game, lib, items, atl):
+def make(out, game, lib, items, atl, cells=(), styled=None):
     os.makedirs(out, exist_ok=True)
-    cache, kits = {}, []
+    cache, kits, drawn = {}, [], {}
+    for d in cells:
+        for f in sorted(os.listdir(d)):
+            i = f.split(".")[0]
+            if f.endswith(".npz") and "+" in i and "in_" + i.split("+")[1] in lib["kits"] and i not in items and i != "town_cabin+dune":      # (a steep roof cannot carry plaster vaults)
+                z = np.load(os.path.join(d, f), allow_pickle=False)
+                im = Image.fromarray(z["col"]).convert("RGBA")
+                im = im.crop(im.getbbox())
+                b = items.get(i.split("+")[0], {})
+                items[i] = styled(i, b.get("uses", []), im.width * .06, b.get("tall_m", 0) or im.height * .05, "")
+                drawn[i] = im
+                lib["kits"]["in_" + i.split("+")[1]]["items"].append(i)
 
     def cut(i):
+        if i in drawn:
+            return drawn[i]
         x, y, w, h = items[i]["_r"]
         return _img(game, atl, cache, items[i]["_a"]).crop((x, y, x + w, y + h))
     S = 132
     for k, v in lib["kits"].items():
-        ids = v["items"]
+        ids = sorted(v["items"])
         cols = 6
         rows = -(-len(ids) // cols)
         sh = Image.new("RGBA", (cols * S, rows * S))
