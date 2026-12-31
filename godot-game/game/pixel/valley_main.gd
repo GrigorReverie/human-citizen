@@ -52,6 +52,9 @@ var ship_grow := 1.0
 var sk: ShipKind = null         # the ship he flies: all her numbers (pixel/ship_kind.gd; link ship=brask = the Brask)
 var hour := 19.2
 var time_run := true
+## real seconds per game hour. Grigor 12-31: "time seems to be going pretty quick ... a little slower": was 45 s
+## (a whole day in 18 minutes), now 75 s = a day in 30 minutes. Link hour_s=45 = old; anything on game hours slows with it
+var hour_s := 75.0
 const RUN_V := 4.0                # his run, m/s (Grigor 12-23 NOTE "running seems too fast": was 5.0)
 var opts := {}
 var _glow_fixed: Array = []
@@ -319,6 +322,7 @@ func _ready() -> void:
 		grass.mat.set_shader_parameter("hmap", ground.tex_h)
 	hour = float(opts.get("t", "19.2"))
 	time_run = opts.get("time_run", "1") != "0"
+	hour_s = maxf(1.0, float(opts.get("hour_s", "75")))
 	_make_fx()
 	_make_hud()
 	get_viewport().size_changed.connect(_fit)
@@ -669,7 +673,7 @@ func _slope(i: int, j: int) -> Variant:
 
 func _day(delta: float) -> void:
 	if time_run:
-		hour = fmod(hour + delta / 45.0, 24.0)      # one game hour every 45 s
+		hour = fmod(hour + delta / hour_s, 24.0)
 	var e := sin((hour - 6.0) / 14.0 * PI)          # sun height -1..1 (sunrise 6:00, sunset 20:00)
 	var az := (hour - 6.0) / 14.0 * PI
 	var d := Vector3(cos(az) * 0.8, maxf(e, 0.0) * 0.55 + 0.10, 0.45 - sin(az) * 0.3).normalized()   # V3 drama: a lower sun all day = long shadows
