@@ -52,6 +52,9 @@ var ship_grow := 1.0
 var sk: ShipKind = null         # the ship he flies: all her numbers (pixel/ship_kind.gd; link ship=brask = the Brask)
 var hour := 19.2
 var time_run := true
+## real seconds per game hour. Grigor 12-31: "time seems to be going pretty quick ... a little slower": was 45 s
+## (a whole day in 18 minutes), now 75 s = a day in 30 minutes. Link hour_s=45 = old; anything on game hours slows with it
+var hour_s := 75.0
 const RUN_V := 4.0                # his run, m/s (Grigor 12-23 NOTE "running seems too fast": was 5.0)
 var opts := {}
 var _glow_fixed: Array = []
@@ -95,6 +98,7 @@ var _parked := true
 var _ship_at := Vector3.ZERO
 var _ship_key := "ship"          # the chunk her parked picture stands in
 var fleet := ShipFleet.new()     # more ships of his, standing about (pixel/ship_fleet.gd)
+var ship_ground := ShipGround.new(self)      # the land under them on a slope (pixel/ship_ground.gd)
 var _landing := false
 var _cloud_off := Vector2.ZERO
 var _sun_last := Vector3.ZERO
@@ -318,6 +322,7 @@ func _ready() -> void:
 		grass.mat.set_shader_parameter("hmap", ground.tex_h)
 	hour = float(opts.get("t", "19.2"))
 	time_run = opts.get("time_run", "1") != "0"
+	hour_s = maxf(1.0, float(opts.get("hour_s", "75")))
 	_make_fx()
 	_make_hud()
 	get_viewport().size_changed.connect(_fit)
@@ -668,7 +673,7 @@ func _slope(i: int, j: int) -> Variant:
 
 func _day(delta: float) -> void:
 	if time_run:
-		hour = fmod(hour + delta / 45.0, 24.0)      # one game hour every 45 s
+		hour = fmod(hour + delta / hour_s, 24.0)
 	var e := sin((hour - 6.0) / 14.0 * PI)          # sun height -1..1 (sunrise 6:00, sunset 20:00)
 	var az := (hour - 6.0) / 14.0 * PI
 	var d := Vector3(cos(az) * 0.8, maxf(e, 0.0) * 0.55 + 0.10, 0.45 - sin(az) * 0.3).normalized()   # V3 drama: a lower sun all day = long shadows
@@ -1179,9 +1184,7 @@ func flight_pills() -> Array:
 func pilot_on() -> void:
 	if core == null or core.pilot:
 		return
-	var wp = null
-	if play and play.get("world") != null:
-		wp = play.world.waypoint
+	var wp = map_marker()                # his marker, set on the world or on the device's map
 	core.take_pilot(true)
 	# Ines brings her over ground she can set down on, near his marker (slice polish 12-21: "Halden Flats" put her
 	# over the roofs, and LAND then said no)
@@ -1196,7 +1199,7 @@ func pilot_on() -> void:
 		ctl.clear_goto()
 		ctl.alt_set = null
 	if wp != null:
-		var nm: String = play.world.waypoint_name if play.world.waypoint_name != "" else "the marker"
+		var nm: String = play.world.waypoint_name if play.world.waypoint == wp and play.world.waypoint_name != "" else "your marker"
 		hud.say(ship, "Ines", "I have her, captain. Taking us to %s." % nm, 4.5)
 	else:
 		hud.say(ship, "Ines", "I have her, captain. Holding this heading.", 4.5)
@@ -1685,6 +1688,7 @@ var _pods_goal := 0.0
 
 func _pose_tick(delta: float) -> void:
 	fleet.tick()
+	ship_ground.tick()
 	if _sk_wait != null and _parked and captain.visible and _auto.is_empty() and in_ship(captain.position) == "" and _sk_wait.here():
 		sk = _sk_wait
 		_sk_wait = null
@@ -2035,7 +2039,7 @@ func _ramp_edge(p: Vector3) -> bool:
 ## the ramp + hold floor height at (x, z), or NAN (PixelGround.overlay: the captain, the rover and every step rule
 ## walk on it like ground)
 func _ship_floor(x: float, z: float) -> float:
-	var h: float = _ship_at.y + sk.floor_at(x - _ship_at.x, z - _ship_at.z) if _parked else NAN
+	var h: float = _ship_at.y + sk.floor_at(x - _ship_at.x, z - _ship_at.z, ship_ground.low(sk)) if _parked else NAN
 	return h if not is_nan(h) or fleet.others.is_empty() else fleet.floor_at(x, z)
 
 
@@ -2271,6 +2275,7 @@ func _process(delta: float) -> void:
 	_pose_tick(delta)
 	_seat_tick(delta)
 	_rook_wp_tick()
+	_ines_tick()
 	if ctl:
 		_talk_walk_tick()
 		ctl.pre(delta)
@@ -3095,6 +3100,7 @@ func ui_actions() -> Array:
 			out.append({"id": "step_engines_off", "label": "Engines off", "icon": "close"})
 		else:
 			out.append({"id": "step_engines", "label": "Spool up", "icon": "bolt", "main": true})
+		out.append({"id": "ines_go", "label": "Ines: flying" if ines_trip else _ines_label(), "icon": "waypoint" if map_marker() == null else "map", "off": ines_trip})
 		out.append({"id": "step_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else ("Ramp up" if ramp_open else "Ramp down"),
 			"icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
 		if sk.seat != null:
@@ -3317,6 +3323,110 @@ func _rover_extras(aboard: bool) -> Array:
 	return out
 
 
+## Grigor 12-31: "I want to be able to assign Ines to move to a marker waypoint the same way I assigned Rook to drive
+## the rover. Basically go to a marker ... through the Brask or even through the Mule". One button aboard (on the ground
+## or in the air): no marker = the map opens and placing one sends her; she spools up, lifts (nobody left behind: she
+## says who's out, a second press goes anyway), flies there and sets her down (on a pad: its middle, his 12-25 rule).
+## Moving the marker re-routes her; his stick takes the ship back.
+var ines_trip := false
+var _ines_wp_last = null
+var _ines_warned := false
+var _ines_flying := false
+
+
+func ines_aboard() -> bool:
+	var cr = play.crew if play != null and play.get("crew") != null else null
+	return cr == null or cr.home.has("Ines") or cr.flown.has("Ines") or not cr.members().has("Ines")
+
+
+func _ines_label() -> String:
+	return "Ines: marker" if map_marker() != null else "Ines flies"
+
+
+func ines_go() -> void:
+	if not ines_aboard():
+		hud.toast("Ines: I'm out here with you, Captain. Get me aboard first.", 4.0)
+		return
+	if map_marker() == null:
+		ines_trip = true
+		_ines_wp_last = null
+		hud.device.open("map")
+		hud.toast("Mark the spot on the map: Ines flies you there")
+		return
+	if aboard_parked:
+		var cr = play.crew if play != null and play.get("crew") != null else null
+		var outside: Array = cr.left_outside() if cr != null else []
+		if not outside.is_empty() and not _ines_warned:
+			_ines_warned = true
+			hud.toast("Ines: %s still outside, Captain. Tell me again to leave without them." % _names(outside), 5.0)
+			return
+	_ines_warned = false
+	ines_trip = true
+	_ines_wp_last = map_marker()
+	_ines_flying = false
+	if flight.phase == "air":
+		pilot_on()
+		_ines_flying = core != null and core.pilot
+	else:
+		hud_say("Ines: Taking her up. Hold on.")
+
+
+func _ines_tick() -> void:
+	if not ines_trip:
+		return
+	var wp = map_marker()
+	if wp == null and _ines_wp_last != null:
+		wp = _ines_wp_last                     # (reaching it clears the marker)
+	if wp == null:
+		return                                 # waiting for him to mark the spot on the map
+	if _ines_wp_last == null:
+		ines_go()                              # he just marked it
+		if hud.device.is_open():
+			hud.device.close()
+		return
+	if aboard_parked:
+		if auto_busy() or _ramp_move > 0.0:
+			return
+		if not engines_on:
+			engines(true)
+		else:
+			_lift_warned = true                    # she already told him who's outside
+			lift_off()
+		return
+	if flight.phase != "air" or core == null:
+		return
+	if not core.pilot:
+		if _ines_flying:
+			ines_trip = false                  # he took the stick back
+		elif flight.alt > 10.0 and not _landing:
+			pilot_on()                         # up off the ground: she has her
+			_ines_flying = core.pilot
+		return
+	if (wp as Vector2).distance_to(_ines_wp_last) > 1.0:
+		_ines_wp_last = wp
+		var to = wp
+		if play != null and not play.land_check(wp)["ok"]:
+			var q = play.land_near(wp, 120.0)
+			if q != null:
+				to = q
+		core.dest = to
+		core.arrived = false
+		hud.say(ship, "Ines", "New marker. Turning for it.", 3.0)
+	elif core.arrived:
+		if steps and _gear_up:
+			if not (ship.gear > 0.01 and ship.gear < 0.99):
+				gear_toggle()                  # legs down first, holding over it
+			return
+		if ship.gear > 0.01 and ship.gear < 0.99:
+			return
+		ines_trip = false
+		_ines_flying = false
+		core.take_pilot(false)
+		core.dest = null
+		hud.say(ship, "Ines", "We're here. Setting her down.", 3.5)
+		_land()
+
+
 ## Rook at the wheel follows his waypoint: set or moved on the map, he heads there (a tap on the land still works too)
 var rook_to_wp := false
 var _rook_wp_last = null
@@ -3432,8 +3542,10 @@ func ui_press(id: String) -> void:
 				core.directional = not core.directional
 				_fly_pick["dir"] = core.directional
 				hud.toast("DIRECTIONAL: push where she should go on screen." if core.directional else "RELATIVE: up = forward, sides turn her.")
-		"ines_fly":
+		"ines_fly":                   # in the air, from her ring: she flies to the marker and holds over it
 			pilot_on()
+		"ines_go":                    # aboard on the ground: the whole trip, lift off to landing
+			ines_go()
 		"ines_off":
 			pilot_off(false)
 		"auto_stop":

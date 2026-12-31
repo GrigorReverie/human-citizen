@@ -919,6 +919,9 @@ func cave_floor_dy(wx: float, wz: float) -> float:
 	return up + down
 
 
+const STRIDE := 0.45
+const STEP_UP := 0.4
+
 ## a step inside the cave: no walking up a rise steeper than ~50 deg (a drop's face, the ledge), and no walking off a
 ## drop unless the gameplay handles falls (cave["falls"] = true; then it hurts him)
 func cave_step_ok(a: Vector3, b: Vector3) -> bool:
@@ -928,8 +931,12 @@ func cave_step_ok(a: Vector3, b: Vector3) -> bool:
 	if run < 0.0001:
 		return true
 	var rise := cave_floor_dy(b.x, b.z) - cave_floor_dy(a.x, a.z)
-	if rise > maxf(0.12, run * 1.2):
-		return false
+	if rise > run * 1.2:
+		# a low lip is a step up, not a face: what counts is how high the floor stands a stride further on (12-31: the
+		# scree meets the ledge 0.24 m under its top, and he stood still there)
+		var on := Vector2(a.x, a.z) + Vector2(b.x - a.x, b.z - a.z) / run * STRIDE
+		if maxf(rise, cave_floor_dy(on.x, on.y) - cave_floor_dy(a.x, a.z)) > STEP_UP:
+			return false
 	if rise < -maxf(0.25, run * 1.6) and not cave.get("falls", false):
 		return false
 	return true

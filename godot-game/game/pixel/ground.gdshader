@@ -40,6 +40,8 @@ varying vec3 wpos;
 varying float far;
 varying float crk;                    // metres north (-) or south (+) of the creek's line; far off it past its ends
 
+uniform vec4 ship_box[3];          // the ships that stand here: middle, half size (ShipGround)
+uniform float ship_back[3];        // how far the land under each steps back, so a slope never covers her ramp or gear
 uniform vec2 ledge_at[4];          // the middles of the cave ledges (PixelGround._ledges; Lowhollow is the first)
 
 float height(vec2 xz) {
@@ -62,6 +64,12 @@ void vertex() {
 		ld = min(ld, length(w.xz - ledge_at[i]));
 	}
 	vp.z -= 3.0 * (1.0 - smoothstep(13.0, 19.0, ld));
+	for (int i = 0; i < 3; i++) {
+		if (ship_back[i] > 0.0) {
+			vec2 e = abs(w.xz - ship_box[i].xy) - ship_box[i].zw;
+			vp.z -= ship_back[i] * (1.0 - smoothstep(0.0, 3.0, max(e.x, e.y)));
+		}
+	}
 	POSITION = PROJECTION_MATRIX * vp;
 }
 
