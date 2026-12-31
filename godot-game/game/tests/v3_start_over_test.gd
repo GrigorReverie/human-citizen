@@ -1,7 +1,7 @@
 extends SceneTree
 ## START OVER and closing the page on the title (12-29): a new game isn't saved until START; START OVER wipes and goes
 ## straight down to him. Needs its own user folder.
-## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --fixed-fps 30 --path . -s res://tests/v3_start_over_test.gd -- welcome=1 save=1 wx=0
+## xvfb-run -a godot --rendering-driver opengl3 --resolution 393x852 --fixed-fps 30 --path . -s res://tests/v3_start_over_test.gd -- welcome=1 save=1 wx=0 squad=pick
 var f := 0
 var seq := 0
 var at := 0

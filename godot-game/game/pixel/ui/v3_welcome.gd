@@ -23,7 +23,7 @@ extends CanvasLayer
 ## below; Free roam = the same morning, place, crew and board, with every button there and nobody sending him anywhere. The
 ## start screen shows both when nothing is saved; "New game" (start screen, Settings) asks which, and wipes the old captain.
 ##
-## First minutes (New player only): morning, the crew beside him, the screen starts empty. One thing at a time, said by a
+## First minutes (New player only): morning, the crew on the radio, the screen starts empty. One thing at a time, said by a
 ## crew member; each button shows when it is first useful. got(id) says which buttons he has. No step can block him: each
 ## gives up after a while and hands its button over. Saved in the game's save ("welcome"); older saves have everything.
 ##
@@ -112,6 +112,7 @@ var _pop := {}                      # button id -> when it came (a short ring ro
 var _queue: Array = []              # [seconds, Callable]
 var _pack0 := -1
 var _shouted := false
+var _picking := false               # the squad step is still at "who comes?"
 var _time_was := true
 var _save_was := false
 
@@ -129,7 +130,8 @@ static func wanted(opts: Dictionary, tree: SceneTree) -> bool:
 	return true
 
 
-## a new game stands him on the pad's town side in the morning, the rover and crew beside him
+## a new game stands him on the pad's town side in the morning, the rover beside him, the crew aboard the ship
+## (Grigor 12-31: "the squad isn't automatically assigned to me. The squad is whoever I say comes with me")
 static func pre(opts: Dictionary, save: PlaySave, tree: SceneTree) -> bool:
 	if save != null and not save.loaded.is_empty() or not wanted(opts, tree):
 		return false
@@ -462,6 +464,11 @@ func _way(to: Vector3) -> String:
 	return main.play.screen_way(Vector2(to.x - c.x, to.z - c.z))
 
 
+## nobody of the crew is with him: they are aboard until he picks someone
+func _alone() -> bool:
+	return main.play.crew == null or main.play.crew.members().is_empty()
+
+
 func _job() -> bool:
 	return not main.play.jobs.active.is_empty()
 
@@ -485,7 +492,7 @@ func _enter(s: String) -> void:
 		"reach":
 			pass
 		"meet":
-			_crew("Rook", "That's her. Under the lamp.")
+			_crew("Kaia", "That should be her, under the lamp.")
 			main.play.people.extra_lines["rhea"] = ["You took your time, Captain. I've got work, if you've got a ship."]
 			_say_tip("Tap Rhea to talk", "tap")
 		"wrist":
@@ -497,10 +504,15 @@ func _enter(s: String) -> void:
 				_say_tip("Tap your wrist device, top left", "tap"))
 		"squad":
 			_shouted = false
+			_picking = _alone()
 			_later(0.8, func():
 				give("squad")
-				_crew("Rook", "Long way to that ledge. Hold SQUAD and we'll fall in.")
-				_say_tip("Hold SQUAD, slide to an order, let go", "hold"))
+				if _alone():
+					_crew("Rook", "Long way to that ledge. Take who you like.")
+					_say_tip("Tap SQUAD and pick who comes", "tap")
+				else:
+					_crew("Rook", "Long way to that ledge. Hold SQUAD and we'll fall in.")
+					_say_tip("Hold SQUAD, slide to an order, let go", "hold"))
 		"free":
 			_free_t = 0.0
 			_pack0 = -1
@@ -588,7 +600,19 @@ func _story(delta: float) -> void:
 			elif _step_t > 45.0:
 				_next("squad")
 		"squad":
-			if hud.squad != null and hud.squad.shout:
+			# nobody comes along until he says so: first who, then the orders (the squad's own list and fan)
+			if _picking:
+				if hud.stack_open:
+					_say_tip("", "")
+				elif not _alone():
+					_picking = false
+					_step_t = 0.0
+					_say_tip("Hold SQUAD, slide to an order, let go", "hold")
+				elif have.has("squad") and _tip == "" and _step_t > 2.0:
+					_say_tip("Tap SQUAD and pick who comes", "tap")      # closed without a pick
+				if _picking and _step_t > 60.0 and not hud.stack_open:
+					_next("free")
+			elif hud.squad != null and hud.squad.shout:
 				_shouted = true
 				_say_tip("", "")
 			elif _shouted or _step_t > 45.0:
@@ -603,7 +627,7 @@ func _story(delta: float) -> void:
 				_crew("Sefu", "Water's in your pack. Hold ITEMS when you're dry.")
 			if not have.has("mode") and _free_t > 100.0:
 				give("mode")
-				_crew("Rook", "If it gets rough out here, hold MODE. We'll go quiet with you.")
+				_crew("Rook", "If it gets rough out here, hold MODE and go quiet." if _alone() else "If it gets rough out here, hold MODE. We'll go quiet with you.")
 			if have.has("items") and have.has("mode") and _free_t > 110.0:
 				step = "done"
 				_give_all()

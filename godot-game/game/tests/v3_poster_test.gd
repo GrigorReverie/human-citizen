@@ -2,7 +2,7 @@ extends SceneTree
 ## The movie-poster start screen and the loading picture (12-30): the hills clear of the title, START under them,
 ## the poster fading into the view from above, START OVER behind Halden's picture. Needs its own user folder.
 ## XDG_DATA_HOME=/tmp/x xvfb-run -a godot --rendering-driver opengl3 --resolution 1179x2556 --fixed-fps 30 --path . \
-##   -s res://tests/v3_poster_test.gd -- welcome=1 save=1 wx=0 dpr=3 [shots=<folder>] [saved=1]
+##   -s res://tests/v3_poster_test.gd -- welcome=1 save=1 wx=0 squad=pick dpr=3 [shots=<folder>] [saved=1]
 var f := 0
 var at := 0
 var seq := 0
@@ -22,7 +22,7 @@ func _initialize():
 	for a in OS.get_cmdline_user_args():
 		opt[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	if opt.get("welcome", "") != "1":
-		ok(false, "run it with welcome=1 save=1 wx=0 dpr=3: scripted tests skip the start screen without it"); quit(1); return
+		ok(false, "run it with welcome=1 save=1 wx=0 squad=pick dpr=3: scripted tests skip the start screen without it"); quit(1); return
 	change_scene_to_file("res://pixel/pixel_valley.tscn")
 
 func _process(_d):
