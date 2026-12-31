@@ -2,12 +2,12 @@ extends SceneTree
 ## A ship out of the camera's view keeps no pictures in video memory, and is there before any of her can be seen (12-31,
 ## PixelPieces.sight, ShipFleet.in_sight). He is moved down Halden's street and back to the pad at a walk, a run and the
 ## rover's pace; on every frame each ship with a point in the view must be drawn.
-## godot --headless --path . --resolution 393x852 --fixed-fps 30 -s tests/v3_ship_sight_test.gd
+## godot --headless --path . --fixed-fps 30 -s tests/v3_ship_sight_test.gd
 const LEGS := [[Vector2(118, -14), 7.0], [Vector2(-12, 36), 7.0], [Vector2(118, -14), 22.0], [Vector2(-12, 36), 22.0], [Vector2(4, 90), 22.0], [Vector2(20, -34), 40.0]]
 var main
 var f := 0
 var leg := 0
-var wait := 0
+var wait := 0.0                      # s of game time: the pictures go after 8 s, however fast the frames come
 var fails := 0
 var missing := []
 var gone := {}
@@ -20,6 +20,7 @@ func ok(c: bool, what: String) -> void:
 		fails += 1
 
 func _initialize() -> void:
+	root.size = Vector2i(393, 852)         # (his phone upright: a wide window sees the ships from the far end of the street)
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", {"save": "0", "time_run": "0", "folk": "0", "fleet": "1", "welcome": "0", "t": "11", "at": "20,30"})
 	root.add_child(main)
@@ -44,7 +45,7 @@ func _drawn(key: String) -> bool:
 				return false
 	return true
 
-func _process(_d: float) -> bool:
+func _process(d: float) -> bool:
 	f += 1
 	if f < 40:
 		return false
@@ -56,9 +57,9 @@ func _process(_d: float) -> bool:
 				missing.append([s[0].id, f, main.captain.position])
 		elif not there:
 			gone[[s[0].id, leg]] = true
-	if wait > 0:
-		wait -= 1
-		if wait == 0:
+	if wait > 0.0:
+		wait -= d
+		if wait <= 0.0:
 			if leg == 0:
 				var p = main.pieces
 				ok(not p._atlas_on.get("brask_landed", false) and not p._atlas_on.get("mule_parked", false), "at the far end of the street neither ship holds pictures")
@@ -72,9 +73,9 @@ func _process(_d: float) -> bool:
 				quit(1 if fails > 0 else 0)
 		return false
 	var to: Vector2 = LEGS[leg][0]
-	var c := Vector2(main.captain.position.x, main.captain.position.z).move_toward(to, float(LEGS[leg][1]) / 30.0)
+	var c := Vector2(main.captain.position.x, main.captain.position.z).move_toward(to, float(LEGS[leg][1]) * minf(d, 0.05))
 	main.captain.position = Vector3(c.x, main.ground.height_at(c.x, c.y), c.y)
 	main._auto.clear()
 	if c == to:
-		wait = 330
+		wait = 11.0
 	return false
