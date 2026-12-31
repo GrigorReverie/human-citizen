@@ -455,6 +455,8 @@ func _busy(cs: CaptainSprite, s: Dictionary, kind: String, _stance: int) -> void
 			var f = s["ref"]
 			if f != null and f["role"] == "kneel" and _stance == 1:
 				cs.act = "work"
+			elif f != null and f["role"] == "sit" and _stance == 1:
+				cs.act = "rest"
 
 
 ## nothing to do: out of breath, telling someone something, wiping the sweat off, a drink, a seat on the ground

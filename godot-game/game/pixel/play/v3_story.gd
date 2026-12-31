@@ -194,6 +194,8 @@ func _do(ops: Array, pr: Dictionary) -> Array:
 					play.people.told_by[o[1]] = pr["name"]
 				if o[1] == "cave":
 					_heard_of_kesh()
+			"ev":
+				play.encounters.event(pr, o.slice(1))
 			"chip":
 				chips.append([o[1], o.size() > 2 and bool(o[2])])
 	return chips

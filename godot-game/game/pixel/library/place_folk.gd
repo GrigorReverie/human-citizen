@@ -102,6 +102,11 @@ static func spots(e: Dictionary, main: Node3D) -> Array:
 
 ## open ground by a point, nearest first, on the side the camera sees
 static func beside(main: Node3D, at: Vector2, from: float) -> Vector2:
+	var q := _beside(main, at, from, true)             # nobody lives in the way of the trucks, where there is other room
+	return q if q != Vector2.INF else _beside(main, at, from, false)
+
+
+static func _beside(main: Node3D, at: Vector2, from: float, off_street: bool) -> Vector2:
 	var w = main.walker()
 	var tall := _tall(main, at)
 	var bz: Vector3 = main.rig.camera.global_basis.z
@@ -109,7 +114,7 @@ static func beside(main: Node3D, at: Vector2, from: float) -> Vector2:
 	for r in 9:
 		for a in [0.0, -0.5, 0.5, -1.0, 1.0, -1.6, 1.6, -2.4, 2.4, PI]:
 			var q := at + Vector2(-0.35, 1.0).normalized().rotated(a) * (from + r * 0.9)
-			var ok := true
+			var ok: bool = not off_street or main.land.traffic == null or not main.land.traffic.on_street(q)
 			for e in [Vector2.ZERO, Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5)]:
 				ok = ok and w.open(Vector3(q.x + e.x, main.ground.height_at(q.x, q.y), q.y + e.y))
 			for t in 14:                         # nobody waits where a house stands between them and the camera

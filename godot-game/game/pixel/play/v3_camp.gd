@@ -2004,6 +2004,14 @@ func _scene(_delta: float) -> void:
 
 
 func _make_fire() -> void:
+	for pf in fire_puffs(main):
+		add_child(pf)
+		_fx.append(pf)
+
+
+## flame and smoke of a small open fire, for whoever has one (V3Encounters' walkers too)
+static func fire_puffs(main) -> Array:
+	var out := []
 	for k in ["Flame", "Smoke"]:
 		var fl: bool = k == "Flame"
 		var pf := CPUParticles3D.new()
@@ -2031,8 +2039,8 @@ func _make_fire() -> void:
 			g.add_point(0.2, Color(0.50, 0.48, 0.46, 0.28))
 			g.set_color(g.get_point_count() - 1, Color(0.62, 0.60, 0.58, 0.0))
 		pf.color_ramp = g
-		add_child(pf)
-		_fx.append(pf)
+		out.append(pf)
+	return out
 
 
 func lamps() -> Array:

@@ -14,6 +14,12 @@ export const TRUCKS = {
   logger: { name: 'Log hauler', back: 'logs', coat: 'forest' }, tanker: { name: 'Water tanker', back: 'tank', coat: 'desert' },
   crane: { name: 'Crane truck', back: 'crane', coat: 'scrap' }, trader: { name: 'Covered trader', back: 'cover', coat: 'salt' },
 };
+// small pickups: two axles, a nose or a flat face, a bed with whatever its driver lives from
+export const PICK = { AX: [1.5, -1.5], WZ: .78, WR: .42 };
+export const PICKUPS = {
+  p_crates: { name: 'Pickup with crates', bed: 'crates', face: 'nose', coat: 'desert' }, p_drums: { name: 'Water pickup', bed: 'drums', face: 'flat', coat: 'salt' },
+  p_wool: { name: 'Herder\'s pickup', bed: 'wool', face: 'nose', coat: 'forest' }, p_tools: { name: 'Mender\'s pickup', bed: 'tools', face: 'flat', coat: 'scrap' },
+};
 let sd = 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, r = (a, b) => a + (b - a) * rnd();
 const tone = (c, k) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 
@@ -109,6 +115,54 @@ export const BACK = {
     for (const s of [-1, 1]) { for (let k = 0; k < 4; k++) { const x = -3.4 + k * 1.1; g.cyl(x, DECK + .42, s * 1.56, .17, .34, 'y', ['#b06a3c', '#7f8f8a', '#c9b98d', '#8a4a36'][k], 0, 9, .13); g.bar([x, DECK + .6, s * 1.54], [x, DECK + .82, s * 1.44], .03, DK, K.cloth); } }
   },
 };
+function pickup(g, C, face) {
+  const DY = .80, Z = .9, P = C.p, W = PICK;                        // DY = the bed's floor
+  for (const s of [-1, 1]) { g.box(-.1, .58, s * .36, 4.5, .13, .09, DK, K.metal); g.bar([-1.0, .5, s * .5], [-2.05, .56, s * .5], .06, DK); }
+  for (const x of W.AX) { g.cyl(x, W.WR, 0, .07, 1.36, 'z', ST, K.metal, 8); g.cyl(x, W.WR, .08, .15, .2, 'z', RUST, K.metal, 9); }
+  const arch = (x, c) => { for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const R = .55, a = .08 + (Math.PI - .16) * i / 7, b = .08 + (Math.PI - .16) * (i + 1) / 7; g.bar([x + Math.cos(a) * R, W.WR + Math.sin(a) * R, s * .84], [x + Math.cos(b) * R, W.WR + Math.sin(b) * R, s * .84], .04, i === 2 ? tone(c, .86) : c, 0, .3); } };
+  arch(W.AX[0], P); arch(W.AX[1], C.patch);
+  const flat = face === 'flat', B = flat ? .1 : -.62, lo = flat ? 1.98 : 1.05, hi = flat ? 1.66 : .62, top = flat ? 1.98 : 1.84;      // cab: back, foot and head of the glass, roof
+  if (flat) g.prism([[B, .66], [B, top - .1], [B + .12, top], [hi - .06, top], [hi + .1, top - .1], [lo + .1, 1.24], [2.2, 1.12], [2.24, .62], [1.98, .62], [1.86, .92], [1.14, .92], [1.02, .62]], -Z, Z, P);
+  else {
+    g.prism([[B, .62], [B, top - .1], [B + .12, top], [hi - .05, top], [hi + .08, top - .08], [lo, 1.22], [lo, .62]], -Z + .04, Z - .04, P);
+    g.prism([[lo - .02, .66], [lo - .02, 1.24], [2.1, 1.12], [2.24, 1.0], [2.26, .66]], -.6, .6, P); g.prism([[lo - .02, .9], [lo - .02, 1.14], [2.05, 1.02], [2.22, .92], [2.22, .8]], -.86, .86, tone(P, .94));
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) g.box(1.45 + i * .16, 1.0, s * .605, .07, .1, .02, DK, K.metal); g.box(1.55, 1.2, 0, .9, .03, .12, C.p2, 0, 0, 0, -.1); g.box(1.5, 1.21, .32, .5, .02, .26, RUST, 0, 0, 0, -.1);
+  }
+  const nx = flat ? 2.25 : 2.28;
+  g.box(nx, .84, 0, .05, .34, 1.02, '#1b1e20', K.metal); for (let i = 0; i < 4; i++) g.box(nx + .035, .73 + i * .075, 0, .03, .03, .96, ST, K.metal);
+  g.bar([nx + .12, .56, -.86], [nx + .12, .56, .86], .12, ST, K.metal, .16); for (const s of [-1, 1]) { g.bar([nx + .14, .56, s * .4], [nx + .14, 1.02, s * .4], .05, DK); g.box(nx + .13, .55, s * .82, .16, .19, .14, C.trim, K.metal); g.cyl(nx + .03, .9, s * .66, .12, .1, 'x', '#1b1e20', K.metal, 10); g.cyl(nx + .09, .9, s * .66, .085, .03, 'x', LAMP, K.glow, 10); } g.bar([nx + .14, 1.02, -.4], [nx + .14, 1.02, .4], .05, DK);
+  // glass: front in one pane, a door each side, the back window
+  { const y0 = flat ? 1.3 : 1.28, y1 = top - .15, x0 = flat ? 2.06 : lo - .02, x1 = hi + .1, n = .03; const q = (k, z) => [x0 + (x1 - x0) * k + n, y0 + (y1 - y0) * k + .014, z]; g.quad(q(0, -.76), q(0, .76), q(1, .72), q(1, -.72), '#17191b', K.metal); const r2 = (k, z) => { const v = q(k, z); return [v[0] + n * .6, v[1] + .01, z]; }; g.quad(r2(.08, -.71), r2(.08, .71), r2(.93, .67), r2(.93, -.67), GL, K.glass); g.bar(r2(.1, -.3), r2(.5, .1), .02, DK); g.bar(r2(.1, .3), r2(.5, .62), .02, DK); }
+  const zc = flat ? Z : Z - .04, dx = flat ? 1.0 : .2, gx1 = flat ? 1.72 : .78, gx0 = dx - .5;
+  for (const s of [-1, 1]) {
+    { const z = s * (zc + .012), a = [gx0, 1.3], b = [gx1 + .08, 1.3], c = [flat ? 1.5 : .56, top - .16], d = [gx0, top - .16], q = u => [...u, z]; s > 0 ? g.quad(q(a), q(b), q(c), q(d), GL, K.glass) : g.quad(q(d), q(c), q(b), q(a), GL, K.glass); for (const [e, f] of [[a, b], [b, c], [c, d], [d, a]]) g.bar(q(e), q(f), .04, '#17191b'); }
+    g.box(dx + .02, .96, s * (zc + .008), .92, .5, .02, s > 0 ? C.patch : tone(P, .92)); g.box(dx - .3, 1.12, s * (zc + .03), .14, .04, .03, ST, K.metal); g.box(dx + .1, 1.2, s * (zc + .016), flat ? 1.7 : 1.3, .06, .02, C.p2);
+    g.bar([gx1 + .1, 1.36, s * zc], [gx1 + .16, 1.42, s * (zc + .2)], .025, DK); g.box(gx1 + .16, 1.4, s * (zc + .22), .05, .26, .12, DK, K.metal); g.box(dx, .56, s * (zc - .02), .8, .05, .16, ST, K.metal);
+    for (let i = 0; i < 6; i++) g.box(r(B + .1, gx1), r(.68, .84), s * (zc + .02), r(.05, .16), r(.03, .1), .015, tone(RUST, r(.8, 1.2)));
+  }
+  g.box(B - .012, 1.55, 0, .02, .34, 1.1, GL, K.glass); g.box((B + hi) / 2 + .1, top + .012, .2, .34, .015, .5, tone(P, .8)); g.box((B + hi) / 2 - .2, top + .012, -.4, .26, .015, .3, RUST);
+  // roof: two bars, lamps, a whip aerial
+  for (const x of [B + .22, hi - .1]) g.bar([x, top + .1, -.7], [x, top + .1, .7], .04, DK); for (const z of [-.35, .35]) { g.box(hi + .02, top + .12, z, .09, .13, .18, DK, K.metal); g.box(hi + .075, top + .12, z, .02, .09, .13, LAMP, K.glow); } g.bar([B + .1, top, .78], [B - .1, top + 1.0, .8], .015, DK);
+  // the bed: planks, steel sides, a tailgate with one plate from something else, lamps
+  const x0 = -2.3, x1 = B - .08, L = x1 - x0, mx = (x0 + x1) / 2; g.box(mx, DY - .06, 0, L, .08, 1.6, DK, K.metal); const n = Math.round(L / .16); for (let i = 0; i < n; i++) g.box(x0 + (i + .5) * L / n, DY, 0, L / n - .02, .04, 1.62, tone(i % 3 ? C.wood : C.wood2, r(.88, 1.08)));
+  for (const s of [-1, 1]) { g.box(mx, DY + .2, s * .86, L, .42, .05, P); g.box(mx, DY + .42, s * .87, L, .05, .08, C.p2, K.metal); for (let i = 0; i < 4; i++) g.box(x0 + .15 + i * (L - .3) / 3, DY + .2, s * .895, .05, .4, .03, tone(P, .78)); for (let i = 0; i < 4; i++) g.box(r(x0 + .1, x1 - .1), DY + r(.02, .3), s * .9, r(.08, .3), r(.03, .09), .012, tone(RUST, r(.8, 1.2))); g.box(x0 - .05, DY - .05, s * .72, .04, .14, .2, '#1b1e20', K.metal); g.box(x0 - .075, DY - .05, s * .76, .02, .08, .09, RED, K.glow); g.box(W.AX[1] - .6, .5, s * .8, .03, .4, .3, RUB, K.rubber); }
+  g.box(x0, DY + .2, 0, .05, .42, 1.7, tone(P, .9)); g.box(x0 - .03, DY + .22, .25, .02, .26, .7, C.patch); g.box(x0 - .1, .56, 0, .1, .1, 1.5, ST, K.metal);
+  return { x0, x1, DY, mx, L };
+}
+const BED = {
+  crates(g, C, b) { crate(g, C, b.mx + .35, b.DY + .02, -.36, .62, .5, .66, C.wood, .06); crate(g, C, b.mx + .38, b.DY + .02, .42, .6, .42, .6, C.wood2, -.05); crate(g, C, b.mx + .32, b.DY + .52, -.3, .5, .34, .52, '#7f8f8a', .2); crate(g, C, b.x0 + .42, b.DY + .02, .3, .56, .36, .8, C.trim, .04); g.cyl(b.x0 + .4, b.DY + .14, -.42, .16, .7, 'z', C.cloth, K.cloth, 9); g.cyl(b.x0 + .4, b.DY + .14, -.42, .172, .06, 'z', RUST, K.cloth, 9);
+    for (const x of [b.mx + .12, b.mx + .55]) { g.bar([x, b.DY + .44, .86], [x, b.DY + .5, .2], .03, C.trim, K.cloth); g.bar([x, b.DY + .5, .2], [x, b.DY + .9, -.1], .03, C.trim, K.cloth); g.bar([x, b.DY + .9, -.5], [x, b.DY + .44, -.86], .03, C.trim, K.cloth); g.bar([x, b.DY + .9, -.1], [x, b.DY + .9, -.5], .03, C.trim, K.cloth); } },
+  drums(g, C, b) { const c = ['#4c6a7a', C.trim, C.p2, '#4c6a7a', C.p, C.p2]; for (let i = 0; i < 6; i++) { const x = b.x0 + .42 + (i % 3) * .66, z = i < 3 ? -.4 : .4; g.cyl(x, b.DY + .4, z, .29, .78, 'y', c[i], K.metal, 12); for (const y of [.18, .4, .62]) g.cyl(x, b.DY + y, z, .305, .035, 'y', tone(c[i], .8), K.metal, 12); g.cyl(x + .1, b.DY + .81, z, .05, .04, 'y', DK, K.metal, 7); } for (const s of [-1, 1]) g.bar([b.x0 + .05, b.DY + .6, s * .74], [b.x1 - .02, b.DY + .6, s * .74], .035, C.cloth, K.cloth); g.cyl(b.x0 + .75, b.DY + .9, 0, .2, .1, 'y', RUB, K.rubber, 12); },
+  wool(g, C, b) { const N = 5, prof = i => { const a = Math.PI * i / 8; return [Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), .6) * .84, b.DY + .44 + Math.pow(Math.sin(a), .7) * .72]; }, X = k => b.x0 + .5 + (b.L - .55) * k / N;
+    for (let j = 0; j < N; j++) for (let i = 0; i < 8; i++) { const sg = k => k % 2 ? .95 : 1, q = (k, n) => { const [z, y] = prof(n); return [X(k), b.DY + .44 + (y - b.DY - .44) * sg(k), z * sg(k)]; }; g.quad(q(j, i + 1), q(j + 1, i + 1), q(j + 1, i), q(j, i), i === 5 && j === 2 ? C.trim : tone(C.cloth, (j % 2 ? .94 : 1.03)), K.cloth); }
+    for (const k of [0, 2.5, 5]) for (let i = 0; i < 8; i++) { const a = prof(i), c = prof(i + 1); g.bar([X(k), a[1] + .01, a[0] * 1.01], [X(k), c[1] + .01, c[0] * 1.01], .035, tone(C.cloth, .74), K.cloth); }
+    for (const [x, z, k, y] of [[.32, -.42, 1, 0], [.3, .38, .95, 0], [.55, 0, .9, .34], [.62, -.5, 1, .02]]) { g.at(b.x0 + x, b.DY + .24 + y, z, 0, k * 2, 0); g.box(0, 0, 0, .5, .42, .56, tone('#d9d0bb', k)); g.box(0, 0, 0, .06, .44, .58, RUST, K.cloth); g.home(); } },
+  tools(g, C, b) { for (const s of [-1, 1]) { g.box(b.mx, b.DY + .62, s * .74, b.L - .1, .4, .34, s > 0 ? C.p2 : C.patch); for (let i = 0; i < 3; i++) { g.box(b.x0 + .4 + i * .66, b.DY + .62, s * .92, .56, .32, .02, tone(s > 0 ? C.p2 : C.patch, .86)); g.box(b.x0 + .4 + i * .66, b.DY + .62, s * .935, .14, .04, .02, DK, K.metal); } } for (const x of [b.x0 + .12, b.x1 - .1]) for (const s of [-1, 1]) g.box(x, b.DY + .75, s * .6, .05, 1.3, .05, DK, K.metal);
+    for (const s of [-.28, .14]) g.bar([b.x0 - .25, b.DY + 1.42, s], [b.x1 + .9, b.DY + 1.42, s], .045, C.trim); for (let i = 0; i < 9; i++) g.bar([b.x0 - .1 + i * .34, b.DY + 1.42, -.28], [b.x0 - .1 + i * .34, b.DY + 1.42, .14], .035, C.trim); for (const x of [b.x0 + .12, b.x1 - .1]) g.bar([x, b.DY + 1.37, -.62], [x, b.DY + 1.37, .62], .045, DK);
+    for (const [x, c] of [[.5, '#4c6a7a'], [.8, RUST]]) { g.cyl(b.x1 - x, b.DY + .55, 0, .13, 1.0, 'y', c, K.metal, 10); g.cyl(b.x1 - x, b.DY + 1.09, 0, .05, .1, 'y', ST, K.metal, 7); } g.cyl(b.x0 + .5, b.DY + .2, 0, .28, .34, 'y', RUB, K.rubber, 14); g.cyl(b.x0 + .5, b.DY + .39, 0, .14, .04, 'y', C.p2, K.metal, 9); },
+};
 // plain steel rims, dusty hubs: the Outrider's wheels without her white and orange
 export function steelWheels(R) { for (const n in R.groups) if (/^(w|dv)-?\d/.test(n)) R.groups[n].traverse(o => { if (!o.isMesh || !o.geometry.attributes.color) return; const c = o.geometry.attributes.color; for (let i = 0; i < c.count; i++) { const a = c.getX(i), b = c.getY(i), d = c.getZ(i); if (a > .5 && b > .5) c.setXYZ(i, .2, .19, .165); else if (a > b * 2.2) c.setXYZ(i, .19, .075, .03); } c.needsUpdate = true; }); }
-export function buildTruck(id) { const t = TRUCKS[id], C = COAT[t.coat]; sd = 7 + id.length * 31; const g = new Geo(), b = new Geo(); chassis(g, C); cab(g, C); BACK[t.back](b, C); const mk = q => { const m = solid({ camo: null, wear: 1 }); m.userData.uUp.value = -.35; m.userData.uDK2.value = 1.7; return q.mesh(m); }; return { cab: mk(g), back: mk(b) }; }
+export const kindOf = id => id.startsWith('p_') || id === 'wheel_s' ? PICK : { AX, WZ, WR };
+export function buildTruck(id) { if (PICKUPS[id]) { const t = PICKUPS[id], C = COAT[t.coat]; sd = 11 + id.length * 37; const g = new Geo(), b = new Geo(), B = pickup(g, C, t.face); BED[t.bed](b, C, B); return mk2(g, b); } const t = TRUCKS[id], C = COAT[t.coat]; sd = 7 + id.length * 31; const g = new Geo(), b = new Geo(); chassis(g, C); cab(g, C); BACK[t.back](b, C); return mk2(g, b); }
+function mk2(g, b) { const mk = q => { const m = solid({ camo: null, wear: 1 }); m.userData.uUp.value = -.35; m.userData.uDK2.value = 1.7; return q.mesh(m); }; return { cab: mk(g), back: mk(b) }; }

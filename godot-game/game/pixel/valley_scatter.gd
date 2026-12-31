@@ -69,7 +69,12 @@ var decks: Array = []
 var _arch_feet: Array[Rect2] = []
 
 
+var _roads := Roads.new()
+
+
 func _ok(x: float, z: float, clear := 0.0) -> bool:
+	if _roads.off(Vector2(x, z)) < Roads.HALF + 1.0 + clear * 0.35:      # Halden's road over the ridge (Traffic drives it)
+		return false
 	if ValleyMap.OUTPOST.grow(4.0 + clear).has_point(Vector2(x, z)):
 		return false
 	if Vector2(x, z).length() < ValleyMap.PAD_R + 14.0 + clear:
@@ -322,6 +327,8 @@ func fixed(pieces_parked_ship: bool) -> Array:
 		var t := float(i) / 7.0
 		var cx := lerpf(186.0, ValleyMap.CAVE.x - 11.0, t) + rng.randf_range(-3, 3)
 		var czz := lerpf(-17.0, ValleyMap.CAVE.y + 8.0, t) + rng.randf_range(-3, 3)
+		if i < 2:
+			czz += 8.0                    # (beside the road out of the gate, not in it)
 		p.add("cairn", Vector3(cx, Y.call(cx, czz), czz), rng.randf_range(0.85, 1.1))
 	# the parked Brask on the pad (a flat picture while nobody flies her)
 	if pieces_parked_ship:

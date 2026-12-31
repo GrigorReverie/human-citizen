@@ -399,7 +399,7 @@ func apply_load() -> void:
 		if by_id.has(id):
 			by_id[id]["tie"] = float(t[id].get("tie", 0.0))
 			by_id[id]["met"] = bool(t[id].get("met", false))
-		elif not PlaceFolk.person(id).is_empty():
+		elif not PlaceFolk.person(id).is_empty() or not RoadKits.kit(id).is_empty():
 			away[id] = {"tie": float(t[id].get("tie", 0.0)), "met": bool(t[id].get("met", false)), "last_talk": -99.0}
 	clues_known = Array(_pending_load.get("clues", []))
 	told_by = Dictionary(_pending_load.get("told", {}))

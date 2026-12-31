@@ -42,6 +42,7 @@ const TOLD := {
 	"look": {"good": "worked out what happened at {w}", "half": "had a guess at what happened at {w}", "bad": "never went back to tell {p} about {w}"},
 	"clear": {"good": "ran the Scour off {w}", "bad": "left {w} to the Scour"},
 	"survey": {"good": "scanned {w} for {p}", "half": "scanned {w} for {p}, a bit late", "bad": "forgot about {p}'s scan"},
+	"road": {"word": "got {who} rolling again, out on the road from {p}"},
 	"kept": {"bad": "kept something at {w} that belonged to somebody"},
 	"job": {"good": "did a job for {p}", "half": "did half a job for {p}", "bad": "dropped a job for {p}"},
 	"scour": {"good": "ran the Scour off the wreck by Halden"},

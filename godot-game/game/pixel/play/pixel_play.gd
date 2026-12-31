@@ -47,6 +47,7 @@ var combat: V3Combat
 var story: V3Story             ## conversations with something at stake, the captain's traits and skills (12-29)
 var roles: V3Roles             ## the crew's roles: who patches him up, reads tracks, carries the hurt (12-21)
 var asks: V3Asks               ## everything he can ask the squad for that isn't fighting (12-30)
+var encounters: V3Encounters         # whom he meets on the road and in the open (12-31)
 var ideas: V3Ideas             ## problems in town and the crew's plans for them (12-29)
 var camp: V3Camp                      ## camps, the charging station, cooking (12-29)
 var cave: V3Cave
@@ -68,7 +69,7 @@ var _pending := {}               ## what the save says, applied once the valley 
 ## systems switched off by the link (stability round 12-21: play_off=combat,props,... or play_off=all to find what
 ## crashes the phone by halving). An off system is still made (so nothing that asks it breaks) but never runs, draws
 ## nothing of its own and drops out of every hook (markers, ring items, pace, stance, lights, steps).
-const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "asks", "camp", "surface", "moves"]
+const SYSTEMS := ["sound", "people", "jobs", "crew", "kit", "cargo", "body", "wear", "ground", "world", "props", "cave", "combat", "roles", "story", "ideas", "encounters", "asks", "camp", "surface", "moves"]
 var off := {}
 
 
@@ -156,6 +157,9 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	ideas = V3Ideas.new()
 	add_child(ideas)
 	ideas.setup(m, self)
+	encounters = V3Encounters.new()
+	add_child(encounters)
+	encounters.setup(m, self)
 	asks = V3Asks.new()
 	add_child(asks)
 	asks.setup(m, self)
@@ -194,6 +198,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("ideas", ideas.save_state, ideas.load_state)
 	save.register("asks", asks.save_state, asks.load_state)
 	save.register("camp", camp.save_state, camp.load_state)
+	save.register("encounters", encounters.save_state, encounters.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))
@@ -645,7 +650,7 @@ func stance() -> int:
 ## extra small lights for the glow pass (beacons)
 func lamps() -> Array:
 	var out: Array = []
-	for n in ["kit", "body", "combat", "cave", "camp"]:
+	for n in ["kit", "body", "combat", "cave", "camp", "encounters"]:
 		if on(n):
 			out.append_array(get(n).lamps())
 	return out

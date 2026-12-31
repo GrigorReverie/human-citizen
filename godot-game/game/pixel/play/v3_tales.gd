@@ -169,6 +169,8 @@ func _one(c: String, pr: Dictionary) -> bool:
 	match c:
 		"met":
 			return bool(pr.get("met", false))
+		"rover":
+			return play.get("encounters") != null and play.encounters.rover_near()
 		"night":
 			return story.main.hour >= 21.5 or story.main.hour < 5.5
 		"storm":
@@ -273,6 +275,8 @@ func ops_of(list: Array) -> Array:
 				out.append([o[0], int(p[0])])
 			"clue", "scour":
 				out.append([o[0], p[0]])
+			"ev":                                     # what happens out on the road (V3Encounters.event)
+				out.append(["ev"] + Array(p))
 			_:
 				push_error("tales: no effect called " + String(o[0]))
 	return out

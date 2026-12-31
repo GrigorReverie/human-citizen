@@ -573,13 +573,13 @@ func _fx_tick() -> void:
 		if kind == "":
 			continue
 		if not _fx.has(id):
-			_fx[id] = _puffs(kind)
+			_fx[id] = puffs(kind)
 			main.add_child(_fx[id])
 			_fx[id].global_position = _spot3(by[id]) + Vector3(0.12, -0.1, 0.12)
 		_fx[id].visible = show or by[id].get("out", false)
 
 
-func _puffs(kind: String) -> CPUParticles3D:
+static func puffs(kind: String) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var q := QuadMesh.new()
 	var m := StandardMaterial3D.new()

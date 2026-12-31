@@ -3,6 +3,7 @@ extends SceneTree
 ## place moves, its plan changes or the land is baked again:
 ## godot --headless --path . -s res://tools/bake_roads.gd
 ## Where a road climbs too hard it also eases the land under it (wide_h.bin), so bake the land first, then the roads.
+## Then tools/bake_valley_road.gd (Halden's own stretch over the ridge is put back in front) and tools/bake_grass.gd.
 ## A new road: a line in WANT. "w": the west end of a place's street, "e": its east end; or a point of the land.
 const WANT := [
 	["w_dunecamp", "e", "w_mill", "w"],

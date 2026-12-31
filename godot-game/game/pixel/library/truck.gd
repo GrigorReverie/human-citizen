@@ -2,18 +2,26 @@ class_name Truck
 extends Node3D
 ## A work truck, standing somewhere in the world or driven along a road (Traffic). Its pictures ride in a small pack of their own (OutfitPack "truck_<id>"),
 ## fetched when he comes near; until they are here nothing is drawn, but it already stands in the way.
-## A new truck: a line in blender/trucks/trucks.js TRUCKS, one here, one run of bake.js and pack.py.
+## A new truck or pickup: a line in blender/trucks/trucks.js (TRUCKS, PICKUPS), one in KINDS, one run of bake.js and pack.py.
 
 const KINDS := {
 	"logger": {"name": "Log hauler", "for": ["timber"]},
 	"tanker": {"name": "Water tanker", "for": ["farm", "water"]},
 	"crane": {"name": "Crane truck", "for": ["quarry", "mining", "salvage", "industry"]},
 	"trader": {"name": "Covered trader", "for": ["trade", "saltworks", "outpost", "herding"]},
+	# small ones (12-31, Grigor: "smarter pickup type of vehicles going about"): two axles, one person's living in the back
+	"p_crates": {"name": "Pickup with crates", "for": [], "body": "pickup"},
+	"p_drums": {"name": "Water pickup", "for": [], "body": "pickup"},
+	"p_wool": {"name": "Herder's pickup", "for": [], "body": "pickup"},
+	"p_tools": {"name": "Mender's pickup", "for": [], "body": "pickup"},
+}
+## what a kind stands on: axles along her (front first), half the track, wheel radius, nose and half width from her middle,
+## what throws the shadow ([from, to, half width, foot] boxes), her height
+const BODY := {
+	"truck": {"axles": [2.55, -1.2, -3.0], "track": 1.42, "wr": 0.55, "half": Vector2(4.35, 1.7), "shape": [[-4.1, 3.7, 1.45, 0.0], [1.3, 3.1, 1.24, 1.0], [-4.1, 0.8, 1.42, 0.85]], "top": 3.4, "shade": Vector2(10.0, 4.6)},
+	"pickup": {"axles": [1.5, -1.5], "track": 0.78, "wr": 0.42, "half": Vector2(2.5, 1.05), "shape": [[-2.3, 2.3, 0.88, 0.3], [-0.55, 1.4, 0.8, 1.0], [-2.3, -0.7, 0.8, 0.55]], "top": 1.95, "shade": Vector2(6.0, 3.0)},
 }
 const SIZE := Vector2(8.6, 3.5)      # along, across
-const SHAPE := [[-4.1, 3.7, 1.45, 0.0], [1.3, 3.1, 1.24, 1.0], [-4.1, 0.8, 1.42, 0.85]]
-const TOP := 3.4
-const AXLES := [2.55, 2.55, -1.2, -1.2, -3.0, -3.0]
 
 var main
 var id := "logger"
@@ -22,11 +30,12 @@ var sprite: TruckSprite
 var _shadow: BodyShadow
 var _t := 0.0
 # on the road: what the dust off her tyres asks of whatever rolls (rover_spray.gd), and her own way of moving
-const AXLE_F := 2.55
-const AXLE_M := -1.2
-const AXLE_R := -3.0
-const TRACK := 1.42
-const WR := 0.55
+var body: Dictionary = BODY["truck"]
+var AXLE_F := 2.55
+var AXLE_M := -1.2
+var AXLE_R := -3.0
+var TRACK := 1.42
+var WR := 0.55
 var driven := false
 var speed := 0.0
 var _spray: MultiMeshInstance3D
@@ -41,6 +50,10 @@ static func fits(purpose: String) -> String:
 		if purpose in KINDS[k]["for"]:
 			return k
 	return "trader"
+
+
+static func body_of(kind: String) -> Dictionary:
+	return BODY[KINDS[kind].get("body", "truck")]
 
 
 ## what stands in the way: small squares along her, since the land only knows upright boxes
@@ -59,6 +72,12 @@ func setup(m, what: String, at: Vector2, h: float) -> void:
 	main = m
 	id = what
 	heading = h
+	body = body_of(what)
+	AXLE_F = body["axles"][0]
+	AXLE_M = body["axles"][1] if body["axles"].size() > 2 else 0.0
+	AXLE_R = body["axles"][-1]
+	TRACK = body["track"]
+	WR = body["wr"]
 	name = "Truck_" + what
 	position = Vector3(at.x, m.ground.height_at(at.x, at.y), at.y)
 
@@ -79,7 +98,7 @@ func hard_at(_p: Vector3, k: Color) -> float:
 func blocks(p: Vector3) -> bool:
 	var d := Vector2(p.x - position.x, p.z - position.z)
 	var f := Vector2(cos(heading), -sin(heading))
-	return absf(d.dot(f)) < 4.35 and absf(d.dot(Vector2(-f.y, f.x))) < 1.7
+	return absf(d.dot(f)) < (body["half"] as Vector2).x and absf(d.dot(Vector2(-f.y, f.x))) < (body["half"] as Vector2).y
 
 
 func drive(at: Vector2, h: float, v: float, steer: float, dt: float) -> void:
@@ -89,11 +108,8 @@ func drive(at: Vector2, h: float, v: float, steer: float, dt: float) -> void:
 	if sprite == null:
 		return
 	var b := Basis(Vector3.UP, h)
-	var y := PackedFloat32Array()
-	for k in 6:
-		var p := position + b * Vector3(AXLES[k], 0, -TRACK if k % 2 == 0 else TRACK)
-		y.append(main.ground.height_at(p.x, p.z) - position.y)
-	var want := [(y[0] + y[1] + y[4] + y[5]) * 0.25, atan2((y[0] + y[1]) * 0.5 - (y[4] + y[5]) * 0.5, 5.55), atan2((y[0] + y[2] + y[4] - y[1] - y[3] - y[5]) / 3.0, 2.84)]
+	var y := _wheels(h)
+	var want := _lean(y)
 	if _y.is_empty():
 		_y = want
 	for i in 3:
@@ -110,7 +126,7 @@ func drive(at: Vector2, h: float, v: float, steer: float, dt: float) -> void:
 	sprite.lamps = main.night
 	sprite.pose()
 	_t -= dt
-	_shadow.step(h, TOP, func(bb, run): return BodyShadow.boxes(position, SHAPE, bb, run))
+	_shadow.step(h, body["top"], func(bb, run): return BodyShadow.boxes(position, body["shape"], bb, run))
 	_spray.step(dt, v * 0.8, false, 0.0, [Vector3.ZERO, Vector3.ZERO], 0.0, 0.0)
 	var tm = main.get("trail")
 	if tm != null and v > 0.2:
@@ -139,23 +155,43 @@ func _process(delta: float) -> void:
 	_t = 0.25
 	sprite.lamps = 0.0
 	sprite.pose()
-	_shadow.step(heading, TOP, func(b, run): return BodyShadow.boxes(position, SHAPE, b, run))
+	_shadow.step(heading, body["top"], func(b, run): return BodyShadow.boxes(position, body["shape"], b, run))
 
 
 func _show() -> void:
-	sprite = TruckSprite.new(id)
+	sprite = TruckSprite.new(id, body)
 	sprite.pieces = main.pieces
 	add_child(sprite)
 	sprite.global_position = position
 	sprite.heading = heading
-	var b := Basis(Vector3.UP, heading)
-	var y := PackedFloat32Array()
-	for k in 6:
-		var p := position + b * Vector3(TruckSprite.AXLES[k / 2], 0, -TruckSprite.WHEEL_AT if k % 2 == 0 else TruckSprite.WHEEL_AT)
-		y.append(main.ground.height_at(p.x, p.z) - position.y)
-	sprite.wheel_y = y
-	sprite.pitch = atan2((y[0] + y[1]) * 0.5 - (y[4] + y[5]) * 0.5, 5.55)
-	sprite.roll = atan2((y[0] + y[2] + y[4] - y[1] - y[3] - y[5]) / 3.0, 2.84)
-	sprite.bob = (y[0] + y[1] + y[4] + y[5]) * 0.25
-	_shadow = BodyShadow.new(main, self, Vector2(10.0, 4.6))
+	sprite.wheel_y = _wheels(heading)
+	var l := _lean(sprite.wheel_y)
+	sprite.bob = l[0]
+	sprite.pitch = l[1]
+	sprite.roll = l[2]
+	_shadow = BodyShadow.new(main, self, body["shade"])
 	_t = 0.0
+
+
+## how far the ground under each wheel is off the ground under her middle: front left, front right, and so on back
+func _wheels(h: float) -> PackedFloat32Array:
+	var b := Basis(Vector3.UP, h)
+	var y := PackedFloat32Array()
+	for x in body["axles"]:
+		for s in [-1.0, 1.0]:
+			var p := position + b * Vector3(x, 0, s * TRACK)
+			y.append(main.ground.height_at(p.x, p.z) - position.y)
+	return y
+
+
+## [how high her middle rides, nose up or down, leaning]
+func _lean(y: PackedFloat32Array) -> Array:
+	var n := y.size()
+	var left := 0.0
+	var right := 0.0
+	for i in n:
+		if i % 2 == 0:
+			left += y[i]
+		else:
+			right += y[i]
+	return [(y[0] + y[1] + y[n - 2] + y[n - 1]) * 0.25, atan2((y[0] + y[1]) * 0.5 - (y[n - 2] + y[n - 1]) * 0.5, AXLE_F - AXLE_R), atan2((left - right) / (n * 0.5), TRACK * 2.0)]

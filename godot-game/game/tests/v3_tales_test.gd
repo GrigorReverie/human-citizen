@@ -97,7 +97,7 @@ func scripts() -> void:
 			lines[l] = t
 	for p in main.play.people.people:
 		if p.has("pass"):
-			for l in p["pass"] + [p["seen"]] + TalkKits.WORK[PlaceFolk.person(p["id"])["kit"]["key"]].values():
+			for l in p["pass"] + [p["seen"]] + road(p["id"]):
 				if lines.has(l):
 					ok(false, "%s's greeting is someone's line: %s" % [p["id"], l])
 				lines[l] = p["id"]
@@ -110,13 +110,20 @@ func scripts() -> void:
 	print("  %d different lines, %d words" % [lines.size(), words])
 	for p in main.play.people.people:
 		if p["id"] != "ruk":
-			ok(all.has(p["id"]) and all.has(p["id"] + "_news") and (p.has("pass") or V3FolkMore.PASS.has(p["id"])) and not V3TalkWindow.face_of(p["id"]).is_empty(), "%s, %s: own page, news, greeting, portrait" % [p["name"], p["role"]])
+			ok(all.has(p["id"]) and (all.has(p["id"] + "_news") or not RoadKits.kit(p["id"]).is_empty()) and (p.has("pass") or V3FolkMore.PASS.has(p["id"])) and not V3TalkWindow.face_of(p["id"]).is_empty(), "%s, %s: own page, news, greeting, portrait" % [p["name"], p["role"]])
 	var names: Array = main.play.people.people.map(func(p): return p["name"])
 	var uniq := {}
 	for n in names:
 		uniq[n] = true
 	ok(uniq.size() == names.size(), "%d people, no two with one name" % names.size())
 	ok(V3People.INDOOR.values().all(func(l): return l.all(func(d): return V3FolkMore.PASS.has(d[0]))) and V3Townsfolk_ok(), "their clothes go with their names")
+
+## what else somebody says who is not at home in Halden: their words about work, or out on the road what they call after him
+func road(id: String) -> Array:
+	var k := RoadKits.kit(id)
+	if k.is_empty():
+		return TalkKits.WORK[PlaceFolk.person(id)["kit"]["key"]].values()
+	return k.get("done", []) + ([k["by"], k["held"]] if k.has("by") else [])
 
 func V3Townsfolk_ok() -> bool:
 	var t = load("res://pixel/townsfolk.gd")
@@ -163,7 +170,7 @@ func led(v: Dictionary, id: String) -> void:
 	for it in v["items"]:
 		var words := String(it[2])
 		for r in (V3Tales.all()[id]["r"] as Array):
-			if r.get("t", "") == words and r.has("lead") and st.tales.has(id) and String(st.at["node"]).split(":")[0] in ["hub", "back", "mute"]:
+			if (r.get("t", "") == words or words in r.get("w", [])) and r.has("lead") and st.tales.has(id) and String(st.at["node"]).split(":")[0] in ["hub", "back", "mute"]:
 				leads_seen[r["lead"]] = true
 				if not String(r["lead"]) in String(v["line"]):
 					ok(false, "%s: '%s' and nothing led up to it (%s)" % [id, words, v["line"]])
@@ -260,6 +267,8 @@ func _process(_d):
 	for id in PlaceFolk.world():              # the people of generated places are held to the same rules
 		for e in PlaceFolk.world()[id]:
 			main.folk.arrive(e)
+	for k in RoadKits.KITS:                    # and so are the ones out on the road
+		main.folk.stranger(RoadKits.person(k), Vector2(70, -30), Vector2(0, 1), Vector2(70, -30))
 	scripts()
 	kesh_says()
 	if OS.get_cmdline_user_args().has("read"):
@@ -291,6 +300,13 @@ func _process(_d):
 			main.play.jobs.kesh["state"] = ["lost", "wait", "town", "fire", "fire"][rng.randi() % 5]
 			if rng.randf() < 0.3:
 				main.play.kit.pack.add("sample", 1)
+			for it in ["water", "coolant", "battery", "fuse", "seal", "clamp", "meal"]:
+				if rng.randf() < 0.3:
+					main.play.kit.pack.add(it, 1)
+			for k in RoadKits.KITS:
+				st.f[k["id"] + "_n"] = rng.randi_range(1, 3)
+				st.f[k["id"] + "_st"] = ["broke", "broke", "broke", "ok"][rng.randi() % 4]
+			main.play.encounters.cur = {"id": "", "st": "", "at": Vector2(main.rover.global_position.x, main.rover.global_position.z)} if day % 2 == 0 else {}
 			for id in ids:
 				if rng.randf() < 0.75:
 					talks += 1
@@ -298,6 +314,7 @@ func _process(_d):
 						bad += 1
 			if main.play.jobs.kesh.is_empty():
 				main.play.jobs._make_kesh(Vector2(70, -26))
+	main.play.encounters.cur = {}
 	ok(bad == 0, "%d talks over many days, every one ends (%d bad, %d ms)" % [talks, bad, Time.get_ticks_msec() - t0])
 	var missed: Array = V3Tales.all().keys().filter(func(n): return "_" in n and not String(n).ends_with("_news") and not reached.has(n))
 	for n in missed:                       # the rare ones by hand, so every step has been on the sheet
@@ -316,6 +333,10 @@ func _process(_d):
 	for id in V3Tales.all():
 		all_leads += (V3Tales.all()[id]["r"] as Array).filter(func(q): return q.has("lead")).size()
 	ok(shots or leads_seen.size() == all_leads, "%d of %d lines that bring a reply up were said, each with its reply" % [leads_seen.size(), all_leads])
+	for id in V3Tales.all():
+		for q in V3Tales.all()[id]["r"]:
+			if q.has("lead") and not leads_seen.has(q["lead"]):
+				print("  never said: %s: %s [%s]" % [id, q["lead"], q["if"]])
 	if OS.get_cmdline_user_args().has("hints"):
 		for h in hints:
 			print("  HINT ", h, " ", hints[h])

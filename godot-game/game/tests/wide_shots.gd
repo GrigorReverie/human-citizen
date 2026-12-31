@@ -39,6 +39,17 @@ func _initialize():
 		var cm: Vector2 = WideMap.PLACES[e[1]]["at"]
 		SHOTS.append([e[0], {"t": "14", "at": "%f,%f" % [cm.x - 2.0, cm.y + 4.0], "zoom": "30"}])
 	# the roads and who drives them
+	SHOTS.append(["hal_gate", {"t": "10", "at": "172,-9", "zoom": "42", "truck_p_crates": "166,-14", "truck_trader2": "190,-18"}])
+	SHOTS.append(["hal_street", {"t": "16", "at": "128,-8", "zoom": "42", "truck_trader2": "115,-14", "truck_p_tools": "150,-18"}])
+	SHOTS.append(["hal_night", {"t": "21.5", "at": "172,-9", "zoom": "42", "truck_p_tools": "166,-14"}])
+	SHOTS.append(["hal_ridge", {"t": "15", "at": "360,-268", "zoom": "70", "truck_p_crates": "360,-278"}])
+	SHOTS.append(["hal_ridge2", {"t": "9", "at": "486,-573", "zoom": "70", "truck_tanker2": "486,-583"}])
+	SHOTS.append(["hal_blob", {"t": "14", "at": "378,-262", "zoom": "34"}])
+	SHOTS.append(["enc_steam", {"t": "11", "at": "597,-679", "zoom": "18", "enc": "huck", "enc_at": "603,-682"}])
+	for e in [["enc_huck", "huck", 603, -682, "11"], ["enc_dov", "dov", 298, -104, "16"], ["enc_tarek", "tarek", 2246, -1355, "9"], ["enc_calla", "calla", 543, -1197, "21.5"]]:
+		SHOTS.append([e[0], {"t": e[4], "at": "%d,%d" % [e[2] + 1, e[3] + 5], "zoom": "32", "enc": e[1], "enc_at": "%d,%d" % [e[2], e[3]]}])
+	for e in [["enc_lark", "lark", "10"], ["enc_mirel", "mirel", "15"], ["enc_anouk", "anouk", "12"], ["enc_wes", "wes", "16"], ["enc_bettan", "bettan", "20.8"]]:
+		SHOTS.append([e[0], {"t": e[2], "at": "700,-885", "zoom": "26", "enc": e[1], "enc_at": "700,-900"}])
 	SHOTS.append(["road_dune", {"t": "9.5", "at": "1912,-2222", "zoom": "42", "truck_logger": "628"}])
 	SHOTS.append(["road_wood", {"t": "14", "at": "2783,-834", "zoom": "48", "truck_logger": "2387"}])
 	SHOTS.append(["road_salt", {"t": "16.5", "at": "-5066,1662", "zoom": "42", "truck_trader": "587"}])

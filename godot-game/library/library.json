@@ -9205,6 +9205,74 @@
 "walk_in": false,
 "file": "../library/trucks/logger.png"
 },
+"truck_p_crates": {
+"name": "Pickup with crates",
+"kit": "trucks",
+"kind": "vehicle",
+"biomes": [
+"desert"
+],
+"tech": "frontier",
+"uses": [
+"carrying goods"
+],
+"wear": "worn",
+"wide_m": 4.8,
+"tall_m": 1.95,
+"walk_in": false,
+"file": "../library/trucks/p_crates.png"
+},
+"truck_p_drums": {
+"name": "Water pickup",
+"kit": "trucks",
+"kind": "vehicle",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"selling water"
+],
+"wear": "worn",
+"wide_m": 4.8,
+"tall_m": 1.95,
+"walk_in": false,
+"file": "../library/trucks/p_drums.png"
+},
+"truck_p_tools": {
+"name": "Mender's pickup",
+"kit": "trucks",
+"kind": "vehicle",
+"biomes": [
+"desert"
+],
+"tech": "frontier",
+"uses": [
+"repairs"
+],
+"wear": "worn",
+"wide_m": 4.8,
+"tall_m": 1.95,
+"walk_in": false,
+"file": "../library/trucks/p_tools.png"
+},
+"truck_p_wool": {
+"name": "Herder's pickup",
+"kit": "trucks",
+"kind": "vehicle",
+"biomes": [
+"fell"
+],
+"tech": "frontier",
+"uses": [
+"herding"
+],
+"wear": "worn",
+"wide_m": 4.8,
+"tall_m": 1.95,
+"walk_in": false,
+"file": "../library/trucks/p_wool.png"
+},
 "truck_tanker": {
 "name": "Water tanker",
 "kit": "trucks",
@@ -10637,6 +10705,10 @@
 "items": [
 "truck_crane",
 "truck_logger",
+"truck_p_crates",
+"truck_p_drums",
+"truck_p_tools",
+"truck_p_wool",
 "truck_tanker",
 "truck_trader"
 ]
@@ -11155,9 +11227,19 @@
 "state": "ready",
 "from": "v3",
 "name": "Traffic",
-"does": "Who drives where. Each truck goes round its places all the time and is only drawn when you are near",
+"does": "Who drives where. Each truck and pickup goes round its places all the time and is only drawn when you are near. They slow for people, pass what is slower and go round what stands in the way",
 "todo": "",
 "files": "pixel/library/traffic.gd"
+},
+{
+"id": "encounters",
+"shelf": "People",
+"state": "ready",
+"from": "v3",
+"name": "Meetings on the way",
+"does": "Somebody ahead on the road or in the open: a driver who has broken down, or a walker with a camp. A new one is one written person, nothing else",
+"todo": "",
+"files": "pixel/play/v3_encounters.gd pixel/library/road_kits.gd"
 },
 {
 "id": "seats",
@@ -11627,7 +11709,21 @@
 "bodyshadow",
 "paint"
 ],
-"note": "Four so far, driving between the five generated places"
+"note": "Four big ones, nine rounds between Halden and the five generated places"
+},
+{
+"id": "pickup",
+"name": "Pickup",
+"modules": [
+"truckkit",
+"followroad",
+"traffic",
+"drive",
+"bodyshadow",
+"paint",
+"encounters"
+],
+"note": "Four small ones, each with a driver of their own who can break down and be helped"
 },
 {
 "id": "mule",

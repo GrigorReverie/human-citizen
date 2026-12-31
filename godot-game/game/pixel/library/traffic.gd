@@ -1,40 +1,71 @@
 class_name Traffic
 extends Node
-## Who drives the roads of the wide land: each truck goes round its own circuit of places (FollowRoad) whether anyone sees it
-## or not, and is only made, drawn and heard while he is near. They keep right, halt in every town and wait for whoever
-## stands in the way.
+## Who drives the roads of the wide land: each truck and pickup goes round its own circuit of places (FollowRoad) whether
+## anyone sees it or not, and is only made, drawn and heard while he is near. They keep right, halt in every town, slow for
+## people, wait for whoever steps in the way and go round what stays there. Pickups are quicker and pass a slow truck when the
+## other lane is empty. Who sits in them, and what happens when one breaks down: V3Encounters.
 
-## truck, the places it calls at, where on its round it starts (0..1)
+## key, kind (Truck.KINDS), the places it calls at, where on its round it starts (0..1)
 const ROUNDS := [
-	["logger", ["w_dunecamp", "w_mill"], 0.05],
-	["trader", ["w_saltworks", "w_dunecamp", "w_mill", "w_shoulder"], 0.30],
-	["tanker", ["w_saltworks", "w_dunecamp"], 0.62],
-	["crane", ["w_steps", "w_saltworks", "w_dunecamp"], 0.55],
+	["logger", "logger", ["w_dunecamp", "w_mill"], 0.05],
+	["trader", "trader", ["w_saltworks", "w_dunecamp", "w_mill", "w_shoulder"], 0.30],
+	["tanker", "tanker", ["w_saltworks", "w_dunecamp"], 0.62],
+	["crane", "crane", ["w_steps", "w_saltworks", "w_dunecamp"], 0.55],
+	["trader2", "trader", ["halden", "w_dunecamp"], 0.02],
+	["logger2", "logger", ["w_mill", "w_dunecamp", "halden"], 0.42],
+	["tanker2", "tanker", ["halden", "w_saltworks"], 0.86],
+	["crane2", "crane", ["w_mill", "w_shoulder"], 0.20],
+	["trader3", "trader", ["w_steps", "w_saltworks"], 0.10],
+	["p_crates", "p_crates", ["halden", "w_dunecamp"], 0.30],
+	["p_drums", "p_drums", ["w_saltworks", "halden"], 0.40],
+	["p_wool", "p_wool", ["w_shoulder", "w_mill", "w_dunecamp", "halden"], 0.90],
+	["p_tools", "p_tools", ["halden", "w_dunecamp", "w_mill"], 0.66],
+	["p_crates2", "p_crates", ["w_steps", "w_saltworks"], 0.70],
+	["p_drums2", "p_drums", ["w_dunecamp", "halden"], 0.95],
+	["p_wool2", "p_wool", ["w_mill", "w_shoulder"], 0.75],
+	["p_tools2", "p_tools", ["w_dunecamp", "w_saltworks"], 0.25],
 ]
-const NOSE := 4.4
+## Halden was drawn by hand: in by the east gate, down the street, round the town's sign, and a halt on the way out, well off the street
+const HALDEN := {"e": Vector2(178, -15.7), "w": Vector2(56, -15.5), "gate": Vector2(184, -16.4), "halt": Vector2(138, -14), "kerb": 3.0, "at": Vector2(0, 0), "road": -15.5}
 
 var main
 var roads: Roads
-var rounds: Array = []                # {id, way: FollowRoad, truck: Truck or null, honk}
+var rounds: Array = []                # {id, kind, way: FollowRoad, truck: Truck or null, honk, broken}
+var _halden := {}
 
 
 func setup(m, r: Roads) -> void:
 	main = m
 	name = "Traffic"
 	roads = r
+	_halden = HALDEN.duplicate()
+	var t := PackedVector2Array([Vector2(53, -17)])
+	for a in [70.0, 45.0, 20.0, 0.0]:                       # left off the street
+		t.append(Vector2(52.7, -10.8) + Vector2(-cos(deg_to_rad(a)), -sin(deg_to_rad(a))) * 6.2)
+	for a in range(0, 271, 20):                             # and right, all the way round the sign
+		t.append(Vector2(40.2, -8.9) + Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))) * 6.3)
+	t.append_array([Vector2(41, -15.2), Vector2(47, -14.8)])
+	_halden["turn"] = t
 	for e in ROUNDS:
-		var way := FollowRoad.circuit(roads, e[1], _street)
-		way.s = way.length * float(e[2])
-		if main.opts.has("truck_" + e[0]):                      # stills: link truck_logger=900 (m along its round)
-			way.s = float(main.opts["truck_" + e[0]])
-		rounds.append({"id": e[0], "way": way, "truck": null, "honk": 0.0})
-		for i in range(0, way.line.size() - 1, 3):          # the loops past the towns belong to the road too: nothing grows there
+		var way := FollowRoad.circuit(roads, e[2], _street)
+		way.s = way.length * float(e[3])
+		if Truck.KINDS[e[1]].get("body", "") == "pickup":
+			way.cruise = 15.0
+			way.pull = 2.4
+			way.grip = 2.6
+		if main.opts.has("truck_" + e[0]):                      # stills: link truck_logger=900 (m along its round) or =x,z
+			var o := String(main.opts["truck_" + e[0]])
+			way.s = way.nearest(Vector2(float(o.split(",")[0]), float(o.split(",")[1]))) if "," in o else float(o)
+		rounds.append({"id": e[0], "kind": e[1], "way": way, "truck": null, "honk": 0.0, "broken": false})
+		for i in range(0, way.line.size() - 1, 6):          # the loops past the towns belong to the road too: nothing grows there
 			if roads.off(way.line[i]) > 5.0 and not _in_town(way.line[i]):
-				roads.add(way.line[i], way.line[mini(i + 3, way.line.size() - 1)])
+				roads.add(way.line[i], way.line[mini(i + 6, way.line.size() - 1)])
 
 
 ## the two ends of a place's street, where its roads begin
 func _street(id: String) -> Dictionary:
+	if id == "halden":
+		return _halden
 	var at: Vector2 = WideMap.PLACES[id]["at"]
 	var made: Dictionary = main.land.made(id)
 	var st: Vector2 = made["street"]
@@ -42,12 +73,30 @@ func _street(id: String) -> Dictionary:
 
 
 func _in_town(p: Vector2) -> bool:
+	if ValleyMap.OUTPOST.grow(24.0).has_point(p):
+		return true
 	for e in ROUNDS:
-		for id in e[1]:
+		for id in e[2]:
 			var q := _street(id)
 			if p.x > q["w"].x - 1.0 and p.x < q["e"].x + 1.0 and absf(p.y - q["w"].y) < 6.0:
 				return true
 	return false
+
+
+## where the trucks roll through a generated place
+func on_street(p: Vector2) -> bool:
+	for id in WideLand.BUILD:
+		if WideLand.BUILD[id].has("gen") and p.distance_to(WideMap.PLACES[id]["at"]) < 120.0:
+			var q := _street(id)
+			return p.x > q["w"].x - 1.0 and p.x < q["e"].x + 1.0 and absf(p.y - q["w"].y) < 3.7
+	return false
+
+
+func round_of(id: String) -> Dictionary:
+	for r in rounds:
+		if r["id"] == id:
+			return r
+	return {}
 
 
 func stream(focus: Vector2, reach: float, dt: float) -> void:
@@ -55,75 +104,200 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		var way: FollowRoad = r["way"]
 		var d := way.at().distance_to(focus)
 		if r["truck"] == null and d < reach + 160.0:
-			var t := Truck.new()
-			t.setup(main, r["id"], way.at(), way.heading())
-			t.start()
-			main.add_child(t)
-			r["truck"] = t
+			for n in 6:                                     # two that met while nobody looked don't come up inside each other
+				if not rounds.any(func(o): return o != r and o["truck"] != null and o["way"].place().distance_to(way.place()) < 14.0):
+					break
+				way.s = fposmod(way.s - 16.0, way.length)
+			show(r)
 		elif r["truck"] != null and d > reach + 320.0:
 			r["truck"].queue_free()
 			r["truck"] = null
-		way.step(dt, room(r) if r["truck"] != null else 999.0)
-		if r["truck"] != null:
-			r["truck"].drive(way.at(), way.heading(), way.speed, atan(way.bend() * 5.5), dt)
-			r["honk"] = maxf(0.0, r["honk"] - dt)
-			if way.held > 4.0 and r["honk"] <= 0.0:
-				r["honk"] = 14.0
-				if main.play != null and main.play.sound != null and main.play.sound.life != null and d < 90.0:
-					main.play.sound.life.one("rover_horn", r["truck"].position, 0.7)
+		if r["broken"]:
+			_put(r, dt)
+			continue
+		if r["truck"] == null:
+			way.aim = 0.0
+			way.step(dt)
+			continue
+		var who := _who(r)
+		_steer(r, who)
+		if way.held > 7.0 and _clear_behind(r, who):
+			way.back = 5.0
+		way.step(dt, _room(r, who, way.off()), _care(r, who))
+		_put(r, dt)
+		r["honk"] = maxf(0.0, r["honk"] - dt)
+		if r["honk"] <= 0.0 and (way.held > 1.6 or (way.aim != 0.0 and _round_him(r))):
+			r["honk"] = 14.0
+			honk(r)
+			if main.play != null and main.play.get("encounters") != null:
+				main.play.encounters.held_up(r)
 
 
-## metres before this truck's nose until something stands in its way
-func room(r: Dictionary) -> float:
+func _clear_behind(r: Dictionary, who: Array) -> bool:
 	var way: FollowRoad = r["way"]
-	var p := way.at()
+	var f := Vector2(cos(way.facing()), -sin(way.facing()))
+	var half := _half(r)
+	return not who.any(func(o):
+		var v: Vector2 = o[0] - way.place()
+		return v.dot(f) < 0.0 and v.dot(f) > -half.x - 9.0 and absf(v.dot(f.orthogonal())) < half.y + float(o[1]) + 0.4)
+
+
+## it is him they have to go round
+func _round_him(r: Dictionary) -> bool:
+	var c: Vector3 = main.captain.global_position
+	return main.captain.visible and r["way"].place().distance_to(Vector2(c.x, c.z)) < 13.0 and _in_way(r, [Vector2(c.x, c.z), 0.5, Vector2.ZERO], 0.0, 0.0) < 13.0
+
+
+func show(r: Dictionary) -> void:
+	var way: FollowRoad = r["way"]
+	var t := Truck.new()
+	t.setup(main, r["kind"], way.place(), way.facing())
+	t.start()
+	main.add_child(t)
+	r["truck"] = t
+
+
+func _put(r: Dictionary, dt: float) -> void:
+	var way: FollowRoad = r["way"]
+	if r["truck"] != null:
+		r["truck"].drive(way.place(), way.facing(), 0.0 if r["broken"] else way.speed, 0.0 if r["broken"] else atan(way.bend() * 5.5 + way._side_v * 0.12), dt)
+
+
+func honk(r: Dictionary) -> void:
+	if r["truck"] == null or main.play == null or main.play.sound == null or main.play.sound.life == null:
+		return
+	if r["truck"].position.distance_to(main.captain.global_position) < 90.0:
+		main.play.sound.life.one("rover_horn", r["truck"].position, 0.7)
+
+
+# ------------------------------------------------------------------ what a driver sees
+## round what stays in the lane, and past what is slower, when the other lane is empty far enough
+func _steer(r: Dictionary, who: Array) -> void:
+	var way: FollowRoad = r["way"]
+	var half := _half(r)
+	if way.aim != 0.0:                            # back in as soon as there is room beside and ahead
+		var ahead := _room(r, who, 0.0, -half.x - 5.0)
+		if ahead > 16.0 + way.speed:
+			way.aim = 0.0
+		return
+	var free := _room(r, who, 0.0)
+	if free > 30.0 + way.speed or absf(way.bend(20.0)) > 0.03:
+		return
+	var slow := INF                                # how fast the thing in the way goes along the road itself
 	var h := way.heading()
 	var f := Vector2(cos(h), -sin(h))
+	for o in who:
+		if _in_way(r, o, 0.0, 0.0) < free + 1.0:
+			slow = minf(slow, maxf(0.0, (o[2] as Vector2).dot(f)))
+	var quick := way.cruise > 12.0
+	if slow > (way.cruise - 3.0 if quick else 0.3) or (slow <= 0.3 and way.held < 2.5 and free < 4.0 and way.speed < 0.5):
+		return
+	for a in [-1.0, -1.7, -2.4, -3.0]:
+		if _room(r, who, a, -half.x - 2.0, true) > (45.0 if slow < 0.5 else 110.0):
+			way.aim = a
+			return
+
+
+## metres before its nose until something stands in its way, at `off` metres from its lane
+func room(r: Dictionary) -> float:
+	return _room(r, _who(r), r["way"].off())
+
+
+func _room(r: Dictionary, who: Array, off: float, from := 0.0, far := false) -> float:
 	var best := 999.0
-	for o in _who(r):
-		var v: Vector2 = o[0] - p
-		var along := v.dot(f)
-		if along < NOSE * 0.5 or along > 45.0:
-			continue
-		# (measured from the road ahead, not from straight ahead: what stands beside a bend is not in the way)
-		var q := way.at(way.s + along)
-		if minf(q.distance_to(o[0]), absf(v.dot(Vector2(-f.y, f.x))) if along < 7.0 else 99.0) < 1.6 + float(o[1]):
-			best = minf(best, along - NOSE - float(o[1]))
+	for o in who:
+		best = minf(best, _in_way(r, o, off, from, far))
 	return maxf(best, 0.0)
 
 
-## everyone and everything that moves near it: [where, half its width]
+func _in_way(r: Dictionary, o: Array, off: float, from: float, far := false) -> float:
+	var way: FollowRoad = r["way"]
+	var half := _half(r)
+	var p := way.at()
+	var v: Vector2 = o[0] - p
+	if v.length_squared() > (160.0 * 160.0 if far else 60.0 * 60.0):
+		return 999.0
+	var h := way.heading()
+	var f := Vector2(cos(h), -sin(h))
+	var along := v.dot(f)
+	if along < (from if from < 0.0 else half.x * 0.5):
+		return 999.0
+	# (measured from the road ahead, not from straight ahead: what stands beside a bend is not in the way)
+	var s := along
+	for n in 2:
+		var h1 := _dir(way, s)
+		s += (o[0] - way.at(way.s + s)).dot(h1)
+	var d1 := _dir(way, s)
+	var lat: float = (o[0] - way.at(way.s + s)).dot(Vector2(-d1.y, d1.x))
+	if absf(lat - off) >= half.y + (0.6 if far else -0.1) + float(o[1]):
+		return 999.0
+	var gone := s - half.x - float(o[1])
+	if far:                                       # somebody coming the other way eats the road up from his side too
+		var to := -(o[2] as Vector2).dot(d1)
+		if to > 1.0:
+			gone *= 11.0 / (11.0 + to)
+	return gone
+
+
+func _dir(way: FollowRoad, ahead: float) -> Vector2:
+	return (way.at(way.s + ahead + 2.0) - way.at(way.s + ahead - 2.0)).normalized()
+
+
+func _half(r: Dictionary) -> Vector2:
+	return Truck.body_of(r["kind"])["half"]
+
+
+## slowly past people on foot beside the road
+func _care(r: Dictionary, who: Array) -> float:
+	var way: FollowRoad = r["way"]
+	for o in who:
+		if float(o[1]) == 0.5 and _in_way(r, [o[0], 2.0, o[2]], way.off(), 0.0) < 10.0:
+			return 3.4
+	return 99.0
+
+
+## everyone and everything that moves near it: [where, half its width, how it moves]
 func _who(r: Dictionary) -> Array:
 	var out := []
+	var near: Vector2 = r["way"].at()
 	var c: Vector3 = main.captain.global_position
-	out.append([Vector2(c.x, c.z), 0.5])
+	if main.captain.visible:
+		out.append([Vector2(c.x, c.z), 0.5, Vector2.ZERO])
 	if main.rover != null and is_instance_valid(main.rover):
+		var b := Basis(Vector3.UP, main.rover.heading)
+		var rv: Vector3 = b * Vector3(float(main.rover.get("speed")) if main.rover.get("speed") != null else 0.0, 0, 0)
 		for x in [-1.8, 0.0, 1.8]:
-			var q: Vector3 = main.rover.position + Basis(Vector3.UP, main.rover.heading) * Vector3(x, 0, 0)
-			out.append([Vector2(q.x, q.z), 1.5])
+			var q: Vector3 = main.rover.position + b * Vector3(x, 0, 0)
+			out.append([Vector2(q.x, q.z), 1.5, Vector2(rv.x, rv.z)])
 	if main._parked:
-		out.append([Vector2(main._ship_at.x, main._ship_at.z), maxf(main.sk.half.size.x, main.sk.half.size.y) * 0.5])
+		out.append([Vector2(main._ship_at.x, main._ship_at.z), maxf(main.sk.half.size.x, main.sk.half.size.y) * 0.5, Vector2.ZERO])
 	if main.play != null and main.play.crew != null:
 		for n in main.play.crew.members():
 			var nd: Node3D = main.play.crew.node_of(n)
 			if nd != null and nd.visible:
-				out.append([Vector2(nd.global_position.x, nd.global_position.z), 0.5])
+				out.append([Vector2(nd.global_position.x, nd.global_position.z), 0.5, Vector2.ZERO])
 	if main.folk != null:
 		for q in main.folk.folk:
-			out.append([q["p"], 0.5])
+			if (q["p"] as Vector2).distance_squared_to(near) < 3600.0 and not q.has("bld"):
+				out.append([q["p"], 0.5, Vector2.ZERO])
 	for o in rounds:
 		if o != r and o["truck"] != null:
-			out.append([o["way"].at(), 1.2])
+			var w: FollowRoad = o["way"]
+			var h := w.facing()
+			var f := Vector2(cos(h), -sin(h))
+			var hf := _half(o)
+			for x in [-0.72, 0.0, 0.72]:
+				out.append([w.place() + f * hf.x * x, hf.y - 0.35, Vector2.ZERO if o["broken"] or w.waiting > 0.0 else f * w.speed])
 	return out
 
 
-## what her headlights light, for the main list of glow lamps
+## what their headlights light, for the main list of glow lamps
 func lamps(night: float) -> Array:
 	var out := []
 	for r in rounds:
 		if r["truck"] != null and night > 0.1:
 			var t: Truck = r["truck"]
-			var p := t.position + Basis(Vector3.UP, t.heading) * Vector3(8.0, 0, 0)
+			var p := t.position + Basis(Vector3.UP, t.heading) * Vector3(_half(r).x + 3.6, 0, 0)
 			p.y = main.ground.height_at(p.x, p.z) + 1.1
 			out.append([p, Color(1.0, 0.80, 0.55) * night, 12.0, -1.0])
 	return out

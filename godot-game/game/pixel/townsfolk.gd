@@ -201,7 +201,9 @@ func _near_places(focus: Vector2) -> void:
 	for id in groups.keys():
 		var g: Dictionary = groups[id]
 		var d: float = (g["c"] as Vector2).distance_to(focus)
-		if d > WAKE_R * 2.0 or not main.land._up.has(id):
+		if g.has("own"):                                        # (V3Encounters lets them go)
+			g["awake"] = d < WAKE_R
+		elif d > WAKE_R * 2.0 or not main.land._up.has(id):
 			leave(id)
 		elif (d < WAKE_R) != g["awake"]:
 			g["awake"] = d < WAKE_R
@@ -226,21 +228,8 @@ func _near_places(focus: Vector2) -> void:
 func arrive(e: Dictionary) -> void:
 	var sp := PlaceFolk.spots(e, main)
 	var k: int = int(main.hour * 1.7 + float(e["face"])) % sp.size()        # not always the same corner
-	var n := Node3D.new()
-	n.name = "Folk_" + String(e["id"])
-	add_child(n)
-	var cs := CaptainSprite.new()
-	cs.ghost_on = false
-	cs.camera = main.rig.camera
-	n.add_child(cs)
-	var look: Array = LOOKS[int(e["face"]) % LOOKS.size()]
-	var names := ["look_skin", "look_hair", "look_jacket", "look_pants", "look_harness"]
-	for i in 5:
-		(cs._mat as ShaderMaterial).set_shader_parameter(names[i], Vector4(look[i].r, look[i].g, look[i].b, look[i].a))
-	if str(main.get("opts").get("folkwear", "1")) != "0":
-		cs.set_meta("folk", FolkLooks.id(e["home"], e["wear"]))
-	_stand_up(n, cs, "rounds", sp[k][0], sp[k][1])
-	var f: Dictionary = folk[-1]
+	var f := _person(e, sp[k][0], sp[k][1], "rounds")
+	var n: Node3D = f["node"]
 	f["at"] = e["place"]
 	f["rounds"] = sp
 	f["to"] = k
@@ -255,6 +244,44 @@ func arrive(e: Dictionary) -> void:
 		f["sh_door"] = _door_by(f)
 		n.visible = false
 	main.play.people.settle(e, f)
+
+
+func _person(e: Dictionary, p: Vector2, face: Vector2, role: String) -> Dictionary:
+	var n := Node3D.new()
+	n.name = "Folk_" + String(e["id"])
+	add_child(n)
+	var cs := CaptainSprite.new()
+	cs.ghost_on = false
+	cs.camera = main.rig.camera
+	n.add_child(cs)
+	var look: Array = LOOKS[int(e["face"]) % LOOKS.size()]
+	var names := ["look_skin", "look_hair", "look_jacket", "look_pants", "look_harness"]
+	for i in 5:
+		(cs._mat as ShaderMaterial).set_shader_parameter(names[i], Vector4(look[i].r, look[i].g, look[i].b, look[i].a))
+	if str(main.get("opts").get("folkwear", "1")) != "0":
+		cs.set_meta("folk", FolkLooks.id(e["home"], e["wear"]))
+	_stand_up(n, cs, role, p, face)
+	return folk[-1]
+
+
+## somebody out on the road or in the open (V3Encounters): they stand where they are put, looking `face`; in a storm or a
+## fight they go in at `door` (their cab)
+func stranger(e: Dictionary, spot: Vector2, face: Vector2, door: Vector2) -> Dictionary:
+	var id := "road:" + String(e["id"])
+	leave(id)
+	groups[id] = {"c": spot, "awake": true, "left": [], "own": true}
+	var f := _person(e, spot, face, "loiter")
+	f["at"] = id
+	f["up"] = true
+	f["door"] = door
+	f["node"].visible = true
+	main.play.people.settle(e, f)
+	return f
+
+
+func gone(who: String) -> void:
+	if groups.has("road:" + who):
+		leave("road:" + who)
 
 
 func leave(id: String) -> void:
@@ -273,6 +300,8 @@ func _abed(f: Dictionary) -> bool:
 
 
 func _door_by(f: Dictionary) -> Vector2:
+	if f.has("door"):
+		return f["door"]
 	var all: Array = main.scatter.doors if not f.has("at") else main.land._facts[f["at"]]["doors"]
 	var best := Vector2.INF
 	for d in all:
@@ -362,17 +391,24 @@ func _process(dt: float) -> void:
 				speed = _walk(f, delta, near)
 			"rounds":
 				speed = _rounds(f, delta, near)
-			"loiter", "kneel", "inside":
+			"cab":                               # back in at the wheel
+				f["wait"] -= delta
+				f["sh_v"] = 0.0
+				if f["wait"] < 0.0 and (_go(f, f["door"], WALK, delta) or f["wait"] < -7.0):
+					f["role"] = "in"
+					f["node"].visible = false
+				speed = float(f["sh_v"])
+			"loiter", "kneel", "inside", "sit":
 				f["shift"] -= delta
 				if f["shift"] <= 0.0:
 					f["shift"] = _rng.randf_range(5.0, 14.0)
 					f["face"] = f["home_face"].rotated(_rng.randf_range(-0.9, 0.9))
 		var face: Vector2 = f["face"]
-		if near and speed < 0.1 and not hiding:
+		if near and speed < 0.1 and not hiding and not (f.has("door") and f["role"] == "kneel"):
 			face = (cp - f["p"]).normalized()
 		cs.facing = cs.facing.slerp(face, clampf(delta * 6.0, 0.0, 1.0)) if cs.facing.length() > 0.5 else face
 		_blown(f)
-		var stance := 1 if f["role"] == "kneel" and not hiding or float(f.get("duck", 0.0)) > 0.0 else 0
+		var stance := 1 if f["role"] in ["kneel", "sit"] and not hiding or float(f.get("duck", 0.0)) > 0.0 else 0
 		cs.drive(delta, speed, stance)
 		var q: Vector2 = f["p"]
 		f["node"].position = Vector3(q.x, main.ground.height_at(q.x, q.y), q.y)

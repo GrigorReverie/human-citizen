@@ -24,6 +24,10 @@ static func all() -> Array:
 			for q in r["pts"]:
 				p.append(Vector2(q[0], q[1]))
 			_all.append({"a": r["a"], "b": r["b"], "pts": p})
+		for r in _all:                    # where one ends on another
+			for q in _all:
+				if q != r and (q["pts"] as PackedVector2Array).has(r["pts"][-1]):
+					r["joins"] = true
 	return _all
 
 
@@ -53,9 +57,39 @@ func off(p: Vector2) -> float:
 	return best
 
 
-## the way from one place to another along one road ([] = no road joins them)
+## the way from one place to another: along one road, or along one and then the road it runs into ([] = neither)
 func between(a: String, b: String) -> PackedVector2Array:
+	var p := _direct(a, b)
+	if not p.is_empty():
+		return p
+	for r in list:                        # a road that ends on another one instead of in a town ("halden" -> the dunes' road)
+		if not r.get("joins", false) or not r["a"] in [a, b]:
+			continue
+		var mine: PackedVector2Array = r["pts"]
+		for q in list:
+			if q == r or not (q["a"] in [a, b] or q["b"] in [a, b]):
+				continue
+			var o: PackedVector2Array = q["pts"]
+			var k := o.find(mine[-1])
+			if k < 0:
+				continue
+			var out := mine.slice(0, -1)
+			var far: String = b if r["a"] == a else a
+			var on := o.slice(k) if q["b"] == far else o.slice(0, k + 1)
+			if q["b"] != far:
+				on.reverse()
+			out.append_array(on)
+			out = RoadPlan.eased(out, mine[-1])
+			if r["a"] != a:
+				out.reverse()
+			return out
+	return PackedVector2Array()
+
+
+func _direct(a: String, b: String) -> PackedVector2Array:
 	for r in list:
+		if r.get("joins", false):
+			continue
 		if r["a"] == a and r["b"] == b:
 			return r["pts"]
 		if r["a"] == b and r["b"] == a:

@@ -38,7 +38,8 @@ KITS = {
     "mule": ["The Mule", ["mule"], "Your small ship, in parts"],
 }
 # a style: the layer that turns a plain building or item into one that belongs to a land -> [kit name, what it is for]
-TRUCKS = {"logger": ["forest", "timber hauling"], "tanker": ["desert", "water hauling"], "crane": ["desert", "salvage and mining"], "trader": ["salt", "trade"]}
+TRUCKS = {"logger": ["forest", "timber hauling"], "tanker": ["desert", "water hauling"], "crane": ["desert", "salvage and mining"], "trader": ["salt", "trade"],
+          "p_crates": ["desert", "carrying goods"], "p_drums": ["salt", "selling water"], "p_wool": ["fell", "herding"], "p_tools": ["desert", "repairs"]}
 STYLES = {
     "forest": ["In weathered timber", "Fieldstone feet, split boards, mossy shingles. Tarrow Mill is made of these"],
     "dune": ["In white plaster", "Thick walls, domes and vaults for deep sand. Duneside camp is made of these"],
@@ -56,7 +57,8 @@ LAND = "desert"      # an unlisted natural piece belongs here
 BUILDS = [
     ["outrider", "Outrider", ["drive", "turret", "lower", "mast", "seats", "paint", "camp"], "Everything she can do is a part another vehicle can carry"],
     ["burro", "Burro", ["drive", "mast", "seats", "paint"], "Could borrow the Outrider's lowering"],
-    ["truck", "Work truck", ["truckkit", "followroad", "traffic", "drive", "bodyshadow", "paint"], "Four so far, driving between the five generated places"],
+    ["truck", "Work truck", ["truckkit", "followroad", "traffic", "drive", "bodyshadow", "paint"], "Four big ones, nine rounds between Halden and the five generated places"],
+    ["pickup", "Pickup", ["truckkit", "followroad", "traffic", "drive", "bodyshadow", "paint", "encounters"], "Four small ones, each with a driver of their own who can break down and be helped"],
     ["mule", "Mule", ["flight", "shipkind", "shipsys", "shipinside", "autoland", "paint", "repair"], "Already the model for the next ship"],
     ["brask", "Brask", ["flight", "shipkind", "autoland", "paint", "repair"], "Needs its own list of ship systems"],
     ["captain", "The captain", ["walk", "body", "gear", "pack", "fight", "talk", "scan"], "About ninety moves and four outfits"],
@@ -115,8 +117,8 @@ def load():
     for t, (land, use) in TRUCKS.items():
         f = "../library/trucks/%s.png" % t
         w, h = Image.open(os.path.join(GAME, f)).size
-        items["truck_" + t] = {"name": names.get("truck_" + t, ""), "kit": "trucks", "kind": "vehicle", "biomes": [land], "tech": "frontier", "uses": [use], "wear": "worn", "wide_m": 8.2,
-                               "tall_m": 4.0, "walk_in": False, "file": f, "_a": "truck_" + t, "_r": [0, 0, w, h], "_n": [w // 2, h]}
+        items["truck_" + t] = {"name": names.get("truck_" + t, ""), "kit": "trucks", "kind": "vehicle", "biomes": [land], "tech": "frontier", "uses": [use], "wear": "worn", "wide_m": 4.8 if t[:2] == "p_" else 8.2,
+                               "tall_m": 1.95 if t[:2] == "p_" else 4.0, "walk_in": False, "file": f, "_a": "truck_" + t, "_r": [0, 0, w, h], "_n": [w // 2, h]}
         atl["truck_" + t] = f
     mods = []
     for l in open(os.path.join(HERE, "modules.txt")):

@@ -162,6 +162,22 @@ static func _round(line: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
+## where two roads meet (at `at`): the corner drawn wide enough for a long truck, the rest of the line as it was
+static func eased(line: PackedVector2Array, at: Vector2) -> PackedVector2Array:
+	var p := PackedVector2Array()
+	for q in even(line, 6.0):
+		if q.distance_to(at) > 42.0:
+			p.append(q)
+	p = even(p, 6.0)
+	for n in 20:
+		var s := p.duplicate()
+		for i in range(1, p.size() - 1):
+			var k := 0.5 * (1.0 - smoothstep(60.0, 95.0, p[i].distance_to(at)))
+			s[i] = p[i] * (1.0 - k) + (p[i - 1] + p[i + 1]) * 0.5 * k
+		p = s
+	return p
+
+
 static func even(line: PackedVector2Array, gap: float) -> PackedVector2Array:
 	var len := 0.0
 	for i in line.size() - 1:

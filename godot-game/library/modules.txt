@@ -34,7 +34,8 @@ mast | Vehicles | ready | v3 | Scanning mast | Rises while she stands, scans far
 bodyshadow | Vehicles | ready | v3 | Ground shadow | A soft patch under anything that moves, and its shadow along the sun | | pixel/library/abilities/body_shadow.gd
 truckkit | Vehicles | ready | v3 | Truck maker | A chassis, a cab, a back and the colours of a land become a truck, drawn from every side; the town generator parks the one that fits the work | | pixel/library/truck.gd pixel/library/truck_sprite.gd
 followroad | Vehicles | ready | v3 | Driving a round | Anything that goes round on a line: keeps right, slows for bends and towns, halts at its stops and waits for whoever stands in the way | | pixel/library/abilities/follow_road.gd
-traffic | Vehicles | ready | v3 | Traffic | Who drives where. Each truck goes round its places all the time and is only drawn when you are near | | pixel/library/traffic.gd
+traffic | Vehicles | ready | v3 | Traffic | Who drives where. Each truck and pickup goes round its places all the time and is only drawn when you are near. They slow for people, pass what is slower and go round what stands in the way | | pixel/library/traffic.gd
+encounters | People | ready | v3 | Meetings on the way | Somebody ahead on the road or in the open: a driver who has broken down, or a walker with a camp. A new one is one written person, nothing else | | pixel/play/v3_encounters.gd pixel/library/road_kits.gd
 seats | Vehicles | work | v3 | Seats and boarding | Everyone walks to a seat, gets in and gets out | Tied to the rovers | pixel/burro/burro_rover.gd
 paint | Vehicles | ready | v3 | Paint schemes | Swap colours on a ship or vehicle | | pixel/ship_kind.gd
 flight | Ships | ready | v3 | Flight | Hover, cruise, land and lift off from one set of numbers | | scripts/flight_core.gd pixel/valley_main.gd

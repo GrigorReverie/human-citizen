@@ -47,8 +47,10 @@ func _initialize() -> void:
 	ok(missed == 0, "no stretch missing from the picture (%d, up to %d at a time)" % [missed, most])
 	roads.show(Vector2(9000, 9000), [main.ground.mat], 110.0)
 	ok(main.ground.mat.get_shader_parameter("road_n") == 0, "open land asks about no road")
+	var looked := {}                              # each stretch once per width: most rounds share their roads
 	for r in tr.rounds:
 		var way: FollowRoad = r["way"]
+		var hf := tr._half(r)
 		var sharp := 0.0
 		var hit := []
 		for i in int(way.length / 2.0):
@@ -56,8 +58,12 @@ func _initialize() -> void:
 			sharp = maxf(sharp, absf(way.bend()))
 			var at := way.at()
 			var h := way.heading()
-			for x in [-3.6, 0.0, 3.6]:
-				for z in [-1.4, 1.4]:
+			var cell := Vector3i(roundi(at.x / 2.0), roundi(at.y / 2.0), roundi(hf.x))
+			if looked.has(cell):
+				continue
+			looked[cell] = true
+			for x in [0.8 - hf.x, 0.0, hf.x - 0.8]:
+				for z in [0.25 - hf.y, hf.y - 0.25]:
 					var q: Vector2 = at + Vector2(cos(h), -sin(h)) * x + Vector2(sin(h), cos(h)) * z
 					if main._solid_still(Vector3(q.x, main.ground.height_at(q.x, q.y), q.y)) and hit.size() < 4:
 						hit.append(q)
@@ -66,19 +72,16 @@ func _initialize() -> void:
 							if b.has_point(q) and hit.size() < 4:
 								hit.append([id, q])
 		ok(hit.is_empty(), "%s: nothing stands on its way %s" % [r["id"], hit])
-		ok(sharp < 1.0 / 6.0, "%s: no bend tighter than it can take (%.1f m)" % [r["id"], 1.0 / sharp])
+		ok(sharp < 1.0 / (6.0 if hf.x > 3.0 else 5.0), "%s: no bend tighter than it can take (%.1f m)" % [r["id"], 1.0 / sharp])
 		print("  round ", roundi(way.length), " m, ", way.stops.size(), " stops")
 	# all of them for an hour and a half, nobody near
 	var gone := {}
-	var close := INF
 	var halts := {}
 	for r in tr.rounds:
 		r["way"].s = r["way"].length * 0.3
 		gone[r["id"]] = 0.0
 		halts[r["id"]] = 0
-	tr.rounds[1]["way"].s = 100.0
-	tr.rounds[2]["way"].s = 3000.0
-	for i in 5400 * 5:
+	for i in 6600 * 5:
 		for r in tr.rounds:
 			var w0: float = r["way"].waiting
 			var s0: float = r["way"].s
@@ -106,5 +109,56 @@ func _initialize() -> void:
 	for i in 120:
 		way0.step(1.0 / 30.0, tr.room(t0))
 	ok(way0.speed > 2.0, "and drives on when he has stepped aside")
+	# a slow truck before a pickup on an empty road: she goes past, and back into her lane. Something standing half in the lane:
+	# the truck goes round it
+	for q in tr.rounds:
+		if q["truck"] != null:
+			q["truck"].free()
+			q["truck"] = null
+	main.captain.global_position = Vector3(0, 0, 40)
+	var car: Dictionary = tr.round_of("p_crates")
+	var big: Dictionary = tr.round_of("trader2")
+	for what in ["passes a slow truck", "goes round one that has broken down"]:
+		var a: Dictionary = car if what[0] == "p" else big
+		var b: Dictionary = big if what[0] == "p" else car
+		var stood: bool = b == car
+		for q in [a, b]:
+			q["way"].waiting = 0.0
+			q["way"].side = 0.0
+			q["way"].aim = 0.0
+			q["way"].speed = 9.0
+			if q["truck"] == null:
+				tr.show(q)
+		a["way"].s = 1800.0
+		var there: Vector2 = a["way"].at(1880.0)
+		var best := 0.0
+		for i in int(b["way"].length / 3.0):
+			if b["way"].at(i * 3.0).distance_to(there) < b["way"].at(best).distance_to(there):
+				best = i * 3.0
+		b["way"].s = best
+		b["broken"] = stood
+		b["way"].side = 1.6 if stood else 0.0
+		var gap := INF
+		var past := false
+		var wide := 0.0
+		for i in 60 * 30:
+			for q in [a, b]:
+				if q["broken"]:
+					continue
+				var who := tr._who(q)
+				tr._steer(q, who)
+				q["way"].step(1.0 / 30.0, tr._room(q, who, q["way"].aim), tr._care(q, who))
+			wide = minf(wide, a["way"].side)
+			var h: float = a["way"].facing()
+			var rel: Vector2 = b["way"].place() - a["way"].place()
+			var al := absf(rel.dot(Vector2(cos(h), -sin(h))))
+			var ac := absf(rel.dot(Vector2(sin(h), cos(h))))
+			if al < tr._half(a).x + tr._half(b).x - 0.3:
+				gap = minf(gap, ac - tr._half(a).y - tr._half(b).y)
+			if rel.dot(Vector2(cos(h), -sin(h))) < -20.0 and absf(a["way"].side) < 0.3:
+				past = true
+				break
+		b["broken"] = false
+		ok(past and gap > -0.15, "a %s %s and comes back into the lane (%.2f m between them, %.1f m out)" % ["pickup" if a == car else "truck", what, gap, wide])
 	print("bad ", bad)
 	quit(1 if bad else 0)

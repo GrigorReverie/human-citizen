@@ -44,13 +44,14 @@ func _went(r: Dictionary, how: int, pr: Dictionary) -> Array:
 		return ["won't work", "flat"]
 	var e := after(go, [], pr)
 	var s := float(e["self"])
+	var costs := ", costs %d credits" % -int(e["money"]) if int(e["money"]) < 0 else ""
 	if how == 2 or go == String(r["go"][2]):
-		return ["will work", "good"] if s >= 0.0 else ["will work, but %s won't like it" % pr["name"], "some"]
+		return ["will work" + costs, "good"] if s >= 0.0 else ["will work, but %s won't like it" % pr["name"], "some"]
 	if s <= HATE or e["scour"] == "angry":
 		return ["will backfire", "bad"]
 	if s < 0.0:
 		return ["will go badly", "bad"]
-	return ["will help a little", "some"] if s > 0.0 else ["will get you nowhere", "flat"]
+	return ["will help a little" + costs, "some"] if s > 0.0 else ["will get you nowhere", "flat"]
 
 
 # ------------------------------------------------------------------ everything else he can say
@@ -116,6 +117,7 @@ func after(go: String, fx: Array, pr: Dictionary) -> Dictionary:
 	var does := false
 	var money := 0
 	var gives := []
+	var out_there := ""
 	var others := []
 	for o in ops:
 		match String(o[0]):
@@ -138,12 +140,18 @@ func after(go: String, fx: Array, pr: Dictionary) -> Dictionary:
 				does = true
 			"set", "accept", "home", "town":
 				does = true
+			"ev":
+				does = true
+				out_there = {"fix": "gets them going again", "mark": "a place on your map"}.get(String(o[1]), out_there)
 	var parts := []
 	var bad := 0
 	var fine := 0
 	if money != 0:
 		does = true
 		parts.append(("costs %d credits" if money < 0 else "pays %d credits") % absi(money))
+	if out_there != "":
+		parts.append(out_there)
+		fine += 1
 	if not gives.is_empty():
 		does = true
 		parts.append("gives away your " + " and ".join(gives))
@@ -163,7 +171,7 @@ func after(go: String, fx: Array, pr: Dictionary) -> Dictionary:
 		fine += int(scour != "angry")
 		bad += int(scour == "angry")
 	var tone := "bad" if bad > 0 and fine == 0 else "some" if bad > 0 or (money < 0 and fine > 0) else "good" if fine > 0 or money > 0 else ""
-	return {"self": me, "scour": scour, "does": does, "parts": parts.slice(0, 3), "tone": tone}
+	return {"self": me, "scour": scour, "does": does, "parts": parts.slice(0, 3), "tone": tone, "money": money}
 
 
 ## the effects waiting at a step, and at the steps it runs straight on to. Nothing is said, counted or done here
