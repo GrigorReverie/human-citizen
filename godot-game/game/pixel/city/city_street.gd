@@ -323,8 +323,6 @@ func tick(delta: float) -> void:
 
 ## the fine pictures come in as he zooms in and go as he zooms out, mixed by how much ground an art pixel covers
 func _fine_tick(delta: float) -> void:
-	if not _fine_any:
-		return
 	var to := ZoomDetail.want(main)            # (when and how fast is the whole game's: pixel/zoom_detail.gd)
 	# inside this, zoomed in, nothing but the city is in the picture: the yards reach 25 m further than he can see from here.
 	# Either the desert's pictures are held or the fine ones, never both; whoever is to go goes first
@@ -335,6 +333,8 @@ func _fine_tick(delta: float) -> void:
 	var near_in: bool = main.rig.camera.size < CLOSE_IN
 	_fine_far = 0.0 if to > 0.0 else _fine_far + delta
 	main.pieces.street = near_in and town or main.pieces.street and not _fine.is_empty()
+	if not _fine_any:                          # (a screen that can't read them still puts the desert away)
+		return
 	if to > 0.0:
 		var need: Array = ["look_city", "look_city_ground"] if level == "" else ["city_cut", "look_city", "look_city_ground"]
 		if _wait > 0.0 or not main.pieces.street or main.pieces.away.keys().any(func(a): return main.pieces._atlas_on.get(a, false)):
