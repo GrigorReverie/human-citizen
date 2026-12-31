@@ -14,6 +14,9 @@ func _initialize() -> void:
 	root.add_child(main)
 func _process(_d) -> bool:
 	f += 1
+	main.pieces.visible = false          # (trees and rocks stand in that buffer too: here only the bare ground counts)
+	if f == 30:
+		main.hf.mark_dirty()
 	if f < 40:
 		return false
 	var hf = main.hf
