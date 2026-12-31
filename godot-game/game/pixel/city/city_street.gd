@@ -49,10 +49,35 @@ var _y := {}
 var _fl := {}
 var _stood := false
 var _met := false
+var _told := false
 var _steady := ""                      # the storey drawn whole
 var _over := ""                        # the one above it that is fading in or out
 var _k := 0.0
 var _late: Node
+
+
+static var visit := 0                 # YOU, Test switches: 1 = to the street, -1 = back home (0 = what the link says)
+
+
+## the game starts again on the street, or at home where he left it. His own game is saved first and never touched here
+static func travel(m: Node3D, there: bool) -> String:
+	if there:
+		if not m._parked:
+			return "Land first, then take the trip."
+		if m.play != null:
+			m.play.save_now()
+	visit = 1 if there else -1
+	m.get_tree().reload_current_scene.call_deferred()
+	return ""
+
+
+static func opts_for(opts: Dictionary) -> void:
+	if visit == 1:
+		for k in PlaySave.PLACING:
+			opts.erase(k)
+		opts.merge({"go": "street", "welcome": "0"}, true)
+	elif visit == -1 and wanted(opts):
+		opts.erase("go")
 
 
 static func wanted(opts: Dictionary) -> bool:
@@ -122,6 +147,9 @@ func _stand() -> void:
 	var p: PixelPieces = main.pieces
 	for a in ["look_city", "look_city_ground", "city_cut"]:
 		if not p.art_here(a):
+			if not _told and main.hud != null:
+				_told = true
+				main.hud.toast("The street is on its way. A few seconds.", 4.0)
 			return
 	_stood = true
 	# the storeys' pictures under a second name: the one that fades has a material of its own (the pictures are held once)

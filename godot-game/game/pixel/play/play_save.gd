@@ -17,7 +17,7 @@ const PATH := "user://v3_save.json"
 const VERSION := 1
 const AUTO_S := 15.0
 ## link options that place things themselves: a link with any of these is a test or a photo, not a game to continue
-const PLACING := ["at", "t", "fly", "drive", "rover_at", "rover_h"]
+const PLACING := ["at", "t", "fly", "drive", "rover_at", "rover_h", "go"]
 
 var on := true
 var loaded := {}             ## what was read at start (empty = a new game)

@@ -455,6 +455,7 @@ func _read_opts() -> void:
 			opts[kv[0]] = kv[1].uri_decode()
 	if has_meta("opts"):
 		opts.merge(get_meta("opts"), true)
+	CityStreet.opts_for(opts)
 	# flight steps by hand (default); scripted test runs keep the old automatic flow unless they ask for steps=1
 	steps = opts.get("steps", "0" if get_tree().get_script() != null else "1") == "1"
 
@@ -3768,6 +3769,7 @@ func ui_test_rows() -> Array:
 	if _you_open == "t_ship":
 		for kd in ["mule", "brask"]:
 			rows.append({"id": "t_ship=" + kd, "label": "      " + ("Mule" if kd == "mule" else "Brask"), "value": "Yours" if kd == sk.id else "", "icon": ""})
+	rows.append({"id": "t_street", "label": "City street" if city == null else "Back to your game", "value": "Go" if city == null else "", "icon": "map" if city == null else "back"})
 	if storm != null:
 		rows.append({"id": "t_storm", "label": "Weather", "value": storm.now_name(), "icon": "weather"})
 		if _you_open == "t_storm":
@@ -3828,6 +3830,11 @@ func ui_device_press(id: String) -> void:
 	if id.begins_with("t_idea="):
 		play.note(play.press("idea_test:" + id.substr(7)))
 		_you_open = "w_test"
+		return
+	if id == "t_street":
+		var told := CityStreet.travel(self, city == null)
+		if told != "":
+			hud.toast(told, 3.5)
 		return
 	if id.begins_with("t_ship="):
 		hud.toast(pick_ship(id.substr(7)), 3.5)
