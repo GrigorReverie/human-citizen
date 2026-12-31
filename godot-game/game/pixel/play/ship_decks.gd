@@ -279,8 +279,48 @@ func _grid(lv: String) -> AStarGrid2D:
 			elif not shut and x0 >= 0:
 				g.fill_solid_region(Rect2i(x0, z, x - x0, 1))
 				x0 = -1
+	# the stairs are walked from their foot and their head, never on or off over the side
+	# (a city house lists its stairs, each its own floor: CityStreet; they have walls of their own)
+	var sid := -1 if js["stairs"] is Array else int(js["stairs"])
+	for z in range(1, _h - 1):
+		for x in range(1, _w - 1):
+			var c := (z * _w + x) * 3
+			if m[c] != sid:
+				continue
+			for n in [3, -3, _w * 3, -_w * 3]:
+				if m[c + n] != 0 and absf(int(m[c + n + 1]) - int(m[c + 1])) * float(js["g_m"]) > RISE:
+					g.set_point_solid(Vector2i(x, z), true)
+					break
 	_astar[lv] = g
 	return g
+
+
+## the rover standing in the hold: ways go round her
+var _car_at := Vector3.INF
+var _car_cells: Array = []
+
+func _in_car(q: Vector2) -> bool:
+	return _car_at != Vector3.INF and main.rover.blocks(main._ship_at + Vector3(q.x, main.sk.floor_y, q.y))
+
+
+func _car_tick() -> void:
+	var at: Vector3 = Vector3(main.rover.position.x, main.rover.heading, main.rover.position.z) if main.rover != null and not main.rover.aboard and main.rover_zone() == "hold" and main.rover.has_method("blocks") else Vector3.INF
+	if at == _car_at:
+		return
+	var g := _grid("main")
+	for c in _car_cells:
+		g.set_point_solid(c, false)
+	_car_cells = []
+	_car_at = at
+	if at == Vector3.INF:
+		return
+	var o := Vector2i(floori((at.x - main._ship_at.x - _o.x) / _res), floori((at.z - main._ship_at.z - _o.y) / _res))
+	for z in range(o.y - 50, o.y + 51):
+		for x in range(o.x - 50, o.x + 51):
+			var c := Vector2i(x, z)
+			if g.is_in_boundsv(c) and not g.is_point_solid(c) and _in_car(_o + (Vector2(c) + Vector2(0.5, 0.5)) * _res):
+				g.set_point_solid(c, true)
+				_car_cells.append(c)
 
 
 func _see(lv: String, a: Vector2, b: Vector2) -> bool:
@@ -289,7 +329,7 @@ func _see(lv: String, a: Vector2, b: Vector2) -> bool:
 	for i in range(1, n + 1):
 		var q := a.lerp(b, float(i) / n)
 		var yq := y_at(lv, q.x, q.y)
-		if is_nan(yq) or absf(yq - y) > RISE or _on_lift(lv, q.x, q.y):
+		if is_nan(yq) or absf(yq - y) > RISE or _on_lift(lv, q.x, q.y) or lv == "main" and q.x < -4.0 and _in_car(q):
 			return false
 		y = yq
 	return true
@@ -297,6 +337,8 @@ func _see(lv: String, a: Vector2, b: Vector2) -> bool:
 
 ## the corners of the way from a to b on one storey ([] = no way)
 func path(lv: String, a: Vector2, b: Vector2) -> Array:
+	if lv == "main":
+		_car_tick()
 	var s := nearest(lv, a.x, a.y, 1.6)
 	var e := nearest(lv, b.x, b.y, 1.6)
 	if s == Vector2.INF or e == Vector2.INF:
@@ -530,10 +572,7 @@ func _show_tick(delta: float) -> void:
 	var lv := "up" if _up_k > 0.5 else "main"
 	var who := [main.captain.position] if main.captain.visible else []
 	if main.play != null and main.play.get("crew") != null:
-		for n in main.play.crew.orders:
-			var nd: Node3D = main.play.crew.node_of(n)
-			if nd != null and nd.visible:
-				who.append(nd.global_position)
+		who.append_array(main.play.crew.posts.walkers() if main.play.crew.posts.on() else [])
 	var bits := [["%s_ramp%d_%s" % [_pre, r, lv], Vector3.ZERO], [_pre + "_lift", Vector3(lift.x, car_y, lift.y)]]
 	for d in _doors:
 		if d["deck"] != lv:

@@ -7,6 +7,7 @@ const SHOTS := {      # opts, storey, spot (street: x, y; house: x, z)
 	"bar": [{"zoom": "30"}, "0", Vector2(-2.0, 1.4)], "clinic": [{"zoom": "30"}, "1", Vector2(-0.3, 1.0)], "rooms": [{"zoom": "30"}, "2", Vector2(-0.2, -3.4)], "cellar": [{"zoom": "30"}, "c", Vector2(-1.0, 1.2)],
 	"in14": [{"zoom": "14"}, "", Vector2(-12.7, 1.0)], "in20": [{"zoom": "20"}, "", Vector2(-12.7, 1.0)], "in14_bar": [{"zoom": "17"}, "0", Vector2(-2.0, 1.4)], "out70": [{"zoom": "70"}, "", Vector2(-9.5, 0)],
 	"gap": [{"zoom": "50"}, "", Vector2(24.4, 9.0)], "gap26": [{"zoom": "26"}, "", Vector2(24.4, 9.0)], "gap2": [{"zoom": "34"}, "", Vector2(-7, -18.6)],
+	"al_back": [{"zoom": "34"}, "", Vector2(24.5, 17.0)], "al_mid": [{"zoom": "34"}, "", Vector2(1.0, 24.0)], "al_west": [{"zoom": "34"}, "", Vector2(-16.5, 23.0)], "al_south": [{"zoom": "34"}, "", Vector2(1.25, -14.0)], "al_south2": [{"zoom": "34"}, "", Vector2(-15.25, -14.0)], "al_c1": [{"zoom": "15"}, "", Vector2(24.2, 9.0)], "al_c2": [{"zoom": "15"}, "", Vector2(-16.8, 23.0)], "al_c3": [{"zoom": "15"}, "", Vector2(1.0, -14.0)], "al_c4": [{"zoom": "15"}, "", Vector2(1.0, 24.0)], "al_night": [{"zoom": "26", "t": "21.5"}, "", Vector2(24.4, 9.0)], "al_mouth": [{"zoom": "30"}, "", Vector2(24.4, 2.0)],
 	"phone": [{"zoom": "26", "hud": "1"}, "0", Vector2(-1.0, 1.0)], "phone_street": [{"zoom": "26", "hud": "1"}, "", Vector2(-14, 0)]}
 var out := "/tmp/cs"
 var names: Array = SHOTS.keys()

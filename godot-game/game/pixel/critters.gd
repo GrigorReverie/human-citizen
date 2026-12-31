@@ -230,6 +230,8 @@ func _herds_near(delta: float) -> bool:
 	var reach: float = maxf(main.rig.size * 1.4, 110.0) + (330.0 if _herd_on else 230.0)
 	if main.pieces.close_r > 0.0:
 		reach = main.pieces.close_r + (45.0 if _herd_on else 20.0)          # (the close view: ZoomDetail)
+	if main.pieces.close_cam != null:      # he is in a ship's rooms, the camera close: only what could walk into view
+		reach = main.rig.size * 1.2 + (40.0 if _herd_on else 25.0)
 	var near: bool = not main.pieces.deep and animals.any(func(a): return Vector2(a["pos"].x, a["pos"].z).distance_to(c) < reach)
 	if near != _herd_on:
 		_herd_on = near

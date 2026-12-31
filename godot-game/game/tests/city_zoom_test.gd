@@ -64,10 +64,13 @@ func _process(_d) -> bool:
 		main.captain.position = c.spot(24.4, 9.0)
 	if f == 1900:
 		ok(_gone(c, 16.6, 9.6), "behind the arcade: it gives way")
+		ok(c._cuts.size() > 0 and main.pieces.has("city_cut_e"), "and its rooms lie open (%d)" % c._cuts.size())
+		print("MEMORY in the alley %.0f MB" % vm())
 		main.captain.position = c.spot(20, 0)
 	if f == 2000:
 		ok(not _gone(c, 16.6, 9.6), "out in the street: it is back")
 		ok(c.see.boxes.filter(func(b): return b[8] > 0.0).is_empty(), "and nothing else is gone")
+		ok(c._cuts.is_empty(), "no open rooms left lying about")
 		print("DONE %d failed" % bad)
 		quit(bad)
 	return false

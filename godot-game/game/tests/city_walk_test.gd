@@ -39,7 +39,8 @@ func _initialize():
 		plan += [["do", func(): _at("0", Vector2(0.5, -5.0))], ["wait", 0.5], ["stick", Vector3(1, 0, 0), func(): return lv() == "1" and rel().y > 3.4, 12.0, "up a flight by the stick"],
 			["do", func(): _at("0", c().nearest("0", -2.6, -3.6))], ["wait", 0.5], ["stick", Vector3(0, 0, -1), func(): return rel().z < -4.5 or lv() != "0", 3.0, "the rail of the cellar stairs holds him", true],
 			["do", func(): _at("0", Vector2(c().js["door"][0], 3.0))], ["wait", 0.5], ["stick", Vector3(0, 0, 1), func(): return lv() == "", 12.0, "out at the door by the stick"], ["stick", Vector3(0, 0, -1), func(): return lv() == "0" and rel().z < 3.6, 12.0, "and in again"],
-			["do", func(): _at("", Vector2(-24, 0))], ["stick", Vector3(1, 0, 0), func(): return main.captain.position.x > c().at.x + 12.0, 60.0, "the whole street by the stick", false]]
+			["do", func(): _at("", Vector2(-24, 0))], ["stick", Vector3(1, 0, 0), func(): return main.captain.position.x > c().at.x + 12.0, 60.0, "the whole street by the stick", false],
+			["do", func(): _at("", Vector2(23.7, 1.0))], ["stick", Vector3(0, 0, -1), func(): return main.captain.position.z < c().at.z - 17.0, 20.0, "from the street through the alley to the lane behind", false]]
 	if part in ["", "do"]:
 		plan += [["do", _things], ["do", _talk]]
 
@@ -73,8 +74,36 @@ func _ground() -> void:
 	for e in c().PLAN:
 		if c().SOLID.has(e[0]):
 			ok(main._solid(c().spot(e[1], e[2])), "solid: %s" % e[0])
+	for l in c().LANES:
+		ok(_through(l[0], l[1]), "a way through the alley %s to %s" % [str(l[0]), str(l[1])])
 	var n: int = main.folk.folk.filter(func(q): return q.has("city")).size()
 	ok(n == 12, "twelve people (%d)" % n)
+
+
+## from one end of an alley to the other without leaving it, with a step's width to spare
+func _through(a: Vector2, b: Vector2) -> bool:
+	var g := 0.25
+	var free := func(q: Vector2) -> bool:
+		return [Vector2.ZERO, Vector2(0.2, 0), Vector2(-0.2, 0), Vector2(0, 0.2), Vector2(0, -0.2)].all(func(o): return not main._solid(c().spot(q.x + o.x, q.y + o.y)) and not main.play.props.blocks(c().spot(q.x + o.x, q.y + o.y)))
+	var box := Rect2(a, Vector2.ZERO).expand(b).grow(2.4)
+	var todo: Array = []
+	var been := {}
+	for i in range(-8, 9):
+		var s := a + (Vector2(i * g, 0) if a.x == b.x else Vector2(0, i * g))
+		if free.call(s):
+			todo.append(s)
+			been[Vector2i((s / g).round())] = true
+	while not todo.is_empty():
+		var q: Vector2 = todo.pop_back()
+		if absf(q.y - b.y) < 0.4 if a.x == b.x else absf(q.x - b.x) < 0.4:
+			return true
+		for d in [Vector2(g, 0), Vector2(-g, 0), Vector2(0, g), Vector2(0, -g)]:
+			var k := Vector2i(((q + d) / g).round())
+			if not been.has(k) and box.has_point(q + d):
+				been[k] = true
+				if free.call(q + d):
+					todo.append(q + d)
+	return false
 
 
 func _things() -> void:

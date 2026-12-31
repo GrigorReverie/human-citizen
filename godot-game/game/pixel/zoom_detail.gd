@@ -83,7 +83,7 @@ func here() -> String:
 func tick(dt: float) -> void:
 	if places.is_empty() or main.rig == null or main.rig.target == null:
 		return
-	var at := here()
+	var at := here() if main.pieces.close_cam == null else ""          # (in a ship's rooms: they make room their own way)
 	var to := want(main) if at != "" else 0.0
 	_asked = _asked + dt if to > 0.0 else 0.0
 	if _asked < 0.25 and k <= 0.0:
