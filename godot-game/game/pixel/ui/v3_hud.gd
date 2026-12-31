@@ -100,6 +100,7 @@ var _toast_t := 0.0
 var _t := 0.0
 var safe_top := 0.0
 var safe_bottom := 0.0
+var side := 0.0                 ## sideways in the installed app: room for the camera cut-out at both ends (0 in a browser)
 var _bat                               # the canvas stand-in: shapes in one batch (pixel/ui/v3_batch.gd)
 var foot                               # V2's on-foot controls: corner switch, Chill / Action, the bar (pixel/ui/v3_foot.gd)
 var steer_hidden := false              # Chill: a drag steers him through an unseen stick (only a faint dot shows)
@@ -154,6 +155,8 @@ func _measure() -> void:
 		_dpr_t = 2.0
 		_win_last = win
 		_dpr = maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
+	elif AppBuild.on():
+		_dpr = AppBuild.dpr()
 	var dpr := _dpr
 	if main.get("opts") is Dictionary and main.opts.has("dpr"):
 		dpr = float(main.opts["dpr"])               # tests: a phone's pixel ratio on the desktop (stills at phone size)
@@ -162,6 +165,11 @@ func _measure() -> void:
 	V3Style.phys = win.x / maxf(vs.x, 1.0)          # screen px per game px
 	safe_top = V3Style.pt(8)
 	safe_bottom = V3Style.pt(14)
+	var e := AppBuild.edges(win) / maxf(V3Style.phys, 0.001)
+	if e != Vector4.ZERO:                 # the installed app has the whole glass: clear of the camera and the home bar
+		safe_top = maxf(safe_top, e.y)
+		safe_bottom = maxf(safe_bottom, e.w)
+		side = maxf(maxf(e.x, e.z) - V3Style.pt(8), 0.0)
 
 
 func vsize() -> Vector2:
@@ -234,21 +242,22 @@ func _layout() -> void:
 	var pt := V3Style.unit
 	# the wrist device button (top left)
 	if got("device"):
-		_buttons.append({"id": "device", "kind": "square", "c": Vector2(pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
+		_buttons.append({"id": "device", "kind": "square", "c": Vector2(side + pt * 30, safe_top + pt * 26), "r": pt * 20, "icon": "device"})
 	if ring_open or stack_open or tester.open or device.is_open() or (squad != null and squad.cmd) or talking():
 		return                             # (a conversation: only the wrist device keeps its corner)
 	# photo: a faint camera top right, one tap hides the HUD for the picture (Grigor 12-23: not behind a menu)
 	# under the test page's NOTE button (Grigor NOTE 12-24 15:07Z: "hidden by the notes button. Move it down a bit")
+	var top_r := 24.0 if AppBuild.on() else 66.0       # (the app has no NOTE button above them)
 	if got("extras"):
-		_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - pt * 26, safe_top + pt * 66), "r": pt * 15, "icon": "camera"})
+		_buttons.append({"id": "photo", "kind": "ghost", "c": Vector2(vs.x - side - pt * 26, safe_top + pt * top_r), "r": pt * 15, "icon": "camera"})
 	# testing (switched on in YOU): the wrench beside it
 	if tester.offered():
-		_buttons.append({"id": "test", "kind": "test", "c": Vector2(vs.x - pt * (70 if vs.x < vs.y else 86), safe_top + pt * 66), "r": pt * 17, "icon": "wrench"})
+		_buttons.append({"id": "test", "kind": "test", "c": Vector2(vs.x - side - pt * (70 if vs.x < vs.y else 86), safe_top + pt * top_r), "r": pt * 17, "icon": "wrench"})
 	var acts: Array = main.ui_actions() if main.has_method("ui_actions") else []
 	if not got("ride"):
 		acts = acts.filter(func(a): return not a["id"] in ["fly", "r_drive", "r_ramp"])
 	var main_r := pt * 33
-	var mc := Vector2(vs.x - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
+	var mc := Vector2(vs.x - side - pt * 22 - main_r, vs.y - safe_bottom - pt * 22 - main_r)
 	var first := true
 	var k := 0
 	var flying: bool = main.flight.phase == "air"
@@ -388,7 +397,7 @@ func _settle() -> void:
 			mc = b["c"]
 			mr = b["r"]
 	if mc == Vector2.ZERO:
-		mc = Vector2(vs.x - pt * 55, vs.y - safe_bottom - pt * 55)
+		mc = Vector2(vs.x - side - pt * 55, vs.y - safe_bottom - pt * 55)
 	var taken := []
 	for f in footprints(false):
 		taken.append((f[1] as Rect2).grow(pt * 3))
@@ -549,7 +558,7 @@ func _down(i: int, p: Vector2) -> void:
 		# photo mode: the picture is his; only the top right corner brings the interface back, every other touch is
 		# swallowed (so framing taps don't walk him off)
 		t["role"] = "photo"
-		if p.x > vsize().x - V3Style.pt(PHOTO_CORNER) and p.y < safe_top + V3Style.pt(PHOTO_CORNER):
+		if p.x > vsize().x - side - V3Style.pt(PHOTO_CORNER) and p.y < safe_top + V3Style.pt(PHOTO_CORNER):
 			photo_off()
 		return
 	if stack_open:
@@ -1703,7 +1712,7 @@ func _draw_stick(c) -> void:
 		if stick_used or ring_open or device.is_open() or (_ctl() != null and _ctl().hint_done):
 			return
 		var vs := vsize()
-		var o := Vector2(V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R)
+		var o := Vector2(side + V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R)
 		if _ctl() != null:
 			_ctl().hint_seen(get_process_delta_time())
 		var al := (0.55 + 0.25 * sin(_t * 2.4)) * (clampf((_ctl().HINT_S - _ctl().hint_t) / 2.0, 0.0, 1.0) if _ctl() != null else 1.0)
@@ -2852,7 +2861,7 @@ func _draw_pedal(c, b: Dictionary) -> void:
 ## driving: the left thumb's stick is a steering bar (left / right only)
 func _draw_steer(c, R: float) -> void:
 	var vs := vsize()
-	var o := stick_o if stick_on else Vector2(V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R * 0.5)
+	var o := stick_o if stick_on else Vector2(side + V3Style.pt(36) + R, vs.y - safe_bottom - V3Style.pt(40) - R * 0.5)
 	var al := 1.0 if stick_on else 0.55
 	var h := V3Style.pt(40)
 	var bar := Rect2(o - Vector2(R * 1.1, h * 0.5), Vector2(R * 2.2, h))

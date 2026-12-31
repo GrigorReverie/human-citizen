@@ -230,7 +230,7 @@ func sheet() -> Rect2:
 	var k := ease(open_t, -2.2)
 	if vs.x > vs.y * 1.1:
 		var w := vs.x * 0.5
-		return Rect2(Vector2(vs.x - (w + m) * k, m + hud.safe_top), Vector2(w, vs.y - m * 2 - hud.safe_top))
+		return Rect2(Vector2(vs.x - (w + m + hud.side) * k, m + hud.safe_top), Vector2(w, vs.y - m * 2 - hud.safe_top))
 	var h := vs.y * (0.74 if tab == "kit" else 0.54)       # KIT holds two fields: a taller sheet
 	return Rect2(Vector2(m, vs.y - (h + hud.safe_bottom) * k), Vector2(vs.x - m * 2, h))
 

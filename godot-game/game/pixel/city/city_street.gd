@@ -299,7 +299,7 @@ func _fine_tick(delta: float) -> void:
 	# (view height in m, and how far from the middle: with these nothing but the city is in the picture)
 	var c: Vector3 = main.captain.position - at
 	var wide := 6.0 if main.pieces.street else 0.0
-	main.pieces.street = main.rig.camera.size < 32.0 + wide * 1.5 and absf(c.x) < 30.0 + wide and absf(c.z) < 18.0 + wide
+	main.pieces.street = not AppBuild.on() and main.rig.camera.size < 32.0 + wide * 1.5 and absf(c.x) < 30.0 + wide and absf(c.z) < 18.0 + wide
 	_fine_far = 0.0 if to > 0.0 else _fine_far + delta
 	if to > 0.0:
 		var need: Array = ["look_city", "look_city_ground"] if level == "" else ["city_cut", "look_city", "look_city_ground"]
@@ -319,9 +319,9 @@ func _fine_tick(delta: float) -> void:
 			break                              # one a frame
 	else:
 		_wait = 0.6
-	if to <= 0.0 and _fine_far > ZoomDetail.KEEP_S and not _fine.is_empty():
+	if to <= 0.0 and _fine_far > (120.0 if AppBuild.on() else ZoomDetail.KEEP_S) and not _fine.is_empty():
 		_drop_fine(_fine.keys())
-	if level == "" and _fine.has("city_cut") and not _shown:
+	if not AppBuild.on() and level == "" and _fine.has("city_cut") and not _shown:
 		_drop_fine(["city_cut"])
 	_fine_k = ZoomDetail.step_k(_fine_k, to, delta)
 	for a in FINE:

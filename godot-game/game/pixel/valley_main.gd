@@ -252,7 +252,7 @@ func _ready() -> void:
 	cap.name = "FrameCap"
 	add_child(cap)
 	frame_cap = cap
-	cap.setup(str(opts.get("fps", "")), false, self, str(opts.get("idle", "")))
+	cap.setup(str(opts.get("fps", "")), OS.has_feature("ios"), self, str(opts.get("idle", "")))
 	pieces.right_axis = Basis(Vector3.UP, rig.yaw).x
 	# V3 clean look (link clean=1, Grigor 12-21 "why is the game not cleanly drawn as these examples"): crisp one-tone
 	# sun shadows (still live: they move with the sun, the ship, the people), lighter contact shade
@@ -485,7 +485,7 @@ func _read_opts() -> void:
 
 func _fit() -> void:
 	var px := Vector2(get_window().size)
-	var dpr := 1.0
+	var dpr := AppBuild.dpr()
 	if OS.has_feature("web"):
 		dpr = maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
 	var s0 := minf(px.x / 800.0, px.y / 450.0)
