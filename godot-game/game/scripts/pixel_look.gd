@@ -31,7 +31,7 @@ const SWITCH_PAUSE := 0.8
 ## art pixel on his phone, and [zoomed in past this it goes finer, zoomed out past this coarser] in metres of view height
 const STEPS := [3, 4, 5, 6]
 const STEP_AT := [[0.0, 24.0], [20.0, 44.0], [37.0, 62.0], [50.0, 1.0e9]]
-var stepped := false              # CityStreet turns it on
+var stepped := true               # everywhere since the Halden round (link steps=0 = the three sizes before)
 var _step := 1
 var auto := true
 var _auto_pix := 3
@@ -65,6 +65,7 @@ func setup(m: Node, opts: Dictionary) -> void:
 	colour = clampi(int(opts.get("col", "0")), 0, 2)
 	outline = clampi(int(opts.get("ol", "0")), 0, 2)
 	smooth_pass = str(opts.get("pxp", "0")) == "1"
+	stepped = str(opts.get("steps", "1")) != "0" and main.get("pieces") != null
 	fine = clampf(float(opts.get("fine", "1")), 0.5, 3.0)
 	if main.get("outline") != null:
 		var st = main.outline.material_override.get_shader_parameter("strength")

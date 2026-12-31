@@ -46,6 +46,7 @@ var _pilot_t := 0.0             # s since Ines took her (a thumb already on the 
 var _said_ms := -100000         # when the flight core last spoke (a toast at most every 12 s)
 var night := 0.0
 var folk: Node3D
+var zoom_detail: ZoomDetail = null     # finer pictures as he zooms in, place by place (pixel/zoom_detail.gd; link zoomfine=0 = none)
 var city: CityStreet = null            # link go=street: the first street of a capital, with a house to walk through (pixel/city/)
 var _fly_focus: Node3D        # where the flying ship really is (the camera follows it; the ship picture is drawn nearer the camera)
 var ship_grow := 1.0
@@ -257,6 +258,8 @@ func _ready() -> void:
 		city = CityStreet.new()
 		city.setup(self)
 		_glow_fixed += city.glow()
+	elif opts.get("zoomfine", "1") != "0":
+		zoom_detail = ZoomDetail.new(self)
 	_ship_at.y = ground.height_at(_ship_at.x, _ship_at.z) if fleet.on else _ship_at.y
 	_set_parked_picture_at(_ship_at)
 	fleet.stand()
@@ -2253,6 +2256,8 @@ func _process(delta: float) -> void:
 		sk.decks.tick(delta)
 	if city != null:
 		city.tick(delta)
+	elif zoom_detail != null:
+		zoom_detail.tick(delta)
 	_ramp_tick(delta)
 	_pose_tick(delta)
 	_seat_tick(delta)
