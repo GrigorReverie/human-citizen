@@ -1323,7 +1323,7 @@ func _draw_crew(c: Control) -> void:
 		y += _row_h() + V3Style.pt(5)
 	y = _section(c, y, "Aboard the ship")
 	for r in pl.crew.roster():
-		if String(r["doing"]) != "aboard the ship" or String(r["name"]) in V3Roles.AWAY:
+		if not pl.crew.home.has(String(r["name"])):
 			continue
 		var an := String(r["name"])
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(40))), "person", an, "", "crewrow:" + an, V3Style.AMBER if an == crew_open else V3Style.TEXT, r["role"])
@@ -1354,7 +1354,14 @@ func _crew_orders(c: Control, y: float, n: String, pl) -> float:
 	var b := _body()
 	var x := b.position.x + V3Style.pt(14)
 	var chips := []
-	if n in V3Roles.AWAY:
+	if pl.crew.home.has(n):
+		# aboard, not with him (Grigor 12-31: the squad is whoever he says comes with him)
+		chips = [["COME WITH ME", "p:crew_join:" + n, false]]
+		if n == "Ines" and main.flight.phase == "air":
+			chips += [["INES FLIES", "u:ines_fly", false], ["MY STICK", "u:ines_off", false]]
+		elif n == "Tomas":
+			chips.append(["SHIP REPORT", "crewsay:Tomas", false])
+	elif pl.crew.members().has(n):
 		var o: String = String(pl.crew.orders.get(n, ""))
 		chips = [["FOLLOW", "p:crew:follow:" + n, o == "follow"], ["HOLD", "p:crew:hold:" + n, o == "hold"],
 			["COME", "p:crew:come:" + n, o == "come"], ["TO SHIP", "p:crew:ship:" + n, o == "ship"]]
@@ -1381,7 +1388,7 @@ func _crew_orders(c: Control, y: float, n: String, pl) -> float:
 	if not chips.is_empty():
 		y += V3Style.pt(32)
 	var info: Dictionary = pl.roles.info(n) if pl.get("roles") != null else {}
-	var acts: Array = pl.roles.items_for(n) if pl.get("roles") != null and n in V3Roles.AWAY else []
+	var acts: Array = pl.roles.items_for(n) if pl.get("roles") != null and pl.crew.members().has(n) else []
 	for it in acts:
 		var rr := Rect2(Vector2(b.position.x + V3Style.pt(14), y), Vector2(b.size.x - V3Style.pt(14), V3Style.pt(36)))
 		if _vis(rr):
