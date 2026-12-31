@@ -40,6 +40,14 @@ textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
 
+planet_on={
+"type": "float",
+"value": 0.0
+}
+planet_uv={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 lamp_on={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

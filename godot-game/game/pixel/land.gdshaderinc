@@ -2,12 +2,16 @@
 // pixel/pixel_ground.gd):
 //   rows 0..767     the valley, 2 m a texel (1536 x 768), as it always was
 //   rows 768..1791  the land round it, 24 m a texel (1024 x 1024 = 24.6 km), pixel/wide/wide_map.gd
+//                   and beside it (columns 1024..1535) the whole planet: the globe and its relief, pixel/planet/planet.gd
 // Everything that needs the ground's height or kinds asks these functions, so nobody has to know which one it stands on.
 // The far land is read through a cubic B-spline (its texels are big: plain mixing showed them as flat facets), which
 // also gives the slope from the same 16 reads. Past its edge it is mirrored, so the land never ends in a smear.
 uniform sampler2D hmap : filter_nearest, repeat_disable;
 uniform sampler2D kmap : filter_linear, repeat_disable;
 uniform float wide_on = 1.0;                                  // link wide=0: the valley's edge smeared on, as before
+
+global uniform float planet_on;                               // past the wide land: 0 = mirrored on (link planet=0), 1 = the planet
+global uniform vec2 planet_uv;                          // the globe's cell at x, z = 0 now (Planet.uv)
 
 const vec4 VAL = vec4(-768.0, -768.0, 3072.0, 1536.0);        // the valley's world rect: x0, z0, width, depth (m)
 const ivec2 VAL_N = ivec2(1536, 768);
@@ -46,8 +50,125 @@ float wide_px(ivec2 p) {
 	return WIDE_H0 + (c.r * 255.0 * 256.0 + c.g * 255.0) * WIDE_Q;
 }
 
+
+// ---- the planet (12-31): the same sums as Planet.ground (pixel/planet/planet.gd: change both)
+const ivec2 PL_AT = ivec2(1024, 768);
+const vec2 PL_N = vec2(510.0, 254.0);
+const vec2 PL_CELL = vec2(1999.0214, 2006.8915);              // metres a cell, east and north
+const float PL_SEA = 2.0;
+
+// 0 on the hand-made land, 1 out on the planet
+float land_planet(vec2 xz) {
+	return planet_on > 0.0 ? 1.0 - smoothstep(0.0, 2400.0, -WIDE_0.x - max(abs(xz.x), abs(xz.y))) : 0.0;
+}
+
+// the globe's cell of a place (z: -1 where he has come over a pole and south is up)
+vec3 pl_cell(vec2 xz) {
+	vec2 c = planet_uv + vec2((xz.x + xz.y) / PL_CELL.x, (xz.y - xz.x) / PL_CELL.y) * 0.70710678;
+	c.y = mod(c.y, PL_N.y * 2.0);
+	float s = 1.0;
+	if (c.y >= PL_N.y) {
+		c = vec2(c.x + PL_N.x * 0.5, PL_N.y * 2.0 - c.y);
+		s = -1.0;
+	}
+	return vec3(mod(c.x, PL_N.x), min(c.y, PL_N.y - 0.001), s);
+}
+
+float pl_px(ivec2 p) {
+	vec2 c = texelFetch(hmap, PL_AT + p, 0).rg;
+	return -100.0 + (c.r * 255.0 * 256.0 + c.g * 255.0) * WIDE_Q;
+}
+
+// how the ground is shaped here: metres of hills, ridges, dunes, steps
+vec4 pl_shape(vec2 c) {
+	vec2 t = c + 0.5;
+	ivec2 i = PL_AT + ivec2(floor(t)) + ivec2(0, 512);
+	t = fract(t);
+	return mix(mix(texelFetch(kmap, i, 0), texelFetch(kmap, i + ivec2(1, 0), 0), t.x),
+			mix(texelFetch(kmap, i + ivec2(0, 1), 0), texelFetch(kmap, i + ivec2(1, 1), 0), t.x), t.y) * 128.0;
+}
+
+// height, rise along x and z, depth of the water over it
+vec4 pl_ground(vec2 xz) {
+	vec3 c = pl_cell(xz);
+	ivec2 i = ivec2(floor(c.xy));
+	vec2 f = c.xy - vec2(i) - 0.5;
+	vec2 lo = 0.5 - f;
+	vec2 hi = 0.5 + f;
+	vec2 w[3] = vec2[3](0.5 * lo * lo, 0.75 - f * f, 0.5 * hi * hi);
+	vec2 d[3] = vec2[3](-lo, -2.0 * f, hi);
+	vec3 o = vec3(0.0);
+	for (int b = 0; b < 3; b++) {
+		for (int a = 0; a < 3; a++) {
+			o += pl_px(i + ivec2(a, b)) * vec3(w[a].x * w[b].y, d[a].x * w[b].y, w[a].x * d[b].y);
+		}
+	}
+	o.yz = vec2(o.y / PL_CELL.x - c.z * o.z / PL_CELL.y, o.y / PL_CELL.x + c.z * o.z / PL_CELL.y) * 0.70710678;
+	vec4 s = pl_shape(c.xy);
+	vec2 t = xz / 32.0 - 0.5;
+	ivec2 q = ivec2(floor(t));
+	f = t - floor(t);
+	vec2 g = 1.0 - f;
+	vec2 w4[4] = vec2[4](g * g * g / 6.0, (3.0 * f * f * f - 6.0 * f * f + 4.0) / 6.0, (3.0 * g * g * g - 6.0 * g * g + 4.0) / 6.0, f * f * f / 6.0);
+	vec2 d4[4] = vec2[4](-0.5 * g * g, 1.5 * f * f - 2.0 * f, -1.5 * g * g + 2.0 * g, 0.5 * f * f);
+	bool two = s.z + s.w > 0.05;
+	for (int b = 0; b < 4; b++) {
+		for (int a = 0; a < 4; a++) {
+			ivec2 p = q + ivec2(a - 1, b - 1);
+			vec2 r = texelFetch(hmap, PL_AT + ivec2(0, 256) + (p & ivec2(511)), 0).rg;
+			float v = (r.x - 0.5) * 2.0 * s.x + r.y * s.y;
+			if (two) {
+				v += dot(texelFetch(hmap, PL_AT + ivec2(0, 768) + (p & ivec2(255)), 0).rg, s.zw);
+			}
+			o += v * vec3(w4[a].x * w4[b].y, d4[a].x * w4[b].y / 32.0, w4[a].x * d4[b].y / 32.0);
+		}
+	}
+	return o.x < PL_SEA ? vec4(PL_SEA, 0.0, 0.0, PL_SEA - o.x) : vec4(o, 0.0);
+}
+
+// a rougher height, for looking at it from afar: the globe and the hills, 9 reads instead of 45
+float pl_quick(vec2 xz) {
+	vec3 c = pl_cell(xz);
+	vec2 t = c.xy + 0.5;
+	ivec2 i = ivec2(floor(t));
+	t = fract(t);
+	float y = mix(mix(pl_px(i), pl_px(i + ivec2(1, 0)), t.x), mix(pl_px(i + ivec2(0, 1)), pl_px(i + ivec2(1, 1)), t.x), t.y);
+	vec4 s = pl_shape(c.xy);
+	ivec2 p = ivec2(floor(xz / 32.0));
+	vec4 r = vec4(texelFetch(hmap, PL_AT + ivec2(0, 256) + (p & ivec2(511)), 0).rg, texelFetch(hmap, PL_AT + ivec2(0, 768) + (p & ivec2(255)), 0).rg);
+	return y + dot(r * vec4(2.0, 1.0, 1.0, 1.0) - vec4(1.0, 0.0, 0.0, 0.0), s);
+}
+
+// the lands do not meet in soft smears 2 km wide: their borders wander with the hills
+vec2 pl_kuv(vec2 xz, float row) {
+	vec2 t = xz / 32.0 - 0.5;
+	ivec2 p = ivec2(floor(t));
+	t = fract(t);
+	ivec2 o = PL_AT + ivec2(0, 256);
+	vec2 r = mix(mix(texelFetch(hmap, o + (p & ivec2(511)), 0).rg, texelFetch(hmap, o + ((p + ivec2(1, 0)) & ivec2(511)), 0).rg, t.x),
+			mix(texelFetch(hmap, o + ((p + ivec2(0, 1)) & ivec2(511)), 0).rg, texelFetch(hmap, o + ((p + 1) & ivec2(511)), 0).rg, t.x), t.y);
+	vec2 c = pl_cell(xz).xy + (r - vec2(0.5, 0.3)) * vec2(1.3, 1.1);
+	c.y = clamp(c.y, 0.0, PL_N.y);
+	return (vec2(PL_AT) + vec2(mod(c.x, PL_N.x), c.y) + vec2(1.0, 1.0 + row)) / KMAP_N;
+}
+
+// the plain ground's own colour out there, and how much of the sand it covers
+vec4 land_paint(vec2 xz) {
+	float p = land_planet(xz);
+	if (p <= 0.0) {
+		return vec4(0.0);
+	}
+	vec4 c = textureLod(kmap, pl_kuv(xz, 256.0), 0.0);
+	return vec4(c.rgb, c.a * p);
+}
+
 // height, and how it rises along x and z (m per m)
 vec3 wide_hs(vec2 xz) {
+	float pl = land_planet(xz);
+	vec3 far_s = pl > 0.0 ? pl_ground(xz).xyz : vec3(0.0);
+	if (pl >= 1.0) {
+		return far_s;
+	}
 	vec2 t = (xz - WIDE_0) / WIDE_TEX - 0.5;
 	ivec2 i = ivec2(floor(t));
 	vec2 f = t - floor(t);
@@ -63,7 +184,7 @@ vec3 wide_hs(vec2 xz) {
 		}
 		s += vec3(r.x * w[b].y, r.y * w[b].y / WIDE_TEX, r.x * d[b].y / WIDE_TEX);
 	}
-	return s;
+	return mix(s, far_s, pl);
 }
 
 float land_h(vec2 xz) {
@@ -80,10 +201,15 @@ float land_h_quick(vec2 xz) {
 	if (land_wide(xz) < 1.0) {
 		return val_h(xz);
 	}
+	float pl = land_planet(xz);
+	float far_h = pl > 0.0 ? max(pl_quick(xz), PL_SEA) : 0.0;
+	if (pl >= 1.0) {
+		return far_h;
+	}
 	vec2 t = (xz - WIDE_0) / WIDE_TEX - 0.5;
 	ivec2 i = ivec2(floor(t));
 	vec2 f = t - floor(t);
-	return mix(mix(wide_px(i), wide_px(i + ivec2(1, 0)), f.x), mix(wide_px(i + ivec2(0, 1)), wide_px(i + ivec2(1, 1)), f.x), f.y);
+	return mix(mix(mix(wide_px(i), wide_px(i + ivec2(1, 0)), f.x), mix(wide_px(i + ivec2(0, 1)), wide_px(i + ivec2(1, 1)), f.x), f.y), far_h, pl);
 }
 
 // the ground's normal (the valley from 2 m steps, as before)
@@ -114,10 +240,21 @@ vec3 land_n(vec2 xz) {
 }
 
 vec4 wide_k(vec2 xz) {
+	float pl = land_planet(xz);
+	vec4 far_k = vec4(0.0);
+	if (pl > 0.0) {
+		far_k = textureLod(kmap, pl_kuv(xz, 0.0), 0.0);
+		float dp = PL_SEA - pl_quick(xz);
+		far_k.g = clamp(dp * 0.5, 0.0, 1.0);
+		far_k.r *= step(dp, 0.0);
+		if (pl >= 1.0) {
+			return far_k;
+		}
+	}
 	vec2 u = (xz - WIDE_0) / (WIDE_TEX * float(WIDE_N));
 	u = 1.0 - abs(1.0 - abs(u));                              // mirrored past the edge
 	vec2 p = clamp(u * float(WIDE_N), vec2(0.5), vec2(float(WIDE_N) - 0.5)) + vec2(0.0, float(VAL_N.y));
-	return textureLod(kmap, p / KMAP_N, 0.0);
+	return mix(textureLod(kmap, p / KMAP_N, 0.0), far_k, pl);
 }
 
 // ground kinds: r forest, g water depth / 2, b bare rock, a worn path (none far out)
@@ -137,6 +274,9 @@ vec4 land_k(vec2 xz) {
 // the colour of the land out there: -1 red canyon country .. 0 plain sand .. 1 white salt
 float land_tint(vec2 xz) {
 	float w = land_wide(xz);
+	if (land_planet(xz) >= 1.0) {
+		return (textureLod(kmap, pl_kuv(xz, 0.0), 0.0).a * 255.0 - 5.0) / 125.0 - 1.0;
+	}
 	return w <= 0.0 ? 0.0 : ((wide_k(xz).a * 255.0 - 5.0) / 250.0 * 2.0 - 1.0) * w;
 }
 
@@ -144,4 +284,19 @@ float land_tint(vec2 xz) {
 vec2 land_grove_uv(vec2 xz) {
 	vec2 u = (xz - VAL.xy) / VAL.zw;
 	return abs(mod(u + 1.0, 2.0) - 1.0);
+}
+
+// kinds and normal of the ground under one pixel, worked out together: out on the planet both come from the same reads,
+// and the water's edge is exact
+void land_kn(vec2 xz, out vec4 k, out vec3 n) {
+	if (land_planet(xz) >= 1.0) {
+		vec4 g = pl_ground(xz);
+		n = normalize(vec3(-g.y, 1.0, -g.z));
+		k = vec4(textureLod(kmap, pl_kuv(xz, 0.0), 0.0).rgb, 0.0);
+		k.g = clamp(g.w * 0.5, 0.0, 1.0);
+		k.r *= step(g.w, 0.0);
+	} else {
+		k = land_k(xz);
+		n = land_n(xz);
+	}
 }

@@ -336,13 +336,19 @@ func ring_at() -> Vector3:
 
 # ------------------------------------------------------------------ altitude slider
 ## slider value 0..1 <-> metres above ground (more room low down, where it matters)
+## the ceiling of the slider: the planet's when there is one
+static var planet_top := 0.0
+static func top() -> float:
+	return maxf(ALT_TOP, planet_top)
+
+
 static func alt_of(v: float) -> float:
 	v = clampf(v, 0.0, 1.0)
-	return ALT_TOP * v * v
+	return top() * v * v
 
 
 static func v_of(alt: float) -> float:
-	return sqrt(clampf(alt / ALT_TOP, 0.0, 1.0))
+	return sqrt(clampf(alt / top(), 0.0, 1.0))
 
 
 ## flight step: hold or chase the set height (slider mode)

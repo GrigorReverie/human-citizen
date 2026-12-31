@@ -250,6 +250,8 @@ func state() -> Dictionary:
 		if main._parked and kit != null:
 			cp = kit.ramp() + Vector3(-1.5, 0, 1.5)      # never inside the hull (interface thread 12-20: it trapped him)
 	d["captain"] = {"x": cp.x, "z": cp.z, "fx": cap.facing.x, "fz": cap.facing.y}
+	if main.ground.planet != null:            # which stretch of the planet these numbers lie in (Planet.origin)
+		d["planet"] = [main.ground.planet.origin.x, main.ground.planet.origin.y]
 	if main._parked:
 		d["ship"] = {"parked": true, "x": main._ship_at.x, "y": main._ship_at.y, "z": main._ship_at.z}
 	elif main.core != null:

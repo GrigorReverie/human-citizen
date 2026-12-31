@@ -288,6 +288,14 @@ func _you() -> Vector2:
 	return Vector2(n.global_position.x, n.global_position.z)
 
 
+## the game's x, z were moved by d (Planet's jumps)
+func shift(d: Vector2) -> void:
+	centre += d
+	_scan_at += d
+	if _world() == null and waypoint != null:
+		waypoint = (waypoint as Vector2) + d
+
+
 func _reveal(p: Vector2, r: float) -> void:
 	var cx := (p.x - ValleyMap.X0) / SEEN_CELL
 	var cz := (p.y - ValleyMap.Z0) / SEEN_CELL
