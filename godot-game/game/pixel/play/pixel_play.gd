@@ -56,6 +56,7 @@ var cargo: V3Cargo
 var surface: V3Surface         ## water, mud, wet and cold for everyone (12-29)
 var moves: V3Moves                    # the earlier versions' moves, one set of rules for everyone
 var black_box: V3BlackBox
+var testing: V3Testing                # the test menu's switches (YOU, Testing)
 var flags := {}                  ## story flags (kesh_home ...)
 var notes: Array = []            ## the last notices
 var day := 1
@@ -106,6 +107,7 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	if pre != null:
 		save = pre
 	continued = not save.loaded.is_empty()
+	testing = V3Testing.new(m, self)
 	sound = PixelSound.new()
 	add_child(sound)
 	sound.setup(m, self)
@@ -199,6 +201,8 @@ func setup(m: Node3D, pre: PlaySave = null) -> void:
 	save.register("asks", asks.save_state, asks.load_state)
 	save.register("camp", camp.save_state, camp.load_state)
 	save.register("encounters", encounters.save_state, encounters.load_state)
+	if main.land != null and main.land.use != null:
+		save.register("ways", main.land.use.save_state, main.land.use.load_state)
 	save.register("flags", func(): return flags, func(d): if typeof(d) == TYPE_DICTIONARY: flags = d)
 	_pending = save.loaded.duplicate(true)
 	day = int(_pending.get("day", 1))

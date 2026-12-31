@@ -28,7 +28,7 @@ static func all() -> Array:
 			var p := PackedVector2Array()
 			for q in r["pts"]:
 				p.append(Vector2(q[0], q[1]))
-			_all.append({"a": r["a"], "b": r["b"], "k": int(r.get("k", 0)), "old": r.get("old", false), "seat": r.get("seat", false), "pts": p, "box": Array(p).reduce(func(b, q): return b.expand(q), Rect2(p[0], Vector2.ZERO)).grow(1.0)})
+			_all.append({"a": r["a"], "b": r["b"], "k": int(r.get("k", 0)), "old": r.get("old", false), "seat": r.get("seat", false), "of": r.get("of", ""), "new": r.get("new", false), "wear": 0.0 if r.get("new", false) else 1.0, "pts": p, "box": Array(p).reduce(func(b, q): return b.expand(q), Rect2(p[0], Vector2.ZERO)).grow(1.0)})
 		for r in _all.filter(func(e): return e["k"] == 0):                    # where one ends on another
 			for q in _all:
 				if q != r and q["k"] == 0 and (q["pts"] as PackedVector2Array).has(r["pts"][-1]):
@@ -42,11 +42,12 @@ func _init() -> void:
 		if r["old"]:                      # the valley's own ground shows that one
 			continue
 		var p: PackedVector2Array = r["pts"]
-		for i in p.size() - 1:
-			add(p[i], p[i + 1], r["k"], false)
+		if not r["new"]:                  # (things grow and lie where there may be a way one day)
+			for i in p.size() - 1:
+				add(p[i], p[i + 1], r["k"], false)
 		p = PathPlan.lean(p, {}, 0.7, 220.0)
 		for i in p.size() - 1:
-			shown.append([p[i], p[i + 1], r["k"]])
+			shown.append([p[i], p[i + 1], r["k"], r])
 
 
 func clear() -> void:
@@ -88,7 +89,7 @@ func edge(p: Vector2) -> float:
 func marks(box: Rect2) -> Array:
 	var out := []
 	for r in list:
-		if r["k"] < 2 or r["old"]:
+		if r["k"] < 2 or r["old"] or r["wear"] < 0.4:         # (nobody keeps stones piled where nobody goes)
 			continue
 		var p: PackedVector2Array = r["pts"]
 		for e in [[p[0], p[1], false], [p[-1], p[-2], r["seat"]]]:
@@ -173,14 +174,41 @@ func show(focus: Vector2, mats: Array, reach := 900.0) -> void:
 	for s in shown:
 		var d: float = focus.distance_squared_to(Geometry2D.get_closest_point_to_segment(focus, s[0], s[1]))
 		if d < _far * _far and d < KINDS[s[2]]["far"] * KINDS[s[2]]["far"] and (far < 400.0 or s[2] < 3) and (far < 700.0 or s[2] < 2):
+			if s.size() > 3 and s[3]["wear"] < WayUse.SEEN:
+				continue
 			by.append([d * (1.0 if s[2] < 2 else 4.0), s])           # the big ones first where there are too many
 	by.sort_custom(func(x, y): return x[0] < y[0])
 	var v := PackedVector4Array()
 	var kinds := PackedFloat32Array()
+	var worn := PackedFloat32Array()
 	for i in SHOWN:
 		v.append(Vector4(by[i][1][0].x, by[i][1][0].y, by[i][1][1].x, by[i][1][1].y) if i < by.size() else Vector4())
 		kinds.append(float(by[i][1][2]) if i < by.size() else 0.0)
+		worn.append(by[i][1][3]["wear"] if i < by.size() and by[i][1].size() > 3 else 1.0)
 	for m in mats:
 		m.set_shader_parameter("road_n", mini(by.size(), SHOWN))
 		m.set_shader_parameter("road_seg", v)
 		m.set_shader_parameter("road_kind", kinds)
+		m.set_shader_parameter("road_wear", worn)
+
+
+## the wear has changed: hand the ground the stretches again next time
+func worn() -> void:
+	_near = Vector2(INF, INF)
+
+
+## which of the ways he is on, -1 = none. The nearest one that is no farther from its middle than its kind is wide
+func under(p: Vector2) -> int:
+	var best := -1
+	var least := INF
+	for n in list.size():
+		var r: Dictionary = list[n]
+		if r["old"] or not (r["box"] as Rect2).grow(4.0).has_point(p):
+			continue
+		var pts: PackedVector2Array = r["pts"]
+		for i in pts.size() - 1:
+			var d: float = p.distance_to(Geometry2D.get_closest_point_to_segment(p, pts[i], pts[i + 1])) - KINDS[r["k"]]["half"]
+			if d < minf(least, 3.0):          # (one that is not there yet he can only follow by and large)
+				least = d
+				best = n
+	return best

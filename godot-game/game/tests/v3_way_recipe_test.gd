@@ -59,6 +59,18 @@ func _initialize() -> void:
 				seen["a new town left out"] = n
 			if more.any(func(w): return ways.any(func(o): return o["a"] == w["a"] and o["b"] == w["b"])):
 				seen["the same way laid twice"] = n
+			# something came down days ago: no way to it, and it is no reason for another; once it has been there a while it is joined
+			var fresh := places.duplicate(true)
+			fresh["fresh"] = {"at": Vector2(-5300, -400), "role": "sight", "since": 3.0}
+			var with := WayRecipe.ways(fresh, hard, habits)
+			var to_it := with.filter(func(w): return "fresh" in [w["a"], w["b"]])
+			if to_it.size() != 1 or not to_it[0].has("new") or to_it[0]["k"] < 2:
+				seen["a standing way to what has only just come up"] = n
+			if str(with.filter(func(w): return not w.has("new"))) != str(WayRecipe.ways(places, hard, habits)):
+				seen["what has only just come up changed the other ways"] = n
+			fresh["fresh"]["since"] = 200.0
+			if WayRecipe.ways(fresh, hard, habits).any(func(w): return w.has("new")):
+				seen["still no way to a place that has stood 200 days"] = n
 			# a town, a sight, then a camp moves on: roads others use stay, everyone is still joined, nothing hangs on a camp
 			places["camp"] = {"at": Vector2(-3000, 5000), "role": "camp"}
 			var now := ways + more

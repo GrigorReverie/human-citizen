@@ -40,6 +40,7 @@ var lamp_at := Vector3(5.2, 1.3, 0.9)      # landing lights (z mirrored)
 # --- the way in
 var floor_y := 1.4
 var ramp_x := Vector2(-10.2, -7.0)   # foot .. hinge
+var ramp_lap := 0.0                  # the hold's floor starts this much before the hinge
 var ramp_z := Vector2(-1.5, 1.5)
 var ramp_side := 0.22                # the raised edge you can't step over
 var hold := Rect2(-7.0, -1.68, 5.38, 3.36)
@@ -197,6 +198,7 @@ static func brask() -> ShipKind:
 	s.floor_y = 2.8
 	s.seat_dy = 3.0
 	s.ramp_x = Vector2(-28.9, -22.0)
+	s.ramp_lap = 0.65
 	s.ramp_z = Vector2(-4.2, 4.2)
 	s.ramp_side = 0.5
 	s.hold = Rect2(-22.0, -5.3, 17.5, 10.6)
@@ -292,13 +294,13 @@ func zone(lx: float, lz: float, lv := "?") -> String:
 	return ""
 
 
-## her ramp and floor height over the ground under her, or NAN
-func floor_at(lx: float, lz: float) -> float:
+## her ramp and floor height over the ground under her, or NAN (low: the land at the ramp's foot lies this much lower)
+func floor_at(lx: float, lz: float, low := 0.0) -> float:
 	match zone(lx, lz):
 		"hold", "cabin":
 			return floor_y if decks == null else decks.floor_at(lx, lz)
 		"ramp":
-			return maxf(floor_y * (lx - ramp_x.x) / (ramp_x.y - ramp_x.x), 0.0)
+			return lerpf(low, floor_y, clampf((lx - ramp_x.x) / (ramp_x.y - ramp_lap - ramp_x.x), 0.0, 1.0))
 	return NAN
 
 
