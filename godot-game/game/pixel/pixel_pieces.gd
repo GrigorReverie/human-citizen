@@ -100,6 +100,11 @@ func _init() -> void:
 		var br: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/brask_pieces.json"))
 		lib["pieces"].merge(br["pieces"], true)
 		lib["atlases"].merge(br["atlases"], true)
+	# a capital's street (blender/pixel_city/city_street.py): one pack, fetched only where such a street stands (CityStreet)
+	if FileAccess.file_exists("res://pixel/city/city_pieces.json"):
+		var ct: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/city/city_pieces.json"))
+		lib["pieces"].merge(ct["pieces"], true)
+		lib["atlases"].merge(ct["atlases"], true)
 	for a in lib["atlases"]:
 		var m := ShaderMaterial.new()
 		m.shader = SHADER_CUT if str(a).ends_with("_cut") else (SHADER_TOWN if str(a) == "town" or str(a).begins_with("look_") else SHADER)

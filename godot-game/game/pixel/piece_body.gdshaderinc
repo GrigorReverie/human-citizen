@@ -14,6 +14,10 @@ uniform float gain = 1.0;           // 12-30: one picture's paint made lighter o
 uniform float mover = 0.0;          // 12-25: a moving sprite (rover, flying Brask): its light comes from a live march, never the still mask
 uniform float true_depth = 1.0;    // 12-29 (TRUE_DEPTH shaders only): link tdepth=0 = the old one-depth pictures
 uniform float room_half = 0.0;      // a ship's cutaway: how far from her middle line it is indoors (m); her engines and wings beyond it stand in the sun
+uniform float storey_y = -1.0e5;    // a city house opened at one storey: its floor (world height); its own walls below that are outdoors
+uniform vec4 house_box = vec4(0.0);  // ... and its walls (x0 z0 x1 z1)
+uniform float relief = 0.0;         // walls full of sills, balconies and shutters: a narrow ledge takes the light of the wall it sits on
+uniform float paving = 0.0;         // a whole street's ground in one picture: it lies on the land, not a step before it like a wall
 uniform float own_room = 0.0;       // the parked ship's body, ramp and pods: all of them give way to her cutaway, however far out their cards stand
 uniform float inside = 0.0;         // (its own copy of the material: instance uniforms ran out of slots, 4096)
 // 0 day .. 1 night: lit windows and door lamps (nh alpha below 1) glow
@@ -227,13 +231,16 @@ void fragment() {
 	float hb = t.b;
 	float hs = t.b;
 	float hn = 1.0;
+	vec2 nsum = t.xy;
 	// (12-29 speed: only the pictures that use the true point below read the eight neighbours)
 	bool need_true = stand_out || (tree_true > 0.5 && stiff < 0.5 && hgt > 4.0);
 	for (int k = 0; need_true && k < 8; k++) {
 		float r = k < 4 ? 1.0 : 2.0;
 		int kk = k % 4;
 		vec2 o = vec2(kk == 0 ? r : (kk == 1 ? -r : 0.0), kk == 2 ? r : (kk == 3 ? -r : 0.0)) * nts;
-		float b2 = texture(nh, uv + o).b;
+		vec3 nb = texture(nh, uv + o).xyz;
+		float b2 = nb.z;
+		nsum += nb.xy;
 		if (abs(b2 - hb) < 0.04) {
 			hs += b2;
 			hn += 1.0;
@@ -297,7 +304,7 @@ void fragment() {
 		float hy_d = base.y + t.b * hgt;
 		vec3 g = qpos + fwd_d * ((hy_d - qpos.y) / fwd_d.y);
 		g.y = base.y;
-		g -= fwd_d * 0.7;                  // towards the camera like a person's feet, so the ground never cuts it
+		g -= fwd_d * (paving > 0.5 ? 0.25 - 11.0 * smoothstep(0.3, 0.9, wi_t.w) : 0.7);                  // towards the camera like a person's feet, so the ground never cuts it
 		vec4 cl_d = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(g, 1.0));
 		vec4 cq_d = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(qpos, 1.0));
 		DEPTH = clamp(FRAGCOORD.z + (cl_d.z / cl_d.w - cq_d.z / cq_d.w) * DEPTH_K, 0.0, 1.0);
@@ -322,9 +329,18 @@ void fragment() {
 #endif
 #ifdef CUT
 		// under the (cut away) roof it is shade: the room is lit by its own lamps, the stove and the doorway
-		bool indoor = tp.x > wi_box.x + 0.3 && tp.x < wi_box.z - 0.3 && tp.z > wi_box.y + 0.3 && tp.z < wi_box.w - 0.3;
+		vec4 rb = storey_y > -9.0e4 && wi_t.w < 1.5 ? house_box + vec4(-0.5, -0.5, 0.5, 0.5) : wi_box;      // (the box is wider than the house where things before it give way)
+		float rb_in = min(min(tp.x - rb.x, rb.z - tp.x), min(tp.z - rb.y, rb.w - tp.z));                      // how far inside its walls
+		bool indoor = rb_in > 0.3;
 		bool wing = room_half > 0.1 && abs(tp.z - base.z) > room_half;
 		indoor = indoor && !wing;
+		if (tp.y < storey_y - 0.2 && wi_t.w < 1.5) {
+			// below the open storey: the shaft of its stairs is indoors, everything else is the front of the house in the street
+			indoor = rb_in > 0.95;
+			if (!indoor) {
+				wp += (rb.w - tp.z < tp.x - rb.x ? vec3(0.0, 0.0, 1.0) : vec3(-1.0, 0.0, 0.0)) * 0.9;      // its two near walls (clear of its own cells in the shade buffer)
+			}
+		}
 		float vis = indoor ? 0.0 : px_sun(wp + vec3(0.0, sbias, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 		if (wing) {
 			vis = smoothstep(2.6, 3.4, tp.y - base.y) * cloud_shade(wp.xz);      // (the shade buffer is too coarse for her own wings on themselves)
@@ -382,13 +398,26 @@ void fragment() {
 				// walls now take their true point, stepped out along the wall's own normal (and up) so the march clears
 				// the building's own cell. People's shadows are read there too; a wall facing the sun loses more light
 				// than the ground does, so their share is eased to read as the same shadow.
-				vec3 nw = normalize(vec3(n.x, 0.0, n.z) + vec3(0.0, 0.001, 0.0));
+				vec3 nm = n;
+				if (relief > 0.5) {
+					vec2 mxy = nsum / 9.0 * 2.0 - 1.0;
+					mxy.x *= sign(nflip + 0.0001);
+					nm = normalize((INV_VIEW_MATRIX * vec4(mxy, sqrt(max(0.0, 1.0 - dot(mxy, mxy))), 0.0)).xyz);
+				}
+				vec3 nw = normalize(vec3(nm.x, 0.0, nm.z) + vec3(0.0, 0.001, 0.0));
+				if (relief > 0.5) {
+					nw = nm.z > -nm.x ? vec3(0.0, 0.0, 1.0) : vec3(-1.0, 0.0, 0.0);      // (street blocks have two walls in view: every pixel of one steps out the same way)
+				}
 				vec3 tlp = wp_true + nw * (0.45 + hf_rect.z / float(textureSize(hf_top, 0).x) * 1.5) + vec3(0.0, sbias * 0.5, 0.0);
 				float v_true = px_sun_np(tlp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
 				// roofs (normal up): their own true point, lifted clear of the cell it is the top of. (Until 12-31 they read the
 				// point in front of the wall below them, so half a flat roof lay in the shade of something down on the street)
-				float v_old = px_sun_np(wp_true + vec3(0.0, sbias + 0.35, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
-				vis = mix(v_true, v_old, smoothstep(0.55, 0.85, n.y)) * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
+				float up = smoothstep(0.55, 0.85, min(n.y, nm.y));
+				// (street walls: the march's long steps jump over a neighbour's corner on every other row, a grid of lit dots in the
+				// shade. A second ray half a step on closes it, in place of the roof's ray that a wall has no use for)
+				bool wall2 = relief > 0.5 && up < 0.5;
+				float v_old = px_sun_np(wall2 ? tlp + sun_dir * 0.7 : wp_true + vec3(0.0, sbias + 0.35, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
+				vis = (wall2 ? min(v_true, v_old) : mix(v_true, v_old, up)) * (1.0 - 0.62 * pp_shadow(wp_true + vec3(0.0, 0.05, 0.0))) * cloud_shade(wp.xz);
 			} else {
 				vis = px_sun(lp, vec3(0.0, 1.0, 0.0), FRAGCOORD.xy) * cloud_shade(wp.xz);
 			}
@@ -409,8 +438,7 @@ void fragment() {
 		// in there. Like there isn't ceiling light". Rooms get the even light of their ceiling panels, whatever the
 		// hour: strongest on floors and tops, a little less by the walls; the wall lamps stay as warm pools on top.
 		if (indoor && wi_t.y < 0.5) {
-			float edge = min(min(tp.x - wi_box.x, wi_box.z - tp.x), min(tp.z - wi_box.y, wi_box.w - tp.z));
-			float k = (0.72 + 0.28 * smoothstep(0.3, 2.5, edge)) * (0.55 + 0.45 * max(n.y, 0.0));
+			float k = (0.72 + 0.28 * smoothstep(0.3, 2.5, rb_in)) * (0.55 + 0.45 * max(n.y, 0.0));
 			o += albedo * vec3(0.80, 0.74, 0.64) * 0.62 * k * wi_t.x;
 		}
 #endif
@@ -439,6 +467,7 @@ void fragment() {
 		o += albedo * vec3(0.12, 0.135, 0.18) * wi_t.y * (1.0 - 0.8 * wi_t.z);      // the cave's faint cool fill (as CUT)
 	} else {
 		o *= 1.0 - 0.94 * wi_t.y;           // in the cave: the world outside is dark
+		o *= 1.0 - 0.88 * clamp(wi_t.w - 1.0, 0.0, 1.0);      // and round a cellar
 	}
 #endif
 #ifndef CUT

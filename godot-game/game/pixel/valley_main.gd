@@ -46,6 +46,7 @@ var _pilot_t := 0.0             # s since Ines took her (a thumb already on the 
 var _said_ms := -100000         # when the flight core last spoke (a toast at most every 12 s)
 var night := 0.0
 var folk: Node3D
+var city: CityStreet = null            # link go=street: the first street of a capital, with a house to walk through (pixel/city/)
 var _fly_focus: Node3D        # where the flying ship really is (the camera follows it; the ship picture is drawn nearer the camera)
 var ship_grow := 1.0
 var sk: ShipKind = null         # the ship he flies: all her numbers (pixel/ship_kind.gd; link ship=brask = the Brask)
@@ -248,6 +249,10 @@ func _ready() -> void:
 	var cl := 1.0 if opts.get("clean", "1") == "1" else 0.0     # Grigor 12-21 15:13Z liked the sharp shadows: on by default (clean=0 = soft)
 	RenderingServer.global_shader_parameter_set("px_clean", Vector4(cl, cl, cl, 0.0))
 	_glow_fixed = scatter.fixed(false) + land.lamps()
+	if CityStreet.wanted(opts):
+		city = CityStreet.new()
+		city.setup(self)
+		_glow_fixed += city.glow()
 	_set_parked_picture_at(_ship_at)
 	# test stills: link props=id@x,z[@k[@f]];... sets library pieces down on the ground (shadow examples)
 	if opts.has("props"):
@@ -1312,6 +1317,10 @@ func _planet_start(pre_save) -> void:
 	# link go=<land> or go=lat,lon starts there (stills, tests): go=snow&fly=1&falt=300
 	if opts.has("go"):
 		var g := str(opts["go"])
+		if CityStreet.wanted(opts):
+			var ca := CityStreet.AT
+			opts.merge({"at": "%f,%f" % [ca.x - 25.5, ca.y], "ship_at": "%f,%f" % [ca.x - 130.0, ca.y + 70.0], "wx": "0", "t": "15.2", "zoom": "26"})
+			return
 		var ll: Vector2 = pl.heart(g) if not g.contains(",") else Vector2(float(g.get_slice(",", 0)), float(g.get_slice(",", 1)))
 		var at := pl.here_of(ll)
 		at += pl.jump(at)
@@ -1769,7 +1778,13 @@ func _walk(delta: float) -> void:
 	var u := Vector3(-rig.camera.global_basis.z.x, 0, -rig.camera.global_basis.z.z).normalized()
 	# stick up (v.y > 0, a drag up the screen) walks him UP the screen (Grigor 12-19: it walked him down)
 	var dir := (r * v.x + u * v.y)
-	if sk.decks != null and sk.decks.level != "":           # up inside a ship with storeys: her own floors and walls (ShipDecks)
+	if city != null and city.level != "":                   # in a house with storeys (CityStreet)
+		if dir.length() > 0.01:
+			dir = dir.normalized()
+			captain.position = city.walk(captain.position, dir, spd * delta)
+			cs.facing = Vector2(dir.x, dir.z)
+			captain.facing = cs.facing
+	elif sk.decks != null and sk.decks.level != "":           # up inside a ship with storeys: her own floors and walls (ShipDecks)
 		if dir.length() > 0.01:
 			dir = dir.normalized()
 			captain.position = sk.decks.walk(captain.position, dir, spd * delta)
@@ -1836,6 +1851,8 @@ func _walk(delta: float) -> void:
 		var tfl: float = play.camp.floor_y(captain.position)        # on the big tent's floor
 		if not is_nan(tfl):
 			captain.position.y = tfl
+	if city != null:
+		city.stand()
 	var dk := scatter.deck_y(captain.position.x, captain.position.z)
 	if not is_nan(dk) and dk > captain.position.y - 0.3:
 		captain.position.y = maxf(captain.position.y, dk)       # on the bridge's planks: dry feet
@@ -2159,6 +2176,8 @@ func _process(delta: float) -> void:
 	if sk.decks != null:
 		sk.decks.main = self
 		sk.decks.tick(delta)
+	if city != null:
+		city.tick(delta)
 	_ramp_tick(delta)
 	_pose_tick(delta)
 	_seat_tick(delta)
@@ -2249,6 +2268,8 @@ func _auto_step(delta: float) -> void:
 				cs.facing = dir
 				captain.facing = dir
 			captain.position.y = ground.height_at(captain.position.x, captain.position.z) + scatter.cave_floor_dy(captain.position.x, captain.position.z)
+			if city != null:
+				city.stand()
 		"move":
 			if not s.has("from"):
 				s["from"] = captain.position
@@ -2441,6 +2462,8 @@ func _deck_clear(a: Vector3, b: Vector3) -> bool:
 ## her deck means the deck, not the ground under it; a tap on the land outside walks him down her aisle and the ramp, then
 ## on to the spot. Her walls and hull = no walk out by mistake
 func ship_tap(sp: Vector2) -> bool:
+	if city != null and city.tap(sp):
+		return true
 	if sk.seat == null or not _parked or not captain.visible or auto_busy() or not in_ship(captain.position) in ["hold", "cabin"]:
 		return false
 	var o: Vector3 = rig.camera.project_ray_origin(sp)

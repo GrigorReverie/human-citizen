@@ -448,6 +448,8 @@ func markers() -> Array:
 		out.append_array(wear.markers())           # her systems, each on its own spot
 	if main.sk.decks != null and main.sk.decks.main != null:
 		out.append_array(main.sk.decks.markers())  # her lift, ladders and the pilot's seat
+	if main.city != null:
+		out.append_array(main.city.markers())      # the house in the street: stairs, the bar, the clinic, a bed
 	if on("kit"):
 		for km in kit.markers():
 			if km["key"] == "kit_brask":
@@ -765,6 +767,8 @@ func _press(id: String) -> String:
 		return combat.press(id)
 	if head.begins_with("cave_") or head in ["lamp_set", "lamp_take"]:
 		return cave.press(id)
+	if head == "city":
+		return main.city.press(id) if main.city != null else ""
 	if head == "deck":
 		return main.sk.decks.press(id) if main.sk.decks != null else ""
 	if id == "sys:sit":

@@ -54,7 +54,7 @@ void vertex() {
 	crk = w.x > -590.0 && w.x < 2900.0 ? w.z - 205.0 - 70.0 * sin(w.x / 340.0 + 0.6) - 28.0 * sin(w.x / 97.0 + 2.0) : 999.0;
 	// in the walk-in cave the valley's ground is only the dark behind the picture: pushed back in depth (the view is
 	// flat-on, nothing moves), so the cave's sunken floors and pools, which lie below it, are not covered by it
-	vp.z -= 11.0 * smoothstep(0.3, 0.9, wi_t.y);
+	vp.z -= 11.0 * smoothstep(0.3, 0.9, max(wi_t.y, wi_t.w));      // (w: in a house with a cellar)
 	// round every cave's ledge too: its cut goes down below the land, and the picture of it stands that much deeper
 	float ld = 99.0;
 	for (int i = 0; i < 4; i++) {
@@ -983,5 +983,6 @@ void fragment() {
 		o *= 1.0 - (l10 * 0.10 + l50 * 0.12) * lk;
 	}
 	o *= 1.0 - 0.985 * wi_t.y;              // in the cave: the valley outside goes dark
+	o *= 1.0 - 0.9 * clamp(wi_t.w - 1.0, 0.0, 1.0);
 	ALBEDO = px_grade(o, far);
 }
