@@ -8,7 +8,7 @@ extends RefCounted
 
 const MOST := 6                     # as many as the shader takes (piece_body, gone)
 const OPEN_S := 0.35
-const STUB := 0.45                  # m of wall left standing
+var stub := 0.45                    # m of wall left standing (0 where the place lays the opened house down itself, AlleyKit.cut)
 const ROUND := [2.5, 5.0]           # m round him that should be in view too, once something hides him
 
 var mats: Array = []
@@ -75,7 +75,7 @@ func tick(dt: float, at: Vector3, to_cam: Vector3, on := true) -> void:
 	for i in boxes.size():
 		boxes[i][8] = move_toward(boxes[i][8], 1.05 if _want.has(i) else 0.0, dt / OPEN_S)
 		if boxes[i][8] > 0.0 and out.size() < MOST:
-			out.append(Vector4(boxes[i][6], boxes[i][7], boxes[i][8], STUB))
+			out.append(Vector4(boxes[i][6], boxes[i][7], boxes[i][8], stub))
 	_live = not out.is_empty()
 	while out.size() < MOST:
 		out.append(Vector4.ZERO)

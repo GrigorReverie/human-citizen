@@ -1,5 +1,605 @@
 {
  "pieces": {
+  "city_al_arch_e": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "walk_under"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 3.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    23.0,
+    61.0
+   ],
+   "rect": [
+    668,
+    1311,
+    46,
+    74
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_arch_e_hb.png",
+    "range": 24.0,
+    "size": [
+     3.5,
+     6.3
+    ]
+   }
+  },
+  "city_al_arch_n": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "walk_under"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 3.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    23.0,
+    61.0
+   ],
+   "rect": [
+    716,
+    1311,
+    46,
+    74
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_arch_n_hb.png",
+    "range": 24.0,
+    "size": [
+     6.3,
+     3.5
+    ]
+   }
+  },
+  "city_al_bins_s": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 1.7,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    21.0,
+    30.0
+   ],
+   "rect": [
+    432,
+    1503,
+    47,
+    42
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_bins_s_hb.png",
+    "range": 24.0,
+    "size": [
+     6.0,
+     4.0
+    ]
+   }
+  },
+  "city_al_bins_w": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 1.7,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    26.0,
+    30.0
+   ],
+   "rect": [
+    567,
+    1503,
+    48,
+    40
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_bins_w_hb.png",
+    "range": 24.0,
+    "size": [
+     4.0,
+     6.0
+    ]
+   }
+  },
+  "city_al_crates_s": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 1.3,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    19.0,
+    16.0
+   ],
+   "rect": [
+    953,
+    1503,
+    40,
+    24
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_crates_s_hb.png",
+    "range": 24.0,
+    "size": [
+     5.6,
+     4.1
+    ]
+   }
+  },
+  "city_al_crates_w": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 1.3,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    21.0,
+    15.0
+   ],
+   "rect": [
+    0,
+    1560,
+    40,
+    23
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_crates_w_hb.png",
+    "range": 24.0,
+    "size": [
+     4.1,
+     5.6
+    ]
+   }
+  },
+  "city_al_gas_s": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 1.9,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    17.0,
+    39.0
+   ],
+   "rect": [
+    285,
+    1503,
+    33,
+    48
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_gas_s_hb.png",
+    "range": 24.0,
+    "size": [
+     5.6,
+     3.85
+    ]
+   }
+  },
+  "city_al_gas_w": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 1.9,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    16.0,
+    41.0
+   ],
+   "rect": [
+    196,
+    1503,
+    33,
+    50
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_gas_w_hb.png",
+    "range": 24.0,
+    "size": [
+     3.85,
+     5.6
+    ]
+   }
+  },
+  "city_al_grow_s": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 3.0,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    19.0,
+    51.0
+   ],
+   "rect": [
+    904,
+    1311,
+    34,
+    61
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_grow_s_hb.png",
+    "range": 24.0,
+    "size": [
+     5.5,
+     4.0
+    ]
+   }
+  },
+  "city_al_grow_w": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 3.0,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    15.0,
+    50.0
+   ],
+   "rect": [
+    940,
+    1311,
+    34,
+    60
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_grow_w_hb.png",
+    "range": 24.0,
+    "size": [
+     4.0,
+     5.5
+    ]
+   }
+  },
+  "city_al_line_e": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "walk_under"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 5.3,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    25.0,
+    84.0
+   ],
+   "rect": [
+    52,
+    1503,
+    52,
+    52
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_line_e_hb.png",
+    "range": 24.0,
+    "size": [
+     3.0,
+     3.0
+    ]
+   }
+  },
+  "city_al_line_n": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [
+    "walk_under"
+   ],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 5.3,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    27.0,
+    84.0
+   ],
+   "rect": [
+    231,
+    1503,
+    52,
+    49
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_line_n_hb.png",
+    "range": 24.0,
+    "size": [
+     3.0,
+     3.0
+    ]
+   }
+  },
+  "city_al_nook_s": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 2.0,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    20.0,
+    37.0
+   ],
+   "rect": [
+    106,
+    1503,
+    43,
+    52
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_nook_s_hb.png",
+    "range": 24.0,
+    "size": [
+     6.2,
+     4.15
+    ]
+   }
+  },
+  "city_al_nook_w": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 2.0,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    23.0,
+    37.0
+   ],
+   "rect": [
+    151,
+    1503,
+    43,
+    52
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_nook_w_hb.png",
+    "range": 24.0,
+    "size": [
+     4.15,
+     6.2
+    ]
+   }
+  },
+  "city_al_units_s": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 3.4,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    18.0,
+    55.0
+   ],
+   "rect": [
+    764,
+    1311,
+    39,
+    64
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_units_s_hb.png",
+    "range": 24.0,
+    "size": [
+     5.9,
+     3.85
+    ]
+   }
+  },
+  "city_al_units_w": {
+   "kind": "prop",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 24.0,
+   "real_height_m": 3.4,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    21.0,
+    55.0
+   ],
+   "rect": [
+    805,
+    1311,
+    39,
+    64
+   ],
+   "atlas": "look_city",
+   "source": "blender/pixel_city/city_street.py",
+   "top": {
+    "img": "res://pixel/city/art/top/al_units_w_hb.png",
+    "range": 24.0,
+    "size": [
+     3.85,
+     5.9
+    ]
+   }
+  },
   "city_arcade": {
    "kind": "building",
    "biomes": [
@@ -185,7 +785,7 @@
     45.0
    ],
    "rect": [
-    668,
+    846,
     1311,
     56,
     64
@@ -304,7 +904,7 @@
     16.0
    ],
    "rect": [
-    90,
+    730,
     1503,
     57,
     36
@@ -423,7 +1023,7 @@
     24.0
    ],
    "rect": [
-    149,
+    789,
     1503,
     42,
     36
@@ -460,7 +1060,7 @@
     33.0
    ],
    "rect": [
-    0,
+    640,
     1503,
     36,
     38
@@ -534,8 +1134,8 @@
     36.0
    ],
    "rect": [
-    890,
-    1311,
+    481,
+    1503,
     28,
     42
    ],
@@ -571,8 +1171,8 @@
     34.0
    ],
    "rect": [
-    778,
-    1311,
+    320,
+    1503,
     44,
     47
    ],
@@ -608,8 +1208,8 @@
     29.0
    ],
    "rect": [
-    920,
-    1311,
+    511,
+    1503,
     54,
     41
    ],
@@ -682,7 +1282,7 @@
     20.0
    ],
    "rect": [
-    285,
+    925,
     1503,
     26,
     25
@@ -719,8 +1319,8 @@
     30.0
    ],
    "rect": [
-    824,
-    1311,
+    366,
+    1503,
     64,
     44
    ],
@@ -797,7 +1397,7 @@
     22.0
    ],
    "rect": [
-    38,
+    678,
     1503,
     50,
     37
@@ -996,7 +1596,7 @@
     19.0
    ],
    "rect": [
-    254,
+    894,
     1503,
     29,
     26
@@ -1033,8 +1633,8 @@
     46.0
    ],
    "rect": [
-    726,
-    1311,
+    0,
+    1503,
     50,
     55
    ],
@@ -1070,8 +1670,8 @@
     18.0
    ],
    "rect": [
-    341,
-    1503,
+    42,
+    1560,
     25,
     23
    ],
@@ -1107,8 +1707,8 @@
     35.0
    ],
    "rect": [
-    976,
-    1311,
+    617,
+    1503,
     21,
     40
    ],
@@ -1144,7 +1744,7 @@
     18.0
    ],
    "rect": [
-    229,
+    869,
     1503,
     23,
     28
@@ -1181,8 +1781,8 @@
     19.0
    ],
    "rect": [
-    368,
-    1503,
+    69,
+    1560,
     22,
     23
    ],
@@ -1333,7 +1933,7 @@
     21.0
    ],
    "rect": [
-    193,
+    833,
     1503,
     34,
     30
@@ -1370,7 +1970,7 @@
     19.0
    ],
    "rect": [
-    313,
+    995,
     1503,
     26,
     24
@@ -1440,6 +2040,296 @@
     598,
     514,
     289
+   ],
+   "atlas": "look_city_ground",
+   "source": "blender/pixel_city/city_street.py"
+  },
+  "city_lane_n1": {
+   "kind": "ground",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 0.6,
+   "real_height_m": 0.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    44.0,
+    26.0
+   ],
+   "rect": [
+    516,
+    598,
+    88,
+    51
+   ],
+   "atlas": "look_city_ground",
+   "source": "blender/pixel_city/city_street.py"
+  },
+  "city_lane_n2": {
+   "kind": "ground",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 0.6,
+   "real_height_m": 0.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    44.0,
+    26.0
+   ],
+   "rect": [
+    606,
+    598,
+    88,
+    51
+   ],
+   "atlas": "look_city_ground",
+   "source": "blender/pixel_city/city_street.py"
+  },
+  "city_lane_e1": {
+   "kind": "ground",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 0.6,
+   "real_height_m": 0.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    44.0,
+    26.0
+   ],
+   "rect": [
+    696,
+    598,
+    88,
+    51
+   ],
+   "atlas": "look_city_ground",
+   "source": "blender/pixel_city/city_street.py"
+  },
+  "city_lane_e2": {
+   "kind": "ground",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 0.6,
+   "real_height_m": 0.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    44.0,
+    26.0
+   ],
+   "rect": [
+    786,
+    598,
+    88,
+    51
+   ],
+   "atlas": "look_city_ground",
+   "source": "blender/pixel_city/city_street.py"
+  },
+  "city_cut_tile": {
+   "kind": "ground",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 0.6,
+   "real_height_m": 0.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    42.0,
+    25.0
+   ],
+   "rect": [
+    876,
+    598,
+    84,
+    49
+   ],
+   "atlas": "look_city_ground",
+   "source": "blender/pixel_city/city_street.py"
+  },
+  "city_cut_wood": {
+   "kind": "ground",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 0.6,
+   "real_height_m": 0.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    42.0,
+    25.0
+   ],
+   "rect": [
+    0,
+    889,
+    84,
+    49
+   ],
+   "atlas": "look_city_ground",
+   "source": "blender/pixel_city/city_street.py"
+  },
+  "city_cut_shop": {
+   "kind": "ground",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 0.6,
+   "real_height_m": 0.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    42.0,
+    25.0
+   ],
+   "rect": [
+    86,
+    889,
+    84,
+    49
+   ],
+   "atlas": "look_city_ground",
+   "source": "blender/pixel_city/city_street.py"
+  },
+  "city_cut_room": {
+   "kind": "ground",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 0.6,
+   "real_height_m": 0.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    42.0,
+    25.0
+   ],
+   "rect": [
+    172,
+    889,
+    84,
+    49
+   ],
+   "atlas": "look_city_ground",
+   "source": "blender/pixel_city/city_street.py"
+  },
+  "city_cut_n": {
+   "kind": "ground",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 0.6,
+   "real_height_m": 0.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    21.0,
+    19.0
+   ],
+   "rect": [
+    258,
+    889,
+    42,
+    31
+   ],
+   "atlas": "look_city_ground",
+   "source": "blender/pixel_city/city_street.py"
+  },
+  "city_cut_e": {
+   "kind": "ground",
+   "biomes": [
+    "city"
+   ],
+   "tech": "frontier",
+   "wear": "worn",
+   "mechanics": [],
+   "sway": 0.0,
+   "height_m": 0.6,
+   "real_height_m": 0.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "glow": true,
+   "anchor": [
+    21.0,
+    18.0
+   ],
+   "rect": [
+    302,
+    889,
+    42,
+    30
    ],
    "atlas": "look_city_ground",
    "source": "blender/pixel_city/city_street.py"
@@ -1567,7 +2457,7 @@
    "nh": "res://pixel/city/art/look_city_nh.png",
    "size": [
     1024,
-    1544
+    1584
    ],
    "pack": "city"
   },
@@ -1576,7 +2466,7 @@
    "nh": "res://pixel/city/art/look_city_ground_nh.png",
    "size": [
     1032,
-    888
+    944
    ],
    "pack": "city"
   },
