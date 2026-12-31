@@ -68,7 +68,12 @@ func walk(lv: String, x: float, z: float) -> void:
 func _process(_d: float) -> bool:
 	f += 1
 	if f < 60:
+		if f == 2:                       # (all seven aboard here; who is out round the Mule: v3_ship_yard_test)
+			main.play.crew.yard.outside = []
+			main.play.crew.yard.st.clear()
 		return false
+	if main.play.crew.posts.who.has("Ines") and f == 60 * 30:
+		main.play.crew.posts.who["Ines"].merge({"i": 0, "t": 9999.0}, true)
 	var cr = main.play.crew
 	var po = cr.posts
 	if stage in ["follow", "out", "back"]:

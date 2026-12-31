@@ -41,6 +41,8 @@ var _splash: CPUParticles3D
 var _clods: CPUParticles3D
 var _rings: Array = []           # [x, z, born, strength], newest last (the ground shader draws them)
 var _was_rings := false
+var snow: V3Snow                # deep snow, breath (v3_snow.gd)
+var _land_t := NAN             # how much warmer the land he is in is than Halden, C
 var _soaked := 0.0             # how wet the rain has left the land (0..1)
 
 
@@ -53,6 +55,9 @@ func setup(m: Node3D, p: Node) -> void:
 		main.ground.mat.set_shader_parameter("mud_on", 0.0)
 	_splash = _bits(Color(0.62, 0.74, 0.78, 1.0), 24, 0.5)
 	_clods = _bits(Color(0.25, 0.17, 0.11, 1.0), 18, 0.55)
+	snow = V3Snow.new()
+	add_child(snow)
+	snow.setup(m, self)
 
 
 func _exit_tree() -> void:
@@ -86,6 +91,8 @@ func cave_at(p: Vector3) -> float:
 ## mud 0..1 on the low banks (ValleyMap.mud: the inside of the creek's bends and round the pool, where slow water
 ## drops its silt); none on the footbridge
 func mud_at(x: float, z: float) -> float:
+	if _mud and main.ground.planet != null and main.ground.planet_w(x, z) >= 1.0:
+		return main.ground.planet.mud_at(x, z)
 	var m := ValleyMap.mud(x, z, _soaked) if _mud else 0.0
 	if m > 0.0 and main.scatter != null and not is_nan(main.scatter.deck_y(x, z)):
 		return 0.0
@@ -114,7 +121,23 @@ func water_temp(p: Vector3) -> float:
 ## the open air, C (V3Body's night and day), colder in rain and fog (the weather's chill)
 func _air() -> float:
 	var h: float = main.hour
-	return 12.0 + 19.0 * clampf(sin((h - 6.0) / 14.0 * PI), 0.0, 1.0) - 14.0 * _storm_n("chill")
+	return 12.0 + 19.0 * clampf(sin((h - 6.0) / 14.0 * PI), 0.0, 1.0) - 14.0 * _storm_n("chill") + land_warmth()
+
+
+## each land has its own air (PlanetRecipe.LANDS "temp"); crossing into another it changes over some seconds
+func land_warmth() -> float:
+	if is_nan(_land_t):
+		_land_t = _land_goal()
+	return _land_t
+
+
+func _land_goal() -> float:
+	var pl = main.ground.planet
+	if pl == null:
+		return 0.0
+	var c: Vector3 = main.rig.target.global_position if main.rig != null and main.rig.target != null else main.captain.global_position
+	var w: float = Planet.weight(c.x, c.z)
+	return 0.0 if w <= 0.0 else float(pl.land_at(c.x, c.z).get("temp", 0.0)) * w
 
 
 ## what the weather says (V3Storm), 0 while it has no such thing
@@ -147,12 +170,12 @@ func _ground_pace(p: Vector3) -> float:
 	if d >= SWIM_IN:
 		return SWIM_V / 1.9
 	var m := mud_at(p.x, p.z) if d < 0.25 else 0.0
-	return depth_pace(d) * lerpf(1.0, 0.62, smoothstep(0.25, 0.7, m))
+	return depth_pace(d) * lerpf(1.0, 0.62, smoothstep(0.25, 0.7, m)) * snow.pace(p)
 
 
 ## a run ends in water past the shins and in real mud
 func run_ok(p: Vector3) -> bool:
-	return water_at(p) < WADE and mud_at(p.x, p.z) < MUD_ON + 0.1
+	return water_at(p) < WADE and mud_at(p.x, p.z) < MUD_ON + 0.1 and snow.run_ok(p)
 
 
 ## someone who moves at v (m/s) here goes this fast: running drops to a walk's top speed before the ground slows it
@@ -193,7 +216,7 @@ func of(cs: Object) -> Dictionary:
 
 func _new(cs: CaptainSprite) -> Dictionary:
 	var s := {"depth": 0.0, "mud": 0.0, "wet": 0.0, "line": 0.0, "cold": 0.0, "swim": false, "dirt": 0.0, "dirt_h": 0.0,
-			"next": randf() * 0.3, "dt": 0.0, "rain": 0.0, "step": 0.0, "ring": 0.0, "dip": 0.0, "shiver": false, "set": false, "on": false}
+			"cake": 0.0, "cake_h": 0.0, "snow": 0.0, "room": false, "next": randf() * 0.3, "dt": 0.0, "rain": 0.0, "step": 0.0, "ring": 0.0, "dip": 0.0, "shiver": false, "set": false, "on": false}
 	st[cs.get_instance_id()] = s
 	cs.tree_exiting.connect(func(): st.erase(cs.get_instance_id()), CONNECT_ONE_SHOT)
 	return s
@@ -225,8 +248,11 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 	var room: bool = cave <= 0.0 and (cs.indoor or main.in_ship(p) != "" or (me and main.walk_in != null and main.walk_in.cur >= 0 and not _in_cave()))
 	var d := 0.0 if room else (cave if cave > 0.0 else water_at(p))
 	var m := 0.0 if room or cave > 0.0 or d > 0.3 else mud_at(p.x, p.z)
+	var sno := 0.0 if room or cave > 0.0 or d > 0.04 else snow.depth(p)
 	s["depth"] = d
 	s["mud"] = m
+	s["snow"] = sno
+	s["room"] = room or cave > 0.0 or _in_cave()
 	if bool(s["swim"]):
 		s["swim"] = d > SWIM_OUT
 	else:
@@ -244,13 +270,20 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 	var bog := MUD_SINK * smoothstep(MUD_ON - 0.1, 0.9, m) if d < 0.12 else 0.0
 	if g == &"" and m > MUD_ON:
 		g = &"mud"
+	if sno > V3Snow.WADE_IN:
+		g = &"snow" if me and own_clothes(cs) else &"mud"
 	var was: float = s["dip"]
-	var want := under if under > 0.0 else bog
+	var want := under if under > 0.0 else maxf(bog, sno * V3Snow.LEG_IN)
 	var dip := move_toward(was, want, dt * (1.6 if swim or was > 1.0 else 1.1))
 	s["dip"] = dip
-	if g != &"" or cs.ground in [&"wade", &"swim", &"mud"]:
+	if g != &"" or cs.ground in [&"wade", &"swim", &"mud", &"snow"]:
 		cs.ground = g
-	cs.sink = dip
+	if sno > 0.0:
+		snow.wade(cs, s, p, sno, dip, speed, dt)
+	elif cs.snow_in != Vector3.ZERO:
+		cs.snow_in = Vector3.ZERO
+		main.trail.wade(cs.get_instance_id(), Vector2(p.x, p.z), 0.0)
+	cs.sink = dip if cs.snow_in.z <= 0.0 else 0.0                    # (in deep snow the way's own edge covers his legs, not a line)
 	cs.water_sink = dip if under > 0.0 or was > MUD_SINK + 0.02 else 0.0
 	# the valley's water lies on the land's own height, so a body in it is drawn that much lower; the cave's pools
 	# have a real bed (whoever walks him there has set him on it): a swimmer floats up off it
@@ -261,14 +294,28 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 	s["rain"] = clampf(float(s["rain"]) + dt * (rain / 90.0 if rain > 0.05 else -_dry_k(cs, room)), 0.0, 1.0)
 	_soak(s, cs, dt, speed, stance, d, dip, bog, room, tight)
 	_chill(s, dt, p, room, tight, cs)
+	# snow packs on up to where he stands in it, and falls off or melts again
+	var cake: float = s["cake"]
+	if sno > 0.08 and speed > 0.15:
+		s["cake_h"] = move_toward(float(s["cake_h"]), maxf(float(s["cake_h"]), dip + 0.04), dt * 0.6)
+		cake = minf(1.0, cake + dt * 0.10)
+	else:
+		cake = maxf(0.0, cake - dt * (1.0 / 12.0 if room or warm_spot(p) else 1.0 / 90.0 if _air() < 1.0 else 1.0 / 30.0))
+		if cake <= 0.0:
+			s["cake_h"] = 0.0
+	s["cake"] = cake
 	var own := cs._outfit_now()
 	if me and own == "":
 		# his own clothes keep every splash where it landed (Version 2's coat of wet and mud)
 		cs.soak_line(0.0, 0.0, 0.0, 0.0)
-		cs.wear(dt, {"water": dip + 0.03 if under > 0.0 else 0.0, "ground": &"mud" if m > MUD_ON else &"", "sink": bog, "speed": speed,
-				"stance": stance, "temp": 60.0 if warm_spot(p) else 22.0 if room else _air(), "indoor": room, "wind": 2.0, "rain": rain})
+		cs.snow_line = Vector2.ZERO
+		cs.wear(dt, {"water": dip + 0.03 if under > 0.0 else 0.0, "ground": &"mud" if m > MUD_ON else &"snow" if sno > 0.03 else &"", "sink": dip if sno > 0.03 else bog, "speed": speed,
+				"stance": stance, "temp": 60.0 if warm_spot(p) else 22.0 if room else _air(), "indoor": room, "wind": 2.0, "rain": rain, "snow": 0.0 if room or cave > 0.0 else _snow_on(p)})
 	else:
 		cs.soak_line(s["line"], s["wet"], s["dirt_h"], s["dirt"], s["rain"])
+		cs.snow_line = Vector2(s["cake_h"], cake)
+		if not me:
+			cs.coat.snow_top = move_toward(cs.coat.snow_top, 0.0 if room else minf(1.0, _snow_on(p) * 1.2), dt * (0.02 if not room else 0.1))
 	var shiver: bool = float(s["cold"]) > (SHIVER - 0.08 if bool(s["shiver"]) else SHIVER)
 	s["shiver"] = shiver
 	# everyone hunches in the rain as he does (his own is the weather's to set); shivering shows over it
@@ -283,10 +330,21 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 		if cs.weather == &"cold":
 			cs.weather = &""
 		s["set"] = false
-	s["on"] = d > 0.0 or m > 0.0 or dip > 0.001 or float(s["wet"]) > 0.02 or float(s["dirt"]) > 0.02 or float(s["cold"]) > 0.02
+	s["on"] = d > 0.0 or m > 0.0 or dip > 0.001 or float(s["wet"]) > 0.02 or float(s["dirt"]) > 0.02 or float(s["cold"]) > 0.02 or sno > 0.0 or cake > 0.0
 	if d > 0.04 or m > MUD_ON:
 		_stir(s, p, dt, speed, d, m, swim)
-	return 0 if swim or d > 0.55 and stance == 1 or d > 0.3 and stance == 2 else stance
+	return 0 if swim or maxf(d, sno) > 0.55 and stance == 1 or maxf(d, sno) > 0.3 and stance == 2 else stance
+
+
+## (the high-stepping walk through snow is drawn for his own clothes; everyone else has the walk through mud)
+func own_clothes(cs: CaptainSprite) -> bool:
+	return cs._outfit_now() == ""
+
+
+## how hard it snows on somebody standing here, 0..1
+func _snow_on(p: Vector3) -> float:
+	var s = main.get("storm")
+	return float(s.snow_at(p)) if s != null and s.has_method("snow_at") else 0.0
 
 
 func _in_cave() -> bool:
@@ -338,7 +396,13 @@ func _chill(s: Dictionary, dt: float, p: Vector3, room: bool, tight: bool, cs: C
 		rate = -1.0 / 35.0
 	else:
 		var a: float = play.cave.air_temp() if _in_cave() else _air()
-		if share > 0.12 and a < 19.0:
+		if a < 4.0:
+			# freezing air (12-31): dry and moving he has about ten minutes before he shivers at ten below, wet or in the wind far less
+			var bite := clampf((4.0 - a) / 24.0, 0.0, 1.2)
+			rate = bite * (0.5 + 1.6 * share + 0.9 * _storm_n("wind_here") + 0.35 * clampf(float(s["snow"]) - 0.3, 0.0, 0.7)) / 260.0
+			if String(cs.move).begins_with("run"):
+				rate *= 0.6
+		elif share > 0.12 and a < 19.0:
 			rate = share * clampf((19.0 - a) / 8.0, 0.0, 1.0) / 160.0
 		elif a > 24.0:
 			rate = -1.0 / 70.0                                                       # the desert sun
@@ -443,11 +507,12 @@ func _process(delta: float) -> void:
 			if off < -e.lifetime - 0.1:
 				e.visible = false
 	_send_rings()
+	_land_t = move_toward(land_warmth(), _land_goal(), delta * 1.5)
 	_say_t = maxf(0.0, _say_t - delta)
 	_seen_t -= delta
 	if _seen_t <= 0.0:
 		_seen_t = 0.5
-		CaptainSprite.water_near = CaptainSprite.water_near or _water_close() or _any_cold()
+		CaptainSprite.water_near = CaptainSprite.water_near or _water_close() or _any_cold() or snow.on and main.ground.planet.snow_at(main.captain.global_position.x, main.captain.global_position.z) > 0.0
 		CaptainSprite.rain_near = CaptainSprite.rain_near or _storm_n("rain") > 0.02
 		var sk := _storm_n("wet_ground")
 		if absf(sk - _soaked) > 0.01:

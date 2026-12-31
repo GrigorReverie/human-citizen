@@ -25,6 +25,9 @@ const CLASS := {
 	"granite_boulder": ["rock", 0.8, 1.7], "mossy_boulder": ["rock", 0.75, 1.5], "slab_stack": ["rock", 0.75, 1.3],
 	"slab_low": ["rock", 0.7, 0.7], "flat_rock": ["rock", 0.7, 0.6], "rubble_pile": ["rock", 0.6, 0.8],
 	"red_stump_rock": ["rock", 0.75, 2.4], "hoodoo": ["rock", 0.7, 4.0],
+	"sno_spruce_a": ["trunk", -0.5, 3.0], "sno_spruce_b": ["trunk", -0.45, 3.0], "sno_spruce_c": ["trunk", -0.4, 3.0],
+	"sno_ghost_a": ["trunk", -0.7, 3.0], "sno_ghost_b": ["trunk", -0.6, 3.0], "sno_birch_a": ["trunk", -0.25, 3.0], "sno_birch_b": ["trunk", -0.25, 3.0],
+	"sno_snag": ["trunk", -0.25, 2.5], "sno_sapling": ["brush", 0.0, 0.0], "sno_shrub_a": ["brush", 0.0, 0.0], "sno_shrub_b": ["brush", 0.0, 0.0],
 	"spruce": ["trunk", -0.4, 3.0], "pine": ["trunk", -0.45, 3.0], "birch": ["trunk", -0.25, 3.0],
 	"acacia": ["trunk", -0.3, 2.5], "dead_tree": ["trunk", -0.25, 2.5], "saguaro": ["trunk", -0.35, 3.0],
 	"mossy_log": ["trunk", -0.7, 0.6], "shelf_stump": ["trunk", -0.4, 0.6], "cairn": ["trunk", -0.45, 1.2],
@@ -101,7 +104,8 @@ const CLASS := {
 ## is their TRUE outline from the baked top-down height picture (the same one their shadow uses), cut into small
 ## round pieces, so a long fallen trunk is solid along its whole length and you can crouch anywhere behind it.
 const LONG := ["mossy_log", "fn_fallen", "geo_petrlog", "crk_drift", "wd_logpile", "for_woodpile", "wreck_wing",
-	"inf_pipeline", "pen_railstack", "fn_rootarch", "ruin_wall", "wreck_plates", "sf_sled", "sec_sandbags", "sec_barrier"]
+	"inf_pipeline", "pen_railstack", "fn_rootarch", "ruin_wall", "wreck_plates", "sf_sled", "sec_sandbags", "sec_barrier",
+	"fo_windfall", "ju_log", "co_drift", "dn_ribs"]
 const WALKABLE := ["ground", "walk", "crossing", "walk_under", "trail"]
 const NO_BODY_KINDS := ["building", "layer", "landmark", "ship", "ground", "tree", "plant"]
 const PART := 0.7                   # metres between the round pieces a true outline is cut into
@@ -209,18 +213,22 @@ func _add(pcs, k) -> void:
 		var d: Dictionary = pcs.piece(id)
 		var p3: Vector3 = o[1]
 		var sc: float = o[2]
-		if (not CLASS.has(id) or LONG.has(id)) and _add_body(id, d, p3, sc, mms.get(o[3]), int(o[4]), k, mine):
+		# (the lands' pieces say themselves what they are: "body" = the same three as in CLASS)
+		var own: Array = d["body"] if d.get("body") is Array else CLASS.get(id, [])
+		if d.has("body") and own.is_empty():
 			continue
-		if not CLASS.has(id):
+		if (own.is_empty() or LONG.has(id)) and _add_body(id, d, p3, sc, mms.get(o[3]), int(o[4]), k, mine):
 			continue
-		var cl: Array = CLASS[id]
+		if own.is_empty():
+			continue
+		var cl: Array = own
 		var r: float = float(cl[1])
 		r = -r if r < 0.0 else r * float(d.get("footprint_r", 1.0)) * sc
 		if cl[0] != "rock":
 			r *= clampf(sc, 0.8, 1.2)
 		var c := cell_of(p3.x, p3.z)
 		var e := {"id": id, "cls": cl[0], "pos": Vector2(p3.x, p3.z), "y": p3.y, "r": r, "h": float(cl[2]) * sc,
-			"hide": float(HIDE.get(id, 0.0)), "mmi": mms.get(o[3]), "idx": o[4], "fkey": "%s@%d,%d" % [id, roundi(p3.x * 10.0), roundi(p3.z * 10.0)],
+			"hide": float(HIDE.get(id, d.get("hide", 0.0))), "mmi": mms.get(o[3]), "idx": o[4], "fkey": "%s@%d,%d" % [id, roundi(p3.x * 10.0), roundi(p3.z * 10.0)],
 			"k": k, "cell": c}
 		if not grid.has(c):
 			grid[c] = []
@@ -230,6 +238,8 @@ func _add(pcs, k) -> void:
 			solids_n += 1
 		if flat.has(e["fkey"]):
 			_squash(e, _flat_k(e["fkey"]))
+		if not _under.is_empty() and cl[0] in ["brush", "cactus"]:
+			_press(e)
 	_by_chunk[k] = mine
 
 
@@ -268,7 +278,7 @@ func _add_body(id: String, d: Dictionary, p3: Vector3, sc: float, mmi, idx: int,
 			return false                   # no outline picture: the plain round solid from CLASS
 		var r0 := float(d.get("footprint_r", 0.4)) * sc
 		parts = [[Vector2.ZERO, r0 / maxf(sc, 0.01), _real_h(d)]]
-	var real := (float(CLASS[id][2]) if CLASS.has(id) else _real_h(d)) * sc      # cover no higher than the thing really is
+	var real := (float(CLASS[id][2]) if CLASS.has(id) else float(d["body"][2]) if d.get("body") is Array else _real_h(d)) * sc      # cover no higher than the thing really is
 	var packed := PackedVector3Array()
 	var reach := 0.0
 	for i in parts.size():
@@ -319,6 +329,8 @@ func _outline(id: String, d: Dictionary, flip: bool) -> Array:
 		var img: Image = tex.get_image() if tex != null else null
 		if img != null and img.is_compressed():
 			img.decompress()
+		if img != null and top.has("rect"):              # its own part of a land's shared page
+			img = img.get_region(Rect2i(top["rect"][0], top["rect"][1], top["rect"][2], top["rect"][3]))
 		if img != null and not img.is_empty():
 			var sz := Vector2(float(top["size"][0]), float(top["size"][1]))
 			var rng := float(top.get("range", 24.0))
@@ -478,6 +490,26 @@ func _squash(e: Dictionary, k: float) -> void:
 	mm.set_instance_transform(i, Transform3D(b, t0.origin))
 
 
+## what lies under the ships that stand here (ShipGround): the brush there is pressed to the ground until she leaves,
+## so nothing grows up through her ramp and floor
+var _under: Array[Rect2] = []
+func pressed(rects: Array[Rect2]) -> void:
+	_under = rects
+	for k in _by_chunk:
+		for e in _by_chunk[k]:
+			if e["cls"] == "brush" or e["cls"] == "cactus":
+				_press(e)
+
+
+func _press(e: Dictionary) -> void:
+	var on := false
+	for r in _under:
+		on = on or r.has_point(e["pos"])
+	if on != e.get("under", false):
+		e["under"] = on
+		_squash(e, 0.02 if on else _flat_k(e["fkey"]) if flat.has(e["fkey"]) else 1.0)
+
+
 func flatten_under(xf: Transform3D, half_len: float, half_w: float) -> int:
 	var n := 0
 	var inv := xf.affine_inverse()
@@ -519,6 +551,8 @@ func _process(delta: float) -> void:
 		# stand them back up by how long ago they were driven over
 		for i in range(_bent.size() - 1, -1, -1):       # only the ones that are bent (not the whole grid)
 			var e: Dictionary = _bent[i]
+			if e.get("under", false):
+				continue
 			_squash(e, _flat_k(e["fkey"]) if flat.has(e["fkey"]) else 1.0)
 			if not flat.has(e["fkey"]):
 				e.erase("t0")

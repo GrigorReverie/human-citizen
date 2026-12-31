@@ -75,7 +75,7 @@ func here() -> String:
 	if land_at.is_valid():
 		var land := str(land_at.call(p.x, p.z))
 		for n in places:
-			if places[n].get("land", "") == land:
+			if land != "" and places[n].get("land", "") == land:
 				return n
 	return ""
 

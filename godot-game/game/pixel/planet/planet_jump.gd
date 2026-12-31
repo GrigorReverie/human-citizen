@@ -93,6 +93,8 @@ func dry(at: Vector2):
 			var q := at + Vector2(r, 0).rotated(TAU * i / n + r)
 			if g.kinds_at(q.x, q.y).g > 0.02:
 				continue
+			if r < 1500.0 and g.planet != null and g.planet_w(q.x, q.y) >= 1.0 and _woods(g.planet, q) > (0.2 if r < 500.0 else 0.4):
+				continue                   # (a glade rather than under the trees)
 			var lo := INF
 			var hi := -INF
 			var wet := false
@@ -113,6 +115,14 @@ func dry(at: Vector2):
 			break
 		r += 24.0 if r < 240.0 else r * 0.14
 	return best
+
+
+## how far into the trees the ship would stand: the most of her middle, both ends and the side towards the camera
+static func _woods(pl: Planet, q: Vector2) -> float:
+	var k := pl.grove(q.x, q.y).x
+	for o in [Vector2(16, 0), Vector2(-16, 0), Vector2(0, 16), Vector2(0, -16), Vector2(-20, 20), Vector2(-31, 31), Vector2(-14, 32), Vector2(-32, 14)]:
+		k = maxf(k, pl.grove(q.x + o.x, q.y + o.y).x)
+	return k
 
 
 func _go(at: Vector2) -> void:
@@ -217,7 +227,9 @@ func _settle() -> void:
 	var foot := Vector2(by.x, by.z)
 	if not _bring["in_her"]:
 		# at a named place he stands at the place itself, out in the land beside his ship
-		var spot := foot if at.distance_to(Vector2(m._ship_at.x, m._ship_at.z)) < 60.0 else at
+		# (in the wild one glade is as good as the next: there he stands by her wherever she found room)
+		var wild: bool = m.ground.planet_w(at.x, at.y) >= 1.0 and not m.ground.planet.cities().any(func(e): return m.ground.planet.here_of(e["at"], at).distance_to(at) < 1500.0)
+		var spot := foot if wild or at.distance_to(Vector2(m._ship_at.x, m._ship_at.z)) < 60.0 else at
 		if _bring["drives"]:
 			_rover_to(_free(spot + Vector2(-6, 6), 3.2))
 		else:

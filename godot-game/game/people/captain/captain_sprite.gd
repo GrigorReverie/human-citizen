@@ -44,6 +44,8 @@ var torch := false
 var indoor := false
 var sink := 0.0                 # metres of leg hidden in deep snow / mud / water
 var water_sink := 0.0           # how much of sink is water: that part shows faintly through it (see-through water)
+var snow_in := Vector3.ZERO    # in deep snow (V3Surface): metres of snow lying there, how far the soles are below its top, half the width he digs
+var snow_line := Vector2.ZERO  # snow caked on everyone but the captain: up to x m, how thick 0..1
 var push := 0.7                 # metres drawn towards the camera so the ground plane never cuts him; more when he stands down in a cleared path
 var shown := true
 var ghost_on := true
@@ -364,7 +366,7 @@ static func _hurt_check(urgent: bool) -> void:
 
 ## swimming, mud and shivering (12-29) ride in packs of their own too: the captain's (townsfolk and raiders use his body)
 ## and one for each of the squad. Fetched when anyone comes near water or gets cold; until then they walk and stand
-const WATER := ["mud", "swim", "tread", "cold_walk", "cold_idle"]
+const WATER := ["snow", "mud", "swim", "tread", "cold_walk", "cold_idle"]
 ## the walk in the rain (head down, collar up) is one more small pack, fetched when the first rain comes
 const RAIN := ["rain_walk", "wind_walk"]
 ## the squad's own storm and rain walks (12-29), a pack each: fetched with the first storm or rain
@@ -1193,7 +1195,7 @@ func wear(delta: float, ctx: Dictionary) -> void:
 func show_frame() -> void:
 	# in water he is drawn lower: bring the picture forward as much, or the water's face would count as in front of him
 	# (his see-through ghost drew over his own back while swimming)
-	var pu := push + water_sink * 0.6 + (1.0 if water_sink > 1.0 else 0.0)
+	var pu := push + water_sink * 0.6 + (1.0 if water_sink > 1.0 else 0.0) + snow_in.y * 1.75
 	var mv := _name_of(_once if _once != "" else move)
 	if thin and lean and _shown_mv != "" and not in_picture():
 		return
@@ -1272,7 +1274,9 @@ func show_frame() -> void:
 		_told["sink"] = sink
 		_mat.set_shader_parameter("sink", sink)
 		_umat.set_shader_parameter("sink", sink)
-		_gmat.set_shader_parameter("sink", sink)
+	_tell(_gmat, &"gsink", &"sink", maxf(sink, snow_in.y))
+	_tell(_mat, &"snow_in", &"snow_in", snow_in)
+	_tell(_mat, &"snow_line", &"snow_line", snow_line)
 	if not lean or _told.get("pu") != pu:
 		_told["pu"] = pu
 		_mat.set_shader_parameter("push", pu)

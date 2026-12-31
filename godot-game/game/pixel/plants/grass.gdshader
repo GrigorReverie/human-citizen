@@ -109,6 +109,20 @@ void vertex() {
 	vec2 q = (cell + 0.5 + (vec2(a, b) - 0.5) * 0.9) * grid.w;
 	vec2 xz = ax_r * q.x + ax_f * q.y;
 	vec2 m = textureLod(mask, (xz - VAL.xy) / VAL.zw, 0.0).rg;
+	// out on the planet each land has its own (PlanetRecipe "feel"), in the greens and straw of its ground
+	vec4 own = vec4(0.0);
+	vec4 pg = vec4(0.0);
+	if (land_planet(xz) > 0.5) {
+		vec4 feel = land_feel(xz);
+		vec2 gro = pl_grove(xz);
+		m = vec2(land_long(feel.x, gro) * (feel.x > 0.0 ? step(land_snow(xz), 0.15) : 0.0), 1.0);      // (none stands up through snow)
+		if (m.r > 0.05 && show > 0.01) {
+			pg = pl_ground(xz);
+			m.r *= step(pg.w, -0.2) * step(land_mud(feel.y, pg.w, gro.y), 0.4);
+			m.r *= pg.x + pg.w > PL_SEA + 0.1 ? 1.0 : smoothstep(2.0, 4.0, -pg.w);
+			own = land_paint(xz);
+		}
+	}
 	if (m.r > 0.05 && show > 0.01) {              // (most of the desert: nothing more to work out)
 		float patchy = n21(mod(xz, 1024.0) / 2.6);
 		float thick = m.r * 1.25 - mix(0.75, 0.45, m.g) * patchy;      // (dry grass stands in looser clumps)
@@ -134,7 +148,7 @@ void vertex() {
 			float down = trample(xz);
 			H *= 1.0 - 0.62 * down;
 			W *= 1.0 + 0.3 * down;
-			vec3 base = vec3(xz.x, val_h(xz), xz.y);
+			vec3 base = vec3(xz.x, own.a > 0.0 ? pg.x : val_h(xz), xz.y);
 			// what moves it
 			vec3 push = plant_push(xz);
 			vec2 L = push.xy * 1.1 + plant_wind(xz, TIME, b, wind);
@@ -163,6 +177,10 @@ void vertex() {
 			vec3 straw = mix(vec3(0.55, 0.43, 0.20), vec3(0.43, 0.37, 0.19), lush);
 			vec3 green = mix(vec3(0.33, 0.44, 0.13), vec3(0.20, 0.34, 0.10), lush);
 			tint = mix(straw, green, smoothstep(0.1, 0.8, m.g + (a - 0.5) * 0.22)) * (0.9 + 0.2 * b);
+			if (own.a > 0.0) {
+				float dry = smoothstep(0.50, 0.80, n21(mod(xz, 1024.0) / 12.0 + 41.0));
+				tint = own.rgb * mix(mix(vec3(0.76, 0.76, 0.60), vec3(0.55, 0.66, 0.46), lush), vec3(0.98, 0.84, 0.68), dry * 0.85) * (0.88 + 0.24 * b);
+			}
 			// a lean shows: grass laid over by a gust or a boot turns its paler side up
 			tint *= 1.0 + 0.30 * min(length(L), 1.0) - 0.12 * down;
 			// light, once per tuft: the ground's still shade at its foot, clouds, sky

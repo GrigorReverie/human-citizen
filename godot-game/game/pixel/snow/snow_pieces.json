@@ -1,0 +1,868 @@
+{
+ "version": 1,
+ "m_per_px": 0.08,
+ "atlases": {
+  "snow": {
+   "col": "res://pixel/snow/snow_col.png",
+   "nh": "res://pixel/snow/snow_nh.png",
+   "size": [
+    1024,
+    512
+   ],
+   "pack": "snow_kit"
+  }
+ },
+ "pieces": {
+  "sno_spruce_a": {
+   "kind": "tree",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade"
+   ],
+   "sway": 0.05,
+   "size_m": [
+    7.92,
+    16.72
+   ],
+   "height_m": 17.0,
+   "footprint_r": 0.8,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    51.0,
+    178
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    199,
+    2,
+    99,
+    209
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_spruce_a_hb.png",
+    "range": 17.85,
+    "size": [
+     10.24,
+     10.24
+    ]
+   }
+  },
+  "sno_spruce_b": {
+   "kind": "tree",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade"
+   ],
+   "sway": 0.04,
+   "size_m": [
+    5.76,
+    13.12
+   ],
+   "height_m": 13.5,
+   "footprint_r": 0.7,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    38.0,
+    142
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    368,
+    2,
+    72,
+    164
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_spruce_b_hb.png",
+    "range": 14.18,
+    "size": [
+     8.96,
+     8.96
+    ]
+   }
+  },
+  "sno_spruce_c": {
+   "kind": "tree",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade"
+   ],
+   "sway": 0.05,
+   "size_m": [
+    6.88,
+    18.8
+   ],
+   "height_m": 20.0,
+   "footprint_r": 0.8,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    46.0,
+    210
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    2,
+    2,
+    86,
+    235
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_spruce_c_hb.png",
+    "range": 21.0,
+    "size": [
+     10.24,
+     10.24
+    ]
+   }
+  },
+  "sno_sapling": {
+   "kind": "tree",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade"
+   ],
+   "sway": 0.08,
+   "size_m": [
+    2.94,
+    4.44
+   ],
+   "height_m": 4.2,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    26.0,
+    59
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    122,
+    241,
+    49,
+    74
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_sapling_hb.png",
+    "range": 4.41,
+    "size": [
+     3.84,
+     3.84
+    ]
+   }
+  },
+  "sno_ghost_a": {
+   "kind": "tree",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.0,
+    8.96
+   ],
+   "height_m": 9.8,
+   "footprint_r": 1.2,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    24.0,
+    99
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    558,
+    2,
+    50,
+    112
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_ghost_a_hb.png",
+    "range": 10.29,
+    "size": [
+     6.4,
+     6.4
+    ]
+   }
+  },
+  "sno_ghost_b": {
+   "kind": "tree",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    4.16,
+    6.48
+   ],
+   "height_m": 6.7,
+   "footprint_r": 1.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    27.0,
+    68
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    760,
+    2,
+    52,
+    81
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_ghost_b_hb.png",
+    "range": 7.04,
+    "size": [
+     6.4,
+     6.4
+    ]
+   }
+  },
+  "sno_birch_a": {
+   "kind": "tree",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade"
+   ],
+   "sway": 0.1,
+   "size_m": [
+    7.21,
+    15.4
+   ],
+   "height_m": 13.44,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    18.0,
+    213
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    92,
+    2,
+    103,
+    220
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_birch_a_hb.png",
+    "range": 14.11,
+    "size": [
+     11.52,
+     11.52
+    ]
+   }
+  },
+  "sno_birch_b": {
+   "kind": "tree",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade"
+   ],
+   "sway": 0.1,
+   "size_m": [
+    4.34,
+    11.55
+   ],
+   "height_m": 10.08,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    37.0,
+    160
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    302,
+    2,
+    62,
+    165
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_birch_b_hb.png",
+    "range": 10.58,
+    "size": [
+     10.24,
+     10.24
+    ]
+   }
+  },
+  "sno_snag": {
+   "kind": "tree",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "shade"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    3.12,
+    5.28
+   ],
+   "height_m": 5.75,
+   "footprint_r": 0.5,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    28.0,
+    81
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    704,
+    2,
+    52,
+    88
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_snag_hb.png",
+    "range": 6.04,
+    "size": [
+     5.12,
+     5.12
+    ]
+   }
+  },
+  "sno_log": {
+   "kind": "rock",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    6.42,
+    2.7
+   ],
+   "height_m": 1.3,
+   "footprint_r": 1.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    55.0,
+    29
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    282,
+    241,
+    107,
+    45
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_log_hb.png",
+    "range": 1.37,
+    "size": [
+     8.32,
+     8.32
+    ]
+   }
+  },
+  "sno_rock_a": {
+   "kind": "rock",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    5.94,
+    4.56
+   ],
+   "height_m": 3.3,
+   "footprint_r": 2.1,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    42.0,
+    53
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    816,
+    2,
+    99,
+    76
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_rock_a_hb.png",
+    "range": 3.46,
+    "size": [
+     7.68,
+     7.68
+    ]
+   }
+  },
+  "sno_rock_b": {
+   "kind": "rock",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    6.96,
+    4.56
+   ],
+   "height_m": 3.3,
+   "footprint_r": 2.1,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    47.0,
+    52
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    2,
+    241,
+    116,
+    76
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_rock_b_hb.png",
+    "range": 3.46,
+    "size": [
+     7.68,
+     7.68
+    ]
+   }
+  },
+  "sno_stone": {
+   "kind": "rock",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    2.7,
+    1.9
+   ],
+   "height_m": 1.4,
+   "footprint_r": 0.9,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    27.0,
+    26
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    393,
+    241,
+    54,
+    38
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_stone_hb.png",
+    "range": 1.47,
+    "size": [
+     3.84,
+     3.84
+    ]
+   }
+  },
+  "sno_tor": {
+   "kind": "rock",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    7.04,
+    8.4
+   ],
+   "height_m": 7.41,
+   "footprint_r": 2.7,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    39.0,
+    79
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    612,
+    2,
+    88,
+    105
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_tor_hb.png",
+    "range": 7.78,
+    "size": [
+     10.24,
+     10.24
+    ]
+   }
+  },
+  "sno_ice_ridge": {
+   "kind": "rock",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    6.18,
+    4.44
+   ],
+   "height_m": 2.9,
+   "footprint_r": 1.8,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    52.0,
+    44
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    175,
+    241,
+    103,
+    74
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_ice_ridge_hb.png",
+    "range": 3.04,
+    "size": [
+     8.32,
+     8.32
+    ]
+   }
+  },
+  "sno_serac": {
+   "kind": "rock",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0.0,
+   "size_m": [
+    8.8,
+    9.2
+   ],
+   "height_m": 9.2,
+   "footprint_r": 3.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    58.0,
+    86
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    444,
+    2,
+    110,
+    115
+   ],
+   "top": {
+    "img": "res://pixel/snow/top/sno_serac_hb.png",
+    "range": 9.66,
+    "size": [
+     10.88,
+     10.88
+    ]
+   }
+  },
+  "sno_drift_a": {
+   "kind": "ground",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    4.02,
+    2.16
+   ],
+   "height_m": 1.35,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    33.0,
+    22
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    451,
+    241,
+    67,
+    36
+   ]
+  },
+  "sno_drift_b": {
+   "kind": "ground",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    2.7,
+    1.26
+   ],
+   "height_m": 0.9,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    24.0,
+    12
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    579,
+    241,
+    45,
+    21
+   ]
+  },
+  "sno_shrub_a": {
+   "kind": "shrub",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.35,
+   "size_m": [
+    1.12,
+    1.26
+   ],
+   "height_m": 1.32,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.045,
+   "anchor": [
+    12.0,
+    24
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    522,
+    241,
+    25,
+    28
+   ]
+  },
+  "sno_shrub_b": {
+   "kind": "shrub",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.35,
+   "size_m": [
+    0.9,
+    0.9
+   ],
+   "height_m": 0.96,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.045,
+   "anchor": [
+    9.0,
+    19
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    628,
+    241,
+    20,
+    20
+   ]
+  },
+  "sno_straw_a": {
+   "kind": "grass",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.6,
+   "size_m": [
+    0.96,
+    0.88
+   ],
+   "height_m": 0.84,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.04,
+   "anchor": [
+    16.0,
+    20
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    551,
+    241,
+    24,
+    22
+   ]
+  },
+  "sno_straw_b": {
+   "kind": "grass",
+   "biomes": [
+    "snow"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.6,
+   "size_m": [
+    0.92,
+    0.68
+   ],
+   "height_m": 0.6,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.04,
+   "anchor": [
+    15.0,
+    14
+   ],
+   "source": "blender 5.3.1 (cloud bpy): blender/pixel_snow/snow_kit.py",
+   "atlas": "snow",
+   "rect": [
+    652,
+    241,
+    23,
+    17
+   ]
+  }
+ }
+}

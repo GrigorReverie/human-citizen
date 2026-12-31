@@ -105,4 +105,5 @@ static func km(a: Vector2, b: Vector2) -> float:
 ## the name of the land at a latitude, longitude ("Open sea" over deep water)
 func land_name(ll: Vector2) -> String:
 	var h := planet.here_of(ll)
-	return "Open sea" if planet.ground(h.x, h.y).w > 0.0 else String(planet.land_at(h.x, h.y)["name"])
+	var g := planet.ground(h.x, h.y)
+	return "Open sea" if g.w > 0.0 and g.x <= PlanetRecipe.SEA_Y else String(planet.land_at(h.x, h.y)["name"])

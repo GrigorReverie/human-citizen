@@ -16,10 +16,13 @@ global uniform vec4 hf_z;
 
 uniform float inst = 0.0;      // 1 = cards batched in a MultiMesh (pixel_pieces 12-24): y0 = the instance's origin - 22 m
                                // (or custom .b for an underside card), range = custom .r, flip = custom .g
+uniform float paged = 0.0;     // 1 = many pictures on one page (a planet's lands): which part of it rides in the instance's colour (texels)
 varying vec3 ci;
+varying flat vec4 part;
 
 void vertex() {
 	ci = vec3(y0, range, flip_xz);
+	part = COLOR;
 	if (inst > 0.5) {
 		ci = vec3(INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.b : MODEL_MATRIX[3].y - 22.0, INSTANCE_CUSTOM.r, INSTANCE_CUSTOM.g);
 	}
@@ -35,7 +38,11 @@ void fragment() {
 		discard;
 	}
 	vec2 uv = UV;      // (the card's texels stay put in the world whichever side it is seen from)
-	vec4 t = texture(hb, ci.z > 0.5 ? vec2(1.0) - uv.yx : uv);
+	uv = ci.z > 0.5 ? vec2(1.0) - uv.yx : uv;
+	if (paged > 0.5) {
+		uv = (part.xy + clamp(uv * part.zw, vec2(0.5), part.zw - 0.5)) / vec2(textureSize(hb, 0));
+	}
+	vec4 t = texture(hb, uv);
 	if (t.a < 0.5) {
 		discard;
 	}

@@ -1,0 +1,3672 @@
+{
+ "version": 1,
+ "atlases": {
+  "land_desert": {
+   "col": "res://pixel/lands/land_desert_col.png",
+   "nh": "res://pixel/lands/land_desert_nh.png",
+   "size": [
+    128,
+    168
+   ],
+   "pack": "land_desert"
+  },
+  "land_dunes": {
+   "col": "res://pixel/lands/land_dunes_col.png",
+   "nh": "res://pixel/lands/land_dunes_nh.png",
+   "size": [
+    256,
+    116
+   ],
+   "pack": "land_dunes"
+  },
+  "land_salt": {
+   "col": "res://pixel/lands/land_salt_col.png",
+   "nh": "res://pixel/lands/land_salt_nh.png",
+   "size": [
+    128,
+    132
+   ],
+   "pack": "land_salt"
+  },
+  "land_canyon": {
+   "col": "res://pixel/lands/land_canyon_col.png",
+   "nh": "res://pixel/lands/land_canyon_nh.png",
+   "size": [
+    128,
+    332
+   ],
+   "pack": "land_canyon"
+  },
+  "land_high": {
+   "col": "res://pixel/lands/land_high_col.png",
+   "nh": "res://pixel/lands/land_high_nh.png",
+   "size": [
+    192,
+    112
+   ],
+   "pack": "land_high"
+  },
+  "land_forest": {
+   "col": "res://pixel/lands/land_forest_col.png",
+   "nh": "res://pixel/lands/land_forest_nh.png",
+   "size": [
+    192,
+    760
+   ],
+   "pack": "land_forest"
+  },
+  "land_grass": {
+   "col": "res://pixel/lands/land_grass_col.png",
+   "nh": "res://pixel/lands/land_grass_nh.png",
+   "size": [
+    192,
+    428
+   ],
+   "pack": "land_grass"
+  },
+  "land_wetland": {
+   "col": "res://pixel/lands/land_wetland_col.png",
+   "nh": "res://pixel/lands/land_wetland_nh.png",
+   "size": [
+    256,
+    288
+   ],
+   "pack": "land_wetland"
+  },
+  "land_coast": {
+   "col": "res://pixel/lands/land_coast_col.png",
+   "nh": "res://pixel/lands/land_coast_nh.png",
+   "size": [
+    192,
+    300
+   ],
+   "pack": "land_coast"
+  },
+  "land_jungle": {
+   "col": "res://pixel/lands/land_jungle_col.png",
+   "nh": "res://pixel/lands/land_jungle_nh.png",
+   "size": [
+    384,
+    464
+   ],
+   "pack": "land_jungle"
+  },
+  "land_lava": {
+   "col": "res://pixel/lands/land_lava_col.png",
+   "nh": "res://pixel/lands/land_lava_nh.png",
+   "size": [
+    256,
+    240
+   ],
+   "pack": "land_lava"
+  }
+ },
+ "pieces": {
+  "de_ironwood": {
+   "kind": "tree",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.14,
+   "size_m": [
+    5.81,
+    4.83
+   ],
+   "height_m": 3.51,
+   "footprint_r": 0.5,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    44.0,
+    58.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_desert",
+   "rect": [
+    2,
+    96,
+    83,
+    69
+   ],
+   "body": [
+    "trunk",
+    -0.35,
+    2.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_desert_tops.png",
+    "rect": [
+     2,
+     2,
+     138,
+     138
+    ],
+    "range": 3.51,
+    "size": [
+     11.04,
+     11.04
+    ]
+   }
+  },
+  "de_stack": {
+   "kind": "rock",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    6.8,
+    7.2
+   ],
+   "height_m": 6.25,
+   "footprint_r": 2.6,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    40.0,
+    71.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_desert",
+   "rect": [
+    2,
+    2,
+    85,
+    90
+   ],
+   "body": [
+    "rock",
+    0.8,
+    3.5
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_desert_tops.png",
+    "rect": [
+     144,
+     2,
+     128,
+     128
+    ],
+    "range": 6.25,
+    "size": [
+     10.24,
+     10.24
+    ]
+   }
+  },
+  "de_creosote": {
+   "kind": "plant",
+   "biomes": [
+    "desert"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.7,
+   "size_m": [
+    1.7,
+    1.45
+   ],
+   "height_m": 1.17,
+   "footprint_r": 0.5,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    17.0,
+    26.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_desert",
+   "rect": [
+    89,
+    96,
+    34,
+    29
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.58
+  },
+  "dn_marram": {
+   "kind": "plant",
+   "biomes": [
+    "dunes"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.95,
+   "size_m": [
+    2.35,
+    1.6
+   ],
+   "height_m": 1.14,
+   "footprint_r": 0.3,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    23.0,
+    24.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_dunes",
+   "rect": [
+    123,
+    67,
+    47,
+    32
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.57
+  },
+  "dn_ring": {
+   "kind": "plant",
+   "biomes": [
+    "dunes"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.6,
+   "size_m": [
+    3.3,
+    1.9
+   ],
+   "height_m": 0.46,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    33.0,
+    21.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_dunes",
+   "rect": [
+    53,
+    67,
+    66,
+    38
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ]
+  },
+  "dn_tamarisk": {
+   "kind": "plant",
+   "biomes": [
+    "dunes"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.4,
+   "size_m": [
+    4.56,
+    3.66
+   ],
+   "height_m": 2.2,
+   "footprint_r": 1.2,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    38.0,
+    41.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_dunes",
+   "rect": [
+    2,
+    2,
+    76,
+    61
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.65,
+   "top": {
+    "img": "res://pixel/lands/top/land_dunes_tops.png",
+    "rect": [
+     226,
+     2,
+     80,
+     80
+    ],
+    "range": 2.2,
+    "size": [
+     6.4,
+     6.4
+    ]
+   }
+  },
+  "dn_saxaul": {
+   "kind": "tree",
+   "biomes": [
+    "dunes"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.12,
+   "size_m": [
+    3.29,
+    3.08
+   ],
+   "height_m": 2.68,
+   "footprint_r": 0.6,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    25.0,
+    41.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_dunes",
+   "rect": [
+    2,
+    67,
+    47,
+    44
+   ],
+   "body": [
+    "trunk",
+    -0.4,
+    1.5
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_dunes_tops.png",
+    "rect": [
+     310,
+     2,
+     60,
+     60
+    ],
+    "range": 2.68,
+    "size": [
+     4.8,
+     4.8
+    ]
+   }
+  },
+  "dn_ventifact": {
+   "kind": "rock",
+   "biomes": [
+    "dunes"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    4.26,
+    1.92
+   ],
+   "height_m": 1.12,
+   "footprint_r": 1.3,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    32.0,
+    20.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_dunes",
+   "rect": [
+    174,
+    67,
+    71,
+    32
+   ],
+   "body": [
+    "rock",
+    0.7,
+    1.2
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_dunes_tops.png",
+    "rect": [
+     140,
+     2,
+     82,
+     82
+    ],
+    "range": 1.12,
+    "size": [
+     6.56,
+     6.56
+    ]
+   }
+  },
+  "dn_ribs": {
+   "kind": "prop",
+   "biomes": [
+    "dunes"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    9.9,
+    3.0
+   ],
+   "height_m": 1.95,
+   "footprint_r": 1.8,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    71.0,
+    38.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_dunes",
+   "rect": [
+    82,
+    2,
+    165,
+    50
+   ],
+   "body": [
+    "rock",
+    0.6,
+    1.6
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_dunes_tops.png",
+    "rect": [
+     2,
+     2,
+     134,
+     134
+    ],
+    "range": 1.95,
+    "size": [
+     16.08,
+     16.08
+    ]
+   }
+  },
+  "sl_crystals": {
+   "kind": "rock",
+   "biomes": [
+    "salt"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    2.05,
+    1.3
+   ],
+   "height_m": 0.71,
+   "footprint_r": 0.8,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    20.0,
+    17.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_salt",
+   "rect": [
+    2,
+    79,
+    41,
+    26
+   ],
+   "body": [
+    "rock",
+    0.7,
+    0.7
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_salt_tops.png",
+    "rect": [
+     220,
+     2,
+     36,
+     36
+    ],
+    "range": 0.71,
+    "size": [
+     2.88,
+     2.88
+    ]
+   }
+  },
+  "sl_tower": {
+   "kind": "rock",
+   "biomes": [
+    "salt"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    4.62,
+    5.11
+   ],
+   "height_m": 4.55,
+   "footprint_r": 1.6,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    33.0,
+    56.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_salt",
+   "rect": [
+    2,
+    2,
+    66,
+    73
+   ],
+   "body": [
+    "rock",
+    0.75,
+    3.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_salt_tops.png",
+    "rect": [
+     2,
+     2,
+     80,
+     80
+    ],
+    "range": 4.55,
+    "size": [
+     6.4,
+     6.4
+    ]
+   }
+  },
+  "sl_samphire": {
+   "kind": "plant",
+   "biomes": [
+    "salt"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.15,
+   "size_m": [
+    1.45,
+    0.9
+   ],
+   "height_m": 0.34,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    15.0,
+    11.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_salt",
+   "rect": [
+    2,
+    109,
+    29,
+    18
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ]
+  },
+  "sl_plates": {
+   "kind": "rock",
+   "biomes": [
+    "salt"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0,
+   "size_m": [
+    3.18,
+    1.26
+   ],
+   "height_m": 0.49,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    27.0,
+    12.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_salt",
+   "rect": [
+    47,
+    79,
+    53,
+    21
+   ],
+   "body": [],
+   "top": {
+    "img": "res://pixel/lands/top/land_salt_tops.png",
+    "rect": [
+     158,
+     2,
+     58,
+     58
+    ],
+    "range": 0.49,
+    "size": [
+     4.64,
+     4.64
+    ]
+   }
+  },
+  "sl_deadtree": {
+   "kind": "tree",
+   "biomes": [
+    "salt"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.04,
+   "size_m": [
+    3.5,
+    4.62
+   ],
+   "height_m": 4.25,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    22.0,
+    59.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_salt",
+   "rect": [
+    72,
+    2,
+    50,
+    66
+   ],
+   "body": [
+    "trunk",
+    -0.3,
+    1.5
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_salt_tops.png",
+    "rect": [
+     86,
+     2,
+     68,
+     68
+    ],
+    "range": 4.25,
+    "size": [
+     5.44,
+     5.44
+    ]
+   }
+  },
+  "cn_pinnacle": {
+   "kind": "rock",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    9.99,
+    14.22
+   ],
+   "height_m": 14.35,
+   "footprint_r": 3.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.09,
+   "anchor": [
+    47.0,
+    134.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_canyon",
+   "rect": [
+    2,
+    2,
+    111,
+    158
+   ],
+   "body": [
+    "rock",
+    0.85,
+    6.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_canyon_tops.png",
+    "rect": [
+     2,
+     2,
+     138,
+     138
+    ],
+    "range": 14.35,
+    "size": [
+     16.56,
+     16.56
+    ]
+   }
+  },
+  "cn_boulders": {
+   "kind": "rock",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    5.25,
+    2.73
+   ],
+   "height_m": 1.62,
+   "footprint_r": 1.7,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    33.0,
+    23.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_canyon",
+   "rect": [
+    2,
+    290,
+    75,
+    39
+   ],
+   "body": [
+    "rock",
+    0.75,
+    1.8
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_canyon_tops.png",
+    "rect": [
+     144,
+     2,
+     104,
+     104
+    ],
+    "range": 1.62,
+    "size": [
+     8.32,
+     8.32
+    ]
+   }
+  },
+  "cn_ledge": {
+   "kind": "rock",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    5.67,
+    4.06
+   ],
+   "height_m": 2.52,
+   "footprint_r": 2.2,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    41.0,
+    39.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_canyon",
+   "rect": [
+    44,
+    164,
+    81,
+    58
+   ],
+   "body": [
+    "rock",
+    0.75,
+    2.2
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_canyon_tops.png",
+    "rect": [
+     2,
+     144,
+     102,
+     102
+    ],
+    "range": 2.52,
+    "size": [
+     8.16,
+     8.16
+    ]
+   }
+  },
+  "cn_juniper": {
+   "kind": "tree",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.12,
+   "size_m": [
+    5.39,
+    3.71
+   ],
+   "height_m": 3.58,
+   "footprint_r": 0.7,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    37.0,
+    48.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_canyon",
+   "rect": [
+    2,
+    233,
+    77,
+    53
+   ],
+   "body": [
+    "trunk",
+    -0.45,
+    2.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_canyon_tops.png",
+    "rect": [
+     108,
+     144,
+     100,
+     100
+    ],
+    "range": 3.58,
+    "size": [
+     8.0,
+     8.0
+    ]
+   }
+  },
+  "cn_redbrush": {
+   "kind": "plant",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.7,
+   "size_m": [
+    1.4,
+    1.25
+   ],
+   "height_m": 0.97,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    15.0,
+    22.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_canyon",
+   "rect": [
+    81,
+    290,
+    28,
+    25
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.48
+  },
+  "cn_sotol": {
+   "kind": "plant",
+   "biomes": [
+    "canyon"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.45,
+   "size_m": [
+    1.9,
+    3.25
+   ],
+   "height_m": 3.23,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    18.0,
+    54.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_canyon",
+   "rect": [
+    2,
+    164,
+    38,
+    65
+   ],
+   "body": [
+    "cactus",
+    -0.4,
+    0
+   ]
+  },
+  "hi_tor": {
+   "kind": "rock",
+   "biomes": [
+    "high"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    6.86,
+    4.97
+   ],
+   "height_m": 4.44,
+   "footprint_r": 2.2,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    45.0,
+    57.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_high",
+   "rect": [
+    2,
+    2,
+    98,
+    71
+   ],
+   "body": [
+    "rock",
+    0.8,
+    3.5
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_high_tops.png",
+    "rect": [
+     148,
+     2,
+     130,
+     130
+    ],
+    "range": 4.44,
+    "size": [
+     10.4,
+     10.4
+    ]
+   }
+  },
+  "hi_lichen": {
+   "kind": "rock",
+   "biomes": [
+    "high"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    3.6,
+    1.98
+   ],
+   "height_m": 1.29,
+   "footprint_r": 1.2,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    27.0,
+    21.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_high",
+   "rect": [
+    2,
+    77,
+    60,
+    33
+   ],
+   "body": [
+    "rock",
+    0.75,
+    1.3
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_high_tops.png",
+    "rect": [
+     282,
+     2,
+     70,
+     70
+    ],
+    "range": 1.29,
+    "size": [
+     5.6,
+     5.6
+    ]
+   }
+  },
+  "hi_rowan": {
+   "kind": "tree",
+   "biomes": [
+    "high"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.2,
+   "size_m": [
+    4.83,
+    4.34
+   ],
+   "height_m": 4.22,
+   "footprint_r": 0.5,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    12.0,
+    59.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_high",
+   "rect": [
+    104,
+    2,
+    69,
+    62
+   ],
+   "body": [
+    "trunk",
+    -0.3,
+    2.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_high_tops.png",
+    "rect": [
+     2,
+     2,
+     142,
+     142
+    ],
+    "range": 4.22,
+    "size": [
+     11.36,
+     11.36
+    ]
+   }
+  },
+  "hi_heather": {
+   "kind": "plant",
+   "biomes": [
+    "high"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.45,
+   "size_m": [
+    1.5,
+    1.05
+   ],
+   "height_m": 0.46,
+   "footprint_r": 0.5,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    17.0,
+    13.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_high",
+   "rect": [
+    157,
+    77,
+    30,
+    21
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ]
+  },
+  "hi_tussock": {
+   "kind": "plant",
+   "biomes": [
+    "high"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.95,
+   "size_m": [
+    2.0,
+    1.2
+   ],
+   "height_m": 0.56,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    19.0,
+    15.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_high",
+   "rect": [
+    113,
+    77,
+    40,
+    24
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ]
+  },
+  "hi_gorse": {
+   "kind": "plant",
+   "biomes": [
+    "high"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.4,
+   "size_m": [
+    2.58,
+    1.56
+   ],
+   "height_m": 1.07,
+   "footprint_r": 0.9,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    21.0,
+    18.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_high",
+   "rect": [
+    66,
+    77,
+    43,
+    26
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.54
+  },
+  "fo_oak": {
+   "kind": "tree",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.12,
+   "size_m": [
+    14.48,
+    15.44
+   ],
+   "height_m": 16.66,
+   "footprint_r": 0.9,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    88.0,
+    185.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_forest",
+   "rect": [
+    2,
+    275,
+    181,
+    193
+   ],
+   "body": [
+    "trunk",
+    -0.7,
+    3.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_forest_tops.png",
+    "rect": [
+     2,
+     2,
+     178,
+     178
+    ],
+    "range": 16.66,
+    "size": [
+     21.36,
+     21.36
+    ]
+   }
+  },
+  "fo_rust": {
+   "kind": "tree",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.14,
+   "size_m": [
+    9.84,
+    11.76
+   ],
+   "height_m": 12.82,
+   "footprint_r": 0.7,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    55.0,
+    140.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_forest",
+   "rect": [
+    2,
+    472,
+    123,
+    147
+   ],
+   "body": [
+    "trunk",
+    -0.45,
+    3.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_forest_tops.png",
+    "rect": [
+     2,
+     486,
+     130,
+     130
+    ],
+    "range": 12.82,
+    "size": [
+     15.6,
+     15.6
+    ]
+   }
+  },
+  "fo_fir": {
+   "kind": "tree",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.1,
+   "size_m": [
+    7.36,
+    21.52
+   ],
+   "height_m": 23.4,
+   "footprint_r": 0.8,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    45.0,
+    242.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_forest",
+   "rect": [
+    2,
+    2,
+    92,
+    269
+   ],
+   "body": [
+    "trunk",
+    -0.5,
+    3.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_forest_tops.png",
+    "rect": [
+     2,
+     342,
+     140,
+     140
+    ],
+    "range": 23.4,
+    "size": [
+     11.2,
+     11.2
+    ]
+   }
+  },
+  "fo_sapling": {
+   "kind": "tree",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.35,
+   "size_m": [
+    2.28,
+    2.82
+   ],
+   "height_m": 3.25,
+   "footprint_r": 0.3,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    22.0,
+    45.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_forest",
+   "rect": [
+    129,
+    472,
+    38,
+    47
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.65,
+   "top": {
+    "img": "res://pixel/lands/top/land_forest_tops.png",
+    "rect": [
+     2,
+     706,
+     46,
+     46
+    ],
+    "range": 3.25,
+    "size": [
+     3.68,
+     3.68
+    ]
+   }
+  },
+  "fo_hazel": {
+   "kind": "plant",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.45,
+   "size_m": [
+    3.54,
+    2.7
+   ],
+   "height_m": 2.58,
+   "footprint_r": 1.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    30.0,
+    40.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_forest",
+   "rect": [
+    2,
+    673,
+    59,
+    45
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.65,
+   "top": {
+    "img": "res://pixel/lands/top/land_forest_tops.png",
+    "rect": [
+     88,
+     620,
+     64,
+     64
+    ],
+    "range": 2.58,
+    "size": [
+     5.12,
+     5.12
+    ]
+   }
+  },
+  "fo_windfall": {
+   "kind": "prop",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    8.52,
+    2.76
+   ],
+   "height_m": 2.3,
+   "footprint_r": 1.2,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    72.0,
+    26.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_forest",
+   "rect": [
+    2,
+    623,
+    142,
+    46
+   ],
+   "body": [
+    "rock",
+    0.4,
+    1.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_forest_tops.png",
+    "rect": [
+     2,
+     184,
+     154,
+     154
+    ],
+    "range": 2.3,
+    "size": [
+     12.32,
+     12.32
+    ]
+   }
+  },
+  "fo_bracken": {
+   "kind": "plant",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.8,
+   "size_m": [
+    3.35,
+    1.7
+   ],
+   "height_m": 0.39,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    32.0,
+    20.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_forest",
+   "rect": [
+    2,
+    722,
+    67,
+    34
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ]
+  },
+  "fo_mossrock": {
+   "kind": "rock",
+   "biomes": [
+    "forest"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    4.38,
+    2.64
+   ],
+   "height_m": 1.53,
+   "footprint_r": 1.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    34.0,
+    26.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_forest",
+   "rect": [
+    65,
+    673,
+    73,
+    44
+   ],
+   "body": [
+    "rock",
+    0.75,
+    1.7
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_forest_tops.png",
+    "rect": [
+     2,
+     620,
+     82,
+     82
+    ],
+    "range": 1.53,
+    "size": [
+     6.56,
+     6.56
+    ]
+   }
+  },
+  "gr_umbrella": {
+   "kind": "tree",
+   "biomes": [
+    "grass"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.12,
+   "size_m": [
+    10.88,
+    9.76
+   ],
+   "height_m": 8.26,
+   "footprint_r": 0.8,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    69.0,
+    116.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_grass",
+   "rect": [
+    2,
+    155,
+    136,
+    122
+   ],
+   "body": [
+    "trunk",
+    -0.5,
+    3.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_grass_tops.png",
+    "rect": [
+     2,
+     352,
+     132,
+     132
+    ],
+    "range": 8.26,
+    "size": [
+     15.84,
+     15.84
+    ]
+   }
+  },
+  "gr_baobab": {
+   "kind": "tree",
+   "biomes": [
+    "grass"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.05,
+   "size_m": [
+    9.76,
+    11.92
+   ],
+   "height_m": 11.38,
+   "footprint_r": 1.8,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    60.0,
+    134.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_grass",
+   "rect": [
+    2,
+    2,
+    122,
+    149
+   ],
+   "body": [
+    "trunk",
+    -1.7,
+    4.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_grass_tops.png",
+    "rect": [
+     2,
+     2,
+     178,
+     178
+    ],
+    "range": 11.38,
+    "size": [
+     14.24,
+     14.24
+    ]
+   }
+  },
+  "gr_gold": {
+   "kind": "plant",
+   "biomes": [
+    "grass"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 1.0,
+   "size_m": [
+    2.4,
+    1.7
+   ],
+   "height_m": 1.2,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    23.0,
+    29.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_grass",
+   "rect": [
+    55,
+    355,
+    48,
+    34
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.6
+  },
+  "gr_red": {
+   "kind": "plant",
+   "biomes": [
+    "grass"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 1.0,
+   "size_m": [
+    2.15,
+    1.65
+   ],
+   "height_m": 0.96,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    22.0,
+    28.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_grass",
+   "rect": [
+    142,
+    355,
+    43,
+    33
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.48
+  },
+  "gr_flowers": {
+   "kind": "plant",
+   "biomes": [
+    "grass"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.9,
+   "size_m": [
+    1.65,
+    1.05
+   ],
+   "height_m": 0.58,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    17.0,
+    15.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_grass",
+   "rect": [
+    2,
+    402,
+    33,
+    21
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ]
+  },
+  "gr_termite": {
+   "kind": "rock",
+   "biomes": [
+    "grass"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    2.52,
+    2.94
+   ],
+   "height_m": 2.55,
+   "footprint_r": 0.9,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    21.0,
+    37.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_grass",
+   "rect": [
+    122,
+    281,
+    42,
+    49
+   ],
+   "body": [
+    "rock",
+    0.75,
+    2.2
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_grass_tops.png",
+    "rect": [
+     72,
+     488,
+     42,
+     42
+    ],
+    "range": 2.55,
+    "size": [
+     3.36,
+     3.36
+    ]
+   }
+  },
+  "gr_kopje": {
+   "kind": "rock",
+   "biomes": [
+    "grass"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    9.28,
+    5.6
+   ],
+   "height_m": 4.01,
+   "footprint_r": 3.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    58.0,
+    48.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_grass",
+   "rect": [
+    2,
+    281,
+    116,
+    70
+   ],
+   "body": [
+    "rock",
+    0.85,
+    4.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_grass_tops.png",
+    "rect": [
+     2,
+     184,
+     164,
+     164
+    ],
+    "range": 4.01,
+    "size": [
+     13.12,
+     13.12
+    ]
+   }
+  },
+  "gr_thorn": {
+   "kind": "plant",
+   "biomes": [
+    "grass"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.35,
+   "size_m": [
+    2.94,
+    2.58
+   ],
+   "height_m": 1.62,
+   "footprint_r": 0.7,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    23.0,
+    30.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_grass",
+   "rect": [
+    2,
+    355,
+    49,
+    43
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.65,
+   "top": {
+    "img": "res://pixel/lands/top/land_grass_tops.png",
+    "rect": [
+     2,
+     488,
+     66,
+     66
+    ],
+    "range": 1.62,
+    "size": [
+     5.28,
+     5.28
+    ]
+   }
+  },
+  "gr_aloe": {
+   "kind": "plant",
+   "biomes": [
+    "grass"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.25,
+   "size_m": [
+    1.55,
+    1.7
+   ],
+   "height_m": 1.75,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    15.0,
+    31.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_grass",
+   "rect": [
+    107,
+    355,
+    31,
+    34
+   ],
+   "body": [
+    "cactus",
+    -0.45,
+    0
+   ]
+  },
+  "we_cypress": {
+   "kind": "tree",
+   "biomes": [
+    "wetland"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.1,
+   "size_m": [
+    10.16,
+    15.2
+   ],
+   "height_m": 16.56,
+   "footprint_r": 1.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    58.0,
+    174.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_wetland",
+   "rect": [
+    2,
+    2,
+    127,
+    190
+   ],
+   "body": [
+    "trunk",
+    -1.2,
+    3.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_wetland_tops.png",
+    "rect": [
+     2,
+     2,
+     132,
+     132
+    ],
+    "range": 16.56,
+    "size": [
+     15.84,
+     15.84
+    ]
+   }
+  },
+  "we_willow": {
+   "kind": "tree",
+   "biomes": [
+    "wetland"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.2,
+   "size_m": [
+    9.68,
+    8.72
+   ],
+   "height_m": 8.6,
+   "footprint_r": 0.9,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    64.0,
+    100.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_wetland",
+   "rect": [
+    133,
+    2,
+    121,
+    109
+   ],
+   "body": [
+    "trunk",
+    -0.6,
+    3.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_wetland_tops.png",
+    "rect": [
+     138,
+     2,
+     130,
+     130
+    ],
+    "range": 8.6,
+    "size": [
+     15.6,
+     15.6
+    ]
+   }
+  },
+  "we_snag": {
+   "kind": "tree",
+   "biomes": [
+    "wetland"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.02,
+   "size_m": [
+    3.36,
+    6.16
+   ],
+   "height_m": 6.6,
+   "footprint_r": 0.6,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    14.0,
+    80.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_wetland",
+   "rect": [
+    2,
+    196,
+    48,
+    88
+   ],
+   "body": [
+    "trunk",
+    -0.5,
+    3.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_wetland_tops.png",
+    "rect": [
+     272,
+     2,
+     82,
+     82
+    ],
+    "range": 6.6,
+    "size": [
+     6.56,
+     6.56
+    ]
+   }
+  },
+  "we_sedge": {
+   "kind": "plant",
+   "biomes": [
+    "wetland"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.9,
+   "size_m": [
+    2.05,
+    1.45
+   ],
+   "height_m": 0.89,
+   "footprint_r": 0.3,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    20.0,
+    21.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_wetland",
+   "rect": [
+    174,
+    196,
+    41,
+    29
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.45
+  },
+  "we_cattail": {
+   "kind": "plant",
+   "biomes": [
+    "wetland"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.75,
+   "size_m": [
+    2.05,
+    2.25
+   ],
+   "height_m": 2.03,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    20.0,
+    39.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_wetland",
+   "rect": [
+    54,
+    196,
+    41,
+    45
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.65
+  },
+  "we_iris": {
+   "kind": "plant",
+   "biomes": [
+    "wetland"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.7,
+   "size_m": [
+    1.35,
+    1.25
+   ],
+   "height_m": 1.01,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    15.0,
+    20.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_wetland",
+   "rect": [
+    219,
+    196,
+    27,
+    25
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.51
+  },
+  "we_lily": {
+   "kind": "plant",
+   "biomes": [
+    "wetland"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0.0,
+   "size_m": [
+    3.55,
+    1.75
+   ],
+   "height_m": 0.19,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    37.0,
+    19.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_wetland",
+   "rect": [
+    99,
+    196,
+    71,
+    35
+   ],
+   "body": []
+  },
+  "co_palm": {
+   "kind": "tree",
+   "biomes": [
+    "coast"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.22,
+   "size_m": [
+    6.4,
+    10.48
+   ],
+   "height_m": 10.64,
+   "footprint_r": 0.5,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    10.0,
+    127.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_coast",
+   "rect": [
+    2,
+    2,
+    80,
+    131
+   ],
+   "body": [
+    "trunk",
+    -0.3,
+    3.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_coast_tops.png",
+    "rect": [
+     2,
+     182,
+     134,
+     134
+    ],
+    "range": 10.64,
+    "size": [
+     16.08,
+     16.08
+    ]
+   }
+  },
+  "co_palm_short": {
+   "kind": "tree",
+   "biomes": [
+    "coast"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.24,
+   "size_m": [
+    6.48,
+    7.04
+   ],
+   "height_m": 6.58,
+   "footprint_r": 0.5,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    15.0,
+    84.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_coast",
+   "rect": [
+    2,
+    137,
+    81,
+    88
+   ],
+   "body": [
+    "trunk",
+    -0.3,
+    3.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_coast_tops.png",
+    "rect": [
+     2,
+     320,
+     126,
+     126
+    ],
+    "range": 6.58,
+    "size": [
+     15.12,
+     15.12
+    ]
+   }
+  },
+  "co_seagrape": {
+   "kind": "plant",
+   "biomes": [
+    "coast"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.4,
+   "size_m": [
+    3.48,
+    2.16
+   ],
+   "height_m": 1.67,
+   "footprint_r": 1.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    29.0,
+    27.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_coast",
+   "rect": [
+    2,
+    229,
+    58,
+    36
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.65,
+   "top": {
+    "img": "res://pixel/lands/top/land_coast_tops.png",
+    "rect": [
+     94,
+     564,
+     60,
+     60
+    ],
+    "range": 1.67,
+    "size": [
+     4.8,
+     4.8
+    ]
+   }
+  },
+  "co_beachgrass": {
+   "kind": "plant",
+   "biomes": [
+    "coast"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.95,
+   "size_m": [
+    2.15,
+    1.3
+   ],
+   "height_m": 0.82,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    20.0,
+    21.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_coast",
+   "rect": [
+    2,
+    269,
+    43,
+    26
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.41
+  },
+  "co_drift": {
+   "kind": "prop",
+   "biomes": [
+    "coast"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    5.52,
+    1.86
+   ],
+   "height_m": 1.17,
+   "footprint_r": 0.8,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    51.0,
+    19.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_coast",
+   "rect": [
+    64,
+    229,
+    92,
+    31
+   ],
+   "body": [
+    "rock",
+    0.4,
+    0.5
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_coast_tops.png",
+    "rect": [
+     2,
+     450,
+     110,
+     110
+    ],
+    "range": 1.17,
+    "size": [
+     8.8,
+     8.8
+    ]
+   }
+  },
+  "co_tiderock": {
+   "kind": "rock",
+   "biomes": [
+    "coast"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    4.8,
+    2.28
+   ],
+   "height_m": 1.17,
+   "footprint_r": 1.5,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    39.0,
+    21.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_coast",
+   "rect": [
+    87,
+    137,
+    80,
+    38
+   ],
+   "body": [
+    "rock",
+    0.75,
+    1.2
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_coast_tops.png",
+    "rect": [
+     2,
+     564,
+     88,
+     88
+    ],
+    "range": 1.17,
+    "size": [
+     7.04,
+     7.04
+    ]
+   }
+  },
+  "co_stack": {
+   "kind": "rock",
+   "biomes": [
+    "coast"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    8.82,
+    11.52
+   ],
+   "height_m": 10.59,
+   "footprint_r": 3.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.09,
+   "anchor": [
+    43.0,
+    107.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_coast",
+   "rect": [
+    86,
+    2,
+    98,
+    128
+   ],
+   "body": [
+    "rock",
+    0.85,
+    6.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_coast_tops.png",
+    "rect": [
+     2,
+     2,
+     176,
+     176
+    ],
+    "range": 10.59,
+    "size": [
+     14.08,
+     14.08
+    ]
+   }
+  },
+  "co_shells": {
+   "kind": "prop",
+   "biomes": [
+    "coast"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0,
+   "size_m": [
+    1.6,
+    0.75
+   ],
+   "height_m": 0.07,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    16.0,
+    7.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_coast",
+   "rect": [
+    49,
+    269,
+    32,
+    15
+   ],
+   "body": []
+  },
+  "ju_kapok": {
+   "kind": "tree",
+   "biomes": [
+    "jungle"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.06,
+   "size_m": [
+    17.55,
+    25.29
+   ],
+   "height_m": 27.01,
+   "footprint_r": 2.2,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.09,
+   "anchor": [
+    98.0,
+    266.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_jungle",
+   "rect": [
+    2,
+    2,
+    195,
+    281
+   ],
+   "body": [
+    "trunk",
+    -1.8,
+    4.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_jungle_tops.png",
+    "rect": [
+     2,
+     2,
+     212,
+     212
+    ],
+    "range": 27.01,
+    "size": [
+     25.44,
+     25.44
+    ]
+   }
+  },
+  "ju_broad": {
+   "kind": "tree",
+   "biomes": [
+    "jungle"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.1,
+   "size_m": [
+    13.12,
+    14.24
+   ],
+   "height_m": 15.41,
+   "footprint_r": 0.9,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.08,
+   "anchor": [
+    82.0,
+    171.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_jungle",
+   "rect": [
+    201,
+    2,
+    164,
+    178
+   ],
+   "body": [
+    "trunk",
+    -0.6,
+    3.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_jungle_tops.png",
+    "rect": [
+     218,
+     2,
+     158,
+     158
+    ],
+    "range": 15.41,
+    "size": [
+     18.96,
+     18.96
+    ]
+   }
+  },
+  "ju_treefern": {
+   "kind": "tree",
+   "biomes": [
+    "jungle"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.3,
+   "size_m": [
+    4.56,
+    4.8
+   ],
+   "height_m": 4.53,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    32.0,
+    76.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_jungle",
+   "rect": [
+    91,
+    287,
+    76,
+    80
+   ],
+   "body": [
+    "trunk",
+    -0.3,
+    2.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_jungle_tops.png",
+    "rect": [
+     234,
+     218,
+     94,
+     94
+    ],
+    "range": 4.53,
+    "size": [
+     7.52,
+     7.52
+    ]
+   }
+  },
+  "ju_banana": {
+   "kind": "tree",
+   "biomes": [
+    "jungle"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.35,
+   "size_m": [
+    5.04,
+    3.9
+   ],
+   "height_m": 3.69,
+   "footprint_r": 0.7,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    40.0,
+    59.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_jungle",
+   "rect": [
+    171,
+    287,
+    84,
+    65
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.65,
+   "top": {
+    "img": "res://pixel/lands/top/land_jungle_tops.png",
+    "rect": [
+     332,
+     218,
+     94,
+     94
+    ],
+    "range": 3.69,
+    "size": [
+     7.52,
+     7.52
+    ]
+   }
+  },
+  "ju_taro": {
+   "kind": "plant",
+   "biomes": [
+    "jungle"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.6,
+   "size_m": [
+    2.7,
+    2.2
+   ],
+   "height_m": 1.51,
+   "footprint_r": 0.6,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    24.0,
+    31.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_jungle",
+   "rect": [
+    259,
+    287,
+    54,
+    44
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.65
+  },
+  "ju_heliconia": {
+   "kind": "plant",
+   "biomes": [
+    "jungle"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.7,
+   "size_m": [
+    2.6,
+    1.85
+   ],
+   "height_m": 1.58,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    27.0,
+    31.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_jungle",
+   "rect": [
+    317,
+    287,
+    52,
+    37
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.65
+  },
+  "ju_ferns": {
+   "kind": "plant",
+   "biomes": [
+    "jungle"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.8,
+   "size_m": [
+    2.8,
+    1.35
+   ],
+   "height_m": 0.46,
+   "footprint_r": 0.3,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    27.0,
+    13.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_jungle",
+   "rect": [
+    109,
+    422,
+    56,
+    27
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ]
+  },
+  "ju_log": {
+   "kind": "prop",
+   "biomes": [
+    "jungle"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    6.18,
+    2.22
+   ],
+   "height_m": 1.41,
+   "footprint_r": 1.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    51.0,
+    25.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_jungle",
+   "rect": [
+    2,
+    422,
+    103,
+    37
+   ],
+   "body": [
+    "rock",
+    0.4,
+    0.9
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_jungle_tops.png",
+    "rect": [
+     120,
+     218,
+     110,
+     110
+    ],
+    "range": 1.41,
+    "size": [
+     8.8,
+     8.8
+    ]
+   }
+  },
+  "ju_bamboo": {
+   "kind": "tree",
+   "biomes": [
+    "jungle"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.3,
+   "size_m": [
+    5.95,
+    9.17
+   ],
+   "height_m": 9.5,
+   "footprint_r": 0.9,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    45.0,
+    123.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_jungle",
+   "rect": [
+    2,
+    287,
+    85,
+    131
+   ],
+   "body": [
+    "trunk",
+    -0.9,
+    2.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_jungle_tops.png",
+    "rect": [
+     2,
+     218,
+     114,
+     114
+    ],
+    "range": 9.5,
+    "size": [
+     9.12,
+     9.12
+    ]
+   }
+  },
+  "la_columns": {
+   "kind": "rock",
+   "biomes": [
+    "lava"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    9.73,
+    7.07
+   ],
+   "height_m": 4.93,
+   "footprint_r": 3.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    66.0,
+    72.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_lava",
+   "rect": [
+    97,
+    2,
+    139,
+    101
+   ],
+   "body": [
+    "rock",
+    0.85,
+    4.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_lava_tops.png",
+    "rect": [
+     2,
+     2,
+     182,
+     182
+    ],
+    "range": 4.93,
+    "size": [
+     14.56,
+     14.56
+    ]
+   }
+  },
+  "la_spire": {
+   "kind": "rock",
+   "biomes": [
+    "lava"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    6.37,
+    7.63
+   ],
+   "height_m": 7.25,
+   "footprint_r": 2.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    43.0,
+    87.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_lava",
+   "rect": [
+    2,
+    2,
+    91,
+    109
+   ],
+   "body": [
+    "rock",
+    0.8,
+    4.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_lava_tops.png",
+    "rect": [
+     2,
+     188,
+     120,
+     120
+    ],
+    "range": 7.25,
+    "size": [
+     9.6,
+     9.6
+    ]
+   }
+  },
+  "la_ropes": {
+   "kind": "rock",
+   "biomes": [
+    "lava"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [],
+   "sway": 0,
+   "size_m": [
+    5.4,
+    2.82
+   ],
+   "height_m": 0.76,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    45.0,
+    25.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_lava",
+   "rect": [
+    124,
+    115,
+    90,
+    47
+   ],
+   "body": [],
+   "top": {
+    "img": "res://pixel/lands/top/land_lava_tops.png",
+    "rect": [
+     2,
+     312,
+     96,
+     96
+    ],
+    "range": 0.76,
+    "size": [
+     7.68,
+     7.68
+    ]
+   }
+  },
+  "la_scoria": {
+   "kind": "rock",
+   "biomes": [
+    "lava"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    5.52,
+    2.7
+   ],
+   "height_m": 1.43,
+   "footprint_r": 1.6,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    43.0,
+    27.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_lava",
+   "rect": [
+    2,
+    190,
+    92,
+    45
+   ],
+   "body": [
+    "rock",
+    0.75,
+    1.4
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_lava_tops.png",
+    "rect": [
+     126,
+     188,
+     104,
+     104
+    ],
+    "range": 1.43,
+    "size": [
+     8.32,
+     8.32
+    ]
+   }
+  },
+  "la_silversword": {
+   "kind": "plant",
+   "biomes": [
+    "lava"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.2,
+   "size_m": [
+    1.2,
+    1.6
+   ],
+   "height_m": 1.67,
+   "footprint_r": 0.3,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    12.0,
+    29.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_lava",
+   "rect": [
+    98,
+    190,
+    24,
+    32
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.65
+  },
+  "la_charred": {
+   "kind": "tree",
+   "biomes": [
+    "lava"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover",
+    "sway"
+   ],
+   "sway": 0.03,
+   "size_m": [
+    2.38,
+    4.97
+   ],
+   "height_m": 5.21,
+   "footprint_r": 0.4,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.07,
+   "anchor": [
+    18.0,
+    63.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_lava",
+   "rect": [
+    2,
+    115,
+    34,
+    71
+   ],
+   "body": [
+    "trunk",
+    -0.3,
+    2.0
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_lava_tops.png",
+    "rect": [
+     192,
+     312,
+     42,
+     42
+    ],
+    "range": 5.21,
+    "size": [
+     3.36,
+     3.36
+    ]
+   }
+  },
+  "la_vent": {
+   "kind": "rock",
+   "biomes": [
+    "lava"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "cover"
+   ],
+   "sway": 0,
+   "size_m": [
+    4.8,
+    3.18
+   ],
+   "height_m": 1.55,
+   "footprint_r": 1.7,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.06,
+   "anchor": [
+    39.0,
+    30.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_lava",
+   "rect": [
+    40,
+    115,
+    80,
+    53
+   ],
+   "body": [
+    "rock",
+    0.8,
+    1.4
+   ],
+   "top": {
+    "img": "res://pixel/lands/top/land_lava_tops.png",
+    "rect": [
+     102,
+     312,
+     86,
+     86
+    ],
+    "range": 1.55,
+    "size": [
+     6.88,
+     6.88
+    ]
+   }
+  },
+  "la_fireweed": {
+   "kind": "plant",
+   "biomes": [
+    "lava"
+   ],
+   "tech": "natural",
+   "wear": "new",
+   "mechanics": [
+    "sway"
+   ],
+   "sway": 0.9,
+   "size_m": [
+    1.2,
+    1.45
+   ],
+   "height_m": 1.27,
+   "footprint_r": 0.0,
+   "tint_slots": [],
+   "states": {},
+   "m_per_px": 0.05,
+   "anchor": [
+    12.0,
+    23.0
+   ],
+   "source": "blender/pixel_lands/lands.py",
+   "atlas": "land_lava",
+   "rect": [
+    126,
+    190,
+    24,
+    29
+   ],
+   "body": [
+    "brush",
+    0,
+    0
+   ],
+   "hide": 0.63
+  }
+ }
+}

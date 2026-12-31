@@ -61,6 +61,9 @@ var round := Vector3(12.0, 14.0, 9.5)     # walking round her: tail x, tail corn
 ## where each of the crew has their place aboard, by role: [storey, x, z, the way they face, how, in words], the first one is
 ## where they mostly are. how = stand / work / rest / talk or sit:<seat height> (play/ship_posts.gd; ships with rooms only)
 var posts := {}
+## a ship without rooms: what her crew are at round her, by role ("any" = everybody): {k kind, w in words, go: [[x, z, the way
+## they face, how, seconds], ...]} (play/ship_yard.gd; how = work / rest / talk / stand / kneel / look / read / sample / drink / sit)
+var yard := {}
 var crew_at: Array = []              # where the squad waits in the hold
 var crew_foot := Vector3(-11.6, 0, 0)
 # --- her room, seen when he is inside
@@ -111,6 +114,34 @@ static func mule() -> ShipKind:
 	s.way = [Vector3(-1.7, 0, 0), Vector3(1.55, 0, 0), Vector3(1.95, 0, -0.6), Vector3(3.3, 0, -0.68)]
 	s.seat = Vector3(3.82, 0.30, 0)
 	s.crew_at = [Vector3(-6.2, 0, -0.95), Vector3(-5.25, 0, -0.95), Vector3(-4.3, 0, -0.95), Vector3(-3.35, 0, -0.95), Vector3(-3.2, 0, 0.55), Vector3(0.0, 0, 0.35), Vector3(-2.4, 0, -0.2)]
+	var up := Vector2(0, -1)           # facing her side from the south
+	s.yard = {
+		"Driver-mechanic": [
+			{"k": "legs", "w": "checking the Mule's landing legs", "go": [[4.9, 2.1, up, "work", 24.0], [4.2, 2.6, up, "kneel", 10.0], [-4.0, 7.3, up, "work", 18.0]]},
+			{"k": "pods", "w": "working on an engine pod", "go": [[-4.2, 7.3, up, "work", 34.0], [-7.4, 5.6, Vector2(1, 0), "work", 20.0]]},
+			{"k": "round", "w": "walking round the Mule", "go": [[-8.2, 6.4, Vector2(1, -0.4), "look", 6.0], [-1.0, 8.6, up, "look", 6.0], [7.0, 4.2, Vector2(-1, -0.6), "look", 7.0]]}],
+		"Loadmaster": [
+			{"k": "ramp", "w": "seeing to the Mule's ramp", "go": [[-8.8, 2.5, up, "work", 26.0], [-12.6, 1.4, Vector2(1, 0), "look", 9.0]]},
+			{"k": "round", "w": "looking the Mule over", "go": [[-6.0, 3.6, up, "look", 8.0], [2.4, 5.4, up, "look", 8.0], [9.2, 1.6, Vector2(-1, 0), "look", 8.0]]}],
+		"Surveyor": [
+			{"k": "mast", "w": "looking at the land with the sensors", "go": [[12.0, 6.0, Vector2(1, 0.5), "read", 26.0]]}],
+		"Field specialist": [
+			{"k": "sort", "w": "sorting samples by the ramp", "go": [[-13.4, 4.0, Vector2(0.4, 1), "kneel", 12.0], [-13.4, 4.0, Vector2(0.4, 1), "work", 24.0]]}],
+		"Medic": [
+			{"k": "kit", "w": "going through the medical bag", "go": [[-11.0, 5.2, Vector2(0, 1), "work", 30.0]]},
+			{"k": "round", "w": "taking a short walk", "go": [[-15.0, 7.5, Vector2(-1, 0.6), "look", 9.0], [-5.0, 11.5, Vector2(0.3, 1), "look", 9.0]]}],
+		"Pilot": [
+			{"k": "round", "w": "walking round the Mule before the next flight", "go": [[8.8, 2.0, Vector2(-1, -0.3), "look", 8.0], [2.4, 5.2, up, "look", 7.0], [-4.0, 7.4, up, "look", 7.0], [-8.4, 4.6, Vector2(1, -0.3), "look", 6.0]]},
+			{"k": "nose", "w": "wiping the dust off the Mule's nose", "go": [[6.6, 1.9, up, "work", 24.0]]}],
+		"Engineer": [
+			{"k": "hull", "w": "at a panel on the Mule's side", "go": [[0.9, 2.7, up, "work", 36.0]]},
+			{"k": "pods", "w": "working on an engine pod", "go": [[2.5, 5.0, up, "work", 26.0], [-4.2, 7.3, up, "work", 26.0]]}],
+		"any": [
+			{"k": "sit", "w": "sitting on the Mule's ramp", "go": [[-8.9, 1.15, Vector2(-0.5, 1), "sit", 40.0]]},
+			{"k": "rest", "w": "taking a break", "go": [[-14.0, 8.4, Vector2(0.5, -1), "rest", 36.0]]},
+			{"k": "rest2", "w": "taking a break", "go": [[0.5, 10.6, Vector2(-0.2, 1), "rest", 36.0]]},
+			{"k": "drink", "w": "having a drink of water", "go": [[-12.8, -2.8, Vector2(1, 1), "drink", 14.0]]}],
+	}
 	var ins: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/mule_pieces.json"))["inside"]
 	for b in ins["blocks"]:           # local y north there
 		s.blocks.append(Rect2(b[0], -float(b[3]), float(b[2]) - float(b[0]), float(b[3]) - float(b[1])).grow(0.08))
@@ -217,14 +248,22 @@ static func brask() -> ShipKind:
 	s.crew_out = -1.0
 	s.crew_near = 25.0
 	s.crew_at = [Vector3(-8.0, 0, 3.9), Vector3(-9.4, 0, 3.9), Vector3(-10.8, 0, 3.9), Vector3(-12.2, 0, 3.9), Vector3(-13.6, 0, 3.9), Vector3(-15.0, 0, 3.9), Vector3(-16.4, 0, 3.9)]
+	var n := Vector2(0, -1)
 	s.posts = {
-		"Pilot": [["up", 25.25, 0.85, Vector2(1, 0), "sit:6.0", "in the second seat on the flight deck"], ["up", 21.0, 3.0, Vector2(0, 1), "work", "at the flight deck's side console"]],
-		"Engineer": [["main", 9.0, -0.6, Vector2(0, 1), "work", "in the power room"], ["main", 12.1, 0.6, Vector2(1, 0), "work", "in life support"]],
-		"Medic": [["main", -2.2, 0.4, Vector2(0, 1), "work", "in the med bay"], ["main", 0.9, 2.6, Vector2(1, 0), "stand", "at the med bay's shelves"]],
-		"Loadmaster": [["main", -7.4, -4.4, Vector2(0, -1), "work", "in the cargo hold"], ["main", -2.6, -3.7, Vector2(0, -1), "stand", "in the stores"]],
-		"Field specialist": [["up", 0.1, 1.2, Vector2(-1, 0), "work", "in the grow room"], ["up", -1.6, -7.05, Vector2(0, -1), "work", "in the survey bay"]],
-		"Driver-mechanic": [["main", 3.6, 1.2, Vector2(1, 0), "work", "in the workshop"], ["main", 5.4, 3.2, Vector2(0, 1), "work", "at the fabricator"]],
-		"Surveyor": [["up", -8.2, -5.6, Vector2(1, 0), "work", "by the drone in the survey bay"], ["up", -6.8, 0.2, Vector2(0, 1), "stand", "in the galley"]],
+		"Pilot": [["up", 25.25, 0.85, Vector2(1, 0), "sit:6.0", "in the second seat on the flight deck"], ["up", 21.0, 3.0, Vector2(0, 1), "work", "at the flight deck's side console"],
+			["up", -5.6, 2.42, n, "sit:6.26", "in the galley with a cup of something hot"], ["up", 17.0, 2.6, Vector2(1, 0), "stand", "in the lift lobby"], ["up", 4.8, 2.3, n, "sit:6.26", "at the card table in the crew quarters"]],
+		"Engineer": [["main", 9.0, -0.6, Vector2(0, 1), "work", "in the power room"], ["main", 12.1, 0.6, Vector2(1, 0), "work", "in life support"],
+			["main", 21.5, 0.0, Vector2(0.4, -1), "work", "in avionics"], ["main", 7.7, -0.75, n, "work", "at the fuse wall"], ["up", -9.3, 2.42, n, "sit:6.26", "eating in the galley"], ["main", -18.0, -4.2, n, "work", "at the ramp's motor"]],
+		"Medic": [["main", -2.2, 0.4, Vector2(0, 1), "work", "in the med bay"], ["main", 0.9, 2.6, Vector2(1, 0), "stand", "at the med bay's shelves"],
+			["main", 1.3, 1.7, Vector2(1, 0), "work", "at the sink in the med bay"], ["up", -8.1, 5.62, n, "sit:6.26", "eating in the galley"], ["up", -8.1, -1.2, n, "work", "making something in the galley"]],
+		"Loadmaster": [["main", -7.4, -4.4, n, "work", "in the cargo hold"], ["main", -2.6, -3.7, n, "stand", "in the stores"],
+			["main", -14.0, -4.2, n, "work", "checking the straps in the hold"], ["main", 1.85, -3.9, n, "work", "counting parts in the stores"], ["up", -13.5, 4.8, Vector2(-1, -1), "stand", "on the catwalk over the hold"], ["up", -5.2, 6.0, n, "sit:6.25", "on the bench in the galley"]],
+		"Field specialist": [["up", 0.1, 1.2, Vector2(-1, 0), "work", "in the grow room"], ["up", -1.6, -7.05, n, "work", "in the survey bay"],
+			["up", -0.6, 3.8, n, "work", "between the beds in the grow room"], ["up", -4.4, 2.42, n, "sit:6.26", "eating in the galley"], ["up", 4.0, 2.3, n, "sit:6.26", "at the card table in the crew quarters"]],
+		"Driver-mechanic": [["main", 3.6, 1.2, Vector2(1, 0), "work", "in the workshop"], ["main", 5.4, 3.2, Vector2(0, 1), "work", "at the fabricator"],
+			["main", 2.9, -0.6, n, "work", "at the workbench"], ["main", -13.0, 3.0, n, "stand", "in the hold, where the rover goes"], ["up", -9.5, -1.2, n, "work", "making something in the galley"], ["up", -9.3, 5.62, n, "sit:6.26", "eating in the galley"]],
+		"Surveyor": [["up", -8.2, -5.6, Vector2(1, 0), "work", "by the drone in the survey bay"], ["up", -6.8, 0.2, Vector2(0, 1), "stand", "in the galley"],
+			["up", -10.8, -6.5, n, "work", "at the scan desk"], ["up", -13.5, -4.9, Vector2(-1, 1), "stand", "on the catwalk over the hold"], ["up", -4.0, 6.0, n, "sit:6.25", "on the bench in the galley"]],
 	}
 	# --- inside
 	s.decks = ShipDecks.from("res://pixel/ships/brask_inside.json", "brask")

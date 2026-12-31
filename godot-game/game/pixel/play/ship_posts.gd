@@ -75,8 +75,9 @@ func tick(delta: float) -> void:
 			for n in who:
 				_drop(n)
 			who.clear()
-		for n in crew.home:
-			(crew.home[n]["node"] as Node3D).visible = false
+		if not crew.yard.on():
+			for n in crew.home:
+				(crew.home[n]["node"] as Node3D).visible = false
 		_at = Vector3.INF
 		_crumbs.clear()
 		return
@@ -87,13 +88,21 @@ func tick(delta: float) -> void:
 		_crumbs.clear()
 		_at = main._ship_at
 	_crumb_tick()
+	for n in _leaving.keys():
+		if not crew.home.has(n) or not who.has(n) or crew.yard.base(n)[0] == main.sk.id:
+			_leaving.erase(n)
 	for n in who.keys():
 		if not crew.home.has(n) and not crew.orders.has(n):
 			_drop(n)                                 # the rover took them
 			who.erase(n)
 	for n in crew.home:
 		var pl := places(n)
-		if pl.is_empty():
+		if pl.is_empty() or _leaving.has(n):
+			continue
+		if not crew.yard.inside(n):
+			if who.has(n):
+				_drop(n)
+				who.erase(n)
 			continue
 		if not who.has(n):
 			_enter(n, pl[0][0], Vector2(pl[0][1], pl[0][2]))
@@ -111,6 +120,20 @@ func _drop(n: String) -> void:
 func _enter(n: String, lv: String, p: Vector2) -> void:
 	var q := _dk().nearest(lv, p.x, p.y, 2.5) if p.x > main.sk.ramp_x.y else p
 	who[n] = {"lv": lv, "p": p if q == Vector2.INF else q, "legs": [], "to": Vector2.INF, "tolv": "", "v": 0.0, "i": 0, "t": randf_range(50.0, 110.0), "there": false, "poke": 0.0}
+
+
+## someone who belongs round the other ship: through her rooms and down the ramp. true = at its foot
+var _leaving := {}
+func go_out(n: String, c: Dictionary, delta: float) -> bool:
+	_leaving[n] = true
+	who[n]["there"] = false
+	if not _walk_to(n, c, "main", _foot(n), WALK + 0.2, delta, 0.5):
+		return false
+	_drop(n)
+	who.erase(n)
+	_leaving.erase(n)
+	(c["node"] as Node3D).visible = true
+	return true
 
 
 ## someone V3Crew walked into the hold: in here from where they stand
@@ -141,14 +164,56 @@ func _crumb_tick() -> void:
 # ------------------------------------------------------------------ those who live aboard
 func _at_post(n: String, c: Dictionary, pl: Array, delta: float) -> void:
 	var b: Dictionary = who[n]
-	b["t"] = float(b["t"]) - delta
+	if bool(b["there"]) or (b["legs"] as Array).is_empty():
+		b["t"] = float(b["t"]) - delta             # (the time is for being there: the galley can be a long walk)
 	if float(b["t"]) <= 0.0:
-		b["i"] = (int(b["i"]) + 1) % pl.size()
-		b["t"] = randf_range(70.0, 140.0) if b["i"] == 0 else AWAY * randf_range(0.8, 1.5)
-	var e: Array = pl[b["i"]]
+		_next(n, b, pl)
+	var e := _entry(n, pl)
 	if not _walk_to(n, c, e[0], Vector2(e[1], e[2]), WALK, delta):
+		b["there"] = false
 		return
+	b["there"] = true
 	_pose(n, c, e, delta)
+
+
+## what they are at now
+func _entry(n: String, pl: Array) -> Array:
+	var b: Dictionary = who[n]
+	return b["ex"] if b.has("ex") else pl[mini(int(b["i"]), pl.size() - 1)]
+
+
+## something else: back to their own work, over to somebody for a word, or one of their other places where nobody is
+func _next(n: String, b: Dictionary, pl: Array) -> void:
+	var was: int = -1 if b.has("ex") else int(b["i"])
+	b.erase("ex")
+	b.erase("with")
+	b["there"] = false
+	b["t"] = randf_range(30.0, 60.0)
+	if was != 0 and randf() < 0.55:
+		b["i"] = 0
+		b["t"] = randf_range(45.0, 100.0)
+		return
+	if was >= 0 and randf() < 0.3:
+		for m in crew.home:
+			var o: Dictionary = who.get(m, {})
+			if m == n or o.is_empty() or not bool(o["there"]) or o["lv"] != b["lv"] or o.has("with") or float(o["t"]) < 8.0 or String(_entry(m, places(m))[4]).begins_with("sit"):
+				continue
+			var q: Vector2 = o["p"]
+			for k in 8:
+				var w := q + Vector2.from_angle(PI * 0.5 + TAU * k / 8.0) * 1.25
+				if _dk().room(o["lv"], w.x, w.y) > 0 and _dk().room(o["lv"], w.x, w.y) == _dk().room(o["lv"], q.x, q.y):
+					b["ex"] = [o["lv"], w.x, w.y, (q - w).normalized(), "talk", "talking with %s" % m]
+					b["with"] = m
+					b["t"] = randf_range(16.0, 30.0)
+					return
+	var l := range(pl.size())
+	l.shuffle()
+	for i in l:
+		if i == was or crew.home.keys().any(func(m): return m != n and who.has(m) and _entry(m, places(m))[0] == pl[i][0] and Vector2(_entry(m, places(m))[1], _entry(m, places(m))[2]).distance_to(Vector2(pl[i][1], pl[i][2])) < 1.0):
+			continue
+		b["i"] = i
+		return
+	b["i"] = 0
 
 
 ## at the place: seated, hands on the work, or standing at it; a look up when he comes by
@@ -168,13 +233,31 @@ func _pose(n: String, c: Dictionary, e: Array, delta: float) -> void:
 	if how.begins_with("sit") and cs.has_held("sit"):
 		if cs.has_meta("camp_act"):
 			cs.remove_meta("camp_act")
-		nd.global_position = main._ship_at + Vector3(e[1], float(how.get_slice(":", 1)) - SEAT_Y, e[2])
+		# from beside it onto the seat, not in one frame
+		var seat: Vector3 = main._ship_at + Vector3(e[1], float(how.get_slice(":", 1)) - SEAT_Y, e[2])
+		var by: Vector3 = nd.global_position
+		b["off"] = (b.get("off", Vector3.ZERO) as Vector3).move_toward(seat - by, 1.6 * delta)
+		nd.global_position = by + b["off"]
 		cs.push = 1.2
 		cs.facing = V3Crew._turn(cs.facing, face, delta)
 		cs.play("sit")
 		cs.advance(delta, 0.0)
 		return
 	cs.push = 0.7
+	# two of them talking: turn about
+	var pal: String = b.get("with", "")
+	if pal == "":
+		for m in crew.home:
+			if who.get(m, {}).get("with", "") == n and bool(who[m]["there"]):
+				pal = m
+				b["t"] = maxf(float(b["t"]), 3.0)
+	elif not who.has(pal) or not bool(who[pal]["there"]):
+		b["t"] = 0.0
+		pal = ""
+	if pal != "" and who.has(pal):
+		var pd := (who[pal]["p"] as Vector2) - (b["p"] as Vector2)
+		face = pd.normalized() if pd.length() > 0.1 else face
+		how = "talk" if (int(Time.get_ticks_msec() / 3400.0) % 2 == 0) == b.has("with") else "stand"
 	var look: bool = float(b["poke"]) > 0.3 and float(b["poke"]) < 5.0
 	if look:                                         # he has come up to them: they turn to him for a moment
 		var d := _local(main.captain.global_position) - _local(nd.global_position)
@@ -206,6 +289,9 @@ func step(n: String, c: Dictionary, delta: float) -> bool:
 		else:
 			return false
 	var b: Dictionary = who[n]
+	b["there"] = false
+	b.erase("ex")
+	b.erase("with")
 	var cs: CaptainSprite = c["cs"]
 	if cs.has_meta("camp_act"):
 		cs.remove_meta("camp_act")
@@ -383,13 +469,19 @@ func _show(n: String, c: Dictionary) -> void:
 	var ramp: bool = p.x < main.sk.ramp_x.y
 	if ramp:
 		var w := Vector2(main._ship_at.x + p.x, main._ship_at.z + p.y)
-		var f: float = main.sk.floor_y * clampf((p.x - main.sk.ramp_x.x) / (main.sk.ramp_x.y - main.sk.ramp_x.x), 0.0, 1.0)
-		nd.global_position = Vector3(w.x, maxf(main.ground.height_at(w.x, w.y), main._ship_at.y + f), w.y)
+		var f: float = main.sk.floor_at(p.x, 0.0, main.ship_ground.low(main.sk))
+		nd.global_position = Vector3(w.x, main.ground.height_at(w.x, w.y) if is_nan(f) else maxf(main.ground.land_at(w.x, w.y), main._ship_at.y + f), w.y)
 	else:
 		if is_nan(y):
 			y = b.get("y", main.sk.floor_y)
 		b["y"] = y
 		nd.global_position = main._ship_at + Vector3(p.x, y, p.y)
+	if b.has("off"):                                  # up from a seat: the same way back
+		if not bool(b["there"]):
+			b["off"] = (b["off"] as Vector3).move_toward(Vector3.ZERO, 1.6 * crew.get_process_delta_time())
+			nd.global_position += b["off"]
+			if b["off"] == Vector3.ZERO:
+				b.erase("off")
 	nd.visible = ramp or seen(b)
 
 
@@ -417,7 +509,7 @@ func walkers() -> Array:
 func doing(n: String) -> String:
 	if not who.has(n) or places(n).is_empty():
 		return "aboard the ship"
-	var e: Array = places(n)[who[n]["i"]]
+	var e := _entry(n, places(n))
 	return String(e[5]) if (who[n]["legs"] as Array).is_empty() else "on the way, " + String(e[5])
 
 
@@ -431,7 +523,7 @@ func markers() -> Array:
 		var nd: Node3D = crew.home[n]["node"]
 		if not who.has(n) or not nd.visible or nd.global_position.distance_to(cp) > V3Crew.ORDER_R + 2.0:
 			continue
-		out.append({"key": "crew_" + n, "pos": nd.global_position + Vector3(0, 1.6 if (places(n)[who[n]["i"]][4] as String).begins_with("sit") else 2.0, 0), "icon": "person", "r": V3Crew.ORDER_R,
+		out.append({"key": "crew_" + n, "pos": nd.global_position + Vector3(0, 1.6 if String(_entry(n, places(n))[4]).begins_with("sit") else 2.0, 0), "icon": "person", "r": V3Crew.ORDER_R,
 			"items": [["TALK", "crew_word:" + n, true], ["COME WITH ME", "crew:follow:" + n, false]], "node": nd, "name": n})
 	return out
 

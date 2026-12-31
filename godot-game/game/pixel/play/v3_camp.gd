@@ -171,6 +171,11 @@ func lit() -> bool:
 	return has("fire")
 
 
+## the ground they have trodden flat (V3Snow)
+func spots() -> Array:
+	return [fire] if phase != "" and fire != Vector2.ZERO else []
+
+
 ## how warm the camp fire makes a spot: 1 beside it, 0 from 6 m out (or no fire)
 func heat_at(p: Vector3) -> float:
 	if in_tent(Vector2(p.x, p.z)) and has("beds"):

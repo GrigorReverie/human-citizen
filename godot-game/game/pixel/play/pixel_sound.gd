@@ -28,10 +28,10 @@ var _gust_t := 0.0
 var baked := 0                  ## how many sounds came from files (tests)
 var life: V3Sound               ## Version 3's own sounds
 var _swam := {}                 ## CaptainSprite -> was swimming
-## Version 2 sounds nothing in the valley plays (the engine is off, no snow or salt here, new rain): not loaded here and
+## Version 2 sounds nothing in the valley plays (the engine is off, no salt here, new rain): not loaded here and
 ## left out of the "Web Pixel" export (export_presets.cfg exclude_filter names the same files)
 const SKIP := ["engine", "engine_in", "engine_start", "engine_stop", "rush", "rush_in", "touchdown", "rain", "rain_hull",
-	"step_snow", "step_salt", "step_regolith", "step_wade", "step_water", "step_mud", "tick", "clunk", "door", "grunt_jump", "grunt_land",
+	"step_salt", "step_regolith", "step_wade", "step_water", "step_mud", "tick", "clunk", "door", "grunt_jump", "grunt_land",
 	"lap_in", "moan_in", "hum_in", "hum", "thunder_far"]      # the hull only needs a muffled wind; these just get quieter
 var _seen_feet := {}            ## CaptainSprite -> last foot_side (so a held value is one step, not many)
 
@@ -178,6 +178,8 @@ func surface_at(p: Vector3, k: Color) -> StringName:
 		return &"deck"
 	if on_pad(c):
 		return &"hard"
+	if main.ground.planet != null and main.ground.planet.snow_at(p.x, p.z) > 0.4:
+		return &"snow"
 	if ValleyMap.OUTPOST.has_point(c):
 		return &"gravel"
 	if k.b > 0.5:

@@ -31,8 +31,14 @@ uniform float lit = 1.0;
 uniform float night = 0.0;
 uniform float tree_true = 0.0;       // this atlas's trees take their light at their crown's true point (link tlight=0 = old)
 uniform float lod_tree = 0.0;        // this atlas's tall swaying pictures (forest trees) give way to the canopy from the air
+                                     // (2 = the planet's lands: stand apart enough to stay pictures up to a much wider view)
+float tree_canopy() {
+	return lod_tree > 1.5 ? smoothstep(300.0, 480.0, px_lod.y) : px_lod.x;
+}
+
 // a piece set down inside the walk-in cave (its rockfall): shown only while the cave's cutaway is in, lit like the cave
 uniform float fade_k = 1.0;         // 12-24: how much of this picture shows, in an ordered dither (the Brask's landing swap)
+uniform float snowy = 0.0;          // 1: a piece of the snow land: what comes back up off the snow is cool, and white edges do not burn out
 uniform float gain = 1.0;           // 12-30: one picture's paint made lighter or darker (the Mule and the Outrider match)
 uniform float mover = 0.0;          // 12-25: a moving sprite (rover, flying Brask): its light comes from a live march, never the still mask
 uniform vec2 hull = vec2(0.0);      // a ship with parts laid on her: her own picture's anchor (0..1) and its top over the ground point (m)
@@ -217,7 +223,7 @@ void vertex() {
 		float dd0 = distance(base.xz, px_focus.xz);
 		edge_k = 1.0 - smoothstep(0.72 * px_lod.w, 0.97 * px_lod.w, dd0);
 	}
-	if (lod_tree > 0.5 && (px_lod.x > 0.995 || edge_k < 0.01) && sway > 0.01 && hgt > 4.0) {
+	if (lod_tree > 0.5 && (tree_canopy() > 0.995 || edge_k < 0.01) && sway > 0.01 && hgt > 4.0) {
 		wv = vec3(0.0, -1.0e5, 0.0);          // all canopy: the tree is not drawn at all (no pixels to light)
 	}
 #ifdef GHOST
@@ -246,7 +252,7 @@ void fragment() {
 	if (fade_k < 0.999 && bayer >= fade_k) {
 		discard;                              // dithered in or out (the Brask's flying picture hands over to the landed one)
 	}
-	if (lod_tree > 0.5 && stiff < 0.5 && hgt > 4.0 && (bayer < px_lod.x || bayer >= edge_k)) {
+	if (lod_tree > 0.5 && stiff < 0.5 && hgt > 4.0 && (bayer < tree_canopy() || bayer >= edge_k)) {
 		discard;                              // crossing over to the canopy (by the view's width, or at the buffer's edge)
 	}
 #ifdef RIG
@@ -305,6 +311,7 @@ void fragment() {
 		vec3 tcam = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
 		n = normalize(mix(n, normalize(vec3(0.0, 1.0, 0.0) + tcam * 0.45), 0.7));
 	}
+	n = normalize(n + vec3(0.0, 0.55 * snowy, 0.0));      // (snow light comes from everywhere: its sides are blue, not brown)
 	vec3 wp = base + axr * local_x + vec3(0.0, t.b * hgt + 0.15, 0.0);
 	// shadow audit 12-22: low town props (solar panels, stall awnings, sheds) stood their light point out in front of
 	// themselves on the ground, where the neighbours' and their own shadows now fall: dark blocks on them. Only
@@ -413,6 +420,10 @@ void fragment() {
 		albedo *= 1.0 - 0.62 * (1.0 - smoothstep(-0.7, 0.75, cd));
 	}
 #endif
+	albedo *= 1.0 - 0.15 * snowy * stiff;
+	float nk = snowy * 0.8 * smoothstep(0.05, 0.35, (sun_color.b - sun_color.r) / max(sun_color.b, 0.001));      // (grey by night, as the snow it stands in)
+	albedo = mix(albedo, vec3(dot(albedo, vec3(0.3, 0.59, 0.11))) * vec3(1.0, 0.95, 0.80), nk);
+	albedo *= mix(vec3(1.0), vec3(0.92, 1.03, 1.24), snowy * smoothstep(0.35, 0.75, (sun_color.r - sun_color.b) / max(sun_color.r, 0.001)));
 	vec3 o = albedo;
 	if (lit > 0.5) {
 		// V3 drama: a low sun marches long and flat, so a picture's own small height error would shade its own roof;
@@ -563,11 +574,11 @@ void fragment() {
 		// bounce light: sunlit ground throws warm light back up onto walls and undersides, strongest near the ground
 		float low = 1.0 - smoothstep(0.0, 5.0, t.b * hgt);
 		float sun_up = clamp(sun_dir.y * 1.4, 0.0, 1.0);
-		o += albedo * sun_color.rgb * vec3(1.0, 0.80, 0.58) * 0.26 * (1.0 - max(n.y, 0.0)) * (0.35 + 0.65 * low) * sun_up * stiff * cave_dim();
+		o += albedo * sun_color.rgb * mix(vec3(0.26, 0.208, 0.151), vec3(0.075, 0.09, 0.11), snowy) * (1.0 - max(n.y, 0.0)) * (0.35 + 0.65 * low) * sun_up * stiff * cave_dim();
 #ifdef RIG
 		o += albedo * vec3(0.80, 0.74, 0.64) * 0.62 * (0.55 + 0.45 * max(n.y, 0.0)) * under_roof;      // the room's ceiling panels, as CUT below
 #endif
-		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff) * cave_dim();
+		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff) * (1.0 - 0.85 * snowy) * cave_dim();
 #ifdef CUT
 		o += albedo * vec3(0.12, 0.135, 0.18) * wi_t.y * (1.0 - 0.8 * wi_t.z);      // in the cave: a faint cool fill, so the rock still reads past the lamps (deep parts: almost none, wi_t.z)
 		// Grigor 12-21 (NOTE from Halden at dawn): "the interior of the buildings seem dark even when there is lighting

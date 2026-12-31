@@ -20,6 +20,7 @@ var roads: Roads                      # the worn ways between them, and who driv
 var use: WayUse                       # how worn each of them is today, from who goes there
 var _trod := Vector2.INF
 var traffic: Traffic
+var growth: LandDress                 # what grows on the planet past the hand-made land
 
 
 func setup(m: Node3D) -> void:
@@ -116,7 +117,9 @@ func slack(c: Vector2, ext: float) -> float:
 func region(at: Vector2) -> String:
 	if main.ground.planet_w(at.x, at.y) > 0.5:
 		var g: Vector4 = main.ground.planet.ground(at.x, at.y)
-		return "Open sea" if g.w > 0.0 else String(main.ground.planet.land_at(at.x, at.y)["name"])
+		var sea: bool = g.w > 0.0 and g.x <= PlanetRecipe.SEA_Y
+		var l: Dictionary = main.ground.planet.land_at(at.x, at.y)
+		return "Open sea" if sea else "Shore" if l["id"] == "coast" else String(l["name"])
 	if WideMap.in_valley(at.x, at.y):
 		return ""
 	var k: Color = main.ground.kinds_at(at.x, at.y)
@@ -195,7 +198,14 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 	var dune := where == "The Dune Sea"
 	var high := where == "The Shoulder"
 	p.begin_chunk(key)
-	if g.planet_w(mid.x, mid.y) > 0.4:          # past the hand-made land: plain ground (each land's own plants come next)
+	if g.planet_w(mid.x, mid.y) > 0.4:          # past the hand-made land every land has its own (LandKits)
+		if growth == null:
+			growth = LandDress.new()
+			growth.g = g
+			growth.p = p
+			growth.roads_clear = _clear
+		growth.dress(key, small)
+		SnowDress.dress(s, key, small, _clear)                 # the snow land lies by its own rules: drifts, wind, ice
 		p.end_chunk()
 		return
 	if roads != null:
@@ -358,6 +368,9 @@ func stream(focus: Vector2, reach: float) -> void:
 	if traffic != null:
 		traffic.stream(focus, reach, minf(main.get_process_delta_time(), 0.1))
 	_wear_step()
+	if growth != null and not growth.late.is_empty():
+		for k in growth.arrived():             # a land's pictures came in: its squares are set out again
+			main.pieces.drop_chunk(k)
 	for id in BUILD:
 		var d: float = (WideMap.PLACES[id]["at"] as Vector2).distance_to(focus)
 		var look: String = BUILD[id]["gen"].get("look", "") if BUILD[id].has("gen") else ""
