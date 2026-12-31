@@ -13,7 +13,18 @@ const WORLDS := {
 	# sea: how much of the globe lies under water; home: latitude, longitude of the game's first map, whose lands are set by hand
 	"tessaly": {"name": "Tessaly", "seed": 7, "sea": 0.2, "warm": 31.0, "cold": 46.0, "home": Vector2(25, 12), "home_r": 7.0,
 		"home_lands": [["high", Vector2(0.5, 4.0), 1.9], ["forest", Vector2(1.7, 1.6), 1.8], ["dunes", Vector2(-2.4, 1.2), 1.7],
-			["salt", Vector2(-1.0, -2.3), 1.3], ["canyon", Vector2(2.5, -1.4), 1.9]], "home_else": "desert"},
+			["salt", Vector2(-1.0, -2.3), 1.3], ["canyon", Vector2(2.5, -1.4), 1.9]], "home_else": "desert",
+		# the large cities: everybody knows where they are, so they are on the globe and the map from the start (Grigor 12-31).
+		# at: latitude, longitude, on level ground of its land; what: one line about it; built: true once something stands there.
+		# A city moves or gets its real name here, nothing has to be baked again.
+		"cities": [
+			{"id": "redstair", "name": "Redstair", "at": Vector2(28.3255, -7.2752), "what": "city in the cliffs"},
+			{"id": "saltmere", "name": "Saltmere", "at": Vector2(41.5739, 45.7721), "what": "city on the bay"},
+			{"id": "anchorhold", "name": "Anchorhold", "at": Vector2(-16.5242, 36.5249), "what": "desert city, at the elevator"},
+			{"id": "stillwater", "name": "Stillwater", "at": Vector2(-8.2758, 81.4776), "what": "city in the delta"},
+			{"id": "highdam", "name": "Highdam", "at": Vector2(53.4019, -133.1491), "what": "city in the snow valley"},
+			{"id": "ringwold", "name": "Ringwold", "at": Vector2(-40.5752, -171.6770), "what": "city on the plain"},
+		]},
 }
 
 ## the order is kept in the baked picture: add at the end only. col = its plain ground seen close; map = on the globe;

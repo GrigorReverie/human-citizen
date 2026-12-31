@@ -27,6 +27,7 @@ const FOCUS_R := 160.0
 const SURVEY_R := 240.0
 const FOCUS := deg_to_rad(22.0)
 const ARRIVE := 25.0
+const CITY_R := 900.0                 # a large city is about 2 km across
 
 ## id -> {name, kind, at, see (m from which he notices it on foot), start known}
 var PLACES := {
@@ -42,7 +43,7 @@ var PLACES := {
 	"hoodoos": {"name": "The Chimneys", "kind": "view", "at": Vector2(140, -300), "see": 140.0},
 	"scour": {"name": "Scour camp", "kind": "hostile", "at": V3Combat.HOME, "see": 70.0},
 }
-const KIND_NAMES := {"pad": "Landing pad", "town": "Town", "water": "Water", "cave": "Cave", "view": "Landmark", "wreck": "Wreck", "camp": "Camp", "hostile": "Raider camp"}
+const KIND_NAMES := {"pad": "Landing pad", "town": "Town", "water": "Water", "cave": "Cave", "view": "Landmark", "wreck": "Wreck", "camp": "Camp", "hostile": "Raider camp", "city": "Large city"}
 ## field guide entries (Wren): id -> [title, group, text]
 const GUIDE := {
 	"shalebuck": ["Shalebuck", "creature", "Oryx-sized grazers that keep to the creek flats in small herds. They let you come to about fifteen paces, then the whole herd goes at once."],
@@ -57,6 +58,9 @@ const GUIDE := {
 var main: Node3D
 var play: Node
 var known := {}                       # place id -> game hour found
+## the planet's large cities (PlanetRecipe), known from the start: {id, name, kind, at (kept to today's numbers), ll, what, built}
+var cities: Array = []
+var _in_city := ""
 var guide := {}                       # guide id -> game hour first met
 var seen := PackedByteArray()
 var seen_dirty := false
@@ -96,12 +100,24 @@ func setup(m: Node3D, p: Node) -> void:
 			known[id] = 0.0
 	if main.ground.planet != null and main.ground.planet.origin != Vector2i.ZERO:      # a game that starts far from home
 		shift(main.ground.planet.home_at())
+	if main.ground.planet != null:
+		for e in main.ground.planet.cities():
+			cities.append({"id": "city_" + String(e["id"]), "name": e["name"], "kind": "city", "ll": e["at"], "what": e["what"], "built": e.get("built", false), "at": Vector2.ZERO})
+		_place_cities()
+
+
+## where the cities lie in today's numbers, each by the shortest way round
+func _place_cities() -> void:
+	for e in cities:
+		e["at"] = main.ground.planet.here_of(e["ll"], _here())
 
 
 ## the game's x, z were moved by d (Planet's jumps, far from home): what is written down in them goes along
 func shift(d: Vector2) -> void:
 	for id in PLACES:
 		PLACES[id]["at"] = (PLACES[id]["at"] as Vector2) + d
+	for e in cities:
+		e["at"] = (e["at"] as Vector2) + d
 	for l in [pings, finds, scans, rough.values()]:
 		for e in l:
 			e["pos"] = (e["pos"] as Vector2) + d
@@ -152,7 +168,19 @@ func places() -> Array:
 		var d: Vector2 = p["at"] - here
 		out.append({"id": id, "name": p["name"], "kind": p["kind"], "at": p["at"], "known": known.has(id),
 			"line": "%s · %s · %s %s" % [p["name"], KIND_NAMES.get(p["kind"], p["kind"]), dist_word(d.length()), dir_word(d)]})
+	for e in cities:
+		var d: Vector2 = e["at"] - here
+		out.append({"id": e["id"], "name": e["name"], "kind": "city", "at": e["at"], "known": true,
+			"line": "%s · %s · %s %s" % [e["name"], KIND_NAMES["city"], dist_word(d.length()), dir_word(d)]})
 	return out
+
+
+## the city with this id, {} = none
+func city(id: String) -> Dictionary:
+	for e in cities:
+		if e["id"] == id:
+			return e
+	return {}
 
 
 ## inside the land he has set the map to (YOU > Map size)
@@ -454,6 +482,11 @@ func radar(rng := 300.0) -> Array:
 func guide_me(id: String) -> String:
 	if not _signal():
 		return V3Cave.NO_SIGNAL
+	var ct := city(id)
+	if not ct.is_empty():
+		waypoint = ct["at"]
+		waypoint_name = ct["name"]
+		return "Heading for %s, the %s: %s." % [waypoint_name, ct["what"], describe(id).get_slice(" · ", 2)]
 	if not PLACES.has(id) or not known.has(id):
 		return "You do not know that place yet."
 	waypoint = PLACES[id]["at"]
@@ -509,8 +542,10 @@ func _process(delta: float) -> void:
 			continue                         # a slot-canyon mouth in the butte is not seen from the air
 		if (p["at"] as Vector2).distance_to(here) < see:
 			find(id)
+	_near_city(here)
 	if waypoint != null and here.distance_to(waypoint) < ARRIVE:
-		play.note("You are at %s." % waypoint_name)
+		if _in_city == "":                   # (a city has said so already)
+			play.note("You are at %s." % waypoint_name)
 		waypoint = null
 	# pings fade after a day
 	var now := hours()
@@ -596,6 +631,21 @@ func save_state() -> Dictionary:
 		"wp": [waypoint.x, waypoint.y, waypoint_name] if waypoint != null else []}
 
 
+## what he finds where a city stands: until it is built that is plain ground, and the game says so
+func _near_city(here: Vector2) -> void:
+	if cities.is_empty():
+		return
+	_place_cities()
+	for e in cities:
+		var d := here.distance_to(e["at"])
+		if _in_city == e["id"]:
+			if d > CITY_R * 2.0:
+				_in_city = ""
+		elif d < CITY_R:
+			_in_city = e["id"]
+			play.note("You are at %s." % e["name"] if e["built"] else "This is where %s will stand. It isn't built yet, there is only the land." % e["name"])
+
+
 func load_state(d) -> void:
 	if not (d is Dictionary):
 		return
@@ -624,6 +674,12 @@ func load_state(d) -> void:
 	for id in PLACES:
 		if PLACES[id].get("start", false) and not known.has(id):
 			known[id] = 0.0
+	# Grigor 12-31: only the large cities are known, the rest is found. Saves from before that had four towns on the map
+	# from the start (marked at hour 0): those he has never been near go back to unknown
+	var home: Vector2 = main.ground.planet.home_at() if main.ground.planet != null else Vector2.ZERO
+	for id in known.keys():
+		if float(known[id]) == 0.0 and not (PLACES.get(id, {}) as Dictionary).get("start", false) and PLACES.has(id) and not seen_at(PLACES[id]["at"] - home):
+			known.erase(id)
 	var wp: Array = d.get("wp", [])
 	if wp.size() == 3:
 		waypoint = Vector2(float(wp[0]), float(wp[1]))
