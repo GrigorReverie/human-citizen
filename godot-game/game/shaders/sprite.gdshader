@@ -9,6 +9,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;   // fog off: distance fog washed him out far more than the ground under him
 #include "res://shaders/light_common.gdshaderinc"
+#include "res://pixel/snow_path.gdshaderinc"
 
 uniform sampler2D col : source_color, filter_linear, repeat_disable;
 uniform sampler2D nrm : filter_linear, repeat_disable;
@@ -39,6 +40,12 @@ uniform vec4 look_harness = vec4(0.0);
 uniform vec4 soak = vec4(0.0);
 uniform float rained = 0.0;
 
+// standing in deep snow (V3, 12-31): x = metres of snow round him, y = how far his soles are below its top, z = half the
+// width he digs. What the near edge of his way covers is not drawn, pixel by pixel: no straight line across his legs
+uniform vec3 snow_in = vec3(0.0);
+uniform vec2 snow_line = vec2(0.0);              // caked on everyone but the captain: up to x m, how thick
+varying vec3 at_w;
+
 const int LANE[16] = int[](0, 0, 0, 0, 3, 4, 3, 4, 3, 4, 1, 2, 1, 2, 1, 2);
 // how bright each kind of surface is in the painting, so a tint keeps the painted shading and lines
 const float REF[10] = float[](0.02, 0.07, 0.03, 0.02, 0.09, 0.07, 0.04, 0.04, 0.026, 0.09);   // linear
@@ -49,6 +56,7 @@ const float SOAK[10] = float[](0.0, 0.12, 0.45, 0.42, 0.30, 0.40, 0.22, 0.25, 0.
 
 void vertex() {
 	vec3 to_cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
+	at_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX += (vec4(to_cam * push, 0.0) * MODEL_MATRIX).xyz;
 }
 
@@ -86,6 +94,21 @@ void fragment() {
 	float h = clamp(-0.5 + t.b * 3.0, 0.0, 2.0);
 	if (sink > 0.001 && -0.5 + t.b * 3.0 < sink) {
 		discard;
+	}
+	if (snow_in.y > 0.02) {
+		float hh = -0.5 + t.b * 3.0;
+		if (hh < snow_in.y) {
+			vec3 bk = normalize(INV_VIEW_MATRIX[2].xyz);
+			vec3 rt = normalize(INV_VIEW_MATRIX[0].xyz);
+			vec2 p0 = foot.xz + rt.xz * dot(at_w - foot, rt);
+			float below = snow_in.y - hh;
+			for (int i = 1; i <= 10; i++) {
+				float up = below * (float(i) - 0.5) / 10.0;
+				if (below - up > snow_cut(p0 + bk.xz / bk.y * up, snow_in.x, vec3(foot.xz, snow_in.z)) + 0.03) {
+					discard;
+				}
+			}
+		}
 	}
 	vec3 base = c.rgb;
 	float wet = 0.0;
@@ -194,6 +217,11 @@ void fragment() {
 		float mh = h / max(soak.z, 0.01);
 		float mk = step(0.25 + 0.75 * mh, soak.w * 1.25 + (e2 - 0.5) * 0.7) * step(h, soak.z + 0.05) * step(0.02, soak.w);
 		base = mix(base, mud_col * mix(2.4, 1.5, wk) * (0.8 + 0.4 * e1), mk);
+	}
+	if (snow_line.y > 0.02) {
+		vec2 hs = vec2(UV.x * frame.z * float(textureSize(col, 0).x), h * 60.0);
+		float sk = step(h + (vnoise(hs * 0.22) - 0.5) * 0.10, snow_line.x) * step(0.45 + 0.4 * h / max(snow_line.x, 0.01), snow_line.y + (vnoise(hs * 0.5 + 4.0) - 0.5) * 0.8);
+		base = mix(base, vec3(0.79, 0.87, 1.0) * (0.85 + 0.15 * vnoise(hs * 0.3)), sk * 0.9);
 	}
 	vec3 wp = foot + vec3(0.0, h, 0.0);
 	vec3 lit = base;

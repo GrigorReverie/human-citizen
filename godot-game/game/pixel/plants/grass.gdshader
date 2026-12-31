@@ -115,7 +115,7 @@ void vertex() {
 	if (land_planet(xz) > 0.5) {
 		vec4 feel = land_feel(xz);
 		vec2 gro = pl_grove(xz);
-		m = vec2(land_long(feel.x, gro), 1.0);
+		m = vec2(land_long(feel.x, gro) * (feel.x > 0.0 ? step(land_snow(xz), 0.15) : 0.0), 1.0);      // (none stands up through snow)
 		if (m.r > 0.05 && show > 0.01) {
 			pg = pl_ground(xz);
 			m.r *= step(pg.w, -0.2) * step(land_mud(feel.y, pg.w, gro.y), 0.4);

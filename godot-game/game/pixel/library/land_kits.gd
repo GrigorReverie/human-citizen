@@ -46,9 +46,8 @@ const KITS := {
 		"rocks": [["gr_termite", 1.0]], "rock": 0.008, "steep": [["gr_kopje", 1.0]],
 		"lone": [["gr_kopje", 1.0], ["gr_baobab", 0.6], ["gr_termite", 1.0]], "lone_n": 0.55,
 		"small": [["gr_gold", 4.0], ["gr_red", 2.2], ["gr_flowers", 1.4], ["gr_aloe", 0.35], ["gr_thorn", 0.12]], "small_n": 0.34},
-	# (the snow land's own trees, drifts and depth come with the snow: until then a few bare stones)
-	"snow": {"feels": "snow", "shore": "none", "gap": 12.0, "tree": 0.0, "open": 0.0, "trees": [],
-		"rocks": [["hi_lichen", 1.0]], "rock": 0.012, "steep": [["hi_lichen", 1.0]], "lone": [["hi_tor", 1.0]], "lone_n": 0.3, "small": [], "small_n": 0.0},
+	# (what stands in the snow goes by the drifts and the wind: pixel/snow/snow_dress.gd sets it out)
+	"snow": {"feels": "snow", "shore": "", "gap": 12.0, "tree": 0.0, "open": 0.0, "trees": [], "rocks": [], "rock": 0.0, "steep": [], "lone": [], "lone_n": 0.0, "small": [], "small_n": 0.0},
 	"wetland": {"feels": "mud", "shore": "", "gap": 7.5, "wade": 0.75, "tree": 0.26, "open": 0.03, "trees": [["we_cypress", 2.4], ["we_willow", 1.4], ["we_snag", 0.5]],
 		"rocks": [], "rock": 0.0, "steep": [], "lone": [["we_snag", 1.0]], "lone_n": 1.0,
 		"small": [["we_sedge", 3.0], ["we_iris", 1.0], ["gr_flowers", 0.4]], "small_n": 0.26,

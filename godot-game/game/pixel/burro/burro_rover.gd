@@ -898,6 +898,8 @@ func _process(delta: float) -> void:
 	var k: Color = main.ground.kinds_at(position.x, position.z)
 	var depth := k.g * 2.0
 	var vmax := VMAX * (1.0 - 0.45 * k.r)                 # forest floor is slower
+	if main.play != null and main.play.surface != null:
+		vmax *= 1.0 - 0.55 * smoothstep(0.15, 0.9, main.play.surface.snow.depth(position))       # deep snow drags at her
 	if depth > 0.15:
 		vmax = minf(vmax, 4.5)                            # fording
 	speed = clampf(speed, -minf(VREV, _top()), vmax)

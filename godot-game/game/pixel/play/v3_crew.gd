@@ -91,12 +91,15 @@ var home := {}                 ## name -> the rover-style crew entry {node, cs, 
 var _leaving := {}             ## name -> true: he sent them back to the ship; aboard, they leave the squad
 var _homed := false
 var posts := ShipPosts.new()  ## where they stand and walk aboard a ship with rooms (Grigor 12-31)
+var yard := ShipYard.new()    ## and round his ships, in and out of them (Grigor 12-31: "Nobody should be just spawning out of nothing")
+var picks := false            ## he picks his squad himself (the game; scripted tests ask with opts squad=pick)
 
 
 func _make_home() -> void:
 	_homed = true
 	var rv = rover()
 	var pick: bool = str(main.opts.get("squad", "all" if main.get_tree().get_script() != null else "pick")) == "pick"
+	picks = pick
 	for n in EVERYONE:
 		if not rv.crew.has(n):
 			home[n] = rv.make_member(n, main._ship_at)
@@ -109,8 +112,8 @@ func _stow(n: String) -> void:
 	var c: Dictionary = home[n]
 	c["state"] = "aboard"
 	c["seat"] = -1
-	if posts.has(n):
-		return                           # in her already: they walk to their place from where they stand
+	if posts.has(n) or picks and yard.main != null:
+		return                           # they walk to their place from where they stand
 	var nd: Node3D = c["node"]
 	nd.visible = false
 	var p: Vector3 = main._ship_at + _hold_spot(n)
@@ -136,21 +139,33 @@ func join(n: String) -> String:
 	if not main._parked and not with_him:
 		return "%s: The ship's in the air, Captain." % n
 	var c: Dictionary = home[n]
+	var wait := 0.0
+	if yard.on() and cap.visible:
+		wait = yard.called(n, c)         # from where they are, on their own feet
+	var still_out: bool = yard.on() and yard.at(n) == "" and not cap.visible and main._parked
 	home.erase(n)
 	rv.crew[n] = c
 	c["state"] = "out"
 	_leaving.erase(n)
+	if still_out:
+		yard.st.erase(n)
+		order(n, "ship")                 # he sits in her: they come aboard and are with him from there
+		return "%s comes with you." % n
 	if with_him and not cap.visible:
 		flown[n] = true                  # he's aboard: they go down the ramp with him
 		act[n] = "aboard the ship"
 		_say(n, "With you when we're down, Captain." if not main._parked else "Right behind you, Captain.")
 		return "%s comes with you." % n
 	var nd: Node3D = c["node"]
-	if not posts.has(n):                 # (in her rooms: they come from their place on their own feet)
+	if not posts.has(n) and not yard.on():      # (in her rooms: they come from their place on their own feet)
 		var p: Vector3 = main._ship_at + (Vector3(-20.0, 0, 2.0) if main.sk.big else _hold_spot(n))
 		nd.global_position = Vector3(p.x, main.ground.height_at(p.x, p.z), p.z)
 		nd.visible = true
 	order(n, "follow")
+	if wait > 12.0:
+		_say(n, "On my way. Give me a few minutes." if wait > 30.0 else "On my way, Captain. It's a bit of a walk.")
+		act[n] = "on the way to you"
+		return "%s comes with you." % n
 	_say(n, {"Ines": "Stretching my legs. Lead on.", "Tomas": "She'll keep a while. Coming."}.get(n, "On my way, Captain."))
 	return "%s comes with you." % n
 
@@ -177,9 +192,23 @@ func leave(n: String) -> void:
 		rv.seats[c["seat"]] = ""
 	rv.crew.erase(n)
 	home[n] = c
+	if yard.on():
+		yard.let_go(n, flown.has(n) or posts.has(n))
 	for d in [orders, flown, _hold_at, sel, stance_of, act, _rel, _rel_a, _own, _grp, _boarding, _leaving, _then, _queue, _mv, _wander, _face_to]:
 		(d as Dictionary).erase(n)
 	_stow(n)
+
+
+## he lets n go: out of the squad now, and they walk back to the others at the ship
+func let_go(n: String) -> String:
+	var c: Dictionary = members().get(n, {})
+	if c.is_empty():
+		return ""
+	if c["state"] == "in" or c["state"] == "walk":
+		return "%s is in the rover." % n
+	leave(n)
+	_say(n, "Heading back to the ship.")
+	return "%s goes back to the ship." % n
 
 
 func _home_tick() -> void:
@@ -628,6 +657,8 @@ func _process(delta: float) -> void:
 	_home_tick()
 	if posts.main == null:
 		posts.setup(main, self)
+		yard.setup(main, self)
+	yard.tick(delta)
 	posts.tick(delta)
 	var cap: Node3D = main.captain
 	_match_mode()
@@ -688,7 +719,7 @@ func _process(delta: float) -> void:
 		if c["state"] != "order":
 			orders.erase(n)          # the rover took them back (mount up, camp)
 			continue
-		if posts.step(n, c, delta):
+		if yard.bring(n, c, delta) or posts.step(n, c, delta):
 			continue
 		if flown.has(n):
 			_ride(n, c, delta)
@@ -1227,13 +1258,14 @@ func markers() -> Array:
 			continue
 		var o: String = orders.get(n, "")
 		var items := [["FOLLOW ME", "crew:follow:" + n, o != "follow"], ["HOLD HERE", "crew:hold:" + n, false], ["BACK TO THE SHIP", "crew:ship:" + n, false]]
-		if o != "":
+		if o != "" and not picks:
 			items.append(["AS YOU WERE", "crew::" + n, false])
 		var rl = play.get("roles")
 		if rl != null and play.on("roles"):
 			items = rl.items_for(n) + items
 		out.append({"key": "crew_" + n, "pos": nd.global_position + Vector3(0, 2.0, 0), "icon": "person", "r": ORDER_R, "items": items, "node": nd, "name": n})
 	out.append_array(posts.markers())
+	out.append_array(yard.markers())
 	return out
 
 
@@ -1285,11 +1317,16 @@ func press(id: String) -> String:
 	if p[0] == "crew_join" and p.size() == 2:      # crew_join:<name> | crew_join:team
 		return join_team() if p[1] == "team" else join(p[1])
 	if p[0] == "crew_word" and p.size() == 2:
-		posts.word(p[1])
+		if yard.on() and yard.at(p[1]) == "" and home.has(p[1]):
+			yard.word(p[1])
+		else:
+			posts.word(p[1])
 		return ""
 	if p[0] == "crew" and p.size() == 3:
 		if home.has(p[2]) and p[1] in ["follow", "come"]:
 			return join(p[2])
+		if p[1] == "ship" and yard.on() and main.captain.visible:
+			return let_go(p[2])
 		var r := order(p[2], p[1])
 		if p[1] == "ship" and main.captain.visible and members().has(p[2]):
 			_leaving[p[2]] = true        # he sent them back: aboard, they stay with her
@@ -1297,6 +1334,10 @@ func press(id: String) -> String:
 	if p[0] == "crew_all" and p.size() == 2:
 		if p[1] == "come":
 			return join_team()
+		if p[1] == "ship" and yard.on() and main.captain.visible:
+			for n in members().keys():
+				let_go(n)
+			return "Team, back to the ship."
 		var r2 := order_all(p[1])
 		if p[1] == "ship" and main.captain.visible:
 			for n in members():
@@ -1636,7 +1677,7 @@ func roster() -> Array:
 		elif flown.has(n):
 			doing = "aboard the ship"
 		elif o == "follow":
-			doing = "following you"
+			doing = "following you" if not yard._coming.has(n) else "on the way to you"
 		elif o == "hold":
 			doing = "holding position"
 		elif o == "come":
@@ -1648,7 +1689,7 @@ func roster() -> Array:
 		out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": doing}, n))
 	for n in EVERYONE:
 		if home.has(n):
-			out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": posts.doing(n) if posts.main != null else "aboard the ship"}, n))
+			out.append(_with_role({"name": n, "role": ROLE.get(n, ""), "doing": (yard.doing(n) if yard.on() else posts.doing(n)) if posts.main != null else "aboard the ship"}, n))
 	return out
 
 

@@ -205,6 +205,7 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 			growth.p = p
 			growth.roads_clear = _clear
 		growth.dress(key, small)
+		SnowDress.dress(s, key, small, _clear)                 # the snow land lies by its own rules: drifts, wind, ice
 		p.end_chunk()
 		return
 	if roads != null:

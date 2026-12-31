@@ -14,7 +14,10 @@ signal thunder(dist_m: float)
 const KINDS := {
 	"rain": {"name": "Rain", "hard": 0.55, "in": 35.0, "hold": 150.0, "out": 30.0, "over": 0.75, "see": 0.8, "ears": 0.6},
 	"pour": {"name": "Downpour", "hard": 1.0, "in": 28.0, "hold": 120.0, "out": 35.0, "over": 1.0, "see": 0.6, "ears": 0.35},
-	"fog": {"name": "Fog", "hard": 0.0, "in": 45.0, "hold": 210.0, "out": 55.0, "over": 0.85, "see": 0.36, "ears": 1.0}}
+	"fog": {"name": "Fog", "hard": 0.0, "in": 45.0, "hold": 210.0, "out": 55.0, "over": 0.85, "see": 0.36, "ears": 1.0},
+	# the snow land's own (12-31): V3Storm.pick gives them only there, and rain that he flies into it with turns to snow
+	"snow": {"name": "Snowfall", "hard": 0.6, "in": 30.0, "hold": 200.0, "out": 40.0, "over": 0.6, "see": 0.85, "ears": 0.75},
+	"blizzard": {"name": "Blizzard", "hard": 1.0, "in": 40.0, "hold": 130.0, "out": 40.0, "over": 0.95, "see": 0.4, "ears": 0.4}}
 const SOAK := 45.0                  # s of full rain until the land is soaked
 const DRY := 260.0                  # s until it is dry again
 const CREEK := 0.25                 # m the creek comes up at most
@@ -36,6 +39,8 @@ var _flash_t := -1.0
 var _tint: MeshInstance3D
 var _fall: MeshInstance3D
 var _fog: MeshInstance3D
+var _snow: MeshInstance3D
+var snow_k := 0.0                   # how much of the snow land he is in (snow falls only there)
 var _mine := false                  # the captain's weather move was set here
 var _rng := RandomNumberGenerator.new()
 
@@ -46,7 +51,10 @@ func setup(m: Node3D) -> void:
 	_rng.randomize()
 	var o: Dictionary = main.opts
 	var skip_s := float(o.get("raint", "0"))
-	if o.has("rain"):
+	if o.has("snowfall"):                    # link snowfall=0|1 (snowfall / blizzard)
+		start("blizzard" if o["snowfall"] == "1" else "snow")
+		skip(skip_s)
+	elif o.has("rain"):
 		start("pour" if o["rain"] == "1" else "rain")
 		skip(skip_s)
 	elif o.has("fog"):
@@ -86,7 +94,21 @@ func peak() -> float:
 
 
 func wetting() -> bool:
-	return on and kind != "fog"
+	return on and kind in ["rain", "pour"]
+
+
+func snowing() -> bool:
+	return on and kind in ["snow", "blizzard"]
+
+
+## how hard it snows, 0..1
+func snow() -> float:
+	return amt * snow_k if snowing() else 0.0
+
+
+func snow_on(p: Vector3) -> float:
+	var r := snow()
+	return 0.0 if r <= 0.0 or roofed(p) else r
 
 
 # ------------------------------------------------------------------ what the rest of the game asks (through main.storm)
@@ -136,24 +158,24 @@ func sight_k(p: Vector3) -> float:
 		return 1.0
 	if kind == "fog":
 		return 1.0 - (1.0 - float(KINDS["fog"]["see"])) * fog_at(p.x, p.z)
-	return 1.0 - (1.0 - float(KINDS[kind]["see"])) * amt / peak()
+	return 1.0 - (1.0 - float(KINDS[kind]["see"])) * amt / peak() * (snow_k if snowing() else 1.0)
 
 
 func ears_k() -> float:
-	return 1.0 - (1.0 - float(KINDS[kind]["ears"])) * amt / peak() if wetting() else 1.0
+	return 1.0 - (1.0 - float(KINDS[kind]["ears"])) * amt / peak() if wetting() or snowing() else 1.0
 
 
 ## how much the clouds take from the sun, 0..1
 func shade() -> float:
-	return over * (0.78 if kind != "fog" else 0.7)
+	return over * (0.7 if kind == "fog" else 0.55 * snow_k if snowing() else 0.78)
 
 
 func gloom() -> float:
-	return over * {"rain": 0.4, "pour": 0.7, "fog": 0.35}[kind]
+	return over * {"rain": 0.4, "pour": 0.7, "fog": 0.35, "snow": 0.25, "blizzard": 0.6}[kind]
 
 
 func wind() -> float:
-	return over * {"rain": 0.35, "pour": 0.6, "fog": 0.0}[kind] + 0.3 * squall()
+	return over * {"rain": 0.35, "pour": 0.6, "fog": 0.0, "snow": 0.15, "blizzard": 0.95}[kind] + 0.3 * squall()
 
 
 ## the hard gusts of a downpour, 0..1: a few seconds of driving rain about every quarter minute (V3Storm.brace)
@@ -190,6 +212,23 @@ func _step(dt: float) -> void:
 	creek = move_toward(creek, soak * soak, dt / (70.0 if r > 0.02 else 200.0))
 
 
+## the snow land has snow, the others rain: what he flies through changes with the land under him
+func _by_land(delta: float) -> void:
+	var f: Vector3 = main.storm.focus()
+	var pl = main.ground.planet
+	var k: float = pl.snow_at(f.x, f.z) if pl != null else 0.0
+	snow_k = move_toward(snow_k, k, maxf(delta, 0.0) / 6.0) if _seen_land else k
+	_seen_land = true
+	if wetting() and k > 0.6:
+		kind = "blizzard" if kind == "pour" else "snow"
+		_make()
+	elif snowing() and k < 0.05 and snow_k <= 0.0:
+		stop()
+	main.trail.snowing = snow()
+
+var _seen_land := false
+
+
 func tick(delta: float) -> void:
 	if not on and soak <= 0.0 and creek <= 0.0:
 		if _tint != null and _tint.visible:
@@ -197,8 +236,12 @@ func tick(delta: float) -> void:
 			_fall.visible = false
 		if _fog != null and _fog.visible:
 			_fog.visible = false
+		if _snow != null and _snow.visible:
+			_snow.visible = false
+			main.trail.snowing = 0.0
 		return
 	var was := on
+	_by_land(delta)
 	_step(delta)
 	_lightning(delta)
 	var r := rain()
@@ -245,14 +288,19 @@ func _talk() -> void:
 		_said["warn"] = true
 		main.storm._ines({"rain": "Rain coming over the ridge, Captain. It'll be on us in a minute.",
 			"pour": "Heavy rain on the way, Captain, and thunder behind it. The creek will come up.",
-			"fog": "Fog rising off the creek, Captain. Nobody will see far in it, them or us."}[kind])
+			"fog": "Fog rising off the creek, Captain. Nobody will see far in it, them or us.",
+			"snow": "Snow coming in, Captain. It will cover your tracks.",
+			"blizzard": "Blizzard on the way, Captain. Get to the ship or under a roof before it hits."}[kind])
 	if t > float(L["in"]) + _hold + float(L["out"]) * 0.6 and not _said.has("over"):
 		_said["over"] = true
 		main.storm._ines({"rain": "Rain's moving off, Captain.", "pour": "Worst of it's past, Captain. Mind the creek for a while.",
-			"fog": "Fog's lifting, Captain."}[kind])
+			"fog": "Fog's lifting, Captain.", "snow": "Snow's easing off, Captain.", "blizzard": "It's blowing itself out, Captain. Dig yourself free."}[kind])
 	if not main.captain.visible or main.in_cave_dark:
 		return
-	if kind != "fog" and amt > 0.4 and t > float(L["in"]) + 20.0 and not _said.has("mid"):
+	if snowing() and amt > 0.5 and snow_k > 0.5 and t > float(L["in"]) + 15.0 and not _said.has("mid"):
+		_said["mid"] = true
+		main.storm._think("I can't feel my face." if kind == "blizzard" and not roofed(main.captain.global_position) else "Quiet. Snow eats every sound.")
+	if wetting() and amt > 0.4 and t > float(L["in"]) + 20.0 and not _said.has("mid"):
 		_said["mid"] = true
 		main.storm._think("At least it covers the sound of boots." if not roofed(main.captain.global_position) else "Good roof, this.")
 	if kind == "fog" and amt > 0.8 and not _said.has("mid"):
@@ -289,6 +337,9 @@ func _make() -> void:
 	if kind == "fog":
 		if _fog == null:
 			_fog = _quad("Fog", "res://pixel/fx/fog.gdshader", 110)
+	elif kind in ["snow", "blizzard"]:
+		if _snow == null:
+			_snow = _quad("SnowFall", "res://pixel/fx/snow_fall.gdshader", 109)
 	elif _tint == null:
 		_tint = _quad("RainTint", "res://pixel/fx/rain_tint.gdshader", 108)
 		_fall = _quad("RainFall", "res://pixel/fx/rain_fall.gdshader", 109)
@@ -326,6 +377,18 @@ func _draw() -> void:
 				m.set_shader_parameter("flash", flash)
 				m.set_shader_parameter("view_m", view)
 				m.set_shader_parameter("day_k", day)
+	if _snow != null:
+		_snow.visible = snow() > 0.004
+		if _snow.visible:
+			var m3: ShaderMaterial = _snow.material_override
+			main.storm.phone_view(m3)
+			m3.set_shader_parameter("st", fmod(_clock, 1000.0))
+			m3.set_shader_parameter("amt", snow())
+			m3.set_shader_parameter("storm_k", snow() if kind == "blizzard" else 0.0)
+			m3.set_shader_parameter("him", (c + Vector3(0, 1.0, 0)) if main.captain.visible else f)
+			m3.set_shader_parameter("see", 11.0 * (sqrt(clampf(view / 50.0, 0.3, 1.0)) if main.captain.visible else clampf(view / 50.0, 1.0, 5.0)))
+			m3.set_shader_parameter("view_m", view)
+			m3.set_shader_parameter("day_k", day)
 	if _fog != null:
 		_fog.visible = fog() > 0.0
 		if _fog.visible:

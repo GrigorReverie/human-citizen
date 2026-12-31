@@ -19,8 +19,7 @@ uniform vec3 haze_col = vec3(0.8, 0.72, 0.6);
 // there were run over, A = how hard. Ages come from trail_rect.w (now, mod 256), so nothing is faded on the CPU.
 global uniform sampler2D trail_map : filter_nearest, repeat_disable;
 global uniform sampler2D trail_prints : filter_nearest, repeat_disable;   // boot prints (TrailMap.pimg)
-global uniform sampler2D trail_any : filter_nearest, repeat_disable;      // 1 = this 2 m tile holds a track or print (TrailMap.any)
-global uniform vec4 trail_rect;          // x0, z0, size (m), now (s mod 256)
+#include "res://pixel/snow_path.gdshaderinc"
 global uniform vec4 px_lod;             // forest level of detail (12-24): x = canopy (0 trees drawn as pictures .. 1 the forest drawn from above as one canopy)
 global uniform vec4 px_focus;           // the view's focus on the ground (x, y, z) and w = tree read-apart strength (0 off)
 global uniform vec4 trail_c;             // the point the square follows (x, z), fade from .z to .w metres round it
@@ -52,7 +51,7 @@ bool trail_near(vec2 xz) {
 	if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) {
 		return false;
 	}
-	return texture(trail_any, uv).r > 0.5;
+	return texelFetch(trail_any, ivec2(uv * 64.0) + ivec2(0, textureSize(trail_any, 0).y - 64), 0).r > 0.5;      // 1 = this 2 m tile holds a track or print (TrailMap.any)
 }
 
 // a 4 x 4 ordered dither, 0 .. 15/16 (the usual Bayer square, worked out from the pixel's bits: no table to index)

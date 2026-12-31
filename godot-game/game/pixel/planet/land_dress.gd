@@ -36,6 +36,7 @@ func dress(key: Vector2i, small: bool) -> void:
 	var ground := pl.sheet(x0, z0, ch)
 	var whole := g.planet_w(x0 + ch * 0.5, z0 + ch * 0.5) >= 1.0 and g.planet_w(x0, z0) >= 1.0 and g.planet_w(x0 + ch, z0 + ch) >= 1.0
 	var only := pl.only_land(x0, z0, ch)
+	var snow := PlanetRecipe.land_ix("snow")
 	var kits := {}
 	var missing := []
 	var here := {}
@@ -72,7 +73,7 @@ func dress(key: Vector2i, small: bool) -> void:
 		var kit: Dictionary = kits.get(only if only >= 0 else pl.land_for(x, z, rng.randf()), {})
 		var roll := rng.randf()
 		var w := ground.at(x, z)
-		if kit.is_empty() or roll > float(kit["lone_n"]) / 3.0 or w.w > -0.3 or absf(w.y) + absf(w.z) > 0.30:
+		if kit.is_empty() or roll > float(kit["lone_n"]) / 3.0 or w.w > -0.3 or absf(w.y) + absf(w.z) > 0.30 or here.has(snow) and pl.snow_at(x, z) > 0.3:
 			continue
 		_big(_pick(rng, kit["lone"]), x, z, w, rng, stood, 5.0, whole)
 	for i in BIG:
@@ -80,7 +81,7 @@ func dress(key: Vector2i, small: bool) -> void:
 		var z := z0 + rng.randf() * ch
 		var roll := rng.randf()
 		var kit: Dictionary = kits.get(only if only >= 0 else pl.land_for(x, z, rng.randf()), {})
-		if kit.is_empty():
+		if kit.is_empty() or here.has(snow) and pl.snow_at(x, z) > 0.3:      # (nothing of another land stands in the snow: SnowDress)
 			continue
 		var w := ground.at(x, z)
 		if w.w > float(kit.get("wade", -0.25)):
@@ -117,7 +118,7 @@ func dress(key: Vector2i, small: bool) -> void:
 		if roll > 0.5:
 			continue
 		var kit: Dictionary = kits.get(only if only >= 0 else pl.land_for(x, z, rng.randf()), {})
-		if kit.is_empty():
+		if kit.is_empty() or here.has(snow) and pl.snow_at(x, z) > 0.3:      # (nothing of another land stands in the snow: SnowDress)
 			continue
 		var w := ground.at(x, z)
 		if sea and _beach(w) and kit["shore"] != "":
