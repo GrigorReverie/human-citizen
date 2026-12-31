@@ -58,7 +58,7 @@ func _initialize():
 	SHOTS.append(["road_fork", {"t": "15", "at": "970,-2380", "zoom": "80"}])
 	# the smaller ways: back roads, paths, walking paths
 	for e in [["way_back", 695, -312, "60", "15"], ["way_back_dune", 230, -3527, "60", "10"], ["way_back_salt", -3782, 1296, "60", "16"], ["way_back_wood", 2943, -246, "60", "13"], ["way_path", 763, -118, "50", "15"], ["way_path_cave", 419, -36, "50", "10"],
-			["way_fork", 240, -58, "60", "16"], ["way_foot", 190, 62, "42", "10"], ["way_foot_seat", 1232, -2370, "42", "17"], ["way_foot_mill", 3406, -760, "42", "12"], ["way_foot_steps", 2949, 5437, "42", "15"], ["way_foot_fell", 5768, -5252, "42", "11"], ["way_fork2", 380, -300, "60", "9"]]:
+			["way_gate", 180, -13, "42", "10"], ["way_bench", 134, -15, "42", "10"], ["way_fork", 240, -58, "60", "16"], ["way_foot", 190, 62, "42", "10"], ["way_foot_seat", 1232, -2370, "42", "17"], ["way_foot_mill", 3406, -760, "42", "12"], ["way_foot_steps", 2949, 5437, "42", "15"], ["way_foot_fell", 5768, -5252, "42", "11"], ["way_fork2", 380, -300, "60", "9"]]:
 		SHOTS.append([e[0], {"t": e[4], "at": "%d,%d" % [e[1], e[2]], "zoom": e[3]}])
 	for e in [["way_main_valley", 700, -130, "60", "10"], ["way_main_wreck", 1000, -200, "60", "16"], ["way_main_forest", 2650, 1400, "60", "13"], ["way_main_south", 2650, 4300, "60", "15"], ["way_cave_all", 430, -50, "60", "10"], ["way_town_out", 200, -40, "60", "15"]]:
 		SHOTS.append([e[0], {"t": e[4], "at": "%d,%d" % [e[1], e[2]], "zoom": e[3]}])

@@ -41,7 +41,7 @@ const PARTS := {
 	## the watch tower over the square, the fenced yard, barriers where the road leaves town
 	"watch": [
 		["sec_watchtower", 32, -46], ["sec_fence", 174.5, -57.5], ["sec_spotmast", 181.5, -43], ["sec_barrier", 186, -11.5],
-		["sec_barrier", 186, -20.5, {"flip": true}],
+		["sec_barrier", 186, -21.5, {"flip": true}],
 	],
 	## what serves a ship on the pad, kept off her outline and on the camera's side
 	"pad": [
@@ -53,7 +53,7 @@ const PARTS := {
 	],
 	## street furniture, kept off the walkers' lines from each door to the road
 	"street": [
-		["st_bench", 92, -19.8], ["st_bench", 132, -19.8, {"flip": true}], ["st_booth", 70, -19.8], ["st_kiosk", 54, -20],
+		["st_bench", 92, -19.8], ["st_bench", 132, -20.6, {"flip": true}], ["st_booth", 70, -19.8], ["st_kiosk", 54, -20],
 		["st_tap", 111, -27], ["st_bins", 128, -28.5], ["st_planter", 80, -20], ["st_planter", 118, -20],
 		["veh_quad", 89, -26], ["st_tyres", 163.5, -26],
 	],

@@ -11,6 +11,7 @@ func ok(v: bool, what: String) -> void:
 	bad += 0 if v else 1
 
 
+## (without a screen things are not flipped the way they are drawn, so run it under xvfb-run with --rendering-driver opengl3 too)
 func _initialize() -> void:
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", {"t": "14", "save": "0", "time_run": "0", "wx": "0"})

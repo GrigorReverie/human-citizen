@@ -26,7 +26,7 @@ const ROUNDS := [
 	["p_tools2", "p_tools", ["w_dunecamp", "w_saltworks"], 0.25],
 ]
 ## Halden was drawn by hand: in by the east gate, down the street, round the town's sign, and a halt on the way out, well off the street
-const HALDEN := {"e": Vector2(178, -15.7), "w": Vector2(56, -15.5), "gate": Vector2(184, -16.4), "halt": Vector2(138, -14), "kerb": 3.0, "at": Vector2(0, 0), "road": -15.5}
+const HALDEN := {"e": Vector2(178, -15.7), "w": Vector2(56, -15.5), "gate": Vector2(186, -16.0), "halt": Vector2(138, -14), "kerb": 3.0, "at": Vector2(0, 0), "road": -15.5}
 
 var main
 var roads: Roads
