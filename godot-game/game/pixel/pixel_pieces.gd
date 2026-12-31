@@ -359,6 +359,8 @@ func end_chunk() -> Node3D:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
+			var paged := top0.has("rect")              # many pictures on one page: each card says which part is its own
+			mm.use_colors = paged
 			mm.mesh = _card_plane()
 			mm.instance_count = list.size()
 			var any_under := false
@@ -369,10 +371,13 @@ func end_chunk() -> Node3D:
 				mm.set_instance_transform(i2, Transform3D(Basis.from_scale(Vector3(sz.x, 1.0, sz.y)), cd[1] + Vector3(0, CARD_UP, 0)))
 				# a mirrored picture (flip) is mirrored across the camera's depth line: on the card that swaps x and z
 				mm.set_instance_custom_data(i2, Color(float(top["range"]) * float(cd[2]), 1.0 if cd.size() > 3 and cd[3] else 0.0, 0.0, 0.0))
+				if paged:
+					mm.set_instance_color(i2, Color(top["rect"][0], top["rect"][1], top["rect"][2], top["rect"][3]))
 			var cm := ShaderMaterial.new()
 			cm.shader = SHIP_HEIGHT
 			cm.set_shader_parameter("hb", load(img))
 			cm.set_shader_parameter("inst", 1.0)
+			cm.set_shader_parameter("paged", 1.0 if paged else 0.0)
 			if _split > 0.0:
 				_cells.append([null, centre, "", cm, img])
 			var card := MultiMeshInstance3D.new()
@@ -392,6 +397,7 @@ func end_chunk() -> Node3D:
 				var mmu := MultiMesh.new()
 				mmu.transform_format = MultiMesh.TRANSFORM_3D
 				mmu.use_custom_data = true
+				mmu.use_colors = paged
 				mmu.mesh = mm.mesh
 				mmu.instance_count = list.size()
 				for i2 in list.size():
@@ -402,6 +408,8 @@ func end_chunk() -> Node3D:
 					cc.b = list[i2][1].y            # the underside card sits at -3.4: its picture's ground height rides here
 					cc.a = 1.0
 					mmu.set_instance_custom_data(i2, cc)
+					if paged:
+						mmu.set_instance_color(i2, mm.get_instance_color(i2))
 				var ucard := MultiMeshInstance3D.new()
 				ucard.multimesh = mmu
 				ucard.layers = 2

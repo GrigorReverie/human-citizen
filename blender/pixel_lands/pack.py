@@ -48,6 +48,18 @@ for land in dict.fromkeys(p[0] for p in PIECES.values()):
     nh = np.zeros((H, W, 4), np.uint8)
     nh[..., 3] = 255
     atlas = "land_" + land
+    # the pictures seen from straight above share one page: a square of woods is then one draw in the height buffer, not one a kind
+    tops = {n: c["card"] for n, c in cells.items() if c["card"].shape[0]}
+    best = None
+    for tw in (128, 192, 256, 320, 384, 448, 512):
+        if tw < max(t.shape[1] for t in tops.values()) + 4:
+            continue
+        tpos, th = shelves([(n, t.shape[1], t.shape[0]) for n, t in tops.items()], tw)
+        th = (th + 3) // 4 * 4
+        if best is None or tw * th < best[0] * best[1]:
+            best = (tw, th, tpos)
+    tw, th, tpos = best
+    page = np.zeros((th, tw, 4), np.uint8)
     for n, c in cells.items():
         _, mpp, kind, sway, body, fr, top = PIECES[n]
         hh, ww = c["col"].shape[:2]
@@ -65,12 +77,15 @@ for land in dict.fromkeys(p[0] for p in PIECES.values()):
         if body and body[0] == "brush" and h > 0.6:
             e["hide"] = round(min(0.65, 0.5 * h), 2)   # brush a crouched man can hide in
         if c["card"].shape[0]:
-            Image.fromarray(c["card"]).save(os.path.join(out, "top", n + "_hb.png"))
+            tx, ty = tpos[n]
+            t = c["card"]
+            page[ty:ty + t.shape[0], tx:tx + t.shape[1]] = t
             s = round(float(c["card_m"]), 3)
-            e["top"] = {"img": "res://pixel/lands/top/%s_hb.png" % n, "range": round(h, 2), "size": [s, s]}
-            total += c["card"].size
+            e["top"] = {"img": "res://pixel/lands/top/%s_tops.png" % atlas, "rect": [tx, ty, t.shape[1], t.shape[0]], "range": round(h, 2), "size": [s, s]}
         lib["pieces"][n] = e
     col, nh = C._atlas_bleed()(col, nh)
+    Image.fromarray(page).save(os.path.join(out, "top", atlas + "_tops.png"))
+    total += page.size
     Image.fromarray(col).save(os.path.join(out, atlas + "_col.png"))
     Image.fromarray(nh).save(os.path.join(out, atlas + "_nh.png"))
     lib["atlases"][atlas] = {"col": "res://pixel/lands/%s_col.png" % atlas, "nh": "res://pixel/lands/%s_nh.png" % atlas, "size": [W, H], "pack": atlas}

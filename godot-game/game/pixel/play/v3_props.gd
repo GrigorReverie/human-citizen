@@ -326,6 +326,8 @@ func _outline(id: String, d: Dictionary, flip: bool) -> Array:
 		var img: Image = tex.get_image() if tex != null else null
 		if img != null and img.is_compressed():
 			img.decompress()
+		if img != null and top.has("rect"):              # its own part of a land's shared page
+			img = img.get_region(Rect2i(top["rect"][0], top["rect"][1], top["rect"][2], top["rect"][3]))
 		if img != null and not img.is_empty():
 			var sz := Vector2(float(top["size"][0]), float(top["size"][1]))
 			var rng := float(top.get("range", 24.0))
