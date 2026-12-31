@@ -229,6 +229,9 @@ func _apply_pending() -> void:
 		if Vector2(at.x, at.z).length() > 1.0:
 			main._ship_at = Vector3(at.x, main.ground.height_at(at.x, at.z), at.z)
 			main._set_parked_picture_at(main._ship_at)
+		if main.sk.decks != null and c.has("deck"):
+			main.sk.decks.main = main                    # (its first frame has not run yet)
+			main.sk.decks.wake(String(c["deck"]))
 	else:
 		main._ship_at = Vector3(float(sh.get("x", 0.0)), float(sh.get("y", 0.0)), float(sh.get("z", 0.0)))
 		main._take_off(true)
@@ -250,6 +253,8 @@ func state() -> Dictionary:
 		if main._parked and kit != null:
 			cp = kit.ramp() + Vector3(-1.5, 0, 1.5)      # never inside the hull (interface thread 12-20: it trapped him)
 	d["captain"] = {"x": cp.x, "z": cp.z, "fx": cap.facing.x, "fz": cap.facing.y}
+	if cap.visible and main.sk.decks != null and main.sk.decks.level != "":
+		d["captain"]["deck"] = main.sk.decks.level        # in a ship with storeys: he wakes up on the same one
 	if main.ground.planet != null:            # which stretch of the planet these numbers lie in (Planet.origin)
 		d["planet"] = [main.ground.planet.origin.x, main.ground.planet.origin.y]
 	if main._parked:

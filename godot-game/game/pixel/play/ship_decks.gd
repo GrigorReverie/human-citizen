@@ -219,6 +219,18 @@ func tick(delta: float) -> void:
 	_show_tick(delta)
 
 
+## a loaded game that was saved in here: he stands on that storey again
+func wake(lv: String) -> void:
+	var c: Vector3 = main.captain.position - main._ship_at
+	if not maps.has(lv):
+		return
+	var n := nearest(lv, c.x, c.z, 1.5)
+	if n == Vector2.INF:
+		return
+	level = lv
+	main.captain.position = main._ship_at + Vector3(n.x, y_at(lv, n.x, n.y), n.y)
+
+
 func _level_tick() -> void:
 	var c: Vector3 = main.captain.position - main._ship_at
 	if main.aboard_parked:
