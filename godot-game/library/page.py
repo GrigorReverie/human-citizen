@@ -16,13 +16,16 @@ def make(out, game, lib, items, atl, cells=(), styled=None):
     for d in cells:
         for f in sorted(os.listdir(d)):
             i = f.split(".")[0]
-            if f.endswith(".npz") and "+" in i and "in_" + i.split("+")[1] in lib["kits"] and i not in items and i != "town_cabin+dune":      # (a steep roof cannot carry plaster vaults)
+            if f.endswith(".npz") and "+" in i and "in_" + i.split("+")[1] in lib["kits"] and i != "town_cabin+dune" and (i not in items or i[:5] == "town_" and f.endswith(".sheet.npz") and i not in drawn):      # (a steep roof cannot carry plaster vaults)
                 z = np.load(os.path.join(d, f), allow_pickle=False)
                 c = z["col"].astype(float)
                 if i.endswith("+dune"):
                     c[..., :3] *= .8                  # as layers.py packs it for the game
                 im = Image.fromarray(c.astype("uint8")).convert("RGBA")
                 im = im.crop(im.getbbox())
+                if i in items:                        # the game's own picture of it is only the coat over a base: show the two together
+                    drawn[i] = im
+                    continue
                 b = items.get(i.split("+")[0], {})
                 items[i] = styled(i, b.get("uses", []), im.width * .06, b.get("tall_m", 0) or im.height * .05, "")
                 drawn[i] = im
