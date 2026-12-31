@@ -52,6 +52,7 @@ func _process(_d):
 			if main.aboard_parked:
 				ok(not btn("ines_go").is_empty(), "aboard: an Ines button by his thumb")
 				# Ines is out on the pad with him (she joined): she says so
+				main.play.crew.flown.erase("Ines")   # (she may have made it aboard with him by now)
 				main.ui_press("ines_go")
 				ok(not main.ines_trip, "Ines out walking: no trip (%s)" % str(main.play.crew.members().keys()))
 				main.play.crew.leave("Ines")

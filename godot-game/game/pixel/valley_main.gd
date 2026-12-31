@@ -2529,7 +2529,7 @@ func _on_ramp() -> String:
 	if _rover_on_ramp():
 		return "The rover stands on the ramp."
 	if play != null and play.crew != null:
-		for c in play.crew.members().values():
+		for c in play.crew.members().values() + play.crew.home.values():
 			var nd: Node3D = c.get("node")
 			if nd != null and nd.visible and in_ship(nd.global_position) == "ramp":
 				return "Wait, somebody is on the ramp."
@@ -2769,6 +2769,7 @@ func engines(on: bool) -> void:
 		hud_say("Engines hot. Ready to lift.")}]
 
 
+var _crew_in := false
 func lift_off() -> void:
 	if not aboard_parked or not engines_on or auto_busy() or _ramp_move > 0.0:
 		return
@@ -2783,6 +2784,15 @@ func lift_off() -> void:
 		hud.toast("The rover stands on the ramp, so it can't come up. Drive it all the way in, or off.", 4.5)
 		return
 	_lift_warned = false
+	if ramp_open and cr != null and cr.yard.boarding() and not _crew_in:
+		# those who live round her are still on their way up the ramp: a moment for them
+		_auto_what = "Crew coming aboard"
+		_auto = [{"k": "until", "max": ShipYard.HOLD_UP, "fn": func(): return not cr.yard.boarding()}, {"k": "call", "fn": func():
+			_auto.clear()
+			_crew_in = true
+			lift_off()
+			_crew_in = false}]
+		return
 	aboard_parked = false
 	if ramp_open:
 		ramp_toggle(false)               # up before she lifts
