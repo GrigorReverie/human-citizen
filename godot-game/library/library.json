@@ -89,6 +89,44 @@
 "walk_in": false,
 "file": "pixel/atlas/trees_pieces.json"
 },
+"bld_barn+salt": {
+"name": "Barn",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 18.5,
+"tall_m": 6.6,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
+"base": "bld_barn"
+},
+"bld_court+salt": {
+"name": "Courtyard house",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 22.7,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
+"base": "bld_court"
+},
 "bld_ell+forest": {
 "name": "House with a wing",
 "kit": "in_forest",
@@ -104,9 +142,28 @@
 "wide_m": 22.3,
 "tall_m": 4.8,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "bld_ell"
+},
+"bld_hut+salt": {
+"name": "Hut",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 7.9,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
+"base": "bld_hut"
 },
 "bld_long+dune": {
 "name": "Long house",
@@ -123,7 +180,7 @@
 "wide_m": 20.7,
 "tall_m": 4.0,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "bld_long"
 },
@@ -142,7 +199,7 @@
 "wide_m": 21.9,
 "tall_m": 4.0,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "bld_long"
 },
@@ -161,7 +218,7 @@
 "wide_m": 12.8,
 "tall_m": 3.9,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "bld_round"
 },
@@ -180,8 +237,27 @@
 "wide_m": 12.5,
 "tall_m": 3.9,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "bld_round"
+},
+"bld_round+salt": {
+"name": "Round house",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"building"
+],
+"wear": "worn",
+"wide_m": 13.0,
+"tall_m": 3.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "bld_round"
 },
 "bld_step+dune": {
@@ -199,7 +275,7 @@
 "wide_m": 17.9,
 "tall_m": 7.8,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "bld_step"
 },
@@ -218,7 +294,7 @@
 "wide_m": 14.0,
 "tall_m": 5.9,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "bld_stilt"
 },
@@ -237,7 +313,7 @@
 "wide_m": 10.6,
 "tall_m": 9.9,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "bld_tower"
 },
@@ -2322,7 +2398,7 @@
 "wide_m": 1.7,
 "tall_m": 0.8,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "it_baskets"
 },
@@ -2339,8 +2415,25 @@
 "wide_m": 1.7,
 "tall_m": 0.8,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "it_baskets"
+},
+"it_baskets+salt": {
+"name": "Baskets",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 0.8,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "it_baskets"
 },
 "it_chopblock+forest": {
@@ -2356,7 +2449,7 @@
 "wide_m": 2.0,
 "tall_m": 1.1,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_chopblock"
 },
@@ -2375,7 +2468,7 @@
 "wide_m": 9.0,
 "tall_m": 6.9,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_derrick"
 },
@@ -2392,7 +2485,7 @@
 "wide_m": 3.1,
 "tall_m": 1.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "it_fence"
 },
@@ -2409,8 +2502,25 @@
 "wide_m": 2.9,
 "tall_m": 1.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "it_fence"
+},
+"it_fence+salt": {
+"name": "Fence",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "it_fence"
 },
 "it_fence_y+dune": {
@@ -2426,7 +2536,7 @@
 "wide_m": 3.1,
 "tall_m": 1.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "it_fence_y"
 },
@@ -2443,8 +2553,25 @@
 "wide_m": 3.2,
 "tall_m": 1.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "it_fence_y"
+},
+"it_fence_y+salt": {
+"name": "Fence, other way",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.3,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "it_fence_y"
 },
 "it_flagpole+dune": {
@@ -2462,7 +2589,7 @@
 "wide_m": 1.6,
 "tall_m": 6.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "it_flagpole"
 },
@@ -2481,8 +2608,27 @@
 "wide_m": 1.7,
 "tall_m": 6.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "it_flagpole"
+},
+"it_flagpole+salt": {
+"name": "Flagpole",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 1.7,
+"tall_m": 6.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "it_flagpole"
 },
 "it_gate+dune": {
@@ -2500,7 +2646,7 @@
 "wide_m": 6.9,
 "tall_m": 5.3,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "it_gate"
 },
@@ -2519,8 +2665,27 @@
 "wide_m": 6.8,
 "tall_m": 5.3,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "it_gate"
+},
+"it_gate+salt": {
+"name": "Town gate",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 6.7,
+"tall_m": 5.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "it_gate"
 },
 "it_hides+forest": {
@@ -2536,7 +2701,7 @@
 "wide_m": 1.9,
 "tall_m": 2.2,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_hides"
 },
@@ -2553,7 +2718,7 @@
 "wide_m": 2.2,
 "tall_m": 1.3,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_hives"
 },
@@ -2572,7 +2737,7 @@
 "wide_m": 1.0,
 "tall_m": 2.9,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "it_lanternpost"
 },
@@ -2591,8 +2756,27 @@
 "wide_m": 1.0,
 "tall_m": 2.9,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "it_lanternpost"
+},
+"it_lanternpost+salt": {
+"name": "Lantern post",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 1.0,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "it_lanternpost"
 },
 "it_logstack+forest": {
@@ -2608,7 +2792,7 @@
 "wide_m": 7.0,
 "tall_m": 2.3,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_logstack"
 },
@@ -2625,9 +2809,43 @@
 "wide_m": 6.0,
 "tall_m": 2.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_planks"
+},
+"it_saltheaps+salt": {
+"name": "Salt heaps",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 5.8,
+"tall_m": 1.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
+"base": "it_saltheaps"
+},
+"it_saltpans+salt": {
+"name": "Salt pans",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 10.4,
+"tall_m": 1.5,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
+"base": "it_saltpans"
 },
 "it_sawmill+forest": {
 "name": "Sawmill",
@@ -2644,7 +2862,7 @@
 "wide_m": 13.4,
 "tall_m": 5.6,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "it_sawmill"
 },
@@ -2663,7 +2881,7 @@
 "wide_m": 7.4,
 "tall_m": 3.5,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "it_shelter"
 },
@@ -2682,8 +2900,27 @@
 "wide_m": 7.1,
 "tall_m": 3.5,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "it_shelter"
+},
+"it_shelter+salt": {
+"name": "Open shelter",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"walk_under"
+],
+"wear": "worn",
+"wide_m": 7.3,
+"tall_m": 3.5,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "it_shelter"
 },
 "it_smokerack+dune": {
@@ -2699,7 +2936,7 @@
 "wide_m": 3.9,
 "tall_m": 2.9,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "it_smokerack"
 },
@@ -2716,8 +2953,25 @@
 "wide_m": 4.1,
 "tall_m": 2.9,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "it_smokerack"
+},
+"it_smokerack+salt": {
+"name": "Smoking rack",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.9,
+"tall_m": 2.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "it_smokerack"
 },
 "it_trough+dune": {
@@ -2733,7 +2987,7 @@
 "wide_m": 2.9,
 "tall_m": 0.9,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "it_trough"
 },
@@ -2750,8 +3004,25 @@
 "wide_m": 2.8,
 "tall_m": 0.9,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "it_trough"
+},
+"it_trough+salt": {
+"name": "Water trough",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 2.9,
+"tall_m": 0.9,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "it_trough"
 },
 "it_well+dune": {
@@ -2767,7 +3038,7 @@
 "wide_m": 3.7,
 "tall_m": 3.3,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "it_well"
 },
@@ -2784,8 +3055,25 @@
 "wide_m": 3.7,
 "tall_m": 3.3,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "it_well"
+},
+"it_well+salt": {
+"name": "Well",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 3.5,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "it_well"
 },
 "lamp_post": {
@@ -6702,7 +6990,7 @@
 "wide_m": 16.7,
 "tall_m": 5.6,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "town_cabin"
 },
@@ -6754,7 +7042,7 @@
 "wide_m": 20.7,
 "tall_m": 5.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "town_cantina"
 },
@@ -6771,7 +7059,7 @@
 "wide_m": 21.8,
 "tall_m": 5.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "town_cantina"
 },
@@ -6894,7 +7182,7 @@
 "wide_m": 12.4,
 "tall_m": 3.3,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "town_conthome"
 },
@@ -6911,8 +7199,25 @@
 "wide_m": 13.4,
 "tall_m": 3.3,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "town_conthome"
+},
+"town_conthome+salt": {
+"name": "Container home",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 12.8,
+"tall_m": 3.3,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "town_conthome"
 },
 "town_conthome_cut": {
@@ -7052,7 +7357,7 @@
 "wide_m": 17.2,
 "tall_m": 5.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "town_garage"
 },
@@ -7069,8 +7374,25 @@
 "wide_m": 18.2,
 "tall_m": 5.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "town_garage"
+},
+"town_garage+salt": {
+"name": "Garage",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 17.8,
+"tall_m": 5.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "town_garage"
 },
 "town_garage_cut": {
@@ -7193,7 +7515,7 @@
 "wide_m": 16.4,
 "tall_m": 4.8,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "town_hab"
 },
@@ -7210,8 +7532,25 @@
 "wide_m": 17.8,
 "tall_m": 4.8,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "town_hab"
+},
+"town_hab+salt": {
+"name": "Crew habitat",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 17.0,
+"tall_m": 4.8,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "town_hab"
 },
 "town_hab_cut": {
@@ -7440,7 +7779,7 @@
 "wide_m": 14.3,
 "tall_m": 4.8,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
 "base": "town_shed"
 },
@@ -7545,7 +7884,7 @@
 "wide_m": 18.5,
 "tall_m": 4.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "dune",
 "base": "town_store"
 },
@@ -7562,8 +7901,25 @@
 "wide_m": 19.9,
 "tall_m": 4.4,
 "walk_in": false,
-"file": "pixel/town/looks.json",
+"file": "pixel/looks/looks.json",
 "style": "forest",
+"base": "town_store"
+},
+"town_store+salt": {
+"name": "General store",
+"kit": "in_salt",
+"kind": "styled",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [],
+"wear": "worn",
+"wide_m": 19.1,
+"tall_m": 4.4,
+"walk_in": false,
+"file": "pixel/looks/looks.json",
+"style": "salt",
 "base": "town_store"
 },
 "town_store_cut": {
@@ -9321,8 +9677,29 @@
 },
 "in_salt": {
 "name": "In salt blocks and canvas",
-"about": "Sawn salt under stretched cloth, for the white flats. Drawn, not in the game yet",
-"items": []
+"about": "Sawn salt under stretched cloth, for the white flats. The Pale Flats saltworks is made of these",
+"items": [
+"bld_barn+salt",
+"bld_court+salt",
+"bld_hut+salt",
+"bld_round+salt",
+"it_baskets+salt",
+"it_fence+salt",
+"it_fence_y+salt",
+"it_flagpole+salt",
+"it_gate+salt",
+"it_lanternpost+salt",
+"it_saltheaps+salt",
+"it_saltpans+salt",
+"it_shelter+salt",
+"it_smokerack+salt",
+"it_trough+salt",
+"it_well+salt",
+"town_conthome+salt",
+"town_garage+salt",
+"town_hab+salt",
+"town_store+salt"
+]
 }
 },
 "modules": [
@@ -9464,7 +9841,7 @@
 "name": "Building styles",
 "does": "A plain building plus a style that can be swapped: timber, white plaster, clay, logs, dry stone, patched scrap or salt blocks",
 "todo": "",
-"files": "pixel/town/looks.json"
+"files": "pixel/looks/looks.json"
 },
 {
 "id": "placefolk",
@@ -10147,7 +10524,7 @@
 "talkkits",
 "talk"
 ],
-"note": "Twelve outfits and twelve characters so far"
+"note": "Twelve outfits and eighteen characters so far"
 },
 {
 "id": "mill",
@@ -10176,6 +10553,20 @@
 "jobs"
 ],
 "note": "A trading camp in white plaster, six people, made by the same generator"
+},
+{
+"id": "saltworks",
+"name": "Pale Flats saltworks",
+"modules": [
+"towngen",
+"placelook",
+"placewear",
+"placefolk",
+"talkkits",
+"placebook",
+"jobs"
+],
+"note": "Salt pans, a barn and a courtyard house in sawn salt, six people, made by the same generator"
 }
 ],
 "recipes": [

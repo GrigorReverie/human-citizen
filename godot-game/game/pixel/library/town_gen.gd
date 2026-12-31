@@ -38,6 +38,11 @@ const FIT := {
 		"store": ["town_store", "bld_tower"], "genstore": ["bld_step", "town_store"], "hab": ["bld_round", "bld_step", "town_hab"], "house": ["bld_round", "bld_step"], "cabin": ["bld_round"],
 		"bunk": ["bld_long", "bld_step"], "shop": ["bld_tower", "town_garage"], "tent": ["cmp_tent"], "conthome": ["town_conthome", "bld_round"],
 	},
+	"looks_salt": {
+		"house": ["bld_hut", "bld_round", "town_hab"], "cabin": ["bld_hut", "bld_round"], "hab": ["town_hab", "bld_round", "bld_court"], "bunk": ["bld_court", "town_hab"],
+		"barracks": ["bld_court"], "conthome": ["town_conthome", "bld_hut"], "hall": ["bld_court"], "mess": ["bld_court"], "store": ["bld_barn", "town_store"], "genstore": ["town_store"],
+		"cargooff": ["bld_hut", "town_store"], "shop": ["town_garage", "bld_barn"], "garage": ["town_garage"], "sheriff": ["town_hab"], "school": ["town_hab"], "med": ["bld_round"], "tent": ["cmp_tarp"],
+	},
 }
 ## things made of several items: [item, x, z, flip] round the middle of their ground
 const SETS := {
@@ -54,6 +59,12 @@ const LOOK_SETS := {
 	"saw": [["it_sawmill", 0.6, 0.4], ["it_planks", -9.6, 0.6], ["wd_sawhorse", -8.8, 4.6], ["it_chopblock", 8.4, 3.6]],
 	"logs": [["it_logstack", -4.6, -3.0], ["it_logstack", -4.0, 2.6], ["it_derrick", 4.8, 1.2], ["veh_loader", 12.6, -3.0]],
 	"plaza": [["it_well", 0, 0], ["it_shelter", 5.6, -1.0]],
+	"salt": [["it_saltpans", -5.4, 1.6], ["it_saltheaps", 4.4, 2.6], ["sf_blocks", 4.6, -2.6], ["sf_sled", -3.6, -3.4], ["sf_rake", 0.6, -1.4]],
+}
+## where a place lives from something laid out over open ground: the field of it behind the houses, up-screen, where nothing
+## hides it. purpose -> [item, columns, rows, metres from one to the next, how often one is missing]
+const WORKS := {
+	"saltworks": ["it_saltpans", 4, 3, Vector2(12.6, 7.4), 0.12],
 }
 ## what people of a styled place leave round their homes, beside DRESS: [item, x, z, how often]
 const LOOK_DRESS := [["it_baskets", 2.4, 5.7, 0.5], ["it_hides", -7.2, 3.8, 0.45], ["it_chopblock", -7.6, 5.4, 0.5], ["it_hives", 7.6, 4.6, 0.4], ["it_smokerack", -8.4, -2.6, 0.4], ["it_trough", 5.8, 6.4, 0.35]]
@@ -75,6 +86,9 @@ const DRESS := {
 	"bld_stilt": [["yd_woodpile", -6.6, 0.0, 0.8], ["yd_barrels", 3.4, 6.6, 0.6], ["town_cart", 6.6, 3.0, 0.4]],
 	"bld_long": [["st_bench", 2.6, 4.9, 0.8], ["yd_barrels", -8.6, 5.0, 0.7], ["yd_woodpile", -12.0, 0.0, 0.7]],
 	"bld_ell": [["yd_barrels", -5.4, 2.6, 0.7], ["st_bench", -3.6, 2.4, 0.6]],
+	"bld_hut": [["yd_barrels", 3.4, 2.4, 0.6], ["yd_tub", -3.6, 1.2, 0.5], ["town_washline", -5.0, 3.6, 0.4]],
+	"bld_court": [["st_bench", -1.8, 0.8, 0.8], ["yd_barrels", 9.2, 4.0, 0.6], ["yd_cooker", 2.0, 2.4, 0.5]],
+	"bld_barn": [["town_pallet", 8.6, 3.0, 0.8], ["sf_blocks", -9.4, 2.6, 0.8], ["mkt_hand_cart", 1.4, 6.2, 0.7]],
 	"town_tank": [["town_bowser", 0.4, 4.0, 0.5]],
 }
 ## what grows and lies where the place stops, by the land it stands on: [item, weight]
@@ -99,8 +113,9 @@ static func recipe(id: String, spec: Dictionary, p: PixelPieces) -> Dictionary:
 static func _make(spec: Dictionary, p: PixelPieces) -> Dictionary:
 	var size: String = spec.get("size", "hamlet")
 	var want := {"fac": spec["fac"], "pur": spec["pur"], "road": true, "W": spec.get("W", TownPlan.SIZES[size]["W"]), "H": spec.get("H", TownPlan.SIZES[size]["H"]), "no": spec.get("no", []) + ["latrine", "hatch", "bedroll", "rack", "chapel", "memorial", "flag", "lamp", "pit", "loot"]}
-	if spec.has("lay"):
-		want["lay"] = spec["lay"]
+	for k in ["lay", "also"]:
+		if spec.has(k):
+			want[k] = spec[k]
 	var best := {}
 	var top := -INF
 	for i in TRIES:
@@ -150,6 +165,14 @@ static func _make(spec: Dictionary, p: PixelPieces) -> Dictionary:
 		used[id] = used.get(id, 0) + 1
 		_put(ctx, id, c, not p.piece(id).has("inside") and R.randf() < 0.4 and p.piece(id)["kind"] != "building" and not id.begins_with("town_"), true)
 		homes.append([id, c])
+	var works: Array = WORKS.get(spec["pur"], []) if look != "" else []
+	if not works.is_empty():
+		var step: Vector2 = works[3]
+		var first := Vector2(off.x - (int(works[1]) - 1) * step.x * 0.5 - half.x * 0.3, off.y - half.y - 7.0)
+		for ry in int(works[2]):
+			for rx in int(works[1]):
+				if R.randf() >= float(works[4]):
+					_put(ctx, works[0], first + Vector2(rx * step.x + (ry % 2) * 2.4, -ry * step.y), false, true)
 	for h in homes:                                  # door lanes, before anything is set down in them
 		for d in PlaceParts.DOORS.get(h[0].get_slice("+", 0), []):
 			ctx["boxes"].append(Rect2(h[1].x + d[0] - 1.1, h[1].y + d[1], 2.2, 4.2))
@@ -242,7 +265,7 @@ static func _make(spec: Dictionary, p: PixelPieces) -> Dictionary:
 		if not spot.is_empty():
 			trucks.append(spot)
 	return {"trucks": trucks, "parts": ctx["out"], "road": road_z, "street": Vector2(off.x - half.x - 24.0, off.x + half.x + 24.0), "pad": pad, "pad_r": pad_r,
-		"site": site, "keep": [site.grow(3.0), Rect2(pad - Vector2.ONE * (pad_r + 6.0), Vector2.ONE * (pad_r + 6.0) * 2.0)],
+		"site": site, "keep": [site.grow(3.0) if works.is_empty() else site.grow(3.0).merge(Rect2(site.position.x, site.position.y - int(works[2]) * works[3].y - 6.0, site.size.x, 10.0)), Rect2(pad - Vector2.ONE * (pad_r + 6.0), Vector2.ONE * (pad_r + 6.0) * 2.0)],
 		"fac": spec["fac"], "fac_name": best["fac_name"], "pur": spec["pur"], "plan": best, "score": top}
 
 

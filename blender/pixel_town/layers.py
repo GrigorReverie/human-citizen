@@ -1725,7 +1725,7 @@ def make(base, style, slots, sc, tmp, whole=False, top=True):
 def main():
     args = C.script_args()
     if "--pack" in args:
-        return pack(args[0], args[args.index("--pack") + 1])
+        return pack(args[0], args[args.index("--pack") + 1], args[args.index("--only") + 1].split(",") if "--only" in args else None)
     sheet = "--sheet" in args
     args = [a for a in args if a != "--sheet"]
     out = args[0]
@@ -1752,8 +1752,9 @@ def main():
 GAIN = {"dune": .80}      # white plaster burns out in this game's midday sun
 
 
-def pack(cells_dir, out):
-    """python3 layers.py <cells dir> --pack <game>/pixel/town: one atlas per style (loaded only where it is used) and looks.json"""
+def pack(cells_dir, out, only=None):
+    """python3 layers.py <cells dir> --pack <game>/pixel/looks [--only salt]: one atlas per style (each rides in a pack of its
+    own, fetched only where it stands) and looks.json. --only leaves the other styles there as they are"""
     os.makedirs(os.path.join(out, "top"), exist_ok=True)
     by = {}
     for f in sorted(os.listdir(cells_dir)):
@@ -1761,8 +1762,13 @@ def pack(cells_dir, out):
             z = np.load(os.path.join(cells_dir, f))
             c = json.loads(str(z["meta"]))
             c.update(col=z["col"], nh=z["nh"], top=z["top"])
-            by.setdefault(c["style"], []).append(c)
+            if only is None or c["style"] in only:
+                by.setdefault(c["style"], []).append(c)
     pieces, atlases = {}, {}
+    if only is not None:
+        was = json.load(open(os.path.join(out, "looks.json")))
+        pieces = {k: v for k, v in was["pieces"].items() if v["style"] not in only}
+        atlases = {k: v for k, v in was["atlases"].items() if k[5:] not in only}
     for style, cells in by.items():
         pos, col, nh, W, H = T._atlas(cells)
         H = max(y + c["col"].shape[0] for c, (x, y) in ((c, pos[c["name"]]) for c in cells))
@@ -1773,7 +1779,7 @@ def pack(cells_dir, out):
         at = "look_" + style
         Image.fromarray(col).save(os.path.join(out, at + "_col.png"), optimize=True)
         Image.fromarray(nh).save(os.path.join(out, at + "_nh.png"), optimize=True)
-        atlases[at] = {"col": "res://pixel/town/%s_col.png" % at, "nh": "res://pixel/town/%s_nh.png" % at, "size": [W, H]}
+        atlases[at] = {"col": "res://pixel/looks/%s_col.png" % at, "nh": "res://pixel/looks/%s_nh.png" % at, "size": [W, H], "pack": at}
         for c in cells:
             fn = c["name"].replace("+", "_").replace(".", "_") + "_hb.png"
             Image.fromarray(c["top"]).save(os.path.join(out, "top", fn), optimize=True)
@@ -1784,7 +1790,7 @@ def pack(cells_dir, out):
                 "footprint_r": round(c.get("r", 0.0), 2), "footprint_m": [c["fw"], c["fd"]], "tint_slots": [], "states": {}, "m_per_px": T.MPP, "glow": True,
                 "anchor": [round(c["anchor"][0], 1), round(c["anchor"][1], 1)], "source": "blender/pixel_town/layers.py", "atlas": at,
                 "rect": [*pos[c["name"]], w, h], "of": c["of"], "style": style,
-                "top": {"img": "res://pixel/town/top/" + fn, "range": T.RANGE, "size": [c["top_n"] * T.TOP_MPP] * 2}}
+                "top": {"img": "res://pixel/looks/top/" + fn, "range": T.RANGE, "size": [c["top_n"] * T.TOP_MPP] * 2}}
         print(at, W, "x", H, len(cells))
     json.dump({"atlases": atlases, "pieces": pieces}, open(os.path.join(out, "looks.json"), "w"), indent=1)
 

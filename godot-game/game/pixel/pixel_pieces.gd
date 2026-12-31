@@ -73,9 +73,9 @@ func _init() -> void:
 		for at in tw["atlases"]:
 			lib["atlases"][at] = tw["atlases"][at]
 	# building styles (blender/pixel_town/layers.py): "town_hab+forest" is a look laid over town_hab, "bld_round+forest" a
-	# whole building; one atlas per style, loaded only where it stands
-	if FileAccess.file_exists("res://pixel/town/looks.json"):
-		var lk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/town/looks.json"))
+	# whole building; one atlas per style, each in a pack of its own that is fetched only near a place built that way (look_here)
+	if FileAccess.file_exists("res://pixel/looks/looks.json"):
+		var lk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/looks/looks.json"))
 		lib["pieces"].merge(lk["pieces"], true)
 		lib["atlases"].merge(lk["atlases"], true)
 	# ships baked by tools/bake_ship_sprite.gd: one picture each (their own atlas)
@@ -415,6 +415,13 @@ func _has_under(path: String) -> bool:
 
 
 ## an atlas's pictures, loaded the first time something uses them (and again after stream() let them go)
+## is this building style ("dune", "forest", "salt" ...) here to be drawn? Asks for its pack the first time. A style without
+## a pack, or no style at all, is always here
+func look_here(style: String) -> bool:
+	var a: Dictionary = lib["atlases"].get("look_" + style, {})
+	return not a.has("pack") or OutfitPack.fetch(a["pack"], a["col"])
+
+
 func _need(a: String) -> void:
 	_atlas_idle[a] = 0.0
 	if _atlas_on.get(a, false) or not mats.has(a) or not lib["atlases"].has(a):

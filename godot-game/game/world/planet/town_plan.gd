@@ -201,6 +201,7 @@ static func make(size: String, n: int, loc: String, want := {}) -> Dictionary:
 		list.append("cantina")
 	if not camp and not list.has("store") and not list.has("genstore"):
 		list.append("store")
+	list += want.get("also", [])
 	list = list.filter(func(k): return KIT.has(k) and not k in want.get("no", []))
 	var tight: bool = F["style"] == "hidden" or F["style"] == "scrap"
 	var W: int = want.get("W", Z["W"])

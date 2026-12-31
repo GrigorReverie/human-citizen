@@ -83,6 +83,18 @@ func _init() -> void:
 			tpk.add_file("res://pixel/trucks/" + j, ProjectSettings.globalize_path("res://pixel/trucks/" + j))
 		tpk.flush()
 		print("OUTFITS PACKED truck_", k, " ", tn + 2)
+	# building styles (12-31, blender/pixel_town/layers.py): one pack each, fetched on the way to a place built like that
+	var lk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/looks/looks.json"))
+	for a in lk["atlases"]:
+		var lpk := PCKPacker.new()
+		lpk.pck_start(out.path_join("outfit_%s.pck" % a))
+		var tops := {}
+		for q in lk["pieces"]:
+			if lk["pieces"][q]["atlas"] == a:
+				tops[String(lk["pieces"][q]["top"]["img"]).get_file() + ".import"] = true
+		var ln := _add(lpk, "res://pixel/looks/", func(f: String): return f.begins_with(a + "_")) + _add(lpk, "res://pixel/looks/top/", func(f: String): return tops.has(f))
+		lpk.flush()
+		print("OUTFITS PACKED ", a, " ", ln)
 	# the Brask, while the Mule stands in for her (12-29): parked, flying and leaning pictures; her wreck stays in the game
 	_pack("ship_brask", "res://pixel/ships/", out, func(f: String): return f.begins_with("brask_fly_") or f.begins_with("brask_lean_") or f.begins_with("brask_landed_"))
 	# the camp kit (12-29): fetched a little after the start (V3Camp); its atlas, its list and its shadow cards

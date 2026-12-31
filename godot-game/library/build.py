@@ -46,9 +46,9 @@ STYLES = {
     "log": ["In logs and sod", "For cold woods. Drawn, not in the game yet"],
     "stone": ["In dry stone", "For snowy uplands. Drawn, not in the game yet"],
     "scrap": ["In patched scrap", "Hull plates, roofing sheets and tyres, for salvage towns. Drawn, not in the game yet"],
-    "salt": ["In salt blocks and canvas", "Sawn salt under stretched cloth, for the white flats. Drawn, not in the game yet"],
+    "salt": ["In salt blocks and canvas", "Sawn salt under stretched cloth, for the white flats. The Pale Flats saltworks is made of these"],
 }
-LOOKS = "pixel/town/looks.json"
+LOOKS = "pixel/looks/looks.json"
 LAND = "desert"      # an unlisted natural piece belongs here
 # id, name, what it is made of (module ids), the picture (file, atlas or json, rect), what is missing for it to be a real build
 BUILDS = [
@@ -59,9 +59,10 @@ BUILDS = [
     ["brask", "Brask", ["flight", "shipkind", "autoland", "paint", "repair"], "Needs its own list of ship systems"],
     ["captain", "The captain", ["walk", "body", "gear", "pack", "fight", "talk", "scan"], "About ninety moves and four outfits"],
     ["crew", "Your crew", ["walk", "body", "squad", "roles", "fight", "talk"], "Seven people, each with their own look"],
-    ["resident", "A townsperson", ["placefolk", "clothes", "townsfolk", "talkkits", "talk"], "Twelve outfits and twelve characters so far"],
+    ["resident", "A townsperson", ["placefolk", "clothes", "townsfolk", "talkkits", "talk"], "Twelve outfits and eighteen characters so far"],
     ["mill", "Tarrow Mill", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "A timber town in the woods, six people, made by the generator"],
     ["dunecamp", "Duneside camp", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "A trading camp in white plaster, six people, made by the same generator"],
+    ["saltworks", "Pale Flats saltworks", ["towngen", "placelook", "placewear", "placefolk", "talkkits", "placebook", "jobs"], "Salt pans, a barn and a courtyard house in sawn salt, six people, made by the same generator"],
 ]
 # id, name, state (now = generated already, next = being built, later), what it makes
 RECIPES = [

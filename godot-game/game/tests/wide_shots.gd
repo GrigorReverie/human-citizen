@@ -26,6 +26,9 @@ func _initialize():
 		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [dc.x + e[1], dc.y + e[2]], "zoom": e[3], "wearnow": "1"}])
 	for e in [["mill_all", 0, 6, "115", "13"], ["mill_town", -4, 6, "78", "10"], ["mill_dusk", 4, 4, "70", "17.2"], ["mill_w", -26, 2, "62", "13"], ["mill_e", 18, 2, "62", "16.5"], ["mill_pad", 0, 52, "80", "13"], ["mill_night", 6, 2, "75", "21.5"]]:
 		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [m.x + e[1], m.y + e[2]], "zoom": e[3], "wearnow": "1"}])
+	var sw: Vector2 = WideMap.PLACES["w_saltworks"]["at"]
+	for e in [["salt_all", 0, 6, "115", "13"], ["salt_town", -4, 4, "78", "10"], ["salt_w", -22, 2, "60", "16"], ["salt_e", 18, 2, "60", "9"], ["salt_night", 4, 2, "75", "21.5"], ["salt_dusk", 4, 4, "70", "17.2"]]:
+		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [sw.x + e[1], sw.y + e[2]], "zoom": e[3], "wearnow": "1"}])
 	SHOTS.append(["halden_yard", {"t": "15", "at": "56,-2", "zoom": "30", "wearnow": "1"}])
 	SHOTS.append(["halden_mid", {"t": "15", "at": "110,-22", "zoom": "60", "wearnow": "1"}])
 	SHOTS.append(["truck_mill", {"t": "13", "at": "3492,-628", "zoom": "42", "wearnow": "1"}])

@@ -424,7 +424,7 @@ const KITS := [
 ~ The dog's great-great-great-grandson is under this bench. He thinks he's in charge.
 . Shut the gate after you.
 """},
-	{"key": "carter", "sex": "m", "at": ["veh_loader", "veh_trailer", "veh_truck", "door:store", "it_shelter"], "seen": "I'd have given her a lift. I give everybody a lift, whether they're going there or not. %s, maybe?", "for": ["Carter"], "pur": [], "pass": ["Is that yours, parked like that?", "Road's soft. Mind yourself.", "Race you to the gate! No? No."], "text": """
+	{"key": "carter", "sex": "m", "at": ["veh_loader", "veh_trailer", "veh_truck", "door:bld_barn", "door:store", "it_shelter"], "seen": "I'd have given her a lift. I give everybody a lift, whether they're going there or not. %s, maybe?", "for": ["Carter"], "pur": [], "pass": ["Is that yours, parked like that?", "Road's soft. Mind yourself.", "Race you to the gate! No? No."], "text": """
 # {me}
 = My engine's running. I'm practically gone. | I wasn't going anywhere. I've no fuel.
 > [!met] Tell me you've got a spare belt on that ship. No? Then tell me something nice.
@@ -829,6 +829,471 @@ const KITS := [
 ~ A dune fell over in the night. They do that. It sounds like someone sitting down.
 . Two flashes!
 """},
+	{"key": "rake", "sex": "w", "at": ["sf_rake", "it_saltpans", "sf_pans"], "seen": "There's one set of tracks out there I can't put a name to, but they're older than her. Try %s.", "for": ["Salt raker"], "pur": ["saltworks"], "pass": ["You've stepped in lunch money.", "Walk on the boards, please.", "Morning! Your boots are white. Good."], "text": """
+# {me}
+= You walked across a wet pan. I'd just done that pan. | It's skinned over again. You'd never know. Come on, then.
+> [!met] Stop there. One more step and you're in somebody's soup. Come round by the boards.
+> [{me}_trail=walked & !{me}_ack] I went. Four hours out. There's a chair, and a kettle, and the best view in the world. I sat till the kettle boiled. I'm going back on my day off. !! set {me}_ack 1
+> [{me}_trail=left & !{me}_ack] Wind got the last of those footprints. I watched them go. I said goodbye, which is silly, to a boot. !! set {me}_ack 1
+~ You rake towards yourself. People always push. You can't push salt, it sulks.
+~ It takes nine days to make a pan of salt and one cloud to make it soup again.
+~ My hands are the cleanest hands on the planet. Look at that. No, don't shake it, it stings.
+^ Go on. I can rake and listen.
+* What are you looking at, out there? -> {me}_prints
+< See past the last pan? There's a line in the white. No, lower. That's footprints.
+* Doesn't it hurt your eyes, all this white? -> {me}_white
+- [t_{me}_prints & !{me}_trail] Those footprints. Will you follow them? -> {me}_go
+. I'll take the boards.
+
+# {me}_white
+> First year, yes. Then you start seeing colours in it. There's a pink, about six in the evening, that I've never been able to tell anyone about.
+? heart 3 | It all looks white to me. | I saw a bit of blue, once. | Tell me about the pink. I've got time. -> {me}_allwhite {me}_blue {me}_pink
+@ Let her describe the colour
+. Mind your eyes.
+
+# {me}_allwhite
+> Then you looked at it for about a second.
+. Two seconds.
+
+# {me}_blue
+> That's the morning one! Good. That's the easy one, but good.
+! mem 5 You've seen the blue in the salt
+. I'll look for the others.
+
+# {me}_pink
+> It's like ... you know the inside of a shell? It's that, if the shell was pleased to see you. ... There. I've said it. It wasn't even hard.
+! mem 13 You waited while she found the word for pink; chip Somebody at {place} is looking at six o'clock
+. Pleased to see you. Got it.
+
+# {me}_prints
+> They go out. That's all. Straight out, left, right, left, and they never come back. They were here before me. The wind fills in everybody else's by supper, but not those.
+- How old are they? -> {me}_old
+- Maybe they came in by another way. -> {me}_way
+. That's a long walk.
+
+# {me}_old
+> {n:pan} says they were there when he came, and he came with a full head of hair. Every morning I walk beside them a little way. Ten steps. Then I've got work.
+! set {me}_ten 1
+. Ten steps every day adds up.
+
+# {me}_way
+> That's what I tell people. "Went home by the other road." I've got it all worked out. They had soup.
+. I hope it was good soup.
+
+# {me}_go
+> By myself? What if I get to the end of them?
+- Then you'll know. Take water, and go. -> {me}_walk
+- You don't have to. Ten steps is a good walk. -> {me}_stay
+. Think about it over a pan.
+
+# {me}_walk
+> Then I'll know. Huh. It's only ever been "what if". It's never been "then". Right. Water, hat, and {n:sled}'s good compass, if she'll part with it.
+! set {me}_trail walked; mem 15 You told her to follow the footprints; tie {i:sled} 3; chip Somebody's gone to see where the footprints end
+. Come back by the same road.
+
+# {me}_stay
+> It is, isn't it? It's the best ten steps of the day. I don't need a kettle at the end of it.
+! set {me}_trail left; mem 10 You let her keep her ten steps; chip There's a mystery left at {place}
+. Everybody needs ten steps.
+
+# {me}_news
+> [{me}_ten & !{me}_n1] {n:bird} wants me to walk quieter. On salt! It's like being asked to eat toast quietly. !! set {me}_n1 1
+~ The far pans dried two days early. The ground's warm out there, from underneath. I don't care for that.
+~ A ship went over so low it drew a line in the wet. Dead straight. I've raked round it. It's quite nice.
+. Boards!
+"""},
+	{"key": "pan", "sex": "m", "old": true, "at": ["it_saltpans", "sf_pans", "town_tank", "it_shelter"], "seen": "No visitors in the water. I look in the water a good deal. %s looks at the ground, ask there.", "for": ["Brine keeper"], "pur": ["saltworks"], "pass": ["Don't lean on the sluice.", "Rain by Thursday. You heard it here.", "Come and look at the sky. It's down there."], "text": """
+# {me}
+= There's a ripple in my pan and it's got your name on it. | It's gone flat again. So have I. What is it?
+> [!met] Shh. Look down, not up. There. That's tomorrow's weather, that is, coming in over your left boot.
+> [{me}_last=raked & !{me}_ack] We raked it. The whole of the old pan. It made eleven sacks, and it's the whitest we've ever sold. I kept a cup. He'd have wanted to charge me for the cup. !! set {me}_ack 1
+> [{me}_last=kept & !{me}_ack] Children come and look in it now. They pull faces. I put a bench by it. !! set {me}_ack 1
+~ Brine's like a cat. Shut the gate and it wants to be the other side.
+~ I've had wet feet for thirty-one years. You stop minding at about nineteen.
+~ You can hear it make, at night. Little ticks. It's the salt getting up.
+^ Quietly. It copies you.
+* Why's that pan never been raked? -> {me}_pan
+< Every pan here's been raked a hundred times. All but the one behind me.
+* You can tell weather from a puddle? -> {me}_sky
+- [t_{me}_pan & !{me}_fixed] Is that pan losing water? -> {me}_leak
+- [{me}_whose & !{me}_last] What will you do with your brother's pan? -> {me}_do
+. I'll step back slowly.
+
+# {me}_sky
+> A puddle, he says. That's a hundred and ten paces of sky, lying down so you can reach it. High cloud goes the colour of milk. Dust goes the colour of tea.
+? survey 3 | And what's that brown bit? | So tea means stay home. | That milk's moving against the wind. There's another wind above it. -> {me}_mud {me}_tea {me}_wind
+@ Read the sky in the water with him
+. Milk and tea. I'll remember.
+
+# {me}_mud
+> That's mud.
+. Right.
+
+# {me}_tea
+> Tea means shut the gates, tie the sleds and put the actual tea on.
+! mem 4 You learned what the tea-coloured sky means
+. Sensible.
+
+# {me}_wind
+> ... So there is! Thirty-one years, and I took that for a smudge on my own eye. Two winds! Well, that's why Thursday's always wrong.
+! mem 14 You showed him the second wind; chip The weather at {place} has got better
+. Now it'll be right by Friday.
+
+# {me}_pan
+> My brother filled that one. He opened the gate, and he said, "Nine days, and we'll be rich." He went to town for sacks. It was a bad road, that week.
+! set {me}_whose 1
+- I'm sorry. -> {me}_sorry
+. It's a good-looking pan.
+
+# {me}_sorry
+> It was a long time ago. But you see, if I rake it, that's his nine days over. So I top it up. I've been topping it up since I had hair.
+. That's a lot of buckets.
+
+# {me}_leak
+> You noticed. It's been dropping a finger's width a night. I've been telling myself it's birds. There aren't any birds.
+? mech 3 | It's got a hole in. | It'll be round the gate. | It's the gate's bottom board, the grain's gone. Turn it over, and pack it with clay. -> {me}_hole {me}_gate {me}_board
+@ Find where the brine gets out
+. Thirsty birds.
+
+# {me}_hole
+> I'd got that far.
+. Sorry.
+
+# {me}_gate
+> I thought so, too. I'll have it up tomorrow, then, and be cross at it.
+! set {me}_fixed 1; mem 5 You helped him look for the leak
+. Take a spare board.
+
+# {me}_board
+> Turn it over! He cut that board. The good side's been facing the mud this whole time. ... That's him all over, that is.
+! set {me}_fixed 1; mem 14 You mended his brother's gate; chip The oldest pan at {place} holds water again
+. It's a good side.
+
+# {me}_do
+> I'm seventy-one. Somebody's got to say how this ends, and it was meant to be him.
+- Rake it. He went for sacks. He wanted it raked. -> {me}_rake
+- Leave it as it is. It's the best mirror on the planet. -> {me}_keep
+. No hurry. It's only brine.
+
+# {me}_rake
+> He did, didn't he? He was furious about sacks. ... {n:rake} will have to help, I can't bend that far. Nine days, brother. Give or take.
+! set {me}_last raked; mem 16 You said his brother wanted it raked; tie {i:rake} 4; town 2; chip They're raking the old pan at last
+. Get good sacks.
+
+# {me}_keep
+> It is a good mirror. I've watched myself go bald in it. All right. It's not a pan, then. It's a window. He'd laugh till he fell in.
+! set {me}_last kept; mem 12 You called his brother's pan a mirror; chip There's a piece of sky at {place} that nobody rakes
+. Somebody should put a bench there.
+
+# {me}_news
+> [{me}_fixed & !{me}_n1] {n:block} came to look at my gate, and stroked the board. He does that to things that last. !! set {me}_n1 1
+~ I saw a light in the water last night that wasn't in the sky. I looked twice. Then I went in.
+~ The brine's tasting of iron this week. Not that I taste it. {n:taste} does, or says she does.
+. Mind the ripple.
+"""},
+	{"key": "block", "sex": "m", "at": ["it_cutter", "sf_blocks", "it_saltheaps"], "seen": "If she'd stood still long enough, I'd have carved her. No. %s, maybe?", "for": ["Block cutter"], "pur": ["saltworks"], "pass": ["Don't lick that wall.", "That's a kitchen you're leaning on.", "Hold still! ... No, go on. Got it."], "text": """
+# {me}
+= You're a hard one to carve. Too many corners. | That's knocked a corner off. Sit down, then.
+> [!met] Ah, a new face! Turn left. More. Chin. Oh, that's a very good ear. Sorry. What did you want?
+> [{me}_wall=roof & !{me}_ack] {n:sled} helped me with the canvas. All of them, under one roof! It rained on Tuesday and I slept. I've never slept in rain before. !! set {me}_ack 1
+> [{me}_wall=rain & !{me}_ack] We had a shower. Everybody came out and watched themselves go. {n:taste} waved at hers! I've started again, and they're better. !! set {me}_ack 1
+~ Walls first, then canvas, then prayers. In that order.
+~ A salt house is warm in the cold and cool in the heat, and gone in the wet.
+~ This block's got a crack in it. I can hear it. Tock. Hear that? A good one says "tick".
+^ Talk to me, I've got a saw in one hand.
+* Whose faces are those? -> {me}_faces
+< Mind the back wall, please. They're looking at you. I haven't finished their eyes.
+* What happens to a salt house in the rain? -> {me}_rain
+- [t_{me}_faces & !{me}_wall] That wall of faces. Do you want it to last? -> {me}_last
+. I won't lick anything.
+
+# {me}_rain
+> It gets rounder. Then it gets shorter. Then you say thank you, and you build the next one. My first had a balcony. For a month!
+- Why not build in stone? -> {me}_stone
+. A month's a good balcony.
+
+# {me}_stone
+> My father built in stone. I grew up in a house that was finished. Nobody ever sang in it. You only sing when you're building.
+? wits 3 | Stone's drier, though. | You could sing anyway. | So you don't build houses. You build the building. -> {me}_dry {me}_sing {me}_building
+@ Work out what he likes about it
+. Sing up, then.
+
+# {me}_dry
+> It is drier. I'll give stone that.
+. It's got that going for it.
+
+# {me}_sing
+> In a finished house? You'd feel a fool. ... I might try it. Quietly.
+! mem 5 You told him to sing in a finished house
+. Start in the kitchen.
+
+# {me}_building
+> I build the ... yes! That's what I've been trying to tell {n:pan} for ten years! I'm going to carve that. In salt. It'll be gone by spring. Perfect!
+! mem 14 You said the thing he'd been trying to say; chip There's a motto on a wall, until it rains
+. Spell it right. Or don't.
+
+# {me}_faces
+> Everyone. Everybody who's worked here. I do a face when they come, and I fix it up when they change. {n:rake} has got a new line, just there. That's a laughing line. I was so pleased.
+- And when it rains? -> {me}_drip
+. They're very like.
+
+# {me}_drip
+> Noses first. It's always noses. I sit out with a tarp and hold it over the ones I like best, and I'm ashamed about it in the morning.
+! set {me}_tarp 1
+. Who do you start with?
+
+# {me}_last
+> I've got canvas for one good roof. I could put it over them. Or I could sell the canvas and let the rain have its turn, like it does with everything here.
+- Cover them. Some people only get one face. -> {me}_roof
+- Let it rain. You'll carve them again, as they are now. -> {me}_let
+. I'd ask the faces.
+
+# {me}_roof
+> Only one face. ... {n:pan} won't be here for ever, will he? No. No, you're right. Up it goes, today, before I think about the money.
+! set {me}_wall roof; mem 15 You got him to cover the faces; tie {i:sled} 3; chip There's a dry wall at {place}, with everybody on it
+. Do his ears last.
+
+# {me}_let
+> As they are now. Not as they were. That's ... yes. A face that can't change isn't a face, it's a coin. I'll invite everyone! We'll have soup, and get wet!
+! set {me}_wall rain; mem 13 You told him to let the rain have the faces; town 1; chip Next time it rains, there's a party
+. Save me a dry seat.
+
+# {me}_news
+> [{me}_tarp & !{me}_n1] {n:bird} asked me to carve him a bird. With legs that long! In salt! I've broken nine legs. !! set {me}_n1 1
+~ Someone ordered forty blocks for a house further out. No name, no windows. Who wants no windows?
+~ I found an old tool in a deep seam. Bronze, or near it. Somebody was cutting salt here before salt had a price.
+. Tick. Good block, that.
+"""},
+	{"key": "sled", "sex": "w", "at": ["sf_sled", "veh_trailer", "veh_truck", "door:bld_barn", "door:store", "it_shelter"], "seen": "I'd have overtaken her. I overtake everybody. See if %s was looking.", "for": ["Sled driver"], "pur": ["saltworks"], "pass": ["Race you to that post.", "You brake like a kitchen.", "Too slow! I've been here ages!"], "text": """
+# {me}
+= I'd race you, but I'd have to talk to you after. | Fine. You're forgiven. First one to blink's a sack of salt.
+> [!met] Is that your ship? What's it do, flat out? No, don't tell me. Tell me. No! Don't. I'll only be upset.
+> [{me}_race=beat & !{me}_ack] I beat it! I went past her post like it was parked! And then I turned round and I put mine next to hers. One hand further on. One. !! set {me}_ack 1
+> [{me}_race=post & !{me}_ack] I drove out and painted her post. Red. You can see it for miles now. I waved at it. I don't care who saw. !! set {me}_ack 1
+~ There's nothing to hit out there. People don't understand how frightening that is.
+~ Wax on the runners. Not oil. If anyone says oil, get off their sled.
+~ I once raced a cloud. It cheated. It went over things.
+^ Quick, then. Everything's quick.
+* What's that post, way out on the flats? -> {me}_post
+< See that little black stick, out where the sky starts? That's not a stick.
+* How do you stop on salt? -> {me}_stop
+- [{me}_mum & !{me}_race] Are you going to beat your mother's mark? -> {me}_beat
+. I'm walking. Slowly. On purpose.
+
+# {me}_stop
+> You don't. You plan. You start stopping about when you'd like to be starting. I've gone clean through {n:taste}'s washing. Twice. The same shirt.
+? trade 3 | That sounds dear in shirts. | You could buy her a longer line. | Sell the store a buffer: old sacks, stacked. You stop, they stay dry. -> {me}_shirt {me}_line {me}_buffer
+@ Find her a way to stop
+. I'll stand behind something.
+
+# {me}_shirt
+> It was one shirt! It's just very unlucky.
+. Poor shirt.
+
+# {me}_line
+> A longer line's just more to hit.
+! mem 4 You tried to save the washing
+. Fair point.
+
+# {me}_buffer
+> And they'd pay ME to run into it? In front of people? You're wasted on a ship. You should have a shop, with a crash in it.
+! mem 13 You found her something soft to run into; tie {i:taste} 4; chip Shirts are safe at {place}
+. One crash a day. Two on market days.
+
+# {me}_post
+> That's how far my mother got on one push. One. Downwind, no engine, singing. She stuck a post in where she stopped, and she walked home and said, "Beat that." I was eight.
+! set {me}_mum 1
+- Have you ever tried? -> {me}_try
+. That's a very long way.
+
+# {me}_try
+> Every year. I get to a hand's width off. Every year! It's like she knew. ... It's like she's got her foot out.
+! set {me}_hand 1
+. She sounds like fun.
+
+# {me}_beat
+> The wind's right this week. The runners are done. It's just, if I go past it ... then she's not the furthest thing out there any more.
+- She said "beat that". She'd want you to. -> {me}_yes
+- Then don't. Go out and see it instead. -> {me}_see
+. Hand's width. Goodness.
+
+# {me}_yes
+> She did say it. She said it with her mouth full. Right! Hold my coat. No, I need my coat. Hold my nerve!
+! set {me}_race beat; mem 16 You told her to beat the mark; chip There's a new furthest thing on the Pale Flats
+. Sing, on the way.
+
+# {me}_see
+> Just ... go and see it? Not at speed? I've never seen it slowly. I don't think I know what colour it is.
+! set {me}_race post; mem 14 You sent her to look at the post; chip Somebody's bringing paint out to the flats
+. Take a brush.
+
+# {me}_news
+> [{me}_hand & !{me}_n1] {n:pan} says there's two winds. Two! I've been racing with one! What's the other one been doing? !! set {me}_n1 1
+~ There's a soft patch, out past the last marker. It wasn't soft last month. I threw a stone, and it went in and said "gulp".
+~ I saw lights on the flats, low, in a row. By the time I'd got the sled out, they'd gone. Nobody outruns me. Nobody!
+. Race you!
+"""},
+	{"key": "taste", "sex": "w", "at": ["door:bld_barn", "door:store", "it_saltheaps", "town_crates", "sf_blocks"], "seen": "I'd have offered her a pinch, and she'd have pulled a face. I remember faces. No. Ask %s.", "for": ["Salt taster"], "pur": ["saltworks"], "pass": ["Tongue out. No? Pity.", "Coarse or fine?", "I saved you a pinch of the good one."], "text": """
+# {me}
+= You've left a taste in the air, and it isn't a nice one. | That's better. That's nearly sweet.
+> [!met] Hold out your hand. That's first rake. That's third. That's the one we sell to people we don't like. Well?
+> [{me}_truth=told & !{me}_ack] I told them. I said it standing on a sack. Do you know what {n:block} said? He said, "We know, love. You put sugar in the soup." Two years! !! set {me}_ack 1
+> [{me}_truth=hid & !{me}_ack] The tongs worked. I hold it up, I hum, I tap it. They think it's a new method. It IS a new method. !! set {me}_ack 1
+~ Good salt squeaks. Bad salt crunches. That's most of the job.
+~ They put my name on the sacks. My name! I look at the sacks and I feel ill.
+~ Somebody wants it blue. You can't have blue. I said I'd see what I could do.
+^ Close the door, the damp gets in.
+* What does the best salt taste of? -> {me}_best
+* You haven't touched your soup. -> {me}_soup
+< That's my lunch. It's been my lunch since eleven. It's very nice, I expect.
+- [{me}_know & !{me}_truth] What will you tell the others? -> {me}_tell
+. No pinch for me, thanks.
+
+# {me}_best
+> Oh. It's ... it's bright. It's like being woken up by somebody you like. And then it goes, and you want it back.
+? wits 3 | So, salty. | You make it sound sad. | You said "it's". Then you had to remember it. -> {me}_salty {me}_sad {me}_remember
+@ Listen to how she says it
+. I'll have a pinch after all.
+
+# {me}_salty
+> Yes. Salty. Well done.
+. I've got a gift.
+
+# {me}_sad
+> Do I? It isn't sad. It's only salt.
+! mem 4 You asked her about the best salt
+. If you say so.
+
+# {me}_remember
+> ... You're quick. Keep your voice down. I haven't tasted one thing in two years. Not salt, not soup. I had a fever, and it went, and it took that with it.
+! set {me}_know 1; mem 8 You guessed, and you kept your voice down
+- Who else knows? -> {me}_who
+. Your secret's safe.
+
+# {me}_soup
+> It's soup. I know it's soup, because it's in a bowl.
+? med 3 | Eat up, then. | You should rest more. | You had a fever, didn't you? Taste can go like that. It can come back, too. -> {me}_eat {me}_rest {me}_fever
+@ Find out what's wrong
+. I'll let you eat.
+
+# {me}_eat
+> Mm. Lovely. Soup.
+. Enjoy it.
+
+# {me}_rest
+> I rest. I lie there and think about lemons.
+! mem 3 You were kind about the soup
+. Lemons. All right.
+
+# {me}_fever
+> It can ... come back? Nobody told me that. I didn't ask. I couldn't ask, could I? Smell things, you say. Every day. The same four. All right. All right!
+! set {me}_know 1; mem 15 You told her that taste can come back; chip Somebody at {place} is smelling lemons
+. Start with something strong.
+
+# {me}_who
+> You. And the soup. I go by the squeak, and the shine, and how it sits in the hand. I've not been wrong yet. But it says "tasted" on the sack.
+. Not wrong in two years is something.
+
+# {me}_tell
+> If I say it, they'll need a new taster. If I don't, I'm a liar with my name on a sack.
+- Tell them. You've been right for two years without it. -> {me}_told
+- Don't tell them. Show them your way, and call it a method. -> {me}_method
+. Sleep on it. On a sack.
+
+# {me}_told
+> Without it. I've been right WITHOUT it. ... That's not a liar, is it? That's better than a tongue. Out of the way, I need something to stand on.
+! set {me}_truth told; mem 16 You got her to tell them; tie {i:block} 4; town 2; chip Nobody at {place} needs to taste the salt
+. Pick a dry sack.
+
+# {me}_method
+> A method. With tongs! People love tongs. Nobody argues with tongs. I'll teach it to somebody young, and then it won't matter whose mouth it was.
+! set {me}_truth hid; mem 11 You gave her a method, with tongs; chip There's a new way to test salt
+. Hum a bit, too.
+
+# {me}_news
+> [{me}_know & !{me}_n1] {n:sled} brought my shirt back. Folded. She'd never folded a thing before, you could see where she'd given up. !! set {me}_n1 1
+~ A buyer sent a whole load back. He said it was too good. I've read the letter four times. What does that even mean?
+~ Somebody's selling our sacks with sand in them, three towns over. Our sacks! My name!
+. One pinch!
+"""},
+	{"key": "bird", "sex": "m", "night": "up", "at": ["it_shelter", "sf_survey", "it_lanternpost", "town_watertower", "it_flagpole"], "seen": "I only count birds. There were none, so I'd have been glad to count a person. Ask %s.", "for": ["Bird counter"], "pur": ["saltworks"], "pass": ["Shh. Oh, it's you. Still, shh.", "Nought so far today.", "Quick, get down! ... No. It was a sack."], "text": """
+# {me}
+= You frightened off nothing at all. But you could have. | Nothing's forgiven you. It told me so. Come and sit.
+> [!met] Don't move. Don't. Move. ... No, it's a glove. You can move.
+> [{me}_flock=pool & !{me}_ack] One! One came! It stood in the pool on one leg and looked at my wooden one, and it looked at me, and it was so disappointed! I've written it down in ink! !! set {me}_ack 1
+> [{me}_flock=sky & !{me}_ack] I wrote to the counter on the north lakes. They're all up there. Four thousand! They're fine! They just like it better! I cried on a sandwich. !! set {me}_ack 1
+~ Nought. That's a number, you know. You still have to count to get it.
+~ They're pink. Did I say? Pink, with legs like bad handwriting.
+~ I keep the lamp low at night, in case they're shy.
+^ Whisper it.
+* What are you counting? -> {me}_count
+* Is that bird made of wood? -> {me}_wood
+< Don't mind her, she's not real. She's there so that the others won't feel they're the first.
+- [t_{me}_count & !{me}_flock] Why do you think they stopped coming? -> {me}_why
+. I'll go on tiptoe.
+
+# {me}_wood
+> I made her. I gave her my own spoon for a beak. {n:taste} did the pink. It took nine tries. The first eight are in the shed, looking at each other.
+? heart 3 | It looks like a chair. | She looks patient. | You've been keeping her company, haven't you? Not the other way round. -> {me}_chair {me}_patient {me}_company
+@ Say what the wooden bird is for
+. She's got your spoon.
+
+# {me}_chair
+> It started as a chair.
+. It shows. In a good way.
+
+# {me}_patient
+> She is! She's the best of us. She's never once said, "Are they coming?"
+! mem 6 You said something nice about the wooden bird
+. Good bird.
+
+# {me}_company
+> ... I have my supper out there. I tell her the numbers. ... It's always the same number. She's very good about it.
+! mem 13 You saw who the wooden bird was for; tie {i:rake} 3; chip Someone's having company at supper
+. Ask somebody with a real spoon, too.
+
+# {me}_count
+> The birds! Every spring, the shallow pools went pink with them. Two thousand and six, my first year. Then nine hundred. Then forty. Then it was me and a pencil.
+- When was the last one? -> {me}_one
+. That's a sad pencil.
+
+# {me}_one
+> Three years ago, on a Monday. It walked up and down, as if it was waiting for a bus. Then it left. I should have said something.
+! set {me}_monday 1
+. What would you have said?
+
+# {me}_why
+> I've a page for that. "Too loud." "Too salty." "Me." It's a short page.
+? survey 3 | Perhaps they forgot. | Something's changed in the water. | Every pool here's been banked up for salt. They wade. You need one left shallow. -> {me}_forgot {me}_water {me}_shallow
+@ Find out what drove the birds off
+- They might be somewhere else, and happy. Has anybody asked? -> {me}_ask
+. It isn't you.
+
+# {me}_forgot
+> Birds don't forget. I've read that. I've also written it, in the thing I read.
+. Then they remember you.
+
+# {me}_water
+> In the water! I'll put it on the page. "The water." That's the best one on there.
+! mem 5 You added a line to his page
+. Cross out "me".
+
+# {me}_shallow
+> They wade! Of course they wade, look at the LEGS! One pool. One! {n:pan} could let the bank down on the little one by the ... oh, I'm going to have to talk to somebody!
+! set {me}_flock pool; mem 16 You worked out why the birds stopped coming; tie {i:pan} 5; town 1; chip There's a shallow pool at {place}, and nobody's to rake it
+. Go. Run. Quietly.
+
+# {me}_ask
+> Asked? Who'd I ask? There's a ... there is a counter up at the north lakes. We've never spoken. I thought it'd be showing off. With my nought.
+! set {me}_flock sky; mem 12 You told him to write to the other counter; chip A letter's gone north, about birds
+. Tell them your nought. They'll understand.
+
+# {me}_news
+> [{me}_monday & !{me}_n1] {n:rake} walked past at dawn, and she'd wrapped her boots in cloth. For me! I didn't know where to look, so I counted her. One. !! set {me}_n1 1
+~ I heard wings at two this morning. Big ones. Slow. I didn't write it down. I don't know which page it'd go on.
+~ There's feathers on the far shore, all in one spot, laid out neatly. Birds don't do neat.
+. Shh!
+"""},
 ]
 
 ## how each of them brings up a job, and the haggling over it (V3Story.WORK's form)
@@ -845,6 +1310,12 @@ const WORK := {
 	"guide": {"lead": "And there's a job out there. I'd go, but I'd only find something else.", "take": "Wonderful. Which way is it? No, don't tell me. You tell you.", "yes": "%d. I'd only have lost it.", "no": "I turned my pockets out. That's all sand.", "later": "Later, then. Or earlier. I'm never sure out there."},
 	"glass": {"lead": "And I need somebody with steady hands and a ship.", "take": "Then go, before I start wrapping it in straw and never stop.", "yes": "%d. That's four jugs and a mistake.", "no": "No. I can see right through that one.", "later": "I'll put it on the shelf. Not that shelf."},
 	"watch": {"lead": "And I've seen something that wants doing. I can see it. I can't reach it.", "take": "I'll watch you the whole way. That's not a figure of speech.", "yes": "%d. I've written it down now, so it's true.", "no": "I looked for more. I'm good at looking. There isn't any.", "later": "I'll keep an eye on it."},
+	"rake": {"lead": "And there's a job that's past my ten steps, if you want one.", "take": "Good. Stay off the wet pans, going out.", "yes": "%d. You drive a hard rake.", "no": "No. That's what's in the bucket.", "later": "It'll dry. Everything does, here."},
+	"pan": {"lead": "And I saw a bit of work in the water this morning. It looked like you.", "take": "Then go before the tea comes over. The sky sort.", "yes": "%d. The water said you'd ask.", "no": "It's no good stirring. That's all there is at the bottom.", "later": "It'll settle. I'll wait for it to settle."},
+	"block": {"lead": "And I've something that wants doing by somebody who isn't covered in dust.", "take": "Ha! Good. I'll do your other ear while you're gone.", "yes": "%d. I'll build the next balcony smaller.", "no": "No, no. That one says 'tock' if I push it.", "later": "I'll carve a note about it. You've got till it rains."},
+	"sled": {"lead": "And there's a run I can't make. There's hills in it. Ugh, hills.", "take": "Yes! What are you still doing here? Go!", "yes": "%d! Fine! Haggle faster, though!", "no": "Nope. That's the finish line, that number.", "later": "Later? I don't know that word. Is it like 'brakes'?"},
+	"taste": {"lead": "And there's a job. It isn't about salt, thank goodness.", "take": "Lovely. I'd kiss you, but you'd only taste of ... well, I wouldn't know.", "yes": "%d. That was the soap money.", "no": "I've weighed it. I'm very good at weighing.", "later": "I'll put it in a jar, with a label."},
+	"bird": {"lead": "And there's a thing to do that needs somebody loud. I mean that kindly.", "take": "Oh, thank you. Take off gently, would you? Just in case.", "yes": "%d. That's more than I've ever counted to on a weekday.", "no": "It's nought more, I'm afraid. I know my noughts.", "later": "I'm good at waiting. Ask anyone. Well, ask her, she's wood."},
 }
 
 

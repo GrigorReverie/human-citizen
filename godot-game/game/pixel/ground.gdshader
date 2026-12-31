@@ -273,6 +273,38 @@ void fragment() {
 	if (tint != 0.0) {
 		sand = mix(sand, mix(vec3(0.88, 0.85, 0.78), sand * vec3(0.98, 1.10, 1.32), 0.35), max(tint, 0.0) * 0.9);
 		sand = mix(sand, sand * vec3(0.90, 0.66, 0.56), max(-tint, 0.0));
+		// 12-31: a dried lake: plates of white crust 3 m across, pushed up into pale ridges where they meet, a thin shade
+		// along each ridge, some plates still damp and grey-rose. Only worked out where there is salt
+		if (tint > 0.25 && sand_w > 0.004) {
+			float sk = smoothstep(0.25, 0.8, tint);
+			vec2 pq = xz / 3.1 + vec2(b1, b2) * 0.45;
+			vec2 pc = floor(pq);
+			vec2 pf = pq - pc;
+			float d1 = 9.0, d2 = 9.0;
+			vec2 pid = vec2(0.0);
+			for (int j = -1; j <= 1; j++) {
+				for (int i = -1; i <= 1; i++) {
+					vec2 o = vec2(float(i), float(j));
+					vec2 h = mod(pc + o, 61.0);
+					vec2 r = o + 0.12 + 0.76 * vec2(px_hash(h), px_hash(h + 37.0)) - pf;
+					float dd = dot(r, r);
+					if (dd < d1) { d2 = d1; d1 = dd; pid = h; } else if (dd < d2) { d2 = dd; }
+				}
+			}
+			float gap = sqrt(d2) - sqrt(d1);          // 0 on the line between two plates
+			float one = px_hash(pid + 11.0);
+			vec3 crust = mix(vec3(0.70, 0.73, 0.77), vec3(0.755, 0.775, 0.80), one);
+			crust = mix(crust, vec3(0.64, 0.60, 0.62), step(0.88, one) * 0.45);      // a damp one
+			crust *= 0.97 + 0.05 * s1 * detail;
+			float pxw = max(length(dFdx(xz)), 0.02) / 3.1;
+			float line = 1.0 - smoothstep(0.05, 0.05 + max(0.05, pxw), gap);
+			float shade = (1.0 - smoothstep(0.12, 0.24, gap)) * (1.0 - line);
+			float fine = 1.0 - smoothstep(0.07, 0.20, pxw);      // from high up the lines melt into the white
+			fine *= 0.25 + 0.75 * smoothstep(0.32, 0.62, px_noise(xz / 9.0 + 5.0));      // and here and there the crust lies smooth
+			crust = mix(crust, vec3(0.93, 0.94, 0.94), line * 0.8 * fine);
+			crust *= 1.0 - shade * 0.16 * fine;
+			sand = mix(sand, crust, sk * mix(0.80, 0.94, smoothstep(0.2, 0.6, b2)));
+		}
 	}
 	// high country is bare grey stone and grit
 	float high = smoothstep(150.0, 235.0, wpos.y + (b1 - 0.5) * 50.0) * land_wide(xz);

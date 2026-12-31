@@ -44,7 +44,7 @@ const PLACES := {
 	"w_dunewreck": {"name": "The lost Brask", "kind": "wreck", "at": Vector2(-900, -4300), "see": 420.0, "r": 60.0},
 	"w_ring": {"name": "The buried ring", "kind": "view", "at": Vector2(-2600, -2300), "see": 260.0, "r": 44.0},
 	"w_dunecamp": {"name": "Duneside camp", "kind": "camp", "at": Vector2(1500, -2600), "see": 200.0, "r": 50.0, "flat": Vector2(0, 28), "flat_r": 78.0},
-	"w_saltworks": {"name": "Pale Flats saltworks", "kind": "camp", "at": Vector2(-5200, 2100), "see": 420.0, "r": 60.0, "start": true},
+	"w_saltworks": {"name": "Pale Flats saltworks", "kind": "camp", "at": Vector2(-5200, 2100), "see": 420.0, "r": 60.0, "start": true, "flat": Vector2(0, 30), "flat_r": 80.0},
 	"w_pylons": {"name": "The dead line", "kind": "view", "at": Vector2(-2500, 700), "see": 320.0, "r": 40.0},
 	"w_geode": {"name": "Glass garden", "kind": "view", "at": Vector2(-8900, 5200), "see": 160.0, "r": 40.0},
 	"w_gate": {"name": "The Red Gate", "kind": "view", "at": Vector2(2300, 3700), "see": 420.0, "r": 56.0},

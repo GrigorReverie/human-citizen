@@ -264,7 +264,8 @@ const BUILD := {
 	"w_ring": {"p": [["rel_ring", 0, -6, false, 2.2], ["rel_ring", 16, 8, true, 1.8], ["rel_hatch", -10, 6], ["rel_condenser", 6, 12], ["ruin_plate", -16, -2], ["rel_graves", 20, -10], ["gnd_paving", -4, 14], ["gnd_paving", 9, 2, true], ["ruin_columns", -22, -12]], "l": []},
 	"w_dunecamp": {"gen": {"size": "hamlet", "n": 11, "fac": "traders", "pur": "trade", "loc": "desert", "lay": "strip", "edge": "dune", "look": "dune", "W": 26, "H": 16,
 		"off": Vector2(0, 1.5), "pad": Vector2(2, 57), "pad_r": 32.0, "no": ["mine"]}},
-	"w_saltworks": {"p": [["sf_pans", -10, 8], ["sf_pans", -4, 13, true], ["sf_pans", 3, 9], ["sf_blocks", 12, 6], ["sf_blocks", 16, 9, true], ["sf_rake", 0, 16], ["sf_shade", 9, 14], ["sf_sled", 20, 2], ["veh_container", -8, -10], ["veh_containeropen", 0, -12, true], ["town_power", 14, -14], ["town_watertower", -20, -10], ["town_store", 30, -14], ["town_lamp", 8, -4], ["sf_survey", -28, 14], ["veh_trailer", 22, 12], ["pd2_windsock", -34, 26], ["pad_beacons", 34, 28]], "l": [[8, -3, 5.6, 13, 1.7], [30, -7, 2.4, 7, 1.1]]},
+	"w_saltworks": {"gen": {"size": "hamlet", "n": 5, "fac": "miners", "pur": "saltworks", "loc": "desert", "lay": "strip", "edge": "salt", "look": "salt", "W": 28, "H": 18,
+		"off": Vector2(0, 1.5), "pad": Vector2(2, 60), "pad_r": 32.0, "also": ["mess", "cabin"], "no": ["mine", "tent"]}},
 	"w_pylons": {"p": [["ruin_pylon", 0, 0, false, 1.6], ["ruin_pylon", 24, -10, true, 1.5], ["rel_pylon", -24, 10, false, 1.6], ["rel_mast", 10, 12, false, 1.3], ["inf_pipeline", -10, -6], ["inf_stakes", 14, 4], ["rel_marker", -4, 16]], "l": []},
 	"w_geode": {"p": [["geo_geode", 0, 0, false, 2.0], ["geo_geode", 9, 6, true, 1.5], ["geo_geode", -8, 7, false, 1.3], ["cav_crystals", 4, -6, false, 2.4], ["cav_crystals", -10, -4, true, 2.0], ["cav_crystals", 14, -2, false, 1.6], ["geo_split", -16, 4, false, 1.5], ["geo_mushroom", 18, 10, false, 1.3], ["sf_pillar", -4, -14, false, 1.4]], "l": [[4, -5, 1.0, 8, 0.7, "cold"], [-10, -3, 1.0, 7, 0.6, "cold"]]},
 	"w_gate": {"p": [["rock_arch", 0, 0, false, 1.0], ["hoodoo", 34, -12, false, 1.3], ["hoodoo", -36, 6, true, 1.1], ["cairn", -10, 26], ["cairn", 12, 30], ["cny_panel", 26, 14], ["gnd_firering", -4, 32]], "l": []},
@@ -318,6 +319,9 @@ func stream(focus: Vector2, reach: float) -> void:
 	_wear_step()
 	for id in BUILD:
 		var d: float = (WideMap.PLACES[id]["at"] as Vector2).distance_to(focus)
+		var look: String = BUILD[id]["gen"].get("look", "") if BUILD[id].has("gen") else ""
+		if not _up.has(id) and d < reach + 900.0 and not main.pieces.look_here(look):
+			continue                       # (its building style is on its way: asked for long before he can see the place)
 		if not _up.has(id) and d < reach + 190.0:
 			_stand(id)
 		elif _up.has(id) and d > reach + 420.0:
