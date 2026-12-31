@@ -109,6 +109,7 @@ MATS = []
 
 
 SOFT = ("cl", "rope", "salt", "crust", "bleach", "food", "wick", "crate", "fish", "hide", "wood", "pallet", "spool", "drum", "cable", "sack", "tyre", "hose", "rag", "board", "plank", "net", "rope", "cloth", "slab", "wheel", "bed")     # these wear and gather dust but never rust
+CLOSE = [None]       # the close view (pixel_town/close.py): f(nt, geo, sep, out, name) adds what is too small for 6 cm a texel
 WEAR = [None]        # set before making materials: dict(rust=0..1, dust=0..1, streak=0..1, fade=0..1, dust_rgb, rust_rgb), see worn()
 
 
@@ -221,6 +222,8 @@ def mat(name, rgb, belly=None, back=None, grad=None):
     if WEAR[0] and not any(k in name for k in ("glow", "water", "wet", "stain")):
         soft = any(k in name for k in SOFT)
         out = worn(nt, geo, sep, out, dict(WEAR[0], rust=-1.5) if soft else WEAR[0])
+    if CLOSE[0]:
+        out = CLOSE[0](nt, geo, sep, out, name)
     e_col = nt.nodes.new("ShaderNodeEmission")
     nt.links.new(out, e_col.inputs["Color"])
     vt = nt.nodes.new("ShaderNodeVectorTransform")
