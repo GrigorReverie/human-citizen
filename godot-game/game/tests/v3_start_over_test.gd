@@ -31,7 +31,7 @@ func _process(_d):
 		0:
 			if w._phase_t > 17.0:
 				ok(w.phase == "title" and not FileAccess.file_exists(PlaySave.PATH), "17 s on the title: nothing saved")
-				w._tap("go"); seq = 1
+				w._tap("new"); seq = 1
 		1:
 			if w.phase == "off":
 				ok(FileAccess.file_exists(PlaySave.PATH), "START saves the new game")
@@ -40,7 +40,7 @@ func _process(_d):
 				m.captain.position.x += 30.0
 				w._next("squad"); w.give("device"); m.play.save_now(); at = f; seq = 2
 		2:
-			w.open("sure"); w._tap("over"); seq = 3; at = f
+			w.open("sure"); w._tap("over:new"); seq = 3; at = f
 		3:
 			if f > at + 5 and w.phase == "off" and m.play.day == 1:
 				ok(w.step == "walk" and not w.got("device"), "START OVER: straight down, day 1, an empty screen (%s)" % w.step)

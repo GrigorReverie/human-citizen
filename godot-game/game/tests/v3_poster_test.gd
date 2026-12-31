@@ -44,12 +44,12 @@ func _process(_d):
 				ok(w._poster_wide == (vs.x > vs.y * 1.1), "the picture fits how the phone is held")
 				if not w._poster_wide:
 					ok(r.position.y + V3Welcome.CLEAR * r.size.y >= V3Welcome.title_low(vs, pt) or r.position.y >= -0.5, "the hills are clear of the title")
-				ok(w._hits.map(func(h): return h[1]) == ["go", "help" if w._new else "sure", "settings"], "START, one word beside Settings")
+				ok(w._hits.map(func(h): return h[1]) == (["new", "roam", "help", "settings"] if w._new else ["go", "sure", "settings"]), "the ways in, one word beside Settings")
 				ok(w._hits.all(func(h): return h[0].size.y >= pt * 43.9 and Rect2(Vector2.ZERO, vs).encloses(h[0])), "all big enough for a finger, all on the screen")
 				ok(w._tex == null, "the view from above isn't in memory yet")
 				if opt.has("titleonly"):
 					print("RESULT %d failed" % fails); quit(1 if fails else 0); return true
-				w._tap("go"); at = f; seq = 1
+				w._tap("new" if w._new else "go"); at = f; seq = 1
 		1:
 			if f == at + 6: snap("fade1")
 			if f == at + 13: snap("fade2")
@@ -57,7 +57,7 @@ func _process(_d):
 			if w.phase == "off":
 				ok(w._tex == null and w._poster == null, "in the game: both pictures let go")
 				w.give("device"); m.play.save_now()
-				w.open("sure"); w._tap("over"); at = f; seq = 2
+				w.open("sure"); w._tap("over:new"); at = f; seq = 2
 		2:
 			if w.phase == "loading":
 				over_seen = true

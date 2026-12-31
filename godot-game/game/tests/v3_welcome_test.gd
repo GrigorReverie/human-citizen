@@ -113,7 +113,7 @@ func _process(_d):
 			ok(root.disable_3d, "nothing 3D is drawn under it")
 			var h0: float = main.hour
 			ok(absf(h0 - {"new": 8.2, "back": 22.5, "old": 12.0}[mode]) < 0.01, "the clock stands still at %.2f" % h0)
-			ok(hit("go").x > 0, "START / CONTINUE is there")
+			ok(hit("new").x > 0 and hit("roam").x > 0 if mode == "new" else hit("go").x > 0, "the way in is there")
 			tap(hit("settings")); go(2, 12)
 		2:
 			ok(w.sheet == "settings", "settings opens from the start screen")
@@ -127,7 +127,7 @@ func _process(_d):
 			tap(Vector2(w._vs().x * 0.5, V3Style.pt(30))); go(5, 12)
 		5:
 			ok(w.sheet == "", "a tap outside closes it")
-			tap(hit("go")); go(6)
+			tap(hit("new" if mode == "new" else "go")); go(6)
 		6:
 			if guard in [20, 45, 62, 74, 88]:
 				snap("sweep%d" % guard)
