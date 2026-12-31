@@ -552,7 +552,301 @@ const KITS := [
 ~ {n:saw} brought me a shirt with a pocket torn off. He keeps his hand in that pocket. You know which hand.
 . Mind the pins!
 """},
+	{"key": "well", "sex": "w", "old": true, "at": ["it_well", "it_trough", "it_shelter"], "seen": "She'd have come to me first. Everyone comes to the water first. Try %s.", "for": ["Well keeper"], "pur": ["trade"], "pass": ["Don't drop anything in.", "One cup, or two?", "Yours is already poured."], "text": """
+# {me}
+= The bucket's broken. For you. | It mended itself. Here, drink.
+> [!met] Two cups for you, one for the well. No, you pour it back in. That's how it's done here.
+> [{me}_told=all & !{me}_ack] They're all counting cups now. Out loud. It's very annoying and I'm very proud. !! set {me}_ack 1
+> [{me}_told=dig & !{me}_ack] We're down two metres more. It came up brown, then grey, then you could see your face. !! set {me}_ack 1
+~ Water's heavier in the morning. It is. I've carried it for forty years.
+~ Sand in the cup's good luck. It's not, but there's always sand.
+~ I can tell who's leaving. They fill everything they own, and they whistle.
+^ Thirsty again?
+* Why are there knots in your rope? -> {me}_knots
+* Why pour the first cup back? -> {me}_cup
+< It's an old thing, the cup. People laugh at it until they've been thirsty.
+- [t_{me}_knots & !{me}_told] You have to tell them about the water. -> {me}_tell
+. I'll pour mine back.
+
+# {me}_cup
+> So the well remembers you. My mother said it, and her mother. I think it was to teach children not to take the lot. But I still wouldn't skip it.
+. It's a good rule either way.
+
+# {me}_knots
+> One for every arm's length down to the water. There were eleven when I was a girl. ... You can count them. I'd rather you did it quietly.
+- Fourteen. -> {me}_count
+. I didn't see a thing.
+
+# {me}_count
+> Fourteen. One more every ten years, and then one more in two. I've been wetting the rope higher up, so nobody sees.
+! set {me}_knows 1
+. That's a lot to carry on your own.
+
+# {me}_tell
+> And then what? They pack up. It's a trading post, nobody's born here. They'll go where the water is.
+? survey 3 | Wells just dry up. | Dig, then. | The clay's sloping. Go down on the north side, there's more under it. -> {me}_dry {me}_dig {me}_north
+@ Find the well more water
+- Tell them to drink less. They'd rather count cups than leave. -> {me}_all
+. Not today, then.
+
+# {me}_dry
+> Thank you. I'd wondered what to say at my own funeral.
+! mem -4 You said wells just dry up
+. I'm sorry. I'll think harder.
+
+# {me}_dig
+> Dig where? You can't dig everywhere, it's a dune. You dig a hole and it's somewhere else in the morning.
+! mem 3 You want to help the well
+. I'll look at the ground.
+
+# {me}_north
+> The clay ... It does come up wet on that side. I've stood in it! I thought it was the goats! Get out of my way, I need four people and a very long ladder.
+! set {me}_told dig; mem 17 You found the well more water; town 3; chip {place} is digging, not packing
+. North side. Mind the clay.
+
+# {me}_all
+> Count cups. ... They would, too. {n:carter} would make it a contest. ... Stand next to me when I say it. You don't have to do anything. Just stand there and look like it's normal.
+! set {me}_told all; mem 14 You stood by the well with her; town 2; chip Everybody knows about the well
+. I'm very good at standing.
+
+# {me}_news
+~ {n:guide} filled eleven bottles last night. For a one-day walk. I haven't asked.
+~ The trough was licked dry and there are no animals in. I'm choosing not to think about it.
+. One for the well.
+"""},
+	{"key": "guide", "sex": "m", "at": ["trl_distpost", "it_gate", "it_flagpole", "it_shelter"], "seen": "Not on my road. I look behind me a good deal, I'd have noticed. Did you ask %s?", "for": ["Dune guide"], "pur": ["trade"], "pass": ["Which way's north? Just checking.", "Sun's to your left. Good.", "Ah! You found us. So we're here."], "text": """
+# {me}
+= I don't know the way to where you're going. | Left at the big dune. I remember now.
+> [!met] You came from the south. Did it look like the south to you? I'm only asking.
+> [{me}_star=goat & !{me}_ack] I let her go in front now. She's got a little hat. We haven't been lost since. !! set {me}_ack 1
+> [{me}_star=up & !{me}_ack] I waved at it. Last night, when it came over. You never know who's cleaning a window. !! set {me}_ack 1
+~ Dunes walk, you know. About a hand a day. I've been overtaken.
+~ People ask how far. I say, "Till you stop asking." It's usually about that.
+~ Never follow your own footprints. I did that for nine hours once.
+^ Are you going somewhere, or just standing nicely?
+* How do you find your way out there? -> {me}_way
+* What's the worst you've been lost? -> {me}_lost
+- [t_{me}_way & !{me}_star] About that star of yours. -> {me}_star
+. South's behind me. I think.
+
+# {me}_lost
+> Three days. Eleven people, and a bride. We came over the last dune and there was the wedding. Everybody cheered. They said, "Right on time." I've never told them.
+. Your secret's safe with me.
+
+# {me}_way
+> One star. My grandfather gave it to me. Low in the west, bright, it doesn't blink. "Keep it on your right cheek," he said. I've walked by it for twenty years.
+- And it's always been there? -> {me}_moved
+. That's a good thing to be given.
+
+# {me}_moved
+> ... It was on my left cheek on Tuesday.
+! set {me}_doubt 1
+- Stars don't do that. -> {me}_star
+. Maybe you turned round.
+
+# {me}_star
+> I've been thinking. If it moves, then where have I been taking people? And why did we always get there?
+? wits 3 | You were lucky. | Who walks in front? | It isn't a star. It's a station, going round. And your goat knows the road. -> {me}_luck {me}_front {me}_goat
+@ Work out what the star is
+- It's somebody's window, up there. I've flown past it. -> {me}_up
+. Sleep on it. Facing west.
+
+# {me}_luck
+> For twenty years? With a bride?
+! mem -2 You called the guide lucky
+. It's still a good record.
+
+# {me}_front
+> The goat. The goat goes in front, she likes to. Why?
+! mem 5 You asked who walks in front
+. No reason. Think about it.
+
+# {me}_goat
+> The goat. The goat! She stops when I'm wrong! I thought she was being difficult! Twenty years, I've been guided by ... I owe her an apology. I owe her a hat.
+! set {me}_star goat; mem 16 You told the guide who the guide is; town 2; chip There's a new guide, with horns
+. A small one. With holes.
+
+# {me}_up
+> Somebody's window. ... So all that time I was walking by somebody's kitchen light. ... That's better. That's a lot better than a star. A star doesn't care.
+! set {me}_star up; mem 14 You told him there are people in his star; chip Someone's waving at a station
+. They'd like that, I think.
+
+# {me}_news
+> [!clue:mesa] There's a flat hill over Halden way, on the north rim. If you're ever lost, get on top of it. You'll still be lost, but you'll see all of it. !! clue mesa
+~ The big dune's a hand closer. I've put a stick in. I don't look at the stick.
+~ {n:watch} says there's someone out there flashing a mirror. I said it's the sun. Now I'm not so sure about anything.
+. Mind the big dune.
+"""},
+	{"key": "glass", "sex": "w", "at": ["yd_cooker", "town_crates", "town_pallet", "it_baskets", "door:store"], "seen": "I look at the light, mostly, not at who's in it. Ask %s, not me.", "for": ["Glassblower"], "pur": ["trade"], "pass": ["Hot! That one's hot.", "Elbows in, please.", "You've got the light right behind you. Lovely."], "text": """
+# {me}
+= I'm holding something hot, and I'm looking at you. | It's cooled down. So have I.
+> [!met] Don't touch the green one. Don't touch the red one either, but for a different reason.
+> [{me}_bottle=kept & !{me}_ack] I put it in the window. In the morning it throws a bit of blue on the bed. On the left side. That was his side. !! set {me}_ack 1
+> [{me}_bottle=open & !{me}_ack] It made a sound. When the cork came out. Like somebody about to say something. !! set {me}_ack 1
+~ Everything here was a dune last week. That jug was a dune. I'm not sure about you.
+~ If it breaks, it was going to. If it doesn't, I made it.
+~ Blow like you're trying not to wake someone. That's all there is to it.
+^ Mind the shelf. Yes?
+* There's a cork in that empty bottle. -> {me}_empty
+* How do you make glass out here? -> {me}_make
+- [t_{me}_empty & !{me}_bottle] What will you do with his bottle? -> {me}_what
+. I'll keep my elbows in.
+
+# {me}_make
+> Sand, ash, and being stubborn. The sand's free. It comes in under the door. I sweep up in the evening and sell it in the morning.
+? trade 3 | You should buy better sand. | Charge more. | Write on it where the sand came from. People pay for a place. -> {me}_buy {me}_more {me}_label
+@ Help her sell more glass
+. Best use for a dune I've seen.
+
+# {me}_buy
+> Buy sand. Here. ... Would you like to go outside and look around, and come back in?
+. I heard it as I said it.
+
+# {me}_more
+> I did. For a week. I had a very tidy shelf that week.
+! mem 3 You talked about prices
+. Tidy's something.
+
+# {me}_label
+> "This cup was the big dune, the spring it came through the kitchen." ... Oh, that's good. That's true, too! I could do one for every storm. Here, this is for you. You'd only have to pay for it next week.
+! mem 13 You gave her glass a story; money 45; chip The glass has names now
+. I'll drink to the kitchen.
+
+# {me}_empty
+> It isn't empty. ... My husband blew it, the last winter. He'd no strength for a big one. You close the end while it's still soft, you see. So it's got his breath in. It's still in there.
+! set {me}_his 1; mem 5 You asked about the bottle
+. Then it's the fullest thing here.
+
+# {me}_what
+> A dealer offered me three hundred for it. For the colour. {n:mend} says keep it. {n:well} says let him out, he hated being indoors. I dust round it.
+- Keep it. Put it where the light gets in. -> {me}_keep
+- Open it outside, on a windy day. -> {me}_open
+? heart 4 | Three hundred's a lot. | What would he say? | You already know. You've only been waiting for somebody to stand here. -> {me}_sell {me}_say {me}_know
+@ Help her with the last bottle
+. Dust round it a while longer.
+
+# {me}_sell
+> It is. It's exactly a lot.
+! mem -7 You thought about the money
+. I shouldn't have said that.
+
+# {me}_say
+> He'd say, "Is there any soup?" He wasn't a deep man. He was a warm one.
+! mem 6 You made her think of soup
+. Those are rarer.
+
+# {me}_know
+> ... Yes. I have. I do. Would you hold the door? He'd want to go out with a bit of a bang. The wind's from the west. He liked the west.
+! set {me}_bottle open; mem 17 You held the door for them both; town 2; chip Somebody's gone west, with the wind
+. I'll hold it as long as you like.
+
+# {me}_keep
+> In the window. It's been on the top shelf, in the dark. As if he'd done something wrong. ... Go on, you're taller. Get it down.
+! set {me}_bottle kept; mem 14 You put his bottle in the light; chip There's a blue bottle in a window
+. There. Morning side.
+
+# {me}_open
+> On a windy day. We've plenty. ... I'd have to not cry, or it'd look like I'd dropped it. All right. All right! Now, before I start tidying.
+! set {me}_bottle open; mem 15 You went outside with her and the bottle; chip Somebody's gone west, with the wind
+. I'll stand upwind.
+
+# {me}_news
+~ The sand's gone finer this month. It makes a cleaner green. Something big is moving, further out, to make sand like that.
+~ {n:guide} bought a mirror. He never looks in one. He asked if it would work over his shoulder.
+. Elbows!
+"""},
+	{"key": "watch", "sex": "m", "night": "up", "at": ["bld_tower", "sec_watchtower", "it_flagpole", "cmp_beacon", "it_lanternpost"], "seen": "I've had my eye on that sand all day. Nothing on two legs. %s sees people, I only see distance.", "for": ["Lookout"], "pur": ["trade"], "pass": ["I saw you an hour ago.", "All clear. Except you.", "Two flashes for hello!"], "text": """
+# {me}
+= I didn't see you. I see everybody, and I didn't see you. | There you are. Clear as day.
+> [!met] You came in low, from the south, and you turned your lights off late. I write it all down. It's nice to have somebody to write down.
+> [{me}_who=asked & !{me}_ack] They sent back one word. "Bread?" Bread! I said yes. I said yes eleven times, I couldn't stop. !! set {me}_ack 1
+> [{me}_who=left & !{me}_ack] Four flashes last night, after the usual two. I don't know what four is. I sent four back. !! set {me}_ack 1
+~ Nothing to the north. Very good nothing, today. You can see all of it.
+~ I counted dunes again. There's one more, or I blinked.
+~ They pay me to look for trouble. I've found a hat, twice. The same hat.
+^ Keep your voice down. The horizon's listening.
+* Who are you signalling? -> {me}_mirror
+< See that? No, you wouldn't. There. Two flashes. That's evening, that is.
+* Is it lonely, looking all day? -> {me}_lonely
+- [t_{me}_mirror & !{me}_who] Have you ever asked their name? -> {me}_ask
+. All clear.
+
+# {me}_lonely
+> It's not, if you do it right. You have to look at a thing until it's somebody. That dune's called Aunt. She doesn't say much, but she's always there.
+? nerve 3 | I couldn't do it. | I look at stars like that. | You could come down some evenings. The dunes will keep. -> {me}_could {me}_stars {me}_down
+@ Get him down among people
+. Say hello to Aunt.
+
+# {me}_could
+> No. You fidget. I noticed that from up here.
+. I've got a ship to run.
+
+# {me}_stars
+> Do you? Then you know. It's a big quiet, and you're in it, and it's fine.
+! mem 6 You look at stars the way he looks at sand
+. It's mostly fine.
+
+# {me}_down
+> Come down. And do what? Talk? ... {n:well} does shout "supper" up at me. I always thought it was for somebody else.
+! mem 13 You told the lookout supper was for him; tie {i:well} 5; chip There's one more at supper
+. It was for you.
+
+# {me}_mirror
+> I don't know! Six years. Somebody a long way off, on high ground. Two flashes at dusk. The first time, I thought it was a pot lid. I sent two back, for a joke. They've never missed a night.
+! set {me}_friend 1
+. Not one night, in six years.
+
+# {me}_ask
+> You can't ask a name with a mirror. You can say yes, and no, and "sand's coming". And what if it's only ... what if they're bored? What if it's a pot lid?
+? heart 3 | It might be a pot lid. | Nobody's bored for six years. | Then ask them something you'd want to be asked. Ask them to supper. -> {me}_lid {me}_bored {me}_supper
+@ Get him to write to his friend
+- Don't ask. Some things are good because you don't know. -> {me}_leave
+. Two flashes is a lot, you know.
+
+# {me}_lid
+> ... I'll just finish my shift.
+! mem -4 You said it might be a pot lid
+. That was a poor joke.
+
+# {me}_bored
+> No. No, you'd stop, wouldn't you. In the second year, say. You'd have a cold.
+! mem 6 You believe in his friend with the mirror
+. You'd have at least one cold.
+
+# {me}_supper
+> "Come to supper." That's four words. That's an hour of mirror. ... The sun's right. It's right now! Hold my hat. No, hold the book! No, hold both!
+! set {me}_who asked; mem 16 You got the lookout to ask; town 2; chip Two lookouts are going to have supper
+. I've got the hat. Go!
+
+# {me}_leave
+> That's what I think. I think that every night, and then I think the other thing. ... But you said it out loud, so I'll go with this one. Two flashes. That's plenty.
+! set {me}_who left; mem 11 You left his mystery alone; chip Two flashes, every night at dusk
+. See you at dusk.
+
+# {me}_news
+> [!clue:scour] When the air's clean I can see smoke over by the crashed hauler. Cooking smoke, no lamps. People who don't want to be written down. I wrote them down. !! clue scour
+~ {n:glass} left something shining in a window. It caught my eye at breakfast. I've written "blue".
+~ A dune fell over in the night. They do that. It sounds like someone sitting down.
+. Two flashes!
+"""},
 ]
+
+## how each of them brings up a job, and the haggling over it (V3Story.WORK's form)
+const WORK := {
+	"saw": {"lead": "And I've a job here that I can't do with a blade.", "take": "Good. I'll keep the noise down till you're back.", "yes": "%d. I'll plane a bit off somewhere else.", "no": "No. That's the price. I measured it twice.", "later": "It's cut and stacked. It'll wait."},
+	"hand": {"lead": "And there's a job going. It's not dangerous. I checked. I'm still checking.", "take": "You will? Good. Tie everything down. Then tie it down again.", "yes": "%d! Yes! Fine! I don't like arguing under a load.", "no": "I can't go higher. I don't like higher.", "later": "Of course. No rush. I'll just hold it."},
+	"keep": {"lead": "And I've a card in the window. 'Ship wanted.' It's been there since spring.", "take": "Done! I'll take the card down. I'll miss the card.", "yes": "%d. And you didn't get that from me. You did, but you didn't.", "no": "It's in the book at that. I can't rub the book out.", "later": "I'll leave the card up, then."},
+	"cook": {"lead": "And I'd cook you something decent for a hand with a job.", "take": "Then I'll put a lid on yours. It'll be hot when you're back.", "yes": "%d. There goes the good flour.", "no": "That's all there is in the jar. You can look in the jar.", "later": "It'll simmer."},
+	"forage": {"lead": "And there's something out there my legs won't reach. A ship might.", "take": "Go in low and slow. Everything's asleep out there till nine.", "yes": "%d. And a mushroom. The good twin.", "no": "No. I pay in that or in berries.", "later": "The wood's not going anywhere. Neither am I."},
+	"elder": {"lead": "And there's a job wants doing. I'd do it myself, but I'm busy sitting.", "take": "Off you go, then. I'll still be here. That's the idea.", "yes": "%d. Your mother should've been a trader.", "no": "I was poor before you were born. I'm very good at it.", "later": "Later. Everybody your age says later."},
+	"carter": {"lead": "And there's a job past where my road ends, if you fancy it.", "take": "You're a star. Take the left side slowly. You don't have a left side. Never mind!", "yes": "%d, then, and I'll push home instead of driving.", "no": "That's my fuel money you're looking at. And there's not much to look at.", "later": "I'll drive round it for a bit."},
+	"mend": {"lead": "And I've a job here that's not sewing, for once.", "take": "Good. Button up, it's cold up there.", "yes": "%d. I'll take it out of somebody's hem.", "no": "That's the price. I don't stretch, I'm not elastic.", "later": "I'll pin it here, so I don't sit on it."},
+	"well": {"lead": "And there's a thing to be done, for somebody who's had their two cups.", "take": "Fill your bottles first. I'm not asking.", "yes": "%d. That's a lot of buckets, you know.", "no": "No. I'd rather give you water than promise you money.", "later": "It'll keep. Cool and dark, it keeps."},
+	"guide": {"lead": "And there's a job out there. I'd go, but I'd only find something else.", "take": "Wonderful. Which way is it? No, don't tell me. You tell you.", "yes": "%d. I'd only have lost it.", "no": "I turned my pockets out. That's all sand.", "later": "Later, then. Or earlier. I'm never sure out there."},
+	"glass": {"lead": "And I need somebody with steady hands and a ship.", "take": "Then go, before I start wrapping it in straw and never stop.", "yes": "%d. That's four jugs and a mistake.", "no": "No. I can see right through that one.", "later": "I'll put it on the shelf. Not that shelf."},
+	"watch": {"lead": "And I've seen something that wants doing. I can see it. I can't reach it.", "take": "I'll watch you the whole way. That's not a figure of speech.", "yes": "%d. I've written it down now, so it's true.", "no": "I looked for more. I'm good at looking. There isn't any.", "later": "I'll keep an eye on it."},
+}
+
 
 ## the kits a place of this kind deals out, best fitting first: its own trade's, then anybody's
 static func deal(pur: String, n: int, used: Array) -> Array:

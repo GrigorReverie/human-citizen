@@ -1369,6 +1369,9 @@ def main():
         print(c["name"], "edge", c["edge"], flush=True)
 
 
+GAIN = {"dune": .80}      # white plaster burns out in this game's midday sun
+
+
 def pack(cells_dir, out):
     """python3 layers.py <cells dir> --pack <game>/pixel/town: one atlas per style (loaded only where it is used) and looks.json"""
     os.makedirs(os.path.join(out, "top"), exist_ok=True)
@@ -1385,6 +1388,8 @@ def pack(cells_dir, out):
         H = max(y + c["col"].shape[0] for c, (x, y) in ((c, pos[c["name"]]) for c in cells))
         H = -(-H // 4) * 4
         col, nh = T._atlas_bleed()(col[:H], nh[:H])
+        g = GAIN.get(style, 1.0)
+        col[..., :3] = np.clip(col[..., :3] * g + .5, 0, 255).astype(np.uint8)
         at = "look_" + style
         Image.fromarray(col).save(os.path.join(out, at + "_col.png"), optimize=True)
         Image.fromarray(nh).save(os.path.join(out, at + "_nh.png"), optimize=True)

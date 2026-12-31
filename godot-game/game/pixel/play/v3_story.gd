@@ -280,6 +280,8 @@ func job_rows(pr: Dictionary, mute := false) -> Array:
 
 
 func _deal_words(id: String) -> Dictionary:
+	if PlaceFolk.person(id).has("kit"):
+		return TalkKits.WORK.get(PlaceFolk.person(id)["kit"]["key"], JobBook.DEAL)
 	return V3FolkMore.WORK.get(id, JobBook.DEAL)
 
 

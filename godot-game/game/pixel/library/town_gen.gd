@@ -34,6 +34,10 @@ const FIT := {
 		"barracks": ["bld_long"], "conthome": ["bld_round", "town_conthome"], "hall": ["bld_long", "bld_ell"], "mess": ["bld_ell", "town_cantina"],
 		"sheriff": ["bld_tower", "town_hab"], "school": ["bld_long", "town_hab"], "med": ["bld_ell", "bld_round"], "tower": ["bld_tower"],
 	},
+	"looks_dune": {
+		"store": ["town_store", "bld_tower"], "genstore": ["bld_step", "town_store"], "hab": ["bld_round", "bld_step", "town_hab"], "house": ["bld_round", "bld_step"], "cabin": ["bld_round"],
+		"bunk": ["bld_long", "bld_step"], "shop": ["bld_tower", "town_garage"], "tent": ["cmp_tent"], "conthome": ["town_conthome", "bld_round"],
+	},
 }
 ## things made of several items: [item, x, z, flip] round the middle of their ground
 const SETS := {
@@ -77,6 +81,7 @@ const DRESS := {
 const EDGE := {
 	"forest": [["wd_stump", 3.0], ["fern", 3.0], ["mossy_log", 1.0], ["berry_bush", 1.5], ["shelf_stump", 1.2], ["mossy_boulder", 1.0], ["moss_mound", 1.4], ["tall_grass_a", 2.0], ["root_patch", 0.8], ["gravel_patch", 0.8]],
 	"desert": [["boulder_a", 1.0], ["sage_bush", 2.0], ["dry_grass", 3.0], ["yucca", 0.8], ["slab_low", 0.7], ["dsr_agave", 0.6], ["tumbleweed", 0.6]],
+	"dune": [["dry_grass", 4.0], ["tumbleweed", 0.8], ["dead_shrub", 0.8], ["nat_saltbush", 1.0], ["gnd_pebbles", 0.6], ["nat_bones", 0.15], ["slab_low", 0.4]],
 	"salt": [["gnd_salt", 3.0], ["sf_ridges", 1.0], ["dead_shrub", 0.6]],
 }
 
@@ -112,6 +117,7 @@ static func _make(spec: Dictionary, p: PixelPieces) -> Dictionary:
 	var look: String = spec.get("look", "")
 	if look != "":
 		fit.merge(FIT["looks"], true)
+		fit.merge(FIT.get("looks_" + look, {}), true)
 	var used := {}
 	var ctx := {"p": p, "boxes": [], "out": [], "look": look}
 	# the street stays free, and so does the way from every door out to it
@@ -135,7 +141,8 @@ static func _make(spec: Dictionary, p: PixelPieces) -> Dictionary:
 		if ids.is_empty():
 			continue
 		# the least used of what fits here, so no two neighbours are twins
-		ids = ids.map(func(q): return q + "+" + look if q.begins_with("bld_") else q).filter(func(q): return p.has(q) and _free(ctx, _box(p, q, c)))
+		ids = ids.map(func(q): return q + "+" + look if q.begins_with("bld_") else q).filter(func(q): return p.has(q) and _free(ctx, _box(p, q, c)) \
+				and (look == "" or p.piece(q)["kind"] != "building" or q.begins_with("bld_") or p.has(q + "+" + look) or p.piece(q)["footprint_m"][0] < 8.0))      # no house here without the place's own make
 		if ids.is_empty():
 			continue
 		ids.sort_custom(func(a, b): return used.get(a, 0) * 10 + hash(a) % 7 < used.get(b, 0) * 10 + hash(b) % 7)

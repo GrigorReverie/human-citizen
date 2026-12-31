@@ -31,7 +31,13 @@ func _process(_d) -> bool:
 		met = true
 		for id in ids:
 			_check(id)
+			if id != ids[0]:                         # he is at the first one; the others' people are called up for the look
+				main.folk.groups[id] = {"c": WideMap.PLACES[id]["at"], "awake": true, "left": []}
+				for e in PlaceFolk.world()[id]:
+					main.folk.arrive(e)
 			_folk(id)
+			if id != ids[0]:
+				main.folk.leave(id)
 		_jobs(ids[0])
 		main.hour = 22.5                         # and then it is night
 		main.play.people.by_id[main.play.people.people[-1]["id"]]["met"] = true

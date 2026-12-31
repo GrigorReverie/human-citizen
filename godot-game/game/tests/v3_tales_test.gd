@@ -97,7 +97,7 @@ func scripts() -> void:
 			lines[l] = t
 	for p in main.play.people.people:
 		if p.has("pass"):
-			for l in p["pass"] + [p["seen"]]:
+			for l in p["pass"] + [p["seen"]] + TalkKits.WORK[PlaceFolk.person(p["id"])["kit"]["key"]].values():
 				if lines.has(l):
 					ok(false, "%s's greeting is someone's line: %s" % [p["id"], l])
 				lines[l] = p["id"]
