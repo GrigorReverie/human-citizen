@@ -5,6 +5,8 @@ const SHOTS := {      # opts, storey, spot (street: x, y; house: x, z)
 	"street": [{"zoom": "50"}, "", Vector2(-9.5, 0)], "close": [{"zoom": "24"}, "", Vector2(-12.7, 1.0)], "east": [{"zoom": "34"}, "", Vector2(20, 0)], "west": [{"zoom": "34"}, "", Vector2(-25, 0)],
 	"night": [{"zoom": "36", "t": "21.5"}, "", Vector2(-9.5, 0)], "noon": [{"zoom": "36", "t": "12"}, "", Vector2(2, 0)],
 	"bar": [{"zoom": "30"}, "0", Vector2(-2.0, 1.4)], "clinic": [{"zoom": "30"}, "1", Vector2(-0.3, 1.0)], "rooms": [{"zoom": "30"}, "2", Vector2(-0.2, -3.4)], "cellar": [{"zoom": "30"}, "c", Vector2(-1.0, 1.2)],
+	"in14": [{"zoom": "14"}, "", Vector2(-12.7, 1.0)], "in20": [{"zoom": "20"}, "", Vector2(-12.7, 1.0)], "in14_bar": [{"zoom": "17"}, "0", Vector2(-2.0, 1.4)], "out70": [{"zoom": "70"}, "", Vector2(-9.5, 0)],
+	"gap": [{"zoom": "50"}, "", Vector2(24.4, 9.0)], "gap26": [{"zoom": "26"}, "", Vector2(24.4, 9.0)], "gap2": [{"zoom": "34"}, "", Vector2(-7, -18.6)],
 	"phone": [{"zoom": "26", "hud": "1"}, "0", Vector2(-1.0, 1.0)], "phone_street": [{"zoom": "26", "hud": "1"}, "", Vector2(-14, 0)]}
 var out := "/tmp/cs"
 var names: Array = SHOTS.keys()

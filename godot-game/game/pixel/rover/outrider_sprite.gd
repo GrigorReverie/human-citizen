@@ -54,6 +54,7 @@ var turret := 0.0                   # world heading of the gun
 var tool := "gun"
 var kick := 0.0
 var lamps := 0.0
+var hold := 0.0                     # 1 on a ship's ramp .. 2 in her hold: she belongs to the room he sees when the roof is off, instead of giving way to it
 var paint := "factory"
 var _pk := [0.0, Color.WHITE, Color.WHITE]          # the paint on her now: how much, panels, details
 var _ptw: Tween
@@ -215,6 +216,7 @@ func pose() -> void:
 	body_xf = Transform3D(bb, at + Vector3(0, rd.x + bob, 0))
 	_mat.set_shader_parameter("rig_at", at)
 	_mat.set_shader_parameter("lamp_k", lamps)
+	_mat.set_shader_parameter("in_room", hold)
 	if _gmat:
 		_gmat.set_shader_parameter("rig_at", at)
 	# the body

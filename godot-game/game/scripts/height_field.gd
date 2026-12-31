@@ -132,7 +132,28 @@ func _build_mask() -> void:
 	hr.size = Vector2(px, px)
 	hr.stretch_mode = TextureRect.STRETCH_SCALE
 	hold_vp.add_child(hr)
+	_hold_rect = hr
 	RenderingServer.global_shader_parameter_set("hf_mask_prev", hold_vp.get_texture())
+
+
+## a street of tall houses: the still picture also keeps how high the shade stands on a wall at every spot (shadow_mask),
+## measured from y0. 12-31: the walls' own marching was the dearest thing on the city street, and left rows of dots
+func walls(y0: float) -> void:
+	for vp in [mask_vp, soft_vp, hold_vp]:
+		vp.transparent_bg = true               # four channels
+	for m in [_slab.material, (soft_vp.get_child(soft_vp.get_child_count() - 1) as ColorRect).material]:
+		(m as ShaderMaterial).set_shader_parameter("walls_on", 1.0)
+	(_slab.material as ShaderMaterial).set_shader_parameter("wall_y0", y0)
+	var raw := Shader.new()
+	raw.code = "shader_type canvas_item;\nrender_mode blend_disabled;\nvoid fragment() {\n\tCOLOR = texture(TEXTURE, UV);\n}\n"
+	_hold_rect.material = ShaderMaterial.new()
+	(_hold_rect.material as ShaderMaterial).shader = raw
+	_mask_ok = false
+	_mask_wait = 2
+	_sun_only = false
+
+
+var _hold_rect: TextureRect
 
 
 func _small_vp(sh: Shader) -> SubViewport:

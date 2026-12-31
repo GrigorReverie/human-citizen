@@ -230,10 +230,18 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 	var b := Basis(Vector3(w, 0, 0), Vector3(0, hp, 0), Vector3(0, 0, (-1.0 if flip else 1.0) * (1.0 + front)))
 	var custom := Color(float(r[0]) / sz[0], float(r[1]) / sz[1], float(r[2]) / sz[0], float(r[3]) / sz[1])
 	var hgt: float = float(d["height_m"]) * k
-	if d["kind"] == "layer":
+	if d["kind"] == "layer" and not d.has("lay"):
 		o += TO_CAM * 0.3                  # a look lies on its building: a step nearer the eye (the picture does not move)
 	var sw: float = -float(BEND[id]) if BEND.has(id) else float(d["sway"])
-	var colr := Color(sw * sway_k, randf(), anchor, clampf(hgt / 64.0, 0.0, 1.0))
+	var swing := randf()
+	if front > 0.0 and d.has("footprint_m"):
+		swing = float(d["footprint_m"][0]) / (float(d["footprint_m"][0]) + float(d["footprint_m"][1]))      # (buildings do not sway: how wide against how deep)
+	var colr := Color(sw * sway_k, swing, anchor, clampf(hgt / 64.0, 0.0, 1.0))
+	# a ship's moving parts sort with her picture ("hull") or lie on the ground before her ("ground", a ramp to walk on)
+	if d.has("lay"):
+		var hd: Dictionary = lib["pieces"][d["lay_on"]]
+		mats[at].set_shader_parameter("hull", Vector2(1.0 - float(hd["anchor"][1]) / float(hd["rect"][3]), float(hd["anchor"][1]) * mpp))
+		colr.g = 3.0 if d["lay"] == "ground" else 2.0
 	var ak := at
 	if _split > 0.0:
 		ak = "%s|%d,%d" % [at, floori(p.x / _split), floori(p.z / _split)]
@@ -506,14 +514,18 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 ## and let go. They come back one at a time once he turns for the mouth, before he can see out.
 const DEEP_KEEP := ["cave", "walkin", "camp"]      # chunks that may stand in the cave (by the start of their key)
 var deep := false
+## 12-31 the city street close up: walls all round, nothing of the desert in view. Its pictures (34 MB) make room for the
+## street's fine ones (CityStreet._fine_tick), and come back the same way as he zooms out or walks for the edge
+const STREET_KEEP := ["city", "walkin", "camp"]
+var street := false
 var away := {}                       # atlas -> true while it is put away
 
 func _put_away(near_atlas: Dictionary) -> void:
-	if deep:
+	if deep or street:
 		_back.clear()
 		var stay := {}
 		for k in chunks:
-			if DEEP_KEEP.any(func(s): return String(str(k)).begins_with(s)) and str(k) != "cave_out" and not lib["pieces"].has(str(k).trim_prefix("cave_")):
+			if (DEEP_KEEP if deep else STREET_KEEP).any(func(s): return String(str(k)).begins_with(s)) and str(k) != "cave_out" and not lib["pieces"].has(str(k).trim_prefix("cave_")):
 				for c in chunks[k].get_children():
 					if c.has_meta("real_atlas"):
 						stay[c.get_meta("real_atlas")] = true
