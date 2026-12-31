@@ -36,6 +36,9 @@ var places := [
 	{"id": "wreck", "name": "Crashed hauler", "at": ValleyMap.WRECK, "icon": "wreck", "known": false},
 	{"id": "clearing", "name": "Forest clearing", "at": ValleyMap.CLEARING, "icon": "tree", "known": false},
 ]
+var globe: V3Globe                  # the whole planet, zoomed out past the flat map (null = this world has none)
+var on_globe := false
+var _drag_ms := 0
 var _scan_t := -10.0
 var _scan_at := Vector2.ZERO
 var _scan_r := V3World.SCAN_R
@@ -70,6 +73,9 @@ func setup() -> void:
 	_mat.set_shader_parameter("wide_on", 1.0 if main.ground.wide_on else 0.0)
 	_map.material = _mat
 	add_child(_map)
+	if main.ground.planet != null:
+		globe = V3Globe.new(main.ground.planet)
+		add_child(globe.rect)
 	_front = Control.new()
 	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_front.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -261,8 +267,12 @@ func _process(delta: float) -> void:
 	if follow:
 		centre = _you()
 	var on_map := tab == "map"
-	_map.visible = on_map
-	if on_map:
+	_map.visible = on_map and not on_globe
+	if globe != null:
+		globe.show(on_map and on_globe)
+		if on_map and on_globe:
+			globe.step(delta, _map_rect(), _you(), _map_px(), not _drag.is_empty())
+	if on_map and not on_globe:
 		var mr := _map_rect()
 		_map.position = mr.position
 		_map.size = mr.size
@@ -271,14 +281,48 @@ func _process(delta: float) -> void:
 		_mat.set_shader_parameter("view", v)
 		_mat.set_shader_parameter("axes", Vector4(ValleyMap.EAST.x, ValleyMap.EAST.y, ValleyMap.NORTH.x, ValleyMap.NORTH.y))
 		_mat.set_shader_parameter("size_px", mr.size)
-		var px := maxf(1.0, round(V3Style.pt(1.5) * V3Style.phys)) / maxf(V3Style.phys, 0.001)
-		_mat.set_shader_parameter("px", px)
+		_mat.set_shader_parameter("px", _map_px())
 		if main.get("land") != null:
 			var lr: Rect2 = main.land.rect
 			_mat.set_shader_parameter("charted", Vector4(lr.position.x, lr.position.y, lr.size.x, lr.size.y))
 		_mat.set_shader_parameter("m_per_px", span / maxf(mr.size.x, 1.0))
 	_front.queue_redraw()
 	queue_redraw()
+
+
+## one map pixel in game px
+func _map_px() -> float:
+	return maxf(1.0, round(V3Style.pt(1.5) * V3Style.phys)) / maxf(V3Style.phys, 0.001)
+
+
+## closer (k > 1) or further out; past the flat map's end lies the globe, and near enough to it the flat map again
+func _zoom(k: float) -> void:
+	if on_globe:
+		globe.zoom = maxf(1.0, globe.zoom * k)
+		if globe.zoom > V3Globe.NEAR:
+			_to_flat()
+		return
+	var want := span / k
+	if globe != null and want > _span_max() * 1.02:
+		_to_globe()
+		return
+	span = clampf(want, 150.0, _span_max())
+
+
+func _to_globe() -> void:
+	on_globe = true
+	globe.at = globe.planet.lat_lon(centre.x, centre.y)
+	globe.zoom = 1.0
+	globe.follow = follow
+	globe.spin = Vector2.ZERO
+
+
+func _to_flat() -> void:
+	on_globe = false
+	span = _span_max()
+	follow = globe.follow
+	if not follow:
+		centre = globe.planet.here_of(globe.at, _you())
 
 
 func _you() -> Vector2:
@@ -379,7 +423,10 @@ func touch_down(i: int, p: Vector2) -> void:
 		_drag[i] = p
 		if _drag.size() == 2:
 			var ks := _drag.keys()
-			_pinch = {"d": (_drag[ks[0]] as Vector2).distance_to(_drag[ks[1]]), "span": span}
+			_pinch = {"d": (_drag[ks[0]] as Vector2).distance_to(_drag[ks[1]])}
+		if globe != null:
+			globe.spin = Vector2.ZERO
+			_drag_ms = Time.get_ticks_msec()
 
 
 func touch_move(i: int, p: Vector2) -> void:
@@ -400,10 +447,16 @@ func touch_move(i: int, p: Vector2) -> void:
 		_drag[i] = p
 		var ks := _drag.keys()
 		var d := (_drag[ks[0]] as Vector2).distance_to(_drag[ks[1]])
-		span = clampf(_pinch["span"] * _pinch["d"] / maxf(d, 1.0), 150.0, _span_max())
+		_zoom(d / maxf(_pinch["d"], 1.0))
+		_pinch["d"] = maxf(d, 1.0)
 		return
 	var last: Vector2 = _drag[i]
-	if p.distance_to(_tap_ok.get(i, p)) > V3Style.pt(10) or not _tap_ok.has(i):
+	if on_globe:
+		if not _tap_ok.has(i):
+			var ms := Time.get_ticks_msec()
+			globe.drag(p - last, (ms - _drag_ms) / 1000.0)
+			_drag_ms = ms
+	elif p.distance_to(_tap_ok.get(i, p)) > V3Style.pt(10) or not _tap_ok.has(i):
 		follow = false
 		centre -= (p - last) * span / maxf(mr.size.x, 1.0)
 	_drag[i] = p
@@ -441,11 +494,18 @@ func touch_up(i: int, p: Vector2) -> void:
 			if true:
 				match String(b[0]):
 					"plus":
-						span = clampf(span / 1.6, 150.0, _span_max())
+						_zoom(1.6)
 					"minus":
-						span = clampf(span * 1.6, 150.0, _span_max())
+						_zoom(1.0 / 1.6)
+					"globe":
+						if on_globe:
+							_to_flat()
+						else:
+							_to_globe()
 					"centre":
 						follow = true
+						if globe != null:
+							globe.follow = true
 					"clear":
 						_set_waypoint(null, "")
 				return
@@ -461,13 +521,15 @@ func touch_up(i: int, p: Vector2) -> void:
 
 func wheel(p: Vector2, dir: float) -> bool:
 	if tab == "map" and _map_rect().has_point(p):
-		span = clampf(span / (1.2 if dir > 0.0 else 1.0 / 1.2), 150.0, _span_max())
+		_zoom(1.2 if dir > 0.0 else 1.0 / 1.2)
 		return true
 	return false
 
 
 ## how far the map zooms out: a little past the charted land (YOU > Map size)
 func _span_max() -> float:
+	if globe != null:
+		return 60000.0
 	return maxf(3200.0, main.land.rect.size.x * 1.15) if main.get("land") != null else 3200.0
 
 
@@ -488,6 +550,9 @@ func _map_tap(p: Vector2) -> void:
 	if not signal_ok():
 		hud.toast(V3Cave.NO_SIGNAL)
 		return
+	if on_globe:
+		_globe_tap(p)
+		return
 	# a known place near the tap takes the waypoint (Guide me); otherwise the spot itself
 	for pl in _places():
 		if pl["known"] and _w2m(pl["at"]).distance_to(p) < V3Style.pt(20):
@@ -506,6 +571,25 @@ func _map_tap(p: Vector2) -> void:
 	hud.toast("Waypoint set, " + waypoint_line())
 
 
+func _globe_tap(p: Vector2) -> void:
+	var pl := globe.planet
+	if waypoint != null:
+		var wp = globe.on_sheet(pl.lat_lon(waypoint.x, waypoint.y))
+		if wp != null and (wp as Vector2).distance_to(p) < V3Style.pt(16):
+			_set_waypoint(null, "")
+			return
+	var ll = globe.under(p)
+	if ll == null:
+		return
+	var home := pl.home_at()
+	var hp = globe.on_sheet(pl.lat_lon(home.x, home.y))
+	if hp != null and (hp as Vector2).distance_to(p) < V3Style.pt(18):
+		_set_waypoint(home + Vector2(108, -30), "Halden Flats")
+	else:
+		_set_waypoint(pl.here_of(ll, _you()), globe.land_name(ll))
+	hud.toast("Waypoint: %s, %s" % [waypoint_name, waypoint_line()])
+
+
 func _set_waypoint(at, nm: String) -> void:
 	waypoint = at
 	waypoint_name = nm
@@ -522,8 +606,10 @@ func _map_buttons() -> Array:
 	var out := [["plus", Rect2(Vector2(x, mr.position.y + V3Style.pt(46)), Vector2(s, s))],
 		["minus", Rect2(Vector2(x, mr.position.y + V3Style.pt(46) + s + V3Style.pt(6)), Vector2(s, s))],
 		["centre", Rect2(Vector2(x, mr.position.y + V3Style.pt(46) + (s + V3Style.pt(6)) * 2), Vector2(s, s))]]
+	if globe != null:
+		out.append(["globe", Rect2(Vector2(x, mr.position.y + V3Style.pt(46) + (s + V3Style.pt(6)) * 3), Vector2(s, s))])
 	if waypoint != null:
-		out.append(["clear", Rect2(Vector2(x, mr.position.y + V3Style.pt(46) + (s + V3Style.pt(6)) * 3), Vector2(s, s))])
+		out.append(["clear", Rect2(Vector2(x, mr.position.y + V3Style.pt(46) + (s + V3Style.pt(6)) * out.size()), Vector2(s, s))])
 	return out
 
 
@@ -644,7 +730,7 @@ func _easy_way(a: Vector2, b: Vector2) -> Array:
 	_way_key = key
 	_way = [a, b]
 	var g = main.get("ground")
-	if g == null or a.distance_to(b) < 12.0:
+	if g == null or a.distance_to(b) < 12.0 or a.distance_to(b) > 12000.0:       # (that far he flies)
 		return _way
 	var dist := a.distance_to(b)
 	var cell := clampf(dist / 22.0, 4.0, 40.0)
@@ -704,6 +790,10 @@ func _easy_way(a: Vector2, b: Vector2) -> Array:
 func _draw_map(c: Control) -> void:
 	var mr := _map_rect()
 	c.draw_style_box(V3Style.box(Color(0, 0, 0, 0), V3Style.a(V3Style.HAIRLINE, 0.8), 4), mr)
+	if on_globe:
+		_draw_globe(c, mr)
+		_draw_map_top(c, mr)
+		return
 	# the scan ring growing out from where he pinged
 	var st: float = hud._t - _scan_t
 	if st < 1.6:
@@ -876,19 +966,7 @@ func _draw_map(c: Control) -> void:
 		if mr.has_point(wp):
 			_diamond(c, wp, V3Style.pt(8), V3Style.AMBER, false)
 			c.draw_circle(wp, V3Style.pt(1.8), V3Style.AMBER)
-	# you: an amber arrow along your facing (the ship's nose in flight)
-	var f: Vector2 = main.captain.facing if main.flight.phase == "ground" else Vector2(cos(main.core.h), -sin(main.core.h)) if main.core else Vector2(0, -1)
-	if f.length() < 0.01:
-		f = Vector2(0, 1)
-	f = f.normalized()
-	f = Vector2(f.dot(ValleyMap.EAST), -f.dot(ValleyMap.NORTH))        # world facing -> the map (north up)
-	var side := Vector2(-f.y, f.x)
-	var L := V3Style.pt(9)
-	var tri := PackedVector2Array([you + f * L, you - f * L * 0.6 + side * L * 0.7, you - f * L * 0.25, you - f * L * 0.6 - side * L * 0.7])
-	c.draw_colored_polygon(tri, V3Style.AMBER)
-	var tri2 := tri.duplicate()
-	tri2.append(tri[0])
-	c.draw_polyline(tri2, V3Style.SMOKE, maxf(1.0, V3Style.pt(1)))
+	_you_mark(c, you)
 	# compass + scale bar (as on the sheet)
 	# full compass (design system 12-24): a ring, N E S W, a pointer to north
 	var cp := Vector2(mr.end.x - V3Style.pt(84), mr.position.y + V3Style.pt(34))
@@ -907,7 +985,7 @@ func _draw_map(c: Control) -> void:
 	var m_per := span / mr.size.x
 	var want := V3Style.pt(70) * m_per
 	var nice := 50.0
-	for v in [50.0, 100.0, 200.0, 250.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0]:
+	for v in [50.0, 100.0, 200.0, 250.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0]:
 		if v <= want:
 			nice = v
 	var bw := nice / m_per
@@ -918,6 +996,79 @@ func _draw_map(c: Control) -> void:
 	c.draw_line(Vector2(bx + bw, by - V3Style.pt(4)), Vector2(bx + bw, by + V3Style.pt(1)), V3Style.TEXT, maxf(1.0, V3Style.pt(1.4)))
 	var lbl := ("%.1f km" % (nice / 1000.0)) if nice >= 1000.0 else ("%d m" % int(nice))
 	V3Style.text(c, Vector2(bx, by - V3Style.pt(6)), lbl, 10, V3Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER, bw, 500)
+	_draw_map_top(c, mr)
+
+
+func _you_mark(c: Control, you: Vector2) -> void:
+	# you: an amber arrow along your facing (the ship's nose in flight)
+	var f: Vector2 = main.captain.facing if main.flight.phase == "ground" else Vector2(cos(main.core.h), -sin(main.core.h)) if main.core else Vector2(0, -1)
+	if f.length() < 0.01:
+		f = Vector2(0, 1)
+	f = f.normalized()
+	f = Vector2(f.dot(ValleyMap.EAST), -f.dot(ValleyMap.NORTH))        # world facing -> the map (north up)
+	var side := Vector2(-f.y, f.x)
+	var L := V3Style.pt(9)
+	var tri := PackedVector2Array([you + f * L, you - f * L * 0.6 + side * L * 0.7, you - f * L * 0.25, you - f * L * 0.6 - side * L * 0.7])
+	c.draw_colored_polygon(tri, V3Style.AMBER)
+	var tri2 := tri.duplicate()
+	tri2.append(tri[0])
+	c.draw_polyline(tri2, V3Style.SMOKE, maxf(1.0, V3Style.pt(1)))
+
+
+## a pin with a dark edge, and its name beside it
+func _pin(c: Control, p: Vector2, icon: String, nm: String, col: Color) -> void:
+	var e1 := maxf(1.0, V3Style.pt(1))
+	var ed := [Vector2(e1, 0), Vector2(-e1, 0), Vector2(0, e1), Vector2(0, -e1)]
+	for o in ed:
+		V3Style.icon(c, icon, p + o, 14, V3Style.a(V3Style.SMOKE, 0.9))
+	V3Style.icon(c, icon, p, 14, col)
+	var at := p + Vector2(V3Style.pt(12), V3Style.pt(4))
+	var nw := V3Style.caps_width(nm, 12, 600)
+	if at.x + nw > _map_rect().end.x - V3Style.pt(48):
+		at.x = p.x - V3Style.pt(12) - nw
+	for o in ed:
+		V3Style.caps(c, at + o, nm, 12, V3Style.a(V3Style.SMOKE, 0.9), HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+	V3Style.caps(c, at, nm, 12, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+
+
+func _draw_globe(c: Control, mr: Rect2) -> void:
+	var pl := globe.planet
+	var home := pl.home_at()
+	var hl := pl.lat_lon(home.x, home.y)
+	var you := _you()
+	var yl := pl.lat_lon(you.x, you.y)
+	var hp = globe.on_sheet(hl)
+	if hp != null:
+		_pin(c, hp, "town", "Halden", V3Style.TEXT)
+	if main._parked:
+		var sp = globe.on_sheet(pl.lat_lon(main._ship_at.x, main._ship_at.z))
+		if sp != null and (hp == null or (sp as Vector2).distance_to(hp) > V3Style.pt(16)):
+			V3Style.icon(c, "ship", sp, 14, V3Style.TEAL)
+	var yp = globe.on_sheet(yl)
+	if waypoint != null:
+		# the way there in dots, over the ball
+		for i in range(1, 40):
+			var q := you.lerp(waypoint, i / 40.0)
+			var d = globe.on_sheet(pl.lat_lon(q.x, q.y))
+			if d != null:
+				c.draw_rect(Rect2(d - Vector2.ONE * V3Style.pt(0.9), Vector2.ONE * V3Style.pt(1.8)), V3Style.a(V3Style.AMBER, 0.85))
+		var wp = globe.on_sheet(pl.lat_lon(waypoint.x, waypoint.y))
+		if wp != null:
+			_diamond(c, wp, V3Style.pt(8), V3Style.AMBER, false)
+			c.draw_circle(wp, V3Style.pt(1.8), V3Style.AMBER)
+	if yp != null:
+		_you_mark(c, yp)
+	# what lies in the middle, how far from home
+	var mid := globe.at if not globe.follow else yl
+	var far := V3Globe.km(mid, hl)
+	var line := globe.land_name(mid) if far > 12.0 else "Halden Flats"
+	var sub := "%d km from Halden" % int(far) if far > 12.0 else "Home"
+	V3Style.caps(c, Vector2(mr.position.x + V3Style.pt(10), mr.end.y - V3Style.pt(22)), line, 11, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+	V3Style.text(c, Vector2(mr.position.x + V3Style.pt(10), mr.end.y - V3Style.pt(9)), sub, 10, V3Style.DIM_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+
+
+## no signal, the buttons and the waypoint's chip: the same on the flat map and the globe
+func _draw_map_top(c: Control, mr: Rect2) -> void:
 	# under rock: no fix, no map (Grigor: no cave map); the last picture greys out
 	if not signal_ok():
 		c.draw_rect(mr, Color(0.06, 0.065, 0.075, 0.82))
@@ -928,8 +1079,8 @@ func _draw_map(c: Control) -> void:
 	for b in _map_buttons():
 		var r: Rect2 = b[1]
 		c.draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.88), V3Style.a(V3Style.HAIRLINE, 0.95), 6), r)
-		var ic: String = {"plus": "plus", "minus": "minus", "centre": "centre", "clear": "close"}[b[0]]
-		V3Style.icon(c, ic, r.get_center(), 13, V3Style.AMBER if (b[0] == "centre" and follow) else V3Style.TEXT)
+		var ic: String = {"plus": "plus", "minus": "minus", "centre": "centre", "clear": "close", "globe": "map" if on_globe else "globe"}[b[0]]
+		V3Style.icon(c, ic, r.get_center(), 13, V3Style.AMBER if (b[0] == "centre" and (globe.follow if on_globe else follow)) else V3Style.TEXT)
 	# top-left chip: what the waypoint is
 	if waypoint != null:
 		var t := (waypoint_name + "  " if waypoint_name != "" else "") + waypoint_line()
@@ -939,7 +1090,7 @@ func _draw_map(c: Control) -> void:
 		_diamond(c, r2.position + Vector2(V3Style.pt(12), r2.size.y * 0.5), V3Style.pt(4.5), V3Style.AMBER)
 		V3Style.caps(c, r2.position + Vector2(V3Style.pt(22), r2.size.y * 0.5 + V3Style.pt(3.5)), t, 8.5, V3Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 	else:
-		V3Style.caps(c, mr.position + Vector2(V3Style.pt(10), V3Style.pt(18)), "Tap the map to set a waypoint", 7.5, V3Style.a(V3Style.TEXT, 0.7))
+		V3Style.caps(c, mr.position + Vector2(V3Style.pt(10), V3Style.pt(18)), "Drag to spin, tap to set a waypoint" if on_globe else "Tap the map to set a waypoint", 7.5, V3Style.a(V3Style.TEXT, 0.7))
 
 
 ## a list row as on the sheet: icon, caps label, value, chevron (rows scrolled out of the body are skipped)

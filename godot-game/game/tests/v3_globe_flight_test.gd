@@ -21,6 +21,7 @@ func _initialize() -> void:
 		elif kv.size() == 2:
 			o[kv[0]] = kv[1]
 	if part == "land":
+		o["falt"] = "90"
 		o["go"] = o.get("go", "snow")
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
 	main.set_meta("opts", o)
@@ -112,6 +113,44 @@ func _land() -> bool:
 		ok(main._parked, "landed in %s after %.0f s" % [main.place_name(), (f - t0) / 30.0])
 		ok(absf(main._ship_at.y - main.ground.height_at(main._ship_at.x, main._ship_at.z)) < 1.5, "she stands on the ground there")
 		return done()
+	return false
+# ---- a tap on the globe, and Ines flies there
+func _pilot() -> bool:
+	var c = main.core
+	var pl: Planet = main.ground.planet
+	if step == 0:
+		var dv = main.hud.device
+		dv.open("map")
+		dv.open_t = 1.0
+		step = 1
+		t0 = f
+	if step == 1 and f == t0 + 3:
+		main.hud.device._to_globe()
+	if step == 1 and f == t0 + 6:
+		var dv = main.hud.device
+		var want: Vector2 = pl.heart("canyon")
+		var spot = dv.globe.on_sheet(want)
+		dv.globe.zoom = 2.0
+		dv.globe.step(0.03, dv._map_rect(), c.pos, 2.0, true)
+		spot = dv.globe.on_sheet(want)
+		dv._map_tap(spot)
+		var got: Vector2 = pl.lat_lon(dv.waypoint.x, dv.waypoint.y)
+		ok(got.distance_to(want) < 0.6, "tap on the globe marks that very place (%s, %s): %s" % [want, got, dv.waypoint_line()])
+		last["d"] = c.pos.distance_to(main.play.world.waypoint)
+		dv.close()
+		main.pilot_on()
+		step = 2
+		t0 = f
+		last["hi"] = 0.0
+	if step == 2:
+		last["hi"] = maxf(last["hi"], main.flight.alt)
+		last["low"] = minf(last.get("low", 1e9), main.flight.alt) if f - t0 > 300 else 1e9
+		if (f - t0) % 900 == 0:
+			print("  over %s alt %.0f, %.0f m/s, %.1f km to go, %s" % [main.place_name(), main.flight.alt, c.ground_speed(), c.pos.distance_to(c.dest) / 1000.0 if c.dest != null else -1.0, c.mode])
+		if c.arrived or f - t0 > 30 * 300:
+			ok(c.arrived, "Ines took her %.0f km in %.0f s, %.0f m up at most, never under %.0f m" % [last["d"] / 1000.0, (f - t0) / 30.0, last["hi"], last["low"]])
+			ok(main.place_name() == "Red canyon", "and that is where she is: " + main.place_name())
+			return done()
 	return false
 # ---- out over the edge, up to the ceiling, and turned round
 func _home() -> bool:

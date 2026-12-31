@@ -259,6 +259,7 @@ const ICONS := {
 	"ping": [["D", 7, 7, 1.3], ["C", 7, 7, 4.0], ["L", Vector2(1, 4), Vector2(1, 1), Vector2(4, 1)], ["L", Vector2(13, 10), Vector2(13, 13), Vector2(10, 13)]],
 	"back": [["L", Vector2(9, 2), Vector2(4, 7), Vector2(9, 12)], ["L", Vector2(10, 2), Vector2(5, 7), Vector2(10, 12)]],
 	"you": [["D", 7, 3, 2.2], ["L", Vector2(7, 5), Vector2(7, 10)], ["L", Vector2(3, 7), Vector2(11, 7)], ["L", Vector2(7, 10), Vector2(4, 14)], ["L", Vector2(7, 10), Vector2(10, 14)]],
+	"globe": [["C", 7, 7, 6.0], ["L", Vector2(1, 7), Vector2(13, 7)], ["L", Vector2(7, 1), Vector2(4, 4), Vector2(4, 10), Vector2(7, 13)], ["L", Vector2(7, 1), Vector2(10, 4), Vector2(10, 10), Vector2(7, 13)]],
 	"centre": [["C", 7, 7, 4.0], ["L", Vector2(7, 0), Vector2(7, 3)], ["L", Vector2(7, 11), Vector2(7, 14)], ["L", Vector2(0, 7), Vector2(3, 7)], ["L", Vector2(11, 7), Vector2(14, 7)]],
 	"plus": [["L", Vector2(2, 7), Vector2(12, 7)], ["L", Vector2(7, 2), Vector2(7, 12)]],
 	"minus": [["L", Vector2(2, 7), Vector2(12, 7)]],

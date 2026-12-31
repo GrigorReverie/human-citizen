@@ -31,6 +31,16 @@ func _process(_d) -> bool:
 		main.hf.set_mode(o["hf"])
 	if f == 40 and o.has("open"):
 		main.hud.device.open(o["open"])
+	if f == 50 and o.has("globe"):
+		main.hud.device._to_globe()
+		main.hud.device.globe.zoom = float(o["globe"])
+		if o.has("look"):
+			main.hud.device.globe.follow = false
+			main.hud.device.globe.at = Vector2(float(o["look"].get_slice(",", 0)), float(o["look"].get_slice(",", 1)))
+	if f == 50 and o.has("span"):
+		main.hud.device.span = float(o["span"])
+	if f == 70 and o.has("tap"):
+		main.hud.device._map_tap(main.hud.device._map_rect().get_center() + Vector2(float(o["tap"].get_slice(",", 0)), float(o["tap"].get_slice(",", 1))))
 	if f == int(o.get("wait", "90")):
 		root.get_texture().get_image().save_png(o.get("out", "/tmp/planet.png"))
 		print("SHOT ", o.get("out"), " ", main.place_name(), " at ", main.rig.target.global_position, " alt ", main.flight.alt, " origin ", main.ground.planet.origin if main.ground.planet else "-", " MB ", Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)

@@ -26,7 +26,7 @@ const LANDS := [
 	{"id": "canyon", "name": "Red canyon", "map": "c4552d", "col": "b8694a", "paint": 0.25, "shape": [6, 0, 0, 90], "kinds": [0.0, 0.0, -1.0]},
 	{"id": "high", "name": "Highlands", "map": "8f8c6c", "col": "8f8c70", "paint": 0.75, "shape": [22, 110, 0, 0], "kinds": [0.0, 0.0, 0.0]},
 	{"id": "forest", "name": "Forest", "map": "52703a", "col": "5d7340", "paint": 0.8, "shape": [26, 24, 0, 0], "kinds": [0.42, 0.0, 0.0]},
-	{"id": "grass", "name": "Grassland", "map": "bdb04b", "col": "a9a455", "paint": 0.88, "shape": [18, 0, 0, 0], "kinds": [0.0, 0.0, 0.0]},
+	{"id": "grass", "name": "Grassland", "map": "a9a552", "col": "8e9054", "paint": 0.88, "shape": [18, 0, 0, 0], "kinds": [0.0, 0.0, 0.0]},
 	{"id": "snow", "name": "Snow and ice", "map": "eef3f9", "col": "e4ebf4", "paint": 0.96, "shape": [16, 50, 0, 0], "kinds": [0.0, 0.0, 0.0]},
 	{"id": "wetland", "name": "Wetland", "map": "4d8371", "col": "66795a", "paint": 0.9, "shape": [5, 0, 0, 0], "kinds": [0.30, 0.0, 0.0]},
 	{"id": "coast", "name": "Open sea", "map": "2b6f94", "col": "c9b184", "paint": 0.8, "shape": [8, 0, 0, 0], "kinds": [0.0, 0.0, 0.0]},

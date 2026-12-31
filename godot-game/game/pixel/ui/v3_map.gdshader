@@ -44,6 +44,12 @@ void fragment() {
 		base = mix(base, vec3(0.19, 0.185, 0.17), k.a * 0.6);         // tracks
 		base = mix(base, vec3(0.30, 0.305, 0.31), max(tint, 0.0) * 0.8);          // salt: pale
 		base = mix(base, vec3(0.235, 0.165, 0.150), max(-tint, 0.0) * 0.8);        // the red country: a touch of rust
+		// out on the planet each land has its own colour, and all of it is charted (from orbit): no fog there
+		float pl = land_planet(w);
+		if (pl > 0.0) {
+			vec3 lc = land_paint(w).rgb;
+			base = mix(base, mix(vec3(dot(lc, vec3(0.33))), lc, 0.75) * 0.42, pl);
+		}
 		vec3 col = base * (0.45 + 0.85 * shade);
 		// contours: thin every 10 m, brighter every 50 m; gated by slope so flat floors at a round height stay clean
 		float slope = length(vec2(hx - h, hz - h)) / e;
@@ -82,7 +88,7 @@ void fragment() {
 		}
 		// fog of war: land he has not seen stays dark, a faint relief only
 		float s = lu.x < 0.0 || lu.y < 0.0 || lu.x > 1.0 || lu.y > 1.0 ? texture(seen_wide_tex, (w - WIDE_0) / (WIDE_TEX * float(WIDE_N))).r : texture(seen_tex, lu).r;
-		float seen = mix(1.0, smoothstep(0.15, 0.6, s), fog);
+		float seen = mix(1.0, max(smoothstep(0.15, 0.6, s), pl), fog);
 		col = mix(vec3(0.05, 0.055, 0.065) + col * 0.42, col, seen);
 		COLOR = vec4(col, 1.0);
 	}

@@ -1246,6 +1246,14 @@ func _fly_step(delta: float) -> void:
 	if ground.planet == null:
 		_edge_guard()
 	core.speed_k = _far_k()
+	if ground.planet != null and core.pilot and core.dest != null and not _landing:
+		# far off Ines takes her up into the fast air and lets her down over the last 35 km
+		var off := core.pos.distance_to(core.dest)
+		core.dest_up = clampf((off - 2500.0) * 0.1, 0.0, 3300.0)
+		if core.mode == "hover" and not core.locked() and off > 4000.0 and flight.alt > 60.0:
+			core.toggle_mode(flight.alt)
+	else:
+		core.dest_up = 0.0
 	if storm != null and not _landing:            # low down in a sandstorm she gets shoved about
 		core.vel += storm.gust(core.pos, flight.alt, delta)
 	core.step(delta, 0.0, _ceiling())
