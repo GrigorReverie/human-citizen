@@ -459,3 +459,7 @@ it_cutter=Cutting stand
 it_saltheaps=Salt heaps
 it_saltpans=Salt pans
 it_scrapheap=Scrap heap
+truck_logger=Log hauler
+truck_tanker=Water tanker
+truck_crane=Crane truck
+truck_trader=Covered trader

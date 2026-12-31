@@ -93,10 +93,7 @@ var _odo := 0.0                   # metres rolled (the tread's step)
 var _skid := 0.0
 var _spd_was := 0.0
 var _track_age: PackedFloat32Array
-var _blob: MeshInstance3D
-var _sun_sh: MeshInstance3D       # the body's sun shadow (rover_shadow.gdshader)
-var _sun_im: ImmediateMesh
-var _sun_mat: ShaderMaterial
+var _shadow: BodyShadow            # under her and along the sun (pixel/library/abilities/body_shadow.gd)
 var _lamps: Array = []
 var _lamp_mats: Array = []
 var _mats: Array = []
@@ -276,29 +273,7 @@ func _make_lamps() -> void:
 
 
 func _make_fx() -> void:
-	# soft contact shadow under the body (cheap: moving casters would redraw the whole height buffer)
-	_blob = MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(8.2, 3.4)
-	q.orientation = PlaneMesh.FACE_Y
-	_blob.mesh = q
-	var bm := StandardMaterial3D.new()
-	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bm.albedo_texture = _soft_tex()
-	bm.albedo_color = Color(0.05, 0.04, 0.06, 0.55)
-	_blob.material_override = bm
-	add_child(_blob)
-	_sun_im = ImmediateMesh.new()
-	_sun_mat = ShaderMaterial.new()
-	_sun_mat.shader = preload("res://pixel/burro/rover_shadow.gdshader")
-	_sun_sh = MeshInstance3D.new()
-	_sun_sh.mesh = _sun_im
-	_sun_sh.material_override = _sun_mat
-	_sun_sh.top_level = true
-	_sun_sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_sun_sh.extra_cull_margin = 16.0
-	add_child(_sun_sh)
+	_shadow = BodyShadow.new(main, self, Vector2(8.2, 3.4))
 	# dust, grains, torn grass, clods, water off the tyres: one draw for all of it (12-30)
 	_spray = MultiMeshInstance3D.new()
 	_spray.set_script(load("res://pixel/burro/rover_spray.gd"))
@@ -339,20 +314,6 @@ func _make_fx() -> void:
 	_ping.top_level = true
 	_ping.visible = false
 	add_child(_ping)
-
-
-func _soft_tex() -> Texture2D:
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5)
-	gt.fill_to = Vector2(1.0, 0.5)
-	gt.width = 64
-	gt.height = 64
-	return gt
 
 
 # ------------------------------------------------------------------ the squad (Wren: Rook Osei drives, Kaia Lund and Mira Castell ride)
@@ -1021,48 +982,11 @@ func _place(delta: float) -> void:
 		mi.position = Vector3(o.x, WR + _wz[w], o.y)
 		var st := steer if o.x > 0 else 0.0
 		mi.basis = Basis(Vector3.UP, st) * Basis(Vector3(0, 0, 1), -_spin) * _rest[w]
-	# contact shadow lies on the land under the body
-	_blob.global_position = Vector3(position.x, gy + 0.05, position.z)
-	_blob.global_basis = Basis(Vector3.UP, heading)
-	_sun_shadow()
+	if _shadow != null:
+		_shadow.step(heading, BODY_H, _shadow_pts)
 
 
-## the sun shadow: the body's footprint and the same box top swept along the sun, as one hull on the land
 const PERSON_R := 0.35                  # a person's half width (blocks(): people walk round the hull, not into it)
-func _sun_shadow() -> void:
-	if _sun_sh == null:
-		return
-	var L: Vector3 = CaptainSprite.sun
-	var k: float = CaptainSprite.sun_k
-	if L.y < 0.06 or k < 0.03 or main == null:
-		_sun_sh.visible = false
-		return
-	var run := Vector2(-L.x, -L.z) / maxf(L.y, 0.12) * BODY_H
-	if run.length() > 14.0:
-		run = run.normalized() * 14.0
-	var b := Basis(Vector3.UP, heading)
-	var pts := _shadow_pts(b, run)
-	var hull := Geometry2D.convex_hull(pts)
-	if hull.size() < 4:
-		_sun_sh.visible = false
-		return
-	var c := Vector2.ZERO
-	for i in hull.size() - 1:
-		c += hull[i]
-	c /= float(hull.size() - 1)
-	var cy: float = main.ground.height_at(c.x, c.y) + 0.06
-	_sun_im.clear_surfaces()
-	_sun_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in hull.size() - 1:
-		var a := hull[i]
-		var e := hull[i + 1]
-		_sun_im.surface_add_vertex(Vector3(c.x, cy, c.y))
-		_sun_im.surface_add_vertex(Vector3(a.x, main.ground.height_at(a.x, a.y) + 0.06, a.y))
-		_sun_im.surface_add_vertex(Vector3(e.x, main.ground.height_at(e.x, e.y) + 0.06, e.y))
-	_sun_im.surface_end()
-	_sun_sh.global_transform = Transform3D.IDENTITY
-	_sun_sh.visible = true
-	_sun_mat.set_shader_parameter("k", k)
 
 
 ## the corners on the ground, and where the sun carries the roof's

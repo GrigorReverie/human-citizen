@@ -210,7 +210,38 @@ static func _make(spec: Dictionary, p: PixelPieces) -> Dictionary:
 		if _free(ctx, _box(p, id, q).grow(0.3)):
 			ctx["out"].append([id, q.x, q.y, {"flip": R.randf() < 0.5, "k": snappedf(R.randf_range(0.8, 1.15), 0.01)}])
 			ctx["boxes"].append(_box(p, id, q))
-	return {"parts": ctx["out"], "road": road_z, "street": Vector2(off.x - half.x - 24.0, off.x + half.x + 24.0), "pad": pad, "pad_r": pad_r,
+	# its work truck, nose to the street or along it, where a driver would leave her: near the work, never on the street itself
+	var trucks := []
+	var tr: String = spec.get("truck", Truck.fits(spec["pur"]))
+	if tr != "":
+		var best_d := INF
+		var work := Vector2(pad.x - pad_r * 0.5, road_z + 8.0)
+		for q in best["parts"]:
+			if q["k"] in ["logs", "saw", "yard", "salt", "field"]:
+				work = TownPlan.centre_m(best, q) + off
+				break
+		var spot := {}
+		for gx in range(-30, 31, 2):
+			for gz in range(-24, 25, 1):
+				var at := work + Vector2(gx, gz)
+				if absf(at.y - road_z) > 26.0:
+					continue
+				for h in [0.2, PI - 0.2, PI * 0.5 + 0.2]:
+					var sz := Vector2(absf(cos(h)) * Truck.SIZE.x + absf(sin(h)) * Truck.SIZE.y, absf(sin(h)) * Truck.SIZE.x + absf(cos(h)) * Truck.SIZE.y)
+					var d := at.distance_to(work) + absf(at.y - road_z) * 0.6
+					var ground := Rect2(at - sz * 0.5, sz)
+					if d >= best_d or not _free(ctx, ground.grow(1.7)):
+						continue
+					for b in ctx["boxes"]:                # behind a house the camera never sees her: only if there is nowhere else
+						if b.size.x > 5.0 and b.size.x < 40.0 and b.size.y > 4.0 and b.intersects(Rect2(ground.position + Vector2(-7, 2), ground.size + Vector2(2, 5))):
+							d += 40.0
+							break
+					if d < best_d:
+						best_d = d
+						spot = {"id": tr, "x": at.x, "z": at.y, "h": h}
+		if not spot.is_empty():
+			trucks.append(spot)
+	return {"trucks": trucks, "parts": ctx["out"], "road": road_z, "street": Vector2(off.x - half.x - 24.0, off.x + half.x + 24.0), "pad": pad, "pad_r": pad_r,
 		"site": site, "keep": [site.grow(3.0), Rect2(pad - Vector2.ONE * (pad_r + 6.0), Vector2.ONE * (pad_r + 6.0) * 2.0)],
 		"fac": spec["fac"], "fac_name": best["fac_name"], "pur": spec["pur"], "plan": best, "score": top}
 

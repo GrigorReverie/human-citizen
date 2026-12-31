@@ -74,6 +74,15 @@ func _init() -> void:
 		_pack("storm_" + o, "res://people/captain/%s/" % o, out, func(f: String): return f.ends_with(".png.import") and f.get_slice("_8_", 0) in CaptainSprite.STORM)
 	# the rover's close-up turns (12-24): only fetched when he zooms in on it
 	_pack("rover_hd", "res://pixel/rover/", out, func(f: String): return f.begins_with("outrider_hd_"))      # (12-30: the Outrider; it was the Burro)
+	# work trucks (12-31): one small pack each, fetched when he comes near a place that has one (Truck)
+	for k in Truck.KINDS:
+		var tpk := PCKPacker.new()
+		tpk.pck_start(out.path_join("outfit_truck_%s.pck" % k))
+		var tn := _add(tpk, "res://pixel/trucks/", func(f: String): return f in [k + "_col.png.import", k + "_nh.png.import", k + "_hd_col.png.import", k + "_hd_nh.png.import"])
+		for j in [k + ".json", k + "_hd.json"]:
+			tpk.add_file("res://pixel/trucks/" + j, ProjectSettings.globalize_path("res://pixel/trucks/" + j))
+		tpk.flush()
+		print("OUTFITS PACKED truck_", k, " ", tn + 2)
 	# the Brask, while the Mule stands in for her (12-29): parked, flying and leaning pictures; her wreck stays in the game
 	_pack("ship_brask", "res://pixel/ships/", out, func(f: String): return f.begins_with("brask_fly_") or f.begins_with("brask_lean_") or f.begins_with("brask_landed_"))
 	# the camp kit (12-29): fetched a little after the start (V3Camp); its atlas, its list and its shadow cards

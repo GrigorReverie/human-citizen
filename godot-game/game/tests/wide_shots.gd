@@ -28,6 +28,8 @@ func _initialize():
 		SHOTS.append([e[0], {"t": e[4], "at": "%f,%f" % [m.x + e[1], m.y + e[2]], "zoom": e[3], "wearnow": "1"}])
 	SHOTS.append(["halden_yard", {"t": "15", "at": "56,-2", "zoom": "30", "wearnow": "1"}])
 	SHOTS.append(["halden_mid", {"t": "15", "at": "110,-22", "zoom": "60", "wearnow": "1"}])
+	SHOTS.append(["truck_mill", {"t": "13", "at": "3492,-628", "zoom": "42", "wearnow": "1"}])
+	SHOTS.append(["truck_dune", {"t": "10", "at": "1474,-2572", "zoom": "42", "wearnow": "1"}])
 	super()
 
 

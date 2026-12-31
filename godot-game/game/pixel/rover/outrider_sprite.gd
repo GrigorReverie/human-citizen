@@ -58,6 +58,8 @@ var paint := "factory"
 var _pk := [0.0, Color.WHITE, Color.WHITE]          # the paint on her now: how much, panels, details
 var _ptw: Tween
 var pieces: PixelPieces
+var pics := DIR + "outrider"         # her picture set (another vehicle made of pieces has its own, and its own pack)
+var key := "outrider"
 var ghost := false
 var hd_pack := "rover_hd"
 var body_xf := Transform3D.IDENTITY # her body now, in the world (seats, lamps, muzzle)
@@ -95,7 +97,7 @@ func _ready() -> void:
 	if gain_on:
 		_mat.set_shader_parameter("gain", BraskSprite.ROVER_GAIN)
 	if pieces:
-		pieces.mats["outrider"] = _mat            # night, lit ... follow the other pictures
+		pieces.mats[key] = _mat            # night, lit ... follow the other pictures
 	_mm = _multi(N, _mat)
 	if ghost:
 		_gmat = ShaderMaterial.new()
@@ -106,8 +108,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if pieces and pieces.mats.get("outrider") == _mat:
-		pieces.mats.erase("outrider")
+	if pieces and pieces.mats.get(key) == _mat:
+		pieces.mats.erase(key)
 
 
 func _multi(n: int, mat: ShaderMaterial) -> MultiMesh:
@@ -131,7 +133,7 @@ func _multi(n: int, mat: ShaderMaterial) -> MultiMesh:
 
 
 func _use(hd: bool) -> void:
-	var b := DIR + ("outrider_hd" if hd else "outrider")
+	var b := pics + ("_hd" if hd else "")
 	_js = JSON.parse_string(FileAccess.get_file_as_string(b + ".json"))
 	_sz = Vector2(_js["size"][0], _js["size"][1])
 	_mpp = float(_js["mpp"])
@@ -175,7 +177,7 @@ func _paint_at(k: float, from: Array, to: Array) -> void:
 func _pick_set() -> void:
 	var near := BraskSprite.view_m < (40.0 if _hd else 34.0) and Vector2(global_position.x, global_position.z).distance_to(BraskSprite.focus) < BraskSprite.view_m * 1.3 + 12.0
 	if near and not _hd and hd_pack != "":
-		if ResourceLoader.exists(DIR + "outrider_hd_col.png") or OutfitPack.fetch(hd_pack, DIR + "outrider_hd_col.png"):
+		if ResourceLoader.exists(pics + "_hd_col.png") or OutfitPack.fetch(hd_pack, pics + "_hd_col.png"):
 			_use(true)
 	elif _hd and not near:
 		_use(false)

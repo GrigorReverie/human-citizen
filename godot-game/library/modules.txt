@@ -25,10 +25,12 @@ caverules | Places | work | v3 | Cave life | Rope, ledges, crawling, dark, bad a
 caveplates | Places | skip | v2 | Older cave art | Whole caves painted as one picture for each number | Lowhollow looks better | places/cave/cave_place.gd
 towngrey | Places | skip | v2 | 3D town blocks | Grey 3D buildings on the planet | Replaced by the pixel buildings | world/planet/town_kit.gd
 camp | Places | work | v3 | Camp | Pitch, sleep, cook, charge, repair, part of the rover | Kit list is fixed, needs versions for other worlds | pixel/play/v3_camp.gd
-drive | Vehicles | work | v3 | Driving | Gas, brake, steering, weight, tracks and dust | Take the Burro's own numbers out | pixel/burro/burro_rover.gd
-turret | Vehicles | work | v3 | Turret | Own stick, picks between guns | Only the Outrider can have one | pixel/rover/outrider.gd
-lower | Vehicles | work | v3 | Lowering body and ramp | Kneels when parked, then the back ramp opens | Only the Outrider can have one | pixel/rover/outrider.gd
-mast | Vehicles | work | v3 | Scanning mast | Rises, scans far, folds away | Tied to the rovers | pixel/burro/burro_rover.gd
+drive | Vehicles | ready | v3 | Driving | Gas, brake, steering, weight, tracks and dust, from one list of numbers per vehicle | | pixel/burro/burro_rover.gd pixel/library/rover_kind.gd
+turret | Vehicles | ready | v3 | Turret | Own stick; gun, scanner or light; any vehicle, wall or tower can carry it | | pixel/library/abilities/turret.gd
+lower | Vehicles | ready | v3 | Lowering body and ramp | The body comes down first, then the ramp opens; the other way round to leave | | pixel/library/abilities/settle.gd
+mast | Vehicles | ready | v3 | Scanning mast | Rises while she stands, scans far, folds before she rolls | | pixel/library/abilities/mast.gd
+bodyshadow | Vehicles | ready | v3 | Ground shadow | A soft patch under anything that moves, and its shadow along the sun | | pixel/library/abilities/body_shadow.gd
+truckkit | Vehicles | ready | v3 | Truck maker | A chassis, a cab, a back and the colours of a land become a truck, drawn from every side; the town generator parks the one that fits the work | They stand still so far | pixel/library/truck.gd pixel/library/truck_sprite.gd
 seats | Vehicles | work | v3 | Seats and boarding | Everyone walks to a seat, gets in and gets out | Tied to the rovers | pixel/burro/burro_rover.gd
 paint | Vehicles | ready | v3 | Paint schemes | Swap colours on a ship or vehicle | | pixel/ship_kind.gd
 flight | Ships | ready | v3 | Flight | Hover, cruise, land and lift off from one set of numbers | | scripts/flight_core.gd pixel/valley_main.gd

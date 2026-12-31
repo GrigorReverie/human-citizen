@@ -7834,6 +7834,74 @@
 "walk_in": false,
 "file": "pixel/town/town_pieces.json"
 },
+"truck_crane": {
+"name": "Crane truck",
+"kit": "trucks",
+"kind": "vehicle",
+"biomes": [
+"desert"
+],
+"tech": "frontier",
+"uses": [
+"salvage and mining"
+],
+"wear": "worn",
+"wide_m": 8.2,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "../library/trucks/crane.png"
+},
+"truck_logger": {
+"name": "Log hauler",
+"kit": "trucks",
+"kind": "vehicle",
+"biomes": [
+"forest"
+],
+"tech": "frontier",
+"uses": [
+"timber hauling"
+],
+"wear": "worn",
+"wide_m": 8.2,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "../library/trucks/logger.png"
+},
+"truck_tanker": {
+"name": "Water tanker",
+"kit": "trucks",
+"kind": "vehicle",
+"biomes": [
+"desert"
+],
+"tech": "frontier",
+"uses": [
+"water hauling"
+],
+"wear": "worn",
+"wide_m": 8.2,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "../library/trucks/tanker.png"
+},
+"truck_trader": {
+"name": "Covered trader",
+"kit": "trucks",
+"kind": "vehicle",
+"biomes": [
+"salt"
+],
+"tech": "frontier",
+"uses": [
+"trade"
+],
+"wear": "worn",
+"wide_m": 8.2,
+"tall_m": 4.0,
+"walk_in": false,
+"file": "../library/trucks/trader.png"
+},
 "tumbleweed": {
 "name": "Tumbleweed",
 "kit": "desert",
@@ -9148,6 +9216,16 @@
 "wd_stump"
 ]
 },
+"trucks": {
+"name": "Work trucks",
+"about": "A chassis, a cab, a back and the colours of a land. They can be drawn from every side",
+"items": [
+"truck_crane",
+"truck_logger",
+"truck_tanker",
+"truck_trader"
+]
+},
 "mule": {
 "name": "The Mule",
 "about": "Your small ship, in parts",
@@ -9481,42 +9559,62 @@
 {
 "id": "drive",
 "shelf": "Vehicles",
-"state": "work",
+"state": "ready",
 "from": "v3",
 "name": "Driving",
-"does": "Gas, brake, steering, weight, tracks and dust",
-"todo": "Take the Burro's own numbers out",
-"files": "pixel/burro/burro_rover.gd"
+"does": "Gas, brake, steering, weight, tracks and dust, from one list of numbers per vehicle",
+"todo": "",
+"files": "pixel/burro/burro_rover.gd pixel/library/rover_kind.gd"
 },
 {
 "id": "turret",
 "shelf": "Vehicles",
-"state": "work",
+"state": "ready",
 "from": "v3",
 "name": "Turret",
-"does": "Own stick, picks between guns",
-"todo": "Only the Outrider can have one",
-"files": "pixel/rover/outrider.gd"
+"does": "Own stick; gun, scanner or light; any vehicle, wall or tower can carry it",
+"todo": "",
+"files": "pixel/library/abilities/turret.gd"
 },
 {
 "id": "lower",
 "shelf": "Vehicles",
-"state": "work",
+"state": "ready",
 "from": "v3",
 "name": "Lowering body and ramp",
-"does": "Kneels when parked, then the back ramp opens",
-"todo": "Only the Outrider can have one",
-"files": "pixel/rover/outrider.gd"
+"does": "The body comes down first, then the ramp opens; the other way round to leave",
+"todo": "",
+"files": "pixel/library/abilities/settle.gd"
 },
 {
 "id": "mast",
 "shelf": "Vehicles",
-"state": "work",
+"state": "ready",
 "from": "v3",
 "name": "Scanning mast",
-"does": "Rises, scans far, folds away",
-"todo": "Tied to the rovers",
-"files": "pixel/burro/burro_rover.gd"
+"does": "Rises while she stands, scans far, folds before she rolls",
+"todo": "",
+"files": "pixel/library/abilities/mast.gd"
+},
+{
+"id": "bodyshadow",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Ground shadow",
+"does": "A soft patch under anything that moves, and its shadow along the sun",
+"todo": "",
+"files": "pixel/library/abilities/body_shadow.gd"
+},
+{
+"id": "truckkit",
+"shelf": "Vehicles",
+"state": "ready",
+"from": "v3",
+"name": "Truck maker",
+"does": "A chassis, a cab, a back and the colours of a land become a truck, drawn from every side; the town generator parks the one that fits the work",
+"todo": "They stand still so far",
+"files": "pixel/library/truck.gd pixel/library/truck_sprite.gd"
 },
 {
 "id": "seats",
@@ -9962,7 +10060,7 @@
 "paint",
 "camp"
 ],
-"note": "Turret, lowering and mast become parts any vehicle can carry"
+"note": "Everything she can do is a part another vehicle can carry"
 },
 {
 "id": "burro",
@@ -9974,6 +10072,17 @@
 "paint"
 ],
 "note": "Could borrow the Outrider's lowering"
+},
+{
+"id": "truck",
+"name": "Work truck",
+"modules": [
+"truckkit",
+"drive",
+"bodyshadow",
+"paint"
+],
+"note": "Four so far. Next they learn to drive between places"
 },
 {
 "id": "mule",
@@ -10097,7 +10206,7 @@
 {
 "id": "vehicle",
 "name": "Vehicle or ship",
-"state": "later",
+"state": "next",
 "makes": "A body plus the abilities you pick"
 },
 {

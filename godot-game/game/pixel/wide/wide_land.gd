@@ -275,6 +275,7 @@ const BUILD := {
 
 
 var _facts := {}                      # place -> PlaceBuild.facts: what is solid, its rooms, doors and lamps
+var _trucks := {}                     # place -> its work trucks (Truck) while it stands
 var _keep: Array[Rect2] = []          # ground of the generated places the land's own plants and rocks stay off
 
 
@@ -296,6 +297,8 @@ func lamps() -> Array:
 	for id in BUILD:
 		var c: Vector2 = WideMap.PLACES[id]["at"]
 		_facts[id] = PlaceBuild.facts(main.pieces, main.ground, c, parts(id), id)
+		for q in made(id).get("trucks", []):
+			_facts[id]["solids"].append_array(Truck.solids(c + Vector2(q["x"], q["z"]), q["h"]))
 		main.scatter.inside.append_array(_facts[id]["inside"])
 		if BUILD[id].has("gen"):
 			out.append_array(_facts[id]["lamps"])
@@ -321,6 +324,9 @@ func stream(focus: Vector2, reach: float) -> void:
 			main.pieces.drop_chunk(_up[id])
 			for r in _facts[id]["solids"]:
 				main.scatter.solids.erase(r)
+			for q in _trucks.get(id, []):
+				q.queue_free()
+			_trucks.erase(id)
 			_up.erase(id)
 			if _wear_of == id:
 				_wear_of = ""
@@ -344,6 +350,12 @@ func _stand(id: String) -> void:
 			main.pieces.add(e[0], Vector3(q.x, main.ground.height_at(q.x, q.y), q.y), 1.0, e.size() > 3 and e[3])
 	main.pieces.end_chunk()
 	_up[id] = key
+	_trucks[id] = []
+	for q in made(id).get("trucks", []):
+		var tr := Truck.new()
+		tr.setup(main, q["id"], c + Vector2(q["x"], q["z"]), q["h"])
+		main.add_child(tr)
+		_trucks[id].append(tr)
 	main._hf_added = true
 	if BUILD[id].has("gen") and main.opts.get("wear", "1") != "0":
 		if not _wears.has(id):

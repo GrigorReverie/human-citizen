@@ -95,7 +95,7 @@ func _ready() -> void:
 	name = "Outrider"
 	turret.face(heading)
 	low = 1.0
-	(_blob.mesh as QuadMesh).size = Vector2(9.0, 6.0)
+	(_shadow.blob.mesh as QuadMesh).size = Vector2(9.0, 6.0)
 	paint_from({"paint": main.opts.get("rover_paint", "factory"), "paints": str(main.opts.get("rover_paints", "")).split(",", false)})
 	for i in _lamps.size():
 		var side := -1.0 if i == 0 else 1.0
@@ -187,7 +187,7 @@ func paint_rows() -> Array:
 # ------------------------------------------------------------------ how she sits, turns and settles
 func _place(delta: float) -> void:
 	super(delta)
-	if sprite == null or _blob == null:
+	if sprite == null or _shadow == null:
 		return
 	var o := sprite as OutriderSprite
 	var b := Basis(Vector3.UP, heading)
