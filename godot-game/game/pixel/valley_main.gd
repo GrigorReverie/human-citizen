@@ -335,6 +335,7 @@ func _ready() -> void:
 		# Grigor 12-26 game note: "The directional drive without the throttle was better for the rover driving":
 		# back to the 12-20 directional stick (how far he pushes = how fast); link lever=1 = the 12-23 aim + lever
 		rover.lever_mode = opts.get("lever", "0") == "1"
+		rover.back_cone_on = opts.get("backcone", "1") != "0"
 		add_child(rover)
 		if opts.get("drive", "0") == "1":
 			rover.call_deferred("get_in", true)

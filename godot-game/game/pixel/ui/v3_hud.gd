@@ -1626,6 +1626,27 @@ func _draw_rocker(c, b: Dictionary) -> void:
 	V3Style.caps(c, Vector2(ax - lw, ay + V3Style.pt(12)), "M ALT", 7.5, V3Style.DIM_TEXT)
 
 
+## Grigor 12-31: driving the rover, a faint wedge on the stick behind her: thumb inside it = she backs straight, no turn
+func _draw_back_cone(c, o: Vector2, R: float) -> void:
+	var rv = main.get("rover")
+	if rv == null or not bool(rv.get("driving")) or not bool(rv.get("directional")) or bool(rv.get("lever_mode")) or not bool(rv.get("back_cone_on")):
+		return
+	var cam: Camera3D = main.rig.camera
+	var r := Vector3(cam.global_basis.x.x, 0, cam.global_basis.x.z).normalized()
+	var u := Vector3(-cam.global_basis.z.x, 0, -cam.global_basis.z.z).normalized()
+	var h: float = float(rv.get("heading")) + PI
+	var tail := Vector3(cos(h), 0, -sin(h))
+	var a := atan2(-tail.dot(u), tail.dot(r))           # screen angle (y down) of straight back
+	var w: float = rv.BACK_CONE
+	var pts := PackedVector2Array([o])
+	for i in 9:
+		var t := a - w + 2.0 * w * i / 8.0
+		pts.append(o + Vector2(cos(t), sin(t)) * R)
+	var on := bool(rv.get("in_back_cone"))
+	c.draw_colored_polygon(pts, V3Style.a(V3Style.AMBER if on else V3Style.TEXT, 0.22 if on else 0.09))
+	c.draw_arc(o, R, a - w, a + w, 12, V3Style.a(V3Style.AMBER if on else V3Style.TEXT, 0.8 if on else 0.4), maxf(1.5, V3Style.pt(2)), true)
+
+
 func _draw_stick(c) -> void:
 	var R := stick_radius()
 	var flying: bool = main.flight.phase == "air" and main.core != null and (not main.core.directional or main.core.mode == "flight")
@@ -1676,6 +1697,7 @@ func _draw_stick(c) -> void:
 			c.draw_line(o2 + d * (R - V3Style.pt(5)), o2 + d * (R + V3Style.pt(2)), V3Style.a(V3Style.TEXT, 0.4), maxf(1.0, V3Style.pt(1)))
 		# run ring: past it he runs
 		c.draw_arc(o2, R * 0.88, 0, TAU, 48, V3Style.a(V3Style.TEXT, 0.12), maxf(1.0, V3Style.pt(1)), true)
+		_draw_back_cone(c, o2, R)
 	var kp := o2 + stick_v * R
 	var full := stick_v.length() > 0.85
 	c.draw_circle(kp, V3Style.pt(21), V3Style.a(V3Style.AMBER if full and not flying else V3Style.TEXT, 0.42))
