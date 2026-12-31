@@ -84,6 +84,8 @@ func now_name() -> String:
 
 ## sand needs dry ground at the dry end; the forest gets the wet kinds; fog likes the hours round dawn, and evenings after rain
 func pick() -> String:
+	if _in_snow():
+		return "blizzard" if _rng.randf() < 0.28 and _last != "blizzard" else "snow" if _rng.randf() < 0.85 else "fog"
 	var dry: bool = focus().x < EAST.x - 80.0 and rain_node.soak < 0.05
 	var early: bool = main.hour > 3.0 and main.hour < 9.0
 	var w := {"sand": 0.45 if dry else 0.0, "rain": 0.28, "pour": 0.12, "fog": 0.6 if early else 0.35 if rain_node.soak > 0.05 else 0.1}
@@ -98,6 +100,12 @@ func pick() -> String:
 		if x <= 0.0:
 			return k
 	return "rain"
+
+
+## in the snow land: no sand blows there
+func _in_snow() -> bool:
+	var f := focus()
+	return main.ground.planet != null and main.ground.planet.snow_at(f.x, f.z) > 0.4
 
 
 func begin(k: String) -> void:
@@ -137,6 +145,10 @@ func rain() -> float:
 	return rain_node.rain()
 
 
+func snow_at(p: Vector3) -> float:
+	return rain_node.snow_on(p)
+
+
 func fog() -> float:
 	return rain_node.fog()
 
@@ -155,7 +167,7 @@ func creek_up() -> float:
 
 ## how much colder the weather makes the air, 0..1
 func chill() -> float:
-	return maxf(0.5 * rain(), 0.2 * fog())
+	return maxf(maxf(0.5 * rain(), 0.2 * fog()), (0.6 if rain_node.kind == "blizzard" else 0.1) * rain_node.snow())
 
 
 ## how far a noise carries, x1 in still air
@@ -305,6 +317,8 @@ func _process(delta: float) -> void:
 		return
 	t += delta
 	_clock += delta
+	if t < _end and _in_snow():
+		stop()                                 # (he flew out of the sand's country)
 	_state(delta)
 	var d := here()
 	if d > 0.6:

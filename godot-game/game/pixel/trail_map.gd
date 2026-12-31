@@ -52,7 +52,7 @@ func _ready() -> void:
 	pimg.fill(Color(0, 0, 0, 0))
 	ptex = ImageTexture.create_from_image(pimg)
 	RenderingServer.global_shader_parameter_set("trail_prints", ptex)
-	any = Image.create_empty(SIZE / TILE, SIZE / TILE, false, Image.FORMAT_R8)
+	any = Image.create_empty(SIZE / TILE, SIZE / TILE, false, Image.FORMAT_RG8)
 	any_tex = ImageTexture.create_from_image(any)
 	RenderingServer.global_shader_parameter_set("trail_any", any_tex)
 	_globals()
@@ -73,6 +73,8 @@ func _remark() -> void:
 		var e: Array = _log[i]
 		if e[4] == 0:
 			_mark(e[0], e[1], e[2])
+	for w in ways:
+		_mark_way(w)
 
 
 func _globals() -> void:
@@ -100,6 +102,12 @@ func follow(p: Vector2) -> void:
 	pn.blit_rect(pimg, Rect2i(sh, Vector2i(SIZE, SIZE)), Vector2i.ZERO)
 	pimg = pn
 	origin += Vector2(sh) * TEXEL
+	if not _sn.is_empty():
+		var old := Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RG8, _sn)
+		var nw := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RG8)
+		nw.blit_rect(old, Rect2i(sh, Vector2i(SIZE, SIZE)), Vector2i.ZERO)
+		_sn = nw.get_data()
+		_redo()                       # (what lay outside and is inside now is drawn again)
 	var keep: Array = []
 	for i in range(_head, _log.size()):
 		var e: Array = _log[i]
@@ -145,6 +153,8 @@ func feet(key: String, p: Vector3, ground_y: float, on := true) -> void:
 
 ## one boot print: q where the walker is, d the way they walk, foot -1 left / 1 right (set 0.13 m to that side)
 func boot(q: Vector2, d: Vector2, foot: float, depth: float) -> void:
+	if snow_at.is_valid() and float(snow_at.call(q.x, q.y)) > PRINT_MAX:
+		return                                    # too deep for a sole: wade() digs the hole
 	var dn := d.normalized()
 	var at := q + Vector2(-dn.y, dn.x) * 0.13 * foot
 	var c := ((at - origin) / TEXEL)
@@ -306,11 +316,12 @@ func _process(delta: float) -> void:
 		if tex.get_width() == SIZE:
 			tex.update(img)
 			ptex.update(pimg)
-			any_tex.update(any)
+			_send_any()
 		else:
 			tex = ImageTexture.create_from_image(img)
 			RenderingServer.global_shader_parameter_set("trail_map", tex)
 		_tex_origin = origin
+	_snow_step(delta)
 	_sweep_t -= delta
 	if _sweep_t <= 0.0:
 		_sweep_t = 4.0
@@ -342,3 +353,178 @@ func _sweep() -> void:
 	if changed:
 		_remark()
 		_dirty = true
+
+
+# ------------------------------------------------------------------ ways through deep snow (12-31)
+## Grigor on Version 2's snow, and now here: whoever walks digs a way that stays behind him, single holes where it is
+## shallow, one open trench at the hips. Kept as distances to the edge (pixel/snow_path.gdshaderinc says how it is read),
+## in the picture of the tiles, which grows from 64 x 64 to 512 x 576 the first time anybody steps into snow. The ways
+## themselves are a list, so they are still there when he comes back, and fill in slowly, fast while it snows.
+const PRINT_MAX := 0.22           # metres of snow a boot print shows in; deeper, the leg makes a hole
+const WAY_LIFE := 1500.0          # seconds a way lies open in still air
+const WAYS := 6000
+
+var snow_at := Callable()         # (x, z) -> metres of snow lying there
+var snowing := 0.0                # 0..1: how hard it snows: ways fill in ten times as fast
+var ways: Array = []              # [a, b, half width, when (snow clock), 0 = a way / 1 = a hole], oldest first
+var snow_t := 0.0                 # the clock they age by
+var _sn := PackedByteArray()      # rows 0..511 of the picture: R holes, G ways
+var _new := PackedByteArray()     # the next one, being drawn a little each frame as they age
+var _new_i := -1
+var _redo_t := 0.0
+var _waders := {}                 # walker key -> [last place, metres since a hole, side]
+
+
+## how much legs plough in snow this deep (snow_path.gdshaderinc snow_plough: change both)
+static func plough(d: float) -> float:
+	return smoothstep(0.30, 0.62, d)
+
+
+static func way_r(d: float) -> float:
+	return lerpf(0.17, 0.33, smoothstep(0.2, 0.95, d))
+
+
+## somebody stands at q in d metres of snow: call every frame while he is in it, d = 0 when he is out of it
+func wade(key: Variant, q: Vector2, d: float) -> void:
+	if d <= PRINT_MAX:
+		_waders.erase(key)
+		return
+	var w: Array = _waders.get(key, [])
+	if w.is_empty() or (w[0] as Vector2).distance_to(q) > 3.0:
+		_waders[key] = [q, 0.0, 1.0]
+		_way([q, q, way_r(d) * 0.8, snow_t, 1])
+		return
+	var a: Vector2 = w[0]
+	var go := q - a
+	var l := go.length()
+	if l < 0.28:
+		return
+	var dn := go / l
+	w[0] = q
+	_way([a, q, way_r(d), snow_t, 0])
+	w[1] = float(w[1]) + l
+	if float(w[1]) >= 0.52:
+		w[1] = 0.0
+		w[2] = -float(w[2])
+		var at := q + Vector2(-dn.y, dn.x) * 0.12 * float(w[2])
+		_way([at - dn * 0.12, at + dn * 0.08, 0.125, snow_t, 1])
+
+
+func _way(w: Array) -> void:
+	ways.append(w)
+	if ways.size() > WAYS:
+		ways = ways.slice(WAYS / 6)
+		_new_i = -1
+	if _sn.is_empty():
+		_sn.resize(SIZE * SIZE * 2)
+	_draw_way(_sn, w)
+	if _new_i >= 0:
+		_draw_way(_new, w)
+	_mark_way(w)
+	_dirty = true
+
+
+func _mark_way(w: Array) -> void:
+	var mid := (((w[0] as Vector2) + (w[1] as Vector2)) * 0.5 - origin) / TEXEL
+	_mark(mid.x, mid.y, ((w[0] as Vector2).distance_to(w[1]) * 0.5 + float(w[2]) + 0.6) / TEXEL)      # (0.6: seen over the edge, and the thrown snow beside it)
+
+
+## its distance to the edge into the picture, each texel keeping the deepest
+func _draw_way(to: PackedByteArray, w: Array) -> void:
+	var r: float = w[2]
+	r -= (r + 0.1) * smoothstep(0.25, 1.0, (snow_t - float(w[3])) / WAY_LIFE)      # the sides slump and blow in
+	if r <= 0.0:
+		return
+	var a: Vector2 = (w[0] - origin) / TEXEL
+	var b: Vector2 = (w[1] - origin) / TEXEL
+	var m := (r + 0.4) / TEXEL
+	var x0 := maxi(floori(minf(a.x, b.x) - m), 0)
+	var x1 := mini(ceili(maxf(a.x, b.x) + m), SIZE - 1)
+	var y0 := maxi(floori(minf(a.y, b.y) - m), 0)
+	var y1 := mini(ceili(maxf(a.y, b.y) + m), SIZE - 1)
+	if x0 > x1 or y0 > y1:
+		return
+	var ab := b - a
+	var ll := maxf(ab.length_squared(), 0.0001)
+	var ch := 1 - int(w[4])
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var p := Vector2(x + 0.5, y + 0.5) - a
+			var d := (p - ab * clampf(p.dot(ab) / ll, 0.0, 1.0)).length() * TEXEL
+			var v := int(clampf(0.5 + (r - d) / 0.8, 0.0, 1.0) * 255.0)
+			var i := (y * SIZE + x) * 2 + ch
+			if v > to[i]:
+				to[i] = v
+
+
+func _redo() -> void:
+	_new_i = 0
+	_new = PackedByteArray()
+	_new.resize(SIZE * SIZE * 2)
+
+
+func _snow_step(dt: float) -> void:
+	if ways.is_empty() and _sn.is_empty():
+		return
+	snow_t += dt * (1.0 + 9.0 * snowing)
+	if _new_i >= 0:
+		var n := mini(_new_i + 40, ways.size())
+		while _new_i < n:
+			_draw_way(_new, ways[_new_i])
+			_new_i += 1
+		if _new_i >= ways.size():
+			_new_i = -1
+			_sn = _new
+			_new = PackedByteArray()
+			_dirty = true
+		return
+	_redo_t += dt * (1.0 + 9.0 * snowing)
+	if _redo_t > 60.0 and not ways.is_empty():
+		_redo_t = 0.0
+		var k := 0
+		while k < ways.size() and snow_t - float(ways[k][3]) > WAY_LIFE:
+			k += 1
+		if k > 0:
+			ways = ways.slice(k)
+			_remark()
+		_redo()
+
+
+## 0..1: is this spot on a way that is still open (easier to walk)?
+func way_at(q: Vector2) -> float:
+	if _sn.is_empty():
+		return 0.0
+	var c := ((q - origin) / TEXEL).floor()
+	if c.x < 0 or c.y < 0 or c.x >= SIZE or c.y >= SIZE:
+		return 0.0
+	return smoothstep(0.40, 0.56, _sn[(int(c.y) * SIZE + int(c.x)) * 2 + 1] / 255.0)
+
+
+## the tiles alone, or with the ways over them
+func _send_any() -> void:
+	if _sn.is_empty():
+		any_tex.update(any)
+		return
+	var n := SIZE / TILE
+	var pic := Image.create_empty(SIZE, SIZE + n, false, Image.FORMAT_RG8)
+	pic.blit_rect(Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RG8, _sn), Rect2i(0, 0, SIZE, SIZE), Vector2i.ZERO)
+	pic.blit_rect(any, Rect2i(0, 0, n, n), Vector2i(0, SIZE))
+	if any_tex.get_width() == SIZE:
+		any_tex.update(pic)
+	else:
+		any_tex = ImageTexture.create_from_image(pic)
+		RenderingServer.global_shader_parameter_set("trail_any", any_tex)
+
+
+## the game's numbers jumped (valley_main._planet_step): the ground is the same, so everything moves along
+func shift(d: Vector2) -> void:
+	origin += d
+	_tex_origin += d
+	_at += d
+	for w in ways:
+		w[0] += d
+		w[1] += d
+	for k in _waders:
+		_waders[k][0] += d
+	_feet.clear()
+	_globals()

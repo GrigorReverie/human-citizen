@@ -83,6 +83,11 @@ func _init() -> void:
 		var cv: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/caves/caves.json"))
 		lib["pieces"].merge(cv["pieces"], true)
 		lib["atlases"].merge(cv["atlases"], true)
+	# the snow land's trees, rocks and ice (blender/pixel_snow/snow_kit.py): a pack of their own (SnowDress)
+	if FileAccess.file_exists("res://pixel/snow/snow_pieces.json"):
+		var sw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/snow/snow_pieces.json"))
+		lib["pieces"].merge(sw["pieces"], true)
+		lib["atlases"].merge(sw["atlases"], true)
 	# ships baked by tools/bake_ship_sprite.gd: one picture each (their own atlas)
 	if FileAccess.file_exists("res://pixel/ships/ships.json"):
 		var ships: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/ships/ships.json"))

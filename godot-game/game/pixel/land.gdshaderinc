@@ -152,6 +152,30 @@ vec2 pl_kuv(vec2 xz, float row) {
 	return (vec2(PL_AT) + vec2(mod(c.x, PL_N.x), c.y) + vec2(1.0, 1.0 + row)) / KMAP_N;
 }
 
+// ---- snow (12-31): the same sums as Planet.snow_at / snow_depth (change both)
+vec2 pl_tile(vec2 t) {
+	t -= 0.5;
+	ivec2 p = ivec2(floor(t));
+	t = fract(t);
+	ivec2 o = PL_AT + ivec2(0, 256);
+	return mix(mix(texelFetch(hmap, o + (p & ivec2(511)), 0).rg, texelFetch(hmap, o + ((p + ivec2(1, 0)) & ivec2(511)), 0).rg, t.x),
+			mix(texelFetch(hmap, o + ((p + ivec2(0, 1)) & ivec2(511)), 0).rg, texelFetch(hmap, o + ((p + 1) & ivec2(511)), 0).rg, t.x), t.y);
+}
+
+// how much of the snow land a spot is, 0..1
+float land_snow(vec2 xz) {
+	float p = land_planet(xz);
+	return p <= 0.0 ? 0.0 : smoothstep(0.30, 0.75, textureLod(kmap, pl_kuv(xz, 0.0), 0.0).g) * p;
+}
+
+// metres of snow there, untouched; s = land_snow, rise = the ground's steepness (m per m), y = its height
+float snow_depth(vec2 xz, float s, float rise, float y) {
+	float t = smoothstep(0.30, 0.76, pl_tile(xz * 0.5).x * 0.62 + pl_tile(xz * 4.0).x * 0.38);
+	t *= 1.0 - 0.85 * smoothstep(0.22, 0.60, rise);
+	float d = mix(0.10, 1.0, pow(t, 1.25)) * s;
+	return y <= PL_SEA + 0.001 ? min(d, 0.10) : d;
+}
+
 // the plain ground's own colour out there, and how much of the sand it covers
 vec4 land_paint(vec2 xz) {
 	float p = land_planet(xz);
@@ -244,7 +268,7 @@ vec4 wide_k(vec2 xz) {
 	vec4 far_k = vec4(0.0);
 	if (pl > 0.0) {
 		far_k = textureLod(kmap, pl_kuv(xz, 0.0), 0.0);
-		float dp = PL_SEA - pl_quick(xz);
+		float dp = far_k.g > 0.525 ? -1.0 : PL_SEA - pl_quick(xz);       // (in the snow the sea is frozen)
 		far_k.g = clamp(dp * 0.5, 0.0, 1.0);
 		far_k.r *= step(dp, 0.0);
 		if (pl >= 1.0) {
@@ -293,6 +317,7 @@ void land_kn(vec2 xz, out vec4 k, out vec3 n) {
 		vec4 g = pl_ground(xz);
 		n = normalize(vec3(-g.y, 1.0, -g.z));
 		k = vec4(textureLod(kmap, pl_kuv(xz, 0.0), 0.0).rgb, 0.0);
+		g.w *= step(k.g, 0.525);                               // (in the snow the sea is frozen: snow_at 0.5)
 		k.g = clamp(g.w * 0.5, 0.0, 1.0);
 		k.r *= step(g.w, 0.0);
 	} else {

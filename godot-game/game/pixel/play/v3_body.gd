@@ -83,6 +83,8 @@ func temp() -> float:
 		return play.cave.air_temp()        # cave air: the same 14 C day and night (the cave is a walk-in, not a room)
 	if not on_foot() or indoors():
 		return 20.0
+	if play.surface != null:
+		return play.surface._air()
 	var h: float = main.hour
 	var day := clampf(sin((h - 6.0) / 14.0 * PI), 0.0, 1.0)
 	return 12.0 + 19.0 * day

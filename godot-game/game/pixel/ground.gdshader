@@ -8,6 +8,7 @@ render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 #include "res://shaders/light_common.gdshaderinc"
 #include "res://pixel/pixel_common.gdshaderinc"
 #include "res://pixel/land.gdshaderinc"
+#include "res://pixel/snow_ground.gdshaderinc"
 
 uniform sampler2D grove_map : filter_linear, repeat_disable;   // 12-25: 1 grove, 0 glade (valley_scatter.grove_map)
 uniform float grove_thin = 0.0;       // 0 = no glades in the far canopy (link fthin=0)
@@ -275,6 +276,9 @@ void fragment() {
 		sand_w *= 1.0 - step(0.55, mudk);
 	}
 	sand_w *= 1.0 - step(0.30, k.g);
+	if (away > 0.5 && land_snow(xz) > 0.9) {
+		sand_w = 0.0;                    // nor under snow
+	}
 	// 12-30: nor under the pad's concrete, which covers it all but for its last metres
 	float sq = max(abs(xz.x), abs(xz.y));
 	sand_w *= step(31.4, sq);
@@ -589,6 +593,15 @@ void fragment() {
 		}
 	}
 	vec3 base = c;
+	// the snow land (12-31, snow_ground.gdshaderinc)
+	float snk = 0.0;
+	float pit = 1.0;
+	float glint = 0.0;
+	float sn = paint.a > 0.0 ? land_snow(xz) : 0.0;
+	if (sn > 0.01) {
+		vec2 rise = -n.xz / max(n.y, 0.05);
+		snk = snow_ground(xz, nz, sn, vec3(wpos.y + sink, rise), rk, normalize(INV_VIEW_MATRIX[2].xyz), detail, max(length(dFdx(xz)), 0.01), base, n, pit, glint);
+	}
 	// tracks (tyres, boots): pressed sand reads darker and a little cooler; faint on rock, gone in water
 	float in_water = smoothstep(0.02, 0.2, k.g);
 	// boot prints (12-23): how the ground takes them: dry sand slumps soft, packed paths and crust hold an edge,
@@ -706,6 +719,7 @@ void fragment() {
 	if (mk > 0.0) {
 		sandk *= 1.0 - mk;
 	}
+	sandk *= 1.0 - snk;
 	sandk *= 1.0 - max(wear_v.g, wear_v.r);        // packed ground has no wind ripples
 	if (sandk > 0.0) {
 		vec2 rdir = vec2(0.36, 0.93);
@@ -713,7 +727,7 @@ void fragment() {
 		n = normalize(n - vec3(rdir.x, 0.0, rdir.y) * cos(rph) * 0.20 * sandk);
 	}
 	vec3 lp = wpos + vec3(0.0, sink, 0.0);      // the far ring is drawn a little low: light it at the land's real height
-	float vis = px_sun(lp, n, FRAGCOORD.xy) * cloud_shade(xz);
+	float vis = px_sun(lp, n, FRAGCOORD.xy) * cloud_shade(xz) * pit;
 	// Grigor 12-23 NOTE (dunes at dawn "way too harsh and has too much contrast"): a low sun comes through a thick,
 	// bright sky, so long shadows on the land are filled in more than midday ones
 	float low_fill = 0.5 * (1.0 - smoothstep(0.12, 0.5, sun_dir.y));
@@ -727,6 +741,7 @@ void fragment() {
 	// (and the slopes turned from a low sun are filled in the same way: dune backs no longer go near black)
 	if (low_fill > 0.0) o = mix(o, paint_light_dir(base, normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.7)), vis, normalize(sun_dir + vec3(0.0, 0.35, 0.0))) * cao, low_fill);
 	}
+	o += sun_color.rgb * glint * vis * 0.55;
 	o += vec3(1.0, 0.70, 0.36) * lens * pad_lit * 1.4;
 	// wet mud shines: flat patches of sky in it, and water standing in the prints
 	if (mud_wet > 0.0) {

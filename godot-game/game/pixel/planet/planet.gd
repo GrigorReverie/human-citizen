@@ -109,7 +109,7 @@ func into(ah: Image, ak: Image) -> void:
 	for l in PlanetRecipe.LANDS:
 		var c := Color(String(l["col"]))
 		var k: Array = l["kinds"]
-		lk.append([[int(k[0] * 255.0), 0, int(k[1] * 255.0), int((k[2] * 0.5 + 0.5) * 250.0) + 5], [c.r8, c.g8, c.b8, int(float(l["paint"]) * 255.0)],
+		lk.append([[int(k[0] * 255.0), 255 if l["id"] == "snow" else 0, int(k[1] * 255.0), int((k[2] * 0.5 + 0.5) * 250.0) + 5], [c.r8, c.g8, c.b8, int(float(l["paint"]) * 255.0)],
 			(l["shape"] as Array).map(func(v): return int(v / PlanetRecipe.SHAPE_M * 255.0))])
 	for i in ix.size():
 		var e: Array = lk[ix[i]]
@@ -286,8 +286,74 @@ func ground(x: float, z: float) -> Vector4:
 		sx += rd * v4[q] / T_TEX
 		sz += rv * e4[q] / T_TEX
 	if y < PlanetRecipe.SEA_Y:
-		return Vector4(PlanetRecipe.SEA_Y, 0.0, 0.0, PlanetRecipe.SEA_Y - y)
+		return Vector4(PlanetRecipe.SEA_Y, 0.0, 0.0, 0.0 if snow_at(x, z) > 0.5 else PlanetRecipe.SEA_Y - y)      # (in the snow the sea is frozen)
 	return Vector4(y, sx, sz, 0.0)
+
+
+## one of the relief tiles' two patterns between four texels, at a spot measured in texels (as pl_tile in land.gdshaderinc)
+func _tile(u: float, v: float) -> Vector2:
+	u -= 0.5
+	v -= 0.5
+	var i := floori(u)
+	var j := floori(v)
+	var fx := u - i
+	var fy := v - j
+	var a := ((j & 511) * T_N + (i & 511)) * 2
+	var b := ((j & 511) * T_N + ((i + 1) & 511)) * 2
+	var c := (((j + 1) & 511) * T_N + (i & 511)) * 2
+	var d := (((j + 1) & 511) * T_N + ((i + 1) & 511)) * 2
+	return Vector2(lerpf(lerpf(_t1[a], _t1[b], fx), lerpf(_t1[c], _t1[d], fx), fy), lerpf(lerpf(_t1[a + 1], _t1[b + 1], fx), lerpf(_t1[c + 1], _t1[d + 1], fx), fy)) / 255.0
+
+
+## how much of the snow land a spot is, 0..1 (as land_snow in land.gdshaderinc: change both)
+func snow_at(x: float, z: float) -> float:
+	if _snow_ix < 0:
+		_snow_ix = PlanetRecipe.land_ix("snow")
+	var w := Planet.weight(x, z)
+	if w <= 0.0:
+		return 0.0
+	var r := _tile(x / T_TEX, z / T_TEX)
+	var c := _cell(x, z)
+	var cx: float = fposmod(c[0], PlanetRecipe.N)
+	var cy: float = fposmod(c[1], PlanetRecipe.M * 2)
+	if cy >= PlanetRecipe.M:
+		cy = PlanetRecipe.M * 2 - cy
+		cx = fposmod(cx + PlanetRecipe.N * 0.5, PlanetRecipe.N)
+	cx = fposmod(cx + (r.x - 0.5) * 1.3, PlanetRecipe.N) + 0.5
+	cy = clampf(cy + (r.y - 0.3) * 1.1, 0.0, PlanetRecipe.M) + 0.5
+	var i := floori(cx)
+	var j := floori(cy)
+	var k := j * W + i
+	var fx := cx - i
+	var fy := cy - j
+	var on := lerpf(lerpf(float(ix[k] == _snow_ix), float(ix[k + 1] == _snow_ix), fx), lerpf(float(ix[k + W] == _snow_ix), float(ix[k + W + 1] == _snow_ix), fx), fy)
+	return smoothstep(0.30, 0.75, on) * w
+
+var _snow_ix := -1
+
+
+## metres of snow lying on a spot, before anybody walked there: ankle deep on what the wind sweeps, to the waist where it
+## drifts together (as snow_depth in land.gdshaderinc: change both). The land's height is the top of it: feet sink in below
+const SNOW_MIN := 0.10
+const SNOW_MAX := 1.0
+func snow_depth(x: float, z: float) -> float:
+	var s := snow_at(x, z)
+	if s <= 0.01:
+		return 0.0
+	var a := _tile(x * 0.5, z * 0.5)
+	var b := _tile(x * 4.0, z * 4.0)
+	var t := smoothstep(0.30, 0.76, a.x * 0.62 + b.x * 0.38)
+	var g := ground(x, z)
+	t *= 1.0 - 0.85 * smoothstep(0.22, 0.60, sqrt(g.y * g.y + g.z * g.z))
+	var d := lerpf(SNOW_MIN, SNOW_MAX, pow(t, 1.25)) * s
+	if g.x <= PlanetRecipe.SEA_Y:
+		d = minf(d, 0.10)                 # the wind keeps the ice nearly bare
+	for q in packed:
+		d = minf(d, lerpf(0.05, SNOW_MAX, smoothstep(q.z, q.z + 3.0, Vector2(x - q.x, z - q.y).length())))
+	return d
+
+## where the snow lies trodden or blown flat: under a landed ship, round a camp (x, z, radius), told to the ground too
+var packed: Array[Vector3] = []
 
 
 ## which land a spot lies in (PlanetRecipe.LANDS), the nearest cell

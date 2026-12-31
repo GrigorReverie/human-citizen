@@ -398,6 +398,10 @@ func _warm_shaders() -> void:
 	var ms: Array = [cs._mat, cs._gmat, cs._hmat, cs._smat]
 	if storm != null and storm.auto:
 		ms.append_array([storm._tint.material_override if storm._tint else null, storm._dust.material_override if storm._dust else null])
+	for sh in ["res://pixel/fx/breath.gdshader"] + (["res://pixel/fx/snow_fall.gdshader"] if ground.planet != null else []):
+		var sm := ShaderMaterial.new()
+		sm.shader = load(sh)
+		ms.append(sm)
 	for m in ms:
 		if m is ShaderMaterial:
 			var q := MeshInstance3D.new()
@@ -517,6 +521,9 @@ func _stream() -> void:
 		if pieces.mats.has(fa):
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("lod_tree", 1.0)
 			(pieces.mats[fa] as ShaderMaterial).set_shader_parameter("tree_true", 0.0 if opts.get("tlight", "1") == "0" else 1.0)
+	if pieces.mats.has("snow"):
+		(pieces.mats["snow"] as ShaderMaterial).set_shader_parameter("snowy", 1.0)
+		(pieces.mats["snow"] as ShaderMaterial).set_shader_parameter("tree_true", 1.0)
 	if pieces.mats.has("town"):
 		(pieces.mats["town"] as ShaderMaterial).set_shader_parameter("true_depth", 0.0 if opts.get("tdepth", "1") == "0" else 1.0)
 	RenderingServer.global_shader_parameter_set("px_focus", Vector4(fc.x, ground.height_at(fc.x, fc.y), fc.y, float(opts.get("fread", "1"))))
@@ -1378,6 +1385,7 @@ func _planet_step() -> void:
 	_fly_focus.position += d3
 	captain.position += d3
 	_foot_last += d3
+	trail.shift(d)
 	rig.shift(d3)
 	_cloud_off -= d
 	fleet.shift(d3)
@@ -1385,6 +1393,8 @@ func _planet_step() -> void:
 		rover.position += d3
 	if play != null and play.world != null:
 		play.world.shift(d)
+		if play.surface != null:
+			play.surface.snow.shift(d)
 	if hud != null and hud.device != null:
 		hud.device.shift(d)
 	ground.planet_moved()
@@ -3831,7 +3841,13 @@ func _think() -> void:
 		pool = ["The valley smells of iron when it's wet.", "Every track we made, gone by morning.", "Somebody will be glad of this water."]
 	elif storm != null and storm.fog() > 0.5:
 		pool = ["Listen first. Then walk.", "The creek's still there. I can hear it.", "Roofs floating on milk."]
-	pool.append_array(["Quiet out here. I like quiet.", "Wind's turning. Dust by evening.", "Long way from anywhere. Good."])
+	var white: bool = play != null and play.surface.snow.land_here()
+	if white and storm != null and storm.rain_node.snow() > 0.3:
+		pool = ["White above, white below. Pick a tree and walk to it.", "Can't feel my fingers. Keep moving.", "Our tracks won't last the hour."]
+	elif white:
+		pool = ["Snow eats every sound.", "Deep in the hollows. Stay on the ridges.", "A fire would be worth a week's pay.", "Nobody's been here. The snow would say so."]
+	if not white:
+		pool.append_array(["Quiet out here. I like quiet.", "Wind's turning. Dust by evening.", "Long way from anywhere. Good."])
 	var pick := ""
 	for l in pool:
 		if not (l in _said):
@@ -3902,7 +3918,8 @@ func ui_test_rows() -> Array:
 	if storm != null:
 		rows.append({"id": "t_storm", "label": "Weather", "value": storm.now_name(), "icon": "weather"})
 		if _you_open == "t_storm":
-			for w in [["rain", "Rain", ""], ["pour", "Downpour", "Thunder"], ["fog", "Fog", ""], ["0", "Light sandstorm", ""], ["1", "Heavy sandstorm", "Usual"], ["2", "Blackout sandstorm", "Rare"]]:
+			var kinds := [["snow", "Snowfall", ""], ["blizzard", "Blizzard", "Bitter cold"], ["fog", "Fog", ""]] if play != null and play.surface.snow.land_here() else []
+			for w in kinds if not kinds.is_empty() else [["rain", "Rain", ""], ["pour", "Downpour", "Thunder"], ["fog", "Fog", ""], ["0", "Light sandstorm", ""], ["1", "Heavy sandstorm", "Usual"], ["2", "Blackout sandstorm", "Rare"]]:
 				rows.append({"id": "t_storm=" + w[0], "label": "      " + w[1], "value": w[2], "icon": ""})
 			rows.append({"id": "t_storm=off", "label": "      Clear it", "value": "", "icon": ""})
 	if pl != null and pl.on("ideas"):

@@ -194,6 +194,7 @@ func dress(s: ValleyScatter, key: Vector2i, small: bool) -> void:
 	var high := where == "The Shoulder"
 	p.begin_chunk(key)
 	if g.planet_w(mid.x, mid.y) > 0.4:          # past the hand-made land: plain ground (each land's own plants come next)
+		SnowDress.dress(s, key, small, _clear)
 		p.end_chunk()
 		return
 	if roads != null:
