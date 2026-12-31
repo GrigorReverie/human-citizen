@@ -8,6 +8,7 @@ var spots := {
 	"wreck49": [Vector2(1045, -233), "49", "10.1"], "valley57": [Vector2(1190, -382), "57", "11.8"],
 	"halden50": [Vector2(100, -20), "50", "16.5"], "halden33n": [Vector2(75, -26), "33", "21.0"],
 	"pad50": [Vector2(-12, 38), "50", "18.8"], "field14": [Vector2(66, -190), "14", "11.0"], "field50": [Vector2(66, -190), "50", "11.0"],
+	"mill50": [Vector2(3491, -635), "50", "13.0"], "salt50": [Vector2(-5204, 2104), "50", "13.0"], "road50": [Vector2(-5066, 1662), "50", "13.0"],
 	"forest50": [Vector2(1845, 197), "50", "15.0"]}
 var name_ := ""
 var out := ""
@@ -71,6 +72,10 @@ func _ablate() -> void:
 			main.ground.far.visible = false
 		"nopieces":
 			main.pieces.visible = false
+		"noroad":
+			main.land.roads = null
+			for m in main.ground.materials():
+				m.set_shader_parameter("road_n", 0)
 		"last":
 			for m in main.ground.materials():
 				m.render_priority = 100

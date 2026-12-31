@@ -14,6 +14,7 @@ var list: Array = []                  # {a, b, pts: PackedVector2Array}
 var segs: Array = []                  # [from, to]
 var _grid := {}                       # cell -> stretches near it
 var _near := Vector2(INF, INF)
+var _far := 0.0                       # how far out the last asking looked, m
 
 
 static func all() -> Array:
@@ -65,14 +66,18 @@ func between(a: String, b: String) -> PackedVector2Array:
 
 
 ## the stretches nearest to where he looks, for the ground
-func show(focus: Vector2, mats: Array) -> void:
-	if focus.distance_to(_near) < 12.0:
+## the ground asks every stretch it is given about every pixel, so it only gets the ones that can be in the picture:
+## none at all on open land, two or three on foot by a road, all twenty from high up
+func show(focus: Vector2, mats: Array, reach := 900.0) -> void:
+	var far := clampf(reach + 40.0, 60.0, 900.0)
+	if focus.distance_to(_near) < 12.0 and far <= _far and far > _far * 0.7:
 		return
 	_near = focus
+	_far = far * 1.1
 	var by := []
 	for s in segs:
 		var d: float = focus.distance_squared_to(Geometry2D.get_closest_point_to_segment(focus, s[0], s[1]))
-		if d < 900.0 * 900.0:
+		if d < _far * _far:
 			by.append([d, s])
 	by.sort_custom(func(x, y): return x[0] < y[0])
 	var v := PackedVector4Array()

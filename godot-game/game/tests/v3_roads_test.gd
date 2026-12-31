@@ -27,6 +27,26 @@ func _initialize() -> void:
 			steep = maxf(steep, absf(main.ground.height_at(p[i].x, p[i].y) - main.ground.height_at(p[i + 1].x, p[i + 1].y)) / p[i].distance_to(p[i + 1]))
 			wet = maxf(wet, main.ground.kinds_at(p[i].x, p[i].y).g)
 		ok(steep < 0.3 and wet < 0.03, "%s - %s: drivable all the way (steepest %.2f)" % [r["a"], r["b"], steep])
+	# the ground gets every stretch that can be in the picture, and none where no road is
+	var roads = main.land.roads
+	var missed := 0
+	var most := 0
+	for view in [110.0, 300.0]:
+		for i in range(0, roads.segs.size(), 7):
+			var f: Vector2 = roads.segs[i][0]
+			roads.show(f, [main.ground.mat], view)
+			most = maxi(most, int(main.ground.mat.get_shader_parameter("road_n")))
+			# 12 m on he has not asked again yet: still nothing missing
+			for s in roads.segs:
+				var c := Geometry2D.get_closest_point_to_segment(f + Vector2(8, 8), s[0], s[1])
+				if c.distance_to(f + Vector2(8, 8)) < view + 8.0:
+					var v := Vector4(s[0].x, s[0].y, s[1].x, s[1].y)
+					var n: int = main.ground.mat.get_shader_parameter("road_n")
+					if n < Roads.SHOWN and not main.ground.mat.get_shader_parameter("road_seg").slice(0, n).has(v):
+						missed += 1
+	ok(missed == 0, "no stretch missing from the picture (%d, up to %d at a time)" % [missed, most])
+	roads.show(Vector2(9000, 9000), [main.ground.mat], 110.0)
+	ok(main.ground.mat.get_shader_parameter("road_n") == 0, "open land asks about no road")
 	for r in tr.rounds:
 		var way: FollowRoad = r["way"]
 		var sharp := 0.0

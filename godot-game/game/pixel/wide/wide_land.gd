@@ -331,7 +331,7 @@ func stream(focus: Vector2, reach: float) -> void:
 	if not on:
 		return
 	if roads != null:
-		roads.show(focus, [main.ground.mat, main.ground.far_mat])
+		roads.show(focus, [main.ground.mat, main.ground.far_mat], reach)
 	if traffic != null:
 		traffic.stream(focus, reach, minf(main.get_process_delta_time(), 0.1))
 	_wear_step()
