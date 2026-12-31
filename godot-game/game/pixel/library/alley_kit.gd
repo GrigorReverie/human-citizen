@@ -1,20 +1,42 @@
 class_name AlleyKit
 ## Back alleys for any city (Grigor 12-31: "I want the alley to look like an alley, like a path between the buildings. So there
 ## should be added to the library back alleys, types of stuff"). Says what lies and stands where; whoever builds the city adds it.
-##   lane()   a paved path with a wet gutter from a to b, things along the wall the camera sees, arches at its mouths, washing over it
+##   lane()   a paved path from a to b, things along the wall the camera sees, an arch or a gate at its mouths, washing over it
+##   lights(), air()   what glows in it and what steams, for whoever draws light and smoke (AlleyAir)
 ##   cut()    the floor and the knee-high walls of a building that gave way (SeePast), so the gap beside it still reads as a gap
-## Street metres: x east, y north. Every answer is [piece, x, y, lift in m]. Pictures: blender/pixel_city/city_alley.py
+## Street metres: x east, y north. Every answer is [piece, x, y, lift in m]. Pictures: blender/pixel_city/city_alley.py, city_alley_more.py
 
 const LEN := 3.7                       # a length of paving (4 m drawn, the ends run into each other)
 const WIDE := 3.3
-const THINGS := {"bins": [3.0, 1.0], "crates": [2.6, 1.1], "grow": [2.5, 1.0], "nook": [3.2, 1.15], "units": [2.9, 0.85], "gas": [2.6, 0.85]}      # along the wall, out from it
+## what leans on a wall: along the wall, out from it
+const THINGS := {"bins": [3.0, 1.0], "crates": [2.6, 1.1], "grow": [2.5, 1.0], "nook": [3.2, 1.15], "units": [2.9, 0.85], "gas": [2.6, 0.85],
+	"stair": [3.4, 1.05], "shrine": [1.8, 0.9], "cards": [2.8, 1.3], "mend": [3.2, 1.2], "wash": [3.0, 1.15], "door": [2.7, 1.0], "den": [2.4, 0.75], "paint": [3.0, 0.5],
+	"pipes": [3.3, 0.65], "scrap": [3.0, 1.15], "coop": [2.6, 1.1], "dye": [3.2, 1.1], "meters": [2.1, 0.55], "cellar": [2.9, 1.1], "rain": [1.8, 0.85], "stash": [3.0, 1.05]}
+const OVER := ["line", "lamps", "bridge", "props"]         # from wall to wall over it, where the walls are 2.4 to 3.6 m apart
+const MOUTH := ["arch", "gate", "veil"]                    # what you walk through at its end (the same)
+const PAVES := ["sett", "mud", "brick", "slab"]
 const OUT := 0.45
 const WALK := 1.2                      # this much stays free to walk beside a thing
+## light: piece -> [[along the wall, out from it, height, colour, reach], ...]; over a lane: across it, along it
+const WARM := Color(1.5, 1.0, 0.52)
+const RED := Color(1.5, 0.30, 0.20)
+const LIGHTS := {"arch": [[0.0, 0.0, 2.4, WARM, 8.0]], "veil": [[0.0, -0.3, 2.1, Color(1.5, 0.62, 0.34), 6.5]], "lamps": [[0.0, 0.0, 3.2, Color(1.4, 0.82, 0.44), 8.0]], "bridge": [[0.3, -0.4, 3.0, WARM, 6.0]],
+	"shrine": [[0.0, 0.6, 1.2, Color(1.4, 0.85, 0.42), 5.0]], "cards": [[0.0, 0.75, 1.7, WARM, 6.0]], "mend": [[-0.7, 0.5, 1.9, WARM, 6.0]], "door": [[0.1, 0.6, 2.0, WARM, 6.5]], "den": [[0.0, 0.5, 2.4, RED, 6.0]],
+	"cellar": [[-0.4, 0.55, 0.4, Color(1.3, 0.8, 0.4), 4.0]], "fire": [[0.0, 0.0, 1.0, Color(1.6, 0.72, 0.28), 8.0]]}
+## what rises from it: piece -> [kind, along, out, height]
+const AIR := {"door": ["steam", 0.95, 0.4, 2.9], "pipes": ["steam", -0.7, 0.35, 0.7], "wash": ["mist", -0.35, 0.5, 0.9], "dye": ["mist", -0.1, 0.5, 0.95], "fire": ["fire", 0.0, 0.0, 0.85]}
 
 
-## a, b = its ends on the middle line (north-south or east-west). o: wide (wall to wall), seed, arch ("a", "b", "ab"), lines (how
-## many washing lines), wall (how far the wall with things stands from the middle; wide / 2), clear ([[from, to], ...] metres from a
-## with nothing in them: a door, a shop), things (names in order; without it the dice choose)
+## a, b = its ends on the middle line (north-south or east-west). o:
+##   wide, seed   wall to wall; the dice
+##   pave         one of PAVES
+##   a, b         what stands across its two ends (MOUTH)
+##   over         [OVER, ...] spread along it
+##   things       what leans on the wall this view shows, in order; without it the dice choose
+##   walls        where that wall is not one straight line: [[from, to, metres from the middle to the wall, wide there, things], ...],
+##                metres along from a; nothing stands outside them
+##   clear        [[from, to], ...] with nothing in them: a door, a shop
+##   mid          [[piece, along, across], ...] standing free
 static func lane(a: Vector2, b: Vector2, o := {}) -> Array:
 	var out: Array = []
 	var east := absf(b.x - a.x) > absf(b.y - a.y)
@@ -23,21 +45,32 @@ static func lane(a: Vector2, b: Vector2, o := {}) -> Array:
 	var side := Vector2(0, 1) if east else Vector2(1, 0)      # the wall this view shows: north of a lane east, east of a lane north
 	var way := "e" if east else "n"
 	var wide: float = o.get("wide", WIDE)
+	var pave: String = o.get("pave", "sett")
 	var dice := RandomNumberGenerator.new()
 	dice.seed = int(o.get("seed", 1)) * 7919 + 13
 	var n := maxi(1, ceili((long - 0.3) / LEN))
 	for i in n:
 		var q := a + dir * (long * (i + 0.5) / n)
-		out.append(["city_lane_%s%d" % [way, 1 + (i + int(o.get("seed", 1))) % 2], q.x, q.y, 0.03 + 0.002 * (i % 2)])
-	for m in str(o.get("arch", "")):
-		var q2 := a + dir * 0.35 if m == "a" else b - dir * 0.35
-		out.append(["city_al_arch_" + way, q2.x, q2.y, 0.0])
-	var lines: int = o.get("lines", 0)
-	for i in lines:
-		var q3 := a + dir * (long * (i + 0.7) / (lines + 0.4))
-		out.append(["city_al_line_" + way, q3.x, q3.y, 0.0])
-	var wall: float = o.get("wall", wide * 0.5)
-	var deck: Array = o.get("things", []).duplicate()
+		var id := "city_lane_%s%d" % [way, 1 + (i + int(o.get("seed", 1))) % 2] if pave == "sett" else "city_lane_%s_%s" % [pave, way]
+		out.append([id, q.x, q.y, 0.03 + 0.002 * (i % 2)])
+	for m in ["a", "b"]:
+		if o.has(m):
+			var q2 := a + dir * 0.35 if m == "a" else b - dir * 0.35
+			out.append(["city_al_%s_%s" % [o[m], way], q2.x, q2.y, 0.0])
+	var over: Array = o.get("over", [])
+	for i in over.size():
+		var q3 := a + dir * (long * (i + 0.7) / (over.size() + 0.4))
+		out.append(["city_al_%s_%s" % [over[i], way], q3.x, q3.y, 0.0])
+	for m in o.get("mid", []):
+		var q4: Vector2 = a + dir * float(m[1]) + side * float(m[2])
+		out.append(["city_al_" + str(m[0]), q4.x, q4.y, 0.0])
+	for w in o.get("walls", [[0.5, long, wide * 0.5, wide, o.get("things", [])]]):
+		_lean(out, a, dir, side, "s" if east else "w", w, o.get("clear", []), dice)
+	return out
+
+
+static func _lean(out: Array, a: Vector2, dir: Vector2, side: Vector2, face: String, w: Array, clear: Array, dice: RandomNumberGenerator) -> void:
+	var deck: Array = w[4].duplicate()
 	var free := deck.is_empty()
 	if free:
 		deck = THINGS.keys()
@@ -46,32 +79,63 @@ static func lane(a: Vector2, b: Vector2, o := {}) -> Array:
 			var h = deck[i]
 			deck[i] = deck[j]
 			deck[j] = h
-	var t := 0.9
+	# (things named: what room they leave is shared out between them, so a lane is not all at its one end)
+	var room: float = float(w[1]) - 0.4 - float(w[0]) - 0.4
+	for id in deck:
+		room -= float(THINGS[id][0])
+	for c in clear:
+		room -= maxf(0.0, minf(c[1], w[1]) - maxf(c[0], w[0]))
+	var gap := clampf(room / maxi(deck.size(), 1), 0.35, 5.0)
+	var t: float = float(w[0]) + 0.4
 	var k := 0
-	while k < deck.size() * (3 if free else 1):
-		var id: String = deck[k % deck.size()]
-		var w: float = THINGS[id][0]
-		if t + w > long - 0.4:
+	while k < deck.size():
+		var id: String = deck[k]
+		var l: float = THINGS[id][0]
+		if t + l > float(w[1]) - 0.3:
 			break
 		var hit := -1.0
-		for c in o.get("clear", []):
-			if t < float(c[1]) and t + w > float(c[0]):
+		for c in clear:
+			if t < float(c[1]) and t + l > float(c[0]):
 				hit = float(c[1])
 		if hit >= 0.0:
 			t = hit + 0.05
 			continue
 		k += 1
-		if wide - float(THINGS[id][1]) < WALK:
+		if float(w[3]) - float(THINGS[id][1]) < WALK:
 			continue
-		var at := a + dir * (t + w * 0.5) + side * (wall - OUT)
-		out.append(["city_al_%s_%s" % [id, "s" if east else "w"], at.x, at.y, 0.0])
-		t += w + dice.randf_range(0.5, 2.2)
+		var at := a + dir * (t + l * 0.5) + side * (float(w[2]) - OUT)
+		out.append(["city_al_%s_%s" % [id, face], at.x, at.y, 0.0])
+		t += l + (dice.randf_range(0.5, 2.2) if free else gap * dice.randf_range(0.6, 1.3))
+
+
+## where a spot of a laid thing is on the ground: its along and out (or across and along, for what hangs over a lane)
+static func _of(e: Array, u: float, v: float) -> Vector2:
+	match str(e[0]).get_slice("_", 3):
+		"s": return Vector2(e[1] + u, e[2] + OUT - v)
+		"w": return Vector2(e[1] + OUT - v, e[2] + u)
+		"e": return Vector2(e[1] + v, e[2] + u)
+	return Vector2(e[1] + u, e[2] + v)
+
+
+## the lights of what lane() laid: [x, y, height, colour, reach]
+static func lights(list: Array) -> Array:
+	var out: Array = []
+	for e in list:
+		for l in LIGHTS.get(str(e[0]).get_slice("_", 2), []) if str(e[0]).begins_with("city_al_") else []:
+			var q := _of(e, l[0], l[1])
+			out.append([q.x, q.y, l[2], l[3], l[4]])
 	return out
 
 
-## the lanterns under its arches: [x, y, height]
-static func lanterns(list: Array) -> Array:
-	return list.filter(func(e): return str(e[0]).begins_with("city_al_arch")).map(func(e): return [e[1], e[2], 2.4])
+## steam, mist and fire: [kind, x, y, height]
+static func air(list: Array) -> Array:
+	var out: Array = []
+	for e in list:
+		var k := str(e[0]).get_slice("_", 2)
+		if str(e[0]).begins_with("city_al_") and AIR.has(k):
+			var q := _of(e, AIR[k][1], AIR[k][2])
+			out.append([AIR[k][0], q.x, q.y, AIR[k][3]])
+	return out
 
 
 ## x, y = its middle, w, d = its size, sd = the dice. A shop or two in front (south), rooms behind, walls with a gap for the doors

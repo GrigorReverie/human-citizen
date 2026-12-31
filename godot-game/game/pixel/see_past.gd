@@ -9,6 +9,7 @@ extends RefCounted
 const MOST := 6                     # as many as the shader takes (piece_body, gone)
 const OPEN_S := 0.35
 var stub := 0.45                    # m of wall left standing (0 where the place lays the opened house down itself, AlleyKit.cut)
+var lean := 0.0                     # m left standing of what leans on its walls (0 = it all stays, as in a town without alleys)
 const ROUND := [2.5, 5.0]           # m round him that should be in view too, once something hides him
 
 var mats: Array = []
@@ -50,6 +51,14 @@ func _inside(x: float, z: float) -> bool:
 	return false
 
 
+## has what leans on a wall here (p) gone down with its house?
+func leant(p: Vector3, him: Vector3) -> bool:
+	for b in boxes:
+		if b[8] > 0.4 and lean > 0.0 and p.x > b[0] - 1.2 and p.x < b[2] + 1.2 and p.z > b[1] - 1.2 and p.z < b[3] + 1.2:
+			return Vector2(p.x - him.x, p.z - him.z).length() > 4.75
+	return false
+
+
 func tick(dt: float, at: Vector3, to_cam: Vector3, on := true) -> void:
 	_t -= dt
 	if _t <= 0.0:
@@ -72,12 +81,17 @@ func tick(dt: float, at: Vector3, to_cam: Vector3, on := true) -> void:
 	if _want.is_empty() and not _live:
 		return
 	var out: Array = []
+	var half: Array = []
 	for i in boxes.size():
 		boxes[i][8] = move_toward(boxes[i][8], 1.05 if _want.has(i) else 0.0, dt / OPEN_S)
 		if boxes[i][8] > 0.0 and out.size() < MOST:
 			out.append(Vector4(boxes[i][6], boxes[i][7], boxes[i][8], stub))
+			half.append(Vector4((boxes[i][2] - boxes[i][0]) * 0.5, (boxes[i][3] - boxes[i][1]) * 0.5, lean, 0.0))
 	_live = not out.is_empty()
 	while out.size() < MOST:
 		out.append(Vector4.ZERO)
+		half.append(Vector4.ZERO)
 	for m in mats:
 		(m as ShaderMaterial).set_shader_parameter("gone", PackedVector4Array(out))
+		(m as ShaderMaterial).set_shader_parameter("gone_b", PackedVector4Array(half))
+		(m as ShaderMaterial).set_shader_parameter("gone_him", Vector2(at.x, at.z))

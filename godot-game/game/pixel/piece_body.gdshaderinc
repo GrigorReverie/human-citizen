@@ -49,6 +49,8 @@ uniform float fine_k = 0.0;
 // 12-31 (Grigor: "When I go behind a building like this, the building should go away so I can see the alley and road"):
 // the houses giving way now (SeePast): x, z of the piece, how far gone 0..1, the height it is cut down to (m)
 uniform vec4 gone[6];
+uniform vec4 gone_b[6];              // ... half its width and depth, and what leans on it is cut down to z metres with it, but for
+uniform vec2 gone_him = vec2(0.0);   // what stands right beside him (x, z)
 uniform float paving = 0.0;         // a whole street's ground in one picture: it lies on the land, not a step before it like a wall
 uniform float own_room = 0.0;       // the parked ship's body, ramp and pods: all of them give way to her cutaway, however far out their cards stand
 uniform vec4 car = vec4(0.0);        // a ship's cutaway: the rover in her hold (x, z, cos and sin of its heading; all 0 = none) ...
@@ -109,6 +111,8 @@ void vertex() {
 	for (int i = 0; i < 6; i++) {
 		if (gone[i].z > 0.0 && abs(gone[i].x - base.x) + abs(gone[i].y - base.z) < 0.6) {
 			gone_v = gone[i].zw;
+		} else if (gone[i].z > 0.0 && gone_b[i].z > 0.0 && gone_v.x == 0.0 && max(abs(gone[i].x - base.x) - gone_b[i].x, abs(gone[i].y - base.z) - gone_b[i].y) < 0.55) {
+			gone_v = vec2(gone[i].z * smoothstep(4.0, 5.5, distance(base.xz, gone_him)), gone_b[i].z);
 		}
 	}
 	float w = length(MODEL_MATRIX[0].xyz);
