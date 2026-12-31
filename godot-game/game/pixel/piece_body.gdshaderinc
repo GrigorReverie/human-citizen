@@ -291,7 +291,7 @@ void fragment() {
 	// (Grigor 12-20: no see-through hole round the captain any more; a ghost of him shows through instead, see
 	// shaders/sprite_ghost.gdshader. The hole also sat beside him: VERTEX here is not the drawn point.)
 	vec4 t = texture(nh, uv);
-	if (gone_v.x > 0.0 && bayer < gone_v.x && t.b * hgt > gone_v.y) {
+	if (gone_v.x > 0.0 && bayer < gone_v.x && t.b * hgt >= gone_v.y) {
 		discard;
 	}
 	vec2 nxy = t.xy * 2.0 - 1.0;

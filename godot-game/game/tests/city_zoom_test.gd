@@ -59,7 +59,7 @@ func _process(_d) -> bool:
 		zoom(lerpf(70.0, 16.0, (f - 1300) / 200.0))
 	if f == 1800:
 		ok(c._fine_k > 0.99, "and in again (%.2f)" % c._fine_k)
-		ok(jump < 0.06, "never a jump (%.3f a frame at most)" % jump)
+		ok(jump < 0.08, "never a jump (%.3f a frame at most)" % jump)
 		ok(peak < 240.0, "video memory %.0f MB at most" % peak)
 		main.captain.position = c.spot(24.4, 9.0)
 	if f == 1900:

@@ -12,6 +12,7 @@ const WIDE := 3.3
 const THINGS := {"bins": [3.0, 1.0], "crates": [2.6, 1.1], "grow": [2.5, 1.0], "nook": [3.2, 1.15], "units": [2.9, 0.85], "gas": [2.6, 0.85],
 	"stair": [3.4, 1.05], "shrine": [1.8, 0.9], "cards": [2.8, 1.3], "mend": [3.2, 1.2], "wash": [3.0, 1.15], "door": [2.7, 1.0], "den": [2.4, 0.75], "paint": [3.0, 0.5],
 	"pipes": [3.3, 0.65], "scrap": [3.0, 1.15], "coop": [2.6, 1.1], "dye": [3.2, 1.1], "meters": [2.1, 0.55], "cellar": [2.9, 1.1], "rain": [1.8, 0.85], "stash": [3.0, 1.05]}
+const PROUD := {"paint": 0.26}         # a flat thing stands this much off the wall: heights come in 9 cm steps, closer they flicker into it
 const OVER := ["line", "lamps", "bridge", "props"]         # from wall to wall over it, where the walls are 2.4 to 3.6 m apart
 const MOUTH := ["arch", "gate", "veil"]                    # what you walk through at its end (the same)
 const PAVES := ["sett", "mud", "brick", "slab"]
@@ -103,7 +104,7 @@ static func _lean(out: Array, a: Vector2, dir: Vector2, side: Vector2, face: Str
 		k += 1
 		if float(w[3]) - float(THINGS[id][1]) < WALK:
 			continue
-		var at := a + dir * (t + l * 0.5) + side * (float(w[2]) - OUT)
+		var at := a + dir * (t + l * 0.5) + side * (float(w[2]) - OUT - float(PROUD.get(id, 0.0)))
 		out.append(["city_al_%s_%s" % [id, face], at.x, at.y, 0.0])
 		t += l + (dice.randf_range(0.5, 2.2) if free else gap * dice.randf_range(0.6, 1.3))
 

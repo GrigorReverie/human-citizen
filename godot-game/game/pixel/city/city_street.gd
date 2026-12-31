@@ -20,7 +20,7 @@ const PLAN := [["city_ground", 0, 0],
 	["city_south1", -25, -14], ["city_south2", -7, -13.8], ["city_south3", 12, -14.4], ["city_south2", 31, -14], ["city_south1", 48, -18.4],
 	["city_south3", -36, -23.9], ["city_south2", -17, -23.4], ["city_south1", 1, -23.9], ["city_south3", 21, -24.9], ["city_west", -46, -12.9], ["city_south2", 40, -26.4],
 	["city_south1", -27, -33.4], ["city_south2", -8, -33.4], ["city_south3", 11, -35.4], ["city_south1", 31, -36.4],
-	["city_pole", -19.4, 3.55], ["city_pole", -1.1, 3.6], ["city_pole", 21.6, 3.5], ["city_pole", 8.3, -4.4], ["city_pole", -30, -4.5],
+	["city_pole", -19.4, 3.55], ["city_pole", -2.7, 3.6], ["city_pole", 21.6, 3.5], ["city_pole", 8.3, -4.4], ["city_pole", -30, -4.5],
 	["city_span", -31.5, 0], ["city_span", 1.6, 0], ["city_span", 12.6, 0], ["city_span", 25.8, 0],
 	["city_stall1", -18.2, -5.7], ["city_stall2", 12.4, -5.7], ["city_stall1", 27.5, -5.8], ["city_cart", 2.6, -5.0], ["city_mkt_foodcart", -26.6, -5.4],
 	["city_sofa", -36.6, 13.9], ["city_heap", 40.4, 12.6], ["city_heap", -38.0, 6.6], ["city_heap", 6.6, -6.6], ["city_skip", -4.6, -6.2], ["city_pile", 18.4, -6.0], ["city_pile", 40.0, 16.4], ["city_pile", 34.6, -4.8],
@@ -31,7 +31,7 @@ const LANES := [
 	# off the street, north side
 	[Vector2(-33.7, 4.8), Vector2(-33.7, 15.7), {"seed": 11, "pave": "mud", "walls": [[0.0, 7.3, 1.7, 3.4, ["mend", "scrap"]]], "mid": [["fire", 7.6, -2.6]]}],                                    # the mender's
 	[Vector2(-19.0, 4.8), Vector2(-19.0, 15.7), {"wide": 3.0, "seed": 12, "a": "veil", "over": ["lamps"], "things": ["door", "gas", "units"]}],                                                 # the Kettle's back door
-	[Vector2(-0.45, 4.8), Vector2(-0.45, 15.7), {"wide": 2.1, "seed": 13, "pave": "slab", "walls": [[0.0, 10.2, 1.05, 2.1, ["pipes", "shrine", "meters"]]]}],                                  # the slit
+	[Vector2(-0.45, 4.8), Vector2(-0.45, 15.7), {"wide": 2.1, "seed": 13, "pave": "slab", "walls": [[0.0, 10.2, 1.05, 2.1, ["pipes", "paint", "meters"]]]}],                                  # the slit
 	[Vector2(24.5, 4.7), Vector2(24.5, 15.4), {"wide": 3.2, "seed": 1, "a": "arch", "b": "arch", "over": ["line", "line"], "things": ["bins", "crates", "grow"]}],
 	# the lane behind it, 5 m wide, and what opens off that
 	[Vector2(-36, 17.5), Vector2(37, 17.5), {"seed": 2, "walls": [[0.5, 17.5, 2.5, 5.0, ["stash", "stair", "bins"]], [21.5, 35.5, 2.5, 5.0, ["crates", "door", "rain"]], [38.5, 53.5, 3.0, 5.0, ["coop", "cards", "cellar"]], [55.5, 72.5, 3.5, 5.0, ["paint", "nook", "units"]]], "mid": [["barrow", 29.0, -1.2]]}],
@@ -40,7 +40,7 @@ const LANES := [
 	[Vector2(18.5, 19.2), Vector2(18.5, 30.5), {"wide": 2.0, "seed": 5, "pave": "brick", "walls": [[1.8, 10.8, 1.0, 2.0, ["meters", "den", "pipes"]]]}],                                       # the door without a name
 	# the second lane north, and the ways out of it
 	[Vector2(-36, 31.3), Vector2(-11, 31.3), {"seed": 14, "pave": "brick", "walls": [[8.5, 23.5, 2.2, 4.4, ["coop", "grow", "mend"]]]}],
-	[Vector2(-11, 32.2), Vector2(37, 32.2), {"seed": 15, "pave": "brick", "walls": [[3.5, 20.5, 2.3, 4.6, ["cards", "bins", "stair"]], [24.0, 38.0, 2.3, 4.6, ["scrap", "wash"]], [42.5, 47.5, 3.3, 5.0, ["nook"]]], "mid": [["fire", 39.8, 2.0], ["barrow", 12.0, -1.4]]}],
+	[Vector2(-11, 32.2), Vector2(37, 32.2), {"seed": 15, "pave": "brick", "walls": [[3.5, 20.5, 2.3, 4.6, ["cards", "bins", "stair"]], [24.0, 38.0, 2.3, 4.6, ["scrap", "wash"]], [42.5, 47.5, 3.3, 5.0, ["nook"]]], "mid": [["fire", 39.8, -0.9], ["barrow", 12.0, -1.4]]}],
 	[Vector2(-29.4, 33.0), Vector2(-29.4, 43.0), {"wide": 3.8, "seed": 16, "pave": "mud", "walls": [[0.5, 9.5, 1.9, 3.8, ["nook", "scrap"]]]}],
 	[Vector2(-9.5, 33.9), Vector2(-9.5, 43.5), {"wide": 4.0, "seed": 17, "walls": [[0.6, 9.6, 2.0, 4.0, ["dye", "crates"]]]}],
 	[Vector2(11.25, 33.9), Vector2(11.25, 43.5), {"wide": 3.5, "seed": 18, "a": "gate", "over": ["props", "line"], "walls": [[1.0, 9.6, 1.75, 3.5, ["paint", "grow"]]]}],
@@ -55,16 +55,16 @@ const LANES := [
 	[Vector2(-8.75, -27.1), Vector2(-8.75, -20.5), {"wide": 2.5, "seed": 21, "pave": "brick", "b": "gate", "walls": [[0.0, 6.0, 1.25, 2.5, ["gas"]]]}],
 	[Vector2(10.5, -28.5), Vector2(10.5, -20.5), {"wide": 2.0, "seed": 22, "walls": [[0.0, 7.4, 1.0, 2.0, ["pipes", "meters"]]]}],
 	[Vector2(31.75, -28.5), Vector2(31.75, -20.5), {"wide": 2.5, "seed": 23, "pave": "slab", "over": ["line"], "walls": [[0.0, 5.4, 1.25, 2.5, ["stash", "rain"]]]}],
-	[Vector2(-38, -28.9), Vector2(1, -28.9), {"seed": 24, "pave": "slab", "walls": [[0.3, 11.5, 1.0, 2.0, ["paint", "den", "meters"]], [14.0, 28.0, 2.0, 3.0, ["mend", "units", "stash"]], [30.5, 38.5, 1.5, 2.5, ["bins", "shrine"]]]}],
+	[Vector2(-38, -28.9), Vector2(1, -28.9), {"seed": 24, "pave": "slab", "walls": [[0.3, 11.5, 1.0, 2.0, ["pipes", "den", "meters"]], [14.0, 28.0, 2.0, 3.0, ["mend", "units", "stash"]], [30.5, 38.5, 1.5, 2.5, ["bins", "shrine"]]]}],
 	[Vector2(1, -30.3), Vector2(40, -30.3), {"seed": 25, "pave": "mud", "walls": [[0.3, 8.5, 2.9, 4.0, ["dye", "coop"]], [10.5, 29.5, 1.4, 2.5, ["scrap", "cellar", "gas", "door"]], [32.0, 38.8, 0.4, 3.0, ["grow", "crates"]]]}],
 	[Vector2(-16.75, -37.0), Vector2(-16.75, -30.6), {"wide": 3.5, "seed": 26, "pave": "brick", "things": ["cards", "rain"]}],
 	[Vector2(0.25, -39.4), Vector2(0.25, -32.0), {"wide": 2.5, "seed": 27, "things": ["wash", "crates"]}],
-	[Vector2(21.5, -39.8), Vector2(21.5, -32.0), {"wide": 2.0, "seed": 28, "pave": "slab", "things": ["den", "paint"]}]]
+	[Vector2(21.5, -39.8), Vector2(21.5, -32.0), {"wide": 2.0, "seed": 28, "pave": "slab", "things": ["den", "meters"]}]]
 ## buildings are solid as [piece: width, depth]; everything smaller by its own outline (V3Props)
 const SOLID := {"city_low": [11.5, 7.8], "city_slim": [9.5, 10.8], "city_arcade": [12.6, 10.8], "city_corner": [10, 10.8], "city_back1": [17, 9], "city_back2": [14, 9], "city_back3": [15, 9],
 	"city_end": [9, 15], "city_south1": [17, 7], "city_south2": [14, 7], "city_south3": [19, 8], "city_west": [8, 11]}
 ## [x, y, height, colour, reach]: the poles' lamps, shop fronts, the house's own door
-const GLOW := [[-20.1, 3.25, 5.2, Color(1.7, 1.25, 0.7), 11.0], [-1.8, 3.3, 5.2, Color(1.7, 1.25, 0.7), 11.0], [20.9, 3.2, 5.2, Color(1.7, 1.25, 0.7), 11.0], [7.6, -4.7, 5.2, Color(1.7, 1.25, 0.7), 11.0],
+const GLOW := [[-20.1, 3.25, 5.2, Color(1.7, 1.25, 0.7), 11.0], [-3.4, 3.3, 5.2, Color(1.7, 1.25, 0.7), 11.0], [20.9, 3.2, 5.2, Color(1.7, 1.25, 0.7), 11.0], [7.6, -4.7, 5.2, Color(1.7, 1.25, 0.7), 11.0],
 	[-30.7, -4.8, 5.2, Color(1.7, 1.25, 0.7), 11.0], [-12.7, 3.2, 2.4, Color(1.5, 0.85, 0.42), 8.0], [2.2, -5.2, 1.3, Color(1.4, 0.6, 0.24), 6.0], [2.9, 3.2, 2.2, Color(1.1, 0.72, 0.42), 7.0], [12.9, 3.2, 2.2, Color(1.1, 0.72, 0.42), 7.0]]
 ## what he can do on each storey: x, z round the house's middle
 const THINGS := [
@@ -245,7 +245,7 @@ func _stand() -> void:
 	for e in PLAN:
 		if SOLID.has(e[0]) or e[0] == "city_house":
 			var s: Array = SOLID.get(e[0], [float(js["half"][0]) * 2.0, float(js["half"][1]) * 2.0])
-			see.add(spot(e[1], e[2]), s[0], s[1], float(p.piece(e[0])["real_height_m"]))
+			see.add(spot(e[1], e[2]), s[0], s[1], float(p.piece(e[0])["real_height_m"]), p.piece(e[0]).get("top", {}))
 	see.stub = 0.0
 	see.lean = 1.0
 	see.mats = [p.mats["look_city"], p.mats["look_city_ground"]]
