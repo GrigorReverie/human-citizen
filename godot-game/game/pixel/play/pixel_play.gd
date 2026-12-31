@@ -220,6 +220,9 @@ func _apply_pending() -> void:
 	_holding = true
 	while main._sk_wait != null and main.get("welcome") != null and main.welcome.phase == "title" and OutfitPack.state(main._sk_wait.pack) != "fail":
 		await get_tree().process_frame
+	while main.fleet.coming() and main.get("welcome") != null and main.welcome.phase == "title":
+		await get_tree().process_frame
+	main.fleet.ready_for_save()
 	_holding = false
 	var c: Dictionary = _pending.get("captain", {})
 	if c.has("fx"):
@@ -230,6 +233,8 @@ func _apply_pending() -> void:
 	var sh: Dictionary = _pending.get("ship", {})
 	if sh.is_empty():
 		return
+	if bool(sh.get("parked", true)) and sh.has("kind") and sh["kind"] != main.sk.id and main.fleet.on:
+		return                               # (her pictures never came: he is by another of his ships)
 	if bool(sh.get("parked", true)):
 		var at := Vector3(float(sh.get("x", 0.0)), float(sh.get("y", 0.0)), float(sh.get("z", 0.0)))
 		if Vector2(at.x, at.z).length() > 1.0:
@@ -270,6 +275,8 @@ func state() -> Dictionary:
 		d["ship"] = {"parked": true, "x": main._ship_at.x, "y": main._ship_at.y, "z": main._ship_at.z}
 	elif main.core != null:
 		d["ship"] = {"parked": false, "x": main.core.pos.x, "z": main.core.pos.y, "fy": main.core.y, "h": main.core.h, "y": main._ship_at.y}
+	if main.fleet.on:
+		d["ships"] = main.fleet.state()
 	if d.has("ship"):
 		d["ship"]["kind"] = (main._sk_wait if main._sk_wait != null else main.sk).id
 	var rv = main.get("rover")
@@ -419,16 +426,28 @@ func note(t: String) -> void:
 
 
 ## another ship took the first one's place (her pictures came late): her own care and repair
-func new_ship() -> void:
-	if main.sk.systems.is_empty() == not (wear is V3ShipSys):
+## own: how she was left, when he goes over to another of his ships ({} = as she was built)
+func new_ship(own = null) -> void:
+	kit.name_stores()
+	if own == null and main.sk.systems.is_empty() == not (wear is V3ShipSys):
 		return
-	var was: Dictionary = wear.save_state()
+	var was: Dictionary = wear.save_state() if own == null else own
 	remove_child(wear)
 	wear.queue_free()
+	var st: ShipState = kit.brask
+	var shelf := st.supplies.items.duplicate()
+	if own != null:                         # nothing of the other ship's condition clings to her
+		var fresh := ShipState.new()
+		for k in ["parts", "fuel", "power", "air", "lights_on"]:
+			st.set(k, fresh.get(k))
 	wear = V3Wear.new() if main.sk.systems.is_empty() else V3ShipSys.new()
 	add_child(wear)
 	wear.setup(main, self)
-	wear.load_state(was)
+	if own == null or not was.is_empty():
+		wear.load_state(was)
+		if own != null:
+			st.supplies.items = shelf           # (a new Mule comes with spares: once, not at every visit)
+	save.loaded.erase("wear")               # (register hands what was read at start to a new section: that was then)
 	save.register("wear", wear.save_state, wear.load_state)
 
 
@@ -622,7 +641,7 @@ func _roomy(q: Vector2) -> bool:
 
 const LAND_WHY := {"rock": "the rock's too close", "buildings": "there are buildings under us", "rocks": "there are rocks under her belly", "trees": "there are trees under us",
 	"water": "that's water under us", "rover": "the rover's under us", "uneven": "the ground's too uneven for the gear",
-	"something in the way": "there's something in the way under us", "rocks under her": "there are big rocks under her",
+	"another ship": "your other ship stands there", "something in the way": "there's something in the way under us", "rocks under her": "there are big rocks under her",
 	"rock under her": "that's the rock face under her", "too steep": "the ground's too steep for the gear"}
 
 ## the line Ines says when LAND is refused here

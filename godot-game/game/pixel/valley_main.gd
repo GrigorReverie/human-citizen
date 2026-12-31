@@ -93,6 +93,8 @@ var low_up := false                       # crouched, but up on his feet for a r
 var stance_pick := 0                    # his own stance from Action's STANCE row (V2): 0 stand, 1 crouch
 var _parked := true
 var _ship_at := Vector3.ZERO
+var _ship_key := "ship"          # the chunk her parked picture stands in
+var fleet := ShipFleet.new()     # more ships of his, standing about (pixel/ship_fleet.gd)
 var _landing := false
 var _cloud_off := Vector2.ZERO
 var _sun_last := Vector3.ZERO
@@ -122,7 +124,9 @@ var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.
 
 func _ready() -> void:
 	_read_opts()
+	var linked := opts.duplicate()
 	var pre_save := PixelPlay.pre_load(opts, get_tree())   # a saved game fills at= / t= / rover_at= / ship= (pixel/play/play_save.gd)
+	fleet.begin(self, linked, pre_save.loaded, get_tree().get_script() != null)     # his other ships, standing where he left them
 	sk = ShipKind.by_id(str(opts.get("ship", "mule")))
 	if not sk.here():                # her pictures ride in their own small pack on the phone: the Mule until they're here
 		_sk_wait = sk
@@ -253,7 +257,9 @@ func _ready() -> void:
 		city = CityStreet.new()
 		city.setup(self)
 		_glow_fixed += city.glow()
+	_ship_at.y = ground.height_at(_ship_at.x, _ship_at.z) if fleet.on else _ship_at.y
 	_set_parked_picture_at(_ship_at)
+	fleet.stand()
 	# test stills: link props=id@x,z[@k[@f]];... sets library pieces down on the ground (shadow examples)
 	if opts.has("props"):
 		pieces.begin_chunk("demo")
@@ -521,6 +527,8 @@ func _stream() -> void:
 		var clear := [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 		if _parked:
 			clear[0] = Vector4(_ship_at.x, _ship_at.z, sk.half.size.y * 0.62, 0.0)
+		for e in fleet.standing():
+			clear[3] = Vector4(e[0].x, e[0].z, e[1].half.size.y * 0.62, 0.0)
 		if rover != null:
 			clear[1] = Vector4(rover.position.x, rover.position.z, 1.5, 0.0)
 		if play != null and play.get("camp") != null and String(play.camp.phase) in ["up", "set", "down"]:
@@ -748,6 +756,11 @@ func _shared(delta: float) -> void:
 			lamps.append([at.distance_to(s + o[0]), [s + o[0], (Color(1.0, 0.12, 0.08) if o[1] else Color(0.10, 1.0, 0.25)) * 1.4 * night, sk.nav_r, 0.0]])
 		if ramp_open:
 			lamps.append([at.distance_to(s), [s + sk.ramp_glow, Color(1.0, 0.7, 0.35) * 2.2 * maxf(night, 0.15), sk.glow_r, 0.02]])
+	for e in fleet.standing():
+		for o in e[1].nav:
+			lamps.append([at.distance_to(e[0] + o[0]), [e[0] + o[0], (Color(1.0, 0.12, 0.08) if o[1] else Color(0.10, 1.0, 0.25)) * 1.4 * night, e[1].nav_r, 0.0]])
+		if e[2]:
+			lamps.append([at.distance_to(e[0] + e[1].foot), [e[0] + e[1].ramp_glow, Color(1.0, 0.7, 0.35) * 2.2 * maxf(night, 0.15), e[1].glow_r, 0.02]])
 	if land.traffic != null:
 		for l in land.traffic.lamps(night):
 			lamps.append([at.distance_to(l[0]), l])
@@ -1004,7 +1017,7 @@ func _take_off(now := false) -> void:
 	_parked = false
 	_landing = false
 	_stand_up()
-	pieces.drop_chunk("ship")        # Grigor 12-21 NOTE: "I took off and it left a copy of my ship on the ground"
+	pieces.drop_chunk(_ship_key)     # Grigor 12-21 NOTE: "I took off and it left a copy of my ship on the ground"
 	_pose = ""
 	hf.mark_dirty()
 	captain.visible = false
@@ -1025,6 +1038,7 @@ func _take_off(now := false) -> void:
 
 var _land_pending := false
 const PAD_CLEAR := 12.0         # m: she slides over to a pad's middle no lower than this
+var _pad_clear := PAD_CLEAR
 var _pad_snap := false
 var _pad_at := Vector2.ZERO      # the pad centre she lines up on
 
@@ -1067,17 +1081,24 @@ func _land() -> void:
 	if pt != null:
 		_pad_at = pt
 	if _pad_snap:
-		hud.say(ship, "Ines", "Pad's right here, lining her up on it.", 3.5)
+		var taken: String = fleet.in_way(ValleyMap.pad_under(core.pos)) if ValleyMap.pad_under(core.pos) != null else ""
+		_pad_clear = PAD_CLEAR if taken == "" else 22.0          # over the ship that stands there
+		hud.say(ship, "Ines", "Pad's right here, lining her up on it." if taken == "" else "The %s has the pad. I'll put us down beside it." % taken, 3.5)
 
 
 func _pad_target():
 	if opts.get("padsnap", "1") == "0" or core == null:
 		return null
-	return ValleyMap.pad_under(core.pos)
+	var pad = ValleyMap.pad_under(core.pos)
+	if pad != null and fleet.in_way(pad) != "":
+		return fleet.spot_beside(pad)     # another of his ships stands on it: the ground beside it
+	return pad
 
 
 ## what stops her setting down at xz (her hull outline, nose east: sk.half), or "" if it is open
 func land_blocked(at: Vector2) -> String:
+	if fleet.in_way(at) != "":
+		return "another ship"
 	if at.length() < ValleyMap.PAD_R * 0.5:
 		return ""                     # the pad is made for her
 	var hr := Rect2(sk.half.position + at, sk.half.size)
@@ -1241,7 +1262,7 @@ func _fly_step(delta: float) -> void:
 					core.pos = _pad_at
 				if to_pad.length() > 0.4:
 					# above the pad gear (windsock, scaffold, crane: none taller than 6.2 m) till she's over the middle
-					core.vy_goal = 0.0 if a >= PAD_CLEAR else (PAD_CLEAR - a) * 0.8
+					core.vy_goal = 0.0 if a >= _pad_clear else (_pad_clear - a) * 0.8
 			if ship.gear > 0.02 and a < GEAR_MIN + 0.5 and not (steps and _gear_up):
 				core.vy_goal = maxf(float(core.vy_goal), (GEAR_MIN - a) * 0.8)    # holds at 4 m until the gear is down
 		if a < 0.25:
@@ -1351,6 +1372,7 @@ func _planet_step() -> void:
 	_foot_last += d3
 	rig.shift(d3)
 	_cloud_off -= d
+	fleet.shift(d3)
 	if rover != null and _rover_hold == null:
 		rover.position += d3
 	if play != null and play.world != null:
@@ -1653,23 +1675,8 @@ var _pods_k := 0.0                   # 0 pods level .. 1 pointing down
 var _pods_goal := 0.0
 
 
-## YOU, Test switches: the other ship takes this one's place on Halden's pad. Returns what to tell him
-func pick_ship(id: String) -> String:
-	if id == sk.id:
-		_sk_wait = null
-		return "You're flying the %s already." % sk.title
-	var home: Vector2 = ground.planet.home_at() if ground.planet != null else Vector2.ZERO
-	if not _parked or Vector2(_ship_at.x, _ship_at.z).distance_to(home) > 8.0:
-		return "Land on Halden's pad first. Ships are swapped there."
-	if not captain.visible or in_ship(captain.position) != "":
-		return "Step out of the %s first." % sk.title
-	if rover != null and absf(rover.position.x - _ship_at.x) < 34.0 and absf(rover.position.z - _ship_at.z) < 21.0:
-		return "Drive the rover off the pad first."
-	_sk_wait = ShipKind.by_id(id)
-	return "The %s takes the pad." % _sk_wait.title if _sk_wait.here() else "The %s is on her way. A few seconds." % _sk_wait.title
-
-
 func _pose_tick(delta: float) -> void:
+	fleet.tick()
 	if _sk_wait != null and _parked and captain.visible and _auto.is_empty() and in_ship(captain.position) == "" and _sk_wait.here():
 		sk = _sk_wait
 		_sk_wait = null
@@ -1695,8 +1702,8 @@ func _pose_tick(delta: float) -> void:
 
 ## one picture, or a body with its ramp and pods laid on ("a+b+c")
 func _put_pose(at: Vector3) -> void:
-	pieces.drop_chunk("ship")
-	pieces.begin_chunk("ship")
+	pieces.drop_chunk(_ship_key)
+	pieces.begin_chunk(_ship_key)
 	for n in _pose.split("+"):
 		pieces.add(n, at, 1.0)
 	pieces.end_chunk()
@@ -1967,7 +1974,8 @@ func _ramp_edge(p: Vector3) -> bool:
 ## the ramp + hold floor height at (x, z), or NAN (PixelGround.overlay: the captain, the rover and every step rule
 ## walk on it like ground)
 func _ship_floor(x: float, z: float) -> float:
-	return _ship_at.y + sk.floor_at(x - _ship_at.x, z - _ship_at.z) if _parked else NAN
+	var h: float = _ship_at.y + sk.floor_at(x - _ship_at.x, z - _ship_at.z) if _parked else NAN
+	return h if not is_nan(h) or fleet.others.is_empty() else fleet.floor_at(x, z)
 
 
 ## at start: a captain standing where he can't be (an old save, a hull that landed on him) steps to the nearest free
@@ -2113,6 +2121,8 @@ func _solid_shapes(p: Vector3) -> bool:
 			# up her ramp and in the hold: the hold's own walls are the hull round it
 		elif _in_outline(sk.pic, p.x - _ship_at.x, p.z - _ship_at.z) or sk.decks != null and sk.decks.under(p.x - _ship_at.x, p.z - _ship_at.z):
 			return true
+	if not fleet.others.is_empty() and fleet.solid(p):
+		return true
 	if _in_outline("brask_wreck", p.x - ValleyMap.WRECK.x, p.z - ValleyMap.WRECK.y):
 		return true
 	var dw: Vector3 = land.dune_wreck()
@@ -3025,7 +3035,7 @@ func ui_actions() -> Array:
 	var nr := _near_rover()
 	var ship_first: bool = ns and (not nr or _cap2().distance_to(Vector2(_ship_at.x, _ship_at.z)) - sk.near * 0.62 < _cap2().distance_to(Vector2(rover.position.x, rover.position.z)))
 	if ns and ship_first:
-		out.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
+		out.append({"id": "fly", "label": "Fly" if fleet.others.is_empty() else "Fly " + sk.title, "icon": "fly", "main": true})
 	# on his feet inside her with the ramp up: the way out is his to open, from any room
 	if steps and sk.seat != null and captain.visible and (not ramp_open or _ramp_move > 0.0) and in_ship(captain.position) in ["hold", "cabin"]:
 		out.append({"id": "ship_ramp", "label": "Ramp moving" if _ramp_move > 0.0 else "Ramp down", "icon": "down", "off": _ramp_move > 0.0})
@@ -3039,7 +3049,7 @@ func ui_actions() -> Array:
 		if not rover.turret_on:
 			out.append_array(_rover_extras(false))
 	if ns and not ship_first:
-		out.append({"id": "fly", "label": "Fly", "icon": "fly"})
+		out.append({"id": "fly", "label": "Fly" if fleet.others.is_empty() else "Fly " + sk.title, "icon": "fly"})
 	# what the land gives right here (Grigor 12-24 05:27Z, refill at the river, forage): a button on the spot, so he
 	# doesn't have to know it's in his own ring
 	var bd = play.get("body") if play else null
@@ -3410,6 +3420,9 @@ func ui_targets() -> Array:
 		out.append({"id": "ship", "at": _ship_at + Vector3(0, sk.mid, 0), "r": sk.tap_r})
 	elif flight.phase == "air" and _fly_focus != null:
 		out.append({"id": "ship", "at": _fly_focus.global_position, "r": 60.0})
+	if flight.phase == "ground":
+		for e in fleet.standing():
+			out.append({"id": "ship@" + e[1].id, "at": e[0] + Vector3(0, e[1].mid, 0), "r": e[1].tap_r})
 	if rover and (not rover.aboard or flight.phase == "ground"):
 		# aboard too (Grigor NOTE 12-24: "I can't tap and hold to get rover options" while driving): hold her = her ring
 		out.append({"id": "rover", "at": rover.global_position + Vector3(0, 1, 0), "r": 42.0})
@@ -3417,6 +3430,11 @@ func ui_targets() -> Array:
 
 
 func target_at(id: String) -> Vector3:
+	if id.begins_with("ship@"):
+		for e in fleet.standing():
+			if id == "ship@" + e[1].id:
+				return e[0] + Vector3(0, e[1].mid, 0)
+		id = "ship"                      # (held: she is the ship in use by now)
 	if id.begins_with("m:"):
 		var m := _marker(id.substr(2))
 		return (m["pos"] as Vector3) - Vector3(0, 1.0, 0) if not m.is_empty() else captain.global_position
@@ -3446,6 +3464,8 @@ func target_name(id: String) -> String:
 		return nm
 	if id.begins_with("spot:"):
 		return "Here"
+	if id.begins_with("ship@"):
+		return ShipKind.by_id(id.substr(5)).title
 	return {"captain": "You", "ship": sk.title, "rover": rover.title if rover else "Rover"}.get(id, id)
 
 
@@ -3528,6 +3548,8 @@ func ring_items(target: String) -> Array:
 		return hud.squad.ring_for(target.substr(3))
 	if target.begins_with("spot:"):
 		return _spot_items(target)
+	if target.begins_with("ship@"):          # another of his ships: held, she is the one in use
+		return ship_systems() if fleet.take(target.substr(5)) else []
 	match target:
 		"captain":
 			return _captain_ring()
@@ -3553,7 +3575,7 @@ func ship_systems() -> Array:
 		elif not _landing:
 			items.append({"id": "ines_fly", "label": "Ines flies", "icon": "crew"})
 	elif _near_ship():
-		items.append({"id": "fly", "label": "Fly", "icon": "fly", "main": true})
+		items.append({"id": "fly", "label": "Fly" if fleet.others.is_empty() else "Fly " + sk.title, "icon": "fly", "main": true})
 		items.append({"id": "ship_ramp", "label": "Ramp up" if ramp_open else "Ramp down", "icon": "up" if ramp_open else "down", "off": _ramp_move > 0.0})
 	var has_sys: bool = play != null and play.wear != null and play.wear.has_method("entries")
 	if has_sys:
@@ -3765,10 +3787,8 @@ func ui_test_rows() -> Array:
 	if _you_open == "t_time":                  # rows with several values open their choices below (Grigor 12-25: no cycling)
 		for st in TIME_STOPS:
 			rows.append({"id": "t_time=%s" % st[1], "label": "      " + String(st[0]), "value": "%02d:%02d" % [int(st[1]), int(fmod(st[1], 1.0) * 60.0)], "icon": ""})
-	rows.append({"id": "t_ship", "label": "Your ship", "value": sk.title if _sk_wait == null else _sk_wait.title + ", coming", "icon": "ship"})
-	if _you_open == "t_ship":
-		for kd in ["mule", "brask"]:
-			rows.append({"id": "t_ship=" + kd, "label": "      " + ("Mule" if kd == "mule" else "Brask"), "value": "Yours" if kd == sk.id else "", "icon": ""})
+	if fleet.on:
+		rows.append({"id": "t_ship", "label": "Ships back to Halden", "value": "Go", "icon": "ship"})
 	rows.append({"id": "t_street", "label": "City street" if city == null else "Back to your game", "value": "Go" if city == null else "", "icon": "map" if city == null else "back"})
 	if storm != null:
 		rows.append({"id": "t_storm", "label": "Weather", "value": storm.now_name(), "icon": "weather"})
@@ -3836,9 +3856,8 @@ func ui_device_press(id: String) -> void:
 		if told != "":
 			hud.toast(told, 3.5)
 		return
-	if id.begins_with("t_ship="):
-		hud.toast(pick_ship(id.substr(7)), 3.5)
-		_you_open = "w_test"
+	if id == "t_ship":
+		hud.toast(fleet.home_again(), 3.5)
 		return
 	if id == "t_asks":
 		play.asks.load_state({})
@@ -3851,7 +3870,7 @@ func ui_device_press(id: String) -> void:
 	if id == "t_talks":
 		hud.toast(play.story.try_out(), 5.0)
 		return
-	if id in ["t_time", "c_alt", "t_storm", "t_idea", "t_skills", "t_land", "t_ship"]:
+	if id in ["t_time", "c_alt", "t_storm", "t_idea", "t_skills", "t_land"]:
 		_you_open = "w_test" if _you_open == id else id
 		return
 	if id.begins_with("radio_"):

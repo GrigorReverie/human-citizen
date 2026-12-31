@@ -440,6 +440,8 @@ func radar(rng := 300.0) -> Array:
 			add.call(h["centre"], "Shalebuck herd", "animal")
 	if main._parked:
 		add.call(Vector2(main._ship_at.x, main._ship_at.z), main.sk.title, "ship")
+	for e in main.fleet.standing():
+		add.call(Vector2(e[0].x, e[0].z), e[1].title, "ship")
 	var r = main.get("rover")
 	if r != null and not r.aboard:
 		add.call(Vector2(r.global_position.x, r.global_position.z), "Rover", "rover")

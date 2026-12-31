@@ -67,13 +67,10 @@ func setup(m: Node3D, p: Node) -> void:
 		pack.add(e[0], e[1])
 	_start_sf = pack.speed_factor()
 	brask = ShipState.new()
-	brask.name = main.sk.title
 	brask.supplies.cap = 60
 	brask.hold.cap = 200
 	brask.locker.cap = 30
-	brask.supplies.title = main.sk.title + " galley + parts shelf"
-	brask.hold.title = main.sk.title + " hold"
-	brask.locker.title = main.sk.title + " gear locker"
+	name_stores()
 	brask.locker.add("scanner", 1)
 	brask.locker.add("beacon", 4)
 	brask.locker.add("rope", 1)
@@ -87,6 +84,14 @@ func setup(m: Node3D, p: Node) -> void:
 	tools = ToolJobs.new(pack, [brask.supplies, brask.locker, brask.hold])
 	marks = Marks.new()
 	chalk_left = CHALK_USES
+
+
+## his stores go by the name of the ship in use (one set for all his ships: what he keeps aboard is at hand in each)
+func name_stores() -> void:
+	brask.name = main.sk.title
+	brask.supplies.title = main.sk.title + " galley + parts shelf"
+	brask.hold.title = main.sk.title + " hold"
+	brask.locker.title = main.sk.title + " gear locker"
 
 
 func hours() -> float:

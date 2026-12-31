@@ -80,10 +80,15 @@ func clear() -> void:
 	_dirty = true
 
 
+## a crate in a hold is in the hold of the ship it was carried into
+func _mine(c: Dictionary) -> bool:
+	return c.get("ship", main.sk.id) == main.sk.id
+
+
 func count(s: String) -> int:
 	var n := 0
 	for c in crates:
-		if c["s"] == s:
+		if c["s"] == s and (s != "hold" or _mine(c)):
 			n += 1
 	return n
 
@@ -252,7 +257,7 @@ func _press(id: String) -> String:
 			if carrying() or main.in_ship(_cap()) != "hold":
 				return ""
 			for c in crates:
-				if c["s"] == "hold":
+				if c["s"] == "hold" and _mine(c):
 					c["s"] = "hand"
 					play.kit.brask.hold.take("crate", 1)
 					_dirty = true
@@ -307,6 +312,7 @@ func _front() -> Vector2:
 
 func _to_hold(i: int) -> String:
 	crates[i]["s"] = "hold"
+	crates[i]["ship"] = main.sk.id
 	play.kit.brask.hold.add("crate", 1)
 	_dirty = true
 	return "Stowed. %d in the hold." % count("hold")
@@ -341,7 +347,7 @@ func hire_load() -> int:
 func hire_unload() -> int:
 	var n := 0
 	for i in crates.size():
-		if crates[i]["s"] == "hold":
+		if crates[i]["s"] == "hold" and _mine(crates[i]):
 			play.kit.brask.hold.take("crate", 1)
 			_deliver(i, true)
 			n += 1

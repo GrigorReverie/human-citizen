@@ -995,15 +995,22 @@ func ship_at_px(p: Vector2) -> bool:
 	var m = hud.main
 	if not bool(m.get("_parked")) or m.flight.phase != "ground" or m.get("sk") == null:
 		return false
-	var cam: Camera3D = m.rig.camera
-	var at: Vector3 = m._ship_at
-	if p.distance_to(cam.unproject_position(at + Vector3(0, m.sk.mid, 0))) < V3Style.pt(float(m.sk.tap_r) * 0.6):
+	if _hull_at_px(p, m._ship_at, m.sk):
+		return true
+	for e in m.fleet.standing():                # another of his ships: she is the one he means
+		if _hull_at_px(p, e[0], e[1]):
+			return m.fleet.take(e[1].id)
+	return false
+
+
+func _hull_at_px(p: Vector2, at: Vector3, sk: ShipKind) -> bool:
+	var m = hud.main
+	if p.distance_to(m.rig.camera.unproject_position(at + Vector3(0, sk.mid, 0))) < V3Style.pt(sk.tap_r * 0.6):
 		return true
 	var g = m.ctl.ground_hit(p) if m.get("ctl") != null else null
 	if g == null:
 		return false
-	var hr := Rect2(m.sk.half.position + Vector2(at.x, at.z), m.sk.half.size).grow(1.5)
-	return hr.has_point(Vector2(g.x, g.z))
+	return Rect2(sk.half.position + Vector2(at.x, at.z), sk.half.size).grow(1.5).has_point(Vector2(g.x, g.z))
 
 
 ## these walk up her ramp and wait in the hold (V3Crew "ship"); the ramp comes down for them if it was up
