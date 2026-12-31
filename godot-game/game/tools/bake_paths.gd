@@ -7,7 +7,6 @@ extends SceneTree
 const BACK := WayRecipe.BACK
 const PATH := WayRecipe.PATH
 const FOOT := WayRecipe.FOOT
-const CHARTED := 8000.0               # places farther out than this are beyond the charted land: nobody goes there yet
 ## the worn way along the creek is part of the valley's own ground (ValleyMap.path_k): known, not drawn a second time
 const CREEK := [[30, 40], [90, 150], [260, 175], [520, 160], [900, 150], [1300, 60], [1600, 90], [1840, 130]]
 
@@ -24,9 +23,7 @@ func _initialize() -> void:
 	var g := PixelGround.new()
 	g.wide_on = true
 	g.setup("res://pixel/valley/valley_h.png", "res://pixel/valley/valley_k.png", Vector4(ValleyMap.X0, ValleyMap.Z0, ValleyMap.W, ValleyMap.D), Vector2(ValleyMap.H0, ValleyMap.H1))
-	places = {"halden": {"at": Vector2(108, -30), "r": 90.0}, "pool": {"at": ValleyMap.POOL, "r": 100.0}, "cave": {"at": ValleyMap.CAVE + Vector2(-11, 8), "r": 0.0}, "mesa": {"at": ValleyMap.MESA, "r": 130.0},
-		"wreck": {"at": ValleyMap.WRECK, "r": 80.0}, "clearing": {"at": ValleyMap.CLEARING, "r": 44.0}, "arch": {"at": Vector2(-260, -380), "r": 24.0}, "balanced": {"at": Vector2(420, -330), "r": 24.0}, "hoodoos": {"at": Vector2(140, -300), "r": 30.0}}
-	places.merge(WideMap.PLACES.duplicate(true))
+	places = TessalyWays.places()
 	var list: Array = JSON.parse_string(FileAccess.get_file_as_string(Roads.FILE)).filter(func(e): return not e.has("why") and not e.has("old"))
 	for e in list:
 		plan.add(PackedVector2Array(e["pts"].map(func(q): return Vector2(q[0], q[1]))), true)
@@ -48,16 +45,14 @@ func _initialize() -> void:
 	plan.ok = func(x, z): return not WideMap.in_valley(x, z) or s._ok(x, z, 1.0)
 	plan.shut = _shut
 	var out := []
-	var known := {}
-	for id in places:
-		if places[id]["at"].length() < CHARTED:
-			known[id] = {"at": places[id]["at"], "role": "town" if id == "halden" or places[id].has("street") else ("cave" if id == "cave" or places[id].get("kind", "") == "cave" else "sight")}
+	var known := places
 	var laid := list.map(func(e): return {"a": e["a"], "b": e["b"], "k": 0})
 	var way := WayRecipe.HABITS.merged(HABITS, true)
 	var want := WayRecipe.ways(known, plan.toll, HABITS, laid)
 	want.sort_custom(func(x, y): return x["k"] < y["k"])                # the small ones use the big ones where they can
 	for w in want:
-		_link([w["a"], w["b"], w["k"], false, w["why"]], out)
+		if not w.has("new"):
+			_link([w["a"], w["b"], w["k"], false, w["why"]], out)
 	# whoever lives or goes in by the old way has worn a line to it
 	for id in known:
 		if known[id]["role"] != "sight":
@@ -66,15 +61,18 @@ func _initialize() -> void:
 				if q.distance_to(known[id]["at"]) < near.distance_to(known[id]["at"]):
 					near = q
 			if near.distance_to(known[id]["at"]) < way["stroll"]:
-				_link([id, near, FOOT, false, "to the old way"], out)
+				_link([id, near, FOOT, false, "to the old way", id], out)
 	# every town has two lookouts up the hill, and a round that goes past both
 	for id in places:
 		if places[id].has("street") and way["lookouts"] > 0:
 			var up := _lookouts(g, id)
 			if up.size() == 2:
-				_link([id, up[0], FOOT, true, "a view"], out)
-				_link([up[0], up[1], FOOT, true, "a view"], out)
-				_link([up[1], id, FOOT, false, "a view"], out)
+				_link([id, up[0], FOOT, true, "a view", id], out)
+				_link([up[0], up[1], FOOT, true, "a view", id], out)
+				_link([up[1], id, FOOT, false, "a view", id], out)
+	for w in want:                                     # last, so nothing else runs along one that may never be
+		if w.has("new"):
+			_link([w["a"], w["b"], w["k"], false, w["why"], "", true], out)
 	# (points where ways meet stay: a driver changes roads there)
 	var keep := {}
 	for e in out:
@@ -87,6 +85,10 @@ func _initialize() -> void:
 		var d := {"a": str(e[2]), "b": str(e[3]), "k": e[0], "why": e[5], "pts": Array(p).map(func(q): return [snappedf(q.x, 0.1), snappedf(q.y, 0.1)])}
 		if e[4]:
 			d["seat"] = true
+		if e[6] != "":
+			d["of"] = e[6]
+		if e[7]:
+			d["new"] = true
 		list.append(d)
 	list.append({"a": "pad", "b": "clearing", "k": PATH, "old": true, "pts": CREEK})
 	FileAccess.open(Roads.FILE, FileAccess.WRITE).store_string(JSON.stringify(list))
@@ -103,7 +105,7 @@ func _link(l: Array, out: Array) -> void:
 	var got := plan.way(a, b, l[2])
 	var m := 0.0
 	for p in got:
-		out.append([l[2], p, l[0] if l[0] is String else "", l[1] if l[1] is String else "", l[3] and p[-1] == b, l[4]])
+		out.append([l[2], p, l[0] if l[0] is String else "", l[1] if l[1] is String else "", l[3] and p[-1] == b, l[4], l[5] if l.size() > 5 else "", l.size() > 6])
 		m += RoadWay.long(p)
 	print("  %s %s - %s (%s): %d new m in %d pieces, straight %d m, steepest %.2f" % [Roads.KINDS[l[2]]["name"], l[0], l[1], l[4], m, got.size(), a.distance_to(b), got.reduce(func(s, p): return maxf(s, plan.steepest(p)), 0.0)])
 

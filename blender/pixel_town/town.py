@@ -1568,7 +1568,7 @@ def ao_pass(b, sc, tmp, ground=True):
         bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 0, -0.001))
         gp = bpy.context.object
         gp.visible_camera = False
-    sc.cycles.samples = 24
+    sc.cycles.samples = int(os.environ.get("SHIP_AO", "24"))
     sc.render.filepath = tmp
     bpy.ops.render.render(write_still=True)
     sc.cycles.samples = 6
@@ -1586,6 +1586,7 @@ def restore(saved):
             s.material = m
 
 
+CLOSE_ONLY = [None] # close.py: the close view needs the colour alone, three times finer
 WEARS = {}          # piece -> the wear layer it is made with (critters.worn)
 
 
@@ -1630,6 +1631,8 @@ def build_one(name, sc, tmp, cut=False):
     anchor_px = int(math.ceil(((fw + fd) * 0.3536 * math.sin(math.radians(PITCH)) + 2.0) / MPP))
     corner_camera(cw, ch, anchor_px)
     a, col, nv, hh = C.render_frame(sc, tmp)
+    if CLOSE_ONLY[0]:
+        return CLOSE_ONLY[0](name + ("_cut" if cut else ""), a, col, nv, hh, ao_pass(b, sc, tmp), cw, ch, anchor_px)
     saved = swap_pass(b, True)
     C.set_mode(0)
     sc.render.filepath = tmp

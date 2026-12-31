@@ -25,6 +25,7 @@ uniform sampler2D wear : filter_linear, repeat_disable;   // Halden's worn groun
 uniform vec4 wear_rect = vec4(0.0, 0.0, 0.0, 0.0);
 uniform vec4 road_seg[20];            // the worn roads out in the wide land: the stretches nearest to him (Roads.show)
 uniform float road_kind[20];         // 0 main road, 1 back road, 2 path, 3 walking path (Roads.KINDS)
+uniform float road_wear[20];         // how much of it there is today: 0 gone, 1 as wide as its kind, more where many go (WayUse)
 uniform int road_n = 0;
 uniform float pad_lit = 0.0;         // pad edge lights on (dusk to dawn)
 uniform float sand_v2 = 1.0;         // 12-23 sand detail + boot prints (link sand=0: the old flat sand and dots)
@@ -581,6 +582,7 @@ void fragment() {
 		float rd = 1e6;                 // metres from its edge
 		float across = 0.0;
 		float kind = 0.0;
+		float worn = 1.0;
 		for (int i = 0; i < road_n; i++) {
 			vec2 ra = road_seg[i].xy;
 			vec2 rb = road_seg[i].zw - ra;
@@ -596,12 +598,17 @@ void fragment() {
 			if (dd - half_w < rd) {
 				rd = dd - half_w;
 				kind = road_kind[i];
+				worn = road_wear[i];
 				across = sign(rb.x * rp.y - rb.y * rp.x) * dd;
 			}
 		}
 		if (rd < 5.0) {
 			float rough = (b2 - 0.5) * 1.6 + (s2 - 0.5) * 0.5;
 			float soft = max(way_px - 0.25, 0.0);
+			// less used, it is fainter and breaks up into bits of track with drifted ground between them
+			float still = smoothstep(0.02, 0.55, worn);
+			still *= mix(smoothstep(0.62 - worn * 0.75, 0.80 - worn * 0.75, px_noise(xz / 7.0 + 71.0) * 0.7 + px_noise(xz / 2.3 + 5.0) * 0.3), 1.0, smoothstep(0.6, 0.95, worn));
+			vec2 wear_was = wear_v;
 			if (kind < 0.5) {
 				across += (px_noise(xz / 17.0 + 3.0) - 0.5) * 2.2;
 				float pk = 1.0 - smoothstep(2.0, 3.7, abs(across) + rough);
@@ -619,15 +626,16 @@ void fragment() {
 				wear_v = max(wear_v, vec2(rut * 0.42, pk * 0.66) * blown);
 			} else {
 				// feet and hooves: a path is an uneven strip with a trodden middle, a walking path one line of steps wide
-				float w = kind < 2.5 ? 1.0 : 0.42;
+				float w = (kind < 2.5 ? 1.0 : 0.42) * mix(0.45, 1.0, worn);      // (up to a fifth wider where many go)
 				across += (px_noise(xz / 9.0 + 19.0) - 0.5) * (kind < 2.5 ? 1.6 : 1.3);
 				float side = abs(across) + rough * w * 0.42;
 				float pk = 1.0 - smoothstep(w * 0.8, w * 1.3, side);
 				float gone = (0.55 + 0.45 * smoothstep(0.2, 0.45, px_noise(xz / 19.0 + 43.0))) * (1.0 - smoothstep(w * 0.8, w * 1.5, way_px));      // gone from high up, before it breaks into dashes
 				float mid = 1.0 - smoothstep(w * 0.2, w * 0.6, abs(across) + soft);      // the one line everybody steps in
 				wear_v = max(wear_v, vec2(mid * (kind < 2.5 ? 0.16 : 0.10), pk * (kind < 2.5 ? 0.95 : 0.85)) * gone);
-				way_rim = smoothstep(w * 1.05, w * 1.35, side) * (1.0 - smoothstep(w * 1.7, w * 2.3, side)) * gone;      // swept out to both sides
+				way_rim = smoothstep(w * 1.05, w * 1.35, side) * (1.0 - smoothstep(w * 1.7, w * 2.3, side)) * gone * still;      // swept out to both sides
 			}
+			wear_v = max(wear_was, wear_v * still);
 		}
 	}
 	// where moss grew, walking has worn it through to brown earth with needles pressed in

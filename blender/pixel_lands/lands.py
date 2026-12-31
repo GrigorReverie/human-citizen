@@ -1244,6 +1244,8 @@ def draw(name, out, fine):
     noise.seed_set(1)
     random.seed(1)
     globals()[name]()
+    for m in C.MATS:
+        grain(m, m.name.startswith("fir") and not m.name.startswith("firb"))          # (crowns have theirs already)
     # the beds' own divide must keep its period
     for m in C.MATS:
         for nd in m.node_tree.nodes:

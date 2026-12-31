@@ -1,0 +1,355 @@
+{
+ "about": "places with fine pictures for the close view (ZoomDetail). at = middle and half = half size of the place (m, x z from Halden's pad); atlases = whose pictures the page holds; pack = the small pack they come in",
+ "places": {
+  "halden": {
+   "at": [
+    77.0,
+    -10.0
+   ],
+   "half": [
+    150.0,
+    110.0
+   ],
+   "pack": "zoom_halden",
+   "atlases": {
+    "desert": {
+     "box": [
+      9.0,
+      78.0,
+      244.0,
+      125.0
+     ],
+     "map": [
+      475.0,
+      -78.0
+     ]
+    },
+    "forest": {
+     "box": [
+      125.0,
+      0.0,
+      135.0,
+      3.0
+     ],
+     "map": [
+      835.0,
+      0.0
+     ]
+    },
+    "market": {
+     "box": [
+      0.0,
+      0.0,
+      241.0,
+      15.0
+     ],
+     "map": [
+      719.0,
+      0.0
+     ]
+    },
+    "town": {
+     "box": [
+      0.0,
+      0.0,
+      253.0,
+      114.0
+     ],
+     "map": [
+      0.0,
+      0.0
+     ]
+    },
+    "town_cut": {
+     "box": [
+      0.0,
+      0.0,
+      231.0,
+      51.0
+     ],
+     "map": [
+      253.0,
+      0.0
+     ]
+    }
+   },
+   "head": 456.0
+  },
+  "land_desert": {
+   "land": "desert",
+   "pack": "zoom_land_desert",
+   "atlases": {
+    "land_desert": {
+     "box": [
+      0,
+      0,
+      16,
+      21
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 96
+  },
+  "land_dunes": {
+   "land": "dunes",
+   "pack": "zoom_land_dunes",
+   "atlases": {
+    "land_dunes": {
+     "box": [
+      0,
+      0,
+      31,
+      14
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 72
+  },
+  "land_salt": {
+   "land": "salt",
+   "pack": "zoom_land_salt",
+   "atlases": {
+    "land_salt": {
+     "box": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 72
+  },
+  "land_canyon": {
+   "land": "canyon",
+   "pack": "zoom_land_canyon",
+   "atlases": {
+    "land_canyon": {
+     "box": [
+      0,
+      0,
+      16,
+      41
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 168
+  },
+  "land_high": {
+   "land": "high",
+   "pack": "zoom_land_high",
+   "atlases": {
+    "land_high": {
+     "box": [
+      0,
+      0,
+      24,
+      14
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 72
+  },
+  "land_forest": {
+   "land": "forest",
+   "pack": "zoom_land_forest",
+   "atlases": {
+    "land_forest": {
+     "box": [
+      0,
+      0,
+      23,
+      95
+     ],
+     "map": [
+      0,
+      0
+     ]
+    },
+    "land_grass": {
+     "box": [
+      0,
+      50,
+      4,
+      53
+     ],
+     "map": [
+      23,
+      -50
+     ]
+    }
+   },
+   "head": 384
+  },
+  "land_grass": {
+   "land": "grass",
+   "pack": "zoom_land_grass",
+   "atlases": {
+    "land_grass": {
+     "box": [
+      0,
+      0,
+      23,
+      53
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 216
+  },
+  "land_snow": {
+   "land": "snow",
+   "pack": "zoom_land_snow",
+   "atlases": {
+    "land_high": {
+     "box": [
+      0,
+      0,
+      13,
+      14
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 72
+  },
+  "land_wetland": {
+   "land": "wetland",
+   "pack": "zoom_land_wetland",
+   "atlases": {
+    "land_grass": {
+     "box": [
+      0,
+      50,
+      4,
+      53
+     ],
+     "map": [
+      32,
+      -50
+     ]
+    },
+    "land_wetland": {
+     "box": [
+      0,
+      0,
+      32,
+      36
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 144
+  },
+  "land_coast": {
+   "land": "coast",
+   "pack": "zoom_land_coast",
+   "atlases": {
+    "land_coast": {
+     "box": [
+      0,
+      0,
+      23,
+      37
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 168
+  },
+  "land_jungle": {
+   "land": "jungle",
+   "pack": "zoom_land_jungle",
+   "atlases": {
+    "land_forest": {
+     "box": [
+      8,
+      84,
+      18,
+      90
+     ],
+     "map": [
+      38,
+      -84
+     ]
+    },
+    "land_jungle": {
+     "box": [
+      0,
+      0,
+      46,
+      58
+     ],
+     "map": [
+      0,
+      0
+     ]
+    },
+    "land_wetland": {
+     "box": [
+      7,
+      25,
+      12,
+      30
+     ],
+     "map": [
+      49,
+      -25
+     ]
+    }
+   },
+   "head": 240
+  },
+  "land_lava": {
+   "land": "lava",
+   "pack": "zoom_land_lava",
+   "atlases": {
+    "land_lava": {
+     "box": [
+      0,
+      0,
+      30,
+      30
+     ],
+     "map": [
+      0,
+      0
+     ]
+    }
+   },
+   "head": 120
+  }
+ }
+}

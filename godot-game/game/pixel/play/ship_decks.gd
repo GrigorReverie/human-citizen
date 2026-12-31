@@ -280,7 +280,8 @@ func _grid(lv: String) -> AStarGrid2D:
 				g.fill_solid_region(Rect2i(x0, z, x - x0, 1))
 				x0 = -1
 	# the stairs are walked from their foot and their head, never on or off over the side
-	var sid := int(js["stairs"])
+	# (a city house lists its stairs, each its own floor: CityStreet; they have walls of their own)
+	var sid := -1 if js["stairs"] is Array else int(js["stairs"])
 	for z in range(1, _h - 1):
 		for x in range(1, _w - 1):
 			var c := (z * _w + x) * 3

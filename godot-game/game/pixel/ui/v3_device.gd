@@ -554,6 +554,8 @@ func touch_up(i: int, p: Vector2) -> void:
 							globe.follow = true
 					"clear":
 						_set_waypoint(null, "")
+					"jump":
+						hud.tester.press("jump:way")
 				return
 		if _map_rect().has_point(p):
 			_map_tap(p)
@@ -672,6 +674,9 @@ func _map_buttons() -> Array:
 		out.append(["globe", Rect2(Vector2(x, mr.position.y + V3Style.pt(46) + (s + V3Style.pt(6)) * 3), Vector2(s, s))])
 	if waypoint != null:
 		out.append(["clear", Rect2(Vector2(x, mr.position.y + V3Style.pt(46) + (s + V3Style.pt(6)) * out.size()), Vector2(s, s))])
+	var gp = _play()
+	if waypoint != null and gp != null and gp.testing.on and main.get("city") == null:       # the test menu's jump, to the spot he tapped
+		out.append(["jump", Rect2(mr.position + Vector2(V3Style.pt(8), V3Style.pt(38)), Vector2(V3Style.pt(130), V3Style.pt(34)))])
 	return out
 
 
@@ -868,6 +873,8 @@ func _draw_map(c: Control) -> void:
 			var k: int = r["k"]
 			if k >= 2 and span > 5200.0 or k == 3 and span > 2600.0:      # far out only what wheels follow
 				continue
+			if r["wear"] < WayUse.SEEN:              # nobody goes that way (any more)
+				continue
 			var box: Rect2 = r["box"]                # nothing of it on this piece of map
 			var on_map := Rect2(_w2m(box.position), Vector2.ZERO)
 			for q in [box.end, Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y)]:
@@ -875,7 +882,7 @@ func _draw_map(c: Control) -> void:
 			if not mr.intersects(on_map):
 				continue
 			var pts: PackedVector2Array = r["pts"]
-			var ink := V3Style.a(V3Style.TEXT, [0.46, 0.34, 0.30, 0.28][k])
+			var ink := V3Style.a(V3Style.TEXT, [0.46, 0.34, 0.30, 0.28][k] * clampf(0.35 + 0.65 * float(r["wear"]), 0.0, 1.1))
 			var w := maxf(1.0, V3Style.pt([1.6, 1.1, 0.9, 0.8][k]))
 			for i in pts.size() - 1:
 				var a := _w2m(pts[i])
@@ -1189,6 +1196,11 @@ func _draw_map_top(c: Control, mr: Rect2) -> void:
 	# map buttons
 	for b in _map_buttons():
 		var r: Rect2 = b[1]
+		if b[0] == "jump":
+			c.draw_style_box(V3Style.box(V3Style.AMBER, Color(0, 0, 0, 0), 6), r)
+			V3Style.icon(c, "wrench", r.position + Vector2(V3Style.pt(18), r.size.y * 0.5), 13, V3Style.SMOKE)
+			V3Style.caps(c, Vector2(r.position.x + V3Style.pt(32), r.get_center().y + V3Style.pt(4.5)), "Jump here", 12, V3Style.SMOKE, HORIZONTAL_ALIGNMENT_LEFT, -1, 650)
+			continue
 		c.draw_style_box(V3Style.box(V3Style.a(V3Style.SMOKE, 0.88), V3Style.a(V3Style.HAIRLINE, 0.95), 6), r)
 		var ic: String = {"plus": "plus", "minus": "minus", "centre": "centre", "clear": "close", "globe": "map" if on_globe else "globe"}[b[0]]
 		V3Style.icon(c, ic, r.get_center(), 13, V3Style.AMBER if (b[0] == "centre" and (globe.follow if on_globe else follow)) else V3Style.TEXT)
@@ -2116,16 +2128,14 @@ func _draw_you(c: Control) -> void:
 		var v: Dictionary = main.ui_vitals() if main.has_method("ui_vitals") else {"health": 1.0, "oxygen": 1.0}
 		_bar(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(34))), "health", "Health", v.get("health", 1.0), _health_col(float(v.get("health", 1.0))))
 		y += V3Style.pt(40)
-	# 12-29: what a player sets is in SETTINGS; the test switches keep their own fold below it
 	y = _section(c, y + V3Style.pt(4), "Settings and help")
-	var rows: Array = main.ui_test_rows() if main.has_method("ui_test_rows") else []
+	var rows := []
 	if main.get("welcome") != null:
-		var fold: bool = main._you_open in ["w_test", "t_time", "t_storm"]
-		var tests := rows.filter(func(r): return not (String(r["id"]).begins_with("c_") or r["id"] in ["p_sound", "p_new"]))
-		rows = [{"id": "w_settings", "label": "Settings", "icon": "settings"}, {"id": "w_help", "label": "Ask the crew", "icon": "talk"},
-			{"id": "w_test", "label": "Test switches", "value": "Hide" if fold else "Show", "icon": "wrench"}]
-		if fold:
-			rows += tests
+		rows = [{"id": "w_settings", "label": "Settings", "icon": "settings"}, {"id": "w_help", "label": "Ask the crew", "icon": "talk"}]
+	if pl != null and pl.get("testing") != null:      # 12-31: the test switches live in a menu of their own (pixel/ui/v3_test_menu.gd)
+		rows.append({"id": "w_test", "label": "Testing", "value": "On" if pl.testing.on else "Off", "icon": "wrench"})
+		if pl.save.has_copy():
+			rows.append({"id": "w_back", "label": "Tap again to go back" if pl.testing.asks("back") else "Back to my game", "value": pl.testing.kept_line(), "icon": "back"})
 	for it in rows:
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(36))), it.get("icon", "more"), it["label"], it.get("value", ""), it.get("id", ""))
 		y += V3Style.pt(41)

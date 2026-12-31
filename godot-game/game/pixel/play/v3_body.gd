@@ -123,6 +123,9 @@ func _process(delta: float) -> void:
 
 
 func _life(dt: float) -> void:
+	if play.testing.safe:
+		play.testing.well()
+		return
 	if not on_foot():
 		return                             # in the seat or the rover cab nothing reaches him
 	var drain := 0.0
@@ -158,7 +161,7 @@ func _injury_tick() -> void:
 
 
 func damage(amount: float, why: String, kind: StringName = &"") -> void:
-	if dead:
+	if dead or play.testing.safe:
 		return
 	wound = clampf(wound + amount * 0.5, 0.0, 1.0)
 	hp = clampf(hp - amount, 0.0, 1.0)
@@ -219,7 +222,7 @@ func effects() -> Array:
 
 # ------------------------------------------------------------------ death: black, then the bunk
 func die(why: String) -> void:
-	if dead:
+	if dead or play.testing.safe:
 		return
 	dead = true
 	deaths += 1

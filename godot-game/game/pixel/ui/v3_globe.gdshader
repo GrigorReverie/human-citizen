@@ -17,6 +17,25 @@ vec4 land(vec2 ll) {
 	return textureLod(globe, (c + 1.0) / (cells + 2.0), 0.0);
 }
 
+// one land's own colour, not mixed with its neighbours'
+vec3 land_flat(vec2 ll) {
+	vec2 c = vec2(mod((ll.y / TAU + 0.5) * cells.x, cells.x), (0.5 - ll.x / PI) * cells.y);
+	return texelFetch(globe, ivec2(floor(c + 1.0)), 0).rgb;
+}
+
+float hash(vec2 p) {
+	p = fract(p * vec2(0.1031, 0.1030));
+	p += dot(p, p.yx + 33.33);
+	return fract((p.x + p.y) * p.x);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
 float bayer(ivec2 p) {
 	int x = p.x & 3;
 	int y = p.y & 3;
@@ -43,7 +62,12 @@ void fragment() {
 		float cl = cos(at.x);
 		float lat = asin(clamp(z * sl + q.y * cl, -1.0, 1.0));
 		float lon = at.y + atan(q.x, z * cl - q.y * sl);
-		vec4 c = land(vec2(lat, lon));
+		// close to, a cell of the picture is several map pixels wide: its borders wander, and every land has its own grain
+		vec2 fine = vec2(mod(lon, TAU), lat) / 0.0123;
+		float closer = smoothstep(110.0, 360.0, radius / px);
+		vec2 bend = (vec2(noise(fine * 1.3), noise(fine * 1.3 + 41.0)) - 0.5) * 1.1 + (vec2(noise(fine * 4.1 + 9.0), noise(fine * 4.1 + 77.0)) - 0.5) * 0.5;
+		vec4 c = land(vec2(lat, lon) + bend * 0.0123 * closer);
+		c.rgb = mix(c.rgb, land_flat(vec2(lat, lon) + bend * 0.0123 * closer), smoothstep(0.3, 0.8, closer));
 		float e = 0.0125;
 		float ce = max(cos(lat), 0.2);
 		float dx = land(vec2(lat, lon + e / ce)).a - land(vec2(lat, lon - e / ce)).a;
@@ -51,6 +75,12 @@ void fragment() {
 		c.rgb = mix(vec3(dot(c.rgb, vec3(0.3, 0.55, 0.15))), c.rgb, 0.78);
 		col = c.rgb * c.rgb * 0.25 + c.rgb * 0.62;
 		float sea = 1.0 - step(0.25, c.a);
+		if (closer > 0.0 && sea < 0.5) {
+			float green = smoothstep(0.02, 0.14, c.g - max(c.r, c.b));             // woods: dark clumps; elsewhere low soft patches
+			float grain = noise(fine * 3.0) * 0.6 + noise(fine * 9.0) * 0.4;
+			float t = floor(grain * 4.99) / 4.0 - 0.5;
+			col *= 1.0 + t * mix(0.26, 0.55, green) * closer;
+		}
 		float shade = 1.0 + clamp((dy - dx) * 2.6, -0.42, 0.42) * (1.0 - sea);
 		if (sea > 0.5) {
 			col = mix(vec3(0.11, 0.24, 0.36), vec3(0.20, 0.41, 0.55), smoothstep(0.10, 0.25, c.a));

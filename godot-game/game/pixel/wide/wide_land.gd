@@ -17,6 +17,8 @@ var on := true
 var _said := -100.0
 var _up := {}                         # places standing now
 var roads: Roads                      # the worn ways between them, and who drives there
+var use: WayUse                       # how worn each of them is today, from who goes there
+var _trod := Vector2.INF
 var traffic: Traffic
 var growth: LandDress                 # what grows on the planet past the hand-made land
 
@@ -328,6 +330,11 @@ func lamps() -> Array:
 	if not on:
 		return out
 	roads = Roads.new()
+	use = WayUse.new(TessalyWays.places(), roads.list)
+	use.settle(float(main.opts.get("ways_day", "1")))
+	if main.opts.has("ways_wear"):                # stills: every way worn this much
+		for r in roads.list:
+			r["wear"] = float(main.opts["ways_wear"])
 	if main.opts.get("traffic", "1") != "0":
 		traffic = Traffic.new()
 		add_child(traffic)
@@ -356,6 +363,7 @@ func stream(focus: Vector2, reach: float) -> void:
 	if not on:
 		return
 	if roads != null:
+		_use_step()
 		roads.show(focus, [main.ground.mat, main.ground.far_mat], reach)
 	if traffic != null:
 		traffic.stream(focus, reach, minf(main.get_process_delta_time(), 0.1))
@@ -459,6 +467,29 @@ var _wears := {}
 var _wear_of := ""
 var _wear_on := false
 var _home_wear := []
+
+
+## the ways wear with the days, and under his own feet and wheels
+func _use_step() -> void:
+	if main.opts.has("ways_day") or main.opts.has("ways_wear"):                 # stills: link ways_day=60 shows the land as it lies that day
+		return
+	var play = main.get("play")
+	if play != null and use.to(float(play.day) + float(main.hour) / 24.0):
+		roads.worn()
+	if main.ground.planet != null and main.ground.planet.home_at() != Vector2.ZERO:
+		return                                    # (another part of the planet by the same numbers)
+	var t: Vector3 = main.rig.target.global_position
+	var p := Vector2(t.x, t.z)
+	var m := p.distance_to(_trod)
+	if m < 6.0:
+		return
+	_trod = p
+	if m > 40.0 or not main._parked:              # (carried there, or up in the air)
+		return
+	var n := roads.under(p)
+	if n >= 0:
+		use.tread(n, m / maxf(RoadWay.long(roads.list[n]["pts"]), 60.0) * (1.0 + 0.5 * (play.crew.squad().size() if play != null and play.crew != null else 0)))
+		roads.worn()
 
 
 func _wear_step() -> void:

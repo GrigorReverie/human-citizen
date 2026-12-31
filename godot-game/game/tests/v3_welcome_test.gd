@@ -236,8 +236,8 @@ func _process(_d):
 		19:
 			snap("you")
 			ok(hud.device._rows.any(func(r): return r[1] == "w_settings"), "YOU has Settings")
-			ok(not hud.device._rows.any(func(r): return r[1] == "t_storm"), "test switches are folded away")
-			main.ui_device_press("w_test"); go(20, 4)
+			ok(not hud.device._rows.any(func(r): return r[1] == "t_storm"), "no test switches among the settings")
+			ok(hud.device._rows.any(func(r): return r[1] == "w_test") and not main.play.testing.on, "one Testing switch, off"); go(20, 4)
 		20:
 			hud.device._scroll["you"] = 9999.0; go(21, 4)
 		21:

@@ -81,7 +81,7 @@ const CARRY := 2.2
 const HELP_R := 30.0                 ## m: followers this near lend a hand
 const REST_R := 16.0                 ## m: on foot, the helpers come along again once he is this far off
 
-## power (Sam): hours are game hours (45 s each)
+## power (Sam): hours are game hours (main.hour_s each, 75 s since 12-31)
 const DRAIN_H := 1.0 / 30.0          ## the work light and lanterns over a night: about a third of the battery
 const SUN_H := 1.0 / 6.0             ## full sun
 const DRIVE_H := 1.0 / 40.0          ## a trickle from the engine

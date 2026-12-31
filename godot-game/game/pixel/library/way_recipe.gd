@@ -14,6 +14,9 @@ extends RefCounted
 ##   5  neighbours join up where the way round is silly: a back road when it is far, a path when it is a long walk, a
 ##      walking path when it is a short one
 ##   6  a camp moves on one day: one way out to it, from whatever stays, and nothing else ever leads by way of it
+##   7  a place that has only just come up is no reason for a way: like a camp it gets the one that would form in time, marked
+##      "new", and no other way counts on it (HABITS.settle)
+## How much of each way shows, and how that changes with who goes there, is WayUse's.
 ## When a place moves (moved()): roads that pass through the old spot stay, and it is a crossroads now; what led only there
 ## grows over; the new spot is joined by the same rules as any other.
 ## Lookouts by a town and ties to a way that is older than all this are left to whoever knows the ground (tools/bake_paths.gd).
@@ -32,6 +35,7 @@ const HABITS := {
 	"round_foot": 1.5,
 	"far_back": 4200.0,     # m, no back road closes a gap wider than this
 	"wheels": true,         # false: a land where nothing drives, everything goes on foot or by air
+	"settle": 40.0,         # days a place has to stand before a way to it is a habit
 	"lookouts": 2,          # worn paths up to a view, for each town
 }
 ## lands of other kinds, to start from
@@ -45,12 +49,12 @@ const LANDS := {
 }
 
 
-## places: id -> {"at": Vector2, "role": "town" | "sight" | "cave" | "camp"}, hard(p) -> what a metre costs there on top of 1 (0 =
+## places: id -> {"at": Vector2, "role": "town" | "sight" | "cave" | "camp", "since": days it has stood (left out: always)}, hard(p) -> what a metre costs there on top of 1 (0 =
 ## open ground), habits: what differs from HABITS, laid: ways that are there already ({a, b, k}), which stay whatever comes
 ## later. Gives the new ones: [{a, b, k, why}]
 static func ways(places: Dictionary, hard := Callable(), habits := {}, laid := []) -> Array:
 	var way: Dictionary = HABITS.merged(habits, true)
-	var camps := places.keys().filter(func(id): return places[id]["role"] == "camp")
+	var camps := places.keys().filter(func(id): return places[id]["role"] == "camp" or places[id]["role"] != "town" and _young(places[id], way))
 	if not camps.is_empty():
 		return _with_camps(places, camps, hard, way, laid)
 	var ids := places.keys()
@@ -148,7 +152,16 @@ static func _with_camps(places: Dictionary, camps: Array, hard: Callable, way: D
 			out.append({"a": near, "b": id, "k": PATH, "why": "a camp within a walk"})
 		else:
 			out.append({"a": roll, "b": id, "k": BACK, "why": "a camp, as long as it stands"})
+		if _young(places[id], way):
+			out[-1]["new"] = true
+			if places[id]["role"] != "camp":
+				out[-1]["k"] = PATH if places[id]["role"] == "cave" or places[out[-1]["a"]]["at"].distance_to(at) > way["stroll"] else FOOT
+				out[-1]["why"] = "only if people keep going there"
 	return out
+
+
+static func _young(p: Dictionary, way: Dictionary) -> bool:
+	return float(p.get("since", INF)) < way["settle"]
 
 
 static func _nearest(at: Vector2, from: Array, places: Dictionary, hard: Callable) -> String:
