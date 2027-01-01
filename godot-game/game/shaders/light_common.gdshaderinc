@@ -15,6 +15,7 @@ global uniform vec4 pole1;             // unused. Lamp rays test them exactly (a
 global uniform vec4 pole2;             // height buffer, so the marched rays stepped over it: Grigor 12-21 NOTE "the
 global uniform vec4 pole3;             // shadow ... from the street light isn't accurate to a pole and is chopped")
 global uniform vec4 px_clean;         // V3 clean look (link clean=1): x crisp one-tone sun shadows, y lighter contact shade, z smaller lamp halos
+global uniform vec4 px_rich;          // richer light (link rich=0 = off): x on, y night 0..1, z fine art pixels
 global uniform vec3 sun_dir;          // unit vector TOWARDS the sun
 global uniform vec4 sun_color;
 global uniform vec4 sky_color;     // fill from above (cool)
@@ -59,10 +60,10 @@ global uniform vec4 hf_z;             // z0, z1 of the height buffer (metres), m
 // the hull) still marches live. Movers (people) stay analytic capsules on top.
 global uniform sampler2D hf_mask;
 global uniform sampler2D hf_mask_prev;  // the mask before the sun's last step; hf_mask_on.z = its weight (fading out)
-global uniform vec4 hf_mask_on;       // x 1 = mask valid, y receiver tolerance (m)
+global uniform vec4 hf_mask_on;       // x 1 = mask valid, y receiver tolerance (m), z the old mask's weight, w 1 = the sun's is the left half, the lamps' the right
 global uniform sampler2D hf_ground;   // the place's ground height (m), raw float
 global uniform vec4 hf_ground_rect;   // x0, z0, size (m), 1 = present (else ground is y 0)
-global uniform vec4 hf_mask_rect;     // x0, z0, size (m) of the square the still mask was baked for
+global uniform vec4 hf_mask_rect;     // x0, z0, size (m) of the square the still mask was baked for; w above 0 = the walls' shade is in it (gba), its zero height + 1000
 // Ship shadow LOD (round 17): a flying ship casts from its own sun-view map (ship_shadow.gd), blurred more the
 // higher it is. L0 = sharp (heights R+G, coverage B); ss_a / ss_b = the two blur levels in use.
 global uniform vec4 ss_on;            // x strength (0 = off), y blend a -> b, z self-shadow bias (m), w L0 size
@@ -262,6 +263,51 @@ float hf_block(vec3 q, float y0, float y1, float bias) {
 	return y1 > bot - 0.05 ? 1.0 : 0.5;
 }
 
+// does the column at cell c (its top already read, tr) stand in a ray that is y0..y1 high there? What hangs free (an awning, a
+// solar table, a dish) is often only a hand thick: it counts as a quarter of a metre and takes no slack at its top, or the
+// ray slips through it (01-01)
+bool hf_stands(vec2 tr, ivec2 c, int n, float y0, float y1, float bias) {
+	if (tr.r + tr.g <= 0.0) {
+		return false;
+	}
+	float top = hf_dec(tr);
+	if (y0 > top) {
+		return false;
+	}
+	vec2 bt = texelFetch(hf_bot, ivec2(c.x, n - 1 - c.y), 0).rg;
+	return bt.r + bt.g > 0.0 ? y1 > min(hf_dec(bt) - 0.05, top - 0.25) : y0 < top - bias;
+}
+
+// one ray cell by cell for the spots the still picture does not hold (the ground under an awning, a shed's floor)
+float hf_ray_fine(vec3 p) {
+	float lh = max(length(sun_dir.xz), 1.0e-3);
+	vec2 d = sun_dir.xz / lh;
+	float tn = max(sun_dir.y, 0.02) / lh;
+	int n = textureSize(hf_top, 0).x;
+	float tx = hf_rect.z / float(n);
+	float st = tx * 0.9;
+	float s = 0.12 + tx;
+	p.y += 0.05;
+	for (int i = 0; i < 96; i++) {
+		if (s * tn > 26.0 || s > hf_z.z) {
+			break;
+		}
+		ivec2 c = ivec2(floor((p.xz + d * s - hf_rect.xy) / tx));
+		if (c.x < 0 || c.y < 0 || c.x >= n || c.y >= n) {
+			break;
+		}
+		float y0 = p.y + tn * s;
+		if (hf_stands(texelFetch(hf_top, c, 0).rg, c, n, y0, y0 + tn * st, 0.10 + 0.012 * s + hf_z.w)) {
+			return 1.0;
+		}
+		s += st;
+		if (i > 44) {
+			st = min(st * 1.08, 1.0);
+		}
+	}
+	return 0.0;
+}
+
 // 1 = in sun, 0 = in shadow. Solid shadows: a clean yes / no per ray (no per-pixel noise), and the edge is
 // softened by two more rays a little to each side of the sun, so the shadow has one even darkness and a soft rim
 // that is sharp where the shadow touches its caster and softer further away (like a real sun).
@@ -294,7 +340,12 @@ float hf_ray(vec3 p, vec3 L, float steps, out vec2 span) {
 
 
 // smooth read of a coverage map: cubic B-spline from 4 bilinear taps (no stair steps, no diamond blobs)
-float tex_bspline(sampler2D t, vec2 uv, float n, int ch) {
+// where a spot of the still mask's square lies in its picture
+vec2 mask_uv(vec2 muv) {
+	return hf_mask_on.w > 0.5 ? vec2(muv.x * 0.5, muv.y) : muv;
+}
+
+float tex_bspline_x(sampler2D t, vec2 uv, float n, int ch, float kx) {
 	vec2 st = uv * n - 0.5;
 	vec2 i = floor(st);
 	vec2 f = st - i;
@@ -308,12 +359,16 @@ float tex_bspline(sampler2D t, vec2 uv, float n, int ch) {
 	vec2 g1 = w2 + w3;
 	vec2 p0 = (i - 0.5 + w1 / g0) / n;
 	vec2 p1 = (i + 1.5 + w3 / g1) / n;
-	vec4 a = texture(t, vec2(p0.x, p0.y));
-	vec4 b = texture(t, vec2(p1.x, p0.y));
-	vec4 c = texture(t, vec2(p0.x, p1.y));
-	vec4 d = texture(t, vec2(p1.x, p1.y));
+	vec4 a = texture(t, vec2(p0.x * kx, p0.y));
+	vec4 b = texture(t, vec2(p1.x * kx, p0.y));
+	vec4 c = texture(t, vec2(p0.x * kx, p1.y));
+	vec4 d = texture(t, vec2(p1.x * kx, p1.y));
 	vec4 r = g0.y * (g0.x * a + g1.x * b) + g1.y * (g0.x * c + g1.x * d);
 	return ch == 0 ? r.r : r.b;
+}
+
+float tex_bspline(sampler2D t, vec2 uv, float n, int ch) {
+	return tex_bspline_x(t, uv, n, ch, 1.0);
 }
 
 // the flying ship's shadow: 1 = shaded by the ship. Below the ship = the blurred silhouette (softer the higher it
@@ -366,13 +421,13 @@ float hf_march(vec3 wp, vec3 n, vec2 frag) {
 		vec2 span;
 		vec2 sp2;
 		occ = hf_ray(p, L, steps, span);
-		if (span.y > 0.0 && px_clean.x < 0.5) {
+		if (span.y > 0.0 && (px_clean.x < 0.5 || px_rich.x > 0.5)) {
 			// soft rim: two side rays (the sun as a disc about 0.5 degrees across), only where the main ray met
 			// something; open ground away from the ship costs one ray as before
 			// the rim is at least about one buffer texel wide, so the texel stair never shows as a jagged edge
 			// V3 (round 3): a wider light source, about 3 degrees (a soft desert sun through haze): the penumbra grows
 			// with the distance to the blocker, so contact shadows stay crisp and long shadows go soft at their tips
-			float ang = max(0.026, 1.1 * (hf_rect.z / float(textureSize(hf_top, 0).x)) / max(span.x, 1.5));
+			float ang = max(px_rich.x > 0.5 ? 0.034 : 0.026, 1.1 * (hf_rect.z / float(textureSize(hf_top, 0).x)) / max(span.x, 1.5));
 			// the two diagonal rays; in the penumbra (they differ) the other diagonal, then an inner ring at half the
 			// angle, nine even steps
 			float h = ang * 0.5;
@@ -430,6 +485,21 @@ float pole_sun(vec3 p, vec4 c) {
 	return (1.0 - smoothstep(c.z * 0.6, c.z * 1.25, d)) * (1.0 - smoothstep(c.w - 0.12, c.w + 0.08, y));
 }
 
+// a spot right beside something that stands above it: the still picture's smooth read would mix that roof's or awning's
+// sun into it, a bright line along every eave
+bool hf_beside(vec3 p) {
+	int n = textureSize(hf_top, 0).x;
+	vec2 q = (p.xz - hf_rect.xy) / hf_rect.z * float(n);
+	for (int k = 0; k < 4; k++) {
+		vec2 o = vec2(k < 2 ? 1.1 : -1.1, k % 2 == 0 ? 1.1 : -1.1);
+		vec2 tr = texelFetch(hf_top, clamp(ivec2(q + o), ivec2(0), ivec2(n - 1)), 0).rg;
+		if (tr.r + tr.g > 0.0 && hf_dec(tr) > p.y + 0.4) {
+			return true;
+		}
+	}
+	return false;
+}
+
 float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 	float occ = 0.0;
 	if (hf_mode > 0.5) {
@@ -452,15 +522,15 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 				vec3 sq = wp - ss_c.xyz;
 				bool on_ship = ss_on.x > 0.0 && wp.y > ss_z.z - 0.5 && wp.y < ss_z.w + 0.5
 					&& abs(dot(sq, ss_r.xyz)) < ss_c.w * 0.5 && abs(dot(sq, ss_u.xyz)) < ss_c.w * 0.5;
-				if (wp.y > rcv - hf_mask_on.y && (!on_ship || wp.y < rcv + 3.0)) {
+				if (wp.y > rcv - hf_mask_on.y && (!on_ship || wp.y < rcv + 3.0) && !(px_rich.x > 0.5 && hf_beside(wp))) {
 					// smooth read: the still mask's cell stair becomes a clean, slightly soft edge
 #ifdef MASK_ONE_TAP
-					occ = 1.0 - texture(hf_mask, muv).r;     // ground: one smooth tap (speed round 3)
+					occ = 1.0 - texture(hf_mask, mask_uv(muv)).r;     // ground: one smooth tap (speed round 3)
 					if (hf_mask_on.z > 0.001) {
 						occ = mix(occ, 1.0 - texture(hf_mask_prev, muv).r, hf_mask_on.z);
 					}
 #else
-					occ = 1.0 - tex_bspline(hf_mask, muv, float(textureSize(hf_mask, 0).x), 0);
+					occ = 1.0 - tex_bspline_x(hf_mask, muv, float(textureSize(hf_mask, 0).y), 0, hf_mask_on.w > 0.5 ? 0.5 : 1.0);
 					if (hf_mask_on.z > 0.001) {
 						occ = mix(occ, 1.0 - tex_bspline(hf_mask_prev, muv, float(textureSize(hf_mask_prev, 0).x), 0), hf_mask_on.z);
 					}
@@ -472,7 +542,7 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 			}
 		}
 		if (!done) {
-			occ = wall ? hf_march_hard(wp, n) : hf_march(wp, n, frag);
+			occ = wall ? (px_rich.x > 0.5 ? hf_ray_fine(wp + n * 0.1) : hf_march_hard(wp, n)) : hf_march(wp, n, frag);
 		}
 	}
 	// Grigor 12-26: up high her shadow is a soft oval; ss_ship.w 2 = add it after the clean look's crisp step so its
@@ -493,7 +563,8 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 		occ = max(occ, pole_sun(wp, pick4(i, pole0, pole1, pole2, pole3)));
 	}
 	if (px_clean.x > 0.5) {
-		occ = smoothstep(0.3, 0.7, occ);       // clean look: one crisp shadow tone, like the reference art
+		occ = px_rich.x > 0.5 ? smoothstep(0.10, 0.90, occ) : smoothstep(0.3, 0.7, occ);       // rich: crisp where the shadow touches its caster, soft at its far end
+		// clean look: one crisp shadow tone, like the reference art
 	}
 	if (ss_ship.w > 1.5) {
 		// near the ground her shadow keeps the crisp edge; it blurs as she climbs (ss_ship.w - 2 = 0 .. 1)
@@ -566,7 +637,48 @@ float lamp_ray_n(vec3 p, vec3 to, float d, int steps, float skip_r) {
 // the lamp is skipped, so a lamp fixed under a hull is not blocked by its own ship).
 // Grigor 12-21 NOTE: long torch shadows "break in pieces". 16 steps spread wider and wider skipped thin blockers
 // on long rays: 24 steadier steps
+// the same for a light that moves (torch, headlights) as sharp as the sun's: cell by cell near the spot, longer steps further out
+float lamp_ray_fine(vec3 p, vec3 to, float d) {
+	float t_end = max(d - 1.2, 0.0);
+	for (int i = 0; i < 4; i++) {
+		vec4 o = pick4(i, pole0, pole1, pole2, pole3);
+		if (o.z > 0.0 && pole_hit(p, to / d, t_end, o) > 0.5) {
+			return 0.0;
+		}
+	}
+	float len = max(length(to.xz), 0.01);
+	vec2 v = to.xz / len;
+	float tn = to.y / len;
+	int n = textureSize(hf_top, 0).x;
+	float tx = hf_rect.z / float(n);
+	float st = tx * 0.95;
+	float s = tx * 0.5;
+	float end = len * t_end / d;
+	for (int i = 0; i < 64; i++) {
+		if (s > end) {
+			break;
+		}
+		ivec2 c = ivec2(floor((p.xz + v * s - hf_rect.xy) / tx));
+		if (c.x < 0 || c.y < 0 || c.x >= n || c.y >= n) {
+			break;
+		}
+		float y0 = p.y + tn * s;
+		float y1 = y0 + tn * st;
+		if (hf_stands(texelFetch(hf_top, c, 0).rg, c, n, min(y0, y1), max(y0, y1), 0.12)) {
+			return 0.0;
+		}
+		s += st;
+		if (i > 24) {
+			st = min(st * 1.07, 0.9);
+		}
+	}
+	return 1.0;
+}
+
 float lamp_ray(vec3 p, vec3 to, float d) {
+	if (hf_mode > 0.5 && hf_mask_on.w > 0.5) {
+		return lamp_ray_fine(p, to, d);
+	}
 	return lamp_ray_n(p, to, d, 24, 0.0);
 }
 
@@ -656,6 +768,13 @@ vec3 paint_light_dir(vec3 albedo, vec3 n, float vis, vec3 ld) {
 	// the side turned away from the sun leans violet (painted shadow colour)
 	amb = mix(amb, shade_color.rgb, (1.0 - lit) * 0.5);
 	// a cast shadow is one even, see-through cool layer over the sunlit colour (no extra shading inside it)
+	if (px_rich.x > 0.5) {
+		// the sky fills a shadow with blue, and the half-lit rim round it glows warm (the last of the sun through the dust)
+		float day = clamp(sun_dir.y * 4.0, 0.0, 1.0) * (1.0 - px_rich.y);
+		vec3 sh = mix(vec3(1.0), mix(CAST_SHADOW, vec3(0.36, 0.43, 0.72), day), (1.0 - vis) * lit);
+		float rim = 4.0 * vis * (1.0 - vis) * lit * day;
+		return albedo * (direct + amb) * sh * (vec3(1.0) + rim * vec3(0.20, 0.03, -0.08));
+	}
 	return albedo * (direct + amb) * mix(vec3(1.0), CAST_SHADOW, (1.0 - vis) * lit);
 }
 

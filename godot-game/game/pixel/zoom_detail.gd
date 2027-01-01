@@ -11,7 +11,7 @@ extends RefCounted
 ##   - the art pixels themselves grow in four steps as he zooms out (PixelLook.STEP_AT)
 ## A place joins by a line in pixel/zoom/zoom.json and its page of pictures (blender/zoom/pack_fine.py); no code of its own.
 
-const FINE_AT := [0.040, 0.062]        # metres an art pixel covers: all fine under the first, all coarse over the second
+const FINE_AT := [0.075, 0.110]        # metres an art pixel covers: all fine under the first, all coarse over the second
 const KEEP_S := 3.0                    # zoomed out this long: the fine pictures leave video memory
 const MIX_S := 0.45                    # the quickest the two are ever mixed over
 const BOOK := "res://pixel/zoom/zoom.json"

@@ -15,7 +15,7 @@ float px_wall_sun(vec3 p, float y0, vec2 frag) {
 		return px_sun_np(p, vec3(0.0, 1.0, 0.0), frag);
 	}
 	float h = (p.y - y0) / 24.0;
-	float occ = wall_occ(texture(hf_mask, muv), h);
+	float occ = wall_occ(texture(hf_mask, mask_uv(muv)), h);
 	if (hf_mask_on.z > 0.001) {
 		occ = mix(occ, wall_occ(texture(hf_mask_prev, muv), h), hf_mask_on.z);
 	}
@@ -110,6 +110,7 @@ varying float far;
 varying float local_x;
 varying float front;
 varying float stiff;
+varying flat vec4 look;       // what this one wears over its picture (PieceLooks): paint r g b, and rust (high four bits) with dust (low four)
 varying vec3 qpos;
 varying vec2 half_w;          // a building's own half width and depth (m)
 varying vec2 gone_v;          // how far gone, down to what height
@@ -137,6 +138,35 @@ vec3 rig_paint(vec3 c) {
 }
 #endif
 
+// a colour over what is bare on a picture: greys and dull metal take it, keeping their own light and dark; what has a colour of
+// its own (rust, lettering, timber, rails, glass) stays. h = height above the ground: the plinth is never painted
+vec3 px_paint(vec3 c, vec3 paint, float h) {
+	float mx = max(c.r, max(c.g, c.b));
+	float sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 0.004);
+	float l = dot(c, vec3(0.3, 0.59, 0.11));
+	float k = (1.0 - smoothstep(0.26, 0.38, sat)) * smoothstep(0.30, 0.42, h) * (1.0 - smoothstep(0.76, 0.84, l));
+	return mix(c, min(paint * (0.36 + min(l, 0.62) * 1.10), vec3(1.0)), k * 0.94);
+}
+
+// what sun, sand and damp do to it: paint gone pale in patches, rust that starts somewhere and runs straight down, sand blown
+// against the foot and lying on top. All from where it stands, so no two are alike
+vec3 px_wear(vec3 c, vec3 n, float h, float x, vec2 at, vec2 top_at, float rust, float dust) {
+	float side = 1.0 - smoothstep(0.30, 0.65, n.y);
+	vec2 s = fract(at * 0.137) * 40.0;
+	float l = dot(c, vec3(0.3, 0.59, 0.11));
+	float pale = smoothstep(0.42, 0.75, px_noise(vec2(x * 0.55, h * 0.5) + s));
+	c = mix(c, mix(vec3(l), c, 0.62) * 1.13 + 0.025, pale * 0.55 * max(rust, dust) * step(0.3, h));
+	float from = px_noise(vec2(x * 0.9, floor(h / 1.1) * 3.7) + s.yx);               // which seams weep
+	float run = px_noise(vec2(x * 6.5, h * 0.35) + s);
+	float len = fract(h / 1.1);
+	float r = smoothstep(0.50, 0.66, from) * smoothstep(0.52, 0.74, run) * smoothstep(0.05, 0.9, len + 0.25 * run) * side;
+	r = max(r, smoothstep(0.72, 0.80, px_noise(vec2(x, h) * 3.1 + s)) * smoothstep(0.5, 0.7, from) * side);           // and where it has come off
+	c = mix(c, vec3(0.43, 0.25, 0.15) * (0.55 + 0.9 * l), clamp(r * rust * 1.35, 0.0, 0.86));
+	float foot = 1.0 - smoothstep(0.0, 0.25 + 0.75 * px_noise(vec2(x * 1.1, 3.0) + s), h);
+	float lies = smoothstep(0.70, 0.92, n.y) * smoothstep(0.44, 0.68, px_noise(top_at * 1.1) * 0.7 + px_noise(top_at * 3.7) * 0.3);
+	return mix(c, vec3(0.76, 0.56, 0.37) * (0.72 + 0.5 * l), clamp((foot * side * 0.75 + lies * 0.70) * dust, 0.0, 0.85));
+}
+
 void vertex() {
 	rect = INSTANCE_CUSTOM;
 	base = MODEL_MATRIX[3].xyz;
@@ -151,7 +181,10 @@ void vertex() {
 	float w = length(MODEL_MATRIX[0].xyz);
 	float hp = length(MODEL_MATRIX[1].xyz);
 	psize = max(hp, length(MODEL_MATRIX[0].xyz));
-#ifdef RIG
+#ifndef RIG
+	look = vec4(MODEL_MATRIX[0].yz, MODEL_MATRIX[1].xz) * 100.0;
+#else
+	look = vec4(0.0);
 	w = length(MODEL_MATRIX[0].xy);
 	hp = length(MODEL_MATRIX[1].xy);
 	psize = 8.0;
@@ -246,7 +279,13 @@ void fragment() {
 	vec2 uv = rect.xy + UV * rect.zw;
 	vec4 c = texture(col, uv);
 	if (fine_k > 0.0) {
-		c = mix(c, fine_tex(uv, c), fine_k);
+		if (px_rich.x > 0.5 && px_lod.z > 0.03) {
+			// an art pixel covers two or three of the fine dots: take the middle of four, or they sparkle
+			vec2 fo = vec2(px_lod.z * 0.25 / (0.06 * 1.0)) / vec2(textureSize(col, 0));
+			c = mix(c, 0.25 * (fine_tex(uv + fo, c) + fine_tex(uv - fo, c) + fine_tex(uv + vec2(fo.x, -fo.y), c) + fine_tex(uv + vec2(-fo.x, fo.y), c)), fine_k);
+		} else {
+			c = mix(c, fine_tex(uv, c), fine_k);
+		}
 	}
 	if (c.a < 0.5) {
 		discard;
@@ -319,6 +358,15 @@ void fragment() {
 	if (stiff < 0.5) {
 		vec3 tcam = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
 		n = normalize(mix(n, normalize(vec3(0.0, 1.0, 0.0) + tcam * 0.45), 0.7));
+	}
+	if (px_rich.x > 0.5 && fine_k > 0.0 && stiff > 0.5) {
+		// what the fine picture shows is there in the light too: rivets, ribs and joints catch the sun on one side
+		vec2 e = vec2(0.5) / vec2(textureSize(col, 0));
+		vec3 lw = vec3(0.3, 0.59, 0.11);
+		float l0 = dot(c.rgb, lw);
+		float lx = dot(fine_tex(uv + vec2(e.x, 0.0), c).rgb, lw) - l0;
+		float ly = dot(fine_tex(uv + vec2(0.0, e.y), c).rgb, lw) - l0;
+		n = normalize(n + (-normalize(INV_VIEW_MATRIX[0].xyz) * lx * nflip + normalize(INV_VIEW_MATRIX[1].xyz) * ly) * 1.9 * fine_k);
 	}
 	n = normalize(n + vec3(0.0, 0.55 * snowy, 0.0));      // (snow light comes from everywhere: its sides are blue, not brown)
 	vec3 wp = base + axr * local_x + vec3(0.0, t.b * hgt + 0.15, 0.0);
@@ -418,6 +466,17 @@ void fragment() {
 #ifdef RIG
 	if (paint_on > 0.0 && rig_y0 != 0.0) {          // (the wheels stand on 0: their rims stay bare)
 		c.rgb = mix(c.rgb, rig_paint(c.rgb), paint_on);
+	}
+#endif
+#if !defined(RIG) && !defined(CUT)
+	if (look.r + look.g + look.b + look.a > 0.004) {
+		float glows = step(0.97, t.a);                       // (a lit window is glass)
+		float lh = t.b * hgt;
+		if (look.r + look.g + look.b > 0.01) {
+			c.rgb = mix(c.rgb, px_paint(c.rgb, look.rgb, lh), glows);
+		}
+		float wr = floor(look.a * 255.0 + 0.5);
+		c.rgb = mix(c.rgb, px_wear(c.rgb, n, lh, local_x, base.xz, wp_true.xz, floor(wr / 16.0) / 15.0, mod(wr, 16.0) / 15.0), glows);
 	}
 #endif
 	vec3 albedo = min(c.rgb * gain, vec3(1.0)) * (1.0 - 0.22 * crushed);      // run-over plants: bruised, a little darker
@@ -554,7 +613,11 @@ void fragment() {
 				// point in front of the wall below them, so half a flat roof lay in the shade of something down on the street)
 				float up = smoothstep(0.55, 0.85, min(n.y, nm.y));
 				float v;
-				if (relief > 0.5 && up < 0.5) {
+				if (relief < 0.5 && hf_mask_rect.w > 1.0 && up < 0.5) {
+					// 01-01: every house reads how high the shade stands on its wall from the still picture, like a city street's:
+					// a neighbour's edge climbs the wall in one clean line, and nothing is marched
+					v = px_wall_sun(tlp, hf_mask_rect.w - 1000.0, FRAGCOORD.xy);
+				} else if (relief > 0.5 && up < 0.5) {
 					v = px_wall_sun(tlp, wall_y0, FRAGCOORD.xy);
 				} else {
 					v = px_sun_np(wp_true + vec3(0.0, sbias + 0.35, 0.0), vec3(0.0, 1.0, 0.0), FRAGCOORD.xy);
@@ -577,7 +640,12 @@ void fragment() {
 		vis *= 1.0 - under_roof;
 #endif
 		// lamps never burn a picture white (a lamp right by a pixel's true point blew out to a white spot)
-		vec3 lamps = lamp_light(wp, n) + glow_light(wp, n, TIME);
+#ifdef CUT
+		vec3 lamp_at_p = tp;
+#else
+		vec3 lamp_at_p = stand_out && n.y < 0.6 ? wp_true + normalize(vec3(n.x, 0.001, n.z)) * 0.55 : (stand_out ? wp_true : wp);      // (a wall sees the lamps its foot sees)
+#endif
+		vec3 lamps = lamp_light(wp, n) + glow_light_m(wp, n, TIME, lamp_mask(lamp_at_p));
 		lamps = lamps / (1.0 + 0.6 * max(max(lamps.r, lamps.g), lamps.b));
 		o = paint_light(albedo, n, vis) * cave_dim() + albedo * lamps;
 		// bounce light: sunlit ground throws warm light back up onto walls and undersides, strongest near the ground
@@ -588,6 +656,20 @@ void fragment() {
 		o += albedo * vec3(0.80, 0.74, 0.64) * 0.62 * (0.55 + 0.45 * max(n.y, 0.0)) * under_roof;      // the room's ceiling panels, as CUT below
 #endif
 		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff) * (1.0 - 0.85 * snowy) * cave_dim();
+		if (px_rich.x > 0.5 && stiff > 0.5) {
+			// what shines: glass and solar cells mirror the sky in slanting bands, bare metal and painted roofs take a sheen
+			float glass = smoothstep(0.02, 0.09, c.b - c.r) * (1.0 - smoothstep(0.30, 0.50, dot(c.rgb, vec3(0.333))));
+			float grey = (1.0 - smoothstep(0.05, 0.13, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))) * smoothstep(0.5, 0.9, n.y);
+			vec3 wq = wp;
+			float band = px_noise(vec2(dot(wq, vec3(0.50, 0.85, 0.28)) * 0.9, 3.0)) * 0.65 + px_noise(vec2(dot(wq, vec3(0.50, 0.85, 0.28)) * 2.7, 9.0)) * 0.35;
+			vec3 skyc = mix(sky_color.rgb * 1.5, sun_color.rgb, 0.25 + 0.45 * (1.0 - smoothstep(0.2, 0.7, sun_dir.y)));
+			float dayk = 1.0 - 0.75 * px_rich.y;
+			o += skyc * glass * (smoothstep(0.50, 0.66, band) * 0.24 + 0.06) * dayk;
+			vec3 hv = normalize(sun_dir + normalize(INV_VIEW_MATRIX[2].xyz));
+			float sp = pow(clamp(dot(n, hv), 0.0, 1.0), 22.0);
+			o += sun_color.rgb * sp * (glass * 0.5 + grey * 0.22) * vis;
+			o += skyc * grey * 0.07 * (0.5 + band) * dayk;
+		}
 #ifdef CUT
 		o += albedo * vec3(0.12, 0.135, 0.18) * wi_t.y * (1.0 - 0.8 * wi_t.z);      // in the cave: a faint cool fill, so the rock still reads past the lamps (deep parts: almost none, wi_t.z)
 		// Grigor 12-21 (NOTE from Halden at dawn): "the interior of the buildings seem dark even when there is lighting

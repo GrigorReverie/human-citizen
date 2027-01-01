@@ -48,6 +48,7 @@ var _mask_wait := 2                 # 2 = needs a bake, 3 = being drawn slice by
 var slices := 4
 var _slice := 0
 var _slab: ColorRect
+var _soft_rect: ColorRect
 var _far_vp: SubViewport
 var _blk_vp: SubViewport
 var mask_bakes := 0
@@ -120,6 +121,7 @@ func _build_mask() -> void:
 	sm.set_shader_parameter("src", mask_vp.get_texture())
 	r.material = sm
 	soft_vp.add_child(r)
+	_soft_rect = r
 	RenderingServer.global_shader_parameter_set("hf_mask", soft_vp.get_texture())
 	hold_vp = SubViewport.new()
 	hold_vp.size = Vector2i(px, px)
@@ -141,7 +143,7 @@ func _build_mask() -> void:
 func walls(y0: float) -> void:
 	for vp in [mask_vp, soft_vp, hold_vp]:
 		vp.transparent_bg = true               # four channels
-	for m in [_slab.material, (soft_vp.get_child(soft_vp.get_child_count() - 1) as ColorRect).material]:
+	for m in [_slab.material, _soft_rect.material]:
 		(m as ShaderMaterial).set_shader_parameter("walls_on", 1.0)
 	(_slab.material as ShaderMaterial).set_shader_parameter("wall_y0", y0)
 	var raw := Shader.new()
@@ -154,6 +156,99 @@ func walls(y0: float) -> void:
 
 
 var _hold_rect: TextureRect
+
+## 01-01 (Grigor: "better more accurate and dynamic shadows", link rich=0 = off): exact = the still shadows look at every cell on
+## the ray's way, and the lamps that stand still get shadows of their own, baked beside the sun's. The softened picture is
+## then twice as wide: left the sun's, right the lamps' (four of them, one a channel), so no program needs one picture more
+var exact := false
+var lamp_vp: SubViewport
+var _lamp_slab: ColorRect
+var _lamp_soft: ColorRect
+var _lamps: Array = []             # [Vector3 at, reach]
+var _lamp_ch: PackedInt32Array = []
+var _lamp_due := true              # the lamps' picture is older than the square or what stands in it
+var lamps_lit := false
+var lamps_ok := false              # the lamps' half is good to use
+var _lamp_now := false
+var wall_y0 := 0.0
+
+
+func set_exact() -> void:
+	exact = true
+	walls(0.0)
+	var m := _slab.material as ShaderMaterial
+	m.set_shader_parameter("exact", 1.0)
+	m.set_shader_parameter("blocks", _blk_vp.get_texture())
+	lamp_vp = SubViewport.new()
+	lamp_vp.size = Vector2i(px, px)
+	lamp_vp.transparent_bg = true
+	lamp_vp.disable_3d = true
+	lamp_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+	lamp_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	soft_vp.add_child(lamp_vp)
+	soft_vp.move_child(lamp_vp, 0)
+	_lamp_slab = ColorRect.new()
+	_lamp_slab.size = Vector2(px, px)
+	_lamp_slab.material = ShaderMaterial.new()
+	(_lamp_slab.material as ShaderMaterial).shader = load("res://shaders/shadow_lamps.gdshader")
+	lamp_vp.add_child(_lamp_slab)
+	_lamp_soft = ColorRect.new()
+	_lamp_soft.size = Vector2(px, px)
+	_lamp_soft.position = Vector2(px, 0)
+	var sm := ShaderMaterial.new()
+	sm.shader = MASK_SOFT
+	sm.set_shader_parameter("src", lamp_vp.get_texture())
+	sm.set_shader_parameter("all4", 1.0)
+	_lamp_soft.material = sm
+	soft_vp.add_child(_lamp_soft)
+	soft_vp.size = Vector2i(px * 2, px)
+	# the copy for the cross-fade keeps the sun's half only
+	var at := AtlasTexture.new()
+	at.atlas = soft_vp.get_texture()
+	at.region = Rect2(0, 0, px, px)
+	_hold_rect.texture = at
+
+
+## the lamps that stand still: each gets one of four channels, so that two lamps whose light meets never share one.
+## Gives back each lamp's channel (1-4, 0 = none free: it lights without a shadow)
+func set_lamps(list: Array) -> PackedInt32Array:
+	_lamps = list
+	_lamp_ch.resize(list.size())
+	_lamp_ch.fill(0)
+	for i in list.size():
+		var used := 0
+		for j in i:
+			if _lamp_ch[j] > 0 and list[i][0].distance_to(list[j][0]) < list[i][1] + list[j][1]:
+				used |= 1 << _lamp_ch[j]
+		for c in range(1, 5):
+			if not used & (1 << c):
+				_lamp_ch[i] = c
+				break
+	_lamp_due = true
+	return _lamp_ch
+
+
+func _lamps_to_bake() -> void:
+	var mid := Vector3(origin.x + extent * 0.5, 0, origin.y + extent * 0.5)
+	var near := []
+	for i in _lamps.size():
+		var l: Array = _lamps[i]
+		if _lamp_ch[i] > 0 and maxf(absf(l[0].x - mid.x), absf(l[0].z - mid.z)) < extent * 0.5 + l[1]:
+			near.append([Vector2(l[0].x - mid.x, l[0].z - mid.z).length(), i])
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	var at := []
+	var ch := []
+	for e in near.slice(0, 32):
+		at.append(Vector4(_lamps[e[1]][0].x, _lamps[e[1]][0].y, _lamps[e[1]][0].z, _lamps[e[1]][1]))
+		ch.append(float(_lamp_ch[e[1]]))
+	var n := at.size()
+	while at.size() < 32:
+		at.append(Vector4.ZERO)
+		ch.append(0.0)
+	var m := _lamp_slab.material as ShaderMaterial
+	m.set_shader_parameter("lamp_at", at)
+	m.set_shader_parameter("lamp_ch", ch)
+	m.set_shader_parameter("lamp_n", n)
 
 
 func _small_vp(sh: Shader) -> SubViewport:
@@ -315,7 +410,7 @@ var _hold := 0                     # frames to wait after a move before the stil
 func _process(_delta: float) -> void:
 	if _hold > 0:
 		_hold -= 1
-		RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if (mode == "live" and still_shadows and _mask_ok) else 0.0, 0.3, _old_k(), 0.0))
+		RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if (mode == "live" and still_shadows and _mask_ok) else 0.0, 0.3, _old_k(), 1.0 if exact else 0.0))
 		return
 	# 2026-12-14 (speed round 2): a re-bake draws ONE pass per frame, top and bottom in turn, instead of both passes
 	# twice in a row (a hitch of four full caster passes every time the square moved). If something keeps changing
@@ -347,6 +442,13 @@ func _process(_delta: float) -> void:
 				_copy = 0                  # the square moved or changed since the copy: no fade (one rect serves both)
 			_slice = 0
 			_mask_wait = 3
+			if not _sun_only:
+				_lamp_due = true
+				if exact:
+					(_slab.material as ShaderMaterial).set_shader_parameter("wall_y0", wall_y0)
+			_lamp_now = exact and _lamp_due and lamps_lit
+			if _lamp_now:
+				_lamps_to_bake()
 			_blk_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 			_far_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		elif _mask_wait == 1:
@@ -357,7 +459,7 @@ func _process(_delta: float) -> void:
 		valid = _mask_wait == 0
 	if mode == "live" and still_shadows and _mask_ok:
 		valid = true
-	RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if valid else 0.0, 0.3, _old_k(), 0.0))
+	RenderingServer.global_shader_parameter_set("hf_mask_on", Vector4(1.0 if valid else 0.0, 0.3, _old_k(), 1.0 if exact else 0.0))
 
 
 func _old_k() -> float:
@@ -383,6 +485,12 @@ func _set_px(n: int) -> void:
 	for c in soft_vp.get_children() + hold_vp.get_children():
 		if c is Control:
 			c.size = Vector2(px, px)
+	if exact:
+		lamp_vp.size = Vector2i(px, px)
+		soft_vp.size = Vector2i(px * 2, px)
+		_lamp_soft.position = Vector2(px, 0)
+		(_hold_rect.texture as AtlasTexture).region = Rect2(0, 0, px, px)
+		lamps_ok = false
 	_fade = 1.0
 	_copy = 0
 	_mask_ok = false                   # the resized pictures are empty: march live until the bake (one go) is in
@@ -398,6 +506,11 @@ func _bake_slice() -> void:
 	_slab.size = Vector2(px, b - a)
 	_slab.material.set_shader_parameter("slice", Vector2(float(a) / px, float(b) / px))
 	mask_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if _lamp_now:
+		_lamp_slab.position = Vector2(0, a)
+		_lamp_slab.size = Vector2(px, b - a)
+		_lamp_slab.material.set_shader_parameter("slice", Vector2(float(a) / px, float(b) / px))
+		lamp_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_slice += 1
 	if _slice < n:
 		return
@@ -407,4 +520,7 @@ func _bake_slice() -> void:
 	_sun_only = false
 	_mask_wait = 1
 	mask_bakes += 1
-	RenderingServer.global_shader_parameter_set("hf_mask_rect", Vector4(origin.x, origin.y, extent, 0.0))
+	if _lamp_now:
+		_lamp_due = false
+	lamps_ok = exact and not _lamp_due
+	RenderingServer.global_shader_parameter_set("hf_mask_rect", Vector4(origin.x, origin.y, extent, wall_y0 + 1000.0 if exact and wall_y0 > -900.0 else 0.0))

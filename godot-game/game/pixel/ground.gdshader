@@ -127,6 +127,8 @@ vec3 lin(vec3 c) {
 // bench"). 14 steps: these lamps reach 7-18 m
 vec3 glow_light_sh(vec3 wp, vec3 n, float t) {
 	vec3 sum = vec3(0.0);
+	vec4 see = glow_n > 0 ? lamp_mask(wp) : vec4(1.0);
+	bool still = hf_mask_on.w > 0.5 && hf_mask_on.x > 0.5;
 	for (int i = 0; i < 16; i++) {
 		if (i >= glow_n) {
 			break;
@@ -140,7 +142,9 @@ vec3 glow_light_sh(vec3 wp, vec3 n, float t) {
 			float ndl = smoothstep(-0.2, 0.6, dot(n, L)) * 0.7 + 0.3;
 			float fl = 1.0 - glow_c[i].w * (0.5 + 0.5 * sin(t * 13.0 + float(i) * 7.1) * sin(t * 7.3 + float(i)));
 			vec3 add = glow_c[i].rgb * fall * ndl * fl;
-			if (((glow_sh >> i) & 1) == 1 && dot(add, vec3(1.0)) > 0.01) {
+			if (still && glow_k[i] > 0.5) {
+				add *= lamp_seen(see, glow_k[i]);
+			} else if (((glow_sh >> i) & 1) == 1 && dot(add, vec3(1.0)) > 0.01) {
 				vec3 o = wp + n * 0.25 + L * 0.35;
 				add *= mix(0.12, 1.0, lamp_ray_n(o, glow_p[i].xyz - o, max(d - 0.35, 0.01), 14, 1.5));
 			}
@@ -176,6 +180,16 @@ vec3 sand_detail(vec3 sand, vec2 xz, float b1, float b2, float detail, vec2 sr, 
 	sand = mix(sand, sand * vec3(1.04, 1.03, 1.01) + vec3(0.02, 0.018, 0.012), drift * 0.7 * detail);
 	sand = mix(sand, sand * vec3(0.88, 0.83, 0.80), grav * 0.6 * detail);
 	sand = mix(sand, sand * vec3(0.90, 0.89, 0.88) + vec3(0.0, 0.004, 0.01), crust * 0.75 * detail);
+	if (px_rich.x > 0.5) {
+		// not one orange: broad tongues of pale blown sand over redder ground, long streaks the wind has combed out
+		vec2 wl = vec2(dot(xz, vec2(0.93, -0.36)), dot(xz, vec2(0.36, 0.93)));          // (not wq: turned, its step every 512 m showed as a straight line)
+		float ton = px_noise(wl / vec2(19.0, 6.5) + vec2(b2 * 1.5, 11.0)) * 0.62 + px_noise(wl / vec2(6.0, 1.7) + 23.0) * 0.38;
+		sand = mix(sand, sand * vec3(0.90, 0.80, 0.72), (1.0 - smoothstep(0.30, 0.50, ton)) * 0.75);
+		sand = mix(sand, sand * vec3(1.02, 1.09, 1.20), smoothstep(0.52, 0.72, ton) * 0.85);
+		// a fine, even bed of grit between the stones: three shades, one art pixel each
+		float g2 = gr_hash(floor(sv / max(pxm, 0.03)) + 71.0);
+		sand *= 1.0 + (step(0.93, g2) * 0.07 - step(g2, 0.075) * 0.10) * detail * (0.45 + grav);
+	}
 	// fine grain: one art pixel a shade either way (screen-aligned cells, so no diamond grid)
 	float gh = gr_hash(floor(sv / (vec2(0.06, 0.1) * g)));
 	sand *= 1.0 + (gh - 0.5) * 0.045 * detail;
@@ -428,7 +442,7 @@ vec3 tuft_foot(vec2 xz, vec2 wob, vec2 nz, float pxm) {
 	float vis = 1.0;
 	vec2 muv = (xz - hf_mask_rect.xy) / hf_mask_rect.z;
 	if (hf_mask_on.x > 0.5 && muv.x > 0.002 && muv.y > 0.002 && muv.x < 0.998 && muv.y < 0.998) {
-		vis = textureLod(hf_mask, muv, 0.0).r;
+		vis = textureLod(hf_mask, mask_uv(muv), 0.0).r;
 	}
 	vis *= cloud_shade(xz);
 	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, 0.92) * 0.54;

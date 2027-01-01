@@ -7,7 +7,7 @@ extends Node
 
 const SKIP := 0.5                  # s after each change that don't count (programs and buffers settle)
 const TAKE := 1.0
-const PARTS := ["all", "code", "grass", "ground", "pieces", "sky", "shadows", "half", "all2"]
+const PARTS := ["all", "code", "grass", "ground", "pieces", "sky", "shadows", "half", "old look", "all2"]
 const ROVER := {"rover drawn": "pictures", "rover 3D": "solid"}      # the trial of 01-01, timed only where she is in view
 
 var main
@@ -45,6 +45,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_show()
+	_rich(true)
 	if _look != "" and is_instance_valid(main.rover):
 		main.rover.set_look(_look)
 	RenderingServer.render_loop_enabled = true
@@ -55,6 +56,7 @@ func _exit_tree() -> void:
 
 func _next() -> void:
 	_show()
+	_rich(true)
 	at += 1
 	_t = 0.0
 	_ms = []
@@ -69,7 +71,14 @@ func _next() -> void:
 			_hide(main.ground.far)
 		"pieces": _hide(main.pieces)
 		"sky": _hide(main.storm)
+		"old look": _rich(false)
 		"rover drawn", "rover 3D": main.rover.set_look(ROVER[parts[at]])
+
+
+## the richer light and exact shadows of 01-01 off: the shaders run their older way
+func _rich(on: bool) -> void:
+	if main.rich != null:
+		main.rich.on = on
 
 
 ## (by their layers: whether a thing is visible is set anew each frame by whoever owns it)

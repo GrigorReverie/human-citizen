@@ -59,7 +59,7 @@ void fragment() {
 	if (hf_mask_on.x > 0.5) {
 		vec2 uv = (wp.xz - hf_mask_rect.xy) / hf_mask_rect.z;
 		if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
-			lit = texture(hf_mask, uv).r;
+			lit = texture(hf_mask, hf_mask_on.w > 0.5 ? vec2(uv.x * 0.5, uv.y) : uv).r;
 			if (hf_mask_on.z > 0.001) {
 				lit = mix(lit, texture(hf_mask_prev, uv).r, hf_mask_on.z);
 			}
