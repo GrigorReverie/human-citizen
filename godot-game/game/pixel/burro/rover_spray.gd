@@ -3,6 +3,7 @@ extends GroundSpray
 ## behind the tires should also be adaptive like that" (as her tracks are); 12-29: "more and finer sand", the heavy
 ## clods only for "actual mud"; 12-25: "speckles of pixels" that lift and drift with the wind.
 ##   sand       many fine grains, as he liked them        packed earth  thinner, lower, paler, a few small stones
+##   ash        a grey cloud that hangs, black cinders      snow   powder and lumps
 ##   red land   red dust      salt  fine white powder that hangs a little longer, and flakes of crust
 ##   forest     no cloud: needles, leaf bits and dark crumbs      meadow  torn blades of grass, hardly any dust
 ##   mud        heavy clods      rain-soaked ground  no dust: small dark flecks and a little water
@@ -27,21 +28,15 @@ func setup(m, rover) -> void:
 ## the ground a wheel rolls on, in shares 0..1
 func ground_at(p: Vector3, wet: bool, bog: float) -> Dictionary:
 	var k: Color = main.ground.kinds_at(p.x, p.z)
-	var hard: float = rv.hard_at(p, k)
-	var tint: float = main.ground.tint_at(p.x, p.z) if main.ground.has_method("tint_at") else 0.0
+	var g := GroundKind.at(main, p.x, p.z)
+	var hard: float = maxf(rv.hard_at(p, k), 0.0)
 	var give := 1.0 - hard
-	var lawn := smoothstep(ValleyMap.CLEARING_R + 6.0, ValleyMap.CLEARING_R - 10.0, Vector2(p.x, p.z).distance_to(ValleyMap.CLEARING))
-	var town := Rect2(ValleyMap.OUTPOST).grow(6.0)
-	var soak := 0.0
-	var play = main.get("play")
-	if play != null and play.on("surface"):
-		soak = smoothstep(0.25, 0.7, float(play.surface._soaked))
 	var muddy := smoothstep(0.2, 0.5, bog) * give
 	give *= 1.0 - muddy                      # mud hides the grass or needles it lies in
+	# (the valley's forest floor has always thrown needles by its green; out on the planet the leaves say so)
 	return {"hard": hard, "pad": 1.0 if hard >= 1.0 and k.b < 0.8 else 0.0, "wet": 1.0 if wet else 0.0,
-		"mud": muddy, "lawn": lawn * give, "forest": smoothstep(0.25, 0.75, k.r) * (1.0 - lawn) * give,
-		"pack": maxf(k.a * 0.9, 0.7 if town.has_point(Vector2(p.x, p.z)) else 0.0) * give,
-		"salt": maxf(tint, 0.0) * give, "red": maxf(-tint, 0.0), "soak": soak * (1.0 - hard)}
+		"mud": muddy, "lawn": g.grass * give, "forest": g.litter * give, "pack": g.pack * give, "ash": g.ash * give, "snow": g.snow * give,
+		"salt": g.salt * give, "red": g.red, "soak": g.soak * (1.0 - hard), "dust": g.dust}
 
 
 ## one frame of driving. load = what each side's tyres carry (x sand, y mud, z water), skid 0..1
@@ -85,12 +80,20 @@ func _side(d: float, a: float, back: float, go: float, bt: Basis, sz: float, g: 
 		return
 	var dry: float = 1.0 - maxf(g.mud, g.soak)
 	var open: float = (1.0 - g.hard) * (1.0 - g.forest) * (1.0 - g.lawn)
+	var ash: float = g.ash * dry
+	dry *= 1.0 - g.snow
 	# dust: how much, what colour, how high and how long it hangs
-	var ground := SAND.lerp(EARTH, g.pack).lerp(RED, g.red).lerp(SALT, g.salt).lerp(SOIL, g.forest).lerp(SOIL.lightened(0.12), g.lawn)
+	var ground: Color = (g.dust as Color).lerp(SOIL, g.forest).lerp(SOIL.lightened(0.12), g.lawn)
 	var much: float = 220.0 * dry * (open * (1.0 - 0.45 * g.pack) + 0.08 * g.forest + 0.04 * g.lawn) * (1.0 + 0.7 * skid * open)
 	var low: float = maxf(0.45 * g.pack, 0.4 * maxf(g.forest, g.lawn))
-	for i in _count(much * go, d):
-		_dust(at, bt, back, sz, a, ground, low, g.salt)
+	for i in _count(much * (1.0 + 0.35 * ash) * go, d):
+		_dust(at, bt, back, sz, a, ground if ash < 0.3 else _of(ASH), low, maxf(g.salt, ash))
+	for i in _count(26.0 * ash * go, d):                       # black cinders out of the ash
+		_bit(CLOD, at, bt, back, sz, a, 0.85, float(1 + _rng.randi() % 3), CINDER.lightened(_rng.randf() * 0.08), 1.0)
+	for i in _count(170.0 * g.snow * go, d):                   # powder off the snow, and lumps of it
+		_dust(at, bt, back, sz, a, SNOW, 0.35, 0.5)
+	for i in _count(18.0 * g.snow * go, d):
+		_bit(CLOD, at, bt, back, sz, a, 0.8, float(2 + _rng.randi() % 3), SNOW, 0.9)
 	# hard ground: what the tyres still carry
 	if g.hard > 0.05:
 		for i in _count(80.0 * g.hard * smoothstep(0.05, 0.9, l.x) * go, d):
@@ -128,7 +131,7 @@ func _side(d: float, a: float, back: float, go: float, bt: Basis, sz: float, g: 
 			_bit(BLADE, at, bt, back, sz, a, 1.0, 3.0 if _rng.randf() < 0.6 else 5.0, _of(LITTER), 1.0, 6.0, 1.6)
 		else:
 			_bit(CLOD, at, bt, back, sz, a, 0.75, float(1 + _rng.randi() % 3), SOIL.lightened(_rng.randf() * 0.12), 0.9)
-	for i in _count((3.0 + 6.0 * g.pack) * open * (1.0 - g.salt) * dry * go, d):
+	for i in _count((3.0 + 6.0 * g.pack) * open * (1.0 - g.salt) * (1.0 - g.ash) * dry * go, d):
 		_bit(CLOD, at, bt, back, sz, a, 0.9, float(1 + _rng.randi() % 2), STONE.lerp(ground, 0.4 + 0.4 * g.red), 1.1)
 	for i in _count(16.0 * g.salt * dry * go, d):
 		_bit(CLOD, at, bt, back, sz, a, 0.75, float(1 + _rng.randi() % 3), SALT, 1.1)

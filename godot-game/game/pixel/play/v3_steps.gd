@@ -10,7 +10,7 @@ extends GroundSpray
 ##               powder snow, torn blades, leaves, bits of stone; more when running, none off rock or wet ground
 ##   the boots   what they bring along: sand, ash, mud or water printed on the next hard floor, less with each step
 
-const CAP := 340
+const CAP := 520
 const NEAR := 42.0               # metres from him: further off a step throws nothing
 ## what boots bring along (the shader's own list: step_dirt in ground.gdshader)
 const CLEAN := 0
@@ -33,15 +33,27 @@ var _pace := {}                  # 2 m square -> [kind, deep] (asked every frame
 func setup(m) -> void:
 	main = m
 	start(CAP)
+	_mat.set_shader_parameter("grain_k", 0.62)
 	on = String(m.get("opts").get("steps", "1")) != "0"
 
 
 func _process(delta: float) -> void:
+	if CaptainSprite.lava != null and not CaptainSprite.lava.landed.is_connected(_landed):
+		CaptainSprite.lava.landed.connect(_landed)
 	tick(delta)
+
+
+## feet come down after a leap over a stream: a thump of whatever lies there
+func _landed(at: Vector3) -> void:
+	var d := Vector2(main.captain.global_position.x - at.x, main.captain.global_position.z - at.z)
+	for k in 2:
+		_kick(GroundKind.at(main, at.x, at.z), Vector2(at.x, at.z), d if d.length() > 0.01 else Vector2(1, 0), 1.0, 1.0, [CLEAN, 0.0])
 
 
 ## one step: q where, d the way they go, run 0..1, size 1 for a person. Returns [kind, load 0..7, depth 0..1]; kind -1: no print
 func step(key: String, q: Vector2, d: Vector2, run: float, size := 1.0) -> Array:
+	if key == "him" and main.cs != null and CaptainSprite.lava != null and CaptainSprite.lava.leaping(main.cs):
+		return [-1, 0, 0.0]                          # in the air over a stream
 	var g := GroundKind.at(main, q.x, q.y)
 	var k: int = g.kind
 	last[key] = k
@@ -85,6 +97,7 @@ func going(x: float, z: float) -> Dictionary:
 			g["pace"] = 0.90
 			g["in"] = 0.03
 			g["gait"] = &"sand"
+			g["coat"] = &"sand"
 		elif a.kind == GroundKind.ASH:
 			g["pace"] = lerpf(0.96, 0.86, a.ash)
 			g["in"] = 0.055 * a.ash
@@ -116,7 +129,7 @@ func _kick(g: Dictionary, q: Vector2, d: Vector2, run: float, size: float, b: Ar
 		GroundKind.ASH:
 			# it hangs: a low grey cloud that spreads and drifts off, and a few black cinders that don't
 			var a: float = g.ash * dry
-			_cloud(p, w, _n(lerpf(13.0, 30.0, run) * a * few), ASH, 0.45 + 0.35 * run, 0.22, 2.1, lerpf(1.5, 2.2, run), run)
+			_cloud(p, w, _n(lerpf(20.0, 40.0, run) * a * few), ASH, 0.75 + 0.5 * run, 0.22, 1.9, lerpf(1.6, 2.3, run), run)
 			_bits(CLOD, p, w, _n(lerpf(1.6, 5.0, run) * few), [CINDER, CINDER.lightened(0.08)], 1.0 + 0.7 * run, 2)
 		GroundKind.SALT:
 			_cloud(p, w, _n(lerpf(2.0, 7.0, run) * dry * few), [SALT], 0.5 + 0.5 * run, 1.2, 1.8, 0.9, run)
@@ -124,10 +137,10 @@ func _kick(g: Dictionary, q: Vector2, d: Vector2, run: float, size: float, b: Ar
 		GroundKind.SNOW:
 			_cloud(p, w, _n(lerpf(4.0, 13.0, run) * few), [SNOW, SNOW.darkened(0.06)], 0.7 + 0.6 * run, 2.2, 1.6, 0.9, run)
 		GroundKind.LITTER:
-			_bits(BLADE, p, w, _n(lerpf(1.8, 6.0, run) * few), LITTER, 0.8 + 0.7 * run, 4, 4.5, 2.0)
+			_bits(BLADE, p, w, _n(lerpf(2.6, 7.0, run) * few), LITTER, 0.8 + 0.7 * run, 4, 4.5, 2.0)
 			_bits(CLOD, p, w, _n(lerpf(0.6, 2.5, run) * few), [SOIL, SOIL.lightened(0.1)], 0.8 + 0.5 * run, 2)
 		GroundKind.GRASS:
-			_bits(BLADE, p, w, _n(lerpf(0.5, 4.0, run) * few), GRASS, 0.7 + 0.7 * run, 4, 4.5, 2.0)
+			_bits(BLADE, p, w, _n(lerpf(1.1, 5.0, run) * few), GRASS, 0.8 + 0.7 * run, 4, 4.5, 2.0)
 		GroundKind.MUD:
 			pass                                                         # (V3Surface throws the clods, with the sink and the splash)
 		GroundKind.HARD:
@@ -156,7 +169,7 @@ func _n(x: float) -> int:
 
 ## fine stuff pushed up round the boot and out behind it: v how hard, pull how fast it sinks, drag, life
 func _cloud(p: Vector3, w: Vector2, n: int, cs: Array, v: float, pull: float, drag: float, life: float, run: float) -> void:
-	for i in n:
+	for i in _n(n * 1.5):
 		var a := _rng.randf() * TAU
 		var r := Vector2(cos(a), sin(a)) * _rng.randf_range(0.2, 1.0) * v - w * v * (0.35 + 0.9 * run) * _rng.randf()
 		var at := p + Vector3(cos(a) * 0.12 + w.x * 0.1, 0.03, sin(a) * 0.12 + w.y * 0.1)

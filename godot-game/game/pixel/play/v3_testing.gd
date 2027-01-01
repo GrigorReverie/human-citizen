@@ -426,6 +426,7 @@ func well() -> void:
 	b.hp = 1.0
 	b.wound = 0.0
 	b.injury = &""
+	b.bad = 0.0
 	b.water = 1.0
 	b.food = 1.0
 	b.rest = 1.0

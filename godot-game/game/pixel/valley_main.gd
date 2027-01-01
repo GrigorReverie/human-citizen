@@ -3597,8 +3597,8 @@ func ui_actions() -> Array:
 	var bd = play.get("body") if play else null
 	if bd != null and captain.visible and not auto_busy():
 		for it in bd.gather_options():
-			if String(it[1]) in ["fill", "forage"]:
-				out.append({"id": "p:" + String(it[1]), "label": _short_cap(String(it[0])), "icon": "water" if it[1] == "fill" and V3Style.ICONS.has("water") else ("leaf" if V3Style.ICONS.has("leaf") else "more"), "main": out.is_empty()})
+			if String(it[1]) in ["fill", "murk", "forage"]:
+				out.append({"id": "p:" + String(it[1]), "label": _short_cap(String(it[0])), "icon": "water" if it[1] in ["fill", "murk"] and V3Style.ICONS.has("water") else ("leaf" if V3Style.ICONS.has("leaf") else "more"), "main": out.is_empty() and it[1] != "murk"})
 	if play != null and play.on("ore") and captain.visible and not auto_busy():
 		for it in play.ore.actions():                     # a rock he can cut, or what he brought to the ship
 			it["main"] = it.get("main", false) and not out.any(func(a): return a.get("main", false))
@@ -4942,7 +4942,7 @@ func _short(lb: String) -> String:
 
 
 const _ICON_BY := {"drink": "drink", "eat": "eat", "rest": "rest", "heal": "medkit", "camp": "camp", "camp_strike": "camp", "camp_go": "camp", "camp_cook": "fire", "camp_charge": "bolt",
-	"sleep": "rest", "fill": "water_can", "forage": "tree", "scrap": "wrench", "sample": "scan", "buy": "cargo", "sell": "cargo",
+	"sleep": "rest", "fill": "water_can", "murk": "water", "forage": "tree", "scrap": "wrench", "sample": "scan", "buy": "cargo", "sell": "cargo",
 	"scan": "scan", "scan_life": "ping", "scan_focus": "eye", "guide": "waypoint", "guide_off": "close",
 	"status": "eye", "fire_rule": "firerule", "aim": "target", "search": "search", "let_go": "hand", "stash": "box", "help_up": "medkit",
 	"cave_tie": "rope", "cave_look_ledge": "eye", "cave_old_rope": "rope", "cave_rope_go": "down", "cave_untie": "rope",
@@ -4994,7 +4994,7 @@ func _group_of(id: String) -> String:
 	var head := id.split(":")[0]
 	if head in ["status"]:
 		return "Mode"
-	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "camp_go", "camp_cook", "camp_charge", "sleep", "fill", "forage", "scrap", "sample"]:
+	if head in ["drink", "eat", "rest", "heal", "camp", "camp_strike", "camp_go", "camp_cook", "camp_charge", "sleep", "fill", "murk", "forage", "scrap", "sample"]:
 		return "Body"
 	if head in ["scan_life", "scan_focus", "scan", "scan_dig"]:
 		return "Scan"

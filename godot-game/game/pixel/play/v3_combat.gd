@@ -826,6 +826,8 @@ func _move(r: Dictionary, dir: Vector2, spd: float, delta: float, to := Vector2.
 		var np := n.position + Vector3(dd.x, 0, dd.y) * spd * delta
 		if not main._solid(np) and (swims or main.ground.kinds_at(np.x, np.z).g < V3Surface.DEEP_G):
 			n.position = np
+			if main.get("trail") != null:                # raiders leave prints and kick up dust like anyone
+				main.trail.feet("raider_" + str(n.get_instance_id()), np, np.y, n.visible)
 			(r["cs"] as CaptainSprite).facing = dd
 			return true
 	return false

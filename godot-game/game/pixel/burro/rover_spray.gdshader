@@ -15,6 +15,7 @@ global uniform vec4 shade_color;
 global uniform vec3 sun_dir;
 global uniform vec4 px_lod;          // y = view (m), z = metres per art pixel (0 when the cull is off)
 uniform float now = 0.0;             // the spray's own clock (s)
+uniform float grain_k = 1.0;         // how big a grain is drawn (boots throw finer stuff than tyres)
 uniform vec2 wind = vec2(0.6, 0.3);  // m/s, where it blows to
 
 varying flat float kind;
@@ -43,7 +44,7 @@ void vertex() {
 		p.xz += wind * t * t / (t + 0.8);
 		p += vec3(sin(t * 3.1 + seed * 31.0), 0.0, cos(t * 2.7 + seed * 23.0)) * 0.08 * t;
 	}
-	float art = max(px_lod.z > 0.0 ? px_lod.z : max(px_lod.y, 30.0) / 420.0, 0.055);     // up close no finer than her own drawing
+	float art = max(px_lod.z > 0.0 ? px_lod.z : max(px_lod.y, 30.0) / 420.0, 0.055) * grain_k;     // up close no finer than her own drawing
 	n = w.z;
 	turn = kind > 1.5 && kind < 2.5 ? mod(floor(seed * 4.0 + (seed > 0.5 ? 9.0 : -9.0) * t) + 40.0, 4.0) : 0.0;
 	if (kind > 3.5) {

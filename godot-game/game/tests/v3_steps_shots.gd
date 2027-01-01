@@ -6,7 +6,7 @@ var SHOTS := [
 	["ash", {"go": "lava", "t": "15"}, 3], ["salt", {"go": "salt", "t": "15"}, 2], ["dunes", {"go": "dunes", "t": "15"}, 0], ["canyon", {"go": "canyon", "t": "15"}, 9],
 	["grass", {"go": "grass", "t": "13"}, 5], ["high", {"go": "high", "t": "13"}, 5], ["forest", {"go": "forest", "t": "13"}, 4], ["jungle", {"go": "jungle", "t": "13"}, 4],
 	["wetland", {"go": "wetland", "t": "13"}, 6], ["snow", {"go": "snow", "t": "12"}, 7],
-	["halden", {"at": "-80,56", "t": "15"}, -1], ["town", {"at": "62,-15", "t": "15"}, -1], ["rock", {"at": "-23,341", "t": "15"}, -1], ["pad", {"at": "41,17", "t": "15", "dir": "-1,0"}, -1],
+	["halden", {"at": "-80,56", "t": "15"}, -1], ["town", {"at": "62,-15", "t": "15"}, -1], ["rock", {"at": "-23,341", "t": "15"}, -1], ["pad", {"at": "37,17", "t": "15", "dir": "-1,0"}, -1],
 	["meadow", {"at": "1880,137", "t": "13"}, -1],
 	["home_forest", {"at": "1355,319", "t": "13"}, -1],
 	["mud", {"at": "1066,166.6", "t": "15"}, -1],
@@ -51,6 +51,9 @@ func _run() -> void:
 		dir = dir.normalized()
 		if int(s[2]) >= 0:
 			_find(int(s[2]), dir)
+		if given.has("put"):                     # just there (x,z): to stand on the same spot as another version
+			var q := Vector2(float(given["put"].get_slice(",", 0)), float(given["put"].get_slice(",", 1)))
+			main.captain.global_position = Vector3(q.x, main.ground.height_at(q.x, q.y), q.y)
 		var sec := float(given.get("sec", "4.5"))
 		var n := int(sec * 30.0)
 		for i in n:

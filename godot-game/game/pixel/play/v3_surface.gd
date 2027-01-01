@@ -13,6 +13,8 @@ extends Node
 ##   drift(p, moving) -> Vector2      the current's push there, m/s
 ##   water_at(p), mud_at(x, z)        metres of water (0 on the footbridge), mud 0..1 (the ground shader draws the same)
 ##   of(cs) -> Dictionary             {depth, mud, wet, cold, swim}: wet and cold are 0..1
+## 01-01: loose ground too. Ash and the dune sea give under a boot, slow a walk and get their own walk (the "sand" one from
+## Version 2); what lies there greys or reddens boots and trousers, theirs as well as his (GroundKind.KINDS, V3Steps.going)
 
 const SWIM_IN := 1.2             # chest deep: they swim ...
 const DEEP_G := 0.6              # ... as the kinds picture has it (g = metres / 2): only swimmers go past this
@@ -173,12 +175,18 @@ func pace(p: Vector3) -> float:
 	return _ground_pace(p) * (float(s.pace(p)) if s != null and s.has_method("pace") else 1.0)       # leaning into a storm
 
 
+## what the dry ground is like to walk on: {kind, pace, in, gait, coat} (GroundKind.KINDS)
+func loose(p: Vector3) -> Dictionary:
+	var f = main.get("footfall")
+	return f.going(p.x, p.z) if f != null else GroundKind.KINDS[GroundKind.PACK]
+
+
 func _ground_pace(p: Vector3) -> float:
 	var d := water_at(p)
 	if d >= SWIM_IN:
 		return SWIM_V / 1.9
 	var m := mud_at(p.x, p.z) if d < 0.25 else 0.0
-	return depth_pace(d) * lerpf(1.0, 0.62, smoothstep(0.25, 0.7, m)) * snow.pace(p)
+	return depth_pace(d) * lerpf(1.0, 0.62, smoothstep(0.25, 0.7, m)) * snow.pace(p) * (float(loose(p)["pace"]) if d < 0.04 else 1.0)
 
 
 ## a run ends in water past the shins and in real mud
@@ -224,7 +232,7 @@ func of(cs: Object) -> Dictionary:
 
 func _new(cs: CaptainSprite) -> Dictionary:
 	var s := {"depth": 0.0, "mud": 0.0, "wet": 0.0, "line": 0.0, "cold": 0.0, "swim": false, "dirt": 0.0, "dirt_h": 0.0,
-			"cake": 0.0, "cake_h": 0.0, "snow": 0.0, "room": false, "next": randf() * 0.3, "dt": 0.0, "rain": 0.0, "step": 0.0, "ring": 0.0, "dip": 0.0, "shiver": false, "set": false, "on": false}
+			"cake": 0.0, "cake_h": 0.0, "snow": 0.0, "room": false, "next": randf() * 0.3, "dt": 0.0, "rain": 0.0, "step": 0.0, "ring": 0.0, "dip": 0.0, "shiver": false, "set": false, "on": false, "muddy": false}
 	st[cs.get_instance_id()] = s
 	cs.tree_exiting.connect(func(): st.erase(cs.get_instance_id()), CONNECT_ONE_SHOT)
 	return s
@@ -280,11 +288,17 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 		g = &"mud"
 	if sno > V3Snow.WADE_IN:
 		g = &"snow" if me and own_clothes(cs) else &"mud"
+	# loose ground: a soft sink and the walk for it; what it leaves on the boots
+	var ls: Dictionary = {} if room or cave > 0.0 or d > 0.04 or m > MUD_ON or sno > 0.03 else loose(p)
+	var give: float = ls.get("in", 0.0)
+	var soil: StringName = ls.get("coat", &"")
+	if g == &"":
+		g = ls.get("gait", &"")
 	var was: float = s["dip"]
-	var want := under if under > 0.0 else maxf(bog, sno * V3Snow.LEG_IN)
+	var want := under if under > 0.0 else maxf(maxf(bog, sno * V3Snow.LEG_IN), give)
 	var dip := move_toward(was, want, dt * (1.6 if swim or was > 1.0 else 1.1))
 	s["dip"] = dip
-	if g != &"" or cs.ground in [&"wade", &"swim", &"mud", &"snow"]:
+	if g != &"" or cs.ground in [&"wade", &"swim", &"mud", &"snow", &"sand"]:
 		cs.ground = g
 	if sno > 0.0:
 		snow.wade(cs, s, p, sno, dip, speed, dt)
@@ -301,6 +315,8 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 	var rain := 0.0 if room or cave > 0.0 else _rain_at(p)
 	s["rain"] = clampf(float(s["rain"]) + dt * (rain / 90.0 if rain > 0.05 else -_dry_k(cs, room)), 0.0, 1.0)
 	_soak(s, cs, dt, speed, stance, d, dip, bog, room, tight)
+	if not (me and cs._outfit_now() == ""):
+		_dust(s, cs, dt, speed, soil if bog <= 0.02 else &"mud")
 	_chill(s, dt, p, room, tight, cs)
 	# snow packs on up to where he stands in it, and falls off or melts again
 	var cake: float = s["cake"]
@@ -317,7 +333,7 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 		# his own clothes keep every splash where it landed (Version 2's coat of wet and mud)
 		cs.soak_line(0.0, 0.0, 0.0, 0.0)
 		cs.snow_line = Vector2.ZERO
-		cs.wear(dt, {"water": dip + 0.03 if under > 0.0 else 0.0, "ground": &"mud" if m > MUD_ON else &"snow" if sno > 0.03 else &"", "sink": dip if sno > 0.03 else bog, "speed": speed,
+		cs.wear(dt, {"water": dip + 0.03 if under > 0.0 else 0.0, "ground": &"mud" if m > MUD_ON else &"snow" if sno > 0.03 else soil, "sink": dip if sno > 0.03 else maxf(bog, minf(give, 0.045)), "speed": speed,
 				"stance": stance, "temp": 60.0 if warm_spot(p) else 22.0 if room else _air(), "indoor": room, "wind": 2.0, "rain": rain, "snow": 0.0 if room or cave > 0.0 else _snow_on(p)})
 	else:
 		cs.soak_line(s["line"], s["wet"], s["dirt_h"], s["dirt"], s["rain"])
@@ -338,7 +354,7 @@ func feel(cs: CaptainSprite, delta: float, speed: float, stance: int) -> int:
 		if cs.weather == &"cold":
 			cs.weather = &""
 		s["set"] = false
-	s["on"] = d > 0.0 or m > 0.0 or dip > 0.001 or float(s["wet"]) > 0.02 or float(s["dirt"]) > 0.02 or float(s["cold"]) > 0.02 or sno > 0.0 or cake > 0.0
+	s["on"] = d > 0.0 or m > 0.0 or dip > give + 0.001 or float(s["wet"]) > 0.02 or float(s["dirt"]) > 0.02 and bool(s["muddy"]) or float(s["cold"]) > 0.02 or sno > 0.0 or cake > 0.0
 	if d > 0.04 or m > MUD_ON:
 		_stir(s, p, dt, speed, d, m, swim)
 	return 0 if swim or maxf(d, sno) > 0.55 and stance == 1 or maxf(d, sno) > 0.3 and stance == 2 else stance
@@ -380,6 +396,23 @@ func _soak(s: Dictionary, cs: CaptainSprite, dt: float, speed: float, stance: in
 			s["dirt_h"] = 0.0
 	s["line"] = line
 	s["wet"] = wet
+
+
+## dust, ash and salt on boots and trousers (everyone but him in his own clothes, whose coat does it): it comes on slowly
+## as they walk, thinner and lower than mud, and takes the colour of what it is
+func _dust(s: Dictionary, cs: CaptainSprite, dt: float, speed: float, soil: StringName) -> void:
+	if soil == &"mud":
+		s["muddy"] = true
+	elif float(s["dirt"]) <= 0.02:
+		s["muddy"] = false
+	if soil == &"":
+		return
+	var k := 1.0 - exp(-dt * (0.5 if soil == &"mud" else 0.12))
+	cs.coat.mud_col = cs.coat.mud_col.lerp(CaptainCoat.SOIL[soil] * (0.66 if soil != &"mud" else 1.0), k if float(s["dirt"]) > 0.05 else 1.0)
+	if soil != &"mud" and speed > 0.15:
+		if float(s["dirt"]) < 0.62:
+			s["dirt"] = minf(0.62, float(s["dirt"]) + dt * 0.016 * (1.0 + speed * 0.4))
+		s["dirt_h"] = move_toward(float(s["dirt_h"]), maxf(float(s["dirt_h"]), 0.30), dt * 0.02)
 
 
 ## how fast wet clothes dry (share a second): four minutes in the afternoon sun, twenty on a cool night, a minute and a
@@ -633,7 +666,7 @@ func effects() -> Array:
 	if float(s["wet"]) > 0.25 and float(s["line"]) > 0.35:
 		out.append(["Soaked" if float(s["line"]) > 1.2 else "Wet", false])
 	if float(s.get("dirt", 0.0)) > 0.35:
-		out.append(["Muddy boots", false])
+		out.append(["Muddy boots" if bool(s.get("muddy", false)) else "Dusty boots", false])
 	return out
 
 

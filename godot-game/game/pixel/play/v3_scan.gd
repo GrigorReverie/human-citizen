@@ -269,7 +269,8 @@ func _gather_ore(at: Vector2, reach: float, w: String) -> Array:
 				q = e["at"]
 				key = e["key"]
 				break
-		out.append(_c(key, "ore", q, "Water" if what == "water" else "Roots to dig", "water" if what == "water" else "eat", {"land": what}))
+		var wk := WaterKind.at(main, q.x, q.y) if what == "water" else ""
+		out.append(_c(key, "ore", q, ("Water" if wk == WaterKind.CLEAN else "Murky water" if wk == WaterKind.DIRTY else "Water, not to drink") if what == "water" else "Roots to dig", "water" if what == "water" else "eat", {"land": what}))
 	var a := Vector2(260, -60)
 	var b := ValleyMap.WRECK - Vector2(48, 14)
 	var s := a.lerp(b, clampf((at - a).dot(b - a) / (b - a).length_squared(), 0.3, 1.0))

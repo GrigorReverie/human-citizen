@@ -23,8 +23,8 @@ const RED := 9           # the canyon lands: a thin skin of red sand on stone
 const NAMES := ["sand", "pack", "salt", "ash", "litter", "grass", "mud", "snow", "hard", "red"]
 ## pace: what a walk keeps of its speed; in: metres a boot sinks; gait: the walk that is drawn for it (MoveBook)
 const KINDS := [
-	{"pace": 1.0, "in": 0.0, "gait": &"", "coat": &"sand"},
-	{"pace": 1.0, "in": 0.0, "gait": &"", "coat": &"dust"},
+	{"pace": 1.0, "in": 0.0, "gait": &"", "coat": &""},            # (Halden's sand is firm enough; the dune sea's is not: V3Steps.going)
+	{"pace": 1.0, "in": 0.0, "gait": &"", "coat": &""},
 	{"pace": 1.0, "in": 0.0, "gait": &"", "coat": &"salt"},
 	{"pace": 0.88, "in": 0.05, "gait": &"sand", "coat": &"ash"},
 	{"pace": 0.97, "in": 0.0, "gait": &"", "coat": &""},
@@ -42,7 +42,7 @@ static func at(main, x: float, z: float) -> Dictionary:
 	var pl = gr.planet
 	var far: bool = pl != null and gr.planet_w(x, z) >= 1.0
 	var tint: float = gr.tint_at(x, z)
-	var pad := 1.0 if maxf(absf(x), absf(z)) < 37.0 else 0.0
+	var pad := 1.0 if maxf(absf(x), absf(z)) < 32.5 else 0.0
 	var g := {"kind": SAND, "pad": pad, "hard": maxf(pad, smoothstep(0.45, 0.8, k.b)), "wet": k.g * 2.0, "deep": 0.0,
 			"pack": 0.0, "salt": maxf(tint, 0.0), "red": maxf(-tint, 0.0), "ash": 0.0, "litter": 0.0, "grass": 0.0, "mud": 0.0, "snow": 0.0, "soak": 0.0}
 	var play = main.get("play")

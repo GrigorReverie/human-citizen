@@ -27,7 +27,8 @@ const LANE_OF := [0, 0, 0, 0, 3, 4, 3, 4, 3, 4, 1, 2, 1, 2, 1, 2]
 ## ground colours for what cakes on the clothes
 const MUD := Color(0.30, 0.20, 0.13)
 const SOIL := {&"mud": Color(0.30, 0.20, 0.13), &"sand": Color(0.78, 0.64, 0.45), &"dust": Color(0.66, 0.52, 0.40),
-		&"salt": Color(0.86, 0.84, 0.80), &"snow": Color(0.92, 0.95, 1.0), &"paving": Color(0.5, 0.48, 0.45)}
+		&"salt": Color(0.86, 0.84, 0.80),
+		&"ash": Color(0.47, 0.45, 0.46), &"red": Color(0.66, 0.36, 0.25), &"snow": Color(0.92, 0.95, 1.0), &"paving": Color(0.5, 0.48, 0.45)}
 
 var wet := PackedFloat32Array()
 var mud := PackedFloat32Array()
@@ -218,9 +219,9 @@ func update(delta: float, ctx: Dictionary) -> void:
 		_add_band(0.0, sink + 0.02, wet, (0.25 if moving else 0.08) * dt, LEGS)
 		if moving and _rng.randf() < 0.5:
 			_spatter(snow, sink, sink + 0.1, 1, 0.3)
-	elif ground in [&"sand", &"dust", &"salt"] and moving:
+	elif ground in [&"sand", &"dust", &"salt", &"ash", &"red"] and moving:
 		dust_col = dust_col.lerp(soil, 0.05)
-		var hi := 0.16 if ground == &"sand" else 0.10
+		var hi: float = {&"sand": 0.16, &"ash": 0.24}.get(ground, 0.10)
 		_add_band(0.0, hi + sink, dust, 0.15 * dt, LEGS)
 		if _rng.randf() < 0.4:
 			_spatter(dust, 0.05, hi + 0.18, 1, 0.2)

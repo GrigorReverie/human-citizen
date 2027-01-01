@@ -884,11 +884,21 @@ func _in_brush(p: Vector3) -> bool:
 
 
 ## the plain step on what is under him: recordings, heel and ball, six of each, and never the same twice in a row
-const GROUND := {&"hard": "st_hard", &"gravel": "st_gravel", &"dust": "st_dust", &"sand": "st_dust", &"litter": "st_litter", &"deck": "st_deck"}
+const GROUND := {&"hard": "st_hard", &"gravel": "st_gravel", &"dust": "st_dust", &"sand": "st_dust", &"litter": "st_litter", &"deck": "st_deck", &"grass": "st_grass"}
+## 01-01 ("the effect of walking ... more distinguishable ... between different surfaces"): the other grounds are the same
+## recordings played lower or higher and laid over each other: [recording, loudness, pitch], ...
+const MIXED := {&"ash": [["st_dust", 0.95, 0.74], ["st_gravel", 0.16, 1.42]],                  # a dull soft sink, cinders ticking under it
+		&"salt": [["st_gravel", 0.50, 1.38], ["st_hard", 0.34, 1.22]],                            # a thin crust that cracks
+		&"rock": [["st_hard", 0.85, 0.94], ["st_gravel", 0.14, 1.20]],
+		&"red": [["st_hard", 0.42, 0.90], ["st_dust", 0.62, 1.10]],                               # grit on stone
+		&"dune": [["st_dust", 1.0, 0.86]]}
 func ground_step(cs, p: Vector3, key: StringName, indoor: bool, run: bool, own: bool) -> bool:
 	var n: String = "st_floor" if indoor else GROUND.get(key, "")
 	if (n == "st_dust" or n == "st_litter") and _in_grass(p):
 		n = "st_grass"
+	var mix: Array = [] if indoor else MIXED.get(key, [])
+	if not mix.is_empty():
+		n = mix[0][0]
 	if not rich or n == "" or snd._stream(n, 0) == null:
 		return false
 	var vol := 1.35 if run else 0.9
@@ -901,7 +911,10 @@ func ground_step(cs, p: Vector3, key: StringName, indoor: bool, run: bool, own: 
 			pitch -= clampf(kit.carried_kg() / 25.0, 0.0, 1.0) * 0.06          # a loaded man steps heavier
 	else:
 		vol *= 0.55 * clampf(1.0 - p.distance_to(snd.ear()) / FEET_R, 0.0, 1.0)
-	at(n, null if own else p, vol, pitch)
+	if mix.is_empty():
+		at(n, null if own else p, vol, pitch)
+	for m in mix.slice(0, 2 if own else 1):                  # (the others' steps: the first layer is enough)
+		at(m[0], null if own else p, vol * float(m[1]), pitch * float(m[2]))
 	return true
 
 

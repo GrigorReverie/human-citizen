@@ -192,7 +192,7 @@ vec4 trail_prints_at(vec2 xz, float damp, out float own, out vec4 who) {
 			// the ground stirred round the boot, its edge frayed in grains
 			vec2 hq = floor(xz / 0.055);
 			float gr = fract(sin(dot(hq - floor(hq / 512.0) * 512.0, vec2(41.31, 17.77))) * 24634.63);
-			float hr = length((l - vec2(0.02, 0.0)) / (kd == 5 ? vec2(0.27, 0.13) : (kd == 2 ? vec2(0.21, 0.17) : vec2(0.25, 0.21)))) * (hoof ? 2.2 : 1.0);
+			float hr = length((l - vec2(0.02, 0.0)) / (kd == 5 ? vec2(0.33, 0.19) : (kd == 2 ? vec2(0.21, 0.17) : (kd == 4 ? vec2(0.31, 0.24) : vec2(0.27, 0.23))))) * (hoof ? 2.2 : 1.0);
 			float halo = (1.0 - smoothstep(0.45, 1.0, hr + (gr - 0.5) * 0.55)) * st;
 			if (halo > top_k || top_k <= 0.0) {
 				top_k = max(halo, 1e-4);
