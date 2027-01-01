@@ -1,5 +1,6 @@
 extends SceneTree
-## One land's animals (01-01): godot --headless --fixed-fps 30 --path . -s res://tests/fauna_lands_test.gd -- go=jungle
+## One land's animals (01-01): godot --headless --fixed-fps 30 --path .
+##   -s res://tests/fauna_lands_test.gd -- go=desert|dunes|salt|canyon|high|forest|grass|snow|wetland|coast|sea|jungle|lava
 ## Herds are about in it, each stands where its kind belongs, and every kind of that land lives through a minute of calm,
 ## a fright and a night without an error: waders take wing and land again, climbers go up a trunk.
 var main
@@ -26,6 +27,20 @@ func run() -> void:
 		await process_frame
 	fa = main.fauna
 	fa.tame = true
+	# his first step into a land: something that lives there is in sight, or walks in when he came by ship
+	if go != "sea":
+		var seen := []
+		for g in fa.groups:
+			for a in g["who"]:
+				if fa._in_picture(a["p"]) and not a["k"] in seen:
+					seen.append(a["k"])
+		ok(not seen.is_empty(), "somebody is in the picture on the first arrival %s" % [seen])
+		fa.groups.clear()
+		fa._been.clear()
+		fa._came = 0.0
+		fa._greet()
+		var g1: Dictionary = fa.groups[0] if not fa.groups.is_empty() else {}
+		ok(go in ["lava", "salt", "wetland", "coast"] or not g1.is_empty() and g1["state"] == "move" and not fa._in_picture(fa._mean(g1)), "and comes walking in after a landing (%s, %.0f m)" % [g1.get("kind", "nobody"), fa._mean(g1).distance_to(here()) if not g1.is_empty() else -1.0])
 	# who is about in the 2 km round him
 	fa.groups.clear()
 	var o: Vector2 = fa._org()
@@ -54,6 +69,11 @@ func run() -> void:
 	var kinds: Array = FaunaKits.LANDS[go].map(func(e): return e[0])
 	for k in kinds:
 		var at: Vector2 = fa._spot(FaunaKits.KINDS[k]["where"], here(), 20.0, 60.0, 200)
+		if FaunaKits.KINDS[k].has("climbs"):           # (near a tree they can climb, or it would be luck)
+			for e in main.play.props.near(here(), 80.0):
+				if String(e.get("id", "")) in Fauna.CLIMBED and e["pos"].distance_to(here()) > 20.0:
+					at = e["pos"] + Vector2(4, 0)
+					break
 		fa.add(k, at if at != Vector2.INF else here() + Vector2(30, 0))
 	var up := false
 	var flew := false

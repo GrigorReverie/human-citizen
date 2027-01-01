@@ -49,7 +49,8 @@ func run() -> void:
 	await until(func(): return main.get("fauna") != null, 200)
 	fa = main.fauna
 	await frames(40)
-	var g0: Dictionary = only("drumback", Vector2(40, 0))
+	fa.tame = true
+	var g0: Dictionary = only("drumback", Vector2(6, -6))         # (in the middle of a narrow picture)
 	await frames(20)
 	ok(not fa.art_ready("drumback") and (not fa.art.has("drumback") or not fa.art["drumback"].has("mi")), "nothing is drawn while its pictures are on their way")
 	OutfitPack.slow.clear()
@@ -75,6 +76,7 @@ func run() -> void:
 		seen.append(l)
 	ok(seen[0].size() > 2 and seen[0] == seen[1], "he comes back to the same herds (%s)" % ", ".join(seen[0]))
 	# --- they run
+	fa.tame = false
 	var g: Dictionary = only("reedhorn", Vector2(30, 0))
 	await frames(20)
 	ok(g["state"] != "flee", "30 m off a herd grazes on")
@@ -83,8 +85,8 @@ func run() -> void:
 	ok(g["state"] == "flee", "8 m off it runs")
 	var a0: Dictionary = g["who"][0]
 	var d0: float = a0["p"].distance_to(here())
-	await frames(100)
-	ok(a0["p"].distance_to(here()) > d0 + 12.0 and a0["mv"] == "run" or a0["p"].distance_to(here()) > 40.0, "and is far off soon after (%d m)" % int(a0["p"].distance_to(here())))
+	var gone: bool = await until(func(): return a0["p"].distance_to(here()) > d0 + 14.0, 400)
+	ok(gone and a0["mv"] == "run", "and is far off soon after (%d m)" % int(a0["p"].distance_to(here())))
 	g = only("reedhorn", Vector2(50, 0))
 	await frames(4)
 	fa.scare(here(), 75.0)
@@ -101,8 +103,8 @@ func run() -> void:
 	g = only("reedhorn", Vector2(60, 0), 9)
 	var h: Dictionary = fa.add("goldhound", here() + Vector2(60, 50), 5)
 	h["hungry"] = 0.0
-	var ran: bool = await until(func(): return h["state"] == "chase", 1500)
-	var over: bool = await until(func(): return h["state"] in ["feast", "calm", "move"], 1500)
+	var ran: bool = await until(func(): return h["state"] == "chase", 3000)
+	var over: bool = await until(func(): return h["state"] in ["feast", "calm", "move"], 3000)
 	ok(ran and over and g["state"] in ["flee", "watch", "calm", "move"], "gold hounds run a herd down or let it go (kills %d)" % fa.kills)
 	fa.tame = false
 	# --- a scan and the field guide

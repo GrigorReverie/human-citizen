@@ -40,6 +40,9 @@ var _flies: CPUParticles3D
 var _packs := {}                      # pack -> here
 var _bell := 0                        # the next group's number
 var _noise := FastNoiseLite.new()
+var _been := {}                       # lands he has set foot in since the game began
+var _last := Vector2.INF              # where the picture was a moment ago, in planet numbers
+var _came := 0.0                      # > 0: he was put down here this many moments ago (a jump, the start), not flown
 
 
 func setup(valley: Node) -> void:
@@ -176,6 +179,69 @@ func _crowd() -> void:
 	for e in todo.slice(0, 40 if _n < 4 else 2):
 		cells[e[1]] = true
 		_settle(e[1], o)
+	if _last == Vector2.INF or _last.distance_to(_focus + o) > 1500.0:
+		_came = 3.0
+	_last = _focus + o
+	_came -= 0.3
+	_greet()
+
+
+## the first time he sets foot in a land, something that lives there is in sight: after a jump it stands there already,
+## after a landing it comes walking in from outside the picture. From then on he has to find them.
+func _greet() -> void:
+	if main.core != null or main.captain == null or not main.captain.visible or str(main.opts.get("faunagreet", "1")) == "0":
+		return
+	var me := Vector2(main.captain.global_position.x, main.captain.global_position.z)
+	var id := land_id(me)
+	if _been.has(id) or not FaunaKits.LANDS.has(id) or me.length() < 400.0 and _org() == Vector2.ZERO:
+		return
+	_been[id] = true
+	for g in groups:
+		for a in g["who"]:
+			if _in_picture(a["p"], 0.06) and g["at"].distance_to(me) < 60.0:
+				return
+	for e in FaunaKits.LANDS[id]:
+		var kd: Dictionary = FaunaKits.KINDS[e[0]]
+		if kd["mood"] == "hunt" or kd["body"] == "sky" or kd["body"] == "flock" or kd["body"] == "sea" or String(kd.get("when", "any")) == ("day" if main.night > 0.5 else "night"):
+			continue
+		for i in 90:
+			var way := Vector2.RIGHT.rotated(_rng.randf() * TAU)
+			var at := me + way * (float(kd["near"]) + _rng.randf_range(3.0, 20.0))
+			if not _in_picture(at, 0.14) or not _fits(kd["where"], at, land(at)) or not _free(at, 6.0) or _behind(at):
+				continue
+			if _came > 0.0:
+				add(e[0], at)
+				return
+			var far := at
+			for k in 20:
+				far += way * 5.0
+				if not _in_picture(far, -0.12):
+					break
+			far += way * 8.0
+			if kd["body"] == "crawl" or not _fits(kd["where"], far, land(far)) or not _free(far, 6.0):
+				continue
+			var g := add(e[0], far)
+			g["at"] = at
+			g["state"] = "move"
+			g["t"] = 90.0
+			return
+
+
+## is that spot of ground in the picture, and not in its outermost part (edge: 0.1 = a tenth from the rim; under 0: beyond it)
+func _in_picture(p: Vector2, edge := 0.0) -> bool:
+	var cam: Camera3D = main.rig.camera
+	var s := cam.get_viewport().get_visible_rect().size
+	var q := cam.unproject_position(Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)) / s
+	return q.x > edge and q.x < 1.0 - edge and q.y > edge and q.y < 1.0 - edge
+
+
+## does something solid stand between it and the camera: a ship, a rock, a trunk
+func _behind(p: Vector2) -> bool:
+	for d in [2.0, 4.5, 7.0, 9.5]:
+		var q: Vector2 = p + Vector2(-0.7071, 0.7071) * d
+		if main._solid(Vector3(q.x, 0.0, q.y)):
+			return true
+	return false
 
 
 ## how full of life a stretch of land is, 0 (empty) .. 2
