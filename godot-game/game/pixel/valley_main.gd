@@ -624,6 +624,7 @@ func _stream() -> void:
 	if aloft.on:
 		want = {}
 	_want_now = want
+	_want_mid = fc
 	# drop what left the view (or lost / gained its small clutter)
 	for k in pieces.chunks.keys():
 		if k is Vector2i and (not want.has(k) or _wanted.get(k, false) != want[k]):
@@ -641,7 +642,7 @@ func _stream() -> void:
 		scatter.dress(k, want[k])
 		_wanted[k] = want[k]
 		built += 1
-		if Time.get_ticks_usec() - t0 > 6000:
+		if Time.get_ticks_usec() - t0 > (14000 if aloft.out_k >= 1.0 else 6000):      # (in the dark nothing else is drawn)
 			break
 	# new scenery only appears at the view's edge: keep the still shadows meanwhile and redraw at most twice a second
 	# (round 3 fix: every built chunk dropped them = a live march over the whole screen, ~20 times a second in flight)
@@ -671,7 +672,8 @@ func _stream() -> void:
 			hf.set_mode("live")
 			_hf_off = false
 	hf.slack = land.slack(fc, ext)
-	hf.frame((fc / step).round() * step, ext + step, top, 90.0)
+	if not aloft.on:                     # (at NOWHERE there is no sun shadow: the square of heights stays out in the world, or her own hull went dull)
+		hf.frame((fc / step).round() * step, ext + step, top, 90.0)
 
 
 # ------------------------------------------------------------------ time of day (style guide strips)
@@ -877,7 +879,7 @@ func _shared(delta: float) -> void:
 		m.set_shader_parameter("glow_n", mini(16, lamps.size()))
 		m.set_shader_parameter("glow_sh", shm if opts.get("glowsh", "1") != "0" else 0)
 		m.set_shader_parameter("wind", wind)
-		m.set_shader_parameter("cloud", Vector4(_cloud_off.x, _cloud_off.y, 0.35, 0.28 * (1.0 - night)))
+		m.set_shader_parameter("cloud", Vector4(_cloud_off.x, _cloud_off.y, 0.35, 0.0 if aloft.on else 0.28 * (1.0 - night)))      # (no cloud goes over the empty spot her rooms stand at)
 		m.set_shader_parameter("pushers", push)
 		m.set_shader_parameter("night", lit)
 	# people's shadows are their own pictures now (CaptainSprite._place_shadow, Grigor 12-22 NOTE); the captain's old
@@ -1256,7 +1258,7 @@ func _gear_and_pods(dt: float) -> void:
 	hl.gear = move_toward(hl.gear, goal, dt / GEAR_TIME)
 	# Grigor NOTE 12-30 r1798609847216: in HOVER, legs down she stays careful, legs up she can go much faster
 	core.hover_scale = lerpf(HOVER_GEAR_DOWN, HOVER_GEAR_UP, hl.gear)
-	hl.set_tilt_goal(core.pods())
+	hl.set_tilt_goal(0.0 if aloft.levelling() else core.pods())
 
 
 ## the HOVER / FLIGHT button between the sticks, CPL / DEC and DIR / REL above it in hover (Version 2)
@@ -1447,6 +1449,9 @@ func _fly_view() -> void:
 		hi_k += smoothstep(1200.0, PLANET_CEIL, flight.alt) * maxf(1050.0 / sk.view, 3.0)
 	rig.boost = fly_view * (1.0 + sk.speed_view * minf(spd, 140.0) / 120.0 + hi_k) * fly_zoom
 	rig.tier_boost = 1.0 + hi_k
+	if aloft.levelling():                       # getting up: the view comes in on her while she turns
+		rig.boost = 1.0
+		rig.tier_boost = 1.0
 
 
 func _ceiling() -> float:
@@ -1552,14 +1557,16 @@ func jump_spots() -> Array:
 
 
 ## is all the ground in view dressed?
-func dressed() -> bool:
+## (within: only what lies as near as that to the middle of the view)
+func dressed(within := INF) -> bool:
 	for k in _want_now:
-		if not pieces.chunks.has(k):
+		if not pieces.chunks.has(k) and (within == INF or ((Vector2(k) + Vector2(0.5, 0.5)) * ValleyScatter.CH).distance_to(_want_mid) < within):
 			return false
 	return true
 
 
 var _want_now := {}
+var _want_mid := Vector2.ZERO
 var _hf_off := false
 
 
@@ -1869,7 +1876,7 @@ func _pose_tick(delta: float) -> void:
 	var want_open: bool = _ramp_want if _ramp_move > 0.0 else ramp_open
 	_shut_k = move_toward(_shut_k, 0.0 if want_open and _pods_k <= 0.0 else 1.0, delta / _ramp_s)
 	if _shut_k >= 1.0:
-		_pods_k = move_toward(_pods_k, _pods_goal, delta / PODS_S)
+		_pods_k = move_toward(_pods_k, _pods_goal, delta / (ShipAloft.PODS_S if aloft.on else PODS_S))
 	var p := sk.pose(_shut_k, _pods_k)
 	if p == _pose:
 		return
@@ -1911,7 +1918,7 @@ func ship_room_on(cp: Vector2) -> bool:
 	if aloft.roof_on():
 		return false
 	if aboard_parked:
-		return _ramp_move <= 0.0 and _pods_k <= 0.0 and _pods_goal <= 0.0
+		return _ramp_move <= 0.0 and _pods_k <= (0.7 if aloft.on else 0.0) and _pods_goal <= 0.0
 	if sk.decks != null:
 		return (sk.decks.level != "" or rover_in_view()) and _pods_k <= 0.0
 	return (_room["enter"] as Rect2).has_point(cp) and _pods_k <= 0.0

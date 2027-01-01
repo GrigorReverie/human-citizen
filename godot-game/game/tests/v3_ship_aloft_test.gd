@@ -82,6 +82,22 @@ func film() -> void:
 	if _n % 6 == 1:
 		shot("z%04d_%s" % [f, main.aloft.phase])
 
+## Grigor 2027-01-01: not too long between her turn and the rooms coming on show. When each thing of a change-over was done
+var when := {}
+func clock() -> void:
+	var a = main.aloft
+	if a.phase == "":
+		return
+	if a.phase != when.get("ph", ""):
+		when["ph"] = a.phase
+		when[a.phase] = f / 30.0
+		if trace:
+			print("WHEN %.2f %s" % [f / 30.0, a.phase])
+	if a.phase == "hide" and a.turn_k <= 0.05 and not when.has("turned"):
+		when["turned"] = f / 30.0
+	if a.phase == "open" and main.walk_in.fade > 0.5 and not when.has("rooms"):
+		when["rooms"] = f / 30.0
+
 func clear_jumps() -> void:
 	jump = 0.0
 	crew_jump = 0.0
@@ -150,6 +166,7 @@ func _process(_d: float) -> bool:
 	if part == "" or f < 40 or main.play == null:
 		return false
 	watch()
+	clock()
 	film()
 	if trace and f % 30 == 0:
 		if f % 90 == 0:
@@ -282,6 +299,7 @@ func seat() -> void:
 			if main.aloft.on and main.aloft.phase == "" and not main.auto_busy():
 				ok(main.captain.visible and main.sk.decks.level == "up" and main.core.pilot, "he stands by the seat, Ines has her (%.1f s)" % s())
 				ok(px < 60.0, "the picture never jumps on the way in (%.0f px)" % px)
+				ok(when["rooms"] - when["turned"] < 0.6 and when["rooms"] - when["hide"] < 2.4, "her rooms come up %.1f s after her turn, %.1f s after he asked" % [when["rooms"] - when["turned"], when["rooms"] - when["hide"]])
 				ok(absf(main.core.h - 2.2) < 0.3, "she flies on the way she was (%.2f)" % main.core.h)
 				shot("3_by_the_seat")
 				go(4)
@@ -300,7 +318,7 @@ func seat() -> void:
 			clear_jumps()
 			go(5)
 		5:
-			for k in [["close", 0.9, "4_seated_zoom_out"], ["turn", 0.8, "5_she_turns"], ["show", 1.2, "6_land_comes_up"]]:
+			for k in [["close", 0.2, "4_seated_zoom_out"], ["turn", 0.4, "5_she_turns"], ["show", 0.5, "6_land_comes_up"]]:
 				if main.aloft.phase == k[0] and not main.has_meta(k[2]) and main.aloft._t > k[1]:
 					main.set_meta(k[2], 1)
 					shot(k[2])
@@ -309,6 +327,7 @@ func seat() -> void:
 				ok(main.aloft.turn_k < 0.1 and not main.ground.visible, "seated: she appears the landed way round, no land yet")
 			if main.ship != null and main.aloft.phase == "":
 				ok(px < 60.0, "the picture never jumps on the way out (%.0f px)" % px)
+				ok(f / 30.0 - when["close"] < 3.6, "seated to flying on takes %.1f s" % (f / 30.0 - when["close"]))
 				ok(absf(angle_difference(main.ship.rotation.y, main.core.h)) < 0.25 and main.ground.visible and main.dressed(), "she has turned to her heading and the land is up (%.1f s)" % s())
 				main._stick_id = 99               # (a finger on it)
 				main._stick = Vector2(0, 1)
