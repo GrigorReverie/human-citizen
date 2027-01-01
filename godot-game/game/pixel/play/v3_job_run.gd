@@ -871,7 +871,7 @@ func _scanned() -> bool:
 	var c := _where()
 	var w = play.world
 	var rv = main.get("rover")
-	if rv != null and float(rv.get("_ping_t")) >= 0.0 and Vector2(rv.position.x, rv.position.z).distance_to(c) < float(rv._ping_r):
+	if rv != null and float(rv.get("_ping_t")) >= 0.0 and rv._ping_kind != "weather" and Vector2(rv.position.x, rv.position.z).distance_to(c) < float(rv._ping_r):
 		return true
 	var s: Dictionary = w.last_scan
 	if s.has("t") and float(s["t"]) >= float(job()["accepted_at"]) and (s["at"] as Vector2).distance_to(c) < maxf(float(s["r"]), 40.0):

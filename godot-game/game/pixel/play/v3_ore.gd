@@ -11,7 +11,7 @@ extends Node
 ##     iron clamps, copper coils, salt batteries or coolant, crystal fuses, scrap patches or filters
 ## The same square of land always holds the same ore, wherever the planet's numbers stand (Planet.origin).
 ##
-## For the scans (V3World, "Choose what to scan for"):
+## For the scans (V3Scan, the Resources kind):
 ##   near(at, reach) -> [{id, at, ore, left, grade, big, known}]     everything still worth cutting, nearest first
 ##   reveal(id)                                                     it shows its real look from now on
 
@@ -44,7 +44,8 @@ const LANDS := {"": {"iron": 4.0, "copper": 3.0, "crystal": 1.4, "salt": 0.5}, "
 	"snow": {"crystal": 3.0, "iron": 3.0, "salt": 1.0}, "coast": {"salt": 3.0, "iron": 2.0, "copper": 1.0},
 	"high": {"copper": 3.0, "crystal": 2.5, "iron": 2.0}, "dunes": {"salt": 2.0, "iron": 2.0, "crystal": 1.0}}
 ## the first ones lie round Halden's pad, so there is something of each to try. [ore, size, grade, x, z, known from the start]
-const FIRST := [["iron", "s", 1, -52.0, 30.0, true], ["copper", "m", 1, -72.0, -34.0, true], ["crystal", "s", 2, -98.0, 12.0, false],
+## (none on the way the parked rover drives off, (-70, 58) to (-104, -3), nor where the squad forms up round (-60, 40))
+const FIRST := [["iron", "s", 1, -42.0, 22.0, true], ["copper", "m", 1, -72.0, -34.0, true], ["crystal", "s", 2, -120.0, 16.0, false],
 	["salt", "s", 1, -40.0, -78.0, false], ["iron", "b", 2, -128.0, -22.0, false], ["copper", "b", 3, -150.0, 62.0, false],
 	["salt", "b", 1, -262.0, -96.0, false], ["crystal", "m", 3, -196.0, 24.0, false], ["iron", "m", 3, -24.0, 92.0, false], ["salt", "m", 2, -228.0, -62.0, false]]
 ## what can still be cut off the crashed hauler: [piece, from ValleyMap.WRECK, mirrored, name] (as ValleyScatter sets them out)
@@ -261,29 +262,6 @@ func keep(d: Dictionary) -> void:
 	if int(d["left"]) <= 0:
 		t["gone"] = hours()
 	touched[d["id"]] = t
-
-
-## today's scans show ore too, each in its own reach. by: "" on foot or the beacon, "rover": only the big ones, but far.
-## Returns what to say of it. (The choice of what to scan for will take this hook's place.)
-func scanned(at: Vector2, reach: float, by := "") -> Array:
-	var said := {}
-	var first := {}
-	for e in near(at, reach):
-		if by == "rover" and not e["big"]:
-			continue
-		if _by_id[e["id"]].has("wreck"):
-			continue
-		reveal(e["id"])
-		said[e["ore"]] = int(said.get(e["ore"], 0)) + 1
-		if not first.has(e["ore"]):
-			first[e["ore"]] = e
-		if play.world != null:
-			play.world.finds.append({"pos": e["at"], "name": "%s, %s" % [NAMES[e["ore"]].to_lower(), GRADES[e["grade"]]], "icon": "box", "until": Time.get_ticks_msec() + int(V3World.FIND_S * 1000.0)})
-	var out := []
-	for o in first:
-		var v: Vector2 = first[o]["at"] - at
-		out.append("%s%s, %s %s" % ["big " if first[o]["big"] else "", NAMES[o].to_lower(), V3World.dist_word(v.length()), V3World.dir_word(v)])
-	return out
 
 
 # ------------------------------------------------------------------ the rocks in the land

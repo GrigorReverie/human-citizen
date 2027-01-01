@@ -580,7 +580,7 @@ func pressed(id: String, answer: String) -> void:
 	match a[0]:
 		"drink", "eat", "buy": once(cs, "drink")
 		"heal": once(cs, "med")
-		"fill", "forage", "scrap", "find", "search", "beacon", "beacon_take", "lamp_set", "lamp_take", "cave_rope", "cargo_pick", "cargo_take", "cargo_unrack":
+		"fill", "forage", "scrap", "scan_dig", "find", "search", "beacon", "beacon_take", "lamp_set", "lamp_take", "cave_rope", "cargo_pick", "cargo_take", "cargo_unrack":
 			if cs.load_up or a[0].begins_with("cargo"):
 				cs.load_up = false
 			once(cs, "pickup")

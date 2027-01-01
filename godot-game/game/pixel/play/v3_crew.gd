@@ -625,6 +625,7 @@ func _ramp(n: String) -> Vector3:
 ## Node3D, main.scan_ping(pos, r), main.scan_beacon_lift(node).
 var _scan_job := {}              ## name -> {t, stage kneel|ping|report|pack, pos, order, beacon}
 var last_scan_report := ""
+var scan_kind := ""              ## what he sent her to look for (V3Scan)
 const SCAN_KNEEL := 2.0
 const SCAN_PING := 4.0
 const SCAN_PACK := 8.0
@@ -651,7 +652,7 @@ func _scan_tick(delta: float) -> void:
 					j["pinged"] = true
 					var w0 = play.get("world")
 					if main.has_method("scan_ping"):
-						main.scan_ping(j["pos"], float(w0.BEACON_R) if w0 != null else V3World.BEACON_R)
+						main.scan_ping(j["pos"], float(w0.BEACON_R) if w0 != null else V3World.BEACON_R, ScanKinds.of(scan_kind)["col"])
 				if j["t"] >= 0.5 + SCAN_PING:
 					_scan_report(n, j["pos"])
 					j["stage"] = "pack"
@@ -677,7 +678,7 @@ func _scan_lift(n: String) -> void:
 
 func _scan_report(n: String, pos: Vector3) -> void:
 	var w = play.get("world")
-	var r: Dictionary = w.scan_from(pos) if w != null and w.has_method("scan_from") else {"lines": []}
+	var r: Dictionary = w.scan_from(pos, scan_kind) if w != null and w.has_method("scan_from") else {"lines": []}
 	var lines: Array = r.get("lines", [])
 	var t := ""
 	if r.has("text"):
@@ -1571,6 +1572,7 @@ func _send_scan(who: Array, target: Vector2, spacing: float) -> String:
 			_face_to.erase(n)
 	place.call(best, target, "scan", Vector2.ZERO)
 	act[best] = "going to scan"
+	scan_kind = play.scan.kind
 	var from := (Vector2(cap.global_position.x, cap.global_position.z) - target).normalized()
 	if from.length() < 0.1:
 		from = Vector2(0, 1)

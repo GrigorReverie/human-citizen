@@ -108,7 +108,16 @@ func _in_snow() -> bool:
 	return main.ground.planet != null and main.ground.planet.snow_at(f.x, f.z) > 0.4
 
 
+## the one that comes next, settled once anybody asks (the weather scan), so what it says is what comes
+var due := ""
+func next_kind() -> String:
+	if due == "" or (due in ["snow", "blizzard"]) != _in_snow() and due != "fog" or due == "sand" and focus().x >= EAST.x - 80.0:
+		due = pick()
+	return due
+
+
 func begin(k: String) -> void:
+	due = ""
 	_last = k
 	if k == "sand":
 		start(2 if count > 0 and _rng.randf() < BLACKOUT else 1)
@@ -313,7 +322,7 @@ func _process(delta: float) -> void:
 			next_in -= delta
 			if next_in <= 0.0:
 				if _may():
-					begin(pick())
+					begin(next_kind())
 				else:
 					next_in = 20.0
 		return

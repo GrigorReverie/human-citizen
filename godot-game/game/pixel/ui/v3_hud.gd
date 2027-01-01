@@ -17,6 +17,7 @@ const HoldsScript := preload("res://pixel/ui/v3_holds.gd")
 const BatchScript := preload("res://pixel/ui/v3_batch.gd")
 const TestScript := preload("res://pixel/ui/v3_test_menu.gd")
 const FootScript := preload("res://pixel/ui/v3_foot.gd")
+const ScanScript := preload("res://pixel/ui/v3_scan_ui.gd")
 const DialScript := preload("res://pixel/ui/v3_dial.gd")
 
 var main: Node
@@ -26,6 +27,7 @@ var dial: Control                      # which way, how far (pixel/ui/v3_dial.gd
 var dial_open: bool:
 	get: return dial != null and dial.open
 var tester: Control                    # the testing menu behind the wrench (pixel/ui/v3_test_menu.gd)
+var scans: Control                     # what to scan for, echoes and the forecast (pixel/ui/v3_scan_ui.gd)
 var hidden_t := 0.0                  # PHOTO: everything hidden (PHOTO_HOLD = until a tap in the top right corner)
 ## Grigor NOTE 12-24 15:07Z: photo mode "should stay activated until I tap around the top right corner of the screen"
 const PHOTO_HOLD := 1.0e9
@@ -152,6 +154,10 @@ func setup(m: Node) -> void:
 	tester.name = "TestMenu"
 	add_child(tester)
 	tester.setup(self)
+	scans = ScanScript.new()
+	scans.name = "ScanUI"
+	add_child(scans)
+	scans.setup(self)
 
 
 # ------------------------------------------------------------------ sizes
@@ -252,7 +258,7 @@ func _layout() -> void:
 	if mining():
 		dial.hide_now()
 		return                             # both thumbs are on the rock (V3MineView)
-	var alone: bool = ring_open or stack_open or tester.open or device.is_open() or (squad != null and squad.cmd) or talking()
+	var alone: bool = ring_open or stack_open or tester.open or device.is_open() or (squad != null and squad.cmd) or talking() or scans.key != ""
 	if alone:
 		dial.hide_now()
 	else:
@@ -377,6 +383,10 @@ func footprints(with_small := true) -> Array:
 		out.append(["stack", stack_rects()["sheet"]])
 	if tester.open:
 		out.append(["test_menu", tester.sheet()])
+	if scans.key != "" and not scans.panel().is_empty():
+		out.append(["echo", scans.panel()["sheet"]])
+	if scans.sky_rect().size.x > 0.0:
+		out.append(["forecast", scans.sky_rect()])
 	if squad != null and squad.btn_r > 0.0:
 		out.append(["squad", Rect2(squad.btn_c - Vector2(squad.btn_r, squad.btn_r), Vector2(squad.btn_r, squad.btn_r) * 2.0)])
 	if squad != null and squad.phase_r > 0.0:
@@ -588,6 +598,10 @@ func _down(i: int, p: Vector2) -> void:
 		t["role"] = "mine"
 		main.play.mine.view.down(i, p)
 		return
+	if scans.busy():
+		t["role"] = "scan"                 # the choice of what to scan for, or an echo being read
+		scans.down(p)
+		return
 	if stack_open:
 		t["role"] = "stack"                # the list owns the screen: a row, a drag to scroll, or outside closes it
 		t["last"] = p
@@ -666,6 +680,11 @@ func _down(i: int, p: Vector2) -> void:
 	if mk != "":
 		t["role"] = "mark"
 		t["mark"] = mk
+		return
+	var ek: String = scans.mark_at(p) if not ring_open and _hit(p).is_empty() else ""
+	if ek != "":
+		t["role"] = "echo"
+		t["mark"] = ek
 		return
 	var b := _hit(p)
 	if not b.is_empty():
@@ -756,6 +775,8 @@ func _move(i: int, p: Vector2) -> void:
 			main.play.mine.view.move(i, p)
 		"test":
 			tester.finger_move(p)
+		"scan":
+			scans.move(p)
 		"stick":
 			_drag_stick(p)
 		"hstick":
@@ -766,6 +787,9 @@ func _move(i: int, p: Vector2) -> void:
 			squad.stage_drag(p)
 		"shout":
 			squad.shout_hover(p)
+			if squad.shout_pick != String(t.get("on", "")):
+				t["on"] = squad.shout_pick
+				t["on_ms"] = Time.get_ticks_msec()
 		"hbtn":
 			if t["moved"] > V3Style.pt(holds.FLICK):
 				t["role"] = "hfan"             # a flick: open and pick by the way the finger went
@@ -902,7 +926,7 @@ func _up(i: int, p: Vector2) -> void:
 				var inside := false
 				if not b.is_empty():
 					inside = (b["rect"] as Rect2).grow(V3Style.pt(14)).has_point(p) if b["kind"] == "pill" else p.distance_to(b["c"]) <= b["r"] + V3Style.pt(18)
-				if inside and not b.get("off", false):
+				if inside and not b.get("off", false) and not (id == "r_fire" and tap and scans.tap(id, b["c"])):
 					_press(id)
 		"pinch":
 			# one finger up ends it; the other stays inert until it lifts (it must not start a walk)
@@ -919,6 +943,11 @@ func _up(i: int, p: Vector2) -> void:
 			_pinch = {}
 		"test":
 			tester.finger_up(p)
+		"scan":
+			scans.up(p, t["moved"])
+		"echo":
+			if t["moved"] < V3Style.pt(14):
+				scans.tap_echo(String(t["mark"]))
 		"stack":
 			if tap:
 				_stack_tap(p)
@@ -1213,6 +1242,8 @@ func _holds(delta: float) -> void:
 	for i in _touch:
 		var t: Dictionary = _touch[i]
 		t["t"] = (Time.get_ticks_msec() - int(t["ms"])) / 1000.0
+		if _scan_hold(t):
+			continue
 		if t["role"] == "hbtn" and t["t"] > 0.3 and t["moved"] < V3Style.pt(12):
 			t["role"] = "hfan"
 			holds.open(String(t["hold"]))
@@ -1269,6 +1300,47 @@ func _holds(delta: float) -> void:
 					_ctl().clear_goto()
 				t["role"] = "held"
 				open_ring(tg)
+
+
+## a finger resting on anything that scans: what to scan for (the same choice for his own scan, the beacon, the rover, the ship)
+func _scan_hold(t: Dictionary) -> bool:
+	if t["role"] == "shout":
+		if String(t.get("on", "")) != "scan" or Time.get_ticks_msec() - int(t["on_ms"]) < 380:
+			return false
+		squad.shout = false
+		squad.shout_pick = ""
+		t["role"] = "scan"
+		scans.open_list(scans.holds("shout"), t["pos"])
+		return true
+	if float(t["t"]) < scans.HOLD_S or float(t["moved"]) > V3Style.pt(12):
+		return false
+	var h := {}
+	var at: Vector2 = t["pos"]
+	match String(t["role"]):
+		"hbtn":
+			h = scans.holds(String(t["hold"]))
+		"btn":
+			h = scans.holds(String(t["btn"]))
+			if not h.is_empty():
+				_btn_down.erase(t["btn"])
+		"ring":
+			var it := _ring_hit(t["pos"])
+			h = scans.holds(String(it.get("id", ""))) if not it.get("off", false) else {}
+			if not h.is_empty():
+				close_ring()
+		"device":
+			if device.scan_rect().has_point(t["pos"]) and signal_here():
+				h = {"way": scans.scan.way(), "fire": func(): device.scan()} if scans.ready_() else {}
+				device.drop_touch(t)
+	if h.is_empty():
+		return false
+	t["role"] = "scan"
+	scans.open_list(h, at)
+	return true
+
+
+func signal_here() -> bool:
+	return device.signal_ok()
 
 
 ## what is under this screen point that has a ring: the captain, the parked ship, the rover
@@ -1432,6 +1504,8 @@ func voice(crew_line: String, own_thought: String) -> String:
 
 func toast(t: String, life := 3.0) -> void:
 	var lt := maxf(life, read_time(t))
+	if t.begins_with("Scan: ") or t.begins_with("Same spot"):
+		_toasts = _toasts.filter(func(e): return not (String(e[0]).begins_with("Scan: ") or String(e[0]).begins_with("Same spot")))      # a new scan's answer takes the old one's place
 	for e in _toasts:
 		if e[0] == t:
 			e[1] = maxf(float(e[1]), lt)     # the same words again: keep it up, don't flash it
@@ -1522,6 +1596,7 @@ func _draw_layers(c) -> void:
 		_draw_cones(c)
 		_draw_goto(c)
 		_draw_nav(c)
+		scans.draw_live(c)
 		_draw_marks(c)
 		_draw_bubbles(c)                   # while someone talks to him the window holds the words
 		_draw_status(c)
@@ -1578,6 +1653,8 @@ func _draw_layers(c) -> void:
 	_flush(c)
 	var wrench := _buttons.any(func(b): return b["id"] == "test")
 	var ty := safe_top + V3Style.pt(145 if wrench and not dial.wide else 58)      # (never on the wrench)
+	if scans.sky_rect().size.x > 0.0:
+		ty = maxf(ty, scans.sky_rect().end.y + V3Style.pt(6))
 	var rails: bool = squad != null and squad.cmd and not squad.cards.is_empty()
 	if rails:
 		# Command's rails (12-26): toasts drop from under the title, between the faces and the squad's buttons
@@ -1659,7 +1736,10 @@ func _draw_main(c, b: Dictionary) -> void:
 		var a0 := fmod(_t * 3.2, TAU)
 		c.draw_arc(cc, r + V3Style.pt(4), a0, a0 + PI * 0.6, 24, V3Style.SMOKE, maxf(2.0, V3Style.pt(3)), true)
 	V3Style.icon(c, b["icon"], cc - Vector2(0, V3Style.pt(6)), 22, (V3Style.DARK_MAIN if dk else V3Style.SMOKE) if not off else V3Style.DIM_TEXT)
-	if not off and not down and holds != null and holds.main_has_more():
+	var scn: bool = b["id"] == "r_fire" and main.rover.tool == "scan"
+	if scn:
+		scans.draw_charge(c, cc, r + V3Style.pt(4))
+	if not off and not down and (scn or holds != null and holds.main_has_more()):
 		V3Style.hold_mark(c, cc, r)
 	V3Style.caps_fit(c, Vector2(cc.x - r + V3Style.pt(4), cc.y + V3Style.pt(17)), String(b["label"]), 10, (V3Style.DARK_MAIN if dk else V3Style.SMOKE) if not off else V3Style.DIM_TEXT,
 		r * 2.0 - V3Style.pt(8), 700)
