@@ -41,6 +41,10 @@ func mk(key: String) -> Dictionary:
 func has(m: Dictionary, id: String) -> bool:
 	return m.get("items", []).any(func(i): return String(i[1]) == id)
 
+## its window is open (a spot that is no machine, as her ramp controls, has a ring)
+func opened(id: String) -> bool:
+	return w.bench.id == id and w.bench.mode == "info" or main.hud.ring_open and main.hud.ring_target == "m:sys_" + id
+
 func done() -> bool:
 	print("RESULT %s" % ("ok" if fails == 0 else "%d failed" % fails))
 	quit(1 if fails > 0 else 0)
@@ -84,9 +88,10 @@ func _process(_d) -> bool:
 				return false
 			if el == 1:
 				main.hud.close_ring()
+				w.bench.close()
 				w.go(todo[0])
-			elif el > 3 and main.hud.ring_open:
-				ok(w.near(todo[0]) and main.hud.ring_target == "m:sys_" + todo[0] and not main.hud.ring_items.is_empty(), "tap %s: he walks over and its menu opens" % todo[0])
+			elif el > 3 and opened(todo[0]):
+				ok(w.near(todo[0]), "tap %s: he walks over and it opens" % todo[0])
 				todo.pop_front()
 				t0 = f
 			elif el > 30 * 14:
@@ -95,14 +100,15 @@ func _process(_d) -> bool:
 				t0 = f
 		2:
 			main.hud.close_ring()
+			w.bench.close()
 			w.go("cooler")
 			next()
 		3:
-			if not main.hud.ring_open:
+			if not opened("cooler"):
 				return false
 			was["n"] = w.state.supplies.count("coolant")
-			ok(has(mk("sys_cooler"), "repair:cooler") and has(mk("sys_cooler"), "sys:serv:cooler"), "a worn cooler offers REPAIR and SERVICE")
-			main.hud.close_ring()
+			ok(w.bench.options().map(func(o): return o["id"]).slice(0, 2) == ["fit", "serve"], "a worn cooler offers a new part and a service")
+			w.bench.close()
 			print(main.play.press("repair:cooler"))
 			next()
 		4:
@@ -116,10 +122,9 @@ func _process(_d) -> bool:
 			w.go("tank")
 			next()
 		5:
-			if not main.hud.ring_open:
+			if not opened("tank"):
 				return false
-			main.hud.close_ring()
-			main.play.press("sys:stop:tank")
+			w.bench.choose("stop")
 			next()
 		6:
 			if main.play.kit.working != "" or el < 5:
@@ -153,7 +158,8 @@ func _process(_d) -> bool:
 		8:
 			if el == 10:
 				w.go("gear")
-			if el > 12 and main.hud.ring_open:
+			if el > 12 and opened("gear"):
+				w.bench.close()
 				ok(w.near("gear"), "outside: he walks to her landing legs")
 				return done() if part == "1" else _adv(20)
 		20, 21:
