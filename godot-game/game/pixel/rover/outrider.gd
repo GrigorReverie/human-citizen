@@ -87,6 +87,49 @@ func _make_sprite() -> void:
 		o.hd_pack = ""
 	sprite = o
 	add_child(o)
+	_pics = o
+
+
+# ------------------------------------------------------------------ how she is drawn (a trial, Grigor 01-01)
+## "pictures" = as before; "solid" = the same rover as one real model (pixel/rover/outrider_solid.gd); "both" = the model
+## stands and turns beside the pictures, nearer to the camera. TESTING, Ships, or link rover_look=solid|both
+const LOOKS := [["pictures", "Today's"], ["solid", "3D"], ["both", "Side by side"]]
+const BESIDE := 9.0                  # m apart
+const SAME := ["heading", "pitch", "roll", "low", "mast", "ramp", "bob", "steer", "spin", "turret", "tool", "kick", "lamps", "hold", "lift"]
+var look := "pictures"
+var _pics: OutriderSprite
+var _solid: OutriderSolid
+
+
+func set_look(to: String) -> void:
+	if to == look or _pics == null or not ["pictures", "solid", "both"].has(to):
+		return
+	look = to
+	if to != "pictures" and _solid == null:
+		_solid = OutriderSolid.new()
+		_solid.name = "OutriderSolid"
+		_solid.pieces = main.pieces
+		_solid.key = "outrider_solid"
+		_solid.ghost = main.opts.get("rghost", "1") != "0"
+		add_child(_solid)
+		_solid.set_paint(paint, true)
+	_pics.visible = to != "solid"
+	if _solid != null:
+		_solid.visible = to != "pictures"
+		_solid.aside = _pics._hb * BESIDE if to == "both" else Vector3.ZERO
+	sprite = _solid if to == "solid" else _pics
+	_shadow.blob_only = to == "solid"
+	_place(0.0)
+
+
+## the model beside her does what she does
+func _twin() -> void:
+	for p in SAME:
+		_solid.set(p, _pics.get(p))
+	_solid.global_position = position
+	_solid.aside.y = main.ground.height_at(position.x + _solid.aside.x, position.z + _solid.aside.z) - position.y
+	_solid.wheel_y = _pics.wheel_y.duplicate()
+	_solid.pose()
 
 
 func _ready() -> void:
@@ -102,6 +145,7 @@ func _ready() -> void:
 		_lamps[i].transform = Transform3D(Basis.looking_at(Vector3(1.0, -0.12, 0.08 * side).normalized(), Vector3.UP), Vector3(4.0, 1.7, 0.8 * side))
 	_camp_lamp.position = Vector3(-3.1, 3.4, 0.0)
 	turret.add_light()
+	set_look(str(main.opts.get("rover_look", "pictures")))
 
 
 # ------------------------------------------------------------------ the scanning mast
@@ -155,6 +199,8 @@ func set_paint(id: String) -> bool:
 		return false
 	paint = id
 	(sprite as OutriderSprite).set_paint(id)
+	if _solid != null and _solid != sprite:
+		_solid.set_paint(id)
 	return true
 
 
@@ -208,7 +254,7 @@ func _place(delta: float) -> void:
 	o.global_position = position
 	o.heading = heading
 	o.pitch = _pitch + _squat
-	o.roll = -_roll
+	o.roll = _roll                       # (right side up +. Until 01-01 it was turned round: on any side slope she leaned out over her low wheels)
 	o.low = low
 	o.ramp = ramp
 	o.mast = mast
@@ -239,8 +285,8 @@ func _dress(delta: float) -> void:
 	o.ramp = ramp
 	o.mast = mast
 	o.pose()
-	if parts.has("scanner"):
-		pass
+	if look == "both":
+		_twin()
 
 
 ## somebody is on the way in or out

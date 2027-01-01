@@ -1,2 +1,2 @@
 Change the line below and push: a new iPhone app is built from that commit and, once Apple's key and app entry exist, sent to TestFlight.
-App: new icon, vehicles' own drawing, speed check on the page, ship repairs (01-01, from the app thread)
+App: 3D rover trial to compare (YOU, Testing, Ships, Rover drawn as); the Speed check times both (second try, 01-01, from the app thread)

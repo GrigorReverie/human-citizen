@@ -21,7 +21,7 @@ static func put(p: PixelPieces, g: PixelGround, at: Vector2, parts: Array) -> vo
 		var o := _opt(e)
 		var x: float = at.x + float(e[1])
 		var z: float = at.y + float(e[2])
-		p.add(e[0], Vector3(x, g.height_at(x, z), z), float(o.get("k", 1.0)), bool(o.get("flip", false)))
+		p.add(e[0], Vector3(x, g.height_at(x, z), z), float(o.get("k", 1.0)), bool(o.get("flip", false)), 1.0, o)
 
 
 ## {solids: [Rect2], doors: [Vector3], inside: [rooms as ValleyScatter.inside keeps them], lamps}. tag names whose rooms they

@@ -263,6 +263,10 @@ func _ship_rows() -> Array:
 		out.append({"k": "chip", "id": "rover", "label": "Rover"})
 	if main.fleet.on:
 		out.append({"k": "row", "id": "ships_home", "label": "Ships back to Halden", "icon": "pad"})
+	if main.rover is OutriderRover:
+		out.append(_sec("Rover drawn as"))
+		for l in OutriderRover.LOOKS:
+			out.append({"k": "chip", "id": "rlook:" + l[0], "label": l[1], "on": main.rover.look == l[0]})
 	out.append(_sec("%s: fuel %d%%" % [main.sk.title, roundi(play.kit.brask.fuel * 100.0)]))
 	out.append({"k": "chip", "id": "fuel", "label": "Fill the tank"})
 	out.append({"k": "chip", "id": "fix", "label": "Good as new"})
@@ -353,6 +357,7 @@ func press(id: String) -> String:
 			return "Every errand, walk and favour is new again."
 		"ship": return bring_ship(b)
 		"rover": return bring_rover()
+		"rlook": main.rover.set_look(b)
 		"ships_home": return main.fleet.home_again()
 		"fuel":
 			play.kit.brask.fuel = 1.0

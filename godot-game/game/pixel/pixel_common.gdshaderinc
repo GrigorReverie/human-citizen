@@ -7,6 +7,7 @@
 uniform vec4 glow_p[16];          // xyz position, w reach (m)
 uniform vec4 glow_c[16];          // rgb colour x power, w flicker amount
 uniform int glow_n = 0;
+uniform float glow_k[16];          // which channel of the still lamps' shadows is this lamp's, 1-4 (0 = none: it moves, or casts nothing)
 uniform int glow_sh = 0;           // bit i: glow lamp i casts traced shadows on the ground (the nearest few)
 uniform vec4 wind = vec4(1.0, 0.0, 0.4, 0.0);     // xz direction, strength 0..1, gust phase
 uniform vec4 cloud = vec4(0.0, 0.0, 0.0, 0.0);    // xz drift offset (m), cover 0..1, darkness
@@ -239,7 +240,20 @@ float cloud_shade(vec2 xz) {
 	return 1.0 - c * cloud.w;
 }
 
-vec3 glow_light(vec3 wp, vec3 n, float t) {
+// which still lamps this spot sees (shadow_lamps.gdshader), all four at once
+vec4 lamp_mask(vec3 p) {
+	vec2 muv = (p.xz - hf_mask_rect.xy) / hf_mask_rect.z;
+	if (hf_mask_on.x < 0.5 || hf_mask_on.w < 0.5 || min(min(muv.x, muv.y), min(1.0 - muv.x, 1.0 - muv.y)) < 0.003) {
+		return vec4(1.0);
+	}
+	return texture(hf_mask, vec2(0.5 + 0.5 * muv.x, muv.y));
+}
+
+float lamp_seen(vec4 m, float k) {
+	return k < 0.5 ? 1.0 : 0.03 + 0.97 * smoothstep(0.12, 0.88, dot(m, vec4(lessThan(abs(vec4(k) - vec4(1.0, 2.0, 3.0, 4.0)), vec4(0.5)))));
+}
+
+vec3 glow_light_m(vec3 wp, vec3 n, float t, vec4 see) {
 	vec3 sum = vec3(0.0);
 	for (int i = 0; i < 16; i++) {
 		if (i >= glow_n) {
@@ -252,10 +266,14 @@ vec3 glow_light(vec3 wp, vec3 n, float t) {
 			float fall = 1.0 / (1.0 + d * d * 9.0 / (r * r)) * (1.0 - smoothstep(r * 0.6, r, d));
 			float ndl = smoothstep(-0.2, 0.6, dot(n, to / max(d, 0.01))) * 0.7 + 0.3;
 			float fl = 1.0 - glow_c[i].w * (0.5 + 0.5 * sin(t * 13.0 + float(i) * 7.1) * sin(t * 7.3 + float(i)));
-			sum += glow_c[i].rgb * fall * ndl * fl;
+			sum += glow_c[i].rgb * fall * ndl * fl * lamp_seen(see, glow_k[i]);
 		}
 	}
 	return sum;
+}
+
+vec3 glow_light(vec3 wp, vec3 n, float t) {
+	return glow_light_m(wp, n, t, lamp_mask(wp));
 }
 
 // sideways sway of a point h metres up a swaying thing at xz (m on the picture plane)
@@ -280,6 +298,14 @@ vec2 push_bend(vec2 xz) {
 
 vec3 px_grade(vec3 c, float far) {
 	c *= grade.rgb;
+	if (px_rich.x > 0.5) {
+		float m = max(c.r, max(c.g, c.b));       // a lamp's pool keeps its warm colour at night instead of running into white
+		float over = max(m - 0.60, 0.0) * px_rich.y;
+		c *= (m - over + over / (1.0 + over * 1.5)) / max(m, 1e-3);
+		c *= mix(vec3(1.0), vec3(1.0, 0.90, 0.74), clamp(over * 1.6, 0.0, 1.0));
+		vec3 hi = max(c - 0.66, vec3(0.0));      // bright sand keeps its colours and its detail (it ran into flat orange before)
+		c = min(c, vec3(0.66)) + hi / (1.0 + hi * 1.35);
+	}
 	// V3 drama: a gentle S-curve and a little more colour, so light and shadow part further (cheap, every pixel)
 	float l = dot(c, vec3(0.3, 0.59, 0.11));
 	float ls = l * l * (3.0 - 2.0 * clamp(l, 0.0, 1.0));
@@ -328,6 +354,16 @@ float px_contact_ao(vec3 p) {
 		dir = vec2(dir.x - dir.y, dir.x + dir.y) * 0.70710678;      // an eighth of a turn on
 		float h = hf_dec(texture(hf_top, (q - hf_rect.xy) / hf_rect.z).rg);
 		occ += clamp((h - p.y - 0.2) / (rad * 1.3), 0.0, 1.0);
+	}
+	if (px_rich.x > 0.5) {
+		// a tight dark line right where things meet the ground, and the wider pool back at half its old strength
+		float near = 0.0;
+		for (int i = 0; i < 6; i++) {
+			vec2 q = p.xz + dir * (i < 3 ? 0.28 : 0.55);
+			dir = vec2(dir.x * 0.5 - dir.y * 0.8660254, dir.x * 0.8660254 + dir.y * 0.5);
+			near += clamp((hf_dec(texture(hf_top, (q - hf_rect.xy) / hf_rect.z).rg) - p.y - 0.12) / 0.5, 0.0, 1.0);
+		}
+		return (1.0 - clamp(occ / 8.0, 0.0, 1.0) * 0.30) * (1.0 - clamp(near / 6.0, 0.0, 1.0) * 0.40);
 	}
 	return 1.0 - clamp(occ / 8.0, 0.0, 1.0) * 0.65 * (1.0 - 0.7 * px_clean.y);
 }

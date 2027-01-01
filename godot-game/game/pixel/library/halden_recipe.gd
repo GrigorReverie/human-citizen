@@ -31,7 +31,7 @@ const PARTS := {
 	"farm": [
 		["farm_rows", 88, 18], ["farm_rows", 96, 18], ["farm_rows", 104, 18], ["farm_rows", 92, 25.5],
 		["farm_rows", 100, 25.5], ["farm_hydro", 80, 14], ["farm_hydro", 80, 17.5], ["farm_windpump", 112.5, 14],
-		["farm_silo", 118.5, 12.5], ["farm_tank", 111, 22], ["farm_compost", 82, 26], ["farm_bales", 116, 27],
+		["farm_silo", 118.5, 12.5, {"paint": "blue", "with": ["band"]}], ["farm_tank", 111, 22, {"paint": "blue"}], ["farm_compost", 82, 26], ["farm_bales", 116, 27],
 		["farm_scare", 108.5, 28.5], ["farm_scare", 84, 11], ["farm_bales", 96, 30.8], ["farm_bales", 86.5, 21.8],
 		["farm_bales", 123, 30], ["veh_trailer", 104, 31.6], ["pd2_pallets", 113.5, 31.2],
 		["town_crates", 106.5, 21.8, {"solid": []}], ["yd_barrels", 121.8, 19.5],
@@ -70,10 +70,11 @@ const PARTS := {
 	],
 	## the town itself: homes, office, dome, cantina, store, garage, and what stands round them
 	"town": [
-		["town_office", 78, -33], ["town_dome", 97, -40], ["town_shed", 114, -37], ["town_cantina", 140, -38],
-		["town_tank", 72, -6], ["town_tank", 78.5, -6], ["town_mast", 90, -54], ["town_crates", 109, -31],
+		["town_office", 78, -33], ["town_dome", 97, -40], ["town_shed", 114, -37, {"with": ["ridge"]}], ["town_cantina", 140, -38],
+		["town_tank", 72, -6, {"paint": "green", "with": ["band", "stairs"]}],
+		["town_tank", 78.5, -6, {"paint": "yellow", "with": ["num", "pipes"]}], ["town_mast", 90, -54], ["town_crates", 109, -31],
 		["town_conthome", 136, -2], ["town_cabin", 153, -3], ["town_power", 124, -3], ["town_cond", 128, -24.5],
-		["town_tower", 58, -56], ["town_hab", 60, -33], ["town_store", 126, -54], ["town_garage", 157, -38],
+		["town_tower", 58, -56], ["town_hab", 60, -33], ["town_store", 126, -54], ["town_garage", 157, -38, {"with": ["domes"]}],
 		["town_stall", 100, -22.5], ["town_stall", 106, -22.5], ["town_watertower", 70, -50], ["town_pump", 60, -9],
 		["town_greenhouse", 82, -52], ["town_dish", 106, -54], ["town_bowser", 53.5, -6], ["town_barrels", 166, -36],
 		["town_junk", 166.5, -44], ["town_gascyl", 157, -45], ["town_drums", 137, -47.5], ["town_genset", 124, 3.8],

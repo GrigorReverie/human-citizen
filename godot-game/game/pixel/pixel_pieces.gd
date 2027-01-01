@@ -13,6 +13,7 @@ const TO_CAM := Vector3(-0.57923, 0.57358, 0.57923)      # from any point toward
 const SHIP_HEIGHT := preload("res://pixel/ship_height.gdshader")
 
 var lib := {}
+var looks_on := true              # layers over the base pictures (link looks=0 = the bare ones)
 var mats := {}                   # atlas name -> ShaderMaterial
 var hmat: Material               # height buffer material (HeightField.material)
 var chunks := {}                 # key -> Node3D
@@ -78,6 +79,11 @@ func _init() -> void:
 		var lk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/looks/looks.json"))
 		lib["pieces"].merge(lk["pieces"], true)
 		lib["atlases"].merge(lk["atlases"], true)
+	# extras laid over a piece (blender/pixel_town/extras.py): a tank's stairs, a roof's skylights (PieceLooks)
+	if FileAccess.file_exists("res://pixel/extras/extras.json"):
+		var ex: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/extras/extras.json"))
+		lib["pieces"].merge(ex["pieces"], true)
+		lib["atlases"].merge(ex["atlases"], true)
 	# the planet's lands (blender/pixel_lands/lands.py): trees, plants and rocks, one small atlas and pack per land (LandKits)
 	if FileAccess.file_exists("res://pixel/lands/lands.json"):
 		var ld: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://pixel/lands/lands.json"))
@@ -122,7 +128,7 @@ func _init() -> void:
 		lib["atlases"].merge(ct["atlases"], true)
 	for a in lib["atlases"]:
 		var m := ShaderMaterial.new()
-		m.shader = SHADER_CUT if str(a).ends_with("_cut") else (SHADER_TOWN if str(a) == "town" or str(a).begins_with("look_") else SHADER)
+		m.shader = SHADER_CUT if str(a).ends_with("_cut") else (SHADER_TOWN if str(a) in ["town", "extras"] or str(a).begins_with("look_") else SHADER)
 		mats[a] = m          # (its pictures are loaded when a batch first uses them: _need)
 	_quad = _card(1)
 	_quad_bend = _card(3)
@@ -221,10 +227,12 @@ func begin_chunk(key: Variant, split_m := 0.0) -> void:
 
 
 ## put a piece on the ground point p. k scales it (0.8..1.2 for variety), flip mirrors it, sway_k scales its sway.
-func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void:
+## look = its layers as a recipe says them (PieceLooks): paint, rust, dust, with
+func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0, look := {}) -> void:
 	var d: Dictionary = lib["pieces"].get(id, {})
 	if d.is_empty():
 		return
+	var lay := PieceLooks.of(id, p, look) if looks_on else {}
 	var at: String = d["atlas"]
 	var r: Array = d["rect"]
 	var sz: Array = lib["atlases"][at]["size"]
@@ -243,6 +251,11 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 		var fm: Array = d["footprint_m"]
 		front = (float(fm[0]) + float(fm[1])) * 0.25 * k
 	var b := Basis(Vector3(w, 0, 0), Vector3(0, hp, 0), Vector3(0, 0, (-1.0 if flip else 1.0) * (1.0 + front)))
+	if not lay.is_empty():
+		# its paint and wear ride in the card's unused numbers (a hundredth of them: they move no corner by a dot)
+		var pc: Color = lay["paint"]
+		b.x = Vector3(w, pc.r * 0.01, pc.g * 0.01)
+		b.y = Vector3(pc.b * 0.01, hp, 0.01 * (roundf(float(lay["rust"]) * 15.0) * 16.0 + roundf(float(lay["dust"]) * 15.0)) / 255.0)
 	var custom := Color(float(r[0]) / sz[0], float(r[1]) / sz[1], float(r[2]) / sz[0], float(r[3]) / sz[1])
 	var hgt: float = float(d["height_m"]) * k
 	if d["kind"] == "layer" and not d.has("lay"):
@@ -275,9 +288,9 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 		var ph: float = pq[1] * k
 		_cur_sh["post"].append(Transform3D(Basis.from_scale(Vector3(pq[0] * k, ph, pq[0] * k)), p + Vector3(0, ph * 0.5 - 0.05, 0)))
 	elif shadows and d.has("top"):
-		_cur_cards.append([d["top"], p, k, flip])
+		_cur_cards.append([d["top"], p + Vector3(0, 0.03 if d["kind"] == "layer" else 0.0, 0), k, flip])      # (an extra's card lies just over its base's)
 	var fr: float = float(d["footprint_r"]) * k
-	if shadows and fr > 0.05 and hgt > 0.4 and not d.has("top") and not POLES.has(id):     # pictures with a top card cast their true shape
+	if shadows and fr > 0.05 and hgt > 0.4 and not d.has("top") and d["kind"] != "layer" and not POLES.has(id):     # pictures with a top card cast their true shape
 		var kind: String = d["kind"]
 		var up: bool = kind == "tree" or (kind == "plant" and hgt > 2.0) or kind == "prop" and hgt > 1.4 and fr < 0.3
 		if up:
@@ -288,6 +301,14 @@ func add(id: String, p: Vector3, k := 1.0, flip := false, sway_k := 1.0) -> void
 		else:
 			var t2 := Transform3D(Basis.from_scale(Vector3(fr, hgt, fr)), p - Vector3(0, 0.05, 0))
 			_cur_sh["dome"].append(t2)
+	_extras(lay, p, k, flip)
+
+
+## the extras of what was just added (called by add)
+func _extras(lay: Dictionary, p: Vector3, k: float, flip: bool) -> void:
+	for e in lay.get("with", []):
+		if has(e):
+			add(e, p, k, flip, 1.0, {"plain": true})
 
 
 func end_chunk() -> Node3D:

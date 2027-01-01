@@ -34,6 +34,8 @@ func _initialize() -> void:
 func _process(_d) -> bool:
 	f += 1
 	RenderingServer.render_loop_enabled = f < 6 or f > (300 if i == 0 else 200)      # (settling is not drawn; needs --fixed-fps)
+	if f == (303 if i == 0 else 203):
+		main.hf.mark_dirty()       # height pictures asked for while nothing was drawn never came: shadows of a mirrored town
 	if f == 4 and i > 0:
 		var s: PackedStringArray = shots[i].split(":")
 		main.captain.position = Vector3(float(s[1]), main.captain.position.y, float(s[2]))

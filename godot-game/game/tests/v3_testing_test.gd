@@ -183,7 +183,7 @@ func part_a(tt: V3Testing, credits: int) -> void:
 			if said[0] != "":
 				break
 			await process_frame
-		ok(got.size() == SpeedCheck.PARTS.size(), "every part was timed: %s" % str(got))
+		ok(got.size() >= SpeedCheck.PARTS.size(), "every part was timed: %s" % str(got))
 		await wait(2)
 		ok(main.ground.near.layers == 1 and main.grass.layers == 1 and not main.has_node("SpeedCheck"), "and the picture is whole again: " + said[0])
 		RenderingServer.render_loop_enabled = false
