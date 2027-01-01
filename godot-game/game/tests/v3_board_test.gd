@@ -74,11 +74,15 @@ func _process(_d) -> bool:
 		"aboard":
 			if main.aboard_parked:
 				ok(acts().has("step_ramp"), "aboard: RAMP button (%s)" % str(acts()))
-				main.ui_press("step_ramp")
-				_go("ramp_up")
+				_go("ramp_free")
 			elif el > 30 * 40:
 				ok(false, "he boarded")
 				_go("end")
+		"ramp_free":                          # the crew walks in when it likes, and the ramp waits for whoever is on it
+			if main._on_ramp() == "" or el > 30 * 40:
+				ok(main._on_ramp() == "", "nobody stands on the ramp for good")
+				main.ui_press("step_ramp")
+				_go("ramp_up")
 		"ramp_up":
 			if el == 2:
 				ok(not main.ramp_open, "ramp coming up: shut at once")

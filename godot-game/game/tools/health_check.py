@@ -9,7 +9,7 @@ fails is run again at the pace of a real clock, still undrawn, and what fails th
 
   python3 tools/health_check.py [--out /tmp/health.json] [--before old.json] [--jobs 4] [--limit 240] [name ...]
 
-name = part of a test's file name; none = all. --before compares with an earlier report: newly broken, mended.
+name = part of a test's file name, or all of it; none = all. --before compares with an earlier report: newly broken, mended.
 How a test wants to be started is read from the "xvfb-run ... -- a=b mode=x|y" line in its own header; x|y = two runs.
 Every run has a home folder of its own, so saved games never meet. The exit code of Godot says nothing here (it aborts
 on the way out after a good run), so a run counts by what it printed."""
@@ -17,7 +17,7 @@ import argparse, concurrent.futures, glob, json, os, re, shutil, subprocess, sys
 
 GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GODOT = os.environ.get("GODOT", "godot")
-OURS = re.compile(r"pixel_valley\.tscn|res://pixel/")
+OURS = re.compile(r"PlaySave|pixel_valley\.tscn|res://pixel/")
 # (nothing to do with the game: no sound card here)
 QUIET = re.compile(r"ERR_CANT_OPEN|status < 0|audio|ALSA", re.I)
 
@@ -49,11 +49,11 @@ def run(job, limit, how):
     home = tempfile.mkdtemp(prefix="hc_")
     env = dict(os.environ, XDG_DATA_HOME=home + "/data", XDG_CONFIG_HOME=home + "/config")
     cmd = ["xvfb-run", "-a", "-s", "-screen 0 2600x2600x24", GODOT, "--rendering-driver", "opengl3", "--audio-driver", "Dummy",
-           "--resolution", size, "--fixed-fps", "30", "--path", GAME]
+           "--resolution", size, "--path", GAME]
+    # (with --fixed-fps Godot never waits between frames, whatever --max-fps says)
+    cmd += ["--max-fps", "30"] if how == CLOCK else ["--fixed-fps", "30"]
     if how != DRAWN:
         cmd.append("--disable-render-loop")
-    if how == CLOCK:
-        cmd += ["--max-fps", "30"]
     cmd += ["-s", "res://tests/%s.gd" % label.split()[0], "--"] + args
     t = time.time()
     hung = False
@@ -110,7 +110,7 @@ def main():
         json.dump(res, open(a.out, "w"), indent=1)
 
     todo = jobs
-    for how, at_once, limit in [(FAST, a.jobs, a.limit), (CLOCK, a.jobs * 2, a.limit * 2), (DRAWN, max(1, a.jobs // 2), a.limit * 3)]:
+    for how, at_once, limit in [(FAST, a.jobs, a.limit), (CLOCK, a.jobs, a.limit * 2), (DRAWN, max(1, a.jobs // 2), a.limit * 3)]:
         if not todo or (a.once and how != FAST):
             break
         print("-- %s: %d" % (["fast, undrawn", "real clock, undrawn", "drawn"][how], len(todo)), flush=True)
@@ -124,7 +124,7 @@ def main():
                 print("%-12s %4d s  %s%s  %s" % (r["state"], r["secs"], r["test"], "  (%d script errors)" % len(r["errors"]) if r["errors"] else "",
                         "; ".join(r["bad"])[:180]), flush=True)
                 save()
-        todo = [j for j in todo if res[j[0]]["state"] != "passes"]
+        todo = [j for j in todo if res[j[0]]["state"] not in ("passes", "says nothing")]     # (says nothing: it only measures)
     n = {}
     for r in res.values():
         n[r["state"]] = n.get(r["state"], 0) + 1
@@ -137,7 +137,7 @@ def main():
         print("ERR in %d: %s  (%s)" % (len(v), k, ", ".join(v[:3])))
     if a.before:
         old = json.load(open(a.before))
-        ok = ("passes",)
+        ok = ("passes", "says nothing")
         for t, r in res.items():
             was = old.get(t, {}).get("state")
             if was in ok and r["state"] not in ok:

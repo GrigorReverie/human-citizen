@@ -27,6 +27,8 @@ func _initialize():
 	_start({"save": "1", "new": "1", "t": "12"})
 
 func _put(p: Vector2) -> void:
+	if not p.is_finite():
+		return                            # nothing found: its own check has failed already, don't throw him off the world
 	main.captain.position = Vector3(p.x, main.ground.height_at(p.x, p.y), p.y)
 
 func _has(items: Array, press_id: String) -> bool:
@@ -96,7 +98,7 @@ func _process(_d) -> bool:
 				main.play.press("buy:medkit:teodor")
 				ok(main.play.jobs.credits == int(mark["cr"]) + 8 - 30 and main.play.kit.pack.count("medkit") == 1, "bought a med kit from Teodor")
 				# a rock sample with the multitool's cutter head
-				var rp := _find(PixelPlay.cave_mouth() + Vector2(0, 30), "b", 0.6)
+				var rp := _find(Vector2(0, 330), "b", 0.6)      # the south ridge (the butte by the cave is gone)
 				ok(rp != Vector2.INF, "found bare rock")
 				_put(rp)
 			if k == 78:
