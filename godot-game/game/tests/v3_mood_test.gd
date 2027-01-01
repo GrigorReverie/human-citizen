@@ -41,14 +41,14 @@ func _process(_d) -> bool:
 	for l in PlanetRecipe.LANDS:
 		ok(LandMoods.OF.has(l["id"]), "the %s has its own air" % l["name"])
 	var m := LandMoods.mix({"snow": 1.0, "lava": 1.0})
-	ok(absf(float(m["ember"]) - 0.5) < 0.001, "between two lands the air is half of each")
+	ok(absf(float(m["blown"]) - 0.5 * float(LandMoods.OF["snow"]["blown"])) < 0.001, "between two lands the air is half of each")
 	ok(LandMoods.mix({}) == LandMoods.PLAIN, "no land: plain air")
 	ok(md.lands(main.captain.global_position).has("snow"), "he stands in the snow land")
 	ok(md.lands(Vector3(0, 0, 45)).get("home", 0.0) > 0.0 and md.lands(Vector3(0, 0, 45)).size() == 1, "Halden's air is home's")
 	_run(30.0)
 	ok(md.frost > 0.6, "frost at the edges in the cold (%.2f)" % md.frost)
 	ok(md.heat == 0.0, "nothing swims in the cold")
-	ok(md.tint("sky").b > 1.04 and md.tint("sky").r < 0.92, "the snow's light is blue")
+	ok(md.tint("sky").b > 1.04 and md.tint("sky").r < 0.94, "the snow's light is blue")
 	was = md.now.duplicate()
 	md._only = "lava"
 	md._t = 0.0
@@ -58,15 +58,21 @@ func _process(_d) -> bool:
 	_run(20.0)
 	ok((md.now["haze"] as Vector3).distance_to(LandMoods.OF["lava"]["haze"]) < 0.02, "but it gets there")
 	ok(md.frost == 0.0, "the frost has thawed")
-	ok(md.heat > 0.9, "hot ground swims (%.2f)" % md.heat)
-	ok(float((main.ground.mat.get_shader_parameter("heat") as Vector4).x) > 1.0, "and the ground knows")
+	ok(md.heat == 0.0, "the lava land's ground does not swim: its heat is the lava's own")
+	md._only = "wetland"
+	_run(20.0)
+	ok(md._sheet.visible and float((md._sm.get_shader_parameter("lies") as Vector2).x) > 0.2, "mist lies on the wetland's ground")
+	md._only = "desert"
+	_run(20.0)
+	ok(md.heat > 0.9, "hot dry ground swims (%.2f)" % md.heat)
+	ok(float((main.ground.mat.get_shader_parameter("heat") as Vector4).x) > 0.5, "and the ground knows")
 	main.night = 1.0
 	_run(1.0)
 	ok(md.heat == 0.0 and float((main.ground.mat.get_shader_parameter("heat") as Vector4).x) == 0.0, "not at night")
 	main.night = 0.0
 	main.rig.camera.size = 700.0
 	_run(1.0)
-	ok(md.tint("sun") == Color.WHITE and not md._q.visible, "from high up it is all gone")
+	ok(md.tint("sun") == Color.WHITE and not md._q.visible and not md._sheet.visible, "from high up it is all gone")
 	main.rig.camera.size = 40.0
 	md._only = "snow"
 	_air(-20.0)

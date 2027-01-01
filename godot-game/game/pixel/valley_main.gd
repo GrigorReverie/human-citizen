@@ -441,7 +441,7 @@ func _warm_shaders() -> void:
 	var ms: Array = [cs._mat, cs._gmat, cs._hmat, cs._smat]
 	if storm != null and storm.auto:
 		ms.append_array([storm._tint.material_override if storm._tint else null, storm._dust.material_override if storm._dust else null])
-	for sh in ["res://pixel/fx/breath.gdshader", "res://pixel/fx/mood.gdshader"] + (["res://pixel/fx/snow_fall.gdshader"] if ground.planet != null else []):
+	for sh in ["res://pixel/fx/breath.gdshader", "res://pixel/fx/mood.gdshader", "res://pixel/fx/ground_air.gdshader"] + (["res://pixel/fx/snow_fall.gdshader"] if ground.planet != null else []):
 		var sm := ShaderMaterial.new()
 		sm.shader = load(sh)
 		ms.append(sm)
