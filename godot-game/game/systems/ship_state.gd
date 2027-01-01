@@ -13,6 +13,7 @@ var parts := {                     # condition 0..1 (1 = like new)
 	"engines": 1.0, "hull": 1.0, "airlock": 1.0, "filter": 1.0, "coils": 1.0, "seals": 1.0,
 }
 var supplies: Items.Store          # galley + parts shelf: meals, water, spares
+var fine := {}                     # of the spares on the shelf, the better made: id -> [good, pure] (the rest are rough or bought)
 var hold: Items.Store              # boxes and loose cargo in the hold
 var locker: Items.Store            # emergency + gear locker
 var credits := 120

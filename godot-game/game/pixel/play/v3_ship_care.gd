@@ -259,7 +259,7 @@ func _done(n: String, j: Dictionary) -> void:
 			w.state.parts[id] = maxf(float(w.state.parts[id]), OWN_TO)
 			return
 		"repair":
-			if w.state.supplies.take(_spare(id), 1) > 0:
+			if w.fit_from_shelf(id):
 				w.state.parts[id] = maxf(float(w.state.parts[id]), V3Wear.FIX_TO)
 				w.dirt[id] = 0.0
 				w._sound("breakers_on")

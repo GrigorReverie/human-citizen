@@ -36,6 +36,8 @@ const FAULTS := {
 ## how a new Mule stands: borrowed, flown hard, not looked after
 const FIRST := {"engines": 0.86, "hull": 0.80, "airlock": 0.62, "filter": 0.72, "coils": 0.76, "battery": 0.27, "cooler": 0.56,
 	"tank": 0.84, "computer": 0.90, "gear": 0.74, "seals": 1.0}
+const GRADES := ["rough", "good", "pure"]
+const GRADE_WEAR := [1.0, 0.85, 0.7]       # a better made part wears slower till the next repair
 const SPARES := {"battery": 1, "coolant": 2, "clamp": 2, "fuse": 3, "coil": 1}
 
 var sys: Array = []                 # ShipKind.systems
@@ -43,6 +45,7 @@ var by := {}
 var faults := {}                    # id -> seconds it has been going on
 var heat := 0.2
 var batt := 1.0                     # what is left in the batteries
+var fitted := {}                    # id -> grade of the part in it: 1 good, 2 pure (none = as bought)
 var limit := 1.0                    # what heat, power and fuel leave of her top speeds
 var show_me := ""                   # a system picked from the list: its mark beats till he is there
 var _show_t := 0.0
@@ -342,6 +345,63 @@ func _stopped(part: String, who := "") -> void:
 	play.note("%s: %s. It still needs a proper repair." % [by[part]["name"], "stopped" if who == "" else "%s has stopped it" % ("the crew" if who == "crew" else who)])
 
 
+# ------------------------------------------------------------------ better and worse spares
+## puts spares on her shelf: grade 0 rough or bought, 1 good, 2 pure. Returns how many fitted.
+func stock(id: String, n := 1, grade := 0) -> int:
+	_shelf_fine(id)
+	var k := state.supplies.add(id, n)
+	if k > 0 and grade > 0:
+		var f: Array = state.fine.get(id, [0, 0])
+		f[mini(grade, 2) - 1] += k
+		state.fine[id] = f
+	return k
+
+
+## how many of them on the shelf are [good, pure]. What he carried off in his pack counts as the rough ones first.
+func _shelf_fine(id: String) -> Array:
+	if not state.fine.has(id):
+		return [0, 0]
+	var f: Array = state.fine[id]
+	var have := state.supplies.count(id)
+	f[1] = mini(int(f[1]), have)
+	f[0] = mini(int(f[0]), have - int(f[1]))
+	if f[0] + f[1] <= 0:
+		state.fine.erase(id)
+	return f
+
+
+## fits one from the shelf, the best first. false = none there
+func fit_from_shelf(part: String) -> bool:
+	var id: String = by[part]["spare"]
+	var f := _shelf_fine(id)
+	if state.supplies.take(id, 1) <= 0:
+		return false
+	var g := 2 if f[1] > 0 else (1 if f[0] > 0 else 0)
+	if g > 0:
+		f[g - 1] -= 1
+	_fitted(part, g)
+	return true
+
+
+func _fitted(part: String, g: int) -> void:
+	if g > 0:
+		fitted[part] = g
+	else:
+		fitted.erase(part)
+
+
+func _use_spare(part: String, spare: String) -> void:
+	var f := _shelf_fine(spare)
+	if f[0] + f[1] > 0 or play.kit.pack.take(spare, 1) <= 0:
+		fit_from_shelf(part)
+	else:
+		_fitted(part, 0)
+
+
+func bump(part: String, amount: float) -> void:
+	super(part, amount * float(GRADE_WEAR[int(fitted.get(part, 0))]))
+
+
 func _repaired() -> void:
 	var part := fixing
 	super()
@@ -381,7 +441,11 @@ func look(id: String) -> String:
 		"battery": t = "Charge %d%%. " % int(round(batt * 100.0)) + t
 	if eff(id) < 0.9:
 		var n: int = play.kit.pack.count(s["spare"]) + state.supplies.count(s["spare"])
-		t += " A repair takes a %s (you have %d)." % [Items.name_of(s["spare"]).to_lower(), n]
+		var f := _shelf_fine(s["spare"])
+		var best := ", %d pure" % f[1] if f[1] > 0 else (", %d good" % f[0] if f[0] > 0 else "")
+		t += " A repair takes a %s (you have %d%s)." % [Items.name_of(s["spare"]).to_lower(), n, best]
+	if fitted.has(id):
+		t += " The %s part in it wears slower." % GRADES[fitted[id]]
 	return t
 
 
@@ -709,6 +773,7 @@ static func puffs(kind: String) -> CPUParticles3D:
 func save_state() -> Dictionary:
 	var d := super()
 	d["sys"] = 1
+	d["fitted"] = fitted.duplicate()
 	d["faults"] = faults.keys()
 	d["fuel"] = state.fuel
 	d["batt"] = batt
@@ -729,6 +794,11 @@ func load_state(d) -> void:
 	super(d)
 	state.fuel = float(d.get("fuel", state.fuel))
 	batt = float(d.get("batt", 1.0))
+	fitted.clear()
+	if d.get("fitted") is Dictionary:
+		for k in d["fitted"]:
+			if by.has(k):
+				_fitted(k, clampi(int(d["fitted"][k]), 0, 2))
 	faults.clear()
 	for f in d.get("faults", []):
 		if FAULTS.has(f) and by.has(f):
