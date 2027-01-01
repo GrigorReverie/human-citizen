@@ -31,7 +31,7 @@ jobs:
       - name: Draw
         working-directory: godot-game/game
         env:
-          PLACES: land_snow land_wetland halden26
+          PLACES: land_snow land_wetland land_forest halden26
         run: bash ../app/metal/check.sh "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" "$RUNNER_TEMP/shots"
       - name: Keep
         if: always()
