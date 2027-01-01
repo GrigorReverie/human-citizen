@@ -43,7 +43,7 @@ func _initialize():
 
 func free_now(m, w) -> void:
 	ok(w.step == "done" and V3Welcome.BUTTONS.all(func(b): return w.got(b)), "every button is his")
-	ok(m.hud._buttons.any(func(b): return b["id"] == "device") and m.hud.squad.btn_r > 0.0 and m.hud.holds.btns.size() == 2, "and on the screen")
+	ok(m.hud._buttons.any(func(b): return b["id"] == "device") and m.hud.squad.btn_r > 0.0 and m.hud.holds.btns.size() == 3, "and on the screen")
 	ok(w._tip == "" and said.is_empty(), "no tip, nobody sends him anywhere %s" % [said])
 	ok(m.play.crew.members().is_empty() and m.play.crew.home.size() == 7, "the crew is aboard until he picks who comes (run it with squad=pick)")
 	ok(m.play.day == 1 and absf(m.hour - V3Welcome.START_HOUR) < 0.3 and m.captain.position.distance_to(Vector3(V3Welcome.START_AT.x, m.captain.position.y, V3Welcome.START_AT.y)) < 0.5, "the same morning, the same place")

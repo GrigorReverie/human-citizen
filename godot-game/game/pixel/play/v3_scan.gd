@@ -264,12 +264,21 @@ func _gather_ore(at: Vector2, reach: float, w: String) -> Array:
 				near[what] = q
 	for what: String in near:
 		var q: Vector2 = near[what]
-		out.append(_c("%s:%d:%d" % [what, roundi(q.x / 40.0), roundi(q.y / 40.0)], "ore", q, "Water" if what == "water" else "Roots to dig", "water" if what == "water" else "eat", {"land": what}))
+		var key := "%s:%d:%d" % [what, roundi(q.x / 40.0), roundi(q.y / 40.0)]
+		for e in echoes.values():                # a second scan hears the same water, not the bank nearest this time
+			if String(e.get("land", "")) == what and (e["at"] as Vector2).distance_to(q) < 80.0 and (e["at"] as Vector2).distance_to(at) <= reach:
+				q = e["at"]
+				key = e["key"]
+				break
+		out.append(_c(key, "ore", q, "Water" if what == "water" else "Roots to dig", "water" if what == "water" else "eat", {"land": what}))
 	var a := Vector2(260, -60)
 	var b := ValleyMap.WRECK - Vector2(48, 14)
 	var s := a.lerp(b, clampf((at - a).dot(b - a) / (b - a).length_squared(), 0.3, 1.0))
 	if s.distance_to(at) < reach:
-		out.append(_c("scrap:%d" % roundi(s.x / 40.0), "ore", s, "Scrap", "wrench", {"land": "scrap"}))
+		var old: Array = echoes.values().filter(func(e): return String(e.get("land", "")) == "scrap" and (e["at"] as Vector2).distance_to(s) < 80.0 and (e["at"] as Vector2).distance_to(at) <= reach)
+		if not old.is_empty():
+			s = old[0]["at"]
+		out.append(_c(old[0]["key"] if not old.is_empty() else "scrap:%d" % roundi(s.x / 40.0), "ore", s, "Scrap", "wrench", {"land": "scrap"}))
 	# things to use (crates, finds, fixes, the job's things); on him SCAN lights those up where they stand
 	if w != "foot":
 		for m in play.markers():
