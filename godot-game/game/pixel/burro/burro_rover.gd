@@ -1480,6 +1480,8 @@ func _report() -> void:
 				w.rough_mark(id, WideMap.PLACES[id]["at"], "Hollow?")
 	if absf(position.z - ValleyMap.creek_z(position.x)) < minf(_ping_r, V3World.ROVER_R):
 		found.append("running water close by")
+	if w != null and w.play.on("ore"):
+		found.append_array(w.play.ore.scanned(p, _ping_r, "rover"))
 	if found.is_empty() and w != null and w.PLACES.keys().any(func(id): return not w.known.has(id) and (w.PLACES[id]["at"] as Vector2).distance_to(p) < _ping_r):
 		_say("Kaia: Ping's back. Something new on your map.")
 	elif found.is_empty():

@@ -282,6 +282,8 @@ func scan(by_ship := false) -> Dictionary:
 			if not known.has(id):
 				known[id] = hours()
 				found.append("%s, %s %s" % [p["name"], dist_word(d.length()), dir_word(d)])
+	if play.on("ore"):
+		found.append_array(play.ore.scanned(here, reach))
 	last_scan = {"mode": "surface", "found": found, "at": here, "r": reach, "t": hours()}
 	var text := ("Scan: " + "; ".join(found)) if not found.is_empty() else "Scan: nothing new within %d m." % int(reach)
 	last_scan["text"] = text
@@ -382,6 +384,11 @@ func scan_from(at3: Vector3) -> Dictionary:
 		finds.append({"pos": gp, "name": String(g[1]), "icon": String(g[2]), "until": until})
 		var d := gp.distance_to(at)
 		lines.append(String(g[1]) if d < 8.0 else "%s, %s %s" % [g[1], dist_word(d), dir_word(gp - at)])
+	if play.on("ore"):
+		var guns: int = got.filter(func(g): return int(g[3]) == 0).size()
+		for o in play.ore.scanned(at, BEACON_R):       # (right after the people with guns)
+			lines.insert(guns, o)
+			guns += 1
 	return {"lines": lines, "n": got.size()}
 
 

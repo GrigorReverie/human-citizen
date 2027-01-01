@@ -249,6 +249,9 @@ func _layout() -> void:
 		return
 	var vs := vsize()
 	var pt := V3Style.unit
+	if mining():
+		dial.hide_now()
+		return                             # both thumbs are on the rock (V3MineView)
 	var alone: bool = ring_open or stack_open or tester.open or device.is_open() or (squad != null and squad.cmd) or talking()
 	if alone:
 		dial.hide_now()
@@ -350,6 +353,9 @@ func footprints(with_small := true) -> Array:
 	var out := []
 	if talking():
 		out.append(["talk", talk.rect()])
+	if mining():
+		out.append_array(main.play.mine.view.footprints())
+		return out
 	for b in _buttons:
 		match String(b["kind"]):
 			"small":
@@ -578,6 +584,10 @@ func _down(i: int, p: Vector2) -> void:
 		if p.x > vsize().x - side - V3Style.pt(PHOTO_CORNER) and p.y < safe_top + V3Style.pt(PHOTO_CORNER):
 			photo_off()
 		return
+	if mining():
+		t["role"] = "mine"
+		main.play.mine.view.down(i, p)
+		return
 	if stack_open:
 		t["role"] = "stack"                # the list owns the screen: a row, a drag to scroll, or outside closes it
 		t["last"] = p
@@ -742,6 +752,8 @@ func _move(i: int, p: Vector2) -> void:
 		t["last"] = p
 		return
 	match t["role"]:
+		"mine":
+			main.play.mine.view.move(i, p)
 		"test":
 			tester.finger_move(p)
 		"stick":
@@ -800,6 +812,8 @@ func _up(i: int, p: Vector2) -> void:
 		tap = false                        # tap outside closes (project rule), and does nothing else; steering leaves it open
 		dial.close()
 	match t["role"]:
+		"mine":
+			main.play.mine.view.up(i, p)
 		"stick":
 			_end_stick()
 			if tap:
@@ -1440,6 +1454,8 @@ func _toast_sync() -> void:
 
 
 func _toast_tick(delta: float) -> void:
+	if mining():
+		return                             # they wait until his hands are free
 	for e in _toasts:
 		e[1] = float(e[1]) - delta
 	_toasts = _toasts.filter(func(e): return float(e[1]) > 0.0)
@@ -1499,7 +1515,10 @@ func _draw_layers(c) -> void:
 			V3Style.text(c, at + Vector2(0, pt), ln, 9.5, Color(0, 0, 0, 0.55))
 			V3Style.text(c, at, ln, 9.5, V3Style.a(V3Style.TEXT, 0.78))
 			ry += fs * 1.35
-	if not talking():
+	if mining():
+		main.play.mine.view.draw(c, get_process_delta_time())
+		_flush(c)
+	elif not talking():
 		_draw_cones(c)
 		_draw_goto(c)
 		_draw_nav(c)
@@ -1577,7 +1596,7 @@ func _draw_layers(c) -> void:
 			if dial.open:
 				tx0 = V3Style.pt(88)              # (test builds: NOTE stands to the left there)
 	var up := false
-	for ti in range(_toasts.size() - 1, -1, -1):          # newest at the top, older ones below it
+	for ti in range(_toasts.size() - 1 if not mining() else -1, -1, -1):          # newest at the top, older ones below it
 		var e: Array = _toasts[ti]
 		var al := clampf(float(e[1]) * 3.0, 0.0, 1.0)
 		var f := V3Style.font(400, 100.0, 0.0)
@@ -2574,6 +2593,11 @@ func cave_meters() -> Array:
 
 # ------------------------------------------------------------------ conversations (the window: v3_talk_window.gd)
 var convo := {}                       # {who: Node3D, items: [[short, press id, his line, tag, crew, hint]]}: the town's own talk
+
+
+## he is cutting a rock: the screen is the rock's (pixel/play/v3_mine.gd)
+func mining() -> bool:
+	return main.play != null and main.play.mine != null and main.play.mine.on
 
 
 func talking() -> bool:

@@ -364,6 +364,8 @@ func tick(dt: float) -> void:
 	_rover(dt)
 	_brask()
 	_things()
+	if snd.sys != null and snd.sys.get("mine") != null:
+		snd.sys.mine.hum(self)               # the mining beam
 	_mix(dt)
 
 
