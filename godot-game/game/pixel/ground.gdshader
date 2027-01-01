@@ -36,6 +36,9 @@ uniform float mud_soak = 0.0;
 uniform float mud_on = 1.0;          // link mud=0: the dry banks as they were
 uniform vec4 ring_p[8];
 uniform int ring_n = 0;
+// 12-31 hot air over dry ground (V3Mood): art pixels it swims, metres an art pixel shows, clock, metres of picture height
+uniform vec4 heat = vec4(0.0);
+uniform vec2 heat_at = vec2(0.0);    // him: the ground at his feet keeps still
 
 varying vec3 wpos;
 varying float far;
@@ -311,6 +314,15 @@ void fragment() {
 	vec2 xz = wpos.xz;
 	if (xz.x > hole.x && xz.x < hole.z && xz.y > hole.y && xz.y < hole.w) {
 		discard;
+	}
+	if (heat.x > 0.0) {
+		vec2 rx = normalize(INV_VIEW_MATRIX[0].xz);
+		vec2 to = xz - heat_at;
+		float dn = dot(to, vec2(-rx.y, rx.x)) / heat.y;         // art pixels up or down the picture, about
+		float ac = dot(to, rx) / heat.y;
+		float o = sin(dn * 0.16 + heat.z * 5.0 + sin(ac * 0.025) * 1.3) + 0.5 * sin(dn * 0.37 - heat.z * 7.0 + ac * 0.03);
+		o *= heat.x * smoothstep(0.05, 0.40, length(to) / heat.w);
+		xz += rx * floor(o + 0.5) * heat.y;                     // whole art pixels, like everything else
 	}
 	vec4 k;
 	vec3 n;

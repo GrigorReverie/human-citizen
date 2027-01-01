@@ -121,6 +121,7 @@ var feedback: FeedbackHook        # test builds: the NOTE button's picture + sta
 var play: PixelPlay                  # Version 3 gameplay (saving, sound, ... ported from Version 2: pixel/play/)
 var frame_cap: FrameCap
 var storm: V3Storm                    # the sandstorm (pixel/play/v3_storm.gd, 12-28; link wx=0 never)
+var mood: V3Mood                      # the air of each land: tint, haze, frost, heat (pixel/play/v3_mood.gd, 12-31; link mood=0 none)
 var welcome: V3Welcome                # the start screen, the first minutes, settings and help (pixel/ui/v3_welcome.gd, 12-29)
 var land: WideLand                   # the land round the valley and how much of it is charted (pixel/wide/wide_land.gd)
 var rover: Node3D                    # the Burro rover (pixel/burro/burro_rover.gd), live 3D like the flying Brask
@@ -252,7 +253,7 @@ func _ready() -> void:
 	cap.name = "FrameCap"
 	add_child(cap)
 	frame_cap = cap
-	cap.setup(str(opts.get("fps", "")), false, self, str(opts.get("idle", "")))
+	cap.setup(str(opts.get("fps", "")), OS.has_feature("ios"), self, str(opts.get("idle", "")))
 	pieces.right_axis = Basis(Vector3.UP, rig.yaw).x
 	# V3 clean look (link clean=1, Grigor 12-21 "why is the game not cleanly drawn as these examples"): crisp one-tone
 	# sun shadows (still live: they move with the sun, the ship, the people), lighter contact shade
@@ -369,6 +370,9 @@ func _ready() -> void:
 	storm = V3Storm.new()
 	add_child(storm)
 	storm.setup(self)
+	mood = V3Mood.new()
+	add_child(mood)
+	mood.setup(self)
 	welcome = V3Welcome.new()             # start screen, first minutes, settings, help: last, so it hears touches first
 	add_child(welcome)
 	welcome.setup(self, fresh, get_tree(), asked)
@@ -410,7 +414,7 @@ func _warm_shaders() -> void:
 	var ms: Array = [cs._mat, cs._gmat, cs._hmat, cs._smat]
 	if storm != null and storm.auto:
 		ms.append_array([storm._tint.material_override if storm._tint else null, storm._dust.material_override if storm._dust else null])
-	for sh in ["res://pixel/fx/breath.gdshader"] + (["res://pixel/fx/snow_fall.gdshader"] if ground.planet != null else []):
+	for sh in ["res://pixel/fx/breath.gdshader", "res://pixel/fx/mood.gdshader"] + (["res://pixel/fx/snow_fall.gdshader"] if ground.planet != null else []):
 		var sm := ShaderMaterial.new()
 		sm.shader = load(sh)
 		ms.append(sm)
@@ -485,7 +489,7 @@ func _read_opts() -> void:
 
 func _fit() -> void:
 	var px := Vector2(get_window().size)
-	var dpr := 1.0
+	var dpr := AppBuild.dpr()
 	if OS.has_feature("web"):
 		dpr = maxf(1.0, float(JavaScriptBridge.eval("window.devicePixelRatio || 1")))
 	var s0 := minf(px.x / 800.0, px.y / 450.0)
@@ -716,9 +720,9 @@ func _day(delta: float) -> void:
 		var sd: float = 1.0 - shut
 		direct *= sd
 		CaptainSprite.sun_k *= sd
-	RenderingServer.global_shader_parameter_set("sun_color", direct)
+	RenderingServer.global_shader_parameter_set("sun_color", direct * (mood.tint("sun") if mood != null else Color.WHITE))
 	# (a closed sky spreads part of what it takes from the sun: grey, not dark)
-	RenderingServer.global_shader_parameter_set("sky_color", (k[2] + k[1] * ((1.0 - w) * 0.45 * clampf(e * 8.0 + 1.6, 0.0, 1.0))) * (1.0 + 0.55 * (storm.rain_node.shade() if storm != null else 0.0)))
+	RenderingServer.global_shader_parameter_set("sky_color", (k[2] + k[1] * ((1.0 - w) * 0.45 * clampf(e * 8.0 + 1.6, 0.0, 1.0))) * (1.0 + 0.55 * (storm.rain_node.shade() if storm != null else 0.0)) * (mood.tint("sky") if mood != null else Color.WHITE))
 	RenderingServer.global_shader_parameter_set("shade_color", k[3])
 	RenderingServer.global_shader_parameter_set("bounce_color", k[4])
 	_env.background_color = k[7]
@@ -2126,6 +2130,7 @@ func _unstick() -> void:
 			q.y = ground.height_at(q.x, q.z)
 			if not _trapped(q) and not _cliff_locked(q):
 				captain.position = q
+				BugReports.tell("trapped at the start", str(c.round()))
 				print("V3: captain started trapped at %s, moved to %s" % [str(c.round()), str(q.round())])
 				return
 
@@ -4261,6 +4266,9 @@ func ui_device_press(id: String) -> void:
 		"t_photo":
 			hud.device.close()
 			hud.photo_on()
+		"t_health":
+			hud.device.close()
+			feedback.health.open()
 		"t_readout":
 			show_readout = not show_readout
 		"c_move":

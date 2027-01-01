@@ -47,7 +47,7 @@ func setup(opt: String, phone: bool, m: Node = null, idle_opt := "") -> void:
 		cap_fps = 30.0
 	if cap_fps <= 0.0:
 		set_process(false)
-	elif OS.has_feature("web"):
+	elif OS.has_feature("web") or OS.has_feature("ios"):
 		# V3 heat fix (Grigor 12-19 "my phone got really hot"): the web build DOES honour Engine.max_fps (web_main.cpp
 		# skips whole main-loop iterations), so the game logic now also runs only 30 (idle: 20) times a second instead
 		# of the phone's 60/120 Hz: about half (or a quarter) of the CPU work, not just the drawing
@@ -147,7 +147,7 @@ func _process(delta: float) -> void:
 	_acc += delta
 	_tend_idle(delta)
 	var want := idle_fps if idle else cap_fps
-	if OS.has_feature("web") and Engine.max_fps != int(want):
+	if (OS.has_feature("web") or OS.has_feature("ios")) and Engine.max_fps != int(want):
 		Engine.max_fps = int(want)
 	var step := 1.0 / want
 	if _acc >= step - 0.0035:

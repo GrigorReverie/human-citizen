@@ -270,6 +270,7 @@ func pre(delta: float) -> void:
 			_slow_t = 0.0
 			_best_left = INF
 			if not main.walker().stuck(at, nav["aim"]):
+				BugReports.tell("gave up walking", "near %d, %d" % [roundi(at.x / 5.0) * 5, roundi(at.z / 5.0) * 5], {"to": str(goto)})
 				clear_goto()
 			main._stick = Vector2.ZERO
 			return

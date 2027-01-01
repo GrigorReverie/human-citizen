@@ -94,6 +94,14 @@ func _look() -> void:
 	var rv = main.get("rover")
 	now["rover"] = "aboard" if rv != null and bool(rv.get("aboard")) else "-"
 	var wi = main.get("walk_in")
+	var fb = main.get("feedback")
+	if fb != null and fb.on:
+		now["place"] = fb.place().get_slice(" (", 0)
+	var hud = main.get("hud")
+	if hud != null:
+		now["menu"] = "open" if hud.device.is_open() else "shut"
+	if main.get("storm") != null:
+		now["weather"] = str(main.storm.now_name())
 	now["room"] = str(wi.cur) if wi != null and wi.get("cur") != null else ""
 	var changed := false
 	for k in now:

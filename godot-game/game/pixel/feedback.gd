@@ -35,11 +35,16 @@ var _rec_stop := false
 func _ready() -> void:
 	if FileAccess.file_exists("res://pixel/build.txt"):
 		build = FileAccess.get_file_as_string("res://pixel/build.txt").strip_edges()
+	if AppBuild.on():
+		on = true                          # the app: no page, but every screenshot he sends carries the lines at the top
+		_start_health()
+		return
 	if not OS.has_feature("web"):
 		return
 	if not bool(JavaScriptBridge.eval("!!window.hcFb", true)):
 		return
 	on = true
+	_start_health()
 	_w = JavaScriptBridge.get_interface("window")
 	var a := JavaScriptBridge.create_callback(_on_capture)
 	var b := JavaScriptBridge.create_callback(_on_record)
@@ -69,7 +74,107 @@ func _place_note() -> void:
 
 ## the one line above the fps readout in test builds: build and place, so a plain screenshot says where it was taken
 func info_line() -> String:
-	return "%s · %s" % [build, place()]
+	var s := "%s · %s" % [build, place()]
+	if AppBuild.on():
+		s += "\n" + minute_line()
+	return s
+
+
+## The app's notes are iPhone screenshots sent from TestFlight (1-1, Grigor: "How am I going to be able to give you
+## feedback ... from within the app?"). Nothing but the picture and his words comes along, and he stands still while he
+## takes it, so the picture itself has to say how the last minute ran.
+var health: AppHealth              # the same by place, kept on the phone (pixel/play/app_health.gd)
+var _min_t := 0.0
+var _min_ms := 0.0
+var _min: Array = []               # [fewest pictures a second, slowest picture in ms] for each of the last 60 s
+var _peak_mb := 0
+var _told := false
+var _back := 15.0                 # s in which a long gap is no freeze: loading, or back from another app
+var reports: BugReports
+
+
+func _start_health() -> void:
+	reports = BugReports.new()
+	reports.setup(report_facts)
+	add_child(reports)
+	health = AppHealth.new()
+	health.setup(self)
+	add_child(health)
+
+
+## what every bug report carries beside its own text (pixel/play/bug_reports.gd)
+func report_facts() -> Dictionary:
+	var d := state()
+	d.erase("link_options")
+	d["device"] = "%s, %s %s" % [OS.get_model_name(), OS.get_name(), OS.get_version()]
+	d["minute"] = minute_line()
+	d["played_s"] = int(Time.get_ticks_msec() / 1000)
+	d["cap"] = FrameCap.cap_fps
+	d["code_ms"] = snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.1)      # (the worst of the last second)
+	d["physics_ms"] = snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.1)
+	d["objects"] = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	d["nodes"] = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	d["at"] = str(_at().round())
+	var play = main.get("play") if main else null
+	if play != null:
+		var box = play.get("black_box")
+		if box != null:
+			d["trail"] = box.trail()
+		var ts = play.get("testing")
+		if ts != null:
+			d["testing"] = bool(ts.on)
+	if main and main.get("storm") != null:
+		d["weather"] = str(main.storm.now_name())
+	if main and main.get("sk") != null:
+		d["ship"] = str(main.sk.title)
+	return d
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_back = 5.0                        # (the time spent elsewhere is no freeze)
+
+
+func _minute(delta: float) -> void:
+	_back = maxf(_back - minf(delta, 0.5), 0.0)
+	var fc = main.get("frame_cap") if main else null
+	if fc == null:
+		return
+	if not FrameCap.idle:
+		_min_ms = maxf(_min_ms, fc.worst_ms())
+	_min_t += delta
+	if _min_t < 1.0:
+		return
+	_min_t = 0.0
+	_peak_mb = maxi(_peak_mb, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0))
+	var fps := INF if FrameCap.idle else FrameCap.picture_fps()
+	_min.append([fps, _min_ms])
+	var play = main.get("play")
+	var box = play.get("black_box") if play != null else null
+	if health != null and box != null:
+		var d: String = box.doing()
+		if not _told:
+			_told = true
+			if not box.prev.is_empty():
+				health.ended(str(box.verdict.get("title", "Ended")), str(box.prev.get("doing", "")), float(box.prev.get("up", 0)))
+				if box.verdict.get("unclean", false) and box.verdict.get("code", "") != "background":
+					BugReports.tell("sudden end", box.report_text(), {"place": "", "doing": box.prev.get("doing", "")})
+		if _min_ms > 1500.0 and _min_ms < 30000.0 and _back <= 0.0:
+			BugReports.tell("freeze", "%s, %s" % [place().get_slice(" (", 0), d.get_slice(",", 0)], {"ms": roundi(_min_ms)})
+		var how := "flying" if d.begins_with("flying") else "rover" if d.begins_with("driving") else "on foot"
+		health.second("%s, %s" % [place().get_slice(" (", 0), how], "%s, %s" % [place().get_slice("(", 1).trim_suffix(")"), d], fps, _min_ms, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0))
+	_min_ms = 0.0
+	if _min.size() > 60:
+		_min.pop_front()
+
+
+func minute_line() -> String:
+	var low := INF
+	var slow := 0.0
+	for e in _min:
+		low = minf(low, e[0])
+		slow = maxf(slow, e[1])
+	return "last minute: %s fps, slowest %d ms · top %d MB" % ["-" if low == INF else str(roundi(low)), roundi(slow), _peak_mb]
 
 
 func place() -> String:
@@ -158,6 +263,10 @@ func _on_stop(_args: Array) -> void:
 
 
 func _process(delta: float) -> void:
+	if on:
+		_minute(delta)
+	if AppBuild.on():
+		return
 	if on:
 		_place_note()
 	if _rec_t < 0.0:

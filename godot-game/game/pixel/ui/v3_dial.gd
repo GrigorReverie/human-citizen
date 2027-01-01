@@ -224,7 +224,7 @@ func layout() -> void:
 	if open:
 		if wide:
 			# sideways it keeps off the thumbs on the right and leaves the ship in the middle in sight
-			panel = Rect2(Vector2(pt * 74, hud.safe_top), Vector2(minf(pt * 316, vs.x * 0.42), pt * 164))
+			panel = Rect2(Vector2(hud.side + pt * 74, hud.safe_top), Vector2(minf(pt * 316, vs.x * 0.42), pt * 164))
 			r = pt * 67
 		else:
 			var w := minf(vs.x - pt * 16, pt * 420)
@@ -233,7 +233,7 @@ func layout() -> void:
 		c = Vector2(panel.end.x - pt * 15 - r, panel.get_center().y)
 	else:
 		r = pt * FOLD_R
-		c = Vector2(vs.x - pt * FOLD_C.x, hud.safe_top + pt * FOLD_C.y)
+		c = Vector2(vs.x - hud.side - pt * FOLD_C.x, hud.safe_top + pt * FOLD_C.y)
 
 
 ## what it covers (footprints(): nothing may sit on it)
