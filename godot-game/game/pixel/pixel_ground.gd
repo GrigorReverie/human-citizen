@@ -54,9 +54,8 @@ func setup(h_path: String, k_path: String, r: Vector4, hr: Vector2) -> void:
 	_himg = null                       # (its bytes are in _hb)
 	mat = ShaderMaterial.new()
 	mat.shader = SHADER
-	if OS.get_cmdline_user_args().has("plainground=1"):
-		# the simulated iPhone draws without a graphics chip and never gets this big one ready: a flat ground there,
-		# so that the rest of the game can be looked at
+	AppStart.begin()
+	if AppStart.flat:
 		var sh := Shader.new()
 		var c := SHADER.code
 		sh.code = c.left(c.rfind("void fragment()")) + "void fragment() {\n\tALBEDO = vec3(0.32, 0.22, 0.15);\n}\n"

@@ -27,6 +27,8 @@ jobs:
         run: |
           out="$RUNNER_TEMP/mac"; mkdir -p "$out"
           system_profiler SPDisplaysDataType | head -20
+          # (Apple's own OpenGL, as on an iPhone; without this the engine goes round it, as Safari does)
+          printf '[rendering]\n\ngl_compatibility/driver.macos="opengl3"\ngl_compatibility/fallback_to_angle=false\n' > override.cfg
           "$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" --path . --rendering-driver opengl3 --resolution 393x852 res://pixel/pixel_valley.tscn -- app=1 save=0 at=68,10 t=15 timing=1 > "$out/mac_godot.log" 2>&1 &
           p=$!
           for t in 20 40 60 90 120 180 240 300; do

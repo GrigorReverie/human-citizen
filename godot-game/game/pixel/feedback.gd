@@ -33,6 +33,7 @@ var _rec_stop := false
 
 
 func _ready() -> void:
+	_first_picture()
 	if OS.get_cmdline_user_args().has("timing=1"):
 		RenderingServer.frame_post_draw.connect(_timing)
 	if FileAccess.file_exists("res://pixel/build.txt"):
@@ -104,6 +105,15 @@ func _timing() -> void:
 	if _tn == 1 or now - _tm > 300 or _tn % 300 == 0:
 		print("PICTURE %d at %.1f s, took %d ms" % [_tn, now / 1000.0, now - _tm])
 	_tm = now
+
+
+func _first_picture() -> void:
+	# (the third: the ground is in the picture by then)
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	AppStart.shown()
+	if AppStart.note != "":
+		BugReports.tell("start", AppStart.note)
 
 
 func _start_health() -> void:

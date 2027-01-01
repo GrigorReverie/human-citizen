@@ -1,2 +1,2 @@
 Starts the game on a Mac with Apple's OpenGL. Change the last line and push.
-first
+second: without the way round
