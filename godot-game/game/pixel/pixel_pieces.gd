@@ -534,6 +534,10 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		return
 	dt = _stream_t
 	_stream_t = 0.0
+	if AppBuild.on():                 # an installed app has the room: nothing in reach is put away for a close view
+		close_r = 0.0
+		deep = false
+		street = false
 	var near_atlas := {}
 	var let_go := {}
 	for e in _cells:
@@ -591,7 +595,7 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		if not _atlas_on[a] or near_atlas.has(a):
 			continue
 		_atlas_idle[a] = float(_atlas_idle.get(a, 0.0)) + dt
-		if _atlas_idle[a] > ((0.8 if street else 2.0) if away.has(a) else 0.5 if close_r > 0.0 else 8.0):
+		if _atlas_idle[a] > (120.0 if AppBuild.on() else (0.8 if street else 2.0) if away.has(a) else 0.5 if close_r > 0.0 else 8.0):
 			var m: ShaderMaterial = mats[a]
 			for t in [m] + _twins.get(a, []):
 				t.set_shader_parameter("col", null)
@@ -676,6 +680,8 @@ var _close_turn := 0
 var _close_size := 0.0
 
 func look_close(cam: Camera3D, own: Variant) -> void:
+	if AppBuild.on():
+		cam = null
 	if cam == close_cam and (cam == null or str(own) == str(close_own)):
 		return
 	close_cam = cam
@@ -767,7 +773,7 @@ var out_of_sight := {}               # chunk key -> true
 var _coming := {}                    # atlas -> its first picture, on the way in
 
 func sight(key: Variant, cam: Camera3D, soon: float) -> void:
-	if deep or not away.is_empty() and close_cam == null or not chunks.has(key):
+	if AppBuild.on() or deep or not away.is_empty() and close_cam == null or not chunks.has(key):
 		return
 	var win := get_viewport().get_visible_rect().size
 	var half := Vector2(cam.size * 0.5 * win.x / maxf(win.y, 1.0), cam.size * 0.5)

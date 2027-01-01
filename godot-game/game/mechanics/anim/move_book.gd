@@ -19,7 +19,7 @@ extends RefCounted
 ## moves that play once and hand back
 const ONCE := ["jump", "press", "kneelin", "crawlin", "slip", "flinch", "faint", "getup", "dizzy_touch", "dizzy_stumble", "wave", "point", "pickup", "drink", "med", "teeter",
 		"slope_slip", "fall_fwd", "fall_back", "getup_fwd", "getup_back",
-		"hop_down", "ledge_down", "ladder_on", "ladder_top"]
+		"hop_down", "ledge_down", "ladder_on", "ladder_top", "ladder_side", "sit_down"]
 ## moves a body lies in while it slides down a slope (held until the slide stops, like "down")
 const SLIDES := {&"fwd": ["fall_fwd", "slide_fwd", "getup_fwd"], &"back": ["fall_back", "slide_back", "getup_back"]}
 ## Crouched, everyone has three paces (Grigor 12-30: "I move slow but I want to also be able to move a bit faster ... if I
@@ -71,7 +71,7 @@ const FALLBACK := {"swim": "wade", "tread": "idle", "wade": "walk", "snow": "wal
 		"flinch": "idle", "slip": "idle",
 		"slope_up": "snow", "slope_down": "ice", "slope_slip": "slip", "fall_fwd": "slip", "fall_back": "faint",
 		"slide_fwd": "prone", "slide_back": "down", "getup_fwd": "getup", "getup_back": "getup",
-		"hop_down": "jump", "ledge_down": "jump", "ladder_on": "ladder", "ladder_top": "ladder", "ladder_rope": "ladder", "ladder": "idle", "wave": "idle", "point": "idle", "look_around": "idle", "sit": "idle",
+		"hop_down": "jump", "ledge_down": "jump", "ladder_on": "ladder", "ladder_top": "ladder", "ladder_side": "ladder", "sit_down": "kneel", "seated": "kneel", "ladder_rope": "ladder", "ladder": "idle", "wave": "idle", "point": "idle", "look_around": "idle", "sit": "idle",
 		"talk": "idle", "pickup": "idle", "drink": "idle", "med": "idle", "work": "kneel", "rest": "kneel", "carry": "walk", "carry_idle": "idle", "teeter": "idle"}
 ## which moves each rig has art for today (both ways: a move in one list is wanted in the others)
 const RIGS := {

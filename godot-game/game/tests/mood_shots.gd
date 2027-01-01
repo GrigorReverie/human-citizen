@@ -20,13 +20,18 @@ func _process(_d) -> bool:
 	if f > 60 and f < 150:
 		main._stick_id = 99
 		main._stick = Vector2(0.8, -0.1)
+	if f == 5 and main.mood != null and o.has("ice"):
+		main.mood.frost = float(o["ice"])
 	if f == 180:
 		for c in root.find_children("*", "CanvasLayer", true, false):
 			c.visible = c.get_script() == null or not String(c.get_script().resource_path).contains("hud")
 		if main.get("hud") != null and main.hud is CanvasItem:
 			main.hud.visible = false
+	if f == 215 and o.has("two"):                                  # a second look half a second on, to see what moves
+		root.get_texture().get_image().save_png(o["two"])
+	if f == (215 if o.has("two") else 200):
+		quit()
 	if f == 200:
 		root.get_texture().get_image().save_png(o["out"])
-		print("SHOT ", o.get("land", ""), " ", o.get("go", ""), " ", main.captain.global_position)
-		quit()
+		print("SHOT ", o.get("land", ""), " frost ", main.mood.frost if main.mood else 0, " heat ", main.mood.heat if main.mood else 0, " ", o.get("go", ""), " ", main.captain.global_position)
 	return false

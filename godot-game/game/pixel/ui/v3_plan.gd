@@ -313,11 +313,12 @@ func _layout() -> void:
 	var vs := vsize()
 	var pt := V3Style.unit
 	var top := _top()
-	_add("live", Rect2(pt * 12, top, pt * 72, pt * 44), "LIVE")
+	var sd: float = main.hud.side
+	_add("live", Rect2(sd + pt * 12, top, pt * 72, pt * 44), "LIVE")
 	if preview != null:
-		_add("edit", Rect2(vs.x - pt * 84, top, pt * 72, pt * 44), "EDIT")
+		_add("edit", Rect2(vs.x - sd - pt * 84, top, pt * 72, pt * 44), "EDIT")
 	else:
-		var ux := vs.x - pt * 12
+		var ux := vs.x - sd - pt * 12
 		if run.can_undo():
 			_add("undo", Rect2(ux - pt * 72, top, pt * 72, pt * 44), "UNDO")
 			ux -= pt * 78
@@ -325,10 +326,10 @@ func _layout() -> void:
 			_add("over", Rect2(ux - pt * 104, top, pt * 104, pt * 44), "START OVER")
 	var bot: float = vs.y - main.hud.safe_bottom
 	var big := pt * 37
-	var gc := Vector2(vs.x - pt * 12 - big, bot - big)
+	var gc := Vector2(vs.x - sd - pt * 12 - big, bot - big)
 	_add("big", Rect2(gc - Vector2(big, big), Vector2(big, big) * 2.0), _big_label(), true)
 	var y: float = gc.y
-	var x := pt * 12
+	var x := sd + pt * 12
 	var used := run.used()
 	# faces: ALL and one each, in what the big button leaves of the width (sideways: right of the phases)
 	var up := run.people()

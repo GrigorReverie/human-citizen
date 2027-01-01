@@ -230,7 +230,7 @@ func sheet() -> Rect2:
 	var k := ease(open_t, -2.2)
 	if vs.x > vs.y * 1.1:
 		var w := vs.x * 0.5
-		return Rect2(Vector2(vs.x - (w + m) * k, m + hud.safe_top), Vector2(w, vs.y - m * 2 - hud.safe_top))
+		return Rect2(Vector2(vs.x - (w + m + hud.side) * k, m + hud.safe_top), Vector2(w, vs.y - m * 2 - hud.safe_top))
 	var h := vs.y * (0.74 if tab == "kit" else 0.54)       # KIT holds two fields: a taller sheet
 	return Rect2(Vector2(m, vs.y - (h + hud.safe_bottom) * k), Vector2(vs.x - m * 2, h))
 
@@ -2138,6 +2138,8 @@ func _draw_you(c: Control) -> void:
 		rows.append({"id": "w_test", "label": "Testing", "value": "On" if pl.testing.on else "Off", "icon": "wrench"})
 		if pl.save.has_copy():
 			rows.append({"id": "w_back", "label": "Tap again to go back" if pl.testing.asks("back") else "Back to my game", "value": pl.testing.kept_line(), "icon": "back"})
+	if AppBuild.on():
+		rows.append({"id": "t_health", "label": "How the app runs", "icon": "bolt"})
 	for it in rows:
 		_list_row(c, Rect2(Vector2(b.position.x, y), Vector2(b.size.x, V3Style.pt(36))), it.get("icon", "more"), it["label"], it.get("value", ""), it.get("id", ""))
 		y += V3Style.pt(41)

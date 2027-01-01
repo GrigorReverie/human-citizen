@@ -1,0 +1,132 @@
+# Version 3 as an iPhone app. A push that changes godot-game/app/release.txt builds it, starts it on a simulated iPhone and,
+# once the three APPLE_ secrets and the app's entry exist, sends it to TestFlight (internal testing only).
+# This repository is public: nothing private may reach the log or the release.
+name: iPhone app
+
+on:
+  push:
+    branches: [claude/project-thread-t4r0tt, claude/project-thread-wrwg6j]
+    paths: ['godot-game/app/release.txt', '.github/workflows/iphone-app.yml']
+
+concurrency:
+  group: iphone-app
+
+env:
+  GODOT_VER: 4.7.1
+  GODOT_TAG: 4.7.1-stable
+
+permissions:
+  contents: write
+
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$x" ] || x=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$x" && xcodebuild -version
+
+      - name: Godot
+        run: |
+          set -e
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/$GODOT_TAG
+          curl -sSfL -o godot.zip $base/Godot_v${GODOT_TAG}_macos.universal.zip &
+          curl -sSfL -o tpl.tpz $base/Godot_v${GODOT_TAG}_export_templates.tpz &
+          wait
+          unzip -q godot.zip
+          unzip -q tpl.tpz 'templates/ios.zip' 'templates/version.txt'
+          dest="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VER}.stable"
+          mkdir -p "$dest" && mv templates/* "$dest/"
+          echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> $GITHUB_ENV
+
+      - name: Game into an Xcode project
+        working-directory: godot-game/game
+        env:
+          REPORT_FORM: ${{ secrets.REPORT_FORM }}
+        run: |
+          set -e
+          python3 ../app/form.py pixel/report_to.txt
+          # (the working name on the phone; the game's own name is not settled)
+          sed -i '' 's|^config/name=.*|config/name="Halden Flats"|; s|^config/description=.*|config/description=""|' project.godot
+          sed -i '' "s|^application/version=.*|application/version=\"$GITHUB_RUN_NUMBER\"|" export_presets.cfg
+          printf 'app %s %s\n' "$(date -u '+%m-%d %H:%MZ')" "${GITHUB_SHA:0:7}" > pixel/build.txt
+          "$GODOT" --headless --import > "$RUNNER_TEMP/import.log" 2>&1 || true
+          mkdir -p ../app/build "$RUNNER_TEMP/packs"
+          "$GODOT" --headless --export-release "iPhone" ../app/build/HaldenFlats.ipa 2>&1 | tail -30
+          ls -la ../app/build
+          "$GODOT" --headless --path . -s res://tools/pack_outfits.gd -- out="$RUNNER_TEMP/packs" | grep -c PACKED
+          python3 ../app/check_pack.py ../app/build/HaldenFlats.pck "$RUNNER_TEMP/packs"
+
+      - name: Build
+        working-directory: godot-game/app/build
+        run: |
+          set -eo pipefail
+          xcodebuild -project HaldenFlats.xcodeproj -scheme HaldenFlats -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" | tail -15
+          p=$(ls -d "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app)
+          du -sh "$p"
+          for k in CFBundleDisplayName CFBundleName CFBundleIdentifier CFBundleShortVersionString CFBundleVersion ITSAppUsesNonExemptEncryption UISupportedInterfaceOrientations; do
+            echo "$k: $(/usr/libexec/PlistBuddy -c "Print :$k" "$p/Info.plist" 2>&1 | tr '\n' ' ')"; done
+
+      - name: Start it on a simulated iPhone
+        id: sim
+        continue-on-error: true
+        timeout-minutes: 25
+        working-directory: godot-game/app/build
+        run: bash ../simulate.sh
+
+      - name: Pictures of the simulated iPhone
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find "$RUNNER_TEMP/sim" -type f -empty -delete          # (an empty log can't be uploaded)
+          ls "$RUNNER_TEMP"/sim/* >/dev/null 2>&1 || exit 0
+          gh release view iphone-app >/dev/null 2>&1 || gh release create iphone-app --prerelease --target "$GITHUB_SHA" \
+            --title "iPhone app checks" --notes "Pictures from the simulated iPhone, newest build."
+          gh release upload iphone-app "$RUNNER_TEMP"/sim/* --clobber
+
+      - name: Apple, ready?
+        id: apple
+        env: &apple
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_KEY: ${{ secrets.APPLE_KEY }}
+        run: |
+          for n in APPLE_ISSUER_ID APPLE_KEY_ID APPLE_KEY; do
+            [ -n "${!n}" ] || { echo "$n is not saved yet: nothing is sent"; echo "ready=false" >> $GITHUB_OUTPUT; exit 0; }; done
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install 'pyjwt[crypto]==2.10.1'
+          "$RUNNER_TEMP/v/bin/python" godot-game/app/apple.py prepare
+
+      - name: Sign and send to TestFlight
+        if: steps.apple.outputs.ready == 'true'
+        env: *apple
+        run: |
+          set -eo pipefail
+          umask 077
+          k="$RUNNER_TEMP/key.p8"; trap 'rm -f "$k"' EXIT
+          "$RUNNER_TEMP/v/bin/python" godot-game/app/apple.py key "$k"
+          cat > "$RUNNER_TEMP/opt.plist" <<P
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>upload</string>
+          <key>signingStyle</key><string>automatic</string>
+          <key>teamID</key><string>${{ steps.apple.outputs.team }}</string>
+          <key>testFlightInternalTestingOnly</key><true/>
+          <key>manageAppVersionAndBuildNumber</key><false/>
+          <key>uploadSymbols</key><false/>
+          </dict></plist>
+          P
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/opt.plist" \
+            -exportPath "$RUNNER_TEMP/out" -allowProvisioningUpdates -authenticationKeyPath "$k" \
+            -authenticationKeyID "$APPLE_KEY_ID" -authenticationKeyIssuerID "$APPLE_ISSUER_ID" 2>&1 | tail -30
+          "$RUNNER_TEMP/v/bin/python" godot-game/app/apple.py testers

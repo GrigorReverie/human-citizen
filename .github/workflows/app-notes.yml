@@ -1,0 +1,39 @@
+# Fetches the notes sent from the iPhone app (TestFlight screenshots with words, crash logs). A push that changes
+# godot-game/app/notes.txt runs it. This repository is public, so they leave here only locked: the key that opens
+# them (app/notes-lock.pem is its public half) is kept with the project's own files, never here.
+name: App notes
+
+on:
+  push:
+    branches: [claude/project-thread-t4r0tt, claude/project-thread-wrwg6j]
+    paths: ['godot-game/app/notes.txt']
+
+permissions:
+  contents: read
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and lock
+        id: get
+        env:
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_KEY: ${{ secrets.APPLE_KEY }}
+        run: |
+          for n in APPLE_ISSUER_ID APPLE_KEY_ID APPLE_KEY; do
+            [ -n "${!n}" ] || { echo "$n is not saved yet: nothing to fetch"; exit 0; }; done
+          set -eo pipefail
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" -q install 'pyjwt[crypto]==2.10.1'
+          "$RUNNER_TEMP/v/bin/python" godot-game/app/apple.py notes "$RUNNER_TEMP/n"
+          tar -C "$RUNNER_TEMP/n" -cz . | openssl smime -encrypt -binary -aes256 -outform DER -out "$RUNNER_TEMP/notes.locked" godot-game/app/notes-lock.pem
+          echo "got=1" >> $GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        if: steps.get.outputs.got == '1'
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes.locked
+          retention-days: 1
