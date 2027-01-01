@@ -182,7 +182,7 @@ vec3 sand_detail(vec3 sand, vec2 xz, float b1, float b2, float detail, vec2 sr, 
 	sand = mix(sand, sand * vec3(0.90, 0.89, 0.88) + vec3(0.0, 0.004, 0.01), crust * 0.75 * detail);
 	if (px_rich.x > 0.5) {
 		// not one orange: broad tongues of pale blown sand over redder ground, long streaks the wind has combed out
-		vec2 wl = vec2(dot(wq, vec2(0.93, -0.36)), dot(wq, vec2(0.36, 0.93)));
+		vec2 wl = vec2(dot(xz, vec2(0.93, -0.36)), dot(xz, vec2(0.36, 0.93)));          // (not wq: turned, its step every 512 m showed as a straight line)
 		float ton = px_noise(wl / vec2(19.0, 6.5) + vec2(b2 * 1.5, 11.0)) * 0.62 + px_noise(wl / vec2(6.0, 1.7) + 23.0) * 0.38;
 		sand = mix(sand, sand * vec3(0.90, 0.80, 0.72), (1.0 - smoothstep(0.30, 0.50, ton)) * 0.75);
 		sand = mix(sand, sand * vec3(1.02, 1.09, 1.20), smoothstep(0.52, 0.72, ton) * 0.85);

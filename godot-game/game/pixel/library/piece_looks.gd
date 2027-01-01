@@ -13,7 +13,7 @@ extends RefCounted
 
 ## a little faded, as paint gets in the desert
 const PAINTS := {
-	"green": Color(0.37, 0.50, 0.33), "yellow": Color(0.74, 0.57, 0.27), "blue": Color(0.30, 0.42, 0.51),
+	"green": Color(0.37, 0.50, 0.33), "yellow": Color(0.74, 0.57, 0.27), "blue": Color(0.27, 0.43, 0.56),
 	"red": Color(0.66, 0.30, 0.21), "cream": Color(0.80, 0.73, 0.58), "teal": Color(0.28, 0.50, 0.47), "white": Color(0.82, 0.81, 0.76),
 }
 

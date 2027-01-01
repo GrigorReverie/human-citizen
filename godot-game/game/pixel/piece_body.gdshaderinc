@@ -145,7 +145,7 @@ vec3 px_paint(vec3 c, vec3 paint, float h) {
 	float sat = (mx - min(c.r, min(c.g, c.b))) / max(mx, 0.004);
 	float l = dot(c, vec3(0.3, 0.59, 0.11));
 	float k = (1.0 - smoothstep(0.26, 0.38, sat)) * smoothstep(0.30, 0.42, h) * (1.0 - smoothstep(0.76, 0.84, l));
-	return mix(c, min(paint * (0.36 + l * 1.10), vec3(1.0)), k * 0.94);
+	return mix(c, min(paint * (0.36 + min(l, 0.62) * 1.10), vec3(1.0)), k * 0.94);
 }
 
 // what sun, sand and damp do to it: paint gone pale in patches, rust that starts somewhere and runs straight down, sand blown
