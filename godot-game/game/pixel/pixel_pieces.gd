@@ -551,6 +551,12 @@ func making_room() -> bool:
 var _stream_t := 0.0
 var lead := 160.0                    # m past the reach where a set of pictures is fetched (valley_main)
 
+## behind a dark screen (a jump): what stands at the new place is fetched now, all at once, not a set a quarter second
+func hurry() -> void:
+	_held_back.clear()
+	_stream_t = 1.0
+
+
 func stream(focus: Vector2, reach: float, dt: float) -> void:
 	_stream_t += dt
 	if _stream_t < 0.25:
@@ -589,11 +595,13 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		for c in chunks[k].get_children():
 			if c is MultiMeshInstance3D and c.has_meta("real_atlas") and not String(c.get_meta("atlas")).contains("|"):
 				var a: String = c.get_meta("real_atlas")
-				if close_r > 0.0 and not _any_near(c.get_meta("spots"), focus, close_r + float(close_more.get(a, 0.0))):
+				# (01-01: a chunk that is never split counted as near wherever he went: one crate out of the town's pictures in
+				# Lowhollow kept all of them, 30 MB with the desert's, in the phone on the far side of the planet)
+				if not _any_near(c.get_meta("spots"), focus, close_r + float(close_more.get(a, 0.0)) if close_r > 0.0 else maxf(reach + lead + 90.0, 600.0)):
 					if c.visible:
 						c.visible = false
 						c.set_meta("far_off", true)
-					if _atlas_on.get(a, false):
+					if close_r > 0.0 and _atlas_on.get(a, false):
 						let_go[a] = true
 					continue
 				near_atlas[a] = true

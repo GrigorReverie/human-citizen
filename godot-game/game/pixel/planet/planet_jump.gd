@@ -151,6 +151,7 @@ func _go(at: Vector2) -> void:
 	var t0 := Time.get_ticks_msec()
 	var i0 := 0
 	while i0 < 90 or not _grown() and Time.get_ticks_msec() - t0 < WAIT_MS:
+		main.pieces.hurry()
 		await get_tree().process_frame
 		i0 += 1
 		if i0 > 6 and main.dressed() and _grown():

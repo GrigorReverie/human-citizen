@@ -108,7 +108,7 @@ func _over() -> void:
 	for p in got:
 		l.append("%s %s" % [p, "/".join(got[p].map(func(v): return str(v)))])
 	print("SPEED CHECK ", ", ".join(l))
-	BugReports.tell("speed check", "%s: %s" % [str(Vector2i(main.where().x, main.where().z)), ", ".join(l)], {"parts": got, "low": str(main.pixel.low_size())})
+	BugReports.tell("speed check", "%s: %s" % [str(Vector2i(main.where().x, main.where().z)), ", ".join(l)], {"parts": got, "low": str(main.pixel.low_size()), "memory": MemTally.take(get_tree().root)})
 	var ms: float = (float(got["all"][0]) + float(got["all2"][0])) * 0.5
 	set_process(false)
 	queue_free()

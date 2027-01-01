@@ -318,6 +318,45 @@ vec3 land_floor(vec3 c, vec2 wq, vec2 sv, vec4 feel, vec2 gro, vec3 own, float b
 	return c;
 }
 
+// The tall grass hides the ground it stands on (01-01, Grigor's Grassland: 14 pictures a second). Painting that ground in
+// full took a third of the ground's time out there, so it isn't: only where the tufts stand close and high (thick in
+// grass.gdshader over 0.3), nothing has trodden them down, they are not kept clear there, and no lamp shines in.
+uniform float tuft_on = 0.0;         // 1: the long grass is drawn at its full height, all over the picture (LongGrass.follow)
+uniform vec4 clear_at[4];            // where it is kept clear (as grass.gdshader has it)
+bool tuft_hides(vec2 xz, vec4 feel, vec2 gro, float over, vec2 wob, vec4 k) {
+	if (feel.x < 0.3 || over > -0.6 || k.g > 0.01) {
+		return false;
+	}
+	float tall = land_long(feel.x, gro);
+	if (tall < 0.62 || land_mud(feel.y, over, gro.y) > 0.01 || land_snow_w(xz, wob) > 0.02) {
+		return false;
+	}
+	for (int i = 0; i < 4; i++) {
+		if (clear_at[i].z > 0.0 && distance(xz, clear_at[i].xy) < clear_at[i].z + 2.5) {
+			return false;
+		}
+	}
+	for (int i = 0; i < 16; i++) {
+		if (i >= glow_n) break;
+		if (distance(xz, glow_p[i].xz) < glow_p[i].w) {
+			return false;
+		}
+	}
+	return lamp_on.x < 0.5 && trail_trample(xz) < 0.02;
+}
+vec3 tuft_foot(vec2 xz, vec2 wob, vec2 nz) {
+	float lush = px_noise(nz / 7.0 + 11.0);
+	float vis = 1.0;
+	vec2 muv = (xz - hf_mask_rect.xy) / hf_mask_rect.z;
+	if (hf_mask_on.x > 0.5 && muv.x > 0.002 && muv.y > 0.002 && muv.x < 0.998 && muv.y < 0.998) {
+		vis = textureLod(hf_mask, muv, 0.0).r;
+	}
+	vis *= cloud_shade(xz);
+	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, 0.92) * 0.54;
+	return land_paint_w(xz, wob).rgb * mix(vec3(0.76, 0.76, 0.60), vec3(0.55, 0.66, 0.46), lush) * 0.45
+			* (sun_color.rgb + amb) * mix(vec3(0.40, 0.44, 0.66), vec3(1.0), vis);
+}
+
 void fragment() {
 	vec2 xz = wpos.xz;
 	if (xz.x > hole.x && xz.x < hole.z && xz.y > hole.y && xz.y < hole.w) {
@@ -332,6 +371,8 @@ void fragment() {
 		o *= heat.x * smoothstep(0.05, 0.40, length(to) / heat.w);
 		xz += rx * floor(o + 0.5) * heat.y;                     // whole art pixels, like everything else
 	}
+	float px_m = length(dFdx(xz));       // metres in one pixel, and how far the land climbs in it (asked out here: not every
+	float px_y = fwidth(wpos.y);         // phone knows inside a branch)
 	vec4 k;
 	vec3 n;
 	float over;                          // out on the planet: metres of water here, under 0 how far above it
@@ -368,6 +409,11 @@ void fragment() {
 	if (liq > 0.5 && over > 0.0) {
 		k.g = 0.0;                       // (none of the water's looks)
 	}
+	vec3 o;
+	if (tuft_on > 0.5 && plw > 0.99 && ink.w < 0.01 && length(shp.xy) < 0.35 && tuft_hides(xz, feel, gro, over, wob, k)) {
+		// under the tall grass only slivers of the ground show between the roots: the dark foot of the tufts, in their light
+		o = tuft_foot(xz, wob, nz);
+	} else {
 	// world-pinned stipple at 0.25 m and 1 m (pixel art speckle), soft blotches at 9 m and 40 m
 	vec2 q = floor(nz * 4.0);
 	float s1 = px_hash(q);
@@ -416,7 +462,7 @@ void fragment() {
 	float sq = max(abs(xz.x), abs(xz.y));
 	sand_w *= step(31.4, sq);
 	if (sand_v2 > 0.5 && detail > 0.0 && sand_w > 0.004) {
-		sand = sand_detail(sand, nz, b1, b2, detail, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz), max(length(dFdx(xz)), 0.01), s_grav, s_crust);
+		sand = sand_detail(sand, nz, b1, b2, detail, normalize(INV_VIEW_MATRIX[0].xz), -normalize(INV_VIEW_MATRIX[2].xz), max(px_m, 0.01), s_grav, s_crust);
 	}
 	// far country has its own ground: white salt, red canyon sand (land.gdshaderinc)
 	float tint = land_tint_w(xz, wob);
@@ -446,7 +492,7 @@ void fragment() {
 			vec3 crust = mix(vec3(0.70, 0.73, 0.77), vec3(0.755, 0.775, 0.80), one);
 			crust = mix(crust, vec3(0.64, 0.60, 0.62), step(0.88, one) * 0.45);      // a damp one
 			crust *= 0.97 + 0.05 * s1 * detail;
-			float pxw = max(length(dFdx(xz)), 0.02) / 3.1;
+			float pxw = max(px_m, 0.02) / 3.1;
 			float line = 1.0 - smoothstep(0.05, 0.05 + max(0.05, pxw), gap);
 			float shade = (1.0 - smoothstep(0.12, 0.24, gap)) * (1.0 - line);
 			float fine = 1.0 - smoothstep(0.07, 0.20, pxw);      // from high up the lines melt into the white
@@ -488,7 +534,7 @@ void fragment() {
 	// The wide land's gentle slopes get broad, broken beds instead of a line every 3 m)
 	float band_h = mix(3.2, 11.0, land_wide(xz));
 	float band = step(0.5, fract(wpos.y / band_h + b1 * mix(0.4, 0.8, land_wide(xz))));
-	band = mix(band, 0.5, smoothstep(0.12, 0.3, fwidth(wpos.y) / band_h));
+	band = mix(band, 0.5, smoothstep(0.12, 0.3, px_y / band_h));
 	vec3 rockc = mix(vec3(0.66, 0.43, 0.31), vec3(0.78, 0.56, 0.39), band);
 	rockc *= 0.92 + 0.14 * s2;
 	rockc = mix(rockc, rockc * vec3(0.92, 0.70, 0.60), max(-tint, 0.0));
@@ -517,10 +563,10 @@ void fragment() {
 			rockc = mix(rockc, cc * mix(0.80, 1.16, gr_hash(floor(vec2(ru, (wpos.y + sink) * 1.2) / 0.30))), st);
 			rk = max(k.b * 0.3, st);
 		} else if (ink.w > 0.5 && ikd > 7.5 && ikd < 13.5) {
-			rockc = mix(rockc, sp_own_rock(ikd, rc, ink1.rgb, ink2.rgb, nz, ru, wpos.y + sink, max(length(dFdx(xz)), 0.01)), smoothstep(0.45, 0.75, up));
+			rockc = mix(rockc, sp_own_rock(ikd, rc, ink1.rgb, ink2.rgb, nz, ru, wpos.y + sink, max(px_m, 0.01)), smoothstep(0.45, 0.75, up));
 			rk = max(rk, smoothstep(0.45, 0.75, up));
 		} else {
-			rockc = mix(rockc, sp_cliff(rc, nz, ru, wpos.y + sink, smoothstep(0.7, 1.6, up), max(length(dFdx(xz)), 0.01), 1.0), st);
+			rockc = mix(rockc, sp_cliff(rc, nz, ru, wpos.y + sink, smoothstep(0.7, 1.6, up), max(px_m, 0.01), 1.0), st);
 		}
 		// loose stones on what is too steep for soil and not steep enough for rock
 		float scree = smoothstep(0.38, 0.62, up) * (1.0 - st) * (1.0 - sandy);
@@ -540,7 +586,7 @@ void fragment() {
 	c = mix(c, moss, green);
 	if (plw > 0.0 && detail > 0.0 && k.g < 0.02 && (feel.w > 0.05 || feel.z > 0.05)) {
 		vec2 wq = nz - floor(nz / 512.0) * 512.0;
-		c = land_floor(c, wq, vec2(dot(wq, normalize(INV_VIEW_MATRIX[0].xz)), dot(wq, -normalize(INV_VIEW_MATRIX[2].xz))), feel, gro, paint.rgb, b1, b2, rk, detail, max(length(dFdx(xz)), 0.01));
+		c = land_floor(c, wq, vec2(dot(wq, normalize(INV_VIEW_MATRIX[0].xz)), dot(wq, -normalize(INV_VIEW_MATRIX[2].xz))), feel, gro, paint.rgb, b1, b2, rk, detail, max(px_m, 0.01));
 	}
 	// the clearing (Grigor 12-22 NOTE: "the grass seems repetitive and not really showing grass details"): a meadow
 	// drawn the way pixel artists draw grass, in screen columns one art pixel wide: blades as short upright strokes,
@@ -642,7 +688,7 @@ void fragment() {
 		}
 	}
 	float way_rim = 0.0;
-	float way_px = length(dFdx(xz));    // metres in one pixel (asked out here: not every phone knows inside a branch)
+	float way_px = px_m;
 	if (road_n > 0) {
 		// a road nobody built: packed by wheels, two ruts that wander, a paler strip left between them
 		float rd = 1e6;                 // metres from its edge
@@ -748,7 +794,7 @@ void fragment() {
 		if (liq > 1.5 && liq < 2.5) {
 			c = sp_spring(ink.x, ink.y, ink1.rgb, ink2.rgb, nz, c);
 		} else if (liq > 2.5 && liq < 6.5 && ink.x > 0.0) {
-			c = sp_pool(liq, ink.x, ink.y, nz - floor(nz / 512.0) * 512.0, ink1.rgb, TIME * time_k, max(length(dFdx(xz)), 0.01), pool_sky);
+			c = sp_pool(liq, ink.x, ink.y, nz - floor(nz / 512.0) * 512.0, ink1.rgb, TIME * time_k, max(px_m, 0.01), pool_sky);
 		} else if (sm_ > 0.02) {
 			float gr = gr_hash(floor(vec2(dot(nz - floor(nz / 512.0) * 512.0, normalize(INV_VIEW_MATRIX[0].xz)), dot(nz - floor(nz / 512.0) * 512.0, -normalize(INV_VIEW_MATRIX[2].xz))) / vec2(0.16, 0.20)));
 			float two = px_noise(nz / 13.0 + 3.0) * 0.6 + b1 * 0.4;
@@ -814,7 +860,7 @@ void fragment() {
 	}
 	if (sn > 0.01) {
 		vec2 rise = -n.xz / max(n.y, 0.05);
-		snk = snow_ground(xz, nz, sn, vec3(plw >= 1.0 && over > 0.0 ? PL_SEA : wpos.y + sink, rise), rk, normalize(INV_VIEW_MATRIX[2].xyz), detail, max(length(dFdx(xz)), 0.01), base, n, pit, glint);
+		snk = snow_ground(xz, nz, sn, vec3(plw >= 1.0 && over > 0.0 ? PL_SEA : wpos.y + sink, rise), rk, normalize(INV_VIEW_MATRIX[2].xyz), detail, max(px_m, 0.01), base, n, pit, glint);
 	}
 	// tracks (tyres, boots): pressed sand reads darker and a little cooler; faint on rock, gone in water
 	float in_water = smoothstep(0.02, 0.2, k.g);
@@ -960,7 +1006,7 @@ void fragment() {
 	float low_fill = 0.5 * (1.0 - smoothstep(0.12, 0.5, sun_dir.y));
 	vis = mix(vis, 1.0, low_fill);
 	// 12-29 speed: under deep water the creek's own colour covers the bed fully, so the bed's light is not worked out
-	vec3 o = vec3(0.0);
+	o = vec3(0.0);
 	if (k.g * 2.0 < 0.16) {
 	float cao = px_contact_ao(lp);
 	if (plw > 0.5) {
@@ -1000,7 +1046,7 @@ void fragment() {
 		if (flood > 0.0) {
 			float dn = length(shp.xy);      // (it runs the way its own surface leans)
 			vec2 v = ink.w > 0.5 ? -shp.xy / max(dn, 0.02) * min(dn * 7.0, 2.0) : vec2(riv.w, -riv.z) * 0.9 * (1.0 - smoothstep(0.3, 1.0, abs(riv.x) / max(riv.y, 0.1)));
-			vec4 lv = sp_lava(nz, v, smoothstep(0.1, 1.1, flood), TIME * time_k, max(length(dFdx(xz)), 0.01));
+			vec4 lv = sp_lava(nz, v, smoothstep(0.1, 1.1, flood), TIME * time_k, max(px_m, 0.01));
 			o = mix(o, lv.rgb, smoothstep(0.0, 0.10, flood));
 		} else {
 			o += (base * 0.9 + 0.05) * vec3(1.0, 0.34, 0.08) * (exp(-far_off / 2.6) * (1.25 - 0.55 * max(sun_dir.y, 0.0))
@@ -1049,7 +1095,7 @@ void fragment() {
 				vec2 rx = normalize(INV_VIEW_MATRIX[0].xz);
 				float su = dot(sq, rx);
 				float sy = wpos.y + sink;
-				float far_k = pow(2.0, max(ceil(log2(max(length(dFdx(xz)), 0.01) / 0.26)), 0.0));      // (coarser from high up, never a grey noise)
+				float far_k = pow(2.0, max(ceil(log2(max(px_m, 0.01) / 0.26)), 0.0));      // (coarser from high up, never a grey noise)
 				float strand = px_noise(vec2(su * 2.6 / far_k, (sy + t * 7.5) * 0.22 / sqrt(far_k))) * 0.55 + px_noise(vec2(su * 6.5 / far_k, (sy + t * 9.0) * 0.5 / sqrt(far_k))) * 0.45;
 				float boil = sp_drift(sq / (1.1 * far_k), vec2(0.9, -1.2) / far_k, t, 1.6) * 0.7 + 0.3 * px_noise(sq / (5.0 * far_k) + t * 0.15);
 				white = max(fall * smoothstep(0.40, 0.66, strand), max(step(0.62 - foam * 0.55, boil), 0.62 * smoothstep(0.35, 0.7, foam)) * min(foam * 1.6, 1.0));
@@ -1299,10 +1345,11 @@ void fragment() {
 	lk *= smoothstep(0.0004, 0.004, slope);
 	if (lk > 0.0 && sq > 36.0) {
 		float y = wpos.y + sink;
-		float fw = fwidth(y) * 1.2 + 0.01;
+		float fw = px_y * 1.2 + 0.01;
 		float l10 = 1.0 - smoothstep(0.0, fw, abs(fract(y / 10.0 + 0.5) - 0.5) * 10.0);
 		float l50 = 1.0 - smoothstep(0.0, fw * 1.4, abs(fract(y / 50.0 + 0.5) - 0.5) * 50.0);
 		o *= 1.0 - (l10 * 0.10 + l50 * 0.12) * lk;
+	}
 	}
 	o *= 1.0 - 0.985 * wi_t.y;              // in the cave: the valley outside goes dark
 	o *= 1.0 - 0.9 * clamp(wi_t.w - 1.0, 0.0, 1.0);
