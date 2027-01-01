@@ -10,7 +10,7 @@ What differs between the two, and what is done about it:
   space as before and no program needs a change. Colours marked source_color would be converted twice: the mark goes.
 - It keeps half the brightness in its picture, so what multiplies the picture (blend_mul) has to be doubled.
 - OpenGL loses a little of very dark colours. The table does the same to the whole picture; what is added to the picture
-  (blend_add) has to lose it beforehand, or every faint glow and haze comes out brighter.
+  (blend_add, blend_premul_alpha) has to lose it beforehand, or every faint glow and haze comes out brighter.
 - Depth runs 1 (near) .. 0 (far) instead of -1 .. 1: a pass over the whole picture lies at 0.5 instead of 0.
 - Plain materials' colours go through MetalLook.col().
 In the game itself, behind a check: the height pictures (height_field.gd, ship_shadow.gd, *_height.gdshader), DEPTH_K in
@@ -32,7 +32,7 @@ def both(s, name, gl, metal):
 LIN = "((c) * ((c) * ((c) * 0.305306011 + 0.682171111) + 0.012522878))"
 ADD = "max(1.055 * pow(%s, vec3(0.416666667)) - 0.055, vec3(0.0))" % LIN
 
-n = {"programs": 0, "blend_mul": 0, "blend_add": 0, "whole picture": 0, "plain colours": 0}
+n = {"programs": 0, "blend_mul": 0, "blend_add": 0, "blend_premul_alpha": 0, "whole picture": 0, "plain colours": 0}
 for p in glob.glob("**/*.gdshader", recursive=True) + glob.glob("**/*.gdshaderinc", recursive=True):
     s = o = open(p, encoding="utf-8").read()
     if "shader_type canvas_item" in s:
@@ -44,7 +44,7 @@ for p in glob.glob("**/*.gdshader", recursive=True) + glob.glob("**/*.gdshaderin
     if w:
         n["whole picture"] += 1
         s = both(s, "FULL_Z", "0.0", "0.5")
-    for mode, name, gl, metal in [("blend_mul", "MUL_K", "(c)", "((c) * 2.0)"), ("blend_add", "ADD_K", "(c)", ADD)]:
+    for mode, name, gl, metal in [("blend_mul", "MUL_K", "(c)", "((c) * 2.0)"), ("blend_add", "ADD_K", "(c)", ADD), ("blend_premul_alpha", "ADD_K", "(c)", ADD)]:
         if re.search(r"render_mode[^;]*\b%s\b" % mode, s):
             n[mode] += 1
             f = s.index("void fragment()")
