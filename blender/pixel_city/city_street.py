@@ -25,6 +25,7 @@ import brask as BR  # noqa: E402
 import ship_decks as D  # noqa: E402
 import city_house as H  # noqa: E402
 import city_alley as A  # noqa: E402
+import city_alley_more as A2  # noqa: E402,F401
 
 MPP, RANGE = float(os.environ.get("CITY_MPP", "0.06")), 24.0      # 0.02 = the close view (city_fine.py)
 GRIME = dict(rust=-1.0, dust=.5, streak=.85, fade=.55, seed=3, splash=.8, fade_rgb=(0.66, 0.54, 0.42), streak_rgb=(0.24, 0.17, 0.14), dust_rgb=(0.58, 0.43, 0.31), rust_rgb=(0.42, 0.25, 0.16), bare_rgb=(0.52, 0.36, 0.26))
@@ -103,6 +104,9 @@ def k_floor(lv):
     return b, None, H.TOP
 
 
+# walls on an alley (Grigor 12-31, more back alleys): no shop fronts or awnings in the way of what leans there
+for _n, _f in {"low": "W", "slim": "W", "back1": "SW", "back2": "SW", "back3": "SW", "south1": "SW", "south2": "SW", "south3": "SW"}.items():
+    BLOCKS[_n]["plain"] = _f
 KINDS = {n: (lambda n=n: k_block(n)) for n in BLOCKS}
 
 

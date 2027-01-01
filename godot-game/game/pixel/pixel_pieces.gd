@@ -491,6 +491,16 @@ func art_here(atlas: String) -> bool:
 	return not a.has("pack") or OutfitPack.fetch(a["pack"], a["col"])
 
 
+## a copy of an atlas's material that a few cards draw with: its pictures come and go with the atlas's own (12-31: the
+## rockfall in the cave held the town's pictures, 14 MB, wherever he was)
+var _twins := {}                    # atlas -> [ShaderMaterial, ...]
+
+func twin(a: String) -> ShaderMaterial:
+	var m := (mats[a] as ShaderMaterial).duplicate() as ShaderMaterial
+	_twins[a] = _twins.get(a, []) + [m]
+	return m
+
+
 func _need(a: String) -> void:
 	_atlas_idle[a] = 0.0
 	if _atlas_on.get(a, false) or not mats.has(a) or not lib["atlases"].has(a):
@@ -498,6 +508,9 @@ func _need(a: String) -> void:
 	var m: ShaderMaterial = mats[a]
 	m.set_shader_parameter("col", load(lib["atlases"][a]["col"]))
 	m.set_shader_parameter("nh", load(lib["atlases"][a]["nh"]))
+	for t in _twins.get(a, []):
+		t.set_shader_parameter("col", m.get_shader_parameter("col"))
+		t.set_shader_parameter("nh", m.get_shader_parameter("nh"))
 	_atlas_on[a] = true
 
 
@@ -582,10 +595,11 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 		if not _atlas_on[a] or near_atlas.has(a):
 			continue
 		_atlas_idle[a] = float(_atlas_idle.get(a, 0.0)) + dt
-		if _atlas_idle[a] > (120.0 if AppBuild.on() else 2.0 if away.has(a) else 0.5 if close_r > 0.0 else 8.0):
+		if _atlas_idle[a] > (120.0 if AppBuild.on() else (0.8 if street else 2.0) if away.has(a) else 0.5 if close_r > 0.0 else 8.0):
 			var m: ShaderMaterial = mats[a]
-			m.set_shader_parameter("col", null)
-			m.set_shader_parameter("nh", null)
+			for t in [m] + _twins.get(a, []):
+				t.set_shader_parameter("col", null)
+				t.set_shader_parameter("nh", null)
 			_atlas_on[a] = false
 
 

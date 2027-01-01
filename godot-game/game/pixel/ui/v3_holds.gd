@@ -78,11 +78,25 @@ func layout() -> void:
 	var top: float = hud.safe_top + pt * 70 + r
 	var my := maxf(sy - step, top + step)
 	var iy := my - step
+	var mx := x
+	var ix := x
+	if vs.x > vs.y and hud.dial != null and hud.dial.shown:
+		# sideways the dial has the corner over them (12-31): they stand to the left where the column has no room
+		var low: float = hud.safe_top + pt * 108 + r
+		my = sy - step
+		if my < low:
+			my = sy
+			mx = x - step
+		iy = my - step
+		ix = mx
+		if iy < low:
+			iy = my
+			ix = mx - step
 	# design system: no small sub-lines (nothing under 10 pt): MODE shows the mode itself, ITEMS just its name
 	if hud.got("mode"):
-		btns.append({"id": "mode", "c": Vector2(x, my), "r": r, "label": {"relaxed": "RELAX"}.get(_mode_now(), _mode_now().to_upper()), "sub": ""})
+		btns.append({"id": "mode", "c": Vector2(mx, my), "r": r, "label": {"relaxed": "RELAX"}.get(_mode_now(), _mode_now().to_upper()), "sub": ""})
 	if hud.got("items"):
-		btns.append({"id": "items", "c": Vector2(x, iy), "r": r, "label": "ITEMS", "sub": ""})
+		btns.append({"id": "items", "c": Vector2(ix, iy), "r": r, "label": "ITEMS", "sub": ""})
 
 
 func hit(p: Vector2) -> String:
