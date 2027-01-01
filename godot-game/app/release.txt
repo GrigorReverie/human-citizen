@@ -1,2 +1,2 @@
 Change the line below and push: a new iPhone app is built from that commit and, once Apple's key and app entry exist, sent to TestFlight.
-Game in Claude v 1798776877-71c6: no white squares in the new lands
+Game in Claude v 1798780145-4b76: choose what to scan for
