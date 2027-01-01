@@ -8,6 +8,11 @@ const SHADER := preload("res://pixel/ground.gdshader")
 const HSHADER := preload("res://pixel/ground_height.gdshader")
 const NEAR_N := 160
 const FAR_N := 128
+## Health round 1 (12-31): the land's height is worked out in every corner of these grids, 42 000 of them however little
+## of the land he sees; on foot most lay far outside the picture. Close up the grids are smaller, the cells are the same
+## (the shadows' copy keeps its full size: link corner=0 keeps all of them full)
+const NEAR_LESS := [64, 80, 112, 128]
+const FAR_LESS := 32
 
 var rect := Vector4(-768, -768, 3072, 1536)
 var hrange := Vector2(-20, 140)
@@ -21,6 +26,7 @@ var near_h: MeshInstance3D
 var tex_h: ImageTexture
 var tex_k: ImageTexture
 var planet: Planet = null          # the whole planet past the wide land (pixel/planet/planet.gd; link planet=0: none)
+var corner_on := true              # link corner=0: every pixel works the far land's shape out for itself (before 12-31)
 var wide_on := true                # link wide=0: the valley alone, its edge smeared on (before 12-29)
 var _wh := PackedFloat32Array()    # the wide land's heights (m), WideMap.N squared
 var _wk := PackedByteArray()       # and its kinds, 4 bytes a texel
@@ -68,12 +74,15 @@ func setup(h_path: String, k_path: String, r: Vector4, hr: Vector2) -> void:
 	hmat.set_shader_parameter("wide_on", 1.0 if wide_on else 0.0)
 	planet_moved()
 	near = MeshInstance3D.new()
-	near.mesh = _grid(NEAR_N)
+	near.mesh = _grid_of(NEAR_N)
+	if corner_on:
+		for n in NEAR_LESS + [FAR_LESS]:      # now, not in the middle of a pinch
+			_grid_of(n)
 	near.material_override = mat
 	near.extra_cull_margin = 400.0
 	add_child(near)
 	far = MeshInstance3D.new()
-	far.mesh = _grid(FAR_N)
+	far.mesh = _grid_of(FAR_N)
 	far.material_override = far_mat
 	far.extra_cull_margin = 400.0
 	add_child(far)
@@ -252,21 +261,43 @@ func materials() -> Array:
 
 static func _grid(n: int) -> ArrayMesh:
 	# unit grid -0.5..0.5 in x and z, n x n cells
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var v := PackedVector3Array()
+	var ix := PackedInt32Array()
+	v.resize((n + 1) * (n + 1))
+	ix.resize(n * n * 6)
+	var k := 0
 	for j in n + 1:
 		for i in n + 1:
-			st.add_vertex(Vector3(float(i) / n - 0.5, 0.0, float(j) / n - 0.5))
+			v[k] = Vector3(float(i) / n - 0.5, 0.0, float(j) / n - 0.5)
+			k += 1
+	k = 0
 	for j in n:
 		for i in n:
 			var a := j * (n + 1) + i
-			st.add_index(a)
-			st.add_index(a + 1)
-			st.add_index(a + n + 1)
-			st.add_index(a + 1)
-			st.add_index(a + n + 2)
-			st.add_index(a + n + 1)
-	return st.commit()
+			ix[k] = a
+			ix[k + 1] = a + 1
+			ix[k + 2] = a + n + 1
+			ix[k + 3] = a + 1
+			ix[k + 4] = a + n + 2
+			ix[k + 5] = a + n + 1
+			k += 6
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+
+var _near_n := NEAR_N
+var _far_n := FAR_N
+var _grids := {}
+
+func _grid_of(n: int) -> ArrayMesh:
+	if not _grids.has(n):
+		_grids[n] = _grid(n)
+	return _grids[n]
 
 
 ## keep the near grid round the focus; its cell grows with the view so the near grid always covers the screen
@@ -275,22 +306,39 @@ func follow(center: Vector2, view_m: float) -> void:
 	while cell * NEAR_N < view_m * 3.2 and cell < (32.0 if planet == null else 64.0):
 		cell *= 2.0
 	var s := Vector2(snappedf(center.x, cell * 2.0), snappedf(center.y, cell * 2.0))
-	if cell != _cell or s != _snap:
+	# what the picture shows of flat land, and 32 m more all round for a slope that falls away
+	var n := NEAR_N
+	if corner_on and cell == 2.0:
+		for less in NEAR_LESS:
+			if less * cell >= view_m * 3.2 + 64.0:
+				n = less
+				break
+	if cell != _cell or s != _snap or n != _near_n:
+		if n != _near_n:
+			_near_n = n
+			near.mesh = _grid_of(n)
 		_cell = cell
 		_snap = s
 		var t := Transform3D(Basis.from_scale(Vector3(cell * NEAR_N, 1, cell * NEAR_N)), Vector3(s.x, 0, s.y))
-		near.transform = t
+		near.transform = Transform3D(Basis.from_scale(Vector3(cell * n, 1, cell * n)), t.origin)
 		near_h.transform = t
+		# close by, the pixels take the far land's shape from the grid's corners (health round 1: a good part of the
+		# ground's cost in the city and on the planet); from high up the cells are too big for that
+		mat.set_shader_parameter("corner", 1.0 if corner_on and cell <= 4.0 else 0.0)
 		# one near cell in from its edge: the far ring fills from there out (its own cells are bigger)
-		var hw := cell * NEAR_N * 0.5 - cell
+		var hw := cell * n * 0.5 - cell
 		far_mat.set_shader_parameter("hole", Vector4(s.x - hw, s.y - hw, s.x + hw, s.y + hw))
 	var fc := 48.0
 	while fc * FAR_N < view_m * 9.0 and fc < 256.0:
 		fc *= 2.0
+	var fn := FAR_LESS if corner_on and view_m <= 100.0 else FAR_N
 	var fs := Vector2(snappedf(center.x, fc * 4.0), snappedf(center.y, fc * 4.0))
-	if fs != _far_snap:
+	if fs != _far_snap or fn != _far_n:
+		if fn != _far_n:
+			_far_n = fn
+			far.mesh = _grid_of(fn)
 		_far_snap = fs
-		far.transform = Transform3D(Basis.from_scale(Vector3(fc * FAR_N, 1, fc * FAR_N)), Vector3(fs.x, 0, fs.y))
+		far.transform = Transform3D(Basis.from_scale(Vector3(fc * fn, 1, fc * fn)), Vector3(fs.x, 0, fs.y))
 	for m in [mat, far_mat]:
 		m.set_shader_parameter("view_m", view_m)
 

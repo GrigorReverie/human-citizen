@@ -67,7 +67,7 @@ func _initialize() -> void:
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			o[kv[0]] = kv[1]
-	for p in [PlaySave.PATH, PlaySave.COPY, V3Testing.FLAGS]:
+	for p in [PlaySave.PATH, PlaySave.TMP, PlaySave.BEFORE, PlaySave.COPY, V3Testing.FLAGS]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 	run()
