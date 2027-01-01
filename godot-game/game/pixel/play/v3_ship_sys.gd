@@ -12,6 +12,7 @@ extends V3Wear
 ##    motor = slow ramp; landing legs = hard landings hurt more; hull and life support = the air
 ## Nothing here ever drops her out of the sky: the worst is a slow way home.
 ## In a ship with storeys (the Brask) the same, by rooms and floors; her crew see to them too (V3ShipCare).
+## CHECK opens the machine itself (ShipBench): how it is, what he can do, and the repair under his own hands.
 ## A ship without `systems` in ShipKind keeps plain V3Wear.
 
 const SERVED := 0.78
@@ -55,6 +56,8 @@ var _fx := {}
 var _low_said := false
 var _hot_said := false
 var rng := RandomNumberGenerator.new()
+var hand := {}                      # id -> true: his own clean work, wears slower till the next repair
+var bench := ShipBench.new(self)     # the window on one of them, and his hands in it
 
 
 func setup(m: Node3D, p: Node) -> void:
@@ -71,6 +74,15 @@ func setup(m: Node3D, p: Node) -> void:
 	for k in SPARES:
 		state.supplies.add(k, SPARES[k])
 	rng.randomize()
+
+
+func _exit_tree() -> void:
+	bench.close()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and bench != null:
+		bench.view.b = null
 
 
 # ------------------------------------------------------------------ how it is
@@ -150,6 +162,7 @@ func _process(dt: float) -> void:
 		return
 	play.kit.tools.aboard = main._parked and aboard()        # her tool box is at hand: no need to carry the wrench
 	_care(dt)
+	bench.tick(dt)
 	_fx_tick()
 	if _show_t > 0.0:
 		_show_t -= dt
@@ -384,6 +397,7 @@ func fit_from_shelf(part: String) -> bool:
 
 
 func _fitted(part: String, g: int) -> void:
+	hand.erase(part)
 	if g > 0:
 		fitted[part] = g
 	else:
@@ -399,7 +413,34 @@ func _use_spare(part: String, spare: String) -> void:
 
 
 func bump(part: String, amount: float) -> void:
-	super(part, amount * float(GRADE_WEAR[int(fitted.get(part, 0))]))
+	super(part, amount * float(GRADE_WEAR[int(fitted.get(part, 0))]) * (ShipBench.CARE if hand.has(part) else 1.0))
+
+
+## his own hands did it (ShipBench): this good, with a new part or without
+func hands_done(part: String, to: float, with_part: bool, clean_work: bool) -> void:
+	if with_part:
+		_use_spare(part, by[part]["spare"])
+		if clean_work:
+			hand[part] = true
+	state.parts[part] = maxf(float(state.parts[part]), to)
+	dirt[part] = 0.0
+	faults.erase(part)
+	if _crew_on == part:
+		_crew_on = ""
+	if play.care != null:
+		play.care.done_by_him(part)
+	_sound("breakers_on")
+
+
+## opens the machine in front of him
+func check(part: String) -> String:
+	if not by.has(part):
+		return ""
+	if not _can_reach(part):
+		return go(part)
+	if play.kit.working != "":
+		play.kit.stop_work()
+	return "" if bench.open(part) else look(part)
 
 
 func _repaired() -> void:
@@ -456,26 +497,7 @@ func items_for(id: String) -> Array:
 		return [["STOP", "tool_stop", true]]
 	if faults.has(id):
 		out.append([FAULTS[id][1], "sys:stop:" + id, true])
-	else:
-		var v := float(state.parts[id])
-		if v < 0.9:
-			out.append(["REPAIR", "repair:" + id, v < 0.7])
-		if v < SERVED - 0.03 or float(dirt[id]) > 0.5:
-			out.append(["SERVICE", "sys:serv:" + id, false])
-	match id:
-		"tank":
-			if state.fuel < 0.97:
-				out.append(["REFUEL", "sys:refuel", state.fuel < 0.25])
-		"airlock":
-			if main.landed():
-				out.append(["RAMP UP" if main.ramp_open else "RAMP DOWN", "sys:ramp", false])
-		"coils":
-			out.append(["LIGHTS OFF" if state.lights_on else "LIGHTS ON", "ship_lights", false])
-		"computer":
-			out.append(["ALL SYSTEMS", "sys:list", false])
-	out.append(["CHECK", "sys:look:" + id, out.is_empty()])
-	if play.care != null:
-		out.append_array(play.care.sys_items(id))
+	out.append(["CHECK", "sys:check:" + id, out.is_empty()])
 	return out
 
 
@@ -596,7 +618,10 @@ func go(id: String) -> String:
 		if to.length() > 0.1:
 			main.captain.facing = to.normalized()
 			main.cs.facing = to.normalized()
-		main.hud.open_ring("m:sys_" + id)})
+		if by.has(id):
+			check(id)
+		else:
+			main.hud.open_ring("m:sys_" + id)})
 	main.walk_steps(steps, "Walking over")
 	return ""
 
@@ -648,6 +673,7 @@ func press(id: String) -> String:
 		"stop": return stop_fault(k)
 		"serv": return service(k)
 		"look": return look(k)
+		"check": return check(k)
 		"go": return go(k)
 		"refuel": return refuel()
 		"sit":
@@ -689,9 +715,9 @@ func _galley(what: String) -> String:
 
 
 # ------------------------------------------------------------------ what a fault looks and sounds like
-func _sound(n: String) -> void:
+func _sound(n: String, vol := 1.0) -> void:
 	if play.on("sound") and play.sound.life != null:
-		play.sound.life.one(n)
+		play.sound.life.one(n, null, vol)
 
 
 ## her inside was moved by d (ShipAloft)
@@ -774,6 +800,7 @@ func save_state() -> Dictionary:
 	var d := super()
 	d["sys"] = 1
 	d["fitted"] = fitted.duplicate()
+	d["hand"] = hand.keys()
 	d["faults"] = faults.keys()
 	d["fuel"] = state.fuel
 	d["batt"] = batt
@@ -799,6 +826,10 @@ func load_state(d) -> void:
 		for k in d["fitted"]:
 			if by.has(k):
 				_fitted(k, clampi(int(d["fitted"][k]), 0, 2))
+	hand.clear()
+	for k in d.get("hand", []):
+		if by.has(k):
+			hand[String(k)] = true
 	faults.clear()
 	for f in d.get("faults", []):
 		if FAULTS.has(f) and by.has(f):

@@ -63,7 +63,7 @@ func _process(_d):
 	h = hud.holds
 	match f:
 		40:
-			ok(h.btns.size() == 3, "SCAN, ITEMS and MODE on the right edge")
+			ok(h.btns.size() == 2, "ITEMS and MODE on the right edge")
 			ok(btn("items").y < btn("mode").y and btn("mode").y < hud.vsize().y * 0.7, "ITEMS over MODE, within the right thumb's reach")
 			mark["torch"] = main.torch_off
 			touch(1, btn("items"), true)          # hold ITEMS

@@ -71,7 +71,6 @@ var _mat := ShaderMaterial.new()
 var _gmat: ShaderMaterial
 var _mm: MultiMesh
 var _gm: MultiMesh
-var plain := false                  # drawn as the ships are (see _ready)
 var _n := 0
 var _sz := Vector2.ONE
 var _mpp := 0.06
@@ -88,10 +87,7 @@ func _ready() -> void:
 		_rv = pieces.right_axis
 	_hb = _rv.cross(Vector3.UP).normalized()
 	_up = Vector3.UP * CP - _hb * SP
-	# 01-01 the iPhone app: the phone refuses piece_rig (black cards on the real one, no fault anywhere else), so until RoverCheck
-	# has named the part, vehicles there are drawn as the ships are. rig=0 on the command line = the same in tests
-	plain = OS.has_feature("ios") or OS.get_cmdline_user_args().has("rig=0")
-	_mat.shader = preload("res://pixel/piece.gdshader") if plain else preload("res://pixel/rover/piece_rig.gdshader")
+	_mat.shader = preload("res://pixel/rover/piece_rig.gdshader")
 	_mat.set_shader_parameter("mover", 1.0)
 	var up := get_parent()        # (the Mule and the Outrider in the same paint: brask_sprite.gd ROVER_GAIN; link shipgain=0 = old)
 	var gain_on := true
@@ -105,7 +101,7 @@ func _ready() -> void:
 	if pieces:
 		pieces.mats[key] = _mat            # night, lit ... follow the other pictures
 	_mm = _multi(N, _mat)
-	if ghost and not plain:
+	if ghost:
 		_gmat = ShaderMaterial.new()
 		_gmat.shader = preload("res://pixel/rover/piece_rig_ghost.gdshader")
 		_gmat.render_priority = 107
@@ -307,8 +303,6 @@ func _put(part: String, f: int, i: int, half: bool, o: Vector3, lean: Basis, fli
 			var d0 := _hb * (mid * CP / SP) + Vector3.UP * mid
 			o += lean * d0 - d0
 	o += _at_screen(cx * ex.dot(_rv), cx * ex.dot(_up), cx * dx)
-	if plain and part == "wheel":       # (one depth a picture there: a wheel stands a step before its arm)
-		o += _rv.cross(_up) * 1.8
 	var t := Transform3D(Basis(Vector3(w * ex.dot(_rv), w * ex.dot(_up), w * dx), Vector3(h * eu.dot(_rv), h * eu.dot(_up), h * du), Vector3(0, 0, -1.0 if flip else 1.0)), o)
 	_mm.set_instance_transform(_n, t)
 	_mm.set_instance_color(_n, Color(0.0, float(p["y0"]), anchor, float(p["range"]) / 64.0))

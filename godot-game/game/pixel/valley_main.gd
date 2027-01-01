@@ -4631,9 +4631,6 @@ func ui_device_press(id: String) -> void:
 		"t_health":
 			hud.device.close()
 			feedback.health.open()
-		"t_rover":
-			hud.device.close()
-			load("res://pixel/play/rover_check.gd").toggle(self)
 		"t_readout":
 			show_readout = not show_readout
 		"c_move":
@@ -4905,7 +4902,7 @@ func _icon_for(id: String, label := "") -> String:
 		return "down" if id.ends_with("ground") or sk.decks != null and sk.decks.level == "up" else "up"
 	if head == "sys":
 		var k := id.split(":")[1]
-		return {"look": "eye", "serv": "settings", "refuel": "fuel", "list": "wrench", "ramp": "up" if ramp_open else "down", "sit": "fly",
+		return {"look": "eye", "check": "eye", "serv": "settings", "refuel": "fuel", "list": "wrench", "ramp": "up" if ramp_open else "down", "sit": "fly",
 			"eat": "eat", "drink": "drink", "stop": "hand"}.get(k, "wrench")
 	if head == "kit_open" and id.ends_with("gear"):
 		return "suit"

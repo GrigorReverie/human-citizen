@@ -59,6 +59,7 @@ func setup(f: FeedbackHook) -> void:
 		book["build"] = fb.build
 		book["spots"] = {}
 		book["errs"] = {}
+		book["speed"] = []
 	_ears = Ears.new()
 	OS.add_logger(_ears)
 
@@ -101,6 +102,17 @@ func second(spot: String, doing: String, fps: float, slow_ms: float, mb: int) ->
 		write()
 
 
+## a Speed check's numbers (speed_check.gd), the newest three, so that one screenshot carries them
+func speed(where: String, got: Dictionary) -> void:
+	var l := PackedStringArray()
+	for k in got:
+		l.append("%s %s" % [k, String.num(got[k][0], 1)])
+	var b: Array = book.get("speed", [])
+	b.append("%s: %s, own code %s" % [where, ", ".join(l), got.get("all", [0, 0, 0])[2]])
+	book["speed"] = b.slice(-3)
+	write()
+
+
 func write() -> void:
 	_t = 0.0
 	if not AppBuild.on():
@@ -126,6 +138,9 @@ func text() -> String:
 		l.append("    lowest %s" % o["doing"])
 	if ks.is_empty():
 		l.append("Nothing measured yet: play for a minute.")
+	if not book.get("speed", []).is_empty():
+		l += ["", "SPEED CHECKS (ms a picture, with each part left out)"]
+		l.append_array(book["speed"])
 	l += ["", "WHAT BROKE"]
 	for e in book["errs"]:
 		l.append("%s%s" % [e, "  x%d" % int(book["errs"][e]) if int(book["errs"][e]) > 1 else ""])

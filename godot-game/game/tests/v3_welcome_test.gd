@@ -273,10 +273,10 @@ func _process(_d):
 			ok(w.step == "free" and btn("photo"), "the rest is his (%s)" % w.step); snap("free")
 			w._free_t = 44.5; go(25, 45)
 		25:
-			ok(hud.holds.btns.size() == 2, "SCAN and ITEMS when it is time"); snap("items")
+			ok(hud.holds.btns.size() == 1, "ITEMS when it is time"); snap("items")
 			w._free_t = 99.5; go(26, 45)
 		26:
-			ok(hud.holds.btns.size() == 3, "MODE after it")
+			ok(hud.holds.btns.size() == 2, "MODE after it")
 			w._free_t = 111.0; go(27, 5)
 		27:
 			ok(w.step == "done", "the first minutes are over")
@@ -298,7 +298,7 @@ func _process(_d):
 			snap("back"); go(31, 3)
 		31:
 			if mode == "old":
-				ok(w.step == "done" and btn("device") and hud.holds.btns.size() == 3, "an older save has every button")
+				ok(w.step == "done" and btn("device") and hud.holds.btns.size() == 2, "an older save has every button")
 			else:
 				ok(w.step == "squad" and btn("device") and hud.squad.btn_r > 0.0, "a saved first evening goes on where it was (%s)" % w.step)
 			return finish()
