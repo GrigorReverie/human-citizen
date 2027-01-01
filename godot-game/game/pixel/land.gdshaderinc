@@ -108,8 +108,8 @@ float pl_pool(vec2 c) {
 			mix(texelFetch(kmap, i + ivec2(0, 1), 0).g, texelFetch(kmap, i + ivec2(1, 1), 0).g, t.x), t.y));
 }
 
-// height, rise along x and z, depth of the water over it (under 0 on dry land: how far below the water level lies)
-vec4 pl_ground(vec2 xz) {
+// height, rise along x and z, and the water level there, before the water is laid over it
+vec4 pl_bare(vec2 xz) {
 	vec3 c = pl_cell(xz);
 	ivec2 i = ivec2(floor(c.xy));
 	vec2 f = c.xy - vec2(i) - 0.5;
@@ -144,8 +144,19 @@ vec4 pl_ground(vec2 xz) {
 			o += v * vec3(w4[a].x * w4[b].y, d4[a].x * w4[b].y / 32.0, w4[a].x * d4[b].y / 32.0);
 		}
 	}
-	float over = lv - o.x;
-	return over > 0.0 ? vec4(lv, 0.0, 0.0, lv > PL_SEA ? 1.5 * over / (over + 1.5) : over) : vec4(o, over);
+	return vec4(o, lv);
+}
+
+// metres of water where the ground lies `over` under the level lv (under 0: dry, how far above it)
+float pl_wet(float over, float lv) {
+	return over > 0.0 && lv > PL_SEA ? 1.5 * over / (over + 1.5) : over;
+}
+
+// height, rise along x and z, depth of the water over it (under 0 on dry land: how far below the water level lies)
+vec4 pl_ground(vec2 xz) {
+	vec4 b = pl_bare(xz);
+	float over = b.w - b.x;
+	return over > 0.0 ? vec4(b.w, 0.0, 0.0, pl_wet(over, b.w)) : vec4(b.xyz, over);
 }
 
 // a rougher height, for looking at it from afar: the globe and the hills, 13 reads instead of 49; y: the water level
@@ -162,16 +173,25 @@ vec2 pl_quick(vec2 xz) {
 }
 
 // the lands do not meet in soft smears 2 km wide: their borders wander with the hills
-vec2 pl_kuv(vec2 xz, float row) {
+vec2 pl_wob(vec2 xz) {
 	vec2 t = xz / 32.0 - 0.5;
 	ivec2 p = ivec2(floor(t));
 	t = fract(t);
 	ivec2 o = PL_AT + ivec2(0, 256);
 	vec2 r = mix(mix(texelFetch(hmap, o + (p & ivec2(511)), 0).rg, texelFetch(hmap, o + ((p + ivec2(1, 0)) & ivec2(511)), 0).rg, t.x),
 			mix(texelFetch(hmap, o + ((p + ivec2(0, 1)) & ivec2(511)), 0).rg, texelFetch(hmap, o + ((p + 1) & ivec2(511)), 0).rg, t.x), t.y);
-	vec2 c = pl_cell(xz).xy + (r - vec2(0.5, 0.3)) * vec2(1.3, 1.1);
+	return (r - vec2(0.5, 0.3)) * vec2(1.3, 1.1);
+}
+
+// (w = pl_wob there. A pixel of the ground asks for four of these pictures: it works the wobble out once)
+vec2 pl_kuv_w(vec2 xz, vec2 w, float row) {
+	vec2 c = pl_cell(xz).xy + w;
 	c.y = clamp(c.y, 0.0, PL_N.y);
 	return (vec2(PL_AT) + vec2(mod(c.x, PL_N.x), c.y) + vec2(1.0, 1.0 + row)) / KMAP_N;
+}
+
+vec2 pl_kuv(vec2 xz, float row) {
+	return pl_kuv_w(xz, pl_wob(xz), row);
 }
 
 // ---- snow (12-31): the same sums as Planet.snow_at / snow_depth (change both)
@@ -185,9 +205,13 @@ vec2 pl_tile(vec2 t) {
 }
 
 // how much of the snow land a spot is, 0..1
-float land_snow(vec2 xz) {
+float land_snow_w(vec2 xz, vec2 w) {
 	float p = land_planet(xz);
-	return p <= 0.0 ? 0.0 : smoothstep(0.30, 0.75, textureLod(kmap, pl_kuv(xz, 0.0), 0.0).g) * p;
+	return p <= 0.0 ? 0.0 : smoothstep(0.30, 0.75, textureLod(kmap, pl_kuv_w(xz, w, 0.0), 0.0).g) * p;
+}
+
+float land_snow(vec2 xz) {
+	return land_planet(xz) <= 0.0 ? 0.0 : land_snow_w(xz, pl_wob(xz));
 }
 
 // metres of snow there, untouched; s = land_snow, rise = the ground's steepness (m per m), y = its height
@@ -199,19 +223,27 @@ float snow_depth(vec2 xz, float s, float rise, float y) {
 }
 
 // the plain ground's own colour out there, and how much of the sand it covers
-vec4 land_paint(vec2 xz) {
+vec4 land_paint_w(vec2 xz, vec2 w) {
 	float p = land_planet(xz);
 	if (p <= 0.0) {
 		return vec4(0.0);
 	}
-	vec4 c = textureLod(kmap, pl_kuv(xz, 256.0), 0.0);
+	vec4 c = textureLod(kmap, pl_kuv_w(xz, w, 256.0), 0.0);
 	return vec4(c.rgb, c.a * p);
 }
 
+vec4 land_paint(vec2 xz) {
+	return land_planet(xz) <= 0.0 ? vec4(0.0) : land_paint_w(xz, pl_wob(xz));
+}
+
 // how the ground is close up out there: x grass, y mud, z cinder, w leaf litter (Planet.feel)
-vec4 land_feel(vec2 xz) {
+vec4 land_feel_w(vec2 xz, vec2 w) {
 	float p = land_planet(xz);
-	return p > 0.0 ? textureLod(kmap, pl_kuv(xz, 768.0), 0.0) * p : vec4(0.0);
+	return p > 0.0 ? textureLod(kmap, pl_kuv_w(xz, w, 768.0), 0.0) * p : vec4(0.0);
+}
+
+vec4 land_feel(vec2 xz) {
+	return land_planet(xz) > 0.0 ? land_feel_w(xz, pl_wob(xz)) : vec4(0.0);
 }
 
 // where grass covers the ground, 0..1
@@ -230,13 +262,8 @@ float land_mud(float m, float w, float patch_k) {
 			* (1.0 - smoothstep(0.5, 1.0, w)) * smoothstep(0.05, 0.3, m);
 }
 
-// height, and how it rises along x and z (m per m)
-vec3 wide_hs(vec2 xz) {
-	float pl = land_planet(xz);
-	vec3 far_s = pl > 0.0 ? pl_ground(xz).xyz : vec3(0.0);
-	if (pl >= 1.0) {
-		return far_s;
-	}
+// the wide land's own height, and how it rises along x and z (m per m), without the planet round it
+vec3 wide_own(vec2 xz) {
 	vec2 t = (xz - WIDE_0) / WIDE_TEX - 0.5;
 	ivec2 i = ivec2(floor(t));
 	vec2 f = t - floor(t);
@@ -252,7 +279,14 @@ vec3 wide_hs(vec2 xz) {
 		}
 		s += vec3(r.x * w[b].y, r.y * w[b].y / WIDE_TEX, r.x * d[b].y / WIDE_TEX);
 	}
-	return mix(s, far_s, pl);
+	return s;
+}
+
+// height, and how it rises along x and z (m per m)
+vec3 wide_hs(vec2 xz) {
+	float pl = land_planet(xz);
+	vec3 far_s = pl > 0.0 ? pl_ground(xz).xyz : vec3(0.0);
+	return pl >= 1.0 ? far_s : mix(wide_own(xz), far_s, pl);
 }
 
 float land_h(vec2 xz) {
@@ -342,12 +376,16 @@ vec4 land_k(vec2 xz) {
 }
 
 // the colour of the land out there: -1 red canyon country .. 0 plain sand .. 1 white salt
-float land_tint(vec2 xz) {
+float land_tint_w(vec2 xz, vec2 wob) {
 	float w = land_wide(xz);
 	if (land_planet(xz) >= 1.0) {
-		return (textureLod(kmap, pl_kuv(xz, 0.0), 0.0).a * 255.0 - 5.0) / 125.0 - 1.0;
+		return (textureLod(kmap, pl_kuv_w(xz, wob, 0.0), 0.0).a * 255.0 - 5.0) / 125.0 - 1.0;
 	}
 	return w <= 0.0 ? 0.0 : ((wide_k(xz).a * 255.0 - 5.0) / 250.0 * 2.0 - 1.0) * w;
+}
+
+float land_tint(vec2 xz) {
+	return land_tint_w(xz, land_planet(xz) > 0.0 ? pl_wob(xz) : vec2(0.0));
 }
 
 // where the groves' picture (the valley's) is read for a place: mirrored on past the valley (ValleyScatter.grove_at)
@@ -356,23 +394,64 @@ vec2 land_grove_uv(vec2 xz) {
 	return abs(mod(u + 1.0, 2.0) - 1.0);
 }
 
+// Health round 1 (12-31, his phone read 17 pictures a second in Redstair and out on the planet, 30 on the pad): out
+// there every pixel of the ground worked out the land's shape for itself, 16 reads of the height picture on the wide
+// land and about 50 on the planet. The shape is soft (its finest bumps are 24 and 32 m wide), and the ground's grid,
+// 2 m a cell close by, works it out in every corner anyway: the pixels now take it from the corners.
+// x, y: rise along x and z; z: the planet's water level less its ground, w: that level (both only past the wide land)
+// returns the height (land_h, the same number)
+float land_corner(vec2 xz, out vec4 shape, out vec2 wob) {
+	shape = vec4(0.0);
+	wob = vec2(0.0);
+	float w = land_wide(xz);
+	if (w <= 0.0) {
+		return val_h(xz);
+	}
+	float pl = land_planet(xz);
+	float o = 0.0;
+	if (pl > 0.0) {
+		vec4 b = pl_bare(xz);
+		shape = vec4(b.yz, b.w - b.x, b.w);
+		wob = pl_wob(xz);
+		o = max(b.x, b.w);
+	}
+	if (pl < 1.0) {
+		vec3 s = wide_own(xz);
+		// (the pixels ask for the one or the other, never for the mix between them: that they work out themselves)
+		if (pl <= 0.0) {
+			shape.xy = s.yz;
+		}
+		o = mix(s.x, o, pl);
+	}
+	return w >= 1.0 ? o : mix(val_h(xz), o, w);
+}
+
 // kinds and normal of the ground under one pixel, worked out together: out on the planet both come from the same reads,
 // and the water's edge is exact
 // (over: metres of water, under 0 how far above it; grove: pl_grove; both only out there)
-void land_kn(vec2 xz, out vec4 k, out vec3 n, out float over, out vec2 grove) {
+// corner: 1 = take the shape from the grid's corners (shape, wob: land_corner), 0 = work it out here (big cells)
+void land_kn(vec2 xz, float corner, vec4 shape, inout vec2 wob, out vec4 k, out vec3 n, out float over, out vec2 grove) {
 	over = -99.0;
 	grove = vec2(0.0);
-	if (land_planet(xz) >= 1.0) {
-		vec4 g = pl_ground(xz);
-		n = normalize(vec3(-g.y, 1.0, -g.z));
-		k = vec4(textureLod(kmap, pl_kuv(xz, 0.0), 0.0).rgb, 0.0);
-		g.w *= step(k.g, 0.525);                               // (in the snow the sea is frozen: snow_at 0.5)
-		k.g = clamp(g.w * 0.5, 0.0, 1.0);
+	float pl = land_planet(xz);
+	if (corner < 0.5) {
+		wob = pl > 0.0 ? pl_wob(xz) : vec2(0.0);
+	}
+	if (pl >= 1.0) {
+		if (corner < 0.5) {
+			vec4 b = pl_bare(xz);
+			shape = vec4(b.yz, b.w - b.x, b.w);
+		}
+		float deep = pl_wet(shape.z, shape.w);
+		n = shape.z > 0.0 ? vec3(0.0, 1.0, 0.0) : normalize(vec3(-shape.x, 1.0, -shape.y));
+		k = vec4(textureLod(kmap, pl_kuv_w(xz, wob, 0.0), 0.0).rgb, 0.0);
+		deep *= step(k.g, 0.525);                              // (in the snow the sea is frozen: snow_at 0.5)
+		k.g = clamp(deep * 0.5, 0.0, 1.0);
 		grove = pl_grove(xz);
-		k.r *= step(g.w, 0.0) * mix(PL_GLADE, 1.0, grove.x);
-		over = g.w;
+		k.r *= step(deep, 0.0) * mix(PL_GLADE, 1.0, grove.x);
+		over = deep;
 	} else {
 		k = land_k(xz);
-		n = land_n(xz);
+		n = corner > 0.5 && pl <= 0.0 && land_wide(xz) >= 1.0 ? normalize(vec3(-shape.x, 1.0, -shape.y)) : land_n(xz);
 	}
 }

@@ -203,7 +203,8 @@ func _process(_d):
 			ok(cr.sel.is_empty(), "... nobody picked")
 		530:
 			ok(String(main.rover.crew["Kaia"]["state"]) == "in", "Kaia climbed in (%s)" % main.rover.crew["Kaia"]["state"])
-			ok((main.rover.crew["Kaia"]["node"] as Node3D).visible, "... and shows in her seat")
+			var open_seat: bool = not main.rover is OutriderRover      # (her cabin is closed: whoever is in is not seen)
+			ok((main.rover.crew["Kaia"]["node"] as Node3D).visible == open_seat, "... and shows in her seat, if the rover has open seats")
 			snap("rover")
 			# SHOUT: hold SQUAD, slide onto HOLD HERE
 			main.play.press("crew_all:follow")
