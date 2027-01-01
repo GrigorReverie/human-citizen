@@ -22,7 +22,7 @@ const LIFE := 245.0               # seconds a stamp is kept (track gone by 230 s
 
 var img: Image
 var tex: ImageTexture
-var pimg: Image                   # boot prints: R, G where in the texel, B heading (0..1 = 0..360 deg), A foot
+var pimg: Image                   # boot prints: R, G where in the texel, B heading (0..1 = 0..360 deg), A whose and into what: boot(), hooves(), roll()
 var ptex: ImageTexture
 var origin := Vector2(-64, -64)   # world x, z of texel 0,0
 var now := 0.0
@@ -35,6 +35,7 @@ var stamps := 0                   # for tests
 var _tex_origin := Vector2(-64, -64)   # the origin of the picture the GPU has now (moves only when it is uploaded)
 var _at := Vector2.ZERO           # the point the square follows (the fade centre)
 var plants: PlantField = null      # whoever leaves prints also brushes through the plants
+var steps: V3Steps = null          # says what each print is pressed into, and throws the dust (pixel/play/v3_steps.gd)
 var _feet: Dictionary = {}        # walker key -> [last point, metres since a print, side]
 ## 12-29 speed: which 2 m tiles of the square hold any track or print (one texel each, a margin included). Most ground
 ## holds none, and there the shaders ask this once instead of reading the two pictures ~23 times a pixel (same look)
@@ -142,17 +143,41 @@ func feet(key: String, p: Vector3, ground_y: float, on := true) -> void:
 	if d.length() > 3.0 or d.length() < 0.001:
 		return
 	f[1] = float(f[1]) + d.length()
-	if float(f[1]) < 0.75:
+	# (how fast they go: from the last print to this one)
+	var v := float(f[1]) / maxf(now - float(f[3]), 0.05) if f.size() > 3 else 1.5
+	if float(f[1]) < stride(v):
 		return
 	f[1] = 0.0
 	f[2] = -float(f[2])
-	if absf(p.x) > 37.0 or absf(p.z) > 37.0:     # not on the pad's concrete
-		boot(q, d, float(f[2]), 0.5)
+	if f.size() < 4:
+		f.append(now)
+	f[3] = now
+	boot(q, d, float(f[2]), 0.5, key, running(v))
 	trample(q, 1.0, 0.3)
 
 
-## one boot print: q where the walker is, d the way they walk, foot -1 left / 1 right (set 0.13 m to that side)
-func boot(q: Vector2, d: Vector2, foot: float, depth: float) -> void:
+## metres from one print to the next, and how much of a run it is, at v m/s
+static func stride(v: float) -> float:
+	return lerpf(0.75, 1.15, running(v))
+
+
+static func running(v: float) -> float:
+	return smoothstep(2.2, 3.6, v)
+
+
+## one boot print: q where the walker is, d the way they walk, foot -1 left / 1 right (set 0.13 m to that side), key whose,
+## run 0..1. What it is pressed into goes into the print itself (A = 96 + 80 for a right foot + 8 x GroundKind + load 0..7:
+## how much of a run it was, on hard ground what the boots brought along), so it looks the same however the ground is seen
+func boot(q: Vector2, d: Vector2, foot: float, depth: float, key := "", run := 0.0) -> void:
+	var kind := GroundKind.PACK if absf(q.x) > 37.0 or absf(q.y) > 37.0 else -1
+	var load := 0
+	if steps != null:
+		var st := steps.step(key, q, d, run)
+		kind = st[0]
+		load = st[1]
+		depth = maxf(depth, st[2]) if kind != GroundKind.HARD else st[2]
+	if kind < 0:
+		return
 	if snow_at.is_valid() and float(snow_at.call(q.x, q.y)) > PRINT_MAX:
 		return                                    # too deep for a sole: wade() digs the hole
 	var dn := d.normalized()
@@ -163,7 +188,7 @@ func boot(q: Vector2, d: Vector2, foot: float, depth: float) -> void:
 		return
 	_stamp(at, 0.1, depth, 0)                     # (one texel: its age and depth)
 	var ang := fposmod(atan2(dn.y, dn.x), TAU) / TAU
-	pimg.set_pixel(xy.x, xy.y, Color(c.x - xy.x, c.y - xy.y, ang, 0.5 if foot < 0.0 else 1.0))
+	pimg.set_pixel(xy.x, xy.y, Color(c.x - xy.x, c.y - xy.y, ang, (96 + (0 if foot < 0.0 else 80) + kind * 8 + load) / 255.0))
 
 
 ## a track (tyre or boot) at world point p, r metres across, depth 0..1
@@ -227,7 +252,7 @@ func _in_rut(x: int, y: int) -> bool:
 
 
 ## an animal walking (Grigor 12-24: "animals should leave footprints"): a small cloven print every stride,
-## left and right in turn (prints image A = 0.3)
+## left and right in turn (prints image A = 53 + 4 x GroundKind)
 func hooves(key: String, p: Vector3, stride := 0.55) -> void:
 	var f: Array = _feet.get(key, [Vector2.INF, 0.0, 1.0])
 	var q := Vector2(p.x, p.z)
@@ -252,8 +277,13 @@ func hooves(key: String, p: Vector3, stride := 0.55) -> void:
 	var xy := Vector2i(c.floor())
 	if xy.x < 0 or xy.y < 0 or xy.x >= SIZE or xy.y >= SIZE or _in_rut(xy.x, xy.y):
 		return
+	var kind := GroundKind.PACK
+	if steps != null:
+		kind = steps.step(key, q, d, 0.0, 0.5)[0]
+		if kind < 0 or kind == GroundKind.HARD:
+			return
 	_stamp(at, 0.1, 0.45, 0)
-	pimg.set_pixel(xy.x, xy.y, Color(c.x - xy.x, c.y - xy.y, fposmod(atan2(dn.y, dn.x), TAU) / TAU, 0.3))
+	pimg.set_pixel(xy.x, xy.y, Color(c.x - xy.x, c.y - xy.y, fposmod(atan2(dn.y, dn.x), TAU) / TAU, (53 + 4 * kind) / 255.0))
 
 
 ## plants run over round world point p (radius r metres), how hard 0..1
@@ -526,5 +556,7 @@ func shift(d: Vector2) -> void:
 		w[1] += d
 	for k in _waders:
 		_waders[k][0] += d
+	if steps != null:
+		steps.shift()
 	_feet.clear()
 	_globals()

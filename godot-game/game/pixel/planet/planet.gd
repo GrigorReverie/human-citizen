@@ -464,6 +464,12 @@ func grove(x: float, z: float) -> Vector2:
 	return Vector2(lerpf(lerpf(_t3[a], _t3[b], u), lerpf(_t3[c], _t3[d], u), w), lerpf(lerpf(_t3[a + 1], _t3[b + 1], u), lerpf(_t3[c + 1], _t3[d + 1], u), w)) / 255.0
 
 
+## one dot of that picture (PlanetSights.lava reads it four times as wide)
+func grove_px(i: int, j: int) -> Vector2:
+	var a := ((j & 255) * T2_N + (i & 255)) * 2
+	return Vector2(_t3[a], _t3[a + 1]) / 255.0
+
+
 ## the four cells whose lands meet at a spot, and where between them it lies: [index of the first, share east, share south],
 ## with the same wandering border the shader draws (pl_kuv: change both)
 func _meet(x: float, z: float) -> Vector3:
@@ -631,7 +637,9 @@ const GLADE := 0.34                             # a glade's share of its forest'
 func kinds(x: float, z: float) -> Color:
 	var k: Array = land_at(x, z)["kinds"]
 	var g := ground(x, z)
-	return Color(k[0] * lerpf(GLADE, 1.0, grove(x, z).x) if g.w <= 0.0 else 0.0, clampf(g.w / 2.0, 0.0, 1.0), k[1], k[2] * 0.5 + 0.5)
+	# (lava is no water: nobody swims in it, drinks it or sails it; PlanetSights.lava, barred and liquid_at know it)
+	var wet := 0.0 if g.w <= 0.0 or sights.lava(x, z).x > -PlanetSights.CRUST - 0.5 else clampf(g.w / 2.0, 0.0, 1.0)
+	return Color(k[0] * lerpf(GLADE, 1.0, grove(x, z).x) if g.w <= 0.0 else 0.0, wet, k[1], k[2] * 0.5 + 0.5)
 
 
 ## the middle of the widest stretch of a land, as latitude and longitude (nearer home wins between equals)

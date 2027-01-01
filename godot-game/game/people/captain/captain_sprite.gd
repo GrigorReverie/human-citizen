@@ -112,6 +112,7 @@ static var pp_on := true
 ## what the ground and the water do to whoever is drawn (V3Surface, 12-29): asked by drive() for every person, so the
 ## squad, townsfolk and raiders wade, sink, get wet and shiver by the captain's own rules. null = no such rules (V2)
 static var surface: Object = null
+static var lava: Object = null           # V3Lava: whoever runs at a thin stream of it leaps over
 ## and every other move they share (V3Moves, 12-29): falls, slopes, ropes, wounds, talking, hands busy. null = none (V2)
 static var moves: Object = null
 var act := ""                            # what they do standing (or kneeling) there instead of just standing: "talk", "work", "rest", "pant_idle"
@@ -991,6 +992,8 @@ func drive(delta: float, speed: float, stance := 0) -> void:
 					_water_check(lk)
 		if cave_move == "" and not _down:
 			stance = surface.feel(self, delta, speed, stance)
+	if lava != null and lava.near:
+		lava.feel(self, delta, speed, stance)
 	if cave_move != "" and _drive_cave(delta, speed, stance):
 		return
 	if _down or _once == "faint" or _once == "getup" or _slide != &"" or _once in HOLD_ONCE:

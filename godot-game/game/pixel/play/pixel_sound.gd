@@ -169,6 +169,8 @@ func _feet() -> void:
 		_foot(p, surface_at(p, k), inside_room(p), 5.0 if run else 1.9, c == own)
 
 
+const KIND_SOUND := [&"dust", &"gravel", &"salt", &"ash", &"litter", &"grass", &"dust", &"snow", &"rock", &"red"]       # by GroundKind
+
 ## the ground under a foot, as Version 2's step recipe names
 func surface_at(p: Vector3, k: Color) -> StringName:
 	var c := Vector2(p.x, p.z)
@@ -180,6 +182,8 @@ func surface_at(p: Vector3, k: Color) -> StringName:
 		return &"hard"
 	if main.ground.planet != null and main.ground.planet.snow_at(p.x, p.z) > 0.4:
 		return &"snow"
+	if main.ground.planet != null and main.ground.planet_w(p.x, p.z) >= 1.0 and main.get("footfall") != null:
+		return KIND_SOUND[GroundKind.at(main, p.x, p.z).kind] if not LandKits.at(main.ground, p.x, p.z).get("id", "") == "dunes" else &"dune"
 	if ValleyMap.OUTPOST.has_point(c):
 		return &"gravel"
 	if k.b > 0.5:

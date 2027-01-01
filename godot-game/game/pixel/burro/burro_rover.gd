@@ -918,6 +918,8 @@ func _process(delta: float) -> void:
 	var vmax := VMAX * (1.0 - 0.45 * k.r)                 # forest floor is slower
 	if main.play != null and main.play.surface != null:
 		vmax *= 1.0 - 0.55 * smoothstep(0.15, 0.9, main.play.surface.snow.depth(position))       # deep snow drags at her
+	if main.play != null and main.play.lava != null:
+		vmax *= main.play.lava.tyre_pace()                # tyres gone soft on lava
 	if depth > 0.15:
 		vmax = minf(vmax, 4.5)                            # fording
 	speed = clampf(speed, -minf(VREV, _top()), vmax)

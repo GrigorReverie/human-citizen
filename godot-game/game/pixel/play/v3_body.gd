@@ -38,6 +38,9 @@ var dead := false
 var deaths := 0
 var last_cause := ""
 var air_temp := 31.0
+var bad := 0.0                          # how much bad water is in him, 0..1.5: he is sick until it is gone
+var bad_wait := 0.0                     # seconds until he feels it
+var _sniff := -99.0                     # when he last looked at dirty water (the second press drinks it)
 var camp := {}                          # {x, z} when a camp is pitched
 var used := {}                          # "kind:cx:cz" -> game hour gathered
 var _fade: ColorRect
@@ -119,8 +122,45 @@ func _process(delta: float) -> void:
 	if canteen < canteen_max() and play.kit.brask_near():
 		canteen = canteen_max()
 		play.note("Canteen filled at the ship's galley tap.")
+	_sick(delta)
 	_life(delta)
 	_injury_tick()
+
+
+# ------------------------------------------------------------------ bad water (01-01, Grigor: "if it is dirty water ... I
+# shouldn't be able to drink it. And if I do, maybe I poison myself, so I should be careful about what I do")
+const BAD_ONE := 0.75                   # what one belly full of it does; drinking more adds to it
+const BAD_S := 260.0                    # seconds a whole 1.0 of it lasts; half that resting, and clean water helps
+const BAD_ODDS := 0.8                   # how often it goes wrong
+const BAD_FLOOR := 0.25                 # it makes him weak; by itself it doesn't kill him
+
+
+func ill() -> bool:
+	return bad > 0.0 and bad_wait <= 0.0
+
+
+func poison(much := BAD_ONE, wait := 18.0) -> void:
+	if play.testing.safe:
+		return
+	bad_wait = wait if bad <= 0.0 else minf(bad_wait, wait)
+	bad = minf(bad + much, 1.5)
+
+
+func _sick(dt: float) -> void:
+	if bad <= 0.0:
+		return
+	if bad_wait > 0.0:
+		bad_wait -= dt
+		if bad_wait <= 0.0:
+			play.note("Your stomach cramps. That water was bad. A med kit cures it; rest and clean water help.")
+		return
+	bad = maxf(0.0, bad - dt / BAD_S * (2.0 if resting else 1.0))
+	water = maxf(0.0, water - dt / 900.0)
+	rest = maxf(0.0, rest - dt / 1800.0)
+	if hp > BAD_FLOOR:
+		hp = maxf(BAD_FLOOR, hp - dt * 0.0040 * minf(bad, 1.0))
+	if bad <= 0.0:
+		play.note("Your stomach settles. You feel better.")
 
 
 func _life(dt: float) -> void:
@@ -147,7 +187,7 @@ func _life(dt: float) -> void:
 		hp -= drain * dt
 		if hp <= 0.0:
 			die(why)
-	elif water > 0.2 and food > 0.2 and hp < 1.0:
+	elif water > 0.2 and food > 0.2 and hp < 1.0 and not ill():
 		hp = minf(1.0, hp + dt * 0.004)
 
 
@@ -155,7 +195,7 @@ func _injury_tick() -> void:
 	# tiredness shows in his walk; a real injury wins over it
 	var want: StringName = injury
 	if not injury in HURTS:
-		want = &"dizzy" if hp < 0.22 or water < 0.03 else &"tired" if rest < 0.2 else &"headache" if water < 0.12 else &"sick" if food < 0.03 else &""
+		want = &"sick" if ill() else &"dizzy" if hp < 0.22 or water < 0.03 else &"tired" if rest < 0.2 else &"headache" if water < 0.12 else &"sick" if food < 0.03 else &""
 	injury = want
 	if main.cs and main.cs.health != injury:
 		main.cs.health = injury
@@ -186,11 +226,11 @@ func speed_factor() -> float:
 			return 0.55
 		&"tired":
 			return 0.85
-	return 1.0
+	return 0.8 if ill() else 1.0
 
 
 func can_run() -> bool:
-	return injury != &"leg" and rest > 0.08
+	return injury != &"leg" and rest > 0.08 and not ill()
 
 
 ## a short list of what is wrong right now, warn first ([name, warn])
@@ -202,6 +242,8 @@ func effects() -> Array:
 		&"bleed": out.append(["Bleeding", true])
 	if wound > 0.05:
 		out.append(["Cut", true])
+	if ill():
+		out.append(["Sick from bad water", true])
 	if water < 0.35:
 		out.append(["Thirsty", true])
 	if food < 0.3:
@@ -268,6 +310,8 @@ func respawn() -> void:
 	rest = maxf(rest, 0.8)
 	wound = 0.0
 	injury = &""
+	bad = 0.0
+	bad_wait = 0.0
 	resting = false
 	hp = 0.6
 	dead = false
@@ -281,6 +325,8 @@ func drink() -> String:
 	if canteen > 0:
 		canteen -= 1
 		water = minf(1.0, water + 0.34)
+		if ill():
+			bad = maxf(0.01, bad - 0.12)
 		return "Drank from the canteen (%d left)." % canteen
 	if play.kit.pack.take("water", 1) > 0:
 		water = minf(1.0, water + 0.4)
@@ -310,15 +356,18 @@ func start_rest() -> String:
 
 
 func heal() -> String:
-	if wound < 0.02 and not injury in HURTS:
+	if wound < 0.02 and not injury in HURTS and bad <= 0.0:
 		return "Nothing to patch up."
 	if play.kit.pack.take("medkit", 1) <= 0:
 		return "No med kit in your pack. There is one in the ship's gear locker."
+	var belly := bad > 0.0 and wound < 0.02 and not injury in HURTS
 	wound = 0.0
-	if injury in [&"leg", &"arm", &"bleed"]:
+	bad = 0.0
+	bad_wait = 0.0
+	if injury in [&"leg", &"arm", &"bleed", &"sick"]:
 		injury = &""
 	hp = minf(1.0, hp + 0.25)
-	return "Cleaned and bound. Better."
+	return "The tablets work fast. Your stomach settles." if belly else "Cleaned and bound. Better."
 
 
 ## 1 = he kneels (resting, by the fire, at work): the valley asks this through play.stance()
@@ -486,6 +535,20 @@ func near_water(r := 3.0) -> bool:
 	return false
 
 
+## the water within reach: WaterKind.CLEAN, DIRTY, NONE or "". Halden's well is clean
+func drink_here() -> String:
+	var p := _cap2()
+	if play.ideas != null and play.ideas.well_near(p):
+		return WaterKind.CLEAN
+	if play.cave != null and play.cave.inside:
+		return ""
+	return WaterKind.reach(main, p)["what"]
+
+
+func sniffed() -> bool:
+	return Time.get_ticks_msec() * 0.001 - _sniff < 12.0
+
+
 func gather_options() -> Array:
 	var out := []
 	if not on_foot() or indoors():
@@ -494,7 +557,11 @@ func gather_options() -> Array:
 	var k: Color = main.ground.kinds_at(p.x, p.y)
 	# Grigor NOTE 12-24 15:08Z "I'm at the river, I don't see an action to gather water": it hid while the canteen was
 	# full, and showed only standing in the water. Now on the bank too (3 m), and full = drink here.
-	if near_water() or (play.ideas != null and play.ideas.well_near(p)):
+	# 01-01: only water that can be drunk. Dirty water says so, takes two presses, and never goes into the canteen
+	var w := drink_here()
+	if w == WaterKind.DIRTY:
+		out.append(["DRINK ANYWAY" if sniffed() else "MURKY WATER", "murk", false])
+	elif w == WaterKind.CLEAN:
 		if canteen < canteen_max():
 			out.append(["FILL WATER %d/%d" % [canteen, canteen_max()], "fill", true])
 		else:
@@ -510,7 +577,20 @@ func gather_options() -> Array:
 
 func gather(kind: String) -> String:
 	match kind:
+		"murk":
+			if not sniffed():
+				_sniff = Time.get_ticks_msec() * 0.001
+				return "Brown, still and it smells. Drinking this could make you sick."
+			_sniff = -99.0
+			water = minf(1.0, water + 0.25)
+			if randf() < BAD_ODDS:
+				poison()
+			return "You drink. It tastes of mud and rot."
 		"fill":
+			if drink_here() != WaterKind.CLEAN:
+				return "No clean water here."
+			if ill():
+				bad = maxf(0.01, bad - 0.12)
 			if canteen >= canteen_max():
 				water = minf(1.0, water + 0.25)
 				return "You drink from the %s. Cold, and good." % ("creek" if near_water() else "well")
@@ -643,7 +723,7 @@ func press(id: String) -> String:
 		"camp": return pitch_camp()
 		"camp_strike": return strike_camp()
 		"sleep": return sleep()
-		"fill", "forage", "scrap", "sample": return gather(a[0])
+		"fill", "murk", "forage", "scrap", "sample": return gather(a[0])
 		"buy": return buy(a[1])
 		"sell": return sell(a[1], a[2] if a.size() > 2 else "")
 	return ""
@@ -652,7 +732,8 @@ func press(id: String) -> String:
 # ------------------------------------------------------------------ save
 func save_state() -> Dictionary:
 	return {"water": water, "food": food, "rest": rest, "canteen": canteen, "hp": hp, "wound": wound,
-		"injury": String(injury), "deaths": deaths, "camp": camp.duplicate(), "used": used.duplicate()}
+		"injury": String(injury), "deaths": deaths, "camp": camp.duplicate(), "used": used.duplicate(),
+		"bad": bad, "bad_wait": bad_wait}
 
 
 func load_state(d) -> void:
@@ -666,6 +747,8 @@ func load_state(d) -> void:
 	wound = float(d.get("wound", 0.0))
 	injury = StringName(String(d.get("injury", "")))
 	deaths = int(d.get("deaths", 0))
+	bad = float(d.get("bad", 0.0))
+	bad_wait = float(d.get("bad_wait", 0.0))
 	camp = (d.get("camp", {}) as Dictionary).duplicate()
 	used = (d.get("used", {}) as Dictionary).duplicate()
 	if not camp.is_empty():
