@@ -602,6 +602,8 @@ func _stream() -> void:
 	pieces.close_keep = aboard_parked
 	if not _roomy and walk_in != null and walk_in.fade < 0.99:
 		pieces.own_back()
+	# how far past that a set of pictures is fetched before it is seen: much on the way down from a flight, little on foot
+	pieces.lead = 160.0 if flight.phase == "air" or view > 60.0 else 70.0
 	pieces.stream(fc, reach, get_process_delta_time())
 	land.stream(fc, reach)
 	# (12-24 flight video: the zoom follows the speed, so the view kept crossing 150 m and every chunk was rebuilt with
@@ -1760,8 +1762,7 @@ func _touch_down(gy: float) -> void:
 		_hand_t = 0.0
 		ship.set_process(false)
 		_mule_gain()
-		if pieces.mats.has(sk.pic_atlas):
-			(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 1.0 if sk.pics_line_up else 0.001)
+		_pic_set("fade_k", 1.0 if sk.pics_line_up else 0.001)
 	else:
 		ship.queue_free()
 	ship = null
@@ -1826,8 +1827,7 @@ func _handover(delta: float) -> void:
 	var k := clampf(_hand_t / HAND_S, 0.0, 1.0)
 	if is_instance_valid(_hand) and _hand.get("_mat") is ShaderMaterial:
 		(_hand.get("_mat") as ShaderMaterial).set_shader_parameter("fade_k", 1.0 - k)
-	if pieces.mats.has(sk.pic_atlas):
-		(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 1.0 if sk.pics_line_up else maxf(k, 0.001))      # (the Mule's two pictures line up: hers stands whole under the one that goes)
+	_pic_set("fade_k", 1.0 if sk.pics_line_up else maxf(k, 0.001))      # (the Mule's two pictures line up: hers stands whole under the one that goes)
 	if k >= 1.0:
 		_hand_done()
 
@@ -1836,8 +1836,16 @@ func _hand_done() -> void:
 	if _hand != null and is_instance_valid(_hand):
 		_hand.queue_free()
 	_hand = null
-	if pieces != null and pieces.mats.has(sk.pic_atlas):
-		(pieces.mats[sk.pic_atlas] as ShaderMaterial).set_shader_parameter("fade_k", 1.0)
+	_pic_set("fade_k", 1.0)
+
+
+## to the pictures she is parked in
+func _pic_set(what: String, v: float) -> void:
+	if pieces == null:
+		return
+	for a in sk.pic_atlases():
+		if pieces.mats.has(a):
+			(pieces.mats[a] as ShaderMaterial).set_shader_parameter(what, v)
 
 
 ## her parked picture stands in its own chunk wherever she is (it was built into the pad's fixed chunk before, and every

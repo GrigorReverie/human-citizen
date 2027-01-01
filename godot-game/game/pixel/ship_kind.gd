@@ -11,6 +11,7 @@ var look := ""                       # what he thinks when he looks at her
 # --- pictures
 var pic := "mule_landed"             # parked, ramp down
 var pic_atlas := "mule_parked"
+var move_atlas := ""                 # what shows only while her ramp or pods move, on a sheet of its own ("" = on the same one)
 var decks: ShipDecks = null          # a ship with storeys and rooms to walk: her floor maps, lift, doors, ladders
 var seat_dy := 0.0                   # the pilot's floor over floor_y
 var ramp_layers := 0                 # her parked picture is a body with this many ramp poses ...
@@ -206,6 +207,7 @@ static func brask() -> ShipKind:
 	s.look = "Fifty-eight metres of tired Brask. She'll fly."
 	s.pic = "brask_landed"
 	s.pic_atlas = "brask_landed"
+	s.move_atlas = "brask_move"
 	s.ramp_layers = 9
 	s.pod_layers = 4
 	s.fly = "res://pixel/ships/brask_fly.json"
@@ -315,6 +317,10 @@ func pose(shut: float, pods: float) -> String:
 			if pods >= float(e[0]):
 				p = e[1]
 	return p
+
+
+func pic_atlases() -> Array:
+	return [pic_atlas] if move_atlas == "" else [pic_atlas, move_atlas]
 
 
 func pods_swing() -> bool:

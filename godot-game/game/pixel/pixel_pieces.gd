@@ -536,6 +536,8 @@ func making_room() -> bool:
 
 
 var _stream_t := 0.0
+var lead := 160.0                    # m past the reach where a set of pictures is fetched (valley_main)
+
 func stream(focus: Vector2, reach: float, dt: float) -> void:
 	_stream_t += dt
 	if _stream_t < 0.25:
@@ -554,9 +556,9 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 			var mi: MultiMeshInstance3D = e[0]
 			if not is_instance_valid(mi):
 				continue
-			var near: bool = d < reach + 160.0 and (close_r <= 0.0 or _any_near(e[5], focus, close_r))
+			var near: bool = d < reach + lead and (close_r <= 0.0 or _any_near(e[5], focus, close_r))
 			mi.visible = near and (_atlas_on.get(e[2], false) or not _held_back.has(e[2]))
-			if near or close_r <= 0.0 and d < reach + 250.0:
+			if near or close_r <= 0.0 and d < reach + lead + 90.0:
 				near_atlas[e[2]] = true
 			elif close_r > 0.0 and _atlas_on.get(e[2], false):
 				let_go[e[2]] = true
@@ -713,7 +715,8 @@ func look_close(cam: Camera3D, own: Variant) -> void:
 			if stay.has(a):
 				continue
 			if str(k) == str(own):
-				_own_atlas = a
+				if _own_atlas == "":         # (her body comes first; what moves on her may lie on another sheet)
+					_own_atlas = a
 				continue
 			if not _close_at.has(a):
 				_close_at[a] = []

@@ -218,7 +218,7 @@ func _hers() -> Array:
 ## her own sheets: the parked picture, her decks and their doors
 func _atlases() -> Array:
 	var pre: String = main.sk.decks._pre + "_" if main.sk.decks != null else "?"
-	return main.pieces.mats.keys().filter(func(a): return a == main.sk.pic_atlas or String(a).begins_with(pre) and String(a).ends_with("_cut"))
+	return main.pieces.mats.keys().filter(func(a): return a in main.sk.pic_atlases() or String(a).begins_with(pre) and String(a).ends_with("_cut"))
 
 
 # ------------------------------------------------------------------ the pilot's seat, in the air
