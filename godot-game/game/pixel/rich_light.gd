@@ -1,11 +1,12 @@
 class_name RichLight
 extends Node3D
-## Richer light (link rich=1; parts: richwin, richcone, richbloom = 0 switches one off). Three cheap layers drawn in the low-res
+## Richer light (on since 01-01, link rich=0 = off; parts: richwin, richcone, richbloom = 0 switches one off). Three cheap layers drawn in the low-res
 ## picture, so their edges are art pixels too: lit windows thrown on the ground, lit air under the street lamps, and one pass
 ## that lets bright things bloom and warms the air by day. Window places: blender/pixel_town (T.window), [x, y, z, w, h, face].
 const WINS := "res://pixel/rich_windows.json"
 const WARM := [Color(1.0, 0.66, 0.34), Color(1.0, 0.74, 0.46), Color(1.0, 0.58, 0.27)]
 var main: Node
+var on := true          # off for a moment while the Speed check times the look before
 var _win: MeshInstance3D
 var _cone: MultiMeshInstance3D
 var _bloom: MeshInstance3D
@@ -109,7 +110,7 @@ func _bloom_quad() -> void:
 
 
 func tick(lit: float, night: float) -> void:
-	RenderingServer.global_shader_parameter_set("px_rich", Vector4(1.0, night, 0.0, 0.0))
+	RenderingServer.global_shader_parameter_set("px_rich", Vector4(1.0 if on else 0.0, night, 0.0, 0.0))
 	for m in _mats:
 		m.set_shader_parameter("lit", clampf(lit * 1.15 - 0.10, 0.0, 1.0))
 		m.set_shader_parameter("night", night)

@@ -15,7 +15,7 @@ global uniform vec4 pole1;             // unused. Lamp rays test them exactly (a
 global uniform vec4 pole2;             // height buffer, so the marched rays stepped over it: Grigor 12-21 NOTE "the
 global uniform vec4 pole3;             // shadow ... from the street light isn't accurate to a pole and is chopped")
 global uniform vec4 px_clean;         // V3 clean look (link clean=1): x crisp one-tone sun shadows, y lighter contact shade, z smaller lamp halos
-global uniform vec4 px_rich;          // richer light (link rich=1): x on, y night 0..1, z fine art pixels
+global uniform vec4 px_rich;          // richer light (link rich=0 = off): x on, y night 0..1, z fine art pixels
 global uniform vec3 sun_dir;          // unit vector TOWARDS the sun
 global uniform vec4 sun_color;
 global uniform vec4 sky_color;     // fill from above (cool)

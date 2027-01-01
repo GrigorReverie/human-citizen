@@ -157,7 +157,7 @@ func walls(y0: float) -> void:
 
 var _hold_rect: TextureRect
 
-## 01-01 (Grigor: "better more accurate and dynamic shadows", link rich=1): exact = the still shadows look at every cell on
+## 01-01 (Grigor: "better more accurate and dynamic shadows", link rich=0 = off): exact = the still shadows look at every cell on
 ## the ray's way, and the lamps that stand still get shadows of their own, baked beside the sun's. The softened picture is
 ## then twice as wide: left the sun's, right the lamps' (four of them, one a channel), so no program needs one picture more
 var exact := false

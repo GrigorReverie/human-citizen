@@ -271,7 +271,8 @@ func _ready() -> void:
 		zoom_detail = ZoomDetail.new(self)
 		var gr := ground                  # (every land of the planet is such a place, wherever it lies)
 		ZoomDetail.land_at = func(x: float, z: float) -> String: return String(LandKits.at(gr, x, z).get("id", ""))
-	if opts.get("rich", "0") == "1":
+	# richer light and exact shadows, in the game since 01-01 (Grigor: "Publish"); link rich=0 = the look before
+	if opts.get("rich", "1") != "0":
 		if opts.get("richsh", "1") != "0":
 			hf.set_exact()
 			CaptainSprite.lamp_k = 2.2
