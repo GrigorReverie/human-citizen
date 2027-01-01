@@ -21,7 +21,8 @@ permissions:
 
 jobs:
   app:
-    runs-on: macos-26
+    # (the Intel Macs: same Xcode. On 01-01 GitHub had no macos-26 free twice and gave up after 15 minutes each time)
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
