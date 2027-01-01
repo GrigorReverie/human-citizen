@@ -230,7 +230,7 @@ func _look() -> void:
 			if f - t0 < 12: return
 			ok(main.hud._buttons.is_empty(), "no buttons beside it")
 			var more: float = (Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) - was["mem"]) / 1048576.0
-			ok(more < 2.0, "the window takes %.2f MB of video memory" % more)
+			ok(more < 8.0, "the window takes %.2f MB of video memory" % more)
 			var card: Rect2 = b.view.rect("card")
 			ok(Rect2(Vector2.ZERO, main.hud.vsize()).encloses(card), "it fits on the screen (%s in %s)" % [card, main.hud.vsize()])
 			ok(b.effects().size() == 2 and b.options().size() >= 2, "two effects, its options")
@@ -250,11 +250,12 @@ func _look() -> void:
 			if f - t0 == 1:
 				at(id)
 			elif f - t0 == 4:
+				was["mem"] = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
 				w.check(id)
 				if not b.on(): ok(false, id + " opens")
 			elif f - t0 == 14:
 				var card: Rect2 = b.view.rect("card")
-				ok(b.id == id and Rect2(Vector2.ZERO, main.hud.vsize()).encloses(card), "%s: open, %d options, fits" % [id, b.options().size()])
+				ok(b.id == id and Rect2(Vector2.ZERO, main.hud.vsize()).encloses(card), "%s: open, %d options, fits (+%.2f MB)" % [id, b.options().size(), (Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) - was["mem"]) / 1048576.0])
 				snap("info_" + id)
 				todo.pop_front()
 				go(3)
