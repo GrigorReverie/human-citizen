@@ -68,7 +68,7 @@ void fragment() {
 	vec3 p = vec3(xz.x, hf_receiver(uv, xz), xz.y);
 	vec3 n = vec3(0.0, 1.0, 0.0);
 	float occ = 0.0;
-	if (px_clean.x < 0.5 || far_on < 0.5) {
+	if (px_clean.x < 0.5 || far_on < 0.5 || px_rich.x > 0.5) {
 		occ = hf_march(p, n, FRAGCOORD.xy);
 	} else {
 		// the clean look takes one ray a cell: hf_march_hard + hf_ray (light_common), step for step, with the early stop

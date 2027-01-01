@@ -280,6 +280,14 @@ vec2 push_bend(vec2 xz) {
 
 vec3 px_grade(vec3 c, float far) {
 	c *= grade.rgb;
+	if (px_rich.x > 0.5) {
+		float m = max(c.r, max(c.g, c.b));       // a lamp's pool keeps its warm colour at night instead of running into white
+		float over = max(m - 0.60, 0.0) * px_rich.y;
+		c *= (m - over + over / (1.0 + over * 1.5)) / max(m, 1e-3);
+		c *= mix(vec3(1.0), vec3(1.0, 0.90, 0.74), clamp(over * 1.6, 0.0, 1.0));
+		vec3 hi = max(c - 0.66, vec3(0.0));      // bright sand keeps its colours and its detail (it ran into flat orange before)
+		c = min(c, vec3(0.66)) + hi / (1.0 + hi * 1.35);
+	}
 	// V3 drama: a gentle S-curve and a little more colour, so light and shadow part further (cheap, every pixel)
 	float l = dot(c, vec3(0.3, 0.59, 0.11));
 	float ls = l * l * (3.0 - 2.0 * clamp(l, 0.0, 1.0));
@@ -328,6 +336,16 @@ float px_contact_ao(vec3 p) {
 		dir = vec2(dir.x - dir.y, dir.x + dir.y) * 0.70710678;      // an eighth of a turn on
 		float h = hf_dec(texture(hf_top, (q - hf_rect.xy) / hf_rect.z).rg);
 		occ += clamp((h - p.y - 0.2) / (rad * 1.3), 0.0, 1.0);
+	}
+	if (px_rich.x > 0.5) {
+		// a tight dark line right where things meet the ground, and the wider pool back at half its old strength
+		float near = 0.0;
+		for (int i = 0; i < 6; i++) {
+			vec2 q = p.xz + dir * (i < 3 ? 0.28 : 0.55);
+			dir = vec2(dir.x * 0.5 - dir.y * 0.8660254, dir.x * 0.8660254 + dir.y * 0.5);
+			near += clamp((hf_dec(texture(hf_top, (q - hf_rect.xy) / hf_rect.z).rg) - p.y - 0.12) / 0.5, 0.0, 1.0);
+		}
+		return (1.0 - clamp(occ / 8.0, 0.0, 1.0) * 0.30) * (1.0 - clamp(near / 6.0, 0.0, 1.0) * 0.40);
 	}
 	return 1.0 - clamp(occ / 8.0, 0.0, 1.0) * 0.65 * (1.0 - 0.7 * px_clean.y);
 }

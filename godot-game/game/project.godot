@@ -434,6 +434,10 @@ pole3={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+px_rich={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 px_clean={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

@@ -60,6 +60,7 @@ var hour_s := 75.0
 const RUN_V := 4.0                # his run, m/s (Grigor 12-23 NOTE "running seems too fast": was 5.0)
 var opts := {}
 var _glow_fixed: Array = []
+var rich: RichLight
 var _env: Environment
 var _wanted := {}
 var _small_r := 0.0
@@ -270,6 +271,10 @@ func _ready() -> void:
 		zoom_detail = ZoomDetail.new(self)
 		var gr := ground                  # (every land of the planet is such a place, wherever it lies)
 		ZoomDetail.land_at = func(x: float, z: float) -> String: return String(LandKits.at(gr, x, z).get("id", ""))
+	if opts.get("rich", "0") == "1":
+		rich = RichLight.new()
+		add_child(rich)
+		rich.setup(self, opts)
 	_ship_at.y = ground.height_at(_ship_at.x, _ship_at.z) if fleet.on else _ship_at.y
 	_set_parked_picture_at(_ship_at)
 	fleet.stand()
@@ -863,6 +868,8 @@ func _shared(delta: float) -> void:
 		var c: Color = l[1] * (1.0 if l.size() > 4 and l[4] else dark)
 		gc.append(Vector4(c.r, c.g, c.b, l[3]))
 	_halos(gp, gc)
+	if rich:
+		rich.tick(lit, night)
 	(_halo.material_override as ShaderMaterial).render_priority = 111 if storm != null and storm.hazy() and not in_cave_dark else 0   # glows through dust, rain and fog
 	while gp.size() < 16:
 		gp.append(Vector4.ZERO)

@@ -168,6 +168,16 @@ vec3 sand_detail(vec3 sand, vec2 xz, float b1, float b2, float detail, vec2 sr, 
 	sand = mix(sand, sand * vec3(1.04, 1.03, 1.01) + vec3(0.02, 0.018, 0.012), drift * 0.7 * detail);
 	sand = mix(sand, sand * vec3(0.88, 0.83, 0.80), grav * 0.6 * detail);
 	sand = mix(sand, sand * vec3(0.90, 0.89, 0.88) + vec3(0.0, 0.004, 0.01), crust * 0.75 * detail);
+	if (px_rich.x > 0.5) {
+		// not one orange: broad tongues of pale blown sand over redder ground, long streaks the wind has combed out
+		vec2 wl = vec2(dot(wq, vec2(0.93, -0.36)), dot(wq, vec2(0.36, 0.93)));
+		float ton = px_noise(wl / vec2(19.0, 6.5) + vec2(b2 * 1.5, 11.0)) * 0.62 + px_noise(wl / vec2(6.0, 1.7) + 23.0) * 0.38;
+		sand = mix(sand, sand * vec3(0.90, 0.80, 0.72), (1.0 - smoothstep(0.30, 0.50, ton)) * 0.75);
+		sand = mix(sand, sand * vec3(1.02, 1.09, 1.20), smoothstep(0.52, 0.72, ton) * 0.85);
+		// a fine, even bed of grit between the stones: three shades, one art pixel each
+		float g2 = gr_hash(floor(sv / max(pxm, 0.03)) + 71.0);
+		sand *= 1.0 + (step(0.93, g2) * 0.07 - step(g2, 0.075) * 0.10) * detail * (0.45 + grav);
+	}
 	// fine grain: one art pixel a shade either way (screen-aligned cells, so no diamond grid)
 	float gh = gr_hash(floor(sv / vec2(0.06, 0.1)));
 	sand *= 1.0 + (gh - 0.5) * 0.045 * detail;

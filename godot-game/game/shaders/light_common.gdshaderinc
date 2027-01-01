@@ -15,6 +15,7 @@ global uniform vec4 pole1;             // unused. Lamp rays test them exactly (a
 global uniform vec4 pole2;             // height buffer, so the marched rays stepped over it: Grigor 12-21 NOTE "the
 global uniform vec4 pole3;             // shadow ... from the street light isn't accurate to a pole and is chopped")
 global uniform vec4 px_clean;         // V3 clean look (link clean=1): x crisp one-tone sun shadows, y lighter contact shade, z smaller lamp halos
+global uniform vec4 px_rich;          // richer light (link rich=1): x on, y night 0..1, z fine art pixels
 global uniform vec3 sun_dir;          // unit vector TOWARDS the sun
 global uniform vec4 sun_color;
 global uniform vec4 sky_color;     // fill from above (cool)
@@ -366,13 +367,13 @@ float hf_march(vec3 wp, vec3 n, vec2 frag) {
 		vec2 span;
 		vec2 sp2;
 		occ = hf_ray(p, L, steps, span);
-		if (span.y > 0.0 && px_clean.x < 0.5) {
+		if (span.y > 0.0 && (px_clean.x < 0.5 || px_rich.x > 0.5)) {
 			// soft rim: two side rays (the sun as a disc about 0.5 degrees across), only where the main ray met
 			// something; open ground away from the ship costs one ray as before
 			// the rim is at least about one buffer texel wide, so the texel stair never shows as a jagged edge
 			// V3 (round 3): a wider light source, about 3 degrees (a soft desert sun through haze): the penumbra grows
 			// with the distance to the blocker, so contact shadows stay crisp and long shadows go soft at their tips
-			float ang = max(0.026, 1.1 * (hf_rect.z / float(textureSize(hf_top, 0).x)) / max(span.x, 1.5));
+			float ang = max(px_rich.x > 0.5 ? 0.034 : 0.026, 1.1 * (hf_rect.z / float(textureSize(hf_top, 0).x)) / max(span.x, 1.5));
 			// the two diagonal rays; in the penumbra (they differ) the other diagonal, then an inner ring at half the
 			// angle, nine even steps
 			float h = ang * 0.5;
@@ -493,7 +494,8 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 		occ = max(occ, pole_sun(wp, pick4(i, pole0, pole1, pole2, pole3)));
 	}
 	if (px_clean.x > 0.5) {
-		occ = smoothstep(0.3, 0.7, occ);       // clean look: one crisp shadow tone, like the reference art
+		occ = px_rich.x > 0.5 ? smoothstep(0.10, 0.90, occ) : smoothstep(0.3, 0.7, occ);       // rich: crisp where the shadow touches its caster, soft at its far end
+		// clean look: one crisp shadow tone, like the reference art
 	}
 	if (ss_ship.w > 1.5) {
 		// near the ground her shadow keeps the crisp edge; it blurs as she climbs (ss_ship.w - 2 = 0 .. 1)
@@ -656,6 +658,13 @@ vec3 paint_light_dir(vec3 albedo, vec3 n, float vis, vec3 ld) {
 	// the side turned away from the sun leans violet (painted shadow colour)
 	amb = mix(amb, shade_color.rgb, (1.0 - lit) * 0.5);
 	// a cast shadow is one even, see-through cool layer over the sunlit colour (no extra shading inside it)
+	if (px_rich.x > 0.5) {
+		// the sky fills a shadow with blue, and the half-lit rim round it glows warm (the last of the sun through the dust)
+		float day = clamp(sun_dir.y * 4.0, 0.0, 1.0) * (1.0 - px_rich.y);
+		vec3 sh = mix(vec3(1.0), mix(CAST_SHADOW, vec3(0.36, 0.43, 0.72), day), (1.0 - vis) * lit);
+		float rim = 4.0 * vis * (1.0 - vis) * lit * day;
+		return albedo * (direct + amb) * sh * (vec3(1.0) + rim * vec3(0.20, 0.03, -0.08));
+	}
 	return albedo * (direct + amb) * mix(vec3(1.0), CAST_SHADOW, (1.0 - vis) * lit);
 }
 

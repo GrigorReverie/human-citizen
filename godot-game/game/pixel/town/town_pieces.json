@@ -11388,8 +11388,8 @@
    ],
    "sway": 0.0,
    "size_m": [
-    4.62,
-    3.66
+    4.74,
+    3.78
    ],
    "height_m": 24.0,
    "real_height_m": 2.1,
@@ -11405,8 +11405,8 @@
    "m_per_px": 0.06,
    "glow": true,
    "anchor": [
-    38.0,
-    39.0
+    39.0,
+    41.0
    ],
    "top": {
     "img": "res://pixel/town/top/town_crates_hb.png",
@@ -11419,10 +11419,10 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    754,
-    639,
-    77,
-    61
+    1698,
+    190,
+    79,
+    63
    ]
   },
   "town_dish": {
@@ -12617,11 +12617,11 @@
    ],
    "sway": 0.0,
    "size_m": [
-    13.14,
-    12.54
+    13.44,
+    13.14
    ],
    "height_m": 24.0,
-   "real_height_m": 6.6,
+   "real_height_m": 8.2,
    "footprint_r": 2.8,
    "footprint_m": [
     12,
@@ -12634,8 +12634,8 @@
    "m_per_px": 0.06,
    "glow": true,
    "anchor": [
-    109.5,
-    148.0
+    113.5,
+    154.0
    ],
    "top": {
     "img": "res://pixel/town/top/town_office_hb.png",
@@ -12648,10 +12648,10 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    957,
-    4,
-    219,
-    209
+    951,
+    0,
+    224,
+    219
    ],
    "inside": {
     "inner": [
@@ -12927,8 +12927,8 @@
    ],
    "sway": 0.0,
    "size_m": [
-    5.94,
-    5.88
+    6.0,
+    6.24
    ],
    "height_m": 24.0,
    "real_height_m": 3.4,
@@ -12945,15 +12945,15 @@
    "glow": true,
    "anchor": [
     50.5,
-    74.0
+    75.0
    ],
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    665,
-    436,
-    99,
-    98
+    659,
+    412,
+    100,
+    104
    ],
    "top": {
     "img": "res://pixel/town/top/town_pump_hb.png",
@@ -13029,10 +13029,10 @@
    "sway": 0.0,
    "size_m": [
     12.84,
-    11.04
+    11.1
    ],
    "height_m": 24.0,
-   "real_height_m": 4.8,
+   "real_height_m": 5.4,
    "footprint_r": 3.6,
    "footprint_m": [
     10,
@@ -13059,10 +13059,10 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1704,
-    4,
+    1698,
+    0,
     214,
-    184
+    185
    ],
    "inside": {
     "inner": [
@@ -13258,11 +13258,11 @@
    ],
    "sway": 0.0,
    "size_m": [
-    15.9,
-    9.42
+    16.02,
+    9.3
    ],
    "height_m": 24.0,
-   "real_height_m": 1.6,
+   "real_height_m": 1.8,
    "footprint_r": 1.5,
    "footprint_m": [
     21,
@@ -13275,8 +13275,8 @@
    "m_per_px": 0.06,
    "glow": true,
    "anchor": [
-    132.5,
-    88.0
+    133.5,
+    84.0
    ],
    "top": {
     "img": "res://pixel/town/top/town_solar_hb.png",
@@ -13289,10 +13289,10 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    4,
-    271,
+    0,
     265,
-    157
+    267,
+    155
    ]
   },
   "town_stall": {
@@ -13359,10 +13359,10 @@
    "sway": 0.0,
    "size_m": [
     17.4,
-    13.38
+    13.8
    ],
    "height_m": 24.0,
-   "real_height_m": 4.4,
+   "real_height_m": 5.4,
    "footprint_r": 5.0,
    "footprint_m": [
     15,
@@ -13376,7 +13376,7 @@
    "glow": true,
    "anchor": [
     145.0,
-    141.0
+    146.0
    ],
    "top": {
     "img": "res://pixel/town/top/town_store_hb.png",
@@ -13389,10 +13389,10 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    659,
-    4,
+    653,
+    0,
     290,
-    223
+    230
    ],
    "inside": {
     "inner": [
@@ -13555,11 +13555,11 @@
    ],
    "sway": 0.0,
    "size_m": [
-    5.16,
-    6.72
+    5.88,
+    7.68
    ],
    "height_m": 24.0,
-   "real_height_m": 5.4,
+   "real_height_m": 6.0,
    "footprint_r": 2.4,
    "footprint_m": [
     4.4,
@@ -13573,7 +13573,7 @@
    "glow": true,
    "anchor": [
     40.5,
-    89.0
+    99.0
    ],
    "top": {
     "img": "res://pixel/town/top/town_tank_hb.png",
@@ -13586,10 +13586,10 @@
    "source": "blender 5.3.1: blender/pixel_town/town.py",
    "atlas": "town",
    "rect": [
-    1487,
-    271,
-    86,
-    112
+    1481,
+    193,
+    98,
+    128
    ]
   },
   "town_tower": {

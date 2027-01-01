@@ -240,7 +240,13 @@ void fragment() {
 	vec2 uv = rect.xy + UV * rect.zw;
 	vec4 c = texture(col, uv);
 	if (fine_k > 0.0) {
-		c = mix(c, fine_tex(uv, c), fine_k);
+		if (px_rich.x > 0.5 && px_lod.z > 0.03) {
+			// an art pixel covers two or three of the fine dots: take the middle of four, or they sparkle
+			vec2 fo = vec2(px_lod.z * 0.25 / (0.06 * 1.0)) / vec2(textureSize(col, 0));
+			c = mix(c, 0.25 * (fine_tex(uv + fo, c) + fine_tex(uv - fo, c) + fine_tex(uv + vec2(fo.x, -fo.y), c) + fine_tex(uv + vec2(-fo.x, fo.y), c)), fine_k);
+		} else {
+			c = mix(c, fine_tex(uv, c), fine_k);
+		}
 	}
 	if (c.a < 0.5) {
 		discard;
@@ -313,6 +319,15 @@ void fragment() {
 	if (stiff < 0.5) {
 		vec3 tcam = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
 		n = normalize(mix(n, normalize(vec3(0.0, 1.0, 0.0) + tcam * 0.45), 0.7));
+	}
+	if (px_rich.x > 0.5 && fine_k > 0.0 && stiff > 0.5) {
+		// what the fine picture shows is there in the light too: rivets, ribs and joints catch the sun on one side
+		vec2 e = vec2(0.5) / vec2(textureSize(col, 0));
+		vec3 lw = vec3(0.3, 0.59, 0.11);
+		float l0 = dot(c.rgb, lw);
+		float lx = dot(fine_tex(uv + vec2(e.x, 0.0), c).rgb, lw) - l0;
+		float ly = dot(fine_tex(uv + vec2(0.0, e.y), c).rgb, lw) - l0;
+		n = normalize(n + (-normalize(INV_VIEW_MATRIX[0].xyz) * lx * nflip + normalize(INV_VIEW_MATRIX[1].xyz) * ly) * 1.9 * fine_k);
 	}
 	n = normalize(n + vec3(0.0, 0.55 * snowy, 0.0));      // (snow light comes from everywhere: its sides are blue, not brown)
 	vec3 wp = base + axr * local_x + vec3(0.0, t.b * hgt + 0.15, 0.0);
@@ -582,6 +597,20 @@ void fragment() {
 		o += albedo * vec3(0.80, 0.74, 0.64) * 0.62 * (0.55 + 0.45 * max(n.y, 0.0)) * under_roof;      // the room's ceiling panels, as CUT below
 #endif
 		o += px_rim(albedo, n, INV_VIEW_MATRIX[2].xyz, vis) * (0.15 + 0.85 * stiff) * (1.0 - 0.85 * snowy) * cave_dim();
+		if (px_rich.x > 0.5 && stiff > 0.5) {
+			// what shines: glass and solar cells mirror the sky in slanting bands, bare metal and painted roofs take a sheen
+			float glass = smoothstep(0.02, 0.09, c.b - c.r) * (1.0 - smoothstep(0.30, 0.50, dot(c.rgb, vec3(0.333))));
+			float grey = (1.0 - smoothstep(0.05, 0.13, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)))) * smoothstep(0.5, 0.9, n.y);
+			vec3 wq = wp;
+			float band = px_noise(vec2(dot(wq, vec3(0.50, 0.85, 0.28)) * 0.9, 3.0)) * 0.65 + px_noise(vec2(dot(wq, vec3(0.50, 0.85, 0.28)) * 2.7, 9.0)) * 0.35;
+			vec3 skyc = mix(sky_color.rgb * 1.5, sun_color.rgb, 0.25 + 0.45 * (1.0 - smoothstep(0.2, 0.7, sun_dir.y)));
+			float dayk = 1.0 - 0.75 * px_rich.y;
+			o += skyc * glass * (smoothstep(0.50, 0.66, band) * 0.24 + 0.06) * dayk;
+			vec3 hv = normalize(sun_dir + normalize(INV_VIEW_MATRIX[2].xyz));
+			float sp = pow(clamp(dot(n, hv), 0.0, 1.0), 22.0);
+			o += sun_color.rgb * sp * (glass * 0.5 + grey * 0.22) * vis;
+			o += skyc * grey * 0.07 * (0.5 + band) * dayk;
+		}
 #ifdef CUT
 		o += albedo * vec3(0.12, 0.135, 0.18) * wi_t.y * (1.0 - 0.8 * wi_t.z);      // in the cave: a faint cool fill, so the rock still reads past the lamps (deep parts: almost none, wi_t.z)
 		// Grigor 12-21 (NOTE from Halden at dawn): "the interior of the buildings seem dark even when there is lighting
