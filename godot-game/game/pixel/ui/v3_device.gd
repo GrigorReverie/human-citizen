@@ -1358,19 +1358,26 @@ func _draw_crew(c: Control) -> void:
 	_done(y)
 
 
+## Ines in the air: fly him to his marker, land her, give him the stick back
+func _ines_chips() -> Array:
+	var flying: bool = main.core != null and main.core.pilot
+	var out := [["FLY TO MARKER", "u:ines_fly", flying and main.core.dest != null and not main.core.arrived], ["LAND HER", "u:land", main._landing]]
+	if flying:
+		out.append(["MY STICK", "u:ines_off", false])
+	return out
+
+
 var crew_open := ""                  # CREW: whose orders are open under their row
 
 
-## one crewmate's orders under their row: chips for the plain orders (away team), rows for their own skills
-func _crew_orders(c: Control, y: float, n: String, pl) -> float:
-	var b := _body()
-	var x := b.position.x + V3Style.pt(14)
+## the chips under one crewmate's row: TALK, the plain orders, and what fits them now
+func crew_chips(n: String, pl) -> Array:
 	var chips := []
 	if pl.crew.home.has(n):
 		# aboard, not with him (Grigor 12-31: the squad is whoever he says comes with him)
 		chips = [["COME WITH ME", "p:crew_join:" + n, false]]
 		if n == "Ines" and main.flight.phase == "air":
-			chips += [["INES FLIES", "u:ines_fly", false], ["MY STICK", "u:ines_off", false]]
+			chips += _ines_chips()
 		elif n == "Tomas":
 			chips.append(["SHIP REPORT", "crewsay:Tomas", false])
 	elif pl.crew.members().has(n):
@@ -1383,15 +1390,30 @@ func _crew_orders(c: Control, y: float, n: String, pl) -> float:
 			for v in hud.squad.STANCES:
 				chips.append([{"relaxed": "RELAX"}.get(v, v.to_upper()), "sq:crew_stance:%s:%s" % [n, v], v == cur])
 	elif n == "Ines" and main.flight.phase == "air":
-		chips = [["INES FLIES", "u:ines_fly", false], ["MY STICK", "u:ines_off", false]]
+		chips = _ines_chips()
 	elif n == "Tomas":
 		chips = [["SHIP REPORT", "crewsay:Tomas", false]]
+	# Grigor 12-31: "more orders to basically all the crews through the watch ... related to what they are doing, or how we
+	# start conversations": TALK first (on the radio, wherever they are), then what fits them now
+	chips.push_front(["TALK", "u:crew_radio:" + n, false])
+	if pl.crew.home.has(n) and n == "Ines" and main.flight.phase != "air" and main.aboard_parked:
+		chips.append(["FLY TO MARKER", "u:ines_go", main.ines_trip])
+	if pl.crew.home.has(n) and n == "Ines":
+		chips.append(["PLOT THE WAY", "p:role_nav", false])
 	if n == "Rook":
 		# Grigor 12-31: the rover in and out of the Brask's hold, with him or not
 		if main.rook_park_ok("in"):
 			chips.append(["ROVER ABOARD", "u:rook_park_in", false])
 		elif main.rook_park_ok("out"):
 			chips.append(["ROVER OUT", "u:rook_park_out", false])
+	return chips
+
+
+## one crewmate's orders under their row: chips for the plain orders (away team), rows for their own skills
+func _crew_orders(c: Control, y: float, n: String, pl) -> float:
+	var b := _body()
+	var x := b.position.x + V3Style.pt(14)
+	var chips := crew_chips(n, pl)
 	for ch in chips:
 		var tw := V3Style.caps_width(String(ch[0]), 8, 600) + V3Style.pt(18)
 		if x + tw > b.end.x:
