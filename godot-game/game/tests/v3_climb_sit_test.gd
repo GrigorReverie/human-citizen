@@ -7,6 +7,7 @@ var fails := 0
 var out := ""
 var part := ""
 var zoom := "14"
+var only := ""                       # up = just the way up (for pictures)
 var t := 0.0
 var f := 0
 var stage := 0
@@ -24,7 +25,9 @@ func ok(c: bool, what: String) -> void:
 
 func _initialize():
 	for a in OS.get_cmdline_user_args():
-		for k in ["out", "part", "zoom"]:
+		if a.begins_with("every="):
+			every = int(a.substr(6))
+		for k in ["out", "part", "zoom", "only"]:
 			if a.begins_with(k + "="):
 				set(k, a.substr(k.length() + 1))
 	main = load("res://pixel/pixel_valley.tscn").instantiate()
@@ -70,6 +73,9 @@ func save(n: String) -> void:
 	if strip.is_empty():
 		return
 	DirAccess.make_dir_recursive_absolute(out)
+	if every < 5:                        # one by one, for a moving picture
+		for i in strip.size():
+			(strip[i] as Image).save_png("%s/%s_%03d.png" % [out, n, i])
 	var cols := mini(strip.size(), 8)
 	var im := Image.create(300 * cols, 330 * ceili(strip.size() / 8.0), false, Image.FORMAT_RGBA8)
 	for i in strip.size():
@@ -92,7 +98,8 @@ func _plan() -> void:
 	for id in ids:
 		if part == "" or part == id:
 			plan.append(["ladder", id, true])
-			plan.append(["ladder", id, false])
+			if only != "up":
+				plan.append(["ladder", id, false])
 	if part == "" or part == "seat":
 		plan.append(["sit"])
 		plan.append(["hold", 2.5])
