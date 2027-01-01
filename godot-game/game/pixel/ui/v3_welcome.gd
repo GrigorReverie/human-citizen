@@ -689,7 +689,7 @@ func rows() -> Array:
 			else ["cool", "Cooler phone", ["Off", "On"], int(cool)]]
 	if AppGraphics.here():
 		var w := AppGraphics.next()
-		out += [["gfx", "Graphics" if w == AppGraphics.way() else "Close the app and open it", ["As before", "Metal"], int(w == "metal")]]
+		out += [["gfx", "Graphics" if w == AppGraphics.way() else "Restart the app", ["Before", "Metal"], int(w == "metal")]]
 	return out
 
 
