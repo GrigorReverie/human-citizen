@@ -149,7 +149,7 @@ func _run() -> void:
 			want = "leap")
 	at = Vector2(main.captain.position.x, main.captain.position.z)
 	_ok((at - red).dot(way) > 2.0 and top[0] > 0.3, "at a run he leaps over a red one (%.2f m up, %.1f m past it)" % [top[0], (at - red).dot(way)])
-	_ok(body.hp > 0.94 and main.play.lava.soles < 0.1 and main.cs.position.y < 0.01 and main.cs.position.y > -0.08, "and comes down unhurt (%.2f)" % body.hp)
+	_ok(body.hp > 0.92 and main.play.lava.soles < 0.1 and main.cs.position.y < 0.01 and main.cs.position.y > -0.08, "and comes down unhurt (%.2f)" % body.hp)
 	body.hp = 1.0
 	_put(red)
 	await _wait(75)

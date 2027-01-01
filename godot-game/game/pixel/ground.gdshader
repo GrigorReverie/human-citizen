@@ -299,11 +299,11 @@ vec3 land_floor(vec3 c, vec2 wq, vec2 sv, vec4 feel, vec2 gro, vec3 own, float b
 		// the drift: its edge has a thin shade on the far side, its back a lighter one
 		float rip = sin(dot(wq, vec2(0.84, 0.54)) * 6.5 + a * 7.0 + fine * 1.6);
 		float near_ = smoothstep(0.17, 0.09, pxm);
-		vec3 as = mix(vec3(0.335, 0.315, 0.318), vec3(0.485, 0.462, 0.455), smoothstep(0.35, 1.25, lie));
+		vec3 as = mix(vec3(0.235, 0.240, 0.262), vec3(0.395, 0.402, 0.425), smoothstep(0.35, 1.25, lie));
 		as *= 1.0 + (smoothstep(0.35, 0.95, rip) * 0.075 - smoothstep(-0.3, -0.95, rip) * 0.065) * smoothstep(0.30, 0.10, pxm) * smoothstep(0.55, 0.9, lie);
 		as *= 1.0 + (speck - 0.5) * 0.085;
-		as = mix(as, vec3(0.175, 0.155, 0.155), step(0.980, speck) * 0.65 * near_);                // cinders
-		as = mix(as, vec3(0.63, 0.61, 0.60), step(speck, 0.012) * 0.45 * near_);                   // pale flakes
+		as = mix(as, vec3(0.140, 0.130, 0.135), step(0.988, speck) * 0.65 * near_);                // cinders
+		as = mix(as, vec3(0.56, 0.56, 0.58), step(speck, 0.012) * 0.45 * near_);                   // pale flakes
 		l *= 1.0 - 0.30 * smoothstep(0.20, 0.36, lie) * (1.0 - ash);
 		l = mix(l, as, ash);
 		c = mix(c, l, smoothstep(0.1, 0.8, feel.z) * mix(0.55, 0.96, detail));
