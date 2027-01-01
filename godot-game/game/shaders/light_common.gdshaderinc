@@ -344,6 +344,8 @@ float hf_ray(vec3 p, vec3 L, float steps, out vec2 span) {
 
 // smooth read of a coverage map: cubic B-spline from 4 bilinear taps (no stair steps, no diamond blobs)
 // where a spot of the still mask's square lies in its picture
+#include "res://shaders/tree_sway.gdshaderinc"
+
 vec2 mask_uv(vec2 muv) {
 	return hf_mask_on.w > 0.5 ? vec2(muv.x * 0.5, muv.y) : muv;
 }
@@ -530,6 +532,9 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 					&& abs(dot(sq, ss_r.xyz)) < ss_c.w * 0.5 && abs(dot(sq, ss_u.xyz)) < ss_c.w * 0.5;
 				if (wp.y > rcv - hf_mask_on.y && (!on_ship || wp.y < rcv + 3.0) && !(px_rich.x > 0.5 && hf_beside(wp))) {
 					// smooth read: the still mask's cell stair becomes a clean, slightly soft edge
+#ifndef SHADE_STILL
+					muv = shade_at(muv);           // (a tree's shade bends with the tree)
+#endif
 #ifdef MASK_ONE_TAP
 					occ = 1.0 - texture(hf_mask, mask_uv(muv)).r;     // ground: one smooth tap (speed round 3)
 					if (hf_mask_on.z > 0.001) {
