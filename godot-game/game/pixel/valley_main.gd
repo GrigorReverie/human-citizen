@@ -1882,7 +1882,7 @@ func _sit() -> void:
 		_seat = Node3D.new()
 		_seat.name = "PilotSeat"
 		add_child(_seat)
-	_seat.position = Vector3(at.x, _ship_at.y + sk.floor_y + sk.seat_dy + (sk.seat as Vector3).y, at.z)
+	_seat.position = _seat_at()
 	if cs.get_parent() == captain:
 		captain.remove_child(cs)
 		_seat.add_child(cs)
@@ -1895,6 +1895,7 @@ func _stand_up() -> void:
 	if _seat != null and cs.get_parent() == _seat:
 		_seat.remove_child(cs)
 		captain.add_child(cs)
+		LadderRide.done_on(cs)
 	cs.visible = captain.visible
 
 
@@ -1903,7 +1904,9 @@ func _seat_tick(delta: float) -> void:
 		return
 	cs.visible = aboard_parked and walk_in != null and walk_in.is_inside("ship")
 	if cs.visible:
-		cs.drive(delta, 0.0, 1)
+		_seat.position = _seat_at()
+		LadderRide.sit_on(cs, 1.0, delta)
+		cs.drive(delta, 0.0, 0)
 
 
 # ------------------------------------------------------------------ walking
@@ -2451,7 +2454,9 @@ func _auto_step(delta: float) -> void:
 			done = bool((s["fn"] as Callable).call()) or s["t"] >= float(s.get("max", 10.0))
 		"climb", "lift":                      # a ladder or the lift in a ship with storeys
 			done = sk.decks == null or sk.decks.ride_step(s, delta)
-			spd = 0.7 if kind == "climb" else 0.0
+			spd = ShipDecks.CLIMB_V if kind == "climb" and cs.cave_move == "" and not done else 0.0
+		"seat":                               # into or out of the pilot's chair
+			done = sk.seat == null or _seat_step(s, delta)
 		"deck":                               # up or down the Outrider's ramp
 			var px := captain.position
 			spd = float(s.get("spd", 1.9))
@@ -2611,18 +2616,49 @@ func _to_seat(from_under := false) -> Array:
 		var lv: String = sk.decks.level
 		var w0: Vector3 = sk.way[-1]
 		out = sk.decks.route_lift("ground" if from_under else "main" if lv == "" else lv, Vector2(c.x, c.z) if lv != "" else Vector2(sk.ramp_top.x, sk.ramp_top.z), "up", Vector2(w0.x, w0.z))
-		var s0: Vector3 = _ship_at + (sk.seat as Vector3)
-		s0.y = _ship_at.y + sk.floor_y + sk.seat_dy + (sk.seat as Vector3).y
-		out.append({"k": "move", "to": s0, "dur": 0.8, "spd": 0.6, "stance": 1})
+		out.append({"k": "seat"})
 		return out
 	var lx := captain.position.x - _ship_at.x if in_ship(captain.position) in ["hold", "cabin"] else -99.0
 	for w in sk.way:
 		if (w as Vector3).x > lx + 0.1:
 			out.append({"k": "walk", "to": _ship_at + (w as Vector3), "spd": 2.3})
-	var st: Vector3 = _ship_at + (sk.seat as Vector3)
-	st.y = ground.height_at(st.x, st.z) + (sk.seat as Vector3).y
-	out.append({"k": "move", "to": st, "dur": 0.8, "spd": 0.6, "stance": 1})
+	if sk.seat_from != null:
+		out.append({"k": "walk", "to": _ship_at + (sk.seat_from as Vector3), "spd": 1.3, "max": 3.0})
+	out.append({"k": "seat"})
 	return out
+
+
+## Grigor 12-31: "There should be an animation of when I sit on the chair, so the character should make an animation". The step
+## that sits him down (or up = true: gets him up again): the last small steps backwards to the chair while he turns to face
+## forward, hands to the arms, down (LadderRide has the numbers the pictures were posed on). What comes after is queued behind it.
+func _seat_step(s: Dictionary, delta: float) -> bool:
+	var getting_up: bool = s.get("up", false)
+	if not s.has("from"):
+		s["from"] = captain.position
+		if getting_up:
+			var w: Vector3 = _ship_at + ((sk.way[-1] if sk.seat_from == null else sk.seat_from) as Vector3)
+			s["from"] = Vector3(w.x, _seat_floor().y, w.z)
+		s["far"] = cs.facing
+	var k := clampf(float(s["t"]) / LadderRide.SIT_T, 0.0, 1.0)
+	var u := 1.0 - k if getting_up else k
+	captain.position = (s["from"] as Vector3).lerp(_seat_at(), LadderRide.seat_step(u))
+	cs.facing = V3Crew._turn(cs.facing, Vector2(1, 0), delta * 1.5) if k < 1.0 else Vector2(1, 0)
+	captain.facing = cs.facing
+	LadderRide.sit_on(cs, minf(u, 0.999), delta)
+	if k >= 1.0 and getting_up:
+		LadderRide.done_on(cs)
+	return k >= 1.0
+
+
+## the middle of the pilot's chair on the floor, and where his feet are when he sits in it (low in it for a look without pictures)
+func _seat_floor() -> Vector3:
+	return _ship_at + Vector3(sk.chair.x, sk.floor_y + sk.seat_dy, sk.chair.z)
+
+
+func _seat_at() -> Vector3:
+	if cs.draws("seated"):
+		return LadderRide.seat_mark(_seat_floor(), Vector2(1, 0)) + Vector3(0, sk.chair.y - LadderRide.HIP, 0)
+	return Vector3(_ship_at.x + (sk.seat as Vector3).x, _seat_floor().y + (sk.seat as Vector3).y, _ship_at.z + (sk.seat as Vector3).z)
 
 
 ## her systems' marks (V3ShipSys.go): the way to a spot in or beside her, down her middle and round the furniture. [] = he
@@ -2764,16 +2800,15 @@ func stand_up() -> void:
 
 
 func _leave_seat() -> void:
-	var at: Vector3 = _ship_at + (sk.seat as Vector3)
 	captain.visible = true
 	_stand_up()
-	captain.position = Vector3(at.x, _ship_at.y + sk.floor_y + sk.seat_dy + (sk.seat as Vector3).y, at.z)
+	captain.position = _seat_at()
 	rig.target = captain
-	var by: Vector3 = _ship_at + (sk.way[-1] as Vector3)
-	by.y = _ship_at.y + sk.floor_y + sk.seat_dy
 	if sk.decks != null:
 		sk.decks.level = "up"
-	_auto = [{"k": "move", "to": by, "dur": 0.8, "spd": 0.6}]
+	_auto = [{"k": "seat", "up": true}]
+	if sk.seat_from != null:
+		_auto.append({"k": "walk", "to": _ship_at + (sk.way[-1] as Vector3), "spd": 1.3, "max": 3.0})
 
 
 ## STEPS: the engines spool (a moment), then she is ready to lift

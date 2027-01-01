@@ -621,3 +621,5 @@ func _process(delta: float) -> void:
 		CaptainSprite.want_pack["falls"] = true
 	CaptainSprite.want_pack["low"] = true
 	CaptainSprite.want_pack["acts"] = true
+	if main.get("_parked") and main.sk != null and main.sk.seat != null and Vector2(p.x - main._ship_at.x, p.z - main._ship_at.z).length() < 60.0:
+		CaptainSprite.want_pack["ship"] = true          # her ladders and her pilot's chair

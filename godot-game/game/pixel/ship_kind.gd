@@ -51,6 +51,8 @@ var ramp_top := Vector3(-6.6, 0, 0)
 var ramp_s := 2.2                    # seconds up the ramp
 var way: Array = []                  # from the ramp's top to the pilot's seat
 var seat = null                      # Vector3 (y over her floor): he sits there in sight; null = he is hidden aboard
+var seat_from = null                 # Vector3: the foot room before the chair, when way ends beside it (too tight to walk about in)
+var chair := Vector3.ZERO              # the middle of it, y = its cushion over the floor (people sit down in it: LadderRide)
 var rover_fits := false
 ## her systems (V3ShipSys, Grigor 12-29): {id, name, tag (short, under its mark), icon, pos (x, height over her floor or, out:
 ## true, over the ground, z), stand (where he works), where, spare, tool (ToolJobs), does}. Empty = she is cared for at the ramp.
@@ -112,7 +114,9 @@ static func mule() -> ShipKind:
 	s.lean = "res://pixel/ships/mule_lean.json"
 	s.rooms = [Rect2(-1.62, -1.68, 3.34, 3.36), Rect2(1.72, -1.2, 1.6, 2.4), Rect2(3.32, -0.95, 1.1, 1.9)]
 	s.way = [Vector3(-1.7, 0, 0), Vector3(1.55, 0, 0), Vector3(1.95, 0, -0.6), Vector3(3.3, 0, -0.68)]
+	s.seat_from = Vector3(4.33, 0, -0.5)
 	s.seat = Vector3(3.82, 0.30, 0)
+	s.chair = Vector3(3.95, 0.50, 0)
 	s.crew_at = [Vector3(-6.2, 0, -0.95), Vector3(-5.25, 0, -0.95), Vector3(-4.3, 0, -0.95), Vector3(-3.35, 0, -0.95), Vector3(-3.2, 0, 0.55), Vector3(0.0, 0, 0.35), Vector3(-2.4, 0, -0.2)]
 	var up := Vector2(0, -1)           # facing her side from the south
 	s.yard = {
@@ -269,7 +273,8 @@ static func brask() -> ShipKind:
 	s.decks = ShipDecks.from("res://pixel/ships/brask_inside.json", "brask")
 	var p: Array = s.decks.js["seats"]["pilot"]
 	s.seat = Vector3(float(p[0]) + 0.12, 0.22, p[2])
-	var by := s.decks.nearest("up", p[0], p[2])
+	s.chair = Vector3(p[0], 0.50, p[2])
+	var by := s.decks.nearest("up", float(p[0]) + 0.62, p[2])          # the foot room before it: he backs into it from there
 	s.way = [Vector3(by.x, 0, by.y)]
 	s.cut = "brask_main_cut"
 	s.room = Rect2(-27.0, -9.5, 56.0, 19.0)
