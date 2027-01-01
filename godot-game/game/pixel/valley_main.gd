@@ -448,6 +448,11 @@ func _warm_shaders() -> void:
 	cut.material_override = ShaderMaterial.new()
 	(cut.material_override as ShaderMaterial).shader = PixelPieces.SHADER_CUT
 	var all: Array = [cut]
+	if footfall != null:                          # the first step's dust
+		var grain := MultiMeshInstance3D.new()
+		grain.multimesh = mm
+		grain.material_override = footfall._mat
+		all.append(grain)
 	var ms: Array = [cs._mat, cs._gmat, cs._hmat, cs._smat]
 	if storm != null and storm.auto:
 		ms.append_array([storm._tint.material_override if storm._tint else null, storm._dust.material_override if storm._dust else null])
