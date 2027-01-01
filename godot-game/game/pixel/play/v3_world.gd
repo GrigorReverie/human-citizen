@@ -319,13 +319,20 @@ func scan_life() -> Dictionary:
 			var ap: Vector3 = a["pos"]
 			if Vector2(ap.x, ap.z).distance_to(here) < LIFE_R:
 				animals += 1
+	var who := []
+	if main.get("fauna") != null:
+		for g in main.fauna.near(here, LIFE_R):
+			animals += int(g[2])
+			var nm := FaunaKits.words(g[1], g[2]).to_lower()
+			if not nm in who:
+				who.append(nm)
 	if main.folk != null:
 		for e in main.folk.folk:
 			if (e["node"] as Node3D).visible and (e["p"] as Vector2).distance_to(here) < LIFE_R:
 				people += 1
 	var bits := []
 	if animals > 0:
-		bits.append("%d animal%s" % [animals, "" if animals == 1 else "s"])
+		bits.append("%d animal%s%s" % [animals, "" if animals == 1 else "s", " (%s)" % ", ".join(who.slice(0, 3)) if not who.is_empty() else ""])
 	play.scan.ping("hand", here, LIFE_R, "life")
 	if people > 0:
 		bits.append("%d %s" % [people, "person" if people == 1 else "people"])
@@ -383,6 +390,9 @@ func radar(rng := 300.0) -> Array:
 	if cr != null:
 		for h in cr.herds:
 			add.call(h["centre"], "Shalebuck herd", "animal")
+	if main.get("fauna") != null:
+		for g in main.fauna.near(c, rng):
+			add.call(g[0], FaunaKits.words(g[1], g[2]), "animal")
 	if main.landed():
 		add.call(Vector2(main._ship_at.x, main._ship_at.z), main.sk.title, "ship")
 	for e in main.fleet.standing():
@@ -427,17 +437,26 @@ func waypoint_line() -> String:
 
 # ------------------------------------------------------------------ field guide
 func meet(id: String) -> void:
-	if guide.has(id) or not GUIDE.has(id):
+	var e := page(id)
+	if guide.has(id) or e.is_empty():
 		return
 	guide[id] = hours()
-	play.note("Field guide: %s" % GUIDE[id][0])
+	play.note("Field guide: %s" % e[0])
+
+
+## one page of it: the valley's own, or an animal of the lands (pixel/library/fauna_kits.gd); [] = no such page
+static func page(id: String) -> Array:
+	if GUIDE.has(id) or not FaunaKits.KINDS.has(id):
+		return GUIDE.get(id, [])
+	return [FaunaKits.KINDS[id]["one"], "creature", FaunaKits.home(id) + " " + String(FaunaKits.KINDS[id]["note"])]
 
 
 func field_guide() -> Array:
 	var out := []
-	for id in GUIDE:
+	for id in GUIDE.keys() + FaunaKits.KINDS.keys().filter(func(k): return not GUIDE.has(k)):
 		if guide.has(id):
-			out.append({"id": id, "title": GUIDE[id][0], "group": GUIDE[id][1], "text": GUIDE[id][2]})
+			var e := page(id)
+			out.append({"id": id, "title": e[0], "group": e[1], "text": e[2]})
 	return out
 
 

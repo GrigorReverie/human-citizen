@@ -755,6 +755,8 @@ func _blow() -> void:
 		for a in main.critters.animals:
 			if a["state"] != "flee" and (a["pos"] as Vector3).distance_to(c) < 90.0:
 				main.critters._bolt(a, Vector2(c.x, c.z))
+	if main.get("fauna") != null:
+		main.fauna.scare(Vector2(c.x, c.z), 90.0)
 	over = 1.4
 
 
