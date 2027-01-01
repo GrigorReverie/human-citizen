@@ -7,7 +7,7 @@ stencil_mode write, compare_always, 78;      // where she is seen her faint outl
 uniform float night = 0.0;
 uniform float gain = 1.0;
 uniform float lit = 1.0;
-uniform float mover = 1.0;
+uniform float mover = 1.0;            // (handed to every picture of hers)
 uniform float in_room = 0.0;
 uniform float lamp_k = 1.0;
 uniform float paint_on = 0.0;
@@ -23,13 +23,17 @@ varying vec3 own;                    // the point on its own part
 varying vec2 kind;                   // x class (0 plain 1 panel 2 detail 3 lamp 4 glass), y 1 = hangs under the body
 
 void vertex() {
-	int i = int(CUSTOM0.r * 255.0 + 0.5);
+	int code = int(CUSTOM0.r * 255.0 + 0.5);      // part + 33 x class
+	int i = code % 33;
 	own = VERTEX;
 	wpos = part_at(i, VERTEX);
 	nrm = normalize(part_dir(i, NORMAL));
 	tint = COLOR;
-	kind = vec2(floor(CUSTOM0.g * 255.0 + 0.5), (i >= 6 && i < 24) || i >= 27 ? 1.0 : 0.0);
+	kind = vec2(float(code / 33), (i >= 6 && i < 24) || i >= 27 ? 1.0 : 0.0);
 	POSITION = rig_clip(wpos, VIEW_MATRIX, PROJECTION_MATRIX, VIEWPORT_SIZE, 0.7);
+	if (in_room < 0.5 && wi_t.x > 0.5 && rig_at.x > wi_box.x && rig_at.x < wi_box.z && rig_at.z > wi_box.y && rig_at.z < wi_box.w) {
+		POSITION = vec4(2.0, 2.0, 2.0, 1.0);      // over a room that is being looked into (no discard: the phone then draws only what is seen)
+	}
 }
 
 float h31(vec3 p) {
@@ -39,10 +43,6 @@ float h31(vec3 p) {
 }
 
 void fragment() {
-	float bayer = px_bayer(FRAGCOORD.xy) + 0.03;
-	if (in_room < 0.5 && wi_t.x > 0.0 && bayer < wi_t.x && rig_at.x > wi_box.x && rig_at.x < wi_box.z && rig_at.z > wi_box.y && rig_at.z < wi_box.w) {
-		discard;
-	}
 	vec3 n = normalize(nrm);
 	vec3 see = normalize(INV_VIEW_MATRIX[2].xyz);
 	float open = tint.a;
@@ -61,7 +61,9 @@ void fragment() {
 	} else if (cls == 2) {
 		c = mix(c, max(c.r, max(c.g, c.b)) * paint_acc, paint_on);
 	} else if (cls == 4) {
-		c += step(0.72, fract((own.x + own.y * 1.3 + own.z) * 0.9)) * vec3(0.10, 0.14, 0.15);
+		if (fract((own.x + own.y * 1.3 + own.z) * 0.9) > 0.72) {      // the sky in the glass
+			c = pow(pow(c, vec3(2.2)) + vec3(0.05, 0.09, 0.11), vec3(1.0 / 2.2));
+		}
 	}
 	vec3 albedo = min(c * open * gain, vec3(1.0));
 	vec3 o = albedo;

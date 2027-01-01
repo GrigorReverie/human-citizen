@@ -8,6 +8,7 @@ class_name OutriderSolid
 ## can come loose whatever way she turns, and she turns smoothly instead of in 32 steps.
 
 const MESH := "res://pixel/rover/outrider_solid.res"
+const LITE := "res://pixel/rover/outrider_solid_lite.res"          # each part in a plain skin: her shadow and faint outline
 const PARTS := 33                    # body ramp drill dome mast_a mast_b, arms 6.., rams 12.., wheels 18.., turrets 24.., hubs 27..
 const TOOLS := ["gun", "scan", "light"]
 const RAM_TOP := Vector3(0.3, 1.3, 1.64)            # where an arm's spring is hung, from the arm's own pin
@@ -35,7 +36,7 @@ func _ready() -> void:
 		_mat.set_shader_parameter("gain", BraskSprite.ROVER_GAIN)
 	if pieces:
 		pieces.mats[key] = _mat            # (night, glow lamps, wind and grading reach it like every picture's)
-	_solid = _node(_mat)
+	_solid = _node(_mat, MESH)
 	_smat = ShaderMaterial.new()
 	_smat.shader = preload("res://pixel/rover/solid_shade.gdshader")
 	_smat.render_priority = -10
@@ -47,9 +48,9 @@ func _ready() -> void:
 		_faint = _node(_gmat)
 
 
-func _node(mat: ShaderMaterial) -> MeshInstance3D:
+func _node(mat: ShaderMaterial, mesh := LITE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = load(MESH)
+	mi.mesh = load(mesh)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3(-22, -6, -22), Vector3(44, 16, 44))      # (the corners are placed in the shader)

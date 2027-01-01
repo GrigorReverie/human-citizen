@@ -64,7 +64,7 @@ def hexc(h):
 
 MAIN = [hexc("#dfe1dd"), hexc("#dfe3e2"), hexc("#c9cdcb")]
 ACC = [hexc("#e2702c"), hexc("#ef7a2f")]
-FRAME = hexc("#d7d3c8"); SEAM = hexc("#7e8a99")
+FRAME = hexc("#d7d3c8"); SEAM = hexc("#56657a")
 DUST = hexc("#d08a4a")
 body = tris("body")[0]
 verts = {}; order = []; index = []
