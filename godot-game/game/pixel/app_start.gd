@@ -17,6 +17,9 @@ static func begin() -> void:
 		flat = true
 		_plain()
 		return
+	AppGraphics.begin()
+	if MetalLook.on():
+		return                         # (a Metal start that fails goes back to the way before, AppGraphics, not to flat ground)
 	if not OS.has_feature("ios") and not args.has("startcheck=1"):
 		return
 	var build := FileAccess.get_file_as_string("res://pixel/build.txt").strip_edges()
@@ -53,6 +56,9 @@ static func _plain() -> void:
 
 
 static func shown() -> void:
+	AppGraphics.shown()
+	if MetalLook.on():
+		return
 	if flat or not FileAccess.file_exists(FILE):
 		return
 	_write({"build": FileAccess.get_file_as_string("res://pixel/build.txt").strip_edges(), "fails": 0, "open": false})

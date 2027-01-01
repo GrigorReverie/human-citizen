@@ -117,11 +117,11 @@ float pl_pool(vec4 feel) {
 // what the land makes of a river: x its level, y how deep it may cut, z how full it is, w how far its banks reach
 // (mid: the land's middle height, s: pl_shape. Planet.river_of: change both)
 vec4 pl_river(float mid, vec4 s, vec4 feel) {
-	float steps = s.w / 90.0;
-	return vec4(max(PL_SEA, mid - min(pl_pool(feel), 0.55 * s.x + 1.0 + 3.0 * steps)),
+	float stp = s.w / 90.0;
+	return vec4(max(PL_SEA, mid - min(pl_pool(feel), 0.55 * s.x + 1.0 + 3.0 * stp)),
 			clamp((s.x - 1.5) / 3.0, 0.0, 1.0) * (1.0 - clamp(s.z / 10.0, 0.0, 1.0)),
-			clamp(smoothstep(0.12, 0.30, feel.x) + feel.z + steps + s.y / 30.0, 0.0, 1.0),
-			mix(95.0, 42.0, clamp(steps, 0.0, 1.0)));
+			clamp(smoothstep(0.12, 0.30, feel.x) + feel.z + stp + s.y / 30.0, 0.0, 1.0),
+			mix(95.0, 42.0, clamp(stp, 0.0, 1.0)));
 }
 
 // height, rise along x and z, and the water level there, before the water is laid over it
@@ -187,8 +187,8 @@ float pl_wet(float over, float lv) {
 vec4 pl_ground(vec2 xz) {
 	vec4 riv;
 	vec4 b = pl_bare(xz, riv);
-	float over = b.w - b.x;
-	return over > 0.0 ? vec4(b.w, 0.0, 0.0, pl_wet(over, b.w)) : vec4(b.xyz, over);
+	float ovr = b.w - b.x;
+	return ovr > 0.0 ? vec4(b.w, 0.0, 0.0, pl_wet(ovr, b.w)) : vec4(b.xyz, ovr);
 }
 
 // a rougher height, for looking at it from afar: the globe and the hills, 13 reads instead of 49; y: the water level

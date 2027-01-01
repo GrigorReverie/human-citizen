@@ -284,6 +284,7 @@ func _pass(top: bool) -> SubViewport:
 	vp.msaa_3d = Viewport.MSAA_DISABLED
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	vp.positional_shadow_atlas_size = 0
+	vp.use_hdr_2d = MetalLook.on()
 	add_child(vp)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL

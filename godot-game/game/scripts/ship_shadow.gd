@@ -53,6 +53,7 @@ func _ready() -> void:
 		vp.msaa_3d = Viewport.MSAA_DISABLED
 		vp.msaa_2d = Viewport.MSAA_DISABLED
 		vp.positional_shadow_atlas_size = 0
+		vp.use_hdr_2d = MetalLook.on() and i == 0
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		vp.name = "SS%d" % i
 		parent.add_child(vp)

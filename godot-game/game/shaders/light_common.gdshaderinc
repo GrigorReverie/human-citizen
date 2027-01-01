@@ -108,6 +108,9 @@ global uniform vec4 lc7;
 
 
 float hf_dec(vec2 rg) {
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	rg = floor(rg * 255.0 + 0.5) / 255.0;      // (Metal keeps them in half numbers, 2 cm off: whole steps again)
+#endif
 	return hf_z.x + (rg.r * 255.0 * 256.0 + rg.g * 255.0) / 65535.0 * (hf_z.y - hf_z.x);
 }
 
@@ -341,6 +344,8 @@ float hf_ray(vec3 p, vec3 L, float steps, out vec2 span) {
 
 // smooth read of a coverage map: cubic B-spline from 4 bilinear taps (no stair steps, no diamond blobs)
 // where a spot of the still mask's square lies in its picture
+#include "res://shaders/tree_sway.gdshaderinc"
+
 vec2 mask_uv(vec2 muv) {
 	return hf_mask_on.w > 0.5 ? vec2(muv.x * 0.5, muv.y) : muv;
 }
@@ -382,14 +387,14 @@ float ss_shadow(vec3 wp, vec3 n) {
 	if (uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) {
 		return 0.0;
 	}
-	float k = smoothstep(ss_z.z - 1.5, ss_z.z - 0.3, wp.y);
+	float ray_i = smoothstep(ss_z.z - 1.5, ss_z.z - 0.3, wp.y);
 	float cov = 0.0;
-	if (k < 1.0) {
+	if (ray_i < 1.0) {
 		cov = mix(tex_bspline(ss_a, uv, ss_r.w, 1), tex_bspline(ss_b, uv, ss_u.w, 1), ss_on.y);
 		cov = smoothstep(0.0, 1.0, cov);
 	}
 	float self_sh = 0.0;
-	if (k > 0.0) {
+	if (ray_i > 0.0) {
 		// bilinear-weighted 2 x 2 compare (soft-edged, no stair steps on the hull)
 		float py = wp.y + n.y * 0.15;
 		vec2 st = uv * ss_on.w - 0.5;
@@ -400,12 +405,15 @@ float ss_shadow(vec3 wp, vec3 n) {
 		for (int j = 0; j < 4; j++) {
 			ivec2 ij = clamp(i0 + ivec2(j & 1, j >> 1), ivec2(0), ivec2(nn - 1));
 			vec4 t = texelFetch(ss_l0, ij, 0);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+			t.rg = floor(t.rg * 255.0 + 0.5) / 255.0;
+#endif
 			float ym = ss_z.x + (t.r * 255.0 * 256.0 + t.g * 255.0) / 65535.0 * (ss_z.y - ss_z.x);
 			s4[j] = (t.b > 0.5 && py < ym - ss_on.z) ? 1.0 : 0.0;
 		}
 		self_sh = mix(mix(s4[0], s4[1], f.x), mix(s4[2], s4[3], f.x), f.y);
 	}
-	return ss_on.x * mix(cov, self_sh, k);
+	return ss_on.x * mix(cov, self_sh, ray_i);
 }
 
 // the live march through the height buffer: 0 = open sky towards the sun, 1 = blocked
@@ -434,14 +442,14 @@ float hf_march(vec3 wp, vec3 n, vec2 frag) {
 			float s1 = 0.0;
 			float sum = occ;
 			float got = 1.0;
-			for (int k = 0; k < 8; k++) {
-				vec3 o = k < 4 ? (k < 2 ? side + up : side - up) * ang : (k < 6 ? side : up) * h;
-				float r = hf_ray(p, normalize(k % 2 == 0 ? L + o : L - o), steps, sp2);
+			for (int ray_i = 0; ray_i < 8; ray_i++) {
+				vec3 o = ray_i < 4 ? (ray_i < 2 ? side + up : side - up) * ang : (ray_i < 6 ? side : up) * h;
+				float r = hf_ray(p, normalize(ray_i % 2 == 0 ? L + o : L - o), steps, sp2);
 				sum += r;
 				got += 1.0;
-				if (k == 0) {
+				if (ray_i == 0) {
 					s1 = r;
-				} else if (k == 1 && r == s1 && s1 == occ) {
+				} else if (ray_i == 1 && r == s1 && s1 == occ) {
 					break;
 				}
 			}
@@ -490,8 +498,8 @@ float pole_sun(vec3 p, vec4 c) {
 bool hf_beside(vec3 p) {
 	int n = textureSize(hf_top, 0).x;
 	vec2 q = (p.xz - hf_rect.xy) / hf_rect.z * float(n);
-	for (int k = 0; k < 4; k++) {
-		vec2 o = vec2(k < 2 ? 1.1 : -1.1, k % 2 == 0 ? 1.1 : -1.1);
+	for (int ray_i = 0; ray_i < 4; ray_i++) {
+		vec2 o = vec2(ray_i < 2 ? 1.1 : -1.1, ray_i % 2 == 0 ? 1.1 : -1.1);
 		vec2 tr = texelFetch(hf_top, clamp(ivec2(q + o), ivec2(0), ivec2(n - 1)), 0).rg;
 		if (tr.r + tr.g > 0.0 && hf_dec(tr) > p.y + 0.4) {
 			return true;
@@ -524,6 +532,9 @@ float sun_vis_core(vec3 wp, vec3 n, vec2 frag, float people) {
 					&& abs(dot(sq, ss_r.xyz)) < ss_c.w * 0.5 && abs(dot(sq, ss_u.xyz)) < ss_c.w * 0.5;
 				if (wp.y > rcv - hf_mask_on.y && (!on_ship || wp.y < rcv + 3.0) && !(px_rich.x > 0.5 && hf_beside(wp))) {
 					// smooth read: the still mask's cell stair becomes a clean, slightly soft edge
+#ifndef SHADE_STILL
+					muv = shade_at(muv);           // (a tree's shade bends with the tree)
+#endif
 #ifdef MASK_ONE_TAP
 					occ = 1.0 - texture(hf_mask, mask_uv(muv)).r;     // ground: one smooth tap (speed round 3)
 					if (hf_mask_on.z > 0.001) {
@@ -716,14 +727,14 @@ vec3 lamp_light(vec3 wp, vec3 n) {
 			break;
 		}
 		bool a = i < 4;
-		int k = a ? i : i - 4;
-		vec4 p = a ? pick4(k, lp0, lp1, lp2, lp3) : pick4(k, lp4, lp5, lp6, lp7);
+		int ray_i = a ? i : i - 4;
+		vec4 p = a ? pick4(ray_i, lp0, lp1, lp2, lp3) : pick4(ray_i, lp4, lp5, lp6, lp7);
 		if (dot(p.xyz - wp, p.xyz - wp) > p.w * p.w) {
 			continue;
 		}
 		sum += lamp_one(wp, n, p,
-			a ? pick4(k, ld0, ld1, ld2, ld3) : pick4(k, ld4, ld5, ld6, ld7),
-			a ? pick4(k, lc0, lc1, lc2, lc3) : pick4(k, lc4, lc5, lc6, lc7));
+			a ? pick4(ray_i, ld0, ld1, ld2, ld3) : pick4(ray_i, ld4, ld5, ld6, ld7),
+			a ? pick4(ray_i, lc0, lc1, lc2, lc3) : pick4(ray_i, lc4, lc5, lc6, lc7));
 	}
 	return sum;
 }
@@ -760,22 +771,22 @@ vec3 key_dir() {
 
 vec3 paint_light_dir(vec3 albedo, vec3 n, float vis, vec3 ld) {
 	float ndl = dot(n, ld);
-	float lit = smoothstep(-0.04, 0.14, ndl);
+	float lit_k = smoothstep(-0.04, 0.14, ndl);
 	float band = mix(0.74, 1.0, smoothstep(0.12, 0.45, ndl));   // V3 drama: a low sun still lights roofs and hull tops
-	vec3 direct = sun_color.rgb * lit * band;
+	vec3 direct = sun_color.rgb * lit_k * band;
 	float up = n.y * 0.5 + 0.5;
 	vec3 amb = mix(bounce_color.rgb, sky_color.rgb, up) * 0.54;
 	// the side turned away from the sun leans violet (painted shadow colour)
-	amb = mix(amb, shade_color.rgb, (1.0 - lit) * 0.5);
+	amb = mix(amb, shade_color.rgb, (1.0 - lit_k) * 0.5);
 	// a cast shadow is one even, see-through cool layer over the sunlit colour (no extra shading inside it)
 	if (px_rich.x > 0.5) {
 		// the sky fills a shadow with blue, and the half-lit rim round it glows warm (the last of the sun through the dust)
 		float day = clamp(sun_dir.y * 4.0, 0.0, 1.0) * (1.0 - px_rich.y);
-		vec3 sh = mix(vec3(1.0), mix(CAST_SHADOW, vec3(0.36, 0.43, 0.72), day), (1.0 - vis) * lit);
-		float rim = 4.0 * vis * (1.0 - vis) * lit * day;
+		vec3 sh = mix(vec3(1.0), mix(CAST_SHADOW, vec3(0.36, 0.43, 0.72), day), (1.0 - vis) * lit_k);
+		float rim = 4.0 * vis * (1.0 - vis) * lit_k * day;
 		return albedo * (direct + amb) * sh * (vec3(1.0) + rim * vec3(0.20, 0.03, -0.08));
 	}
-	return albedo * (direct + amb) * mix(vec3(1.0), CAST_SHADOW, (1.0 - vis) * lit);
+	return albedo * (direct + amb) * mix(vec3(1.0), CAST_SHADOW, (1.0 - vis) * lit_k);
 }
 
 vec3 paint_light(vec3 albedo, vec3 n, float vis) {

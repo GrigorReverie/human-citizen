@@ -23,7 +23,7 @@ uniform float wall_y0 = 0.0;
 // 01-01 (Grigor: "better more accurate and dynamic shadows"): the ray goes cell by cell. The old one took 40 steps that grow
 // to metres, so whatever is thinner than a step was there or not by chance. Blocks whose tallest thing lies under the ray are
 // crossed in one step, so it costs about as much.
-float ray_exact(vec3 p, vec3 L, float top) {
+float ray_exact(vec3 p, vec3 L, float top, inout float tree) {
 	float lh = max(length(L.xz), 1.0e-3);
 	vec2 d = L.xz / lh;
 	d += vec2(abs(d.x) < 1.0e-4 ? 1.0e-4 : 0.0, abs(d.y) < 1.0e-4 ? 1.0e-4 : 0.0);
@@ -50,8 +50,12 @@ float ray_exact(vec3 p, vec3 L, float top) {
 			continue;
 		}
 		ivec2 c = clamp(ivec2(q / tx), ivec2(0), ts - 1);
-		vec2 tr = texelFetch(hf_top, c, 0).rg;
+		vec3 tb = texelFetch(hf_top, c, 0).rgb;
+		vec2 tr = tb.rg;
 		if (hf_stands(tr, c, ts.y, y0, y0 + tn * st, 0.10 + 0.012 * s + hf_z.w)) {
+			if (tb.b > 0.5) {
+				tree = max(tree, y0 - p.y);      // (how high up the tree: that far its shade goes with the wind)
+			}
 			return 1.0;
 		}
 		s += st;
@@ -59,14 +63,14 @@ float ray_exact(vec3 p, vec3 L, float top) {
 	return 0.0;
 }
 
-float occ_exact(vec3 p, vec2 uv, vec2 xz) {
+float occ_exact(vec3 p, vec2 uv, vec2 xz, inout float tree) {
 	vec3 L = sun_dir;
 	float tx = hf_rect.z / float(textureSize(hf_top, 0).x);
 	bool low = p.y < hf_ground_y(xz) + 0.25;
 	// the ground takes a shadow right at its caster's foot; on top of something the ray first has to clear its own edge
 	p += vec3(0.0, low ? 0.05 : 0.12, 0.0) + L * (low ? 0.10 + 1.2 * tx : 0.4);
 	float top = hf_dec(texture(far_top, uv).rg) + 0.05;
-	float occ = ray_exact(p, L, top);
+	float occ = ray_exact(p, L, top, tree);
 	if (top < p.y) {
 		return 0.0;
 	}
@@ -74,15 +78,15 @@ float occ_exact(vec3 p, vec2 uv, vec2 xz) {
 	vec3 side = normalize(cross(L, vec3(0.0, 1.0, 0.0)));
 	vec3 up = cross(side, L);
 	float a = 0.011;
-	float s0 = ray_exact(p, normalize(L + (side + up) * a), top);
-	float s1 = ray_exact(p, normalize(L - (side + up) * a), top);
+	float s0 = ray_exact(p, normalize(L + (side + up) * a), top, tree);
+	float s1 = ray_exact(p, normalize(L - (side + up) * a), top, tree);
 	if (s0 == occ && s1 == occ) {
 		return occ;
 	}
 	float sum = occ + s0 + s1;
 	for (int k = 0; k < 6; k++) {
 		vec3 o = k < 2 ? (side - up) * a : (k < 4 ? side * a * 0.55 : up * a * 0.55);
-		sum += ray_exact(p, normalize(k % 2 == 0 ? L + o : L - o), top);
+		sum += ray_exact(p, normalize(k % 2 == 0 ? L + o : L - o), top, tree);
 	}
 	return smoothstep(0.0, 1.0, sum / 9.0);
 }
@@ -91,8 +95,9 @@ float occ_exact(vec3 p, vec2 uv, vec2 xz) {
 bool by_wall(vec2 xz, float y) {
 	for (int k = 0; k < 8; k++) {
 		vec2 o = vec2(k % 4 < 2 ? 1.0 : -1.0, k % 2 == 0 ? 1.0 : -1.0) * (k < 4 ? 0.55 : 1.1);
-		vec2 tr = texture(hf_top, (xz + o - hf_rect.xy) / hf_rect.z).rg;
-		if (tr.r + tr.g > 0.0 && hf_dec(tr) > y + 0.7) {
+		vec3 tr3 = texture(hf_top, (xz + o - hf_rect.xy) / hf_rect.z).rgb;
+		vec2 tr = tr3.rg;
+		if (tr3.b < 0.5 && tr.r + tr.g > 0.0 && hf_dec(tr) > y + 0.7) {
 			return true;
 		}
 	}
@@ -149,8 +154,9 @@ void fragment() {
 	vec3 p = vec3(xz.x, hf_receiver(uv, xz), xz.y);
 	vec3 n = vec3(0.0, 1.0, 0.0);
 	float occ = 0.0;
+	float tree = 0.0;
 	if (exact > 0.5) {
-		occ = occ_exact(p, uv, xz);
+		occ = occ_exact(p, uv, xz, tree);
 	} else if (px_clean.x < 0.5 || far_on < 0.5 || px_rich.x > 0.5) {
 		occ = hf_march(p, n, FRAGCOORD.xy);
 	} else {
@@ -176,5 +182,5 @@ void fragment() {
 			e0 = e1;
 		}
 	}
-	COLOR = walls_on > 0.5 ? vec4(1.0 - occ, exact > 0.5 && !by_wall(xz, hf_receiver(uv, xz)) ? vec3(0.0) : wall_shade(xz)) : vec4(vec3(1.0 - occ), 1.0);
+	COLOR = walls_on > 0.5 ? vec4(1.0 - occ, exact > 0.5 && !by_wall(xz, hf_receiver(uv, xz)) ? vec3(0.0, clamp(tree / 24.0, 0.0, 1.0), 0.0) : wall_shade(xz)) : vec4(vec3(1.0 - occ), 1.0);
 }

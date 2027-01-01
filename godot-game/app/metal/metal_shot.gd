@@ -1,0 +1,8 @@
+extends "res://tests/phone_speed.gd"
+## phone_speed, with the still shadows made once more after everything has loaded, so that two renderers show the same moment
+func _process(d):
+	if f == 90:
+		main.hf.mark_added()
+		main.grass.ease_off = 0          # (a Mac slow while loading had thinned it)
+		main.grass._slow = -99.0
+	return super(d)
