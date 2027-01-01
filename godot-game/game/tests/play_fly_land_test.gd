@@ -90,6 +90,8 @@ func _fly_to(to: Vector2) -> float:
 
 func _process(_d) -> bool:
 	f += 1
+	# (drawn now and then only: the whole flight then fits in a couple of minutes; it needs --fixed-fps)
+	RenderingServer.render_loop_enabled = shots != "" or f < 8 or f % 30 == 0
 	if hud == null and main.get("hud"):
 		hud = main.hud
 	if f < 20 or hud == null:

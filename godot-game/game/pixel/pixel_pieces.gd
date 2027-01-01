@@ -322,8 +322,9 @@ func end_chunk() -> Node3D:
 		if close_r > 0.0 and _held_back.has(real) and not _atlas_on.get(real, false):
 			mi.visible = false            # (laid while its pictures are let go for the close view: stream() shows it)
 			mi.set_meta("far_off", true)
-		else:
-			_need(real)
+		elif not _need(real):
+			mi.visible = false            # (its pictures are still being fetched: stream() shows it when they are in)
+			mi.set_meta("far_off", true)
 		if String(at).contains("|"):
 			var cs: PackedStringArray = String(at).get_slice("|", 1).split(",")
 			_cells.append([mi, (Vector2(float(cs[0]), float(cs[1])) + Vector2(0.5, 0.5)) * _split, real, null, "", mi.get_meta("spots")])
@@ -506,10 +507,15 @@ func twin(a: String) -> ShaderMaterial:
 	return m
 
 
-func _need(a: String) -> void:
+## are an atlas's pictures on its material? They are put there if they are in the game's files. (Grigor 01-01: "a lot of
+## white squares on each of the new biomes": a land's pack was still on its way after a jump, the empty pictures counted
+## as loaded and were never asked for again. A batch without pictures is hidden now, never drawn.)
+func _need(a: String) -> bool:
 	_atlas_idle[a] = 0.0
 	if _atlas_on.get(a, false) or not mats.has(a) or not lib["atlases"].has(a):
-		return
+		return true
+	if not art_here(a) or not ResourceLoader.exists(lib["atlases"][a]["col"]):
+		return false
 	var m: ShaderMaterial = mats[a]
 	m.set_shader_parameter("col", load(lib["atlases"][a]["col"]))
 	m.set_shader_parameter("nh", load(lib["atlases"][a]["nh"]))
@@ -517,6 +523,7 @@ func _need(a: String) -> void:
 		t.set_shader_parameter("col", m.get_shader_parameter("col"))
 		t.set_shader_parameter("nh", m.get_shader_parameter("nh"))
 	_atlas_on[a] = true
+	return true
 
 
 ## these will not be wanted again soon: gone at the next look round unless something still uses them (ShipAloft: her rooms
@@ -563,7 +570,7 @@ func stream(focus: Vector2, reach: float, dt: float) -> void:
 			if not is_instance_valid(mi):
 				continue
 			var near: bool = d < reach + lead and (close_r <= 0.0 or _any_near(e[5], focus, close_r + float(close_more.get(e[2], 0.0))))
-			mi.visible = near and (_atlas_on.get(e[2], false) or not _held_back.has(e[2]))
+			mi.visible = near and (_atlas_on.get(e[2], false) or not _held_back.has(e[2]) and art_here(e[2]))
 			if near or close_r <= 0.0 and d < reach + lead + 90.0:
 				near_atlas[e[2]] = true
 			elif close_r > 0.0 and _atlas_on.get(e[2], false):
