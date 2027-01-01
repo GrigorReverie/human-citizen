@@ -1566,6 +1566,7 @@ func _ceiling() -> float:
 	return HOVER_CEIL if ground.planet == null else maxf(HOVER_CEIL, minf(core.y - ground.height_at(core.pos.x, core.pos.y) + 1.0, PLANET_CEIL))
 
 
+const SHIP_CLEAR := 36.0        # m round a parked ship's middle that must be free of lava (the Brask is 58 m long)
 ## where in the world the game's x, z lie, and the jumps that keep them small (pixel/planet/planet.gd)
 func _planet_start(pre_save) -> void:
 	var pl: Planet = ground.planet
@@ -1583,7 +1584,16 @@ func _planet_start(pre_save) -> void:
 		var at := pl.here_of(ll)
 		at += pl.jump(at)
 		opts["at"] = "%f,%f" % [at.x, at.y]
-		opts["ship_at"] = "%f,%f" % [at.x + 14.0, at.y - 6.0]
+		var by := at + Vector2(14.0, -6.0)
+		if opts.get("fly", "0") != "1" and ground.lava_near(by.x, by.y, SHIP_CLEAR):
+			var look := PlanetJump.new(self)          # (the same search as the jump in the game)
+			var q = look.dry(by)
+			look.free()
+			if q != null:
+				by = q
+				at = by - Vector2(14.0, -6.0)
+				opts["at"] = "%f,%f" % [at.x, at.y]
+		opts["ship_at"] = "%f,%f" % [by.x, by.y]
 
 
 ## far from home the numbers grow too big for a phone to place things finely: everything that goes with him steps back by
