@@ -22,6 +22,8 @@ func _init() -> void:
 						want[at] = []
 					if not (want[at] as Array).has(e[0]):
 						(want[at] as Array).append(e[0])
+		if id == "snow":                              # its trees, rocks and ice are a kit of their own (SnowDress)
+			want["snow"] = (JSON.parse_string(FileAccess.get_file_as_string("res://pixel/snow/snow_pieces.json"))["pieces"] as Dictionary).keys()
 		if want.is_empty():
 			continue
 		FileAccess.open(out.path_join(id + ".json"), FileAccess.WRITE).store_string(JSON.stringify(want))

@@ -115,7 +115,7 @@ def dn_ring():
 def dn_tamarisk():
     r = random.Random(11)
     sand = paint("tsand", (0.90, 0.72, 0.47), mottle=0.05, scale=1.2, ao=0.25)
-    ball((0, 0, -0.35), (4.4, 3.8, 1.9), sand, 4)
+    lump((0, 0, -0.42), (4.0, 3.4, 2.0), sand, 4, rough=0.55, freq=1.2, sub=5)
     st = paint("tst", (0.42, 0.30, 0.24))
     g = greens("tm", (0.41, 0.44, 0.33), (0.52, 0.54, 0.41), (0.63, 0.62, 0.48), mottle=0.1, ao=0.4)
     pk = paint("tpk", (0.82, 0.58, 0.60), mottle=0.12, ao=0.2)
@@ -169,7 +169,8 @@ def dn_ribs():
             tube(pts, [0.12 * (1 - 0.6 * k / n) for k in range(len(pts))], b, 7)
         ball((x, 0, -0.02), (0.52, 0.34, 0.36), b, 2)
     rock((4.75, 0.0, 0), (1.7, 1.0, 1.1), b, 44, cuts=5, rough=0.3)
-    ball((0, 0.2, -0.33), (8.4, 2.0, 0.8), s, 3)
+    for i, (x, y, w, d) in enumerate(((-2.1, 0.3, 2.6, 1.7), (0.4, 0.1, 3.0, 1.9), (2.7, 0.4, 2.2, 1.5))):
+        lump((x, y, -0.36), (w, d, 0.95), s, 20 + i, rough=0.6, freq=1.3, sub=5)
 
 
 # ================================================================== salt
@@ -399,26 +400,7 @@ def fo_fir():
     b = paint("firb", (0.32, 0.25, 0.21), mottle=0.2, stretch=(3, 3, 0.4))
     g = greens("fir", (0.13, 0.21, 0.17), (0.18, 0.28, 0.21), (0.26, 0.37, 0.27), mottle=0.12, ao=0.5, ao_m=0.8)
     tube([(0, 0, -0.2), (0, 0, H * 0.5), (0, 0, H * 0.96)], [0.42, 0.25, 0.05], b, 10, 0.1, 2, (5, 0.3, 1.2))
-    core = paint("firc", (0.08, 0.13, 0.11), mottle=0.05, ao=0.3)
-    tube([(0, 0, 2.4), (0, 0, H * 0.5), (0, 0, H - 0.6)], [1.5, 0.95, 0.1], core, 14, 0.2, 1)
-    z = 2.2
-    while z < H - 0.7:
-        t = (z - 2.2) / (H - 2.2)
-        R = 3.0 * (1 - t) ** 0.85 + 0.25
-        n = max(5, int(10 * (1 - t) + 4))
-        ph = r.uniform(0, TAU)
-        for i in range(n):
-            a = ph + TAU * i / n + r.uniform(-.2, .2)
-            Lh = R * r.uniform(0.82, 1.1)
-            d = V((math.cos(a), math.sin(a), 0))
-            for j in range(3):
-                u = (0.42, 0.72, 0.98)[j]
-                s = Lh * (0.52, 0.46, 0.30)[j]
-                c = d * Lh * u + V((r.uniform(-.1, .1), r.uniform(-.1, .1), z - 0.42 * Lh * u * u))
-                q = lump((0, 0, 0), (s * 1.35, s * 1.0, max(0.3, s * 0.42)), g[min(2, j + r.randrange(2))], r.randrange(9999), 0.35, 1.8, 2, 0.12)
-                q.location = c
-                q.rotation_euler = (0, 0.5 + 0.25 * j, a)
-        z += 1.12 * (0.72 + 0.28 * (1 - t))
+    conifer(r, H, 2.2, 3.1, g, paint("firc", (0.08, 0.13, 0.11), mottle=0.05, ao=0.3), 1.3, droop=0.75)
 
 
 def fo_sapling():

@@ -26,8 +26,8 @@
    ],
    "sway": 0.1,
    "size_m": [
-    8.24,
-    17.28
+    6.96,
+    17.04
    ],
    "height_m": 19.5,
    "footprint_r": 0.8,
@@ -37,16 +37,16 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    52.0,
-    202.0
+    40.0,
+    199.0
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_trees/trees.py",
    "atlas": "trees",
    "rect": [
     2,
     2,
-    103,
-    216
+    87,
+    213
    ],
    "top": {
     "img": "res://pixel/atlas/top/spruce_r_hb.png",
@@ -71,8 +71,8 @@
    ],
    "sway": 0.12,
    "size_m": [
-    7.68,
-    19.12
+    8.56,
+    18.96
    ],
    "height_m": 21.5,
    "footprint_r": 0.8,
@@ -82,16 +82,16 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    49.0,
-    235.0
+    47.0,
+    231.0
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_trees/trees.py",
    "atlas": "trees",
    "rect": [
-    109,
+    93,
     2,
-    96,
-    239
+    107,
+    237
    ],
    "top": {
     "img": "res://pixel/atlas/top/pine_r_hb.png",
@@ -116,8 +116,8 @@
    ],
    "sway": 0.18,
    "size_m": [
-    6.16,
-    13.36
+    6.0,
+    12.96
    ],
    "height_m": 15.5,
    "footprint_r": 0.5,
@@ -127,16 +127,16 @@
    "states": {},
    "m_per_px": 0.08,
    "anchor": [
-    38.0,
-    164.0
+    40.0,
+    158.0
    ],
    "source": "blender 5.3.1 (cloud bpy): blender/pixel_trees/trees.py",
    "atlas": "trees",
    "rect": [
-    209,
+    204,
     2,
-    77,
-    167
+    75,
+    162
    ],
    "top": {
     "img": "res://pixel/atlas/top/birch_r_hb.png",

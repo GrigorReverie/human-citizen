@@ -9,12 +9,49 @@ import sys
 
 import bpy
 import bmesh  # noqa: E402
+import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector, noise
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pixel_critters"))
 import critters as C  # noqa: E402
 
 V = Vector
+
+
+# ------------------------------------------------------------------ layers: what comes to lie on things
+def snow_on(obs, m, thick=0.25, seed=0, lo=0.25, hi=0.75, lumps=1.1):
+    """a layer of snow (or sand, ash, moss) lying on whatever looks up: takes the shape of what is under it, thins out to
+    nothing at its edge. Works on any mesh; thick in metres; lo..hi = how level a spot must be to hold it"""
+    out = []
+    for ob in obs if isinstance(obs, (list, tuple)) else [obs]:
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bm.transform(ob.matrix_world)
+        for e in bm.edges:
+            e.smooth = True
+        big = max((e.calc_length() for e in bm.edges), default=0)
+        for _ in range(4):
+            long_ = [e for e in bm.edges if e.calc_length() > 0.13 and sum(f.normal.z for f in e.link_faces) > 0.3]
+            if big < 0.13 or not long_ or len(bm.verts) > 50000:
+                break
+            bmesh.ops.subdivide_edges(bm, edges=long_, cuts=1, use_grid_fill=True)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bm.normal_update()
+        off = V((seed * 2.7 % 40, seed * 5.1 % 40, 0))
+        k = {}
+        for v in bm.verts:
+            n = noise.noise(v.co * 1.6 * lumps + off) * 0.30 + noise.noise(v.co * 5.0 * lumps + off) * 0.12
+            x = (v.normal.z + n - lo) / (hi - lo)
+            k[v] = max(0.0, min(1.0, x))
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if max(k[v] for v in f.verts) <= 0.0], context="FACES")
+        for v in bm.verts:
+            q = k[v]
+            q = q * q * (3 - 2 * q)
+            v.co += (V((0, 0, 1)) * 0.75 + v.normal * 0.35) * thick * (q * (1.0 + 0.5 * noise.noise(v.co * 0.9 * lumps + off)) - 0.06)
+        for _ in range(2):
+            bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if k.get(v, 0) > 0.5], factor=0.5, use_axis_x=False, use_axis_y=False, use_axis_z=True)
+        out.append(link("layer", bm, m))
+    return out
 
 
 # ------------------------------------------------------------------ paint
@@ -258,10 +295,152 @@ def grain(m, leaf):
     L(mx.outputs[0], e.inputs["Color"])
 
 
-def crown(c, size, mats, seed, clumps=46, clump=0.16, rough=0.25, low=None, flat=0.7):
+def leaves(P, N, k, mats, size, seed, slim=0.5, hang=0.35):
+    """single leaves, each a small kite of its own tilt and green. P, N: where and which way out; k: which green (a share of
+    the list, 0 dark .. 1 pale); size: how long (m). Any shape can wear them"""
+    n = len(P)
+    if n == 0:
+        return
+    q = np.random.default_rng(seed)
+    P, N, k = np.asarray(P, float), np.asarray(N, float), np.asarray(k, float)
+    L = size * q.uniform(0.7, 1.3, n)
+    t = N + q.normal(0, 0.55, (n, 3))
+    t /= np.linalg.norm(t, axis=1)[:, None] + 1e-9
+    a = np.cross(t, q.normal(0, 1, (n, 3)))
+    a[:, 2] -= hang                                           # (they hang a little)
+    a /= np.linalg.norm(a, axis=1)[:, None] + 1e-9
+    b = np.cross(t, a)
+    return kites(np.stack([P - a * L[:, None] * 0.5, P + b * L[:, None] * slim * 0.5, P + a * L[:, None] * 0.5, P - b * L[:, None] * slim * 0.5], 1), k, mats)
+
+
+def strands(P, D, N, L, W, k, mats):
+    """narrow kites laid along D (needles, twigs, straw): P their root, N their face, L long and W wide (m), k which green"""
+    P, D, N = np.asarray(P, float), np.asarray(D, float), np.asarray(N, float)
+    n = len(P)
+    D = D / (np.linalg.norm(D, axis=1)[:, None] + 1e-9)
+    b = np.cross(N, D)
+    b /= np.linalg.norm(b, axis=1)[:, None] + 1e-9
+    L, W = np.asarray(L, float)[:, None], np.asarray(W, float)[:, None]
+    return kites(np.stack([P, P + D * L * 0.45 + b * W * 0.5, P + D * L, P + D * L * 0.45 - b * W * 0.5], 1), k, mats)
+
+
+def bough(rng, base, out, length, width, rise, droop, mats, acc, needle=0.30, pitch=0.13, light=0.0):
+    """a conifer's branch: a rib that climbs and droops, twigs both sides, needles on every twig. acc collects them (a dict of
+    lists: hand it to needles() once for the whole tree)"""
+    out = V(out).normalized()
+    side = V((-out.y, out.x, 0))
+    p = V(base)
+    n = max(4, int(length / pitch))
+    for k in range(n + 1):
+        t = k / n
+        ang = rise - droop * t
+        f = out * math.cos(ang) + V((0, 0, math.sin(ang)))
+        up = V((0, 0, 1)) * math.cos(ang) - out * math.sin(ang)
+        p = p + f * (length / n)
+        w = width * 0.5 * min(1.0, 0.35 + t * 2.2) * (1.0 - t) ** 0.55 + 0.10
+        for u in (-1, 0, 1):                                   # the rib itself wears needles too
+            acc["P"].append(p - f * needle * 0.5)
+            acc["D"].append((f + side * u * 0.5 + V((0, 0, 0.1))).normalized())
+            acc["N"].append(up)
+            acc["L"].append(needle)
+            acc["k"].append(0.14 + 0.62 * t + light)
+        for s in (-1, 1):
+            d = (f * rng.uniform(0.45, 0.8) + side * s + V((0, 0, rng.uniform(-0.55, -0.2)))).normalized()
+            m = max(1, int(w / (needle * 0.42)))
+            for j in range(m):
+                q = (j + 0.5) / m
+                o = p + d * w * q + V((0, 0, -0.10 * w * q * q))
+                for u in (-1, 1):
+                    e = (d + side.cross(d) * 0.0 + (f * 0.8 if u > 0 else V((0, 0, -0.55))) * rng.uniform(0.5, 1.0) + V((rng.uniform(-.2, .2), rng.uniform(-.2, .2), rng.uniform(-.2, .1)))).normalized()
+                    acc["P"].append(o)
+                    acc["D"].append(e)
+                    acc["N"].append(up + V((rng.uniform(-.3, .3), rng.uniform(-.3, .3), 0)))
+                    acc["L"].append(needle * rng.uniform(0.75, 1.25))
+                    acc["k"].append(0.02 + 0.46 * t + 0.46 * q * (0.5 + 0.5 * t) + light + rng.uniform(-0.12, 0.12) - (0.16 if u < 0 else 0.0))
+
+
+def needles(acc, mats, slim=0.30):
+    if acc["P"]:
+        L = np.array(acc["L"])
+        strands(acc["P"], acc["D"], acc["N"], L, L * slim, np.clip(acc["k"], 0, 0.999), mats)
+
+
+def conifer(rng, H, z0, R0, mats, core, step=1.25, rise=0.05, droop=0.8, needle=0.34):
+    """a spruce or fir: boughs in whorls, each whorl's tips over the next one's backs, dark inside"""
+    tube([(0, 0, z0 + 0.2), (0, 0, H * 0.5), (0, 0, H * 0.72), (0, 0, H - 1.5)], [R0 * 0.42, R0 * 0.22, R0 * 0.09, 0.03], core, 12, 0.2, 1)
+    acc = {c: [] for c in "PDNLk"}
+    z, w = z0 + 0.3, 0
+    while z < H - 0.25:
+        t = (z - z0) / (H - z0)
+        R = R0 * (1 - t) ** 0.85 + 0.10
+        n = max(4, int(9 * (1 - t) + 4))
+        ph = rng.uniform(0, math.tau)
+        for i in range(n):
+            a = ph + math.tau * i / n + rng.uniform(-0.22, 0.22)
+            Lh = R * rng.uniform(0.80, 1.12)
+            bough(rng, (0, 0, z + rng.uniform(-0.2, 0.2)), (math.cos(a), math.sin(a), 0), Lh, max(0.34, Lh * 0.62), rise + 0.5 * t, droop * (1 - 0.5 * t), mats, acc, needle * (0.7 + 0.3 * (1 - t)), light=rng.uniform(-0.06, 0.10))
+        z += step * (0.62 + 0.38 * (1 - t))
+        w += 1
+    for k in range(26):                                        # the leader, standing straight up
+        a = k * 2.4
+        acc["P"].append(V((0, 0, H - 1.5 + k * 0.05)))
+        acc["D"].append(V((math.cos(a) * 0.5, math.sin(a) * 0.5, 0.9)))
+        acc["N"].append(V((math.sin(a), -math.cos(a), 0.2)))
+        acc["L"].append(0.32)
+        acc["k"].append(0.5 + 0.1 * (k % 4))
+    needles(acc, mats)
+
+
+def kites(Q, k, mats):
+    """many four-cornered leaves (n x 4 corners) in one mesh, each with the paint its k picks"""
+    n = len(Q)
+    me = bpy.data.meshes.new("leaves")
+    me.vertices.add(n * 4)
+    me.vertices.foreach_set("co", Q.reshape(-1).astype(np.float32))
+    me.loops.add(n * 4)
+    me.loops.foreach_set("vertex_index", np.arange(n * 4, dtype=np.int32))
+    me.polygons.add(n)
+    me.polygons.foreach_set("loop_start", np.arange(0, n * 4, 4, dtype=np.int32))
+    for m in mats:
+        me.materials.append(m)
+    me.polygons.foreach_set("material_index", np.clip(np.asarray(k) * len(mats), 0, len(mats) - 1).astype(np.int32))
+    me.update(calc_edges=True)
+    ob = bpy.data.objects.new("leaves", me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def shades(mats):
+    """the crown's own greens with a darker and a paler step of each between them, for single leaves"""
+    out = []
+    for m in mats:
+        for f in (0.74, 1.0, 1.28):
+            nm = "%s_%d" % (m.name, round(f * 100))
+            g = bpy.data.materials.get(nm)
+            if g is None:
+                g = m.copy()
+                g.name = nm
+                nt = g.node_tree
+                e = nt.nodes["Emission"]
+                was = [k.from_socket for k in nt.links if k.to_node == e and k.to_socket.name == "Color"][0]
+                mx = nt.nodes.new("ShaderNodeVectorMath")
+                mx.operation = "SCALE"
+                nt.links.new(was, mx.inputs[0])
+                mx.inputs["Scale"].default_value = f
+                nt.links.new(mx.outputs[0], e.inputs["Color"])
+                g["grain"] = True
+                C.MATS.append(g)
+            out.append(g)
+    return out
+
+
+def crown(c, size, mats, seed, clumps=46, clump=0.16, rough=0.25, low=None, flat=0.7, leaf=None, slim=0.5, hang=0.35):
     """a mass of leaves with sprays standing out of it in all its greens (clump: their size, share of the mass)"""
+    own = shades(mats) if FINE else None
     for m in mats:
         grain(m, True)
+    LP, LN, LK = [], [], []
+    qr = np.random.default_rng(seed * 7 + 3)
     rng = random.Random(seed * 13 + 5)
     lump(c, (size[0] * 0.9, size[1] * 0.9, size[2] * 0.9), mats[0], seed, rough=rough, low=low)
     bms = [bmesh.new() for _ in mats]
@@ -291,8 +470,58 @@ def crown(c, size, mats, seed, clumps=46, clump=0.16, rough=0.25, low=None, flat
             e = v.co.normalized()
             v.co = v.co * (1.0 + 0.5 * noise.noise(e * 2.4 + off))
             v.co = p + rot @ V((v.co.x * s * 1.25, v.co.y * s * 1.25, v.co.z * s * flat))
+        if FINE:
+            # the spray itself: some tens of leaves standing off a darker middle
+            lf = leaf or (0.17 if mean > 1.7 else 0.10)
+            cnt = int(min(140, max(14, 2.3 * s * s / (lf * lf * slim))))
+            e = qr.normal(0, 1, (cnt, 3))
+            e[:, 2] = np.abs(e[:, 2]) * 0.9 - 0.25
+            e /= np.linalg.norm(e, axis=1)[:, None]
+            R3 = np.array(rot.to_3x3())
+            w = e * np.array([s * 0.66, s * 0.66, s * flat * 0.60]) * qr.uniform(0.85, 1.12, cnt)[:, None]
+            LP.append(w @ R3.T + np.array(p))
+            LN.append((e * np.array([1, 1, 1.4])) @ R3.T)
+            LK.append((max(k, 0) + 0.5 + 0.55 * e[:, 2] + qr.normal(0, 0.24, cnt)) / len(mats))
+            bmesh.ops.scale(bm, vec=(0.9, 0.9, 0.9), verts=g["verts"], space=Matrix.Translation(-p))
     for bm, m in zip(bms, mats):
-        link("sprays", bm, m)
+        link("sprays", bm, (own[mats.index(m) * 3] if FINE else m))
+    if FINE and LP:
+        leaves(np.concatenate(LP), np.concatenate(LN), np.clip(np.concatenate(LK), 0, 0.999), own, leaf or (0.17 if mean > 1.7 else 0.10), seed, slim, hang)
+
+
+def broken(bm, seed, big, bed=0.0, deep=1.0, ledge=0.36):
+    """a smooth stone's skin seen close: flat breaks, a few cracks that run deep, ledges where its beds lie (bed: their height, m)"""
+    step = max(0.035, big / 90)
+    for _ in range(5):
+        long_ = [e for e in bm.edges if e.calc_length() > step * 1.6]
+        if not long_ or len(bm.verts) > 60000:
+            break
+        bmesh.ops.subdivide_edges(bm, edges=long_, cuts=1, use_grid_fill=True)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.normal_update()
+    off = V((seed * 3.1 % 50, seed * 7.7 % 50, seed * 1.3 % 50))
+    amp = min(0.17, 0.045 + big * 0.02) * deep
+    f = 1.0 / max(min(big, 4.0) * 0.30, 0.22)
+    new = []
+    for v in bm.verts:
+        p = v.co
+        w = p + V((noise.noise(p * f * 2 + off), noise.noise(p * f * 2 + off * 1.7), noise.noise(p * f * 2 + off * 2.3))) * (0.22 / f)
+        d, pts = noise.voronoi(w * f + off)
+        cell = pts[0]
+        # each piece between the cracks is a face of its own: tilted, a little in or out
+        h = noise.cell(cell * 3.7 + off)
+        tilt = V((noise.cell(cell * 1.3 + off), noise.cell(cell * 2.1 + off), noise.cell(cell * 2.9 + off)))
+        gap = d[1] - d[0]
+        crack = max(0.0, 1.0 - gap * 9.0) * (1.0 if noise.noise(p * f * 0.6 + off * 2) > -0.05 else 0.15)
+        o = amp * (0.55 * h + 0.9 * tilt.dot((w * f + off) - cell)) - amp * 0.75 * crack
+        if bed > 0:
+            z = (p.z + noise.noise(p * 0.5 + off) * bed * 0.7) / bed
+            o += amp * ledge * (z - math.floor(z) - 0.5)
+        o += noise.fractal(p * 6.0 + off, 1.0, 2.1, 3) * amp * 0.20
+        new.append(p + v.normal * o)
+    for v, p in zip(bm.verts, new):
+        v.co = p
+    bm.normal_update()
 
 
 def rock(c, size, m, seed, cuts=9, rough=0.16, freq=1.3, sub=4, flat=True, turn=0.0, sit=0.25, fine=0.03):
@@ -316,6 +545,11 @@ def rock(c, size, m, seed, cuts=9, rough=0.16, freq=1.3, sub=4, flat=True, turn=
         p *= 1.0 + fine * noise.noise(d * 7.0 + off)
         x, y, z = p.x * size[0], p.y * size[1], (p.z + 0.5 - sit) * size[2]
         v.co = V((x * ct - y * st, x * st + y * ct, z)) + V(c)
+    if FINE and max(size) > 0.25:
+        broken(bm, seed, max(size), max(0.2, size[2] * 0.30) if max(size) > 1.0 else 0.0, ledge=0.2)
+        ob = link("rock", bm, m)
+        ob.data.set_sharp_from_angle(angle=math.radians(26))
+        return ob
     return link("rock", bm, m)
 
 
@@ -346,6 +580,11 @@ def spire(c, h, r0, r1, m, seed, beds=0.0, segs=18, rings=40, lean=(0, 0), rough
                 bm.faces.new((prev[i], prev[(i + 1) % segs], row[(i + 1) % segs], row[i]))
         prev = row
     bm.faces.new(prev)
+    if FINE:
+        broken(bm, seed, max(r0, r1) * 2.0, 0.55 if beds > 0 else 0.0, 1.1)
+        ob = link("spire", bm, m)
+        ob.data.set_sharp_from_angle(angle=math.radians(26))
+        return ob
     return link("spire", bm, m)
 
 

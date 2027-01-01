@@ -282,7 +282,7 @@ func _ready() -> void:
 	elif opts.get("zoomfine", "1") != "0":
 		zoom_detail = ZoomDetail.new(self)
 		var gr := ground                  # (every land of the planet is such a place, wherever it lies)
-		ZoomDetail.land_at = func(x: float, z: float) -> String: return String(LandKits.at(gr, x, z).get("id", ""))
+		ZoomDetail.land_at = func(x: float, z: float) -> String: return String(LandKits.at(gr, x, z).get("id", "valley"))
 	# richer light and exact shadows, in the game since 01-01 (Grigor: "Publish"); link rich=0 = the look before
 	if opts.get("rich", "1") != "0":
 		if opts.get("richsh", "1") != "0":
