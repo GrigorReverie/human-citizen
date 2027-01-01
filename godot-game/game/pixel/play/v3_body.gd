@@ -252,7 +252,9 @@ func die(why: String) -> void:
 ## wake in the Brask's bunk and step out of her ramp (decks come with the world thread's phase 4)
 func respawn() -> void:
 	var at: Vector3
-	if main._parked:
+	if main.aloft.on:                        # she is in the air with him: he comes to on her deck
+		at = main.captain.position
+	elif main._parked:
 		at = play.kit.ramp() + Vector3(-1.5, 0, 1.0)
 	else:
 		at = Vector3(-20, 0, 34)

@@ -611,9 +611,9 @@ func _show_tick(delta: float) -> void:
 	var r := 1 if main._shut_k > 0.5 else 0
 	var have := [_up_k < 1.0, _up_k > 0.0, r, main._ship_at]
 	if have != _have:
-		if _have.is_empty() or have[0] != _have[0]:
+		if _have.is_empty() or have[0] != _have[0] or have[3] != _have[3]:
 			_chunk("walkin", [[js["decks"]["main"]["cut"], Vector3.ZERO]] if have[0] else [])
-		if _have.is_empty() or have[1] != _have[1]:
+		if _have.is_empty() or have[1] != _have[1] or have[3] != _have[3]:
 			_chunk("walkin_up", [[js["decks"]["up"]["cut"], Vector3.ZERO]] if have[1] else [])
 		_have = have
 		_bits = []
@@ -684,7 +684,7 @@ func markers() -> Array:
 		var its := []
 		if s["id"] == "lift":
 			for e in [["up", "UPPER DECK"], ["main", "MAIN DECK"], ["ground", "GROUND"]]:
-				if e[0] != here():
+				if e[0] != here() and not (e[0] == "ground" and main.in_air()):
 					its.append([e[1], "deck:lift:" + e[0], its.is_empty()])
 		elif s["id"] == "seat":
 			its = [["SIT DOWN", "sys:sit", true]]

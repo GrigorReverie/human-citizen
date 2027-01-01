@@ -291,7 +291,7 @@ func _weather(dt: float) -> void:
 func _ships(dt: float) -> void:
 	_beds["engine"]["t"] = 0.0
 	_beds["rush"]["t"] = 0.0
-	var parked: bool = main._parked
+	var parked: bool = main.landed()
 	var at: Vector3 = main._ship_at
 	var d := ear().distance_to(at)
 	var a := _att(d, 30.0)

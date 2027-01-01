@@ -132,7 +132,7 @@ func _find_packed() -> void:
 	var l: Array[Vector3] = []
 	var c: Vector3 = main.rig.target.global_position
 	if main.ground.planet_w(c.x, c.z) > 0.0:
-		if main._parked:
+		if main.landed():
 			var sa: Vector3 = main._ship_at
 			l.append(Vector3(sa.x, sa.z, _reach(main.sk)))
 		if main.fleet != null:

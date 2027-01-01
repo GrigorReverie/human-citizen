@@ -59,12 +59,12 @@ func to(ll: Vector2) -> String:
 		return "Already jumping."
 	if m.play != null and m.play.body != null and m.play.body.dead:
 		return "Not while you're down."
-	if m._landing or m.auto_busy() or m._ramp_move > 0.0 or m._hand != null:
+	if m._landing or m.aloft.busy() or m.auto_busy() or m._ramp_move > 0.0 or m._hand != null:
 		return "Wait till you're standing still."
 	ll = Vector2(clampf(ll.x, -88.0, 88.0), wrapf(ll.y, -180.0, 180.0))
 	var him := here()
 	var at := pl.here_of(ll, him)
-	if m._parked:
+	if m.landed():
 		var q = dry(at)
 		if q == null:
 			return "Open water there. Jump while flying, or pick a spot nearer the shore."
@@ -75,7 +75,7 @@ func to(ll: Vector2) -> String:
 
 func here() -> Vector2:
 	var m = main
-	if not m._parked and m.core != null:
+	if m.core != null:
 		return m.core.pos
 	var p: Vector3 = m.rover.position if m.rover != null and m.rover.aboard else m.captain.position
 	return Vector2(p.x, p.z)
@@ -153,7 +153,7 @@ func _move(at: Vector2) -> void:
 	var m = main
 	var pl: Planet = m.ground.planet
 	var up := 0.0
-	if not m._parked:
+	if m.core != null:
 		up = m.core.y - m.ground.height_at(m.core.pos.x, m.core.pos.y)
 	# the planet's numbers first: everything steps along, then he goes
 	var d := pl.jump(at)
@@ -161,8 +161,10 @@ func _move(at: Vector2) -> void:
 		m.numbers_shift(d)
 		at += d
 	last = at
-	if not m._parked:
-		m.pilot_off(false)
+	if m.core != null:
+		if not m.aloft.on:
+			m.pilot_off(false)
+		m.core.dest = null
 		m.core.pos = at
 		m.core.y = m.ground.height_at(at.x, at.y) + up
 		m.core.vel = Vector2.ZERO
@@ -172,9 +174,10 @@ func _move(at: Vector2) -> void:
 		if m.ctl:
 			m.ctl.alt_set = null
 			m.ctl.clear_goto()
-		m._fly_focus.position = Vector3(at.x, m.core.y, at.y)
-		m.ship.position = Vector3(at.x, m.core.y, at.y)
-		m.captain.position = Vector3(at.x, m.captain.position.y, at.y)
+		if m.ship != null:                   # (on his feet inside her he notices nothing)
+			m._fly_focus.position = Vector3(at.x, m.core.y, at.y)
+			m.ship.position = Vector3(at.x, m.core.y, at.y)
+			m.captain.position = Vector3(at.x, m.captain.position.y, at.y)
 		_bring = {}
 		_after()
 		return

@@ -170,7 +170,7 @@ func tick() -> void:
 func at_ease() -> bool:
 	var r = main.rover
 	var driving: bool = r != null and r.aboard
-	if not main._parked or main.flight.phase != "ground" or main.aboard_parked or not (main.captain.visible or driving) or not main._auto.is_empty():
+	if not main.landed() or main.aloft.busy() or main.flight.phase != "ground" or main.aboard_parked or not (main.captain.visible or driving) or not main._auto.is_empty():
 		return false
 	if main._ramp_move > 0.0 or main._hand != null or main._pods_k != main._pods_goal or main._shut_k != (0.0 if main.ramp_open else 1.0):
 		return false

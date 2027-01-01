@@ -30,6 +30,9 @@ var _hw := 0
 var _hh := 0
 ## extra walkable floors over the land (the parked Brask's ramp + hold): (x, z) -> height or NAN
 var overlay := Callable()
+## a flat, dry, empty spot outside the land, where the inside of a flying ship stands (ShipAloft); no size = there is none
+var nowhere := Rect2()
+var nowhere_y := 0.0
 ## how far a floor lies under the land here (Lowhollow's cut and, for a body inside it, the cave), asked in sink_rect
 var sink := Callable()
 var sink_rect := Rect2()
@@ -297,6 +300,8 @@ func follow(center: Vector2, view_m: float) -> void:
 
 ## the bare land, without the floors that stand on it
 func land_at(x: float, z: float) -> float:
+	if nowhere.has_point(Vector2(x, z)):
+		return nowhere_y
 	var h := 0.0
 	if not wide_on or x > rect.x + WideMap.JOIN and z > rect.y + WideMap.JOIN and x < rect.x + rect.z - WideMap.JOIN and z < rect.y + rect.w - WideMap.JOIN:
 		h = _valley_h(x, z)
@@ -338,6 +343,8 @@ func _valley_h(x: float, z: float) -> float:
 
 ## ground kinds at a point: r forest, g water depth / 2, b rock, a path
 func kinds_at(x: float, z: float) -> Color:
+	if nowhere.has_point(Vector2(x, z)):
+		return Color(0, 0, 0, 0)
 	var ww := _wide_w(x, z)
 	if ww >= 1.0:
 		var kw := _wide_k(x, z)

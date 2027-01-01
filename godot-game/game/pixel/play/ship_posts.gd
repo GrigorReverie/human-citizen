@@ -109,6 +109,16 @@ func tick(delta: float) -> void:
 		_at_post(n, crew.home[n], pl, delta)
 
 
+## her inside was moved by d, them with it (ShipAloft)
+func carry(d: Vector3) -> void:
+	if _at != Vector3.INF:
+		_at = main._ship_at              # (not + d: rounded differently, she would count as newly landed)
+	for n in who:
+		var c: Dictionary = crew.home.get(n, crew.members().get(n, {}))
+		if not c.is_empty():
+			(c["node"] as Node3D).global_position += d
+
+
 func _drop(n: String) -> void:
 	var c: Dictionary = crew.home.get(n, crew.members().get(n, {}))
 	if not c.is_empty():
@@ -369,7 +379,7 @@ func step(n: String, c: Dictionary, delta: float) -> bool:
 		if crew.flown.has(n):
 			var h: Vector3 = crew._hold_spot(n)
 			_enter(n, "main", Vector2(h.x, h.z))      # they came with her
-		elif with_him and _he_in() and main.ramp_open:
+		elif with_him and _he_in() and (main.ramp_open or main.aloft.on):
 			var q := _local(c["node"].global_position)
 			if main.sk.zone(q.x, q.y, "") == "" and q.distance_to(_foot(n)) > 1.6:
 				return false                              # still on the way to her ramp (V3Crew walks them: ramp_goal)
@@ -596,8 +606,11 @@ func _show(n: String, c: Dictionary) -> void:
 	var ramp: bool = p.x < main.sk.ramp_x.y
 	if ramp:
 		var w := Vector2(main._ship_at.x + p.x, main._ship_at.z + p.y)
+		var he: String = _dk().level                     # (with him upstairs the floor asked for is the one he is on)
+		_dk().level = "main" if he == "up" else he
 		var f: float = main.sk.floor_at(p.x, 0.0, main.ship_ground.low(main.sk))
 		nd.global_position = Vector3(w.x, main.ground.height_at(w.x, w.y) if is_nan(f) else maxf(main.ground.land_at(w.x, w.y), main._ship_at.y + f), w.y)
+		_dk().level = he
 	else:
 		if is_nan(y):
 			y = b.get("y", main.sk.floor_y)
@@ -651,8 +664,15 @@ func markers() -> Array:
 		if not who.has(n) or not nd.visible or nd.global_position.distance_to(cp) > V3Crew.ORDER_R + 2.0:
 			continue
 		out.append({"key": "crew_" + n, "pos": nd.global_position + Vector3(0, 1.6 if String(_entry(n, places(n))[4]).begins_with("sit") else 2.0, 0), "icon": "person", "r": V3Crew.ORDER_R,
-			"items": [["TALK", "crew_word:" + n, true], ["COME WITH ME", "crew:follow:" + n, false]], "node": nd, "name": n})
+			"items": [["TALK", "crew_word:" + n, true]] + _pilot_items(n) + [["COME WITH ME", "crew:follow:" + n, false]], "node": nd, "name": n})
 	return out
+
+
+## Ines at her controls: what she can do with the ship while he stands there
+func _pilot_items(n: String) -> Array:
+	if n != "Ines":
+		return []
+	return main.ines_chips().map(func(c): return [c[0], c[1], false])
 
 
 func word(n: String) -> String:

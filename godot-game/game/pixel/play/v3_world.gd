@@ -130,13 +130,15 @@ func hours() -> float:
 
 
 func _here() -> Vector2:
+	if main.aloft.on:
+		return Vector2(main.where().x, main.where().z)
 	var t: Node3D = main.captain if main.captain.visible else main.rig.target
 	return Vector2(t.global_position.x, t.global_position.z)
 
 
 func _alt() -> float:
 	var f = main.get("flight")
-	return float(f.alt) if f != null and not main._parked else 0.0
+	return float(f.alt) if f != null and main.in_air() else 0.0
 
 
 static func dir_word(d: Vector2) -> String:
@@ -257,7 +259,7 @@ func scan_reach() -> float:
 	var rv = main.get("rover")
 	if rv != null and rv.aboard:
 		return rv.ping_range()
-	return SHIP_R if main.flight != null and main.flight.phase != "ground" else SCAN_R
+	return SHIP_R if main.in_air() else SCAN_R
 
 
 ## the device's scan (or the ship's own, by_ship): places and land within its reach
@@ -266,7 +268,7 @@ func scan(by_ship := false) -> Dictionary:
 		return {"text": V3Cave.NO_SIGNAL, "found": []}
 	var here := _here()
 	var reach := SHIP_R if by_ship else scan_reach()
-	if by_ship and main._parked:
+	if by_ship and main.landed():
 		here = Vector2(main._ship_at.x, main._ship_at.z)
 	_mark_seen(here, reach)
 	if main.has_method("scan_ring"):
@@ -466,7 +468,7 @@ func radar(rng := 300.0) -> Array:
 	if cr != null:
 		for h in cr.herds:
 			add.call(h["centre"], "Shalebuck herd", "animal")
-	if main._parked:
+	if main.landed():
 		add.call(Vector2(main._ship_at.x, main._ship_at.z), main.sk.title, "ship")
 	for e in main.fleet.standing():
 		add.call(Vector2(e[0].x, e[0].z), e[1].title, "ship")
@@ -541,7 +543,8 @@ func _process(delta: float) -> void:
 		if p["kind"] == "cave" and not on_foot:
 			continue                         # a slot-canyon mouth in the butte is not seen from the air
 		if (p["at"] as Vector2).distance_to(here) < see:
-			find(id)
+			if main.aloft == null or main.aloft.out_k < 0.5:      # (he sees nothing of it from inside, or in the dark)
+				find(id)
 	_near_city(here)
 	if waypoint != null and here.distance_to(waypoint) < ARRIVE:
 		if _in_city == "":                   # (a city has said so already)

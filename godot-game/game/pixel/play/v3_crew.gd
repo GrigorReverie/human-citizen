@@ -175,7 +175,7 @@ func join(n: String) -> String:
 ## he's not assigned to me as a squad mate"): out of her on their own feet, not on his faces; leave(n) when it's done
 func borrow(n: String) -> bool:
 	var rv = rover()
-	if not home.has(n) or rv == null or not main._parked:
+	if not home.has(n) or rv == null or not main.landed():
 		return false
 	var c: Dictionary = home[n]
 	home.erase(n)
@@ -554,6 +554,26 @@ func _hold_spot(n: String) -> Vector3:
 		var sl := float(SLOT.get(n, 0.0))
 		return Vector3(-18.0 + sl, 0, 1.5 + absf(sl) * 0.6)
 	return at[maxi(SLOT.keys().find(n), 0) % at.size()]
+
+
+## her inside was moved by d, and everybody in it (ShipAloft)
+func carry(d: Vector3) -> void:
+	for n in posts.who:
+		if _hold_at.has(n):
+			_hold_at[n] += d
+	posts.carry(d)
+	if _cap_prev != Vector3.INF:
+		_cap_prev += d
+
+
+## she lifts with him on his feet inside: those of his squad who are close come along
+func all_aboard() -> void:
+	yard.all_in()
+	for n in orders.keys():
+		if orders[n] in ["follow", "keep", "come", "ring", "ship"] and not posts.has(n) and node_of(n).global_position.distance_to(main._ship_at) < 45.0:
+			flown[n] = true
+			node_of(n).visible = false
+			act[n] = "aboard the ship"
 
 
 ## everyone aboard steps out: from the hold, down the ramp, to him

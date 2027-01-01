@@ -80,7 +80,7 @@ func past_edge(p: Vector3) -> bool:
 ## said when he comes up against it, now and then
 func _say_edge(at: Vector2) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	if main.ship != null or main.hud == null or now - _said < 20.0 or rect.grow(-INSET - 5.0).has_point(at):
+	if main.core != null or main.hud == null or now - _said < 20.0 or rect.grow(-INSET - 5.0).has_point(at):
 		return
 	_said = now
 	main.hud.toast("Edge of the charted land.", 3.0)
