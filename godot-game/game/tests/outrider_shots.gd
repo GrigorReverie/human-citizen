@@ -35,7 +35,7 @@ func _process(_d) -> bool:
 	match kind:
 		"turn":
 			if f == 60:
-				main.captain.position = rv.position + Vector3(-5, 0, 5)
+				main.captain.position = rv.position + (Vector3(-7, 0, -1) if OS.get_environment("APART") != "" else Vector3(-5, 0, 5))
 				main.rig.target = rv
 				main.rig.size = float(OS.get_environment("ZOOM")) if OS.get_environment("ZOOM") != "" else 26.0
 			if f > 90 and (f - 90) % 8 == 0:
@@ -45,6 +45,8 @@ func _process(_d) -> bool:
 					quit()
 					return true
 				rv.heading = deg_to_rad(hs[k])
+				if OS.get_environment("RAMP") != "":
+					rv.sprite.ramp = 1.0
 				rv.aim = rv.heading + 0.6
 				rv.aim_want = rv.aim
 				k += 1

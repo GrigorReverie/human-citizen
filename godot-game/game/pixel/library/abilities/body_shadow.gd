@@ -6,6 +6,7 @@ extends RefCounted
 var main
 var car: Node3D
 var blob: MeshInstance3D             # the soft patch under it
+var blob_only := false                # the sun's is drawn by the body itself (pixel/rover/outrider_solid.gd)
 var _sh: MeshInstance3D              # the sun's
 var _im := ImmediateMesh.new()
 var _mat := ShaderMaterial.new()
@@ -59,7 +60,7 @@ func step(heading: float, top: float, pts: Callable) -> void:
 	var L: Vector3 = CaptainSprite.sun
 	var k: float = CaptainSprite.sun_k
 	_sh.visible = false
-	if L.y < 0.06 or k < 0.03:
+	if L.y < 0.06 or k < 0.03 or blob_only:
 		return
 	var run := Vector2(-L.x, -L.z) / maxf(L.y, 0.12) * top
 	if run.length() > 14.0:
