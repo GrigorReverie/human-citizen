@@ -508,6 +508,8 @@ func _meet_life(here: Vector2) -> void:
 			if (b["centre"] as Vector2).distance_to(here) < 70.0:
 				meet("rustcrow")
 				break
+	if main.ground.planet_w(here.x, here.y) > 0.0:
+		return                               # (the plants below are the valley's; other lands grow their own)
 	var k: Color = main.ground.kinds_at(here.x, here.y)
 	if k.r > 0.5:
 		meet("pine")

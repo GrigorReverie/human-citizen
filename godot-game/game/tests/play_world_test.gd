@@ -80,6 +80,12 @@ func _process(_d) -> bool:
 				_put(fp)
 			if k == 126:
 				ok(w.guide.has("pine"), "field guide: Tessaly pine in the forest")
+				var had: Dictionary = w.guide.duplicate()
+				w.guide.clear()
+				for far in [Vector2(75326, -19679), Vector2(74864, -19720), Vector2(65500, 0), Vector2(34893, 6121)]:
+					w._meet_life(far)
+				ok(w.guide.is_empty(), "the valley's plants are not met out in the far lands (%s)" % [w.guide.keys()])
+				w.guide = had
 				ok(main.play.journal()["field_guide"].size() >= 2, "the journal lists the field guide")
 				# Guide me
 				ok(main.play.press("guide:arch").contains("do not know"), "no Guide me to a place he has not found")
