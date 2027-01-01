@@ -782,9 +782,9 @@ func _let_go(mv: String) -> void:
 			# the captain's everyday sheets stay; his weapon and water ones go once it is over. 12-30 (the phone read 30 to
 			# 50 MB more video memory than a fresh start here): every fall, ladder and slip he ever did stayed too, 3 to 19 MB
 			# each, 370 in all. They go half a minute after he last did them, the big ones after ten seconds
-			if not lean or String(k).get_file() in DAILY or now - float(_used.get(k, 0.0)) < (10.0 if _big(k) else 30.0):
+			if AppBuild.on() or not lean or String(k).get_file() in DAILY or now - float(_used.get(k, 0.0)) < (10.0 if _big(k) else 30.0):
 				continue
-		var keep := 8.0 if gun else 3.0 if _gun_out else 20.0
+		var keep := 120.0 if AppBuild.on() else 8.0 if gun else 3.0 if _gun_out else 20.0
 		if k != mv and not String(k).ends_with("/idle") and k != "idle" and now - float(_used.get(k, 0.0)) > keep:
 			_tex.erase(k)
 			_quads.erase(k)

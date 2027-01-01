@@ -97,7 +97,7 @@ func tick(dt: float) -> void:
 	k = step_k(k, to if ready and at == on else 0.0, dt)
 	for a in _atlases():
 		(main.pieces.mats[a] as ShaderMaterial).set_shader_parameter("fine_k", k if ready else 0.0)
-	if on != "" and k <= 0.0 and _away > KEEP_S:
+	if on != "" and k <= 0.0 and _away > (120.0 if AppBuild.on() else KEEP_S):
 		_drop()
 
 

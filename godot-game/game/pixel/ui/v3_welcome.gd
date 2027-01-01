@@ -748,6 +748,7 @@ func unstick() -> void:
 	if m.play.combat.in_fight():
 		hud.toast("Not in the middle of a fight.")
 		return
+	BugReports.tell("said: I'm stuck", "at %s" % str(m.captain.position.round()))
 	var at: Vector3 = m.play.kit.ramp() + Vector3(-1.5, 0, 1.5)
 	m.captain.position = Vector3(at.x, m.ground.height_at(at.x, at.z), at.z)
 	m.ctl.goto = null
@@ -983,7 +984,7 @@ func _draw_title() -> void:
 	var clear := Color(0.028, 0.035, 0.071, 0.0)
 	_shade(Rect2(0, 0, vs.x, vs.y * 0.30), dark, clear)
 	var wide := _is_wide()
-	var m := pt * 24
+	var m: float = pt * 24 + (hud.side if wide else 0.0)
 	var fs := int(round(title_size(vs, pt) if not wide else pt * 34))
 	var f := V3Style.font(700, 118.0, fs * 0.05)
 	var col := V3Style.a(V3Style.DAY_TEXT, al)
@@ -994,7 +995,7 @@ func _draw_title() -> void:
 		for i in 2:
 			var word: String = ["HUMAN", "CITIZEN"][i]
 			var ww := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x - fs * 0.05
-			var at := Vector2((vs.x - ww) * 0.5, pt * 34 + fs * (1.0 + 0.94 * i))
+			var at := Vector2((vs.x - ww) * 0.5, hud.safe_top + pt * 26 + fs * (1.0 + 0.94 * i))
 			for o in 12:       # a soft dark edge (on a short screen the sun is behind it), from the same letters: an outline
 				var off := Vector2.from_angle(TAU * o / 6.0) * pt * (1.5 if o < 6 else 3.5)        # costs a font sheet of its own
 				c.draw_string(f, at + off + Vector2(0, pt), word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.10, 0.03, 0.07, 0.10 * al))
@@ -1051,7 +1052,7 @@ func _draw_scene() -> void:
 	if al <= 0.0:
 		return
 	_shade(Rect2(0, vs.y * 0.7, vs.x, vs.y * 0.3), Color(0.028, 0.035, 0.071, 0.0), Color(0.028, 0.035, 0.071, 0.7 * al))
-	var at := Vector2(pt * 28, vs.y - hud.safe_bottom - pt * 40)
+	var at := Vector2(hud.side + pt * 28, vs.y - hud.safe_bottom - pt * 40)
 	V3Style.text(_cv, at, SCENES[_scene][1], 22, V3Style.a(V3Style.DAY_TEXT, al), HORIZONTAL_ALIGNMENT_LEFT, -1, 650)
 	V3Style.text(_cv, at + Vector2(0, pt * 22), SCENES[_scene][2], 14, V3Style.a(V3Style.DAY_TEXT, 0.85 * al), HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
 

@@ -332,12 +332,12 @@ func _fine_tick(delta: float) -> void:
 		to = 0.0
 	var near_in: bool = main.rig.camera.size < CLOSE_IN
 	_fine_far = 0.0 if to > 0.0 else _fine_far + delta
-	main.pieces.street = near_in and town or main.pieces.street and not _fine.is_empty()
+	main.pieces.street = not AppBuild.on() and (near_in and town or main.pieces.street and not _fine.is_empty())
 	if not _fine_any:                          # (a screen that can't read them still puts the desert away)
 		return
 	if to > 0.0:
 		var need: Array = ["look_city", "look_city_ground"] if level == "" else ["city_cut", "look_city", "look_city_ground"]
-		if _wait > 0.0 or not main.pieces.street or main.pieces.away.keys().any(func(a): return main.pieces._atlas_on.get(a, false)):
+		if not AppBuild.on() and (_wait > 0.0 or not main.pieces.street or main.pieces.away.keys().any(func(a): return main.pieces._atlas_on.get(a, false))):
 			need = []                          # first the desert's pictures go, then these come: never both held
 			_wait = maxf(_wait - delta, 0.0)
 		for n in need:
@@ -353,13 +353,13 @@ func _fine_tick(delta: float) -> void:
 			break                              # one a frame
 	else:
 		_wait = 0.6
-	if to <= 0.0 and _fine_k <= 0.0 and _fine_far > (ZoomDetail.KEEP_S if near_in and town else 0.3) and not _fine.is_empty():
+	if to <= 0.0 and _fine_k <= 0.0 and _fine_far > (120.0 if AppBuild.on() else ZoomDetail.KEEP_S if near_in and town else 0.3) and not _fine.is_empty():
 		_drop_fine(_fine.keys())
-	if level == "" and _fine.has("city_cut") and not _shown:
+	if not AppBuild.on() and level == "" and _fine.has("city_cut") and not _shown:
 		_drop_fine(["city_cut"])
 	# close up nothing shows of the coarse colours: they go too (10 MB), and are back before the first of them is mixed in
 	_sharp = _sharp + delta if to >= 1.0 and _fine_k >= 1.0 else 0.0
-	if _sharp > 1.0:
+	if _sharp > 1.0 and not AppBuild.on():
 		for a in BARE:
 			if _fine.has(a) and not _bare.has(a):
 				_bare[a] = true

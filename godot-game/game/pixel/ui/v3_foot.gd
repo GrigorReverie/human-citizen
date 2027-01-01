@@ -86,7 +86,7 @@ func layout() -> void:
 	var pt := V3Style.unit
 	var vs: Vector2 = hud.vsize()
 	sw_r = pt * 19 if hud.got("extras") or not chill() else 0.0
-	sw_c = Vector2(pt * 30, vs.y - hud.safe_bottom - pt * 14 - sw_r)
+	sw_c = Vector2(hud.side + pt * 30, vs.y - hud.safe_bottom - pt * 14 - sw_r)
 	if chill():
 		cat = ""
 		if look_on:
@@ -97,7 +97,7 @@ func layout() -> void:
 		return
 	# Action's bar: from the switch to the main button, along the bottom edge
 	var x0: float = sw_c.x + sw_r + pt * 8
-	var x1: float = vs.x - pt * 22 - pt * 66 - pt * 10
+	var x1: float = vs.x - hud.side - pt * 22 - pt * 66 - pt * 10
 	var gap := pt * 5
 	var h := pt * 40
 	var w := minf(pt * 54, (x1 - x0 - gap * 4.0) / 5.0)       # same size as before: three chips, room to spare
