@@ -1,0 +1,23 @@
+# The game's drawing programs through Apple's OpenGL ES compiler (simulated iPhone), to see which ones it refuses.
+name: GL check
+on:
+  push:
+    branches: [claude/project-thread-wrwg6j]
+    paths: ['godot-game/app/glcheck.m', 'godot-game/app/gl.tar.xz', '.github/workflows/gl-check.yml']
+permissions:
+  contents: read
+jobs:
+  gl:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {sparse-checkout: godot-game/app}
+      - run: |
+          set -e
+          tar xJf godot-game/app/gl.tar.xz -C "$RUNNER_TEMP"
+          xcrun --sdk iphonesimulator clang -fobjc-arc -DGLES_SILENCE_DEPRECATION -target "$(uname -m)-apple-ios16.0-simulator" -isysroot "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
+            -framework Foundation -framework OpenGLES godot-game/app/glcheck.m -o "$RUNNER_TEMP/glcheck"
+          id=$(xcrun simctl list devices available | grep -o 'iPhone 1[56] Pro ([-0-9A-F]*)' | tail -1 | grep -o '[-0-9A-F]\{36\}')
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1
+          xcrun simctl spawn "$id" "$RUNNER_TEMP/glcheck" "$RUNNER_TEMP/gl"
