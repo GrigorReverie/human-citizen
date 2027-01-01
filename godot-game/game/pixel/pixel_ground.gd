@@ -62,6 +62,7 @@ func setup(h_path: String, k_path: String, r: Vector4, hr: Vector2) -> void:
 	_atlas()
 	_himg = null                       # (its bytes are in _hb)
 	mat = ShaderMaterial.new()
+	AppStart.begin()
 	mat.shader = SHADER
 	mat.set_shader_parameter("hmap", tex_h)
 	mat.set_shader_parameter("kmap", tex_k)
