@@ -193,11 +193,13 @@ func shade(m: ShaderMaterial, gr: Color, haze: Color, k: float) -> Array:
 
 
 func _hers() -> Array:
-	var out := []
-	for a in main.pieces.mats:
-		if a == main.sk.pic_atlas or main.sk.decks != null and String(a).begins_with(main.sk.decks._pre + "_"):
-			out.append(main.pieces.mats[a])
-	return out
+	return _atlases().map(func(a): return main.pieces.mats[a])
+
+
+## her own sheets: the parked picture, her decks and their doors
+func _atlases() -> Array:
+	var pre: String = main.sk.decks._pre + "_" if main.sk.decks != null else "?"
+	return main.pieces.mats.keys().filter(func(a): return a == main.sk.pic_atlas or String(a).begins_with(pre) and String(a).ends_with("_cut"))
 
 
 # ------------------------------------------------------------------ the pilot's seat, in the air
@@ -220,7 +222,7 @@ func _to_air() -> void:
 	main.ship.gear = body.gear
 	main.ship.tilt = 1.0
 	main._rover_away()
-	main.pieces.done_with(main.pieces.mats.keys().filter(func(a): return a == main.sk.pic_atlas or String(a).begins_with(main.sk.decks._pre + "_")))
+	main.pieces.done_with(_atlases())
 	turn_k = 0.0
 	main._up_there()
 	_go("turn")
