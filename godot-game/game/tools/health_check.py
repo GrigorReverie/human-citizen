@@ -108,6 +108,8 @@ def main():
     for p in sorted(glob.glob(GAME + "/tests/*_test.gd")):
         if OURS.search(open(p, encoding="utf-8").read()) and (not a.names or any(n in p for n in a.names)):
             jobs += runs_of(p)
+    # classes and pictures that came with a merge are unknown until the project has been imported: every test would fail
+    subprocess.run([GODOT, "--headless", "--import", "--path", GAME], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1800)
     print("%d runs" % len(jobs), flush=True)
     res = {}
 
