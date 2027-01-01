@@ -1204,6 +1204,8 @@ func pilot_on() -> void:
 		return
 	var wp = map_marker()                # his marker, set on the world or on the device's map
 	core.take_pilot(true)
+	core.dest_hover = INES_HOVER         # Grigor 12-31: "get to that location and hover ... at around 300 meters"
+	_ines_landing = false
 	# Ines brings her over ground she can set down on, near his marker (slice polish 12-21: "Halden Flats" put her
 	# over the roofs, and LAND then said no)
 	if wp != null and play != null and not play.land_check(wp)["ok"]:
@@ -1228,6 +1230,7 @@ func pilot_off(by_stick: bool) -> void:
 		return
 	core.take_pilot(false)
 	core.dest = null
+	core.dest_hover = 40.0
 	hud.say(ship, "Ines", "Your ship, captain." if by_stick else "She's yours.", 3.0)
 
 
@@ -1302,11 +1305,14 @@ func _fly_step(delta: float) -> void:
 	if ground.planet == null:
 		_edge_guard()
 	core.speed_k = _far_k()
-	if ground.planet != null and core.pilot and core.dest != null and not _landing:
-		# far off Ines takes her up into the fast air and lets her down over the last 35 km
+	if core.pilot and core.dest != null and not _landing:
+		# Grigor 12-31: "find the most optimal way to fly to that location". Far off on the planet she takes her up
+		# into the fast air and lets her down over the last 35 km; any longer leg she flies on the wings, not hovering;
+		# and high ground on the way she clears by 120 m rather than fly into it
 		var off := core.pos.distance_to(core.dest)
-		core.dest_up = clampf((off - 2500.0) * 0.1, 0.0, 3300.0)
-		if core.mode == "hover" and not core.locked() and off > 4000.0 and flight.alt > 60.0:
+		core.dest_up = clampf((off - 2500.0) * 0.1, 0.0, 3300.0) if ground.planet != null else 0.0
+		core.dest_up = maxf(core.dest_up, _ridge_ahead(core.dest) + 120.0 - ground.height_at(core.dest.x, core.dest.y) - core.dest_hover)
+		if core.mode == "hover" and not core.locked() and off > (4000.0 if ground.planet != null else 1500.0) and flight.alt > 60.0:
 			core.toggle_mode(flight.alt)
 	else:
 		core.dest_up = 0.0
@@ -2341,6 +2347,7 @@ func _process(delta: float) -> void:
 	_seat_tick(delta)
 	_rook_wp_tick()
 	_ines_tick()
+	_ines_land_tick()
 	if ctl:
 		_talk_walk_tick()
 		ctl.pre(delta)
@@ -3163,7 +3170,8 @@ func ui_actions() -> Array:
 		return [{"id": "auto_stop", "label": _auto_what if _auto_what != "" else "Moving", "icon": "close", "main": true, "busy": true,
 			"off": _auto_what in ["Getting out", "On the rope"]}]
 	if flight.phase == "air":
-		out.append({"id": "land", "label": "Landing" if _landing else "Land", "icon": "land", "main": true, "off": _landing})
+		var by_her: bool = core != null and core.pilot and not _landing
+		out.append({"id": "land", "label": "Landing" if _landing or _ines_landing else ("Ines: land" if by_her else "Land"), "icon": "land", "main": true, "off": _landing or _ines_landing})
 		if steps and ship != null:
 			var moving: bool = ship.gear > 0.01 and ship.gear < 0.99
 			out.append({"id": "step_gear", "label": ("Gear moving" if moving else ("Gear down" if _gear_up else "Gear up")), "icon": "down" if _gear_up else "up",
@@ -3440,6 +3448,8 @@ func ines_go() -> void:
 	_ines_wp_last = map_marker()
 	_ines_flying = false
 	if flight.phase == "air":
+		if core != null and core.pilot:
+			core.take_pilot(false)             # she has her already: on to this marker
 		pilot_on()
 		_ines_flying = core != null and core.pilot
 	else:
@@ -3488,17 +3498,53 @@ func _ines_tick() -> void:
 		core.arrived = false
 		hud.say(ship, "Ines", "New marker. Turning for it.", 3.0)
 	elif core.arrived:
-		if steps and _gear_up:
-			if not (ship.gear > 0.01 and ship.gear < 0.99):
-				gear_toggle()                  # legs down first, holding over it
-			return
-		if ship.gear > 0.01 and ship.gear < 0.99:
-			return
-		ines_trip = false
+		ines_trip = false                      # there: she holds a hover over it till he says land (her own words)
 		_ines_flying = false
-		core.take_pilot(false)
-		core.dest = null
-		hud.say(ship, "Ines", "We're here. Setting her down.", 3.5)
+
+
+## the highest ground under her way to `to`, from here to 2 km on (sampled every 100 m)
+var _ridge_t := 0.0
+var _ridge := -1e9
+func _ridge_ahead(to: Vector2) -> float:
+	_ridge_t -= get_process_delta_time()
+	if _ridge_t > 0.0:
+		return _ridge
+	_ridge_t = 1.0
+	var d := to - core.pos
+	var n := mini(int(d.length() / 100.0), 20)
+	_ridge = -1e9
+	for k in range(1, n + 1):
+		var q: Vector2 = core.pos + d.normalized() * 100.0 * k
+		_ridge = maxf(_ridge, ground.height_at(q.x, q.y))
+	return _ridge
+
+
+## Grigor 12-31: "I would be able to give her directions to land as well": Ines lowers the gear, then sets her down
+const INES_HOVER := 300.0
+var _ines_landing := false
+func ines_land() -> void:
+	if flight.phase != "air" or _landing:
+		return
+	ines_trip = false
+	_ines_flying = false
+	if steps and _gear_up:
+		_ines_landing = true
+		if not (ship.gear > 0.01 and ship.gear < 0.99):
+			gear_toggle()
+		hud.say(ship, "Ines", "Gear coming down. Then I'll take her in.", 3.5)
+		return
+	if core.pilot:
+		hud.say(ship, "Ines", "Taking her down.", 3.0)
+	_land()
+
+
+func _ines_land_tick() -> void:
+	if not _ines_landing:
+		return
+	if flight.phase != "air" or _landing:
+		_ines_landing = false
+	elif not _gear_up and not (ship.gear > 0.01 and ship.gear < 0.99):
+		_ines_landing = false
 		_land()
 
 
@@ -3526,7 +3572,52 @@ func _rook_wp_tick() -> void:
 			hud.device.close()           # back to the road: he sees them set off
 
 
+## Grigor 12-31: "tell Rook to bring the rover inside the Brask ... and to take it out and park it roughly 20 meters
+## behind ... through the watch, even if he's not assigned to me as a squad mate". Only a ship whose hold takes her
+func rook_park_ok(kind: String) -> bool:
+	if rover == null or not _parked or not sk.rover_fits or play == null or play.get("roles") == null:
+		return false
+	var in_hold := rover_zone() == "hold"
+	return not in_hold if kind == "in" else in_hold
+
+
+func rook_park(kind: String) -> void:
+	if not rook_park_ok(kind):
+		hud.toast("Rook: She's in the hold already." if kind == "in" and rover != null and rover_zone() == "hold" else "Rook: Nothing to take out, Captain." if kind == "out" else "Rook: She won't fit in this one.", 3.5)
+		return
+	if not ramp_open:
+		ramp_toggle(true)                # the ramp comes down for her
+	var to := Vector2(_ship_at.x + sk.hold.get_center().x, _ship_at.z + sk.hold.get_center().y - 0.5)
+	if kind == "out":
+		to = _park_behind()
+	var line: String = play.roles.park_rover(kind, to)
+	if line != "":
+		hud.toast(line, 3.5)
+
+
+## open ground about 20 m off her ramp's foot, straight out behind her first
+func _park_behind() -> Vector2:
+	var f := Vector2(_ship_at.x + sk.foot.x, _ship_at.z + sk.foot.z)
+	for o in [Vector2(-20, 0), Vector2(-20, 6), Vector2(-20, -6), Vector2(-24, 0), Vector2(-17, 9), Vector2(-17, -9), Vector2(-24, 8), Vector2(-24, -8), Vector2(-28, 0)]:
+		var q: Vector2 = f + o
+		var ok := true
+		for dq in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 2), Vector2(0, -2)]:
+			var p3 := Vector3(q.x + dq.x, ground.height_at(q.x + dq.x, q.y + dq.y), q.y + dq.y)
+			if _solid(p3) or ground.kinds_at(p3.x, p3.z).g > 0.3:
+				ok = false
+				break
+		if ok:
+			return q
+	return f + Vector2(-20.0, 0)
+
+
 func ui_press(id: String) -> void:
+	if id.begins_with("crew_radio:"):
+		crew_radio(id.substr(11))
+		return
+	if id == "rook_park_in" or id == "rook_park_out":
+		rook_park(id.substr(10))
+		return
 	if id.begins_with("spot:"):
 		_spot_press(id)
 		return
@@ -3566,7 +3657,10 @@ func ui_press(id: String) -> void:
 			else:
 				hud.toast("Walk to the ship first")
 		"land":
-			_land()
+			if core != null and core.pilot:
+				ines_land()                    # she has her: she brings her down (gear first)
+			else:
+				_land()
 		"step_engines":
 			engines(true)
 		"step_engines_off":
@@ -3617,9 +3711,7 @@ func ui_press(id: String) -> void:
 				core.directional = not core.directional
 				_fly_pick["dir"] = core.directional
 				hud.toast("DIRECTIONAL: push where she should go on screen." if core.directional else "RELATIVE: up = forward, sides turn her.")
-		"ines_fly":                   # in the air, from her ring: she flies to the marker and holds over it
-			pilot_on()
-		"ines_go":                    # aboard on the ground: the whole trip, lift off to landing
+		"ines_fly", "ines_go":        # her trip, from the ground or the air: there by the best way, a hover at 300 m over it
 			ines_go()
 		"ines_off":
 			pilot_off(false)
@@ -4296,7 +4388,26 @@ var _heard := ""
 
 ## a reply in the conversation window (or a person tapped): what he says, what they answer, what he can say next.
 ## People with something at stake come from play.story; everyone else from V3People / V3Talk.
+## Grigor 12-31: a talk started from the watch, wherever they are: on the radio (the view stays on him, walking on
+## doesn't end it)
+var radio_who := ""
+var _radio_start := false
+func crew_radio(n: String) -> void:
+	if hud.device.is_open():
+		hud.device.close()
+	var story = play.get("story") if play != null else null
+	radio_who = n.to_lower()
+	_radio_start = true
+	var ok: bool = story != null and play.on("story") and story.crew_talk(n, true)
+	_radio_start = false
+	if not ok:
+		radio_who = ""
+		hud.toast("%s: Not now, Captain." % n if play.combat != null and play.combat.in_fight() else "%s doesn't answer." % n, 3.0)
+
+
 func convo_say(id: String, line := "") -> void:
+	if not _radio_start and not hud.talking():
+		radio_who = ""
 	var pr := _person_of(id)
 	if pr.is_empty() and hud.talking():
 		pr = _who_is(String(hud.talk.who.get("id", "")))
@@ -4317,7 +4428,10 @@ func convo_say(id: String, line := "") -> void:
 	var node: Node3D = play.people.node_of(pr)
 	var fresh: bool = not hud.talking()
 	var info := {"id": pr["id"], "name": pr["name"], "role": pr["role"], "kind": "foe" if pr.get("group", "") == "Scour" else pr.get("kind", "town")}
-	var to := node.global_position - captain.global_position
+	if radio_who != "" and String(pr["id"]) == radio_who:
+		node = null                       # on the radio: the view stays on him
+		info["role"] = "%s · on the radio" % pr["role"]
+	var to := node.global_position - captain.global_position if node != null else Vector3.ZERO
 	if fresh and Vector2(to.x, to.z).length() > 0.1:
 		captain.facing = Vector2(to.x, to.z).normalized()
 	var view := {}

@@ -33,6 +33,8 @@ var _rec_stop := false
 
 
 func _ready() -> void:
+	if OS.get_cmdline_user_args().has("timing=1"):
+		RenderingServer.frame_post_draw.connect(_timing)
 	if FileAccess.file_exists("res://pixel/build.txt"):
 		build = FileAccess.get_file_as_string("res://pixel/build.txt").strip_edges()
 	if AppBuild.on():
@@ -91,6 +93,17 @@ var _peak_mb := 0
 var _told := false
 var _back := 15.0                 # s in which a long gap is no freeze: loading, or back from another app
 var reports: BugReports
+
+
+var _tm := 0
+var _tn := 0
+## timing=1 (checks of the start): every picture that took long, and the time since the app's start
+func _timing() -> void:
+	var now := Time.get_ticks_msec()
+	_tn += 1
+	if _tn == 1 or now - _tm > 300 or _tn % 300 == 0:
+		print("PICTURE %d at %.1f s, took %d ms" % [_tn, now / 1000.0, now - _tm])
+	_tm = now
 
 
 func _start_health() -> void:

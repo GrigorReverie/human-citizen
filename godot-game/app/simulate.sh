@@ -45,6 +45,6 @@ shot() {
   cp "$d"/Documents/logs/godot.log "$out/$n.godot.log" 2>/dev/null || find "$d" -name 'godot*.log' -exec cp {} "$out/$n.godot.log" \;
   tail -25 "$out/$n.godot.log" || true
 }
-shot start 420
-shot foot 240 -- save=0 at=68,10 t=15
-shot fly 240 -- save=0 fly=1 t=15
+shot foot 300 -- save=0 at=68,10 t=15 plainground=1 timing=1
+shot fly 180 -- save=0 fly=1 t=15 plainground=1 timing=1
+shot start 180 -- plainground=1 timing=1

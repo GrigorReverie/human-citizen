@@ -9,7 +9,7 @@ on:
     paths: ['godot-game/app/release.txt', '.github/workflows/iphone-app.yml']
 
 concurrency:
-  group: iphone-app
+  group: iphone-app-${{ github.ref_name }}
 
 env:
   GODOT_VER: 4.7.1
