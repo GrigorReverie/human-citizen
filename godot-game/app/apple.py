@@ -4,7 +4,7 @@
   apple.py key FILE  the key itself, for Xcode
   apple.py notes DIR  his TestFlight notes (words, pictures, crash logs) into DIR, newest first; nothing of them is printed
   apple.py testers   the group "Me" that gets every build by itself, with the account's holder in it"""
-import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import jwt
 
 API = os.environ.get("APPLE_API", "https://api.appstoreconnect.apple.com/v1/")     # (another one: tests)
@@ -13,13 +13,21 @@ GROUP = "Me"
 
 
 def key():
-    k = os.environ["APPLE_KEY"].replace("\\n", "\n").strip()
-    b, e = "-----BEGIN PRIVATE KEY-----", "-----END PRIVATE KEY-----"
-    if b not in k or e not in k:
-        sys.exit("APPLE_KEY is not the whole text of the key file (its BEGIN and END lines are missing)")
-    # a phone may paste it on one line
-    body = "".join(k.split(b)[1].split(e)[0].split())
-    return "\n".join([b] + [body[i:i + 64] for i in range(0, len(body), 64)] + [e, ""])
+    # (pasted on a phone: dashes may turn into long ones, lines may run together, the first and last may be missing)
+    k = os.environ["APPLE_KEY"].replace("\\n", "\n")
+    k = re.sub(r"[-\u2010-\u2015\u2212]*\s*(BEGIN|END)\s+PRIVATE\s+KEY\s*[-\u2010-\u2015\u2212]*", "", k)
+    body = "".join(k.split())
+    if not re.fullmatch(r"MIG[A-Za-z0-9+/]{150,}={0,2}", body):
+        sys.exit("APPLE_KEY is not the text of the key file (%d characters, %s)" % (len(body), "starts like a key" if body.startswith("MIG") else "does not start like a key"))
+    return "\n".join(["-----BEGIN PRIVATE KEY-----"] + [body[i:i + 64] for i in range(0, len(body), 64)] + ["-----END PRIVATE KEY-----", ""])
+
+
+def shapes():
+    i, k = os.environ["APPLE_ISSUER_ID"].strip(), os.environ["APPLE_KEY_ID"].strip()
+    if not re.fullmatch(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", i):
+        sys.exit("APPLE_ISSUER_ID does not look like an issuer ID (36 characters with 4 dashes); it has %d" % len(i))
+    if not re.fullmatch(r"[A-Z0-9]{10}", k):
+        sys.exit("APPLE_KEY_ID does not look like a key ID (10 capitals and digits); it has %d" % len(k))
 
 
 def call(method, path, body=None):
@@ -46,6 +54,7 @@ def app():
 
 
 def prepare():
+    shapes()
     q = "bundleIds?" + urllib.parse.urlencode({"filter[identifier]": BUNDLE, "limit": 200})
     d = [x for x in call("GET", q)["data"] if x["attributes"]["identifier"] == BUNDLE]      # (Apple also returns longer ones)
     if d:
@@ -78,6 +87,16 @@ def testers():
     call("POST", "betaTesters", {"data": {"type": "betaTesters", "attributes": {"email": u["username"], "firstName": u["firstName"], "lastName": u["lastName"]},
                                           "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": gid}]}}}})
     print("Invited the account's holder")
+
+
+def state():
+    """the newest builds at Apple and whether the test group has them (nothing private: the log is public)"""
+    for b in call("GET", "builds?" + urllib.parse.urlencode({"filter[app]": app(), "sort": "-uploadedDate", "limit": 3}))["data"]:
+        d = call("GET", "builds/%s/buildBetaDetail" % b["id"])["data"]["attributes"]
+        print("Build", b["attributes"]["version"], b["attributes"]["processingState"], b["attributes"]["uploadedDate"], "internal:", d["internalBuildState"])
+    for g in call("GET", "apps/%s/betaGroups?limit=200" % app())["data"]:
+        t = call("GET", "betaGroups/%s/betaTesters?limit=50" % g["id"])["data"]
+        print("Group", g["attributes"]["name"], "all builds:", g["attributes"].get("hasAccessToAllBuilds"), "testers:", [x["attributes"].get("state") for x in t])
 
 
 def notes():
@@ -122,4 +141,5 @@ def key_file():
         f.write(key())
 
 
-{"prepare": prepare, "key": key_file, "testers": testers, "notes": notes}[sys.argv[1]]()
+if __name__ == "__main__":
+    {"prepare": prepare, "key": key_file, "testers": testers, "state": state, "notes": notes}[sys.argv[1]]()

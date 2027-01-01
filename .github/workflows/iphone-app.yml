@@ -84,26 +84,6 @@ jobs:
           for k in CFBundleDisplayName CFBundleName CFBundleIdentifier CFBundleShortVersionString CFBundleVersion ITSAppUsesNonExemptEncryption UISupportedInterfaceOrientations; do
             echo "$k: $(/usr/libexec/PlistBuddy -c "Print :$k" "$p/Info.plist" 2>&1 | tr '\n' ' ')"; done
 
-      - name: Start it on a simulated iPhone
-        id: sim
-        continue-on-error: true
-        timeout-minutes: 25
-        working-directory: godot-game/app/build
-        run: bash ../simulate.sh
-
-      - name: Pictures of the simulated iPhone
-        if: always()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          find "$RUNNER_TEMP/sim" -type f -empty -delete          # (an empty log can't be uploaded)
-          ls "$RUNNER_TEMP"/sim/* >/dev/null 2>&1 || exit 0
-          gh release view iphone-app >/dev/null 2>&1 || gh release create iphone-app --prerelease --target "$GITHUB_SHA" \
-            --title "iPhone app checks" --notes "Pictures from the simulated iPhone, newest build."
-          gh release view iphone-app --json assets --jq '.assets[].name' | while read -r n; do gh release delete-asset iphone-app "$n" -y; done
-          gh release upload iphone-app "$RUNNER_TEMP"/sim/* --clobber
-
       - name: Apple, ready?
         id: apple
         env: &apple
@@ -140,3 +120,23 @@ jobs:
             -exportPath "$RUNNER_TEMP/out" -allowProvisioningUpdates -authenticationKeyPath "$k" \
             -authenticationKeyID "$APPLE_KEY_ID" -authenticationKeyIssuerID "$APPLE_ISSUER_ID" 2>&1 | tail -30
           "$RUNNER_TEMP/v/bin/python" godot-game/app/apple.py testers
+
+      - name: Start it on a simulated iPhone
+        id: sim
+        continue-on-error: true
+        timeout-minutes: 25
+        working-directory: godot-game/app/build
+        run: bash ../simulate.sh
+
+      - name: Pictures of the simulated iPhone
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find "$RUNNER_TEMP/sim" -type f -empty -delete          # (an empty log can't be uploaded)
+          ls "$RUNNER_TEMP"/sim/* >/dev/null 2>&1 || exit 0
+          gh release view iphone-app >/dev/null 2>&1 || gh release create iphone-app --prerelease --target "$GITHUB_SHA" \
+            --title "iPhone app checks" --notes "Pictures from the simulated iPhone, newest build."
+          gh release view iphone-app --json assets --jq '.assets[].name' | while read -r n; do gh release delete-asset iphone-app "$n" -y; done
+          gh release upload iphone-app "$RUNNER_TEMP"/sim/* --clobber
